@@ -11,3 +11,4 @@ coverage/
 # Flutter (apps/mobile, 이후 단계)
 apps/mobile/.dart_tool/
 apps/mobile/build/
+apps/api-php/config.php

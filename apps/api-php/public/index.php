@@ -11,7 +11,13 @@ declare(strict_types=1);
  *   KG_COUPONS  mock | kakkaba (기본 mock, kakkaba는 미구현)
  *   KG_BASE_PATH 예) /api
  */
-require __DIR__ . '/../src/autoload.php';
+// 코드 위치: 저장소 그대로면 ../src, 서버에서는 웹 루트 밖 /kg-api (예: /www/api/index.php → /kg-api)
+$root = getenv('KG_ROOT') ?: (is_dir(__DIR__ . '/../src') ? dirname(__DIR__) : dirname(__DIR__, 2) . '/kg-api');
+require $root . '/src/autoload.php';
+// 환경변수를 못 쓰는 호스팅이면 웹 루트 밖 config.php에서 읽는다 (저장소에 넣지 말 것)
+if (is_file($root . '/config.php')) {
+    foreach ((array) require $root . '/config.php' as $k => $v) if (getenv($k) === false) putenv("$k=$v");
+}
 
 use Kkb\App;
 use Kkb\Auth\DevHeaderAuth;

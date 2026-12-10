@@ -2,22 +2,22 @@
 
 상태: 2026-12-10 · 로컬 MariaDB 10.11 + PHP 8.3에서 테스트 통과. **kkakkaba.com에는 아직 배포하지 않았습니다.**
 
-## 1. 파일 배치
+## 1. 파일 배치 (FTP, 웹 루트 /www 확인됨)
 ```
-/var/www/kkakkaba/              (예시 경로)
-  api/            ← apps/api-php/public/ 내용 (index.php, .htaccess)
-  ../kg-api/src/  ← apps/api-php/src/   (웹 루트 밖)
-  ../kg-api/bin/  ← apps/api-php/bin/
-  reward/         ← apps/game-web/dist/ 내용 (VITE_API_MODE=http, VITE_API_BASE=https://kkakkaba.com/api 로 빌드)
+/kg-api/              ← 웹 루트 밖 (FTP의 / 아래). apps/api-php/src, bin, config.php
+/www/api/             ← apps/api-php/public/ (index.php, .htaccess)
+/www/reward/          ← apps/game-web/dist/ (VITE_API_MODE=http, VITE_API_BASE=https://kkakkaba.com/api 로 빌드)
 ```
-`public/index.php`의 `require __DIR__ . '/../src/autoload.php'` 경로를 실제 위치에 맞춥니다.
+- `/www/game-shopping/`에 이미 파일이 있어 덮어쓰지 않도록 새 경로 `/www/reward/`를 제안합니다. 기존 폴더 용도 확인 후 바꿀 수 있습니다.
+- `/` 바로 아래에 폴더를 만들 수 없는 호스팅이면 `/www/api/_kg/`에 두고 `.htaccess`로 `Require all denied` 처리 후 `KG_ROOT`로 지정합니다.
+- FTP는 암호화되지 않으니 가능하면 SFTP(FTPS)로 접속하세요.
 
 ## 2. DB
 1. phpMyAdmin → path2027 → SQL 탭에서 `db/mariadb/0001_game_rewards.sql` 실행 (테이블 이름은 모두 `kg_`로 시작해 기존 표와 겹치지 않음).
 2. 스테이징에서만 `0002_seed_dev.sql` (예시 상품·영상) 실행.
 3. API 전용 DB 계정을 만들고 `kg_` 테이블에만 SELECT/INSERT/UPDATE/DELETE 권한을 줍니다.
 
-## 3. 환경변수 (Apache `SetEnv` 또는 PHP-FPM pool, 파일·저장소에 비밀번호 금지)
+## 3. 설정 (환경변수 또는 `/kg-api/config.php`, `config.example.php` 참고. 저장소에 비밀번호 금지)
 | 이름 | 값 |
 |---|---|
 | `KG_DB_DSN` | `mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=path2027;charset=utf8mb4` (소켓 경로는 서버 확인) |
