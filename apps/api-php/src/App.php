@@ -46,6 +46,7 @@ final class App
     {
         try {
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             $uid = $this->auth->userId($req);
             $route = $this->route($req);
             if ($route === null) throw ApiError::notFound('없는 경로예요');

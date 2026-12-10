@@ -13,12 +13,19 @@ declare(strict_types=1);
  *   KG_BASE_PATH 예) /api
  */
 // 코드 위치: 저장소 그대로면 ../src, 서버에서는 웹 루트 밖 /kg-api (예: /www/api/index.php → /kg-api)
+header('Content-Type: application/json; charset=utf-8');
+/** 시작 단계 실패도 빈 화면 대신 JSON으로 알린다 (원인 세부는 서버 오류 로그에만). */
+$boot = static function (string $code): never {
+    http_response_code(500);
+    echo json_encode(['code' => $code, 'message' => '서버 설정을 확인하세요'], JSON_UNESCAPED_UNICODE);
+    exit;
+};
 $root = getenv('KG_ROOT') ?: (is_dir(__DIR__ . '/../src') ? dirname(__DIR__) : dirname(__DIR__, 2) . '/kg-api');
+if (!@is_file($root . '/src/autoload.php')) { error_log("[kg-api] 코드 폴더를 찾지 못함: $root (open_basedir·경로 확인)"); $boot('CODE_NOT_FOUND'); }
 require $root . '/src/autoload.php';
-// 환경변수를 못 쓰는 호스팅이면 웹 루트 밖 config.php에서 읽는다 (저장소에 넣지 말 것)
-if (is_file($root . '/config.php')) {
-    foreach ((array) require $root . '/config.php' as $k => $v) if (getenv($k) === false) putenv("$k=$v");
-}
+// 환경변수를 못 쓰는 호스팅이면 웹 루트 밖 config.php에서 읽는다 (저장소에 넣지 말 것). putenv가 막힌 호스팅도 있어 배열로 보관.
+$KG = @is_file($root . '/config.php') ? (array) require $root . '/config.php' : [];
+$conf = static fn (string $k, string $d = ''): string => getenv($k) !== false && getenv($k) !== '' ? (string) getenv($k) : (string) ($KG[$k] ?? $d);
 
 use Kkb\App;
 use Kkb\Auth\DevHeaderAuth;
@@ -29,17 +36,16 @@ use Kkb\Coupons\KgCouponClient;
 use Kkb\Db;
 use Kkb\Http\Request;
 
-header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
 
-$env = getenv('KG_ENV') ?: 'production';
+$env = $conf('KG_ENV', 'production');
 ini_set('display_errors', '0');
 
 try {
-    $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+    $db = new Db($conf('KG_DB_DSN'), $conf('KG_DB_USER'), $conf('KG_DB_PASS'));
 } catch (Throwable) {
     error_log('[kg-api] DB 연결 실패');
     http_response_code(503);
@@ -47,16 +53,21 @@ try {
     exit;
 }
 
-$auth = match (getenv('KG_AUTH') ?: 'guest') {
+try {
+$auth = match ($conf('KG_AUTH', 'guest')) {
     'dev' => $env === 'dev' ? new DevHeaderAuth() : new KakkabaSessionAuth(),
-    'guest' => new GuestCookieAuth($db, (string) getenv('KG_SECRET'), (string) getenv('KG_ALLOWED_ORIGIN'), (string) (getenv('KG_BASE_PATH') ?: '/'), $env !== 'dev'),
+    'guest' => new GuestCookieAuth($db, $conf('KG_SECRET'), $conf('KG_ALLOWED_ORIGIN'), $conf('KG_BASE_PATH', '/'), $env !== 'dev'),
     default => new KakkabaSessionAuth(), // 까까바 계정 연동은 이후 (결정 D-2)
 };
-$mockCoupons = (getenv('KG_COUPONS') ?: 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
+$mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
+} catch (Throwable $e) {
+    error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());
+    $boot('BOOT_FAILED');
+}
 
-$req = Request::fromGlobals((string) (getenv('KG_BASE_PATH') ?: ''));
+$req = Request::fromGlobals($conf('KG_BASE_PATH'));
 if (!in_array($req->method, ['GET', 'POST'], true)) {
     http_response_code(405);
     echo json_encode(['code' => 'METHOD_NOT_ALLOWED', 'message' => '허용되지 않는 요청이에요'], JSON_UNESCAPED_UNICODE);

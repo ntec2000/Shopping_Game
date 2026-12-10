@@ -17,7 +17,7 @@ cp deploy/kg-api.htaccess "$OUT/kg-api/.htaccess"
 # 4) DB: 운영에 실행할 것과 스테이징 전용 분리
 cp db/mariadb/0001_game_rewards.sql db/mariadb/0003_minigames.sql db/mariadb/0004_items_v2.sql db/mariadb/0005_quiz.sql "$OUT/sql/"
 cp db/mariadb/0002_seed_dev.sql "$OUT/sql/staging-only/"
-cp deploy/CHECKLIST.md "$OUT/"
+cp deploy/CHECKLIST.md deploy/FIX-500.md deploy/kg-check.php "$OUT/"
 # 비밀값이 섞이지 않았는지 확인
 if grep -rIl --exclude=config.example.php -E "KG_DB_PASS'? *=>? *'[^']+'|password *= *['\"][^'\"]+" "$OUT" ; then echo "비밀값 의심 파일이 있습니다" >&2; exit 1; fi
 (cd "$OUT" && zip -qr "../kkakkaba-reward-$STAMP.zip" .)

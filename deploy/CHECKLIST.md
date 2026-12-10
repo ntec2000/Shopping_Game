@@ -19,7 +19,7 @@
 - [ ] `www/reward/` → `/www/reward/` (상품 사진 `stores/` 포함)
 
 ## 3. 확인
-- [ ] `https://kkakkaba.com/api/v1/stores` → 매장 20곳 JSON
+- [ ] `https://kkakkaba.com/api/v1/stores` → 매장 20곳 JSON (500이면 FIX-500.md의 진단 파일 사용)
 - [ ] `https://kkakkaba.com/api/v1/rewards/summary` (쿠키 없이) → 401, 화면에서는 자동으로 게스트 계정 발급
 - [ ] `https://kkakkaba.com/reward/` → 리워드 홈, 게임 탭에서 카드 뒤집기·상품 격파·가격 맞히기·경매
 - [ ] `https://kkakkaba.com/kg-api/config.php`가 열리지 않는지 (404/403)
