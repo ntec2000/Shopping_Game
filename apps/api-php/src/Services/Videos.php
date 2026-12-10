@@ -20,11 +20,11 @@ final class Videos
     public function feed(string $userId): array
     {
         $rows = $this->db->all(
-            "SELECT v.id, v.title, v.store_name, v.duration_ms, v.hls_url, COALESCE(SUM(i.end_ms - i.start_ms), 0) AS seen
+            "SELECT v.id, v.title, v.store_name, v.duration_ms, v.hls_url,
+                    COALESCE((SELECT SUM(i.end_ms - i.start_ms) FROM kg_video_watch_intervals i WHERE i.video_id = v.id AND i.user_id = ?), 0) AS seen
              FROM kg_video_assets v
-             LEFT JOIN kg_video_watch_intervals i ON i.video_id = v.id AND i.user_id = ?
              WHERE v.status = 'PUBLISHED' AND (v.rights_expire_at IS NULL OR v.rights_expire_at > UTC_TIMESTAMP(3))
-             GROUP BY v.id ORDER BY (seen >= v.duration_ms - 1000), RAND(?) LIMIT 20",
+             ORDER BY (seen >= v.duration_ms - 1000), RAND(?) LIMIT 20", // GROUP BY 없음: ONLY_FULL_GROUP_BY 서버에서도 동작
             [$userId, crc32($userId . Db::kstDay($this->db->nowMs()))], // 사용자·날짜별 셔플, 미시청 우선
         );
         return array_map(fn ($r) => [
