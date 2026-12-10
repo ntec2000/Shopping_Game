@@ -18,7 +18,8 @@ export function videosPage(): Page {
   let idx = 0, playing = true, muted = true, captions = false;
   let session: VideoSession | null = null, seq = 0, pos = 0, lastFrame = 0, lastBeat = 0, raf = 0;
   let carryMs = 0, unitMs = 60_000, limitReached = false;
-  const reels: { root: HTMLElement; bar: HTMLElement; play: HTMLButtonElement; cc: HTMLElement }[] = [];
+  const reels: { root: HTMLElement; bar: HTMLElement; play: HTMLButtonElement; cc: HTMLElement; video: HTMLVideoElement | null }[] = [];
+  const cur = () => reels[idx]?.video ?? null;
 
   const ringFg = svg('circle', { cx: 28, cy: 28, r: 24, fill: 'none', stroke: '#30D1B4', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-dasharray': '150.8', 'stroke-dashoffset': '150.8' });
   const ringText = h('span', { class: 'num' }, '0초');
@@ -54,6 +55,9 @@ export function videosPage(): Page {
   async function startCurrent() {
     const v = list[idx]!;
     if (session) await api.endVideo(session.id, pos).catch(() => {});
+    reels.forEach((r, i) => { if (r.video && i !== idx) r.video.pause(); });
+    const vid = cur();
+    if (vid) { vid.currentTime = 0; if (playing) void vid.play().catch(() => setPlaying(false)); }
     pos = 0; seq = 0; session = null;
     try {
       session = await api.startVideo(v.id);
@@ -67,8 +71,16 @@ export function videosPage(): Page {
     if (disposed) return;
     const dt = t - lastFrame; lastFrame = t;
     const v = list[idx];
-    if (v && playing && !document.hidden) {
-      pos += Math.min(dt, 250); // 프레임 지연 보정은 하지 않음 (버퍼링으로 간주)
+    const vid = cur();
+    if (v && vid) {
+      const p = vid.currentTime * 1000;
+      if (p + 1000 < pos) { void beat('ended'); pos = p; void beat('seek'); } // 반복 재생: 적립 없음
+      else pos = p;
+      const r = reels[idx];
+      if (r && v.durationMs) r.bar.style.width = `${(pos / v.durationMs) * 100}%`;
+      if (playing && !vid.paused && t - lastBeat >= HEARTBEAT_MS) void beat('playing');
+    } else if (v && playing && !document.hidden) {
+      pos += Math.min(dt, 250); // 영상 파일이 없으면 재생 시뮬레이션
       if (pos >= v.durationMs) {
         void beat('ended');
         pos = 0; // 자동 반복: 서버가 이미 인정한 구간이므로 적립 없음
@@ -83,6 +95,8 @@ export function videosPage(): Page {
 
   function setPlaying(p: boolean) {
     playing = p;
+    const vid = cur();
+    if (vid) { if (p) void vid.play().catch(() => {}); else vid.pause(); }
     reels.forEach((r) => { r.play.replaceChildren(playing ? icPause() : icPlay()); r.play.setAttribute('aria-label', playing ? '일시정지' : '재생'); r.play.style.opacity = playing ? '0' : '1'; });
     void beat(playing ? 'playing' : 'paused');
   }
@@ -91,6 +105,16 @@ export function videosPage(): Page {
     reels.length = 0;
     feed.replaceChildren(...list.map((v, i) => {
       const frameEl = h('div', { class: 'reel__frame', 'aria-hidden': 'true' });
+      let video: HTMLVideoElement | null = null;
+      if (v.src) {
+        video = h('video', { class: 'reel__video', src: v.src, playsinline: true, loop: true, preload: i === 0 ? 'auto' : 'metadata' });
+        video.muted = muted;
+        // 버퍼링·탐색은 서버에 알려 그 구간을 끊는다
+        video.addEventListener('waiting', () => { if (i === idx) void beat('buffering'); });
+        video.addEventListener('playing', () => { if (i === idx) void beat('playing'); });
+        video.addEventListener('seeking', () => { if (i === idx) void beat('seek'); });
+        frameEl.append(video);
+      }
       frameEl.style.background = `radial-gradient(120% 80% at 30% 20%, hsl(${v.hue} 75% 62%), hsl(${(v.hue + 50) % 360} 60% 22%))`;
       const play = h('button', { class: 'reel__play', type: 'button', 'aria-label': '일시정지' }, icPause());
       play.style.opacity = '0';
@@ -100,17 +124,17 @@ export function videosPage(): Page {
       const cc = h('p', { class: 'reel__cc' }, `[자막] ${v.title}`);
       cc.hidden = !captions;
       const mute = h('button', { class: 'icon-btn', type: 'button', 'aria-label': muted ? '소리 켜기' : '소리 끄기' }, muted ? icMute() : icSound());
-      mute.addEventListener('click', () => { muted = !muted; mute.replaceChildren(muted ? icMute() : icSound()); mute.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기'); });
+      mute.addEventListener('click', () => { muted = !muted; reels.forEach((r) => { if (r.video) r.video.muted = muted; }); mute.replaceChildren(muted ? icMute() : icSound()); mute.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기'); });
       const ccBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '자막 켜고 끄기', 'aria-pressed': String(captions) }, icCC());
       ccBtn.addEventListener('click', () => { captions = !captions; reels.forEach((r) => (r.cc.hidden = !captions)); ccBtn.setAttribute('aria-pressed', String(captions)); });
       const report = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '영상 신고' }, icFlag());
       report.addEventListener('click', () => toast('신고가 접수됐어요. 검토 후 조치할게요'));
       const root = h('section', { class: 'reel', 'data-i': i, 'aria-roledescription': '영상', 'aria-label': `${i + 1}/${list.length} ${v.title}` },
         frameEl, play, cc,
-        h('div', { class: 'reel__meta' }, h('p', {}, v.store), h('h2', {}, v.title), h('span', { class: 'reel__tag' }, `${v.tag} · ${fmtClock(v.durationMs)} · mock 영상`)),
+        h('div', { class: 'reel__meta' }, h('p', {}, v.store), h('h2', {}, v.title), h('span', { class: 'reel__tag' }, `${v.tag} · ${fmtClock(v.durationMs)}${v.src ? '' : ' · 예시 화면'}`)),
         h('div', { class: 'reel__side' }, mute, ccBtn, report),
         h('div', { class: 'reel__progress', 'aria-hidden': 'true' }, bar));
-      reels.push({ root, bar, play, cc });
+      reels.push({ root, bar, play, cc, video });
       return root;
     }));
     const io = new IntersectionObserver((entries) => {
@@ -153,7 +177,7 @@ export function videosPage(): Page {
   return {
     el, immersive: true,
     dispose: () => {
-      disposed = true; cancelAnimationFrame(raf); // 뒤로 가면 영상 중지
+      disposed = true; cancelAnimationFrame(raf); reels.forEach((r) => r.video?.pause()); // 뒤로 가면 영상 중지
       if (session) void api.endVideo(session.id, pos).catch(() => {});
       document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('keydown', onKey);

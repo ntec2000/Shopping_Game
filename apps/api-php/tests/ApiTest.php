@@ -43,7 +43,7 @@ $sql = fn (string $q, array $p = []) => (function () use ($pdo, $q, $p) { $s = $
 // ── 인증·소유권 ──
 check(req('GET', '/v1/rewards/summary', 0)[0] === 401, '인증 없으면 401');
 [$c, $s] = req('GET', '/v1/rewards/summary', 1);
-check($c === 200 && $s['points'] === 0 && $s['coupons'] === 5 && $s['payoutEnabled'] === false, '요약');
+check($c === 200 && $s['points'] === 0 && $s['coupons'] === 3 && $s['payoutEnabled'] === false, '요약');
 check(req('POST', '/v1/rewards/attendance/claim', 1, null, 'x')[0] === 422, '짧은 멱등키 거부');
 
 // ── 출석 + 멱등 ──
@@ -106,7 +106,7 @@ check($events2 === 2 && count($bodies) === 1, '같은 키 100개 → 이벤트 1
 [$c, $b] = req('POST', "/v1/rounds/$id/boost", 1, ['item' => 'timeCut']);
 check($c === 200 && $b['items']['timeCut'] === true && $b['cooldownSec'] === 5, '시간 단축 → 쿨다운 5초');
 check(req('POST', "/v1/rounds/$id/boost", 1, ['item' => 'timeCut'])[1]['code'] === 'ITEM_USED', '아이템 라운드당 1회');
-check(req('GET', '/v1/rewards/summary', 1)[1]['coupons'] === 4, '할인권 hold로 1장 차감');
+check(req('GET', '/v1/rewards/summary', 1)[1]['coupons'] === 2, '할인권 hold로 1장 차감');
 // 라운드를 끝까지 진행
 for ($i = 0; $i < 200; $i++) {
     $sql('UPDATE kg_rounds SET next_request_at = UTC_TIMESTAMP(3) WHERE id = ?', [$id]);
@@ -115,7 +115,7 @@ for ($i = 0; $i < 200; $i++) {
 }
 check(in_array($rr['status'], ['WON', 'BUSTED'], true), '라운드 종료: ' . $rr['status']);
 check(req('POST', "/v1/rounds/$id/discount", 1)[1]['code'] === 'ROUND_FINISHED', '끝난 라운드 재요청 409');
-$held = $sql("SELECT state FROM kg_mock_coupon_holds WHERE user_id = '00000000-0000-4000-8000-000000000001'")->fetchAll(PDO::FETCH_COLUMN);
+$held = $sql("SELECT state FROM kg_coupon_holds WHERE user_id = '00000000-0000-4000-8000-000000000001'")->fetchAll(PDO::FETCH_COLUMN);
 check($held === ['SETTLED'], '종료 시 hold settle');
 $evs = $sql('SELECT price_before, rate_permille, decrease, price_after FROM kg_round_events WHERE round_id = ? ORDER BY seq', [$id])->fetchAll(PDO::FETCH_ASSOC);
 $replayOk = true; $c0 = 189000;
@@ -127,7 +127,7 @@ check($replayOk && (string) $c0 === $rr['currentPrice'], 'round_events로 재현
 req('POST', "/v1/rounds/{$r2['id']}/boost", 4, ['item' => 'auto']);
 require __DIR__ . '/../src/autoload.php';
 $db = new Kkb\Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
-$app = new Kkb\App($db, new Kkb\Auth\DevHeaderAuth(), new Kkb\Coupons\MockCouponClient($db), true, Kkb\Config::load($db));
+$app = new Kkb\App($db, new Kkb\Auth\DevHeaderAuth(), new Kkb\Coupons\KgCouponClient($db, 3), true, Kkb\Config::load($db));
 check($app->game()->autoTick() >= 1 && (int) $sql('SELECT request_count FROM kg_rounds WHERE id = ?', [$r2['id']])->fetchColumn() === 1, '자동 요청 작업자');
 check($app->game()->autoTick() === 0, '자동 요청도 쿨다운 지킴');
 

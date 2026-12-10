@@ -56,7 +56,7 @@ export interface RoundView {
 
 export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number> }
 
-export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string }
+export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null }
 export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
 export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'buffering' | 'ended' | 'seek' | 'hidden'; positionMs: number }
 export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean }

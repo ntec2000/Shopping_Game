@@ -41,6 +41,7 @@ final class App
     public function handle(Request $req): array
     {
         try {
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             $uid = $this->auth->userId($req);
             $route = $this->route($req);
             if ($route === null) throw ApiError::notFound('없는 경로예요');
@@ -129,11 +130,21 @@ final class App
         return [$status, $result];
     }
 
-    private function rateLimit(string $uid): void
+    /** 게스트 계정 발급. IP당 분당 5개로 제한 (IP는 해시로만 저장). */
+    private function guest(Request $req): array
+    {
+        if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) throw ApiError::notFound('없는 경로예요');
+        $ipKey = 'ip:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 33);
+        $this->rateLimit($ipKey, 5);
+        [$uid, $cookie] = $this->auth->issue($req);
+        return [200, ['userId' => $uid], ['Set-Cookie' => $cookie]];
+    }
+
+    private function rateLimit(string $uid, ?int $limit = null): void
     {
         $window = gmdate('Y-m-d H:i:00');
         $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$uid, $window]);
         $hits = (int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$uid, $window])['hits'];
-        if ($hits > (int) $this->cfg->get('rateLimitPerMinute')) throw new ApiError(429, 'RATE_LIMITED', '요청이 너무 많아요. 잠시 후 다시 시도하세요', 60_000);
+        if ($hits > ($limit ?? (int) $this->cfg->get('rateLimitPerMinute'))) throw new ApiError(429, 'RATE_LIMITED', '요청이 너무 많아요. 잠시 후 다시 시도하세요', 60_000);
     }
 }

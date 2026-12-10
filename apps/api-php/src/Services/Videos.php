@@ -20,7 +20,7 @@ final class Videos
     public function feed(string $userId): array
     {
         $rows = $this->db->all(
-            "SELECT v.id, v.title, v.store_name, v.duration_ms, COALESCE(SUM(i.end_ms - i.start_ms), 0) AS seen
+            "SELECT v.id, v.title, v.store_name, v.duration_ms, v.hls_url, COALESCE(SUM(i.end_ms - i.start_ms), 0) AS seen
              FROM kg_video_assets v
              LEFT JOIN kg_video_watch_intervals i ON i.video_id = v.id AND i.user_id = ?
              WHERE v.status = 'PUBLISHED' AND (v.rights_expire_at IS NULL OR v.rights_expire_at > UTC_TIMESTAMP(3))
@@ -29,7 +29,7 @@ final class Videos
         );
         return array_map(fn ($r) => [
             'id' => $r['id'], 'title' => $r['title'], 'store' => $r['store_name'], 'durationMs' => (int) $r['duration_ms'],
-            'hue' => crc32($r['id']) % 360, 'tag' => '영상',
+            'hue' => crc32($r['id']) % 360, 'tag' => '영상', 'src' => $r['hls_url'],
         ], $rows);
     }
 

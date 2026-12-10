@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS kg_video_assets (
   title            VARCHAR(200) NOT NULL,
   store_name       VARCHAR(100) NOT NULL,
   duration_ms      INT UNSIGNED NOT NULL,
-  hls_url          VARCHAR(500) NULL,                    -- 서명 URL은 요청 시 발급
+  hls_url          VARCHAR(500) NULL,                    -- 재생 경로 (예: /video_clips/intro.mp4). 서명 URL은 이후 단계
   content_hash     CHAR(64)     NOT NULL,
   campaign_id      VARCHAR(36)  NULL,
   status           ENUM('UPLOADED','READY','PUBLISHED','BLOCKED') NOT NULL DEFAULT 'UPLOADED',
@@ -210,16 +210,28 @@ CREATE TABLE IF NOT EXISTS kg_rate_limits (
   PRIMARY KEY (user_id, window_start)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 개발 전용: 까까바 할인권 mock 잔액 (운영에서는 까까바 할인권 API가 원장)
-CREATE TABLE IF NOT EXISTS kg_mock_coupon_wallets (
+-- 게임 할인권 자체 원장 (코바지갑과 분리, 2026-12-10 결정 D-3). 잔액 + 예약(hold) 상태.
+CREATE TABLE IF NOT EXISTS kg_coupon_wallets (
   user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
-  available        INT          NOT NULL DEFAULT 5,
+  available        INT          NOT NULL DEFAULT 0,
   held             INT          NOT NULL DEFAULT 0,
-  CONSTRAINT chk_mock_avail CHECK (available >= 0 AND held >= 0)
+  CONSTRAINT chk_coupon_avail CHECK (available >= 0 AND held >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE IF NOT EXISTS kg_mock_coupon_holds (
+CREATE TABLE IF NOT EXISTS kg_coupon_holds (
   hold_id          VARCHAR(64)  NOT NULL PRIMARY KEY,
   user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   quantity         INT UNSIGNED NOT NULL,
-  state            ENUM('HELD','SETTLED','RELEASED') NOT NULL DEFAULT 'HELD'
+  state            ENUM('HELD','SETTLED','RELEASED') NOT NULL DEFAULT 'HELD',
+  created_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 자체 로그인: 서버가 발급한 게스트 계정 (나중에 까까바 회원과 연결)
+CREATE TABLE IF NOT EXISTS kg_accounts (
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  kind             ENUM('GUEST','KAKKABA') NOT NULL DEFAULT 'GUEST',
+  linked_member_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL, -- 까까바 회원 UUID (연동 후)
+  token_version    INT UNSIGNED NOT NULL DEFAULT 1,                    -- 올리면 기존 쿠키 무효
+  created_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  last_seen_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_linked (linked_member_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

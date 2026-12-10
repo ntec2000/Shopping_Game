@@ -7,8 +7,9 @@ declare(strict_types=1);
  *   KG_DB_DSN   예) mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=path2027;charset=utf8mb4
  *   KG_DB_USER, KG_DB_PASS
  *   KG_ENV      dev | staging | production (기본 production)
- *   KG_AUTH     dev(개발 토큰, KG_ENV=dev일 때만) | kakkaba(운영, 미구현 → 401)
- *   KG_COUPONS  mock | kakkaba (기본 mock, kakkaba는 미구현)
+ *   KG_AUTH     guest(기본, 서명 쿠키 게스트 계정) | dev(개발 토큰, KG_ENV=dev일 때만) | kakkaba(미구현 → 401)
+ *   KG_SECRET   쿠키 서명 키 (32자 이상 무작위), KG_ALLOWED_ORIGIN 예) https://kkakkaba.com
+ *   KG_COUPONS  kg(기본, 게임 할인권 자체 원장. 현금성 할인권 교환은 막힘) | mock(개발: 가짜 코드 발급)
  *   KG_BASE_PATH 예) /api
  */
 // 코드 위치: 저장소 그대로면 ../src, 서버에서는 웹 루트 밖 /kg-api (예: /www/api/index.php → /kg-api)
@@ -21,9 +22,10 @@ if (is_file($root . '/config.php')) {
 
 use Kkb\App;
 use Kkb\Auth\DevHeaderAuth;
+use Kkb\Auth\GuestCookieAuth;
 use Kkb\Auth\KakkabaSessionAuth;
 use Kkb\Config;
-use Kkb\Coupons\MockCouponClient;
+use Kkb\Coupons\KgCouponClient;
 use Kkb\Db;
 use Kkb\Http\Request;
 
@@ -45,9 +47,14 @@ try {
     exit;
 }
 
-$auth = (getenv('KG_AUTH') === 'dev' && $env === 'dev') ? new DevHeaderAuth() : new KakkabaSessionAuth();
-$mockCoupons = (getenv('KG_COUPONS') ?: 'mock') === 'mock';
-$app = new App($db, $auth, new MockCouponClient($db), $mockCoupons, Config::load($db));
+$auth = match (getenv('KG_AUTH') ?: 'guest') {
+    'dev' => $env === 'dev' ? new DevHeaderAuth() : new KakkabaSessionAuth(),
+    'guest' => new GuestCookieAuth($db, (string) getenv('KG_SECRET'), (string) getenv('KG_ALLOWED_ORIGIN'), (string) (getenv('KG_BASE_PATH') ?: '/'), $env !== 'dev'),
+    default => new KakkabaSessionAuth(), // 까까바 계정 연동은 이후 (결정 D-2)
+};
+$mockCoupons = (getenv('KG_COUPONS') ?: 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
+$cfg = Config::load($db);
+$app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
 
 $req = Request::fromGlobals((string) (getenv('KG_BASE_PATH') ?: ''));
 if (!in_array($req->method, ['GET', 'POST'], true)) {

@@ -9,6 +9,7 @@ import { ApiFailure, newIdempotencyKey, type Api, type ItemKind } from './types.
 export class HttpApi implements Api {
   readonly mode = 'http' as const;
   private readonly base: string;
+  private guestTried = false;
   constructor(base: string) {
     const u = new URL(base);
     if (u.protocol !== 'https:') throw new Error('API 주소는 https만 허용합니다');
@@ -30,6 +31,11 @@ export class HttpApi implements Api {
           credentials: 'same-origin', cache: 'no-store', // 같은 도메인 PHP 세션 재사용 가능
         });
         if (res.ok) return (await res.json()) as T;
+        if (res.status === 401 && !this.guestTried) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
+          this.guestTried = true;
+          await fetch(`${this.base}/v1/auth/guest`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+          attempt--; continue;
+        }
         const err = await res.json().catch(() => ({}));
         throw new ApiFailure({ code: err.code ?? 'HTTP_' + res.status, message: err.message ?? '요청을 처리하지 못했습니다', status: res.status, retryAfterMs: Number(res.headers.get('Retry-After') ?? 0) * 1000 || undefined });
       } catch (e) {

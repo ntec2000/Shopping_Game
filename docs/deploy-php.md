@@ -23,8 +23,10 @@
 | `KG_DB_DSN` | `mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=path2027;charset=utf8mb4` (소켓 경로는 서버 확인) |
 | `KG_DB_USER`, `KG_DB_PASS` | API 전용 계정 |
 | `KG_ENV` | `staging` 또는 `production` (`dev`는 개발 토큰을 허용하므로 서버에 쓰지 말 것) |
-| `KG_AUTH` | `kakkaba` (세션 연동 구현 전에는 모든 요청 401) |
-| `KG_COUPONS` | `mock` (까까바 할인권 발급 연동 전) |
+| `KG_AUTH` | `guest` (자체 게스트 계정, 결정 D-2) |
+| `KG_SECRET` | 쿠키 서명 키: 32자 이상 무작위 (`php -r "echo bin2hex(random_bytes(32));"`) |
+| `KG_ALLOWED_ORIGIN` | `https://kkakkaba.com` |
+| `KG_COUPONS` | `kg` (게임 할인권 자체 원장, 결정 D-3) |
 | `KG_BASE_PATH` | `/api` |
 
 ## 4. 자동 아이템 작업자
@@ -33,13 +35,12 @@
 ```
 
 ## 5. 영상 (/video_clips/)
-- 원본은 `kkakkaba.com/video_clips/`에 둡니다. 폴더 목록 보기를 끄세요 (`Options -Indexes`).
-- 각 영상을 `kg_video_assets`에 등록합니다 (`duration_ms`, `content_hash`=파일 SHA-256, `status='PUBLISHED'`).
+- 원본은 `/www/video_clips/`에 둡니다 (파일명 영문·숫자·-·_). 폴더 목록 보기를 끄세요 (`Options -Indexes`).
+- 등록: `php /kg-api/bin/register-videos.php /www/video_clips videos.json` → 권리 확인 후 `--publish`.
 - 다음 단계: 짧게 만료되는 서명 링크로만 재생 허용, ffmpeg가 있으면 HLS 변환.
 
 ## 6. 운영 전 남은 일
 - 까까바 DB 구조 확인 결과와 질문: [kakkaba-db-notes.md](kakkaba-db-notes.md)
-- `KakkabaSessionAuth` 구현: 같은 도메인 PHP 세션에서 회원 번호 읽기 + Origin 검사 (회원 키 이름 확인 필요)
-- 까까바 할인권 실제 발급 클라이언트 (기존 할인권 테이블 구조 확인 필요)
+- (코바지갑 연동 결정 시) 까까바 로그인·할인권 어댑터 — 지금은 결정 D-1에 따라 하지 않음
 - 초대 코드 소유자 확인과 기존 통합 코드 중복 지급 방지
 - 운영 정책 값 승인 후 `kg_app_config`의 `policy` 행에 기록, `payoutEnabled`는 승인 전 false 유지

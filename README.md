@@ -10,7 +10,7 @@ pnpm install
 pnpm --filter @shopping-game/game-web dev     # http://localhost:5173 (모바일 화면 크기로 보세요)
 pnpm test                                     # 엔진 13개 + 영상 구간 3개 테스트
 pnpm --filter @shopping-game/engine simulate  # 10조합 × 20만 회 시뮬레이션
-pnpm test:api                                 # PHP 엔진 벡터 309개 + API 통합·동시성 50개 (로컬 MariaDB 필요)
+pnpm test:api                                 # PHP 엔진 309개 + API 통합·동시성 50개 + 로그인 9개 (로컬 MariaDB 필요)
 ```
 
 ## 구조
@@ -48,4 +48,4 @@ Node.js 22 이상(권장 26 LTS), pnpm 10, TypeScript 5.9.3, Vite 8.4.2, pretend
 - 서버 쪽 점검(인증, IDOR, rate limit)은 API 구현 때 진행
 
 ## 문서
-[가정](docs/assumptions.md) · [승인 필요 항목](docs/approvals.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동 가이드](docs/integration.md) · [PHP 배포 가이드](docs/deploy-php.md) · [시뮬레이션 결과](docs/simulation-results.md) · [추가 제안·개선 방향](docs/improvements.md) · [스킬 보고](docs/skill-report.md)
+[가정](docs/assumptions.md) · [승인 필요 항목](docs/approvals.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동 가이드](docs/integration.md) · [PHP 배포 가이드](docs/deploy-php.md) · [결정 기록](docs/decisions.md) · [시뮬레이션 결과](docs/simulation-results.md) · [추가 제안·개선 방향](docs/improvements.md) · [스킬 보고](docs/skill-report.md)

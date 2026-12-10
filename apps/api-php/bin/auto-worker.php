@@ -7,13 +7,13 @@ require __DIR__ . '/../src/autoload.php';
 use Kkb\App;
 use Kkb\Auth\KakkabaSessionAuth;
 use Kkb\Config;
-use Kkb\Coupons\MockCouponClient;
+use Kkb\Coupons\KgCouponClient;
 use Kkb\Db;
 
 $lock = fopen(sys_get_temp_dir() . '/kg-auto-worker.lock', 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit(0); // 중복 실행 방지
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
-$app = new App($db, new KakkabaSessionAuth(), new MockCouponClient($db), true, Config::load($db));
+$app = new App($db, new KakkabaSessionAuth(), new KgCouponClient($db), false, Config::load($db));
 $until = time() + 58;
 while (time() < $until) {
     $app->game()->autoTick();

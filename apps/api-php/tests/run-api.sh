@@ -13,3 +13,4 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 php tests/EngineTest.php
 php tests/ApiTest.php
+php tests/AuthTest.php

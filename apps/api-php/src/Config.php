@@ -22,6 +22,7 @@ final class Config
             'cooldownSec' => 15, 'timeCutCooldownSec' => 5, 'extendPermille' => 2,
             'itemCost' => ['timeCut' => 1, 'extend' => 1, 'auto' => 1],
             'winReward' => 50, 'dailyWinRewardLimit' => 3,
+            'welcomeCoupons' => 3,
         ],
         'exchange' => [
             ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 1000, 'faceValueWon' => 1000, 'validDays' => 30],
