@@ -9,6 +9,7 @@ use Kkb\Http\ApiError;
 use Kkb\Http\Request;
 use Kkb\Services\Game;
 use Kkb\Services\MiniGames;
+use Kkb\Services\Stores;
 use Kkb\Services\Rewards;
 use Kkb\Services\Videos;
 
@@ -22,6 +23,7 @@ final class App
     private Game $game;
     private Videos $videos;
     private MiniGames $mini;
+    public Stores $stores;
 
     public function __construct(
         private readonly Db $db,
@@ -36,7 +38,10 @@ final class App
         $this->game = new Game($db, $cfg, $ledger, $coupons, $rate);
         $this->videos = new Videos($db, $cfg, $ledger);
         $root = dirname(__DIR__);
-        $this->mini = new MiniGames($db, $cfg, $ledger, (string) (getenv('KG_CATALOG') ?: (is_file("$root/data/catalog.json") ? "$root/data/catalog.json" : dirname($root, 2) . '/data/catalog.json')));
+        $data = is_dir("$root/data") ? "$root/data" : dirname($root, 2) . '/data'; // 서버: /kg-api/data, 저장소: /data
+        $this->mini = new MiniGames($db, $cfg, $ledger, (string) (getenv('KG_CATALOG') ?: "$data/catalog.json"));
+        $this->game->auctionMetaPath = "$data/auctions.json";
+        $this->stores = new Stores($db, $cfg);
     }
 
     public function game(): Game { return $this->game; }
@@ -84,6 +89,7 @@ final class App
             ['POST', '#^/v1/rewards/invite$#', fn ($u) => $this->rewards->applyInvite($u, $body()['code'] ?? null)],
             ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
             ['GET', '#^/v1/auctions$#', fn () => $this->game->auctions()],
+            ['GET', "#^/v1/auctions/$id$#", fn ($u, $k, $a) => $this->game->auction($a)],
             ['GET', '#^/v1/game/config$#', fn () => $this->game->config()],
             ['GET', '#^/v1/rounds/active$#', fn ($u) => $this->game->active($u)],
             ['POST', '#^/v1/rounds$#', fn ($u) => $this->game->create($u, $body()['auctionId'] ?? null, $body()['bidPrice'] ?? null)],
@@ -94,10 +100,14 @@ final class App
             ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],
             ['GET', '#^/v1/stores$#', fn () => $this->mini->stores()],
+            ['GET', '#^/v1/my/stores$#', fn ($u) => $this->stores->mine($u)],
+            ['POST', '#^/v1/my/stores$#', fn ($u) => $this->stores->create($u, $body()['name'] ?? null, $body()['type'] ?? null, $body()['intro'] ?? null)],
+            ['POST', "#^/v1/my/stores/$id/items$#", fn ($u, $k, $a) => $this->stores->addItem($u, $a, $body()['name'] ?? null, $body()['price'] ?? null, $body()['image'] ?? null)],
+            ['POST', "#^/v1/my/stores/$id/items/([A-Za-z0-9-]{1,40})/delete$#", fn ($u, $k, $a, $b) => $this->stores->removeItem($u, $a, $b)],
             ['GET', '#^/v1/minigames/status$#', fn ($u) => $this->mini->status($u)],
             ['POST', '#^/v1/minigames/memory$#', fn ($u) => $this->mini->memoryStart($u, $body()['storeId'] ?? null, $body()['pairs'] ?? null)],
             ['POST', "#^/v1/minigames/memory/$id/flip$#", fn ($u, $k, $a) => $this->mini->memoryFlip($u, $a, $body()['index'] ?? null)],
-            ['POST', '#^/v1/minigames/quiz$#', fn ($u) => $this->mini->quizStart($u)],
+            ['POST', '#^/v1/minigames/quiz$#', fn ($u) => $this->mini->quizStart($u, is_string($body()['kind'] ?? null) ? $body()['kind'] : 'quiz')],
             ['POST', "#^/v1/minigames/quiz/$id/answer$#", fn ($u, $k, $a) => $this->mini->quizAnswer($u, $a, $body()['q'] ?? null, $body()['choice'] ?? null)],
             ['POST', '#^/v1/minigames/shoot$#', fn ($u) => $this->mini->shootStart($u, $body()['storeId'] ?? null)],
             ['POST', "#^/v1/minigames/shoot/$id/finish$#", fn ($u, $k, $a) => $this->mini->shootFinish($u, $a, $body()['hits'] ?? null)],
@@ -105,8 +115,8 @@ final class App
         ];
         foreach ($routes as [$method, $re, $fn]) {
             if ($method === $m && preg_match($re, $p, $mm) === 1) {
-                $arg = $mm[1] ?? null;
-                return [$method . ' ' . $re, fn (string $u, string $k) => $fn($u, $k, $arg)];
+                $arg = $mm[1] ?? null; $arg2 = $mm[2] ?? null;
+                return [$method . ' ' . $re, fn (string $u, string $k) => $fn($u, $k, $arg, $arg2)];
             }
         }
         return null;

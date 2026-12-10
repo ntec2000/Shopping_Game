@@ -7,6 +7,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
   for (const [k, v] of Object.entries(attrs)) {
     if (v === undefined || v === false) continue;
     if (k.startsWith('on')) { if (typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener); continue; } // 문자열 on* 속성 금지
+    if (k === 'style') { el.style.cssText = String(v); continue; } // CSP(style-src 'self'): 속성 대신 CSSOM으로
     if (v === true) el.setAttribute(k, '');
     else el.setAttribute(k, String(v));
   }

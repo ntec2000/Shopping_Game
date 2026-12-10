@@ -8,14 +8,15 @@ OUT=out/pkg; rm -rf "$OUT"; mkdir -p "$OUT"/{kg-api/data,www/api,www/reward,sql/
 # 1) 화면: 실제 API 모드로 빌드
 (cd apps/game-web && VITE_API_MODE=http VITE_API_BASE=https://kkakkaba.com/api npx vite build --outDir "../../$OUT/www/reward" --emptyOutDir >/dev/null)
 cp deploy/reward.htaccess "$OUT/www/reward/.htaccess"
+mkdir -p "$OUT/www/reward/uploads" && cp deploy/uploads.htaccess "$OUT/www/reward/uploads/.htaccess" # 매장 상품 사진 (스크립트 실행 차단)
 # 2) API 입구 (웹 루트 안)
 cp apps/api-php/public/index.php apps/api-php/public/.htaccess "$OUT/www/api/"
 # 3) API 코드 (웹 루트 밖 /kg-api). config.php는 넣지 않는다 (비밀번호는 서버에서만 작성)
 cp -r apps/api-php/src apps/api-php/bin apps/api-php/config.example.php "$OUT/kg-api/"
-cp data/catalog.json "$OUT/kg-api/data/"
+cp data/catalog.json data/auctions.json "$OUT/kg-api/data/"
 cp deploy/kg-api.htaccess "$OUT/kg-api/.htaccess"
 # 4) DB: 운영에 실행할 것과 스테이징 전용 분리
-cp db/mariadb/0001_game_rewards.sql db/mariadb/0003_minigames.sql db/mariadb/0004_items_v2.sql db/mariadb/0005_quiz.sql "$OUT/sql/"
+cp db/mariadb/0001_game_rewards.sql db/mariadb/0003_minigames.sql db/mariadb/0004_items_v2.sql db/mariadb/0005_quiz.sql db/mariadb/0006_auctions_v2.sql db/mariadb/0007_stores.sql "$OUT/sql/"
 cp db/mariadb/0002_seed_dev.sql "$OUT/sql/staging-only/"
 cp deploy/CHECKLIST.md deploy/FIX-500.md deploy/kg-check.php "$OUT/"
 # 비밀값이 섞이지 않았는지 확인

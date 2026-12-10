@@ -2,7 +2,7 @@
  * 미니게임 판정 규칙 (PHP Services/MiniGames.php와 같은 규칙). mock 서버와 테스트가 쓴다.
  * 화면 코드는 이 판정을 쓰지 않는다: 실제 판정은 서버에서만 한다.
  */
-import type { ShootHit, ShootTarget, Store } from './types.ts';
+import type { CardItem, PublicItem, QuizKind, QuizQuestion, ShootHit, ShootTarget, Store } from './types.ts';
 
 /** CSPRNG 기반 [0, n) 정수 (거부 표본으로 치우침 제거) */
 export function randInt(n: number): number {
@@ -61,4 +61,55 @@ export function quizChoices(price: number): number[] {
     if (opts.length === 4) break;
   }
   return shuffle(opts);
+}
+
+const won = (v: number) => `${new Intl.NumberFormat('ko-KR').format(v)}원`;
+/** 정답이 되는 정보를 뺀 공개용 상품 */
+export function publicCard(i: CardItem, price = false, store = true): PublicItem {
+  const { price: p, storeName, ...rest } = i;
+  return { ...rest, ...(price ? { price: p } : {}), ...(store ? { storeName } : {}) };
+}
+
+/** 문제 하나와 정답 위치 (PHP MiniGames::question과 같은 규칙) */
+export function makeQuestion(kind: QuizKind, items: CardItem[]): [QuizQuestion, number] {
+  const ids = shuffle(items);
+  const distinct = (n: number) => { const seen = new Set<number>(); const out: CardItem[] = [];
+    for (const i of ids) { if (seen.has(i.price)) continue; seen.add(i.price); out.push(i); if (out.length === n) break; } return out; };
+  const pick = (list: CardItem[]) => list.map((i) => ({ item: publicCard(i) }));
+  switch (kind) {
+    case 'quiz': {
+      const it = ids[0]!, opts = quizChoices(it.price);
+      return [{ prompt: `${it.name}, 얼마일까요?`, item: publicCard(it), choices: opts.map((v) => ({ label: won(v) })) }, opts.indexOf(it.price)];
+    }
+    case 'hilo': {
+      const two = distinct(2);
+      return [{ prompt: '더 비싼 상품은?', choices: pick(two) }, two[0]!.price > two[1]!.price ? 0 : 1];
+    }
+    case 'cheapest': {
+      const four = distinct(4);
+      const min = four.reduce((m, x, k) => (x.price < four[m]!.price ? k : m), 0);
+      return [{ prompt: '가장 싼 상품은?', choices: pick(four) }, min];
+    }
+    case 'whichstore': {
+      const it = ids[0]!, right = it.storeName;
+      const wrong = shuffle([...new Set(items.map((x) => x.storeName))].filter((n) => n !== right)).slice(0, 3);
+      const opts = shuffle([right, ...wrong]);
+      return [{ prompt: '이 상품은 어느 매장 상품일까요?', item: publicCard(it, true, false), choices: opts.map((label) => ({ label })) }, opts.indexOf(right)];
+    }
+    case 'budget': {
+      for (const b of shuffle([5000, 10000, 20000, 50000])) {
+        const under = ids.filter((i) => i.price <= b), over = ids.filter((i) => i.price > b);
+        if (under.length && over.length >= 3) {
+          const opts = shuffle([under[0]!, ...over.slice(0, 3)]);
+          return [{ prompt: `${won(b)}으로 살 수 있는 상품은?`, choices: pick(opts) }, opts.indexOf(under[0]!)];
+        }
+      }
+      return makeQuestion('cheapest', items);
+    }
+    case 'flash': {
+      const shown = ids.slice(0, 4), extra = ids[4]!;
+      const opts = shuffle([...shown.slice(0, 3), extra]);
+      return [{ prompt: '방금 보지 못한 상품은?', show: shown.map((i) => publicCard(i)), showMs: 3000, choices: pick(opts) }, opts.indexOf(extra)];
+    }
+  }
 }

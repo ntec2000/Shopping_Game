@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Api, type ItemKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Api, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -60,6 +60,7 @@ export class HttpApi implements Api {
   exchange = (itemId: string) => this.call<any>('POST', '/v1/rewards/exchanges', { itemId });
 
   auctions = () => this.call<any>('GET', '/v1/auctions');
+  auction = (id: string) => this.call<any>('GET', `/v1/auctions/${encodeURIComponent(id)}`);
   gameConfig = () => this.call<any>('GET', '/v1/game/config');
   activeRound = () => this.call<any>('GET', '/v1/rounds/active');
   getRound = (id: string) => this.call<any>('GET', `/v1/rounds/${encodeURIComponent(id)}`);
@@ -76,8 +77,13 @@ export class HttpApi implements Api {
   miniStatus = () => this.call<any>('GET', '/v1/minigames/status');
   memoryStart = (storeId: string | null, pairs: number) => this.call<any>('POST', '/v1/minigames/memory', { storeId, pairs });
   memoryFlip = (id: string, index: number) => this.call<any>('POST', `/v1/minigames/memory/${encodeURIComponent(id)}/flip`, { index });
-  quizStart = () => this.call<any>('POST', '/v1/minigames/quiz');
+  quizStart = (kind: QuizKind = 'quiz') => this.call<any>('POST', '/v1/minigames/quiz', { kind });
   quizAnswer = (id: string, q: number, choice: number) => this.call<any>('POST', `/v1/minigames/quiz/${encodeURIComponent(id)}/answer`, { q, choice });
   shootStart = (storeId: string) => this.call<any>('POST', '/v1/minigames/shoot', { storeId });
   shootFinish = (id: string, hits: unknown) => this.call<any>('POST', `/v1/minigames/shoot/${encodeURIComponent(id)}/finish`, { hits });
+
+  myStores = () => this.call<any>('GET', '/v1/my/stores');
+  createStore = (input: unknown) => this.call<any>('POST', '/v1/my/stores', input);
+  addStoreItem = (storeId: string, input: unknown) => this.call<any>('POST', `/v1/my/stores/${encodeURIComponent(storeId)}/items`, input);
+  removeStoreItem = (storeId: string, itemId: string) => this.call<any>('POST', `/v1/my/stores/${encodeURIComponent(storeId)}/items/${encodeURIComponent(itemId)}/delete`);
 }

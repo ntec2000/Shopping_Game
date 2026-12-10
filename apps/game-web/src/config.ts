@@ -26,8 +26,11 @@ export const DEV_POLICY = {
     dailyRewardLimit: 3,
     memory: { pairs: { 6: 10, 8: 15, 10: 20 } as Record<number, number>, minMsPerPair: 1500, timeLimitMs: 180_000 },
     quiz: { questions: 5, passScore: 4, reward: 10, dailyRewardLimit: 1, timeLimitMs: 120_000 },
+    easy: { kinds: ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as const, questions: 5, passScore: 4, reward: 5, dailyRewardLimit: 1, timeLimitMs: 120_000 },
     shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 15], [20, 10], [10, 5]] as [number, number][] },
   },
+  game2: { dailyAuctions: 6 },
+  stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },
   exchange: [
     { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 1000, faceValueWon: 1000, validDays: 30 },
     { id: 'cp-3000', title: '까까바 3,000원 할인권', costPoints: 3000, faceValueWon: 3000, validDays: 30 },

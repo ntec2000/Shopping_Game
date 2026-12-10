@@ -21,7 +21,7 @@ final class Config
         'game' => [
             'cooldownSec' => 15, 'timeCutCooldownSec' => 5, 'extendPermille' => 2,
             'itemCost' => ['timeCut' => 1, 'extend' => 1, 'auto' => 1, 'cap' => 1, 'shield' => 1],
-            'capPermille' => 50, 'minBidPermille' => 300,
+            'capPermille' => 50, 'minBidPermille' => 300, 'dailyAuctions' => 6,
             'winReward' => 50, 'dailyWinRewardLimit' => 3,
             'welcomeCoupons' => 3,
         ],
@@ -34,8 +34,11 @@ final class Config
             'dailyRewardLimit' => 3, // 게임 종류별 하루 보상 횟수
             'memory' => ['pairs' => [6 => 10, 8 => 15, 10 => 20], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
             'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 10, 'dailyRewardLimit' => 1, 'timeLimitMs' => 120000],
+            // 쉬운 게임 5종 (문제형, 서버 판정): 5문제 중 4개 이상이면 보상, 종류별 하루 1회
+            'easy' => ['kinds' => ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'], 'questions' => 5, 'passScore' => 4, 'reward' => 5, 'dailyRewardLimit' => 1, 'timeLimitMs' => 120000],
             'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 15], [20, 10], [10, 5]]],
         ],
+        'stores' => ['autoApprove' => true, 'maxPerUser' => 3, 'maxItems' => 12, 'minItemsForGames' => 4, 'maxImageBytes' => 3_000_000],
         'rateLimitPerMinute' => 120,
     ];
 

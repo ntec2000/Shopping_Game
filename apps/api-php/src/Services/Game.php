@@ -30,13 +30,57 @@ final class Game
         $this->rate ??= Engine::cryptoRate(...);
     }
 
+    public string $auctionMetaPath = '';
+
+    /** 오늘(KST) 진열할 경매: 날짜별로 섞은 6개, 고가(100만원 이상) 1개 이상 포함. 참여자 수는 실제 라운드를 연 사람 수. */
     public function auctions(): array
     {
-        $rows = $this->db->all("SELECT id, name, category, start_price, purchase_rate_permille FROM kg_auction_items WHERE status = 'OPEN' ORDER BY created_at, id");
+        $rows = $this->db->all("SELECT id, name, category, start_price, purchase_rate_permille FROM kg_auction_items WHERE status = 'OPEN'");
+        $day = Db::kstDay($this->db->nowMs());
+        usort($rows, fn ($a, $b) => crc32($a['id'] . $day) <=> crc32($b['id'] . $day));
+        $pick = array_slice($rows, 0, (int) $this->cfg->get('game.dailyAuctions'));
+        if ($pick && !array_filter($pick, fn ($r) => (int) $r['start_price'] >= 1_000_000)) {
+            foreach ($rows as $r) if ((int) $r['start_price'] >= 1_000_000) { $pick[count($pick) - 1] = $r; break; }
+        }
+        return $this->decorate($pick, $day);
+    }
+
+    /** 개별 상품 (오늘 진열에서 빠졌어도 진행 중 라운드는 열 수 있어야 함) */
+    public function auction(string $id): array
+    {
+        $r = $this->db->one("SELECT id, name, category, start_price, purchase_rate_permille FROM kg_auction_items WHERE id = ? AND status = 'OPEN'", [$id]);
+        if (!$r) throw ApiError::notFound('끝났거나 없는 경매예요');
+        return $this->decorate([$r], Db::kstDay($this->db->nowMs()))[0];
+    }
+
+    private function decorate(array $rows, string $day): array
+    {
+        $ids = array_column($rows, 'id');
+        $counts = [];
+        if ($ids) {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $since = Db::msToDt((int) Db::dtToMs($day . ' 00:00:00') - 9 * 3_600_000); // KST 0시
+            foreach ($this->db->all("SELECT auction_id, COUNT(DISTINCT user_id) AS n, COUNT(DISTINCT CASE WHEN created_at >= ? THEN user_id END) AS t FROM kg_rounds WHERE auction_id IN ($in) GROUP BY auction_id",
+                array_merge([$since], $ids)) as $c) $counts[$c['auction_id']] = $c;
+        }
+        $meta = $this->auctionMeta();
         return array_map(fn ($r) => [
             'id' => $r['id'], 'name' => $r['name'], 'category' => $r['category'], 'startPrice' => (string) $r['start_price'],
             'purchaseRatePermille' => (int) $r['purchase_rate_permille'], 'thumb' => $r['category'], 'hue' => crc32($r['id']) % 360,
+            'emoji' => $meta[$r['id']]['emoji'] ?? null, 'detail' => $meta[$r['id']]['detail'] ?? null,
+            'participants' => (int) ($counts[$r['id']]['n'] ?? 0), 'todayParticipants' => (int) ($counts[$r['id']]['t'] ?? 0),
         ], $rows);
+    }
+
+    private function auctionMeta(): array
+    {
+        static $cache = null;
+        if ($cache === null) {
+            $j = $this->auctionMetaPath !== '' ? json_decode((string) @file_get_contents($this->auctionMetaPath), true) : null;
+            $cache = [];
+            foreach ((array) ($j['items'] ?? []) as $i) $cache[$i['id']] = $i;
+        }
+        return $cache;
     }
 
     public function config(): array

@@ -1,6 +1,6 @@
 import { api, ApiFailure, type HeartbeatInput, type VideoItem, type VideoSession } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
-import { fmtClock, h, svg, toast } from '../ui/dom.ts';
+import { fmtClock, fmtNum, h, svg, toast } from '../ui/dom.ts';
 import { icBack, icCC, icFlag, icMute, icPause, icPlay, icSound } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
@@ -21,20 +21,32 @@ export function videosPage(): Page {
   const reels: { root: HTMLElement; bar: HTMLElement; play: HTMLButtonElement; cc: HTMLElement; video: HTMLVideoElement | null }[] = [];
   const cur = () => reels[idx]?.video ?? null;
 
-  const ringFg = svg('circle', { cx: 28, cy: 28, r: 24, fill: 'none', stroke: '#30D1B4', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-dasharray': '150.8', 'stroke-dashoffset': '150.8' });
-  const ringText = h('span', { class: 'num' }, '0초');
-  const ring = h('div', { class: 'ring', role: 'progressbar', 'aria-label': '다음 적립까지 시청 시간', 'aria-valuemin': 0, 'aria-valuemax': 60 },
-    svg('svg', { viewBox: '0 0 56 56', width: 56, height: 56 }, svg('circle', { cx: 28, cy: 28, r: 24, fill: 'none', stroke: 'rgba(255,255,255,.25)', 'stroke-width': 6 }), ringFg), ringText);
+  // 포인트 코인 배지: 원형 타이머가 60초마다 한 바퀴 돌고, 아래 알약에 내 포인트를 보여 준다
+  const C_LEN = 163.4; // 2πr, r=26
+  const ringFg = svg('circle', { cx: 32, cy: 32, r: 26, fill: 'none', stroke: '#30D1B4', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': String(C_LEN), 'stroke-dashoffset': String(C_LEN) });
+  const ringText = h('span', { class: 'coinring__pts num' }, '-');
+  const coin = h('span', { class: 'coinring__coin', 'aria-hidden': 'true' }, 'P');
+  const ring = h('div', { class: 'coinring', role: 'progressbar', 'aria-label': '다음 적립까지 시청 시간', 'aria-valuemin': 0, 'aria-valuemax': 60 },
+    svg('svg', { viewBox: '0 0 64 64', width: 64, height: 64 }, svg('circle', { cx: 32, cy: 32, r: 26, fill: 'rgba(0,0,0,.45)', stroke: 'rgba(255,255,255,.22)', 'stroke-width': 5 }), ringFg), coin, ringText);
+  let shownPoints = -1;
   const status = h('p', { class: 'feed__status', 'aria-live': 'polite' }, '불러오는 중');
   const feed = h('div', { class: 'feed', tabindex: '-1' });
   const hud = h('div', { class: 'feed__hud' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '영상 닫기', onclick: () => closeOrBack() }, icBack()), status, ring);
 
-  function paintRing() {
-    const v = Math.min(unitMs, carryMs); // 서버가 인정한 값만 표시 (클라이언트 추정 없음)
-    ringFg.setAttribute('stroke-dashoffset', String(150.8 * (1 - v / unitMs)));
-    ringText.textContent = limitReached ? '완료' : `${Math.floor(v / 1000)}초`;
+  /** 서버가 인정한 시간(carryMs)에, 재생 중이면 마지막 heartbeat 이후 경과분을 화면에서만 더해 부드럽게 돈다. 적립은 서버 값만. */
+  function paintRing(extraMs = 0) {
+    const v = limitReached ? unitMs : Math.min(unitMs, carryMs + Math.min(extraMs, HEARTBEAT_MS + 1000));
+    ringFg.setAttribute('stroke-dashoffset', String(C_LEN * (1 - v / unitMs)));
     ring.setAttribute('aria-valuenow', String(Math.floor(v / 1000)));
+  }
+  function showPoints(p: number, gained: number) {
+    if (shownPoints >= 0 && gained > 0) {
+      ring.classList.remove('is-gain'); void ring.offsetWidth; ring.classList.add('is-gain');
+      const pop = h('span', { class: 'coinring__pop num', 'aria-hidden': 'true' }, `+${gained}`);
+      ring.append(pop); setTimeout(() => pop.remove(), 1200);
+    }
+    shownPoints = p; ringText.textContent = fmtNum(p);
   }
 
   async function beat(state: HeartbeatInput['state']) {
@@ -43,7 +55,9 @@ export function videosPage(): Page {
     try {
       const r = await api.heartbeat(session.id, { seq: ++seq, state, positionMs: Math.floor(pos) });
       carryMs = r.summary.carryMs; unitMs = 60_000; limitReached = r.limitReached;
-      if (r.credited > 0) toast(`${r.credited * r.summary.pointsPerUnit}포인트 적립`);
+      const gained = r.credited * r.summary.pointsPerUnit;
+      if (gained > 0) toast(`${gained}포인트 적립`);
+      showPoints(r.points, gained);
       status.textContent = limitReached ? '오늘 적립 한도에 도달했어요 · 시청은 계속할 수 있어요' : '시청 중 적립';
       paintRing();
     } catch (e) {
@@ -79,6 +93,7 @@ export function videosPage(): Page {
       const r = reels[idx];
       if (r && v.durationMs) r.bar.style.width = `${(pos / v.durationMs) * 100}%`;
       if (playing && !vid.paused && t - lastBeat >= HEARTBEAT_MS) void beat('playing');
+      if (session) paintRing(playing && !vid.paused ? t - lastBeat : 0);
     } else if (v && playing && !document.hidden) {
       pos += Math.min(dt, 250); // 영상 파일이 없으면 재생 시뮬레이션
       if (pos >= v.durationMs) {
@@ -89,6 +104,7 @@ export function videosPage(): Page {
       const r = reels[idx];
       if (r) r.bar.style.width = `${(pos / v.durationMs) * 100}%`;
       if (t - lastBeat >= HEARTBEAT_MS) void beat('playing');
+      if (session) paintRing(t - lastBeat);
     }
     raf = requestAnimationFrame(frame);
   }
@@ -156,6 +172,7 @@ export function videosPage(): Page {
   const cleanup: (() => void)[] = [];
 
   async function load() {
+    void api.summary().then((x) => showPoints(x.points, 0)).catch(() => {});
     el.replaceChildren(loading(2));
     try {
       const sum = await api.summary();

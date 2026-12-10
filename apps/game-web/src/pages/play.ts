@@ -2,13 +2,15 @@ import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } fro
 import { fmtWon, h, set } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
+import { QUIZ_GAMES } from './quiz.ts';
 
 let cache: Promise<StoreCatalog> | null = null;
 export const loadStores = () => (cache ??= api.stores().catch((e) => { cache = null; throw e; }));
+export const resetStores = () => { cache = null; };
 
 /** 상품 그림: AI 생성 사진이 있으면 사진, 없으면 매장 색으로 만든 일러스트 카드 */
 export function productArt(item: StoreItem | CardItem, hue: number, cls = 'art') {
-  if (item.img) return h('img', { class: cls, src: `./${item.img}`, alt: item.name, loading: 'lazy', decoding: 'async', draggable: 'false' });
+  if (item.img) return h('img', { class: cls, src: item.img.startsWith('data:image/') ? item.img : `./${item.img}`, alt: item.name, loading: 'lazy', decoding: 'async', draggable: 'false' });
   const el = h('div', { class: `${cls} art--drawn`, role: 'img', 'aria-label': item.name }, item.emoji ? h('i', { 'aria-hidden': 'true' }, item.emoji) : null, h('span', {}, item.name));
   el.style.setProperty('--hue', String(hue));
   return el;
@@ -35,9 +37,20 @@ export function playHubPage(): Page {
             h('p', { class: 'game__name' }, g.name),
             h('p', { class: 'game__desc' }, g.desc),
             g.href === '#/memory' ? h('p', { class: 'game__left num' }, left(st.memory)) : g.href === '#/shoot' ? h('p', { class: 'game__left num' }, left(st.shoot)) : g.href === '#/quiz' ? h('p', { class: 'game__left num' }, left(st.quiz)) : null))),
+        h('section', { class: 'sheet', 'aria-labelledby': 'ez' },
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'ez' }, '1분 게임'), h('span', { class: 'muted num' }, `성공하면 각 ${st.easy[0]?.reward ?? 5}P`)),
+          h('div', { class: 'easy' }, ...st.easy.map((e, i) => {
+            const a = h('a', { class: `easy__tile${e.rewardedToday >= e.dailyLimit ? ' is-done' : ''}`, href: `#/easy/${e.kind}`, style: `--i:${i}` },
+              h('span', { class: 'easy__icon', 'aria-hidden': 'true' }, QUIZ_GAMES[e.kind].icon),
+              h('b', {}, QUIZ_GAMES[e.kind].name),
+              h('small', {}, e.rewardedToday >= e.dailyLimit ? '오늘 완료' : `+${e.reward}P`));
+            return a;
+          }))),
         h('section', { class: 'sheet', 'aria-labelledby': 'st' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'st' }, '동네 매장 20곳'), h('a', { class: 'link', href: '#/stores' }, '모두 보기')),
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'st' }, `동네 매장 ${cat.stores.length}곳`), h('a', { class: 'link', href: '#/stores' }, '모두 보기')),
           h('div', { class: 'strip' }, ...cat.stores.map((s) => storeChip(s)))),
+        h('a', { class: 'banner-reg', href: '#/my-stores' },
+          h('b', {}, '내 가게도 게임에 올려 보세요'), h('span', {}, '매장 정보·상품·사진을 직접 등록')),
         h('p', { class: 'notice' }, cat.notice));
     } catch { set(el, retryView(load)); }
   }
@@ -56,10 +69,11 @@ export function storesPage(): Page {
     set(el, loading(4));
     try {
       const cat = await loadStores();
-      set(el, h('section', { class: 'sheet' },
+      set(el, h('a', { class: 'banner-reg', href: '#/my-stores' }, h('b', {}, '내 매장 등록하기'), h('span', {}, '상품 4개부터 게임에 나와요')),
+        h('section', { class: 'sheet' },
         ...cat.stores.map((s) => h('a', { class: 'lot', href: `#/store/${s.id}` },
           productArt(s.items[0]!, s.hue, 'thumb thumb--art'),
-          h('div', {}, h('p', { class: 'lot__name' }, s.name), h('p', { class: 'lot__price' }, `${s.type} · 메뉴 ${s.items.length}개`)),
+          h('div', {}, h('p', { class: 'lot__name' }, s.name), h('p', { class: 'lot__price' }, `${s.type} · 메뉴 ${s.items.length}개`, s.registered ? ' · 직접 등록' : '')),
           h('span', { class: 'btn btn--ghost', 'aria-hidden': 'true' }, '보기')))),
         h('p', { class: 'notice' }, cat.notice));
     } catch { set(el, retryView(load)); }
@@ -80,11 +94,12 @@ export function storePage(id: string): Page {
       set(el,
         h('section', { class: 'sheet' },
           h('div', { class: 'sheet__head' }, h('h2', {}, s.name), h('span', { class: 'tag' }, s.type)),
+          s.intro ? h('p', { class: 'muted' }, s.intro) : null,
           h('ul', { class: 'menu' }, ...s.items.map((i) => h('li', {}, productArt(i, s.hue, 'menu__art'), h('p', { class: 'menu__name' }, i.name), h('p', { class: 'menu__price num' }, fmtWon(i.price)))))),
         h('div', { class: 'cta-row' },
           h('a', { class: 'btn btn--mint btn--block', href: `#/memory?store=${s.id}`, role: 'button' }, '이 매장 카드 뒤집기'),
           h('a', { class: 'btn btn--block', href: `#/shoot?store=${s.id}`, role: 'button' }, '이 매장 상품 격파')),
-        h('p', { class: 'notice' }, '게임용 가상 매장이에요. 실제로 주문할 수 없어요.'));
+        h('p', { class: 'notice' }, s.registered ? '회원이 직접 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.'));
     } catch { set(el, retryView(load)); }
   }
   void load();

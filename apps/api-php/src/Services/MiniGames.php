@@ -17,6 +17,7 @@ use Kkb\Ledger;
 final class MiniGames
 {
     private ?array $catalog = null;
+    private ?array $items = null;
 
     public function __construct(
         private readonly Db $db,
@@ -40,6 +41,7 @@ final class MiniGames
             'memory' => ['rewardedToday' => $get('mini_memory'), 'dailyLimit' => $limit, 'rewards' => $this->memoryRewards()],
             'quiz' => ['rewardedToday' => $get('mini_quiz'), 'dailyLimit' => (int) $this->cfg->get('mini.quiz.dailyRewardLimit'), 'reward' => (int) $this->cfg->get('mini.quiz.reward'),
                 'questions' => (int) $this->cfg->get('mini.quiz.questions'), 'passScore' => (int) $this->cfg->get('mini.quiz.passScore')],
+            'easy' => array_map(fn ($k) => ['kind' => $k, 'name' => self::NAMES[$k], 'rewardedToday' => $get("mini_$k"), 'dailyLimit' => (int) $this->cfg->get('mini.easy.dailyRewardLimit'), 'reward' => (int) $this->cfg->get('mini.easy.reward')], $this->cfg->get('mini.easy.kinds')),
             'shoot' => ['rewardedToday' => $get('mini_shoot'), 'dailyLimit' => $limit, 'tiers' => array_map(fn ($t) => ['hits' => $t[0], 'points' => $t[1]], $this->cfg->get('mini.shoot.tiers'))],
         ];
     }
@@ -112,47 +114,98 @@ final class MiniGames
         });
     }
 
-    // ---------- 가격 맞히기 퀴즈 ----------
+    // ---------- 문제형 게임: 가격 맞히기(quiz) + 쉬운 게임 5종 ----------
 
-    /** 문제마다 상품 1개와 가격 보기 4개. 정답 위치는 서버에만 있다. */
-    public function quizStart(string $userId): array
+    private function qcfg(string $kind): array
     {
-        $c = $this->cfg->get('mini.quiz');
-        $ids = array_slice(self::shuffle(array_keys($this->allItems())), 0, (int) $c['questions']);
-        $qs = []; $answers = [];
-        foreach ($ids as $id) {
-            $price = $this->allItems()[$id]['price'];
-            $opts = [$price];
-            foreach (self::shuffle([0.5, 0.7, 0.8, 1.25, 1.4, 1.8]) as $f) {
-                $v = (int) max(500, round($price * $f / 500) * 500);
-                if (!in_array($v, $opts, true)) $opts[] = $v;
-                if (count($opts) === 4) break;
-            }
-            $opts = self::shuffle($opts);
-            $answers[] = array_search($price, $opts, true);
-            $i = $this->publicItem($id); unset($i['price']);
-            $qs[] = ['item' => $i, 'choices' => $opts];
+        if ($kind === 'quiz') return $this->cfg->get('mini.quiz');
+        if (!in_array($kind, $this->cfg->get('mini.easy.kinds'), true)) throw ApiError::badRequest('INVALID_GAME', '없는 게임이에요');
+        return $this->cfg->get('mini.easy');
+    }
+
+    /** 공개용 상품 (가격·매장 숨김 여부 선택) */
+    private function card(string $id, bool $price = false, bool $store = true): array
+    {
+        $i = $this->publicItem($id);
+        if (!$price) unset($i['price']);
+        if (!$store) unset($i['storeName']);
+        return $i;
+    }
+
+    /** @return array{0:array,1:int} [문제, 정답 위치] */
+    private function question(string $kind): array
+    {
+        $all = $this->allItems();
+        $ids = self::shuffle(array_keys($all));
+        $price = fn ($id) => $all[$id]['price'];
+        $distinct = function (int $n) use ($ids, $price): array { $out = []; $seen = [];
+            foreach ($ids as $id) { if (isset($seen[$price($id)])) continue; $seen[$price($id)] = 1; $out[] = $id; if (count($out) === $n) break; } return $out; };
+        switch ($kind) {
+            case 'quiz':
+                $id = $ids[0]; $p = $price($id); $opts = [$p];
+                foreach (self::shuffle([0.5, 0.7, 0.8, 1.25, 1.4, 1.8]) as $f) { $v = (int) max(500, round($p * $f / 500) * 500); if (!in_array($v, $opts, true)) $opts[] = $v; if (count($opts) === 4) break; }
+                $opts = self::shuffle($opts);
+                return [['prompt' => "{$all[$id]['name']}, 얼마일까요?", 'item' => $this->card($id), 'choices' => array_map(fn ($v) => ['label' => number_format($v) . '원'], $opts)], array_search($p, $opts, true)];
+            case 'hilo':
+                $two = $distinct(2);
+                return [['prompt' => '더 비싼 상품은?', 'choices' => array_map(fn ($id) => ['item' => $this->card($id)], $two)], $price($two[0]) > $price($two[1]) ? 0 : 1];
+            case 'cheapest':
+                $four = $distinct(4); $min = 0;
+                foreach ($four as $k => $id) if ($price($id) < $price($four[$min])) $min = $k;
+                return [['prompt' => '가장 싼 상품은?', 'choices' => array_map(fn ($id) => ['item' => $this->card($id)], $four)], $min];
+            case 'whichstore':
+                $id = $ids[0]; $right = $all[$id]['storeName'];
+                $names = array_values(array_unique(array_map(fn ($x) => $x['storeName'], $all)));
+                $wrong = array_slice(self::shuffle(array_values(array_diff($names, [$right]))), 0, 3);
+                $opts = self::shuffle(array_merge([$right], $wrong));
+                return [['prompt' => '이 상품은 어느 매장 상품일까요?', 'item' => $this->card($id, true, false), 'choices' => array_map(fn ($n) => ['label' => $n], $opts)], array_search($right, $opts, true)];
+            case 'budget':
+                foreach (self::shuffle([5000, 10000, 20000, 50000]) as $b) {
+                    $under = array_values(array_filter($ids, fn ($id) => $price($id) <= $b));
+                    $over = array_values(array_filter($ids, fn ($id) => $price($id) > $b));
+                    if ($under && count($over) >= 3) {
+                        $opts = self::shuffle(array_merge([$under[0]], array_slice($over, 0, 3)));
+                        return [['prompt' => number_format($b) . '원으로 살 수 있는 상품은?', 'choices' => array_map(fn ($id) => ['item' => $this->card($id)], $opts)], array_search($under[0], $opts, true)];
+                    }
+                }
+                return $this->question('cheapest');
+            case 'flash':
+                $shown = array_slice($ids, 0, 4); $extra = $ids[4];
+                $opts = self::shuffle(array_merge(array_slice($shown, 0, 3), [$extra]));
+                return [['prompt' => '방금 보지 못한 상품은?', 'show' => array_map(fn ($id) => $this->card($id), $shown), 'showMs' => 3000,
+                    'choices' => array_map(fn ($id) => ['item' => $this->card($id)], $opts)], array_search($extra, $opts, true)];
         }
-        return $this->db->tx(function () use ($userId, $qs, $answers, $c) {
+        throw ApiError::badRequest('INVALID_GAME', '없는 게임이에요');
+    }
+
+    public function quizStart(string $userId, string $kind = 'quiz'): array
+    {
+        $c = $this->qcfg($kind);
+        $qs = []; $answers = [];
+        for ($i = 0; $i < (int) $c['questions']; $i++) { [$q, $a] = $this->question($kind); $qs[] = $q; $answers[] = $a; }
+        return $this->db->tx(function () use ($userId, $kind, $qs, $answers, $c) {
             $now = $this->db->nowMs();
-            $this->db->run("UPDATE kg_minigame_sessions SET status = 'EXPIRED' WHERE user_id = ? AND kind = 'quiz' AND status = 'ACTIVE'", [$userId]);
+            $this->db->run("UPDATE kg_minigame_sessions SET status = 'EXPIRED' WHERE user_id = ? AND kind = ? AND status = 'ACTIVE'", [$userId, $kind]);
             $id = self::uuid();
-            $this->db->run("INSERT INTO kg_minigame_sessions (id, user_id, kind, state_json, started_at) VALUES (?, ?, 'quiz', ?, ?)",
-                [$id, $userId, json_encode(['answers' => $answers, 'given' => []]), Db::msToDt($now)]);
-            return ['id' => $id, 'questions' => $qs, 'passScore' => (int) $c['passScore'], 'timeLimitMs' => (int) $c['timeLimitMs'], 'startedAt' => Db::iso($now)];
+            $this->db->run('INSERT INTO kg_minigame_sessions (id, user_id, kind, state_json, started_at) VALUES (?, ?, ?, ?, ?)',
+                [$id, $userId, $kind, json_encode(['answers' => $answers, 'given' => []]), Db::msToDt($now)]);
+            return ['id' => $id, 'kind' => $kind, 'questions' => $qs, 'passScore' => (int) $c['passScore'], 'reward' => (int) $c['reward'], 'timeLimitMs' => (int) $c['timeLimitMs'], 'startedAt' => Db::iso($now)];
         });
     }
 
     public function quizAnswer(string $userId, string $sessionId, mixed $q, mixed $choice): array
     {
         return $this->db->tx(function () use ($userId, $sessionId, $q, $choice) {
-            $s = $this->lockSession($userId, $sessionId, 'quiz');
-            $c = $this->cfg->get('mini.quiz');
+            $s = $this->db->one('SELECT * FROM kg_minigame_sessions WHERE id = ? AND user_id = ? FOR UPDATE', [$sessionId, $userId]);
+            if (!$s || ($s['kind'] !== 'quiz' && !in_array($s['kind'], $this->cfg->get('mini.easy.kinds'), true))) throw ApiError::notFound('게임을 찾을 수 없어요');
+            if ($s['status'] !== 'ACTIVE') throw ApiError::conflict('SESSION_CLOSED', '이미 끝난 게임이에요');
+            $kind = $s['kind'];
+            $c = $this->qcfg($kind);
             $st = json_decode($s['state_json'], true);
             $now = $this->db->nowMs();
             if ($now - Db::dtToMs($s['started_at']) > (int) $c['timeLimitMs']) {
                 $this->db->run("UPDATE kg_minigame_sessions SET status = 'EXPIRED', finished_at = ? WHERE id = ?", [Db::msToDt($now), $sessionId]);
-                throw ApiError::conflict('SESSION_EXPIRED', '시간이 지나 퀴즈가 끝났어요');
+                throw ApiError::conflict('SESSION_EXPIRED', '시간이 지나 게임이 끝났어요');
             }
             if ($q !== count($st['given'])) throw ApiError::conflict('WRONG_ORDER', '문제를 순서대로 풀어 주세요');
             if (!is_int($choice) || $choice < 0 || $choice > 3) throw ApiError::badRequest('INVALID_CHOICE', '보기를 다시 골라 주세요');
@@ -163,10 +216,10 @@ final class MiniGames
             $reward = 0; $limited = false;
             if ($done) {
                 if ($score >= (int) $c['passScore']) {
-                    $day = Db::kstDay($now);
+                    $day = Db::kstDay($now); $counter = "mini_$kind";
                     $this->ledger->lockWallet($userId);
-                    if ($this->ledger->counter($userId, $day, 'mini_quiz') >= (int) $c['dailyRewardLimit']) $limited = true;
-                    else { $this->ledger->bump($userId, $day, 'mini_quiz'); $this->ledger->credit($userId, (int) $c['reward'], '가격 맞히기 퀴즈', "mini:$sessionId"); $reward = (int) $c['reward']; }
+                    if ($this->ledger->counter($userId, $day, $counter) >= (int) $c['dailyRewardLimit']) $limited = true;
+                    else { $this->ledger->bump($userId, $day, $counter); $this->ledger->credit($userId, (int) $c['reward'], self::NAMES[$kind] ?? '미니게임', "mini:$sessionId"); $reward = (int) $c['reward']; }
                 }
                 $this->db->run("UPDATE kg_minigame_sessions SET status = 'DONE', finished_at = ?, reward = ?, state_json = ? WHERE id = ?", [Db::msToDt($now), $reward, json_encode($st), $sessionId]);
             } else {
@@ -175,6 +228,8 @@ final class MiniGames
             return ['correct' => $choice === $answer, 'answer' => $answer, 'score' => $score, 'done' => $done, 'reward' => $reward, 'limitReached' => $limited];
         });
     }
+
+    public const NAMES = ['quiz' => '가격 맞히기 퀴즈', 'hilo' => '더 비싼 상품 고르기', 'cheapest' => '최저가 찾기', 'whichstore' => '어느 매장 상품?', 'budget' => '예산 안에 장보기', 'flash' => '순간 기억'];
 
     // ---------- 상품 격파 슈팅 ----------
 
@@ -261,6 +316,16 @@ final class MiniGames
         if ($this->catalog === null) {
             $c = json_decode((string) @file_get_contents($this->catalogPath), true);
             if (!is_array($c) || !isset($c['stores'])) throw new \RuntimeException('catalog missing');
+            // 직접 등록된 매장 (승인됨 + 상품이 충분한 곳만)을 가상 매장 뒤에 붙인다
+            $min = (int) $this->cfg->get('stores.minItemsForGames');
+            $rows = $this->db->all("SELECT s.id, s.name, s.type, s.hue, s.intro, i.id AS item_id, i.name AS item_name, i.price, i.img
+                FROM kg_stores s JOIN kg_store_items i ON i.store_id = s.id WHERE s.status = 'APPROVED' ORDER BY s.created_at, i.created_at");
+            $own = [];
+            foreach ($rows as $r) {
+                $own[$r['id']] ??= ['id' => $r['id'], 'name' => $r['name'], 'type' => $r['type'], 'hue' => (int) $r['hue'], 'intro' => $r['intro'], 'registered' => true, 'items' => []];
+                $own[$r['id']]['items'][] = ['id' => $r['item_id'], 'name' => $r['item_name'], 'price' => (int) $r['price'], 'img' => $r['img']];
+            }
+            foreach ($own as $st) if (count($st['items']) >= $min) $c['stores'][] = $st;
             $this->catalog = $c;
         }
         return $this->catalog;
@@ -275,12 +340,11 @@ final class MiniGames
     /** @return array<string,array> itemId → item(+store) */
     private function allItems(): array
     {
-        static $map = [];
-        $k = $this->catalogPath;
-        if (!isset($map[$k])) {
-            foreach ($this->catalog()['stores'] as $s) foreach ($s['items'] as $i) $map[$k][$i['id']] = $i + ['storeId' => $s['id'], 'storeName' => $s['name'], 'hue' => $s['hue']];
+        if ($this->items === null) {
+            $this->items = [];
+            foreach ($this->catalog()['stores'] as $s) foreach ($s['items'] as $i) $this->items[$i['id']] = $i + ['storeId' => $s['id'], 'storeName' => $s['name'], 'hue' => $s['hue']];
         }
-        return $map[$k];
+        return $this->items;
     }
 
     private function publicItem(string $id): array

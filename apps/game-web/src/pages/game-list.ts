@@ -1,7 +1,7 @@
 import { api } from '../api/index.ts';
 import { fmtWon, h, set } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
-import { loading, retryView, thumb } from './common.ts';
+import { auctionArt, isPremium, loading, participantsLine, retryView } from './common.ts';
 
 export function gameListPage(): Page {
   const el = h('div', {});
@@ -21,11 +21,15 @@ export function gameListPage(): Page {
             h('li', {}, '현재가가 입찰가와 딱 맞으면 낙찰, 아래로 내려가면 아웃이에요.'),
             h('li', {}, '낙찰되면 정가의 10%로 살 수 있어요.'))),
         h('section', { class: 'sheet', 'aria-labelledby': 'lots' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'lots' }, '경매 상품')),
-          ...list.map((a) => h('a', { class: 'lot', href: `#/game/${a.id}` },
-            thumb(a.thumb, a.hue),
-            h('div', {}, h('p', { class: 'lot__name' }, a.name), h('p', { class: 'lot__price num' }, `시작가 ${fmtWon(a.startPrice)}`)),
-            h('span', { class: 'btn btn--ghost', 'aria-hidden': 'true' }, '도전')))));
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'lots' }, '오늘의 경매'), h('span', { class: 'muted' }, '매일 바뀌어요')),
+          h('div', { class: 'auc' }, ...list.map((a, i) => h('a', { class: `auc__card${isPremium(a) ? ' is-premium' : ''}`, href: `#/game/${a.id}`, style: `--i:${i}` },
+            auctionArt(a),
+            isPremium(a) ? h('span', { class: 'auc__badge' }, '고가') : null,
+            h('p', { class: 'auc__cat' }, a.category),
+            h('p', { class: 'auc__name' }, a.name),
+            h('p', { class: 'auc__price num' }, fmtWon(a.startPrice)),
+            participantsLine(a))))),
+        h('p', { class: 'notice' }, '경매 상품은 게임용 예시예요. 실제 브랜드·판매 상품이 아니며 그림은 일러스트예요. 참여자 수는 실제로 입찰한 회원 수예요.'));
     } catch { set(el, retryView(load)); }
   }
   void load();

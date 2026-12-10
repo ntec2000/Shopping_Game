@@ -55,9 +55,9 @@ export function memoryPage(storeParam: string | null): Page {
     });
     const show = (i: number, item: CardItem) => {
       const c = cards[i]!;
-      c.face.replaceChildren(productArt(item, item.hue, 'mcard__art'), h('p', { class: 'mcard__name' }, item.name), h('p', { class: 'mcard__price num' }, fmtWon(item.price)));
+      c.face.replaceChildren(productArt(item, item.hue, 'mcard__art'), h('p', { class: 'mcard__store' }, item.storeName), h('p', { class: 'mcard__name' }, item.name), h('p', { class: 'mcard__price num' }, fmtWon(item.price)));
       c.btn.classList.add('is-open');
-      c.btn.setAttribute('aria-label', `${item.name} ${fmtWon(item.price)}`);
+      c.btn.setAttribute('aria-label', `${item.storeName} ${item.name} ${fmtWon(item.price)}`);
     };
     const hide = (i: number) => { const c = cards[i]!; c.btn.classList.remove('is-open'); c.btn.setAttribute('aria-label', `카드 ${i + 1}, 뒷면`); };
 

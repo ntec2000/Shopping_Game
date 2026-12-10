@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { memoryLayout, shootSchedule, tierPoints, validHits } from '../src/api/minigames.ts';
+import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from '../src/api/minigames.ts';
 import catalog from '../../../data/catalog.json' with { type: 'json' };
 
 const stores = catalog.stores;
@@ -36,5 +36,22 @@ test('퀴즈 보기: 4개, 정답 포함, 서로 다름', async () => {
   for (const p of [2800, 4500, 189000, 9900]) {
     const c = quizChoices(p);
     assert.equal(c.length, 4); assert.ok(c.includes(p)); assert.equal(new Set(c).size, 4);
+  }
+});
+
+test('쉬운 게임 문제: 정답 위치가 맞고, 보기에 가격이 새지 않는다', () => {
+  const items = stores.flatMap((s) => s.items.map((i) => ({ id: i.id, name: i.name, price: i.price, img: null, storeName: s.name, hue: s.hue })));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  for (let n = 0; n < 200; n++) {
+    for (const kind of ['quiz', 'hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as const) {
+      const [q, a] = makeQuestion(kind, items);
+      assert.ok(a >= 0 && a < q.choices.length, kind);
+      for (const c of q.choices) assert.equal(c.item?.price, undefined, kind);
+      const p = (k: number) => byId.get(q.choices[k]!.item!.id)!.price;
+      if (kind === 'hilo') assert.ok(p(a) > p(1 - a));
+      if (kind === 'cheapest') q.choices.forEach((_, k) => assert.ok(p(a) <= p(k)));
+      if (kind === 'flash') assert.ok(!q.show!.some((s) => s.id === q.choices[a]!.item!.id));
+      if (kind === 'whichstore') assert.equal(q.item!.storeName, undefined);
+    }
   }
 });

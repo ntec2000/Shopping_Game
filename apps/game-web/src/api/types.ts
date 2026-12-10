@@ -32,8 +32,12 @@ export interface Auction {
   category: string;
   startPrice: string; // P (원, 정수 문자열)
   purchaseRatePermille: number; // 낙찰 시 구매가 비율
-  thumb: string; // 이모지 대신 쓰는 짧은 라벨 (그래픽 에셋 없음)
+  thumb: string; // 짧은 라벨
   hue: number;
+  emoji?: string; // 상품 일러스트 (예시 상품: 실제 브랜드·사진 아님)
+  detail?: string; // 상품 상세
+  participants?: number; // 지금까지 이 상품에 입찰한 실제 회원 수
+  todayParticipants?: number; // 오늘 입찰한 실제 회원 수
 }
 
 export interface RoundEvent { seq: number; ratePermille: number; decrease: string; after: string; at: string; auto: boolean; shielded?: boolean }
@@ -64,15 +68,28 @@ export interface HeartbeatResult { credited: number; summary: RewardSummary['vid
 
 // ── 가상 매장 미니게임 ──
 export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string }
-export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[] }
+export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[]; intro?: string | null; registered?: boolean }
 export interface StoreCatalog { notice: string; stores: Store[] }
 export interface CardItem { id: string; name: string; price: number; img: string | null; emoji?: string; storeName: string; hue: number }
 export interface MiniStatus {
   memory: { rewardedToday: number; dailyLimit: number; rewards: Record<string, number> };
   shoot: { rewardedToday: number; dailyLimit: number; tiers: { hits: number; points: number }[] };
   quiz: { rewardedToday: number; dailyLimit: number; reward: number; questions: number; passScore: number };
+  easy: EasyStatus[];
 }
-export interface QuizGame { id: string; questions: { item: Omit<CardItem, 'price'>; choices: number[] }[]; passScore: number; timeLimitMs: number; startedAt: string }
+export type EasyKind = 'hilo' | 'cheapest' | 'whichstore' | 'budget' | 'flash';
+export type QuizKind = 'quiz' | EasyKind;
+export interface EasyStatus { kind: EasyKind; name: string; rewardedToday: number; dailyLimit: number; reward: number }
+/** 공개용 상품: 정답이 되는 가격·매장은 서버가 빼고 보낸다 */
+export type PublicItem = Omit<CardItem, 'price' | 'storeName'> & { price?: number; storeName?: string };
+export type QuizChoice = { label: string; item?: undefined } | { item: PublicItem; label?: undefined };
+export interface QuizQuestion { prompt: string; item?: PublicItem; show?: PublicItem[]; showMs?: number; choices: QuizChoice[] }
+export interface QuizGame { id: string; kind: QuizKind; questions: QuizQuestion[]; passScore: number; reward: number; timeLimitMs: number; startedAt: string }
+
+// ── 매장 직접 등록 ──
+export interface MyStoreItem { id: string; name: string; price: number; img: string | null }
+export interface MyStore { id: string; name: string; type: string; intro: string | null; hue: number; status: 'PENDING' | 'APPROVED' | 'HIDDEN'; items: MyStoreItem[] }
+export interface MyStores { stores: MyStore[]; minItemsForGames: number; maxItems: number }
 export interface QuizAnswer { correct: boolean; answer: number; score: number; done: boolean; reward: number; limitReached: boolean }
 export interface MemoryGame { id: string; pairs: number; cards: number; storeId: string | null; timeLimitMs: number; startedAt: string }
 export interface FlipResult {
@@ -98,6 +115,7 @@ export interface Api {
   exchange(itemId: string): Promise<ExchangeOrder>;
 
   auctions(): Promise<Auction[]>;
+  auction(id: string): Promise<Auction>;
   gameConfig(): Promise<GameConfig>;
   activeRound(): Promise<RoundView | null>;
   getRound(id: string): Promise<RoundView>;
@@ -114,10 +132,15 @@ export interface Api {
   miniStatus(): Promise<MiniStatus>;
   memoryStart(storeId: string | null, pairs: number): Promise<MemoryGame>;
   memoryFlip(gameId: string, index: number): Promise<FlipResult>;
-  quizStart(): Promise<QuizGame>;
+  quizStart(kind?: QuizKind): Promise<QuizGame>;
   quizAnswer(gameId: string, q: number, choice: number): Promise<QuizAnswer>;
   shootStart(storeId: string): Promise<ShootGame>;
   shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult>;
+
+  myStores(): Promise<MyStores>;
+  createStore(input: { name: string; type: string; intro?: string }): Promise<{ id: string; status: MyStore['status'] }>;
+  addStoreItem(storeId: string, input: { name: string; price: number; image?: string | null }): Promise<{ id: string; img: string | null }>;
+  removeStoreItem(storeId: string, itemId: string): Promise<{ ok: true }>;
 }
 
 export class ApiFailure extends Error implements ApiError {

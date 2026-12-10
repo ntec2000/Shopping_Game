@@ -17,6 +17,9 @@ $hide = fn (string $s) => preg_replace(["/password[^ ,)]*/i", "/'[^']*'@/"], ['(
 // 1. PHP
 $add(PHP_VERSION_ID >= 80100, 'PHP 버전', PHP_VERSION, 'PHP 8.1 이상이 필요해요 (호스팅 관리 화면에서 PHP 8.4 선택)');
 foreach (['pdo_mysql', 'json', 'mbstring'] as $ext) $add(extension_loaded($ext), "PHP 확장 $ext", '', "호스팅 관리 화면에서 $ext 확장을 켜세요");
+$add(extension_loaded('gd'), 'PHP 확장 gd (매장 상품 사진)', function_exists('imagewebp') ? 'webp 저장 가능' : 'jpg로 저장', '호스팅 관리 화면에서 gd 확장을 켜세요 (없으면 사진 없이만 등록 가능)');
+$up = __DIR__ . '/reward/uploads';
+$add(is_dir($up) && is_writable($up), '사진 저장 폴더 /www/reward/uploads', is_dir($up) ? (is_writable($up) ? '쓰기 가능' : '쓰기 불가') : '없음', 'FTP로 /www/reward/uploads 폴더를 만들고 권한을 755(안 되면 775)로 주세요');
 $disabled = array_filter(array_map('trim', explode(',', (string) ini_get('disable_functions'))));
 $need = array_intersect(['putenv', 'getenv', 'random_bytes', 'random_int', 'hash_hmac'], $disabled);
 $add(!$need, '막힌 PHP 함수', $need ? implode(', ', $need) : '없음', 'putenv가 막혀 있으면 새 index.php(같이 보낸 파일)로 바꾸면 해결돼요');
@@ -89,7 +92,9 @@ if ($pdo) {
         $add(count($tables) >= 20, 'kg_ 표 개수', count($tables) . '개', 'sql/0001 → 0003 → 0004 → 0005 순서로 다시 실행하세요');
         foreach (['kg_app_config', 'kg_minigame_sessions', 'kg_reward_wallets', 'kg_accounts'] as $t) $add(in_array($t, $tables, true), "표 $t", '', '0001·0003 SQL을 실행하세요');
         if (in_array('kg_rounds', $tables, true)) $add((bool) $pdo->query("SHOW COLUMNS FROM kg_rounds LIKE 'shield_armed'")->fetch(), '0004 적용(경매 아이템)', '', 'sql/0004_items_v2.sql을 실행하세요');
-        if (in_array('kg_minigame_sessions', $tables, true)) $add(str_contains((string) ($pdo->query("SHOW COLUMNS FROM kg_minigame_sessions LIKE 'kind'")->fetch(PDO::FETCH_ASSOC)['Type'] ?? ''), 'quiz'), '0005 적용(퀴즈)', '', 'sql/0005_quiz.sql을 실행하세요');
+        if (in_array('kg_auction_items', $tables, true)) $add((int) $pdo->query('SELECT COUNT(*) FROM kg_auction_items')->fetchColumn() >= 20, '0006 적용(경매 상품 20개)', '', 'sql/0006_auctions_v2.sql을 실행하세요');
+        $add(in_array('kg_stores', $tables, true) && in_array('kg_store_items', $tables, true), '0007 적용(매장 등록)', '', 'sql/0007_stores.sql을 실행하세요');
+        if (in_array('kg_minigame_sessions', $tables, true)) $add(preg_match('/quiz|varchar/', (string) ($pdo->query("SHOW COLUMNS FROM kg_minigame_sessions LIKE 'kind'")->fetch(PDO::FETCH_ASSOC)['Type'] ?? '')) === 1, '0005 적용(퀴즈)', '', 'sql/0005_quiz.sql을 실행하세요');
     } catch (Throwable $e) { $add(false, 'DB 확인 중 오류', $hide(get_class($e) . ': ' . $e->getMessage())); }
 }
 

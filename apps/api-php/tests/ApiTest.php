@@ -77,7 +77,7 @@ check(req('POST', '/v1/rewards/timer/start', 1)[1]['code'] === 'TIMER_RUNNING', 
 
 // ── 경매 라운드 ──
 [$c, $auctions] = req('GET', '/v1/auctions', 1);
-check($c === 200 && count($auctions) === 5, '경매 목록');
+check($c === 200 && count($auctions) === 6 && count(array_filter($auctions, fn ($a) => (int) $a['startPrice'] >= 1000000)) >= 1 && isset($auctions[0]['participants'], $auctions[0]['detail']), '경매 목록 6개·고가 1개 이상·참여자/상세');
 check(req('POST', '/v1/rounds', 1, ['auctionId' => 'a-earbuds', 'bidPrice' => '189000'])[1]['code'] === 'INVALID_BID', 'B < P 검증');
 [$c, $round] = req('POST', '/v1/rounds', 1, ['auctionId' => 'a-earbuds', 'bidPrice' => '94500']);
 check($c === 200 && $round['status'] === 'ACTIVE' && $round['currentPrice'] === '189000', '라운드 생성');
@@ -254,7 +254,7 @@ $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version
 
 // ── 가격 맞히기 퀴즈 ──
 [, $qz] = req('POST', '/v1/minigames/quiz', 45);
-check(count($qz['questions']) === 5 && !isset($qz['questions'][0]['item']['price']) && count(array_unique($qz['questions'][0]['choices'])) === 4, '퀴즈 5문제, 가격 숨김, 보기 4개 서로 다름');
+check(count($qz['questions']) === 5 && !isset($qz['questions'][0]['item']['price']) && count(array_unique(array_column($qz['questions'][0]['choices'], 'label'))) === 4, '퀴즈 5문제, 가격 숨김, 보기 4개 서로 다름');
 $ans = json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = '{$qz['id']}'")->fetchColumn(), true)['answers'];
 check(req('POST', "/v1/minigames/quiz/{$qz['id']}/answer", 45, ['q' => 1, 'choice' => 0])[1]['code'] === 'WRONG_ORDER', '순서 건너뛰기 거부');
 $last = null;
@@ -277,6 +277,47 @@ $sql("UPDATE kg_rounds SET next_request_at = UTC_TIMESTAMP(3) - INTERVAL 1 SECON
 $ev = end($d1['events']);
 check($ev['ratePermille'] <= 50, '상한 적용: 할인율 5% 이하');
 check(($ev['shielded'] && $d1['currentPrice'] === '189000' && $d1['status'] === 'ACTIVE' && $d1['shieldArmed'] === false) || (!$ev['shielded'] && $d1['shieldArmed'] === true), '보호: 아웃이면 막고 가격 유지, 아니면 계속 준비');
+
+// ── 경매 상세·참여자 수 ──
+[$c, $ad] = req('GET', '/v1/auctions/a-earbuds', 1);
+check($c === 200 && $ad['participants'] >= 2 && $ad['detail'] !== '', '경매 상세: 참여자 수(실제 라운드 기준)·상세');
+check(req('GET', '/v1/auctions/nope', 1)[0] === 404, '없는 경매 404');
+
+// ── 쉬운 게임 5종 ──
+[, $ms] = req('GET', '/v1/minigames/status', 50);
+check(count($ms['easy']) === 5, '쉬운 게임 5종 상태');
+foreach (['hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as $k) {
+    [$c, $g] = req('POST', '/v1/minigames/quiz', 50, ['kind' => $k]);
+    $ok = $c === 200 && count($g['questions']) === 5;
+    foreach ($g['questions'] ?? [] as $q) foreach ($q['choices'] as $ch) if (isset($ch['item']['price'])) $ok = false;
+    if ($k === 'flash') $ok = $ok && count($g['questions'][0]['show']) === 4;
+    $ans = json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = ?", [$g['id']])->fetchColumn(), true)['answers'];
+    $last = null;
+    foreach ($ans as $i => $a) $last = req('POST', "/v1/minigames/quiz/{$g['id']}/answer", 50, ['q' => $i, 'choice' => $a])[1];
+    check($ok && $last['done'] && $last['reward'] === 5, "쉬운 게임 $k: 보기에 정답 가격 숨김·만점 5P");
+}
+check(req('POST', '/v1/minigames/quiz', 50, ['kind' => 'nope'])[1]['code'] === 'INVALID_GAME', '모르는 게임 종류 400');
+
+// ── 매장 직접 등록 ──
+$im = imagecreatetruecolor(40, 30); imagefill($im, 0, 0, imagecolorallocate($im, 120, 80, 230)); ob_start(); imagepng($im); $png = 'data:image/png;base64,' . base64_encode((string) ob_get_clean());
+check(req('POST', '/v1/my/stores', 51, ['name' => 'a', 'type' => '카페'])[1]['code'] === 'INVALID_TEXT', '매장 이름 검증');
+[$c, $st] = req('POST', '/v1/my/stores', 51, ['name' => '테스트 베이커리', 'type' => '베이커리', 'intro' => '동네 빵집']);
+check($c === 200 && $st['status'] === 'APPROVED', '매장 등록');
+[$c, $it] = req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => '소금빵', 'price' => 3500, 'image' => $png]);
+check($c === 200 && preg_match('#^uploads/[\w-]+\.(webp|jpg)$#', (string) $it['img']) === 1 && is_file('/tmp/kg-uploads/' . basename($it['img'])), '상품 사진 재인코딩 저장');
+check(req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => 'x', 'price' => 3550])[1]['code'] === 'INVALID_PRICE', '가격 100원 단위');
+check(req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => 'x', 'price' => 3500, 'image' => 'data:image/svg+xml;base64,PHN2Zz4='])[1]['code'] === 'INVALID_IMAGE', 'SVG 거부');
+check(req('POST', "/v1/my/stores/{$st['id']}/items", 52, ['name' => 'x', 'price' => 3500])[0] === 404, '남의 매장에 상품 추가 404');
+$inCat = fn () => in_array($st['id'], array_column(req('GET', '/v1/stores', 0)[1]['stores'] ?? req('GET', '/v1/stores', 0)[1], 'id'), true);
+check(!$inCat(), '상품 4개 전에는 게임에 안 붙음');
+foreach (['바게트' => 4000, '크루아상' => 3800, '식빵' => 5200] as $n => $p) req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => $n, 'price' => $p]);
+check($inCat(), '상품 4개부터 게임 카탈로그에 붙음');
+[, $mine] = req('GET', '/v1/my/stores', 51);
+check(count($mine['stores']) === 1 && count($mine['stores'][0]['items']) === 4, '내 매장 목록');
+$del = req('POST', "/v1/my/stores/{$st['id']}/items/{$it['id']}/delete", 51); clearstatcache();
+check($del[1]['ok'] === true && !is_file('/tmp/kg-uploads/' . basename($it['img'])), '상품 삭제·사진 삭제');
+req('POST', '/v1/my/stores', 51, ['name' => '둘째 매장', 'type' => '카페']); req('POST', '/v1/my/stores', 51, ['name' => '셋째 매장', 'type' => '카페']);
+check(req('POST', '/v1/my/stores', 51, ['name' => '넷째 매장', 'type' => '카페'])[1]['code'] === 'STORE_LIMIT', '매장 3곳 제한');
 
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");

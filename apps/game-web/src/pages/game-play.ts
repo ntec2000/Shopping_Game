@@ -2,7 +2,7 @@ import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type Rou
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
-import { everySecond, loading, retryView, showError, thumb } from './common.ts';
+import { auctionArt, everySecond, loading, participantsLine, retryView, showError } from './common.ts';
 
 const ITEM_LABEL: Record<ItemKind, [string, string]> = {
   timeCut: ['시간 단축', '대기 5초'],
@@ -21,8 +21,8 @@ export function gamePlayPage(auctionId: string): Page {
   async function load() {
     el.replaceChildren(loading(3));
     try {
-      const [list, c, active] = await Promise.all([api.auctions(), api.gameConfig(), api.activeRound()]);
-      auction = list.find((a) => a.id === auctionId);
+      const [a, c, active] = await Promise.all([api.auction(auctionId).catch((e) => { if (e instanceof ApiFailure && e.status === 404) return undefined; throw e; }), api.gameConfig(), api.activeRound()]);
+      auction = a;
       cfg = c;
       if (!auction) { el.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, '끝났거나 없는 경매예요'), h('a', { class: 'btn', href: '#/game' }, '다른 상품 보기'))); return; }
       round = active && active.auctionId === auctionId ? active : null;
@@ -33,8 +33,11 @@ export function gamePlayPage(auctionId: string): Page {
   }
 
   function header(a: Auction) {
-    return h('div', { class: 'stage__item' }, thumb(a.thumb, a.hue),
-      h('div', {}, h('h1', {}, a.name), h('p', { class: 'num' }, `시작가 ${fmtWon(a.startPrice)} · 낙찰 시 정가의 ${a.purchaseRatePermille / 10}%로 구매`)));
+    return h('div', { class: 'stage__head' },
+      h('div', { class: 'stage__item' }, auctionArt(a, 'aart aart--sm'),
+        h('div', {}, h('p', { class: 'stage__cat' }, a.category), h('h1', {}, a.name), h('p', { class: 'num' }, `시작가 ${fmtWon(a.startPrice)} · 낙찰 시 ${a.purchaseRatePermille / 10}% 가격에 구매`))),
+      participantsLine(a),
+      a.detail ? h('details', { class: 'detail' }, h('summary', {}, '상품 상세'), h('p', {}, a.detail), h('p', { class: 'muted' }, '게임용 예시 상품이에요.')) : null);
   }
 
   /** 입찰가 정하기 */
