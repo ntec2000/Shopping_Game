@@ -1,0 +1,6 @@
+# kkakkaba.com/api/ → index.php (Apache mod_rewrite)
+Options -Indexes
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
+# src/, bin/, tests/ 는 public 밖에 두어 웹에서 접근 불가

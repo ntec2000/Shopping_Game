@@ -1,7 +1,8 @@
 -- 쇼핑 게임 + 리워드 스키마 (MariaDB 10.6+, InnoDB, utf8mb4)
 -- 상태: 초안. 운영 DB(path2027)에 적용하기 전에 기존 회원·할인권 테이블과 이름 충돌을 확인할 것.
 -- 원칙: 금액·포인트는 BIGINT 정수, 비율은 permille INT, 시간은 UTC DATETIME(3), 원장은 append-only.
--- 외래키의 user_id는 기존 까까바 회원 테이블의 키 형식에 맞춰 바꿔야 한다 (ASSUMPTION A-34).
+-- user_id는 까까바 회원 키와 같은 CHAR(36) ascii_bin UUID (kova_stage_wallet_profiles.user_id).
+-- 기존 kova_* 테이블은 수정하지 않는다. FK도 걸지 않는다 (탈퇴·파기 절차를 기존 시스템이 소유).
 
 CREATE TABLE IF NOT EXISTS kg_app_config (
   config_key     VARCHAR(64)  NOT NULL PRIMARY KEY,
@@ -23,7 +24,7 @@ CREATE TABLE IF NOT EXISTS kg_auction_items (
 
 CREATE TABLE IF NOT EXISTS kg_rounds (
   id               VARCHAR(36)  NOT NULL PRIMARY KEY,
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   auction_id       VARCHAR(36)  NOT NULL,
   start_price      BIGINT UNSIGNED NOT NULL,
   bid_price        BIGINT UNSIGNED NOT NULL,
@@ -65,7 +66,7 @@ CREATE TABLE IF NOT EXISTS kg_round_events (
 -- 까까바 할인권 원장 호출 기록 (독립 잔액 아님, 대사용)
 CREATE TABLE IF NOT EXISTS kg_coupon_ledger (
   id               VARCHAR(36)  NOT NULL PRIMARY KEY,
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   round_id         VARCHAR(36)  NULL,
   op               ENUM('HOLD','SETTLE','RELEASE') NOT NULL,
   quantity         INT UNSIGNED NOT NULL,
@@ -79,18 +80,22 @@ CREATE TABLE IF NOT EXISTS kg_coupon_ledger (
 
 -- 리워드 포인트: 별도 자산, append-only 원장
 CREATE TABLE IF NOT EXISTS kg_reward_wallets (
-  user_id          BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
   balance          BIGINT       NOT NULL DEFAULT 0,
   video_carry_ms   INT UNSIGNED NOT NULL DEFAULT 0,
   next_video_unit  INT UNSIGNED NOT NULL DEFAULT 1,
   timer_next_claim_at DATETIME(3) NULL,
+  attendance_streak TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  attendance_last_day DATE      NULL,                   -- KST 날짜
+  reserve_for      DATE         NULL,                   -- 예약 보상 받을 KST 날짜
+  invite_applied   TINYINT(1)   NOT NULL DEFAULT 0,
   updated_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   CONSTRAINT chk_balance CHECK (balance >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS kg_reward_ledger (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   amount           BIGINT       NOT NULL,                -- 취소는 음수 역분개
   reason           VARCHAR(64)  NOT NULL,
   source_key       VARCHAR(128) NOT NULL,                -- 예: attendance:2026-12-10, video:{user}:{unit}
@@ -102,7 +107,7 @@ CREATE TABLE IF NOT EXISTS kg_reward_ledger (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS kg_mission_claims (
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   mission_id       VARCHAR(32)  NOT NULL,                -- attendance, timer, reserve, invite, game_win
   period_key       VARCHAR(32)  NOT NULL,                -- KST 날짜 또는 회차
   claimed_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -125,7 +130,7 @@ CREATE TABLE IF NOT EXISTS kg_video_assets (
 
 CREATE TABLE IF NOT EXISTS kg_video_sessions (
   id               VARCHAR(36)  NOT NULL PRIMARY KEY,
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   video_id         VARCHAR(36)  NOT NULL,
   last_seq         INT UNSIGNED NOT NULL DEFAULT 0,
   last_state       VARCHAR(16)  NOT NULL DEFAULT 'paused',
@@ -136,7 +141,7 @@ CREATE TABLE IF NOT EXISTS kg_video_sessions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS kg_video_watch_intervals (
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   video_id         VARCHAR(36)  NOT NULL,
   start_ms         INT UNSIGNED NOT NULL,
   end_ms           INT UNSIGNED NOT NULL,
@@ -144,7 +149,7 @@ CREATE TABLE IF NOT EXISTS kg_video_watch_intervals (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS kg_daily_reward_counters (
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   kst_date         DATE         NOT NULL,
   counter          VARCHAR(32)  NOT NULL,                -- video_units, timer_claims, game_wins
   value            INT UNSIGNED NOT NULL DEFAULT 0,
@@ -153,7 +158,7 @@ CREATE TABLE IF NOT EXISTS kg_daily_reward_counters (
 
 CREATE TABLE IF NOT EXISTS kg_coupon_exchange_orders (
   id               VARCHAR(36)  NOT NULL PRIMARY KEY,
-  user_id          BIGINT UNSIGNED NOT NULL,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   item_id          VARCHAR(32)  NOT NULL,
   cost_points      BIGINT UNSIGNED NOT NULL,
   idempotency_key  VARCHAR(64)  NOT NULL,
@@ -182,4 +187,39 @@ CREATE TABLE IF NOT EXISTS kg_audit_logs (
   detail           JSON         NULL,                    -- 토큰·개인정보 기록 금지
   created_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   KEY ix_audit_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 모든 변경 요청의 멱등 처리 (같은 키 + 같은 payload → 저장된 응답, 다른 payload → 409)
+CREATE TABLE IF NOT EXISTS kg_idempotency (
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  idem_key         VARCHAR(64)  NOT NULL,
+  route            VARCHAR(100) NOT NULL,
+  request_hash     CHAR(64)     NOT NULL,
+  status_code      SMALLINT UNSIGNED NOT NULL,
+  response_json    MEDIUMTEXT   NOT NULL,
+  created_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, idem_key),
+  KEY ix_idem_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 요청 속도 제한 (사용자·분 단위)
+CREATE TABLE IF NOT EXISTS kg_rate_limits (
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  window_start     DATETIME     NOT NULL,
+  hits             INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, window_start)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 개발 전용: 까까바 할인권 mock 잔액 (운영에서는 까까바 할인권 API가 원장)
+CREATE TABLE IF NOT EXISTS kg_mock_coupon_wallets (
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  available        INT          NOT NULL DEFAULT 5,
+  held             INT          NOT NULL DEFAULT 0,
+  CONSTRAINT chk_mock_avail CHECK (available >= 0 AND held >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS kg_mock_coupon_holds (
+  hold_id          VARCHAR(64)  NOT NULL PRIMARY KEY,
+  user_id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  quantity         INT UNSIGNED NOT NULL,
+  state            ENUM('HELD','SETTLED','RELEASED') NOT NULL DEFAULT 'HELD'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

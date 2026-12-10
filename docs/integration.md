@@ -1,6 +1,6 @@
 # 까까바 앱 연동 가이드 (초안)
 
-상태: 2026-12-10 · 화면은 mock API로 동작. 까까바 서버 연동은 아직 없음.
+상태: 2026-12-10 · 화면은 mock API로 동작. PHP API(`apps/api-php`)는 준비됐지만 kkakkaba.com에 배포 전. 배포 절차는 [deploy-php.md](deploy-php.md).
 
 ## 1. 어떻게 붙이나
 `apps/game-web`은 의존성 없는 정적 웹 화면(빌드 결과 약 60KB gzip)입니다. 까까바 앱은 WebView로 이 화면을 엽니다.
@@ -46,4 +46,4 @@ window.KakkabaBridge = {
 - DB 비밀번호는 채팅·저장소에 두지 말고 서버 환경변수로만 설정합니다.
 
 ## 5. 영상
-현재 영상은 그라디언트 자리표시(mock)입니다. 실제 영상은 업로드 → 검사 → HLS 변환 → 저장소/CDN → 서명 URL 순서가 필요합니다 (명세 4장). kkakkaba.com에 영상 저장 위치(디스크, 객체 저장소)와 변환 도구(ffmpeg 가능 여부)를 확인해야 합니다.
+현재 영상은 그라디언트 자리표시(mock)입니다. 원본 위치는 `kkakkaba.com/video_clips/` (사용자 확인). 실제 영상은 업로드 → 검사 → HLS 변환 → 저장소/CDN → 서명 URL 순서가 필요합니다 (명세 4장). kkakkaba.com에 영상 저장 위치(디스크, 객체 저장소)와 변환 도구(ffmpeg 가능 여부)를 확인해야 합니다.

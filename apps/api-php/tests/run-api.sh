@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# 로컬 MariaDB에 테스트 DB를 새로 만들고 PHP 내장 서버(워커 16개)로 통합 테스트를 실행한다.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DB=${KG_TEST_DB:-kg_test}
+mariadb -uroot -e "DROP DATABASE IF EXISTS $DB; CREATE DATABASE $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mariadb -uroot "$DB" < ../../db/mariadb/0001_game_rewards.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0002_seed_dev.sql
+export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock
+PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null' EXIT
+sleep 1
+php tests/EngineTest.php
+php tests/ApiTest.php

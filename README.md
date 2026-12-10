@@ -2,7 +2,7 @@
 
 까까바 앱에 붙일 리워드 센터(출석, 20분 타이머, 영상 시청, 예약, 초대)와 경매 할인 게임 "게임 쇼핑 라이트"의 모노레포입니다.
 
-> **현재 상태 (2026-12-10)**: 게임 엔진과 화면이 동작합니다. 서버는 **브라우저 안 mock**이며 kkakkaba.com 서버·DB·영상과는 **아직 연결되지 않았습니다.** 실제 포인트·할인권은 지급되지 않습니다.
+> **현재 상태 (2026-12-10)**: 게임 엔진, 화면, PHP API가 동작합니다. PHP API는 로컬 MariaDB에서 테스트를 통과했지만 **kkakkaba.com에는 아직 배포·연결하지 않았습니다.** 화면은 기본적으로 브라우저 안 mock으로 돌고, 실제 포인트·할인권은 지급되지 않습니다.
 
 ## 바로 보기
 ```bash
@@ -10,6 +10,7 @@ pnpm install
 pnpm --filter @shopping-game/game-web dev     # http://localhost:5173 (모바일 화면 크기로 보세요)
 pnpm test                                     # 엔진 13개 + 영상 구간 3개 테스트
 pnpm --filter @shopping-game/engine simulate  # 10조합 × 20만 회 시뮬레이션
+pnpm test:api                                 # PHP 엔진 벡터 309개 + API 통합·동시성 50개 (로컬 MariaDB 필요)
 ```
 
 ## 구조
@@ -17,10 +18,11 @@ pnpm --filter @shopping-game/engine simulate  # 10조합 × 20만 회 시뮬레�
 apps/game-web/      까까바 앱 WebView용 화면 (Vite + TS, 런타임 의존 0개, mock API 기본)
   src/api/          계약 타입, mock 서버, kkakkaba.com용 HTTP 클라이언트
   src/pages/        리워드 홈, 경매 목록·플레이, 영상 피드, 교환, 내역
+apps/api-php/       kkakkaba.com용 PHP 8.4 API (의존성 0개, MariaDB, 엔진 PHP 이식)
 packages/engine/    경매 규칙 순수 함수 (bigint 정수, CSPRNG 주입) + 시뮬레이터
 packages/rewards/   (이후) 서버 리워드 도메인
-apps/api, apps/mobile  보류 (서버는 kkakkaba.com, 화면은 WebView로 결정. ADR 0006)
-db/mariadb/         MariaDB 10.6 스키마 초안 (미실행)
+apps/api, apps/mobile  만들지 않음 (서버는 PHP, 화면은 WebView로 결정. ADR 0006)
+db/mariadb/         MariaDB 스키마 (로컬 10.11에서 실행·테스트, 운영 10.6 미적용)
 docs/               가정, 승인 항목, ADR, OpenAPI, 연동 가이드, 시뮬레이션, 추가 제안
 ```
 
@@ -46,4 +48,4 @@ Node.js 22 이상(권장 26 LTS), pnpm 10, TypeScript 5.9.3, Vite 8.4.2, pretend
 - 서버 쪽 점검(인증, IDOR, rate limit)은 API 구현 때 진행
 
 ## 문서
-[가정](docs/assumptions.md) · [승인 필요 항목](docs/approvals.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동 가이드](docs/integration.md) · [시뮬레이션 결과](docs/simulation-results.md) · [추가 제안·개선 방향](docs/improvements.md) · [스킬 보고](docs/skill-report.md)
+[가정](docs/assumptions.md) · [승인 필요 항목](docs/approvals.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동 가이드](docs/integration.md) · [PHP 배포 가이드](docs/deploy-php.md) · [시뮬레이션 결과](docs/simulation-results.md) · [추가 제안·개선 방향](docs/improvements.md) · [스킬 보고](docs/skill-report.md)

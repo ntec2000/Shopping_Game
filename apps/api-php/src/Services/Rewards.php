@@ -1,0 +1,184 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb\Services;
+
+use Kkb\Config;
+use Kkb\Coupons\CouponClient;
+use Kkb\Db;
+use Kkb\Http\ApiError;
+use Kkb\Ledger;
+
+/** 출석·20분 타이머·예약·초대·교환. 모든 시간 판정은 DB 서버 시간, 날짜는 KST. */
+final class Rewards
+{
+    public function __construct(
+        private readonly Db $db,
+        private readonly Config $cfg,
+        private readonly Ledger $ledger,
+        private readonly CouponClient $coupons,
+        private readonly bool $mockCoupons,
+    ) {}
+
+    public function summary(string $userId): array
+    {
+        $now = $this->db->nowMs();
+        $day = Db::kstDay($now);
+        $this->db->run('INSERT IGNORE INTO kg_reward_wallets (user_id) VALUES (?)', [$userId]);
+        $w = $this->db->one('SELECT * FROM kg_reward_wallets WHERE user_id = ?', [$userId]);
+        $cnt = fn (string $n) => (int) ($this->db->one('SELECT value FROM kg_daily_reward_counters WHERE user_id = ? AND kst_date = ? AND counter = ?', [$userId, $day, $n])['value'] ?? 0);
+
+        $yesterday = Db::kstDay($now - 86_400_000);
+        $last = $w['attendance_last_day'];
+        $alive = $last === $day || $last === $yesterday;
+        $timerClaimed = $cnt('timer_claims');
+        $next = Db::dtToMs($w['timer_next_claim_at']);
+        $timerState = $timerClaimed >= $this->cfg->get('timer.dailyLimit') ? 'limit' : ($next === null ? 'idle' : ($now >= $next ? 'claimable' : 'running'));
+        $reserveFor = $w['reserve_for'];
+        $units = $cnt('video_units');
+        $carry = (int) $w['video_carry_ms'];
+
+        return [
+            'points' => (int) $w['balance'],
+            'coupons' => $this->coupons->available($userId),
+            'payoutEnabled' => (bool) $this->cfg->get('payoutEnabled'),
+            'policyVersion' => (string) $this->cfg->get('version'),
+            'attendance' => [
+                'streak' => $alive ? (int) $w['attendance_streak'] : 0,
+                'todayClaimed' => $last === $day,
+                'rewards' => $this->cfg->get('attendanceRewards'),
+                'periodLabel' => '하루라도 빠지면 1일차부터 다시 시작해요',
+            ],
+            'timer' => [
+                'state' => $timerState, 'nextClaimAt' => Db::iso($next), 'claimedToday' => $timerClaimed,
+                'dailyLimit' => $this->cfg->get('timer.dailyLimit'), 'reward' => $this->cfg->get('timer.reward'), 'intervalSec' => $this->cfg->get('timer.intervalSec'),
+            ],
+            'video' => [
+                'todayUnits' => $units, 'dailyLimitUnits' => $this->cfg->get('video.dailyLimitUnits'), 'carryMs' => $carry,
+                'pointsPerUnit' => $this->cfg->get('video.pointsPerUnit'), 'milestones' => $this->cfg->get('videoMilestones'),
+            ],
+            'reserve' => ['state' => $reserveFor === null ? 'none' : ($reserveFor <= $day ? 'claimable' : 'reserved'), 'reward' => $this->cfg->get('reserveReward')],
+            'invite' => ['applied' => (bool) $w['invite_applied'], 'reward' => $this->cfg->get('inviteReward')],
+            'game' => ['todayWins' => $cnt('game_wins'), 'winReward' => $this->cfg->get('game.winReward'), 'dailyWinRewardLimit' => $this->cfg->get('game.dailyWinRewardLimit')],
+        ];
+    }
+
+    public function ledgerList(string $userId): array
+    {
+        $rows = $this->db->all('SELECT id, amount, reason, balance_after, created_at FROM kg_reward_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 100', [$userId]);
+        return array_map(fn ($r) => [
+            'id' => (string) $r['id'], 'at' => Db::iso(Db::dtToMs($r['created_at'])), 'amount' => (int) $r['amount'],
+            'reason' => $r['reason'], 'balanceAfter' => (int) $r['balance_after'],
+        ], $rows);
+    }
+
+    public function claimAttendance(string $userId): array
+    {
+        $this->db->tx(function () use ($userId) {
+            $now = $this->db->nowMs();
+            $day = Db::kstDay($now);
+            $w = $this->ledger->lockWallet($userId);
+            if ($w['attendance_last_day'] === $day) throw ApiError::conflict('ALREADY_CLAIMED', '오늘 출석은 이미 받았어요');
+            $continued = $w['attendance_last_day'] === Db::kstDay($now - 86_400_000);
+            $streak = $continued ? ((int) $w['attendance_streak'] % 7) + 1 : 1;
+            $this->db->run('UPDATE kg_reward_wallets SET attendance_streak = ?, attendance_last_day = ? WHERE user_id = ?', [$streak, $day, $userId]);
+            $this->db->run('INSERT INTO kg_mission_claims (user_id, mission_id, period_key) VALUES (?, ?, ?)', [$userId, 'attendance', $day]);
+            $this->ledger->credit($userId, (int) $this->cfg->get('attendanceRewards')[$streak - 1], "출석 {$streak}일차", "attendance:$day");
+        });
+        return $this->summary($userId);
+    }
+
+    public function startTimer(string $userId): array
+    {
+        $this->db->tx(function () use ($userId) {
+            $now = $this->db->nowMs();
+            $w = $this->ledger->lockWallet($userId);
+            if ($w['timer_next_claim_at'] !== null) throw ApiError::conflict('TIMER_RUNNING', '타이머가 이미 돌고 있어요');
+            if ($this->ledger->counter($userId, Db::kstDay($now), 'timer_claims') >= $this->cfg->get('timer.dailyLimit')) {
+                throw ApiError::conflict('DAILY_LIMIT', '오늘 받을 수 있는 횟수를 다 썼어요');
+            }
+            $this->db->run('UPDATE kg_reward_wallets SET timer_next_claim_at = ? WHERE user_id = ?', [Db::msToDt($now + $this->cfg->get('timer.intervalSec') * 1000), $userId]);
+        });
+        return $this->summary($userId);
+    }
+
+    public function claimTimer(string $userId): array
+    {
+        $this->db->tx(function () use ($userId) {
+            $now = $this->db->nowMs();
+            $day = Db::kstDay($now);
+            $w = $this->ledger->lockWallet($userId);
+            $limit = (int) $this->cfg->get('timer.dailyLimit');
+            $claimed = $this->ledger->counter($userId, $day, 'timer_claims');
+            if ($claimed >= $limit) throw ApiError::conflict('DAILY_LIMIT', '오늘 받을 수 있는 횟수를 다 썼어요');
+            $next = Db::dtToMs($w['timer_next_claim_at']);
+            if ($next === null) throw ApiError::conflict('TIMER_NOT_STARTED', '먼저 타이머를 시작하세요');
+            if ($now < $next) throw ApiError::conflict('TOO_EARLY', '아직 받을 수 없어요', $next - $now);
+            $claimed = $this->ledger->bump($userId, $day, 'timer_claims');
+            $this->ledger->credit($userId, (int) $this->cfg->get('timer.reward'), '20분 타임 혜택', "timer:$day:$claimed");
+            // 수령 성공 시 다음 1200초 시작, 미수령 중첩 없음
+            $nextAt = $claimed >= $limit ? null : Db::msToDt($now + $this->cfg->get('timer.intervalSec') * 1000);
+            $this->db->run('UPDATE kg_reward_wallets SET timer_next_claim_at = ? WHERE user_id = ?', [$nextAt, $userId]);
+        });
+        return $this->summary($userId);
+    }
+
+    public function reserveTomorrow(string $userId): array
+    {
+        $this->db->tx(function () use ($userId) {
+            $w = $this->ledger->lockWallet($userId);
+            if ($w['reserve_for'] !== null) throw ApiError::conflict('ALREADY_RESERVED', '이미 예약했어요');
+            $this->db->run('UPDATE kg_reward_wallets SET reserve_for = ? WHERE user_id = ?', [Db::kstDay($this->db->nowMs() + 86_400_000), $userId]);
+        });
+        return $this->summary($userId);
+    }
+
+    public function claimReserve(string $userId): array
+    {
+        $this->db->tx(function () use ($userId) {
+            $day = Db::kstDay($this->db->nowMs());
+            $w = $this->ledger->lockWallet($userId);
+            if ($w['reserve_for'] === null || $w['reserve_for'] > $day) throw ApiError::conflict('NOT_YET', '예약한 날에 받을 수 있어요');
+            $this->ledger->credit($userId, (int) $this->cfg->get('reserveReward'), '내일 받기 예약 보상', 'reserve:' . $w['reserve_for']);
+            $this->db->run('UPDATE kg_reward_wallets SET reserve_for = NULL WHERE user_id = ?', [$userId]);
+        });
+        return $this->summary($userId);
+    }
+
+    /** 초대 코드: 형식만 검증한다. 실제 코드 소유자 확인·기존 통합 코드와의 중복 지급 방지는 까까바 초대 데이터 연동 후 (TODO). */
+    public function applyInvite(string $userId, mixed $code): array
+    {
+        $clean = strtoupper(trim(is_string($code) ? $code : ''));
+        if (preg_match('/^[A-Z0-9]{6,12}$/', $clean) !== 1) throw ApiError::badRequest('INVALID_CODE', '초대 코드는 영문·숫자 6~12자예요');
+        $this->db->tx(function () use ($userId) {
+            $w = $this->ledger->lockWallet($userId);
+            if ((int) $w['invite_applied'] === 1) throw ApiError::conflict('ALREADY_APPLIED', '초대 코드는 한 번만 입력할 수 있어요');
+            $this->db->run('UPDATE kg_reward_wallets SET invite_applied = 1 WHERE user_id = ?', [$userId]);
+            $this->ledger->credit($userId, (int) $this->cfg->get('inviteReward'), '초대 코드 입력', 'invite:self');
+        });
+        return $this->summary($userId);
+    }
+
+    public function catalog(): array { return $this->cfg->get('exchange'); }
+
+    /**
+     * 포인트 → 할인권. mock 모드: 같은 트랜잭션에서 차감·지급 (SETTLED).
+     * 운영 모드: hold → outbox → 까까바 발급 → settle/release 가 필요하며, 아직 구현하지 않아 지급 OFF면 거부한다.
+     */
+    public function exchange(string $userId, mixed $itemId, string $idemKey): array
+    {
+        $item = null;
+        foreach ($this->cfg->get('exchange') as $e) if ($e['id'] === $itemId) $item = $e;
+        if (!$item) throw ApiError::badRequest('UNKNOWN_ITEM', '없는 교환 상품입니다');
+        if (!$this->mockCoupons && !$this->cfg->get('payoutEnabled')) throw new ApiError(503, 'PAYOUT_DISABLED', '지금은 교환할 수 없어요');
+        if (!$this->mockCoupons) throw new ApiError(501, 'NOT_IMPLEMENTED', '까까바 할인권 발급 연동 전이에요');
+        return $this->db->tx(function () use ($userId, $item, $idemKey) {
+            $this->ledger->lockWallet($userId);
+            $id = bin2hex(random_bytes(16));
+            $this->ledger->credit($userId, -(int) $item['costPoints'], '교환: ' . $item['title'], "exchange:$id");
+            $this->db->run("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status) VALUES (?, ?, ?, ?, ?, 'SETTLED')", [$id, $userId, $item['id'], $item['costPoints'], $idemKey]);
+            if ($item['id'] === 'item-coupon') $this->coupons->grant($userId, 1, $idemKey);
+            return ['id' => $id, 'itemId' => $item['id'], 'status' => 'SETTLED', 'couponCode' => $item['faceValueWon'] > 0 ? 'MOCK-' . strtoupper(substr($id, 0, 8)) : null];
+        });
+    }
+}

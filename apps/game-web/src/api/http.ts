@@ -27,7 +27,7 @@ export class HttpApi implements Api {
       try {
         const res = await fetch(`${this.base}${path}`, {
           method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-          credentials: 'omit', cache: 'no-store',
+          credentials: 'same-origin', cache: 'no-store', // 같은 도메인 PHP 세션 재사용 가능
         });
         if (res.ok) return (await res.json()) as T;
         const err = await res.json().catch(() => ({}));

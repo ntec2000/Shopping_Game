@@ -1,0 +1,139 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb;
+
+use Kkb\Auth\Auth;
+use Kkb\Coupons\CouponClient;
+use Kkb\Http\ApiError;
+use Kkb\Http\Request;
+use Kkb\Services\Game;
+use Kkb\Services\Rewards;
+use Kkb\Services\Videos;
+
+/**
+ * 라우터 + 공통 처리: 인증 → 속도 제한 → (POST) 멱등키 → 핸들러 → JSON.
+ * 응답은 [status, body] 배열. 출력·헤더는 public/index.php가 한다.
+ */
+final class App
+{
+    private Rewards $rewards;
+    private Game $game;
+    private Videos $videos;
+
+    public function __construct(
+        private readonly Db $db,
+        private readonly Auth $auth,
+        CouponClient $coupons,
+        bool $mockCoupons,
+        private readonly Config $cfg,
+        ?callable $rate = null,
+    ) {
+        $ledger = new Ledger($db, $cfg);
+        $this->rewards = new Rewards($db, $cfg, $ledger, $coupons, $mockCoupons);
+        $this->game = new Game($db, $cfg, $ledger, $coupons, $rate);
+        $this->videos = new Videos($db, $cfg, $ledger);
+    }
+
+    public function game(): Game { return $this->game; }
+
+    /** @return array{0:int,1:mixed,2?:array<string,string>} */
+    public function handle(Request $req): array
+    {
+        try {
+            $uid = $this->auth->userId($req);
+            $route = $this->route($req);
+            if ($route === null) throw ApiError::notFound('없는 경로예요');
+            [$name, $fn] = $route;
+            if ($req->method === 'POST') {
+                $this->rateLimit($uid);
+                return $this->idempotent($uid, $req, $name, fn (string $key) => $fn($uid, $key));
+            }
+            return [200, $fn($uid, '')];
+        } catch (ApiError $e) {
+            $headers = $e->retryAfterMs ? ['Retry-After' => (string) max(1, (int) ceil($e->retryAfterMs / 1000))] : [];
+            return [$e->status, ['code' => $e->codeName, 'message' => $e->getMessage()] + ($e->retryAfterMs ? ['retryAfterMs' => $e->retryAfterMs] : []), $headers];
+        } catch (\Throwable $e) {
+            error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
+            return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
+        }
+    }
+
+    /** @return array{0:string,1:callable}|null */
+    private function route(Request $req): ?array
+    {
+        $m = $req->method;
+        $p = rtrim($req->path, '/') ?: '/';
+        $id = '([A-Za-z0-9-]{1,64})';
+        $body = fn () => $req->json();
+        $routes = [
+            ['GET', '#^/v1/rewards/summary$#', fn ($u) => $this->rewards->summary($u)],
+            ['GET', '#^/v1/rewards/ledger$#', fn ($u) => $this->rewards->ledgerList($u)],
+            ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
+            ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
+            ['POST', '#^/v1/rewards/timer/start$#', fn ($u) => $this->rewards->startTimer($u)],
+            ['POST', '#^/v1/rewards/timer/claim$#', fn ($u) => $this->rewards->claimTimer($u)],
+            ['POST', '#^/v1/rewards/reserve$#', fn ($u) => $this->rewards->reserveTomorrow($u)],
+            ['POST', '#^/v1/rewards/reserve/claim$#', fn ($u) => $this->rewards->claimReserve($u)],
+            ['POST', '#^/v1/rewards/invite$#', fn ($u) => $this->rewards->applyInvite($u, $body()['code'] ?? null)],
+            ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
+            ['GET', '#^/v1/auctions$#', fn () => $this->game->auctions()],
+            ['GET', '#^/v1/game/config$#', fn () => $this->game->config()],
+            ['GET', '#^/v1/rounds/active$#', fn ($u) => $this->game->active($u)],
+            ['POST', '#^/v1/rounds$#', fn ($u) => $this->game->create($u, $body()['auctionId'] ?? null, $body()['bidPrice'] ?? null)],
+            ['GET', "#^/v1/rounds/$id$#", fn ($u, $k, $a) => $this->game->get($u, $a)],
+            ['POST', "#^/v1/rounds/$id/discount$#", fn ($u, $k, $a) => $this->game->discount($u, $a, $k)],
+            ['POST', "#^/v1/rounds/$id/boost$#", fn ($u, $k, $a) => $this->game->boost($u, $a, $body()['item'] ?? null, $k)],
+            ['GET', '#^/v1/videos/feed$#', fn ($u) => $this->videos->feed($u)],
+            ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
+            ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],
+            ['POST', "#^/v1/videos/sessions/$id/end$#", fn ($u, $k, $a) => $this->videos->end($u, $a, $body()['positionMs'] ?? 0)],
+        ];
+        foreach ($routes as [$method, $re, $fn]) {
+            if ($method === $m && preg_match($re, $p, $mm) === 1) {
+                $arg = $mm[1] ?? null;
+                return [$method . ' ' . $re, fn (string $u, string $k) => $fn($u, $k, $arg)];
+            }
+        }
+        return null;
+    }
+
+    /** 같은 키·같은 요청 → 저장된 응답. 같은 키·다른 요청 → 409. 동시 같은 키는 PK 충돌로 한쪽만 기록. */
+    private function idempotent(string $uid, Request $req, string $route, callable $fn): array
+    {
+        $key = $req->header('idempotency-key') ?? '';
+        if (preg_match('/^[A-Za-z0-9-]{8,64}$/', $key) !== 1) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+        $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
+        $saved = fn () => $this->db->one('SELECT request_hash, status_code, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
+        $replay = function (array $row) use ($hash): array {
+            if (!hash_equals($row['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+            return [(int) $row['status_code'], json_decode($row['response_json'], true)];
+        };
+        if ($row = $saved()) return $replay($row);
+
+        try {
+            $status = 200;
+            $result = $fn($key);
+        } catch (ApiError $e) {
+            if ($e->status === 429 || $e->status >= 500) throw $e; // 재시도 가능한 오류는 저장하지 않음
+            $status = $e->status;
+            $result = ['code' => $e->codeName, 'message' => $e->getMessage()];
+        }
+        try {
+            $this->db->run('INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, ?, ?)',
+                [$uid, $key, substr($route, 0, 100), $hash, $status, json_encode($result, JSON_UNESCAPED_UNICODE)]);
+        } catch (\PDOException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062 && ($row = $saved())) return $replay($row); // 동시 같은 키: 먼저 저장된 응답
+            throw $e;
+        }
+        return [$status, $result];
+    }
+
+    private function rateLimit(string $uid): void
+    {
+        $window = gmdate('Y-m-d H:i:00');
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$uid, $window]);
+        $hits = (int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$uid, $window])['hits'];
+        if ($hits > (int) $this->cfg->get('rateLimitPerMinute')) throw new ApiError(429, 'RATE_LIMITED', '요청이 너무 많아요. 잠시 후 다시 시도하세요', 60_000);
+    }
+}
