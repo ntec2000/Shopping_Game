@@ -3,6 +3,7 @@ import { haptic } from '../bridge.ts';
 import { fmtClock, fmtNum, fmtPoint, fmtWon, h, svg, toast, withBusy, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError, thumb } from './common.ts';
+import { GAMES } from './play.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -131,6 +132,10 @@ export function homePage(): Page {
     set(el, 
       wallet(s),
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
+      h('section', { class: 'sheet', 'aria-labelledby': 'games' },
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기'), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
+        h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
+          h('span', { class: 'game__badge num' }, g.badge), h('p', { class: 'game__name' }, g.name))))),
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션')),
         auctionRow(), attendanceRow(s), timerRow(s), videoRow(s), reserveRow(s), inviteRow(s)),

@@ -374,3 +374,7 @@ button, input { font: inherit; color: inherit; }
 .mcard__art.art--drawn i, .target__art.art--drawn i { font-size: 1.9em; }
 .quiz__art.art--drawn i { font-size: 4.2em; }
 .mcard__art.art--drawn span, .target__art.art--drawn span, .store-chip__art.art--drawn span { display: none; }
+.games--home { margin: 4px 0 18px; }
+.games--home .game { min-height: 104px; padding: 14px 16px; }
+.games--home .game__name { font-size: 1.0625rem; margin-top: 8px; }
+.games--home .game::after { width: 64px; height: 64px; border-width: 12px; }

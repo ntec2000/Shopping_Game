@@ -14,7 +14,7 @@ export function productArt(item: StoreItem | CardItem, hue: number, cls = 'art')
   return el;
 }
 
-const GAMES = [
+export const GAMES = [
   { href: '#/memory', name: '카드 뒤집기', desc: '같은 상품 카드 두 장을 찾아요', badge: '최대 20P', tone: 'mint' },
   { href: '#/shoot', name: '상품 격파', desc: '떨어지는 상품을 30초 동안 터뜨려요', badge: '최대 15P', tone: 'purple' },
   { href: '#/quiz', name: '가격 맞히기', desc: '매장 상품 가격을 4지선다로 맞혀요', badge: '10P', tone: 'line' },
