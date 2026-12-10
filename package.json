@@ -1,0 +1,13 @@
+{
+  "name": "shopping-game",
+  "private": true,
+  "description": "게임 쇼핑 라이트 MVP + 까까바 리워드 모노레포 (개발 단계, 운영 연동 없음)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r --if-present lint"
+  }
+}

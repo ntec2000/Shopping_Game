@@ -1,0 +1,14 @@
+# 로컬 개발·테스트 전용. 운영 설정이 아닙니다.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: game
+      POSTGRES_PASSWORD: game
+      POSTGRES_DB: shopping_game
+    ports:
+      - "5432:5432"
+  redis:
+    image: redis:8
+    ports:
+      - "6379:6379"
