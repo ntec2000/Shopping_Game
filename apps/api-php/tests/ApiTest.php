@@ -81,7 +81,7 @@ check($c === 200 && count($auctions) === 5, '경매 목록');
 check(req('POST', '/v1/rounds', 1, ['auctionId' => 'a-earbuds', 'bidPrice' => '189000'])[1]['code'] === 'INVALID_BID', 'B < P 검증');
 [$c, $round] = req('POST', '/v1/rounds', 1, ['auctionId' => 'a-earbuds', 'bidPrice' => '94500']);
 check($c === 200 && $round['status'] === 'ACTIVE' && $round['currentPrice'] === '189000', '라운드 생성');
-check(req('POST', '/v1/rounds', 1, ['auctionId' => 'a-giftset', 'bidPrice' => '1000'])[1]['code'] === 'ACTIVE_ROUND_EXISTS', '진행 중 라운드 1개');
+check(req('POST', '/v1/rounds', 1, ['auctionId' => 'a-giftset', 'bidPrice' => '30000'])[1]['code'] === 'ACTIVE_ROUND_EXISTS', '진행 중 라운드 1개');
 $id = $round['id'];
 check(req('GET', "/v1/rounds/$id", 2)[0] === 404, '타인 라운드 404');
 check(req('POST', "/v1/rounds/$id/discount", 2)[0] === 404, '타인 라운드 할인 404');
@@ -123,7 +123,7 @@ foreach ($evs as $e) { if ((int) $e['price_before'] !== $c0 || intdiv(189000 * (
 check($replayOk && (string) $c0 === $rr['currentPrice'], 'round_events로 재현 가능');
 
 // 자동 아이템 작업자
-[, $r2] = req('POST', '/v1/rounds', 4, ['auctionId' => 'a-vacuum', 'bidPrice' => '1000']);
+[, $r2] = req('POST', '/v1/rounds', 4, ['auctionId' => 'a-vacuum', 'bidPrice' => '75000']);
 req('POST', "/v1/rounds/{$r2['id']}/boost", 4, ['item' => 'auto']);
 require __DIR__ . '/../src/autoload.php';
 $db = new Kkb\Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
@@ -251,6 +251,32 @@ usleep(3_200_000);
 $r = req('POST', "/v1/minigames/shoot/{$g2['id']}/finish", 44, ['hits' => array_map(fn ($t) => ['t' => $t['t'], 'at' => $t['spawnMs'] + 1], array_slice($g2['targets'], 0, 12))])[1];
 check($r['points'] === 0 || $r['points'] === 5, '명중 수에 따른 단계 보상');
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000}', 'test')");
+
+// ── 가격 맞히기 퀴즈 ──
+[, $qz] = req('POST', '/v1/minigames/quiz', 45);
+check(count($qz['questions']) === 5 && !isset($qz['questions'][0]['item']['price']) && count(array_unique($qz['questions'][0]['choices'])) === 4, '퀴즈 5문제, 가격 숨김, 보기 4개 서로 다름');
+$ans = json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = '{$qz['id']}'")->fetchColumn(), true)['answers'];
+check(req('POST', "/v1/minigames/quiz/{$qz['id']}/answer", 45, ['q' => 1, 'choice' => 0])[1]['code'] === 'WRONG_ORDER', '순서 건너뛰기 거부');
+$last = null;
+foreach ($ans as $i => $a) $last = req('POST', "/v1/minigames/quiz/{$qz['id']}/answer", 45, ['q' => $i, 'choice' => $i === 0 ? ($a + 1) % 4 : $a])[1];
+check($last['done'] && $last['score'] === 4 && $last['reward'] === 10, '5문제 중 4개 정답 → 10P');
+[, $qz2] = req('POST', '/v1/minigames/quiz', 45);
+$ans = json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = '{$qz2['id']}'")->fetchColumn(), true)['answers'];
+foreach ($ans as $i => $a) $last = req('POST', "/v1/minigames/quiz/{$qz2['id']}/answer", 45, ['q' => $i, 'choice' => $a])[1];
+check($last['reward'] === 0 && $last['limitReached'] === true, '퀴즈 보상 하루 1회');
+
+// ── 경매 아이템 v2·입찰 하한 ──
+check(req('POST', '/v1/rounds', 46, ['auctionId' => 'a-earbuds', 'bidPrice' => '1000'])[1]['code'] === 'BID_TOO_LOW', '입찰가 하한(시작가 30%)');
+[, $rd] = req('POST', '/v1/rounds', 46, ['auctionId' => 'a-earbuds', 'bidPrice' => '180000']);
+[$c1, $b1] = req('POST', "/v1/rounds/{$rd['id']}/boost", 46, ['item' => 'shield']);
+check($c1 === 200 && $b1['items']['shield'] === true && $b1['shieldArmed'] === true, '가격 보호 준비');
+[, $b2] = req('POST', "/v1/rounds/{$rd['id']}/boost", 46, ['item' => 'cap']);
+check($b2['items']['cap'] === true, '할인 상한 사용');
+$sql("UPDATE kg_rounds SET next_request_at = UTC_TIMESTAMP(3) - INTERVAL 1 SECOND WHERE id = ?", [$rd['id']]);
+[, $d1] = req('POST', "/v1/rounds/{$rd['id']}/discount", 46);
+$ev = end($d1['events']);
+check($ev['ratePermille'] <= 50, '상한 적용: 할인율 5% 이하');
+check(($ev['shielded'] && $d1['currentPrice'] === '189000' && $d1['status'] === 'ACTIVE' && $d1['shieldArmed'] === false) || (!$ev['shielded'] && $d1['shieldArmed'] === true), '보호: 아웃이면 막고 가격 유지, 아니면 계속 준비');
 
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");

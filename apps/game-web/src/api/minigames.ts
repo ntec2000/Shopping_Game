@@ -51,3 +51,14 @@ export function validHits(targets: ShootTarget[], hits: ShootHit[], elapsedMs: n
 }
 
 export const tierPoints = (hits: number, tiers: readonly (readonly [number, number])[]) => tiers.find(([need]) => hits >= need)?.[1] ?? 0;
+
+/** 가격 보기 4개: 정답 + 비슷한 가격 3개 (500원 단위, 서로 다름) */
+export function quizChoices(price: number): number[] {
+  const opts = [price];
+  for (const f of shuffle([0.5, 0.7, 0.8, 1.25, 1.4, 1.8])) {
+    const v = Math.max(500, Math.round((price * f) / 500) * 500);
+    if (!opts.includes(v)) opts.push(v);
+    if (opts.length === 4) break;
+  }
+  return shuffle(opts);
+}

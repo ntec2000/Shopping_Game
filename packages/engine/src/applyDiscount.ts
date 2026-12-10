@@ -60,18 +60,33 @@ export function applyDiscount(round: Round, pickRate: RatePicker): DiscountResul
   if (!Number.isInteger(rate) || rate < MIN_RATE_PERMILLE || rate > MAX_RATE_PERMILLE) {
     throw new EngineError('INVALID_RATE', `할인율은 1~100 permille 정수여야 합니다: ${rate}`);
   }
-  const decrease = permilleOf(round.startPrice, rate);
+  const cap = round.rateCap ?? MAX_RATE_PERMILLE;
+  const effective = cap >= MAX_RATE_PERMILLE ? rate : Math.ceil((rate * cap) / MAX_RATE_PERMILLE); // 1~100 균등 → 1~cap 균등(cap이 100의 약수일 때)
+  const decrease = permilleOf(round.startPrice, effective);
   const currentPrice = round.currentPrice - decrease;
+  const status = judge(currentPrice, round.bidPrice, round.tolerance);
+  if (status === 'BUSTED' && round.shield) {
+    return { ratePermille: effective, decrease: 0n, shielded: true, round: { ...round, shield: false, requestCount: round.requestCount + 1 } };
+  }
   return {
-    ratePermille: rate,
+    ratePermille: effective,
     decrease,
-    round: {
-      ...round,
-      currentPrice,
-      status: judge(currentPrice, round.bidPrice, round.tolerance),
-      requestCount: round.requestCount + 1,
-    },
+    shielded: false,
+    round: { ...round, currentPrice, status, requestCount: round.requestCount + 1 },
   };
+}
+
+/** '할인 상한' 아이템: 남은 요청의 할인율을 0.1%~(cap/10)%로 줄인다. */
+export function applyRateCap(round: Round, capPermille: number): Round {
+  if (round.status !== 'ACTIVE') throw new EngineError('ROUND_FINISHED', `이미 끝난 라운드입니다 (${round.status})`);
+  if (!Number.isInteger(capPermille) || capPermille < MIN_RATE_PERMILLE || capPermille > MAX_RATE_PERMILLE) throw new EngineError('INVALID_PERMILLE', `상한은 1~100 permille: ${capPermille}`);
+  return { ...round, rateCap: capPermille };
+}
+
+/** '가격 보호' 아이템: 다음에 아웃될 요청 1회를 막는다 (가격 유지). */
+export function armShield(round: Round): Round {
+  if (round.status !== 'ACTIVE') throw new EngineError('ROUND_FINISHED', `이미 끝난 라운드입니다 (${round.status})`);
+  return { ...round, shield: true };
 }
 
 /**

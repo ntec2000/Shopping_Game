@@ -10,6 +10,7 @@ import { exchangePage } from './pages/exchange.ts';
 import { playHubPage, storePage, storesPage } from './pages/play.ts';
 import { memoryPage } from './pages/memory.ts';
 import { shootPage } from './pages/shoot.ts';
+import { quizPage } from './pages/quiz.ts';
 
 const root = document.getElementById('app')!;
 let current: Page | null = null;
@@ -26,6 +27,7 @@ function resolve(hash: string): [string, Page] {
     case '#/stores': return [route, storesPage()];
     case '#/memory': return [route, memoryPage(store)];
     case '#/shoot': return [route, shootPage(store)];
+    case '#/quiz': return [route, quizPage()];
     case '#/game': return [route, gameListPage()];
     case '#/videos': return [route, videosPage()];
     case '#/history': return [route, historyPage()];

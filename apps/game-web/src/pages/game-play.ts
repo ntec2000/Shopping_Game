@@ -8,6 +8,8 @@ const ITEM_LABEL: Record<ItemKind, [string, string]> = {
   timeCut: ['시간 단축', '대기 5초'],
   extend: ['범위 확장', '±0.2% 낙찰'],
   auto: ['자동 요청', '대기마다 자동'],
+  cap: ['할인 상한', '한 번에 최대 5%'],
+  shield: ['가격 보호', '아웃 1번 막기'],
 };
 
 export function gamePlayPage(auctionId: string): Page {
@@ -40,7 +42,7 @@ export function gamePlayPage(auctionId: string): Page {
     const P = BigInt(a.startPrice);
     const input = h('input', { class: 'input num', id: 'bid', inputmode: 'numeric', autocomplete: 'off', 'aria-describedby': 'bid-hint bid-err' });
     const err = h('p', { class: 'err', id: 'bid-err', role: 'alert' });
-    const presets = [90, 70, 50, 30, 10].map((pct) => {
+    const presets = [90, 70, 50, 30].filter((p) => p * 10 >= cfg.minBidPermille).map((pct) => {
       const chip = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, `${pct}%`);
       chip.addEventListener('click', () => {
         input.value = ((P * BigInt(pct)) / 100n).toString();
@@ -54,7 +56,8 @@ export function gamePlayPage(auctionId: string): Page {
       const raw = input.value.replace(/[^\d]/g, '');
       if (!raw) { err.textContent = '입찰가를 입력하세요'; input.focus(); return; }
       const B = BigInt(raw);
-      if (B <= 0n || B >= P) { err.textContent = `1원부터 ${fmtWon(P - 1n)} 사이로 입력하세요`; input.focus(); return; }
+      const min = (P * BigInt(cfg.minBidPermille)) / 1000n;
+      if (B < min || B >= P) { err.textContent = `${fmtWon(min)}부터 ${fmtWon(P - 1n)} 사이로 입력하세요`; input.focus(); return; }
       try { round = await api.createRound(a.id, raw); lastSeq = 0; haptic('light'); render(); }
       catch (e) { if (e instanceof ApiFailure) err.textContent = e.message; else showError(e); }
     }));
@@ -63,7 +66,7 @@ export function gamePlayPage(auctionId: string): Page {
         h('label', { for: 'bid' }, '얼마에 사고 싶나요?'),
         input,
         h('div', { class: 'chips', role: 'group', 'aria-label': '시작가 대비 빠른 선택' }, ...presets),
-        h('p', { class: 'hint', id: 'bid-hint' }, '낙찰 확률은 입찰가와 거의 상관없이 비슷해요. 깎는 재미로 골라 보세요.'),
+        h('p', { class: 'hint', id: 'bid-hint' }, `입찰가는 시작가의 ${cfg.minBidPermille / 10}% 이상이에요. 예상 낙찰 확률은 입찰가와 상관없이 아이템 없이 약 2%, 범위 확장 약 10%, 범위 확장·가격 보호·할인 상한을 모두 쓰면 약 30%예요.`),
         err, go));
   }
 
@@ -109,10 +112,11 @@ export function gamePlayPage(auctionId: string): Page {
       }));
       const items = (Object.keys(ITEM_LABEL) as ItemKind[]).map((k) => {
         const used = r.items[k];
+        const state = k === 'shield' && used ? (r.shieldArmed ? '준비됨' : '사용함') : '사용 중';
         const b = h('button', { class: 'item', type: 'button', 'aria-pressed': String(used), disabled: used },
-          h('b', {}, ITEM_LABEL[k][0]), h('small', {}, used ? '사용 중' : `${ITEM_LABEL[k][1]} · 할인권 ${cfg.itemCost[k]}장`));
+          h('b', {}, ITEM_LABEL[k][0]), h('small', {}, used ? state : `${ITEM_LABEL[k][1]} · 할인권 ${cfg.itemCost[k]}장`));
         b.addEventListener('click', () => withBusy(b, async () => {
-          try { round = await api.boost(r.id, k); haptic('success'); toast(`${ITEM_LABEL[k][0]}을 썼어요`); render(); void refreshPoints(); }
+          try { round = await api.boost(r.id, k); haptic('success'); toast(`${ITEM_LABEL[k][0]} 아이템을 썼어요`); render(); void refreshPoints(); }
           catch (e) { showError(e); }
         }));
         return b;
@@ -134,7 +138,7 @@ export function gamePlayPage(auctionId: string): Page {
     const log = r.events.length ? h('section', { class: 'sheet', 'aria-labelledby': 'log' },
       h('div', { class: 'sheet__head' }, h('h2', { id: 'log' }, '깎은 기록')),
       h('ol', { class: 'log' }, ...r.events.slice().reverse().slice(0, 10).map((e) =>
-        h('li', { class: 'num' }, h('span', {}, `${e.seq}번`), h('span', {}, fmtWon(e.after)), h('em', {}, `−${e.ratePermille / 10}%`))))) : null;
+        h('li', { class: 'num' }, h('span', {}, `${e.seq}번`), h('span', {}, fmtWon(e.after)), e.shielded ? h('em', {}, '보호됨') : h('em', {}, `−${e.ratePermille / 10}%`))))) : null;
 
     return h('div', {},
       h('section', { class: 'stage' }, header(a),

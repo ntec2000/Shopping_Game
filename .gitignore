@@ -12,3 +12,4 @@ coverage/
 apps/mobile/.dart_tool/
 apps/mobile/build/
 apps/api-php/config.php
+out/

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyDiscount, applyTolerance, createRound, cryptoRatePicker, EngineError, judge,
-  permilleOf, seededRatePicker, sequenceRatePicker,
+  permilleOf, seededRatePicker, sequenceRatePicker, applyRateCap, armShield,
 } from '../src/index.ts';
 
 const P = 1_000_000n;
@@ -107,4 +107,30 @@ test('CSPRNG 추출기: 1~100 범위, 양 끝값 등장', () => {
 test('시드 추출기는 재현 가능', () => {
   const a = seededRatePicker(42), b = seededRatePicker(42);
   for (let i = 0; i < 100; i++) assert.equal(a(), b());
+});
+
+test('할인 상한 5%: 100→50, 1→1, 99→50, 51→26', () => {
+  const r = applyRateCap(createRound({ startPrice: P, bidPrice: 100_000n }), 50);
+  for (const [raw, eff] of [[100, 50], [1, 1], [99, 50], [51, 26], [2, 1]] as const) {
+    const res = applyDiscount(r, () => raw);
+    assert.equal(res.ratePermille, eff);
+    assert.equal(res.decrease, permilleOf(P, eff));
+  }
+});
+
+test('가격 보호: 아웃될 요청 1회를 막고 가격 유지, 두 번째는 아웃', () => {
+  let r = armShield(createRound({ startPrice: P, bidPrice: 950_000n }));
+  const a = applyDiscount(r, () => 80);
+  assert.equal(a.shielded, true);
+  assert.equal(a.round.status, 'ACTIVE');
+  assert.equal(a.round.currentPrice, P);
+  assert.equal(a.round.requestCount, 1);
+  assert.equal(a.round.shield, false);
+  const b = applyDiscount(a.round, () => 80);
+  assert.equal(b.round.status, 'BUSTED');
+  r = armShield(createRound({ startPrice: P, bidPrice: 950_000n }));
+  const c = applyDiscount(r, () => 50);
+  assert.equal(c.round.status, 'WON');
+  assert.equal(c.shielded, false);
+  assert.equal(c.round.shield, true);
 });

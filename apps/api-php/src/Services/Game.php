@@ -17,7 +17,7 @@ use Kkb\Ledger;
  */
 final class Game
 {
-    private const ITEMS = ['timeCut' => 'item_time_cut', 'extend' => 'item_extend', 'auto' => 'item_auto'];
+    private const ITEMS = ['timeCut' => 'item_time_cut', 'extend' => 'item_extend', 'auto' => 'item_auto', 'cap' => 'item_cap', 'shield' => 'item_shield'];
 
     /** @param callable():int|null $rate 테스트용 난수 주입. 기본은 random_int CSPRNG */
     public function __construct(
@@ -42,7 +42,7 @@ final class Game
     public function config(): array
     {
         $g = $this->cfg->get('game');
-        return ['cooldownSec' => $g['cooldownSec'], 'timeCutCooldownSec' => $g['timeCutCooldownSec'], 'extendPermille' => $g['extendPermille'], 'itemCost' => $g['itemCost']];
+        return ['cooldownSec' => $g['cooldownSec'], 'timeCutCooldownSec' => $g['timeCutCooldownSec'], 'extendPermille' => $g['extendPermille'], 'itemCost' => $g['itemCost'], 'capPermille' => $g['capPermille'], 'minBidPermille' => $g['minBidPermille']];
     }
 
     public function active(string $userId): ?array
@@ -71,6 +71,8 @@ final class Game
             } catch (EngineError) {
                 throw ApiError::badRequest('INVALID_BID', '입찰가는 0원보다 크고 시작가보다 작아야 해요');
             }
+            $floor = Engine::permilleOf((int) $a['start_price'], (int) $this->cfg->get('game.minBidPermille'));
+            if ((int) $bidPrice < $floor) throw ApiError::badRequest('BID_TOO_LOW', '입찰가는 시작가의 ' . intdiv((int) $this->cfg->get('game.minBidPermille'), 10) . '% 이상이어야 해요');
             $this->ledger->lockWallet($userId); // 같은 사용자의 동시 생성 직렬화
             if ($this->db->one("SELECT id FROM kg_rounds WHERE user_id = ? AND status = 'ACTIVE'", [$userId])) {
                 throw ApiError::conflict('ACTIVE_ROUND_EXISTS', '진행 중인 라운드를 먼저 끝내세요');
@@ -114,6 +116,12 @@ final class Game
                 $set .= ', next_request_at = LEAST(next_request_at, ?)';
                 $params[] = Db::msToDt($base);
             }
+            if ($item === 'cap') {
+                $set .= ', item_cap = 1'; // 엔진 상한값은 toEngine에서 설정값으로 적용
+            }
+            if ($item === 'shield') {
+                $set .= ', shield_armed = 1';
+            }
             if ($item === 'extend') {
                 $e = Engine::applyTolerance($this->toEngine($r), (int) $this->cfg->get('game.extendPermille'));
                 $set .= ', tolerance = ?, status = ?';
@@ -153,13 +161,13 @@ final class Game
         $res = Engine::applyDiscount($this->toEngine($r), $this->rate);
         $e = $res['round'];
         $this->db->run(
-            'INSERT INTO kg_round_events (round_id, seq, idempotency_key, request_hash, rate_permille, decrease, price_before, price_after, status_after, is_auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$r['id'], $e['requestCount'], $idemKey, hash('sha256', $idemKey), $res['ratePermille'], $res['decrease'], $r['current_price'], $e['currentPrice'], $e['status'], $auto ? 1 : 0],
+            'INSERT INTO kg_round_events (round_id, seq, idempotency_key, request_hash, rate_permille, decrease, price_before, price_after, status_after, is_auto, is_shielded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$r['id'], $e['requestCount'], $idemKey, hash('sha256', $idemKey), $res['ratePermille'], $res['decrease'], $r['current_price'], $e['currentPrice'], $e['status'], $auto ? 1 : 0, $res['shielded'] ? 1 : 0],
         );
         $cool = (int) ((int) $r['item_time_cut'] === 1 ? $this->cfg->get('game.timeCutCooldownSec') : $this->cfg->get('game.cooldownSec'));
         $this->db->run(
-            'UPDATE kg_rounds SET current_price = ?, status = ?, request_count = ?, next_request_at = ?, version = version + 1 WHERE id = ?',
-            [$e['currentPrice'], $e['status'], $e['requestCount'], Db::msToDt($now + $cool * 1000), $r['id']],
+            'UPDATE kg_rounds SET current_price = ?, status = ?, request_count = ?, next_request_at = ?, shield_armed = ?, version = version + 1 WHERE id = ?',
+            [$e['currentPrice'], $e['status'], $e['requestCount'], Db::msToDt($now + $cool * 1000), empty($e['shield']) ? 0 : 1, $r['id']],
         );
         $r = array_merge($r, ['status' => $e['status']]);
         $this->finishIfDone($r);
@@ -196,22 +204,25 @@ final class Game
         return [
             'startPrice' => (int) $r['start_price'], 'bidPrice' => (int) $r['bid_price'], 'currentPrice' => (int) $r['current_price'],
             'tolerance' => (int) $r['tolerance'], 'status' => $r['status'], 'requestCount' => (int) $r['request_count'],
+            'rateCap' => (int) $r['item_cap'] === 1 ? (int) $this->cfg->get('game.capPermille') : null,
+            'shield' => (int) $r['shield_armed'] === 1,
         ];
     }
 
     private function view(array $r): array
     {
-        $events = $this->db->all('SELECT seq, rate_permille, decrease, price_after, created_at, is_auto FROM kg_round_events WHERE round_id = ? ORDER BY seq DESC LIMIT 30', [$r['id']]);
+        $events = $this->db->all('SELECT seq, rate_permille, decrease, price_after, created_at, is_auto, is_shielded FROM kg_round_events WHERE round_id = ? ORDER BY seq DESC LIMIT 30', [$r['id']]);
         $a = $this->db->one('SELECT purchase_rate_permille FROM kg_auction_items WHERE id = ?', [$r['auction_id']]);
         return [
             'id' => $r['id'], 'auctionId' => $r['auction_id'],
             'startPrice' => (string) $r['start_price'], 'bidPrice' => (string) $r['bid_price'], 'currentPrice' => (string) $r['current_price'], 'tolerance' => (string) $r['tolerance'],
             'status' => $r['status'], 'requestCount' => (int) $r['request_count'], 'nextRequestAt' => Db::iso(Db::dtToMs($r['next_request_at'])),
             'cooldownSec' => (int) ((int) $r['item_time_cut'] === 1 ? $this->cfg->get('game.timeCutCooldownSec') : $this->cfg->get('game.cooldownSec')),
-            'items' => ['timeCut' => (bool) $r['item_time_cut'], 'extend' => (bool) $r['item_extend'], 'auto' => (bool) $r['item_auto']],
+            'items' => ['timeCut' => (bool) $r['item_time_cut'], 'extend' => (bool) $r['item_extend'], 'auto' => (bool) $r['item_auto'], 'cap' => (bool) $r['item_cap'], 'shield' => (bool) $r['item_shield']],
+            'shieldArmed' => (bool) $r['shield_armed'],
             'events' => array_reverse(array_map(fn ($e) => [
                 'seq' => (int) $e['seq'], 'ratePermille' => (int) $e['rate_permille'], 'decrease' => (string) $e['decrease'],
-                'after' => (string) $e['price_after'], 'at' => Db::iso(Db::dtToMs($e['created_at'])), 'auto' => (bool) $e['is_auto'],
+                'after' => (string) $e['price_after'], 'at' => Db::iso(Db::dtToMs($e['created_at'])), 'auto' => (bool) $e['is_auto'], 'shielded' => (bool) $e['is_shielded'],
             ], $events)),
             'purchasePrice' => $r['status'] === 'WON' ? (string) Engine::permilleOf((int) $r['start_price'], (int) $a['purchase_rate_permille']) : null,
         ];

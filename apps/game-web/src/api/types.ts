@@ -3,7 +3,7 @@
  * 금액(원)은 bigint 정밀도를 지키려고 JSON에서 문자열로 주고받는다. 포인트는 안전 정수 범위의 number.
  */
 export type RoundStatus = 'ACTIVE' | 'WON' | 'BUSTED';
-export type ItemKind = 'timeCut' | 'extend' | 'auto';
+export type ItemKind = 'timeCut' | 'extend' | 'auto' | 'cap' | 'shield';
 export type CardState = 'start' | 'progress' | 'claimable' | 'done' | 'limit' | 'error';
 
 export interface ApiError { code: string; message: string; status: number; retryAfterMs?: number }
@@ -36,7 +36,7 @@ export interface Auction {
   hue: number;
 }
 
-export interface RoundEvent { seq: number; ratePermille: number; decrease: string; after: string; at: string; auto: boolean }
+export interface RoundEvent { seq: number; ratePermille: number; decrease: string; after: string; at: string; auto: boolean; shielded?: boolean }
 
 export interface RoundView {
   id: string;
@@ -50,11 +50,12 @@ export interface RoundView {
   nextRequestAt: string;
   cooldownSec: number;
   items: Record<ItemKind, boolean>;
+  shieldArmed?: boolean;
   events: RoundEvent[];
   purchasePrice: string | null;
 }
 
-export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number> }
+export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number }
 
 export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null }
 export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
@@ -62,14 +63,17 @@ export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'bu
 export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean }
 
 // ── 가상 매장 미니게임 ──
-export interface StoreItem { id: string; name: string; price: number; img?: string | null }
+export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string }
 export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[] }
 export interface StoreCatalog { notice: string; stores: Store[] }
-export interface CardItem { id: string; name: string; price: number; img: string | null; storeName: string; hue: number }
+export interface CardItem { id: string; name: string; price: number; img: string | null; emoji?: string; storeName: string; hue: number }
 export interface MiniStatus {
   memory: { rewardedToday: number; dailyLimit: number; rewards: Record<string, number> };
   shoot: { rewardedToday: number; dailyLimit: number; tiers: { hits: number; points: number }[] };
+  quiz: { rewardedToday: number; dailyLimit: number; reward: number; questions: number; passScore: number };
 }
+export interface QuizGame { id: string; questions: { item: Omit<CardItem, 'price'>; choices: number[] }[]; passScore: number; timeLimitMs: number; startedAt: string }
+export interface QuizAnswer { correct: boolean; answer: number; score: number; done: boolean; reward: number; limitReached: boolean }
 export interface MemoryGame { id: string; pairs: number; cards: number; storeId: string | null; timeLimitMs: number; startedAt: string }
 export interface FlipResult {
   card: { index: number; item: CardItem }; result: 'first' | 'match' | 'miss'; other: { index: number; item: CardItem } | null;
@@ -110,6 +114,8 @@ export interface Api {
   miniStatus(): Promise<MiniStatus>;
   memoryStart(storeId: string | null, pairs: number): Promise<MemoryGame>;
   memoryFlip(gameId: string, index: number): Promise<FlipResult>;
+  quizStart(): Promise<QuizGame>;
+  quizAnswer(gameId: string, q: number, choice: number): Promise<QuizAnswer>;
   shootStart(storeId: string): Promise<ShootGame>;
   shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult>;
 }

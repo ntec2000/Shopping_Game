@@ -51,12 +51,36 @@ final class Engine
         if (!is_int($rate) || $rate < self::MIN_RATE || $rate > self::MAX_RATE) {
             throw new EngineError('INVALID_RATE', '할인율은 1~100 permille 정수여야 합니다');
         }
-        $decrease = self::permilleOf($round['startPrice'], $rate);
+        $cap = $round['rateCap'] ?? self::MAX_RATE;
+        $eff = $cap >= self::MAX_RATE ? $rate : intdiv($rate * $cap + self::MAX_RATE - 1, self::MAX_RATE); // 올림: 1~100 균등 → 1~cap 균등
+        $decrease = self::permilleOf($round['startPrice'], $eff);
         $current = $round['currentPrice'] - $decrease;
-        $round['currentPrice'] = $current;
-        $round['status'] = self::judge($current, $round['bidPrice'], $round['tolerance']);
+        $status = self::judge($current, $round['bidPrice'], $round['tolerance']);
         $round['requestCount']++;
-        return ['round' => $round, 'ratePermille' => $rate, 'decrease' => $decrease];
+        if ($status === 'BUSTED' && !empty($round['shield'])) { // '가격 보호': 아웃 1회를 막고 가격 유지
+            $round['shield'] = false;
+            return ['round' => $round, 'ratePermille' => $eff, 'decrease' => 0, 'shielded' => true];
+        }
+        $round['currentPrice'] = $current;
+        $round['status'] = $status;
+        return ['round' => $round, 'ratePermille' => $eff, 'decrease' => $decrease, 'shielded' => false];
+    }
+
+    /** '할인 상한': 남은 요청의 할인율 상한 (permille) */
+    public static function applyRateCap(array $round, int $cap): array
+    {
+        if ($round['status'] !== 'ACTIVE') throw new EngineError('ROUND_FINISHED', '이미 끝난 라운드입니다');
+        if ($cap < self::MIN_RATE || $cap > self::MAX_RATE) throw new EngineError('INVALID_PERMILLE', '상한은 1~100 permille');
+        $round['rateCap'] = $cap;
+        return $round;
+    }
+
+    /** '가격 보호': 다음 아웃 1회를 막도록 준비 */
+    public static function armShield(array $round): array
+    {
+        if ($round['status'] !== 'ACTIVE') throw new EngineError('ROUND_FINISHED', '이미 끝난 라운드입니다');
+        $round['shield'] = true;
+        return $round;
     }
 
     /** '범위 확장': T = P × permille / 1000, 즉시 재판정 (ASSUMPTION A-27) */

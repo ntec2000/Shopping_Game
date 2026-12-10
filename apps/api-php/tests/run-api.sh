@@ -7,6 +7,8 @@ mariadb -uroot -e "DROP DATABASE IF EXISTS $DB; CREATE DATABASE $DB CHARACTER SE
 mariadb -uroot "$DB" < ../../db/mariadb/0001_game_rewards.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0002_seed_dev.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0003_minigames.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0004_items_v2.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0005_quiz.sql
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock
 PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
 SERVER=$!

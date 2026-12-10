@@ -355,3 +355,22 @@ button, input { font: inherit; color: inherit; }
   .mcard__in { transition: none; }
   .mcard.is-matched, .pop { animation: none; }
 }
+.game:first-child { grid-column: auto; min-height: 148px; }
+.game--line { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.game--line .game__badge { background: var(--mint-wash); color: var(--mint-ink); }
+.hud--2 { grid-template-columns: 1fr 1fr; }
+.quiz { padding-top: 20px; padding-bottom: 20px; text-align: center; }
+.quiz__art { width: 168px; height: 168px; border-radius: 32px; object-fit: cover; margin: 0 auto 8px; display: grid; }
+.quiz__art.art--drawn span { font-size: 1.125rem; }
+.quiz__q { font-size: 1.25rem; margin: 0 0 16px; letter-spacing: -0.03em; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice { min-height: 56px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; font-weight: 800; font-size: 1.0625rem; cursor: pointer; }
+.choice:disabled { cursor: default; color: var(--ink); }
+.choice.is-right { border-color: var(--mint); background: var(--mint-wash); color: var(--mint-ink); }
+.choice.is-wrong { border-color: var(--danger); background: var(--danger-wash); color: var(--danger); }
+
+.art--drawn { align-content: center; gap: 2px; }
+.art--drawn i { font-style: normal; font-size: 2.6em; line-height: 1; filter: drop-shadow(0 3px 4px rgb(0 0 0 / .18)); }
+.mcard__art.art--drawn i, .target__art.art--drawn i { font-size: 1.9em; }
+.quiz__art.art--drawn i { font-size: 4.2em; }
+.mcard__art.art--drawn span, .target__art.art--drawn span, .store-chip__art.art--drawn span { display: none; }

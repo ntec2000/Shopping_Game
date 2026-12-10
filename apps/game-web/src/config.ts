@@ -16,7 +16,8 @@ export const DEV_POLICY = {
   inviteReward: 500,
   game: {
     cooldownSec: 15, timeCutCooldownSec: 5, extendPermille: 2,
-    itemCost: { timeCut: 1, extend: 1, auto: 1 },
+    itemCost: { timeCut: 1, extend: 1, auto: 1, cap: 1, shield: 1 },
+    capPermille: 50, minBidPermille: 300,
     purchaseRatePermille: 100,
     winReward: 50, dailyWinRewardLimit: 3,
     startCoupons: 5,
@@ -24,6 +25,7 @@ export const DEV_POLICY = {
   mini: {
     dailyRewardLimit: 3,
     memory: { pairs: { 6: 10, 8: 15, 10: 20 } as Record<number, number>, minMsPerPair: 1500, timeLimitMs: 180_000 },
+    quiz: { questions: 5, passScore: 4, reward: 10, dailyRewardLimit: 1, timeLimitMs: 120_000 },
     shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 15], [20, 10], [10, 5]] as [number, number][] },
   },
   exchange: [

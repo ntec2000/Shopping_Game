@@ -20,7 +20,8 @@ final class Config
         'inviteReward' => 500,
         'game' => [
             'cooldownSec' => 15, 'timeCutCooldownSec' => 5, 'extendPermille' => 2,
-            'itemCost' => ['timeCut' => 1, 'extend' => 1, 'auto' => 1],
+            'itemCost' => ['timeCut' => 1, 'extend' => 1, 'auto' => 1, 'cap' => 1, 'shield' => 1],
+            'capPermille' => 50, 'minBidPermille' => 300,
             'winReward' => 50, 'dailyWinRewardLimit' => 3,
             'welcomeCoupons' => 3,
         ],
@@ -32,6 +33,7 @@ final class Config
         'mini' => [
             'dailyRewardLimit' => 3, // 게임 종류별 하루 보상 횟수
             'memory' => ['pairs' => [6 => 10, 8 => 15, 10 => 20], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
+            'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 10, 'dailyRewardLimit' => 1, 'timeLimitMs' => 120000],
             'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 15], [20, 10], [10, 5]]],
         ],
         'rateLimitPerMinute' => 120,

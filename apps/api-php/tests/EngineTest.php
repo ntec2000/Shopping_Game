@@ -30,11 +30,13 @@ $check(Videos::merge([[0, 35000], [10000, 20000], [30000, 40000], [50000, 60000]
 // TS ↔ PHP 벡터
 foreach (json_decode((string) file_get_contents(__DIR__ . '/vectors.json'), true) as $i => $v) {
     $r = Engine::createRound((int) $v['P'], (int) $v['B'], $v['ext'] ? 2 : 0);
-    $steps = [];
+    if ($v['cap']) $r = Engine::applyRateCap($r, 50);
+    if ($v['shield']) $r = Engine::armShield($r);
+    $steps = []; $shieldedAt = -1;
     $rates = $v['rates'];
     $pick = function () use (&$rates) { return array_shift($rates); };
-    while ($r['status'] === 'ACTIVE' && count($steps) < count($v['steps'])) { $r = Engine::applyDiscount($r, $pick)['round']; $steps[] = (string) $r['currentPrice']; }
-    $check($steps === $v['steps'] && $r['status'] === $v['status'] && (string) $r['tolerance'] === $v['tolerance'], "벡터 #$i");
+    while ($r['status'] === 'ACTIVE' && count($steps) < count($v['steps'])) { $res = Engine::applyDiscount($r, $pick); if ($res['shielded']) $shieldedAt = count($steps); $r = $res['round']; $steps[] = (string) $r['currentPrice']; }
+    $check($steps === $v['steps'] && $r['status'] === $v['status'] && (string) $r['tolerance'] === $v['tolerance'] && $shieldedAt === $v['shieldedAt'], "벡터 #$i");
 }
 echo "engine: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

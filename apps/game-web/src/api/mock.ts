@@ -11,18 +11,18 @@ import {
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
 import catalog from '../../../../data/catalog.json';
-import { memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
-import type { CardItem, FlipResult, MemoryGame, MiniStatus, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+import { memoryLayout, quizChoices, shuffle, shootSchedule, tierPoints, validHits } from './minigames.ts';
+import type { CardItem, FlipResult, MemoryGame, MiniStatus, QuizAnswer, QuizGame, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const STORES = catalog.stores as StoreCatalog['stores'];
-const ITEMS = new Map<string, CardItem>(STORES.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, storeName: s.name, hue: s.hue }] as const)));
+const ITEMS = new Map<string, CardItem>(STORES.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, emoji: i.emoji, storeName: s.name, hue: s.hue }] as const)));
 interface MemorySession { id: string; pairs: number; layout: string[]; matched: Set<number>; open: number | null; flips: number; startedAt: number; done: boolean }
 interface ShootSession { id: string; targets: ShootGame['targets']; startedAt: number; done: boolean }
 
 interface StoredRound {
   id: string; auctionId: string; P: string; B: string; C: string; T: string;
   status: Round['status']; requestCount: number; nextRequestAt: number;
-  items: Record<ItemKind, boolean>; events: RoundView['events']; holds: string[]; rewarded: boolean;
+  items: Record<ItemKind, boolean>; events: RoundView['events']; holds: string[]; rewarded: boolean; shield?: boolean;
 }
 interface VideoState { intervals: [number, number][] }
 interface Session { id: string; videoId: string; token: string; lastSeq: number; lastAt: number; lastPos: number; lastState: string; ended: boolean }
@@ -34,7 +34,7 @@ interface State {
   reserve: { reservedFor: string | null };
   invite: { applied: boolean };
   game: { day: string; wins: number };
-  mini?: { day: string; memory: number; shoot: number };
+  mini?: { day: string; memory: number; shoot: number; quiz?: number };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
   orders: ExchangeOrder[];
@@ -82,6 +82,7 @@ export class MockApi implements Api {
   private autoTimer = 0;
   private memory = new Map<string, MemorySession>();
   private shoot = new Map<string, ShootSession>();
+  private quiz = new Map<string, { answers: number[]; given: number[]; startedAt: number; done: boolean }>();
 
   constructor() {
     let loaded: State | null = null;
@@ -213,7 +214,7 @@ export class MockApi implements Api {
 
   // ───────── 게임 ─────────
   async auctions() { await delay(); return AUCTIONS.map((a) => ({ ...a })); }
-  async gameConfig() { await delay(); return { cooldownSec: C.game.cooldownSec, timeCutCooldownSec: C.game.timeCutCooldownSec, extendPermille: C.game.extendPermille, itemCost: { ...C.game.itemCost } }; }
+  async gameConfig() { await delay(); return { cooldownSec: C.game.cooldownSec, timeCutCooldownSec: C.game.timeCutCooldownSec, extendPermille: C.game.extendPermille, itemCost: { ...C.game.itemCost }, capPermille: C.game.capPermille, minBidPermille: C.game.minBidPermille }; }
   async activeRound() {
     await delay();
     const id = this.s.activeRoundId;
@@ -223,16 +224,16 @@ export class MockApi implements Api {
 
   private mustRound(id: string) { return this.s.rounds[id] ?? fail(404, 'NOT_FOUND', '라운드를 찾을 수 없어요'); }
   private toEngine(r: StoredRound): Round {
-    return { startPrice: BigInt(r.P), bidPrice: BigInt(r.B), currentPrice: BigInt(r.C), tolerance: BigInt(r.T), status: r.status, requestCount: r.requestCount };
+    return { startPrice: BigInt(r.P), bidPrice: BigInt(r.B), currentPrice: BigInt(r.C), tolerance: BigInt(r.T), status: r.status, requestCount: r.requestCount, rateCap: r.items.cap ? C.game.capPermille : undefined, shield: !!r.shield };
   }
-  private fromEngine(r: StoredRound, e: Round) { r.C = e.currentPrice.toString(); r.T = e.tolerance.toString(); r.status = e.status; r.requestCount = e.requestCount; }
+  private fromEngine(r: StoredRound, e: Round) { r.C = e.currentPrice.toString(); r.T = e.tolerance.toString(); r.status = e.status; r.requestCount = e.requestCount; r.shield = !!e.shield; }
   private view(r: StoredRound): RoundView {
     const a = AUCTIONS.find((x) => x.id === r.auctionId)!;
     return {
       id: r.id, auctionId: r.auctionId, startPrice: r.P, bidPrice: r.B, currentPrice: r.C, tolerance: r.T,
       status: r.status, requestCount: r.requestCount, nextRequestAt: new Date(r.nextRequestAt).toISOString(),
       cooldownSec: r.items.timeCut ? C.game.timeCutCooldownSec : C.game.cooldownSec,
-      items: { ...r.items }, events: r.events.slice(-30),
+      items: Object.assign({ timeCut: false, extend: false, auto: false, cap: false, shield: false }, r.items), shieldArmed: !!r.shield, events: r.events.slice(-30),
       purchasePrice: r.status === 'WON' ? ((BigInt(r.P) * BigInt(a.purchaseRatePermille)) / 1000n).toString() : null,
     };
   }
@@ -243,11 +244,12 @@ export class MockApi implements Api {
     if (!/^\d{1,12}$/.test(bidPrice)) fail(422, 'INVALID_BID', '입찰가는 숫자로 입력하세요');
     const P = BigInt(a.startPrice), B = BigInt(bidPrice);
     if (B <= 0n || B >= P) fail(422, 'INVALID_BID', '입찰가는 0원보다 크고 시작가보다 작아야 해요');
+    if (B < (P * BigInt(C.game.minBidPermille)) / 1000n) fail(422, 'BID_TOO_LOW', `입찰가는 시작가의 ${C.game.minBidPermille / 10}% 이상이어야 해요`);
     const cur = this.s.activeRoundId ? this.s.rounds[this.s.activeRoundId] : undefined;
     if (cur?.status === 'ACTIVE') fail(409, 'ACTIVE_ROUND_EXISTS', '진행 중인 라운드를 먼저 끝내세요');
     const r: StoredRound = {
       id: rid(), auctionId, P: a.startPrice, B: bidPrice, C: a.startPrice, T: '0', status: 'ACTIVE', requestCount: 0,
-      nextRequestAt: this.now(), items: { timeCut: false, extend: false, auto: false }, events: [], holds: [], rewarded: false,
+      nextRequestAt: this.now(), items: { timeCut: false, extend: false, auto: false, cap: false, shield: false }, events: [], holds: [], rewarded: false,
     };
     this.s.rounds[r.id] = r;
     this.s.activeRoundId = r.id;
@@ -262,7 +264,7 @@ export class MockApi implements Api {
     if (now < r.nextRequestAt) fail(429, 'COOLDOWN', '조금만 기다려 주세요', r.nextRequestAt - now);
     const res = applyDiscount(this.toEngine(r), this.pick);
     this.fromEngine(r, res.round);
-    r.events.push({ seq: r.requestCount, ratePermille: res.ratePermille, decrease: res.decrease.toString(), after: r.C, at: new Date(now).toISOString(), auto });
+    r.events.push({ seq: r.requestCount, ratePermille: res.ratePermille, decrease: res.decrease.toString(), after: r.C, at: new Date(now).toISOString(), auto, shielded: res.shielded });
     r.nextRequestAt = now + (r.items.timeCut ? C.game.timeCutCooldownSec : C.game.cooldownSec) * 1000;
     this.finishIfDone(r);
   }
@@ -296,7 +298,7 @@ export class MockApi implements Api {
     await delay();
     const r = this.mustRound(roundId);
     if (r.status !== 'ACTIVE') fail(409, 'ROUND_FINISHED', '이미 끝난 라운드예요');
-    if (!(item in r.items)) fail(422, 'UNKNOWN_ITEM', '없는 아이템이에요');
+    if (!(item in C.game.itemCost)) fail(422, 'UNKNOWN_ITEM', '없는 아이템이에요');
     if (r.items[item]) fail(409, 'ITEM_USED', '이 아이템은 이번 라운드에서 이미 썼어요');
     const cost = C.game.itemCost[item];
     if (this.snapshot().coupons < cost) fail(422, 'INSUFFICIENT_COUPONS', '할인권이 부족해요');
@@ -306,6 +308,7 @@ export class MockApi implements Api {
     r.items[item] = true;
     if (item === 'timeCut') r.nextRequestAt = Math.min(r.nextRequestAt, r.events.length ? Date.parse(r.events.at(-1)!.at) + C.game.timeCutCooldownSec * 1000 : this.now());
     if (item === 'extend') this.fromEngine(r, applyTolerance(this.toEngine(r), C.game.extendPermille));
+    if (item === 'shield') r.shield = true; // 엔진에는 toEngine에서 rateCap·shield로 전달
     this.finishIfDone(r);
     this.save();
     return this.view(r);
@@ -402,7 +405,7 @@ export class MockApi implements Api {
   // ── 가상 매장 미니게임 (서버 판정 흉내: 배치·출현표는 mock 서버 쪽에만 있음) ──
   private miniDay() {
     const d = this.rollDay();
-    if (!this.s.mini || this.s.mini.day !== d) this.s.mini = { day: d, memory: 0, shoot: 0 };
+    if (!this.s.mini || this.s.mini.day !== d) this.s.mini = { day: d, memory: 0, shoot: 0, quiz: 0 };
     return this.s.mini;
   }
   private payMini(kind: 'memory' | 'shoot', points: number, reason: string, id: string): [number, boolean] {
@@ -419,6 +422,7 @@ export class MockApi implements Api {
     const m = this.miniDay();
     return {
       memory: { rewardedToday: m.memory, dailyLimit: C.mini.dailyRewardLimit, rewards: { ...C.mini.memory.pairs } },
+      quiz: { rewardedToday: m.quiz ?? 0, dailyLimit: C.mini.quiz.dailyRewardLimit, reward: C.mini.quiz.reward, questions: C.mini.quiz.questions, passScore: C.mini.quiz.passScore },
       shoot: { rewardedToday: m.shoot, dailyLimit: C.mini.dailyRewardLimit, tiers: C.mini.shoot.tiers.map(([hits, points]) => ({ hits, points })) },
     };
   }
@@ -454,6 +458,41 @@ export class MockApi implements Api {
       if (now - g.startedAt >= g.pairs * C.mini.memory.minMsPerPair) [reward, limitReached] = this.payMini('memory', C.mini.memory.pairs[g.pairs]!, '카드 뒤집기 성공', g.id);
     }
     return { card, result, other, matchedPairs: g.matched.size / 2, flips: g.flips, done, reward, limitReached, elapsedMs: now - g.startedAt };
+  }
+  async quizStart(): Promise<QuizGame> {
+    await delay();
+    const ids = shuffle([...ITEMS.keys()]).slice(0, C.mini.quiz.questions);
+    const answers: number[] = [];
+    const questions = ids.map((id) => {
+      const { price, ...item } = ITEMS.get(id)!;
+      const choices = quizChoices(price);
+      answers.push(choices.indexOf(price));
+      return { item, choices };
+    });
+    const id = rid();
+    this.quiz.clear(); this.quiz.set(id, { answers, given: [], startedAt: this.now(), done: false });
+    return { id, questions, passScore: C.mini.quiz.passScore, timeLimitMs: C.mini.quiz.timeLimitMs, startedAt: new Date().toISOString() };
+  }
+  async quizAnswer(gameId: string, q: number, choice: number): Promise<QuizAnswer> {
+    await delay();
+    const g = this.quiz.get(gameId) ?? fail(404, 'NOT_FOUND', '게임을 찾을 수 없어요');
+    if (g.done) fail(409, 'SESSION_CLOSED', '이미 끝난 게임이에요');
+    if (this.now() - g.startedAt > C.mini.quiz.timeLimitMs) { g.done = true; fail(409, 'SESSION_EXPIRED', '시간이 지나 퀴즈가 끝났어요'); }
+    if (q !== g.given.length) fail(409, 'WRONG_ORDER', '문제를 순서대로 풀어 주세요');
+    if (!Number.isInteger(choice) || choice < 0 || choice > 3) fail(422, 'INVALID_CHOICE', '보기를 다시 골라 주세요');
+    g.given.push(choice);
+    const score = g.given.filter((c, i) => c === g.answers[i]).length;
+    const done = g.given.length === g.answers.length;
+    let reward = 0, limitReached = false;
+    if (done) {
+      g.done = true;
+      if (score >= C.mini.quiz.passScore) {
+        const m = this.miniDay();
+        if ((m.quiz ?? 0) >= C.mini.quiz.dailyRewardLimit) limitReached = true;
+        else { m.quiz = (m.quiz ?? 0) + 1; this.credit(C.mini.quiz.reward, '가격 맞히기 퀴즈', `mini:${gameId}`); this.save(); reward = C.mini.quiz.reward; }
+      }
+    }
+    return { correct: choice === g.answers[q], answer: g.answers[q]!, score, done, reward, limitReached };
   }
   async shootStart(storeId: string): Promise<ShootGame> {
     await delay();

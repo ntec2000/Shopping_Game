@@ -1,5 +1,7 @@
 # PHP API 배포 가이드 (kkakkaba.com)
 
+배포 묶음: `deploy/build.sh` 실행 → `out/kkakkaba-reward-*.zip` (FTP 구조 그대로), 순서는 `deploy/CHECKLIST.md`.
+
 상태: 2026-12-10 · 로컬 MariaDB 10.11 + PHP 8.3에서 테스트 통과. **kkakkaba.com에는 아직 배포하지 않았습니다.**
 
 ## 1. 파일 배치 (FTP, 웹 루트 /www 확인됨)
@@ -13,7 +15,7 @@
 - FTP는 암호화되지 않으니 가능하면 SFTP(FTPS)로 접속하세요.
 
 ## 2. DB
-1. phpMyAdmin → path2027 → SQL 탭에서 `db/mariadb/0001_game_rewards.sql` 실행 (테이블 이름은 모두 `kg_`로 시작해 기존 표와 겹치지 않음).
+1. phpMyAdmin → path2027 → SQL 탭에서 `db/mariadb/0001_game_rewards.sql`, `0003_minigames.sql`, `0004_items_v2.sql`, `0005_quiz.sql` 순서로 실행 (테이블 이름은 모두 `kg_`로 시작해 기존 표와 겹치지 않음).
 2. 스테이징에서만 `0002_seed_dev.sql` (예시 상품·영상) 실행.
 3. API 전용 DB 계정을 만들고 `kg_` 테이블에만 SELECT/INSERT/UPDATE/DELETE 권한을 줍니다.
 

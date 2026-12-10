@@ -30,3 +30,11 @@ test('단계 보상', () => {
   assert.equal(tierPoints(29, tiers), 10);
   assert.equal(tierPoints(40, tiers), 15);
 });
+
+test('퀴즈 보기: 4개, 정답 포함, 서로 다름', async () => {
+  const { quizChoices } = await import('../src/api/minigames.ts');
+  for (const p of [2800, 4500, 189000, 9900]) {
+    const c = quizChoices(p);
+    assert.equal(c.length, 4); assert.ok(c.includes(p)); assert.equal(new Set(c).size, 4);
+  }
+});

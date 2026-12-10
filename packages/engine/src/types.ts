@@ -14,6 +14,10 @@ export interface Round {
   readonly status: Status;
   /** 지금까지 처리된 할인 요청 수 */
   readonly requestCount: number;
+  /** '할인 상한' 아이템: 할인율 최대값 (permille). 없으면 100 */
+  readonly rateCap?: number;
+  /** '가격 보호' 아이템이 준비된 상태: 다음에 아웃될 요청 1회를 막는다 */
+  readonly shield?: boolean;
 }
 
 /**
@@ -28,6 +32,8 @@ export interface DiscountResult {
   readonly ratePermille: number;
   /** 이번 요청의 감소액 = P × r (내림) */
   readonly decrease: bigint;
+  /** 가격 보호가 아웃을 막았는지 (막으면 가격은 그대로, 요청 수만 1 증가) */
+  readonly shielded: boolean;
 }
 
 export type EngineErrorCode =

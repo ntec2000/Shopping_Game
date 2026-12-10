@@ -38,6 +38,8 @@ final class MiniGames
         $limit = (int) $this->cfg->get('mini.dailyRewardLimit');
         return [
             'memory' => ['rewardedToday' => $get('mini_memory'), 'dailyLimit' => $limit, 'rewards' => $this->memoryRewards()],
+            'quiz' => ['rewardedToday' => $get('mini_quiz'), 'dailyLimit' => (int) $this->cfg->get('mini.quiz.dailyRewardLimit'), 'reward' => (int) $this->cfg->get('mini.quiz.reward'),
+                'questions' => (int) $this->cfg->get('mini.quiz.questions'), 'passScore' => (int) $this->cfg->get('mini.quiz.passScore')],
             'shoot' => ['rewardedToday' => $get('mini_shoot'), 'dailyLimit' => $limit, 'tiers' => array_map(fn ($t) => ['hits' => $t[0], 'points' => $t[1]], $this->cfg->get('mini.shoot.tiers'))],
         ];
     }
@@ -107,6 +109,70 @@ final class MiniGames
             }
             return $out + ['matchedPairs' => intdiv(count($st['matched']), 2), 'flips' => $st['flips'], 'done' => $done,
                 'reward' => $reward, 'limitReached' => $limited, 'elapsedMs' => $now - $started];
+        });
+    }
+
+    // ---------- 가격 맞히기 퀴즈 ----------
+
+    /** 문제마다 상품 1개와 가격 보기 4개. 정답 위치는 서버에만 있다. */
+    public function quizStart(string $userId): array
+    {
+        $c = $this->cfg->get('mini.quiz');
+        $ids = array_slice(self::shuffle(array_keys($this->allItems())), 0, (int) $c['questions']);
+        $qs = []; $answers = [];
+        foreach ($ids as $id) {
+            $price = $this->allItems()[$id]['price'];
+            $opts = [$price];
+            foreach (self::shuffle([0.5, 0.7, 0.8, 1.25, 1.4, 1.8]) as $f) {
+                $v = (int) max(500, round($price * $f / 500) * 500);
+                if (!in_array($v, $opts, true)) $opts[] = $v;
+                if (count($opts) === 4) break;
+            }
+            $opts = self::shuffle($opts);
+            $answers[] = array_search($price, $opts, true);
+            $i = $this->publicItem($id); unset($i['price']);
+            $qs[] = ['item' => $i, 'choices' => $opts];
+        }
+        return $this->db->tx(function () use ($userId, $qs, $answers, $c) {
+            $now = $this->db->nowMs();
+            $this->db->run("UPDATE kg_minigame_sessions SET status = 'EXPIRED' WHERE user_id = ? AND kind = 'quiz' AND status = 'ACTIVE'", [$userId]);
+            $id = self::uuid();
+            $this->db->run("INSERT INTO kg_minigame_sessions (id, user_id, kind, state_json, started_at) VALUES (?, ?, 'quiz', ?, ?)",
+                [$id, $userId, json_encode(['answers' => $answers, 'given' => []]), Db::msToDt($now)]);
+            return ['id' => $id, 'questions' => $qs, 'passScore' => (int) $c['passScore'], 'timeLimitMs' => (int) $c['timeLimitMs'], 'startedAt' => Db::iso($now)];
+        });
+    }
+
+    public function quizAnswer(string $userId, string $sessionId, mixed $q, mixed $choice): array
+    {
+        return $this->db->tx(function () use ($userId, $sessionId, $q, $choice) {
+            $s = $this->lockSession($userId, $sessionId, 'quiz');
+            $c = $this->cfg->get('mini.quiz');
+            $st = json_decode($s['state_json'], true);
+            $now = $this->db->nowMs();
+            if ($now - Db::dtToMs($s['started_at']) > (int) $c['timeLimitMs']) {
+                $this->db->run("UPDATE kg_minigame_sessions SET status = 'EXPIRED', finished_at = ? WHERE id = ?", [Db::msToDt($now), $sessionId]);
+                throw ApiError::conflict('SESSION_EXPIRED', '시간이 지나 퀴즈가 끝났어요');
+            }
+            if ($q !== count($st['given'])) throw ApiError::conflict('WRONG_ORDER', '문제를 순서대로 풀어 주세요');
+            if (!is_int($choice) || $choice < 0 || $choice > 3) throw ApiError::badRequest('INVALID_CHOICE', '보기를 다시 골라 주세요');
+            $st['given'][] = $choice;
+            $answer = $st['answers'][$q];
+            $score = count(array_filter($st['given'], fn ($g, $i) => $g === $st['answers'][$i], ARRAY_FILTER_USE_BOTH));
+            $done = count($st['given']) === count($st['answers']);
+            $reward = 0; $limited = false;
+            if ($done) {
+                if ($score >= (int) $c['passScore']) {
+                    $day = Db::kstDay($now);
+                    $this->ledger->lockWallet($userId);
+                    if ($this->ledger->counter($userId, $day, 'mini_quiz') >= (int) $c['dailyRewardLimit']) $limited = true;
+                    else { $this->ledger->bump($userId, $day, 'mini_quiz'); $this->ledger->credit($userId, (int) $c['reward'], '가격 맞히기 퀴즈', "mini:$sessionId"); $reward = (int) $c['reward']; }
+                }
+                $this->db->run("UPDATE kg_minigame_sessions SET status = 'DONE', finished_at = ?, reward = ?, state_json = ? WHERE id = ?", [Db::msToDt($now), $reward, json_encode($st), $sessionId]);
+            } else {
+                $this->db->run('UPDATE kg_minigame_sessions SET state_json = ? WHERE id = ?', [json_encode($st), $sessionId]);
+            }
+            return ['correct' => $choice === $answer, 'answer' => $answer, 'score' => $score, 'done' => $done, 'reward' => $reward, 'limitReached' => $limited];
         });
     }
 
@@ -220,7 +286,7 @@ final class MiniGames
     private function publicItem(string $id): array
     {
         $i = $this->allItems()[$id];
-        return ['id' => $i['id'], 'name' => $i['name'], 'price' => $i['price'], 'img' => $i['img'] ?? null, 'storeName' => $i['storeName'], 'hue' => $i['hue']];
+        return ['id' => $i['id'], 'name' => $i['name'], 'price' => $i['price'], 'img' => $i['img'] ?? null, 'emoji' => $i['emoji'] ?? null, 'storeName' => $i['storeName'], 'hue' => $i['hue']];
     }
 
     /** Fisher–Yates, random_int(CSPRNG) */
