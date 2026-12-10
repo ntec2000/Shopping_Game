@@ -61,6 +61,25 @@ export interface VideoSession { id: string; videoId: string; token: string; cred
 export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'buffering' | 'ended' | 'seek' | 'hidden'; positionMs: number }
 export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean }
 
+// ── 가상 매장 미니게임 ──
+export interface StoreItem { id: string; name: string; price: number; img?: string | null }
+export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[] }
+export interface StoreCatalog { notice: string; stores: Store[] }
+export interface CardItem { id: string; name: string; price: number; img: string | null; storeName: string; hue: number }
+export interface MiniStatus {
+  memory: { rewardedToday: number; dailyLimit: number; rewards: Record<string, number> };
+  shoot: { rewardedToday: number; dailyLimit: number; tiers: { hits: number; points: number }[] };
+}
+export interface MemoryGame { id: string; pairs: number; cards: number; storeId: string | null; timeLimitMs: number; startedAt: string }
+export interface FlipResult {
+  card: { index: number; item: CardItem }; result: 'first' | 'match' | 'miss'; other: { index: number; item: CardItem } | null;
+  matchedPairs: number; flips: number; done: boolean; reward: number; limitReached: boolean; elapsedMs: number;
+}
+export interface ShootTarget { t: number; itemId: string; spawnMs: number; lane: number; lifeMs: number }
+export interface ShootGame { id: string; storeId: string; durationMs: number; targets: ShootTarget[]; startedAt: string }
+export interface ShootHit { t: number; at: number }
+export interface ShootResult { hits: number; submitted: number; totalWon: number; points: number; reward: number; limitReached: boolean }
+
 export interface Api {
   readonly mode: 'mock' | 'http';
   summary(): Promise<RewardSummary>;
@@ -86,6 +105,13 @@ export interface Api {
   startVideo(videoId: string): Promise<VideoSession>;
   heartbeat(sessionId: string, input: HeartbeatInput): Promise<HeartbeatResult>;
   endVideo(sessionId: string, positionMs: number): Promise<HeartbeatResult>;
+
+  stores(): Promise<StoreCatalog>;
+  miniStatus(): Promise<MiniStatus>;
+  memoryStart(storeId: string | null, pairs: number): Promise<MemoryGame>;
+  memoryFlip(gameId: string, index: number): Promise<FlipResult>;
+  shootStart(storeId: string): Promise<ShootGame>;
+  shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult>;
 }
 
 export class ApiFailure extends Error implements ApiError {

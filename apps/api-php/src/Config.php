@@ -29,6 +29,11 @@ final class Config
             ['id' => 'cp-3000', 'title' => '까까바 3,000원 할인권', 'costPoints' => 3000, 'faceValueWon' => 3000, 'validDays' => 30],
             ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 300, 'faceValueWon' => 0, 'validDays' => 30],
         ],
+        'mini' => [
+            'dailyRewardLimit' => 3, // 게임 종류별 하루 보상 횟수
+            'memory' => ['pairs' => [6 => 10, 8 => 15, 10 => 20], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
+            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 15], [20, 10], [10, 5]]],
+        ],
         'rateLimitPerMinute' => 120,
     ];
 

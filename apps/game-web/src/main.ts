@@ -7,15 +7,25 @@ import { gamePlayPage } from './pages/game-play.ts';
 import { videosPage } from './pages/videos.ts';
 import { historyPage } from './pages/history.ts';
 import { exchangePage } from './pages/exchange.ts';
+import { playHubPage, storePage, storesPage } from './pages/play.ts';
+import { memoryPage } from './pages/memory.ts';
+import { shootPage } from './pages/shoot.ts';
 
 const root = document.getElementById('app')!;
 let current: Page | null = null;
 
 function resolve(hash: string): [string, Page] {
-  const route = hash || '#/';
-  const m = /^#\/game\/([\w-]{1,64})$/.exec(route);
-  if (m) return [route, gamePlayPage(m[1]!)];
+  const [route, query = ''] = (hash || '#/').split('?');
+  const store = /^s\d{2}$/.test(new URLSearchParams(query).get('store') ?? '') ? new URLSearchParams(query).get('store') : null;
+  const m = /^#\/game\/([\w-]{1,64})$/.exec(route!);
+  if (m) return [route!, gamePlayPage(m[1]!)];
+  const st = /^#\/store\/(s\d{2})$/.exec(route!);
+  if (st) return [route!, storePage(st[1]!)];
   switch (route) {
+    case '#/play': return [route, playHubPage()];
+    case '#/stores': return [route, storesPage()];
+    case '#/memory': return [route, memoryPage(store)];
+    case '#/shoot': return [route, shootPage(store)];
     case '#/game': return [route, gameListPage()];
     case '#/videos': return [route, videosPage()];
     case '#/history': return [route, historyPage()];

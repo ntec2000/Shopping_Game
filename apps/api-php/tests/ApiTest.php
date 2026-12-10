@@ -192,6 +192,66 @@ check($bal >= 0, '동시 교환에도 음수 잔액 없음');
 $mismatch = (int) $sql('SELECT COUNT(*) FROM kg_reward_wallets w WHERE w.balance <> (SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger l WHERE l.user_id = w.user_id)')->fetchColumn();
 check($mismatch === 0, '원장 대사 차이 0');
 
+// ── 미니게임: 카드 뒤집기 ──
+$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000, \"mini\": {\"memory\": {\"minMsPerPair\": 0}, \"shoot\": {\"durationMs\": 4000, \"lifeMs\": 3500, \"minHitGapMs\": 20}}}', 'test')");
+check(count(req('GET', '/v1/stores', 40)[1]['stores']) === 20, '가상 매장 20곳');
+check(req('POST', '/v1/minigames/memory', 40, ['pairs' => 7])[0] === 422, '허용 안 된 카드 수 거부');
+check(req('POST', '/v1/minigames/memory', 40, ['pairs' => 6, 'storeId' => 'nope'])[0] === 422, '없는 매장 거부');
+$layout = fn (string $id) => json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = '$id'")->fetchColumn(), true)['layout'];
+$solve = function (int $user, int $pairs) use ($layout): array {
+    [, $s] = req('POST', '/v1/minigames/memory', $user, ['pairs' => $pairs, 'storeId' => 's01']);
+    $l = $layout($s['id']); $last = null; $pos = [];
+    foreach ($l as $i => $item) $pos[$item][] = $i;
+    foreach ($pos as [$a, $b]) { req('POST', "/v1/minigames/memory/{$s['id']}/flip", $user, ['index' => $a]); $last = req('POST', "/v1/minigames/memory/{$s['id']}/flip", $user, ['index' => $b])[1]; }
+    return [$s, $l, $last];
+};
+[$s, $l] = [req('POST', '/v1/minigames/memory', 41, ['pairs' => 8, 'storeId' => 's02'])[1], null];
+check($s['cards'] === 16, '8쌍 = 16장');
+$l = $layout($s['id']);
+check(count(array_unique($l)) === 8 && count(array_filter(array_count_values($l), fn ($c) => $c === 2)) === 8, '배치: 8종이 2장씩');
+check(count(array_intersect(array_unique($l), ['s02-1', 's02-2', 's02-3', 's02-4'])) === 4, '고른 매장 상품이 먼저 들어감');
+$f1 = req('POST', "/v1/minigames/memory/{$s['id']}/flip", 41, ['index' => 0])[1];
+check($f1['result'] === 'first' && $f1['card']['item']['id'] === $l[0] && isset($f1['card']['item']['price']), '첫 장 공개(상품·가격)');
+check(req('POST', "/v1/minigames/memory/{$s['id']}/flip", 41, ['index' => 0])[0] === 409, '열린 카드 다시 뒤집기 거부');
+$miss = array_search(true, array_map(fn ($x) => $x !== $l[0], $l), true);
+$f2 = req('POST', "/v1/minigames/memory/{$s['id']}/flip", 41, ['index' => $miss])[1];
+check($f2['result'] === 'miss' && $f2['other']['index'] === 0, '다른 카드면 miss');
+[, , $last] = $solve(40, 6);
+check($last['done'] === true && $last['reward'] === 10 && $last['matchedPairs'] === 6, '6쌍 완료 10P');
+[, , $last] = $solve(40, 10); check($last['reward'] === 20, '10쌍 완료 20P');
+[, , $last] = $solve(40, 8); check($last['reward'] === 15, '8쌍 완료 15P');
+[, , $last] = $solve(40, 6); check($last['reward'] === 0 && $last['limitReached'] === true, '카드 뒤집기 하루 3회 한도');
+$st = req('GET', '/v1/minigames/status', 40)[1];
+check($st['memory']['rewardedToday'] === 3, '상태: 오늘 보상 3회');
+$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000, \"mini\": {\"shoot\": {\"durationMs\": 4000, \"lifeMs\": 3500, \"minHitGapMs\": 20}}}', 'test')");
+[, , $last] = $solve(42, 6); check($last['done'] === true && $last['reward'] === 0, '너무 빠른 완료는 보상 없음');
+check(req('POST', "/v1/minigames/memory/{$s['id']}/flip", 40, ['index' => 1])[0] === 404, '남의 게임 접근 거부');
+
+// ── 미니게임: 상품 격파 슈팅 ──
+[, $g] = req('POST', '/v1/minigames/shoot', 43, ['storeId' => 's03']);
+check(count($g['targets']) === 40 && $g['targets'][0]['itemId'] !== null, '출현표 40개');
+check(req('POST', "/v1/minigames/shoot/{$g['id']}/finish", 43, ['hits' => []])[1]['code'] === 'TOO_EARLY', '시간 전 제출 거부');
+usleep(3_200_000);
+$hits = []; $at = 0;
+$tg = $g['targets']; usort($tg, fn ($a, $b) => $a['spawnMs'] <=> $b['spawnMs']);
+foreach ($tg as $t) { $at = max($t['spawnMs'] + 5, $at + 25); if ($at <= $t['spawnMs'] + $t['lifeMs'] && $at < 3000) $hits[] = ['t' => $t['t'], 'at' => $at]; }
+$good = count($hits);
+$hits[] = $hits[0];                                        // 중복 명중
+$hits[] = ['t' => 999, 'at' => 100];                       // 없는 표적
+$hits[] = ['t' => $tg[0]['t'], 'at' => 999_999];           // 미래 시각
+$res = burst(8, "/v1/minigames/shoot/{$g['id']}/finish", 43, fn () => idk(), ['hits' => $hits]);
+$ok = array_values(array_filter($res, fn ($r) => $r[0] === 200));
+check(count($ok) === 1, '동시 제출 중 한 번만 정산');
+check($ok[0][1]['hits'] === $good && $good >= 30 && $ok[0][1]['reward'] === 15, "유효 명중만 인정 ($good) → 15P");
+check($ok[0][1]['totalWon'] > 0, '격파 금액 합계');
+$cnt = (int) $sql("SELECT COUNT(*) FROM kg_reward_ledger WHERE user_id = '" . u(43) . "' AND reason = '상품 격파 슈팅'")->fetchColumn();
+check($cnt === 1, '슈팅 보상 원장 1건');
+[, $g2] = req('POST', '/v1/minigames/shoot', 44, ['storeId' => 's03']);
+usleep(3_200_000);
+$r = req('POST', "/v1/minigames/shoot/{$g2['id']}/finish", 44, ['hits' => array_map(fn ($t) => ['t' => $t['t'], 'at' => $t['spawnMs'] + 1], array_slice($g2['targets'], 0, 12))])[1];
+check($r['points'] === 0 || $r['points'] === 5, '명중 수에 따른 단계 보상');
+$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000}', 'test')");
+
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

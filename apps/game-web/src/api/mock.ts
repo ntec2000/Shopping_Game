@@ -10,6 +10,14 @@ import {
   type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
+import catalog from '../../../../data/catalog.json';
+import { memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
+import type { CardItem, FlipResult, MemoryGame, MiniStatus, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+
+const STORES = catalog.stores as StoreCatalog['stores'];
+const ITEMS = new Map<string, CardItem>(STORES.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, storeName: s.name, hue: s.hue }] as const)));
+interface MemorySession { id: string; pairs: number; layout: string[]; matched: Set<number>; open: number | null; flips: number; startedAt: number; done: boolean }
+interface ShootSession { id: string; targets: ShootGame['targets']; startedAt: number; done: boolean }
 
 interface StoredRound {
   id: string; auctionId: string; P: string; B: string; C: string; T: string;
@@ -26,6 +34,7 @@ interface State {
   reserve: { reservedFor: string | null };
   invite: { applied: boolean };
   game: { day: string; wins: number };
+  mini?: { day: string; memory: number; shoot: number };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
   orders: ExchangeOrder[];
@@ -71,6 +80,8 @@ export class MockApi implements Api {
   private sessions = new Map<string, Session>();
   private pick = cryptoRatePicker();
   private autoTimer = 0;
+  private memory = new Map<string, MemorySession>();
+  private shoot = new Map<string, ShootSession>();
 
   constructor() {
     let loaded: State | null = null;
@@ -387,5 +398,82 @@ export class MockApi implements Api {
     const snap = this.snapshot();
     return { credited, summary: snap.video, points: snap.points, limitReached: snap.video.todayUnits >= snap.video.dailyLimitUnits };
   }
-}
 
+  // ── 가상 매장 미니게임 (서버 판정 흉내: 배치·출현표는 mock 서버 쪽에만 있음) ──
+  private miniDay() {
+    const d = this.rollDay();
+    if (!this.s.mini || this.s.mini.day !== d) this.s.mini = { day: d, memory: 0, shoot: 0 };
+    return this.s.mini;
+  }
+  private payMini(kind: 'memory' | 'shoot', points: number, reason: string, id: string): [number, boolean] {
+    const m = this.miniDay();
+    if (m[kind] >= C.mini.dailyRewardLimit) return [0, true];
+    m[kind]++;
+    this.credit(points, reason, `mini:${id}`);
+    this.save();
+    return [points, false];
+  }
+  async stores(): Promise<StoreCatalog> { await delay(); return { notice: catalog.notice, stores: STORES }; }
+  async miniStatus(): Promise<MiniStatus> {
+    await delay();
+    const m = this.miniDay();
+    return {
+      memory: { rewardedToday: m.memory, dailyLimit: C.mini.dailyRewardLimit, rewards: { ...C.mini.memory.pairs } },
+      shoot: { rewardedToday: m.shoot, dailyLimit: C.mini.dailyRewardLimit, tiers: C.mini.shoot.tiers.map(([hits, points]) => ({ hits, points })) },
+    };
+  }
+  async memoryStart(storeId: string | null, pairs: number): Promise<MemoryGame> {
+    await delay();
+    if (!(pairs in C.mini.memory.pairs)) fail(422, 'INVALID_PAIRS', '카드 수를 다시 골라 주세요');
+    if (storeId !== null && !STORES.some((s) => s.id === storeId)) fail(422, 'INVALID_STORE', '매장을 다시 골라 주세요');
+    const g: MemorySession = { id: rid(), pairs, layout: memoryLayout(STORES, storeId, pairs), matched: new Set(), open: null, flips: 0, startedAt: this.now(), done: false };
+    this.memory.clear(); this.memory.set(g.id, g);
+    return { id: g.id, pairs, cards: g.layout.length, storeId, timeLimitMs: C.mini.memory.timeLimitMs, startedAt: new Date(g.startedAt).toISOString() };
+  }
+  async memoryFlip(gameId: string, index: number): Promise<FlipResult> {
+    await new Promise((r) => setTimeout(r, 40));
+    const g = this.memory.get(gameId) ?? fail(404, 'NOT_FOUND', '게임을 찾을 수 없어요');
+    if (g.done) fail(409, 'SESSION_CLOSED', '이미 끝난 게임이에요');
+    const now = this.now();
+    if (now - g.startedAt > C.mini.memory.timeLimitMs) { g.done = true; fail(409, 'SESSION_EXPIRED', '시간이 지나 게임이 끝났어요'); }
+    if (!Number.isInteger(index) || index < 0 || index >= g.layout.length) fail(422, 'INVALID_CARD', '없는 카드예요');
+    if (g.matched.has(index) || g.open === index) fail(409, 'CARD_OPEN', '이미 열린 카드예요');
+    g.flips++;
+    const card = { index, item: ITEMS.get(g.layout[index]!)! };
+    let result: FlipResult['result'] = 'first', other: FlipResult['other'] = null;
+    if (g.open === null) g.open = index;
+    else {
+      const o = g.open; g.open = null;
+      other = { index: o, item: ITEMS.get(g.layout[o]!)! };
+      if (g.layout[o] === g.layout[index]) { g.matched.add(o).add(index); result = 'match'; } else result = 'miss';
+    }
+    const done = g.matched.size === g.layout.length;
+    let reward = 0, limitReached = false;
+    if (done) {
+      g.done = true;
+      if (now - g.startedAt >= g.pairs * C.mini.memory.minMsPerPair) [reward, limitReached] = this.payMini('memory', C.mini.memory.pairs[g.pairs]!, '카드 뒤집기 성공', g.id);
+    }
+    return { card, result, other, matchedPairs: g.matched.size / 2, flips: g.flips, done, reward, limitReached, elapsedMs: now - g.startedAt };
+  }
+  async shootStart(storeId: string): Promise<ShootGame> {
+    await delay();
+    const store = STORES.find((s) => s.id === storeId) ?? fail(422, 'INVALID_STORE', '매장을 다시 골라 주세요');
+    const c = C.mini.shoot;
+    const g: ShootSession = { id: rid(), targets: shootSchedule(store, c.targets, c.durationMs, c.lifeMs), startedAt: this.now(), done: false };
+    this.shoot.clear(); this.shoot.set(g.id, g);
+    return { id: g.id, storeId, durationMs: c.durationMs, targets: g.targets, startedAt: new Date(g.startedAt).toISOString() };
+  }
+  async shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult> {
+    await delay();
+    const g = this.shoot.get(gameId) ?? fail(404, 'NOT_FOUND', '게임을 찾을 수 없어요');
+    if (g.done) fail(409, 'SESSION_CLOSED', '이미 끝난 게임이에요');
+    if (!Array.isArray(hits) || hits.length > 500) fail(422, 'INVALID_HITS', '기록 형식이 올바르지 않아요');
+    const c = C.mini.shoot, elapsed = this.now() - g.startedAt;
+    if (elapsed < c.durationMs - 1000) fail(409, 'TOO_EARLY', '게임이 아직 끝나지 않았어요');
+    g.done = true;
+    const valid = validHits(g.targets, hits, elapsed, c.minHitGapMs);
+    const points = tierPoints(valid.length, c.tiers);
+    const [reward, limitReached] = points > 0 ? this.payMini('shoot', points, '상품 격파 슈팅', g.id) : [0, false];
+    return { hits: valid.length, submitted: hits.length, totalWon: valid.reduce((a, t) => a + ITEMS.get(t.itemId)!.price, 0), points, reward, limitReached };
+  }
+}

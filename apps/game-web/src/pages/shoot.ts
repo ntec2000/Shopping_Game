@@ -1,0 +1,124 @@
+import { api, type CardItem, type ShootGame, type ShootHit, type Store } from '../api/index.ts';
+import { haptic } from '../bridge.ts';
+import { fmtNum, fmtWon, h, prefersReducedMotion, set } from '../ui/dom.ts';
+import { refreshPoints, type Page } from '../ui/shell.ts';
+import { loading, retryView, showError } from './common.ts';
+import { loadStores, productArt } from './play.ts';
+
+export function shootPage(storeParam: string | null): Page {
+  const el = h('div', {});
+  let raf = 0, alive = true;
+  const stop = () => { cancelAnimationFrame(raf); };
+
+  async function pick() {
+    stop();
+    set(el, loading(3));
+    try {
+      const [cat, st] = await Promise.all([loadStores(), api.miniStatus()]);
+      const pre = cat.stores.find((s) => s.id === storeParam);
+      if (pre) { storeParam = null; return void start(pre); }
+      set(el,
+        h('section', { class: 'sheet setup' },
+          h('div', { class: 'sheet__head' }, h('h2', {}, '상품 격파')),
+          h('p', { class: 'muted' }, '매장을 고르면 그 매장 상품이 30초 동안 떨어져요. 손가락으로 눌러 터뜨리세요.'),
+          h('ul', { class: 'tiers num' }, ...st.shoot.tiers.slice().reverse().map((t) => h('li', {}, `${t.hits}개 이상`, h('b', {}, `${t.points}P`)))),
+          h('p', { class: 'muted num' }, `오늘 보상 ${st.shoot.rewardedToday}/${st.shoot.dailyLimit}회`)),
+        h('section', { class: 'sheet' },
+          h('div', { class: 'sheet__head' }, h('h2', {}, '매장 고르기')),
+          h('div', { class: 'store-grid' }, ...cat.stores.map((s) => {
+            const b = h('button', { class: 'store-chip', type: 'button', onclick: () => void start(s) }, productArt(s.items[0]!, s.hue, 'store-chip__art'), h('span', {}, s.name), h('small', {}, s.type));
+            return b;
+          }))));
+    } catch { set(el, retryView(pick)); }
+  }
+
+  async function start(store: Store) {
+    set(el, loading(1));
+    let g: ShootGame;
+    try { g = await api.shootStart(store.id); } catch (e) { showError(e); return void pick(); }
+    const items = new Map<string, CardItem>(store.items.map((i) => [i.id, { ...i, img: i.img ?? null, storeName: store.name, hue: store.hue }]));
+    const t0 = performance.now();
+    const hits: ShootHit[] = [];
+    let won = 0;
+    const statHits = h('b', { class: 'num' }, '0');
+    const statWon = h('b', { class: 'num' }, '0원');
+    const statTime = h('b', { class: 'num' }, String(Math.ceil(g.durationMs / 1000)));
+    const arena = h('div', { class: 'arena', role: 'application', 'aria-label': `${store.name} 상품 격파 게임. 떨어지는 상품을 누르세요` },
+      h('div', { class: 'arena__cannon', 'aria-hidden': 'true' }));
+    const nodes = new Map<number, HTMLElement>();
+    const gone = new Set<number>();
+    const reduce = prefersReducedMotion();
+
+    function hit(t: number, node: HTMLElement, ev: PointerEvent) {
+      if (gone.has(t)) return;
+      const at = Math.round(performance.now() - t0);
+      gone.add(t); hits.push({ t, at });
+      const price = items.get(g.targets[t]!.itemId)!.price;
+      won += price;
+      statHits.textContent = fmtNum(hits.length); statWon.textContent = fmtWon(won);
+      haptic('light');
+      const r = arena.getBoundingClientRect();
+      const x = ev.clientX - r.left, y = ev.clientY - r.top;
+      if (!reduce) {
+        const shot = h('span', { class: 'shot', 'aria-hidden': 'true' });
+        const dx = x - r.width / 2, dy = r.height - 28 - y;
+        shot.style.setProperty('--len', `${Math.hypot(dx, dy)}px`);
+        shot.style.setProperty('--rot', `${Math.atan2(dx, dy)}rad`);
+        arena.append(shot); setTimeout(() => shot.remove(), 220);
+      }
+      const pop = h('span', { class: 'pop num', 'aria-hidden': 'true' }, `+${fmtWon(price)}`);
+      pop.style.setProperty('--x', `${x}px`); pop.style.setProperty('--y', `${y}px`);
+      arena.append(pop); setTimeout(() => pop.remove(), 700);
+      node.classList.add('is-hit'); setTimeout(() => node.remove(), 180);
+    }
+
+    function frame() {
+      if (!alive) return;
+      const now = performance.now() - t0;
+      const H = arena.clientHeight, W = arena.clientWidth;
+      for (const tg of g.targets) {
+        const age = now - tg.spawnMs;
+        let n = nodes.get(tg.t);
+        if (age < 0 || age > tg.lifeMs || gone.has(tg.t)) { if (n && !gone.has(tg.t)) { n.remove(); nodes.delete(tg.t); } continue; }
+        if (!n) {
+          const item = items.get(tg.itemId)!;
+          n = h('button', { class: 'target', type: 'button', 'aria-label': `${item.name} ${fmtWon(item.price)}` }, productArt(item, item.hue, 'target__art'), h('span', { class: 'target__price num' }, fmtWon(item.price)));
+          const node = n;
+          n.addEventListener('pointerdown', (ev) => { ev.preventDefault(); hit(tg.t, node, ev); });
+          nodes.set(tg.t, n); arena.append(n);
+        }
+        const x = ((tg.lane + 0.5) / 5) * W - 36;
+        const y = (age / tg.lifeMs) * (H + 72) - 72;
+        n.style.transform = `translate(${x}px, ${y}px)`;
+      }
+      statTime.textContent = String(Math.max(0, Math.ceil((g.durationMs - now) / 1000)));
+      if (now >= g.durationMs) return void finish();
+      raf = requestAnimationFrame(frame);
+    }
+
+    async function finish() {
+      stop();
+      arena.classList.add('is-over');
+      try {
+        const r = await api.shootFinish(g.id, hits);
+        if (r.reward > 0) void refreshPoints();
+        const title = r.reward > 0 ? `${r.reward}P 받았어요` : r.limitReached ? '오늘 보상은 다 받았어요' : `${r.hits}개 격파`;
+        el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rt' },
+          h('div', { class: 'result__card' },
+            h('p', { class: 'result__big num', id: 'rt' }, title),
+            h('p', { class: 'muted num' }, `상품 ${r.hits}개, 모두 ${fmtWon(r.totalWon)}어치를 격파했어요.`),
+            r.points === 0 ? h('p', { class: 'muted' }, '10개 이상 격파하면 포인트를 받아요.') : null,
+            h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void start(store) }, '한 판 더'),
+            h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => void pick() }, '다른 매장'))));
+      } catch (e) { showError(e); void pick(); }
+    }
+
+    set(el,
+      h('div', { class: 'hud' }, h('p', {}, '격파', statHits), h('p', {}, '격파 금액', statWon), h('p', {}, '남은 초', statTime)),
+      arena);
+    raf = requestAnimationFrame(frame);
+  }
+
+  void pick();
+  return { el, title: '상품 격파', dispose: () => { alive = false; stop(); } };
+}

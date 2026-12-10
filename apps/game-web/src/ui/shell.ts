@@ -12,7 +12,7 @@ export async function refreshPoints(points?: number) {
 }
 
 const TABS: [string, string, () => SVGElement][] = [
-  ['#/', '리워드', icHome], ['#/game', '경매 게임', icGame], ['#/videos', '영상', icPlay], ['#/history', '내역', icList],
+  ['#/', '리워드', icHome], ['#/play', '게임', icGame], ['#/videos', '영상', icPlay], ['#/history', '내역', icList],
 ];
 
 export function renderShell(root: HTMLElement, page: Page, route: string) {
@@ -25,7 +25,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     title, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     ...TABS.map(([href, label, ic]) => {
-      const cur = href === '#/' ? route === '#/' : route.startsWith(href);
+      const cur = href === '#/' ? route === '#/' : href === '#/play' ? /^#\/(play|game|memory|shoot|stores?)\b/.test(route) : route.startsWith(href);
       return h('a', { href, 'aria-current': cur ? 'page' : undefined }, ic(), label);
     }));
   const main = h('main', { class: 'main', id: 'main' }, page.el);

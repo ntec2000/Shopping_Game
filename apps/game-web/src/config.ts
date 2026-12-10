@@ -21,6 +21,11 @@ export const DEV_POLICY = {
     winReward: 50, dailyWinRewardLimit: 3,
     startCoupons: 5,
   },
+  mini: {
+    dailyRewardLimit: 3,
+    memory: { pairs: { 6: 10, 8: 15, 10: 20 } as Record<number, number>, minMsPerPair: 1500, timeLimitMs: 180_000 },
+    shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 15], [20, 10], [10, 5]] as [number, number][] },
+  },
   exchange: [
     { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 1000, faceValueWon: 1000, validDays: 30 },
     { id: 'cp-3000', title: '까까바 3,000원 할인권', costPoints: 3000, faceValueWon: 3000, validDays: 30 },

@@ -8,6 +8,7 @@ use Kkb\Coupons\CouponClient;
 use Kkb\Http\ApiError;
 use Kkb\Http\Request;
 use Kkb\Services\Game;
+use Kkb\Services\MiniGames;
 use Kkb\Services\Rewards;
 use Kkb\Services\Videos;
 
@@ -20,6 +21,7 @@ final class App
     private Rewards $rewards;
     private Game $game;
     private Videos $videos;
+    private MiniGames $mini;
 
     public function __construct(
         private readonly Db $db,
@@ -33,6 +35,8 @@ final class App
         $this->rewards = new Rewards($db, $cfg, $ledger, $coupons, $mockCoupons);
         $this->game = new Game($db, $cfg, $ledger, $coupons, $rate);
         $this->videos = new Videos($db, $cfg, $ledger);
+        $root = dirname(__DIR__);
+        $this->mini = new MiniGames($db, $cfg, $ledger, (string) (getenv('KG_CATALOG') ?: (is_file("$root/data/catalog.json") ? "$root/data/catalog.json" : dirname($root, 2) . '/data/catalog.json')));
     }
 
     public function game(): Game { return $this->game; }
@@ -88,6 +92,12 @@ final class App
             ['GET', '#^/v1/videos/feed$#', fn ($u) => $this->videos->feed($u)],
             ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],
+            ['GET', '#^/v1/stores$#', fn () => $this->mini->stores()],
+            ['GET', '#^/v1/minigames/status$#', fn ($u) => $this->mini->status($u)],
+            ['POST', '#^/v1/minigames/memory$#', fn ($u) => $this->mini->memoryStart($u, $body()['storeId'] ?? null, $body()['pairs'] ?? null)],
+            ['POST', "#^/v1/minigames/memory/$id/flip$#", fn ($u, $k, $a) => $this->mini->memoryFlip($u, $a, $body()['index'] ?? null)],
+            ['POST', '#^/v1/minigames/shoot$#', fn ($u) => $this->mini->shootStart($u, $body()['storeId'] ?? null)],
+            ['POST', "#^/v1/minigames/shoot/$id/finish$#", fn ($u, $k, $a) => $this->mini->shootFinish($u, $a, $body()['hits'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/end$#", fn ($u, $k, $a) => $this->videos->end($u, $a, $body()['positionMs'] ?? 0)],
         ];
         foreach ($routes as [$method, $re, $fn]) {

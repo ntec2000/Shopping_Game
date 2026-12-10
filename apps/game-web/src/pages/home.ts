@@ -43,7 +43,7 @@ export function homePage(): Page {
           h('p', { class: 'feature__name' }, a.name),
           h('div', { class: 'feature__price num' }, h('s', {}, fmtWon(a.startPrice)), h('strong', {}, '원하는 가격까지 깎아 보세요'))),
         thumb(a.thumb, a.hue));
-      wrap.append(h('a', { class: 'btn btn--block row__wide', href: `#/game/${a.id}`, role: 'button', style: undefined }, '가격 깎으러 가기'));
+      wrap.append(h('a', { class: 'btn btn--block row__wide', href: `#/game/${a.id}`, role: 'button', style: undefined }, '가격 깎으러 가기'), h('a', { class: 'link row__wide', href: '#/play' }, '카드 뒤집기·상품 격파 게임도 있어요'));
     }).catch(() => wrap.replaceChildren());
     wrap.style.gridTemplateColumns = '1fr auto';
     return wrap;
