@@ -1,0 +1,32 @@
+import { api } from '../api/index.ts';
+import { fmtNum, h } from '../ui/dom.ts';
+import type { Page } from '../ui/shell.ts';
+import { loading, retryView } from './common.ts';
+
+const dt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+export function historyPage(): Page {
+  const el = h('div', {});
+  async function load() {
+    el.replaceChildren(loading(5));
+    try {
+      const rows = await api.ledger();
+      el.replaceChildren(
+        h('section', { class: 'sheet', 'aria-labelledby': 'ledger' },
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'ledger' }, '포인트 내역')),
+          rows.length ? h('ol', { class: 'log ledger' }, ...rows.map((r) => h('li', {},
+            h('span', {}, h('b', {}, r.reason), h('br', {}), h('small', { class: 'num' }, dt.format(new Date(r.at)))),
+            h('span', { class: `num ${r.amount >= 0 ? 'plus' : 'minus'}` }, `${r.amount >= 0 ? '+' : ''}${fmtNum(r.amount)}P`))))
+            : h('div', { class: 'empty' }, h('h2', {}, '아직 적립 내역이 없어요'), h('p', {}, '오늘의 미션부터 시작해 보세요.'), h('a', { class: 'btn', href: '#/' }, '미션 보러 가기'))),
+        h('section', { class: 'sheet', 'aria-labelledby': 'terms' },
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'terms' }, '이용 조건')),
+          h('ul', { class: 'how' },
+            h('li', {}, '포인트는 까까바 할인권으로만 교환할 수 있어요. 현금 출금·송금은 할 수 없어요.'),
+            h('li', {}, '영상은 처음 보는 구간만 1분마다 적립돼요. 다시 보기·건너뛰기·일시정지 구간은 빠져요.'),
+            h('li', {}, '하루 적립 한도가 있고, 비정상적인 이용이 확인되면 적립이 취소될 수 있어요.'),
+            h('li', {}, '문의: 까까바 고객센터'))));
+    } catch { el.replaceChildren(retryView(load)); }
+  }
+  void load();
+  return { el, title: '내역' };
+}

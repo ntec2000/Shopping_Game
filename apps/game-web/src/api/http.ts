@@ -1,0 +1,68 @@
+import { getAccessToken } from '../bridge.ts';
+import { ApiFailure, newIdempotencyKey, type Api, type ItemKind } from './types.ts';
+
+/**
+ * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
+ * - 토큰은 네이티브 앱 브리지에서 메모리로만 받는다 (URL·localStorage 저장 금지).
+ * - 변경 요청은 Idempotency-Key를 붙이고, 네트워크 오류 재시도 때 같은 키를 쓴다.
+ */
+export class HttpApi implements Api {
+  readonly mode = 'http' as const;
+  private readonly base: string;
+  constructor(base: string) {
+    const u = new URL(base);
+    if (u.protocol !== 'https:') throw new Error('API 주소는 https만 허용합니다');
+    this.base = u.toString().replace(/\/$/, '');
+  }
+
+  private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    const token = await getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const key = method === 'POST' ? newIdempotencyKey() : undefined;
+    if (key) headers['Idempotency-Key'] = key;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(`${this.base}${path}`, {
+          method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+          credentials: 'omit', cache: 'no-store',
+        });
+        if (res.ok) return (await res.json()) as T;
+        const err = await res.json().catch(() => ({}));
+        throw new ApiFailure({ code: err.code ?? 'HTTP_' + res.status, message: err.message ?? '요청을 처리하지 못했습니다', status: res.status, retryAfterMs: Number(res.headers.get('Retry-After') ?? 0) * 1000 || undefined });
+      } catch (e) {
+        if (e instanceof ApiFailure) throw e; // 서버가 답한 오류는 재시도하지 않음
+        lastErr = e; // 네트워크 오류: 같은 멱등키로 재시도
+        await new Promise((r) => setTimeout(r, 300 * 2 ** attempt));
+      }
+    }
+    throw new ApiFailure({ code: 'NETWORK', message: '연결이 불안정합니다. 잠시 후 다시 시도하세요.', status: 0 });
+    void lastErr;
+  }
+
+  summary = () => this.call<any>('GET', '/v1/rewards/summary');
+  ledger = () => this.call<any>('GET', '/v1/rewards/ledger');
+  claimAttendance = () => this.call<any>('POST', '/v1/rewards/attendance/claim');
+  startTimer = () => this.call<any>('POST', '/v1/rewards/timer/start');
+  claimTimer = () => this.call<any>('POST', '/v1/rewards/timer/claim');
+  reserveTomorrow = () => this.call<any>('POST', '/v1/rewards/reserve');
+  claimReserve = () => this.call<any>('POST', '/v1/rewards/reserve/claim');
+  applyInvite = (code: string) => this.call<any>('POST', '/v1/rewards/invite', { code });
+  exchangeCatalog = () => this.call<any>('GET', '/v1/rewards/coupon-catalog');
+  exchange = (itemId: string) => this.call<any>('POST', '/v1/rewards/exchanges', { itemId });
+
+  auctions = () => this.call<any>('GET', '/v1/auctions');
+  gameConfig = () => this.call<any>('GET', '/v1/game/config');
+  activeRound = () => this.call<any>('GET', '/v1/rounds/active');
+  getRound = (id: string) => this.call<any>('GET', `/v1/rounds/${encodeURIComponent(id)}`);
+  createRound = (auctionId: string, bidPrice: string) => this.call<any>('POST', '/v1/rounds', { auctionId, bidPrice });
+  discount = (id: string) => this.call<any>('POST', `/v1/rounds/${encodeURIComponent(id)}/discount`);
+  boost = (id: string, item: ItemKind) => this.call<any>('POST', `/v1/rounds/${encodeURIComponent(id)}/boost`, { item });
+
+  videoFeed = () => this.call<any>('GET', '/v1/videos/feed');
+  startVideo = (videoId: string) => this.call<any>('POST', '/v1/videos/sessions', { videoId });
+  heartbeat = (id: string, input: unknown) => this.call<any>('POST', `/v1/videos/sessions/${encodeURIComponent(id)}/heartbeat`, input);
+  endVideo = (id: string, positionMs: number) => this.call<any>('POST', `/v1/videos/sessions/${encodeURIComponent(id)}/end`, { positionMs });
+}

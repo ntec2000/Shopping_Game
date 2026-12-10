@@ -1,0 +1,391 @@
+/**
+ * 브라우저 안에서 도는 mock 서버. 실제 까까바 서버·DB·영상 저장소가 아니다.
+ * 서버 권위 규칙(서버 시간, 엔진 판정, 멱등, 한도)을 실제 서버와 같은 순서로 흉내 내서
+ * 화면 흐름과 계약을 검증하는 용도다. 상태는 localStorage에 저장한다 (개발용).
+ */
+import { applyDiscount, applyTolerance, cryptoRatePicker, type Round } from '@shopping-game/engine';
+import { DEV_POLICY as C, kstDay } from '../config.ts';
+import {
+  ApiFailure, type Api, type Auction, type ExchangeOrder, type HeartbeatInput, type HeartbeatResult,
+  type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
+} from './types.ts';
+import { addInterval, covered } from './intervals.ts';
+
+interface StoredRound {
+  id: string; auctionId: string; P: string; B: string; C: string; T: string;
+  status: Round['status']; requestCount: number; nextRequestAt: number;
+  items: Record<ItemKind, boolean>; events: RoundView['events']; holds: string[]; rewarded: boolean;
+}
+interface VideoState { intervals: [number, number][] }
+interface Session { id: string; videoId: string; token: string; lastSeq: number; lastAt: number; lastPos: number; lastState: string; ended: boolean }
+interface State {
+  ledger: LedgerEntry[]; points: number; coupons: number; couponHolds: Record<string, number>;
+  attendance: { lastDay: string | null; streak: number };
+  timer: { nextClaimAt: number | null; day: string; claimed: number };
+  video: { day: string; units: number; carryMs: number; milestonesPaid: number[]; perVideo: Record<string, VideoState> };
+  reserve: { reservedFor: string | null };
+  invite: { applied: boolean };
+  game: { day: string; wins: number };
+  rounds: Record<string, StoredRound>;
+  activeRoundId: string | null;
+  orders: ExchangeOrder[];
+  seq: number;
+}
+
+const KEY = 'kkb-mock-v1';
+const fresh = (): State => ({
+  ledger: [], points: 0, coupons: C.game.startCoupons, couponHolds: {},
+  attendance: { lastDay: null, streak: 0 },
+  timer: { nextClaimAt: null, day: '', claimed: 0 },
+  video: { day: '', units: 0, carryMs: 0, milestonesPaid: [], perVideo: {} },
+  reserve: { reservedFor: null }, invite: { applied: false }, game: { day: '', wins: 0 },
+  rounds: {}, activeRoundId: null, orders: [], seq: 0,
+});
+
+const AUCTIONS: Auction[] = [
+  { id: 'a-earbuds', name: '노이즈캔슬링 무선 이어폰', category: '디지털', startPrice: '189000', purchaseRatePermille: C.game.purchaseRatePermille, thumb: '이어폰', hue: 262 },
+  { id: 'a-airfryer', name: '5.5L 에어프라이어', category: '주방', startPrice: '129000', purchaseRatePermille: C.game.purchaseRatePermille, thumb: '주방', hue: 168 },
+  { id: 'a-sneakers', name: '데일리 러닝화', category: '패션', startPrice: '99000', purchaseRatePermille: C.game.purchaseRatePermille, thumb: '러닝화', hue: 12 },
+  { id: 'a-giftset', name: '제철 과일 선물세트', category: '식품', startPrice: '59000', purchaseRatePermille: C.game.purchaseRatePermille, thumb: '과일', hue: 96 },
+  { id: 'a-vacuum', name: '무선 핸디 청소기', category: '가전', startPrice: '249000', purchaseRatePermille: C.game.purchaseRatePermille, thumb: '청소기', hue: 212 },
+];
+
+const VIDEOS: VideoItem[] = [
+  { id: 'v1', title: '동네 빵집 오늘의 갓 구운 빵', store: '성수 베이커리', durationMs: 35_000, hue: 32, tag: '맛집' },
+  { id: 'v2', title: '겨울 패딩 3벌 비교 착용', store: '망원 셀렉트숍', durationMs: 48_000, hue: 222, tag: '패션' },
+  { id: 'v3', title: '전통시장 제철 귤 고르는 법', store: '청과 상회', durationMs: 25_000, hue: 28, tag: '시장' },
+  { id: 'v4', title: '5분 완성 에어프라이어 간식', store: '까까바 키친', durationMs: 42_000, hue: 150, tag: '레시피' },
+  { id: 'v5', title: '새로 연 동네 꽃집 둘러보기', store: '연남 플라워', durationMs: 30_000, hue: 330, tag: '매장' },
+  { id: 'v6', title: '무선 청소기 흡입력 실험', store: '가전 리뷰', durationMs: 55_000, hue: 200, tag: '리뷰' },
+];
+
+const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
+  throw new ApiFailure({ status, code, message, retryAfterMs });
+};
+const delay = () => new Promise((r) => setTimeout(r, 120 + Math.random() * 180));
+const rid = () => crypto.randomUUID();
+
+export class MockApi implements Api {
+  readonly mode = 'mock' as const;
+  private s: State;
+  private sessions = new Map<string, Session>();
+  private pick = cryptoRatePicker();
+  private autoTimer = 0;
+
+  constructor() {
+    let loaded: State | null = null;
+    try { loaded = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { loaded = null; }
+    this.s = loaded && typeof loaded === 'object' && 'ledger' in loaded ? loaded : fresh();
+    this.autoTimer = window.setInterval(() => this.autoTick(), 1000);
+  }
+  dispose() { clearInterval(this.autoTimer); }
+  reset() { this.s = fresh(); this.save(); }
+
+  private save() { localStorage.setItem(KEY, JSON.stringify(this.s)); }
+  private now() { return Date.now(); } // mock의 "서버 시간"
+  private rollDay() {
+    const d = kstDay(this.now());
+    if (this.s.timer.day !== d) { this.s.timer.day = d; this.s.timer.claimed = 0; }
+    if (this.s.video.day !== d) { this.s.video.day = d; this.s.video.units = 0; this.s.video.milestonesPaid = []; } // carryMs 유지 (권장안)
+    if (this.s.game.day !== d) { this.s.game.day = d; this.s.game.wins = 0; }
+    return d;
+  }
+  /** append-only 원장. sourceKey 중복이면 지급하지 않는다 (unique source_key). */
+  private credit(amount: number, reason: string, sourceKey: string) {
+    if (this.s.ledger.some((e) => e.id === sourceKey)) return false;
+    this.s.points += amount;
+    if (this.s.points < 0) fail(422, 'INSUFFICIENT_POINTS', '포인트가 부족합니다');
+    this.s.ledger.unshift({ id: sourceKey, at: new Date(this.now()).toISOString(), amount, reason, balanceAfter: this.s.points });
+    return true;
+  }
+
+  async summary(): Promise<RewardSummary> { await delay(); return this.snapshot(); }
+  private snapshot(): RewardSummary {
+    const d = this.rollDay(), s = this.s, now = this.now();
+    const yesterday = kstDay(now - 86_400_000);
+    const streakAlive = s.attendance.lastDay === d || s.attendance.lastDay === yesterday;
+    const t = s.timer;
+    const timerState = t.claimed >= C.timer.dailyLimit ? 'limit' : t.nextClaimAt === null ? 'idle' : now >= t.nextClaimAt ? 'claimable' : 'running';
+    return {
+      points: s.points, coupons: s.coupons - Object.values(s.couponHolds).reduce((a, b) => a + b, 0),
+      payoutEnabled: false, policyVersion: C.version,
+      attendance: { streak: streakAlive ? s.attendance.streak : 0, todayClaimed: s.attendance.lastDay === d, rewards: [...C.attendanceRewards], periodLabel: '하루라도 빠지면 1일차부터 다시 시작해요' },
+      timer: { state: timerState, nextClaimAt: t.nextClaimAt ? new Date(t.nextClaimAt).toISOString() : null, claimedToday: t.claimed, dailyLimit: C.timer.dailyLimit, reward: C.timer.reward, intervalSec: C.timer.intervalSec },
+      video: { todayUnits: s.video.units, dailyLimitUnits: C.video.dailyLimitUnits, carryMs: s.video.carryMs, pointsPerUnit: C.video.pointsPerUnit, milestones: C.videoMilestones.map((m) => ({ ...m })) },
+      reserve: { state: s.reserve.reservedFor === null ? 'none' : s.reserve.reservedFor <= d ? 'claimable' : 'reserved', reward: C.reserveReward },
+      invite: { applied: s.invite.applied, reward: C.inviteReward },
+      game: { todayWins: s.game.wins, winReward: C.game.winReward, dailyWinRewardLimit: C.game.dailyWinRewardLimit },
+    };
+  }
+
+  async ledger() { await delay(); return this.s.ledger.slice(0, 100); }
+
+  async claimAttendance() {
+    await delay();
+    const d = this.rollDay(), a = this.s.attendance;
+    if (a.lastDay === d) fail(409, 'ALREADY_CLAIMED', '오늘 출석은 이미 받았어요');
+    const continued = a.lastDay === kstDay(this.now() - 86_400_000);
+    a.streak = continued ? (a.streak % 7) + 1 : 1;
+    a.lastDay = d;
+    this.credit(C.attendanceRewards[a.streak - 1]!, `출석 ${a.streak}일차`, `attendance:${d}`);
+    this.save();
+    return this.snapshot();
+  }
+
+  async startTimer() {
+    await delay();
+    this.rollDay();
+    if (this.s.timer.nextClaimAt !== null) fail(409, 'TIMER_RUNNING', '타이머가 이미 돌고 있어요');
+    this.s.timer.nextClaimAt = this.now() + C.timer.intervalSec * 1000;
+    this.save();
+    return this.snapshot();
+  }
+
+  async claimTimer() {
+    await delay();
+    const d = this.rollDay(), t = this.s.timer, now = this.now();
+    if (t.claimed >= C.timer.dailyLimit) fail(409, 'DAILY_LIMIT', '오늘 받을 수 있는 횟수를 다 썼어요');
+    if (t.nextClaimAt === null) fail(409, 'TIMER_NOT_STARTED', '먼저 타이머를 시작하세요');
+    if (now < t.nextClaimAt!) fail(409, 'TOO_EARLY', '아직 받을 수 없어요', t.nextClaimAt! - now);
+    t.claimed += 1;
+    this.credit(C.timer.reward, '20분 타임 혜택', `timer:${d}:${t.claimed}`);
+    t.nextClaimAt = t.claimed >= C.timer.dailyLimit ? null : now + C.timer.intervalSec * 1000;
+    this.save();
+    return this.snapshot();
+  }
+
+  async reserveTomorrow() {
+    await delay();
+    const tomorrow = kstDay(this.now() + 86_400_000);
+    if (this.s.reserve.reservedFor) fail(409, 'ALREADY_RESERVED', '이미 예약했어요');
+    this.s.reserve.reservedFor = tomorrow;
+    this.save();
+    return this.snapshot();
+  }
+
+  async claimReserve() {
+    await delay();
+    const d = this.rollDay(), r = this.s.reserve;
+    if (!r.reservedFor || r.reservedFor > d) fail(409, 'NOT_YET', '예약한 날에 받을 수 있어요');
+    this.credit(C.reserveReward, '내일 받기 예약 보상', `reserve:${r.reservedFor}`);
+    r.reservedFor = null;
+    this.save();
+    return this.snapshot();
+  }
+
+  async applyInvite(code: string) {
+    await delay();
+    const clean = code.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6,12}$/.test(clean)) fail(422, 'INVALID_CODE', '초대 코드는 영문·숫자 6~12자예요');
+    if (this.s.invite.applied) fail(409, 'ALREADY_APPLIED', '초대 코드는 한 번만 입력할 수 있어요');
+    this.s.invite.applied = true;
+    this.credit(C.inviteReward, '초대 코드 입력', 'invite:self');
+    this.save();
+    return this.snapshot();
+  }
+
+  async exchangeCatalog() { await delay(); return C.exchange.map((e) => ({ ...e })); }
+
+  /** hold → (mock 발급) → settle. 실제로는 outbox + 까까바 할인권 API 멱등 발급. */
+  async exchange(itemId: string) {
+    await delay();
+    const item = C.exchange.find((e) => e.id === itemId) ?? fail(422, 'UNKNOWN_ITEM', '없는 교환 상품입니다');
+    if (this.s.points < item.costPoints) fail(422, 'INSUFFICIENT_POINTS', '포인트가 부족해요');
+    const id = rid();
+    this.credit(-item.costPoints, `교환: ${item.title}`, `exchange:${id}`);
+    if (item.id === 'item-coupon') this.s.coupons += 1;
+    const order: ExchangeOrder = { id, itemId, status: 'SETTLED', couponCode: item.id === 'item-coupon' ? undefined : `MOCK-${id.slice(0, 8).toUpperCase()}` };
+    this.s.orders.unshift(order);
+    this.save();
+    return order;
+  }
+
+  // ───────── 게임 ─────────
+  async auctions() { await delay(); return AUCTIONS.map((a) => ({ ...a })); }
+  async gameConfig() { await delay(); return { cooldownSec: C.game.cooldownSec, timeCutCooldownSec: C.game.timeCutCooldownSec, extendPermille: C.game.extendPermille, itemCost: { ...C.game.itemCost } }; }
+  async activeRound() {
+    await delay();
+    const id = this.s.activeRoundId;
+    return id && this.s.rounds[id]?.status === 'ACTIVE' ? this.view(this.s.rounds[id]!) : null;
+  }
+  async getRound(id: string) { await delay(); return this.view(this.mustRound(id)); }
+
+  private mustRound(id: string) { return this.s.rounds[id] ?? fail(404, 'NOT_FOUND', '라운드를 찾을 수 없어요'); }
+  private toEngine(r: StoredRound): Round {
+    return { startPrice: BigInt(r.P), bidPrice: BigInt(r.B), currentPrice: BigInt(r.C), tolerance: BigInt(r.T), status: r.status, requestCount: r.requestCount };
+  }
+  private fromEngine(r: StoredRound, e: Round) { r.C = e.currentPrice.toString(); r.T = e.tolerance.toString(); r.status = e.status; r.requestCount = e.requestCount; }
+  private view(r: StoredRound): RoundView {
+    const a = AUCTIONS.find((x) => x.id === r.auctionId)!;
+    return {
+      id: r.id, auctionId: r.auctionId, startPrice: r.P, bidPrice: r.B, currentPrice: r.C, tolerance: r.T,
+      status: r.status, requestCount: r.requestCount, nextRequestAt: new Date(r.nextRequestAt).toISOString(),
+      cooldownSec: r.items.timeCut ? C.game.timeCutCooldownSec : C.game.cooldownSec,
+      items: { ...r.items }, events: r.events.slice(-30),
+      purchasePrice: r.status === 'WON' ? ((BigInt(r.P) * BigInt(a.purchaseRatePermille)) / 1000n).toString() : null,
+    };
+  }
+
+  async createRound(auctionId: string, bidPrice: string) {
+    await delay();
+    const a = AUCTIONS.find((x) => x.id === auctionId) ?? fail(404, 'NOT_FOUND', '없는 경매 상품입니다');
+    if (!/^\d{1,12}$/.test(bidPrice)) fail(422, 'INVALID_BID', '입찰가는 숫자로 입력하세요');
+    const P = BigInt(a.startPrice), B = BigInt(bidPrice);
+    if (B <= 0n || B >= P) fail(422, 'INVALID_BID', '입찰가는 0원보다 크고 시작가보다 작아야 해요');
+    const cur = this.s.activeRoundId ? this.s.rounds[this.s.activeRoundId] : undefined;
+    if (cur?.status === 'ACTIVE') fail(409, 'ACTIVE_ROUND_EXISTS', '진행 중인 라운드를 먼저 끝내세요');
+    const r: StoredRound = {
+      id: rid(), auctionId, P: a.startPrice, B: bidPrice, C: a.startPrice, T: '0', status: 'ACTIVE', requestCount: 0,
+      nextRequestAt: this.now(), items: { timeCut: false, extend: false, auto: false }, events: [], holds: [], rewarded: false,
+    };
+    this.s.rounds[r.id] = r;
+    this.s.activeRoundId = r.id;
+    this.save();
+    return this.view(r);
+  }
+
+  /** 실제 서버 순서: 행 잠금 → 쿨다운 → 엔진 → round_events → 라운드 갱신 (ADR 0004). */
+  private doDiscount(r: StoredRound, auto: boolean) {
+    if (r.status !== 'ACTIVE') fail(409, 'ROUND_FINISHED', '이미 끝난 라운드예요');
+    const now = this.now();
+    if (now < r.nextRequestAt) fail(429, 'COOLDOWN', '조금만 기다려 주세요', r.nextRequestAt - now);
+    const res = applyDiscount(this.toEngine(r), this.pick);
+    this.fromEngine(r, res.round);
+    r.events.push({ seq: r.requestCount, ratePermille: res.ratePermille, decrease: res.decrease.toString(), after: r.C, at: new Date(now).toISOString(), auto });
+    r.nextRequestAt = now + (r.items.timeCut ? C.game.timeCutCooldownSec : C.game.cooldownSec) * 1000;
+    this.finishIfDone(r);
+  }
+
+  private finishIfDone(r: StoredRound) {
+    if (r.status === 'ACTIVE') return;
+    // 아이템 할인권: 승패와 관계없이 settle (A-25)
+    for (const h of r.holds) delete this.s.couponHolds[h];
+    this.s.coupons -= r.holds.length;
+    r.holds = [];
+    if (r.status === 'WON' && !r.rewarded) {
+      const d = this.rollDay();
+      // 게임 보상은 '완료 미션'에만, 하루 한도 (명세 3장: 무한 반복 악용 방지)
+      if (this.s.game.wins < C.game.dailyWinRewardLimit) {
+        this.s.game.wins += 1;
+        this.credit(C.game.winReward, '경매 게임 낙찰 미션', `game:${d}:${this.s.game.wins}`);
+      }
+      r.rewarded = true;
+    }
+  }
+
+  async discount(roundId: string) {
+    await delay();
+    const r = this.mustRound(roundId);
+    this.doDiscount(r, false);
+    this.save();
+    return this.view(r);
+  }
+
+  async boost(roundId: string, item: ItemKind) {
+    await delay();
+    const r = this.mustRound(roundId);
+    if (r.status !== 'ACTIVE') fail(409, 'ROUND_FINISHED', '이미 끝난 라운드예요');
+    if (!(item in r.items)) fail(422, 'UNKNOWN_ITEM', '없는 아이템이에요');
+    if (r.items[item]) fail(409, 'ITEM_USED', '이 아이템은 이번 라운드에서 이미 썼어요');
+    const cost = C.game.itemCost[item];
+    if (this.snapshot().coupons < cost) fail(422, 'INSUFFICIENT_COUPONS', '할인권이 부족해요');
+    const holdId = rid(); // 까까바 hold (mock)
+    this.s.couponHolds[holdId] = cost;
+    r.holds.push(holdId);
+    r.items[item] = true;
+    if (item === 'timeCut') r.nextRequestAt = Math.min(r.nextRequestAt, r.events.length ? Date.parse(r.events.at(-1)!.at) + C.game.timeCutCooldownSec * 1000 : this.now());
+    if (item === 'extend') this.fromEngine(r, applyTolerance(this.toEngine(r), C.game.extendPermille));
+    this.finishIfDone(r);
+    this.save();
+    return this.view(r);
+  }
+
+  /** '자동' 아이템: 서버 작업자가 쿨다운마다 요청 (mock에서는 페이지가 열려 있는 동안만). */
+  private autoTick() {
+    let changed = false;
+    for (const r of Object.values(this.s.rounds)) {
+      if (r.status === 'ACTIVE' && r.items.auto && this.now() >= r.nextRequestAt) {
+        this.doDiscount(r, true);
+        changed = true;
+      }
+    }
+    if (changed) { this.save(); window.dispatchEvent(new CustomEvent('mock:round-updated')); }
+  }
+
+  // ───────── 영상 ─────────
+  async videoFeed() {
+    await delay();
+    // 미시청(인정 구간이 영상 길이보다 짧은) 영상 우선
+    const watched = (v: VideoItem) => covered(this.s.video.perVideo[v.id]?.intervals ?? []) >= v.durationMs - 1000;
+    return [...VIDEOS].sort((a, b) => Number(watched(a)) - Number(watched(b)));
+  }
+
+  async startVideo(videoId: string): Promise<VideoSession> {
+    await delay();
+    const v = VIDEOS.find((x) => x.id === videoId) ?? fail(404, 'NOT_FOUND', '없는 영상이에요');
+    // 단일 활성 세션 lease: 새 세션이 시작되면 이전 세션은 끝난 것으로 처리
+    for (const s of this.sessions.values()) s.ended = true;
+    const s: Session = { id: rid(), videoId: v.id, token: rid(), lastSeq: 0, lastAt: this.now(), lastPos: 0, lastState: 'paused', ended: false };
+    this.sessions.set(s.id, s);
+    return { id: s.id, videoId: v.id, token: s.token, creditedMs: covered(this.s.video.perVideo[v.id]?.intervals ?? []) };
+  }
+
+  async heartbeat(sessionId: string, input: HeartbeatInput): Promise<HeartbeatResult> {
+    const s = this.sessions.get(sessionId) ?? fail(404, 'NOT_FOUND', '세션이 없어요');
+    if (s.ended) fail(409, 'SESSION_ENDED', '다른 화면에서 재생 중이에요');
+    if (!Number.isInteger(input.seq) || input.seq <= s.lastSeq) return this.videoResult(0); // 재전송·순번 역전: 적립 없음
+    this.rollDay();
+    const now = this.now();
+    const v = VIDEOS.find((x) => x.id === s.videoId)!;
+    const pos = Math.max(0, Math.min(v.durationMs, Math.floor(input.positionMs)));
+    let gained = 0;
+    // 이전·현재 모두 playing이고, 위치 증가가 서버 경과시간과 맞을 때만 그 구간을 인정
+    if (s.lastState === 'playing' && (input.state === 'playing' || input.state === 'ended')) {
+      const dPos = pos - s.lastPos, dT = now - s.lastAt;
+      if (dPos > 0 && dPos <= dT + C.video.toleranceMs) {
+        const vs = (this.s.video.perVideo[v.id] ??= { intervals: [] });
+        gained = addInterval(vs.intervals, s.lastPos, pos);
+      }
+    }
+    s.lastSeq = input.seq; s.lastAt = now; s.lastPos = pos; s.lastState = input.state;
+    const credited = this.accrue(gained);
+    this.save();
+    return this.videoResult(credited);
+  }
+
+  async endVideo(sessionId: string, positionMs: number) {
+    const s = this.sessions.get(sessionId);
+    if (!s || s.ended) return this.videoResult(0);
+    const r = await this.heartbeat(sessionId, { seq: s.lastSeq + 1, state: 'ended', positionMs });
+    s.ended = true;
+    return r;
+  }
+
+  private accrue(gainedMs: number) {
+    const v = this.s.video;
+    if (gainedMs <= 0) return 0;
+    const remaining = C.video.dailyLimitUnits - v.units;
+    if (remaining <= 0) return 0; // 한도 도달: 재생은 되지만 적립 없음
+    v.carryMs += gainedMs;
+    const units = Math.min(Math.floor(v.carryMs / C.video.unitMs), remaining);
+    for (let i = 0; i < units; i++) {
+      v.units += 1;
+      this.credit(C.video.pointsPerUnit, '영상 시청 60초', `video:${v.day}:${v.units}`);
+    }
+    v.carryMs -= units * C.video.unitMs;
+    if (v.units >= C.video.dailyLimitUnits) v.carryMs = 0;
+    // 누적 시청 마일스톤 보너스
+    for (const m of C.videoMilestones) {
+      if (v.units >= m.minutes && !v.milestonesPaid.includes(m.minutes)) {
+        v.milestonesPaid.push(m.minutes);
+        this.credit(m.points, `영상 ${m.minutes}분 달성`, `video-ms:${v.day}:${m.minutes}`);
+      }
+    }
+    return units;
+  }
+  private videoResult(credited: number): HeartbeatResult {
+    const snap = this.snapshot();
+    return { credited, summary: snap.video, points: snap.points, limitReached: snap.video.todayUnits >= snap.video.dailyLimitUnits };
+  }
+}
+

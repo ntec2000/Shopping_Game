@@ -1,0 +1,157 @@
+import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type RoundView } from '../api/index.ts';
+import { haptic } from '../bridge.ts';
+import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
+import { refreshPoints, type Page } from '../ui/shell.ts';
+import { everySecond, loading, retryView, showError, thumb } from './common.ts';
+
+const ITEM_LABEL: Record<ItemKind, [string, string]> = {
+  timeCut: ['시간 단축', '대기 5초'],
+  extend: ['범위 확장', '±0.2% 낙찰'],
+  auto: ['자동 요청', '대기마다 자동'],
+};
+
+export function gamePlayPage(auctionId: string): Page {
+  const el = h('div', {});
+  let auction: Auction | undefined, cfg: GameConfig, round: RoundView | null = null;
+  let lastSeq = 0;
+  const tickers: (() => void)[] = [];
+
+  async function load() {
+    el.replaceChildren(loading(3));
+    try {
+      const [list, c, active] = await Promise.all([api.auctions(), api.gameConfig(), api.activeRound()]);
+      auction = list.find((a) => a.id === auctionId);
+      cfg = c;
+      if (!auction) { el.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, '끝났거나 없는 경매예요'), h('a', { class: 'btn', href: '#/game' }, '다른 상품 보기'))); return; }
+      round = active && active.auctionId === auctionId ? active : null;
+      lastSeq = round?.requestCount ?? 0;
+      if (active && active.auctionId !== auctionId) { toast('진행 중인 다른 경매가 있어요'); location.hash = `#/game/${active.auctionId}`; return; }
+      render();
+    } catch { el.replaceChildren(retryView(load)); }
+  }
+
+  function header(a: Auction) {
+    return h('div', { class: 'stage__item' }, thumb(a.thumb, a.hue),
+      h('div', {}, h('h1', {}, a.name), h('p', { class: 'num' }, `시작가 ${fmtWon(a.startPrice)} · 낙찰 시 정가의 ${a.purchaseRatePermille / 10}%로 구매`)));
+  }
+
+  /** 입찰가 정하기 */
+  function bidView(a: Auction) {
+    const P = BigInt(a.startPrice);
+    const input = h('input', { class: 'input num', id: 'bid', inputmode: 'numeric', autocomplete: 'off', 'aria-describedby': 'bid-hint bid-err' });
+    const err = h('p', { class: 'err', id: 'bid-err', role: 'alert' });
+    const presets = [90, 70, 50, 30, 10].map((pct) => {
+      const chip = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, `${pct}%`);
+      chip.addEventListener('click', () => {
+        input.value = ((P * BigInt(pct)) / 100n).toString();
+        presets.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+        err.textContent = '';
+      });
+      return chip;
+    });
+    const go = h('button', { class: 'btn btn--block', type: 'button' }, '이 가격으로 시작');
+    go.addEventListener('click', () => withBusy(go, async () => {
+      const raw = input.value.replace(/[^\d]/g, '');
+      if (!raw) { err.textContent = '입찰가를 입력하세요'; input.focus(); return; }
+      const B = BigInt(raw);
+      if (B <= 0n || B >= P) { err.textContent = `1원부터 ${fmtWon(P - 1n)} 사이로 입력하세요`; input.focus(); return; }
+      try { round = await api.createRound(a.id, raw); lastSeq = 0; haptic('light'); render(); }
+      catch (e) { if (e instanceof ApiFailure) err.textContent = e.message; else showError(e); }
+    }));
+    return h('section', { class: 'stage' }, header(a),
+      h('div', { class: 'bid-form' },
+        h('label', { for: 'bid' }, '얼마에 사고 싶나요?'),
+        input,
+        h('div', { class: 'chips', role: 'group', 'aria-label': '시작가 대비 빠른 선택' }, ...presets),
+        h('p', { class: 'hint', id: 'bid-hint' }, '낙찰 확률은 입찰가와 거의 상관없이 비슷해요. 깎는 재미로 골라 보세요.'),
+        err, go));
+  }
+
+  function rail(r: RoundView) {
+    const P = Number(r.startPrice), C = Math.max(0, Number(r.currentPrice)), B = Number(r.bidPrice), T = Number(r.tolerance);
+    const pct = (v: number) => `${Math.max(0, Math.min(100, (v / P) * 100))}%`;
+    const cur = h('div', { class: 'rail__cur' }); cur.style.width = pct(C);
+    const band = h('div', { class: 'rail__band' }); band.style.left = pct(B - T); band.style.width = `max(6px, ${pct(2 * T)})`;
+    const bid = h('div', { class: 'rail__bid' }, h('span', { class: 'num' }, `입찰 ${fmtWon(r.bidPrice)}`)); bid.style.left = pct(B);
+    const cls = r.status === 'WON' ? ' rail--won' : r.status === 'BUSTED' ? ' rail--busted' : '';
+    return h('div', { class: `rail${cls}`, role: 'img', 'aria-label': `현재가 ${fmtWon(r.currentPrice)}, 입찰가 ${fmtWon(r.bidPrice)}` },
+      h('div', { class: 'rail__bar' }), cur, T > 0 ? band : null, bid,
+      h('div', { class: 'rail__ends num', 'aria-hidden': 'true' }, h('span', {}, '0원'), h('span', {}, fmtWon(r.startPrice))));
+  }
+
+  function playView(a: Auction, r: RoundView) {
+    const last = r.events.at(-1);
+    const fresh = r.requestCount > lastSeq;
+    lastSeq = r.requestCount;
+    const delta = h('p', { class: `price__delta num${fresh && !prefersReducedMotion() ? ' is-pop' : ''}`, 'aria-live': 'polite' },
+      last ? `−${fmtWon(last.decrease)} (${last.ratePermille / 10}%)${last.auto ? ' 자동' : ''}` : '');
+    const gap = BigInt(r.currentPrice) - BigInt(r.bidPrice);
+    const facts = h('dl', { class: 'facts' },
+      h('div', {}, h('dt', {}, '입찰가까지'), h('dd', { class: 'num' }, gap > 0n ? fmtWon(gap) : '-')),
+      h('div', {}, h('dt', {}, '요청 횟수'), h('dd', { class: 'num' }, `${r.requestCount}번`)),
+      h('div', {}, h('dt', {}, '낙찰 범위'), h('dd', { class: 'num' }, r.tolerance === '0' ? '정확히' : `±${fmtWon(r.tolerance)}`)));
+
+    let bottom: HTMLElement;
+    if (r.status === 'ACTIVE') {
+      const btn = h('button', { class: 'btn btn--block', type: 'button' });
+      const fill = h('span', { class: 'cut__fill', 'aria-hidden': 'true' });
+      const paint = () => {
+        const left = Date.parse(r.nextRequestAt) - Date.now();
+        const total = r.cooldownSec * 1000;
+        if (left > 0) { btn.disabled = true; btn.textContent = `다음 요청까지 ${fmtClock(left)}`; fill.style.width = `${(1 - left / total) * 100}%`; }
+        else { btn.disabled = false; btn.textContent = r.items.auto ? '자동으로 깎는 중 · 직접 요청' : '할인 요청'; fill.style.width = '0'; }
+        btn.append(fill);
+      };
+      paint(); tickers.push(paint);
+      btn.addEventListener('click', () => withBusy(btn, async () => {
+        try { round = await api.discount(r.id); haptic('light'); render(); }
+        catch (e) { if (e instanceof ApiFailure && e.code === 'COOLDOWN') { toast('조금만 기다려 주세요'); round = await api.getRound(r.id); render(); } else showError(e); }
+      }));
+      const items = (Object.keys(ITEM_LABEL) as ItemKind[]).map((k) => {
+        const used = r.items[k];
+        const b = h('button', { class: 'item', type: 'button', 'aria-pressed': String(used), disabled: used },
+          h('b', {}, ITEM_LABEL[k][0]), h('small', {}, used ? '사용 중' : `${ITEM_LABEL[k][1]} · 할인권 ${cfg.itemCost[k]}장`));
+        b.addEventListener('click', () => withBusy(b, async () => {
+          try { round = await api.boost(r.id, k); haptic('success'); toast(`${ITEM_LABEL[k][0]}을 썼어요`); render(); void refreshPoints(); }
+          catch (e) { showError(e); }
+        }));
+        return b;
+      });
+      bottom = h('div', { class: 'cut' }, btn, h('div', { class: 'items', role: 'group', 'aria-label': '아이템 (할인권 사용)' }, ...items));
+    } else {
+      const won = r.status === 'WON';
+      if (fresh) haptic(won ? 'success' : 'error');
+      bottom = h('div', { class: 'result', role: 'status' },
+        h('span', { class: `badge badge--${won ? 'won' : 'busted'}` }, won ? '낙찰' : '아웃'),
+        h('h2', {}, won ? '입찰가를 맞췄어요' : '입찰가 아래로 내려갔어요'),
+        h('p', { class: 'num' }, won ? `${fmtWon(r.purchasePrice ?? '0')}에 구매할 수 있어요 (정가의 ${a.purchaseRatePermille / 10}%)` : '다른 입찰가로 다시 도전해 보세요.'),
+        won ? h('button', { class: 'btn btn--block btn--mint', type: 'button', onclick: () => toast('구매 연결은 까까바 앱 연동 후 열립니다') }, '구매하러 가기') : null,
+        h('button', { class: `btn btn--block${won ? ' btn--ghost' : ''}`, type: 'button', style: undefined, onclick: () => { round = null; render(); } }, '다시 도전'));
+      (bottom.lastElementChild as HTMLElement | null)?.style.setProperty('margin-top', '8px');
+      if (won) void refreshPoints();
+    }
+
+    const log = r.events.length ? h('section', { class: 'sheet', 'aria-labelledby': 'log' },
+      h('div', { class: 'sheet__head' }, h('h2', { id: 'log' }, '깎은 기록')),
+      h('ol', { class: 'log' }, ...r.events.slice().reverse().slice(0, 10).map((e) =>
+        h('li', { class: 'num' }, h('span', {}, `${e.seq}번`), h('span', {}, fmtWon(e.after)), h('em', {}, `−${e.ratePermille / 10}%`))))) : null;
+
+    return h('div', {},
+      h('section', { class: 'stage' }, header(a),
+        h('div', { class: 'price' }, h('p', { class: 'price__label' }, '현재가'), h('p', { class: 'price__now num' }, fmtWon(r.currentPrice)), delta),
+        rail(r), facts, bottom),
+      log);
+  }
+
+  function render() {
+    tickers.length = 0;
+    if (!auction) return;
+    el.replaceChildren(round ? playView(auction, round) : bidView(auction));
+  }
+
+  const onAuto = async () => { if (round?.status === 'ACTIVE') { round = await api.getRound(round.id); render(); } };
+  window.addEventListener('mock:round-updated', onAuto);
+  const stop = everySecond(() => tickers.forEach((f) => f()));
+  void load();
+  return { el, title: '경매 게임', dispose: () => { stop(); window.removeEventListener('mock:round-updated', onAuto); } };
+}
