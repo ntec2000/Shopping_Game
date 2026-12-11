@@ -1,5 +1,6 @@
 # /www/reward/ (리워드·게임 화면). 앱 WebView와 kkakkaba.com 안에서만 띄운다.
 Options -Indexes
+DirectoryIndex index.html
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
