@@ -1,4 +1,5 @@
 -- 개발·스테이징 전용 시드. 운영 DB에 넣지 말 것 (상품·값 모두 예시).
+SET NAMES utf8mb4;
 INSERT INTO kg_auction_items (id, name, category, start_price, purchase_rate_permille, status) VALUES
  ('a-earbuds',  '노이즈캔슬링 무선 이어폰', '디지털', 189000, 100, 'OPEN'),
  ('a-airfryer', '5.5L 에어프라이어',       '주방',   129000, 100, 'OPEN'),

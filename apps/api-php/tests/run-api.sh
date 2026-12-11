@@ -15,7 +15,9 @@ mariadb -uroot "$DB" < ../../db/mariadb/0008_v4_points_link.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0009_live_auction.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0010_quiz_bank.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0011_fun.sql
-export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123
+mariadb -uroot "$DB" < ../../db/mariadb/0012_admin.sql
+export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
+export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
 PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT

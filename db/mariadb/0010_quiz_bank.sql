@@ -1,4 +1,5 @@
 -- v4: 상식 퀴즈 문제 은행 (scripts/gen-quiz.py가 만든 파일, 직접 고치지 말고 스크립트를 고쳐서 다시 만드세요)
+SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS kg_quiz_questions (
   id INT UNSIGNED NOT NULL PRIMARY KEY, category VARCHAR(20) NOT NULL, question VARCHAR(200) NOT NULL,
   answer VARCHAR(80) NOT NULL, wrong1 VARCHAR(80) NOT NULL, wrong2 VARCHAR(80) NOT NULL, wrong3 VARCHAR(80) NOT NULL,

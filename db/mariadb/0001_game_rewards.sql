@@ -1,4 +1,5 @@
 -- 쇼핑 게임 + 리워드 스키마 (MariaDB 10.6+, InnoDB, utf8mb4)
+SET NAMES utf8mb4;
 -- 상태: 초안. 운영 DB(path2027)에 적용하기 전에 기존 회원·할인권 테이블과 이름 충돌을 확인할 것.
 -- 원칙: 금액·포인트는 BIGINT 정수, 비율은 permille INT, 시간은 UTC DATETIME(3), 원장은 append-only.
 -- user_id는 까까바 회원 키와 같은 CHAR(36) ascii_bin UUID (kova_stage_wallet_profiles.user_id).

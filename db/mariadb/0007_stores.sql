@@ -1,4 +1,5 @@
 -- 매장 직접 등록 (매장·상품·사진 → 게임 반영) + 쉬운 게임 5종 세션 종류.
+SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS kg_stores (
   id          VARCHAR(16)  NOT NULL PRIMARY KEY,
   owner_id    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

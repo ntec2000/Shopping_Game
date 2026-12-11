@@ -1,4 +1,5 @@
 -- v4: 30분마다 열리는 실시간 경매 (모두 같은 회차를 본다). AI 참가자는 회차 번호로 정해지는 수치라 표에 넣지 않는다.
+SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS kg_live_rounds (
   id              CHAR(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY, -- KST 시작 시각 YYYYMMDDHHmm
   starts_at       DATETIME(3) NOT NULL,

@@ -310,26 +310,75 @@ foreach (['hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as $k) {
 }
 check(req('POST', '/v1/minigames/quiz', 50, ['kind' => 'nope'])[1]['code'] === 'INVALID_GAME', '모르는 게임 종류 400');
 
-// ── 매장 직접 등록 ──
+// ── 관리자 (로그인·매장·포인트·정책·광고·퀴즈) ──
+require_once __DIR__ . '/../src/autoload.php';
+$jar = tempnam(sys_get_temp_dir(), 'kgadm');
+$adm = function (string $method, string $path, ?array $body = null, bool $hdr = true) use ($base, $jar) {
+    $ch = curl_init($base . $path);
+    $h = ['Content-Type: application/json']; if ($hdr) $h[] = 'X-KG-Admin: 1';
+    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar,
+        CURLOPT_POSTFIELDS => $method === 'POST' ? json_encode($body ?? new stdClass()) : null]);
+    $raw = curl_exec($ch);
+    return [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), json_decode((string) $raw, true)];
+};
+$otp = fn () => \Kkb\Services\Admin::totp(getenv('KG_ADMIN_TOTP') ?: 'JBSWY3DPEHPK3PXPJBSWY3DP', intdiv(time(), 30));
+check(\Kkb\Services\Admin::totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1) === '287082', 'OTP: RFC 6238 시험값');
+check(req('POST', '/v1/my/stores', 51, ['name' => '테스트', 'type' => '카페'])[0] === 404, '사용자 매장 등록 API 없음');
+check($adm('GET', '/v1/admin/me')[0] === 401, '관리자: 로그인 전 401');
+check($adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'admin-pass-1234', 'otp' => $otp()], false)[0] === 403, '관리자: CSRF 헤더 없으면 403');
+check($adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'wrong', 'otp' => $otp()])[1]['code'] === 'ADMIN_BAD_LOGIN', '관리자: 틀린 비밀번호');
+check($adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'admin-pass-1234', 'otp' => '000000'])[1]['code'] === 'ADMIN_BAD_LOGIN' || $otp() === '000000', '관리자: 틀린 OTP');
+[$c, $lg] = $adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'admin-pass-1234', 'otp' => $otp()]);
+check($c === 200 && $adm('GET', '/v1/admin/me')[1]['user'] === 'admin', '관리자: 로그인·세션 쿠키');
+check(str_contains((string) file_get_contents($jar), '#HttpOnly_'), '관리자 쿠키 HttpOnly');
 $im = imagecreatetruecolor(40, 30); imagefill($im, 0, 0, imagecolorallocate($im, 120, 80, 230)); ob_start(); imagepng($im); $png = 'data:image/png;base64,' . base64_encode((string) ob_get_clean());
-check(req('POST', '/v1/my/stores', 51, ['name' => 'a', 'type' => '카페'])[1]['code'] === 'INVALID_TEXT', '매장 이름 검증');
-[$c, $st] = req('POST', '/v1/my/stores', 51, ['name' => '테스트 베이커리', 'type' => '베이커리', 'intro' => '동네 빵집']);
-check($c === 200 && $st['status'] === 'APPROVED', '매장 등록');
-[$c, $it] = req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => '소금빵', 'price' => 3500, 'image' => $png]);
+check($adm('POST', '/v1/admin/stores', ['name' => 'a', 'type' => '카페'])[1]['code'] === 'INVALID_TEXT', '매장 이름 검증');
+[$c, $st] = $adm('POST', '/v1/admin/stores', ['name' => '테스트 베이커리', 'type' => '베이커리', 'intro' => '동네 빵집']);
+check($c === 200 && $st['status'] === 'APPROVED', '관리자 매장 등록');
+[$c, $it] = $adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => '소금빵', 'price' => 3500, 'image' => $png]);
 check($c === 200 && preg_match('#^uploads/[\w-]+\.(webp|jpg)$#', (string) $it['img']) === 1 && is_file('/tmp/kg-uploads/' . basename($it['img'])), '상품 사진 재인코딩 저장');
-check(req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => 'x', 'price' => 3550])[1]['code'] === 'INVALID_PRICE', '가격 100원 단위');
-check(req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => 'x', 'price' => 3500, 'image' => 'data:image/svg+xml;base64,PHN2Zz4='])[1]['code'] === 'INVALID_IMAGE', 'SVG 거부');
-check(req('POST', "/v1/my/stores/{$st['id']}/items", 52, ['name' => 'x', 'price' => 3500])[0] === 404, '남의 매장에 상품 추가 404');
-$inCat = fn () => in_array($st['id'], array_column(req('GET', '/v1/stores', 0)[1]['stores'] ?? req('GET', '/v1/stores', 0)[1], 'id'), true);
+check($adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => 'x', 'price' => 3550])[1]['code'] === 'INVALID_PRICE', '가격 100원 단위');
+check($adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => 'x', 'price' => 3500, 'image' => 'data:image/svg+xml;base64,PHN2Zz4='])[1]['code'] === 'INVALID_IMAGE', 'SVG 거부');
+$inCat = fn () => in_array($st['id'], array_column(req('GET', '/v1/stores', 0)[1]['stores'] ?? [], 'id'), true);
 check(!$inCat(), '상품 4개 전에는 게임에 안 붙음');
-foreach (['바게트' => 4000, '크루아상' => 3800, '식빵' => 5200] as $n => $p) req('POST', "/v1/my/stores/{$st['id']}/items", 51, ['name' => $n, 'price' => $p]);
+foreach (['바게트' => 4000, '크루아상' => 3800, '식빵' => 5200] as $n => $p) $adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => $n, 'price' => $p]);
 check($inCat(), '상품 4개부터 게임 카탈로그에 붙음');
-[, $mine] = req('GET', '/v1/my/stores', 51);
-check(count($mine['stores']) === 1 && count($mine['stores'][0]['items']) === 4, '내 매장 목록');
-$del = req('POST', "/v1/my/stores/{$st['id']}/items/{$it['id']}/delete", 51); clearstatcache();
+$del = $adm('POST', "/v1/admin/stores/{$st['id']}/items/{$it['id']}/delete"); clearstatcache();
 check($del[1]['ok'] === true && !is_file('/tmp/kg-uploads/' . basename($it['img'])), '상품 삭제·사진 삭제');
-req('POST', '/v1/my/stores', 51, ['name' => '둘째 매장', 'type' => '카페']); req('POST', '/v1/my/stores', 51, ['name' => '셋째 매장', 'type' => '카페']);
-check(req('POST', '/v1/my/stores', 51, ['name' => '넷째 매장', 'type' => '카페'])[1]['code'] === 'STORE_LIMIT', '매장 3곳 제한');
+$adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => '단팥빵', 'price' => 2500]);
+$adm('POST', "/v1/admin/stores/{$st['id']}/status", ['status' => 'HIDDEN']);
+check(!$inCat(), '숨긴 매장은 게임에서 빠짐');
+$adm('POST', "/v1/admin/stores/{$st['id']}/status", ['status' => 'APPROVED']);
+check(count($adm('GET', '/v1/admin/stores')[1]['stores']) >= 1, '관리자 매장 목록');
+req('GET', '/v1/rewards/summary', 53);
+$b0 = (int) $sql('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [u(53)])->fetchColumn();
+check($adm('POST', '/v1/admin/points', ['userId' => u(53), 'amount' => 500, 'reason' => ''])[1]['code'] === 'BAD_REASON', '수동 지급: 사유 필수');
+[$c, $pt] = $adm('POST', '/v1/admin/points', ['userId' => u(53), 'amount' => 20000, 'reason' => '이벤트 보상']);
+check($c === 200 && $pt['credited'] === 20000 && $pt['balance'] === $b0 + 20000, '수동 지급은 하루 상한 제외');
+check($adm('POST', '/v1/admin/points', ['userId' => u(53), 'amount' => -1000000, 'reason' => '회수 시험'])[1]['code'] === 'INSUFFICIENT_POINTS', '잔액보다 큰 회수 거부');
+check(count($adm('GET', '/v1/admin/users?q=' . substr(u(53), 0, 8))[1]['users']) >= 1, '사용자 찾기');
+check($adm('POST', '/v1/admin/policy', ['values' => ['daily.total' => 5]])[1]['code'] === 'BAD_POLICY', '정책: 범위 밖 거부');
+check($adm('POST', '/v1/admin/policy', ['values' => ['payoutEnabled' => 1]])[1]['code'] === 'BAD_POLICY', '정책: 목록 밖 값 거부');
+check($adm('POST', '/v1/admin/policy', ['values' => ['daily.caps.quiz' => 1600, 'live.winPoints' => 1700]])[0] === 200
+    && $adm('GET', '/v1/admin/policy')[1]['values']['daily.caps.quiz'] === 1600 && req('GET', '/v1/live', 1)[1]['policy']['winPoints'] === 1700, '정책 저장·즉시 반영');
+$pdo->exec("DELETE FROM kg_app_config WHERE config_key = 'policy'");
+check($adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'href' => 'javascript:alert(1)', 'active' => true])[1]['code'] === 'BAD_AD', '광고 링크 검사');
+[$c, $ad] = $adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'body' => '내용', 'href' => '#/live', 'active' => true]);
+$pub = req('GET', '/v1/ads', 0)[1]['ads'];
+check($c === 200 && count($pub) === 1 && $pub[0]['title'] === '관리자 공지', '광고: 관리자 표가 기본값을 대신함');
+$adm('POST', "/v1/admin/ads/{$ad['id']}/delete");
+check(count(req('GET', '/v1/ads', 0)[1]['ads']) >= 3, '광고: 다 지우면 기본값');
+[$c, $im2] = $adm('POST', '/v1/admin/quiz/import', ['csv' => "capital,\"가상국의 수도는?\",가상시,나시,다시,라시\nflag,🏳️ 이 깃발은?,흰 깃발,빨간 깃발,파란 깃발,검은 깃발"]);
+check($c === 200 && $im2['added'] === 2, '퀴즈 CSV 등록');
+check(str_contains($adm('POST', '/v1/admin/quiz/import', ['csv' => "nope,문제입니다,a,b,c,d"])[1]['message'] ?? '', '1번째 줄'), '퀴즈 CSV 줄 번호 오류');
+$qid = (int) $sql("SELECT id FROM kg_quiz_questions WHERE question = '가상국의 수도는?'")->fetchColumn();
+$adm('POST', "/v1/admin/quiz/$qid/toggle");
+check((int) $sql('SELECT active FROM kg_quiz_questions WHERE id = ?', [$qid])->fetchColumn() === 0, '퀴즈 숨기기');
+check(count($adm('GET', '/v1/admin/audit')[1]['rows']) >= 10 && $adm('GET', '/v1/admin/dashboard')[0] === 200, '관리자 기록·대시보드');
+$adm('POST', '/v1/admin/logout');
+check($adm('GET', '/v1/admin/me')[0] === 401, '관리자 로그아웃');
+for ($i = 0; $i < 5; $i++) $adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'x', 'otp' => '123456']);
+check($adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'admin-pass-1234', 'otp' => $otp()])[1]['code'] === 'ADMIN_LOCKED', '관리자: 5번 틀리면 잠김');
 
 // ── 까까바 앱 회원 연결 ──
 $claim = function (array $body, ?string $secret = null, ?int $ts = null) use ($base) {

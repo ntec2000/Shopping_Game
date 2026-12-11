@@ -64,6 +64,13 @@ $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인�
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
+// 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
+$app->admin->user = (string) $conf('KG_ADMIN_USER', '');
+$app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
+$app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
+$app->admin->secret = (string) $conf('KG_SECRET', '');
+$app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
+$app->admin->secureCookie = $env !== 'dev';
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)
 } catch (Throwable $e) {
     error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());

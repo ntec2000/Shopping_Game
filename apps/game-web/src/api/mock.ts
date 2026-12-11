@@ -15,7 +15,7 @@ import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
-import type { Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, MyStores, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+import type { Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
 const toItems = (stores: StoreCatalog['stores']) => new Map<string, CardItem>(stores.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, emoji: i.emoji, storeName: s.name, hue: s.hue }] as const)));
@@ -664,48 +664,6 @@ export class MockApi implements Api {
     return { hits: valid.length, submitted: hits.length, totalWon: valid.reduce((a, t) => a + items.get(t.itemId)!.price, 0), points, reward, limitReached };
   }
 
-  // ── 매장 직접 등록 (mock: 이 기기에만 저장, 사진은 줄인 data URL) ──
-  private mineList() { return (this.s.myStores ??= []); }
-  async myStores(): Promise<MyStores> {
-    await delay();
-    return { stores: structuredClone(this.mineList()), minItemsForGames: C.stores.minItemsForGames, maxItems: C.stores.maxItems };
-  }
-  async createStore(input: { name: string; type: string; intro?: string }) {
-    await delay();
-    const name = text(input.name, 2, 40, '매장 이름은 2~40자로 적어 주세요'), type = text(input.type, 1, 20, '업종을 적어 주세요');
-    const intro = input.intro ? text(input.intro, 1, 200, '소개는 200자까지예요') : null;
-    const list = this.mineList();
-    if (list.length >= C.stores.maxPerUser) fail(409, 'STORE_LIMIT', `매장은 ${C.stores.maxPerUser}곳까지 등록할 수 있어요`);
-    const st: MyStore = { id: 'u' + rid().replace(/-/g, '').slice(0, 12), name, type, intro, hue: Math.floor(Math.random() * 360), status: 'APPROVED', items: [] };
-    list.push(st); this.save();
-    return { id: st.id, status: st.status };
-  }
-  async addStoreItem(storeId: string, input: { name: string; price: number; image?: string | null }) {
-    await delay();
-    const name = text(input.name, 1, 40, '상품 이름은 1~40자로 적어 주세요');
-    const p = input.price;
-    if (!Number.isInteger(p) || p < 100 || p > 100_000_000 || p % 100 !== 0) fail(422, 'INVALID_PRICE', '가격은 100원 단위로 100원~1억원 사이예요');
-    if (input.image && !/^data:image\/(jpeg|png|webp);base64,/.test(input.image)) fail(422, 'INVALID_IMAGE', '사진은 JPG·PNG·WEBP만 올릴 수 있어요');
-    const st = this.mineList().find((x) => x.id === storeId) ?? fail(404, 'NOT_FOUND', '매장을 찾을 수 없어요');
-    if (st.items.length >= C.stores.maxItems) fail(409, 'ITEM_LIMIT', `상품은 ${C.stores.maxItems}개까지예요`);
-    const item = { id: `${storeId}-${rid().slice(0, 6)}`, name, price: p, img: input.image || null };
-    st.items.push(item);
-    try { this.save(); } catch { st.items.pop(); fail(507, 'STORAGE_FULL', '이 기기 저장 공간이 부족해요. 사진 없이 올려 보세요'); }
-    return { id: item.id, img: item.img };
-  }
-  async removeStoreItem(storeId: string, itemId: string) {
-    await delay();
-    const st = this.mineList().find((x) => x.id === storeId) ?? fail(404, 'NOT_FOUND', '매장을 찾을 수 없어요');
-    const i = st.items.findIndex((x) => x.id === itemId);
-    if (i < 0) fail(404, 'NOT_FOUND', '상품을 찾을 수 없어요');
-    st.items.splice(i, 1); this.save();
-    return { ok: true as const };
-  }
 }
 
 const EASY_NAMES: Record<QuizKind, string> = { quiz: '가격 맞히기 퀴즈', hilo: '더 비싼 상품 고르기', cheapest: '최저가 찾기', whichstore: '어느 매장 상품?', budget: '예산 안에 장보기', flash: '순간 기억' };
-function text(v: unknown, min: number, max: number, msg: string): string {
-  const t = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';
-  if (t.length < min || t.length > max) fail(422, 'INVALID_TEXT', msg);
-  return t;
-}

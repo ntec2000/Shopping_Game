@@ -11,7 +11,6 @@ import { playHubPage, storePage, storesPage } from './pages/play.ts';
 import { memoryPage } from './pages/memory.ts';
 import { shootPage } from './pages/shoot.ts';
 import { quizPage } from './pages/quiz.ts';
-import { myStoresPage } from './pages/my-stores.ts';
 import { mePage } from './pages/me.ts';
 import { livePage } from './pages/live.ts';
 import { funPage } from './pages/fun.ts';
@@ -37,7 +36,6 @@ function resolve(hash: string): [string, Page] {
   switch (route) {
     case '#/play': return [route, playHubPage()];
     case '#/stores': return [route, storesPage()];
-    case '#/my-stores': return [route, myStoresPage()];
     case '#/memory': return [route, memoryPage(store)];
     case '#/shoot': return [route, shootPage(store)];
     case '#/quiz': return [route, quizPage()];

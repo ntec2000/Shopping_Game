@@ -179,10 +179,6 @@ export interface Api {
   shootStart(storeId: string): Promise<ShootGame>;
   shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult>;
 
-  myStores(): Promise<MyStores>;
-  createStore(input: { name: string; type: string; intro?: string }): Promise<{ id: string; status: MyStore['status'] }>;
-  addStoreItem(storeId: string, input: { name: string; price: number; image?: string | null }): Promise<{ id: string; img: string | null }>;
-  removeStoreItem(storeId: string, itemId: string): Promise<{ ok: true }>;
 }
 
 export class ApiFailure extends Error implements ApiError {

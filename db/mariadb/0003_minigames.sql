@@ -1,4 +1,5 @@
 -- 미니게임(카드 뒤집기·상품 격파 슈팅) 세션. 판정에 필요한 배치·출현표는 서버에만 있고, 결과는 서버가 계산한다.
+SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS kg_minigame_sessions (
   id           CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
   user_id      CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

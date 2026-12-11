@@ -7,6 +7,7 @@ use Kkb\Auth\Auth;
 use Kkb\Coupons\CouponClient;
 use Kkb\Http\ApiError;
 use Kkb\Http\Request;
+use Kkb\Services\Admin;
 use Kkb\Services\Ads;
 use Kkb\Services\Game;
 use Kkb\Services\Fun;
@@ -34,6 +35,7 @@ final class App
     public Live $live;
     public Fun $fun;
     public QuizBank $quizBank;
+    public Admin $admin;
 
     public function __construct(
         private readonly Db $db,
@@ -59,6 +61,7 @@ final class App
         $this->fun = new Fun($db, $cfg, $ledger);
         $this->quizBank = new QuizBank($db, $cfg, $ledger);
         $this->quizBank->metaPath = "$data/quiz.json";
+        $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz.json");
     }
 
     public function game(): Game { return $this->game; }
@@ -69,6 +72,7 @@ final class App
         try {
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
+            if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list()]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             $uid = $this->auth->userId($req);
@@ -128,10 +132,6 @@ final class App
             ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],
             ['GET', '#^/v1/stores$#', fn () => $this->mini->stores()],
-            ['GET', '#^/v1/my/stores$#', fn ($u) => $this->stores->mine($u)],
-            ['POST', '#^/v1/my/stores$#', fn ($u) => $this->stores->create($u, $body()['name'] ?? null, $body()['type'] ?? null, $body()['intro'] ?? null)],
-            ['POST', "#^/v1/my/stores/$id/items$#", fn ($u, $k, $a) => $this->stores->addItem($u, $a, $body()['name'] ?? null, $body()['price'] ?? null, $body()['image'] ?? null)],
-            ['POST', "#^/v1/my/stores/$id/items/([A-Za-z0-9-]{1,40})/delete$#", fn ($u, $k, $a, $b) => $this->stores->removeItem($u, $a, $b)],
             ['GET', '#^/v1/minigames/status$#', fn ($u) => $this->mini->status($u)],
             ['POST', '#^/v1/minigames/memory$#', fn ($u) => $this->mini->memoryStart($u, $body()['storeId'] ?? null, $body()['pairs'] ?? null)],
             ['POST', "#^/v1/minigames/memory/$id/flip$#", fn ($u, $k, $a) => $this->mini->memoryFlip($u, $a, $body()['index'] ?? null)],

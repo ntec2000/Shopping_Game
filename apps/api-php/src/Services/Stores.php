@@ -28,16 +28,17 @@ final class Stores
         return ['stores' => $stores, 'minItemsForGames' => (int) $this->cfg->get('stores.minItemsForGames'), 'maxItems' => (int) $this->cfg->get('stores.maxItems')];
     }
 
-    public function create(string $userId, mixed $name, mixed $type, mixed $intro): array
+    /** $admin: 관리자 등록 (개수 제한 없음, 바로 노출) */
+    public function create(string $userId, mixed $name, mixed $type, mixed $intro, bool $admin = false): array
     {
         $name = self::text($name, 2, 40, '매장 이름은 2~40자로 적어 주세요');
         $type = self::text($type, 1, 20, '업종을 적어 주세요');
         $intro = $intro === null || $intro === '' ? null : self::text($intro, 1, 200, '소개는 200자까지예요');
-        return $this->db->tx(function () use ($userId, $name, $type, $intro) {
+        return $this->db->tx(function () use ($userId, $name, $type, $intro, $admin) {
             $n = (int) $this->db->one('SELECT COUNT(*) AS n FROM kg_stores WHERE owner_id = ? FOR UPDATE', [$userId])['n'];
-            if ($n >= (int) $this->cfg->get('stores.maxPerUser')) throw ApiError::conflict('STORE_LIMIT', '매장은 ' . $this->cfg->get('stores.maxPerUser') . '곳까지 등록할 수 있어요');
+            if (!$admin && $n >= (int) $this->cfg->get('stores.maxPerUser')) throw ApiError::conflict('STORE_LIMIT', '매장은 ' . $this->cfg->get('stores.maxPerUser') . '곳까지 등록할 수 있어요');
             $id = 'u' . bin2hex(random_bytes(6));
-            $status = $this->cfg->get('stores.autoApprove') ? 'APPROVED' : 'PENDING';
+            $status = $admin || $this->cfg->get('stores.autoApprove') ? 'APPROVED' : 'PENDING';
             $this->db->run('INSERT INTO kg_stores (id, owner_id, name, type, intro, hue, status) VALUES (?, ?, ?, ?, ?, ?, ?)', [$id, $userId, $name, $type, $intro, random_int(0, 359), $status]);
             return ['id' => $id, 'status' => $status];
         });

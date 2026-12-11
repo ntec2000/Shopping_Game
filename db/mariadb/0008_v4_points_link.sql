@@ -1,4 +1,5 @@
 -- v4: 하루 10,000P 상한(카운터 표 재사용), 할인권 보관함, 까까바 앱 연결 코드
+SET NAMES utf8mb4;
 ALTER TABLE kg_coupon_exchange_orders
   MODIFY status ENUM('PENDING','SETTLED','RELEASED','UNKNOWN','HELD','ISSUED') NOT NULL DEFAULT 'PENDING',
   ADD COLUMN IF NOT EXISTS coupon_code VARCHAR(20) NULL,

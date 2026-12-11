@@ -1,4 +1,5 @@
 -- 경매 상품 확장 (고가 상품 포함 20개, 예시). 하루 6개를 날짜별로 무작위 진열한다 (서버 Game::auctions).
+SET NAMES utf8mb4;
 -- 상세 설명·그림은 kg-api/data/auctions.json. 상품명에 실제 브랜드를 쓰지 않는다.
 INSERT INTO kg_auction_items (id, name, category, start_price, purchase_rate_permille, status) VALUES
  ('a-earbuds', '노이즈캔슬링 무선 이어폰', '디지털', 189000, 100, 'OPEN'),
