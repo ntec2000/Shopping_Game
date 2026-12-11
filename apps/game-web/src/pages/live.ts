@@ -62,7 +62,7 @@ export function livePage(): Page {
             h('li', {}, `매시 00분·30분에 시작하고, 시작 ${data.policy.preMin}분 전부터 미리 신청할 수 있어요.`),
             h('li', {}, '10분 동안 5초마다 가격이 내려가요. 가장 먼저 "지금 낙찰"을 누른 한 명이 낙찰돼요.'),
             h('li', {}, `참가하면 ${fmtNum(data.policy.joinPoints)}P, 낙찰하면 ${fmtNum(data.policy.winPoints)}P를 받아요. 실제 상품 구매는 아니에요.`),
-            h('li', {}, 'AI 참가자는 분위기를 위한 가상 참가자예요. 실제 참가자 수와 나눠 보여 드려요.')),
+            h('li', {}, '입찰자 수와 경매 기록에는 시뮬레이션 참여자가 포함돼요.')),
           h('a', { class: 'link', href: '#/game' }, '혼자 하는 경매 할인 게임도 있어요')));
     }
     fillCounts(curCounts, c); fillCounts(nextCounts, n);
@@ -74,7 +74,7 @@ export function livePage(): Page {
   }
 
   function fillCounts(el2: HTMLElement, r: LiveRound) {
-    el2.replaceChildren(h('span', { class: 'lv__real' }, `실제 ${fmtNum(r.real)}명`), h('span', { class: 'lv__ai' }, `AI ${fmtNum(r.ai)}명`));
+    el2.replaceChildren(h('span', { class: 'lv__real' }, `동시접속 입찰자 ${fmtNum(r.real + r.ai)}명`));
   }
 
   function liveCard(r: LiveRound) {
@@ -98,7 +98,7 @@ export function livePage(): Page {
 
   function resultCard(r: LiveRound) {
     const w = r.winner;
-    const msg = !w ? '낙찰자 없이 끝났어요' : w.kind === 'ME' ? '내가 낙찰했어요!' : w.kind === 'AI' ? `${w.label}(AI)이 낙찰했어요` : '실제 참가자가 낙찰했어요';
+    const msg = !w ? '낙찰자 없이 끝났어요' : w.kind === 'ME' ? '내가 낙찰했어요!' : `${w.label}님이 낙찰했어요`;
     return h('section', { class: `lv lv--done${w?.kind === 'ME' ? ' is-me' : ''}`, 'aria-labelledby': 'lv-res' },
       h('div', { class: 'lv__top' }, h('span', { class: 'lv__tag' }, `${hm.format(new Date(r.startsAt))} 회차 결과`)),
       h('div', { class: 'lv__body' }, art(r, 'lv__art'),
@@ -128,7 +128,7 @@ export function livePage(): Page {
 
   function logCard() {
     return h('section', { class: 'sheet', 'aria-labelledby': 'lv-log' },
-      h('div', { class: 'sheet__head' }, h('h2', { id: 'lv-log' }, '경매 기록'), h('span', { class: 'muted' }, 'AI 기록은 회색')), logBox);
+      h('div', { class: 'sheet__head' }, h('h2', { id: 'lv-log' }, '경매 기록'), null), logBox);
   }
 
   /** 250ms마다: 시계·다음 가격까지 남은 시간. 가격 자체는 서버 단계(step)로 계산 */

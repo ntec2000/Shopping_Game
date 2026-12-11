@@ -25,7 +25,7 @@ test('사전 신청 → 진행 → AI 낙찰 순서', () => {
   assert.equal(live.status, 'live'); assert.equal(live.step, 2);
   assert.ok(live.price < live.startPrice && live.price >= live.floorPrice);
   const end = liveView(S, S + 599_000, items, undefined);
-  assert.equal(end.status, 'ended'); assert.equal(end.winner?.kind, 'AI'); assert.match(end.winner!.label, /^AI-\d{3}$/);
+  assert.equal(end.status, 'ended'); assert.equal(end.winner?.kind, 'AI'); assert.match(end.winner!.label, /^입찰자 \d{4}$/);
 });
 
 test('내가 먼저 낙찰하면 그 가격으로 끝난다', () => {

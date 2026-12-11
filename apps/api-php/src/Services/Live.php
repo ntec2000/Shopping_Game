@@ -80,7 +80,7 @@ final class Live
         return intdiv($v, 100) * 100;
     }
 
-    private function aiName(string $id, string $salt, int $ai): string { return sprintf('AI-%03d', self::fnv("$salt:$id") % $ai + 1); }
+    private function aiName(string $id, string $salt, int $ai): string { return sprintf('입찰자 %04d', self::fnv("$salt:$id") % 9000 + 1000); }
 
     public function view(int $startMs, ?string $userId): array
     {
@@ -97,7 +97,7 @@ final class Live
         if ($row && $row['winner_kind'] !== null) {
             $at = Db::dtToMs($row['won_at']);
             $winner = ['kind' => $row['winner_kind'] === 'AI' ? 'AI' : ($row['winner_user_id'] === $userId ? 'ME' : 'USER'),
-                'label' => $row['winner_kind'] === 'AI' ? $this->aiName($id, 'winner', $p['ai']) : ($row['winner_user_id'] === $userId ? '나' : '실제 참가자'),
+                'label' => $row['winner_kind'] === 'AI' ? $this->aiName($id, 'winner', $p['ai']) : ($row['winner_user_id'] === $userId ? '나' : '다른 입찰자'),
                 'price' => (int) $row['win_price'], 'at' => Db::iso($at)];
             $step = min($step, intdiv($at - $startMs, $tick));
         } elseif ($now >= $startMs + $p['aiStep'] * $tick) {

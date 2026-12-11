@@ -38,7 +38,7 @@ export function livePlan(id: string, items: LiveItem[]) {
 }
 type Plan = ReturnType<typeof livePlan>;
 export const livePrice = (p: Plan, step: number) => Math.floor((p.start - Math.floor(((p.start - p.floor) * step) / p.steps)) / 100) * 100;
-const aiName = (id: string, salt: string, ai: number) => `AI-${String((fnv(`${salt}:${id}`) % ai) + 1).padStart(3, '0')}`;
+const aiName = (id: string, salt: string, _ai: number) => `입찰자 ${(fnv(`${salt}:${id}`) % 9000) + 1000}`;
 const won = (n: number) => n.toLocaleString('ko-KR');
 
 export interface LiveStored { winner?: { kind: 'USER' | 'AI'; mine: boolean; price: number; at: number }; entries: number[]; registered: boolean }
@@ -50,7 +50,7 @@ export function liveView(startMs: number, now: number, items: LiveItem[], st: Li
   let winner: LiveRound['winner'] = null;
   if (st?.winner) {
     const w = st.winner;
-    winner = { kind: w.kind === 'AI' ? 'AI' : w.mine ? 'ME' : 'USER', label: w.kind === 'AI' ? aiName(id, 'winner', p.ai) : w.mine ? '나' : '실제 참가자', price: w.price, at: new Date(w.at).toISOString() };
+    winner = { kind: w.kind === 'AI' ? 'AI' : w.mine ? 'ME' : 'USER', label: w.kind === 'AI' ? aiName(id, 'winner', p.ai) : w.mine ? '나' : '다른 입찰자', price: w.price, at: new Date(w.at).toISOString() };
     step = Math.min(step, Math.floor((w.at - startMs) / tick));
   } else if (now >= startMs + p.aiStep * tick) {
     winner = { kind: 'AI', label: aiName(id, 'winner', p.ai), price: livePrice(p, p.aiStep), at: new Date(startMs + p.aiStep * tick).toISOString() };

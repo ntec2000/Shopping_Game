@@ -63,7 +63,7 @@ export function homePage(): Page {
         h('div', {},
           h('p', { class: 'feature__kicker' }, live ? '실시간 경매 진행 중' : '다음 실시간 경매'),
           h('p', { class: 'feature__name' }, r.item.name),
-          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, ` 실제 ${fmtNum(r.real)}명 · AI ${fmtNum(r.ai)}명`))),
+          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, ` 동시접속 입찰자 ${fmtNum(r.real + r.ai)}명`))),
         art,
         h('a', { class: 'btn btn--block row__wide', href: '#/live', role: 'button' }, live ? '경매 보러 가기' : r.registered ? '신청 완료 · 경매 보기' : '미리 신청하기'));
     }).catch(() => wrap.replaceChildren());

@@ -430,7 +430,7 @@ check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['code'] === 'LIVE_NOT_O
 $GLOBALS['testNow'] = $S - 10 * 60_000;
 [$c, $rg] = req('POST', "/v1/live/{$lid($S)}/register", 70);
 check($c === 200 && $rg['credited'] === 100 && $rg['round']['status'] === 'open' && $rg['round']['registered'] && $rg['round']['real'] === 1, '경매: 사전 신청 +100P');
-check($rg['round']['ai'] >= 1 && $rg['round']['ai'] <= 1000 && (bool) array_filter($rg['round']['log'], fn ($e) => $e['kind'] === 'ai' && str_starts_with($e['text'], 'AI-')), '경매: AI 참가자는 따로 표시');
+check($rg['round']['ai'] >= 1 && $rg['round']['ai'] <= 1000 && (bool) array_filter($rg['round']['log'], fn ($e) => $e['kind'] === 'ai' && str_starts_with($e['text'], '입찰자 ')), '경매: 시뮬레이션 참여자 기록');
 check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['credited'] === 0, '경매: 참가 포인트는 회차당 1번');
 $GLOBALS['testNow'] = $S + 15_001;
 [$c, $lv] = req('GET', '/v1/live', 71);
@@ -442,7 +442,7 @@ check(req('GET', '/v1/live', 70)[1]['current']['winner']['kind'] === 'USER', '�
 $S2 = $S + 1800000; $GLOBALS['testNow'] = $S2 + 599_000;
 [$c, $b2] = req('POST', "/v1/live/{$lid($S2)}/buy", 72);
 $w = req('GET', '/v1/live', 72)[1]['current']['winner'];
-check($c === 409 && $b2['code'] === 'LIVE_TAKEN' && $w['kind'] === 'AI' && str_starts_with($w['label'], 'AI-'), '경매: 늦으면 AI 낙찰 (AI로 표시)');
+check($c === 409 && $b2['code'] === 'LIVE_TAKEN' && $w['kind'] === 'AI' && str_starts_with($w['label'], '입찰자 '), '경매: 늦으면 AI 낙찰 (AI로 표시)');
 check(req('POST', '/v1/live/202001010000/register', 72)[0] === 404, '경매: 지난 회차 404');
 unset($GLOBALS['testNow']);
 
