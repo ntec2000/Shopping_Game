@@ -12,6 +12,8 @@ return [
     'KG_ADMIN_PASS_HASH'=> '', // 관리자 비밀번호 해시 (password_hash 결과, 비밀번호 원문은 넣지 않음)
     'KG_ADMIN_TOTP'     => '', // OTP 비밀 (Base32, 휴대폰 인증 앱에 등록)
     'KG_ADMIN_IPS'      => '', // 선택: 관리자 접속 허용 IP, 쉼표로 구분 (비우면 제한 없음)
+    'KG_AD_BANK'        => '', // 선택: 매장 광고 포인트 입금 계좌 안내 문구 (예: '○○은행 123-456-789 패스파인더랩스'). 비우면 "준비 중"
+    'KG_AD_CONTACT'     => '', // 선택: 매장 광고 문의 연락처 (전화·이메일)
     'KG_ALLOWED_ORIGIN' => 'https://kkakkaba.com', // 여러 개면 쉼표로. www.kkakkaba.com 은 자동 허용
     'KG_COUPONS'        => 'kg',                  // 게임 할인권 자체 원장 (결정 D-3)
     'KG_BASE_PATH'      => '/api',
