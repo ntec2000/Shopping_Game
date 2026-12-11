@@ -21,5 +21,6 @@ cp db/mariadb/0002_seed_dev.sql "$OUT/sql/staging-only/"
 cp deploy/CHECKLIST.md deploy/CHECKLIST-v5.md deploy/FIX-500.md deploy/kg-check.php deploy/kg-videos.php deploy/kg-admin-setup.php "$OUT/"
 # 비밀값이 섞이지 않았는지 확인
 if grep -rIl --exclude=config.example.php -E "KG_DB_PASS'? *=>? *'[^']+'|password *= *['\"][^'\"]+" "$OUT" ; then echo "비밀값 의심 파일이 있습니다" >&2; exit 1; fi
+rm -f "out/kkakkaba-reward-$STAMP.zip"
 (cd "$OUT" && zip -qr "../kkakkaba-reward-$STAMP.zip" .)
 echo "out/kkakkaba-reward-$STAMP.zip"

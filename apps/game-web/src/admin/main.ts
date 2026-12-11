@@ -3,6 +3,7 @@
  * 서버 /v1/admin/* 만 쓴다. 로그인은 아이디·비밀번호·OTP, 세션은 HttpOnly 쿠키(2시간).
  * mock 없음: 서버가 꺼져 있거나 관리자 설정이 없으면 그 내용을 그대로 보여 준다.
  */
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { h } from '../ui/dom.ts';
 import { shrink } from '../ui/image.ts';
 import './admin.css';
