@@ -6,13 +6,14 @@ v4 위에 덮어쓰는 업데이트입니다. **아직 서버에 올리지 않�
 - [ ] DB 백업 (phpMyAdmin → path2027 → 내보내기). 특히 `kg_quiz_questions` (0013이 자동 문제를 새로 넣음)
 
 ## 1. DB (phpMyAdmin → path2027 → SQL 탭 또는 가져오기)
-- [ ] `sql/0013_quiz_bank_v5.sql` — 퀴즈 10,003문제·41분야, 국기·한자 그림 칸 추가 (약 1MB라 **가져오기(Import)** 탭이 편합니다). 관리자가 추가한 문제(1000000번부터)는 그대로 둡니다
+- [ ] `sql/0013_quiz_bank_v5.sql` — 퀴즈 표 준비(그림 칸 추가, 예전 자동 문제 지우기). 관리자가 추가한 문제(1000000번부터)는 그대로 둡니다
+- [ ] 이어서 `sql/0013_quiz_part01.sql` → `part02` → … 마지막 파트까지 번호 순서대로 **가져오기(Import)** 탭에서 실행 (파일마다 약 1.5MB, 모두 합쳐 약 7만 5천 문제·49분야)
 - [ ] `sql/0014_store_promo.sql` — 매장 홍보 정보 칸
 - [ ] `sql/0015_ad_points.sql` — 매장 광고 포인트(주문·원장), 홍보 기간 칸
 - [ ] 세 파일 모두 `kg_` 표만 만들거나 고칩니다
 
 ## 2. 파일 올리기 (덮어쓰기)
-- [ ] `www/reward/` → `/www/reward/` 전체 덮어쓰기 (새 글꼴 `fonts/`, 국기 `flags/`, 대표 이미지 `og-image.jpg`, 아이콘, `manifest.webmanifest`, `.htaccess` 포함). `uploads/`는 그대로 둡니다
+- [ ] `www/reward/` → `/www/reward/` 전체 덮어쓰기 (국기 `flags/`, 인물 사진 `people/`(출처 `people/credits.json`), 대표 이미지 `og-image.jpg`, 아이콘, `manifest.webmanifest`, `.htaccess` 포함). `uploads/`는 그대로 둡니다
 - [ ] `kg-api/src/`, `kg-api/data/` → `/kg-api/` 덮어쓰기 (`config.php`는 올리지 않음)
 - [ ] `www/api/index.php` → `/www/api/index.php` 덮어쓰기
 - [ ] (선택) `/kg-api/config.php`에 두 줄 추가: `'KG_AD_BANK' => '○○은행 계좌번호 예금주',` `'KG_AD_CONTACT' => '연락처',` — 비워 두면 안내 화면에 "준비 중"으로 나옵니다
