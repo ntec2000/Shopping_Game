@@ -33,6 +33,14 @@ export function playHubPage(): Page {
       const [cat, st] = await Promise.all([loadStores(), api.miniStatus()]);
       const left = (n: { rewardedToday: number; dailyLimit: number }) => `오늘 보상 ${Math.max(0, n.dailyLimit - n.rewardedToday)}번 남음`;
       set(el,
+        h('section', { class: 'sheet', 'aria-labelledby': 'fun' },
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'fun' }, '오늘의 즐길거리'), h('span', { class: 'muted' }, '하루 한 번 무료')),
+          h('div', { class: 'funrow' },
+            h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎡'), h('b', {}, '룰렛'), h('small', {}, '최대 1,000P')),
+            h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, '선물 상자'), h('small', {}, '10~1,000P')),
+            h('a', { class: 'funrow__tile', href: '#/fortune' }, h('span', { 'aria-hidden': 'true' }, '🔮'), h('b', {}, '오늘의 운세'), h('small', {}, '음식 추천 +100P')))),
+        h('a', { class: 'tv-banner', href: '#/trivia' }, h('span', { 'aria-hidden': 'true' }, '🧠'),
+          h('span', {}, h('b', {}, '상식 퀴즈 30분야'), h('small', {}, '역사·여행·수도·국기·신조어… 맞힐 때마다 20P'))),
         h('section', { class: 'games', 'aria-label': '게임' },
           ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
             h('span', { class: 'game__badge num' }, g.badge),

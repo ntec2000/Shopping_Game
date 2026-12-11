@@ -27,6 +27,8 @@ export const DEV_POLICY = {
     shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 400], [20, 300], [10, 200]] as [number, number][] },
   },
   game2: { dailyAuctions: 6 },
+  fun: { roulette: [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]], gift: [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], fortune: 100 },
+  quizBank: { questions: 10, pointsPerCorrect: 20, dailyRuns: 10 },
   live: { periodMin: 30, preMin: 20, durationSec: 600, tickSec: 5, floorPermille: 300, joinPoints: 100, winPoints: 1500, aiMin: 10, aiMax: 1000, aiWinFromPermille: 330, aiWinToPermille: 920 },
   stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },
   exchange: [

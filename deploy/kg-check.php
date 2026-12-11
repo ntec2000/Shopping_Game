@@ -95,6 +95,8 @@ if ($pdo) {
         if (in_array('kg_auction_items', $tables, true)) $add((int) $pdo->query('SELECT COUNT(*) FROM kg_auction_items')->fetchColumn() >= 20, '0006 적용(경매 상품 20개)', '', 'sql/0006_auctions_v2.sql을 실행하세요');
         $add(in_array('kg_link_codes', $tables, true), '0008 적용(포인트 상한·연결 코드)', '', 'sql/0008_v4_points_link.sql을 실행하세요');
         $add(in_array('kg_live_rounds', $tables, true), '0009 적용(실시간 경매)', '', 'sql/0009_live_auction.sql을 실행하세요');
+        $add(in_array('kg_quiz_questions', $tables, true) && (int) $pdo->query('SELECT COUNT(*) FROM kg_quiz_questions')->fetchColumn() >= 700, '0010 적용(상식 퀴즈 문제)', '', 'sql/0010_quiz_bank.sql을 실행하세요');
+        $add(in_array('kg_fun_daily', $tables, true), '0011 적용(룰렛·선물·운세)', '', 'sql/0011_fun.sql을 실행하세요');
         $add(in_array('kg_stores', $tables, true) && in_array('kg_store_items', $tables, true), '0007 적용(매장 등록)', '', 'sql/0007_stores.sql을 실행하세요');
         if (in_array('kg_minigame_sessions', $tables, true)) $add(preg_match('/quiz|varchar/', (string) ($pdo->query("SHOW COLUMNS FROM kg_minigame_sessions LIKE 'kind'")->fetch(PDO::FETCH_ASSOC)['Type'] ?? '')) === 1, '0005 적용(퀴즈)', '', 'sql/0005_quiz.sql을 실행하세요');
     } catch (Throwable $e) { $add(false, 'DB 확인 중 오류', $hide(get_class($e) . ': ' . $e->getMessage())); }

@@ -15,7 +15,7 @@ import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
-import type { Ad, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, MyStores, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+import type { Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, MyStores, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
 const toItems = (stores: StoreCatalog['stores']) => new Map<string, CardItem>(stores.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, emoji: i.emoji, storeName: s.name, hue: s.hue }] as const)));
@@ -42,6 +42,8 @@ interface State {
   mini?: { day: string; memory: number; shoot: number; quiz?: number } & Partial<Record<EasyKind, number>>;
   myStores?: MyStore[];
   live?: Record<string, LiveStored>;
+  fun?: { day: string; done: Partial<Record<FunKind, { prize: number; slot: number | null; credited: number }>> };
+  trivia?: { day: string; runs: number; stats: Record<string, { answered: number; correct: number; best: number }>; cur: { id: string; cat: string; ans: number[]; picks: (number | null)[]; earned: number } | null };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
   orders: ExchangeOrder[];
@@ -265,6 +267,72 @@ export class MockApi implements Api {
     const credited = this.credit(C.live.winPoints, '실시간 경매 낙찰', `live:win:${id}`);
     this.save();
     return { credited, round: this.liveView(start), points: this.s.points };
+  }
+
+  // ───────── 즐길거리·상식 퀴즈 (mock) ─────────
+  private funToday() { const d = kstDay(this.now()); if (this.s.fun?.day !== d) this.s.fun = { day: d, done: {} }; return this.s.fun; }
+  async fun() {
+    await delay();
+    const f = this.funToday(), one = (k: FunKind) => ({ done: !!f.done[k], prize: f.done[k]?.prize ?? null, credited: f.done[k]?.credited ?? 0 });
+    return { roulette: { ...one('roulette'), segments: C.fun.roulette.map((x) => x[0]!), slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune } };
+  }
+  async funPlay(kind: FunKind) {
+    await delay();
+    const f = this.funToday();
+    if (f.done[kind]) fail(409, 'ALREADY_CLAIMED', '오늘은 이미 했어요. 내일 다시 할 수 있어요');
+    let prize: number = C.fun.fortune, slot: number | null = null;
+    if (kind !== 'fortune') {
+      const t = C.fun[kind], sum = t.reduce((a, x) => a + x[1]!, 0);
+      let x = 1 + Math.floor(Math.random() * sum);
+      for (let i = 0; i < t.length; i++) { x -= t[i]![1]!; if (x <= 0) { prize = t[i]![0]!; slot = i; break; } }
+    }
+    const names = { roulette: '오늘의 룰렛', gift: '깜짝 선물 상자', fortune: '오늘의 운세 확인' };
+    const credited = this.credit(prize, names[kind], `${kind}:${f.day}`);
+    f.done[kind] = { prize, slot, credited }; this.save();
+    return { prize, slot, credited, points: this.s.points, limited: credited < prize };
+  }
+  private bank: Promise<{ categories: { id: string; name: string; icon: string }[]; questions: string[][] }> | null = null;
+  private loadBank() { return (this.bank ??= import('../../../../data/quiz.json').then((m) => m.default as never)); }
+  private triv() { const d = kstDay(this.now()); const t = (this.s.trivia ??= { day: d, runs: 0, stats: {}, cur: null }); if (t.day !== d) { t.day = d; t.runs = 0; } return t; }
+  async triviaBank() {
+    await delay();
+    const b = await this.loadBank(), t = this.triv(), Q = C.quizBank;
+    return { categories: b.categories.map((c) => ({ ...c, count: b.questions.filter((q) => q[0] === c.id).length, my: t.stats[c.id] ?? { answered: 0, correct: 0, best: 0 } })),
+      questionsPerRun: Q.questions, pointsPerCorrect: Q.pointsPerCorrect, todayRuns: t.runs, dailyRuns: Q.dailyRuns };
+  }
+  async triviaStart(category: string): Promise<TriviaRun> {
+    await delay();
+    const b = await this.loadBank(), cat = b.categories.find((c) => c.id === category);
+    if (!cat) fail(422, 'BAD_CATEGORY', '없는 분야예요');
+    const pool = b.questions.filter((q) => q[0] === category).sort(() => Math.random() - 0.5).slice(0, C.quizBank.questions);
+    const t = this.triv(); t.runs++;
+    const ans: number[] = [];
+    const questions = pool.map((q, n) => {
+      const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+      ans.push(order.indexOf(0));
+      return { n, q: q[1]!, choices: order.map((k) => q[2 + k]!) };
+    });
+    t.cur = { id: rid(), cat: category, ans, picks: ans.map(() => null), earned: 0 }; this.save();
+    return { id: t.cur.id, category: cat!, questions, rewarded: t.runs <= C.quizBank.dailyRuns, pointsPerCorrect: C.quizBank.pointsPerCorrect };
+  }
+  async triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer> {
+    await delay();
+    const t = this.triv(), r = t.cur;
+    if (!r || r.id !== runId) return fail(404, 'NOT_FOUND', '없는 퀴즈예요');
+    if (r.picks[n] !== null && r.picks[n] !== undefined) fail(409, 'ALREADY_ANSWERED', '이미 답한 문제예요');
+    r.picks[n] = choice;
+    const ok = r.ans[n] === choice;
+    const credited = ok && t.runs <= C.quizBank.dailyRuns ? this.credit(C.quizBank.pointsPerCorrect, '상식 퀴즈 정답', `quiz:${runId}:${n}`) : 0;
+    r.earned += credited;
+    const answered = r.picks.filter((p) => p !== null).length, score = r.picks.filter((p, i) => p === r.ans[i]).length, done = answered >= r.ans.length;
+    let result: TriviaAnswer['result'] = null;
+    if (done) {
+      const st = (t.stats[r.cat] ??= { answered: 0, correct: 0, best: 0 });
+      st.answered += answered; st.correct += score; st.best = Math.max(st.best, score);
+      result = { score, total: r.ans.length, earned: r.earned, category: { ...st } };
+    }
+    this.save();
+    return { correct: ok, answer: r.ans[n]!, credited, answered, score, done, result };
   }
 
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }

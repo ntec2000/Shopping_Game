@@ -31,6 +31,11 @@ final class Config
         // 실시간 경매: 매시 00·30분 시작, 20분 전부터 사전 신청, 10분 동안 5초마다 가격이 내려간다. AI 참가자는 실제와 나눠 표시
         'live' => ['periodMin' => 30, 'preMin' => 20, 'durationSec' => 600, 'tickSec' => 5, 'floorPermille' => 300,
             'joinPoints' => 100, 'winPoints' => 1500, 'aiMin' => 10, 'aiMax' => 1000, 'aiWinFromPermille' => 330, 'aiWinToPermille' => 920],
+        // 하루 한 번 즐길거리: 룰렛 [포인트, 가중치], 선물 상자 [포인트, 가중치], 운세 확인
+        'fun' => ['roulette' => [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]],
+            'gift' => [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], 'fortune' => 100],
+        // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
+        'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10],
         'exchange' => [
             ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 10000, 'faceValueWon' => 1000, 'validDays' => 30],
             ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 2000, 'faceValueWon' => 0, 'validDays' => 30],

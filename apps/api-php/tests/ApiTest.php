@@ -391,6 +391,37 @@ check($c === 409 && $b2['code'] === 'LIVE_TAKEN' && $w['kind'] === 'AI' && str_s
 check(req('POST', '/v1/live/202001010000/register', 72)[0] === 404, '경매: 지난 회차 404');
 unset($GLOBALS['testNow']);
 
+// ── 룰렛·선물·운세 (하루 1번) ──
+[$c, $fs] = req('GET', '/v1/fun', 80);
+check($c === 200 && $fs['roulette']['segments'] === [50, 100, 200, 300, 500, 1000] && !$fs['gift']['done'], '즐길거리: 룰렛 칸 공개');
+[$c, $rl] = req('POST', '/v1/fun/roulette', 80);
+check($c === 200 && in_array($rl['prize'], [50, 100, 200, 300, 500, 1000], true) && $fs['roulette']['segments'][$rl['slot']] === $rl['prize'] && $rl['credited'] === $rl['prize'], '룰렛: 서버가 칸을 정함');
+check(req('POST', '/v1/fun/roulette', 80)[1]['code'] === 'ALREADY_CLAIMED', '룰렛: 하루 1번');
+[$c, $gf] = req('POST', '/v1/fun/gift', 80);
+check($c === 200 && $gf['prize'] >= 10 && $gf['prize'] <= 1000, '선물 상자: 10~1,000P');
+[$c, $ft] = req('POST', '/v1/fun/fortune', 80);
+check($c === 200 && $ft['credited'] === 100, '운세 확인 100P');
+check(req('GET', '/v1/fun', 80)[1]['gift']['done'] === true, '즐길거리: 오늘 한 것 표시');
+$fr = burst(5, '/v1/fun/gift', 81, fn ($i) => idk());
+check(count(array_filter($fr, fn ($r) => $r[0] === 200)) === 1, '선물 상자: 동시 5번 눌러도 1번');
+
+// ── 상식 퀴즈 30분야 ──
+[$c, $qb] = req('GET', '/v1/quiz/bank', 82);
+check($c === 200 && count($qb['categories']) === 30 && array_sum(array_column($qb['categories'], 'count')) >= 700, '퀴즈: 30분야·700문제 이상');
+check(req('POST', '/v1/quiz/bank/start', 82, ['category' => 'nope'])[1]['code'] === 'BAD_CATEGORY', '퀴즈: 없는 분야 거부');
+[$c, $run] = req('POST', '/v1/quiz/bank/start', 82, ['category' => 'capital']);
+check($c === 200 && count($run['questions']) === 10 && count($run['questions'][0]['choices']) === 4 && !isset($run['questions'][0]['answer']), '퀴즈: 10문제·정답은 숨김');
+$score = 0; $earned = 0; $last = null;
+foreach ($run['questions'] as $q) {
+    [$c, $a] = req('POST', "/v1/quiz/bank/{$run['id']}/answer", 82, ['n' => $q['n'], 'choice' => 0]);
+    $score += $a['correct'] ? 1 : 0; $earned += $a['credited']; $last = $a;
+    if ($a['correct'] !== ($a['answer'] === 0)) { check(false, '퀴즈: 채점 일치'); break; }
+}
+check($last['done'] && $last['result']['score'] === $score && $last['result']['earned'] === $score * 20 && $earned === $score * 20, '퀴즈: 맞힌 문제마다 20P·결과 통계');
+check(req('POST', "/v1/quiz/bank/{$run['id']}/answer", 82, ['n' => 0, 'choice' => 1])[1]['code'] === 'ALREADY_ANSWERED', '퀴즈: 같은 문제 두 번 답 불가');
+$cat = array_values(array_filter(req('GET', '/v1/quiz/bank', 82)[1]['categories'], fn ($x) => $x['id'] === 'capital'))[0];
+check($cat['my']['answered'] === 10 && $cat['my']['correct'] === $score, '퀴즈: 분야별 내 기록');
+
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

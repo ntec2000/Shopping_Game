@@ -42,6 +42,20 @@ export interface LiveRound {
 }
 export interface LiveOverview { now: string; current: LiveRound; next: LiveRound; policy: { joinPoints: number; winPoints: number; preMin: number; periodMin: number } }
 export interface LiveResult { credited: number; round: LiveRound; points: number }
+export interface FunStatus {
+  roulette: { done: boolean; prize: number | null; credited: number; segments: number[]; slot: number | null };
+  gift: { done: boolean; prize: number | null; credited: number };
+  fortune: { done: boolean; prize: number | null; credited: number; points: number };
+}
+export type FunKind = 'roulette' | 'gift' | 'fortune';
+export interface FunResult { prize: number; slot: number | null; credited: number; points: number; limited: boolean }
+export interface TriviaCategory { id: string; name: string; icon: string; count: number; my: { answered: number; correct: number; best: number } }
+export interface TriviaBank { categories: TriviaCategory[]; questionsPerRun: number; pointsPerCorrect: number; todayRuns: number; dailyRuns: number }
+export interface TriviaRun { id: string; category: { id: string; name: string; icon: string }; questions: { n: number; q: string; choices: string[] }[]; rewarded: boolean; pointsPerCorrect: number }
+export interface TriviaAnswer {
+  correct: boolean; answer: number; credited: number; answered: number; score: number; done: boolean;
+  result: { score: number; total: number; earned: number; category: { answered: number; correct: number; best: number } } | null;
+}
 export interface LinkCode { linked: boolean; code: string | null; expiresAt: string | null }
 
 export interface Auction {
@@ -134,6 +148,11 @@ export interface Api {
   linkCode(): Promise<LinkCode>;
   ads(): Promise<Ad[]>;
   live(): Promise<LiveOverview>;
+  fun(): Promise<FunStatus>;
+  funPlay(kind: FunKind): Promise<FunResult>;
+  triviaBank(): Promise<TriviaBank>;
+  triviaStart(category: string): Promise<TriviaRun>;
+  triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;
   liveRegister(roundId: string): Promise<LiveResult>;
   liveBuy(roundId: string): Promise<LiveResult>;
 

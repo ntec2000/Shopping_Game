@@ -9,9 +9,11 @@ use Kkb\Http\ApiError;
 use Kkb\Http\Request;
 use Kkb\Services\Ads;
 use Kkb\Services\Game;
+use Kkb\Services\Fun;
 use Kkb\Services\Link;
 use Kkb\Services\Live;
 use Kkb\Services\MiniGames;
+use Kkb\Services\QuizBank;
 use Kkb\Services\Stores;
 use Kkb\Services\Rewards;
 use Kkb\Services\Videos;
@@ -30,6 +32,8 @@ final class App
     public Link $link;
     public Ads $ads;
     public Live $live;
+    public Fun $fun;
+    public QuizBank $quizBank;
 
     public function __construct(
         private readonly Db $db,
@@ -52,6 +56,9 @@ final class App
         $this->ads = new Ads($db, "$data/ads.json");
         $this->live = new Live($db, $cfg, $ledger);
         $this->live->metaPath = "$data/auctions.json";
+        $this->fun = new Fun($db, $cfg, $ledger);
+        $this->quizBank = new QuizBank($db, $cfg, $ledger);
+        $this->quizBank->metaPath = "$data/quiz.json";
     }
 
     public function game(): Game { return $this->game; }
@@ -101,6 +108,11 @@ final class App
             ['GET', '#^/v1/rewards/coupons$#', fn ($u) => $this->rewards->coupons($u)],
             ['POST', '#^/v1/link/code$#', fn ($u) => $this->link->code($u)],
             ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
+            ['GET', '#^/v1/fun$#', fn ($u) => $this->fun->status($u)],
+            ['POST', '#^/v1/fun/(roulette|gift|fortune)$#', fn ($u, $k, $a) => $this->fun->play($u, $a)],
+            ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
+            ['POST', '#^/v1/quiz/bank/start$#', fn ($u) => $this->quizBank->start($u, $body()['category'] ?? null)],
+            ['POST', "#^/v1/quiz/bank/$id/answer$#", fn ($u, $k, $a) => $this->quizBank->answer($u, $a, $body())],
             ['GET', '#^/v1/live$#', fn ($u) => $this->live->overview($u)],
             ['POST', '#^/v1/live/(\d{12})/register$#', fn ($u, $k, $a) => $this->live->register($u, $a)],
             ['POST', '#^/v1/live/(\d{12})/buy$#', fn ($u, $k, $a) => $this->live->buy($u, $a)],

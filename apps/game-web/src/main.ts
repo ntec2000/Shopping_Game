@@ -14,6 +14,9 @@ import { quizPage } from './pages/quiz.ts';
 import { myStoresPage } from './pages/my-stores.ts';
 import { mePage } from './pages/me.ts';
 import { livePage } from './pages/live.ts';
+import { funPage } from './pages/fun.ts';
+import { fortunePage } from './pages/fortune.ts';
+import { triviaListPage, triviaPlayPage } from './pages/trivia.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
 import type { EasyKind } from './api/index.ts';
 
@@ -27,6 +30,8 @@ function resolve(hash: string): [string, Page] {
   if (m) return [route!, gamePlayPage(m[1]!)];
   const st = /^#\/store\/([\w-]{1,40})$/.exec(route!);
   if (st) return [route!, storePage(st[1]!)];
+  const tv = /^#\/trivia\/([a-z]{2,20})$/.exec(route!);
+  if (tv) return [route!, triviaPlayPage(tv[1]!)];
   const ez = /^#\/easy\/(hilo|cheapest|whichstore|budget|flash)$/.exec(route!);
   if (ez) return [route!, quizPage(ez[1] as EasyKind)];
   switch (route) {
@@ -39,6 +44,9 @@ function resolve(hash: string): [string, Page] {
     case '#/game': return [route, gameListPage()];
     case '#/live': return [route, livePage()];
     case '#/me': return [route, mePage()];
+    case '#/roulette': return [route, funPage()];
+    case '#/fortune': return [route, fortunePage()];
+    case '#/trivia': return [route, triviaListPage()];
     case '#/videos': return [route, videosPage()];
     case '#/history': return [route, historyPage()];
     case '#/exchange': return [route, exchangePage()];
