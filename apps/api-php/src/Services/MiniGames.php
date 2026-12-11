@@ -331,13 +331,14 @@ final class MiniGames
             if (!is_array($c) || !isset($c['stores'])) throw new \RuntimeException('catalog missing');
             // 직접 등록된 매장 (승인됨 + 상품이 충분한 곳만)을 가상 매장 뒤에 붙인다
             $min = (int) $this->cfg->get('stores.minItemsForGames');
-            $rows = $this->db->all("SELECT s.id, s.name, s.type, s.hue, s.intro, s.slogan, s.address, s.hours, s.contact, s.tags, s.promo, i.id AS item_id, i.name AS item_name, i.price, i.img
+            $rows = $this->db->all("SELECT s.id, s.name, s.type, s.hue, s.intro, s.slogan, s.address, s.hours, s.contact, s.tags, s.promo, (s.promo_until > UTC_TIMESTAMP()) AS promoted, i.id AS item_id, i.name AS item_name, i.price, i.img
                 FROM kg_stores s JOIN kg_store_items i ON i.store_id = s.id WHERE s.status = 'APPROVED' ORDER BY s.created_at, i.created_at");
             $own = [];
             foreach ($rows as $r) {
                 $own[$r['id']] ??= ['id' => $r['id'], 'name' => $r['name'], 'type' => $r['type'], 'hue' => (int) $r['hue'], 'intro' => $r['intro'], 'registered' => true, 'items' => []]
                     + array_filter(['slogan' => $r['slogan'], 'address' => $r['address'], 'hours' => $r['hours'], 'contact' => $r['contact'], 'promo' => $r['promo'],
-                        'tags' => $r['tags'] ? array_values(array_filter(array_map('trim', explode(',', $r['tags'])))) : null], fn ($v) => $v !== null && $v !== '');
+                        'tags' => $r['tags'] ? array_values(array_filter(array_map('trim', explode(',', $r['tags'])))) : null,
+                        'promoted' => $r['promoted'] ? true : null], fn ($v) => $v !== null && $v !== '');
                 $own[$r['id']]['items'][] = ['id' => $r['item_id'], 'name' => $r['item_name'], 'price' => (int) $r['price'], 'img' => $r['img']];
             }
             foreach ($own as $st) if (count($st['items']) >= $min) $c['stores'][] = $st;

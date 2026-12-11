@@ -19,7 +19,8 @@ export function mePage(): Page {
       el.replaceChildren(wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
-          h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원'))),
+          h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원')),
+          h('a', { class: 'me__link', href: '#/ad-info' }, h('b', {}, '매장 광고 안내'), h('small', {}, '사장님용 · 1P = 1원'))),
         openOnPhone());
     } catch { el.replaceChildren(retryView(load)); }
   }

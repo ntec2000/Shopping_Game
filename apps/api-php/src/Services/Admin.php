@@ -85,12 +85,19 @@ final class Admin
             $m === 'POST' && $p === '/v1/admin/quiz/import' => $this->importQuiz($b()['csv'] ?? null),
             $m === 'GET' && $p === '/v1/admin/live' => ['rounds' => $this->db->all('SELECT r.id, r.item_id, r.winner_kind, r.win_price, r.won_at, (SELECT COUNT(*) FROM kg_live_entries e WHERE e.round_id = r.id) AS entries FROM kg_live_rounds r ORDER BY r.id DESC LIMIT 48')],
             $m === 'GET' && $p === '/v1/admin/coupons' => $this->coupons(),
+            $m === 'GET' && $p === '/v1/admin/adpoints' => $this->ap()->adminList(),
+            $m === 'POST' && $p === '/v1/admin/adpoints/orders' => $this->logged('adpoints.order', $this->ap()->order($b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/confirm$#', $p, $mm) => $this->logged('adpoints.confirm', $this->ap()->confirm((int) $mm[1])),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/cancel$#', $p, $mm) => $this->logged('adpoints.cancel', ['id' => (int) $mm[1]] + $this->ap()->cancel((int) $mm[1])),
+            $m === 'POST' && $p === '/v1/admin/adpoints/spend' => $this->logged('adpoints.spend', $this->ap()->spend($b())),
             $m === 'GET' && $p === '/v1/admin/audit' => ['rows' => $this->db->all('SELECT id, at, ip_hash, action, ok, detail FROM kg_admin_audit ORDER BY id DESC LIMIT 200')],
             default => throw ApiError::notFound('없는 경로예요'),
         };
         return [200, $r];
     }
 
+    public ?AdPoints $adPoints = null;
+    private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }
 
     // ───────── 로그인·세션 ─────────

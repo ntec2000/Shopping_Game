@@ -360,6 +360,31 @@ $mine = array_values(array_filter(req('GET', '/v1/stores', 0)[1]['stores'], fn (
 check(($mine['slogan'] ?? '') === '매일 굽는 빵' && ($mine['tags'] ?? []) === ['포장', '예약'] && ($mine['promo'] ?? '') === '저녁 30% 할인', '홍보 정보가 매장 정보에 보임');
 check($adm('POST', "/v1/admin/stores/{$st['id']}/info", ['slogan' => str_repeat('가', 61)])[0] === 422, '홍보 정보 길이 검사');
 check(count($adm('GET', '/v1/admin/stores')[1]['stores']) >= 1, '관리자 매장 목록');
+// 매장 광고 포인트: 주문(입금 대기) → 입금 확인 → 적립, 두 번 확인 못 함, 홍보 기간 사용, 모자라면 거절
+$info = req('GET', '/v1/ads/points-info', 0)[1];
+check(($info['pointWon'] ?? 0) === 1 && ($info['company'] ?? '') === '패스파인더랩스' && array_key_exists('bank', $info), '광고 포인트 안내 (1P=1원, 공개)');
+check($adm('POST', '/v1/admin/adpoints/orders', ['storeId' => $st['id'], 'amount' => 15500, 'depositor' => '홍길동'])[0] === 422, '광고 주문: 1,000원 단위 아니면 거절');
+check($adm('POST', '/v1/admin/adpoints/orders', ['storeId' => $st['id'], 'amount' => 30000, 'depositor' => ''])[0] === 422, '광고 주문: 입금자 이름 필수');
+[$c, $ao] = $adm('POST', '/v1/admin/adpoints/orders', ['storeId' => $st['id'], 'amount' => 30000, 'depositor' => '홍길동', 'memo' => '첫 주문']);
+check($c === 200 && $ao['points'] === 30000, '광고 주문 등록 (입금 대기, 30,000P 예정)');
+$bal = fn () => array_values(array_filter($adm('GET', '/v1/admin/adpoints')[1]['stores'], fn ($x) => $x['id'] === $st['id']))[0]['balance'] ?? -1;
+check($bal() === 0, '입금 확인 전에는 광고 포인트 0');
+$mh = curl_multi_init(); $hs = [];
+for ($i = 0; $i < 4; $i++) {
+    $ch = curl_init($base . "/v1/admin/adpoints/orders/{$ao['id']}/confirm");
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-KG-Admin: 1'], CURLOPT_COOKIEFILE => $jar, CURLOPT_POSTFIELDS => '{}']);
+    curl_multi_add_handle($mh, $ch); $hs[] = $ch;
+}
+do { curl_multi_exec($mh, $run); curl_multi_select($mh); } while ($run);
+$codes = array_map(fn ($h) => curl_getinfo($h, CURLINFO_RESPONSE_CODE), $hs);
+check(count(array_filter($codes, fn ($x) => $x === 200)) === 1 && $bal() === 30000, '입금 확인 동시 4번 → 한 번만 적립 (30,000P)');
+check($adm('POST', "/v1/admin/adpoints/orders/{$ao['id']}/cancel")[0] === 409, '처리된 주문은 취소 못 함');
+check($adm('POST', '/v1/admin/adpoints/spend', ['storeId' => $st['id'], 'days' => 4])[1]['code'] === 'AD_POINTS_SHORT', '광고 포인트 모자라면 홍보 거절');
+[$c, $sp] = $adm('POST', '/v1/admin/adpoints/spend', ['storeId' => $st['id'], 'days' => 3]);
+check($c === 200 && $sp['balance'] === 0 && $bal() === 0, '홍보 3일 = 30,000P 사용');
+$mine = array_values(array_filter(req('GET', '/v1/stores', 0)[1]['stores'], fn ($x) => $x['id'] === $st['id']))[0] ?? [];
+check(($mine['promoted'] ?? false) === true, '홍보 중인 매장 표시');
+check((int) $pdo->query('SELECT COUNT(*) FROM kg_reward_ledger WHERE source_key LIKE \'%order%\'')->fetchColumn() === 0, '광고 포인트는 회원 포인트 원장과 따로');
 req('GET', '/v1/rewards/summary', 53);
 $b0 = (int) $sql('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [u(53)])->fetchColumn();
 check($adm('POST', '/v1/admin/points', ['userId' => u(53), 'amount' => 500, 'reason' => ''])[1]['code'] === 'BAD_REASON', '수동 지급: 사유 필수');

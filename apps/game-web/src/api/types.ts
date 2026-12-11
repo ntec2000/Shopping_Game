@@ -104,7 +104,7 @@ export interface HeartbeatResult { credited: number; summary: RewardSummary['vid
 export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string }
 export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[]; intro?: string | null; registered?: boolean;
   /** 홍보 정보 (가상 매장은 catalog.json, 관리자 매장은 관리자 화면에서 입력) */
-  slogan?: string; address?: string; hours?: string; contact?: string; tags?: string[]; promo?: string }
+  slogan?: string; address?: string; hours?: string; contact?: string; tags?: string[]; promo?: string; promoted?: boolean }
 export interface StoreCatalog { notice: string; stores: Store[] }
 export interface CardItem { id: string; name: string; price: number; img: string | null; emoji?: string; storeName: string; hue: number }
 export interface MiniStatus {
@@ -151,6 +151,7 @@ export interface Api {
   coupons(): Promise<Coupon[]>;
   linkCode(): Promise<LinkCode>;
   ads(): Promise<Ad[]>;
+  adPointsInfo(): Promise<AdPointsInfo>;
   live(): Promise<LiveOverview>;
   fun(): Promise<FunStatus>;
   funPlay(kind: FunKind): Promise<FunResult>;
@@ -193,3 +194,6 @@ export class ApiFailure extends Error implements ApiError {
 
 /** 변경 요청마다 새 멱등키. 재시도 시에는 같은 키를 재사용해야 한다. */
 export const newIdempotencyKey = () => crypto.randomUUID();
+
+/** 매장 광고 포인트 안내 (1P = 1원, 입금 확인형) */
+export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: number; minOrder: number; maxOrder: number; maxDays: number; bank: string | null; contact: string | null }

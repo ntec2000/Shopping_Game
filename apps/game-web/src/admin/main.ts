@@ -87,7 +87,7 @@ function showLogin(msg = '') {
 // ───────── 화면 틀 ─────────
 const TABS: [string, string, (box: HTMLElement) => Promise<void>][] = [
   ['dash', '대시보드', dash], ['points', '회원·포인트', points], ['policy', '정책', policy], ['stores', '매장·상품', stores],
-  ['ads', '광고', ads], ['quiz', '퀴즈', quiz], ['live', '실시간 경매', live], ['coupons', '할인권·연결', coupons], ['audit', '변경 기록', audit],
+  ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints], ['quiz', '퀴즈', quiz], ['live', '실시간 경매', live], ['coupons', '할인권·연결', coupons], ['audit', '변경 기록', audit],
 ];
 let me = '';
 async function showApp() {
@@ -272,6 +272,40 @@ async function ads(box: HTMLElement) {
       field('버튼 글', f.cta), field('색', f.tone), field('시작', f.startsAt), field('끝', f.endsAt), field('순서', f.sort),
       h('label', { class: 'ad-check' }, f.active, ' 노출')),
     h('div', { class: 'ad-actions' }, reset, save), f.id);
+}
+
+// ───────── 매장 광고 포인트 (1P = 1원, 입금 확인형) ─────────
+async function adpoints(box: HTMLElement) {
+  const r = await req('GET', 'adpoints');
+  const info = r.info as J, won = (n: number) => `${Number(n).toLocaleString('ko-KR')}`;
+  const storeSel = () => h('select', { class: 'ad-input' }, ...(r.stores as J[]).map((s) => h('option', { value: s.id }, `${s.name} (${won(s.balance)}P)`)));
+  const o = { store: storeSel(), amount: inp({ type: 'number', min: info.minOrder, max: info.maxOrder, step: 1000, value: 100000 }), depositor: inp({ maxlength: 40 }), memo: inp({ maxlength: 200 }) };
+  const sp = { store: storeSel(), days: inp({ type: 'number', min: 1, max: info.maxDays, value: 7 }) };
+  const order = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '주문 등록 (입금 대기)');
+  act(order, async () => { await req('POST', 'adpoints/orders', { storeId: o.store.value, amount: Number(o.amount.value), depositor: o.depositor.value, memo: o.memo.value }); toast('주문을 등록했어요. 입금을 확인하면 "입금 확인"을 눌러 주세요'); await reload(box, adpoints); });
+  const spend = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '홍보 기간 늘리기');
+  act(spend, async () => { const d = Number(sp.days.value); if (!confirm(`${d}일 홍보에 ${won(d * info.dailyPrice)}P를 쓸까요?`)) return; await req('POST', 'adpoints/spend', { storeId: sp.store.value, days: d }); toast('홍보 기간을 늘렸어요'); await reload(box, adpoints); });
+  const ST: J = { REQUESTED: '입금 대기', PAID: '입금 확인', CANCELLED: '취소' };
+  box.append(
+    h('p', { class: 'ad-sub' }, `광고 포인트는 회원 포인트와 따로 쌓이고 현금으로 바꿀 수 없어요. 1P = ${info.pointWon}원, 홍보 하루 ${won(info.dailyPrice)}P. 온라인 결제는 없고, 통장에 입금된 것을 확인한 뒤에만 "입금 확인"을 눌러 주세요.`),
+    h('p', { class: info.bank ? 'ad-note' : 'ad-err' }, info.bank ? `입금 계좌 안내: ${info.bank}` : '입금 계좌가 아직 없어요. config.php에 KG_AD_BANK를 적으면 매장 광고 안내 화면에 나와요.'),
+    h('h3', { class: 'ad-h3' }, '매장별 광고 포인트'),
+    table(['매장', '광고 포인트', '홍보 끝'], (r.stores as J[]).map((s) => [s.name, `${won(s.balance)}P`, s.promo_until ? kst(s.promo_until) : '-']), '등록한 매장이 없어요. 매장·상품에서 먼저 매장을 만들어 주세요.'),
+    h('h3', { class: 'ad-h3' }, '주문 등록'),
+    h('div', { class: 'ad-grid' }, field('매장', o.store), field('입금 금액(원)', o.amount, `${won(info.minOrder)}~${won(info.maxOrder)}원, 1,000원 단위`), field('입금자 이름', o.depositor), field('메모', o.memo)),
+    h('div', { class: 'ad-actions' }, order),
+    h('h3', { class: 'ad-h3' }, '주문 목록'),
+    table(['번호', '매장', '금액', '입금자', '상태', '등록', ''], (r.orders as J[]).map((x) => {
+      const ok = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '입금 확인');
+      act(ok, async () => { if (!confirm(`${x.depositor} 님 ${won(x.amount_won)}원 입금을 통장에서 확인했나요? 확인하면 ${won(x.points)}P가 적립돼요.`)) return; await req('POST', `adpoints/orders/${x.id}/confirm`, {}); toast('적립했어요'); await reload(box, adpoints); });
+      const no = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '취소');
+      act(no, async () => { if (!confirm('이 주문을 취소할까요?')) return; await req('POST', `adpoints/orders/${x.id}/cancel`, {}); await reload(box, adpoints); });
+      return [x.id, x.store_name ?? x.store_id, `${won(x.amount_won)}원`, x.depositor, ST[x.status] ?? x.status, kst(x.created_at), x.status === 'REQUESTED' ? h('span', { class: 'ad-row' }, ok, no) : ''];
+    }), '주문이 없어요'),
+    h('h3', { class: 'ad-h3' }, '광고 포인트로 홍보하기'),
+    h('p', { class: 'ad-sub' }, '홍보 중인 매장은 게임 화면 매장 광고에 먼저 나와요.'),
+    h('div', { class: 'ad-grid' }, field('매장', sp.store), field('홍보 일수', sp.days, `하루 ${won(info.dailyPrice)}P, 최대 ${info.maxDays}일`)),
+    h('div', { class: 'ad-actions' }, spend));
 }
 
 // ───────── 퀴즈 ─────────

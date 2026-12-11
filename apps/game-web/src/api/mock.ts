@@ -16,7 +16,7 @@ import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
 import { comboOf } from './combo.ts';
-import type { JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
 const toItems = (stores: StoreCatalog['stores']) => new Map<string, CardItem>(stores.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, emoji: i.emoji, storeName: s.name, hue: s.hue }] as const)));
@@ -358,6 +358,7 @@ export class MockApi implements Api {
   }
 
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
+  async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }
   /** mock: 코드만 보여 준다 (실제 연결은 까까바 서버가 /v1/link/claim 호출) */
   async linkCode() {

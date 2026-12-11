@@ -35,6 +35,8 @@ final class Config
         'fun' => ['roulette' => [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]],
             'gift' => [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], 'fortune' => 100,
             'jackpot' => ['dailySpins' => 5, 'three' => 300, 'two' => 30, 'none' => 5]],
+        // 매장 광고 포인트 (회원 포인트와 따로, 현금으로 못 바꿈): 1P = 1원, 홍보 하루 값
+        'adPoints' => ['pointWon' => 1, 'dailyPrice' => 10000, 'minOrder' => 10000, 'maxOrder' => 5000000, 'maxDays' => 90],
         // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
         'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10],
         'exchange' => [

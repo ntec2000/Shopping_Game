@@ -8,6 +8,7 @@ use Kkb\Coupons\CouponClient;
 use Kkb\Http\ApiError;
 use Kkb\Http\Request;
 use Kkb\Services\Admin;
+use Kkb\Services\AdPoints;
 use Kkb\Services\Ads;
 use Kkb\Services\Game;
 use Kkb\Services\Fun;
@@ -36,6 +37,7 @@ final class App
     public Fun $fun;
     public QuizBank $quizBank;
     public Admin $admin;
+    public AdPoints $adPoints;
 
     public function __construct(
         private readonly Db $db,
@@ -63,6 +65,8 @@ final class App
         $this->quizBank = new QuizBank($db, $cfg, $ledger);
         $this->quizBank->metaPath = "$data/quiz.json";
         $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz.json");
+        $this->adPoints = new AdPoints($db, $cfg);
+        $this->admin->adPoints = $this->adPoints;
     }
 
     public function game(): Game { return $this->game; }
@@ -75,6 +79,7 @@ final class App
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list()]; // 공개 광고·공지
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             $uid = $this->auth->userId($req);
             $route = $this->route($req);

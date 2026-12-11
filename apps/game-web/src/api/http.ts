@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Ad, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type ItemKind, type QuizKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Ad, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -61,6 +61,7 @@ export class HttpApi implements Api {
   coupons = () => this.call<any>('GET', '/v1/rewards/coupons');
   linkCode = () => this.call<any>('POST', '/v1/link/code');
   ads = () => this.call<{ ads: Ad[] }>('GET', '/v1/ads').then((r) => r.ads);
+  adPointsInfo = () => this.call<AdPointsInfo>('GET', '/v1/ads/points-info');
   live = () => this.call<LiveOverview>('GET', '/v1/live');
   fun = () => this.call<FunStatus>('GET', '/v1/fun');
   funPlay = (kind: FunKind) => this.call<FunResult>('POST', `/v1/fun/${kind}`);

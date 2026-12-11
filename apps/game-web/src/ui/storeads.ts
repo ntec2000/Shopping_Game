@@ -20,7 +20,9 @@ export function startStoreAds() {
     try {
       const stores = (await loadStores()).stores;
       if (!stores.length || !ROUTES.test(location.hash) || modalOpen()) return;
-      const s = stores[k++ % stores.length]!;
+      const paid = stores.filter((x) => x.promoted); // 광고 포인트로 홍보 중인 매장이 있으면 두 번에 한 번은 그 매장
+      const pool = paid.length && k % 2 === 0 ? paid : stores;
+      const s = pool[k++ % pool.length]!;
       const m = openModal(storePromoCard(s, { badge: '광고', onGo: () => m.close() }), { label: `${s.name} 광고` });
     } catch { /* 광고를 못 불러오면 건너뜀 */ }
   };

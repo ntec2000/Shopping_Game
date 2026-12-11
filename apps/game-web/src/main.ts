@@ -17,6 +17,7 @@ import { livePage } from './pages/live.ts';
 import { funPage } from './pages/fun.ts';
 import { fortunePage } from './pages/fortune.ts';
 import { fortuneSubPage } from './pages/fortune-more.ts';
+import { adInfoPage } from './pages/adinfo.ts';
 import { triviaListPage, triviaPlayPage } from './pages/trivia.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
@@ -50,6 +51,7 @@ function resolve(hash: string): [string, Page] {
     case '#/roulette': return [route, funPage()];
     case '#/jackpot': return [route, jackpotPage()];
     case '#/fortune': return [route, fortunePage()];
+    case '#/ad-info': return [route, adInfoPage()];
     case '#/trivia': return [route, triviaListPage()];
     case '#/videos': return [route, videosPage()];
     case '#/history': return [route, historyPage()];
