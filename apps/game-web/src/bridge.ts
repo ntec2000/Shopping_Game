@@ -23,7 +23,12 @@ export async function getAccessToken(): Promise<string | null> {
 }
 
 export const inApp = () => Boolean(window.KakkabaBridge);
-export const haptic = (kind: 'light' | 'success' | 'error') => window.KakkabaBridge?.haptic?.(kind);
+import { play } from './ui/sfx.ts';
+/** 진동(앱 안에서) + 효과음. 성공·실패·가벼운 누름마다 같은 소리를 내서 모든 화면이 같은 느낌이 되게 한다 */
+export const haptic = (kind: 'light' | 'success' | 'error', sound = true) => {
+  if (sound) play(kind === 'success' ? 'coin' : kind === 'error' ? 'wrong' : 'tap');
+  window.KakkabaBridge?.haptic?.(kind);
+};
 export function closeOrBack() {
   if (history.length > 1 && location.hash && location.hash !== '#/') history.back();
   else window.KakkabaBridge?.close?.();

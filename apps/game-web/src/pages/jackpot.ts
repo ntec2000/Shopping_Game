@@ -1,3 +1,4 @@
+import { play } from '../ui/sfx.ts';
 import { api, type FunStatus, type Store } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
@@ -60,7 +61,7 @@ export function jackpotPage(): Page {
         r.reels.forEach((idx, i) => { reset(i, cur[i]!); set(i, idx, fast ? 0 : 1400 + i * 500); });
         cur = r.reels.slice();
         await new Promise((res) => setTimeout(res, fast ? 0 : 1400 + 2 * 500 + 100));
-        haptic(r.match >= 2 ? 'success' : 'light');
+        haptic(r.match >= 2 ? 'success' : 'light', false); play(r.match === 3 ? 'win' : r.match === 2 ? 'coin' : 'lose');
         if (r.match === 3) box.classList.add('is-win', 'is-big'); else if (r.match === 2) box.classList.add('is-win');
         msg.textContent = r.match === 3 ? `🎉 잭팟! ${fmtNum(r.prize)}P` : r.match === 2 ? `2개 맞춤! ${fmtNum(r.prize)}P` : `아깝다! 참가 ${fmtNum(r.prize)}P`;
         if (r.limited) msg.textContent += ` (오늘 한도로 ${fmtNum(r.credited)}P)`;

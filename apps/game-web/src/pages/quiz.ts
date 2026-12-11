@@ -1,3 +1,4 @@
+import { play as sfx } from '../ui/sfx.ts';
 import { api, type CardItem, type PublicItem, type QuizGame, type QuizKind } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtWon, h, prefersReducedMotion, set, withBusy } from '../ui/dom.ts';
@@ -77,7 +78,7 @@ export function quizPage(kind: QuizKind = 'quiz'): Page {
           buttons[r.answer]!.classList.add('is-right');
           if (!r.correct) b.classList.add('is-wrong'); else if (!prefersReducedMotion()) burst(b);
           steps[q]!.classList.add(r.correct ? 'is-ok' : 'is-no');
-          haptic(r.correct ? 'success' : 'error');
+          haptic(r.correct ? 'success' : 'error', false); sfx(r.correct ? 'correct' : 'wrong');
           await wait(850);
           if (r.done) return done(r.reward, r.limitReached);
           q++; void show();
@@ -102,6 +103,7 @@ export function quizPage(kind: QuizKind = 'quiz'): Page {
         h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void intro() }, '다시 하기'),
         h('a', { class: 'btn btn--line btn--block', href: '#/play', role: 'button' }, '다른 게임'));
       el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rt' }, card));
+      sfx(reward > 0 ? 'win' : 'lose');
       if (reward > 0 && !prefersReducedMotion()) burst(card, 18);
     };
     void show();

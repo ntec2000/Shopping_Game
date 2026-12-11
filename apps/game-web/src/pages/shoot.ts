@@ -1,3 +1,4 @@
+import { play } from '../ui/sfx.ts';
 import { api, type CardItem, type ShootGame, type ShootHit, type Store } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, fmtWon, h, prefersReducedMotion, set } from '../ui/dom.ts';
@@ -7,8 +8,15 @@ import { loadStores, productArt } from './play.ts';
 import { DEV_POLICY } from '../config.ts';
 const CB = DEV_POLICY.mini.shoot;
 
+const MODES: { id: 'rain' | 'boss' | 'swarm'; name: string; desc: string }[] = [
+  { id: 'rain', name: '떨어지는 상품', desc: '여러 상품이 하나씩 떨어져요' },
+  { id: 'boss', name: '대왕 상품 부수기', desc: '큰 상품 하나를 연타로 부숴요' },
+  { id: 'swarm', name: '한꺼번에 격파', desc: '같은 상품이 무더기로 쏟아져요' },
+];
+
 export function shootPage(storeParam: string | null): Page {
   const el = h('div', {});
+  let mode: 'rain' | 'boss' | 'swarm' = 'rain';
   let raf = 0, alive = true;
   let onModal: ((e: Event) => void) | null = null;
   const stop = () => { cancelAnimationFrame(raf); if (onModal) document.removeEventListener('kkb-modal', onModal); onModal = null; };
@@ -23,7 +31,12 @@ export function shootPage(storeParam: string | null): Page {
       set(el,
         h('section', { class: 'sheet setup' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '상품 격파')),
-          h('p', { class: 'muted' }, '매장을 고르면 그 매장 상품이 30초 동안 떨어져요. 손가락으로 눌러 터뜨리세요.'),
+          h('p', { class: 'muted' }, '방식과 매장을 고르면 30초 동안 그 매장 상품을 격파해요.'),
+          h('div', { class: 'sh-modes', role: 'radiogroup', 'aria-label': '게임 방식' }, ...MODES.map((m) => {
+            const b = h('button', { class: 'sh-mode', type: 'button', role: 'radio', 'aria-checked': String(m.id === mode) }, h('b', {}, m.name), h('small', {}, m.desc));
+            b.addEventListener('click', () => { mode = m.id; b.parentElement!.querySelectorAll('.sh-mode').forEach((x) => x.setAttribute('aria-checked', String(x === b))); play('tap'); });
+            return b;
+          })),
           h('ul', { class: 'tiers num' }, ...st.shoot.tiers.slice().reverse().map((t) => h('li', {}, `${t.hits}개 이상`, h('b', {}, `${t.points}P`)))),
           h('p', { class: 'muted num' }, `오늘 보상 ${st.shoot.rewardedToday}/${st.shoot.dailyLimit}회`)),
         h('section', { class: 'sheet' },
@@ -38,7 +51,7 @@ export function shootPage(storeParam: string | null): Page {
   async function start(store: Store) {
     set(el, loading(1));
     let g: ShootGame;
-    try { g = await api.shootStart(store.id); } catch (e) { showError(e); return void pick(); }
+    try { g = await api.shootStart(store.id, mode); } catch (e) { showError(e); return void pick(); }
     const items = new Map<string, CardItem>(store.items.map((i) => [i.id, { ...i, img: i.img ?? null, storeName: store.name, hue: store.hue }]));
     let t0 = performance.now(), pausedAt: number | null = null;
     const clock = () => (pausedAt ?? performance.now()) - t0;
@@ -72,7 +85,7 @@ export function shootPage(storeParam: string | null): Page {
       const price = items.get(g.targets[t]!.itemId)!.price;
       won += price;
       statHits.textContent = fmtNum(hits.length); statWon.textContent = fmtWon(won);
-      haptic('light');
+      haptic('light', false); play(chain >= 2 ? 'combo' : 'hit');
       const r = arena.getBoundingClientRect();
       const x = ev.clientX - r.left, y = ev.clientY - r.top;
       if (!reduce) {
@@ -97,7 +110,8 @@ export function shootPage(storeParam: string | null): Page {
       if (!alive) return;
       const now = clock();
       const H = arena.clientHeight, W = arena.clientWidth;
-      for (const tg of g.targets) {
+      if (g.mode === 'boss') paintBoss();
+      else for (const tg of g.targets) {
         const age = now - tg.spawnMs;
         let n = nodes.get(tg.t);
         if (age < 0 || age > tg.lifeMs || gone.has(tg.t)) { if (n && !gone.has(tg.t)) { n.remove(); nodes.delete(tg.t); } continue; }
@@ -117,12 +131,39 @@ export function shootPage(storeParam: string | null): Page {
       raf = requestAnimationFrame(frame);
     }
 
+    // 대왕 상품: 지금 부수는 보스의 남은 조각을 막대로 보여 주고, 누를 때마다 다음 조각을 명중 처리한다
+    let bossNode: HTMLElement | null = null, bossIdx = -1;
+    const bossBar = h('i', {});
+    function paintBoss() {
+      const left = g.targets.filter((t) => !gone.has(t.t));
+      const b = left[0]?.boss ?? -1;
+      if (b < 0) { bossNode?.remove(); bossNode = null; return; }
+      if (b !== bossIdx) {
+        if (bossIdx >= 0) { play('boom'); haptic('success', false); }
+        bossIdx = b; bossNode?.remove();
+        const first = left[0]!, item = items.get(first.itemId)!;
+        const node = h('button', { class: 'boss', type: 'button', 'aria-label': `${item.name} 부수기` }, productArt(item, item.hue, 'boss__art'),
+          h('span', { class: 'boss__hp', 'aria-hidden': 'true' }, bossBar), h('span', { class: 'target__price num' }, fmtWon(item.price)));
+        node.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          const next = g.targets.find((t) => t.boss === bossIdx && !gone.has(t.t));
+          if (!next) return;
+          const fake = h('span', {}); hit(next.t, fake, ev);
+          if (!reduce) node.animate([{ transform: 'translate(-50%,-50%) scale(.92) rotate(-3deg)' }, { transform: 'translate(-50%,-50%)' }], { duration: 120 });
+        });
+        bossNode = node; arena.append(node);
+      }
+      const all = g.targets.filter((t) => t.boss === bossIdx).length, rest = left.filter((t) => t.boss === bossIdx).length;
+      bossBar.style.width = `${(rest / all) * 100}%`;
+    }
+
     async function finish() {
       stop();
       arena.classList.add('is-over');
       try {
         const r = await api.shootFinish(g.id, hits);
         if (r.reward > 0) void refreshPoints();
+        play(r.reward > 0 ? 'win' : 'lose');
         const title = r.reward > 0 ? `${r.reward}P 받았어요` : r.limitReached ? '오늘 보상은 다 받았어요' : `${r.hits}개 격파`;
         el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rt' },
           h('div', { class: 'result__card' },

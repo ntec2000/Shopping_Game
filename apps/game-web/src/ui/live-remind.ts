@@ -1,3 +1,4 @@
+import { play } from './sfx.ts';
 import { fmtNum, fmtWon, h, toast } from './dom.ts';
 import { api, type LiveRound } from '../api/index.ts';
 import { modalOpen, openModal } from './modal.ts';
@@ -40,6 +41,7 @@ async function preStartPopup() {
     if (reg && !r.registered) { try { const x = await api.liveRegister(r.id); if (x.credited) toast(`미리 신청 +${fmtNum(x.credited)}P`); rememberLive(r.id, r.startsAt); } catch { /* 경매 화면에서 다시 시도 */ } }
     m.close(); location.hash = '#/live';
   };
+  play('popup');
   const m = openModal(h('div', { class: 'lpop' },
     h('p', { class: 'lpop__tag' }, '실시간 경매 곧 시작'),
     h('div', { class: 'lpop__art', 'aria-hidden': 'true' }, r.item.img ? h('img', { src: r.item.img, alt: '' }) : h('span', {}, r.item.emoji ?? '🎁')),

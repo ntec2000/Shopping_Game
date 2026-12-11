@@ -14,7 +14,7 @@ import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
-import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
+import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT_MODES, type ShootMode } from './minigames.ts';
 import { comboOf } from './combo.ts';
 import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
@@ -685,13 +685,13 @@ export class MockApi implements Api {
     }
     return { correct: choice === g.answers[q], answer: g.answers[q]!, score, done, reward, limitReached };
   }
-  async shootStart(storeId: string): Promise<ShootGame> {
+  async shootStart(storeId: string, mode: ShootMode = 'rain'): Promise<ShootGame> {
     await delay();
     const store = this.STORES.find((s) => s.id === storeId) ?? fail(422, 'INVALID_STORE', '매장을 다시 골라 주세요');
     const c = C.mini.shoot;
-    const g: ShootSession = { id: rid(), targets: shootSchedule(store, c.targets, c.durationMs, c.lifeMs), startedAt: this.now(), done: false };
+    const g: ShootSession = { id: rid(), targets: shootSchedule(store, c.targets, c.durationMs, c.lifeMs, SHOOT_MODES.includes(mode) ? mode : 'rain'), startedAt: this.now(), done: false };
     this.shoot.clear(); this.shoot.set(g.id, g);
-    return { id: g.id, storeId, durationMs: c.durationMs, targets: g.targets, startedAt: new Date(g.startedAt).toISOString() };
+    return { id: g.id, storeId, durationMs: c.durationMs, targets: g.targets, startedAt: new Date(g.startedAt).toISOString(), mode };
   }
   async shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult> {
     await delay();

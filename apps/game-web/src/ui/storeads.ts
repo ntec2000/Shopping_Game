@@ -1,3 +1,4 @@
+import { play } from './sfx.ts';
 import { loadStores } from '../pages/play.ts';
 import { modalOpen, openModal } from './modal.ts';
 import { storePromoCard } from './storecard.ts';
@@ -23,6 +24,7 @@ export function startStoreAds() {
       const paid = stores.filter((x) => x.promoted); // 광고 포인트로 홍보 중인 매장이 있으면 두 번에 한 번은 그 매장
       const pool = paid.length && k % 2 === 0 ? paid : stores;
       const s = pool[k++ % pool.length]!;
+      play('popup');
       const m = openModal(storePromoCard(s, { badge: '광고', onGo: () => m.close() }), { label: `${s.name} 광고` });
     } catch { /* 광고를 못 불러오면 건너뜀 */ }
   };

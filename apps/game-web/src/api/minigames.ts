@@ -26,10 +26,29 @@ export function memoryLayout(stores: Store[], storeId: string | null, pairs: num
   return shuffle([...picked, ...picked]);
 }
 
-export function shootSchedule(store: Store, n: number, durationMs: number, lifeMs: number): ShootTarget[] {
+/**
+ * 표적 일정. 세 가지 방식 (서버 MiniGames::shootStart와 같은 규칙):
+ * - rain: 여러 상품이 하나씩 떨어진다 (기본)
+ * - boss: 큰 상품 하나를 여러 번 눌러 부순다. 조각(hp)마다 표적 하나, 처음부터 끝까지 화면에 있다
+ * - swarm: 같은 상품 여러 개가 한꺼번에(5줄) 떨어진다
+ */
+export type ShootMode = 'rain' | 'boss' | 'swarm';
+export const SHOOT_MODES: ShootMode[] = ['rain', 'boss', 'swarm'];
+export const BOSS_HP = [6, 10, 12, 12];
+export function shootSchedule(store: Store, n: number, durationMs: number, lifeMs: number, mode: ShootMode = 'rain'): ShootTarget[] {
   const span = Math.max(1, durationMs - lifeMs);
+  const pick = () => store.items[randInt(store.items.length)]!.id;
+  if (mode === 'boss') {
+    const out: ShootTarget[] = [];
+    BOSS_HP.forEach((hp, b) => { const id = pick(); for (let k = 0; k < hp && out.length < n; k++) out.push({ t: out.length, itemId: id, spawnMs: 0, lane: 2, lifeMs: durationMs, boss: b }); });
+    return out;
+  }
+  if (mode === 'swarm') {
+    const id = pick(), waves = Math.ceil(n / 5);
+    return Array.from({ length: n }, (_, i) => ({ t: i, itemId: id, spawnMs: Math.floor((span * Math.floor(i / 5)) / waves) + randInt(151), lane: i % 5, lifeMs: lifeMs - randInt(801) }));
+  }
   return Array.from({ length: n }, (_, i) => ({
-    t: i, itemId: store.items[randInt(store.items.length)]!.id,
+    t: i, itemId: pick(),
     spawnMs: Math.floor((span * i) / n) + randInt(251), lane: randInt(5), lifeMs: lifeMs - randInt(1201),
   }));
 }

@@ -1,3 +1,4 @@
+import { play } from '../ui/sfx.ts';
 import { api, ApiFailure, type LiveOverview, type LiveRound } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
@@ -87,7 +88,7 @@ export function livePage(): Page {
     const btn = h('button', { class: 'btn btn--mint btn--block btn--lg', type: 'button' }, '지금 낙찰');
     btn.addEventListener('click', () => withBusy(btn, async () => {
       try {
-        const res = await api.liveBuy(r.id); haptic('success');
+        const res = await api.liveBuy(r.id); haptic('success', false); play('win');
         toast(`낙찰! ${fmtWon(res.round.winner?.price ?? r.price)} · +${fmtNum(res.credited)}P`);
         void refreshPoints(res.points); data && (data.current = res.round); render();
       } catch (e) { showError(e); void load(); }
@@ -148,6 +149,7 @@ export function livePage(): Page {
     const price = Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * step) / c.steps)) / 100) * 100;
     if (price !== lastPrice) {
       priceEl.textContent = fmtWon(price);
+      if (lastPrice) play('tick');
       if (lastPrice && !prefersReducedMotion()) priceEl.animate([{ transform: 'translateY(-6px)', color: 'var(--mint-ink)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
       lastPrice = price;
     }

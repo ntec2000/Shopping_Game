@@ -94,7 +94,7 @@ export class HttpApi implements Api {
   memoryFlip = (id: string, index: number) => this.call<any>('POST', `/v1/minigames/memory/${encodeURIComponent(id)}/flip`, { index });
   quizStart = (kind: QuizKind = 'quiz') => this.call<any>('POST', '/v1/minigames/quiz', { kind });
   quizAnswer = (id: string, q: number, choice: number) => this.call<any>('POST', `/v1/minigames/quiz/${encodeURIComponent(id)}/answer`, { q, choice });
-  shootStart = (storeId: string) => this.call<any>('POST', '/v1/minigames/shoot', { storeId });
+  shootStart = (storeId: string, mode: 'rain' | 'boss' | 'swarm' = 'rain') => this.call<any>('POST', '/v1/minigames/shoot', { storeId, mode });
   shootFinish = (id: string, hits: unknown) => this.call<any>('POST', `/v1/minigames/shoot/${encodeURIComponent(id)}/finish`, { hits });
 
 }

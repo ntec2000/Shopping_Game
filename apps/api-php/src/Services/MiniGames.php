@@ -233,25 +233,35 @@ final class MiniGames
 
     // ---------- 상품 격파 슈팅 ----------
 
-    public function shootStart(string $userId, mixed $storeId): array
+    /** 표적 일정: rain(하나씩 떨어짐) · boss(큰 상품 하나를 여러 번 눌러 부숨, 조각마다 표적) · swarm(같은 상품 여러 개 동시) */
+    public function shootStart(string $userId, mixed $storeId, mixed $mode = 'rain'): array
     {
         $store = $this->store($storeId);
+        $mode = in_array($mode, ['rain', 'boss', 'swarm'], true) ? $mode : 'rain';
         $c = $this->cfg->get('mini.shoot');
         $n = (int) $c['targets']; $dur = (int) $c['durationMs']; $life = (int) $c['lifeMs'];
         $items = array_map(fn ($i) => $i['id'], $store['items']);
+        $pick = fn () => $items[random_int(0, count($items) - 1)];
         $targets = [];
         $span = max(1, $dur - $life);
-        for ($i = 0; $i < $n; $i++) {
-            $targets[] = ['t' => $i, 'itemId' => $items[random_int(0, count($items) - 1)], 'spawnMs' => intdiv($span * $i, $n) + random_int(0, 250),
-                'lane' => random_int(0, 4), 'lifeMs' => $life - random_int(0, 1200)];
+        if ($mode === 'boss') {
+            foreach ([6, 10, 12, 12] as $b => $hp) { $id = $pick(); for ($k = 0; $k < $hp && count($targets) < $n; $k++) $targets[] = ['t' => count($targets), 'itemId' => $id, 'spawnMs' => 0, 'lane' => 2, 'lifeMs' => $dur, 'boss' => $b]; }
+        } elseif ($mode === 'swarm') {
+            $id = $pick(); $waves = (int) ceil($n / 5);
+            for ($i = 0; $i < $n; $i++) $targets[] = ['t' => $i, 'itemId' => $id, 'spawnMs' => intdiv($span * intdiv($i, 5), $waves) + random_int(0, 150), 'lane' => $i % 5, 'lifeMs' => $life - random_int(0, 800)];
+        } else {
+            for ($i = 0; $i < $n; $i++) {
+                $targets[] = ['t' => $i, 'itemId' => $pick(), 'spawnMs' => intdiv($span * $i, $n) + random_int(0, 250),
+                    'lane' => random_int(0, 4), 'lifeMs' => $life - random_int(0, 1200)];
+            }
         }
-        return $this->db->tx(function () use ($userId, $store, $targets, $dur) {
+        return $this->db->tx(function () use ($userId, $store, $targets, $dur, $mode) {
             $now = $this->db->nowMs();
             $this->db->run("UPDATE kg_minigame_sessions SET status = 'EXPIRED' WHERE user_id = ? AND kind = 'shoot' AND status = 'ACTIVE'", [$userId]);
             $id = self::uuid();
             $this->db->run("INSERT INTO kg_minigame_sessions (id, user_id, kind, store_id, state_json, started_at) VALUES (?, ?, 'shoot', ?, ?, ?)",
                 [$id, $userId, $store['id'], json_encode(['targets' => $targets]), Db::msToDt($now)]);
-            return ['id' => $id, 'storeId' => $store['id'], 'durationMs' => $dur, 'targets' => $targets, 'startedAt' => Db::iso($now)];
+            return ['id' => $id, 'storeId' => $store['id'], 'durationMs' => $dur, 'targets' => $targets, 'startedAt' => Db::iso($now), 'mode' => $mode];
         });
     }
 

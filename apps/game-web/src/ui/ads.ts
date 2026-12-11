@@ -1,3 +1,4 @@
+import { play } from './sfx.ts';
 import { modalOpen } from './modal.ts';
 import { api, type Ad } from '../api/index.ts';
 import { h } from './dom.ts';
@@ -35,6 +36,7 @@ export async function maybeShowNotices(day: string) {
   await new Promise((r) => setTimeout(r, 700));
   while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true }));
   if (!location.hash || location.hash === '#/' || location.hash === '#') { /* 홈에 있을 때만 */ } else return;
+  play('popup');
   cardDeck(ads.map((a) => ({ label: a.label ?? '공지', title: a.title, body: a.body ?? '', href: safeHref(a.href), cta: a.cta })), {
     onClose: (hideToday) => { if (hideToday) try { localStorage.setItem(KEY, day); } catch { /* 무시 */ } },
   });

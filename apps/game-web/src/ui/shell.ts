@@ -1,3 +1,5 @@
+import { sfxOn, setSfx } from './sfx.ts';
+import { promoBar } from './promo.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
@@ -34,6 +36,9 @@ const TABS: [string, string, () => SVGElement, RegExp][] = [
 /** 다음 실시간 경매까지 남은 시간. 15분마다(00·15·30·45분) 열린다. */
 export const LIVE_PERIOD_MS = 15 * 60_000;
 export function nextAuctionMs(now = Date.now()) { return LIVE_PERIOD_MS - (now % LIVE_PERIOD_MS); }
+const soundBtn = h('button', { class: 'icon-btn sound-btn', type: 'button' });
+function paintSound() { const on = sfxOn(); soundBtn.textContent = on ? '🔊' : '🔇'; soundBtn.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundBtn.setAttribute('aria-pressed', String(on)); }
+soundBtn.addEventListener('click', () => { setSfx(!sfxOn()); paintSound(); }); paintSound();
 const liveClock = h('span', { class: 'tab-live__clock num' });
 function paintClock() {
   if (Date.now() % LIVE_PERIOD_MS < 600_000) { liveClock.textContent = 'LIVE'; liveClock.classList.add('is-live'); return; } // 진행 중 (10분)
@@ -48,7 +53,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     route === '#/' ? null : page.title ?? '');
   const top = h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
-    title, pointPill);
+    title, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 리워드' }),
     ...TABS.map(([href, label, ic, re]) => {
@@ -56,7 +61,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },
         live ? h('span', { class: 'tab-live__btn' }, ic()) : ic(), h('span', { class: 'tab__label' }, label), live ? liveClock : null);
     }));
-  const main = h('main', { class: 'main', id: 'main' }, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'));
+  const main = h('main', { class: 'main', id: 'main' }, promoBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'));
   root.replaceChildren(h('div', { class: 'app' }, top, main, tabs));
   void refreshPoints();
 }

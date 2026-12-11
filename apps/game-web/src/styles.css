@@ -176,7 +176,10 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 
 .rail { position: relative; height: 72px; margin: 18px 0 8px; }
 .rail__bar { position: absolute; left: 0; right: 0; top: 26px; height: 20px; border-radius: 20px; background: var(--line); }
-.rail__cur { position: absolute; left: 0; top: 26px; height: 20px; border-radius: 20px; background: var(--purple); transition: width .55s cubic-bezier(.2,.8,.2,1); }
+.rail__bar { background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(29,24,56,.12) calc(10% - 1px) 10%); }
+.rail__cur { position: absolute; right: 0; top: 26px; height: 20px; border-radius: 20px; background: var(--purple); transition: left .55s cubic-bezier(.2,.8,.2,1); }
+.rail__cut { position: absolute; top: 22px; width: 2px; height: 28px; margin-left: -1px; border-radius: 2px; background: rgba(29,24,56,.28); }
+.rail__cut:last-of-type { background: var(--purple-ink); }
 .rail__band { position: absolute; top: 18px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--mint) 35%, transparent); box-shadow: inset 0 0 0 2px var(--mint); }
 .rail__bid { position: absolute; top: 12px; width: 4px; height: 48px; margin-left: -2px; border-radius: 4px; background: var(--mint-ink); }
 .rail__bid span { position: absolute; top: -8px; left: 50%; transform: translate(-50%, -100%); white-space: nowrap; font-size: 0.75rem; font-weight: 800; color: var(--mint-ink); }
@@ -1138,3 +1141,38 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 .bdg__text small { color: var(--ink-2); }
 .bdg__bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .bdg__bar i { display: block; height: 100%; width: calc(var(--p) * 100%); background: var(--mint); border-radius: 4px; }
+
+/* ── 돋보기 (범위 확장 아이템) ── */
+.mag { margin: 4px 0 12px; padding: 12px 14px 10px; border-radius: 18px; background: var(--mint-wash); border: 2px solid color-mix(in srgb, var(--mint) 50%, transparent); }
+.mag__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.mag__zoom { display: flex; gap: 6px; }
+.mag__zoom .chip { min-height: 32px; padding: 0 12px; }
+.mag__rail { position: relative; height: 64px; }
+.mag__bar { position: absolute; left: 0; right: 0; top: 30px; height: 8px; border-radius: 4px; background: #fff; }
+.mag__tick { position: absolute; top: 26px; width: 1px; height: 16px; background: rgba(11,124,104,.35); }
+.mag__band { position: absolute; top: 22px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--mint) 40%, transparent); box-shadow: inset 0 0 0 2px var(--mint-ink); }
+.mag__bid { position: absolute; top: 18px; width: 3px; height: 32px; margin-left: -1.5px; background: var(--mint-ink); border-radius: 2px; }
+.mag__cur { position: absolute; top: 26px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--purple); box-shadow: 0 0 0 3px #fff; transition: left .5s cubic-bezier(.2,.8,.2,1); }
+.mag__cur span { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .75rem; font-weight: 800; color: var(--purple-ink); }
+.mag__cur.is-out { margin-left: 0; }
+.mag__cur.is-out span { left: 0; transform: none; }
+.mag__ends { display: flex; justify-content: space-between; gap: 6px; font-size: .75rem; color: var(--mint-ink); font-weight: 700; }
+
+/* ── 상품 격파 방식 ── */
+.sh-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.sh-mode { display: grid; gap: 2px; padding: 12px 10px; border-radius: 18px; border: 2px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; }
+.sh-mode small { color: var(--ink-2); font-size: .75rem; line-height: 1.35; }
+.sh-mode[aria-checked="true"] { border-color: var(--purple); background: var(--purple-wash); }
+.sh-mode[aria-checked="true"] b { color: var(--purple-ink); }
+.boss { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: min(62%, 240px); border: 0; padding: 0; background: none; cursor: crosshair; display: grid; justify-items: center; gap: 6px; touch-action: manipulation; }
+.boss__art { width: 100%; aspect-ratio: 1; border-radius: 28px; box-shadow: 0 18px 40px rgba(20,16,40,.35); }
+.boss__hp { width: 100%; height: 12px; border-radius: 6px; background: rgba(255,255,255,.35); overflow: hidden; }
+.boss__hp i { display: block; height: 100%; background: linear-gradient(90deg, var(--danger), #ff9a3d); transition: width .12s; }
+@media (max-width: 380px) { .sh-modes { grid-template-columns: 1fr; } }
+
+/* ── 상단 홍보 문구·소리 버튼 ── */
+.promo { margin: 8px 12px 0; height: 40px; border-radius: 14px; background: linear-gradient(90deg, var(--purple), #9a6bff); overflow: hidden; }
+.promo__link { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px; color: #fff; text-decoration: none; font-weight: 700; font-size: .875rem; white-space: nowrap; }
+.promo__link::after { content: '›'; margin-left: auto; font-size: 1.25rem; opacity: .8; }
+.promo__text { overflow: hidden; text-overflow: ellipsis; }
+.sound-btn { font-size: 18px; }

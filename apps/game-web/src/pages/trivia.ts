@@ -1,3 +1,4 @@
+import { play as sfx } from '../ui/sfx.ts';
 import { quizMedia } from '../ui/quizmedia.ts';
 import { api, type TriviaBank, type TriviaReportReason, type TriviaRun } from '../api/index.ts';
 import { openModal } from '../ui/modal.ts';
@@ -84,7 +85,7 @@ export function triviaPlayPage(category: string): Page {
           else if (!prefersReducedMotion()) burst(b);
           earned += r.credited; scoreEl.textContent = String(r.score); earnEl.textContent = `${fmtNum(earned)}P`;
           steps[q]!.classList.remove('is-now'); steps[q]!.classList.add(r.correct ? 'is-ok' : 'is-no');
-          haptic(r.correct ? 'success' : 'error');
+          haptic(r.correct ? 'success' : 'error', false); sfx(r.correct ? 'correct' : 'wrong');
           await wait(r.correct ? 700 : 1300);
           if (r.done && r.result) return done(r.result);
           q++; show();
@@ -113,6 +114,7 @@ export function triviaPlayPage(category: string): Page {
           }))),
         again, h('a', { class: 'btn btn--line btn--block', href: '#/trivia', role: 'button' }, '다른 분야'));
       el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tv-rt' }, card));
+      sfx(r.score >= r.total * 0.7 ? 'win' : r.score ? 'coin' : 'lose');
       if (r.score >= r.total * 0.7 && !prefersReducedMotion()) burst(card, 18);
     };
     show();

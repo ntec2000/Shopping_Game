@@ -132,8 +132,8 @@ export interface FlipResult {
   card: { index: number; item: CardItem }; result: 'first' | 'match' | 'miss'; other: { index: number; item: CardItem } | null;
   matchedPairs: number; flips: number; done: boolean; reward: number; limitReached: boolean; elapsedMs: number;
 }
-export interface ShootTarget { t: number; itemId: string; spawnMs: number; lane: number; lifeMs: number }
-export interface ShootGame { id: string; storeId: string; durationMs: number; targets: ShootTarget[]; startedAt: string }
+export interface ShootTarget { t: number; itemId: string; spawnMs: number; lane: number; lifeMs: number; boss?: number }
+export interface ShootGame { id: string; storeId: string; durationMs: number; targets: ShootTarget[]; startedAt: string; mode?: 'rain' | 'boss' | 'swarm' }
 export interface ShootHit { t: number; at: number }
 export interface ShootResult { hits: number; submitted: number; totalWon: number; points: number; comboBonus?: number; combos?: number[]; reward: number; limitReached: boolean }
 
@@ -184,7 +184,7 @@ export interface Api {
   memoryFlip(gameId: string, index: number): Promise<FlipResult>;
   quizStart(kind?: QuizKind): Promise<QuizGame>;
   quizAnswer(gameId: string, q: number, choice: number): Promise<QuizAnswer>;
-  shootStart(storeId: string): Promise<ShootGame>;
+  shootStart(storeId: string, mode?: 'rain' | 'boss' | 'swarm'): Promise<ShootGame>;
   shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult>;
 
 }

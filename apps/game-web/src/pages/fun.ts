@@ -1,3 +1,4 @@
+import { play } from '../ui/sfx.ts';
 import { api, type FunStatus, type Store } from '../api/index.ts';
 import { openModal } from '../ui/modal.ts';
 import { storePromoCard } from '../ui/storecard.ts';
@@ -29,7 +30,7 @@ export function funPage(): Page {
       try {
         const res = await api.funPlay('roulette');
         msg.textContent = '두근두근…';
-        await wheel.spin(res.slot ?? 0); haptic('success');
+        await wheel.spin(res.slot ?? 0); haptic('success', false); play('win');
         showStore(res.slot ?? 0, res.prize);
         msg.textContent = res.limited ? `${fmtNum(res.prize)}P 당첨! 오늘 한도로 ${fmtNum(res.credited)}P만 받았어요` : `${fmtNum(res.prize)}P 당첨!`;
         toast(`룰렛 +${fmtNum(res.credited)}P`); void refreshPoints(res.points);
@@ -50,7 +51,7 @@ export function funPage(): Page {
     const open = () => withBusy(btn, async () => {
       try {
         const res = await api.funPlay('gift');
-        await box.open(res.prize); haptic('success');
+        await box.open(res.prize); haptic('success', false); play('win');
         toast(`선물 +${fmtNum(res.credited)}P`); void refreshPoints(res.points);
         btn.textContent = '내일 새 상자가 와요'; btn.dataset.done = '1';
       } catch (e) { showError(e); }

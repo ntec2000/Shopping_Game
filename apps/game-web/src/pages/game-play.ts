@@ -1,3 +1,4 @@
+import { play } from '../ui/sfx.ts';
 import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type RoundView } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
@@ -61,7 +62,7 @@ export function gamePlayPage(auctionId: string): Page {
       const B = BigInt(raw);
       const min = (P * BigInt(cfg.minBidPermille)) / 1000n;
       if (B < min || B >= P) { err.textContent = `${fmtWon(min)}부터 ${fmtWon(P - 1n)} 사이로 입력하세요`; input.focus(); return; }
-      try { round = await api.createRound(a.id, raw); lastSeq = 0; haptic('light'); render(); }
+      try { round = await api.createRound(a.id, raw); lastSeq = 0; haptic('light', false); play('whoosh'); render(); }
       catch (e) { if (e instanceof ApiFailure) err.textContent = e.message; else showError(e); }
     }));
     return h('section', { class: 'stage' }, header(a),
@@ -73,16 +74,41 @@ export function gamePlayPage(auctionId: string): Page {
         err, go));
   }
 
+  /** 가격 막대: 왼쪽이 높은 가격(시작가), 오른쪽이 0원. 깎일 때마다 막대 왼쪽 끝이 오른쪽으로 줄고, 지난 가격 자리에 구분선이 남는다. */
   function rail(r: RoundView) {
     const P = Number(r.startPrice), C = Math.max(0, Number(r.currentPrice)), B = Number(r.bidPrice), T = Number(r.tolerance);
-    const pct = (v: number) => `${Math.max(0, Math.min(100, (v / P) * 100))}%`;
-    const cur = h('div', { class: 'rail__cur' }); cur.style.width = pct(C);
-    const band = h('div', { class: 'rail__band' }); band.style.left = pct(B - T); band.style.width = `max(6px, ${pct(2 * T)})`;
-    const bid = h('div', { class: 'rail__bid' }, h('span', { class: 'num' }, `입찰 ${fmtWon(r.bidPrice)}`)); bid.style.left = pct(B);
+    const x = (v: number) => Math.max(0, Math.min(100, (1 - v / P) * 100)); // 가격 → 왼쪽에서의 위치(%)
+    const cur = h('div', { class: 'rail__cur' }); cur.style.left = `${x(C)}%`;
+    const band = h('div', { class: 'rail__band' }); band.style.left = `${x(B + T)}%`; band.style.width = `max(6px, ${(2 * T / P) * 100}%)`;
+    const bid = h('div', { class: 'rail__bid' }, h('span', { class: 'num' }, `입찰 ${fmtWon(r.bidPrice)}`)); bid.style.left = `${x(B)}%`;
+    const cuts = r.events.slice(-30).map((e) => { const t = h('i', { class: 'rail__cut' }); t.style.left = `${x(Number(e.after))}%`; return t; });
     const cls = r.status === 'WON' ? ' rail--won' : r.status === 'BUSTED' ? ' rail--busted' : '';
-    return h('div', { class: `rail${cls}`, role: 'img', 'aria-label': `현재가 ${fmtWon(r.currentPrice)}, 입찰가 ${fmtWon(r.bidPrice)}` },
-      h('div', { class: 'rail__bar' }), cur, T > 0 ? band : null, bid,
-      h('div', { class: 'rail__ends num', 'aria-hidden': 'true' }, h('span', {}, '0원'), h('span', {}, fmtWon(r.startPrice))));
+    return h('div', { class: `rail${cls}`, role: 'img', 'aria-label': `현재가 ${fmtWon(r.currentPrice)}, 입찰가 ${fmtWon(r.bidPrice)}, 깎은 횟수 ${r.events.length}번` },
+      h('div', { class: 'rail__bar' }), cur, ...cuts, T > 0 ? band : null, bid,
+      h('div', { class: 'rail__ends num', 'aria-hidden': 'true' }, h('span', {}, `높은 가격 ${fmtWon(r.startPrice)}`), h('span', {}, '0원 낮은 가격')));
+  }
+
+  /** 돋보기: 입찰가 주변만 크게 본다. 배율을 고르면 낙찰 범위와 현재가 사이를 원 단위로 볼 수 있다. */
+  let zoom = 20;
+  function magnifier(r: RoundView) {
+    const P = Number(r.startPrice), C = Math.max(0, Number(r.currentPrice)), B = Number(r.bidPrice), T = Number(r.tolerance);
+    const box = h('div', { class: 'mag' });
+    const paint = () => {
+      const half = Math.max(T * 3, P / zoom / 2);           // 보이는 범위의 절반
+      const hi = B + half, lo = Math.max(0, B - half);
+      const x = (v: number) => Math.max(0, Math.min(100, ((hi - v) / (hi - lo)) * 100));
+      const band = h('div', { class: 'mag__band' }); band.style.left = `${x(B + T)}%`; band.style.width = `${x(B - T) - x(B + T)}%`;
+      const bid = h('div', { class: 'mag__bid' }); bid.style.left = `${x(B)}%`;
+      const cur = h('div', { class: `mag__cur${C > hi ? ' is-out' : ''}` }, h('span', { class: 'num' }, C > hi ? `현재가 ${fmtWon(C)} ◀` : `현재가 ${fmtWon(C)}`)); cur.style.left = `${x(C)}%`;
+      const ticks = Array.from({ length: 11 }, (_, i) => { const t = h('i', { class: 'mag__tick' }); t.style.left = `${i * 10}%`; return t; });
+      box.replaceChildren(
+        h('div', { class: 'mag__head' }, h('b', {}, '🔍 돋보기'), h('div', { class: 'mag__zoom', role: 'group', 'aria-label': '배율' },
+          ...[5, 20, 100].map((z) => { const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(z === zoom) }, `×${z}`); b.addEventListener('click', () => { zoom = z; paint(); }); return b; }))),
+        h('div', { class: 'mag__rail', role: 'img', 'aria-label': `입찰가 ${fmtWon(B)} 주변 ${fmtWon(lo)}~${fmtWon(hi)}, 낙찰 범위 ±${fmtWon(T)}` }, h('div', { class: 'mag__bar' }), ...ticks, band, bid, cur),
+        h('div', { class: 'mag__ends num' }, h('span', {}, fmtWon(Math.round(hi))), h('span', {}, `낙찰 범위 ${fmtWon(B - T)} ~ ${fmtWon(B + T)}`), h('span', {}, fmtWon(Math.round(lo)))));
+    };
+    paint();
+    return box;
   }
 
   function playView(a: Auction, r: RoundView) {
@@ -110,7 +136,7 @@ export function gamePlayPage(auctionId: string): Page {
       };
       paint(); tickers.push(paint);
       btn.addEventListener('click', () => withBusy(btn, async () => {
-        try { round = await api.discount(r.id); haptic('light'); render(); }
+        try { round = await api.discount(r.id); haptic('light', false); play('bid'); render(); }
         catch (e) { if (e instanceof ApiFailure && e.code === 'COOLDOWN') { toast('조금만 기다려 주세요'); round = await api.getRound(r.id); render(); } else showError(e); }
       }));
       const items = (Object.keys(ITEM_LABEL) as ItemKind[]).map((k) => {
@@ -127,7 +153,7 @@ export function gamePlayPage(auctionId: string): Page {
       bottom = h('div', { class: 'cut' }, btn, h('div', { class: 'items', role: 'group', 'aria-label': '아이템 (할인권 사용)' }, ...items));
     } else {
       const won = r.status === 'WON';
-      if (fresh) haptic(won ? 'success' : 'error');
+      if (fresh) { haptic(won ? 'success' : 'error', false); play(won ? 'win' : 'lose'); }
       bottom = h('div', { class: 'result', role: 'status' },
         h('span', { class: `badge badge--${won ? 'won' : 'busted'}` }, won ? '낙찰' : '아웃'),
         h('h2', {}, won ? '입찰가를 맞췄어요' : '입찰가 아래로 내려갔어요'),
@@ -146,7 +172,7 @@ export function gamePlayPage(auctionId: string): Page {
     return h('div', {},
       h('section', { class: 'stage' }, header(a),
         h('div', { class: 'price' }, h('p', { class: 'price__label' }, '현재가'), h('p', { class: 'price__now num' }, fmtWon(r.currentPrice)), delta),
-        rail(r), facts, bottom),
+        rail(r), r.items.extend && r.status === 'ACTIVE' ? magnifier(r) : null, facts, bottom),
       log);
   }
 

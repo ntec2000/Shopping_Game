@@ -1,3 +1,4 @@
+import { play as sfx } from '../ui/sfx.ts';
 import { api, type CardItem, type MemoryGame, type MiniStatus } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtWon, h, prefersReducedMotion, set, withBusy } from '../ui/dom.ts';
@@ -62,6 +63,7 @@ export function memoryPage(storeParam: string | null): Page {
     const hide = (i: number) => { const c = cards[i]!; c.btn.classList.remove('is-open'); c.btn.setAttribute('aria-label', `카드 ${i + 1}, 뒷면`); };
 
     async function flip(i: number) {
+      sfx('flip');
       const c = cards[i]!;
       if (busy || c.btn.classList.contains('is-open')) return;
       busy = true;
@@ -72,7 +74,7 @@ export function memoryPage(storeParam: string | null): Page {
         if (r.result === 'match' && r.other) {
           matched = r.matchedPairs; statPairs.textContent = `${matched}/${g.pairs}`;
           [i, r.other.index].forEach((k) => cards[k]!.btn.classList.add('is-matched'));
-          haptic('success');
+          haptic('success', false); sfx('combo');
         } else if (r.result === 'miss' && r.other) {
           haptic('error');
           await new Promise((res) => setTimeout(res, prefersReducedMotion() ? 500 : 800));

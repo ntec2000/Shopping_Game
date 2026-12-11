@@ -1,3 +1,4 @@
+import { play } from './sfx.ts';
 // Lucian UX/UI Prompt #331 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#331
 // 룰렛: 칸이 보이는 원판이 돌다가 서버가 정한 칸에서 천천히 멈춘다. 위쪽 바늘이 멈춘 칸을 가리킨다.
 import { h, prefersReducedMotion, svg } from './dom.ts';
@@ -32,7 +33,17 @@ export function rouletteWheel(segments: number[], names: string[] = []) {
     if (prefersReducedMotion()) { (disc as unknown as SVGGElement).style.transform = `rotate(${end}deg)`; return Promise.resolve(); }
     const anim = (disc as unknown as Element).animate([{ transform: `rotate(${from}deg)` }, { transform: `rotate(${end}deg)` }],
       { duration: 4200, easing: 'cubic-bezier(.12,.62,.12,1)', fill: 'forwards' });
-    return anim.finished.then(() => {});
+    // 칸 경계를 지날 때마다 '틱' 소리 (실제 돌아간 각도를 읽어서)
+    let lastSeg = Math.floor(from / step), on = true;
+    const watch = () => {
+      if (!on) return;
+      const m = new DOMMatrixReadOnly(getComputedStyle(disc as unknown as Element).transform);
+      const a = (Math.atan2(m.b, m.a) * 180) / Math.PI, seg = Math.floor((a + 360) / step);
+      if (seg !== lastSeg) { lastSeg = seg; play('spin'); }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+    return anim.finished.then(() => { on = false; });
   }
   function show(slot: number) { angle = 360 - (slot * step + step / 2); (disc as unknown as SVGGElement).style.transform = `rotate(${angle}deg)`; }
   return { el, spin, show };

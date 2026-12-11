@@ -149,7 +149,7 @@ final class App
             ['POST', "#^/v1/minigames/memory/$id/flip$#", fn ($u, $k, $a) => $this->mini->memoryFlip($u, $a, $body()['index'] ?? null)],
             ['POST', '#^/v1/minigames/quiz$#', fn ($u) => $this->mini->quizStart($u, is_string($body()['kind'] ?? null) ? $body()['kind'] : 'quiz')],
             ['POST', "#^/v1/minigames/quiz/$id/answer$#", fn ($u, $k, $a) => $this->mini->quizAnswer($u, $a, $body()['q'] ?? null, $body()['choice'] ?? null)],
-            ['POST', '#^/v1/minigames/shoot$#', fn ($u) => $this->mini->shootStart($u, $body()['storeId'] ?? null)],
+            ['POST', '#^/v1/minigames/shoot$#', fn ($u) => $this->mini->shootStart($u, $body()['storeId'] ?? null, $body()['mode'] ?? 'rain')],
             ['POST', "#^/v1/minigames/shoot/$id/finish$#", fn ($u, $k, $a) => $this->mini->shootFinish($u, $a, $body()['hits'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/end$#", fn ($u, $k, $a) => $this->videos->end($u, $a, $body()['positionMs'] ?? 0)],
         ];
