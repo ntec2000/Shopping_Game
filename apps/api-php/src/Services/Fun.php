@@ -18,7 +18,18 @@ final class Fun
 {
     private const NAMES = ['roulette' => '오늘의 룰렛', 'gift' => '깜짝 선물 상자', 'fortune' => '오늘의 운세 확인'];
 
+    /** @var \Closure():list<string>|null 룰렛 칸에 넣을 매장 ID 목록 (App이 카탈로그에서 넣어 줌) */
+    public ?\Closure $storeIds = null;
+
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
+
+    /** 오늘의 룰렛 매장: 날짜로 섞어 칸 수만큼 (모두가 같은 날 같은 매장을 본다) */
+    public function rouletteStores(string $day): array
+    {
+        $ids = $this->storeIds ? ($this->storeIds)() : [];
+        usort($ids, fn ($a, $b) => crc32("$day:$a") <=> crc32("$day:$b") ?: strcmp($a, $b));
+        return array_slice($ids, 0, count($this->cfg->get('fun.roulette')));
+    }
 
     public function status(string $userId): array
     {
@@ -27,9 +38,43 @@ final class Fun
         foreach ($this->db->all('SELECT kind, prize, slot, credited FROM kg_fun_daily WHERE user_id = ? AND day = ?', [$userId, $day]) as $r) $rows[$r['kind']] = $r;
         $one = fn (string $k) => isset($rows[$k]) ? ['done' => true, 'prize' => (int) $rows[$k]['prize'], 'credited' => (int) $rows[$k]['credited']] : ['done' => false, 'prize' => null, 'credited' => 0];
         return [
-            'roulette' => $one('roulette') + ['segments' => array_map(fn ($s) => (int) $s[0], $this->cfg->get('fun.roulette')), 'slot' => isset($rows['roulette']) ? (int) $rows['roulette']['slot'] : null],
+            'roulette' => $one('roulette') + ['segments' => array_map(fn ($s) => (int) $s[0], $this->cfg->get('fun.roulette')), 'stores' => $this->rouletteStores(Db::kstDay($this->db->nowMs())), 'slot' => isset($rows['roulette']) ? (int) $rows['roulette']['slot'] : null],
             'gift' => $one('gift'), 'fortune' => $one('fortune') + ['points' => (int) $this->cfg->get('fun.fortune')],
+            'jackpot' => $this->jackpotView($userId, $day),
         ];
+    }
+
+    // ───────── 잭팟: 오늘의 매장 상품 6개로 3줄 맞추기 (무료, 하루 횟수 제한, 포인트만) ─────────
+    private function jackpotSpins(string $userId, string $day): int
+    {
+        return (int) ($this->db->one("SELECT value FROM kg_daily_reward_counters WHERE user_id = ? AND kst_date = ? AND counter = 'jackpot_spins'", [$userId, $day])['value'] ?? 0);
+    }
+    private function jackpotView(string $userId, string $day): array
+    {
+        $j = $this->cfg->get('fun.jackpot');
+        return ['spins' => $this->jackpotSpins($userId, $day), 'dailySpins' => (int) $j['dailySpins'], 'stores' => $this->rouletteStores($day),
+            'pays' => ['three' => (int) $j['three'], 'two' => (int) $j['two'], 'none' => (int) $j['none']]];
+    }
+    public function jackpot(string $userId): array
+    {
+        $day = Db::kstDay($this->db->nowMs());
+        $j = $this->cfg->get('fun.jackpot');
+        $n = count($this->rouletteStores($day));
+        if ($n < 3) throw ApiError::conflict('JACKPOT_CLOSED', '잭팟을 준비 중이에요');
+        $r = $this->db->tx(function () use ($userId, $day, $j, $n) {
+            $this->ledger->lockWallet($userId);
+            $spin = $this->jackpotSpins($userId, $day) + 1;
+            if ($spin > (int) $j['dailySpins']) return null;
+            $this->db->run("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES (?, ?, 'jackpot_spins', 1) ON DUPLICATE KEY UPDATE value = value + 1", [$userId, $day]);
+            $reels = [random_int(0, $n - 1), random_int(0, $n - 1), random_int(0, $n - 1)];
+            $same = max(array_count_values($reels));
+            $prize = (int) ($same === 3 ? $j['three'] : ($same === 2 ? $j['two'] : $j['none']));
+            $got = $prize > 0 ? $this->ledger->credit($userId, $prize, $same === 3 ? '잭팟 777' : '잭팟', "jackpot:$day:$spin") : 0;
+            return ['reels' => $reels, 'match' => $same, 'prize' => $prize, 'credited' => $got, 'spins' => $spin];
+        });
+        if ($r === null) throw ApiError::conflict('ALREADY_CLAIMED', '오늘 잭팟은 다 돌렸어요. 내일 다시 할 수 있어요');
+        $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$userId])['balance'] ?? 0);
+        return $r + ['points' => $bal, 'limited' => $r['credited'] < $r['prize'], 'dailySpins' => (int) $j['dailySpins']];
     }
 
     public function play(string $userId, string $kind): array

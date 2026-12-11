@@ -84,3 +84,6 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .ad-toast { transition: none; } }
 .ad-table td { word-break: keep-all; }
+.ad-details { margin: 12px 0 0; }
+.ad-details summary { cursor: pointer; font-weight: 700; color: var(--p-ink); padding: 6px 0; }
+.ad-details .ad-grid { margin-top: 8px; }

@@ -10,7 +10,8 @@ const CB = DEV_POLICY.mini.shoot;
 export function shootPage(storeParam: string | null): Page {
   const el = h('div', {});
   let raf = 0, alive = true;
-  const stop = () => { cancelAnimationFrame(raf); };
+  let onModal: ((e: Event) => void) | null = null;
+  const stop = () => { cancelAnimationFrame(raf); if (onModal) document.removeEventListener('kkb-modal', onModal); onModal = null; };
 
   async function pick() {
     stop();
@@ -39,7 +40,15 @@ export function shootPage(storeParam: string | null): Page {
     let g: ShootGame;
     try { g = await api.shootStart(store.id); } catch (e) { showError(e); return void pick(); }
     const items = new Map<string, CardItem>(store.items.map((i) => [i.id, { ...i, img: i.img ?? null, storeName: store.name, hue: store.hue }]));
-    const t0 = performance.now();
+    let t0 = performance.now(), pausedAt: number | null = null;
+    const clock = () => (pausedAt ?? performance.now()) - t0;
+    // 광고·안내 팝업이 뜨면 잠시 멈추고, 닫으면 이어서 (게임 시간만 멈춤)
+    onModal = (e: Event) => {
+      const d = (e as CustomEvent<string>).detail;
+      if (d === 'open' && pausedAt === null) { pausedAt = performance.now(); arena.classList.add('is-paused'); }
+      if (d === 'close' && pausedAt !== null) { t0 += performance.now() - pausedAt; pausedAt = null; arena.classList.remove('is-paused'); }
+    };
+    document.addEventListener('kkb-modal', onModal);
     const hits: ShootHit[] = [];
     let chain = 0;
     let won = 0;
@@ -53,8 +62,8 @@ export function shootPage(storeParam: string | null): Page {
     const reduce = prefersReducedMotion();
 
     function hit(t: number, node: HTMLElement, ev: PointerEvent) {
-      if (gone.has(t)) return;
-      const at = Math.round(performance.now() - t0);
+      if (gone.has(t) || pausedAt !== null) return;
+      const at = Math.round(clock());
       gone.add(t);
       // 콤보 표시 (실제 보너스는 서버가 다시 계산)
       const lastAt = hits.length ? hits[hits.length - 1]!.at : -Infinity;
@@ -86,7 +95,7 @@ export function shootPage(storeParam: string | null): Page {
 
     function frame() {
       if (!alive) return;
-      const now = performance.now() - t0;
+      const now = clock();
       const H = arena.clientHeight, W = arena.clientWidth;
       for (const tg of g.targets) {
         const age = now - tg.spawnMs;

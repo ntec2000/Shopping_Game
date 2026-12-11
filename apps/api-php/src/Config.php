@@ -13,7 +13,7 @@ final class Config
         'version' => 'dev-2026-12-11',
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
         'daily' => ['total' => 10000, 'caps' => ['attendance' => 300, 'timer' => 1000, 'video' => 4000, 'mini' => 2400, 'quiz' => 1500,
-            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'etc' => 500]],
+            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'etc' => 500]],
         'attendanceWeekBonus' => 10000, // 7일 연속 출석 완성 보너스 (하루 상한 제외)
         'payoutEnabled' => false,
         'attendanceRewards' => [300, 300, 300, 300, 300, 300, 300],
@@ -33,7 +33,8 @@ final class Config
             'joinPoints' => 100, 'winPoints' => 1500, 'aiMin' => 10, 'aiMax' => 1000, 'aiWinFromPermille' => 330, 'aiWinToPermille' => 920],
         // 하루 한 번 즐길거리: 룰렛 [포인트, 가중치], 선물 상자 [포인트, 가중치], 운세 확인
         'fun' => ['roulette' => [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]],
-            'gift' => [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], 'fortune' => 100],
+            'gift' => [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], 'fortune' => 100,
+            'jackpot' => ['dailySpins' => 5, 'three' => 300, 'two' => 30, 'none' => 5]],
         // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
         'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10],
         'exchange' => [

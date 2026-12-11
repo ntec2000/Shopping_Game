@@ -59,6 +59,7 @@ final class App
         $this->live = new Live($db, $cfg, $ledger);
         $this->live->metaPath = "$data/auctions.json";
         $this->fun = new Fun($db, $cfg, $ledger);
+        $this->fun->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->quizBank = new QuizBank($db, $cfg, $ledger);
         $this->quizBank->metaPath = "$data/quiz.json";
         $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz.json");
@@ -114,6 +115,7 @@ final class App
             ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
             ['GET', '#^/v1/fun$#', fn ($u) => $this->fun->status($u)],
             ['POST', '#^/v1/fun/(roulette|gift|fortune)$#', fn ($u, $k, $a) => $this->fun->play($u, $a)],
+            ['POST', '#^/v1/fun/jackpot$#', fn ($u) => $this->fun->jackpot($u)],
             ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
             ['POST', '#^/v1/quiz/bank/start$#', fn ($u) => $this->quizBank->start($u, $body()['category'] ?? null)],
             ['POST', "#^/v1/quiz/bank/$id/answer$#", fn ($u, $k, $a) => $this->quizBank->answer($u, $a, $body())],

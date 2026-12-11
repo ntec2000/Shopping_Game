@@ -43,10 +43,12 @@ export interface LiveRound {
 export interface LiveOverview { now: string; current: LiveRound; next: LiveRound; policy: { joinPoints: number; winPoints: number; preMin: number; periodMin: number } }
 export interface LiveResult { credited: number; round: LiveRound; points: number }
 export interface FunStatus {
-  roulette: { done: boolean; prize: number | null; credited: number; segments: number[]; slot: number | null };
+  roulette: { done: boolean; prize: number | null; credited: number; segments: number[]; stores?: string[]; slot: number | null };
   gift: { done: boolean; prize: number | null; credited: number };
   fortune: { done: boolean; prize: number | null; credited: number; points: number };
+  jackpot?: { spins: number; dailySpins: number; stores: string[]; pays: { three: number; two: number; none: number } };
 }
+export interface JackpotResult { reels: number[]; match: number; prize: number; credited: number; spins: number; dailySpins: number; points: number; limited: boolean }
 export type FunKind = 'roulette' | 'gift' | 'fortune';
 export interface FunResult { prize: number; slot: number | null; credited: number; points: number; limited: boolean }
 export interface TriviaCategory { id: string; name: string; icon: string; count: number; my: { answered: number; correct: number; best: number } }
@@ -100,7 +102,9 @@ export interface HeartbeatResult { credited: number; summary: RewardSummary['vid
 
 // ── 가상 매장 미니게임 ──
 export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string }
-export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[]; intro?: string | null; registered?: boolean }
+export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[]; intro?: string | null; registered?: boolean;
+  /** 홍보 정보 (가상 매장은 catalog.json, 관리자 매장은 관리자 화면에서 입력) */
+  slogan?: string; address?: string; hours?: string; contact?: string; tags?: string[]; promo?: string }
 export interface StoreCatalog { notice: string; stores: Store[] }
 export interface CardItem { id: string; name: string; price: number; img: string | null; emoji?: string; storeName: string; hue: number }
 export interface MiniStatus {
@@ -150,6 +154,7 @@ export interface Api {
   live(): Promise<LiveOverview>;
   fun(): Promise<FunStatus>;
   funPlay(kind: FunKind): Promise<FunResult>;
+  jackpot(): Promise<JackpotResult>;
   triviaBank(): Promise<TriviaBank>;
   triviaStart(category: string): Promise<TriviaRun>;
   triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;

@@ -1,3 +1,4 @@
+import { storeInfoList } from '../ui/storecard.ts';
 import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } from '../api/index.ts';
 import { fmtWon, h, set } from '../ui/dom.ts';
 import { chipBar } from '../ui/chipbar.ts';
@@ -36,8 +37,9 @@ export function playHubPage(): Page {
         h('section', { class: 'sheet', 'aria-labelledby': 'fun' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'fun' }, '오늘의 즐길거리'), h('span', { class: 'muted' }, '하루 한 번 무료')),
           h('div', { class: 'funrow' },
-            h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎡'), h('b', {}, '룰렛'), h('small', {}, '최대 1,000P')),
+            h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎡'), h('b', {}, '매장 룰렛'), h('small', {}, '최대 1,000P')),
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, '선물 상자'), h('small', {}, '10~1,000P')),
+            h('a', { class: 'funrow__tile', href: '#/jackpot' }, h('span', { 'aria-hidden': 'true' }, '🎰'), h('b', {}, '매장 잭팟'), h('small', {}, '하루 5번')),
             h('a', { class: 'funrow__tile', href: '#/fortune' }, h('span', { 'aria-hidden': 'true' }, '🔮'), h('b', {}, '오늘의 운세'), h('small', {}, '음식 추천 +100P')))),
         h('a', { class: 'tv-banner', href: '#/trivia' }, h('span', { 'aria-hidden': 'true' }, '🧠'),
           h('span', {}, h('b', {}, '상식 퀴즈 30분야'), h('small', {}, '역사·여행·수도·국기·신조어… 맞힐 때마다 20P'))),
@@ -109,7 +111,9 @@ export function storePage(id: string): Page {
       set(el,
         h('section', { class: 'sheet store-hero' },
           photoFan(s.items.map((i) => ({ art: () => productArt(i, s.hue, 'fan__art'), caption: i.name, sub: fmtWon(i.price) })), `${s.name} 상품 사진`),
-          h('div', { class: 'sheet__head' }, h('h2', {}, s.name), h('span', { class: 'tag' }, s.type))),
+          h('div', { class: 'sheet__head' }, h('h2', {}, s.name), h('span', { class: 'tag' }, s.type)),
+          s.slogan ? h('p', { class: 'spc__slogan' }, s.slogan) : null,
+          s.promo ? h('p', { class: 'spc__promo' }, h('b', {}, '이벤트'), ' ', s.promo) : null),
         bar.el,
         h('section', { class: 'sheet', id: 'st-menu', 'aria-label': '메뉴' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '메뉴')),
@@ -122,6 +126,7 @@ export function storePage(id: string): Page {
         h('section', { class: 'sheet', id: 'st-info', 'aria-label': '매장 정보' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '매장 정보')),
           s.intro ? h('p', {}, s.intro) : null,
+          storeInfoList(s),
           h('p', { class: 'notice' }, s.registered ? '관리자가 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.')));
       bar.watch(); page.dispose = bar.dispose;
     } catch { set(el, retryView(load)); }

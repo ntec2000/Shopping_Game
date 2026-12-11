@@ -16,7 +16,7 @@ import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
 import { comboOf } from './combo.ts';
-import type { Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+import type { JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
 const toItems = (stores: StoreCatalog['stores']) => new Map<string, CardItem>(stores.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, emoji: i.emoji, storeName: s.name, hue: s.hue }] as const)));
@@ -43,7 +43,7 @@ interface State {
   mini?: { day: string; memory: number; shoot: number; quiz?: number } & Partial<Record<EasyKind, number>>;
   myStores?: MyStore[];
   live?: Record<string, LiveStored>;
-  fun?: { day: string; done: Partial<Record<FunKind, { prize: number; slot: number | null; credited: number }>> };
+  fun?: { day: string; done: Partial<Record<FunKind, { prize: number; slot: number | null; credited: number }>>; spins?: number };
   trivia?: { day: string; runs: number; stats: Record<string, { answered: number; correct: number; best: number }>; cur: { id: string; cat: string; ans: number[]; picks: (number | null)[]; earned: number } | null };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
@@ -75,7 +75,13 @@ const VIDEOS: VideoItem[] = [
   { id: 'v6', title: '무선 청소기 흡입력 실험', store: '가전 리뷰', durationMs: 55_000, hue: 200, tag: '광고', ad: true },
 ];
 
-const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune' };
+/** PHP crc32와 같은 값 (룰렛 매장 순서를 서버와 맞춤) */
+function crc32(str: string): number {
+  let c = ~0; const b = new TextEncoder().encode(str);
+  for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+  return (~c) >>> 0;
+}
+const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot' };
 const EXEMPT = ['attendance-week', 'merge', 'admin'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
@@ -275,7 +281,22 @@ export class MockApi implements Api {
   async fun() {
     await delay();
     const f = this.funToday(), one = (k: FunKind) => ({ done: !!f.done[k], prize: f.done[k]?.prize ?? null, credited: f.done[k]?.credited ?? 0 });
-    return { roulette: { ...one('roulette'), segments: C.fun.roulette.map((x) => x[0]!), slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune } };
+    const ids = this.todayStores(), J = C.fun.jackpot;
+    return { roulette: { ...one('roulette'), segments: C.fun.roulette.map((x) => x[0]!), stores: ids, slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune },
+      jackpot: { spins: f.spins ?? 0, dailySpins: J.dailySpins, stores: ids, pays: { three: J.three, two: J.two, none: J.none } } };
+  }
+  private todayStores() { const day = kstDay(this.now()); return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.roulette.length); }
+  async jackpot(): Promise<JackpotResult> {
+    await delay();
+    const f = this.funToday(), J = C.fun.jackpot, n = this.todayStores().length;
+    const spin = (f.spins ?? 0) + 1;
+    if (spin > J.dailySpins) fail(409, 'ALREADY_CLAIMED', '오늘 잭팟은 다 돌렸어요. 내일 다시 할 수 있어요');
+    f.spins = spin;
+    const reels = [0, 1, 2].map(() => Math.floor(Math.random() * n));
+    const cnt: Record<number, number> = {}; for (const r of reels) cnt[r] = (cnt[r] ?? 0) + 1;
+    const match = Math.max(...Object.values(cnt)), prize = match === 3 ? J.three : match === 2 ? J.two : J.none;
+    const credited = this.credit(prize, match === 3 ? '잭팟 777' : '잭팟', `jackpot:${f.day}:${spin}`); this.save();
+    return { reels, match, prize, credited, spins: spin, dailySpins: J.dailySpins, points: this.s.points, limited: credited < prize };
   }
   async funPlay(kind: FunKind) {
     await delay();

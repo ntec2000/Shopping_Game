@@ -1,3 +1,4 @@
+import { jackpotPage } from './pages/jackpot.ts';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import { renderShell, type Page } from './ui/shell.ts';
@@ -17,6 +18,7 @@ import { funPage } from './pages/fun.ts';
 import { fortunePage } from './pages/fortune.ts';
 import { triviaListPage, triviaPlayPage } from './pages/trivia.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
+import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 
 const root = document.getElementById('app')!;
@@ -43,6 +45,7 @@ function resolve(hash: string): [string, Page] {
     case '#/live': return [route, livePage()];
     case '#/me': return [route, mePage()];
     case '#/roulette': return [route, funPage()];
+    case '#/jackpot': return [route, jackpotPage()];
     case '#/fortune': return [route, fortunePage()];
     case '#/trivia': return [route, triviaListPage()];
     case '#/videos': return [route, videosPage()];
@@ -62,3 +65,4 @@ function navigate() {
 window.addEventListener('hashchange', navigate);
 navigate();
 startLiveReminders();
+startStoreAds();

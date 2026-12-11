@@ -6,7 +6,7 @@ import { loading, retryView } from './common.ts';
 /** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
 const CAT: Record<string, string> = {
   attendance: '출석', timer: '타이머', video: '영상', mini: '미니 게임', quiz: '퀴즈', auction: '경매',
-  gift: '선물 상자', roulette: '룰렛', fortune: '운세', etc: '기타',
+  gift: '선물 상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', etc: '기타',
 };
 
 export function mePage(): Page {

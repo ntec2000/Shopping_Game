@@ -113,7 +113,7 @@ async function showApp() {
 }
 
 // ───────── 대시보드 ─────────
-const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', etc: '기타' };
+const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', etc: '기타' };
 async function dash(box: HTMLElement) {
   const d = await req('GET', 'dashboard');
   const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
@@ -213,9 +213,18 @@ async function stores(box: HTMLElement) {
       await req('POST', `stores/${s.id}/items`, { name: iname.value, price: Number(iprice.value), image: f ? await shrink(f) : null });
       toast('상품을 추가했어요'); await reload(box, stores);
     });
+    // 홍보 정보 (매장 상세·룰렛·광고 팝업에 보임)
+    const info: Record<string, HTMLInputElement> = {};
+    const INFO: [string, string, number, string][] = [['slogan', '한 줄 소개', 60, '예: 새벽 5시에 굽는 빵'], ['intro', '자세한 소개', 200, ''], ['address', '주소', 120, '예: 서울 마포구 …'],
+      ['hours', '영업시간', 60, '예: 09:00~21:00 (월 휴무)'], ['contact', '문의', 60, '예: 02-000-0000 또는 까까바 앱 채팅'], ['tags', '태그 (쉼표로)', 120, '예: 포장, 배달, 단체석'], ['promo', '이벤트·혜택', 120, '예: 저녁 7시 이후 30% 할인']];
+    for (const [k, , max, ph] of INFO) info[k] = inp({ maxlength: max, placeholder: ph, value: s[k] ?? '' });
+    const saveInfo = h('button', { class: 'ad-btn', type: 'button' }, '홍보 정보 저장');
+    act(saveInfo, async () => { await req('POST', `stores/${s.id}/info`, Object.fromEntries(Object.entries(info).map(([k, i]) => [k, i.value]))); toast('홍보 정보를 저장했어요'); });
+    const infoBox = h('details', { class: 'ad-details' }, h('summary', {}, '홍보 정보 (매장 상세·룰렛·광고에 보여요)'),
+      h('div', { class: 'ad-grid' }, ...INFO.map(([k, label]) => field(label, info[k]!))), h('div', { class: 'ad-actions' }, saveInfo));
     box.append(h('article', { class: 'ad-card' },
       h('div', { class: 'ad-card__head' }, h('div', {}, h('h3', {}, s.name), h('p', { class: 'ad-sub' }, `${s.type}${s.intro ? ' · ' + s.intro : ''}${s.byAdmin ? '' : ' · 예전 회원 등록'}`)), sel),
-      items,
+      items, infoBox,
       (s.items as J[]).length < r.maxItems
         ? h('div', { class: 'ad-row ad-row--wrap' }, iname, iprice, ifile, iadd)
         : h('p', { class: 'ad-note' }, `상품은 매장당 ${r.maxItems}개까지예요`)));

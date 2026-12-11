@@ -9,7 +9,7 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   let done = false;
   const close = () => {
     if (done) return; done = true;
-    root.classList.add('is-out'); document.removeEventListener('keydown', key);
+    root.classList.add('is-out'); document.removeEventListener('keydown', key); window.removeEventListener('hashchange', close);
     setTimeout(() => root.remove(), 180);
     document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'close' }));
     opts.onClose?.(); prev?.focus?.();
@@ -18,6 +18,7 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   x.addEventListener('click', close);
   root.addEventListener('click', (e) => { if (e.target === root && opts.closable !== false) close(); });
   document.addEventListener('keydown', key);
+  window.addEventListener('hashchange', close); // 다른 화면으로 가면 닫힘
   document.body.append(root);
   document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'open' }));
   requestAnimationFrame(() => box.focus());

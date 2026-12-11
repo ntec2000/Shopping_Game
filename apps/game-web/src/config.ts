@@ -5,7 +5,7 @@
 export const DEV_POLICY = {
   version: 'dev-2026-12-11',
   /** 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 남고 상한만 매일 새로 시작 */
-  daily: { total: 10_000, caps: { attendance: 300, timer: 1000, video: 4000, mini: 2400, quiz: 1500, auction: 2000, gift: 1000, roulette: 2000, fortune: 100, etc: 500 } as Record<string, number> },
+  daily: { total: 10_000, caps: { attendance: 300, timer: 1000, video: 4000, mini: 2400, quiz: 1500, auction: 2000, gift: 1000, roulette: 2000, fortune: 100, jackpot: 1000, etc: 500 } as Record<string, number> },
   attendanceRewards: [300, 300, 300, 300, 300, 300, 300],
   attendanceWeekBonus: 10_000,
   timer: { intervalSec: 1200, reward: 100, dailyLimit: 10 },
@@ -27,7 +27,7 @@ export const DEV_POLICY = {
     shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 400], [20, 300], [10, 200]] as [number, number][], comboGapMs: 700, comboPoints: { 2: 10, 3: 20, 4: 40, 5: 60 } as Record<number, number>, comboMax: 300 },
   },
   game2: { dailyAuctions: 6 },
-  fun: { roulette: [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]], gift: [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], fortune: 100 },
+  fun: { roulette: [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]], gift: [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], fortune: 100, jackpot: { dailySpins: 5, three: 300, two: 30, none: 5 } },
   quizBank: { questions: 10, pointsPerCorrect: 20, dailyRuns: 10 },
   live: { periodMin: 30, preMin: 20, durationSec: 600, tickSec: 5, floorPermille: 300, joinPoints: 100, winPoints: 1500, aiMin: 10, aiMax: 1000, aiWinFromPermille: 330, aiWinToPermille: 920 },
   stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },

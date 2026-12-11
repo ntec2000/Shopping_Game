@@ -355,6 +355,10 @@ $adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => '단팥빵', 'pric
 $adm('POST', "/v1/admin/stores/{$st['id']}/status", ['status' => 'HIDDEN']);
 check(!$inCat(), '숨긴 매장은 게임에서 빠짐');
 $adm('POST', "/v1/admin/stores/{$st['id']}/status", ['status' => 'APPROVED']);
+check($adm('POST', "/v1/admin/stores/{$st['id']}/info", ['slogan' => '매일 굽는 빵', 'address' => '서울 어딘가 1', 'hours' => '09:00~21:00', 'tags' => '포장, 예약', 'promo' => '저녁 30% 할인'])[1]['ok'] === true, '매장 홍보 정보 저장');
+$mine = array_values(array_filter(req('GET', '/v1/stores', 0)[1]['stores'], fn ($x) => $x['id'] === $st['id']))[0] ?? [];
+check(($mine['slogan'] ?? '') === '매일 굽는 빵' && ($mine['tags'] ?? []) === ['포장', '예약'] && ($mine['promo'] ?? '') === '저녁 30% 할인', '홍보 정보가 매장 정보에 보임');
+check($adm('POST', "/v1/admin/stores/{$st['id']}/info", ['slogan' => str_repeat('가', 61)])[0] === 422, '홍보 정보 길이 검사');
 check(count($adm('GET', '/v1/admin/stores')[1]['stores']) >= 1, '관리자 매장 목록');
 req('GET', '/v1/rewards/summary', 53);
 $b0 = (int) $sql('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [u(53)])->fetchColumn();
@@ -459,6 +463,16 @@ check($c === 200 && $ft['credited'] === 100, '운세 확인 100P');
 check(req('GET', '/v1/fun', 80)[1]['gift']['done'] === true, '즐길거리: 오늘 한 것 표시');
 $fr = burst(5, '/v1/fun/gift', 81, fn ($i) => idk());
 check(count(array_filter($fr, fn ($r) => $r[0] === 200)) === 1, '선물 상자: 동시 5번 눌러도 1번');
+// ── v5: 매장 룰렛·잭팟 ──
+$fs = req('GET', '/v1/fun', 83)[1];
+check(count($fs['roulette']['stores']) === 6 && $fs['jackpot']['dailySpins'] === 5 && $fs['jackpot']['stores'] === $fs['roulette']['stores'], '룰렛·잭팟: 오늘의 매장 6곳');
+$jr = burst(8, '/v1/fun/jackpot', 84, fn ($i) => idk());
+$ok = array_values(array_filter($jr, fn ($r) => $r[0] === 200));
+check(count($ok) === 5, '잭팟: 동시에 8번 눌러도 하루 5번');
+$pay = ['3' => 300, '2' => 30, '1' => 5];
+check(!array_filter($ok, fn ($r) => $r[1]['prize'] !== $pay[(string) $r[1]['match']] || count($r[1]['reels']) !== 3), '잭팟: 맞춘 개수대로 지급');
+$sum = (int) $sql("SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger WHERE user_id = '" . u(84) . "' AND source_key LIKE 'jackpot:%'")->fetchColumn();
+check($sum === array_sum(array_map(fn ($r) => $r[1]['credited'], $ok)), '잭팟: 원장 합계 일치');
 
 // ── 상식 퀴즈 30분야 ──
 [$c, $qb] = req('GET', '/v1/quiz/bank', 82);

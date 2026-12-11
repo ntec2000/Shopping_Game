@@ -1,4 +1,7 @@
-import { api, type FunStatus } from '../api/index.ts';
+import { api, type FunStatus, type Store } from '../api/index.ts';
+import { openModal } from '../ui/modal.ts';
+import { storePromoCard } from '../ui/storecard.ts';
+import { loadStores } from './play.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
 import { giftBox } from '../ui/giftbox.ts';
@@ -11,12 +14,14 @@ export function funPage(): Page {
   const el = h('div', {});
   async function load() {
     el.replaceChildren(loading(2));
-    try { const st = await api.fun(); el.replaceChildren(roulette(st), gift(st), h('p', { class: 'notice' }, '무료로 하루 한 번씩 할 수 있어요. 포인트만 받으며 돈을 걸지 않아요.')); }
+    try { const [st, cat] = await Promise.all([api.fun(), loadStores()]); el.replaceChildren(roulette(st, cat.stores), gift(st), h('p', { class: 'notice' }, '무료로 하루 한 번씩 할 수 있어요. 포인트만 받으며 돈을 걸지 않아요.')); }
     catch { el.replaceChildren(retryView(load)); }
   }
 
-  function roulette(st: FunStatus) {
-    const r = st.roulette, wheel = rouletteWheel(r.segments);
+  function roulette(st: FunStatus, cat: Store[]) {
+    const r = st.roulette, stores = (r.stores ?? []).map((id) => cat.find((x) => x.id === id)).filter((x): x is Store => !!x);
+    const wheel = rouletteWheel(r.segments, stores.length === r.segments.length ? stores.map((x) => x.name) : []);
+    const showStore = (slot: number, prize: number) => { const s = stores[slot]; if (s) openModal(storePromoCard(s, { badge: `${fmtNum(prize)}P 당첨` }), { label: `${s.name} 매장 안내` }); };
     const msg = h('p', { class: 'fun__msg', 'aria-live': 'polite' }, r.done ? `오늘 ${fmtNum(r.prize ?? 0)}P를 받았어요` : '한 번 돌려 보세요');
     const btn = h('button', { class: 'btn btn--block btn--lg', type: 'button', disabled: r.done }, r.done ? '내일 다시 돌릴 수 있어요' : '룰렛 돌리기');
     if (r.done && r.slot !== null) wheel.show(r.slot);
@@ -25,14 +30,17 @@ export function funPage(): Page {
         const res = await api.funPlay('roulette');
         msg.textContent = '두근두근…';
         await wheel.spin(res.slot ?? 0); haptic('success');
+        showStore(res.slot ?? 0, res.prize);
         msg.textContent = res.limited ? `${fmtNum(res.prize)}P 당첨! 오늘 한도로 ${fmtNum(res.credited)}P만 받았어요` : `${fmtNum(res.prize)}P 당첨!`;
         toast(`룰렛 +${fmtNum(res.credited)}P`); void refreshPoints(res.points);
         btn.textContent = '내일 다시 돌릴 수 있어요'; btn.dataset.done = '1';
       } catch (e) { showError(e); }
     }).then(() => { if (btn.dataset.done) btn.disabled = true; }));
     return h('section', { class: 'sheet fun', 'aria-labelledby': 'fun-r' },
-      h('div', { class: 'sheet__head' }, h('h2', { id: 'fun-r' }, '오늘의 룰렛'), h('span', { class: 'muted num' }, `최대 ${fmtNum(Math.max(...r.segments))}P`)),
-      wheel.el, msg, btn);
+      h('div', { class: 'sheet__head' }, h('h2', { id: 'fun-r' }, '오늘의 매장 룰렛'), h('span', { class: 'muted num' }, `최대 ${fmtNum(Math.max(...r.segments))}P`)),
+      h('p', { class: 'muted' }, '걸린 매장의 포인트를 받고, 매장 소개를 볼 수 있어요.'),
+      wheel.el, msg, btn,
+      r.done && r.slot !== null && stores[r.slot] ? h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => showStore(r.slot!, r.prize ?? 0) }, `오늘 걸린 매장: ${stores[r.slot]!.name}`) : null);
   }
 
   function gift(st: FunStatus) {

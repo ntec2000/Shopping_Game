@@ -36,7 +36,7 @@ final class Admin
         'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'fun.fortune' => [0, 5000],
         'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
     ];
-    private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'etc'];
+    private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
 
@@ -75,6 +75,7 @@ final class Admin
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items$#', $p, $mm) => $this->logged('store.item', $this->stores->addItem(self::OWNER, $mm[1], $b()['name'] ?? null, $b()['price'] ?? null, $b()['image'] ?? null)),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items/([\w-]{1,60})/delete$#', $p, $mm) => $this->logged('store.item.delete', $this->stores->removeItem(self::OWNER, $mm[1], $mm[2])),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/status$#', $p, $mm) => $this->storeStatus($mm[1], $b()['status'] ?? null),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/info$#', $p, $mm) => $this->storeInfo($mm[1], $b()),
             $m === 'GET' && $p === '/v1/admin/ads' => ['ads' => $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id')],
             $m === 'POST' && $p === '/v1/admin/ads' => $this->saveAd($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/ads/([\w-]{1,40})/delete$#', $p, $mm) => $this->deleteAd($mm[1]),
@@ -219,12 +220,27 @@ final class Admin
     // ───────── 매장 ─────────
     private function storeList(): array
     {
-        $rows = $this->db->all('SELECT id, owner_id, name, type, intro, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
+        $rows = $this->db->all('SELECT id, owner_id, name, type, intro, slogan, address, hours, contact, tags, promo, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
         foreach ($rows as &$s) {
             $s['byAdmin'] = $s['owner_id'] === self::OWNER; unset($s['owner_id']);
             $s['items'] = $this->db->all('SELECT id, name, price, img FROM kg_store_items WHERE store_id = ? ORDER BY created_at', [$s['id']]);
         }
         return ['stores' => $rows, 'maxItems' => (int) $this->cfg->get('stores.maxItems')];
+    }
+    /** 매장 홍보 정보 (소개·주소·영업시간·연락·태그·이벤트) */
+    private function storeInfo(string $id, array $b): array
+    {
+        if (!$this->db->one('SELECT 1 FROM kg_stores WHERE id = ?', [$id])) throw ApiError::notFound('없는 매장이에요');
+        $lim = ['intro' => 200, 'slogan' => 60, 'address' => 120, 'hours' => 60, 'contact' => 60, 'tags' => 120, 'promo' => 120];
+        $v = [];
+        foreach ($lim as $k => $max) {
+            $t = trim(preg_replace('/[\x00-\x1f\x7f]/u', '', (string) ($b[$k] ?? '')));
+            if (mb_strlen($t) > $max) throw ApiError::badRequest('BAD_STORE', "$k 는 {$max}자까지예요");
+            $v[$k] = $t === '' ? null : $t;
+        }
+        $this->db->run('UPDATE kg_stores SET intro = ?, slogan = ?, address = ?, hours = ?, contact = ?, tags = ?, promo = ? WHERE id = ?', [...array_values($v), $id]);
+        $this->audit('store.info', true, ['id' => $id]);
+        return ['ok' => true];
     }
     private function storeStatus(string $id, mixed $status): array
     {
