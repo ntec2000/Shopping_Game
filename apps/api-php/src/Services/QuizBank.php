@@ -105,4 +105,29 @@ final class QuizBank
             return ['correct' => $ok, 'answer' => $items[$n]['ans'], 'credited' => $credited, 'answered' => $answered, 'score' => $correct, 'done' => $done, 'result' => $stats];
         });
     }
+
+    public const REPORT_REASONS = ['wrong_answer', 'two_answers', 'typo', 'photo', 'other'];
+
+    /** 문제 신고. 답한 문제만 신고할 수 있고, 같은 사람의 같은 문제 신고는 한 번만 센다. */
+    public function report(string $userId, string $runId, array $body): array
+    {
+        $n = $body['n'] ?? null; $reason = $body['reason'] ?? null;
+        if (!is_int($n) || !in_array($reason, self::REPORT_REASONS, true)) throw ApiError::badRequest('BAD_REPORT', '신고 이유를 골라 주세요');
+        $run = $this->db->one('SELECT items FROM kg_quiz_runs WHERE id = ? AND user_id = ?', [$runId, $userId]);
+        if (!$run) throw ApiError::notFound('없는 퀴즈예요');
+        $item = json_decode($run['items'], true)[$n] ?? null;
+        if (!$item) throw ApiError::badRequest('BAD_REPORT', '없는 문제예요');
+        if ($item['pick'] === null) throw ApiError::conflict('NOT_ANSWERED', '답을 고른 뒤에 신고할 수 있어요');
+        $qid = (int) $item['q'];
+        $day = Db::kstDay($this->db->nowMs());
+        return $this->db->tx(function () use ($userId, $qid, $reason, $day) {
+            $this->ledger->lockWallet($userId);
+            if ($this->ledger->counter($userId, $day, 'quiz_reports') >= $this->c('dailyReports')) throw ApiError::conflict('REPORT_LIMIT', '오늘은 신고를 더 할 수 없어요');
+            $new = $this->db->run('INSERT IGNORE INTO kg_quiz_reports (question_id, user_id, reason) VALUES (?, ?, ?)', [$qid, $userId, $reason])->rowCount() > 0;
+            if ($new) $this->ledger->bump($userId, $day, 'quiz_reports');
+            $cnt = (int) ($this->db->one('SELECT COUNT(*) n FROM kg_quiz_reports WHERE question_id = ?', [$qid])['n'] ?? 0);
+            if ($cnt >= $this->c('autoHideReports')) $this->db->run('UPDATE kg_quiz_questions SET active = 0 WHERE id = ? AND active = 1', [$qid]);
+            return ['ok' => true, 'duplicate' => !$new];
+        });
+    }
 }

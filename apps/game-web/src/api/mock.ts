@@ -16,7 +16,7 @@ import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
 import { comboOf } from './combo.ts';
-import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
 const toItems = (stores: StoreCatalog['stores']) => new Map<string, CardItem>(stores.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, emoji: i.emoji, storeName: s.name, hue: s.hue }] as const)));
@@ -45,6 +45,7 @@ interface State {
   live?: Record<string, LiveStored>;
   fun?: { day: string; done: Partial<Record<FunKind, { prize: number; slot: number | null; credited: number }>>; spins?: number };
   trivia?: { day: string; runs: number; stats: Record<string, { answered: number; correct: number; best: number }>; cur: { id: string; cat: string; ans: number[]; picks: (number | null)[]; earned: number } | null };
+  reports?: string[];
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
   orders: ExchangeOrder[];
@@ -357,6 +358,26 @@ export class MockApi implements Api {
     return { correct: ok, answer: r.ans[n]!, credited, answered, score, done, result };
   }
 
+  async badges(): Promise<{ stats: BadgeStats }> {
+    await delay();
+    const st = Object.values(this.triv().stats), led = this.s.ledger;
+    const cnt = (re: RegExp) => led.filter((e) => re.test(e.id)).length;
+    return { stats: {
+      attendance: cnt(/^attendance:/), quizAnswered: st.reduce((a, x) => a + x.answered, 0), quizCorrect: st.reduce((a, x) => a + x.correct, 0),
+      quizCategories: st.filter((x) => x.answered > 0).length, quizPerfect: 0,
+      auctionWins: Object.values(this.s.rounds).filter((r) => r.status === 'WON').length,
+      liveEntries: Object.keys(this.s.live ?? {}).length, liveWins: 0, videos: cnt(/^video:done:/), miniGames: cnt(/^mini:/),
+    } };
+  }
+  async triviaReport(runId: string, n: number, _reason: TriviaReportReason) {
+    await delay();
+    const t = this.triv(), r = t.cur;
+    if (!r || r.id !== runId) return fail(404, 'NOT_FOUND', '없는 퀴즈예요');
+    if (r.picks[n] === null || r.picks[n] === undefined) fail(409, 'NOT_ANSWERED', '답을 고른 뒤에 신고할 수 있어요');
+    const key = `${runId}:${n}`, rep = (this.s.reports ??= []);
+    const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
+    return { ok: true as const, duplicate };
+  }
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }

@@ -38,7 +38,7 @@ final class Config
         // 매장 광고 포인트 (회원 포인트와 따로, 현금으로 못 바꿈): 1P = 1원, 홍보 하루 값
         'adPoints' => ['pointWon' => 1, 'dailyPrice' => 10000, 'minOrder' => 10000, 'maxOrder' => 5000000, 'maxDays' => 90],
         // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
-        'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10],
+        'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10, 'autoHideReports' => 5, 'dailyReports' => 30],
         'exchange' => [
             ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 10000, 'faceValueWon' => 1000, 'validDays' => 30],
             ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 2000, 'faceValueWon' => 0, 'validDays' => 30],

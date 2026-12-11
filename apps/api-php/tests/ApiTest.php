@@ -516,6 +516,30 @@ check(req('POST', "/v1/quiz/bank/{$run['id']}/answer", 82, ['n' => 0, 'choice' =
 $cat = array_values(array_filter(req('GET', '/v1/quiz/bank', 82)[1]['categories'], fn ($x) => $x['id'] === 'capital'))[0];
 check($cat['my']['answered'] === 10 && $cat['my']['correct'] === $score, '퀴즈: 분야별 내 기록');
 
+// ── 퀴즈 문제 신고 ──
+check(req('POST', "/v1/quiz/bank/{$run['id']}/report", 82, ['n' => 0, 'reason' => 'nope'])[1]['code'] === 'BAD_REPORT', '신고: 이유 검증');
+check(req('POST', "/v1/quiz/bank/{$run['id']}/report", 83, ['n' => 0, 'reason' => 'typo'])[0] === 404, '신고: 남의 판 불가');
+[$c, $rq] = req('POST', '/v1/quiz/bank/start', 82, ['category' => 'capital']);
+check(req('POST', "/v1/quiz/bank/{$rq['id']}/report", 82, ['n' => 0, 'reason' => 'typo'])[1]['code'] === 'NOT_ANSWERED', '신고: 답하기 전엔 불가');
+$qid = (int) json_decode($pdo->query("SELECT items FROM kg_quiz_runs WHERE id = " . $pdo->quote($run['id']))->fetchColumn(), true)[0]['q'];
+for ($i = 1; $i <= 3; $i++) $pdo->exec("INSERT INTO kg_quiz_reports (question_id, user_id, reason) VALUES ($qid, 'tester-$i', 'typo')");
+check(req('POST', "/v1/quiz/bank/{$run['id']}/report", 82, ['n' => 0, 'reason' => 'wrong_answer'])[1]['duplicate'] === false, '신고: 접수');
+check(req('POST', "/v1/quiz/bank/{$run['id']}/report", 82, ['n' => 0, 'reason' => 'typo'])[1]['duplicate'] === true, '신고: 같은 사람 중복은 한 번만');
+check((int) $pdo->query("SELECT active FROM kg_quiz_questions WHERE id = $qid")->fetchColumn() === 1, '신고: 4명까지는 문제 유지');
+$pdo->exec("INSERT INTO kg_quiz_reports (question_id, user_id, reason) VALUES ($qid, 'tester-9', 'other')");
+req('POST', "/v1/quiz/bank/{$run['id']}/report", 82, ['n' => 0, 'reason' => 'typo']);
+check((int) $pdo->query("SELECT active FROM kg_quiz_questions WHERE id = $qid")->fetchColumn() === 0, '신고: 5명이면 자동으로 끔');
+$pdo->exec("DELETE FROM kg_admin_audit WHERE action = 'login' AND ok = 0");
+$adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'admin-pass-1234', 'otp' => $otp()]);
+[$c, $rp] = $adm('GET', '/v1/admin/quiz/reports');
+check($c === 200 && (int) $rp['rows'][0]['id'] === $qid && (int) $rp['rows'][0]['reports'] === 5 && $rp['autoHide'] === 5, '관리자: 신고 목록');
+check($adm('POST', "/v1/admin/quiz/$qid/reports/clear")[1]['cleared'] === 5 && $adm('GET', '/v1/admin/quiz/reports')[1]['rows'] === [], '관리자: 신고 비우기');
+$adm('POST', "/v1/admin/quiz/$qid/toggle");
+
+// ── 수집 배지 ──
+[$c, $bd] = req('GET', '/v1/badges', 82);
+check($c === 200 && $bd['stats']['quizAnswered'] === 10 && $bd['stats']['quizCategories'] === 1 && $bd['stats']['auctionWins'] >= 0 && count($bd['stats']) === 10, '배지: 내 기록 숫자');
+
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

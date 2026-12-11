@@ -5,9 +5,10 @@ import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
 import { stampBoard, stampDates } from '../ui/stamp.ts';
-import { openModal } from '../ui/modal.ts';
+import { modalOpen, openModal } from '../ui/modal.ts';
 import { maybeShowNotices } from '../ui/ads.ts';
 import { kstDay } from '../config.ts';
+import { introPending, openIntro } from '../ui/intro.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -110,7 +111,7 @@ export function homePage(): Page {
     const board = attendanceBoard(sum, async () => { openAttendance(s!); return null; });
     // 하루 한 번 자동 팝업 (출석 전일 때만)
     const day = kstDay(Date.now());
-    if (!a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(() => openAttendance(s!), 400); }
+    if (!a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
     return h('div', { class: 'row row--stamp' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
   }
 
@@ -179,7 +180,7 @@ export function homePage(): Page {
 
   async function load() {
     set(el, loading(4));
-    try { s = await api.summary(); render(); void maybeShowNotices(kstDay(Date.now())); } catch { set(el, retryView(load)); }
+    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())); } catch { set(el, retryView(load)); }
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));

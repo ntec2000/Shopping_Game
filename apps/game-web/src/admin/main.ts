@@ -165,7 +165,7 @@ const POLICY_LABEL: Record<string, string> = {
   'daily.total': '하루 적립 상한 (전체)', attendanceWeekBonus: '출석 7일 보너스', 'timer.reward': '타이머 1회 보상',
   'video.points': '영상 1편 보상', 'video.adPoints': '광고 영상 1편 보상', 'video.dailyLimit': '영상 하루 보상 횟수',
   'live.joinPoints': '경매 사전 신청 보상', 'live.winPoints': '경매 낙찰 보상', 'live.aiMin': 'AI 참여자 최소', 'live.aiMax': 'AI 참여자 최대',
-  'live.floorPermille': '경매 최저가 (천분율)', 'quizBank.pointsPerCorrect': '퀴즈 1문제 보상', 'quizBank.dailyRuns': '퀴즈 하루 판 수',
+  'live.floorPermille': '경매 최저가 (천분율)', 'quizBank.pointsPerCorrect': '퀴즈 1문제 보상', 'quizBank.dailyRuns': '퀴즈 하루 판 수', 'quizBank.autoHideReports': '신고 몇 명이면 문제 자동 끄기',
   'fun.fortune': '운세 보상', 'game.winReward': '경매 게임 낙찰 보상', reserveReward: '예약 보상',
 };
 async function policy(box: HTMLElement) {
@@ -310,6 +310,7 @@ async function adpoints(box: HTMLElement) {
 }
 
 // ───────── 퀴즈 ─────────
+const REPORT_REASON: Record<string, string> = { wrong_answer: '정답이 틀림', two_answers: '정답이 둘 이상', typo: '글자 오류', photo: '사진 문제', other: '기타' };
 async function quiz(box: HTMLElement, cat = '', q = '') {
   const r = await req('GET', `quiz?category=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}`);
   const cats = r.categories as Record<string, string>;
@@ -324,7 +325,20 @@ async function quiz(box: HTMLElement, cat = '', q = '') {
   const csv = h('textarea', { class: 'ad-input ad-textarea', rows: 5, placeholder: 'capital,프랑스의 수도는?,파리,리옹,마르세유,니스' });
   const imp = h('button', { class: 'ad-btn', type: 'button' }, 'CSV 넣기');
   act(imp, async () => { const x = await req('POST', 'quiz/import', { csv: csv.value }); toast(`${x.added}문제를 넣었어요`); csv.value = ''; go.click(); });
+  const rep = await req('GET', 'quiz/reports');
+  const repRows = (rep.rows as J[]).map((x) => {
+    const t = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, Number(x.active) ? '끄기' : '켜기');
+    act(t, async () => { await req('POST', `quiz/${x.id}/toggle`, {}); go.click(); });
+    const c = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '문제없음');
+    act(c, async () => { await req('POST', `quiz/${x.id}/reports/clear`, {}); toast('신고를 비웠어요'); go.click(); });
+    const why = String(x.reasons ?? '').split(',').map((k) => REPORT_REASON[k] ?? k).join(', ');
+    return [x.id, cats[x.category] ?? x.category, x.question + (x.media ? ` [${x.media}]` : ''), x.answer, `${x.wrong1} / ${x.wrong2} / ${x.wrong3}`, `${x.reports}명 · ${why}`, Number(x.active) ? '사용' : '꺼짐', h('span', { class: 'ad-row' }, t, c)];
+  });
   box.append(
+    h('h3', { class: 'ad-h3' }, `신고된 문제 (${repRows.length})`),
+    h('p', { class: 'ad-sub' }, `회원 ${rep.autoHide}명이 신고하면 자동으로 꺼져요. 고친 뒤 켜거나, 문제없으면 "문제없음"으로 신고를 비워요.`),
+    table(['번호', '분야', '문제', '정답', '오답', '신고', '사용', ''], repRows, '최근 90일 신고가 없어요'),
+    h('h3', { class: 'ad-h3' }, '문제 찾기'),
     h('div', { class: 'ad-row' }, fCat, fQ, go),
     table(['번호', '분야', '문제', '정답', '오답', '사용', ''], (r.rows as J[]).map((x) => {
       const t = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, Number(x.active) ? '끄기' : '켜기');
@@ -359,7 +373,7 @@ async function coupons(box: HTMLElement) {
 }
 
 // ───────── 변경 기록 ─────────
-const ACTION: Record<string, string> = { login: '로그인', logout: '로그아웃', points: '포인트', policy: '정책', 'store.create': '매장 만들기', 'store.item': '상품 추가', 'store.item.delete': '상품 삭제', 'store.status': '매장 상태', 'ad.save': '광고 저장', 'ad.delete': '광고 삭제', 'quiz.save': '퀴즈 추가', 'quiz.toggle': '퀴즈 켜기·끄기', 'quiz.import': '퀴즈 CSV' };
+const ACTION: Record<string, string> = { login: '로그인', logout: '로그아웃', points: '포인트', policy: '정책', 'store.create': '매장 만들기', 'store.item': '상품 추가', 'store.item.delete': '상품 삭제', 'store.status': '매장 상태', 'ad.save': '광고 저장', 'ad.delete': '광고 삭제', 'quiz.save': '퀴즈 추가', 'quiz.toggle': '퀴즈 켜기·끄기', 'quiz.import': '퀴즈 CSV', 'quiz.reports.clear': '퀴즈 신고 비우기' };
 async function audit(box: HTMLElement) {
   const r = await req('GET', 'audit');
   box.append(h('p', { class: 'ad-sub' }, '최근 200건. IP는 그대로 남기지 않고 줄인 값(해시)만 남겨요.'),

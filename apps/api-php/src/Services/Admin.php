@@ -33,7 +33,7 @@ final class Admin
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
-        'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'fun.fortune' => [0, 5000],
+        'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'quizBank.autoHideReports' => [2, 100], 'fun.fortune' => [0, 5000],
         'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
     ];
     private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
@@ -82,6 +82,8 @@ final class Admin
             $m === 'GET' && $p === '/v1/admin/quiz' => $this->quizList((string) ($q['category'] ?? ''), (string) ($q['q'] ?? '')),
             $m === 'POST' && $p === '/v1/admin/quiz' => $this->saveQuiz($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/quiz/(\d{1,9})/toggle$#', $p, $mm) => $this->toggleQuiz((int) $mm[1]),
+            $m === 'GET' && $p === '/v1/admin/quiz/reports' => $this->quizReports(),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/quiz/(\d{1,9})/reports/clear$#', $p, $mm) => $this->clearReports((int) $mm[1]),
             $m === 'POST' && $p === '/v1/admin/quiz/import' => $this->importQuiz($b()['csv'] ?? null),
             $m === 'GET' && $p === '/v1/admin/live' => ['rounds' => $this->db->all('SELECT r.id, r.item_id, r.winner_kind, r.win_price, r.won_at, (SELECT COUNT(*) FROM kg_live_entries e WHERE e.round_id = r.id) AS entries FROM kg_live_rounds r ORDER BY r.id DESC LIMIT 48')],
             $m === 'GET' && $p === '/v1/admin/coupons' => $this->coupons(),
@@ -290,6 +292,21 @@ final class Admin
     {
         $j = is_file($this->quizMeta) ? json_decode((string) file_get_contents($this->quizMeta), true) : null;
         return array_column((array) ($j['categories'] ?? []), 'name', 'id');
+    }
+    /** 신고가 많은 문제부터 (최근 90일 안에 신고된 것) */
+    private function quizReports(): array
+    {
+        return ['rows' => $this->db->all("SELECT q.id, q.category, q.question, q.answer, q.wrong1, q.wrong2, q.wrong3, q.media, q.active, r.reports, r.reasons, r.last_at
+            FROM (SELECT question_id, COUNT(*) AS reports, GROUP_CONCAT(DISTINCT reason ORDER BY reason) AS reasons, MAX(created_at) AS last_at
+                  FROM kg_quiz_reports WHERE created_at > UTC_TIMESTAMP(3) - INTERVAL 90 DAY GROUP BY question_id) r
+            JOIN kg_quiz_questions q ON q.id = r.question_id
+            ORDER BY r.reports DESC, r.last_at DESC LIMIT 200"), 'autoHide' => (int) $this->cfg->get('quizBank.autoHideReports')];
+    }
+    private function clearReports(int $id): array
+    {
+        $n = $this->db->run('DELETE FROM kg_quiz_reports WHERE question_id = ?', [$id])->rowCount();
+        $this->audit('quiz.reports.clear', true, ['id' => $id, 'count' => $n]);
+        return ['ok' => true, 'cleared' => $n];
     }
     private function quizList(string $cat, string $q): array
     {

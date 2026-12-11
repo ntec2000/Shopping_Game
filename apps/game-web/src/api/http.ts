@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Ad, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type ItemKind, type QuizKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Ad, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -68,6 +68,8 @@ export class HttpApi implements Api {
   jackpot = () => this.call<JackpotResult>('POST', '/v1/fun/jackpot');
   triviaBank = () => this.call<TriviaBank>('GET', '/v1/quiz/bank');
   triviaStart = (category: string) => this.call<TriviaRun>('POST', '/v1/quiz/bank/start', { category });
+  badges = () => this.call<{ stats: BadgeStats }>('GET', '/v1/badges');
+  triviaReport = (runId: string, n: number, reason: TriviaReportReason) => this.call<{ ok: true; duplicate: boolean }>('POST', `/v1/quiz/bank/${encodeURIComponent(runId)}/report`, { n, reason });
   triviaAnswer = (runId: string, n: number, choice: number) => this.call<TriviaAnswer>('POST', `/v1/quiz/bank/${encodeURIComponent(runId)}/answer`, { n, choice });
   liveRegister = (id: string) => this.call<LiveResult>('POST', `/v1/live/${encodeURIComponent(id)}/register`);
   liveBuy = (id: string) => this.call<LiveResult>('POST', `/v1/live/${encodeURIComponent(id)}/buy`);

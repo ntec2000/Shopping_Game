@@ -159,6 +159,8 @@ export interface Api {
   triviaBank(): Promise<TriviaBank>;
   triviaStart(category: string): Promise<TriviaRun>;
   triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;
+  badges(): Promise<{ stats: BadgeStats }>;
+  triviaReport(runId: string, n: number, reason: TriviaReportReason): Promise<{ ok: true; duplicate: boolean }>;
   liveRegister(roundId: string): Promise<LiveResult>;
   liveBuy(roundId: string): Promise<LiveResult>;
 
@@ -197,3 +199,6 @@ export const newIdempotencyKey = () => crypto.randomUUID();
 
 /** 매장 광고 포인트 안내 (1P = 1원, 입금 확인형) */
 export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: number; minOrder: number; maxOrder: number; maxDays: number; bank: string | null; contact: string | null }
+
+export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
+export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }

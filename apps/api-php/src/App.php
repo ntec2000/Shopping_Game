@@ -10,6 +10,7 @@ use Kkb\Http\Request;
 use Kkb\Services\Admin;
 use Kkb\Services\AdPoints;
 use Kkb\Services\Ads;
+use Kkb\Services\Badges;
 use Kkb\Services\Game;
 use Kkb\Services\Fun;
 use Kkb\Services\Link;
@@ -36,6 +37,7 @@ final class App
     public Live $live;
     public Fun $fun;
     public QuizBank $quizBank;
+    public Badges $badges;
     public Admin $admin;
     public AdPoints $adPoints;
 
@@ -63,6 +65,7 @@ final class App
         $this->fun = new Fun($db, $cfg, $ledger);
         $this->fun->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->quizBank = new QuizBank($db, $cfg, $ledger);
+        $this->badges = new Badges($db);
         $this->quizBank->metaPath = "$data/quiz-sample.json";
         $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz-sample.json");
         $this->adPoints = new AdPoints($db, $cfg);
@@ -121,9 +124,11 @@ final class App
             ['GET', '#^/v1/fun$#', fn ($u) => $this->fun->status($u)],
             ['POST', '#^/v1/fun/(roulette|gift|fortune)$#', fn ($u, $k, $a) => $this->fun->play($u, $a)],
             ['POST', '#^/v1/fun/jackpot$#', fn ($u) => $this->fun->jackpot($u)],
+            ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
             ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
             ['POST', '#^/v1/quiz/bank/start$#', fn ($u) => $this->quizBank->start($u, $body()['category'] ?? null)],
             ['POST', "#^/v1/quiz/bank/$id/answer$#", fn ($u, $k, $a) => $this->quizBank->answer($u, $a, $body())],
+            ['POST', "#^/v1/quiz/bank/$id/report$#", fn ($u, $k, $a) => $this->quizBank->report($u, $a, $body())],
             ['GET', '#^/v1/live$#', fn ($u) => $this->live->overview($u)],
             ['POST', '#^/v1/live/(\d{12})/register$#', fn ($u, $k, $a) => $this->live->register($u, $a)],
             ['POST', '#^/v1/live/(\d{12})/buy$#', fn ($u, $k, $a) => $this->live->buy($u, $a)],
