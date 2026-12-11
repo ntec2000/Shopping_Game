@@ -36,7 +36,7 @@ export interface LiveRound {
   id: string; opensAt: string; startsAt: string; endsAt: string; status: 'soon' | 'open' | 'live' | 'ended';
   item: { id: string; name: string; category?: string; emoji?: string; img?: string; detail?: string };
   startPrice: number; floorPrice: number; price: number; nextPrice: number; step: number; steps: number; tickMs: number;
-  real: number; ai: number; registered: boolean;
+  real: number; ai: number; viewers?: number; registered: boolean;
   winner: { kind: 'AI' | 'USER' | 'ME'; label: string; price: number; at: string } | null;
   log: { at: string; kind: 'ai' | 'user' | 'sys' | 'win'; text: string }[];
 }

@@ -18,7 +18,7 @@ function art(r: LiveRound, cls: string) {
   return el;
 }
 
-/** 실시간 경매: 30분마다 한 회차, 모두 같은 가격을 본다. 2초마다 서버 상태를 다시 받고, 시계는 서버 시각 기준으로 센다. */
+/** 실시간 경매: 15분마다 한 회차, 모두 같은 가격을 본다. 2초마다 서버 상태를 다시 받고, 시계는 서버 시각 기준으로 센다. */
 export function livePage(): Page {
   const el = h('div', { class: 'live' });
   let data: LiveOverview | null = null, skew = 0, poll = 0, tick = 0, lastPrice = 0, disposed = false;
@@ -59,10 +59,10 @@ export function livePage(): Page {
         h('section', { class: 'sheet lv__rules', 'aria-labelledby': 'lv-rules' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'lv-rules' }, '이렇게 진행돼요')),
           h('ul', { class: 'how' },
-            h('li', {}, `매시 00분·30분에 시작하고, 시작 ${data.policy.preMin}분 전부터 미리 신청할 수 있어요.`),
+            h('li', {}, `${data.policy.periodMin}분마다(매시 00·15·30·45분) 시작하고, 시작 ${data.policy.preMin}분 전부터 미리 신청할 수 있어요.`),
             h('li', {}, '10분 동안 5초마다 가격이 내려가요. 가장 먼저 "지금 낙찰"을 누른 한 명이 낙찰돼요.'),
             h('li', {}, `참가하면 ${fmtNum(data.policy.joinPoints)}P, 낙찰하면 ${fmtNum(data.policy.winPoints)}P를 받아요. 실제 상품 구매는 아니에요.`),
-            h('li', {}, '입찰자 수와 경매 기록에는 시뮬레이션 참여자가 포함돼요.')),
+            h('li', {}, '입찰자 수·동시 접속자 수와 경매 기록에는 시뮬레이션 참여자가 포함돼요. 참여자는 들어오고 나가며 계속 바뀌어요.')),
           h('a', { class: 'link', href: '#/game' }, '혼자 하는 경매 할인 게임도 있어요')));
     }
     fillCounts(curCounts, c); fillCounts(nextCounts, n);
@@ -74,7 +74,13 @@ export function livePage(): Page {
   }
 
   function fillCounts(el2: HTMLElement, r: LiveRound) {
-    el2.replaceChildren(h('span', { class: 'lv__real' }, `동시접속 입찰자 ${fmtNum(r.real + r.ai)}명`));
+    const total = r.real + r.ai, prev = Number(el2.dataset.n || total);
+    el2.dataset.n = String(total);
+    const diff = total - prev;
+    el2.replaceChildren(...[
+      h('span', { class: 'lv__real' }, '입찰자 ', h('b', {}, fmtNum(total)), '명'),
+      diff ? h('span', { class: `lv__diff ${diff > 0 ? 'is-up' : 'is-down'}` }, `${diff > 0 ? '▲' : '▼'}${fmtNum(Math.abs(diff))}`) : null,
+      r.viewers ? h('span', { class: 'lv__view' }, h('i', { class: 'lv__live-dot', 'aria-hidden': 'true' }), '동시 접속 ', h('b', {}, fmtNum(r.viewers)), '명') : null].filter((x): x is HTMLSpanElement => !!x));
   }
 
   function liveCard(r: LiveRound) {

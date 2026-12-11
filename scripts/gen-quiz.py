@@ -372,7 +372,7 @@ out = {'notice': '직접 만든 상식 문제예요. 틀린 문제가 있으면 
 seen = collections.Counter(); sample = []
 for q in Q:
     if seen[q[0]] < 60: seen[q[0]] += 1; sample.append(q)
-(ROOT / 'data/quiz-sample.json').write_text(json.dumps({**out, 'questions': sample}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+(ROOT / 'data/quiz-sample.json').write_text(json.dumps({**out, 'counts': dict(collections.Counter(q[0] for q in out['questions'])), 'questions': sample}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
 def s(v): return "'" + v.replace('\\', '\\\\').replace("'", "''") + "'"
 lines = ['-- v5: 상식 퀴즈 문제 은행 (scripts/gen-quiz.py가 만든 파일, 직접 고치지 말고 스크립트를 고쳐서 다시 만드세요)',

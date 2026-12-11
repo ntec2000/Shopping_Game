@@ -102,6 +102,16 @@ if ($pdo) {
         if (in_array('kg_stores', $tables, true)) $add((bool) $pdo->query("SHOW COLUMNS FROM kg_stores LIKE 'promo'")->fetch(), '0014 적용(매장 홍보 정보)', '', 'sql/0014_store_promo.sql을 실행하세요');
         if (in_array('kg_stores', $tables, true)) $add(in_array('kg_ad_ledger', $tables, true) && (bool) $pdo->query("SHOW COLUMNS FROM kg_stores LIKE 'promo_until'")->fetch(), '0015 적용(매장 광고 포인트)', '', 'sql/0015_ad_points.sql을 실행하세요');
         $add(in_array('kg_quiz_reports', $tables, true), '0016 적용(퀴즈 문제 신고)', '', 'sql/0016_quiz_reports.sql을 실행하세요');
+        // 상식 퀴즈: 분야마다 DB에 들어간 문제 수를 기대값(data/quiz-sample.json counts)과 비교
+        $meta = $root ? @json_decode((string) @file_get_contents("$root/data/quiz-sample.json"), true) : null;
+        if (in_array('kg_quiz_questions', $tables, true) && is_array($meta['counts'] ?? null)) {
+            $have = [];
+            foreach ($pdo->query('SELECT category, COUNT(*) n FROM kg_quiz_questions WHERE id < 1000000 GROUP BY category') as $r) $have[$r['category']] = (int) $r['n'];
+            $short = [];
+            foreach ($meta['counts'] as $c => $n) if (($have[$c] ?? 0) < $n) $short[] = "$c " . ($have[$c] ?? 0) . "/$n";
+            $add(!$short, '상식 퀴즈 문제 (0013 파트)', $short ? '모자란 분야: ' . implode(', ', array_slice($short, 0, 12)) . (count($short) > 12 ? ' …' : '') : array_sum($have) . '문제 모두 있음',
+                'kg-quiz-import.php로 0013 파트를 다시 넣으세요 (CHECKLIST 참고)');
+        }
         $add(in_array('kg_stores', $tables, true) && in_array('kg_store_items', $tables, true), '0007 적용(매장 등록)', '', 'sql/0007_stores.sql을 실행하세요');
         if (in_array('kg_minigame_sessions', $tables, true)) $add(preg_match('/quiz|varchar/', (string) ($pdo->query("SHOW COLUMNS FROM kg_minigame_sessions LIKE 'kind'")->fetch(PDO::FETCH_ASSOC)['Type'] ?? '')) === 1, '0005 적용(퀴즈)', '', 'sql/0005_quiz.sql을 실행하세요');
     } catch (Throwable $e) { $add(false, 'DB 확인 중 오류', $hide(get_class($e) . ': ' . $e->getMessage())); }

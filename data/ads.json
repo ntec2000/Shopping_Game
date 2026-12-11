@@ -2,7 +2,7 @@
   "notice": "기본 광고·공지입니다. 관리자 페이지에서 바꿀 수 있어요.",
   "ads": [
     { "id": "top-app", "slot": "top", "label": "까까바", "title": "까까바 앱에서 동네 할인 모아 보기", "body": "포인트로 바꾼 할인권은 까까바 앱에서 써요", "href": "#/exchange", "cta": "할인권 보기", "tone": "purple" },
-    { "id": "bottom-live", "slot": "bottom", "label": "광고", "title": "30분마다 열리는 실시간 경매", "body": "미리 신청하면 시작할 때 알려 드려요", "href": "#/live", "cta": "경매 보기", "tone": "mint" },
+    { "id": "bottom-live", "slot": "bottom", "label": "광고", "title": "15분마다 열리는 실시간 경매", "body": "미리 신청하면 시작할 때 알려 드려요", "href": "#/live", "cta": "경매 보기", "tone": "mint" },
     { "id": "pop-cap", "slot": "popup", "label": "공지", "title": "하루 10,000P까지 모을 수 있어요", "body": "10,000P를 모으면 까까바 1,000원 할인권으로 바꿀 수 있어요. 매일 새로 모아요.", "href": "#/me", "cta": "오늘 모은 포인트" },
     { "id": "pop-stamp", "slot": "popup", "label": "출석", "title": "7일 출석하면 10,000P", "body": "까까바 도장을 7칸 모두 찍으면 완성 보너스를 드려요.", "href": "#/", "cta": "도장 찍기" },
     { "id": "pop-video", "slot": "popup", "label": "광고", "title": "영상 끝까지 보면 400P", "body": "광고 영상은 600P. 한 영상은 한 번만 적립돼요.", "href": "#/videos", "cta": "영상 보기" }

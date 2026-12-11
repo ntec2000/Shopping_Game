@@ -452,11 +452,11 @@ check($mismatch === 0, '연결·합치기 후 원장 대사 차이 0');
 // ── 실시간 경매 (테스트 시계) ──
 $S = intdiv(1797000000000, 1800000) * 1800000;
 $lid = fn (int $ms) => gmdate('YmdHi', intdiv($ms, 1000) + 9 * 3600);
-$GLOBALS['testNow'] = $S - 25 * 60_000;
+$GLOBALS['testNow'] = $S - 12 * 60_000;
 [$c, $lv] = req('GET', '/v1/live', 70);
-check($c === 200 && $lv['next']['id'] === $lid($S) && $lv['next']['status'] === 'soon' && $lv['next']['ai'] === 0, '경매: 20분 전 이전에는 신청 전');
+check($c === 200 && $lv['next']['id'] === $lid($S) && $lv['next']['status'] === 'soon' && $lv['next']['ai'] === 0, '경매: 5분 전 이전에는 신청 전');
 check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['code'] === 'LIVE_NOT_OPEN', '경매: 너무 이른 신청 409');
-$GLOBALS['testNow'] = $S - 10 * 60_000;
+$GLOBALS['testNow'] = $S - 3 * 60_000;
 [$c, $rg] = req('POST', "/v1/live/{$lid($S)}/register", 70);
 check($c === 200 && $rg['credited'] === 100 && $rg['round']['status'] === 'open' && $rg['round']['registered'] && $rg['round']['real'] === 1, '경매: 사전 신청 +100P');
 check($rg['round']['ai'] >= 1 && $rg['round']['ai'] <= 1000 && (bool) array_filter($rg['round']['log'], fn ($e) => $e['kind'] === 'ai' && str_starts_with($e['text'], '입찰자 ')), '경매: 시뮬레이션 참여자 기록');
@@ -464,6 +464,7 @@ check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['credited'] === 0, '경
 $GLOBALS['testNow'] = $S + 15_001;
 [$c, $lv] = req('GET', '/v1/live', 71);
 check($lv['current']['id'] === $lid($S) && $lv['current']['status'] === 'live' && $lv['current']['step'] === 3 && $lv['current']['price'] < $lv['current']['startPrice'], '경매: 5초마다 가격 내려감');
+check($lv['current']['viewers'] > $lv['current']['ai'] && (bool) array_filter($lv['current']['log'], fn ($e) => str_contains($e['text'], '입찰')), '경매: 동시 접속자·입찰 기록');
 [$c, $by] = req('POST', "/v1/live/{$lid($S)}/buy", 71);
 check($c === 200 && $by['credited'] === 1500 && $by['round']['winner']['kind'] === 'ME' && $by['round']['status'] === 'ended', '경매: 먼저 누른 사람 낙찰 +1,500P');
 check(req('POST', "/v1/live/{$lid($S)}/buy", 70)[1]['code'] === 'LIVE_TAKEN', '경매: 두 번째는 409');

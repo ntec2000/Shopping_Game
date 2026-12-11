@@ -789,9 +789,16 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .lv__win { margin: 6px 0 0; font-weight: 800; color: var(--purple-ink); }
 .lv__bar { height: var(--stroke); border-radius: 10px; background: rgb(255 255 255 / .14); overflow: hidden; }
 .lv__bar i { display: block; height: 100%; width: 0; border-radius: 10px; background: var(--mint); transition: width .4s ease; }
-.lv__counts { margin: 0; display: flex; gap: 8px; font-size: .8125rem; font-weight: 700; }
+.lv__counts { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .8125rem; font-weight: 700; }
 .lv__counts span { padding: 3px 10px; border-radius: 999px; }
 .lv__real { background: var(--mint-wash); color: var(--mint-ink); }
+.lv__diff { padding: 3px 8px !important; font-variant-numeric: tabular-nums; }
+.lv__diff.is-up { color: var(--mint-ink); }
+.lv__diff.is-down { color: var(--danger); }
+.lv__view { background: var(--purple-wash); color: var(--purple-ink); display: inline-flex; align-items: center; gap: 5px; }
+.lv__live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); animation: lv-blink 1.2s infinite; }
+@keyframes lv-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .lv__live-dot { animation: none; } }
 .lv__ai { background: #ecebf2; color: var(--ink-2); }
 .lv--live .lv__ai { background: rgb(255 255 255 / .14); color: #cfcbe2; }
 .lv-next__in { font-size: .875rem; color: var(--ink-2); }

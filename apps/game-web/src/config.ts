@@ -29,7 +29,7 @@ export const DEV_POLICY = {
   game2: { dailyAuctions: 6 },
   fun: { roulette: [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]], gift: [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], fortune: 100, jackpot: { dailySpins: 5, three: 300, two: 30, none: 5 } },
   quizBank: { questions: 10, pointsPerCorrect: 20, dailyRuns: 10 },
-  live: { periodMin: 30, preMin: 20, durationSec: 600, tickSec: 5, floorPermille: 300, joinPoints: 100, winPoints: 1500, aiMin: 10, aiMax: 1000, aiWinFromPermille: 330, aiWinToPermille: 920 },
+  live: { periodMin: 15, preMin: 5, durationSec: 600, tickSec: 5, floorPermille: 300, joinPoints: 100, winPoints: 1500, aiMin: 10, aiMax: 1000, aiWinFromPermille: 330, aiWinToPermille: 920 },
   stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },
   exchange: [
     { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 10_000, faceValueWon: 1000, validDays: 30 },

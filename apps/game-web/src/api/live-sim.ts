@@ -6,7 +6,6 @@ import type { LiveRound } from './types.ts';
  * 회차 번호(KST YYYYMMDDHHmm)로 상품·AI 참가자 수·AI 낙찰 단계가 정해진다.
  */
 const L = DEV_POLICY.live;
-const ACTIONS = ['지켜보는 중', '관심 표시', '입찰 준비', '가격 확인'];
 export const periodMs = L.periodMin * 60_000;
 
 export function fnv(s: string): number {
@@ -38,6 +37,13 @@ export function livePlan(id: string, items: LiveItem[]) {
 }
 type Plan = ReturnType<typeof livePlan>;
 export const livePrice = (p: Plan, step: number) => Math.floor((p.start - Math.floor(((p.start - p.floor) * step) / p.steps)) / 100) * 100;
+/** 5초 칸 k의 입찰자 수 (Live::crowd와 같은 정수 계산) */
+export function crowd(id: string, base: number, k: number, ramp = 1000): number {
+  const tri = Math.abs(((k + (fnv(`ph:${id}`) % 40)) % 40) - 20);
+  const f = 850 + tri * 8 + (fnv(`n${k}:${id}`) % 101) - 50;
+  return Math.max(1, Math.floor((Math.floor((base * f) / 1000) * ramp) / 1000));
+}
+export const viewers = (id: string, total: number, k: number) => total + Math.floor((total * (400 + (fnv(`v${k}:${id}`) % 600))) / 1000) + 3;
 const aiName = (id: string, salt: string, _ai: number) => `입찰자 ${(fnv(`${salt}:${id}`) % 9000) + 1000}`;
 const won = (n: number) => n.toLocaleString('ko-KR');
 
@@ -57,15 +63,21 @@ export function liveView(startMs: number, now: number, items: LiveItem[], st: Li
     step = p.aiStep;
   }
   const status: LiveRound['status'] = now < pre ? 'soon' : now < startMs ? 'open' : winner || now >= end ? 'ended' : 'live';
-  const ai = status === 'soon' ? 0 : status === 'open' ? Math.round(p.ai * (0.1 + (0.9 * (now - pre)) / (startMs - pre))) : p.ai;
+  const k = Math.floor(Math.max(0, now - pre) / 5000);
+  const ramp = status === 'open' ? 100 + Math.floor((900 * (now - pre)) / Math.max(1, startMs - pre)) : 1000;
+  const ai = status === 'soon' ? 0 : crowd(id, p.ai, status === 'ended' ? Math.floor((Math.min(now, end) - pre) / 5000) : k, ramp);
 
   const ev: [number, LiveRound['log'][number]['kind'], string][] = [];
   if (status === 'open') {
-    const k = Math.floor((now - pre) / 30_000);
-    for (let i = Math.max(0, k - 5); i <= k; i++) ev.push([pre + i * 30_000, 'ai', `${aiName(id, `reg${i}`, p.ai)} 사전 신청`]);
+    const kk = Math.floor((now - pre) / 10_000);
+    for (let i = Math.max(0, kk - 7); i <= kk; i++) ev.push([pre + i * 10_000, 'ai', `${aiName(id, `reg${i}`, p.ai)}${fnv(`rl${i}:${id}`) % 5 === 0 ? ' 신청 취소' : ' 사전 신청'}`]);
   } else if (status !== 'soon') {
     ev.push([startMs, 'sys', `경매 시작 · ${won(p.start)}원`]);
-    for (let i = Math.max(1, step - 6); i <= step; i++) ev.push([startMs + i * tick, 'ai', `${won(livePrice(p, i))}원 · ${aiName(id, `ev${i}`, p.ai)} ${ACTIONS[fnv(`act${i}:${id}`) % 4]}`]);
+    for (let i = Math.max(1, step - 7); i <= step; i++) {
+      const who = aiName(id, `ev${i}`, p.ai), r = fnv(`act${i}:${id}`) % 10;
+      const want = livePrice(p, Math.min(p.steps, i + 1 + (fnv(`w${i}:${id}`) % 12)));
+      ev.push([startMs + i * tick, 'ai', r < 6 ? `${who} 희망가 ${won(want)}원 입찰` : r < 8 ? `${who} 입장` : `${who} 입찰 포기 · 퇴장`]);
+    }
     if (winner) ev.push([Date.parse(winner.at) + 1, winner.kind === 'AI' ? 'ai' : 'win', `${winner.label} 낙찰 · ${won(winner.price)}원`]);
   }
   for (const at of (st?.entries ?? []).slice(-3)) ev.push([at, 'user', '실제 참가자 입장']);
@@ -74,7 +86,7 @@ export function liveView(startMs: number, now: number, items: LiveItem[], st: Li
   return {
     id, opensAt: new Date(pre).toISOString(), startsAt: new Date(startMs).toISOString(), endsAt: new Date(end).toISOString(), status, item,
     startPrice: p.start, floorPrice: p.floor, price: livePrice(p, step), nextPrice: livePrice(p, Math.min(p.steps, step + 1)), step, steps: p.steps, tickMs: tick,
-    real: st?.entries.length ?? 0, ai, registered: !!st?.registered, winner,
+    real: st?.entries.length ?? 0, ai, viewers: status === 'soon' ? 0 : viewers(id, (st?.entries.length ?? 0) + ai, k), registered: !!st?.registered, winner,
     log: ev.slice(0, 8).map(([at, kind, text]) => ({ at: new Date(at).toISOString(), kind, text })),
   };
 }

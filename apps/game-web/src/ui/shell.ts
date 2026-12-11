@@ -31,11 +31,12 @@ const TABS: [string, string, () => SVGElement, RegExp][] = [
   ['#/me', '내 정보', icUser, /^#\/(me|history|exchange)\b/],
 ];
 
-/** 다음 정시·30분 경매까지 남은 시간 (mm:ss). 실시간 경매는 매시 00분·30분에 열린다. */
-export function nextAuctionMs(now = Date.now()) { const p = 30 * 60_000; return p - (now % p); }
+/** 다음 실시간 경매까지 남은 시간. 15분마다(00·15·30·45분) 열린다. */
+export const LIVE_PERIOD_MS = 15 * 60_000;
+export function nextAuctionMs(now = Date.now()) { return LIVE_PERIOD_MS - (now % LIVE_PERIOD_MS); }
 const liveClock = h('span', { class: 'tab-live__clock num' });
 function paintClock() {
-  if (Date.now() % 1_800_000 < 600_000) { liveClock.textContent = 'LIVE'; liveClock.classList.add('is-live'); return; } // 진행 중 (10분)
+  if (Date.now() % LIVE_PERIOD_MS < 600_000) { liveClock.textContent = 'LIVE'; liveClock.classList.add('is-live'); return; } // 진행 중 (10분)
   liveClock.classList.remove('is-live');
   const s = Math.ceil(nextAuctionMs() / 1000); liveClock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
 setInterval(paintClock, 1000); paintClock();

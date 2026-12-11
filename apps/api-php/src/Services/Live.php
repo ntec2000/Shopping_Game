@@ -9,7 +9,7 @@ use Kkb\Http\ApiError;
 use Kkb\Ledger;
 
 /**
- * 실시간 경매 (모두 같은 회차). 매시 00분·30분(KST)에 시작해 10분 동안 5초마다 가격이 내려가고,
+ * 실시간 경매 (모두 같은 회차). 15분마다(KST 00·15·30·45분) 시작해 10분 동안 5초마다 가격이 내려가고,
  * 먼저 "지금 낙찰"을 누른 사람이 그 가격에 낙찰된다(게임 낙찰 = 포인트, 실제 구매 아님).
  * AI 참가자 수와 AI가 낙찰하는 시점은 회차 번호로 정해지는 수치이고, 화면에는 실제 참가자와 나눠 'AI'로 표시한다.
  */
@@ -18,7 +18,6 @@ final class Live
     /** dev 전용 테스트 시계 (public/index.php가 KG_ENV=dev·KG_AUTH=dev일 때만 연결) */
     public ?int $now = null;
     public string $metaPath = '';
-    private const ACTIONS = ['지켜보는 중', '관심 표시', '입찰 준비', '가격 확인'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
 
@@ -80,6 +79,19 @@ final class Live
         return intdiv($v, 100) * 100;
     }
 
+    /**
+     * 5초 칸 k의 입찰자 수(시뮬레이션 몫). 정수 계산만 써서 화면 mock과 똑같다.
+     * 기본 인원에 느린 물결(입장·퇴장)과 작은 흔들림을 더한다. 사전 신청 동안은 0에서 차오른다.
+     */
+    public static function crowd(string $id, int $base, int $k, int $rampPermille = 1000): int
+    {
+        $tri = abs(($k + self::fnv("ph:$id") % 40) % 40 - 20);       // 0..20
+        $f = 850 + $tri * 8 + (self::fnv("n$k:$id") % 101) - 50;     // 800..1060
+        return max(1, intdiv(intdiv($base * $f, 1000) * $rampPermille, 1000));
+    }
+    /** 동시 접속자: 입찰자 + 구경하는 사람 */
+    public static function viewers(string $id, int $total, int $k): int { return $total + intdiv($total * (400 + self::fnv("v$k:$id") % 600), 1000) + 3; }
+
     private function aiName(string $id, string $salt, int $ai): string { return sprintf('입찰자 %04d', self::fnv("$salt:$id") % 9000 + 1000); }
 
     public function view(int $startMs, ?string $userId): array
@@ -108,14 +120,16 @@ final class Live
 
         $real = (int) ($this->db->one('SELECT COUNT(*) n FROM kg_live_entries WHERE round_id = ?', [$id])['n'] ?? 0);
         $mine = $userId !== null && $this->db->one('SELECT 1 FROM kg_live_entries WHERE round_id = ? AND user_id = ?', [$id, $userId]) !== null;
-        $aiShown = match ($status) { 'soon' => 0, 'open' => (int) round($p['ai'] * (0.1 + 0.9 * ($now - $pre) / max(1, $startMs - $pre))), default => $p['ai'] };
+        $k = intdiv(max(0, $now - $pre), 5000);
+        $ramp = $status === 'open' ? 100 + intdiv(900 * ($now - $pre), max(1, $startMs - $pre)) : 1000;
+        $aiShown = $status === 'soon' ? 0 : self::crowd($id, $p['ai'], $status === 'ended' ? intdiv(min($now, $end) - $pre, 5000) : $k, $ramp);
 
         return [
             'id' => $id, 'opensAt' => Db::iso($pre), 'startsAt' => Db::iso($startMs), 'endsAt' => Db::iso($end), 'status' => $status,
             'item' => array_intersect_key($p['item'], array_flip(['id', 'name', 'category', 'emoji', 'img', 'detail'])),
             'startPrice' => $p['start'], 'floorPrice' => $p['floor'], 'price' => self::price($p, $step), 'nextPrice' => self::price($p, min($p['steps'], $step + 1)),
             'step' => $step, 'steps' => $p['steps'], 'tickMs' => $tick,
-            'real' => $real, 'ai' => $aiShown, 'registered' => $mine, 'winner' => $winner,
+            'real' => $real, 'ai' => $aiShown, 'viewers' => $status === 'soon' ? 0 : self::viewers($id, $real + $aiShown, $k), 'registered' => $mine, 'winner' => $winner,
             'log' => $this->log($id, $p, $status, $startMs, $pre, $now, $step, $tick, $winner),
         ];
     }
@@ -125,12 +139,19 @@ final class Live
     {
         $ev = [];
         if ($status === 'open') {
-            $k = intdiv($now - $pre, 30_000);
-            for ($i = max(0, $k - 5); $i <= $k; $i++) $ev[] = [$pre + $i * 30_000, 'ai', $this->aiName($id, "reg$i", $p['ai']) . ' 사전 신청'];
+            $k = intdiv($now - $pre, 10_000);
+            for ($i = max(0, $k - 7); $i <= $k; $i++) $ev[] = [$pre + $i * 10_000, 'ai', $this->aiName($id, "reg$i", $p['ai']) . (self::fnv("rl$i:$id") % 5 === 0 ? ' 신청 취소' : ' 사전 신청')];
         } elseif ($status !== 'soon') {
             $ev[] = [$start, 'sys', '경매 시작 · ' . number_format($p['start']) . '원'];
-            for ($i = max(1, $step - 6); $i <= $step; $i++) {
-                $ev[] = [$start + $i * $tick, 'ai', number_format(self::price($p, $i)) . '원 · ' . $this->aiName($id, "ev$i", $p['ai']) . ' ' . self::ACTIONS[self::fnv("act$i:$id") % 4]];
+            for ($i = max(1, $step - 7); $i <= $step; $i++) {
+                $who = $this->aiName($id, "ev$i", $p['ai']);
+                $r = self::fnv("act$i:$id") % 10;
+                $want = self::price($p, min($p['steps'], $i + 1 + self::fnv("w$i:$id") % 12));
+                $ev[] = [$start + $i * $tick, 'ai', match (true) {
+                    $r < 6 => "$who 희망가 " . number_format($want) . '원 입찰',
+                    $r < 8 => "$who 입장",
+                    default => "$who 입찰 포기 · 퇴장",
+                }];
             }
             if ($winner) $ev[] = [self::isoMs($winner['at']) + 1, $winner['kind'] === 'AI' ? 'ai' : 'win', $winner['label'] . ' 낙찰 · ' . number_format($winner['price']) . '원'];
         }
