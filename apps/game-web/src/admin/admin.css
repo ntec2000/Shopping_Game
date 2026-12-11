@@ -1,10 +1,10 @@
 /* 관리자 화면: 회원 화면과 같은 보라 계열, 정보 밀도 높은 업무 화면 */
 :root { --p: #7950ea; --p-ink: #4a2bb0; --p-wash: #f1ecfe; --mint-ink: #0b7c68; --ink: #1d1838; --ink-2: #5d5878; --ink-3: #8f8aa8; --line: #e3dff0; --bg: #f6f4fc; --red: #c62f45; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 'Pretendard Variable', sans-serif; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
-code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+code { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 12px; }
 
 .ad-login { max-width: 360px; margin: 10vh auto; padding: 28px; background: #fff; border: 1px solid var(--line); border-radius: 16px; display: grid; gap: 12px; }
 .ad-login h1 { margin: 0; font-size: 22px; }
@@ -18,7 +18,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .ad-field > span { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .ad-field small { color: var(--ink-3); font-size: 11px; }
 .ad-input { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-.ad-textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.ad-textarea { resize: vertical; font-family: inherit; font-variant-numeric: tabular-nums; font-size: 12px; }
 .ad-check { display: flex; align-items: center; gap: 6px; align-self: end; padding-bottom: 8px; }
 
 .ad-btn { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 600; cursor: pointer; white-space: nowrap; }
