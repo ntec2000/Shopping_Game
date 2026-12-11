@@ -8,6 +8,7 @@ declare(strict_types=1);
  *   KG_DB_USER, KG_DB_PASS
  *   KG_ENV      dev | staging | production (기본 production)
  *   KG_AUTH     guest(기본, 서명 쿠키 게스트 계정) | dev(개발 토큰, KG_ENV=dev일 때만) | kakkaba(미구현 → 401)
+ *   KG_LINK_SECRET 까까바 앱 회원 연결 서명 키 (까까바 서버와 공유, 32자 이상)
  *   KG_SECRET   쿠키 서명 키 (32자 이상 무작위), KG_ALLOWED_ORIGIN 예) https://kkakkaba.com
  *   KG_COUPONS  kg(기본, 게임 할인권 자체 원장. 현금성 할인권 교환은 막힘) | mock(개발: 가짜 코드 발급)
  *   KG_BASE_PATH 예) /api
@@ -62,6 +63,7 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
 $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
+$app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)
 } catch (Throwable $e) {
     error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());

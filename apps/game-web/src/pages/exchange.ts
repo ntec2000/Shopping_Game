@@ -1,29 +1,85 @@
-import { api, type ExchangeItem } from '../api/index.ts';
+import { api, type Coupon, type ExchangeItem, type LinkCode, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, toast, withBusy, set } from '../ui/dom.ts';
+import { fmtClock, fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
+import { tearCoupon } from '../ui/coupon.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
-import { loading, retryView, showError } from './common.ts';
+import { everySecond, loading, retryView, showError } from './common.ts';
 
+/** 포인트 → 할인권 교환 + 보관함 + 까까바 앱 연결 코드 */
 export function exchangePage(): Page {
-  const el = h('div', {});
+  const el = h('div', { class: 'xc' });
+  let stop = () => {};
+
   async function load() {
     set(el, loading(3));
     try {
-      const [items, sum] = await Promise.all([api.exchangeCatalog(), api.summary()]);
-      const row = (it: ExchangeItem) => {
-        const btn = h('button', { class: 'btn', type: 'button', disabled: sum.points < it.costPoints }, sum.points < it.costPoints ? '포인트 부족' : '교환');
-        btn.addEventListener('click', () => withBusy(btn, async () => {
-          try { await api.exchange(it.id); haptic('success'); toast(`${it.title}으로 교환했어요`); void refreshPoints(); void load(); }
-          catch (e) { showError(e); }
-        }));
-        return h('div', { class: 'row' },
-          h('div', {}, h('p', { class: 'row__title' }, it.title), h('p', { class: 'row__meta num' }, `${fmtNum(it.costPoints)}P · 유효기간 ${it.validDays}일`)), btn);
-      };
-      set(el, h('section', { class: 'sheet', 'aria-labelledby': 'ex' },
-        h('div', { class: 'sheet__head' }, h('h2', { id: 'ex' }, '할인권으로 교환')), ...items.map(row)),
-        api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '교환해도 실제 할인권은 발급되지 않습니다.') : null);
+      const [items, sum, coupons] = await Promise.all([api.exchangeCatalog(), api.summary(), api.coupons()]);
+      render(items, sum, coupons);
     } catch { set(el, retryView(load)); }
   }
+
+  function render(items: ExchangeItem[], sum: RewardSummary, coupons: Coupon[]) {
+    const main = items.find((i) => i.faceValueWon > 0)!;
+    const lack = Math.max(0, main.costPoints - sum.points);
+    const fresh = tearCoupon({
+      faceValueWon: main.faceValueWon, sub: `${fmtNum(main.costPoints)}P로 교환 · 유효기간 ${main.validDays}일`,
+      note: lack ? `${fmtNum(lack)}P 더 모으면 받을 수 있어요` : sum.linked ? '받으면 까까바 앱 쿠폰함에 바로 들어가요' : '받은 할인권은 보관함에 있다가, 까까바 앱과 연결하면 쿠폰함으로 옮겨져요',
+      disabled: lack > 0, disabledLabel: '부족', getLabel: `${fmtNum(main.costPoints)}포인트로 할인권 받기`,
+      onGet: async () => {
+        try { const o = await api.exchange(main.id); haptic('success'); void refreshPoints(); setTimeout(() => void load(), 1600); return o.couponCode ?? null; }
+        catch (e) { showError(e); return null; }
+      },
+    });
+    const others = items.filter((i) => i.faceValueWon <= 0).map((it) => {
+      const btn = h('button', { class: 'btn', type: 'button', disabled: sum.points < it.costPoints }, sum.points < it.costPoints ? '포인트 부족' : '교환');
+      btn.addEventListener('click', () => withBusy(btn, async () => {
+        try { await api.exchange(it.id); haptic('success'); toast(`${it.title}을 받았어요`); void refreshPoints(); void load(); } catch (e) { showError(e); }
+      }));
+      return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, it.title), h('p', { class: 'row__meta num' }, `${fmtNum(it.costPoints)}P`)), btn);
+    });
+    set(el,
+      h('section', { class: 'sheet xc__hero' },
+        h('p', { class: 'xc__pts num' }, h('span', {}, '내 포인트'), h('b', {}, `${fmtNum(sum.points)}P`)),
+        fresh),
+      coupons.length ? h('section', { class: 'sheet', 'aria-labelledby': 'cb' },
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'cb' }, '내 할인권'), h('span', { class: 'muted num' }, `${coupons.length}장`)),
+        h('ul', { class: 'cbox' }, ...coupons.map((c) => h('li', {},
+          h('b', { class: 'num' }, `${fmtNum(c.faceValueWon)}원`),
+          h('code', {}, c.code),
+          h('span', { class: `tag${c.status === 'HELD' ? ' tag--pending' : ''}` }, c.status === 'HELD' ? '보관 중' : '앱에 발급됨'))))) : null,
+      linkSection(sum),
+      others.length ? h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '게임 아이템')), ...others) : null,
+      h('p', { class: 'notice' }, '할인권은 까까바 앱에서 사용할 수 있어요. 포인트는 현금으로 바꿀 수 없어요.'));
+  }
+
+  function linkSection(sum: RewardSummary) {
+    if (sum.linked) return h('section', { class: 'sheet link-ok' }, h('p', {}, h('b', {}, '까까바 앱과 연결됨'), ' 포인트와 할인권이 회원 계정에 쌓여요.'));
+    const box = h('div', { class: 'lk__code', 'aria-live': 'polite' });
+    const btn = h('button', { class: 'btn btn--block', type: 'button' }, '연결 코드 받기');
+    btn.addEventListener('click', () => withBusy(btn, async () => {
+      try { show(await api.linkCode()); } catch (e) { showError(e); }
+    }));
+    const show = (c: LinkCode) => {
+      if (c.linked || !c.code || !c.expiresAt) { void load(); return; }
+      const exp = Date.parse(c.expiresAt);
+      const left = h('span', { class: 'num' });
+      const tick = () => { const ms = exp - Date.now(); left.textContent = ms > 0 ? `${fmtClock(ms)} 남음` : '만료됨 · 새 코드를 받아 주세요'; };
+      tick(); stop(); stop = everySecond(tick);
+      const copy = h('button', { class: 'btn btn--ghost', type: 'button' }, '복사');
+      copy.addEventListener('click', () => { void navigator.clipboard?.writeText(c.code!).catch(() => {}); toast('연결 코드를 복사했어요'); });
+      box.replaceChildren(h('code', { class: 'lk__big' }, c.code), h('div', { class: 'lk__row' }, left, copy));
+      btn.textContent = '새 코드 받기';
+    };
+    return h('section', { class: 'sheet lk', 'aria-labelledby': 'lk' },
+      h('div', { class: 'sheet__head' }, h('h2', { id: 'lk' }, '까까바 앱과 연결')),
+      h('ol', { class: 'lk__steps' },
+        h('li', {}, '아래에서 연결 코드를 받아요 (10분 동안 유효).'),
+        h('li', {}, '까까바 앱에 로그인한 뒤 내 정보 → 게임 포인트 연결에 코드를 입력해요.'),
+        h('li', {}, '연결되면 포인트와 보관 중인 할인권이 내 회원 계정으로 옮겨져요.')),
+      box, btn,
+      h('p', { class: 'muted' }, '연결하기 전에는 포인트가 이 기기에 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 연결해 주세요.'));
+  }
+
   void load();
-  return { el, title: '교환' };
+  return { el, title: '할인권 교환', dispose: () => stop() };
 }

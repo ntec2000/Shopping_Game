@@ -10,33 +10,35 @@ namespace Kkb;
 final class Config
 {
     public const DEFAULTS = [
-        'version' => 'dev-2026-12-10',
+        'version' => 'dev-2026-12-11',
+        // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
+        'daily' => ['total' => 10000, 'caps' => ['attendance' => 300, 'timer' => 1000, 'video' => 4000, 'mini' => 2400, 'quiz' => 1500,
+            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'etc' => 500]],
+        'attendanceWeekBonus' => 10000, // 7일 연속 출석 완성 보너스 (하루 상한 제외)
         'payoutEnabled' => false,
-        'attendanceRewards' => [100, 100, 200, 200, 300, 300, 1000],
-        'timer' => ['intervalSec' => 1200, 'reward' => 20, 'dailyLimit' => 10],
-        'video' => ['unitMs' => 60000, 'pointsPerUnit' => 10, 'dailyLimitUnits' => 30, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
-        'videoMilestones' => [['minutes' => 10, 'points' => 100], ['minutes' => 20, 'points' => 200], ['minutes' => 30, 'points' => 300]],
-        'reserveReward' => 20,
-        'inviteReward' => 500,
+        'attendanceRewards' => [300, 300, 300, 300, 300, 300, 300],
+        'timer' => ['intervalSec' => 1200, 'reward' => 100, 'dailyLimit' => 10],
+        // 영상: 끝까지(90%) 본 영상마다 한 번만 적립 (평생 1회), 하루 10편
+        'video' => ['completePermille' => 900, 'points' => 400, 'adPoints' => 600, 'dailyLimit' => 10, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
+        'reserveReward' => 100,
         'game' => [
             'cooldownSec' => 15, 'timeCutCooldownSec' => 5, 'extendPermille' => 2,
             'itemCost' => ['timeCut' => 1, 'extend' => 1, 'auto' => 1, 'cap' => 1, 'shield' => 1],
             'capPermille' => 50, 'minBidPermille' => 300, 'dailyAuctions' => 6,
-            'winReward' => 50, 'dailyWinRewardLimit' => 3,
+            'winReward' => 1500, 'dailyWinRewardLimit' => 3,
             'welcomeCoupons' => 3,
         ],
         'exchange' => [
-            ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 1000, 'faceValueWon' => 1000, 'validDays' => 30],
-            ['id' => 'cp-3000', 'title' => '까까바 3,000원 할인권', 'costPoints' => 3000, 'faceValueWon' => 3000, 'validDays' => 30],
-            ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 300, 'faceValueWon' => 0, 'validDays' => 30],
+            ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 10000, 'faceValueWon' => 1000, 'validDays' => 30],
+            ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 2000, 'faceValueWon' => 0, 'validDays' => 30],
         ],
         'mini' => [
             'dailyRewardLimit' => 3, // 게임 종류별 하루 보상 횟수
-            'memory' => ['pairs' => [6 => 10, 8 => 15, 10 => 20], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
-            'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 10, 'dailyRewardLimit' => 1, 'timeLimitMs' => 120000],
+            'memory' => ['pairs' => [6 => 200, 8 => 300, 10 => 400], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
+            'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 300, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
             // 쉬운 게임 5종 (문제형, 서버 판정): 5문제 중 4개 이상이면 보상, 종류별 하루 1회
-            'easy' => ['kinds' => ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'], 'questions' => 5, 'passScore' => 4, 'reward' => 5, 'dailyRewardLimit' => 1, 'timeLimitMs' => 120000],
-            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 15], [20, 10], [10, 5]]],
+            'easy' => ['kinds' => ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'], 'questions' => 5, 'passScore' => 4, 'reward' => 200, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
+            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 400], [20, 300], [10, 200]]],
         ],
         'stores' => ['autoApprove' => true, 'maxPerUser' => 3, 'maxItems' => 12, 'minItemsForGames' => 4, 'maxImageBytes' => 3_000_000],
         'rateLimitPerMinute' => 120,

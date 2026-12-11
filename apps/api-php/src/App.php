@@ -8,6 +8,7 @@ use Kkb\Coupons\CouponClient;
 use Kkb\Http\ApiError;
 use Kkb\Http\Request;
 use Kkb\Services\Game;
+use Kkb\Services\Link;
 use Kkb\Services\MiniGames;
 use Kkb\Services\Stores;
 use Kkb\Services\Rewards;
@@ -24,6 +25,7 @@ final class App
     private Videos $videos;
     private MiniGames $mini;
     public Stores $stores;
+    public Link $link;
 
     public function __construct(
         private readonly Db $db,
@@ -42,6 +44,7 @@ final class App
         $this->mini = new MiniGames($db, $cfg, $ledger, (string) (getenv('KG_CATALOG') ?: "$data/catalog.json"));
         $this->game->auctionMetaPath = "$data/auctions.json";
         $this->stores = new Stores($db, $cfg);
+        $this->link = new Link($db, $ledger);
     }
 
     public function game(): Game { return $this->game; }
@@ -51,6 +54,7 @@ final class App
     {
         try {
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             $uid = $this->auth->userId($req);
             $route = $this->route($req);
@@ -86,7 +90,8 @@ final class App
             ['POST', '#^/v1/rewards/timer/claim$#', fn ($u) => $this->rewards->claimTimer($u)],
             ['POST', '#^/v1/rewards/reserve$#', fn ($u) => $this->rewards->reserveTomorrow($u)],
             ['POST', '#^/v1/rewards/reserve/claim$#', fn ($u) => $this->rewards->claimReserve($u)],
-            ['POST', '#^/v1/rewards/invite$#', fn ($u) => $this->rewards->applyInvite($u, $body()['code'] ?? null)],
+            ['GET', '#^/v1/rewards/coupons$#', fn ($u) => $this->rewards->coupons($u)],
+            ['POST', '#^/v1/link/code$#', fn ($u) => $this->link->code($u)],
             ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
             ['GET', '#^/v1/auctions$#', fn () => $this->game->auctions()],
             ['GET', "#^/v1/auctions/$id$#", fn ($u, $k, $a) => $this->game->auction($a)],

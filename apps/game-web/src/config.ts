@@ -3,38 +3,34 @@
  * 실제 서버에서는 app_config 테이블에서 읽는다.
  */
 export const DEV_POLICY = {
-  version: 'dev-2026-12-10',
-  attendanceRewards: [100, 100, 200, 200, 300, 300, 1000],
-  timer: { intervalSec: 1200, reward: 20, dailyLimit: 10 },
-  video: { unitMs: 60_000, pointsPerUnit: 10, dailyLimitUnits: 30, toleranceMs: 1500 },
-  videoMilestones: [
-    { minutes: 10, points: 100 },
-    { minutes: 20, points: 200 },
-    { minutes: 30, points: 300 },
-  ],
-  reserveReward: 20,
-  inviteReward: 500,
+  version: 'dev-2026-12-11',
+  /** 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 남고 상한만 매일 새로 시작 */
+  daily: { total: 10_000, caps: { attendance: 300, timer: 1000, video: 4000, mini: 2400, quiz: 1500, auction: 2000, gift: 1000, roulette: 2000, fortune: 100, etc: 500 } as Record<string, number> },
+  attendanceRewards: [300, 300, 300, 300, 300, 300, 300],
+  attendanceWeekBonus: 10_000,
+  timer: { intervalSec: 1200, reward: 100, dailyLimit: 10 },
+  video: { completePermille: 900, points: 400, adPoints: 600, dailyLimit: 10, toleranceMs: 1500 },
+  reserveReward: 100,
   game: {
     cooldownSec: 15, timeCutCooldownSec: 5, extendPermille: 2,
     itemCost: { timeCut: 1, extend: 1, auto: 1, cap: 1, shield: 1 },
     capPermille: 50, minBidPermille: 300,
     purchaseRatePermille: 100,
-    winReward: 50, dailyWinRewardLimit: 3,
+    winReward: 1500, dailyWinRewardLimit: 3,
     startCoupons: 5,
   },
   mini: {
     dailyRewardLimit: 3,
-    memory: { pairs: { 6: 10, 8: 15, 10: 20 } as Record<number, number>, minMsPerPair: 1500, timeLimitMs: 180_000 },
-    quiz: { questions: 5, passScore: 4, reward: 10, dailyRewardLimit: 1, timeLimitMs: 120_000 },
-    easy: { kinds: ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as const, questions: 5, passScore: 4, reward: 5, dailyRewardLimit: 1, timeLimitMs: 120_000 },
-    shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 15], [20, 10], [10, 5]] as [number, number][] },
+    memory: { pairs: { 6: 200, 8: 300, 10: 400 } as Record<number, number>, minMsPerPair: 1500, timeLimitMs: 180_000 },
+    quiz: { questions: 5, passScore: 4, reward: 300, dailyRewardLimit: 3, timeLimitMs: 120_000 },
+    easy: { kinds: ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as const, questions: 5, passScore: 4, reward: 200, dailyRewardLimit: 3, timeLimitMs: 120_000 },
+    shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 400], [20, 300], [10, 200]] as [number, number][] },
   },
   game2: { dailyAuctions: 6 },
   stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },
   exchange: [
-    { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 1000, faceValueWon: 1000, validDays: 30 },
-    { id: 'cp-3000', title: '까까바 3,000원 할인권', costPoints: 3000, faceValueWon: 3000, validDays: 30 },
-    { id: 'item-coupon', title: '게임 아이템 할인권 1장', costPoints: 300, faceValueWon: 0, validDays: 30 },
+    { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 10_000, faceValueWon: 1000, validDays: 30 },
+    { id: 'item-coupon', title: '게임 아이템 할인권 1장', costPoints: 2000, faceValueWon: 0, validDays: 30 },
   ],
 } as const;
 

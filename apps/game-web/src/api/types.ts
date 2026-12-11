@@ -13,18 +13,23 @@ export interface RewardSummary {
   coupons: number; // 까까바 할인권 보유 수 (게임 아이템용)
   payoutEnabled: boolean;
   policyVersion: string;
-  attendance: { streak: number; todayClaimed: boolean; rewards: number[]; periodLabel: string };
+  attendance: { streak: number; todayClaimed: boolean; rewards: number[]; periodLabel: string; weekBonus: number };
   timer: { state: 'idle' | 'running' | 'claimable' | 'limit'; nextClaimAt: string | null; claimedToday: number; dailyLimit: number; reward: number; intervalSec: number };
-  video: { todayUnits: number; dailyLimitUnits: number; carryMs: number; pointsPerUnit: number; milestones: { minutes: number; points: number }[] };
+  video: { todayVideos: number; dailyLimit: number; points: number; adPoints: number };
   reserve: { state: 'none' | 'reserved' | 'claimable'; reward: number };
-  invite: { applied: boolean; reward: number };
   game: { todayWins: number; winReward: number; dailyWinRewardLimit: number };
+  /** 오늘 적립 (하루 상한 10,000P) */
+  today: { earned: number; cap: number; byCategory: Record<string, { earned: number; cap: number }> };
+  linked: boolean; // 까까바 앱 회원과 연결됨
 }
 
 export interface LedgerEntry { id: string; at: string; amount: number; reason: string; balanceAfter: number }
 
 export interface ExchangeItem { id: string; title: string; costPoints: number; faceValueWon: number; validDays: number }
-export interface ExchangeOrder { id: string; itemId: string; status: 'PENDING' | 'SETTLED' | 'RELEASED' | 'UNKNOWN'; couponCode?: string }
+export interface ExchangeOrder { id: string; itemId: string; status: 'PENDING' | 'SETTLED' | 'RELEASED' | 'UNKNOWN' | 'HELD' | 'ISSUED'; couponCode?: string | null }
+/** HELD: 보관(앱 연결 전), ISSUED: 까까바 회원에게 발급됨 */
+export interface Coupon { id: string; title: string; faceValueWon: number; code: string; status: 'HELD' | 'ISSUED'; at: string }
+export interface LinkCode { linked: boolean; code: string | null; expiresAt: string | null }
 
 export interface Auction {
   id: string;
@@ -61,10 +66,10 @@ export interface RoundView {
 
 export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number }
 
-export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null }
+export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null; ad?: boolean; rewarded?: boolean }
 export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
 export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'buffering' | 'ended' | 'seek' | 'hidden'; positionMs: number }
-export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean }
+export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean; rewarded?: boolean }
 
 // ── 가상 매장 미니게임 ──
 export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string }
@@ -110,9 +115,10 @@ export interface Api {
   claimTimer(): Promise<RewardSummary>;
   reserveTomorrow(): Promise<RewardSummary>;
   claimReserve(): Promise<RewardSummary>;
-  applyInvite(code: string): Promise<RewardSummary>;
   exchangeCatalog(): Promise<ExchangeItem[]>;
   exchange(itemId: string): Promise<ExchangeOrder>;
+  coupons(): Promise<Coupon[]>;
+  linkCode(): Promise<LinkCode>;
 
   auctions(): Promise<Auction[]>;
   auction(id: string): Promise<Auction>;

@@ -219,7 +219,7 @@ final class MiniGames
                     $day = Db::kstDay($now); $counter = "mini_$kind";
                     $this->ledger->lockWallet($userId);
                     if ($this->ledger->counter($userId, $day, $counter) >= (int) $c['dailyRewardLimit']) $limited = true;
-                    else { $this->ledger->bump($userId, $day, $counter); $this->ledger->credit($userId, (int) $c['reward'], self::NAMES[$kind] ?? '미니게임', "mini:$sessionId"); $reward = (int) $c['reward']; }
+                    else { $this->ledger->bump($userId, $day, $counter); $reward = $this->ledger->credit($userId, (int) $c['reward'], self::NAMES[$kind] ?? '미니게임', "mini:$sessionId"); $limited = $reward === 0; }
                 }
                 $this->db->run("UPDATE kg_minigame_sessions SET status = 'DONE', finished_at = ?, reward = ?, state_json = ? WHERE id = ?", [Db::msToDt($now), $reward, json_encode($st), $sessionId]);
             } else {
@@ -297,8 +297,8 @@ final class MiniGames
         $this->ledger->lockWallet($userId);
         if ($this->ledger->counter($userId, $day, $counter) >= (int) $this->cfg->get('mini.dailyRewardLimit')) return [0, true];
         $this->ledger->bump($userId, $day, $counter);
-        $this->ledger->credit($userId, $points, $reason, "mini:$sessionId");
-        return [$points, false];
+        $got = $this->ledger->credit($userId, $points, $reason, "mini:$sessionId");
+        return [$got, $got === 0]; // 0이면 하루 상한(10,000P·게임 2,400P)에 걸린 것
     }
 
     private function lockSession(string $userId, string $id, string $kind): array

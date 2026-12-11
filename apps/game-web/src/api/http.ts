@@ -55,9 +55,10 @@ export class HttpApi implements Api {
   claimTimer = () => this.call<any>('POST', '/v1/rewards/timer/claim');
   reserveTomorrow = () => this.call<any>('POST', '/v1/rewards/reserve');
   claimReserve = () => this.call<any>('POST', '/v1/rewards/reserve/claim');
-  applyInvite = (code: string) => this.call<any>('POST', '/v1/rewards/invite', { code });
   exchangeCatalog = () => this.call<any>('GET', '/v1/rewards/coupon-catalog');
   exchange = (itemId: string) => this.call<any>('POST', '/v1/rewards/exchanges', { itemId });
+  coupons = () => this.call<any>('GET', '/v1/rewards/coupons');
+  linkCode = () => this.call<any>('POST', '/v1/link/code');
 
   auctions = () => this.call<any>('GET', '/v1/auctions');
   auction = (id: string) => this.call<any>('GET', `/v1/auctions/${encodeURIComponent(id)}`);

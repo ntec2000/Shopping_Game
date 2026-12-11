@@ -11,7 +11,8 @@ mariadb -uroot "$DB" < ../../db/mariadb/0004_items_v2.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0005_quiz.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0006_auctions_v2.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0007_stores.sql
-export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads
+mariadb -uroot "$DB" < ../../db/mariadb/0008_v4_points_link.sql
+export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123
 PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT

@@ -2,8 +2,9 @@ import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtNum, fmtPoint, fmtWon, h, svg, toast, withBusy, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
-import { everySecond, loading, retryView, showError, thumb } from './common.ts';
+import { auctionArt, everySecond, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
+import { stampBoard } from '../ui/stamp.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -27,10 +28,21 @@ export function homePage(): Page {
     return h('section', { class: 'wallet', 'aria-label': '내 포인트' }, mark,
       h('p', { class: 'wallet__label' }, '내 포인트'),
       h('p', { class: 'wallet__amount num' }, fmtPoint(sum.points)),
-      h('p', { class: 'wallet__sub num' }, `게임 아이템 할인권 ${sum.coupons}장`),
+      h('p', { class: 'wallet__sub num' }, `10,000P = 까까바 1,000원 할인권 · 게임 아이템 할인권 ${sum.coupons}장`),
+      todayBar(sum),
       h('div', { class: 'wallet__actions' },
         h('a', { class: 'btn', href: '#/exchange', role: 'button', style: undefined }, '할인권으로 교환'),
         h('a', { class: 'btn btn--line', href: '#/history', role: 'button' }, '적립 내역')));
+  }
+
+  /** 오늘 적립 막대: 0 ~ 10,000P (매일 0시에 새로 시작, 모은 포인트는 그대로) */
+  function todayBar(sum: RewardSummary) {
+    const t = sum.today, k = Math.min(1, t.earned / t.cap);
+    const fill = h('i', {}); fill.style.width = `${k * 100}%`;
+    return h('div', { class: 'today' },
+      h('div', { class: 'today__row num' }, h('span', {}, '오늘 모은 포인트'), h('b', {}, `${fmtNum(t.earned)} / ${fmtNum(t.cap)}P`)),
+      h('div', { class: 'today__bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': t.cap, 'aria-valuenow': t.earned, 'aria-label': '오늘 적립 한도' }, fill),
+      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : '하루 최대 10,000P까지 모을 수 있어요'));
   }
 
   function auctionRow() {
@@ -43,7 +55,7 @@ export function homePage(): Page {
           h('p', { class: 'feature__kicker' }, '오늘의 경매 게임'),
           h('p', { class: 'feature__name' }, a.name),
           h('div', { class: 'feature__price num' }, h('s', {}, fmtWon(a.startPrice)), h('strong', {}, '원하는 가격까지 깎아 보세요'))),
-        thumb(a.thumb, a.hue));
+        auctionArt(a, 'aart aart--sm'));
       wrap.append(h('a', { class: 'btn btn--block row__wide', href: `#/game/${a.id}`, role: 'button', style: undefined }, '가격 깎으러 가기'), h('a', { class: 'link row__wide', href: '#/play' }, '카드 뒤집기·상품 격파 게임도 있어요'));
     }).catch(() => wrap.replaceChildren());
     wrap.style.gridTemplateColumns = '1fr auto';
@@ -52,20 +64,19 @@ export function homePage(): Page {
 
   function attendanceRow(sum: RewardSummary) {
     const a = sum.attendance;
-    const todayIdx = a.todayClaimed ? a.streak - 1 : a.streak % 7;
-    const total = a.rewards.reduce((x, y) => x + y, 0);
-    const btn = h('button', { class: 'btn', type: 'button', disabled: a.todayClaimed }, a.todayClaimed ? '받았어요' : '출석하기');
-    btn.addEventListener('click', () => act(btn, () => api.claimAttendance(), '출석 포인트를 받았어요'));
-    const days = h('ol', { class: 'days', 'aria-label': '7일 출석 현황' }, ...a.rewards.map((p, i) => {
-      const done = i < (a.todayClaimed ? a.streak : a.streak % 7);
-      const today = i === todayIdx;
-      return h('li', { class: `day${done ? ' day--done' : ''}${today ? ' day--today' : ''}${i === 6 ? ' day--big' : ''}`, 'aria-label': `${i + 1}일차 ${fmtNum(p)}포인트${done ? ', 받음' : today ? ', 오늘' : ''}` },
-        today ? '오늘' : `${i + 1}일차`, h('div', { class: 'day__dot' }, done ? '✓' : 'P'), h('b', { class: 'num' }, fmtNum(p)));
-    }));
-    days.style.listStyle = 'none'; days.style.padding = '0';
-    return h('div', { class: 'row' },
-      h('div', {}, h('p', { class: 'row__title' }, '7일 연속 출석하면 최대'), reward(total), h('p', { class: 'row__meta' }, a.periodLabel)),
-      btn, h('div', { class: 'row__wide' }, days));
+    const board = stampBoard({
+      filled: a.todayClaimed ? a.streak : a.streak % 7, todayDone: a.todayClaimed, perDay: a.rewards[0] ?? 0, bonus: a.weekBonus,
+      onStamp: async () => {
+        try {
+          s = await api.claimAttendance(); haptic('success');
+          toast(s.attendance.streak === 7 ? `7일 완성! ${fmtNum(s.attendance.weekBonus)}P 보너스` : `출석 ${fmtNum(s.attendance.rewards[0] ?? 0)}P 받았어요`);
+          void refreshPoints(s.points);
+          setTimeout(render, 1500); // 도장 애니메이션 뒤에 지갑·오늘 막대 갱신
+          return s.attendance.streak;
+        } catch (e) { showError(e); return null; }
+      },
+    });
+    return h('div', { class: 'row row--stamp' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
   }
 
   function timerRow(sum: RewardSummary) {
@@ -90,16 +101,13 @@ export function homePage(): Page {
 
   function videoRow(sum: RewardSummary) {
     const v = sum.video;
-    const max = v.milestones.at(-1)!.minutes;
-    const totalMax = v.dailyLimitUnits * v.pointsPerUnit + v.milestones.reduce((a, m) => a + m.points, 0);
-    const fill = h('i', {}); fill.style.width = `${Math.min(100, (v.todayUnits / max) * 100)}%`;
+    const fill = h('i', {}); fill.style.width = `${Math.min(100, (v.todayVideos / v.dailyLimit) * 100)}%`;
     return h('div', { class: 'row' },
-      h('div', {}, h('p', { class: 'row__title' }, '영상 보고 받기, 하루 최대'), reward(totalMax),
-        h('p', { class: 'row__meta num' }, `1분 볼 때마다 ${v.pointsPerUnit}P · 오늘 ${v.todayUnits}분 인정`)),
+      h('div', {}, h('p', { class: 'row__title' }, '영상 끝까지 보고 받기'), reward(v.points, '편당 '),
+        h('p', { class: 'row__meta num' }, `광고 영상은 ${fmtNum(v.adPoints)}P · 영상마다 한 번 · 오늘 ${v.todayVideos}/${v.dailyLimit}편`)),
       h('a', { class: 'btn', href: '#/videos', role: 'button' }, '시청하기'),
-      h('div', { class: 'row__wide miles' },
-        h('div', { class: 'track track--mint', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': v.todayUnits, 'aria-label': '오늘 영상 시청 시간' }, fill),
-        h('div', { class: 'miles__labels num' }, ...v.milestones.map((m) => h('span', {}, h('b', {}, `+${fmtNum(m.points)}`), `${m.minutes}분`)))));
+      h('div', { class: 'row__wide' },
+        h('div', { class: 'track track--mint', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': v.dailyLimit, 'aria-valuenow': v.todayVideos, 'aria-label': '오늘 적립한 영상 수' }, fill)));
   }
 
   function reserveRow(sum: RewardSummary) {
@@ -116,15 +124,6 @@ export function homePage(): Page {
     return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, '오늘 예약하고 내일 받기'), reward(r.reward)), btn, h('div', { class: 'row__wide' }, ol));
   }
 
-  function inviteRow(sum: RewardSummary) {
-    const input = h('input', { class: 'input', id: 'invite', inputmode: 'text', autocomplete: 'off', maxlength: 12, placeholder: '코드 입력', 'aria-label': '친구에게 받은 초대 코드', disabled: sum.invite.applied });
-    const btn = h('button', { class: 'btn btn--ghost', type: 'button', disabled: sum.invite.applied }, sum.invite.applied ? '입력 완료' : '확인');
-    btn.addEventListener('click', () => act(btn, () => api.applyInvite(input.value), '초대 보상을 받았어요'));
-    return h('div', { class: 'row' },
-      h('div', { class: 'row__wide' }, h('p', { class: 'row__title' }, '친구에게 받은 초대 코드 입력'), reward(sum.invite.reward),
-        h('p', { class: 'row__meta' }, '코드는 계정당 한 번만 입력할 수 있어요.'), h('div', { class: 'invite' }, input, btn)));
-  }
-
   const tickers: (() => void)[] = [];
   function render() {
     if (!s) return;
@@ -138,8 +137,8 @@ export function homePage(): Page {
           h('span', { class: 'game__badge num' }, g.badge), h('p', { class: 'game__name' }, g.name))))),
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션')),
-        auctionRow(), attendanceRow(s), timerRow(s), videoRow(s), reserveRow(s), inviteRow(s)),
-      h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도와 이벤트 조건은 바뀔 수 있습니다. ',
+        attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
+      h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 10,000P이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }
 

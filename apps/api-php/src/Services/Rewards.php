@@ -35,8 +35,7 @@ final class Rewards
         $next = Db::dtToMs($w['timer_next_claim_at']);
         $timerState = $timerClaimed >= $this->cfg->get('timer.dailyLimit') ? 'limit' : ($next === null ? 'idle' : ($now >= $next ? 'claimable' : 'running'));
         $reserveFor = $w['reserve_for'];
-        $units = $cnt('video_units');
-        $carry = (int) $w['video_carry_ms'];
+        $videos = $cnt('video_done');
 
         return [
             'points' => (int) $w['balance'],
@@ -48,17 +47,16 @@ final class Rewards
                 'todayClaimed' => $last === $day,
                 'rewards' => $this->cfg->get('attendanceRewards'),
                 'periodLabel' => '하루라도 빠지면 1일차부터 다시 시작해요',
+                'weekBonus' => (int) $this->cfg->get('attendanceWeekBonus'),
             ],
             'timer' => [
                 'state' => $timerState, 'nextClaimAt' => Db::iso($next), 'claimedToday' => $timerClaimed,
                 'dailyLimit' => $this->cfg->get('timer.dailyLimit'), 'reward' => $this->cfg->get('timer.reward'), 'intervalSec' => $this->cfg->get('timer.intervalSec'),
             ],
-            'video' => [
-                'todayUnits' => $units, 'dailyLimitUnits' => $this->cfg->get('video.dailyLimitUnits'), 'carryMs' => $carry,
-                'pointsPerUnit' => $this->cfg->get('video.pointsPerUnit'), 'milestones' => $this->cfg->get('videoMilestones'),
-            ],
+            'video' => ['todayVideos' => $videos, 'dailyLimit' => (int) $this->cfg->get('video.dailyLimit'), 'points' => (int) $this->cfg->get('video.points'), 'adPoints' => (int) $this->cfg->get('video.adPoints')],
+            'today' => $this->ledger->today($userId),
+            'linked' => ($this->db->one('SELECT linked_member_id FROM kg_accounts WHERE user_id = ?', [$userId])['linked_member_id'] ?? null) !== null,
             'reserve' => ['state' => $reserveFor === null ? 'none' : ($reserveFor <= $day ? 'claimable' : 'reserved'), 'reward' => $this->cfg->get('reserveReward')],
-            'invite' => ['applied' => (bool) $w['invite_applied'], 'reward' => $this->cfg->get('inviteReward')],
             'game' => ['todayWins' => $cnt('game_wins'), 'winReward' => $this->cfg->get('game.winReward'), 'dailyWinRewardLimit' => $this->cfg->get('game.dailyWinRewardLimit')],
         ];
     }
@@ -84,6 +82,7 @@ final class Rewards
             $this->db->run('UPDATE kg_reward_wallets SET attendance_streak = ?, attendance_last_day = ? WHERE user_id = ?', [$streak, $day, $userId]);
             $this->db->run('INSERT INTO kg_mission_claims (user_id, mission_id, period_key) VALUES (?, ?, ?)', [$userId, 'attendance', $day]);
             $this->ledger->credit($userId, (int) $this->cfg->get('attendanceRewards')[$streak - 1], "출석 {$streak}일차", "attendance:$day");
+            if ($streak === 7) $this->ledger->credit($userId, (int) $this->cfg->get('attendanceWeekBonus'), '출석 7일 완성 보너스', "attendance-week:$day");
         });
         return $this->summary($userId);
     }
@@ -145,20 +144,6 @@ final class Rewards
         return $this->summary($userId);
     }
 
-    /** 초대 코드: 형식만 검증한다. 실제 코드 소유자 확인·기존 통합 코드와의 중복 지급 방지는 까까바 초대 데이터 연동 후 (TODO). */
-    public function applyInvite(string $userId, mixed $code): array
-    {
-        $clean = strtoupper(trim(is_string($code) ? $code : ''));
-        if (preg_match('/^[A-Z0-9]{6,12}$/', $clean) !== 1) throw ApiError::badRequest('INVALID_CODE', '초대 코드는 영문·숫자 6~12자예요');
-        $this->db->tx(function () use ($userId) {
-            $w = $this->ledger->lockWallet($userId);
-            if ((int) $w['invite_applied'] === 1) throw ApiError::conflict('ALREADY_APPLIED', '초대 코드는 한 번만 입력할 수 있어요');
-            $this->db->run('UPDATE kg_reward_wallets SET invite_applied = 1 WHERE user_id = ?', [$userId]);
-            $this->ledger->credit($userId, (int) $this->cfg->get('inviteReward'), '초대 코드 입력', 'invite:self');
-        });
-        return $this->summary($userId);
-    }
-
     public function catalog(): array { return $this->cfg->get('exchange'); }
 
     /**
@@ -170,15 +155,40 @@ final class Rewards
         $item = null;
         foreach ($this->cfg->get('exchange') as $e) if ($e['id'] === $itemId) $item = $e;
         if (!$item) throw ApiError::badRequest('UNKNOWN_ITEM', '없는 교환 상품입니다');
-        if (!$this->mockCoupons && !$this->cfg->get('payoutEnabled')) throw new ApiError(503, 'PAYOUT_DISABLED', '지금은 교환할 수 없어요');
-        if (!$this->mockCoupons) throw new ApiError(501, 'NOT_IMPLEMENTED', '까까바 할인권 발급 연동 전이에요');
         return $this->db->tx(function () use ($userId, $item, $idemKey) {
             $this->ledger->lockWallet($userId);
+            $done = $this->db->one('SELECT id, item_id, status, coupon_code FROM kg_coupon_exchange_orders WHERE user_id = ? AND idempotency_key = ?', [$userId, $idemKey]);
+            if ($done) return ['id' => $done['id'], 'itemId' => $done['item_id'], 'status' => $done['status'], 'couponCode' => $done['coupon_code']];
             $id = bin2hex(random_bytes(16));
             $this->ledger->credit($userId, -(int) $item['costPoints'], '교환: ' . $item['title'], "exchange:$id");
-            $this->db->run("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status) VALUES (?, ?, ?, ?, ?, 'SETTLED')", [$id, $userId, $item['id'], $item['costPoints'], $idemKey]);
-            if ($item['id'] === 'item-coupon') $this->coupons->grant($userId, 1, $idemKey);
-            return ['id' => $id, 'itemId' => $item['id'], 'status' => 'SETTLED', 'couponCode' => $item['faceValueWon'] > 0 ? 'MOCK-' . strtoupper(substr($id, 0, 8)) : null];
+            if ($item['faceValueWon'] <= 0) { // 게임 아이템 할인권: 바로 지급
+                $this->db->run("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status) VALUES (?, ?, ?, ?, ?, 'SETTLED')", [$id, $userId, $item['id'], $item['costPoints'], $idemKey]);
+                $this->coupons->grant($userId, 1, $idemKey);
+                return ['id' => $id, 'itemId' => $item['id'], 'status' => 'SETTLED', 'couponCode' => null];
+            }
+            // 까까바 할인권: 코드를 만들어 보관함에 둔다. 까까바 앱과 연결되면 그 회원에게 발급(ISSUED)된다.
+            $member = $this->db->one('SELECT linked_member_id FROM kg_accounts WHERE user_id = ?', [$userId])['linked_member_id'] ?? null;
+            $code = self::couponCode();
+            $status = $member ? 'ISSUED' : 'HELD';
+            $this->db->run('INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status, coupon_code, face_value_won, member_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$id, $userId, $item['id'], $item['costPoints'], $idemKey, $status, $code, $item['faceValueWon'], $member]);
+            return ['id' => $id, 'itemId' => $item['id'], 'status' => $status, 'couponCode' => $code];
         });
+    }
+
+    /** 내 할인권 (보관·발급) */
+    public function coupons(string $userId): array
+    {
+        return array_map(fn ($r) => ['id' => $r['id'], 'title' => $r['item_id'] === 'cp-1000' ? '까까바 1,000원 할인권' : $r['item_id'], 'faceValueWon' => (int) $r['face_value_won'],
+            'code' => $r['coupon_code'], 'status' => $r['status'], 'at' => Db::iso(Db::dtToMs($r['created_at']))],
+            $this->db->all("SELECT id, item_id, face_value_won, coupon_code, status, created_at FROM kg_coupon_exchange_orders WHERE user_id = ? AND coupon_code IS NOT NULL ORDER BY created_at DESC LIMIT 50", [$userId]));
+    }
+
+    /** 헷갈리는 글자(0 O 1 I L)를 뺀 12자리 코드: KKB-XXXX-XXXX */
+    private static function couponCode(): string
+    {
+        $abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $c = '';
+        for ($i = 0; $i < 8; $i++) $c .= $abc[random_int(0, strlen($abc) - 1)];
+        return 'KKB-' . substr($c, 0, 4) . '-' . substr($c, 4);
     }
 }

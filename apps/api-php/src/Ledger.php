@@ -17,9 +17,31 @@ final class Ledger
         return $this->db->one('SELECT * FROM kg_reward_wallets WHERE user_id = ? FOR UPDATE', [$userId]);
     }
 
-    /** @return bool 실제로 기록됐는지 (같은 source_key면 false) */
-    public function credit(string $userId, int $amount, string $reason, string $sourceKey): bool
+    /** source_key 앞부분 → 하루 상한 분류. 목록에 없는 적립은 'etc'. */
+    private const CATEGORY = ['attendance' => 'attendance', 'timer' => 'timer', 'reserve' => 'etc', 'video' => 'video', 'mini' => 'mini', 'quiz' => 'quiz',
+        'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune'];
+    /** 하루 상한에서 빼는 적립 (출석 7일 보너스, 기기 합치기, 관리자 조정) */
+    private const EXEMPT = ['attendance-week', 'merge', 'admin'];
+
+    /**
+     * 포인트 기록. 적립(+)은 분류별 하루 상한과 전체 하루 상한(daily.total, 기본 10,000P)으로 잘라서 넣는다.
+     * @return int 실제로 기록된 포인트 (같은 source_key거나 상한에 걸리면 0)
+     */
+    public function credit(string $userId, int $amount, string $reason, string $sourceKey): int
     {
+        $this->lockWallet($userId);
+        $day = null; $cat = null;
+        $prefix = explode(':', $sourceKey, 2)[0];
+        if ($amount > 0 && !in_array($prefix, self::EXEMPT, true)) {
+            if ($this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$userId, $sourceKey])) return 0;
+            $day = Db::kstDay($this->db->nowMs());
+            $cat = self::CATEGORY[$prefix] ?? 'etc';
+            $caps = $this->cfg->get('daily.caps');
+            $room = (int) $this->cfg->get('daily.total') - $this->counter($userId, $day, 'earn_total');
+            if (isset($caps[$cat])) $room = min($room, (int) $caps[$cat] - $this->counter($userId, $day, "earn_$cat"));
+            $amount = min($amount, max(0, $room));
+            if ($amount === 0) return 0;
+        }
         $w = $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ? FOR UPDATE', [$userId]);
         $balance = (int) $w['balance'] + $amount;
         if ($balance < 0) throw ApiError::badRequest('INSUFFICIENT_POINTS', '포인트가 부족해요');
@@ -27,9 +49,21 @@ final class Ledger
             'INSERT IGNORE INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, ?, ?, ?, ?, ?)',
             [$userId, $amount, $reason, $sourceKey, $this->cfg->get('version'), $balance],
         );
-        if ($ins->rowCount() === 0) return false;
+        if ($ins->rowCount() === 0) return 0;
         $this->db->run('UPDATE kg_reward_wallets SET balance = ? WHERE user_id = ?', [$balance, $userId]);
-        return true;
+        if ($day !== null) { $this->bump($userId, $day, 'earn_total', $amount); $this->bump($userId, $day, "earn_$cat", $amount); }
+        return $amount;
+    }
+
+    /** 오늘 적립 현황: 전체·분류별 [받은 양, 상한] */
+    public function today(string $userId): array
+    {
+        $day = Db::kstDay($this->db->nowMs());
+        $rows = $this->db->all("SELECT counter, value FROM kg_daily_reward_counters WHERE user_id = ? AND kst_date = ? AND counter LIKE 'earn\\_%'", [$userId, $day]);
+        $got = array_column($rows, 'value', 'counter');
+        $by = [];
+        foreach ($this->cfg->get('daily.caps') as $k => $cap) $by[$k] = ['earned' => (int) ($got["earn_$k"] ?? 0), 'cap' => (int) $cap];
+        return ['earned' => (int) ($got['earn_total'] ?? 0), 'cap' => (int) $this->cfg->get('daily.total'), 'byCategory' => $by];
     }
 
     public function counter(string $userId, string $day, string $name): int

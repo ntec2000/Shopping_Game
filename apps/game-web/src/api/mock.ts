@@ -31,9 +31,11 @@ interface State {
   ledger: LedgerEntry[]; points: number; coupons: number; couponHolds: Record<string, number>;
   attendance: { lastDay: string | null; streak: number };
   timer: { nextClaimAt: number | null; day: string; claimed: number };
-  video: { day: string; units: number; carryMs: number; milestonesPaid: number[]; perVideo: Record<string, VideoState> };
+  video: { day: string; done: number; perVideo: Record<string, VideoState> };
+  earn?: { day: string; byCat: Record<string, number>; total: number };
+  coupons2?: { id: string; title: string; faceValueWon: number; code: string; status: 'HELD' | 'ISSUED'; at: string }[];
+  link?: { code: string; expiresAt: number } | null;
   reserve: { reservedFor: string | null };
-  invite: { applied: boolean };
   game: { day: string; wins: number };
   mini?: { day: string; memory: number; shoot: number; quiz?: number } & Partial<Record<EasyKind, number>>;
   myStores?: MyStore[];
@@ -43,13 +45,13 @@ interface State {
   seq: number;
 }
 
-const KEY = 'kkb-mock-v1';
+const KEY = 'kkb-mock-v4'; // v4: 포인트 정책이 바뀌어 새 저장소
 const fresh = (): State => ({
   ledger: [], points: 0, coupons: C.game.startCoupons, couponHolds: {},
   attendance: { lastDay: null, streak: 0 },
   timer: { nextClaimAt: null, day: '', claimed: 0 },
-  video: { day: '', units: 0, carryMs: 0, milestonesPaid: [], perVideo: {} },
-  reserve: { reservedFor: null }, invite: { applied: false }, game: { day: '', wins: 0 },
+  video: { day: '', done: 0, perVideo: {} },
+  reserve: { reservedFor: null }, game: { day: '', wins: 0 },
   rounds: {}, activeRoundId: null, orders: [], seq: 0,
 });
 
@@ -64,9 +66,11 @@ const VIDEOS: VideoItem[] = [
   { id: 'v3', title: '전통시장 제철 귤 고르는 법', store: '청과 상회', durationMs: 25_000, hue: 28, tag: '시장' },
   { id: 'v4', title: '5분 완성 에어프라이어 간식', store: '까까바 키친', durationMs: 42_000, hue: 150, tag: '레시피' },
   { id: 'v5', title: '새로 연 동네 꽃집 둘러보기', store: '연남 플라워', durationMs: 30_000, hue: 330, tag: '매장' },
-  { id: 'v6', title: '무선 청소기 흡입력 실험', store: '가전 리뷰', durationMs: 55_000, hue: 200, tag: '리뷰' },
+  { id: 'v6', title: '무선 청소기 흡입력 실험', store: '가전 리뷰', durationMs: 55_000, hue: 200, tag: '광고', ad: true },
 ];
 
+const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune' };
+const EXEMPT = ['attendance-week', 'merge', 'admin'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
 };
@@ -97,17 +101,29 @@ export class MockApi implements Api {
   private rollDay() {
     const d = kstDay(this.now());
     if (this.s.timer.day !== d) { this.s.timer.day = d; this.s.timer.claimed = 0; }
-    if (this.s.video.day !== d) { this.s.video.day = d; this.s.video.units = 0; this.s.video.milestonesPaid = []; } // carryMs 유지 (권장안)
+    if (this.s.video.day !== d) { this.s.video.day = d; this.s.video.done = 0; }
+    if (!this.s.earn || this.s.earn.day !== d) this.s.earn = { day: d, byCat: {}, total: 0 };
     if (this.s.game.day !== d) { this.s.game.day = d; this.s.game.wins = 0; }
     return d;
   }
   /** append-only 원장. sourceKey 중복이면 지급하지 않는다 (unique source_key). */
-  private credit(amount: number, reason: string, sourceKey: string) {
-    if (this.s.ledger.some((e) => e.id === sourceKey)) return false;
+  private credit(amount: number, reason: string, sourceKey: string): number {
+    if (this.s.ledger.some((e) => e.id === sourceKey)) return 0;
+    const prefix = sourceKey.split(':')[0]!;
+    let cat: string | null = null;
+    if (amount > 0 && !EXEMPT.includes(prefix)) { // 하루 상한 (서버 Ledger::credit과 같은 규칙)
+      this.rollDay();
+      const e = this.s.earn!;
+      cat = CATEGORY[prefix] ?? 'etc';
+      const room = Math.min(C.daily.total - e.total, (C.daily.caps[cat] ?? Infinity) - (e.byCat[cat] ?? 0));
+      amount = Math.min(amount, Math.max(0, room));
+      if (amount === 0) return 0;
+    }
     this.s.points += amount;
     if (this.s.points < 0) fail(422, 'INSUFFICIENT_POINTS', '포인트가 부족합니다');
     this.s.ledger.unshift({ id: sourceKey, at: new Date(this.now()).toISOString(), amount, reason, balanceAfter: this.s.points });
-    return true;
+    if (cat) { const e = this.s.earn!; e.total += amount; e.byCat[cat] = (e.byCat[cat] ?? 0) + amount; }
+    return amount;
   }
 
   async summary(): Promise<RewardSummary> { await delay(); return this.snapshot(); }
@@ -120,12 +136,13 @@ export class MockApi implements Api {
     return {
       points: s.points, coupons: s.coupons - Object.values(s.couponHolds).reduce((a, b) => a + b, 0),
       payoutEnabled: false, policyVersion: C.version,
-      attendance: { streak: streakAlive ? s.attendance.streak : 0, todayClaimed: s.attendance.lastDay === d, rewards: [...C.attendanceRewards], periodLabel: '하루라도 빠지면 1일차부터 다시 시작해요' },
+      attendance: { streak: streakAlive ? s.attendance.streak : 0, todayClaimed: s.attendance.lastDay === d, rewards: [...C.attendanceRewards], periodLabel: '하루라도 빠지면 1일차부터 다시 시작해요', weekBonus: C.attendanceWeekBonus },
       timer: { state: timerState, nextClaimAt: t.nextClaimAt ? new Date(t.nextClaimAt).toISOString() : null, claimedToday: t.claimed, dailyLimit: C.timer.dailyLimit, reward: C.timer.reward, intervalSec: C.timer.intervalSec },
-      video: { todayUnits: s.video.units, dailyLimitUnits: C.video.dailyLimitUnits, carryMs: s.video.carryMs, pointsPerUnit: C.video.pointsPerUnit, milestones: C.videoMilestones.map((m) => ({ ...m })) },
+      video: { todayVideos: s.video.done, dailyLimit: C.video.dailyLimit, points: C.video.points, adPoints: C.video.adPoints },
       reserve: { state: s.reserve.reservedFor === null ? 'none' : s.reserve.reservedFor <= d ? 'claimable' : 'reserved', reward: C.reserveReward },
-      invite: { applied: s.invite.applied, reward: C.inviteReward },
       game: { todayWins: s.game.wins, winReward: C.game.winReward, dailyWinRewardLimit: C.game.dailyWinRewardLimit },
+      today: { earned: s.earn!.total, cap: C.daily.total, byCategory: Object.fromEntries(Object.entries(C.daily.caps).map(([k, cap]) => [k, { earned: s.earn!.byCat[k] ?? 0, cap }])) },
+      linked: false,
     };
   }
 
@@ -139,6 +156,7 @@ export class MockApi implements Api {
     a.streak = continued ? (a.streak % 7) + 1 : 1;
     a.lastDay = d;
     this.credit(C.attendanceRewards[a.streak - 1]!, `출석 ${a.streak}일차`, `attendance:${d}`);
+    if (a.streak === 7) this.credit(C.attendanceWeekBonus, '출석 7일 완성 보너스', `attendance-week:${d}`);
     this.save();
     return this.snapshot();
   }
@@ -184,31 +202,37 @@ export class MockApi implements Api {
     return this.snapshot();
   }
 
-  async applyInvite(code: string) {
-    await delay();
-    const clean = code.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6,12}$/.test(clean)) fail(422, 'INVALID_CODE', '초대 코드는 영문·숫자 6~12자예요');
-    if (this.s.invite.applied) fail(409, 'ALREADY_APPLIED', '초대 코드는 한 번만 입력할 수 있어요');
-    this.s.invite.applied = true;
-    this.credit(C.inviteReward, '초대 코드 입력', 'invite:self');
-    this.save();
-    return this.snapshot();
-  }
-
   async exchangeCatalog() { await delay(); return C.exchange.map((e) => ({ ...e })); }
 
-  /** hold → (mock 발급) → settle. 실제로는 outbox + 까까바 할인권 API 멱등 발급. */
+  /** 까까바 할인권은 코드를 만들어 보관함에 둔다 (앱 연결 전 HELD). 게임 아이템 할인권은 바로 지급. */
   async exchange(itemId: string) {
     await delay();
     const item = C.exchange.find((e) => e.id === itemId) ?? fail(422, 'UNKNOWN_ITEM', '없는 교환 상품입니다');
     if (this.s.points < item.costPoints) fail(422, 'INSUFFICIENT_POINTS', '포인트가 부족해요');
     const id = rid();
     this.credit(-item.costPoints, `교환: ${item.title}`, `exchange:${id}`);
-    if (item.id === 'item-coupon') this.s.coupons += 1;
-    const order: ExchangeOrder = { id, itemId, status: 'SETTLED', couponCode: item.id === 'item-coupon' ? undefined : `MOCK-${id.slice(0, 8).toUpperCase()}` };
+    let order: ExchangeOrder;
+    if (item.faceValueWon <= 0) { this.s.coupons += 1; order = { id, itemId, status: 'SETTLED', couponCode: null }; }
+    else {
+      const abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', b = new Uint32Array(8); crypto.getRandomValues(b);
+      const c = [...b].map((x) => abc[x % abc.length]).join('');
+      const code = `KKB-${c.slice(0, 4)}-${c.slice(4)}`;
+      (this.s.coupons2 ??= []).unshift({ id, title: item.title, faceValueWon: item.faceValueWon, code, status: 'HELD', at: new Date().toISOString() });
+      order = { id, itemId, status: 'HELD', couponCode: code };
+    }
     this.s.orders.unshift(order);
     this.save();
     return order;
+  }
+  async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }
+  /** mock: 코드만 보여 준다 (실제 연결은 까까바 서버가 /v1/link/claim 호출) */
+  async linkCode() {
+    await delay();
+    const abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', b = new Uint32Array(8); crypto.getRandomValues(b);
+    const c = [...b].map((x) => abc[x % abc.length]).join('');
+    const expiresAt = this.now() + 600_000;
+    this.s.link = { code: `${c.slice(0, 4)}-${c.slice(4)}`, expiresAt }; this.save();
+    return { linked: false, code: this.s.link.code, expiresAt: new Date(expiresAt).toISOString() };
   }
 
   // ───────── 게임 ─────────
@@ -347,8 +371,8 @@ export class MockApi implements Api {
   async videoFeed() {
     await delay();
     // 미시청(인정 구간이 영상 길이보다 짧은) 영상 우선
-    const watched = (v: VideoItem) => covered(this.s.video.perVideo[v.id]?.intervals ?? []) >= v.durationMs - 1000;
-    return [...VIDEOS].sort((a, b) => Number(watched(a)) - Number(watched(b)));
+    const done = (v: VideoItem) => this.s.ledger.some((e) => e.id === `video:done:${v.id}`);
+    return [...VIDEOS].map((v) => ({ ...v, rewarded: done(v) })).sort((a, b) => Number(a.rewarded) - Number(b.rewarded));
   }
 
   async startVideo(videoId: string): Promise<VideoSession> {
@@ -364,7 +388,7 @@ export class MockApi implements Api {
   async heartbeat(sessionId: string, input: HeartbeatInput): Promise<HeartbeatResult> {
     const s = this.sessions.get(sessionId) ?? fail(404, 'NOT_FOUND', '세션이 없어요');
     if (s.ended) fail(409, 'SESSION_ENDED', '다른 화면에서 재생 중이에요');
-    if (!Number.isInteger(input.seq) || input.seq <= s.lastSeq) return this.videoResult(0); // 재전송·순번 역전: 적립 없음
+    if (!Number.isInteger(input.seq) || input.seq <= s.lastSeq) return this.videoResult(0, s.videoId); // 재전송·순번 역전: 적립 없음
     this.rollDay();
     const now = this.now();
     const v = VIDEOS.find((x) => x.id === s.videoId)!;
@@ -379,9 +403,9 @@ export class MockApi implements Api {
       }
     }
     s.lastSeq = input.seq; s.lastAt = now; s.lastPos = pos; s.lastState = input.state;
-    const credited = this.accrue(gained);
+    const credited = gained > 0 ? this.complete(v) : 0;
     this.save();
-    return this.videoResult(credited);
+    return this.videoResult(credited, v.id);
   }
 
   async endVideo(sessionId: string, positionMs: number) {
@@ -392,31 +416,19 @@ export class MockApi implements Api {
     return r;
   }
 
-  private accrue(gainedMs: number) {
-    const v = this.s.video;
-    if (gainedMs <= 0) return 0;
-    const remaining = C.video.dailyLimitUnits - v.units;
-    if (remaining <= 0) return 0; // 한도 도달: 재생은 되지만 적립 없음
-    v.carryMs += gainedMs;
-    const units = Math.min(Math.floor(v.carryMs / C.video.unitMs), remaining);
-    for (let i = 0; i < units; i++) {
-      v.units += 1;
-      this.credit(C.video.pointsPerUnit, '영상 시청 60초', `video:${v.day}:${v.units}`);
-    }
-    v.carryMs -= units * C.video.unitMs;
-    if (v.units >= C.video.dailyLimitUnits) v.carryMs = 0;
-    // 누적 시청 마일스톤 보너스
-    for (const m of C.videoMilestones) {
-      if (v.units >= m.minutes && !v.milestonesPaid.includes(m.minutes)) {
-        v.milestonesPaid.push(m.minutes);
-        this.credit(m.points, `영상 ${m.minutes}분 달성`, `video-ms:${v.day}:${m.minutes}`);
-      }
-    }
-    return units;
+  /** 90% 넘게 본 영상마다 한 번만 적립 (광고 영상은 더 많이), 하루 10편 */
+  private complete(v: VideoItem) {
+    const key = `video:done:${v.id}`;
+    if (this.s.ledger.some((e) => e.id === key)) return 0;
+    if (covered(this.s.video.perVideo[v.id]?.intervals ?? []) * 1000 < v.durationMs * C.video.completePermille) return 0;
+    if (this.s.video.done >= C.video.dailyLimit) return 0;
+    const got = this.credit(v.ad ? C.video.adPoints : C.video.points, `${v.ad ? '광고 영상' : '영상'} 시청: ${v.title}`, key);
+    if (got > 0) this.s.video.done += 1;
+    return got;
   }
-  private videoResult(credited: number): HeartbeatResult {
+  private videoResult(credited: number, videoId?: string): HeartbeatResult {
     const snap = this.snapshot();
-    return { credited, summary: snap.video, points: snap.points, limitReached: snap.video.todayUnits >= snap.video.dailyLimitUnits };
+    return { credited, summary: snap.video, points: snap.points, limitReached: snap.video.todayVideos >= snap.video.dailyLimit, rewarded: !!videoId && this.s.ledger.some((e) => e.id === `video:done:${videoId}`) };
   }
 
   // ── 가상 매장 미니게임 (서버 판정 흉내: 배치·출현표는 mock 서버 쪽에만 있음) ──
@@ -429,9 +441,9 @@ export class MockApi implements Api {
     const m = this.miniDay();
     if (m[kind] >= C.mini.dailyRewardLimit) return [0, true];
     m[kind]++;
-    this.credit(points, reason, `mini:${id}`);
+    const got = this.credit(points, reason, `mini:${id}`);
     this.save();
-    return [points, false];
+    return [got, got === 0];
   }
   /** 가상 매장 + 직접 등록한 매장(상품 4개 이상) */
   private get STORES(): StoreCatalog['stores'] {
@@ -512,7 +524,7 @@ export class MockApi implements Api {
       if (score >= c.passScore) {
         const m = this.miniDay();
         if ((m[g.kind] ?? 0) >= c.dailyRewardLimit) limitReached = true;
-        else { m[g.kind] = (m[g.kind] ?? 0) + 1; this.credit(c.reward, EASY_NAMES[g.kind], `mini:${gameId}`); this.save(); reward = c.reward; }
+        else { m[g.kind] = (m[g.kind] ?? 0) + 1; reward = this.credit(c.reward, EASY_NAMES[g.kind], `mini:${gameId}`); limitReached = reward === 0; this.save(); }
       }
     }
     return { correct: choice === g.answers[q], answer: g.answers[q]!, score, done, reward, limitReached };

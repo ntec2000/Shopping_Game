@@ -1,6 +1,6 @@
 # 앱 로그인 연동 → 포인트 → 할인권 교환 구조
 
-현재 상태: **설계 문서이고 아직 연동하지 않았습니다.** 지금은 게스트 계정(서명 쿠키)으로 포인트가 쌓이고, 코바지갑(`kova_*`)은 건드리지 않습니다 (D-2, D-9).
+현재 상태(v4): **게임 쪽 API는 구현됨** (`/v1/link/code`, `/v1/link/claim`). 까까바 앱 쪽 화면·서버 호출만 남았습니다. 지금은 게스트 계정(서명 쿠키)으로 포인트가 쌓이고, 코바지갑(`kova_*`)은 건드리지 않습니다 (D-2, D-9).
 
 ## 1. 흐름
 
@@ -44,3 +44,26 @@ kg_coupon_exchanges (PENDING → SETTLED)  → 까까바 할인권 발급 (앱�
 
 - 포인트는 서버 원장에만 있고, 화면은 표시만 합니다. 모든 적립은 `source_key` 유일 키로 두 번 들어가지 않습니다.
 - 비밀값(세션 키·DB 비밀번호)은 저장소에 넣지 않고 `/kg-api/config.php`에만 둡니다.
+
+## 6. 연결 API (v4 구현)
+
+**게임앱 → 코드 받기** `POST /v1/link/code` (게임 계정 쿠키) → `{ linked, code: "WVKZ-5XD6", expiresAt }` (10분, 1회용, 새로 받으면 이전 코드 무효)
+
+**까까바 서버 → 연결** `POST https://kkakkaba.com/api/v1/link/claim`
+```
+X-KG-Timestamp: 1765420000            (유닉스 초, ±5분)
+X-KG-Signature: hex(HMAC-SHA256(KG_LINK_SECRET, timestamp + "." + 본문))
+{ "code": "WVKZ-5XD6", "memberId": "<회원 UUID>" }
+```
+응답 `{ ok, memberId, points, mergedPoints, newlyIssued, coupons: [{code, faceValueWon}] }`
+- 이 회원에 이미 연결된 기기가 있으면 새 기기 포인트를 그쪽으로 합칩니다(원장 `merge:` 기록, 옛 기기 쿠키 무효).
+- 보관(HELD) 할인권은 ISSUED로 바뀌고 응답의 `coupons`로 돌려줍니다. 까까바 쪽은 이 코드를 회원 쿠폰함에 넣으면 됩니다.
+- 비밀키 `KG_LINK_SECRET`(32자 이상)은 `/kg-api/config.php`와 까까바 서버에만 둡니다.
+
+PHP 예 (까까바 서버):
+```php
+$body = json_encode(['code' => $code, 'memberId' => $memberUuid]);
+$ts = (string) time();
+$sig = hash_hmac('sha256', "$ts.$body", KG_LINK_SECRET);
+// POST $body, 헤더 Content-Type: application/json, X-KG-Timestamp: $ts, X-KG-Signature: $sig
+```

@@ -49,7 +49,7 @@ export function memoryPage(storeParam: string | null): Page {
     const cards = Array.from({ length: g.cards }, (_, i) => {
       const face = h('div', { class: 'mcard__face' });
       const btn = h('button', { class: 'mcard', type: 'button', 'aria-label': `카드 ${i + 1}, 뒷면` },
-        h('div', { class: 'mcard__in' }, h('div', { class: 'mcard__back', 'aria-hidden': 'true' }), face));
+        h('div', { class: 'mcard__in' }, h('div', { class: 'mcard__back', 'aria-hidden': 'true' }, h('img', { src: './kkakkaba-symbol.svg', alt: '', draggable: 'false' })), face));
       btn.addEventListener('click', () => void flip(i));
       return { btn, face };
     });
