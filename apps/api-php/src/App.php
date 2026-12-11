@@ -63,8 +63,8 @@ final class App
         $this->fun = new Fun($db, $cfg, $ledger);
         $this->fun->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->quizBank = new QuizBank($db, $cfg, $ledger);
-        $this->quizBank->metaPath = "$data/quiz.json";
-        $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz.json");
+        $this->quizBank->metaPath = "$data/quiz-sample.json";
+        $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz-sample.json");
         $this->adPoints = new AdPoints($db, $cfg);
         $this->admin->adPoints = $this->adPoints;
     }

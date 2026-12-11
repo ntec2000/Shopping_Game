@@ -17,6 +17,7 @@ mariadb -uroot "$DB" < ../../db/mariadb/0010_quiz_bank.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0011_fun.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0012_admin.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0013_quiz_bank_v5.sql
+for f in ../../db/mariadb/0013_quiz_part*.sql; do mariadb -uroot "$DB" < "$f"; done
 mariadb -uroot "$DB" < ../../db/mariadb/0014_store_promo.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0015_ad_points.sql
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP

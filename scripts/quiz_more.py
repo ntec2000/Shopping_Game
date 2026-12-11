@@ -192,7 +192,7 @@ def more(Q, R, pick, C, EN_LISTS, FLAGS, iso):
     def cal():
         k = R.randrange(3)
         if k < 2:
-            d = dt.date(2025, 1, 1) + dt.timedelta(days=R.randrange(365 * 4))
+            d = dt.date(2000, 1, 1) + dt.timedelta(days=R.randrange(365 * 40))
             ans = WD[d.weekday()] + '요일'
             return f'{d.year}년 {d.month}월 {d.day}일은 무슨 요일일까요?', ans, [w + '요일' for w in R.sample([w for w in WD if w + '요일' != ans], 3)]
         s = R.randrange(7); n = R.choice([3, 5, 10, 15, 20, 30, 50, 100])
@@ -232,9 +232,10 @@ def more(Q, R, pick, C, EN_LISTS, FLAGS, iso):
         if R.random() < 0.5: return f'로마 숫자 {roman(n)}는 얼마일까요?', str(n), [str(v) for v in alt]
         return f'{n}을(를) 로마 숫자로 쓰면?', roman(n), [roman(v) for v in alt]
 
-    fill('math', 1100, m1); fill('math2', 1100, m2); fill('math3', 1100, m3)
-    fill('discount', 1000, disc); fill('unit', 800, unit); fill('calendar', 1000, cal)
-    fill('clock', 1000, clock); fill('roman', 800, rom)
+    N = 10000  # 분야마다 만들 수 있는 만큼 (겹치는 문제는 빼서 실제 수는 더 적을 수 있음)
+    fill('math', N, m1); fill('math2', N, m2); fill('math3', N, m3)
+    fill('discount', N, disc); fill('unit', N, unit); fill('calendar', N, cal)
+    fill('clock', N, clock); fill('roman', N, rom)
 
 
 def near(R, ans, deltas):

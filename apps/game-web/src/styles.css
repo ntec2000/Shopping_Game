@@ -1097,3 +1097,6 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 .ai-price li { display: grid; gap: 2px; padding: 14px 8px; border-radius: 18px; background: var(--purple-wash); text-align: center; }
 .ai-price b { color: var(--purple-ink); font-size: 1rem; }
 .ai-price small { color: var(--ink-2); font-size: .75rem; }
+.qmedia--person { display: grid; justify-items: center; gap: 6px; }
+.qmedia__person { width: 150px; height: 200px; object-fit: cover; border-radius: 16px; background: var(--bg); box-shadow: 0 6px 18px rgba(30,20,80,.15); }
+.qmedia__credit { font-size: .6875rem; color: var(--ink-3); text-align: center; max-width: 280px; line-height: 1.4; min-height: 1em; }

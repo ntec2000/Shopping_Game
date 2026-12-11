@@ -314,7 +314,7 @@ export class MockApi implements Api {
     return { prize, slot, credited, points: this.s.points, limited: credited < prize };
   }
   private bank: Promise<{ categories: { id: string; name: string; icon: string }[]; questions: string[][] }> | null = null;
-  private loadBank() { return (this.bank ??= import('../../../../data/quiz.json').then((m) => m.default as never)); }
+  private loadBank() { return (this.bank ??= import('../../../../data/quiz-sample.json').then((m) => m.default as never)); }
   private triv() { const d = kstDay(this.now()); const t = (this.s.trivia ??= { day: d, runs: 0, stats: {}, cur: null }); if (t.day !== d) { t.day = d; t.runs = 0; } return t; }
   async triviaBank() {
     await delay();

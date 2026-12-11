@@ -3,7 +3,7 @@
 문제는 직접 쓴 것이고(외부 문제집 복사 아님), 나라·원소 같은 표는 일반 상식에서 만든다.
 각 문제: [분야, 질문, 정답, 오답1, 오답2, 오답3]  (보기 순서는 서버가 섞는다)
 """
-import json, random, pathlib
+import json, random, pathlib, collections
 R = random.Random(20261211)
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -341,6 +341,9 @@ import sys; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import quiz_more
 CATS += quiz_more.EXTRA_CATS
 quiz_more.more(Q, R, pick, C, (('english2', EN2), ('english3', EN3)), FLAGS, iso)
+import quiz_people  # 위키데이터 인물·영화·책·명화·도시 (data/people.json, data/wikiquiz.json)
+CATS += quiz_people.CATS
+quiz_people.people(Q, R, ROOT)
 
 # ── 여행 문제 그림 카드 (사진 대신 그림 문자 + 나라 국기) ──
 SCENE = [('에펠탑','🗼','fr'),('콜로세움','🏛️','it'),('자유의 여신상','🗽','us'),('타지마할','🕌','in'),('앙코르와트','🛕','kh'),('마추픽추','⛰️','pe'),
@@ -365,6 +368,11 @@ out = {'notice': '직접 만든 상식 문제예요. 틀린 문제가 있으면 
        'categories': [{'id': i, 'name': n, 'icon': ic, 'count': sum(1 for q in Q if q[0] == i)} for i, n, ic in CATS],
        'questions': Q}
 (ROOT / 'data/quiz.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+# 화면 mock 모드용 작은 표본 (분야마다 60문제)
+seen = collections.Counter(); sample = []
+for q in Q:
+    if seen[q[0]] < 60: seen[q[0]] += 1; sample.append(q)
+(ROOT / 'data/quiz-sample.json').write_text(json.dumps({**out, 'questions': sample}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
 def s(v): return "'" + v.replace('\\', '\\\\').replace("'", "''") + "'"
 lines = ['-- v5: 상식 퀴즈 문제 은행 (scripts/gen-quiz.py가 만든 파일, 직접 고치지 말고 스크립트를 고쳐서 다시 만드세요)',
@@ -387,10 +395,20 @@ lines = ['-- v5: 상식 퀴즈 문제 은행 (scripts/gen-quiz.py가 만든 파�
  ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;',
  'ALTER TABLE kg_quiz_questions ADD COLUMN IF NOT EXISTS media VARCHAR(60) NULL AFTER wrong3;',
  'DELETE FROM kg_quiz_questions WHERE id < 1000000;']
+for old in (ROOT / 'db/mariadb').glob('0013_quiz_part*.sql'): old.unlink()
+(ROOT / 'db/mariadb/0013_quiz_bank_v5.sql').write_text('\n'.join(lines + ['-- 문제는 0013_quiz_part01.sql 부터 번호 순서대로 이어서 실행하세요 (파일 하나가 약 1.5MB).']) + '\n', encoding='utf-8')
+part, buf, size = 1, [], 0
+def flush():
+    global part, buf, size
+    if not buf: return
+    (ROOT / f'db/mariadb/0013_quiz_part{part:02d}.sql').write_text('SET NAMES utf8mb4;\n' + '\n'.join(buf) + '\n', encoding='utf-8')
+    part, buf, size = part + 1, [], 0
 for k in range(0, len(Q), 100):
     vals = ',\n'.join(f'({k + j + 1},{s(q[0])},{s(q[1])},{s(q[2])},{s(q[3])},{s(q[4])},{s(q[5])},{s(q[6]) if q[6] else "NULL"})' for j, q in enumerate(Q[k:k + 100]))
-    lines.append(f'INSERT INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3, media) VALUES\n{vals};')
-(ROOT / 'db/mariadb/0013_quiz_bank_v5.sql').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    stmt = f'INSERT INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3, media) VALUES\n{vals};'
+    buf.append(stmt); size += len(stmt.encode())
+    if size > 1_500_000: flush()
+flush()
 # 국기 그림: flag-icons(MIT) 4x3 SVG 중 쓰는 것만 화면 public/flags 로 복사 (FLAG_ICONS=압축 푼 패키지 폴더)
 import os, shutil
 src = os.environ.get('FLAG_ICONS')

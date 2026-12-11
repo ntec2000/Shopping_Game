@@ -13,10 +13,10 @@ mkdir -p "$OUT/www/reward/uploads" && cp deploy/uploads.htaccess "$OUT/www/rewar
 cp apps/api-php/public/index.php apps/api-php/public/.htaccess "$OUT/www/api/"
 # 3) API 코드 (웹 루트 밖 /kg-api). config.php는 넣지 않는다 (비밀번호는 서버에서만 작성)
 cp -r apps/api-php/src apps/api-php/bin apps/api-php/config.example.php "$OUT/kg-api/"
-cp data/catalog.json data/auctions.json data/ads.json data/quiz.json "$OUT/kg-api/data/"
+cp data/catalog.json data/auctions.json data/ads.json data/quiz-sample.json "$OUT/kg-api/data/"
 cp deploy/kg-api.htaccess "$OUT/kg-api/.htaccess"
 # 4) DB: 운영에 실행할 것과 스테이징 전용 분리
-cp db/mariadb/0001_game_rewards.sql db/mariadb/0003_minigames.sql db/mariadb/0004_items_v2.sql db/mariadb/0005_quiz.sql db/mariadb/0006_auctions_v2.sql db/mariadb/0007_stores.sql db/mariadb/0008_v4_points_link.sql db/mariadb/0009_live_auction.sql db/mariadb/0010_quiz_bank.sql db/mariadb/0011_fun.sql db/mariadb/0012_admin.sql db/mariadb/0013_quiz_bank_v5.sql db/mariadb/0014_store_promo.sql db/mariadb/0015_ad_points.sql "$OUT/sql/"
+cp db/mariadb/0001_game_rewards.sql db/mariadb/0003_minigames.sql db/mariadb/0004_items_v2.sql db/mariadb/0005_quiz.sql db/mariadb/0006_auctions_v2.sql db/mariadb/0007_stores.sql db/mariadb/0008_v4_points_link.sql db/mariadb/0009_live_auction.sql db/mariadb/0010_quiz_bank.sql db/mariadb/0011_fun.sql db/mariadb/0012_admin.sql db/mariadb/0013_quiz_bank_v5.sql db/mariadb/0013_quiz_part*.sql db/mariadb/0014_store_promo.sql db/mariadb/0015_ad_points.sql "$OUT/sql/"
 cp db/mariadb/0002_seed_dev.sql "$OUT/sql/staging-only/"
 cp deploy/CHECKLIST.md deploy/CHECKLIST-v5.md deploy/FIX-500.md deploy/kg-check.php deploy/kg-videos.php deploy/kg-admin-setup.php "$OUT/"
 # 비밀값이 섞이지 않았는지 확인
