@@ -3,6 +3,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 'Pretendard Variable', sans-serif; }
 button, input, select, textarea { font: inherit; color: inherit; }
+code, kbd, pre, samp { font-family: inherit; }
 :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
 code { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 12px; }
 

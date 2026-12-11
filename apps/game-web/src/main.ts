@@ -16,6 +16,7 @@ import { mePage } from './pages/me.ts';
 import { livePage } from './pages/live.ts';
 import { funPage } from './pages/fun.ts';
 import { fortunePage } from './pages/fortune.ts';
+import { fortuneSubPage } from './pages/fortune-more.ts';
 import { triviaListPage, triviaPlayPage } from './pages/trivia.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
@@ -33,6 +34,8 @@ function resolve(hash: string): [string, Page] {
   if (st) return [route!, storePage(st[1]!)];
   const tv = /^#\/trivia\/([a-z]{2,20})$/.exec(route!);
   if (tv) return [route!, triviaPlayPage(tv[1]!)];
+  const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
+  if (fm) return [route!, fortuneSubPage(fm[1]!)];
   const ez = /^#\/easy\/(hilo|cheapest|whichstore|budget|flash)$/.exec(route!);
   if (ez) return [route!, quizPage(ez[1] as EasyKind)];
   switch (route) {

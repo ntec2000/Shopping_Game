@@ -2,6 +2,7 @@ import { api, type Coupon, type RewardSummary } from '../api/index.ts';
 import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
+import { openOnPhone } from '../ui/qr.ts';
 
 /** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
 const CAT: Record<string, string> = {
@@ -18,7 +19,8 @@ export function mePage(): Page {
       el.replaceChildren(wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
-          h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원'))));
+          h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원'))),
+        openOnPhone());
     } catch { el.replaceChildren(retryView(load)); }
   }
   function wallet(sum: RewardSummary) {

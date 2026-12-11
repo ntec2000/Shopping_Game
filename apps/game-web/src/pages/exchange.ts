@@ -5,6 +5,7 @@ import { tearCoupon } from '../ui/coupon.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
 
+import { qrImg } from '../ui/qr.ts';
 /** 포인트 → 할인권 교환 + 보관함 + 까까바 앱 연결 코드 */
 export function exchangePage(): Page {
   const el = h('div', { class: 'xc' });
@@ -67,7 +68,8 @@ export function exchangePage(): Page {
       tick(); stop(); stop = everySecond(tick);
       const copy = h('button', { class: 'btn btn--ghost', type: 'button' }, '복사');
       copy.addEventListener('click', () => { void navigator.clipboard?.writeText(c.code!).catch(() => {}); toast('연결 코드를 복사했어요'); });
-      box.replaceChildren(h('code', { class: 'lk__big' }, c.code), h('div', { class: 'lk__row' }, left, copy));
+      box.replaceChildren(h('code', { class: 'lk__big' }, c.code), h('div', { class: 'lk__row' }, left, copy),
+        h('div', { class: 'lk__qr' }, qrImg(c.code, `연결 코드 ${c.code} QR`, 120), h('small', { class: 'muted' }, 'PC에서 보고 있다면 휴대폰 카메라로 찍어 코드를 복사할 수 있어요. 까까바 앱에는 QR 읽기 기능이 없어서 코드는 직접 붙여 넣어 주세요.')));
       btn.textContent = '새 코드 받기';
     };
     return h('section', { class: 'sheet lk', 'aria-labelledby': 'lk' },
