@@ -134,6 +134,7 @@ export function storePage(id: string): Page {
           h('div', { class: 'sheet__head' }, h('h2', {}, '매장 정보')),
           s.intro ? h('p', {}, s.intro) : null,
           storeInfoList(s),
+          s.items.some((i) => i.credit) ? h('p', { class: 'tr-credit' }, '사진: ', s.items.filter((i) => i.credit).map((i) => `${i.name} ${i.credit}`).join(' / '), ' (위키미디어 공용)') : null,
           h('p', { class: 'notice' }, s.registered ? '관리자가 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.')));
       bar.watch(); page.dispose = bar.dispose;
     } catch { set(el, retryView(load)); }

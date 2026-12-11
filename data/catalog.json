@@ -1,5 +1,5 @@
 {
- "notice": "모든 매장·상품·가격은 게임용 가상 데이터입니다. 실제 매장과 관계없고, 사진은 AI로 생성했습니다.",
+ "notice": "모든 매장·상품·가격은 게임용 가상 데이터입니다. 실제 매장과 관계없고, 사진은 AI로 만들었거나 위키미디어 공용의 자유 라이선스 사진(출처 표시)입니다.",
  "version": "2026-12-10",
  "stores": [
   {
@@ -172,25 +172,33 @@
      "id": "s05-1",
      "name": "떡볶이",
      "price": 5000,
-     "emoji": "🌶️"
+     "emoji": "🌶️",
+     "img": "stores/s05-1.webp",
+     "credit": "jetalone (flickr) · CC BY 2.0"
     },
     {
      "id": "s05-2",
      "name": "참치 김밥",
      "price": 4500,
-     "emoji": "🍙"
+     "emoji": "🍙",
+     "img": "stores/s05-2.webp",
+     "credit": "changupn · CC0"
     },
     {
      "id": "s05-3",
      "name": "모둠 튀김",
      "price": 6000,
-     "emoji": "🍤"
+     "emoji": "🍤",
+     "img": "stores/s05-3.webp",
+     "credit": "karendotcom127 · CC BY 2.0"
     },
     {
      "id": "s05-4",
      "name": "순대",
      "price": 5000,
-     "emoji": "🌭"
+     "emoji": "🌭",
+     "img": "stores/s05-4.webp",
+     "credit": "ayustety (a flickr user) · CC BY-SA 2.0"
     }
    ],
    "slogan": "학교 앞 그 맛 그대로",
@@ -212,25 +220,33 @@
      "id": "s06-1",
      "name": "후라이드 치킨",
      "price": 19000,
-     "emoji": "🍗"
+     "emoji": "🍗",
+     "img": "stores/s06-1.webp",
+     "credit": "Evan-Amos · CC0"
     },
     {
      "id": "s06-2",
      "name": "양념 치킨",
      "price": 21000,
-     "emoji": "🍗"
+     "emoji": "🍗",
+     "img": "stores/s06-2.webp",
+     "credit": "Startandstar · CC0"
     },
     {
      "id": "s06-3",
      "name": "간장 윙",
      "price": 16000,
-     "emoji": "🍖"
+     "emoji": "🍖",
+     "img": "stores/s06-3.webp",
+     "credit": "Bim24 · CC BY 4.0"
     },
     {
      "id": "s06-4",
      "name": "치즈볼",
      "price": 5000,
-     "emoji": "🧀"
+     "emoji": "🧀",
+     "img": "stores/s06-4.webp",
+     "credit": "Popo le Chien · CC BY-SA 3.0"
     }
    ],
    "slogan": "주문 즉시 튀기는 치킨",
@@ -252,25 +268,33 @@
      "id": "s07-1",
      "name": "마르게리타",
      "price": 18000,
-     "emoji": "🍕"
+     "emoji": "🍕",
+     "img": "stores/s07-1.webp",
+     "credit": "Mario56 · CC BY-SA 3.0"
     },
     {
      "id": "s07-2",
      "name": "페퍼로니",
      "price": 21000,
-     "emoji": "🍕"
+     "emoji": "🍕",
+     "img": "stores/s07-2.webp",
+     "credit": "Rjcastillo · CC BY-SA 4.0"
     },
     {
      "id": "s07-3",
      "name": "고르곤졸라",
      "price": 19000,
-     "emoji": "🧀"
+     "emoji": "🧀",
+     "img": "stores/s07-3.webp",
+     "credit": "Hyeon-Jeong Suk · CC BY 2.0"
     },
     {
      "id": "s07-4",
      "name": "트러플 감자튀김",
      "price": 8000,
-     "emoji": "🍟"
+     "emoji": "🍟",
+     "img": "stores/s07-4.webp",
+     "credit": "Tony Webster from Minneapolis, Minnesota · CC BY-SA 2.0"
     }
    ],
    "slogan": "400도 화덕에서 90초",
@@ -292,25 +316,33 @@
      "id": "s08-1",
      "name": "장미 꽃다발",
      "price": 45000,
-     "emoji": "🌹"
+     "emoji": "🌹",
+     "img": "stores/s08-1.webp",
+     "credit": "Jebulon · CC BY-SA 3.0"
     },
     {
      "id": "s08-2",
      "name": "튤립 한 단",
      "price": 25000,
-     "emoji": "🌷"
+     "emoji": "🌷",
+     "img": "stores/s08-2.webp",
+     "credit": "Jebulon · CC0"
     },
     {
      "id": "s08-3",
      "name": "미니 다육 화분",
      "price": 9000,
-     "emoji": "🪴"
+     "emoji": "🪴",
+     "img": "stores/s08-3.webp",
+     "credit": "Downtowngal · CC BY-SA 4.0"
     },
     {
      "id": "s08-4",
      "name": "해바라기 꽃다발",
      "price": 35000,
-     "emoji": "🌻"
+     "emoji": "🌻",
+     "img": "stores/s08-4.webp",
+     "credit": "DiwangPingkian · CC BY-SA 4.0"
     }
    ],
    "slogan": "오늘 들어온 꽃으로",
@@ -338,13 +370,17 @@
      "id": "s09-2",
      "name": "러닝화",
      "price": 99000,
-     "emoji": "🏃"
+     "emoji": "🏃",
+     "img": "stores/s09-2.webp",
+     "credit": "Petar Milošević · CC BY-SA 4.0"
     },
     {
      "id": "s09-3",
      "name": "가죽 로퍼",
      "price": 129000,
-     "emoji": "👞"
+     "emoji": "👞",
+     "img": "stores/s09-3.webp",
+     "credit": "Peachyeung316 · CC BY-SA 4.0"
     },
     {
      "id": "s09-4",
@@ -378,7 +414,9 @@
      "id": "s10-2",
      "name": "립 틴트",
      "price": 15000,
-     "emoji": "💄"
+     "emoji": "💄",
+     "img": "stores/s10-2.webp",
+     "credit": "Uminokawauso · CC BY-SA 4.0"
     },
     {
      "id": "s10-3",
@@ -412,25 +450,33 @@
      "id": "s11-1",
      "name": "딸기 한 팩",
      "price": 12900,
-     "emoji": "🍓"
+     "emoji": "🍓",
+     "img": "stores/s11-1.webp",
+     "credit": "Ivar Leidus · CC BY-SA 4.0"
     },
     {
      "id": "s11-2",
      "name": "제주 귤 2kg",
      "price": 15900,
-     "emoji": "🍊"
+     "emoji": "🍊",
+     "img": "stores/s11-2.webp",
+     "credit": "Joe Ravi · CC BY-SA 3.0"
     },
     {
      "id": "s11-3",
      "name": "사과 5입",
      "price": 18900,
-     "emoji": "🍎"
+     "emoji": "🍎",
+     "img": "stores/s11-3.webp",
+     "credit": "Abhijit Tembhekar from Mumbai, India · CC BY 2.0"
     },
     {
      "id": "s11-4",
      "name": "샤인머스캣",
      "price": 19900,
-     "emoji": "🍇"
+     "emoji": "🍇",
+     "img": "stores/s11-4.webp",
+     "credit": "Fumikas Sagisavas · CC0"
     }
    ],
    "slogan": "산지에서 바로 온 과일",
@@ -458,7 +504,9 @@
      "id": "s12-2",
      "name": "돼지 삼겹살 600g",
      "price": 16800,
-     "emoji": "🥓"
+     "emoji": "🥓",
+     "img": "stores/s12-2.webp",
+     "credit": "Startandstar · CC0"
     },
     {
      "id": "s12-3",
@@ -492,25 +540,33 @@
      "id": "s13-1",
      "name": "연어회 300g",
      "price": 22000,
-     "emoji": "🍣"
+     "emoji": "🍣",
+     "img": "stores/s13-1.webp",
+     "credit": "Wilfredo Rodríguez (Wilfredor) · CC BY-SA 4.0"
     },
     {
      "id": "s13-2",
      "name": "생물 고등어 2마리",
      "price": 9900,
-     "emoji": "🐟"
+     "emoji": "🐟",
+     "img": "stores/s13-2.webp",
+     "credit": "Jastrow · Public domain"
     },
     {
      "id": "s13-3",
      "name": "새우 1kg",
      "price": 25000,
-     "emoji": "🦐"
+     "emoji": "🦐",
+     "img": "stores/s13-3.webp",
+     "credit": "Fumikas Sagisavas · CC0"
     },
     {
      "id": "s13-4",
      "name": "제철 굴 1kg",
      "price": 14000,
-     "emoji": "🦪"
+     "emoji": "🦪",
+     "img": "stores/s13-4.webp",
+     "credit": "David Monniaux · CC BY-SA 3.0"
     }
    ],
    "slogan": "새벽 경매 수산물",
@@ -532,7 +588,9 @@
      "id": "s14-1",
      "name": "딸기 생크림 케이크",
      "price": 7500,
-     "emoji": "🍰"
+     "emoji": "🍰",
+     "img": "stores/s14-1.webp",
+     "credit": "Andy Li · CC0"
     },
     {
      "id": "s14-2",
@@ -544,7 +602,9 @@
      "id": "s14-3",
      "name": "티라미수",
      "price": 6900,
-     "emoji": "🍮"
+     "emoji": "🍮",
+     "img": "stores/s14-3.webp",
+     "credit": "Anna.Massini · CC BY 4.0"
     },
     {
      "id": "s14-4",
@@ -572,25 +632,33 @@
      "id": "s15-1",
      "name": "가죽 다이어리",
      "price": 24000,
-     "emoji": "📔"
+     "emoji": "📔",
+     "img": "stores/s15-1.webp",
+     "credit": "Sam Wilson · CC BY-SA 4.0"
     },
     {
      "id": "s15-2",
      "name": "만년필",
      "price": 35000,
-     "emoji": "🖋️"
+     "emoji": "🖋️",
+     "img": "stores/s15-2.webp",
+     "credit": "Petar Milošević · CC BY-SA 4.0"
     },
     {
      "id": "s15-3",
      "name": "색연필 24색",
      "price": 12000,
-     "emoji": "🖍️"
+     "emoji": "🖍️",
+     "img": "stores/s15-3.webp",
+     "credit": "MichaelMaggs · CC BY-SA 3.0"
     },
     {
      "id": "s15-4",
      "name": "스케치북",
      "price": 6000,
-     "emoji": "📒"
+     "emoji": "📒",
+     "img": "stores/s15-4.webp",
+     "credit": "sanya · Public domain"
     }
    ],
    "slogan": "학용품부터 선물까지",
@@ -618,13 +686,17 @@
      "id": "s16-2",
      "name": "향초",
      "price": 18000,
-     "emoji": "🕯️"
+     "emoji": "🕯️",
+     "img": "stores/s16-2.webp",
+     "credit": "W.carter · CC BY-SA 4.0"
     },
     {
      "id": "s16-3",
      "name": "라탄 바구니",
      "price": 22000,
-     "emoji": "🧺"
+     "emoji": "🧺",
+     "img": "stores/s16-3.webp",
+     "credit": "ROCKY · CC BY-SA 4.0"
     },
     {
      "id": "s16-4",
@@ -652,25 +724,33 @@
      "id": "s17-1",
      "name": "멸치볶음",
      "price": 6000,
-     "emoji": "🐟"
+     "emoji": "🐟",
+     "img": "stores/s17-1.webp",
+     "credit": "Eugene Kim · CC BY 2.0"
     },
     {
      "id": "s17-2",
      "name": "장조림",
      "price": 9000,
-     "emoji": "🥘"
+     "emoji": "🥘",
+     "img": "stores/s17-2.webp",
+     "credit": "Hyeon-Jeong Suk · CC BY 2.0"
     },
     {
      "id": "s17-3",
      "name": "잡채",
      "price": 8000,
-     "emoji": "🍜"
+     "emoji": "🍜",
+     "img": "stores/s17-3.webp",
+     "credit": "Ibrahim Husain Meraj · CC BY-SA 3.0"
     },
     {
      "id": "s17-4",
      "name": "배추김치 1kg",
      "price": 12000,
-     "emoji": "🥬"
+     "emoji": "🥬",
+     "img": "stores/s17-4.webp",
+     "credit": "korea.net · CC BY-SA 2.0"
     }
    ],
    "slogan": "매일 만드는 집 반찬",
@@ -692,25 +772,33 @@
      "id": "s18-1",
      "name": "모둠 초밥 12p",
      "price": 22000,
-     "emoji": "🍣"
+     "emoji": "🍣",
+     "img": "stores/s18-1.webp",
+     "credit": "Joli Rumi · CC BY-SA 4.0"
     },
     {
      "id": "s18-2",
      "name": "돈코츠 라멘",
      "price": 11000,
-     "emoji": "🍜"
+     "emoji": "🍜",
+     "img": "stores/s18-2.webp",
+     "credit": "Andy Li · CC0"
     },
     {
      "id": "s18-3",
      "name": "새우튀김 우동",
      "price": 10000,
-     "emoji": "🍤"
+     "emoji": "🍤",
+     "img": "stores/s18-3.webp",
+     "credit": "Dr. Bernd Gross · CC BY-SA 4.0"
     },
     {
      "id": "s18-4",
      "name": "연어 덮밥",
      "price": 15000,
-     "emoji": "🍚"
+     "emoji": "🍚",
+     "img": "stores/s18-4.webp",
+     "credit": "whity · CC BY 2.0"
     }
    ],
    "slogan": "제철 생선 초밥",
@@ -732,25 +820,33 @@
      "id": "s19-1",
      "name": "짜장면",
      "price": 7000,
-     "emoji": "🍝"
+     "emoji": "🍝",
+     "img": "stores/s19-1.webp",
+     "credit": "Emanuele Oddo · CC BY-SA 4.0"
     },
     {
      "id": "s19-2",
      "name": "짬뽕",
      "price": 9000,
-     "emoji": "🍲"
+     "emoji": "🍲",
+     "img": "stores/s19-2.webp",
+     "credit": "대경라이프 · CC BY-SA 4.0"
     },
     {
      "id": "s19-3",
      "name": "탕수육",
      "price": 20000,
-     "emoji": "🍖"
+     "emoji": "🍖",
+     "img": "stores/s19-3.webp",
+     "credit": "용스토리 · CC BY 4.0"
     },
     {
      "id": "s19-4",
      "name": "군만두",
      "price": 7000,
-     "emoji": "🥟"
+     "emoji": "🥟",
+     "img": "stores/s19-4.webp",
+     "credit": "Guilhem Vellut from Paris, France · CC BY 2.0"
     }
    ],
    "slogan": "불맛 가득 중화요리",
@@ -772,25 +868,33 @@
      "id": "s20-1",
      "name": "인절미",
      "price": 5000,
-     "emoji": "🍡"
+     "emoji": "🍡",
+     "img": "stores/s20-1.webp",
+     "credit": "LeeSeungHwan · CC0"
     },
     {
      "id": "s20-2",
      "name": "꿀떡",
      "price": 4500,
-     "emoji": "🍡"
+     "emoji": "🍡",
+     "img": "stores/s20-2.webp",
+     "credit": "AndrewEick · CC BY 2.0"
     },
     {
      "id": "s20-3",
      "name": "무지개떡",
      "price": 6000,
-     "emoji": "🌈"
+     "emoji": "🌈",
+     "img": "stores/s20-3.webp",
+     "credit": "Korean_culture-Doljanchi-01.jpg: by lest · CC BY 2.0"
     },
     {
      "id": "s20-4",
      "name": "약밥",
      "price": 5500,
-     "emoji": "🍚"
+     "emoji": "🍚",
+     "img": "stores/s20-4.webp",
+     "credit": "Hyeon-Jeong Suk · CC BY 2.0"
     }
    ],
    "slogan": "갓 쪄낸 떡",

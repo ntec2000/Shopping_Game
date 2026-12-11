@@ -101,7 +101,7 @@ export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'bu
 export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean; rewarded?: boolean }
 
 // ── 가상 매장 미니게임 ──
-export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string }
+export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string; credit?: string }
 export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[]; intro?: string | null; registered?: boolean;
   /** 홍보 정보 (가상 매장은 catalog.json, 관리자 매장은 관리자 화면에서 입력) */
   slogan?: string; address?: string; hours?: string; contact?: string; tags?: string[]; promo?: string; promoted?: boolean }
