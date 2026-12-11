@@ -1,0 +1,910 @@
+{
+ "notice": "모든 매장·상품·가격은 게임용 가상 데이터입니다. 실제 매장과 관계없고, 사진은 AI로 만들었거나 위키미디어 공용의 자유 라이선스 사진(출처 표시)입니다.",
+ "version": "2026-12-10",
+ "stores": [
+  {
+   "id": "s01",
+   "name": "한상차림 식당",
+   "type": "한식당",
+   "hue": 18,
+   "items": [
+    {
+     "id": "s01-1",
+     "name": "돌솥 비빔밥",
+     "price": 11000,
+     "img": "stores/s01-1.webp"
+    },
+    {
+     "id": "s01-2",
+     "name": "김치찌개",
+     "price": 9000,
+     "img": "stores/s01-2.webp"
+    },
+    {
+     "id": "s01-3",
+     "name": "불고기 정식",
+     "price": 14000,
+     "img": "stores/s01-3.webp"
+    },
+    {
+     "id": "s01-4",
+     "name": "된장찌개",
+     "price": 8500,
+     "img": "stores/s01-4.webp"
+    }
+   ],
+   "slogan": "정성껏 차린 집밥 한 상",
+   "address": "까까바시 해오름동 12 (가상)",
+   "hours": "11:00~21:00 (일 휴무)",
+   "tags": [
+    "점심 특선",
+    "단체석"
+   ],
+   "promo": "평일 점심 비빔밥 세트 1,000원 할인"
+  },
+  {
+   "id": "s02",
+   "name": "모퉁이 커피",
+   "type": "커피숍",
+   "hue": 28,
+   "items": [
+    {
+     "id": "s02-1",
+     "name": "아이스 카페라테",
+     "price": 5000,
+     "img": "stores/s02-1.webp"
+    },
+    {
+     "id": "s02-2",
+     "name": "아메리카노",
+     "price": 4000,
+     "img": "stores/s02-2.webp"
+    },
+    {
+     "id": "s02-3",
+     "name": "카푸치노",
+     "price": 5000,
+     "img": "stores/s02-3.webp"
+    },
+    {
+     "id": "s02-4",
+     "name": "바닐라 콜드브루",
+     "price": 5800,
+     "img": "stores/s02-4.webp"
+    }
+   ],
+   "slogan": "매일 아침 직접 볶은 원두",
+   "address": "까까바시 해오름동 3-1 (가상)",
+   "hours": "08:00~22:00",
+   "tags": [
+    "원두 판매",
+    "테이크아웃"
+   ],
+   "promo": "아메리카노 2잔째 반값"
+  },
+  {
+   "id": "s03",
+   "name": "아침빵 공방",
+   "type": "베이커리",
+   "hue": 36,
+   "items": [
+    {
+     "id": "s03-1",
+     "name": "버터 크루아상",
+     "price": 3800,
+     "img": "stores/s03-1.webp"
+    },
+    {
+     "id": "s03-2",
+     "name": "통밀 식빵",
+     "price": 5500,
+     "img": "stores/s03-2.webp"
+    },
+    {
+     "id": "s03-3",
+     "name": "소금빵",
+     "price": 3000,
+     "img": "stores/s03-3.webp"
+    },
+    {
+     "id": "s03-4",
+     "name": "단팥빵",
+     "price": 2800,
+     "img": "stores/s03-4.webp"
+    }
+   ],
+   "slogan": "새벽 5시에 굽는 빵",
+   "address": "까까바시 달빛동 45 (가상)",
+   "hours": "07:00~20:00 (월 휴무)",
+   "tags": [
+    "당일 생산",
+    "예약 가능"
+   ],
+   "promo": "저녁 7시 이후 빵 30% 할인"
+  },
+  {
+   "id": "s04",
+   "name": "린넨앤코",
+   "type": "옷가게",
+   "hue": 220,
+   "items": [
+    {
+     "id": "s04-1",
+     "name": "린넨 셔츠",
+     "price": 49000,
+     "img": "stores/s04-1.webp"
+    },
+    {
+     "id": "s04-2",
+     "name": "와이드 데님",
+     "price": 59000,
+     "img": "stores/s04-2.webp"
+    },
+    {
+     "id": "s04-3",
+     "name": "니트 가디건",
+     "price": 69000,
+     "img": "stores/s04-3.webp"
+    },
+    {
+     "id": "s04-4",
+     "name": "울 코트",
+     "price": 189000,
+     "img": "stores/s04-4.webp"
+    }
+   ],
+   "slogan": "편안한 린넨 옷",
+   "address": "까까바시 달빛동 8 (가상)",
+   "hours": "11:00~20:00",
+   "tags": [
+    "자체 제작",
+    "수선 가능"
+   ],
+   "promo": "신상품 구매 시 에코백 증정"
+  },
+  {
+   "id": "s05",
+   "name": "골목 분식",
+   "type": "분식집",
+   "hue": 4,
+   "items": [
+    {
+     "id": "s05-1",
+     "name": "떡볶이",
+     "price": 5000,
+     "emoji": "🌶️",
+     "img": "stores/s05-1.webp",
+     "credit": "jetalone (flickr) · CC BY 2.0"
+    },
+    {
+     "id": "s05-2",
+     "name": "참치 김밥",
+     "price": 4500,
+     "emoji": "🍙",
+     "img": "stores/s05-2.webp",
+     "credit": "changupn · CC0"
+    },
+    {
+     "id": "s05-3",
+     "name": "모둠 튀김",
+     "price": 6000,
+     "emoji": "🍤",
+     "img": "stores/s05-3.webp",
+     "credit": "karendotcom127 · CC BY 2.0"
+    },
+    {
+     "id": "s05-4",
+     "name": "순대",
+     "price": 5000,
+     "emoji": "🌭",
+     "img": "stores/s05-4.webp",
+     "credit": "ayustety (a flickr user) · CC BY-SA 2.0"
+    }
+   ],
+   "slogan": "학교 앞 그 맛 그대로",
+   "address": "까까바시 새싹동 21 (가상)",
+   "hours": "10:00~22:00",
+   "tags": [
+    "포장 가능",
+    "배달"
+   ],
+   "promo": "떡볶이+튀김 세트 할인"
+  },
+  {
+   "id": "s06",
+   "name": "바삭 치킨",
+   "type": "치킨집",
+   "hue": 30,
+   "items": [
+    {
+     "id": "s06-1",
+     "name": "후라이드 치킨",
+     "price": 19000,
+     "emoji": "🍗",
+     "img": "stores/s06-1.webp",
+     "credit": "Evan-Amos · CC0"
+    },
+    {
+     "id": "s06-2",
+     "name": "양념 치킨",
+     "price": 21000,
+     "emoji": "🍗",
+     "img": "stores/s06-2.webp",
+     "credit": "Startandstar · CC0"
+    },
+    {
+     "id": "s06-3",
+     "name": "간장 윙",
+     "price": 16000,
+     "emoji": "🍖",
+     "img": "stores/s06-3.webp",
+     "credit": "Bim24 · CC BY 4.0"
+    },
+    {
+     "id": "s06-4",
+     "name": "치즈볼",
+     "price": 5000,
+     "emoji": "🧀",
+     "img": "stores/s06-4.webp",
+     "credit": "Popo le Chien · CC BY-SA 3.0"
+    }
+   ],
+   "slogan": "주문 즉시 튀기는 치킨",
+   "address": "까까바시 새싹동 77 (가상)",
+   "hours": "16:00~01:00",
+   "tags": [
+    "배달",
+    "포장 할인"
+   ],
+   "promo": "포장 주문 2,000원 할인"
+  },
+  {
+   "id": "s07",
+   "name": "화덕피자 공방",
+   "type": "피자집",
+   "hue": 10,
+   "items": [
+    {
+     "id": "s07-1",
+     "name": "마르게리타",
+     "price": 18000,
+     "emoji": "🍕",
+     "img": "stores/s07-1.webp",
+     "credit": "Mario56 · CC BY-SA 3.0"
+    },
+    {
+     "id": "s07-2",
+     "name": "페퍼로니",
+     "price": 21000,
+     "emoji": "🍕",
+     "img": "stores/s07-2.webp",
+     "credit": "Rjcastillo · CC BY-SA 4.0"
+    },
+    {
+     "id": "s07-3",
+     "name": "고르곤졸라",
+     "price": 19000,
+     "emoji": "🧀",
+     "img": "stores/s07-3.webp",
+     "credit": "Hyeon-Jeong Suk · CC BY 2.0"
+    },
+    {
+     "id": "s07-4",
+     "name": "트러플 감자튀김",
+     "price": 8000,
+     "emoji": "🍟",
+     "img": "stores/s07-4.webp",
+     "credit": "Tony Webster from Minneapolis, Minnesota · CC BY-SA 2.0"
+    }
+   ],
+   "slogan": "400도 화덕에서 90초",
+   "address": "까까바시 별빛동 15 (가상)",
+   "hours": "11:30~22:00",
+   "tags": [
+    "화덕 피자",
+    "데이트"
+   ],
+   "promo": "평일 런치 피자+음료 세트"
+  },
+  {
+   "id": "s08",
+   "name": "연두 꽃방",
+   "type": "꽃집",
+   "hue": 330,
+   "items": [
+    {
+     "id": "s08-1",
+     "name": "장미 꽃다발",
+     "price": 45000,
+     "emoji": "🌹",
+     "img": "stores/s08-1.webp",
+     "credit": "Jebulon · CC BY-SA 3.0"
+    },
+    {
+     "id": "s08-2",
+     "name": "튤립 한 단",
+     "price": 25000,
+     "emoji": "🌷",
+     "img": "stores/s08-2.webp",
+     "credit": "Jebulon · CC0"
+    },
+    {
+     "id": "s08-3",
+     "name": "미니 다육 화분",
+     "price": 9000,
+     "emoji": "🪴",
+     "img": "stores/s08-3.webp",
+     "credit": "Downtowngal · CC BY-SA 4.0"
+    },
+    {
+     "id": "s08-4",
+     "name": "해바라기 꽃다발",
+     "price": 35000,
+     "emoji": "🌻",
+     "img": "stores/s08-4.webp",
+     "credit": "DiwangPingkian · CC BY-SA 4.0"
+    }
+   ],
+   "slogan": "오늘 들어온 꽃으로",
+   "address": "까까바시 별빛동 2 (가상)",
+   "hours": "09:00~20:00",
+   "tags": [
+    "꽃다발 예약",
+    "당일 배송"
+   ],
+   "promo": "기념일 꽃다발 예약 10% 할인"
+  },
+  {
+   "id": "s09",
+   "name": "발걸음 슈즈",
+   "type": "신발가게",
+   "hue": 200,
+   "items": [
+    {
+     "id": "s09-1",
+     "name": "화이트 스니커즈",
+     "price": 79000,
+     "emoji": "👟"
+    },
+    {
+     "id": "s09-2",
+     "name": "러닝화",
+     "price": 99000,
+     "emoji": "🏃",
+     "img": "stores/s09-2.webp",
+     "credit": "Petar Milošević · CC BY-SA 4.0"
+    },
+    {
+     "id": "s09-3",
+     "name": "가죽 로퍼",
+     "price": 129000,
+     "emoji": "👞",
+     "img": "stores/s09-3.webp",
+     "credit": "Peachyeung316 · CC BY-SA 4.0"
+    },
+    {
+     "id": "s09-4",
+     "name": "캔버스 슬립온",
+     "price": 49000,
+     "emoji": "🥿"
+    }
+   ],
+   "slogan": "하루 종일 편한 신발",
+   "address": "까까바시 중앙동 30 (가상)",
+   "hours": "10:30~21:00",
+   "tags": [
+    "발 치수 측정",
+    "교환 가능"
+   ],
+   "promo": "운동화 2켤레 구매 시 양말 증정"
+  },
+  {
+   "id": "s10",
+   "name": "맑음 코스메틱",
+   "type": "화장품",
+   "hue": 345,
+   "items": [
+    {
+     "id": "s10-1",
+     "name": "수분 크림",
+     "price": 32000,
+     "emoji": "🧴"
+    },
+    {
+     "id": "s10-2",
+     "name": "립 틴트",
+     "price": 15000,
+     "emoji": "💄",
+     "img": "stores/s10-2.webp",
+     "credit": "Uminokawauso · CC BY-SA 4.0"
+    },
+    {
+     "id": "s10-3",
+     "name": "선크림",
+     "price": 22000,
+     "emoji": "🧴"
+    },
+    {
+     "id": "s10-4",
+     "name": "클렌징 폼",
+     "price": 12000,
+     "emoji": "🫧"
+    }
+   ],
+   "slogan": "피부에 맞춘 추천",
+   "address": "까까바시 중앙동 5 (가상)",
+   "hours": "10:00~22:00",
+   "tags": [
+    "피부 상담",
+    "샘플 증정"
+   ],
+   "promo": "첫 방문 샘플 3종 증정"
+  },
+  {
+   "id": "s11",
+   "name": "제철 청과",
+   "type": "과일가게",
+   "hue": 95,
+   "items": [
+    {
+     "id": "s11-1",
+     "name": "딸기 한 팩",
+     "price": 12900,
+     "emoji": "🍓",
+     "img": "stores/s11-1.webp",
+     "credit": "Ivar Leidus · CC BY-SA 4.0"
+    },
+    {
+     "id": "s11-2",
+     "name": "제주 귤 2kg",
+     "price": 15900,
+     "emoji": "🍊",
+     "img": "stores/s11-2.webp",
+     "credit": "Joe Ravi · CC BY-SA 3.0"
+    },
+    {
+     "id": "s11-3",
+     "name": "사과 5입",
+     "price": 18900,
+     "emoji": "🍎",
+     "img": "stores/s11-3.webp",
+     "credit": "Abhijit Tembhekar from Mumbai, India · CC BY 2.0"
+    },
+    {
+     "id": "s11-4",
+     "name": "샤인머스캣",
+     "price": 19900,
+     "emoji": "🍇",
+     "img": "stores/s11-4.webp",
+     "credit": "Fumikas Sagisavas · CC0"
+    }
+   ],
+   "slogan": "산지에서 바로 온 과일",
+   "address": "까까바시 시장동 14 (가상)",
+   "hours": "08:00~21:00",
+   "tags": [
+    "제철 과일",
+    "선물 포장"
+   ],
+   "promo": "제철 과일 바구니 5% 할인"
+  },
+  {
+   "id": "s12",
+   "name": "한우 정육점",
+   "type": "정육점",
+   "hue": 355,
+   "items": [
+    {
+     "id": "s12-1",
+     "name": "한우 등심 300g",
+     "price": 39000,
+     "emoji": "🥩"
+    },
+    {
+     "id": "s12-2",
+     "name": "돼지 삼겹살 600g",
+     "price": 16800,
+     "emoji": "🥓",
+     "img": "stores/s12-2.webp",
+     "credit": "Startandstar · CC0"
+    },
+    {
+     "id": "s12-3",
+     "name": "LA 갈비 1kg",
+     "price": 45000,
+     "emoji": "🍖"
+    },
+    {
+     "id": "s12-4",
+     "name": "양념 불고기 500g",
+     "price": 15000,
+     "emoji": "🥩"
+    }
+   ],
+   "slogan": "1++ 한우 전문",
+   "address": "까까바시 시장동 9 (가상)",
+   "hours": "09:00~20:00 (월 휴무)",
+   "tags": [
+    "당일 손질",
+    "택배"
+   ],
+   "promo": "불고기용 600g 특가"
+  },
+  {
+   "id": "s13",
+   "name": "바다 수산",
+   "type": "수산물",
+   "hue": 195,
+   "items": [
+    {
+     "id": "s13-1",
+     "name": "연어회 300g",
+     "price": 22000,
+     "emoji": "🍣",
+     "img": "stores/s13-1.webp",
+     "credit": "Wilfredo Rodríguez (Wilfredor) · CC BY-SA 4.0"
+    },
+    {
+     "id": "s13-2",
+     "name": "생물 고등어 2마리",
+     "price": 9900,
+     "emoji": "🐟",
+     "img": "stores/s13-2.webp",
+     "credit": "Jastrow · Public domain"
+    },
+    {
+     "id": "s13-3",
+     "name": "새우 1kg",
+     "price": 25000,
+     "emoji": "🦐",
+     "img": "stores/s13-3.webp",
+     "credit": "Fumikas Sagisavas · CC0"
+    },
+    {
+     "id": "s13-4",
+     "name": "제철 굴 1kg",
+     "price": 14000,
+     "emoji": "🦪",
+     "img": "stores/s13-4.webp",
+     "credit": "David Monniaux · CC BY-SA 3.0"
+    }
+   ],
+   "slogan": "새벽 경매 수산물",
+   "address": "까까바시 시장동 33 (가상)",
+   "hours": "07:00~19:00",
+   "tags": [
+    "회 손질",
+    "산지 직송"
+   ],
+   "promo": "오늘의 생선 손질 무료"
+  },
+  {
+   "id": "s14",
+   "name": "달콤 디저트",
+   "type": "디저트 카페",
+   "hue": 300,
+   "items": [
+    {
+     "id": "s14-1",
+     "name": "딸기 생크림 케이크",
+     "price": 7500,
+     "emoji": "🍰",
+     "img": "stores/s14-1.webp",
+     "credit": "Andy Li · CC0"
+    },
+    {
+     "id": "s14-2",
+     "name": "마카롱 3구",
+     "price": 7800,
+     "emoji": "🍬"
+    },
+    {
+     "id": "s14-3",
+     "name": "티라미수",
+     "price": 6900,
+     "emoji": "🍮",
+     "img": "stores/s14-3.webp",
+     "credit": "Anna.Massini · CC BY 4.0"
+    },
+    {
+     "id": "s14-4",
+     "name": "에그타르트",
+     "price": 3200,
+     "emoji": "🥧"
+    }
+   ],
+   "slogan": "손으로 만든 디저트",
+   "address": "까까바시 강변동 18 (가상)",
+   "hours": "12:00~22:00",
+   "tags": [
+    "케이크 예약",
+    "포장"
+   ],
+   "promo": "홀케이크 예약 시 초 무료"
+  },
+  {
+   "id": "s15",
+   "name": "연필 문구",
+   "type": "문구점",
+   "hue": 50,
+   "items": [
+    {
+     "id": "s15-1",
+     "name": "가죽 다이어리",
+     "price": 24000,
+     "emoji": "📔",
+     "img": "stores/s15-1.webp",
+     "credit": "Sam Wilson · CC BY-SA 4.0"
+    },
+    {
+     "id": "s15-2",
+     "name": "만년필",
+     "price": 35000,
+     "emoji": "🖋️",
+     "img": "stores/s15-2.webp",
+     "credit": "Petar Milošević · CC BY-SA 4.0"
+    },
+    {
+     "id": "s15-3",
+     "name": "색연필 24색",
+     "price": 12000,
+     "emoji": "🖍️",
+     "img": "stores/s15-3.webp",
+     "credit": "MichaelMaggs · CC BY-SA 3.0"
+    },
+    {
+     "id": "s15-4",
+     "name": "스케치북",
+     "price": 6000,
+     "emoji": "📒",
+     "img": "stores/s15-4.webp",
+     "credit": "sanya · Public domain"
+    }
+   ],
+   "slogan": "학용품부터 선물까지",
+   "address": "까까바시 강변동 4 (가상)",
+   "hours": "09:00~21:00",
+   "tags": [
+    "문구",
+    "선물 포장"
+   ],
+   "promo": "새 학기 문구 세트 할인"
+  },
+  {
+   "id": "s16",
+   "name": "살림 잡화점",
+   "type": "생활잡화",
+   "hue": 160,
+   "items": [
+    {
+     "id": "s16-1",
+     "name": "세라믹 머그",
+     "price": 12000,
+     "emoji": "☕"
+    },
+    {
+     "id": "s16-2",
+     "name": "향초",
+     "price": 18000,
+     "emoji": "🕯️",
+     "img": "stores/s16-2.webp",
+     "credit": "W.carter · CC BY-SA 4.0"
+    },
+    {
+     "id": "s16-3",
+     "name": "라탄 바구니",
+     "price": 22000,
+     "emoji": "🧺",
+     "img": "stores/s16-3.webp",
+     "credit": "ROCKY · CC BY-SA 4.0"
+    },
+    {
+     "id": "s16-4",
+     "name": "린넨 행주 세트",
+     "price": 9000,
+     "emoji": "🧻"
+    }
+   ],
+   "slogan": "살림에 필요한 모든 것",
+   "address": "까까바시 강변동 27 (가상)",
+   "hours": "09:30~21:30",
+   "tags": [
+    "주방용품",
+    "생활용품"
+   ],
+   "promo": "주방용품 2개 이상 10% 할인"
+  },
+  {
+   "id": "s17",
+   "name": "엄마손 반찬",
+   "type": "반찬가게",
+   "hue": 75,
+   "items": [
+    {
+     "id": "s17-1",
+     "name": "멸치볶음",
+     "price": 6000,
+     "emoji": "🐟",
+     "img": "stores/s17-1.webp",
+     "credit": "Eugene Kim · CC BY 2.0"
+    },
+    {
+     "id": "s17-2",
+     "name": "장조림",
+     "price": 9000,
+     "emoji": "🥘",
+     "img": "stores/s17-2.webp",
+     "credit": "Hyeon-Jeong Suk · CC BY 2.0"
+    },
+    {
+     "id": "s17-3",
+     "name": "잡채",
+     "price": 8000,
+     "emoji": "🍜",
+     "img": "stores/s17-3.webp",
+     "credit": "Ibrahim Husain Meraj · CC BY-SA 3.0"
+    },
+    {
+     "id": "s17-4",
+     "name": "배추김치 1kg",
+     "price": 12000,
+     "emoji": "🥬",
+     "img": "stores/s17-4.webp",
+     "credit": "korea.net · CC BY-SA 2.0"
+    }
+   ],
+   "slogan": "매일 만드는 집 반찬",
+   "address": "까까바시 해오름동 40 (가상)",
+   "hours": "09:00~20:00",
+   "tags": [
+    "당일 조리",
+    "정기 배달"
+   ],
+   "promo": "반찬 3팩 1만 원"
+  },
+  {
+   "id": "s18",
+   "name": "스시 하루",
+   "type": "일식당",
+   "hue": 180,
+   "items": [
+    {
+     "id": "s18-1",
+     "name": "모둠 초밥 12p",
+     "price": 22000,
+     "emoji": "🍣",
+     "img": "stores/s18-1.webp",
+     "credit": "Joli Rumi · CC BY-SA 4.0"
+    },
+    {
+     "id": "s18-2",
+     "name": "돈코츠 라멘",
+     "price": 11000,
+     "emoji": "🍜",
+     "img": "stores/s18-2.webp",
+     "credit": "Andy Li · CC0"
+    },
+    {
+     "id": "s18-3",
+     "name": "새우튀김 우동",
+     "price": 10000,
+     "emoji": "🍤",
+     "img": "stores/s18-3.webp",
+     "credit": "Dr. Bernd Gross · CC BY-SA 4.0"
+    },
+    {
+     "id": "s18-4",
+     "name": "연어 덮밥",
+     "price": 15000,
+     "emoji": "🍚",
+     "img": "stores/s18-4.webp",
+     "credit": "whity · CC BY 2.0"
+    }
+   ],
+   "slogan": "제철 생선 초밥",
+   "address": "까까바시 달빛동 60 (가상)",
+   "hours": "11:30~21:30 (화 휴무)",
+   "tags": [
+    "오마카세",
+    "포장"
+   ],
+   "promo": "점심 초밥 세트 특가"
+  },
+  {
+   "id": "s19",
+   "name": "홍등 반점",
+   "type": "중식당",
+   "hue": 0,
+   "items": [
+    {
+     "id": "s19-1",
+     "name": "짜장면",
+     "price": 7000,
+     "emoji": "🍝",
+     "img": "stores/s19-1.webp",
+     "credit": "Emanuele Oddo · CC BY-SA 4.0"
+    },
+    {
+     "id": "s19-2",
+     "name": "짬뽕",
+     "price": 9000,
+     "emoji": "🍲",
+     "img": "stores/s19-2.webp",
+     "credit": "대경라이프 · CC BY-SA 4.0"
+    },
+    {
+     "id": "s19-3",
+     "name": "탕수육",
+     "price": 20000,
+     "emoji": "🍖",
+     "img": "stores/s19-3.webp",
+     "credit": "용스토리 · CC BY 4.0"
+    },
+    {
+     "id": "s19-4",
+     "name": "군만두",
+     "price": 7000,
+     "emoji": "🥟",
+     "img": "stores/s19-4.webp",
+     "credit": "Guilhem Vellut from Paris, France · CC BY 2.0"
+    }
+   ],
+   "slogan": "불맛 가득 중화요리",
+   "address": "까까바시 새싹동 50 (가상)",
+   "hours": "11:00~21:00",
+   "tags": [
+    "배달",
+    "단체석"
+   ],
+   "promo": "짜장+탕수육 세트 할인"
+  },
+  {
+   "id": "s20",
+   "name": "방앗간 떡집",
+   "type": "떡집",
+   "hue": 120,
+   "items": [
+    {
+     "id": "s20-1",
+     "name": "인절미",
+     "price": 5000,
+     "emoji": "🍡",
+     "img": "stores/s20-1.webp",
+     "credit": "LeeSeungHwan · CC0"
+    },
+    {
+     "id": "s20-2",
+     "name": "꿀떡",
+     "price": 4500,
+     "emoji": "🍡",
+     "img": "stores/s20-2.webp",
+     "credit": "AndrewEick · CC BY 2.0"
+    },
+    {
+     "id": "s20-3",
+     "name": "무지개떡",
+     "price": 6000,
+     "emoji": "🌈",
+     "img": "stores/s20-3.webp",
+     "credit": "Korean_culture-Doljanchi-01.jpg: by lest · CC BY 2.0"
+    },
+    {
+     "id": "s20-4",
+     "name": "약밥",
+     "price": 5500,
+     "emoji": "🍚",
+     "img": "stores/s20-4.webp",
+     "credit": "Hyeon-Jeong Suk · CC BY 2.0"
+    }
+   ],
+   "slogan": "갓 쪄낸 떡",
+   "address": "까까바시 시장동 2 (가상)",
+   "hours": "07:00~19:00",
+   "tags": [
+    "답례떡 주문",
+    "떡 케이크"
+   ],
+   "promo": "명절 떡 사전 예약 할인"
+  }
+ ]
+}

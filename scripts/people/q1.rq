@@ -1,0 +1,9 @@
+SELECT ?p ?ko ?desc ?img ?birth ?death ?links WHERE {
+  ?p wdt:P31 wd:Q5; wikibase:sitelinks ?links .
+  FILTER(?links >= 60)
+  ?p rdfs:label ?ko FILTER(lang(?ko)="ko")
+  ?p schema:description ?desc FILTER(lang(?desc)="ko")
+  OPTIONAL { ?p wdt:P18 ?img }
+  OPTIONAL { ?p wdt:P569 ?birth }
+  OPTIONAL { ?p wdt:P570 ?death }
+}

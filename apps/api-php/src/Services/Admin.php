@@ -1,0 +1,370 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb\Services;
+
+use Kkb\Config;
+use Kkb\Db;
+use Kkb\Http\ApiError;
+use Kkb\Http\Request;
+use Kkb\Ledger;
+
+/**
+ * 관리자 API (/v1/admin/*). 관리자 화면 /reward-admin/ 이 쓴다.
+ * - 로그인: 아이디 + 비밀번호(해시 비교) + OTP 6자리(TOTP, 30초). 설정이 없으면 관리자 기능 전체가 꺼진다(503).
+ * - 15분 안에 5번 틀리면 그 IP는 15분 잠김. 허용 IP 목록(KG_ADMIN_IPS)을 두면 그 밖은 404.
+ * - 세션: 서명 쿠키 kg_admin (HttpOnly, SameSite=Strict, 2시간). 변경 요청은 X-KG-Admin: 1 헤더 필수(CSRF 방지).
+ * - 모든 변경과 로그인 시도는 kg_admin_audit 에 남긴다 (IP는 해시로).
+ */
+final class Admin
+{
+    public const OWNER = '00000000-0000-4000-8000-0000000000ad'; // 관리자가 등록한 매장의 주인 값
+    public string $user = '';
+    public string $passHash = '';
+    public string $totpSecret = '';
+    public string $secret = '';
+    /** @var list<string> */
+    public array $ips = [];
+    public bool $secureCookie = true;
+    private const TTL = 7200;
+
+    /** 관리자가 바꿀 수 있는 정책 값과 범위 */
+    private const POLICY = [
+        'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
+        'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
+        'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
+        'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'quizBank.autoHideReports' => [2, 100], 'fun.fortune' => [0, 5000],
+        'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
+    ];
+    private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
+
+    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
+
+    private function enabled(): bool { return $this->user !== '' && $this->passHash !== '' && strlen($this->totpSecret) >= 16 && strlen($this->secret) >= 32; }
+    private static function ip(): string { return (string) ($_SERVER['REMOTE_ADDR'] ?? ''); }
+    private function ipHash(): string { return substr(hash('sha256', $this->secret . '|' . self::ip()), 0, 16); }
+
+    private function audit(string $action, bool $ok = true, ?array $detail = null): void
+    {
+        $this->db->run('INSERT INTO kg_admin_audit (ip_hash, action, ok, detail) VALUES (?, ?, ?, ?)',
+            [$this->ipHash(), $action, $ok ? 1 : 0, $detail === null ? null : json_encode($detail, JSON_UNESCAPED_UNICODE)]);
+    }
+
+    /** /v1/admin/* 요청 처리. @return array{0:int,1:mixed,2?:array<string,string>} */
+    public function handle(Request $req): array
+    {
+        if (!$this->enabled()) throw new ApiError(503, 'ADMIN_DISABLED', '관리자 설정이 아직 없어요 (config.php)');
+        if ($this->ips && !in_array(self::ip(), $this->ips, true)) throw ApiError::notFound('없는 경로예요');
+        $p = rtrim($req->path, '/');
+        $m = $req->method;
+        if ($m === 'POST' && $req->header('x-kg-admin') !== '1') throw new ApiError(403, 'FORBIDDEN', '허용되지 않은 요청이에요');
+        if ($m === 'POST' && $p === '/v1/admin/login') return $this->login($req);
+        if (!$this->session($req)) throw new ApiError(401, 'ADMIN_LOGIN', '다시 로그인해 주세요');
+        if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
+        $b = fn () => $req->json();
+        $q = $req->query;
+        $r = match (true) {
+            $m === 'GET' && $p === '/v1/admin/me' => ['user' => $this->user],
+            $m === 'GET' && $p === '/v1/admin/dashboard' => $this->dashboard(),
+            $m === 'GET' && $p === '/v1/admin/users' => $this->users((string) ($q['q'] ?? '')),
+            $m === 'POST' && $p === '/v1/admin/points' => $this->points($b()),
+            $m === 'GET' && $p === '/v1/admin/policy' => $this->policy(),
+            $m === 'POST' && $p === '/v1/admin/policy' => $this->savePolicy($b()),
+            $m === 'GET' && $p === '/v1/admin/stores' => $this->storeList(),
+            $m === 'POST' && $p === '/v1/admin/stores' => $this->logged('store.create', $this->stores->create(self::OWNER, $b()['name'] ?? null, $b()['type'] ?? null, $b()['intro'] ?? null, true)),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items$#', $p, $mm) => $this->logged('store.item', $this->stores->addItem(self::OWNER, $mm[1], $b()['name'] ?? null, $b()['price'] ?? null, $b()['image'] ?? null)),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items/([\w-]{1,60})/delete$#', $p, $mm) => $this->logged('store.item.delete', $this->stores->removeItem(self::OWNER, $mm[1], $mm[2])),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/status$#', $p, $mm) => $this->storeStatus($mm[1], $b()['status'] ?? null),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/info$#', $p, $mm) => $this->storeInfo($mm[1], $b()),
+            $m === 'GET' && $p === '/v1/admin/ads' => ['ads' => $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id')],
+            $m === 'POST' && $p === '/v1/admin/ads' => $this->saveAd($b()),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/ads/([\w-]{1,40})/delete$#', $p, $mm) => $this->deleteAd($mm[1]),
+            $m === 'GET' && $p === '/v1/admin/quiz' => $this->quizList((string) ($q['category'] ?? ''), (string) ($q['q'] ?? '')),
+            $m === 'POST' && $p === '/v1/admin/quiz' => $this->saveQuiz($b()),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/quiz/(\d{1,9})/toggle$#', $p, $mm) => $this->toggleQuiz((int) $mm[1]),
+            $m === 'GET' && $p === '/v1/admin/quiz/reports' => $this->quizReports(),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/quiz/(\d{1,9})/reports/clear$#', $p, $mm) => $this->clearReports((int) $mm[1]),
+            $m === 'POST' && $p === '/v1/admin/quiz/import' => $this->importQuiz($b()['csv'] ?? null),
+            $m === 'GET' && $p === '/v1/admin/live' => ['rounds' => $this->db->all('SELECT r.id, r.item_id, r.winner_kind, r.win_price, r.won_at, (SELECT COUNT(*) FROM kg_live_entries e WHERE e.round_id = r.id) AS entries FROM kg_live_rounds r ORDER BY r.id DESC LIMIT 48')],
+            $m === 'GET' && $p === '/v1/admin/coupons' => $this->coupons(),
+            $m === 'GET' && $p === '/v1/admin/adpoints' => $this->ap()->adminList(),
+            $m === 'POST' && $p === '/v1/admin/adpoints/orders' => $this->logged('adpoints.order', $this->ap()->order($b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/confirm$#', $p, $mm) => $this->logged('adpoints.confirm', $this->ap()->confirm((int) $mm[1])),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/cancel$#', $p, $mm) => $this->logged('adpoints.cancel', ['id' => (int) $mm[1]] + $this->ap()->cancel((int) $mm[1])),
+            $m === 'POST' && $p === '/v1/admin/adpoints/spend' => $this->logged('adpoints.spend', $this->ap()->spend($b())),
+            $m === 'GET' && $p === '/v1/admin/audit' => ['rows' => $this->db->all('SELECT id, at, ip_hash, action, ok, detail FROM kg_admin_audit ORDER BY id DESC LIMIT 200')],
+            default => throw ApiError::notFound('없는 경로예요'),
+        };
+        return [200, $r];
+    }
+
+    public ?AdPoints $adPoints = null;
+    private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
+    private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }
+
+    // ───────── 로그인·세션 ─────────
+    private function login(Request $req): array
+    {
+        $fails = (int) ($this->db->one("SELECT COUNT(*) n FROM kg_admin_audit WHERE ip_hash = ? AND action = 'login' AND ok = 0 AND at > UTC_TIMESTAMP(3) - INTERVAL 15 MINUTE", [$this->ipHash()])['n'] ?? 0);
+        if ($fails >= 5) throw ApiError::conflict('ADMIN_LOCKED', '로그인을 5번 틀려 15분 동안 잠겼어요', 900_000);
+        $b = $req->json();
+        $ok = is_string($b['user'] ?? null) && is_string($b['password'] ?? null) && is_string($b['otp'] ?? null)
+            && hash_equals($this->user, $b['user']) && password_verify($b['password'], $this->passHash) && self::totpOk($this->totpSecret, $b['otp']);
+        $this->audit('login', $ok);
+        if (!$ok) throw new ApiError(401, 'ADMIN_BAD_LOGIN', '아이디·비밀번호·OTP를 확인해 주세요');
+        return [200, ['ok' => true, 'user' => $this->user], ['Set-Cookie' => $this->cookie($this->token(), self::TTL)]];
+    }
+
+    private function token(): string
+    {
+        $data = rtrim(strtr(base64_encode(json_encode(['u' => $this->user, 'exp' => time() + self::TTL, 'h' => substr(hash('sha256', $this->passHash), 0, 12)])), '+/', '-_'), '=');
+        return $data . '.' . $this->sign($data);
+    }
+    private function sign(string $d): string { return rtrim(strtr(base64_encode(hash_hmac('sha256', "admin|$d", $this->secret, true)), '+/', '-_'), '='); }
+    private function session(Request $req): bool
+    {
+        if (!preg_match('/(?:^|;\s*)kg_admin=([A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+)/', (string) $req->header('cookie'), $m)) return false;
+        [$data, $sig] = explode('.', $m[1], 2);
+        if (!hash_equals($this->sign($data), $sig)) return false;
+        $t = json_decode((string) base64_decode(strtr($data, '-_', '+/')), true);
+        // 비밀번호를 바꾸면(해시가 바뀌면) 기존 세션은 모두 끝난다
+        return is_array($t) && ($t['u'] ?? '') === $this->user && (int) ($t['exp'] ?? 0) > time() && ($t['h'] ?? '') === substr(hash('sha256', $this->passHash), 0, 12);
+    }
+    private function cookie(string $v, int $ttl): string
+    {
+        return "kg_admin=$v; Path=/; Max-Age=$ttl; HttpOnly; SameSite=Strict" . ($this->secureCookie ? '; Secure' : '');
+    }
+
+    /** RFC 6238 TOTP (SHA-1, 30초, 6자리, 앞뒤 1칸 허용) */
+    public static function totp(string $base32, int $step): string
+    {
+        $alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; $bits = ''; $key = '';
+        foreach (str_split(strtoupper(rtrim($base32, '='))) as $ch) { $v = strpos($alpha, $ch); if ($v === false) continue; $bits .= str_pad(decbin($v), 5, '0', STR_PAD_LEFT); }
+        foreach (str_split($bits, 8) as $byte) if (strlen($byte) === 8) $key .= chr(bindec($byte));
+        $h = hash_hmac('sha1', pack('N2', 0, $step), $key, true);
+        $o = ord($h[19]) & 0xf;
+        $n = ((ord($h[$o]) & 0x7f) << 24 | ord($h[$o + 1]) << 16 | ord($h[$o + 2]) << 8 | ord($h[$o + 3])) % 1_000_000;
+        return str_pad((string) $n, 6, '0', STR_PAD_LEFT);
+    }
+    private static function totpOk(string $secret, string $otp): bool
+    {
+        if (!preg_match('/^\d{6}$/', $otp)) return false;
+        $t = intdiv(time(), 30);
+        foreach ([-1, 0, 1] as $d) if (hash_equals(self::totp($secret, $t + $d), $otp)) return true;
+        return false;
+    }
+
+    // ───────── 대시보드·포인트 ─────────
+    private function dashboard(): array
+    {
+        $day = Db::kstDay($this->db->nowMs());
+        $cats = [];
+        foreach ($this->db->all("SELECT counter, SUM(value) s, COUNT(*) n FROM kg_daily_reward_counters WHERE kst_date = ? AND counter LIKE 'earn\\_%' GROUP BY counter", [$day]) as $r) $cats[substr($r['counter'], 5)] = ['points' => (int) $r['s'], 'users' => (int) $r['n']];
+        $total = $cats['total'] ?? ['points' => 0, 'users' => 0]; unset($cats['total']);
+        return [
+            'day' => $day, 'earned' => $total['points'], 'activeUsers' => $total['users'], 'byCategory' => $cats,
+            'wallets' => (int) ($this->db->one('SELECT COUNT(*) n FROM kg_reward_wallets')['n'] ?? 0),
+            'balanceSum' => (int) ($this->db->one('SELECT COALESCE(SUM(balance),0) s FROM kg_reward_wallets')['s'] ?? 0),
+            'exchangesToday' => (int) ($this->db->one("SELECT COUNT(*) n FROM kg_coupon_exchange_orders WHERE created_at >= ? - INTERVAL 9 HOUR", [$day . ' 00:00:00'])['n'] ?? 0),
+            'linked' => (int) ($this->db->one('SELECT COUNT(*) n FROM kg_accounts WHERE linked_member_id IS NOT NULL')['n'] ?? 0),
+            'liveToday' => $this->db->all("SELECT winner_kind, COUNT(*) n FROM kg_live_rounds WHERE id LIKE ? GROUP BY winner_kind", [str_replace('-', '', $day) . '%']),
+        ];
+    }
+
+    private function users(string $q): array
+    {
+        $q = strtolower(trim($q));
+        if (!preg_match('/^[0-9a-f-]{4,36}$/', $q)) return ['users' => []];
+        $rows = $this->db->all('SELECT w.user_id, w.balance, a.linked_member_id, a.kind FROM kg_reward_wallets w LEFT JOIN kg_accounts a ON a.user_id = w.user_id
+            WHERE w.user_id LIKE ? OR a.linked_member_id LIKE ? ORDER BY w.user_id LIMIT 20', ["$q%", "$q%"]);
+        foreach ($rows as &$r) { $r['balance'] = (int) $r['balance']; $r['today'] = $this->ledger->today($r['user_id'])['earned']; }
+        return ['users' => $rows];
+    }
+
+    /** 수동 지급(+)·회수(−). 사유 필수, 하루 상한 제외(admin:), 기록 남김 */
+    private function points(array $b): array
+    {
+        $uid = strtolower((string) ($b['userId'] ?? ''));
+        $amt = $b['amount'] ?? null; $reason = trim((string) ($b['reason'] ?? ''));
+        if (!preg_match('/^[0-9a-f-]{36}$/', $uid)) throw ApiError::badRequest('BAD_USER', '사용자 ID를 확인해 주세요');
+        if (!is_int($amt) || $amt === 0 || abs($amt) > 1_000_000) throw ApiError::badRequest('BAD_AMOUNT', '포인트는 0이 아닌 정수(±1,000,000 이내)로 적어 주세요');
+        if (mb_strlen($reason) < 2 || mb_strlen($reason) > 60) throw ApiError::badRequest('BAD_REASON', '사유를 2~60자로 적어 주세요');
+        if (!$this->db->one('SELECT 1 FROM kg_reward_wallets WHERE user_id = ?', [$uid])) throw ApiError::notFound('없는 사용자예요');
+        $key = 'admin:' . Game::uuid();
+        $got = $this->db->tx(fn () => $this->ledger->credit($uid, $amt, "관리자: $reason", $key));
+        $this->audit('points', true, ['userId' => $uid, 'amount' => $got, 'reason' => $reason]);
+        return ['ok' => true, 'credited' => $got, 'balance' => (int) $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance']];
+    }
+
+    // ───────── 정책 ─────────
+    private function policy(): array
+    {
+        $out = [];
+        foreach (array_keys(self::POLICY) as $k) $out[$k] = $this->cfg->get($k);
+        foreach (self::CAPS as $c) $out["daily.caps.$c"] = $this->cfg->get("daily.caps.$c");
+        return ['values' => $out, 'ranges' => self::POLICY + array_fill_keys(array_map(fn ($c) => "daily.caps.$c", self::CAPS), [0, 100000])];
+    }
+
+    private function savePolicy(array $b): array
+    {
+        $vals = $b['values'] ?? null;
+        if (!is_array($vals) || !$vals) throw ApiError::badRequest('BAD_POLICY', '바꿀 값을 보내 주세요');
+        $ranges = $this->policy()['ranges'];
+        $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'");
+        $cur = $row ? (json_decode((string) $row['config_value'], true) ?: []) : [];
+        foreach ($vals as $k => $v) {
+            if (!isset($ranges[$k])) throw ApiError::badRequest('BAD_POLICY', "바꿀 수 없는 값이에요: $k");
+            if (!is_int($v) || $v < $ranges[$k][0] || $v > $ranges[$k][1]) throw ApiError::badRequest('BAD_POLICY', "$k 는 {$ranges[$k][0]}~{$ranges[$k][1]} 사이 정수예요");
+            $parts = explode('.', $k); $last = array_pop($parts); $ref = &$cur;
+            foreach ($parts as $part) { if (!isset($ref[$part]) || !is_array($ref[$part])) $ref[$part] = []; $ref = &$ref[$part]; }
+            $ref[$last] = $v; unset($ref);
+        }
+        if (($cur['live']['aiMin'] ?? $this->cfg->get('live.aiMin')) > ($cur['live']['aiMax'] ?? $this->cfg->get('live.aiMax'))) throw ApiError::badRequest('BAD_POLICY', 'AI 참가자 최소가 최대보다 커요');
+        $ver = 'admin-' . gmdate('Ymd-His');
+        $this->db->run("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', ?, ?)", [json_encode($cur), $ver]);
+        $this->audit('policy', true, $vals);
+        return ['ok' => true, 'version' => $ver];
+    }
+
+    // ───────── 매장 ─────────
+    private function storeList(): array
+    {
+        $rows = $this->db->all('SELECT id, owner_id, name, type, intro, slogan, address, hours, contact, tags, promo, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
+        foreach ($rows as &$s) {
+            $s['byAdmin'] = $s['owner_id'] === self::OWNER; unset($s['owner_id']);
+            $s['items'] = $this->db->all('SELECT id, name, price, img FROM kg_store_items WHERE store_id = ? ORDER BY created_at', [$s['id']]);
+        }
+        return ['stores' => $rows, 'maxItems' => (int) $this->cfg->get('stores.maxItems')];
+    }
+    /** 매장 홍보 정보 (소개·주소·영업시간·연락·태그·이벤트) */
+    private function storeInfo(string $id, array $b): array
+    {
+        if (!$this->db->one('SELECT 1 FROM kg_stores WHERE id = ?', [$id])) throw ApiError::notFound('없는 매장이에요');
+        $lim = ['intro' => 200, 'slogan' => 60, 'address' => 120, 'hours' => 60, 'contact' => 60, 'tags' => 120, 'promo' => 120];
+        $v = [];
+        foreach ($lim as $k => $max) {
+            $t = trim(preg_replace('/[\x00-\x1f\x7f]/u', '', (string) ($b[$k] ?? '')));
+            if (mb_strlen($t) > $max) throw ApiError::badRequest('BAD_STORE', "$k 는 {$max}자까지예요");
+            $v[$k] = $t === '' ? null : $t;
+        }
+        $this->db->run('UPDATE kg_stores SET intro = ?, slogan = ?, address = ?, hours = ?, contact = ?, tags = ?, promo = ? WHERE id = ?', [...array_values($v), $id]);
+        $this->audit('store.info', true, ['id' => $id]);
+        return ['ok' => true];
+    }
+    private function storeStatus(string $id, mixed $status): array
+    {
+        if (!in_array($status, ['APPROVED', 'HIDDEN', 'PENDING'], true)) throw ApiError::badRequest('BAD_STATUS', '상태를 확인해 주세요');
+        $n = $this->db->run('UPDATE kg_stores SET status = ? WHERE id = ?', [$status, $id])->rowCount();
+        if (!$n && !$this->db->one('SELECT 1 FROM kg_stores WHERE id = ?', [$id])) throw ApiError::notFound('없는 매장이에요');
+        $this->audit('store.status', true, ['id' => $id, 'status' => $status]);
+        return ['ok' => true];
+    }
+
+    // ───────── 광고 ─────────
+    private function saveAd(array $b): array
+    {
+        $id = (string) ($b['id'] ?? '') ?: 'ad-' . bin2hex(random_bytes(4));
+        if (!preg_match('/^[\w-]{1,40}$/', $id)) throw ApiError::badRequest('BAD_AD', 'ID는 영문·숫자·-·_ 40자까지예요');
+        $slot = $b['slot'] ?? ''; $title = trim((string) ($b['title'] ?? ''));
+        if (!in_array($slot, ['top', 'bottom', 'popup'], true)) throw ApiError::badRequest('BAD_AD', '자리를 골라 주세요');
+        if ($title === '' || mb_strlen($title) > 60) throw ApiError::badRequest('BAD_AD', '제목은 1~60자예요');
+        $href = trim((string) ($b['href'] ?? ''));
+        if ($href !== '' && !preg_match('~^(#/[\w\-/?=&]*|https://[^\s"<>]{4,290})$~', $href)) throw ApiError::badRequest('BAD_AD', '링크는 #/... 또는 https:// 주소만 돼요');
+        $dt = function ($v) { if ($v === null || $v === '') return null; if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/', $v)) throw ApiError::badRequest('BAD_AD', '날짜는 2026-12-31 또는 2026-12-31 09:00 형식이에요'); return strlen($v) === 10 ? "$v 00:00:00" : "$v:00"; };
+        $s = fn ($k, $max) => ($v = trim((string) ($b[$k] ?? ''))) === '' ? null : mb_substr($v, 0, $max);
+        $tone = in_array($b['tone'] ?? null, ['purple', 'mint', 'ink'], true) ? $b['tone'] : null;
+        // 시작·끝은 KST로 받아 UTC로 저장 (DB 세션 시간대 UTC)
+        $toUtc = fn (?string $v) => $v === null ? null : gmdate('Y-m-d H:i:s', strtotime("$v +09:00") ?: 0);
+        $this->db->run('REPLACE INTO kg_ads (id, slot, label, title, body, href, cta, tone, active, starts_at, ends_at, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $toUtc($dt($b['startsAt'] ?? null)), $toUtc($dt($b['endsAt'] ?? null)), (int) ($b['sort'] ?? 0)]);
+        $this->audit('ad.save', true, ['id' => $id, 'slot' => $slot, 'title' => $title]);
+        return ['ok' => true, 'id' => $id];
+    }
+    private function deleteAd(string $id): array
+    {
+        $this->db->run('DELETE FROM kg_ads WHERE id = ?', [$id]);
+        $this->audit('ad.delete', true, ['id' => $id]);
+        return ['ok' => true];
+    }
+
+    // ───────── 퀴즈 ─────────
+    private function quizCats(): array
+    {
+        $j = is_file($this->quizMeta) ? json_decode((string) file_get_contents($this->quizMeta), true) : null;
+        return array_column((array) ($j['categories'] ?? []), 'name', 'id');
+    }
+    /** 신고가 많은 문제부터 (최근 90일 안에 신고된 것) */
+    private function quizReports(): array
+    {
+        return ['rows' => $this->db->all("SELECT q.id, q.category, q.question, q.answer, q.wrong1, q.wrong2, q.wrong3, q.media, q.active, r.reports, r.reasons, r.last_at
+            FROM (SELECT question_id, COUNT(*) AS reports, GROUP_CONCAT(DISTINCT reason ORDER BY reason) AS reasons, MAX(created_at) AS last_at
+                  FROM kg_quiz_reports WHERE created_at > UTC_TIMESTAMP(3) - INTERVAL 90 DAY GROUP BY question_id) r
+            JOIN kg_quiz_questions q ON q.id = r.question_id
+            ORDER BY r.reports DESC, r.last_at DESC LIMIT 200"), 'autoHide' => (int) $this->cfg->get('quizBank.autoHideReports')];
+    }
+    private function clearReports(int $id): array
+    {
+        $n = $this->db->run('DELETE FROM kg_quiz_reports WHERE question_id = ?', [$id])->rowCount();
+        $this->audit('quiz.reports.clear', true, ['id' => $id, 'count' => $n]);
+        return ['ok' => true, 'cleared' => $n];
+    }
+    private function quizList(string $cat, string $q): array
+    {
+        $where = '1=1'; $args = [];
+        if ($cat !== '') { $where .= ' AND category = ?'; $args[] = $cat; }
+        if ($q !== '') { $where .= ' AND question LIKE ?'; $args[] = '%' . addcslashes($q, '%_\\') . '%'; }
+        return ['categories' => $this->quizCats(), 'rows' => $this->db->all("SELECT * FROM kg_quiz_questions WHERE $where ORDER BY id DESC LIMIT 100", $args)];
+    }
+    private function checkQuiz(array $r): array
+    {
+        $cats = $this->quizCats();
+        $f = array_map(fn ($v) => trim((string) $v), [$r['category'] ?? '', $r['question'] ?? '', $r['answer'] ?? '', $r['wrong1'] ?? '', $r['wrong2'] ?? '', $r['wrong3'] ?? '']);
+        if (!isset($cats[$f[0]])) throw ApiError::badRequest('BAD_QUIZ', "없는 분야예요: {$f[0]}");
+        if (mb_strlen($f[1]) < 4 || mb_strlen($f[1]) > 200) throw ApiError::badRequest('BAD_QUIZ', '문제는 4~200자예요');
+        foreach (array_slice($f, 2) as $o) if ($o === '' || mb_strlen($o) > 80) throw ApiError::badRequest('BAD_QUIZ', '보기는 1~80자예요');
+        if (count(array_unique(array_slice($f, 2))) !== 4) throw ApiError::badRequest('BAD_QUIZ', '보기 4개가 모두 달라야 해요');
+        return $f;
+    }
+    private function saveQuiz(array $b): array
+    {
+        $f = $this->checkQuiz($b);
+        $id = isset($b['id']) && is_int($b['id']) ? $b['id'] : (int) ($this->db->one('SELECT GREATEST(COALESCE(MAX(id),0)+1, 1000000) n FROM kg_quiz_questions')['n']);
+        $this->db->run('REPLACE INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3, active) VALUES (?,?,?,?,?,?,?,1)', [$id, ...$f]);
+        $this->audit('quiz.save', true, ['id' => $id]);
+        return ['ok' => true, 'id' => $id];
+    }
+    private function toggleQuiz(int $id): array
+    {
+        $this->db->run('UPDATE kg_quiz_questions SET active = 1 - active WHERE id = ?', [$id]);
+        $this->audit('quiz.toggle', true, ['id' => $id]);
+        return ['ok' => true];
+    }
+    /** CSV: 분야ID,문제,정답,오답1,오답2,오답3 (한 줄에 한 문제, 최대 500줄) */
+    private function importQuiz(mixed $csv): array
+    {
+        if (!is_string($csv) || trim($csv) === '') throw ApiError::badRequest('BAD_QUIZ', 'CSV 내용을 붙여 넣어 주세요');
+        $lines = array_values(array_filter(preg_split('/\r?\n/', trim($csv)), fn ($l) => trim($l) !== ''));
+        if (count($lines) > 500) throw ApiError::badRequest('BAD_QUIZ', '한 번에 500줄까지예요');
+        $rows = [];
+        foreach ($lines as $i => $l) {
+            $c = str_getcsv($l, ',', '"', '');
+            if (count($c) !== 6) throw ApiError::badRequest('BAD_QUIZ', ($i + 1) . '번째 줄: 칸이 6개가 아니에요');
+            try { $rows[] = $this->checkQuiz(array_combine(['category', 'question', 'answer', 'wrong1', 'wrong2', 'wrong3'], $c)); }
+            catch (ApiError $e) { throw ApiError::badRequest('BAD_QUIZ', ($i + 1) . '번째 줄: ' . $e->getMessage()); }
+        }
+        $this->db->tx(function () use ($rows) {
+            $next = (int) ($this->db->one('SELECT GREATEST(COALESCE(MAX(id),0)+1, 1000000) n FROM kg_quiz_questions FOR UPDATE')['n']);
+            foreach ($rows as $k => $f) $this->db->run('INSERT INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3) VALUES (?,?,?,?,?,?,?)', [$next + $k, ...$f]);
+        });
+        $this->audit('quiz.import', true, ['count' => count($rows)]);
+        return ['ok' => true, 'added' => count($rows)];
+    }
+
+    private function coupons(): array
+    {
+        return [
+            'orders' => $this->db->all('SELECT id, user_id, item_id, status, coupon_code, face_value_won, member_id, created_at FROM kg_coupon_exchange_orders ORDER BY created_at DESC LIMIT 100'),
+            'links' => $this->db->all('SELECT user_id, used_at, member_id, created_at FROM kg_link_codes WHERE used_at IS NOT NULL ORDER BY used_at DESC LIMIT 50'),
+        ];
+    }
+}

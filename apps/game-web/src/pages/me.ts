@@ -1,0 +1,57 @@
+import { api, type Coupon, type RewardSummary } from '../api/index.ts';
+import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
+import type { Page } from '../ui/shell.ts';
+import { loading, retryView } from './common.ts';
+import { openOnPhone } from '../ui/qr.ts';
+
+/** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
+const CAT: Record<string, string> = {
+  attendance: '출석', timer: '타이머', video: '영상', mini: '미니 게임', quiz: '퀴즈', auction: '경매',
+  gift: '선물 상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', etc: '기타',
+};
+
+export function mePage(): Page {
+  const el = h('div', { class: 'me' });
+  async function load() {
+    el.replaceChildren(loading(3));
+    try {
+      const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
+      el.replaceChildren(wallet(sum), byCategory(sum), couponBox(sum, coupons),
+        h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
+          h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
+          h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원')),
+          h('a', { class: 'me__link', href: '#/badges' }, h('b', {}, '내 배지'), h('small', {}, '놀면서 모은 기록')),
+          h('a', { class: 'me__link', href: '#/ad-info' }, h('b', {}, '매장 광고 안내'), h('small', {}, '사장님용 · 1P = 1원'))),
+        openOnPhone());
+    } catch { el.replaceChildren(retryView(load)); }
+  }
+  function wallet(sum: RewardSummary) {
+    return h('section', { class: 'wallet me__wallet', 'aria-label': '내 포인트' },
+      h('p', { class: 'wallet__label' }, '모은 포인트'),
+      h('p', { class: 'wallet__amount num' }, fmtPoint(sum.points)),
+      h('p', { class: 'wallet__note' }, sum.linked ? '까까바 앱과 연결됨' : '앱·웹을 다시 열어도 포인트는 그대로 남아요'));
+  }
+  function byCategory(sum: RewardSummary) {
+    const rows = Object.entries(sum.today.byCategory).filter(([, v]) => v.cap > 0);
+    return h('section', { class: 'sheet', 'aria-labelledby': 'me-today' },
+      h('div', { class: 'sheet__head' }, h('h2', { id: 'me-today' }, '오늘 모은 포인트'), h('span', { class: 'num muted' }, `${fmtNum(sum.today.earned)} / ${fmtNum(sum.today.cap)}P`)),
+      h('ul', { class: 'catbars' }, ...rows.map(([k, v]) => {
+        const fill = h('i', {}); fill.style.width = `${Math.min(100, (v.earned / v.cap) * 100)}%`;
+        return h('li', { class: v.earned >= v.cap ? 'is-full' : undefined },
+          h('span', {}, CAT[k] ?? k), h('span', { class: 'catbars__bar', 'aria-hidden': 'true' }, fill),
+          h('span', { class: 'num' }, `${fmtNum(v.earned)}/${fmtNum(v.cap)}`));
+      })),
+      h('p', { class: 'muted' }, '종류마다 하루 한도가 있고, 모두 합쳐 하루 10,000P까지 모여요. 7일 출석 보너스는 따로예요.'));
+  }
+  function couponBox(sum: RewardSummary, list: Coupon[]) {
+    return h('section', { class: 'sheet', 'aria-labelledby': 'me-cp' },
+      h('div', { class: 'sheet__head' }, h('h2', { id: 'me-cp' }, '내 할인권'), h('a', { class: 'link', href: '#/exchange' }, sum.linked ? '교환하기' : '앱과 연결')),
+      list.length
+        ? h('ul', { class: 'log ledger' }, ...list.slice(0, 5).map((c) => h('li', {},
+          h('span', {}, h('b', {}, c.title), h('br', {}), h('small', { class: 'num' }, c.code)),
+          h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'))))
+        : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요. 10,000P를 모으면 1,000원 할인권으로 바꿀 수 있어요.'));
+  }
+  void load();
+  return { el, title: '내 정보' };
+}

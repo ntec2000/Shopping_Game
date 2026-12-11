@@ -1,0 +1,204 @@
+/**
+ * 까까바 리워드·게임 API 계약 (docs/openapi.yaml과 같은 형태).
+ * 금액(원)은 bigint 정밀도를 지키려고 JSON에서 문자열로 주고받는다. 포인트는 안전 정수 범위의 number.
+ */
+export type RoundStatus = 'ACTIVE' | 'WON' | 'BUSTED';
+export type ItemKind = 'timeCut' | 'extend' | 'auto' | 'cap' | 'shield';
+export type CardState = 'start' | 'progress' | 'claimable' | 'done' | 'limit' | 'error';
+
+export interface ApiError { code: string; message: string; status: number; retryAfterMs?: number }
+
+export interface RewardSummary {
+  points: number;
+  coupons: number; // 까까바 할인권 보유 수 (게임 아이템용)
+  payoutEnabled: boolean;
+  policyVersion: string;
+  attendance: { streak: number; todayClaimed: boolean; rewards: number[]; periodLabel: string; weekBonus: number };
+  timer: { state: 'idle' | 'running' | 'claimable' | 'limit'; nextClaimAt: string | null; claimedToday: number; dailyLimit: number; reward: number; intervalSec: number };
+  video: { todayVideos: number; dailyLimit: number; points: number; adPoints: number };
+  reserve: { state: 'none' | 'reserved' | 'claimable'; reward: number };
+  game: { todayWins: number; winReward: number; dailyWinRewardLimit: number };
+  /** 오늘 적립 (하루 상한 10,000P) */
+  today: { earned: number; cap: number; byCategory: Record<string, { earned: number; cap: number }> };
+  linked: boolean; // 까까바 앱 회원과 연결됨
+}
+
+export interface LedgerEntry { id: string; at: string; amount: number; reason: string; balanceAfter: number }
+
+export interface ExchangeItem { id: string; title: string; costPoints: number; faceValueWon: number; validDays: number }
+export interface ExchangeOrder { id: string; itemId: string; status: 'PENDING' | 'SETTLED' | 'RELEASED' | 'UNKNOWN' | 'HELD' | 'ISSUED'; couponCode?: string | null }
+/** HELD: 보관(앱 연결 전), ISSUED: 까까바 회원에게 발급됨 */
+export interface Coupon { id: string; title: string; faceValueWon: number; code: string; status: 'HELD' | 'ISSUED'; at: string }
+/** 광고·공지. slot top/bottom=배너, popup=카드 더미 공지. href는 '#/...' 또는 https 주소만. */
+export interface Ad { id: string; slot: 'top' | 'bottom' | 'popup'; title: string; body?: string; href?: string; cta?: string; tone?: 'purple' | 'mint' | 'ink'; label?: string }
+/** 실시간 경매 회차 (서버 Live::view 와 같은 모양). ai = AI 참가자 수(실제와 따로 표시) */
+export interface LiveRound {
+  id: string; opensAt: string; startsAt: string; endsAt: string; status: 'soon' | 'open' | 'live' | 'ended';
+  item: { id: string; name: string; category?: string; emoji?: string; img?: string; detail?: string };
+  startPrice: number; floorPrice: number; price: number; nextPrice: number; step: number; steps: number; tickMs: number;
+  real: number; ai: number; viewers?: number; registered: boolean;
+  winner: { kind: 'AI' | 'USER' | 'ME'; label: string; price: number; at: string } | null;
+  log: { at: string; kind: 'ai' | 'user' | 'sys' | 'win'; text: string }[];
+}
+export interface LiveOverview { now: string; current: LiveRound; next: LiveRound; policy: { joinPoints: number; winPoints: number; preMin: number; periodMin: number } }
+export interface LiveResult { credited: number; round: LiveRound; points: number }
+export interface FunStatus {
+  roulette: { done: boolean; prize: number | null; credited: number; segments: number[]; stores?: string[]; slot: number | null };
+  gift: { done: boolean; prize: number | null; credited: number };
+  fortune: { done: boolean; prize: number | null; credited: number; points: number };
+  jackpot?: { spins: number; dailySpins: number; stores: string[]; pays: { three: number; two: number; none: number } };
+}
+export interface JackpotResult { reels: number[]; match: number; prize: number; credited: number; spins: number; dailySpins: number; points: number; limited: boolean }
+export type FunKind = 'roulette' | 'gift' | 'fortune';
+export interface FunResult { prize: number; slot: number | null; credited: number; points: number; limited: boolean }
+export interface TriviaCategory { id: string; name: string; icon: string; count: number; my: { answered: number; correct: number; best: number } }
+export interface TriviaBank { categories: TriviaCategory[]; questionsPerRun: number; pointsPerCorrect: number; todayRuns: number; dailyRuns: number }
+export interface TriviaRun { id: string; category: { id: string; name: string; icon: string }; questions: { n: number; q: string; choices: string[]; media?: string }[]; rewarded: boolean; pointsPerCorrect: number }
+export interface TriviaAnswer {
+  correct: boolean; answer: number; credited: number; answered: number; score: number; done: boolean;
+  result: { score: number; total: number; earned: number; category: { answered: number; correct: number; best: number } } | null;
+}
+export interface LinkCode { linked: boolean; code: string | null; expiresAt: string | null }
+
+export interface Auction {
+  id: string;
+  name: string;
+  category: string;
+  startPrice: string; // P (원, 정수 문자열)
+  purchaseRatePermille: number; // 낙찰 시 구매가 비율
+  thumb: string; // 짧은 라벨
+  hue: number;
+  emoji?: string; // 상품 일러스트 (예시 상품: 실제 브랜드·사진 아님)
+  detail?: string; // 상품 상세
+  participants?: number; // 지금까지 이 상품에 입찰한 실제 회원 수
+  todayParticipants?: number; // 오늘 입찰한 실제 회원 수
+}
+
+export interface RoundEvent { seq: number; ratePermille: number; decrease: string; after: string; at: string; auto: boolean; shielded?: boolean }
+
+export interface RoundView {
+  id: string;
+  auctionId: string;
+  startPrice: string;
+  bidPrice: string;
+  currentPrice: string;
+  tolerance: string;
+  status: RoundStatus;
+  requestCount: number;
+  nextRequestAt: string;
+  cooldownSec: number;
+  items: Record<ItemKind, boolean>;
+  shieldArmed?: boolean;
+  events: RoundEvent[];
+  purchasePrice: string | null;
+}
+
+export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number }
+
+export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null; ad?: boolean; rewarded?: boolean }
+export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
+export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'buffering' | 'ended' | 'seek' | 'hidden'; positionMs: number }
+export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean; rewarded?: boolean }
+
+// ── 가상 매장 미니게임 ──
+export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string; credit?: string }
+export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[]; intro?: string | null; registered?: boolean;
+  /** 홍보 정보 (가상 매장은 catalog.json, 관리자 매장은 관리자 화면에서 입력) */
+  slogan?: string; address?: string; hours?: string; contact?: string; tags?: string[]; promo?: string; promoted?: boolean }
+export interface StoreCatalog { notice: string; stores: Store[] }
+export interface CardItem { id: string; name: string; price: number; img: string | null; emoji?: string; storeName: string; hue: number }
+export interface MiniStatus {
+  memory: { rewardedToday: number; dailyLimit: number; rewards: Record<string, number> };
+  shoot: { rewardedToday: number; dailyLimit: number; tiers: { hits: number; points: number }[] };
+  quiz: { rewardedToday: number; dailyLimit: number; reward: number; questions: number; passScore: number };
+  easy: EasyStatus[];
+}
+export type EasyKind = 'hilo' | 'cheapest' | 'whichstore' | 'budget' | 'flash';
+export type QuizKind = 'quiz' | EasyKind;
+export interface EasyStatus { kind: EasyKind; name: string; rewardedToday: number; dailyLimit: number; reward: number }
+/** 공개용 상품: 정답이 되는 가격·매장은 서버가 빼고 보낸다 */
+export type PublicItem = Omit<CardItem, 'price' | 'storeName'> & { price?: number; storeName?: string };
+export type QuizChoice = { label: string; item?: undefined } | { item: PublicItem; label?: undefined };
+export interface QuizQuestion { prompt: string; item?: PublicItem; show?: PublicItem[]; showMs?: number; choices: QuizChoice[] }
+export interface QuizGame { id: string; kind: QuizKind; questions: QuizQuestion[]; passScore: number; reward: number; timeLimitMs: number; startedAt: string }
+
+// ── 매장 직접 등록 ──
+export interface MyStoreItem { id: string; name: string; price: number; img: string | null }
+export interface MyStore { id: string; name: string; type: string; intro: string | null; hue: number; status: 'PENDING' | 'APPROVED' | 'HIDDEN'; items: MyStoreItem[] }
+export interface MyStores { stores: MyStore[]; minItemsForGames: number; maxItems: number }
+export interface QuizAnswer { correct: boolean; answer: number; score: number; done: boolean; reward: number; limitReached: boolean }
+export interface MemoryGame { id: string; pairs: number; cards: number; storeId: string | null; timeLimitMs: number; startedAt: string }
+export interface FlipResult {
+  card: { index: number; item: CardItem }; result: 'first' | 'match' | 'miss'; other: { index: number; item: CardItem } | null;
+  matchedPairs: number; flips: number; done: boolean; reward: number; limitReached: boolean; elapsedMs: number;
+}
+export interface ShootTarget { t: number; itemId: string; spawnMs: number; lane: number; lifeMs: number; boss?: number }
+export interface ShootGame { id: string; storeId: string; durationMs: number; targets: ShootTarget[]; startedAt: string; mode?: 'rain' | 'boss' | 'swarm' }
+export interface ShootHit { t: number; at: number }
+export interface ShootResult { hits: number; submitted: number; totalWon: number; points: number; comboBonus?: number; combos?: number[]; reward: number; limitReached: boolean }
+
+export interface Api {
+  readonly mode: 'mock' | 'http';
+  summary(): Promise<RewardSummary>;
+  ledger(): Promise<LedgerEntry[]>;
+  claimAttendance(): Promise<RewardSummary>;
+  startTimer(): Promise<RewardSummary>;
+  claimTimer(): Promise<RewardSummary>;
+  reserveTomorrow(): Promise<RewardSummary>;
+  claimReserve(): Promise<RewardSummary>;
+  exchangeCatalog(): Promise<ExchangeItem[]>;
+  exchange(itemId: string): Promise<ExchangeOrder>;
+  coupons(): Promise<Coupon[]>;
+  linkCode(): Promise<LinkCode>;
+  ads(): Promise<Ad[]>;
+  adPointsInfo(): Promise<AdPointsInfo>;
+  live(): Promise<LiveOverview>;
+  fun(): Promise<FunStatus>;
+  funPlay(kind: FunKind): Promise<FunResult>;
+  jackpot(): Promise<JackpotResult>;
+  triviaBank(): Promise<TriviaBank>;
+  triviaStart(category: string): Promise<TriviaRun>;
+  triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;
+  badges(): Promise<{ stats: BadgeStats }>;
+  triviaReport(runId: string, n: number, reason: TriviaReportReason): Promise<{ ok: true; duplicate: boolean }>;
+  liveRegister(roundId: string): Promise<LiveResult>;
+  liveBuy(roundId: string): Promise<LiveResult>;
+
+  auctions(): Promise<Auction[]>;
+  auction(id: string): Promise<Auction>;
+  gameConfig(): Promise<GameConfig>;
+  activeRound(): Promise<RoundView | null>;
+  getRound(id: string): Promise<RoundView>;
+  createRound(auctionId: string, bidPrice: string): Promise<RoundView>;
+  discount(roundId: string): Promise<RoundView>;
+  boost(roundId: string, item: ItemKind): Promise<RoundView>;
+
+  videoFeed(): Promise<VideoItem[]>;
+  startVideo(videoId: string): Promise<VideoSession>;
+  heartbeat(sessionId: string, input: HeartbeatInput): Promise<HeartbeatResult>;
+  endVideo(sessionId: string, positionMs: number): Promise<HeartbeatResult>;
+
+  stores(): Promise<StoreCatalog>;
+  miniStatus(): Promise<MiniStatus>;
+  memoryStart(storeId: string | null, pairs: number): Promise<MemoryGame>;
+  memoryFlip(gameId: string, index: number): Promise<FlipResult>;
+  quizStart(kind?: QuizKind): Promise<QuizGame>;
+  quizAnswer(gameId: string, q: number, choice: number): Promise<QuizAnswer>;
+  shootStart(storeId: string, mode?: 'rain' | 'boss' | 'swarm'): Promise<ShootGame>;
+  shootFinish(gameId: string, hits: ShootHit[]): Promise<ShootResult>;
+
+}
+
+export class ApiFailure extends Error implements ApiError {
+  code: string; status: number; retryAfterMs?: number;
+  constructor(e: ApiError) { super(e.message); this.code = e.code; this.status = e.status; this.retryAfterMs = e.retryAfterMs; }
+}
+
+/** 변경 요청마다 새 멱등키. 재시도 시에는 같은 키를 재사용해야 한다. */
+export const newIdempotencyKey = () => crypto.randomUUID();
+
+/** 매장 광고 포인트 안내 (1P = 1원, 입금 확인형) */
+export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: number; minOrder: number; maxOrder: number; maxDays: number; bank: string | null; contact: string | null }
+
+export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
+export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }

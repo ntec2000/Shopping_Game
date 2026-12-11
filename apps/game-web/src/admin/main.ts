@@ -1,0 +1,383 @@
+/**
+ * 까까바 리워드 관리자 화면 (/reward/admin/).
+ * 서버 /v1/admin/* 만 쓴다. 로그인은 아이디·비밀번호·OTP, 세션은 HttpOnly 쿠키(2시간).
+ * mock 없음: 서버가 꺼져 있거나 관리자 설정이 없으면 그 내용을 그대로 보여 준다.
+ */
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import { h } from '../ui/dom.ts';
+import { shrink } from '../ui/image.ts';
+import './admin.css';
+
+// 관리자 화면과 API는 같은 호스트(kkakkaba.com/reward/admin → /api)여서 상대 주소를 쓴다
+const BASE = String(import.meta.env.VITE_ADMIN_API_BASE ?? '/api').replace(/\/$/, '');
+type J = Record<string, any>;
+
+class HttpErr extends Error { status: number; code: string; constructor(status: number, code: string, msg: string) { super(msg); this.status = status; this.code = code; } }
+
+async function req<T = J>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (method === 'POST') { headers['X-KG-Admin'] = '1'; headers['Content-Type'] = 'application/json'; }
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/v1/admin/${path}`, { method, headers, credentials: 'include', cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch { throw new HttpErr(0, 'NETWORK', '서버에 연결하지 못했어요'); }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = new HttpErr(res.status, j?.code ?? 'ERROR', j?.message ?? `요청이 실패했어요 (${res.status})`);
+    if (res.status === 401 && path !== 'login') { showLogin(e.message); }
+    throw e;
+  }
+  return j as T;
+}
+
+const root = document.getElementById('admin')!;
+const toastEl = h('div', { class: 'ad-toast', role: 'status' });
+function toast(msg: string, bad = false) {
+  toastEl.textContent = msg; toastEl.classList.toggle('is-bad', bad); toastEl.classList.add('is-on');
+  clearTimeout((toast as any).t); (toast as any).t = setTimeout(() => toastEl.classList.remove('is-on'), 3200);
+}
+const won = (n: number) => `${Number(n).toLocaleString('ko-KR')}`;
+const kst = (utc: string | null) => {
+  if (!utc) return '';
+  const d = new Date(utc.replace(' ', 'T') + (utc.endsWith('Z') ? '' : 'Z'));
+  return isNaN(+d) ? utc : d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
+};
+/** 버튼을 누른 동안 막고, 실패하면 알림 */
+function act(btn: HTMLButtonElement, fn: () => Promise<unknown>) {
+  btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { await fn(); } catch (e) { if (!(e instanceof HttpErr && e.status === 401)) toast((e as Error).message, true); }
+    finally { btn.disabled = false; }
+  });
+}
+function field(label: string, input: HTMLElement, hint?: string) {
+  return h('label', { class: 'ad-field' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null);
+}
+const inp = (attrs: J = {}) => h('input', { class: 'ad-input', ...attrs });
+function table(head: string[], rows: (Node | string | number | null)[][], empty = '아직 없어요') {
+  if (!rows.length) return h('p', { class: 'ad-empty' }, empty);
+  return h('div', { class: 'ad-tablewrap' }, h('table', { class: 'ad-table' },
+    h('thead', {}, h('tr', {}, ...head.map((t) => h('th', {}, t)))),
+    h('tbody', {}, ...rows.map((r) => h('tr', {}, ...r.map((c) => h('td', {}, c ?? '')))))));
+}
+
+// ───────── 로그인 ─────────
+function showLogin(msg = '') {
+  const user = inp({ autocomplete: 'username', required: true });
+  const pass = inp({ type: 'password', autocomplete: 'current-password', required: true });
+  const otp = inp({ inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '[0-9]{6}', placeholder: '6자리' });
+  const err = h('p', { class: 'ad-err', role: 'alert' }, msg);
+  const go = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '로그인');
+  const submit = async () => {
+    err.textContent = '';
+    try { await req('POST', 'login', { user: user.value.trim(), password: pass.value, otp: otp.value.trim() }); pass.value = ''; showApp(); }
+    catch (e) { err.textContent = (e as Error).message; otp.value = ''; }
+  };
+  act(go, submit);
+  for (const i of [user, pass, otp]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
+  root.replaceChildren(h('main', { class: 'ad-login' },
+    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-login__logo' }),
+    h('h1', {}, '리워드 관리자'),
+    h('p', { class: 'ad-sub' }, 'OTP는 인증 앱(Google Authenticator 등)에 등록한 6자리 숫자예요.'),
+    field('아이디', user), field('비밀번호', pass), field('OTP', otp), err, go,
+    h('p', { class: 'ad-note' }, '5번 틀리면 15분 동안 잠겨요. 모든 로그인과 변경은 기록에 남아요.')), toastEl);
+  user.focus();
+}
+
+// ───────── 화면 틀 ─────────
+const TABS: [string, string, (box: HTMLElement) => Promise<void>][] = [
+  ['dash', '대시보드', dash], ['points', '회원·포인트', points], ['policy', '정책', policy], ['stores', '매장·상품', stores],
+  ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints], ['quiz', '퀴즈', quiz], ['live', '실시간 경매', live], ['coupons', '할인권·연결', coupons], ['audit', '변경 기록', audit],
+];
+let me = '';
+async function showApp() {
+  try { me = (await req<{ user: string }>('GET', 'me')).user; } catch (e) { if (!(e instanceof HttpErr && e.status === 401)) showLogin((e as Error).message); return; }
+  const box = h('section', { class: 'ad-main', 'aria-live': 'polite' });
+  const nav = h('nav', { class: 'ad-nav', 'aria-label': '관리 메뉴' });
+  const out = h('button', { class: 'ad-btn ad-btn--ghost', type: 'button' }, '로그아웃');
+  act(out, async () => { await req('POST', 'logout', {}); showLogin('로그아웃했어요'); });
+  const open = async (id: string) => {
+    const t = TABS.find((x) => x[0] === id) ?? TABS[0];
+    for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', String(b.dataset.id === t[0]));
+    history.replaceState(null, '', `#${t[0]}`);
+    box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-empty' }, '불러오는 중…'));
+    const body = h('div', {});
+    try { await t[2](body); box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), body); }
+    catch (e) { if (!(e instanceof HttpErr && e.status === 401)) box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-err' }, (e as Error).message)); }
+  };
+  for (const [id, label] of TABS) nav.append(h('button', { type: 'button', 'data-id': id, onclick: () => open(id) }, label));
+  root.replaceChildren(h('header', { class: 'ad-top' },
+    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '리워드 관리자'),
+    h('span', { class: 'ad-top__me' }, me), out), h('div', { class: 'ad-body' }, nav, box), toastEl);
+  open(location.hash.slice(1));
+}
+
+// ───────── 대시보드 ─────────
+const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', etc: '기타' };
+async function dash(box: HTMLElement) {
+  const d = await req('GET', 'dashboard');
+  const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
+  const live = Object.fromEntries((d.liveToday as J[]).map((r) => [r.winner_kind, Number(r.n)]));
+  box.append(
+    h('p', { class: 'ad-sub' }, `${d.day} (한국 시간) 기준`),
+    h('div', { class: 'ad-stats' },
+      stat(won(d.earned) + 'P', '오늘 적립'), stat(won(d.activeUsers), '오늘 적립한 회원'), stat(won(d.wallets), '전체 지갑'),
+      stat(won(d.balanceSum) + 'P', '남은 포인트 합계'), stat(won(d.exchangesToday), '오늘 할인권 교환'), stat(won(d.linked), '까까바 연결 회원'),
+      stat(`${live.USER ?? 0} / ${live.AI ?? 0}`, '오늘 경매 낙찰 (회원 / AI)')),
+    h('h3', { class: 'ad-h3' }, '분야별 오늘 적립'),
+    table(['분야', '포인트', '회원 수'], Object.entries(d.byCategory as Record<string, J>).map(([k, v]) => [CAT[k] ?? k, won(v.points) + 'P', won(v.users)]), '오늘 적립이 아직 없어요'));
+}
+
+// ───────── 회원·포인트 ─────────
+async function points(box: HTMLElement) {
+  const q = inp({ placeholder: '회원 ID 또는 까까바 회원번호 앞 4자 이상' });
+  const find = h('button', { class: 'ad-btn', type: 'button' }, '찾기');
+  const list = h('div', {});
+  const uid = inp({ placeholder: '회원 ID (UUID)' });
+  const amt = inp({ type: 'number', step: 1, placeholder: '예: 1000 또는 -500' });
+  const why = inp({ maxlength: 100, placeholder: '예: 오류 보상, 부정 적립 회수' });
+  const give = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '지급·회수');
+  const search = async () => {
+    const r = await req('GET', `users?q=${encodeURIComponent(q.value.trim())}`);
+    list.replaceChildren(table(['회원 ID', '까까바 연결', '잔액', '오늘 적립', ''], (r.users as J[]).map((u) => {
+      const pick = h('button', { class: 'ad-btn ad-btn--small', type: 'button', onclick: () => { uid.value = u.user_id; amt.focus(); } }, '선택');
+      return [h('code', {}, u.user_id), u.linked_member_id ?? '-', won(u.balance) + 'P', won(u.today) + 'P', pick];
+    }), '찾은 회원이 없어요. 앞 4자 이상, 영문 소문자·숫자로 적어 주세요.'));
+  };
+  act(find, search); q.addEventListener('keydown', (e) => { if (e.key === 'Enter') find.click(); });
+  act(give, async () => {
+    const n = Number(amt.value);
+    if (!Number.isInteger(n) || n === 0) throw new Error('0이 아닌 정수를 적어 주세요');
+    if (!confirm(`${uid.value}\n${n > 0 ? '지급' : '회수'} ${won(Math.abs(n))}P\n사유: ${why.value}\n\n진행할까요?`)) return;
+    const r = await req('POST', 'points', { userId: uid.value.trim(), amount: n, reason: why.value.trim() });
+    toast(`${won(r.credited)}P 반영, 잔액 ${won(r.balance)}P`); amt.value = ''; if (q.value) await search();
+  });
+  box.append(
+    h('div', { class: 'ad-row' }, q, find), list,
+    h('h3', { class: 'ad-h3' }, '포인트 지급·회수'),
+    h('p', { class: 'ad-sub' }, '하루 상한과 관계없이 바로 반영돼요. 회수는 잔액까지만 돼요. 사유는 꼭 적어 주세요.'),
+    h('div', { class: 'ad-form' }, field('회원 ID', uid), field('포인트', amt, '빼려면 앞에 - 를 붙여요'), field('사유', why), give));
+}
+
+// ───────── 정책 ─────────
+const POLICY_LABEL: Record<string, string> = {
+  'daily.total': '하루 적립 상한 (전체)', attendanceWeekBonus: '출석 7일 보너스', 'timer.reward': '타이머 1회 보상',
+  'video.points': '영상 1편 보상', 'video.adPoints': '광고 영상 1편 보상', 'video.dailyLimit': '영상 하루 보상 횟수',
+  'live.joinPoints': '경매 사전 신청 보상', 'live.winPoints': '경매 낙찰 보상', 'live.aiMin': 'AI 참여자 최소', 'live.aiMax': 'AI 참여자 최대',
+  'live.floorPermille': '경매 최저가 (천분율)', 'quizBank.pointsPerCorrect': '퀴즈 1문제 보상', 'quizBank.dailyRuns': '퀴즈 하루 판 수', 'quizBank.autoHideReports': '신고 몇 명이면 문제 자동 끄기',
+  'fun.fortune': '운세 보상', 'game.winReward': '경매 게임 낙찰 보상', reserveReward: '예약 보상',
+};
+async function policy(box: HTMLElement) {
+  const r = await req('GET', 'policy');
+  const inputs = new Map<string, HTMLInputElement>();
+  const grid = h('div', { class: 'ad-grid' });
+  for (const [k, [lo, hi]] of Object.entries(r.ranges as Record<string, [number, number]>)) {
+    const i = inp({ type: 'number', min: lo, max: hi, step: 1, value: r.values[k] ?? '' });
+    inputs.set(k, i);
+    const label = POLICY_LABEL[k] ?? (k.startsWith('daily.caps.') ? `하루 상한: ${CAT[k.slice(11)] ?? k.slice(11)}` : k);
+    grid.append(field(label, i, `${won(lo)} ~ ${won(hi)}`));
+  }
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '정책 저장');
+  act(save, async () => {
+    const values: Record<string, number> = {};
+    for (const [k, i] of inputs) if (i.value !== '' && Number(i.value) !== Number(r.values[k])) values[k] = Number(i.value);
+    if (!Object.keys(values).length) { toast('바뀐 값이 없어요'); return; }
+    const x = await req('POST', 'policy', { values });
+    Object.assign(r.values, values); toast(`저장했어요 (${Object.keys(values).length}개, 버전 ${x.version})`);
+  });
+  box.append(h('p', { class: 'ad-sub' }, '저장하면 바로 모든 회원에게 적용돼요. 이미 적립된 포인트는 바뀌지 않아요.'), grid, h('div', { class: 'ad-actions' }, save));
+}
+
+// ───────── 매장·상품 ─────────
+const STATUS: Record<string, string> = { APPROVED: '노출', HIDDEN: '숨김', PENDING: '대기' };
+async function stores(box: HTMLElement) {
+  const r = await req('GET', 'stores');
+  const name = inp({ maxlength: 40, placeholder: '예: 동네 빵집' }), type = inp({ maxlength: 20, placeholder: '예: 베이커리' }), intro = inp({ maxlength: 200, placeholder: '한 줄 소개 (선택)' });
+  const add = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '매장 만들기');
+  act(add, async () => { await req('POST', 'stores', { name: name.value, type: type.value, intro: intro.value || null }); toast('매장을 만들었어요'); await reload(box, stores); });
+  box.append(h('div', { class: 'ad-form' }, field('매장 이름', name), field('업종', type), field('소개', intro), add));
+  for (const s of r.stores as J[]) {
+    const sel = h('select', { class: 'ad-input' }, ...Object.entries(STATUS).map(([v, t]) => h('option', { value: v, selected: v === s.status }, t)));
+    sel.addEventListener('change', async () => { try { await req('POST', `stores/${s.id}/status`, { status: sel.value }); toast(`${s.name}: ${STATUS[sel.value]}`); } catch (e) { toast((e as Error).message, true); sel.value = s.status; } });
+    const items = h('div', { class: 'ad-items' }, ...(s.items as J[]).map((it) => {
+      const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
+      act(del, async () => { if (!confirm(`${it.name} 상품을 지울까요?`)) return; await req('POST', `stores/${s.id}/items/${it.id}/delete`, {}); await reload(box, stores); });
+      return h('div', { class: 'ad-item' }, it.img ? h('img', { src: `../${it.img}`, alt: '' }) : h('div', { class: 'ad-item__ph' }, '사진 없음'),
+        h('b', {}, it.name), h('span', {}, `${won(it.price)}원`), del);
+    }));
+    const iname = inp({ maxlength: 40, placeholder: '상품 이름' }), iprice = inp({ type: 'number', min: 100, step: 100, placeholder: '가격(원)' });
+    const ifile = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'ad-input' });
+    const iadd = h('button', { class: 'ad-btn', type: 'button' }, '상품 추가');
+    act(iadd, async () => {
+      const f = ifile.files?.[0];
+      await req('POST', `stores/${s.id}/items`, { name: iname.value, price: Number(iprice.value), image: f ? await shrink(f) : null });
+      toast('상품을 추가했어요'); await reload(box, stores);
+    });
+    // 홍보 정보 (매장 상세·룰렛·광고 팝업에 보임)
+    const info: Record<string, HTMLInputElement> = {};
+    const INFO: [string, string, number, string][] = [['slogan', '한 줄 소개', 60, '예: 새벽 5시에 굽는 빵'], ['intro', '자세한 소개', 200, ''], ['address', '주소', 120, '예: 서울 마포구 …'],
+      ['hours', '영업시간', 60, '예: 09:00~21:00 (월 휴무)'], ['contact', '문의', 60, '예: 02-000-0000 또는 까까바 앱 채팅'], ['tags', '태그 (쉼표로)', 120, '예: 포장, 배달, 단체석'], ['promo', '이벤트·혜택', 120, '예: 저녁 7시 이후 30% 할인']];
+    for (const [k, , max, ph] of INFO) info[k] = inp({ maxlength: max, placeholder: ph, value: s[k] ?? '' });
+    const saveInfo = h('button', { class: 'ad-btn', type: 'button' }, '홍보 정보 저장');
+    act(saveInfo, async () => { await req('POST', `stores/${s.id}/info`, Object.fromEntries(Object.entries(info).map(([k, i]) => [k, i.value]))); toast('홍보 정보를 저장했어요'); });
+    const infoBox = h('details', { class: 'ad-details' }, h('summary', {}, '홍보 정보 (매장 상세·룰렛·광고에 보여요)'),
+      h('div', { class: 'ad-grid' }, ...INFO.map(([k, label]) => field(label, info[k]!))), h('div', { class: 'ad-actions' }, saveInfo));
+    box.append(h('article', { class: 'ad-card' },
+      h('div', { class: 'ad-card__head' }, h('div', {}, h('h3', {}, s.name), h('p', { class: 'ad-sub' }, `${s.type}${s.intro ? ' · ' + s.intro : ''}${s.byAdmin ? '' : ' · 예전 회원 등록'}`)), sel),
+      items, infoBox,
+      (s.items as J[]).length < r.maxItems
+        ? h('div', { class: 'ad-row ad-row--wrap' }, iname, iprice, ifile, iadd)
+        : h('p', { class: 'ad-note' }, `상품은 매장당 ${r.maxItems}개까지예요`)));
+  }
+  if (!(r.stores as J[]).length) box.append(h('p', { class: 'ad-empty' }, '등록한 매장이 없어요. 위에서 첫 매장을 만들어 보세요. (기본 매장 20곳은 파일로 들어 있어요)'));
+}
+async function reload(box: HTMLElement, fn: (b: HTMLElement) => Promise<void>) { const n = h('div', {}); await fn(n); box.replaceChildren(...n.childNodes); }
+
+// ───────── 광고 ─────────
+const SLOT: Record<string, string> = { top: '위 배너', bottom: '아래 배너', popup: '공지 팝업' };
+async function ads(box: HTMLElement) {
+  const r = await req('GET', 'ads');
+  const f = {
+    id: inp({ type: 'hidden' }), slot: h('select', { class: 'ad-input' }, ...Object.entries(SLOT).map(([v, t]) => h('option', { value: v }, t))),
+    label: inp({ maxlength: 12, placeholder: '예: 광고, 이벤트' }), title: inp({ maxlength: 60 }), body: inp({ maxlength: 160 }),
+    href: inp({ placeholder: '#/live 또는 https://...' }), cta: inp({ maxlength: 16, placeholder: '예: 보러 가기' }),
+    tone: h('select', { class: 'ad-input' }, ...[['purple', '보라'], ['mint', '민트'], ['ink', '진한 남색']].map(([v, t]) => h('option', { value: v }, t))),
+    startsAt: inp({ type: 'datetime-local' }), endsAt: inp({ type: 'datetime-local' }), sort: inp({ type: 'number', value: 0 }),
+    active: h('input', { type: 'checkbox', checked: true }),
+  };
+  const toLocal = (utc: string | null) => { if (!utc) return ''; const d = new Date(utc.replace(' ', 'T') + 'Z'); return new Date(+d + 9 * 3600e3).toISOString().slice(0, 16); };
+  const fill = (a: J | null) => {
+    f.id.value = a?.id ?? ''; f.slot.value = a?.slot ?? 'top'; f.label.value = a?.label ?? ''; f.title.value = a?.title ?? ''; f.body.value = a?.body ?? '';
+    f.href.value = a?.href ?? ''; f.cta.value = a?.cta ?? ''; f.tone.value = a?.tone ?? 'purple'; f.startsAt.value = toLocal(a?.starts_at ?? null);
+    f.endsAt.value = toLocal(a?.ends_at ?? null); f.sort.value = String(a?.sort_order ?? 0); f.active.checked = a ? Number(a.active) === 1 : true;
+    save.textContent = a ? '광고 고치기' : '광고 추가';
+  };
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '광고 추가');
+  const reset = h('button', { class: 'ad-btn ad-btn--ghost', type: 'button', onclick: () => fill(null) }, '새로 쓰기');
+  act(save, async () => {
+    await req('POST', 'ads', { id: f.id.value || undefined, slot: f.slot.value, label: f.label.value, title: f.title.value, body: f.body.value, href: f.href.value, cta: f.cta.value, tone: f.tone.value,
+      startsAt: f.startsAt.value || null, endsAt: f.endsAt.value || null, sort: Number(f.sort.value) || 0, active: f.active.checked });
+    toast('저장했어요'); await reload(box, ads);
+  });
+  box.append(
+    h('p', { class: 'ad-sub' }, '여기에 광고를 하나라도 넣으면 기본 광고(파일) 대신 이 목록이 나가요. 기간은 한국 시간이에요.'),
+    table(['자리', '제목', '링크', '기간', '노출', ''], (r.ads as J[]).map((a) => {
+      const edit = h('button', { class: 'ad-btn ad-btn--small', type: 'button', onclick: () => { fill(a); f.title.focus(); } }, '고치기');
+      const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
+      act(del, async () => { if (!confirm(`"${a.title}" 광고를 지울까요?`)) return; await req('POST', `ads/${a.id}/delete`, {}); await reload(box, ads); });
+      return [SLOT[a.slot] ?? a.slot, a.title, a.href ?? '', `${kst(a.starts_at) || '처음부터'} ~ ${kst(a.ends_at) || '계속'}`, Number(a.active) ? '켜짐' : '꺼짐', h('span', { class: 'ad-row' }, edit, del)];
+    }), '등록한 광고가 없어요. 지금은 기본 광고가 나가고 있어요.'),
+    h('h3', { class: 'ad-h3' }, '광고 쓰기'),
+    h('div', { class: 'ad-grid' }, field('자리', f.slot), field('작은 표시', f.label), field('제목', f.title), field('내용', f.body), field('링크', f.href, '#/로 시작하는 앱 안 주소나 https:// 주소만'),
+      field('버튼 글', f.cta), field('색', f.tone), field('시작', f.startsAt), field('끝', f.endsAt), field('순서', f.sort),
+      h('label', { class: 'ad-check' }, f.active, ' 노출')),
+    h('div', { class: 'ad-actions' }, reset, save), f.id);
+}
+
+// ───────── 매장 광고 포인트 (1P = 1원, 입금 확인형) ─────────
+async function adpoints(box: HTMLElement) {
+  const r = await req('GET', 'adpoints');
+  const info = r.info as J, won = (n: number) => `${Number(n).toLocaleString('ko-KR')}`;
+  const storeSel = () => h('select', { class: 'ad-input' }, ...(r.stores as J[]).map((s) => h('option', { value: s.id }, `${s.name} (${won(s.balance)}P)`)));
+  const o = { store: storeSel(), amount: inp({ type: 'number', min: info.minOrder, max: info.maxOrder, step: 1000, value: 100000 }), depositor: inp({ maxlength: 40 }), memo: inp({ maxlength: 200 }) };
+  const sp = { store: storeSel(), days: inp({ type: 'number', min: 1, max: info.maxDays, value: 7 }) };
+  const order = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '주문 등록 (입금 대기)');
+  act(order, async () => { await req('POST', 'adpoints/orders', { storeId: o.store.value, amount: Number(o.amount.value), depositor: o.depositor.value, memo: o.memo.value }); toast('주문을 등록했어요. 입금을 확인하면 "입금 확인"을 눌러 주세요'); await reload(box, adpoints); });
+  const spend = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '홍보 기간 늘리기');
+  act(spend, async () => { const d = Number(sp.days.value); if (!confirm(`${d}일 홍보에 ${won(d * info.dailyPrice)}P를 쓸까요?`)) return; await req('POST', 'adpoints/spend', { storeId: sp.store.value, days: d }); toast('홍보 기간을 늘렸어요'); await reload(box, adpoints); });
+  const ST: J = { REQUESTED: '입금 대기', PAID: '입금 확인', CANCELLED: '취소' };
+  box.append(
+    h('p', { class: 'ad-sub' }, `광고 포인트는 회원 포인트와 따로 쌓이고 현금으로 바꿀 수 없어요. 1P = ${info.pointWon}원, 홍보 하루 ${won(info.dailyPrice)}P. 온라인 결제는 없고, 통장에 입금된 것을 확인한 뒤에만 "입금 확인"을 눌러 주세요.`),
+    h('p', { class: info.bank ? 'ad-note' : 'ad-err' }, info.bank ? `입금 계좌 안내: ${info.bank}` : '입금 계좌가 아직 없어요. config.php에 KG_AD_BANK를 적으면 매장 광고 안내 화면에 나와요.'),
+    h('h3', { class: 'ad-h3' }, '매장별 광고 포인트'),
+    table(['매장', '광고 포인트', '홍보 끝'], (r.stores as J[]).map((s) => [s.name, `${won(s.balance)}P`, s.promo_until ? kst(s.promo_until) : '-']), '등록한 매장이 없어요. 매장·상품에서 먼저 매장을 만들어 주세요.'),
+    h('h3', { class: 'ad-h3' }, '주문 등록'),
+    h('div', { class: 'ad-grid' }, field('매장', o.store), field('입금 금액(원)', o.amount, `${won(info.minOrder)}~${won(info.maxOrder)}원, 1,000원 단위`), field('입금자 이름', o.depositor), field('메모', o.memo)),
+    h('div', { class: 'ad-actions' }, order),
+    h('h3', { class: 'ad-h3' }, '주문 목록'),
+    table(['번호', '매장', '금액', '입금자', '상태', '등록', ''], (r.orders as J[]).map((x) => {
+      const ok = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '입금 확인');
+      act(ok, async () => { if (!confirm(`${x.depositor} 님 ${won(x.amount_won)}원 입금을 통장에서 확인했나요? 확인하면 ${won(x.points)}P가 적립돼요.`)) return; await req('POST', `adpoints/orders/${x.id}/confirm`, {}); toast('적립했어요'); await reload(box, adpoints); });
+      const no = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '취소');
+      act(no, async () => { if (!confirm('이 주문을 취소할까요?')) return; await req('POST', `adpoints/orders/${x.id}/cancel`, {}); await reload(box, adpoints); });
+      return [x.id, x.store_name ?? x.store_id, `${won(x.amount_won)}원`, x.depositor, ST[x.status] ?? x.status, kst(x.created_at), x.status === 'REQUESTED' ? h('span', { class: 'ad-row' }, ok, no) : ''];
+    }), '주문이 없어요'),
+    h('h3', { class: 'ad-h3' }, '광고 포인트로 홍보하기'),
+    h('p', { class: 'ad-sub' }, '홍보 중인 매장은 게임 화면 매장 광고에 먼저 나와요.'),
+    h('div', { class: 'ad-grid' }, field('매장', sp.store), field('홍보 일수', sp.days, `하루 ${won(info.dailyPrice)}P, 최대 ${info.maxDays}일`)),
+    h('div', { class: 'ad-actions' }, spend));
+}
+
+// ───────── 퀴즈 ─────────
+const REPORT_REASON: Record<string, string> = { wrong_answer: '정답이 틀림', two_answers: '정답이 둘 이상', typo: '글자 오류', photo: '사진 문제', other: '기타' };
+async function quiz(box: HTMLElement, cat = '', q = '') {
+  const r = await req('GET', `quiz?category=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}`);
+  const cats = r.categories as Record<string, string>;
+  const catSel = (v: string, all: boolean) => h('select', { class: 'ad-input' }, ...(all ? [h('option', { value: '' }, '전체 분야')] : []), ...Object.entries(cats).map(([k, t]) => h('option', { value: k, selected: k === v }, t)));
+  const fCat = catSel(cat, true), fQ = inp({ value: q, placeholder: '문제 글 검색' });
+  const go = h('button', { class: 'ad-btn', type: 'button' }, '찾기');
+  act(go, async () => { const n = h('div', {}); await quiz(n, fCat.value, fQ.value.trim()); box.replaceChildren(...n.childNodes); });
+  fQ.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
+  const nCat = catSel(cat || Object.keys(cats)[0], false), nQ = inp({ maxlength: 200 }), nA = inp({ maxlength: 80 }), nW = [inp({ maxlength: 80 }), inp({ maxlength: 80 }), inp({ maxlength: 80 })];
+  const add = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '문제 추가');
+  act(add, async () => { const x = await req('POST', 'quiz', { category: nCat.value, question: nQ.value, answer: nA.value, wrong1: nW[0].value, wrong2: nW[1].value, wrong3: nW[2].value }); toast(`${x.id}번 문제를 추가했어요`); nQ.value = nA.value = ''; for (const w of nW) w.value = ''; go.click(); });
+  const csv = h('textarea', { class: 'ad-input ad-textarea', rows: 5, placeholder: 'capital,프랑스의 수도는?,파리,리옹,마르세유,니스' });
+  const imp = h('button', { class: 'ad-btn', type: 'button' }, 'CSV 넣기');
+  act(imp, async () => { const x = await req('POST', 'quiz/import', { csv: csv.value }); toast(`${x.added}문제를 넣었어요`); csv.value = ''; go.click(); });
+  const rep = await req('GET', 'quiz/reports');
+  const repRows = (rep.rows as J[]).map((x) => {
+    const t = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, Number(x.active) ? '끄기' : '켜기');
+    act(t, async () => { await req('POST', `quiz/${x.id}/toggle`, {}); go.click(); });
+    const c = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '문제없음');
+    act(c, async () => { await req('POST', `quiz/${x.id}/reports/clear`, {}); toast('신고를 비웠어요'); go.click(); });
+    const why = String(x.reasons ?? '').split(',').map((k) => REPORT_REASON[k] ?? k).join(', ');
+    return [x.id, cats[x.category] ?? x.category, x.question + (x.media ? ` [${x.media}]` : ''), x.answer, `${x.wrong1} / ${x.wrong2} / ${x.wrong3}`, `${x.reports}명 · ${why}`, Number(x.active) ? '사용' : '꺼짐', h('span', { class: 'ad-row' }, t, c)];
+  });
+  box.append(
+    h('h3', { class: 'ad-h3' }, `신고된 문제 (${repRows.length})`),
+    h('p', { class: 'ad-sub' }, `회원 ${rep.autoHide}명이 신고하면 자동으로 꺼져요. 고친 뒤 켜거나, 문제없으면 "문제없음"으로 신고를 비워요.`),
+    table(['번호', '분야', '문제', '정답', '오답', '신고', '사용', ''], repRows, '최근 90일 신고가 없어요'),
+    h('h3', { class: 'ad-h3' }, '문제 찾기'),
+    h('div', { class: 'ad-row' }, fCat, fQ, go),
+    table(['번호', '분야', '문제', '정답', '오답', '사용', ''], (r.rows as J[]).map((x) => {
+      const t = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, Number(x.active) ? '끄기' : '켜기');
+      act(t, async () => { await req('POST', `quiz/${x.id}/toggle`, {}); go.click(); });
+      return [x.id, cats[x.category] ?? x.category, x.question, x.answer, `${x.wrong1} / ${x.wrong2} / ${x.wrong3}`, Number(x.active) ? '사용' : '꺼짐', t];
+    }), '조건에 맞는 문제가 없어요'),
+    h('p', { class: 'ad-note' }, '최근 100문제까지 보여요. 끈 문제는 새 판에 나오지 않아요.'),
+    h('h3', { class: 'ad-h3' }, '문제 추가'),
+    h('div', { class: 'ad-grid' }, field('분야', nCat), field('문제', nQ), field('정답', nA), field('오답 1', nW[0]), field('오답 2', nW[1]), field('오답 3', nW[2])),
+    h('div', { class: 'ad-actions' }, add),
+    h('h3', { class: 'ad-h3' }, 'CSV로 여러 문제 넣기'),
+    h('p', { class: 'ad-sub' }, `한 줄에 한 문제: 분야ID,문제,정답,오답1,오답2,오답3 (최대 500줄). 쉼표가 들어간 칸은 "따옴표"로 감싸요. 분야ID: ${Object.keys(cats).join(', ')}`),
+    csv, h('div', { class: 'ad-actions' }, imp));
+}
+
+// ───────── 실시간 경매 ─────────
+async function live(box: HTMLElement) {
+  const r = await req('GET', 'live');
+  box.append(h('p', { class: 'ad-sub' }, '최근 48회. 회차 번호는 한국 시간 시작 시각이에요 (예: 202612111430 = 12월 11일 14:30).'),
+    table(['회차', '상품', '사전 신청', '낙찰', '낙찰가', '낙찰 시각'], (r.rounds as J[]).map((x) => [
+      x.id, x.item_id, won(x.entries), x.winner_kind === 'AI' ? 'AI 참여자' : x.winner_kind === 'USER' ? '회원' : '-', x.win_price ? won(x.win_price) + '원' : '-', kst(x.won_at)]),
+    '아직 열린 경매가 없어요'));
+}
+
+// ───────── 할인권·연결 ─────────
+async function coupons(box: HTMLElement) {
+  const r = await req('GET', 'coupons');
+  box.append(
+    table(['교환 시각', '회원', '할인권', '상태', '코드', '까까바 회원'], (r.orders as J[]).map((o) => [kst(o.created_at), h('code', {}, String(o.user_id).slice(0, 8)), won(o.face_value_won) + '원', o.status, o.coupon_code ?? '-', o.member_id ?? '-']), '교환 내역이 없어요'),
+    h('h3', { class: 'ad-h3' }, '최근 까까바 연결'),
+    table(['연결 시각', '회원', '까까바 회원'], (r.links as J[]).map((l) => [kst(l.used_at), h('code', {}, String(l.user_id).slice(0, 8)), l.member_id ?? '-']), '연결한 회원이 없어요'));
+}
+
+// ───────── 변경 기록 ─────────
+const ACTION: Record<string, string> = { login: '로그인', logout: '로그아웃', points: '포인트', policy: '정책', 'store.create': '매장 만들기', 'store.item': '상품 추가', 'store.item.delete': '상품 삭제', 'store.status': '매장 상태', 'ad.save': '광고 저장', 'ad.delete': '광고 삭제', 'quiz.save': '퀴즈 추가', 'quiz.toggle': '퀴즈 켜기·끄기', 'quiz.import': '퀴즈 CSV', 'quiz.reports.clear': '퀴즈 신고 비우기' };
+async function audit(box: HTMLElement) {
+  const r = await req('GET', 'audit');
+  box.append(h('p', { class: 'ad-sub' }, '최근 200건. IP는 그대로 남기지 않고 줄인 값(해시)만 남겨요.'),
+    table(['시각', '항목', '결과', '내용', 'IP'], (r.rows as J[]).map((x) => [kst(x.at), ACTION[x.action] ?? x.action, Number(x.ok) ? '성공' : '실패', h('code', { class: 'ad-detail' }, x.detail ? String(x.detail).slice(0, 160) : ''), h('code', {}, x.ip_hash)])));
+}
+
+showApp();

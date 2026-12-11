@@ -1,0 +1,198 @@
+import { api, type RewardSummary } from '../api/index.ts';
+import { haptic } from '../bridge.ts';
+import { fmtClock, fmtNum, fmtPoint, fmtWon, h, svg, toast, withBusy, set } from '../ui/dom.ts';
+import { refreshPoints, type Page } from '../ui/shell.ts';
+import { everySecond, loading, retryView, showError } from './common.ts';
+import { GAMES } from './play.ts';
+import { stampBoard, stampDates } from '../ui/stamp.ts';
+import { modalOpen, openModal } from '../ui/modal.ts';
+import { maybeShowNotices } from '../ui/ads.ts';
+import { kstDay } from '../config.ts';
+import { introPending, openIntro } from '../ui/intro.ts';
+
+export function homePage(): Page {
+  const el = h('div', {});
+  let stopTick = () => {};
+  let s: RewardSummary | null = null;
+
+  const coin = () => h('span', { class: 'coin', 'aria-hidden': 'true' }, 'P');
+  const reward = (p: number, prefix = '') => h('div', { class: 'row__reward num' }, coin(), `${prefix}${fmtNum(p)}`);
+
+  async function act(btn: HTMLButtonElement, fn: () => Promise<RewardSummary>, ok: string) {
+    await withBusy(btn, async () => {
+      try { s = await fn(); haptic('success'); toast(ok); render(); void refreshPoints(s.points); }
+      catch (e) { showError(e); }
+    });
+  }
+
+  function wallet(sum: RewardSummary) {
+    const mark = svg('svg', { class: 'wallet__mark', viewBox: '0 0 100 100', 'aria-hidden': 'true' },
+      svg('path', { d: 'M10 14 H52 a12 12 0 0 1 12 12 V72', fill: 'none', stroke: '#30D1B4', 'stroke-width': 16, 'stroke-linecap': 'round' }),
+      svg('path', { d: 'M36 34 H78 a12 12 0 0 1 12 12 V90', fill: 'none', stroke: '#A58BF2', 'stroke-width': 16, 'stroke-linecap': 'round' }));
+    return h('section', { class: 'wallet', 'aria-label': '내 포인트' }, mark,
+      h('p', { class: 'wallet__label' }, '내 포인트'),
+      h('p', { class: 'wallet__amount num' }, fmtPoint(sum.points)),
+      h('p', { class: 'wallet__sub num' }, `10,000P = 까까바 1,000원 할인권 · 게임 아이템 할인권 ${sum.coupons}장`),
+      todayBar(sum),
+      h('div', { class: 'wallet__actions' },
+        h('a', { class: 'btn', href: '#/exchange', role: 'button', style: undefined }, '할인권으로 교환'),
+        h('a', { class: 'btn btn--line', href: '#/history', role: 'button' }, '적립 내역')));
+  }
+
+  /** 오늘 적립 막대: 0 ~ 10,000P (매일 0시에 새로 시작, 모은 포인트는 그대로) */
+  function todayBar(sum: RewardSummary) {
+    const t = sum.today, k = Math.min(1, t.earned / t.cap);
+    const fill = h('i', {}); fill.style.width = `${k * 100}%`;
+    return h('div', { class: 'today' },
+      h('div', { class: 'today__row num' }, h('span', {}, '오늘 모은 포인트'), h('b', {}, `${fmtNum(t.earned)} / ${fmtNum(t.cap)}P`)),
+      h('div', { class: 'today__bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': t.cap, 'aria-valuenow': t.earned, 'aria-label': '오늘 적립 한도' }, fill),
+      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : '하루 최대 10,000P까지 모을 수 있어요'));
+  }
+
+  /** 실시간 경매 안내: 진행 중이면 지금 가격, 아니면 다음 회차까지 남은 시간 */
+  function auctionRow() {
+    const wrap = h('div', { class: 'feature' });
+    const clock = h('b', { class: 'num' });
+    void api.live().then((d) => {
+      const r = d.current.status === 'live' ? d.current : d.next;
+      const live = r === d.current;
+      const start = Date.parse(r.startsAt), skew = Date.parse(d.now) - Date.now();
+      tickers.push(() => { const s = Math.max(0, Math.ceil((start - Date.now() - skew) / 1000)); clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; });
+      const art = h('div', { class: 'aart aart--sm', role: 'img', 'aria-label': `${r.item.name} 예시 그림` }, h('i', { 'aria-hidden': 'true' }, r.item.emoji ?? '🎁'), h('span', { class: 'aart__tag' }, '예시'));
+      art.style.setProperty('--hue', String([...r.item.id].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 360, 7)));
+      wrap.replaceChildren(
+        h('div', {},
+          h('p', { class: 'feature__kicker' }, live ? '실시간 경매 진행 중' : '다음 실시간 경매'),
+          h('p', { class: 'feature__name' }, r.item.name),
+          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, ` 동시접속 입찰자 ${fmtNum(r.real + r.ai)}명`))),
+        art,
+        h('a', { class: 'btn btn--block row__wide', href: '#/live', role: 'button' }, live ? '경매 보러 가기' : r.registered ? '신청 완료 · 경매 보기' : '미리 신청하기'));
+    }).catch(() => wrap.replaceChildren());
+    wrap.style.gridTemplateColumns = '1fr auto';
+    return wrap;
+  }
+
+  /** 출석: 홈에는 날짜 도장판, 누르면 팝업에서 도장을 쾅 찍는다 (하루 한 번은 홈을 열 때 자동으로 팝업) */
+  function attendanceBoard(sum: RewardSummary, onStamp: () => Promise<number | null>) {
+    const a = sum.attendance;
+    const filled = a.todayClaimed ? a.streak : a.streak % 7;
+    return stampBoard({ filled, todayDone: a.todayClaimed, perDay: a.rewards[0] ?? 0, bonus: a.weekBonus,
+      dates: stampDates(a.todayClaimed ? Math.max(0, a.streak - 1) : a.streak % 7), onStamp });
+  }
+  function openAttendance(sum: RewardSummary) {
+    let got: number | null = null;
+    const amount = h('b', { class: 'att__amt num' }, '');
+    const board = attendanceBoard(sum, async () => {
+      try {
+        const before = s!.points;
+        s = await api.claimAttendance(); haptic('success'); got = s.points - before;
+        return s.attendance.streak;
+      } catch (e) { showError(e); return null; }
+    });
+    const card = h('div', { class: 'att' },
+      h('div', { class: 'att__hero', 'aria-hidden': 'true' }, h('img', { src: './kkakkaba-symbol.svg', alt: '' }), h('span', { class: 'att__coin' }, 'P')),
+      h('h2', { class: 'att__t' }, '7일 연속 출석하고 포인트 받기'),
+      h('p', { class: 'att__sub' }, `매일 ${fmtNum(sum.attendance.rewards[0] ?? 0)}P · 7일째 ${fmtNum(sum.attendance.weekBonus)}P 보너스 · 하루 빠지면 처음부터`),
+      board.el, amount);
+    const m = openModal(card, { label: '출석 도장', onClose: () => { if (got !== null) render(); } });
+    // 도장이 찍히면 금액이 튀어 오른다
+    card.querySelector('.u353-go')?.addEventListener('click', () => {
+      const t = setInterval(() => {
+        if (got === null) return; clearInterval(t);
+        amount.textContent = `+${fmtNum(got)}P`; amount.classList.add('is-on'); void refreshPoints(s!.points);
+        toast(s!.attendance.streak === 7 ? `7일 완성! ${fmtNum(s!.attendance.weekBonus)}P 보너스` : `출석 ${fmtNum(got)}P 받았어요`);
+        setTimeout(m.close, 1900);
+      }, 120);
+      setTimeout(() => clearInterval(t), 8000);
+    });
+  }
+  function attendanceRow(sum: RewardSummary) {
+    const a = sum.attendance;
+    const board = attendanceBoard(sum, async () => { openAttendance(s!); return null; });
+    // 하루 한 번 자동 팝업 (출석 전일 때만)
+    const day = kstDay(Date.now());
+    if (!a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
+    return h('div', { class: 'row row--stamp' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
+  }
+
+  function timerRow(sum: RewardSummary) {
+    const t = sum.timer;
+    const btn = h('button', { class: 'btn', type: 'button' });
+    const meta = h('p', { class: 'row__meta num' }, `오늘 ${t.claimedToday}/${t.dailyLimit}번 받았어요`);
+    const paint = () => {
+      const left = t.nextClaimAt ? Date.parse(t.nextClaimAt) - Date.now() : 0;
+      if (t.state === 'limit') { btn.disabled = true; btn.textContent = '내일 다시'; return; }
+      if (t.state === 'idle') { btn.disabled = false; btn.textContent = '타이머 시작'; return; }
+      if (left > 0) { btn.disabled = true; btn.textContent = fmtClock(left); btn.setAttribute('aria-label', `${Math.ceil(left / 60000)}분 후 받을 수 있어요`); }
+      else { btn.disabled = false; btn.textContent = '받기'; btn.removeAttribute('aria-label'); }
+    };
+    // 선 위에 받은 횟수를 번호로: 1…dailyLimit. 받은 칸은 채우고, 지금 기다리는 칸까지 선이 차오른다
+    const fillLine = h('i', { class: 'tm-line__fill' });
+    const dots = Array.from({ length: t.dailyLimit }, (_, i) => h('span', { class: `tm-dot${i < t.claimedToday ? ' is-done' : i === t.claimedToday && t.state !== 'limit' ? ' is-now' : ''}` }, String(i + 1)));
+    const line = h('div', { class: 'tm-line', role: 'img', 'aria-label': `오늘 ${t.claimedToday}번째까지 받음` }, h('i', { class: 'tm-line__bar' }), fillLine, ...dots);
+    const paintLine = () => {
+      const n = t.dailyLimit, base = Math.min(t.claimedToday, n - 1);
+      let part = 0;
+      if (t.state !== 'idle' && t.state !== 'limit' && t.nextClaimAt) part = Math.max(0, Math.min(1, 1 - (Date.parse(t.nextClaimAt) - Date.now()) / (20 * 60_000)));
+      fillLine.style.width = `${n > 1 ? ((t.claimedToday >= n ? n - 1 : Math.max(0, base - 1 + part)) / (n - 1)) * 100 : 0}%`;
+    };
+    paint(); paintLine();
+    tickers.push(paint, paintLine);
+    btn.addEventListener('click', () => {
+      if (t.state === 'idle') void act(btn, () => api.startTimer(), '20분 뒤에 받을 수 있어요');
+      else void act(btn, () => api.claimTimer(), `${t.reward}포인트를 받았어요`);
+    });
+    return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, '20분마다 찾아오는 타임 혜택'), reward(t.reward), meta), btn, h('div', { class: 'row__wide' }, line));
+  }
+
+  function videoRow(sum: RewardSummary) {
+    const v = sum.video;
+    const fill = h('i', {}); fill.style.width = `${Math.min(100, (v.todayVideos / v.dailyLimit) * 100)}%`;
+    return h('div', { class: 'row' },
+      h('div', {}, h('p', { class: 'row__title' }, '영상 끝까지 보고 받기'), reward(v.points, '편당 '),
+        h('p', { class: 'row__meta num' }, `광고 영상은 ${fmtNum(v.adPoints)}P · 영상마다 한 번 · 오늘 ${v.todayVideos}/${v.dailyLimit}편`)),
+      h('a', { class: 'btn', href: '#/videos', role: 'button' }, '시청하기'),
+      h('div', { class: 'row__wide' },
+        h('div', { class: 'track track--mint', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': v.dailyLimit, 'aria-valuenow': v.todayVideos, 'aria-label': '오늘 적립한 영상 수' }, fill)));
+  }
+
+  function reserveRow(sum: RewardSummary) {
+    const r = sum.reserve;
+    const stage = r.state === 'none' ? 0 : r.state === 'reserved' ? 1 : 2;
+    const btn = h('button', { class: 'btn', type: 'button', disabled: r.state === 'reserved' }, ['예약하기', '내일 받기', '받기'][stage]!);
+    btn.addEventListener('click', () => stage === 0
+      ? act(btn, () => api.reserveTomorrow(), '예약했어요. 내일 다시 오세요')
+      : act(btn, () => api.claimReserve(), '예약 보상을 받았어요'));
+    const steps = ['예약하기', '기다리기', '받기'].map((label, i) =>
+      h('li', { class: `step${i < stage ? ' step--done' : i === stage ? ' step--on' : ''}` }, label));
+    const ol = h('ol', { class: 'steps', 'aria-label': '예약 단계' }, ...steps);
+    ol.style.listStyle = 'none'; ol.style.padding = '0';
+    return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, '오늘 예약하고 내일 받기'), reward(r.reward)), btn, h('div', { class: 'row__wide' }, ol));
+  }
+
+  const tickers: (() => void)[] = [];
+  function render() {
+    if (!s) return;
+    tickers.length = 0;
+    set(el, 
+      wallet(s),
+      api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
+      h('section', { class: 'sheet', 'aria-labelledby': 'games' },
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기'), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
+        h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
+          h('span', { class: 'game__badge num' }, g.badge), h('p', { class: 'game__name' }, g.name))))),
+      h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션')),
+        attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
+      h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 10,000P이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
+        h('a', { href: '#/history' }, '이용 조건 보기')));
+  }
+
+  async function load() {
+    set(el, loading(4));
+    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())); } catch { set(el, retryView(load)); }
+  }
+  void load();
+  stopTick = everySecond(() => tickers.forEach((f) => f()));
+  return { el, dispose: () => stopTick() };
+}

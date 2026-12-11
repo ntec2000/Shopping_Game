@@ -1,0 +1,213 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb;
+
+use Kkb\Auth\Auth;
+use Kkb\Coupons\CouponClient;
+use Kkb\Http\ApiError;
+use Kkb\Http\Request;
+use Kkb\Services\Admin;
+use Kkb\Services\AdPoints;
+use Kkb\Services\Ads;
+use Kkb\Services\Badges;
+use Kkb\Services\Game;
+use Kkb\Services\Fun;
+use Kkb\Services\Link;
+use Kkb\Services\Live;
+use Kkb\Services\MiniGames;
+use Kkb\Services\QuizBank;
+use Kkb\Services\Stores;
+use Kkb\Services\Rewards;
+use Kkb\Services\Videos;
+
+/**
+ * 라우터 + 공통 처리: 인증 → 속도 제한 → (POST) 멱등키 → 핸들러 → JSON.
+ * 응답은 [status, body] 배열. 출력·헤더는 public/index.php가 한다.
+ */
+final class App
+{
+    private Rewards $rewards;
+    private Game $game;
+    private Videos $videos;
+    private MiniGames $mini;
+    public Stores $stores;
+    public Link $link;
+    public Ads $ads;
+    public Live $live;
+    public Fun $fun;
+    public QuizBank $quizBank;
+    public Badges $badges;
+    public Admin $admin;
+    public AdPoints $adPoints;
+
+    public function __construct(
+        private readonly Db $db,
+        private readonly Auth $auth,
+        CouponClient $coupons,
+        bool $mockCoupons,
+        private readonly Config $cfg,
+        ?callable $rate = null,
+    ) {
+        $ledger = new Ledger($db, $cfg);
+        $this->rewards = new Rewards($db, $cfg, $ledger, $coupons, $mockCoupons);
+        $this->game = new Game($db, $cfg, $ledger, $coupons, $rate);
+        $this->videos = new Videos($db, $cfg, $ledger);
+        $root = dirname(__DIR__);
+        $data = is_dir("$root/data") ? "$root/data" : dirname($root, 2) . '/data'; // 서버: /kg-api/data, 저장소: /data
+        $this->mini = new MiniGames($db, $cfg, $ledger, (string) (getenv('KG_CATALOG') ?: "$data/catalog.json"));
+        $this->game->auctionMetaPath = "$data/auctions.json";
+        $this->stores = new Stores($db, $cfg);
+        $this->link = new Link($db, $ledger);
+        $this->ads = new Ads($db, "$data/ads.json");
+        $this->live = new Live($db, $cfg, $ledger);
+        $this->live->metaPath = "$data/auctions.json";
+        $this->fun = new Fun($db, $cfg, $ledger);
+        $this->fun->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
+        $this->quizBank = new QuizBank($db, $cfg, $ledger);
+        $this->badges = new Badges($db);
+        $this->quizBank->metaPath = "$data/quiz-sample.json";
+        $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz-sample.json");
+        $this->adPoints = new AdPoints($db, $cfg);
+        $this->admin->adPoints = $this->adPoints;
+    }
+
+    public function game(): Game { return $this->game; }
+
+    /** @return array{0:int,1:mixed,2?:array<string,string>} */
+    public function handle(Request $req): array
+    {
+        try {
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
+            if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list()]; // 공개 광고·공지
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
+            $uid = $this->auth->userId($req);
+            $route = $this->route($req);
+            if ($route === null) throw ApiError::notFound('없는 경로예요');
+            [$name, $fn] = $route;
+            if ($req->method === 'POST') {
+                $this->rateLimit($uid);
+                return $this->idempotent($uid, $req, $name, fn (string $key) => $fn($uid, $key));
+            }
+            return [200, $fn($uid, '')];
+        } catch (ApiError $e) {
+            $headers = $e->retryAfterMs ? ['Retry-After' => (string) max(1, (int) ceil($e->retryAfterMs / 1000))] : [];
+            return [$e->status, ['code' => $e->codeName, 'message' => $e->getMessage()] + ($e->retryAfterMs ? ['retryAfterMs' => $e->retryAfterMs] : []), $headers];
+        } catch (\Throwable $e) {
+            error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
+            return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
+        }
+    }
+
+    /** @return array{0:string,1:callable}|null */
+    private function route(Request $req): ?array
+    {
+        $m = $req->method;
+        $p = rtrim($req->path, '/') ?: '/';
+        $id = '([A-Za-z0-9-]{1,64})';
+        $body = fn () => $req->json();
+        $routes = [
+            ['GET', '#^/v1/rewards/summary$#', fn ($u) => $this->rewards->summary($u)],
+            ['GET', '#^/v1/rewards/ledger$#', fn ($u) => $this->rewards->ledgerList($u)],
+            ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
+            ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
+            ['POST', '#^/v1/rewards/timer/start$#', fn ($u) => $this->rewards->startTimer($u)],
+            ['POST', '#^/v1/rewards/timer/claim$#', fn ($u) => $this->rewards->claimTimer($u)],
+            ['POST', '#^/v1/rewards/reserve$#', fn ($u) => $this->rewards->reserveTomorrow($u)],
+            ['POST', '#^/v1/rewards/reserve/claim$#', fn ($u) => $this->rewards->claimReserve($u)],
+            ['GET', '#^/v1/rewards/coupons$#', fn ($u) => $this->rewards->coupons($u)],
+            ['POST', '#^/v1/link/code$#', fn ($u) => $this->link->code($u)],
+            ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
+            ['GET', '#^/v1/fun$#', fn ($u) => $this->fun->status($u)],
+            ['POST', '#^/v1/fun/(roulette|gift|fortune)$#', fn ($u, $k, $a) => $this->fun->play($u, $a)],
+            ['POST', '#^/v1/fun/jackpot$#', fn ($u) => $this->fun->jackpot($u)],
+            ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
+            ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
+            ['POST', '#^/v1/quiz/bank/start$#', fn ($u) => $this->quizBank->start($u, $body()['category'] ?? null)],
+            ['POST', "#^/v1/quiz/bank/$id/answer$#", fn ($u, $k, $a) => $this->quizBank->answer($u, $a, $body())],
+            ['POST', "#^/v1/quiz/bank/$id/report$#", fn ($u, $k, $a) => $this->quizBank->report($u, $a, $body())],
+            ['GET', '#^/v1/live$#', fn ($u) => $this->live->overview($u)],
+            ['POST', '#^/v1/live/(\d{12})/register$#', fn ($u, $k, $a) => $this->live->register($u, $a)],
+            ['POST', '#^/v1/live/(\d{12})/buy$#', fn ($u, $k, $a) => $this->live->buy($u, $a)],
+            ['GET', '#^/v1/auctions$#', fn () => $this->game->auctions()],
+            ['GET', "#^/v1/auctions/$id$#", fn ($u, $k, $a) => $this->game->auction($a)],
+            ['GET', '#^/v1/game/config$#', fn () => $this->game->config()],
+            ['GET', '#^/v1/rounds/active$#', fn ($u) => $this->game->active($u)],
+            ['POST', '#^/v1/rounds$#', fn ($u) => $this->game->create($u, $body()['auctionId'] ?? null, $body()['bidPrice'] ?? null)],
+            ['GET', "#^/v1/rounds/$id$#", fn ($u, $k, $a) => $this->game->get($u, $a)],
+            ['POST', "#^/v1/rounds/$id/discount$#", fn ($u, $k, $a) => $this->game->discount($u, $a, $k)],
+            ['POST', "#^/v1/rounds/$id/boost$#", fn ($u, $k, $a) => $this->game->boost($u, $a, $body()['item'] ?? null, $k)],
+            ['GET', '#^/v1/videos/feed$#', fn ($u) => $this->videos->feed($u)],
+            ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
+            ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],
+            ['GET', '#^/v1/stores$#', fn () => $this->mini->stores()],
+            ['GET', '#^/v1/minigames/status$#', fn ($u) => $this->mini->status($u)],
+            ['POST', '#^/v1/minigames/memory$#', fn ($u) => $this->mini->memoryStart($u, $body()['storeId'] ?? null, $body()['pairs'] ?? null)],
+            ['POST', "#^/v1/minigames/memory/$id/flip$#", fn ($u, $k, $a) => $this->mini->memoryFlip($u, $a, $body()['index'] ?? null)],
+            ['POST', '#^/v1/minigames/quiz$#', fn ($u) => $this->mini->quizStart($u, is_string($body()['kind'] ?? null) ? $body()['kind'] : 'quiz')],
+            ['POST', "#^/v1/minigames/quiz/$id/answer$#", fn ($u, $k, $a) => $this->mini->quizAnswer($u, $a, $body()['q'] ?? null, $body()['choice'] ?? null)],
+            ['POST', '#^/v1/minigames/shoot$#', fn ($u) => $this->mini->shootStart($u, $body()['storeId'] ?? null, $body()['mode'] ?? 'rain')],
+            ['POST', "#^/v1/minigames/shoot/$id/finish$#", fn ($u, $k, $a) => $this->mini->shootFinish($u, $a, $body()['hits'] ?? null)],
+            ['POST', "#^/v1/videos/sessions/$id/end$#", fn ($u, $k, $a) => $this->videos->end($u, $a, $body()['positionMs'] ?? 0)],
+        ];
+        foreach ($routes as [$method, $re, $fn]) {
+            if ($method === $m && preg_match($re, $p, $mm) === 1) {
+                $arg = $mm[1] ?? null; $arg2 = $mm[2] ?? null;
+                return [$method . ' ' . $re, fn (string $u, string $k) => $fn($u, $k, $arg, $arg2)];
+            }
+        }
+        return null;
+    }
+
+    /** 같은 키·같은 요청 → 저장된 응답. 같은 키·다른 요청 → 409. 동시 같은 키는 PK 충돌로 한쪽만 기록. */
+    private function idempotent(string $uid, Request $req, string $route, callable $fn): array
+    {
+        $key = $req->header('idempotency-key') ?? '';
+        if (preg_match('/^[A-Za-z0-9-]{8,64}$/', $key) !== 1) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+        $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
+        $saved = fn () => $this->db->one('SELECT request_hash, status_code, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
+        $replay = function (array $row) use ($hash): array {
+            if (!hash_equals($row['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+            return [(int) $row['status_code'], json_decode($row['response_json'], true)];
+        };
+        if ($row = $saved()) return $replay($row);
+
+        try {
+            $status = 200;
+            $result = $fn($key);
+        } catch (ApiError $e) {
+            if ($e->status === 429 || $e->status >= 500) throw $e; // 재시도 가능한 오류는 저장하지 않음
+            $status = $e->status;
+            $result = ['code' => $e->codeName, 'message' => $e->getMessage()];
+        }
+        try {
+            $this->db->run('INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, ?, ?)',
+                [$uid, $key, substr($route, 0, 100), $hash, $status, json_encode($result, JSON_UNESCAPED_UNICODE)]);
+        } catch (\PDOException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062 && ($row = $saved())) return $replay($row); // 동시 같은 키: 먼저 저장된 응답
+            throw $e;
+        }
+        return [$status, $result];
+    }
+
+    /** 게스트 계정 발급. IP당 분당 5개로 제한 (IP는 해시로만 저장). */
+    private function guest(Request $req): array
+    {
+        if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) throw ApiError::notFound('없는 경로예요');
+        $ipKey = 'ip:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 33);
+        $this->rateLimit($ipKey, 5);
+        [$uid, $cookie] = $this->auth->issue($req);
+        return [200, ['userId' => $uid], ['Set-Cookie' => $cookie]];
+    }
+
+    private function rateLimit(string $uid, ?int $limit = null): void
+    {
+        $window = gmdate('Y-m-d H:i:00');
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$uid, $window]);
+        $hits = (int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$uid, $window])['hits'];
+        if ($hits > ($limit ?? (int) $this->cfg->get('rateLimitPerMinute'))) throw new ApiError(429, 'RATE_LIMITED', '요청이 너무 많아요. 잠시 후 다시 시도하세요', 60_000);
+    }
+}

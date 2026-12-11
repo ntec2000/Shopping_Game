@@ -1,0 +1,17 @@
+# /www/reward/uploads/ : 회원이 올린 상품 사진(서버가 다시 그린 webp/jpg)만 둔다. 어떤 스크립트도 실행하지 않는다.
+Options -Indexes -ExecCGI
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .pl .py .cgi
+RemoveType .php .phtml .phar
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+<FilesMatch "(?i)^.*$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "(?i)^[\w-]+\.(webp|jpg)$">
+  Require all granted
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Content-Security-Policy "default-src 'none'"
+</IfModule>

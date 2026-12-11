@@ -1,0 +1,28 @@
+import { h } from './dom.ts';
+
+/** 공용 팝업: 뒤 화면 가림, Esc·바깥·아래 X로 닫기. 열려 있는 동안 document에 'kkb-modal' 이벤트(open/close)를 보낸다 (게임 일시정지용) */
+export function openModal(content: HTMLElement, opts: { label: string; onClose?: () => void; closable?: boolean } ): { close: () => void; box: HTMLElement } {
+  const prev = document.activeElement as HTMLElement | null;
+  const box = h('div', { class: 'mdl__box', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.label, tabindex: '-1' }, content);
+  const x = h('button', { class: 'mdl__x', type: 'button', 'aria-label': '닫기' }, '✕');
+  const root = h('div', { class: 'mdl' }, box, opts.closable === false ? null : x);
+  let done = false;
+  const close = () => {
+    if (done) return; done = true;
+    root.classList.add('is-out'); document.removeEventListener('keydown', key); window.removeEventListener('hashchange', close);
+    setTimeout(() => root.remove(), 180);
+    document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'close' }));
+    opts.onClose?.(); prev?.focus?.();
+  };
+  const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && opts.closable !== false) close(); };
+  x.addEventListener('click', close);
+  root.addEventListener('click', (e) => { if (e.target === root && opts.closable !== false) close(); });
+  document.addEventListener('keydown', key);
+  window.addEventListener('hashchange', close); // 다른 화면으로 가면 닫힘
+  document.body.append(root);
+  document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'open' }));
+  requestAnimationFrame(() => box.focus());
+  return { close, box };
+}
+/** 팝업이 하나라도 열려 있나 */
+export const modalOpen = () => !!document.querySelector('.mdl:not(.is-out)');

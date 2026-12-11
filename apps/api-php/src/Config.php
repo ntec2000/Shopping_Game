@@ -1,0 +1,76 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb;
+
+/**
+ * 정책 값. 기본값은 개발용(docs/approvals.md: 운영 미승인)이며 kg_app_config의 'policy' 행이 있으면 덮어쓴다.
+ * 운영 지급 스위치(payoutEnabled)는 기본 false.
+ */
+final class Config
+{
+    public const DEFAULTS = [
+        'version' => 'dev-2026-12-11',
+        // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
+        'daily' => ['total' => 10000, 'caps' => ['attendance' => 300, 'timer' => 1000, 'video' => 4000, 'mini' => 2400, 'quiz' => 1500,
+            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'etc' => 500]],
+        'attendanceWeekBonus' => 10000, // 7일 연속 출석 완성 보너스 (하루 상한 제외)
+        'payoutEnabled' => false,
+        'attendanceRewards' => [300, 300, 300, 300, 300, 300, 300],
+        'timer' => ['intervalSec' => 1200, 'reward' => 100, 'dailyLimit' => 10],
+        // 영상: 끝까지(90%) 본 영상마다 한 번만 적립 (평생 1회), 하루 10편
+        'video' => ['completePermille' => 900, 'points' => 400, 'adPoints' => 600, 'dailyLimit' => 10, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
+        'reserveReward' => 100,
+        'game' => [
+            'cooldownSec' => 15, 'timeCutCooldownSec' => 5, 'extendPermille' => 2,
+            'itemCost' => ['timeCut' => 1, 'extend' => 1, 'auto' => 1, 'cap' => 1, 'shield' => 1],
+            'capPermille' => 50, 'minBidPermille' => 300, 'dailyAuctions' => 6,
+            'winReward' => 1500, 'dailyWinRewardLimit' => 3,
+            'welcomeCoupons' => 3,
+        ],
+        // 실시간 경매: 15분마다(00·15·30·45분) 시작, 5분 전부터 사전 신청, 10분 동안 5초마다 가격이 내려간다. AI 참가자는 실제와 나눠 표시
+        'live' => ['periodMin' => 15, 'preMin' => 5, 'durationSec' => 600, 'tickSec' => 5, 'floorPermille' => 300,
+            'joinPoints' => 100, 'winPoints' => 1500, 'aiMin' => 10, 'aiMax' => 1000, 'aiWinFromPermille' => 330, 'aiWinToPermille' => 920],
+        // 하루 한 번 즐길거리: 룰렛 [포인트, 가중치], 선물 상자 [포인트, 가중치], 운세 확인
+        'fun' => ['roulette' => [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]],
+            'gift' => [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], 'fortune' => 100,
+            'jackpot' => ['dailySpins' => 5, 'three' => 300, 'two' => 30, 'none' => 5]],
+        // 매장 광고 포인트 (회원 포인트와 따로, 현금으로 못 바꿈): 1P = 1원, 홍보 하루 값
+        'adPoints' => ['pointWon' => 1, 'dailyPrice' => 10000, 'minOrder' => 10000, 'maxOrder' => 5000000, 'maxDays' => 90],
+        // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
+        'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10, 'autoHideReports' => 5, 'dailyReports' => 30],
+        'exchange' => [
+            ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 10000, 'faceValueWon' => 1000, 'validDays' => 30],
+            ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 2000, 'faceValueWon' => 0, 'validDays' => 30],
+        ],
+        'mini' => [
+            'dailyRewardLimit' => 3, // 게임 종류별 하루 보상 횟수
+            'memory' => ['pairs' => [6 => 200, 8 => 300, 10 => 400], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
+            'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 300, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
+            // 쉬운 게임 5종 (문제형, 서버 판정): 5문제 중 4개 이상이면 보상, 종류별 하루 1회
+            'easy' => ['kinds' => ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'], 'questions' => 5, 'passScore' => 4, 'reward' => 200, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
+            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 400], [20, 300], [10, 200]], 'comboGapMs' => 700, 'comboPoints' => [2 => 10, 3 => 20, 4 => 40, 5 => 60], 'comboMax' => 300],
+        ],
+        'stores' => ['autoApprove' => true, 'maxPerUser' => 3, 'maxItems' => 12, 'minItemsForGames' => 4, 'maxImageBytes' => 3_000_000],
+        'rateLimitPerMinute' => 120,
+    ];
+
+    /** @param array<string,mixed> $values */
+    private function __construct(public readonly array $values) {}
+
+    public static function load(Db $db): self
+    {
+        $row = $db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'");
+        $override = $row ? json_decode((string) $row['config_value'], true) : [];
+        return new self(array_replace_recursive(self::DEFAULTS, is_array($override) ? $override : []));
+    }
+
+    public static function defaults(): self { return new self(self::DEFAULTS); }
+
+    public function get(string $path): mixed
+    {
+        $v = $this->values;
+        foreach (explode('.', $path) as $k) $v = $v[$k];
+        return $v;
+    }
+}
