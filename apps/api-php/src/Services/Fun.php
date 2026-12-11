@@ -26,8 +26,10 @@ final class Fun
     /** 오늘의 룰렛 매장: 날짜로 섞어 칸 수만큼 (모두가 같은 날 같은 매장을 본다) */
     public function rouletteStores(string $day): array
     {
+        // 매장은 10분마다 무작위로 바뀐다 (같은 10분 안에서는 모두 같은 매장)
         $ids = $this->storeIds ? ($this->storeIds)() : [];
-        usort($ids, fn ($a, $b) => crc32("$day:$a") <=> crc32("$day:$b") ?: strcmp($a, $b));
+        $key = $day . ':' . intdiv($this->db->nowMs(), 600_000);
+        usort($ids, fn ($a, $b) => crc32("$key:$a") <=> crc32("$key:$b") ?: strcmp($a, $b));
         return array_slice($ids, 0, count($this->cfg->get('fun.roulette')));
     }
 

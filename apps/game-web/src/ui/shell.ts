@@ -3,7 +3,7 @@ import { promoBar } from './promo.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
-import { icBack, icGame, icGavel, icHome, icPlay, icUser } from './icons.ts';
+import { icBack, icGame, icGavel, icHome, icMute, icPlay, icSound, icUser } from './icons.ts';
 import { adSlot } from './ads.ts';
 
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean }
@@ -37,7 +37,7 @@ const TABS: [string, string, () => SVGElement, RegExp][] = [
 export const LIVE_PERIOD_MS = 15 * 60_000;
 export function nextAuctionMs(now = Date.now()) { return LIVE_PERIOD_MS - (now % LIVE_PERIOD_MS); }
 const soundBtn = h('button', { class: 'icon-btn sound-btn', type: 'button' });
-function paintSound() { const on = sfxOn(); soundBtn.textContent = on ? '🔊' : '🔇'; soundBtn.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundBtn.setAttribute('aria-pressed', String(on)); }
+function paintSound() { const on = sfxOn(); soundBtn.replaceChildren(on ? icSound() : icMute()); soundBtn.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundBtn.setAttribute('aria-pressed', String(on)); }
 soundBtn.addEventListener('click', () => { setSfx(!sfxOn()); paintSound(); }); paintSound();
 const liveClock = h('span', { class: 'tab-live__clock num' });
 function paintClock() {

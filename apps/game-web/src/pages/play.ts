@@ -63,6 +63,8 @@ export function playHubPage(): Page {
               h('small', {}, e.rewardedToday >= e.dailyLimit ? '오늘 완료' : `+${e.reward}P`));
             return a;
           }))),
+        h('a', { class: 'tv-banner tv-banner--arc', href: '#/arcade' }, h('span', { 'aria-hidden': 'true' }, '🎮'),
+          h('span', {}, h('b', {}, '무료 게임 10종'), h('small', {}, '반응 속도·두더지·퍼즐·틱택토… 포인트 없이 마음껏'))),
         h('section', { class: 'sheet', 'aria-labelledby': 'st' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'st' }, `동네 매장 ${cat.stores.length}곳`), h('a', { class: 'link', href: '#/stores' }, '모두 보기')),
           h('div', { class: 'strip' }, ...cat.stores.map((s) => storeChip(s)))),

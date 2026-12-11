@@ -38,7 +38,7 @@ export function funPage(): Page {
       } catch (e) { showError(e); }
     }).then(() => { if (btn.dataset.done) btn.disabled = true; }));
     return h('section', { class: 'sheet fun', 'aria-labelledby': 'fun-r' },
-      h('div', { class: 'sheet__head' }, h('h2', { id: 'fun-r' }, '오늘의 매장 룰렛'), h('span', { class: 'muted num' }, `최대 ${fmtNum(Math.max(...r.segments))}P`)),
+      h('div', { class: 'sheet__head' }, h('h2', { id: 'fun-r' }, '매장 룰렛'), h('span', { class: 'muted num' }, `매장은 10분마다 바뀌어요 · 최대 ${fmtNum(Math.max(...r.segments))}P`)),
       h('p', { class: 'muted' }, '걸린 매장의 포인트를 받고, 매장 소개를 볼 수 있어요.'),
       wheel.el, msg, btn,
       r.done && r.slot !== null && stores[r.slot] ? h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => showStore(r.slot!, r.prize ?? 0) }, `오늘 걸린 매장: ${stores[r.slot]!.name}`) : null);

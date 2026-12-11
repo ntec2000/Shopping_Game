@@ -19,6 +19,7 @@ import { fortunePage } from './pages/fortune.ts';
 import { fortuneSubPage } from './pages/fortune-more.ts';
 import { adInfoPage } from './pages/adinfo.ts';
 import { badgesPage } from './pages/badges.ts';
+import { arcadeListPage, arcadePlayPage } from './pages/arcade.ts';
 import { triviaListPage, triviaPlayPage } from './pages/trivia.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
@@ -38,6 +39,8 @@ function resolve(hash: string): [string, Page] {
   if (tv) return [route!, triviaPlayPage(tv[1]!)];
   const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
   if (fm) return [route!, fortuneSubPage(fm[1]!)];
+  const am = /^#\/arcade\/([a-z0-9]+)$/.exec(route!);
+  if (am) return [route!, arcadePlayPage(am[1]!)];
   const ez = /^#\/easy\/(hilo|cheapest|whichstore|budget|flash)$/.exec(route!);
   if (ez) return [route!, quizPage(ez[1] as EasyKind)];
   switch (route) {
@@ -54,6 +57,7 @@ function resolve(hash: string): [string, Page] {
     case '#/fortune': return [route, fortunePage()];
     case '#/ad-info': return [route, adInfoPage()];
     case '#/badges': return [route, badgesPage()];
+    case '#/arcade': return [route, arcadeListPage()];
     case '#/trivia': return [route, triviaListPage()];
     case '#/videos': return [route, videosPage()];
     case '#/history': return [route, historyPage()];

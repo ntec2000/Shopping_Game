@@ -1,3 +1,4 @@
+import { play } from '../ui/sfx.ts';
 /** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로 (모두 기기 안에서 계산, 재미로 보는 풀이) */
 import { h } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
@@ -199,8 +200,10 @@ export function fortuneSubPage(kind: string): Page {
       row.replaceChildren(...picks.map((p, i) => {
         const card = h('button', { type: 'button', class: 'tr-card', 'aria-label': `${SPREAD[i]} 카드 뒤집기` },
           h('span', { class: 'tr-back', 'aria-hidden': 'true' }, '✦'),
-          h('span', { class: `tr-front${p.rev ? ' is-rev' : ''}` }, h('small', {}, p.c[0]), h('span', { class: 'tr-ic' }, p.c[3]), h('b', {}, p.c[1])));
-        card.addEventListener('click', () => { card.classList.add('is-open'); card.setAttribute('aria-label', `${SPREAD[i]}: ${p.c[1]}${p.rev ? ' 역방향' : ''}`); show(); });
+          h('span', { class: `tr-front${p.rev ? ' is-rev' : ''}` },
+            h('img', { class: 'tr-img', src: `./tarot/tarot-${String(TAROT.indexOf(p.c)).padStart(2, '0')}.webp`, alt: `${p.c[1]} (${p.c[2]}) 카드 그림`, loading: 'lazy', decoding: 'async' }),
+            h('b', {}, p.c[1])));
+        card.addEventListener('click', () => { if (!card.classList.contains('is-open')) play('flip'); card.classList.add('is-open'); card.setAttribute('aria-label', `${SPREAD[i]}: ${p.c[1]}${p.rev ? ' 역방향' : ''}`); show(); });
         return h('div', { class: 'tr-slot' }, card, h('small', {}, SPREAD[i]!));
       }));
       res.replaceChildren();
@@ -212,7 +215,8 @@ export function fortuneSubPage(kind: string): Page {
         if (open.every(Boolean)) void claimFortune();
       }
     });
-    return h('section', { class: 'sheet' }, h('p', { class: 'muted' }, '마음속으로 질문을 떠올리고 카드를 뽑은 뒤, 한 장씩 눌러 뒤집으세요.'), row, btn, res);
+    return h('section', { class: 'sheet' }, h('p', { class: 'muted' }, '마음속으로 질문을 떠올리고 카드를 뽑은 뒤, 한 장씩 눌러 뒤집으세요.'), row, btn, res,
+      h('p', { class: 'tr-credit' }, '카드 그림: 라이더-웨이트 타로(1909, 파멜라 콜먼 스미스), 퍼블릭 도메인 · 위키미디어 공용'));
   }
 
   render();

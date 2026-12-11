@@ -286,7 +286,7 @@ export class MockApi implements Api {
     return { roulette: { ...one('roulette'), segments: C.fun.roulette.map((x) => x[0]!), stores: ids, slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune },
       jackpot: { spins: f.spins ?? 0, dailySpins: J.dailySpins, stores: ids, pays: { three: J.three, two: J.two, none: J.none } } };
   }
-  private todayStores() { const day = kstDay(this.now()); return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.roulette.length); }
+  private todayStores() { const day = `${kstDay(this.now())}:${Math.floor(this.now() / 600_000)}`; return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.roulette.length); }
   async jackpot(): Promise<JackpotResult> {
     await delay();
     const f = this.funToday(), J = C.fun.jackpot, n = this.todayStores().length;

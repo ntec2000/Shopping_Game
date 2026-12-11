@@ -126,13 +126,23 @@ export function homePage(): Page {
       if (left > 0) { btn.disabled = true; btn.textContent = fmtClock(left); btn.setAttribute('aria-label', `${Math.ceil(left / 60000)}분 후 받을 수 있어요`); }
       else { btn.disabled = false; btn.textContent = '받기'; btn.removeAttribute('aria-label'); }
     };
-    paint();
-    tickers.push(paint);
+    // 선 위에 받은 횟수를 번호로: 1…dailyLimit. 받은 칸은 채우고, 지금 기다리는 칸까지 선이 차오른다
+    const fillLine = h('i', { class: 'tm-line__fill' });
+    const dots = Array.from({ length: t.dailyLimit }, (_, i) => h('span', { class: `tm-dot${i < t.claimedToday ? ' is-done' : i === t.claimedToday && t.state !== 'limit' ? ' is-now' : ''}` }, String(i + 1)));
+    const line = h('div', { class: 'tm-line', role: 'img', 'aria-label': `오늘 ${t.claimedToday}번째까지 받음` }, h('i', { class: 'tm-line__bar' }), fillLine, ...dots);
+    const paintLine = () => {
+      const n = t.dailyLimit, base = Math.min(t.claimedToday, n - 1);
+      let part = 0;
+      if (t.state !== 'idle' && t.state !== 'limit' && t.nextClaimAt) part = Math.max(0, Math.min(1, 1 - (Date.parse(t.nextClaimAt) - Date.now()) / (20 * 60_000)));
+      fillLine.style.width = `${n > 1 ? ((t.claimedToday >= n ? n - 1 : Math.max(0, base - 1 + part)) / (n - 1)) * 100 : 0}%`;
+    };
+    paint(); paintLine();
+    tickers.push(paint, paintLine);
     btn.addEventListener('click', () => {
       if (t.state === 'idle') void act(btn, () => api.startTimer(), '20분 뒤에 받을 수 있어요');
       else void act(btn, () => api.claimTimer(), `${t.reward}포인트를 받았어요`);
     });
-    return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, '20분마다 찾아오는 타임 혜택'), reward(t.reward), meta), btn);
+    return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, '20분마다 찾아오는 타임 혜택'), reward(t.reward), meta), btn, h('div', { class: 'row__wide' }, line));
   }
 
   function videoRow(sum: RewardSummary) {

@@ -9,7 +9,7 @@ export const PROMO_LINES = [
   { icon: '🎬', text: '영상 끝까지 보면 400P', href: '#/videos' },
   { icon: '🏪', text: '동네 매장 할인 소식은 까까바에서', href: '#/play' },
   { icon: '🔮', text: '오늘의 운세, 사주·타로도 무료로', href: '#/fortune' },
-  { icon: '🎮', text: '무료 게임 20종, 심심할 틈이 없어요', href: '#/play' },
+  { icon: '🎮', text: '무료 게임 10종, 포인트 없이 마음껏', href: '#/arcade' },
 ];
 
 let idx = Math.floor(Math.random() * PROMO_LINES.length);
