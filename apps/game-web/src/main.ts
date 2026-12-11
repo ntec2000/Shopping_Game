@@ -12,6 +12,7 @@ import { memoryPage } from './pages/memory.ts';
 import { shootPage } from './pages/shoot.ts';
 import { quizPage } from './pages/quiz.ts';
 import { myStoresPage } from './pages/my-stores.ts';
+import { mePage } from './pages/me.ts';
 import type { EasyKind } from './api/index.ts';
 
 const root = document.getElementById('app')!;
@@ -33,7 +34,8 @@ function resolve(hash: string): [string, Page] {
     case '#/memory': return [route, memoryPage(store)];
     case '#/shoot': return [route, shootPage(store)];
     case '#/quiz': return [route, quizPage()];
-    case '#/game': return [route, gameListPage()];
+    case '#/game': case '#/live': return [route, gameListPage()];
+    case '#/me': return [route, mePage()];
     case '#/videos': return [route, videosPage()];
     case '#/history': return [route, historyPage()];
     case '#/exchange': return [route, exchangePage()];

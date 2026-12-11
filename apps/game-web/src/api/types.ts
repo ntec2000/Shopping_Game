@@ -29,6 +29,8 @@ export interface ExchangeItem { id: string; title: string; costPoints: number; f
 export interface ExchangeOrder { id: string; itemId: string; status: 'PENDING' | 'SETTLED' | 'RELEASED' | 'UNKNOWN' | 'HELD' | 'ISSUED'; couponCode?: string | null }
 /** HELD: 보관(앱 연결 전), ISSUED: 까까바 회원에게 발급됨 */
 export interface Coupon { id: string; title: string; faceValueWon: number; code: string; status: 'HELD' | 'ISSUED'; at: string }
+/** 광고·공지. slot top/bottom=배너, popup=카드 더미 공지. href는 '#/...' 또는 https 주소만. */
+export interface Ad { id: string; slot: 'top' | 'bottom' | 'popup'; title: string; body?: string; href?: string; cta?: string; tone?: 'purple' | 'mint' | 'ink'; label?: string }
 export interface LinkCode { linked: boolean; code: string | null; expiresAt: string | null }
 
 export interface Auction {
@@ -119,6 +121,7 @@ export interface Api {
   exchange(itemId: string): Promise<ExchangeOrder>;
   coupons(): Promise<Coupon[]>;
   linkCode(): Promise<LinkCode>;
+  ads(): Promise<Ad[]>;
 
   auctions(): Promise<Auction[]>;
   auction(id: string): Promise<Auction>;

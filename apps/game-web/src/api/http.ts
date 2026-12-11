@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Api, type ItemKind, type QuizKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Ad, type Api, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -59,6 +59,7 @@ export class HttpApi implements Api {
   exchange = (itemId: string) => this.call<any>('POST', '/v1/rewards/exchanges', { itemId });
   coupons = () => this.call<any>('GET', '/v1/rewards/coupons');
   linkCode = () => this.call<any>('POST', '/v1/link/code');
+  ads = () => this.call<{ ads: Ad[] }>('GET', '/v1/ads').then((r) => r.ads);
 
   auctions = () => this.call<any>('GET', '/v1/auctions');
   auction = (id: string) => this.call<any>('GET', `/v1/auctions/${encodeURIComponent(id)}`);

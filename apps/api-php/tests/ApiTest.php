@@ -55,6 +55,9 @@ check($c2 === 200 && $r2 == $r1, '같은 키 재전송은 같은 응답');
 check(req('POST', '/v1/rewards/attendance/claim', 1)[1]['code'] === 'ALREADY_CLAIMED', '하루 1회');
 check(req('POST', '/v1/rewards/timer/start', 1, null, $k)[1]['code'] === 'IDEMPOTENCY_CONFLICT', '같은 키 다른 요청 409');
 check(req('POST', '/v1/rewards/invite', 1, ['code' => 'ABC123'])[0] === 404, '초대 코드 입력 삭제');
+[$ac, $ads] = req('GET', '/v1/ads', 0);
+check($ac === 200 && count($ads['ads']) >= 3 && count(array_filter($ads['ads'], fn ($a) => $a['slot'] === 'popup')) >= 1, '광고·공지 공개 목록');
+check(!array_filter($ads['ads'], fn ($a) => isset($a['href']) && !preg_match('~^(#/|https://)~', $a['href'])), '광고 링크는 앱 경로·https만');
 // 연속 끊김: 마지막 출석을 2일 전으로
 $sql("UPDATE kg_reward_wallets SET attendance_last_day = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)) - INTERVAL 2 DAY, attendance_streak = 5 WHERE user_id = '00000000-0000-4000-8000-000000000002'");
 $sql("INSERT IGNORE INTO kg_reward_wallets (user_id, attendance_last_day, attendance_streak) VALUES ('00000000-0000-4000-8000-000000000002', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)) - INTERVAL 2 DAY, 5)");

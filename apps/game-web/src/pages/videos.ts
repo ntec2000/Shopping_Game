@@ -1,7 +1,7 @@
 import { api, ApiFailure, type HeartbeatInput, type VideoItem, type VideoSession } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtClock, fmtNum, h, svg, toast } from '../ui/dom.ts';
-import { icBack, icCC, icFlag, icMute, icPause, icPlay, icSound } from '../ui/icons.ts';
+import { icBack, icCC, icDown, icFlag, icMute, icPause, icPlay, icSound, icUp } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 
@@ -167,9 +167,14 @@ export function videosPage(): Page {
   }
 
   const onVis = () => { void beat(document.hidden ? 'hidden' : playing ? 'playing' : 'paused'); };
+  const step = (d: number) => reels[Math.max(0, Math.min(reels.length - 1, idx + d))]?.root.scrollIntoView({ behavior: 'smooth' });
+  // PC: 위·아래 버튼으로 이전·다음 영상 (모바일은 위로 밀어 넘김)
+  const nav = h('div', { class: 'feed__nav' },
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '이전 영상', onclick: () => step(-1) }, icUp()),
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '다음 영상', onclick: () => step(1) }, icDown()));
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowDown') reels[Math.min(idx + 1, reels.length - 1)]?.root.scrollIntoView({ behavior: 'smooth' });
-    if (e.key === 'ArrowUp') reels[Math.max(idx - 1, 0)]?.root.scrollIntoView({ behavior: 'smooth' });
+    if (e.key === 'ArrowDown') step(1);
+    if (e.key === 'ArrowUp') step(-1);
     if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
   };
   const cleanup: (() => void)[] = [];
@@ -183,7 +188,7 @@ export function videosPage(): Page {
       list = await api.videoFeed();
       if (!list.length) { el.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, '지금 볼 수 있는 영상이 없어요'), h('a', { class: 'btn', href: '#/' }, '리워드로 돌아가기'))); return; }
       build();
-      el.replaceChildren(feed, hud);
+      el.replaceChildren(feed, hud, nav);
       paintRing();
       feed.focus();
       await startCurrent();

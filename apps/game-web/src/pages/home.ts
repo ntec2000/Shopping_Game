@@ -5,6 +5,8 @@ import { refreshPoints, type Page } from '../ui/shell.ts';
 import { auctionArt, everySecond, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
 import { stampBoard } from '../ui/stamp.ts';
+import { maybeShowNotices } from '../ui/ads.ts';
+import { kstDay } from '../config.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -144,7 +146,7 @@ export function homePage(): Page {
 
   async function load() {
     set(el, loading(4));
-    try { s = await api.summary(); render(); } catch { set(el, retryView(load)); }
+    try { s = await api.summary(); render(); void maybeShowNotices(kstDay(Date.now())); } catch { set(el, retryView(load)); }
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));

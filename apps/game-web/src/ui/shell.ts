@@ -1,7 +1,8 @@
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
-import { icBack, icGame, icHome, icList, icPlay } from './icons.ts';
+import { icBack, icGame, icGavel, icHome, icPlay, icUser } from './icons.ts';
+import { adSlot } from './ads.ts';
 
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean }
 
@@ -22,24 +23,36 @@ export async function refreshPoints(points?: number) {
   requestAnimationFrame(step);
 }
 
-const TABS: [string, string, () => SVGElement][] = [
-  ['#/', '리워드', icHome], ['#/play', '게임', icGame], ['#/videos', '영상', icPlay], ['#/history', '내역', icList],
+const TABS: [string, string, () => SVGElement, RegExp][] = [
+  ['#/', '홈', icHome, /^#\/$/],
+  ['#/play', '게임', icGame, /^#\/(play|memory|shoot|quiz|easy|stores?|fortune|roulette)\b/],
+  ['#/live', '경매', icGavel, /^#\/(live|game)\b/],
+  ['#/videos', '영상', icPlay, /^#\/videos\b/],
+  ['#/me', '내 정보', icUser, /^#\/(me|history|exchange)\b/],
 ];
+
+/** 다음 정시·30분 경매까지 남은 시간 (mm:ss). 실시간 경매는 매시 00분·30분에 열린다. */
+export function nextAuctionMs(now = Date.now()) { const p = 30 * 60_000; return p - (now % p); }
+const liveClock = h('span', { class: 'tab-live__clock num' });
+function paintClock() { const s = Math.ceil(nextAuctionMs() / 1000); liveClock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+setInterval(paintClock, 1000); paintClock();
 
 export function renderShell(root: HTMLElement, page: Page, route: string) {
   if (page.immersive) { root.replaceChildren(page.el); return; }
   const title = h('div', { class: 'topbar__title' },
     route === '#/' ? h('img', { src: './kkakkaba-wordmark.png', alt: '까까바' }) : null,
-    route === '#/' ? '리워드' : page.title ?? '');
+    route === '#/' ? null : page.title ?? '');
   const top = h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
     title, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
-    ...TABS.map(([href, label, ic]) => {
-      const cur = href === '#/' ? route === '#/' : href === '#/play' ? /^#\/(play|game|memory|shoot|quiz|easy|my-stores|stores?)\b/.test(route) : route.startsWith(href);
-      return h('a', { href, 'aria-current': cur ? 'page' : undefined }, ic(), label);
+    h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 리워드' }),
+    ...TABS.map(([href, label, ic, re]) => {
+      const live = href === '#/live';
+      return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },
+        live ? h('span', { class: 'tab-live__btn' }, ic()) : ic(), h('span', { class: 'tab__label' }, label), live ? liveClock : null);
     }));
-  const main = h('main', { class: 'main', id: 'main' }, page.el);
+  const main = h('main', { class: 'main', id: 'main' }, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'));
   root.replaceChildren(h('div', { class: 'app' }, top, main, tabs));
   void refreshPoints();
 }

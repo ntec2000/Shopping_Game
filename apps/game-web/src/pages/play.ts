@@ -1,5 +1,7 @@
 import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } from '../api/index.ts';
 import { fmtWon, h, set } from '../ui/dom.ts';
+import { chipBar } from '../ui/chipbar.ts';
+import { photoFan } from '../ui/fan.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { QUIZ_GAMES } from './quiz.ts';
@@ -49,8 +51,6 @@ export function playHubPage(): Page {
         h('section', { class: 'sheet', 'aria-labelledby': 'st' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'st' }, `동네 매장 ${cat.stores.length}곳`), h('a', { class: 'link', href: '#/stores' }, '모두 보기')),
           h('div', { class: 'strip' }, ...cat.stores.map((s) => storeChip(s)))),
-        h('a', { class: 'banner-reg', href: '#/my-stores' },
-          h('b', {}, '내 가게도 게임에 올려 보세요'), h('span', {}, '매장 정보·상품·사진을 직접 등록')),
         h('p', { class: 'notice' }, cat.notice));
     } catch { set(el, retryView(load)); }
   }
@@ -65,21 +65,27 @@ function storeChip(s: Store) {
 
 export function storesPage(): Page {
   const el = h('div', {});
+  const page: Page = { el, title: '가상 매장' };
   async function load() {
     set(el, loading(4));
     try {
       const cat = await loadStores();
-      set(el, h('a', { class: 'banner-reg', href: '#/my-stores' }, h('b', {}, '내 매장 등록하기'), h('span', {}, '상품 4개부터 게임에 나와요')),
-        h('section', { class: 'sheet' },
-        ...cat.stores.map((s) => h('a', { class: 'lot', href: `#/store/${s.id}` },
-          productArt(s.items[0]!, s.hue, 'thumb thumb--art'),
-          h('div', {}, h('p', { class: 'lot__name' }, s.name), h('p', { class: 'lot__price' }, `${s.type} · 메뉴 ${s.items.length}개`, s.registered ? ' · 직접 등록' : '')),
-          h('span', { class: 'btn btn--ghost', 'aria-hidden': 'true' }, '보기')))),
+      const types = [...new Set(cat.stores.map((s) => s.type))];
+      const secId = (t: string) => `type-${types.indexOf(t)}`;
+      const bar = chipBar(types.map((t) => ({ id: secId(t), label: t, count: cat.stores.filter((s) => s.type === t).length })), '업종 바로 가기');
+      set(el, bar.el,
+        ...types.map((t) => h('section', { class: 'sheet', id: secId(t), 'aria-label': t },
+          h('div', { class: 'sheet__head' }, h('h2', {}, t)),
+          ...cat.stores.filter((s) => s.type === t).map((s) => h('a', { class: 'lot', href: `#/store/${s.id}` },
+            productArt(s.items[0]!, s.hue, 'thumb thumb--art'),
+            h('div', {}, h('p', { class: 'lot__name' }, s.name), h('p', { class: 'lot__price' }, `메뉴 ${s.items.length}개`)),
+            h('span', { class: 'btn btn--ghost', 'aria-hidden': 'true' }, '보기'))))),
         h('p', { class: 'notice' }, cat.notice));
+      bar.watch(); page.dispose = bar.dispose;
     } catch { set(el, retryView(load)); }
   }
   void load();
-  return { el, title: '가상 매장' };
+  return page;
 }
 
 export function storePage(id: string): Page {
@@ -91,15 +97,25 @@ export function storePage(id: string): Page {
       const s = (await loadStores()).stores.find((x) => x.id === id);
       if (!s) { set(el, h('div', { class: 'empty' }, h('h2', {}, '없는 매장이에요'), h('a', { class: 'btn', href: '#/stores' }, '매장 목록'))); return; }
       document.querySelector('.topbar__title')?.replaceChildren(s.name);
+      const bar = chipBar([{ id: 'st-menu', label: '메뉴', count: s.items.length }, { id: 'st-game', label: '게임' }, { id: 'st-info', label: '매장 정보' }], '매장 안내 바로 가기');
       set(el,
-        h('section', { class: 'sheet' },
-          h('div', { class: 'sheet__head' }, h('h2', {}, s.name), h('span', { class: 'tag' }, s.type)),
-          s.intro ? h('p', { class: 'muted' }, s.intro) : null,
+        h('section', { class: 'sheet store-hero' },
+          photoFan(s.items.map((i) => ({ art: () => productArt(i, s.hue, 'fan__art'), caption: i.name, sub: fmtWon(i.price) })), `${s.name} 상품 사진`),
+          h('div', { class: 'sheet__head' }, h('h2', {}, s.name), h('span', { class: 'tag' }, s.type))),
+        bar.el,
+        h('section', { class: 'sheet', id: 'st-menu', 'aria-label': '메뉴' },
+          h('div', { class: 'sheet__head' }, h('h2', {}, '메뉴')),
           h('ul', { class: 'menu' }, ...s.items.map((i) => h('li', {}, productArt(i, s.hue, 'menu__art'), h('p', { class: 'menu__name' }, i.name), h('p', { class: 'menu__price num' }, fmtWon(i.price)))))),
-        h('div', { class: 'cta-row' },
-          h('a', { class: 'btn btn--mint btn--block', href: `#/memory?store=${s.id}`, role: 'button' }, '이 매장 카드 뒤집기'),
-          h('a', { class: 'btn btn--block', href: `#/shoot?store=${s.id}`, role: 'button' }, '이 매장 상품 격파')),
-        h('p', { class: 'notice' }, s.registered ? '회원이 직접 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.'));
+        h('section', { class: 'sheet', id: 'st-game', 'aria-label': '게임' },
+          h('div', { class: 'sheet__head' }, h('h2', {}, '이 매장 상품으로 게임')),
+          h('div', { class: 'cta-row' },
+            h('a', { class: 'btn btn--mint btn--block', href: `#/memory?store=${s.id}`, role: 'button' }, '카드 뒤집기'),
+            h('a', { class: 'btn btn--block', href: `#/shoot?store=${s.id}`, role: 'button' }, '상품 격파'))),
+        h('section', { class: 'sheet', id: 'st-info', 'aria-label': '매장 정보' },
+          h('div', { class: 'sheet__head' }, h('h2', {}, '매장 정보')),
+          s.intro ? h('p', {}, s.intro) : null,
+          h('p', { class: 'notice' }, s.registered ? '관리자가 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.')));
+      bar.watch(); page.dispose = bar.dispose;
     } catch { set(el, retryView(load)); }
   }
   void load();

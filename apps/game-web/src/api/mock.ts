@@ -12,8 +12,9 @@ import {
 import { addInterval, covered } from './intervals.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
+import adData from '../../../../data/ads.json';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
-import type { CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, MyStores, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
+import type { Ad, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, MyStores, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
 const toItems = (stores: StoreCatalog['stores']) => new Map<string, CardItem>(stores.flatMap((s) => s.items.map((i) => [i.id, { id: i.id, name: i.name, price: i.price, img: i.img ?? null, emoji: i.emoji, storeName: s.name, hue: s.hue }] as const)));
@@ -224,6 +225,7 @@ export class MockApi implements Api {
     this.save();
     return order;
   }
+  async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }
   /** mock: 코드만 보여 준다 (실제 연결은 까까바 서버가 /v1/link/claim 호출) */
   async linkCode() {

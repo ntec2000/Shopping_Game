@@ -7,6 +7,7 @@ use Kkb\Auth\Auth;
 use Kkb\Coupons\CouponClient;
 use Kkb\Http\ApiError;
 use Kkb\Http\Request;
+use Kkb\Services\Ads;
 use Kkb\Services\Game;
 use Kkb\Services\Link;
 use Kkb\Services\MiniGames;
@@ -26,6 +27,7 @@ final class App
     private MiniGames $mini;
     public Stores $stores;
     public Link $link;
+    public Ads $ads;
 
     public function __construct(
         private readonly Db $db,
@@ -45,6 +47,7 @@ final class App
         $this->game->auctionMetaPath = "$data/auctions.json";
         $this->stores = new Stores($db, $cfg);
         $this->link = new Link($db, $ledger);
+        $this->ads = new Ads($db, "$data/ads.json");
     }
 
     public function game(): Game { return $this->game; }
@@ -55,6 +58,7 @@ final class App
         try {
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list()]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             $uid = $this->auth->userId($req);
             $route = $this->route($req);
