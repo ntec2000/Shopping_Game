@@ -31,6 +31,17 @@ export interface ExchangeOrder { id: string; itemId: string; status: 'PENDING' |
 export interface Coupon { id: string; title: string; faceValueWon: number; code: string; status: 'HELD' | 'ISSUED'; at: string }
 /** 광고·공지. slot top/bottom=배너, popup=카드 더미 공지. href는 '#/...' 또는 https 주소만. */
 export interface Ad { id: string; slot: 'top' | 'bottom' | 'popup'; title: string; body?: string; href?: string; cta?: string; tone?: 'purple' | 'mint' | 'ink'; label?: string }
+/** 실시간 경매 회차 (서버 Live::view 와 같은 모양). ai = AI 참가자 수(실제와 따로 표시) */
+export interface LiveRound {
+  id: string; opensAt: string; startsAt: string; endsAt: string; status: 'soon' | 'open' | 'live' | 'ended';
+  item: { id: string; name: string; category?: string; emoji?: string; img?: string; detail?: string };
+  startPrice: number; floorPrice: number; price: number; nextPrice: number; step: number; steps: number; tickMs: number;
+  real: number; ai: number; registered: boolean;
+  winner: { kind: 'AI' | 'USER' | 'ME'; label: string; price: number; at: string } | null;
+  log: { at: string; kind: 'ai' | 'user' | 'sys' | 'win'; text: string }[];
+}
+export interface LiveOverview { now: string; current: LiveRound; next: LiveRound; policy: { joinPoints: number; winPoints: number; preMin: number; periodMin: number } }
+export interface LiveResult { credited: number; round: LiveRound; points: number }
 export interface LinkCode { linked: boolean; code: string | null; expiresAt: string | null }
 
 export interface Auction {
@@ -122,6 +133,9 @@ export interface Api {
   coupons(): Promise<Coupon[]>;
   linkCode(): Promise<LinkCode>;
   ads(): Promise<Ad[]>;
+  live(): Promise<LiveOverview>;
+  liveRegister(roundId: string): Promise<LiveResult>;
+  liveBuy(roundId: string): Promise<LiveResult>;
 
   auctions(): Promise<Auction[]>;
   auction(id: string): Promise<Auction>;

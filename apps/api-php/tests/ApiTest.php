@@ -18,6 +18,7 @@ function req(string $method, string $path, int $user = 1, ?array $body = null, ?
     $ch = curl_init($base . $path);
     $h = ['Content-Type: application/json'];
     if ($user > 0) $h[] = "Authorization: Bearer dev-$user";
+    if (isset($GLOBALS['testNow'])) $h[] = 'X-KG-Test-Now: ' . $GLOBALS['testNow'];
     if ($method === 'POST') $h[] = 'Idempotency-Key: ' . ($key ?? idk());
     curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
         CURLOPT_POSTFIELDS => $method === 'POST' ? json_encode($body ?? new stdClass()) : null]);
@@ -363,6 +364,32 @@ check($c === 200 && $cl2['mergedPoints'] === 700 && $cl2['points'] === 5700, '�
 check((int) $sql('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [u(61)])->fetchColumn() === 0, '합친 뒤 옛 기기 잔액 0');
 $mismatch = (int) $sql('SELECT COUNT(*) FROM kg_reward_wallets w WHERE w.balance <> (SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger l WHERE l.user_id = w.user_id)')->fetchColumn();
 check($mismatch === 0, '연결·합치기 후 원장 대사 차이 0');
+
+// ── 실시간 경매 (테스트 시계) ──
+$S = intdiv(1797000000000, 1800000) * 1800000;
+$lid = fn (int $ms) => gmdate('YmdHi', intdiv($ms, 1000) + 9 * 3600);
+$GLOBALS['testNow'] = $S - 25 * 60_000;
+[$c, $lv] = req('GET', '/v1/live', 70);
+check($c === 200 && $lv['next']['id'] === $lid($S) && $lv['next']['status'] === 'soon' && $lv['next']['ai'] === 0, '경매: 20분 전 이전에는 신청 전');
+check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['code'] === 'LIVE_NOT_OPEN', '경매: 너무 이른 신청 409');
+$GLOBALS['testNow'] = $S - 10 * 60_000;
+[$c, $rg] = req('POST', "/v1/live/{$lid($S)}/register", 70);
+check($c === 200 && $rg['credited'] === 100 && $rg['round']['status'] === 'open' && $rg['round']['registered'] && $rg['round']['real'] === 1, '경매: 사전 신청 +100P');
+check($rg['round']['ai'] >= 1 && $rg['round']['ai'] <= 1000 && (bool) array_filter($rg['round']['log'], fn ($e) => $e['kind'] === 'ai' && str_starts_with($e['text'], 'AI-')), '경매: AI 참가자는 따로 표시');
+check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['credited'] === 0, '경매: 참가 포인트는 회차당 1번');
+$GLOBALS['testNow'] = $S + 15_001;
+[$c, $lv] = req('GET', '/v1/live', 71);
+check($lv['current']['id'] === $lid($S) && $lv['current']['status'] === 'live' && $lv['current']['step'] === 3 && $lv['current']['price'] < $lv['current']['startPrice'], '경매: 5초마다 가격 내려감');
+[$c, $by] = req('POST', "/v1/live/{$lid($S)}/buy", 71);
+check($c === 200 && $by['credited'] === 1500 && $by['round']['winner']['kind'] === 'ME' && $by['round']['status'] === 'ended', '경매: 먼저 누른 사람 낙찰 +1,500P');
+check(req('POST', "/v1/live/{$lid($S)}/buy", 70)[1]['code'] === 'LIVE_TAKEN', '경매: 두 번째는 409');
+check(req('GET', '/v1/live', 70)[1]['current']['winner']['kind'] === 'USER', '경매: 남이 낙찰하면 실제 참가자로 표시');
+$S2 = $S + 1800000; $GLOBALS['testNow'] = $S2 + 599_000;
+[$c, $b2] = req('POST', "/v1/live/{$lid($S2)}/buy", 72);
+$w = req('GET', '/v1/live', 72)[1]['current']['winner'];
+check($c === 409 && $b2['code'] === 'LIVE_TAKEN' && $w['kind'] === 'AI' && str_starts_with($w['label'], 'AI-'), '경매: 늦으면 AI 낙찰 (AI로 표시)');
+check(req('POST', '/v1/live/202001010000/register', 72)[0] === 404, '경매: 지난 회차 404');
+unset($GLOBALS['testNow']);
 
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");

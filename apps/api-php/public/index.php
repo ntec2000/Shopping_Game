@@ -76,6 +76,8 @@ if (!in_array($req->method, ['GET', 'POST'], true)) {
     echo json_encode(['code' => 'METHOD_NOT_ALLOWED', 'message' => '허용되지 않는 요청이에요'], JSON_UNESCAPED_UNICODE);
     exit;
 }
+// dev 전용 테스트 시계: 실시간 경매 시각을 고정해 시험한다 (운영에서는 무시)
+if ($env === 'dev' && $conf('KG_AUTH', 'guest') === 'dev' && preg_match('/^\d{13}$/', (string) $req->header('X-KG-Test-Now'))) $app->live->now = (int) $req->header('X-KG-Test-Now');
 $res = $app->handle($req);
 http_response_code($res[0]);
 foreach ($res[2] ?? [] as $k => $v) header("$k: $v");

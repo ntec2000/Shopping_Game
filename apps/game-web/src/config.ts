@@ -27,6 +27,7 @@ export const DEV_POLICY = {
     shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 400], [20, 300], [10, 200]] as [number, number][] },
   },
   game2: { dailyAuctions: 6 },
+  live: { periodMin: 30, preMin: 20, durationSec: 600, tickSec: 5, floorPermille: 300, joinPoints: 100, winPoints: 1500, aiMin: 10, aiMax: 1000, aiWinFromPermille: 330, aiWinToPermille: 920 },
   stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },
   exchange: [
     { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 10_000, faceValueWon: 1000, validDays: 30 },

@@ -10,6 +10,7 @@ use Kkb\Http\Request;
 use Kkb\Services\Ads;
 use Kkb\Services\Game;
 use Kkb\Services\Link;
+use Kkb\Services\Live;
 use Kkb\Services\MiniGames;
 use Kkb\Services\Stores;
 use Kkb\Services\Rewards;
@@ -28,6 +29,7 @@ final class App
     public Stores $stores;
     public Link $link;
     public Ads $ads;
+    public Live $live;
 
     public function __construct(
         private readonly Db $db,
@@ -48,6 +50,8 @@ final class App
         $this->stores = new Stores($db, $cfg);
         $this->link = new Link($db, $ledger);
         $this->ads = new Ads($db, "$data/ads.json");
+        $this->live = new Live($db, $cfg, $ledger);
+        $this->live->metaPath = "$data/auctions.json";
     }
 
     public function game(): Game { return $this->game; }
@@ -97,6 +101,9 @@ final class App
             ['GET', '#^/v1/rewards/coupons$#', fn ($u) => $this->rewards->coupons($u)],
             ['POST', '#^/v1/link/code$#', fn ($u) => $this->link->code($u)],
             ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
+            ['GET', '#^/v1/live$#', fn ($u) => $this->live->overview($u)],
+            ['POST', '#^/v1/live/(\d{12})/register$#', fn ($u, $k, $a) => $this->live->register($u, $a)],
+            ['POST', '#^/v1/live/(\d{12})/buy$#', fn ($u, $k, $a) => $this->live->buy($u, $a)],
             ['GET', '#^/v1/auctions$#', fn () => $this->game->auctions()],
             ['GET', "#^/v1/auctions/$id$#", fn ($u, $k, $a) => $this->game->auction($a)],
             ['GET', '#^/v1/game/config$#', fn () => $this->game->config()],

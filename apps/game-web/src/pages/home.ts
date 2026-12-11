@@ -2,7 +2,7 @@ import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtNum, fmtPoint, fmtWon, h, svg, toast, withBusy, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
-import { auctionArt, everySecond, loading, retryView, showError } from './common.ts';
+import { everySecond, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
 import { stampBoard } from '../ui/stamp.ts';
 import { maybeShowNotices } from '../ui/ads.ts';
@@ -47,18 +47,24 @@ export function homePage(): Page {
       h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : '하루 최대 10,000P까지 모을 수 있어요'));
   }
 
+  /** 실시간 경매 안내: 진행 중이면 지금 가격, 아니면 다음 회차까지 남은 시간 */
   function auctionRow() {
     const wrap = h('div', { class: 'feature' });
-    void api.auctions().then((list) => {
-      const a = list[0];
-      if (!a) return;
+    const clock = h('b', { class: 'num' });
+    void api.live().then((d) => {
+      const r = d.current.status === 'live' ? d.current : d.next;
+      const live = r === d.current;
+      const start = Date.parse(r.startsAt), skew = Date.parse(d.now) - Date.now();
+      tickers.push(() => { const s = Math.max(0, Math.ceil((start - Date.now() - skew) / 1000)); clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; });
+      const art = h('div', { class: 'aart aart--sm', role: 'img', 'aria-label': `${r.item.name} 예시 그림` }, h('i', { 'aria-hidden': 'true' }, r.item.emoji ?? '🎁'), h('span', { class: 'aart__tag' }, '예시'));
+      art.style.setProperty('--hue', String([...r.item.id].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 360, 7)));
       wrap.replaceChildren(
         h('div', {},
-          h('p', { class: 'feature__kicker' }, '오늘의 경매 게임'),
-          h('p', { class: 'feature__name' }, a.name),
-          h('div', { class: 'feature__price num' }, h('s', {}, fmtWon(a.startPrice)), h('strong', {}, '원하는 가격까지 깎아 보세요'))),
-        auctionArt(a, 'aart aart--sm'));
-      wrap.append(h('a', { class: 'btn btn--block row__wide', href: `#/game/${a.id}`, role: 'button', style: undefined }, '가격 깎으러 가기'), h('a', { class: 'link row__wide', href: '#/play' }, '카드 뒤집기·상품 격파 게임도 있어요'));
+          h('p', { class: 'feature__kicker' }, live ? '실시간 경매 진행 중' : '다음 실시간 경매'),
+          h('p', { class: 'feature__name' }, r.item.name),
+          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, ` 실제 ${fmtNum(r.real)}명 · AI ${fmtNum(r.ai)}명`))),
+        art,
+        h('a', { class: 'btn btn--block row__wide', href: '#/live', role: 'button' }, live ? '경매 보러 가기' : r.registered ? '신청 완료 · 경매 보기' : '미리 신청하기'));
     }).catch(() => wrap.replaceChildren());
     wrap.style.gridTemplateColumns = '1fr auto';
     return wrap;

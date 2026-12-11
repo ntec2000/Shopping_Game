@@ -13,6 +13,8 @@ import { shootPage } from './pages/shoot.ts';
 import { quizPage } from './pages/quiz.ts';
 import { myStoresPage } from './pages/my-stores.ts';
 import { mePage } from './pages/me.ts';
+import { livePage } from './pages/live.ts';
+import { startLiveReminders } from './ui/live-remind.ts';
 import type { EasyKind } from './api/index.ts';
 
 const root = document.getElementById('app')!;
@@ -34,7 +36,8 @@ function resolve(hash: string): [string, Page] {
     case '#/memory': return [route, memoryPage(store)];
     case '#/shoot': return [route, shootPage(store)];
     case '#/quiz': return [route, quizPage()];
-    case '#/game': case '#/live': return [route, gameListPage()];
+    case '#/game': return [route, gameListPage()];
+    case '#/live': return [route, livePage()];
     case '#/me': return [route, mePage()];
     case '#/videos': return [route, videosPage()];
     case '#/history': return [route, historyPage()];
@@ -52,3 +55,4 @@ function navigate() {
 }
 window.addEventListener('hashchange', navigate);
 navigate();
+startLiveReminders();

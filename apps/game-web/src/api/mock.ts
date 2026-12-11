@@ -13,6 +13,7 @@ import { addInterval, covered } from './intervals.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
+import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
 import type { Ad, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, MyStores, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
@@ -40,6 +41,7 @@ interface State {
   game: { day: string; wins: number };
   mini?: { day: string; memory: number; shoot: number; quiz?: number } & Partial<Record<EasyKind, number>>;
   myStores?: MyStore[];
+  live?: Record<string, LiveStored>;
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
   orders: ExchangeOrder[];
@@ -225,6 +227,46 @@ export class MockApi implements Api {
     this.save();
     return order;
   }
+  // ───────── 실시간 경매 (mock: 이 기기 혼자 참가) ─────────
+  private liveSt(id: string): LiveStored { const m = (this.s.live ??= {}); return (m[id] ??= { entries: [], registered: false }); }
+  private liveView(start: number) { return liveView(start, this.now(), auctionMeta.items, this.s.live?.[liveIdOf(start)]); }
+  async live() {
+    await delay();
+    const now = this.now(), cur = Math.floor(now / periodMs) * periodMs;
+    const L = C.live;
+    return { now: new Date(now).toISOString(), current: this.liveView(cur), next: this.liveView(cur + periodMs),
+      policy: { joinPoints: L.joinPoints, winPoints: L.winPoints, preMin: L.preMin, periodMin: L.periodMin } };
+  }
+  private liveCheck(id: string) {
+    const start = liveStart(id), now = this.now();
+    if (start === null || start > now + periodMs || start < now - 86_400_000) fail(404, 'NOT_FOUND', '없는 경매 회차예요');
+    return start!;
+  }
+  async liveRegister(id: string) {
+    await delay();
+    const start = this.liveCheck(id), v = this.liveView(start);
+    if (v.status === 'soon') fail(409, 'LIVE_NOT_OPEN', `시작 ${C.live.preMin}분 전부터 신청할 수 있어요`);
+    if (v.status === 'ended') fail(409, 'LIVE_ENDED', '이미 끝난 경매예요');
+    const st = this.liveSt(id);
+    let credited = 0;
+    if (!st.registered) { st.registered = true; st.entries.push(this.now()); credited = this.credit(C.live.joinPoints, '실시간 경매 참가', `live:join:${id}`); }
+    this.save();
+    return { credited, round: this.liveView(start), points: this.s.points };
+  }
+  async liveBuy(id: string) {
+    await delay();
+    const start = this.liveCheck(id), now = this.now(), v = this.liveView(start);
+    if (v.status === 'open' || v.status === 'soon') fail(409, 'LIVE_NOT_STARTED', '아직 시작 전이에요');
+    if (v.winner) fail(409, 'LIVE_TAKEN', '다른 참가자가 먼저 낙찰했어요');
+    if (v.status === 'ended') fail(409, 'LIVE_ENDED', '이미 끝난 경매예요');
+    const st = this.liveSt(id);
+    if (!st.registered) { st.registered = true; st.entries.push(now); this.credit(C.live.joinPoints, '실시간 경매 참가', `live:join:${id}`); }
+    st.winner = { kind: 'USER', mine: true, price: v.price, at: now };
+    const credited = this.credit(C.live.winPoints, '실시간 경매 낙찰', `live:win:${id}`);
+    this.save();
+    return { credited, round: this.liveView(start), points: this.s.points };
+  }
+
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }
   /** mock: 코드만 보여 준다 (실제 연결은 까까바 서버가 /v1/link/claim 호출) */
