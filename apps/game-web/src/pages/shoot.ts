@@ -4,6 +4,8 @@ import { fmtNum, fmtWon, h, prefersReducedMotion, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 import { loadStores, productArt } from './play.ts';
+import { DEV_POLICY } from '../config.ts';
+const CB = DEV_POLICY.mini.shoot;
 
 export function shootPage(storeParam: string | null): Page {
   const el = h('div', {});
@@ -39,6 +41,7 @@ export function shootPage(storeParam: string | null): Page {
     const items = new Map<string, CardItem>(store.items.map((i) => [i.id, { ...i, img: i.img ?? null, storeName: store.name, hue: store.hue }]));
     const t0 = performance.now();
     const hits: ShootHit[] = [];
+    let chain = 0;
     let won = 0;
     const statHits = h('b', { class: 'num' }, '0');
     const statWon = h('b', { class: 'num' }, '0원');
@@ -52,7 +55,11 @@ export function shootPage(storeParam: string | null): Page {
     function hit(t: number, node: HTMLElement, ev: PointerEvent) {
       if (gone.has(t)) return;
       const at = Math.round(performance.now() - t0);
-      gone.add(t); hits.push({ t, at });
+      gone.add(t);
+      // 콤보 표시 (실제 보너스는 서버가 다시 계산)
+      const lastAt = hits.length ? hits[hits.length - 1]!.at : -Infinity;
+      chain = at - lastAt <= CB.comboGapMs && chain < 5 ? chain + 1 : 1;
+      hits.push({ t, at });
       const price = items.get(g.targets[t]!.itemId)!.price;
       won += price;
       statHits.textContent = fmtNum(hits.length); statWon.textContent = fmtWon(won);
@@ -65,6 +72,11 @@ export function shootPage(storeParam: string | null): Page {
         shot.style.setProperty('--len', `${Math.hypot(dx, dy)}px`);
         shot.style.setProperty('--rot', `${Math.atan2(dx, dy)}rad`);
         arena.append(shot); setTimeout(() => shot.remove(), 220);
+      }
+      if (chain >= 2) {
+        const cb = h('span', { class: `combo combo--${chain} num`, 'aria-hidden': 'true' }, `${chain} COMBO`, h('small', {}, `+${CB.comboPoints[chain] ?? 0}P`));
+        cb.style.setProperty('--x', `${x}px`); cb.style.setProperty('--y', `${y - 36}px`);
+        arena.append(cb); setTimeout(() => cb.remove(), 800);
       }
       const pop = h('span', { class: 'pop num', 'aria-hidden': 'true' }, `+${fmtWon(price)}`);
       pop.style.setProperty('--x', `${x}px`); pop.style.setProperty('--y', `${y}px`);
@@ -107,7 +119,8 @@ export function shootPage(storeParam: string | null): Page {
           h('div', { class: 'result__card' },
             h('p', { class: 'result__big num', id: 'rt' }, title),
             h('p', { class: 'muted num' }, `상품 ${r.hits}개, 모두 ${fmtWon(r.totalWon)}어치를 격파했어요.`),
-            r.points === 0 ? h('p', { class: 'muted' }, '10개 이상 격파하면 포인트를 받아요.') : null,
+            r.comboBonus ? h('p', { class: 'combo-sum num' }, `콤보 ${r.combos?.length ?? 0}번 · 보너스 +${r.comboBonus}P`) : null,
+            r.points === 0 ? h('p', { class: 'muted' }, '10개 이상 격파하면 포인트를 받아요. 빠르게 연속으로 맞히면 콤보 보너스!') : null,
             h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void start(store) }, '한 판 더'),
             h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => void pick() }, '다른 매장'))));
       } catch (e) { showError(e); void pick(); }

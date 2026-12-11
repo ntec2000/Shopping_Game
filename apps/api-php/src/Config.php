@@ -46,7 +46,7 @@ final class Config
             'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 300, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
             // 쉬운 게임 5종 (문제형, 서버 판정): 5문제 중 4개 이상이면 보상, 종류별 하루 1회
             'easy' => ['kinds' => ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'], 'questions' => 5, 'passScore' => 4, 'reward' => 200, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
-            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 400], [20, 300], [10, 200]]],
+            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 400], [20, 300], [10, 200]], 'comboGapMs' => 700, 'comboPoints' => [2 => 10, 3 => 20, 4 => 40, 5 => 60], 'comboMax' => 300],
         ],
         'stores' => ['autoApprove' => true, 'maxPerUser' => 3, 'maxItems' => 12, 'minItemsForGames' => 4, 'maxImageBytes' => 3_000_000],
         'rateLimitPerMinute' => 120,

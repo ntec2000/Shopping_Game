@@ -24,7 +24,7 @@ export const DEV_POLICY = {
     memory: { pairs: { 6: 200, 8: 300, 10: 400 } as Record<number, number>, minMsPerPair: 1500, timeLimitMs: 180_000 },
     quiz: { questions: 5, passScore: 4, reward: 300, dailyRewardLimit: 3, timeLimitMs: 120_000 },
     easy: { kinds: ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as const, questions: 5, passScore: 4, reward: 200, dailyRewardLimit: 3, timeLimitMs: 120_000 },
-    shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 400], [20, 300], [10, 200]] as [number, number][] },
+    shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 400], [20, 300], [10, 200]] as [number, number][], comboGapMs: 700, comboPoints: { 2: 10, 3: 20, 4: 40, 5: 60 } as Record<number, number>, comboMax: 300 },
   },
   game2: { dailyAuctions: 6 },
   fun: { roulette: [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]], gift: [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], fortune: 100 },

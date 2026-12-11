@@ -11,7 +11,7 @@ CATS = [
  ('capital','수도','🏛️'),('flag','국기','🚩'),('currency','화폐','💱'),('continent','대륙','🌍'),('domain','국가 도메인','🌐'),
  ('element','원소 기호','⚗️'),('math','암산','➗'),('solar','24절기','🌾'),('khistory','한국사','📜'),('whistory','세계사','🏺'),
  ('travel','세계 여행','✈️'),('ktravel','국내 여행','🗺️'),('food','세계 음식','🍜'),('idiom','사자성어','📘'),('spell','맞춤법','✏️'),
- ('slang','신조어·줄임말','💬'),('proverb','속담','🗣️'),('english','영어 단어','🔤'),('hanja','한자','🈶'),('science','과학','🔬'),
+ ('slang','신조어·줄임말','💬'),('proverb','속담','🗣️'),('english','영어 단어 (하)','🔤'),('english2','영어 단어 (중)','📗'),('english3','영어 단어 (상)','📕'),('hanja','한자','🈶'),('science','과학','🔬'),
  ('animal','동물','🐾'),('space','우주','🪐'),('body','인체','🫀'),('geo','세계 지리','🏔️'),('sports','스포츠','⚽'),
  ('economy','경제 상식','💰'),('art','예술','🎨'),('it','IT 용어','💻'),('life','생활 상식','🏠'),('invent','발명','💡'),
 ]
@@ -45,12 +45,16 @@ def pick(pool, correct, n=3):
     return R.sample(opts, n)
 
 Q = []
+def iso(flag):  # 국기 이모지 → ISO 코드 (화면은 flag-icons 그림으로 크게 보여 줌)
+    return ''.join(chr(ord(ch) - 0x1F1E6 + 97) for ch in flag)
+FLAGS = set()
 for name, cap, flag, cont, cur, dom in C:
-    Q.append(['capital', f'{name}의 수도는?', cap, *pick([c[1] for c in C], cap)])
-    Q.append(['flag', f'{flag} 이 국기의 나라는?', name, *pick([c[0] for c in C], name)])
-    Q.append(['currency', f'{name}의 화폐 단위는?', cur, *pick([c[4] for c in C], cur)])
-    if cont: Q.append(['continent', f'{name}은(는) 어느 대륙에 있나요?', cont, *pick(['아시아','아프리카','유럽','북아메리카','남아메리카','오세아니아'], cont)])
-    Q.append(['domain', f'{name}의 인터넷 국가 도메인은?', dom, *pick([c[5] for c in C], dom)])
+    f = 'flag:' + iso(flag); FLAGS.add(iso(flag))
+    Q.append(['capital', f'{name}의 수도는?', cap, *pick([c[1] for c in C], cap), f])
+    Q.append(['flag', '이 국기는 어느 나라 국기일까요?', name, *pick([c[0] for c in C], name), f])
+    Q.append(['currency', f'{name}의 화폐 단위는?', cur, *pick([c[4] for c in C], cur), f])
+    if cont: Q.append(['continent', f'{name}은(는) 어느 대륙에 있나요?', cont, *pick(['아시아','아프리카','유럽','북아메리카','남아메리카','오세아니아'], cont), f])
+    Q.append(['domain', f'{name}의 인터넷 국가 도메인은?', dom, *pick([c[5] for c in C], dom), f])
 
 E = [('H','수소'),('He','헬륨'),('Li','리튬'),('C','탄소'),('N','질소'),('O','산소'),('F','플루오린'),('Ne','네온'),('Na','나트륨'),('Mg','마그네슘'),
      ('Al','알루미늄'),('Si','규소'),('P','인'),('S','황'),('Cl','염소'),('Ar','아르곤'),('K','칼륨'),('Ca','칼슘'),('Fe','철'),('Cu','구리'),
@@ -290,11 +294,66 @@ add('invent', [
  ('동의보감을 쓴 사람은?','허준','정약용','장영실','이황'),('거중기를 설계한 조선의 학자는?','정약용','김정호','허준','이이'),
 ])
 
+# ── 영어 단어 중·상 (보기는 같은 난이도 뜻에서 고름) ──
+EN2 = [('abandon','버리다'),('accurate','정확한'),('achieve','성취하다'),('adapt','적응하다'),('adequate','충분한'),('anxious','불안한'),('approve','승인하다'),
+ ('attempt','시도하다'),('available','이용 가능한'),('avoid','피하다'),('benefit','이익'),('budget','예산'),('candidate','후보자'),('capable','능력 있는'),
+ ('compare','비교하다'),('complain','불평하다'),('confident','자신 있는'),('consider','고려하다'),('contain','포함하다'),('convenient','편리한'),
+ ('crucial','결정적인'),('decline','감소하다'),('decrease','줄다'),('deny','부인하다'),('describe','묘사하다'),('efficient','효율적인'),('emerge','나타나다'),
+ ('encourage','격려하다'),('essential','필수적인'),('estimate','추정하다'),('evidence','증거'),('expand','확장하다'),('frequent','잦은'),('generous','관대한'),
+ ('ignore','무시하다'),('improve','개선하다'),('include','포함시키다'),('increase','증가하다'),('influence','영향'),('maintain','유지하다'),('negative','부정적인'),
+ ('obvious','명백한'),('opportunity','기회'),('patient','참을성 있는'),('permit','허락하다'),('prefer','선호하다'),('prevent','막다'),('purchase','구매하다'),
+ ('recognize','알아보다'),('reduce','줄이다'),('reject','거절하다'),('reliable','믿을 수 있는'),('require','필요로 하다'),('responsible','책임 있는'),
+ ('satisfy','만족시키다'),('suggest','제안하다'),('suitable','적합한'),('survive','살아남다'),('temporary','일시적인'),('various','다양한')]
+EN3 = [('ambiguous','모호한'),('arbitrary','임의의'),('benevolent','자비로운'),('candid','솔직한'),('meticulous','꼼꼼한'),('conspicuous','눈에 띄는'),
+ ('deteriorate','악화되다'),('diligent','부지런한'),('elaborate','정교한'),('eloquent','유창한'),('ephemeral','덧없는'),('exacerbate','악화시키다'),
+ ('feasible','실현 가능한'),('frugal','검소한'),('gregarious','사교적인'),('hinder','방해하다'),('imminent','임박한'),('impeccable','흠잡을 데 없는'),
+ ('inevitable','피할 수 없는'),('lucrative','수익성 좋은'),('mitigate','완화하다'),('negligible','무시해도 될 정도의'),('obsolete','구식의'),
+ ('omnipotent','전능한'),('ostentatious','과시하는'),('paramount','가장 중요한'),('plausible','그럴듯한'),('pragmatic','실용적인'),('precarious','불안정한'),
+ ('prolific','다작의'),('prudent','신중한'),('relentless','끈질긴'),('reluctant','꺼리는'),('resilient','회복력 있는'),('scrutinize','면밀히 조사하다'),
+ ('spontaneous','자발적인'),('substantial','상당한'),('superfluous','불필요한'),('tedious','지루한'),('tenacious','집요한'),('ubiquitous','어디에나 있는'),
+ ('unprecedented','전례 없는'),('vague','막연한'),('versatile','다재다능한'),('vindicate','혐의를 벗기다'),('volatile','변덕스러운'),('alleviate','덜어 주다'),
+ ('compelling','설득력 있는'),('complacent','자기만족에 빠진'),('detrimental','해로운'),('discrepancy','불일치'),('entrepreneur','기업가'),('fluctuate','변동하다'),
+ ('incentive','장려책'),('jeopardize','위태롭게 하다'),('lenient','관대한'),('notorious','악명 높은'),('obstinate','고집 센'),('rectify','바로잡다'),('verbose','장황한')]
+for cat, L in (('english2', EN2), ('english3', EN3)):
+    assert len({m for _, m in L}) == len(L), cat
+    for w, m in L:
+        Q.append([cat, f'{w}의 뜻은?', m, *pick([x[1] for x in L], m)])
+    for w, m in L[::2]:
+        Q.append([cat, f'"{m}"에 알맞은 영어 단어는?', w, *pick([x[0] for x in L], w)])
+
+# ── 한자 같이 표시 (사자성어·24절기) ──
+HJ = {'오십보백보': '五十步百步'}
+HJ.update(zip('감언이설 결초보은 고진감래 과유불급 교학상장 구사일생 금상첨화 기사회생 다다익선 대기만성 동문서답 막상막하 박학다식 백년대계 백발백중 법고창신 사필귀정 새옹지마 설상가상 십중팔구 오리무중 온고지신 용두사미 우공이산 우문현답 유비무환 유유상종 유종의미 일망타진 일석이조 일장춘몽 일취월장 일편단심 자업자득 작심삼일 전화위복 점입가경 조삼모사 천고마비 천하태평 청출어람 춘하추동 타산지석'.split(),
+ '甘言利說 結草報恩 苦盡甘來 過猶不及 敎學相長 九死一生 錦上添花 起死回生 多多益善 大器晩成 東問西答 莫上莫下 博學多識 百年大計 百發百中 法古創新 事必歸正 塞翁之馬 雪上加霜 十中八九 五里霧中 溫故知新 龍頭蛇尾 愚公移山 愚問賢答 有備無患 類類相從 有終之美 一網打盡 一石二鳥 一場春夢 日就月將 一片丹心 自業自得 作心三日 轉禍爲福 漸入佳境 朝三暮四 天高馬肥 天下泰平 靑出於藍 春夏秋冬 他山之石'.split()))
+TH = dict(zip(T, '立春 雨水 驚蟄 春分 淸明 穀雨 立夏 小滿 芒種 夏至 小暑 大暑 立秋 處暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至 小寒 大寒'.split()))
+for q in Q:
+    if q[0] == 'idiom':
+        assert all(o in HJ for o in q[2:6]), q
+        q[2:6] = [f'{o} ({HJ[o]})' for o in q[2:6]]
+    if q[0] == 'solar':
+        t = q[1].split('에서 ')[1].split(' ')[0]
+        q[1] = q[1].replace(t, f'{t}({TH[t]})', 1)
+        q[2:6] = [f'{o} ({TH[o]})' for o in q[2:6]]
+        if len(q) == 6: q.append('hanja:' + TH[t])
+
+# ── 여행 문제 그림 카드 (사진 대신 그림 문자 + 나라 국기) ──
+SCENE = [('에펠탑','🗼','fr'),('콜로세움','🏛️','it'),('자유의 여신상','🗽','us'),('타지마할','🕌','in'),('앙코르와트','🛕','kh'),('마추픽추','⛰️','pe'),
+ ('오페라하우스','🎭','au'),('사그라다 파밀리아','⛪','es'),('빅벤','🕰️','gb'),('파르테논','🏛️','gr'),('후지산','🗻','jp'),('하롱베이','⛵','vn'),
+ ('브란덴부르크','🚪','de'),('피사의 사탑','🗼','it'),('나이아가라','🌊',None),('예수상','⛪','br'),('스핑크스','🐫','eg'),('루브르','🖼️','fr'),
+ ('불국사','🛕',None),('해운대','🏖️',None),('한라산','🌋',None),('하회마을','🏘️',None),('한옥마을','🍲',None),('경복궁','🏯',None),('수원 화성','🏯',None),
+ ('설악산','⛰️',None),('독도','🏝️',None),('순천만','🌾',None),('백제 유적','🏺',None),('양떼목장','🐑',None),('경포대','🌅',None),('부석사','🛕',None),
+ ('지리산','⛰️',None),('오죽헌','🎋',None)]
+for q in Q:
+    if q[0] in ('travel', 'ktravel') and len(q) == 6:
+        for key, em, cc in SCENE:
+            if key in q[1]: q.append(f'scene:{em}' + (f':{cc}' if cc else '')); break
+
 # 검사: 보기 4개가 모두 다르고 정답이 오답에 없어야 한다
 cats = {c[0] for c in CATS}
 for q in Q:
     assert q[0] in cats, q
-    assert len(q) == 6 and len(set(q[2:])) == 4, q
+    assert len(q) in (6, 7) and len(set(q[2:6])) == 4, q
+    if len(q) == 6: q.append(None)
 
 out = {'notice': '직접 만든 상식 문제예요. 틀린 문제가 있으면 알려 주세요.',
        'categories': [{'id': i, 'name': n, 'icon': ic, 'count': sum(1 for q in Q if q[0] == i)} for i, n, ic in CATS],
@@ -302,7 +361,8 @@ out = {'notice': '직접 만든 상식 문제예요. 틀린 문제가 있으면 
 (ROOT / 'data/quiz.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
 def s(v): return "'" + v.replace('\\', '\\\\').replace("'", "''") + "'"
-lines = ['-- v4: 상식 퀴즈 문제 은행 (scripts/gen-quiz.py가 만든 파일, 직접 고치지 말고 스크립트를 고쳐서 다시 만드세요)',
+lines = ['-- v5: 상식 퀴즈 문제 은행 (scripts/gen-quiz.py가 만든 파일, 직접 고치지 말고 스크립트를 고쳐서 다시 만드세요)',
+         '-- 0010 다음에 실행. 그림(media) 칸 추가. 자동 문제(번호 1~999999)만 바꾸고, 관리자가 추가한 문제(1000000번부터)는 그대로 둔다.',
          'SET NAMES utf8mb4;',
  'CREATE TABLE IF NOT EXISTS kg_quiz_questions (',
  '  id INT UNSIGNED NOT NULL PRIMARY KEY, category VARCHAR(20) NOT NULL, question VARCHAR(200) NOT NULL,',
@@ -319,9 +379,17 @@ lines = ['-- v4: 상식 퀴즈 문제 은행 (scripts/gen-quiz.py가 만든 파�
  '  answered INT UNSIGNED NOT NULL DEFAULT 0, correct INT UNSIGNED NOT NULL DEFAULT 0, best TINYINT UNSIGNED NOT NULL DEFAULT 0,',
  '  PRIMARY KEY (user_id, category)',
  ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;',
- 'DELETE FROM kg_quiz_questions;']
+ 'ALTER TABLE kg_quiz_questions ADD COLUMN IF NOT EXISTS media VARCHAR(60) NULL AFTER wrong3;',
+ 'DELETE FROM kg_quiz_questions WHERE id < 1000000;']
 for k in range(0, len(Q), 100):
-    vals = ',\n'.join(f'({k + j + 1},{s(q[0])},{s(q[1])},{s(q[2])},{s(q[3])},{s(q[4])},{s(q[5])})' for j, q in enumerate(Q[k:k + 100]))
-    lines.append(f'INSERT INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3) VALUES\n{vals};')
-(ROOT / 'db/mariadb/0010_quiz_bank.sql').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    vals = ',\n'.join(f'({k + j + 1},{s(q[0])},{s(q[1])},{s(q[2])},{s(q[3])},{s(q[4])},{s(q[5])},{s(q[6]) if q[6] else "NULL"})' for j, q in enumerate(Q[k:k + 100]))
+    lines.append(f'INSERT INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3, media) VALUES\n{vals};')
+(ROOT / 'db/mariadb/0013_quiz_bank_v5.sql').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+# 국기 그림: flag-icons(MIT) 4x3 SVG 중 쓰는 것만 화면 public/flags 로 복사 (FLAG_ICONS=압축 푼 패키지 폴더)
+import os, shutil
+src = os.environ.get('FLAG_ICONS')
+if src:
+    dst = ROOT / 'apps/game-web/public/flags'; dst.mkdir(parents=True, exist_ok=True)
+    for c in sorted(FLAGS): shutil.copy(f'{src}/flags/4x3/{c}.svg', dst / f'{c}.svg')
+    shutil.copy(f'{src}/LICENSE', dst / 'LICENSE-flag-icons.txt')
 print(len(Q), 'questions,', len(CATS), 'categories:', {c['id']: c['count'] for c in out['categories']})

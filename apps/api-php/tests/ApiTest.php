@@ -252,14 +252,20 @@ $hits[] = ['t' => $tg[0]['t'], 'at' => 999_999];           // 미래 시각
 $res = burst(8, "/v1/minigames/shoot/{$g['id']}/finish", 43, fn () => idk(), ['hits' => $hits]);
 $ok = array_values(array_filter($res, fn ($r) => $r[0] === 200));
 check(count($ok) === 1, '동시 제출 중 한 번만 정산');
-check($ok[0][1]['hits'] === $good && $good >= 30 && $ok[0][1]['reward'] === 400, "유효 명중만 인정 ($good) → 400P");
+check($ok[0][1]['hits'] === $good && $good >= 30 && $ok[0][1]['reward'] === 400 + $ok[0][1]['comboBonus'], "유효 명중만 인정 ($good) → 400P + 콤보 {$ok[0][1]['comboBonus']}P");
 check($ok[0][1]['totalWon'] > 0, '격파 금액 합계');
 $cnt = (int) $sql("SELECT COUNT(*) FROM kg_reward_ledger WHERE user_id = '" . u(43) . "' AND reason = '상품 격파 슈팅'")->fetchColumn();
 check($cnt === 1, '슈팅 보상 원장 1건');
 [, $g2] = req('POST', '/v1/minigames/shoot', 44, ['storeId' => 's03']);
 usleep(3_200_000);
 $r = req('POST', "/v1/minigames/shoot/{$g2['id']}/finish", 44, ['hits' => array_map(fn ($t) => ['t' => $t['t'], 'at' => $t['spawnMs'] + 1], array_slice($g2['targets'], 0, 12))])[1];
-check($r['points'] === 0 || $r['points'] === 200, '명중 수에 따른 단계 보상');
+check(in_array($r['points'] - $r['comboBonus'], [0, 200], true) && $r['comboBonus'] <= 300, '명중 수에 따른 단계 보상 (+콤보)');
+// 콤보: 0.2초 간격 5연속 → 5콤보 60P
+[, $g3] = req('POST', '/v1/minigames/shoot', 45, ['storeId' => 's03']);
+usleep(3_200_000);
+$five = array_values(array_filter($g3['targets'], fn ($t) => $t['spawnMs'] < 200));
+$cr = req('POST', "/v1/minigames/shoot/{$g3['id']}/finish", 45, ['hits' => array_map(fn ($i) => ['t' => $five[$i]['t'], 'at' => 200 + $i * 150], array_keys(array_slice($five, 0, 5)))])[1];
+check(count($five) < 2 || ($cr['combos'] === [min(5, count($five))] && $cr['comboBonus'] > 0), '격파 콤보 보너스');
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000}', 'test')");
 
 // ── 가격 맞히기 퀴즈 ──
@@ -456,7 +462,7 @@ check(count(array_filter($fr, fn ($r) => $r[0] === 200)) === 1, '선물 상자: 
 
 // ── 상식 퀴즈 30분야 ──
 [$c, $qb] = req('GET', '/v1/quiz/bank', 82);
-check($c === 200 && count($qb['categories']) === 30 && array_sum(array_column($qb['categories'], 'count')) >= 700, '퀴즈: 30분야·700문제 이상');
+check($c === 200 && count($qb['categories']) >= 30 && array_sum(array_column($qb['categories'], 'count')) >= 700, '퀴즈: 30분야·700문제 이상');
 check(req('POST', '/v1/quiz/bank/start', 82, ['category' => 'nope'])[1]['code'] === 'BAD_CATEGORY', '퀴즈: 없는 분야 거부');
 [$c, $run] = req('POST', '/v1/quiz/bank/start', 82, ['category' => 'capital']);
 check($c === 200 && count($run['questions']) === 10 && count($run['questions'][0]['choices']) === 4 && !isset($run['questions'][0]['answer']), '퀴즈: 10문제·정답은 숨김');

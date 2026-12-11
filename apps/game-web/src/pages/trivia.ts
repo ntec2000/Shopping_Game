@@ -1,3 +1,4 @@
+import { quizMedia } from '../ui/quizmedia.ts';
 import { api, type TriviaBank, type TriviaRun } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion, set, withBusy } from '../ui/dom.ts';
@@ -68,7 +69,7 @@ export function triviaPlayPage(category: string): Page {
           q++; show();
         } catch (e) { showError(e); }
       }));
-      set(stage, h('p', { class: 'qz__no num' }, `${q + 1} / ${run.questions.length}`), h('h2', { class: 'qz__q' }, qq.q), h('div', { class: 'choices' }, ...buttons));
+      set(stage, h('p', { class: 'qz__no num' }, `${q + 1} / ${run.questions.length}`), qq.media ? quizMedia(qq.media) : null, h('h2', { class: 'qz__q' }, qq.q), h('div', { class: 'choices' }, ...buttons));
     };
     const done = (r: NonNullable<Awaited<ReturnType<typeof api.triviaAnswer>>['result']>) => {
       if (r.earned > 0) void refreshPoints();

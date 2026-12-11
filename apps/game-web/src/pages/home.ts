@@ -4,7 +4,8 @@ import { fmtClock, fmtNum, fmtPoint, fmtWon, h, svg, toast, withBusy, set } from
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
-import { stampBoard } from '../ui/stamp.ts';
+import { stampBoard, stampDates } from '../ui/stamp.ts';
+import { openModal } from '../ui/modal.ts';
 import { maybeShowNotices } from '../ui/ads.ts';
 import { kstDay } from '../config.ts';
 
@@ -70,20 +71,46 @@ export function homePage(): Page {
     return wrap;
   }
 
+  /** 출석: 홈에는 날짜 도장판, 누르면 팝업에서 도장을 쾅 찍는다 (하루 한 번은 홈을 열 때 자동으로 팝업) */
+  function attendanceBoard(sum: RewardSummary, onStamp: () => Promise<number | null>) {
+    const a = sum.attendance;
+    const filled = a.todayClaimed ? a.streak : a.streak % 7;
+    return stampBoard({ filled, todayDone: a.todayClaimed, perDay: a.rewards[0] ?? 0, bonus: a.weekBonus,
+      dates: stampDates(a.todayClaimed ? Math.max(0, a.streak - 1) : a.streak % 7), onStamp });
+  }
+  function openAttendance(sum: RewardSummary) {
+    let got: number | null = null;
+    const amount = h('b', { class: 'att__amt num' }, '');
+    const board = attendanceBoard(sum, async () => {
+      try {
+        const before = s!.points;
+        s = await api.claimAttendance(); haptic('success'); got = s.points - before;
+        return s.attendance.streak;
+      } catch (e) { showError(e); return null; }
+    });
+    const card = h('div', { class: 'att' },
+      h('div', { class: 'att__hero', 'aria-hidden': 'true' }, h('img', { src: './kkakkaba-symbol.svg', alt: '' }), h('span', { class: 'att__coin' }, 'P')),
+      h('h2', { class: 'att__t' }, '7일 연속 출석하고 포인트 받기'),
+      h('p', { class: 'att__sub' }, `매일 ${fmtNum(sum.attendance.rewards[0] ?? 0)}P · 7일째 ${fmtNum(sum.attendance.weekBonus)}P 보너스 · 하루 빠지면 처음부터`),
+      board.el, amount);
+    const m = openModal(card, { label: '출석 도장', onClose: () => { if (got !== null) render(); } });
+    // 도장이 찍히면 금액이 튀어 오른다
+    card.querySelector('.u353-go')?.addEventListener('click', () => {
+      const t = setInterval(() => {
+        if (got === null) return; clearInterval(t);
+        amount.textContent = `+${fmtNum(got)}P`; amount.classList.add('is-on'); void refreshPoints(s!.points);
+        toast(s!.attendance.streak === 7 ? `7일 완성! ${fmtNum(s!.attendance.weekBonus)}P 보너스` : `출석 ${fmtNum(got)}P 받았어요`);
+        setTimeout(m.close, 1900);
+      }, 120);
+      setTimeout(() => clearInterval(t), 8000);
+    });
+  }
   function attendanceRow(sum: RewardSummary) {
     const a = sum.attendance;
-    const board = stampBoard({
-      filled: a.todayClaimed ? a.streak : a.streak % 7, todayDone: a.todayClaimed, perDay: a.rewards[0] ?? 0, bonus: a.weekBonus,
-      onStamp: async () => {
-        try {
-          s = await api.claimAttendance(); haptic('success');
-          toast(s.attendance.streak === 7 ? `7일 완성! ${fmtNum(s.attendance.weekBonus)}P 보너스` : `출석 ${fmtNum(s.attendance.rewards[0] ?? 0)}P 받았어요`);
-          void refreshPoints(s.points);
-          setTimeout(render, 1500); // 도장 애니메이션 뒤에 지갑·오늘 막대 갱신
-          return s.attendance.streak;
-        } catch (e) { showError(e); return null; }
-      },
-    });
+    const board = attendanceBoard(sum, async () => { openAttendance(s!); return null; });
+    // 하루 한 번 자동 팝업 (출석 전일 때만)
+    const day = kstDay(Date.now());
+    if (!a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(() => openAttendance(s!), 400); }
     return h('div', { class: 'row row--stamp' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
   }
 

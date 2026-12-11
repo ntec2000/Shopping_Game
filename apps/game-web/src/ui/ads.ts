@@ -1,3 +1,4 @@
+import { modalOpen } from './modal.ts';
 import { api, type Ad } from '../api/index.ts';
 import { h } from './dom.ts';
 import { cardDeck } from './deck.ts';
@@ -30,6 +31,10 @@ export async function maybeShowNotices(day: string) {
   try { if (localStorage.getItem(KEY) === day) return; } catch { /* 저장소 없음: 매번 보여도 괜찮다 */ }
   const ads = (await loadAds()).filter((a) => a.slot === 'popup');
   if (!ads.length) return;
+  // 출석 팝업 같은 다른 팝업이 먼저 떠 있으면 닫힌 뒤에 보여 준다
+  await new Promise((r) => setTimeout(r, 700));
+  while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true }));
+  if (!location.hash || location.hash === '#/' || location.hash === '#') { /* 홈에 있을 때만 */ } else return;
   cardDeck(ads.map((a) => ({ label: a.label ?? '공지', title: a.title, body: a.body ?? '', href: safeHref(a.href), cta: a.cta })), {
     onClose: (hideToday) => { if (hideToday) try { localStorage.setItem(KEY, day); } catch { /* 무시 */ } },
   });

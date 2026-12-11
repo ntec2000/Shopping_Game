@@ -7,12 +7,23 @@ const logo = (cls: string) => h('img', { class: cls, src: './kkakkaba-symbol.svg
 export interface StampBoard { el: HTMLElement; stamp: (n: number) => Promise<void> }
 
 /** @param filled 이미 찍힌 칸 수(0~7) @param onStamp 서버에 출석 요청, 성공하면 새 칸 수 */
-export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: number; bonus: number; onStamp: () => Promise<number | null> }): StampBoard {
+const WD = '일월화수목금토';
+/** 칸마다 실제 날짜·요일: 오늘이 몇 번째 칸인지로 거꾸로 계산 (KST) */
+export function stampDates(todayIdx: number, now = Date.now()): string[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now + 9 * 3600e3 + (i - todayIdx) * 86400e3);
+    return i === todayIdx ? '오늘' : `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WD[d.getUTCDay()]})`;
+  });
+}
+
+export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: number; bonus: number; dates?: string[]; onStamp: () => Promise<number | null> }): StampBoard {
   const slots = Array.from({ length: 7 }, (_, i) => {
     const ink = h('span', { class: 'u353-ink' }, logo('u353-logo'), h('b', { class: 'num' }, `${i + 1}일`));
     ink.style.setProperty('--r', `${((i * 37) % 30) - 15}deg`);
     if (i < opts.filled) ink.classList.add('is-on');
-    return h('div', { class: `u353-sl${i === 6 ? ' is-big' : ''}`, 'aria-label': `${i + 1}일차${i < opts.filled ? ' 출석함' : ''}` }, h('i', { 'aria-hidden': 'true' }, i === 6 ? '🎁' : 'P'), ink);
+    const dt = opts.dates?.[i];
+    return h('div', { class: `u353-sl${i === 6 ? ' is-big' : ''}${dt === '오늘' ? ' is-today' : ''}`, 'aria-label': `${dt ?? ''} ${i + 1}일차${i < opts.filled ? ' 출석함' : ''}` }, h('i', { 'aria-hidden': 'true' }, i === 6 ? '🎁' : 'P'), ink,
+      dt ? h('small', { class: 'u353-dt num' }, dt) : null);
   });
   let n = opts.filled;
   const bar = h('i', {});

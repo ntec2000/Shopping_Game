@@ -52,7 +52,7 @@ final class QuizBank
     {
         if (!is_string($category) || !isset($this->cats()[$category])) throw ApiError::badRequest('BAD_CATEGORY', '없는 분야예요');
         $n = $this->c('questions');
-        $qs = $this->db->all('SELECT id, question, answer, wrong1, wrong2, wrong3 FROM kg_quiz_questions WHERE category = ? AND active = 1 ORDER BY RAND() LIMIT ' . $n, [$category]);
+        $qs = $this->db->all('SELECT id, question, answer, wrong1, wrong2, wrong3, media FROM kg_quiz_questions WHERE category = ? AND active = 1 ORDER BY RAND() LIMIT ' . $n, [$category]);
         if (count($qs) < 4) throw ApiError::conflict('QUIZ_EMPTY', '이 분야는 아직 문제가 모자라요');
         $day = Db::kstDay($this->db->nowMs());
         $id = Game::uuid();
@@ -61,7 +61,7 @@ final class QuizBank
             $order = [0, 1, 2, 3]; shuffle($order);
             $opts = [$q['answer'], $q['wrong1'], $q['wrong2'], $q['wrong3']];
             $items[] = ['q' => (int) $q['id'], 'ans' => array_search(0, $order, true), 'pick' => null];
-            $view[] = ['n' => $i, 'q' => $q['question'], 'choices' => array_map(fn ($k) => $opts[$k], $order)];
+            $view[] = ['n' => $i, 'q' => $q['question'], 'choices' => array_map(fn ($k) => $opts[$k], $order)] + ($q['media'] ?? null ? ['media' => $q['media']] : []);
         }
         $this->db->tx(function () use ($userId, $id, $category, $items, $day) {
             $this->ledger->lockWallet($userId);

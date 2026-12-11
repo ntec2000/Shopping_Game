@@ -288,7 +288,7 @@ final class Admin
     private function saveQuiz(array $b): array
     {
         $f = $this->checkQuiz($b);
-        $id = isset($b['id']) && is_int($b['id']) ? $b['id'] : (int) ($this->db->one('SELECT COALESCE(MAX(id),0)+1 n FROM kg_quiz_questions')['n']);
+        $id = isset($b['id']) && is_int($b['id']) ? $b['id'] : (int) ($this->db->one('SELECT GREATEST(COALESCE(MAX(id),0)+1, 1000000) n FROM kg_quiz_questions')['n']);
         $this->db->run('REPLACE INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3, active) VALUES (?,?,?,?,?,?,?,1)', [$id, ...$f]);
         $this->audit('quiz.save', true, ['id' => $id]);
         return ['ok' => true, 'id' => $id];
@@ -313,7 +313,7 @@ final class Admin
             catch (ApiError $e) { throw ApiError::badRequest('BAD_QUIZ', ($i + 1) . '번째 줄: ' . $e->getMessage()); }
         }
         $this->db->tx(function () use ($rows) {
-            $next = (int) ($this->db->one('SELECT COALESCE(MAX(id),0)+1 n FROM kg_quiz_questions FOR UPDATE')['n']);
+            $next = (int) ($this->db->one('SELECT GREATEST(COALESCE(MAX(id),0)+1, 1000000) n FROM kg_quiz_questions FOR UPDATE')['n']);
             foreach ($rows as $k => $f) $this->db->run('INSERT INTO kg_quiz_questions (id, category, question, answer, wrong1, wrong2, wrong3) VALUES (?,?,?,?,?,?,?)', [$next + $k, ...$f]);
         });
         $this->audit('quiz.import', true, ['count' => count($rows)]);

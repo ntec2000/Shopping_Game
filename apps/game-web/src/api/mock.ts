@@ -15,6 +15,7 @@ import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits } from './minigames.ts';
+import { comboOf } from './combo.ts';
 import type { Ad, FunKind, TriviaAnswer, TriviaRun, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
@@ -310,7 +311,7 @@ export class MockApi implements Api {
     const questions = pool.map((q, n) => {
       const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
       ans.push(order.indexOf(0));
-      return { n, q: q[1]!, choices: order.map((k) => q[2 + k]!) };
+      return { n, q: q[1]!, choices: order.map((k) => q[2 + k]!), ...(q[6] ? { media: q[6] as string } : {}) };
     });
     t.cur = { id: rid(), cat: category, ans, picks: ans.map(() => null), earned: 0 }; this.save();
     return { id: t.cur.id, category: cat!, questions, rewarded: t.runs <= C.quizBank.dailyRuns, pointsPerCorrect: C.quizBank.pointsPerCorrect };
@@ -659,9 +660,12 @@ export class MockApi implements Api {
     g.done = true;
     const items = this.ITEMS;
     const valid = validHits(g.targets, hits, elapsed, c.minHitGapMs);
-    const points = tierPoints(valid.length, c.tiers);
+    const vs = new Set(valid), seen = new Set<number>();
+    const ats = [...hits].sort((a, b) => a.at - b.at).filter((x) => { const tg = g.targets[x.t]; if (!tg || !vs.has(tg) || seen.has(x.t)) return false; seen.add(x.t); return true; }).map((x) => x.at);
+    const cb = comboOf(ats, c);
+    const points = tierPoints(valid.length, c.tiers) + cb.bonus;
     const [reward, limitReached] = points > 0 ? this.payMini('shoot', points, '상품 격파 슈팅', g.id) : [0, false];
-    return { hits: valid.length, submitted: hits.length, totalWon: valid.reduce((a, t) => a + items.get(t.itemId)!.price, 0), points, reward, limitReached };
+    return { hits: valid.length, submitted: hits.length, totalWon: valid.reduce((a, t) => a + items.get(t.itemId)!.price, 0), points, comboBonus: cb.bonus, combos: cb.combos, reward, limitReached };
   }
 
 }

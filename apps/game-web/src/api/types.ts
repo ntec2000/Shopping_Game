@@ -51,7 +51,7 @@ export type FunKind = 'roulette' | 'gift' | 'fortune';
 export interface FunResult { prize: number; slot: number | null; credited: number; points: number; limited: boolean }
 export interface TriviaCategory { id: string; name: string; icon: string; count: number; my: { answered: number; correct: number; best: number } }
 export interface TriviaBank { categories: TriviaCategory[]; questionsPerRun: number; pointsPerCorrect: number; todayRuns: number; dailyRuns: number }
-export interface TriviaRun { id: string; category: { id: string; name: string; icon: string }; questions: { n: number; q: string; choices: string[] }[]; rewarded: boolean; pointsPerCorrect: number }
+export interface TriviaRun { id: string; category: { id: string; name: string; icon: string }; questions: { n: number; q: string; choices: string[]; media?: string }[]; rewarded: boolean; pointsPerCorrect: number }
 export interface TriviaAnswer {
   correct: boolean; answer: number; credited: number; answered: number; score: number; done: boolean;
   result: { score: number; total: number; earned: number; category: { answered: number; correct: number; best: number } } | null;
@@ -131,7 +131,7 @@ export interface FlipResult {
 export interface ShootTarget { t: number; itemId: string; spawnMs: number; lane: number; lifeMs: number }
 export interface ShootGame { id: string; storeId: string; durationMs: number; targets: ShootTarget[]; startedAt: string }
 export interface ShootHit { t: number; at: number }
-export interface ShootResult { hits: number; submitted: number; totalWon: number; points: number; reward: number; limitReached: boolean }
+export interface ShootResult { hits: number; submitted: number; totalWon: number; points: number; comboBonus?: number; combos?: number[]; reward: number; limitReached: boolean }
 
 export interface Api {
   readonly mode: 'mock' | 'http';

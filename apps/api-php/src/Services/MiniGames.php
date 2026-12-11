@@ -276,15 +276,28 @@ final class MiniGames
                 if ($tg === null || isset($seen[$h['t']])) continue;               // 없는 표적·중복 명중
                 if ($h['at'] < $tg['spawnMs'] || $h['at'] > $tg['spawnMs'] + $tg['lifeMs']) continue; // 화면에 없던 시각
                 if ($h['at'] > $elapsed || $h['at'] - $last < (int) $c['minHitGapMs']) continue;   // 미래 시각·사람이 못 하는 연속 명중
-                $seen[$h['t']] = true; $last = $h['at']; $valid[] = $tg;
+                $seen[$h['t']] = true; $valid[] = $tg + ['at' => $h['at'], 'gap' => $h['at'] - $last]; $last = $h['at'];
             }
+            // 콤보: 짧은 간격(comboGapMs)으로 2~5개 연속 격파하면 보너스. 5개 차면 새 콤보 시작, 합계 상한 comboMax
+            [$combos, $bonus, $chain] = [[], 0, 0];
+            $close = function () use (&$chain, &$combos, &$bonus, $c) {
+                if ($chain >= 2) { $combos[] = $chain; $bonus += (int) ($c['comboPoints'][min($chain, 5)] ?? 0); }
+                $chain = 0;
+            };
+            foreach ($valid as $v) {
+                if ($chain > 0 && ($v['gap'] > (int) $c['comboGapMs'] || $chain >= 5)) $close();
+                $chain++;
+            }
+            $close();
+            $bonus = min($bonus, (int) $c['comboMax']);
             $won = 0;
             foreach ($valid as $tg) $won += $this->allItems()[$tg['itemId']]['price'];
             $points = 0;
             foreach ($c['tiers'] as [$need, $p]) if (count($valid) >= $need) { $points = $p; break; }
+            $points += $bonus;
             [$reward, $limited] = $points > 0 ? $this->pay($userId, 'mini_shoot', $points, '상품 격파 슈팅', $sessionId) : [0, false];
             $this->db->run("UPDATE kg_minigame_sessions SET status = 'DONE', finished_at = ?, reward = ? WHERE id = ?", [Db::msToDt($now), $reward, $sessionId]);
-            return ['hits' => count($valid), 'submitted' => count($hits), 'totalWon' => $won, 'points' => $points, 'reward' => $reward, 'limitReached' => $limited];
+            return ['hits' => count($valid), 'submitted' => count($hits), 'totalWon' => $won, 'points' => $points, 'comboBonus' => $bonus, 'combos' => $combos, 'reward' => $reward, 'limitReached' => $limited];
         });
     }
 
