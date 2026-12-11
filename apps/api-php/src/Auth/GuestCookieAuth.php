@@ -54,11 +54,22 @@ final class GuestCookieAuth implements Auth
         return [$uid, $cookie];
     }
 
+    /** KG_ALLOWED_ORIGIN: 쉼표로 여러 개. https://kkakkaba.com 이면 https://www.kkakkaba.com 도 같이 허용 */
+    private function originOk(string $origin): bool
+    {
+        foreach (array_filter(array_map('trim', explode(',', $this->allowedOrigin))) as $o) {
+            $o = rtrim($o, '/');
+            $www = preg_replace('#^(https?://)(?!www\.)#', '$1www.', $o);
+            if (hash_equals($o, $origin) || hash_equals((string) $www, $origin)) return true;
+        }
+        return false;
+    }
+
     private function checkOrigin(Request $req, bool $always = false): void
     {
         if ($req->method !== 'POST' && !$always) return;
         $origin = $req->header('origin');
-        if ($origin === null || !hash_equals($this->allowedOrigin, $origin)) throw new ApiError(403, 'FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요');
+        if ($origin === null || !$this->originOk($origin)) throw new ApiError(403, 'FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요');
     }
 
     private function sign(string $data): string

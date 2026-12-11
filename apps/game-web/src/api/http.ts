@@ -11,8 +11,9 @@ export class HttpApi implements Api {
   private readonly base: string;
   private guestTried = false;
   constructor(base: string) {
-    const u = new URL(base);
-    if (u.protocol !== 'https:') throw new Error('API 주소는 https만 허용합니다');
+    // '/api' 처럼 상대 주소면 지금 열린 주소(kkakkaba.com 또는 www.kkakkaba.com) 기준 → 항상 같은 출처라 쿠키·Origin 문제가 없다
+    const u = new URL(base, location.href);
+    if (u.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) throw new Error('API 주소는 https만 허용합니다');
     this.base = u.toString().replace(/\/$/, '');
   }
 

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 STAMP=$(date +%Y%m%d-%H%M)
 OUT=out/pkg; rm -rf "$OUT"; mkdir -p "$OUT"/{kg-api/data,www/api,www/reward,sql/staging-only}
 # 1) 화면: 실제 API 모드로 빌드
-(cd apps/game-web && VITE_API_MODE=http VITE_API_BASE=https://kkakkaba.com/api npx vite build --outDir "../../$OUT/www/reward" --emptyOutDir >/dev/null)
+(cd apps/game-web && VITE_API_MODE=http VITE_API_BASE=/api npx vite build --outDir "../../$OUT/www/reward" --emptyOutDir >/dev/null)
 cp deploy/reward.htaccess "$OUT/www/reward/.htaccess"
 mkdir -p "$OUT/www/reward/uploads" && cp deploy/uploads.htaccess "$OUT/www/reward/uploads/.htaccess" # 매장 상품 사진 (스크립트 실행 차단)
 # 2) API 입구 (웹 루트 안)

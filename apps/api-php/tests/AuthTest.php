@@ -27,6 +27,8 @@ $check($r('GET', '/v1/rewards/summary', ['cookie' => $cookie . 'x'])[0] === 401,
 $check($r('POST', '/v1/rewards/attendance/claim', ['cookie' => $cookie, 'idempotency-key' => 'abcdefgh1'])[0] === 403, 'POST Origin 없으면 403 (CSRF)');
 $check($r('POST', '/v1/rewards/attendance/claim', ['cookie' => $cookie, 'origin' => 'https://evil.example', 'idempotency-key' => 'abcdefgh2'])[0] === 403, '다른 Origin 403');
 $check($r('POST', '/v1/rewards/attendance/claim', ['cookie' => $cookie, 'origin' => $origin, 'idempotency-key' => 'abcdefgh3'])[0] === 200, '정상 Origin 200');
+$check($r('POST', '/v1/rewards/timer/start', ['cookie' => $cookie, 'origin' => 'https://www.kkakkaba.com', 'idempotency-key' => 'abcdefgh4'])[0] !== 403, 'www Origin 허용');
+$check($r('POST', '/v1/rewards/timer/start', ['cookie' => $cookie, 'origin' => 'https://www.kkakkaba.com.evil.example', 'idempotency-key' => 'abcdefgh5'])[0] === 403, '비슷한 가짜 Origin 403');
 $db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$body['userId']]);
 $check($r('GET', '/v1/rewards/summary', ['cookie' => $cookie])[0] === 401, 'token_version 올리면 쿠키 무효');
 $codes = array_map(fn () => $r('POST', '/v1/auth/guest', ['origin' => $origin, 'x-test-ip' => '2.2.2.2'])[0], range(1, 7));
