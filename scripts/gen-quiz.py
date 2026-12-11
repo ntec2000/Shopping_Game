@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 CATS = [
  ('capital','수도','🏛️'),('flag','국기','🚩'),('currency','화폐','💱'),('continent','대륙','🌍'),('domain','국가 도메인','🌐'),
- ('element','원소 기호','⚗️'),('math','암산','➗'),('solar','24절기','🌾'),('khistory','한국사','📜'),('whistory','세계사','🏺'),
+ ('element','원소 기호','⚗️'),('math','암산 (하)','➗'),('solar','24절기','🌾'),('khistory','한국사','📜'),('whistory','세계사','🏺'),
  ('travel','세계 여행','✈️'),('ktravel','국내 여행','🗺️'),('food','세계 음식','🍜'),('idiom','사자성어','📘'),('spell','맞춤법','✏️'),
  ('slang','신조어·줄임말','💬'),('proverb','속담','🗣️'),('english','영어 단어 (하)','🔤'),('english2','영어 단어 (중)','📗'),('english3','영어 단어 (상)','📕'),('hanja','한자','🈶'),('science','과학','🔬'),
  ('animal','동물','🐾'),('space','우주','🪐'),('body','인체','🫀'),('geo','세계 지리','🏔️'),('sports','스포츠','⚽'),
@@ -335,6 +335,12 @@ for q in Q:
         q[1] = q[1].replace(t, f'{t}({TH[t]})', 1)
         q[2:6] = [f'{o} ({TH[o]})' for o in q[2:6]]
         if len(q) == 6: q.append('hanja:' + TH[t])
+
+# ── v5 확대: 계산 문제·나라 추가·반대 방향 문제·연예 상식 (scripts/quiz_more.py) ──
+import sys; sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import quiz_more
+CATS += quiz_more.EXTRA_CATS
+quiz_more.more(Q, R, pick, C, (('english2', EN2), ('english3', EN3)), FLAGS, iso)
 
 # ── 여행 문제 그림 카드 (사진 대신 그림 문자 + 나라 국기) ──
 SCENE = [('에펠탑','🗼','fr'),('콜로세움','🏛️','it'),('자유의 여신상','🗽','us'),('타지마할','🕌','in'),('앙코르와트','🛕','kh'),('마추픽추','⛰️','pe'),
