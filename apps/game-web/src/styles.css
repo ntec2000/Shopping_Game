@@ -1329,3 +1329,43 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 /* 한 줄 공지 (모양은 src/news/ticker.ts 그림자 DOM 안, 여기선 자리와 색만) */
 .newsbar { margin: 6px 12px 0; --kg-news-bg: var(--surface); --kg-news-line: var(--line); --kg-news-tag-bg: var(--surface-2); --kg-news-tag-fg: var(--mint-ink); --kg-news-sub: var(--ink-3); --kg-news-urgent: var(--danger); }
 @media (min-width: 1024px) { .newsbar { margin: 6px 0 0; } }
+
+/* ───────── 전국 공연·행사: 날짜 띠 + 티켓 모양 카드 ───────── */
+.evhead { padding-bottom: 14px; }
+.evstrip, .evchips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 10px 0 2px; scroll-snap-type: x proximity; }
+.evstrip::-webkit-scrollbar, .evchips::-webkit-scrollbar { display: none; }
+.evday { flex: 0 0 52px; display: grid; justify-items: center; gap: 2px; padding: 8px 0 10px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; scroll-snap-align: start; }
+.evday small { font-size: .6875rem; color: var(--ink-3); }
+.evday b { font-size: 1.25rem; line-height: 1; }
+.evday--wkend b { color: var(--mint-ink); }
+.evday[aria-pressed='true'] { background: var(--purple); border-color: var(--purple); }
+.evday[aria-pressed='true'] small, .evday[aria-pressed='true'] b { color: #fff; }
+.evchip { flex: 0 0 auto; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.evchip[aria-pressed='true'] { background: var(--purple-wash); border-color: var(--purple); color: var(--ink); }
+.evseg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; padding: 4px; border-radius: 14px; background: var(--bg); }
+.evseg .evchip { border: 0; border-radius: 10px; padding: 8px 4px; }
+.evseg .evchip[aria-pressed='true'] { background: var(--surface-2); color: var(--ink); }
+.evnote { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--mint-wash); color: var(--mint-ink); font-size: .8125rem; }
+.evlist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.evlist[aria-busy='true'] { opacity: .55; transition: opacity .2s; }
+.evcard { position: relative; display: grid; grid-template-columns: 76px 1fr; min-height: 96px; border-radius: 18px; background: var(--surface); color: var(--ink); text-decoration: none; overflow: hidden; }
+a.evcard:active { background: var(--surface-2); }
+/* 꼬리표와 본문 사이: 점선 + 위아래 반원 홈 (티켓 절취선) */
+.evcard::before, .evcard::after { content: ''; position: absolute; left: 67px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); }
+.evcard::before { top: -9px; } .evcard::after { bottom: -9px; }
+.evstub { display: grid; place-content: center; justify-items: center; gap: 4px; border-right: 2px dashed var(--line); padding: 8px 4px; }
+.evstub b { font-size: 1.25rem; letter-spacing: -.02em; }
+.evstub small { font-size: .6875rem; font-weight: 700; color: var(--ink-3); }
+.evstub--live small { color: var(--mint-ink); }
+.evmain { padding: 14px 16px 12px 18px; min-width: 0; }
+.evtitle { margin: 0; font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.evmeta { margin: 4px 0 0; font-size: .8125rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.evtags { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .75rem; }
+.evtag { padding: 2px 8px; border-radius: 6px; background: var(--purple-wash); color: var(--purple-ink); font-weight: 600; }
+.evdates { margin-left: auto; color: var(--ink-3); }
+.evempty { padding: 28px 16px; text-align: center; color: var(--ink-2); background: var(--surface); border-radius: 18px; }
+.evfoot { margin: 16px 4px 8px; font-size: .75rem; color: var(--ink-3); line-height: 1.6; }
+.evfoot p { margin: 0 0 4px; }
+.evfoot a { color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .evlist[aria-busy='true'] { transition: none; } }

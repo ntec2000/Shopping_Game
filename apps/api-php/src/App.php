@@ -16,6 +16,7 @@ use Kkb\Services\Fun;
 use Kkb\Services\Link;
 use Kkb\Services\Live;
 use Kkb\Services\MiniGames;
+use Kkb\Services\Events;
 use Kkb\Services\News;
 use Kkb\Services\QuizBank;
 use Kkb\Services\Stores;
@@ -42,6 +43,7 @@ final class App
     public Admin $admin;
     public AdPoints $adPoints;
     public News $news;
+    public Events $events;
 
     public function __construct(
         private readonly Db $db,
@@ -74,6 +76,9 @@ final class App
         $this->admin->adPoints = $this->adPoints;
         $this->news = new News($db, $cfg);
         $this->admin->news = $this->news;
+        $this->events = new Events($db, $cfg);
+        $this->events->samplePath = "$data/events-sample.json";
+        $this->admin->events = $this->events;
     }
 
     public function game(): Game { return $this->game; }
@@ -90,6 +95,7 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/events') return [200, $this->events->feed($req->query), ['Cache-Control' => 'public, max-age=300']]; // 공개: 전국 공연·행사 (서버 캐시)
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $route = $this->route($req);

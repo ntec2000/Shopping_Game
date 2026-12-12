@@ -1,0 +1,21 @@
+{
+  "_note": "API 키가 없을 때 보여 주는 예시. 실제 공연·행사가 아니다. s = 오늘부터 시작까지 날짜 수(음수면 이미 시작), d = 기간(일)",
+  "items": [
+    { "kind": "show", "title": "[예시] 겨울 가족 뮤지컬", "place": "예시 아트홀", "region": "서울", "genre": "뮤지컬", "s": -10, "d": 40 },
+    { "kind": "show", "title": "[예시] 신년 클래식 갈라", "place": "예시 콘서트홀", "region": "서울", "genre": "서양음악(클래식)", "s": 3, "d": 1 },
+    { "kind": "show", "title": "[예시] 소극장 코미디 연극", "place": "예시 소극장", "region": "서울", "genre": "연극", "s": -30, "d": 90 },
+    { "kind": "festival", "title": "[예시] 바닷가 불빛 축제", "place": "예시 해변 일대", "region": "부산", "genre": "축제", "s": -5, "d": 25 },
+    { "kind": "show", "title": "[예시] 인디 밴드 합동 공연", "place": "예시 라이브홀", "region": "부산", "genre": "대중음악", "s": 6, "d": 2 },
+    { "kind": "festival", "title": "[예시] 겨울 눈꽃 축제", "place": "예시 산림공원", "region": "강원", "genre": "축제", "s": 10, "d": 20 },
+    { "kind": "festival", "title": "[예시] 얼음 낚시 체험 행사", "place": "예시 저수지", "region": "강원", "genre": "체험", "s": 20, "d": 15 },
+    { "kind": "show", "title": "[예시] 어린이 인형극", "place": "예시 문화회관", "region": "경기", "genre": "아동", "s": 0, "d": 14 },
+    { "kind": "festival", "title": "[예시] 야시장 먹거리 장터", "place": "예시 시장 거리", "region": "경기", "genre": "행사", "s": -2, "d": 30 },
+    { "kind": "show", "title": "[예시] 국악 송년 무대", "place": "예시 국악당", "region": "전북", "genre": "한국음악(국악)", "s": 4, "d": 2 },
+    { "kind": "festival", "title": "[예시] 귤 따기 체험 축제", "place": "예시 농원", "region": "제주", "genre": "체험", "s": -7, "d": 21 },
+    { "kind": "show", "title": "[예시] 현대무용 쇼케이스", "place": "예시 예술회관", "region": "대구", "genre": "무용", "s": 8, "d": 3 },
+    { "kind": "festival", "title": "[예시] 해넘이·해맞이 행사", "place": "예시 바닷가", "region": "전남", "genre": "행사", "s": 18, "d": 2 },
+    { "kind": "show", "title": "[예시] 마술 가족 공연", "place": "예시 시민회관", "region": "대전", "genre": "복합", "s": 1, "d": 10 },
+    { "kind": "festival", "title": "[예시] 빛 터널 정원 축제", "place": "예시 수목원", "region": "충남", "genre": "축제", "s": -15, "d": 60 },
+    { "kind": "show", "title": "[예시] 뮤지컬 갈라 콘서트", "place": "예시 아트센터", "region": "인천", "genre": "뮤지컬", "s": 12, "d": 2 }
+  ]
+}
