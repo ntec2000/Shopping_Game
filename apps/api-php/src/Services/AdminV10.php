@@ -51,9 +51,10 @@ final class AdminV10
         };
     }
 
-    private function set(string $table, int $id, string $from, string $to, bool $decided = false): array
+    /** $table·$from 은 위 match 의 고정 문자열만 (사용자 입력 아님) */
+    private function set(string $table, int $id, string $from, string $to): array
     {
-        $n = $this->db->run("UPDATE $table SET status = ?" . ($decided ? ', decided_at = UTC_TIMESTAMP(3)' : '') . " WHERE id = ? AND status IN ($from)", [$to, $id])->rowCount();
+        $n = $this->db->run("UPDATE $table SET status = ? WHERE id = ? AND status IN ($from)", [$to, $id])->rowCount();
         if (!$n) throw ApiError::conflict('DONE', '이미 처리했거나 없는 항목이에요');
         return ['ok' => true, 'status' => $to];
     }

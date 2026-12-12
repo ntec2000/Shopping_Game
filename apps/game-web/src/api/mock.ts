@@ -23,6 +23,7 @@ import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plan
 import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
 import { sampleRows } from '../lotto/stats.ts';
 import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
+import { perksMock, type PerkCtx } from '../perks/mock.ts';
 import { MISSIONS, MISSION_BONUS, INVITE_MAX, INVITE_POINTS, STAMP_GOAL, STAMP_POINTS, HEALTH_MIN, HEALTH_POINTS, maskName, mondayOf, pickMissions, validCode } from '../extras/extras.ts';
 import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
@@ -95,8 +96,8 @@ function crc32(str: string): number {
   for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
   return (~c) >>> 0;
 }
-const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health' };
-const EXEMPT = ['attendance-week', 'merge', 'admin', 'raffle'];
+const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
+const EXEMPT = ['attendance-week', 'merge', 'admin', 'raffle', 'rankbonus'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
 };
@@ -106,7 +107,18 @@ const rid = () => crypto.randomUUID();
 export class MockApi implements Api {
   readonly mode = 'mock' as const;
   private market?: MarketMock;
-  raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> { return (this.market ??= new MarketMock()).route<T>(method, path, body); }
+  async raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    const p = path.split('?')[0]!;
+    if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
+    if (p.startsWith('/v1/perks')) {
+      await delay();
+      const x = this.ex() as NonNullable<State['extras']> & { perks?: PerkCtx['st'] };
+      return perksMock({ ledger: this.s.ledger, credit: (a, r, k) => this.credit(a, r, k), claims: x.claims, points: () => this.s.points, save: () => this.save(),
+        st: (x.perks ??= {}), today: () => { const d = this.rollDay(); void d; const e = this.s.earn!; return { earned: e.total, cap: C.daily.total,
+          byCategory: Object.fromEntries(Object.entries(C.daily.caps).map(([k, cap]) => [k, { earned: e.byCat[k] ?? 0, cap }])) }; } }, method, p, (body ?? {}) as object) as T;
+    }
+    return (this.market ??= new MarketMock()).route<T>(method, path, body);
+  }
   private s: State;
   private sessions = new Map<string, Session>();
   private pick = cryptoRatePicker();
@@ -382,13 +394,13 @@ export class MockApi implements Api {
     if (!this.once(`daily3:${v.day}`)) fail(409, 'ALREADY_CLAIMED', '오늘 미션 보너스는 이미 받았어요');
     return this.pts(this.credit(MISSION_BONUS, '오늘의 미션 3개 완료', `mission3:${v.day}`));
   }
-  async ranking(): Promise<RankingView> {
+  async ranking(period: 'day' | 'week' | 'month' = 'week'): Promise<RankingView> {
     await delay();
-    const week = mondayOf(kstDay(this.now())), mine = this.s.ledger.filter((e) => e.amount > 0 && kstDay(Date.parse(e.at)) >= week && !/^(admin|merge):/.test(e.id)).reduce((a, e) => a + e.amount, 0);
+    const today = kstDay(this.now()), week = period === 'day' ? today : period === 'month' ? today.slice(0, 8) + '01' : mondayOf(today), mine = this.s.ledger.filter((e) => e.amount > 0 && kstDay(Date.parse(e.at)) >= week && !/^(admin|merge|rankbonus):/.test(e.id)).reduce((a, e) => a + e.amount, 0);
     const others = Array.from({ length: 14 }, (_, i) => ({ id: `${week}-${i}`, points: Math.round(((i * 7919 + week.length * 31) % 97 + 3) * 137 / 10) * 10 }));
     const all = [...others.map((o) => ({ name: maskName(o.id), points: o.points, me: false })), { name: '나', points: mine, me: true }].sort((a, b) => b.points - a.points);
     const rank = mine > 0 ? all.findIndex((x) => x.me) + 1 : null;
-    return { week, top: all.slice(0, 10).map((x, i) => ({ rank: i + 1, ...x })), me: { name: '나', points: mine, rank } };
+    return { period, week, top: all.slice(0, 10).map((x, i) => ({ rank: i + 1, ...x })), me: { name: '나', points: mine, rank } };
   }
   async invite(): Promise<InviteView> {
     await delay();

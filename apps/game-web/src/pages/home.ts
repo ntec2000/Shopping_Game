@@ -1,3 +1,4 @@
+import type { Overview } from '../perks/rules.ts';
 import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
@@ -183,6 +184,8 @@ export function homePage(): Page {
 
   const hero = homeHero();
   const banners = homeBanners();
+  const leftSlot = h('div', { class: 'tl-slot' });
+  if (featureOn('perks')) void Promise.all([api.raw<Overview>('GET', '/v1/perks/overview'), import('./perks.ts')]).then(([o, m]) => set(leftSlot, m.todayLeft(o))).catch(() => {});
   const tickers: (() => void)[] = [];
   function render() {
     if (!s) return;
@@ -191,6 +194,7 @@ export function homePage(): Page {
       hero,
       banners,
       wallet(s),
+      leftSlot,
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
       h('section', { class: 'sheet', 'aria-labelledby': 'games' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기'), h('a', { class: 'link', href: '#/play' }, '전체 보기')),

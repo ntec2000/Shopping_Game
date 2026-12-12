@@ -86,7 +86,7 @@ export class HttpApi implements Api {
   raffleClaim = () => this.call<RaffleView>('POST', '/v1/raffle/claim');
   missions = () => this.call<MissionsView>('GET', '/v1/missions');
   missionsClaim = () => this.call<PointsResult>('POST', '/v1/missions/claim');
-  ranking = () => this.call<RankingView>('GET', '/v1/ranking');
+  ranking = (period: 'day' | 'week' | 'month' = 'week') => this.call<RankingView>('GET', `/v1/ranking?period=${period}`);
   invite = () => this.call<InviteView>('GET', '/v1/invite');
   inviteRedeem = (code: string) => this.call<PointsResult>('POST', '/v1/invite/redeem', { code });
   stamps = () => this.call<StampsView>('GET', '/v1/stamps');

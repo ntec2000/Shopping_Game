@@ -14,15 +14,16 @@ v9를 아직 안 올렸다면 **CHECKLIST-v9.md 먼저** 하고 오세요 (SQL 0
 
 ## 3. config.php에 넣을 것 (하단 운영사 정보, 전자상거래법 표시)
 ```php
-define('KG_COMPANY_NAME', '패스파인더랩스');   // 상호
-define('KG_COMPANY_CEO', '');                // 대표자
-define('KG_COMPANY_BIZNO', '');              // 사업자등록번호
-define('KG_COMPANY_MAILORDER', '');          // 통신판매업 신고번호 (있으면)
-define('KG_COMPANY_ADDRESS', '');
-define('KG_COMPANY_PHONE', '');              // 고객센터
-define('KG_COMPANY_EMAIL', '');
-define('KG_TERMS_URL', '');                  // 이용약관 주소 (https)
-define('KG_PRIVACY_URL', '');                // 개인정보처리방침 주소 (https)
+// config.php 는 return [ ... ]; 배열이에요. 아래 줄을 배열 안(맨 끝 ]; 위)에 넣으세요.
+'KG_COMPANY_NAME' => '패스파인더랩스',   // 상호
+'KG_COMPANY_CEO' => '',                // 대표자
+'KG_COMPANY_BIZNO' => '',              // 사업자등록번호
+'KG_COMPANY_MAILORDER' => '',          // 통신판매업 신고번호 (있으면)
+'KG_COMPANY_ADDRESS' => '',
+'KG_COMPANY_PHONE' => '',              // 고객센터
+'KG_COMPANY_EMAIL' => '',
+'KG_TERMS_URL' => '',                  // 이용약관 주소 (https)
+'KG_PRIVACY_URL' => '',                // 개인정보처리방침 주소 (https)
 ```
 비워 둔 칸은 화면에 안 보입니다. 팝업 광고 입금 계좌는 기존 `KG_AD_BANK` 그대로 씁니다.
 

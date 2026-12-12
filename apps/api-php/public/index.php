@@ -79,6 +79,8 @@ $app->admin->secret = (string) $conf('KG_SECRET', '');
 $app->raffle->secret = (string) $conf('KG_SECRET', '');
 $app->extras->secret = (string) $conf('KG_SECRET', '');
 $app->owner->secret = (string) $conf('KG_SECRET', '');
+$app->ai->key = (string) $conf('KG_AI_KEY', ''); // 비워 두면 관리자 AI 초안 도우미 꺼짐
+$app->ai->model = (string) $conf('KG_AI_MODEL', 'claude-haiku-5-5');
 // 운영사 정보 (앱 아래·매장 화면에 표시, 비우면 안 보임). 입금 계좌는 광고와 같은 KG_AD_BANK
 $app->market->company = ['name' => (string) $conf('KG_COMPANY_NAME', '패스파인더랩스'), 'ceo' => (string) $conf('KG_COMPANY_CEO', ''), 'address' => (string) $conf('KG_COMPANY_ADDRESS', ''),
     'phone' => (string) $conf('KG_COMPANY_PHONE', ''), 'email' => (string) $conf('KG_COMPANY_EMAIL', ''), 'bizNo' => (string) $conf('KG_COMPANY_BIZNO', ''),

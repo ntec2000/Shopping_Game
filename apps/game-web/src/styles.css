@@ -1552,3 +1552,77 @@ textarea.inp { resize: vertical; }
 .corp { margin: 24px 8px 8px; font-size: .6875rem; line-height: 1.6; color: var(--ink-3); text-align: center; }
 .corp p { margin: 2px 0; }
 .corp a { color: var(--ink-2); }
+
+/* v11 무료 게임 4종 */
+.arc-grid--4 { grid-template-columns: repeat(4, 1fr); }
+.arc-tile { cursor: default; display: grid; place-items: center; background: var(--line); color: var(--ink-3); }
+.arc-tile.is-on { background: var(--purple-wash); color: var(--purple-ink); }
+.arc-stack-wrap { position: relative; width: 300px; height: 300px; border-radius: 16px; background: var(--purple-wash); overflow: hidden; }
+.arc-stack { position: absolute; inset: 40px 0 0; display: flex; flex-direction: column; }
+.arc-box { position: relative; height: 30px; flex: none; border-radius: 6px; background: var(--purple); border: 2px solid var(--purple-wash); }
+.arc-box--move { position: absolute; top: 6px; background: var(--mint); }
+.arc-field { position: relative; width: 300px; height: 320px; border-radius: 16px; background: var(--purple-wash); overflow: hidden; touch-action: none; container-type: inline-size; }
+.arc-drop { position: absolute; top: 0; left: -12px; font-size: 1.5rem; will-change: transform; }
+.arc-cart { position: absolute; bottom: 6px; transform: translateX(-50%); font-size: 2rem; }
+.arc-maze { display: grid; grid-template-columns: repeat(7, 40px); border: 2px solid var(--ink); }
+.arc-mz { width: 40px; height: 40px; display: grid; place-items: center; font-size: 1.25rem; box-sizing: border-box; }
+.arc-mz.t { border-top: 2px solid var(--ink); } .arc-mz.r { border-right: 2px solid var(--ink); } .arc-mz.b { border-bottom: 2px solid var(--ink); } .arc-mz.l { border-left: 2px solid var(--ink); }
+
+/* ───────── v11: 포인트 더 받기 · 오프라인 띠 · 접근성 · PC 넓은 화면 ───────── */
+.noscript { padding: 24px; }
+.offline { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); top: calc(8px + env(safe-area-inset-top)); max-width: calc(100% - 24px);
+  padding: 10px 16px; border-radius: 14px; background: var(--deep); color: #fff; font-size: .875rem; font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / .2); }
+.effort { font-size: .75rem; font-weight: 700; color: var(--purple-ink); background: var(--purple-wash); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.tag--mint { color: #0b6b5b; background: #dcf8f2; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin: 4px 0 12px; border-radius: 14px; background: var(--purple-wash); }
+.seg__b { min-height: 44px; border: 0; border-radius: 10px; background: none; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.seg__b[aria-selected='true'] { background: var(--surface); color: var(--purple-ink); box-shadow: 0 1px 4px rgb(0 0 0 / .08); }
+.tl__sum { color: var(--purple); }
+.tl .strip { grid-auto-columns: max-content; padding-bottom: 4px; }
+.poll__q { font-size: 1.0625rem; font-weight: 800; margin: 4px 0 12px; }
+.poll-opts { display: grid; gap: 8px; }
+.poll { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.poll li { display: grid; grid-template-columns: minmax(0, 7em) 1fr 3em; gap: 10px; align-items: center; }
+.poll li.is-me b, .poll li.is-me span:first-child { color: var(--purple); font-weight: 800; }
+.poll__bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.poll__bar i { display: block; height: 100%; background: var(--purple); border-radius: inherit; }
+.w0{width:0}.w5{width:5%}.w10{width:10%}.w15{width:15%}.w20{width:20%}.w25{width:25%}.w30{width:30%}.w35{width:35%}.w40{width:40%}.w45{width:45%}.w50{width:50%}
+.w55{width:55%}.w60{width:60%}.w65{width:65%}.w70{width:70%}.w75{width:75%}.w80{width:80%}.w85{width:85%}.w90{width:90%}.w95{width:95%}.w100{width:100%}
+.pzl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: min(100%, 240px); aspect-ratio: 1; margin: 4px auto 10px; border-radius: 18px; overflow: hidden; }
+.pzl__p { background: var(--line); }
+.pzl__p.is-on { background: linear-gradient(135deg, var(--purple), var(--mint)); }
+.pzl__p.is-on.p1, .pzl__p.is-on.p3, .pzl__p.is-on.p5, .pzl__p.is-on.p7 { background: linear-gradient(135deg, var(--mint), var(--purple)); }
+.pk-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.pk-steps li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pk-steps li a { display: flex; gap: 8px; align-items: center; color: inherit; text-decoration: none; min-height: 44px; }
+.pk-steps__dots { display: flex; gap: 4px; }
+.pk-steps__dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.pk-steps__dots i.is-ready { background: var(--mint); }
+.pk-steps__dots i.is-done { background: var(--purple); }
+.ov { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 0 12px; }
+.ov div { padding: 12px; border-radius: 14px; background: var(--purple-wash); }
+.ov dt { font-size: .8125rem; color: var(--ink-2); }
+.ov dd { margin: 4px 0 0; font-size: 1.125rem; font-weight: 800; }
+.ov-exp { padding: 12px; border-radius: 14px; background: #fff3d6; margin-bottom: 12px; }
+.ov-exp ul { margin: 6px 0 0; padding-left: 18px; }
+.iq { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.iq li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--purple-wash); }
+textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inherit; }
+/* 접근성: 누르는 곳 최소 44px, 마우스 올림 표시 */
+.chip, .btn--sm { min-height: 44px; }
+@media (hover: hover) and (pointer: fine) {
+  .sheet a.chip:hover, .arc-item:hover, .me__link:hover { border-color: var(--purple); }
+  .btn:hover:not(:disabled) { filter: brightness(1.05); }
+}
+/* PC 넓은 화면: 카드 두 줄 배치 */
+@media (min-width: 1280px) {
+  .app { max-width: 1320px; }
+  .main { max-width: 1000px; }
+  .pc-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+  .pc-2col > .notice, .pc-2col > .tl { grid-column: 1 / -1; }
+  .arc-list { grid-template-columns: repeat(4, 1fr); }
+}
+@media (min-width: 768px) and (max-width: 1279px) { .arc-list { grid-template-columns: repeat(3, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .poll__bar i { transition: none; } }
+.tl a.chip { text-decoration: none; display: inline-flex; align-items: center; }
+.pk-steps .tag { white-space: nowrap; }

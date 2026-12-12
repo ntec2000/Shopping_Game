@@ -39,8 +39,8 @@ final class Admin
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
     public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
-        'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1]];
-    private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
+        'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
+    private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
 
@@ -113,6 +113,15 @@ final class Admin
             $m === 'GET' && $p === '/v1/admin/events' => $this->ev()->adminView(),
             $m === 'POST' && $p === '/v1/admin/events' => $this->logged('events', $this->ev()->save($b())),
             $m === 'POST' && $p === '/v1/admin/events/refresh' => $this->logged('events.refresh', $this->ev()->refresh()),
+            $m === 'GET' && $p === '/v1/admin/v11' => $this->pk()->adminView() + ['aiOn' => (bool) $this->ai?->on(), 'rankBonusOn' => (int) ($this->cfg->get('features.rankBonus') ?? 0) === 1],
+            $m === 'POST' && $p === '/v1/admin/v11/codes' => $this->logged('code.create', $this->pk()->createCode($b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/v11/codes/([A-Z0-9]{4,16})/stop$#', $p, $mm) => $this->logged('code.stop', ['code' => $mm[1]] + $this->pk()->stopCode($mm[1])),
+            $m === 'POST' && $p === '/v1/admin/v11/polls' => $this->logged('poll.create', $this->pk()->createPoll($b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/v11/polls/(\d{1,12})/close$#', $p, $mm) => $this->logged('poll.close', ['id' => (int) $mm[1]] + $this->pk()->closePoll((int) $mm[1])),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/v11/inquiries/(\d{1,12})/answer$#', $p, $mm) => $this->logged('inquiry.answer', ['id' => (int) $mm[1]] + $this->pk()->answer((int) $mm[1], $b()['answer'] ?? null)),
+            $m === 'POST' && $p === '/v1/admin/v11/rank-bonus' => (int) ($this->cfg->get('features.rankBonus') ?? 0) === 1 && $this->extras
+                ? $this->logged('rank.bonus', $this->pk()->payRankBonus($this->extras)) : throw ApiError::conflict('FEATURE_OFF', '랭킹 보너스 기능이 꺼져 있어요 (기능 관리에서 켜기 전 법률 확인)'),
+            $m === 'POST' && $p === '/v1/admin/ai/draft' => $this->ai ? $this->ai->draft($b()['kind'] ?? null, $b()['topic'] ?? null) : throw ApiError::notFound('없는 경로예요'),
             $m === 'GET' && $p === '/v1/admin/audit' => ['rows' => $this->db->all('SELECT id, at, ip_hash, action, ok, detail FROM kg_admin_audit ORDER BY id DESC LIMIT 200')],
             default => throw ApiError::notFound('없는 경로예요'),
         };
@@ -127,6 +136,10 @@ final class Admin
     public ?LottoDraws $lotto = null;
     public ?AdminV10 $v10 = null;
     public ?Owner $owner = null;
+    public ?Perks $perks = null;
+    public ?Extras $extras = null;
+    public ?AiDraft $ai = null;
+    private function pk(): Perks { return $this->perks ?? throw ApiError::notFound('v11 기능이 없어요'); }
     private function v10(): AdminV10 { return $this->v10 ?? throw ApiError::notFound('v10 기능이 없어요'); }
     private function lt(): LottoDraws { return $this->lotto ?? throw ApiError::notFound('로또 자료 기능이 없어요'); }
     private function ev(): Events { return $this->events ?? throw ApiError::notFound('공연·행사 기능이 없어요'); }

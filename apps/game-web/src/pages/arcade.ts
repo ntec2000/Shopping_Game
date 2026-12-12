@@ -1,4 +1,4 @@
-// 무료 게임 11종: 포인트 없이 즐기는 짧은 게임. 모두 이 저장소에서 직접 만든 것(외부 코드·그림 없음).
+// 무료 게임 15종: 포인트 없이 즐기는 짧은 게임. 모두 이 저장소에서 직접 만든 것(외부 코드·그림 없음).
 // 판정은 화면에서만 하므로 보상을 주지 않는다. 최고 기록은 이 기기(localStorage)에만 남긴다.
 import { h, set } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
@@ -203,7 +203,108 @@ const cashier: Game = { id: 'cashier', icon: '🧾', name: '꼬마 계산원', d
     set(stage, cart, bill, gv, opts, h('div', { class: 'lrow' }, undo, ok)); next(); return () => {};
   } };
 
-export const ARCADE: Game[] = [reaction, order, stroop, simon, mole, calc, slide, ttt, stopwatch, rps, cashier];
+
+// 12. 상자 쌓기: 좌우로 움직이는 상자를 타이밍 맞춰 멈추기 (겹친 만큼만 남음)
+const stack: Game = { id: 'stack', icon: '📦', name: '상자 쌓기', desc: '타이밍 맞춰 상자를 멈춰요', rec: { better: 'high', unit: '층' },
+  run(stage, done) {
+    const W = 300, tower = h('div', { class: 'arc-stack' }), mover = h('div', { class: 'arc-box arc-box--move' });
+    let left = 50, width = 200, x = 0, dir = 1, floors = 0, raf = 0, speed = 2.2;
+    const put = (l: number, w: number) => { const b = h('div', { class: 'arc-box' }); b.style.left = `${l}px`; b.style.width = `${w}px`; tower.prepend(b); };
+    put(left, width);
+    const tick = () => { x += dir * speed; if (x <= 0 || x + width >= W) dir = -dir; mover.style.left = `${x}px`; mover.style.width = `${width}px`; raf = requestAnimationFrame(tick); };
+    const drop = () => {
+      const l = Math.max(x, left), r = Math.min(x + width, left + width);
+      if (r - l < 4) { play('lose'); return done(floors); }
+      left = l; width = r - l; floors++; speed = Math.min(6, speed + 0.25); put(left, width); play('tap');
+      while (tower.children.length > 8) tower.lastElementChild!.remove();
+    };
+    const go = btn('멈추기', 'btn btn--mint btn--block'); go.addEventListener('click', drop);
+    set(stage, h('div', { class: 'arc-stack-wrap' }, mover, tower), go); tick();
+    return () => cancelAnimationFrame(raf);
+  } };
+
+// 13. 숫자 합치기: 4x4 판에서 같은 숫자를 밀어 합치기 (3분)
+const merge: Game = { id: 'merge', icon: '➕', name: '숫자 합치기', desc: '같은 숫자를 밀어서 합쳐요', rec: { better: 'high', unit: '점' },
+  run(stage, done) {
+    let b = Array<number>(16).fill(0), score = 0; const end = performance.now() + 180_000;
+    const add = () => { const e = b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0); if (e.length) b[e[rand(e.length)]!] = rand(10) ? 2 : 4; };
+    const grid = h('div', { class: 'arc-grid arc-grid--4' }), info = h('p', { class: 'arc-sub num' });
+    const draw = () => { grid.replaceChildren(...b.map((v) => h('div', { class: `arc-tile${v ? ' is-on' : ''}` }, v ? String(v) : ''))); info.textContent = `${score}점`; };
+    const line = (a: number[]) => { const n = a.filter(Boolean); for (let i = 0; i < n.length - 1; i++) if (n[i] === n[i + 1]) { n[i]! *= 2; score += n[i]!; n.splice(i + 1, 1); } while (n.length < 4) n.push(0); return n; };
+    const move = (d: 'l' | 'r' | 'u' | 'd') => {
+      if (performance.now() > end) return done(score);
+      const before = b.join();
+      for (let k = 0; k < 4; k++) {
+        const idx = [0, 1, 2, 3].map((j) => (d === 'l' || d === 'r' ? k * 4 + j : j * 4 + k));
+        if (d === 'r' || d === 'd') idx.reverse();
+        line(idx.map((i) => b[i]!)).forEach((v, j) => { b[idx[j]!] = v; });
+      }
+      if (b.join() !== before) { add(); play('tap'); }
+      draw();
+      const stuck = !b.includes(0) && b.every((v, i) => (i % 4 === 3 || v !== b[i + 1]) && (i >= 12 || v !== b[i + 4]));
+      if (stuck) done(score);
+    };
+    let sx = 0, sy = 0;
+    grid.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
+    grid.addEventListener('pointerup', (e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u')); });
+    const key = (e: KeyboardEvent) => { const m = ({ ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' } as const)[e.key as 'ArrowLeft']; if (m) { e.preventDefault(); move(m); } };
+    window.addEventListener('keydown', key);
+    const pad = h('div', { class: 'arc-opts' }, ...(['l', 'u', 'd', 'r'] as const).map((d) => { const x = btn({ l: '←', u: '↑', d: '↓', r: '→' }[d], 'chip'); x.setAttribute('aria-label', { l: '왼쪽', u: '위', d: '아래', r: '오른쪽' }[d]); x.addEventListener('click', () => move(d)); return x; }));
+    add(); add(); draw(); set(stage, info, grid, pad, h('p', { class: 'arc-sub' }, '밀어서(스와이프) 또는 화살표로 움직여요'));
+    return () => window.removeEventListener('keydown', key);
+  } };
+
+// 14. 장바구니 받기: 떨어지는 상품은 담고 폭탄은 피하기 (30초)
+const catcher: Game = { id: 'catch', icon: '🛒', name: '장바구니 받기', desc: '떨어지는 상품을 담아요', rec: { better: 'high', unit: '개' },
+  run(stage, done) {
+    const W = 300, H = 320, field = h('div', { class: 'arc-field' }), cart = h('div', { class: 'arc-cart', 'aria-hidden': 'true' }, '🛒'), info = h('p', { class: 'arc-sub num' });
+    const GOODS = ['🥛', '🍞', '🍎', '🧃', '🍌', '🧀'];
+    let cx = W / 2, got = 0, raf = 0, last = 0, spawnAt = 0; const end = performance.now() + 30_000;
+    const drops: { el: HTMLElement; x: number; y: number; v: number; bad: boolean }[] = [];
+    field.append(cart);
+    const moveTo = (clientX: number) => { const r = field.getBoundingClientRect(); cx = Math.max(20, Math.min(W - 20, ((clientX - r.left) / r.width) * W)); };
+    field.addEventListener('pointermove', (e) => moveTo(e.clientX));
+    field.addEventListener('pointerdown', (e) => moveTo(e.clientX));
+    const tick = (t: number) => {
+      const dt = last ? Math.min(50, t - last) : 16; last = t;
+      if (t > end) return done(got);
+      if (t > spawnAt) { const bad = rand(5) === 0; const el = h('span', { class: 'arc-drop', 'aria-hidden': 'true' }, bad ? '💣' : GOODS[rand(GOODS.length)]!); field.append(el); drops.push({ el, x: 15 + rand(W - 30), y: -20, v: 0.12 + Math.random() * 0.1, bad }); spawnAt = t + 550; }
+      for (let i = drops.length - 1; i >= 0; i--) {
+        const d = drops[i]!; d.y += d.v * dt;
+        if (d.y > H - 40 && d.y < H - 10 && Math.abs(d.x - cx) < 30) { if (d.bad) { got = Math.max(0, got - 3); play('wrong'); } else { got++; play('coin'); } d.el.remove(); drops.splice(i, 1); continue; }
+        if (d.y > H) { d.el.remove(); drops.splice(i, 1); continue; }
+        d.el.style.transform = `translate(${(d.x / W) * 100}cqw, ${d.y}px)`;
+      }
+      cart.style.left = `${(cx / W) * 100}%`; info.textContent = `${got}개 · ${Math.max(0, Math.ceil((end - t) / 1000))}초`;
+      raf = requestAnimationFrame(tick);
+    };
+    set(stage, info, field, h('p', { class: 'arc-sub' }, '화면을 좌우로 움직여요. 💣는 -3개')); raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  } };
+
+// 15. 미로 탈출: 매번 새로 만드는 7x7 미로 (빠를수록 좋음)
+const maze: Game = { id: 'maze', icon: '🧭', name: '미로 탈출', desc: '출구 🏁 까지 길 찾기', rec: { better: 'low', unit: '초' },
+  run(stage, done) {
+    const N = 7, walls = Array.from({ length: N * N }, () => [true, true, true, true]); // 위·오른쪽·아래·왼쪽
+    const seen = new Set<number>([0]), st = [0], DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+    while (st.length) {
+      const c = st[st.length - 1]!, x = c % N, y = Math.floor(c / N);
+      const nb = [0, 1, 2, 3].filter((d) => { const nx = x + DX[d]!, ny = y + DY[d]!; return nx >= 0 && ny >= 0 && nx < N && ny < N && !seen.has(ny * N + nx); });
+      if (!nb.length) { st.pop(); continue; }
+      const d = nb[rand(nb.length)]!, n = (y + DY[d]!) * N + x + DX[d]!;
+      walls[c]![d] = false; walls[n]![(d + 2) % 4] = false; seen.add(n); st.push(n);
+    }
+    let me = 0; const t0 = performance.now();
+    const grid = h('div', { class: 'arc-maze' });
+    const draw = () => grid.replaceChildren(...walls.map((w, i) => h('div', { class: `arc-mz${w[0] ? ' t' : ''}${w[1] ? ' r' : ''}${w[2] ? ' b' : ''}${w[3] ? ' l' : ''}` }, i === me ? '🙂' : i === N * N - 1 ? '🏁' : '')));
+    const go = (d: number) => { if (walls[me]![d]) { play('wrong'); return; } me += DY[d]! * N + DX[d]!; play('tap'); draw(); if (me === N * N - 1) done(Math.round((performance.now() - t0) / 100) / 10); };
+    const key = (e: KeyboardEvent) => { const d = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key); if (d >= 0) { e.preventDefault(); go(d); } };
+    window.addEventListener('keydown', key);
+    const pad = h('div', { class: 'arc-opts' }, ...[3, 0, 2, 1].map((d) => { const x = btn('←↑↓→'[[3, 0, 2, 1].indexOf(d)]!, 'chip'); x.setAttribute('aria-label', ['위', '오른쪽', '아래', '왼쪽'][d]!); x.addEventListener('click', () => go(d)); return x; }));
+    draw(); set(stage, grid, pad); return () => window.removeEventListener('keydown', key);
+  } };
+
+export const ARCADE: Game[] = [reaction, order, stroop, simon, mole, calc, slide, ttt, stopwatch, rps, cashier, stack, merge, catcher, maze];
 
 /** 무료 게임 목록 */
 export function arcadeListPage(): Page {

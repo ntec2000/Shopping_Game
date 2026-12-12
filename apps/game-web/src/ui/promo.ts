@@ -10,7 +10,7 @@ export const PROMO_LINES: { icon: string; text: string; href: string; tags?: Int
   { icon: '🎬', text: '영상 끝까지 보면 400P', href: '#/videos', tags: ['leisure'] },
   { icon: '🏪', text: '동네 매장 할인 소식은 까까바에서', href: '#/play' },
   { icon: '🔮', text: '오늘의 운세, 사주·타로도 무료로', href: '#/fortune', tags: ['leisure'] },
-  { icon: '🎮', text: '무료 게임 11종, 포인트 없이 마음껏', href: '#/arcade', tags: ['leisure'] },
+  { icon: '🎮', text: '무료 게임 15종, 포인트 없이 마음껏', href: '#/arcade', tags: ['leisure'] },
   { icon: '🎯', text: '관심사 고르고 맞춤 퀴즈·습관 체크', href: '#/interests', tags: ['health', 'tech'] },
 ];
 

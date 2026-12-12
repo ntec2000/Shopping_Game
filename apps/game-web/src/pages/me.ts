@@ -23,6 +23,7 @@ export function mePage(): Page {
           h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원')),
           h('a', { class: 'me__link', href: '#/wallet' }, h('b', {}, '쿠폰 지갑'), h('small', {}, '바꾼 할인권 모두 보기')),
           h('a', { class: 'me__link', href: '#/inbox' }, h('b', {}, '알림함'), h('small', {}, '오늘 할 일')),
+          h('a', { class: 'me__link', href: '#/perks', 'data-feature': 'perks' }, h('b', {}, '포인트 더 받기'), h('small', {}, '질문·조각·단계 보상·코드')),
           h('a', { class: 'me__link', href: '#/favorites' }, h('b', {}, '찜'), h('small', {}, '단골 매장 소식')),
           h('a', { class: 'me__link', href: '#/nearby' }, h('b', {}, '동네 매장'), h('small', {}, '지역별로 보기')),
           h('a', { class: 'me__link', href: '#/ranking' }, h('b', {}, '주간 랭킹'), h('small', {}, 'TOP 10')),

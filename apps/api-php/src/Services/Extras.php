@@ -67,16 +67,19 @@ final class Extras
     // ───────── 주간 랭킹 (월요일 00시 KST부터, 적립 합계) ─────────
     public static function mask(string $uid): string { return '까까 회원 ' . strtoupper(substr(hash('sha256', "rank|$uid"), 0, 4)); }
 
-    public function ranking(string $uid): array
+    /** @param string $period day(오늘)|week(월요일부터)|month(1일부터) */
+    public function ranking(string $uid, string $period = 'week'): array
     {
         $day = $this->day();
         $monday = gmdate('Y-m-d', strtotime("$day -" . ((int) gmdate('N', strtotime($day)) - 1) . ' day'));
-        $since = self::since($monday);
-        $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%'";
+        $period = in_array($period, ['day', 'week', 'month'], true) ? $period : 'week';
+        $start = ['day' => $day, 'week' => $monday, 'month' => substr($day, 0, 8) . '01'][$period];
+        $since = self::since($start);
+        $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'rankbonus:%'";
         $top = $this->db->all("SELECT user_id, SUM(amount) AS pts FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, MIN(created_at) LIMIT 10", [$since]);
         $mine = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) AS pts FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 $skip", [$uid, $since])['pts'] ?? 0);
         $above = $mine > 0 ? (int) ($this->db->one("SELECT COUNT(*) AS n FROM (SELECT user_id FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id HAVING SUM(amount) > ?) t", [$since, $mine])['n'] ?? 0) : null;
-        return ['week' => $monday, 'top' => array_map(fn ($r, $i) => ['rank' => $i + 1, 'name' => self::mask($r['user_id']), 'points' => (int) $r['pts'], 'me' => $r['user_id'] === $uid], $top, array_keys($top)),
+        return ['period' => $period, 'week' => $monday, 'since' => $start, 'top' => array_map(fn ($r, $i) => ['rank' => $i + 1, 'name' => self::mask($r['user_id']), 'points' => (int) $r['pts'], 'me' => $r['user_id'] === $uid], $top, array_keys($top)),
             'me' => ['name' => self::mask($uid), 'points' => $mine, 'rank' => $above === null ? null : $above + 1]];
     }
 

@@ -751,6 +751,56 @@ check((req('GET', '/v1/season', 133)[1]['season']['title'] ?? '') === '연말 �
 check(isset(req('GET', '/v1/level', 133)[1]['level']), '레벨');
 [$c, $co] = req('GET', '/v1/company', 0);
 check($c === 200 && ($co['appName'] ?? '') === '까까바 흥정 게임쇼핑', '운영사 정보 공개');
+// ── v11: 적립 편의 기능 ──
+check((int) $sql("SELECT COUNT(*) FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?", [u(121), "cashback:{$cl['code']}"])->fetchColumn() === 1, 'v11: 매장 사용 적립 50P');
+// 단계 보상: 판 수 전엔 못 받음 → 1판 마치면 첫 판 보너스
+check(req('POST', '/v1/perks/steps/hilo/1', 140)[1]['code'] === 'NOT_REACHED', 'v11 단계: 판 수 전 거부');
+$sql("INSERT INTO kg_minigame_sessions (id, user_id, kind, state_json, status, started_at) VALUES (?, ?, 'hilo', '{}', 'DONE', UTC_TIMESTAMP(3))", ['aaaaaaaa-0000-4000-8000-000000000140', u(140)]);
+[$c, $sp] = req('POST', '/v1/perks/steps/hilo/1', 140);
+check($c === 200 && $sp['credited'] === 10, 'v11 단계: 처음 해 보는 게임 +10P');
+check(req('POST', '/v1/perks/steps/hilo/1', 140)[1]['code'] === 'ALREADY_CLAIMED', 'v11 단계: 한 번만');
+check(req('POST', '/v1/perks/steps/hilo/3', 140)[0] === 404, 'v11 단계: 없는 단계 404');
+$st11 = req('GET', '/v1/perks/steps', 140)[1]['games'];
+check(count($st11) === 8 && $st11[3]['steps'][0]['claimed'] === true, 'v11 단계: 목록');
+// 보너스 코드
+check($adm('POST', '/v1/admin/v11/codes', ['code' => 'OPEN2026', 'points' => 5000, 'maxUses' => 2, 'expiresOn' => gmdate('Y-m-d', time() + 86400 * 3)])[1]['code'] === 'BAD_POINTS', 'v11 코드: 1,000P 상한');
+check($adm('POST', '/v1/admin/v11/codes', ['code' => 'OPEN2026', 'points' => 200, 'maxUses' => 2, 'expiresOn' => gmdate('Y-m-d', time() + 86400 * 3)])[0] === 200, 'v11 코드: 발급');
+[$c, $bc] = req('POST', '/v1/perks/code', 141, ['code' => 'open-2026']);
+check($c === 200 && $bc['credited'] === 200, 'v11 코드: 입력하면 포인트');
+check(req('POST', '/v1/perks/code', 141, ['code' => 'OPEN2026'])[1]['code'] === 'ALREADY_USED', 'v11 코드: 1인 1회');
+req('POST', '/v1/perks/code', 142, ['code' => 'OPEN2026']);
+check(req('POST', '/v1/perks/code', 143, ['code' => 'OPEN2026'])[1]['code'] === 'SOLD_OUT', 'v11 코드: 수량 끝');
+check(req('POST', '/v1/perks/code', 143, ['code' => 'NOPE1234'])[0] === 404, 'v11 코드: 없는 코드');
+// 오늘의 질문
+check($adm('POST', '/v1/admin/v11/polls', ['question' => '다음 경매 상품은?', 'options' => ['과일', '빵'], 'days' => 3])[0] === 200, 'v11 질문: 등록');
+$pl = req('GET', '/v1/perks/poll', 141)[1]['poll'];
+check($pl['question'] === '다음 경매 상품은?' && $pl['result'] === null, 'v11 질문: 답하기 전엔 결과 숨김');
+check(req('POST', "/v1/perks/poll/{$pl['id']}", 141, ['choice' => 5])[1]['code'] === 'BAD_CHOICE', 'v11 질문: 없는 보기');
+[$c, $vt] = req('POST', "/v1/perks/poll/{$pl['id']}", 141, ['choice' => 1]);
+check($c === 200 && $vt['credited'] === 10 && $vt['poll']['result'] === [0, 100], 'v11 질문: 참여 10P + 비율');
+check(req('POST', "/v1/perks/poll/{$pl['id']}", 141, ['choice' => 0])[1]['code'] === 'ALREADY_VOTED', 'v11 질문: 한 번만');
+// 조각 모으기: 출석 먼저
+check(req('POST', '/v1/perks/puzzle', 144)[1]['code'] === 'ATTEND_FIRST', 'v11 조각: 출석 먼저');
+req('POST', '/v1/rewards/attendance/claim', 144);
+[$c, $pz] = req('POST', '/v1/perks/puzzle', 144);
+check($c === 200 && $pz['pieces'] === 1 && $pz['today'] === true, 'v11 조각: 1조각');
+check(req('POST', '/v1/perks/puzzle', 144)[1]['code'] === 'ALREADY_TAKEN', 'v11 조각: 하루 1개');
+// 누락 문의 → 관리자 답변 · 한눈에 보기
+check(req('POST', '/v1/perks/inquiries', 141, ['about' => '영상 적립', 'memo' => '어제 본 영상'])[0] === 200, 'v11 문의: 남기기');
+$ov = req('GET', '/v1/perks/overview', 141)[1];
+check($ov['balance'] > 0 && count($ov['inquiries']) === 1 && $ov['pointsExpire'] === false && isset($ov['today']['cap']), 'v11 한눈에: 잔액·문의·소멸 없음');
+$v11 = $adm('GET', '/v1/admin/v11')[1];
+$iq = $v11['inquiries'][0]['id'] ?? 0;
+check(!isset($v11['inquiries'][0]['user_id']) || str_starts_with($v11['inquiries'][0]['user'], '까까 회원'), 'v11 관리자: 문의 목록');
+$adm('POST', "/v1/admin/v11/inquiries/$iq/answer", ['answer' => '확인 후 넣어 드렸어요']);
+check(req('GET', '/v1/perks/overview', 141)[1]['inquiries'][0]['status'] === 'DONE', 'v11 문의: 답변 완료');
+// 랭킹 기간 · 보너스는 기본 꺼짐
+check(req('GET', '/v1/ranking?period=month', 141)[1]['period'] === 'month', 'v11 랭킹: 월간');
+check(req('GET', '/v1/ranking?period=day', 141)[1]['period'] === 'day', 'v11 랭킹: 일간');
+check($adm('POST', '/v1/admin/v11/rank-bonus')[1]['code'] === 'FEATURE_OFF', 'v11 랭킹 보너스: 기본 꺼짐');
+check($adm('POST', '/v1/admin/ai/draft', ['kind' => 'quiz', 'topic' => '과일'])[1]['code'] === 'AI_OFF', 'v11 AI 도우미: 키 없으면 꺼짐');
+check($v11['aiOn'] === false && $v11['rankBonusOn'] === false && isset($v11['errors']['today']), 'v11 관리자 화면 값');
+
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

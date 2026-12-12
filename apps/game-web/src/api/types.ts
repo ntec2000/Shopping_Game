@@ -182,7 +182,7 @@ export interface Api {
   raffleClaim(): Promise<RaffleView>;
   missions(): Promise<MissionsView>;
   missionsClaim(): Promise<PointsResult>;
-  ranking(): Promise<RankingView>;
+  ranking(period?: 'day' | 'week' | 'month'): Promise<RankingView>;
   invite(): Promise<InviteView>;
   inviteRedeem(code: string): Promise<PointsResult>;
   stamps(): Promise<StampsView>;
@@ -247,13 +247,13 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
 
-export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map';
+export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map' | 'perks' | 'codes' | 'poll' | 'cashback' | 'rankBonus';
 export type { NewsFeed, NewsItem } from '../news/ticker.ts';
 
 /** v9 작은 기능 (서버 Extras.php 와 같은 모양) */
 export interface PointsResult { credited: number; balance: number }
 export interface MissionsView { day: string; missions: { id: string; name: string; href: string; done: boolean }[]; bonus: number; claimed: boolean }
-export interface RankingView { week: string; top: { rank: number; name: string; points: number; me: boolean }[]; me: { name: string; points: number; rank: number | null } }
+export interface RankingView { period?: 'day' | 'week' | 'month'; since?: string; week: string; top: { rank: number; name: string; points: number; me: boolean }[]; me: { name: string; points: number; rank: number | null } }
 export interface InviteView { code: string; invited: number; max: number; points: number; redeemed: boolean }
 export interface StampsView { goal: number; points: number; stampedToday: boolean; stores: { storeId: string; stamps: number; rewards: number }[] }
 export interface StampResult extends PointsResult { storeId: string; stamps: number; rewards: number }

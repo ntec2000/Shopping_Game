@@ -76,7 +76,7 @@ export function playHubPage(): Page {
             return a;
           }))),
         h('a', { class: 'tv-banner tv-banner--arc', href: '#/arcade' }, h('span', { 'aria-hidden': 'true' }, '🎮'),
-          h('span', {}, h('b', {}, '무료 게임 11종'), h('small', {}, '반응 속도·두더지·계산원·틱택토… 포인트 없이 마음껏'))),
+          h('span', {}, h('b', {}, '무료 게임 15종'), h('small', {}, '상자 쌓기·숫자 합치기·미로·두더지… 포인트 없이 마음껏'))),
         h('section', { class: 'sheet', 'aria-labelledby': 'st' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'st' }, `동네 매장 ${cat.stores.length}곳`), h('a', { class: 'link', href: '#/stores' }, '모두 보기')),
           h('div', { class: 'strip' }, ...cat.stores.map((s) => storeChip(s)))),

@@ -8,29 +8,30 @@
 | 📱 **앱 화면** | https://www.kkakkaba.com/reward/ (까까바 앱 WebView·휴대폰 브라우저) |
 | 🏪 **사장님 화면** | https://www.kkakkaba.com/reward/#/owner (관리자가 준 매장 코드로 들어옴) |
 | 🛠 **관리자** | https://www.kkakkaba.com/reward/admin/ (아이디·비밀번호·OTP) |
-| 📦 **서버 올리기** | 배포 묶음 `deploy/build.sh` → [CHECKLIST-v10](deploy/CHECKLIST-v10.md) |
+| 📦 **서버 올리기** | 배포 묶음 `deploy/build.sh` → [최종 체크리스트](deploy/CHECKLIST-FINAL.md) (데스크톱 FTP, 단계별) |
 
-> 앱스토어·플레이 스토어 앱이 아니라 웹 앱입니다. 포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없습니다.
+> 앱스토어·플레이 스토어 앱이 아니라 웹 앱(PWA, 홈 화면에 추가 가능)입니다. 휴대폰·PC 모두 맞춤 화면. 포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없습니다.
 
 ---
 
 ## 주요 기능
-- **리워드:** 7일 출석(7일째 10,000P 보너스), 타임 혜택, 영상 보기, 오늘의 미션 3개, 단골 스탬프, 건강 체크, 주간 랭킹(상금 없음), 하루 적립 한도 10,000P
+- **리워드:** 7일 출석(7일째 10,000P 보너스), 타임 혜택, 영상 보기, 오늘의 미션 3개, 단골 스탬프, 건강 체크, 일·주·월 랭킹, 하루 적립 한도 10,000P
+- **포인트 더 받기:** 오늘의 질문(10P), 조각 모으기(출석 9일 → 500P, 무작위 아님), 게임 단계 보상(첫 판·5판·20판), 보너스 코드, 오늘 남은 적립, 내 포인트 한눈에, 적립 누락 문의, 매장 사용 적립(50P)
 - **게임:** 경매 할인 게임, 15분마다 열리는 실시간 경매, 카드 뒤집기·상품 격파·쉬운 게임 5종, 상식 퀴즈(약 7만 5천 문제·49분야), 룰렛·잭팟·선물 상자
-- **재미:** 운세 7종(사주·토정비결·궁합·성명학·주역·별자리·타로), 행운 번호(로또 통계 조합, 재미용), 까까 텃밭, 주간 응모, 무료 게임 11종(포인트 없음)
+- **재미:** 운세 7종(사주·토정비결·궁합·성명학·주역·별자리·타로), 행운 번호(로또 통계 조합, 재미용), 까까 텃밭, 주간 응모, 무료 게임 15종(포인트 없음, 모두 직접 제작)
 - **동네 매장:** 매장 화면·판매자 정보·"거래 당사자 아님" 안내, 찜, 무료 경품(선착순·무료 응모), 칭찬 키워드 후기, 타임세일, 동네 매장 목록(위치 권한 없이 시·도 선택)
 - **매장 광고:** 팝업 광고 1주 10,000원(계좌이체 → 관리자 입금 확인), 광고 포인트(1P = 1원), 한 줄 공지, 전국 공연·행사(공공데이터)
-- **관리:** 기능 켜기·끄기, 보상 정책, 매장·상품·사진, 광고·경품·타임세일 승인, 퀴즈 신고, 변경 기록
+- **관리:** 기능 켜기·끄기, 보상 정책, 매장·상품·사진, 광고·경품·타임세일 승인, 퀴즈 신고, 보너스 코드·질문·누락 문의, 서버 오류 기록, AI 초안 도우미(키 없으면 꺼짐), 변경 기록
 
 ## 적용 기술
 | 구분 | 기술 |
 |---|---|
-| 화면 | TypeScript 5.9, Vite 8, 프레임워크 없이 DOM 직접 구성(`h()`), Pretendard 글꼴 자체 호스팅, CSP `style-src 'self'` |
+| 화면 | TypeScript 5.9, Vite 8, 프레임워크 없이 DOM 직접 구성(`h()`), Pretendard 글꼴 자체 호스팅, CSP `style-src 'self'`, 화면별 나눠 불러오기, PWA 서비스 워커 |
 | 서버 | PHP 8.4 (외부 라이브러리 0개), 기존 kkakkaba.com Apache 서버에 추가 |
-| DB | MariaDB 10.6 (`kg_*` 표만 사용, 까까바 지갑 `kova_*` 표는 건드리지 않음), SQL `db/mariadb/0001~0021` |
+| DB | MariaDB 10.6 (`kg_*` 표만 사용, 까까바 지갑 `kova_*` 표는 건드리지 않음), SQL `db/mariadb/0001~0022`, 집계용 색인 |
 | 게임 엔진 | `packages/engine` 순수 함수(bigint 정수, 암호학적 난수 주입) + 같은 규칙의 PHP 이식, 시뮬레이터 |
-| 보안 | 서버 판정·서버 적립, 모든 POST에 Idempotency-Key, 분당 요청 제한, 관리자 TOTP·HttpOnly 쿠키·CSRF 헤더, 사장님 코드는 해시만 저장, `innerHTML` 없음 |
-| 테스트 | `node:test`(화면 규칙 41개), PHP 엔진 309개, API 통합·동시성 302개, 로그인·뉴스·행사·로또 테스트, Playwright 스크린샷 |
+| 보안 | 서버 판정·서버 적립, 모든 POST에 Idempotency-Key, 분당 요청 제한, 관리자 TOTP·HttpOnly 쿠키·CSRF 헤더, 사장님 코드는 해시만 저장, `innerHTML` 없음, 보안 헤더(HSTS·nosniff·frame-ancestors·Permissions-Policy·CORP), phpMyAdmin 잠금 안내, DB 최소 권한 계정 안내 |
+| 테스트 | `node:test`(화면 규칙 42개), PHP 엔진 309개, API 통합·동시성 331개, GitHub Actions 자동 검사(첫 화면 JS 크기 예산), 로그인·뉴스·행사·로또 테스트, Playwright 스크린샷 |
 | 오픈소스 | pretendard(OFL), korean-lunar-calendar·qrcode-generator·flag-icons(MIT), 사진은 위키미디어 자유 라이선스만(출처 표시) |
 
 ## 구조
@@ -56,6 +57,15 @@ bash deploy/build.sh                        # out/kkakkaba-reward-날짜.zip
 ---
 
 ## 개발 히스토리
+
+#### v11 — 2026.12 · 최종 배포판
+- **포인트 더 받기**(#/perks): 오늘의 질문·조각 모으기·게임 단계 보상(처음 해 보는 게임 +10P)·보너스 코드·내 포인트 한눈에·누락 문의, 홈 "오늘 더 받을 수 있어요", 매장 사용 적립, 일·주·월 랭킹. 프리캐시 등 앱테크 서비스를 참고했지만 현금화·확률형·외부 오퍼월은 넣지 않음 ([정리](docs/plan-freecash.md))
+- **무료 게임 4종 추가**(상자 쌓기·숫자 합치기·장바구니 받기·미로 탈출) → 15종
+- **성능**: 화면별 나눠 불러오기로 첫 화면 JS 279KB → 141KB (gzip 99KB → 49KB), 느린 3G·저사양 기준 첫 화면 표시 3.1초 → 2.4초, brotli·gzip 압축·캐시 헤더, 랭킹·게임 집계 색인
+- **기술**: PWA(서비스 워커, 홈 화면에 추가, 오프라인 안내), 서버 오류 기록(개인정보 가림·30일 삭제), 관리자 AI 초안 도우미(`KG_AI_KEY` 없으면 꺼짐), GitHub Actions, 44px 터치 영역, PC 넓은 화면 2단 배치
+- **보안**: 보안 헤더 보강, phpMyAdmin(/dbeditor) 잠금 파일, DB 최소 권한 계정 SQL, 사장님 코드 틀리면 지연, 쿠폰 사용 처리·적립을 한 트랜잭션으로
+- 랭킹 보너스는 [확인 필요]로 기본 꺼짐 · 대표 이미지 새 이름으로 교체 · SQL 0022 · [CHECKLIST-FINAL](deploy/CHECKLIST-FINAL.md)
+
 
 #### v10 — 2026.12 · 까까바 흥정 게임쇼핑
 - **앱 이름** "까까바 리워드" → "까까바 흥정 게임쇼핑"
@@ -100,15 +110,14 @@ bash deploy/build.sh                        # out/kkakkaba-reward-날짜.zip
 #### v1 — 2026.12
 - 모노레포 골격, 경매 할인 게임 엔진(시뮬레이션 10조합 × 20만 회), 리워드 센터(출석·타이머·영상·예약), PHP 8.4 API + MariaDB, kkakkaba.com/reward/ 스테이징 첫 배포 · SQL 0001
 
-### 다음 계획 (준비 문서만, 코드 없음)
-- [무료 게임 늘리기](docs/plan-free-games.md): 공개 라이선스 게임만, 사이트별 가능 여부 정리
-- [프리캐시 기능 참고](docs/plan-freecash.md): 리워드 플랫폼 기능 추출안
-- v10에서 뺀 기능(실물 흥정·보증금·구독·구인·커뮤니티)은 법률·세무 확인 뒤 다시 검토
+### 다음 계획
+- 법률·세무 확인 뒤 검토: 랭킹 보너스 켜기, v10에서 뺀 기능(실물 흥정·보증금·구독·구인·커뮤니티), 기프티콘 전환(전자금융거래법)
+- [기술 개선안](docs/plan-tech-upgrade.md) 중 남은 것: Cloudflare CDN(T7, 사이트 전체 영향이라 별도 판단)
 
 ---
 
 ## 문서
-[기획서 v3](docs/plan-v3.md) · [v4](docs/plan-v4.md) · [v5](docs/plan-v5.md) · [v9](docs/plan-v9-reference.md) · [v10](docs/plan-v10.md) · [v10 조사](docs/research-v10.md) · [결정 기록](docs/decisions.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동](docs/integration.md) · [PHP 배포](docs/deploy-php.md) · [시뮬레이션](docs/simulation-results.md)
+[기획서 v3](docs/plan-v3.md) · [v4](docs/plan-v4.md) · [v5](docs/plan-v5.md) · [v9](docs/plan-v9-reference.md) · [v10](docs/plan-v10.md) · [v10 조사](docs/research-v10.md) · [프리캐시 참고](docs/plan-freecash.md) · [무료 게임](docs/plan-free-games.md) · [기술 개선](docs/plan-tech-upgrade.md) · [결정 기록](docs/decisions.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동](docs/integration.md) · [PHP 배포](docs/deploy-php.md) · [시뮬레이션](docs/simulation-results.md)
 
 ## 라이선스·자료
 - 상품·연예인 사진은 다른 사이트에서 가져오지 않습니다. 사진은 위키미디어 공용의 자유 라이선스 사진만 쓰고 출처를 표시합니다.

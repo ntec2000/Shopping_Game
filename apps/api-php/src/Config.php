@@ -13,7 +13,7 @@ final class Config
         'version' => 'dev-2026-12-11',
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
         'daily' => ['total' => 10000, 'caps' => ['attendance' => 300, 'timer' => 1000, 'video' => 4000, 'mini' => 2400, 'quiz' => 1500,
-            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'farm' => 3000, 'mission' => 300, 'invite' => 1500, 'stamp' => 1000, 'health' => 100, 'etc' => 500]],
+            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'farm' => 3000, 'mission' => 300, 'invite' => 1500, 'stamp' => 1000, 'health' => 100, 'perk' => 1500, 'code' => 1000, 'cashback' => 500, 'etc' => 500]],
         'attendanceWeekBonus' => 10000, // 7일 연속 출석 완성 보너스 (하루 상한 제외)
         'payoutEnabled' => false,
         'attendanceRewards' => [300, 300, 300, 300, 300, 300, 300],
@@ -57,7 +57,8 @@ final class Config
         'rateLimitPerMinute' => 120,
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
         'features' => ['auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
-            'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0],
+            'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
+            'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0],
     ];
 
     /** @param array<string,mixed> $values */

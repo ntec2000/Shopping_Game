@@ -15,6 +15,9 @@ use Kkb\Http\Request;
 final class Owner
 {
     public string $secret = '';
+    /** 매장 사용 적립(H): 손님 쿠폰을 사용 처리하면 손님에게 소액 포인트 (기능 스위치 cashback) */
+    public ?\Kkb\Ledger $ledger = null;
+    public const CASHBACK = 50;
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Market $market) {}
 
@@ -36,7 +39,7 @@ final class Owner
         $h = (string) ($req->header('x-kg-store') ?? '');
         if (!preg_match('/^([\w-]{1,16}):([A-Z2-9]{10})$/', $h, $m)) throw new ApiError(401, 'OWNER_LOGIN', '매장 코드를 넣어 주세요');
         $s = $this->db->one('SELECT id, name, owner_key, status FROM kg_stores WHERE id = ?', [$m[1]]);
-        if (!$s || !$s['owner_key'] || !hash_equals($s['owner_key'], $this->hashKey($m[2]))) throw new ApiError(401, 'OWNER_LOGIN', '매장 코드가 맞지 않아요');
+        if (!$s || !$s['owner_key'] || !hash_equals($s['owner_key'], $this->hashKey($m[2]))) { usleep(300_000); throw new ApiError(401, 'OWNER_LOGIN', '매장 코드가 맞지 않아요'); } // 틀리면 0.3초 늦춰 무작위 대입을 느리게
         return $s;
     }
 
@@ -146,12 +149,16 @@ final class Owner
     {
         $code = is_string($code) ? strtoupper(preg_replace('/\s+/', '', $code)) : '';
         if (!preg_match('/^[A-Z2-9]{10}$/', $code)) throw ApiError::badRequest('BAD_CODE', '쿠폰 코드 10자리를 확인해 주세요');
-        $c = $this->db->one('SELECT c.prize_id, c.used_at, p.title, p.valid_until FROM kg_prize_claims c JOIN kg_store_prizes p ON p.id = c.prize_id WHERE c.code = ? AND p.store_id = ?', [$code, $sid]);
+        $c = $this->db->one('SELECT c.prize_id, c.user_id, c.used_at, p.title, p.valid_until FROM kg_prize_claims c JOIN kg_store_prizes p ON p.id = c.prize_id WHERE c.code = ? AND p.store_id = ?', [$code, $sid]);
         if (!$c) throw ApiError::notFound('이 매장의 쿠폰이 아니에요');
         if ($c['used_at']) throw ApiError::conflict('USED', '이미 사용한 쿠폰이에요');
         if ($c['valid_until'] < Db::kstDay($this->now())) throw ApiError::conflict('EXPIRED', '유효기간이 지난 쿠폰이에요');
-        $this->db->run('UPDATE kg_prize_claims SET used_at = ? WHERE code = ? AND used_at IS NULL', [Db::msToDt($this->now()), $code]);
-        return ['ok' => true, 'title' => $c['title']];
+        $cashOn = $this->ledger && (int) ($this->cfg->get('features.cashback') ?? 0) === 1;
+        $cash = $this->db->tx(function () use ($c, $code, $cashOn) { // 사용 처리와 적립을 한 번에 (둘 중 하나만 되는 일 없게)
+            if ($this->db->run('UPDATE kg_prize_claims SET used_at = ? WHERE code = ? AND used_at IS NULL', [Db::msToDt($this->now()), $code])->rowCount() === 0) throw ApiError::conflict('USED', '이미 사용한 쿠폰이에요');
+            return $cashOn ? $this->ledger->credit($c['user_id'], self::CASHBACK, '매장 사용 적립', "cashback:$code") : 0;
+        });
+        return ['ok' => true, 'title' => $c['title'], 'cashback' => $cash];
     }
 
     // ───────── 타임세일 (매장당 주 2번, 하루 안, 최대 6시간) ─────────

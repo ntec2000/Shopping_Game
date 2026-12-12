@@ -1,0 +1,17 @@
+# /www/dbeditor/.htaccess  ← phpMyAdmin 폴더 맨 위에 이 이름(.htaccess)으로 올린다.
+# 목적: phpMyAdmin이 인터넷에 그대로 열려 있는 문제를 막는다. 둘 중 하나(또는 둘 다)를 쓴다.
+#
+# [방법 1] 사무실·집 IP에서만 열기 (가장 안전)  ─ 아래 203.0.113.10 을 내 IP로 바꾼다.
+#   내 IP 확인: 네이버에서 "내 아이피" 검색
+<RequireAny>
+  Require ip 203.0.113.10
+  # Require ip 198.51.100.0/24   ← 여러 곳이면 줄을 더 쓴다
+</RequireAny>
+#
+# [방법 2] 추가 비밀번호(Basic 인증)  ─ 방법 1 대신 쓰려면 위 <RequireAny> 3줄을 지우고 아래 # 를 뗀다.
+#   .htpasswd 는 반드시 웹 밖(예: /kg-api/.htpasswd)에 둔다. 비밀번호를 외부 생성 사이트에 넣지 말고
+#   호스팅 관리 화면의 "디렉터리 보호" 기능이나 서버에서 직접:  htpasswd -c /kg-api/.htpasswd 관리자아이디
+# AuthType Basic
+# AuthName "DB admin"
+# AuthUserFile /절대경로/kg-api/.htpasswd
+# Require valid-user

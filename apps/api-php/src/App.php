@@ -30,6 +30,8 @@ use Kkb\Services\QuizBank;
 use Kkb\Services\Stores;
 use Kkb\Services\Rewards;
 use Kkb\Services\Videos;
+use Kkb\Services\Perks;
+use Kkb\Services\AiDraft;
 
 /**
  * 라우터 + 공통 처리: 인증 → 속도 제한 → (POST) 멱등키 → 핸들러 → JSON.
@@ -57,6 +59,8 @@ final class App
     public Extras $extras;
     public LottoDraws $lotto;
     public Market $market;
+    public Perks $perks;
+    public AiDraft $ai;
     public Owner $owner;
     public Events $events;
 
@@ -101,6 +105,12 @@ final class App
         $this->market = new Market($db, $cfg);
         $this->owner = new Owner($db, $cfg, $this->market);
         $this->admin->v10 = new AdminV10($db, $cfg, $this->owner);
+        $this->perks = new Perks($db, $ledger);
+        $this->ai = new AiDraft();
+        $this->admin->perks = $this->perks;
+        $this->admin->extras = $this->extras;
+        $this->admin->ai = $this->ai;
+        $this->owner->ledger = $ledger;
         $this->admin->owner = $this->owner;
         $this->extras->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->admin->auctionMeta = $this->auctionMeta;
@@ -120,9 +130,9 @@ final class App
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/company') return [200, $this->market->company(), ['Cache-Control' => 'public, max-age=3600']]; // 공개: 운영사 정보
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list()]; // 공개 광고·공지
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores(), ['Cache-Control' => 'public, max-age=300']]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/events') return [200, $this->events->feed($req->query), ['Cache-Control' => 'public, max-age=300']]; // 공개: 전국 공연·행사 (서버 캐시)
@@ -141,6 +151,7 @@ final class App
             return [$e->status, ['code' => $e->codeName, 'message' => $e->getMessage()] + ($e->retryAfterMs ? ['retryAfterMs' => $e->retryAfterMs] : []), $headers];
         } catch (\Throwable $e) {
             error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
+            Perks::logError($this->db, get_class($e), $req->path, $e->getMessage());
             return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
         }
     }
@@ -151,7 +162,8 @@ final class App
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
         '/v1/popup' => 'popupAds', '/v1/prizes' => 'prizes', '/v1/me/prizes' => 'prizes',
-        '/v1/favorites' => 'favorites', '/v1/timesales' => 'timesale', '/v1/season' => 'season', '/v1/level' => 'levels', '/v1/reviews' => 'reviews'];
+        '/v1/favorites' => 'favorites', '/v1/timesales' => 'timesale', '/v1/season' => 'season', '/v1/level' => 'levels', '/v1/reviews' => 'reviews',
+        '/v1/perks/code' => 'codes', '/v1/perks/poll' => 'poll', '/v1/perks' => 'perks'];
 
     /** @return array<string,bool> */
     private function features(): array
@@ -213,7 +225,16 @@ final class App
             ['GET', '#^/v1/lotto/draws$#', fn () => $this->lotto->feed()],
             ['GET', '#^/v1/missions$#', fn ($u) => $this->extras->missions($u)],
             ['POST', '#^/v1/missions/claim$#', fn ($u) => $this->extras->claimMissions($u)],
-            ['GET', '#^/v1/ranking$#', fn ($u) => $this->extras->ranking($u)],
+            ['GET', '#^/v1/ranking$#', fn ($u) => $this->extras->ranking($u, (string) ($req->query['period'] ?? 'week'))],
+            ['GET', '#^/v1/perks/steps$#', fn ($u) => $this->perks->steps($u)],
+            ['POST', '#^/v1/perks/steps/([a-z]{2,12})/(\d{1,2})$#', fn ($u, $k, $a, $b2) => $this->perks->claimStep($u, (string) $a, (int) $b2)],
+            ['GET', '#^/v1/perks/poll$#', fn ($u) => $this->perks->poll($u)],
+            ['POST', '#^/v1/perks/poll/(\d{1,12})$#', fn ($u, $k, $a) => $this->perks->vote($u, (int) $a, $body()['choice'] ?? null)],
+            ['GET', '#^/v1/perks/puzzle$#', fn ($u) => $this->perks->puzzle($u)],
+            ['POST', '#^/v1/perks/puzzle$#', fn ($u) => $this->perks->takePiece($u)],
+            ['POST', '#^/v1/perks/code$#', fn ($u) => $this->perks->redeemCode($u, $body()['code'] ?? null)],
+            ['GET', '#^/v1/perks/overview$#', fn ($u) => $this->perks->overview($u)],
+            ['POST', '#^/v1/perks/inquiries$#', fn ($u) => $this->perks->inquire($u, $body())],
             ['GET', '#^/v1/invite$#', fn ($u) => $this->extras->invite($u)],
             ['POST', '#^/v1/invite/redeem$#', fn ($u) => $this->extras->redeem($u, $body()['code'] ?? null)],
             ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u)],

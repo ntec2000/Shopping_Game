@@ -78,7 +78,7 @@ function showLogin(msg = '') {
   for (const i of [user, pass, otp]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
   root.replaceChildren(h('main', { class: 'ad-login' },
     h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-login__logo' }),
-    h('h1', {}, '리워드 관리자'),
+    h('h1', {}, '흥정 게임쇼핑 관리자'),
     h('p', { class: 'ad-sub' }, 'OTP는 인증 앱(Google Authenticator 등)에 등록한 6자리 숫자예요.'),
     field('아이디', user), field('비밀번호', pass), field('OTP', otp), err, go,
     h('p', { class: 'ad-note' }, '5번 틀리면 15분 동안 잠겨요. 모든 로그인과 변경은 기록에 남아요.')), toastEl);
@@ -90,6 +90,7 @@ const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][
   ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
   ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
+  ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
@@ -111,13 +112,13 @@ async function showApp() {
   };
   for (const [g, tabs] of GROUPS) nav.append(h('p', { class: 'ad-nav__group' }, g), ...tabs.map(([id, label]) => h('button', { type: 'button', 'data-id': id, onclick: () => open(id) }, label)));
   root.replaceChildren(h('header', { class: 'ad-top' },
-    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '리워드 관리자'),
+    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '흥정 게임쇼핑 관리자'),
     h('span', { class: 'ad-top__me' }, me), out), h('div', { class: 'ad-body' }, nav, box), toastEl);
   open(location.hash.slice(1));
 }
 
 // ───────── 대시보드 ─────────
-const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', etc: '기타' };
+const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
 async function dash(box: HTMLElement) {
   const d = await req('GET', 'dashboard');
   const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
@@ -199,7 +200,7 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
-  arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
+  arcade: ['무료 게임', '포인트 없는 게임 15종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
   events: ['전국 공연·행사', 'KOPIS·관광공사 공공데이터 (기본 꺼짐)'],
   missions: ['오늘의 미션', '매일 바뀌는 3개, 다 하면 300P'], ranking: ['주간 랭킹', 'TOP10 (이름은 가림, 상금 없음)'],
   invite: ['친구 초대', '까까바 회원 연결 후 서로 500P'], stamps: ['단골 스탬프', '하루 1개, 10개면 1,000P'],
@@ -207,6 +208,8 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   popupAds: ['매장 팝업 광고', '1주 단위, 하루 1번 "광고" 표시'], prizes: ['매장 경품', '선착순·무료 응모 (게임 결과와 무관)'],
   favorites: ['찜', '단골 매장 찜과 소식'], reviews: ['칭찬 후기', '구매·경품 사용자만, 키워드'], timesale: ['타임세일', '홈 배너'], season: ['시즌 행사 배너', '관리자가 기간 지정'],
   levels: ['레벨', '꾸미기만 (혜택 없음)'], map: ['지도 링크', '기본 꺼짐: 매장 지도 링크 보이기'],
+  perks: ['포인트 더 받기', '조각 모으기·게임 단계 보상·누락 문의'], codes: ['보너스 코드', '관리자 발급, 1인 1회'], poll: ['오늘의 질문', '참여 10P, 결과는 비율만'],
+  cashback: ['매장 사용 적립', '경품 쿠폰을 매장에서 쓰면 손님에게 50P'], rankBonus: ['랭킹 보너스 [확인 필요]', '기본 꺼짐: 지난주 1~3위 포인트. 켜기 전 게임산업법 경품 규정 확인'],
 };
 async function features(box: HTMLElement) {
   const r = await req('GET', 'policy');
@@ -375,6 +378,43 @@ async function v10(box: HTMLElement) {
     sec('시즌 행사 배너', '홈 맨 위에 기간 동안만 보여요. 링크는 앱 안 주소(#/...)만.', h('div', {},
       h('div', { class: 'ad-grid' }, field('제목', se.title), field('설명', se.body), field('이모지', se.emoji), field('시작', se.from), field('끝', se.to), field('링크', se.href), field('색', tone)),
       h('div', { class: 'ad-actions' }, saveSe, offSe))));
+}
+// ───────── v11: 보너스 코드·오늘의 질문·누락 문의·랭킹 보너스·서버 오류·AI 초안 ─────────
+async function v11(box: HTMLElement) {
+  const r = await req('GET', 'v11');
+  const sec = (t: string, sub: string, ...el: (HTMLElement | null)[]) => h('section', { class: 'ad-card' }, h('h3', {}, t), h('p', { class: 'ad-sub' }, sub), ...el);
+  const btn = (label: string, fn: () => Promise<unknown>, danger = false) => { const b = h('button', { class: `ad-btn ad-btn--small${danger ? ' ad-btn--danger' : ''}`, type: 'button' }, label); act(b, async () => { await fn(); await reload(box, v11); }); return b; };
+  const cd = { code: inp({ maxlength: 16, placeholder: '비우면 자동 (영문·숫자)' }), points: inp({ type: 'number', min: 1, max: 1000, value: 100 }), maxUses: inp({ type: 'number', min: 1, value: 100 }),
+    expiresOn: inp({ type: 'date' }), memo: inp({ maxlength: 60, placeholder: '예: 연말 행사' }) };
+  const mk = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '코드 만들기');
+  act(mk, async () => { const x = await req('POST', 'v11/codes', { code: cd.code.value.trim(), points: Number(cd.points.value), maxUses: Number(cd.maxUses.value), expiresOn: cd.expiresOn.value, memo: cd.memo.value }); toast(`코드 ${x.code} 만들었어요`); await reload(box, v11); });
+  const pq = inp({ maxlength: 80, placeholder: '예: 다음 경매 상품은 뭐가 좋아요?' }), po = inp({ maxlength: 160, placeholder: '쉼표로 2~5개: 과일, 빵, 커피' }), pd = inp({ type: 'number', min: 1, max: 30, value: 7 });
+  const mkp = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '질문 올리기 (이전 질문은 닫힘)');
+  act(mkp, async () => { await req('POST', 'v11/polls', { question: pq.value, options: po.value.split(',').map((x) => x.trim()).filter(Boolean), days: Number(pd.value) }); toast('올렸어요'); await reload(box, v11); });
+  const ai = { kind: h('select', { class: 'ad-input' }, ...[['quiz', '퀴즈 3문제'], ['notice', '공지 문구'], ['prize', '경품 소개']].map(([v, t]) => h('option', { value: v! }, t!))), topic: inp({ maxlength: 200, placeholder: '주제' }) };
+  const out = h('textarea', { class: 'ad-input', rows: 6, readonly: true, placeholder: 'AI 초안이 여기에 나와요. 사실 확인 후 고쳐서 쓰세요.' });
+  const aiGo = h('button', { class: 'ad-btn', type: 'button', disabled: !r.aiOn }, r.aiOn ? '초안 만들기' : '꺼짐 (KG_AI_KEY 없음)');
+  act(aiGo, async () => { const x = await req('POST', 'ai/draft', { kind: (ai.kind as HTMLSelectElement).value, topic: ai.topic.value }); (out as HTMLTextAreaElement).value = `${x.draft}\n\n※ ${x.note}`; });
+  box.append(
+    sec('보너스 코드', '한 사람당 1번, 코드당 최대 1,000P. 현금·상품으로 바꿀 수 없는 포인트예요.',
+      h('div', { class: 'ad-grid' }, field('코드', cd.code), field('포인트', cd.points), field('수량', cd.maxUses), field('기한', cd.expiresOn), field('메모', cd.memo)), h('div', { class: 'ad-actions' }, mk),
+      table(['코드', '포인트', '사용', '기한', '상태', '메모', ''], (r.codes as J[]).map((c) => [c.code, won(c.points), `${c.used}/${c.max_uses}`, c.expires_on, c.status, c.memo,
+        c.status === 'ON' ? btn('멈추기', () => req('POST', `v11/codes/${c.code}/stop`, {}), true) : null]))),
+    sec('오늘의 질문', '이름·연락처 같은 개인정보는 묻지 마세요. 참여하면 10P, 결과는 비율만 보여요.',
+      h('div', { class: 'ad-grid' }, field('질문', pq), field('보기', po), field('기간(일)', pd)), h('div', { class: 'ad-actions' }, mkp),
+      table(['질문', '보기', '기간', '참여', '상태', ''], (r.polls as J[]).map((p) => [p.question, (p.options ?? []).join(' / '), `${p.starts_on}~${p.ends_on}`, p.votes, p.status,
+        p.status === 'ON' ? btn('닫기', () => req('POST', `v11/polls/${p.id}/close`, {}), true) : null]))),
+    sec('적립 누락 문의', '확인 후 답변을 남겨 주세요. 포인트를 넣어 줄 때는 "회원·포인트"에서 조정해요.',
+      table(['회원', '내용', '설명', '상태', '답변'], (r.inquiries as J[]).map((q) => {
+        const a = inp({ maxlength: 300, value: q.answer ?? '' });
+        return [q.user, q.about, q.memo, q.status === 'OPEN' ? '확인 중' : '답변 완료', h('span', { class: 'ad-actions' }, a, btn('답변', () => req('POST', `v11/inquiries/${q.id}/answer`, { answer: a.value })))];
+      }))),
+    sec('랭킹 보너스', r.rankBonusOn ? `지난주 1~3위에게 ${(r.rankBonus as number[]).map(won).join('·')}P. 주마다 한 번만 지급돼요.` : '꺼져 있어요. 게임 결과 보상이 게임산업법 경품 규정에 걸리는지 전문가 확인 후 "기능 켜기·끄기"에서 켜세요.',
+      r.rankBonusOn ? btn('지난주 보너스 지급', async () => { const x = await req('POST', 'v11/rank-bonus', {}); toast(`${x.week} 주 ${x.paid.length}명 지급`); }) : null),
+    sec('서버 오류', `최근 24시간 ${r.errors.today}건. 개인정보 없이 종류·경로만 남기고 30일 뒤 지워져요.`,
+      table(['시각', '종류', '경로', '내용'], (r.errors.recent as J[]).map((e) => [kst(e.at), e.kind, e.path, e.message]), '오류가 없어요')),
+    sec('AI 초안 도우미', '회원 정보는 보내지 않고 주제만 보내요. 결과는 초안일 뿐, 사실을 확인하고 고친 뒤 올려 주세요.',
+      h('div', { class: 'ad-grid' }, field('종류', ai.kind), field('주제', ai.topic)), h('div', { class: 'ad-actions' }, aiGo), out));
 }
 async function reload(box: HTMLElement, fn: (b: HTMLElement) => Promise<void>) { const n = h('div', {}); await fn(n); box.replaceChildren(...n.childNodes); }
 

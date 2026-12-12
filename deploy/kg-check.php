@@ -102,6 +102,10 @@ if ($pdo) {
         if (in_array('kg_stores', $tables, true)) $add((bool) $pdo->query("SHOW COLUMNS FROM kg_stores LIKE 'promo'")->fetch(), '0014 적용(매장 홍보 정보)', '', 'sql/0014_store_promo.sql을 실행하세요');
         if (in_array('kg_stores', $tables, true)) $add(in_array('kg_ad_ledger', $tables, true) && (bool) $pdo->query("SHOW COLUMNS FROM kg_stores LIKE 'promo_until'")->fetch(), '0015 적용(매장 광고 포인트)', '', 'sql/0015_ad_points.sql을 실행하세요');
         $add(in_array('kg_quiz_reports', $tables, true), '0016 적용(퀴즈 문제 신고)', '', 'sql/0016_quiz_reports.sql을 실행하세요');
+        $add(in_array('kg_farm', $tables, true) && in_array('kg_raffle_tickets', $tables, true), '0018 적용(v9 미션·텃밭·응모)', '', 'sql/0018_v9.sql을 실행하세요');
+        $add(in_array('kg_lotto_draws', $tables, true), '0020 적용(로또 당첨 번호)', '', 'sql/0020_lotto_draws.sql을 실행하세요');
+        $add(in_array('kg_popup_ads', $tables, true) && in_array('kg_reviews', $tables, true), '0021 적용(v10 매장 광고·경품·후기)', '', 'sql/0021_v10.sql을 실행하세요');
+        $add(in_array('kg_bonus_codes', $tables, true) && in_array('kg_error_log', $tables, true), '0022 적용(v11 적립 편의·오류 기록)', '', 'sql/0022_v11.sql을 실행하세요');
         // 상식 퀴즈: 분야마다 DB에 들어간 문제 수를 기대값(data/quiz-sample.json counts)과 비교
         $meta = $root ? @json_decode((string) @file_get_contents("$root/data/quiz-sample.json"), true) : null;
         if (in_array('kg_quiz_questions', $tables, true) && is_array($meta['counts'] ?? null)) {

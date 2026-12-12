@@ -1,3 +1,4 @@
+import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
@@ -30,7 +31,8 @@ export function missionCard(m: MissionsView, reload: () => void) {
   const n = m.missions.filter((x) => x.done).length;
   return sheet('ms-h', '오늘의 미션', h('span', { class: 'muted num' }, `${n}/3`),
     h('ol', { class: 'ms-list' }, ...m.missions.map((x) => h('li', { class: x.done ? 'is-done' : undefined },
-      h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: x.href }, x.name), h('small', {}, x.done ? '완료' : '하러 가기')))),
+      h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: x.href }, x.name),
+      EFFORT[x.id] && !x.done ? h('span', { class: 'effort num' }, `약 ${EFFORT[x.id]![0]} · ${EFFORT[x.id]![1]}`) : null, h('small', {}, x.done ? '완료' : '하러 가기')))),
     claimBtn(m.claimed ? '오늘 보너스 받음' : n < 3 ? `3개 모두 하면 +${m.bonus}P` : `보너스 ${m.bonus}P 받기`, m.claimed || n < 3, async () => {
       const r = await api.missionsClaim(); play('coin'); toast(`미션 보너스 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
     }));
@@ -39,18 +41,25 @@ export const missionsPage = () => page('오늘의 미션', async (el, reload) =>
   el.replaceChildren(missionCard(await api.missions(), reload), h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
 });
 
-/** 주간 랭킹 TOP10 (이번 주 월요일부터 모은 포인트, 이름은 가림) */
-export const rankingPage = () => page('주간 랭킹', async (el) => {
-  const r = await api.ranking();
+/** 랭킹 TOP10: 일간·주간·월간 (모은 포인트, 이름은 가림) */
+const PERIOD: Record<Period, string> = { day: '오늘', week: '이번 주', month: '이번 달' };
+let rankPeriod: Period = 'week';
+export const rankingPage = () => page('랭킹', async (el, reload) => {
+  const r = await api.ranking(rankPeriod);
   const medal = ['🥇', '🥈', '🥉'];
-  el.replaceChildren(
-    sheet('rk-h', '이번 주 TOP 10', h('span', { class: 'muted num' }, `${r.week}부터`),
+  const tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': '랭킹 기간' }, ...(Object.keys(PERIOD) as Period[]).map((p) => {
+    const b = h('button', { type: 'button', role: 'tab', class: 'seg__b', 'aria-selected': String(p === rankPeriod) }, PERIOD[p]);
+    b.addEventListener('click', () => { rankPeriod = p; reload(); });
+    return b;
+  }));
+  el.replaceChildren(tabs,
+    sheet('rk-h', `${PERIOD[rankPeriod]} TOP 10`, h('span', { class: 'muted num' }, `${r.since ?? r.week}부터`),
       r.top.length ? h('ol', { class: 'rk-list' }, ...r.top.map((x) => h('li', { class: x.me ? 'is-me' : undefined },
         h('span', { class: 'rk-n num' }, medal[x.rank - 1] ?? String(x.rank)), h('span', {}, x.me ? '나' : x.name), h('b', { class: 'num' }, `${fmtNum(x.points)}P`))))
-        : h('p', { class: 'muted' }, '아직 이번 주 기록이 없어요. 첫 번째 주인공이 되어 보세요!'),
-      h('p', { class: 'rk-me' }, r.me.rank ? `내 순위 ${fmtNum(r.me.rank)}위 · ${fmtNum(r.me.points)}P` : '이번 주에 포인트를 모으면 순위가 나와요'),
+        : h('p', { class: 'muted' }, `아직 ${PERIOD[rankPeriod]} 기록이 없어요. 첫 번째 주인공이 되어 보세요!`),
+      h('p', { class: 'rk-me' }, r.me.rank ? `내 순위 ${fmtNum(r.me.rank)}위 · ${fmtNum(r.me.points)}P` : `${PERIOD[rankPeriod]} 포인트를 모으면 순위가 나와요`),
       r.me.rank && r.me.rank <= 10 ? h('p', { class: 'tag' }, '🏅 TOP10 배지 후보') : null),
-    h('p', { class: 'notice' }, '랭킹은 재미로 보는 기록이에요. 다른 사람의 아이디는 가려서 보여 주고, 순위에 따른 상금은 없어요.'));
+    h('p', { class: 'notice' }, featureOn('rankBonus') ? '다른 사람의 아이디는 가려서 보여 줘요. 지난주 1~3위에게 포인트 보너스(1,000·500·300P)를 드려요. 현금·상품은 없어요.' : '랭킹은 재미로 보는 기록이에요. 다른 사람의 아이디는 가려서 보여 주고, 순위에 따른 상금은 없어요.'));
 });
 
 /** 친구 초대: 내 코드 공유, 친구 코드 넣기 (까까바 회원 연결 후) */
