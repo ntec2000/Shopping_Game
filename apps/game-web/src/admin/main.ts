@@ -198,7 +198,7 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
-  arcade: ['무료 게임', '포인트 없는 게임 10종'], badges: ['수집 배지', '배지 모으기'],
+  arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'],
 };
 async function features(box: HTMLElement) {
   const r = await req('GET', 'policy');

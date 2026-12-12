@@ -1,4 +1,4 @@
-// 무료 게임 10종: 포인트 없이 즐기는 짧은 게임. 모두 이 저장소에서 직접 만든 것(외부 코드·그림 없음).
+// 무료 게임 11종: 포인트 없이 즐기는 짧은 게임. 모두 이 저장소에서 직접 만든 것(외부 코드·그림 없음).
 // 판정은 화면에서만 하므로 보상을 주지 않는다. 최고 기록은 이 기기(localStorage)에만 남긴다.
 import { h, set } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
@@ -178,12 +178,37 @@ const rps: Game = { id: 'rps', icon: '✌️', name: '가위바위보', desc: '�
     set(stage, show, opts, info); return () => {};
   } };
 
-export const ARCADE: Game[] = [reaction, order, stroop, simon, mole, calc, slide, ttt, stopwatch, rps];
+// 11. 꼬마 계산원: 손님이 낸 돈에서 물건값을 빼고 거스름돈을 맞게 건네기 (5명, 걸린 시간·틀리면 +5초)
+const ITEMS: [string, string, number][] = [['🥛', '우유', 1800], ['🍞', '식빵', 2700], ['🍎', '사과', 1200], ['🍜', '라면', 900], ['🧃', '주스', 1500], ['🍫', '초콜릿', 1300], ['🥚', '달걀', 4900], ['🍌', '바나나', 3200], ['🧀', '치즈', 3800], ['🍦', '아이스크림', 700]];
+const MONEY = [10000, 5000, 1000, 500, 100];
+const cashier: Game = { id: 'cashier', icon: '🧾', name: '꼬마 계산원', desc: '거스름돈을 맞게 건네요', rec: { better: 'low', unit: '초' },
+  run(stage, done) {
+    let n = 0, penalty = 0, give = 0, change = 0; const t0 = performance.now();
+    const cart = h('p', { class: 'arc-sub' }), bill = h('p', { class: 'arc-bill num' }), gv = h('p', { class: 'arc-sub num' });
+    const next = () => {
+      const k = 1 + rand(3), picks = shuffle([...ITEMS]).slice(0, k), total = picks.reduce((a, x) => a + x[2], 0);
+      const paid = MONEY.find((m) => m >= total && (m > total || rand(2))) ?? Math.ceil(total / 10000) * 10000;
+      change = paid - total; give = 0;
+      cart.textContent = `${n + 1}/5번째 손님 · ${picks.map((x) => `${x[0]} ${x[1]} ${x[2].toLocaleString()}원`).join(', ')}`;
+      bill.textContent = `합계 ${total.toLocaleString()}원 · 받은 돈 ${paid.toLocaleString()}원`; show();
+    };
+    const show = () => { gv.textContent = `건넬 거스름돈 ${give.toLocaleString()}원`; };
+    const opts = h('div', { class: 'arc-opts' }, ...MONEY.slice(1).map((m) => { const b = btn(`+${m.toLocaleString()}`, 'chip num'); b.addEventListener('click', () => { give += m; play('tap'); show(); }); return b; }));
+    const undo = btn('다시 세기', 'btn btn--line'); undo.addEventListener('click', () => { give = 0; show(); });
+    const ok = btn('건네기', 'btn btn--mint');
+    ok.addEventListener('click', () => {
+      if (give !== change) { penalty += 5; play('wrong'); gv.textContent = `거스름돈은 ${change.toLocaleString()}원이에요 (+5초)`; give = 0; return; }
+      play('correct'); if (++n >= 5) return done(Math.round((performance.now() - t0) / 100) / 10 + penalty); next();
+    });
+    set(stage, cart, bill, gv, opts, h('div', { class: 'lrow' }, undo, ok)); next(); return () => {};
+  } };
+
+export const ARCADE: Game[] = [reaction, order, stroop, simon, mole, calc, slide, ttt, stopwatch, rps, cashier];
 
 /** 무료 게임 목록 */
 export function arcadeListPage(): Page {
   const el = h('div', {},
-    h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '무료 게임 10종'), h('span', { class: 'muted' }, '포인트 없이 무제한')),
+    h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, `무료 게임 ${ARCADE.length}종`), h('span', { class: 'muted' }, '포인트 없이 무제한')),
       h('p', { class: 'muted' }, '짧게 즐기는 무료 게임이에요. 최고 기록은 이 기기에 남아요.')),
     h('div', { class: 'arc-list' }, ...ARCADE.map((g) => h('a', { class: 'arc-item', href: `#/arcade/${g.id}` },
       h('span', { class: 'arc-item__icon', 'aria-hidden': 'true' }, g.icon), h('b', {}, g.name), h('small', {}, g.desc),
