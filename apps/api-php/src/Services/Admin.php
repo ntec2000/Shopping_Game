@@ -212,7 +212,9 @@ final class Admin
         $vals = $b['values'] ?? null;
         if (!is_array($vals) || !$vals) throw ApiError::badRequest('BAD_POLICY', '바꿀 값을 보내 주세요');
         $ranges = $this->policy()['ranges'];
-        $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'");
+        // 읽고-바꾸고-쓰기를 한 트랜잭션 + 행 잠금으로: 두 관리자 저장이 겹쳐도 서로의 변경을 덮지 않는다
+        return $this->db->tx(function () use ($vals, $ranges) {
+        $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy' FOR UPDATE");
         $cur = $row ? (json_decode((string) $row['config_value'], true) ?: []) : [];
         foreach ($vals as $k => $v) {
             if (!isset($ranges[$k])) throw ApiError::badRequest('BAD_POLICY', "바꿀 수 없는 값이에요: $k");
@@ -226,6 +228,7 @@ final class Admin
         $this->db->run("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', ?, ?)", [json_encode($cur), $ver]);
         $this->audit('policy', true, $vals);
         return ['ok' => true, 'version' => $ver];
+        });
     }
 
     // ───────── 매장 ─────────

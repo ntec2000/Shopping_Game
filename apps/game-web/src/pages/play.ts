@@ -6,6 +6,7 @@ import { photoFan } from '../ui/fan.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { QUIZ_GAMES } from './quiz.ts';
+import { featureOn } from '../ui/features.ts';
 
 let cache: Promise<StoreCatalog> | null = null;
 export const loadStores = () => (cache ??= api.stores().catch((e) => { cache = null; throw e; }));
@@ -31,8 +32,8 @@ export function playHubPage(): Page {
   async function load() {
     set(el, loading(3));
     try {
-      const [cat, st] = await Promise.all([loadStores(), api.miniStatus()]);
-      const left = (n: { rewardedToday: number; dailyLimit: number }) => `오늘 보상 ${Math.max(0, n.dailyLimit - n.rewardedToday)}번 남음`;
+      const [cat, st] = await Promise.all([loadStores(), featureOn('mini') ? api.miniStatus().catch(() => null) : null]); // 미니게임을 꺼도 허브는 보인다
+      const left = (n?: { rewardedToday: number; dailyLimit: number }) => n ? `오늘 보상 ${Math.max(0, n.dailyLimit - n.rewardedToday)}번 남음` : null;
       set(el,
         h('section', { class: 'sheet', 'aria-labelledby': 'fun' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'fun' }, '오늘의 즐길거리'), h('span', { class: 'muted' }, '하루 한 번 무료')),
@@ -53,8 +54,8 @@ export function playHubPage(): Page {
             h('span', { class: 'game__badge num' }, g.badge),
             h('p', { class: 'game__name' }, g.name),
             h('p', { class: 'game__desc' }, g.desc),
-            g.href === '#/memory' ? h('p', { class: 'game__left num' }, left(st.memory)) : g.href === '#/shoot' ? h('p', { class: 'game__left num' }, left(st.shoot)) : g.href === '#/quiz' ? h('p', { class: 'game__left num' }, left(st.quiz)) : null))),
-        h('section', { class: 'sheet', 'aria-labelledby': 'ez' },
+            g.href === '#/memory' ? h('p', { class: 'game__left num' }, left(st?.memory)) : g.href === '#/shoot' ? h('p', { class: 'game__left num' }, left(st?.shoot)) : g.href === '#/quiz' ? h('p', { class: 'game__left num' }, left(st?.quiz)) : null))),
+        st && h('section', { class: 'sheet', 'aria-labelledby': 'ez' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'ez' }, '1분 게임'), h('span', { class: 'muted num' }, `성공하면 각 ${st.easy[0]?.reward ?? 5}P`)),
           h('div', { class: 'easy' }, ...st.easy.map((e, i) => {
             const a = h('a', { class: `easy__tile${e.rewardedToday >= e.dailyLimit ? ' is-done' : ''}`, href: `#/easy/${e.kind}`, style: `--i:${i}` },

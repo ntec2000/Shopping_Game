@@ -921,7 +921,7 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 .qmedia { margin: 4px auto 14px; display: grid; place-items: center; }
 .qmedia--flag { width: min(78vw, 300px); }
 .qmedia__flag { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 1px rgba(29,24,56,.12), 0 10px 24px rgba(29,24,56,.16); background: #fff; }
-.qmedia--hanja { font: 700 clamp(56px, 18vw, 96px)/1.1 'Noto Serif KR', 'Nanum Myeongjo', serif; color: var(--ink); letter-spacing: .06em; padding: 14px 28px; border-radius: 16px; background: #fffdf6; box-shadow: inset 0 0 0 2px #e9dcc0; }
+.qmedia--hanja { font: 700 clamp(56px, 18vw, 96px)/1.1 'Noto Serif KR', 'Nanum Myeongjo', serif; color: #1d1838; letter-spacing: .06em; padding: 14px 28px; border-radius: 16px; background: #fffdf6; box-shadow: inset 0 0 0 2px #e9dcc0; }
 .qmedia--scene { position: relative; width: min(78vw, 300px); aspect-ratio: 3 / 2; border-radius: 16px; background: linear-gradient(160deg, #cfe7ff 0%, #f1ecfe 60%, #fff4dd 100%); box-shadow: inset 0 0 0 1px rgba(29,24,56,.08); }
 .qmedia__emoji { font-size: clamp(72px, 22vw, 112px); line-height: 1; filter: drop-shadow(0 8px 10px rgba(29,24,56,.18)); }
 .qmedia__mini { position: absolute; right: 12px; bottom: 12px; width: 48px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
@@ -1261,7 +1261,7 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 .hero__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; transform: scale(1.02); }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(14 7 38 / 0) 25%, rgb(14 7 38 / .55) 58%, var(--bg) 100%); }
 .hero__badge { position: absolute; top: 18px; right: 18px; width: 86px; height: 86px; border-radius: 50%; display: grid; place-content: center; text-align: center;
-  background: var(--pink); color: #fff; font-weight: 900; font-size: 1.5rem; line-height: 1; transform: rotate(-12deg); box-shadow: 0 10px 24px rgb(255 61 127 / .45); }
+  background: var(--pink); color: #fff; font-weight: 900; font-size: 1.25rem; line-height: 1; transform: rotate(-12deg); box-shadow: 0 10px 24px rgb(255 61 127 / .45); }
 .hero__badge small { display: block; font-size: .75rem; font-weight: 800; margin-top: 2px; }
 .hero__kicker { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / .14); backdrop-filter: blur(8px); font-size: .8125rem; font-weight: 700; }
 .hero__kicker i { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 4px rgb(255 61 127 / .25); }
@@ -1275,3 +1275,5 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 @media (prefers-reduced-motion: no-preference) { .hero__img { animation: hero-zoom 14s ease-out both; } @keyframes hero-zoom { from { transform: scale(1.12); } to { transform: scale(1.02); } } }
 .mission-count { padding: 4px 10px; border-radius: 999px; background: var(--purple-wash); color: var(--purple-ink); font-size: .8125rem; font-weight: 800; }
 .mission-count.is-all { background: var(--mint-wash); color: var(--mint-ink); }
+.hero__title, .hero__sub, .hero__price { text-shadow: 0 2px 12px rgb(0 0 0 / .55); }
+.hero__sub { color: #e4ddff; }

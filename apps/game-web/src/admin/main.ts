@@ -207,10 +207,11 @@ async function features(box: HTMLElement) {
     const id = k.slice(9), [name, sub] = FEATURE_LABEL[id] ?? [id, ''];
     const c = h('input', { type: 'checkbox', role: 'switch', checked: Number(r.values[k]) === 1 });
     c.addEventListener('change', async () => {
-      c.disabled = true;
+      const all = [...list.querySelectorAll('input')]; // 저장 중엔 모든 스위치를 잠가 한 번에 하나씩 저장
+      for (const x of all) x.disabled = true;
       try { await req('POST', 'policy', { values: { [k]: c.checked ? 1 : 0 } }); toast(`${name}: ${c.checked ? '켰어요' : '껐어요'}`); }
       catch (e) { c.checked = !c.checked; toast((e as Error).message, true); }
-      finally { c.disabled = false; }
+      finally { for (const x of all) x.disabled = false; }
     });
     list.append(h('label', { class: 'ad-toggle' }, h('span', {}, h('b', {}, name), h('small', {}, sub)), c));
   }
