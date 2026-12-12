@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -49,6 +49,10 @@ export class HttpApi implements Api {
     void lastErr;
   }
 
+  raw = <T>(method: 'GET' | 'POST', path: string, body?: unknown) => {
+    if (!/^\/v1\/[\w\/?=&%.-]*$/.test(path)) throw new Error('잘못된 API 경로');
+    return this.call<T>(method, path, method === 'POST' ? (body ?? {}) : undefined);
+  };
   summary = () => this.call<any>('GET', '/v1/rewards/summary');
   ledger = () => this.call<any>('GET', '/v1/rewards/ledger');
   claimAttendance = () => this.call<any>('POST', '/v1/rewards/attendance/claim');
@@ -61,12 +65,34 @@ export class HttpApi implements Api {
   coupons = () => this.call<any>('GET', '/v1/rewards/coupons');
   linkCode = () => this.call<any>('POST', '/v1/link/code');
   features = () => this.call<Partial<Record<Feature, boolean>>>('GET', '/v1/features');
+  news = () => this.call<any>('GET', '/v1/news');
+  events = (q: import('../events/events.ts').EventsQuery = {}) => {
+    const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
+    return this.call<any>('GET', `/v1/events${p ? `?${p}` : ''}`);
+  };
   ads = () => this.call<{ ads: Ad[] }>('GET', '/v1/ads').then((r) => r.ads);
   adPointsInfo = () => this.call<AdPointsInfo>('GET', '/v1/ads/points-info');
   live = () => this.call<LiveOverview>('GET', '/v1/live');
   fun = () => this.call<FunStatus>('GET', '/v1/fun');
   funPlay = (kind: FunKind) => this.call<FunResult>('POST', `/v1/fun/${kind}`);
   jackpot = () => this.call<JackpotResult>('POST', '/v1/fun/jackpot');
+  farm = () => this.call<FarmView>('GET', '/v1/farm');
+  farmPlant = (crop: NonNullable<FarmView['crop']>) => this.call<FarmView>('POST', '/v1/farm/plant', { crop });
+  farmDaily = () => this.call<FarmView>('POST', '/v1/farm/daily');
+  farmActivity = () => this.call<FarmView>('POST', '/v1/farm/activity');
+  farmWater = (count: number) => this.call<FarmView>('POST', '/v1/farm/water', { count });
+  farmHarvest = () => this.call<FarmView>('POST', '/v1/farm/harvest');
+  raffle = () => this.call<RaffleView>('GET', '/v1/raffle');
+  raffleClaim = () => this.call<RaffleView>('POST', '/v1/raffle/claim');
+  missions = () => this.call<MissionsView>('GET', '/v1/missions');
+  missionsClaim = () => this.call<PointsResult>('POST', '/v1/missions/claim');
+  ranking = () => this.call<RankingView>('GET', '/v1/ranking');
+  invite = () => this.call<InviteView>('GET', '/v1/invite');
+  inviteRedeem = (code: string) => this.call<PointsResult>('POST', '/v1/invite/redeem', { code });
+  stamps = () => this.call<StampsView>('GET', '/v1/stamps');
+  stamp = (storeId: string) => this.call<StampResult>('POST', `/v1/stamps/${encodeURIComponent(storeId)}`);
+  lottoDraws = () => this.call<LottoDraws>('GET', '/v1/lotto/draws');
+  healthClaim = (done: number) => this.call<PointsResult>('POST', '/v1/health/claim', { done });
   triviaBank = () => this.call<TriviaBank>('GET', '/v1/quiz/bank');
   triviaStart = (category: string) => this.call<TriviaRun>('POST', '/v1/quiz/bank/start', { category });
   badges = () => this.call<{ stats: BadgeStats }>('GET', '/v1/badges');

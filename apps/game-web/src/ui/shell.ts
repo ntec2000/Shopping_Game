@@ -1,5 +1,7 @@
+import { companyFooter } from '../market/widgets.ts';
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
+import { newsBar } from './news.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
@@ -28,7 +30,7 @@ export async function refreshPoints(points?: number) {
 
 const TABS: [string, string, () => SVGElement, RegExp][] = [
   ['#/', '홈', icHome, /^#\/$/],
-  ['#/play', '게임', icGame, /^#\/(play|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto)\b/],
+  ['#/play', '게임', icGame, /^#\/(play|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
   ['#/live', '경매', icGavel, /^#\/(live|game)\b/],
   ['#/videos', '영상', icPlay, /^#\/videos\b/],
   ['#/me', '내 정보', icUser, /^#\/(me|history|exchange)\b/],
@@ -68,7 +70,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
     title, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
-    h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 리워드' }),
+    h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 흥정 게임쇼핑' }),
     ...TABS.map(([href, label, ic, re]) => {
       const live = href === '#/live';
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },
@@ -76,7 +78,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const main = h('main', { class: 'main', id: 'main' }, promoBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), admin);
+  const main = h('main', { class: 'main', id: 'main' }, promoBar, newsBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   root.replaceChildren(h('div', { class: 'app' }, top, main, tabs));
   watchFeatures(root);
   void refreshPoints();

@@ -3,6 +3,7 @@ import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type Rou
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
+import { auctionDetail } from '../ui/auction-detail.ts';
 import { auctionArt, everySecond, loading, participantsLine, retryView, showError } from './common.ts';
 
 const ITEM_LABEL: Record<ItemKind, [string, string]> = {
@@ -38,7 +39,7 @@ export function gamePlayPage(auctionId: string): Page {
       h('div', { class: 'stage__item' }, auctionArt(a, 'aart aart--sm'),
         h('div', {}, h('p', { class: 'stage__cat' }, a.category), h('h1', {}, a.name), h('p', { class: 'num' }, `시작가 ${fmtWon(a.startPrice)} · 낙찰 시 ${a.purchaseRatePermille / 10}% 가격에 구매`))),
       participantsLine(a),
-      a.detail ? h('details', { class: 'detail' }, h('summary', {}, '상품 상세'), h('p', {}, a.detail), h('p', { class: 'muted' }, '게임용 예시 상품이에요.')) : null);
+      a.spec ? auctionDetail(a) : a.detail ? h('details', { class: 'detail' }, h('summary', {}, '상품 상세'), h('p', {}, a.detail), h('p', { class: 'muted' }, '게임용 예시 상품이에요.')) : null);
   }
 
   /** 입찰가 정하기 */

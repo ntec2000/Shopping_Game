@@ -1,3 +1,4 @@
+import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtNum, fmtPoint, fmtWon, h, svg, toast, withBusy, set } from '../ui/dom.ts';
@@ -181,12 +182,14 @@ export function homePage(): Page {
   }
 
   const hero = homeHero();
+  const banners = homeBanners();
   const tickers: (() => void)[] = [];
   function render() {
     if (!s) return;
     tickers.length = 0;
     set(el,
       hero,
+      banners,
       wallet(s),
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
       h('section', { class: 'sheet', 'aria-labelledby': 'games' },
@@ -202,7 +205,7 @@ export function homePage(): Page {
 
   async function load() {
     set(el, loading(4));
-    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())); } catch { set(el, retryView(load)); }
+    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, retryView(load)); }
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));

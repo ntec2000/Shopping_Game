@@ -35,9 +35,11 @@ final class Admin
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
         'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'quizBank.autoHideReports' => [2, 100], 'fun.fortune' => [0, 5000],
         'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
+        'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1]];
+    public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+        'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1]];
     private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
@@ -72,6 +74,10 @@ final class Admin
             $m === 'POST' && $p === '/v1/admin/points' => $this->points($b()),
             $m === 'GET' && $p === '/v1/admin/policy' => $this->policy(),
             $m === 'POST' && $p === '/v1/admin/policy' => $this->savePolicy($b()),
+            $m === 'GET' && $p === '/v1/admin/auctions' => $this->am()->adminList(),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/meta$#', $p, $mm) => $this->logged('auction.meta', $this->am()->save($mm[1], $b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/photos$#', $p, $mm) => $this->logged('auction.photo', ['id' => $mm[1]] + array_intersect_key($this->am()->addPhoto($mm[1], $b()['image'] ?? null), ['photos' => 1])),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/photos/delete$#', $p, $mm) => $this->logged('auction.photo.delete', $this->am()->deletePhoto($mm[1], $b()['index'] ?? null)),
             $m === 'GET' && $p === '/v1/admin/stores' => $this->storeList(),
             $m === 'POST' && $p === '/v1/admin/stores' => $this->logged('store.create', $this->stores->create(self::OWNER, $b()['name'] ?? null, $b()['type'] ?? null, $b()['intro'] ?? null, true)),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items$#', $p, $mm) => $this->logged('store.item', $this->stores->addItem(self::OWNER, $mm[1], $b()['name'] ?? null, $b()['price'] ?? null, $b()['image'] ?? null)),
@@ -94,6 +100,19 @@ final class Admin
             $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/confirm$#', $p, $mm) => $this->logged('adpoints.confirm', $this->ap()->confirm((int) $mm[1])),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/cancel$#', $p, $mm) => $this->logged('adpoints.cancel', ['id' => (int) $mm[1]] + $this->ap()->cancel((int) $mm[1])),
             $m === 'POST' && $p === '/v1/admin/adpoints/spend' => $this->logged('adpoints.spend', $this->ap()->spend($b())),
+            $m === 'GET' && $p === '/v1/admin/news' => $this->nw()->settings(),
+            $m === 'POST' && $p === '/v1/admin/news' => $this->logged('news', $this->nw()->save($b())),
+            $m === 'GET' && $p === '/v1/admin/v10' => $this->v10()->queues(),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/v10/(popup|prize|timesale|review)/(\d{1,12})/(\w{1,12})$#', $p, $mm) => $this->logged("v10.$mm[1].$mm[3]", ['id' => (int) $mm[2]] + $this->v10()->act($mm[1], (int) $mm[2], $mm[3], $b())),
+            $m === 'POST' && $p === '/v1/admin/season' => $this->logged('season', $this->v10()->saveSeason($b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,16})/owner-key$#', $p, $mm) => $this->ownerKey($mm[1]),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,16})/biz$#', $p, $mm) => $this->logged('store.biz', ['id' => $mm[1]] + $this->v10()->storeBiz($mm[1], $b())),
+            $m === 'GET' && $p === '/v1/admin/lotto' => $this->lt()->adminView(),
+            $m === 'POST' && $p === '/v1/admin/lotto/sync' => $this->logged('lotto.sync', $this->lt()->sync(300)),
+            $m === 'POST' && $p === '/v1/admin/lotto/paste' => $this->logged('lotto.paste', $this->lt()->paste($b()['text'] ?? null)),
+            $m === 'GET' && $p === '/v1/admin/events' => $this->ev()->adminView(),
+            $m === 'POST' && $p === '/v1/admin/events' => $this->logged('events', $this->ev()->save($b())),
+            $m === 'POST' && $p === '/v1/admin/events/refresh' => $this->logged('events.refresh', $this->ev()->refresh()),
             $m === 'GET' && $p === '/v1/admin/audit' => ['rows' => $this->db->all('SELECT id, at, ip_hash, action, ok, detail FROM kg_admin_audit ORDER BY id DESC LIMIT 200')],
             default => throw ApiError::notFound('없는 경로예요'),
         };
@@ -101,6 +120,17 @@ final class Admin
     }
 
     public ?AdPoints $adPoints = null;
+    public ?News $news = null;
+    public ?AuctionMeta $auctionMeta = null;
+    private function am(): AuctionMeta { return $this->auctionMeta ?? throw ApiError::notFound('경매 상세가 없어요'); }
+    public ?Events $events = null;
+    public ?LottoDraws $lotto = null;
+    public ?AdminV10 $v10 = null;
+    public ?Owner $owner = null;
+    private function v10(): AdminV10 { return $this->v10 ?? throw ApiError::notFound('v10 기능이 없어요'); }
+    private function lt(): LottoDraws { return $this->lotto ?? throw ApiError::notFound('로또 자료 기능이 없어요'); }
+    private function ev(): Events { return $this->events ?? throw ApiError::notFound('공연·행사 기능이 없어요'); }
+    private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }
 
@@ -234,7 +264,7 @@ final class Admin
     // ───────── 매장 ─────────
     private function storeList(): array
     {
-        $rows = $this->db->all('SELECT id, owner_id, name, type, intro, slogan, address, hours, contact, tags, promo, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
+        $rows = $this->db->all('SELECT id, owner_id, name, type, intro, slogan, address, hours, contact, tags, promo, ceo_name, biz_no, closed_days, parking, map_url, area, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
         foreach ($rows as &$s) {
             $s['byAdmin'] = $s['owner_id'] === self::OWNER; unset($s['owner_id']);
             $s['items'] = $this->db->all('SELECT id, name, price, img FROM kg_store_items WHERE store_id = ? ORDER BY created_at', [$s['id']]);
@@ -255,6 +285,13 @@ final class Admin
         $this->db->run('UPDATE kg_stores SET intro = ?, slogan = ?, address = ?, hours = ?, contact = ?, tags = ?, promo = ? WHERE id = ?', [...array_values($v), $id]);
         $this->audit('store.info', true, ['id' => $id]);
         return ['ok' => true];
+    }
+    /** 매장 코드는 응답에만 한 번 보이고 감사 기록에는 남기지 않는다 */
+    private function ownerKey(string $id): array
+    {
+        $r = ($this->owner ?? throw ApiError::notFound('사장님 기능이 없어요'))->issueKey($id);
+        $this->audit('store.ownerKey', true, ['id' => $id]);
+        return $r;
     }
     private function storeStatus(string $id, mixed $status): array
     {

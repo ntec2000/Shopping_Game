@@ -13,7 +13,7 @@ final class Config
         'version' => 'dev-2026-12-11',
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
         'daily' => ['total' => 10000, 'caps' => ['attendance' => 300, 'timer' => 1000, 'video' => 4000, 'mini' => 2400, 'quiz' => 1500,
-            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'etc' => 500]],
+            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'farm' => 3000, 'mission' => 300, 'invite' => 1500, 'stamp' => 1000, 'health' => 100, 'etc' => 500]],
         'attendanceWeekBonus' => 10000, // 7일 연속 출석 완성 보너스 (하루 상한 제외)
         'payoutEnabled' => false,
         'attendanceRewards' => [300, 300, 300, 300, 300, 300, 300],
@@ -36,6 +36,8 @@ final class Config
             'gift' => [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], 'fortune' => 100,
             'jackpot' => ['dailySpins' => 5, 'three' => 300, 'two' => 30, 'none' => 5]],
         // 매장 광고 포인트 (회원 포인트와 따로, 현금으로 못 바꿈): 1P = 1원, 홍보 하루 값
+        // v10: 팝업 광고 1주 금액(부가세 포함 표기)·주당 최대 수, 구인 최저 시급(2027 최저임금), 보증금 비율(‰), 구독 회비(0이면 '준비 중')
+        'v10' => ['popupPrice' => 10000, 'popupWeekMax' => 10, 'reportHide' => 3],
         'adPoints' => ['pointWon' => 1, 'dailyPrice' => 10000, 'minOrder' => 10000, 'maxOrder' => 5000000, 'maxDays' => 90],
         // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
         'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10, 'autoHideReports' => 5, 'dailyReports' => 30],
@@ -54,7 +56,8 @@ final class Config
         'stores' => ['autoApprove' => true, 'maxPerUser' => 3, 'maxItems' => 12, 'minItemsForGames' => 4, 'maxImageBytes' => 3_000_000],
         'rateLimitPerMinute' => 120,
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
-        'features' => ['auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1],
+        'features' => ['auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+            'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0],
     ];
 
     /** @param array<string,mixed> $values */

@@ -1,0 +1,12 @@
+-- v9: 로또 6/45 역대 당첨 번호 (공개 자료, 통계 조합용). 돈·포인트와 무관.
+-- 서버가 동행복권 공개 자료에서 새 회차를 모으고, 안 되면 관리자가 붙여 넣는다. 여러 번 실행해도 안전.
+SET NAMES utf8mb4;
+CREATE TABLE IF NOT EXISTS kg_lotto_draws (
+  round      SMALLINT UNSIGNED NOT NULL PRIMARY KEY,
+  draw_date  DATE NULL,
+  n1 TINYINT UNSIGNED NOT NULL, n2 TINYINT UNSIGNED NOT NULL, n3 TINYINT UNSIGNED NOT NULL,
+  n4 TINYINT UNSIGNED NOT NULL, n5 TINYINT UNSIGNED NOT NULL, n6 TINYINT UNSIGNED NOT NULL,
+  bonus      TINYINT UNSIGNED NOT NULL,
+  source     ENUM('AUTO','ADMIN') NOT NULL DEFAULT 'AUTO',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

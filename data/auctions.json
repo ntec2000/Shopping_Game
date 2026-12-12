@@ -1,5 +1,5 @@
 {
- "notice": "경매 상품은 게임용 예시입니다. 실제 브랜드·판매 상품이 아니며 그림은 일러스트입니다.",
+ "notice": "경매 상품은 게임용 예시입니다. 실제 브랜드·판매 상품이 아니며, 사진은 위키미디어 공용의 자유 라이선스 참고 사진(출처 표시)이거나 일러스트입니다.",
  "items": [
   {
    "id": "a-earbuds",
@@ -7,7 +7,26 @@
    "category": "디지털",
    "startPrice": 189000,
    "emoji": "🎧",
-   "detail": "주변 소음을 줄여 주는 무선 이어폰. 한 번 충전으로 8시간, 케이스 포함 30시간 재생. 생활 방수(IPX4)."
+   "detail": "주변 소음을 줄여 주는 무선 이어폰. 한 번 충전으로 8시간, 케이스 포함 30시간 재생. 생활 방수(IPX4).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 210000,
+    "checks": [
+     "전원·화면",
+     "배터리 상태",
+     "포트·버튼",
+     "초기화 여부"
+    ],
+    "box": [
+     "본품",
+     "충전기",
+     "설명서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/a-earbuds.webp",
+   "credit": "Wkoubnv · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AMS-TW21NV%E3%81%AE%E7%94%BB%E5%83%8F_2.jpg"
   },
   {
    "id": "a-airfryer",
@@ -15,7 +34,27 @@
    "category": "주방",
    "startPrice": 129000,
    "emoji": "🍳",
-   "detail": "기름 없이 굽는 5.5L 바스켓형. 온도 80~200℃, 타이머 60분, 바스켓 식기세척기 사용 가능."
+   "detail": "기름 없이 굽는 5.5L 바스켓형. 온도 80~200℃, 타이머 60분, 바스켓 식기세척기 사용 가능.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 140000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/a-airfryer.webp",
+   "credit": "Bagoto · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ATabletop_convection_oven.jpg"
   },
   {
    "id": "a-sneakers",
@@ -23,7 +62,25 @@
    "category": "패션",
    "startPrice": 99000,
    "emoji": "👟",
-   "detail": "가벼운 쿠션 중창의 데일리 러닝화. 통기성 니트 갑피, 230~290mm."
+   "detail": "가벼운 쿠션 중창의 데일리 러닝화. 통기성 니트 갑피, 230~290mm.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 110000,
+    "checks": [
+     "밑창 마모",
+     "박스·택",
+     "사이즈",
+     "오염"
+    ],
+    "box": [
+     "본품",
+     "정품 박스",
+     "여분 끈"
+    ]
+   },
+   "img": "auctions/a-sneakers.webp",
+   "credit": "Petar Milošević · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AMizuno_Wave_Ibuki_2.jpg"
   },
   {
    "id": "a-giftset",
@@ -31,7 +88,21 @@
    "category": "식품",
    "startPrice": 59000,
    "emoji": "🍎",
-   "detail": "사과·배·샤인머스캣 혼합 3kg. 선물 포장, 냉장 보관 7일."
+   "detail": "사과·배·샤인머스캣 혼합 3kg. 선물 포장, 냉장 보관 7일.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 70000,
+    "checks": [
+     "산지·등급 표시",
+     "유통기한",
+     "포장 상태",
+     "냉장·냉동 배송"
+    ],
+    "box": [
+     "본품",
+     "보냉 포장"
+    ]
+   }
   },
   {
    "id": "a-vacuum",
@@ -39,7 +110,24 @@
    "category": "가전",
    "startPrice": 249000,
    "emoji": "🧹",
-   "detail": "흡입력 150AW, 최대 60분 사용, 먼지통 0.6L, 거치대 포함."
+   "detail": "흡입력 150AW, 최대 60분 사용, 먼지통 0.6L, 거치대 포함.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 280000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   }
   },
   {
    "id": "a-tote",
@@ -47,7 +135,25 @@
    "category": "명품 잡화",
    "startPrice": 2890000,
    "emoji": "👜",
-   "detail": "이탈리아 송아지 가죽, 수작업 마감. 33×27×15cm, 내부 지퍼 포켓, 더스트백 포함."
+   "detail": "이탈리아 송아지 가죽, 수작업 마감. 33×27×15cm, 내부 지퍼 포켓, 더스트백 포함.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 3240000,
+    "checks": [
+     "가죽 상태·모서리 마모",
+     "바느질·금속 장식",
+     "안감·내부 오염",
+     "정품 여부(감정사 확인 예정)"
+    ],
+    "box": [
+     "본품",
+     "더스트백",
+     "보증 카드"
+    ]
+   },
+   "img": "auctions/a-tote.webp",
+   "credit": "Fujisun · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ALast_Drip_Designs_Tote_Bag.png"
   },
   {
    "id": "a-watch",
@@ -55,7 +161,27 @@
    "category": "명품 시계",
    "startPrice": 8900000,
    "emoji": "⌚",
-   "detail": "스위스 무브먼트 자동 시계. 40mm 스테인리스 케이스, 사파이어 글라스, 100m 방수, 보증서 2년."
+   "detail": "스위스 무브먼트 자동 시계. 40mm 스테인리스 케이스, 사파이어 글라스, 100m 방수, 보증서 2년.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 9970000,
+    "checks": [
+     "무브먼트 작동·오차",
+     "방수 점검",
+     "유리·베젤 흠집",
+     "보증서·시리얼 대조"
+    ],
+    "box": [
+     "본품",
+     "보증서",
+     "정품 박스",
+     "여분 링크"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/a-watch.webp",
+   "credit": "Minzoblate · CC BY-SA 3.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AWikipedia-Tissot-Seastar-1000-Dial-1.jpg"
   },
   {
    "id": "a-diamond",
@@ -63,7 +189,22 @@
    "category": "주얼리",
    "startPrice": 3200000,
    "emoji": "💎",
-   "detail": "양쪽 합계 1캐럿 랩그로운 다이아몬드, 18K 화이트골드, 감정서 포함."
+   "detail": "양쪽 합계 1캐럿 랩그로운 다이아몬드, 18K 화이트골드, 감정서 포함.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 3580000,
+    "checks": [
+     "소재 함량 각인",
+     "보석 감정서 대조",
+     "세팅·고리 상태",
+     "중량 측정"
+    ],
+    "box": [
+     "본품",
+     "감정서",
+     "케이스"
+    ]
+   }
   },
   {
    "id": "a-coat",
@@ -71,7 +212,25 @@
    "category": "명품 의류",
    "startPrice": 1490000,
    "emoji": "🧥",
-   "detail": "캐시미어 100% 핸드메이드 롱코트. 카멜, S~XL, 드라이클리닝."
+   "detail": "캐시미어 100% 핸드메이드 롱코트. 카멜, S~XL, 드라이클리닝.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 1670000,
+    "checks": [
+     "소재 라벨",
+     "보풀·얼룩",
+     "단추·지퍼",
+     "사이즈 실측"
+    ],
+    "box": [
+     "본품",
+     "여분 단추",
+     "택"
+    ]
+   },
+   "img": "auctions/a-coat.webp",
+   "credit": "Photographer for the Rhode Island School of Design · CC0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3APierre_Balmain%2C_Swing_Coat_%281954-56%29_01.jpg"
   },
   {
    "id": "a-scarf",
@@ -79,7 +238,22 @@
    "category": "명품 잡화",
    "startPrice": 390000,
    "emoji": "🧣",
-   "detail": "실크 100% 트윌, 90×90cm, 손말이 마감, 선물 상자 포함."
+   "detail": "실크 100% 트윌, 90×90cm, 손말이 마감, 선물 상자 포함.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 440000,
+    "checks": [
+     "소재 라벨",
+     "보풀·얼룩",
+     "단추·지퍼",
+     "사이즈 실측"
+    ],
+    "box": [
+     "본품",
+     "여분 단추",
+     "택"
+    ]
+   }
   },
   {
    "id": "a-laptop",
@@ -87,7 +261,26 @@
    "category": "디지털",
    "startPrice": 3490000,
    "emoji": "💻",
-   "detail": "16인치 고해상도 디스플레이, 32GB 메모리, 1TB SSD, 최대 18시간 사용."
+   "detail": "16인치 고해상도 디스플레이, 32GB 메모리, 1TB SSD, 최대 18시간 사용.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 3910000,
+    "checks": [
+     "전원·화면",
+     "배터리 상태",
+     "포트·버튼",
+     "초기화 여부"
+    ],
+    "box": [
+     "본품",
+     "충전기",
+     "설명서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/a-laptop.webp",
+   "credit": "freddie marriage fredmarriage · CC0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ALaptop_on_desk_book_stacks_%28Unsplash%29.jpg"
   },
   {
    "id": "a-tv",
@@ -95,7 +288,24 @@
    "category": "가전",
    "startPrice": 2790000,
    "emoji": "📺",
-   "detail": "65인치 4K OLED, 120Hz, 돌비 비전·애트모스, 벽걸이 설치 포함."
+   "detail": "65인치 4K OLED, 120Hz, 돌비 비전·애트모스, 벽걸이 설치 포함.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 3120000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   }
   },
   {
    "id": "a-espresso",
@@ -103,7 +313,27 @@
    "category": "주방",
    "startPrice": 1290000,
    "emoji": "☕",
-   "detail": "15bar 펌프, 스팀 완드, 원두 그라인더 내장, 물통 2L."
+   "detail": "15bar 펌프, 스팀 완드, 원두 그라인더 내장, 물통 2L.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 1440000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/a-espresso.webp",
+   "credit": "massage-techniques · CC BY-SA 2.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3APulling_a_triple_espresso_shot_with_a_naked_portafilter%2C_view_from_the_bottom.jpg"
   },
   {
    "id": "a-golf",
@@ -111,7 +341,21 @@
    "category": "스포츠",
    "startPrice": 890000,
    "emoji": "🏌️",
-   "detail": "카본 크라운·티타늄 페이스, 로프트 9/10.5°, 샤프트 선택 가능."
+   "detail": "카본 크라운·티타늄 페이스, 로프트 9/10.5°, 샤프트 선택 가능.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 1000000,
+    "checks": [
+     "외관 상태",
+     "기본 동작",
+     "구성품",
+     "보증 여부"
+    ],
+    "box": [
+     "본품",
+     "설명서"
+    ]
+   }
   },
   {
    "id": "a-sunglass",
@@ -119,7 +363,24 @@
    "category": "명품 잡화",
    "startPrice": 420000,
    "emoji": "🕶️",
-   "detail": "티타늄 프레임, 편광 렌즈, UV400 차단, 전용 케이스."
+   "detail": "티타늄 프레임, 편광 렌즈, UV400 차단, 전용 케이스.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 470000,
+    "checks": [
+     "외관 상태",
+     "기본 동작",
+     "구성품",
+     "보증 여부"
+    ],
+    "box": [
+     "본품",
+     "설명서"
+    ]
+   },
+   "img": "auctions/a-sunglass.webp",
+   "credit": "Personal Creations · CC BY 2.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ABottle_opener_sunglasses_made_of_titanium_on_table_with_potted_plant_%2818683433175%29.jpg"
   },
   {
    "id": "a-ebike",
@@ -127,7 +388,24 @@
    "category": "모빌리티",
    "startPrice": 1590000,
    "emoji": "🚲",
-   "detail": "20인치 접이식, 주행거리 최대 60km, 무게 18kg."
+   "detail": "20인치 접이식, 주행거리 최대 60km, 무게 18kg.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 1780000,
+    "checks": [
+     "외관 상태",
+     "기본 동작",
+     "구성품",
+     "보증 여부"
+    ],
+    "box": [
+     "본품",
+     "설명서"
+    ]
+   },
+   "img": "auctions/a-ebike.webp",
+   "credit": "Glurois · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ALulu_Bike_Electric_side_view.jpg"
   },
   {
    "id": "a-perfume",
@@ -135,7 +413,21 @@
    "category": "뷰티",
    "startPrice": 320000,
    "emoji": "🌸",
-   "detail": "오 드 퍼퓸 100ml, 우디·플로럴 노트, 지속 6~8시간."
+   "detail": "오 드 퍼퓸 100ml, 우디·플로럴 노트, 지속 6~8시간.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 360000,
+    "checks": [
+     "외관 상태",
+     "기본 동작",
+     "구성품",
+     "보증 여부"
+    ],
+    "box": [
+     "본품",
+     "설명서"
+    ]
+   }
   },
   {
    "id": "a-ring",
@@ -143,7 +435,22 @@
    "category": "주얼리",
    "startPrice": 1180000,
    "emoji": "📿",
-   "detail": "18K 옐로골드, 길이 17cm, 무게 약 4g, 보증서 포함."
+   "detail": "18K 옐로골드, 길이 17cm, 무게 약 4g, 보증서 포함.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 1320000,
+    "checks": [
+     "소재 함량 각인",
+     "보석 감정서 대조",
+     "세팅·고리 상태",
+     "중량 측정"
+    ],
+    "box": [
+     "본품",
+     "감정서",
+     "케이스"
+    ]
+   }
   },
   {
    "id": "a-camera",
@@ -151,7 +458,23 @@
    "category": "디지털",
    "startPrice": 2990000,
    "emoji": "📷",
-   "detail": "풀프레임 2,400만 화소, 4K 60p 영상, 손떨림 보정, 바디 단품."
+   "detail": "풀프레임 2,400만 화소, 4K 60p 영상, 손떨림 보정, 바디 단품.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 3350000,
+    "checks": [
+     "전원·화면",
+     "배터리 상태",
+     "포트·버튼",
+     "초기화 여부"
+    ],
+    "box": [
+     "본품",
+     "충전기",
+     "설명서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   }
   },
   {
    "id": "a-hanwoo",
@@ -159,7 +482,491 @@
    "category": "식품",
    "startPrice": 390000,
    "emoji": "🥩",
-   "detail": "1++ 등급 등심·채끝·안심 각 600g 내외, 아이스팩 포장."
+   "detail": "1++ 등급 등심·채끝·안심 각 600g 내외, 아이스팩 포장.",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 440000,
+    "checks": [
+     "산지·등급 표시",
+     "유통기한",
+     "포장 상태",
+     "냉장·냉동 배송"
+    ],
+    "box": [
+     "본품",
+     "보냉 포장"
+    ]
+   },
+   "img": "auctions/a-hanwoo.webp",
+   "credit": "KOREA.NET · CC BY-SA 2.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AHapcheongun_County_43.jpg"
+  },
+  {
+   "id": "p-bag-flap",
+   "name": "램스킨 체인 숄더백",
+   "category": "패션·잡화",
+   "startPrice": 6800000,
+   "emoji": "👛",
+   "detail": "부드러운 양가죽, 체인 스트랩 2way (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 7620000,
+    "checks": [
+     "가죽 상태·모서리 마모",
+     "바느질·금속 장식",
+     "안감·내부 오염",
+     "정품 여부(감정사 확인 예정)"
+    ],
+    "box": [
+     "본품",
+     "더스트백",
+     "보증 카드"
+    ]
+   }
+  },
+  {
+   "id": "p-down",
+   "name": "구스다운 프리미엄 패딩",
+   "category": "패션·잡화",
+   "startPrice": 2400000,
+   "emoji": "🧥",
+   "detail": "솜털 90%, 방풍 원단 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 2690000,
+    "checks": [
+     "소재 라벨",
+     "보풀·얼룩",
+     "단추·지퍼",
+     "사이즈 실측"
+    ],
+    "box": [
+     "본품",
+     "여분 단추",
+     "택"
+    ]
+   },
+   "img": "auctions/p-down.webp",
+   "credit": "Matti Blume · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AOutDoor_2018%2C_Friedrichshafen_%281X7A0285%29.jpg"
+  },
+  {
+   "id": "p-sneaker-ltd",
+   "name": "한정판 가죽 스니커즈",
+   "category": "패션·잡화",
+   "startPrice": 890000,
+   "emoji": "👟",
+   "detail": "500족 한정, 번호 각인 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 1000000,
+    "checks": [
+     "밑창 마모",
+     "박스·택",
+     "사이즈",
+     "오염"
+    ],
+    "box": [
+     "본품",
+     "정품 박스",
+     "여분 끈"
+    ]
+   }
+  },
+  {
+   "id": "p-watch-chrono",
+   "name": "크로노그래프 다이버 시계",
+   "category": "시계·주얼리",
+   "startPrice": 8500000,
+   "emoji": "⌚",
+   "detail": "회전 베젤, 세라믹 인서트 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 9520000,
+    "checks": [
+     "무브먼트 작동·오차",
+     "방수 점검",
+     "유리·베젤 흠집",
+     "보증서·시리얼 대조"
+    ],
+    "box": [
+     "본품",
+     "보증서",
+     "정품 박스",
+     "여분 링크"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/p-watch-chrono.webp",
+   "credit": "Pittigrilli · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ACrown_on_mechanical_watch_-_detailed_view.jpg"
+  },
+  {
+   "id": "p-diamond-1ct",
+   "name": "1캐럿 다이아몬드 반지",
+   "category": "시계·주얼리",
+   "startPrice": 9900000,
+   "emoji": "💍",
+   "detail": "감정서 포함, 18K 화이트골드 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 11090000,
+    "checks": [
+     "소재 함량 각인",
+     "보석 감정서 대조",
+     "세팅·고리 상태",
+     "중량 측정"
+    ],
+    "box": [
+     "본품",
+     "감정서",
+     "케이스"
+    ]
+   },
+   "img": "auctions/p-diamond-1ct.webp",
+   "credit": "Mauro Cateb · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ASolitary_ring_and_diamond.JPG"
+  },
+  {
+   "id": "p-necklace",
+   "name": "18K 꽃잎 모티브 목걸이",
+   "category": "시계·주얼리",
+   "startPrice": 3200000,
+   "emoji": "📿",
+   "detail": "꽃잎 모양 장식, 길이 42cm (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 3580000,
+    "checks": [
+     "소재 함량 각인",
+     "보석 감정서 대조",
+     "세팅·고리 상태",
+     "중량 측정"
+    ],
+    "box": [
+     "본품",
+     "감정서",
+     "케이스"
+    ]
+   },
+   "img": "auctions/p-necklace.webp",
+   "credit": "Wikimedia Commons · CC0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AGold_Necklace_with_Pendant_Cross_MET_sf17-190-1659s1.jpg"
+  },
+  {
+   "id": "p-tv-110",
+   "name": "110인치 마이크로 LED TV",
+   "category": "가전·가구",
+   "startPrice": 98000000,
+   "emoji": "📺",
+   "detail": "자발광 패널, 벽걸이 설치 포함 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 109760000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   }
+  },
+  {
+   "id": "p-audio",
+   "name": "하이엔드 진공관 오디오 세트",
+   "category": "가전·가구",
+   "startPrice": 15000000,
+   "emoji": "🔊",
+   "detail": "진공관 앰프 + 플로어 스피커 한 쌍 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 16800000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/p-audio.webp",
+   "credit": "Ichos-hifi · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AICHOS-HIFI_TA440_Eight_Channel_Vacuum_Tube_Amplifier_440_Watts.jpg"
+  },
+  {
+   "id": "p-oven",
+   "name": "빌트인 스팀 오븐",
+   "category": "가전·가구",
+   "startPrice": 7800000,
+   "emoji": "🍳",
+   "detail": "스팀·컨벡션 겸용, 60cm 빌트인 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 8740000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/p-oven.webp",
+   "credit": "Stilfehler · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ACalifornia_Kitchen_Oven_Installation_2.jpg"
+  },
+  {
+   "id": "p-chair",
+   "name": "디자이너 라운지 체어",
+   "category": "가전·가구",
+   "startPrice": 6200000,
+   "emoji": "🪑",
+   "detail": "가죽 시트, 원목 셸, 오토만 포함 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 6940000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/p-chair.webp",
+   "credit": "Kotivalo · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ACushions_in_a_Karuselli_chair.jpg"
+  },
+  {
+   "id": "p-scooter",
+   "name": "프리미엄 전기 스쿠터",
+   "category": "모빌리티",
+   "startPrice": 5400000,
+   "emoji": "🛵",
+   "detail": "최고 시속 25km 제한, 착탈식 배터리 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 6050000,
+    "checks": [
+     "외관 상태",
+     "기본 동작",
+     "구성품",
+     "보증 여부"
+    ],
+    "box": [
+     "본품",
+     "설명서"
+    ]
+   },
+   "img": "auctions/p-scooter.webp",
+   "credit": "W. Bulach · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3A00_0978_Electric_chopper_%28e-scooter%29.jpg"
+  },
+  {
+   "id": "p-painting",
+   "name": "신진 작가 유화 원화 (100호)",
+   "category": "수집품",
+   "startPrice": 20000000,
+   "emoji": "🖼️",
+   "detail": "캔버스 유화, 작가 보증서 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 22400000,
+    "checks": [
+     "작품 보증서",
+     "표면·액자 상태",
+     "크기 실측",
+     "서명 확인"
+    ],
+    "box": [
+     "작품",
+     "보증서"
+    ]
+   },
+   "img": "auctions/p-painting.webp",
+   "credit": "Fons Heijnsbroek · CC BY 2.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AAbstract_vertical_painting_on_canvas_%27Large_abstract_oil-painting%2C_no._4.096%27_-_painted_in_1998_by_Dutch_painter_Fons_Heijnsbroek%2C_with_inspiration_of_flags_in_the_wind_%3B_sizes_180_x_145_cm_-_free_downl.png"
+  },
+  {
+   "id": "p-celadon",
+   "name": "청자 상감 매병 재현품",
+   "category": "수집품",
+   "startPrice": 3000000,
+   "emoji": "🏺",
+   "detail": "전통 기법 재현 작품, 인간문화재 공방 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 3360000,
+    "checks": [
+     "작품 보증서",
+     "표면·액자 상태",
+     "크기 실측",
+     "서명 확인"
+    ],
+    "box": [
+     "작품",
+     "보증서"
+    ]
+   },
+   "img": "auctions/p-celadon.webp",
+   "credit": "Anfecaro · CC0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AGoryeo_Celadon_BNC.jpg"
+  },
+  {
+   "id": "p-pen",
+   "name": "수제 만년필 한정판",
+   "category": "수집품",
+   "startPrice": 1500000,
+   "emoji": "🖋️",
+   "detail": "18K 펜촉, 옻칠 배럴 (예시 상품).",
+   "spec": {
+    "condition": "새상품",
+    "listPrice": 1680000,
+    "checks": [
+     "작품 보증서",
+     "표면·액자 상태",
+     "크기 실측",
+     "서명 확인"
+    ],
+    "box": [
+     "작품",
+     "보증서"
+    ]
+   },
+   "img": "auctions/p-pen.webp",
+   "credit": "ElooKoN; https://www.pensink.org/en/photography · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3ATwo-Tone_Fountain_Pen_Nib-Plum.jpg"
+  },
+  {
+   "id": "p-fridge",
+   "name": "4도어 대용량 냉장고 (전시 상품)",
+   "category": "가전·가구",
+   "startPrice": 3290000,
+   "emoji": "🧊",
+   "detail": "매장 전시 3개월, 외관 미세 스크래치, 정품 보증 1년 (예시 상품).",
+   "spec": {
+    "condition": "전시",
+    "listPrice": 4440000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/p-fridge.webp",
+   "credit": "Infrogmation of New Orleans · CC BY-SA 4.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AUS_Domestic_Refrigerator_-_Frigidaire.jpg"
+  },
+  {
+   "id": "p-washer",
+   "name": "드럼 세탁기·건조기 세트 (리퍼브)",
+   "category": "가전·가구",
+   "startPrice": 2590000,
+   "emoji": "🧺",
+   "detail": "단순 변심 반품 후 점검 완료, 보증 1년 (예시 상품).",
+   "spec": {
+    "condition": "리퍼브",
+    "listPrice": 3880000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   },
+   "img": "auctions/p-washer.webp",
+   "credit": "zzpza · CC BY 2.0 (위키미디어 공용)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AWashing_Machine_Beko.jpg"
+  },
+  {
+   "id": "p-robot",
+   "name": "물걸레 겸용 로봇청소기 (미개봉)",
+   "category": "가전·가구",
+   "startPrice": 1490000,
+   "emoji": "🤖",
+   "detail": "자동 먼지 비움·물걸레 세척 스테이션 (예시 상품).",
+   "spec": {
+    "condition": "미개봉",
+    "listPrice": 1670000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   }
+  },
+  {
+   "id": "p-aircon",
+   "name": "2in1 스탠드·벽걸이 에어컨 (이월 상품)",
+   "category": "가전·가구",
+   "startPrice": 2890000,
+   "emoji": "❄️",
+   "detail": "작년 모델 미개봉, 기본 설치 포함 (예시 상품).",
+   "spec": {
+    "condition": "이월 새상품",
+    "listPrice": 3610000,
+    "checks": [
+     "전원·기본 동작",
+     "외관 흠집",
+     "부품 누락",
+     "제조연월·보증 기간"
+    ],
+    "box": [
+     "본품",
+     "전원 코드",
+     "설명서",
+     "보증서"
+    ],
+    "warranty": "판매처 보증 1년 (예시)"
+   }
   }
  ]
 }

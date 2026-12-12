@@ -12,7 +12,7 @@ export function adInfoPage(): Page {
       const i = await api.adPointsInfo();
       set(el,
         h('section', { class: 'ft-today ai-hero' }, h('h2', {}, '우리 가게를 게임 속에 알리세요'),
-          h('p', {}, '까까바 리워드 게임 화면에 매장 홍보 카드가 떠요. 룰렛·잭팟·광고 팝업에 우리 가게가 나와요.')),
+          h('p', {}, '까까바 흥정 게임쇼핑 게임 화면에 매장 홍보 카드가 떠요. 룰렛·잭팟·광고 팝업에 우리 가게가 나와요.')),
         h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '광고 포인트')),
           h('ul', { class: 'ai-price' },
             h('li', {}, h('b', { class: 'num' }, `1P = ${i.pointWon}원`), h('small', {}, '광고 포인트 값')),

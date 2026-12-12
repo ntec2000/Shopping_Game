@@ -1,11 +1,11 @@
 /**
- * 까까바 리워드 관리자 화면 (/reward/admin/).
+ * 까까바 흥정 게임쇼핑 관리자 화면 (/reward/admin/).
  * 서버 /v1/admin/* 만 쓴다. 로그인은 아이디·비밀번호·OTP, 세션은 HttpOnly 쿠키(2시간).
  * mock 없음: 서버가 꺼져 있거나 관리자 설정이 없으면 그 내용을 그대로 보여 준다.
  */
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { h } from '../ui/dom.ts';
-import { shrink } from '../ui/image.ts';
+import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
 
 // 관리자 화면과 API는 같은 호스트(kkakkaba.com/reward/admin → /api)여서 상대 주소를 쓴다
@@ -88,9 +88,9 @@ function showLogin(msg = '') {
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
-  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['live', '실시간 경매', live], ['quiz', '퀴즈 문제', quiz]]],
+  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
-  ['매장·광고', [['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
+  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
 let me = '';
@@ -165,6 +165,7 @@ async function points(box: HTMLElement) {
 
 // ───────── 정책 ─────────
 const POLICY_LABEL: Record<string, string> = {
+  'v10.popupPrice': '팝업 광고 1주 값(원)', 'v10.popupWeekMax': '팝업 광고 주당 최대 수',
   'daily.total': '하루 적립 상한 (전체)', attendanceWeekBonus: '출석 7일 보너스', 'timer.reward': '타이머 1회 보상',
   'video.points': '영상 1편 보상', 'video.adPoints': '광고 영상 1편 보상', 'video.dailyLimit': '영상 하루 보상 횟수',
   'live.joinPoints': '경매 사전 신청 보상', 'live.winPoints': '경매 낙찰 보상', 'live.aiMin': 'AI 참여자 최소', 'live.aiMax': 'AI 참여자 최대',
@@ -198,7 +199,14 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
-  arcade: ['무료 게임', '포인트 없는 게임 10종'], badges: ['수집 배지', '배지 모으기'],
+  arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
+  events: ['전국 공연·행사', 'KOPIS·관광공사 공공데이터 (기본 꺼짐)'],
+  missions: ['오늘의 미션', '매일 바뀌는 3개, 다 하면 300P'], ranking: ['주간 랭킹', 'TOP10 (이름은 가림, 상금 없음)'],
+  invite: ['친구 초대', '까까바 회원 연결 후 서로 500P'], stamps: ['단골 스탬프', '하루 1개, 10개면 1,000P'],
+  health: ['건강 체크', '걷기·물·스트레칭·수면 (기록은 기기에만), 하루 100P'], inbox: ['알림함', '오늘 할 일 모아 보기'],
+  popupAds: ['매장 팝업 광고', '1주 단위, 하루 1번 "광고" 표시'], prizes: ['매장 경품', '선착순·무료 응모 (게임 결과와 무관)'],
+  favorites: ['찜', '단골 매장 찜과 소식'], reviews: ['칭찬 후기', '구매·경품 사용자만, 키워드'], timesale: ['타임세일', '홈 배너'], season: ['시즌 행사 배너', '관리자가 기간 지정'],
+  levels: ['레벨', '꾸미기만 (혜택 없음)'], map: ['지도 링크', '기본 꺼짐: 매장 지도 링크 보이기'],
 };
 async function features(box: HTMLElement) {
   const r = await req('GET', 'policy');
@@ -216,6 +224,68 @@ async function features(box: HTMLElement) {
     list.append(h('label', { class: 'ad-toggle' }, h('span', {}, h('b', {}, name), h('small', {}, sub)), c));
   }
   box.append(h('p', { class: 'ad-sub' }, '끄면 바로 앱 화면에서 메뉴가 사라지고 그 기능 요청도 막혀요. 이미 쌓인 포인트는 그대로예요.'), list);
+}
+
+// ───────── 한 줄 공지 ─────────
+async function news(box: HTMLElement) {
+  const r = await req('GET', 'news');
+  const speed = h('select', { class: 'ad-input' }, ...[['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']].map(([v, t]) => h('option', { value: v }, t)));
+  speed.value = r.speed ?? 'normal';
+  const rows = Array.from({ length: 5 }, (_, i) => {
+    const m: J = (r.manual as J[])[i] ?? {};
+    return { text: inp({ maxlength: 80, value: m.text ?? '', placeholder: i ? '' : '예: 오늘 21시 서버 점검' }), href: inp({ value: m.href ?? '', placeholder: '#/live 또는 https://' }),
+      urgent: h('input', { type: 'checkbox', checked: Boolean(m.urgent) }), until: inp({ type: 'datetime-local', value: (m.until ?? '').slice(0, 16) }) };
+  });
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+  act(save, async () => {
+    await req('POST', 'news', { speed: speed.value,
+      manual: rows.filter((m) => m.text.value.trim()).map((m) => ({ text: m.text.value, href: m.href.value, urgent: m.urgent.checked, until: m.until.value || undefined })) });
+    toast('저장했어요. 앱에는 1분 안에 반영돼요'); await reload(box, news);
+  });
+  box.append(
+    h('p', { class: 'ad-sub' }, '켜고 끄기는 "기능 켜기·끄기 > 한 줄 공지"에서 해요 (기본 꺼짐). 긴급 표시한 공지가 맨 앞에 빨간 "속보"로 나와요.'),
+    h('div', { class: 'ad-grid' }, field('흐르는 속도', speed)),
+    ...rows.map((m) => h('div', { class: 'ad-grid' }, field('문구', m.text), field('링크', m.href), field('끝나는 때(한국 시간)', m.until), h('label', { class: 'ad-check' }, m.urgent, ' 긴급'))),
+    h('div', { class: 'ad-actions' }, save));
+}
+
+// ───────── 로또 역대 당첨 번호 (통계 조합용) ─────────
+async function lotto(box: HTMLElement) {
+  const r = await req('GET', 'lotto');
+  const L = r.latest as J | null;
+  const sync = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '공개 자료에서 새 회차 가져오기');
+  act(sync, async () => { const x = await req('POST', 'lotto/sync', {}); toast(x.error ? `${x.added}회차 추가 · ${x.error}` : `${x.added}회차 추가 (마지막 ${x.latest}회)`); await reload(box, lotto); });
+  const text = h('textarea', { class: 'ad-input', rows: 6, placeholder: '한 줄에 한 회차: 회차 번호6개 보너스 [날짜]\n예) 1201 7 9 24 27 35 36 37 2025-12-13' }) as HTMLTextAreaElement;
+  const paste = h('button', { class: 'ad-btn', type: 'button' }, '붙여 넣은 번호 저장');
+  act(paste, async () => { const x = await req('POST', 'lotto/paste', { text: text.value }); toast(`${x.added}회차 저장${x.badLines.length ? ` · 확인할 줄: ${x.badLines.join(', ')}` : ''}`); await reload(box, lotto); });
+  box.append(
+    h('p', { class: 'ad-sub' }, `저장된 회차 ${r.count}개${L ? ` · 마지막 ${L.round}회 (${L.draw_date ?? '날짜 없음'}) ${[L.n1, L.n2, L.n3, L.n4, L.n5, L.n6].join(' ')} + ${L.bonus}` : ''}`),
+    h('p', { class: 'ad-sub' }, `서버가 6시간마다 동행복권 공개 자료에서 새 회차를 자동으로 가져와요. 처음엔 이 버튼을 여러 번 눌러 1회부터 모아 주세요(한 번에 300회차). 마지막 시도: ${r.lastTry ?? '없음'}`),
+    h('div', { class: 'ad-actions' }, sync),
+    h('p', { class: 'ad-sub' }, '자동으로 안 되면(공개 주소가 바뀐 경우) 동행복권 사이트의 당첨 번호를 아래에 붙여 넣으세요. 화면의 "통계 조합"은 재미용이고 돈·포인트와 무관해요.'),
+    field('당첨 번호 붙여 넣기', text), h('div', { class: 'ad-actions' }, paste));
+}
+
+// ───────── 전국 공연·행사 ─────────
+async function events(box: HTMLElement) {
+  const r = await req('GET', 'events');
+  const kopis = h('input', { type: 'checkbox', checked: Boolean(r.kopis) }), tour = h('input', { type: 'checkbox', checked: Boolean(r.tour) });
+  const ttl = h('select', { class: 'ad-input' }, ...[[30, '30분'], [60, '1시간'], [180, '3시간'], [360, '6시간'], [1440, '하루']].map(([v, t]) => h('option', { value: v }, t)));
+  ttl.value = String(r.ttlMin ?? 60);
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+  act(save, async () => { await req('POST', 'events', { kopis: kopis.checked, tour: tour.checked, ttlMin: Number(ttl.value) }); toast('저장했어요'); await reload(box, events); });
+  const refresh = h('button', { class: 'ad-btn', type: 'button' }, '지금 새로고침');
+  act(refresh, async () => { const x = await req('POST', 'events/refresh'); toast(x.sample ? '키가 없어 예시 데이터예요' : `${x.count}개 가져왔어요${x.errors.length ? ` (실패: ${x.errors.join(', ')})` : ''}`); await reload(box, events); });
+  const key = (on: boolean) => (on ? '키 있음' : '키 없음 → 예시 데이터');
+  const st = r.status as J | null;
+  box.append(
+    h('p', { class: 'ad-sub' }, '켜고 끄기는 "기능 켜기·끄기 > 전국 공연·행사"에서 해요 (기본 꺼짐). API 키는 서버의 /kg-api/config.php 에만 넣어요 (KG_KOPIS_KEY, KG_TOUR_KEY).'),
+    h('div', { class: 'ad-grid' },
+      h('label', { class: 'ad-check' }, kopis, ` 공연 (KOPIS) · ${key(r.keys?.kopis)}`),
+      h('label', { class: 'ad-check' }, tour, ` 축제·행사 (관광공사) · ${key(r.keys?.tour)}`),
+      field('새로 가져오는 주기', ttl, '앱 요청 때 주기가 지났으면 서버가 한 번만 새로 가져와요')),
+    h('p', { class: 'ad-sub' }, st ? `마지막 갱신: ${new Date(st.updatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })} · ${st.count}개${st.errors?.length ? ` · 실패: ${st.errors.join(', ')} (옛 데이터 유지)` : ''}` : '아직 가져온 적 없어요'),
+    h('div', { class: 'ad-actions' }, refresh, save));
 }
 
 // ───────── 매장·상품 ─────────
@@ -252,16 +322,108 @@ async function stores(box: HTMLElement) {
     act(saveInfo, async () => { await req('POST', `stores/${s.id}/info`, Object.fromEntries(Object.entries(info).map(([k, i]) => [k, i.value]))); toast('홍보 정보를 저장했어요'); });
     const infoBox = h('details', { class: 'ad-details' }, h('summary', {}, '홍보 정보 (매장 상세·룰렛·광고에 보여요)'),
       h('div', { class: 'ad-grid' }, ...INFO.map(([k, label]) => field(label, info[k]!))), h('div', { class: 'ad-actions' }, saveInfo));
+    const biz: Record<string, HTMLInputElement> = { bizNo: inp({ maxlength: 12, placeholder: '000-00-00000', value: s.biz_no ?? '' }), ceo: inp({ maxlength: 20, value: s.ceo_name ?? '' }),
+      closedDays: inp({ maxlength: 40, value: s.closed_days ?? '' }), parking: inp({ maxlength: 40, value: s.parking ?? '' }), mapUrl: inp({ maxlength: 300, placeholder: 'https://', value: s.map_url ?? '' }) };
+    const area = h('select', { class: 'ad-input' }, h('option', { value: '' }, '시·도'), ...AREAS.map((a) => h('option', { value: a, selected: a === s.area }, a)));
+    const saveBiz = h('button', { class: 'ad-btn', type: 'button' }, '판매자 정보 저장');
+    act(saveBiz, async () => { await req('POST', `stores/${s.id}/biz`, { ...Object.fromEntries(Object.entries(biz).map(([k, i]) => [k, i.value])), area: area.value }); toast('판매자 정보를 저장했어요'); });
+    const keyBtn = h('button', { class: 'ad-btn', type: 'button' }, '사장님 매장 코드 새로 만들기');
+    const keyOut = h('p', { class: 'ad-note' });
+    act(keyBtn, async () => { if (!confirm('새 코드를 만들면 예전 코드는 바로 못 써요. 만들까요?')) return; const x = await req('POST', `stores/${s.id}/owner-key`, {}); keyOut.textContent = `${x.storeCode} · ${x.note}`; });
+    const bizBox = h('details', { class: 'ad-details' }, h('summary', {}, '판매자 정보·사장님 코드 (전자상거래법 판매자 표시)'),
+      h('div', { class: 'ad-grid' }, field('사업자등록번호', biz.bizNo!), field('대표자', biz.ceo!), field('휴무일', biz.closedDays!), field('주차', biz.parking!), field('지도 링크', biz.mapUrl!), field('지역', area)),
+      h('div', { class: 'ad-actions' }, saveBiz, keyBtn), keyOut);
     box.append(h('article', { class: 'ad-card' },
       h('div', { class: 'ad-card__head' }, h('div', {}, h('h3', {}, s.name), h('p', { class: 'ad-sub' }, `${s.type}${s.intro ? ' · ' + s.intro : ''}${s.byAdmin ? '' : ' · 예전 회원 등록'}`)), sel),
-      items, infoBox,
+      items, infoBox, bizBox,
       (s.items as J[]).length < r.maxItems
         ? h('div', { class: 'ad-row ad-row--wrap' }, iname, iprice, ifile, iadd)
         : h('p', { class: 'ad-note' }, `상품은 매장당 ${r.maxItems}개까지예요`)));
   }
   if (!(r.stores as J[]).length) box.append(h('p', { class: 'ad-empty' }, '등록한 매장이 없어요. 위에서 첫 매장을 만들어 보세요. (기본 매장 20곳은 파일로 들어 있어요)'));
 }
+// ───────── v10: 매장 신청 처리 (팝업 광고·경품·타임세일·후기 신고·시즌 배너) ─────────
+const AREAS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+async function v10(box: HTMLElement) {
+  const r = await req('GET', 'v10');
+  const btn = (kind: string, id: number, action: string, label: string, ask?: string) => {
+    const b = h('button', { class: `ad-btn ad-btn--small${/reject|delete|cancel/.test(action) ? ' ad-btn--danger' : ''}`, type: 'button' }, label);
+    act(b, async () => { if (ask && !confirm(ask)) return; await req('POST', `v10/${kind}/${id}/${action}`, {}); toast(`${label} 완료`); await reload(box, v10); });
+    return b;
+  };
+  const sec = (t: string, sub: string, el: HTMLElement) => h('section', { class: 'ad-card' }, h('h3', {}, t), h('p', { class: 'ad-sub' }, sub), el);
+  const se = { title: inp({ maxlength: 30, placeholder: '예: 연말 감사 행사' }), body: inp({ maxlength: 80 }), emoji: inp({ maxlength: 2, value: '🎉' }), from: inp({ type: 'date' }), to: inp({ type: 'date' }), href: inp({ placeholder: '#/favorites' }) };
+  const tone = h('select', { class: 'ad-input' }, ...['purple', 'mint', 'red', 'gold'].map((t) => h('option', { value: t }, t)));
+  const saveSe = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '시즌 배너 저장');
+  act(saveSe, async () => { await req('POST', 'season', { ...Object.fromEntries(Object.entries(se).map(([k, i]) => [k, i.value])), tone: tone.value }); toast('저장했어요'); });
+  const offSe = h('button', { class: 'ad-btn', type: 'button' }, '시즌 배너 끄기');
+  act(offSe, async () => { await req('POST', 'season', { off: true }); toast('껐어요'); });
+  box.append(
+    h('p', { class: 'ad-sub' }, `팝업 광고 1주 ${won(r.popupPrice)}원 (값은 "보상·상한 정책"에서). 입금은 통장에서 직접 확인한 뒤에만 눌러 주세요.`),
+    sec('팝업 광고', '입금 확인 → 광고 포인트 충전 후 광고비 차감 → 예약. 내용이 과장·허위면 반려.', table(['매장', '주', '문구', '입금자', '금액', '상태', ''],
+      (r.popups as J[]).map((p) => [p.store_name, p.week_start, `${p.title}${p.body ? ' / ' + p.body : ''}`, p.depositor ?? '', p.amount_won ? won(p.amount_won) : '', p.status,
+        h('span', {}, btn('popup', p.id, 'approve', '입금 확인·승인'), btn('popup', p.id, 'reject', '반려'))]))),
+    sec('경품', '게임 결과와 무관한 선착순·무료 응모만. 경품 가격 3만원 이하.', table(['매장', '경품', '방식', '수량', '응모/받음', '기한', '상태', ''],
+      (r.prizes as J[]).map((p) => [p.store_name, `${p.title}${p.terms ? ' / ' + p.terms : ''}`, p.mode === 'RAFFLE' ? '무료 응모' : '선착순', p.qty, p.claims ?? '', p.valid_until, p.status,
+        h('span', {}, p.status === 'PENDING' ? btn('prize', p.id, 'approve', '승인') : null, p.status === 'PENDING' ? btn('prize', p.id, 'reject', '반려') : null,
+          p.mode === 'RAFFLE' && p.status === 'OPEN' ? btn('prize', p.id, 'draw', '추첨', '지금 추첨할까요? 되돌릴 수 없어요') : null)]))),
+    sec('타임세일', '최대 6시간.', table(['매장', '이름', '값', '시간', ''],
+      (r.timesales as J[]).map((t) => [t.store_name, t.title, `${won(t.normal_price)}→${won(t.sale_price)}`, `${kst(t.starts_at)} ~ ${kst(t.ends_at)}`, h('span', {}, btn('timesale', t.id, 'approve', '승인'), btn('timesale', t.id, 'reject', '반려'))]))),
+    sec('신고된 후기', '신고 3건이면 먼저 가려져요. 30일 안에 확인해 다시 보이기·지우기를 정해 주세요.', table(['종류', '번호', '신고', '사유', '내용', ''],
+      (r.reported as J[]).map((x) => [x.kind, x.ref, x.n, x.reasons, (x.body ?? '').slice(0, 60),
+        h('span', {}, btn(x.kind, x.ref, 'hide30', '30일 가림'), btn(x.kind, x.ref, 'restore', '다시 보이기'), btn(x.kind, x.ref, 'delete', '지우기', '지울까요?'))]))),
+    sec('시즌 행사 배너', '홈 맨 위에 기간 동안만 보여요. 링크는 앱 안 주소(#/...)만.', h('div', {},
+      h('div', { class: 'ad-grid' }, field('제목', se.title), field('설명', se.body), field('이모지', se.emoji), field('시작', se.from), field('끝', se.to), field('링크', se.href), field('색', tone)),
+      h('div', { class: 'ad-actions' }, saveSe, offSe))));
+}
 async function reload(box: HTMLElement, fn: (b: HTMLElement) => Promise<void>) { const n = h('div', {}); await fn(n); box.replaceChildren(...n.childNodes); }
+
+// ───────── 경매 상품 상세 (사진 여러 장 + 상태·정가·검수·구성품) ─────────
+async function auctions(box: HTMLElement) {
+  const r = await req('GET', 'auctions');
+  box.append(h('p', { class: 'ad-note' }, '사진은 매장(판매처)이 직접 준 사진이나 직접 찍은 사진만 올려 주세요. 다른 쇼핑몰·브랜드 사이트의 사진을 내려받아 올리면 저작권 침해가 될 수 있어요. 사진 제공자와 원문 링크를 꼭 적어 주세요.'));
+  for (const a of r.items as J[]) {
+    const sp = (a.spec ?? {}) as J;
+    const cond = h('select', { class: 'ad-input' }, ...(r.conditions as string[]).map((c) => h('option', { value: c, selected: c === (sp.condition ?? '새상품') }, c)));
+    const list = inp({ type: 'number', min: 0, step: 1000, value: sp.listPrice ?? '' });
+    const checks = inp({ maxlength: 400, value: (sp.checks ?? []).join(', '), placeholder: '쉼표로: 작동 확인, 외관 흠집, …' });
+    const boxes = inp({ maxlength: 400, value: (sp.box ?? []).join(', '), placeholder: '쉼표로: 본품, 보증서, …' });
+    const warranty = inp({ maxlength: 60, value: sp.warranty ?? '', placeholder: '예: 판매처 보증 1년' });
+    const detail = h('textarea', { class: 'ad-input', rows: 3, maxlength: 1000 }); detail.value = a.detail ?? '';
+    const credit = inp({ maxlength: 120, value: a.credit ?? '', placeholder: '예: ○○매장 제공, 직접 촬영' });
+    const src = inp({ maxlength: 300, value: a.sourceUrl ?? '', placeholder: 'https://… (선택)' });
+    const off = () => { const l = Number(list.value), s = Number(a.startPrice); return l > s ? `정가 대비 ${Math.round((1 - s / l) * 100)}% 낮은 시작가` : ''; };
+    const offEl = h('small', { class: 'ad-sub' }, off()); list.addEventListener('input', () => { offEl.textContent = off(); });
+    const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '상세 저장');
+    const split = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+    act(save, async () => {
+      await req('POST', `auctions/${a.id}/meta`, { detail: detail.value, credit: credit.value, sourceUrl: src.value,
+        spec: { condition: cond.value, listPrice: Math.round(Number(list.value) || 0), checks: split(checks.value), box: split(boxes.value), warranty: warranty.value } });
+      toast(`${a.name}: 상세를 저장했어요`);
+    });
+    const photos = (a.photos ?? []) as string[];
+    const gallery = h('div', { class: 'ad-items' }, ...photos.map((p, i) => {
+      const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
+      act(del, async () => { if (!confirm('이 사진을 지울까요?')) return; await req('POST', `auctions/${a.id}/photos/delete`, { index: i }); await reload(box, auctions); });
+      const url = p.startsWith('uploads/') ? `../${p}` : `../${p}`;
+      return h('div', { class: 'ad-item' }, h('img', { src: url, alt: '' }), h('span', {}, i === 0 ? '대표 사진' : `${i + 1}번`), p.startsWith('uploads/') ? del : h('small', {}, '기본 사진'));
+    }));
+    const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'ad-input', multiple: true });
+    const up = h('button', { class: 'ad-btn', type: 'button' }, '사진 올리기');
+    act(up, async () => {
+      const fs = [...(file.files ?? [])];
+      if (!fs.length) { toast('사진을 골라 주세요', true); return; }
+      for (const f of fs) await req('POST', `auctions/${a.id}/photos`, { image: await shrinkKeep(f, 1280) });
+      toast(`사진 ${fs.length}장을 올렸어요`); await reload(box, auctions);
+    });
+    box.append(h('details', { class: 'ad-card ad-details' },
+      h('summary', {}, h('b', {}, a.name), ` · ${a.category} · 시작가 ${won(a.startPrice)}원 · 사진 ${photos.length}장${a.status !== 'OPEN' ? ' · ' + a.status : ''}`),
+      h('h4', {}, `사진 (최대 ${r.maxPhotos}장, 첫 장이 대표)`), gallery, h('div', { class: 'ad-row ad-row--wrap' }, file, up),
+      h('div', { class: 'ad-grid' }, field('상태', cond), field('정가(원)', list, '시작가보다 높으면 할인율이 보여요'), offEl,
+        field('검수 항목', checks), field('구성품', boxes), field('보증', warranty), field('사진 제공', credit), field('원문 링크', src)),
+      field('설명', detail), h('div', { class: 'ad-actions' }, save)));
+  }
+}
 
 // ───────── 광고 ─────────
 const SLOT: Record<string, string> = { top: '위 배너', bottom: '아래 배너', popup: '공지 팝업' };

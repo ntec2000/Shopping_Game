@@ -1,5 +1,5 @@
 /**
- * 까까바 리워드·게임 API 계약 (docs/openapi.yaml과 같은 형태).
+ * 까까바 흥정 게임쇼핑·게임 API 계약 (docs/openapi.yaml과 같은 형태).
  * 금액(원)은 bigint 정밀도를 지키려고 JSON에서 문자열로 주고받는다. 포인트는 안전 정수 범위의 number.
  */
 export type RoundStatus = 'ACTIVE' | 'WON' | 'BUSTED';
@@ -70,9 +70,17 @@ export interface Auction {
   hue: number;
   emoji?: string; // 상품 일러스트 (예시 상품: 실제 브랜드·사진 아님)
   detail?: string; // 상품 상세
+  img?: string; // 자유 라이선스 사진 (public/auctions/, 출처는 credit)
+  credit?: string | null; // 사진 출처 '작가 · 라이선스'
+  spec?: AuctionSpec; // 상세 정보 (예시 값)
+  photos?: string[]; // 사진 여러 장 (관리자가 올린 사진 우선)
+  sourceUrl?: string | null; // 사진·정보 제공처 링크
   participants?: number; // 지금까지 이 상품에 입찰한 실제 회원 수
   todayParticipants?: number; // 오늘 입찰한 실제 회원 수
 }
+
+/** 리셀·리퍼브 몰의 상세 항목 구성을 참고한 예시 상세 */
+export interface AuctionSpec { condition: string; listPrice: number; checks: string[]; box: string[]; warranty?: string }
 
 export interface RoundEvent { seq: number; ratePermille: number; decrease: string; after: string; at: string; auto: boolean; shielded?: boolean }
 
@@ -139,6 +147,8 @@ export interface ShootResult { hits: number; submitted: number; totalWon: number
 
 export interface Api {
   readonly mode: 'mock' | 'http';
+  /** v10 기능(팝업 광고·경품·찜·후기·타임세일 등) 공용 호출. 경로는 /v1/ 로 시작 */
+  raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T>;
   summary(): Promise<RewardSummary>;
   ledger(): Promise<LedgerEntry[]>;
   claimAttendance(): Promise<RewardSummary>;
@@ -153,11 +163,32 @@ export interface Api {
   ads(): Promise<Ad[]>;
   /** 관리자가 켜고 끈 기능 (없는 키는 켜짐) */
   features(): Promise<Partial<Record<Feature, boolean>>>;
+  /** 한 줄 공지 (관리자가 쓴 긴급 공지·소식, 꺼져 있으면 on:false) */
+  news(): Promise<import('../news/ticker.ts').NewsFeed>;
+  /** 전국 공연·행사 (서버 캐시, 꺼져 있으면 on:false) */
+  events(q?: import('../events/events.ts').EventsQuery): Promise<import('../events/events.ts').EventsFeed>;
   adPointsInfo(): Promise<AdPointsInfo>;
   live(): Promise<LiveOverview>;
   fun(): Promise<FunStatus>;
   funPlay(kind: FunKind): Promise<FunResult>;
   jackpot(): Promise<JackpotResult>;
+  farm(): Promise<FarmView>;
+  farmPlant(crop: NonNullable<FarmView['crop']>): Promise<FarmView>;
+  farmDaily(): Promise<FarmView>;
+  farmActivity(): Promise<FarmView>;
+  farmWater(count: number): Promise<FarmView>;
+  farmHarvest(): Promise<FarmView>;
+  raffle(): Promise<RaffleView>;
+  raffleClaim(): Promise<RaffleView>;
+  missions(): Promise<MissionsView>;
+  missionsClaim(): Promise<PointsResult>;
+  ranking(): Promise<RankingView>;
+  invite(): Promise<InviteView>;
+  inviteRedeem(code: string): Promise<PointsResult>;
+  stamps(): Promise<StampsView>;
+  stamp(storeId: string): Promise<StampResult>;
+  healthClaim(done: number): Promise<PointsResult>;
+  lottoDraws(): Promise<LottoDraws>;
   triviaBank(): Promise<TriviaBank>;
   triviaStart(category: string): Promise<TriviaRun>;
   triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;
@@ -197,6 +228,17 @@ export class ApiFailure extends Error implements ApiError {
 }
 
 /** 변경 요청마다 새 멱등키. 재시도 시에는 같은 키를 재사용해야 한다. */
+/** 까까 텃밭 (서버 판정, 물방울은 텃밭 전용) */
+export interface FarmView {
+  crop: 'tomato' | 'berry' | 'potato' | 'apple' | null; grow: number; drops: number; lastDay: string; streak: number; harvests: number;
+  activityReady: number; activityToday: number; got?: number; used?: number; points?: number; credited?: number; balance?: number;
+}
+/** 주간 경품 응모 (응모권은 하루 1장, 포인트로 살 수 없음) */
+export interface RaffleView {
+  week: string; drawAt: string; tickets: number; cap: number; claimedToday: boolean; prizes: { rank: number; points: number; count: number }[];
+  last: { week: string; seed: string; entrants: number; winners: { rank: number; points: number; name: string }[]; myRank: number | null; myPoints: number } | null;
+}
+
 export const newIdempotencyKey = () => crypto.randomUUID();
 
 /** 매장 광고 포인트 안내 (1P = 1원, 입금 확인형) */
@@ -205,4 +247,15 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
 
-export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges';
+export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map';
+export type { NewsFeed, NewsItem } from '../news/ticker.ts';
+
+/** v9 작은 기능 (서버 Extras.php 와 같은 모양) */
+export interface PointsResult { credited: number; balance: number }
+export interface MissionsView { day: string; missions: { id: string; name: string; href: string; done: boolean }[]; bonus: number; claimed: boolean }
+export interface RankingView { week: string; top: { rank: number; name: string; points: number; me: boolean }[]; me: { name: string; points: number; rank: number | null } }
+export interface InviteView { code: string; invited: number; max: number; points: number; redeemed: boolean }
+export interface StampsView { goal: number; points: number; stampedToday: boolean; stores: { storeId: string; stamps: number; rewards: number }[] }
+export interface StampResult extends PointsResult { storeId: string; stamps: number; rewards: number }
+/** 로또 역대 당첨 번호: [회차, 날짜, n1..n6, 보너스]. sample=true면 개발용 예시 */
+export interface LottoDraws { source: string; count: number; draws: [number, string, number, number, number, number, number, number, number][]; sample?: boolean }

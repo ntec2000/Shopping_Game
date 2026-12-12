@@ -10,12 +10,20 @@ import {
   type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
+import { MarketMock } from '../market/mock.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
+import eventSample from '../../../../data/events-sample.json';
+import { addDays, filterEvents, kstDate, REGIONS, type EventItem, type EventsQuery } from '../events/events.ts';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT_MODES, type ShootMode } from './minigames.ts';
 import { comboOf } from './combo.ts';
+import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plant, water, type FarmState } from '../farm/farm.ts';
+import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
+import { sampleRows } from '../lotto/stats.ts';
+import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
+import { MISSIONS, MISSION_BONUS, INVITE_MAX, INVITE_POINTS, STAMP_GOAL, STAMP_POINTS, HEALTH_MIN, HEALTH_POINTS, maskName, mondayOf, pickMissions, validCode } from '../extras/extras.ts';
 import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
@@ -46,6 +54,9 @@ interface State {
   fun?: { day: string; done: Partial<Record<FunKind, { prize: number; slot: number | null; credited: number }>>; spins?: number };
   trivia?: { day: string; runs: number; stats: Record<string, { answered: number; correct: number; best: number }>; cur: { id: string; cat: string; ans: number[]; picks: (number | null)[]; earned: number } | null };
   reports?: string[];
+  farm?: FarmState & { actDay?: string; actGiven?: number };
+  raffle?: { days: string[]; draws: Record<string, { seed: string; wins: { rank: number; points: number; id: string }[]; entrants: number }> };
+  extras?: { claims: string[]; invite?: string; invited?: number; stamps: Record<string, { stamps: number; rewards: number }> };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
   orders: ExchangeOrder[];
@@ -65,6 +76,8 @@ const fresh = (): State => ({
 const AUCTIONS: Auction[] = auctionMeta.items.map((a, i) => ({
   id: a.id, name: a.name, category: a.category, startPrice: String(a.startPrice), purchaseRatePermille: C.game.purchaseRatePermille,
   thumb: a.category, hue: (i * 47 + 262) % 360, emoji: a.emoji, detail: a.detail,
+  ...((x: { img?: string; credit?: string; source?: string }) => ({ img: x.img, photos: x.img ? [x.img] : [], credit: x.credit, sourceUrl: x.source }))(a as unknown as { img?: string }),
+  spec: (a as { spec?: Auction['spec'] }).spec,
 }));
 
 const VIDEOS: VideoItem[] = [
@@ -82,8 +95,8 @@ function crc32(str: string): number {
   for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
   return (~c) >>> 0;
 }
-const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot' };
-const EXEMPT = ['attendance-week', 'merge', 'admin'];
+const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health' };
+const EXEMPT = ['attendance-week', 'merge', 'admin', 'raffle'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
 };
@@ -92,6 +105,8 @@ const rid = () => crypto.randomUUID();
 
 export class MockApi implements Api {
   readonly mode = 'mock' as const;
+  private market?: MarketMock;
+  raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> { return (this.market ??= new MarketMock()).route<T>(method, path, body); }
   private s: State;
   private sessions = new Map<string, Session>();
   private pick = cryptoRatePicker();
@@ -287,6 +302,129 @@ export class MockApi implements Api {
       jackpot: { spins: f.spins ?? 0, dailySpins: J.dailySpins, stores: ids, pays: { three: J.three, two: J.two, none: J.none } } };
   }
   private todayStores() { const day = `${kstDay(this.now())}:${Math.floor(this.now() / 600_000)}`; return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.roulette.length); }
+  // ───── 까까 텃밭 (서버 Farm.php와 같은 규칙) ─────
+  private farmState() { return (this.s.farm ??= { ...newFarm() }); }
+  private farmView(extra: Partial<FarmView> = {}): FarmView {
+    const f = this.farmState(), d = kstDay(this.now());
+    const prefixes = this.s.ledger.filter((e) => e.amount > 0 && kstDay(Date.parse(e.at)) === d).map((e) => e.id.split(':')[0]!);
+    const given = f.actDay === d ? f.actGiven ?? 0 : 0;
+    return { crop: f.crop, grow: f.grow, drops: f.drops, lastDay: f.lastDay, streak: f.streak, harvests: f.harvests, activityReady: Math.max(0, activityDrops(prefixes) - given), activityToday: given, ...extra };
+  }
+  private farmDo<T extends Partial<FarmView>>(fn: (f: FarmState & { actDay?: string; actGiven?: number }) => [FarmState & { actDay?: string; actGiven?: number }, T]): FarmView {
+    try { const [n, extra] = fn(this.farmState()); this.s.farm = n; this.save(); return this.farmView(extra); }
+    catch (e) { if (e instanceof Error && !(e as { status?: number }).status) fail(409, 'FARM', e.message); throw e; }
+  }
+  async farm() { await delay(); return this.farmView(); }
+  async farmPlant(crop: NonNullable<FarmView['crop']>) { await delay(); return this.farmDo((f) => [{ ...f, ...plant(f, crop) }, {}]); }
+  async farmDaily() {
+    await delay();
+    return this.farmDo((f) => { const r = claimDaily(f, kstDay(this.now())); if (!r.got) throw new Error('오늘 물방울은 이미 받았어요'); return [{ ...f, ...r.state }, { got: r.got }]; });
+  }
+  async farmActivity() {
+    await delay();
+    const ready = this.farmView().activityReady, d = kstDay(this.now());
+    if (!ready) fail(409, 'NOTHING_TO_CLAIM', '새로 받을 활동 물방울이 없어요. 퀴즈·영상·출석을 해 보세요');
+    return this.farmDo((f) => [{ ...f, drops: f.drops + ready, actDay: d, actGiven: (f.actDay === d ? f.actGiven ?? 0 : 0) + ready }, { got: ready }]);
+  }
+  async farmWater(count: number) { await delay(); return this.farmDo((f) => { const n = water(f, count); return [{ ...f, ...n }, { used: f.drops - n.drops }]; }); }
+  async farmHarvest() {
+    await delay();
+    return this.farmDo((f) => {
+      const r = farmHarvest(f), name = CROPS.find((c) => c.id === f.crop)!.name;
+      const credited = this.credit(r.points, `텃밭 수확: ${name}`, `farm:${r.state.harvests}`);
+      return [{ ...f, ...r.state }, { points: r.points, credited, balance: this.s.points }];
+    });
+  }
+
+  // ───── 주간 경품 응모 (서버 Raffle.php와 같은 규칙, 다른 참가자는 가상) ─────
+  private static raffleWeek(ms: number) { // 일요일 21시 KST에 다음 주로
+    const d = new Date(ms + 12 * 3600_000); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
+    const y = d.getUTCFullYear(), w = 1 + Math.round((d.getTime() - Date.UTC(y, 0, 4)) / 86400_000 / 7 - 3 / 7 + ((new Date(Date.UTC(y, 0, 4)).getUTCDay() + 6) % 7) / 7);
+    return `${y}-W${String(w).padStart(2, '0')}`;
+  }
+  private static raffleDrawAt(ms: number) { const d = new Date(ms + 12 * 3600_000); const dow = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 6 - dow, 12); }
+  private raffleView(): RaffleView {
+    const r = (this.s.raffle ??= { days: [], draws: {} }), now = this.now(), week = MockApi.raffleWeek(now), d = kstDay(now);
+    const byWeek: Record<string, number> = {};
+    for (const day of r.days) { const w = MockApi.raffleWeek(Date.parse(`${day}T03:00:00Z`)); byWeek[w] = (byWeek[w] ?? 0) + 1; }
+    for (const [w, n] of Object.entries(byWeek)) if (w < week && !r.draws[w]) {
+      const entries = [{ id: 'me', tickets: Math.min(WEEK_CAP, n) }, ...Array.from({ length: 40 }, (_, i) => ({ id: `v${i}`, tickets: 1 + (i % 7) }))];
+      const wins = drawWinners(w, entries, PRIZES).map((x) => ({ rank: x.rank, points: PRIZES.find((p) => p.rank === x.rank)!.points, id: x.id }));
+      for (const [i, x] of wins.entries()) if (x.id === 'me') this.credit(x.points, `주간 경품 ${x.rank}등`, `raffle:${w}:${x.rank}:${i}`);
+      r.draws[w] = { seed: w, wins, entrants: entries.length }; this.save();
+    }
+    const lastW = Object.keys(r.draws).sort().pop(), last = lastW ? r.draws[lastW]! : null, me = last?.wins.find((x) => x.id === 'me');
+    return { week, drawAt: new Date(MockApi.raffleDrawAt(now)).toISOString(), tickets: byWeek[week] ?? 0, cap: WEEK_CAP, claimedToday: r.days.includes(d),
+      prizes: PRIZES.map((p) => ({ rank: p.rank, points: p.points, count: p.count })),
+      last: last && lastW ? { week: lastW, seed: last.seed, entrants: last.entrants, winners: last.wins.slice(0, 6).map((x) => ({ rank: x.rank, points: x.points, name: x.id === 'me' ? '나' : `회원 ${x.id.toUpperCase()}` })), myRank: me?.rank ?? null, myPoints: me?.points ?? 0 } : null };
+  }
+  async raffle() { await delay(); return this.raffleView(); }
+  async raffleClaim() {
+    await delay();
+    const v = this.raffleView();
+    if (v.claimedToday || v.tickets >= v.cap) fail(409, 'ALREADY_CLAIMED', '오늘 응모권은 이미 받았어요');
+    this.s.raffle!.days.push(kstDay(this.now())); this.save();
+    return this.raffleView();
+  }
+
+  // ───── v9 작은 기능 (서버 Extras.php 와 같은 규칙, 랭킹 이웃은 가상) ─────
+  private ex() { return (this.s.extras ??= { claims: [], stamps: {} }); }
+  private once(id: string) { const x = this.ex(); if (x.claims.includes(id)) return false; x.claims.push(id); x.claims = x.claims.slice(-200); return true; }
+  private pts(credited: number): PointsResult { this.save(); return { credited, balance: this.s.points }; }
+  async missions(): Promise<MissionsView> {
+    await delay();
+    const day = kstDay(this.now()), done = new Set(this.s.ledger.filter((e) => e.amount > 0 && kstDay(Date.parse(e.at)) === day).map((e) => e.id.split(':')[0]!));
+    return { day, bonus: MISSION_BONUS, claimed: this.ex().claims.includes(`daily3:${day}`), missions: pickMissions(day).map((id) => ({ id, name: MISSIONS[id]![0], href: MISSIONS[id]![1], done: done.has(id) })) };
+  }
+  async missionsClaim() {
+    const v = await this.missions();
+    if (v.missions.some((m) => !m.done)) fail(409, 'NOT_DONE', '미션 3개를 모두 마치면 받을 수 있어요');
+    if (!this.once(`daily3:${v.day}`)) fail(409, 'ALREADY_CLAIMED', '오늘 미션 보너스는 이미 받았어요');
+    return this.pts(this.credit(MISSION_BONUS, '오늘의 미션 3개 완료', `mission3:${v.day}`));
+  }
+  async ranking(): Promise<RankingView> {
+    await delay();
+    const week = mondayOf(kstDay(this.now())), mine = this.s.ledger.filter((e) => e.amount > 0 && kstDay(Date.parse(e.at)) >= week && !/^(admin|merge):/.test(e.id)).reduce((a, e) => a + e.amount, 0);
+    const others = Array.from({ length: 14 }, (_, i) => ({ id: `${week}-${i}`, points: Math.round(((i * 7919 + week.length * 31) % 97 + 3) * 137 / 10) * 10 }));
+    const all = [...others.map((o) => ({ name: maskName(o.id), points: o.points, me: false })), { name: '나', points: mine, me: true }].sort((a, b) => b.points - a.points);
+    const rank = mine > 0 ? all.findIndex((x) => x.me) + 1 : null;
+    return { week, top: all.slice(0, 10).map((x, i) => ({ rank: i + 1, ...x })), me: { name: '나', points: mine, rank } };
+  }
+  async invite(): Promise<InviteView> {
+    await delay();
+    const x = this.ex(); x.invite ??= Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join(''); this.save();
+    return { code: x.invite, invited: x.invited ?? 0, max: INVITE_MAX, points: INVITE_POINTS, redeemed: x.claims.includes('invited') };
+  }
+  async inviteRedeem(code: string) {
+    await delay();
+    if (!validCode(code)) fail(422, 'BAD_CODE', '초대 코드 8자리를 확인해 주세요');
+    fail(409, 'LINK_FIRST', '까까바 앱 회원으로 연결한 뒤에 초대 코드를 넣을 수 있어요');
+    return this.pts(0);
+  }
+  async stamps(): Promise<StampsView> {
+    await delay();
+    const x = this.ex();
+    return { goal: STAMP_GOAL, points: STAMP_POINTS, stampedToday: x.claims.includes(`stamp:${kstDay(this.now())}`), stores: Object.entries(x.stamps).map(([storeId, v]) => ({ storeId, ...v })) };
+  }
+  async stamp(storeId: string): Promise<StampResult> {
+    await delay();
+    if (!this.STORES.some((st) => st.id === storeId)) fail(404, 'NOT_FOUND', '없는 매장이에요');
+    if (!this.once(`stamp:${kstDay(this.now())}`)) fail(409, 'ALREADY_STAMPED', '스탬프는 하루에 1개만 찍을 수 있어요');
+    const x = this.ex(), v = (x.stamps[storeId] ??= { stamps: 0, rewards: 0 });
+    let credited = 0;
+    v.stamps++;
+    if (v.stamps >= STAMP_GOAL) { v.stamps = 0; v.rewards++; credited = this.credit(STAMP_POINTS, '단골 스탬프 10개', `stamp:${storeId}:${v.rewards}`); }
+    return { storeId, ...v, ...this.pts(credited) };
+  }
+  async lottoDraws() { await delay(); let i = 0; return { source: '개발용 예시 (실제 당첨 번호 아님)', count: 120, draws: sampleRows(120, (n) => crc32(`lotto${i++}`) % n), sample: true }; }
+  async healthClaim(done: number) {
+    await delay();
+    if (!Number.isInteger(done) || done < HEALTH_MIN) fail(409, 'NOT_DONE', '건강 체크를 3개 이상 하면 받을 수 있어요');
+    const day = kstDay(this.now());
+    if (!this.once(`health:${day}`)) fail(409, 'ALREADY_CLAIMED', '오늘 건강 미션 보상은 이미 받았어요');
+    return this.pts(this.credit(HEALTH_POINTS, '건강 미션', `health:${day}`));
+  }
+
   async jackpot(): Promise<JackpotResult> {
     await delay();
     const f = this.funToday(), J = C.fun.jackpot, n = this.todayStores().length;
@@ -379,6 +517,25 @@ export class MockApi implements Api {
     return { ok: true as const, duplicate };
   }
   async features() { return {}; }
+  /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
+  /** mock: 예시 공연·행사 (날짜는 오늘 기준). 실제는 서버가 KOPIS·TourAPI에서 가져와 캐시 */
+  async events(q: EventsQuery = {}) {
+    await delay();
+    const today = kstDate();
+    const all: EventItem[] = eventSample.items.map((e, i) => {
+      const start = addDays(today, e.s);
+      return { id: `sample:${i}`, src: 'sample', kind: e.kind as EventItem['kind'], title: e.title, place: e.place, region: e.region, genre: e.genre, start, end: addDays(start, Math.max(0, e.d - 1)), href: null };
+    });
+    const items = filterEvents(all, q, today);
+    return { on: true, sample: true, updatedAt: new Date().toISOString(), total: items.length, items: items.slice(0, 60), regions: REGIONS, credits: [] };
+  }
+  async news() {
+    return { on: true, speed: 'normal' as const, items: [
+      { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '', urgent: true },
+      { title: '7일 연속 출석하면 10,000P 보너스', href: '#/', source: '', urgent: false },
+      { title: '[예시] 관리자 화면에서 공지를 쓰면 여기에 흘러요', href: null, source: '', urgent: false },
+    ] };
+  }
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }

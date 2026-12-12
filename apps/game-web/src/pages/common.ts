@@ -50,8 +50,8 @@ export const isPremium = (a: Auction) => Number(a.startPrice) >= 1_000_000;
 
 /** 경매 상품 그림: 예시 일러스트(이모지 + 상품 색). 실제 브랜드 사진은 쓰지 않는다 */
 export function auctionArt(a: Auction, cls = 'aart') {
-  const el = h('div', { class: `${cls}${isPremium(a) ? ' is-premium' : ''}`, role: 'img', 'aria-label': `${a.name} 예시 그림` },
-    h('i', { 'aria-hidden': 'true' }, a.emoji ?? a.thumb), h('span', { class: 'aart__tag' }, '예시'));
+  const el = h('div', { class: `${cls}${isPremium(a) ? ' is-premium' : ''}${a.img ? ' has-img' : ''}`, role: 'img', 'aria-label': `${a.name} ${a.img ? '참고 사진' : '예시 그림'}` },
+    a.img ? h('img', { src: a.img, alt: '', loading: 'lazy', decoding: 'async' }) : h('i', { 'aria-hidden': 'true' }, a.emoji ?? a.thumb), h('span', { class: 'aart__tag' }, a.img ? '참고 사진' : '예시'));
   el.style.setProperty('--hue', String(a.hue));
   return el;
 }

@@ -400,6 +400,12 @@ check(req('GET', '/v1/features', 1)[1]['fun'] === true, '기능 목록: 기본 �
 check($adm('POST', '/v1/admin/policy', ['values' => ['features.fun' => 2]])[1]['code'] === 'BAD_POLICY', '기능 끄기: 0/1만');
 check($adm('POST', '/v1/admin/policy', ['values' => ['features.fun' => 0]])[0] === 200 && req('GET', '/v1/features', 1)[1]['fun'] === false
     && req('GET', '/v1/fun', 1)[1]['code'] === 'FEATURE_OFF' && req('GET', '/v1/live', 1)[0] === 200, '기능 끄기: 그 기능만 403');
+check(req('GET', '/v1/news', 0)[1] === ['on' => false, 'items' => []], '뉴스 티커: 기본 꺼짐');
+check($adm('POST', '/v1/admin/news', ['manual' => [['text' => '긴급 점검 안내', 'urgent' => true, 'href' => '#/']]])[0] === 200
+    && $adm('POST', '/v1/admin/policy', ['values' => ['features.news' => 1]])[0] === 200
+    && req('GET', '/v1/news', 0)[1]['items'][0]['title'] === '긴급 점검 안내', '뉴스 티커: 관리자 공지 → 공개 목록');
+check($adm('POST', '/v1/admin/news', ['manual' => [['text' => 'x', 'href' => 'javascript:alert(1)']]])[1]['code'] === 'BAD_NEWS', '뉴스 티커: 링크 검사');
+$pdo->exec("DELETE FROM kg_app_config WHERE config_key = 'news'");
 $pdo->exec("DELETE FROM kg_app_config WHERE config_key = 'policy'");
 check($adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'href' => 'javascript:alert(1)', 'active' => true])[1]['code'] === 'BAD_AD', '광고 링크 검사');
 [$c, $ad] = $adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'body' => '내용', 'href' => '#/live', 'active' => true]);
@@ -545,6 +551,206 @@ $adm('POST', "/v1/admin/quiz/$qid/toggle");
 [$c, $bd] = req('GET', '/v1/badges', 82);
 check($c === 200 && $bd['stats']['quizAnswered'] === 10 && $bd['stats']['quizCategories'] === 1 && $bd['stats']['auctionWins'] >= 0 && count($bd['stats']) === 10, '배지: 내 기록 숫자');
 
+
+// ── 까까 텃밭 ──
+[$c, $fm] = req('GET', '/v1/farm', 90);
+check($c === 200 && $fm['crop'] === null && $fm['drops'] === 0, '텃밭: 처음 상태');
+check(req('POST', '/v1/farm/water', 90, ['count' => 1])[1]['code'] === 'NO_CROP', '텃밭: 심기 전 물 주기 불가');
+check(req('POST', '/v1/farm/plant', 90, ['crop' => 'banana'])[0] === 422, '텃밭: 없는 작물');
+check(req('POST', '/v1/farm/plant', 90, ['crop' => 'tomato'])[1]['crop'] === 'tomato', '텃밭: 심기');
+check(req('POST', '/v1/farm/plant', 90, ['crop' => 'berry'])[1]['code'] === 'ALREADY_PLANTED', '텃밭: 두 번 심기 불가');
+[$c, $fd] = req('POST', '/v1/farm/daily', 90);
+check($c === 200 && $fd['got'] === 10 && $fd['drops'] === 10 && $fd['streak'] === 1, '텃밭: 하루 물방울 10개');
+check(req('POST', '/v1/farm/daily', 90)[1]['code'] === 'ALREADY_CLAIMED', '텃밭: 하루 한 번');
+check(req('POST', '/v1/farm/activity', 90)[1]['code'] === 'NOTHING_TO_CLAIM', '텃밭: 활동 없으면 활동 물방울 없음');
+req('POST', '/v1/rewards/attendance/claim', 90);
+[$c, $fa] = req('POST', '/v1/farm/activity', 90);
+check($c === 200 && $fa['got'] === 5 && $fa['activityReady'] === 0, '텃밭: 출석하면 활동 물방울 5개');
+[$c, $fw] = req('POST', '/v1/farm/water', 90, ['count' => 100]);
+check($c === 200 && $fw['used'] === 15 && $fw['grow'] === 150 && $fw['drops'] === 0, '텃밭: 가진 물방울만큼 물 주기');
+check(req('POST', '/v1/farm/harvest', 90)[1]['code'] === 'NOT_READY', '텃밭: 덜 자라면 수확 불가');
+$pdo->exec("UPDATE kg_farm SET drops = 100 WHERE user_id = '" . u(90) . "'");
+check(req('POST', '/v1/farm/water', 90, ['count' => 100])[1]['grow'] === 700, '텃밭: 목표를 넘겨 물을 쓰지 않음');
+$bal0 = (int) $pdo->query("SELECT balance FROM kg_reward_wallets WHERE user_id = '" . u(90) . "'")->fetchColumn();
+[$c, $fh] = req('POST', '/v1/farm/harvest', 90);
+check($c === 200 && $fh['points'] === 1000 && $fh['credited'] === 1000 && $fh['crop'] === null && $fh['harvests'] === 1 && $fh['balance'] === $bal0 + 1000, '텃밭: 수확하면 1,000P');
+check(req('POST', '/v1/farm/harvest', 90)[1]['code'] === 'NOT_READY', '텃밭: 두 번 수확 불가');
+$codes = burst(6, '/v1/farm/daily', 91, fn ($i) => idk());
+check(count(array_filter($codes, fn ($x) => $x[0] === 200)) === 1, '텃밭: 동시 요청에도 하루 물방울 한 번');
+
+// ── 주간 경품 응모 ──
+check(\Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 11:59:00 UTC') * 1000)) === '2026-W50' && \Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 12:00:00 UTC') * 1000)) === '2026-W51', '응모: 일요일 21시에 다음 주로');
+check(gmdate('Y-m-d H:i', intdiv(\Kkb\Services\Raffle::drawAt('2026-W50'), 1000)) === '2026-12-13 12:00', '응모: 추첨 시각 일요일 21시(KST)');
+$pool = [['a', 1], ['b', 7], ['c', 3]];
+check(\Kkb\Services\Raffle::pick('s1', $pool) === \Kkb\Services\Raffle::pick('s1', $pool) && count(\Kkb\Services\Raffle::pick('s1', $pool)) === 3, '응모: 같은 시드 같은 결과, 한 사람 한 번');
+[$c, $rf] = req('GET', '/v1/raffle', 92);
+check($c === 200 && $rf['tickets'] === 0 && $rf['claimedToday'] === false && $rf['cap'] === 7, '응모: 처음 상태');
+check(req('POST', '/v1/raffle/claim', 92)[1]['tickets'] === 1, '응모: 응모권 1장');
+check(req('POST', '/v1/raffle/claim', 92)[1]['code'] === 'ALREADY_CLAIMED', '응모: 하루 한 장');
+// 지난주 응모권을 넣고 추첨 확인 (한 번만, 당첨 포인트 적립)
+for ($i = 93; $i <= 96; $i++) $pdo->exec("INSERT INTO kg_raffle_tickets (user_id, day, week) VALUES ('" . u($i) . "', '2020-01-0" . ($i - 90) . "', '2020-W01')");
+[$c, $r1] = req('GET', '/v1/raffle', 93);
+check($c === 200 && $r1['last']['week'] === '2020-W01' && $r1['last']['entrants'] === 4 && count($r1['last']['winners']) === 4 && $r1['last']['myRank'] !== null, '응모: 지난주 추첨 (참여 4명 모두 당첨)');
+$sum = (int) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger WHERE source_key LIKE 'raffle:2020-W01:%'")->fetchColumn();
+check($sum === 5000 + 1000 * 3, '응모: 당첨 포인트 적립 (5,000 + 1,000×3)');
+req('GET', '/v1/raffle', 94);
+check((int) $pdo->query("SELECT COUNT(*) FROM kg_raffle_draws WHERE week = '2020-W01'")->fetchColumn() === 1 && (int) $pdo->query("SELECT COUNT(*) FROM kg_reward_ledger WHERE source_key LIKE 'raffle:2020-W01:%'")->fetchColumn() === 4, '응모: 추첨은 한 번만');
+
+// ── 경매 상품 상세 (관리자) ──
+[$c, $al] = req('GET', '/v1/auctions/p-fridge', 1);
+check($c === 200 && $al['spec']['condition'] === '전시' && $al['emoji'] === '🧊', '경매 상세: 파일 기본값');
+[$c, $aa] = $adm('GET', '/v1/admin/auctions');
+check($c === 200 && count($aa['items']) >= 38 && $aa['maxPhotos'] === 6, '관리자: 경매 상품 목록');
+[$c, $am] = $adm('POST', '/v1/admin/auctions/p-fridge/meta', ['detail' => '매장 전시 2개월', 'credit' => '테스트 매장 제공', 'sourceUrl' => 'https://example.com/p/1',
+  'spec' => ['condition' => '리퍼브', 'listPrice' => 4_500_000, 'checks' => ['작동', '외관'], 'box' => ['본품'], 'warranty' => '1년']]);
+check($c === 200 && $am['spec']['condition'] === '리퍼브' && $am['detail'] === '매장 전시 2개월', '관리자: 경매 상세 저장');
+check($adm('POST', '/v1/admin/auctions/p-fridge/meta', ['spec' => ['condition' => '가짜']])[0] === 422, '관리자: 상태 값 검사');
+check($adm('POST', '/v1/admin/auctions/p-fridge/meta', ['sourceUrl' => 'javascript:alert(1)'])[0] === 422, '관리자: 링크는 https만');
+$png = 'data:image/png;base64,' . base64_encode((function () { $im = imagecreatetruecolor(40, 30); ob_start(); imagepng($im); return ob_get_clean(); })());
+[$c, $ap] = $adm('POST', '/v1/admin/auctions/p-fridge/photos', ['image' => $png]);
+check($c === 200 && count($ap['photos']) === 1 && str_starts_with($ap['photos'][0], 'uploads/auc-p-fridge-'), '관리자: 경매 사진 올리기');
+[$c, $ag] = req('GET', '/v1/auctions/p-fridge', 1);
+check($ag['img'] === $ap['photos'][0] && $ag['credit'] === '테스트 매장 제공' && $ag['sourceUrl'] === 'https://example.com/p/1', '경매 상세: 관리자 사진·출처가 우선');
+check($adm('POST', '/v1/admin/auctions/p-fridge/photos', ['image' => 'data:image/gif;base64,R0lGOD'])[0] === 422, '관리자: 사진 형식 검사');
+[$c, $ad] = $adm('POST', '/v1/admin/auctions/p-fridge/photos/delete', ['index' => 0]);
+check($c === 200 && ($ad['photos'] ?? null) === ['auctions/p-fridge.webp'] && !is_file('/tmp/kg-uploads/' . basename($ap['photos'][0])), '관리자: 경매 사진 지우기(파일도)');
+
+// ── v9 작은 기능: 오늘의 미션·랭킹·초대·스탬프·건강 ──
+[$c, $ms] = req('GET', '/v1/missions', 95);
+check($c === 200 && count($ms['missions']) === 3 && $ms['claimed'] === false && !$ms['missions'][0]['done'], '미션: 하루 3개');
+check(req('POST', '/v1/missions/claim', 95)[1]['code'] === 'NOT_DONE', '미션: 다 하기 전엔 보너스 없음');
+$day95 = $ms['day'];
+foreach ($ms['missions'] as $i => $m) $sql("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, 1, 't', ?, 't', 0)", [u(95), "{$m['id']}:t$i"]);
+check(!in_array(false, array_column(req('GET', '/v1/missions', 95)[1]['missions'], 'done'), true), '미션: 오늘 적립 기록으로 완료 표시');
+[$c, $mc] = req('POST', '/v1/missions/claim', 95);
+check($c === 200 && $mc['credited'] === 300, '미션: 3개 마치면 300P');
+check(req('POST', '/v1/missions/claim', 95)[1]['code'] === 'ALREADY_CLAIMED', '미션: 보너스는 하루 한 번');
+[$c, $rk] = req('GET', '/v1/ranking', 95);
+check($c === 200 && count($rk['top']) <= 10 && $rk['me']['points'] >= 300 && is_int($rk['me']['rank']) && !str_contains(json_encode($rk), u(95)), '랭킹: TOP10·내 순위, 아이디는 가림');
+[$c, $iv] = req('GET', '/v1/invite', 95);
+check($c === 200 && preg_match('/^[A-Z2-9]{8}$/', $iv['code']) === 1 && req('GET', '/v1/invite', 95)[1]['code'] === $iv['code'], '초대: 코드 8자리, 늘 같음');
+check(req('POST', '/v1/invite/redeem', 96, ['code' => $iv['code']])[1]['code'] === 'LINK_FIRST', '초대: 까까바 연결 전엔 못 넣음');
+$sql("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'KAKKABA') ON DUPLICATE KEY UPDATE kind = 'KAKKABA'", [u(96)]);
+$sql("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'KAKKABA') ON DUPLICATE KEY UPDATE kind = 'KAKKABA'", [u(95)]);
+check(req('POST', '/v1/invite/redeem', 95, ['code' => $iv['code']])[1]['code'] === 'SELF_INVITE', '초대: 내 코드 불가');
+check(req('POST', '/v1/invite/redeem', 96, ['code' => 'ZZZZZZZZ'])[0] === 404, '초대: 없는 코드');
+[$c, $rd] = req('POST', '/v1/invite/redeem', 96, ['code' => strtolower($iv['code'])]);
+check($c === 200 && $rd['credited'] === 500 && req('GET', '/v1/invite', 95)[1]['invited'] === 1, '초대: 서로 500P');
+check(req('POST', '/v1/invite/redeem', 96, ['code' => $iv['code']])[1]['code'] === 'ALREADY_REDEEMED', '초대: 한 번만');
+check(req('POST', '/v1/stamps/zz99', 95)[0] === 404, '스탬프: 없는 매장');
+[$c, $sp] = req('POST', '/v1/stamps/s01', 95);
+check($c === 200 && $sp['stamps'] === 1, '스탬프: 1개 찍기');
+check(req('POST', '/v1/stamps/s02', 95)[1]['code'] === 'ALREADY_STAMPED', '스탬프: 하루 1개');
+$sql("INSERT INTO kg_stamps (user_id, store_id, stamps) VALUES (?, 's01', 9)", [u(97)]);
+[$c, $sp] = req('POST', '/v1/stamps/s01', 97);
+check($c === 200 && $sp['stamps'] === 0 && $sp['rewards'] === 1 && $sp['credited'] === 1000, '스탬프: 10개 모으면 1,000P');
+check(req('GET', '/v1/stamps', 97)[1]['stores'][0]['rewards'] === 1 && req('GET', '/v1/stamps', 97)[1]['stampedToday'] === true, '스탬프: 목록');
+check(req('POST', '/v1/health/claim', 95, ['done' => 2])[1]['code'] === 'NOT_DONE', '건강: 3개 미만은 보상 없음');
+[$c, $hc] = req('POST', '/v1/health/claim', 95, ['done' => 4]);
+check($c === 200 && $hc['credited'] === 100, '건강: 하루 100P');
+check(req('POST', '/v1/health/claim', 95, ['done' => 4])[1]['code'] === 'ALREADY_CLAIMED', '건강: 하루 한 번');
+check($adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 0]])[0] === 200 && req('POST', '/v1/health/claim', 98, ['done' => 4])[0] === 403, '건강: 관리자가 끄면 403');
+$adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 1]]);
+
+// ── 로또 역대 번호 (관리자 붙여 넣기 → 화면용 목록) ──
+$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('lotto.sync', '" . (time() * 1000) . "', 'test')"); // 테스트 중 바깥 접속 안 함
+[$c, $lp] = $adm('POST', '/v1/admin/lotto/paste', ['text' => "1 10 23 29 33 37 40 16 2002-12-07\n2 9 13 21 25 32 42 2"]);
+check($c === 200 && $lp['added'] === 2, '로또: 관리자 붙여 넣기');
+[$c, $ldw] = req('GET', '/v1/lotto/draws', 95);
+check($c === 200 && $ldw['count'] === 2 && $ldw['draws'][1] === [2, '', 9, 13, 21, 25, 32, 42, 2], '로또: 역대 번호 목록');
+check(req('GET', '/v1/lotto/draws', 0)[0] === 401, '로또: 로그인 필요');
+check($adm('GET', '/v1/admin/lotto')[1]['count'] === 2, '로또: 관리자 현황');
+$pdo->exec('DELETE FROM kg_lotto_draws');
+
+// ── v10: 사장님 매장 코드·팝업 광고·경품·최저가 흥정·보증금·구독·후기·신고·커뮤니티 ──
+$own = function (string $method, string $path, ?array $body = null, ?string $code = null) use ($base, &$storeCode) {
+    $ch = curl_init($base . $path);
+    $h = ['Content-Type: application/json', 'X-Kg-Store: ' . ($code ?? $storeCode), 'Idempotency-Key: ' . idk()];
+    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
+        CURLOPT_POSTFIELDS => $method === 'POST' ? json_encode($body ?? new stdClass()) : null]);
+    $raw = curl_exec($ch);
+    return [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), json_decode((string) $raw, true)];
+};
+$sid = $st['id'];
+[$c, $ok] = $adm('POST', "/v1/admin/stores/$sid/owner-key");
+$storeCode = $ok['storeCode'] ?? '';
+check($c === 200 && preg_match('/^[\w-]+:[A-Z2-9]{10}$/', $storeCode) === 1, '사장님: 매장 코드 발급');
+check($own('GET', '/v1/owner', null, "$sid:AAAAAAAAAA")[0] === 401, '사장님: 틀린 코드 401');
+check($own('GET', '/v1/owner')[0] === 200, '사장님: 대시보드');
+check($adm('POST', "/v1/admin/stores/$sid/biz", ['bizNo' => '1234567890', 'ceo' => '김사장', 'area' => '서울', 'mapUrl' => 'javascript:x'])[1]['code'] === 'BAD_URL', '사업자 정보: 지도 링크 https만');
+check($adm('POST', "/v1/admin/stores/$sid/biz", ['bizNo' => '1234567890', 'ceo' => '김사장', 'area' => '서울'])[0] === 200, '사업자 정보 저장');
+$kst = fn (int $ms) => gmdate('Y-m-d', intdiv($ms, 1000) + 9 * 3600);
+$nowMs = (int) round(microtime(true) * 1000);
+$mon = gmdate('Y-m-d', strtotime($kst($nowMs) . ' -' . (gmdate('N', strtotime($kst($nowMs))) - 1) . ' day'));
+// 팝업 광고: 신청 → 입금 확인(관리자) → 이번 주 노출
+check($own('POST', '/v1/owner/popups', ['weekStart' => gmdate('Y-m-d', strtotime("$mon +1 day")), 'title' => '빵 할인', 'depositor' => '김사장'])[1]['code'] === 'BAD_WEEK', '팝업: 월요일만');
+[$c, $pp] = $own('POST', '/v1/owner/popups', ['weekStart' => $mon, 'title' => '갓 구운 소금빵', 'body' => '저녁 7시 할인', 'depositor' => '김사장']);
+check($c === 200 && $pp['priceWon'] === 10000 && $pp['status'] === 'PENDING_PAY', '팝업: 신청 1주 10,000원');
+check($own('POST', '/v1/owner/popups', ['weekStart' => $mon, 'title' => '또', 'depositor' => '김사장'])[0] === 409, '팝업: 같은 주 중복 안 됨');
+$pid = (int) $sql('SELECT id FROM kg_popup_ads WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn();
+check(req('GET', '/v1/popup', 120)[1]['ad'] === null, '팝업: 승인 전엔 안 보임');
+[$c, $pa] = $adm('POST', "/v1/admin/v10/popup/$pid/approve");
+check($c === 200 && $pa['status'] === 'SCHEDULED', '팝업: 관리자 입금 확인·승인');
+check((int) $sql('SELECT SUM(delta) FROM kg_ad_ledger WHERE store_id = ?', [$sid])->fetchColumn() === 0, '팝업: 입금 10,000P 들어오고 광고비로 나감');
+$ad = req('GET', '/v1/popup', 120)[1]['ad'];
+check(($ad['label'] ?? '') === '광고' && $ad['title'] === '갓 구운 소금빵', '팝업: "광고" 표시로 노출');
+req('POST', "/v1/popup/$pid/view", 120); req('POST', "/v1/popup/$pid/view", 120);
+check((int) $sql('SELECT views FROM kg_popup_ads WHERE id = ?', [$pid])->fetchColumn() === 1, '팝업: 하루 1번만 셈');
+check($own('POST', "/v1/owner/popups/$pid/cancel")[1]['code'] === 'STARTED', '팝업: 시작한 광고는 취소 불가');
+// 경품: 선착순 → 쿠폰 코드 → 매장에서 사용 처리
+[$c] = $own('POST', '/v1/owner/prizes', ['title' => '아메리카노 무료 시식권', 'valueWon' => 4000, 'qty' => 1, 'mode' => 'FIRST_COME', 'validUntil' => gmdate('Y-m-d', time() + 7 * 86400)]);
+check($c === 200, '경품: 등록');
+check($own('POST', '/v1/owner/prizes', ['title' => '비싼 경품', 'valueWon' => 50000, 'qty' => 1, 'mode' => 'FIRST_COME', 'validUntil' => gmdate('Y-m-d', time() + 86400)])[1]['code'] === 'BAD_VALUE', '경품: 3만원 상한');
+$zid = (int) $sql('SELECT id FROM kg_store_prizes WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn();
+check(req('POST', "/v1/prizes/$zid/claim", 121)[1]['code'] === 'PRIZE_CLOSED', '경품: 승인 전엔 못 받음');
+$adm('POST', "/v1/admin/v10/prize/$zid/approve");
+[$c, $cl] = req('POST', "/v1/prizes/$zid/claim", 121);
+check($c === 200 && preg_match('/^[A-Z2-9]{10}$/', (string) $cl['code']) === 1, '경품: 선착순 쿠폰 코드');
+check(req('POST', "/v1/prizes/$zid/claim", 122)[1]['code'] === 'SOLD_OUT', '경품: 수량 다 나감');
+check(count(req('GET', '/v1/me/prizes', 121)[1]['prizes'] ?? []) === 1, '경품: 내 쿠폰 목록');
+check($own('POST', '/v1/owner/prizes/redeem', ['code' => $cl['code']])[0] === 200, '경품: 매장에서 사용 처리');
+check($own('POST', '/v1/owner/prizes/redeem', ['code' => $cl['code']])[1]['code'] === 'USED', '경품: 두 번 사용 안 됨');
+// 무료 응모 추첨
+$own('POST', '/v1/owner/prizes', ['title' => '케이크 응모', 'valueWon' => 20000, 'qty' => 1, 'mode' => 'RAFFLE', 'validUntil' => gmdate('Y-m-d', time() + 7 * 86400)]);
+$rid = (int) $sql('SELECT id FROM kg_store_prizes WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn();
+$adm('POST', "/v1/admin/v10/prize/$rid/approve");
+foreach ([123, 124, 125] as $n) req('POST', "/v1/prizes/$rid/claim", $n);
+[$c, $dr] = $adm('POST', "/v1/admin/v10/prize/$rid/draw");
+check($c === 200 && (int) $sql('SELECT COUNT(*) FROM kg_prize_claims WHERE prize_id = ? AND won = 1 AND code IS NOT NULL', [$rid])->fetchColumn() === 1, '경품: 무료 응모 추첨 1명');
+// 후기 (매장에서 경품을 쓴 사람만, 칭찬 키워드) · 신고 3건이면 가림
+check(req('POST', "/v1/reviews/$sid", 126, ['keywords' => ['친절해요']])[1]['code'] === 'NO_REVIEW', '후기: 경품 안 쓴 사람은 못 씀');
+check(req('POST', "/v1/reviews/$sid", 121, ['keywords' => ['아무말']])[1]['code'] === 'BAD_KEYWORDS', '후기: 정해진 키워드만');
+check(req('POST', "/v1/reviews/$sid", 121, ['keywords' => ['친절해요'], 'body' => '맛있어요 010-9999-8888'])[0] === 200, '후기: 경품 쓴 손님 작성');
+check(req('POST', "/v1/reviews/$sid", 121, ['keywords' => ['친절해요']])[0] === 409, '후기: 매장당 1번');
+$rv = req('GET', "/v1/stores/$sid/extras", 132)[1];
+check(($rv['reviews']['list'][0]['body'] ?? '') !== '' && !str_contains($rv['reviews']['list'][0]['body'], '9999-8888') && $rv['notParty'] !== '', '매장: 후기(번호 가림)·거래 당사자 아님 안내');
+check(($rv['seller']['bizNo'] ?? '') === '123-45-67890' && !isset($rv['jobs']) && !isset($rv['deals']), '매장: 사업자 정보 표시, 구인·흥정 없음');
+$rvid = (int) $rv['reviews']['list'][0]['id'];
+check(req('POST', '/v1/reports', 127, ['kind' => 'post', 'ref' => $rvid, 'reason' => 'spam'])[1]['code'] === 'BAD_REPORT', '신고: 후기만');
+foreach ([126, 127, 128] as $n) req('POST', '/v1/reports', $n, ['kind' => 'review', 'ref' => $rvid, 'reason' => 'abuse']);
+check(req('GET', "/v1/stores/$sid/extras", 132)[1]['reviews']['list'] === [], '신고 3건이면 후기 가림');
+check($adm('POST', "/v1/admin/v10/review/$rvid/restore")[0] === 200 && count(req('GET', "/v1/stores/$sid/extras", 132)[1]['reviews']['list']) === 1, '관리자: 다시 보이기');
+// 타임세일
+$tsStart = gmdate('Y-m-d\TH:i', time() + 9 * 3600);
+[$c] = $own('POST', '/v1/owner/timesales', ['title' => '점심 소금빵', 'normalPrice' => 3500, 'salePrice' => 2500, 'startsAt' => $tsStart, 'endsAt' => gmdate('Y-m-d\TH:i', time() + 9 * 3600 + 7200)]);
+check($c === 200, '타임세일: 신청');
+$tid = (int) $sql('SELECT id FROM kg_timesales WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn();
+$adm('POST', "/v1/admin/v10/timesale/$tid/approve");
+$sql('UPDATE kg_timesales SET starts_at = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 MINUTE) WHERE id = ?', [$tid]);
+check(count(req('GET', '/v1/timesales', 132)[1]['sales'] ?? []) >= 1, '타임세일: 홈 배너 목록');
+// 찜
+check(req('POST', '/v1/favorites', 132, ['kind' => 'deal', 'ref' => '1'])[1]['code'] === 'BAD_FAV', '찜: 매장만');
+check(req('POST', '/v1/favorites', 132, ['kind' => 'store', 'ref' => $sid])[0] === 200 && count(req('GET', '/v1/favorites', 132)[1]['stores'] ?? []) === 1, '찜: 매장');
+// 빠진 기능: 경로 없음
+foreach (['/v1/deals', '/v1/membership', '/v1/community'] as $x) check(req('GET', $x, 132)[0] === 404, "법적 확인 필요 기능 없음: $x");
+check($own('POST', '/v1/owner/jobs', ['title' => 'x'])[0] === 404 && $own('POST', '/v1/owner/deals', ['title' => 'x'])[0] === 404, '사장님: 구인·흥정 경로 없음');
+// 시즌·레벨·운영사
+check($adm('POST', '/v1/admin/season', ['title' => '연말 행사', 'from' => gmdate('Y-m-d', time() - 86400), 'to' => gmdate('Y-m-d', time() + 86400), 'href' => 'https://evil'])[1]['code'] === 'BAD_HREF', '시즌: 외부 링크 거절');
+$adm('POST', '/v1/admin/season', ['title' => '연말 행사', 'from' => gmdate('Y-m-d', time() - 86400), 'to' => gmdate('Y-m-d', time() + 86400), 'href' => '#/favorites']);
+check((req('GET', '/v1/season', 133)[1]['season']['title'] ?? '') === '연말 행사', '시즌 배너');
+check(isset(req('GET', '/v1/level', 133)[1]['level']), '레벨');
+[$c, $co] = req('GET', '/v1/company', 0);
+check($c === 200 && ($co['appName'] ?? '') === '까까바 흥정 게임쇼핑', '운영사 정보 공개');
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

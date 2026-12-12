@@ -68,13 +68,26 @@ $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버�
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
 $app->adPoints->bank = (string) $conf('KG_AD_BANK', '');       // 광고 포인트 입금 계좌 안내 (예: '○○은행 123-456 패스파인더랩스'), 비우면 "준비 중"
 $app->adPoints->contact = (string) $conf('KG_AD_CONTACT', '');   // 광고 문의 연락처
+// 전국 공연·행사: KOPIS·TourAPI 키(선택, 비우면 예시 데이터), 캐시 폴더(쓰기 가능, 비우면 시스템 임시 폴더)
+$app->events->kopisKey = trim((string) $conf('KG_KOPIS_KEY', ''));
+$app->events->tourKey = trim((string) $conf('KG_TOUR_KEY', ''));
+$app->events->cacheDir = (string) $conf('KG_CACHE_DIR', '');
 $app->admin->user = (string) $conf('KG_ADMIN_USER', '');
 $app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
 $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
+$app->raffle->secret = (string) $conf('KG_SECRET', '');
+$app->extras->secret = (string) $conf('KG_SECRET', '');
+$app->owner->secret = (string) $conf('KG_SECRET', '');
+// 운영사 정보 (앱 아래·매장 화면에 표시, 비우면 안 보임). 입금 계좌는 광고와 같은 KG_AD_BANK
+$app->market->company = ['name' => (string) $conf('KG_COMPANY_NAME', '패스파인더랩스'), 'ceo' => (string) $conf('KG_COMPANY_CEO', ''), 'address' => (string) $conf('KG_COMPANY_ADDRESS', ''),
+    'phone' => (string) $conf('KG_COMPANY_PHONE', ''), 'email' => (string) $conf('KG_COMPANY_EMAIL', ''), 'bizNo' => (string) $conf('KG_COMPANY_BIZNO', ''),
+    'mailOrderNo' => (string) $conf('KG_COMPANY_MAILORDER', ''), 'terms' => (string) $conf('KG_TERMS_URL', ''), 'privacy' => (string) $conf('KG_PRIVACY_URL', ''), 'bank' => (string) $conf('KG_AD_BANK', '')];
+if ((string) $conf('KG_LOTTO_URL', '') !== '') $app->lotto->url = (string) $conf('KG_LOTTO_URL', ''); // 동행복권 공개 조회 주소가 바뀌면
 $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
 $app->admin->secureCookie = $env !== 'dev';
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)
+$app->auctionMeta->uploadDir = $app->stores->uploadDir;
 } catch (Throwable $e) {
     error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());
     $boot('BOOT_FAILED');

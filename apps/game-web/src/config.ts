@@ -5,7 +5,7 @@
 export const DEV_POLICY = {
   version: 'dev-2026-12-11',
   /** 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 남고 상한만 매일 새로 시작 */
-  daily: { total: 10_000, caps: { attendance: 300, timer: 1000, video: 4000, mini: 2400, quiz: 1500, auction: 2000, gift: 1000, roulette: 2000, fortune: 100, jackpot: 1000, etc: 500 } as Record<string, number> },
+  daily: { total: 10_000, caps: { attendance: 300, timer: 1000, video: 4000, mini: 2400, quiz: 1500, auction: 2000, gift: 1000, roulette: 2000, fortune: 100, jackpot: 1000, farm: 3000, mission: 300, invite: 1500, stamp: 1000, health: 100, etc: 500 } as Record<string, number> },
   attendanceRewards: [300, 300, 300, 300, 300, 300, 300],
   attendanceWeekBonus: 10_000,
   timer: { intervalSec: 1200, reward: 100, dailyLimit: 10 },

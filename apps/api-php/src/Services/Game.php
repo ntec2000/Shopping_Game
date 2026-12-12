@@ -30,7 +30,6 @@ final class Game
         $this->rate ??= Engine::cryptoRate(...);
     }
 
-    public string $auctionMetaPath = '';
 
     /** 오늘(KST) 진열할 경매: 날짜별로 섞은 6개, 고가(100만원 이상) 1개 이상 포함. 참여자 수는 실제 라운드를 연 사람 수. */
     public function auctions(): array
@@ -63,25 +62,16 @@ final class Game
             foreach ($this->db->all("SELECT auction_id, COUNT(DISTINCT user_id) AS n, COUNT(DISTINCT CASE WHEN created_at >= ? THEN user_id END) AS t FROM kg_rounds WHERE auction_id IN ($in) GROUP BY auction_id",
                 array_merge([$since], $ids)) as $c) $counts[$c['auction_id']] = $c;
         }
-        $meta = $this->auctionMeta();
         return array_map(fn ($r) => [
             'id' => $r['id'], 'name' => $r['name'], 'category' => $r['category'], 'startPrice' => (string) $r['start_price'],
             'purchaseRatePermille' => (int) $r['purchase_rate_permille'], 'thumb' => $r['category'], 'hue' => crc32($r['id']) % 360,
-            'emoji' => $meta[$r['id']]['emoji'] ?? null, 'detail' => $meta[$r['id']]['detail'] ?? null,
+        ] + ($this->meta?->view($r['id']) ?? []) + [
             'participants' => (int) ($counts[$r['id']]['n'] ?? 0), 'todayParticipants' => (int) ($counts[$r['id']]['t'] ?? 0),
         ], $rows);
     }
 
-    private function auctionMeta(): array
-    {
-        static $cache = null;
-        if ($cache === null) {
-            $j = $this->auctionMetaPath !== '' ? json_decode((string) @file_get_contents($this->auctionMetaPath), true) : null;
-            $cache = [];
-            foreach ((array) ($j['items'] ?? []) as $i) $cache[$i['id']] = $i;
-        }
-        return $cache;
-    }
+    /** 상품 상세 (파일 + 관리자 입력). App이 넣어 준다 */
+    public ?AuctionMeta $meta = null;
 
     public function config(): array
     {
