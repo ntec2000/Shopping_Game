@@ -78,6 +78,11 @@ $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
 $app->raffle->secret = (string) $conf('KG_SECRET', '');
 $app->extras->secret = (string) $conf('KG_SECRET', '');
+$app->owner->secret = (string) $conf('KG_SECRET', '');
+// 운영사 정보 (앱 아래·매장 화면에 표시, 비우면 안 보임). 입금 계좌는 광고와 같은 KG_AD_BANK
+$app->market->company = ['name' => (string) $conf('KG_COMPANY_NAME', '패스파인더랩스'), 'ceo' => (string) $conf('KG_COMPANY_CEO', ''), 'address' => (string) $conf('KG_COMPANY_ADDRESS', ''),
+    'phone' => (string) $conf('KG_COMPANY_PHONE', ''), 'email' => (string) $conf('KG_COMPANY_EMAIL', ''), 'bizNo' => (string) $conf('KG_COMPANY_BIZNO', ''),
+    'mailOrderNo' => (string) $conf('KG_COMPANY_MAILORDER', ''), 'terms' => (string) $conf('KG_TERMS_URL', ''), 'privacy' => (string) $conf('KG_PRIVACY_URL', ''), 'bank' => (string) $conf('KG_AD_BANK', '')];
 if ((string) $conf('KG_LOTTO_URL', '') !== '') $app->lotto->url = (string) $conf('KG_LOTTO_URL', ''); // 동행복권 공개 조회 주소가 바뀌면
 $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
 $app->admin->secureCookie = $env !== 'dev';

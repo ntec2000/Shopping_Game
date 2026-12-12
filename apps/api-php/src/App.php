@@ -18,6 +18,10 @@ use Kkb\Services\AuctionMeta;
 use Kkb\Services\Raffle;
 use Kkb\Services\Extras;
 use Kkb\Services\LottoDraws;
+use Kkb\Services\Market;
+use Kkb\Services\Owner;
+use Kkb\Services\Community;
+use Kkb\Services\AdminV10;
 use Kkb\Services\Link;
 use Kkb\Services\Live;
 use Kkb\Services\MiniGames;
@@ -53,6 +57,9 @@ final class App
     public Raffle $raffle;
     public Extras $extras;
     public LottoDraws $lotto;
+    public Market $market;
+    public Owner $owner;
+    public Community $community;
     public Events $events;
 
     public function __construct(
@@ -93,6 +100,11 @@ final class App
         $this->extras = new Extras($db, $ledger);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
+        $this->market = new Market($db, $cfg);
+        $this->owner = new Owner($db, $cfg, $this->market);
+        $this->community = new Community($db, $cfg);
+        $this->admin->v10 = new AdminV10($db, $cfg, $this->owner);
+        $this->admin->owner = $this->owner;
         $this->extras->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->admin->auctionMeta = $this->auctionMeta;
         $this->events = new Events($db, $cfg);
@@ -109,6 +121,8 @@ final class App
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
+            if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/company') return [200, $this->market->company(), ['Cache-Control' => 'public, max-age=3600']]; // 공개: 운영사 정보
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list()]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
@@ -138,13 +152,22 @@ final class App
     private const FEATURE_PATHS = ['/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
-        '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun'];
+        '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
+        '/v1/deals' => 'deals', '/v1/offers' => 'deals', '/v1/membership' => 'membership', '/v1/popup' => 'popupAds', '/v1/prizes' => 'prizes', '/v1/me/prizes' => 'prizes',
+        '/v1/favorites' => 'favorites', '/v1/timesales' => 'timesale', '/v1/season' => 'season', '/v1/level' => 'levels', '/v1/community' => 'community', '/v1/reviews' => 'reviews'];
 
     /** @return array<string,bool> */
     private function features(): array
     {
         $f = $this->cfg->get('features');
         return array_map(fn ($v) => (int) $v === 1, is_array($f) ? $f : []);
+    }
+
+    /** 다른 기능 경로 안에 있는 작은 기능(함께 깎기 등)의 스위치 */
+    private function guardOn(string $name, callable $fn): mixed
+    {
+        if ((int) ($this->cfg->get("features.$name") ?? 0) !== 1) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
+        return $fn();
     }
 
     private function guardFeature(string $path): void
@@ -184,6 +207,34 @@ final class App
             ['POST', '#^/v1/farm/harvest$#', fn ($u) => $this->farm->harvest($u)],
             ['GET', '#^/v1/raffle$#', fn ($u) => $this->raffle->status($u)],
             ['POST', '#^/v1/raffle/claim$#', fn ($u) => $this->raffle->claim($u)],
+            ['GET', '#^/v1/deals$#', fn ($u) => $this->market->deals($u)],
+            ['GET', '#^/v1/deals/(\d{1,12})$#', fn ($u, $k, $a) => $this->market->deal($u, (int) $a)],
+            ['POST', '#^/v1/deals/(\d{1,12})/buy$#', fn ($u, $k, $a) => $this->market->buy($u, (int) $a)],
+            ['POST', '#^/v1/deals/(\d{1,12})/offer$#', fn ($u, $k, $a) => $this->market->offer($u, (int) $a, $body()['price'] ?? null)],
+            ['POST', '#^/v1/deals/(\d{1,12})/deposit$#', fn ($u, $k, $a) => $this->market->depositRequest($u, (int) $a, $body()['depositor'] ?? null)],
+            ['POST', '#^/v1/deals/(\d{1,12})/cut$#', fn ($u, $k, $a) => $this->guardOn('groupCut', fn () => $this->market->cut($u, (int) $a, $body()['code'] ?? null))],
+            ['POST', '#^/v1/deals/(\d{1,12})/pickup$#', fn ($u, $k, $a) => $this->market->pickup($u, (int) $a)],
+            ['POST', '#^/v1/offers/(\d{1,12})/accept$#', fn ($u, $k, $a) => $this->market->acceptCounter($u, (int) $a)],
+            ['GET', '#^/v1/membership$#', fn ($u) => $this->market->membership($u)],
+            ['POST', '#^/v1/membership/join$#', fn ($u) => $this->market->join($u, $body()['depositor'] ?? null)],
+            ['POST', '#^/v1/membership/leave$#', fn ($u) => $this->market->leave($u)],
+            ['GET', '#^/v1/popup$#', fn ($u) => $this->market->popup($u)],
+            ['POST', '#^/v1/popup/(\d{1,12})/(view|click)$#', fn ($u, $k, $a, $b2) => $this->market->popupHit($u, (int) $a, (string) $b2)],
+            ['GET', "#^/v1/stores/$id/extras$#", fn ($u, $k, $a) => $this->market->storeExtras($u, (string) $a)],
+            ['GET', '#^/v1/timesales$#', fn () => $this->market->timesales()],
+            ['POST', '#^/v1/prizes/(\d{1,12})/claim$#', fn ($u, $k, $a) => $this->market->claimPrize($u, (int) $a)],
+            ['GET', '#^/v1/me/prizes$#', fn ($u) => $this->market->myPrizes($u)],
+            ['GET', '#^/v1/favorites$#', fn ($u) => $this->market->favorites($u)],
+            ['POST', '#^/v1/favorites$#', fn ($u) => $this->market->favorite($u, $body()['kind'] ?? null, $body()['ref'] ?? null, ($body()['on'] ?? true) === true)],
+            ['POST', "#^/v1/reviews/$id$#", fn ($u, $k, $a) => $this->market->writeReview($u, (string) $a, $body())],
+            ['POST', '#^/v1/reports$#', fn ($u) => $this->market->report($u, $body()['kind'] ?? null, $body()['ref'] ?? null, $body()['reason'] ?? null)],
+            ['GET', '#^/v1/season$#', fn () => $this->market->season()],
+            ['GET', '#^/v1/level$#', fn ($u) => $this->market->level($u)],
+            ['GET', '#^/v1/community$#', fn ($u) => $this->community->list($u, $req->query)],
+            ['GET', '#^/v1/community/(\d{1,12})$#', fn ($u, $k, $a) => $this->community->post($u, (int) $a)],
+            ['POST', '#^/v1/community$#', fn ($u) => $this->community->write($u, $body())],
+            ['POST', '#^/v1/community/(\d{1,12})/comments$#', fn ($u, $k, $a) => $this->community->comment($u, (int) $a, $body()['body'] ?? null)],
+            ['POST', '#^/v1/community/(post|comment)/(\d{1,12})/delete$#', fn ($u, $k, $a, $b2) => $this->community->delete($u, (string) $a, (int) $b2)],
             ['GET', '#^/v1/lotto/draws$#', fn () => $this->lotto->feed()],
             ['GET', '#^/v1/missions$#', fn ($u) => $this->extras->missions($u)],
             ['POST', '#^/v1/missions/claim$#', fn ($u) => $this->extras->claimMissions($u)],

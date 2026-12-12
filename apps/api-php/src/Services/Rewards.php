@@ -63,7 +63,7 @@ final class Rewards
 
     public function ledgerList(string $userId): array
     {
-        $rows = $this->db->all('SELECT id, amount, reason, balance_after, created_at FROM kg_reward_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 100', [$userId]);
+        $rows = $this->db->all('SELECT id, amount, reason, balance_after, created_at FROM kg_reward_ledger WHERE user_id = ? AND created_at >= UTC_TIMESTAMP() - INTERVAL 90 DAY ORDER BY id DESC LIMIT 500', [$userId]);
         return array_map(fn ($r) => [
             'id' => (string) $r['id'], 'at' => Db::iso(Db::dtToMs($r['created_at'])), 'amount' => (int) $r['amount'],
             'reason' => $r['reason'], 'balanceAfter' => (int) $r['balance_after'],
