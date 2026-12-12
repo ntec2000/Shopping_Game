@@ -1,4 +1,5 @@
 import { jackpotPage } from './pages/jackpot.ts';
+import { lottoPage } from './pages/lotto.ts';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import { renderShell, type Page } from './ui/shell.ts';
@@ -56,6 +57,7 @@ function resolve(hash: string): [string, Page] {
     case '#/me': return [route, mePage()];
     case '#/roulette': return [route, funPage()];
     case '#/jackpot': return [route, jackpotPage()];
+    case '#/lotto': return [route, lottoPage()];
     case '#/fortune': return [route, fortunePage()];
     case '#/ad-info': return [route, adInfoPage()];
     case '#/badges': return [route, badgesPage()];

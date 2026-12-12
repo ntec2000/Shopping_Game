@@ -1277,3 +1277,26 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 .mission-count.is-all { background: var(--mint-wash); color: var(--mint-ink); }
 .hero__title, .hero__sub, .hero__price { text-shadow: 0 2px 12px rgb(0 0 0 / .55); }
 .hero__sub { color: #e4ddff; }
+
+/* 행운 번호 뽑기 (로또 6/45 방식, 재미용) */
+.lrow { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+.lrow .btn { flex: 1; }
+.lcount { min-height: var(--tap); padding: 0 14px; border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); border: 1.5px solid var(--line); font: inherit; }
+.llines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lline { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); }
+.lline__tag { color: var(--ink-3); width: 1em; }
+.lline__balls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lline__res { margin-left: auto; font-weight: 800; color: var(--mint-ink); }
+.lball { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 800; font-size: .9375rem; color: #fff; font-variant-numeric: tabular-nums; box-shadow: inset -3px -4px 0 rgb(0 0 0 / .18); }
+.lball--y { background: #fbc400; color: #2b2000; }
+.lball--b { background: #69c8f2; color: #062433; }
+.lball--r { background: #ff7272; }
+.lball--g { background: #aaa; color: #1a1a1a; }
+.lball--n { background: #b0d840; color: #1c2600; }
+.lball--bonus { outline: 2px dashed var(--mint); outline-offset: 2px; }
+.lplus { color: var(--ink-2); font-weight: 800; }
+.ldraw { margin-top: 12px; padding: 12px; border-radius: 16px; border: 1.5px dashed var(--line); }
+.lgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
+.lcell { min-height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-weight: 700; }
+.lcell[data-mark='fix'] { background: var(--purple); border-color: var(--purple); color: #fff; }
+.lcell[data-mark='ex'] { background: var(--danger-wash); border-color: var(--danger); color: var(--ink-3); text-decoration: line-through; }

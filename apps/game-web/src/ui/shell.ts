@@ -28,7 +28,7 @@ export async function refreshPoints(points?: number) {
 
 const TABS: [string, string, () => SVGElement, RegExp][] = [
   ['#/', '홈', icHome, /^#\/$/],
-  ['#/play', '게임', icGame, /^#\/(play|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot)\b/],
+  ['#/play', '게임', icGame, /^#\/(play|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto)\b/],
   ['#/live', '경매', icGavel, /^#\/(live|game)\b/],
   ['#/videos', '영상', icPlay, /^#\/videos\b/],
   ['#/me', '내 정보', icUser, /^#\/(me|history|exchange)\b/],
