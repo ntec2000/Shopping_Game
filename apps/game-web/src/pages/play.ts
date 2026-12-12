@@ -52,7 +52,6 @@ export function playHubPage(): Page {
             h('a', { class: 'funrow__tile', href: '#/farm' }, h('span', { 'aria-hidden': 'true' }, '🌱'), h('b', {}, '까까 텃밭'), h('small', {}, '키우면 할인권')),
             h('a', { class: 'funrow__tile', href: '#/raffle' }, h('span', { 'aria-hidden': 'true' }, '🎟️'), h('b', {}, '주간 응모'), h('small', {}, '일요일 추첨')),
             h('a', { class: 'funrow__tile', href: '#/interests' }, h('span', { 'aria-hidden': 'true' }, '🎯'), h('b', {}, '내 관심사'), h('small', {}, '맞춤 추천')),
-
             h('a', { class: 'funrow__tile', href: '#/events' }, h('span', { 'aria-hidden': 'true' }, '🎭'), h('b', {}, '공연·행사'), h('small', {}, '전국 이번 주')))),
         h('a', { class: 'tv-banner', href: '#/trivia' }, h('span', { 'aria-hidden': 'true' }, '🧠'),
           h('span', {}, h('b', {}, '상식 퀴즈 49분야 · 7만 문제'), h('small', {}, '역사·여행·수도·국기·신조어… 맞힐 때마다 20P'))),

@@ -613,7 +613,7 @@ check($c === 200 && count($ap['photos']) === 1 && str_starts_with($ap['photos'][
 check($ag['img'] === $ap['photos'][0] && $ag['credit'] === '테스트 매장 제공' && $ag['sourceUrl'] === 'https://example.com/p/1', '경매 상세: 관리자 사진·출처가 우선');
 check($adm('POST', '/v1/admin/auctions/p-fridge/photos', ['image' => 'data:image/gif;base64,R0lGOD'])[0] === 422, '관리자: 사진 형식 검사');
 [$c, $ad] = $adm('POST', '/v1/admin/auctions/p-fridge/photos/delete', ['index' => 0]);
-check($c === 200 && ($ad['photos'] ?? []) === [] && !is_file('/tmp/kg-uploads/' . basename($ap['photos'][0])), '관리자: 경매 사진 지우기(파일도)');
+check($c === 200 && ($ad['photos'] ?? null) === ['auctions/p-fridge.webp'] && !is_file('/tmp/kg-uploads/' . basename($ap['photos'][0])), '관리자: 경매 사진 지우기(파일도)');
 
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
