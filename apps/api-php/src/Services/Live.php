@@ -126,7 +126,7 @@ final class Live
 
         return [
             'id' => $id, 'opensAt' => Db::iso($pre), 'startsAt' => Db::iso($startMs), 'endsAt' => Db::iso($end), 'status' => $status,
-            'item' => array_intersect_key($p['item'], array_flip(['id', 'name', 'category', 'emoji', 'img', 'detail'])),
+            'item' => array_intersect_key($p['item'], array_flip(['id', 'name', 'category', 'emoji', 'img', 'credit', 'detail'])),
             'startPrice' => $p['start'], 'floorPrice' => $p['floor'], 'price' => self::price($p, $step), 'nextPrice' => self::price($p, min($p['steps'], $step + 1)),
             'step' => $step, 'steps' => $p['steps'], 'tickMs' => $tick,
             'real' => $real, 'ai' => $aiShown, 'viewers' => $status === 'soon' ? 0 : self::viewers($id, $real + $aiShown, $k), 'registered' => $mine, 'winner' => $winner,

@@ -68,6 +68,7 @@ final class Game
             'id' => $r['id'], 'name' => $r['name'], 'category' => $r['category'], 'startPrice' => (string) $r['start_price'],
             'purchaseRatePermille' => (int) $r['purchase_rate_permille'], 'thumb' => $r['category'], 'hue' => crc32($r['id']) % 360,
             'emoji' => $meta[$r['id']]['emoji'] ?? null, 'detail' => $meta[$r['id']]['detail'] ?? null,
+            'img' => $meta[$r['id']]['img'] ?? null, 'credit' => $meta[$r['id']]['credit'] ?? null, 'spec' => $meta[$r['id']]['spec'] ?? null,
             'participants' => (int) ($counts[$r['id']]['n'] ?? 0), 'todayParticipants' => (int) ($counts[$r['id']]['t'] ?? 0),
         ], $rows);
     }

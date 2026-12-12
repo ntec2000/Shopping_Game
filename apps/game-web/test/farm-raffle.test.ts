@@ -40,3 +40,11 @@ test('응모: 같은 시드 같은 결과, 한 사람 한 번, 응모권 비례'
   assert.ok(n.seven! / 4000 > 0.82 && n.seven! / 4000 < 0.93, String(n.seven));
   assert.ok(rng('a')() >= 0 && rng('a')() < 1);
 });
+
+import { quizFor, rankByInterest } from '../src/interests/interests.ts';
+test('관심사: 퀴즈 분야 중복 없이, 맞는 홍보 문구를 앞으로', () => {
+  assert.deepEqual(quizFor(['money', 'health']), ['economy', 'discount', 'currency', 'body', 'food', 'sports']);
+  const lines = [{ t: 'a' }, { t: 'b', tags: ['health' as const] }, { t: 'c', tags: ['money' as const] }];
+  assert.deepEqual(rankByInterest(lines, ['money']).map((l) => l.t), ['c', 'a', 'b']);
+  assert.deepEqual(rankByInterest(lines, []).map((l) => l.t), ['a', 'b', 'c']);
+});

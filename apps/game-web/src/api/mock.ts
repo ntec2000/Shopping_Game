@@ -65,6 +65,7 @@ const fresh = (): State => ({
 const AUCTIONS: Auction[] = auctionMeta.items.map((a, i) => ({
   id: a.id, name: a.name, category: a.category, startPrice: String(a.startPrice), purchaseRatePermille: C.game.purchaseRatePermille,
   thumb: a.category, hue: (i * 47 + 262) % 360, emoji: a.emoji, detail: a.detail,
+  img: (a as { img?: string }).img, credit: (a as { credit?: string }).credit, spec: (a as { spec?: Auction['spec'] }).spec,
 }));
 
 const VIDEOS: VideoItem[] = [

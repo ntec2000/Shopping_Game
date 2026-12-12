@@ -70,9 +70,15 @@ export interface Auction {
   hue: number;
   emoji?: string; // 상품 일러스트 (예시 상품: 실제 브랜드·사진 아님)
   detail?: string; // 상품 상세
+  img?: string; // 자유 라이선스 사진 (public/auctions/, 출처는 credit)
+  credit?: string; // 사진 출처 '작가 · 라이선스'
+  spec?: AuctionSpec; // 상세 정보 (예시 값)
   participants?: number; // 지금까지 이 상품에 입찰한 실제 회원 수
   todayParticipants?: number; // 오늘 입찰한 실제 회원 수
 }
+
+/** 리셀·리퍼브 몰의 상세 항목 구성을 참고한 예시 상세 */
+export interface AuctionSpec { condition: string; listPrice: number; checks: string[]; box: string[]; warranty?: string }
 
 export interface RoundEvent { seq: number; ratePermille: number; decrease: string; after: string; at: string; auto: boolean; shielded?: boolean }
 
