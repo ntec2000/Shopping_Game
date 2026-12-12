@@ -380,6 +380,14 @@ export class MockApi implements Api {
     return { ok: true as const, duplicate };
   }
   async features() { return {}; }
+  /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
+  async news() {
+    return { on: true, speed: 'normal' as const, items: [
+      { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '', urgent: true },
+      { title: '7일 연속 출석하면 10,000P 보너스', href: '#/', source: '', urgent: false },
+      { title: '[예시] 관리자 화면에서 공지를 쓰면 여기에 흘러요', href: null, source: '', urgent: false },
+    ] };
+  }
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }

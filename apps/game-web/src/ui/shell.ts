@@ -1,5 +1,6 @@
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
+import { newsBar } from './news.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
@@ -76,7 +77,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const main = h('main', { class: 'main', id: 'main' }, promoBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), admin);
+  const main = h('main', { class: 'main', id: 'main' }, promoBar, newsBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), admin);
   root.replaceChildren(h('div', { class: 'app' }, top, main, tabs));
   watchFeatures(root);
   void refreshPoints();

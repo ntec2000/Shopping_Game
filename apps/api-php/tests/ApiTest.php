@@ -400,6 +400,12 @@ check(req('GET', '/v1/features', 1)[1]['fun'] === true, '기능 목록: 기본 �
 check($adm('POST', '/v1/admin/policy', ['values' => ['features.fun' => 2]])[1]['code'] === 'BAD_POLICY', '기능 끄기: 0/1만');
 check($adm('POST', '/v1/admin/policy', ['values' => ['features.fun' => 0]])[0] === 200 && req('GET', '/v1/features', 1)[1]['fun'] === false
     && req('GET', '/v1/fun', 1)[1]['code'] === 'FEATURE_OFF' && req('GET', '/v1/live', 1)[0] === 200, '기능 끄기: 그 기능만 403');
+check(req('GET', '/v1/news', 0)[1] === ['on' => false, 'items' => []], '뉴스 티커: 기본 꺼짐');
+check($adm('POST', '/v1/admin/news', ['manual' => [['text' => '긴급 점검 안내', 'urgent' => true, 'href' => '#/']]])[0] === 200
+    && $adm('POST', '/v1/admin/policy', ['values' => ['features.news' => 1]])[0] === 200
+    && req('GET', '/v1/news', 0)[1]['items'][0]['title'] === '긴급 점검 안내', '뉴스 티커: 관리자 공지 → 공개 목록');
+check($adm('POST', '/v1/admin/news', ['manual' => [['text' => 'x', 'href' => 'javascript:alert(1)']]])[1]['code'] === 'BAD_NEWS', '뉴스 티커: 링크 검사');
+$pdo->exec("DELETE FROM kg_app_config WHERE config_key = 'news'");
 $pdo->exec("DELETE FROM kg_app_config WHERE config_key = 'policy'");
 check($adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'href' => 'javascript:alert(1)', 'active' => true])[1]['code'] === 'BAD_AD', '광고 링크 검사');
 [$c, $ad] = $adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'body' => '내용', 'href' => '#/live', 'active' => true]);

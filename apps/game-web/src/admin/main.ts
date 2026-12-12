@@ -88,7 +88,7 @@ function showLogin(msg = '') {
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
-  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['live', '실시간 경매', live], ['quiz', '퀴즈 문제', quiz]]],
+  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['live', '실시간 경매', live], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['매장·광고', [['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
@@ -198,7 +198,7 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
-  arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'],
+  arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
 };
 async function features(box: HTMLElement) {
   const r = await req('GET', 'policy');
@@ -216,6 +216,29 @@ async function features(box: HTMLElement) {
     list.append(h('label', { class: 'ad-toggle' }, h('span', {}, h('b', {}, name), h('small', {}, sub)), c));
   }
   box.append(h('p', { class: 'ad-sub' }, '끄면 바로 앱 화면에서 메뉴가 사라지고 그 기능 요청도 막혀요. 이미 쌓인 포인트는 그대로예요.'), list);
+}
+
+// ───────── 한 줄 공지 ─────────
+async function news(box: HTMLElement) {
+  const r = await req('GET', 'news');
+  const speed = h('select', { class: 'ad-input' }, ...[['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']].map(([v, t]) => h('option', { value: v }, t)));
+  speed.value = r.speed ?? 'normal';
+  const rows = Array.from({ length: 5 }, (_, i) => {
+    const m: J = (r.manual as J[])[i] ?? {};
+    return { text: inp({ maxlength: 80, value: m.text ?? '', placeholder: i ? '' : '예: 오늘 21시 서버 점검' }), href: inp({ value: m.href ?? '', placeholder: '#/live 또는 https://' }),
+      urgent: h('input', { type: 'checkbox', checked: Boolean(m.urgent) }), until: inp({ type: 'datetime-local', value: (m.until ?? '').slice(0, 16) }) };
+  });
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+  act(save, async () => {
+    await req('POST', 'news', { speed: speed.value,
+      manual: rows.filter((m) => m.text.value.trim()).map((m) => ({ text: m.text.value, href: m.href.value, urgent: m.urgent.checked, until: m.until.value || undefined })) });
+    toast('저장했어요. 앱에는 1분 안에 반영돼요'); await reload(box, news);
+  });
+  box.append(
+    h('p', { class: 'ad-sub' }, '켜고 끄기는 "기능 켜기·끄기 > 한 줄 공지"에서 해요 (기본 꺼짐). 긴급 표시한 공지가 맨 앞에 빨간 "속보"로 나와요.'),
+    h('div', { class: 'ad-grid' }, field('흐르는 속도', speed)),
+    ...rows.map((m) => h('div', { class: 'ad-grid' }, field('문구', m.text), field('링크', m.href), field('끝나는 때(한국 시간)', m.until), h('label', { class: 'ad-check' }, m.urgent, ' 긴급'))),
+    h('div', { class: 'ad-actions' }, save));
 }
 
 // ───────── 매장·상품 ─────────

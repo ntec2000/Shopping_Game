@@ -1360,3 +1360,6 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 .int-habits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .int-habit { width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid rgb(127 127 127 / .2); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .int-habit.is-on { opacity: .65; text-decoration: line-through; }
+/* 한 줄 공지 (모양은 src/news/ticker.ts 그림자 DOM 안, 여기선 자리와 색만) */
+.newsbar { margin: 6px 12px 0; --kg-news-bg: var(--surface); --kg-news-line: var(--line); --kg-news-tag-bg: var(--surface-2); --kg-news-tag-fg: var(--mint-ink); --kg-news-sub: var(--ink-3); --kg-news-urgent: var(--danger); }
+@media (min-width: 1024px) { .newsbar { margin: 6px 0 0; } }
