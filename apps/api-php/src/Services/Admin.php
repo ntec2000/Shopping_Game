@@ -37,7 +37,7 @@ final class Admin
         'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1]];
+    public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1]];
     private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
@@ -100,6 +100,9 @@ final class Admin
             $m === 'POST' && $p === '/v1/admin/adpoints/spend' => $this->logged('adpoints.spend', $this->ap()->spend($b())),
             $m === 'GET' && $p === '/v1/admin/news' => $this->nw()->settings(),
             $m === 'POST' && $p === '/v1/admin/news' => $this->logged('news', $this->nw()->save($b())),
+            $m === 'GET' && $p === '/v1/admin/events' => $this->ev()->adminView(),
+            $m === 'POST' && $p === '/v1/admin/events' => $this->logged('events', $this->ev()->save($b())),
+            $m === 'POST' && $p === '/v1/admin/events/refresh' => $this->logged('events.refresh', $this->ev()->refresh()),
             $m === 'GET' && $p === '/v1/admin/audit' => ['rows' => $this->db->all('SELECT id, at, ip_hash, action, ok, detail FROM kg_admin_audit ORDER BY id DESC LIMIT 200')],
             default => throw ApiError::notFound('없는 경로예요'),
         };
@@ -110,6 +113,8 @@ final class Admin
     public ?News $news = null;
     public ?AuctionMeta $auctionMeta = null;
     private function am(): AuctionMeta { return $this->auctionMeta ?? throw ApiError::notFound('경매 상세가 없어요'); }
+    public ?Events $events = null;
+    private function ev(): Events { return $this->events ?? throw ApiError::notFound('공연·행사 기능이 없어요'); }
     private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }

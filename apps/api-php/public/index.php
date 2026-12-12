@@ -68,6 +68,10 @@ $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버�
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
 $app->adPoints->bank = (string) $conf('KG_AD_BANK', '');       // 광고 포인트 입금 계좌 안내 (예: '○○은행 123-456 패스파인더랩스'), 비우면 "준비 중"
 $app->adPoints->contact = (string) $conf('KG_AD_CONTACT', '');   // 광고 문의 연락처
+// 전국 공연·행사: KOPIS·TourAPI 키(선택, 비우면 예시 데이터), 캐시 폴더(쓰기 가능, 비우면 시스템 임시 폴더)
+$app->events->kopisKey = trim((string) $conf('KG_KOPIS_KEY', ''));
+$app->events->tourKey = trim((string) $conf('KG_TOUR_KEY', ''));
+$app->events->cacheDir = (string) $conf('KG_CACHE_DIR', '');
 $app->admin->user = (string) $conf('KG_ADMIN_USER', '');
 $app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
 $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');

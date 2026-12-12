@@ -163,6 +163,8 @@ export interface Api {
   features(): Promise<Partial<Record<Feature, boolean>>>;
   /** 한 줄 공지 (관리자가 쓴 긴급 공지·소식, 꺼져 있으면 on:false) */
   news(): Promise<import('../news/ticker.ts').NewsFeed>;
+  /** 전국 공연·행사 (서버 캐시, 꺼져 있으면 on:false) */
+  events(q?: import('../events/events.ts').EventsQuery): Promise<import('../events/events.ts').EventsFeed>;
   adPointsInfo(): Promise<AdPointsInfo>;
   live(): Promise<LiveOverview>;
   fun(): Promise<FunStatus>;
@@ -234,5 +236,5 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
 
-export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news';
+export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events';
 export type { NewsFeed, NewsItem } from '../news/ticker.ts';

@@ -88,7 +88,7 @@ function showLogin(msg = '') {
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
-  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
+  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['매장·광고', [['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
@@ -199,6 +199,7 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
   arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
+  events: ['전국 공연·행사', 'KOPIS·관광공사 공공데이터 (기본 꺼짐)'],
 };
 async function features(box: HTMLElement) {
   const r = await req('GET', 'policy');
@@ -239,6 +240,28 @@ async function news(box: HTMLElement) {
     h('div', { class: 'ad-grid' }, field('흐르는 속도', speed)),
     ...rows.map((m) => h('div', { class: 'ad-grid' }, field('문구', m.text), field('링크', m.href), field('끝나는 때(한국 시간)', m.until), h('label', { class: 'ad-check' }, m.urgent, ' 긴급'))),
     h('div', { class: 'ad-actions' }, save));
+}
+
+// ───────── 전국 공연·행사 ─────────
+async function events(box: HTMLElement) {
+  const r = await req('GET', 'events');
+  const kopis = h('input', { type: 'checkbox', checked: Boolean(r.kopis) }), tour = h('input', { type: 'checkbox', checked: Boolean(r.tour) });
+  const ttl = h('select', { class: 'ad-input' }, ...[[30, '30분'], [60, '1시간'], [180, '3시간'], [360, '6시간'], [1440, '하루']].map(([v, t]) => h('option', { value: v }, t)));
+  ttl.value = String(r.ttlMin ?? 60);
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+  act(save, async () => { await req('POST', 'events', { kopis: kopis.checked, tour: tour.checked, ttlMin: Number(ttl.value) }); toast('저장했어요'); await reload(box, events); });
+  const refresh = h('button', { class: 'ad-btn', type: 'button' }, '지금 새로고침');
+  act(refresh, async () => { const x = await req('POST', 'events/refresh'); toast(x.sample ? '키가 없어 예시 데이터예요' : `${x.count}개 가져왔어요${x.errors.length ? ` (실패: ${x.errors.join(', ')})` : ''}`); await reload(box, events); });
+  const key = (on: boolean) => (on ? '키 있음' : '키 없음 → 예시 데이터');
+  const st = r.status as J | null;
+  box.append(
+    h('p', { class: 'ad-sub' }, '켜고 끄기는 "기능 켜기·끄기 > 전국 공연·행사"에서 해요 (기본 꺼짐). API 키는 서버의 /kg-api/config.php 에만 넣어요 (KG_KOPIS_KEY, KG_TOUR_KEY).'),
+    h('div', { class: 'ad-grid' },
+      h('label', { class: 'ad-check' }, kopis, ` 공연 (KOPIS) · ${key(r.keys?.kopis)}`),
+      h('label', { class: 'ad-check' }, tour, ` 축제·행사 (관광공사) · ${key(r.keys?.tour)}`),
+      field('새로 가져오는 주기', ttl, '앱 요청 때 주기가 지났으면 서버가 한 번만 새로 가져와요')),
+    h('p', { class: 'ad-sub' }, st ? `마지막 갱신: ${new Date(st.updatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })} · ${st.count}개${st.errors?.length ? ` · 실패: ${st.errors.join(', ')} (옛 데이터 유지)` : ''}` : '아직 가져온 적 없어요'),
+    h('div', { class: 'ad-actions' }, refresh, save));
 }
 
 // ───────── 매장·상품 ─────────

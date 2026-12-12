@@ -3,6 +3,7 @@ import { lottoPage } from './pages/lotto.ts';
 import { farmPage } from './pages/farm.ts';
 import { rafflePage } from './pages/raffle.ts';
 import { interestsPage } from './pages/interests.ts';
+import { eventsPage } from './pages/events.ts';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import { renderShell, type Page } from './ui/shell.ts';
@@ -64,6 +65,7 @@ function resolve(hash: string): [string, Page] {
     case '#/farm': return [route, farmPage()];
     case '#/raffle': return [route, rafflePage()];
     case '#/interests': return [route, interestsPage()];
+    case '#/events': return [route, eventsPage()];
     case '#/fortune': return [route, fortunePage()];
     case '#/ad-info': return [route, adInfoPage()];
     case '#/badges': return [route, badgesPage()];

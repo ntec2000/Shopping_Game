@@ -34,3 +34,4 @@ php tests/EngineTest.php
 php tests/ApiTest.php
 php tests/AuthTest.php
 php tests/NewsTest.php
+php tests/EventsTest.php
