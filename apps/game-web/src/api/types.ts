@@ -1,5 +1,5 @@
 /**
- * 까까바 리워드·게임 API 계약 (docs/openapi.yaml과 같은 형태).
+ * 까까바 흥정 게임쇼핑·게임 API 계약 (docs/openapi.yaml과 같은 형태).
  * 금액(원)은 bigint 정밀도를 지키려고 JSON에서 문자열로 주고받는다. 포인트는 안전 정수 범위의 number.
  */
 export type RoundStatus = 'ACTIVE' | 'WON' | 'BUSTED';
@@ -147,6 +147,8 @@ export interface ShootResult { hits: number; submitted: number; totalWon: number
 
 export interface Api {
   readonly mode: 'mock' | 'http';
+  /** v10 기능(팝업 광고·경품·찜·후기·타임세일 등) 공용 호출. 경로는 /v1/ 로 시작 */
+  raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T>;
   summary(): Promise<RewardSummary>;
   ledger(): Promise<LedgerEntry[]>;
   claimAttendance(): Promise<RewardSummary>;
@@ -245,7 +247,7 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
 
-export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox';
+export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map';
 export type { NewsFeed, NewsItem } from '../news/ticker.ts';
 
 /** v9 작은 기능 (서버 Extras.php 와 같은 모양) */

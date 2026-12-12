@@ -1,3 +1,5 @@
+import { myPrizesSheet } from './market.ts';
+import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
 import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
@@ -58,7 +60,7 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
   copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v.code); toast('초대 코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
   const share = h('button', { type: 'button', class: 'btn' }, '공유하기');
   share.hidden = !('share' in navigator);
-  share.addEventListener('click', () => { void navigator.share?.({ text: `까까바 리워드에서 같이 할인권 모아요! 초대 코드: ${v.code}` }).catch(() => {}); });
+  share.addEventListener('click', () => { void navigator.share?.({ text: `까까바 흥정 게임쇼핑에서 같이 할인권 모아요! 초대 코드: ${v.code}` }).catch(() => {}); });
   const input = h('input', { class: 'input', inputmode: 'text', maxlength: '8', autocomplete: 'off', placeholder: '친구 코드 8자리', 'aria-label': '친구 초대 코드' }) as HTMLInputElement;
   const go = claimBtn(v.redeemed ? '이미 코드를 넣었어요' : '코드 넣고 받기', v.redeemed, async () => {
     const r = await api.inviteRedeem(input.value); play('coin'); toast(`초대 보상 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
@@ -108,6 +110,7 @@ export const walletPage = () => page('쿠폰 지갑', async (el) => {
           h('div', { class: 'wl-side' }, h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'), b));
       })) : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요.'),
       h('a', { class: 'btn btn--block', href: '#/exchange' }, '포인트로 할인권 바꾸기')),
+    myPrizesSheet(),
     h('p', { class: 'notice' }, '"연결 대기" 할인권은 까까바 앱과 연결하면 앱으로 보내져요. 현금으로 바꿀 수 없어요.'));
 });
 
@@ -126,6 +129,7 @@ export const inboxPage = () => page('알림함', async (el) => {
   if (st && !st.stampedToday) items.push(['⭐', '오늘 단골 스탬프를 찍을 수 있어요', '#/stamps']);
   if (featureOn('health') && (!hd || doneCount(hd, hs.goals) < 3)) items.push(['💧', '건강 체크 3개를 하면 보상을 받아요', '#/health']);
   if (featureOn('live')) items.push(['⏰', '실시간 경매는 15분마다 열려요', '#/live']);
+  if (featureOn('favorites')) for (const a of (await api.raw<Favorites>('GET', '/v1/favorites').catch(() => null))?.alerts.slice(0, 5) ?? []) items.push(['🔔', a.text, `#/store/${encodeURIComponent(a.ref)}`]);
   el.replaceChildren(
     sheet('ib-h', '오늘 할 일', h('span', { class: 'muted num' }, `${items.length}개`),
       h('ul', { class: 'ib-list' }, ...items.map(([i, t, href]) => h('li', {}, h('a', { href }, h('span', { 'aria-hidden': 'true' }, i), h('span', {}, t), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›')))))),

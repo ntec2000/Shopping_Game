@@ -1,0 +1,100 @@
+/** 사장님 화면 (#/owner): 관리자가 준 매장 코드로 들어와 팝업 광고·경품·타임세일을 신청하고 후기에 답글 */
+import { api } from '../api/index.ts';
+import { fmtWon, h, set, toast, withBusy } from '../ui/dom.ts';
+import type { Page } from '../ui/shell.ts';
+import { loading, retryView } from './common.ts';
+import { POPUP_PRICE } from '../market/rules.ts';
+
+const KEY = 'kkb-owner'; // 탭을 닫으면 지워지는 sessionStorage (공용 기기 대비)
+const getCode = () => { try { return sessionStorage.getItem(KEY) ?? ''; } catch { return ''; } };
+const setCode = (c: string) => { try { if (c) sessionStorage.setItem(KEY, c); else sessionStorage.removeItem(KEY); } catch { /* 무시 */ } };
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const base = new URL(import.meta.env.VITE_API_BASE ?? '/api', location.href).toString().replace(/\/$/, '');
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Kg-Store': getCode() };
+  if (method === 'POST') { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = crypto.randomUUID(); }
+  const res = await fetch(`${base}${path}`, { method, headers, body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined, credentials: 'omit', cache: 'no-store' });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(j.message ?? '요청을 처리하지 못했어요'), { status: res.status });
+  return j as T;
+}
+const fail = (e: unknown) => toast(e instanceof Error ? e.message : '연결이 불안정해요', 'err');
+
+interface Dash {
+  store: { id: string; name: string; bizNo: string | null }; adBalance: number; popupPrice: number;
+  popups: { id: number; week_start: string; title: string; status: string; views: number; clicks: number }[];
+  prizes: { id: number; title: string; qty: number; mode: string; status: string; valid_until: string; claims: number }[];
+  timesales: { id: number; title: string; sale_price: number; status: string }[];
+  reviews: { list: { id: number; name: string; keywords: string[]; body: string | null; reply: string | null }[] };
+}
+const ST: Record<string, string> = { PENDING_PAY: '입금 대기', PENDING_REVIEW: '검토 중', SCHEDULED: '예약됨', REJECTED: '반려', CANCELLED: '취소', PENDING: '검토 중', OPEN: '진행 중', DRAWN: '추첨 끝', CLOSED: '끝', SOLD: '판매됨', ENDED: '마감', HIDDEN: '가려짐', ACCEPTED: '수락', DECLINED: '거절', COUNTERED: '역제안', EXPIRED: '시간 지남' };
+const tag = (s: string) => h('span', { class: 'tag' }, ST[s] ?? s);
+const field = (label: string, attrs: Record<string, string>) => { const i = h('input', { class: 'inp', ...attrs, 'aria-label': label, placeholder: attrs.placeholder ?? label }); return i; };
+const nextMonday = () => { const d = new Date(Date.now() + 9 * 3_600_000); d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7)); return d.toISOString().slice(0, 10); };
+const nowLocal = (h = 0) => new Date(Date.now() + (9 + h) * 3_600_000 + 10 * 60_000).toISOString().slice(0, 16);
+
+function form(title: string, note: string, inputs: HTMLElement[], submit: string, fn: () => Promise<void>) {
+  const b = h('button', { type: 'button', class: 'btn btn--block' }, submit);
+  b.addEventListener('click', () => void withBusy(b, async () => { try { await fn(); } catch (e) { fail(e); } }));
+  return h('details', { class: 'own-form' }, h('summary', {}, title), h('p', { class: 'muted small' }, note), ...inputs, b);
+}
+
+export function ownerPage(): Page {
+  const el = h('div', {});
+  const pg: Page = { el, title: '사장님' };
+  const login = () => {
+    const code = field('매장 코드', { placeholder: '예: s21:ABCD2345EF', autocomplete: 'off', spellcheck: 'false' });
+    const b = h('button', { type: 'button', class: 'btn btn--block btn--lg' }, '들어가기');
+    b.addEventListener('click', () => { setCode(code.value.trim()); void load(); });
+    set(el, h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '사장님 화면')),
+      h('p', {}, '관리자에게 받은 매장 코드를 넣어 주세요. 이 창을 닫으면 코드는 지워져요.'), code, b),
+      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '여기서 할 수 있는 일')),
+        h('ul', { class: 'how' }, h('li', {}, `팝업 광고: 1주 ${fmtWon(POPUP_PRICE)}, 계좌이체 후 관리자 확인`), h('li', {}, '경품: 무료 시식권 등을 선착순·무료 응모로'),
+          h('li', {}, '타임세일·후기 답글'))));
+  };
+  async function load() {
+    if (api.mode === 'mock') { set(el, h('p', { class: 'notice' }, '미리보기에서는 사장님 화면을 쓸 수 없어요. 서버에 올린 뒤 매장 코드로 들어와 주세요.')); login(); return; }
+    if (!/^[\w-]{1,16}:[A-Z2-9]{10}$/.test(getCode())) { login(); return; }
+    set(el, loading(4));
+    let d: Dash;
+    try { d = await call<Dash>('GET', '/v1/owner'); } catch (e) { if ((e as { status?: number }).status === 401) { setCode(''); toast('매장 코드가 맞지 않아요', 'err'); login(); } else set(el, retryView(load)); return; }
+    const done = (msg: string) => { toast(msg); void load(); };
+    const pop = [field('시작 주(월요일)', { type: 'date', value: nextMonday() }), field('광고 문구 (40자)', { maxlength: '40' }), field('설명 (80자, 선택)', { maxlength: '80' }), field('입금자 이름', { maxlength: '20' })];
+    const prize = [field('경품 이름 (예: 아메리카노 무료 시식권)', { maxlength: '40' }), field('경품 가격(원, 3만원까지)', { type: 'number', inputmode: 'numeric' }), field('수량 (100개까지)', { type: 'number', inputmode: 'numeric' }),
+      field('유효기간', { type: 'date' }), field('사용 조건 (선택)', { maxlength: '120' })];
+    const mode = h('select', { class: 'inp', 'aria-label': '받는 방식' }, h('option', { value: 'FIRST_COME' }, '선착순'), h('option', { value: 'RAFFLE' }, '무료 응모 (관리자 추첨)'));
+    const sale = [field('타임세일 이름', { maxlength: '40' }), field('정상가(원)', { type: 'number' }), field('할인가(원)', { type: 'number' }), field('시작', { type: 'datetime-local', value: nowLocal() }), field('끝 (6시간 안)', { type: 'datetime-local', value: nowLocal(2) })];
+    const redeem = field('손님 쿠폰 코드 10자리', { maxlength: '12', autocomplete: 'off' });
+    const v = (i: HTMLElement) => (i as HTMLInputElement).value;
+    const n = (i: HTMLElement) => Number(v(i));
+    const replyRow = (r: Dash['reviews']['list'][number]) => {
+      if (r.reply) return h('li', {}, h('b', {}, r.name), ' ', r.keywords.join(' · '), h('p', { class: 'rv-reply' }, '답글: ', r.reply));
+      const t = field('답글 (100자)', { maxlength: '100' });
+      const b = h('button', { type: 'button', class: 'btn btn--sm' }, '답글');
+      b.addEventListener('click', () => void withBusy(b, async () => { try { await call('POST', `/v1/owner/reviews/${r.id}/reply`, { text: v(t) }); done('답글을 달았어요'); } catch (e) { fail(e); } }));
+      return h('li', {}, h('b', {}, r.name), ' ', r.keywords.join(' · '), r.body ? h('p', {}, r.body) : null, t, b);
+    };
+    const logout = h('button', { type: 'button', class: 'btn btn--ghost btn--sm' }, '나가기');
+    logout.addEventListener('click', () => { setCode(''); login(); });
+    set(el,
+      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, d.store.name), logout),
+        h('p', { class: 'num' }, `광고 포인트 ${d.adBalance.toLocaleString('ko-KR')}P`), d.store.bizNo ? null : h('p', { class: 'notice' }, '사업자 정보가 없어요. 관리자에게 사업자등록번호를 알려 주세요 (손님에게 판매자 정보로 보여요).')),
+      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '쿠폰 사용 처리')), redeem,
+        (() => { const b = h('button', { type: 'button', class: 'btn btn--block' }, '사용 완료로 바꾸기'); b.addEventListener('click', () => void withBusy(b, async () => { try { const r = await call<{ title: string }>('POST', '/v1/owner/prizes/redeem', { code: v(redeem) }); done(`「${r.title}」 사용 완료`); } catch (e) { fail(e); } })); return b; })()),
+      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '신청하기')),
+        form(`📢 팝업 광고 (1주 ${fmtWon(d.popupPrice)})`, '월요일부터 1주 노출. 계좌이체 후 관리자가 확인하면 시작돼요. 시작한 뒤에는 취소·환불이 안 돼요.', pop, '광고 신청',
+          async () => { const r = await call<{ note: string }>('POST', '/v1/owner/popups', { weekStart: v(pop[0]!), title: v(pop[1]!), body: v(pop[2]!), depositor: v(pop[3]!) }); done(r.note); }),
+        form('🎁 경품 걸기', '게임 결과와 상관없이 선착순 또는 무료 응모로만 나눠 줘요. 가격 3만원·수량 100개·기간 90일까지.', [...prize, mode], '경품 신청',
+          async () => { await call('POST', '/v1/owner/prizes', { title: v(prize[0]!), valueWon: n(prize[1]!), qty: n(prize[2]!), validUntil: v(prize[3]!), terms: v(prize[4]!), mode: mode.value }); done('신청했어요. 관리자 확인 뒤 열려요'); }),
+        form('⏱ 타임세일', '최대 6시간, 1주에 2번까지.', sale, '타임세일 신청',
+          async () => { await call('POST', '/v1/owner/timesales', { title: v(sale[0]!), normalPrice: n(sale[1]!), salePrice: n(sale[2]!), startsAt: v(sale[3]!), endsAt: v(sale[4]!) }); done('신청했어요'); })),
+      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '신청 현황')),
+        h('h3', {}, '팝업 광고'), h('ul', { class: 'own-list' }, ...d.popups.map((p) => h('li', {}, `${p.week_start} 「${p.title}」 `, tag(p.status), h('small', { class: 'muted num' }, ` 노출 ${p.views} · 눌림 ${p.clicks}`)))),
+        h('h3', {}, '경품'), h('ul', { class: 'own-list' }, ...d.prizes.map((p) => h('li', {}, `「${p.title}」 ${p.mode === 'RAFFLE' ? '응모' : '선착순'} ${p.claims}/${p.qty} `, tag(p.status)))),
+        h('h3', {}, '타임세일'), h('ul', { class: 'own-list' }, ...d.timesales.map((t) => h('li', {}, `「${t.title}」 ${fmtWon(t.sale_price)} `, tag(t.status))))),
+      d.reviews.list.length ? h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '후기')), h('ul', { class: 'own-list' }, ...d.reviews.list.map(replyRow))) : null,
+      h('p', { class: 'notice' }, '까까바 흥정 게임쇼핑은 거래 당사자가 아니에요. 광고·경품·타임세일 내용과 상품·서비스의 책임은 매장에 있어요.'));
+  }
+  void load();
+  return pg;
+}

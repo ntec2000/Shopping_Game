@@ -1,3 +1,4 @@
+import { storeExtras } from '../market/widgets.ts';
 import { storeInfoList } from '../ui/storecard.ts';
 import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } from '../api/index.ts';
 import { fmtWon, h, set } from '../ui/dom.ts';
@@ -150,7 +151,8 @@ export function storePage(id: string): Page {
           storeInfoList(s),
           s.items.some((i) => i.credit) ? h('p', { class: 'tr-credit' }, '사진: ', s.items.filter((i) => i.credit).map((i) => `${i.name} ${i.credit}`).join(' / '), ' (위키미디어 공용)') : null,
           stampSlot,
-          h('p', { class: 'notice' }, s.registered ? '관리자가 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.')));
+          h('p', { class: 'notice' }, s.registered ? '관리자가 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.')),
+        storeExtras(s.id));
       bar.watch(); page.dispose = bar.dispose;
     } catch { set(el, retryView(load)); }
   }

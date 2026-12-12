@@ -10,6 +10,7 @@ import {
   type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
+import { MarketMock } from '../market/mock.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
@@ -104,6 +105,8 @@ const rid = () => crypto.randomUUID();
 
 export class MockApi implements Api {
   readonly mode = 'mock' as const;
+  private market?: MarketMock;
+  raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> { return (this.market ??= new MarketMock()).route<T>(method, path, body); }
   private s: State;
   private sessions = new Map<string, Session>();
   private pick = cryptoRatePicker();

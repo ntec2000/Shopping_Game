@@ -1,3 +1,4 @@
+import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
 import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
@@ -16,17 +17,20 @@ export function mePage(): Page {
     el.replaceChildren(loading(3));
     try {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
-      el.replaceChildren(wallet(sum), byCategory(sum), couponBox(sum, coupons),
+      el.replaceChildren(levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
           h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원')),
           h('a', { class: 'me__link', href: '#/wallet' }, h('b', {}, '쿠폰 지갑'), h('small', {}, '바꾼 할인권 모두 보기')),
           h('a', { class: 'me__link', href: '#/inbox' }, h('b', {}, '알림함'), h('small', {}, '오늘 할 일')),
+          h('a', { class: 'me__link', href: '#/favorites' }, h('b', {}, '찜'), h('small', {}, '단골 매장 소식')),
+          h('a', { class: 'me__link', href: '#/nearby' }, h('b', {}, '동네 매장'), h('small', {}, '지역별로 보기')),
           h('a', { class: 'me__link', href: '#/ranking' }, h('b', {}, '주간 랭킹'), h('small', {}, 'TOP 10')),
           h('a', { class: 'me__link', href: '#/invite' }, h('b', {}, '친구 초대'), h('small', {}, '서로 500P')),
           h('a', { class: 'me__link', href: '#/stamps' }, h('b', {}, '단골 스탬프'), h('small', {}, '10개면 1,000P')),
           h('a', { class: 'me__link', href: '#/badges' }, h('b', {}, '내 배지'), h('small', {}, '놀면서 모은 기록')),
-          h('a', { class: 'me__link', href: '#/ad-info' }, h('b', {}, '매장 광고 안내'), h('small', {}, '사장님용 · 1P = 1원'))),
+          h('a', { class: 'me__link', href: '#/ad-info' }, h('b', {}, '매장 광고 안내'), h('small', {}, '사장님용 · 1P = 1원')),
+          h('a', { class: 'me__link', href: '#/owner' }, h('b', {}, '사장님 화면'), h('small', {}, '광고·경품·타임세일 신청'))),
         openOnPhone());
     } catch { el.replaceChildren(retryView(load)); }
   }

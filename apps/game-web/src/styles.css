@@ -1,4 +1,4 @@
-/* 까까바 리워드 디자인 토큰. 브랜드: 로고의 보라·민트와 둥근 굵은 획(round cap stroke). */
+/* 까까바 흥정 게임쇼핑 디자인 토큰. 브랜드: 로고의 보라·민트와 둥근 굵은 획(round cap stroke). */
 :root {
   /* v8 다크(B 사진 히어로) 팔레트 */
   --purple: #8a5bff;
@@ -1469,3 +1469,86 @@ a.evcard:active { background: var(--surface-2); }
 .lcheck { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .9rem; }
 .lcheck input { width: 20px; height: 20px; accent-color: var(--purple); }
 .lwarn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 196, 0, .12); color: #FFD873; border: 1px solid rgba(255, 196, 0, .3); font-size: .85rem; line-height: 1.5; }
+
+/* ───────── v10: 팝업 광고·매장 추가 정보·찜·후기·타임세일·레벨·사장님 ───────── */
+.inp { width: 100%; min-height: 48px; margin: 6px 0; padding: 10px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; }
+.inp:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+textarea.inp { resize: vertical; }
+.small { font-size: .75rem; }
+.eyebrow { font-size: .75rem; font-weight: 800; letter-spacing: .04em; color: var(--mint-ink); margin: 12px 0 0; }
+.linkbtn { background: none; border: 0; color: var(--ink-3); font-size: .75rem; text-decoration: underline; cursor: pointer; min-height: 32px; padding: 0 4px; }
+.how-box { margin: 8px 0 12px; border-radius: 16px; background: var(--surface-2); padding: 10px 14px; }
+.how-box summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+
+.fav { min-width: 44px; min-height: 44px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--pink); font-size: 1.25rem; cursor: pointer; }
+.fav[aria-pressed='true'] { border-color: var(--pink); }
+.sx__fav { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 0 4px; }
+
+/* 팝업 광고 */
+.pop-ad { display: grid; gap: 10px; text-align: center; padding: 8px 4px 4px; }
+.pop-ad__label { justify-self: start; font-size: .6875rem; font-weight: 800; padding: 3px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+.pop-ad__store { color: var(--mint-ink); font-weight: 700; margin: 0; }
+.pop-ad__title { font-size: 1.375rem; margin: 0; }
+.pop-ad__body { color: var(--ink-2); margin: 0 0 6px; }
+.pop-ad__note { font-size: .6875rem; color: var(--ink-3); margin: 0; }
+
+/* 홈 배너: 시즌·타임세일 */
+.v10-banners:empty { display: none; }
+.season { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 14px 18px; border-radius: 20px; color: #fff; text-decoration: none; }
+.season span:last-child { display: grid; }
+.season small { opacity: .85; }
+.season__emoji { font-size: 1.75rem; }
+.season--purple { background: linear-gradient(110deg, #8a5bff, #4f6bff); }
+.season--mint { background: linear-gradient(110deg, #1aa58c, #30d1b4); color: #062a24; }
+.season--red { background: linear-gradient(110deg, #d93a5a, #ff6b6b); }
+.season--gold { background: linear-gradient(110deg, #b8860b, #ffd873); color: #2a1d00; }
+.ts { margin-top: 12px; padding: 12px 16px; border-radius: 20px; background: var(--surface); border: 1px solid rgb(255 92 119 / .3); }
+.ts__h { font-size: 1rem; margin: 0 0 8px; }
+.ts__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ts__list a, .ts__item { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; color: inherit; text-decoration: none; min-height: 44px; }
+.ts__pct { font-weight: 800; color: #fff; background: var(--danger); border-radius: 10px; padding: 6px 8px; min-width: 48px; text-align: center; }
+.ts__t { display: grid; min-width: 0; }
+.ts__t small, .ts__p s { color: var(--ink-3); font-size: .75rem; }
+.ts__p { text-align: right; font-weight: 700; }
+
+/* 매장 추가 정보 */
+.pz-list, .rv-list, .own-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pz { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.pz > div { display: grid; gap: 2px; }
+.pz__code { font-size: 1.125rem; letter-spacing: .12em; color: var(--mint-ink); margin: 4px 0 0; }
+.rv-list li, .own-list li { padding: 10px 0; border-top: 1px solid var(--line); }
+.rv-kw { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-kw li { padding: 6px 12px; border-radius: 999px; background: var(--purple-wash); color: var(--purple-ink); font-size: .8125rem; }
+.rv-form .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.rv-reply { color: var(--mint-ink); font-size: .875rem; }
+.seller { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 8px; font-size: .875rem; }
+.seller dt { color: var(--ink-3); }
+.seller dd { margin: 0; }
+.seller__map { grid-column: 1 / -1; }
+.rp { display: grid; gap: 8px; }
+
+/* 레벨 (꾸미기만) */
+.lv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; margin-top: 12px; padding: 14px 18px; border-radius: 20px; background: var(--surface); }
+.lv__badge { font-weight: 800; padding: 10px 12px; border-radius: 14px; background: var(--grad-cta); color: #fff; }
+.lv--5, .lv--6, .lv--7 { background: linear-gradient(110deg, #1aa58c, #4f6bff); }
+.lv--8, .lv--9, .lv--10 { background: linear-gradient(110deg, #b8860b, #ff3d7f); }
+.lv__t { display: grid; gap: 4px; }
+.lv__t small { color: var(--ink-3); }
+.lv__bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.lv__fill { display: block; height: 100%; background: var(--mint); }
+.lv__rule { grid-column: 1 / -1; font-size: .75rem; color: var(--ink-3); }
+
+/* 포인트 내역 월별 합계 */
+.mon { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.mon li { display: grid; grid-template-columns: 3em 1fr 1fr; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); }
+.mon .plus { color: var(--mint-ink); text-align: right; }
+.mon .minus { color: var(--ink-3); text-align: right; }
+
+/* 사장님 */
+.own-form { border-top: 1px solid var(--line); padding: 10px 0; }
+.own-form summary { cursor: pointer; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
+
+/* 운영사 정보 */
+.corp { margin: 24px 8px 8px; font-size: .6875rem; line-height: 1.6; color: var(--ink-3); text-align: center; }
+.corp p { margin: 2px 0; }
+.corp a { color: var(--ink-2); }

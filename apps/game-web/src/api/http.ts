@@ -49,6 +49,10 @@ export class HttpApi implements Api {
     void lastErr;
   }
 
+  raw = <T>(method: 'GET' | 'POST', path: string, body?: unknown) => {
+    if (!/^\/v1\/[\w\/?=&%.-]*$/.test(path)) throw new Error('잘못된 API 경로');
+    return this.call<T>(method, path, method === 'POST' ? (body ?? {}) : undefined);
+  };
   summary = () => this.call<any>('GET', '/v1/rewards/summary');
   ledger = () => this.call<any>('GET', '/v1/rewards/ledger');
   claimAttendance = () => this.call<any>('POST', '/v1/rewards/attendance/claim');

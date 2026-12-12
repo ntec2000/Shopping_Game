@@ -717,85 +717,40 @@ $adm('POST', "/v1/admin/v10/prize/$rid/approve");
 foreach ([123, 124, 125] as $n) req('POST', "/v1/prizes/$rid/claim", $n);
 [$c, $dr] = $adm('POST', "/v1/admin/v10/prize/$rid/draw");
 check($c === 200 && (int) $sql('SELECT COUNT(*) FROM kg_prize_claims WHERE prize_id = ? AND won = 1 AND code IS NOT NULL', [$rid])->fetchColumn() === 1, '경품: 무료 응모 추첨 1명');
-// 구인: 기본 꺼짐 → 켜면 최저임금·금지어 검사
-check($own('POST', '/v1/owner/jobs', ['title' => '주말 홀 서빙', 'payHour' => 11000, 'days' => '토,일', 'hours' => '10~16시'])[1]['code'] === 'JOBS_OFF', '구인: 기본 꺼짐');
-$adm('POST', '/v1/admin/policy', ['values' => ['features.jobs' => 1]]);
-check($own('POST', '/v1/owner/jobs', ['title' => '주말 홀 서빙', 'payHour' => 9000, 'days' => '토,일', 'hours' => '10~16시'])[1]['code'] === 'BAD_VALUE', '구인: 최저임금 미만 거절');
-check($own('POST', '/v1/owner/jobs', ['title' => '고수익 보장 알바', 'payHour' => 11000, 'days' => '토,일', 'hours' => '10~16시'])[1]['code'] === 'BLOCKED_WORD', '구인: 금지어 거절');
-check($own('POST', '/v1/owner/jobs', ['title' => '주말 홀 서빙', 'payHour' => 11000, 'days' => '토,일', 'hours' => '10~16시', 'detail' => '문의 010-1234-5678'])[0] === 200, '구인: 등록');
-check(str_contains((string) $sql('SELECT detail FROM kg_store_jobs WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn(), '****'), '구인: 전화번호 가림');
-$jid = (int) $sql('SELECT id FROM kg_store_jobs WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn();
-$adm('POST', "/v1/admin/v10/job/$jid/approve");
-foreach ([126, 127, 128] as $n) req('POST', '/v1/reports', $n, ['kind' => 'job', 'ref' => $jid, 'reason' => array_values(\Kkb\Services\Market::REPORT_REASONS)[0]]);
-check($sql('SELECT status FROM kg_store_jobs WHERE id = ?', [$jid])->fetchColumn() === 'HIDDEN', '구인: 신고 3건이면 자동 숨김');
-$adm('POST', '/v1/admin/policy', ['values' => ['features.jobs' => 0]]);
-// 최저가 흥정 (더치 경매 + 가격 제안)
-$startKst = gmdate('Y-m-d\TH:i', time() + 9 * 3600);
-check($own('POST', '/v1/owner/deals', ['title' => '케이크', 'normalPrice' => 30000, 'startPrice' => 30000, 'floorPrice' => 5000, 'startsAt' => $startKst, 'hours' => 2])[1]['code'] === 'BAD_VALUE', '흥정: 최저가는 정상가 30% 이상');
-[$c] = $own('POST', '/v1/owner/deals', ['title' => '생크림 케이크', 'normalPrice' => 30000, 'startPrice' => 24000, 'floorPrice' => 12000, 'startsAt' => $startKst, 'hours' => 2, 'groupCut' => true]);
-check($c === 200, '흥정: 사장님 등록');
-$did = (int) $sql('SELECT id FROM kg_deals WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn();
-check(req('GET', "/v1/deals/$did", 130)[0] === 404, '흥정: 승인 전엔 안 보임');
-$adm('POST', "/v1/admin/v10/deal/$did/approve");
-$sql('UPDATE kg_deals SET starts_at = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 HOUR), ends_at = DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR) WHERE id = ?', [$did]);
-[$c, $dv] = req('GET', "/v1/deals/$did", 130);
-check($c === 200 && $dv['price'] < 24000 && $dv['price'] > 12000 && $dv['price'] % 100 === 0, '흥정: 시간 따라 값이 내려감');
-check($dv['eligible']['why'] === 'NEED_DEPOSIT' && $dv['depositAmount'] === 1200, '흥정: 보증금 = 최저가 10%');
-check(req('POST', "/v1/deals/$did/buy", 130)[1]['code'] === 'NEED_DEPOSIT', '흥정: 보증금·구독 없으면 못 삼');
-[$c, $dp] = req('POST', "/v1/deals/$did/deposit", 130, ['depositor' => '홍길동']);
-check($c === 200 && $dp['deposit']['status'] === 'REQUESTED', '흥정: 보증금 신청');
-req('POST', "/v1/deals/$did/deposit", 131, ['depositor' => '김철수']);
-foreach ($sql("SELECT id FROM kg_deposits WHERE deal_id = ?", [$did])->fetchAll(PDO::FETCH_COLUMN) as $x) $adm('POST', "/v1/admin/v10/deposit/$x/confirm");
-check(req('POST', "/v1/deals/$did/offer", 131, ['price' => 30000])[1]['code'] === 'BAD_PRICE', '흥정: 지금 값보다 낮게만 제안');
-check(req('POST', "/v1/deals/$did/offer", 131, ['price' => 11000])[1]['code'] === 'BELOW_FLOOR', '흥정: 최저가 아래 제안 거절');
-[$c] = req('POST', "/v1/deals/$did/offer", 131, ['price' => 12000]);
-check($c === 200, '흥정: 가격 제안');
-$oid = (int) $sql('SELECT id FROM kg_deal_offers WHERE deal_id = ? AND user_id = ?', [$did, u(131)])->fetchColumn();
-check($own('POST', "/v1/owner/offers/$oid", ['action' => 'counter', 'price' => 14000])[0] === 200, '흥정: 사장님 역제안');
-[$c, $ac] = req('POST', "/v1/offers/$oid/accept", 131);
-check($c === 200 && $ac['status'] === 'SOLD' && $ac['soldPrice'] === 14000 && $ac['won'] === true, '흥정: 역제안 수락 → 낙찰');
-check(req('POST', "/v1/deals/$did/buy", 130)[1]['code'] === 'DEAL_CLOSED', '흥정: 팔린 뒤엔 못 삼');
-check($sql('SELECT status FROM kg_deposits WHERE deal_id = ? AND user_id = ?', [$did, u(130)])->fetchColumn() === 'REFUND_DUE'
-    && $sql('SELECT status FROM kg_deposits WHERE deal_id = ? AND user_id = ?', [$did, u(131)])->fetchColumn() === 'APPLIED', '흥정: 떨어진 사람 보증금 반환 대기');
-check(req('POST', "/v1/reviews/$sid", 131, ['keywords' => ['친절해요']])[1]['code'] === 'NO_REVIEW', '후기: 받아 가기 전엔 못 씀');
-req('POST', "/v1/deals/$did/pickup", 131);
-check($own('POST', "/v1/owner/deals/$did/pickup")[0] === 200, '흥정: 매장 수령 확인');
-[$c, $bt] = $adm('POST', "/v1/admin/v10/deal/$did/barter");
-check($c === 200 && $bt['points'] === 10000, '흥정: 실물 경매 = 팝업 1주 광고비 대신');
-check($adm('POST', "/v1/admin/v10/deal/$did/barter")[0] === 409, '흥정: 광고비 대신은 1번만');
-// 후기 (구매자만, 칭찬 키워드)
-check(req('POST', "/v1/reviews/$sid", 131, ['keywords' => ['아무말']])[1]['code'] === 'BAD_KEYWORDS', '후기: 정해진 키워드만');
-check(req('POST', "/v1/reviews/$sid", 131, ['keywords' => ['친절해요'], 'body' => '맛있어요 010-9999-8888'])[0] === 200, '후기: 구매자 작성');
-check(req('POST', "/v1/reviews/$sid", 131, ['keywords' => ['친절해요']])[0] === 409, '후기: 매장당 1번');
+// 후기 (매장에서 경품을 쓴 사람만, 칭찬 키워드) · 신고 3건이면 가림
+check(req('POST', "/v1/reviews/$sid", 126, ['keywords' => ['친절해요']])[1]['code'] === 'NO_REVIEW', '후기: 경품 안 쓴 사람은 못 씀');
+check(req('POST', "/v1/reviews/$sid", 121, ['keywords' => ['아무말']])[1]['code'] === 'BAD_KEYWORDS', '후기: 정해진 키워드만');
+check(req('POST', "/v1/reviews/$sid", 121, ['keywords' => ['친절해요'], 'body' => '맛있어요 010-9999-8888'])[0] === 200, '후기: 경품 쓴 손님 작성');
+check(req('POST', "/v1/reviews/$sid", 121, ['keywords' => ['친절해요']])[0] === 409, '후기: 매장당 1번');
 $rv = req('GET', "/v1/stores/$sid/extras", 132)[1];
 check(($rv['reviews']['list'][0]['body'] ?? '') !== '' && !str_contains($rv['reviews']['list'][0]['body'], '9999-8888') && $rv['notParty'] !== '', '매장: 후기(번호 가림)·거래 당사자 아님 안내');
-check(($rv['seller']['bizNo'] ?? '') === '123-45-67890', '매장: 사업자 정보 표시');
+check(($rv['seller']['bizNo'] ?? '') === '123-45-67890' && !isset($rv['jobs']) && !isset($rv['deals']), '매장: 사업자 정보 표시, 구인·흥정 없음');
+$rvid = (int) $rv['reviews']['list'][0]['id'];
+check(req('POST', '/v1/reports', 127, ['kind' => 'post', 'ref' => $rvid, 'reason' => 'spam'])[1]['code'] === 'BAD_REPORT', '신고: 후기만');
+foreach ([126, 127, 128] as $n) req('POST', '/v1/reports', $n, ['kind' => 'review', 'ref' => $rvid, 'reason' => 'abuse']);
+check(req('GET', "/v1/stores/$sid/extras", 132)[1]['reviews']['list'] === [], '신고 3건이면 후기 가림');
+check($adm('POST', "/v1/admin/v10/review/$rvid/restore")[0] === 200 && count(req('GET', "/v1/stores/$sid/extras", 132)[1]['reviews']['list']) === 1, '관리자: 다시 보이기');
+// 타임세일
+$tsStart = gmdate('Y-m-d\TH:i', time() + 9 * 3600);
+[$c] = $own('POST', '/v1/owner/timesales', ['title' => '점심 소금빵', 'normalPrice' => 3500, 'salePrice' => 2500, 'startsAt' => $tsStart, 'endsAt' => gmdate('Y-m-d\TH:i', time() + 9 * 3600 + 7200)]);
+check($c === 200, '타임세일: 신청');
+$tid = (int) $sql('SELECT id FROM kg_timesales WHERE store_id = ? ORDER BY id DESC LIMIT 1', [$sid])->fetchColumn();
+$adm('POST', "/v1/admin/v10/timesale/$tid/approve");
+$sql('UPDATE kg_timesales SET starts_at = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 MINUTE) WHERE id = ?', [$tid]);
+check(count(req('GET', '/v1/timesales', 132)[1]['sales'] ?? []) >= 1, '타임세일: 홈 배너 목록');
 // 찜
+check(req('POST', '/v1/favorites', 132, ['kind' => 'deal', 'ref' => '1'])[1]['code'] === 'BAD_FAV', '찜: 매장만');
 check(req('POST', '/v1/favorites', 132, ['kind' => 'store', 'ref' => $sid])[0] === 200 && count(req('GET', '/v1/favorites', 132)[1]['stores'] ?? []) === 1, '찜: 매장');
-// 구독 회원 (값 정하기 전엔 준비 중)
-check(req('POST', '/v1/membership/join', 133, ['depositor' => '이영희'])[1]['code'] === 'MEMBERSHIP_CLOSED', '구독: 값 정하기 전엔 준비 중');
-$adm('POST', '/v1/admin/policy', ['values' => ['membership.priceWon' => 4900]]);
-[$c, $mj] = req('POST', '/v1/membership/join', 133, ['depositor' => '이영희']);
-check($c === 200 && $mj['status'] === 'REQUESTED' && $mj['renews'] === false, '구독: 신청(자동 결제 없음)');
-$mid = (int) $sql('SELECT id FROM kg_memberships WHERE user_id = ?', [u(133)])->fetchColumn();
-$adm('POST', "/v1/admin/v10/membership/$mid/confirm");
-check(req('GET', '/v1/membership', 133)[1]['active'] === true, '구독: 입금 확인 후 활성');
-check(req('GET', '/v1/popup', 133)[1]['ad'] === null, '구독: 팝업 광고 안 보임');
-$l = req('POST', '/v1/membership/leave', 133)[1];
-check($l['status'] === 'CANCELLED' && $l['active'] === true, '구독: 해지해도 남은 기간 이용');
+// 빠진 기능: 경로 없음
+foreach (['/v1/deals', '/v1/membership', '/v1/community'] as $x) check(req('GET', $x, 132)[0] === 404, "법적 확인 필요 기능 없음: $x");
+check($own('POST', '/v1/owner/jobs', ['title' => 'x'])[0] === 404 && $own('POST', '/v1/owner/deals', ['title' => 'x'])[0] === 404, '사장님: 구인·흥정 경로 없음');
 // 시즌·레벨·운영사
 check($adm('POST', '/v1/admin/season', ['title' => '연말 행사', 'from' => gmdate('Y-m-d', time() - 86400), 'to' => gmdate('Y-m-d', time() + 86400), 'href' => 'https://evil'])[1]['code'] === 'BAD_HREF', '시즌: 외부 링크 거절');
-$adm('POST', '/v1/admin/season', ['title' => '연말 행사', 'from' => gmdate('Y-m-d', time() - 86400), 'to' => gmdate('Y-m-d', time() + 86400), 'href' => '#/deals']);
+$adm('POST', '/v1/admin/season', ['title' => '연말 행사', 'from' => gmdate('Y-m-d', time() - 86400), 'to' => gmdate('Y-m-d', time() + 86400), 'href' => '#/favorites']);
 check((req('GET', '/v1/season', 133)[1]['season']['title'] ?? '') === '연말 행사', '시즌 배너');
 check(isset(req('GET', '/v1/level', 133)[1]['level']), '레벨');
 [$c, $co] = req('GET', '/v1/company', 0);
-check($c === 200 && ($co['appName'] ?? '') === '까까바 게임쇼핑', '운영사 정보 공개');
-// 커뮤니티 (기본 꺼짐, 등업 필요)
-check(req('GET', '/v1/community', 134)[0] === 403, '커뮤니티: 기본 꺼짐');
-$adm('POST', '/v1/admin/policy', ['values' => ['features.community' => 1]]);
-check(req('POST', '/v1/community', 134, ['area' => '서울', 'board' => 'ask', 'title' => '질문', 'body' => '근처 빵집 추천해 주세요'])[1]['code'] === 'NEED_LEVEL', '커뮤니티: 등업 전 글쓰기 불가');
-$adm('POST', '/v1/admin/policy', ['values' => ['features.community' => 0]]);
-
+check($c === 200 && ($co['appName'] ?? '') === '까까바 흥정 게임쇼핑', '운영사 정보 공개');
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

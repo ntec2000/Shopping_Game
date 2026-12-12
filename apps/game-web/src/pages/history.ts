@@ -2,6 +2,7 @@ import { api } from '../api/index.ts';
 import { fmtNum, h } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
+import { monthlyTotals } from '../market/rules.ts';
 
 const dt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -13,7 +14,9 @@ export function historyPage(): Page {
       const rows = await api.ledger();
       el.replaceChildren(
         h('section', { class: 'sheet', 'aria-labelledby': 'ledger' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'ledger' }, '포인트 내역')),
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'ledger' }, '포인트 내역'), h('span', { class: 'muted' }, '최근 90일')),
+          rows.length ? h('ul', { class: 'mon' }, ...monthlyTotals(rows).map((m) => h('li', {}, h('b', {}, `${Number(m.month.slice(5))}월`),
+            h('span', { class: 'num plus' }, `+${fmtNum(m.plus)}P`), h('span', { class: 'num minus' }, `${fmtNum(m.minus)}P`)))) : null,
           rows.length ? h('ol', { class: 'log ledger' }, ...rows.map((r) => h('li', {},
             h('span', {}, h('b', {}, r.reason), h('br', {}), h('small', { class: 'num' }, dt.format(new Date(r.at)))),
             h('span', { class: `num ${r.amount >= 0 ? 'plus' : 'minus'}` }, `${r.amount >= 0 ? '+' : ''}${fmtNum(r.amount)}P`))))

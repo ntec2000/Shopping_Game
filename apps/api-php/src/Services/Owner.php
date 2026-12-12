@@ -10,7 +10,7 @@ use Kkb\Http\Request;
 
 /**
  * 사장님 화면 (/v1/owner/*). 로그인 대신 관리자가 발급한 "매장 코드"(매장ID:10자리)로 확인한다. 서버에는 해시만 보관.
- * 매장이 올린 팝업 광고·경품·구인·경매·타임세일은 모두 관리자 승인 뒤에 보인다.
+ * 매장이 올린 팝업 광고·경품·타임세일은 모두 관리자 승인 뒤에 보인다.
  */
 final class Owner
 {
@@ -53,10 +53,6 @@ final class Owner
             $m === 'POST' && (bool) preg_match('#^/v1/owner/popups/(\d{1,12})/cancel$#', $p, $mm) => $this->cancelPopup($sid, (int) $mm[1]),
             $m === 'POST' && $p === '/v1/owner/prizes' => $this->prize($sid, $b()),
             $m === 'POST' && $p === '/v1/owner/prizes/redeem' => $this->redeem($sid, $b()['code'] ?? null),
-            $m === 'POST' && $p === '/v1/owner/jobs' => $this->job($sid, $b()),
-            $m === 'POST' && $p === '/v1/owner/deals' => $this->deal($sid, $b()),
-            $m === 'POST' && (bool) preg_match('#^/v1/owner/offers/(\d{1,12})$#', $p, $mm) => $this->answer($sid, (int) $mm[1], $b()),
-            $m === 'POST' && (bool) preg_match('#^/v1/owner/deals/(\d{1,12})/(pickup|noshow)$#', $p, $mm) => $this->pickup($sid, (int) $mm[1], $mm[2]),
             $m === 'POST' && $p === '/v1/owner/timesales' => $this->timesale($sid, $b()),
             $m === 'POST' && (bool) preg_match('#^/v1/owner/reviews/(\d{1,12})/reply$#', $p, $mm) => $this->reply($sid, (int) $mm[1], $b()['text'] ?? null),
             default => throw ApiError::notFound('없는 경로예요'),
@@ -67,20 +63,12 @@ final class Owner
     public function dashboard(string $sid): array
     {
         $ad = (int) ($this->db->one('SELECT COALESCE(SUM(delta),0) b FROM kg_ad_ledger WHERE store_id = ?', [$sid])['b'] ?? 0);
-        $offers = $this->db->all("SELECT o.id, o.deal_id, o.price, o.counter, o.status, o.created_at, d.title FROM kg_deal_offers o JOIN kg_deals d ON d.id = o.deal_id WHERE d.store_id = ? AND o.status IN ('OPEN','COUNTERED') ORDER BY o.id DESC LIMIT 30", [$sid]);
         return [
             'store' => $this->market->seller($sid) + ['id' => $sid], 'adBalance' => $ad,
-            'popupPrice' => $this->v('popupPrice'), 'minWage' => $this->v('minWage'), 'jobsOn' => (int) $this->cfg->get('features.jobs') === 1,
+            'popupPrice' => $this->v('popupPrice'),
             'popups' => $this->db->all('SELECT id, week_start, title, body, status, views, clicks FROM kg_popup_ads WHERE store_id = ? ORDER BY id DESC LIMIT 20', [$sid]),
             'prizes' => $this->db->all("SELECT p.id, p.title, p.qty, p.mode, p.status, p.valid_until, (SELECT COUNT(*) FROM kg_prize_claims c WHERE c.prize_id = p.id) AS claims,
                 (SELECT COUNT(*) FROM kg_prize_claims c WHERE c.prize_id = p.id AND c.used_at IS NOT NULL) AS used FROM kg_store_prizes p WHERE p.store_id = ? ORDER BY p.id DESC LIMIT 20", [$sid]),
-            'jobs' => $this->db->all('SELECT id, title, pay_hour, status, expires_at FROM kg_store_jobs WHERE store_id = ? ORDER BY id DESC LIMIT 20', [$sid]),
-            'deals' => array_map(fn ($d) => ['id' => (int) $d['id'], 'title' => $d['title'], 'status' => $d['status'], 'price' => Market::priceAt($d, $this->now()), 'floorPrice' => (int) $d['floor_price'],
-                'soldPrice' => $d['sold_price'] !== null ? (int) $d['sold_price'] : null, 'winner' => $d['winner_id'] ? Extras::mask($d['winner_id']) : null,
-                'pickupUser' => $d['pickup_user'] !== null, 'pickupStore' => $d['pickup_store'] !== null, 'noShow' => (bool) $d['no_show'], 'barter' => (bool) $d['barter_given'],
-                'pickupUntil' => $d['sold_at'] ? Db::iso(Db::dtToMs($d['sold_at']) + (int) $d['pickup_hours'] * 3_600_000) : null],
-                $this->db->all('SELECT * FROM kg_deals WHERE store_id = ? ORDER BY id DESC LIMIT 20', [$sid])),
-            'offers' => array_map(fn ($o) => ['id' => (int) $o['id'], 'dealId' => (int) $o['deal_id'], 'title' => $o['title'], 'price' => (int) $o['price'], 'counter' => $o['counter'] !== null ? (int) $o['counter'] : null, 'status' => $o['status']], $offers),
             'timesales' => $this->db->all('SELECT id, title, normal_price, sale_price, starts_at, ends_at, status FROM kg_timesales WHERE store_id = ? ORDER BY id DESC LIMIT 10', [$sid]),
             'reviews' => $this->market->reviews($sid, ''),
         ];
@@ -164,69 +152,6 @@ final class Owner
         if ($c['valid_until'] < Db::kstDay($this->now())) throw ApiError::conflict('EXPIRED', '유효기간이 지난 쿠폰이에요');
         $this->db->run('UPDATE kg_prize_claims SET used_at = ? WHERE code = ? AND used_at IS NULL', [Db::msToDt($this->now()), $code]);
         return ['ok' => true, 'title' => $c['title']];
-    }
-
-    // ───────── 구인 (기능 스위치 jobs가 켜졌을 때만, 최저임금 이상, 금지어 차단) ─────────
-    public function job(string $sid, array $b): array
-    {
-        if ((int) $this->cfg->get('features.jobs') !== 1) throw ApiError::conflict('JOBS_OFF', '구인 홍보는 아직 준비 중이에요');
-        $pay = self::int($b['payHour'] ?? null, $this->v('minWage'), 1_000_000, '시급(최저임금 이상)');
-        $title = Market::clean($b['title'] ?? null, 40, '하는 일');
-        $detail = Market::clean($b['detail'] ?? null, 200, '설명', false);
-        foreach (Market::JOB_BLOCK as $w) if (str_contains($title . ' ' . $detail, $w)) throw ApiError::badRequest('BLOCKED_WORD', "구인 글에 쓸 수 없는 말이 있어요: $w");
-        $this->db->run('INSERT INTO kg_store_jobs (store_id, title, pay_hour, days, hours, detail) VALUES (?, ?, ?, ?, ?, ?)', [$sid, $title, $pay,
-            Market::clean($b['days'] ?? null, 30, '근무 요일'), Market::clean($b['hours'] ?? null, 30, '근무 시간'), $detail === null ? null : Market::maskPrivate($detail)]);
-        return ['ok' => true, 'status' => 'PENDING'];
-    }
-
-    // ───────── 내림 경매 등록 (실물, 대금은 매장에서 직접) ─────────
-    public function deal(string $sid, array $b): array
-    {
-        $normal = self::int($b['normalPrice'] ?? null, 1000, 10_000_000, '정상가');
-        $start = self::int($b['startPrice'] ?? null, 1000, $normal, '시작가(정상가 이하)');
-        $floor = self::int($b['floorPrice'] ?? null, (int) ceil($normal * 0.3), $start, '최저 판매가(정상가의 30% 이상, 시작가 이하)');
-        if ($start % 100 || $floor % 100) throw ApiError::badRequest('BAD_PRICE', '가격은 100원 단위로 적어 주세요');
-        $startsAt = self::kstDt($b['startsAt'] ?? null, '시작');
-        if ($startsAt < $this->now() - 60_000 || $startsAt > $this->now() + 30 * 86_400_000) throw ApiError::badRequest('BAD_DATE', '시작은 지금부터 30일 안으로 정해 주세요');
-        $hours = self::int($b['hours'] ?? null, 1, 72, '진행 시간');
-        $this->db->run('INSERT INTO kg_deals (store_id, title, detail, normal_price, start_price, floor_price, starts_at, ends_at, pickup_hours, group_cut) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$sid,
-            Market::clean($b['title'] ?? null, 40, '상품 이름'), Market::clean($b['detail'] ?? null, 200, '설명', false), $normal, $start, $floor,
-            Db::msToDt($startsAt), Db::msToDt($startsAt + $hours * 3_600_000), self::int($b['pickupHours'] ?? 48, 2, 168, '수령 기한'), !empty($b['groupCut']) ? 1 : 0]);
-        return ['ok' => true, 'status' => 'PENDING', 'note' => '관리자가 정상가 근거를 확인한 뒤 열어요'];
-    }
-    /** 흥정 답하기: 수락 / 거절 / 역제안(1번) */
-    public function answer(string $sid, int $offerId, array $b): array
-    {
-        $act = $b['action'] ?? null;
-        return $this->db->tx(function () use ($sid, $offerId, $act, $b) {
-            $o = $this->db->one('SELECT o.*, d.store_id, d.status AS dstatus, d.floor_price FROM kg_deal_offers o JOIN kg_deals d ON d.id = o.deal_id WHERE o.id = ? FOR UPDATE', [$offerId]);
-            if (!$o || $o['store_id'] !== $sid) throw ApiError::notFound('없는 제안이에요');
-            if ($o['status'] !== 'OPEN') throw ApiError::conflict('OFFER_DONE', '이미 답한 제안이에요');
-            if ($act === 'decline') { $this->db->run("UPDATE kg_deal_offers SET status = 'DECLINED' WHERE id = ?", [$offerId]); return ['ok' => true]; }
-            if ($o['dstatus'] !== 'OPEN') throw ApiError::conflict('DEAL_CLOSED', '이미 끝난 경매예요');
-            if ($act === 'counter') {
-                $c = self::int($b['price'] ?? null, max((int) $o['floor_price'], (int) $o['price'] + 100), 10_000_000, '역제안 금액');
-                $this->db->run("UPDATE kg_deal_offers SET status = 'COUNTERED', counter = ? WHERE id = ?", [$c, $offerId]);
-                return ['ok' => true];
-            }
-            if ($act !== 'accept') throw ApiError::badRequest('BAD_ACTION', '수락·거절·역제안 중에 골라 주세요');
-            $this->db->run("UPDATE kg_deal_offers SET status = 'ACCEPTED' WHERE id = ?", [$offerId]);
-            $this->db->run("UPDATE kg_deals SET status = 'SOLD', winner_id = ?, sold_price = ?, sold_at = ? WHERE id = ?", [$o['user_id'], (int) $o['price'], Db::msToDt($this->now()), $o['deal_id']]);
-            $this->db->run("UPDATE kg_deposits SET status = IF(user_id = ?, 'APPLIED', 'REFUND_DUE') WHERE deal_id = ? AND status IN ('HELD','REQUESTED')", [$o['user_id'], $o['deal_id']]);
-            $this->db->run("UPDATE kg_deal_offers SET status = 'DECLINED' WHERE deal_id = ? AND id <> ? AND status IN ('OPEN','COUNTERED')", [$o['deal_id'], $offerId]);
-            return ['ok' => true];
-        });
-    }
-    public function pickup(string $sid, int $id, string $what): array
-    {
-        $d = $this->db->one("SELECT * FROM kg_deals WHERE id = ? AND store_id = ? AND status = 'SOLD'", [$id, $sid]);
-        if (!$d) throw ApiError::notFound('낙찰된 경매가 아니에요');
-        if ($what === 'pickup') $this->db->run('UPDATE kg_deals SET pickup_store = COALESCE(pickup_store, ?), no_show = 0 WHERE id = ?', [Db::msToDt($this->now()), $id]);
-        else {
-            if ($d['pickup_store'] || Db::dtToMs($d['sold_at']) + (int) $d['pickup_hours'] * 3_600_000 > $this->now()) throw ApiError::conflict('NOT_YET', '수령 기한이 지난 뒤에만 미수령으로 표시할 수 있어요');
-            $this->db->run('UPDATE kg_deals SET no_show = 1 WHERE id = ?', [$id]);
-        }
-        return ['ok' => true];
     }
 
     // ───────── 타임세일 (매장당 주 2번, 하루 안, 최대 6시간) ─────────

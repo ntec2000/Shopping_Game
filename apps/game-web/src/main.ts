@@ -6,6 +6,8 @@ import { interestsPage } from './pages/interests.ts';
 import { eventsPage } from './pages/events.ts';
 import { inboxPage, invitePage, missionsPage, rankingPage, stampsPage, walletPage } from './pages/extras.ts';
 import { healthPage } from './pages/health.ts';
+import { favoritesPage, nearbyPage } from './pages/market.ts';
+import { ownerPage } from './pages/owner.ts';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import { renderShell, type Page } from './ui/shell.ts';
@@ -75,6 +77,9 @@ function resolve(hash: string): [string, Page] {
     case '#/inbox': return [route, inboxPage()];
     case '#/wallet': return [route, walletPage()];
     case '#/health': return [route, healthPage()];
+    case '#/favorites': return [route, favoritesPage()];
+    case '#/nearby': return [route, nearbyPage()];
+    case '#/owner': return [route, ownerPage()];
     case '#/fortune': return [route, fortunePage()];
     case '#/ad-info': return [route, adInfoPage()];
     case '#/badges': return [route, badgesPage()];

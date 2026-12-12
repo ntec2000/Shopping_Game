@@ -35,12 +35,11 @@ final class Admin
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
         'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'quizBank.autoHideReports' => [2, 100], 'fun.fortune' => [0, 5000],
         'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
-        'membership.priceWon' => [0, 100000], 'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100], 'v10.minWage' => [10700, 100000], 'v10.depositPermille' => [10, 500],
+        'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
     public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
-        'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.deals' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.membership' => [0, 1],
-        'features.jobs' => [0, 1], 'features.groupCut' => [0, 1], 'features.map' => [0, 1], 'features.community' => [0, 1]];
+        'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1]];
     private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
@@ -104,7 +103,7 @@ final class Admin
             $m === 'GET' && $p === '/v1/admin/news' => $this->nw()->settings(),
             $m === 'POST' && $p === '/v1/admin/news' => $this->logged('news', $this->nw()->save($b())),
             $m === 'GET' && $p === '/v1/admin/v10' => $this->v10()->queues(),
-            $m === 'POST' && (bool) preg_match('#^/v1/admin/v10/(popup|prize|job|deal|timesale|deposit|membership|post|comment|review)/(\d{1,12})/(\w{1,12})$#', $p, $mm) => $this->logged("v10.$mm[1].$mm[3]", ['id' => (int) $mm[2]] + $this->v10()->act($mm[1], (int) $mm[2], $mm[3], $b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/v10/(popup|prize|timesale|review)/(\d{1,12})/(\w{1,12})$#', $p, $mm) => $this->logged("v10.$mm[1].$mm[3]", ['id' => (int) $mm[2]] + $this->v10()->act($mm[1], (int) $mm[2], $mm[3], $b())),
             $m === 'POST' && $p === '/v1/admin/season' => $this->logged('season', $this->v10()->saveSeason($b())),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,16})/owner-key$#', $p, $mm) => $this->ownerKey($mm[1]),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,16})/biz$#', $p, $mm) => $this->logged('store.biz', ['id' => $mm[1]] + $this->v10()->storeBiz($mm[1], $b())),
@@ -265,7 +264,7 @@ final class Admin
     // ───────── 매장 ─────────
     private function storeList(): array
     {
-        $rows = $this->db->all('SELECT id, owner_id, name, type, intro, slogan, address, hours, contact, tags, promo, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
+        $rows = $this->db->all('SELECT id, owner_id, name, type, intro, slogan, address, hours, contact, tags, promo, ceo_name, biz_no, closed_days, parking, map_url, area, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
         foreach ($rows as &$s) {
             $s['byAdmin'] = $s['owner_id'] === self::OWNER; unset($s['owner_id']);
             $s['items'] = $this->db->all('SELECT id, name, price, img FROM kg_store_items WHERE store_id = ? ORDER BY created_at', [$s['id']]);
