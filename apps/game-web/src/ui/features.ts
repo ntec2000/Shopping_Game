@@ -1,0 +1,24 @@
+import { api, type Feature } from '../api/index.ts';
+import { inApp } from '../bridge.ts';
+
+/** 화면 경로 → 기능 (관리자가 끄면 메뉴를 숨기고 들어와도 안내만 보여 줌) */
+const ROUTES: [RegExp, Feature][] = [
+  [/^#\/live\b/, 'live'], [/^#\/game\b/, 'auction'], [/^#\/(memory|shoot|quiz|easy)\b/, 'mini'], [/^#\/trivia\b/, 'quiz'],
+  [/^#\/videos\b/, 'video'], [/^#\/(roulette|jackpot|fortune)\b/, 'fun'], [/^#\/arcade\b/, 'arcade'], [/^#\/badges\b/, 'badges'], [/^#\/exchange\b/, 'exchange'],
+];
+let flags: Partial<Record<Feature, boolean>> = {};
+let loaded: Promise<void> | null = null;
+/** 한 번만 불러오고, 실패하면 모두 켜진 것으로 본다 */
+export const loadFeatures = () => (loaded ??= api.features().then((f) => { flags = f ?? {}; }, () => {}));
+export const featureOn = (f: Feature) => flags[f] !== false;
+export const routeFeature = (route: string) => ROUTES.find(([re]) => re.test(route))?.[1];
+export const routeOn = (route: string) => { const f = routeFeature(route); return !f || featureOn(f); };
+
+/** 꺼진 기능으로 가는 링크·카드를 숨긴다 */
+export function hideOff(root: ParentNode) {
+  for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href^="#/"]')) if (!routeOn(a.getAttribute('href')!)) (a.closest('.row, [data-feature-card]') ?? a).setAttribute('hidden', '');
+  for (const el of root.querySelectorAll<HTMLElement>('[data-feature]')) if (!featureOn(el.dataset.feature as Feature)) el.hidden = true;
+}
+
+/** 앱(WebView) 밖, 일반 웹 브라우저에서만 관리자 링크를 보인다 */
+export const showAdminLink = () => !inApp() && !/\bwv\b|; ?wv\)|KakkabaApp/i.test(navigator.userAgent);

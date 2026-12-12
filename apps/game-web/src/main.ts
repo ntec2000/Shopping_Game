@@ -24,6 +24,8 @@ import { triviaListPage, triviaPlayPage } from './pages/trivia.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
+import { loadFeatures, routeOn } from './ui/features.ts';
+import { h } from './ui/dom.ts';
 
 const root = document.getElementById('app')!;
 let current: Page | null = null;
@@ -66,14 +68,18 @@ function resolve(hash: string): [string, Page] {
   }
 }
 
+/** 관리자가 끈 기능에 들어왔을 때 */
+const offPage = (): Page => ({ title: '잠시 쉬는 중', el: h('section', { class: 'empty-state' },
+  h('p', { class: 'empty-state__title' }, '지금은 쉬고 있는 기능이에요'), h('p', {}, '다른 게임을 즐겨 보세요.'), h('a', { class: 'btn', href: '#/' }, '홈으로')) });
+
 function navigate() {
   current?.dispose?.();
-  const [route, page] = resolve(location.hash);
+  const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()];
   current = page;
   renderShell(root, page, route);
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', navigate);
-navigate();
+void loadFeatures().finally(navigate);
 startLiveReminders();
 startStoreAds();

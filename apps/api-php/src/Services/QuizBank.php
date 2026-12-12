@@ -52,7 +52,10 @@ final class QuizBank
     {
         if (!is_string($category) || !isset($this->cats()[$category])) throw ApiError::badRequest('BAD_CATEGORY', '없는 분야예요');
         $n = $this->c('questions');
-        $qs = $this->db->all('SELECT id, question, answer, wrong1, wrong2, wrong3, media FROM kg_quiz_questions WHERE category = ? AND active = 1 ORDER BY RAND() LIMIT ' . $n, [$category]);
+        // 번호만 색인(ix_cat)으로 섞어 고른 뒤 본문을 가져온다: 큰 분야(수천 문제)에서도 본문 정렬 없이 빠름
+        $ids = array_map('intval', array_column($this->db->all('SELECT id FROM kg_quiz_questions WHERE category = ? AND active = 1 ORDER BY RAND() LIMIT ' . (int) $n, [$category]), 'id'));
+        $qs = $ids ? $this->db->all('SELECT id, question, answer, wrong1, wrong2, wrong3, media FROM kg_quiz_questions WHERE id IN (' . implode(',', $ids) . ')') : [];
+        shuffle($qs);
         if (count($qs) < 4) throw ApiError::conflict('QUIZ_EMPTY', '이 분야는 아직 문제가 모자라요');
         $day = Db::kstDay($this->db->nowMs());
         $id = Game::uuid();

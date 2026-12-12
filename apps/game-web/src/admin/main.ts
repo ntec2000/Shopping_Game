@@ -86,10 +86,13 @@ function showLogin(msg = '') {
 }
 
 // ───────── 화면 틀 ─────────
-const TABS: [string, string, (box: HTMLElement) => Promise<void>][] = [
-  ['dash', '대시보드', dash], ['points', '회원·포인트', points], ['policy', '정책', policy], ['stores', '매장·상품', stores],
-  ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints], ['quiz', '퀴즈', quiz], ['live', '실시간 경매', live], ['coupons', '할인권·연결', coupons], ['audit', '변경 기록', audit],
+const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
+  ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
+  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['live', '실시간 경매', live], ['quiz', '퀴즈 문제', quiz]]],
+  ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
+  ['매장·광고', [['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
+const TABS = GROUPS.flatMap(([, t]) => t);
 let me = '';
 async function showApp() {
   try { me = (await req<{ user: string }>('GET', 'me')).user; } catch (e) { if (!(e instanceof HttpErr && e.status === 401)) showLogin((e as Error).message); return; }
@@ -106,7 +109,7 @@ async function showApp() {
     try { await t[2](body); box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), body); }
     catch (e) { if (!(e instanceof HttpErr && e.status === 401)) box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-err' }, (e as Error).message)); }
   };
-  for (const [id, label] of TABS) nav.append(h('button', { type: 'button', 'data-id': id, onclick: () => open(id) }, label));
+  for (const [g, tabs] of GROUPS) nav.append(h('p', { class: 'ad-nav__group' }, g), ...tabs.map(([id, label]) => h('button', { type: 'button', 'data-id': id, onclick: () => open(id) }, label)));
   root.replaceChildren(h('header', { class: 'ad-top' },
     h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '리워드 관리자'),
     h('span', { class: 'ad-top__me' }, me), out), h('div', { class: 'ad-body' }, nav, box), toastEl);
@@ -173,6 +176,7 @@ async function policy(box: HTMLElement) {
   const inputs = new Map<string, HTMLInputElement>();
   const grid = h('div', { class: 'ad-grid' });
   for (const [k, [lo, hi]] of Object.entries(r.ranges as Record<string, [number, number]>)) {
+    if (k.startsWith('features.')) continue;
     const i = inp({ type: 'number', min: lo, max: hi, step: 1, value: r.values[k] ?? '' });
     inputs.set(k, i);
     const label = POLICY_LABEL[k] ?? (k.startsWith('daily.caps.') ? `하루 상한: ${CAT[k.slice(11)] ?? k.slice(11)}` : k);
@@ -187,6 +191,30 @@ async function policy(box: HTMLElement) {
     Object.assign(r.values, values); toast(`저장했어요 (${Object.keys(values).length}개, 버전 ${x.version})`);
   });
   box.append(h('p', { class: 'ad-sub' }, '저장하면 바로 모든 회원에게 적용돼요. 이미 적립된 포인트는 바뀌지 않아요.'), grid, h('div', { class: 'ad-actions' }, save));
+}
+
+// ───────── 기능 켜기·끄기 ─────────
+const FEATURE_LABEL: Record<string, [string, string]> = {
+  auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
+  quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
+  attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
+  arcade: ['무료 게임', '포인트 없는 게임 10종'], badges: ['수집 배지', '배지 모으기'],
+};
+async function features(box: HTMLElement) {
+  const r = await req('GET', 'policy');
+  const list = h('div', { class: 'ad-toggles' });
+  for (const k of Object.keys(r.ranges as Record<string, unknown>).filter((x) => x.startsWith('features.'))) {
+    const id = k.slice(9), [name, sub] = FEATURE_LABEL[id] ?? [id, ''];
+    const c = h('input', { type: 'checkbox', role: 'switch', checked: Number(r.values[k]) === 1 });
+    c.addEventListener('change', async () => {
+      c.disabled = true;
+      try { await req('POST', 'policy', { values: { [k]: c.checked ? 1 : 0 } }); toast(`${name}: ${c.checked ? '켰어요' : '껐어요'}`); }
+      catch (e) { c.checked = !c.checked; toast((e as Error).message, true); }
+      finally { c.disabled = false; }
+    });
+    list.append(h('label', { class: 'ad-toggle' }, h('span', {}, h('b', {}, name), h('small', {}, sub)), c));
+  }
+  box.append(h('p', { class: 'ad-sub' }, '끄면 바로 앱 화면에서 메뉴가 사라지고 그 기능 요청도 막혀요. 이미 쌓인 포인트는 그대로예요.'), list);
 }
 
 // ───────── 매장·상품 ─────────

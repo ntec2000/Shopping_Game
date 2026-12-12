@@ -35,7 +35,9 @@ final class Admin
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
         'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'quizBank.autoHideReports' => [2, 100], 'fun.fortune' => [0, 5000],
         'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
-    ];
+    ] + self::FEATURES;
+    /** 기능 켜기(1)·끄기(0) */
+    public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1]];
     private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}

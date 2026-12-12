@@ -378,6 +378,7 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
+  async features() { return {}; }
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }

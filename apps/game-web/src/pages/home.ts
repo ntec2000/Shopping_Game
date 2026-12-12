@@ -9,6 +9,8 @@ import { modalOpen, openModal } from '../ui/modal.ts';
 import { maybeShowNotices } from '../ui/ads.ts';
 import { kstDay } from '../config.ts';
 import { introPending, openIntro } from '../ui/intro.ts';
+import { featureOn } from '../ui/features.ts';
+import { homeHero } from '../ui/hero.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -111,8 +113,8 @@ export function homePage(): Page {
     const board = attendanceBoard(sum, async () => { openAttendance(s!); return null; });
     // 하루 한 번 자동 팝업 (출석 전일 때만)
     const day = kstDay(Date.now());
-    if (!a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
-    return h('div', { class: 'row row--stamp' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
+    if (featureOn('attendance') && !a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
+    return h('div', { class: 'row row--stamp', 'data-feature': 'attendance' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
   }
 
   function timerRow(sum: RewardSummary) {
@@ -142,7 +144,7 @@ export function homePage(): Page {
       if (t.state === 'idle') void act(btn, () => api.startTimer(), '20분 뒤에 받을 수 있어요');
       else void act(btn, () => api.claimTimer(), `${t.reward}포인트를 받았어요`);
     });
-    return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, '20분마다 찾아오는 타임 혜택'), reward(t.reward), meta), btn, h('div', { class: 'row__wide' }, line));
+    return h('div', { class: 'row', 'data-feature': 'timer' }, h('div', {}, h('p', { class: 'row__title' }, '20분마다 찾아오는 타임 혜택'), reward(t.reward), meta), btn, h('div', { class: 'row__wide' }, line));
   }
 
   function videoRow(sum: RewardSummary) {
@@ -170,11 +172,21 @@ export function homePage(): Page {
     return h('div', { class: 'row' }, h('div', {}, h('p', { class: 'row__title' }, '오늘 예약하고 내일 받기'), reward(r.reward)), btn, h('div', { class: 'row__wide' }, ol));
   }
 
+  /** 오늘 미션 진행 (출석·타이머·영상·예약) — 리워드 앱들의 '오늘 할 일' 진행 표시 */
+  function missionDone(sum: RewardSummary) {
+    const list = [[featureOn('attendance'), sum.attendance.todayClaimed], [featureOn('timer'), sum.timer.claimedToday > 0],
+      [featureOn('video'), sum.video.todayVideos > 0], [true, sum.reserve.state !== 'none']] as const;
+    const on = list.filter(([f]) => f), done = on.filter(([, d]) => d).length;
+    return h('span', { class: `mission-count num${done === on.length ? ' is-all' : ''}`, 'aria-label': `미션 ${on.length}개 중 ${done}개 완료` }, `${done}/${on.length} 완료`);
+  }
+
+  const hero = homeHero();
   const tickers: (() => void)[] = [];
   function render() {
     if (!s) return;
     tickers.length = 0;
-    set(el, 
+    set(el,
+      hero,
       wallet(s),
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
       h('section', { class: 'sheet', 'aria-labelledby': 'games' },
@@ -182,7 +194,7 @@ export function homePage(): Page {
         h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
           h('span', { class: 'game__badge num' }, g.badge), h('p', { class: 'game__name' }, g.name))))),
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
-        h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션')),
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션'), missionDone(s)),
         attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
       h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 10,000P이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
         h('a', { href: '#/history' }, '이용 조건 보기')));

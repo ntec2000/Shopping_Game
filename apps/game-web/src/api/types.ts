@@ -151,6 +151,8 @@ export interface Api {
   coupons(): Promise<Coupon[]>;
   linkCode(): Promise<LinkCode>;
   ads(): Promise<Ad[]>;
+  /** 관리자가 켜고 끈 기능 (없는 키는 켜짐) */
+  features(): Promise<Partial<Record<Feature, boolean>>>;
   adPointsInfo(): Promise<AdPointsInfo>;
   live(): Promise<LiveOverview>;
   fun(): Promise<FunStatus>;
@@ -202,3 +204,5 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
+
+export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges';
