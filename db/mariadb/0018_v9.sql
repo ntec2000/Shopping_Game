@@ -66,3 +66,31 @@ INSERT IGNORE INTO kg_auction_items (id, name, category, start_price, purchase_r
  ('p-washer', '드럼 세탁기·건조기 세트 (리퍼브)', '가전·가구', 2590000, 100, 'OPEN'),
  ('p-robot', '물걸레 겸용 로봇청소기 (미개봉)', '가전·가구', 1490000, 100, 'OPEN'),
  ('p-aircon', '2in1 스탠드·벽걸이 에어컨 (이월 상품)', '가전·가구', 2890000, 100, 'OPEN');
+
+-- v9 작은 기능: 친구 초대 코드·초대 기록, 매장 단골 스탬프
+-- (오늘의 미션·건강 미션은 기존 kg_mission_claims 를 씀, 건강 기록 자체는 기기에만 저장)
+CREATE TABLE IF NOT EXISTS kg_invite_codes (
+  code        CHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  user_id     CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_invite_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kg_invites (
+  invitee_id  CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,  -- 초대받은 사람은 1번만
+  inviter_id  CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY ix_inviter (inviter_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kg_stamps (
+  user_id     CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  store_id    VARCHAR(16) NOT NULL,
+  stamps      TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  rewards     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, store_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 주간 랭킹: 이번 주 적립 합계를 빨리 구하려고 시간 인덱스 추가
+ALTER TABLE kg_reward_ledger ADD INDEX IF NOT EXISTS ix_time (created_at);

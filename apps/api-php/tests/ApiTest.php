@@ -615,6 +615,43 @@ check($adm('POST', '/v1/admin/auctions/p-fridge/photos', ['image' => 'data:image
 [$c, $ad] = $adm('POST', '/v1/admin/auctions/p-fridge/photos/delete', ['index' => 0]);
 check($c === 200 && ($ad['photos'] ?? null) === ['auctions/p-fridge.webp'] && !is_file('/tmp/kg-uploads/' . basename($ap['photos'][0])), '관리자: 경매 사진 지우기(파일도)');
 
+// ── v9 작은 기능: 오늘의 미션·랭킹·초대·스탬프·건강 ──
+[$c, $ms] = req('GET', '/v1/missions', 95);
+check($c === 200 && count($ms['missions']) === 3 && $ms['claimed'] === false && !$ms['missions'][0]['done'], '미션: 하루 3개');
+check(req('POST', '/v1/missions/claim', 95)[1]['code'] === 'NOT_DONE', '미션: 다 하기 전엔 보너스 없음');
+$day95 = $ms['day'];
+foreach ($ms['missions'] as $i => $m) $sql("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, 1, 't', ?, 't', 0)", [u(95), "{$m['id']}:t$i"]);
+check(!in_array(false, array_column(req('GET', '/v1/missions', 95)[1]['missions'], 'done'), true), '미션: 오늘 적립 기록으로 완료 표시');
+[$c, $mc] = req('POST', '/v1/missions/claim', 95);
+check($c === 200 && $mc['credited'] === 300, '미션: 3개 마치면 300P');
+check(req('POST', '/v1/missions/claim', 95)[1]['code'] === 'ALREADY_CLAIMED', '미션: 보너스는 하루 한 번');
+[$c, $rk] = req('GET', '/v1/ranking', 95);
+check($c === 200 && count($rk['top']) <= 10 && $rk['me']['points'] >= 300 && is_int($rk['me']['rank']) && !str_contains(json_encode($rk), u(95)), '랭킹: TOP10·내 순위, 아이디는 가림');
+[$c, $iv] = req('GET', '/v1/invite', 95);
+check($c === 200 && preg_match('/^[A-Z2-9]{8}$/', $iv['code']) === 1 && req('GET', '/v1/invite', 95)[1]['code'] === $iv['code'], '초대: 코드 8자리, 늘 같음');
+check(req('POST', '/v1/invite/redeem', 96, ['code' => $iv['code']])[1]['code'] === 'LINK_FIRST', '초대: 까까바 연결 전엔 못 넣음');
+$sql("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'KAKKABA') ON DUPLICATE KEY UPDATE kind = 'KAKKABA'", [u(96)]);
+$sql("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'KAKKABA') ON DUPLICATE KEY UPDATE kind = 'KAKKABA'", [u(95)]);
+check(req('POST', '/v1/invite/redeem', 95, ['code' => $iv['code']])[1]['code'] === 'SELF_INVITE', '초대: 내 코드 불가');
+check(req('POST', '/v1/invite/redeem', 96, ['code' => 'ZZZZZZZZ'])[0] === 404, '초대: 없는 코드');
+[$c, $rd] = req('POST', '/v1/invite/redeem', 96, ['code' => strtolower($iv['code'])]);
+check($c === 200 && $rd['credited'] === 500 && req('GET', '/v1/invite', 95)[1]['invited'] === 1, '초대: 서로 500P');
+check(req('POST', '/v1/invite/redeem', 96, ['code' => $iv['code']])[1]['code'] === 'ALREADY_REDEEMED', '초대: 한 번만');
+check(req('POST', '/v1/stamps/zz99', 95)[0] === 404, '스탬프: 없는 매장');
+[$c, $sp] = req('POST', '/v1/stamps/s01', 95);
+check($c === 200 && $sp['stamps'] === 1, '스탬프: 1개 찍기');
+check(req('POST', '/v1/stamps/s02', 95)[1]['code'] === 'ALREADY_STAMPED', '스탬프: 하루 1개');
+$sql("INSERT INTO kg_stamps (user_id, store_id, stamps) VALUES (?, 's01', 9)", [u(97)]);
+[$c, $sp] = req('POST', '/v1/stamps/s01', 97);
+check($c === 200 && $sp['stamps'] === 0 && $sp['rewards'] === 1 && $sp['credited'] === 1000, '스탬프: 10개 모으면 1,000P');
+check(req('GET', '/v1/stamps', 97)[1]['stores'][0]['rewards'] === 1 && req('GET', '/v1/stamps', 97)[1]['stampedToday'] === true, '스탬프: 목록');
+check(req('POST', '/v1/health/claim', 95, ['done' => 2])[1]['code'] === 'NOT_DONE', '건강: 3개 미만은 보상 없음');
+[$c, $hc] = req('POST', '/v1/health/claim', 95, ['done' => 4]);
+check($c === 200 && $hc['credited'] === 100, '건강: 하루 100P');
+check(req('POST', '/v1/health/claim', 95, ['done' => 4])[1]['code'] === 'ALREADY_CLAIMED', '건강: 하루 한 번');
+check($adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 0]])[0] === 200 && req('POST', '/v1/health/claim', 98, ['done' => 4])[0] === 403, '건강: 관리자가 끄면 403');
+$adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 1]]);
+
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

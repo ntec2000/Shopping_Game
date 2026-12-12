@@ -77,6 +77,7 @@ $app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
 $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
 $app->raffle->secret = (string) $conf('KG_SECRET', '');
+$app->extras->secret = (string) $conf('KG_SECRET', '');
 $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
 $app->admin->secureCookie = $env !== 'dev';
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)

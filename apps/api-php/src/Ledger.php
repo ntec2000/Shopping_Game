@@ -19,7 +19,8 @@ final class Ledger
 
     /** source_key 앞부분 → 하루 상한 분류. 목록에 없는 적립은 'etc'. */
     private const CATEGORY = ['attendance' => 'attendance', 'timer' => 'timer', 'reserve' => 'etc', 'video' => 'video', 'mini' => 'mini', 'quiz' => 'quiz',
-        'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm'];
+        'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm',
+        'mission3' => 'mission', 'invite' => 'invite', 'invited' => 'invite', 'stamp' => 'stamp', 'health' => 'health'];
     /** 하루 상한에서 빼는 적립 (출석 7일 보너스, 기기 합치기, 관리자 조정) */
     private const EXEMPT = ['attendance-week', 'merge', 'admin', 'raffle'];
 

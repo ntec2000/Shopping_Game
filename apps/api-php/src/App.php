@@ -16,6 +16,7 @@ use Kkb\Services\Fun;
 use Kkb\Services\Farm;
 use Kkb\Services\AuctionMeta;
 use Kkb\Services\Raffle;
+use Kkb\Services\Extras;
 use Kkb\Services\Link;
 use Kkb\Services\Live;
 use Kkb\Services\MiniGames;
@@ -49,6 +50,7 @@ final class App
     public Farm $farm;
     public AuctionMeta $auctionMeta;
     public Raffle $raffle;
+    public Extras $extras;
     public Events $events;
 
     public function __construct(
@@ -86,6 +88,8 @@ final class App
         $this->admin->news = $this->news;
         $this->farm = new Farm($db, $ledger);
         $this->raffle = new Raffle($db, $ledger);
+        $this->extras = new Extras($db, $ledger);
+        $this->extras->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->admin->auctionMeta = $this->auctionMeta;
         $this->events = new Events($db, $cfg);
         $this->events->samplePath = "$data/events-sample.json";
@@ -129,7 +133,8 @@ final class App
     /** 경로 앞부분 → 기능 이름 */
     private const FEATURE_PATHS = ['/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
-        '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges'];
+        '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
+        '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health'];
 
     /** @return array<string,bool> */
     private function features(): array
@@ -175,6 +180,14 @@ final class App
             ['POST', '#^/v1/farm/harvest$#', fn ($u) => $this->farm->harvest($u)],
             ['GET', '#^/v1/raffle$#', fn ($u) => $this->raffle->status($u)],
             ['POST', '#^/v1/raffle/claim$#', fn ($u) => $this->raffle->claim($u)],
+            ['GET', '#^/v1/missions$#', fn ($u) => $this->extras->missions($u)],
+            ['POST', '#^/v1/missions/claim$#', fn ($u) => $this->extras->claimMissions($u)],
+            ['GET', '#^/v1/ranking$#', fn ($u) => $this->extras->ranking($u)],
+            ['GET', '#^/v1/invite$#', fn ($u) => $this->extras->invite($u)],
+            ['POST', '#^/v1/invite/redeem$#', fn ($u) => $this->extras->redeem($u, $body()['code'] ?? null)],
+            ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u)],
+            ['POST', "#^/v1/stamps/$id$#", fn ($u, $k, $a) => $this->extras->stamp($u, $a)],
+            ['POST', '#^/v1/health/claim$#', fn ($u) => $this->extras->claimHealth($u, $body()['done'] ?? null)],
             ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
             ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
             ['POST', '#^/v1/quiz/bank/start$#', fn ($u) => $this->quizBank->start($u, $body()['category'] ?? null)],
