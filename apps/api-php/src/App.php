@@ -84,6 +84,8 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list()]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
+            $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $route = $this->route($req);
             if ($route === null) throw ApiError::notFound('없는 경로예요');
@@ -99,6 +101,25 @@ final class App
         } catch (\Throwable $e) {
             error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
             return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
+        }
+    }
+
+    /** 경로 앞부분 → 기능 이름 */
+    private const FEATURE_PATHS = ['/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+        '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/rewards/attendance' => 'attendance',
+        '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges'];
+
+    /** @return array<string,bool> */
+    private function features(): array
+    {
+        $f = $this->cfg->get('features');
+        return array_map(fn ($v) => (int) $v === 1, is_array($f) ? $f : []);
+    }
+
+    private function guardFeature(string $path): void
+    {
+        foreach (self::FEATURE_PATHS as $pre => $name) {
+            if (str_starts_with($path, $pre) && (int) ($this->cfg->get("features.$name") ?? 1) !== 1) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
         }
     }
 

@@ -35,7 +35,9 @@ final class Admin
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
         'quizBank.pointsPerCorrect' => [0, 1000], 'quizBank.dailyRuns' => [0, 100], 'quizBank.autoHideReports' => [2, 100], 'fun.fortune' => [0, 5000],
         'game.winReward' => [0, 10000], 'reserveReward' => [0, 5000],
-    ];
+    ] + self::FEATURES;
+    /** 기능 켜기(1)·끄기(0) */
+    public const FEATURES = ['features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1]];
     private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
@@ -210,7 +212,9 @@ final class Admin
         $vals = $b['values'] ?? null;
         if (!is_array($vals) || !$vals) throw ApiError::badRequest('BAD_POLICY', '바꿀 값을 보내 주세요');
         $ranges = $this->policy()['ranges'];
-        $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'");
+        // 읽고-바꾸고-쓰기를 한 트랜잭션 + 행 잠금으로: 두 관리자 저장이 겹쳐도 서로의 변경을 덮지 않는다
+        return $this->db->tx(function () use ($vals, $ranges) {
+        $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy' FOR UPDATE");
         $cur = $row ? (json_decode((string) $row['config_value'], true) ?: []) : [];
         foreach ($vals as $k => $v) {
             if (!isset($ranges[$k])) throw ApiError::badRequest('BAD_POLICY', "바꿀 수 없는 값이에요: $k");
@@ -224,6 +228,7 @@ final class Admin
         $this->db->run("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', ?, ?)", [json_encode($cur), $ver]);
         $this->audit('policy', true, $vals);
         return ['ok' => true, 'version' => $ver];
+        });
     }
 
     // ───────── 매장 ─────────

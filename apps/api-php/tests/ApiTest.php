@@ -396,6 +396,10 @@ check($adm('POST', '/v1/admin/policy', ['values' => ['daily.total' => 5]])[1]['c
 check($adm('POST', '/v1/admin/policy', ['values' => ['payoutEnabled' => 1]])[1]['code'] === 'BAD_POLICY', '정책: 목록 밖 값 거부');
 check($adm('POST', '/v1/admin/policy', ['values' => ['daily.caps.quiz' => 1600, 'live.winPoints' => 1700]])[0] === 200
     && $adm('GET', '/v1/admin/policy')[1]['values']['daily.caps.quiz'] === 1600 && req('GET', '/v1/live', 1)[1]['policy']['winPoints'] === 1700, '정책 저장·즉시 반영');
+check(req('GET', '/v1/features', 1)[1]['fun'] === true, '기능 목록: 기본 켜짐');
+check($adm('POST', '/v1/admin/policy', ['values' => ['features.fun' => 2]])[1]['code'] === 'BAD_POLICY', '기능 끄기: 0/1만');
+check($adm('POST', '/v1/admin/policy', ['values' => ['features.fun' => 0]])[0] === 200 && req('GET', '/v1/features', 1)[1]['fun'] === false
+    && req('GET', '/v1/fun', 1)[1]['code'] === 'FEATURE_OFF' && req('GET', '/v1/live', 1)[0] === 200, '기능 끄기: 그 기능만 403');
 $pdo->exec("DELETE FROM kg_app_config WHERE config_key = 'policy'");
 check($adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'href' => 'javascript:alert(1)', 'active' => true])[1]['code'] === 'BAD_AD', '광고 링크 검사');
 [$c, $ad] = $adm('POST', '/v1/admin/ads', ['slot' => 'popup', 'title' => '관리자 공지', 'body' => '내용', 'href' => '#/live', 'active' => true]);

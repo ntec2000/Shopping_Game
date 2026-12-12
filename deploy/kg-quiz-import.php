@@ -17,7 +17,7 @@ foreach ([dirname(__DIR__) . '/kg-api', dirname((string) ($_SERVER['DOCUMENT_ROO
 $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES);
 echo '<!doctype html><meta name="viewport" content="width=device-width"><title>퀴즈 문제 넣기</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 14px}button{font:inherit;padding:12px 20px;border-radius:12px;border:0;background:#7950ea;color:#fff}li.d{color:#0b7c68}.x{color:#d6324a}</style><h1>상식 퀴즈 문제 넣기</h1>';
 if (!$root) exit('<p class=x>/kg-api/config.php 를 찾지 못했어요.</p>');
-$files = array_merge(glob("$root/sql/0013_quiz_bank_v5.sql") ?: [], glob("$root/sql/0013_quiz_part*.sql") ?: []);
+$files = array_merge(glob("$root/sql/0013_quiz_bank_v5.sql") ?: [], glob("$root/sql/0013_quiz_part*.sql") ?: [], glob("$root/sql/0017_quiz_extra.sql") ?: []);
 if (count($files) < 2) exit('<p class=x>/kg-api/sql/ 에 0013_quiz_bank_v5.sql 과 0013_quiz_part*.sql 파일을 올려 주세요.</p>');
 $conf = (array) (static fn () => require "$root/config.php")();
 try {
