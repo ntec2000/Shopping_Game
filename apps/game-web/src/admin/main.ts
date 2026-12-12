@@ -200,6 +200,9 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
   arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
   events: ['전국 공연·행사', 'KOPIS·관광공사 공공데이터 (기본 꺼짐)'],
+  missions: ['오늘의 미션', '매일 바뀌는 3개, 다 하면 300P'], ranking: ['주간 랭킹', 'TOP10 (이름은 가림, 상금 없음)'],
+  invite: ['친구 초대', '까까바 회원 연결 후 서로 500P'], stamps: ['단골 스탬프', '하루 1개, 10개면 1,000P'],
+  health: ['건강 체크', '걷기·물·스트레칭·수면 (기록은 기기에만), 하루 100P'], inbox: ['알림함', '오늘 할 일 모아 보기'],
 };
 async function features(box: HTMLElement) {
   const r = await req('GET', 'policy');

@@ -7,6 +7,7 @@ import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { QUIZ_GAMES } from './quiz.ts';
 import { featureOn } from '../ui/features.ts';
+import { stampBox } from './extras.ts';
 
 let cache: Promise<StoreCatalog> | null = null;
 export const loadStores = () => (cache ??= api.stores().catch((e) => { cache = null; throw e; }));
@@ -52,7 +53,10 @@ export function playHubPage(): Page {
             h('a', { class: 'funrow__tile', href: '#/farm' }, h('span', { 'aria-hidden': 'true' }, '🌱'), h('b', {}, '까까 텃밭'), h('small', {}, '키우면 할인권')),
             h('a', { class: 'funrow__tile', href: '#/raffle' }, h('span', { 'aria-hidden': 'true' }, '🎟️'), h('b', {}, '주간 응모'), h('small', {}, '일요일 추첨')),
             h('a', { class: 'funrow__tile', href: '#/interests' }, h('span', { 'aria-hidden': 'true' }, '🎯'), h('b', {}, '내 관심사'), h('small', {}, '맞춤 추천')),
-            h('a', { class: 'funrow__tile', href: '#/events' }, h('span', { 'aria-hidden': 'true' }, '🎭'), h('b', {}, '공연·행사'), h('small', {}, '전국 이번 주')))),
+            h('a', { class: 'funrow__tile', href: '#/events' }, h('span', { 'aria-hidden': 'true' }, '🎭'), h('b', {}, '공연·행사'), h('small', {}, '전국 이번 주')),
+            h('a', { class: 'funrow__tile', href: '#/missions' }, h('span', { 'aria-hidden': 'true' }, '✅'), h('b', {}, '오늘의 미션'), h('small', {}, '3개 하면 +300P')),
+            h('a', { class: 'funrow__tile', href: '#/health' }, h('span', { 'aria-hidden': 'true' }, '💪'), h('b', {}, '건강 체크'), h('small', {}, '걷기·물·명상')),
+            h('a', { class: 'funrow__tile', href: '#/ranking' }, h('span', { 'aria-hidden': 'true' }, '🏆'), h('b', {}, '주간 랭킹'), h('small', {}, 'TOP 10')))),
         h('a', { class: 'tv-banner', href: '#/trivia' }, h('span', { 'aria-hidden': 'true' }, '🧠'),
           h('span', {}, h('b', {}, '상식 퀴즈 49분야 · 7만 문제'), h('small', {}, '역사·여행·수도·국기·신조어… 맞힐 때마다 20P'))),
         h('section', { class: 'games', 'aria-label': '게임' },
@@ -121,6 +125,9 @@ export function storePage(id: string): Page {
       const s = (await loadStores()).stores.find((x) => x.id === id);
       if (!s) { set(el, h('div', { class: 'empty' }, h('h2', {}, '없는 매장이에요'), h('a', { class: 'btn', href: '#/stores' }, '매장 목록'))); return; }
       document.querySelector('.topbar__title')?.replaceChildren(s.name);
+      const stampSlot = h('div', {});
+      const stampLoad = () => { if (featureOn('stamps')) api.stamps().then((v) => stampSlot.replaceChildren(h('h3', { class: 'stp__t' }, '⭐ 단골 스탬프'), stampBox(s.id, v, stampLoad)), () => {}); };
+      stampLoad();
       const bar = chipBar([{ id: 'st-menu', label: '메뉴', count: s.items.length }, { id: 'st-game', label: '게임' }, { id: 'st-info', label: '매장 정보' }], '매장 안내 바로 가기');
       set(el,
         h('section', { class: 'sheet store-hero' },
@@ -142,6 +149,7 @@ export function storePage(id: string): Page {
           s.intro ? h('p', {}, s.intro) : null,
           storeInfoList(s),
           s.items.some((i) => i.credit) ? h('p', { class: 'tr-credit' }, '사진: ', s.items.filter((i) => i.credit).map((i) => `${i.name} ${i.credit}`).join(' / '), ' (위키미디어 공용)') : null,
+          stampSlot,
           h('p', { class: 'notice' }, s.registered ? '관리자가 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임용 가상 매장이에요. 실제로 주문할 수 없어요.')));
       bar.watch(); page.dispose = bar.dispose;
     } catch { set(el, retryView(load)); }

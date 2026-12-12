@@ -1406,3 +1406,52 @@ a.evcard:active { background: var(--surface-2); }
 .evfoot p { margin: 0 0 4px; }
 .evfoot a { color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { .evlist[aria-busy='true'] { transition: none; } }
+
+/* ───── v9 작은 기능: 미션·랭킹·초대·스탬프·지갑·알림함 ───── */
+.ms-list, .rk-list, .stp-list, .wl-list, .ib-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.ms-list li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border-radius: 14px; background: var(--surface-2, var(--purple-wash)); }
+.ms-list a { font-weight: 700; color: inherit; text-decoration: none; }
+.ms-list small { color: var(--purple-ink); font-weight: 600; }
+.ms-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-content: center; font-weight: 800; }
+.ms-list .is-done .ms-check { background: var(--mint, #30D1B4); border-color: transparent; color: #fff; }
+.ms-list .is-done a { text-decoration: line-through; opacity: .7; }
+.rk-list li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); }
+.rk-list li.is-me { border-color: var(--purple); background: var(--purple-wash); font-weight: 700; }
+.rk-n { font-size: 1.1rem; text-align: center; }
+.rk-me { font-weight: 700; margin: 8px 0; }
+.iv-code { font-size: 2rem; font-weight: 800; letter-spacing: .18em; text-align: center; margin: 8px 0 12px; color: var(--purple-ink); }
+.stp { margin-top: 12px; }
+.stp__t { margin: 16px 0 6px; font-size: 1rem; }
+.stp__row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-bottom: 6px; }
+.stp__dot { aspect-ratio: 1; border-radius: 50%; border: 2px dashed var(--line); display: grid; place-content: center; font-size: .8rem; color: #fff; }
+.stp__dot.is-on { border: 0; background: var(--purple); }
+.stp-list li, .wl-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.wl-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wl-item p { margin: 2px 0; }
+.wl-side { display: grid; gap: 6px; justify-items: end; }
+.btn--sm { min-height: 36px; padding: 0 12px; font-size: .85rem; }
+.ib-list a { display: grid; grid-template-columns: 28px 1fr 16px; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--line); color: inherit; text-decoration: none; }
+.ib-go { color: var(--purple); font-size: 1.3rem; }
+
+/* ───── 건강 체크 ───── */
+.hl-note { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 196, 0, .12); color: #FFD873; border: 1px solid rgba(255, 196, 0, .3); font-size: .875rem; line-height: 1.5; }
+.hl-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 12px; }
+.hl-card { padding: 12px; border-radius: 14px; border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
+.hl-field { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 4px 8px; }
+.hl-field small { grid-column: 1 / -1; }
+.hl-num { min-height: 44px; text-align: right; }
+.hl-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.hl-bar i { display: block; height: 100%; background: var(--mint, #30D1B4); }
+.hl-cups { display: flex; flex-wrap: wrap; gap: 4px; }
+.hl-cup { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 1.2rem; opacity: .35; cursor: pointer; }
+.hl-cup.is-on { opacity: 1; border-color: var(--purple); background: var(--purple-wash); }
+.hl-timer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hl-clock { font-size: 1.4rem; }
+.hl-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 120px; align-items: end; }
+.hl-week span { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; gap: 4px; }
+.hl-week i { align-self: end; display: block; border-radius: 6px 6px 2px 2px; background: var(--purple-wash); border: 1px solid var(--purple); }
+.hl-week i.is-goal { background: var(--purple); }
+.hl-quiz { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.hl-goals summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.hl-goals .hl-field { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .hl-bar i { transition: none; } }

@@ -1,0 +1,133 @@
+import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
+import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
+import { featureOn } from '../ui/features.ts';
+import { play } from '../ui/sfx.ts';
+import { refreshPoints, type Page } from '../ui/shell.ts';
+import { kstDay } from '../config.ts';
+import { doneCount, loadHealth } from '../health/health.ts';
+import { loading, retryView, showError } from './common.ts';
+import { loadStores } from './play.ts';
+
+/** 공통: 불러오기 → 그리기, 실패하면 다시 시도 */
+function page(title: string, draw: (el: HTMLElement, reload: () => void) => Promise<void>): Page {
+  const el = h('div', {});
+  const load = () => { el.replaceChildren(loading(2)); draw(el, load).catch(() => el.replaceChildren(retryView(load))); };
+  load();
+  return { el, title };
+}
+const sheet = (id: string, title: string, side: Node | string | null, ...body: (Node | null)[]) =>
+  h('section', { class: 'sheet', 'aria-labelledby': id }, h('div', { class: 'sheet__head' }, h('h2', { id }, title), side), ...body);
+const claimBtn = (label: string, disabled: boolean, fn: () => Promise<void>) => {
+  const b = h('button', { type: 'button', class: 'btn btn--block btn--lg', disabled }, label);
+  b.addEventListener('click', () => void withBusy(b, async () => { try { await fn(); } catch (e) { showError(e); } }));
+  return b;
+};
+
+/** 오늘의 미션 3개 → 모두 하면 보너스 */
+export function missionCard(m: MissionsView, reload: () => void) {
+  const n = m.missions.filter((x) => x.done).length;
+  return sheet('ms-h', '오늘의 미션', h('span', { class: 'muted num' }, `${n}/3`),
+    h('ol', { class: 'ms-list' }, ...m.missions.map((x) => h('li', { class: x.done ? 'is-done' : undefined },
+      h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: x.href }, x.name), h('small', {}, x.done ? '완료' : '하러 가기')))),
+    claimBtn(m.claimed ? '오늘 보너스 받음' : n < 3 ? `3개 모두 하면 +${m.bonus}P` : `보너스 ${m.bonus}P 받기`, m.claimed || n < 3, async () => {
+      const r = await api.missionsClaim(); play('coin'); toast(`미션 보너스 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
+    }));
+}
+export const missionsPage = () => page('오늘의 미션', async (el, reload) => {
+  el.replaceChildren(missionCard(await api.missions(), reload), h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
+});
+
+/** 주간 랭킹 TOP10 (이번 주 월요일부터 모은 포인트, 이름은 가림) */
+export const rankingPage = () => page('주간 랭킹', async (el) => {
+  const r = await api.ranking();
+  const medal = ['🥇', '🥈', '🥉'];
+  el.replaceChildren(
+    sheet('rk-h', '이번 주 TOP 10', h('span', { class: 'muted num' }, `${r.week}부터`),
+      r.top.length ? h('ol', { class: 'rk-list' }, ...r.top.map((x) => h('li', { class: x.me ? 'is-me' : undefined },
+        h('span', { class: 'rk-n num' }, medal[x.rank - 1] ?? String(x.rank)), h('span', {}, x.me ? '나' : x.name), h('b', { class: 'num' }, `${fmtNum(x.points)}P`))))
+        : h('p', { class: 'muted' }, '아직 이번 주 기록이 없어요. 첫 번째 주인공이 되어 보세요!'),
+      h('p', { class: 'rk-me' }, r.me.rank ? `내 순위 ${fmtNum(r.me.rank)}위 · ${fmtNum(r.me.points)}P` : '이번 주에 포인트를 모으면 순위가 나와요'),
+      r.me.rank && r.me.rank <= 10 ? h('p', { class: 'tag' }, '🏅 TOP10 배지 후보') : null),
+    h('p', { class: 'notice' }, '랭킹은 재미로 보는 기록이에요. 다른 사람의 아이디는 가려서 보여 주고, 순위에 따른 상금은 없어요.'));
+});
+
+/** 친구 초대: 내 코드 공유, 친구 코드 넣기 (까까바 회원 연결 후) */
+export const invitePage = () => page('친구 초대', async (el, reload) => {
+  const v: InviteView = await api.invite();
+  const copy = h('button', { type: 'button', class: 'btn btn--mint' }, '코드 복사');
+  copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v.code); toast('초대 코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
+  const share = h('button', { type: 'button', class: 'btn' }, '공유하기');
+  share.hidden = !('share' in navigator);
+  share.addEventListener('click', () => { void navigator.share?.({ text: `까까바 리워드에서 같이 할인권 모아요! 초대 코드: ${v.code}` }).catch(() => {}); });
+  const input = h('input', { class: 'input', inputmode: 'text', maxlength: '8', autocomplete: 'off', placeholder: '친구 코드 8자리', 'aria-label': '친구 초대 코드' }) as HTMLInputElement;
+  const go = claimBtn(v.redeemed ? '이미 코드를 넣었어요' : '코드 넣고 받기', v.redeemed, async () => {
+    const r = await api.inviteRedeem(input.value); play('coin'); toast(`초대 보상 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
+  });
+  el.replaceChildren(
+    sheet('iv-h', '내 초대 코드', h('span', { class: 'muted num' }, `${v.invited}/${v.max}명`),
+      h('p', { class: 'iv-code num', 'aria-label': `초대 코드 ${v.code.split('').join(' ')}` }, v.code),
+      h('div', { class: 'cta-row' }, copy, share),
+      h('p', { class: 'muted' }, `친구가 내 코드를 넣으면 나와 친구 모두 ${fmtNum(v.points)}P를 받아요.`)),
+    sheet('iv-r', '친구 코드 넣기', null, input, go,
+      h('p', { class: 'muted' }, '까까바 앱 회원으로 연결한 뒤 한 번만 넣을 수 있어요. 하루에 받는 초대 포인트에는 한도가 있어요.')),
+    h('p', { class: 'notice' }, '함께 깎기(친구와 같이 할인)는 다음 업데이트 후보예요.'));
+});
+
+/** 매장 단골 스탬프: 하루 1개, 10개 모으면 포인트 */
+export function stampBox(storeId: string, v: StampsView, reload: () => void) {
+  const mine = v.stores.find((x) => x.storeId === storeId) ?? { stamps: 0, rewards: 0 };
+  return h('div', { class: 'stp', 'data-feature': 'stamps' },
+    h('div', { class: 'stp__row', role: 'img', 'aria-label': `스탬프 ${mine.stamps}/${v.goal}개` }, ...Array.from({ length: v.goal }, (_, i) => h('span', { class: `stp__dot${i < mine.stamps ? ' is-on' : ''}`, 'aria-hidden': 'true' }, i < mine.stamps ? '★' : ''))),
+    h('p', { class: 'muted num' }, `${mine.stamps}/${v.goal}개 · 다 모으면 ${fmtNum(v.points)}P${mine.rewards ? ` · 완성 ${mine.rewards}번` : ''}`),
+    claimBtn(v.stampedToday ? '오늘 스탬프는 찍었어요' : '오늘 스탬프 찍기', v.stampedToday, async () => {
+      const r = await api.stamp(storeId); play('coin'); toast(r.credited ? `스탬프 완성! ${fmtNum(r.credited)}P` : '스탬프를 찍었어요'); void refreshPoints(r.balance); reload();
+    }));
+}
+export const stampsPage = () => page('단골 스탬프', async (el) => {
+  const [v, cat] = await Promise.all([api.stamps(), loadStores()]);
+  const name = (id: string) => cat.stores.find((s) => s.id === id)?.name ?? id;
+  el.replaceChildren(
+    sheet('sp-h', '내 단골 매장', h('span', { class: 'muted' }, v.stampedToday ? '오늘 찍음' : '오늘 1개 가능'),
+      v.stores.length ? h('ul', { class: 'stp-list' }, ...v.stores.map((s) => h('li', {}, h('a', { href: `#/store/${s.storeId}` }, name(s.storeId)), h('span', { class: 'num' }, `★ ${s.stamps}/${v.goal}`))))
+        : h('p', { class: 'muted' }, '매장 화면에서 하루 1번 스탬프를 찍을 수 있어요.')),
+    sheet('sp-a', '스탬프 찍을 매장 고르기', null, h('div', { class: 'strip' }, ...cat.stores.slice(0, 20).map((s) => h('a', { class: 'chip', href: `#/store/${s.id}` }, s.name)))),
+    h('p', { class: 'notice' }, `가상 매장 스탬프예요. 하루에 한 매장 1개, ${v.goal}개를 모으면 ${fmtNum(v.points)}P를 받아요.`));
+});
+
+/** 쿠폰 지갑: 바꾼 할인권 모두 보기·코드 복사 */
+export const walletPage = () => page('쿠폰 지갑', async (el) => {
+  const list: Coupon[] = await api.coupons();
+  const total = list.reduce((a, c) => a + c.faceValueWon, 0);
+  el.replaceChildren(
+    sheet('wl-h', '내 할인권', h('span', { class: 'muted num' }, `${list.length}장 · ${fmtNum(total)}원`),
+      list.length ? h('ul', { class: 'wl-list' }, ...list.map((c) => {
+        const b = h('button', { type: 'button', class: 'btn btn--sm', 'aria-label': `${c.title} 코드 복사` }, '복사');
+        b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c.code); toast('코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
+        return h('li', { class: 'wl-item' },
+          h('div', {}, h('b', {}, c.title), h('p', { class: 'num muted' }, c.code), h('small', { class: 'muted' }, new Date(c.at).toLocaleDateString('ko-KR'))),
+          h('div', { class: 'wl-side' }, h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'), b));
+      })) : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요.'),
+      h('a', { class: 'btn btn--block', href: '#/exchange' }, '포인트로 할인권 바꾸기')),
+    h('p', { class: 'notice' }, '"연결 대기" 할인권은 까까바 앱과 연결하면 앱으로 보내져요. 현금으로 바꿀 수 없어요.'));
+});
+
+/** 알림함: 오늘 할 일을 모아 보여 줌 (기기 안에서 계산, 서버 저장 없음) */
+export const inboxPage = () => page('알림함', async (el) => {
+  const day = kstDay(Date.now());
+  const opt = <T,>(on: boolean, p: () => Promise<T>) => (on ? p().catch(() => null) : Promise.resolve(null));
+  const [sum, ms, farm, raffle, st] = await Promise.all([api.summary(), opt(featureOn('missions'), () => api.missions()), opt(featureOn('fun'), () => api.farm()),
+    opt(featureOn('fun'), () => api.raffle()), opt(featureOn('stamps'), () => api.stamps())]);
+  const hs = loadHealth(), hd = hs.days[day];
+  const items: [string, string, string][] = [];
+  if (featureOn('attendance') && !sum.attendance.todayClaimed) items.push(['📅', '오늘 출석 체크를 아직 안 했어요', '#/']);
+  if (ms && !ms.claimed) items.push(['🎯', `오늘의 미션 ${ms.missions.filter((m) => m.done).length}/3 · 다 하면 +${ms.bonus}P`, '#/missions']);
+  if (farm && (farm.lastDay !== day || farm.activityReady > 0)) items.push(['🌱', farm.lastDay !== day ? '텃밭 물방울을 받을 수 있어요' : `활동 물방울 ${farm.activityReady}개가 기다려요`, '#/farm']);
+  if (raffle && !raffle.claimedToday && raffle.tickets < raffle.cap) items.push(['🎟️', '오늘 응모권을 받을 수 있어요', '#/raffle']);
+  if (st && !st.stampedToday) items.push(['⭐', '오늘 단골 스탬프를 찍을 수 있어요', '#/stamps']);
+  if (featureOn('health') && (!hd || doneCount(hd, hs.goals) < 3)) items.push(['💧', '건강 체크 3개를 하면 보상을 받아요', '#/health']);
+  if (featureOn('live')) items.push(['⏰', '실시간 경매는 15분마다 열려요', '#/live']);
+  el.replaceChildren(
+    sheet('ib-h', '오늘 할 일', h('span', { class: 'muted num' }, `${items.length}개`),
+      h('ul', { class: 'ib-list' }, ...items.map(([i, t, href]) => h('li', {}, h('a', { href }, h('span', { 'aria-hidden': 'true' }, i), h('span', {}, t), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›')))))),
+    h('p', { class: 'notice' }, '알림함은 이 화면을 열 때 기기에서 바로 계산해요. 푸시 알림은 앱 연동 후 후보예요.'));
+});

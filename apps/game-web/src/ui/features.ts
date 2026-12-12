@@ -4,7 +4,8 @@ import { inApp } from '../bridge.ts';
 /** 화면 경로 → 기능 (관리자가 끄면 메뉴를 숨기고 들어와도 안내만 보여 줌) */
 const ROUTES: [RegExp, Feature][] = [
   [/^#\/live\b/, 'live'], [/^#\/game\b/, 'auction'], [/^#\/(memory|shoot|quiz|easy)\b/, 'mini'], [/^#\/trivia\b/, 'quiz'],
-  [/^#\/videos\b/, 'video'], [/^#\/(roulette|jackpot|fortune|lotto|farm|raffle)\b/, 'fun'], [/^#\/arcade\b/, 'arcade'], [/^#\/badges\b/, 'badges'], [/^#\/events\b/, 'events'], [/^#\/exchange\b/, 'exchange'],
+  [/^#\/videos\b/, 'video'], [/^#\/(roulette|jackpot|fortune|lotto|farm|raffle)\b/, 'fun'], [/^#\/arcade\b/, 'arcade'], [/^#\/badges\b/, 'badges'], [/^#\/events\b/, 'events'], [/^#\/(exchange|wallet)\b/, 'exchange'],
+  [/^#\/missions\b/, 'missions'], [/^#\/ranking\b/, 'ranking'], [/^#\/invite\b/, 'invite'], [/^#\/stamps\b/, 'stamps'], [/^#\/health\b/, 'health'], [/^#\/inbox\b/, 'inbox'],
 ];
 let flags: Partial<Record<Feature, boolean>> = {};
 let loaded: Promise<void> | null = null;

@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -80,6 +80,14 @@ export class HttpApi implements Api {
   farmHarvest = () => this.call<FarmView>('POST', '/v1/farm/harvest');
   raffle = () => this.call<RaffleView>('GET', '/v1/raffle');
   raffleClaim = () => this.call<RaffleView>('POST', '/v1/raffle/claim');
+  missions = () => this.call<MissionsView>('GET', '/v1/missions');
+  missionsClaim = () => this.call<PointsResult>('POST', '/v1/missions/claim');
+  ranking = () => this.call<RankingView>('GET', '/v1/ranking');
+  invite = () => this.call<InviteView>('GET', '/v1/invite');
+  inviteRedeem = (code: string) => this.call<PointsResult>('POST', '/v1/invite/redeem', { code });
+  stamps = () => this.call<StampsView>('GET', '/v1/stamps');
+  stamp = (storeId: string) => this.call<StampResult>('POST', `/v1/stamps/${encodeURIComponent(storeId)}`);
+  healthClaim = (done: number) => this.call<PointsResult>('POST', '/v1/health/claim', { done });
   triviaBank = () => this.call<TriviaBank>('GET', '/v1/quiz/bank');
   triviaStart = (category: string) => this.call<TriviaRun>('POST', '/v1/quiz/bank/start', { category });
   badges = () => this.call<{ stats: BadgeStats }>('GET', '/v1/badges');
