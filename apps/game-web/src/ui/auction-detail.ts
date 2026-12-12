@@ -44,8 +44,11 @@ export function auctionDetail(a: Auction) {
     bell.setAttribute('aria-pressed', String(on)); bell.textContent = on ? '🔔 알림 받는 중' : '🔕 경매 열리면 알림';
     toast(on ? '이 상품 경매가 열리면 알려 드릴게요 (미리보기)' : '알림을 껐어요');
   });
+  const photos = (a.photos ?? (a.img ? [a.img] : [])).filter(Boolean);
+  const gallery = photos.length > 1 ? h('div', { class: 'adt-gallery', role: 'list', 'aria-label': `${a.name} 사진 ${photos.length}장` },
+    ...photos.map((p, i) => h('img', { src: p, alt: `${a.name} 사진 ${i + 1}`, loading: 'lazy', decoding: 'async', role: 'listitem' }))) : null;
   return h('details', { class: 'detail adt', open: true },
-    h('summary', {}, '상품 상세'),
+    h('summary', {}, '상품 상세'), gallery,
     h('div', { class: 'adt-top' },
       h('span', { class: `adt-cond adt-cond--${COND_TONE[sp.condition] ?? 'new'}` }, sp.condition),
       h('small', { class: 'muted' }, COND_HELP[sp.condition] ?? '')),
@@ -59,6 +62,6 @@ export function auctionDetail(a: Auction) {
     h('div', { class: 'adt-sec' }, h('h3', {}, '구성품'), h('div', { class: 'adt-box' }, ...sp.box.map((b) => h('span', { class: 'chip' }, b)))),
     sp.warranty ? h('p', { class: 'muted' }, `보증: ${sp.warranty}`) : null,
     h('div', { class: 'adt-sec' }, bell),
-    a.credit ? h('p', { class: 'muted adt-credit' }, `사진: ${a.credit} (위키미디어 공용, 참고용·실제 판매 상품 아님)`) : null,
+    a.credit ? h('p', { class: 'muted adt-credit' }, `사진: ${a.credit}`, a.sourceUrl ? h('a', { href: a.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, ' 원문 보기') : null) : null,
     h('p', { class: 'muted' }, '게임용 예시 상품이에요. 정가·가격 추이·검수 항목은 예시 값이에요.'));
 }

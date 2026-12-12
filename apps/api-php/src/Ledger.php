@@ -19,9 +19,9 @@ final class Ledger
 
     /** source_key 앞부분 → 하루 상한 분류. 목록에 없는 적립은 'etc'. */
     private const CATEGORY = ['attendance' => 'attendance', 'timer' => 'timer', 'reserve' => 'etc', 'video' => 'video', 'mini' => 'mini', 'quiz' => 'quiz',
-        'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot'];
+        'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm'];
     /** 하루 상한에서 빼는 적립 (출석 7일 보너스, 기기 합치기, 관리자 조정) */
-    private const EXEMPT = ['attendance-week', 'merge', 'admin'];
+    private const EXEMPT = ['attendance-week', 'merge', 'admin', 'raffle'];
 
     /**
      * 포인트 기록. 적립(+)은 분류별 하루 상한과 전체 하루 상한(daily.total, 기본 10,000P)으로 잘라서 넣는다.

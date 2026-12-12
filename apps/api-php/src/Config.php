@@ -13,7 +13,7 @@ final class Config
         'version' => 'dev-2026-12-11',
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
         'daily' => ['total' => 10000, 'caps' => ['attendance' => 300, 'timer' => 1000, 'video' => 4000, 'mini' => 2400, 'quiz' => 1500,
-            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'etc' => 500]],
+            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'farm' => 3000, 'etc' => 500]],
         'attendanceWeekBonus' => 10000, // 7일 연속 출석 완성 보너스 (하루 상한 제외)
         'payoutEnabled' => false,
         'attendanceRewards' => [300, 300, 300, 300, 300, 300, 300],

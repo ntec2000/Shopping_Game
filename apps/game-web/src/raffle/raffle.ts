@@ -2,12 +2,12 @@
 // 추첨은 공개 시드로 누구나 다시 계산할 수 있게 한다 (같은 시드·같은 명단 → 같은 결과).
 
 export const WEEK_CAP = 7; // 한 주 최대 응모권 (하루 1장)
-export interface Prize { rank: number; name: string; count: number }
-/** 미리보기용 경품. 실제 경품·수량은 관리자가 정한다 */
+export interface Prize { rank: number; name: string; points: number; count: number }
+/** 경품 (포인트). 서버 config fun.raffle 과 같아야 한다 */
 export const PRIZES: Prize[] = [
-  { rank: 1, name: '5,000P', count: 1 },
-  { rank: 2, name: '1,000P', count: 5 },
-  { rank: 3, name: '500원 할인권', count: 20 },
+  { rank: 1, name: '5,000P', points: 5000, count: 1 },
+  { rank: 2, name: '1,000P', points: 1000, count: 5 },
+  { rank: 3, name: '500P', points: 500, count: 20 },
 ];
 export interface Entry { id: string; tickets: number }
 export interface Win { id: string; rank: number; prize: string }

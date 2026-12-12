@@ -551,6 +551,70 @@ $adm('POST', "/v1/admin/quiz/$qid/toggle");
 [$c, $bd] = req('GET', '/v1/badges', 82);
 check($c === 200 && $bd['stats']['quizAnswered'] === 10 && $bd['stats']['quizCategories'] === 1 && $bd['stats']['auctionWins'] >= 0 && count($bd['stats']) === 10, '배지: 내 기록 숫자');
 
+
+// ── 까까 텃밭 ──
+[$c, $fm] = req('GET', '/v1/farm', 90);
+check($c === 200 && $fm['crop'] === null && $fm['drops'] === 0, '텃밭: 처음 상태');
+check(req('POST', '/v1/farm/water', 90, ['count' => 1])[1]['code'] === 'NO_CROP', '텃밭: 심기 전 물 주기 불가');
+check(req('POST', '/v1/farm/plant', 90, ['crop' => 'banana'])[0] === 422, '텃밭: 없는 작물');
+check(req('POST', '/v1/farm/plant', 90, ['crop' => 'tomato'])[1]['crop'] === 'tomato', '텃밭: 심기');
+check(req('POST', '/v1/farm/plant', 90, ['crop' => 'berry'])[1]['code'] === 'ALREADY_PLANTED', '텃밭: 두 번 심기 불가');
+[$c, $fd] = req('POST', '/v1/farm/daily', 90);
+check($c === 200 && $fd['got'] === 10 && $fd['drops'] === 10 && $fd['streak'] === 1, '텃밭: 하루 물방울 10개');
+check(req('POST', '/v1/farm/daily', 90)[1]['code'] === 'ALREADY_CLAIMED', '텃밭: 하루 한 번');
+check(req('POST', '/v1/farm/activity', 90)[1]['code'] === 'NOTHING_TO_CLAIM', '텃밭: 활동 없으면 활동 물방울 없음');
+req('POST', '/v1/rewards/attendance/claim', 90);
+[$c, $fa] = req('POST', '/v1/farm/activity', 90);
+check($c === 200 && $fa['got'] === 5 && $fa['activityReady'] === 0, '텃밭: 출석하면 활동 물방울 5개');
+[$c, $fw] = req('POST', '/v1/farm/water', 90, ['count' => 100]);
+check($c === 200 && $fw['used'] === 15 && $fw['grow'] === 150 && $fw['drops'] === 0, '텃밭: 가진 물방울만큼 물 주기');
+check(req('POST', '/v1/farm/harvest', 90)[1]['code'] === 'NOT_READY', '텃밭: 덜 자라면 수확 불가');
+$pdo->exec("UPDATE kg_farm SET drops = 100 WHERE user_id = '" . u(90) . "'");
+check(req('POST', '/v1/farm/water', 90, ['count' => 100])[1]['grow'] === 700, '텃밭: 목표를 넘겨 물을 쓰지 않음');
+$bal0 = (int) $pdo->query("SELECT balance FROM kg_reward_wallets WHERE user_id = '" . u(90) . "'")->fetchColumn();
+[$c, $fh] = req('POST', '/v1/farm/harvest', 90);
+check($c === 200 && $fh['points'] === 1000 && $fh['credited'] === 1000 && $fh['crop'] === null && $fh['harvests'] === 1 && $fh['balance'] === $bal0 + 1000, '텃밭: 수확하면 1,000P');
+check(req('POST', '/v1/farm/harvest', 90)[1]['code'] === 'NOT_READY', '텃밭: 두 번 수확 불가');
+$codes = burst(6, '/v1/farm/daily', 91, fn ($i) => idk());
+check(count(array_filter($codes, fn ($x) => $x[0] === 200)) === 1, '텃밭: 동시 요청에도 하루 물방울 한 번');
+
+// ── 주간 경품 응모 ──
+check(\Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 11:59:00 UTC') * 1000)) === '2026-W50' && \Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 12:00:00 UTC') * 1000)) === '2026-W51', '응모: 일요일 21시에 다음 주로');
+check(gmdate('Y-m-d H:i', intdiv(\Kkb\Services\Raffle::drawAt('2026-W50'), 1000)) === '2026-12-13 12:00', '응모: 추첨 시각 일요일 21시(KST)');
+$pool = [['a', 1], ['b', 7], ['c', 3]];
+check(\Kkb\Services\Raffle::pick('s1', $pool) === \Kkb\Services\Raffle::pick('s1', $pool) && count(\Kkb\Services\Raffle::pick('s1', $pool)) === 3, '응모: 같은 시드 같은 결과, 한 사람 한 번');
+[$c, $rf] = req('GET', '/v1/raffle', 92);
+check($c === 200 && $rf['tickets'] === 0 && $rf['claimedToday'] === false && $rf['cap'] === 7, '응모: 처음 상태');
+check(req('POST', '/v1/raffle/claim', 92)[1]['tickets'] === 1, '응모: 응모권 1장');
+check(req('POST', '/v1/raffle/claim', 92)[1]['code'] === 'ALREADY_CLAIMED', '응모: 하루 한 장');
+// 지난주 응모권을 넣고 추첨 확인 (한 번만, 당첨 포인트 적립)
+for ($i = 93; $i <= 96; $i++) $pdo->exec("INSERT INTO kg_raffle_tickets (user_id, day, week) VALUES ('" . u($i) . "', '2020-01-0" . ($i - 90) . "', '2020-W01')");
+[$c, $r1] = req('GET', '/v1/raffle', 93);
+check($c === 200 && $r1['last']['week'] === '2020-W01' && $r1['last']['entrants'] === 4 && count($r1['last']['winners']) === 4 && $r1['last']['myRank'] !== null, '응모: 지난주 추첨 (참여 4명 모두 당첨)');
+$sum = (int) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger WHERE source_key LIKE 'raffle:2020-W01:%'")->fetchColumn();
+check($sum === 5000 + 1000 * 3, '응모: 당첨 포인트 적립 (5,000 + 1,000×3)');
+req('GET', '/v1/raffle', 94);
+check((int) $pdo->query("SELECT COUNT(*) FROM kg_raffle_draws WHERE week = '2020-W01'")->fetchColumn() === 1 && (int) $pdo->query("SELECT COUNT(*) FROM kg_reward_ledger WHERE source_key LIKE 'raffle:2020-W01:%'")->fetchColumn() === 4, '응모: 추첨은 한 번만');
+
+// ── 경매 상품 상세 (관리자) ──
+[$c, $al] = req('GET', '/v1/auctions/p-fridge', 1);
+check($c === 200 && $al['spec']['condition'] === '전시' && $al['emoji'] === '🧊', '경매 상세: 파일 기본값');
+[$c, $aa] = $adm('GET', '/v1/admin/auctions');
+check($c === 200 && count($aa['items']) >= 38 && $aa['maxPhotos'] === 6, '관리자: 경매 상품 목록');
+[$c, $am] = $adm('POST', '/v1/admin/auctions/p-fridge/meta', ['detail' => '매장 전시 2개월', 'credit' => '테스트 매장 제공', 'sourceUrl' => 'https://example.com/p/1',
+  'spec' => ['condition' => '리퍼브', 'listPrice' => 4_500_000, 'checks' => ['작동', '외관'], 'box' => ['본품'], 'warranty' => '1년']]);
+check($c === 200 && $am['spec']['condition'] === '리퍼브' && $am['detail'] === '매장 전시 2개월', '관리자: 경매 상세 저장');
+check($adm('POST', '/v1/admin/auctions/p-fridge/meta', ['spec' => ['condition' => '가짜']])[0] === 422, '관리자: 상태 값 검사');
+check($adm('POST', '/v1/admin/auctions/p-fridge/meta', ['sourceUrl' => 'javascript:alert(1)'])[0] === 422, '관리자: 링크는 https만');
+$png = 'data:image/png;base64,' . base64_encode((function () { $im = imagecreatetruecolor(40, 30); ob_start(); imagepng($im); return ob_get_clean(); })());
+[$c, $ap] = $adm('POST', '/v1/admin/auctions/p-fridge/photos', ['image' => $png]);
+check($c === 200 && count($ap['photos']) === 1 && str_starts_with($ap['photos'][0], 'uploads/auc-p-fridge-'), '관리자: 경매 사진 올리기');
+[$c, $ag] = req('GET', '/v1/auctions/p-fridge', 1);
+check($ag['img'] === $ap['photos'][0] && $ag['credit'] === '테스트 매장 제공' && $ag['sourceUrl'] === 'https://example.com/p/1', '경매 상세: 관리자 사진·출처가 우선');
+check($adm('POST', '/v1/admin/auctions/p-fridge/photos', ['image' => 'data:image/gif;base64,R0lGOD'])[0] === 422, '관리자: 사진 형식 검사');
+[$c, $ad] = $adm('POST', '/v1/admin/auctions/p-fridge/photos/delete', ['index' => 0]);
+check($c === 200 && ($ad['photos'] ?? []) === [] && !is_file('/tmp/kg-uploads/' . basename($ap['photos'][0])), '관리자: 경매 사진 지우기(파일도)');
+
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

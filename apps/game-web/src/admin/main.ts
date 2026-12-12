@@ -5,7 +5,7 @@
  */
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { h } from '../ui/dom.ts';
-import { shrink } from '../ui/image.ts';
+import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
 
 // 관리자 화면과 API는 같은 호스트(kkakkaba.com/reward/admin → /api)여서 상대 주소를 쓴다
@@ -88,7 +88,7 @@ function showLogin(msg = '') {
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
-  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['live', '실시간 경매', live], ['quiz', '퀴즈 문제', quiz]]],
+  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['매장·광고', [['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
@@ -285,6 +285,53 @@ async function stores(box: HTMLElement) {
   if (!(r.stores as J[]).length) box.append(h('p', { class: 'ad-empty' }, '등록한 매장이 없어요. 위에서 첫 매장을 만들어 보세요. (기본 매장 20곳은 파일로 들어 있어요)'));
 }
 async function reload(box: HTMLElement, fn: (b: HTMLElement) => Promise<void>) { const n = h('div', {}); await fn(n); box.replaceChildren(...n.childNodes); }
+
+// ───────── 경매 상품 상세 (사진 여러 장 + 상태·정가·검수·구성품) ─────────
+async function auctions(box: HTMLElement) {
+  const r = await req('GET', 'auctions');
+  box.append(h('p', { class: 'ad-note' }, '사진은 매장(판매처)이 직접 준 사진이나 직접 찍은 사진만 올려 주세요. 다른 쇼핑몰·브랜드 사이트의 사진을 내려받아 올리면 저작권 침해가 될 수 있어요. 사진 제공자와 원문 링크를 꼭 적어 주세요.'));
+  for (const a of r.items as J[]) {
+    const sp = (a.spec ?? {}) as J;
+    const cond = h('select', { class: 'ad-input' }, ...(r.conditions as string[]).map((c) => h('option', { value: c, selected: c === (sp.condition ?? '새상품') }, c)));
+    const list = inp({ type: 'number', min: 0, step: 1000, value: sp.listPrice ?? '' });
+    const checks = inp({ maxlength: 400, value: (sp.checks ?? []).join(', '), placeholder: '쉼표로: 작동 확인, 외관 흠집, …' });
+    const boxes = inp({ maxlength: 400, value: (sp.box ?? []).join(', '), placeholder: '쉼표로: 본품, 보증서, …' });
+    const warranty = inp({ maxlength: 60, value: sp.warranty ?? '', placeholder: '예: 판매처 보증 1년' });
+    const detail = h('textarea', { class: 'ad-input', rows: 3, maxlength: 1000 }); detail.value = a.detail ?? '';
+    const credit = inp({ maxlength: 120, value: a.credit ?? '', placeholder: '예: ○○매장 제공, 직접 촬영' });
+    const src = inp({ maxlength: 300, value: a.sourceUrl ?? '', placeholder: 'https://… (선택)' });
+    const off = () => { const l = Number(list.value), s = Number(a.startPrice); return l > s ? `정가 대비 ${Math.round((1 - s / l) * 100)}% 낮은 시작가` : ''; };
+    const offEl = h('small', { class: 'ad-sub' }, off()); list.addEventListener('input', () => { offEl.textContent = off(); });
+    const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '상세 저장');
+    const split = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+    act(save, async () => {
+      await req('POST', `auctions/${a.id}/meta`, { detail: detail.value, credit: credit.value, sourceUrl: src.value,
+        spec: { condition: cond.value, listPrice: Math.round(Number(list.value) || 0), checks: split(checks.value), box: split(boxes.value), warranty: warranty.value } });
+      toast(`${a.name}: 상세를 저장했어요`);
+    });
+    const photos = (a.photos ?? []) as string[];
+    const gallery = h('div', { class: 'ad-items' }, ...photos.map((p, i) => {
+      const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
+      act(del, async () => { if (!confirm('이 사진을 지울까요?')) return; await req('POST', `auctions/${a.id}/photos/delete`, { index: i }); await reload(box, auctions); });
+      const url = p.startsWith('uploads/') ? `../${p}` : `../${p}`;
+      return h('div', { class: 'ad-item' }, h('img', { src: url, alt: '' }), h('span', {}, i === 0 ? '대표 사진' : `${i + 1}번`), p.startsWith('uploads/') ? del : h('small', {}, '기본 사진'));
+    }));
+    const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'ad-input', multiple: true });
+    const up = h('button', { class: 'ad-btn', type: 'button' }, '사진 올리기');
+    act(up, async () => {
+      const fs = [...(file.files ?? [])];
+      if (!fs.length) { toast('사진을 골라 주세요', true); return; }
+      for (const f of fs) await req('POST', `auctions/${a.id}/photos`, { image: await shrinkKeep(f, 1280) });
+      toast(`사진 ${fs.length}장을 올렸어요`); await reload(box, auctions);
+    });
+    box.append(h('details', { class: 'ad-card ad-details' },
+      h('summary', {}, h('b', {}, a.name), ` · ${a.category} · 시작가 ${won(a.startPrice)}원 · 사진 ${photos.length}장${a.status !== 'OPEN' ? ' · ' + a.status : ''}`),
+      h('h4', {}, `사진 (최대 ${r.maxPhotos}장, 첫 장이 대표)`), gallery, h('div', { class: 'ad-row ad-row--wrap' }, file, up),
+      h('div', { class: 'ad-grid' }, field('상태', cond), field('정가(원)', list, '시작가보다 높으면 할인율이 보여요'), offEl,
+        field('검수 항목', checks), field('구성품', boxes), field('보증', warranty), field('사진 제공', credit), field('원문 링크', src)),
+      field('설명', detail), h('div', { class: 'ad-actions' }, save)));
+  }
+}
 
 // ───────── 광고 ─────────
 const SLOT: Record<string, string> = { top: '위 배너', bottom: '아래 배너', popup: '공지 팝업' };

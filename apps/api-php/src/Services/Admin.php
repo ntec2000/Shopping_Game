@@ -72,6 +72,10 @@ final class Admin
             $m === 'POST' && $p === '/v1/admin/points' => $this->points($b()),
             $m === 'GET' && $p === '/v1/admin/policy' => $this->policy(),
             $m === 'POST' && $p === '/v1/admin/policy' => $this->savePolicy($b()),
+            $m === 'GET' && $p === '/v1/admin/auctions' => $this->am()->adminList(),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/meta$#', $p, $mm) => $this->logged('auction.meta', $this->am()->save($mm[1], $b())),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/photos$#', $p, $mm) => $this->logged('auction.photo', ['id' => $mm[1]] + array_intersect_key($this->am()->addPhoto($mm[1], $b()['image'] ?? null), ['photos' => 1])),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/photos/delete$#', $p, $mm) => $this->logged('auction.photo.delete', $this->am()->deletePhoto($mm[1], $b()['index'] ?? null)),
             $m === 'GET' && $p === '/v1/admin/stores' => $this->storeList(),
             $m === 'POST' && $p === '/v1/admin/stores' => $this->logged('store.create', $this->stores->create(self::OWNER, $b()['name'] ?? null, $b()['type'] ?? null, $b()['intro'] ?? null, true)),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items$#', $p, $mm) => $this->logged('store.item', $this->stores->addItem(self::OWNER, $mm[1], $b()['name'] ?? null, $b()['price'] ?? null, $b()['image'] ?? null)),
@@ -104,6 +108,8 @@ final class Admin
 
     public ?AdPoints $adPoints = null;
     public ?News $news = null;
+    public ?AuctionMeta $auctionMeta = null;
+    private function am(): AuctionMeta { return $this->auctionMeta ?? throw ApiError::notFound('경매 상세가 없어요'); }
     private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }

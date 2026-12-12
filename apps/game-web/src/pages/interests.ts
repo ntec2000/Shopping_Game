@@ -3,7 +3,7 @@ import type { Page } from '../ui/shell.ts';
 import { kstDay } from '../farm/farm.ts';
 import { HABIT_LATER, INTERESTS, habitsToday, loadInterests, quizFor, saveInterests, toggleHabit, type Interest } from '../interests/interests.ts';
 
-const QUIZ_NAME: Record<string, string> = { economy: '경제 상식', discount: '할인 계산', currency: '화폐', body: '인체', food: '세계 음식', sports: '스포츠', it: 'IT 용어', science: '과학', english: '영어 단어', movie: '영화와 감독', book: '책과 작가', ktravel: '국내 여행' };
+const QUIZ_NAME: Record<string, string> = { ai: 'AI·디지털 상식', economy: '경제 상식', discount: '할인 계산', currency: '화폐', body: '인체', food: '세계 음식', sports: '스포츠', it: 'IT 용어', science: '과학', english: '영어 단어', movie: '영화와 감독', book: '책과 작가', ktravel: '국내 여행' };
 
 /** 관심사 고르기 + 맞춤 추천 (미리보기: 기기에만 저장, 습관 체크는 포인트 없음) */
 export function interestsPage(): Page {

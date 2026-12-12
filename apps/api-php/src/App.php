@@ -13,6 +13,9 @@ use Kkb\Services\Ads;
 use Kkb\Services\Badges;
 use Kkb\Services\Game;
 use Kkb\Services\Fun;
+use Kkb\Services\Farm;
+use Kkb\Services\AuctionMeta;
+use Kkb\Services\Raffle;
 use Kkb\Services\Link;
 use Kkb\Services\Live;
 use Kkb\Services\MiniGames;
@@ -42,6 +45,9 @@ final class App
     public Admin $admin;
     public AdPoints $adPoints;
     public News $news;
+    public Farm $farm;
+    public AuctionMeta $auctionMeta;
+    public Raffle $raffle;
 
     public function __construct(
         private readonly Db $db,
@@ -58,7 +64,9 @@ final class App
         $root = dirname(__DIR__);
         $data = is_dir("$root/data") ? "$root/data" : dirname($root, 2) . '/data'; // 서버: /kg-api/data, 저장소: /data
         $this->mini = new MiniGames($db, $cfg, $ledger, (string) (getenv('KG_CATALOG') ?: "$data/catalog.json"));
-        $this->game->auctionMetaPath = "$data/auctions.json";
+        $this->auctionMeta = new AuctionMeta($db, $cfg);
+        $this->auctionMeta->filePath = "$data/auctions.json";
+        $this->game->meta = $this->auctionMeta;
         $this->stores = new Stores($db, $cfg);
         $this->link = new Link($db, $ledger);
         $this->ads = new Ads($db, "$data/ads.json");
@@ -74,6 +82,9 @@ final class App
         $this->admin->adPoints = $this->adPoints;
         $this->news = new News($db, $cfg);
         $this->admin->news = $this->news;
+        $this->farm = new Farm($db, $ledger);
+        $this->raffle = new Raffle($db, $ledger);
+        $this->admin->auctionMeta = $this->auctionMeta;
     }
 
     public function game(): Game { return $this->game; }
@@ -111,7 +122,7 @@ final class App
 
     /** 경로 앞부분 → 기능 이름 */
     private const FEATURE_PATHS = ['/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
-        '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/rewards/attendance' => 'attendance',
+        '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges'];
 
     /** @return array<string,bool> */
@@ -150,6 +161,14 @@ final class App
             ['GET', '#^/v1/fun$#', fn ($u) => $this->fun->status($u)],
             ['POST', '#^/v1/fun/(roulette|gift|fortune)$#', fn ($u, $k, $a) => $this->fun->play($u, $a)],
             ['POST', '#^/v1/fun/jackpot$#', fn ($u) => $this->fun->jackpot($u)],
+            ['GET', '#^/v1/farm$#', fn ($u) => $this->farm->status($u)],
+            ['POST', '#^/v1/farm/plant$#', fn ($u) => $this->farm->plant($u, $body()['crop'] ?? null)],
+            ['POST', '#^/v1/farm/daily$#', fn ($u) => $this->farm->daily($u)],
+            ['POST', '#^/v1/farm/activity$#', fn ($u) => $this->farm->claimActivity($u)],
+            ['POST', '#^/v1/farm/water$#', fn ($u) => $this->farm->water($u, $body()['count'] ?? 1)],
+            ['POST', '#^/v1/farm/harvest$#', fn ($u) => $this->farm->harvest($u)],
+            ['GET', '#^/v1/raffle$#', fn ($u) => $this->raffle->status($u)],
+            ['POST', '#^/v1/raffle/claim$#', fn ($u) => $this->raffle->claim($u)],
             ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
             ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
             ['POST', '#^/v1/quiz/bank/start$#', fn ($u) => $this->quizBank->start($u, $body()['category'] ?? null)],

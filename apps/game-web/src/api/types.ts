@@ -71,8 +71,10 @@ export interface Auction {
   emoji?: string; // 상품 일러스트 (예시 상품: 실제 브랜드·사진 아님)
   detail?: string; // 상품 상세
   img?: string; // 자유 라이선스 사진 (public/auctions/, 출처는 credit)
-  credit?: string; // 사진 출처 '작가 · 라이선스'
+  credit?: string | null; // 사진 출처 '작가 · 라이선스'
   spec?: AuctionSpec; // 상세 정보 (예시 값)
+  photos?: string[]; // 사진 여러 장 (관리자가 올린 사진 우선)
+  sourceUrl?: string | null; // 사진·정보 제공처 링크
   participants?: number; // 지금까지 이 상품에 입찰한 실제 회원 수
   todayParticipants?: number; // 오늘 입찰한 실제 회원 수
 }
@@ -166,6 +168,14 @@ export interface Api {
   fun(): Promise<FunStatus>;
   funPlay(kind: FunKind): Promise<FunResult>;
   jackpot(): Promise<JackpotResult>;
+  farm(): Promise<FarmView>;
+  farmPlant(crop: NonNullable<FarmView['crop']>): Promise<FarmView>;
+  farmDaily(): Promise<FarmView>;
+  farmActivity(): Promise<FarmView>;
+  farmWater(count: number): Promise<FarmView>;
+  farmHarvest(): Promise<FarmView>;
+  raffle(): Promise<RaffleView>;
+  raffleClaim(): Promise<RaffleView>;
   triviaBank(): Promise<TriviaBank>;
   triviaStart(category: string): Promise<TriviaRun>;
   triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;
@@ -205,6 +215,17 @@ export class ApiFailure extends Error implements ApiError {
 }
 
 /** 변경 요청마다 새 멱등키. 재시도 시에는 같은 키를 재사용해야 한다. */
+/** 까까 텃밭 (서버 판정, 물방울은 텃밭 전용) */
+export interface FarmView {
+  crop: 'tomato' | 'berry' | 'potato' | 'apple' | null; grow: number; drops: number; lastDay: string; streak: number; harvests: number;
+  activityReady: number; activityToday: number; got?: number; used?: number; points?: number; credited?: number; balance?: number;
+}
+/** 주간 경품 응모 (응모권은 하루 1장, 포인트로 살 수 없음) */
+export interface RaffleView {
+  week: string; drawAt: string; tickets: number; cap: number; claimedToday: boolean; prizes: { rank: number; points: number; count: number }[];
+  last: { week: string; seed: string; entrants: number; winners: { rank: number; points: number; name: string }[]; myRank: number | null; myPoints: number } | null;
+}
+
 export const newIdempotencyKey = () => crypto.randomUUID();
 
 /** 매장 광고 포인트 안내 (1P = 1원, 입금 확인형) */

@@ -7,7 +7,7 @@ export interface InterestDef { id: Interest; icon: string; name: string; desc: s
 export const INTERESTS: InterestDef[] = [
   { id: 'money', icon: '💰', name: '재테크·절약', desc: '경제 상식, 할인 계산, 앱테크', quiz: ['economy', 'discount', 'currency'], habits: ['오늘 아낀 돈 한 줄 기록', '출석 체크하기', '할인 계산 퀴즈 1판'] },
   { id: 'health', icon: '🏃', name: '건강·운동', desc: '걷기, 식단, 수면', quiz: ['body', 'food', 'sports'], habits: ['물 8잔 마시기', '스트레칭 3분', '밤 12시 전에 자기'] },
-  { id: 'tech', icon: '🤖', name: 'AI·기술', desc: 'IT 용어, 과학, 외국어', quiz: ['it', 'science', 'english'], habits: ['영어 단어 5개 외우기', 'IT 용어 퀴즈 1판', '새 앱 기능 하나 써 보기'] },
+  { id: 'tech', icon: '🤖', name: 'AI·기술', desc: 'AI 상식, IT 용어, 과학', quiz: ['ai', 'it', 'science'], habits: ['영어 단어 5개 외우기', 'IT 용어 퀴즈 1판', '새 앱 기능 하나 써 보기'] },
   { id: 'leisure', icon: '🎬', name: '여가·문화', desc: '영화·책·여행·맛집', quiz: ['movie', 'book', 'ktravel'], habits: ['영상 1편 보기', '오늘의 운세 보기', '무료 게임 1판'] },
 ];
 /** 나중에 정식 연결할 습관 미션 (앱 기능·기기 연동 필요, 지금은 안내만) */

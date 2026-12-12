@@ -16,6 +16,9 @@ import adData from '../../../../data/ads.json';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT_MODES, type ShootMode } from './minigames.ts';
 import { comboOf } from './combo.ts';
+import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plant, water, type FarmState } from '../farm/farm.ts';
+import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
+import type { FarmView, RaffleView } from './types.ts';
 import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
 
 const BASE_STORES = catalog.stores as StoreCatalog['stores'];
@@ -46,6 +49,8 @@ interface State {
   fun?: { day: string; done: Partial<Record<FunKind, { prize: number; slot: number | null; credited: number }>>; spins?: number };
   trivia?: { day: string; runs: number; stats: Record<string, { answered: number; correct: number; best: number }>; cur: { id: string; cat: string; ans: number[]; picks: (number | null)[]; earned: number } | null };
   reports?: string[];
+  farm?: FarmState & { actDay?: string; actGiven?: number };
+  raffle?: { days: string[]; draws: Record<string, { seed: string; wins: { rank: number; points: number; id: string }[]; entrants: number }> };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
   orders: ExchangeOrder[];
@@ -65,7 +70,8 @@ const fresh = (): State => ({
 const AUCTIONS: Auction[] = auctionMeta.items.map((a, i) => ({
   id: a.id, name: a.name, category: a.category, startPrice: String(a.startPrice), purchaseRatePermille: C.game.purchaseRatePermille,
   thumb: a.category, hue: (i * 47 + 262) % 360, emoji: a.emoji, detail: a.detail,
-  img: (a as { img?: string }).img, credit: (a as { credit?: string }).credit, spec: (a as { spec?: Auction['spec'] }).spec,
+  ...((x: { img?: string; credit?: string; source?: string }) => ({ img: x.img, photos: x.img ? [x.img] : [], credit: x.credit, sourceUrl: x.source }))(a as unknown as { img?: string }),
+  spec: (a as { spec?: Auction['spec'] }).spec,
 }));
 
 const VIDEOS: VideoItem[] = [
@@ -83,8 +89,8 @@ function crc32(str: string): number {
   for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
   return (~c) >>> 0;
 }
-const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot' };
-const EXEMPT = ['attendance-week', 'merge', 'admin'];
+const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm' };
+const EXEMPT = ['attendance-week', 'merge', 'admin', 'raffle'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
 };
@@ -288,6 +294,71 @@ export class MockApi implements Api {
       jackpot: { spins: f.spins ?? 0, dailySpins: J.dailySpins, stores: ids, pays: { three: J.three, two: J.two, none: J.none } } };
   }
   private todayStores() { const day = `${kstDay(this.now())}:${Math.floor(this.now() / 600_000)}`; return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.roulette.length); }
+  // ───── 까까 텃밭 (서버 Farm.php와 같은 규칙) ─────
+  private farmState() { return (this.s.farm ??= { ...newFarm() }); }
+  private farmView(extra: Partial<FarmView> = {}): FarmView {
+    const f = this.farmState(), d = kstDay(this.now());
+    const prefixes = this.s.ledger.filter((e) => e.amount > 0 && kstDay(Date.parse(e.at)) === d).map((e) => e.id.split(':')[0]!);
+    const given = f.actDay === d ? f.actGiven ?? 0 : 0;
+    return { crop: f.crop, grow: f.grow, drops: f.drops, lastDay: f.lastDay, streak: f.streak, harvests: f.harvests, activityReady: Math.max(0, activityDrops(prefixes) - given), activityToday: given, ...extra };
+  }
+  private farmDo<T extends Partial<FarmView>>(fn: (f: FarmState & { actDay?: string; actGiven?: number }) => [FarmState & { actDay?: string; actGiven?: number }, T]): FarmView {
+    try { const [n, extra] = fn(this.farmState()); this.s.farm = n; this.save(); return this.farmView(extra); }
+    catch (e) { if (e instanceof Error && !(e as { status?: number }).status) fail(409, 'FARM', e.message); throw e; }
+  }
+  async farm() { await delay(); return this.farmView(); }
+  async farmPlant(crop: NonNullable<FarmView['crop']>) { await delay(); return this.farmDo((f) => [{ ...f, ...plant(f, crop) }, {}]); }
+  async farmDaily() {
+    await delay();
+    return this.farmDo((f) => { const r = claimDaily(f, kstDay(this.now())); if (!r.got) throw new Error('오늘 물방울은 이미 받았어요'); return [{ ...f, ...r.state }, { got: r.got }]; });
+  }
+  async farmActivity() {
+    await delay();
+    const ready = this.farmView().activityReady, d = kstDay(this.now());
+    if (!ready) fail(409, 'NOTHING_TO_CLAIM', '새로 받을 활동 물방울이 없어요. 퀴즈·영상·출석을 해 보세요');
+    return this.farmDo((f) => [{ ...f, drops: f.drops + ready, actDay: d, actGiven: (f.actDay === d ? f.actGiven ?? 0 : 0) + ready }, { got: ready }]);
+  }
+  async farmWater(count: number) { await delay(); return this.farmDo((f) => { const n = water(f, count); return [{ ...f, ...n }, { used: f.drops - n.drops }]; }); }
+  async farmHarvest() {
+    await delay();
+    return this.farmDo((f) => {
+      const r = farmHarvest(f), name = CROPS.find((c) => c.id === f.crop)!.name;
+      const credited = this.credit(r.points, `텃밭 수확: ${name}`, `farm:${r.state.harvests}`);
+      return [{ ...f, ...r.state }, { points: r.points, credited, balance: this.s.points }];
+    });
+  }
+
+  // ───── 주간 경품 응모 (서버 Raffle.php와 같은 규칙, 다른 참가자는 가상) ─────
+  private static raffleWeek(ms: number) { // 일요일 21시 KST에 다음 주로
+    const d = new Date(ms + 12 * 3600_000); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
+    const y = d.getUTCFullYear(), w = 1 + Math.round((d.getTime() - Date.UTC(y, 0, 4)) / 86400_000 / 7 - 3 / 7 + ((new Date(Date.UTC(y, 0, 4)).getUTCDay() + 6) % 7) / 7);
+    return `${y}-W${String(w).padStart(2, '0')}`;
+  }
+  private static raffleDrawAt(ms: number) { const d = new Date(ms + 12 * 3600_000); const dow = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 6 - dow, 12); }
+  private raffleView(): RaffleView {
+    const r = (this.s.raffle ??= { days: [], draws: {} }), now = this.now(), week = MockApi.raffleWeek(now), d = kstDay(now);
+    const byWeek: Record<string, number> = {};
+    for (const day of r.days) { const w = MockApi.raffleWeek(Date.parse(`${day}T03:00:00Z`)); byWeek[w] = (byWeek[w] ?? 0) + 1; }
+    for (const [w, n] of Object.entries(byWeek)) if (w < week && !r.draws[w]) {
+      const entries = [{ id: 'me', tickets: Math.min(WEEK_CAP, n) }, ...Array.from({ length: 40 }, (_, i) => ({ id: `v${i}`, tickets: 1 + (i % 7) }))];
+      const wins = drawWinners(w, entries, PRIZES).map((x) => ({ rank: x.rank, points: PRIZES.find((p) => p.rank === x.rank)!.points, id: x.id }));
+      for (const [i, x] of wins.entries()) if (x.id === 'me') this.credit(x.points, `주간 경품 ${x.rank}등`, `raffle:${w}:${x.rank}:${i}`);
+      r.draws[w] = { seed: w, wins, entrants: entries.length }; this.save();
+    }
+    const lastW = Object.keys(r.draws).sort().pop(), last = lastW ? r.draws[lastW]! : null, me = last?.wins.find((x) => x.id === 'me');
+    return { week, drawAt: new Date(MockApi.raffleDrawAt(now)).toISOString(), tickets: byWeek[week] ?? 0, cap: WEEK_CAP, claimedToday: r.days.includes(d),
+      prizes: PRIZES.map((p) => ({ rank: p.rank, points: p.points, count: p.count })),
+      last: last && lastW ? { week: lastW, seed: last.seed, entrants: last.entrants, winners: last.wins.slice(0, 6).map((x) => ({ rank: x.rank, points: x.points, name: x.id === 'me' ? '나' : `회원 ${x.id.toUpperCase()}` })), myRank: me?.rank ?? null, myPoints: me?.points ?? 0 } : null };
+  }
+  async raffle() { await delay(); return this.raffleView(); }
+  async raffleClaim() {
+    await delay();
+    const v = this.raffleView();
+    if (v.claimedToday || v.tickets >= v.cap) fail(409, 'ALREADY_CLAIMED', '오늘 응모권은 이미 받았어요');
+    this.s.raffle!.days.push(kstDay(this.now())); this.save();
+    return this.raffleView();
+  }
+
   async jackpot(): Promise<JackpotResult> {
     await delay();
     const f = this.funToday(), J = C.fun.jackpot, n = this.todayStores().length;
