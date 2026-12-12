@@ -186,6 +186,7 @@ export interface Api {
   stamps(): Promise<StampsView>;
   stamp(storeId: string): Promise<StampResult>;
   healthClaim(done: number): Promise<PointsResult>;
+  lottoDraws(): Promise<LottoDraws>;
   triviaBank(): Promise<TriviaBank>;
   triviaStart(category: string): Promise<TriviaRun>;
   triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;
@@ -254,3 +255,5 @@ export interface RankingView { week: string; top: { rank: number; name: string; 
 export interface InviteView { code: string; invited: number; max: number; points: number; redeemed: boolean }
 export interface StampsView { goal: number; points: number; stampedToday: boolean; stores: { storeId: string; stamps: number; rewards: number }[] }
 export interface StampResult extends PointsResult { storeId: string; stamps: number; rewards: number }
+/** 로또 역대 당첨 번호: [회차, 날짜, n1..n6, 보너스]. sample=true면 개발용 예시 */
+export interface LottoDraws { source: string; count: number; draws: [number, string, number, number, number, number, number, number, number][]; sample?: boolean }

@@ -78,6 +78,7 @@ $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
 $app->raffle->secret = (string) $conf('KG_SECRET', '');
 $app->extras->secret = (string) $conf('KG_SECRET', '');
+if ((string) $conf('KG_LOTTO_URL', '') !== '') $app->lotto->url = (string) $conf('KG_LOTTO_URL', ''); // 동행복권 공개 조회 주소가 바뀌면
 $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
 $app->admin->secureCookie = $env !== 'dev';
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)

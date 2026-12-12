@@ -1455,3 +1455,17 @@ a.evcard:active { background: var(--surface-2); }
 .hl-goals summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 .hl-goals .hl-field { margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .hl-bar i { transition: none; } }
+
+/* ───── 로또 통계 조합 ───── */
+.lstat { display: grid; gap: 10px; margin-bottom: 12px; }
+.lstat__row { display: grid; gap: 6px; }
+.lstat__row > b { font-size: .9rem; }
+.lstat__n { display: inline-grid; justify-items: center; gap: 2px; margin-right: 2px; }
+.lstat__n small { font-size: .7rem; color: var(--muted, #a9a3c4); }
+.lchart { display: grid; grid-template-columns: repeat(45, 1fr); gap: 1px; height: 90px; align-items: end; }
+.lchart span { display: grid; grid-template-rows: 1fr 12px; height: 100%; }
+.lchart i { align-self: end; display: block; border-radius: 2px 2px 0 0; width: 100%; aspect-ratio: auto; }
+.lchart small { font-size: .6rem; text-align: center; color: var(--muted, #a9a3c4); }
+.lcheck { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .9rem; }
+.lcheck input { width: 20px; height: 20px; accent-color: var(--purple); }
+.lwarn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 196, 0, .12); color: #FFD873; border: 1px solid rgba(255, 196, 0, .3); font-size: .85rem; line-height: 1.5; }

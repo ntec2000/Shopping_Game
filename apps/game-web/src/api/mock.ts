@@ -20,6 +20,7 @@ import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT
 import { comboOf } from './combo.ts';
 import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plant, water, type FarmState } from '../farm/farm.ts';
 import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
+import { sampleRows } from '../lotto/stats.ts';
 import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
 import { MISSIONS, MISSION_BONUS, INVITE_MAX, INVITE_POINTS, STAMP_GOAL, STAMP_POINTS, HEALTH_MIN, HEALTH_POINTS, maskName, mondayOf, pickMissions, validCode } from '../extras/extras.ts';
 import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
@@ -412,6 +413,7 @@ export class MockApi implements Api {
     if (v.stamps >= STAMP_GOAL) { v.stamps = 0; v.rewards++; credited = this.credit(STAMP_POINTS, '단골 스탬프 10개', `stamp:${storeId}:${v.rewards}`); }
     return { storeId, ...v, ...this.pts(credited) };
   }
+  async lottoDraws() { await delay(); let i = 0; return { source: '개발용 예시 (실제 당첨 번호 아님)', count: 120, draws: sampleRows(120, (n) => crc32(`lotto${i++}`) % n), sample: true }; }
   async healthClaim(done: number) {
     await delay();
     if (!Number.isInteger(done) || done < HEALTH_MIN) fail(409, 'NOT_DONE', '건강 체크를 3개 이상 하면 받을 수 있어요');

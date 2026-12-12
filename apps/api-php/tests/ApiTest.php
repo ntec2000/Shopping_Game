@@ -652,6 +652,16 @@ check(req('POST', '/v1/health/claim', 95, ['done' => 4])[1]['code'] === 'ALREADY
 check($adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 0]])[0] === 200 && req('POST', '/v1/health/claim', 98, ['done' => 4])[0] === 403, '건강: 관리자가 끄면 403');
 $adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 1]]);
 
+// ── 로또 역대 번호 (관리자 붙여 넣기 → 화면용 목록) ──
+$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('lotto.sync', '" . (time() * 1000) . "', 'test')"); // 테스트 중 바깥 접속 안 함
+[$c, $lp] = $adm('POST', '/v1/admin/lotto/paste', ['text' => "1 10 23 29 33 37 40 16 2002-12-07\n2 9 13 21 25 32 42 2"]);
+check($c === 200 && $lp['added'] === 2, '로또: 관리자 붙여 넣기');
+[$c, $ldw] = req('GET', '/v1/lotto/draws', 95);
+check($c === 200 && $ldw['count'] === 2 && $ldw['draws'][1] === [2, '', 9, 13, 21, 25, 32, 42, 2], '로또: 역대 번호 목록');
+check(req('GET', '/v1/lotto/draws', 0)[0] === 401, '로또: 로그인 필요');
+check($adm('GET', '/v1/admin/lotto')[1]['count'] === 2, '로또: 관리자 현황');
+$pdo->exec('DELETE FROM kg_lotto_draws');
+
 // ── 속도 제한 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 5}', 'test')");
 $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range(1, 7));

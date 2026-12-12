@@ -100,6 +100,9 @@ final class Admin
             $m === 'POST' && $p === '/v1/admin/adpoints/spend' => $this->logged('adpoints.spend', $this->ap()->spend($b())),
             $m === 'GET' && $p === '/v1/admin/news' => $this->nw()->settings(),
             $m === 'POST' && $p === '/v1/admin/news' => $this->logged('news', $this->nw()->save($b())),
+            $m === 'GET' && $p === '/v1/admin/lotto' => $this->lt()->adminView(),
+            $m === 'POST' && $p === '/v1/admin/lotto/sync' => $this->logged('lotto.sync', $this->lt()->sync(300)),
+            $m === 'POST' && $p === '/v1/admin/lotto/paste' => $this->logged('lotto.paste', $this->lt()->paste($b()['text'] ?? null)),
             $m === 'GET' && $p === '/v1/admin/events' => $this->ev()->adminView(),
             $m === 'POST' && $p === '/v1/admin/events' => $this->logged('events', $this->ev()->save($b())),
             $m === 'POST' && $p === '/v1/admin/events/refresh' => $this->logged('events.refresh', $this->ev()->refresh()),
@@ -114,6 +117,8 @@ final class Admin
     public ?AuctionMeta $auctionMeta = null;
     private function am(): AuctionMeta { return $this->auctionMeta ?? throw ApiError::notFound('경매 상세가 없어요'); }
     public ?Events $events = null;
+    public ?LottoDraws $lotto = null;
+    private function lt(): LottoDraws { return $this->lotto ?? throw ApiError::notFound('로또 자료 기능이 없어요'); }
     private function ev(): Events { return $this->events ?? throw ApiError::notFound('공연·행사 기능이 없어요'); }
     private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }

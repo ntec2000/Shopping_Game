@@ -88,7 +88,7 @@ function showLogin(msg = '') {
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
-  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
+  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['매장·광고', [['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
@@ -243,6 +243,23 @@ async function news(box: HTMLElement) {
     h('div', { class: 'ad-grid' }, field('흐르는 속도', speed)),
     ...rows.map((m) => h('div', { class: 'ad-grid' }, field('문구', m.text), field('링크', m.href), field('끝나는 때(한국 시간)', m.until), h('label', { class: 'ad-check' }, m.urgent, ' 긴급'))),
     h('div', { class: 'ad-actions' }, save));
+}
+
+// ───────── 로또 역대 당첨 번호 (통계 조합용) ─────────
+async function lotto(box: HTMLElement) {
+  const r = await req('GET', 'lotto');
+  const L = r.latest as J | null;
+  const sync = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '공개 자료에서 새 회차 가져오기');
+  act(sync, async () => { const x = await req('POST', 'lotto/sync', {}); toast(x.error ? `${x.added}회차 추가 · ${x.error}` : `${x.added}회차 추가 (마지막 ${x.latest}회)`); await reload(box, lotto); });
+  const text = h('textarea', { class: 'ad-input', rows: 6, placeholder: '한 줄에 한 회차: 회차 번호6개 보너스 [날짜]\n예) 1201 7 9 24 27 35 36 37 2025-12-13' }) as HTMLTextAreaElement;
+  const paste = h('button', { class: 'ad-btn', type: 'button' }, '붙여 넣은 번호 저장');
+  act(paste, async () => { const x = await req('POST', 'lotto/paste', { text: text.value }); toast(`${x.added}회차 저장${x.badLines.length ? ` · 확인할 줄: ${x.badLines.join(', ')}` : ''}`); await reload(box, lotto); });
+  box.append(
+    h('p', { class: 'ad-sub' }, `저장된 회차 ${r.count}개${L ? ` · 마지막 ${L.round}회 (${L.draw_date ?? '날짜 없음'}) ${[L.n1, L.n2, L.n3, L.n4, L.n5, L.n6].join(' ')} + ${L.bonus}` : ''}`),
+    h('p', { class: 'ad-sub' }, `서버가 6시간마다 동행복권 공개 자료에서 새 회차를 자동으로 가져와요. 처음엔 이 버튼을 여러 번 눌러 1회부터 모아 주세요(한 번에 300회차). 마지막 시도: ${r.lastTry ?? '없음'}`),
+    h('div', { class: 'ad-actions' }, sync),
+    h('p', { class: 'ad-sub' }, '자동으로 안 되면(공개 주소가 바뀐 경우) 동행복권 사이트의 당첨 번호를 아래에 붙여 넣으세요. 화면의 "통계 조합"은 재미용이고 돈·포인트와 무관해요.'),
+    field('당첨 번호 붙여 넣기', text), h('div', { class: 'ad-actions' }, paste));
 }
 
 // ───────── 전국 공연·행사 ─────────
