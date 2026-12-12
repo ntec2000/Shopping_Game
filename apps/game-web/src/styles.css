@@ -1325,3 +1325,7 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 .rf-me { font-weight: 800; font-size: 1.125rem; color: var(--mint, #30d1b4); }
 .rf-wins { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
 .arc-bill { font-size: 1.25rem; font-weight: 800; margin: 6px 0; }
+
+/* 한 줄 뉴스 (모양은 src/news/ticker.ts 그림자 DOM 안, 여기선 자리와 색만) */
+.newsbar { margin: 6px 12px 0; --kg-news-bg: var(--surface); --kg-news-line: var(--line); --kg-news-tag-bg: var(--surface-2); --kg-news-tag-fg: var(--mint-ink); --kg-news-sub: var(--ink-3); --kg-news-urgent: var(--danger); }
+@media (min-width: 1024px) { .newsbar { margin: 6px 0 0; } }
