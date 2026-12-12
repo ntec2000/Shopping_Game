@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>한 줄 뉴스 삽입 예시</title>
+<title>한 줄 공지 삽입 예시</title>
 <!-- 예시 페이지 CSP: 인라인 스타일·스크립트 없이도 동작하는지 확인용 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'">
 <link rel="stylesheet" href="embed-example.css">
@@ -18,9 +18,6 @@
 
   <!-- ② 밝은 페이지용 색, 이름표 바꾸기 (색은 embed-example.css 의 .light 참고) -->
   <div class="light" data-kg-news data-label="속보"></div>
-
-  <!-- ③ 분야 탭(전체·긴급·종합·연예…)을 함께, 또는 data-cat="entertainment" 로 연예만 -->
-  <div data-kg-news data-tabs></div>
 
   <script src="news-ticker.js" defer></script>
   <!-- 운영: <script src="https://kkakkaba.com/reward/news-ticker.js" defer></script>  (API 위치가 /api 가 아니면 data-api="/경로") -->

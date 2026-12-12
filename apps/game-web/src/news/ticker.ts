@@ -1,5 +1,5 @@
 /**
- * 한 줄 뉴스 티커 (의존성 없음). 리워드 앱과 다른 페이지 삽입용(news-ticker.js)이 같은 코드를 쓴다.
+ * 한 줄 공지 티커 (의존성 없음). 리워드 앱과 다른 페이지 삽입용(news-ticker.js)이 같은 코드를 쓴다.
  * - 그림자 DOM + 생성형 스타일시트(adoptedStyleSheets): 바깥 페이지 CSS와 섞이지 않고, CSP style-src 'self'에서도 동작.
  * - 글자는 textContent로만 넣는다 (innerHTML 없음). 링크는 https·앱 경로(#/)만.
  * - 움직이는 내용이라 일시정지 버튼을 둔다 (WCAG 2.2.2). 마우스를 올리거나 포커스가 들어와도 멈춘다.
@@ -7,18 +7,13 @@
  * - 꺼져 있거나 기사가 없으면 아무것도 보이지 않는다(자리도 차지하지 않음).
  */
 export interface NewsItem { title: string; href?: string | null; source: string; urgent: boolean; at?: string | null }
-export interface NewsItem2 extends NewsItem { cat?: string }
-export interface NewsFeed { on: boolean; speed?: 'slow' | 'normal' | 'fast'; cats?: { id: string; name: string }[]; items: NewsItem2[] }
+export interface NewsFeed { on: boolean; speed?: 'slow' | 'normal' | 'fast'; items: NewsItem[] }
 export interface TickerOptions {
   /** 뉴스를 가져오는 함수 (앱: api.news, 삽입용: fetch) */
-  load: (cat?: string) => Promise<NewsFeed>;
-  /** 처음 고를 분야 (general·economy·entertainment·sports·life·urgent). 없으면 전체 */
-  cat?: string;
-  /** 분야 탭 보이기 (전체·긴급 + 연결된 분야) */
-  tabs?: boolean;
+  load: () => Promise<NewsFeed>;
   /** 다시 가져오는 간격 (기본 5분) */
   refreshMs?: number;
-  /** 왼쪽 이름표 (기본 '뉴스') */
+  /** 왼쪽 이름표 (기본 '공지') */
   label?: string;
 }
 
@@ -27,7 +22,6 @@ const PX_PER_SEC = { slow: 45, normal: 70, fast: 100 } as const;
 const CSS = `
 :host { display: block; contain: content; }
 :host([hidden]) { display: none; }
-.bar[hidden] { display: none; }
 .bar { display: flex; align-items: center; gap: 0; height: var(--kg-news-h, 36px); border-radius: var(--kg-news-radius, 12px); overflow: hidden;
   background: var(--kg-news-bg, #160e38); color: var(--kg-news-fg, #f4f1ff); border: 1px solid var(--kg-news-line, #2e2558);
   font: 600 13px/1 var(--kg-news-font, 'Pretendard Variable', 'Pretendard', system-ui, sans-serif); }
@@ -50,11 +44,6 @@ a.it:focus-visible { outline: 2px solid var(--kg-news-tag-fg, #4fe3c6); outline-
 .btn svg { width: 14px; height: 14px; fill: currentColor; }
 .one { position: absolute; inset: 0; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .one .t { overflow: hidden; text-overflow: ellipsis; }
-.tabs { display: flex; gap: 6px; margin: 0 0 6px; overflow-x: auto; scrollbar-width: none; }
-.tab { flex: none; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--kg-news-line, #2e2558); cursor: pointer;
-  background: transparent; color: var(--kg-news-sub, #b9b0da); font: 700 12px/1 var(--kg-news-font, 'Pretendard Variable', 'Pretendard', system-ui, sans-serif); }
-.tab[aria-pressed="true"] { background: var(--kg-news-tag-bg, #241a52); color: var(--kg-news-tag-fg, #4fe3c6); border-color: transparent; }
-.tab:focus-visible { outline: 2px solid var(--kg-news-tag-fg, #4fe3c6); outline-offset: 1px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `;
 
@@ -91,7 +80,8 @@ function itemEl(it: NewsItem, tabbable: boolean): HTMLElement {
     if (!tabbable) a.tabIndex = -1;
   }
   if (it.urgent) a.append(el('span', 'urgent', '속보'));
-  a.append(el('span', 't', it.title), el('span', 'src', it.source));
+  a.append(el('span', 't', it.title));
+  if (it.source) a.append(el('span', 'src', it.source));
   return a;
 }
 
@@ -102,31 +92,19 @@ export function mountTicker(host: HTMLElement, opts: TickerOptions): { destroy()
   host.hidden = true;
   const bar = el('div', 'bar');
   bar.setAttribute('role', 'region');
-  bar.setAttribute('aria-label', `${opts.label ?? '뉴스'} 한 줄 소식`);
-  const tag = el('span', 'tag'); tag.append(el('span', 'dot'), document.createTextNode(opts.label ?? '뉴스'));
+  bar.setAttribute('aria-label', `${opts.label ?? '공지'} 한 줄 소식`);
+  const tag = el('span', 'tag'); tag.append(el('span', 'dot'), document.createTextNode(opts.label ?? '공지'));
   tag.setAttribute('aria-hidden', 'true');
   const view = el('div', 'view');
   const btn = el('button', 'btn'); btn.type = 'button';
   bar.append(tag, view, btn);
-  const tabs = el('div', 'tabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', '뉴스 분야');
-  tabs.hidden = !opts.tabs;
-  root.replaceChildren(...[...root.childNodes].filter((n) => n.nodeName === 'STYLE'), tabs, bar);
-  let cat = opts.cat ?? '';
-  function paintTabs() {
-    if (!opts.tabs) return;
-    const list = [{ id: '', name: '전체' }, { id: 'urgent', name: '긴급' }, ...(feed.cats ?? []).filter((c) => c.id !== 'notice')];
-    tabs.replaceChildren(...list.map((c) => {
-      const b = el('button', 'tab', c.name); b.type = 'button'; b.setAttribute('aria-pressed', String(c.id === cat));
-      b.addEventListener('click', () => { if (cat === c.id) return; cat = c.id; idx = 0; void refresh(); });
-      return b;
-    }));
-  }
+  root.replaceChildren(...[...root.childNodes].filter((n) => n.nodeName === 'STYLE'), bar);
 
   let feed: NewsFeed = { on: false, items: [] };
   let anim: Animation | null = null, swap = 0, idx = 0, userPaused = false, hover = false;
   const paused = () => userPaused || hover;
   const paintBtn = () => {
-    btn.replaceChildren(icon(userPaused ? PLAY : PAUSE), el('span', 'sr', userPaused ? '뉴스 다시 흐르기' : '뉴스 멈추기'));
+    btn.replaceChildren(icon(userPaused ? PLAY : PAUSE), el('span', 'sr', userPaused ? '공지 다시 흐르기' : '공지 멈추기'));
     btn.setAttribute('aria-pressed', String(userPaused));
   };
   const apply = () => { if (anim) { if (paused()) anim.pause(); else anim.play(); } };
@@ -135,8 +113,7 @@ export function mountTicker(host: HTMLElement, opts: TickerOptions): { destroy()
     anim?.cancel(); anim = null; clearInterval(swap);
     const items = feed.items;
     host.hidden = !feed.on || !items.length;
-    bar.hidden = !items.length;
-    if (host.hidden || !items.length) { view.replaceChildren(); return; }
+    if (host.hidden) { view.replaceChildren(); return; }
     // 화면 읽기 프로그램용: 움직이지 않는 목록 (보이는 줄은 aria-hidden)
     const list = el('ul', 'sr'); for (const it of items) { const li = el('li'); li.append(itemEl(it, true)); list.append(li); }
     if (reduced()) {
@@ -165,13 +142,10 @@ export function mountTicker(host: HTMLElement, opts: TickerOptions): { destroy()
 
   let alive = true;
   async function refresh() {
-    let cats = feed.cats;
-    try { feed = await opts.load(cat || undefined); } catch { /* 실패하면 직전 내용을 그대로 둔다 */ return; }
+    try { feed = await opts.load(); } catch { /* 실패하면 직전 내용을 그대로 둔다 */ return; }
     if (!alive) return;
     if (!Array.isArray(feed?.items)) feed = { on: false, items: [] };
-    if (cat && feed.on && !feed.cats?.length) feed.cats = cats; // 분야 목록은 전체 기준을 유지
-    render(); paintTabs();
-    if (opts.tabs) host.hidden = !feed.on; // 탭이 있으면 고른 분야가 비어도 탭은 남긴다
+    render();
   }
   const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, opts.refreshMs ?? 300_000);
   // 글꼴이 늦게 오면 줄 길이가 바뀌므로 한 번 다시 잰다

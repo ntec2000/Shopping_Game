@@ -14,9 +14,6 @@ return [
     'KG_ADMIN_IPS'      => '', // 선택: 관리자 접속 허용 IP, 쉼표로 구분 (비우면 제한 없음)
     'KG_AD_BANK'        => '', // 선택: 매장 광고 포인트 입금 계좌 안내 문구 (예: '○○은행 123-456-789 패스파인더랩스'). 비우면 "준비 중"
     'KG_AD_CONTACT'     => '', // 선택: 매장 광고 문의 연락처 (전화·이메일)
-    'KG_NAVER_ID'       => '', // 선택: 한 줄 뉴스용 네이버 검색 API Client ID (developers.naver.com). 비우면 네이버 소스는 건너뜀
-    'KG_NAVER_SECRET'   => '', // 선택: 위 Client Secret
-    'KG_CACHE_DIR'      => '', // 선택: 뉴스 캐시 폴더 (웹 루트 밖, 쓰기 가능). 비우면 시스템 임시 폴더
     'KG_ALLOWED_ORIGIN' => 'https://kkakkaba.com', // 여러 개면 쉼표로. www.kkakkaba.com 은 자동 허용
     'KG_COUPONS'        => 'kg',                  // 게임 할인권 자체 원장 (결정 D-3)
     'KG_BASE_PATH'      => '/api',

@@ -89,7 +89,7 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores()]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(isset($req->query['cat']) ? (string) $req->query['cat'] : null), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $route = $this->route($req);

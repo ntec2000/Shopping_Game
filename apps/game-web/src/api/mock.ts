@@ -379,18 +379,13 @@ export class MockApi implements Api {
     return { ok: true as const, duplicate };
   }
   async features() { return {}; }
-  /** mock: 미리보기용 예시 (실제 기사 아님). 실제는 서버가 관리자 공지 + 연결한 소스를 준다 */
-  async news(cat?: string) {
-    const items = [
-      { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '까까바 공지', urgent: true, at: null },
-      { title: '[예시] 관리자 화면에서 뉴스 소스를 연결하면 실제 제목이 여기에 흘러요', href: null, source: '예시', urgent: false, at: null },
-      { title: '[예시] 제목과 출처만 보여 주고, 누르면 언론사 원문으로 가요', href: null, source: '예시', urgent: false, at: null },
-      { title: '[예시] 속보·긴급이 붙은 제목은 맨 앞에 빨간 표시로 보여요', href: null, source: '예시', urgent: false, at: null },
-      { title: '[예시] 연예 분야 소스를 연결하면 연예 탭에 이런 제목이 나와요', href: null, source: '예시 연예', urgent: false, at: null, cat: 'entertainment' },
-    ].map((x) => ({ cat: 'general', ...x }));
-    items[0]!.cat = 'notice';
-    return { on: true, speed: 'normal' as const, cats: [{ id: 'general', name: '종합' }, { id: 'entertainment', name: '연예' }],
-      items: items.filter((x) => !cat || x.urgent || x.cat === 'notice' || x.cat === cat) };
+  /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
+  async news() {
+    return { on: true, speed: 'normal' as const, items: [
+      { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '', urgent: true },
+      { title: '7일 연속 출석하면 10,000P 보너스', href: '#/', source: '', urgent: false },
+      { title: '[예시] 관리자 화면에서 공지를 쓰면 여기에 흘러요', href: null, source: '', urgent: false },
+    ] };
   }
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }

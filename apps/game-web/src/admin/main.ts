@@ -88,7 +88,7 @@ function showLogin(msg = '') {
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
-  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 뉴스', news], ['live', '실시간 경매', live], ['quiz', '퀴즈 문제', quiz]]],
+  ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['live', '실시간 경매', live], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['매장·광고', [['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
 ];
@@ -198,7 +198,7 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
-  arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 뉴스', '화면 위 흐르는 뉴스·긴급 공지 (기본 꺼짐)'],
+  arcade: ['무료 게임', '포인트 없는 게임 11종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
 };
 async function features(box: HTMLElement) {
   const r = await req('GET', 'policy');
@@ -218,51 +218,26 @@ async function features(box: HTMLElement) {
   box.append(h('p', { class: 'ad-sub' }, '끄면 바로 앱 화면에서 메뉴가 사라지고 그 기능 요청도 막혀요. 이미 쌓인 포인트는 그대로예요.'), list);
 }
 
-// ───────── 한 줄 뉴스 ─────────
+// ───────── 한 줄 공지 ─────────
 async function news(box: HTMLElement) {
   const r = await req('GET', 'news');
   const speed = h('select', { class: 'ad-input' }, ...[['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']].map(([v, t]) => h('option', { value: v }, t)));
   speed.value = r.speed ?? 'normal';
-  const max = inp({ type: 'number', min: 1, max: 30, value: r.maxItems ?? 15 });
-  const manual = Array.from({ length: 5 }, (_, i) => {
+  const rows = Array.from({ length: 5 }, (_, i) => {
     const m: J = (r.manual as J[])[i] ?? {};
     return { text: inp({ maxlength: 80, value: m.text ?? '', placeholder: i ? '' : '예: 오늘 21시 서버 점검' }), href: inp({ value: m.href ?? '', placeholder: '#/live 또는 https://' }),
       urgent: h('input', { type: 'checkbox', checked: Boolean(m.urgent) }), until: inp({ type: 'datetime-local', value: (m.until ?? '').slice(0, 16) }) };
   });
-  const sources = Array.from({ length: 6 }, (_, i) => {
-    const x: J = (r.sources as J[])[i] ?? {};
-    const type = h('select', { class: 'ad-input' }, h('option', { value: '' }, '안 씀'), h('option', { value: 'rss' }, 'RSS 주소'), h('option', { value: 'naver' }, '네이버 뉴스 검색'));
-    type.value = x.type ?? '';
-    const val = inp({ value: x.url ?? x.query ?? '', placeholder: 'RSS면 https:// 주소, 네이버면 검색어 (예: 속보)' });
-    const label = inp({ maxlength: 20, value: x.label ?? '', placeholder: '화면에 보일 출처 이름' });
-    const cat = h('select', { class: 'ad-input' }, ...Object.entries(r.cats as Record<string, string>).filter(([k]) => k !== 'notice').map(([v, t]) => h('option', { value: v }, t)));
-    cat.value = x.cat ?? 'general';
-    const out = h('small', { class: 'ad-sub' });
-    const test = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '미리 가져오기');
-    act(test, async () => {
-      const t = await req('POST', 'news/test', { type: type.value, url: val.value, query: val.value, label: label.value || '미리보기' });
-      out.textContent = t.ok ? (t.items as J[]).map((it) => `· ${it.title}`).join('  ') || '가져왔지만 제목이 없어요' : '가져오지 못했어요 (주소·키·이용 허락 확인)';
-    });
-    return { type, val, label, cat, row: h('div', { class: 'ad-grid' }, field('종류', type), field('주소·검색어', val), field('출처 이름', label), field('분야', cat), h('div', {}, test, out)) };
-  });
   const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
   act(save, async () => {
-    await req('POST', 'news', {
-      speed: speed.value, maxItems: Number(max.value) || 15,
-      manual: manual.filter((m) => m.text.value.trim()).map((m) => ({ text: m.text.value, href: m.href.value, urgent: m.urgent.checked, until: m.until.value || undefined })),
-      sources: sources.filter((x) => x.type.value).map((x) => x.type.value === 'rss' ? { type: 'rss', url: x.val.value.trim(), label: x.label.value, cat: x.cat.value } : { type: 'naver', query: x.val.value, label: x.label.value, cat: x.cat.value }),
-    });
-    toast('저장했어요. 앱에는 1~5분 안에 반영돼요'); await reload(box, news);
+    await req('POST', 'news', { speed: speed.value,
+      manual: rows.filter((m) => m.text.value.trim()).map((m) => ({ text: m.text.value, href: m.href.value, urgent: m.urgent.checked, until: m.until.value || undefined })) });
+    toast('저장했어요. 앱에는 1분 안에 반영돼요'); await reload(box, news);
   });
   box.append(
-    h('p', { class: 'ad-sub' }, '켜고 끄기는 "기능 켜기·끄기 > 한 줄 뉴스"에서 해요 (기본 꺼짐). 제목·출처·원문 링크만 보여 주고 본문·사진은 싣지 않아요.'),
-    h('p', { class: 'ad-sub' }, '⚠ 언론사 RSS는 대부분 "개인 구독용"이라, 앱에 다시 보여 주려면 그 언론사의 이용 허락(제휴)이 필요해요. 허락받은 주소만 넣어 주세요.'
-      + (r.naverKey ? '' : ' 네이버 뉴스 검색은 서버 config.php에 KG_NAVER_ID·KG_NAVER_SECRET을 넣어야 동작해요.')),
-    h('div', { class: 'ad-grid' }, field('흐르는 속도', speed), field('최대 개수', max)),
-    h('h3', { class: 'ad-h3' }, '긴급 공지 (직접 쓰기, 맨 앞에 나와요)'),
-    ...manual.map((m) => h('div', { class: 'ad-grid' }, field('문구', m.text), field('링크', m.href), field('끝나는 때(한국 시간)', m.until), h('label', { class: 'ad-check' }, m.urgent, ' 속보 표시'))),
-    h('h3', { class: 'ad-h3' }, '뉴스 소스 (서버가 5분마다 가져와요)'),
-    ...sources.map((x) => x.row),
+    h('p', { class: 'ad-sub' }, '켜고 끄기는 "기능 켜기·끄기 > 한 줄 공지"에서 해요 (기본 꺼짐). 긴급 표시한 공지가 맨 앞에 빨간 "속보"로 나와요.'),
+    h('div', { class: 'ad-grid' }, field('흐르는 속도', speed)),
+    ...rows.map((m) => h('div', { class: 'ad-grid' }, field('문구', m.text), field('링크', m.href), field('끝나는 때(한국 시간)', m.until), h('label', { class: 'ad-check' }, m.urgent, ' 긴급'))),
     h('div', { class: 'ad-actions' }, save));
 }
 

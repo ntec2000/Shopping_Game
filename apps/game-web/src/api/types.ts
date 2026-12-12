@@ -153,8 +153,8 @@ export interface Api {
   ads(): Promise<Ad[]>;
   /** 관리자가 켜고 끈 기능 (없는 키는 켜짐) */
   features(): Promise<Partial<Record<Feature, boolean>>>;
-  /** 한 줄 뉴스 (서버가 5분 캐시, 꺼져 있으면 on:false) */
-  news(cat?: string): Promise<import('../news/ticker.ts').NewsFeed>;
+  /** 한 줄 공지 (관리자가 쓴 긴급 공지·소식, 꺼져 있으면 on:false) */
+  news(): Promise<import('../news/ticker.ts').NewsFeed>;
   adPointsInfo(): Promise<AdPointsInfo>;
   live(): Promise<LiveOverview>;
   fun(): Promise<FunStatus>;

@@ -94,9 +94,8 @@ final class Admin
             $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/confirm$#', $p, $mm) => $this->logged('adpoints.confirm', $this->ap()->confirm((int) $mm[1])),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/adpoints/orders/(\d{1,12})/cancel$#', $p, $mm) => $this->logged('adpoints.cancel', ['id' => (int) $mm[1]] + $this->ap()->cancel((int) $mm[1])),
             $m === 'POST' && $p === '/v1/admin/adpoints/spend' => $this->logged('adpoints.spend', $this->ap()->spend($b())),
-            $m === 'GET' && $p === '/v1/admin/news' => $this->nw()->settings() + ['naverKey' => $this->nw()->naverId !== '', 'cats' => News::CATS],
+            $m === 'GET' && $p === '/v1/admin/news' => $this->nw()->settings(),
             $m === 'POST' && $p === '/v1/admin/news' => $this->logged('news', $this->nw()->save($b())),
-            $m === 'POST' && $p === '/v1/admin/news/test' => $this->nw()->test($b()),
             $m === 'GET' && $p === '/v1/admin/audit' => ['rows' => $this->db->all('SELECT id, at, ip_hash, action, ok, detail FROM kg_admin_audit ORDER BY id DESC LIMIT 200')],
             default => throw ApiError::notFound('없는 경로예요'),
         };

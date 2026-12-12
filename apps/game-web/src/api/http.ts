@@ -61,7 +61,7 @@ export class HttpApi implements Api {
   coupons = () => this.call<any>('GET', '/v1/rewards/coupons');
   linkCode = () => this.call<any>('POST', '/v1/link/code');
   features = () => this.call<Partial<Record<Feature, boolean>>>('GET', '/v1/features');
-  news = (cat?: string) => this.call<any>('GET', `/v1/news${cat ? `?cat=${encodeURIComponent(cat)}` : ''}`);
+  news = () => this.call<any>('GET', '/v1/news');
   ads = () => this.call<{ ads: Ad[] }>('GET', '/v1/ads').then((r) => r.ads);
   adPointsInfo = () => this.call<AdPointsInfo>('GET', '/v1/ads/points-info');
   live = () => this.call<LiveOverview>('GET', '/v1/live');
