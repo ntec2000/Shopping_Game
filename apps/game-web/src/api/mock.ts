@@ -13,6 +13,8 @@ import { addInterval, covered } from './intervals.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
 import adData from '../../../../data/ads.json';
+import eventSample from '../../../../data/events-sample.json';
+import { addDays, filterEvents, kstDate, REGIONS, type EventItem, type EventsQuery } from '../events/events.ts';
 import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } from './live-sim.ts';
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT_MODES, type ShootMode } from './minigames.ts';
 import { comboOf } from './combo.ts';
@@ -380,6 +382,17 @@ export class MockApi implements Api {
   }
   async features() { return {}; }
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
+  /** mock: 예시 공연·행사 (날짜는 오늘 기준). 실제는 서버가 KOPIS·TourAPI에서 가져와 캐시 */
+  async events(q: EventsQuery = {}) {
+    await delay();
+    const today = kstDate();
+    const all: EventItem[] = eventSample.items.map((e, i) => {
+      const start = addDays(today, e.s);
+      return { id: `sample:${i}`, src: 'sample', kind: e.kind as EventItem['kind'], title: e.title, place: e.place, region: e.region, genre: e.genre, start, end: addDays(start, Math.max(0, e.d - 1)), href: null };
+    });
+    const items = filterEvents(all, q, today);
+    return { on: true, sample: true, updatedAt: new Date().toISOString(), total: items.length, items: items.slice(0, 60), regions: REGIONS, credits: [] };
+  }
   async news() {
     return { on: true, speed: 'normal' as const, items: [
       { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '', urgent: true },
