@@ -2,7 +2,7 @@ import type { Overview } from '../perks/rules.ts';
 import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtNum, fmtPoint, fmtWon, h, svg, toast, withBusy, set } from '../ui/dom.ts';
+import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
@@ -29,17 +29,30 @@ export function homePage(): Page {
     });
   }
 
+  /** 홈 맨 위: 오늘 받을 혜택과 내 포인트 (2안 디자인 · 기능은 예전 지갑과 같음) */
+  let lastPoints: number | null = null;
   function wallet(sum: RewardSummary) {
-    const mark = svg('svg', { class: 'wallet__mark', viewBox: '0 0 100 100', 'aria-hidden': 'true' },
-      svg('path', { d: 'M10 14 H52 a12 12 0 0 1 12 12 V72', fill: 'none', stroke: '#30D1B4', 'stroke-width': 16, 'stroke-linecap': 'round' }),
-      svg('path', { d: 'M36 34 H78 a12 12 0 0 1 12 12 V90', fill: 'none', stroke: '#A58BF2', 'stroke-width': 16, 'stroke-linecap': 'round' }));
-    return h('section', { class: 'wallet', 'aria-label': '내 포인트' }, mark,
-      h('p', { class: 'wallet__label' }, '내 포인트'),
-      h('p', { class: 'wallet__amount num' }, fmtPoint(sum.points)),
-      h('p', { class: 'wallet__sub num' }, `10,000P = 까까바 1,000원 할인권 · 게임 아이템 할인권 ${sum.coupons}장`),
+    const a = sum.attendance, per = a.rewards[0] ?? 0;
+    const toCoupon = 10_000 - (sum.points % 10_000);
+    const up = lastPoints !== null && sum.points > lastPoints; lastPoints = sum.points;
+    const amount = h('p', { class: `wallet__amount num${up ? ' is-up' : ''}` }, fmtPoint(sum.points));
+    const go = a.todayClaimed
+      ? h('a', { class: 'btn btn--block', href: '#/exchange', role: 'button' }, '할인권으로 교환')
+      : h('button', { class: 'btn btn--block', type: 'button', 'data-feature': 'attendance' }, `출석하고 ${fmtNum(per)}P 받기`);
+    if (!a.todayClaimed) go.addEventListener('click', () => openAttendance(s!));
+    return h('section', { class: 'wallet', 'aria-label': '오늘 받을 혜택과 내 포인트' },
+      h('div', { class: 'wallet__today' },
+        h('p', { class: 'wallet__label' }, a.todayClaimed ? '오늘 출석 완료' : '오늘 출석하면'),
+        h('p', { class: 'wallet__gain num' }, a.todayClaimed ? `${a.streak}일째 출석 중` : `+${fmtNum(per)}P`),
+        api.mode === 'mock' ? h('span', { class: 'v-tag' }, '예시 값') : null),
+      h('div', { class: 'wallet__mine' },
+        h('p', { class: 'wallet__label' }, '내 포인트'), amount,
+        h('p', { class: 'wallet__sub num' }, `보유 할인권 ${fmtNum(sum.coupons)}장`),
+        h('p', { class: 'wallet__sub num' }, `할인권까지 ${fmtNum(toCoupon)}P`)),
+      go,
       todayBar(sum),
       h('div', { class: 'wallet__actions' },
-        h('a', { class: 'btn', href: '#/exchange', role: 'button', style: undefined }, '할인권으로 교환'),
+        a.todayClaimed ? null : h('a', { class: 'btn btn--line', href: '#/exchange', role: 'button' }, '할인권 교환'),
         h('a', { class: 'btn btn--line', href: '#/history', role: 'button' }, '적립 내역')));
   }
 
@@ -62,17 +75,14 @@ export function homePage(): Page {
       const live = r === d.current;
       const start = Date.parse(r.startsAt), skew = Date.parse(d.now) - Date.now();
       tickers.push(() => { const s = Math.max(0, Math.ceil((start - Date.now() - skew) / 1000)); clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; });
-      const art = h('div', { class: 'aart aart--sm', role: 'img', 'aria-label': `${r.item.name} 예시 그림` }, h('i', { 'aria-hidden': 'true' }, r.item.emoji ?? '🎁'), h('span', { class: 'aart__tag' }, '예시'));
-      art.style.setProperty('--hue', String([...r.item.id].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 360, 7)));
       wrap.replaceChildren(
         h('div', {},
           h('p', { class: 'feature__kicker' }, live ? '실시간 경매 진행 중' : '다음 실시간 경매'),
           h('p', { class: 'feature__name' }, r.item.name),
-          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, ` 동시접속 입찰자 ${fmtNum(r.real + r.ai)}명`))),
-        art,
+          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, `입찰자 ${fmtNum(r.real + r.ai)}명`)),
+          h('span', { class: 'v-tag' }, '예시 상품·가격')),
         h('a', { class: 'btn btn--block row__wide', href: '#/live', role: 'button' }, live ? '경매 보러 가기' : r.registered ? '신청 완료 · 경매 보기' : '미리 신청하기'));
     }).catch(() => wrap.replaceChildren());
-    wrap.style.gridTemplateColumns = '1fr auto';
     return wrap;
   }
 
@@ -191,15 +201,15 @@ export function homePage(): Page {
     if (!s) return;
     tickers.length = 0;
     set(el,
+      wallet(s),
       hero,
       banners,
-      wallet(s),
       leftSlot,
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
       h('section', { class: 'sheet', 'aria-labelledby': 'games' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기'), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
         h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
-          h('span', { class: 'game__badge num' }, g.badge), h('p', { class: 'game__name' }, g.name))))),
+          h('p', { class: 'game__name' }, g.name), h('span', { class: 'game__badge num' }, g.badge))))),
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션'), missionDone(s)),
         attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),

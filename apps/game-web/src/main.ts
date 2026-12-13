@@ -1,5 +1,6 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
+import './theme.css';
 import { renderShell, type Page } from './ui/shell.ts';
 import { homePage } from './pages/home.ts';
 import { videosPage } from './pages/videos.ts';
