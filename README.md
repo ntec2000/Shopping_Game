@@ -112,12 +112,13 @@ bash deploy/build.sh                        # out/kkakkaba-reward-날짜.zip
 
 ### 다음 계획
 - 법률·세무 확인 뒤 검토: 랭킹 보너스 켜기, v10에서 뺀 기능(실물 흥정·보증금·구독·구인·커뮤니티), 기프티콘 전환(전자금융거래법)
+- [까까바 톡](docs/plan-kkakkaba-talk.md): 계획 문서만 (코드 없음)
 - [기술 개선안](docs/plan-tech-upgrade.md) 중 남은 것: Cloudflare CDN(T7, 사이트 전체 영향이라 별도 판단)
 
 ---
 
 ## 문서
-[기획서 v3](docs/plan-v3.md) · [v4](docs/plan-v4.md) · [v5](docs/plan-v5.md) · [v9](docs/plan-v9-reference.md) · [v10](docs/plan-v10.md) · [v10 조사](docs/research-v10.md) · [프리캐시 참고](docs/plan-freecash.md) · [무료 게임](docs/plan-free-games.md) · [기술 개선](docs/plan-tech-upgrade.md) · [결정 기록](docs/decisions.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동](docs/integration.md) · [PHP 배포](docs/deploy-php.md) · [시뮬레이션](docs/simulation-results.md)
+[기획서 v3](docs/plan-v3.md) · [v4](docs/plan-v4.md) · [v5](docs/plan-v5.md) · [v9](docs/plan-v9-reference.md) · [v10](docs/plan-v10.md) · [v10 조사](docs/research-v10.md) · [프리캐시 참고](docs/plan-freecash.md) · [무료 게임](docs/plan-free-games.md) · [기술 개선](docs/plan-tech-upgrade.md) · [까까바 톡 계획](docs/plan-kkakkaba-talk.md) · [까까바 톡 무료 구성 안내](docs/guide-kkakkaba-talk-free.md) · [결정 기록](docs/decisions.md) · [ADR](docs/adr/README.md) · [OpenAPI](docs/openapi.yaml) · [앱 연동](docs/integration.md) · [PHP 배포](docs/deploy-php.md) · [시뮬레이션](docs/simulation-results.md)
 
 ## 라이선스·자료
 - 상품·연예인 사진은 다른 사이트에서 가져오지 않습니다. 사진은 위키미디어 공용의 자유 라이선스 사진만 쓰고 출처를 표시합니다.
