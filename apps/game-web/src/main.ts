@@ -1,0 +1,106 @@
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import './styles.css';
+import { renderShell, type Page } from './ui/shell.ts';
+import { homePage } from './pages/home.ts';
+import { videosPage } from './pages/videos.ts';
+import { loading, retryView } from './pages/common.ts';
+import { startLiveReminders } from './ui/live-remind.ts';
+import { startStoreAds } from './ui/storeads.ts';
+import type { EasyKind } from './api/index.ts';
+import { loadFeatures, routeOn } from './ui/features.ts';
+import { h } from './ui/dom.ts';
+import { startPwa } from './ui/pwa.ts';
+
+/**
+ * 화면 나눠 불러오기: 홈·영상(전체 화면)만 첫 파일에 넣고, 나머지 화면은 들어갈 때 불러온다.
+ * 불러오는 동안은 뼈대(skeleton)를 보여 주고, 실패하면 "다시 시도".
+ */
+function lazy(title: string, load: () => Promise<Page>): Page {
+  const el = h('div', {}, loading(2));
+  let inner: Page | null = null, gone = false;
+  const run = () => load().then((p) => {
+    if (gone) { p.dispose?.(); return; }
+    inner = p; el.replaceChildren(p.el);
+    const t = document.querySelector('.topbar__title');
+    if (t && p.title && p.title !== title) t.textContent = p.title;
+  }).catch(() => el.replaceChildren(retryView(() => { el.replaceChildren(loading(2)); void run(); })));
+  void run();
+  return { el, title, dispose: () => { gone = true; inner?.dispose?.(); } };
+}
+const P = {
+  gamePlay: (id: string) => lazy('경매 게임', () => import('./pages/game-play.ts').then((m) => m.gamePlayPage(id))),
+  store: (id: string) => lazy('매장', () => import('./pages/play.ts').then((m) => m.storePage(id))),
+};
+const root = document.getElementById('app')!;
+let current: Page | null = null;
+
+function resolve(hash: string): [string, Page] {
+  const [route, query = ''] = (hash || '#/').split('?');
+  const store = /^[\w-]{1,40}$/.test(new URLSearchParams(query).get('store') ?? '') ? new URLSearchParams(query).get('store') : null;
+  const m = /^#\/game\/([\w-]{1,64})$/.exec(route!);
+  if (m) return [route!, P.gamePlay(m[1]!)];
+  const st = /^#\/store\/([\w-]{1,40})$/.exec(route!);
+  if (st) return [route!, P.store(st[1]!)];
+  const tv = /^#\/trivia\/([a-z]{2,20})$/.exec(route!);
+  if (tv) return [route!, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaPlayPage(tv[1]!)))];
+  const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
+  if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];
+  const am = /^#\/arcade\/([a-z0-9]+)$/.exec(route!);
+  if (am) return [route!, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadePlayPage(am[1]!)))];
+  const ez = /^#\/easy\/(hilo|cheapest|whichstore|budget|flash)$/.exec(route!);
+  if (ez) return [route!, lazy('1분 게임', () => import('./pages/quiz.ts').then((x) => x.quizPage(ez[1] as EasyKind)))];
+  switch (route) {
+    case '#/play': return [route, lazy('게임', () => import('./pages/play.ts').then((x) => x.playHubPage()))];
+    case '#/stores': return [route, lazy('매장', () => import('./pages/play.ts').then((x) => x.storesPage()))];
+    case '#/memory': return [route, lazy('카드 뒤집기', () => import('./pages/memory.ts').then((x) => x.memoryPage(store)))];
+    case '#/shoot': return [route, lazy('상품 격파', () => import('./pages/shoot.ts').then((x) => x.shootPage(store)))];
+    case '#/quiz': return [route, lazy('가격 맞히기', () => import('./pages/quiz.ts').then((x) => x.quizPage()))];
+    case '#/game': return [route, lazy('경매 게임', () => import('./pages/game-list.ts').then((x) => x.gameListPage()))];
+    case '#/live': return [route, lazy('실시간 경매', () => import('./pages/live.ts').then((x) => x.livePage()))];
+    case '#/me': return [route, lazy('내 정보', () => import('./pages/me.ts').then((x) => x.mePage()))];
+    case '#/roulette': return [route, lazy('매장 룰렛', () => import('./pages/fun.ts').then((x) => x.funPage()))];
+    case '#/jackpot': return [route, lazy('잭팟', () => import('./pages/jackpot.ts').then((x) => x.jackpotPage()))];
+    case '#/lotto': return [route, lazy('행운 번호', () => import('./pages/lotto.ts').then((x) => x.lottoPage()))];
+    case '#/farm': return [route, lazy('텃밭', () => import('./pages/farm.ts').then((x) => x.farmPage()))];
+    case '#/raffle': return [route, lazy('주간 응모', () => import('./pages/raffle.ts').then((x) => x.rafflePage()))];
+    case '#/interests': return [route, lazy('관심사', () => import('./pages/interests.ts').then((x) => x.interestsPage()))];
+    case '#/events': return [route, lazy('공연·행사', () => import('./pages/events.ts').then((x) => x.eventsPage()))];
+    case '#/missions': return [route, lazy('오늘의 미션', () => import('./pages/extras.ts').then((x) => x.missionsPage()))];
+    case '#/ranking': return [route, lazy('랭킹', () => import('./pages/extras.ts').then((x) => x.rankingPage()))];
+    case '#/invite': return [route, lazy('친구 초대', () => import('./pages/extras.ts').then((x) => x.invitePage()))];
+    case '#/stamps': return [route, lazy('단골 스탬프', () => import('./pages/extras.ts').then((x) => x.stampsPage()))];
+    case '#/inbox': return [route, lazy('알림함', () => import('./pages/extras.ts').then((x) => x.inboxPage()))];
+    case '#/wallet': return [route, lazy('쿠폰 지갑', () => import('./pages/extras.ts').then((x) => x.walletPage()))];
+    case '#/health': return [route, lazy('건강', () => import('./pages/health.ts').then((x) => x.healthPage()))];
+    case '#/perks': return [route, lazy('포인트 더 받기', () => import('./pages/perks.ts').then((x) => x.perksPage()))];
+    case '#/favorites': return [route, lazy('찜', () => import('./pages/market.ts').then((x) => x.favoritesPage()))];
+    case '#/nearby': return [route, lazy('동네 매장', () => import('./pages/market.ts').then((x) => x.nearbyPage()))];
+    case '#/owner': return [route, lazy('사장님', () => import('./pages/owner.ts').then((x) => x.ownerPage()))];
+    case '#/fortune': return [route, lazy('운세', () => import('./pages/fortune.ts').then((x) => x.fortunePage()))];
+    case '#/ad-info': return [route, lazy('매장 광고 안내', () => import('./pages/adinfo.ts').then((x) => x.adInfoPage()))];
+    case '#/badges': return [route, lazy('배지', () => import('./pages/badges.ts').then((x) => x.badgesPage()))];
+    case '#/arcade': return [route, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadeListPage()))];
+    case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
+    case '#/videos': return [route, videosPage()];
+    case '#/history': return [route, lazy('포인트 내역', () => import('./pages/history.ts').then((x) => x.historyPage()))];
+    case '#/exchange': return [route, lazy('할인권 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
+    default: return ['#/', homePage()];
+  }
+}
+
+/** 관리자가 끈 기능에 들어왔을 때 */
+const offPage = (): Page => ({ title: '잠시 쉬는 중', el: h('section', { class: 'empty-state' },
+  h('p', { class: 'empty-state__title' }, '지금은 쉬고 있는 기능이에요'), h('p', {}, '다른 게임을 즐겨 보세요.'), h('a', { class: 'btn', href: '#/' }, '홈으로')) });
+
+function navigate() {
+  current?.dispose?.();
+  const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()];
+  current = page;
+  renderShell(root, page, route);
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', navigate);
+void loadFeatures().finally(navigate);
+startLiveReminders();
+startStoreAds();
+startPwa();

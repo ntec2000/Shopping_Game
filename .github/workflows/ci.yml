@@ -1,0 +1,34 @@
+# PR·푸시마다 자동 검사: 화면 타입·단위 테스트·빌드 크기, PHP 문법·API 테스트(MariaDB)
+name: ci
+on:
+  push: { branches: ['claude/**', main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - working-directory: apps/game-web
+        run: npx tsc --noEmit && node --test test/*.test.ts
+      - name: build + size budget (첫 화면 JS gzip 70KB 이하)
+        working-directory: apps/game-web
+        run: |
+          VITE_API_MODE=http VITE_API_BASE=/api npx vite build --outDir /tmp/dist --emptyOutDir
+          f=$(ls /tmp/dist/assets/main-*.js); s=$(gzip -c "$f" | wc -c); echo "main.js gzip: $s bytes"
+          test "$s" -lt 71680
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: pdo_mysql, curl, mbstring }
+      - name: PHP 문법
+        run: find apps/api-php -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: 엔진 테스트
+        run: php apps/api-php/tests/EngineTest.php

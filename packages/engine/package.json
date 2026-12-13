@@ -1,0 +1,13 @@
+{
+  "name": "@shopping-game/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "경매 할인 게임 규칙 엔진 (외부 런타임 의존 없음)",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "node --test --test-reporter=dot test/*.test.ts",
+    "simulate": "node scripts/simulate.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,10 @@
+SELECT ?p ?ko ?desc ?img ?birth ?death ?links WHERE {
+  VALUES ?c { wd:Q884 wd:Q28179 wd:Q28370 wd:Q28233 wd:Q35 wd:Q28456 wd:Q28405 wd:Q28575 wd:Q18097 wd:Q423 wd:Q170196 }
+  ?p wdt:P27 ?c; wdt:P31 wd:Q5; wikibase:sitelinks ?links .
+  FILTER(?links >= 8)
+  ?p rdfs:label ?ko FILTER(lang(?ko)="ko")
+  ?p schema:description ?desc FILTER(lang(?desc)="ko")
+  OPTIONAL { ?p wdt:P18 ?img }
+  OPTIONAL { ?p wdt:P569 ?birth }
+  OPTIONAL { ?p wdt:P570 ?death }
+}

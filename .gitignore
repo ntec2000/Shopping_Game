@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/
+# Flutter (apps/mobile, 이후 단계)
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/api-php/config.php
+out/

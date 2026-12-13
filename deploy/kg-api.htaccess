@@ -1,0 +1,2 @@
+# 코드 폴더를 웹 루트 안에 둘 수밖에 없을 때만 사용 (예: /www/api/_kg/). 웹에서 전부 차단.
+Require all denied

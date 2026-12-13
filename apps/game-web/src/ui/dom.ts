@@ -1,0 +1,63 @@
+/** 작은 DOM 헬퍼. 사용자·서버 데이터는 항상 textContent로 넣는다 (innerHTML 금지). */
+type Child = Node | string | number | null | undefined | false;
+type Attrs = Record<string, string | number | boolean | EventListener | undefined> & { class?: string };
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === false) continue;
+    if (k.startsWith('on')) { if (typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener); continue; } // 문자열 on* 속성 금지
+    if (k === 'style') { el.style.cssText = String(v); continue; } // CSP(style-src 'self'): 속성 대신 CSSOM으로
+    if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, String(v));
+  }
+  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(typeof c === 'object' ? c : String(c));
+  return el;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+export function svg(tag: string, attrs: Record<string, string | number> = {}, ...children: SVGElement[]): SVGElement {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  el.append(...children);
+  return el;
+}
+
+const won = new Intl.NumberFormat('ko-KR');
+export const fmtWon = (v: bigint | number | string) => `${won.format(typeof v === 'string' ? BigInt(v) : v)}원`;
+export const fmtNum = (v: number) => won.format(v);
+export const fmtPoint = (v: number) => `${won.format(v)}P`;
+
+export function fmtClock(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(s / 60), r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let toastTimer = 0;
+export function toast(message: string, tone: 'ok' | 'err' = 'ok') {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = h('div', { id: 'toast', role: 'status' });
+    document.body.append(el);
+  }
+  el.textContent = message;
+  el.className = `toast toast--${tone} is-on`;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el!.classList.remove('is-on'), 2600);
+}
+
+/** 버튼을 잠깐 잠가 중복 탭을 막는다. */
+export async function withBusy(btn: HTMLButtonElement, fn: () => Promise<void>) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  try { await fn(); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+}
+
+/** null/false를 건너뛰고 자식을 교체한다. */
+export function set(el: Element, ...children: Child[]) {
+  el.replaceChildren(...children.filter((c): c is Node | string | number => c !== null && c !== undefined && c !== false).map((c) => (typeof c === 'object' ? c : String(c))));
+}

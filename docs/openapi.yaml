@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: 까까바 쇼핑 게임·리워드 API
+  version: 0.1.0-draft
+  description: |
+    apps/game-web가 호출하는 계약 초안. 서버 구현(PHP 또는 Node)은 미정이며 현재는 mock만 있다.
+    금액(원)은 정밀도를 위해 정수 문자열, 포인트는 정수. 시간은 ISO-8601 UTC.
+    모든 POST는 Idempotency-Key 필수. 같은 키 + 다른 payload는 409.
+servers:
+  - url: https://kkakkaba.com/api
+security: [{ bearer: [] }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    Idem: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+    Id: { name: id, in: path, required: true, schema: { type: string, maxLength: 64 } }
+  responses:
+    Error:
+      description: 오류 (401 인증, 404 없음/타인 소유, 409 상태 충돌·중복, 422 유효성, 429 쿨다운·속도 제한)
+      headers: { Retry-After: { schema: { type: integer }, description: 429일 때 초 } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [COOLDOWN, ROUND_FINISHED, ALREADY_CLAIMED, DAILY_LIMIT, INSUFFICIENT_COUPONS, IDEMPOTENCY_CONFLICT] }
+        message: { type: string }
+    Money: { type: string, pattern: '^-?\d{1,15}$' }
+    RewardSummary:
+      type: object
+      description: apps/game-web/src/api/types.ts RewardSummary와 같다
+      required: [points, coupons, payoutEnabled, policyVersion, attendance, timer, video, reserve, invite, game]
+      properties:
+        points: { type: integer }
+        coupons: { type: integer }
+        payoutEnabled: { type: boolean }
+        policyVersion: { type: string }
+        attendance: { type: object }
+        timer: { type: object }
+        video: { type: object }
+        reserve: { type: object }
+        invite: { type: object }
+        game: { type: object }
+    Auction:
+      type: object
+      required: [id, name, category, startPrice, purchaseRatePermille]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string }
+        startPrice: { $ref: '#/components/schemas/Money' }
+        purchaseRatePermille: { type: integer }
+    Round:
+      type: object
+      required: [id, auctionId, startPrice, bidPrice, currentPrice, tolerance, status, requestCount, nextRequestAt, cooldownSec, items, events]
+      properties:
+        id: { type: string }
+        auctionId: { type: string }
+        startPrice: { $ref: '#/components/schemas/Money' }
+        bidPrice: { $ref: '#/components/schemas/Money' }
+        currentPrice: { $ref: '#/components/schemas/Money' }
+        tolerance: { $ref: '#/components/schemas/Money' }
+        status: { enum: [ACTIVE, WON, BUSTED] }
+        requestCount: { type: integer }
+        nextRequestAt: { type: string, format: date-time }
+        cooldownSec: { type: integer }
+        items: { type: object, properties: { timeCut: { type: boolean }, extend: { type: boolean }, auto: { type: boolean } } }
+        events:
+          type: array
+          items: { type: object, properties: { seq: { type: integer }, ratePermille: { type: integer }, decrease: { $ref: '#/components/schemas/Money' }, after: { $ref: '#/components/schemas/Money' }, at: { type: string, format: date-time }, auto: { type: boolean } } }
+        purchasePrice: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+    Heartbeat:
+      type: object
+      required: [seq, state, positionMs]
+      properties:
+        seq: { type: integer, minimum: 1 }
+        state: { enum: [playing, paused, buffering, ended, seek, hidden] }
+        positionMs: { type: integer, minimum: 0 }
+paths:
+  /v1/rewards/summary: { get: { summary: 리워드 홈 요약, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RewardSummary' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/attendance/claim: { post: { summary: 출석 (KST 하루 1회), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/timer/start: { post: { summary: 20분 타이머 시작 (서버 next_claim_at), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/timer/claim: { post: { summary: 타이머 보상 수령 (서버 시간 기준, 이르면 409 TOO_EARLY), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/reserve: { post: { summary: 내일 받기 예약, parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/reserve/claim: { post: { summary: 예약 보상 수령, parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/invite: { post: { summary: 초대 코드 입력 (계정당 1회, 기존 통합 코드와 중복 지급 금지), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { code: { type: string, pattern: '^[A-Za-z0-9]{6,12}$' } } } } } }, responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/coupon-catalog: { get: { summary: 교환 상품, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/exchanges: { post: { summary: 포인트→할인권 교환 (hold → outbox → 까까바 발급 → settle/release), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { itemId: { type: string } } } } } }, responses: { '200': { description: 주문 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/auctions: { get: { summary: 경매 상품 목록, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Auction' } } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/game/config: { get: { summary: 쿨다운·아이템 비용 (app_config), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rounds: { post: { summary: 라운드 생성 (사용자당 진행 중 1개), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [auctionId, bidPrice], properties: { auctionId: { type: string }, bidPrice: { $ref: '#/components/schemas/Money' } } } } } }, responses: { '201': { description: 생성, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rounds/active: { get: { summary: 진행 중 라운드 (없으면 null), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rounds/{id}: { get: { summary: 라운드 조회 (본인 것만), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rounds/{id}/discount: { post: { summary: 할인 요청 (트랜잭션 FOR UPDATE → 쿨다운 → 엔진 → round_events → 갱신), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rounds/{id}/boost: { post: { summary: 아이템 사용 (할인권 hold, 라운드 종료 시 settle), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { item: { enum: [timeCut, extend, auto] } } } } } }, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/videos/feed: { get: { summary: 영상 피드 (미시청 우선, 서명 URL), parameters: [{ name: cursor, in: query, schema: { type: string } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/videos/sessions: { post: { summary: 시청 세션 시작 (단일 활성 lease), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { videoId: { type: string } } } } } }, responses: { '200': { description: 세션 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/videos/sessions/{id}/heartbeat: { post: { summary: 재생 상태 (5초 간격·상태 변경 시). 서버가 경과시간·위치·기존 구간을 검증해 60초마다 적립, parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Heartbeat' } } } }, responses: { '200': { description: 적립 결과 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/videos/sessions/{id}/end: { post: { summary: 세션 종료 (잔여 구간 정산), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 적립 결과 }, default: { $ref: '#/components/responses/Error' } } } }

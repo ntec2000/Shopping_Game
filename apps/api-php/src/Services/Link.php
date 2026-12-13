@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb\Services;
+
+use Kkb\Db;
+use Kkb\Http\ApiError;
+use Kkb\Http\Request;
+use Kkb\Ledger;
+
+/**
+ * 까까바 앱 회원 연결 (docs/app-link-points.md).
+ * 1) 게임앱: POST /v1/link/code → 1회용 8자 코드 (10분)
+ * 2) 사용자가 그 코드를 로그인한 까까바 앱에 입력
+ * 3) 까까바 서버 → POST /v1/link/claim {code, memberId}  (헤더 X-KG-Timestamp, X-KG-Signature = HMAC-SHA256(KG_LINK_SECRET, ts + "." + 본문))
+ *    → 게임 계정을 회원에 연결하고, 같은 회원에 먼저 연결된 계정이 있으면 포인트를 그쪽으로 합친다. 보관 할인권은 그 회원에게 발급(ISSUED).
+ */
+final class Link
+{
+    private const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    public string $secret = '';
+
+    public function __construct(private readonly Db $db, private readonly Ledger $ledger) {}
+
+    public function code(string $userId): array
+    {
+        $acc = $this->db->one('SELECT linked_member_id FROM kg_accounts WHERE user_id = ?', [$userId]);
+        if ($acc && $acc['linked_member_id'] !== null) return ['linked' => true, 'code' => null, 'expiresAt' => null];
+        $now = $this->db->nowMs();
+        $this->db->run('DELETE FROM kg_link_codes WHERE user_id = ? AND used_at IS NULL', [$userId]); // 새 코드를 만들면 이전 코드는 무효
+        do {
+            $c = ''; for ($i = 0; $i < 8; $i++) $c .= self::ABC[random_int(0, strlen(self::ABC) - 1)];
+        } while ($this->db->one('SELECT 1 FROM kg_link_codes WHERE code = ?', [$c]));
+        $this->db->run('INSERT INTO kg_link_codes (code, user_id, expires_at) VALUES (?, ?, ?)', [$c, $userId, Db::msToDt($now + 600_000)]);
+        return ['linked' => false, 'code' => substr($c, 0, 4) . '-' . substr($c, 4), 'expiresAt' => Db::iso($now + 600_000)];
+    }
+
+    /** 까까바 서버 전용 (사용자 인증 대신 서명 확인) */
+    public function claim(Request $req): array
+    {
+        if (strlen($this->secret) < 32) throw new ApiError(503, 'LINK_DISABLED', '연결 기능이 아직 설정되지 않았어요');
+        $ts = (string) $req->header('x-kg-timestamp');
+        $sig = (string) $req->header('x-kg-signature');
+        if (!ctype_digit($ts) || abs(time() - (int) $ts) > 300) throw new ApiError(401, 'BAD_SIGNATURE', '서명 시간이 맞지 않아요');
+        if (!hash_equals(hash_hmac('sha256', $ts . '.' . $req->rawBody, $this->secret), strtolower($sig))) throw new ApiError(401, 'BAD_SIGNATURE', '서명이 올바르지 않아요');
+        $b = $req->json();
+        $code = strtoupper(str_replace('-', '', (string) ($b['code'] ?? '')));
+        $member = (string) ($b['memberId'] ?? '');
+        if (preg_match('/^[' . self::ABC . ']{8}$/', $code) !== 1) throw ApiError::badRequest('INVALID_CODE', '연결 코드 형식이 올바르지 않아요');
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $member) !== 1) throw ApiError::badRequest('INVALID_MEMBER', '회원 번호 형식이 올바르지 않아요');
+        $member = strtolower($member);
+        return $this->db->tx(function () use ($code, $member) {
+            $now = $this->db->nowMs();
+            $lc = $this->db->one('SELECT * FROM kg_link_codes WHERE code = ? FOR UPDATE', [$code]);
+            if (!$lc || $lc['used_at'] !== null || Db::dtToMs($lc['expires_at']) < $now) throw ApiError::notFound('코드가 없거나 만료됐어요. 게임앱에서 새 코드를 받아 주세요');
+            $uid = $lc['user_id'];
+            $this->db->run('UPDATE kg_link_codes SET used_at = ?, member_id = ? WHERE code = ?', [Db::msToDt($now), $member, $code]);
+            $owner = $this->db->one('SELECT user_id FROM kg_accounts WHERE linked_member_id = ? FOR UPDATE', [$member]);
+            $target = $uid; $merged = 0;
+            if ($owner && $owner['user_id'] !== $uid) { // 이 회원에 이미 연결된 기기 계정이 있으면 그쪽으로 포인트를 옮긴다
+                $target = $owner['user_id'];
+                $this->ledger->lockWallet($uid); $this->ledger->lockWallet($target);
+                $bal = (int) $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'];
+                if ($bal > 0) {
+                    $this->ledger->credit($uid, -$bal, '까까바 회원 계정으로 합침', "merge:out:$uid");
+                    $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$uid");
+                }
+                $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $uid]);
+                $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$uid]); // 옛 기기 쿠키는 무효 → 앱 로그인으로 다시 들어옴
+            } else {
+                $this->db->run("UPDATE kg_accounts SET linked_member_id = ?, kind = 'KAKKABA' WHERE user_id = ?", [$member, $uid]);
+            }
+            $issued = $this->db->run("UPDATE kg_coupon_exchange_orders SET status = 'ISSUED', member_id = ? WHERE user_id = ? AND status = 'HELD'", [$member, $target])->rowCount();
+            $coupons = $this->db->all("SELECT coupon_code, face_value_won FROM kg_coupon_exchange_orders WHERE user_id = ? AND status = 'ISSUED' AND member_id = ?", [$target, $member]);
+            $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$target])['balance'] ?? 0);
+            return ['ok' => true, 'memberId' => $member, 'points' => $bal, 'mergedPoints' => $merged, 'newlyIssued' => $issued,
+                'coupons' => array_map(fn ($c) => ['code' => $c['coupon_code'], 'faceValueWon' => (int) $c['face_value_won']], $coupons)];
+        });
+    }
+}

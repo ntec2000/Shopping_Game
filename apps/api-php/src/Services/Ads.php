@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb\Services;
+
+use Kkb\Db;
+
+/**
+ * 광고·공지 목록 (공개). 기본값은 data/ads.json, 관리자 페이지(5단계)가 kg_ads 표로 덮어쓴다.
+ * 링크는 앱 안 경로(#/...) 또는 https 주소만 내보낸다.
+ */
+final class Ads
+{
+    public function __construct(private readonly Db $db, private readonly string $path) {}
+
+    public function list(): array
+    {
+        $rows = null;
+        try {
+            $rows = $this->db->all("SELECT id, slot, label, title, body, href, cta, tone FROM kg_ads WHERE active = 1 AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW()) ORDER BY sort_order, id");
+        } catch (\PDOException) { $rows = null; } // 표가 아직 없으면 기본값
+        if (!$rows) {
+            $j = is_file($this->path) ? json_decode((string) file_get_contents($this->path), true) : null;
+            $rows = is_array($j['ads'] ?? null) ? $j['ads'] : [];
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $slot = (string) ($r['slot'] ?? '');
+            if (!in_array($slot, ['top', 'bottom', 'popup'], true)) continue;
+            $href = (string) ($r['href'] ?? '');
+            if ($href !== '' && !preg_match('~^(#/[\w\-/?=&]*|https://[^\s"<>]+)$~', $href)) $href = '';
+            $tone = in_array($r['tone'] ?? null, ['purple', 'mint', 'ink'], true) ? $r['tone'] : null;
+            $out[] = array_filter([
+                'id' => (string) $r['id'], 'slot' => $slot, 'label' => self::s($r['label'] ?? null, 12), 'title' => self::s($r['title'] ?? '', 60) ?? '',
+                'body' => self::s($r['body'] ?? null, 160), 'href' => $href ?: null, 'cta' => self::s($r['cta'] ?? null, 16), 'tone' => $tone,
+            ], fn ($v) => $v !== null);
+        }
+        return ['ads' => $out];
+    }
+
+    private static function s(mixed $v, int $max): ?string
+    {
+        if ($v === null || $v === '') return null;
+        return mb_substr((string) $v, 0, $max);
+    }
+}
