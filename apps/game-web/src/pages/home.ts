@@ -33,7 +33,7 @@ export function homePage(): Page {
   let lastPoints: number | null = null;
   function wallet(sum: RewardSummary) {
     const a = sum.attendance, per = a.rewards[0] ?? 0;
-    const toCoupon = 10_000 - (sum.points % 10_000);
+    const toCoupon = Math.max(0, 10_000 - sum.points); // 10,000P면 바로 교환 가능
     const up = lastPoints !== null && sum.points > lastPoints; lastPoints = sum.points;
     const amount = h('p', { class: `wallet__amount num${up ? ' is-up' : ''}` }, fmtPoint(sum.points));
     const go = a.todayClaimed
@@ -48,7 +48,7 @@ export function homePage(): Page {
       h('div', { class: 'wallet__mine' },
         h('p', { class: 'wallet__label' }, '내 포인트'), amount,
         h('p', { class: 'wallet__sub num' }, `보유 할인권 ${fmtNum(sum.coupons)}장`),
-        h('p', { class: 'wallet__sub num' }, `할인권까지 ${fmtNum(toCoupon)}P`)),
+        h('p', { class: 'wallet__sub num' }, toCoupon > 0 ? `할인권까지 ${fmtNum(toCoupon)}P` : '지금 할인권으로 바꿀 수 있어요')),
       go,
       todayBar(sum),
       h('div', { class: 'wallet__actions' },
