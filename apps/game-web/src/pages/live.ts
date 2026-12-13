@@ -150,7 +150,7 @@ export function livePage(): Page {
     if (price !== lastPrice) {
       priceEl.textContent = fmtWon(price);
       if (lastPrice) play('tick');
-      if (lastPrice && !prefersReducedMotion()) priceEl.animate([{ transform: 'translateY(-6px)', color: 'var(--mint-ink)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (lastPrice && !prefersReducedMotion()) priceEl.animate([{ transform: 'translateY(-6px)', color: 'var(--mint-ink)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
       lastPrice = price;
     }
     barFill.style.width = `${((c.startPrice - price) / k) * 100}%`;
