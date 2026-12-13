@@ -79,7 +79,8 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const main = h('main', { class: 'main', id: 'main' }, promoBar, newsBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
-  root.replaceChildren(h('div', { class: 'app' }, top, main, tabs));
+  const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
+  root.replaceChildren(h('div', { class: 'app' }, skip, top, main, tabs));
   watchFeatures(root);
   void refreshPoints();
 }

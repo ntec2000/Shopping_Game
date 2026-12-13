@@ -1,3 +1,4 @@
+import { icBasket, icEye, icPriceDown, icStore, icUpDown } from '../ui/icons.ts';
 import { storeExtras } from '../market/widgets.ts';
 import { storeInfoList } from '../ui/storecard.ts';
 import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } from '../api/index.ts';
@@ -5,7 +6,7 @@ import { fmtWon, h, set } from '../ui/dom.ts';
 import { chipBar } from '../ui/chipbar.ts';
 import { photoFan } from '../ui/fan.ts';
 import type { Page } from '../ui/shell.ts';
-import { loading, retryView } from './common.ts';
+import { loading, retryView, exTag } from './common.ts';
 import { QUIZ_GAMES } from './quiz.ts';
 import { featureOn } from '../ui/features.ts';
 import { stampBox } from './extras.ts';
@@ -21,6 +22,9 @@ export function productArt(item: StoreItem | CardItem, hue: number, cls = 'art')
   el.style.setProperty('--hue', String(hue));
   return el;
 }
+
+/** 1분 게임 아이콘: 글자 기호 대신 뜻이 보이는 선 아이콘 */
+const EASY_ICON: Record<string, () => SVGElement> = { hilo: icUpDown, cheapest: icPriceDown, whichstore: icStore, budget: icBasket, flash: icEye };
 
 export const GAMES = [
   { href: '#/memory', name: '카드 뒤집기', desc: '같은 상품 카드 두 장을 찾아요', badge: '최대 400P', tone: 'mint' },
@@ -45,12 +49,12 @@ export function playHubPage(): Page {
         h('p', { class: 'quick__kicker' }, '지금 바로 할 수 있어요'),
         h('h2', { class: 'quick__name', id: 'quick-h' }, pick.name),
         h('p', { class: 'quick__desc' }, pick.desc),
-        h('p', { class: 'quick__meta num' }, h('b', {}, pick.badge), pickLeft ? ` · ${pickLeft}` : null),
+        h('p', { class: 'quick__meta num' }, h('b', {}, pick.badge), pickLeft ? ` · ${pickLeft}` : null, exTag('예시 보상')),
         h('a', { class: 'btn btn--block', href: pick.href, role: 'button' }, '바로 시작'));
       set(el,
         quick,
         h('section', { class: 'sheet', 'aria-labelledby': 'pg' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'pg' }, '포인트 게임')),
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'pg' }, '포인트 게임'), exTag('예시 보상')),
           h('div', { class: 'games games--list' },
           ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
             h('p', { class: 'game__name' }, g.name),
@@ -58,10 +62,10 @@ export function playHubPage(): Page {
             h('p', { class: 'game__desc' }, g.desc),
             g.href === '#/memory' ? h('p', { class: 'game__left num' }, left(st?.memory)) : g.href === '#/shoot' ? h('p', { class: 'game__left num' }, left(st?.shoot)) : g.href === '#/quiz' ? h('p', { class: 'game__left num' }, left(st?.quiz)) : null)))),
         st && h('section', { class: 'sheet', 'aria-labelledby': 'ez' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'ez' }, '1분 게임'), h('span', { class: 'muted num' }, `성공하면 각 ${st.easy[0]?.reward ?? 5}P`)),
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'ez' }, '1분 게임'), h('span', { class: 'muted num' }, `성공하면 각 ${st.easy[0]?.reward ?? 5}P`, exTag())),
           h('div', { class: 'easy' }, ...st.easy.map((e, i) => {
             const a = h('a', { class: `easy__tile${e.rewardedToday >= e.dailyLimit ? ' is-done' : ''}`, href: `#/easy/${e.kind}`, style: `--i:${i}` },
-              h('span', { class: 'easy__icon', 'aria-hidden': 'true' }, QUIZ_GAMES[e.kind].icon),
+              h('span', { class: 'easy__icon', 'aria-hidden': 'true' }, (EASY_ICON[e.kind] ?? icUpDown)()),
               h('b', {}, QUIZ_GAMES[e.kind].name),
               h('small', {}, e.rewardedToday >= e.dailyLimit ? '오늘 완료' : `+${e.reward}P`));
             return a;
@@ -69,7 +73,7 @@ export function playHubPage(): Page {
         h('a', { class: 'tv-banner tv-banner--arc', href: '#/arcade' }, h('span', { 'aria-hidden': 'true' }, '🎮'),
           h('span', {}, h('b', {}, '무료 게임 15종'), h('small', {}, '상자 쌓기·숫자 합치기·미로·두더지… 포인트 없이 마음껏'))),
         h('section', { class: 'sheet', 'aria-labelledby': 'fun' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'fun' }, '오늘의 즐길거리'), h('span', { class: 'muted' }, '하루 한 번 무료')),
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'fun' }, '오늘의 즐길거리'), h('span', { class: 'muted' }, '하루 한 번 무료', exTag('예시 보상'))),
           h('div', { class: 'funrow' },
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎡'), h('b', {}, '매장 룰렛'), h('small', {}, '최대 1,000P')),
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, '선물 상자'), h('small', {}, '10~1,000P')),

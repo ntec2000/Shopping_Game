@@ -1,7 +1,7 @@
 import { api } from '../api/index.ts';
 import { fmtWon, h, set } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
-import { auctionArt, isPremium, loading, participantsLine, retryView } from './common.ts';
+import { auctionArt, exTag, isPremium, loading, participantsLine, retryView } from './common.ts';
 
 export function gameListPage(): Page {
   const el = h('div', {});
@@ -13,11 +13,11 @@ export function gameListPage(): Page {
         active ? h('section', { class: 'mybid', 'aria-label': '내 입찰 상태' },
           h('p', { class: 'mybid__kicker' }, '내 경매 진행 중'),
           h('p', { class: 'mybid__label' }, '현재 최저가'),
-          h('p', { class: 'mybid__now num' }, fmtWon(active.currentPrice)),
+          h('p', { class: 'mybid__now num' }, fmtWon(active.currentPrice), exTag('예시 가격')),
           h('p', { class: 'mybid__meta num' }, `내 입찰가 ${fmtWon(active.bidPrice)} · ${active.requestCount}번 깎음`),
           h('a', { class: 'btn btn--block', href: `#/game/${active.auctionId}`, role: 'button' }, '이어서 깎기')) : null,
         h('section', { class: 'sheet', 'aria-labelledby': 'lots' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'lots' }, '오늘의 경매'), h('span', { class: 'muted' }, '매일 바뀌어요')),
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'lots' }, '오늘의 경매'), h('span', { class: 'muted' }, '매일 바뀌어요', exTag('예시 가격'))),
           h('div', { class: 'auc' }, ...list.map((a, i) => h('a', { class: `auc__card${isPremium(a) ? ' is-premium' : ''}`, href: `#/game/${a.id}`, style: `--i:${i}` },
             auctionArt(a),
             isPremium(a) ? h('span', { class: 'auc__badge' }, '고가') : null,

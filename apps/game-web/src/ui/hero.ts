@@ -28,7 +28,7 @@ export function homeHero(): HTMLElement {
       h('span', { class: 'hero__kicker' }, h('i', {}), live ? h('span', {}, '오늘의 추천 · ', clock) : '오늘의 추천 매장'),
       h('p', { class: 'hero__title' }, it.name),
       h('p', { class: 'hero__sub' }, `${it.store} · 게임하고 할인권 받아 가세요`),
-      h('p', { class: 'hero__price num' }, h('b', {}, fmtWon(it.price))),
+      h('p', { class: 'hero__price num' }, h('b', {}, fmtWon(it.price)), h('span', { class: 'v-tag' }, '예시 가격')),
       h('span', { class: 'btn' }, '매장 보고 게임하기')));
   });
   return box;

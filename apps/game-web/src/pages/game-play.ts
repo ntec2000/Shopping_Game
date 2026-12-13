@@ -4,7 +4,7 @@ import { haptic } from '../bridge.ts';
 import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { auctionDetail } from '../ui/auction-detail.ts';
-import { auctionArt, everySecond, loading, participantsLine, retryView, showError } from './common.ts';
+import { auctionArt, everySecond, exTag, loading, participantsLine, retryView, showError } from './common.ts';
 
 const ITEM_LABEL: Record<ItemKind, [string, string]> = {
   timeCut: ['시간 단축', '대기 5초'],
@@ -174,7 +174,7 @@ export function gamePlayPage(auctionId: string): Page {
       h('section', { class: 'stage stage--play' },
         h('div', { class: 'price' }, h('p', { class: 'price__label' }, '현재 최저가'),
           h('p', { class: `price__now num${fresh && !prefersReducedMotion() ? ' is-tick' : ''}` }, fmtWon(r.currentPrice)), delta,
-          h('p', { class: 'price__mine num' }, `내 입찰가 ${fmtWon(r.bidPrice)}`, h('span', { class: 'v-tag' }, '예시 가격'))),
+          h('p', { class: 'price__mine num' }, `내 입찰가 ${fmtWon(r.bidPrice)}`, exTag('예시 가격'))),
         rail(r), r.items.extend && r.status === 'ACTIVE' ? magnifier(r) : null, facts, bottom, header(a)),
       log);
   }

@@ -4,7 +4,7 @@ import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
-import { everySecond, loading, retryView, showError } from './common.ts';
+import { everySecond, exTag, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
 import { stampBoard, stampDates } from '../ui/stamp.ts';
 import { modalOpen, openModal } from '../ui/modal.ts';
@@ -44,7 +44,7 @@ export function homePage(): Page {
       h('div', { class: 'wallet__today' },
         h('p', { class: 'wallet__label' }, a.todayClaimed ? '오늘 출석 완료' : '오늘 출석하면'),
         h('p', { class: 'wallet__gain num' }, a.todayClaimed ? `${a.streak}일째 출석 중` : `+${fmtNum(per)}P`),
-        api.mode === 'mock' ? h('span', { class: 'v-tag' }, '예시 값') : null),
+        exTag()),
       h('div', { class: 'wallet__mine' },
         h('p', { class: 'wallet__label' }, '내 포인트'), amount,
         h('p', { class: 'wallet__sub num' }, `보유 할인권 ${fmtNum(sum.coupons)}장`),
@@ -80,7 +80,7 @@ export function homePage(): Page {
           h('p', { class: 'feature__kicker' }, live ? '실시간 경매 진행 중' : '다음 실시간 경매'),
           h('p', { class: 'feature__name' }, r.item.name),
           h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, `입찰자 ${fmtNum(r.real + r.ai)}명`)),
-          h('span', { class: 'v-tag' }, '예시 상품·가격')),
+          exTag('예시 상품·가격')),
         h('a', { class: 'btn btn--block row__wide', href: '#/live', role: 'button' }, live ? '경매 보러 가기' : r.registered ? '신청 완료 · 경매 보기' : '미리 신청하기'));
     }).catch(() => wrap.replaceChildren());
     return wrap;
@@ -207,11 +207,11 @@ export function homePage(): Page {
       leftSlot,
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
       h('section', { class: 'sheet', 'aria-labelledby': 'games' },
-        h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기'), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기', exTag('예시 보상')), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
         h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
           h('p', { class: 'game__name' }, g.name), h('span', { class: 'game__badge num' }, g.badge))))),
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
-        h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션'), missionDone(s)),
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
         attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
       h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 10,000P이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
         h('a', { href: '#/history' }, '이용 조건 보기')));

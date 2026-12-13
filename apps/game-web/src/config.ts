@@ -41,3 +41,6 @@ export const DEV_POLICY = {
 export function kstDay(ms: number): string {
   return new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 }
+
+/** 보상·가격이 아직 예시(가상)값이라는 꼬리표를 보일지. 실제 정책 값으로 운영할 때 false로 바꾼다. */
+export const SHOW_EXAMPLE_TAGS = true;
