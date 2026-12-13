@@ -37,11 +37,11 @@ export function auctionDetail(a: Auction) {
   const sp = a.spec!, start = Number(a.startPrice), off = sp.listPrice > start ? Math.round((1 - start / sp.listPrice) * 100) : 0;
   const pts = sampleTrend(a.id, start, sp.listPrice), min = Math.min(...pts), max = Math.max(...pts);
   let on = watched().includes(a.id);
-  const bell = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on) }, on ? '🔔 알림 받는 중' : '🔕 경매 열리면 알림');
+  const bell = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on) }, on ? '알림 받는 중' : '경매 열리면 알림');
   bell.addEventListener('click', () => {
     on = !on; const list = watched().filter((x) => x !== a.id); if (on) list.push(a.id);
     try { localStorage.setItem(WATCH, JSON.stringify(list.slice(-30))); } catch { /* 무시 */ }
-    bell.setAttribute('aria-pressed', String(on)); bell.textContent = on ? '🔔 알림 받는 중' : '🔕 경매 열리면 알림';
+    bell.setAttribute('aria-pressed', String(on)); bell.textContent = on ? '알림 받는 중' : '경매 열리면 알림';
     toast(on ? '이 상품 경매가 열리면 알려 드릴게요 (미리보기)' : '알림을 껐어요');
   });
   const photos = (a.photos ?? (a.img ? [a.img] : [])).filter(Boolean);

@@ -2,6 +2,10 @@ import { ApiFailure } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
 import type { Auction } from '../api/index.ts';
+import { SHOW_EXAMPLE_TAGS } from '../config.ts';
+
+/** 가상값 꼬리표 (보상·가격이 예시일 때) */
+export const exTag = (label = '예시 값') => SHOW_EXAMPLE_TAGS ? h('span', { class: 'v-tag' }, label) : null;
 
 export function showError(e: unknown) {
   haptic('error');

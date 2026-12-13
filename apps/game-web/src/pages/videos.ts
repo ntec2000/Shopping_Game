@@ -3,7 +3,7 @@ import { closeOrBack } from '../bridge.ts';
 import { fmtClock, fmtNum, h, svg, toast } from '../ui/dom.ts';
 import { icBack, icCC, icDown, icFlag, icMute, icPause, icPlay, icSound, icUp } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
-import { loading, retryView } from './common.ts';
+import { exTag, loading, retryView } from './common.ts';
 
 /**
  * 9:16 세로 영상 피드. 까까바 영상 서버가 아직 없어 재생은 시뮬레이션이다 (mock 영상).
@@ -31,8 +31,10 @@ export function videosPage(): Page {
   let shownPoints = -1;
   const status = h('p', { class: 'feed__status', 'aria-live': 'polite' }, '불러오는 중');
   const feed = h('div', { class: 'feed', tabindex: '-1' });
+  // 화면 맨 위 한가운데: 적립까지 남은 시청 시간(크게) + 받을 포인트
+  const remainEl = h('p', { class: 'feed__remain num', 'aria-hidden': 'true' }, '');
   const hud = h('div', { class: 'feed__hud' },
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '영상 닫기', onclick: () => closeOrBack() }, icBack()), status, ring);
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '영상 닫기', onclick: () => closeOrBack() }, icBack()), h('div', { class: 'feed__goal' }, remainEl, status, exTag('예시 포인트')), ring);
 
   /** 이 영상을 본 정도(90%가 한 바퀴). 이미 적립한 영상은 꽉 찬 상태로 둔다. */
   function paintRing(_extraMs = 0) {
@@ -41,6 +43,9 @@ export function videosPage(): Page {
     ringFg.setAttribute('stroke-dashoffset', String(C_LEN * (1 - k)));
     ring.classList.toggle('is-done', rewarded);
     ring.setAttribute('aria-valuenow', String(Math.round(k * 100)));
+    const left = rewarded || !v ? 0 : Math.max(0, v.durationMs * 0.9 - Math.max(seen, pos));
+    const txt = rewarded ? '적립 완료' : v ? `${fmtClock(left)} 남음` : '';
+    if (remainEl.textContent !== txt) remainEl.textContent = txt;
   }
   function showPoints(p: number, gained: number) {
     if (shownPoints >= 0 && gained > 0) {

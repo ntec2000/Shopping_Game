@@ -46,7 +46,7 @@ export function homeBanners(): HTMLElement {
   if (featureOn('timesale')) void api.raw<{ sales: Sale[] }>('GET', '/v1/timesales').then(({ sales }) => {
     if (!sales.length) return;
     el.append(h('section', { class: 'ts', 'aria-labelledby': 'ts-h' },
-      h('h2', { id: 'ts-h', class: 'ts__h' }, '⏱ 지금 타임세일'),
+      h('h2', { id: 'ts-h', class: 'ts__h' }, '지금 타임세일'),
       h('ul', { class: 'ts__list' }, ...sales.slice(0, 6).map((t) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(t.storeId ?? '')}` },
         h('span', { class: 'ts__pct num' }, `${t.pct}%`), h('span', { class: 'ts__t' }, h('b', {}, t.title), h('small', {}, `${t.storeName ?? ''} · ${fmtTime(t.endsAt)}까지`)),
         h('span', { class: 'ts__p num' }, h('s', {}, fmtWon(t.normalPrice)), ' ', fmtWon(t.salePrice))))))));

@@ -1,0 +1,367 @@
+/* ───────── v12 디자인 2안: 무채색 다크 ─────────
+   원칙: 배경은 보라 없는 숯색, 보라(#7950EA)는 버튼·강조에만 단색, 민트는 포인트·적립 숫자.
+   글자 16px 이상, 누르는 곳 44px 이상. 움직임은 누름·적립·가격 변화에만 짧게(120~300ms).
+   기능 코드는 그대로, 이 파일은 styles.css 뒤에 읽혀 겉모양만 덮어쓴다. */
+:root {
+  --purple: #7950ea;
+  --purple-press: #6a3fe0;
+  --purple-ink: #a98bff;     /* 어두운 면 위 보라 글자 (대비 6.2:1) */
+  --purple-wash: #262233;    /* 보라 기운 아주 옅은 면: 선택 표시용 */
+  --mint: #30d1b4;
+  --mint-ink: #4fe3c6;
+  --mint-wash: #163530;
+  --ink: #f2f2f5;
+  --ink-2: #b4b4be;          /* 보조 글자 8.2:1 */
+  --ink-3: #9a9aa6;          /* 흐린 글자도 6:1 이상 */
+  --line: #2e2e36;
+  --bg: #131316;
+  --surface: #1d1d22;
+  --surface-2: #26262d;
+  --deep: #26262d;
+  --grad-cta: #7950ea;       /* 예전 그라데이션 자리: 이제 단색 */
+  --shadow-card: none;
+  --r-sheet: 20px;
+  --r-ctl: 14px;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+}
+body { background: var(--bg); font-size: 1.0625rem; }
+
+/* 버튼: 단색 보라, 그림자·광택 없음. 누르면 살짝 작아짐(120ms) */
+.btn, .btn:not(.btn--mint):not(.btn--ghost):not(.btn--line):not(:disabled) { background: var(--purple); box-shadow: none; }
+.btn { min-height: 48px; font-size: 1rem; border-radius: var(--r-ctl); transition: transform .12s var(--ease-out), background-color .12s; }
+.btn:active:not(:disabled) { transform: scale(.97); background: var(--purple-press); }
+.btn:disabled { background: var(--surface-2); color: var(--ink-3); }
+.btn--block { min-height: 54px; font-size: 1.0625rem; }
+.btn--line, .wallet__actions .btn--line { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn--line:active:not(:disabled) { background: var(--surface-2); }
+.btn--ghost { background: var(--surface-2); color: var(--ink); }
+
+/* 셸 */
+.topbar { background: color-mix(in srgb, var(--bg) 92%, transparent); }
+.pill { background: var(--mint-wash); border: 0; color: var(--mint-ink); min-height: 40px; }
+.pill .coin { background: var(--mint); color: #0f1a17; }
+.tabbar { background: #18181c; border-top: 1px solid var(--line); backdrop-filter: none; }
+.tabbar a { font-size: .8125rem; color: var(--ink-3); }
+.tabbar a[aria-current='page'] { color: var(--ink); }
+.tabbar a[aria-current='page']::before { background: var(--purple); animation: none; }
+.tab-live__btn { background: var(--purple); box-shadow: 0 0 0 4px #18181c; }
+.sheet { background: var(--surface); border: 1px solid var(--line); box-shadow: none; }
+.sheet__head h2 { font-size: 1.1875rem; }
+.row__meta, .mock-note, .foot { font-size: 1rem; }
+.foot { font-size: .875rem; color: var(--ink-3); }
+.link { font-size: 1rem; min-height: 44px; display: inline-flex; align-items: center; }
+.coin { background: var(--purple); }
+.row__reward { color: var(--mint-ink); }
+.row__reward .coin { background: var(--mint); color: #0f1a17; }
+
+/* 가상값 표시: 작은 회색 꼬리표 */
+.v-tag { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); font-size: .8125rem; font-weight: 700; }
+
+/* ── 홈: 맨 위 '오늘 받을 혜택 + 내 포인트' ── */
+.wallet { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; padding: 20px; margin-top: 8px; border-radius: var(--r-sheet);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: none; color: var(--ink); }
+.wallet > * { grid-column: 1 / -1; }
+.wallet .wallet__today, .wallet .wallet__mine { grid-column: auto; display: flex; flex-direction: column; min-width: 0; }
+.wallet__mine { padding-left: 12px; border-left: 1px solid var(--line); }
+.wallet__label { margin: 0; font-size: 1rem; color: var(--ink-2); opacity: 1; }
+.wallet__gain { margin: 2px 0 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: var(--ink); }
+.wallet__amount { margin: 2px 0 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: var(--mint-ink); }
+.wallet__sub { margin: 4px 0 0; font-size: .875rem; color: var(--ink-2); opacity: 1; }
+.wallet__actions { display: flex; gap: 8px; }
+.wallet__actions .btn { flex: 1; min-width: 0; min-height: 44px; font-size: 1rem; }
+.wallet .today { margin: 0; }
+.today__row { font-size: 1rem; color: var(--ink-2); }
+.today__row b { color: var(--ink); }
+.today__bar { background: var(--line); }
+.today__bar i { background: var(--mint); }
+.today__hint { font-size: .875rem; color: var(--ink-3); }
+
+/* 홈 사진 히어로: 첫 화면을 덮지 않게 낮추고 장식 뱃지는 숨김 */
+.hero { min-height: 240px; margin: 12px 0 0; border-radius: var(--r-sheet); padding: 0 18px 18px; }
+.hero::before { background: linear-gradient(180deg, rgb(19 19 22 / 0) 20%, rgb(19 19 22 / .88) 78%); }
+.hero__badge, .hero__kicker i { display: none; }
+.hero__kicker { background: rgb(19 19 22 / .7); backdrop-filter: none; font-size: .875rem; }
+.hero__title { font-size: 1.5rem; margin-top: 8px; }
+.hero__sub { color: var(--ink-2); font-size: 1rem; margin-bottom: 8px; }
+.hero__price b { font-size: 1.375rem; color: var(--ink); }
+.hero .btn { min-height: 48px; font-size: 1rem; }
+.hero__img { animation: none !important; }
+
+/* 홈 게임: 똑같은 색 카드 대신 한 줄 목록 */
+.games--home { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0 0 8px; }
+.games--home .game, .games--home .game:first-child { min-height: 56px; padding: 0; border-radius: 0; background: none; color: var(--ink); box-shadow: none;
+  flex-direction: row; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); grid-column: auto; }
+.games--home .game:first-child { border-top: 0; }
+.games--home .game::after { content: '›'; position: static; width: auto; height: auto; border: 0; opacity: 1; color: var(--ink-3); font-size: 1.375rem; margin-left: 10px; }
+.games--home .game__name { margin: 0; font-size: 1.0625rem; font-weight: 700; flex: 1; }
+.games--home .game__badge { margin: 0; background: none; padding: 0; color: var(--mint-ink); font-size: 1rem; }
+.games--home .game:active { background: var(--surface-2); transform: none; }
+
+/* 오늘의 미션 */
+.mission-count { background: var(--surface-2); color: var(--ink-2); font-size: .875rem; }
+.mission-count.is-all { background: var(--mint-wash); color: var(--mint-ink); }
+.feature { grid-template-columns: 1fr; }
+.feature__kicker { font-size: 1rem; }
+.feature__price strong { font-size: 1.25rem; color: var(--ink); }
+.feature__price span { color: var(--ink-2); font-size: 1rem; }
+.step { font-size: 1rem; background: var(--surface-2); }
+.step--on { background: var(--purple-wash); color: var(--purple-ink); }
+.u353 { background: var(--surface-2); }
+.tm-dot { font-size: .8125rem; }
+
+/* ── 움직임: 적립 순간만 짧게 ── */
+@media (prefers-reduced-motion: no-preference) {
+  .wallet__amount.is-up { animation: v12-gain .3s var(--ease-out); }
+  .pill.is-up { animation: v12-gain .3s var(--ease-out); }
+  @keyframes v12-gain { from { transform: translateY(4px); opacity: .4; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn:active:not(:disabled) { transition: none; transform: none; }
+}
+
+/* 상단 띠·광고: 보라 그라데이션 대신 차분한 면 */
+.promo { background: var(--surface); border: 1px solid var(--line); height: 44px; }
+.promo__link { color: var(--ink); font-size: 1rem; }
+.promo__link::after { color: var(--ink-3); }
+.adban, .adban--mint, .adban--ink { background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
+.adban__label { background: var(--surface-2); font-size: .75rem; }
+.adban__text small { font-size: .8125rem; }
+.adban__cta { font-size: .875rem; }
+.season--purple, .season--mint, .season--red, .season--gold { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+
+/* 홈 세부 손질 */
+.games--home .game__badge { align-self: center; }
+.hero__credit { left: auto; right: 12px; top: 10px; font-size: .6875rem; }
+.ts__h { font-size: 1.0625rem; }
+.promo__icon { display: none; }
+.promo__link::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); flex: none; }
+.hero__credit { top: auto; bottom: 4px; right: 10px; color: rgb(255 255 255 / .55); }
+.hero::before { background: linear-gradient(180deg, rgb(19 19 22 / .1) 0%, rgb(19 19 22 / .55) 40%, rgb(19 19 22 / .94) 80%); }
+.hero__sub { color: #d6d6dc; }
+.wallet__sub + .wallet__sub { margin-top: 0; }
+
+/* ───── 게임 화면 ───── */
+/* 맨 위 '바로 시작': 화면에서 가장 먼저 보이는 한 가지 */
+.quick { margin-top: 8px; padding: 20px; border-radius: var(--r-sheet); background: var(--surface); border: 1px solid var(--line); }
+.quick__kicker { margin: 0; font-size: 1rem; font-weight: 700; color: var(--mint-ink); }
+.quick__name { margin: 4px 0 2px; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+.quick__desc { margin: 0; color: var(--ink-2); font-size: 1rem; }
+.quick__meta { margin: 10px 0 16px; color: var(--ink-2); font-size: 1rem; }
+.quick__meta b { color: var(--mint-ink); }
+
+/* 포인트 게임: 색 카드 대신 이름·보상·설명이 한눈에 들어오는 목록 */
+.games--list { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0 0 6px; }
+.games--list .game, .games--list .game:first-child { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: baseline; min-height: 0;
+  padding: 14px 0; border-radius: 0; background: none; color: var(--ink); box-shadow: none; border-top: 1px solid var(--line); grid-column: auto; }
+.games--list .game:first-child { border-top: 0; }
+.games--list .game::after { display: none; }
+.games--list .game__name { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.games--list .game__badge { margin: 0; padding: 0; background: none; color: var(--mint-ink); font-size: 1rem; }
+.games--list .game__desc, .games--list .game__left { grid-column: 1 / -1; margin: 2px 0 0; opacity: 1; color: var(--ink-2); font-size: 1rem; }
+.games--list .game__left { color: var(--ink-3); font-size: .875rem; }
+.games--list .game:active { background: var(--surface-2); transform: none; }
+
+/* 1분 게임: 무지개 아이콘 대신 같은 면 + 보라 글자 */
+.easy { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.easy__tile { justify-items: start; text-align: left; gap: 2px; padding: 12px; border-radius: 14px; background: var(--surface-2); min-height: 88px; }
+.easy__icon { width: 32px; height: 32px; border-radius: 10px; background: var(--purple-wash); color: var(--purple-ink); font-size: 1rem; box-shadow: none; }
+.easy__tile b { font-size: 1rem; }
+.easy__tile small { font-size: .875rem; }
+.easy__tile:active { transform: scale(.97); }
+.easy__tile:active .easy__icon { transform: none; }
+
+/* 즐길거리: 이모지 타일 격자 대신 2열 글자 목록 */
+.funrow { grid-template-columns: 1fr 1fr; gap: 0 16px; padding: 0; }
+.funrow:last-child { padding-bottom: 12px; }
+.funrow__tile { justify-items: start; text-align: left; padding: 12px 0; min-height: 64px; border-radius: 0; background: none; border-top: 1px solid var(--line); gap: 0; }
+.funrow__tile span { display: none; }
+.funrow__tile b { font-size: 1rem; }
+.funrow__tile small { font-size: .875rem; color: var(--ink-3); }
+
+/* 안내 띠: 그라데이션·이모지 없이 */
+.tv-banner, .tv-banner--arc { grid-template-columns: 1fr; background: var(--surface); border: 1px solid var(--line); color: var(--ink); padding: 16px 20px; }
+.tv-banner > span[aria-hidden='true'] { display: none; }
+.tv-banner small { color: var(--ink-2); font-size: 1rem; }
+.tv-banner b::after { content: ' ›'; color: var(--ink-3); }
+
+.store-chip span { font-size: 1rem; }
+.store-chip small { font-size: .8125rem; }
+.store-chip__art { border-radius: 14px; }
+.strip { grid-auto-columns: 104px; }
+.notice { font-size: .875rem; }
+.muted { font-size: 1rem; }
+
+/* ───── 경매 화면 ───── */
+/* 목록 맨 위: 내 경매의 현재 최저가와 입찰 상태 */
+.mybid { margin-top: 8px; padding: 20px; border-radius: var(--r-sheet); background: var(--surface); border: 1px solid var(--line); }
+.mybid p { margin: 0; }
+.mybid__kicker { font-size: 1rem; font-weight: 700; color: var(--mint-ink); }
+.mybid__label { margin-top: 10px !important; font-size: 1rem; color: var(--ink-2); }
+.mybid__now { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
+.mybid__meta { margin: 4px 0 16px !important; font-size: 1rem; color: var(--ink-2); }
+
+/* 상품 카드: 그라데이션 대신 단색 면, 금빛 뱃지 정리 */
+.aart, .aart.is-premium { background: var(--surface-2); }
+.aart.is-premium::after { display: none; }
+.aart__tag { font-size: .75rem; background: rgb(0 0 0 / .55); }
+.aart--sm .aart__tag { font-size: .6875rem; }
+.auc__card { animation: none; }
+.auc__badge { background: var(--ink); color: var(--bg); font-size: .75rem; }
+.auc__cat { font-size: .8125rem; }
+.auc__name { font-size: 1rem; }
+.auc__price, .auc__card.is-premium .auc__price { color: var(--ink); font-size: 1.125rem; }
+.auc .parts, .auc__card > :last-child { font-size: .875rem; }
+
+/* 진행 화면: 가격이 먼저, 상품 정보는 아래 */
+.stage { border: 1px solid var(--line); }
+.stage--play > .stage__head { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.stage--play .price { margin-top: 4px; }
+.price__label { font-size: 1rem; }
+.price__mine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; font-size: 1.0625rem; font-weight: 700; color: var(--mint-ink); }
+.price__mine .v-tag { margin: 0; }
+.rail__bar { background: var(--surface-2); background-image: none; }
+.rail__cut { background: rgb(255 255 255 / .18); }
+.rail__bid span, .rail__ends { font-size: .8125rem; }
+.facts div { background: var(--surface-2); }
+.facts dt { font-size: .8125rem; }
+.facts dd { font-size: 1rem; }
+.item { min-height: 64px; }
+.item small { font-size: .8125rem; }
+.chip { font-size: 1rem; }
+.hint { font-size: .875rem; }
+.log li { font-size: 1rem; min-height: 44px; align-items: center; }
+.detail summary { font-size: 1rem; min-height: 44px; display: flex; align-items: center; }
+.stage__item p, .stage__cat { font-size: .875rem !important; }
+.mag { background: var(--surface-2); border: 1px solid var(--line); }
+.mag__bar { background: var(--line); }
+.mag__ends, .mag__cur span { font-size: .8125rem; }
+
+/* 가격 변화: 숫자가 위에서 살짝 내려앉음(200ms), 깎인 금액은 짧게 떠오름 */
+@media (prefers-reduced-motion: no-preference) {
+  .price__now.is-tick, .lv-price.is-tick { animation: v12-tick .2s var(--ease-out); }
+  .price__delta.is-pop { animation: v12-gain .25s var(--ease-out); }
+  @keyframes v12-tick { from { transform: translateY(-6px); opacity: .5; } }
+}
+/* 입찰 전: 상품 이름 → 입찰가 입력 → 상품 상세 순서 */
+.stage--bid { display: flex; flex-direction: column; gap: 8px; }
+.stage--bid .stage__head { display: contents; }
+.stage--bid .detail { order: 2; margin-top: 12px; }
+.stage--bid .bid-form { order: 1; }
+.bid-form label { font-size: 1.125rem; }
+.bid-form .input { min-height: 52px; font-size: 1.25rem; font-weight: 700; }
+
+/* 실시간 경매: 가격이 가장 크게, 그림은 작게, 가로 넘침 없음 */
+.lv, .lv--done, .lv--done.is-me { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.lv--done.is-me { border-color: var(--mint); }
+.lv__top { font-size: 1rem; }
+.lv__dot::before { animation: none; }
+.lv__clock { color: var(--ink-2); }
+.lv__body { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
+.lv__art, .lv__body .aart { width: 64px; border-radius: 14px; }
+.lv__body .aart i { font-size: 2rem; }
+.lv__name { font-size: 1.0625rem; }
+.lv__from, .lv--done .lv__from { font-size: .875rem; color: var(--ink-2); }
+.lv__price { font-size: clamp(2rem, 10vw, 2.5rem); overflow-wrap: anywhere; }
+.lv__next { font-size: 1rem; color: var(--mint-ink); }
+.lv__bar { background: var(--surface-2); }
+.lv__counts { font-size: .875rem; }
+.lv--live .lv__ai, .lv__ai { background: var(--surface-2); color: var(--ink-2); }
+.lv__live-dot { animation: none; }
+.lv-log li { font-size: 1rem; }
+.lv-log time { font-size: .875rem; }
+.lv-next__in { font-size: 1rem; }
+.btn--lg { box-shadow: none; }
+.btn--mint, .btn--mint:not(:disabled) { background: var(--mint); color: #0f1a17; }
+/* 레벨 배지(.lv)와 이름이 겹쳐 실시간 경매 카드가 옆으로 넘치던 문제 바로잡기 */
+.live .lv { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 20px 20px; align-items: stretch; }
+
+/* ───── 영상 화면 ───── */
+/* 맨 위 가운데: 남은 시청 시간(크게)과 받을 포인트 */
+.feed__goal { justify-self: center; display: grid; justify-items: center; gap: 4px; padding: 8px 16px 10px; border-radius: 16px; background: rgb(0 0 0 / .62); }
+.feed__remain { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: #fff; }
+.feed__goal .feed__status { padding: 0; background: none; font-size: 1rem; color: var(--mint-ink); }
+.coinring__coin { background: var(--purple); box-shadow: none; }
+.coinring__pts { font-size: .875rem; }
+.coinring.is-done svg circle:last-child { stroke: var(--mint); }
+.coinring__pop { animation-duration: .6s; }
+.coinring.is-gain .coinring__coin { animation: v12-gain .3s var(--ease-out); }
+.reel__meta p { font-size: 1rem; }
+.reel__tag { font-size: .875rem; background: rgb(0 0 0 / .5); }
+.reel__side .icon-btn { background: rgb(0 0 0 / .45); }
+.feed__goal .feed__status { margin: 0; }
+.feed__goal { padding: 10px 18px; }
+
+/* ───── 검수 반영 (A·H·G·E·V) ───── */
+/* 공통: 누르는 곳 44px 이상, 글자 키우기 */
+.icon-btn { width: 44px; height: 44px; }
+.pill { min-height: 44px; }
+.promo { height: 48px; }
+.tabbar a { min-height: 64px; font-size: 1rem; }
+.tab-live__clock { font-size: .875rem; }
+.adban { padding: 14px 16px; }
+.adban__label { font-size: .8125rem; }
+.adban__text b { font-size: 1rem; }
+.adban__text small { font-size: 1rem; }
+.adban__cta { font-size: 1rem; min-height: 44px; display: inline-flex; align-items: center; }
+a, button, summary, [role='button'] { touch-action: manipulation; }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 50; padding: 12px 16px; border-radius: 12px; background: var(--purple); color: #fff; font-weight: 700; text-decoration: none; }
+.skip:focus { top: calc(8px + env(safe-area-inset-top)); }
+
+/* 홈 */
+.u353 { height: 340px; }
+.u353-tt span { font-size: .875rem; }
+.u353-dt { font-size: 12px; bottom: -19px; }
+.u353-ink b { font-size: .75rem; }
+.u353-n { font-size: 1rem; }
+.u353-go { font-size: 1rem; min-height: 48px; }
+.u353-sl > i svg { width: 24px; height: 24px; }
+.u353-bar { background: var(--line); }
+.u353-bar i { background: var(--mint); }
+.ts { border-color: var(--line); }
+.ts__pct { background: var(--danger-wash, #3a1430); color: #ff8da0; }
+.ts__t small, .ts__p s { font-size: .875rem; }
+.ts__t b { font-size: 1rem; }
+.tl__right { display: inline-flex; align-items: center; gap: 8px; }
+.tl__right .v-tag { margin: 0; }
+.tl__sum { color: var(--purple-ink); }
+.tl .chip { font-size: 1rem; }
+.hero__credit { font-size: .75rem; }
+.corp { font-size: .8125rem; }
+.site-foot { font-size: .875rem; }
+.site-foot a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.foot a { display: inline-block; min-height: 44px; line-height: 44px; }
+.wallet__sub, .today__hint, .mission-count { font-size: 1rem; }
+.tm-dot { font-size: .875rem; }
+.sheet__head h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sheet__head h2 .v-tag, .muted .v-tag, .quick__meta .v-tag, .lv .v-tag { margin: 0 0 0 6px; vertical-align: middle; }
+
+/* 게임 */
+.games--list .game__desc, .muted, .quick__desc { font-size: 1rem; }
+.games--list .game__left, .quick__meta, .game__badge { font-size: 1rem; }
+.store-chip span { font-size: 1rem; }
+.store-chip small { font-size: .875rem; }
+.notice { font-size: 1rem; }
+.tv-banner small { font-size: 1rem; }
+.funrow__tile b { font-size: 1.0625rem; }
+.funrow__tile small { font-size: 1rem; }
+.easy__icon svg { width: 20px; height: 20px; }
+
+/* 경매 */
+.aart__tag, .aart--sm .aart__tag { font-size: .8125rem; padding: 2px 8px; }
+.auc__badge { font-size: .8125rem; }
+.auc__cat { font-size: .875rem; }
+.auc .people, .people { font-size: 1rem; }
+.lv-log time, .lv__counts, .lv__real, .lv__view { font-size: 1rem; }
+
+/* 영상 */
+.coinring__pts { background: var(--mint); color: #0f1a17; font-size: 1rem; }
+.reel__tag { font-size: 1rem; }
+.feed__goal .v-tag { margin: 2px 0 0; background: rgb(255 255 255 / .16); color: #fff; }
+/* 본문·설명 글자는 모두 16px 이상 (꼬리표·배지·탭 글자만 13~15px) */
+.how li, .lv__tag, .lot__price, .lot__name, .hero__sub, .mock-note, .link, .promo__text, .ts__t small, .ts__p s, .auc__cat, .lv-next__in, .u353-n { font-size: 1rem; }
+.wallet__label, .wallet__sub, .today__hint, .today__row, .lv-log li span, .lv-log time, .people, .quick__kicker { font-size: 1rem; }
+.btn { font-size: 1rem; }
+.hero__kicker, .hero__kicker .num { font-size: .9375rem; }
+.u353-bk span { font-size: .9375rem; } .corp { font-size: .875rem; }
+.u353 { height: 360px; } .u353-cd { height: 240px; }
+.mybid__now .v-tag, .price__now .v-tag { letter-spacing: 0; margin: 0 0 0 8px; vertical-align: middle; font-size: .8125rem; font-weight: 700; }

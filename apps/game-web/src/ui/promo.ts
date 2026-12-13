@@ -22,7 +22,7 @@ export const promoBar = h('div', { class: 'promo', role: 'marquee', 'aria-live':
 function paint() {
   const p = LINES[idx]!;
   link.href = p.href;
-  link.replaceChildren(h('span', { class: 'promo__icon', 'aria-hidden': 'true' }, p.icon), h('span', { class: 'promo__text' }, p.text));
+  link.replaceChildren(h('span', { class: 'promo__text' }, p.text));
   if (!prefersReducedMotion()) link.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
 }
 paint();

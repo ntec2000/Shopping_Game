@@ -4,7 +4,7 @@ import { haptic } from '../bridge.ts';
 import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { auctionDetail } from '../ui/auction-detail.ts';
-import { auctionArt, everySecond, loading, participantsLine, retryView, showError } from './common.ts';
+import { auctionArt, everySecond, exTag, loading, participantsLine, retryView, showError } from './common.ts';
 
 const ITEM_LABEL: Record<ItemKind, [string, string]> = {
   timeCut: ['시간 단축', '대기 5초'],
@@ -66,7 +66,7 @@ export function gamePlayPage(auctionId: string): Page {
       try { round = await api.createRound(a.id, raw); lastSeq = 0; haptic('light', false); play('whoosh'); render(); }
       catch (e) { if (e instanceof ApiFailure) err.textContent = e.message; else showError(e); }
     }));
-    return h('section', { class: 'stage' }, header(a),
+    return h('section', { class: 'stage stage--bid' }, header(a),
       h('div', { class: 'bid-form' },
         h('label', { for: 'bid' }, '얼마에 사고 싶나요?'),
         input,
@@ -103,7 +103,7 @@ export function gamePlayPage(auctionId: string): Page {
       const cur = h('div', { class: `mag__cur${C > hi ? ' is-out' : ''}` }, h('span', { class: 'num' }, C > hi ? `현재가 ${fmtWon(C)} ◀` : `현재가 ${fmtWon(C)}`)); cur.style.left = `${x(C)}%`;
       const ticks = Array.from({ length: 11 }, (_, i) => { const t = h('i', { class: 'mag__tick' }); t.style.left = `${i * 10}%`; return t; });
       box.replaceChildren(
-        h('div', { class: 'mag__head' }, h('b', {}, '🔍 돋보기'), h('div', { class: 'mag__zoom', role: 'group', 'aria-label': '배율' },
+        h('div', { class: 'mag__head' }, h('b', {}, '돋보기'), h('div', { class: 'mag__zoom', role: 'group', 'aria-label': '배율' },
           ...[5, 20, 100].map((z) => { const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(z === zoom) }, `×${z}`); b.addEventListener('click', () => { zoom = z; paint(); }); return b; }))),
         h('div', { class: 'mag__rail', role: 'img', 'aria-label': `입찰가 ${fmtWon(B)} 주변 ${fmtWon(lo)}~${fmtWon(hi)}, 낙찰 범위 ±${fmtWon(T)}` }, h('div', { class: 'mag__bar' }), ...ticks, band, bid, cur),
         h('div', { class: 'mag__ends num' }, h('span', {}, fmtWon(Math.round(hi))), h('span', {}, `낙찰 범위 ${fmtWon(B - T)} ~ ${fmtWon(B + T)}`), h('span', {}, fmtWon(Math.round(lo)))));
@@ -171,9 +171,11 @@ export function gamePlayPage(auctionId: string): Page {
         h('li', { class: 'num' }, h('span', {}, `${e.seq}번`), h('span', {}, fmtWon(e.after)), e.shielded ? h('em', {}, '보호됨') : h('em', {}, `−${e.ratePermille / 10}%`))))) : null;
 
     return h('div', {},
-      h('section', { class: 'stage' }, header(a),
-        h('div', { class: 'price' }, h('p', { class: 'price__label' }, '현재가'), h('p', { class: 'price__now num' }, fmtWon(r.currentPrice)), delta),
-        rail(r), r.items.extend && r.status === 'ACTIVE' ? magnifier(r) : null, facts, bottom),
+      h('section', { class: 'stage stage--play' },
+        h('div', { class: 'price' }, h('p', { class: 'price__label' }, '현재 최저가'),
+          h('p', { class: `price__now num${fresh && !prefersReducedMotion() ? ' is-tick' : ''}` }, fmtWon(r.currentPrice)), delta,
+          h('p', { class: 'price__mine num' }, `내 입찰가 ${fmtWon(r.bidPrice)}`, exTag('예시 가격'))),
+        rail(r), r.items.extend && r.status === 'ACTIVE' ? magnifier(r) : null, facts, bottom, header(a)),
       log);
   }
 

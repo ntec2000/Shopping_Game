@@ -21,3 +21,10 @@ export const icUser = icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 21c0-4 3.6
 export const icUp = icon('M6 15l6-6 6 6');
 export const icDown = icon('M6 9l6 6 6-6');
 export const icClose = icon('M6 6l12 12', 'M18 6L6 18');
+/* v12: 이모지 대신 쓰는 선 아이콘 */
+export const icGift = icon('M4 11h16v9H4z', 'M3 7h18v4H3z', 'M12 7v13', 'M12 7C10 3 6 4 7.5 7', 'M12 7c2-4 6-3 4.5 0');
+export const icUpDown = icon('M8 4v16', 'M4 8l4-4 4 4', 'M16 20V4', 'M12 16l4 4 4-4');
+export const icPriceDown = icon('M3 12l8-8h8v8l-8 8z', 'M15 8h0', 'M9 11v6', 'M6.5 14.5L9 17l2.5-2.5');
+export const icStore = icon('M4 10v10h16V10', 'M3 10l2-6h14l2 6z', 'M10 20v-5h4v5');
+export const icBasket = icon('M4 9h16l-2 11H6z', 'M8 9l4-5 4 5', 'M10 13v3', 'M14 13v3');
+export const icEye = icon('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z');

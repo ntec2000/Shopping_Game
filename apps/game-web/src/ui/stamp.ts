@@ -1,3 +1,4 @@
+import { icGift } from './icons.ts';
 // Lucian UX/UI Prompt #353 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#353
 // 출석 도장판: 7칸, 까까바 로고 도장. 고무도장이 내려와 꾹 눌렀다 들리고, 7칸이 차면 판이 뒤집히며 완성 보너스가 보인다.
 import { fmtNum, h, prefersReducedMotion, svg } from './dom.ts';
@@ -22,7 +23,7 @@ export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: n
     ink.style.setProperty('--r', `${((i * 37) % 30) - 15}deg`);
     if (i < opts.filled) ink.classList.add('is-on');
     const dt = opts.dates?.[i];
-    return h('div', { class: `u353-sl${i === 6 ? ' is-big' : ''}${dt === '오늘' ? ' is-today' : ''}`, 'aria-label': `${dt ?? ''} ${i + 1}일차${i < opts.filled ? ' 출석함' : ''}` }, h('i', { 'aria-hidden': 'true' }, i === 6 ? '🎁' : 'P'), ink,
+    return h('div', { class: `u353-sl${i === 6 ? ' is-big' : ''}${dt === '오늘' ? ' is-today' : ''}`, 'aria-label': `${dt ?? ''} ${i + 1}일차${i < opts.filled ? ' 출석함' : ''}` }, h('i', { 'aria-hidden': 'true' }, i === 6 ? icGift() : 'P'), ink,
       dt ? h('small', { class: 'u353-dt num' }, dt) : null);
   });
   let n = opts.filled;

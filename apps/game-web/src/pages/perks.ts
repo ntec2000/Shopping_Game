@@ -5,7 +5,7 @@ import { featureOn } from '../ui/features.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { CAT_LINK, GAMES, remaining, type Overview, type Poll, type PuzzleView, type StepsView } from '../perks/rules.ts';
-import { loading, retryView, showError } from './common.ts';
+import { exTag, loading, retryView, showError } from './common.ts';
 
 type Pts = { credited: number; balance: number };
 const sheet = (id: string, title: string, side: Node | string | null, ...body: (Node | string | null)[]) =>
@@ -62,7 +62,7 @@ export function todayLeft(o: Overview): HTMLElement | null {
   const left = remaining(o.today).slice(0, 6), total = Math.max(0, o.today.cap - o.today.earned);
   if (!left.length) return null;
   return h('section', { class: 'sheet tl', 'aria-labelledby': 'tl-h' },
-    h('div', { class: 'sheet__head' }, h('h2', { id: 'tl-h' }, '오늘 더 받을 수 있어요'), h('b', { class: 'num tl__sum' }, `최대 ${fmtNum(total)}P`)),
+    h('div', { class: 'sheet__head' }, h('h2', { id: 'tl-h' }, '오늘 더 받을 수 있어요'), h('span', { class: 'tl__right' }, h('b', { class: 'num tl__sum' }, `최대 ${fmtNum(total)}P`), exTag())),
     h('div', { class: 'strip' }, ...left.map((x) => h('a', { class: 'chip', href: CAT_LINK[x.cat]![1] }, `${CAT_LINK[x.cat]![0]} ${fmtNum(x.left)}P`))));
 }
 

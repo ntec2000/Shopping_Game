@@ -1,3 +1,4 @@
+import { icBasket, icEye, icPriceDown, icStore, icUpDown } from '../ui/icons.ts';
 import { storeExtras } from '../market/widgets.ts';
 import { storeInfoList } from '../ui/storecard.ts';
 import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } from '../api/index.ts';
@@ -5,7 +6,7 @@ import { fmtWon, h, set } from '../ui/dom.ts';
 import { chipBar } from '../ui/chipbar.ts';
 import { photoFan } from '../ui/fan.ts';
 import type { Page } from '../ui/shell.ts';
-import { loading, retryView } from './common.ts';
+import { loading, retryView, exTag } from './common.ts';
 import { QUIZ_GAMES } from './quiz.ts';
 import { featureOn } from '../ui/features.ts';
 import { stampBox } from './extras.ts';
@@ -22,6 +23,9 @@ export function productArt(item: StoreItem | CardItem, hue: number, cls = 'art')
   return el;
 }
 
+/** 1분 게임 아이콘: 글자 기호 대신 뜻이 보이는 선 아이콘 */
+const EASY_ICON: Record<string, () => SVGElement> = { hilo: icUpDown, cheapest: icPriceDown, whichstore: icStore, budget: icBasket, flash: icEye };
+
 export const GAMES = [
   { href: '#/memory', name: '카드 뒤집기', desc: '같은 상품 카드 두 장을 찾아요', badge: '최대 400P', tone: 'mint' },
   { href: '#/shoot', name: '상품 격파', desc: '떨어지는 상품을 30초 동안 터뜨려요', badge: '최대 400P', tone: 'purple' },
@@ -36,9 +40,40 @@ export function playHubPage(): Page {
     try {
       const [cat, st] = await Promise.all([loadStores(), featureOn('mini') ? api.miniStatus().catch(() => null) : null]); // 미니게임을 꺼도 허브는 보인다
       const left = (n?: { rewardedToday: number; dailyLimit: number }) => n ? `오늘 보상 ${Math.max(0, n.dailyLimit - n.rewardedToday)}번 남음` : null;
+      // 화면 맨 위 '바로 시작': 오늘 보상이 남은 첫 게임
+      const picks = [['#/memory', st?.memory], ['#/shoot', st?.shoot], ['#/quiz', st?.quiz]] as const;
+      const pickHref = picks.find(([, n]) => !n || n.rewardedToday < n.dailyLimit)?.[0] ?? '#/memory';
+      const pick = GAMES.find((g) => g.href === pickHref)!;
+      const pickLeft = left(picks.find(([hr]) => hr === pickHref)?.[1]);
+      const quick = h('section', { class: 'quick', 'aria-labelledby': 'quick-h' },
+        h('p', { class: 'quick__kicker' }, '지금 바로 할 수 있어요'),
+        h('h2', { class: 'quick__name', id: 'quick-h' }, pick.name),
+        h('p', { class: 'quick__desc' }, pick.desc),
+        h('p', { class: 'quick__meta num' }, h('b', {}, pick.badge), pickLeft ? ` · ${pickLeft}` : null, exTag('예시 보상')),
+        h('a', { class: 'btn btn--block', href: pick.href, role: 'button' }, '바로 시작'));
       set(el,
+        quick,
+        h('section', { class: 'sheet', 'aria-labelledby': 'pg' },
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'pg' }, '포인트 게임'), exTag('예시 보상')),
+          h('div', { class: 'games games--list' },
+          ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
+            h('p', { class: 'game__name' }, g.name),
+            h('span', { class: 'game__badge num' }, g.badge),
+            h('p', { class: 'game__desc' }, g.desc),
+            g.href === '#/memory' ? h('p', { class: 'game__left num' }, left(st?.memory)) : g.href === '#/shoot' ? h('p', { class: 'game__left num' }, left(st?.shoot)) : g.href === '#/quiz' ? h('p', { class: 'game__left num' }, left(st?.quiz)) : null)))),
+        st && h('section', { class: 'sheet', 'aria-labelledby': 'ez' },
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'ez' }, '1분 게임'), h('span', { class: 'muted num' }, `성공하면 각 ${st.easy[0]?.reward ?? 5}P`, exTag())),
+          h('div', { class: 'easy' }, ...st.easy.map((e, i) => {
+            const a = h('a', { class: `easy__tile${e.rewardedToday >= e.dailyLimit ? ' is-done' : ''}`, href: `#/easy/${e.kind}`, style: `--i:${i}` },
+              h('span', { class: 'easy__icon', 'aria-hidden': 'true' }, (EASY_ICON[e.kind] ?? icUpDown)()),
+              h('b', {}, QUIZ_GAMES[e.kind].name),
+              h('small', {}, e.rewardedToday >= e.dailyLimit ? '오늘 완료' : `+${e.reward}P`));
+            return a;
+          }))),
+        h('a', { class: 'tv-banner tv-banner--arc', href: '#/arcade' }, h('span', { 'aria-hidden': 'true' }, '🎮'),
+          h('span', {}, h('b', {}, '무료 게임 15종'), h('small', {}, '상자 쌓기·숫자 합치기·미로·두더지… 포인트 없이 마음껏'))),
         h('section', { class: 'sheet', 'aria-labelledby': 'fun' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'fun' }, '오늘의 즐길거리'), h('span', { class: 'muted' }, '하루 한 번 무료')),
+          h('div', { class: 'sheet__head' }, h('h2', { id: 'fun' }, '오늘의 즐길거리'), h('span', { class: 'muted' }, '하루 한 번 무료', exTag('예시 보상'))),
           h('div', { class: 'funrow' },
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎡'), h('b', {}, '매장 룰렛'), h('small', {}, '최대 1,000P')),
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, '선물 상자'), h('small', {}, '10~1,000P')),
@@ -60,23 +95,6 @@ export function playHubPage(): Page {
             h('a', { class: 'funrow__tile', href: '#/ranking' }, h('span', { 'aria-hidden': 'true' }, '🏆'), h('b', {}, '주간 랭킹'), h('small', {}, 'TOP 10')))),
         h('a', { class: 'tv-banner', href: '#/trivia' }, h('span', { 'aria-hidden': 'true' }, '🧠'),
           h('span', {}, h('b', {}, '상식 퀴즈 49분야 · 7만 문제'), h('small', {}, '역사·여행·수도·국기·신조어… 맞힐 때마다 20P'))),
-        h('section', { class: 'games', 'aria-label': '게임' },
-          ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
-            h('span', { class: 'game__badge num' }, g.badge),
-            h('p', { class: 'game__name' }, g.name),
-            h('p', { class: 'game__desc' }, g.desc),
-            g.href === '#/memory' ? h('p', { class: 'game__left num' }, left(st?.memory)) : g.href === '#/shoot' ? h('p', { class: 'game__left num' }, left(st?.shoot)) : g.href === '#/quiz' ? h('p', { class: 'game__left num' }, left(st?.quiz)) : null))),
-        st && h('section', { class: 'sheet', 'aria-labelledby': 'ez' },
-          h('div', { class: 'sheet__head' }, h('h2', { id: 'ez' }, '1분 게임'), h('span', { class: 'muted num' }, `성공하면 각 ${st.easy[0]?.reward ?? 5}P`)),
-          h('div', { class: 'easy' }, ...st.easy.map((e, i) => {
-            const a = h('a', { class: `easy__tile${e.rewardedToday >= e.dailyLimit ? ' is-done' : ''}`, href: `#/easy/${e.kind}`, style: `--i:${i}` },
-              h('span', { class: 'easy__icon', 'aria-hidden': 'true' }, QUIZ_GAMES[e.kind].icon),
-              h('b', {}, QUIZ_GAMES[e.kind].name),
-              h('small', {}, e.rewardedToday >= e.dailyLimit ? '오늘 완료' : `+${e.reward}P`));
-            return a;
-          }))),
-        h('a', { class: 'tv-banner tv-banner--arc', href: '#/arcade' }, h('span', { 'aria-hidden': 'true' }, '🎮'),
-          h('span', {}, h('b', {}, '무료 게임 15종'), h('small', {}, '상자 쌓기·숫자 합치기·미로·두더지… 포인트 없이 마음껏'))),
         h('section', { class: 'sheet', 'aria-labelledby': 'st' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'st' }, `동네 매장 ${cat.stores.length}곳`), h('a', { class: 'link', href: '#/stores' }, '모두 보기')),
           h('div', { class: 'strip' }, ...cat.stores.map((s) => storeChip(s)))),

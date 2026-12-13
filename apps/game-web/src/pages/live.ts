@@ -4,7 +4,7 @@ import { haptic } from '../bridge.ts';
 import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { rememberLive } from '../ui/live-remind.ts';
-import { loading, retryView, showError } from './common.ts';
+import { exTag, loading, retryView, showError } from './common.ts';
 
 const POLL_MS = 2000;
 const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -99,7 +99,7 @@ export function livePage(): Page {
       h('div', { class: 'lv__body' }, art(r, 'lv__art'),
         h('div', {}, h('h2', { id: 'lv-now', class: 'lv__name' }, r.item.name),
           h('p', { class: 'lv__from num' }, h('s', {}, fmtWon(r.startPrice)), ` → 최저 ${fmtWon(r.floorPrice)}`),
-          priceEl, nextEl)),
+          priceEl, nextEl, exTag('예시 상품·가격'))),
       bar, curCounts, btn);
   }
 
@@ -111,7 +111,7 @@ export function livePage(): Page {
       h('div', { class: 'lv__body' }, art(r, 'lv__art'),
         h('div', {}, h('h2', { id: 'lv-res', class: 'lv__name' }, r.item.name),
           h('p', { class: 'lv__win' }, msg),
-          w ? h('p', { class: 'lv__price lv__price--sm num' }, fmtWon(w.price)) : null)),
+          w ? h('p', { class: 'lv__price lv__price--sm num' }, fmtWon(w.price)) : null, exTag('예시 상품·가격'))),
       curCounts);
   }
 
@@ -150,7 +150,7 @@ export function livePage(): Page {
     if (price !== lastPrice) {
       priceEl.textContent = fmtWon(price);
       if (lastPrice) play('tick');
-      if (lastPrice && !prefersReducedMotion()) priceEl.animate([{ transform: 'translateY(-6px)', color: 'var(--mint-ink)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (lastPrice && !prefersReducedMotion()) priceEl.animate([{ transform: 'translateY(-6px)', color: 'var(--mint-ink)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
       lastPrice = price;
     }
     barFill.style.width = `${((c.startPrice - price) / k) * 100}%`;
