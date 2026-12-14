@@ -37,7 +37,7 @@ function roomOf(i: number, now: number, myNick: string): BidRoom {
     place(r, it.step, nick, top + it.step * (1 + (Math.floor(r.lastSim / 1000) % 2)), r.lastSim, false, myNick);
   }
   const top = r.bids[0];
-  return { id, item: { name: it.name, emoji: it.emoji, img: it.img }, startPrice: it.start, step: it.step, top: top?.amount ?? 0, leader: top?.nick ?? null, leaderMe: !!top?.me,
+  return { id, item: { name: it.name, emoji: it.emoji }, startPrice: it.start, step: it.step, top: top?.amount ?? 0, leader: top?.nick ?? null, leaderMe: !!top?.me,
     startsAt: new Date(start).toISOString(), endsAt: new Date(r.endsAt).toISOString(), status: now >= r.endsAt ? 'ended' : 'live', bids: r.bids.slice(0, 20),
     watchers: 12 + ((start / 1000 + i * 7) % 30), myMax: r.myMax, watching: r.watching, winPoints: 300 };
 }

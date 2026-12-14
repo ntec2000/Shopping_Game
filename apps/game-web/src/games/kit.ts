@@ -1,0 +1,101 @@
+/**
+ * 게임 라운지 공통 도구. 게임 30종(고급 10·카지노식 10·보드 10)이 같이 쓴다.
+ * - 모든 게임은 이 저장소에서 직접 만든 코드다(외부 그림 없음). 체스 규칙만 chess.js(BSD-2-Clause)를 쓴다.
+ * - 포인트·할인권과 연결하지 않는다. 기록은 이 기기에만 저장한다.
+ * - 카지노식 게임의 '재미 칩'은 이 기기 안의 놀이용 숫자일 뿐, 포인트·현금·경품으로 바꿀 수 없다.
+ */
+import { h } from '../ui/dom.ts';
+import { play, type Sfx } from '../ui/sfx.ts';
+
+export type Cat = 'adv' | 'casino' | 'board';
+export interface GameCtx {
+  stage: HTMLElement;
+  /** 한 판이 끝났을 때 (점수, 높을수록 좋은지) */
+  end(score: number, text?: string): void;
+  sfx(s: Sfx): void;
+  /** 정리할 일 등록 (타이머·키 이벤트 등) */
+  onDispose(f: () => void): void;
+}
+export interface GameDef { id: string; cat: Cat; name: string; desc: string; art: string; unit: string; better: 'high' | 'low'; credit?: string; run(c: GameCtx): void }
+
+export const rand = (n: number) => Math.floor(Math.random() * n);
+export const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
+export const btn = (text: string, cls = 'btn', on?: () => void) => { const b = h('button', { class: cls, type: 'button' }, text); if (on) b.addEventListener('click', on); return b; };
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** 선명한 캔버스 (CSS 크기 w×h, 기기 배율 반영) */
+export function canvas(w: number, hgt: number, label: string) {
+  const cv = h('canvas', { class: 'gx-cv', role: 'img', 'aria-label': label });
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = w * dpr; cv.height = hgt * dpr; cv.style.aspectRatio = `${w} / ${hgt}`;
+  const g = cv.getContext('2d')!; g.scale(dpr, dpr);
+  return { cv, g };
+}
+/** requestAnimationFrame 반복 (dt 초). 화면이 숨으면 멈춘다 */
+export function loop(c: GameCtx, f: (dt: number) => boolean | void) {
+  let raf = 0, last = 0, on = true;
+  const fr = (t: number) => { if (!on) return; const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (f(dt) === false) { on = false; return; } raf = requestAnimationFrame(fr); };
+  raf = requestAnimationFrame(fr);
+  const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); last = 0; } else if (on) raf = requestAnimationFrame(fr); };
+  document.addEventListener('visibilitychange', vis);
+  c.onDispose(() => { on = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); });
+}
+/** 방향 입력: 키보드 화살표·WASD + 화면 밀기 + 버튼 패드 */
+export function dirs(c: GameCtx, el: HTMLElement, on: (d: 'up' | 'down' | 'left' | 'right' | 'act') => void) {
+  const K: Record<string, 'up' | 'down' | 'left' | 'right' | 'act'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', ' ': 'act' };
+  const key = (e: KeyboardEvent) => { const d = K[e.key]; if (d) { e.preventDefault(); on(d); } };
+  window.addEventListener('keydown', key);
+  let sx = 0, sy = 0;
+  el.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
+  el.addEventListener('pointerup', (e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { on('act'); return; } on(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); });
+  el.style.touchAction = 'none';
+  c.onDispose(() => window.removeEventListener('keydown', key));
+}
+export function pad(on: (d: 'up' | 'down' | 'left' | 'right' | 'act') => void, act = '') {
+  const b = (d: 'up' | 'down' | 'left' | 'right' | 'act', t: string, label: string) => { const x = h('button', { class: `gx-pad__${d}`, type: 'button', 'aria-label': label }, t); x.addEventListener('pointerdown', (e) => { e.preventDefault(); on(d); }); return x; };
+  return h('div', { class: 'gx-pad' }, b('left', '◀', '왼쪽'), b('up', '▲', '위'), b('down', '▼', '아래'), b('right', '▶', '오른쪽'), act ? b('act', act, act) : null);
+}
+
+/** 최고 기록 */
+export const best = (id: string) => Number(localStorage.getItem(`kkb-gx-${id}`) || 0);
+export function saveBest(g: GameDef, v: number) {
+  const b = best(g.id), better = !b || (g.better === 'low' ? v < b : v > b);
+  if (better) { try { localStorage.setItem(`kkb-gx-${g.id}`, String(v)); } catch { /* 무시 */ } }
+  return better;
+}
+
+/* ── 재미 칩 (카지노식 게임 공용, 놀이용) ── */
+const CHIP = 'kkb-fun-chips';
+export const chips = () => { const v = Number(localStorage.getItem(CHIP)); return Number.isFinite(v) && localStorage.getItem(CHIP) !== null ? v : 1000; };
+export function setChips(v: number) { try { localStorage.setItem(CHIP, String(Math.max(0, Math.round(v)))); } catch { /* 무시 */ } document.dispatchEvent(new Event('kkb-chips')); }
+/** 칩 표시 + 걸 칩 고르기. 칩이 없으면 무료로 다시 채운다 (놀이용이라) */
+export function betBar(c: GameCtx, opts: number[] = [10, 50, 100]) {
+  let bet = opts[0]!;
+  const num = h('b', { class: 'num' });
+  const paint = () => { num.textContent = chips().toLocaleString('ko-KR'); };
+  const sel = h('div', { class: 'gx-bets', role: 'radiogroup', 'aria-label': '걸 칩' }, ...opts.map((v) => {
+    const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === bet), class: 'gx-chip' }, String(v));
+    b.addEventListener('click', () => { bet = v; sel.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b))); play('tap'); });
+    return b;
+  }));
+  const refill = btn('칩 다시 받기', 'btn btn--ghost', () => { setChips(1000); play('coin'); });
+  const bar = h('div', { class: 'gx-chips' }, h('span', { class: 'gx-chips__c', 'aria-hidden': 'true' }), h('span', {}, '재미 칩 ', num), sel, refill);
+  const upd = () => { paint(); refill.hidden = chips() >= opts[0]!; };
+  document.addEventListener('kkb-chips', upd); c.onDispose(() => document.removeEventListener('kkb-chips', upd)); upd();
+  return { el: bar, get bet() { return Math.min(bet, chips()); }, take(n: number) { if (chips() < n || n <= 0) { play('wrong'); return false; } setChips(chips() - n); return true; }, give(n: number) { setChips(chips() + n); } };
+}
+
+/* ── 카드 (52장) ── */
+export const SUITS = ['♠', '♥', '♦', '♣'] as const;
+export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
+export interface Card { r: number; s: number } // r 0..12 (A..K), s 0..3
+export const deck = (n = 1) => shuffle(Array.from({ length: 52 * n }, (_, i) => ({ r: i % 13, s: Math.floor(i / 13) % 4 })));
+export function cardEl(cd: Card | null, small = false) {
+  if (!cd) return h('span', { class: `gx-card is-back${small ? ' is-sm' : ''}`, 'aria-label': '뒤집힌 카드' });
+  const red = cd.s === 1 || cd.s === 2;
+  const el = h('span', { class: `gx-card${red ? ' is-red' : ''}${small ? ' is-sm' : ''}`, 'aria-label': `${['스페이드', '하트', '다이아', '클로버'][cd.s]} ${RANKS[cd.r]}` },
+    h('b', {}, RANKS[cd.r]!), h('i', {}, SUITS[cd.s]!));
+  return el;
+}
+export const note = (t: string) => h('p', { class: 'lx-fine gx-note' }, t);
+export const FUN_NOTE = '재미로 하는 게임이에요. 재미 칩은 이 기기 안의 놀이용 숫자라 포인트·현금·상품으로 바꿀 수 없어요.';

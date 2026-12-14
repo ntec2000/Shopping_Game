@@ -1,0 +1,78 @@
+/**
+ * 게임 라운지 (#/play): 고급 10 · 카지노식 10(재미로만) · 보드 10 + 기존 포인트 게임.
+ * 한 판 화면은 #/g/<id>.
+ */
+import { h } from '../ui/dom.ts';
+import { art, type ArtKey } from '../ui/art.ts';
+import { play } from '../ui/sfx.ts';
+import type { Page } from '../ui/shell.ts';
+import { ADV } from '../games/adv.ts';
+import { CASINO } from '../games/casino.ts';
+import { BOARD } from '../games/board.ts';
+import { best, saveBest, type Cat, type GameDef } from '../games/kit.ts';
+
+export const ALL: GameDef[] = [...ADV, ...CASINO, ...BOARD];
+const CATS: [Cat | 'all' | 'point', string, string][] = [['all', '전체', '30종'], ['adv', '고급', '오래 즐기는'], ['casino', '카지노', '재미로만'], ['board', '보드·카드', '컴퓨터와 대결'], ['point', '포인트 게임', '적립']];
+const CAT_NAME: Record<Cat, string> = { adv: '고급 게임', casino: '카지노 (재미로만)', board: '보드·카드' };
+
+function card(g: GameDef) {
+  const b = best(g.id);
+  return h('a', { class: `gx-tile gx-tile--${g.cat}`, href: `#/g/${g.id}` },
+    h('span', { class: 'gx-tile__art' }, art(g.art as ArtKey, 44)),
+    h('b', {}, g.name), h('small', {}, g.desc),
+    h('span', { class: 'gx-tile__meta num' }, g.cat === 'casino' ? '재미 칩' : b ? `최고 ${b}${g.unit}` : 'NEW'));
+}
+
+export function loungePage(): Page {
+  let tab = (new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab') ?? 'all') as Cat | 'all' | 'point';
+  if (!CATS.some(([k]) => k === tab)) tab = 'all';
+  const body = h('div', {});
+  let inner: Page | null = null;
+  const tabs = h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '게임 종류' }, ...CATS.map(([k, name]) => {
+    const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab) }, name);
+    b.addEventListener('click', () => { tab = k; tabs.querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-selected', String(CATS[i]![0] === k))); history.replaceState(null, '', `#/play?tab=${k}`); play('tap'); paint(); });
+    return b;
+  }));
+  function paint() {
+    inner?.dispose?.(); inner = null;
+    if (tab === 'point') { body.replaceChildren(h('p', { class: 'muted' }, '불러오는 중…')); void import('./play.ts').then((m) => { if (tab !== 'point') return; inner = m.playHubPage(); body.replaceChildren(inner.el); }); return; }
+    const cats = (tab === 'all' ? ['adv', 'casino', 'board'] : [tab]) as Cat[];
+    body.replaceChildren(...cats.map((ct) => h('section', { class: 'gx-sec' },
+      h('h2', { class: 'x-h' }, CAT_NAME[ct], h('span', { class: 'muted' }, `${ALL.filter((g) => g.cat === ct).length}종`)),
+      ct === 'casino' ? h('p', { class: 'lx-fine' }, '카지노 게임은 재미로만 해요. 놀이용 재미 칩만 쓰고 포인트·현금·상품을 걸거나 바꿀 수 없어요.') : null,
+      h('div', { class: 'gx-tiles' }, ...ALL.filter((g) => g.cat === ct).map(card)))),
+      h('p', { class: 'notice' }, '모든 게임은 까까바가 직접 만든 코드예요. 체스 규칙만 공개 소스 chess.js(BSD-2-Clause)를 써요. 기록은 이 기기에만 남아요.'));
+  }
+  paint();
+  const el = h('div', { class: 'gx-lounge' },
+    h('section', { class: 'x-hero gx-hero' }, h('p', { class: 'x-hero__k' }, 'GAME LOUNGE'), h('h2', { class: 'x-hero__t' }, '게임 ', h('em', { style: 'display:inline' }, '30종')),
+      h('p', { class: 'x-hero__note' }, '블록 낙하·스도쿠·바둑·체스·홀덤·룰렛까지. 소리와 함께 마음껏.')),
+    tabs, body);
+  return { el, title: '게임', dispose: () => inner?.dispose?.() };
+}
+
+export function gamePage(id: string): Page {
+  const g = ALL.find((x) => x.id === id) ?? ALL[0]!;
+  const el = h('div', { class: 'gx-play' });
+  let fns: (() => void)[] = [];
+  const stop = () => { fns.forEach((f) => f()); fns = []; };
+  const start = () => {
+    stop();
+    const stage = h('div', { class: 'gx-stage' });
+    el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, art(g.art as ArtKey, 30)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
+      g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
+      ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
+    g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),
+      end(score, text) {
+        const nb = g.cat !== 'board' && score > 0 && saveBest(g, score); if (nb) play('win');
+        const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
+        const over = h('div', { class: 'gx-over', role: 'dialog', 'aria-label': '게임 결과' },
+          h('p', { class: 'x-hero__k' }, 'GAME OVER'), h('p', { class: 'gx-over__score num' }, g.cat === 'board' ? text ?? '' : `${score}${g.unit}`),
+          h('p', { class: 'muted' }, g.cat === 'board' ? `통산 ${score}승` : nb ? '새 최고 기록이에요!' : text ?? `최고 기록 ${best(g.id)}${g.unit}`),
+          again, h('a', { class: 'btn btn--line btn--block', href: `#/play?tab=${g.cat}`, role: 'button' }, '다른 게임'));
+        stage.append(over); again.focus();
+      } });
+  };
+  start();
+  return { el, title: g.name, dispose: stop };
+}
