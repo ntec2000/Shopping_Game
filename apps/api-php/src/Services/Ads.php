@@ -23,6 +23,14 @@ final class Ads
             $j = is_file($this->path) ? json_decode((string) file_get_contents($this->path), true) : null;
             $rows = is_array($j['ads'] ?? null) ? $j['ads'] : [];
         }
+        $now = $this->db->nowMs();
+        $plans = $this->db->all("SELECT s.id,s.name,s.intro FROM kg_month_plans p JOIN kg_stores s ON s.id=p.store_id
+            WHERE p.status='APPROVED' AND s.status='APPROVED' AND p.plan_month=? ORDER BY p.id",[substr(Db::kstDay($now),0,7)]);
+        if ($plans) {
+            $ad = $plans[intdiv($now,900000)%count($plans)];
+            array_unshift($rows,['id'=>'plan-'.$ad['id'],'slot'=>'top','label'=>'광고','title'=>$ad['name'],'body'=>$ad['intro'],
+                'href'=>'#/prize?store='.$ad['id'],'cta'=>'무료 응모','tone'=>'mint']);
+        }
         $out = [];
         foreach ($rows as $r) {
             $slot = (string) ($r['slot'] ?? '');

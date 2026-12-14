@@ -144,6 +144,25 @@ final class Rewards
         return $this->summary($userId);
     }
 
+    public function lounge(string $uid, array $body, string $key): array
+    {
+        return $this->db->tx(function () use ($uid,$body,$key) {
+            $wallet = $this->ledger->lockWallet($uid);
+            $day = Db::kstDay($this->db->nowMs());
+            $left = max(0, (int)$this->cfg->get('lounge.dailyLimit') - $this->ledger->counter($uid,$day,'lounge_done'));
+            $credit = 0;
+            if ($left && ($body['game']??null)==='breakout' && is_int($body['level']??null) && $body['level']>0
+                && is_int($body['ms']??null) && $body['ms']>=20000) {
+                $credit = $this->ledger->credit($uid,(int)$this->cfg->get('lounge.breakout'),'라운지 벽돌 깨기',"lounge:$key");
+                if ($credit) {
+                    $this->ledger->bump($uid,$day,'lounge_done');
+                    $left--;
+                }
+            }
+            return ['credited'=>$credit,'points'=>(int)$wallet['balance']+$credit,'left'=>$left];
+        });
+    }
+
     public function catalog(): array { return $this->cfg->get('exchange'); }
 
     /**
