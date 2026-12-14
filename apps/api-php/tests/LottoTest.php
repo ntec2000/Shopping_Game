@@ -37,5 +37,10 @@ $p = $ld->paste("4 14 27 30 31 40 42 2 2002-12-28\n5,16,24,29,40,41,42,3\n6 1 2 
 $check($p['added'] === 2 && $p['badLines'] === [3, 4] && $p['latest'] === 5, '붙여 넣기: 맞는 줄만, 틀린 줄 번호 알려 줌');
 $check(LottoDraws::valid([1, 2, 3, 4, 5, 6], 7) && !LottoDraws::valid([1, 2, 3, 4, 5, 6], 6) && !LottoDraws::valid([0, 2, 3, 4, 5, 6], 7), '번호 검사');
 $db->run('DELETE FROM kg_lotto_draws');
+$modern = new LottoDraws($db);
+$modern->fetcher = fn()=>json_encode(['data'=>['list'=>[['ltEpsd'=>2],['ltEpsd'=>1,'ltRflYmd'=>'20021207',
+    'tm1WnNo'=>10,'tm2WnNo'=>23,'tm3WnNo'=>29,'tm4WnNo'=>33,'tm5WnNo'=>37,'tm6WnNo'=>40,'bnsWnNo'=>16]]]]);
+$check($modern->sync(1)['added']===1 && $modern->feed()['draws'][0][1]==='2002-12-07','새 목록에서 요청 회차만 선택');
+$db->run('DELETE FROM kg_lotto_draws');
 echo "Lotto: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

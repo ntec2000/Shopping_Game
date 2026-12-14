@@ -9,7 +9,7 @@ use Kkb\Http\ApiError;
 use Kkb\Ledger;
 
 /**
- * 가상 매장 미니게임. 카드 배치·출현표는 서버가 CSPRNG로 만들고 DB에만 둔다.
+ * 동네 매장 미니게임. 카드 배치·출현표는 서버가 CSPRNG로 만들고 DB에만 둔다.
  * - 카드 뒤집기: 카드 한 장씩 서버가 공개하고 짝을 판정한다. 모두 맞히면 쌍 수에 따른 포인트.
  * - 상품 격파 슈팅: 서버가 준 출현표에 대해 클라이언트가 명중 기록을 내면, 서버가 시간창·간격·경과 시간을 검증해 점수를 매긴다.
  * 보상은 게임 종류별로 하루 한도(KST)가 있고 원장 source_key로 중복 지급을 막는다.
@@ -339,7 +339,7 @@ final class MiniGames
         if ($this->catalog === null) {
             $c = json_decode((string) @file_get_contents($this->catalogPath), true);
             if (!is_array($c) || !isset($c['stores'])) throw new \RuntimeException('catalog missing');
-            // 직접 등록된 매장 (승인됨 + 상품이 충분한 곳만)을 가상 매장 뒤에 붙인다
+            // 직접 등록된 매장 (승인됨 + 상품이 충분한 곳만)을 동네 매장 뒤에 붙인다
             $min = (int) $this->cfg->get('stores.minItemsForGames');
             $rows = $this->db->all("SELECT s.id, s.name, s.type, s.hue, s.intro, s.slogan, s.address, s.hours, s.contact, s.tags, s.promo, (s.promo_until > UTC_TIMESTAMP()) AS promoted, i.id AS item_id, i.name AS item_name, i.price, i.img
                 FROM kg_stores s JOIN kg_store_items i ON i.store_id = s.id WHERE s.status = 'APPROVED' ORDER BY s.created_at, i.created_at");

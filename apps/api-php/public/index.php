@@ -85,6 +85,7 @@ $app->ai->model = (string) $conf('KG_AI_MODEL', 'claude-haiku-5-5');
 $app->market->company = ['name' => (string) $conf('KG_COMPANY_NAME', '패스파인더랩스'), 'ceo' => (string) $conf('KG_COMPANY_CEO', ''), 'address' => (string) $conf('KG_COMPANY_ADDRESS', ''),
     'phone' => (string) $conf('KG_COMPANY_PHONE', ''), 'email' => (string) $conf('KG_COMPANY_EMAIL', ''), 'bizNo' => (string) $conf('KG_COMPANY_BIZNO', ''),
     'mailOrderNo' => (string) $conf('KG_COMPANY_MAILORDER', ''), 'terms' => (string) $conf('KG_TERMS_URL', ''), 'privacy' => (string) $conf('KG_PRIVACY_URL', ''), 'bank' => (string) $conf('KG_AD_BANK', '')];
+foreach (['KG_NAVER_ID','KG_NAVER_SECRET','KG_DATA_GO_KEY'] as $key) $app->liveFeed->keys[$key] = (string)$conf($key,'');
 if ((string) $conf('KG_LOTTO_URL', '') !== '') $app->lotto->url = (string) $conf('KG_LOTTO_URL', ''); // 동행복권 공개 조회 주소가 바뀌면
 $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
 $app->admin->secureCookie = $env !== 'dev';

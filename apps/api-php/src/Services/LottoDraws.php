@@ -13,9 +13,9 @@ use Kkb\Http\ApiError;
 final class LottoDraws
 {
     /** 공개 조회 주소 (회차 번호를 붙임). 바뀌면 config.php KG_LOTTO_URL 로 덮어쓴다 */
-    public string $url = 'https://www.dhlottery.co.kr/common.do?method=getLottoNumber&drwNo=';
+    public string $url = 'https://www.dhlottery.co.kr/lt645/selectPstLt645InfoNew.do?srchDir=center&srchLtEpsd=';
     public ?\Closure $fetcher = null;
-    private const MAX_BYTES = 20_000, AUTO_EVERY_MS = 6 * 3_600_000;
+    private const MAX_BYTES = 500_000, AUTO_EVERY_MS = 6 * 3_600_000;
 
     public function __construct(private readonly Db $db) {}
 
@@ -49,6 +49,18 @@ final class LottoDraws
             $raw = $this->get($this->url . $r);
             $j = $raw === null ? null : json_decode($raw, true);
             if (!is_array($j)) { $err = '공개 자료를 읽지 못했어요(주소가 바뀌었을 수 있어요)'; break; }
+            if (isset($j['data']['list']) && is_array($j['data']['list'])) {
+                $match = null;
+                foreach ($j['data']['list'] as $draw) {
+                    if ((int)($draw['ltEpsd']??0)===$r) { $match = $draw; break; }
+                }
+                if (!$match) break;
+                $d = (string)($match['ltRflYmd']??'');
+                $date = \DateTimeImmutable::createFromFormat('!Ymd',$d);
+                if (!$date || $date->format('Ymd')!==$d) { $err = "{$r}회 날짜 오류"; break; }
+                $j = ['returnValue'=>'success','drwNo'=>$r,'drwNoDate'=>$date->format('Y-m-d'),'bnusNo'=>$match['bnsWnNo']??0];
+                foreach (range(1,6) as $k) $j["drwtNo$k"] = $match["tm{$k}WnNo"]??0;
+            }
             if (($j['returnValue'] ?? '') !== 'success') break; // 아직 추첨 전
             $n = array_map(fn ($k) => (int) ($j["drwtNo$k"] ?? 0), [1, 2, 3, 4, 5, 6]);
             $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($j['drwNoDate'] ?? '')) ? $j['drwNoDate'] : null;

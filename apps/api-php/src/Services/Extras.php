@@ -76,10 +76,10 @@ final class Extras
         $start = ['day' => $day, 'week' => $monday, 'month' => substr($day, 0, 8) . '01'][$period];
         $since = self::since($start);
         $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'rankbonus:%'";
-        $top = $this->db->all("SELECT user_id, SUM(amount) AS pts FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, MIN(created_at) LIMIT 10", [$since]);
+        $top = $this->db->all("SELECT t.*,w.nickname FROM (SELECT user_id, SUM(amount) AS pts, MIN(created_at) first_at FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, first_at LIMIT 10) t LEFT JOIN kg_reward_wallets w USING(user_id) ORDER BY pts DESC, first_at", [$since]);
         $mine = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) AS pts FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 $skip", [$uid, $since])['pts'] ?? 0);
         $above = $mine > 0 ? (int) ($this->db->one("SELECT COUNT(*) AS n FROM (SELECT user_id FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id HAVING SUM(amount) > ?) t", [$since, $mine])['n'] ?? 0) : null;
-        return ['period' => $period, 'week' => $monday, 'since' => $start, 'top' => array_map(fn ($r, $i) => ['rank' => $i + 1, 'name' => self::mask($r['user_id']), 'points' => (int) $r['pts'], 'me' => $r['user_id'] === $uid], $top, array_keys($top)),
+        return ['period' => $period, 'week' => $monday, 'since' => $start, 'top' => array_map(fn ($r, $i) => ['rank' => $i + 1, 'name' => $r['nickname'] ?? self::mask($r['user_id']), 'points' => (int) $r['pts'], 'me' => $r['user_id'] === $uid], $top, array_keys($top)),
             'me' => ['name' => self::mask($uid), 'points' => $mine, 'rank' => $above === null ? null : $above + 1]];
     }
 
