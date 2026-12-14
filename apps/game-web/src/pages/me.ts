@@ -21,7 +21,8 @@ export function mePage(): Page {
       el.replaceChildren(nickCard(), levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
-          h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원')),
+          h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '1,000P → 1,000원')),
+          h('a', { class: 'me__link', href: '#/prize?tab=wallet' }, h('b', {}, '내 지갑'), h('small', {}, '경품 쿠폰 QR')),
           h('a', { class: 'me__link', href: '#/wallet' }, h('b', {}, '쿠폰 지갑'), h('small', {}, '바꾼 할인권 모두 보기')),
           h('a', { class: 'me__link', href: '#/inbox' }, h('b', {}, '알림함'), h('small', {}, '오늘 할 일')),
           h('a', { class: 'me__link', href: '#/perks', 'data-feature': 'perks' }, h('b', {}, '포인트 더 받기'), h('small', {}, '질문·조각·단계 보상·코드')),
@@ -52,7 +53,7 @@ export function mePage(): Page {
           h('span', {}, CAT[k] ?? k), h('span', { class: 'catbars__bar', 'aria-hidden': 'true' }, fill),
           h('span', { class: 'num' }, `${fmtNum(v.earned)}/${fmtNum(v.cap)}`));
       })),
-      h('p', { class: 'muted' }, '종류마다 하루 한도가 있고, 모두 합쳐 하루 10,000P까지 모여요. 7일 출석 보너스는 따로예요.'));
+      h('p', { class: 'muted' }, '종류마다 하루 한도가 있고, 모두 합쳐 하루 50,000P까지 모여요. 출석 포인트와 7일 출석 보너스는 따로예요.'));
   }
   function couponBox(sum: RewardSummary, list: Coupon[]) {
     return h('section', { class: 'sheet', 'aria-labelledby': 'me-cp' },
@@ -61,7 +62,7 @@ export function mePage(): Page {
         ? h('ul', { class: 'log ledger' }, ...list.slice(0, 5).map((c) => h('li', {},
           h('span', {}, h('b', {}, c.title), h('br', {}), h('small', { class: 'num' }, c.code)),
           h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'))))
-        : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요. 10,000P를 모으면 1,000원 할인권으로 바꿀 수 있어요.'));
+        : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요. 1,000P를 모을 때마다 1,000원 할인권으로 바꿀 수 있어요.'));
   }
   void load();
   return { el, title: '내 정보' };

@@ -11,7 +11,6 @@
     "test": "node --test --test-reporter=dot test/*.test.ts"
   },
   "dependencies": {
-    "@fontsource/black-han-sans": "^5.3.1",
     "@shopping-game/engine": "workspace:*",
     "chess.js": "^1.4.0",
     "korean-lunar-calendar": "0.4.0",

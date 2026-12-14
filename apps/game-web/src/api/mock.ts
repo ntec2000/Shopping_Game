@@ -23,6 +23,8 @@ import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plan
 import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
 import { sampleRows } from '../lotto/stats.ts';
 import { liveFeedSample } from './live-feed-sample.ts';
+import { prizeMock } from './prize-mock.ts';
+import { haggleMock } from './haggle-mock.ts';
 import { bidMock } from './bid-mock.ts';
 import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
 import { perksMock, type PerkCtx } from '../perks/mock.ts';
@@ -98,8 +100,8 @@ function crc32(str: string): number {
   for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
   return (~c) >>> 0;
 }
-const CATEGORY: Record<string, string> = { attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
-const EXEMPT = ['attendance-week', 'merge', 'admin', 'raffle', 'rankbonus'];
+const CATEGORY: Record<string, string> = { lounge: 'lounge', attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
+const EXEMPT = ['attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
 };
@@ -115,6 +117,13 @@ export class MockApi implements Api {
       try { return bidMock(method, p, (body ?? {}) as object, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
     if (p === '/v1/me/nickname') { await delay(); return { nickname: String((body as { nickname?: string })?.nickname ?? '') } as T; }
     if (p === '/v1/feed/live') { await delay(); return liveFeedSample() as T; }
+    if (p.startsWith('/v1/haggle/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
+      try { return haggleMock(method, p, (body ?? {}) as Record<string, unknown>, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p === '/v1/lounge/clear' && method === 'POST') { await delay(); const b = (body ?? {}) as { game?: string; ms?: number }; const d = kstDate(); const x = this.ex() as { lounge?: Record<string, number> }; x.lounge ??= {};
+      const n = x.lounge[d] ?? 0; if (b.game !== 'breakout' || n >= C.lounge.dailyLimit || (b.ms ?? 0) < 20_000) return { credited: 0, points: this.s.points, left: Math.max(0, C.lounge.dailyLimit - n) } as T;
+      x.lounge[d] = n + 1; const credited = this.credit(C.lounge.breakout, '벽돌 깨기 판 완성', `lounge:${d}:${n}`); this.save(); return { credited, points: this.s.points, left: C.lounge.dailyLimit - n - 1 } as T; }
+    if (p.startsWith('/v1/prize/') || p.startsWith('/v1/wallet')) { await delay(); const cat = await this.stores();
+      try { return prizeMock(method, path, (body ?? {}) as Record<string, unknown>, cat.stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {
       await delay();
@@ -550,7 +559,7 @@ export class MockApi implements Api {
   async news() {
     return { on: true, speed: 'normal' as const, items: [
       { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '', urgent: true },
-      { title: '7일 연속 출석하면 10,000P 보너스', href: '#/', source: '', urgent: false },
+      { title: '7일 연속 출석하면 70,000P 보너스', href: '#/', source: '', urgent: false },
       { title: '[예시] 관리자 화면에서 공지를 쓰면 여기에 흘러요', href: null, source: '', urgent: false },
     ] };
   }
@@ -763,7 +772,7 @@ export class MockApi implements Api {
     return { credited, summary: snap.video, points: snap.points, limitReached: snap.video.todayVideos >= snap.video.dailyLimit, rewarded: !!videoId && this.s.ledger.some((e) => e.id === `video:done:${videoId}`) };
   }
 
-  // ── 가상 매장 미니게임 (서버 판정 흉내: 배치·출현표는 mock 서버 쪽에만 있음) ──
+  // ── 동네 매장 미니게임 (서버 판정 흉내: 배치·출현표는 mock 서버 쪽에만 있음) ──
   private miniDay() {
     const d = this.rollDay();
     if (!this.s.mini || this.s.mini.day !== d) this.s.mini = { day: d, memory: 0, shoot: 0, quiz: 0 };
@@ -777,7 +786,7 @@ export class MockApi implements Api {
     this.save();
     return [got, got === 0];
   }
-  /** 가상 매장 + 직접 등록한 매장(상품 4개 이상) */
+  /** 동네 매장 + 직접 등록한 매장(상품 4개 이상) */
   private get STORES(): StoreCatalog['stores'] {
     const own = (this.s.myStores ?? []).filter((m) => m.status === 'APPROVED' && m.items.length >= C.stores.minItemsForGames)
       .map((m) => ({ id: m.id, name: m.name, type: m.type, hue: m.hue, intro: m.intro, registered: true, items: m.items.map((i) => ({ ...i })) }));

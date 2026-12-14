@@ -31,14 +31,14 @@ export async function refreshPoints(points?: number) {
 const TABS: [string, string, () => SVGElement, RegExp][] = [
   ['#/', '홈', icHome, /^#\/$/],
   ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
-  ['#/live', '경매', icGavel, /^#\/(live|bid|game)\b/],
+  ['#/live', '경매', icGavel, /^#\/(live|bid|game|haggle)\b/],
   ['#/videos', '영상', icPlay, /^#\/videos\b/],
   ['#/me', '내 정보', icUser, /^#\/(me|history|exchange)\b/],
 ];
 
 /** 다음 실시간 경매까지 남은 시간. 15분마다(00·15·30·45분) 열린다. */
-export const LIVE_PERIOD_MS = 15 * 60_000;
-export function nextAuctionMs(now = Date.now()) { return LIVE_PERIOD_MS - (now % LIVE_PERIOD_MS); }
+import { LIVE_PERIOD_MS, nextAuctionMs } from './live-time.ts';
+export { LIVE_PERIOD_MS, nextAuctionMs };
 const soundBtn = h('button', { class: 'icon-btn sound-btn', type: 'button' });
 function paintSound() { const on = sfxOn(); soundBtn.replaceChildren(on ? icSound() : icMute()); soundBtn.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundBtn.setAttribute('aria-pressed', String(on)); }
 soundBtn.addEventListener('click', () => { setSfx(!sfxOn()); paintSound(); }); paintSound();

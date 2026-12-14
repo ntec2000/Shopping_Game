@@ -1,22 +1,17 @@
-/* ───────── v13 디자인: 검정·짙은 회색 + 라임 ─────────  제목 글꼴은 @fontsource/black-han-sans (SIL OFL 1.1).
+/* ───────── v14 디자인: 흰 바탕 + 라임 강조 (어두운 카드는 로또·히어로만) ─────────  제목도 Pretendard 굵게(가독성).
    원칙: 라임(#d8f34e)은 눌러야 할 곳·지금 선택된 것에만. 라임 위 글자는 늘 검정.
-   제목은 굵고 꽉 찬 글꼴(Black Han Sans, OFL), 본문은 Pretendard.
    밝은 바탕(B안)은 html[data-theme='light']에서 변수만 바꾼다. 이 파일은 theme.css 뒤에 읽힌다. */
 :root {
-  --lime: #d8f34e; --lime-press: #c4de3a; --lime-ink: #d8f34e; --on-lime: #101010; --lime-wash: #2a3010;
+  --lime: #d8f34e; --lime-press: #c4de3a; --lime-ink: #4a5a00; --on-lime: #101010; --lime-wash: #eef7c4;
   --purple: var(--lime); --purple-press: var(--lime-press); --purple-ink: var(--lime-ink); --purple-wash: var(--lime-wash);
   --mint: var(--lime); --mint-ink: var(--lime-ink); --mint-wash: var(--lime-wash);
-  --bg: #0d0d0f; --surface: #1b1b1e; --surface-2: #26262a; --deep: #26262a; --line: #2c2c31;
-  --ink: #f5f5f2; --ink-2: #b9b9c0; --ink-3: #9c9ca3;
-  --display: 'Black Han Sans', 'Pretendard Variable', sans-serif;
+  --bg: #f4f4f1; --surface: #fff; --surface-2: #ececea; --deep: #1b1b1e; --line: #e2e2de;
+  --ink: #121214; --ink-2: #44444b; --ink-3: #5f5f66;
+  --display: 'Pretendard Variable', 'Pretendard', sans-serif;
   --r-sheet: 22px; --r-ctl: 16px;
+  color-scheme: light;
 }
-html[data-theme='light'] {
-  --lime-ink: #4a5a00; --lime-wash: #eef7c4;
-  --bg: #f4f4f1; --surface: #fff; --surface-2: #ececea; --deep: #ececea; --line: #e2e2de;
-  --ink: #121214; --ink-2: #4a4a52; --ink-3: #6b6b72;
-}
-html[data-theme='light'] body { color: var(--ink); }
+body { background: var(--bg); color: var(--ink); }
 
 /* 버튼: 라임 바탕 + 검정 글자 */
 .btn, .btn:not(.btn--mint):not(.btn--ghost):not(.btn--line):not(:disabled) { background: var(--lime); color: var(--on-lime); font-weight: 800; }
@@ -31,7 +26,7 @@ html[data-theme='light'] body { color: var(--ink); }
 .skip { color: var(--on-lime); }
 
 /* 제목 글꼴 */
-.sheet__head h2, .topbar__title, .x-h, .x-hero__t, .x-card__t { font-family: var(--display); font-weight: 400; letter-spacing: .01em; }
+.sheet__head h2, .topbar__title, .x-h, .x-hero__t, .x-card__t { font-family: var(--display); font-weight: 900; letter-spacing: -.02em; }
 
 /* 셸: 아래 탭은 떠 있는 둥근 막대 */
 .topbar { background: color-mix(in srgb, var(--bg) 90%, transparent); }
@@ -230,7 +225,7 @@ html[data-theme='light'] body { color: var(--ink); }
 .gx-hud b { color: var(--ink); font-size: 1.0625rem; }
 .gx-over { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; border-radius: 22px; background: rgb(13 13 15 / .9); text-align: center; animation: x-pop .35s var(--ease-out); }
 .gx-over .btn { max-width: 280px; }
-.gx-over__score { font-family: var(--display); font-size: 2.75rem; color: var(--lime); margin: 0; }
+.gx-over__score { font-family: var(--display); font-size: 2.75rem; color: var(--lime-ink); margin: 0; }
 .gx-msg { margin: 0; text-align: center; font-weight: 700; min-height: 1.5em; }
 .gx-note { text-align: center; }
 .gx-pad { display: grid; grid-template-columns: repeat(4, 1fr) 1.4fr; gap: 6px; }
@@ -374,3 +369,66 @@ html[data-theme='light'] body { color: var(--ink); }
 .corp { display: none; }
 .x-games { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px 20px; padding: 0 16px 4px; scrollbar-width: none; }
 .x-games .gx-tile { flex: 0 0 140px; scroll-snap-align: start; min-height: 140px; }
+
+/* v14: 실제 까까바 로고(보라·민트) 그대로 — 흰색 처리 금지 */
+.topbar__title img, .tabbar__logo { filter: none !important; height: 26px; width: auto; }
+/* v14: 흰 바탕 안의 어두운 덩어리(사진 히어로·로또·푸터·탭)는 글자색 변수만 밝게 되돌린다 */
+.hero, .x-hero, .lx-stage, .xf, .tabbar, .bd__pic, .gx-felt, .gx-over {
+  --ink: #f5f5f2; --ink-2: #d6d6dc; --ink-3: #b9b9c0; --lime-ink: var(--lime); --surface: #1b1b1e; --surface-2: #26262a; --line: #2c2c31; color: var(--ink); }
+.lx-combo { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.lx-combo li { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 14px; background: var(--surface-2); }
+/* v14: 실제 같은 카드 (SVG 앞면) */
+.gx-card.is-face { background: none; padding: 0; display: block; box-shadow: 0 4px 10px rgb(0 0 0 / .35); border-radius: 7px; }
+.gx-card.is-face svg { width: 100%; height: 100%; display: block; }
+.gx-card.is-back { background: repeating-linear-gradient(45deg, #b3262b 0 4px, #e04a4f 4px 8px); border: 3px solid #fff; box-shadow: 0 4px 10px rgb(0 0 0 / .35), inset 0 0 0 2px #b3262b; }
+.gx-card.is-sm { width: 44px; height: 62px; }
+/* 입체 주사위: 흰 정육면체 + 검은 점 */
+.gx-dice3 { width: 72px; height: 72px; border-radius: 16px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 10px; gap: 2px;
+  background: radial-gradient(circle at 30% 25%, #ffffff, #f1f1f4 55%, #d6d6de); box-shadow: inset -4px -6px 10px rgb(0 0 0 / .14), inset 3px 3px 6px #fff, 0 8px 14px rgb(0 0 0 / .35); }
+.gx-dice3 i { border-radius: 50%; margin: 3px; }
+.gx-dice3 i.on { background: radial-gradient(circle at 40% 35%, #444, #050505 70%); box-shadow: inset 0 1px 2px rgb(0 0 0 / .6); }
+.gx-dice3[data-v='1'] i.on { background: radial-gradient(circle at 40% 35%, #f05a5a, #b3121b 70%); margin: 0; }
+.gx-dice3.is-roll { animation: gx-tumble .24s linear infinite; }
+@keyframes gx-tumble { 0% { transform: rotate(0) translateY(0); } 50% { transform: rotate(180deg) translateY(-8px); } 100% { transform: rotate(360deg) translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .gx-dice3.is-roll { animation: none; } }
+/* v14: 테두리 버튼은 흰 바탕 위 진한 글자, 라임 위 글자는 항상 검정 */
+.btn.btn--line, .btn--line { background: var(--surface); color: var(--ink) !important; border: 1.5px solid var(--ink-3); }
+/* v14: 라임(옛 보라) 바탕 위 흰 글자 → 검정 */
+.coin, .wallet, .day--today .day__dot, .menu__del, .u353-go:not(:disabled), .tm-dot.is-done, .arc-pad.is-bad, .lcell[data-mark='fix'], .skip, .lv__badge { color: var(--on-lime); }
+.wallet .btn--line, .wallet__actions .btn--line { color: var(--on-lime) !important; border-color: var(--on-lime); background: transparent; }
+.ft-fun { background: var(--surface-2); color: var(--ink); }
+.adclock { margin: 6px 4px 0; font-size: .875rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px; }
+.adclock b { color: var(--ink); font-weight: 800; } .adclock.is-live b:last-child { color: #e5352b; }
+.gx-reel__p { display: grid; justify-items: center; gap: 2px; width: 100%; }
+.gx-reel__p img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
+.gx-reel__p small { font-size: .6875rem; font-weight: 800; color: #111; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* v14 경품 돌림판 */
+.pw { position: relative; width: min(100%, 320px); margin: 8px auto 4px; aspect-ratio: 1; }
+.pw__svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 18px rgb(0 0 0 / .25)); }
+.pw__pin { position: absolute; left: 50%; top: -6px; z-index: 2; width: 0; height: 0; transform: translateX(-50%); border: 14px solid transparent; border-top: 26px solid #e5352b; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .3)); }
+.pw__arrow { position: absolute; left: calc(50% - 3px); top: calc(100% + 30px); width: 6px; height: 120px; border-radius: 3px; background: linear-gradient(#6b4a2b, #8b6a45); opacity: 0; z-index: 3; }
+.pw__arrow::before { content: ''; position: absolute; left: -7px; top: -14px; border: 10px solid transparent; border-bottom: 16px solid #3a3a40; border-top: 0; }
+.pw__arrow::after { content: ''; position: absolute; left: -6px; bottom: -2px; width: 18px; height: 22px; background: linear-gradient(90deg, #e5352b 0 33%, transparent 33% 66%, #e5352b 66%); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
+.pw__arrow.is-fly { animation: pw-fly .55s cubic-bezier(.2,.8,.3,1) forwards; }
+@keyframes pw-fly { 0% { opacity: 1; top: calc(100% + 30px); } 100% { opacity: 1; top: 14%; } }
+.pw.is-hit .pw__svg { animation: pw-shake .3s; }
+@keyframes pw-shake { 30% { transform: translateY(-4px); } 60% { transform: translateY(2px); } }
+.pz-stores { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: none; }
+.pz-stores button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 800; }
+.pz-stores button[aria-pressed='true'] { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+.pz-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; font-size: .8125rem; color: var(--ink-2); }
+.pz-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 4px; vertical-align: -1px; }
+.wl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wl-item { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-align: left; width: 100%; color: var(--ink); }
+.wl-item img, .wl-item .wl-ic { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: var(--lime-wash); display: grid; place-items: center; font-size: 1.75rem; }
+.wl-item b { display: block; font-size: 1rem; } .wl-item small { color: var(--ink-3); }
+.wl-qr { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.wl-qr .qr { width: 220px; height: 220px; image-rendering: pixelated; border-radius: 12px; background: #fff; padding: 8px; }
+.wl-code { font: 900 1.5rem/1 'Pretendard Variable', monospace; letter-spacing: .12em; }
+
+.x-hero--slim { min-height: 0 !important; padding-bottom: 18px; }
+.pchart { width: 100%; height: auto; display: block; color: var(--ink); margin: 6px 0 2px; }
+.pchart-wrap { padding: 10px 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.pchart-wrap > p { margin: 0; font-size: .8125rem; color: var(--ink-3); display: flex; gap: 12px; flex-wrap: wrap; }
+.hg-rules { margin: 6px 0; padding-left: 20px; display: grid; gap: 6px; font-size: .9375rem; color: var(--ink-2); }
+.gx-msg.is-win { color: var(--lime-ink); font-weight: 900; }

@@ -1,5 +1,5 @@
 // 까까바 흥정 게임쇼핑 서비스 워커: 화면 파일만 캐시한다. API(/api/)·포인트 요청은 절대 캐시하지 않는다.
-const V = 'kkb-v13';
+const V = 'kkb-v14';
 const CORE = ['./', './index.html', './manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-wordmark.png', './icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

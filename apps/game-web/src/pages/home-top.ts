@@ -1,5 +1,5 @@
 /**
- * 홈 첫 화면 위쪽 (v13): 날씨·공연 칩 → 로또 행운 번호(추첨기) → 오늘의 운세·지난 당첨번호 → 오늘의 즐길거리 그림 타일.
+ * 홈 첫 화면 위쪽 (v13): 날씨·경매 시계 칩 → 로또 행운 번호(추첨기) → 오늘의 운세·지난 당첨번호 → 오늘의 즐길거리 그림 타일.
  */
 import { api } from '../api/index.ts';
 import { h } from '../ui/dom.ts';
@@ -65,7 +65,7 @@ function lastDrawCard(): HTMLElement {
 /** 오늘의 즐길거리: 그림 타일 8개 (첫 칸은 라임) */
 export const ENJOY: [string, ArtKey, string, string][] = [
   ['#/lotto', 'lotto', '로또', '행운 번호'], ['#/fortune', 'fortune', '운세', '오늘·타로'], ['#/play', 'game', '게임', '30종'], ['#/live', 'auction', '경매', '실시간'],
-  ['#/trivia', 'quiz', '퀴즈', '그림 퀴즈'], ['#/play?tab=casino', 'casino', '카지노', '재미로만'], ['#/play?tab=board', 'board', '보드', '오목·바둑'], ['#/events', 'show', '공연', '전국'],
+  ['#/trivia', 'quiz', '퀴즈', '그림 퀴즈'], ['#/play?tab=casino', 'casino', '카지노', '재미로만'], ['#/play?tab=board', 'board', '보드', '오목·바둑'], ['#/prize', 'gift', '경품 응모', '매장 룰렛'],
 ];
 function tiles(): HTMLElement {
   return h('nav', { class: 'x-tiles', 'aria-label': '오늘의 즐길거리' },

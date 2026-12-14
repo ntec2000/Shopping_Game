@@ -17,9 +17,6 @@ importers:
 
   apps/game-web:
     dependencies:
-      '@fontsource/black-han-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@shopping-game/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -43,9 +40,6 @@ importers:
   packages/engine: {}
 
 packages:
-
-  '@fontsource/black-han-sans@5.3.1':
-    resolution: {integrity: sha512-r7N4JnFJOYI1hVV/94w0qwfd2/jVlOHho17d89sy/houc6xxYMvhUs7lLiMruw3MoYV56aysHhqptdzXP4Hfyg==}
 
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
@@ -339,8 +333,6 @@ packages:
         optional: true
 
 snapshots:
-
-  '@fontsource/black-han-sans@5.3.1': {}
 
   '@oxc-project/types@0.161.0': {}
 

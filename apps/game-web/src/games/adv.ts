@@ -3,7 +3,7 @@
  * 블록 낙하·꼬리 뱀·벽돌 깨기·지뢰 찾기·스도쿠·날갯짓 비행·우주 방어·보석 맞추기·점프 러너·색 채우기.
  */
 import { h } from '../ui/dom.ts';
-import { btn, canvas, dirs, loop, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
+import { btn, canvas, dirs, loop, loungeReward, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, unit: string, better: 'high' | 'low', run: (c: GameCtx) => void): GameDef => ({ id, cat: 'adv', name, desc, art, unit, better, run });
 const hud = () => { const el = h('div', { class: 'gx-hud num' }); return { el, set: (...kv: [string, string | number][]) => el.replaceChildren(...kv.map(([k, v]) => h('span', {}, k, ' ', h('b', {}, String(v))))) }; };
@@ -66,7 +66,7 @@ const snake = G('snake', '꼬리 뱀', '먹이를 먹을수록 길어지고 빨�
 /* 3. 벽돌 깨기 */
 const breakout = G('breakout', '벽돌 깨기', '공을 튕겨 벽돌을 모두 깨요', 'game', '점', 'high', (c) => {
   const W = 320, H = 420, { cv, g } = canvas(W, H, '벽돌 깨기 판'), hd = hud();
-  let px = W / 2, bx = W / 2, by = H - 60, vx = 160, vy = -260, lives = 3, score = 0, level = 1, stuck = true;
+  let px = W / 2, bx = W / 2, by = H - 60, vx = 160, vy = -260, lives = 3, score = 0, level = 1, stuck = true; let t0b = performance.now();
   let bricks: { x: number; y: number; hp: number }[] = [];
   const build = () => { bricks = []; for (let r = 0; r < 5 + Math.min(3, level); r++) for (let i = 0; i < 8; i++) bricks.push({ x: 8 + i * 38, y: 40 + r * 18, hp: r < level - 1 ? 2 : 1 }); };
   build();
@@ -79,7 +79,7 @@ const breakout = G('breakout', '벽돌 깨기', '공을 튕겨 벽돌을 모두 
     if (by > H - 36 && by < H - 26 && Math.abs(bx - px) < 34 && vy > 0) { vy = -Math.abs(vy); vx = (bx - px) * 7; c.sfx('tap'); }
     if (by > H) { lives--; stuck = true; c.sfx('wrong'); if (!lives) { c.end(score); return false; } }
     for (const b of bricks) if (b.hp > 0 && bx > b.x && bx < b.x + 34 && by > b.y && by < b.y + 14) { b.hp--; vy = -vy; score += 10; c.sfx('hit'); break; }
-    if (bricks.every((b) => b.hp <= 0)) { level++; vy *= 1.08; vx *= 1.08; stuck = true; build(); c.sfx('win'); }
+    if (bricks.every((b) => b.hp <= 0)) { void loungeReward('breakout', level, performance.now() - t0b); t0b = performance.now(); level++; vy *= 1.08; vx *= 1.08; stuck = true; build(); c.sfx('win'); }
     g.fillStyle = BG; g.fillRect(0, 0, W, H);
     bricks.forEach((b, i) => { if (b.hp > 0) { g.fillStyle = b.hp > 1 ? '#fff' : COL[Math.floor(i / 8) % 7]!; g.fillRect(b.x, b.y, 34, 14); } });
     g.fillStyle = LIME; g.beginPath(); g.roundRect(px - 30, H - 30, 60, 10, 5); g.fill();

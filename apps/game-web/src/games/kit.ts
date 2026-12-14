@@ -1,11 +1,12 @@
 /**
  * 게임 라운지 공통 도구. 게임 30종(고급 10·카지노식 10·보드 10)이 같이 쓴다.
- * - 모든 게임은 이 저장소에서 직접 만든 코드다(외부 그림 없음). 체스 규칙만 chess.js(BSD-2-Clause)를 쓴다.
+ * - 카드·주사위 그림은 cards-art.ts에서 직접 그린 SVG. 체스 규칙만 chess.js(BSD-2-Clause)를 쓴다.
  * - 포인트·할인권과 연결하지 않는다. 기록은 이 기기에만 저장한다.
  * - 카지노식 게임의 '재미 칩'은 이 기기 안의 놀이용 숫자일 뿐, 포인트·현금·경품으로 바꿀 수 없다.
  */
 import { h } from '../ui/dom.ts';
 import { play, type Sfx } from '../ui/sfx.ts';
+import { cardFace } from './cards-art.ts';
 
 export type Cat = 'adv' | 'casino' | 'board';
 export interface GameCtx {
@@ -93,9 +94,18 @@ export const deck = (n = 1) => shuffle(Array.from({ length: 52 * n }, (_, i) => 
 export function cardEl(cd: Card | null, small = false) {
   if (!cd) return h('span', { class: `gx-card is-back${small ? ' is-sm' : ''}`, 'aria-label': '뒤집힌 카드' });
   const red = cd.s === 1 || cd.s === 2;
-  const el = h('span', { class: `gx-card${red ? ' is-red' : ''}${small ? ' is-sm' : ''}`, 'aria-label': `${['스페이드', '하트', '다이아', '클로버'][cd.s]} ${RANKS[cd.r]}` },
-    h('b', {}, RANKS[cd.r]!), h('i', {}, SUITS[cd.s]!));
+  const el = h('span', { class: `gx-card is-face${red ? ' is-red' : ''}${small ? ' is-sm' : ''}`, role: 'img', 'aria-label': `${['스페이드', '하트', '다이아', '클로버'][cd.s]} ${RANKS[cd.r]}` });
+  el.append(cardFace(cd.r, cd.s));
   return el;
 }
 export const note = (t: string) => h('p', { class: 'lx-fine gx-note' }, t);
 export const FUN_NOTE = '재미로 하는 게임이에요. 재미 칩은 이 기기 안의 놀이용 숫자라 포인트·현금·상품으로 바꿀 수 없어요.';
+
+/** 라운지 게임 완성 보상 (벽돌 깨기 판 전부 깨기). 서버가 하루 횟수·최소 시간을 확인하고 포인트를 준다 */
+export async function loungeReward(game: string, level: number, ms: number) {
+  try {
+    const [{ api }, { toast }, { refreshPoints }] = await Promise.all([import('../api/index.ts'), import('../ui/dom.ts'), import('../ui/shell.ts')]);
+    const r = await api.raw<{ credited: number; points: number; left: number }>('POST', '/v1/lounge/clear', { game, level, ms: Math.round(ms) });
+    if (r.credited > 0) { toast(`판 완성! +${r.credited.toLocaleString('ko-KR')}P (오늘 ${r.left}번 더)`); void refreshPoints(r.points); }
+  } catch { /* 보상이 없어도 게임은 계속 */ }
+}

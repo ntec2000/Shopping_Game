@@ -21,3 +21,20 @@ test('companions·tooConsecutive', () => {
   assert.equal(tooConsecutive([1, 2, 3, 10, 20, 30], 1), true);
   assert.equal(tooConsecutive([1, 2, 10, 20, 30, 40], 1), false);
 });
+
+test('combos counts pairs and triples', async () => {
+  const { combos } = await import('../src/lotto/analyze.ts');
+  const rows = [[1, '', 1, 2, 3, 4, 5, 6, 7], [2, '', 1, 2, 3, 10, 11, 12, 13]] as never;
+  assert.deepEqual(combos(rows, 2, 1)[0], [[1, 2], 2]);
+  assert.deepEqual(combos(rows, 3, 1)[0], [[1, 2, 3], 2]);
+});
+
+test('haggle: closest target inside range wins', async () => {
+  const { simulate, HG } = await import('../src/api/haggle-mock.ts');
+  const id = 1000; const t0 = id * HG.periodMs;
+  const s0 = simulate(id, t0 + HG.periodMs, []);
+  const mid = s0.history[Math.floor(s0.history.length / 2)]![1];
+  const e = [{ nick: 'a', target: mid, wide: true, at: t0, me: true, out: false }];
+  const s1 = simulate(id, t0 + HG.periodMs, e);
+  assert.ok(s1.winner && s1.winner.me && Math.abs(s1.winner.price - mid) <= Math.floor(mid * 20 / 1000));
+});

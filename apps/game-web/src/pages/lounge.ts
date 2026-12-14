@@ -40,8 +40,7 @@ export function loungePage(): Page {
     body.replaceChildren(...cats.map((ct) => h('section', { class: 'gx-sec' },
       h('h2', { class: 'x-h' }, CAT_NAME[ct], h('span', { class: 'muted' }, `${ALL.filter((g) => g.cat === ct).length}종`)),
       ct === 'casino' ? h('p', { class: 'lx-fine' }, '카지노 게임은 재미로만 해요. 놀이용 재미 칩만 쓰고 포인트·현금·상품을 걸거나 바꿀 수 없어요.') : null,
-      h('div', { class: 'gx-tiles' }, ...ALL.filter((g) => g.cat === ct).map(card)))),
-      h('p', { class: 'notice' }, '모든 게임은 까까바가 직접 만든 코드예요. 체스 규칙만 공개 소스 chess.js(BSD-2-Clause)를 써요. 기록은 이 기기에만 남아요.'));
+      h('div', { class: 'gx-tiles' }, ...ALL.filter((g) => g.cat === ct).map(card)))));
   }
   paint();
   const el = h('div', { class: 'gx-lounge' },

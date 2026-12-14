@@ -59,3 +59,20 @@ export function historyHits(rows: readonly DrawRow[], line: readonly number[]): 
 
 /** 연속 번호가 limit쌍보다 많은지 */
 export const tooConsecutive = (l: readonly number[], limit: number) => { const s = [...l].sort((a, b) => a - b); return s.filter((n, i) => i && n - s[i - 1]! === 1).length > limit; };
+
+/** 같은 회차에 함께 나온 k개 묶음(짝=2, 3짝=3) 상위 목록 */
+export function combos(rows: readonly DrawRow[], k: 2 | 3, top = 8): [number[], number][] {
+  const m = new Map<string, number>();
+  for (const r of rows) { const s = (r.slice(2, 8) as number[]).slice().sort((a, b) => a - b);
+    for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) {
+      if (k === 2) { const key = `${s[a]}-${s[b]}`; m.set(key, (m.get(key) ?? 0) + 1); continue; }
+      for (let c = b + 1; c < 6; c++) { const key = `${s[a]}-${s[b]}-${s[c]}`; m.set(key, (m.get(key) ?? 0) + 1); } } }
+  return [...m].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1)).slice(0, top).map(([key, n]) => [key.split('-').map(Number), n]);
+}
+
+/** 번호 하나의 기록: 나온 횟수, 마지막 회차, 쉰 회차 수, 보너스로 나온 횟수 */
+export function numberInfo(rows: readonly DrawRow[], n: number): { count: number; last: number; gap: number; bonus: number } {
+  let count = 0, last = 0, bonus = 0, latest = 0;
+  for (const r of rows) { latest = Math.max(latest, r[0]); if ((r.slice(2, 8) as number[]).includes(n)) { count++; last = Math.max(last, r[0]); } if (r[8] === n) bonus++; }
+  return { count, last, gap: last ? latest - last : rows.length, bonus };
+}

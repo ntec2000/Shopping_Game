@@ -3,7 +3,8 @@
  * 룰렛·슬롯·블랙잭·바카라·비디오 포커·하이로우·주사위 대소·키노·플링코·선물 상자.
  */
 import { h } from '../ui/dom.ts';
-import { betBar, btn, canvas, cardEl, deck, loop, note, rand, sleep, FUN_NOTE, type Card, type GameCtx, type GameDef } from './kit.ts';
+import { dieEl, setDie } from './cards-art.ts';
+import { betBar, btn, canvas, cardEl, deck, loop, note, rand, shuffle, sleep, FUN_NOTE, type Card, type GameCtx, type GameDef } from './kit.ts';
 
 const msg = () => h('p', { class: 'gx-msg', 'aria-live': 'polite' }, '칩을 고르고 시작하세요');
 const G = (id: string, name: string, desc: string, art: string, run: (c: GameCtx) => void): GameDef => ({ id, cat: 'casino', name, desc, art, unit: '칩', better: 'high', run });
@@ -47,9 +48,16 @@ const roulette = G('roulette', '룰렛', '빨강·검정·홀짝·숫자에 걸�
 /* 2. 슬롯 잭팟 */
 const SYM = ['🍒', '🍋', '🔔', '⭐', '💎', '7'];
 const PAY = [5, 8, 12, 20, 40, 100];
-const slot = G('slot', '잭팟 슬롯', '같은 그림 3개면 잭팟', 'casino', (c) => {
+const slot = G('slot', '잭팟 슬롯', '같은 상품 3개면 잭팟', 'casino', (c) => {
   const bar = betBar(c), m = msg();
   const reels = [0, 1, 2].map(() => h('div', { class: 'gx-reel' }, h('span', {}, '7')));
+  // 릴 그림: 동네 매장 상품 사진 6개를 무작위로 (음식·상품). 사진을 못 받으면 기호로
+  let syms: { img: string; name: string }[] = [];
+  const show = (reel: HTMLElement, k: number) => { const it = syms[k];
+    reel.firstElementChild!.replaceWith(it ? h('span', { class: 'gx-reel__p' }, h('img', { src: it.img.startsWith('data:') ? it.img : `./${it.img}`, alt: it.name, draggable: 'false' }), h('small', {}, it.name)) : h('span', {}, SYM[k]!)); };
+  void import('../pages/play.ts').then((x) => x.loadStores()).then((cat) => {
+    const all = shuffle(cat.stores.flatMap((st) => st.items.filter((i) => i.img).map((i) => ({ img: i.img!, name: i.name }))));
+    if (all.length >= 6) { syms = all.slice(0, 6); reels.forEach((r, i) => show(r, i)); } }).catch(() => {});
   const machine = h('div', { class: 'gx-slot' }, h('div', { class: 'gx-slot__top' }, 'JACKPOT'), h('div', { class: 'gx-slot__win' }, ...reels), h('div', { class: 'gx-slot__lights', 'aria-hidden': 'true' }, ...Array.from({ length: 9 }, () => h('i', {}))));
   let busy = false;
   const go = btn('레버 당기기', 'btn btn--block btn--lg', async () => {
@@ -57,12 +65,12 @@ const slot = G('slot', '잭팟 슬롯', '같은 그림 3개면 잭팟', 'casino'
     const res = [0, 1, 2].map(() => { const r = Math.random(); return r < .3 ? 0 : r < .52 ? 1 : r < .7 ? 2 : r < .85 ? 3 : r < .95 ? 4 : 5; });
     for (let i = 0; i < 3; i++) {
       const end = performance.now() + 700 + i * 450;
-      while (performance.now() < end) { reels[i]!.firstElementChild!.textContent = SYM[rand(6)]!; c.sfx('spin'); await sleep(70); }
-      reels[i]!.firstElementChild!.textContent = SYM[res[i]!]!; reels[i]!.classList.add('is-stop'); c.sfx('hit');
+      while (performance.now() < end) { show(reels[i]!, rand(6)); c.sfx('spin'); await sleep(70); }
+      show(reels[i]!, res[i]!); reels[i]!.classList.add('is-stop'); c.sfx('hit');
     }
     const same = res[0] === res[1] && res[1] === res[2], two = res[0] === res[1] || res[1] === res[2] || res[0] === res[2];
     const pay = same ? b * PAY[res[0]!]! : two ? b * 1.5 : 0;
-    if (pay) bar.give(pay); m.textContent = same ? `잭팟! ${pay}칩` : two ? `두 개 같아요 · ${pay}칩` : '다시 도전!'; c.sfx(same ? 'combo' : two ? 'coin' : 'lose');
+    if (pay) bar.give(pay); m.textContent = same ? `잭팟! ${syms[res[0]!]?.name ?? ''} ${pay}칩` : two ? `두 개 같아요 · ${pay}칩` : '다시 도전!'; c.sfx(same ? 'combo' : two ? 'coin' : 'lose');
     machine.classList.remove('is-spin'); reels.forEach((r) => r.classList.remove('is-stop')); busy = false; go.disabled = false;
   });
   c.stage.replaceChildren(bar.el, machine, h('p', { class: 'lx-fine' }, `3개: ${SYM.map((s, i) => `${s}×${PAY[i]}`).join(' ')} · 2개 ×1.5`), go, m, note(FUN_NOTE));
@@ -156,15 +164,14 @@ const hilo = G('hilo', '하이로우', '다음 카드가 높을까 낮을까', '
 });
 
 /* 7. 주사위 대소 */
-const PIPS = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 const dice = G('dice', '주사위 대소', '세 주사위 합이 클까 작을까', 'casino', (c) => {
-  const bar = betBar(c), m = msg(), ds = [0, 1, 2].map(() => h('span', { class: 'gx-die' }, '⚅'));
+  const bar = betBar(c), m = msg(), ds = [6, 6, 6].map((v) => dieEl(v));
   let pick: 'big' | 'small' | 'triple' = 'big';
   const sel = h('div', { class: 'gx-opts' }, ...([['small', '소 4~10 ×2'], ['big', '대 11~17 ×2'], ['triple', '같은 셋 ×30']] as const).map(([k, t]) => { const b = btn(t, 'gx-opt', () => { pick = k; sel.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }); b.setAttribute('aria-pressed', String(k === pick)); return b; }));
   const go = btn('흔들기', 'btn btn--block btn--lg', async () => {
     const b = bar.bet; if (!bar.take(b)) return; go.disabled = true; const v = [rand(6), rand(6), rand(6)];
-    for (let t = 0; t < 12; t++) { ds.forEach((x) => { x.textContent = PIPS[rand(6)]!; x.classList.add('is-roll'); }); c.sfx('hit'); await sleep(80); }
-    ds.forEach((x, i) => { x.textContent = PIPS[v[i]!]!; x.classList.remove('is-roll'); });
+    ds.forEach((x) => x.classList.add('is-roll')); for (let t = 0; t < 12; t++) { ds.forEach((x) => setDie(x, rand(6) + 1)); c.sfx('hit'); await sleep(80); }
+    ds.forEach((x, i) => { setDie(x, v[i]! + 1); x.classList.remove('is-roll'); });
     const sum = v[0]! + v[1]! + v[2]! + 3, tri = v[0] === v[1] && v[1] === v[2];
     const w = pick === 'triple' ? tri : !tri && (pick === 'big' ? sum >= 11 : sum <= 10), pay = w ? b * (pick === 'triple' ? 30 : 2) : 0;
     if (pay) bar.give(pay); m.textContent = `합계 ${sum}${tri ? ' (같은 셋)' : ''} · ${w ? `${pay}칩` : '아쉬워요'}`; c.sfx(w ? 'win' : 'lose'); go.disabled = false;

@@ -305,15 +305,26 @@ async function stores(box: HTMLElement) {
     const items = h('div', { class: 'ad-items' }, ...(s.items as J[]).map((it) => {
       const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
       act(del, async () => { if (!confirm(`${it.name} 상품을 지울까요?`)) return; await req('POST', `stores/${s.id}/items/${it.id}/delete`, {}); await reload(box, stores); });
+      // 상품 상세·사진 여러 장 (v14): 경품 돌림판·룰렛·매장 상세에 보인다
+      const photos = (it.photos as string[] | undefined) ?? (it.img ? [it.img as string] : []);
+      const more = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'ad-input', multiple: true });
+      const desc = h('textarea', { class: 'ad-input', rows: 2, maxlength: 500, placeholder: '상품 설명 (재료·양·원산지 등)' }); desc.value = (it.detail as string) ?? '';
+      const saveIt = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '저장');
+      act(saveIt, async () => { const fs = [...(more.files ?? [])].slice(0, 8);
+        for (const f of fs) await req('POST', `stores/${s.id}/items/${it.id}/photos`, { image: await shrinkKeep(f, 1280) });
+        await req('POST', `stores/${s.id}/items/${it.id}/meta`, { detail: desc.value }); toast(`${it.name}: 저장했어요${fs.length ? ` (사진 ${fs.length}장)` : ''}`); await reload(box, stores); });
       return h('div', { class: 'ad-item' }, it.img ? h('img', { src: `../${it.img}`, alt: '' }) : h('div', { class: 'ad-item__ph' }, '사진 없음'),
-        h('b', {}, it.name), h('span', {}, `${won(it.price)}원`), del);
+        h('b', {}, it.name), h('span', {}, `${won(it.price)}원 · 사진 ${photos.length}장`), del,
+        h('details', { class: 'ad-details' }, h('summary', {}, '상세·사진 추가'), desc, more, saveIt));
     }));
     const iname = inp({ maxlength: 40, placeholder: '상품 이름' }), iprice = inp({ type: 'number', min: 100, step: 100, placeholder: '가격(원)' });
-    const ifile = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'ad-input' });
+    const ifile = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'ad-input', multiple: true, 'aria-label': '상품 사진 (여러 장, 첫 장이 대표)' });
+    const idesc = inp({ maxlength: 500, placeholder: '상품 설명 (선택)' });
     const iadd = h('button', { class: 'ad-btn', type: 'button' }, '상품 추가');
     act(iadd, async () => {
-      const f = ifile.files?.[0];
-      await req('POST', `stores/${s.id}/items`, { name: iname.value, price: Number(iprice.value), image: f ? await shrink(f) : null });
+      const fs = [...(ifile.files ?? [])].slice(0, 8), f = fs[0];
+      const made = await req('POST', `stores/${s.id}/items`, { name: iname.value, price: Number(iprice.value), image: f ? await shrink(f) : null, detail: idesc.value || null }) as J;
+      const iid = made?.id ?? made?.item?.id; if (iid) for (const g of fs.slice(1)) await req('POST', `stores/${s.id}/items/${iid}/photos`, { image: await shrinkKeep(g, 1280) });
       toast('상품을 추가했어요'); await reload(box, stores);
     });
     // 홍보 정보 (매장 상세·룰렛·광고 팝업에 보임)
@@ -340,7 +351,7 @@ async function stores(box: HTMLElement) {
       h('div', { class: 'ad-card__head' }, h('div', {}, h('h3', {}, s.name), h('p', { class: 'ad-sub' }, `${s.type}${s.intro ? ' · ' + s.intro : ''}${s.byAdmin ? '' : ' · 예전 회원 등록'}`)), sel),
       items, infoBox, bizBox,
       (s.items as J[]).length < r.maxItems
-        ? h('div', { class: 'ad-row ad-row--wrap' }, iname, iprice, ifile, iadd)
+        ? h('div', { class: 'ad-row ad-row--wrap' }, iname, iprice, idesc, ifile, iadd)
         : h('p', { class: 'ad-note' }, `상품은 매장당 ${r.maxItems}개까지예요`)));
   }
   if (!(r.stores as J[]).length) box.append(h('p', { class: 'ad-empty' }, '등록한 매장이 없어요. 위에서 첫 매장을 만들어 보세요. (기본 매장 20곳은 파일로 들어 있어요)'));

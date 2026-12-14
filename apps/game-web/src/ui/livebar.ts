@@ -7,6 +7,7 @@
 import { api } from '../api/index.ts';
 import { mountTicker, type NewsItem } from '../news/ticker.ts';
 import { art, type ArtKey } from './art.ts';
+import { liveNow, mmss, nextAuctionMs } from './live-time.ts';
 import { h } from './dom.ts';
 
 export interface LiveFeed {
@@ -30,23 +31,28 @@ mountTicker(liveBar, {
     const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
     const items: NewsItem[] = [...(notice.on ? notice.items : [])];
     for (const n of f?.news ?? []) items.push({ title: n.title, href: n.url, source: n.source, urgent: false, at: n.at ?? null });
-    for (const s of (f?.shows?.items ?? []).slice(0, 4)) items.push({ title: `🎭 ${s.title} · ${s.place}`, href: s.url ?? '#/events', source: '공연', urgent: false });
     return { on: items.length > 0, speed: 'normal', items };
   },
 });
 
-/** 홈 전용: 날씨·미세먼지·이번 주 공연 칩 */
+/** 다음 실시간 경매까지 남은 시간 칩 */
+function clockChip(): HTMLElement {
+  const v = h('b', { class: 'num' }), el = h('a', { class: 'xchip', href: '#/live' }, art('auction', 28), h('span', {}, '다음 경매'), v);
+  const tick = () => { if (!el.isConnected && el.dataset.on) { clearInterval(t); return; } el.dataset.on = '1'; v.textContent = liveNow() ? '진행 중' : mmss(nextAuctionMs()); };
+  const t = setInterval(tick, 1000); tick(); return el;
+}
+/** 홈 전용: 날씨·미세먼지·다음 경매 칩 (공연 정보는 v14에서 뺌) */
 export function liveChips(): HTMLElement {
   const box = h('div', { class: 'xbar__chips', hidden: true });
   const chip = (ic: ArtKey, label: string, value: string, href?: string) =>
     h(href ? 'a' : 'div', { class: 'xchip', href }, art(ic, 28), h('span', {}, label), h('b', {}, value));
   void liveFeed().then((f) => {
-    if (!f || (!f.weather && !f.shows)) return;
+    if (!f || !f.weather) return;
     const w = f.weather;
     box.replaceChildren(
       w ? chip(w.sky, `${w.city} · 지금`, `${Math.round(w.temp)}° ${w.text}`) : chip('sun', '날씨', '준비 중'),
       w?.pm10 != null ? chip('air', '미세먼지', `${w.pm10Grade ?? ''} ${w.pm10}㎍`.trim()) : chip('air', '미세먼지', '-'),
-      chip('show', '이번 주 공연', f.shows ? `${f.shows.count.toLocaleString('ko-KR')}건` : '-', '#/events'));
+      clockChip());
     box.hidden = false;
   });
   return box;

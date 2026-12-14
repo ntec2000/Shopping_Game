@@ -4,10 +4,13 @@
  */
 export const DEV_POLICY = {
   version: 'dev-2026-12-11',
-  /** 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 남고 상한만 매일 새로 시작 */
-  daily: { total: 10_000, caps: { attendance: 300, timer: 1000, video: 4000, mini: 2400, quiz: 1500, auction: 2000, gift: 1000, roulette: 2000, fortune: 100, jackpot: 1000, farm: 3000, mission: 300, invite: 1500, stamp: 1000, health: 100, perk: 1500, code: 1000, cashback: 500, etc: 500 } as Record<string, number> },
-  attendanceRewards: [300, 300, 300, 300, 300, 300, 300],
-  attendanceWeekBonus: 10_000,
+  /** 하루 적립 상한 5만P (KST 0시 초기화), 분야별로 고루 나눔. 출석은 상한 밖(별도). v14 사용자 요청 */
+  daily: { total: 50_000, caps: {timer: 2000, video: 8000, mini: 4800, quiz: 3000, auction: 4000, gift: 2000, roulette: 4000, fortune: 200, jackpot: 2000, farm: 6000, mission: 600, invite: 3000, stamp: 2000, health: 200, perk: 3000, code: 2000, cashback: 1000, etc: 1000, lounge: 3000} as Record<string, number> },
+  /** 출석: 1~7일차 점점 많이, 7일 완성 보너스 (주당 합계 10만P). 하루 상한과 별도 */
+  attendanceRewards: [3000, 3000, 4000, 4000, 5000, 5000, 6000],
+  attendanceWeekBonus: 70_000,
+  /** 라운지 게임 완성 보상 (벽돌 깨기 판 전부 깨기). 하루 횟수 제한 */
+  lounge: { breakout: 1000, dailyLimit: 3 },
   timer: { intervalSec: 1200, reward: 100, dailyLimit: 10 },
   video: { completePermille: 900, points: 400, adPoints: 600, dailyLimit: 10, toleranceMs: 1500 },
   reserveReward: 100,
@@ -32,7 +35,7 @@ export const DEV_POLICY = {
   live: { periodMin: 15, preMin: 5, durationSec: 600, tickSec: 5, floorPermille: 300, joinPoints: 100, winPoints: 1500, aiMin: 10, aiMax: 1000, aiWinFromPermille: 330, aiWinToPermille: 920 },
   stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },
   exchange: [
-    { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 10_000, faceValueWon: 1000, validDays: 30 },
+    { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 1_000, faceValueWon: 1000, validDays: 30 }, // 5만P = 1,000원 할인권 50장 (v14 사용자 요청)
     { id: 'item-coupon', title: '게임 아이템 할인권 1장', costPoints: 2000, faceValueWon: 0, validDays: 30 },
   ],
 } as const;

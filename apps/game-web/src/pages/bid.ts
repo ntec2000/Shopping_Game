@@ -5,6 +5,7 @@
 import { api } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
+import { priceChart } from '../ui/pricechart.ts';
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
@@ -13,9 +14,10 @@ import { loading, retryView, showError } from './common.ts';
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const hms = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
-export function auctionTabs(active: 'live' | 'bid') {
+export function auctionTabs(active: 'live' | 'bid' | 'haggle') {
   return h('nav', { class: 'lx-tabs', 'aria-label': '경매 종류' },
     h('a', { href: '#/live', class: 'lx-tab', 'aria-current': active === 'live' ? 'page' : undefined }, '가격 내림 경매'),
+    h('a', { href: '#/haggle', class: 'lx-tab', 'aria-current': active === 'haggle' ? 'page' : undefined }, '흥정 경매'),
     h('a', { href: '#/bid', class: 'lx-tab', 'aria-current': active === 'bid' ? 'page' : undefined }, '실시간 입찰'),
     h('a', { href: '#/game', class: 'lx-tab' }, '혼자 하는 경매'));
 }
@@ -82,6 +84,9 @@ export function bidPage(): Page {
           r.myMax ? h('p', { class: 'lx-fine' }, `자동 입찰 중 · 최대 ${fmtNum(r.myMax)}P까지 한 단위씩 대신 불러요`) : null)),
       h('section', { class: 'sheet', 'aria-labelledby': 'bd-log' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'bd-log' }, '입찰 기록'), h('span', { class: 'muted num' }, `${fmtNum(r.bids.length)}건`)),
+        r.bids.length ? h('div', { class: 'pchart-wrap' }, priceChart([[Date.parse(r.startsAt), r.startPrice], ...[...r.bids].reverse().map((b) => [Date.parse(b.at), b.amount] as [number, number])],
+          { label: `입찰가 그래프: 시작 ${fmtNum(r.startPrice)}P에서 지금 ${fmtNum(r.top)}P`, marks: r.bids.filter((b) => b.me).map((b) => ({ t: Date.parse(b.at), v: b.amount, me: true })) }),
+          h('p', {}, h('span', {}, '보라 선: 최고가'), h('span', {}, '라임 점: 내 입찰'))) : null,
         r.bids.length ? h('ol', { class: 'lx-list bd__log' }, ...r.bids.map((b, i) => h('li', { class: b.me ? 'is-me' : undefined },
           avatar(b.nick, 28), h('span', {}, h('b', {}, b.me ? `${b.nick} (나)` : b.nick), b.auto ? h('small', { class: 'muted' }, ' 자동') : null, h('br', {}), h('small', { class: 'muted num' }, hms.format(new Date(b.at)))),
           h('b', { class: `lx-res num${i === 0 ? ' is-top' : ''}` }, `${fmtNum(b.amount)}P`))))
