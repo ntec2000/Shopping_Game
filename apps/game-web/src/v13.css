@@ -354,3 +354,23 @@ html[data-theme='light'] body { color: var(--ink); }
 .gx-ht.is-back { background: repeating-linear-gradient(45deg, #c8322b 0 5px, #8a1612 5px 10px); border-color: #fff; }
 .gx-sc, .gx-mc, .gx-kn, .gx-gem, .gx-board button, .gx-chess button, .gx-pad button, .gx-nums .btn { min-width: 0; min-height: 0; }
 .gx-sdk { width: 100%; max-width: 400px; margin: 0 auto; }
+
+/* ── 푸터 ── */
+.xf { margin: 28px -16px 0; padding: 28px 20px 24px; background: #08080a; border-top: 1px solid var(--line); color: #9c9ca3; font-size: .8125rem; display: grid; gap: 20px; }
+.xf__brand { position: relative; display: grid; gap: 8px; }
+.xf__brand img { height: 30px; width: auto; justify-self: start; }
+.xf__brand p { margin: 0; color: #c8c8ce; font-size: .9375rem; }
+.xf__top { position: absolute; right: 0; top: 0; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--lime); color: var(--on-lime); font-size: 1.25rem; font-weight: 900; }
+.xf__cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 12px; }
+@media (min-width: 640px) { .xf__cols { grid-template-columns: repeat(4, 1fr); } }
+.xf__cols div { display: grid; gap: 2px; align-content: start; }
+.xf__cols b { color: #f5f5f2; font-size: .875rem; margin-bottom: 4px; }
+.xf__cols a { color: #9c9ca3; text-decoration: none; min-height: 32px; display: flex; align-items: center; }
+.xf__cols a:hover { color: var(--lime); }
+.xf__info { display: grid; gap: 4px; padding-top: 16px; border-top: 1px solid #1f1f24; }
+.xf__info p { margin: 0; line-height: 1.6; } .xf__info b { color: #f5f5f2; }
+.xf__legal { display: flex; gap: 14px; } .xf__legal a { color: #c8c8ce; min-height: 44px; display: inline-flex; align-items: center; }
+.xf__fine { margin: 0; font-size: .75rem; line-height: 1.6; color: #7c7c84; }
+.corp { display: none; }
+.x-games { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px 20px; padding: 0 16px 4px; scrollbar-width: none; }
+.x-games .gx-tile { flex: 0 0 140px; scroll-snap-align: start; min-height: 140px; }

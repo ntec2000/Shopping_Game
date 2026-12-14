@@ -7,8 +7,6 @@ import { art, type ArtKey } from '../ui/art.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { ballTone, pickLine } from '../lotto/lotto.ts';
 import { createDrum } from '../lotto/drum.ts';
-import { kstYmd, personal, todayCommon } from '../fortune/calc.ts';
-import { readProfile } from '../fortune/profile.ts';
 
 export const xball = (n: number, size = '') => h('span', { class: `xb xb--${ballTone(n)}${size ? ` xb--${size}` : ''}` }, n);
 
@@ -18,7 +16,8 @@ function seeded(seed: string) {
   return (n: number) => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x % n; };
 }
 function deviceId() { try { let v = localStorage.getItem('kkb-dev'); if (!v) { v = crypto.randomUUID(); localStorage.setItem('kkb-dev', v); } return v; } catch { return 'x'; } }
-export const todayLucky = () => pickLine([], [], seeded(`${kstYmd(new Date()).join('-')}:${deviceId()}`));
+const kstDate = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+export const todayLucky = () => pickLine([], [], seeded(`${kstDate()}:${deviceId()}`));
 
 /** 지난 회차 번호로 다음 회차 번호를 짐작 (동행복권: 토요일 추첨) */
 function heroCard(): { el: HTMLElement; dispose: () => void } {
@@ -36,19 +35,20 @@ function heroCard(): { el: HTMLElement; dispose: () => void } {
   return { el, dispose: () => drum.dispose() };
 }
 
+/** 운세 카드: 사주 계산(음력 달력 포함)은 무거워서 나중에 불러온다 */
 function fortuneCard(): HTMLElement {
-  const now = new Date(), b = readProfile(), c = todayCommon(now);
-  const [, m, d] = kstYmd(now);
-  if (!b) return h('a', { class: 'x-card', href: '#/fortune' },
-    h('span', { class: 'x-card__ic' }, art('fortune', 36)),
-    h('p', { class: 'x-card__k' }, `오늘의 운세 · ${m}월 ${d}일`), h('p', { class: 'x-card__t' }, `${c.pillar}일`),
-    h('p', { class: 'x-card__s' }, `${c.el}의 기운이 도는 날`, h('br', {}), '생일 넣고 내 운세 보기 →'));
-  const p = personal(b, now), money = p.areas[0]!;
-  return h('a', { class: 'x-card', href: '#/fortune' },
-    h('span', { class: 'x-card__ic' }, art('sun', 36)),
-    h('p', { class: 'x-card__k' }, `오늘의 운세 · ${m}월 ${d}일`), h('p', { class: 'x-card__t' }, `${p.zodiac.animal}띠 운세`),
-    h('div', { class: 'x-meter', role: 'img', 'aria-label': `재물운 5점 중 ${money.v}점` }, ...[1, 2, 3, 4, 5].map((i) => h('i', { class: i <= money.v ? 'on' : '' }))),
-    h('p', { class: 'x-card__s' }, p.relation.title, h('br', {}), `행운의 숫자 ${p.lucky.number} · 타로 보기 →`));
+  const [, m, d] = kstDate().split('-').map(Number);
+  const box = h('a', { class: 'x-card', href: '#/fortune' }, h('span', { class: 'x-card__ic' }, art('fortune', 36)), h('p', { class: 'x-card__k' }, `오늘의 운세 · ${m}월 ${d}일`), h('p', { class: 'x-card__t' }, '오늘의 기운'), h('p', { class: 'x-card__s' }, '띠·별자리·타로 보기 →'));
+  void Promise.all([import('../fortune/calc.ts'), import('../fortune/profile.ts')]).then(([{ personal, todayCommon }, { readProfile }]) => {
+    const now = new Date(), b = readProfile(), c = todayCommon(now);
+    if (!b) { box.replaceChildren(h('span', { class: 'x-card__ic' }, art('fortune', 36)), h('p', { class: 'x-card__k' }, `오늘의 운세 · ${m}월 ${d}일`), h('p', { class: 'x-card__t' }, `${c.pillar}일`),
+      h('p', { class: 'x-card__s' }, `${c.el}의 기운이 도는 날`, h('br', {}), '생일 넣고 내 운세 보기 →')); return; }
+    const p = personal(b, now), money = p.areas[0]!;
+    box.replaceChildren(h('span', { class: 'x-card__ic' }, art('sun', 36)), h('p', { class: 'x-card__k' }, `오늘의 운세 · ${m}월 ${d}일`), h('p', { class: 'x-card__t' }, `${p.zodiac.animal}띠 운세`),
+      h('div', { class: 'x-meter', role: 'img', 'aria-label': `재물운 5점 중 ${money.v}점` }, ...[1, 2, 3, 4, 5].map((i) => h('i', { class: i <= money.v ? 'on' : '' }))),
+      h('p', { class: 'x-card__s' }, p.relation.title, h('br', {}), `행운의 숫자 ${p.lucky.number} · 타로 보기 →`));
+  }).catch(() => {});
+  return box;
 }
 
 function lastDrawCard(): HTMLElement {
@@ -72,12 +72,16 @@ function tiles(): HTMLElement {
     ...ENJOY.map(([href, ic, name, sub]) => h('a', { class: 'x-tile', href }, h('span', { class: 'x-tile__ic' }, art(ic, 34)), name, h('small', {}, sub))));
 }
 
+const HOT: [string, ArtKey, string, string, string][] = [['blocks', 'game', '블록 낙하', '고급', 'adv'], ['slot', 'casino', '잭팟 슬롯', '재미로만', 'casino'], ['gomoku', 'board', '오목', '컴퓨터와 대결', 'board'],
+  ['sudoku', 'quiz', '스도쿠', '고급', 'adv'], ['roulette', 'casino', '룰렛', '재미로만', 'casino'], ['matgo', 'cards', '맞고', '보드·카드', 'board']];
 export function homeTop(): { el: HTMLElement; dispose: () => void } {
   const hero = heroCard();
   const el = h('div', { class: 'x-top' },
     liveChips(), hero.el,
     h('div', { class: 'x-duo' }, fortuneCard(), lastDrawCard()),
     h('h2', { class: 'x-h' }, '오늘의 즐길거리', h('a', { href: '#/play' }, '전체 보기 ›')),
-    tiles());
+    tiles(),
+    h('h2', { class: 'x-h' }, '인기 게임', h('a', { href: '#/play' }, '30종 ›')),
+    h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, art(ic, 40)), h('b', {}, name), h('small', {}, sub)))));
   return { el, dispose: hero.dispose };
 }
