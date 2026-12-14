@@ -7,8 +7,8 @@
 import json, re, shutil, sys, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 img, meta = pathlib.Path(sys.argv[1]), json.loads(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8'))
-FREE = re.compile(r'^(public domain|pd\b|pd-|cc0|cc[ -]by(-sa)?( |-)?[\d.]*|cc by(-sa)? [\d.]+( \w+)?|attribution|gfdl|fal|free art|no restrictions|godl|ogl)', re.I)
-BAD = re.compile(r'\b(nc|nd|non-?commercial|no ?deriv|fair use|copyrighted)\b', re.I)
+FREE = re.compile(r'^(public domain|pd\b|pd-|cc0|cc[ -]by(-sa)?( |-)?[\d.]*|cc by(-sa)? [\d.]+( \w+)?|attribution|gfdl|fal|free art|no restrictions|godl|ogl|copyrighted free use|kogl type 1)', re.I)
+BAD = re.compile(r'\b(nc|nd|non-?commercial|no ?deriv|fair use)\b', re.I)
 pj = ROOT / 'data/people.json'; d = json.loads(pj.read_text(encoding='utf-8'))
 dst = ROOT / 'apps/game-web/public/people'; dst.mkdir(parents=True, exist_ok=True)
 cred = json.loads((dst / 'credits.json').read_text(encoding='utf-8')) if (dst / 'credits.json').exists() else {}
