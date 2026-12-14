@@ -34,7 +34,8 @@ $start=$list[1]['startPrice'];
 $nick(9004,'넷째');
 req('POST',$duel,9001,['max'=>$start+100000]);
 $duelResult=req('POST',$duel,9004,['max'=>$start+50000])[1];
-check($duelResult['top']===$start+50100 && !$duelResult['leaderMe'] && count($duelResult['bids'])===20,'proxy duel');
+// First proxy takes the even steps, so the rival cannot cross its own limit.
+check($duelResult['top']===$start+50000 && !$duelResult['leaderMe'] && count($duelResult['bids'])===20,'proxy duel');
 check($bid(9001,['max'=>null])['myMax']===null,'cancel');
 $sql('UPDATE kg_bid_rounds SET ends_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE id=?',[$r['id']]);
 check($bid(9002,['amount'=>$p+500])['code']==='BID_ENDED','ended');
