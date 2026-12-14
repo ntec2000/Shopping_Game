@@ -63,7 +63,8 @@ final class Bidding
                     $items = $this->db->all("SELECT id,start_price FROM kg_auction_items WHERE status='OPEN' ORDER BY id");
                     if (!$items) return null;
                     $item = $items[(intdiv($t,300000)*3+$slot)%count($items)];
-                    $id = "b$slot-".intdiv($t,1000);
+                    $last = $id ? (int)explode('-', $id, 2)[1] : 0;
+                    $id = "b$slot-".max($last+1,intdiv($t,1000));
                     $this->db->run('INSERT INTO kg_bid_rounds(id,slot,item_id,start_price,step,win_points,starts_at,ends_at) VALUES(?,?,?,?,100,?,?,?)',
                         [$id,$slot,$item['id'],$item['start_price'],$this->cfg->get('bid.winPoints'),Db::msToDt($t),Db::msToDt($t+300000)]);
                     $this->db->run('UPDATE kg_bid_slots SET round_id=? WHERE slot=?', [$id,$slot]);
@@ -107,17 +108,25 @@ final class Bidding
             $amount = $proxy ? $min : $value;
             $place = fn($user,$price,$auto) => $this->db->run('INSERT INTO kg_bids(round_id,member_id,amount,auto,created_at) VALUES(?,?,?,?,?)', [$id,$user,$price,$auto,Db::msToDt($now)]);
             $place($uid,$amount,0);
-            // Only the two highest limits can outlast each other. Skip unbounded intermediate bids.
+            // Alternate proxy bids one step at a time. For a long duel only its last
+            // 20 steps are visible. Skip an even number of steps to preserve turn order.
             $limits = $this->db->all('SELECT member_id,max_amount FROM kg_bid_proxy WHERE round_id=? AND max_amount>? ORDER BY max_amount DESC,member_id LIMIT 2', [$id,$amount]);
-            if ($limits) {
-                $first = $limits[0];
-                $other = $limits[1]??null;
-                if ($first['member_id'] !== $uid || $other) {
-                    $second = $other['max_amount']??$amount;
-                    if ($other && $other['member_id'] !== $uid && $second > $amount && $second < $first['max_amount'])
-                        $place($other['member_id'],$second,1);
-                    $place($first['member_id'],min($first['max_amount'],$second+$step),1);
+            $leader = $uid;
+            if (count($limits)===2) {
+                $turns = intdiv($limits[1]['max_amount']-$amount,$step);
+                $skip = max(0,intdiv($turns-20,2)*2);
+                if ($skip && $leader!==$limits[0]['member_id']) $leader=$limits[1]['member_id'];
+                $amount += $skip*$step;
+            }
+            while (true) {
+                foreach ($limits as $limit) {
+                    if ($limit['member_id']===$leader || $limit['max_amount']<$amount+$step) continue;
+                    $leader=$limit['member_id'];
+                    $amount+=$step;
+                    $place($leader,$amount,1);
+                    continue 2;
                 }
+                break;
             }
             if (Db::dtToMs($r['ends_at']) < $now+30000) {
                 $r['ends_at'] = Db::msToDt($now+30000);

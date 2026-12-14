@@ -29,11 +29,18 @@ check($b['top']===$p+200 && $b['bids'][0]['auto'] && !$b['leaderMe'] && $b['myMa
 check(strtotime($b['endsAt'])>=time()+28,'extension');
 $bid(9002,['amount'=>$p+300]);
 check($bid(9002,['amount'=>$p+500])['code']==='BID_RATE','rate');
+$duel='/v1/bid/'.$list[1]['id'];
+$start=$list[1]['startPrice'];
+$nick(9004,'넷째');
+req('POST',$duel,9001,['max'=>$start+100000]);
+$duelResult=req('POST',$duel,9004,['max'=>$start+50000])[1];
+check($duelResult['top']===$start+50100 && !$duelResult['leaderMe'] && count($duelResult['bids'])===20,'proxy duel');
 check($bid(9001,['max'=>null])['myMax']===null,'cancel');
 $sql('UPDATE kg_bid_rounds SET ends_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE id=?',[$r['id']]);
 check($bid(9002,['amount'=>$p+500])['code']==='BID_ENDED','ended');
 $rooms(); $rooms();
 check((int)$sql("SELECT balance FROM kg_reward_wallets WHERE user_id=?",[u(9001)])->fetchColumn()===300,'settlement once');
+$sql("UPDATE kg_reward_wallets SET balance=100299 WHERE user_id=?",[u(9001)]);
 $sql("INSERT INTO kg_reward_ledger(user_id,amount,reason,source_key,policy_version,balance_after) VALUES(?,99999,'fixture','test:rank','test',100299)",[u(9001)]);
 check(req('GET','/v1/ranking',9001)[1]['top'][0]['name']==='Fox1','ranking');
 $sql("UPDATE kg_app_config SET config_value=JSON_SET(config_value,'$.features',JSON_OBJECT('bid',0)) WHERE config_key='policy'");
