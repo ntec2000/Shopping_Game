@@ -1,0 +1,61 @@
+/**
+ * 역대 당첨 번호 분석 (재미용 통계). 순수 함수라 테스트하기 쉽다.
+ * 홀짝·합계·구간·연속 번호·끝수·궁합수(같이 자주 나온 번호)·내 번호 역대 등수.
+ */
+import { MAX } from './lotto.ts';
+import type { DrawRow } from './stats.ts';
+
+const mains = (r: DrawRow) => r.slice(2, 8) as number[];
+const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+
+export interface Analysis {
+  total: number;
+  oddEven: [string, number][];   // '홀3:짝3' → 횟수
+  sums: [string, number][];       // 합계 구간
+  sections: number[];             // 1-10, 11-20, 21-30, 31-40, 41-45 나온 수
+  consecutive: number;            // 연속 번호가 한 쌍 이상 있던 회차 비율 (0~1)
+  endings: number[];              // 끝수 0~9 나온 수
+  avgSum: number;
+}
+
+export function analyze(rows: readonly DrawRow[]): Analysis {
+  const oe = new Map<string, number>(), sums = new Map<string, number>();
+  const sections = [0, 0, 0, 0, 0], endings = new Array<number>(10).fill(0);
+  let consec = 0, sumAll = 0;
+  const SUMS: [number, number][] = [[21, 99], [100, 124], [125, 149], [150, 174], [175, 255]];
+  for (const r of rows) {
+    const m = mains(r), odd = m.filter((n) => n % 2).length, sum = m.reduce((a, b) => a + b, 0);
+    inc(oe, `홀${odd}:짝${6 - odd}`); sumAll += sum;
+    const b = SUMS.find(([lo, hi]) => sum >= lo && sum <= hi)!; inc(sums, b[1] > 200 ? `${b[0]} 이상` : b[0] < 30 ? `${b[1]} 이하` : `${b[0]}~${b[1]}`);
+    for (const n of m) { sections[Math.min(4, Math.floor((n - 1) / 10))]!++; endings[n % 10]!++; }
+    const s = [...m].sort((a, c) => a - c); if (s.some((n, i) => i && n - s[i - 1]! === 1)) consec++;
+  }
+  const order = (m: Map<string, number>, keys: string[]) => keys.filter((k) => m.has(k)).map((k) => [k, m.get(k)!] as [string, number]);
+  return {
+    total: rows.length,
+    oddEven: order(oe, [0, 1, 2, 3, 4, 5, 6].map((o) => `홀${o}:짝${6 - o}`)),
+    sums: order(sums, ['99 이하', '100~124', '125~149', '150~174', '175 이상']),
+    sections, endings, consecutive: rows.length ? consec / rows.length : 0, avgSum: rows.length ? Math.round(sumAll / rows.length) : 0,
+  };
+}
+
+/** 궁합수: n과 같은 회차에 자주 나온 번호 k개 */
+export function companions(rows: readonly DrawRow[], n: number, k = 5): [number, number][] {
+  const c = new Array<number>(MAX + 1).fill(0);
+  for (const r of rows) { const m = mains(r); if (m.includes(n)) for (const x of m) if (x !== n) c[x]!++; }
+  return Array.from({ length: MAX }, (_, i) => [i + 1, c[i + 1]!] as [number, number]).filter(([x]) => x !== n).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, k);
+}
+
+/** 내 번호가 역대 회차에서 몇 등이었는지 (3등 이상만 셈) */
+export function historyHits(rows: readonly DrawRow[], line: readonly number[]): { rank: number; round: number }[] {
+  const out: { rank: number; round: number }[] = [];
+  for (const r of rows) {
+    const m = mains(r), hit = line.filter((n) => m.includes(n)).length;
+    const rank = hit === 6 ? 1 : hit === 5 ? (line.includes(r[8]) ? 2 : 3) : hit === 4 ? 4 : hit === 3 ? 5 : 0;
+    if (rank) out.push({ rank, round: r[0] });
+  }
+  return out.sort((a, b) => a.rank - b.rank || b.round - a.round);
+}
+
+/** 연속 번호가 limit쌍보다 많은지 */
+export const tooConsecutive = (l: readonly number[], limit: number) => { const s = [...l].sort((a, b) => a - b); return s.filter((n, i) => i && n - s[i - 1]! === 1).length > limit; };

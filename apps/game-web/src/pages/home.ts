@@ -13,6 +13,7 @@ import { kstDay } from '../config.ts';
 import { introPending, openIntro } from '../ui/intro.ts';
 import { featureOn } from '../ui/features.ts';
 import { homeHero } from '../ui/hero.ts';
+import { homeTop } from './home-top.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -192,6 +193,7 @@ export function homePage(): Page {
     return h('span', { class: `mission-count num${done === on.length ? ' is-all' : ''}`, 'aria-label': `미션 ${on.length}개 중 ${done}개 완료` }, `${done}/${on.length} 완료`);
   }
 
+  const top = homeTop();
   const hero = homeHero();
   const banners = homeBanners();
   const leftSlot = h('div', { class: 'tl-slot' });
@@ -201,6 +203,7 @@ export function homePage(): Page {
     if (!s) return;
     tickers.length = 0;
     set(el,
+      top.el,
       wallet(s),
       hero,
       banners,
@@ -223,5 +226,5 @@ export function homePage(): Page {
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));
-  return { el, dispose: () => stopTick() };
+  return { el, dispose: () => { stopTick(); top.dispose(); } };
 }

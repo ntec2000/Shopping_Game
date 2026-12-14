@@ -1,7 +1,7 @@
 import { companyFooter } from '../market/widgets.ts';
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
-import { newsBar } from './news.ts';
+import { liveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
@@ -78,7 +78,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const main = h('main', { class: 'main', id: 'main' }, promoBar, newsBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, promoBar, liveBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: 'app' }, skip, top, main, tabs));
   watchFeatures(root);

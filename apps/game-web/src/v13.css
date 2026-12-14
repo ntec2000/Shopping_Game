@@ -1,0 +1,153 @@
+/* ───────── v13 디자인: 검정·짙은 회색 + 라임 ─────────  제목 글꼴은 @fontsource/black-han-sans (SIL OFL 1.1).
+   원칙: 라임(#d8f34e)은 눌러야 할 곳·지금 선택된 것에만. 라임 위 글자는 늘 검정.
+   제목은 굵고 꽉 찬 글꼴(Black Han Sans, OFL), 본문은 Pretendard.
+   밝은 바탕(B안)은 html[data-theme='light']에서 변수만 바꾼다. 이 파일은 theme.css 뒤에 읽힌다. */
+:root {
+  --lime: #d8f34e; --lime-press: #c4de3a; --lime-ink: #d8f34e; --on-lime: #101010; --lime-wash: #2a3010;
+  --purple: var(--lime); --purple-press: var(--lime-press); --purple-ink: var(--lime-ink); --purple-wash: var(--lime-wash);
+  --mint: var(--lime); --mint-ink: var(--lime-ink); --mint-wash: var(--lime-wash);
+  --bg: #0d0d0f; --surface: #1b1b1e; --surface-2: #26262a; --deep: #26262a; --line: #2c2c31;
+  --ink: #f5f5f2; --ink-2: #b9b9c0; --ink-3: #9c9ca3;
+  --display: 'Black Han Sans', 'Pretendard Variable', sans-serif;
+  --r-sheet: 22px; --r-ctl: 16px;
+}
+html[data-theme='light'] {
+  --lime-ink: #4a5a00; --lime-wash: #eef7c4;
+  --bg: #f4f4f1; --surface: #fff; --surface-2: #ececea; --deep: #ececea; --line: #e2e2de;
+  --ink: #121214; --ink-2: #4a4a52; --ink-3: #6b6b72;
+}
+html[data-theme='light'] body { color: var(--ink); }
+
+/* 버튼: 라임 바탕 + 검정 글자 */
+.btn, .btn:not(.btn--mint):not(.btn--ghost):not(.btn--line):not(:disabled) { background: var(--lime); color: var(--on-lime); font-weight: 800; }
+.btn--mint { background: var(--lime); color: var(--on-lime); }
+.btn:active:not(:disabled) { background: var(--lime-press); }
+.btn--ghost { background: var(--surface-2); color: var(--ink); }
+.btn--lg { box-shadow: none; }
+.btn--line { color: var(--ink); }
+.coin, .pill .coin, .row__reward .coin { background: var(--lime); color: var(--on-lime); }
+.pill { background: var(--lime); color: var(--on-lime); font-weight: 800; }
+.row__reward { color: var(--lime-ink); }
+.skip { color: var(--on-lime); }
+
+/* 제목 글꼴 */
+.sheet__head h2, .topbar__title, .x-h, .x-hero__t, .x-card__t { font-family: var(--display); font-weight: 400; letter-spacing: .01em; }
+
+/* 셸: 아래 탭은 떠 있는 둥근 막대 */
+.topbar { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+.tabbar { background: #151517; border: 1px solid #2c2c31; }
+@media (max-width: 899px) {
+  .tabbar { width: calc(100% - 24px); max-width: 456px; bottom: max(10px, env(safe-area-inset-bottom)); border-radius: 32px; padding-bottom: 0; overflow: visible; box-shadow: 0 12px 30px rgb(0 0 0 / .5); }
+  .tabbar a { min-height: 62px; }
+  .main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+.tabbar a { color: #9c9ca3; }
+.tabbar a[aria-current='page'] { color: #f5f5f2; }
+.tabbar a[aria-current='page']::before { background: var(--lime); }
+.tab-live__btn { background: var(--lime); color: var(--on-lime); box-shadow: 0 0 0 4px #151517; }
+.sheet { background: var(--surface); border-color: var(--line); }
+
+/* ── 맨 위 실시간 줄: 뉴스·공연 흐름 + 날씨 칩 ── */
+.xbar { display: grid; gap: 8px; margin: 4px 0 12px; }
+.xbar__tick { display: flex; align-items: center; height: 40px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+.xbar__tick > b { flex: none; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: var(--lime); color: var(--on-lime); font-size: .75rem; font-weight: 900; letter-spacing: .06em; }
+.xbar__tick > b::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #e5352b; animation: x-blink 1.2s infinite; }
+.xbar__lane { flex: 1; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 24px), transparent); }
+.xbar__run { display: inline-flex; gap: 28px; white-space: nowrap; padding-left: 12px; animation: x-run var(--dur, 60s) linear infinite; }
+.xbar__run a, .xbar__run span { color: var(--ink); text-decoration: none; font-size: .9375rem; display: inline-flex; gap: 6px; align-items: center; }
+.xbar__run small { color: var(--ink-3); font-size: .75rem; }
+.xbar__tick:hover .xbar__run, .xbar__tick:focus-within .xbar__run { animation-play-state: paused; }
+.xbar__chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.xchip { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; padding: 8px 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-3); font-size: .75rem; text-decoration: none; min-height: 52px; }
+.xchip svg { grid-row: span 2; }
+.xchip b { color: var(--ink); font-size: .9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes x-run { to { transform: translateX(-50%); } }
+@keyframes x-blink { 50% { opacity: .25; } }
+
+/* ── 홈 히어로: 로또 행운 번호 ── */
+.x-hero { position: relative; display: block; overflow: hidden; border-radius: 26px; padding: 20px; min-height: 248px; color: #f5f5f2; text-decoration: none;
+  background: radial-gradient(120% 90% at 100% 0%, #3b4512 0%, transparent 60%), linear-gradient(150deg, #1f2410, #0f1005); margin-bottom: 12px; }
+.x-hero__k { font-size: .75rem; font-weight: 800; letter-spacing: .12em; color: #d8f34e; }
+.x-hero__t { font-size: 2.25rem; line-height: 1.04; margin: 6px 0 0; }
+.x-hero__t em { font-style: normal; color: #d8f34e; display: block; }
+.x-hero__balls { display: flex; gap: 6px; margin-top: 14px; position: relative; z-index: 1; }
+.x-hero__note { position: relative; z-index: 1; margin: 10px 0 0; font-size: .75rem; color: #a8ad8f; max-width: 62%; }
+.x-hero__cta { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 12px 20px; border-radius: 26px; background: #d8f34e; color: #101010; font-weight: 900; }
+.x-hero canvas { position: absolute; right: -18px; top: 24px; width: 180px; height: 196px; pointer-events: none; }
+.x-hero:active .x-hero__cta { transform: scale(.97); }
+
+/* 3D 느낌의 추첨 공 (실제 추첨 공과 같은 10단위 색) */
+.xb { --c: #fbc400; width: 34px; height: 34px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 900; font-size: .875rem; color: #111; font-variant-numeric: tabular-nums;
+  background: radial-gradient(circle at 34% 28%, #fff 0 10%, color-mix(in srgb, var(--c) 70%, #fff) 22%, var(--c) 52%, color-mix(in srgb, var(--c) 70%, #000) 100%); box-shadow: 0 3px 8px rgb(0 0 0 / .35); }
+.xb--y { --c: #fbc400; } .xb--b { --c: #4fa8f0; } .xb--r { --c: #ff5f55; } .xb--g { --c: #a9a9a9; } .xb--n { --c: #6fcf5f; }
+.xb--sm { width: 24px; height: 24px; font-size: .6875rem; }
+.xb--lg { width: 48px; height: 48px; font-size: 1.25rem; }
+.xb--off { filter: grayscale(1) brightness(.6); }
+.xb.is-pop { animation: x-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes x-pop { from { transform: scale(.2) rotate(-120deg); opacity: 0; } }
+
+/* 홈: 운세·지난 당첨 두 칸 카드 */
+.x-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.x-card { position: relative; overflow: hidden; display: block; padding: 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-decoration: none; min-height: 140px; }
+.x-card__k { margin: 0; font-size: .75rem; font-weight: 700; color: var(--ink-3); }
+.x-card__t { margin: 4px 0 0; font-size: 1.25rem; }
+.x-card__s { margin: 8px 0 0; font-size: .8125rem; color: var(--ink-3); line-height: 1.45; }
+.x-card__ic { position: absolute; right: 10px; top: 10px; }
+.x-meter { display: flex; gap: 3px; margin-top: 10px; }
+.x-meter i { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); }
+.x-meter i.on { background: var(--lime); }
+.x-row { display: flex; gap: 3px; margin-top: 10px; flex-wrap: wrap; }
+
+/* 섹션 제목 */
+.x-h { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 2px 10px; font-size: 1.375rem; }
+.x-h a { font-family: 'Pretendard Variable', sans-serif; font-size: .875rem; color: var(--ink-3); text-decoration: none; }
+
+/* 오늘의 즐길거리: 그림 타일 */
+.x-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+.x-tile { display: grid; justify-items: center; gap: 6px; text-decoration: none; color: var(--ink); font-size: .8125rem; font-weight: 700; text-align: center; }
+.x-tile__ic { width: 100%; aspect-ratio: 1; max-width: 76px; border-radius: 20px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); transition: transform .15s; }
+.x-tile:first-child .x-tile__ic { background: var(--lime); border-color: var(--lime); }
+.x-tile:active .x-tile__ic { transform: scale(.94); }
+.x-tile small { display: block; font-weight: 500; font-size: .6875rem; color: var(--ink-3); margin-top: -4px; }
+@media (min-width: 640px) { .x-tiles { grid-template-columns: repeat(8, 1fr); } }
+
+/* ── 로또 화면 ── */
+.lx-stage { position: relative; border-radius: 26px; overflow: hidden; background: radial-gradient(80% 60% at 50% 30%, #2f3712, #0c0d06 75%); padding: 14px 14px 18px; color: #f5f5f2; margin-bottom: 12px; }
+.lx-stage canvas { display: block; width: 100%; max-width: 360px; aspect-ratio: 360 / 400; margin: 0 auto; }
+.lx-tray { display: flex; justify-content: center; gap: 6px; min-height: 52px; align-items: center; flex-wrap: wrap; }
+.lx-tray .lx-plus { color: #a8ad8f; font-weight: 900; }
+.lx-ctl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.lx-ctl .btn--line { background: transparent; color: #f5f5f2; box-shadow: inset 0 0 0 1.5px #3a3f22; }
+.lx-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; scrollbar-width: none; }
+.lx-tabs button { flex: none; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; }
+.lx-tabs button[aria-selected='true'] { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+.lx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lx-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); }
+.lx-list li > b { min-width: 48px; font-size: .8125rem; }
+.lx-list li .lx-res { margin-left: auto; font-weight: 800; color: var(--lime-ink); font-size: .875rem; }
+.lx-balls { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.lx-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lx-kpi { padding: 12px; border-radius: 16px; background: var(--surface-2); }
+.lx-kpi p { margin: 0; font-size: .75rem; color: var(--ink-3); }
+.lx-kpi b { display: block; font-size: 1.25rem; margin-top: 2px; }
+.lx-bars { display: grid; gap: 6px; margin: 8px 0; }
+.lx-bar { display: grid; grid-template-columns: 70px 1fr 48px; gap: 8px; align-items: center; font-size: .8125rem; }
+.lx-bar i { display: block; height: 12px; border-radius: 6px; background: var(--lime); min-width: 3px; }
+.lx-bar span:last-child { text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.lx-heat { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.lx-heat span { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; font-size: .8125rem; font-weight: 800; color: var(--ink); background: color-mix(in srgb, var(--lime) calc(var(--k) * 100%), var(--surface-2)); }
+.lx-heat span[data-hi] { color: var(--on-lime); }
+.lx-search { display: flex; gap: 8px; margin-bottom: 10px; }
+.lx-search input { flex: 1; min-height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 12px; font-size: 1rem; }
+.lx-opts { display: grid; gap: 8px; margin: 10px 0; }
+.lx-opts label { display: flex; gap: 8px; align-items: center; font-size: .9375rem; }
+.lx-fine { font-size: .75rem; color: var(--ink-3); margin: 8px 0 0; }
+
+@media (prefers-reduced-motion: reduce) { .xbar__run { animation: none; } .xb.is-pop { animation: none; } }
+.xbar__tick-host { margin: 4px 0 10px; --kg-news-h: 40px; --kg-news-radius: 14px; --kg-news-bg: var(--surface); --kg-news-fg: var(--ink); --kg-news-line: var(--line); --kg-news-tag-bg: var(--lime); --kg-news-tag-fg: #101010; }
+.xbar__chips { margin-bottom: 12px; }
+.x-hero canvas { width: 150px; height: 163px; top: 16px; right: -8px; }
+.x-hero__balls .xb { width: 31px; height: 31px; font-size: .8125rem; }
+.xchip b { font-size: .875rem; white-space: normal; line-height: 1.2; }
+.xchip { grid-template-columns: 1fr; padding: 8px; }
+.xchip svg { grid-row: auto; width: 22px; height: 22px; }

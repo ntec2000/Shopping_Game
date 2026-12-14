@@ -22,6 +22,7 @@ import { comboOf } from './combo.ts';
 import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plant, water, type FarmState } from '../farm/farm.ts';
 import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
 import { sampleRows } from '../lotto/stats.ts';
+import { liveFeedSample } from './live-feed-sample.ts';
 import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
 import { perksMock, type PerkCtx } from '../perks/mock.ts';
 import { MISSIONS, MISSION_BONUS, INVITE_MAX, INVITE_POINTS, STAMP_GOAL, STAMP_POINTS, HEALTH_MIN, HEALTH_POINTS, maskName, mondayOf, pickMissions, validCode } from '../extras/extras.ts';
@@ -109,6 +110,7 @@ export class MockApi implements Api {
   private market?: MarketMock;
   async raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     const p = path.split('?')[0]!;
+    if (p === '/v1/feed/live') { await delay(); return liveFeedSample() as T; }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {
       await delay();

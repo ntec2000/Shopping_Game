@@ -1,6 +1,8 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import './theme.css';
+import '@fontsource/black-han-sans/400.css';
+import './v13.css';
 import { renderShell, type Page } from './ui/shell.ts';
 import { homePage } from './pages/home.ts';
 import { videosPage } from './pages/videos.ts';
@@ -61,7 +63,7 @@ function resolve(hash: string): [string, Page] {
     case '#/me': return [route, lazy('내 정보', () => import('./pages/me.ts').then((x) => x.mePage()))];
     case '#/roulette': return [route, lazy('매장 룰렛', () => import('./pages/fun.ts').then((x) => x.funPage()))];
     case '#/jackpot': return [route, lazy('잭팟', () => import('./pages/jackpot.ts').then((x) => x.jackpotPage()))];
-    case '#/lotto': return [route, lazy('행운 번호', () => import('./pages/lotto.ts').then((x) => x.lottoPage()))];
+    case '#/lotto': return [route, lazy('로또 행운 번호', () => import('./pages/lotto.ts').then((x) => x.lottoPage()))];
     case '#/farm': return [route, lazy('텃밭', () => import('./pages/farm.ts').then((x) => x.farmPage()))];
     case '#/raffle': return [route, lazy('주간 응모', () => import('./pages/raffle.ts').then((x) => x.rafflePage()))];
     case '#/interests': return [route, lazy('관심사', () => import('./pages/interests.ts').then((x) => x.interestsPage()))];
