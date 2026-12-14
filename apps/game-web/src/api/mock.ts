@@ -23,6 +23,7 @@ import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plan
 import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
 import { sampleRows } from '../lotto/stats.ts';
 import { liveFeedSample } from './live-feed-sample.ts';
+import { bidMock } from './bid-mock.ts';
 import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
 import { perksMock, type PerkCtx } from '../perks/mock.ts';
 import { MISSIONS, MISSION_BONUS, INVITE_MAX, INVITE_POINTS, STAMP_GOAL, STAMP_POINTS, HEALTH_MIN, HEALTH_POINTS, maskName, mondayOf, pickMissions, validCode } from '../extras/extras.ts';
@@ -110,6 +111,9 @@ export class MockApi implements Api {
   private market?: MarketMock;
   async raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     const p = path.split('?')[0]!;
+    if (p.startsWith('/v1/bid/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
+      try { return bidMock(method, p, (body ?? {}) as object, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p === '/v1/me/nickname') { await delay(); return { nickname: String((body as { nickname?: string })?.nickname ?? '') } as T; }
     if (p === '/v1/feed/live') { await delay(); return liveFeedSample() as T; }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {

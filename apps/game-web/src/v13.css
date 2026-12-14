@@ -151,3 +151,55 @@ html[data-theme='light'] body { color: var(--ink); }
 .xchip b { font-size: .875rem; white-space: normal; line-height: 1.2; }
 .xchip { grid-template-columns: 1fr; padding: 8px; }
 .xchip svg { grid-row: auto; width: 22px; height: 22px; }
+
+/* ── 닉네임 ── */
+.nk-av { --sz: 32px; width: var(--sz); height: var(--sz); flex: none; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 900; font-size: calc(var(--sz) * .42);
+  color: #101010; background: hsl(var(--hue) 75% 68%); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .15); }
+.nk__row { display: flex; gap: 12px; align-items: center; }
+.nk__in { flex: 1; display: grid; gap: 6px; }
+.nk .lx-search { margin: 0; }
+
+/* ── 경매 종류 탭 (링크) ── */
+.lx-tab { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; text-decoration: none; }
+.lx-tab[aria-current='page'] { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+
+/* ── 실시간 입찰 ── */
+.bd__rooms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.bd__room { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: .75rem; }
+.bd__room b { font-size: .8125rem; line-height: 1.25; }
+.bd__room small { color: var(--lime-ink); font-weight: 800; font-size: .875rem; }
+.bd__room[aria-selected='true'] { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
+.bd__card { border-radius: 24px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); margin-bottom: 12px; }
+.bd__pic { position: relative; height: 200px; display: grid; place-items: center; background: #222; font-size: 72px; }
+.bd__pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bd__live { position: absolute; left: 12px; top: 12px; padding: 4px 10px; border-radius: 10px; background: #e5352b; color: #fff; font: 900 .75rem/1.4 'Pretendard Variable', sans-serif; letter-spacing: .08em; }
+.bd__watch { position: absolute; right: 12px; top: 12px; background: rgb(0 0 0 / .5); color: #fff; border-radius: 50%; width: 44px; height: 44px; font-size: 1.25rem; }
+.bd__watch[aria-pressed='true'] { color: #ff5f55; }
+.bd__body { padding: 16px; display: grid; gap: 12px; }
+.bd__stat { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; }
+.bd__stat > div { padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.bd__stat small { display: block; font-size: .6875rem; color: var(--ink-3); }
+.bd__stat b { font-size: 1.0625rem; }
+.bd__top { color: var(--lime-ink); font-size: 1.375rem !important; }
+.bd__clock.is-hot { color: #ff5f55; }
+.bd__leader { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); font-weight: 700; }
+.bd__leader.is-me { background: var(--lime-wash); color: var(--lime-ink); }
+.bd__quick { grid-template-columns: repeat(3, 1fr); margin: 0; }
+.bd__auto { margin: 0; }
+.bd__log li.is-me { box-shadow: inset 0 0 0 1.5px var(--lime); }
+.bd__log .lx-res.is-top { color: var(--on-lime); background: var(--lime); padding: 2px 8px; border-radius: 8px; }
+
+/* ── 랭킹 시상대 ── */
+.rk-pod { display: grid; grid-template-columns: 1fr 1.1fr 1fr; align-items: end; gap: 8px; margin: 4px 0 14px; }
+.rk-pod__c { display: grid; justify-items: center; gap: 4px; text-align: center; font-size: .8125rem; }
+.rk-pod__c b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-pod__c small { color: var(--ink-3); }
+.rk-pod__bar { width: 100%; display: grid; place-items: center; border-radius: 14px 14px 4px 4px; background: var(--surface-2); font-family: var(--display); font-size: 1.75rem; color: var(--ink-3); height: 64px; }
+.rk-pod__c--1 .rk-pod__bar { height: 96px; background: var(--lime); color: var(--on-lime); }
+.rk-pod__c--2 .rk-pod__bar { height: 74px; }
+.rk-pod__c.is-me b { color: var(--lime-ink); }
+.rk-who { display: inline-flex; align-items: center; gap: 8px; }
+.lx-search > input, .lx-search > .input { flex: 1; min-width: 0; width: auto; }
+.lx-search > .btn { flex: none; }
+.bd__body > *, .bd__quick .btn { min-width: 0; }
+.bd__pic { background: radial-gradient(circle at 50% 40%, #3b4512, #141410 70%); }

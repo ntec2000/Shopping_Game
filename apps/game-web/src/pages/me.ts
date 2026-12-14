@@ -1,3 +1,4 @@
+import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
 import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
@@ -17,7 +18,7 @@ export function mePage(): Page {
     el.replaceChildren(loading(3));
     try {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
-      el.replaceChildren(levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
+      el.replaceChildren(nickCard(), levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
           h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '10,000P → 1,000원')),

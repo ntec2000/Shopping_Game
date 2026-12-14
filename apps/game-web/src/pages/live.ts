@@ -5,6 +5,7 @@ import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { rememberLive } from '../ui/live-remind.ts';
 import { exTag, loading, retryView, showError } from './common.ts';
+import { auctionTabs } from './bid.ts';
 
 const POLL_MS = 2000;
 const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -54,6 +55,7 @@ export function livePage(): Page {
     if (key !== shownKey) {
       shownKey = key;
       el.replaceChildren(
+        auctionTabs('live'),
         c.status === 'live' ? liveCard(c) : resultCard(c),
         upcomingCard(n),
         logCard(),

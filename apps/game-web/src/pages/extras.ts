@@ -1,3 +1,4 @@
+import { avatar, myNick, nickCard } from '../ui/nick.ts';
 import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
@@ -52,14 +53,17 @@ export const rankingPage = () => page('랭킹', async (el, reload) => {
     b.addEventListener('click', () => { rankPeriod = p; reload(); });
     return b;
   }));
-  el.replaceChildren(tabs,
+  const who = (x: { name: string; me: boolean }) => x.me ? `${myNick() ?? '나'} (나)` : x.name;
+  const podium = r.top.length >= 3 ? h('div', { class: 'rk-pod', role: 'img', 'aria-label': `1위 ${who(r.top[0]!)}, 2위 ${who(r.top[1]!)}, 3위 ${who(r.top[2]!)}` },
+    ...[1, 0, 2].map((i) => { const x = r.top[i]!; return h('div', { class: `rk-pod__c rk-pod__c--${i + 1}${x.me ? ' is-me' : ''}` }, avatar(x.me ? myNick() ?? '나' : x.name, i ? 44 : 58), h('b', {}, who(x)), h('small', { class: 'num' }, `${fmtNum(x.points)}P`), h('span', { class: 'rk-pod__bar' }, String(i + 1))); })) : null;
+  el.replaceChildren(tabs, ...[podium, myNick() ? null : nickCard(() => reload())].filter((x): x is HTMLElement => !!x),
     sheet('rk-h', `${PERIOD[rankPeriod]} TOP 10`, h('span', { class: 'muted num' }, `${r.since ?? r.week}부터`),
       r.top.length ? h('ol', { class: 'rk-list' }, ...r.top.map((x) => h('li', { class: x.me ? 'is-me' : undefined },
-        h('span', { class: 'rk-n num' }, medal[x.rank - 1] ?? String(x.rank)), h('span', {}, x.me ? '나' : x.name), h('b', { class: 'num' }, `${fmtNum(x.points)}P`))))
+        h('span', { class: 'rk-n num' }, medal[x.rank - 1] ?? String(x.rank)), h('span', { class: 'rk-who' }, avatar(x.me ? myNick() ?? '나' : x.name, 28), who(x)), h('b', { class: 'num' }, `${fmtNum(x.points)}P`))))
         : h('p', { class: 'muted' }, `아직 ${PERIOD[rankPeriod]} 기록이 없어요. 첫 번째 주인공이 되어 보세요!`),
       h('p', { class: 'rk-me' }, r.me.rank ? `내 순위 ${fmtNum(r.me.rank)}위 · ${fmtNum(r.me.points)}P` : `${PERIOD[rankPeriod]} 포인트를 모으면 순위가 나와요`),
       r.me.rank && r.me.rank <= 10 ? h('p', { class: 'tag' }, '🏅 TOP10 배지 후보') : null),
-    h('p', { class: 'notice' }, featureOn('rankBonus') ? '다른 사람의 아이디는 가려서 보여 줘요. 지난주 1~3위에게 포인트 보너스(1,000·500·300P)를 드려요. 현금·상품은 없어요.' : '랭킹은 재미로 보는 기록이에요. 다른 사람의 아이디는 가려서 보여 주고, 순위에 따른 상금은 없어요.'));
+    h('p', { class: 'notice' }, featureOn('rankBonus') ? '닉네임이 없으면 아이디를 가려서 보여 줘요. 지난주 1~3위에게 포인트 보너스(1,000·500·300P)를 드려요. 현금·상품은 없어요.' : '랭킹은 재미로 보는 기록이에요. 닉네임으로 보이고(없으면 아이디를 가림), 순위에 따른 상금은 없어요.'));
 });
 
 /** 친구 초대: 내 코드 공유, 친구 코드 넣기 (까까바 회원 연결 후) */
@@ -102,7 +106,7 @@ export const stampsPage = () => page('단골 스탬프', async (el) => {
       v.stores.length ? h('ul', { class: 'stp-list' }, ...v.stores.map((s) => h('li', {}, h('a', { href: `#/store/${s.storeId}` }, name(s.storeId)), h('span', { class: 'num' }, `★ ${s.stamps}/${v.goal}`))))
         : h('p', { class: 'muted' }, '매장 화면에서 하루 1번 스탬프를 찍을 수 있어요.')),
     sheet('sp-a', '스탬프 찍을 매장 고르기', null, h('div', { class: 'strip' }, ...cat.stores.slice(0, 20).map((s) => h('a', { class: 'chip', href: `#/store/${s.id}` }, s.name)))),
-    h('p', { class: 'notice' }, `가상 매장 스탬프예요. 하루에 한 매장 1개, ${v.goal}개를 모으면 ${fmtNum(v.points)}P를 받아요.`));
+    h('p', { class: 'notice' }, `동네 매장 스탬프예요. 하루에 한 매장 1개, ${v.goal}개를 모으면 ${fmtNum(v.points)}P를 받아요.`));
 });
 
 /** 쿠폰 지갑: 바꾼 할인권 모두 보기·코드 복사 */

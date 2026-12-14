@@ -36,7 +36,7 @@ export function pickLine(fixed: readonly number[] = [], excluded: readonly numbe
   return [...fx, ...sample(pool, PICK - fx.length, rng)].sort((x, y) => x - y);
 }
 
-/** 가상 추첨: 당첨 번호 6개 + 보너스 1개 */
+/** 모의 추첨: 당첨 번호 6개 + 보너스 1개 */
 export function draw(rng: Rng = secureInt): { main: number[]; bonus: number } {
   const s = sample(range(), PICK + 1, rng);
   return { main: s.slice(0, PICK).sort((x, y) => x - y), bonus: s[PICK]! };

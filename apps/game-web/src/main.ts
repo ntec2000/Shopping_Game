@@ -59,6 +59,7 @@ function resolve(hash: string): [string, Page] {
     case '#/shoot': return [route, lazy('상품 격파', () => import('./pages/shoot.ts').then((x) => x.shootPage(store)))];
     case '#/quiz': return [route, lazy('가격 맞히기', () => import('./pages/quiz.ts').then((x) => x.quizPage()))];
     case '#/game': return [route, lazy('경매 게임', () => import('./pages/game-list.ts').then((x) => x.gameListPage()))];
+    case '#/bid': return [route, lazy('실시간 입찰', () => import('./pages/bid.ts').then((x) => x.bidPage()))];
     case '#/live': return [route, lazy('실시간 경매', () => import('./pages/live.ts').then((x) => x.livePage()))];
     case '#/me': return [route, lazy('내 정보', () => import('./pages/me.ts').then((x) => x.mePage()))];
     case '#/roulette': return [route, lazy('매장 룰렛', () => import('./pages/fun.ts').then((x) => x.funPage()))];

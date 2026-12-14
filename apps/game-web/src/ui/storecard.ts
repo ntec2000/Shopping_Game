@@ -26,5 +26,5 @@ export function storePromoCard(s: Store, opts: { badge?: string; onGo?: () => vo
       storeInfoList(s),
       top.length ? h('p', { class: 'spc__menu num' }, top.map((i) => `${i.name} ${fmtWon(i.price)}`).join(' · ')) : null,
       h('a', { class: 'btn btn--block', href: `#/store/${s.id}`, role: 'button', onclick: () => opts.onGo?.() }, '매장 보러 가기'),
-      s.registered ? null : h('p', { class: 'spc__note' }, '게임용 가상 매장이에요')));
+      null));
 }
