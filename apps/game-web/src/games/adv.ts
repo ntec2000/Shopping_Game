@@ -115,9 +115,15 @@ function sudokuFull(): number[] {
   const fill = (i: number): boolean => { if (i === 81) return true; for (const v of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) if (ok(i, v)) { g2[i] = v; if (fill(i + 1)) return true; g2[i] = 0; } return false; };
   fill(0); return g2;
 }
+/** 풀이 개수 (최대 2까지만 셈) — 답이 하나뿐인 문제만 내기 위해 */
+function sudokuCount(g: number[]): number {
+  const ok = (i: number, v: number) => { const r = Math.floor(i / 9), cc = i % 9, br = r - r % 3, bc = cc - cc % 3; for (let k = 0; k < 9; k++) if (g[r * 9 + k] === v || g[k * 9 + cc] === v || g[(br + Math.floor(k / 3)) * 9 + bc + k % 3] === v) return false; return true; };
+  let n = 0; const go = (i: number): void => { while (i < 81 && g[i]) i++; if (i === 81) { n++; return; } for (let v = 1; v <= 9 && n < 2; v++) if (ok(i, v)) { g[i] = v; go(i + 1); g[i] = 0; } };
+  go(0); return n;
+}
 const sudoku = G('sudoku', '스도쿠', '가로·세로·3×3에 1~9를 한 번씩', 'quiz', '초', 'low', (c) => {
   const sol = sudokuFull(), cur = sol.map((v) => v), given = new Array<boolean>(81).fill(true), t0 = performance.now();
-  shuffle(Array.from({ length: 81 }, (_, i) => i)).slice(0, 42).forEach((i) => { cur[i] = 0; given[i] = false; });
+  let holes = 0; for (const i of shuffle(Array.from({ length: 81 }, (_, i) => i))) { if (holes >= 42) break; const v = cur[i]!; cur[i] = 0; if (sudokuCount(cur) === 1) { given[i] = false; holes++; } else cur[i] = v; }
   let sel = -1, mistakes = 0; const hd = hud(), box = h('div', { class: 'gx-sdk' });
   const paint = () => { hd.set(['실수', `${mistakes}/3`], ['남은 칸', cur.filter((v) => !v).length]);
     box.replaceChildren(...cur.map((v, i) => { const b = h('button', { type: 'button', class: `gx-sc${given[i] ? ' is-g' : ''}${i === sel ? ' is-sel' : ''}${sel >= 0 && v && v === cur[sel] ? ' is-same' : ''}`, 'data-r': String(Math.floor(i / 9)), 'data-c': String(i % 9) }, v || '');

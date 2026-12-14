@@ -13,7 +13,7 @@ const finish = (c: GameCtx, id: string, win: boolean | null, text: string) => { 
 
 /* 1. 오목 (15줄, 다섯 개 먼저) */
 const gomoku = G('gomoku', '오목', '흑돌로 다섯 개를 먼저 이어요', 'board', (c) => {
-  const N = 15, b = new Array<number>(N * N).fill(0), st = status(); let over = false;
+  const N = 15, b = new Array<number>(N * N).fill(0), st = status(); let over = false, busy = false;
   const D = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const line = (i: number, p: number, dx: number, dy: number) => { let n = 0, x = i % N + dx, y = Math.floor(i / N) + dy; while (x >= 0 && y >= 0 && x < N && y < N && b[y * N + x] === p) { n++; x += dx; y += dy; } return n; };
   const five = (i: number, p: number) => D.some(([dx, dy]) => 1 + line(i, p, dx!, dy!) + line(i, p, -dx!, -dy!) >= 5);
@@ -21,16 +21,16 @@ const gomoku = G('gomoku', '오목', '흑돌로 다섯 개를 먼저 이어요',
   const ai = () => { let best = -1, bv = -1; for (let i = 0; i < N * N; i++) if (!b[i]) { const v = score(i, 2) * 1.1 + score(i, 1) + (7 - Math.abs(7 - i % N)) * .1 + (7 - Math.abs(7 - Math.floor(i / N))) * .1; if (v > bv) { bv = v; best = i; } } return best; };
   const el = grid('gx-go gx-go--15', N * N, (i) => { const x = h('button', { type: 'button', 'aria-label': `${Math.floor(i / N) + 1}행 ${i % N + 1}열` }); x.addEventListener('click', () => move(i)); return x; });
   const paint = (last = -1) => el.querySelectorAll('button').forEach((x, i) => { x.className = b[i] === 1 ? 'is-b' : b[i] === 2 ? 'is-w' : ''; if (i === last) x.classList.add('is-last'); });
-  const move = (i: number) => { if (over || b[i]) return; b[i] = 1; c.sfx('tap'); paint(i);
+  const move = (i: number) => { if (over || busy || b[i]) return; b[i] = 1; c.sfx('tap'); paint(i);
     if (five(i, 1)) { over = true; st.textContent = '이겼어요!'; finish(c, 'gomoku', true, '오목 승리'); return; }
-    st.textContent = '컴퓨터가 생각 중…'; setTimeout(() => { const j = ai(); b[j] = 2; c.sfx('flip'); paint(j); st.textContent = '내 차례 (흑)';
+    busy = true; st.textContent = '컴퓨터가 생각 중…'; setTimeout(() => { busy = false; if (over) return; const j = ai(); b[j] = 2; c.sfx('flip'); paint(j); st.textContent = '내 차례 (흑)';
       if (five(j, 2)) { over = true; st.textContent = '컴퓨터가 이겼어요'; finish(c, 'gomoku', false, '아쉬워요'); } }, 300); };
   st.textContent = '내 차례 (흑)'; c.stage.replaceChildren(el, st);
 });
 
 /* 2. 리버시 */
 const reversi = G('reversi', '리버시', '상대 돌을 끼워 뒤집어요. 많은 쪽이 이겨요', 'board', (c) => {
-  const b = new Array<number>(64).fill(0), st = status(); b[27] = b[36] = 2; b[28] = b[35] = 1;
+  const b = new Array<number>(64).fill(0), st = status(); let busy = false, ended = false; b[27] = b[36] = 2; b[28] = b[35] = 1;
   const wt = (i: number) => { const x = i % 8, y = Math.floor(i / 8), e = (v: number) => v === 0 || v === 7, n = (v: number) => v === 1 || v === 6; if (e(x) && e(y)) return 100; if ((n(x) && (e(y) || n(y))) || (n(y) && e(x))) return -20; return e(x) || e(y) ? 10 : 0; };
   const flips = (i: number, p: number) => { if (b[i]) return []; const out: number[] = [];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { let x = i % 8 + dx!, y = Math.floor(i / 8) + dy!; const run: number[] = [];
@@ -40,16 +40,16 @@ const reversi = G('reversi', '리버시', '상대 돌을 끼워 뒤집어요. �
   const el = grid('gx-rv', 64, (i) => { const x = h('button', { type: 'button', 'aria-label': `${Math.floor(i / 8) + 1}행 ${i % 8 + 1}열` }); x.addEventListener('click', () => play(i)); return x; });
   const paint = () => { const mv = new Set(moves(1)); el.querySelectorAll('button').forEach((x, i) => { x.className = b[i] === 1 ? 'is-b' : b[i] === 2 ? 'is-w' : mv.has(i) ? 'is-hint' : ''; });
     const n1 = b.filter((v) => v === 1).length, n2 = b.filter((v) => v === 2).length; st.textContent = `나(흑) ${n1} : ${n2} 컴퓨터(백)`; };
-  const end = () => { const n1 = b.filter((v) => v === 1).length, n2 = b.filter((v) => v === 2).length; finish(c, 'reversi', n1 === n2 ? null : n1 > n2, `${n1} : ${n2}`); };
+  const end = () => { ended = true; const n1 = b.filter((v) => v === 1).length, n2 = b.filter((v) => v === 2).length; finish(c, 'reversi', n1 === n2 ? null : n1 > n2, `${n1} : ${n2}`); };
   const put = (i: number, p: number) => { flips(i, p).forEach((k) => (b[k] = p)); b[i] = p; };
-  const aiTurn = async () => { await sleep(400); for (;;) { const mv = moves(2); if (!mv.length) break; const pick = mv.sort((a, z) => (wt(z) + flips(z, 2).length) - (wt(a) + flips(a, 2).length))[0]!; put(pick, 2); c.sfx('flip'); paint(); if (moves(1).length) return; if (!moves(2).length) break; await sleep(400); } if (!moves(1).length) end(); };
-  const play = (i: number) => { if (!flips(i, 1).length) { c.sfx('wrong'); return; } put(i, 1); c.sfx('tap'); paint(); if (!moves(2).length && !moves(1).length) end(); else void aiTurn(); };
+  const aiTurn = async () => { busy = true; await sleep(400); for (;;) { const mv = moves(2); if (!mv.length) break; const pick = mv.sort((a, z) => (wt(z) + flips(z, 2).length) - (wt(a) + flips(a, 2).length))[0]!; put(pick, 2); c.sfx('flip'); paint(); if (moves(1).length) { busy = false; return; } if (!moves(2).length) break; await sleep(400); } busy = false; if (!moves(1).length) end(); };
+  const play = (i: number) => { if (busy || ended) return; if (!flips(i, 1).length) { c.sfx('wrong'); return; } put(i, 1); c.sfx('tap'); paint(); if (!moves(2).length && !moves(1).length) end(); else void aiTurn(); };
   paint(); c.stage.replaceChildren(el, st);
 });
 
 /* 3. 사목 잇기 (7×6, 떨어뜨려 넷) */
 const four = G('four', '사목 잇기', '칸에 돌을 떨어뜨려 네 개를 이어요', 'board', (c) => {
-  const C = 7, R = 6, b = new Array<number>(C * R).fill(0), st = status(); let over = false;
+  const C = 7, R = 6, b = new Array<number>(C * R).fill(0), st = status(); let over = false, busy = false;
   const drop = (col: number, p: number) => { for (let r = R - 1; r >= 0; r--) if (!b[r * C + col]) { b[r * C + col] = p; return r * C + col; } return -1; };
   const win = (p: number) => { for (let r = 0; r < R; r++) for (let x = 0; x < C; x++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) { let k = 0; for (; k < 4; k++) { const xx = x + dx! * k, yy = r + dy! * k; if (xx < 0 || yy < 0 || xx >= C || yy >= R || b[yy * C + xx] !== p) break; } if (k === 4) return true; } return false; };
   const evalB = () => { let s = 0; for (let r = 0; r < R; r++) if (b[r * C + 3] === 2) s += 3; else if (b[r * C + 3] === 1) s -= 3; return s; };
@@ -58,16 +58,16 @@ const four = G('four', '사목 잇기', '칸에 돌을 떨어뜨려 네 개를 �
       if (p === 2) { best = Math.max(best, v); a = Math.max(a, v); } else { best = Math.min(best, v); z = Math.min(z, v); } if (z <= a) break; } return best; };
   const el = grid('gx-c4', C * R, (i) => { const x = h('button', { type: 'button', 'aria-label': `${i % C + 1}번째 줄에 넣기` }); x.addEventListener('click', () => go(i % C)); return x; });
   const paint = (last = -1) => el.querySelectorAll('button').forEach((x, i) => { x.className = b[i] === 1 ? 'is-r' : b[i] === 2 ? 'is-y' : ''; if (i === last) x.classList.add('is-drop'); });
-  const go = (col: number) => { if (over) return; const i = drop(col, 1); if (i < 0) return; c.sfx('tap'); paint(i);
+  const go = (col: number) => { if (over || busy) return; const i = drop(col, 1); if (i < 0) return; c.sfx('tap'); paint(i);
     if (win(1)) { over = true; st.textContent = '이겼어요!'; return finish(c, 'four', true, '네 개 완성'); }
-    st.textContent = '컴퓨터 차례…'; setTimeout(() => { let bc = 3, bv = -1e9; for (const cc of [3, 2, 4, 1, 5, 0, 6]) { const j = drop(cc, 2); if (j < 0) continue; const v = mm(4, 1, -1e9, 1e9); b[j] = 0; if (v > bv) { bv = v; bc = cc; } }
+    busy = true; st.textContent = '컴퓨터 차례…'; setTimeout(() => { busy = false; let bc = 3, bv = -1e9; for (const cc of [3, 2, 4, 1, 5, 0, 6]) { const j = drop(cc, 2); if (j < 0) continue; const v = mm(4, 1, -1e9, 1e9); b[j] = 0; if (v > bv) { bv = v; bc = cc; } }
       const j = drop(bc, 2); c.sfx('flip'); paint(j); st.textContent = '내 차례 (빨강)'; if (win(2)) { over = true; st.textContent = '컴퓨터가 이겼어요'; finish(c, 'four', false, '아쉬워요'); } else if (b.every((v) => v)) { over = true; finish(c, 'four', null, '비겼어요'); } }, 250); };
   st.textContent = '내 차례 (빨강) · 줄을 눌러 떨어뜨려요'; c.stage.replaceChildren(el, st);
 });
 
 /* 4. 체커 (8×8, 잡을 수 있으면 꼭 잡기) */
 const checkers = G('checkers', '체커', '대각선으로 뛰어넘어 상대 말을 잡아요', 'board', (c) => {
-  const b = new Array<number>(64).fill(0), st = status(); let sel = -1, over = false; // 1 나, 2 컴, 3 내 왕, 4 컴 왕
+  const b = new Array<number>(64).fill(0), st = status(); let sel = -1, over = false, busy = false; // 1 나, 2 컴, 3 내 왕, 4 컴 왕
   for (let i = 0; i < 64; i++) if ((Math.floor(i / 8) + i % 8) % 2) { if (i < 24) b[i] = 2; else if (i >= 40) b[i] = 1; }
   const mine = (v: number, p: number) => v === p || v === p + 2;
   const mv = (p: number) => { const caps: [number, number, number][] = [], steps: [number, number, number][] = [];
@@ -79,11 +79,11 @@ const checkers = G('checkers', '체커', '대각선으로 뛰어넘어 상대 �
   const el = grid('gx-ck', 64, (i) => { const x = h('button', { type: 'button', 'aria-label': `${Math.floor(i / 8) + 1}행 ${i % 8 + 1}열` }); x.addEventListener('click', () => tap(i)); return x; });
   const paint = () => { const legal = sel >= 0 ? mv(1).filter((m) => m[0] === sel).map((m) => m[1]) : []; el.querySelectorAll('button').forEach((x, i) => { x.className = `${(Math.floor(i / 8) + i % 8) % 2 ? 'is-dark' : ''} ${b[i] === 1 ? 'is-r' : b[i] === 2 ? 'is-k' : b[i] === 3 ? 'is-r is-king' : b[i] === 4 ? 'is-k is-king' : ''} ${i === sel ? 'is-sel' : ''} ${legal.includes(i) ? 'is-hint' : ''}`; }); };
   const check = () => { if (!mv(2).length) { over = true; finish(c, 'checkers', true, '체커 승리'); return true; } if (!mv(1).length) { over = true; finish(c, 'checkers', false, '아쉬워요'); return true; } return false; };
-  const ai = async () => { await sleep(400); let m = mv(2); let chain = true;
+  const ai = async () => { busy = true; await sleep(400); let m = mv(2); let chain = true;
     while (chain && m.length) { const pick = m.sort((a, z) => (z[2] >= 0 ? 10 : 0) + Math.floor(z[1] / 8) - ((a[2] >= 0 ? 10 : 0) + Math.floor(a[1] / 8)))[0]!; apply(pick); c.sfx(pick[2] >= 0 ? 'hit' : 'flip'); paint();
       chain = pick[2] >= 0 && mv(2).some((x) => x[0] === pick[1] && x[2] >= 0); m = chain ? mv(2).filter((x) => x[0] === pick[1] && x[2] >= 0) : []; if (chain) await sleep(350); }
-    st.textContent = '내 차례 (빨강)'; check(); };
-  const tap = (i: number) => { if (over) return; if (mine(b[i]!, 1)) { sel = i; c.sfx('tap'); paint(); return; } const m = mv(1).find((x) => x[0] === sel && x[1] === i); if (!m) return;
+    busy = false; st.textContent = '내 차례 (빨강)'; check(); };
+  const tap = (i: number) => { if (over || busy) return; if (mine(b[i]!, 1)) { sel = i; c.sfx('tap'); paint(); return; } const m = mv(1).find((x) => x[0] === sel && x[1] === i); if (!m) return;
     apply(m); c.sfx(m[2] >= 0 ? 'hit' : 'tap'); sel = -1; if (m[2] >= 0 && mv(1).some((x) => x[0] === i && x[2] >= 0)) { sel = i; paint(); st.textContent = '한 번 더 잡을 수 있어요'; return; } paint(); if (!check()) { st.textContent = '컴퓨터 차례…'; void ai(); } };
   paint(); st.textContent = '내 차례 (빨강) · 말을 누르고 갈 곳을 눌러요'; c.stage.replaceChildren(el, st);
 });
@@ -91,7 +91,7 @@ const checkers = G('checkers', '체커', '대각선으로 뛰어넘어 상대 �
 /* 5. 점 잇기 상자 */
 const dots = G('dots', '점 잇기', '선을 그어 상자를 닫으면 내 칸, 한 번 더', 'board', (c) => {
   const N = 4, st = status(); // 상자 N×N
-  const H2 = new Array<number>((N + 1) * N).fill(0), V = new Array<number>(N * (N + 1)).fill(0), box = new Array<number>(N * N).fill(0); let over = false;
+  const H2 = new Array<number>((N + 1) * N).fill(0), V = new Array<number>(N * (N + 1)).fill(0), box = new Array<number>(N * N).fill(0); let over = false, busy = false;
   const sides = (bx: number) => { const x = bx % N, y = Math.floor(bx / N); return [H2[y * N + x], H2[(y + 1) * N + x], V[y * (N + 1) + x], V[y * (N + 1) + x + 1]].filter(Boolean).length; };
   const take = (p: number) => { let got = 0; box.forEach((v, i) => { if (!v && sides(i) === 4) { box[i] = p; got++; } }); return got; };
   const wrap = h('div', { class: 'gx-dots' });
@@ -104,16 +104,16 @@ const dots = G('dots', '점 잇기', '선을 그어 상자를 닫으면 내 칸,
   const done = () => { if (box.every(Boolean)) { over = true; const a = box.filter((v) => v === 1).length, b2 = N * N - a; finish(c, 'dots', a === b2 ? null : a > b2, `${a} : ${b2}`); return true; } return false; };
   const lines = () => [...H2.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0).map((i) => ['h', i] as const), ...V.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0).map((i) => ['v', i] as const)];
   const set = (t: 'h' | 'v', k: number, p: number) => { (t === 'h' ? H2 : V)[k] = p; };
-  const ai = async () => { for (;;) { await sleep(350); const all = lines(); if (!all.length) return;
+  const ai = async () => { busy = true; try { for (;;) { await sleep(350); const all = lines(); if (!all.length) return;
     const score = (t: 'h' | 'v', k: number) => { set(t, k, 2); const g2 = box.map((v, i) => (!v && sides(i) === 4 ? 1 : 0)).reduce((a: number, b2) => a + b2, 0), bad = box.map((v, i) => (!v && sides(i) === 3 ? 1 : 0)).reduce((a: number, b2) => a + b2, 0); set(t, k, 0); return g2 * 10 - bad * 3 + Math.random(); };
-    const [t, k] = all.sort((a, z) => score(z[0], z[1]) - score(a[0], a[1]))[0]!; set(t, k, 2); c.sfx('tick'); const got = take(2); paint(); if (done() || !got) return; } };
-  const mine = (t: 'h' | 'v', k: number) => { if (over || (t === 'h' ? H2 : V)[k]) return; set(t, k, 1); c.sfx('tap'); const got = take(1); paint(); if (got) c.sfx('coin'); if (done()) return; if (!got) void ai(); };
+    const [t, k] = all.sort((a, z) => score(z[0], z[1]) - score(a[0], a[1]))[0]!; set(t, k, 2); c.sfx('tick'); const got = take(2); paint(); if (done() || !got) return; } } finally { busy = false; } };
+  const mine = (t: 'h' | 'v', k: number) => { if (over || busy || (t === 'h' ? H2 : V)[k]) return; set(t, k, 1); c.sfx('tap'); const got = take(1); paint(); if (got) c.sfx('coin'); if (done()) return; if (!got) void ai(); };
   paint(); c.stage.replaceChildren(wrap, st);
 });
 
 /* 6. 만칼라 (칼라) */
 const mancala = G('mancala', '만칼라', '구멍의 씨앗을 나눠 담아 내 창고에 많이', 'board', (c) => {
-  const p = [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0], st = status(); let over = false; // 0~5 내 구멍, 6 내 창고, 7~12 컴, 13 컴 창고
+  const p = [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0], st = status(); let over = false, busy = false; // 0~5 내 구멍, 6 내 창고, 7~12 컴, 13 컴 창고
   const sow = (i: number, me: boolean) => { let n = p[i]!; p[i] = 0; let k = i; while (n) { k = (k + 1) % 14; if (k === (me ? 13 : 6)) continue; p[k]!++; n--; }
     const own = me ? k <= 5 : k >= 7 && k <= 12; if (own && p[k] === 1 && p[12 - k]) { p[me ? 6 : 13]! += p[12 - k]! + 1; p[k] = 0; p[12 - k] = 0; c.sfx('hit'); }
     return k === (me ? 6 : 13); };
@@ -121,19 +121,19 @@ const mancala = G('mancala', '만칼라', '구멍의 씨앗을 나눠 담아 내
   const el = h('div', { class: 'gx-kalah' });
   const paint = () => { const pit = (i: number) => { const b = h('button', { type: 'button', class: 'pit', disabled: i > 6 || !p[i] || over, 'aria-label': `${p[i]}개` }, h('b', {}, String(p[i])), h('span', { class: 'seeds', 'aria-hidden': 'true' }, ...Array.from({ length: Math.min(12, p[i]!) }, () => h('i', {})))); b.addEventListener('click', () => go(i)); return b; };
     el.replaceChildren(h('div', { class: 'store' }, h('small', {}, '컴퓨터'), h('b', {}, String(p[13]))), h('div', { class: 'row top' }, ...[12, 11, 10, 9, 8, 7].map(pit)), h('div', { class: 'row' }, ...[0, 1, 2, 3, 4, 5].map(pit)), h('div', { class: 'store me' }, h('small', {}, '나'), h('b', {}, String(p[6])))); };
-  const ai = async () => { for (;;) { await sleep(500); const opts = [7, 8, 9, 10, 11, 12].filter((i) => p[i]); if (!opts.length) return;
-    const pick = opts.find((i) => (i + p[i]!) === 13) ?? opts.sort((a, z) => p[z]! - p[a]!)[0]!; const again = sow(pick, false); c.sfx('flip'); paint(); if (end() || !again) { st.textContent = '내 차례 · 아래 구멍을 골라요'; return; } } };
-  const go = (i: number) => { if (over || !p[i]) return; const again = sow(i, true); c.sfx('tap'); paint(); if (end()) return; if (again) { st.textContent = '창고에 끝났어요! 한 번 더'; return; } st.textContent = '컴퓨터 차례…'; void ai(); };
+  const ai = async () => { busy = true; try { for (;;) { await sleep(500); const opts = [7, 8, 9, 10, 11, 12].filter((i) => p[i]); if (!opts.length) return;
+    const pick = opts.find((i) => (i + p[i]!) === 13) ?? opts.sort((a, z) => p[z]! - p[a]!)[0]!; const again = sow(pick, false); c.sfx('flip'); paint(); if (end() || !again) { st.textContent = '내 차례 · 아래 구멍을 골라요'; return; } } } finally { busy = false; } };
+  const go = (i: number) => { if (over || busy || !p[i]) return; const again = sow(i, true); c.sfx('tap'); paint(); if (end()) return; if (again) { st.textContent = '창고에 끝났어요! 한 번 더'; return; } st.textContent = '컴퓨터 차례…'; void ai(); };
   paint(); st.textContent = '내 차례 · 아래 구멍을 골라요 (반시계 방향)'; c.stage.replaceChildren(el, st);
 });
 
 /* 7. 바둑 9줄 (따내기 규칙, 두 번 연속 넘기면 끝 · 집+따낸 돌로 셈) */
 const go9 = G('go9', '바둑 9줄', '상대 돌을 둘러싸 따내고 집을 넓혀요', 'board', (c) => {
-  const N = 9, b = new Array<number>(81).fill(0), st = status(); const cap = [0, 0, 0]; let passes = 0, over = false, ko = -1;
+  const N = 9, b = new Array<number>(81).fill(0), st = status(); const cap = [0, 0, 0]; let passes = 0, over = false, busy = false, ko = -1;
   const nb = (i: number) => { const x = i % N, r: number[] = []; if (x) r.push(i - 1); if (x < N - 1) r.push(i + 1); if (i >= N) r.push(i - N); if (i < 72) r.push(i + N); return r; };
   const group = (i: number) => { const p = b[i], seen = new Set([i]), st2 = [i]; let lib = 0; const libs = new Set<number>(); while (st2.length) { const k = st2.pop()!; for (const n of nb(k)) { if (!b[n]) libs.add(n); else if (b[n] === p && !seen.has(n)) { seen.add(n); st2.push(n); } } } lib = libs.size; return { stones: [...seen], lib }; };
   const place = (i: number, p: number, dry = false) => { if (b[i] || i === ko) return -1; b[i] = p; let took: number[] = [];
-    for (const n of nb(i)) if (b[n] === 3 - p) { const g2 = group(n); if (!g2.lib) took = took.concat(g2.stones); }
+    const tk = new Set<number>(); for (const n of nb(i)) if (b[n] === 3 - p && !tk.has(n)) { const g2 = group(n); if (!g2.lib) g2.stones.forEach((k) => tk.add(k)); } took = [...tk];
     if (!took.length && !group(i).lib) { b[i] = 0; return -1; }
     if (dry) { b[i] = 0; return took.length; } took.forEach((k) => (b[k] = 0)); cap[p]! += took.length; ko = took.length === 1 ? took[0]! : -1; return took.length; };
   const el = grid('gx-go gx-go--9', 81, (i) => { const x = h('button', { type: 'button', 'aria-label': `${Math.floor(i / N) + 1}행 ${i % N + 1}열` }); x.addEventListener('click', () => me(i)); return x; });
@@ -142,13 +142,13 @@ const go9 = G('go9', '바둑 9줄', '상대 돌을 둘러싸 따내고 집을 �
     while (st2.length) { const k = st2.pop()!; for (const n of nb(k)) { if (!b[n] && !seen.has(n)) { seen.add(n); area.push(n); st2.push(n); } else if (b[n]) owners.add(b[n]!); } } if (owners.size === 1) terr[[...owners][0]!]! += area.length; }
     return [terr[1]! + cap[1]!, terr[2]! + cap[2]! + 6.5]; };
   const end = () => { over = true; const [a, z] = score(); st.textContent = `나 ${a} : ${z} 컴퓨터 (덤 6.5)`; finish(c, 'go9', a! > z!, `${a} : ${z}`); };
-  const ai = () => { let best = -1, bv = -1e9; for (let i = 0; i < 81; i++) { if (b[i]) continue; const t = place(i, 2, true); if (t < 0) continue;
+  const ai = () => { busy = false; if (over) return; let best = -1, bv = -1e9; for (let i = 0; i < 81; i++) { if (b[i]) continue; const t = place(i, 2, true); if (t < 0) continue;
       b[i] = 2; const self = group(i).lib; let threat = 0; for (const n of nb(i)) if (b[n] === 1 && group(n).lib === 1) threat++; let eye = nb(i).every((n) => b[n] === 2) ? -50 : 0; b[i] = 0;
       const v = t * 30 + threat * 8 + Math.min(self, 4) * 2 - (self === 1 ? 20 : 0) + eye + (4 - Math.abs(4 - i % N)) + (4 - Math.abs(4 - Math.floor(i / N))) + Math.random() * 2;
       if (v > bv) { bv = v; best = i; } }
     if (best < 0 || bv < -5) { passes++; st.textContent = '컴퓨터가 넘겼어요'; if (passes >= 2) end(); return; } passes = 0; place(best, 2); c.sfx('flip'); paint(); st.textContent = `내 차례 (흑) · 따낸 돌 ${cap[1]} : ${cap[2]}`; };
-  const me = (i: number) => { if (over) return; const t = place(i, 1); if (t < 0) { c.sfx('wrong'); return; } passes = 0; c.sfx(t ? 'hit' : 'tap'); paint(); setTimeout(ai, 250); };
-  paint(); st.textContent = '내 차례 (흑)'; c.stage.replaceChildren(el, st, btn('한 수 쉬기', 'btn btn--line btn--block', () => { if (over) return; passes++; if (passes >= 2) end(); else ai(); }));
+  const me = (i: number) => { if (over || busy) return; const t = place(i, 1); if (t < 0) { c.sfx('wrong'); return; } passes = 0; c.sfx(t ? 'hit' : 'tap'); paint(); busy = true; setTimeout(ai, 250); };
+  paint(); st.textContent = '내 차례 (흑)'; c.stage.replaceChildren(el, st, btn('한 수 쉬기', 'btn btn--line btn--block', () => { if (over || busy) return; passes++; if (passes >= 2) end(); else ai(); }));
 });
 
 /* 8. 맞고 (2인 고스톱, 간단 규칙) — 화투 그림은 직접 그린 단순 카드 */
