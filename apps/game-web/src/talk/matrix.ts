@@ -64,6 +64,15 @@ export const others = (r: Room, me: string) => Object.keys(r.members).filter((id
 export const roomTitle = (r: Room, me: string) => r.title || others(r, me).map((id) => r.members[id]!.name).join(', ') || '대화 상대 없음';
 export const lastTs = (r: Room) => r.msgs.at(-1)?.ts ?? 0;
 
+/** 같은 사람과의 1:1 방들(동시에 말을 걸면 둘이 생길 수 있다). 첫 번째가 보낼 방이고, 양쪽 화면에서 같은 방이 뽑힌다 */
+export function twins(rooms: Rooms, r: Room, me: string): Room[] {
+  const peer = (x: Room) => { const o = others(x, me); return !x.invite && !x.title && !x.encrypted && o.length === 1 ? o[0]! : null; };
+  const p = peer(r);
+  if (!p) return [r];
+  const waits = (x: Room) => Number(x.members[p]!.membership !== 'join');
+  return [...rooms.values()].filter((x) => peer(x) === p).sort((a, b) => waits(a) - waits(b) || (a.id < b.id ? -1 : 1));
+}
+
 /** 'minsu' 또는 '@minsu:서버' → 전체 ID. 모양이 틀리면 null */
 export function fullId(input: string, me: string): string | null {
   const v = input.trim().toLowerCase(), id = v.startsWith('@') ? v : `@${v}:${me.slice(me.indexOf(':') + 1)}`;
@@ -131,9 +140,12 @@ export class MatrixClient {
   }
   join(roomId: string) { return this.call('POST', `/join/${encodeURIComponent(roomId)}`, {}); }
   leave(roomId: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/leave`, {}); }
-  /** 둘만 있는 방이 있으면 그 방, 없으면 새로 만든다 */
+  /** 둘만 있는 방이 있으면 그 방, 받은 초대가 있으면 수락, 없으면 새로 만든다 */
   async openDm(peer: string): Promise<string> {
-    for (const r of this.rooms.values()) { const o = others(r, this.session.userId); if (!r.invite && !r.title && o.length === 1 && o[0] === peer) return r.id; }
+    const me = this.session.userId;
+    const found = [...this.rooms.values()].filter((r) => { const o = others(r, me); return !r.title && o.length === 1 && o[0] === peer; }).sort((a, b) => Number(a.invite) - Number(b.invite))[0];
+    if (found?.invite) { await this.join(found.id); return found.id; }
+    if (found) return twins(this.rooms, found, me)[0]!.id;
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', is_direct: true, invite: [peer] })).room_id;
   }
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }

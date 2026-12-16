@@ -25,11 +25,11 @@ function notify(text: string) {
   try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('까까바 실시간 경매', { body: text, icon: './kkakkaba-symbol.svg' }); } catch { /* 일부 브라우저는 페이지 알림 생성 불가 */ }
 }
 
-/** 시작 5분 전 입찰 유도 팝업 (회차마다 한 번, 경매 화면을 보고 있으면 생략) */
+/** 시작 5분 전 입찰 유도 팝업 (회차마다 한 번, 경매·채팅 화면을 보고 있으면 생략) */
 const POP = 'kkb-live-pop';
 async function preStartPopup() {
   const p = 30 * 60_000, now = Date.now(), start = now + (p - (now % p)), left = start - now;
-  if (left > 5 * 60_000 || left < 30_000 || location.hash.startsWith('#/live') || modalOpen()) return;
+  if (left > 5 * 60_000 || left < 30_000 || /^#\/(live|talk|friends)/.test(location.hash) || modalOpen()) return;
   if (localStorage.getItem(POP) === String(start)) return;
   try { localStorage.setItem(POP, String(start)); } catch { return; }
   let r: LiveRound;

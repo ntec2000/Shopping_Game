@@ -3,7 +3,7 @@ import { fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { icBack } from '../ui/icons.ts';
 import { loading } from './common.ts';
-import { fullId, lastTs, MatrixClient, MatrixError, others, roomTitle, safeTransport, type Room, type Session } from '../talk/matrix.ts';
+import { fullId, lastTs, MatrixClient, MatrixError, others, roomTitle, safeTransport, twins, type Room, type Session } from '../talk/matrix.ts';
 
 // shortcut: 시험 단계라 탭을 닫으면 로그아웃되는 sessionStorage. 정식 로그인 연동(까까바 회원) 때 바꾼다.
 const KEY = 'kkb-talk';
@@ -83,14 +83,15 @@ function inviteRow(c: MatrixClient, r: Room) {
 }
 
 export const talkListPage = () => talkPage('채팅', (c) => {
-  const me = c.session.userId, rooms = [...c.rooms.values()].sort((a, b) => Number(b.invite) - Number(a.invite) || lastTs(b) - lastTs(a));
+  const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
+  const rooms = [...c.rooms.values()].filter((r) => all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || ts(b) - ts(a));
   if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구 화면에서 첫 대화를 시작해 보세요.'), h('a', { class: 'btn', href: '#/friends' }, '친구 찾기'))];
   return [h('ul', { class: 'sheet talk-list' }, ...rooms.map((r) => {
     if (r.invite) return inviteRow(c, r);
-    const name = roomTitle(r, me), last = r.msgs.at(-1);
+    const name = roomTitle(r, me), last = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts).at(-1), unread = all(r).reduce((s, x) => s + x.unread, 0);
     return h('li', {}, h('a', { class: 'talk-row', href: roomHref(r.id) }, avatar(name),
       h('span', { class: 'talk-row__t' }, h('b', {}, name), h('small', {}, last?.body ?? '새 대화')),
-      h('span', { class: 'talk-row__m num' }, time(lastTs(r)), r.unread ? h('i', { 'aria-label': `안 읽은 메시지 ${r.unread}개` }, r.unread > 99 ? '99+' : fmtNum(r.unread)) : null)));
+      h('span', { class: 'talk-row__m num' }, time(ts(r)), unread ? h('i', { 'aria-label': `안 읽은 메시지 ${unread}개` }, unread > 99 ? '99+' : fmtNum(unread)) : null)));
   }))];
 });
 
@@ -136,7 +137,8 @@ export function roomPage(id: string): Page {
     if (!c || !body) return;
     if (txn.body !== body) txn = { body, id: `kkb${Date.now()}.${Math.random().toString(36).slice(2)}` }; // 실패 뒤 다시 보내도 두 번 저장되지 않게 같은 번호
     void withBusy(btn, async () => {
-      try { await c.send(id, body, txn.id); txn = { body: '', id: '' }; if (input.value.trim() === body) input.value = ''; input.focus(); }
+      const r = c.rooms.get(id);
+      try { await c.send(r ? twins(c.rooms, r, c.session.userId)[0]!.id : id, body, txn.id); txn = { body: '', id: '' }; if (input.value.trim() === body) input.value = ''; input.focus(); }
       catch (e) { toast(message(e), 'err'); }
     });
   });
@@ -147,11 +149,12 @@ export function roomPage(id: string): Page {
     const r = c.rooms.get(id), me = c.session.userId;
     if (!r || r.invite) return [h('p', { class: 'empty' }, '대화를 불러오고 있어요. 계속 보이지 않으면 목록에서 다시 들어와 주세요.')];
     title.textContent = roomTitle(r, me);
+    const all = twins(c.rooms, r, me);
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-    set(log, ...r.msgs.map((m) => h('li', { class: m.sender === me ? 'is-me' : undefined },
+    set(log, ...all.flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts).map((m) => h('li', { class: m.sender === me ? 'is-me' : undefined },
       m.sender === me ? null : h('b', {}, r.members[m.sender]?.name ?? m.sender), h('p', {}, m.body), h('time', {}, time(m.ts)))));
     if (atEnd) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
-    if (!document.hidden) void c.read(r).catch(() => {});
+    if (!document.hidden) for (const x of all) void c.read(x).catch(() => {});
     return [log, r.encrypted ? locked : form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, title), body.el);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applySync, fullId, MatrixClient, MatrixError, roomTitle, safeTransport, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
+import { applySync, fullId, MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
 import { fakeMatrix, listen } from './fake-matrix.ts';
 
 const ME = '@minsu:kkakkabatalk.test', YOU = '@jiyu:kkakkabatalk.test';
@@ -32,6 +32,40 @@ test('톡: 두 사람이 초대·수락·송수신하고, 다시 접속해도 �
     await a.send(id, '자리 비운 사이', 'x2');
     const again = await enter('jiyu');
     assert.deepEqual(again.rooms.get(id)!.msgs.map((m) => m.body), ['안녕 👋', '반가워', '자리 비운 사이']);
+  } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
+});
+
+test('톡: 같은 친구와는 대화가 하나로 보인다', async () => {
+  const server = fakeMatrix(), base = await listen(server), all: MatrixClient[] = [];
+  const enter = async (u: string) => { const c = new MatrixClient(await MatrixClient.login(u, 'test', base), base); all.push(c); void c.start(); await until(() => c.ready); return c; };
+  try {
+    const a = await enter('minsu'), b = await enter('jiyu');
+    // 동시에 서로 말을 걸면 방이 둘 생긴다 → 둘 다 들어온 뒤에는 양쪽이 같은 방 하나를 쓴다
+    const [x, y] = await Promise.all([a.openDm(YOU), b.openDm(ME)]);
+    assert.notEqual(x, y);
+    await until(() => a.rooms.get(y)?.invite === true && b.rooms.get(x)?.invite === true);
+    await a.send(x, '먼저', 'x1'); await b.send(y, '나중', 'y1');
+    assert.equal(await b.openDm(ME), y, '이미 들어간 방이 있으면 그 방');
+    await a.join(y); await b.join(x);
+    const both = (c: MatrixClient) => [x, y].every((id) => { const r = c.rooms.get(id); return r && !r.invite && r.msgs.length === 1 && Object.values(r.members).every((m) => m.membership === 'join'); });
+    await until(() => both(a) && both(b));
+    const ids = (c: MatrixClient, id: string) => twins(c.rooms, c.rooms.get(id)!, c.session.userId).map((r) => r.id);
+    assert.equal(ids(a, x).length, 2);
+    assert.deepEqual(ids(a, x), ids(b, y));
+    assert.equal(await a.openDm(YOU), await b.openDm(ME));
+  } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
+});
+
+test('톡: 초대받은 친구에게 말을 걸면 새 방 대신 그 초대를 수락한다', async () => {
+  const server = fakeMatrix(), base = await listen(server), all: MatrixClient[] = [];
+  const enter = async (u: string) => { const c = new MatrixClient(await MatrixClient.login(u, 'test', base), base); all.push(c); void c.start(); await until(() => c.ready); return c; };
+  try {
+    const a = await enter('minsu'), b = await enter('jiyu');
+    const id = await a.openDm(YOU);
+    await until(() => b.rooms.get(id)?.invite === true);
+    assert.equal(await b.openDm(ME), id);
+    await until(() => b.rooms.get(id)?.invite === false);
+    assert.equal(b.rooms.size, 1);
   } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
 });
 
