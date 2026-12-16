@@ -14,7 +14,7 @@ export interface LiveFeed {
   updatedAt: string;
   news: { title: string; url: string; source: string; at?: string | null }[];
   weather: { city: string; temp: number; sky: 'sun' | 'cloud' | 'rain' | 'snow'; text: string; pm10?: number | null; pm10Grade?: string | null } | null;
-  shows: { count: number; items: { title: string; place: string; url?: string | null }[] } | null;
+  shows: { count: number; items: { title: string; place: string; source?: string; url?: string | null }[] } | null;
 }
 
 let feed: Promise<LiveFeed | null> | null = null, at = 0;
@@ -31,6 +31,11 @@ mountTicker(liveBar, {
     const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
     const items: NewsItem[] = [...(notice.on ? notice.items : [])];
     for (const n of f?.news ?? []) items.push({ title: n.title, href: n.url, source: n.source, urgent: false, at: n.at ?? null });
+    if (f?.weather) {
+      const w = f.weather;
+      items.push({ title: `${w.city} 날씨 ${Math.round(w.temp)}° ${w.text}${w.pm10 != null ? ` · 미세먼지 ${w.pm10Grade ?? ''} ${w.pm10}㎍/㎥` : ''}`, source: '기상청·에어코리아', urgent: false });
+    }
+    for (const event of f?.shows?.items ?? []) items.push({ title: `${event.title}${event.place ? ` · ${event.place}` : ''}`, href: '#/events', source: event.source ?? '공연·행사', urgent: false });
     return { on: items.length > 0, speed: 'normal', items };
   },
 });

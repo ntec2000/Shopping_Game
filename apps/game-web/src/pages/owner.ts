@@ -4,6 +4,7 @@ import { fmtWon, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { POPUP_PRICE } from '../market/rules.ts';
+import { couponCodeFromQr } from '../market/coupon-qr.ts';
 
 const KEY = 'kkb-owner'; // 탭을 닫으면 지워지는 sessionStorage (공용 기기 대비)
 const getCode = () => { try { return sessionStorage.getItem(KEY) ?? ''; } catch { return ''; } };
@@ -41,7 +42,9 @@ function form(title: string, note: string, inputs: HTMLElement[], submit: string
 
 export function ownerPage(): Page {
   const el = h('div', {});
-  const pg: Page = { el, title: '사장님' };
+  let stopScanner: (() => void) | undefined;
+  let scannerGeneration = 0;
+  const pg: Page = { el, title: '사장님', dispose: () => { scannerGeneration++; stopScanner?.(); } };
   const login = () => {
     const code = field('매장 코드', { placeholder: '예: s21:ABCD2345EF', autocomplete: 'off', spellcheck: 'false' });
     const b = h('button', { type: 'button', class: 'btn btn--block btn--lg' }, '들어가기');
@@ -53,6 +56,8 @@ export function ownerPage(): Page {
           h('li', {}, '타임세일·후기 답글'))));
   };
   async function load() {
+    scannerGeneration++;
+    stopScanner?.();
     if (api.mode === 'mock') { set(el, h('p', { class: 'notice' }, '미리보기에서는 사장님 화면을 쓸 수 없어요. 서버에 올린 뒤 매장 코드로 들어와 주세요.')); login(); return; }
     if (!/^[\w-]{1,16}:[A-Z2-9]{10}$/.test(getCode())) { login(); return; }
     set(el, loading(4));
@@ -65,6 +70,38 @@ export function ownerPage(): Page {
     const mode = h('select', { class: 'inp', 'aria-label': '받는 방식' }, h('option', { value: 'FIRST_COME' }, '선착순'), h('option', { value: 'RAFFLE' }, '무료 응모 (관리자 추첨)'));
     const sale = [field('타임세일 이름', { maxlength: '40' }), field('정상가(원)', { type: 'number' }), field('할인가(원)', { type: 'number' }), field('시작', { type: 'datetime-local', value: nowLocal() }), field('끝 (6시간 안)', { type: 'datetime-local', value: nowLocal(2) })];
     const redeem = field('손님 쿠폰 코드 10자리', { maxlength: '12', autocomplete: 'off', value: new URLSearchParams(location.hash.split('?')[1] ?? '').get('redeem') ?? '' }); // 손님 QR을 카메라로 찍으면 채워짐
+    const scan = h('button', { type: 'button', class: 'btn btn--line btn--block' }, '카메라로 쿠폰 QR 읽기');
+    const video = h('video', { playsinline: '', muted: '', 'aria-label': '쿠폰 QR 카메라' }) as HTMLVideoElement;
+    video.hidden = true;
+    scan.addEventListener('click', async () => {
+      if (stopScanner) { stopScanner(); return; }
+      type Detector = { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> };
+      const Barcode = (window as unknown as { BarcodeDetector?: new (options: { formats: string[] }) => Detector }).BarcodeDetector;
+      if (!Barcode || !navigator.mediaDevices?.getUserMedia) { toast('이 브라우저에서는 카메라 스캔을 지원하지 않아요. 쿠폰 코드를 직접 입력해 주세요.', 'err'); return; }
+      scan.disabled = true;
+      const generation = scannerGeneration;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        if (generation !== scannerGeneration) { stream.getTracks().forEach((track) => track.stop()); return; }
+        let active = true;
+        video.srcObject = stream; video.hidden = false;
+        stopScanner = () => { active = false; stream.getTracks().forEach((track) => track.stop()); video.srcObject = null; video.hidden = true; scan.textContent = '카메라로 쿠폰 QR 읽기'; stopScanner = undefined; };
+        await video.play();
+        const detector = new Barcode({ formats: ['qr_code'] });
+        scan.textContent = '카메라 닫기'; scan.disabled = false;
+        const read = async () => {
+          if (!active) return;
+          try {
+            const codes = await detector.detect(video);
+            const code = codes.map((entry) => couponCodeFromQr(entry.rawValue, location.origin, location.pathname)).find(Boolean);
+            if (code) { redeem.value = code; stopScanner?.(); toast('쿠폰 코드를 읽었어요. 확인 후 사용 처리해 주세요.'); return; }
+          } catch { /* A frame may not be ready yet. */ }
+          if (active) window.setTimeout(() => void read(), 250);
+        };
+        void read();
+      } catch { stopScanner?.(); toast('카메라를 열 수 없어요. 권한을 확인하거나 코드를 직접 입력해 주세요.', 'err'); }
+      finally { scan.disabled = false; }
+    });
     const plan = [field('시작 월', { type: 'month' }), field('입금자 이름', { maxlength: '20' }), field('돌림판 경품 (예: 비빔밥 무료 시식권 10장, 1천원 할인권 30장)', { maxlength: '120' })];
     const v = (i: HTMLElement) => (i as HTMLInputElement).value;
     const n = (i: HTMLElement) => Number(v(i));
@@ -76,11 +113,11 @@ export function ownerPage(): Page {
       return h('li', {}, h('b', {}, r.name), ' ', r.keywords.join(' · '), r.body ? h('p', {}, r.body) : null, t, b);
     };
     const logout = h('button', { type: 'button', class: 'btn btn--ghost btn--sm' }, '나가기');
-    logout.addEventListener('click', () => { setCode(''); login(); });
+    logout.addEventListener('click', () => { scannerGeneration++; stopScanner?.(); setCode(''); login(); });
     set(el,
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, d.store.name), logout),
         h('p', { class: 'num' }, `광고 포인트 ${d.adBalance.toLocaleString('ko-KR')}P`), d.store.bizNo ? null : h('p', { class: 'notice' }, '사업자 정보가 없어요. 관리자에게 사업자등록번호를 알려 주세요 (손님에게 판매자 정보로 보여요).')),
-      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '쿠폰 사용 처리')), redeem,
+      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '쿠폰 사용 처리')), redeem, scan, video,
         (() => { const b = h('button', { type: 'button', class: 'btn btn--block' }, '사용 완료로 바꾸기'); b.addEventListener('click', () => void withBusy(b, async () => { try { const r = await call<{ title: string }>('POST', '/v1/owner/prizes/redeem', { code: v(redeem) }); done(`「${r.title}」 사용 완료`); } catch (e) { fail(e); } })); return b; })()),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '월정액 광고'), h('span', { class: 'pill' }, '월 50,000원')),
         h('ul', { class: 'own-list' }, h('li', {}, '앱 첫 화면·게임 화면 광고 (15분마다 바뀜)'), h('li', {}, '우리 매장 경품 돌림판 (시식권·상품교환권·할인권, 손님 무료 응모)'), h('li', {}, '손님 지갑 쿠폰 QR 사용 처리')),

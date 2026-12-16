@@ -174,7 +174,11 @@ const FOOT_LINKS: [string, [string, string][]][] = [
 export function companyFooter(): HTMLElement {
   const info = h('div', { class: 'xf__info' });
   const top = h('button', { class: 'xf__top', type: 'button', 'aria-label': '맨 위로' }, '↑');
-  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  top.addEventListener('click', () => {
+    const main = document.querySelector<HTMLElement>('.main');
+    if (main && main.scrollHeight > main.clientHeight) main.scrollTo({ top: 0, behavior: 'smooth' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   const el = h('footer', { class: 'xf', 'aria-label': '사이트 정보' },
     h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-wordmark.png', alt: '까까바', loading: 'lazy' }), h('p', {}, '동네 매장 할인을 게임처럼. 흥정하고, 즐기고, 아껴요.'), top),
     h('nav', { class: 'xf__cols', 'aria-label': '바로가기' }, ...FOOT_LINKS.map(([t, ls]) => h('div', {}, h('b', {}, t), ...ls.map(([href, name]) => h('a', { href }, name))))),

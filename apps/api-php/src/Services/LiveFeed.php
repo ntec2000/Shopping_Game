@@ -81,19 +81,19 @@ final class LiveFeed
         $a = $this->get('https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty',
             ['serviceKey'=>$key,'returnType'=>'json','stationName'=>'중구','dataTerm'=>'DAILY','ver'=>'1.3']);
         $pm = $a['response']['body']['items'][0]['pm10Value']??null;
-        if (!is_numeric($pm) || $pm<0) return null;
+        $pm = is_numeric($pm) && $pm >= 0 ? (int) $pm : null;
         [$sky,$text] = match ((int)$v['PTY']) {
             3,7=>['snow','눈'], 2,6=>['snow','비 또는 눈'], 0=>['cloud','강수 없음'], default=>['rain','비']
         };
-        return ['city'=>'서울','temp'=>(float)$v['T1H'],'sky'=>$sky,'text'=>$text,'pm10'=>(int)$pm,
-            'pm10Grade'=>$pm<=30?'좋음':($pm<=80?'보통':($pm<=150?'나쁨':'매우 나쁨'))];
+        return ['city'=>'서울','temp'=>(float)$v['T1H'],'sky'=>$sky,'text'=>$text,'pm10'=>$pm,
+            'pm10Grade'=>$pm === null ? null : ($pm<=30?'좋음':($pm<=80?'보통':($pm<=150?'나쁨':'매우 나쁨')))];
     }
 
     private function shows(): ?array
     {
         $day = new \DateTimeImmutable('monday this week',new \DateTimeZone('Asia/Seoul'));
-        $data = $this->events->feed(['kind'=>'show','from'=>$day->format('Y-m-d'),'to'=>$day->modify('+6 days')->format('Y-m-d')]);
+        $data = $this->events->feed(['from'=>$day->format('Y-m-d'),'to'=>$day->modify('+6 days')->format('Y-m-d')]);
         if (!$data['on'] || $data['sample']) return null;
-        return ['count'=>$data['total'],'items'=>array_map(fn($i)=>['title'=>$i['title'],'place'=>$i['place'],'url'=>'#/events'],array_slice($data['items'],0,4))];
+        return ['count'=>$data['total'],'items'=>array_map(fn($i)=>['title'=>$i['title'],'place'=>$i['place'],'source'=>$i['src'] === 'tour' ? '한국관광공사' : 'KOPIS','url'=>'#/events'],array_slice($data['items'],0,8))];
     }
 }
