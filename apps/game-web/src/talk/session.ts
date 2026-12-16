@@ -1,0 +1,111 @@
+import '../talk.css';
+import { h, set, toast, withBusy } from '../ui/dom.ts';
+import type { Page } from '../ui/shell.ts';
+import { loading } from '../pages/common.ts';
+import { MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
+
+// shortcut: 시험 단계라 탭을 닫으면 로그아웃되는 sessionStorage. 정식 로그인 연동(까까바 회원) 때 바꾼다.
+const KEY = 'kkb-talk';
+export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 항상 지금 값이 보인다
+const views = new Set<() => void>();
+export const paint = () => {
+  views.forEach((f) => f());
+  const n = client ? [...client.rooms.values()].reduce((s, r) => s + (r.invite ? 1 : r.unread), 0) : 0;
+  window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
+};
+
+function begin(s: Session) {
+  client = new MatrixClient(s);
+  client.onChange = paint;
+  client.onLogout = () => { end(); toast('로그인이 끝났어요. 다시 로그인해 주세요.', 'err'); };
+  client.onMessage = alertMsg;
+  void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
+  void client.start();
+}
+/** 보고 있지 않은 방의 새 글을 알린다. shortcut: 화면이 열려 있을 때만. 앱을 닫아도 오는 알림은 푸시 서버가 생기면 붙인다 */
+function alertMsg(room: Room, m: Msg) {
+  if (!client) return;
+  const me = client.session.userId, open = twins(client.rooms, room, me).some((r) => location.hash === roomHref(r.id));
+  if (open && !document.hidden) return;
+  const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
+  if (!document.hidden) { toast(`${title} · ${body}`); return; }
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body, tag: room.id, icon: './kkakkaba-symbol.svg' };
+  try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); location.hash = roomHref(room.id); n.close(); }; }
+  catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification(title, opts)); } // 안드로이드 크롬은 이 방법만 된다
+}
+export function end() { client?.stop(); client = null; faces.clear(); sessionStorage.removeItem(KEY); paint(); }
+export function restore() {
+  if (client) return;
+  try { const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Session | null; if (s?.token && s.userId) begin(s); } catch { sessionStorage.removeItem(KEY); }
+}
+
+export const message = (e: unknown) => !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
+  : e.code === 'M_FORBIDDEN' ? '할 수 없는 일이에요. 방에서 나왔거나 권한이 없을 수 있어요.'
+  : e.code === 'M_LIMIT_EXCEEDED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.'
+  : e.code === 'M_TOO_LARGE' ? '파일이 너무 커요.'
+  : e.status === 0 ? e.message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+function loginForm(): HTMLElement {
+  const id = h('input', { class: 'inp', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
+  const pw = h('input', { class: 'inp', name: 'password', type: 'password', autocomplete: 'current-password', required: true });
+  const btn = h('button', { class: 'btn btn--block', type: 'submit' }, '로그인');
+  const form = h('form', { class: 'sheet talk-login' },
+    h('div', { class: 'sheet__head' }, h('h2', {}, '까까바톡 로그인')),
+    h('p', { class: 'muted' }, '내부 시험용이에요. 받은 시험 계정으로 들어와 주세요.'),
+    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. HTTPS나 Tailscale 주소로 열어 주세요.', 'err'); return; }
+    void withBusy(btn, async () => {
+      try {
+        const s = await MatrixClient.login(id.value.trim(), pw.value);
+        sessionStorage.setItem(KEY, JSON.stringify(s));
+        begin(s); paint();
+      } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }
+      finally { pw.value = ''; }
+    });
+  });
+  return form;
+}
+
+/** 로그인 전·불러오는 중을 공통으로 처리하고, 새 소식이 오면 다시 그린다 */
+export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]): Page {
+  const el = h('div', { class: 'talk' });
+  const off = h('p', { class: 'talk-off', role: 'status' }, '연결이 끊겨 다시 연결하고 있어요');
+  let form: HTMLElement | null = null;
+  // 같은 요소면 다시 붙이지 않는다: 새 소식이 와도 입력 포커스와 스크롤이 그대로 남게
+  const show = (...next: HTMLElement[]) => { if (next.length !== el.children.length || next.some((n, i) => el.children[i] !== n)) el.replaceChildren(...next); };
+  const render = () => {
+    if (!client) { if (!form) set(el, form = loginForm()); return; } // 입력 중인 글자가 지워지지 않게 한 번만
+    form = null;
+    show(...(client.online ? [] : [off]), ...(client.ready ? draw(client) : [loading(3)]));
+  };
+  restore(); views.add(render); render();
+  return { el, title, dispose: () => { views.delete(render); } };
+}
+
+/** 받은 프로필 사진 (주소 → data URL). 로그아웃하면 비운다 */
+const faces = new Map<string, string | Promise<string>>();
+export function avatar(name: string, mxc?: string) {
+  const el = h('span', { class: 'talk-av', 'aria-hidden': 'true' }, [...name][0] ?? '?');
+  if (!mxc || !client) return el;
+  const put = (src: string) => el.replaceChildren(h('img', { src, alt: '' }));
+  let f = faces.get(mxc);
+  if (!f) { f = client.image(mxc).then(dataUrl); faces.set(mxc, f); f.then((v) => faces.set(mxc, v), () => {}); } // 실패한 사진은 다시 받지 않고 글자로 둔다
+  if (typeof f === 'string') put(f); else f.then(put, () => {});
+  return el;
+}
+export const time = (ts: number) => ts ? new Intl.DateTimeFormat('ko-KR', new Date(ts).toDateString() === new Date().toDateString() ? { hour: 'numeric', minute: '2-digit' } : { month: 'numeric', day: 'numeric' }).format(ts) : '';
+export const txnId = () => `kkb${Date.now()}.${Math.random().toString(36).slice(2)}`;
+/** CSP(img-src 'self' data:)에 맞춰 blob: 대신 data:로 */
+export const dataUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+export const roomHref = (id: string) => `#/talk/r/${encodeURIComponent(id)}`;
+/** data URL(줄인 JPEG) → 올릴 파일 */
+export const jpegBlob = (url: string) => new Blob([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (x) => x.charCodeAt(0))], { type: 'image/jpeg' });
+/** 누르면 잠깐 잠기고, 실패하면 이유를 알려 주는 버튼 */
+export function actBtn(label: string, cls: string, fn: () => Promise<unknown>) {
+  const b = h('button', { class: `btn ${cls}`, type: 'button' }, label);
+  b.addEventListener('click', () => void withBusy(b, async () => { try { await fn(); } catch (e) { toast(message(e), 'err'); } }));
+  return b;
+}

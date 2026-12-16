@@ -3,13 +3,13 @@
  * 주소는 항상 같은 출처의 /_matrix (개발 서버·프록시가 Synapse로 넘김) → CSP connect-src 'self' 그대로.
  * shortcut: 종단간 암호화 미지원. 암호화된 방에는 보내지 않는다. 실제 공개 전 matrix-js-sdk(암호화 포함)로 바꿀지 결정.
  */
-export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number } }
-export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number> }
+export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number }; replyTo?: string; deleted?: boolean }
+export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string }
 export interface Session { userId: string; token: string }
 export type Rooms = Map<string, Room>;
 
 interface Ev { type: string; event_id?: string; sender: string; state_key?: string; origin_server_ts?: number; redacts?: string; content: Record<string, unknown> }
-interface JoinedRoom { state?: { events?: Ev[] }; timeline?: { events?: Ev[]; limited?: boolean }; ephemeral?: { events?: { type: string; content: Record<string, { 'm.read'?: Record<string, { ts?: number }> }> }[] }; unread_notifications?: { notification_count?: number } }
+interface JoinedRoom { state?: { events?: Ev[] }; timeline?: { events?: Ev[]; limited?: boolean; prev_batch?: string }; ephemeral?: { events?: { type: string; content: Record<string, { 'm.read'?: Record<string, { ts?: number }> }> }[] }; unread_notifications?: { notification_count?: number } }
 export interface SyncRes { next_batch: string; rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, { invite_state?: { events?: Ev[] } }>; leave?: Record<string, unknown> } }
 
 export class MatrixError extends Error {
@@ -23,31 +23,37 @@ function applyEvent(room: Room, e: Ev) {
   const c = e.content ?? {};
   if (e.type === 'm.room.name') room.title = str(c.name);
   else if (e.type === 'm.room.encryption') room.encrypted = true;
-  else if (e.type === 'm.room.member' && e.state_key) room.members[e.state_key] = { name: str(c.displayname) || e.state_key.slice(1).split(':')[0]!, membership: str(c.membership) };
-  else if (e.type === 'm.room.redaction') { const m = room.msgs.find((x) => x.id === (e.redacts ?? c.redacts)); if (m) { m.body = '삭제된 메시지예요'; delete m.image; } }
+  else if (e.type === 'm.room.member' && e.state_key) room.members[e.state_key] = { name: str(c.displayname) || e.state_key.slice(1).split(':')[0]!, membership: str(c.membership), avatar: str(c.avatar_url) || undefined };
+  else if (e.type === 'm.room.redaction') { const m = room.msgs.find((x) => x.id === (e.redacts ?? c.redacts)); if (m) { m.body = GONE; m.deleted = true; delete m.image; delete m.file; delete m.replyTo; } }
   else if (e.type === 'm.room.encrypted') push(room, e, '암호화된 메시지예요 (아직 볼 수 없어요)');
   else if (e.type === 'm.room.message') {
-    const rel = c['m.relates_to'] as { rel_type?: string; event_id?: string } | undefined;
+    const rel = c['m.relates_to'] as { rel_type?: string; event_id?: string; 'm.in_reply_to'?: { event_id?: unknown } } | undefined;
+    const replyTo = str(rel?.['m.in_reply_to']?.event_id) || undefined;
     if (rel?.rel_type === 'm.replace') { // 고친 메시지: 쓴 사람이 같을 때만 원래 글을 바꾼다
       const m = room.msgs.find((x) => x.id === rel.event_id && x.sender === e.sender);
       if (m) m.body = str((c['m.new_content'] as { body?: unknown } | undefined)?.body) || m.body;
       return;
     }
-    if (!str(c.msgtype)) { push(room, e, '삭제된 메시지예요'); return; }
+    if (!str(c.msgtype)) { push(room, e, GONE, { deleted: true }); return; }
     if (c.msgtype === 'm.image' && MXC.test(str(c.url))) {
       const i = (c.info ?? {}) as { w?: unknown; h?: unknown }, n = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.round(v) : undefined);
-      push(room, e, '사진', { mxc: str(c.url), w: n(i.w), h: n(i.h) }); return;
+      push(room, e, '사진', { image: { mxc: str(c.url), w: n(i.w), h: n(i.h) }, replyTo }); return;
     }
-    push(room, e, /^m\.(text|notice|emote)$/.test(str(c.msgtype)) ? str(c.body) : `[파일 보기는 준비 중] ${str(c.body)}`);
+    if (MXC.test(str(c.url))) { // 파일·영상·음성은 모두 내려받기로 보여 준다
+      const size = (c.info as { size?: unknown } | undefined)?.size;
+      push(room, e, str(c.filename) || str(c.body) || '파일', { file: { mxc: str(c.url), size: typeof size === 'number' ? size : 0 }, replyTo }); return;
+    }
+    push(room, e, replyTo ? str(c.body).replace(/^(> .*\n)+\n/, '') : str(c.body), { replyTo }); // 다른 앱이 답장 앞에 붙이는 인용 글은 뺀다
   }
 }
-function push(room: Room, e: Ev, body: string, image?: Msg['image']) {
+function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
   if (!e.event_id || room.msgs.some((m) => m.id === e.event_id)) return;
   const ts = e.origin_server_ts ?? 0;
-  room.msgs.push({ id: e.event_id, sender: e.sender, body, ts, image });
+  room.msgs.push({ id: e.event_id, sender: e.sender, body, ts, ...more });
   sawUntil(room, e.sender, ts); // 글을 쓴 사람은 그 앞까지 읽은 것으로 본다
 }
 
+const GONE = '삭제된 메시지예요';
 const sawUntil = (room: Room, user: string, ts: number) => { room.reads[user] = Math.max(room.reads[user] ?? 0, ts); };
 const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
 
@@ -55,13 +61,13 @@ const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
 export function applySync(rooms: Rooms, res: SyncRes) {
   const get = (id: string, invite: boolean) => {
     let r = rooms.get(id);
-    if (!r || r.invite !== invite) { r = { id, title: '', members: {}, msgs: [], encrypted: false, invite, unread: 0, reads: {} }; rooms.set(id, r); }
+    if (!r || r.invite !== invite) { r = { id, title: '', members: {}, msgs: [], encrypted: false, invite, unread: 0, reads: {}, prev: '' }; rooms.set(id, r); }
     return r;
   };
   for (const id of Object.keys(res.rooms?.leave ?? {})) rooms.delete(id);
   for (const [id, j] of Object.entries(res.rooms?.join ?? {})) {
     const r = get(id, false);
-    if (j.timeline?.limited) r.msgs = []; // 중간이 빠졌으므로 이어 붙이지 않는다
+    if (j.timeline?.limited) { r.msgs = []; r.prev = j.timeline.prev_batch ?? ''; } // 중간이 빠졌으므로 이어 붙이지 않고, 앞부분은 '이전 대화'로 받는다
     for (const e of [...(j.state?.events ?? []), ...(j.timeline?.events ?? [])]) applyEvent(r, e);
     for (const e of j.ephemeral?.events ?? []) if (e.type === 'm.receipt') for (const x of Object.values(e.content)) for (const [user, v] of Object.entries(x['m.read'] ?? {})) sawUntil(r, user, v.ts ?? 0);
     r.unread = j.unread_notifications?.notification_count ?? r.unread;
@@ -98,11 +104,16 @@ export function safeTransport(protocol: string, host: string): boolean {
   return Boolean(m && +m[1]! >= 64 && +m[1]! <= 127);
 }
 
+export const MAX_FILE = 20_000_000;
+
 export class MatrixClient {
   rooms: Rooms = new Map();
   ready = false;
   online = true;
   onChange: () => void = () => {};
+  /** 접속한 뒤 다른 사람이 보낸 새 글 (알림용) */
+  onMessage: (room: Room, msg: Msg) => void = () => {};
+  me: { name: string; avatar?: string };
   onLogout: () => void = () => {};
   readonly session: Session;
   private base: string;
@@ -110,7 +121,7 @@ export class MatrixClient {
   private readSent = new Map<string, string>();
   private stopper = new AbortController();
 
-  constructor(session: Session, base = '') { this.session = session; this.base = base; }
+  constructor(session: Session, base = '') { this.session = session; this.base = base; this.me = { name: session.userId.slice(1).split(':')[0]! }; }
 
   static async login(user: string, password: string, base = ''): Promise<Session> {
     const r = await request<{ user_id: string; access_token: string }>(base, 'POST', '/login', undefined, {
@@ -127,11 +138,16 @@ export class MatrixClient {
     while (!signal.aborted) {
       try {
         const res = await this.call<SyncRes>('GET', `/sync?filter=${filter}&timeout=${this.since ? 25_000 : 0}${this.since ? `&since=${encodeURIComponent(this.since)}` : ''}`, undefined, signal);
+        const known = new Set([...this.rooms.values()].filter((r) => !r.invite).map((r) => r.id)); // 방금 들어온 방의 지난 글은 알리지 않는다
         applySync(this.rooms, res);
         // 새 소식이 없으면 다시 그리지 않는다: 누르려던 버튼·포커스가 바뀌지 않게
         const changed = !this.ready || !this.online || Object.values(res.rooms ?? {}).some((x) => Object.keys(x ?? {}).length > 0);
         this.since = res.next_batch; this.ready = true; this.online = true;
         if (changed) this.onChange();
+        for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
+          const room = this.rooms.get(id)!, m = e.type === 'm.room.message' && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
+          if (m && !m.deleted) this.onMessage(room, m);
+        }
       } catch (e) {
         if (signal.aborted) return;
         if (e instanceof MatrixError && e.status === 401) { this.stop(); this.onLogout(); return; }
@@ -143,10 +159,33 @@ export class MatrixClient {
   stop() { this.stopper.abort(); }
 
   /** txn이 같으면 서버가 한 번만 저장한다 (다시 보내기 안전) */
-  async send(roomId: string, body: string, txn: string) {
-    if (this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에는 아직 보낼 수 없어요.');
-    await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/m.room.message/${encodeURIComponent(txn)}`, { msgtype: 'm.text', body });
+  send(roomId: string, body: string, txn: string, replyTo?: string) {
+    return this.post(roomId, { msgtype: 'm.text', body, ...(replyTo ? { 'm.relates_to': { 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
   }
+  private async post(roomId: string, content: Record<string, unknown>, txn: string) {
+    if (this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에는 아직 보낼 수 없어요.');
+    await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/m.room.message/${encodeURIComponent(txn)}`, content);
+  }
+  /** 내 글을 모두에게서 지운다. shortcut: 올린 사진·파일 원본은 서버에 남는다, 공개 전 Synapse 보관 기간(media_retention)을 정한다 */
+  remove(roomId: string, eventId: string, txn: string) { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/redact/${encodeURIComponent(eventId)}/${encodeURIComponent(txn)}`, {}); }
+  /** 앞의 대화 50개를 더 받는다 */
+  async older(room: Room) {
+    const from = room.prev; if (!from) return;
+    const res = await this.call<{ chunk: Ev[]; end?: string }>('GET', `/rooms/${encodeURIComponent(room.id)}/messages?dir=b&limit=50&from=${encodeURIComponent(from)}`);
+    if (room.prev !== from) return; // 기다리는 사이 방을 새로 받았으면 버린다
+    const past: Room = { ...room, msgs: [] }; // 옛 이름·입장 기록이 지금 상태를 덮지 않게 글만 반영한다
+    for (const e of [...res.chunk].reverse()) if (/^m\.room\.(message|encrypted|redaction)$/.test(e.type)) applyEvent(past, e);
+    room.msgs = [...past.msgs.filter((m) => !room.msgs.some((x) => x.id === m.id)), ...room.msgs];
+    room.prev = res.end ?? '';
+    this.onChange();
+  }
+  async loadMe() {
+    const p = await this.call<{ displayname?: string; avatar_url?: string }>('GET', `/profile/${encodeURIComponent(this.session.userId)}`);
+    this.me = { name: p.displayname || this.me.name, avatar: p.avatar_url || undefined }; this.onChange();
+  }
+  async setName(displayname: string) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); }
+  async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); }
+  invite(roomId: string, user: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/invite`, { user_id: user }); }
   read(room: Room) {
     const last = room.msgs.at(-1);
     if (!last || last.sender === this.session.userId || this.readSent.get(room.id) === last.id) return Promise.resolve();
@@ -167,18 +206,29 @@ export class MatrixClient {
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', name, invite })).room_id;
   }
   /** JPEG 사진을 올리고 방에 보낸다 */
-  async sendImage(roomId: string, jpeg: Uint8Array<ArrayBuffer>, w: number, h: number, txn: string) {
-    if (this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에는 아직 보낼 수 없어요.');
-    const up = await fetch(`${this.base}/_matrix/media/v3/upload?filename=photo.jpg`, { method: 'POST', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(60_000) });
-    const { content_uri: url } = (await readJson(up)) as { content_uri: string };
-    await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/m.room.message/${encodeURIComponent(txn)}`, { msgtype: 'm.image', body: '사진.jpg', url, info: { mimetype: 'image/jpeg', size: jpeg.length, w, h } });
+  async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {
+    await this.post(roomId, { msgtype: 'm.image', body: '사진.jpg', url: await this.upload(jpeg, 'photo.jpg'), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
   }
-  /** 로그인한 사람만 받을 수 있는 사진. 화면에 그려도 안전한 형식만 돌려준다 */
+  async sendFile(roomId: string, file: File, txn: string) {
+    const mimetype = file.type || 'application/octet-stream';
+    await this.post(roomId, { msgtype: 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
+  }
+  private async upload(data: Blob, name: string): Promise<string> {
+    const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });
+    return (await readJson(res) as { content_uri: string }).content_uri;
+  }
+  /** 화면에 그려도 안전한 형식의 사진만 돌려준다 */
   async image(mxc: string): Promise<Blob> {
+    const b = await this.media(mxc);
+    if (!/^image\/(jpeg|png|webp|gif)\b/.test(b.type)) throw new MatrixError(0, 'BAD_MEDIA', '볼 수 없는 사진이에요.');
+    return b;
+  }
+  /** 로그인한 사람만 받을 수 있는 사진·파일 */
+  async media(mxc: string): Promise<Blob> {
     const m = MXC.exec(mxc); if (!m) throw new MatrixError(0, 'BAD_MEDIA', '사진 주소가 잘못됐어요.');
-    const res = await fetch(`${this.base}/_matrix/client/v1/media/download/${encodeURIComponent(m[1]!)}/${m[2]}`, { headers: { Authorization: `Bearer ${this.session.token}` }, signal: AbortSignal.timeout(30_000) });
+    const res = await fetch(`${this.base}/_matrix/client/v1/media/download/${encodeURIComponent(m[1]!)}/${m[2]}`, { headers: { Authorization: `Bearer ${this.session.token}` }, signal: AbortSignal.timeout(120_000) });
     if (!res.ok) await readJson(res);
-    if (!/^image\/(jpeg|png|webp|gif)\b/.test(res.headers.get('content-type') ?? '') || Number(res.headers.get('content-length') ?? 0) > 15_000_000) throw new MatrixError(0, 'BAD_MEDIA', '볼 수 없는 사진이에요.');
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일이 너무 커요.');
     return res.blob();
   }
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }

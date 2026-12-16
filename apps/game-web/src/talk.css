@@ -41,3 +41,24 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-img img { width: auto; height: auto; max-width: 100%; max-height: 280px; min-height: 48px; }
 .talk-full { display: block; max-width: 100%; max-height: 75dvh; margin: 0 auto; }
 .talk-ask { margin: 0; padding: 20px; }
+.talk-av img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.talk-face { display: grid; justify-items: center; }
+.talk-face .talk-av { width: 88px; height: 88px; border-radius: 32px; font-size: 2rem; }
+.talk-ask { display: grid; gap: 10px; text-align: left; }
+.talk-ask h2, .talk-ask p { margin: 0; }
+.talk-people { max-height: 40dvh; overflow-y: auto; }
+.talk-mine { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+.talk-mine .btn { min-width: 0; min-height: 44px; }
+.talk-find { width: 100%; margin: 0 0 4px; }
+.talk-log .talk-day { align-self: center; max-width: 100%; color: var(--ink-3); font-size: .8125rem; }
+.talk-log .talk-day:not(:first-child) { padding: 8px 0; }
+.talk-quote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; padding-left: 8px; border-left: 3px solid var(--line); color: var(--ink-3); font-size: .875rem; }
+.talk-log p.is-gone { color: var(--ink-3); background: transparent; border-color: var(--line); }
+.talk-dots { min-width: 32px; min-height: 28px; margin: -6px 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-weight: 800; cursor: pointer; }
+.talk-file { display: grid; gap: 2px; max-width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.talk-log .talk-file b { color: var(--ink); font-size: 1rem; overflow-wrap: anywhere; }
+.talk-file small { color: var(--ink-3); }
+.talk-reply { flex: none; display: flex; align-items: center; gap: 8px; padding-left: 12px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: .875rem; }
+.talk-reply[hidden], .tab__n[hidden] { display: none; }
+.talk-reply span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab__n { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 20px; padding: 1px 5px; border-radius: 10px; background: var(--lime); color: var(--on-lime); font-size: .75rem; font-style: normal; font-weight: 800; text-align: center; }

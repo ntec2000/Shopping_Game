@@ -79,12 +79,12 @@ test('톡: 단체방 읽음 수·사진·나가기', async () => {
     assert.equal(roomTitle(b.rooms.get(id)!, YOU), '우리 동네');
     assert.notEqual(await a.openDm(YOU), id, '이름 있는 단체방은 1:1 대화로 쓰지 않는다');
     await b.join(id);
-    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 1, 2, 3]);
+    const jpeg = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 1, 2, 3])], { type: 'image/jpeg' });
     await a.sendImage(id, jpeg, 40, 30, 'p1');
     await until(() => b.rooms.get(id)?.msgs.length === 1 && a.rooms.get(id)?.msgs.length === 1);
     const got = b.rooms.get(id)!.msgs[0]!;
     assert.deepEqual([got.body, got.image?.w, got.image?.h], ['사진', 40, 30]);
-    assert.deepEqual(new Uint8Array(await (await b.image(got.image!.mxc)).arrayBuffer()), jpeg);
+    assert.deepEqual(await (await b.image(got.image!.mxc)).arrayBuffer(), await jpeg.arrayBuffer());
     await assert.rejects(b.image('https://evil.test/x'));
 
     const count = () => unreadBy(a.rooms.get(id)!, a.rooms.get(id)!.msgs[0]!);
@@ -95,6 +95,47 @@ test('톡: 단체방 읽음 수·사진·나가기', async () => {
 
     await b.leave(id);
     await until(() => !b.rooms.has(id) && a.rooms.get(id)?.members[YOU]?.membership === 'leave');
+  } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
+});
+
+test('톡: 답장·삭제·파일·프로필·알림·이전 대화', async () => {
+  const server = fakeMatrix(), base = await listen(server), all: MatrixClient[] = [];
+  const enter = async (u: string) => { const c = new MatrixClient(await MatrixClient.login(u, 'test', base), base); all.push(c); void c.start(); await until(() => c.ready); return c; };
+  try {
+    const a = await enter('minsu'), b = await enter('jiyu');
+    const id = await a.openDm(YOU), heard: string[] = []; b.onMessage = (_, m) => heard.push(m.body);
+    await until(() => b.rooms.get(id)?.invite === true);
+    await a.send(id, '들어오기 전', 'm0');
+    await b.join(id); await until(() => b.rooms.get(id)?.msgs.length === 1);
+    assert.deepEqual(heard, [], '들어오기 전 글은 알리지 않는다');
+
+    const A = () => a.rooms.get(id)!, B = () => b.rooms.get(id)!;
+    await b.send(id, '답장이에요', 'r1', B().msgs[0]!.id);
+    await until(() => A().msgs.length === 2);
+    assert.equal(A().msgs[1]!.replyTo, A().msgs[0]!.id);
+
+    await a.sendFile(id, new File(['메모'], '메모.txt', { type: 'text/plain' }), 'f1');
+    await until(() => B().msgs.length === 3);
+    const f = B().msgs[2]!; assert.equal(f.body, '메모.txt'); assert.equal(f.file!.size, 6);
+    assert.equal(await (await b.media(f.file!.mxc)).text(), '메모');
+    await assert.rejects(b.image(f.file!.mxc), '글 파일은 사진으로 그리지 않는다');
+    assert.deepEqual(heard, ['메모.txt'], '남이 보낸 새 글만 알린다');
+
+    await assert.rejects(b.remove(id, f.id, 'd0'), '남의 글은 지울 수 없다');
+    await a.remove(id, f.id, 'd1');
+    await until(() => B().msgs[2]!.deleted === true);
+    assert.equal(B().msgs[2]!.file, undefined);
+
+    await a.setName('민수'); await a.setAvatar(new Blob(['x'], { type: 'image/jpeg' }));
+    await until(() => B().members[ME]?.name === '민수' && !!B().members[ME]?.avatar);
+    assert.equal(a.me.name, '민수');
+
+    for (let i = 0; i < 60; i++) await a.send(id, `글 ${i}`, `n${i}`);
+    const again = await enter('jiyu'), R = () => again.rooms.get(id)!;
+    assert.equal(R().msgs.length, 50); assert.ok(R().prev);
+    await again.older(R());
+    assert.deepEqual([R().msgs[0]!.body, R().msgs[2]!.deleted, R().msgs.at(-1)!.body, R().msgs.length, R().prev], ['들어오기 전', true, '글 59', 63, '']);
+    assert.equal(R().members[ME]!.name, '민수', '옛 기록이 지금 이름을 덮지 않는다');
   } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
 });
 
@@ -130,6 +171,6 @@ test('톡: 아이디 모양·방 이름·비밀번호를 보내도 되는 연결
   assert.equal(fullId(' Jiyu ', ME), YOU);
   assert.equal(fullId('@jiyu:other.kr', ME), '@jiyu:other.kr');
   for (const bad of ['', '지유', 'a b', '@x']) assert.equal(fullId(bad, ME), null);
-  assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
+  assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, prev: '', members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
   for (const [p, host, ok] of [['https:', 'a.kr', true], ['http:', 'localhost', true], ['http:', '100.66.1.2', true], ['http:', 'pc.tail1.ts.net', true], ['http:', '100.128.0.1', false], ['http:', '192.168.0.5', false], ['http:', 'kkakkabatalk.com', false]] as const) assert.equal(safeTransport(p, host), ok, host);
 });

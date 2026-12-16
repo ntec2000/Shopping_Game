@@ -56,7 +56,7 @@ function resolve(hash: string): [string, Page] {
   if (ez) return [route!, lazy('1분 게임', () => import('./pages/quiz.ts').then((x) => x.quizPage(ez[1] as EasyKind)))];
   if (TALK) { // 까까바톡: 켠 빌드에서만 열린다
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
-    if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
+    if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
     if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
   }
@@ -117,4 +117,5 @@ window.addEventListener('hashchange', navigate);
 void loadFeatures().finally(navigate);
 startLiveReminders();
 startStoreAds();
+if (TALK && sessionStorage.getItem('kkb-talk')) void import('./talk/session.ts').then((x) => x.restore()).catch(() => {}); // 쇼핑·게임 중에도 새 메시지를 알린다
 startPwa();

@@ -12,6 +12,7 @@ export function fakeMatrix(): Server {
   let n = 0;
   const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
   const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
+  const profiles = new Map<string, Record<string, string>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
     const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: Date.now(), content };
     rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
@@ -26,7 +27,8 @@ export function fakeMatrix(): Server {
       const seen = receipts.filter((x) => x.room === id && x.n > since), mineSeen = receipts.filter((x) => x.room === id && x.user === user).at(-1);
       const seenAt = evs.find((e) => e.event_id === mineSeen?.event)?.n ?? 0;
       if (!m || (!fresh.length && !(m === 'join' && seen.length))) continue;
-      if (m === 'join') join[id] = { timeline: { events: fresh }, ephemeral: { events: seen.map((x) => ({ type: 'm.receipt', content: { [x.event]: { 'm.read': { [x.user]: { ts: x.ts } } } } })) },
+      const cut = fresh.slice(-50), old = fresh.slice(0, -50);
+      if (m === 'join') join[id] = { state: { events: old.filter((e) => e.state_key !== undefined) }, timeline: { events: cut, limited: old.length > 0, prev_batch: String(cut[0]?.n ?? n) }, ephemeral: { events: seen.map((x) => ({ type: 'm.receipt', content: { [x.event]: { 'm.read': { [x.user]: { ts: x.ts } } } } })) },
         unread_notifications: { notification_count: evs.filter((e) => e.type === 'm.room.message' && e.sender !== user && e.n > seenAt).length } };
       else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => e.state_key !== undefined) } };
       else leave[id] = {};
@@ -46,7 +48,7 @@ export function fakeMatrix(): Server {
     }
     const who = /^Bearer t-(minsu|jiyu)$/.exec(req.headers.authorization ?? '')?.[1];
     if (!who) return reply(401, { errcode: 'M_UNKNOWN_TOKEN', error: 'Unknown token' });
-    const user = `@${who}:${NAME}`, member = (state: string, target = user) => ({ membership: state, displayname: target.slice(1).split(':')[0] });
+    const user = `@${who}:${NAME}`, member = (state: string, target = user) => ({ membership: state, ...profile(target) });
     if (upload) { const id = `m${++n}`; media.set(id, { type: req.headers['content-type'] ?? '', data: bin }); return reply(200, { content_uri: `mxc://${NAME}/${id}` }); }
     const dl = /^\/_matrix\/client\/v1\/media\/download\/[^/]+\/(\w+)$/.exec(url.pathname);
     if (dl) { const m = media.get(dl[1]!); if (!m) return reply(404, { errcode: 'M_NOT_FOUND' }); res.writeHead(200, { 'Content-Type': m.type, 'Content-Length': m.data.length }); return res.end(m.data); }
@@ -54,6 +56,13 @@ export function fakeMatrix(): Server {
       const since = Number(url.searchParams.get('since') ?? 0);
       if (since >= n && url.searchParams.get('since')) await new Promise<void>((r) => { waiting.add(r); setTimeout(r, Math.min(2000, Number(url.searchParams.get('timeout')))).unref(); });
       return reply(200, sync(user, since));
+    }
+    if (p[0] === 'profile') {
+      if (req.method === 'PUT') {
+        profiles.set(user, { ...profiles.get(user), ...body });
+        for (const id of rooms.keys()) if (last(id, user)?.content.membership === 'join') add(id, user, 'm.room.member', member('join'), user);
+      }
+      return reply(200, profile(p[1]!));
     }
     if (p[0] === 'createRoom') {
       const id = `!r${++n}:${NAME}`; rooms.set(id, []);
@@ -66,6 +75,17 @@ export function fakeMatrix(): Server {
     if (p[0] === 'logout') return reply(200, {});
     if (!rooms.has(room)) return reply(404, { errcode: 'M_NOT_FOUND', error: 'No room' });
     if (p[0] === 'join') { add(room, user, 'm.room.member', member('join'), user); return reply(200, { room_id: room }); }
+    if (p[2] === 'invite') { add(room, user, 'm.room.member', member('invite', body.user_id), body.user_id); return reply(200, {}); }
+    if (p[2] === 'messages') {
+      const before = rooms.get(room)!.filter((e) => e.n < Number(url.searchParams.get('from'))), chunk = before.slice(-Number(url.searchParams.get('limit'))).reverse();
+      return reply(200, { chunk, ...(before.length > chunk.length ? { end: String(chunk.at(-1)!.n) } : {}) });
+    }
+    if (p[2] === 'redact') {
+      const e = rooms.get(room)!.find((x) => x.event_id === p[3]);
+      if (e?.sender !== user) return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not yours' });
+      e.content = {}; const id = add(room, user, 'm.room.redaction', { redacts: p[3] });
+      return reply(200, { event_id: id });
+    }
     if (p[2] === 'leave') { add(room, user, 'm.room.member', member('leave'), user); return reply(200, {}); }
     if (p[2] === 'receipt') { receipts.push({ n: ++n, room, user, event: p[4]!, ts: Date.now() }); waiting.forEach((f) => f()); waiting.clear(); return reply(200, {}); }
     if (p[2] === 'send') {
