@@ -5,6 +5,7 @@ import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { openOnPhone } from '../ui/qr.ts';
+import { TALK } from '../talk/flag.ts';
 
 /** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
 const CAT: Record<string, string> = {
@@ -20,6 +21,8 @@ export function mePage(): Page {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
       el.replaceChildren(nickCard(), levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
+          TALK ? h('a', { class: 'me__link', href: '#/live' }, h('b', {}, '실시간 경매'), h('small', {}, '15분마다 열려요')) : null, // 통합판 아래 메뉴에서 빠진 두 화면
+          TALK ? h('a', { class: 'me__link', href: '#/videos' }, h('b', {}, '영상'), h('small', {}, '보고 포인트 받기')) : null,
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
           h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '1,000P → 1,000원')),
           h('a', { class: 'me__link', href: '#/prize?tab=wallet' }, h('b', {}, '내 지갑'), h('small', {}, '경품 쿠폰 QR')),

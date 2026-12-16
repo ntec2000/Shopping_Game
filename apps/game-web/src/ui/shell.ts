@@ -5,7 +5,8 @@ import { liveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
-import { icBack, icGame, icGavel, icHome, icMute, icPlay, icSound, icUser } from './icons.ts';
+import { icBack, icChat, icFriends, icGame, icGavel, icHome, icList, icMute, icPlay, icSound, icStore, icUser } from './icons.ts';
+import { TALK } from '../talk/flag.ts';
 import { adSlot } from './ads.ts';
 import { featureOn, hideOff, showAdminLink } from './features.ts';
 
@@ -28,7 +29,13 @@ export async function refreshPoints(points?: number) {
   requestAnimationFrame(step);
 }
 
-const TABS: [string, string, () => SVGElement, RegExp][] = [
+const TABS: [string, string, () => SVGElement, RegExp][] = TALK ? [ // 까까바톡 통합판: 친구·채팅·쇼핑·게임·더보기
+  ['#/friends', '친구', icFriends, /^#\/friends\b/],
+  ['#/talk', '채팅', icChat, /^#\/talk\b/],
+  ['#/', '쇼핑', icStore, /^#\/(stores?\b|live\b|bid\b|game\b|haggle\b|nearby\b|favorites\b|$)/],
+  ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|fortune|roulette|trivia|jackpot|lotto|arcade|farm|raffle)\b/],
+  ['#/me', '더보기', icList, /^#\/(me|history|exchange|videos|events|wallet|inbox|perks|ranking|invite|stamps|badges)\b/],
+] : [
   ['#/', '홈', icHome, /^#\/$/],
   ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
   ['#/live', '경매', icGavel, /^#\/(live|bid|game|haggle)\b/],
@@ -78,7 +85,8 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const main = h('main', { class: 'main', id: 'main' }, promoBar, liveBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const talk = /^#\/(talk|friends)\b/.test(route); // 친구·채팅 화면에는 광고·홍보 줄을 넣지 않는다
+  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, route === '#/' ? adSlot('top') : null, page.el, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: 'app' }, skip, top, main, tabs));
   watchFeatures(root);

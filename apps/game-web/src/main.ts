@@ -12,6 +12,7 @@ import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
 import { h } from './ui/dom.ts';
 import { startPwa } from './ui/pwa.ts';
+import { TALK } from './talk/flag.ts';
 
 /**
  * 화면 나눠 불러오기: 홈·영상(전체 화면)만 첫 파일에 넣고, 나머지 화면은 들어갈 때 불러온다.
@@ -53,6 +54,12 @@ function resolve(hash: string): [string, Page] {
   if (am) return [route!, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadePlayPage(am[1]!)))];
   const ez = /^#\/easy\/(hilo|cheapest|whichstore|budget|flash)$/.exec(route!);
   if (ez) return [route!, lazy('1분 게임', () => import('./pages/quiz.ts').then((x) => x.quizPage(ez[1] as EasyKind)))];
+  if (TALK) { // 까까바톡: 켠 빌드에서만 열린다
+    const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
+    if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
+    if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
+    if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
+  }
   switch (route) {
     case '#/play': return [route, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.loungePage()))];
     case '#/stores': return [route, lazy('매장', () => import('./pages/play.ts').then((x) => x.storesPage()))];

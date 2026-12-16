@@ -1,0 +1,73 @@
+/**
+ * 테스트·화면 미리보기용 모의 Matrix 서버 (메모리에만 저장). 실제 Synapse 검증을 대신하지 않는다.
+ * 미리보기: node test/fake-matrix.ts 18009  → 계정 minsu / jiyu, 비밀번호 test
+ */
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+type Ev = { n: number; type: string; event_id: string; sender: string; state_key?: string; origin_server_ts: number; content: Record<string, unknown> };
+const NAME = 'kkakkabatalk.test';
+
+export function fakeMatrix(): Server {
+  let n = 0;
+  const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
+  const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
+    const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: Date.now(), content };
+    rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
+    return e.event_id;
+  };
+  const last = (room: string, user: string) => rooms.get(room)!.filter((e) => e.type === 'm.room.member' && e.state_key === user).at(-1);
+  const sync = (user: string, since: number) => {
+    const join: Record<string, unknown> = {}, invite: Record<string, unknown> = {}, leave: Record<string, unknown> = {};
+    for (const [id, evs] of rooms) {
+      const mine = last(id, user), m = mine?.content.membership;
+      const fresh = evs.filter((e) => e.n > (m === 'join' && mine!.n > since ? 0 : since)); // 막 들어온 방은 처음부터
+      if (!m || !fresh.length) continue;
+      if (m === 'join') join[id] = { timeline: { events: fresh }, unread_notifications: { notification_count: 0 } };
+      else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => e.state_key !== undefined) } };
+      else leave[id] = {};
+    }
+    return { next_batch: String(n), rooms: { join, invite, leave } };
+  };
+
+  return createServer(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c;
+    const body = raw ? JSON.parse(raw) : {}, url = new URL(req.url!, 'http://x');
+    const p = url.pathname.replace('/_matrix/client/v3/', '').split('/').map(decodeURIComponent);
+    const reply = (code: number, data: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+    if (p[0] === 'login') {
+      const u = body.identifier?.user;
+      return ['minsu', 'jiyu'].includes(u) && body.password === 'test' ? reply(200, { user_id: `@${u}:${NAME}`, access_token: `t-${u}` }) : reply(403, { errcode: 'M_FORBIDDEN', error: 'Invalid' });
+    }
+    const who = /^Bearer t-(minsu|jiyu)$/.exec(req.headers.authorization ?? '')?.[1];
+    if (!who) return reply(401, { errcode: 'M_UNKNOWN_TOKEN', error: 'Unknown token' });
+    const user = `@${who}:${NAME}`, member = (state: string, target = user) => ({ membership: state, displayname: target.slice(1).split(':')[0] });
+    if (p[0] === 'sync') {
+      const since = Number(url.searchParams.get('since') ?? 0);
+      if (since >= n && url.searchParams.get('since')) await new Promise<void>((r) => { waiting.add(r); setTimeout(r, Math.min(2000, Number(url.searchParams.get('timeout')))).unref(); });
+      return reply(200, sync(user, since));
+    }
+    if (p[0] === 'createRoom') {
+      const id = `!r${++n}:${NAME}`; rooms.set(id, []);
+      add(id, user, 'm.room.member', member('join'), user);
+      for (const i of body.invite ?? []) add(id, user, 'm.room.member', member('invite', i), i);
+      return reply(200, { room_id: id });
+    }
+    const room = p[1] ?? '';
+    if (p[0] === 'logout') return reply(200, {});
+    if (!rooms.has(room)) return reply(404, { errcode: 'M_NOT_FOUND', error: 'No room' });
+    if (p[0] === 'join') { add(room, user, 'm.room.member', member('join'), user); return reply(200, { room_id: room }); }
+    if (p[2] === 'leave') { add(room, user, 'm.room.member', member('leave'), user); return reply(200, {}); }
+    if (p[2] === 'receipt') return reply(200, {});
+    if (p[2] === 'send') {
+      if (last(room, user)?.content.membership !== 'join') return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not in room' });
+      const key = `${who}/${p[4]}`;
+      if (!txns.has(key)) txns.set(key, add(room, user, p[3]!, body));
+      return reply(200, { event_id: txns.get(key) });
+    }
+    return reply(404, { errcode: 'M_UNRECOGNIZED', error: 'Unrecognized' });
+  });
+}
+export const listen = (s: Server, port = 0) => new Promise<string>((r) => s.listen(port, '127.0.0.1', () => r(`http://127.0.0.1:${(s.address() as AddressInfo).port}`)));
+
+if (process.argv[1]?.endsWith('fake-matrix.ts')) console.log('모의 Matrix 서버', await listen(fakeMatrix(), Number(process.argv[2] ?? 18009)));

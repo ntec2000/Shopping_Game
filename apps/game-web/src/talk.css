@@ -1,0 +1,31 @@
+/* 까까바톡: 친구·채팅 목록·대화방 */
+.talk-list { list-style: none; margin: 0; }
+ul.talk-list:not(.sheet) { padding: 0; }
+.talk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 8px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; }
+.talk-row > .btn { flex: none; min-width: 0; min-height: 44px; padding: 0 14px; }
+.talk-row__t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.talk-row__t b, .talk-row__t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-row__t small, .talk-row__m { color: var(--ink-3); font-size: .875rem; }
+.talk-row__m { display: grid; justify-items: end; gap: 4px; }
+.talk-row__m i { min-width: 22px; padding: 2px 6px; border-radius: 11px; background: var(--lime); color: var(--on-lime); font-style: normal; font-weight: 800; text-align: center; }
+.talk-av { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 18px; background: var(--lime-wash); color: var(--lime-ink); font-weight: 800; font-size: 1.125rem; }
+.talk-add { display: flex; gap: 8px; align-items: center; padding-bottom: 12px; }
+.talk-add .inp { flex: 1; min-width: 0; }
+.talk-add .btn, .talk-send .btn { flex: none; }
+.talk-login { padding-bottom: 20px; }
+.talk-login .btn { margin-top: 12px; }
+.talk-off { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: .9375rem; text-align: center; }
+.talk-room { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; background: var(--bg); }
+.talk-room > header { flex: none; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
+.talk-room > header a { color: var(--ink); }
+.talk-room h1 { margin: 0; font-size: 1.125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-room .talk { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
+.talk-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 8px 0; display: flex; flex-direction: column; gap: 10px; }
+.talk-log li { max-width: 80%; align-self: flex-start; display: grid; gap: 3px; }
+.talk-log li:first-child { margin-top: auto; }
+.talk-log b, .talk-log time { color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
+.talk-log p { margin: 0; padding: 10px 14px; border-radius: 4px 18px 18px; background: var(--surface); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-log .is-me { align-self: flex-end; justify-items: end; }
+.talk-log .is-me p { border-radius: 18px 4px 18px 18px; background: var(--lime); color: var(--on-lime); border-color: transparent; }
+.talk-send { flex: none; display: flex; gap: 8px; align-items: flex-end; padding: 8px 0 max(10px, env(safe-area-inset-bottom)); }
+.talk-send .inp { flex: 1; min-width: 0; margin: 0; resize: none; field-sizing: content; max-height: 140px; }

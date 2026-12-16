@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applySync, fullId, MatrixClient, MatrixError, roomTitle, safeTransport, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
+import { fakeMatrix, listen } from './fake-matrix.ts';
+
+const ME = '@minsu:kkakkabatalk.test', YOU = '@jiyu:kkakkabatalk.test';
+const until = async (ok: () => boolean) => { for (let i = 0; i < 200; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 20)); } assert.fail('시간 안에 도착하지 않음'); };
+const text = (id: string, sender: string, body: string, more = {}) => ({ type: 'm.room.message', event_id: id, sender, content: { msgtype: 'm.text', body, ...more } });
+const joined = (events: unknown[], limited = false) => ({ next_batch: 's', rooms: { join: { '!a:x': { timeline: { events, limited } } } } }) as SyncRes;
+
+test('톡: 두 사람이 초대·수락·송수신하고, 다시 접속해도 대화가 남는다', async () => {
+  const server = fakeMatrix(), base = await listen(server), all: MatrixClient[] = [];
+  const enter = async (u: string) => { const c = new MatrixClient(await MatrixClient.login(u, 'test', base), base); all.push(c); void c.start(); await until(() => c.ready); return c; };
+  try {
+    await assert.rejects(MatrixClient.login('minsu', 'wrong', base), (e: unknown) => e instanceof MatrixError && e.code === 'M_FORBIDDEN');
+    const a = await enter('minsu'), b = await enter('jiyu');
+    const id = await a.openDm(YOU);
+    await until(() => b.rooms.get(id)?.invite === true);
+    await b.join(id);
+    await until(() => b.rooms.get(id)?.invite === false && a.rooms.get(id)?.members[YOU]?.membership === 'join');
+    let painted = 0; a.onChange = () => { painted++; }; await new Promise((r) => setTimeout(r, 2300));
+    assert.equal(painted, 0, '새 소식이 없으면 다시 그리지 않는다');
+    assert.equal(await a.openDm(YOU), id, '같은 사람과는 방을 또 만들지 않는다');
+
+    await a.send(id, '안녕 👋', 'x1'); await a.send(id, '안녕 👋', 'x1'); // 같은 번호로 다시 보내기
+    await until(() => b.rooms.get(id)!.msgs.length === 1);
+    await b.send(id, '반가워', 'y1');
+    await until(() => a.rooms.get(id)!.msgs.length === 2);
+    assert.deepEqual(a.rooms.get(id)!.msgs.map((m) => m.body), ['안녕 👋', '반가워']);
+
+    b.stop();
+    await a.send(id, '자리 비운 사이', 'x2');
+    const again = await enter('jiyu');
+    assert.deepEqual(again.rooms.get(id)!.msgs.map((m) => m.body), ['안녕 👋', '반가워', '자리 비운 사이']);
+  } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
+});
+
+test('톡: 토큰이 거절되면 멈추고 로그아웃을 알린다', async () => {
+  const server = fakeMatrix(), base = await listen(server);
+  try {
+    const c = new MatrixClient({ userId: ME, token: 'old' }, base); let out = 0; c.onLogout = () => { out++; };
+    await c.start(); assert.equal(out, 1);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('톡: 고친 글·지운 글·중복·빠진 구간·나간 방', () => {
+  const rooms: Rooms = new Map();
+  applySync(rooms, joined([text('$1', YOU, '원래'), text('$1', YOU, '원래'), text('$2', YOU, '지울 글')]));
+  const r = rooms.get('!a:x')!;
+  assert.equal(r.msgs.length, 2);
+  const edit = (who: string, body: string) => text('$9', who, `* ${body}`, { 'm.new_content': { body }, 'm.relates_to': { rel_type: 'm.replace', event_id: '$1' } });
+  applySync(rooms, joined([edit(ME, '남이 고침'), edit(YOU, '고친 글'), { type: 'm.room.redaction', event_id: '$3', sender: YOU, content: { redacts: '$2' } }]));
+  assert.deepEqual(r.msgs.map((m) => m.body), ['고친 글', '삭제된 메시지예요']);
+  applySync(rooms, joined([text('$5', YOU, '새 글')], true));
+  assert.deepEqual(r.msgs.map((m) => m.id), ['$5']);
+  applySync(rooms, { next_batch: 's', rooms: { leave: { '!a:x': {} } } });
+  assert.equal(rooms.size, 0);
+});
+
+test('톡: 암호화된 방에는 평문을 보내지 않는다', async () => {
+  const c = new MatrixClient({ userId: ME, token: 't' }, 'http://127.0.0.1:1');
+  applySync(c.rooms, joined([{ type: 'm.room.encryption', event_id: '$1', sender: YOU, state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } }]));
+  await assert.rejects(c.send('!a:x', '비밀', 'x'), (e: unknown) => e instanceof MatrixError && e.code === 'ENCRYPTED');
+});
+
+test('톡: 아이디 모양·방 이름·비밀번호를 보내도 되는 연결', () => {
+  assert.equal(fullId(' Jiyu ', ME), YOU);
+  assert.equal(fullId('@jiyu:other.kr', ME), '@jiyu:other.kr');
+  for (const bad of ['', '지유', 'a b', '@x']) assert.equal(fullId(bad, ME), null);
+  assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
+  for (const [p, host, ok] of [['https:', 'a.kr', true], ['http:', 'localhost', true], ['http:', '100.66.1.2', true], ['http:', 'pc.tail1.ts.net', true], ['http:', '100.128.0.1', false], ['http:', '192.168.0.5', false], ['http:', 'kkakkabatalk.com', false]] as const) assert.equal(safeTransport(p, host), ok, host);
+});

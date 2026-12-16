@@ -1,7 +1,11 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
+// 까까바톡 시험: MATRIX_TARGET(예: http://서버:18008)이 있으면 회원용 API만 넘긴다. 관리자 API(/_synapse)는 넘기지 않는다.
+const proxy = process.env.MATRIX_TARGET ? { '/_matrix/client': { target: process.env.MATRIX_TARGET } } : undefined;
+
 export default defineConfig({
+  server: { proxy }, preview: { proxy },
   base: './', // WebView에서 상대 경로로 열 수 있게
   build: {
     target: 'es2022', sourcemap: false,
