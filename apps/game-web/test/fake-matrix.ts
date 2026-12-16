@@ -11,6 +11,7 @@ const NAME = 'kkakkabatalk.test';
 export function fakeMatrix(): Server {
   let n = 0;
   const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
+  const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
     const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: Date.now(), content };
     rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
@@ -22,8 +23,11 @@ export function fakeMatrix(): Server {
     for (const [id, evs] of rooms) {
       const mine = last(id, user), m = mine?.content.membership;
       const fresh = evs.filter((e) => e.n > (m === 'join' && mine!.n > since ? 0 : since)); // 막 들어온 방은 처음부터
-      if (!m || !fresh.length) continue;
-      if (m === 'join') join[id] = { timeline: { events: fresh }, unread_notifications: { notification_count: 0 } };
+      const seen = receipts.filter((x) => x.room === id && x.n > since), mineSeen = receipts.filter((x) => x.room === id && x.user === user).at(-1);
+      const seenAt = evs.find((e) => e.event_id === mineSeen?.event)?.n ?? 0;
+      if (!m || (!fresh.length && !(m === 'join' && seen.length))) continue;
+      if (m === 'join') join[id] = { timeline: { events: fresh }, ephemeral: { events: seen.map((x) => ({ type: 'm.receipt', content: { [x.event]: { 'm.read': { [x.user]: { ts: x.ts } } } } })) },
+        unread_notifications: { notification_count: evs.filter((e) => e.type === 'm.room.message' && e.sender !== user && e.n > seenAt).length } };
       else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => e.state_key !== undefined) } };
       else leave[id] = {};
     }
@@ -31,8 +35,9 @@ export function fakeMatrix(): Server {
   };
 
   return createServer(async (req, res) => {
-    let raw = ''; for await (const c of req) raw += c;
-    const body = raw ? JSON.parse(raw) : {}, url = new URL(req.url!, 'http://x');
+    const parts: Buffer[] = []; for await (const c of req) parts.push(c as Buffer);
+    const bin = Buffer.concat(parts), raw = bin.toString(), upload = req.url!.startsWith('/_matrix/media/v3/upload');
+    const body = raw && !upload ? JSON.parse(raw) : {}, url = new URL(req.url!, 'http://x');
     const p = url.pathname.replace('/_matrix/client/v3/', '').split('/').map(decodeURIComponent);
     const reply = (code: number, data: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
     if (p[0] === 'login') {
@@ -42,6 +47,9 @@ export function fakeMatrix(): Server {
     const who = /^Bearer t-(minsu|jiyu)$/.exec(req.headers.authorization ?? '')?.[1];
     if (!who) return reply(401, { errcode: 'M_UNKNOWN_TOKEN', error: 'Unknown token' });
     const user = `@${who}:${NAME}`, member = (state: string, target = user) => ({ membership: state, displayname: target.slice(1).split(':')[0] });
+    if (upload) { const id = `m${++n}`; media.set(id, { type: req.headers['content-type'] ?? '', data: bin }); return reply(200, { content_uri: `mxc://${NAME}/${id}` }); }
+    const dl = /^\/_matrix\/client\/v1\/media\/download\/[^/]+\/(\w+)$/.exec(url.pathname);
+    if (dl) { const m = media.get(dl[1]!); if (!m) return reply(404, { errcode: 'M_NOT_FOUND' }); res.writeHead(200, { 'Content-Type': m.type, 'Content-Length': m.data.length }); return res.end(m.data); }
     if (p[0] === 'sync') {
       const since = Number(url.searchParams.get('since') ?? 0);
       if (since >= n && url.searchParams.get('since')) await new Promise<void>((r) => { waiting.add(r); setTimeout(r, Math.min(2000, Number(url.searchParams.get('timeout')))).unref(); });
@@ -50,6 +58,7 @@ export function fakeMatrix(): Server {
     if (p[0] === 'createRoom') {
       const id = `!r${++n}:${NAME}`; rooms.set(id, []);
       add(id, user, 'm.room.member', member('join'), user);
+      if (body.name) add(id, user, 'm.room.name', { name: body.name }, '');
       for (const i of body.invite ?? []) add(id, user, 'm.room.member', member('invite', i), i);
       return reply(200, { room_id: id });
     }
@@ -58,7 +67,7 @@ export function fakeMatrix(): Server {
     if (!rooms.has(room)) return reply(404, { errcode: 'M_NOT_FOUND', error: 'No room' });
     if (p[0] === 'join') { add(room, user, 'm.room.member', member('join'), user); return reply(200, { room_id: room }); }
     if (p[2] === 'leave') { add(room, user, 'm.room.member', member('leave'), user); return reply(200, {}); }
-    if (p[2] === 'receipt') return reply(200, {});
+    if (p[2] === 'receipt') { receipts.push({ n: ++n, room, user, event: p[4]!, ts: Date.now() }); waiting.forEach((f) => f()); waiting.clear(); return reply(200, {}); }
     if (p[2] === 'send') {
       if (last(room, user)?.content.membership !== 'join') return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not in room' });
       const key = `${who}/${p[4]}`;
