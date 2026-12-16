@@ -25,7 +25,7 @@
 | 로고 원래 색으로 보이게 | Claude | PR #10 | 리뷰 대기 |
 | 전국 공연·행사 정보 (공공데이터 캐시) | Claude | PR #6 | 미배포 |
 | 행운 번호 뽑기 (재미용) | Claude | PR #3 | 미배포 |
-| 까까바톡 통합 화면 (친구·채팅 탭, `VITE_TALK=1`일 때만) | Claude | `claude/kkakkabatalk-integration` | 내부 테스트 중 |
+| 까까바톡 통합 화면 (친구·채팅 탭, `VITE_TALK=1`일 때만) | Codex (Claude에서 넘김) | `claude/kkakkabatalk-integration` | 내부 테스트 중, [인수인계](docs/HANDOFF-codex.md) |
 | 채팅 계정으로 쇼핑 로그인 `POST /v1/auth/matrix` | Codex | | 요청 |
 | (새 서버 작업은 여기에 추가) | Codex | | |
 
