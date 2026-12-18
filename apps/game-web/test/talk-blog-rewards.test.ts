@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { TEvent } from '../src/talk/kit/event.ts';
+import * as B from '../src/talk/app/blog.ts';
+import * as R from '../src/talk/app/rewards2.ts';
+
+const T0 = Date.UTC(2026, 11, 18, 3);
+const mxc = 'mxc://kkakkaba.com/p1';
+const ev = (p: Partial<TEvent> & { sender: string }, ts = T0): TEvent => ({ event_id: p.event_id ?? `$${Math.random()}`, type: 'm.room.message', origin_server_ts: ts, content: {}, ...p });
+
+test('카페: 자동 등업·글 종류·익명·예약·회원 전용', () => {
+  assert.equal(B.levelOf({ days: 0, read: 0, posts: 0, likes: 0, sanctioned: false }).name, '새내기');
+  assert.equal(B.levelOf({ days: 20, read: 200, posts: 12, likes: 15, sanctioned: false }).name, '정회원');
+  assert.equal(B.levelOf({ days: 99, read: 999, posts: 99, likes: 99, sanctioned: true }).lv, 1, '제재 받으면 1등급까지');
+  const rule = B.boardRule(['free', 'review', 'notice']);
+  assert.throws(() => B.article(rule, { kind: 'free', title: '안녕', body: '첫 글' }, 0, 0), '새내기는 글 못 씀');
+  assert.throws(() => B.article(rule, { kind: 'notice', title: '공지', body: '내용' }, 3, 0));
+  assert.throws(() => B.article(rule, { kind: 'review', title: '후기', body: '맛있어요' }, 1, 0), '후기는 사진 필요');
+  assert.throws(() => B.article(rule, { kind: 'free', title: '홍보', body: 'https://spam.example' }, 0, 0));
+  const a = B.article(rule, { kind: 'free', title: '질문', body: '연락 010-1234-5678', anonymous: true, membersOnly: true, publishAt: T0 + 3600_000 }, 1, 0, T0);
+  assert.ok(!a.body.includes('1234-5678'));
+  const e = ev({ sender: '@w', content: a });
+  assert.equal(B.shownAuthor(e, new Map([['@w', '민수']])), '익명');
+  assert.equal(B.isVisible(e, '@x', 0, true, T0), false, '예약 전 안 보임');
+  assert.equal(B.isVisible(e, '@x', 0, false, T0 + 2 * 3600_000), false, '회원 전용');
+  assert.equal(B.isVisible(e, '@x', 0, true, T0 + 2 * 3600_000), true);
+  assert.equal(B.canRepost(e), false, '익명·회원 전용 글은 퍼 오기 X');
+  const rv = B.article(rule, { kind: 'review', title: '라면집', body: '좋아요', photos: [mxc], review: { storeId: 's1', rating: 5 }, anonymous: true }, 1, 0, T0);
+  assert.equal(rv[B.ARTICLE].anonymous, false, '후기는 익명 불가');
+  assert.throws(() => B.reviewLink('s9', undefined, ['s1'], []));
+  assert.equal(B.storeReviews([ev({ sender: '@w', content: rv })], 's1').avg, 5);
+});
+
+test('블로그: 읽는 시간·형광펜·박수 50번·퍼 오기 사슬·태그·링크 공개·보드·강의', () => {
+  assert.equal(B.readingMinutes('가'.repeat(1500)), 3);
+  assert.throws(() => B.highlight('$p', 'abc', 2, 1));
+  assert.deepEqual(B.topHighlight([{ start: 0, end: 3, quote: 'abc' }, { start: 0, end: 3, quote: 'abc' }, { start: 5, end: 7, quote: 'x' }]), { quote: 'abc', count: 2 });
+  const c1 = B.clapContent('$p', 45, 10);
+  assert.equal((c1[B.CLAP] as { n: number }).n, 5);
+  assert.throws(() => B.clapContent('$p', 50, 1));
+  const cl = B.claps([ev({ sender: '@a', content: { [B.CLAP]: { post: '$p', n: 40 } } }), ev({ sender: '@a', content: { [B.CLAP]: { post: '$p', n: 40 } } }), ev({ sender: '@b', content: { [B.CLAP]: { post: '$p', n: 3 } } })], '$p');
+  assert.deepEqual([cl.total, cl.people, cl.mine('@a')], [53, 2, 50]);
+  const orig = ev({ sender: '@a', event_id: '$o', content: { body: 'x' } });
+  const re1 = ev({ sender: '@b', event_id: '$r1', content: { [B.ARTICLE]: { repost: { roomId: '!a', eventId: '$o' } } } });
+  const re2 = ev({ sender: '@c', content: { [B.ARTICLE]: { repost: { roomId: '!b', eventId: '$r1' } } } });
+  const map = new Map([['$o', orig], ['$r1', re1]]);
+  assert.equal(B.repostChain(re2, (_r, id) => map.get(id)).length, 2);
+  assert.equal(B.repostChain(re1, () => undefined)[0]!.gone, true);
+  assert.deepEqual(B.followTag(['라면'], '#라면'), []);
+  assert.equal(B.publicLink(B.newPublicId(), false), null);
+  assert.match(B.publicLink('a'.repeat(22), true)!, /^https:\/\/kkakkaba\.com\/talk\/p\//);
+  let pb: B.PinBoard = { name: '맛집', pins: [], editors: [], secret: false };
+  assert.throws(() => B.pinTo(pb, '@x', '@o', mxc));
+  pb = B.inviteEditors(pb, ['@x'], '@o', '@o');
+  assert.equal(B.pinTo(pb, '@x', '@o', mxc).pins.length, 1);
+  assert.deepEqual(B.courseProgress({ id: 'c', title: '라면 강의', lessons: ['$1', '$2'] }, ['$1']), { done: 1, total: 2, pct: 50, next: '$2' });
+  assert.throws(() => B.digestMail('블로그', '글', 'https://evil.example/x', 'https://kkakkaba.com/u'));
+});
+
+test('포인트: 함께 모으기·오늘의 목표·걸음·게임 레벨·특권·AI 미션 검사', () => {
+  const g = R.teamGoal(['@a', '@b', '@b'], 'games', 1);
+  assert.equal(g.members.length, 2); assert.equal(g.target, 30, '너무 낮은 목표는 올림');
+  assert.equal(R.teamProgress(g, [{ user: '@a', value: 20 }, { user: '@b', value: 15 }, { user: '@x', value: 99 }]).done, true);
+  const t = R.todayTasks(T0);
+  assert.equal(new Set(t).size, 4); assert.deepEqual(R.todayTasks(T0 + 3600_000), t);
+  assert.equal(R.dailyGoal(t, t).bonus, R.DAILY_BONUS);
+  assert.deepEqual(R.stepPoints([{ at: T0, steps: 9_999 }, { at: T0, steps: 200 }], T0), { steps: 450, points: 0 }, '1분 250걸음 넘으면 버림');
+  assert.equal(R.stepPoints(Array.from({ length: 60 }, () => ({ at: T0, steps: 250 })), T0).points, 100, '하루 100P까지');
+  assert.throws(() => R.stepDuel({ user: '@a', steps: 1 }, { user: '@b', steps: 2 }, 8, T0, T0));
+  assert.equal(R.gameLevel(0).lv, 1); assert.equal(R.gameLevel(99_999).mult, 1.48);
+  assert.equal(R.boosted(100, 1.48, 49_990), 10, '하루 50,000P 상한');
+  assert.equal(R.perksFor(25_000).grade, '꽃봉오리');
+  assert.equal(R.canEnterEarly(25_000, T0, T0 - 9 * 60_000), true);
+  assert.equal(R.canEnterEarly(0, T0, T0 - 60_000), false);
+  assert.equal(R.birthdayPerk(25_000, { m: 12, d: 18 }, T0)?.points, 500);
+  assert.equal(R.birthdayPerk(25_000, { m: 12, d: 18 }, T0, 2026), null, '한 해 한 번');
+  const ok = R.acceptMissions([{ type: 'game', goal: 3, reward: 99999, text: '게임 3판 https://x.y' }, { type: 'cash', goal: 1 }, { type: 'steps', goal: 999_999 }]);
+  assert.deepEqual(ok, [{ type: 'game', goal: 3, reward: 50, text: '게임 3판' }], 'AI가 정한 보상은 무시');
+  assert.equal(R.fallbackMissions({ games7d: 0, quizzes7d: 0, storeVisits30d: 0, favCategories: [], steps7d: 0, grade: '새싹' }).length, 3);
+  assert.throws(() => R.clipOffer(Array.from({ length: 20 }, (_, k) => ({ offerId: `o${k}`, at: T0 })), 'new', T0));
+});
