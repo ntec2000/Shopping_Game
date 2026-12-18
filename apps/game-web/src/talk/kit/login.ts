@@ -180,9 +180,9 @@ export function cleanNick(raw: string): string {
 /** 전체 별명: PUT /_matrix/client/v3/profile/{userId}/displayname */
 export const displayNameBody = (raw: string) => ({ displayname: cleanNick(raw) });
 /** 방별 별명(오픈채팅): 내 m.room.member 상태를 그대로 두고 displayname만 바꾼다. 같은 방에서 겹치면 안 됨 */
-export function roomNickContent(myMember: Record<string, unknown>, raw: string, others: readonly string[]) {
+export function roomNickContent<T extends Record<string, unknown>>(myMember: T, raw: string, others: readonly string[]): T & { membership: 'join'; displayname: string } {
   const nick = cleanNick(raw);
   const key = (s: string) => s.normalize('NFKC').replace(/\s/g, '').toLowerCase();
   if (others.some((o) => key(o) === key(nick))) throw kitError('nickTaken', '이 방에서 이미 쓰는 별명이에요');
-  return { ...myMember, membership: 'join', displayname: nick };
+  return { ...myMember, membership: 'join' as const, displayname: nick };
 }
