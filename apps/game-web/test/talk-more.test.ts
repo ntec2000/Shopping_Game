@@ -16,7 +16,7 @@ test('친구: 즐겨찾기 먼저·가나다순·숨김/차단 제외·검색, Q
   const l = friendList(d, names, ['@kim:talk.x']);
   assert.deepEqual(l.map((r) => r.name), ['박영희', '가나 이모']);
   assert.deepEqual(friendList(d, names, [], '철 수').map((r) => r.id), ['@kim:talk.x']);
-  assert.throws(() => addFriend(d, 'kim'));
+  assert.throws(() => addFriend(d, 'kim', 5));
   assert.deepEqual(block(undefined, '@x:t', true), { ignored_users: { '@x:t': {} } });
   assert.equal(readFriendQr(friendQr('@kim:talk.x')), '@kim:talk.x');
   assert.equal(readFriendQr('https://evil.example/talk/add#%40kim%3Atalk.x'), null);
