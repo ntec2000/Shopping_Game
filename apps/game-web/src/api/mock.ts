@@ -291,6 +291,17 @@ export class MockApi implements Api {
     return { now: new Date(now).toISOString(), current: this.liveView(cur), next: this.liveView(cur + periodMs),
       policy: { joinPoints: L.joinPoints, winPoints: L.winPoints, preMin: L.preMin, periodMin: L.periodMin } };
   }
+  async liveResults() {
+    await delay();
+    const now = this.now(), cur = Math.floor(now / periodMs) * periodMs, rounds = [];
+    for (let i = 0; i <= 86_400_000 / periodMs; i++) {
+      const r = this.liveView(cur - i * periodMs);
+      if (!r.winner || r.status !== 'ended') continue;
+      rounds.push({ id: r.id, startsAt: r.startsAt, item: { id: r.item.id, name: r.item.name, category: r.item.category, emoji: r.item.emoji, img: r.item.img },
+        startPrice: r.startPrice, winPrice: r.winner.price, winner: r.winner.kind });
+    }
+    return { now: new Date(now).toISOString(), rounds };
+  }
   private liveCheck(id: string) {
     const start = liveStart(id), now = this.now();
     if (start === null || start > now + periodMs || start < now - 86_400_000) fail(404, 'NOT_FOUND', '없는 경매 회차예요');

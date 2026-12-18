@@ -270,6 +270,7 @@ final class App
             ['POST', "#^/v1/quiz/bank/$id/answer$#", fn ($u, $k, $a) => $this->quizBank->answer($u, $a, $body())],
             ['POST', "#^/v1/quiz/bank/$id/report$#", fn ($u, $k, $a) => $this->quizBank->report($u, $a, $body())],
             ['GET', '#^/v1/live$#', fn ($u) => $this->live->overview($u)],
+            ['GET', '#^/v1/live/results$#', fn ($u) => $this->live->results($u)],
             ['POST', '#^/v1/live/(\d{12})/register$#', fn ($u, $k, $a) => $this->live->register($u, $a)],
             ['POST', '#^/v1/live/(\d{12})/buy$#', fn ($u, $k, $a) => $this->live->buy($u, $a)],
             ['GET', '#^/v1/auctions$#', fn () => $this->game->auctions()],

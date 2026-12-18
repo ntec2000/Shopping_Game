@@ -162,6 +162,40 @@ final class Live
         return array_map(fn ($e) => ['at' => Db::iso($e[0]), 'kind' => $e[1], 'text' => $e[2]], array_slice($ev, 0, 8));
     }
 
+    /**
+     * 지난 경매 결과 (최근 24시간, 끝난 회차만, 새것이 위). 회차 값은 번호로 정해지므로 낙찰 기록 표만 한 번 읽는다.
+     * @return array{now:string, rounds:list<array<string,mixed>>}
+     */
+    public function results(?string $userId): array
+    {
+        $now = $this->clock();
+        $per = $this->periodMs();
+        $tick = $this->c('tickSec') * 1000;
+        $dur = $this->c('durationSec') * 1000;
+        $cur = intdiv($now, $per) * $per;
+        $n = intdiv(86_400_000, $per);
+        $rows = [];
+        foreach ($this->db->all('SELECT id, winner_kind, winner_user_id, win_price FROM kg_live_rounds WHERE starts_at >= ? AND winner_kind IS NOT NULL',
+            [Db::msToDt($cur - $n * $per)]) as $r) $rows[$r['id']] = $r;
+        $out = [];
+        for ($i = 0; $i <= $n; $i++) {
+            $start = $cur - $i * $per;
+            $id = self::idOf($start);
+            $p = $this->plan($id);
+            $row = $rows[$id] ?? null;
+            if ($row) {
+                $mine = $userId !== null && $row['winner_user_id'] === $userId;
+                $w = ['kind' => $row['winner_kind'] === 'AI' ? 'AI' : ($mine ? 'ME' : 'USER'), 'price' => (int) $row['win_price']];
+            } elseif ($now >= $start + $p['aiStep'] * $tick || $now >= $start + $dur) {
+                $w = ['kind' => 'AI', 'price' => self::price($p, $p['aiStep'])];
+            } else continue; // 아직 진행 중
+            $out[] = ['id' => $id, 'startsAt' => Db::iso($start),
+                'item' => array_intersect_key($p['item'], array_flip(['id', 'name', 'category', 'emoji', 'img'])),
+                'startPrice' => $p['start'], 'winPrice' => $w['price'], 'winner' => $w['kind']];
+        }
+        return ['now' => Db::iso($now), 'rounds' => $out];
+    }
+
     public function overview(?string $userId): array
     {
         $now = $this->clock();

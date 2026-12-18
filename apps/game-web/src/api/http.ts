@@ -100,6 +100,7 @@ export class HttpApi implements Api {
   badges = () => this.call<{ stats: BadgeStats }>('GET', '/v1/badges');
   triviaReport = (runId: string, n: number, reason: TriviaReportReason) => this.call<{ ok: true; duplicate: boolean }>('POST', `/v1/quiz/bank/${encodeURIComponent(runId)}/report`, { n, reason });
   triviaAnswer = (runId: string, n: number, choice: number) => this.call<TriviaAnswer>('POST', `/v1/quiz/bank/${encodeURIComponent(runId)}/answer`, { n, choice });
+  liveResults = () => this.call<import('../auction/results.ts').LiveOutcomes>('GET', '/v1/live/results');
   liveRegister = (id: string) => this.call<LiveResult>('POST', `/v1/live/${encodeURIComponent(id)}/register`);
   liveBuy = (id: string) => this.call<LiveResult>('POST', `/v1/live/${encodeURIComponent(id)}/buy`);
 

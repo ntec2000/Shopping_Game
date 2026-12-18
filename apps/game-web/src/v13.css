@@ -460,3 +460,10 @@ body { background: var(--bg); color: var(--ink); }
 .mybox__stats b { font-size: 1.125rem; }
 .mybox__log li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .9375rem; }
 .mybox__note { font-size: .8125rem; margin-top: 8px; }
+.results .sheet { margin-bottom: 12px; }
+.results__best { margin: 4px 0 0; }
+.results__track { display: block; height: 6px; border-radius: 999px; background: var(--bg-2, #f3f3f5); margin-top: 6px; overflow: hidden; }
+.results__bar { display: block; height: 100%; border-radius: inherit; background: #7950EA; }
+.mybox__tag.is-ai { background: #ece7fd; color: #4b2fb0; }
+.results__log li span:nth-child(2) { min-width: 0; }
+.results__log li { align-items: center; } .results__log .mybox__tag { align-self: center; }

@@ -208,6 +208,8 @@ export interface Api {
   triviaAnswer(runId: string, n: number, choice: number): Promise<TriviaAnswer>;
   badges(): Promise<{ stats: BadgeStats }>;
   triviaReport(runId: string, n: number, reason: TriviaReportReason): Promise<{ ok: true; duplicate: boolean }>;
+  /** 지난 24시간 가격 내림 경매 결과 (새것이 위) */
+  liveResults(): Promise<import('../auction/results.ts').LiveOutcomes>;
   liveRegister(roundId: string): Promise<LiveResult>;
   liveBuy(roundId: string): Promise<LiveResult>;
 
