@@ -5,7 +5,8 @@ import { pointChart } from '../ui/pointchart.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 
-type Mode = 'earned' | 'balance';
+type Mode = 'earned' | 'spent' | 'balance';
+const MODE_LABEL: Record<Mode, string> = { earned: '모은 포인트', spent: '쓴 포인트', balance: '보유 포인트' };
 const RANGES = [7, 30, 90] as const;
 const dot = (d: string) => `${d.slice(0, 4)}.${d.slice(5, 7)}.${d.slice(8, 10)}.`;
 
@@ -26,10 +27,10 @@ export function pointsPage(): Page {
   function render() {
     if (!data) return;
     const s = data;
-    const series = s.days.map((d) => ({ date: d.date, value: mode === 'earned' ? d.earned : d.balance }));
+    const series = s.days.map((d) => ({ date: d.date, value: d[mode] }));
     const modeBar = h('div', { class: 'seg', role: 'tablist', 'aria-label': '그래프 종류' },
-      ...(['earned', 'balance'] as Mode[]).map((m) => h('button', { type: 'button', class: 'seg__b', role: 'tab', 'aria-selected': String(m === mode), onclick: () => { mode = m; render(); } },
-        m === 'earned' ? '날짜별 모은 포인트' : '보유 포인트')));
+      ...(['earned', 'spent', 'balance'] as Mode[]).map((m) => h('button', { type: 'button', class: 'seg__b', role: 'tab', 'aria-selected': String(m === mode), onclick: () => { mode = m; render(); } },
+        MODE_LABEL[m])));
     const table = h('table', { class: 'sr-only' }, h('caption', {}, '날짜별 포인트'),
       h('tr', {}, h('th', {}, '날짜'), h('th', {}, '모음'), h('th', {}, '사용'), h('th', {}, '보유')),
       ...s.days.map((d) => h('tr', {}, h('td', {}, dot(d.date)), h('td', {}, fmtPoint(d.earned)), h('td', {}, fmtPoint(d.spent)), h('td', {}, fmtPoint(d.balance)))));
@@ -38,7 +39,7 @@ export function pointsPage(): Page {
         h('div', { class: 'sheet__head' }, h('h2', { id: 'pt-h' }, '포인트 현황'), h('a', { class: 'link', href: '#/history' }, '내역 보기')),
         h('p', { class: 'muted points__range' }, `${dot(s.range.from)}~${dot(s.range.to)}`),
         modeBar,
-        pointChart(series, `${s.range.days}일 동안 ${mode === 'earned' ? '날짜별 모은 포인트' : '보유 포인트'} 그래프`),
+        pointChart(series, `${s.range.days}일 동안 날짜별 ${MODE_LABEL[mode]} 그래프`),
         table),
       h('section', { class: 'sheet points__sum', 'aria-label': '포인트 요약' },
         row('보유 포인트', fmtPoint(s.balance), true),
@@ -46,7 +47,14 @@ export function pointsPage(): Page {
         row(`${s.range.days}일 동안 모은 포인트`, fmtPoint(s.periodEarned)),
         row('하루 평균', fmtPoint(s.avgEarned)),
         row('가장 많이 모은 날', s.best ? `${dot(s.best.date)} ${fmtNum(s.best.earned)}P` : '아직 없어요'),
-        row('지금까지 모은 포인트', fmtPoint(s.lifetimeEarned))));
+        row('지금까지 모은 포인트', fmtPoint(s.lifetimeEarned))),
+      h('section', { class: 'sheet points__sum', 'aria-labelledby': 'pt-use' },
+        h('h3', { id: 'pt-use', class: 'points__sub' }, `${s.range.days}일 동안 쓴 포인트`),
+        row('쓴 포인트 합계', `-${fmtPoint(s.periodSpent)}`, true),
+        row('할인권 교환', `-${fmtPoint(s.spentBy.coupon)}`),
+        row('아이템 구매', `-${fmtPoint(s.spentBy.item)}`),
+        ...(s.spentBy.other ? [row('그 밖', `-${fmtPoint(s.spentBy.other)}`)] : []),
+        h('a', { class: 'link points__go', href: '#/exchange' }, '포인트로 할인권·아이템 교환하기')));
   }
 
   function row(k: string, v: string, big = false) {

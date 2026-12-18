@@ -48,6 +48,15 @@ $check($s['days'][0]['date'] === $day(6) && $s['days'][6]['date'] === $day(0), '
 $check(count($app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '30']))[1]['days']) === 30, '30일');
 $check(count($app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '9999']))[1]['days']) === 7, '이상한 값은 7일');
 $check($app->handle(new Request('GET', '/v1/rewards/stats', [], ''))[0] === 401, '로그인 필요');
+$check($s['periodSpent'] === 100 && $s['spentBy'] === ['coupon' => 0, 'item' => 0, 'other' => 100], '사용 합계 (그 밖)');
+
+// 할인권 교환·아이템 구매로 쓰면 차감되고, 종류별로 나뉜다
+$put(0, 5000, 'admin:s5'); // 하루 상한 밖
+$ex = function (string $item, string $k) use ($app, $ck, $origin) { $r = $app->handle(new Request('POST', '/v1/rewards/exchanges', $ck + ['origin' => $origin, 'idempotency-key' => $k], json_encode(['itemId' => $item]))); if ($r[0] !== 200) echo json_encode($r[1], JSON_UNESCAPED_UNICODE), "\n"; return $r[0]; };
+$check($ex('cp-1000', 'stats-ex-0001') === 200 && $ex('item-coupon', 'stats-ex-0002') === 200, '교환 성공');
+[, $s] = $app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '7']));
+$check($s['spentBy'] === ['coupon' => 1000, 'item' => 2000, 'other' => 100] && $s['periodSpent'] === 3100, '할인권·아이템 차감 나눔');
+$check($s['balance'] === 920 + 5000 - 3000 && end($s['days'])['spent'] === 3000, '잔액·오늘 사용');
 
 echo "stats: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

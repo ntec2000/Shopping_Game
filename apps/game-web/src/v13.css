@@ -443,3 +443,5 @@ body { background: var(--bg); color: var(--ink); }
 .points__row > b { font-size: 1.0625rem; }
 .points__row.is-big > b { font-size: 1.75rem; color: var(--ink); }
 .wallet__more { display: inline-block; margin: 6px 0 2px; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.points__sub { margin: 12px 0 0; font-size: 1rem; }
+.points__go { display: block; padding: 14px 0 10px; font-weight: 700; }

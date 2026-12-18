@@ -90,9 +90,16 @@ final class Rewards
             $total += $e;
             if ($e > 0 && ($best === null || $e > $best['earned'])) $best = ['date' => $d, 'earned' => $e];
         }
+        // 기간 동안 쓴 포인트: 할인권 교환 / 아이템 구매(게임 아이템 할인권) / 그 밖
+        $use = $this->db->all("SELECT CASE WHEN o.item_id LIKE 'item-%' THEN 'item' WHEN l.source_key LIKE 'exchange:%' THEN 'coupon' ELSE 'other' END k, SUM(-l.amount) s
+            FROM kg_reward_ledger l LEFT JOIN kg_coupon_exchange_orders o ON o.id = SUBSTRING(l.source_key, 10) AND l.source_key LIKE 'exchange:%'
+            WHERE l.user_id = ? AND l.created_at >= ? AND l.amount < 0 AND l.source_key NOT LIKE 'merge:%' GROUP BY k", [$userId, $since]);
+        $spentBy = ['coupon' => 0, 'item' => 0, 'other' => 0];
+        foreach ($use as $u) $spentBy[$u['k']] = (int) $u['s'];
         $life = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) s FROM kg_reward_ledger WHERE user_id = ? AND amount > 0 AND source_key NOT LIKE 'merge:%'", [$userId])['s'] ?? 0);
         return ['range' => ['from' => $first, 'to' => $today, 'days' => $days], 'days' => array_reverse($out), 'balance' => $balance,
-            'periodEarned' => $total, 'todayEarned' => $out[0]['earned'], 'avgEarned' => intdiv($total, $days), 'best' => $best, 'lifetimeEarned' => $life];
+            'periodEarned' => $total, 'todayEarned' => $out[0]['earned'], 'avgEarned' => intdiv($total, $days), 'best' => $best, 'lifetimeEarned' => $life,
+            'periodSpent' => array_sum($spentBy), 'spentBy' => $spentBy];
     }
 
     public function ledgerList(string $userId): array

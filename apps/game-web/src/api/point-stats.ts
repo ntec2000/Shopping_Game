@@ -27,6 +27,13 @@ export function pointStats(ledger: readonly LedgerEntry[], balance: number, now:
     if (earned > 0 && (!best || earned > best.earned)) best = { date: d, earned };
   }
   out.reverse();
+  const from = out[0]!.date, spentBy = { coupon: 0, item: 0, other: 0 };
+  for (const e of ledger) {
+    if (e.amount >= 0 || e.id.startsWith('merge:') || dayOf(Date.parse(e.at)) < from) continue;
+    const k = !e.id.startsWith('exchange:') ? 'other' : e.reason.includes('아이템') ? 'item' : 'coupon';
+    spentBy[k] -= e.amount;
+  }
   return { range: { from: out[0]!.date, to: out.at(-1)!.date, days }, days: out, balance, periodEarned: total, todayEarned: out.at(-1)!.earned,
-    avgEarned: Math.floor(total / days), best, lifetimeEarned: life };
+    avgEarned: Math.floor(total / days), best, lifetimeEarned: life,
+    periodSpent: spentBy.coupon + spentBy.item + spentBy.other, spentBy };
 }

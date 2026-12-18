@@ -28,6 +28,8 @@ export interface PointDay { date: string; earned: number; spent: number; balance
 export interface PointStats {
   range: { from: string; to: string; days: number }; days: PointDay[]; balance: number;
   periodEarned: number; todayEarned: number; avgEarned: number; best: { date: string; earned: number } | null; lifetimeEarned: number;
+  /** 기간 동안 쓴 포인트: 할인권 교환 / 아이템 구매(게임 아이템 할인권) / 그 밖 */
+  periodSpent: number; spentBy: { coupon: number; item: number; other: number };
 }
 export interface LedgerEntry { id: string; at: string; amount: number; reason: string; balanceAfter: number }
 
