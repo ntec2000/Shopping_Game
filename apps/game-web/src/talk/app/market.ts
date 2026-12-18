@@ -18,7 +18,7 @@ export function newListing(x: Omit<Listing, 'status' | 'createdAt'>, now: number
   if (!x.photos.length || x.photos.length > 10 || x.photos.some((u) => !u.startsWith('mxc://'))) throw kitError('uploadOnly', '사진 1~10장을 올려 주세요');
   const title = x.title.replace(/\s+/g, ' ').trim().slice(0, 40), body = x.body.trim().slice(0, 2000);
   if (!title || !body) throw kitError('required', '제목과 내용을 넣어 주세요');
-  const bad = bannedWord(`${title} ${body}`);
+  const bad = bannedWord(`${title} ${body}`, true);
   if (bad) throw kitError('invalid', `거래할 수 없는 품목이에요: ${bad}`);
   return { ...x, title: maskPii(title).text, body: maskPii(body).text, status: 'selling', createdAt: now };
 }

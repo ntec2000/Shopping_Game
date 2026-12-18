@@ -64,13 +64,14 @@ export function maskPii(text: string): { text: string; found: boolean } {
 
 /* ── 금지 품목·사행성 ── */
 export const BANNED_CATEGORIES = ['alcohol', 'tobacco', 'medicine', 'weapon', 'live-animal', 'adult', 'counterfeit', 'gift-card', 'account', 'personal-data'] as const;
-const BANNED_WORDS = ['담배', '전자담배', '액상', '소주', '맥주', '양주', '와인', '막걸리', '의약품', '처방약', '다이어트약', '비아그라', '총포', '도검', '석궁', '가스총',
-  '분양', '강아지 판매', '고양이 판매', '짝퉁', '레플리카', '상품권 현금', '현금화', '계정 판매', '아이디 판매', '대리 입금', '도박', '토토', '배팅', '베팅', '카지노 머니', '환전'];
+/** 어디서나 막는 낱말(도박·불법 환전·계정 거래) */
+const BANNED_WORDS = ['도박', '토토', '사설토토', '배팅', '베팅', '카지노 머니', '환전', '현금화', '대리 입금', '계정 판매', '아이디 판매', '대포통장', '대포폰'];
+/** 중고 거래 글에서만 막는 품목(주류·담배·의약품·무기·동물 판매·가품·상품권 현금) — 리뷰·소식 글의 "맥주 맛있어요"는 괜찮다 */
+const BANNED_SALE_WORDS = [...BANNED_WORDS, '담배', '전자담배', '니코틴', '소주', '맥주', '양주', '위스키', '막걸리', '와인 팝니다', '술 팝니다', '의약품', '처방약', '다이어트약', '비아그라',
+  '총포', '도검', '석궁', '가스총', '강아지 분양', '고양이 분양', '강아지 판매', '고양이 판매', '짝퉁', '레플리카', '가품', '상품권 현금'];
 const squash = (s: string) => s.replace(/[\s\p{P}\p{S}_]/gu, '').toLowerCase();
-/** 금지 낱말이 있으면 그 낱말을 돌려준다 (띄어쓰기·기호로 피해 가는 것도 잡음) */
-export function bannedWord(text: string): string | null {
-  const t = squash(text);
-  return BANNED_WORDS.find((w) => t.includes(squash(w))) ?? null;
-}
+const find = (list: readonly string[], text: string) => { const t = squash(text); return list.find((w) => t.includes(squash(w))) ?? null; };
+/** 금지 낱말이 있으면 그 낱말을 돌려준다 (띄어쓰기·기호로 피해 가는 것도 잡음). sale=true면 거래 금지 품목까지 */
+export const bannedWord = (text: string, sale = false): string | null => find(sale ? BANNED_SALE_WORDS : BANNED_WORDS, text);
 /** 돈·포인트를 거는 내기(챌린지·대결)는 막는다 */
 export const WAGER = /(내기|걸고|판돈|배팅|베팅|돈\s*걸|포인트\s*걸)/;
