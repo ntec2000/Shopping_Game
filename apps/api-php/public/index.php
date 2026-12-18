@@ -99,7 +99,13 @@ $app->auctionMeta->uploadDir = $app->stores->uploadDir;
     $boot('BOOT_FAILED');
 }
 
-$req = Request::fromGlobals($conf('KG_BASE_PATH'));
+try {
+    $req = Request::fromGlobals($conf('KG_BASE_PATH'));
+} catch (\Kkb\Http\ApiError $e) {
+    http_response_code($e->status);
+    echo json_encode(['code' => $e->codeName, 'message' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if (!in_array($req->method, ['GET', 'POST'], true)) {
     http_response_code(405);
     echo json_encode(['code' => 'METHOD_NOT_ALLOWED', 'message' => '허용되지 않는 요청이에요'], JSON_UNESCAPED_UNICODE);
