@@ -5,6 +5,7 @@
  * - 사라지는 메시지(한 통씩): 보낼 때 기한(초)을 붙이고, 보낸 사람 기기가 기한이 지나면 지운다(redact).
  * - 전달 금지 표시, 앱 잠금 비밀번호(PBKDF2, 5번 틀리면 잠금), 로그인된 기기 점검.
  */
+import { kitError } from './errors.ts';
 import type { TEvent } from './event.ts';
 
 export const TTL = 'com.kkakkabatalk.ttl', NO_FORWARD = 'com.kkakkabatalk.no_forward';
@@ -51,7 +52,7 @@ async function derive(pin: string, salt: Uint8Array, iter: number) {
   return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: iter }, key, 256);
 }
 export async function newLock(pin: string, iter = 210_000): Promise<LockRecord> {
-  if (!/^\d{4,8}$/.test(pin) || /^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) throw new Error('숫자 4~8자리, 같은 숫자·연속 숫자는 안 돼요');
+  if (!/^\d{4,8}$/.test(pin) || /^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) throw kitError('pinRule', '숫자 4~8자리, 같은 숫자·연속 숫자는 안 돼요');
   const salt = crypto.getRandomValues(new Uint8Array(16));
   return { salt: b64(salt), hash: b64(await derive(pin, salt, iter)), iter, fails: 0, lockedUntil: 0 };
 }

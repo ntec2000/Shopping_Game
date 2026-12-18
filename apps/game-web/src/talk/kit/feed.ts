@@ -5,6 +5,7 @@
  * - 쓰레드: 짧은 글(500자). 친구들의 스토리 방 글을 모아 최신순으로 보여 준다. 답글은 m.thread.
  * - 일촌: 둘이 함께 있는 방에 서로 이름을 붙이는 상태 이벤트. 두 사람 모두 붙여야 일촌이 된다.
  */
+import { kitError } from './errors.ts';
 import { bodyOf, relOf, type TEvent } from './event.ts';
 
 export const STORY = 'com.kkakkabatalk.story', GUESTBOOK = 'com.kkakkabatalk.guestbook', ILCHON = 'com.kkakkabatalk.ilchon';
@@ -24,15 +25,15 @@ export function guestbookRoom(me: string, friends: readonly string[]) {
 export interface Photo { url: string; w?: number; h?: number; mimetype?: string }
 export function storyPost(text: string, photos: readonly Photo[] = []) {
   const t = text.trim().slice(0, 2000);
-  if (!t && !photos.length) throw new Error('글이나 사진을 넣어 주세요');
-  if (photos.length > 10) throw new Error('사진은 10장까지예요');
-  if (photos.some((p) => !p.url.startsWith('mxc://'))) throw new Error('올린 사진만 붙일 수 있어요');
+  if (!t && !photos.length) throw kitError('required', '글이나 사진을 넣어 주세요');
+  if (photos.length > 10) throw kitError('limit', '사진은 10장까지예요', { n: 10 });
+  if (photos.some((p) => !p.url.startsWith('mxc://'))) throw kitError('uploadOnly', '올린 사진만 붙일 수 있어요');
   return { msgtype: 'm.text', body: t || `사진 ${photos.length}장`, [STORY]: { photos: photos.map((p) => ({ ...p })) } };
 }
 export function shortPost(text: string) {
   const t = text.trim();
-  if (!t) throw new Error('내용을 넣어 주세요');
-  if ([...t].length > SHORT_MAX) throw new Error(`${SHORT_MAX}자까지 쓸 수 있어요`);
+  if (!t) throw kitError('required', '내용을 넣어 주세요');
+  if ([...t].length > SHORT_MAX) throw kitError('tooLong', `${SHORT_MAX}자까지 쓸 수 있어요`, { n: SHORT_MAX });
   return { msgtype: 'm.text', body: t, [STORY]: { short: true } };
 }
 
@@ -64,7 +65,7 @@ export function feed(rooms: readonly { roomId: string; owner: string; events: re
 /** 일촌 이름 붙이기 (두 사람 방에 보내는 상태 이벤트) */
 export function ilchonName(me: string, name: string) {
   const n = name.trim().slice(0, 12);
-  if (!n) throw new Error('일촌명을 넣어 주세요');
+  if (!n) throw kitError('required', '일촌명을 넣어 주세요');
   return { type: ILCHON, state_key: me, content: { name: n } };
 }
 /** 방의 일촌 상태: 두 사람 모두 이름을 붙였으면 일촌 */

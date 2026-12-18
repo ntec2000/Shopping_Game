@@ -2,6 +2,7 @@
  * 까까바 전용 톡 기능 (돈·현금성 보상 없음, 포인트·할인 표시만).
  * 1) 함께 깎기  2) 미니게임 대결·방 순위  3) 매장 채널 쿠폰  4) AI 요약 요청  5) 번역 말풍선
  */
+import { kitError } from './errors.ts';
 import { bodyOf, type TEvent } from './event.ts';
 import { channelRoom } from './extras.ts';
 import { SHOP_ORIGINS } from './card.ts';
@@ -11,7 +12,7 @@ export const TOGETHER = 'com.kkakkabatalk.together';
 /** 모인 사람 수 → 추가 할인 % (서버가 최종 확인, 여기 표는 화면 표시용) */
 export const TOGETHER_TIERS = [{ people: 3, off: 3 }, { people: 5, off: 5 }, { people: 10, off: 8 }] as const;
 export function togetherStart(roundId: number, startsAt: number, item: string) {
-  if (!Number.isInteger(roundId) || roundId <= 0) throw new Error('경매 회차가 맞지 않아요');
+  if (!Number.isInteger(roundId) || roundId <= 0) throw kitError('invalid', '경매 회차가 맞지 않아요');
   return { msgtype: 'm.notice', body: `🤝 함께 깎기: ${item.slice(0, 40)} (${TOGETHER_TIERS[0].people}명 모이면 ${TOGETHER_TIERS[0].off}% 더)`,
     [TOGETHER]: { roundId, startsAt, item: item.slice(0, 40), action: 'start' } };
 }
@@ -42,7 +43,7 @@ export function togetherState(events: readonly TEvent[], roundId: number, now: n
 export const SCORE = 'com.kkakkabatalk.score';
 export const GAME_ID = /^[a-z0-9-]{1,40}$/;
 export function scoreContent(game: string, score: number, title: string) {
-  if (!GAME_ID.test(game) || !Number.isSafeInteger(score) || score < 0) throw new Error('점수가 맞지 않아요');
+  if (!GAME_ID.test(game) || !Number.isSafeInteger(score) || score < 0) throw kitError('invalid', '점수가 맞지 않아요');
   return { msgtype: 'm.notice', body: `🎮 ${title.slice(0, 30)} ${score.toLocaleString('ko-KR')}점`, [SCORE]: { game, score } };
 }
 export interface BoardRow { user: string; score: number; at: number; rank: number }
@@ -61,7 +62,7 @@ export function roomBoard(events: readonly TEvent[], game: string, since = 0, to
 }
 /** 1:1 대결: 도전장 → 마감 전 각자 최고 점수 비교 */
 export const duelContent = (game: string, title: string, to: string, until: number) => {
-  if (!GAME_ID.test(game)) throw new Error('게임이 맞지 않아요');
+  if (!GAME_ID.test(game)) throw kitError('invalid', '게임이 맞지 않아요');
   return { msgtype: 'm.notice', body: `⚔️ ${title.slice(0, 30)} 대결 신청`, [SCORE]: { game, duel: { to, until } } };
 };
 export function duelResult(events: readonly TEvent[], game: string, a: string, b: string, from: number, until: number) {
@@ -74,13 +75,13 @@ export function duelResult(events: readonly TEvent[], game: string, a: string, b
 /* ── 3) 매장 채널: 단골 매장 소식·쿠폰. 쿠폰은 보여 주기만, 사용은 쇼핑 화면(QR)에서 ── */
 export const COUPON = 'com.kkakkabatalk.coupon';
 export function storeChannel(storeName: string, storeId: string, me: string) {
-  if (!/^[a-z0-9-]{1,40}$/.test(storeId)) throw new Error('매장 아이디가 맞지 않아요');
+  if (!/^[a-z0-9-]{1,40}$/.test(storeId)) throw kitError('invalid', '매장 아이디가 맞지 않아요');
   const r = channelRoom(`${storeName.trim().slice(0, 40)} 소식`, me, `store-${storeId}`);
   return { ...r, creation_content: { ...r.creation_content, 'com.kkakkabatalk.store': storeId }, topic: '단골 매장의 할인 소식과 쿠폰' };
 }
 export function couponContent(c: { storeId: string; title: string; until: number; couponId: string }, now: number) {
-  if (!/^[a-z0-9-]{1,40}$/.test(c.storeId) || !/^[A-Za-z0-9-]{4,40}$/.test(c.couponId)) throw new Error('쿠폰 정보가 맞지 않아요');
-  if (c.until <= now) throw new Error('이미 끝난 쿠폰이에요');
+  if (!/^[a-z0-9-]{1,40}$/.test(c.storeId) || !/^[A-Za-z0-9-]{4,40}$/.test(c.couponId)) throw kitError('invalid', '쿠폰 정보가 맞지 않아요');
+  if (c.until <= now) throw kitError('expired', '이미 끝난 쿠폰이에요');
   const url = `${SHOP_ORIGINS[0]}/reward/#/prize?coupon=${encodeURIComponent(c.couponId)}`;
   return { msgtype: 'm.notice', body: `🎟️ ${c.title.slice(0, 40)}\n${url}`, [COUPON]: { storeId: c.storeId, title: c.title.slice(0, 40), until: c.until, couponId: c.couponId, url } };
 }

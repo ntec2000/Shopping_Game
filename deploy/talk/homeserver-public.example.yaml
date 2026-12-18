@@ -79,3 +79,38 @@ turn_uris: ["turn:kkakkabatalk.com:3478?transport=udp", "turn:kkakkabatalk.com:3
 turn_shared_secret: "<turnserver.conf static-auth-secret 과 같은 무작위 값>"
 turn_user_lifetime: 1h
 turn_allow_guests: false
+
+# 11) 간편 로그인
+# QR로 PC 로그인: 로그인한 휴대폰이 2분짜리 로그인 토큰을 만든다 (비밀번호·지문 재확인 필수)
+login_via_existing_session:
+  enabled: true
+  require_ui_auth: true
+  token_timeout: "2m"
+# 소셜 로그인. client_id·client_secret은 각 개발자 센터에서 받아 이 파일에만 넣는다(저장소 X).
+# 돌아오는 주소(Redirect URI): https://<Synapse 공개 주소>/_synapse/client/oidc/callback
+oidc_providers:
+  - idp_id: kakao
+    idp_name: "카카오"
+    idp_brand: "kakao"
+    issuer: "https://kauth.kakao.com"         # 카카오 로그인 > OpenID Connect 켜기 필요
+    client_id: "<카카오 REST API 키>"
+    client_secret: "<카카오 Client Secret>"
+    scopes: ["openid"]
+    user_mapping_provider:
+      config:
+        localpart_template: "kakao_{{ user.sub }}"
+        display_name_template: "{{ user.nickname }}"
+  - idp_id: google
+    idp_name: "Google"
+    idp_brand: "google"
+    issuer: "https://accounts.google.com/"
+    client_id: "<구글 클라이언트 ID>"
+    client_secret: "<구글 클라이언트 보안 비밀>"
+    scopes: ["openid", "profile"]
+    user_mapping_provider:
+      config:
+        localpart_template: "google_{{ user.sub }}"
+        display_name_template: "{{ user.name }}"
+# 화면이 돌아올 주소로 쓸 수 있는 곳만 허용 (다른 사이트로 토큰이 가지 않게)
+sso:
+  client_whitelist: ["https://kkakkabatalk.com/"]

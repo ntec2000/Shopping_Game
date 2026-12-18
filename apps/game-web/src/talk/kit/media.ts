@@ -4,6 +4,7 @@
  * - 위치: m.location, geo:위도,경도;u=정확도 (지도 링크는 화면에서). 실시간 위치는 하지 않는다.
  * - 이모티콘: m.sticker. 우리가 만든 이모티콘 묶음만 쓴다(다른 앱 이모티콘 그림 쓰지 않음).
  */
+import { kitError } from './errors.ts';
 export const VOICE_MAX_MS = 5 * 60_000;
 
 /** 녹음 소리 크기(0~1)를 100칸 파형으로 줄인다 */
@@ -18,7 +19,7 @@ export function waveform(samples: ArrayLike<number>, bars = 100): number[] {
   return out;
 }
 export function voiceContent(url: string, durationMs: number, size: number, wave: readonly number[], mimetype = 'audio/ogg') {
-  if (!url.startsWith('mxc://')) throw new Error('올린 파일만 보낼 수 있어요');
+  if (!url.startsWith('mxc://')) throw kitError('uploadOnly', '올린 파일만 보낼 수 있어요');
   const d = Math.round(Math.min(VOICE_MAX_MS, Math.max(0, durationMs)));
   const sec = Math.max(1, Math.round(d / 1000));
   return { msgtype: 'm.audio', body: `음성 메시지 (${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')})`, url,
@@ -27,7 +28,7 @@ export function voiceContent(url: string, durationMs: number, size: number, wave
 }
 
 export function locationContent(lat: number, lon: number, accuracy?: number, label = '보낸 위치') {
-  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw new Error('위치가 올바르지 않아요');
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw kitError('invalid', '위치가 올바르지 않아요');
   const r = (v: number) => Math.round(v * 1e6) / 1e6;
   const geo = `geo:${r(lat)},${r(lon)}${accuracy ? `;u=${Math.round(accuracy)}` : ''}`;
   return { msgtype: 'm.location', body: `${label.slice(0, 50)} (${r(lat)}, ${r(lon)})`, geo_uri: geo,
@@ -43,7 +44,7 @@ export function readLocation(content: Record<string, unknown>): { lat: number; l
 export interface Sticker { id: string; body: string; url: string; w: number; h: number }
 export interface StickerPack { id: string; name: string; stickers: Sticker[] }
 export function stickerContent(s: Sticker) {
-  if (!s.url.startsWith('mxc://')) throw new Error('올린 이모티콘만 보낼 수 있어요');
+  if (!s.url.startsWith('mxc://')) throw kitError('uploadOnly', '올린 이모티콘만 보낼 수 있어요');
   return { body: s.body.slice(0, 30), url: s.url, info: { w: s.w, h: s.h, mimetype: 'image/webp' } };
 }
 /** 최근 쓴 이모티콘 (앞으로 옮기고 24개까지) */

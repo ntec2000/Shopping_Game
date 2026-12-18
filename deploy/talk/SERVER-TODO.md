@@ -54,5 +54,13 @@
 - 공개용 설정의 `retention:` 묶음이 들어가 있어야 방 자동 삭제(1일·1주·1달)가 됩니다(3번에서 함께 적용).
 - 비밀 대화방(종단간 암호화)은 서버 설정 없이 됩니다. 한 번 켠 암호화는 끌 수 없습니다.
 
+## 6-3. 간편 로그인 (12-18 추가)
+- `homeserver.yaml`에 예시 11번(`login_via_existing_session`, `oidc_providers`, `sso.client_whitelist`)을 넣고 Synapse 다시 시작.
+- 카카오: developers.kakao.com → 내 애플리케이션 → 카카오 로그인 켜기 + **OpenID Connect 켜기**, Redirect URI 등록. 구글: Google Cloud 콘솔 OAuth 클라이언트.
+- 네이버는 OpenID Connect를 지원하지 않아 Synapse에 바로 붙지 않음 → 나중에 별도 검토.
+- QR로 PC 로그인: `talk-api/Rendezvous.php`, `talk-api/rendezvous.php`를 첨부 삭제 파일과 같은 폴더에 두고, `talk-api-config.php`에 `rendezvous` 칸 추가.
+- 확인: `php tests/RendezvousTest.php` → 10 passed.
+- PIN·지문 로그인은 서버 설정이 필요 없음(기기 안에서만 동작).
+
 ## 7. 알게 된 문제
 - `db/mariadb/0025_v14.sql`의 `kg_month_plans`가 MariaDB 10.11에서 만들어지지 않습니다 (`ERROR 1901`: `CHAR(7)` 열에 `IF()` 생성 열). `VARCHAR(7)`로 바꾸면 됩니다. 운영 10.6에서도 같은지 확인이 필요하고, 0025를 이미 실행했다면 표가 없을 수 있습니다: `SHOW TABLES LIKE 'kg_month_plans';`

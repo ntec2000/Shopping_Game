@@ -3,13 +3,14 @@
  * - 고정: 방 태그 m.favourite { order } / 폴더: 방 태그 u.폴더이름 / 안 읽음 표시: m.marked_unread
  * - 알림 끄기: 푸시 규칙 override/{방} actions [] (방마다)
  */
+import { kitError } from './errors.ts';
 export interface RoomInfo { roomId: string; name: string; lastTs: number; unread: number; tags: Record<string, { order?: number }>; markedUnread?: boolean; muted?: boolean; isSelf?: boolean }
 
 export const FOLDER_PREFIX = 'u.';
 export const pinTag = (order = 0.5) => ({ tag: 'm.favourite', content: { order } });
 export function folderTag(name: string) {
   const n = name.trim().slice(0, 20);
-  if (!n) throw new Error('폴더 이름을 넣어 주세요');
+  if (!n) throw kitError('required', '폴더 이름을 넣어 주세요');
   return { tag: FOLDER_PREFIX + n, content: {} };
 }
 export const folders = (rooms: readonly RoomInfo[]) =>

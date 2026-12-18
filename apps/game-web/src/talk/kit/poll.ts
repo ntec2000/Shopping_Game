@@ -5,6 +5,7 @@
  * - 마감은 투표를 만든 사람만 할 수 있다.
  * - 익명이 아닌(disclosed) 투표만 진행 중에 결과를 보인다. 마감되면 모두 보인다.
  */
+import { kitError } from './errors.ts';
 import { relOf, type TEvent } from './event.ts';
 
 export const POLL_START = 'org.matrix.msc3381.poll.start';
@@ -15,7 +16,7 @@ const DISCLOSED = 'org.matrix.msc3381.poll.disclosed', UNDISCLOSED = 'org.matrix
 
 export function pollStart(question: string, answers: readonly string[], opt: { max?: number; disclosed?: boolean } = {}) {
   const list = answers.map((a) => a.trim()).filter(Boolean).slice(0, 20);
-  if (!question.trim() || list.length < 2) throw new Error('질문과 보기 2개 이상이 필요해요');
+  if (!question.trim() || list.length < 2) throw kitError('poll', '질문과 보기 2개 이상이 필요해요');
   return {
     [TEXT]: `${question.trim()}\n${list.map((a, i) => `${i + 1}. ${a}`).join('\n')}`,
     [POLL_START]: { kind: opt.disclosed === false ? UNDISCLOSED : DISCLOSED, max_selections: Math.max(1, Math.min(opt.max ?? 1, list.length)),

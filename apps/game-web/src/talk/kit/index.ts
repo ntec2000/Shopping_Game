@@ -21,3 +21,5 @@ export * from './extras.ts';
 export * from './media.ts';
 export * from './together.ts';
 export * from './world.ts';
+export * from './errors.ts';
+export * from './login.ts';

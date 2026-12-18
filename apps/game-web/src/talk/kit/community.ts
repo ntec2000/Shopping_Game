@@ -4,13 +4,14 @@
  * - 목록: 공지(고정) 먼저, 그다음 최근 활동(새 댓글 포함) 순. 지운 글·댓글은 빼고 센다.
  * - 가입은 초대 또는 가입 신청(knock)으로만 받는다 (아무나 못 들어옴).
  */
+import { kitError } from './errors.ts';
 import { bodyOf, relOf, type TEvent } from './event.ts';
 
 export const POST = 'com.kkakkabatalk.post';
 
 export function communitySpace(name: string, me: string, server: string) {
   const n = name.trim().slice(0, 50);
-  if (!n) throw new Error('커뮤니티 이름을 넣어 주세요');
+  if (!n) throw kitError('required', '커뮤니티 이름을 넣어 주세요');
   return {
     space: { name: n, preset: 'private_chat', visibility: 'private', creation_content: { type: 'm.space' },
       initial_state: [{ type: 'm.room.join_rules', state_key: '', content: { join_rule: 'knock' } },
@@ -24,7 +25,7 @@ export function communitySpace(name: string, me: string, server: string) {
 
 export function postContent(title: string, body: string) {
   const t = title.trim().slice(0, 80), b = body.trim().slice(0, 5000);
-  if (!t || !b) throw new Error('제목과 내용을 넣어 주세요');
+  if (!t || !b) throw kitError('required', '제목과 내용을 넣어 주세요');
   return { msgtype: 'm.text', body: `${t}\n\n${b}`, [POST]: { title: t } };
 }
 export const commentContent = (postId: string, body: string) => ({

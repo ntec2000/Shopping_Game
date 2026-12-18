@@ -3,6 +3,7 @@
  * 콕 찌르기(WeChat 拍一拍) · 꼭 확인(DingTalk DING) · 대화 불꽃(QQ 火花) · 메시지→할 일(DingTalk)
  * 한 번만 보기(WhatsApp) · 천천히 모드·조용히 보내기(Telegram) · 역할 이름표(Discord) · 내 소식 모아보기(카카오 알림 폴더)
  */
+import { kitError } from './errors.ts';
 import { relOf, bodyOf, type TEvent } from './event.ts';
 import { NO_FORWARD } from './secure.ts';
 
@@ -10,8 +11,8 @@ import { NO_FORWARD } from './secure.ts';
 export const NUDGE = 'com.kkakkabatalk.nudge';
 export const NUDGE_GAP_MS = 10_000;
 export function nudgeContent(me: string, to: string, myName: string, toName: string, tail = '', lastAt = 0, now = Date.now()) {
-  if (me === to && !tail) throw new Error('나를 찌르려면 꼬리말을 정해 주세요');
-  if (now - lastAt < NUDGE_GAP_MS) throw new Error('잠시 뒤에 다시 찔러 주세요');
+  if (me === to && !tail) throw kitError('nudgeSelf', '나를 찌르려면 꼬리말을 정해 주세요');
+  if (now - lastAt < NUDGE_GAP_MS) throw kitError('wait', '잠시 뒤에 다시 찔러 주세요');
   const t = tail.replace(/[\r\n]/g, ' ').trim().slice(0, 20);
   return { msgtype: 'm.notice', body: `👉 ${myName}님이 ${toName}님을 콕 찔렀어요${t ? ` ${t}` : ''}`, [NUDGE]: { to, tail: t } };
 }
@@ -19,7 +20,7 @@ export function nudgeContent(me: string, to: string, myName: string, toName: str
 /* 꼭 확인: 중요한 메시지에 표시하고, 안 읽은 사람만 골라 다시 알림 (하루 3번까지) */
 export const URGENT = 'com.kkakkabatalk.urgent';
 export const urgentContent = <T extends Record<string, unknown>>(c: T, targets: readonly string[]) => {
-  if (!targets.length || targets.length > 50) throw new Error('꼭 확인은 1~50명에게 보낼 수 있어요');
+  if (!targets.length || targets.length > 50) throw kitError('limit', '꼭 확인은 1~50명에게 보낼 수 있어요', { n: 50 });
   return { ...c, [URGENT]: { targets: [...new Set(targets)] }, 'm.mentions': { user_ids: [...new Set(targets)] } };
 };
 /** readAt: 사람별로 읽은 마지막 메시지 시각 */
@@ -63,7 +64,7 @@ export const sortTodos = (list: readonly Todo[], now: number) => [...list].sort(
 /* 한 번만 보기: 사진·영상을 한 번 열면 닫히고, 전달·저장 막기 (화면 캡처는 앱 설정) */
 export const VIEW_ONCE = 'com.kkakkabatalk.view_once';
 export function viewOnce<T extends Record<string, unknown>>(c: T) {
-  if (c.msgtype !== 'm.image' && c.msgtype !== 'm.video') throw new Error('사진·영상만 한 번만 보기로 보낼 수 있어요');
+  if (c.msgtype !== 'm.image' && c.msgtype !== 'm.video') throw kitError('viewOnceMedia', '사진·영상만 한 번만 보기로 보낼 수 있어요');
   return { ...c, body: '한 번만 볼 수 있는 사진·영상', [VIEW_ONCE]: true, [NO_FORWARD]: true };
 }
 export const VIEWED = 'com.kkakkabatalk.viewed'; // 내 계정 데이터: 연 이벤트 id 목록
@@ -95,8 +96,8 @@ export function setRole(cur: unknown, user: string, role: string | null, color: 
   if (role === null) delete users[user];
   else {
     const r = role.trim().slice(0, 10);
-    if (!r) throw new Error('역할 이름을 넣어 주세요');
-    if (!users[user] && Object.keys(users).length >= 100) throw new Error('역할은 100명까지 줄 수 있어요');
+    if (!r) throw kitError('required', '역할 이름을 넣어 주세요');
+    if (!users[user] && Object.keys(users).length >= 100) throw kitError('limit', '역할은 100명까지 줄 수 있어요', { n: 100 });
     users[user] = r; colors[r] = color;
   }
   const used = new Set(Object.values(users));

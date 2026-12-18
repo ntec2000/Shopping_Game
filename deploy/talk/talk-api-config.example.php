@@ -7,4 +7,6 @@ return [
     'origin'     => 'https://kkakkabatalk.com', // 화면 주소
     'rateDir'    => 'C:/xampp/tmp/talk-api-rate',
     'perMinute'  => 10,
+    // QR로 PC 로그인 중계함 (talk-api/rendezvous.php). 암호문만 2분 보관
+    'rendezvous' => ['dir' => 'C:/xampp/tmp/talk-rendezvous', 'origin' => 'https://kkakkabatalk.com', 'perMinute' => 30],
 ];
