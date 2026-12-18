@@ -21,6 +21,7 @@ export function mePage(): Page {
       el.replaceChildren(nickCard(), levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
           h('a', { class: 'me__link', href: '#/points' }, h('b', {}, '포인트 현황'), h('small', {}, '날짜별 그래프')),
+          h('a', { class: 'me__link', href: '#/mybox' }, h('b', {}, '내 경매함'), h('small', {}, '관심 경매·낙찰 기록')),
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
           h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '1,000P → 1,000원')),
           h('a', { class: 'me__link', href: '#/prize?tab=wallet' }, h('b', {}, '내 지갑'), h('small', {}, '경품 쿠폰 QR')),

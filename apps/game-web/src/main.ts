@@ -7,6 +7,7 @@ import { homePage } from './pages/home.ts';
 import { videosPage } from './pages/videos.ts';
 import { loading, retryView } from './pages/common.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
+import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
@@ -89,6 +90,7 @@ function resolve(hash: string): [string, Page] {
     case '#/arcade': return [route, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadeListPage()))];
     case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
     case '#/videos': return [route, videosPage()];
+    case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];
     case '#/points': return [route, lazy('포인트 현황', () => import('./pages/points.ts').then((x) => x.pointsPage()))];
     case '#/history': return [route, lazy('포인트 내역', () => import('./pages/history.ts').then((x) => x.historyPage()))];
     case '#/exchange': return [route, lazy('할인권 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
@@ -110,5 +112,6 @@ function navigate() {
 window.addEventListener('hashchange', navigate);
 void loadFeatures().finally(navigate);
 startLiveReminders();
+startBidReminders();
 startStoreAds();
 startPwa();

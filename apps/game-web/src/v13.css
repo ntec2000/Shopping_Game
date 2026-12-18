@@ -445,3 +445,18 @@ body { background: var(--bg); color: var(--ink); }
 .wallet__more { display: inline-block; margin: 6px 0 2px; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .points__sub { margin: 12px 0 0; font-size: 1rem; }
 .points__go { display: block; padding: 14px 0 10px; font-weight: 700; }
+.mybox .sheet { margin-bottom: 12px; }
+.mybox__list, .mybox__log { list-style: none; margin: 0; padding: 0; }
+.mybox__row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.mybox__row:last-child { border-bottom: 0; }
+.mybox__emoji { font-size: 1.75rem; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--bg-2, #f3f3f5); }
+.mybox__main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mybox__main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mybox__tag { font-size: .8125rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--bg-2, #f3f3f5); white-space: nowrap; }
+.mybox__tag.is-good { background: #d8f34e; color: #111; }
+.mybox__tag.is-warn { background: #ffe1e1; color: #b3261e; }
+.mybox__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+.mybox__stats > div { display: grid; gap: 4px; padding: 12px; border-radius: 12px; background: var(--bg-2, #f3f3f5); }
+.mybox__stats b { font-size: 1.125rem; }
+.mybox__log li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .9375rem; }
+.mybox__note { font-size: .8125rem; margin-top: 8px; }

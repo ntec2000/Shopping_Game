@@ -2,6 +2,7 @@
  * 실시간 입찰 (값을 올려 부르는 경매): 닉네임으로 입찰, 입찰 기록, 자동 입찰(최대가), 관심 표시, 막판 30초 연장.
  * 입찰에는 포인트를 쓰지 않는다. 낙찰하면 낙찰 포인트만 받는다(실제 결제·배송 없음).
  */
+import { trackBidRooms } from '../ui/bid-remind.ts';
 import { api } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
@@ -19,7 +20,8 @@ export function auctionTabs(active: 'live' | 'bid' | 'haggle') {
     h('a', { href: '#/live', class: 'lx-tab', 'aria-current': active === 'live' ? 'page' : undefined }, '가격 내림 경매'),
     h('a', { href: '#/haggle', class: 'lx-tab', 'aria-current': active === 'haggle' ? 'page' : undefined }, '흥정 경매'),
     h('a', { href: '#/bid', class: 'lx-tab', 'aria-current': active === 'bid' ? 'page' : undefined }, '실시간 입찰'),
-    h('a', { href: '#/game', class: 'lx-tab' }, '혼자 하는 경매'));
+    h('a', { href: '#/game', class: 'lx-tab' }, '혼자 하는 경매'),
+    h('a', { href: '#/mybox', class: 'lx-tab' }, '♥ 내 경매함'));
 }
 
 export function bidPage(): Page {
@@ -29,7 +31,7 @@ export function bidPage(): Page {
 
   async function load(first = false) {
     if (first) el.replaceChildren(loading(3));
-    try { const t0 = Date.now(), d = await api.raw<BidRooms>('GET', '/v1/bid/rooms'); if (gone) return; skew = Date.parse(d.now) - Math.round((t0 + Date.now()) / 2); data = d;
+    try { const t0 = Date.now(), d = await api.raw<BidRooms>('GET', '/v1/bid/rooms'); if (gone) return; skew = Date.parse(d.now) - Math.round((t0 + Date.now()) / 2); data = d; trackBidRooms(d);
       const a = document.activeElement; if (!first && a instanceof HTMLInputElement && el.contains(a)) return; render(); }
     catch (e) { if (!first) return; const code = (e as { status?: number }).status;
       el.replaceChildren(auctionTabs('bid'), code === 404 || code === 403 ? h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '실시간 입찰은 곧 열려요'), h('p', { class: 'muted' }, '서버 준비가 끝나면 닉네임으로 입찰할 수 있어요. 지금은 가격 내림 경매를 즐겨 보세요.'), h('a', { class: 'btn btn--block', href: '#/live', role: 'button' }, '가격 내림 경매 보기'))
