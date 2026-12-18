@@ -53,6 +53,20 @@ export const ko = {
   'nick.room': '이 방에서만 쓸 별명',
   'err.nickRule': '별명은 2~20자, 운영자처럼 보이는 이름은 안 돼요',
   'err.nickTaken': '이 방에서 이미 쓰는 별명이에요',
+  'menu.calendar': '캘린더',
+  'menu.local': '우리 동네',
+  'menu.market': '중고 거래·나눔',
+  'menu.groupbuy': '공동구매',
+  'menu.liveAuction': '라이브 경매',
+  'menu.meetup': '모임',
+  'menu.challenge': '친구 챌린지',
+  'menu.assistant': 'AI 쇼핑 도우미',
+  'menu.mall': '쇼핑몰',
+  'menu.cart': '장바구니',
+  'menu.orders': '주문 내역',
+  'menu.report': '신고하기',
+  'menu.stamps': '단골 도장',
+  'menu.reviews': '리뷰',
 } as const;
 export type Key = keyof typeof ko;
 export type Dict = Record<Key, string>;

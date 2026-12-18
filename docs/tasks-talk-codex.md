@@ -43,6 +43,21 @@
 6. **단골 도장 QR 서명** — `kkbstamp:v1:<storeId>:<5분창>:<sig>` (HMAC-SHA256 base64url 43자), 하루 1개, 10개면 매장 쿠폰.
 7. **기능 스위치 추가** — `talk, calendar, local, market, groupbuy, liveAuction, meetup, challenge, assistant, mall, translate, aiSummary` (Claude가 관리자 화면 스위치와 함께 이 PR에서 넣는 중, 충돌 나면 Codex 쪽을 기준으로 맞춤).
 
+## 4-1. 관리자 화면이 부르는 경로 (화면은 준비됨: `apps/game-web/src/admin/community.ts`)
+서버가 없으면 화면이 "서버 준비 중"을 보여 준다. 모두 기존 관리자 세션·`X-KG-Admin`·감사 기록(`logged`)을 쓴다.
+| 화면 | 경로 | 응답·본문 |
+|---|---|---|
+| 신고 처리 | `GET reports?status=open\|hidden\|actioned\|dismissed` | `{rows:[{id,kind,targetId,reason,count,detail,status,createdAt}]}` |
+| | `POST reports/{id}/{hide\|action\|dismiss}` | `{memo}` |
+| 회원 제재 | `GET sanctions?active=1` | `{rows:[{id,userId,kind,reason,createdAt,until}]}` |
+| | `POST users/{id}/sanction` (id = kg 회원 ID 또는 `@톡아이디:서버`) | `{kind:warn\|mute\|suspend\|ban, days:0\|1\|3\|7\|30, reason}` |
+| | `POST sanctions/{id}/lift` | `{}` |
+| 톡 관리 | `GET talk` | `{server:{users,activeToday,rooms,mediaMb,version}, reports:[{at,roomId,eventId,reporter,reason}]}` (talk-api → Synapse 관리자 API) |
+| | `POST talk/redact`, `POST talk/block-room` | `{roomId,eventId}` / `{roomId}` |
+| 쇼핑몰 주문 | `GET orders?status=` | `{rows:[{id,storeId,storeName,summary,total,pickupAt,status}]}` |
+| | `POST orders/{id}/{accept\|ready\|picked\|cancel\|noshow}` | `{}` |
+| 기능 스위치 | 기존 `GET/POST policy` | `Admin::FEATURES`에 4-7의 키와 `profile`, `gift`를 더하면 화면에 이름이 붙어 나온다 |
+
 ## 5. 지켜야 할 것 (사용자 결정)
 - `kova_*` 표 건드리지 않기, 자체 `kg_*`만. 비밀값은 `config.php`/`.env` 예시만 저장소에.
 - 현금화·확률형·돈 거는 내기 금지. 리뷰에 포인트 주지 않기. 공동구매·회비·중고 거래 돈은 앱이 받지 않음.
