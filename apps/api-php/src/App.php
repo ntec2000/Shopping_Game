@@ -45,6 +45,8 @@ final class App
     private MiniGames $mini;
     public Stores $stores;
     public Link $link;
+    /** 채팅(Matrix) 계정 로그인. 게스트 쿠키 인증일 때만 있다 */
+    public ?Services\MatrixLogin $matrix = null;
     public Ads $ads;
     public Live $live;
     public Fun $fun;
@@ -84,6 +86,7 @@ final class App
         $this->game->meta = $this->auctionMeta;
         $this->stores = new Stores($db, $cfg);
         $this->link = new Link($db, $ledger);
+        if ($auth instanceof \Kkb\Auth\GuestCookieAuth) $this->matrix = new Services\MatrixLogin($db, $auth, $this->link);
         $this->ads = new Ads($db, "$data/ads.json");
         $this->live = new Live($db, $cfg, $ledger);
         $this->live->metaPath = "$data/auctions.json";
@@ -135,6 +138,7 @@ final class App
     {
         try {
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
@@ -336,6 +340,14 @@ final class App
         $this->rateLimit($ipKey, 5);
         [$uid, $cookie] = $this->auth->issue($req);
         return [200, ['userId' => $uid], ['Set-Cookie' => $cookie]];
+    }
+
+    /** 채팅 계정으로 로그인. IP당 분당 10회 */
+    private function matrixLogin(Request $req): array
+    {
+        if ($this->matrix === null) throw ApiError::notFound('없는 경로예요');
+        $this->rateLimit('mx:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 33), 10);
+        return $this->matrix->login($req);
     }
 
     private function rateLimit(string $uid, ?int $limit = null): void

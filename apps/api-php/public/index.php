@@ -9,6 +9,8 @@ declare(strict_types=1);
  *   KG_ENV      dev | staging | production (기본 production)
  *   KG_AUTH     guest(기본, 서명 쿠키 게스트 계정) | dev(개발 토큰, KG_ENV=dev일 때만) | kakkaba(미구현 → 401)
  *   KG_AD_BANK     매장 광고 포인트 입금 계좌 안내 문구 (선택)
+ *   KG_MATRIX_URL  채팅 계정 로그인: 쇼핑 API 서버에서 닿는 Synapse 주소 (예: http://127.0.0.1:8008). 비우면 꺼짐
+ *   KG_MATRIX_SERVER_NAME 채팅 서버 이름 (Matrix ID의 : 뒤, 예: kkakkabatalk.com)
  *   KG_LINK_SECRET 까까바 앱 회원 연결 서명 키 (까까바 서버와 공유, 32자 이상)
  *   KG_SECRET   쿠키 서명 키 (32자 이상 무작위), KG_ALLOWED_ORIGIN 예) https://kkakkaba.com
  *   KG_COUPONS  kg(기본, 게임 할인권 자체 원장. 현금성 할인권 교환은 막힘) | mock(개발: 가짜 코드 발급)
@@ -64,6 +66,7 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
 $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
+if ($app->matrix) { $app->matrix->url = trim((string) $conf('KG_MATRIX_URL', '')); $app->matrix->serverName = trim((string) $conf('KG_MATRIX_SERVER_NAME', '')); }
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
 $app->adPoints->bank = (string) $conf('KG_AD_BANK', '');       // 광고 포인트 입금 계좌 안내 (예: '○○은행 123-456 패스파인더랩스'), 비우면 "준비 중"

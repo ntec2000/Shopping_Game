@@ -1,0 +1,65 @@
+# 까까바톡 Synapse를 인터넷에 공개하기 전에 homeserver.yaml에 합칠 보안 설정 (예시, 비밀값 없음)
+# - 원래 homeserver.yaml을 백업한 뒤, 같은 키가 있으면 아래 값으로 바꾸고 없으면 추가한다.
+# - server_name, database, signing key, registration_shared_secret 같은 기존 값은 그대로 둔다.
+# - 바꾼 뒤 Synapse를 다시 켜고 deploy/talk/SERVER-TODO.md의 확인 명령을 실행한다.
+
+# 1) 듣는 주소: 밖에서는 Apache(HTTPS)로만 들어오게 127.0.0.1에만 연다.
+#    openid 리소스는 쇼핑 API(POST /v1/auth/matrix)가 토큰을 확인할 때 쓴다 (페더레이션은 끈 채로).
+listeners:
+  - port: 18008
+    bind_addresses: ['127.0.0.1']
+    type: http
+    tls: false
+    x_forwarded: true          # Apache가 넘긴 실제 IP로 로그인 제한을 건다
+    resources:
+      - names: [client, openid]
+        compress: false
+
+# 2) 가입·손님 접속 막기 (계정은 관리자가 만들거나 까까바 로그인 연동 뒤에 연다)
+enable_registration: false
+allow_guest_access: false
+
+# 3) 외부 서버와 연결하지 않음 (페더레이션 끔: 허용 목록을 비움)
+federation_domain_whitelist: []
+allow_public_rooms_over_federation: false
+allow_public_rooms_without_auth: false
+
+# 4) 프로필·사용자 검색을 같은 방 사람으로 제한
+require_auth_for_profile_requests: true
+limit_profile_requests_to_users_who_share_rooms: true
+include_profile_data_on_invite: false
+user_directory:
+  enabled: true
+  search_all_users: false
+
+# 5) 로그인·메시지 횟수 제한 (기본값보다 조금 엄격)
+rc_login:
+  address: { per_second: 0.1, burst_count: 5 }
+  account: { per_second: 0.1, burst_count: 5 }
+  failed_attempts: { per_second: 0.1, burst_count: 5 }
+rc_message:
+  per_second: 1
+  burst_count: 10
+
+# 6) 비밀번호 규칙
+password_config:
+  enabled: true
+  policy:
+    enabled: true
+    minimum_length: 10
+    require_digit: true
+    require_lowercase: true
+
+# 7) 첨부·링크 미리보기
+max_upload_size: 20M           # Apache LimitRequestBody와 맞춘다
+url_preview_enabled: false     # 켜면 서버가 남의 주소를 대신 열어 SSRF 위험이 생긴다
+dynamic_thumbnails: false
+
+# 8) 오래된 기록 정리
+redaction_retention_period: 7d # 지운 메시지 원문을 7일 뒤 DB에서도 지움
+user_ips_max_age: 28d
+media_retention:
+  remote_media_lifetime: 30d
+
+# 9) 버전·통계
+report_stats: false

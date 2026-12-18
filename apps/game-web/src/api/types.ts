@@ -58,6 +58,8 @@ export interface TriviaAnswer {
   correct: boolean; answer: number; credited: number; answered: number; score: number; done: boolean;
   result: { score: number; total: number; earned: number; category: { answered: number; correct: number; best: number } } | null;
 }
+/** 채팅(까까바톡) 계정으로 쇼핑 로그인 결과. POST /v1/auth/matrix */
+export interface MatrixAuthResult { matrixUserId: string; points: number; mergedPoints: number; isNew: boolean }
 export interface LinkCode { linked: boolean; code: string | null; expiresAt: string | null }
 
 export interface Auction {
@@ -160,6 +162,8 @@ export interface Api {
   exchange(itemId: string): Promise<ExchangeOrder>;
   coupons(): Promise<Coupon[]>;
   linkCode(): Promise<LinkCode>;
+  /** 채팅 로그인 뒤 한 번: Matrix OpenID 토큰(저장하지 않음)으로 쇼핑 계정 쿠키를 받는다. 실패해도 채팅은 계속 */
+  matrixLogin(accessToken: string): Promise<MatrixAuthResult>;
   ads(): Promise<Ad[]>;
   /** 관리자가 켜고 끈 기능 (없는 키는 켜짐) */
   features(): Promise<Partial<Record<Feature, boolean>>>;

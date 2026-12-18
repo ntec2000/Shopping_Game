@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthResult, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -17,7 +17,7 @@ export class HttpApi implements Api {
     this.base = u.toString().replace(/\/$/, '');
   }
 
-  private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown, noGuest = false): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     const token = await getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -32,7 +32,7 @@ export class HttpApi implements Api {
           credentials: 'same-origin', cache: 'no-store', // 같은 도메인 PHP 세션 재사용 가능
         });
         if (res.ok) return (await res.json()) as T;
-        if (res.status === 401 && !this.guestTried) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
+        if (res.status === 401 && !this.guestTried && !noGuest) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
           this.guestTried = true;
           await fetch(`${this.base}/v1/auth/guest`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
           attempt--; continue;
@@ -64,6 +64,7 @@ export class HttpApi implements Api {
   exchange = (itemId: string) => this.call<any>('POST', '/v1/rewards/exchanges', { itemId });
   coupons = () => this.call<any>('GET', '/v1/rewards/coupons');
   linkCode = () => this.call<any>('POST', '/v1/link/code');
+  matrixLogin = (accessToken: string) => this.call<MatrixAuthResult>('POST', '/v1/auth/matrix', { accessToken }, true);
   features = () => this.call<Partial<Record<Feature, boolean>>>('GET', '/v1/features');
   news = () => this.call<any>('GET', '/v1/news');
   events = (q: import('../events/events.ts').EventsQuery = {}) => {

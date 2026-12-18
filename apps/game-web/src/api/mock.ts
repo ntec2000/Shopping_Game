@@ -566,6 +566,12 @@ export class MockApi implements Api {
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }
+  /** mock: 토큰 확인 없이 지금 계정을 채팅 계정에 연결한 것으로 본다 */
+  async matrixLogin(accessToken: string) {
+    await delay();
+    if (!accessToken || accessToken.length > 512) throw new ApiFailure({ code: 'INVALID_TOKEN', message: '채팅 로그인 정보가 올바르지 않아요', status: 422 });
+    return { matrixUserId: '@mock:talk.test', points: this.s.points ?? 0, mergedPoints: 0, isNew: false };
+  }
   /** mock: 코드만 보여 준다 (실제 연결은 까까바 서버가 /v1/link/claim 호출) */
   async linkCode() {
     await delay();
