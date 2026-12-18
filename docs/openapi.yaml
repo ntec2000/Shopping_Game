@@ -79,6 +79,35 @@ components:
         state: { enum: [playing, paused, buffering, ended, seek, hidden] }
         positionMs: { type: integer, minimum: 0 }
 paths:
+  /v1/auth/matrix:
+    post:
+      summary: 채팅(까까바톡) 계정으로 쇼핑 로그인
+      description: |
+        화면이 Matrix OpenID 토큰(POST /_matrix/client/v3/user/{id}/openid/request_token)을 보내면 서버가
+        KG_MATRIX_URL의 /_matrix/federation/v1/openid/userinfo로 직접 확인하고 kg_sid 쿠키를 준다.
+        토큰은 저장·기록하지 않는다. sub의 서버 이름이 KG_MATRIX_SERVER_NAME과 다르면 거절.
+        계정: 연결된 계정 → 그 계정(지금 쿠키가 연결 안 된 다른 게스트면 포인트 합침, 옛 쿠키 무효) /
+        없고 연결 안 된 게스트 쿠키 → 그 계정에 연결 / 그 밖 → 새 계정(isNew). IP당 분당 10회.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [accessToken], properties: { accessToken: { type: string, minLength: 1, maxLength: 512 } } }
+      responses:
+        '200':
+          description: 로그인됨 (Set-Cookie kg_sid)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [matrixUserId, points, mergedPoints, isNew]
+                properties: { matrixUserId: { type: string }, points: { type: integer }, mergedPoints: { type: integer }, isNew: { type: boolean } }
+        '401': { description: MATRIX_TOKEN_REJECTED }
+        '403': { description: FORBIDDEN_ORIGIN }
+        '422': { description: INVALID_TOKEN }
+        '429': { description: RATE_LIMITED }
+        '502': { description: MATRIX_UNREACHABLE }
+        '503': { description: MATRIX_DISABLED }
   /v1/me/nickname:
     post:
       parameters: [{ $ref: '#/components/parameters/Idem' }]
@@ -121,6 +150,7 @@ paths:
       responses:
         '200': { description: 'updatedAt, news, weather, shows (unavailable sections are null)' }
   /v1/rewards/summary: { get: { summary: 리워드 홈 요약, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RewardSummary' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/stats: { get: { summary: '포인트 현황 (KST 날짜별 earned·spent·balance, 합계·평균·최고·누적). days=7|30|90, 그 밖은 7', parameters: [{ name: days, in: query, schema: { type: integer, enum: [7, 30, 90] } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/attendance/claim: { post: { summary: 출석 (KST 하루 1회), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/timer/start: { post: { summary: 20분 타이머 시작 (서버 next_claim_at), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }

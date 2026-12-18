@@ -17,6 +17,7 @@ use Kkb\Services\Farm;
 use Kkb\Services\AuctionMeta;
 use Kkb\Services\Raffle;
 use Kkb\Services\Extras;
+use Kkb\Services\Social;
 use Kkb\Services\LottoDraws;
 use Kkb\Services\Market;
 use Kkb\Services\Owner;
@@ -45,6 +46,8 @@ final class App
     private MiniGames $mini;
     public Stores $stores;
     public Link $link;
+    /** 채팅(Matrix) 계정 로그인. 게스트 쿠키 인증일 때만 있다 */
+    public ?Services\MatrixLogin $matrix = null;
     public Ads $ads;
     public Live $live;
     public Fun $fun;
@@ -57,6 +60,7 @@ final class App
     public AuctionMeta $auctionMeta;
     public Raffle $raffle;
     public Extras $extras;
+    public Social $social;
     public LottoDraws $lotto;
     public Market $market;
     public Perks $perks;
@@ -84,6 +88,7 @@ final class App
         $this->game->meta = $this->auctionMeta;
         $this->stores = new Stores($db, $cfg);
         $this->link = new Link($db, $ledger);
+        if ($auth instanceof \Kkb\Auth\GuestCookieAuth) $this->matrix = new Services\MatrixLogin($db, $auth, $this->link);
         $this->ads = new Ads($db, "$data/ads.json");
         $this->live = new Live($db, $cfg, $ledger);
         $this->live->metaPath = "$data/auctions.json";
@@ -100,6 +105,7 @@ final class App
         $this->farm = new Farm($db, $ledger);
         $this->raffle = new Raffle($db, $ledger);
         $this->extras = new Extras($db, $ledger);
+        $this->social = new Social($db, $ledger);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
@@ -135,6 +141,7 @@ final class App
     {
         try {
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
@@ -167,7 +174,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -209,6 +216,13 @@ final class App
             ['GET', '#^/v1/bid/rooms$#', fn ($u) => $this->bidding->rooms($u)],
             ['POST', "#^/v1/bid/$id$#", fn ($u,$k,$a) => $this->bidding->bid($u,$a,$body())],
             ['GET', '#^/v1/rewards/ledger$#', fn ($u) => $this->rewards->ledgerList($u)],
+            ['GET', '#^/v1/profile/me$#', fn ($u) => $this->social->me($u)],
+            ['GET', '#^/v1/profile/user$#', fn ($u) => $this->social->byNick($req->query['nick'] ?? null)],
+            ['POST', '#^/v1/profile$#', fn ($u) => $this->social->update($u, $body())],
+            ['POST', '#^/v1/profile/decor/([a-z]{1,20})$#', fn ($u, $k, $a) => $this->social->buyDecor($u, $a)],
+            ['GET', '#^/v1/gifts$#', fn ($u) => $this->social->gifts($u)],
+            ['POST', '#^/v1/gifts$#', fn ($u) => $this->social->gift($u, $body())],
+            ['GET', '#^/v1/rewards/stats$#', fn ($u) => $this->rewards->stats($u, (int) ($req->query['days'] ?? 7))],
             ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
             ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
             ['POST', '#^/v1/rewards/timer/start$#', fn ($u) => $this->rewards->startTimer($u)],
@@ -265,6 +279,7 @@ final class App
             ['POST', "#^/v1/quiz/bank/$id/answer$#", fn ($u, $k, $a) => $this->quizBank->answer($u, $a, $body())],
             ['POST', "#^/v1/quiz/bank/$id/report$#", fn ($u, $k, $a) => $this->quizBank->report($u, $a, $body())],
             ['GET', '#^/v1/live$#', fn ($u) => $this->live->overview($u)],
+            ['GET', '#^/v1/live/results$#', fn ($u) => $this->live->results($u)],
             ['POST', '#^/v1/live/(\d{12})/register$#', fn ($u, $k, $a) => $this->live->register($u, $a)],
             ['POST', '#^/v1/live/(\d{12})/buy$#', fn ($u, $k, $a) => $this->live->buy($u, $a)],
             ['GET', '#^/v1/auctions$#', fn () => $this->game->auctions()],
@@ -336,6 +351,14 @@ final class App
         $this->rateLimit($ipKey, 5);
         [$uid, $cookie] = $this->auth->issue($req);
         return [200, ['userId' => $uid], ['Set-Cookie' => $cookie]];
+    }
+
+    /** 채팅 계정으로 로그인. IP당 분당 10회 */
+    private function matrixLogin(Request $req): array
+    {
+        if ($this->matrix === null) throw ApiError::notFound('없는 경로예요');
+        $this->rateLimit('mx:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 33), 10);
+        return $this->matrix->login($req);
     }
 
     private function rateLimit(string $uid, ?int $limit = null): void

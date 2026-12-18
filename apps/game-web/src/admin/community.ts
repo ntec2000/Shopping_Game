@@ -1,0 +1,139 @@
+/**
+ * 관리자: 톡·커뮤니티·쇼핑몰 관리 화면 (신고 처리·회원 제재·톡 관리·쇼핑몰 주문).
+ * 서버 경로는 Codex 담당(docs/tasks-talk-codex.md 4장). 서버가 아직 없으면(404) "서버 준비 중"을 보여 준다.
+ */
+import { h } from '../ui/dom.ts';
+
+type J = Record<string, any>;
+export interface Ctx {
+  req: <T = J>(method: 'GET' | 'POST', path: string, body?: unknown) => Promise<T>;
+  toast: (m: string, bad?: boolean) => void;
+  act: (btn: HTMLButtonElement, fn: () => Promise<unknown>) => void;
+  table: (head: string[], rows: (Node | string | number | null)[][], empty?: string) => HTMLElement;
+  inp: (attrs?: J) => HTMLInputElement;
+  field: (label: string, input: HTMLElement, hint?: string) => HTMLElement;
+  kst: (utc: string | null) => string;
+  isStatus: (e: unknown, s: number) => boolean;
+}
+
+const REASON: Record<string, string> = { spam: '도배·광고', abuse: '욕설·괴롭힘', sexual: '음란', scam: '사기', illegal: '불법 거래', minor: '청소년 위험', privacy: '개인정보 노출', other: '기타' };
+const KIND: Record<string, string> = { user: '회원', message: '톡 메시지', room: '톡 방', post: '동네 글', listing: '중고 거래', review: '리뷰', live: '라이브 경매', groupbuy: '공동구매' };
+const SANCTION: Record<string, string> = { warn: '경고', mute: '말 막기', suspend: '이용 정지', ban: '영구 정지' };
+const ORDER: Record<string, string> = { placed: '새 주문', accepted: '접수', ready: '준비 완료', picked: '수령', canceled: '취소', noshow: '안 옴' };
+const NEXT: Record<string, [string, string][]> = { placed: [['accept', '접수'], ['cancel', '취소']], accepted: [['ready', '준비 완료'], ['cancel', '취소']], ready: [['picked', '수령 확인'], ['noshow', '안 옴']] };
+
+/** 서버가 아직 없을 때 */
+async function guard(c: Ctx, box: HTMLElement, fn: () => Promise<void>) {
+  try { await fn(); }
+  catch (e) {
+    if (c.isStatus(e, 404)) box.replaceChildren(h('p', { class: 'ad-empty' }, '서버 기능이 아직 준비 중이에요 (Codex 작업: docs/tasks-talk-codex.md).'));
+    else throw e;
+  }
+}
+const sel = (opts: [string, string][], value = '') => {
+  const s = h('select', { class: 'ad-input' }, ...opts.map(([v, t]) => h('option', { value: v }, t))) as HTMLSelectElement;
+  s.value = value; return s;
+};
+const btn = (label: string, cls = 'ad-btn ad-btn--small') => h('button', { class: cls, type: 'button' }, label) as HTMLButtonElement;
+
+export function reports(c: Ctx) {
+  return async (box: HTMLElement) => guard(c, box, async () => {
+    const status = sel([['open', '처리 전'], ['hidden', '숨김'], ['actioned', '조치함'], ['dismissed', '문제 없음']], 'open');
+    const list = h('div', {});
+    const load = async () => {
+      const r = await c.req<{ rows: J[] }>('GET', `reports?status=${status.value}`);
+      list.replaceChildren(c.table(['신고 시각', '대상', '사유', '신고 수', '내용', '처리'], r.rows.map((x) => {
+        const memo = c.inp({ placeholder: '처리 메모', maxlength: 200 });
+        const acts = h('div', { class: 'ad-row' }, memo);
+        if (x.status === 'open') for (const [a, t, danger] of [['hide', '숨기기', true], ['action', '조치함', true], ['dismiss', '문제 없음', false]] as const) {
+          const b = btn(t, `ad-btn ad-btn--small${danger ? ' ad-btn--danger' : ''}`);
+          c.act(b, async () => { await c.req('POST', `reports/${x.id}/${a}`, { memo: memo.value.trim() }); c.toast(`${t} 처리했어요`); await load(); });
+          acts.append(b);
+        }
+        return [c.kst(x.createdAt), `${KIND[x.kind] ?? x.kind} · ${x.targetId}`, REASON[x.reason] ?? x.reason, String(x.count ?? 1), String(x.detail ?? '').slice(0, 120), acts];
+      }), '처리할 신고가 없어요'));
+    };
+    status.addEventListener('change', () => void load());
+    box.append(h('p', { class: 'ad-sub' }, '같은 대상이 3명 이상에게 신고되면 앱에서 먼저 가려져요. 최종 판단은 여기서 해요. 모든 처리는 변경 기록에 남아요.'), h('div', { class: 'ad-row' }, status), list);
+    await load();
+  });
+}
+
+export function sanctions(c: Ctx) {
+  return async (box: HTMLElement) => guard(c, box, async () => {
+    const uid = c.inp({ placeholder: '회원 ID (kg) 또는 톡 아이디 @이름:서버' });
+    const kind = sel(Object.entries(SANCTION) as [string, string][], 'warn');
+    const days = sel([['1', '1일'], ['3', '3일'], ['7', '7일'], ['30', '30일'], ['0', '기한 없음']], '3');
+    const reason = c.inp({ placeholder: '사유 (회원에게 보여요)', maxlength: 200 });
+    const go = btn('제재하기', 'ad-btn ad-btn--main');
+    const list = h('div', {});
+    const load = async () => {
+      const r = await c.req<{ rows: J[] }>('GET', 'sanctions?active=1');
+      list.replaceChildren(c.table(['회원', '종류', '사유', '시작', '끝', ''], r.rows.map((x) => {
+        const lift = btn('풀기');
+        c.act(lift, async () => { await c.req('POST', `sanctions/${x.id}/lift`, {}); c.toast('제재를 풀었어요'); await load(); });
+        return [x.userId, SANCTION[x.kind] ?? x.kind, x.reason, c.kst(x.createdAt), x.until ? c.kst(x.until) : '기한 없음', lift];
+      }), '진행 중인 제재가 없어요'));
+    };
+    c.act(go, async () => {
+      const id = uid.value.trim();
+      if (!id || !reason.value.trim()) { c.toast('회원과 사유를 넣어 주세요', true); return; }
+      if (kind.value === 'ban' && !confirm(`${id} 회원을 영구 정지할까요?`)) return;
+      await c.req('POST', `users/${encodeURIComponent(id)}/sanction`, { kind: kind.value, days: Number(days.value), reason: reason.value.trim() });
+      c.toast('제재했어요'); reason.value = ''; await load();
+    });
+    box.append(h('p', { class: 'ad-sub' }, '경고 → 말 막기(톡·글쓰기 불가) → 이용 정지 → 영구 정지 순서를 권해요. 톡 아이디면 톡 서버에도 같이 적용돼요.'),
+      h('div', { class: 'ad-row ad-row--wrap' }, uid, kind, days, reason, go), h('h3', { class: 'ad-h3' }, '진행 중'), list);
+    await load();
+  });
+}
+
+export function talk(c: Ctx) {
+  return async (box: HTMLElement) => guard(c, box, async () => {
+    const r = await c.req<{ server: J; reports: J[] }>('GET', 'talk');
+    const s = r.server ?? {};
+    const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
+    const room = c.inp({ placeholder: '방 ID (!로 시작)' }), ev = c.inp({ placeholder: '메시지 ID ($로 시작)' });
+    const redact = btn('메시지 지우기', 'ad-btn ad-btn--danger'), block = btn('방 막기', 'ad-btn ad-btn--danger');
+    c.act(redact, async () => { await c.req('POST', 'talk/redact', { roomId: room.value.trim(), eventId: ev.value.trim() }); c.toast('지웠어요'); });
+    c.act(block, async () => { if (!confirm('이 방을 막을까요? 모든 사람이 나가게 돼요.')) return; await c.req('POST', 'talk/block-room', { roomId: room.value.trim() }); c.toast('방을 막았어요'); });
+    box.append(
+      h('div', { class: 'ad-stats' }, stat(s.users ?? '-', '톡 가입자'), stat(s.activeToday ?? '-', '오늘 접속'), stat(s.rooms ?? '-', '방'), stat(s.mediaMb != null ? `${s.mediaMb}MB` : '-', '첨부 용량'), stat(s.version ?? '-', 'Synapse')),
+      h('h3', { class: 'ad-h3' }, '톡에서 들어온 신고'),
+      c.table(['시각', '방', '메시지', '신고자', '사유'], (r.reports ?? []).map((x) => [c.kst(x.at), x.roomId, x.eventId, x.reporter, String(x.reason ?? '').slice(0, 100)]), '톡 신고가 없어요'),
+      h('h3', { class: 'ad-h3' }, '직접 처리'), h('div', { class: 'ad-row ad-row--wrap' }, room, ev, redact, block),
+      h('p', { class: 'ad-note' }, '비밀 대화방(종단간 암호화)의 내용은 서버도 볼 수 없어요. 신고자가 보낸 내용으로만 판단해요.'));
+  });
+}
+
+export function orders(c: Ctx) {
+  return async (box: HTMLElement) => guard(c, box, async () => {
+    const status = sel(Object.entries(ORDER) as [string, string][], 'placed');
+    const list = h('div', {});
+    const load = async () => {
+      const r = await c.req<{ rows: J[] }>('GET', `orders?status=${status.value}`);
+      list.replaceChildren(c.table(['주문', '매장', '상품', '금액', '픽업', '처리'], r.rows.map((x) => {
+        const acts = h('div', { class: 'ad-row' });
+        for (const [a, t] of NEXT[x.status] ?? []) {
+          const b = btn(t, `ad-btn ad-btn--small${a === 'cancel' || a === 'noshow' ? ' ad-btn--danger' : ''}`);
+          c.act(b, async () => { await c.req('POST', `orders/${x.id}/${a}`, {}); c.toast(`${t} 처리했어요`); await load(); });
+          acts.append(b);
+        }
+        return [String(x.id), x.storeName ?? x.storeId, String(x.summary ?? ''), `${Number(x.total).toLocaleString('ko-KR')}원`, c.kst(x.pickupAt), acts];
+      }), '주문이 없어요'));
+    };
+    status.addEventListener('change', () => void load());
+    box.append(h('p', { class: 'ad-sub' }, '지금은 매장 결제(픽업 예약)만 받아요. 카드·간편결제는 PG 계약 뒤 서버 설정으로 켜요.'), h('div', { class: 'ad-row' }, status), list);
+    await load();
+  });
+}
+
+/** 기능 스위치 이름 (서버가 목록을 주면 보인다) */
+export const COMMUNITY_FEATURES: Record<string, [string, string]> = {
+  profile: ['프로필·등급', '대표 그림·꾸미기·새싹 등급'], gift: ['포인트 선물 [확인 필요]', '한도 있음. 법률 확인 전 끄는 것도 고려'],
+  talk: ['까까바톡', '메신저 전체'], calendar: ['캘린더', '일정·알림'], local: ['동네', '동네 인증·매장 지도·소식판'],
+  market: ['중고 거래·나눔', '돈은 당사자끼리, 청소년 글쓰기 불가'], groupbuy: ['공동구매', '매장에서 결제·수령'],
+  liveAuction: ['라이브 방송 경매', '무료 입찰, 낙찰자는 매장에서 구매'], meetup: ['모임', '일정·출석·회비 기록(돈 안 받음)'],
+  challenge: ['친구 챌린지', '내기 없음'], assistant: ['AI 쇼핑 도우미', '톡 서버 Ollama'], mall: ['쇼핑몰', '매장 결제(픽업)만'],
+  translate: ['번역 말풍선', '톡 서버 Ollama'], aiSummary: ['톡 AI 요약', '비밀 대화방 제외'],
+};

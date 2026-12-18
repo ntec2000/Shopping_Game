@@ -1,0 +1,55 @@
+/**
+ * 중고 거래·나눔. 앱은 돈을 받지 않는다(직거래·계좌이체는 당사자끼리). 흥정은 1:1 톡에서 가격 제안 카드로.
+ * - 청소년(만 19세 미만)은 글쓰기 불가(safety.allowed). 금지 품목·금지 낱말 막기, 개인정보 가리기.
+ * - 상태: 판매중 → 예약중 → 거래완료 (되돌리기는 예약중→판매중만)
+ */
+import { kitError } from '../kit/errors.ts';
+import { BANNED_CATEGORIES, bannedWord, maskPii } from './safety.ts';
+
+export const CATEGORIES = ['digital', 'appliance', 'furniture', 'kids', 'clothes', 'beauty', 'sports', 'hobby', 'books', 'food-sealed', 'plants', 'etc'] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type Status = 'selling' | 'reserved' | 'sold';
+export interface Listing { id: string; seller: string; title: string; body: string; price: number; category: Category; photos: string[]; dong: string; status: Status; createdAt: number }
+export const MAX_PRICE = 100_000_000;
+
+export function newListing(x: Omit<Listing, 'status' | 'createdAt'>, now: number): Listing {
+  if ((BANNED_CATEGORIES as readonly string[]).includes(x.category) || !(CATEGORIES as readonly string[]).includes(x.category)) throw kitError('invalid', '거래할 수 없는 품목이에요');
+  if (!Number.isInteger(x.price) || x.price < 0 || x.price > MAX_PRICE) throw kitError('invalid', '가격이 맞지 않아요');
+  if (!x.photos.length || x.photos.length > 10 || x.photos.some((u) => !u.startsWith('mxc://'))) throw kitError('uploadOnly', '사진 1~10장을 올려 주세요');
+  const title = x.title.replace(/\s+/g, ' ').trim().slice(0, 40), body = x.body.trim().slice(0, 2000);
+  if (!title || !body) throw kitError('required', '제목과 내용을 넣어 주세요');
+  const bad = bannedWord(`${title} ${body}`, true);
+  if (bad) throw kitError('invalid', `거래할 수 없는 품목이에요: ${bad}`);
+  return { ...x, title: maskPii(title).text, body: maskPii(body).text, status: 'selling', createdAt: now };
+}
+export const priceLabel = (p: number) => (p === 0 ? '나눔' : `${p.toLocaleString('ko-KR')}원`);
+const NEXT: Record<Status, Status[]> = { selling: ['reserved', 'sold'], reserved: ['selling', 'sold'], sold: [] };
+export function setStatus(l: Listing, to: Status, by: string): Listing {
+  if (by !== l.seller) throw kitError('ownerOnly', '판매자만 바꿀 수 있어요');
+  if (!NEXT[l.status].includes(to)) throw kitError('invalid', '바꿀 수 없는 상태예요');
+  return { ...l, status: to };
+}
+
+/* 톡 흥정: 가격 제안 → 수락/거절. 같은 거래에서 제안은 한 사람당 하루 5번 */
+export const OFFER = 'com.kkakkabatalk.offer';
+export function offerContent(l: Listing, price: number, myOffersToday: number) {
+  if (l.status !== 'selling') throw kitError('expired', '이미 예약·판매된 물건이에요');
+  if (l.price === 0) throw kitError('invalid', '나눔은 가격 제안이 없어요');
+  if (!Number.isInteger(price) || price <= 0 || price > l.price) throw kitError('invalid', '제안 가격이 맞지 않아요');
+  if (myOffersToday >= 5) throw kitError('limit', '오늘은 5번까지 제안할 수 있어요', { n: 5 });
+  return { msgtype: 'm.notice', body: `💬 ${l.title} ${price.toLocaleString('ko-KR')}원에 살 수 있을까요?`, [OFFER]: { listingId: l.id, price, action: 'offer' } };
+}
+export const offerReply = (listingId: string, price: number, accept: boolean) =>
+  ({ msgtype: 'm.notice', body: accept ? `✅ ${price.toLocaleString('ko-KR')}원 좋아요` : '🙏 이 가격은 어려워요', [OFFER]: { listingId, price, action: accept ? 'accept' : 'decline' } });
+export const SAFE_TIPS = ['사람 많은 곳에서 직접 만나 거래해요', '물건을 확인한 뒤 돈을 보내요', '선입금·택배 거래를 요구하면 의심해요', '앱 밖 메신저로 옮기자는 말은 조심해요'];
+
+/* 거래 후기: 거래완료 뒤 구매자·판매자만, 한 번씩 */
+export const MANNER_TAGS = ['약속을 잘 지켜요', '친절해요', '응답이 빨라요', '설명과 같아요', '시간 약속을 안 지켰어요', '불친절해요'] as const;
+export function tradeReview(l: Listing, me: string, buyer: string, tags: string[], done: readonly string[]) {
+  if (l.status !== 'sold') throw kitError('invalid', '거래가 끝난 뒤 남길 수 있어요');
+  if (me !== l.seller && me !== buyer) throw kitError('ownerOnly', '거래한 사람만 남길 수 있어요');
+  if (done.includes(me)) throw kitError('limit', '후기는 한 번만 남길 수 있어요', { n: 1 });
+  const ok = tags.filter((t) => (MANNER_TAGS as readonly string[]).includes(t)).slice(0, 3);
+  if (!ok.length) throw kitError('required', '하나 이상 골라 주세요');
+  return { listingId: l.id, from: me, to: me === l.seller ? buyer : l.seller, tags: ok };
+}

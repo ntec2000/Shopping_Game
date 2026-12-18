@@ -23,8 +23,16 @@ final class Request
             if (str_starts_with($k, 'HTTP_')) $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string) $v;
         }
         if (isset($_SERVER['CONTENT_TYPE'])) $headers['content-type'] = (string) $_SERVER['CONTENT_TYPE'];
-        $raw = (string) file_get_contents('php://input', false, null, 0, 65536); // 64KB 상한
+        // 본문 상한: 관리자 사진 올리기(3MB 사진 → base64 약 4MB)만 5MB, 나머지 64KB. 넘으면 자르지 않고 413
+        $limit = self::bodyLimit($uri);
+        $raw = (string) file_get_contents('php://input', false, null, 0, $limit + 1);
+        if (strlen($raw) > $limit) throw new ApiError(413, 'BODY_TOO_LARGE', '요청이 너무 커요');
         return new self(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), $uri, $headers, $raw, $_GET);
+    }
+
+    public static function bodyLimit(string $path): int
+    {
+        return str_starts_with($path, '/v1/admin/') ? 5_000_000 : 65_536;
     }
 
     public function header(string $name): ?string { return $this->headers[strtolower($name)] ?? null; }

@@ -54,6 +54,26 @@ final class GuestCookieAuth implements Auth
         return [$uid, $cookie];
     }
 
+    /** 유효한 쿠키면 그 계정, 없거나 무효면 null (채팅 계정 로그인에서 지금 기기 계정을 찾을 때). Origin은 부르는 쪽이 확인. */
+    public function peek(Request $req): ?string
+    {
+        try { return $this->userId(new Request('GET', $req->path, ['cookie' => $req->header('cookie') ?? ''], '')); }
+        catch (ApiError) { return null; }
+    }
+
+    /** 이미 있는 계정의 쿠키를 지금 token_version으로 새로 만든다. @return string Set-Cookie 값 */
+    public function cookieFor(string $uid): string
+    {
+        $ver = (int) ($this->db->one('SELECT token_version FROM kg_accounts WHERE user_id = ?', [$uid])['token_version'] ?? 0);
+        if ($ver < 1) throw new ApiError(401, 'UNAUTHORIZED', '로그인이 필요해요');
+        $exp = time() + self::TTL;
+        $val = "$uid.$ver.$exp." . $this->sign("$uid.$ver.$exp");
+        return sprintf('%s=%s; Path=%s; Max-Age=%d; HttpOnly; SameSite=Lax%s', self::COOKIE, $val, $this->cookiePath, self::TTL, $this->secure ? '; Secure' : '');
+    }
+
+    /** POST Origin 확인 (CSRF). 인증 밖 경로(채팅 계정 로그인)에서도 쓴다. */
+    public function requireOrigin(Request $req): void { $this->checkOrigin($req, true); }
+
     /** KG_ALLOWED_ORIGIN: 쉼표로 여러 개. https://kkakkaba.com 이면 https://www.kkakkaba.com 도 같이 허용 */
     private function originOk(string $origin): bool
     {

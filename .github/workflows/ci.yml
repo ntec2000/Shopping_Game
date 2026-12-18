@@ -32,3 +32,7 @@ jobs:
         run: find apps/api-php -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: 엔진 테스트
         run: php apps/api-php/tests/EngineTest.php
+      - name: 까까바톡 첨부 삭제 (가짜 Synapse)
+        run: php deploy/talk/tests/MediaDeleteTest.php
+      - name: 까까바톡 QR 로그인 중계함
+        run: php deploy/talk/tests/RendezvousTest.php

@@ -1,0 +1,26 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/../talk-api/Rendezvous.php';
+$dir = sys_get_temp_dir() . '/rv-' . bin2hex(random_bytes(3));
+$t = 1000;
+$r = new Rendezvous(['dir' => $dir, 'origin' => 'https://kkakkabatalk.com', 'perMinute' => 8], function () use (&$t) { return $t; });
+$pass = 0; $fail = 0;
+$check = function (bool $ok, string $name) use (&$pass, &$fail) { $ok ? $pass++ : $fail++; if (!$ok) echo "FAIL $name\n"; };
+$rid = str_repeat('A', 22); $O = 'https://kkakkabatalk.com';
+$box = json_encode(['pub' => str_repeat('b', 87), 'iv' => str_repeat('c', 16), 'data' => str_repeat('d', 60)]);
+$check($r->handle('GET', "rid=$rid", '', '1.1.1.1', $O)[0] === 404, '빈 칸');
+$check($r->handle('POST', "rid=$rid", $box, '1.1.1.1', $O)[0] === 201, '넣기');
+$check($r->handle('POST', "rid=$rid", $box, '1.1.1.1', $O)[0] === 409, '두 번 못 넣음');
+[$s, $res] = $r->handle('GET', "rid=$rid", '', '1.1.1.1', $O);
+$check($s === 200 && $res['box']['iv'] === str_repeat('c', 16), '꺼내기');
+$check($r->handle('GET', "rid=$rid", '', '1.1.1.1', $O)[0] === 404, '한 번 꺼내면 지움');
+$rid2 = str_repeat('B', 22);
+$r->handle('POST', "rid=$rid2", $box, '2.2.2.2', $O); $t += 121;
+$check($r->handle('GET', "rid=$rid2", '', '2.2.2.2', $O)[0] === 410, '2분 지나면 만료');
+$check($r->handle('POST', 'rid=../../etc', $box, '3.3.3.3', $O)[0] === 400, '이상한 칸 이름');
+$check($r->handle('POST', "rid=$rid", '{"pub":"x"}', '3.3.3.3', $O)[0] === 400, '이상한 상자');
+$check($r->handle('GET', "rid=$rid", '', '3.3.3.3', 'https://evil.example')[0] === 403, '다른 사이트');
+for ($i = 0; $i < 8; $i++) $r->handle('GET', "rid=$rid", '', '9.9.9.9', $O);
+$check($r->handle('GET', "rid=$rid", '', '9.9.9.9', $O)[0] === 429, '횟수 제한');
+echo "Rendezvous: $pass passed, $fail failed\n";
+exit($fail ? 1 : 0);

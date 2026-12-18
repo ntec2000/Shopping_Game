@@ -20,6 +20,9 @@ export function mePage(): Page {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
       el.replaceChildren(nickCard(), levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
+          h('a', { class: 'me__link', href: '#/profile' }, h('b', {}, '내 프로필'), h('small', {}, '등급·꾸미기·포인트 선물')),
+          h('a', { class: 'me__link', href: '#/points' }, h('b', {}, '포인트 현황'), h('small', {}, '날짜별 그래프')),
+          h('a', { class: 'me__link', href: '#/mybox' }, h('b', {}, '내 경매함'), h('small', {}, '관심 경매·낙찰 기록')),
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
           h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '1,000P → 1,000원')),
           h('a', { class: 'me__link', href: '#/prize?tab=wallet' }, h('b', {}, '내 지갑'), h('small', {}, '경품 쿠폰 QR')),
@@ -41,6 +44,7 @@ export function mePage(): Page {
     return h('section', { class: 'wallet me__wallet', 'aria-label': '내 포인트' },
       h('p', { class: 'wallet__label' }, '모은 포인트'),
       h('p', { class: 'wallet__amount num' }, fmtPoint(sum.points)),
+      h('a', { class: 'wallet__more', href: '#/points' }, '포인트 현황 그래프 보기 ›'),
       h('p', { class: 'wallet__note' }, sum.linked ? '까까바 앱과 연결됨' : '앱·웹을 다시 열어도 포인트는 그대로 남아요'));
   }
   function byCategory(sum: RewardSummary) {

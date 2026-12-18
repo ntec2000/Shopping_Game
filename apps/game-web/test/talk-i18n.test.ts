@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LANGS, pickLang, setLang, t, errorText, typing, listTime, dayDivider } from '../src/talk/i18n/index.ts';
+import { ko } from '../src/talk/i18n/ko.ts';
+import { kitError } from '../src/talk/kit/errors.ts';
+
+const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+
+test('모든 언어가 모든 문구를 같은 자리표시와 함께 가진다', async () => {
+  for (const { code } of LANGS) {
+    if (code === 'ko') continue;
+    const mod = await import(`../src/talk/i18n/${code}.ts`);
+    const d = mod[code] as Record<string, string>;
+    for (const k of Object.keys(ko) as (keyof typeof ko)[]) {
+      assert.ok(typeof d[k] === 'string' && d[k].trim(), `${code} ${k} 빠짐`);
+      assert.equal(holes(d[k]), holes(ko[k]), `${code} ${k} 자리표시 다름`);
+    }
+    assert.equal(Object.keys(d).length, Object.keys(ko).length, `${code} 남는 키`);
+  }
+});
+
+test('기기 언어 고르기', () => {
+  assert.equal(pickLang(['zh-TW']), 'zhTW'); assert.equal(pickLang(['zh-Hant-HK']), 'zhTW'); assert.equal(pickLang(['zh-CN']), 'zh');
+  assert.equal(pickLang(['tl-PH']), 'fil'); assert.equal(pickLang(['de-DE', 'vi-VN']), 'vi'); assert.equal(pickLang(['de']), 'ko');
+});
+
+test('문구·오류·날짜가 고른 언어로', async () => {
+  await setLang('en');
+  assert.equal(t('friends.all', { n: 1200 }), 'Friends 1,200');
+  assert.equal(errorText(kitError('limit', '사진은 10장까지예요', { n: 10 })), 'Up to 10 allowed');
+  assert.equal(errorText(new Error('P2P_TIMEOUT')), 'No response, sending via server');
+  assert.equal(typing(['Mina', 'Jun', 'Ari']), 'Mina and 2 others are typing');
+  const ts = Date.UTC(2026, 11, 18, 3);
+  assert.match(dayDivider(ts), /December 18, 2026/);
+  assert.equal(listTime(ts - 2 * 86_400_000 * 400, ts).includes('2024'), true);
+  await setLang('ja');
+  assert.equal(t('msg.nudge', { a: 'A', b: 'B' }), 'AさんがBさんをつつきました');
+  await setLang('ko');
+  assert.equal(errorText(kitError('limit', '사진은 10장까지예요', { n: 10 })), '사진은 10장까지예요');
+  assert.equal(t('time.min', { n: 5 }), '5분 전');
+});
