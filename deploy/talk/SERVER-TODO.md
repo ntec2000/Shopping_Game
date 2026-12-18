@@ -38,5 +38,12 @@
 4. 확인: 토큰 없이 부르면 `401`, 설정 파일이 없으면 `503`
    `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/media-delete.php`
 
-## 6. 알게 된 문제
+## 6. P2P 파일 전송 중계 서버(TURN)
+1. coturn 설치 (Docker `coturn/coturn` 또는 WSL), [turnserver.example.conf](turnserver.example.conf) 적용, 무작위 비밀값 하나 만들기
+2. 공유기에서 3478(UDP·TCP), 5349(TCP), 49160-49200(UDP)을 서버 PC로 연결 (공유기 관리자 접속이 필요)
+3. homeserver.yaml에 `turn_uris`, `turn_shared_secret`(같은 비밀값) 넣고 Synapse 재시작
+4. 확인: 로그인한 상태로 `/_matrix/client/v3/voip/turnServer`가 `uris`를 돌려줌
+- TURN 없이도 같은 와이파이 등 직접 연결되는 경우는 P2P가 되지만, 기본 설정(중계로만)에서는 TURN이 있어야 P2P가 켜집니다. 없으면 자동으로 서버로 보냅니다.
+
+## 7. 알게 된 문제
 - `db/mariadb/0025_v14.sql`의 `kg_month_plans`가 MariaDB 10.11에서 만들어지지 않습니다 (`ERROR 1901`: `CHAR(7)` 열에 `IF()` 생성 열). `VARCHAR(7)`로 바꾸면 됩니다. 운영 10.6에서도 같은지 확인이 필요하고, 0025를 이미 실행했다면 표가 없을 수 있습니다: `SHOW TABLES LIKE 'kg_month_plans';`
