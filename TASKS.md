@@ -1,13 +1,19 @@
-# TASKS.md — Claude · Codex · Ollama 작업 나누기
+# TASKS.md — Claude · Codex · Gemini · Ollama 작업 나누기
 
-세 AI가 같은 프로젝트에서 일합니다. 같은 파일을 동시에 고치면 충돌이 나므로 **AI마다 담당을 나누고**, 넘길 일은 아래 "서로에게 요청"에 적습니다.
+여러 AI가 같은 프로젝트에서 일합니다. 같은 파일을 동시에 고치면 충돌이 나므로 **AI마다 담당을 나누고**, 넘길 일은 아래 "서로에게 요청"에 적습니다.
 
 ## 누가 무엇을
 | AI | 어디서 일함 | 담당 | 브랜치 |
 |---|---|---|---|
 | **Claude** (Anthropic) | 클라우드 / 사용자 PC Remote Control | 화면 `apps/game-web/` 전부(디자인·`theme.css`·화면 시험), 톡 부품 `apps/game-web/src/talk/**`, 16개 언어 `talk/i18n`, 관리자 화면 `src/admin/`, `deploy/CHECKLIST-*.md`, `deploy/talk/*.md`·설정 예시, `README.md`, 기획·인수인계 문서 `docs/tasks-*.md` | `claude/…` |
 | **Codex** (OpenAI) | GitHub / 톡 서버 PC | 서버 `apps/api-php/`(PHP API·시험), SQL `db/mariadb/`, 엔진 `packages/engine/`, 톡 서버 PHP `deploy/talk/talk-api/`, Ollama 연결 코드 | `codex/…` |
+| **Gemini** (Google) | Codex가 연결해 부름 (12-18 사용자 지시 예정) | 검토·조사 보조(코드 리뷰 의견, 자료 조사, 번역 검수 초안), 앱 AI 기능의 다른 선택지(Gemini API). **저장소에 직접 커밋하지 않음** — 결과는 Codex 또는 Claude가 확인해서 커밋. 맡길 일은 "서로에게 요청"에 `→ Gemini`로 적음 | 없음 (필요하면 `gemini/…`) |
 | **Ollama** (톡 서버 PC의 로컬 모델) | 톡 서버 PC 안에서만 | ① 앱 안 AI 기능의 실행 엔진: 톡 AI 요약·번역 말풍선·AI 쇼핑 도우미·관리자 글 초안 ② Codex의 보조(코드 초안·검토). **저장소에 직접 커밋하지 않음** — 결과는 Codex가 확인해서 커밋 | 없음 |
+
+### 앱 AI 공급자 고르기 (Ollama · Gemini · Claude)
+- 앱 안 AI(톡 요약·번역 말풍선·쇼핑 도우미·관리자 글 초안)는 `talk-api` 설정 `ai.provider = ollama | gemini | claude` 로 고릅니다. 기본은 비용이 없는 `ollama`.
+- 요청·응답 모양은 공급자와 상관없이 같습니다(화면 부품 그대로). 키(`GEMINI_API_KEY` 등)는 `talk-api-config.php`·`config.php`에만, 저장소 X.
+- 외부 공급자(Gemini·Claude)로 보낼 때도 비밀 대화방·개인정보는 보내지 않고, 사용자 설정에서 끌 수 있게 합니다.
 
 ### Ollama 연결 규칙
 - Ollama(`127.0.0.1:11434`)는 톡 서버 PC 밖으로 열지 않습니다. 앱은 `deploy/talk/talk-api/`(Codex 담당)를 거쳐서만 부릅니다(로그인 확인·횟수 제한).
@@ -36,6 +42,8 @@
 | 이메일 인증 서버 `/v1/auth/email/*` | Codex | | 요청 |
 | 쇼핑몰 주문 서버 (결제는 매장만) | Codex | | 요청 |
 | AI 요약·번역·쇼핑 도우미를 Ollama로 (talk-api) | Codex + Ollama | | 요청 |
+| Gemini·Claude 연결 (작업 보조 + 앱 AI 공급자 선택) | Codex + Gemini | | 사용자 지시 예정 |
+| 16개 언어 번역 검수 초안 | Gemini → Claude 반영 | | 요청 |
 | 공동구매·라이브 경매 확정, 단골 도장 QR 서명 | Codex | | 요청 |
 | 로고 원래 색 | Claude | PR #10 | 리뷰 대기 |
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |

@@ -38,7 +38,7 @@
    - 톡 쪽 제재는 톡 서버 PC의 Synapse 관리자 API(계정 비활성화, 메시지 지우기, 방 막기, `event_reports` 목록)를 **talk-api에 서버 간 비밀키로** 감싸서, 쇼핑 관리자 화면이 쇼핑 PHP를 거쳐 부르게.
 2. **이메일 인증** (사용자 요청 12-18) — `POST /v1/auth/email/start`(6자리 코드, 10분, 해시 저장, 5번 틀리면 끝, IP·메일당 횟수 제한), `POST /v1/auth/email/verify`. SMTP 설정은 `config.php`(저장소 X). 톡 계정 이메일은 Synapse `email:` 설정이 따로 처리(예시 12번).
 3. **쇼핑몰 주문** — `talk/app/mall.ts`와 같은 금액 계산을 서버에서 다시 하고(`expectTotal` 비교), 재고 잠금, 주문 상태 흐름 `placed→accepted→ready→picked|canceled|noshow`. **결제는 PG 계약 전까지 매장 결제(픽업)만**(`PAYMENT_ENABLED=false`).
-4. **AI (Ollama 사용 가능)** — 톡 AI 요약(`summaryRequest`), 번역 말풍선, AI 쇼핑 도우미(`assistantRequest`/`assistantPicks`)의 요청 모양이 부품에 있다. 톡 서버 PC의 Ollama(`http://127.0.0.1:11434/api/chat`)를 **talk-api 안에서만** 부르고 밖에 열지 말 것(인증·횟수 제한·비밀 대화방 제외). 기존 `KG_AI_KEY`(AiDraft)와는 설정으로 고를 수 있게.
+4. **AI (Ollama 사용 가능)** — 톡 AI 요약(`summaryRequest`), 번역 말풍선, AI 쇼핑 도우미(`assistantRequest`/`assistantPicks`)의 요청 모양이 부품에 있다. 톡 서버 PC의 Ollama(`http://127.0.0.1:11434/api/chat`)를 **talk-api 안에서만** 부르고 밖에 열지 말 것(인증·횟수 제한·비밀 대화방 제외). 기존 `KG_AI_KEY`(AiDraft)와는 설정으로 고를 수 있게. **공급자 선택 `ai.provider = ollama | gemini | claude`** (사용자 12-18: Gemini도 연결 예정). 셋 다 같은 요청·응답 모양으로 감싸고, 실패하면 다음 공급자로 넘기지 말고 오류로 돌려줄 것(비밀 내용이 뜻밖의 외부로 가지 않게).
 5. **공동구매·라이브 경매 확정** — 방 안 기록은 Matrix 이벤트, 최종 인원·낙찰은 서버가 서명한 결과로 매장 쿠폰 발급(돈 받지 않음).
 6. **단골 도장 QR 서명** — `kkbstamp:v1:<storeId>:<5분창>:<sig>` (HMAC-SHA256 base64url 43자), 하루 1개, 10개면 매장 쿠폰.
 7. **기능 스위치 추가** — `talk, calendar, local, market, groupbuy, liveAuction, meetup, challenge, assistant, mall, translate, aiSummary` (Claude가 관리자 화면 스위치와 함께 이 PR에서 넣는 중, 충돌 나면 Codex 쪽을 기준으로 맞춤).

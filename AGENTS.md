@@ -1,4 +1,4 @@
-# AGENTS.md — 이 저장소에서 일하는 AI(Claude·Codex·Ollama) 공통 규칙
+# AGENTS.md — 이 저장소에서 일하는 AI(Claude·Codex·Gemini·Ollama) 공통 규칙
 
 까까바 흥정 게임쇼핑 + 까까바톡: 게임으로 포인트를 모아 동네 매장 할인권으로 바꾸는 웹 앱(PWA)과,
 톡(Matrix 메신저)·게임·쇼핑·경매·흥정을 합친 종합 커뮤니티 앱.
