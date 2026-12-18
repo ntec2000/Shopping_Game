@@ -31,5 +31,12 @@
 3. 먼저 확인: 쇼핑 API 서버에서 `curl -s "http://127.0.0.1:18008/_matrix/federation/v1/openid/userinfo?access_token=x"` → `M_UNKNOWN_TOKEN` 같은 JSON이 오면 연결됨
    - 쇼핑 API가 kkakkaba.com(다른 서버)에 있으면 18008이 그 서버에서 안 보입니다. 이때는 openid만 따로 여는 방법을 정해야 합니다(사용자 결정).
 
-## 5. 알게 된 문제
+## 5. 첨부 원본 삭제 켜기 (사용자 결정 12-18: 서버 PC에 둠)
+1. 첨부 삭제 전용 Synapse 관리자 계정을 만들고 그 계정의 access token을 받음 (사용자가 직접)
+2. [talk-api-config.example.php](talk-api-config.example.php)를 `C:\xampp\talk-api-config.php`로 복사해 값 채우기 (웹 루트 밖)
+3. `talk-api/`의 `media-delete.php`, `MediaDelete.php` **두 파일만** `C:\xampp\htdocs\kkakkabatalk.com\talk-api\`에 복사
+4. 확인: 토큰 없이 부르면 `401`, 설정 파일이 없으면 `503`
+   `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/media-delete.php`
+
+## 6. 알게 된 문제
 - `db/mariadb/0025_v14.sql`의 `kg_month_plans`가 MariaDB 10.11에서 만들어지지 않습니다 (`ERROR 1901`: `CHAR(7)` 열에 `IF()` 생성 열). `VARCHAR(7)`로 바꾸면 됩니다. 운영 10.6에서도 같은지 확인이 필요하고, 0025를 이미 실행했다면 표가 없을 수 있습니다: `SHOW TABLES LIKE 'kg_month_plans';`
