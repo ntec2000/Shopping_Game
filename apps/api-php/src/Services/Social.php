@@ -64,7 +64,7 @@ final class Social
 
     public function byNick(mixed $nick): array
     {
-        $nick = is_string($nick) ? trim(rawurldecode($nick)) : '';
+        $nick = is_string($nick) ? trim($nick) : '';
         $w = $nick === '' ? null : $this->db->one('SELECT user_id FROM kg_reward_wallets WHERE nickname = ?', [$nick]);
         if (!$w) throw ApiError::notFound('없는 닉네임이에요');
         return $this->view($w['user_id'], false);

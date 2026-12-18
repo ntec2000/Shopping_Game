@@ -53,6 +53,15 @@ password_config:
 # 7) 첨부·링크 미리보기
 max_upload_size: 20M           # Apache LimitRequestBody와 맞춘다
 max_event_delay_duration: 24h  # 예약 메시지(MSC4140): 서버가 대신 보내 앱을 닫아도 간다. 비우면 예약 기능 꺼짐
+retention:                     # 방 자동 삭제(1일·1주·1달, m.room.retention). 기간 지난 메시지는 바로 숨기고 아래 주기로 지운다
+  enabled: true
+  allowed_lifetime_min: 1d
+  allowed_lifetime_max: 1y
+  purge_jobs:
+    - longest_max_lifetime: 7d
+      interval: 6h
+    - shortest_max_lifetime: 7d
+      interval: 1d
 url_preview_enabled: false     # 켜면 서버가 남의 주소를 대신 열어 SSRF 위험이 생긴다
 dynamic_thumbnails: false
 

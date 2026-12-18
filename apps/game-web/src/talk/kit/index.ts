@@ -11,3 +11,7 @@ export * from './poll.ts';
 export * from './drawer.ts';
 export * from './schedule.ts';
 export * from './card.ts';
+export * from './groups.ts';
+export * from './community.ts';
+export * from './feed.ts';
+export * from './secure.ts';
