@@ -22,8 +22,7 @@ final class Stores
         $stores = $this->db->all('SELECT id, name, type, intro, hue, status FROM kg_stores WHERE owner_id = ? ORDER BY created_at', [$userId]);
         foreach ($stores as &$s) {
             $s['hue'] = (int) $s['hue'];
-            $s['items'] = array_map(fn ($i) => ['id' => $i['id'], 'name' => $i['name'], 'price' => (int) $i['price'], 'img' => $i['img']],
-                $this->db->all('SELECT id, name, price, img FROM kg_store_items WHERE store_id = ? ORDER BY created_at', [$s['id']]));
+            $s['items'] = $this->items($s['id']);
         }
         return ['stores' => $stores, 'minItemsForGames' => (int) $this->cfg->get('stores.minItemsForGames'), 'maxItems' => (int) $this->cfg->get('stores.maxItems')];
     }
@@ -45,20 +44,21 @@ final class Stores
     }
 
     /** @param mixed $image data:image/(jpeg|png|webp);base64,... (선택) */
-    public function addItem(string $userId, string $storeId, mixed $name, mixed $price, mixed $image): array
+    public function addItem(string $userId, string $storeId, mixed $name, mixed $price, mixed $image, mixed $detail=''): array
     {
         $name = self::text($name, 1, 40, '상품 이름은 1~40자로 적어 주세요');
         if (!is_int($price) || $price < 100 || $price > 100_000_000 || $price % 100 !== 0) throw ApiError::badRequest('INVALID_PRICE', '가격은 100원 단위로 100원~1억원 사이예요');
+        $detail = self::detail($detail);
         $png = null;
-        if ($image !== null && $image !== '') $png = $this->decodeImage($image);
-        return $this->db->tx(function () use ($userId, $storeId, $name, $price, $png) {
+        if ($image !== null && $image !== '') $png = ProductImage::decode($image,$this->cfg);
+        return $this->db->tx(function () use ($userId, $storeId, $name, $price, $png, $detail) {
             $s = $this->db->one('SELECT id FROM kg_stores WHERE id = ? AND owner_id = ? FOR UPDATE', [$storeId, $userId]);
             if (!$s) throw ApiError::notFound('매장을 찾을 수 없어요');
             $n = (int) $this->db->one('SELECT COUNT(*) AS n FROM kg_store_items WHERE store_id = ?', [$storeId])['n'];
             if ($n >= (int) $this->cfg->get('stores.maxItems')) throw ApiError::conflict('ITEM_LIMIT', '상품은 ' . $this->cfg->get('stores.maxItems') . '개까지예요');
             $id = $storeId . '-' . bin2hex(random_bytes(3));
             $img = $png ? $this->saveImage($png, $id) : null;
-            $this->db->run('INSERT INTO kg_store_items (id, store_id, name, price, img) VALUES (?, ?, ?, ?, ?)', [$id, $storeId, $name, $price, $img]);
+            $this->db->run('INSERT INTO kg_store_items (id, store_id, name, price, img,detail) VALUES (?, ?, ?, ?, ?,?)', [$id, $storeId, $name, $price, $img,$detail]);
             return ['id' => $id, 'img' => $img];
         });
     }
@@ -66,30 +66,57 @@ final class Stores
     public function removeItem(string $userId, string $storeId, string $itemId): array
     {
         $this->db->tx(function () use ($userId, $storeId, $itemId) {
-            $i = $this->db->one('SELECT i.img FROM kg_store_items i JOIN kg_stores s ON s.id = i.store_id WHERE i.id = ? AND s.id = ? AND s.owner_id = ? FOR UPDATE', [$itemId, $storeId, $userId]);
+            $i = $this->db->one('SELECT i.img,i.photos_json FROM kg_store_items i JOIN kg_stores s ON s.id = i.store_id WHERE i.id = ? AND s.id = ? AND s.owner_id = ? FOR UPDATE', [$itemId, $storeId, $userId]);
             if (!$i) throw ApiError::notFound('상품을 찾을 수 없어요');
             $this->db->run('DELETE FROM kg_store_items WHERE id = ?', [$itemId]);
-            if ($i['img'] && $this->uploadDir !== '') @unlink($this->uploadDir . '/' . basename((string) $i['img']));
+            if ($this->uploadDir !== '') foreach (self::photos($i) as $file) @unlink($this->uploadDir . '/' . basename($file));
         });
         return ['ok' => true];
     }
 
-    private function decodeImage(mixed $data): \GdImage
+    private static function detail(mixed $text): string
     {
-        if (!is_string($data) || preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#', $data, $m) !== 1) throw ApiError::badRequest('INVALID_IMAGE', '사진은 JPG·PNG·WEBP만 올릴 수 있어요');
-        $bin = base64_decode($m[2], true);
-        if ($bin === false || strlen($bin) > (int) $this->cfg->get('stores.maxImageBytes')) throw ApiError::badRequest('IMAGE_TOO_LARGE', '사진이 너무 커요 (3MB까지)');
-        if (!function_exists('imagecreatefromstring')) throw new ApiError(503, 'IMAGE_UNSUPPORTED', '서버에서 사진 처리를 지원하지 않아요 (PHP GD 확장 필요)');
-        $info = @getimagesizefromstring($bin);
-        if (!$info || $info[0] > 6000 || $info[1] > 6000 || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) throw ApiError::badRequest('INVALID_IMAGE', '사진 파일을 읽을 수 없어요');
-        $src = @imagecreatefromstring($bin);
-        if (!$src) throw ApiError::badRequest('INVALID_IMAGE', '사진 파일을 읽을 수 없어요');
-        // 가운데를 정사각형으로 잘라 384px로 다시 그린다
-        $w = imagesx($src); $h = imagesy($src); $side = min($w, $h);
-        $dst = imagecreatetruecolor(384, 384);
-        imagecopyresampled($dst, $src, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), 384, 384, $side, $side);
-        imagedestroy($src);
-        return $dst;
+        if (!is_string($text) || mb_strlen($text)>500) throw ApiError::badRequest('BAD_DETAIL','상세 설명은 500자까지예요');
+        return trim(strip_tags($text));
+    }
+
+    public static function photos(array $item): array
+    {
+        return json_decode($item['photos_json']??'null',true) ?? ($item['img']?[$item['img']]:[]);
+    }
+
+    public function items(string $sid): array
+    {
+        $rows=$this->db->all('SELECT id,name,price,img,photos_json,detail FROM kg_store_items WHERE store_id=? ORDER BY created_at',[$sid]);
+        foreach ($rows as &$row) {
+            $row['photos']=self::photos($row);
+            unset($row['photos_json']);
+        }
+        return $rows;
+    }
+
+    public function updateItem(string $owner,string $sid,string $id,string $op,array $body): array
+    {
+        return $this->db->tx(function () use ($owner,$sid,$id,$op,$body) {
+            $row=$this->db->one('SELECT i.* FROM kg_store_items i JOIN kg_stores s ON s.id=i.store_id WHERE i.store_id=? AND i.id=? AND s.owner_id=? FOR UPDATE',[$sid,$id,$owner]);
+            if (!$row) throw ApiError::notFound('상품을 찾을 수 없어요');
+            if ($op==='meta') {
+                $detail=self::detail($body['detail']??null);
+                $this->db->run('UPDATE kg_store_items SET detail=? WHERE id=?',[$detail,$id]);
+                return compact('id','detail');
+            }
+            $photos=self::photos($row);
+            if (count($photos)>=8) throw ApiError::conflict('PHOTO_LIMIT','사진은 8장까지예요');
+            $file = $this->saveImage(ProductImage::decode($body['image']??null,$this->cfg),'item-'.bin2hex(random_bytes(12)));
+            $photos[] = $file;
+            try {
+                $this->db->run('UPDATE kg_store_items SET img=?,photos_json=? WHERE id=?',[$photos[0],json_encode($photos),$id]);
+            } catch (\Throwable $e) {
+                @unlink($this->uploadDir.'/'.basename($file));
+                throw $e;
+            }
+            return ['id'=>$id,'img'=>$photos[0],'photos'=>$photos];
+        });
     }
 
     private function saveImage(\GdImage $img, string $id): string

@@ -102,6 +102,8 @@ final class App
         $this->extras = new Extras($db, $ledger);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
+        $this->plans = new Services\Plans($db,$cfg,$this->mini);
+        $this->haggle = new Services\Haggle($db,$cfg,$ledger);
         $this->market = new Market($db, $cfg);
         $this->owner = new Owner($db, $cfg, $this->market);
         $this->admin->v10 = new AdminV10($db, $cfg, $this->owner);
@@ -121,6 +123,8 @@ final class App
         $this->liveFeed = new Services\LiveFeed($db,$this->events);
     }
 
+    private Services\Plans $plans;
+    private Services\Haggle $haggle;
     public Services\Bidding $bidding;
     public Services\LiveFeed $liveFeed;
 
@@ -163,7 +167,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -194,6 +198,12 @@ final class App
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
         $routes = [
+            ['POST','#^/v1/lounge/clear$#',fn($u,$k)=>$this->rewards->lounge($u,$body(),$k)],
+            ['GET','#^/v1/prize/wheel$#',fn($u)=>$this->plans->wheel($u,is_string($req->query['store']??null)?$req->query['store']:'')],
+            ['POST','#^/v1/prize/draw$#',fn($u)=>$this->plans->draw($u,$body())],
+            ['GET','#^/v1/wallet$#',fn($u)=>$this->plans->wallet($u)],
+            ['GET','#^/v1/haggle/state$#',fn($u)=>$this->haggle->state($u)],
+            ['POST','#^/v1/haggle/(aim|wide)$#',fn($u,$k,$a)=>$this->haggle->state($u,$a,$body())],
             ['GET', '#^/v1/(?:rewards/)?summary$#', fn ($u) => $this->rewards->summary($u) + $this->bidding->nickname($u)],
             ['POST', '#^/v1/me/nickname$#', fn ($u) => $this->bidding->rename($u,$body()['nickname']??null)],
             ['GET', '#^/v1/bid/rooms$#', fn ($u) => $this->bidding->rooms($u)],

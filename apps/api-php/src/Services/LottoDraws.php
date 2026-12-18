@@ -15,7 +15,7 @@ final class LottoDraws
     /** 공개 조회 주소 (회차 번호를 붙임). 바뀌면 config.php KG_LOTTO_URL 로 덮어쓴다 */
     public string $url = 'https://www.dhlottery.co.kr/lt645/selectPstLt645InfoNew.do?srchDir=center&srchLtEpsd=';
     public ?\Closure $fetcher = null;
-    private const MAX_BYTES = 500_000, AUTO_EVERY_MS = 6 * 3_600_000;
+    private const MAX_BYTES = 2_000_000, AUTO_EVERY_MS = 6 * 3_600_000;
 
     public function __construct(private readonly Db $db) {}
 
@@ -24,7 +24,7 @@ final class LottoDraws
     {
         $this->autoSync();
         $rows = $this->db->all('SELECT round, draw_date, n1, n2, n3, n4, n5, n6, bonus FROM kg_lotto_draws ORDER BY round');
-        return ['source' => '동행복권 공개 당첨 번호', 'count' => count($rows),
+        return ['source' => '동행복권 공개 당첨 번호', 'count' => count($rows), 'sample'=>false,
             'draws' => array_map(fn ($r) => [(int) $r['round'], (string) ($r['draw_date'] ?? ''), (int) $r['n1'], (int) $r['n2'], (int) $r['n3'], (int) $r['n4'], (int) $r['n5'], (int) $r['n6'], (int) $r['bonus']], $rows)];
     }
 
@@ -41,12 +41,41 @@ final class LottoDraws
 
     public function latest(): int { return (int) ($this->db->one('SELECT MAX(round) AS r FROM kg_lotto_draws')['r'] ?? 0); }
 
-    /** 다음 회차부터 최대 $max개 가져오기. 아직 추첨 전이거나 실패하면 멈춘다 */
-    public function sync(int $max = 60): array
+    /** CLI only. Resume holes after an interrupted import, including holes below a manual entry. */
+    public function backfill(): array
     {
-        $added = 0; $from = $this->latest() + 1; $err = null;
+        if (!$this->db->one("SELECT GET_LOCK('kg.lotto.backfill',0) ok")['ok'])
+            return ['added'=>0,'latest'=>$this->latest(),'error'=>'이미 수집 중이에요'];
+        try {
+            $html = $this->get('https://www.dhlottery.co.kr/lt645/result');
+            if (!preg_match('/id=["\']opt_val["\'][^>]*value=["\']([1-9]\d{0,3})["\']/i',$html??'',$m))
+                return ['added'=>0,'latest'=>$this->latest(),'error'=>'최신 회차를 확인할 수 없어요'];
+            $known = array_flip(array_column($this->db->all('SELECT round FROM kg_lotto_draws'),'round'));
+            $added=0;
+            $error=null;
+            for ($r=1;$r<=(int)$m[1];$r++) {
+                if (isset($known[$r])) continue;
+                if (!$this->fetcher) sleep(1);
+                $result=$this->sync(1,$r);
+                if (!$result['added']) {
+                    $error=$result['error']??"{$r}회 자료가 없어요";
+                    break;
+                }
+                $added++;
+            }
+            return ['added'=>$added,'latest'=>$this->latest(),'error'=>$error];
+        } finally {
+            $this->db->one("SELECT RELEASE_LOCK('kg.lotto.backfill')");
+        }
+    }
+
+    /** 다음 회차부터 최대 $max개 가져오기. 아직 추첨 전이거나 실패하면 멈춘다 */
+    public function sync(int $max = 60, ?int $start = null): array
+    {
+        $added = 0; $from = $start ?? ($this->latest() + 1); $err = null;
         for ($r = $from; $r < $from + max(1, min(300, $max)); $r++) {
-            $raw = $this->get($this->url . $r);
+            if ($r>$from && !$this->fetcher) sleep(1);
+            $raw = $this->get(str_contains($this->url,'{round}') ? str_replace('{round}',(string)$r,$this->url) : $this->url.$r);
             $j = $raw === null ? null : json_decode($raw, true);
             if (!is_array($j)) { $err = '공개 자료를 읽지 못했어요(주소가 바뀌었을 수 있어요)'; break; }
             if (isset($j['data']['list']) && is_array($j['data']['list'])) {
@@ -119,7 +148,7 @@ final class LottoDraws
         $ch = curl_init($url);
         $buf = '';
         curl_setopt_array($ch, [
-            CURLOPT_HTTPHEADER => ['User-Agent: KkakkabaReward-Lotto/1.0', 'Accept: application/json'],
+            CURLOPT_HTTPHEADER => ['User-Agent: KkakkabaReward-Lotto/1.0', 'Accept: application/json, text/html'],
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8,
             CURLOPT_WRITEFUNCTION => function ($c, $chunk) use (&$buf) { $buf .= $chunk; return strlen($buf) > self::MAX_BYTES ? 0 : strlen($chunk); },

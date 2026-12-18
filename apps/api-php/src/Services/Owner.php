@@ -51,6 +51,7 @@ final class Owner
         $m = $req->method;
         $b = fn () => $req->json();
         $r = match (true) {
+            $m === 'POST' && $p === '/v1/owner/plan' => (new Plans($this->db,$this->cfg))->apply($sid,$b()),
             $m === 'GET' && $p === '/v1/owner' => $this->dashboard($sid),
             $m === 'POST' && $p === '/v1/owner/popups' => $this->popup($sid, $b()),
             $m === 'POST' && (bool) preg_match('#^/v1/owner/popups/(\d{1,12})/cancel$#', $p, $mm) => $this->cancelPopup($sid, (int) $mm[1]),
@@ -149,7 +150,7 @@ final class Owner
     {
         $code = is_string($code) ? strtoupper(preg_replace('/\s+/', '', $code)) : '';
         if (!preg_match('/^[A-Z2-9]{10}$/', $code)) throw ApiError::badRequest('BAD_CODE', '쿠폰 코드 10자리를 확인해 주세요');
-        $c = $this->db->one('SELECT c.prize_id, c.user_id, c.used_at, p.title, p.valid_until FROM kg_prize_claims c JOIN kg_store_prizes p ON p.id = c.prize_id WHERE c.code = ? AND p.store_id = ?', [$code, $sid]);
+        $c = $this->db->one('SELECT c.prize_id, c.user_id, c.used_at, p.title, p.valid_until FROM kg_prize_claims c JOIN kg_store_prizes p ON p.id = c.prize_id WHERE c.code = ? AND p.store_id = ? AND c.won = 1', [$code, $sid]);
         if (!$c) throw ApiError::notFound('이 매장의 쿠폰이 아니에요');
         if ($c['used_at']) throw ApiError::conflict('USED', '이미 사용한 쿠폰이에요');
         if ($c['valid_until'] < Db::kstDay($this->now())) throw ApiError::conflict('EXPIRED', '유효기간이 지난 쿠폰이에요');

@@ -16,7 +16,7 @@ check(req('POST', '/v1/rewards/attendance/claim', 1, null, 'x')[0] === 422, '짧
 $k = idk();
 [$c1, $r1] = req('POST', '/v1/rewards/attendance/claim', 1, null, $k);
 [$c2, $r2] = req('POST', '/v1/rewards/attendance/claim', 1, null, $k);
-check($c1 === 200 && $r1['points'] === 300 && $r1['attendance']['streak'] === 1, '출석 1일차 300P');
+check($c1 === 200 && $r1['points'] === 3000 && $r1['attendance']['streak'] === 1, '출석 1일차 3000P');
 check($c2 === 200 && $r2 == $r1, '같은 키 재전송은 같은 응답');
 check(req('POST', '/v1/rewards/attendance/claim', 1)[1]['code'] === 'ALREADY_CLAIMED', '하루 1회');
 check(req('POST', '/v1/rewards/timer/start', 1, null, $k)[1]['code'] === 'IDEMPOTENCY_CONFLICT', '같은 키 다른 요청 409');
@@ -31,7 +31,7 @@ check(req('POST', '/v1/rewards/attendance/claim', 2)[1]['attendance']['streak'] 
 $sql("UPDATE kg_reward_wallets SET attendance_last_day = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)) - INTERVAL 1 DAY, attendance_streak = 6 WHERE user_id = '00000000-0000-4000-8000-000000000003'");
 $sql("INSERT IGNORE INTO kg_reward_wallets (user_id, attendance_last_day, attendance_streak) VALUES ('00000000-0000-4000-8000-000000000003', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)) - INTERVAL 1 DAY, 6)");
 [, $r] = req('POST', '/v1/rewards/attendance/claim', 3);
-check($r['attendance']['streak'] === 7 && $r['points'] === 10300 && req('GET', '/v1/rewards/summary', 3)[1]['today']['earned'] === 300, '7일차 300P + 완성 보너스 10,000P (하루 상한 제외)');
+check($r['attendance']['streak'] === 7 && $r['points'] === 76000 && req('GET', '/v1/rewards/summary', 3)[1]['today']['earned'] === 0, '7일차 6000P + 완성 보너스 70,000P (하루 상한 제외)');
 
 // ── 20분 타이머 ──
 check(req('POST', '/v1/rewards/timer/claim', 1)[1]['code'] === 'TIMER_NOT_STARTED', '시작 전 수령 거부');
@@ -144,21 +144,21 @@ $sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) V
 [$cr] = $watch(21, 'v3', $beats(0, 25000));
 check($cr === 0, '하루 10편 넘으면 적립 종료 (재생은 허용)');
 
-// ── 하루 10,000P 상한 ──
-$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(22) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_total', 9900)");
+// ── 하루 50,000P 상한 ──
+$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(22) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_total', 49900)");
 [$cr] = $watch(22, 'v3', $beats(0, 25000));
 check($cr === 100, '전체 상한: 남은 100P만 적립');
 [$cr] = $watch(22, 'v1', $beats(0, 35000));
 [, $sum22] = req('GET', '/v1/rewards/summary', 22);
-check($cr === 0 && $sum22['today']['earned'] === 10000 && $sum22['today']['cap'] === 10000 && $sum22['points'] === 100, '상한 도달 후 적립 0, 잔액은 유지');
-$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(23) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_video', 3800)");
+check($cr === 0 && $sum22['today']['earned'] === 50000 && $sum22['today']['cap'] === 50000 && $sum22['points'] === 100, '상한 도달 후 적립 0, 잔액은 유지');
+$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(23) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_video', 7800)");
 [$cr] = $watch(23, 'v3', $beats(0, 25000));
-check($cr === 200, '분류 상한: 영상 4,000P 중 남은 200P');
+check($cr === 200, '분류 상한: 영상 8,000P 중 남은 200P');
 
 // ── 교환·원장 대사 ──
 [$c, $o] = req('POST', '/v1/rewards/exchanges', 3, ['itemId' => 'cp-1000']);
-check($c === 200 && $o['status'] === 'HELD' && preg_match('/^KKB-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/', (string) $o['couponCode']) === 1, '10,000P → 1,000원 할인권 (연결 전 보관)');
-check(req('POST', '/v1/rewards/exchanges', 3, ['itemId' => 'cp-1000'])[1]['code'] === 'INSUFFICIENT_POINTS', '잔액 부족');
+check($c === 200 && $o['status'] === 'HELD' && preg_match('/^KKB-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/', (string) $o['couponCode']) === 1, '1,000P → 1,000원 할인권 (연결 전 보관)');
+check(req('POST', '/v1/rewards/exchanges', 399, ['itemId' => 'cp-1000'])[1]['code'] === 'INSUFFICIENT_POINTS', '잔액 부족');
 [, $cps] = req('GET', '/v1/rewards/coupons', 3);
 check(count($cps) === 1 && $cps[0]['code'] === $o['couponCode'] && $cps[0]['faceValueWon'] === 1000, '할인권 보관함');
 $res = burst(20, '/v1/rewards/exchanges', 12, fn () => idk(), ['itemId' => 'item-coupon']);
@@ -410,7 +410,7 @@ check($c === 200 && preg_match('/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/', (str
 check($claim(['code' => $lc['code'], 'memberId' => $member], 'wrong-secret-wrong-secret-wrong-secret')[0] === 401, '서명 틀리면 401');
 check($claim(['code' => $lc['code'], 'memberId' => $member], null, time() - 900)[0] === 401, '오래된 서명 401');
 [$c, $cl] = $claim(['code' => $lc['code'], 'memberId' => $member]);
-check($c === 200 && $cl['points'] === 15000 && $cl['newlyIssued'] === 1 && $cl['coupons'][0]['code'] === $ex60['couponCode'], '연결: 보관 할인권이 회원에게 발급');
+check($c === 200 && $cl['points'] === 24000 && $cl['newlyIssued'] === 1 && $cl['coupons'][0]['code'] === $ex60['couponCode'], '연결: 보관 할인권이 회원에게 발급');
 check($claim(['code' => $lc['code'], 'memberId' => $member])[0] === 404, '쓴 코드 재사용 거부');
 check(req('GET', '/v1/rewards/summary', 60)[1]['linked'] === true && req('POST', '/v1/link/code', 60)[1]['linked'] === true, '연결 상태 표시');
 [, $ex60b] = req('POST', '/v1/rewards/exchanges', 60, ['itemId' => 'cp-1000']);
@@ -419,7 +419,7 @@ $sql("INSERT INTO kg_reward_wallets (user_id, balance) VALUES (?, 700) ON DUPLIC
 $sql("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, 700, '테스트', 'admin:seed61', 't', 700)", [u(61)]);
 [, $lc2] = req('POST', '/v1/link/code', 61);
 [$c, $cl2] = $claim(['code' => $lc2['code'], 'memberId' => strtoupper($member)]);
-check($c === 200 && $cl2['mergedPoints'] === 700 && $cl2['points'] === 5700, '두 번째 기기: 포인트를 회원 계정으로 합침');
+check($c === 200 && $cl2['mergedPoints'] === 700 && $cl2['points'] === 23700, '두 번째 기기: 포인트를 회원 계정으로 합침');
 check((int) $sql('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [u(61)])->fetchColumn() === 0, '합친 뒤 옛 기기 잔액 0');
 $mismatch = (int) $sql('SELECT COUNT(*) FROM kg_reward_wallets w WHERE w.balance <> (SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger l WHERE l.user_id = w.user_id)')->fetchColumn();
 check($mismatch === 0, '연결·합치기 후 원장 대사 차이 0');
@@ -772,5 +772,6 @@ $codes = array_map(fn () => req('POST', '/v1/rewards/timer/claim', 30)[0], range
 check(in_array(429, $codes, true), '분당 요청 제한 429');
 $pdo->exec("DELETE FROM kg_app_config WHERE config_key = 'policy'");
 
+require __DIR__.'/V14Checks.php';
 echo "api: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

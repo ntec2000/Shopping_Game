@@ -341,7 +341,7 @@ final class MiniGames
             if (!is_array($c) || !isset($c['stores'])) throw new \RuntimeException('catalog missing');
             // 직접 등록된 매장 (승인됨 + 상품이 충분한 곳만)을 동네 매장 뒤에 붙인다
             $min = (int) $this->cfg->get('stores.minItemsForGames');
-            $rows = $this->db->all("SELECT s.id, s.name, s.type, s.hue, s.intro, s.slogan, s.address, s.hours, s.contact, s.tags, s.promo, (s.promo_until > UTC_TIMESTAMP()) AS promoted, i.id AS item_id, i.name AS item_name, i.price, i.img
+            $rows = $this->db->all("SELECT s.id, s.name, s.type, s.hue, s.intro, s.slogan, s.address, s.hours, s.contact, s.tags, s.promo, (s.promo_until > UTC_TIMESTAMP()) AS promoted, i.id AS item_id, i.name AS item_name, i.price, i.img, i.photos_json, i.detail
                 FROM kg_stores s JOIN kg_store_items i ON i.store_id = s.id WHERE s.status = 'APPROVED' ORDER BY s.created_at, i.created_at");
             $own = [];
             foreach ($rows as $r) {
@@ -349,9 +349,14 @@ final class MiniGames
                     + array_filter(['slogan' => $r['slogan'], 'address' => $r['address'], 'hours' => $r['hours'], 'contact' => $r['contact'], 'promo' => $r['promo'],
                         'tags' => $r['tags'] ? array_values(array_filter(array_map('trim', explode(',', $r['tags'])))) : null,
                         'promoted' => $r['promoted'] ? true : null], fn ($v) => $v !== null && $v !== '');
-                $own[$r['id']]['items'][] = ['id' => $r['item_id'], 'name' => $r['item_name'], 'price' => (int) $r['price'], 'img' => $r['img']];
+                $own[$r['id']]['items'][] = ['id' => $r['item_id'], 'name' => $r['item_name'], 'price' => (int) $r['price'], 'img' => $r['img'], 'photos'=>Stores::photos($r),'detail'=>$r['detail']];
             }
-            foreach ($own as $st) if (count($st['items']) >= $min) $c['stores'][] = $st;
+            $active = array_flip(array_column($this->db->all("SELECT store_id FROM kg_month_plans WHERE status='APPROVED' AND plan_month=?",
+                [substr(Db::kstDay($this->db->nowMs()),0,7)]),'store_id'));
+            foreach ($own as $st) {
+                if (isset($active[$st['id']]) && count($st['items']) >= $min) array_unshift($c['stores'],$st);
+                elseif (count($st['items']) >= $min) $c['stores'][]=$st;
+            }
             $this->catalog = $c;
         }
         return $this->catalog;

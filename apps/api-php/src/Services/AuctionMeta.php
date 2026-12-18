@@ -94,7 +94,7 @@ final class AuctionMeta
     public function addPhoto(string $id, mixed $data): array
     {
         $this->exists($id);
-        $img = $this->decode($data);
+        $img = ProductImage::decode($data,$this->cfg);
         if ($this->uploadDir === '' || (!is_dir($this->uploadDir) && !@mkdir($this->uploadDir, 0755, true))) throw new ApiError(503, 'UPLOAD_DIR', '사진 저장 폴더를 만들 수 없어요');
         $file = 'auc-' . preg_replace('/[^\w-]/', '', $id) . '-' . bin2hex(random_bytes(4)) . (function_exists('imagewebp') ? '.webp' : '.jpg');
         $ok = function_exists('imagewebp') ? imagewebp($img, "$this->uploadDir/$file", 82) : imagejpeg($img, "$this->uploadDir/$file", 85);
@@ -139,22 +139,4 @@ final class AuctionMeta
         return ['items' => $out, 'conditions' => self::CONDITIONS, 'maxPhotos' => self::MAX_PHOTOS];
     }
 
-    private function decode(mixed $data): \GdImage
-    {
-        if (!is_string($data) || preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#', $data, $m) !== 1) throw ApiError::badRequest('INVALID_IMAGE', '사진은 JPG·PNG·WEBP만 올릴 수 있어요');
-        $bin = base64_decode($m[2], true);
-        if ($bin === false || strlen($bin) > (int) $this->cfg->get('stores.maxImageBytes')) throw ApiError::badRequest('IMAGE_TOO_LARGE', '사진이 너무 커요 (3MB까지)');
-        if (!function_exists('imagecreatefromstring')) throw new ApiError(503, 'IMAGE_UNSUPPORTED', '서버에서 사진 처리를 지원하지 않아요 (PHP GD 확장 필요)');
-        $info = @getimagesizefromstring($bin);
-        if (!$info || $info[0] > 8000 || $info[1] > 8000 || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) throw ApiError::badRequest('INVALID_IMAGE', '사진 파일을 읽을 수 없어요');
-        $src = @imagecreatefromstring($bin);
-        if (!$src) throw ApiError::badRequest('INVALID_IMAGE', '사진 파일을 읽을 수 없어요');
-        // 긴 변 960px로 줄이고(키우지 않음) 다시 그려 메타데이터(위치 정보 등)를 지운다
-        $w = imagesx($src); $h = imagesy($src); $k = min(1, 960 / max($w, $h));
-        $dst = imagecreatetruecolor(max(1, (int) round($w * $k)), max(1, (int) round($h * $k)));
-        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
-        imagecopyresampled($dst, $src, 0, 0, 0, 0, imagesx($dst), imagesy($dst), $w, $h);
-        imagedestroy($src);
-        return $dst;
-    }
 }

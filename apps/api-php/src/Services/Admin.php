@@ -30,6 +30,7 @@ final class Admin
 
     /** 관리자가 바꿀 수 있는 정책 값과 범위 */
     private const POLICY = [
+        'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
@@ -40,7 +41,7 @@ final class Admin
     /** 기능 켜기(1)·끄기(0) */
     public const FEATURES = ['features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
-    private const CAPS = ['attendance', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
+    private const CAPS = ['lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
 
@@ -78,9 +79,14 @@ final class Admin
             $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/meta$#', $p, $mm) => $this->logged('auction.meta', $this->am()->save($mm[1], $b())),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/photos$#', $p, $mm) => $this->logged('auction.photo', ['id' => $mm[1]] + array_intersect_key($this->am()->addPhoto($mm[1], $b()['image'] ?? null), ['photos' => 1])),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/auctions/([\w-]{1,36})/photos/delete$#', $p, $mm) => $this->logged('auction.photo.delete', $this->am()->deletePhoto($mm[1], $b()['index'] ?? null)),
+            $m === 'GET' && $p === '/v1/admin/plans' => (new Plans($this->db,$this->cfg))->pending(),
+            $m === 'POST' && preg_match('#^/v1/admin/plans/(\d+)/(approve|reject)$#',$p,$mm) === 1 =>
+                $this->logged('plan.'.$mm[2],(new Plans($this->db,$this->cfg))->decide((int)$mm[1],$mm[2]==='approve')),
+            $m === 'POST' && preg_match('#^/v1/admin/stores/([\w-]{1,40})/items/([\w-]{1,60})/(photos|meta)$#',$p,$mm) === 1 =>
+                $this->logged('store.'.$mm[3],$this->stores->updateItem(self::OWNER,$mm[1],$mm[2],$mm[3],$b())),
             $m === 'GET' && $p === '/v1/admin/stores' => $this->storeList(),
             $m === 'POST' && $p === '/v1/admin/stores' => $this->logged('store.create', $this->stores->create(self::OWNER, $b()['name'] ?? null, $b()['type'] ?? null, $b()['intro'] ?? null, true)),
-            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items$#', $p, $mm) => $this->logged('store.item', $this->stores->addItem(self::OWNER, $mm[1], $b()['name'] ?? null, $b()['price'] ?? null, $b()['image'] ?? null)),
+            $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items$#', $p, $mm) => $this->logged('store.item', $this->stores->addItem(self::OWNER, $mm[1], $b()['name'] ?? null, $b()['price'] ?? null, $b()['image'] ?? null, $b()['detail'] ?? '')),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items/([\w-]{1,60})/delete$#', $p, $mm) => $this->logged('store.item.delete', $this->stores->removeItem(self::OWNER, $mm[1], $mm[2])),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/status$#', $p, $mm) => $this->storeStatus($mm[1], $b()['status'] ?? null),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/info$#', $p, $mm) => $this->storeInfo($mm[1], $b()),
@@ -280,7 +286,7 @@ final class Admin
         $rows = $this->db->all('SELECT id, owner_id, name, type, intro, slogan, address, hours, contact, tags, promo, ceo_name, biz_no, closed_days, parking, map_url, area, status, created_at FROM kg_stores ORDER BY created_at DESC LIMIT 200');
         foreach ($rows as &$s) {
             $s['byAdmin'] = $s['owner_id'] === self::OWNER; unset($s['owner_id']);
-            $s['items'] = $this->db->all('SELECT id, name, price, img FROM kg_store_items WHERE store_id = ? ORDER BY created_at', [$s['id']]);
+            $s['items'] = $this->stores->items($s['id']);
         }
         return ['stores' => $rows, 'maxItems' => (int) $this->cfg->get('stores.maxItems')];
     }

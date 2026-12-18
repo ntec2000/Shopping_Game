@@ -12,11 +12,13 @@ final class Config
     public const DEFAULTS = [
         'version' => 'dev-2026-12-11',
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
-        'daily' => ['total' => 10000, 'caps' => ['attendance' => 300, 'timer' => 1000, 'video' => 4000, 'mini' => 2400, 'quiz' => 1500,
-            'auction' => 2000, 'gift' => 1000, 'roulette' => 2000, 'fortune' => 100, 'jackpot' => 1000, 'farm' => 3000, 'mission' => 300, 'invite' => 1500, 'stamp' => 1000, 'health' => 100, 'perk' => 1500, 'code' => 1000, 'cashback' => 500, 'etc' => 500]],
-        'attendanceWeekBonus' => 10000, // 7일 연속 출석 완성 보너스 (하루 상한 제외)
+        'daily' => ['total' => 50000, 'caps' => ['timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
+        'attendanceWeekBonus' => 70000,
         'payoutEnabled' => false,
-        'attendanceRewards' => [300, 300, 300, 300, 300, 300, 300],
+        'attendanceRewards' => [3000,3000,4000,4000,5000,5000,6000],
+        'lounge' => ['dailyLimit'=>3,'breakout'=>1000],
+        'haggle' => ['bots'=>0],
+        'plan' => ['price'=>50000],
         'timer' => ['intervalSec' => 1200, 'reward' => 100, 'dailyLimit' => 10],
         // 영상: 끝까지(90%) 본 영상마다 한 번만 적립 (평생 1회), 하루 10편
         'video' => ['completePermille' => 900, 'points' => 400, 'adPoints' => 600, 'dailyLimit' => 10, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
@@ -42,7 +44,7 @@ final class Config
         // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
         'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10, 'autoHideReports' => 5, 'dailyReports' => 30],
         'exchange' => [
-            ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 10000, 'faceValueWon' => 1000, 'validDays' => 30],
+            ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 1000, 'faceValueWon' => 1000, 'validDays' => 30],
             ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 2000, 'faceValueWon' => 0, 'validDays' => 30],
         ],
         'mini' => [

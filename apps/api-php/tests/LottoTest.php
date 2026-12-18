@@ -42,5 +42,10 @@ $modern->fetcher = fn()=>json_encode(['data'=>['list'=>[['ltEpsd'=>2],['ltEpsd'=
     'tm1WnNo'=>10,'tm2WnNo'=>23,'tm3WnNo'=>29,'tm4WnNo'=>33,'tm5WnNo'=>37,'tm6WnNo'=>40,'bnsWnNo'=>16]]]]);
 $check($modern->sync(1)['added']===1 && $modern->feed()['draws'][0][1]==='2002-12-07','새 목록에서 요청 회차만 선택');
 $db->run('DELETE FROM kg_lotto_draws');
+$bulk = new LottoDraws($db);
+$bulk->fetcher = fn($url)=>str_ends_with($url,'/result') ? '<input id="opt_val" value="3">' : ($ld->fetcher)($url);
+$bulk->paste('2 9 13 21 25 32 42 2 2002-12-14');
+$check($bulk->backfill()['added']===2 && $bulk->backfill()['added']===0 && $bulk->feed()['sample']===false,'누락 회차 복구 및 중복 수집 방지');
+$db->run('DELETE FROM kg_lotto_draws');
 echo "Lotto: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
