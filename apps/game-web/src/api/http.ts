@@ -1,5 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
-import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthResult, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
+import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthResult, type PointStats, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
  * 까까바 서버용 HTTP 구현. 계약(docs/openapi.yaml)을 까까바 서버가 구현한 뒤에만 쓴다.
@@ -55,6 +55,7 @@ export class HttpApi implements Api {
   };
   summary = () => this.call<any>('GET', '/v1/rewards/summary');
   ledger = () => this.call<any>('GET', '/v1/rewards/ledger');
+  pointStats = (days: number) => this.call<PointStats>('GET', `/v1/rewards/stats?days=${[7, 30, 90].includes(days) ? days : 7}`);
   claimAttendance = () => this.call<any>('POST', '/v1/rewards/attendance/claim');
   startTimer = () => this.call<any>('POST', '/v1/rewards/timer/start');
   claimTimer = () => this.call<any>('POST', '/v1/rewards/timer/claim');

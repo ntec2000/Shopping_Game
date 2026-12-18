@@ -61,6 +61,40 @@ final class Rewards
         ];
     }
 
+    /**
+     * 포인트 누적 현황 (그래프용): 최근 7·30·90일의 날짜별(KST) 적립·사용과 그날 끝 잔액.
+     * 기기 합치기(merge:)는 적립·사용에서 빼고 잔액에만 반영한다.
+     */
+    public function stats(string $userId, int $days): array
+    {
+        if (!in_array($days, [7, 30, 90], true)) $days = 7;
+        $now = $this->db->nowMs();
+        $today = Db::kstDay($now);
+        $first = gmdate('Y-m-d', strtotime("$today -" . ($days - 1) . ' day'));
+        $since = Db::msToDt(strtotime("$first 00:00:00 UTC") * 1000 - 9 * 3_600_000); // KST 0시
+        $rows = $this->db->all("SELECT DATE(created_at + INTERVAL 9 HOUR) d,
+                SUM(CASE WHEN amount > 0 AND source_key NOT LIKE 'merge:%' THEN amount ELSE 0 END) earned,
+                SUM(CASE WHEN amount < 0 AND source_key NOT LIKE 'merge:%' THEN -amount ELSE 0 END) spent,
+                SUM(amount) net
+            FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? GROUP BY d", [$userId, $since]);
+        $by = [];
+        foreach ($rows as $r) $by[(string) $r['d']] = $r;
+        $balance = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$userId])['balance'] ?? 0);
+        $out = []; $run = $balance; $total = 0; $best = null;
+        for ($i = 0; $i < $days; $i++) { // 오늘부터 거꾸로: 그날 끝 잔액 = 다음 날 끝 잔액 - 다음 날 변화
+            $d = gmdate('Y-m-d', strtotime("$today -$i day"));
+            $r = $by[$d] ?? null;
+            $e = (int) ($r['earned'] ?? 0);
+            $out[] = ['date' => $d, 'earned' => $e, 'spent' => (int) ($r['spent'] ?? 0), 'balance' => $run];
+            $run -= (int) ($r['net'] ?? 0);
+            $total += $e;
+            if ($e > 0 && ($best === null || $e > $best['earned'])) $best = ['date' => $d, 'earned' => $e];
+        }
+        $life = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) s FROM kg_reward_ledger WHERE user_id = ? AND amount > 0 AND source_key NOT LIKE 'merge:%'", [$userId])['s'] ?? 0);
+        return ['range' => ['from' => $first, 'to' => $today, 'days' => $days], 'days' => array_reverse($out), 'balance' => $balance,
+            'periodEarned' => $total, 'todayEarned' => $out[0]['earned'], 'avgEarned' => intdiv($total, $days), 'best' => $best, 'lifetimeEarned' => $life];
+    }
+
     public function ledgerList(string $userId): array
     {
         $rows = $this->db->all('SELECT id, amount, reason, balance_after, created_at FROM kg_reward_ledger WHERE user_id = ? AND created_at >= UTC_TIMESTAMP() - INTERVAL 90 DAY ORDER BY id DESC LIMIT 500', [$userId]);

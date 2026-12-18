@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+// 포인트 누적 현황 GET /v1/rewards/stats (in-process). tests/run-api.sh가 DB를 준비한 뒤 실행.
+require __DIR__ . '/../src/autoload.php';
+
+use Kkb\App;
+use Kkb\Auth\GuestCookieAuth;
+use Kkb\Config;
+use Kkb\Coupons\KgCouponClient;
+use Kkb\Db;
+use Kkb\Http\Request;
+use Kkb\Ledger;
+
+$db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+$cfg = Config::load($db);
+$origin = 'https://kkakkaba.com';
+$app = new App($db, new GuestCookieAuth($db, str_repeat('t', 40), $origin, '/api', true), new KgCouponClient($db, 3), false, $cfg);
+$fail = 0; $pass = 0;
+$check = function (bool $ok, string $n) use (&$fail, &$pass) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+
+[, $g, $h] = $app->handle(new Request('POST', '/v1/auth/guest', ['origin' => $origin, 'x-test-ip' => 'stats-' . getmypid()], ''));
+preg_match('/kg_sid=([^;]+)/', $h['Set-Cookie'], $m);
+$ck = ['cookie' => 'kg_sid=' . $m[1]];
+$uid = $g['userId'];
+$led = new Ledger($db, $cfg);
+$now = $db->nowMs();
+$put = function (int $daysAgo, int $amt, string $key) use ($db, $led, $uid, $now) { // 그날 KST 정오로 옮긴다
+    $db->tx(fn () => $led->credit($uid, $amt, '시험', $key));
+    $kstNoon = strtotime(gmdate('Y-m-d', intdiv($now, 1000) + 9 * 3600) . ' 12:00:00 UTC') - 9 * 3600 - $daysAgo * 86400;
+    $db->run('UPDATE kg_reward_ledger SET created_at = ? WHERE user_id = ? AND source_key = ?', [Db::msToDt($kstNoon * 1000), $uid, $key]);
+};
+$put(2, 300, 'test:s1');
+$put(2, 200, 'test:s2');
+$put(1, -100, 'test:s3');
+$put(0, 50, 'test:s4');
+$put(0, 400, 'merge:x');
+$put(40, 70, 'test:old');
+
+[$c, $s] = $app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '7']));
+$check($c === 200 && count($s['days']) === 7 && $s['range']['days'] === 7, '7일');
+$d = array_column($s['days'], null, 'date');
+$day = fn (int $ago) => gmdate('Y-m-d', intdiv($now, 1000) + 9 * 3600 - $ago * 86400);
+$check($d[$day(2)]['earned'] === 500 && $d[$day(1)]['spent'] === 100 && $d[$day(0)]['earned'] === 50, '날짜별 적립·사용 (KST)');
+$check($s['balance'] === 920 && $d[$day(0)]['balance'] === 920 && $d[$day(1)]['balance'] === 470 && $d[$day(2)]['balance'] === 570 && $d[$day(3)]['balance'] === 70, '그날 끝 잔액 (합치기 포함)');
+$check($s['periodEarned'] === 550 && $s['todayEarned'] === 50 && $s['best'] === ['date' => $day(2), 'earned' => 500], '합계·오늘·최고 (합치기 제외)');
+$check($s['lifetimeEarned'] === 620, '전체 적립');
+$check($s['days'][0]['date'] === $day(6) && $s['days'][6]['date'] === $day(0), '오래된 날부터');
+$check(count($app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '30']))[1]['days']) === 30, '30일');
+$check(count($app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '9999']))[1]['days']) === 7, '이상한 값은 7일');
+$check($app->handle(new Request('GET', '/v1/rewards/stats', [], ''))[0] === 401, '로그인 필요');
+
+echo "stats: $pass passed, $fail failed\n";
+exit($fail ? 1 : 0);

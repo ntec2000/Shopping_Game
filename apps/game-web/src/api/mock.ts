@@ -10,6 +10,7 @@ import {
   type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
+import { pointStats } from './point-stats.ts';
 import { MarketMock } from '../market/mock.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
@@ -202,6 +203,7 @@ export class MockApi implements Api {
   }
 
   async ledger() { await delay(); return this.s.ledger.slice(0, 100); }
+  async pointStats(days: number) { await delay(); return pointStats(this.s.ledger, this.s.points, this.now(), days); }
 
   async claimAttendance() {
     await delay();

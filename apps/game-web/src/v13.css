@@ -432,3 +432,14 @@ body { background: var(--bg); color: var(--ink); }
 .pchart-wrap > p { margin: 0; font-size: .8125rem; color: var(--ink-3); display: flex; gap: 12px; flex-wrap: wrap; }
 .hg-rules { margin: 6px 0; padding-left: 20px; display: grid; gap: 6px; font-size: .9375rem; color: var(--ink-2); }
 .gx-msg.is-win { color: var(--lime-ink); font-weight: 900; }
+
+/* 포인트 현황 (#/points) */
+.ptchart { width: 100%; height: auto; display: block; color: var(--ink); margin: 4px 0 0; }
+.points__range { margin: -4px 0 8px; font-size: .875rem; }
+.points__sum { padding-top: 4px; padding-bottom: 4px; }
+.points__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.points__row:last-child { border-bottom: 0; }
+.points__row > span { color: var(--ink-2, var(--ink)); }
+.points__row > b { font-size: 1.0625rem; }
+.points__row.is-big > b { font-size: 1.75rem; color: var(--ink); }
+.wallet__more { display: inline-block; margin: 6px 0 2px; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; }

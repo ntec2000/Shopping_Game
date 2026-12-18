@@ -213,6 +213,7 @@ final class App
             ['GET', '#^/v1/bid/rooms$#', fn ($u) => $this->bidding->rooms($u)],
             ['POST', "#^/v1/bid/$id$#", fn ($u,$k,$a) => $this->bidding->bid($u,$a,$body())],
             ['GET', '#^/v1/rewards/ledger$#', fn ($u) => $this->rewards->ledgerList($u)],
+            ['GET', '#^/v1/rewards/stats$#', fn ($u) => $this->rewards->stats($u, (int) ($req->query['days'] ?? 7))],
             ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
             ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
             ['POST', '#^/v1/rewards/timer/start$#', fn ($u) => $this->rewards->startTimer($u)],

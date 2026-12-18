@@ -23,6 +23,12 @@ export interface RewardSummary {
   linked: boolean; // 까까바 앱 회원과 연결됨
 }
 
+/** 포인트 누적 현황 (그래프). GET /v1/rewards/stats?days=7|30|90 */
+export interface PointDay { date: string; earned: number; spent: number; balance: number }
+export interface PointStats {
+  range: { from: string; to: string; days: number }; days: PointDay[]; balance: number;
+  periodEarned: number; todayEarned: number; avgEarned: number; best: { date: string; earned: number } | null; lifetimeEarned: number;
+}
 export interface LedgerEntry { id: string; at: string; amount: number; reason: string; balanceAfter: number }
 
 export interface ExchangeItem { id: string; title: string; costPoints: number; faceValueWon: number; validDays: number }
@@ -153,6 +159,8 @@ export interface Api {
   raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T>;
   summary(): Promise<RewardSummary>;
   ledger(): Promise<LedgerEntry[]>;
+  /** 날짜별 적립·사용·잔액 (7·30·90일) */
+  pointStats(days: number): Promise<PointStats>;
   claimAttendance(): Promise<RewardSummary>;
   startTimer(): Promise<RewardSummary>;
   claimTimer(): Promise<RewardSummary>;
