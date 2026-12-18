@@ -45,5 +45,9 @@
 4. 확인: 로그인한 상태로 `/_matrix/client/v3/voip/turnServer`가 `uris`를 돌려줌
 - TURN 없이도 같은 와이파이 등 직접 연결되는 경우는 P2P가 되지만, 기본 설정(중계로만)에서는 TURN이 있어야 P2P가 켜집니다. 없으면 자동으로 서버로 보냅니다.
 
+## 6-1. 예약 메시지
+
+- 공개용 설정의 `max_event_delay_duration: 24h`가 들어가 있어야 예약 메시지가 됩니다(3번에서 함께 적용). 오래된 Synapse에는 이 기능이 없으니 최신으로 올려 두세요.
+
 ## 7. 알게 된 문제
 - `db/mariadb/0025_v14.sql`의 `kg_month_plans`가 MariaDB 10.11에서 만들어지지 않습니다 (`ERROR 1901`: `CHAR(7)` 열에 `IF()` 생성 열). `VARCHAR(7)`로 바꾸면 됩니다. 운영 10.6에서도 같은지 확인이 필요하고, 0025를 이미 실행했다면 표가 없을 수 있습니다: `SHOW TABLES LIKE 'kg_month_plans';`
