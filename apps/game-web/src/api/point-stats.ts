@@ -9,7 +9,7 @@ export function pointStats(ledger: readonly LedgerEntry[], balance: number, now:
   const by = new Map<string, { earned: number; spent: number; net: number }>();
   let life = 0;
   for (const e of ledger) {
-    const merge = e.id.startsWith('merge:');
+    const merge = e.id.startsWith('merge:') || (e.amount > 0 && e.id.startsWith('pgift:')); // 합치기·받은 선물은 모은 포인트가 아님
     if (e.amount > 0 && !merge) life += e.amount;
     const d = dayOf(Date.parse(e.at));
     const r = by.get(d) ?? { earned: 0, spent: 0, net: 0 };
@@ -30,7 +30,7 @@ export function pointStats(ledger: readonly LedgerEntry[], balance: number, now:
   const from = out[0]!.date, spentBy = { coupon: 0, item: 0, other: 0 };
   for (const e of ledger) {
     if (e.amount >= 0 || e.id.startsWith('merge:') || dayOf(Date.parse(e.at)) < from) continue;
-    const k = !e.id.startsWith('exchange:') ? 'other' : e.reason.includes('아이템') ? 'item' : 'coupon';
+    const k = e.id.startsWith('decor:') ? 'item' : !e.id.startsWith('exchange:') ? 'other' : e.reason.includes('아이템') ? 'item' : 'coupon';
     spentBy[k] -= e.amount;
   }
   return { range: { from: out[0]!.date, to: out.at(-1)!.date, days }, days: out, balance, periodEarned: total, todayEarned: out.at(-1)!.earned,

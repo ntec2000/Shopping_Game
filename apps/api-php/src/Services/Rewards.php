@@ -73,7 +73,7 @@ final class Rewards
         $first = gmdate('Y-m-d', strtotime("$today -" . ($days - 1) . ' day'));
         $since = Db::msToDt(strtotime("$first 00:00:00 UTC") * 1000 - 9 * 3_600_000); // KST 0시
         $rows = $this->db->all("SELECT DATE(created_at + INTERVAL 9 HOUR) d,
-                SUM(CASE WHEN amount > 0 AND source_key NOT LIKE 'merge:%' THEN amount ELSE 0 END) earned,
+                SUM(CASE WHEN amount > 0 AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'pgift:%' THEN amount ELSE 0 END) earned,
                 SUM(CASE WHEN amount < 0 AND source_key NOT LIKE 'merge:%' THEN -amount ELSE 0 END) spent,
                 SUM(amount) net
             FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? GROUP BY d", [$userId, $since]);
@@ -90,13 +90,13 @@ final class Rewards
             $total += $e;
             if ($e > 0 && ($best === null || $e > $best['earned'])) $best = ['date' => $d, 'earned' => $e];
         }
-        // 기간 동안 쓴 포인트: 할인권 교환 / 아이템 구매(게임 아이템 할인권) / 그 밖
-        $use = $this->db->all("SELECT CASE WHEN o.item_id LIKE 'item-%' THEN 'item' WHEN l.source_key LIKE 'exchange:%' THEN 'coupon' ELSE 'other' END k, SUM(-l.amount) s
+        // 기간 동안 쓴 포인트: 할인권 교환 / 아이템 구매(게임 아이템 할인권·프로필 꾸미기) / 그 밖
+        $use = $this->db->all("SELECT CASE WHEN o.item_id LIKE 'item-%' OR l.source_key LIKE 'decor:%' THEN 'item' WHEN l.source_key LIKE 'exchange:%' THEN 'coupon' ELSE 'other' END k, SUM(-l.amount) s
             FROM kg_reward_ledger l LEFT JOIN kg_coupon_exchange_orders o ON o.id = SUBSTRING(l.source_key, 10) AND l.source_key LIKE 'exchange:%'
             WHERE l.user_id = ? AND l.created_at >= ? AND l.amount < 0 AND l.source_key NOT LIKE 'merge:%' GROUP BY k", [$userId, $since]);
         $spentBy = ['coupon' => 0, 'item' => 0, 'other' => 0];
         foreach ($use as $u) $spentBy[$u['k']] = (int) $u['s'];
-        $life = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) s FROM kg_reward_ledger WHERE user_id = ? AND amount > 0 AND source_key NOT LIKE 'merge:%'", [$userId])['s'] ?? 0);
+        $life = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) s FROM kg_reward_ledger WHERE user_id = ? AND amount > 0 AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'pgift:%'", [$userId])['s'] ?? 0);
         return ['range' => ['from' => $first, 'to' => $today, 'days' => $days], 'days' => array_reverse($out), 'balance' => $balance,
             'periodEarned' => $total, 'todayEarned' => $out[0]['earned'], 'avgEarned' => intdiv($total, $days), 'best' => $best, 'lifetimeEarned' => $life,
             'periodSpent' => array_sum($spentBy), 'spentBy' => $spentBy];

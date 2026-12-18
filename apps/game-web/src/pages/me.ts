@@ -20,6 +20,7 @@ export function mePage(): Page {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
       el.replaceChildren(nickCard(), levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
+          h('a', { class: 'me__link', href: '#/profile' }, h('b', {}, '내 프로필'), h('small', {}, '등급·꾸미기·포인트 선물')),
           h('a', { class: 'me__link', href: '#/points' }, h('b', {}, '포인트 현황'), h('small', {}, '날짜별 그래프')),
           h('a', { class: 'me__link', href: '#/mybox' }, h('b', {}, '내 경매함'), h('small', {}, '관심 경매·낙찰 기록')),
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),

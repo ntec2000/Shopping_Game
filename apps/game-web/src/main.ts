@@ -54,6 +54,7 @@ function resolve(hash: string): [string, Page] {
   if (am) return [route!, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadePlayPage(am[1]!)))];
   const ez = /^#\/easy\/(hilo|cheapest|whichstore|budget|flash)$/.exec(route!);
   if (ez) return [route!, lazy('1분 게임', () => import('./pages/quiz.ts').then((x) => x.quizPage(ez[1] as EasyKind)))];
+  if (route === '#/u') { const n = (new URLSearchParams(query).get('nick') ?? '').slice(0, 20); return [route, lazy('프로필', () => import('./pages/profile.ts').then((x) => x.userPage(n)))]; }
   switch (route) {
     case '#/play': return [route, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.loungePage()))];
     case '#/stores': return [route, lazy('매장', () => import('./pages/play.ts').then((x) => x.storesPage()))];
@@ -91,6 +92,7 @@ function resolve(hash: string): [string, Page] {
     case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
     case '#/videos': return [route, videosPage()];
     case '#/results': return [route, lazy('경매 결과·시세', () => import('./pages/results.ts').then((x) => x.resultsPage()))];
+    case '#/profile': return [route, lazy('내 프로필', () => import('./pages/profile.ts').then((x) => x.profilePage()))];
     case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];
     case '#/points': return [route, lazy('포인트 현황', () => import('./pages/points.ts').then((x) => x.pointsPage()))];
     case '#/history': return [route, lazy('포인트 내역', () => import('./pages/history.ts').then((x) => x.historyPage()))];

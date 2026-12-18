@@ -11,6 +11,7 @@ import {
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
 import { pointStats } from './point-stats.ts';
+import { socialMock, type SocialStore } from './social-mock.ts';
 import { MarketMock } from '../market/mock.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
@@ -125,6 +126,16 @@ export class MockApi implements Api {
       x.lounge[d] = n + 1; const credited = this.credit(C.lounge.breakout, '벽돌 깨기 판 완성', `lounge:${d}:${n}`); this.save(); return { credited, points: this.s.points, left: C.lounge.dailyLimit - n - 1 } as T; }
     if (p.startsWith('/v1/prize/') || p.startsWith('/v1/wallet')) { await delay(); const cat = await this.stores();
       try { return prizeMock(method, path, (body ?? {}) as Record<string, unknown>, cat.stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p.startsWith('/v1/profile') || p === '/v1/gifts') {
+      await delay();
+      const x = this.ex() as NonNullable<State['extras']> & { social?: SocialStore };
+      const nick = (() => { try { return localStorage.getItem('kkb-nick'); } catch { return null; } })();
+      const earned = () => this.s.ledger.filter((e) => e.amount > 0 && !e.id.startsWith('merge:') && !e.id.startsWith('pgift:')).reduce((a, e) => a + e.amount, 0);
+      try {
+        return socialMock({ st: (x.social ??= {}), nick, points: () => this.s.points, earned, credit: (a, r, k) => this.credit(a, r, k), save: () => this.save(), now: () => this.now() },
+          method, path, (body ?? {}) as Record<string, unknown>) as T;
+      } catch (e) { const z = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: z.code, status: z.status, message: z.message }); }
+    }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {
       await delay();

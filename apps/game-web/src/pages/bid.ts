@@ -3,6 +3,7 @@
  * 입찰에는 포인트를 쓰지 않는다. 낙찰하면 낙찰 포인트만 받는다(실제 결제·배송 없음).
  */
 import { trackBidRooms } from '../ui/bid-remind.ts';
+import { inviteButton } from '../ui/invite-share.ts';
 import { api } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
@@ -83,6 +84,7 @@ export function bidPage(): Page {
             h('div', {}, h('small', {}, '지켜보는 중'), h('b', { class: 'num' }, `${fmtNum(r.watchers)}명`))),
           r.leader ? h('p', { class: `bd__leader${r.leaderMe ? ' is-me' : ''}` }, avatar(r.leader, 26), h('span', {}, r.leaderMe ? '내가 최고 입찰자예요' : `${r.leader}님이 앞서고 있어요`)) : h('p', { class: 'muted' }, '첫 입찰자가 되어 보세요'),
           h('div', { class: 'lx-ctl bd__quick' }, ...quick), bidBtn,
+          r.status === 'live' && ends - (Date.now() + skew) < 120_000 ? inviteButton('#/bid', r.item.name, '곧 마감돼요') : null,
           h('div', { class: 'lx-search bd__auto' }, maxIn, autoBtn),
           r.myMax ? h('p', { class: 'lx-fine' }, `자동 입찰 중 · 최대 ${fmtNum(r.myMax)}P까지 한 단위씩 대신 불러요`) : null)),
       h('section', { class: 'sheet', 'aria-labelledby': 'bd-log' },

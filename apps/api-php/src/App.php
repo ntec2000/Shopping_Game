@@ -17,6 +17,7 @@ use Kkb\Services\Farm;
 use Kkb\Services\AuctionMeta;
 use Kkb\Services\Raffle;
 use Kkb\Services\Extras;
+use Kkb\Services\Social;
 use Kkb\Services\LottoDraws;
 use Kkb\Services\Market;
 use Kkb\Services\Owner;
@@ -59,6 +60,7 @@ final class App
     public AuctionMeta $auctionMeta;
     public Raffle $raffle;
     public Extras $extras;
+    public Social $social;
     public LottoDraws $lotto;
     public Market $market;
     public Perks $perks;
@@ -103,6 +105,7 @@ final class App
         $this->farm = new Farm($db, $ledger);
         $this->raffle = new Raffle($db, $ledger);
         $this->extras = new Extras($db, $ledger);
+        $this->social = new Social($db, $ledger);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
@@ -171,7 +174,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -213,6 +216,12 @@ final class App
             ['GET', '#^/v1/bid/rooms$#', fn ($u) => $this->bidding->rooms($u)],
             ['POST', "#^/v1/bid/$id$#", fn ($u,$k,$a) => $this->bidding->bid($u,$a,$body())],
             ['GET', '#^/v1/rewards/ledger$#', fn ($u) => $this->rewards->ledgerList($u)],
+            ['GET', '#^/v1/profile/me$#', fn ($u) => $this->social->me($u)],
+            ['GET', '#^/v1/profile/user$#', fn ($u) => $this->social->byNick($req->query['nick'] ?? null)],
+            ['POST', '#^/v1/profile$#', fn ($u) => $this->social->update($u, $body())],
+            ['POST', '#^/v1/profile/decor/([a-z]{1,20})$#', fn ($u, $k, $a) => $this->social->buyDecor($u, $a)],
+            ['GET', '#^/v1/gifts$#', fn ($u) => $this->social->gifts($u)],
+            ['POST', '#^/v1/gifts$#', fn ($u) => $this->social->gift($u, $body())],
             ['GET', '#^/v1/rewards/stats$#', fn ($u) => $this->rewards->stats($u, (int) ($req->query['days'] ?? 7))],
             ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
             ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
