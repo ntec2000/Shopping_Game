@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addFriend, block, friendList, friendQr, readFriendQr, rename, setFlag, statusContent } from '../src/talk/kit/contacts.ts';
+import { badgeCount, folderTag, folders, muteRule, sortRooms, type RoomInfo } from '../src/talk/kit/roomlist.ts';
+import { channelRoom, forwardContent, keywordRule, toggleBookmark, typingText } from '../src/talk/kit/extras.ts';
+import { locationContent, readLocation, recentStickers, stickerContent, voiceContent, waveform } from '../src/talk/kit/media.ts';
+import { withTtl } from '../src/talk/kit/secure.ts';
+import type { TEvent } from '../src/talk/kit/event.ts';
+
+const ev = (content: Record<string, unknown>, type = 'm.room.message'): TEvent => ({ event_id: '$1', sender: '@a:x', type, origin_server_ts: 1, content });
+
+test('친구: 즐겨찾기 먼저·가나다순·숨김/차단 제외·검색, QR', () => {
+  let d = addFriend(undefined, '@kim:talk.x', 1); d = addFriend(d, '@lee:talk.x', 2); d = addFriend(d, '@park:talk.x', 3); d = addFriend(d, '@choi:talk.x', 4);
+  d = setFlag(d, '@park:talk.x', 'fav', true); d = setFlag(d, '@choi:talk.x', 'hidden', true); d = rename(d, '@lee:talk.x', '가나 이모');
+  const names = new Map([['@kim:talk.x', '김철수'], ['@park:talk.x', '박영희']]);
+  const l = friendList(d, names, ['@kim:talk.x']);
+  assert.deepEqual(l.map((r) => r.name), ['박영희', '가나 이모']);
+  assert.deepEqual(friendList(d, names, [], '철 수').map((r) => r.id), ['@kim:talk.x']);
+  assert.throws(() => addFriend(d, 'kim'));
+  assert.deepEqual(block(undefined, '@x:t', true), { ignored_users: { '@x:t': {} } });
+  assert.equal(readFriendQr(friendQr('@kim:talk.x')), '@kim:talk.x');
+  assert.equal(readFriendQr('https://evil.example/talk/add#%40kim%3Atalk.x'), null);
+  assert.equal(statusContent('  오늘도 화이팅\n'.repeat(10)).status_msg.length, 60);
+});
+
+test('채팅방 목록: 나와의 채팅·고정·최근 순, 폴더, 알림 끈 방은 숫자에서 뺌', () => {
+  const r = (roomId: string, lastTs: number, extra: Partial<RoomInfo> = {}): RoomInfo => ({ roomId, name: roomId, lastTs, unread: 0, tags: {}, ...extra });
+  const rooms = [r('a', 10, { unread: 2 }), r('b', 30, { muted: true, unread: 5 }), r('pin2', 1, { tags: { 'm.favourite': { order: 0.9 } } }),
+    r('pin1', 1, { tags: { 'm.favourite': { order: 0.1 }, 'u.가족': {} } }), r('me', 0, { isSelf: true }), r('c', 20, { markedUnread: true })];
+  assert.deepEqual(sortRooms(rooms).map((x) => x.roomId), ['me', 'pin1', 'pin2', 'b', 'c', 'a']);
+  assert.deepEqual(sortRooms(rooms, { folder: '가족' }).map((x) => x.roomId), ['pin1']);
+  assert.deepEqual(sortRooms(rooms, { unread: true }).map((x) => x.roomId), ['b', 'c', 'a']);
+  assert.deepEqual(folders(rooms), ['가족']); assert.equal(folderTag(' 회사 ').tag, 'u.회사');
+  assert.equal(badgeCount(rooms), 3);
+  assert.equal(muteRule('!r:x').conditions[0]!.pattern, '!r:x');
+});
+
+test('전달·책갈피·입력 중·키워드·채널', () => {
+  const fwd = forwardContent(ev({ msgtype: 'm.text', body: 'hi', 'm.relates_to': { 'm.in_reply_to': { event_id: '$0' } } }));
+  assert.deepEqual(fwd, { msgtype: 'm.text', body: 'hi' });
+  assert.throws(() => forwardContent(ev(withTtl({ msgtype: 'm.text', body: 's' }, 30))));
+  let b = toggleBookmark(undefined, { roomId: '!r', eventId: '$1', preview: '중요', at: 1 });
+  assert.equal(b.length, 1); b = toggleBookmark(b, { roomId: '!r', eventId: '$1', preview: '', at: 2 }); assert.equal(b.length, 0);
+  const nm = (id: string) => id.slice(1, 2);
+  assert.equal(typingText(['@me', '@a', '@b', '@c'], '@me', nm), 'a님 외 2명이 입력 중…');
+  assert.equal(typingText(['@me'], '@me', nm), '');
+  assert.equal(keywordRule('경매').body.pattern, '경매'); assert.throws(() => keywordRule('*'));
+  const ch = channelRoom('까까바 소식', '@me:x', 'kkb-news');
+  assert.equal(ch.power_level_content_override.events_default, 50); assert.equal(ch.power_level_content_override.events['m.reaction'], 0);
+});
+
+test('음성·위치·이모티콘', () => {
+  const w = waveform(Float32Array.from({ length: 1000 }, (_, i) => (i % 10) / 10), 100);
+  assert.equal(w.length, 100); assert.ok(w.every((v) => v >= 0 && v <= 1024));
+  const v = voiceContent('mxc://x/a', 65_400, 1000, w);
+  assert.equal(v.body, '음성 메시지 (1:05)'); assert.ok('org.matrix.msc3245.voice' in v);
+  assert.throws(() => voiceContent('https://x/a.ogg', 1, 1, []));
+  const loc = locationContent(37.5665, 126.978, 20);
+  assert.equal(loc.geo_uri, 'geo:37.5665,126.978;u=20');
+  assert.deepEqual(readLocation(loc), { lat: 37.5665, lon: 126.978, acc: 20 });
+  assert.equal(readLocation({ geo_uri: 'javascript:alert(1)' }), null); assert.throws(() => locationContent(91, 0));
+  assert.equal(stickerContent({ id: 'a', body: '하이', url: 'mxc://x/s', w: 128, h: 128 }).info.w, 128);
+  assert.deepEqual(recentStickers(['a', 'b'], 'b'), ['b', 'a']);
+});

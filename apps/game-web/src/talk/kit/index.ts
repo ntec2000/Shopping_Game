@@ -15,3 +15,7 @@ export * from './groups.ts';
 export * from './community.ts';
 export * from './feed.ts';
 export * from './secure.ts';
+export * from './contacts.ts';
+export * from './roomlist.ts';
+export * from './extras.ts';
+export * from './media.ts';
