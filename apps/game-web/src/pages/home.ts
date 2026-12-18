@@ -8,7 +8,7 @@ import { everySecond, exTag, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
 import { stampBoard, stampDates } from '../ui/stamp.ts';
 import { modalOpen, openModal } from '../ui/modal.ts';
-import { maybeShowNotices } from '../ui/ads.ts';
+import { adFeed, maybeShowNotices } from '../ui/ads.ts';
 import { kstDay } from '../config.ts';
 import { introPending, openIntro } from '../ui/intro.ts';
 import { featureOn } from '../ui/features.ts';
@@ -198,6 +198,7 @@ export function homePage(): Page {
   const banners = homeBanners();
   const leftSlot = h('div', { class: 'tl-slot' });
   if (featureOn('perks')) void Promise.all([api.raw<Overview>('GET', '/v1/perks/overview'), import('./perks.ts')]).then(([o, m]) => set(leftSlot, m.todayLeft(o))).catch(() => {});
+  const feedAd = adFeed(0); // 게임과 미션 사이 광고 한 칸 (다시 그려도 같은 칸을 쓴다)
   const tickers: (() => void)[] = [];
   function render() {
     if (!s) return;
@@ -213,6 +214,7 @@ export function homePage(): Page {
         h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기', exTag('예시 보상')), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
         h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
           h('p', { class: 'game__name' }, g.name), h('span', { class: 'game__badge num' }, g.badge))))),
+      feedAd,
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
         attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),

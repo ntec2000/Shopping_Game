@@ -36,6 +36,7 @@
 | 할 일 | 담당 | 브랜치 / PR | 상태 |
 |---|---|---|---|
 | 까까바톡 부품·16개 언어·간편 로그인·종합 앱 부품·관리자 화면 | Claude | `claude/project-thread-opgxzm` / #16 | 진행 중 |
+| 전체 메뉴 화면·넘겨 보는 광고 배너·목록 사이 광고 (v16) | Claude | `claude/project-thread-f5c0ym` | 진행 중 |
 | 톡 부품을 채팅 화면에 연결 (사용자 PC가 켜진 뒤) | Claude | `claude/kkakkabatalk-integration` (사용자 PC) | 대기 |
 | SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex | | 요청 |
 | 신고·제재 서버 (SQL 0028) | Codex | | 요청 |

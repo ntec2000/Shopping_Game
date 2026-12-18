@@ -25,6 +25,18 @@ export const ART = {
   snow: `<path d="M14 30h20a8 8 0 0 0 0-16 11 11 0 0 0-21 3 6.5 6.5 0 0 0 1 13z" ${S}/><circle cx="17" cy="38" r="2" fill="${L}"/><circle cx="25" cy="41" r="2" fill="${L}"/><circle cx="33" cy="38" r="2" fill="${L}"/>`,
   air: `<path d="M6 18h22a5 5 0 1 0-5-5M6 26h30a5 5 0 1 1-5 5M6 34h14" ${S}/>`,
   news: `<rect x="7" y="9" width="30" height="30" rx="4" ${S}/><path d="M37 17h4v18a4 4 0 0 1-4 4" ${S}/><rect x="12" y="15" width="10" height="9" rx="1.5" fill="${L}"/><path d="M26 16h6M26 22h6M12 30h20M12 34h14" ${S}/>`,
+  all: `<rect x="8" y="8" width="13" height="13" rx="3.5" ${S}/><rect x="27" y="8" width="13" height="13" rx="3.5" fill="${L}"/><rect x="8" y="27" width="13" height="13" rx="3.5" ${S}/><rect x="27" y="27" width="13" height="13" rx="3.5" ${S}/>`,
+  coin: `<circle cx="24" cy="24" r="15" fill="${L}"/><circle cx="24" cy="24" r="15" ${S}/><path d="M20 30V18h5a4 4 0 0 1 0 8h-5" ${S}/>`,
+  ticket: `<path d="M6 14h36v6a4 4 0 0 0 0 8v6H6v-6a4 4 0 0 0 0-8z" ${S}/><path d="M30 14v20" stroke-dasharray="3 3" ${S}/><path d="M13 24h10" stroke="${L}" stroke-width="5" stroke-linecap="round"/>`,
+  user: `<circle cx="24" cy="17" r="8" fill="${L}"/><circle cx="24" cy="17" r="8" ${S}/><path d="M9 41c0-8 7-12 15-12s15 4 15 12" ${S}/>`,
+  bell: `<path d="M13 33V22a11 11 0 0 1 22 0v11l3 4H10z" ${S}/><path d="M20 40a4 4 0 0 0 8 0" ${S}/><circle cx="35" cy="12" r="5" fill="${L}"/>`,
+  heart: `<path d="M24 40S7 30 7 18a8.5 8.5 0 0 1 17-2 8.5 8.5 0 0 1 17 2c0 12-17 22-17 22z" fill="${L}"/><path d="M24 40S7 30 7 18a8.5 8.5 0 0 1 17-2 8.5 8.5 0 0 1 17 2c0 12-17 22-17 22z" ${S}/>`,
+  stamp: `<circle cx="24" cy="24" r="16" ${S}/><circle cx="24" cy="24" r="10" fill="${L}"/><path d="M19 24l4 4 7-8" ${S}/>`,
+  chart: `<path d="M7 40h34M7 8v32" ${S}/><path d="M12 32l8-9 6 5 11-13" ${S}/><circle cx="37" cy="15" r="4" fill="${L}"/>`,
+  friends: `<circle cx="17" cy="18" r="6" ${S}/><circle cx="32" cy="16" r="6" fill="${L}"/><path d="M5 38c0-6 5-10 12-10s12 4 12 10M27 27c8-1 16 3 16 10" ${S}/>`,
+  pin: `<path d="M24 42s-13-12-13-22a13 13 0 0 1 26 0c0 10-13 22-13 22z" ${S}/><circle cx="24" cy="20" r="5" fill="${L}"/>`,
+  list: `<rect x="8" y="6" width="32" height="36" rx="5" ${S}/><path d="M15 16h18M15 24h18M15 32h10" ${S}/><circle cx="34" cy="33" r="4" fill="${L}"/>`,
+  medal: `<path d="M16 6l6 12M32 6l-6 12" ${S}/><circle cx="24" cy="29" r="12" fill="${L}"/><circle cx="24" cy="29" r="12" ${S}/><path d="M24 23v12" ${S}/>`,
 } as const;
 export type ArtKey = keyof typeof ART;
 

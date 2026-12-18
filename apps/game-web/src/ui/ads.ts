@@ -1,7 +1,7 @@
 import { play } from './sfx.ts';
 import { modalOpen } from './modal.ts';
 import { api, type Ad } from '../api/index.ts';
-import { h } from './dom.ts';
+import { h, prefersReducedMotion } from './dom.ts';
 import { cardDeck } from './deck.ts';
 import { kstClock, liveNow, mmss, nextAuctionMs } from './live-time.ts';
 
@@ -24,6 +24,58 @@ export function adSlot(slot: 'top' | 'bottom'): HTMLElement {
       h('span', { class: 'adban__text' }, h('b', {}, ad.title), ad.body ? h('small', {}, ad.body) : null),
       ad.cta ? h('span', { class: 'adban__cta' }, ad.cta) : null));
     if (href === '#/live') box.append(liveClockLine(box)); // 경매 광고: 지금 시각 + 다음 경매까지
+  });
+  return box;
+}
+
+/** 광고 한 장 (띠·슬라이드·목록 사이 광고가 함께 쓴다) */
+function adCard(ad: Ad, cls: string): HTMLElement {
+  const href = safeHref(ad.href), ext = href?.startsWith('https://');
+  return h(href ? 'a' : 'div', { class: `${cls} ${cls}--${ad.tone ?? 'purple'}`, href, target: ext ? '_blank' : undefined, rel: ext ? 'noopener noreferrer' : undefined },
+    h('span', { class: `${cls}__label` }, ad.label ?? '광고'),
+    h('b', { class: `${cls}__t` }, ad.title), ad.body ? h('small', { class: `${cls}__s` }, ad.body) : null,
+    ad.cta ? h('span', { class: `${cls}__cta` }, `${ad.cta} ›`) : null);
+}
+
+/**
+ * 넘겨 보는 광고 배너 (쿠팡·네이버 첫 화면 큰 배너 방식, Vant Swipe 구성 참고).
+ * CSS scroll-snap으로 손가락으로 넘기고, 4.5초마다 저절로 넘어간다.
+ * 손을 대거나 포커스가 있거나 "움직임 줄이기"면 멈춘다. 화면에서 빠지면 타이머를 끈다.
+ */
+export function adCarousel(slot: 'top' | 'bottom' = 'top'): HTMLElement {
+  const box = h('section', { class: 'adswipe', 'aria-roledescription': 'carousel', 'aria-label': '광고 배너' });
+  void loadAds().then((ads) => {
+    const list = ads.filter((a) => a.slot === slot);
+    if (!list.length) { box.remove(); return; }
+    const track = h('div', { class: 'adswipe__track' }, ...list.map((a, i) => {
+      const c = adCard(a, 'adsl'); c.setAttribute('aria-roledescription', 'slide'); c.setAttribute('aria-label', `${i + 1} / ${list.length}: ${a.title}`); return c; }));
+    const count = h('span', { class: 'adswipe__count num', 'aria-hidden': 'true' }, `1 / ${list.length}`);
+    const dots = h('div', { class: 'adswipe__dots', 'aria-hidden': 'true' }, ...list.map((_, i) => h('i', { class: i ? '' : 'on' })));
+    box.append(track);
+    if (list.length < 2) return;
+    box.append(count, dots);
+    let idx = 0, hold = false;
+    const paint = () => { count.textContent = `${idx + 1} / ${list.length}`; [...dots.children].forEach((d, i) => d.classList.toggle('on', i === idx)); };
+    track.addEventListener('scroll', () => { const w = track.clientWidth || 1; const n = Math.round(track.scrollLeft / w); if (n !== idx) { idx = n; paint(); } }, { passive: true });
+    for (const [ev, v] of [['pointerdown', true], ['pointerup', false], ['focusin', true], ['focusout', false], ['mouseenter', true], ['mouseleave', false]] as const) box.addEventListener(ev, () => { hold = v; });
+    if (prefersReducedMotion()) return;
+    const t = setInterval(() => {
+      if (!box.isConnected) { clearInterval(t); return; }
+      if (hold || document.hidden) return;
+      idx = (idx + 1) % list.length; track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' }); paint();
+    }, 4500);
+  });
+  return box;
+}
+
+/** 목록 사이 광고 (네이버 피드 중간 광고처럼 "광고" 꼬리표를 붙인다). n번째 광고를 돌려 가며 보인다 */
+export function adFeed(n = 0): HTMLElement {
+  const box = h('aside', { class: 'adfeed', 'aria-label': '광고' });
+  void loadAds().then((ads) => {
+    const list = ads.filter((a) => a.slot === 'bottom').concat(ads.filter((a) => a.slot === 'top'));
+    const ad = list[n % (list.length || 1)];
+    if (!ad) { box.remove(); return; }
+    box.append(adCard(ad, 'adf'));
   });
   return box;
 }

@@ -5,8 +5,8 @@ import { liveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
-import { icBack, icGame, icGavel, icHome, icMute, icPlay, icSound, icUser } from './icons.ts';
-import { adSlot } from './ads.ts';
+import { icMenu, icBack, icGame, icGavel, icHome, icMute, icPlay, icSound, icUser } from './icons.ts';
+import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, showAdminLink } from './features.ts';
 
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean }
@@ -68,7 +68,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     route === '#/' ? null : page.title ?? '');
   const top = h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
-    title, soundBtn, pointPill);
+    title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 흥정 게임쇼핑' }),
     ...TABS.map(([href, label, ic, re]) => {
@@ -78,7 +78,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const main = h('main', { class: 'main', id: 'main' }, promoBar, liveBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, promoBar, liveBar, route === '#/' ? adCarousel('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: 'app' }, skip, top, main, tabs));
   watchFeatures(root);

@@ -5,6 +5,7 @@ const icon = (...paths: string[]) => () => {
   const s = svg('svg', { viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, ...paths.map(P));
   return s;
 };
+export const icMenu = icon('M4 6h16', 'M4 12h16', 'M4 18h16');
 export const icBack = icon('M15 5l-7 7 7 7');
 export const icHome = icon('M4 11l8-7 8 7', 'M6 10v10h12V10');
 export const icGame = icon('M7 8h10a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6h-4A4 4 0 0 1 3 13v-1a4 4 0 0 1 4-4z', 'M7.5 10.5v3', 'M6 12h3', 'M15.5 11.5h0', 'M17.5 13h0');
