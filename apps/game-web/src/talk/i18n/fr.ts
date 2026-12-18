@@ -149,4 +149,12 @@ export const fr: Dict = {
   'err.locked': 'Trop d’essais. Bloqué {n} min',
   'err.qrExpired': 'QR expiré. Générez-en un nouveau',
   'err.pin6': '6 chiffres, sans répétition ni suite',
+  'login.email': 'Connexion par e-mail',
+  'login.emailAddr': 'E-mail',
+  'login.signup': 'S’inscrire',
+  'login.reset': 'Réinitialiser le mot de passe',
+  'nick.title': 'Pseudo',
+  'nick.room': 'Pseudo pour cette discussion seulement',
+  'err.nickRule': 'Pseudo : 2 à 20 caractères, sans imiter l’équipe',
+  'err.nickTaken': 'Ce pseudo est déjà utilisé ici',
 };

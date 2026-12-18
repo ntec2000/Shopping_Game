@@ -149,4 +149,12 @@ export const id: Dict = {
   'err.locked': 'Terlalu banyak percobaan. Dikunci {n} menit',
   'err.qrExpired': 'QR kedaluwarsa. Silakan buat yang baru',
   'err.pin6': '6 angka, tanpa angka berulang atau berurutan',
+  'login.email': 'Masuk dengan email',
+  'login.emailAddr': 'Email',
+  'login.signup': 'Daftar',
+  'login.reset': 'Atur ulang kata sandi',
+  'nick.title': 'Nama panggilan',
+  'nick.room': 'Nama panggilan khusus obrolan ini',
+  'err.nickRule': 'Nama panggilan 2–20 karakter, tidak boleh mirip staf',
+  'err.nickTaken': 'Nama panggilan ini sudah dipakai di obrolan ini',
 };

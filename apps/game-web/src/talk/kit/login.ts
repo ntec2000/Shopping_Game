@@ -152,3 +152,37 @@ export async function qrReceive(rid: string, privateKey: CryptoKey, box: { pub: 
 }
 /** 휴대폰에서 로그인 토큰 받기: POST /_matrix/client/v1/login/get_token (서버 login_via_existing_session 켜야 함) */
 export const GET_TOKEN_PATH = '/_matrix/client/v1/login/get_token';
+
+/* ── 4) 이메일 로그인·가입 (Synapse에 이메일(3pid)이 연결된 계정) ── */
+export const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
+export function emailLogin(email: string, password: string, deviceName = '까까바톡') {
+  const address = email.trim().toLowerCase();
+  if (!EMAIL_RE.test(address)) throw kitError('invalid', '이메일 주소가 맞지 않아요');
+  if (!password) throw kitError('required', '비밀번호를 넣어 주세요');
+  return { type: 'm.login.password', identifier: { type: 'm.id.thirdparty', medium: 'email', address }, password, initial_device_display_name: deviceName.slice(0, 60) };
+}
+/** 가입·비밀번호 찾기 메일 요청: POST /_matrix/client/v3/register/email/requestToken 또는 /account/password/email/requestToken */
+export function emailTokenRequest(email: string, attempt = 1) {
+  const address = email.trim().toLowerCase();
+  if (!EMAIL_RE.test(address)) throw kitError('invalid', '이메일 주소가 맞지 않아요');
+  const secret = b64u(crypto.getRandomValues(new Uint8Array(24)));
+  return { client_secret: secret, email: address, send_attempt: attempt };
+}
+
+/* ── 5) 별명 (전체 별명 = Matrix 표시 이름, 방별 별명 = 그 방 멤버 표시 이름) ── */
+const IMPERSONATE = /(관리자|운영자|운영진|까까바|kkakkaba|admin|official|공식|고객센터|매니저)/i;
+/** 별명 다듬기: 2~20자, 줄바꿈·보이지 않는 글자 제거, 운영자처럼 보이는 이름 금지 */
+export function cleanNick(raw: string): string {
+  const n = raw.normalize('NFKC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+  if ([...n].length < 2 || [...n].length > 20 || IMPERSONATE.test(n.replace(/\s/g, ''))) throw kitError('nickRule', '별명은 2~20자, 운영자처럼 보이는 이름은 안 돼요');
+  return n;
+}
+/** 전체 별명: PUT /_matrix/client/v3/profile/{userId}/displayname */
+export const displayNameBody = (raw: string) => ({ displayname: cleanNick(raw) });
+/** 방별 별명(오픈채팅): 내 m.room.member 상태를 그대로 두고 displayname만 바꾼다. 같은 방에서 겹치면 안 됨 */
+export function roomNickContent(myMember: Record<string, unknown>, raw: string, others: readonly string[]) {
+  const nick = cleanNick(raw);
+  const key = (s: string) => s.normalize('NFKC').replace(/\s/g, '').toLowerCase();
+  if (others.some((o) => key(o) === key(nick))) throw kitError('nickTaken', '이 방에서 이미 쓰는 별명이에요');
+  return { ...myMember, membership: 'join', displayname: nick };
+}

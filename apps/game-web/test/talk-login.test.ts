@@ -54,3 +54,16 @@ test('QR로 PC 로그인: 같은 확인 숫자, 다른 PC는 못 연다', async 
   await assert.rejects(qrReceive(pc.rid, other.privateKey, phone.box));
   await assert.rejects(qrReceive(other.rid, pc.privateKey, phone.box));
 });
+
+import { emailLogin, emailTokenRequest, cleanNick, displayNameBody, roomNickContent } from '../src/talk/kit/login.ts';
+test('이메일 로그인·별명', () => {
+  const b = emailLogin(' Minsu@Example.COM ', 'pw');
+  assert.deepEqual(b.identifier, { type: 'm.id.thirdparty', medium: 'email', address: 'minsu@example.com' });
+  assert.throws(() => emailLogin('nope', 'pw')); assert.throws(() => emailLogin('a@b.co', ''));
+  assert.equal(emailTokenRequest('a@b.co').client_secret.length, 32);
+  assert.equal(cleanNick('  민수\u200b  짱 '), '민수 짱');
+  assert.throws(() => cleanNick('까까바 운영자')); assert.throws(() => cleanNick('a'));
+  assert.deepEqual(displayNameBody('지유'), { displayname: '지유' });
+  assert.equal(roomNickContent({ membership: 'join', avatar_url: 'mxc://x/y' }, '라면왕', ['김밥왕']).avatar_url, 'mxc://x/y');
+  assert.throws(() => roomNickContent({}, '라면 왕', ['라면왕']));
+});

@@ -45,6 +45,14 @@ export const ko = {
   'err.locked': '여러 번 틀려 {n}분 동안 잠겼어요',
   'err.qrExpired': 'QR이 만료됐어요. 새로 만들어 주세요',
   'err.pin6': '숫자 6자리, 같은 숫자·연속 숫자는 안 돼요',
+  'login.email': '이메일로 로그인',
+  'login.emailAddr': '이메일',
+  'login.signup': '가입하기',
+  'login.reset': '비밀번호 다시 만들기',
+  'nick.title': '별명',
+  'nick.room': '이 방에서만 쓸 별명',
+  'err.nickRule': '별명은 2~20자, 운영자처럼 보이는 이름은 안 돼요',
+  'err.nickTaken': '이 방에서 이미 쓰는 별명이에요',
 } as const;
 export type Key = keyof typeof ko;
 export type Dict = Record<Key, string>;

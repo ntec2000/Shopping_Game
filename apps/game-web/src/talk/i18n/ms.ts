@@ -149,4 +149,12 @@ export const ms: Dict = {
   'err.locked': 'Terlalu banyak cubaan. Dikunci {n} minit',
   'err.qrExpired': 'QR telah tamat tempoh. Sila cipta yang baharu',
   'err.pin6': '6 digit, tiada nombor berulang atau berturutan',
+  'login.email': 'Log masuk dengan e-mel',
+  'login.emailAddr': 'E-mel',
+  'login.signup': 'Daftar',
+  'login.reset': 'Tetapkan semula kata laluan',
+  'nick.title': 'Nama panggilan',
+  'nick.room': 'Nama panggilan untuk sembang ini sahaja',
+  'err.nickRule': 'Nama panggilan 2–20 aksara, tidak boleh seperti kakitangan',
+  'err.nickTaken': 'Nama panggilan ini sudah digunakan dalam sembang ini',
 };

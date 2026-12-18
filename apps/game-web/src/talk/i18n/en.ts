@@ -45,4 +45,12 @@ export const en: Dict = {
   'err.locked': 'Too many attempts. Locked for {n} min',
   'err.qrExpired': 'QR code expired. Please make a new one',
   'err.pin6': '6 digits, no repeated or sequential numbers',
+  'login.email': 'Log in with email',
+  'login.emailAddr': 'Email',
+  'login.signup': 'Sign up',
+  'login.reset': 'Reset password',
+  'nick.title': 'Nickname',
+  'nick.room': 'Nickname for this chat only',
+  'err.nickRule': 'Nicknames: 2–20 characters, nothing that looks like staff',
+  'err.nickTaken': 'That nickname is already used in this chat',
 };

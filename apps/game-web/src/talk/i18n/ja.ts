@@ -45,4 +45,12 @@ export const ja: Dict = {
   'err.locked': '何度も間違えたため{n}分間ロックされました',
   'err.qrExpired': 'QRコードの期限が切れました。作り直してください',
   'err.pin6': '数字6桁、同じ数字や連番は使えません',
+  'login.email': 'メールでログイン',
+  'login.emailAddr': 'メールアドレス',
+  'login.signup': '新規登録',
+  'login.reset': 'パスワードを再設定',
+  'nick.title': 'ニックネーム',
+  'nick.room': 'このトークだけのニックネーム',
+  'err.nickRule': 'ニックネームは2〜20文字、運営者に見える名前は使えません',
+  'err.nickTaken': 'このトークではすでに使われているニックネームです',
 };

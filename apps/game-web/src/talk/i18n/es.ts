@@ -149,4 +149,12 @@ export const es: Dict = {
   'err.locked': 'Demasiados intentos. Bloqueado {n} min',
   'err.qrExpired': 'El QR caducó. Genera uno nuevo',
   'err.pin6': '6 dígitos, sin repetidos ni consecutivos',
+  'login.email': 'Entrar con correo',
+  'login.emailAddr': 'Correo electrónico',
+  'login.signup': 'Registrarse',
+  'login.reset': 'Restablecer contraseña',
+  'nick.title': 'Apodo',
+  'nick.room': 'Apodo solo para este chat',
+  'err.nickRule': 'Apodo: 2–20 caracteres, sin parecer del equipo',
+  'err.nickTaken': 'Ese apodo ya se usa en este chat',
 };

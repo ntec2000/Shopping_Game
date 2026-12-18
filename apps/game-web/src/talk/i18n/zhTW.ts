@@ -45,4 +45,12 @@ export const zhTW: Dict = {
   'err.locked': '錯誤次數過多，已鎖定 {n} 分鐘',
   'err.qrExpired': 'QR 碼已過期，請重新產生',
   'err.pin6': '6 位數字，不可重複或連續',
+  'login.email': '以電子郵件登入',
+  'login.emailAddr': '電子郵件',
+  'login.signup': '註冊',
+  'login.reset': '重設密碼',
+  'nick.title': '暱稱',
+  'nick.room': '僅在此聊天使用的暱稱',
+  'err.nickRule': '暱稱 2–20 個字，不可像官方人員',
+  'err.nickTaken': '此聊天已有人使用這個暱稱',
 };

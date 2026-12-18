@@ -45,4 +45,12 @@ export const zh: Dict = {
   'err.locked': '错误次数过多，已锁定 {n} 分钟',
   'err.qrExpired': '二维码已过期，请重新生成',
   'err.pin6': '6 位数字，不能重复或连续',
+  'login.email': '邮箱登录',
+  'login.emailAddr': '邮箱',
+  'login.signup': '注册',
+  'login.reset': '重置密码',
+  'nick.title': '昵称',
+  'nick.room': '仅在本群使用的昵称',
+  'err.nickRule': '昵称 2–20 个字，不能像官方人员',
+  'err.nickTaken': '本群已有人使用该昵称',
 };

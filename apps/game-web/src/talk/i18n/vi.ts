@@ -149,4 +149,12 @@ export const vi: Dict = {
   'err.locked': 'Sai quá nhiều lần. Bị khóa {n} phút',
   'err.qrExpired': 'Mã QR đã hết hạn. Vui lòng tạo mới',
   'err.pin6': '6 chữ số, không lặp hoặc liên tiếp',
+  'login.email': 'Đăng nhập bằng email',
+  'login.emailAddr': 'Email',
+  'login.signup': 'Đăng ký',
+  'login.reset': 'Đặt lại mật khẩu',
+  'nick.title': 'Biệt danh',
+  'nick.room': 'Biệt danh chỉ trong chat này',
+  'err.nickRule': 'Biệt danh 2–20 ký tự, không giống quản trị viên',
+  'err.nickTaken': 'Biệt danh này đã có người dùng trong chat',
 };

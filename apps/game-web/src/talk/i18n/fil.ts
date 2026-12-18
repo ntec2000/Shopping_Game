@@ -149,4 +149,12 @@ export const fil: Dict = {
   'err.locked': 'Maraming mali. Naka-lock nang {n} minuto',
   'err.qrExpired': 'Nag-expire ang QR. Gumawa ng bago',
   'err.pin6': '6 numero, walang ulit o sunod-sunod',
+  'login.email': 'Mag-log in gamit ang email',
+  'login.emailAddr': 'Email',
+  'login.signup': 'Mag-sign up',
+  'login.reset': 'I-reset ang password',
+  'nick.title': 'Palayaw',
+  'nick.room': 'Palayaw para sa chat na ito lang',
+  'err.nickRule': 'Palayaw: 2–20 karakter, hindi puwedeng mukhang staff',
+  'err.nickTaken': 'May gumagamit na ng palayaw na ito sa chat',
 };

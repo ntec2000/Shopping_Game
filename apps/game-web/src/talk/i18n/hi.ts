@@ -149,4 +149,12 @@ export const hi: Dict = {
   'err.locked': 'बहुत ज़्यादा कोशिशें। {n} मिनट के लिए लॉक',
   'err.qrExpired': 'QR की समय-सीमा खत्म। नया बनाएँ',
   'err.pin6': '6 अंक, दोहराव या क्रम नहीं',
+  'login.email': 'ईमेल से लॉग इन',
+  'login.emailAddr': 'ईमेल',
+  'login.signup': 'साइन अप',
+  'login.reset': 'पासवर्ड रीसेट करें',
+  'nick.title': 'उपनाम',
+  'nick.room': 'सिर्फ़ इस चैट का उपनाम',
+  'err.nickRule': 'उपनाम 2–20 अक्षर, स्टाफ़ जैसा नहीं',
+  'err.nickTaken': 'यह उपनाम इस चैट में पहले से है',
 };
