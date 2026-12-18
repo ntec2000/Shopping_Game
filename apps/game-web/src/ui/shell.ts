@@ -1,7 +1,7 @@
 import { companyFooter } from '../market/widgets.ts';
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
-import { newsBar } from './news.ts';
+import { liveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion } from './dom.ts';
@@ -30,15 +30,15 @@ export async function refreshPoints(points?: number) {
 
 const TABS: [string, string, () => SVGElement, RegExp][] = [
   ['#/', '홈', icHome, /^#\/$/],
-  ['#/play', '게임', icGame, /^#\/(play|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
-  ['#/live', '경매', icGavel, /^#\/(live|game)\b/],
+  ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
+  ['#/live', '경매', icGavel, /^#\/(live|bid|game|haggle)\b/],
   ['#/videos', '영상', icPlay, /^#\/videos\b/],
   ['#/me', '내 정보', icUser, /^#\/(me|history|exchange)\b/],
 ];
 
 /** 다음 실시간 경매까지 남은 시간. 15분마다(00·15·30·45분) 열린다. */
-export const LIVE_PERIOD_MS = 15 * 60_000;
-export function nextAuctionMs(now = Date.now()) { return LIVE_PERIOD_MS - (now % LIVE_PERIOD_MS); }
+import { LIVE_PERIOD_MS, nextAuctionMs } from './live-time.ts';
+export { LIVE_PERIOD_MS, nextAuctionMs };
 const soundBtn = h('button', { class: 'icon-btn sound-btn', type: 'button' });
 function paintSound() { const on = sfxOn(); soundBtn.replaceChildren(on ? icSound() : icMute()); soundBtn.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundBtn.setAttribute('aria-pressed', String(on)); }
 soundBtn.addEventListener('click', () => { setSfx(!sfxOn()); paintSound(); }); paintSound();
@@ -78,7 +78,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const main = h('main', { class: 'main', id: 'main' }, promoBar, newsBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, promoBar, liveBar, route === '#/' ? adSlot('top') : null, page.el, adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: 'app' }, skip, top, main, tabs));
   watchFeatures(root);

@@ -13,6 +13,7 @@ import { kstDay } from '../config.ts';
 import { introPending, openIntro } from '../ui/intro.ts';
 import { featureOn } from '../ui/features.ts';
 import { homeHero } from '../ui/hero.ts';
+import { homeTop } from './home-top.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -33,7 +34,7 @@ export function homePage(): Page {
   let lastPoints: number | null = null;
   function wallet(sum: RewardSummary) {
     const a = sum.attendance, per = a.rewards[0] ?? 0;
-    const toCoupon = Math.max(0, 10_000 - sum.points); // 10,000P면 바로 교환 가능
+    const toCoupon = Math.max(0, 1_000 - sum.points); // 1,000P면 바로 교환 가능
     const up = lastPoints !== null && sum.points > lastPoints; lastPoints = sum.points;
     const amount = h('p', { class: `wallet__amount num${up ? ' is-up' : ''}` }, fmtPoint(sum.points));
     const go = a.todayClaimed
@@ -56,14 +57,14 @@ export function homePage(): Page {
         h('a', { class: 'btn btn--line', href: '#/history', role: 'button' }, '적립 내역')));
   }
 
-  /** 오늘 적립 막대: 0 ~ 10,000P (매일 0시에 새로 시작, 모은 포인트는 그대로) */
+  /** 오늘 적립 막대: 0 ~ 50,000P (매일 0시에 새로 시작, 모은 포인트는 그대로) */
   function todayBar(sum: RewardSummary) {
     const t = sum.today, k = Math.min(1, t.earned / t.cap);
     const fill = h('i', {}); fill.style.width = `${k * 100}%`;
     return h('div', { class: 'today' },
       h('div', { class: 'today__row num' }, h('span', {}, '오늘 모은 포인트'), h('b', {}, `${fmtNum(t.earned)} / ${fmtNum(t.cap)}P`)),
       h('div', { class: 'today__bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': t.cap, 'aria-valuenow': t.earned, 'aria-label': '오늘 적립 한도' }, fill),
-      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : '하루 최대 10,000P까지 모을 수 있어요'));
+      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : '하루 최대 50,000P까지 모을 수 있어요 (출석은 별도)'));
   }
 
   /** 실시간 경매 안내: 진행 중이면 지금 가격, 아니면 다음 회차까지 남은 시간 */
@@ -192,6 +193,7 @@ export function homePage(): Page {
     return h('span', { class: `mission-count num${done === on.length ? ' is-all' : ''}`, 'aria-label': `미션 ${on.length}개 중 ${done}개 완료` }, `${done}/${on.length} 완료`);
   }
 
+  const top = homeTop();
   const hero = homeHero();
   const banners = homeBanners();
   const leftSlot = h('div', { class: 'tl-slot' });
@@ -201,6 +203,7 @@ export function homePage(): Page {
     if (!s) return;
     tickers.length = 0;
     set(el,
+      top.el,
       wallet(s),
       hero,
       banners,
@@ -213,7 +216,7 @@ export function homePage(): Page {
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
         attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
-      h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 10,000P이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
+      h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 50,000P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }
 
@@ -223,5 +226,5 @@ export function homePage(): Page {
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));
-  return { el, dispose: () => stopTick() };
+  return { el, dispose: () => { stopTick(); top.dispose(); } };
 }

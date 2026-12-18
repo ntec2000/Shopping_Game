@@ -164,14 +164,29 @@ export function levelBadge(): HTMLElement {
 
 /** 하단 운영사 정보 (전자상거래법 사이버몰 운영자 표시) */
 let companyCache: Promise<Company | null> | null = null;
+/** 푸터 (v13): 로고·바로가기 묶음·운영사 정보·약관·오픈 소스 표기·맨 위로 */
+const FOOT_LINKS: [string, [string, string][]][] = [
+  ['즐길거리', [['#/lotto', '로또 행운 번호'], ['#/fortune', '오늘의 운세'], ['#/events', '공연·행사'], ['#/trivia', '상식 퀴즈']]],
+  ['게임', [['#/play?tab=adv', '고급 게임'], ['#/play?tab=casino', '카지노 (재미)'], ['#/play?tab=board', '보드·카드'], ['#/play?tab=point', '포인트 게임']]],
+  ['쇼핑', [['#/live', '실시간 경매'], ['#/bid', '실시간 입찰'], ['#/nearby', '동네 매장'], ['#/ranking', '랭킹']]],
+  ['내 정보', [['#/me', '닉네임·포인트'], ['#/history', '적립 내역'], ['#/exchange', '할인권 교환'], ['#/ad-info', '매장 광고 안내']]],
+];
 export function companyFooter(): HTMLElement {
-  const el = h('footer', { class: 'corp', 'aria-label': '운영사 정보' });
+  const info = h('div', { class: 'xf__info' });
+  const top = h('button', { class: 'xf__top', type: 'button', 'aria-label': '맨 위로' }, '↑');
+  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  const el = h('footer', { class: 'xf', 'aria-label': '사이트 정보' },
+    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-wordmark.png', alt: '까까바', loading: 'lazy' }), h('p', {}, '동네 매장 할인을 게임처럼. 흥정하고, 즐기고, 아껴요.'), top),
+    h('nav', { class: 'xf__cols', 'aria-label': '바로가기' }, ...FOOT_LINKS.map(([t, ls]) => h('div', {}, h('b', {}, t), ...ls.map(([href, name]) => h('a', { href }, name))))),
+    info,
+    h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
+    h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.'));
   void (companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null)).then((c) => {
     if (!c) return;
     const k = c.company;
     const line = [k.name && `상호 ${k.name}`, k.ceo && `대표 ${k.ceo}`, k.bizNo && `사업자등록번호 ${k.bizNo}`, k.mailOrderNo && `통신판매업 ${k.mailOrderNo}`, k.address, k.phone && `고객센터 ${k.phone}`, k.email].filter(Boolean).join(' · ');
-    el.replaceChildren(h("p", {}, h("b", {}, c.appName)), h("p", { hidden: !line }, line), h('p', {}, c.notParty),
-      h('p', {}, k.terms ? h('a', { href: k.terms, target: '_blank', rel: 'noopener noreferrer' }, '이용약관') : null, k.terms && k.privacy ? ' · ' : null,
+    info.replaceChildren(h('p', {}, h('b', {}, c.appName)), h('p', { hidden: !line }, line), h('p', {}, c.notParty),
+      h('p', { class: 'xf__legal' }, k.terms ? h('a', { href: k.terms, target: '_blank', rel: 'noopener noreferrer' }, '이용약관') : null,
         k.privacy ? h('a', { href: k.privacy, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, '개인정보처리방침')) : null));
   });
   return el;

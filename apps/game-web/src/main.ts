@@ -1,6 +1,7 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import './theme.css';
+import './v13.css';
 import { renderShell, type Page } from './ui/shell.ts';
 import { homePage } from './pages/home.ts';
 import { videosPage } from './pages/videos.ts';
@@ -46,22 +47,27 @@ function resolve(hash: string): [string, Page] {
   if (tv) return [route!, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaPlayPage(tv[1]!)))];
   const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
   if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];
+  const gx = /^#\/g\/([a-z0-9]+)$/.exec(route!);
+  if (gx) return [route!, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.gamePage(gx[1]!)))];
   const am = /^#\/arcade\/([a-z0-9]+)$/.exec(route!);
   if (am) return [route!, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadePlayPage(am[1]!)))];
   const ez = /^#\/easy\/(hilo|cheapest|whichstore|budget|flash)$/.exec(route!);
   if (ez) return [route!, lazy('1분 게임', () => import('./pages/quiz.ts').then((x) => x.quizPage(ez[1] as EasyKind)))];
   switch (route) {
-    case '#/play': return [route, lazy('게임', () => import('./pages/play.ts').then((x) => x.playHubPage()))];
+    case '#/play': return [route, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.loungePage()))];
     case '#/stores': return [route, lazy('매장', () => import('./pages/play.ts').then((x) => x.storesPage()))];
     case '#/memory': return [route, lazy('카드 뒤집기', () => import('./pages/memory.ts').then((x) => x.memoryPage(store)))];
     case '#/shoot': return [route, lazy('상품 격파', () => import('./pages/shoot.ts').then((x) => x.shootPage(store)))];
     case '#/quiz': return [route, lazy('가격 맞히기', () => import('./pages/quiz.ts').then((x) => x.quizPage()))];
     case '#/game': return [route, lazy('경매 게임', () => import('./pages/game-list.ts').then((x) => x.gameListPage()))];
+    case '#/bid': return [route, lazy('실시간 입찰', () => import('./pages/bid.ts').then((x) => x.bidPage()))];
     case '#/live': return [route, lazy('실시간 경매', () => import('./pages/live.ts').then((x) => x.livePage()))];
     case '#/me': return [route, lazy('내 정보', () => import('./pages/me.ts').then((x) => x.mePage()))];
+    case '#/haggle': return [route, lazy('흥정 경매', () => import('./pages/haggle.ts').then((x) => x.hagglePage()))];
+    case '#/prize': return [route, lazy('경품 응모', () => import('./pages/prize.ts').then((x) => x.prizePage()))];
     case '#/roulette': return [route, lazy('매장 룰렛', () => import('./pages/fun.ts').then((x) => x.funPage()))];
     case '#/jackpot': return [route, lazy('잭팟', () => import('./pages/jackpot.ts').then((x) => x.jackpotPage()))];
-    case '#/lotto': return [route, lazy('행운 번호', () => import('./pages/lotto.ts').then((x) => x.lottoPage()))];
+    case '#/lotto': return [route, lazy('로또 행운 번호', () => import('./pages/lotto.ts').then((x) => x.lottoPage()))];
     case '#/farm': return [route, lazy('텃밭', () => import('./pages/farm.ts').then((x) => x.farmPage()))];
     case '#/raffle': return [route, lazy('주간 응모', () => import('./pages/raffle.ts').then((x) => x.rafflePage()))];
     case '#/interests': return [route, lazy('관심사', () => import('./pages/interests.ts').then((x) => x.interestsPage()))];

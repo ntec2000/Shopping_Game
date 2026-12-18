@@ -20,6 +20,9 @@ importers:
       '@shopping-game/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      chess.js:
+        specifier: ^1.4.0
+        version: 1.4.0
       korean-lunar-calendar:
         specifier: 0.4.0
         version: 0.4.0
@@ -141,6 +144,9 @@ packages:
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+
+  chess.js@1.4.0:
+    resolution: {integrity: sha512-BBJgrrtKQOzFLonR0l+k64A98NLemPwNsCskwb+29bRwobUa4iTm51E1kwGPbWXAcfdDa18nad6vpPPKPWarqw==}
 
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
@@ -385,6 +391,8 @@ snapshots:
   '@types/node@26.6.11':
     dependencies:
       undici-types: 8.9.0
+
+  chess.js@1.4.0: {}
 
   detect-libc@2.1.2: {}
 

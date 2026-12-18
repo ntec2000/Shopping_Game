@@ -64,7 +64,8 @@ export function ownerPage(): Page {
       field('유효기간', { type: 'date' }), field('사용 조건 (선택)', { maxlength: '120' })];
     const mode = h('select', { class: 'inp', 'aria-label': '받는 방식' }, h('option', { value: 'FIRST_COME' }, '선착순'), h('option', { value: 'RAFFLE' }, '무료 응모 (관리자 추첨)'));
     const sale = [field('타임세일 이름', { maxlength: '40' }), field('정상가(원)', { type: 'number' }), field('할인가(원)', { type: 'number' }), field('시작', { type: 'datetime-local', value: nowLocal() }), field('끝 (6시간 안)', { type: 'datetime-local', value: nowLocal(2) })];
-    const redeem = field('손님 쿠폰 코드 10자리', { maxlength: '12', autocomplete: 'off' });
+    const redeem = field('손님 쿠폰 코드 10자리', { maxlength: '12', autocomplete: 'off', value: new URLSearchParams(location.hash.split('?')[1] ?? '').get('redeem') ?? '' }); // 손님 QR을 카메라로 찍으면 채워짐
+    const plan = [field('시작 월', { type: 'month' }), field('입금자 이름', { maxlength: '20' }), field('돌림판 경품 (예: 비빔밥 무료 시식권 10장, 1천원 할인권 30장)', { maxlength: '120' })];
     const v = (i: HTMLElement) => (i as HTMLInputElement).value;
     const n = (i: HTMLElement) => Number(v(i));
     const replyRow = (r: Dash['reviews']['list'][number]) => {
@@ -81,6 +82,10 @@ export function ownerPage(): Page {
         h('p', { class: 'num' }, `광고 포인트 ${d.adBalance.toLocaleString('ko-KR')}P`), d.store.bizNo ? null : h('p', { class: 'notice' }, '사업자 정보가 없어요. 관리자에게 사업자등록번호를 알려 주세요 (손님에게 판매자 정보로 보여요).')),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '쿠폰 사용 처리')), redeem,
         (() => { const b = h('button', { type: 'button', class: 'btn btn--block' }, '사용 완료로 바꾸기'); b.addEventListener('click', () => void withBusy(b, async () => { try { const r = await call<{ title: string }>('POST', '/v1/owner/prizes/redeem', { code: v(redeem) }); done(`「${r.title}」 사용 완료`); } catch (e) { fail(e); } })); return b; })()),
+      h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '월정액 광고'), h('span', { class: 'pill' }, '월 50,000원')),
+        h('ul', { class: 'own-list' }, h('li', {}, '앱 첫 화면·게임 화면 광고 (15분마다 바뀜)'), h('li', {}, '우리 매장 경품 돌림판 (시식권·상품교환권·할인권, 손님 무료 응모)'), h('li', {}, '손님 지갑 쿠폰 QR 사용 처리')),
+        ...plan, (() => { const b = h('button', { type: 'button', class: 'btn btn--block' }, '월정액 신청 (계좌 입금 후 관리자 확인)'); b.addEventListener('click', () => void withBusy(b, async () => { try { const r = await call<{ note: string }>('POST', '/v1/owner/plan', { month: v(plan[0]!), depositor: v(plan[1]!), prizes: v(plan[2]!) }); done(r.note || '신청했어요'); } catch (e) { fail(e); } })); return b; })(),
+        h('p', { class: 'lx-fine' }, '경품은 매장이 직접 내는 판촉 쿠폰이에요. 손님은 돈·포인트 없이 하루 한 번 무료로 응모해요.')),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '신청하기')),
         form(`📢 팝업 광고 (1주 ${fmtWon(d.popupPrice)})`, '월요일부터 1주 노출. 계좌이체 후 관리자가 확인하면 시작돼요. 시작한 뒤에는 취소·환불이 안 돼요.', pop, '광고 신청',
           async () => { const r = await call<{ note: string }>('POST', '/v1/owner/popups', { weekStart: v(pop[0]!), title: v(pop[1]!), body: v(pop[2]!), depositor: v(pop[3]!) }); done(r.note); }),

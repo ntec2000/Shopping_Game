@@ -40,7 +40,7 @@ export function quizPage(kind: QuizKind = 'quiz'): Page {
           h('li', {}, h('b', {}, `${left}회`), '오늘 남은 보상'),
           h('li', {}, h('b', {}, '2분'), '제한 시간')),
         start,
-        h('p', { class: 'notice' }, '문제는 동네 가상 매장과 직접 등록된 매장 상품으로 만들어져요.')));
+        h('p', { class: 'notice' }, '문제는 동네 매장 상품으로 만들어져요.')));
     } catch { set(el, retryView(intro)); }
   }
 

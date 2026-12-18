@@ -5,6 +5,8 @@ import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { rememberLive } from '../ui/live-remind.ts';
 import { exTag, loading, retryView, showError } from './common.ts';
+import { auctionTabs } from './bid.ts';
+import { priceChart } from '../ui/pricechart.ts';
 
 const POLL_MS = 2000;
 const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -29,6 +31,7 @@ export function livePage(): Page {
   const priceEl = h('p', { class: 'lv__price num', 'aria-live': 'off' });
   const nextEl = h('p', { class: 'lv__next num' });
   const barFill = h('i', {});
+  const chartBox = h('div', { class: 'pchart-wrap lv__chart' });
   const clockEl = h('span', { class: 'lv__clock num' });
   const nextClock = h('b', { class: 'num' });
   let shownKey = '';
@@ -54,6 +57,7 @@ export function livePage(): Page {
     if (key !== shownKey) {
       shownKey = key;
       el.replaceChildren(
+        auctionTabs('live'),
         c.status === 'live' ? liveCard(c) : resultCard(c),
         upcomingCard(n),
         logCard(),
@@ -100,7 +104,7 @@ export function livePage(): Page {
         h('div', {}, h('h2', { id: 'lv-now', class: 'lv__name' }, r.item.name),
           h('p', { class: 'lv__from num' }, h('s', {}, fmtWon(r.startPrice)), ` → 최저 ${fmtWon(r.floorPrice)}`),
           priceEl, nextEl, exTag('예시 상품·가격'))),
-      bar, curCounts, btn);
+      bar, chartBox, curCounts, btn);
   }
 
   function resultCard(r: LiveRound) {
@@ -152,6 +156,12 @@ export function livePage(): Page {
       if (lastPrice) play('tick');
       if (lastPrice && !prefersReducedMotion()) priceEl.animate([{ transform: 'translateY(-6px)', color: 'var(--mint-ink)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
       lastPrice = price;
+      // 가격 그래프: 시작가 → 지금 단계까지 계단 선 + 최저가 점선
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= step; i++) { const t = start + i * c.tickMs, v = Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * i) / c.steps)) / 100) * 100; if (i) pts.push([t, pts.at(-1)![1]]); pts.push([t, v]); }
+      pts.push([now, price]);
+      chartBox.replaceChildren(priceChart(pts, { floor: c.floorPrice, label: `가격 그래프: ${fmtWon(c.startPrice)}에서 지금 ${fmtWon(price)}`, color: '#e5352b' }),
+        h('p', {}, h('span', {}, '빨간 선: 지금 가격'), h('span', {}, '점선: 최저가')));
     }
     barFill.style.width = `${((c.startPrice - price) / k) * 100}%`;
     const toNext = start + (step + 1) * c.tickMs - now;

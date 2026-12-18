@@ -18,7 +18,7 @@ export interface RewardSummary {
   video: { todayVideos: number; dailyLimit: number; points: number; adPoints: number };
   reserve: { state: 'none' | 'reserved' | 'claimable'; reward: number };
   game: { todayWins: number; winReward: number; dailyWinRewardLimit: number };
-  /** 오늘 적립 (하루 상한 10,000P) */
+  /** 오늘 적립 (하루 상한 50,000P) */
   today: { earned: number; cap: number; byCategory: Record<string, { earned: number; cap: number }> };
   linked: boolean; // 까까바 앱 회원과 연결됨
 }
@@ -108,10 +108,10 @@ export interface VideoSession { id: string; videoId: string; token: string; cred
 export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'buffering' | 'ended' | 'seek' | 'hidden'; positionMs: number }
 export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean; rewarded?: boolean }
 
-// ── 가상 매장 미니게임 ──
+// ── 동네 매장 미니게임 ──
 export interface StoreItem { id: string; name: string; price: number; img?: string | null; emoji?: string; credit?: string }
 export interface Store { id: string; name: string; type: string; hue: number; items: StoreItem[]; intro?: string | null; registered?: boolean;
-  /** 홍보 정보 (가상 매장은 catalog.json, 관리자 매장은 관리자 화면에서 입력) */
+  /** 홍보 정보 (동네 매장은 catalog.json, 관리자 매장은 관리자 화면에서 입력) */
   slogan?: string; address?: string; hours?: string; contact?: string; tags?: string[]; promo?: string; promoted?: boolean }
 export interface StoreCatalog { notice: string; stores: Store[] }
 export interface CardItem { id: string; name: string; price: number; img: string | null; emoji?: string; storeName: string; hue: number }

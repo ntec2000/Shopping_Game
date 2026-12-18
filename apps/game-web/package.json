@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@shopping-game/engine": "workspace:*",
+    "chess.js": "^1.4.0",
     "korean-lunar-calendar": "0.4.0",
     "pretendard": "^1.3.9",
     "qrcode-generator": "2.0.4"
