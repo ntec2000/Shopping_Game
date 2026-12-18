@@ -56,7 +56,8 @@ final class Config
         'stores' => ['autoApprove' => true, 'maxPerUser' => 3, 'maxItems' => 12, 'minItemsForGames' => 4, 'maxImageBytes' => 3_000_000],
         'rateLimitPerMinute' => 120,
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
-        'features' => ['auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+        'bid' => ['winPoints'=>300],
+        'features' => ['bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0],
     ];

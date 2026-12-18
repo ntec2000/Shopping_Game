@@ -4,42 +4,7 @@ declare(strict_types=1);
  * 통합·동시성 테스트. 실제 MariaDB + PHP 내장 서버(다중 워커)에 HTTP로 요청한다.
  * 실행: tests/run-api.sh (DB 초기화 → 서버 기동 → 이 파일)
  */
-$base = getenv('KG_TEST_URL') ?: 'http://127.0.0.1:8099';
-$pdo = new PDO((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$pdo->exec("SET time_zone = '+00:00'");
-$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000}', 'test')");
-
-$fail = 0; $pass = 0;
-function check(bool $ok, string $name): void { global $fail, $pass; if ($ok) $pass++; else { $fail++; echo "FAIL: $name\n"; } }
-function u(int $n): string { return sprintf('00000000-0000-4000-8000-%012d', $n); }
-function idk(): string { return bin2hex(random_bytes(12)); }
-function req(string $method, string $path, int $user = 1, ?array $body = null, ?string $key = null): array {
-    global $base;
-    $ch = curl_init($base . $path);
-    $h = ['Content-Type: application/json'];
-    if ($user > 0) $h[] = "Authorization: Bearer dev-$user";
-    if (isset($GLOBALS['testNow'])) $h[] = 'X-KG-Test-Now: ' . $GLOBALS['testNow'];
-    if ($method === 'POST') $h[] = 'Idempotency-Key: ' . ($key ?? idk());
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
-        CURLOPT_POSTFIELDS => $method === 'POST' ? json_encode($body ?? new stdClass()) : null]);
-    $raw = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    return [$code, json_decode((string) $raw, true)];
-}
-/** 같은 요청 n개를 동시에 보낸다 */
-function burst(int $n, string $path, int $user, callable $keyFn, ?array $body = null): array {
-    global $base;
-    $mh = curl_multi_init(); $hs = [];
-    for ($i = 0; $i < $n; $i++) {
-        $ch = curl_init($base . $path);
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_POSTFIELDS => json_encode($body ?? new stdClass()),
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Authorization: Bearer dev-$user", 'Idempotency-Key: ' . $keyFn($i)]]);
-        curl_multi_add_handle($mh, $ch); $hs[] = $ch;
-    }
-    do { curl_multi_exec($mh, $running); curl_multi_select($mh); } while ($running);
-    return array_map(fn ($ch) => [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), json_decode((string) curl_multi_getcontent($ch), true)], $hs);
-}
-$sql = fn (string $q, array $p = []) => (function () use ($pdo, $q, $p) { $s = $pdo->prepare($q); $s->execute($p); return $s; })();
+require __DIR__.'/HttpTestSupport.php';
 
 // ── 인증·소유권 ──
 check(req('GET', '/v1/rewards/summary', 0)[0] === 401, '인증 없으면 401');
@@ -204,7 +169,7 @@ check($mismatch === 0, '원장 대사 차이 0');
 
 // ── 미니게임: 카드 뒤집기 ──
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000, \"mini\": {\"memory\": {\"minMsPerPair\": 0}, \"shoot\": {\"durationMs\": 4000, \"lifeMs\": 3500, \"minHitGapMs\": 20}}}', 'test')");
-check(count(req('GET', '/v1/stores', 40)[1]['stores']) === 20, '가상 매장 20곳');
+check(count(req('GET', '/v1/stores', 40)[1]['stores']) === 20, '동네 매장 20곳');
 check(req('POST', '/v1/minigames/memory', 40, ['pairs' => 7])[0] === 422, '허용 안 된 카드 수 거부');
 check(req('POST', '/v1/minigames/memory', 40, ['pairs' => 6, 'storeId' => 'nope'])[0] === 422, '없는 매장 거부');
 $layout = fn (string $id) => json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = '$id'")->fetchColumn(), true)['layout'];
@@ -342,7 +307,7 @@ check($adm('POST', '/v1/admin/stores', ['name' => 'a', 'type' => '카페'])[1]['
 [$c, $st] = $adm('POST', '/v1/admin/stores', ['name' => '테스트 베이커리', 'type' => '베이커리', 'intro' => '동네 빵집']);
 check($c === 200 && $st['status'] === 'APPROVED', '관리자 매장 등록');
 [$c, $it] = $adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => '소금빵', 'price' => 3500, 'image' => $png]);
-check($c === 200 && preg_match('#^uploads/[\w-]+\.(webp|jpg)$#', (string) $it['img']) === 1 && is_file('/tmp/kg-uploads/' . basename($it['img'])), '상품 사진 재인코딩 저장');
+check($c === 200 && preg_match('#^uploads/[\w-]+\.(webp|jpg)$#', (string) $it['img']) === 1 && is_file((getenv('KG_UPLOAD_DIR') ?: '/tmp/kg-uploads').'/' . basename($it['img'])), '상품 사진 재인코딩 저장');
 check($adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => 'x', 'price' => 3550])[1]['code'] === 'INVALID_PRICE', '가격 100원 단위');
 check($adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => 'x', 'price' => 3500, 'image' => 'data:image/svg+xml;base64,PHN2Zz4='])[1]['code'] === 'INVALID_IMAGE', 'SVG 거부');
 $inCat = fn () => in_array($st['id'], array_column(req('GET', '/v1/stores', 0)[1]['stores'] ?? [], 'id'), true);
@@ -350,7 +315,7 @@ check(!$inCat(), '상품 4개 전에는 게임에 안 붙음');
 foreach (['바게트' => 4000, '크루아상' => 3800, '식빵' => 5200] as $n => $p) $adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => $n, 'price' => $p]);
 check($inCat(), '상품 4개부터 게임 카탈로그에 붙음');
 $del = $adm('POST', "/v1/admin/stores/{$st['id']}/items/{$it['id']}/delete"); clearstatcache();
-check($del[1]['ok'] === true && !is_file('/tmp/kg-uploads/' . basename($it['img'])), '상품 삭제·사진 삭제');
+check($del[1]['ok'] === true && !is_file((getenv('KG_UPLOAD_DIR') ?: '/tmp/kg-uploads').'/' . basename($it['img'])), '상품 삭제·사진 삭제');
 $adm('POST', "/v1/admin/stores/{$st['id']}/items", ['name' => '단팥빵', 'price' => 2500]);
 $adm('POST', "/v1/admin/stores/{$st['id']}/status", ['status' => 'HIDDEN']);
 check(!$inCat(), '숨긴 매장은 게임에서 빠짐');
@@ -413,10 +378,10 @@ $pub = req('GET', '/v1/ads', 0)[1]['ads'];
 check($c === 200 && count($pub) === 1 && $pub[0]['title'] === '관리자 공지', '광고: 관리자 표가 기본값을 대신함');
 $adm('POST', "/v1/admin/ads/{$ad['id']}/delete");
 check(count(req('GET', '/v1/ads', 0)[1]['ads']) >= 3, '광고: 다 지우면 기본값');
-[$c, $im2] = $adm('POST', '/v1/admin/quiz/import', ['csv' => "capital,\"가상국의 수도는?\",가상시,나시,다시,라시\nflag,🏳️ 이 깃발은?,흰 깃발,빨간 깃발,파란 깃발,검은 깃발"]);
+[$c, $im2] = $adm('POST', '/v1/admin/quiz/import', ['csv' => "capital,\"예시국의 수도는?\",예시시,나시,다시,라시\nflag,🏳️ 이 깃발은?,흰 깃발,빨간 깃발,파란 깃발,검은 깃발"]);
 check($c === 200 && $im2['added'] === 2, '퀴즈 CSV 등록');
 check(str_contains($adm('POST', '/v1/admin/quiz/import', ['csv' => "nope,문제입니다,a,b,c,d"])[1]['message'] ?? '', '1번째 줄'), '퀴즈 CSV 줄 번호 오류');
-$qid = (int) $sql("SELECT id FROM kg_quiz_questions WHERE question = '가상국의 수도는?'")->fetchColumn();
+$qid = (int) $sql("SELECT id FROM kg_quiz_questions WHERE question = '예시국의 수도는?'")->fetchColumn();
 $adm('POST', "/v1/admin/quiz/$qid/toggle");
 check((int) $sql('SELECT active FROM kg_quiz_questions WHERE id = ?', [$qid])->fetchColumn() === 0, '퀴즈 숨기기');
 check(count($adm('GET', '/v1/admin/audit')[1]['rows']) >= 10 && $adm('GET', '/v1/admin/dashboard')[0] === 200, '관리자 기록·대시보드');
@@ -613,7 +578,7 @@ check($c === 200 && count($ap['photos']) === 1 && str_starts_with($ap['photos'][
 check($ag['img'] === $ap['photos'][0] && $ag['credit'] === '테스트 매장 제공' && $ag['sourceUrl'] === 'https://example.com/p/1', '경매 상세: 관리자 사진·출처가 우선');
 check($adm('POST', '/v1/admin/auctions/p-fridge/photos', ['image' => 'data:image/gif;base64,R0lGOD'])[0] === 422, '관리자: 사진 형식 검사');
 [$c, $ad] = $adm('POST', '/v1/admin/auctions/p-fridge/photos/delete', ['index' => 0]);
-check($c === 200 && ($ad['photos'] ?? null) === ['auctions/p-fridge.webp'] && !is_file('/tmp/kg-uploads/' . basename($ap['photos'][0])), '관리자: 경매 사진 지우기(파일도)');
+check($c === 200 && ($ad['photos'] ?? null) === ['auctions/p-fridge.webp'] && !is_file((getenv('KG_UPLOAD_DIR') ?: '/tmp/kg-uploads').'/' . basename($ap['photos'][0])), '관리자: 경매 사진 지우기(파일도)');
 
 // ── v9 작은 기능: 오늘의 미션·랭킹·초대·스탬프·건강 ──
 [$c, $ms] = req('GET', '/v1/missions', 95);

@@ -79,6 +79,47 @@ components:
         state: { enum: [playing, paused, buffering, ended, seek, hidden] }
         positionMs: { type: integer, minimum: 0 }
 paths:
+  /v1/me/nickname:
+    post:
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [nickname], properties: { nickname: { type: string, minLength: 2, maxLength: 10 } } }
+      responses:
+        '200': { description: nickname }
+        '409': { description: NICK_TAKEN }
+        '422': { description: NICK_INVALID }
+        '429': { description: NICK_COOLDOWN }
+  /v1/bid/rooms:
+    get:
+      responses:
+        '200': { description: 'now, rooms (BidRoom[])' }
+        '403': { description: FEATURE_OFF }
+  /v1/bid/{id}:
+    post:
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: integer }
+                max: { type: [integer, 'null'] }
+                watch: { type: boolean }
+      responses:
+        '200': { description: BidRoom }
+        '403': { description: NICK_REQUIRED or FEATURE_OFF }
+        '409': { description: BID_LEADING / BID_LOW / BID_STEP / BID_ENDED }
+        '429': { description: BID_RATE }
+  /v1/feed/live:
+    get:
+      security: []
+      responses:
+        '200': { description: 'updatedAt, news, weather, shows (unavailable sections are null)' }
   /v1/rewards/summary: { get: { summary: 리워드 홈 요약, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RewardSummary' } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/attendance/claim: { post: { summary: 출석 (KST 하루 1회), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }

@@ -117,7 +117,12 @@ final class App
         $this->events = new Events($db, $cfg);
         $this->events->samplePath = "$data/events-sample.json";
         $this->admin->events = $this->events;
+        $this->bidding = new Services\Bidding($db,$cfg,$ledger,$this->auctionMeta);
+        $this->liveFeed = new Services\LiveFeed($db,$this->events);
     }
+
+    public Services\Bidding $bidding;
+    public Services\LiveFeed $liveFeed;
 
     public function game(): Game { return $this->game; }
 
@@ -132,10 +137,11 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/company') return [200, $this->market->company(), ['Cache-Control' => 'public, max-age=3600']]; // 공개: 운영사 정보
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores(), ['Cache-Control' => 'public, max-age=300']]; // 공개 가상 카탈로그 (배포 확인용으로도 씀)
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores(), ['Cache-Control' => 'public, max-age=300']]; // 공개 동네 매장 카탈로그 (배포 확인용으로도 씀)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/events') return [200, $this->events->feed($req->query), ['Cache-Control' => 'public, max-age=300']]; // 공개: 전국 공연·행사 (서버 캐시)
+            if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/live') return [200,$this->liveFeed->feed()];
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $route = $this->route($req);
@@ -157,7 +163,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -188,7 +194,10 @@ final class App
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
         $routes = [
-            ['GET', '#^/v1/rewards/summary$#', fn ($u) => $this->rewards->summary($u)],
+            ['GET', '#^/v1/(?:rewards/)?summary$#', fn ($u) => $this->rewards->summary($u) + $this->bidding->nickname($u)],
+            ['POST', '#^/v1/me/nickname$#', fn ($u) => $this->bidding->rename($u,$body()['nickname']??null)],
+            ['GET', '#^/v1/bid/rooms$#', fn ($u) => $this->bidding->rooms($u)],
+            ['POST', "#^/v1/bid/$id$#", fn ($u,$k,$a) => $this->bidding->bid($u,$a,$body())],
             ['GET', '#^/v1/rewards/ledger$#', fn ($u) => $this->rewards->ledgerList($u)],
             ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
             ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
