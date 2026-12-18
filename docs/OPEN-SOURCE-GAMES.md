@@ -1,0 +1,36 @@
+# 무료·공개 게임과 그림: 출처·라이선스 표
+
+2026-12-18 확인. 상업적으로 쓸 수 있는 것만 앱에 넣었습니다. 라이선스는 각 저장소·파일을 직접 열어 확인했습니다.
+
+## 앱에 넣은 것
+
+| 무엇 | 어디에 | 원작·출처 | 라이선스 | 상업 사용 | 비고 |
+|---|---|---|---|---|---|
+| three.js 0.187 (3D 엔진) | `apps/game-web` 의존성 | mrdoob/three.js | MIT | 가능 | 3D 게임을 열 때만 내려받음(첫 화면 묶음에 안 들어감) |
+| 트럼프 카드 56장 | `public/cards/` | Adrian Kennard 카드 (npm `@letele/playing-cards`) | CC0 1.0 | 가능 | 블랙잭·바카라·비디오 포커·하이로우·홀덤·솔리테어·프리셀 |
+| 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |
+| 3D 미로 굴리기 | `src/games/3d/maze.ts` | Astray (wwwtyro) 놀이 방식 참고 | 원작 Unlicense(공공 도메인) | 가능 | 코드는 새로 작성(원작 Box2D·그림 안 씀) |
+| 2048 | `src/games/world.ts` | Gabriele Cirulli 2048 규칙 참고 | 원작 MIT | 가능 | 코드는 새로 작성 |
+| 네온 레이싱·볼링·다트·미니 골프 | `src/games/3d/` | 직접 제작 | 우리 코드 | 가능 | 모델은 기본 도형·캔버스 무늬로 직접 만듦 |
+| 솔리테어·프리셀·요트 주사위·해전·네모 로직 | `src/games/world.ts` | 전통·공공 규칙, 직접 제작 | 우리 코드 | 가능 | 다른 회사 상표 이름(Yahtzee·Battleship 등)은 쓰지 않음 |
+
+## 넣지 않은 것과 이유
+
+| 후보 | 확인한 내용 | 결정 |
+|---|---|---|
+| HexGL | README는 "MIT"라고 하지만, 게임 핵심 파일(HexGL.js·Gameplay.js·ShipControls.js·트랙 등 9개)마다 **CC BY-NC 3.0(비상업)** 표시가 남아 있음. 소리 일부는 CC BY 3.0 | **제외.** 같은 장르의 "네온 레이싱"을 새로 만듦 |
+| BrowserQuest | 코드 MPL 2.0, 그림 CC BY-SA 3.0 → 상업 가능. 하지만 여러 명이 함께하는 Node.js 서버가 필요 | **보류.** 톡 서버 PC에 Node 서버를 둘 수 있을 때 다시 검토 |
+| Godot 데모 게임 | 저장소 MIT. 웹으로 내보내면 게임마다 20~40MB, Godot 편집기·내보내기 도구 필요 | **보류.** 휴대폰 용량·속도 때문에 이번엔 three.js로 직접 만듦 |
+| PlayCanvas·Babylon.js 예제 | 엔진은 MIT·Apache-2.0. 엔진이 하나 더 늘어나 용량이 커짐 | **보류.** three.js 하나로 통일 |
+| Kenney·Quaternius 3D 그림 (CC0) | 라이선스는 상업 가능. 이 작업 환경에서 사이트 접속이 막혀 받지 못함 | 기본 도형으로 대신 만듦. 받을 수 있게 되면 차·핀·골프 코스 모델만 바꿔 끼우면 됨 |
+| Vector Playing Cards (Byron Knoll, 공공 도메인)·Kenney 카드 | 라이선스는 문제없음 | 같은 품질의 CC0 카드(Adrian Kennard)를 대신 씀 |
+| SVG-cards (David Bellot) | LGPL 2.1 — 그림에 적용하기 애매함 | 제외 (CC0 카드로 충분) |
+| cardsJS·deck-of-cards | 코드 MIT. cardsJS 안의 카드 그림은 Chris Aguilar 카드(LGPL 3.0) | 제외. 카드 움직임은 우리 CSS로 처리 |
+| Poki·CrazyGames·GameDistribution·GamePix | 약관상 그대로 넣기 불가, 광고 붙음, 포인트 연결은 따로 허락 필요 | 제외 |
+| Mistplay·Freecash·Swagbucks | 다른 회사 앱 설치형 | 제외 |
+| Hextris 등 GPL 게임 | GPL 3.0은 우리 앱 코드 전체 공개 의무가 생길 수 있음 | 제외 |
+
+## 지켜야 할 것
+- 화투 그림(CC BY-SA 4.0): 맞고 화면 아래 출처 문구와 `public/hwatu/LICENSE.txt`를 지우지 않습니다. 그림을 고쳐 쓰면 고친 그림도 CC BY-SA 4.0으로 둡니다.
+- 새 게임·그림을 넣을 때는 이 표에 한 줄 추가하고, 코드·그림·소리 라이선스를 따로 확인합니다(HexGL처럼 README와 파일 표시가 다를 수 있음).
+- 라운지 게임은 포인트·할인권과 연결하지 않습니다(기록만 기기에 저장). 카지노식은 재미 칩만.
