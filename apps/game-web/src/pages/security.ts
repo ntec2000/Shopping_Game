@@ -1,22 +1,32 @@
 /** 보안 점검: 내 계정과 이 기기의 상태를 한눈에 보고, 파일과 주소를 검사한다 */
 import '../guard.css';
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
 import { actBtn, onlyHere, paint, talkPage, time } from '../talk/session.ts';
 import { blockedOf } from '../talk/friends.ts';
-import { reviewDevices } from '../talk/kit/secure.ts';
+import { LOGINS, passwordProblem, readLogins, reviewDevices } from '../talk/kit/secure.ts';
+import { KitError } from '../talk/kit/errors.ts';
 import { readVault } from '../talk/pin.ts';
 import { directOn, setDirect } from '../talk/rtc-hub.ts';
 import { fileWay, setFileWay } from '../talk/share-ui.ts';
 import { checkLink } from '../talk/guard/link.ts';
 import { scanFile } from '../talk/guard/scan.ts';
 import { reportView, riskyOk, setRiskyOk } from '../talk/guard/ui.ts';
-import type { MatrixClient } from '../talk/matrix.ts';
+import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
 
 function dropOthers(c: MatrixClient, done: () => void) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '다른 기기 모두 로그아웃'), h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value).finally(() => { pw.value = ''; }); m.close(); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
+}
+function changePassword(c: MatrixClient, done: () => void) {
+  const pw = (label: string, auto: 'current-password' | 'new-password') => h('input', { class: 'inp', type: 'password', autocomplete: auto, maxlength: 200, 'aria-label': label, placeholder: label });
+  const old = pw('지금 비밀번호', 'current-password'), a = pw('새 비밀번호', 'new-password'), b = pw('새 비밀번호 한 번 더', 'new-password');
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '비밀번호 바꾸기'), h('p', {}, '영어 소문자와 숫자를 넣어 열 글자 이상으로 정해 주세요. 바꾸면 다른 기기는 모두 로그아웃돼요.'), old, a, b, actBtn('바꾸기', 'btn--block', async () => {
+    const bad = passwordProblem(old.value, a.value, b.value); if (bad) throw new KitError('invalid', bad);
+    try { await c.changePassword(old.value, a.value); } catch (e) { if (e instanceof MatrixError && e.code === 'M_FORBIDDEN') throw new KitError('invalid', '지금 비밀번호가 맞지 않아요.'); throw e; }
+    old.value = a.value = b.value = ''; m.close(); toast('비밀번호를 바꿨어요.'); done();
+  })), { label: '비밀번호 바꾸기' });
 }
 export function securityPage(): Page {
   let box: HTMLElement | null = null;
@@ -35,7 +45,10 @@ export function securityPage(): Page {
     };
     const load = async () => {
       try { const all = reviewDevices(await c.devices(), c.session.deviceId ?? '', Date.now()); others = all.filter((d) => !d.current).length;
-        set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : ''))))); } catch { others = null; } draw();
+        set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : '')))));
+        const seen = readLogins(c.account.get(LOGINS));
+        devices.append(h('h3', {}, '최근 로그인'), seen.length ? h('ul', { class: 'gd-devices' }, ...seen.map((x) => h('li', {}, h('b', {}, raw(x.on)), h('small', {}, new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))))) : h('p', { class: 'muted' }, '아직 기록이 없어요. 다음 로그인부터 남아요.'),
+          h('p', { class: 'muted' }, '내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.'), actBtn('비밀번호 바꾸기', 'btn--ghost', async () => changePassword(c, () => void load()))); } catch { others = null; } draw();
     };
     const out = h('div', { role: 'status' }), file = h('input', { type: 'file', hidden: true }), url = h('input', { class: 'inp', type: 'url', 'aria-label': '검사할 주소', placeholder: 'https://' });
     file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (!f) return; out.textContent = tr('검사하고 있어요'); void scanFile(f, f.name).then((r) => set(out, reportView(r, f.name)), () => { out.textContent = tr('이 파일은 읽을 수 없어요.'); }); };

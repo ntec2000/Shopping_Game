@@ -82,7 +82,7 @@ export function openForward(c: MatrixClient, ...list: Msg[]) {
 }
 
 /* ── 신고: 톡 서버 관리자에게 간다 ── */
-const REASONS: [ReportReason, string][] = [['spam', '광고·도배'], ['abuse', '욕설·괴롭힘'], ['sexual', '음란한 내용'], ['scam', '사기 의심'], ['illegal', '불법 내용'], ['minor', '청소년에게 해로움'], ['privacy', '개인정보 노출'], ['other', '그 밖']];
+export const REASONS: [ReportReason, string][] = [['spam', '광고·도배'], ['abuse', '욕설·괴롭힘'], ['sexual', '음란한 내용'], ['scam', '사기 의심'], ['illegal', '불법 내용'], ['minor', '청소년에게 해로움'], ['privacy', '개인정보 노출'], ['other', '그 밖']];
 export function openReport(c: MatrixClient, room: Room, m: Msg) {
   const why = h('select', { class: 'inp' }, ...REASONS.map(([v, label]) => h('option', { value: v }, label)));
   const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '신고하기'), h('p', { class: 'talk-quote' }, raw(m.body)),

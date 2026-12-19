@@ -4,6 +4,7 @@ import { openModal } from '../ui/modal.ts';
 import { avatar } from '../talk/session.ts';
 import { isSpace, MatrixError, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { CLUB, listText, readClub } from '../talk/app/club3.ts';
+import { REASONS } from '../talk/room-tools.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { action, confirmAction, dialog, field, href, knock, link, record, roomId, str } from './club.ts';
 
@@ -18,7 +19,7 @@ export function openFind(c: MatrixClient) {
       const id = str(x.room_id, 401), name = str(x.name, 50) || '모임', n = Number(x.num_joined_members) || 0, joined = c.rooms.get(id), done = h('small', {}, '가입을 신청했어요. 운영진이 받아 주면 초대가 와요.');
       const ask = action('가입 신청', async () => { const note = field('가입 인사', 300); dialog('가입 신청', [note], async () => { await knock(c, id, note.value); ask.replaceWith(done); }); });
       return h('section', { class: 'club-panel' }, h('div', { class: 'talk-row' }, avatar(name, str(x.avatar_url, 300) || undefined, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, `회원 ${n}명`))),
-        str(x.topic, 500) ? h('p', {}, raw(str(x.topic, 500))) : null, joined ? link(joined.invite ? '초대 확인하기' : '들어가기', href('club', joined.invite ? '' : id)) : ask);
+        str(x.topic, 500) ? h('p', {}, raw(str(x.topic, 500))) : null, ...(joined ? [link(joined.invite ? '초대 확인하기' : '들어가기', href('club', joined.invite ? '' : id))] : [ask, action('신고', async () => reportClub(c, id, name))]));
     }));
     if (next) { const more = action('더 보기', async () => { more.remove(); await load(next); }); out.append(more); }
   };
@@ -27,6 +28,15 @@ export function openFind(c: MatrixClient) {
   const m = openModal(h('div', { class: 'club' }, h('h2', {}, '모임 찾기'), input, go, out), { label: '모임 찾기' });
   out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) m.close(); });
   go.click();
+}
+function reportClub(c: MatrixClient, id: string, name: string) {
+  const why = h('select', { 'aria-label': '이유' }, ...REASONS.map(([v, label]) => h('option', { value: v }, label)));
+  dialog('모임 신고', [h('p', {}, raw(name)), h('label', {}, '이유', why), h('p', {}, '서로 다른 세 사람이 신고하면 모임 찾기에서 먼저 내려가고, 관리자가 확인해요.')], async () => {
+    const r = await fetch('/talk-api/room-report.php', { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${c.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId: id, reason: why.value }), signal: AbortSignal.timeout(15000) });
+    const { code } = record(await r.json().catch(() => ({})));
+    if (!r.ok) throw new KitError('invalid', code === 'NOT_LISTED' ? '이제 모임 찾기에 없는 모임이에요.' : code === 'RATE_LIMITED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.' : r.status === 404 || r.status === 503 ? '톡 서버에서 모임 신고를 아직 열지 않았어요.' : '신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
+    toast('신고했어요');
+  });
 }
 /** 모임장이 공개 목록에 올리고 내린다 */
 export async function openListing(c: MatrixClient, r: Room) {

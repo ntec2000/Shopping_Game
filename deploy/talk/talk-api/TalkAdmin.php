@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
+require_once __DIR__ . '/RoomReport.php';
 
 final class TalkAdmin
 {
@@ -126,6 +127,7 @@ final class TalkAdmin
                 }
             }
         } catch (Throwable $e) { error_log('[talk-api] status: ' . get_class($e)); }
+        try { if ($rooms = RoomReport::rows($this->cfg['talkAdmin']['dir'])) $reports = array_merge($rooms, $reports ?? []); } catch (Throwable $e) { error_log('[talk-api] status: ' . get_class($e)); }
         return ['server' => $server, 'reports' => $reports];
     }
 

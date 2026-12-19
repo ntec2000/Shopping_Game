@@ -67,6 +67,12 @@
    - 서버 PC에서 밖으로 나가는 HTTPS(443)가 열려 있어야 합니다
 - 설정 전에는 앱이 "앱이 열려 있을 때 알려 드려요"라고만 안내합니다.
 
+## 5-3. 모임 신고 (12-20 추가)
+
+5번의 `adminToken`과 설정 예시의 `talkAdmin.dir`이 있으면 됩니다. `talk-api/`의 `room-report.php`, `RoomReport.php`, `LocalHttp.php`가 있어야 하고 앱 묶음에 들어 있습니다.
+- 서로 다른 세 사람이 신고하면 모임 찾기에서 내려갑니다. 신고 기록은 `talkAdmin.dir`의 `room-reports.json`에 90일 동안 있고, 관리자 화면 "톡 관리"에 보입니다.
+- 확인: 토큰 없이 부르면 401. `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/room-report.php`
+
 ## 6. P2P 파일 전송 중계 서버(TURN)
 1. coturn 설치 (Docker `coturn/coturn` 또는 WSL), [turnserver.example.conf](turnserver.example.conf) 적용, 무작위 비밀값 하나 만들기
 2. 공유기에서 3478(UDP·TCP), 5349(TCP), 49160-49200(UDP)을 서버 PC로 연결 (공유기 관리자 접속이 필요)

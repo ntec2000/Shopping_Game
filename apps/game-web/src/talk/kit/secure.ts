@@ -69,6 +69,19 @@ export async function checkLock(rec: LockRecord, pin: string, now: number): Prom
 }
 
 /* ── 로그인된 기기 점검 (GET /_matrix/client/v3/devices) ── */
+/** 최근 로그인 기록(내 계정 데이터). 인터넷 주소는 남기지 않는다 */
+export const LOGINS = 'com.kkakkabatalk.logins';
+export interface Login { at: number; on: string }
+export const readLogins = (v: unknown): Login[] => (Array.isArray((v as { list?: unknown } | undefined)?.list) ? (v as { list: unknown[] }).list : [])
+  .filter((x): x is Login => Number.isSafeInteger((x as Login | null)?.at) && typeof (x as Login).on === 'string').map((x) => ({ at: x.at, on: x.on.slice(0, 40) })).slice(0, 10);
+export function deviceLabel(ua: string) {
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const app = /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Whale/.test(ua) ? 'Whale' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return [os, app].filter(Boolean).join(', ') || '?';
+}
+/** 새 비밀번호에 문제가 있으면 안내 글, 괜찮으면 빈 글 (톡 서버 규칙과 같게) */
+export const passwordProblem = (old: string, a: string, b: string) => a.length < 10 || !/\d/.test(a) || !/[a-z]/.test(a) ? '영어 소문자와 숫자를 넣어 열 글자 이상으로 정해 주세요.' : a !== b ? '새 비밀번호 두 개가 서로 달라요.' : a === old ? '지금과 다른 비밀번호로 정해 주세요.' : '';
+
 export interface Device { device_id: string; display_name?: string; last_seen_ip?: string; last_seen_ts?: number }
 export function reviewDevices(list: readonly Device[], current: string, now: number) {
   return list.map((d) => ({ ...d, current: d.device_id === current,

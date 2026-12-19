@@ -530,6 +530,11 @@ export class MatrixClient {
   async deactivate(password: string) {
     await this.confirmed('v3/account/deactivate', { erase: true }, password, '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
   }
+  /** 톡 비밀번호 바꾸기. 이 기기만 남고 다른 기기는 모두 로그아웃된다 */
+  async changePassword(old: string, next: string) {
+    const body = { new_password: next, logout_devices: true };
+    await this.confirmed('v3/account/password', body, old, '비밀번호가 있는 계정에서만 쓸 수 있어요. 간편 로그인은 그 서비스에서 비밀번호를 바꿔 주세요.', body);
+  }
   /** 다른 기기에서 한 번만 쓰는 로그인 토큰 (QR로 PC 로그인) */
   async loginTokenFor(password: string): Promise<string> {
     return (await this.confirmed<{ login_token: string }>('v1/login/get_token', {}, password, '비밀번호가 있는 계정에서만 쓸 수 있어요. PC에서도 간편 로그인을 써 주세요.')).login_token;

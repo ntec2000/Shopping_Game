@@ -36,3 +36,12 @@ test('로그인 유지: PIN을 켰거나 유지를 끄면 탭에만 두고, 로�
     setKeep(true); putSession({ ...s, token: 'two' }); dropSession('one'); assert.equal(savedSession()?.token, 'two', '다른 탭의 새 로그인은 남긴다'); dropSession('two'); assert.equal(savedSession(), null);
   } finally { ['localStorage', 'sessionStorage'].forEach((k, i) => { if (old[i]) Object.defineProperty(g, k, old[i]!); else delete g[k]; }); }
 });
+
+test('최근 로그인 기록은 열 개까지만 읽고, 새 비밀번호는 톡 서버 규칙을 지켜야 한다', async () => {
+  const { deviceLabel, passwordProblem, readLogins } = await import('../src/talk/kit/secure.ts');
+  assert.deepEqual(readLogins(undefined), []); assert.deepEqual(readLogins({ list: [null, { at: 'x', on: 'a' }, { at: 1, on: 'Android, Chrome' }] }), [{ at: 1, on: 'Android, Chrome' }]);
+  assert.equal(readLogins({ list: Array.from({ length: 30 }, (_, i) => ({ at: i, on: 'a' })) }).length, 10);
+  assert.equal(deviceLabel('Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile Safari/537.36'), 'Android, Chrome'); assert.equal(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Safari/604.1'), 'iPhone, Safari');
+  for (const bad of ['short1a', 'abcdefghijk', 'ABCDEFGHI123']) assert.notEqual(passwordProblem('old', bad, bad), '');
+  assert.notEqual(passwordProblem('old', 'goodpass1234', 'goodpass1235'), ''); assert.notEqual(passwordProblem('goodpass1234', 'goodpass1234', 'goodpass1234'), ''); assert.equal(passwordProblem('old', 'goodpass1234', 'goodpass1234'), '');
+});

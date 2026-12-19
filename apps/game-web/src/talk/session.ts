@@ -9,6 +9,7 @@ import { legalLinks } from '../market/widgets.ts';
 import { watchReminders } from './remind.ts';
 import { leaveShop, rememberTalk } from '../api/talk-shop.ts';
 import { isQuiet, readQuiet, readSet, W_QUIET, W_SET } from './work-data.ts';
+import { deviceLabel, LOGINS, readLogins } from './kit/secure.ts';
 import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { SUMMON } from './summon-data.ts';
@@ -81,7 +82,11 @@ function enter(s: Session) {
   if (ours(s)) keepDevice(s.userId, s.deviceId!); // 밀려난 옛 탭이 열쇠를 지우지 않게 표시를 바꾼다
   let saved = false; try { saved = putSession(s); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   if (!saved) toast('브라우저 저장소를 사용할 수 없어 새로고침하면 로그아웃돼요.');
-  kicked = false; begin(s); paint();
+  kicked = false; begin(s); paint(); void noteLogin(client!).catch(() => {}); // 기록은 못 남겨도 로그인은 된다
+}
+async function noteLogin(c: MatrixClient) {
+  const old = await c.call<Record<string, unknown>>('GET', `/user/${encodeURIComponent(c.session.userId)}/account_data/${LOGINS}`).catch((e: unknown) => { if (e instanceof MatrixError && e.status === 404) return {}; throw e; });
+  await c.setAccount(LOGINS, { list: [{ at: Date.now(), on: deviceLabel(navigator.userAgent) }, ...readLogins(old)].slice(0, 10) });
 }
 
 /** 비밀번호 없이 로그인한 뒤 다른 기기를 로그아웃시킨다(talk-api/one-device.php). 서버에 아직 없으면 null */
