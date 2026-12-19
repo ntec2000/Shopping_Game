@@ -8,14 +8,17 @@ import type { AddressInfo } from 'node:net';
 type Ev = { n: number; type: string; event_id: string; sender: string; state_key?: string; origin_server_ts: number; content: Record<string, unknown> };
 const NAME = 'kkakkabatalk.test';
 
-export function fakeMatrix(): Server {
+export function fakeMatrix(options: { schedule?: boolean; now?: () => number } = {}): Server {
   let n = 0;
+  const now = options.now ?? Date.now;
+  const typing = new Map<string, { n: number; users: Map<string, number> }>();
+  const delayed = new Map<string, { room: string; user: string; type: string; content: Record<string, unknown>; at: number }>();
   const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
   const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
   const profiles = new Map<string, Record<string, string>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
   const gone = new Set<string>();
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
-    const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: Date.now(), content };
+    const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: now(), content };
     rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
     return e.event_id;
   };
@@ -24,15 +27,18 @@ export function fakeMatrix(): Server {
   const mineOf = (who: string, since: number) => [...account].filter(([k, v]) => k.startsWith(`${who}|`) && v.n > since).map(([, v]) => ({ type: v.type, content: v.content }));
   const last = (room: string, user: string) => rooms.get(room)!.filter((e) => e.type === 'm.room.member' && e.state_key === user).at(-1);
   const sync = (user: string, since: number) => {
+    for (const [key, d] of delayed) if (d.at <= now()) { delayed.delete(key); if (last(d.room, d.user)?.content.membership === 'join') add(d.room, d.user, d.type, d.content); }
+    for (const t of typing.values()) for (const [u, until] of t.users) if (until <= now()) { t.users.delete(u); t.n = ++n; }
     const join: Record<string, unknown> = {}, invite: Record<string, unknown> = {}, leave: Record<string, unknown> = {};
     for (const [id, evs] of rooms) {
       const mine = last(id, user), m = mine?.content.membership;
       const fresh = evs.filter((e) => e.n > (m === 'join' && mine!.n > since ? 0 : since)); // 막 들어온 방은 처음부터
       const seen = receipts.filter((x) => x.room === id && x.n > since), mineSeen = receipts.filter((x) => x.room === id && x.user === user).at(-1);
       const seenAt = evs.find((e) => e.event_id === mineSeen?.event)?.n ?? 0;
-      if (!m || (!fresh.length && !(m === 'join' && (seen.length || mineOf(`${user} ${id}`, since).length)))) continue;
+      const typed = typing.get(id), typeEvents = typed && typed.n > since ? [{ type: 'm.typing', content: { user_ids: [...typed.users.keys()] } }] : [];
+      if (!m || (!fresh.length && !(m === 'join' && (seen.length || typeEvents.length || mineOf(`${user} ${id}`, since).length)))) continue;
       const cut = fresh.slice(-50), old = fresh.slice(0, -50);
-      if (m === 'join') join[id] = { state: { events: old.filter((e) => e.state_key !== undefined) }, timeline: { events: cut, limited: old.length > 0, prev_batch: String(cut[0]?.n ?? n) }, ephemeral: { events: seen.map((x) => ({ type: 'm.receipt', content: { [x.event]: { 'm.read': { [x.user]: { ts: x.ts } } } } })) },
+      if (m === 'join') join[id] = { state: { events: old.filter((e) => e.state_key !== undefined) }, timeline: { events: cut, limited: old.length > 0, prev_batch: String(cut[0]?.n ?? n) }, ephemeral: { events: [...typeEvents, ...seen.map((x) => ({ type: 'm.receipt', content: { [x.event]: { 'm.read': { [x.user]: { ts: x.ts } } } } }))] },
         account_data: { events: mineOf(`${user} ${id}`, since) }, unread_notifications: { notification_count: evs.filter((e) => e.type === 'm.room.message' && e.sender !== user && e.n > seenAt).length } };
       else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => e.state_key !== undefined) } };
       else leave[id] = {};
@@ -46,6 +52,7 @@ export function fakeMatrix(): Server {
     const body = raw && !upload ? JSON.parse(raw) : {}, url = new URL(req.url!, 'http://x');
     const p = url.pathname.replace('/_matrix/client/v3/', '').split('/').map(decodeURIComponent);
     const reply = (code: number, data: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+    if (url.pathname === '/_matrix/client/versions') return reply(200, { versions: ['v1.11'], unstable_features: { 'org.matrix.msc4140': options.schedule === true } });
     if (p[0] === 'login') {
       const u = body.identifier?.user;
       return ['minsu', 'jiyu'].includes(u) && !gone.has(u) && body.password === 'test' ? reply(200, { user_id: `@${u}:${NAME}`, access_token: `t-${u}` }) : reply(403, { errcode: 'M_FORBIDDEN', error: 'Invalid' });
@@ -99,6 +106,18 @@ export function fakeMatrix(): Server {
     if (!rooms.has(room)) return reply(404, { errcode: 'M_NOT_FOUND', error: 'No room' });
     if (p[0] === 'join') { add(room, user, 'm.room.member', member('join'), user); return reply(200, { room_id: room }); }
     if (p[2] === 'invite') { add(room, user, 'm.room.member', member('invite', body.user_id), body.user_id); return reply(200, {}); }
+    if (p[2] === 'typing') {
+      if (p[3] !== user || last(room, user)?.content.membership !== 'join') return reply(403, { errcode: 'M_FORBIDDEN' });
+      const t = typing.get(room) ?? { n: 0, users: new Map<string, number>() };
+      if (body.typing === true) t.users.set(user, now() + Math.min(30000, Number(body.timeout) || 8000)); else t.users.delete(user);
+      t.n = ++n; typing.set(room, t); waiting.forEach((f) => f()); waiting.clear(); return reply(200, {});
+    }
+    if (p[2] === 'kick') {
+      const pl = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {};
+      const levels = pl.users as Record<string, number> | undefined, mine = levels?.[user] ?? Number(pl.users_default ?? 0), target = levels?.[body.user_id] ?? Number(pl.users_default ?? 0);
+      if (last(room, user)?.content.membership !== 'join' || mine < Number(pl.kick ?? 50) || mine <= target) return reply(403, { errcode: 'M_FORBIDDEN' });
+      add(room, user, 'm.room.member', member('leave', body.user_id), body.user_id); return reply(200, {});
+    }
     if (p[2] === 'messages') {
       const before = rooms.get(room)!.filter((e) => e.n < Number(url.searchParams.get('from'))), chunk = before.slice(-Number(url.searchParams.get('limit'))).reverse();
       return reply(200, { chunk, ...(before.length > chunk.length ? { end: String(chunk.at(-1)!.n) } : {}) });
@@ -109,13 +128,29 @@ export function fakeMatrix(): Server {
       e.content = {}; const id = add(room, user, 'm.room.redaction', { redacts: p[3] });
       return reply(200, { event_id: id });
     }
-    if (p[2] === 'state') return reply(200, { event_id: add(room, user, p[3]!, body, p[4] ?? '') });
+    if (p[2] === 'state') {
+      const pl = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {}, levels = pl.users as Record<string, number> | undefined;
+      const need = (pl.events as Record<string, number> | undefined)?.[p[3]!] ?? (p[3] === 'm.room.power_levels' ? 100 : Number(pl.state_default ?? 50));
+      if (last(room, user)?.content.membership !== 'join' || (levels?.[user] ?? Number(pl.users_default ?? 0)) < need) return reply(403, { errcode: 'M_FORBIDDEN' });
+      return reply(200, { event_id: add(room, user, p[3]!, body, p[4] ?? '') });
+    }
     if (p[2] === 'report') return rooms.get(room)!.some((e) => e.event_id === p[3]) ? reply(200, {}) : reply(404, { errcode: 'M_NOT_FOUND' });
     if (p[2] === 'leave') { add(room, user, 'm.room.member', member('leave'), user); return reply(200, {}); }
     if (p[2] === 'receipt') { receipts.push({ n: ++n, room, user, event: p[4]!, ts: Date.now() }); waiting.forEach((f) => f()); waiting.clear(); return reply(200, {}); }
     if (p[2] === 'send') {
       if (last(room, user)?.content.membership !== 'join') return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not in room' });
+      const pl = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {}, levels = pl.users as Record<string, number> | undefined;
+      const need = (pl.events as Record<string, number> | undefined)?.[p[3]!] ?? Number(pl.events_default ?? 0);
+      if ((levels?.[user] ?? Number(pl.users_default ?? 0)) < need) return reply(403, { errcode: 'M_FORBIDDEN' });
       const key = `${who}/${p[4]}`;
+      const delay = url.searchParams.get('org.matrix.msc4140.delay');
+      if (delay !== null) {
+        if (!options.schedule) return reply(400, { errcode: 'M_UNRECOGNIZED' });
+        const ms = Number(delay); if (!Number.isInteger(ms) || ms < 60000 || ms > 86400000) return reply(400, { errcode: 'M_INVALID_PARAM' });
+        const delayId = `d-${p[4]}`;
+        if (!txns.has(key)) { txns.set(key, delayId); delayed.set(delayId, { room, user, type: p[3]!, content: body, at: now() + ms }); }
+        return reply(200, { delay_id: txns.get(key) });
+      }
       if (!txns.has(key)) txns.set(key, add(room, user, p[3]!, body));
       return reply(200, { event_id: txns.get(key) });
     }

@@ -1,0 +1,19 @@
+.room-plus { display: grid; gap: 12px; min-width: 0; color: var(--ink); }
+.room-plus button, .room-plus a, .room-plus input, .room-plus select, .room-plus-card button, .room-plus-card a { min-height: 44px; }
+.room-plus button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.talk-room .talk-dots, .talk-room > header button, .talk-room > header a { min-height: 44px; min-width: 44px; }
+.room-plus input, .room-plus select, .room-plus textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.room-plus img, .room-plus audio, .room-plus-card audio { max-width: 100%; }
+.room-plus label { display: grid; gap: 6px; }
+.room-plus-card { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.room-plus-card p { white-space: pre-wrap; }
+.room-plus-card a, .room-plus a { display: inline-flex; align-items: center; color: var(--purple); }
+.room-plus-card button { white-space: normal; max-width: 100%; }
+.room-plus-emoji, .room-plus-album { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.room-plus-emoji button { padding: 6px; font-size: 24px; }
+.room-plus-big { font-size: 48px; line-height: 1.4; }
+.room-plus-typing { min-height: 20px; margin: 0; font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.talk-send.room-plus-send { flex-wrap: wrap; }
+.talk-send.room-plus-send .inp { flex-basis: calc(100% - 90px); }
+.talk-send.room-plus-send button { min-height: 44px; min-width: 44px; }
+@media (max-width: 360px) { .room-plus-emoji { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

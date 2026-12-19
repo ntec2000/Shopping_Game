@@ -28,6 +28,12 @@ export function roomPage(id: string): Page {
   const pick = h('input', { type: 'file', hidden: true });
   const clip = h('button', { class: 'btn btn--ghost talk-pic', type: 'button', 'aria-label': '사진·파일 보내기' }, '첨부');
   const form = h('form', { class: 'talk-send' }, clip, pick, input, btn);
+  let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
+  const plusBtn = actBtn('더하기', 'btn--ghost', async () => { if (plus) await plus.open(); });
+  plusBtn.disabled = true; form.insertBefore(plusBtn, input);
+  void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input })).then((p) => {
+    if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = false; form.classList.add('room-plus-send'); paint();
+  }).catch(() => { plusBtn.remove(); });
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });
   // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.
   let draftKey = '';
@@ -89,6 +95,7 @@ export function roomPage(id: string): Page {
     const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지'), h('p', { class: 'talk-quote' }, m.body),
       room.encrypted ? null : reactionPicker(c, room, m, sums, () => box.close()),
       room.encrypted ? null : actBtn('답장', 'btn--block', async () => { box.close(); setTimeout(() => setReply({ room: room.id, msg: m }, who)); }),
+      room.encrypted || m.deleted ? null : actBtn('내 할 일·책갈피', 'btn--ghost btn--block', async () => { box.close(); plus?.messageTools(c, room, m); }),
       mine && !room.encrypted && !m.image && !m.file && !m.poll ? actBtn('수정', 'btn--ghost btn--block', async () => {
         box.close();
         const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
@@ -133,6 +140,7 @@ export function roomPage(id: string): Page {
       h('ul', { class: 'talk-list talk-people' }, ...ids.map((x) => { const p = r.members[x]; return h('li', { class: 'talk-row' }, avatar(p?.name ?? x, p?.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, `${p?.name ?? x}${x === me ? ' (나)' : ''}`), h('small', {}, p?.membership === 'invite' ? '초대받음' : x))); })),
       r.title ? h('div', { class: 'talk-add' }, who, invite) : null,
       h('div', { class: 'talk-mine' },
+        r.encrypted ? null : actBtn('채널·참여자 관리', 'btn--ghost btn--sm', async () => { m.close(); plus?.manage(c, r); }),
         r.encrypted ? null : actBtn('투표 만들기', 'btn--ghost btn--sm', async () => { m.close(); openPoll(c, target(c)); }),
         actBtn('모아 보기', 'btn--ghost btn--sm', async () => { m.close(); openDrawer(parts(c).flatMap((x) => x.msgs), jump); }),
         actBtn(r.fav ? '목록 고정 풀기' : '목록 위에 고정', 'btn--ghost btn--sm', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }),
@@ -158,7 +166,7 @@ export function roomPage(id: string): Page {
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } }
     title.textContent = roomTitle(r, me);
     const all = parts(c), end = atEnd(), name = (x: string) => r.members[x]?.name ?? x;
-    const msgs = all.flatMap((room) => room.msgs.map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(msgs.map(({ m }) => [m.id, m]));
+    const msgs = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(msgs.map(({ m }) => [m.id, m]));
     const sums = aggregate(all.flatMap((x) => x.extra), me);
     const rows: HTMLElement[] = []; let d = '';
     if (all.some((x) => x.prev)) rows.push(h('li', { class: 'talk-day' }, more));
@@ -168,10 +176,10 @@ export function roomPage(id: string): Page {
       rows.push(h('li', { class: m.sender === me ? 'is-me' : m.mentions?.includes(me) ? 'is-called' : undefined, 'data-id': m.id },
         m.sender === me ? null : h('b', {}, name(m.sender)),
         m.replyTo ? h('small', { class: 'talk-quote' }, src ? `${name(src.sender)}: ${src.body}` : '이전 메시지에 답장') : null,
-        m.image ? picture(c, m) : m.file ? fileBox(c, m) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : undefined }, m.body),
+        plus?.card(c, room, m) ?? (m.image ? picture(c, m) : m.file ? fileBox(c, m) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : undefined }, m.body)),
         reactionRow(c, room, m, got), ctxCard(room, m),
         h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, h('time', {}, clock.format(m.ts)),
-          m.deleted ? null : h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, '⋯'))));
+          m.deleted || plus?.isState(m) ? null : h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, '⋯'))));
     }
     const tall = log.scrollHeight, was = log.scrollTop, grew = first !== '' && first !== (msgs[0]?.m.id ?? '') && byId.has(first);
     first = msgs[0]?.m.id ?? '';
@@ -182,9 +190,11 @@ export function roomPage(id: string): Page {
     const said = all.map((x) => notice(x.pinned, (q) => byId.get(q)?.deleted === true)).find((q) => q);
     top.hidden = !said;
     if (said) { top.textContent = `📢 ${byId.get(said)?.body ?? '공지 보기'}`; top.onclick = () => jump(said); }
-    return r.encrypted ? [log, locked] : [top, log, replyBar, names, form];
+    plus?.refresh();
+    if (!r.encrypted && plus?.readOnly(r, me)) return [top, log, h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
+    return r.encrypted ? [log, locked] : [top, log, replyBar, names, ...(plus ? [plus.typing] : []), form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, title, info), body.el);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
-  return { ...body, el, dispose: () => { document.removeEventListener('visibilitychange', paint); body.dispose?.(); } };
+  return { ...body, el, dispose: () => { disposed = true; plus?.dispose(); document.removeEventListener('visibilitychange', paint); body.dispose?.(); } };
 }

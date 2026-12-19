@@ -15,7 +15,7 @@ export type Rooms = Map<string, Room>;
 
 interface Ev { type: string; event_id?: string; sender: string; state_key?: string; origin_server_ts?: number; redacts?: string; content: Record<string, unknown> }
 interface AccountData { events?: { type: string; content: Record<string, unknown> }[] }
-interface JoinedRoom { account_data?: AccountData; state?: { events?: Ev[] }; timeline?: { events?: Ev[]; limited?: boolean; prev_batch?: string }; ephemeral?: { events?: { type: string; content: Record<string, { 'm.read'?: Record<string, { ts?: number }> }> }[] }; unread_notifications?: { notification_count?: number } }
+interface JoinedRoom { account_data?: AccountData; state?: { events?: Ev[] }; timeline?: { events?: Ev[]; limited?: boolean; prev_batch?: string }; ephemeral?: { events?: { type: string; content: Record<string, unknown> }[] }; unread_notifications?: { notification_count?: number } }
 export interface SyncRes { next_batch: string; account_data?: AccountData; rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, { invite_state?: { events?: Ev[] } }>; leave?: Record<string, unknown> } }
 
 export class MatrixError extends Error {
@@ -69,6 +69,8 @@ function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
 }
 
 const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|com\.kkakkabatalk\.\w+)$/;
+/** 방 일정·앨범은 누구나 올린다. events를 주면 서버 기본값이 통째로 바뀌므로 나머지 기본값도 함께 적는다 */
+const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
 const GONE = '삭제된 메시지예요', STATUS = 'com.kkakkabatalk.status';
 const sawUntil = (room: Room, user: string, ts: number) => { room.reads[user] = Math.max(room.reads[user] ?? 0, ts); };
 const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
@@ -87,7 +89,14 @@ export function applySync(rooms: Rooms, res: SyncRes) {
     for (const e of j.account_data?.events ?? []) if (e.type === 'm.tag') r.fav = 'm.favourite' in ((e.content.tags as object | undefined) ?? {});
     if (j.timeline?.limited) { r.msgs = []; r.extra = []; r.prev = j.timeline.prev_batch ?? ''; } // 중간이 빠졌으므로 이어 붙이지 않고, 앞부분은 '이전 대화'로 받는다
     for (const e of [...(j.state?.events ?? []), ...(j.timeline?.events ?? [])]) applyEvent(r, e);
-    for (const e of j.ephemeral?.events ?? []) if (e.type === 'm.receipt') for (const x of Object.values(e.content)) for (const [user, v] of Object.entries(x['m.read'] ?? {})) sawUntil(r, user, v.ts ?? 0);
+    for (const e of j.ephemeral?.events ?? []) {
+      if (e.type === 'm.typing') r.mine.set('m.typing', { user_ids: Array.isArray(e.content.user_ids) ? e.content.user_ids.filter((u): u is string => typeof u === 'string' && u.length <= 255 && r.members[u]?.membership === 'join').slice(0, 300) : [], at: Date.now() });
+      if (e.type === 'm.receipt') for (const x of Object.values(e.content)) {
+        if (!x || typeof x !== 'object') continue;
+        const read = (x as { 'm.read'?: Record<string, { ts?: number }> })['m.read'];
+        for (const [user, v] of Object.entries(read ?? {})) if (typeof v?.ts === 'number' && Number.isFinite(v.ts)) sawUntil(r, user, v.ts);
+      }
+    }
     r.unread = j.unread_notifications?.notification_count ?? r.unread;
   }
   for (const [id, i] of Object.entries(res.rooms?.invite ?? {})) for (const e of i.invite_state?.events ?? []) applyEvent(get(id, true), e);
@@ -150,6 +159,9 @@ export class MatrixClient {
   private since = '';
   private readSent = new Map<string, string>();
   private stopper = new AbortController();
+  private typedAt = new Map<string, number>();
+  private sentAt = new Map<string, number>();
+  private scheduledSupport?: Promise<boolean>;
 
   constructor(session: Session, base = '') { this.session = session; this.base = base; this.me = { name: session.userId.slice(1).split(':')[0]! }; }
 
@@ -174,7 +186,7 @@ export class MatrixClient {
   /** 새 소식을 계속 받는다. 끊기면 3초 뒤 같은 자리부터 다시 */
   async start() {
     const signal = this.stopper.signal;
-    const filter = encodeURIComponent(JSON.stringify({ presence: { types: [] }, room: { timeline: { limit: 50 }, ephemeral: { types: ['m.receipt'] } } }));
+    const filter = encodeURIComponent(JSON.stringify({ presence: { types: [] }, room: { timeline: { limit: 50 }, ephemeral: { types: ['m.receipt', 'm.typing'] } } }));
     while (!signal.aborted) {
       try {
         const res = await this.call<SyncRes>('GET', `/sync?filter=${filter}&timeout=${this.since ? 25_000 : 0}${this.since ? `&since=${encodeURIComponent(this.since)}` : ''}`, undefined, signal);
@@ -191,7 +203,7 @@ export class MatrixClient {
         if (changed) this.onChange();
         for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
           const room = this.rooms.get(id)!, m = (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
-          if (m && !m.deleted) this.onMessage(room, m);
+          if (m && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true) this.onMessage(room, m);
         }
       } catch (e) {
         if (signal.aborted) return;
@@ -219,8 +231,44 @@ export class MatrixClient {
   /** 글·공감·투표를 보낸다 */
   async event(roomId: string, type: string, content: object, txn: string) {
     this.ensureWritable(roomId);
-    await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content);
+    const r = this.rooms.get(roomId), me = this.session.userId, before = this.sentAt.get(roomId) ?? 0;
+    if (r && type === 'm.room.message') { // 천천히 모드는 글에만. 공감·투표는 바로 보낸다
+      const { slowWait, SLOW, SLOW_CHOICES } = await import('./kit/world.ts');
+      const pl = stateOf(r, 'm.room.power_levels'), users = pl.users as Record<string, unknown> | undefined;
+      const power = typeof users?.[me] === 'number' ? users[me] as number : typeof pl.users_default === 'number' ? pl.users_default : 0;
+      const seconds = stateOf(r, SLOW).seconds;
+      const last = Math.max(this.sentAt.get(roomId) ?? 0, ...r.msgs.filter((m) => m.sender === me).map((m) => m.ts));
+      if (typeof seconds === 'number' && SLOW_CHOICES.some((s) => s === seconds) && slowWait(seconds, last, power, Date.now())) throw new MatrixError(0, 'SLOW', '천천히 모드예요. 잠시 뒤에 보내 주세요.');
+      this.sentAt.set(roomId, Date.now());
+    }
+    try { await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content); }
+    catch (e) { this.sentAt.set(roomId, before); throw e; }
   }
+  async typing(roomId: string, on: boolean, now = Date.now()) {
+    this.ensureWritable(roomId);
+    if (now - (this.typedAt.get(roomId) ?? -Infinity) < 4000) return;
+    this.typedAt.set(roomId, now);
+    await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/typing/${encodeURIComponent(this.session.userId)}`, { typing: on, timeout: 8000 });
+  }
+  supportsSchedule() {
+    return this.scheduledSupport ??= fetch(`${this.base}/_matrix/client/versions`, { signal: AbortSignal.timeout(15000) })
+      .then(readJson).then((v) => (v as { unstable_features?: Record<string, unknown> }).unstable_features?.['org.matrix.msc4140'] === true).catch(() => false);
+  }
+  async schedule(roomId: string, content: Record<string, unknown>, txn: string, at: number) {
+    this.ensureWritable(roomId);
+    if (!await this.supportsSchedule()) throw new MatrixError(0, 'UNSUPPORTED', '이 서버는 예약 전송을 지원하지 않아요.');
+    const { scheduleRequest } = await import('./kit/schedule.ts');
+    const req = scheduleRequest(roomId, txn, content, at, Date.now());
+    if ('error' in req) throw new MatrixError(0, 'BAD_SCHEDULE', req.error);
+    const result = await this.call<{ delay_id?: unknown }>(req.method, req.path.slice('/_matrix/client/v3'.length), req.body);
+    if (typeof result.delay_id !== 'string') throw new MatrixError(0, 'BAD_SCHEDULE', '예약 접수를 확인하지 못했어요. 중복 예약 전에 서버를 확인해 주세요.');
+    return result.delay_id;
+  }
+  async enableSilentRule() {
+    const { silentPushRule } = await import('./kit/world.ts');
+    await this.call('PUT', `/pushrules/global/override/${silentPushRule.rule_id}`, { actions: silentPushRule.actions, conditions: silentPushRule.conditions });
+  }
+  kick(roomId: string, user: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/kick`, { user_id: user }); }
   /** 만들기 요청(kit/·app/ 부품이 준 모양)을 보내고 방 주소를 돌려준다 */
   async create(body: object): Promise<string> { return (await this.call<{ room_id: string }>('POST', '/createRoom', body)).room_id; }
   setState(roomId: string, type: string, content: object, key = '') { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content); }
@@ -275,10 +323,10 @@ export class MatrixClient {
     const found = [...this.rooms.values()].filter((r) => { const o = others(r, me); return !r.title && o.length === 1 && o[0] === peer; }).sort((a, b) => Number(a.invite) - Number(b.invite))[0];
     if (found?.invite) { await this.join(found.id); return found.id; }
     if (found) return twins(this.rooms, found, me)[0]!.id;
-    return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', is_direct: true, invite: [peer] })).room_id;
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: SHARED })).room_id;
   }
   async openGroup(name: string, invite: string[]): Promise<string> {
-    return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', name, invite })).room_id;
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', name, invite, power_level_content_override: SHARED })).room_id;
   }
   /** JPEG 사진을 올리고 방에 보낸다 */
   async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {

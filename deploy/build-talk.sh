@@ -11,6 +11,7 @@ if grep -rqE '[A-Z]:/[^"`]*/api' "$OUT/web/assets"; then echo "API 주소가 잘
 rm -rf "$OUT/web/admin" "$OUT"/web/assets/admin-* # 쇼핑 관리자는 kkakkaba.com에서만
 cp deploy/talk/talk-web.htaccess "$OUT/web/.htaccess"
 mkdir -p "$OUT/web/.well-known/matrix" && cp deploy/talk/well-known-client.json "$OUT/web/.well-known/matrix/client"
-cp deploy/talk/apache-kkakkabatalk-matrix.example.conf deploy/talk/homeserver-public.example.yaml deploy/talk/SERVER-TODO.md deploy/RELEASE.md "$OUT/"
+mkdir -p "$OUT/web/talk-api" && cp deploy/talk/talk-api/*.php "$OUT/web/talk-api/" # 설정 파일이 없으면 모두 거절한다
+cp deploy/talk/talk-api-config.example.php deploy/talk/apache-kkakkabatalk-matrix.example.conf deploy/talk/homeserver-public.example.yaml deploy/talk/SERVER-TODO.md deploy/RELEASE.md "$OUT/"
 (cd "$OUT" && zip -qr "../kkakkabatalk-app-$STAMP.zip" .)
 echo "out/kkakkabatalk-app-$STAMP.zip"
