@@ -34,7 +34,7 @@ export function pcLoginPage(code: string): Page {
 function approve(c: MatrixClient, code: string) {
   if (!readQr(LOGIN_QR_PREFIX + code)) return h('section', { class: 'sheet' }, h('p', {}, 'QR이 맞지 않아요. PC에서 QR을 새로 만들어 다시 찍어 주세요.'));
   const box = h('section', { class: 'sheet talk-ask' }, h('h2', {}, 'PC에서 로그인할까요?'), h('p', {}, c.session.userId),
-    h('p', {}, '지금 내 앞에 있는 PC 화면의 QR일 때만 허락해 주세요. 남이 보내 준 QR이라면 내 대화를 모두 보게 돼요.'),
+    h('p', {}, 'PC에서 로그인하면 이 휴대폰은 로그아웃돼요.'), h('p', {}, '지금 내 앞에 있는 PC 화면의 QR일 때만 허락해 주세요. 남이 보내 준 QR이라면 내 대화를 모두 보게 돼요.'),
     actBtn('내 앞의 PC가 맞아요', 'btn--block', async () => ask(await greetPc(c, code))));
   const ask = (allow: Awaited<ReturnType<typeof greetPc>>) => {
     const num = h('input', { class: 'inp', inputmode: 'numeric', autocomplete: 'off', maxlength: 2, pattern: '[0-9]{2}', required: true });

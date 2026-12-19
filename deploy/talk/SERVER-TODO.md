@@ -48,6 +48,13 @@
 4. 확인: 토큰 없이 부르면 `401`, 설정 파일이 없으면 `503`
    `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/media-delete.php`
 
+## 5-1. 간편 로그인·QR 로그인도 기기 하나만 (12-20 추가)
+
+5번의 설정 파일(`adminToken`)이 있으면 됩니다. `talk-api/`의 `one-device.php`, `OneDevice.php`, `LocalHttp.php`가 있어야 하고 앱 묶음에 들어 있습니다.
+- 설정 전에는 503이라 앱이 그냥 넘어갑니다. 간편 로그인으로 두 기기에 로그인할 수 있는 상태입니다.
+- 확인: 토큰 없이 부르면 401. `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/one-device.php`
+- 확인: 간편 로그인 계정으로 휴대폰에 로그인한 뒤 다른 브라우저에서 로그인하면 휴대폰이 로그아웃됩니다.
+
 ## 6. P2P 파일 전송 중계 서버(TURN)
 1. coturn 설치 (Docker `coturn/coturn` 또는 WSL), [turnserver.example.conf](turnserver.example.conf) 적용, 무작위 비밀값 하나 만들기
 2. 공유기에서 3478(UDP·TCP), 5349(TCP), 49160-49200(UDP)을 서버 PC로 연결 (공유기 관리자 접속이 필요)

@@ -6597,4 +6597,5 @@ export const shopFil: Record<string, string> = {
   "안전 번호": "Safety number",
   "만나거나 전화로 상대 화면의 번호와 같은지 확인하세요. 같으면 중간에 끼어든 사람이 없어요. 누가 다시 로그인하면 번호가 바뀔 수 있어요.": "Magkita o tumawag para tingnan kung pareho ang number sa screen ng kausap. Kung pareho, walang nakikialam sa gitna. Puwedeng magbago ang number kapag may nag-sign in ulit.",
   "열쇠 보관": "Backup ng susi",
+  "PC에서 로그인하면 이 휴대폰은 로그아웃돼요.": "Kapag nag-sign in sa PC, masa-sign out ang phone na ito.",
 };

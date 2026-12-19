@@ -81,12 +81,21 @@ function enter(s: Session) {
   kicked = false; begin(s); paint();
 }
 
+/** 비밀번호 없이 로그인한 뒤 다른 기기를 로그아웃시킨다(talk-api/one-device.php). 서버에 아직 없으면 null */
+export async function onlyHere(token: string): Promise<number | null> {
+  const r = await fetch('/talk-api/one-device.php', { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+  if (r.status === 404 || r.status === 503) return null;
+  const n = ((await r.json()) as { dropped?: unknown }).dropped; if (!r.ok || typeof n !== 'number') throw new Error('one-device');
+  return n;
+}
+const dropped = (job: Promise<number | null>) => job.then((n) => { if (n) toast('전에 쓰던 기기는 로그아웃했어요.'); }, () => toast('전에 쓰던 기기를 로그아웃시키지 못했어요. 보안 점검에서 다시 해 주세요.', 'err'));
+
 export async function finishSocialLogin(): Promise<boolean> {
   const token = takeSocialToken(new URL(location.href), () => sessionStorage, (path) => history.replaceState(history.state, '', path));
   if (!token) return false;
   if (!safeTransport(location.protocol, location.hostname)) throw new Error('안전한 연결이 필요해요.');
   const s = await MatrixClient.loginToken(token, '', deviceFor());
-  enter(s); return true;
+  enter(s); void dropped(onlyHere(s.token)); return true;
 }
 
 export const message = (e: unknown) => e instanceof KitError || (e instanceof Error && !(e instanceof MatrixError) && /[가-힣]/.test(e.message)) ? e.message : // 우리가 쓴 안내는 그대로 보여 준다
@@ -112,13 +121,13 @@ function loginForm(): HTMLElement {
       try {
         const s = await MatrixClient.login(id.value.trim(), pw.value, '', deviceFor(id.value));
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
-        await c.dropOthers(pw.value).then((n) => { if (n) toast('전에 쓰던 기기는 로그아웃했어요.'); }, () => toast('전에 쓰던 기기를 로그아웃시키지 못했어요. 보안 점검에서 다시 해 주세요.', 'err'));
+        await dropped(c.dropOthers(pw.value));
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }
       finally { pw.value = ''; }
     });
   });
   const safely = (s: Session) => { if (safeTransport(location.protocol, location.hostname)) enter(s); };
-  form.append(actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin(safely)),
+  form.append(actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })),
     actBtn('언어/Language', 'btn--ghost btn--block', async () => (await import('./lang-ui.ts')).openLang()), legalLinks());
   const box = h('div', {}, form);
   let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }

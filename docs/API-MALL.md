@@ -35,4 +35,4 @@
 10. 앱은 돈을 받지 않는다. 온라인 결제는 결제대행사(PG) 계약 뒤에 따로.
 
 ## 한 기기 로그인 (함께 해야 할 것)
-비밀번호 로그인은 화면이 `POST /_matrix/client/v3/delete_devices`로 전 기기를 로그아웃시킨다. 간편 로그인(SSO)과 QR 로그인은 비밀번호가 없어서 서버가 해야 한다: 로그인이 끝난 사용자의 나머지 기기를 Synapse 관리자 API `POST /_synapse/admin/v2/users/{id}/delete_devices`로 지운다.
+비밀번호 로그인은 화면이 `POST /_matrix/client/v3/delete_devices`로 전 기기를 로그아웃시킨다. 간편 로그인(SSO)과 QR 로그인은 비밀번호가 없어서 톡 서버의 `talk-api/one-device.php`가 한다(클로드가 만듦, 설치는 [SERVER-TODO.md](../deploy/talk/SERVER-TODO.md) 5-1).

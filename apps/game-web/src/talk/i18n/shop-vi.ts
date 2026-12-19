@@ -6597,4 +6597,5 @@ export const shopVi: Record<string, string> = {
   "안전 번호": "Mã an toàn",
   "만나거나 전화로 상대 화면의 번호와 같은지 확인하세요. 같으면 중간에 끼어든 사람이 없어요. 누가 다시 로그인하면 번호가 바뀔 수 있어요.": "Hãy gặp hoặc gọi điện để kiểm tra mã trên màn hình người kia có giống không. Nếu giống thì không có ai xen vào giữa. Mã có thể đổi khi ai đó đăng nhập lại.",
   "열쇠 보관": "Sao lưu khóa",
+  "PC에서 로그인하면 이 휴대폰은 로그아웃돼요.": "Khi đăng nhập trên PC, điện thoại này sẽ bị đăng xuất.",
 };

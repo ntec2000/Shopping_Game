@@ -5760,4 +5760,5 @@ export const shopEn: Record<string, string> = {
   "안전 번호": "Safety number",
   "만나거나 전화로 상대 화면의 번호와 같은지 확인하세요. 같으면 중간에 끼어든 사람이 없어요. 누가 다시 로그인하면 번호가 바뀔 수 있어요.": "Meet or call to check that the other screen shows the same number. If it matches, nobody is in the middle. The number can change when someone signs in again.",
   "열쇠 보관": "Key backup",
+  "PC에서 로그인하면 이 휴대폰은 로그아웃돼요.": "Signing in on the PC signs this phone out.",
 };
