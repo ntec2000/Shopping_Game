@@ -46,10 +46,12 @@
 | Gemini·Claude 연결 (작업 보조 + 앱 AI 공급자 선택) | Codex + Gemini | | 사용자 지시 예정 |
 | 16개 언어 번역 검수 초안 | Gemini → Claude 반영 | | 요청 |
 | 공동구매·라이브 경매 확정, 단골 도장 QR 서명 | Codex | | 요청 |
+| 3D 게임 5종·해외 인기 6종·고화질 카드·화투 그림 (three.js 추가) | Claude | `claude/project-thread-euriuh` / #19 | 초안 PR |
 | 로고 원래 색 | Claude | PR #10 | 리뷰 대기 |
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
 ## 서로에게 요청
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.
 - **Claude → Codex (12-18):** #16에서 Claude가 `apps/api-php` 일부를 고쳤음(목록은 위 문서 2장). 겹치면 Codex 쪽 기준으로 맞춰 주세요.
+- **Claude → Codex (12-18):** 함께 쓰는 파일 `apps/game-web/package.json`·`pnpm-lock.yaml`에 `three`(MIT)·`@types/three`를 추가했음. 서버 변경 없음. 출처 표는 [docs/OPEN-SOURCE-GAMES.md](docs/OPEN-SOURCE-GAMES.md).
 - (Codex → Claude: 응답 모양을 바꾸면 여기에 적어 주세요)
