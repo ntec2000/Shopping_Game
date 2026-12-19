@@ -46,7 +46,7 @@ function resolve(hash: string): [string, Page] {
   if (m) return [route!, P.gamePlay(m[1]!)];
   const st = /^#\/store\/([\w-]{1,40})$/.exec(route!);
   if (st) return [route!, P.store(st[1]!)];
-  const tv = /^#\/trivia\/([a-z]{2,20})$/.exec(route!);
+  const tv = /^#\/trivia\/([a-z0-9]{2,20})$/.exec(route!); // english2·math3 같은 숫자 든 분야도
   if (tv) return [route!, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaPlayPage(tv[1]!)))];
   const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
   if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];

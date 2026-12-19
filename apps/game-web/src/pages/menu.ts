@@ -1,78 +1,84 @@
 /**
- * 전체 메뉴 (#/menu): 카카오톡 "더보기" + 네이버 "전체 서비스" + 쿠팡 "카테고리"를 합친 구성.
- * 위: 검색(초성 가능) → 최근 쓴 메뉴 → 넘겨 보는 광고 → 붙어 다니는 분류 탭 → 분류별 그림 격자. 분류 사이사이 광고.
- * 탭은 스크롤 위치에 맞춰 저절로 바뀐다(Vant Tabs scrollspy 방식).
+ * 전체 메뉴 (#/menu?c=<대분류>): 쿠팡 "카테고리"처럼 왼쪽에 대분류, 오른쪽에 중분류 제목과 소분류 3D 그림 격자.
+ * 위에는 검색(초성 가능)·최근 쓴 메뉴·넘겨 보는 광고. 중분류 두 개마다 광고 한 칸.
+ * 대분류를 누르면 오른쪽만 바뀌고 주소는 replaceState로 바꾼다(뒤로 가기 기록을 늘리지 않음).
  */
-import { ALL_ITEMS, MENU, findItem, searchMenu, type MenuItem } from '../menu/catalog.ts';
+import { ALL_ITEMS, MENU, findItem, pathOf, searchMenu, type MenuGroup, type MenuItem } from '../menu/catalog.ts';
 import { readRecent } from '../menu/recent.ts';
-import { art } from '../ui/art.ts';
+import { emoji3d } from '../ui/emoji3d.ts';
 import { adCarousel, adFeed } from '../ui/ads.ts';
 import { routeOn } from '../ui/features.ts';
+import { play } from '../ui/sfx.ts';
 import { h } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 
-const tile = (i: MenuItem) => h('a', { class: 'mn-tile', href: i.href },
-  h('span', { class: 'mn-tile__ic' }, art(i.art, 30), i.badge ? h('em', { class: `mn-badge mn-badge--${i.badge.toLowerCase()}` }, i.badge) : null),
-  h('span', { class: 'mn-tile__n' }, i.name));
+const tile = (i: MenuItem, withPath = false) => {
+  const p = withPath ? pathOf(i.href) : null;
+  return h('a', { class: 'mn-tile', href: i.href },
+    h('span', { class: 'mn-tile__ic' }, emoji3d(i.em, 44), i.badge ? h('em', { class: `mn-badge mn-badge--${i.badge.toLowerCase()}` }, i.badge) : null),
+    h('span', { class: 'mn-tile__n' }, i.name), p ? h('small', { class: 'mn-tile__p' }, `${p[0]} › ${p[1]}`) : null);
+};
 
 export function menuPage(): Page {
   const on = (i: MenuItem) => routeOn(i.href.split('?')[0]!);
-  const groups = MENU.map((g) => ({ ...g, items: g.items.filter(on) })).filter((g) => g.items.length);
+  const groups: MenuGroup[] = MENU.map((g) => ({ ...g, subs: g.subs.map((s) => ({ ...s, items: s.items.filter(on) })).filter((s) => s.items.length) })).filter((g) => g.subs.length);
+  let cur = new URLSearchParams(location.hash.split('?')[1] ?? '').get('c') ?? '';
+  if (!groups.some((g) => g.id === cur)) cur = groups[0]?.id ?? '';
 
-  // 검색
-  const input = h('input', { class: 'mn-search__in', type: 'search', placeholder: '메뉴 찾기 (예: 로또, ㄱㅁ)', 'aria-label': '메뉴 찾기', autocomplete: 'off', enterkeyhint: 'search' });
-  const results = h('div', { class: 'mn-results', 'aria-live': 'polite', hidden: true });
-  const body = h('div', { class: 'mn-body' });
+  // 검색: 입력하면 분류 화면 대신 결과 격자
+  const input = h('input', { class: 'mn-search__in', type: 'search', placeholder: '메뉴·게임·퀴즈 찾기 (예: 볼링, ㄹㄸ)', 'aria-label': '메뉴 찾기', autocomplete: 'off', enterkeyhint: 'search' });
+  const results = h('section', { class: 'mn-results', 'aria-live': 'polite', hidden: true });
+  const browse = h('div', { class: 'mn-browse' });
   input.addEventListener('input', () => {
     const q = input.value.trim();
-    body.hidden = !!q; results.hidden = !q;
+    browse.hidden = !!q; results.hidden = !q;
     if (!q) return;
     const found = searchMenu(q, ALL_ITEMS.filter(on));
     results.replaceChildren(found.length
-      ? h('div', { class: 'mn-grid' }, ...found.map(tile))
+      ? h('div', {}, h('p', { class: 'mn-results__n num' }, `${found.length}개 찾았어요`), h('div', { class: 'mn-grid' }, ...found.slice(0, 40).map((i) => tile(i, true))))
       : h('p', { class: 'mn-empty' }, `"${q}"에 맞는 메뉴가 없어요`));
   });
 
-  // 최근 쓴 메뉴 (가로로 넘김)
+  // 최근 쓴 메뉴
   const recent = readRecent().map(findItem).filter((i): i is MenuItem => !!i && on(i)).slice(0, 8);
   const recentRow = recent.length ? h('section', { class: 'mn-recent', 'aria-labelledby': 'mn-rc' },
-    h('h2', { id: 'mn-rc', class: 'mn-h' }, '최근 쓴 메뉴'),
-    h('div', { class: 'mn-recent__row' }, ...recent.map((i) => h('a', { class: 'mn-chip', href: i.href }, art(i.art, 20), i.name)))) : null;
+    h('h2', { id: 'mn-rc', class: 'mn-recent__h' }, '최근 쓴 메뉴'),
+    h('div', { class: 'mn-recent__row' }, ...recent.map((i) => h('a', { class: 'mn-chip', href: i.href }, emoji3d(i.em, 24), i.name)))) : null;
 
-  // 분류 탭 + 분류별 격자, 두 분류마다 광고 한 칸
-  const tabs = groups.map((g) => h('a', { class: 'mn-tab', href: `#mn-${g.id}`, 'data-id': g.id }, g.name));
-  const tabBar = h('nav', { class: 'mn-tabs', 'aria-label': '메뉴 분류' }, ...tabs);
-  const sections = groups.map((g) => h('section', { class: 'mn-sec', id: `mn-${g.id}`, 'aria-labelledby': `mn-h-${g.id}` },
-    h('h2', { class: 'mn-h', id: `mn-h-${g.id}` }, g.name, h('small', { class: 'num' }, String(g.items.length))),
-    h('div', { class: 'mn-grid' }, ...g.items.map(tile))));
-  body.append(tabBar, ...sections.flatMap((s, i) => (i % 2 === 1 && i < sections.length - 1 ? [s, adFeed(Math.floor(i / 2))] : [s])));
-
-  // 탭 누르면 그 분류로 (주소창 해시는 바꾸지 않음: 화면 이동과 겹치지 않게)
-  const setOn = (id: string) => tabs.forEach((t) => {
-    const yes = t.dataset.id === id; t.classList.toggle('is-on', yes);
-    if (yes) { t.setAttribute('aria-current', 'true'); t.scrollIntoView({ block: 'nearest', inline: 'center' }); } else t.removeAttribute('aria-current');
+  // 왼쪽 대분류 · 오른쪽 중분류/소분류
+  const pane = h('div', { class: 'mn-pane', id: 'mn-pane', role: 'tabpanel' });
+  const side = h('nav', { class: 'mn-side', role: 'tablist', 'aria-label': '대분류', 'aria-orientation': 'vertical' }, ...groups.map((g) => {
+    const b = h('button', { class: 'mn-side__b', type: 'button', role: 'tab', 'aria-controls': 'mn-pane', 'data-id': g.id }, emoji3d(g.em, 30), h('span', {}, g.name));
+    b.addEventListener('click', () => { if (cur === g.id) return; cur = g.id; play('tap'); paint(); history.replaceState(null, '', `#/menu?c=${g.id}`);
+      const top = browse.getBoundingClientRect().top + window.scrollY - 64; if (window.scrollY > top) window.scrollTo({ top }); });
+    return b;
+  }));
+  side.addEventListener('keydown', (e) => { // 위·아래 화살표로 대분류 이동
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault();
+    const bs = [...side.querySelectorAll<HTMLButtonElement>('button')], i = bs.indexOf(document.activeElement as HTMLButtonElement);
+    const n = bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]; n?.focus(); n?.click();
   });
-  let lockUntil = 0;
-  tabBar.addEventListener('click', (e) => {
-    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.mn-tab'); if (!a) return;
-    e.preventDefault();
-    const sec = document.getElementById(`mn-${a.dataset.id}`); if (!sec) return;
-    lockUntil = Date.now() + 700; setOn(a.dataset.id!);
-    const y = sec.getBoundingClientRect().top + window.scrollY - (tabBar.getBoundingClientRect().height + 64);
-    window.scrollTo({ top: y, behavior: 'smooth' });
-  });
-  // 지금 보이는 분류에 맞춰 탭 켜기
-  const io = new IntersectionObserver((ents) => {
-    if (Date.now() < lockUntil) return;
-    const v = ents.filter((x) => x.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-    if (v) setOn((v.target as HTMLElement).id.slice(3));
-  }, { rootMargin: '-120px 0px -60% 0px' });
-  sections.forEach((s) => io.observe(s));
-  if (groups[0]) setOn(groups[0].id);
+  function paint() {
+    const g = groups.find((x) => x.id === cur)!;
+    side.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { const yes = b.dataset.id === cur; b.setAttribute('aria-selected', String(yes)); b.tabIndex = yes ? 0 : -1; });
+    const total = g.subs.reduce((a, s) => a + s.items.length, 0);
+    pane.setAttribute('aria-label', g.name);
+    pane.replaceChildren(
+      h('header', { class: 'mn-pane__head' }, emoji3d(g.em, 36), h('h2', {}, g.name), h('span', { class: 'num' }, `${total}개`)),
+      h('nav', { class: 'mn-subnav', 'aria-label': '중분류' }, ...g.subs.map((s, i) => h('a', { href: `#mn-s${i}`, onclick: (e: Event) => { e.preventDefault(); document.getElementById(`mn-s${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, s.name))),
+      ...g.subs.flatMap((s, i) => {
+        const sec = h('section', { class: 'mn-sec', id: `mn-s${i}`, 'aria-labelledby': `mn-sh${i}` },
+          h('h3', { class: 'mn-h', id: `mn-sh${i}` }, s.name, h('small', { class: 'num' }, String(s.items.length))),
+          h('div', { class: 'mn-grid' }, ...s.items.map((it) => tile(it))));
+        return i % 2 === 1 && i < g.subs.length - 1 ? [sec, adFeed(i >> 1)] : [sec];
+      }));
+  }
+  if (cur) paint();
+  browse.append(side, pane);
 
   const el = h('div', { class: 'mn' },
     h('form', { class: 'mn-search', role: 'search', onsubmit: (e: Event) => { e.preventDefault(); results.querySelector('a')?.click(); } }, input),
-    results, recentRow, adCarousel('top'), body,
-    h('p', { class: 'mn-foot' }, '광고 표시가 있는 칸은 매장·까까바 광고예요. 포인트는 현금으로 바꿀 수 없어요.'));
-  return { el, title: '전체 메뉴', dispose: () => io.disconnect() };
+    recentRow, adCarousel('top'), results, browse,
+    h('p', { class: 'mn-foot' }, '"광고" 표시는 매장·까까바 광고예요. 포인트는 현금으로 바꿀 수 없어요. 3D 그림: Microsoft Fluent Emoji (MIT)'));
+  return { el, title: '전체 메뉴' };
 }

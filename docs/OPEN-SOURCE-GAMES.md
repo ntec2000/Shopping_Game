@@ -12,6 +12,7 @@
 | 3D 미로 굴리기 | `src/games/3d/maze.ts` | Astray (wwwtyro) 놀이 방식 참고 | 원작 Unlicense(공공 도메인) | 가능 | 코드는 새로 작성(원작 Box2D·그림 안 씀) |
 | 2048 | `src/games/world.ts` | Gabriele Cirulli 2048 규칙 참고 | 원작 MIT | 가능 | 코드는 새로 작성 |
 | 네온 레이싱·볼링·다트·미니 골프 | `src/games/3d/` | 직접 제작 | 우리 코드 | 가능 | 모델은 기본 도형·캔버스 무늬로 직접 만듦 |
+| 3D 그림 145개 (메뉴·게임·퀴즈·운세·홈 아이콘) | `apps/game-web/public/3d/` | Microsoft Fluent Emoji 3D (microsoft/fluentui-emoji) | MIT | 가능 | 128px WebP로 줄임. 저작권 표시 `public/3d/LICENSE.txt`, 받기 스크립트 `apps/game-web/scripts/emoji3d.py` |
 | 솔리테어·프리셀·요트 주사위·해전·네모 로직 | `src/games/world.ts` | 전통·공공 규칙, 직접 제작 | 우리 코드 | 가능 | 다른 회사 상표 이름(Yahtzee·Battleship 등)은 쓰지 않음 |
 
 ## 넣지 않은 것과 이유

@@ -1,77 +1,137 @@
 /**
- * 전체 메뉴 목록 (카카오톡 "더보기"·네이버 "전체 서비스"·쿠팡 "카테고리" 화면 구성을 참고).
+ * 전체 메뉴 목록: 대분류 → 중분류 → 소분류 3단계.
+ * (카카오톡 "더보기"·네이버 "전체 서비스"·쿠팡 "카테고리" 화면 구성을 참고)
+ * 그림은 이모지 한 글자(em)로 적고, 화면에서는 같은 이모지의 3D 그림(Fluent Emoji 3D, MIT)으로 바꿔 보인다.
  * 화면 없는 순수 데이터·규칙만 두어 node:test로 시험한다.
- * 참고한 공개 소스(MIT, 코드 복사 없이 구성 방식만): Vant Grid·Swipe·IndexBar, NutUI Category, Ant Design Mobile SideBar·SearchBar.
+ * 참고한 공개 소스(MIT, 코드 복사 없이 구성 방식만): Vant Grid·Swipe·Sidebar, NutUI Category, Ant Design Mobile SideBar·SearchBar.
  */
-import type { ArtKey } from '../ui/art.ts';
+export interface MenuItem { href: string; name: string; em: string; tags?: string; badge?: string }
+export interface MenuSub { name: string; items: MenuItem[] }
+export interface MenuGroup { id: string; name: string; em: string; subs: MenuSub[] }
 
-export interface MenuItem { href: string; name: string; art: ArtKey; tags?: string; badge?: string }
-export interface MenuGroup { id: string; name: string; items: MenuItem[] }
+const I = (href: string, name: string, em: string, tags?: string, badge?: string): MenuItem => ({ href, name, em, tags, badge });
+const g = (id: string) => `#/g/${id}`;
+const tv = (id: string) => `#/trivia/${id}`;
 
 export const MENU: MenuGroup[] = [
-  { id: 'benefit', name: '혜택·포인트', items: [
-    { href: '#/missions', name: '오늘의 미션', art: 'list', tags: '출석 할일', badge: 'HOT' },
-    { href: '#/perks', name: '포인트 더 받기', art: 'coin', tags: '적립 보너스' },
-    { href: '#/points', name: '포인트 현황', art: 'chart', tags: '그래프 통계' },
-    { href: '#/history', name: '포인트 내역', art: 'list', tags: '적립 사용 기록' },
-    { href: '#/exchange', name: '할인권 교환', art: 'ticket', tags: '쿠폰 바꾸기' },
-    { href: '#/wallet', name: '쿠폰 지갑', art: 'ticket', tags: 'QR 할인권' },
-    { href: '#/invite', name: '친구 초대', art: 'friends', tags: '추천 공유' },
-    { href: '#/badges', name: '배지', art: 'medal', tags: '업적 등급' },
-    { href: '#/ranking', name: '랭킹', art: 'rank', tags: '순위' },
+  { id: 'benefit', name: '혜택', em: '💰', subs: [
+    { name: '포인트 모으기', items: [
+      I('#/missions', '오늘의 미션', '📋', '출석 할일', 'HOT'), I('#/perks', '포인트 더 받기', '💰', '적립 보너스'),
+      I('#/videos', '영상 보고 적립', '📺', '광고 시청'), I('#/invite', '친구 초대', '🤝', '추천 공유'),
+    ] },
+    { name: '포인트 쓰기', items: [
+      I('#/exchange', '할인권 교환', '🎟️', '쿠폰 바꾸기'), I('#/wallet', '쿠폰 지갑', '👛', 'QR 할인권'),
+      I('#/points', '포인트 현황', '📈', '그래프 통계'), I('#/history', '포인트 내역', '🧾', '적립 사용 기록'),
+    ] },
+    { name: '등급·기록', items: [I('#/badges', '배지', '🏅', '업적 등급'), I('#/ranking', '랭킹', '🏆', '순위')] },
   ] },
-  { id: 'auction', name: '경매·흥정', items: [
-    { href: '#/live', name: '실시간 경매', art: 'auction', tags: '라이브 15분', badge: 'LIVE' },
-    { href: '#/bid', name: '실시간 입찰', art: 'auction', tags: '자동입찰' },
-    { href: '#/game', name: '경매 게임', art: 'auction', tags: '할인 게임' },
-    { href: '#/haggle', name: '흥정 경매', art: 'shop', tags: '가격 깎기', badge: 'NEW' },
-    { href: '#/results', name: '경매 결과·시세', art: 'chart', tags: '낙찰가 시세' },
-    { href: '#/mybox', name: '내 경매함', art: 'list', tags: '낙찰 신청' },
+  { id: 'auction', name: '경매·흥정', em: '🔨', subs: [
+    { name: '실시간', items: [I('#/live', '실시간 경매', '🔨', '라이브 15분', 'LIVE'), I('#/bid', '실시간 입찰', '🙋', '자동입찰')] },
+    { name: '게임으로 사기', items: [I('#/game', '경매 할인 게임', '⏳', '할인 게임'), I('#/haggle', '흥정 경매', '💬', '가격 깎기', 'NEW')] },
+    { name: '내 경매', items: [I('#/results', '경매 결과·시세', '📊', '낙찰가 시세'), I('#/mybox', '내 경매함', '📦', '낙찰 신청')] },
   ] },
-  { id: 'game', name: '게임', items: [
-    { href: '#/play', name: '게임 라운지', art: 'game', tags: '30종 전체' },
-    { href: '#/arcade', name: '무료 게임', art: 'game', tags: '아케이드 벽돌' },
-    { href: '#/memory', name: '카드 뒤집기', art: 'cards', tags: '기억력' },
-    { href: '#/shoot', name: '상품 격파', art: 'game', tags: '슈팅' },
-    { href: '#/quiz', name: '가격 맞히기', art: 'quiz', tags: '1분 게임' },
-    { href: '#/trivia', name: '상식 퀴즈', art: 'quiz', tags: '그림 퀴즈 인물' },
-    { href: '#/play?tab=casino', name: '카지노', art: 'casino', tags: '재미로만 슬롯 블랙잭' },
-    { href: '#/play?tab=board', name: '보드 게임', art: 'board', tags: '오목 바둑 체스 맞고' },
+  { id: 'game', name: '게임', em: '🎮', subs: [
+    { name: '포인트 게임', items: [
+      I('#/memory', '카드 뒤집기', '🃏', '기억력 적립'), I('#/shoot', '상품 격파', '💥', '슈팅 적립'),
+      I('#/quiz', '가격 맞히기', '🏷️', '적립'), I('#/play', '게임 라운지', '🎮', '전체 게임'),
+    ] },
+    { name: '3D 게임', items: [
+      I(g('race3d'), '네온 레이싱', '🏎️', '자동차 경주', 'NEW'), I(g('maze3d'), '3D 미로', '🌀', '공 굴리기'),
+      I(g('bowling3d'), '3D 볼링', '🎳'), I(g('darts3d'), '3D 다트', '🎯'), I(g('golf3d'), '3D 미니 골프', '⛳'),
+    ] },
+    { name: '고급 게임', items: [
+      I(g('blocks'), '블록 낙하', '🧱', '테트리스'), I(g('snake'), '꼬리 뱀', '🐍'), I(g('breakout'), '벽돌 깨기', '🏓'),
+      I(g('mines'), '지뢰 찾기', '💣'), I(g('sudoku'), '스도쿠', '🔢', '숫자 퍼즐'), I(g('flyer'), '날갯짓 비행', '🐦'),
+      I(g('shooter'), '우주 방어', '🚀', '슈팅'), I(g('gems'), '보석 맞추기', '💎', '애니팡'), I(g('runner'), '점프 러너', '🏃'),
+      I(g('flood'), '색 채우기', '🎨'),
+    ] },
+    { name: '해외 인기 게임', items: [
+      I(g('2048'), '2048', '🔟', '숫자 합치기'), I(g('klondike'), '솔리테어', '♠️', '카드'), I(g('freecell'), '프리셀', '♣️', '카드'),
+      I(g('yacht'), '요트 주사위', '🎲', '야추'), I(g('navy'), '해전', '🚢', '배틀십'), I(g('nonogram'), '네모 로직', '🧩', '노노그램'),
+    ] },
+    { name: '보드·카드', items: [
+      I(g('gomoku'), '오목', '⚫'), I(g('go9'), '바둑 9줄', '⚪', '바둑'), I(g('chess'), '체스', '♟️'),
+      I(g('reversi'), '리버시', '🔵', '오델로'), I(g('four'), '사목 잇기', '🔴'), I(g('checkers'), '체커', '🟤'),
+      I(g('dots'), '점 잇기', '✏️'), I(g('mancala'), '만칼라', '🥜'), I(g('matgo'), '맞고', '🎴', '화투 고스톱'),
+      I(g('holdem'), '텍사스 홀덤', '🤵', '포커'),
+    ] },
+    { name: '카지노 (재미로만)', items: [
+      I(g('slot'), '잭팟 슬롯', '🎰', '재미로만'), I(g('roulette'), '룰렛', '🎡', '재미로만'), I(g('blackjack'), '블랙잭', '🂡', '재미로만'),
+      I(g('baccarat'), '바카라', '💵', '재미로만'), I(g('vpoker'), '비디오 포커', '🖥️', '재미로만'), I(g('hilo'), '하이로우', '↕️', '재미로만'),
+      I(g('dice'), '주사위 대소', '🎲', '재미로만'), I(g('keno'), '키노', '🔢', '재미로만'), I(g('plinko'), '플링코', '🔻', '재미로만'),
+      I(g('giftbox'), '선물 상자', '🎁', '재미로만'),
+    ] },
+    { name: '무료 미니 게임', items: [
+      I('#/arcade/reaction', '반응 속도', '⚡'), I('#/arcade/mole', '두더지 잡기', '🔨'), I('#/arcade/simon', '기억 패턴', '🧠'),
+      I('#/arcade/stack', '상자 쌓기', '📦'), I('#/arcade/catch', '장바구니 받기', '🛒'), I('#/arcade/maze', '미로 탈출', '🧭'),
+      I('#/arcade', '무료 게임 전체', '🕹️', '15종'),
+    ] },
   ] },
-  { id: 'fun', name: '재미·운세', items: [
-    { href: '#/lotto', name: '로또 행운 번호', art: 'lotto', tags: '추첨기 당첨번호', badge: 'HOT' },
-    { href: '#/fortune', name: '오늘의 운세', art: 'fortune', tags: '사주 타로 띠 별자리' },
-    { href: '#/farm', name: '텃밭', art: 'farm', tags: '키우기 물주기' },
-    { href: '#/raffle', name: '주간 응모', art: 'ticket', tags: '무료 응모' },
-    { href: '#/prize', name: '경품 응모', art: 'gift', tags: '돌림판 활쏘기' },
-    { href: '#/roulette', name: '매장 룰렛', art: 'casino', tags: '무료' },
-    { href: '#/jackpot', name: '잭팟', art: 'casino', tags: '상품 맞추기' },
+  { id: 'quiz', name: '퀴즈', em: '❓', subs: [
+    { name: '쇼핑 퀴즈', items: [
+      I('#/quiz', '가격 맞히기', '🏷️', '4지선다'), I('#/easy/hilo', '더 비싼 상품', '⚖️'), I('#/easy/cheapest', '최저가 찾기', '🔍'),
+      I('#/easy/whichstore', '어느 매장?', '🏪'), I('#/easy/budget', '예산 장보기', '🛍️'), I('#/easy/flash', '순간 기억', '📸'),
+    ] },
+    { name: '세계·지리', items: [
+      I(tv('capital'), '수도', '🏛️'), I(tv('flag'), '국기', '🚩'), I(tv('currency'), '화폐', '💱'), I(tv('continent'), '대륙', '🌍'),
+      I(tv('domain'), '국가 도메인', '🌐'), I(tv('geo'), '세계 지리', '🏔️'), I(tv('city'), '세계 도시', '🏙️'), I(tv('travel'), '세계 여행', '✈️'),
+      I(tv('ktravel'), '국내 여행', '🗺️'), I(tv('food'), '세계 음식', '🍜'),
+    ] },
+    { name: '역사·인물', items: [
+      I(tv('khistory'), '한국사', '📜'), I(tv('whistory'), '세계사', '🏺'), I(tv('person'), '인물 사진', '🖼️'), I(tv('who'), '세계 인물', '🧑‍🚀'),
+      I(tv('kwho'), '한국 인물', '🧑‍🎓'), I(tv('whois'), '인물 설명', '🧑‍🏫'),
+    ] },
+    { name: '말·글', items: [
+      I(tv('idiom'), '사자성어', '📘'), I(tv('proverb'), '속담', '🗣️'), I(tv('spell'), '맞춤법', '✍️'), I(tv('slang'), '신조어·줄임말', '💬'),
+      I(tv('hanja'), '한자', '🈶'), I(tv('english'), '영어 단어 (하)', '🔤'), I(tv('english2'), '영어 단어 (중)', '📗'), I(tv('english3'), '영어 단어 (상)', '📕'),
+    ] },
+    { name: '과학·자연', items: [
+      I(tv('science'), '과학', '🔬'), I(tv('element'), '원소 기호', '⚗️'), I(tv('animal'), '동물', '🐾'), I(tv('space'), '우주', '🪐'),
+      I(tv('body'), '인체', '🫀'), I(tv('invent'), '발명', '💡'), I(tv('solar'), '24절기', '🌾'),
+    ] },
+    { name: '계산·숫자', items: [
+      I(tv('math'), '암산 (하)', '➕'), I(tv('math2'), '암산 (중)', '✖️'), I(tv('math3'), '암산 (상)', '🧮'), I(tv('discount'), '할인 계산', '💸'),
+      I(tv('unit'), '단위 환산', '📏'), I(tv('calendar'), '달력·요일', '📅'), I(tv('clock'), '시간 계산', '⏰'), I(tv('roman'), '로마 숫자', '🏟️'),
+      I(tv('zodiac'), '띠·간지', '🐉'),
+    ] },
+    { name: '문화·생활', items: [
+      I(tv('sports'), '스포츠', '⚽'), I(tv('economy'), '경제 상식', '💹'), I(tv('art'), '예술', '🎭'), I(tv('painting'), '명화와 화가', '🖌️'),
+      I(tv('movie'), '영화와 감독', '🎬'), I(tv('ent'), '연예 상식', '🎤'), I(tv('book'), '책과 작가', '📚'), I(tv('it'), 'IT 용어', '💻'),
+      I(tv('life'), '생활 상식', '🏠'), I('#/trivia', '상식 퀴즈 전체', '❓', '49분야'),
+    ] },
   ] },
-  { id: 'shop', name: '쇼핑·동네', items: [
-    { href: '#/stores', name: '매장 둘러보기', art: 'shop', tags: '가게 메뉴' },
-    { href: '#/nearby', name: '동네 매장', art: 'pin', tags: '근처 지도' },
-    { href: '#/favorites', name: '찜', art: 'heart', tags: '좋아요 관심' },
-    { href: '#/stamps', name: '단골 스탬프', art: 'stamp', tags: '도장' },
-    { href: '#/events', name: '공연·행사', art: 'show', tags: '축제 전시' },
+  { id: 'fun', name: '재미·운세', em: '🔮', subs: [
+    { name: '로또', items: [I('#/lotto', '로또 행운 번호', '🍀', '추첨기 당첨번호', 'HOT')] },
+    { name: '운세', items: [
+      I('#/fortune', '오늘의 운세', '🔮', '띠 오늘'), I('#/fortune/saju', '사주·명리', '☯️'), I('#/fortune/tojeong', '토정비결', '📜'),
+      I('#/fortune/match', '궁합', '💞'), I('#/fortune/name', '성명학', '🖋️', '이름'), I('#/fortune/iching', '주역', '🪙'),
+      I('#/fortune/star', '별자리', '⭐'), I('#/fortune/tarot', '타로', '🃏'),
+    ] },
+    { name: '키우기·응모', items: [
+      I('#/farm', '텃밭', '🌱', '키우기 물주기'), I('#/raffle', '주간 응모', '🎫', '무료 응모'), I('#/prize', '경품 응모', '🎁', '돌림판 활쏘기'),
+      I('#/roulette', '매장 룰렛', '🎡', '무료'), I('#/jackpot', '잭팟', '🎰', '상품 맞추기'),
+    ] },
   ] },
-  { id: 'info', name: '영상·생활', items: [
-    { href: '#/videos', name: '영상 보고 적립', art: 'video', tags: '광고 시청' },
-    { href: '#/interests', name: '관심사', art: 'news', tags: '뉴스 맞춤' },
-    { href: '#/health', name: '건강', art: 'sun', tags: '걸음 물' },
-    { href: '#/inbox', name: '알림함', art: 'bell', tags: '알림 소식' },
+  { id: 'shop', name: '쇼핑·동네', em: '🛍️', subs: [
+    { name: '매장', items: [I('#/stores', '매장 둘러보기', '🏪', '가게 메뉴'), I('#/nearby', '동네 매장', '📍', '근처 지도'), I('#/favorites', '찜', '❤️', '좋아요 관심')] },
+    { name: '단골·행사', items: [I('#/stamps', '단골 스탬프', '💮', '도장'), I('#/events', '공연·행사', '🎪', '축제 전시')] },
+    { name: '사장님', items: [I('#/owner', '사장님 매장 관리', '🧑‍🍳', '상품 등록 사장'), I('#/ad-info', '매장 광고 안내', '📣', '광고 신청 홍보')] },
   ] },
-  { id: 'my', name: '내 정보·사장님', items: [
-    { href: '#/me', name: '내 정보', art: 'user', tags: '닉네임 레벨' },
-    { href: '#/profile', name: '내 프로필', art: 'user', tags: '미니홈' },
-    { href: '#/owner', name: '사장님 매장 관리', art: 'shop', tags: '상품 등록 사장' },
-    { href: '#/ad-info', name: '매장 광고 안내', art: 'news', tags: '광고 신청 홍보' },
+  { id: 'my', name: '내 정보', em: '🙂', subs: [
+    { name: '내 계정', items: [I('#/me', '내 정보', '🙂', '닉네임 레벨'), I('#/profile', '내 프로필', '🪪', '미니홈'), I('#/inbox', '알림함', '🔔', '알림 소식')] },
+    { name: '생활', items: [I('#/interests', '관심사', '📰', '뉴스 맞춤'), I('#/health', '건강', '💪', '걸음 물')] },
   ] },
 ];
 
-/** 모든 메뉴 (중복 주소 없음) */
-export const ALL_ITEMS: MenuItem[] = MENU.flatMap((g) => g.items);
+/** 모든 메뉴 (같은 주소가 두 분류에 있으면 앞의 것 하나만) */
+export const ALL_ITEMS: MenuItem[] = [...new Map(MENU.flatMap((gr) => gr.subs.flatMap((s) => s.items)).map((i) => [i.href, i] as const)).values()];
 const byHref = new Map(ALL_ITEMS.map((i) => [i.href, i]));
 export const findItem = (href: string) => byHref.get(href);
+/** 대분류·중분류 이름 (검색 결과에 함께 보임) */
+export function pathOf(href: string): [string, string] | null {
+  for (const gr of MENU) for (const s of gr.subs) if (s.items.some((i) => i.href === href)) return [gr.name, s.name];
+  return null;
+}
 
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 /** 한글 초성만 뽑기: "로또" → "ㄹㄸ" (네이버처럼 초성으로도 찾기) */
@@ -83,10 +143,10 @@ export function choseong(s: string): string {
   }
   return out;
 }
-const norm = (s: string) => s.toLowerCase().replace(/[\s·]/g, '');
+const norm = (s: string) => s.toLowerCase().replace(/[\s·()]/g, '');
 const isCho = (s: string) => /^[ㄱ-ㅎ]+$/.test(s);
 
-/** 이름·태그·초성으로 찾기. 이름 앞부분이 맞는 것부터 */
+/** 이름·태그·분류 이름·초성으로 찾기. 이름 앞부분이 맞는 것부터 */
 export function searchMenu(q: string, items: MenuItem[] = ALL_ITEMS): MenuItem[] {
   const k = norm(q);
   if (!k) return [];
@@ -96,6 +156,7 @@ export function searchMenu(q: string, items: MenuItem[] = ALL_ITEMS): MenuItem[]
     if (n.includes(k)) return 1;
     if (isCho(k) && choseong(n).includes(k)) return 2;
     if (norm(i.tags ?? '').includes(k)) return 3;
+    if (norm((pathOf(i.href) ?? []).join('')).includes(k)) return 4;
     return -1;
   };
   return items.map((i) => [i, score(i)] as const).filter(([, s]) => s >= 0).sort((a, b) => a[1] - b[1]).map(([i]) => i);
