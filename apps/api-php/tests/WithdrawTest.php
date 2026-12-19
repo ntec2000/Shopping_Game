@@ -38,6 +38,10 @@ $check($r('POST', '/v1/rewards/attendance/claim', $c)[0] === 200, '출석');
 [$zero, $zc] = $guest(); $r('POST', '/v1/link/code', $zc); // 포인트 0인 옛 기기 계정
 $db->tx(fn () => $app->link->mergeInto($zero, $me, '합침'));
 $check($count('kg_link_codes', 'user_id', $zero) === 0, '합친 계정의 연결 코드는 버림');
+$balOf = fn (string $u): int => (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$u])['balance'];
+$b0 = $balOf($me);
+foreach ([100, 50] as $p) { $db->tx(fn () => $led->credit($zero, $p, 't', "admin:again:$p")); $db->tx(fn () => $app->link->mergeInto($zero, $me, '합침')); }
+$check($balOf($me) === $b0 + 150 && $balOf($zero) === 0, '같은 계정을 여러 번 합쳐도 포인트가 사라지지 않음');
 $db->run('INSERT INTO kg_haggle (id, prices, entries, tick, winner) VALUES (?, ?, ?, 0, ?)', [$hid = -random_int(1, 1 << 40), '[1]', json_encode([$me => ['nick' => '비밀별명', 'at' => 1], $you => ['nick' => '너', 'at' => 1]]), $me]);
 $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ["@wd$me:talk.test", $me]);
 $db->run("INSERT INTO kg_gifts (id, from_user, to_user, amount, memo) VALUES (?, ?, ?, 10, '비밀 메모')", [$gid = bin2hex(random_bytes(16)), $me, $you]);

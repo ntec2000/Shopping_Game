@@ -50,7 +50,7 @@ final class Withdraw
                 $done[$u] = true;
                 // 이 계정에 합쳐진 옛 기기 계정의 기록도 함께 지운다. 따로 연결된 계정은 건드리지 않는다
                 if ($u !== $uid) $this->lock($u);
-                foreach ($this->db->all("SELECT SUBSTRING(source_key, 7) f FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'merge:%' AND source_key NOT LIKE 'merge:out:%'", [$u]) as $m) {
+                foreach ($this->db->all("SELECT DISTINCT SUBSTRING(source_key, 7, 36) f FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'merge:%' AND source_key NOT LIKE 'merge:out:%'", [$u]) as $m) {
                     if ($this->db->one('SELECT 1 FROM kg_accounts a LEFT JOIN kg_matrix_accounts x ON x.user_id = a.user_id WHERE a.user_id = ? AND a.linked_member_id IS NULL AND x.user_id IS NULL FOR UPDATE', [$m['f']])) $todo[] = $m['f'];
                 }
                 $this->wipe($u);

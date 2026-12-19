@@ -83,8 +83,9 @@ final class Link
         $this->ledger->lockWallet($from); $this->ledger->lockWallet($target);
         $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$from])['balance'] ?? 0);
         if ($bal > 0) {
-            $this->ledger->credit($from, -$bal, $outLabel, "merge:out:$from");
-            $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$from");
+            $n = bin2hex(random_bytes(6)); // 같은 계정을 나중에 또 합쳐도 앞의 기록과 겹쳐 포인트가 사라지지 않게
+            $this->ledger->credit($from, -$bal, $outLabel, "merge:out:$from:$n");
+            $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$from:$n");
         } else {
             $this->ledger->credit($target, 0, '다른 기기 합침', "merge:$from"); // 탈퇴할 때 옛 기기 기록까지 찾아 지우는 표시
         }
