@@ -87,7 +87,10 @@ login_via_existing_session:
   require_ui_auth: true
   token_timeout: "2m"
 # 소셜 로그인. client_id·client_secret은 각 개발자 센터에서 받아 이 파일에만 넣는다(저장소 X).
-# 돌아오는 주소(Redirect URI): https://<Synapse 공개 주소>/_synapse/client/oidc/callback
+# 돌아오는 주소(Redirect URI): https://kkakkabatalk.com/_synapse/client/oidc/callback (public_baseurl로 만들어진다)
+# 주의: enable_registration: false여도 간편 로그인은 새 계정을 만든다. 아무나 가입하지 못하게 하려면
+# 각 제공자에 enable_registration: false를 넣는다(이미 있는 계정만 로그인).
+public_baseurl: "https://kkakkabatalk.com/"
 oidc_providers:
   - idp_id: kakao
     idp_name: "카카오"
