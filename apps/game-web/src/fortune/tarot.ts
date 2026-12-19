@@ -23,7 +23,6 @@ export const TAROT: [string, string, string, string, string, string][] = [
   ['XX', '심판', 'Judgement', '📯', '다시 기회가 오니 응답하세요', '지난 일에 너무 매이지 마세요'],
   ['XXI', '세계', 'The World', '🌍', '하나를 완성하고 다음으로 나아가요', '마무리를 꼼꼼히 하면 완성돼요'],
 ];
-export const SPREAD = ['과거', '현재', '미래'];
 
 export const SIGN_INFO: [string, string, string, string][] = [ // 이름, 기호, 기간, 원소
   ['양자리', '♈', '3/21~4/19', '불'], ['황소자리', '♉', '4/20~5/20', '흙'], ['쌍둥이자리', '♊', '5/21~6/21', '공기'], ['게자리', '♋', '6/22~7/22', '물'],

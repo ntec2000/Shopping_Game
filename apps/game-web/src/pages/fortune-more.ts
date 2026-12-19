@@ -6,7 +6,8 @@ import { EL_INFO, fnv, kstYmd, starSign, CAREFUL, type El } from '../fortune/cal
 import { castGua, DAY_MASTER, EL_LESS, EL_MORE, fourPillars, gunghap, tojeong } from '../fortune/saju.ts';
 import { birthForm, birthText, KEY2, readProfile, saveProfile, toLunar, type Profile } from '../fortune/profile.ts';
 import { candidates, flow, soundEl, suri, yinYang } from '../fortune/name.ts';
-import { SIGN_INFO, SPREAD, STAR_DAY, STAR_ITEM, TAROT } from '../fortune/tarot.ts';
+import { savedDay, shuffle, SPREADS, yesNo, type Pick } from '../fortune/cards.ts';
+import { SIGN_INFO, STAR_DAY, STAR_ITEM, TAROT } from '../fortune/tarot.ts';
 import { claimFortune, FORTUNE_MENU, fortuneMenu } from './fortune.ts';
 
 const ELS: El[] = ['목', '화', '토', '금', '수'];
@@ -190,33 +191,29 @@ export function fortuneSubPage(kind: string): Page {
   }
 
   function tarot(): Node {
-    const row = h('div', { class: 'tr-row' });
-    const res = h('div', {});
-    const btn = h('button', { class: 'btn btn--block', type: 'button' }, '카드 석 장 뽑기');
-    btn.addEventListener('click', () => {
-      const idx: number[] = [];
-      while (idx.length < 3) { const i = rand(22); if (!idx.includes(i)) idx.push(i); }
-      const picks = idx.map((i) => ({ c: TAROT[i]!, rev: rand(4) === 0 }));
-      row.replaceChildren(...picks.map((p, i) => {
-        const card = h('button', { type: 'button', class: 'tr-card', 'aria-label': `${SPREAD[i]} 카드 뒤집기` },
-          h('span', { class: 'tr-back', 'aria-hidden': 'true' }, '✦'),
-          h('span', { class: `tr-front${p.rev ? ' is-rev' : ''}` },
-            h('img', { class: 'tr-img', src: `./tarot/tarot-${String(TAROT.indexOf(p.c)).padStart(2, '0')}.webp`, alt: `${p.c[1]} (${p.c[2]}) 카드 그림`, loading: 'lazy', decoding: 'async' }),
-            h('b', {}, p.c[1])));
-        card.addEventListener('click', () => { if (!card.classList.contains('is-open')) play('flip'); card.classList.add('is-open'); card.setAttribute('aria-label', tr(`${SPREAD[i]}: ${p.c[1]}${p.rev ? ' 역방향' : ''}`)); show(); });
-        return h('div', { class: 'tr-slot' }, card, h('small', {}, SPREAD[i]!));
-      }));
-      res.replaceChildren();
-      btn.textContent = tr('다시 뽑기');
-      function show() {
-        const open = [...row.querySelectorAll('.tr-card')].map((c) => c.classList.contains('is-open'));
-        res.replaceChildren(h('ul', { class: 'gh-notes' }, ...picks.map((p, i) => open[i] ? h('li', { class: p.rev ? 'is-low' : '' },
-          h('b', {}, `${SPREAD[i]} · ${p.c[1]}${p.rev ? ' (역)' : ''}`), h('span', {}, `${p.c[2]} — ${p.rev ? p.c[5] : p.c[4]}`)) : null)));
-        if (open.every(Boolean)) void claimFortune();
-      }
-    });
-    return h('section', { class: 'sheet' }, h('p', { class: 'muted' }, '마음속으로 질문을 떠올리고 카드를 뽑은 뒤, 한 장씩 눌러 뒤집으세요.'), row, btn, res,
-      h('p', { class: 'tr-credit' }, '카드 그림: 라이더-웨이트 타로(1909, 파멜라 콜먼 스미스), 퍼블릭 도메인 · 위키미디어 공용'));
+    const KEY = 'kkb-tarot-day', today = kstYmd(new Date()).join('-'), tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '펼치기 방식' }), box = h('div', {}); let now: (typeof SPREADS)[number] = SPREADS[0];
+    const face = (p: Pick, slot: string) => { const c = TAROT[p.i]!; return h('div', { class: 'tr-slot' }, h('div', { class: 'tr-card is-deal' }, h('span', { class: 'tr-back', 'aria-hidden': 'true' }, '✦'),
+      h('span', { class: `tr-front${p.rev ? ' is-rev' : ''}` }, h('img', { class: 'tr-img', src: `./tarot/tarot-${String(p.i).padStart(2, '0')}.webp`, alt: `${c[1]} (${c[2]}) 카드 그림`, decoding: 'async' }), h('b', {}, c[1]))), h('small', {}, slot)); };
+    const note = (p: Pick, slot: string) => { const c = TAROT[p.i]!; return h('li', { class: p.rev ? 'is-low' : '' }, h('b', {}, `${slot} · ${c[1]}${p.rev ? ' (역)' : ''}`), h('span', {}, p.rev ? c[5] : c[4])); };
+    const done = (got: Pick[]) => {
+      const again = now.id === 'day' ? h('p', { class: 'muted' }, '내일 새 카드를 뽑을 수 있어요.') : h('button', { class: 'btn btn--block', type: 'button', onclick: deal }, '다시 뽑기');
+      box.replaceChildren(h('div', { class: 'tr-row', 'data-n': got.length }, ...got.map((p, k) => face(p, now.slots[k]!))), ...(now.id === 'yes' ? [h('p', { class: 'tr-answer', role: 'status' }, yesNo(got[0]!))] : []), h('ul', { class: 'gh-notes' }, ...got.map((p, k) => note(p, now.slots[k]!))), again);
+      void claimFortune();
+    };
+    function deal() {
+      const old = now.id === 'day' ? savedDay(localStorage.getItem(KEY), today) : null; if (old) { done([old]); return; }
+      const deck = shuffle(rand), got: Pick[] = [], say = h('p', { role: 'status' }, `${now.slots.length}장을 고르세요.`);
+      const fan = h('div', { class: 'tr-fan', role: 'group', 'aria-label': '뒤집힌 카드 22장' }, ...deck.map((p, k) => { const b = h('button', { type: 'button', 'aria-label': `${k + 1}번째 카드`, style: `--k:${(k % 11) - 5}` }, '✦'); b.addEventListener('click', () => {
+        if (b.disabled) return; b.disabled = true; play('flip'); got.push(p); say.textContent = tr(`${now.slots.length - got.length}장 남았어요.`);
+        if (got.length < now.slots.length) return;
+        if (now.id === 'day') try { localStorage.setItem(KEY, JSON.stringify({ day: today, ...p })); } catch { /* 저장을 못 하면 다시 뽑을 수 있다 */ }
+        done(got);
+      }); return b; }));
+      box.replaceChildren(h('p', { class: 'muted' }, now.ask), fan, say);
+    }
+    const paint = () => { tabs.replaceChildren(...SPREADS.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === now), onclick: () => { now = x; paint(); } }, x.name))); deal(); };
+    paint();
+    return h('section', { class: 'sheet' }, tabs, box, h('p', { class: 'tr-credit' }, '재미로 보는 풀이예요. 카드 그림: 라이더-웨이트 타로(1909, 파멜라 콜먼 스미스), 퍼블릭 도메인 · 위키미디어 공용'));
   }
 
   render();

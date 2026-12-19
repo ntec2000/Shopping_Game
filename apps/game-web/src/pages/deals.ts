@@ -29,7 +29,7 @@ export function dealsPage(): Page {
     const won = a.quotes.find((q) => q.id === a.picked), over = a.until <= Date.now();
     return h('article', { class: 'sheet dl-ask' }, h('h2', {}, raw(a.what)), h('small', {}, `예산 ${fmtWon(a.budget)} · ${when.format(a.until)}까지`),
       won ? h('p', { class: 'dl-got' }, raw(won.store), ` ${fmtWon(won.price)}으로 정했어요.`) : h('ul', {}, ...sortQuotes(a).map((q, i) => h('li', {}, h('div', {}, h('b', {}, fmtWon(q.price)), i === 0 && q.price <= a.budget ? h('em', {}, '가장 싸요') : null, h('small', {}, raw(`${q.store} · ${q.note}`))), over ? null : claimBtn('고르기', false, () => post(`/v1/deals/ask/${a.id}/pick`, { quote: q.id })))), a.quotes.length ? null : h('li', {}, '매장 답을 기다리고 있어요.')),
-      claimBtn('지우기', false, () => post(`/v1/deals/ask/${a.id}/close`)));
+      (() => { const b = claimBtn('지우기', false, () => post(`/v1/deals/ask/${a.id}/close`)); b.className = 'link'; return b; })());
   };
   const draw = () => set(body, auctionTabs('deals'), h('p', { class: 'muted' }, '앱에서는 돈을 받지 않아요. 정해진 가격의 할인권을 받고 매장에서 결제해요.'), ...data.deals.map(card),
     h('section', { class: 'sheet' }, h('h2', {}, '견적 받기'), h('p', {}, '필요한 것과 예산을 적으면 매장들이 가격을 불러요. 마음에 드는 곳을 고르세요.'), h('button', { class: 'btn btn--block', type: 'button', onclick: () => {

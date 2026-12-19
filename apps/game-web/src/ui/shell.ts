@@ -35,8 +35,8 @@ const TABS: [string, string, () => SVGElement, RegExp][] = TALK ? [ // 까까바
   ['#/friends', '친구', icTabFriends, /^#\/(friends|story|calendar)\b/],
   ['#/talk', '채팅', icTabChat, /^#\/talk\b/],
   ['#/club', '커뮤니티', icTabOpen, /^#\/(club|board|market-talk|videos)\b/],
-  ['#/', '쇼핑', icTabShop, /^#\/(stores?\b|live\b|bid\b|auction2\b|game\b|haggle\b|nearby\b|favorites\b|orders\b|$)/],
-  ['#/me', '더보기', icTabMore, /^#\/(?!(friends|story|calendar|talk|club|board|market-talk|videos|stores?|live|bid|auction2|game|haggle|nearby|favorites|orders|login)\b)./],
+  ['#/', '쇼핑', icTabShop, /^#\/(stores?\b|live\b|bid\b|auction2\b|deals\b|game\b|haggle\b|nearby\b|favorites\b|orders\b|$)/],
+  ['#/me', '더보기', icTabMore, /^#\/(?!(friends|story|calendar|talk|club|board|market-talk|videos|stores?|live|bid|auction2|deals|game|haggle|nearby|favorites|orders|login)\b)./],
 ] : [
   ['#/', '홈', icHome, /^#\/$/],
   ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],

@@ -85,6 +85,8 @@ function tiles(list = ENJOY, label = '오늘의 즐길거리'): HTMLElement {
     ...list.map(([href, ic, name, sub]) => h('a', { class: 'x-tile', href }, h('span', { class: 'x-tile__ic' }, ic === 'all' ? art('all', 30) : emoji3d(ic, 40)), name, h('small', {}, sub))));
 }
 
+/** 카드 뉴스 한 줄. 첫 화면을 늦추지 않게 나중에 받는다 */
+export const strip = () => { const box = h('div', {}); void import('./cards.ts').then((m) => { box.append(m.cardStrip()); }, () => {}); return box; };
 /** 톡 앱 쇼핑 첫 화면 위쪽: 찾기 칸 → 넘기는 배너 → 두 줄 아이콘 → 할인권 → 옆으로 넘기는 상품 → 기획 띠 */
 function shopTop(): HTMLElement {
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 });
@@ -103,7 +105,7 @@ function shopTop(): HTMLElement {
   }).catch(() => {});
   return h('div', { class: 'k-shop' }, find, adCarousel('top'), tiles(SHOP, '쇼핑 바로가기'),
     h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')),
-    picks, h('a', { class: 'k-band', href: '#/haggle' }, emoji3d('🍜', 72), h('span', {}, h('small', {}, '흥정 경매'), h('b', {}, '말만 잘하면 더 싸게')), emoji3d('🎁', 72)));
+    picks, strip(), h('a', { class: 'k-band', href: '#/haggle' }, emoji3d('🍜', 72), h('span', {}, h('small', {}, '흥정 경매'), h('b', {}, '말만 잘하면 더 싸게')), emoji3d('🎁', 72)));
 }
 
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],
@@ -115,7 +117,7 @@ export function homeTop(): { el: HTMLElement; dispose: () => void } {
     liveChips(), hero.el,
     h('div', { class: 'x-duo' }, fortuneCard(), lastDrawCard()),
     h('h2', { class: 'x-h' }, '오늘의 즐길거리', h('a', { href: '#/play' }, '전체 보기 ›')), tiles(),
-    h('h2', { class: 'x-h' }, '인기 게임', h('a', { href: '#/play' }, '전체 ›')),
+    strip(), h('h2', { class: 'x-h' }, '인기 게임', h('a', { href: '#/play' }, '전체 ›')),
     h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48)), h('b', {}, name), h('small', {}, sub)))));
   return { el, dispose: hero.dispose };
 }
