@@ -7,12 +7,13 @@ import { shrink } from '../ui/image.ts';
 import { friendList } from '../talk/kit/contacts.ts';
 import { blockedOf, friendsOf, setBlocked } from '../talk/friends.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
-import { publicStatus } from '../talk/profile-extra-data.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, draftKeyOf, end, jpegBlob, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
-import { icCalendar, icGear, icMore, icPeople, icPlus, icQr, icStory, icUserPlus, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
-import { icUser } from '../ui/icons.ts';
+import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
+import { icGift } from '../ui/icons.ts';
+import { adTop } from '../ui/ads.ts';
+import { setSfx, sfxOn } from '../ui/sfx.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
 import { isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
@@ -20,10 +21,17 @@ import { isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, typ
 function face(r: Room, me: string) { const own = stateOf(r, 'm.room.avatar').url; if (typeof own === 'string' && own) return own; const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
 
 /** 방 얼굴: 사진이 없는 단체방은 사람 얼굴을 모아 보여 준다 */
-function roomFace(r: Room, me: string, unread = 0) {
+function roomFace(r: Room, me: string) {
   const name = roomTitle(r, me), own = face(r, me), o = others(r, me);
   const pic = !own && o.length > 1 ? h('span', { class: 'talk-faces', 'data-n': Math.min(o.length, 4), 'aria-hidden': 'true' }, ...o.slice(0, 4).map((id) => avatar(r.members[id]!.name, r.members[id]!.avatar, id))) : avatar(name, own, !r.title && o[0] ? o[0] : r.id);
-  return h('span', { class: unread ? 'talk-bite' : 'talk-whole' }, pic, unread > 0 ? h('i', { class: 'num', 'aria-label': `안 읽은 메시지 ${unread}개` }, unread > 99 ? '99+' : fmtNum(unread)) : unread ? h('i', { 'aria-label': '안 읽음으로 표시됨' }, '') : null);
+  return h('span', { class: 'talk-whole' }, pic);
+}
+const unreadMark = (n: number) => n > 0 ? h('i', { class: 'k-n num', 'aria-label': `안 읽은 메시지 ${n}개` }, n > 99 ? '99+' : fmtNum(n)) : h('i', { class: 'k-n', role: 'img', 'aria-label': '안 읽음으로 표시됨' });
+/** 위쪽 돋보기: 찾기 칸을 펴고 접는다. 접으면 찾던 말도 지운다 */
+function findTool(input: HTMLInputElement, label: string, redraw: () => void) {
+  input.hidden = true;
+  const b = iconBtn(icSearch, label, () => { input.hidden = !input.hidden; b.setAttribute('aria-expanded', String(!input.hidden)); if (input.hidden) { input.value = ''; redraw(); } else input.focus(); });
+  b.setAttribute('aria-expanded', 'false'); return b;
 }
 /** 목록에 보여 줄 한 줄: 입력 중 → 쓰다 만 글 → 마지막 글 */
 function preview(c: MatrixClient, rooms: readonly Room[], last?: Msg): HTMLElement {
@@ -43,11 +51,22 @@ function inviteRow(c: MatrixClient, r: Room) {
     actBtn('수락', 'btn--sm', () => c.join(r.id)), actBtn('거절', 'btn--sm btn--ghost', () => c.leave(r.id)));
 }
 
+/** 길게 누르기·오른쪽 단추. 아이폰은 contextmenu를 보내지 않아 시간을 직접 잰다 */
+function onHold(el: HTMLElement, fn: () => void) {
+  let timer = 0, held = false;
+  const stop = () => clearTimeout(timer);
+  el.addEventListener('touchstart', () => { held = false; stop(); timer = window.setTimeout(() => { held = true; fn(); }, 450); }, { passive: true });
+  for (const ev of ['touchmove', 'touchend', 'touchcancel']) el.addEventListener(ev, stop, { passive: true });
+  el.addEventListener('mousedown', () => { held = false; });
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); if (!held) { held = true; fn(); } });
+  el.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); } }, true);
+}
+
 export function talkListPage(): Page {
   // shortcut: 불러온 글에서만 찾는다(방마다 최근 50개 + 더 본 대화). 오래된 글까지 찾아야 하면 서버 검색(/search)을 붙인다
   const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화방 이름·최근 대화 찾기', autocomplete: 'off' });
   find.addEventListener('input', paint);
-  const top = h('div', { class: 'talk-top' }, find, iconBtn(icPlus, '새 대화', () => { if (client) openNewChat(client); }));
+  const tools = [findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화', () => { if (client) openNewChat(client); })], ad = adTop(1);
   const box = h('div', {});
   let selected = 'all'; // all·unread·groups·hidden 또는 'f:폴더 이름'
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
@@ -58,15 +77,15 @@ export function talkListPage(): Page {
     button.dataset.filter = filter;
     return button;
   };
-  return talkPage('채팅', (c) => {
+  const page = talkPage('채팅', (c) => {
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
     const rooms = [...c.rooms.values()].filter((r) => isChat(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
     if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), actBtn('새 대화 시작', '', async () => openNewChat(c)))];
     const q = find.value.trim().toLowerCase();
     const folders = roomFolders([...c.rooms.values()].filter((r) => isChat(r) && !r.encrypted && !roomHidden(c, r))), hides = rooms.some((r) => roomHidden(c, r));
     if (selected.startsWith('f:') ? !folders.includes(selected.slice(2)) : selected === 'hidden' && !hides) selected = 'all';
-    const left = filters.scrollLeft;
-    set(filters, filterButton('전체', 'all'), filterButton('안 읽음', 'unread'), filterButton('단체', 'groups'), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
+    const left = filters.scrollLeft, waiting = rooms.filter((r) => !roomHidden(c, r)).reduce((s, r) => s + all(r).reduce((n, x) => n + x.unread, 0), 0);
+    set(filters, filterButton('전체', 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), filterButton('단체', 'groups'), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
     filters.scrollLeft = left;
     const rows = rooms.map((r) => {
       const unread = all(r).reduce((s, x) => s + x.unread, 0), marked = all(r).some(markedUnread);
@@ -80,16 +99,17 @@ export function talkListPage(): Page {
       if (r.invite) return inviteRow(c, r);
       const last = hit ?? msgs.at(-1), count = others(r, me).length + 1;
       const menu = async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); };
-      const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me, unread || (marked ? -1 : 0)),
+      const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me),
         h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last)),
-        h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0))),
+        h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread || marked ? unreadMark(unread) : null)),
         !r.encrypted ? iconBtn(icMore, `${name} 정리`, menu) : null);
-      if (!r.encrypted) row.addEventListener('contextmenu', (e) => { e.preventDefault(); void menu(); }); // 길게 누르기·오른쪽 단추
+      if (!r.encrypted) onHold(row, () => void menu());
       return row;
     }).filter((x) => x !== null);
     set(box, rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : '찾는 대화가 없어요.'));
-    return [top, filters, box];
+    return [find, filters, ad, box];
   });
+  return { ...page, tools };
 }
 
 function openProfile(c: MatrixClient) {
@@ -118,6 +138,9 @@ function openProfile(c: MatrixClient) {
   });
 }
 
+/** 어느 탭에서나 여는 설정과 내 QR */
+export const openMySettings = () => { if (client) openSettings(client); };
+export const openMyCode = () => { if (client) openMyQr(client.session.userId); };
 /** 내 계정 설정을 한곳에 */
 function openSettings(c: MatrixClient) {
   const canAsk = 'Notification' in window && Notification.permission === 'default';
@@ -127,7 +150,7 @@ function openSettings(c: MatrixClient) {
     menuGroup('알림과 잠금',
       canAsk ? menuRow('알림 켜기', go(async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); })) : null,
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
-    menuGroup('화면', menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang()))),
+    menuGroup('화면', menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
     menuGroup('연결', menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
 }
 function openMyQr(me: string) {
@@ -139,16 +162,18 @@ function openMyQr(me: string) {
 export function friendsPage(): Page {
   let preset = (new URLSearchParams(location.hash.split('?')[1] ?? '').get('add') ?? '').slice(0, 255); // 친구가 보낸 링크로 들어오면 아이디를 채운다
   const search = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디로 찾기', autocomplete: 'off' }), people = h('div', {});
-  const top = h('div', { class: 'talk-top' }, search, iconBtn(icUserPlus, '친구 추가', () => { if (client) openAddFriend(client); }), iconBtn(icGear, '설정', () => { if (client) openSettings(client); }));
-  const meBox = h('section', { class: 'talk-me' });
+  const lead = h('button', { class: 'k-me', type: 'button', title: '내 프로필', onclick: () => { if (client) openProfile(client); } }, '친구');
+  const tools = [findTool(search, '친구 찾기', () => search.dispatchEvent(new Event('input'))), iconBtn(icUserPlus, '친구 추가', () => { if (client) openAddFriend(client); })], ad = adTop(0);
+  const shut = new Set(['hidden', 'blocked']); // 접어 둔 묶음
+  const part = (key: string, title: string, ...body: (HTMLElement | null)[]) => {
+    const d = h('details', { class: 'k-part', open: !shut.has(key) }, h('summary', {}, title), ...body);
+    d.addEventListener('toggle', () => { if (d.open) shut.delete(key); else shut.add(key); }); return d;
+  };
   const page = talkPage('친구', (c) => {
     if (preset) { openAddFriend(c, preset); preset = ''; }
     const me = c.session.userId, friends = new Map<string, { name: string; avatar?: string }>();
     for (const r of c.rooms.values()) if (!r.invite) for (const id of others(r, me)) friends.set(id, r.members[id]!);
-    const status = publicStatus(c.me.extra, c.me.status ?? '');
-    const mine = h('button', { type: 'button', onclick: () => openProfile(c) }, avatar(c.me.name, c.me.avatar, me), h('span', { class: 'talk-row__t' }, h('b', {}, raw(c.me.name)), h('small', {}, status ? raw(status) : '상태 메시지를 남겨 보세요')));
-    mine.className = 'talk-row';
-    set(meBox, mine, iconBtn(icQr, '내 친구 추가 QR', () => openMyQr(me)));
+    set(lead, avatar(c.me.name, c.me.avatar, me), h('span', {}, raw(c.me.name)));
     const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
     const row = (id: string, name: string, small: string) => {
       const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, raw(small))));
@@ -159,20 +184,23 @@ export function friendsPage(): Page {
       const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && (!q || f.name.toLowerCase().includes(q.toLowerCase()) || id.includes(q.toLowerCase()))).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
       const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
       const favs = mine.filter((f) => f.fav), rest = mine.filter((f) => !f.fav), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, shortId(f.id, me))));
-      set(people, favs.length ? h('h3', {}, '즐겨찾기') : null, favs.length ? rowsOf(favs) : null, h('h3', {}, `친구 ${rest.length}`),
-        rest.length ? rowsOf(rest) : q ? h('p', { class: 'muted' }, '찾는 친구가 없어요.') : h('div', { class: 'talk-hello' }, h('p', {}, favs.length ? '다른 친구도 불러 보세요.' : '친구를 추가하면 여기에 모여요.'), actBtn('아이디로 추가', 'btn--sm', async () => openAddFriend(c)), actBtn('내 QR 보여 주기', 'btn--sm btn--ghost', async () => openMyQr(me))),
-        met.length ? h('h3', {}, `대화한 사람 ${met.length}`) : null, met.length ? h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, shortId(id, me)))) : null,
-        hidden.length ? h('details', {}, h('summary', {}, `숨긴 친구 ${hidden.length}`), h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
-        blocked.length ? h('details', {}, h('summary', {}, `차단한 사람 ${blocked.length}`), h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
+      set(people, favs.length ? part('fav', `즐겨찾기 ${favs.length}`, rowsOf(favs)) : null, q ? null : news(), part('all', `친구 ${rest.length}`, rest.length ? rowsOf(rest) : q ? h('p', { class: 'muted' }, '찾는 친구가 없어요.') : h('div', { class: 'talk-hello' }, h('p', {}, favs.length ? '다른 친구도 불러 보세요.' : '친구를 추가하면 여기에 모여요.'), actBtn('아이디로 추가', 'btn--sm', async () => openAddFriend(c)), actBtn('내 QR 보여 주기', 'btn--sm btn--ghost', async () => openMyQr(me)))),
+        met.length ? part('met', `대화한 사람 ${met.length}`, h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, shortId(id, me))))) : null,
+        hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
+        blocked.length ? part('blocked', `차단한 사람 ${blocked.length}`, h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
     };
-    search.oninput = drawList; drawList();
     const club = (r: Room) => /^(board|market)$/.test(kindOf(r));
     const invited = (f: (r: Room) => boolean) => [...c.rooms.values()].filter((r) => r.invite && f(r)).length;
-    const short = (href: string, ic: () => SVGElement, label: string, n = 0) => h('a', { href }, h('span', { class: n ? 'talk-bite' : 'talk-whole' }, h('span', { class: 'talk-short' }, ic()), n ? h('i', { class: 'num', 'aria-label': `초대 ${n}` }, n) : null), h('span', {}, label));
-    const bday = actBtn('', '', async () => (await import('../talk/profile-extra.ts')).birthdayFriends(c)); bday.className = ''; set(bday, h('span', { class: 'talk-short' }, icUser()), h('span', {}, '이달 생일'));
-    const nav = h('nav', { class: 'talk-shorts', 'aria-label': '커뮤니티 바로가기' }, short('#/club', icPeople, '커뮤니티', invited((r) => isSpace(r) || club(r))), short('#/story', icStory, '스토리', invited((r) => !isSpace(r) && !isChat(r) && !club(r))), short('#/calendar', icCalendar, '달력'), bday);
-    return [top, meBox, nav, people];
+    const line = (ic: () => SVGElement, label: string, go: () => unknown) => h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => void go() }, h('span', { class: 'talk-short' }, ic()), h('span', { class: 'talk-row__t' }, h('b', {}, label))));
+    /** 받은 초대와 이달 생일 */
+    function news() {
+      const clubs = invited((r) => isSpace(r) || club(r)), stories = invited((r) => !isSpace(r) && !isChat(r) && !club(r));
+      return h('ul', { class: 'talk-list' }, clubs ? line(icPeople, `커뮤니티 초대 ${clubs}개`, () => { location.hash = '#/club'; }) : null, stories ? line(icStory, `스토리 초대 ${stories}개`, () => { location.hash = '#/story'; }) : null,
+        line(icGift, '이달 생일인 친구', async () => (await import('../talk/profile-extra.ts')).birthdayFriends(c)));
+    }
+    search.oninput = drawList; drawList();
+    return [search, ad, people];
   });
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
-  return { ...page, dispose: () => { clearInterval(timer); page.dispose?.(); } };
+  return { ...page, lead, tools, dispose: () => { clearInterval(timer); page.dispose?.(); } };
 }

@@ -1,5 +1,6 @@
 import { markedUnread, roomHidden } from './list-settings.ts';
 import '../talk.css';
+import '../frame.css';
 import { h, set, toast, withBusy, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';

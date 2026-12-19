@@ -1,7 +1,11 @@
 import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
-import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
+import { fmtNum, fmtPoint, h, toast } from '../ui/dom.ts';
+import { adTop } from '../ui/ads.ts';
+import { art } from '../ui/art.ts';
+import { emoji3d } from '../ui/emoji3d.ts';
+import { icQrCode, icSearch } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { openOnPhone } from '../ui/qr.ts';
@@ -26,11 +30,19 @@ export function mePage(): Page {
     el.replaceChildren(loading(3));
     try {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
-      el.replaceChildren(nickCard(), levelBadge(), wallet(sum),
+      el.replaceChildren(...(TALK ? [band(sum), grid(), adTop(2), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
         links(), byCategory(sum), couponBox(sum, coupons),
         openOnPhone(), leaveBtn());
     } catch { el.replaceChildren(retryView(load)); }
   }
+  /** 톡 앱: 포인트 띠와 아이콘 10개 */
+  function band(sum: RewardSummary) {
+    return h('section', { class: 'k-wallet', 'aria-label': '내 포인트' }, h('a', { class: 'k-wallet__p', href: '#/points' }, h('span', {}, '까까 포인트'), h('b', { class: 'num' }, fmtPoint(sum.points))),
+      h('nav', { 'aria-label': '포인트 바로가기' }, h('a', { href: '#/exchange' }, '할인권 교환'), h('a', { href: '#/profile' }, '선물'), h('a', { href: '#/history' }, '내역')));
+  }
+  const TOP: [string, string, string][] = [['#/calendar', '📅', '달력'], ['#/orders', '🧾', '내 주문'], ['#/favorites', '❤️', '찜'], ['#/missions', '📋', '미션'], ['#/perks', '💰', '더 받기'],
+    ['#/fortune', '🔮', '운세'], ['#/lotto', '🍀', '행운 번호'], ['#/trivia', '❓', '퀴즈'], ['#/invite', '🤝', '친구 초대'], ['#/menu', 'all', '전체 메뉴']];
+  const grid = () => h('nav', { class: 'k-grid', 'aria-label': '자주 쓰는 메뉴' }, ...TOP.map(([href, em, name]) => h('a', { href }, em === 'all' ? art('all', 36) : emoji3d(em, 40), h('span', {}, name))));
   type Link = [href: string, name: string, note: string, feature?: string];
   /** 메뉴는 쓰는 목적대로 묶는다 */
   function links() {
@@ -75,5 +87,7 @@ export function mePage(): Page {
         : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요. 1,000P를 모을 때마다 1,000원 할인권으로 바꿀 수 있어요.'));
   }
   void load();
-  return { el, title: TALK ? '더보기' : '내 정보' };
+  if (!TALK) return { el, title: '내 정보' };
+  const code = () => void import('./talk.ts').then((x) => x.openMyCode()).catch(() => toast('QR을 열지 못했어요. 다시 눌러 주세요.', 'err'));
+  return { el, title: '더보기', tools: [h('a', { class: 'icon-btn', href: '#/menu', 'aria-label': '전체 메뉴에서 찾기' }, icSearch()), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '내 친구 추가 QR', onclick: code }, icQrCode())] };
 }

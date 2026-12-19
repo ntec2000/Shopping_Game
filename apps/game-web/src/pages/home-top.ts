@@ -2,7 +2,12 @@
  * 홈 첫 화면 위쪽 (v13): 날씨·경매 시계 칩 → 로또 행운 번호(추첨기) → 오늘의 운세·지난 당첨번호 → 오늘의 즐길거리 그림 타일.
  */
 import { api } from '../api/index.ts';
-import { h, tr } from '../ui/dom.ts';
+import { fmtWon, h, raw, tr } from '../ui/dom.ts';
+import { icGift, icSearch } from '../ui/icons.ts';
+import { adCarousel } from '../ui/ads.ts';
+import { featureOn } from '../ui/features.ts';
+import type { Sale } from '../market/types.ts';
+import { loadStores, productArt } from './play.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { liveChips } from '../ui/livebar.ts';
@@ -80,15 +85,37 @@ function tiles(list = ENJOY, label = '오늘의 즐길거리'): HTMLElement {
     ...list.map(([href, ic, name, sub]) => h('a', { class: 'x-tile', href }, h('span', { class: 'x-tile__ic' }, ic === 'all' ? art('all', 30) : emoji3d(ic, 40)), name, h('small', {}, sub))));
 }
 
+/** 톡 앱 쇼핑 첫 화면 위쪽: 찾기 칸 → 넘기는 배너 → 두 줄 아이콘 → 할인권 → 옆으로 넘기는 상품 → 기획 띠 */
+function shopTop(): HTMLElement {
+  const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 });
+  const find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
+  find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
+  const row = h('div', { class: 'k-picks' }), picks = h('section', { hidden: true, 'aria-labelledby': 'k-picks' }, h('h2', { class: 'k-h', id: 'k-picks' }, '오늘 놓치기 아까운 상품'), row);
+  const sales = featureOn('timesale') ? api.raw<{ sales: Sale[] }>('GET', '/v1/timesales').then((x) => x.sales, () => [] as Sale[]) : Promise.resolve([] as Sale[]);
+  void Promise.all([loadStores(), sales]).then(([{ stores }, sale]) => {
+    const card = (id: string | null, pic: HTMLElement, name: string, store: string | null, price: HTMLElement, pct = 0) => h('a', { class: 'k-pick', href: id ? `#/store/${id}` : '#/stores' }, h('span', { class: 'k-pick__p' }, pic, pct ? h('i', { class: 'num' }, `세일 ${pct}%`) : null), h('span', { class: 'k-pick__n' }, raw(name)), price, store ? h('small', {}, raw(store)) : null);
+    const day = stores.length ? Math.floor(Date.now() / 86_400_000) % stores.length : 0, turn = [...stores.slice(day), ...stores.slice(0, day)]; // 날마다 다른 매장부터
+    const list = [ // 할인 표시는 매장이 등록한 타임세일에만
+      ...sale.slice(0, 6).map((t) => { const s = stores.find((x) => x.id === t.storeId); return card(t.storeId, productArt(s?.items.find((i) => i.img && t.title.includes(i.name)) ?? { id: '', name: t.title, price: 0, emoji: '🏷️' }, s?.hue ?? 70), t.title, t.storeName, h('b', { class: 'num is-sale' }, h('s', {}, fmtWon(t.normalPrice)), ' ', fmtWon(t.salePrice)), t.pct); }),
+      ...[0, 1, 2].flatMap((n) => turn.flatMap((s) => s.items[n]?.img ? [card(s.id, productArt(s.items[n]!, s.hue), s.items[n]!.name, s.name, h('b', { class: 'num' }, fmtWon(s.items[n]!.price)))] : [])),
+    ].slice(0, 14);
+    picks.hidden = !list.length; row.replaceChildren(...list);
+  }).catch(() => {});
+  return h('div', { class: 'k-shop' }, find, adCarousel('top'), tiles(SHOP, '쇼핑 바로가기'),
+    h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')),
+    picks, h('a', { class: 'k-band', href: '#/haggle' }, emoji3d('🍜', 72), h('span', {}, h('small', {}, '흥정 경매'), h('b', {}, '말만 잘하면 더 싸게')), emoji3d('🎁', 72)));
+}
+
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],
   ['gomoku', '⚫', '오목', '컴퓨터와 대결', 'board'], ['2048', '🔟', '2048', '해외 인기', 'world'], ['matgo', '🎴', '맞고', '보드·카드', 'board']];
-export function homeTop(): { el: HTMLElement; shop: HTMLElement; dispose: () => void } {
+export function homeTop(): { el: HTMLElement; dispose: () => void } {
+  if (TALK) return { el: shopTop(), dispose: () => {} };
   const hero = heroCard();
   const el = h('div', { class: 'x-top' },
-    TALK ? null : liveChips(), TALK ? h('h2', { class: 'x-h' }, '재미로 보기') : null, hero.el,
+    liveChips(), hero.el,
     h('div', { class: 'x-duo' }, fortuneCard(), lastDrawCard()),
-    ...(TALK ? [] : [h('h2', { class: 'x-h' }, '오늘의 즐길거리', h('a', { href: '#/play' }, '전체 보기 ›')), tiles()]),
+    h('h2', { class: 'x-h' }, '오늘의 즐길거리', h('a', { href: '#/play' }, '전체 보기 ›')), tiles(),
     h('h2', { class: 'x-h' }, '인기 게임', h('a', { href: '#/play' }, '전체 ›')),
     h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48)), h('b', {}, name), h('small', {}, sub)))));
-  return { el, shop: h('div', {}, ...(TALK ? [liveChips(), tiles(SHOP, '쇼핑 바로가기')] : [])), dispose: hero.dispose };
+  return { el, dispose: hero.dispose };
 }

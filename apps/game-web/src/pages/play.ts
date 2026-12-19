@@ -143,6 +143,8 @@ export function storesPage(): Page {
         }
         bar.el.hidden = !!q; status.hidden = !q; status.textContent = tr(count ? `매장 ${count}곳을 찾았어요.` : '찾는 매장이 없어요.');
       });
+      const asked = (new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '').slice(0, 40); // 쇼핑 첫 화면 찾기 칸에서 온 말
+      if (asked) { search.value = asked; search.dispatchEvent(new Event('input')); }
       const ai = h('div', {});
       if (TALK && featureOn('assistant')) void import('../talk/finder.ts').then((x) => { const f = x.finder(cat.stores); if (f) ai.append(f); });
       set(el, ai, search, status, bar.el,

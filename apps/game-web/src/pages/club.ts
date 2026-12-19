@@ -2,7 +2,8 @@ import '../club.css';
 import { h, set, toast, raw } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
-import { talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/session.ts';
+import { adTop } from '../ui/ads.ts';
+import { avatar, talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/session.ts';
 import { isSpace, isChat, KIND, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { communitySpace } from '../talk/kit/community.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -107,11 +108,16 @@ async function addBoard(c: MatrixClient, space: string, name: string, kind: 'boa
   for (const [who, member] of Object.entries(c.rooms.get(space)?.members ?? {})) if (who !== c.session.userId && member.membership === 'join') await c.invite(child, who);
 }
 export function clubPage(id?: string) {
-  const query = field('회원 소개 찾기', 30), membersBox = panel();
+  const query = field('회원 소개 찾기', 30), membersBox = panel(), ad = adTop(3);
   return talkPage('커뮤니티', (c) => {
-    const root = h('div', { class: 'club' }, link('스토리·블로그', '#/story'));
+    const root = h('div', { class: 'club' });
     if (!id) {
-      root.append(h('p', {}, '초대를 받거나 전달받은 커뮤니티 아이디로 들어가요. 공개 검색은 제공하지 않아요.'), action('커뮤니티 만들기', async () => {
+      const mine = [...c.rooms.values()].filter((r) => isSpace(r) && !r.encrypted), joined = (r: Room) => Object.values(r.members).filter((m) => m.membership === 'join').length;
+      root.append(ad, mine.length ? h('ul', { class: 'talk-list' }, ...mine.map((r) => {
+        const name = str(r.title, 50) || '커뮤니티', top = [avatar(name, undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, r.invite ? '초대를 받았어요' : `회원 ${joined(r)}명`))];
+        return h('li', {}, r.invite ? h('div', { class: 'talk-row' }, ...top, inviteButton(c, r)) : h('a', { class: 'talk-row', href: href('club', r.id) }, ...top));
+      })) : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 들어간 커뮤니티가 없어요'), h('p', {}, '초대를 받거나 전달받은 커뮤니티 아이디로 들어가요. 공개 검색은 제공하지 않아요.')));
+      root.append(action('커뮤니티 만들기', async () => {
         const name = field('커뮤니티 이름', 50), rules = field('규칙 (한 줄에 하나)', 2000, true), questions = field('가입 질문 (최대 3줄)', 300, true);
         dialog('커뮤니티 만들기', [name, rules, questions], async () => {
           const setup = communitySpace(name.value, c.session.userId, c.session.userId.split(':').slice(1).join(':'));
@@ -136,7 +142,6 @@ export function clubPage(id?: string) {
           location.hash = href('club', input.value.trim());
         });
       }));
-      for (const r of c.rooms.values()) if (isSpace(r) && !r.encrypted) root.append(panel(link(str(r.title, 50) || '커뮤니티', href('club', r.id)), ...(r.invite ? [inviteButton(c, r)] : [])));
       return [root];
     }
     const r = c.rooms.get(id);

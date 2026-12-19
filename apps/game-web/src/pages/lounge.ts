@@ -16,6 +16,7 @@ import { addRecent, recentIds } from '../games/recent.ts';
 
 import { emoji3d } from '../ui/emoji3d.ts';
 import { findItem } from '../menu/catalog.ts';
+import { TALK } from '../talk/flag.ts';
 /** 게임 그림: 전체 메뉴에 적힌 이모지의 3D 그림, 없으면 예전 선 그림 */
 const gameArt = (g: GameDef, size: number) => { const em = findItem(`#/g/${g.id}`)?.em; return em ? emoji3d(em, size) : art(g.art as ArtKey, size); };
 export const ALL: GameDef[] = [...G3D, ...ADV, ...WORLD, ...CASINO, ...BOARD];
@@ -38,6 +39,19 @@ function card(g: GameDef) {
     h('span', { class: 'gx-tile__art' }, gameArt(g, 48)),
     h('b', {}, g.name), h('small', {}, g.desc),
     h('span', { class: 'gx-tile__meta num' }, g.cat === 'casino' ? '재미 칩' : b ? `최고 ${b}${g.unit}` : 'NEW'));
+}
+
+/** 톡 앱 더보기의 게임: 큰 그림 카드 하나, 미션 한 줄, 바로 하는 게임 다섯 개 */
+function talkTop(recent: GameDef[]): HTMLElement[] {
+  const hero = ADV[0]!, five = [...recent, ...[G3D, WORLD, BOARD, ADV].flatMap((l) => l.slice(0, 2))].filter((g, i, l) => g !== hero && l.indexOf(g) === i).slice(0, 5);
+  const name = (g: GameDef) => h('span', { class: 'k-game__t' }, h('b', {}, g.name), h('small', {}, g.desc)), go = () => h('span', { class: 'k-play' }, '플레이');
+  return [
+    h('a', { class: 'k-gamehero', href: `#/g/${hero.id}` }, h('span', { class: 'k-gamehero__art' }, gameArt(hero, 132)), h('span', { class: 'k-game' }, name(hero), go())),
+    h('a', { class: 'k-line', href: '#/missions' }, '오늘의 미션', h('span', { 'aria-hidden': 'true' }, '›')),
+    h('section', { class: 'k-card', 'aria-labelledby': 'k-five' }, h('h2', { class: 'k-h', id: 'k-five' }, '바로 하는 게임'),
+      ...five.map((g) => h('a', { class: 'k-game', href: `#/g/${g.id}` }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), name(g), go())),
+      h('button', { class: 'k-all', type: 'button', onclick: () => document.getElementById('game-categories')?.scrollIntoView() }, '전체 보기')),
+  ];
 }
 
 export function loungePage(): Page {
@@ -70,7 +84,7 @@ export function loungePage(): Page {
   }
   paint();
   const recent = recentGames();
-  const el = h('div', { class: 'gx-lounge' },
+  const el = TALK ? h('div', { class: 'gx-lounge' }, ...talkTop(recent), h('div', { id: 'game-categories' }), tabs, search, body) : h('div', { class: 'gx-lounge' },
     h('section', { class: 'x-hero gx-hero' }, h('h2', { class: 'x-hero__t' }, '게임 ', h('em', { style: 'display:inline' }, `${ALL.length}종`)),
       h('p', { class: 'x-hero__note' }, '3D 레이싱·볼링·미니 골프부터 2048·솔리테어·바둑·체스까지. 소리와 함께 마음껏.')),
     h('section', { class: 'game-discover', 'aria-labelledby': 'game-discover-title' },

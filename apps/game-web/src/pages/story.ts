@@ -34,7 +34,7 @@ export function storyPage(id?: string) {
   let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false;
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
   const page = talkPage('스토리·블로그', (c) => {
-    const root = h('div', { class: 'club' }, link('커뮤니티', '#/club')), me = c.session.userId;
+    const root = h('div', { class: 'club' }, id ? link('피드', '#/story') : null), me = c.session.userId;
     const rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
     const mine = rooms.find((r) => !r.invite && owner(r) === me);
     if (moment && (!id || rooms.some((r) => r.id === id && !r.invite))) root.append(moment.momentPanel(c));

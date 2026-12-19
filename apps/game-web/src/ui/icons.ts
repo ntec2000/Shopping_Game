@@ -5,6 +5,18 @@ export const icon = (...paths: string[]) => () => {
   const s = svg('svg', { viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, ...paths.map(P));
   return s;
 };
+/** 안이 채워진 그림 (톡 앱 아래 막대) */
+const solid = (...paths: string[]) => () => svg('svg', { viewBox: '0 0 24 24', width: 26, height: 26, 'aria-hidden': 'true' }, ...paths.map((d) => svg('path', { d, fill: 'currentColor', 'fill-rule': 'evenodd' })));
+export const icTabFriends = solid('M12 12a4.6 4.6 0 1 0 0-9.2 4.6 4.6 0 0 0 0 9.2z', 'M3.2 20c0-3.8 3.9-6.4 8.8-6.4s8.8 2.6 8.8 6.4c0 .8-.6 1.4-1.4 1.4H4.6c-.8 0-1.4-.6-1.4-1.4z');
+export const icTabChat = solid('M5.5 3.5h13A3.5 3.5 0 0 1 22 7v7.5a3.5 3.5 0 0 1-3.5 3.5H12l-5 3.7c-.5.3-1 0-1-.5V18h-.5A3.5 3.5 0 0 1 2 14.5V7a3.5 3.5 0 0 1 3.5-3.5z');
+export const icTabOpen = solid('M10.5 8.5h9A2.5 2.5 0 0 1 22 11v7a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 8 18v-7a2.5 2.5 0 0 1 2.5-2.5zM13.3 11.6v5.8l4.8-2.9z', 'M5 3h9.5A2.5 2.5 0 0 1 17 5.5v1.3h-7a3.8 3.8 0 0 0-3.8 3.8v4.6l-2.7 2c-.6.4-1.5 0-1.5-.8V6a3 3 0 0 1 3-3z');
+export const icTabShop = solid('M7.5 8V7a4.5 4.5 0 0 1 9 0v1h2.3a1.6 1.6 0 0 1 1.6 1.5l.8 10.2a1.6 1.6 0 0 1-1.6 1.8H4.4a1.6 1.6 0 0 1-1.6-1.8l.8-10.2A1.6 1.6 0 0 1 5.2 8zM9.7 8h4.6V7a2.3 2.3 0 0 0-4.6 0z');
+export const icTabMore = solid('M5 14.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z', 'M12 14.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z', 'M19 14.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z');
+export const icSearch = icon('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M16 16l4.5 4.5');
+export const icGear = icon('M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z');
+export const icQrCode = icon('M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h2v2h-2z', 'M20 14v6h-4');
+export const icBell = icon('M6 10a6 6 0 0 1 12 0v4l2 3H4l2-3z', 'M10 20h4');
+export const icBag = icon('M5 8h14l1 12H4z', 'M9 10V7a3 3 0 0 1 6 0v3');
 export const icMenu = icon('M4 6h16', 'M4 12h16', 'M4 18h16');
 export const icBack = icon('M15 5l-7 7 7 7');
 export const icHome = icon('M4 11l8-7 8 7', 'M6 10v10h12V10');

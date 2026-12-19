@@ -2,7 +2,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import './theme.css';
 import './v13.css';
-import { relabel, renderShell, type Page } from './ui/shell.ts';
+import { fillHead, relabel, renderShell, type Page } from './ui/shell.ts';
 import { homePage } from './pages/home.ts';
 import { videosPage } from './pages/videos.ts';
 import { loading, retryView } from './pages/common.ts';
@@ -27,7 +27,7 @@ function lazy(title: string, load: () => Promise<Page>): Page {
   let inner: Page | null = null, gone = false;
   const run = () => load().then((p) => {
     if (gone) { p.dispose?.(); return; }
-    inner = p; el.replaceChildren(p.el);
+    inner = p; el.replaceChildren(p.el); if (TALK) fillHead(p);
     const t = document.querySelector('.topbar__title');
     if (t && p.title && p.title !== title) t.textContent = tr(p.title);
   }).catch(() => el.replaceChildren(retryView(() => { el.replaceChildren(loading(2)); void run(); })));
@@ -149,7 +149,7 @@ async function navigate() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', navigate);
-if (TALK) window.addEventListener('kkb-talk', () => { if (!talk || gate.locked === !talk.client) return; gate.locked = !talk.client; if (needsLogin(location.hash)) void navigate(); });
+if (TALK) window.addEventListener('kkb-talk', () => { if (!talk || gate.locked === !talk.client) return; void navigate(); });
 const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
 if (socialReturn) {
   void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; toast('간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));

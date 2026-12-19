@@ -206,18 +206,17 @@ export function homePage(): Page {
     if (!s) return;
     tickers.length = 0;
     set(el,
-      ...(TALK ? [top.shop, wallet(s), hero, banners] : [top.el, wallet(s), hero, banners]),
+      ...(TALK ? [top.el, banners, h('section', { class: 'sheet', 'aria-label': '실시간 경매' }, auctionRow())] : [top.el, wallet(s), hero, banners]),
       leftSlot,
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
-      h('section', { class: 'sheet', 'aria-labelledby': 'games' },
+      TALK ? null : h('section', { class: 'sheet', 'aria-labelledby': 'games' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기', exTag('예시 보상')), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
         h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
           h('p', { class: 'game__name' }, g.name), h('span', { class: 'game__badge num' }, g.badge))))),
       feedAd,
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
-        attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
-      TALK ? top.el : null,
+        attendanceRow(s), TALK ? null : auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
       h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 50,000P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }

@@ -84,6 +84,17 @@ export function adFeed(n = 0): HTMLElement {
   return box;
 }
 
+/** 톡 앱 목록 맨 위 광고 한 장: 글 왼쪽, 그림 오른쪽. 등록된 광고만 보이고 대화 내용은 보지 않는다 */
+export function adTop(n = 0): HTMLElement {
+  const box = h('aside', { class: 'k-ad', 'aria-label': '광고' });
+  void loadAds().then((ads) => {
+    const list = ads.filter((a) => a.slot !== 'popup'), ad = list[n % (list.length || 1)];
+    if (!ad) return;
+    const c = adCard(ad, 'k-adc'); c.append(emoji3d(AD_ART[ad.href?.split('?')[0] ?? ''] ?? '🎁', 64, 'k-adc__art')); box.append(c);
+  });
+  return box;
+}
+
 /** 지금 시각 · 다음 경매 시작까지 남은 시간 (1초마다, 화면에서 빠지면 멈춤) */
 export function liveClockLine(host: HTMLElement): HTMLElement {
   const now = h('b', { class: 'num' }), left = h('b', { class: 'num' });
