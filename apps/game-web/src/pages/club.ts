@@ -48,6 +48,8 @@ export function power(r: Room, id: string) {
   const p = stateOf(r, 'm.room.power_levels'), n = record(p.users)[id] ?? p.users_default;
   return typeof n === 'number' && Number.isFinite(n) ? n : 0;
 }
+/** 이 방에 글을 쓰려면 필요한 힘 */
+export const needOf = (r: Room) => { const p = stateOf(r, 'm.room.power_levels'), n = record(p.events)['m.room.message'] ?? p.events_default; return typeof n === 'number' ? n : 0; };
 export function events(r: Room): TEvent[] {
   return [...r.msgs.map((m) => ({ event_id: m.id, sender: m.sender, type: 'm.room.message', origin_server_ts: m.ts, content: record(m.content), redacted: m.deleted })), ...r.extra]
     .filter((e) => typeof e.event_id === 'string' && e.event_id.length <= 512 && userId(e.sender) && Number.isSafeInteger(e.origin_server_ts) && e.origin_server_ts >= 0 && e.origin_server_ts <= Date.now() + 60000 && e.content && typeof e.content === 'object');

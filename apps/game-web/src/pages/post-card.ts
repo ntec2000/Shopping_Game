@@ -14,7 +14,7 @@ import { fileRow, filesOf, toolBox } from './post-tools.ts';
 import { FEELS, feels, pollCount, POLL, VOTE } from './post-count.ts';
 import { record, str, strings, action, dialog, field, safeText } from './club.ts';
 
-async function feel(c: MatrixClient, r: Room, id: string, key: string, mine?: TEvent) {
+export async function feel(c: MatrixClient, r: Room, id: string, key: string, mine?: TEvent) {
   if (mine) await c.remove(r.id, mine.event_id, txnId());
   if (!mine || relOf(mine).key !== key) await c.event(r.id, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: id, key } }, txnId());
 }

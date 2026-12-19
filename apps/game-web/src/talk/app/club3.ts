@@ -41,18 +41,22 @@ export const isFull = (i: ClubInfo, joined: number) => i.cap > 0 && joined >= i.
 export const TOOL = 'com.kkakkabatalk.tool', ANSWER = 'com.kkakkabatalk.toolanswer', SEEN = 'com.kkakkabatalk.seen';
 export type Tool =
   | { t: 'vote'; options: string[]; multi: boolean; names: boolean; add: boolean; until: number }
-  | { t: 'survey'; questions: { q: string; options: string[] }[]; until: number }
+  | { t: 'survey'; questions: Question[]; until: number }
+  | { t: 'book'; slots: string[]; cap: number }
   | { t: 'todo'; items: string[] }
   | { t: 'split'; total: number; people: number; memo: string }
   | { t: 'mission'; title: string; days: number; start: number }
   | { t: 'gather'; kind: 'do' | 'buy'; at: number; place: string; cap: number; price: number };
+export interface Question { q: string; options: string[]; kind?: 'multi' | 'star' }
+const STARS = ['1', '2', '3', '4', '5'], mean = (n: number[]) => n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
 export function readTool(v: unknown): Tool | null {
   const x = obj(v), until = when(x.until);
   if (x.t === 'vote') { const options = lines(x.options, 10, 40); return options.length > 1 ? { t: 'vote', options, multi: x.multi === true, names: x.names === true, add: x.add === true, until } : null; }
   if (x.t === 'survey') {
-    const questions = (Array.isArray(x.questions) ? x.questions : []).slice(0, 10).map(obj).map((q) => ({ q: line(q.q, 100), options: lines(q.options, 10, 40) }));
+    const questions = (Array.isArray(x.questions) ? x.questions : []).slice(0, 10).map(obj).map((q): Question => ({ q: line(q.q, 100), options: q.kind === 'star' ? STARS : lines(q.options, 10, 40), ...(q.kind === 'star' || q.kind === 'multi' ? { kind: q.kind } : {}) }));
     return questions.length && questions.every((q) => q.q && q.options.length !== 1) ? { t: 'survey', questions, until } : null;
   }
+  if (x.t === 'book') { const slots = lines(x.slots, 40, 40), cap = int(x.cap, 1, 100); return slots.length && cap ? { t: 'book', slots, cap } : null; }
   if (x.t === 'todo') { const items = lines(x.items, 20, 60); return items.length ? { t: 'todo', items } : null; }
   if (x.t === 'split') { const total = int(x.total, 1, 1e8), people = int(x.people, 2, 500); return total && people ? { t: 'split', total, people, memo: line(x.memo, 60) } : null; }
   if (x.t === 'mission') { const title = line(x.title, 30), days = int(x.days, 3, 60), start = when(x.start); return title && days && start ? { t: 'mission', title, days, start } : null; }
@@ -82,14 +86,20 @@ export function voteState(evs: readonly TEvent[], post: string, v: Tool & { t: '
 }
 export function surveyState(evs: readonly TEvent[], post: string, s: Tool & { t: 'survey' }, me: string, now: number) {
   const last = new Map<string, string[]>();
-  for (const a of answers(evs, post, s.until)) if (Array.isArray(a.v.answers)) last.set(a.user, s.questions.map((_, i) => line((a.v.answers as unknown[])[i], 200)));
-  const rows = s.questions.map((q, i) => { const said = [...last.values()].map((x) => x[i]!).filter(Boolean); return { q: q.q, texts: q.options.length ? [] : said, counts: q.options.map((text) => ({ text, n: said.filter((x) => x === text).length })) }; });
+  for (const a of answers(evs, post, s.until)) if (Array.isArray(a.v.answers)) last.set(a.user, s.questions.map((_, i) => line((a.v.answers as unknown[])[i], 450)));
+  const rows = s.questions.map((q, i) => { const said = [...last.values()].map((x) => x[i]!).filter(Boolean); return { q: q.q, texts: q.options.length ? [] : said, counts: q.options.map((text) => ({ text, n: said.filter((x) => q.kind === 'multi' ? x.split(' / ').includes(text) : x === text).length })), ...(q.kind === 'star' ? { mean: mean(said.filter((x) => STARS.includes(x)).map(Number)) } : {}) }; });
   return { rows, total: last.size, mine: last.get(me) ?? null, closed: s.until > 0 && now > s.until };
 }
 export function todoState(evs: readonly TEvent[], post: string, t: Tool & { t: 'todo' }, me: string) {
   const last = new Map<string, boolean>();
   for (const a of answers(evs, post)) if (int(a.v.item, 0, t.items.length - 1) === a.v.item) last.set(`${a.v.item as number}|${a.user}`, a.v.on === true);
   return t.items.map((text, i) => { const users = [...last].filter(([k, on]) => on && k.startsWith(`${i}|`)).map(([k]) => k.slice(k.indexOf('|') + 1)); return { text, users, mine: users.includes(me) }; });
+}
+/** 예약: 먼저 누른 순서대로 자리를 받고, 취소하면 기다리던 사람이 올라온다 */
+export function bookState(evs: readonly TEvent[], post: string, t: Tool & { t: 'book' }, me: string) {
+  const on = new Map(t.slots.map((s) => [s, new Set<string>()]));
+  for (const a of answers(evs, post)) { const s = on.get(line(a.v.slot, 40)); if (a.v.on === true) s?.add(a.user); else s?.delete(a.user); }
+  return t.slots.map((slot) => { const all = [...on.get(slot)!]; return { slot, users: all.slice(0, t.cap), waiting: all.slice(t.cap), mine: all.indexOf(me) }; });
 }
 /** 한 사람 몫은 원 단위로 올린다 */
 export const perPerson = (total: number, people: number) => Math.ceil(total / people);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeNotices, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
+import { activeNotices, bookState, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
 import { bumpedAt, findListings, newListing, tradeScores } from '../src/talk/app/market.ts';
 import { moneyCaution } from '../src/talk/app/safety.ts';
 import type { TEvent } from '../src/talk/kit/event.ts';
@@ -74,4 +74,14 @@ test('장터: 검색과 정렬, 끌어올리기 하루 한 번, 후기는 거래
 });
 test('계좌번호 주의: 전화번호에는 뜨지 않는다', () => {
   assert.deepEqual(['110-123-456789', '국민 12345678901234로 입금해 주세요', '010-1234-5678', '내일 3시에 봐요', '2026-12-20 송금 말고 만나요'].map(moneyCaution), [true, true, false, false, false]);
+});
+test('설문: 여러 개 고르기와 별점 평균', () => {
+  const s = tool({ t: 'survey', questions: [{ q: '가고 싶은 곳', options: ['산', '바다', '강'], kind: 'multi' }, { q: '맛', options: [], kind: 'star' }], until: 0 });
+  const r = surveyState([ev('@a', { answers: ['산 / 바다', '5'] }), ev('@b', { answers: ['바다', '2'] }), ev('@c', { answers: ['바다', '99'] })], '$p', s, '@a', T0);
+  assert.deepEqual(r.rows[0]!.counts.map((x) => x.n), [1, 3, 0]); assert.equal(r.rows[1]!.mean, 3.5);
+});
+test('예약: 먼저 누른 사람이 자리, 취소하면 다음 사람', () => {
+  const t = tool({ t: 'book', slots: ['10시', '11시'], cap: 1 }), list = [ev('@a', { slot: '10시', on: true }), ev('@b', { slot: '10시', on: true }), ev('@b', { slot: '없는 때', on: true })];
+  assert.deepEqual(bookState(list, '$p', t, '@b')[0], { slot: '10시', users: ['@a'], waiting: ['@b'], mine: 1 });
+  assert.deepEqual(bookState([...list, ev('@a', { slot: '10시', on: false })], '$p', t, '@b')[0]!.users, ['@b']);
 });

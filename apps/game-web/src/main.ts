@@ -15,6 +15,7 @@ import { h, toast, tr } from './ui/dom.ts';
 import { gate, needsLogin } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { TALK } from './talk/flag.ts';
+import './ui/easy.ts';
 import { noteRecent } from './menu/recent.ts';
 import './menu.css';
 
@@ -73,6 +74,12 @@ function resolve(hash: string): [string, Page] {
       if (community[1] === 'market-talk' && !event) return [route!, lazy('동네 장터', () => import('./pages/market-talk.ts').then((x) => x.marketTalkPage(id)))];
       return [route!, offPage()];
     }
+    const own = /^#\/(namecards|ledger|pets)$/.exec(route!)?.[1];
+    if (own) return [route!, lazy('내 기록', () => import('./pages/own.ts').then((x) => own === 'pets' ? x.petsPage() : own === 'ledger' ? x.ledgerPage() : x.namecardsPage()))];
+    if (route === '#/simple') return [route, lazy('쉬운 화면', () => import('./pages/simple.ts').then((x) => x.simplePage()))];
+    if (route === '#/shorts') return [route, lazy('짧은 영상', () => import('./pages/shorts.ts').then((x) => x.shortsPage()))];
+    if (route === '#/music') return [route, lazy('음악', () => import('./pages/music.ts').then((x) => x.musicPage()))];
+    if (route === '#/interpret') return [route, lazy('통역 대화', () => import('./pages/interpret.ts').then((x) => x.interpretPage()))];
     if (route === '#/ai') return [route, lazy('AI 비서', () => import('./pages/ai.ts').then((x) => x.aiPage()))];
     const wk = /^#\/work(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
     if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined)))]; }
