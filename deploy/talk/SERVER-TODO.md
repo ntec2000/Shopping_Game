@@ -32,7 +32,7 @@
    - 쇼핑 API가 kkakkaba.com(다른 서버)에 있으면 18008이 그 서버에서 안 보입니다. 이때는 openid만 따로 여는 방법을 정해야 합니다(사용자 결정).
 
 ## 5. 첨부 원본 삭제 켜기 (사용자 결정 12-18: 서버 PC에 둠)
-> **아직 켜지 마세요.** `MediaDelete.php`는 메시지를 보낸 사람만 확인하고 파일을 올린 사람은 확인하지 않는다. 남의 파일 주소를 넣은 글이나 전달한 글을 지우면 남의 원본이 지워진다. 파일을 올린 사람이 본인인지 확인하게 고치고 시험한 뒤에 켠다.
+> 12-19에 고쳤습니다: 이제 **올린 사람이 본인인 파일만** 지웁니다. 전달한 남의 사진은 남습니다. 꼭 이 판(12-19 이후)의 `MediaDelete.php`를 쓰세요. 실제 Synapse로는 아직 시험하지 않았으니, 켠 뒤 시험 계정 두 개로 "친구 사진을 전달하고 내 글을 지워도 친구 사진이 남는지" 먼저 확인합니다.
 
 1. 첨부 삭제 전용 Synapse 관리자 계정을 만들고 그 계정의 access token을 받음 (사용자가 직접)
 2. [talk-api-config.example.php](talk-api-config.example.php)를 `C:\xampp\talk-api-config.php`로 복사해 값 채우기 (웹 루트 밖)
@@ -66,4 +66,4 @@
 - PIN·지문 로그인은 서버 설정이 필요 없음(기기 안에서만 동작).
 
 ## 7. 알게 된 문제
-- `db/mariadb/0025_v14.sql`의 `kg_month_plans`가 MariaDB 10.11에서 만들어지지 않습니다 (`ERROR 1901`: `CHAR(7)` 열에 `IF()` 생성 열). `VARCHAR(7)`로 바꾸면 됩니다. 운영 10.6에서도 같은지 확인이 필요하고, 0025를 이미 실행했다면 표가 없을 수 있습니다: `SHOW TABLES LIKE 'kg_month_plans';`
+- `0025_v14.sql`의 MariaDB 10.11 오류(`ERROR 1901`)는 12-19에 `VARCHAR(7)`로 고쳤습니다. 예전 파일을 이미 실행했다면 `SHOW TABLES LIKE 'kg_month_plans';`로 표가 있는지 확인하세요. 서버 업데이트 순서는 [CHECKLIST-v16.md](../CHECKLIST-v16.md).

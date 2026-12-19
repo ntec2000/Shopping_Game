@@ -28,9 +28,12 @@
 2. `main`에 직접 푸시하지 않습니다. PR 하나에 한 가지 일.
 3. **상대 담당 폴더를 고쳐야 하면** 고치지 말고 "서로에게 요청"에 적어 넘깁니다. 급해서 고쳤다면 PR 설명에 파일 목록을 적습니다.
 4. API 모양이 바뀌면 Codex가 먼저 `docs/openapi.yaml`을 고치고, Claude가 화면을 맞춥니다.
-5. SQL 번호는 표에 먼저 적고 씁니다. **다음 번호: 0028.**
-6. 끝나면 표의 상태를 "완료"로 바꾸고 PR 번호를 적습니다.
-7. 금지 사항은 [AGENTS.md](AGENTS.md).
+5. SQL 번호는 표에 먼저 적고 씁니다. **다음 번호: 0030.**
+6. 한 PC에서 Claude가 Codex에 맡길 때(12-19부터): 저장소를 따로 복제한 폴더에서 `codex exec --sandbox workspace-write`로 부릅니다. 맡기는 글에는 고칠 폴더, 하면 안 되는 것, 끝난 기준을 적습니다.
+   - 적용할 스킬도 함께 적습니다: 서버는 `php-pro`·`api-security-best-practices`, 화면은 `frontend-ui-engineering`, 공통은 `ponytail`(가장 작은 완전한 변경).
+   - 만든 쪽이 아닌 AI가 검토하고, 실제 DB 시험까지 통과한 뒤에 커밋합니다. 검토는 작업마다 1~2번, 서로를 계속 부르지 않습니다.
+7. 끝나면 표의 상태를 "완료"로 바꾸고 PR 번호를 적습니다.
+8. 금지 사항은 [AGENTS.md](AGENTS.md).
 
 ## 할 일
 | 할 일 | 담당 | 브랜치 / PR | 상태 |
@@ -39,8 +42,10 @@
 | 해외 앱 기능 묶음(메신저·커뮤니티·프로필·연락처·카페/블로그·포인트·경매) 화면 부품 | Claude | `claude/project-thread-opgxzm` / #17 | 진행 중 |
 | 위 묶음의 서버 (`docs/tasks-talk-codex.md` 4-2) | Codex | | 요청 |
 | 톡 부품을 채팅 화면에 연결 (사용자 PC가 켜진 뒤) | Claude | `claude/kkakkabatalk-integration` (사용자 PC) | 대기 |
-| SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex | | 요청 |
-| 신고·제재 서버 (SQL 0028) | Codex | | 요청 |
+| SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19) |
+| 첨부 원본 삭제: 올린 사람 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19), 실제 Synapse 시험 전 |
+| 추천 카드 목록·집계, 포인트 봉투 서버 (SQL 0028) | Codex (검토 Claude) | `claude/talk-wire` | DB 시험 통과 (12-19), 봉투는 법률 확인 전 꺼 둠 |
+| 신고·제재 서버 (SQL 0029) | Codex (검토 Claude) | `claude/talk-wire` | DB 시험 통과 (12-19). 톡 서버 쪽 제재는 남음 |
 | 이메일 인증 서버 `/v1/auth/email/*` | Codex | | 요청 |
 | 쇼핑몰 주문 서버 (결제는 매장만) | Codex | | 요청 |
 | AI 요약·번역·쇼핑 도우미를 Ollama로 (talk-api) | Codex + Ollama | | 요청 |
@@ -51,8 +56,7 @@
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
 ## 서로에게 요청
-- Claude → Codex: `deploy/talk/talk-api/MediaDelete.php`가 파일을 올린 사람을 확인하지 않음(전달한 글을 지우면 남의 원본이 지워짐). Synapse 관리자 API로 올린 사람을 확인해 본인 것만 지우게 고치고 시험 추가 부탁. 그 전에는 켜지 않음.
-- Claude → Codex: 쇼핑 로그인 서버 코드가 두 벌(main의 `MatrixLogin.php`, 저장 안 된 `MatrixOpenId.php`). SQL 0026·0027은 main이 이미 쓰므로 새 SQL은 0028부터.
+- Claude → Codex: 쇼핑 로그인 서버 코드가 두 벌(main의 `MatrixLogin.php`, 저장 안 된 `MatrixOpenId.php`). SQL 0026·0027은 main이 이미 쓰므로 새 SQL은 0030부터.
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.
 - **Claude → Codex (12-18):** #16에서 Claude가 `apps/api-php` 일부를 고쳤음(목록은 위 문서 2장). 겹치면 Codex 쪽 기준으로 맞춰 주세요.
 - (Codex → Claude: 응답 모양을 바꾸면 여기에 적어 주세요)
