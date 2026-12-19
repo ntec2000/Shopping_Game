@@ -1414,14 +1414,14 @@ a.evcard:active { background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { .evlist[aria-busy='true'] { transition: none; } }
 
 /* ───── v9 작은 기능: 미션·랭킹·초대·스탬프·지갑·알림함 ───── */
-.ms-list, .rk-list, .stp-list, .wl-list, .ib-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.ms-list, .rk-list, .stp-list, .wl-list, .ib-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .ms-list li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border-radius: 14px; background: var(--surface-2, var(--purple-wash)); }
 .ms-list a { font-weight: 700; color: inherit; text-decoration: none; }
 .ms-list small { color: var(--purple-ink); font-weight: 600; }
 .ms-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-content: center; font-weight: 800; }
 .ms-list .is-done .ms-check { background: var(--mint, #30D1B4); border-color: transparent; color: #fff; }
 .ms-list .is-done a { text-decoration: line-through; opacity: .7; }
-.rk-list li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); }
+.rk-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); }
 .rk-list li.is-me { border-color: var(--purple); background: var(--purple-wash); font-weight: 700; }
 .rk-n { font-size: 1.1rem; text-align: center; }
 .rk-me { font-weight: 700; margin: 8px 0; }
@@ -1564,10 +1564,11 @@ textarea.inp { resize: vertical; }
 .arc-tile { cursor: default; display: grid; place-items: center; background: var(--line); color: var(--ink-3); }
 .arc-tile.is-on { background: var(--purple-wash); color: var(--purple-ink); }
 .arc-stack-wrap { position: relative; width: 300px; height: 300px; border-radius: 16px; background: var(--purple-wash); overflow: hidden; }
+@media (max-width: 349px) { .arc-stack-wrap { zoom: .95; } }
 .arc-stack { position: absolute; inset: 40px 0 0; display: flex; flex-direction: column; }
 .arc-box { position: relative; height: 30px; flex: none; border-radius: 6px; background: var(--purple); border: 2px solid var(--purple-wash); }
 .arc-box--move { position: absolute; top: 6px; background: var(--mint); }
-.arc-field { position: relative; width: 300px; height: 320px; border-radius: 16px; background: var(--purple-wash); overflow: hidden; touch-action: none; container-type: inline-size; }
+.arc-field { position: relative; width: min(300px, 100%); height: 320px; border-radius: 16px; background: var(--purple-wash); overflow: hidden; touch-action: none; container-type: inline-size; }
 .arc-drop { position: absolute; top: 0; left: -12px; font-size: 1.5rem; will-change: transform; }
 .arc-cart { position: absolute; bottom: 6px; transform: translateX(-50%); font-size: 2rem; }
 .arc-maze { display: grid; grid-template-columns: repeat(7, 40px); border: 2px solid var(--ink); }

@@ -98,7 +98,7 @@ const mines = G('mines', '지뢰 찾기', '숫자를 보고 지뢰를 피해 칸
     shuffle(Array.from({ length: N * N }, (_, i) => i).filter((i) => !ban.has(i))).slice(0, M).forEach((i) => (grid[i]!.m = true)); grid.forEach((g2, i) => (g2.n = nb(i).filter((j) => grid[j]!.m).length)); };
   const open = (i: number) => { const s = grid[i]!; if (s.o || s.f) return; s.o = true; opened++; if (!s.n && !s.m) nb(i).forEach(open); };
   const paint = () => box.replaceChildren(...Array.from({ length: N * N }, (_, i) => { const s = grid[i];
-    const b = h('button', { type: 'button', class: `gx-mc${s?.o ? ' is-o' : ''}${s?.o && s.m ? ' is-boom' : ''}`, 'data-n': s?.o ? String(s.n) : '' }, s?.f ? '🚩' : s?.o ? (s.m ? '💣' : s.n || '') : '');
+    const b = h('button', { type: 'button', class: `gx-mc${s?.o ? ' is-o' : ''}${s?.o && s.m ? ' is-boom' : ''}`, 'data-n': s?.o ? String(s.n) : '', 'aria-label': `${Math.floor(i / N) + 1}줄 ${i % N + 1}칸, ${s?.f ? '깃발' : s?.o ? (s.m ? '지뢰' : `주변 지뢰 ${s.n}개`) : '닫힘'}` }, s?.f ? '🚩' : s?.o ? (s.m ? '💣' : s.n || '') : '');
     b.addEventListener('click', () => { if (done) return; if (first) { init(i); first = false; t0 = performance.now(); }
       const s2 = grid[i]!; if (flag) { if (!s2.o) { s2.f = !s2.f; c.sfx('tap'); } paint(); return; }
       if (s2.f) return; if (s2.m) { grid.forEach((x) => { if (x.m) x.o = true; }); done = true; c.sfx('boom'); paint(); setTimeout(() => c.end(0, '지뢰를 밟았어요'), 900); return; }
@@ -126,7 +126,7 @@ const sudoku = G('sudoku', '스도쿠', '가로·세로·3×3에 1~9를 한 번�
   let holes = 0; for (const i of shuffle(Array.from({ length: 81 }, (_, i) => i))) { if (holes >= 42) break; const v = cur[i]!; cur[i] = 0; if (sudokuCount(cur) === 1) { given[i] = false; holes++; } else cur[i] = v; }
   let sel = -1, mistakes = 0; const hd = hud(), box = h('div', { class: 'gx-sdk' });
   const paint = () => { hd.set(['실수', `${mistakes}/3`], ['남은 칸', cur.filter((v) => !v).length]);
-    box.replaceChildren(...cur.map((v, i) => { const b = h('button', { type: 'button', class: `gx-sc${given[i] ? ' is-g' : ''}${i === sel ? ' is-sel' : ''}${sel >= 0 && v && v === cur[sel] ? ' is-same' : ''}`, 'data-r': String(Math.floor(i / 9)), 'data-c': String(i % 9) }, v || '');
+    box.replaceChildren(...cur.map((v, i) => { const b = h('button', { type: 'button', class: `gx-sc${given[i] ? ' is-g' : ''}${i === sel ? ' is-sel' : ''}${sel >= 0 && v && v === cur[sel] ? ' is-same' : ''}`, 'data-r': String(Math.floor(i / 9)), 'data-c': String(i % 9), 'aria-label': `${Math.floor(i / 9) + 1}줄 ${i % 9 + 1}칸, ${v || '빈칸'}` }, v || '');
       b.addEventListener('click', () => { sel = i; c.sfx('tap'); paint(); }); return b; })); };
   const put = (v: number) => { if (sel < 0 || given[sel]) return; if (sol[sel] === v) { cur[sel] = v; given[sel] = true; c.sfx('correct'); if (cur.every((x, i) => x === sol[i])) { c.end(Math.round((performance.now() - t0) / 1000)); return; } }
     else { mistakes++; c.sfx('wrong'); if (mistakes >= 3) { c.end(0, '실수 3번이에요'); return; } } paint(); };

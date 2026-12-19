@@ -167,7 +167,7 @@ export function storePage(id: string): Page {
       const stampSlot = h('div', {});
       const stampLoad = () => { if (featureOn('stamps')) api.stamps().then((v) => stampSlot.replaceChildren(h('h3', { class: 'stp__t' }, '⭐ 단골 스탬프'), stampBox(s.id, v, stampLoad)), () => {}); };
       stampLoad();
-      const order = featureOn('mall') ? orderSection(s, () => { resetStores(); void load(); }) : null;
+      const order = featureOn('mall') && (s.registered || api.mode === 'mock') ? orderSection(s, () => { resetStores(); void load(); }) : null;
       const bar = chipBar([{ id: 'st-menu', label: '메뉴', count: s.items.length }, ...(order ? [{ id: 'st-order', label: '주문' }] : []), { id: 'st-game', label: '게임' }, { id: 'st-info', label: '매장 정보' }], '매장 안내 바로 가기');
       set(el,
         h('section', { class: 'sheet store-hero' },

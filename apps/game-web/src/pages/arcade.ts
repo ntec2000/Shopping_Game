@@ -67,7 +67,7 @@ const stroop: Game = { id: 'stroop', icon: '🎨', name: '색 이름', desc: '�
 const simon: Game = { id: 'simon', icon: '🧩', name: '기억 패턴', desc: '켜진 순서를 그대로 따라 해요', rec: { better: 'high', unit: '단계' },
   run(stage, done) {
     const tones = [330, 392, 494, 587];
-    const pads = tones.map((_, i) => btn('', `arc-simon arc-simon--${i}`));
+    const pads = tones.map((_, i) => btn('', `arc-simon arc-simon--${i}`)); pads.forEach((b, i) => b.setAttribute('aria-label', `${i + 1}번 칸`));
     const info = h('p', { class: 'arc-sub' }, '잘 보세요');
     const seq: number[] = []; let pos = 0, busy = true, alive = true;
     const flash = (i: number) => { pads[i]!.classList.add('is-on'); play('flip'); setTimeout(() => pads[i]!.classList.remove('is-on'), 320); };
@@ -88,7 +88,7 @@ const simon: Game = { id: 'simon', icon: '🧩', name: '기억 패턴', desc: '�
 const mole: Game = { id: 'mole', icon: '🔨', name: '두더지 잡기', desc: '튀어나오면 재빨리 눌러요', rec: { better: 'high', unit: '마리' },
   run(stage, done) {
     let score = 0; const end = performance.now() + 30_000;
-    const holes = Array.from({ length: 9 }, () => btn('', 'arc-hole'));
+    const holes = Array.from({ length: 9 }, () => btn('', 'arc-hole')); holes.forEach((b, i) => b.setAttribute('aria-label', `${i + 1}번 구멍`));
     const info = h('p', { class: 'arc-sub num' });
     holes.forEach((b) => b.addEventListener('pointerdown', () => { if (!b.classList.contains('is-up')) return; b.classList.remove('is-up'); b.classList.add('is-hit'); setTimeout(() => b.classList.remove('is-hit'), 200); score++; play('hit'); }));
     const t = window.setInterval(() => {
