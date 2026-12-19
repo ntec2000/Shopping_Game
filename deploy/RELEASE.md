@@ -22,7 +22,7 @@
 ### 순서
 각 단계에서 바꾸기 전 파일을 백업합니다.
 
-1. **채팅 서버 설정**: `homeserver.yaml`에 `homeserver-public.example.yaml`의 값을 합치고 Synapse 다시 시작.
+1. **채팅 서버 설정**: `homeserver.yaml`에 `homeserver-public.example.yaml`의 값을 합치고 Synapse 다시 시작. 간편 로그인(`oidc_providers`)과 메일(`email`)은 키를 받기 전에는 빼고 합칩니다.
 2. **쇼핑 서버 설정**: kkakkaba.com의 `/kg-api/config.php`에서 네 값을 바꿉니다.
    - `KG_ALLOWED_ORIGIN` → `https://kkakkaba.com,https://kkakkabatalk.com`
    - `KG_MATRIX_URL` → `https://kkakkabatalk.com`

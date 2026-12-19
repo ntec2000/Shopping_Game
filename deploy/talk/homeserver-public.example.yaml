@@ -86,6 +86,7 @@ login_via_existing_session:
   enabled: true
   require_ui_auth: true
   token_timeout: "2m"
+# 키를 받기 전에는 oidc_providers 묶음을 빼고 합친다. 받은 제공자만 하나씩 넣는다.
 # 소셜 로그인. client_id·client_secret은 각 개발자 센터에서 받아 이 파일에만 넣는다(저장소 X).
 # 돌아오는 주소(Redirect URI): https://kkakkabatalk.com/_synapse/client/oidc/callback (public_baseurl로 만들어진다)
 # 주의: enable_registration: false여도 간편 로그인은 새 계정을 만든다. 아무나 가입하지 못하게 하려면
@@ -137,6 +138,7 @@ oidc_providers:
 sso:
   client_whitelist: ["https://kkakkabatalk.com/"]
 
+# 메일 계정을 정하기 전에는 email 묶음을 빼고 합친다.
 # 12) 이메일 가입·로그인·비밀번호 찾기 (메일 보내는 계정은 이 파일에만)
 email:
   smtp_host: "smtp.gmail.com"        # 예: 구글 워크스페이스·네이버 웍스 SMTP
