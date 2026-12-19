@@ -11,12 +11,13 @@ $src = 'https://raw.githubusercontent.com/ntec2000/Shopping_Game/da97e9e/apps/ga
 # 이름에 cloud가 붙은 모델은 내용을 밖으로 보내므로 쓰지 않는다
 $local = @((Invoke-RestMethod "$api/tags").models | Where-Object { $_.name -notmatch 'cloud|embed' -and $_.size -gt 100MB })
 if (-not $local) { throw '이 PC 안에서 도는 Ollama 모델이 없습니다.' }
-if (-not $Model) { $Model = ($local | Where-Object name -notmatch 'coder|code' | Select-Object -First 1).name; if (-not $Model) { $Model = $local[0].name } }
+# 3b 같은 작은 모델은 금지한 낱말을 섞고 번역을 틀리게 지적했다. 10GB 이하에서 가장 큰 모델을 고른다
+if (-not $Model) { $Model = ($local | Where-Object { $_.name -notmatch 'coder|code' -and $_.size -lt 10GB } | Sort-Object size -Descending | Select-Object -First 1).name; if (-not $Model) { $Model = $local[0].name } }
 if ($local.name -notcontains $Model) { throw "쓸 수 없는 모델입니다: $Model" }
 
 function Save([string]$Text) { [IO.File]::AppendAllText($Out, $Text + "`r`n", (New-Object Text.UTF8Encoding $true)) }
 function Ask([string]$System, [string]$User) {
-  $body = @{ model = $Model; stream = $false; options = @{ temperature = 0; num_ctx = 8192; num_predict = 1500 }; messages = @(@{ role = 'system'; content = $System }, @{ role = 'user'; content = $User }) } | ConvertTo-Json -Depth 5
+  $body = @{ model = $Model; stream = $false; think = $false; options = @{ temperature = 0; num_ctx = 8192; num_predict = 1500 }; messages = @(@{ role = 'system'; content = $System }, @{ role = 'user'; content = $User }) } | ConvertTo-Json -Depth 5
   $clock = [Diagnostics.Stopwatch]::StartNew()
   try {
     $r = Invoke-WebRequest -UseBasicParsing -Uri "$api/chat" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 900

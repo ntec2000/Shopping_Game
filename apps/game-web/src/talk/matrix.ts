@@ -43,8 +43,8 @@ function applyEvent(room: Room, e: Ev) {
     const replyTo = str(rel?.['m.in_reply_to']?.event_id) || undefined;
     if (rel?.rel_type === 'm.replace') { // 고친 메시지: 쓴 사람이 같을 때만 원래 글을 바꾼다
       const m = room.msgs.find((x) => x.id === rel.event_id && x.sender === e.sender);
-      const next = str((c['m.new_content'] as { body?: unknown } | undefined)?.body);
-      if (m && !m.deleted && next) { m.body = next; m.content = { msgtype: 'm.text', body: next }; }
+      const fresh = (c['m.new_content'] ?? {}) as Record<string, unknown>, next = str(fresh.body);
+      if (m && !m.deleted && next) { m.body = next; m.content = { ...m.content, format: undefined, formatted_body: undefined, ...fresh }; } // 전달 금지 같은 표시는 남긴다
       return;
     }
     if (!str(c.msgtype)) { push(room, e, GONE, { deleted: true }); return; }

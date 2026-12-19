@@ -1,3 +1,4 @@
+import { forwardContent } from '../src/talk/kit/extras.ts';
 import { aggregate, reactionContent } from '../src/talk/kit/reactions.ts';
 import { POLL_RESPONSE, POLL_START, pollStart, pollVote, tally } from '../src/talk/kit/poll.ts';
 import { pin } from '../src/talk/kit/pins.ts';
@@ -238,4 +239,21 @@ test('톡: 공감·투표·공지·부르기·신고·목록 고정·알림 끄�
     await until(() => B().msgs[0]!.deleted === true);
     assert.equal(B().msgs[0]!.content, undefined, '지운 글은 전달할 내용도 남지 않는다');
   } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
+});
+
+test('톡: 망가진 투표는 화면을 멈추지 않고, 고친 글의 전달 금지와 답장 인용이 새지 않는다', () => {
+  const ev = (type: string, content: Record<string, unknown>) => ({ event_id: '$1', sender: YOU, type, origin_server_ts: 1, content });
+  assert.equal(tally(ev(POLL_START, { [POLL_START]: { answers: [null, { id: 'a1' }] } }), [], ME)!.answers.length, 1);
+
+  const rooms: Rooms = new Map(), body = (b: string) => ({ msgtype: 'm.text', body: b });
+  applySync(rooms, { next_batch: '1', rooms: { join: { '!r:x': { timeline: { events: [
+    { type: 'm.room.message', event_id: '$a', sender: YOU, origin_server_ts: 1, content: { ...body('비밀'), 'com.kkakkabatalk.no_forward': true } },
+    { type: 'm.room.message', event_id: '$b', sender: YOU, origin_server_ts: 2, content: { ...body('* 비밀2'), 'm.new_content': body('비밀2'), 'm.relates_to': { rel_type: 'm.replace', event_id: '$a' } } },
+  ] } } } } });
+  const m = rooms.get('!r:x')!.msgs[0]!;
+  assert.equal(m.body, '비밀2');
+  assert.throws(() => forwardContent(ev('m.room.message', m.content!)), '고쳐도 전달 금지는 남는다');
+
+  const quoted = { ...body('> <@jiyu:x> 원래 글\n\n답장'), format: 'org.matrix.custom.html', formatted_body: '<mx-reply>원래 글</mx-reply>답장', 'm.relates_to': { 'm.in_reply_to': { event_id: '$0' } } };
+  assert.deepEqual(forwardContent(ev('m.room.message', quoted)), body('답장'));
 });

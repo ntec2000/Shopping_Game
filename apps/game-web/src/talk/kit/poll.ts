@@ -36,7 +36,7 @@ export interface PollView {
 export function tally(start: TEvent, related: readonly TEvent[], me: string): PollView | null {
   const p = start.content[POLL_START] as { kind?: string; max_selections?: number; question?: Record<string, unknown>; answers?: { id?: unknown }[] } | undefined;
   if (start.type !== POLL_START || !p || !Array.isArray(p.answers)) return null;
-  const answers = p.answers.filter((a): a is { id: string } => typeof a.id === 'string').map((a) => ({ id: a.id, text: String((a as Record<string, unknown>)[TEXT] ?? ''), votes: 0, voters: [] as string[] }));
+  const answers = p.answers.filter((a): a is { id: string } => typeof a?.id === 'string').map((a) => ({ id: a.id, text: String((a as Record<string, unknown>)[TEXT] ?? ''), votes: 0, voters: [] as string[] }));
   const ids = new Set(answers.map((a) => a.id));
   const max = Math.max(1, Math.min(Number(p.max_selections) || 1, answers.length));
   const mine = (e: TEvent) => !e.redacted && relOf(e).rel_type === 'm.reference' && relOf(e).event_id === start.event_id;

@@ -32,6 +32,8 @@
    - 쇼핑 API가 kkakkaba.com(다른 서버)에 있으면 18008이 그 서버에서 안 보입니다. 이때는 openid만 따로 여는 방법을 정해야 합니다(사용자 결정).
 
 ## 5. 첨부 원본 삭제 켜기 (사용자 결정 12-18: 서버 PC에 둠)
+> **아직 켜지 마세요.** `MediaDelete.php`는 메시지를 보낸 사람만 확인하고 파일을 올린 사람은 확인하지 않는다. 남의 파일 주소를 넣은 글이나 전달한 글을 지우면 남의 원본이 지워진다. 파일을 올린 사람이 본인인지 확인하게 고치고 시험한 뒤에 켠다.
+
 1. 첨부 삭제 전용 Synapse 관리자 계정을 만들고 그 계정의 access token을 받음 (사용자가 직접)
 2. [talk-api-config.example.php](talk-api-config.example.php)를 `C:\xampp\talk-api-config.php`로 복사해 값 채우기 (웹 루트 밖)
 3. `talk-api/`의 `media-delete.php`, `MediaDelete.php` **두 파일만** `C:\xampp\htdocs\kkakkabatalk.com\talk-api\`에 복사
