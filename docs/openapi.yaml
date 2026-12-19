@@ -21,6 +21,51 @@ components:
       headers: { Retry-After: { schema: { type: integer }, description: 429일 때 초 } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
+    CtxEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, topic, words, title, route]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9-]{1,40}$' }
+        kind: { enum: [ad, info] }
+        topic: { type: string, pattern: '^[a-z0-9-]{1,40}$', description: loadCatalog와 같은 주제 식별자 규칙 }
+        words: { type: array, minItems: 1, maxItems: 30, uniqueItems: true, items: { type: string, minLength: 2, maxLength: 20 } }
+        title: { type: string, minLength: 1, maxLength: 40 }
+        sub: { type: string, maxLength: 60 }
+        emoji: { type: string, maxLength: 2 }
+        route:
+          type: string
+          pattern: '^#/(live|bid|haggle|results|mybox|play|game|stores|events|nearby|perks|prize|videos|g/[a-z0-9-]{1,40}|store/[a-z0-9-]{1,40})(\?q=[^&#]{1,90})?$'
+        adultOnly: { type: boolean, default: false }
+        until: { type: number, description: 만료 UTC Unix 밀리초 }
+        weight: { type: integer, minimum: 1, maximum: 3, default: 1 }
+    CtxImpression:
+      type: object
+      additionalProperties: false
+      required: [id, day, shown, clicked]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9-]{1,40}$', description: 현재 유효한 카드 목록의 ID }
+        day: { type: string, format: date, description: 한국 시간 오늘 또는 어제 }
+        shown: { type: integer, minimum: 0, maximum: 30 }
+        clicked: { type: integer, minimum: 0, maximum: 30 }
+    Envelope:
+      type: object
+      additionalProperties: false
+      required: [id, total, count, each, memo, until, opened, left, expired, mine, sender, received, refund]
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{32}$' }
+        total: { type: integer, description: floor(요청 total / count) * count만 차감한 총액 }
+        count: { type: integer, minimum: 2, maximum: 20 }
+        each: { type: integer, minimum: 10, maximum: 500 }
+        memo: { type: string, maxLength: 30 }
+        until: { type: integer, description: 생성 24시간 후 UTC Unix 밀리초 }
+        opened: { type: integer, minimum: 0, maximum: 20 }
+        left: { type: integer, minimum: 0, maximum: 20, description: 열리지 않은 몫 수. 만료 뒤에는 받을 수 없음 }
+        expired: { type: boolean }
+        mine: { type: boolean, description: 요청한 회원이 이미 받았는지 }
+        sender: { type: boolean, description: 요청한 회원이 보낸 사람인지 }
+        received: { type: integer, description: 요청한 회원이 받은 포인트 }
+        refund: { type: integer, description: 보낸 사람에게 이미 반환한 포인트 }
     Error:
       type: object
       required: [code, message]
@@ -79,6 +124,123 @@ components:
         state: { enum: [playing, paused, buffering, ended, seek, hidden] }
         positionMs: { type: integer, minimum: 0 }
 paths:
+  /v1/ctx/catalog:
+    get:
+      summary: 대화 속 추천 카드 목록
+      description: 공개 목록 최대 2000개. 초기 목록은 CTX_SAMPLE의 정보 카드 3개이며 광고는 없다. 대화 글은 받지 않는다.
+      security: []
+      parameters:
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: 카드 목록
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: 'public, max-age=86400' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, maxItems: 2000, items: { $ref: '#/components/schemas/CtxEntry' } }
+        '304':
+          description: 같은 목록. 응답 본문 없음.
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/ctx/impressions:
+    post:
+      summary: 추천 카드 하루 집계
+      description: |
+        로그인과 Idempotency-Key 필수. 회원·카드·한국 날짜별 최초 집계만 저장한다.
+        같은 키 재요청은 저장된 성공 응답, 새 키의 이미 기록된 행은 무시한다.
+        하루 표시·클릭은 각각 모든 카드 합계 30까지. 클릭은 날짜를 넘길 수 있어 표시 수와 별도로 검사한다.
+        글·방·상대 등 알 수 없는 필드는 거절한다. 잘못된 묶음은 전체 롤백한다.
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rows]
+              properties:
+                rows: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/CtxImpression' } }
+      responses:
+        '200':
+          description: 이번 요청에서 처음 저장한 행 수
+          content:
+            application/json:
+              schema: { type: object, required: [accepted], properties: { accepted: { type: integer, minimum: 0, maximum: 100 } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/envelopes:
+    post:
+      summary: 똑같이 나누는 포인트 봉투 생성
+      description: |
+        envelope 기본 false. 꺼져 있으면 403 FEATURE_OFF. 회원 연결과 가입 7일 경과가 필요하다.
+        total은 100~1000 정수, count는 2~20, floor(total/count)는 최소 10.
+        화면 world2.ts처럼 나머지는 차감하지 않는다. 무작위 금액은 없다.
+        기존 선물과 합쳐 송신 하루 3000P·월 10000P, 수신 하루 5000P(한국 시간).
+        만료 환불을 받아도 송신 한도 사용량은 줄지 않는다.
+        생성과 멱등 응답은 같은 트랜잭션으로 저장한다. 동일 키의 다른 요청은 409.
+        방 정보는 받지 않으며 Matrix 알림 이벤트는 아직 전송하지 않는다.
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [total, count]
+              properties:
+                total: { type: integer, minimum: 100, maximum: 1000 }
+                count: { type: integer, minimum: 2, maximum: 20 }
+                memo: { type: string, description: 정리 후 30자로 제한. 기본 포인트 봉투 }
+      responses:
+        '200':
+          description: 생성된 봉투
+          content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/envelopes/{id}:
+    get:
+      summary: 봉투 조회와 만료 정산
+      description: |
+        로그인 필요. 생성 24시간 뒤 남은 몫을 보낸 사람에게 정확히 한 번 반환한다.
+        기능을 꺼도 인증된 조회·열기 요청의 만료 정산은 먼저 확정하고 403 FEATURE_OFF를 반환한다.
+        예약 작업은 없으며 조회·열기 요청이 있어야 정산한다. 수신자 목록은 공개하지 않는다.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
+      responses:
+        '200':
+          description: 봉투 상태
+          content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/envelopes/{id}/open:
+    post:
+      summary: 남은 봉투 한 몫 받기
+      description: |
+        로그인·회원 연결·Idempotency-Key 필수. 먼저 처리된 순서대로 고정 금액을 받는다.
+        보낸 사람은 422 SELF_GIFT, 두 번째 열기는 409 ALREADY_OPENED,
+        남은 몫 없음은 409 ENVELOPE_EMPTY, 만료는 409 ENVELOPE_EXPIRED.
+        선물과 합산한 수신 하루 한도 초과는 409 RECEIVE_LIMIT.
+        같은 키로 재요청하면 처음 성공한 응답을 반환한다. 꺼진 기능은 403 FEATURE_OFF.
+        지갑·봉투 잠금과 원장·멱등 응답을 한 트랜잭션으로 처리한다.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: 본인의 수신 금액과 봉투 상태
+          content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } }
+        default: { $ref: '#/components/responses/Error' }
   /v1/auth/matrix:
     post:
       summary: 채팅(까까바톡) 계정으로 쇼핑 로그인

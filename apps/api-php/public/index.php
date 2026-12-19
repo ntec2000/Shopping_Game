@@ -116,4 +116,5 @@ if ($env === 'dev' && $conf('KG_AUTH', 'guest') === 'dev' && preg_match('/^\d{13
 $res = $app->handle($req);
 http_response_code($res[0]);
 foreach ($res[2] ?? [] as $k => $v) header("$k: $v");
+if ($res[0] === 304) exit;
 echo json_encode($res[1], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
