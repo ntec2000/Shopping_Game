@@ -202,7 +202,7 @@ export interface Api {
   invite(): Promise<InviteView>;
   inviteRedeem(code: string): Promise<PointsResult>;
   stamps(): Promise<StampsView>;
-  stamp(storeId: string): Promise<StampResult>;
+  stamp(storeId: string, code?: string): Promise<StampResult>;
   healthClaim(done: number): Promise<PointsResult>;
   lottoDraws(): Promise<LottoDraws>;
   triviaBank(): Promise<TriviaBank>;
@@ -276,7 +276,7 @@ export interface PointsResult { credited: number; balance: number }
 export interface MissionsView { day: string; missions: { id: string; name: string; href: string; done: boolean }[]; bonus: number; claimed: boolean }
 export interface RankingView { period?: 'day' | 'week' | 'month'; since?: string; week: string; top: { rank: number; name: string; points: number; me: boolean }[]; me: { name: string; points: number; rank: number | null } }
 export interface InviteView { code: string; invited: number; max: number; points: number; redeemed: boolean }
-export interface StampsView { goal: number; points: number; stampedToday: boolean; stores: { storeId: string; stamps: number; rewards: number }[] }
+export interface StampsView { goal: number; points: number; stampedToday: boolean; qr?: boolean; stores: { storeId: string; stamps: number; rewards: number }[] }
 export interface StampResult extends PointsResult { storeId: string; stamps: number; rewards: number }
 /** 로또 역대 당첨 번호: [회차, 날짜, n1..n6, 보너스]. sample=true면 개발용 예시 */
 export interface LottoDraws { source: string; count: number; draws: [number, string, number, number, number, number, number, number, number][]; sample?: boolean }

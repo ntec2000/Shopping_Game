@@ -109,7 +109,7 @@ export class HttpApi implements Api {
   invite = () => this.call<InviteView>('GET', '/v1/invite');
   inviteRedeem = (code: string) => this.call<PointsResult>('POST', '/v1/invite/redeem', { code });
   stamps = () => this.call<StampsView>('GET', '/v1/stamps');
-  stamp = (storeId: string) => this.call<StampResult>('POST', `/v1/stamps/${encodeURIComponent(storeId)}`);
+  stamp = (storeId: string, code?: string) => this.call<StampResult>('POST', `/v1/stamps/${encodeURIComponent(storeId)}`, code ? { code } : undefined);
   lottoDraws = () => this.call<LottoDraws>('GET', '/v1/lotto/draws');
   healthClaim = (done: number) => this.call<PointsResult>('POST', '/v1/health/claim', { done });
   triviaBank = () => this.call<TriviaBank>('GET', '/v1/quiz/bank');

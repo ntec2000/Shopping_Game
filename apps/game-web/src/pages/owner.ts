@@ -2,6 +2,8 @@
 import { api } from '../api/index.ts';
 import { fmtWon, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { openModal } from '../ui/modal.ts';
+import { qrImg } from '../ui/qr.ts';
 import { loading, retryView } from './common.ts';
 import { ownerOrders } from './orders.ts';
 import { POPUP_PRICE } from '../market/rules.ts';
@@ -23,7 +25,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 const fail = (e: unknown) => toast(e instanceof Error ? e.message : '연결이 불안정해요', 'err');
 
 interface Dash {
-  store: { id: string; name: string; bizNo: string | null }; adBalance: number; popupPrice: number;
+  store: { id: string; name: string; bizNo: string | null }; adBalance: number; popupPrice: number; stampQr?: boolean;
   popups: { id: number; week_start: string; title: string; status: string; views: number; clicks: number }[];
   prizes: { id: number; title: string; qty: number; mode: string; status: string; valid_until: string; claims: number }[];
   timesales: { id: number; title: string; sale_price: number; status: string }[];
@@ -39,6 +41,23 @@ function form(title: string, note: string, inputs: HTMLElement[], submit: string
   const b = h('button', { type: 'button', class: 'btn btn--block' }, submit);
   b.addEventListener('click', () => void withBusy(b, async () => { try { await fn(); } catch (e) { fail(e); } }));
   return h('details', { class: 'own-form' }, h('summary', {}, title), h('p', { class: 'muted small' }, note), ...inputs, b);
+}
+
+/** 계산대에 띄워 두는 도장 QR. 5분마다 새로 받고, 못 받으면 지난 QR을 지운다 */
+async function openStampQr() {
+  let timer = 0, shut = false;
+  const box = h('div', { class: 'wl-qr' });
+  const draw = async () => {
+    let next = 15_000;
+    try {
+      const r = await call<{ code: string; nextMs: number }>('GET', '/v1/owner/stamp');
+      set(box, qrImg(`${location.origin}${location.pathname}#/stamp?c=${r.code}`, '방문 도장 QR 코드', 220), h('p', {}, '손님이 휴대폰 카메라로 찍으면 하루 1개 받아요. QR은 5분마다 바뀌어요.'));
+      next = r.nextMs + 500;
+    } catch (e) { set(box, h('p', { role: 'alert' }, e instanceof Error ? e.message : '연결이 불안정해요')); }
+    if (!shut) timer = window.setTimeout(() => void draw(), next);
+  };
+  openModal(h('div', { class: 'sheet' }, h('h2', {}, '방문 도장 QR'), box), { label: '방문 도장 QR', onClose: () => { shut = true; clearTimeout(timer); } });
+  await draw();
 }
 
 export function ownerPage(): Page {
@@ -121,6 +140,8 @@ export function ownerPage(): Page {
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, d.store.name), logout),
         h('p', { class: 'num' }, `광고 포인트 ${d.adBalance.toLocaleString('ko-KR')}P`), d.store.bizNo ? null : h('p', { class: 'notice' }, '사업자 정보가 없어요. 관리자에게 사업자등록번호를 알려 주세요 (손님에게 판매자 정보로 보여요).')),
       (orders = ownerOrders(call, fail)).el,
+      d.stampQr ? h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '단골 도장')), h('p', { class: 'muted' }, '계산대 화면에 QR을 띄워 두면 방문한 손님만 도장을 받아요.'),
+        (() => { const b = h('button', { type: 'button', class: 'btn btn--block' }, '도장 QR 보이기'); b.addEventListener('click', () => void withBusy(b, openStampQr)); return b; })()) : null,
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '쿠폰 사용 처리')), redeem, scan, video,
         (() => { const b = h('button', { type: 'button', class: 'btn btn--block' }, '사용 완료로 바꾸기'); b.addEventListener('click', () => void withBusy(b, async () => { try { const r = await call<{ title: string }>('POST', '/v1/owner/prizes/redeem', { code: v(redeem) }); done(`「${r.title}」 사용 완료`); } catch (e) { fail(e); } })); return b; })()),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '월정액 광고'), h('span', { class: 'pill' }, '월 50,000원')),

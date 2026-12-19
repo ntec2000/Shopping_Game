@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-$base = getenv('KG_TEST_URL') ?: 'http://127.0.0.1:8122';
+$base = getenv('KG_TEST_URL') ?: 'http://127.0.0.1:8099';
 $pdo = new PDO((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("SET time_zone = '+00:00'");
 $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000}', 'test')");

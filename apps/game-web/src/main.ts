@@ -101,6 +101,7 @@ function resolve(hash: string): [string, Page] {
     case '#/missions': return [route, lazy('오늘의 미션', () => import('./pages/extras.ts').then((x) => x.missionsPage()))];
     case '#/ranking': return [route, lazy('랭킹', () => import('./pages/extras.ts').then((x) => x.rankingPage()))];
     case '#/invite': return [route, lazy('친구 초대', () => import('./pages/extras.ts').then((x) => x.invitePage()))];
+    case '#/stamp': { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 80); return [route, lazy('매장 도장', () => import('./pages/extras.ts').then((x) => x.stampQrPage(code)))]; }
     case '#/stamps': return [route, lazy('단골 스탬프', () => import('./pages/extras.ts').then((x) => x.stampsPage()))];
     case '#/inbox': return [route, lazy('알림함', () => import('./pages/extras.ts').then((x) => x.inboxPage()))];
     case '#/goals': return [route, lazy('목표 모으기', () => import('./pages/goals.ts').then((x) => x.goalsPage()))];

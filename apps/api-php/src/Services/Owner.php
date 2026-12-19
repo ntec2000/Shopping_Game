@@ -25,6 +25,21 @@ final class Owner
     private function now(): int { return $this->db->nowMs(); }
     public function hashKey(string $code): string { return hash_hmac('sha256', "owner|$code", $this->secret ?: 'kg'); }
 
+    private function stampSig(string $sid, int $window): string { return rtrim(strtr(base64_encode(hash_hmac('sha256', "stamp|$sid|$window", $this->secret, true)), '+/', '-_'), '='); }
+    /** 계산대 도장 QR: 매장·5분 창·서명. 지금 창과 바로 앞 창만 받는다 */
+    private function stampCode(string $sid): array
+    {
+        if ((int) $this->cfg->get('features.stampQr') !== 1 || strlen($this->secret) < 32) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
+        $w = intdiv($this->now(), 300_000);
+        return ['code' => "$sid:$w:" . $this->stampSig($sid, $w), 'nextMs' => ($w + 1) * 300_000 - $this->now()];
+    }
+    public function stampValid(string $store, mixed $code): bool
+    {
+        if (strlen($this->secret) < 32 || !is_string($code) || !preg_match('/^([\w-]{1,16}):(\d{1,12}):([A-Za-z0-9_-]{43})$/D', $code, $m) || $m[1] !== $store) return false;
+        $age = intdiv($this->now(), 300_000) - (int) $m[2];
+        return ($age === 0 || $age === 1) && hash_equals($this->stampSig($store, (int) $m[2]), $m[3]);
+    }
+
     /** 관리자: 새 매장 코드 발급 (이전 코드는 바로 무효) */
     public function issueKey(string $storeId): array
     {
@@ -63,6 +78,7 @@ final class Owner
             $m === 'POST' && preg_match('#^/v1/owner/orders/([a-f0-9]{32})/(accept|ready|picked|cancel|noshow)$#D', $p, $mm) === 1 =>
                 $this->orderWrite($req, $sid, $mm[1], $mm[2]),
             $m === 'POST' && $p === '/v1/owner/plan' => (new Plans($this->db,$this->cfg))->apply($sid,$b()),
+            $m === 'GET' && $p === '/v1/owner/stamp' => $this->stampCode($sid),
             $m === 'GET' && $p === '/v1/owner' => $this->dashboard($sid),
             $m === 'POST' && $p === '/v1/owner/popups' => $this->popup($sid, $b()),
             $m === 'POST' && (bool) preg_match('#^/v1/owner/popups/(\d{1,12})/cancel$#', $p, $mm) => $this->cancelPopup($sid, (int) $mm[1]),
@@ -99,7 +115,7 @@ final class Owner
         $ad = (int) ($this->db->one('SELECT COALESCE(SUM(delta),0) b FROM kg_ad_ledger WHERE store_id = ?', [$sid])['b'] ?? 0);
         return [
             'store' => $this->market->seller($sid) + ['id' => $sid], 'adBalance' => $ad,
-            'popupPrice' => $this->v('popupPrice'),
+            'popupPrice' => $this->v('popupPrice'), 'stampQr' => (int) $this->cfg->get('features.stampQr') === 1,
             'popups' => $this->db->all('SELECT id, week_start, title, body, status, views, clicks FROM kg_popup_ads WHERE store_id = ? ORDER BY id DESC LIMIT 20', [$sid]),
             'prizes' => $this->db->all("SELECT p.id, p.title, p.qty, p.mode, p.status, p.valid_until, (SELECT COUNT(*) FROM kg_prize_claims c WHERE c.prize_id = p.id) AS claims,
                 (SELECT COUNT(*) FROM kg_prize_claims c WHERE c.prize_id = p.id AND c.used_at IS NOT NULL) AS used FROM kg_store_prizes p WHERE p.store_id = ? ORDER BY p.id DESC LIMIT 20", [$sid]),

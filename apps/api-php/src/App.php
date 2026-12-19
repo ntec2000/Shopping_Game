@@ -132,6 +132,7 @@ final class App
         $this->admin->ai = $this->ai;
         $this->owner->ledger = $ledger;
         $this->admin->owner = $this->owner;
+        $this->extras->stampQr = fn (string $store, mixed $code): bool => (int) $cfg->get('features.stampQr') !== 1 || $this->owner->stampValid($store, $code);
         $this->extras->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->admin->auctionMeta = $this->auctionMeta;
         $this->events = new Events($db, $cfg);
@@ -340,8 +341,8 @@ final class App
             ['POST', '#^/v1/perks/inquiries$#', fn ($u) => $this->perks->inquire($u, $body())],
             ['GET', '#^/v1/invite$#', fn ($u) => $this->extras->invite($u)],
             ['POST', '#^/v1/invite/redeem$#', fn ($u) => $this->extras->redeem($u, $body()['code'] ?? null)],
-            ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u)],
-            ['POST', "#^/v1/stamps/$id$#", fn ($u, $k, $a) => $this->extras->stamp($u, $a)],
+            ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u) + ['qr' => (int) $this->cfg->get('features.stampQr') === 1]],
+            ['POST', "#^/v1/stamps/$id$#", fn ($u, $k, $a) => $this->extras->stamp($u, $a, $body()['code'] ?? null)],
             ['POST', '#^/v1/health/claim$#', fn ($u) => $this->extras->claimHealth($u, $body()['done'] ?? null)],
             ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
             ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
