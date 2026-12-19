@@ -31,7 +31,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-send .inp { flex: 1; min-width: 0; margin: 0; resize: none; field-sizing: content; max-height: 140px; }
 .talk-group { display: grid; gap: 8px; padding-bottom: 20px; }
 .talk-group .inp { margin: 0; }
-.talk-out { margin-left: auto; flex: none; min-width: 0; min-height: 44px; }
+.talk-out { margin-inline-start: auto; flex: none; min-width: 0; min-height: 44px; }
 .talk-room h1 { min-width: 0; }
 .talk-pic { min-width: 0; padding: 0 14px; }
 .talk-log .talk-meta { display: flex; gap: 6px; align-items: baseline; }
@@ -94,3 +94,5 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-nav { padding: 12px 0; }
 
 .talk-check { margin: 8px 0; text-align: center; font-size: 3rem; font-weight: 800; letter-spacing: .1em; color: var(--ink); }
+/* 오른쪽부터 쓰는 언어: 뒤로 화살표를 뒤집는다 */
+[dir=rtl] :is(.topbar, .talk-room > header) > .icon-btn:first-child svg { transform: scaleX(-1); }
