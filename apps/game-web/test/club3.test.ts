@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
+import { activeNotices, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
 import { bumpedAt, findListings, newListing, tradeScores } from '../src/talk/app/market.ts';
 import { moneyCaution } from '../src/talk/app/safety.ts';
 import type { TEvent } from '../src/talk/kit/event.ts';
@@ -51,6 +51,14 @@ test('같이해요: 글쓴이 포함 정원, 취소하면 다음 사람, 마감�
 test('남이 보낸 이상한 모양은 읽지 않는다', () => {
   for (const x of [null, 1, {}, { t: 'vote', options: 'a' }, { t: 'todo', items: [] }, { t: 'split', total: -1, people: 2 }, { t: 'mission', title: 'a', days: 999, start: 1 }, { t: 'gather', cap: 1e9, at: 1 }]) assert.equal(readTool(x), null);
   assert.deepEqual(readFiles([{ url: 'https://x', name: 'a' }, { url: 'mxc://s/a', name: '../a.pdf', size: -1 }]), [{ url: 'mxc://s/a', name: '.._a.pdf', size: 0, type: '' }]);
+  const ack = [ev('@a', { [SEEN]: { post: '$p' } }, T0, SEEN), ev('@b', { [SEEN]: { post: '$p', ok: true } }, T0, SEEN)];
+  assert.deepEqual([seenBy(ack, '$p').length, seenBy(ack, '$p', true)], [2, ['@b']], '필독은 확인 단추를 누른 사람만');
+  const n = (id: string, who: string, v: object) => ({ ...ev(who, { msgtype: 'm.text', body: '글', [NOTICE]: v }, T0, 'm.room.message'), event_id: id }), boss = (u: string) => u === '@boss';
+  const list = [n('$pin', '@x', {}), n('$old', '@boss', { until: T0 + 10 }), n('$late', '@boss', { later: true }), n('$fake', '@x', { later: true })];
+  assert.deepEqual(activeNotices(list, ['$pin', '$old'], boss, T0 + 20), ['$pin', '$late'], '기간이 지난 공지와 운영진이 아닌 사람의 예약 공지는 빠진다');
+  assert.deepEqual(activeNotices([...list, ev('@x', { post: '$late' }, T0, NOTICE_OFF)], [], boss, T0), ['$late']); assert.deepEqual(activeNotices([...list, ev('@boss', { post: '$late' }, T0, NOTICE_OFF)], [], boss, T0), []);
+  assert.equal(canNudge([ev('@boss', { [NUDGE]: '$p' }, T0, 'm.room.message')], '$p', T0 + 1000), false); assert.equal(canNudge([ev('@boss', { [NUDGE]: '$p' }, T0, 'm.room.message')], '$p', T0 + 86_400_000), true);
+  assert.deepEqual(readNotice({ [NOTICE]: { must: 'yes', until: 'x', to: [1, '@a'] } }), { must: false, later: false, until: 0, to: ['@a'] });
   assert.deepEqual(seenBy([ev('@a', { [SEEN]: { post: '$p' } }, T0, SEEN), ev('@a', { [SEEN]: { post: '$p' } }, T0, SEEN), ev('@b', { [SEEN]: { post: '$x' } }, T0, SEEN)], '$p'), ['@a']);
   assert.equal(albumPhotos([ev('@a', { [CLUB_ALBUM]: { name: '소풍', photos: ['mxc://s/a', 'http://x'] } }, T0, CLUB_ALBUM)])[0]!.photos.length, 1);
   const m = [{ name: '가', power: 0, joined: 1, posts: 5, last: 9 }, { name: '나', power: 50, joined: 2, posts: 1, last: 3 }];

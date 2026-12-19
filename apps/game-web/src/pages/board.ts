@@ -12,7 +12,7 @@ import { ARTICLE, BOARD, HIGHLIGHT, highlight, topHighlight, POST_KINDS, article
 import { openReport } from '../talk/room-tools.ts';
 import { postCard, boardCard, commentsOf, who, nameOf } from './post-card.ts';
 import { fileInput, toolPicker, uploadFiles } from './post-tools.ts';
-import { FILES, SEEN, seenBy, TOOL } from '../talk/app/club3.ts';
+import { activeNotices, canNudge, FILES, NOTICE, NOTICE_OFF, NUDGE, readNotice, SEEN, seenBy, TOOL } from '../talk/app/club3.ts';
 import { flairOf } from './club-home.ts';
 import { record, str, strings, href, link, field, action, dialog, confirmAction, power, events, safeText, photoInput, uploadPhotos, inviteButton, clubGate, ownerOf } from './club.ts';
 
@@ -44,10 +44,13 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   };
   where.onchange = showTags; showTags();
   const call = h('input', { type: 'checkbox', 'aria-label': '공지로 올리고 읽은 사람 보기' }), leader = power(top, me) >= 50;
-  dialog('글 쓰기', [...(boards.length > 1 ? [where] : []), kind, title, body, tagRow, ...(canDo(lv0.lv, 'photo') || power(r0, me) >= 50 ? [file] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기')] : []), extra], async () => {
+  const must = h('input', { type: 'checkbox', 'aria-label': '필독: 확인 단추를 눌러야 읽은 것으로 세기' }), days = h('select', { class: 'inp', 'aria-label': '공지 기간' }, ...([[0, '내릴 때까지'], [1, '1일'], [7, '7일'], [30, '30일']] as const).map(([v, t]) => h('option', { value: v }, t)));
+  const people = Object.keys(r0.members).filter((u) => u !== me && r0.members[u]!.membership === 'join').slice(0, 300).map((u) => ({ u, el: h('input', { type: 'checkbox' }) }));
+  const noticeBox = h('div', { class: 'bd-notice', hidden: true }, h('label', {}, must, '필독: 확인 단추를 눌러야 읽은 것으로 세기'), days, h('details', {}, h('summary', {}, '받을 사람 고르기 (안 고르면 모두)'), h('p', {}, '글은 게시판 회원 모두 볼 수 있고, 고른 사람만 읽었는지 세요.'), ...people.map((x) => h('label', {}, x.el, own(nameOf(r0, x.u))))));
+  call.addEventListener('change', () => { noticeBox.hidden = !call.checked; });
+  dialog('글 쓰기', [...(boards.length > 1 ? [where] : []), kind, title, body, tagRow, ...(canDo(lv0.lv, 'photo') || power(r0, me) >= 50 ? [file] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra], async () => {
     const r = c.rooms.get(boards.length > 1 ? where.value : r0.id); if (!r) throw new KitError('invalid', '게시판을 찾을 수 없어요.');
     const lv = level(r, me), extraTool = tool.read(), at = later.value ? Date.parse(later.value) : 0;
-    if (call.checked && at) throw new KitError('invalid', '예약한 글은 올라간 뒤에 공지로 고정해 주세요.');
     if (r.encrypted || r.invite) throw new KitError('invalid', '이 방에는 글을 쓸 수 없어요.');
     const t = safeText(r, c.session.userId, title.value), b = safeText(r, c.session.userId, body.value);
     const tags = [...picked, ...tag.value.split(',')].map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 5);
@@ -67,7 +70,8 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
     const urls = await uploadPhotos(c, r, file), docs = await uploadFiles(c, files);
     const content = article(rule(r), { ...input, photos: urls }, lv.lv, power(r, c.session.userId));
     safeText(r, c.session.userId, content.body);
-    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}) };
+    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}),
+      ...(call.checked && power(r, me) >= 50 ? { [NOTICE]: { must: must.checked, until: Number(days.value) ? (at || Date.now()) + Number(days.value) * 86_400_000 : 0, to: people.filter((x) => x.el.checked).map((x) => x.u), later: at > 0 } } : {}) };
     if (at) { await c.schedule(r.id, full, txnId(), at); toast('정한 시각에 올라가요.'); return; }
     const sent = await c.event(r.id, 'm.room.message', full, txnId());
     if (call.checked && sent && power(r, me) >= 50) await c.setPinned(r.id, { pinned: [...r.pinned, sent].slice(-100) });
@@ -92,7 +96,10 @@ function postMenu(c: MatrixClient, r: Room, e: TEvent, title: string) {
         await c.event(mine.id, 'm.room.message', { ...quoteNote(safeText(mine, me, note.value), { roomId: id, eventId: e.event_id, title }), 'com.kkakkabatalk.story': { short: true } }, txnId());
       });
     });
-    if (can('pin', power(r, me), 0, Number(stateOf(r, 'm.room.power_levels').state_default) || 50)) add(r.pinned.includes(e.event_id) ? '공지 해제' : '공지 고정', async () => { await c.setPinned(id, { pinned: r.pinned.includes(e.event_id) ? r.pinned.filter((x) => x !== e.event_id) : [...r.pinned, e.event_id].slice(-100) }); });
+    if (can('pin', power(r, me), 0, Number(stateOf(r, 'm.room.power_levels').state_default) || 50)) {
+      const on = noticesOf(r, events(r)).includes(e.event_id);
+      add(on ? '공지 해제' : '공지 고정', async () => { const rest = r.pinned.filter((x) => x !== e.event_id); if (on && readNotice(e.content).later) await c.event(id, NOTICE_OFF, { post: e.event_id }, txnId()); if (!on || rest.length < r.pinned.length) await c.setPinned(id, { pinned: on ? rest : [...rest, e.event_id].slice(-100) }); });
+    }
     const parent = parentOf(c, r);
     if (parent && power(parent, me) >= 50) add('안내에 넣기', async () => {
       const name = field('안내 이름 (예: 처음 오신 분께)', 40);
@@ -116,6 +123,7 @@ export const boardEvents = (r: Room) => events(r).filter((e) => {
   if (title !== undefined && record(stateOf(r, CHANNEL)).kind === 'notice' && power(r, e.sender) < 50) return false; // 공지 게시판 글은 운영진 것만
   return (title === undefined || (typeof title === 'string' && title.length <= 100)) && typeof e.content.body === 'string' && e.content.body.length <= 21000;
 });
+export const noticesOf = (r: Room, evs: readonly TEvent[]) => activeNotices(evs, strings(r.pinned, 100), (u) => power(r, u) >= 50, Date.now());
 const pill = (label: string, on: boolean, fn: () => void, user = false) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: fn }, user ? own(label) : label);
 
 export function boardPage(id: string, eventId?: string) {
@@ -132,7 +140,7 @@ export function boardPage(id: string, eventId?: string) {
     const parent = parentOf(c, r), meta = record(stateOf(r, CHANNEL)), preset = strings(meta.tags, 20);
     const locked = meta.kind === 'notice' && power(r, me) < 50;
     if (!eventId) {
-      const posts = board(evs, strings(r.pinned, 100)), lv = level(r, me), score = votes(evs);
+      const posts = board(evs, noticesOf(r, evs)), lv = level(r, me), score = votes(evs);
       root.append(h('header', { class: 'bd-head' }, h('div', {}, h('h2', {}, own(str(r.title, 80))), h('small', {}, ...(ONBOARD_KIND[str(meta.kind)] ? [ONBOARD_KIND[str(meta.kind)]!, ' · '] : []), `글 ${posts.length}개 · 내 등급 ${lv.name}`)), parent ? link('모임 홈', href('club', parent.id)) : null));
       if (locked) root.append(h('p', { class: 'bd-note' }, '운영진만 글을 쓰는 게시판이에요. 댓글과 공감은 누구나 남길 수 있어요.'));
       else { const b = action('글 쓰기', async () => { await write(c, [r]); }); b.classList.add('bd-go'); root.append(b); }
@@ -148,7 +156,7 @@ export function boardPage(id: string, eventId?: string) {
         const sorted = hot ? sortHot(found, score) : [...found].sort((a, b) => b.ts - a.ts);
         const urgent = new Map(neighborFeed(sorted.map((p) => ({ id: p.id, board: safety.has(p.id) ? 'safety' as const : 'free' as const, ts: p.ts })), Date.now()).map((p, i) => [p.id, i]));
         if (safety.size && !hot) sorted.sort((a, b) => urgent.get(a.id)! - urgent.get(b.id)!); // 안전 알림은 사흘 동안 맨 위
-        sorted.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+        const rank = (p: (typeof posts)[number]) => p.pinned ? readNotice(byId.get(p.id)!.content).must ? 2 : 1 : 0; sorted.sort((a, b) => rank(b) - rank(a)); // 필독, 공지, 나머지
         set(list, ...(sorted.length ? sorted.slice(0, 100).map((p) => { const e = byId.get(p.id)!; return postCard(c, r, e, evs, { ...boardCard(e), href: href('board', id, p.id), pinned: p.pinned, flair: parent ? flairOf(parent, e.sender) : '', onTag: (t) => { tag = t; show(); } }); })
           : [h('p', { class: 'bd-empty' }, q || tag || kind ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
       };
@@ -165,16 +173,24 @@ export function boardPage(id: string, eventId?: string) {
       if (!e || e.redacted || !record(e.content[POST]).title) root.append(h('p', {}, '글이 삭제됐거나 아직 불러오지 못했어요.'), link('글 목록', href('board', id)));
       else {
         const a = record(e.content[ARTICLE]), card = boardCard(e), applause = claps(evs, eventId), up = votes(evs).get(eventId)?.score ?? 0;
+        const onNotice = noticesOf(r, evs).includes(eventId), nt = readNotice(e.content);
         const best = topHighlight(evs.filter((x) => x.type === HIGHLIGHT && !x.redacted).map((x) => record(x.content[HIGHLIGHT])).filter((x) => x.post === eventId && typeof x.quote === 'string' && Number.isInteger(x.start)).map((x) => ({ start: x.start as number, end: x.end as number, quote: str(x.quote, 500) })));
-        root.append(link(str(r.title, 80) || '글 목록', href('board', id)), postCard(c, r, e, evs, { ...card, pinned: r.pinned.includes(eventId), flair: parent ? flairOf(parent, e.sender) : '', comment: false, more: [
+        root.append(link(str(r.title, 80) || '글 목록', href('board', id)), postCard(c, r, e, evs, { ...card, pinned: onNotice, flair: parent ? flairOf(parent, e.sender) : '', comment: false, more: [
           action(`추천 ${up}`, async () => { await c.event(id, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: eventId, key: UP } }, txnId()); }),
           action(`박수 ${applause.total}`, async () => { if (claping) return; claping = true; try { await c.event(id, CLAP, clapContent(eventId, claps(events(r), eventId).mine(me), 1), txnId()); } finally { claping = false; } }),
           action('더 보기', async () => { postMenu(c, r, e, card.title!); }),
         ] }), h('small', { class: 'bd-read' }, `읽는 시간 약 ${readingMinutes(card.text ?? '', card.photos.length)}분`));
-        if (r.pinned.includes(eventId)) { // 공지만 누가 읽었는지 남긴다
-          const seen = seenBy(evs, eventId), all = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join' && u !== e.sender), read = all.filter((u) => seen.includes(u)), not = all.filter((u) => !seen.includes(u));
+        if (onNotice) { // 공지만 누가 읽었는지 남긴다
+          const seen = seenBy(evs, eventId, nt.must), all = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join' && u !== e.sender && (!nt.to.length || nt.to.includes(u))), read = all.filter((u) => seen.includes(u)), not = all.filter((u) => !seen.includes(u));
           root.append(action(`읽은 사람 ${read.length} · 안 읽은 사람 ${not.length}`, async () => { openModal(h('div', { class: 'sheet club' }, h('h2', {}, '공지 읽음 확인'), h('h3', {}, `읽은 사람 ${read.length}`), h('p', {}, own(read.map((u) => nameOf(r, u)).join(', '))), h('h3', {}, `안 읽은 사람 ${not.length}`), h('p', {}, own(not.map((u) => nameOf(r, u)).join(', ')))), { label: '공지 읽음 확인' }); }));
-          if (e.sender !== me && !seen.includes(me) && !told.has(eventId)) { told.add(eventId); void c.event(id, SEEN, { [SEEN]: { post: eventId } }, txnId()).catch(() => { told.delete(eventId); }); }
+          const ok = () => c.event(id, SEEN, { [SEEN]: { post: eventId, ok: true } }, txnId());
+          if (nt.must && all.includes(me)) { const b = h('button', { class: 'btn', type: 'button', disabled: seen.includes(me) }, seen.includes(me) ? '확인했어요' : '공지 확인하기'); b.addEventListener('click', () => { b.disabled = true; ok().catch(() => { b.disabled = false; toast('확인을 보내지 못했어요. 다시 눌러 주세요.', 'err'); }); }); root.append(b); }
+          if (nt.until) root.append(h('p', { class: 'bd-note' }, `${time(nt.until)}까지 공지`));
+          if (power(r, me) >= 50 && not.length) root.append(action('안 읽은 사람에게 다시 알리기', async () => {
+            if (!canNudge(events(r), eventId, Date.now())) throw new KitError('wait', '다시 알리기는 공지마다 하루 한 번이에요.');
+            await c.event(id, 'm.room.message', { ...commentContent(eventId, `📢 공지를 확인해 주세요: ${card.title ?? ''}`), [NUDGE]: eventId, 'm.mentions': { user_ids: not.slice(0, 300) } }, txnId()); toast(`${not.length}명에게 다시 알렸어요.`);
+          }));
+          if (!nt.must && e.sender !== me && !seen.includes(me) && !told.has(eventId)) { told.add(eventId); void c.event(id, SEEN, { [SEEN]: { post: eventId } }, txnId()).catch(() => { told.delete(eventId); }); }
         }
         if (best) root.append(h('blockquote', { class: 'bd-quote' }, h('small', {}, `${best.count}명이 형광펜을 그은 문장`), own(best.quote)));
         const review = record(a.review), store = str(review.storeId, 40);

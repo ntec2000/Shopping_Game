@@ -11,7 +11,7 @@ import { courseProgress } from '../talk/app/blog.ts';
 import { ANNOUNCE, announceAll, autoBadges, activityScore, channelMeta, CHANNEL, clubBoard, findMembers, FLAIR, setFlair, GUIDES, linkGroups, MEMBER_CARD, memberCard, ONBOARD, onboardSetup, readJoinAnswer, topics, topicStart, visibleChannels, type ChannelKind, type Flair } from '../talk/app/community2.ts';
 import { boardCard, commentsOf, nameOf, photoGrid, postCard, who } from './post-card.ts';
 import { albumPhotos, CLUB, CLUB_ALBUM, isFull, readClub, sortMembers, SORTS, starter, type Sort } from '../talk/app/club3.ts';
-import { boardEvents, guidesOf, READ, write } from './board.ts';
+import { boardEvents, guidesOf, noticesOf, READ, write } from './board.ts';
 import { ageLabel, editClub, editTags, inviteLink, openInvite } from './club-info.ts';
 import { canPlan, makePlan, planCard, plansOf, sendCode } from './club-plans.ts';
 import { fileRow, filesOf } from './post-tools.ts';
@@ -60,7 +60,7 @@ export function clubHome(attend?: string) {
     const boards = channels.filter((x) => x.meta.kind !== 'market').map((x) => x.room), chats = rooms.filter(isChat);
     const feed = boards.flatMap((room) => {
       const evs = boardEvents(room), byId = new Map(evs.map((e) => [e.event_id, e]));
-      return board(evs, strings(room.pinned, 100)).map((p) => ({ room, evs, p, e: byId.get(p.id)! }));
+      return board(evs, noticesOf(room, evs)).map((p) => ({ room, evs, p, e: byId.get(p.id)! }));
     }).sort((a, b) => Number(b.p.pinned) - Number(a.p.pinned) || b.p.ts - a.p.ts);
     const plans = plansOf(boards), planCards = (list: typeof plans) => list.map((p) => planCard(c, r, p));
     if (attend) { // 출석 QR로 들어온 때 한 번만 보낸다

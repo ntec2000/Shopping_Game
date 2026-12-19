@@ -20,7 +20,7 @@ self.addEventListener('notificationclick', (e) => {
   const roomId = e.notification.data?.roomId;
   if (typeof roomId !== 'string' || !roomId.startsWith('!')) return;
   const target = new URL(self.registration.scope);
-  target.hash = `/talk/r/${encodeURIComponent(roomId)}`;
+  target.hash = `/${e.notification.data.board === true ? 'board' : 'talk/r'}/${encodeURIComponent(roomId)}`;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
     const existing = windows.find((client) => {
       const url = new URL(client.url);

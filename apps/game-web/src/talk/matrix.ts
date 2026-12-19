@@ -238,8 +238,8 @@ export class MatrixClient {
         if (changed) this.onChange();
         if (res.to_device?.events?.length) this.onToDevice(res.to_device.events);
         for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
-          const room = this.rooms.get(id)!, m = isChat(room) && (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
-          if (m && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
+          const room = this.rooms.get(id)!, m = (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
+          if (m && (isChat(room) || m.mentions?.includes(this.session.userId)) && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
         }
       } catch (e) {
         if (signal.aborted) return;

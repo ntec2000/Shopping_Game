@@ -117,8 +117,21 @@ export function gatherState(evs: readonly TEvent[], post: string, author: string
   const all = [author, ...[...on].sort((a, b) => a[1] - b[1]).map(([u]) => u)];
   return { going: all.slice(0, g.cap), waiting: all.slice(g.cap), full: all.length >= g.cap, closed, room };
 }
-/** 글을 연 회원 (공지에서만 남긴다) */
-export const seenBy = (evs: readonly TEvent[], post: string) => [...new Set(evs.filter((e) => e.type === SEEN && !e.redacted && obj(e.content[SEEN]).post === post).map((e) => e.sender))];
+/** 글을 연 회원 (공지에서만 남긴다). must면 확인 단추를 누른 사람만 */
+export const seenBy = (evs: readonly TEvent[], post: string, must = false) => [...new Set(evs.filter((e) => e.type === SEEN && !e.redacted && obj(e.content[SEEN]).post === post && (!must || obj(e.content[SEEN]).ok === true)).map((e) => e.sender))];
+export const NOTICE = 'com.kkakkabatalk.notice', NOTICE_OFF = 'com.kkakkabatalk.noticeoff', NUDGE = 'com.kkakkabatalk.nudge';
+export interface Notice { must: boolean; until: number; to: string[]; later: boolean }
+export function readNotice(content: Record<string, unknown>): Notice {
+  const v = obj(content[NOTICE]);
+  return { must: v.must === true, later: v.later === true, until: typeof v.until === 'number' && Number.isSafeInteger(v.until) && v.until > 0 ? v.until : 0, to: (Array.isArray(v.to) ? v.to : []).filter((x): x is string => typeof x === 'string' && x.startsWith('@') && x.length < 401).slice(0, 300) };
+}
+/** 지금 걸려 있는 공지. 고정한 글과, 운영진이 예약해 올린 공지(서버가 올린 뒤에는 고정할 사람이 없다). 기간이 지나면 빠진다 */
+export function activeNotices(evs: readonly TEvent[], pinned: readonly string[], boss: (user: string) => boolean, now: number): string[] {
+  const off = new Set(evs.filter((e) => e.type === NOTICE_OFF && !e.redacted && boss(e.sender)).map((e) => e.content.post));
+  return evs.filter((e) => { if (e.redacted || e.type !== 'm.room.message') return false; const n = readNotice(e.content); return (pinned.includes(e.event_id) || (n.later && boss(e.sender) && !off.has(e.event_id))) && (!n.until || now < n.until); }).map((e) => e.event_id);
+}
+/** 안 읽은 사람 다시 부르기는 공지마다 하루 한 번 */
+export const canNudge = (evs: readonly TEvent[], post: string, now: number) => !evs.some((e) => !e.redacted && e.content[NUDGE] === post && now - e.origin_server_ts < 86_400_000);
 
 /* ── 사진 앨범 · 파일 ── */
 export const CLUB_ALBUM = 'com.kkakkabatalk.clubalbum', FILES = 'com.kkakkabatalk.files';
