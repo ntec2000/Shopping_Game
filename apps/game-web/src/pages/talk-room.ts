@@ -21,6 +21,7 @@ import { featureOn } from '../ui/features.ts';
 import { applyLook, bodyNodes, firstUnread, openLook, player } from '../talk/msg-view.ts';
 import { cheerCard } from '../talk/cheer.ts';
 import { giftCard } from '../talk/gift.ts';
+import { emoCard } from '../talk/emoticon.ts';
 import { summonCard } from '../talk/summon.ts';
 import { friendsOf } from '../talk/friends.ts';
 import { moneyCaution } from '../talk/app/safety.ts';
@@ -325,7 +326,7 @@ export function roomPage(id: string): Page {
       const cont = near(msgs[at - 1]) && m.id !== newFrom && !newDay, tail = !near(msgs[at + 1]) || counts[at + 1] !== n;
       const role = room.encrypted ? '' : roles(room).users[m.sender] ?? '', can = !m.deleted && !picked && !plus?.isState(m);
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
-      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? rtcCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? summonCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
+      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? rtcCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,

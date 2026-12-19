@@ -217,7 +217,10 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
         m.close();
       }));
   };
-  const stickers = async () => { const { c } = current(); const choose = (emoji: string) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); box.close(); }); const box = sheet('이모티콘', h('h3', {}, '최근 사용 (최대 24개)'), h('div', { class: 'room-plus-emoji' }, ...recentEmoji(c).map(choose)), h('h3', {}, '전체'), h('div', { class: 'room-plus-emoji' }, ...EMOJI.map(choose))); };
+  const stickers = async () => {
+    const { c } = current(), x = await import('./emoticon.ts'), d = await import('./emoticon-data.ts');
+    x.pickEmoticon(c, (s, n) => send(d.emoContent(s, n)), (close) => h('div', { class: 'room-plus-emoji' }, ...[...new Set([...recentEmoji(c), ...EMOJI])].map((emoji) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); close(); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); }))));
+  };
   const open = async () => {
     const { c, r } = current();
     const tile = (em: string, label: string, fn: () => Promise<unknown>) => { const b = button(label, async () => { m.close(); await fn(); }); b.prepend(h('span', { 'aria-hidden': 'true' }, em)); return b; };
