@@ -171,6 +171,15 @@ const FOOT_LINKS: [string, [string, string][]][] = [
   ['쇼핑', [['#/live', '실시간 경매'], ['#/bid', '실시간 입찰'], ['#/nearby', '동네 매장'], ['#/ranking', '랭킹']]],
   ['내 정보', [['#/me', '닉네임·포인트'], ['#/history', '적립 내역'], ['#/exchange', '할인권 교환'], ['#/ad-info', '매장 광고 안내']]],
 ];
+const legal = (k: Company['company']) => [k.terms ? h('a', { href: k.terms, target: '_blank', rel: 'noopener noreferrer' }, '이용약관') : null,
+  k.privacy ? h('a', { href: k.privacy, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, '개인정보처리방침')) : null];
+const company = () => companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null);
+/** 로그인 화면의 약관 링크. 주소(KG_TERMS_URL·KG_PRIVACY_URL)가 없으면 안 보인다 */
+export function legalLinks(): HTMLElement {
+  const el = h('p', { class: 'xf__legal talk-legal', hidden: true });
+  void company().then((c) => { if (c && (c.company.terms || c.company.privacy)) { el.replaceChildren(...legal(c.company).filter((x) => x !== null)); el.hidden = false; } });
+  return el;
+}
 export function companyFooter(): HTMLElement {
   const info = h('div', { class: 'xf__info' });
   const top = h('button', { class: 'xf__top', type: 'button', 'aria-label': '맨 위로' }, '↑');
@@ -185,13 +194,12 @@ export function companyFooter(): HTMLElement {
     info,
     h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
     h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.'));
-  void (companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null)).then((c) => {
+  void company().then((c) => {
     if (!c) return;
     const k = c.company;
     const line = [k.name && `상호 ${k.name}`, k.ceo && `대표 ${k.ceo}`, k.bizNo && `사업자등록번호 ${k.bizNo}`, k.mailOrderNo && `통신판매업 ${k.mailOrderNo}`, k.address, k.phone && `고객센터 ${k.phone}`, k.email].filter(Boolean).join(' · ');
     info.replaceChildren(h('p', {}, h('b', {}, c.appName)), h('p', { hidden: !line }, line), h('p', {}, c.notParty),
-      h('p', { class: 'xf__legal' }, k.terms ? h('a', { href: k.terms, target: '_blank', rel: 'noopener noreferrer' }, '이용약관') : null,
-        k.privacy ? h('a', { href: k.privacy, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, '개인정보처리방침')) : null));
+      h('p', { class: 'xf__legal' }, ...legal(k)));
   });
   return el;
 }

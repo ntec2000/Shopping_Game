@@ -733,6 +733,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .catbars li.is-full .catbars__bar i { background: var(--mint); }
 .me__links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
 .me__link { display: grid; gap: 2px; padding: 16px; border-radius: 20px; background: var(--bg); text-decoration: none; color: var(--ink); }
+.me__leave { justify-self: center; display: block; margin: 8px auto 0; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
 .me__link small { color: var(--ink-2); }
 
 /* 영상 이전·다음 (PC) */

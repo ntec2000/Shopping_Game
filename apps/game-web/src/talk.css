@@ -86,3 +86,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-ctx a { flex: 1; display: grid; color: var(--ink); text-decoration: none; }
 .talk-log .talk-ctx b { color: var(--ink); font-size: .9375rem; }
 .talk-ctx small, .talk-ctx span { color: var(--ink-3); font-size: .8125rem; }
+
+.talk-legal { display: flex; justify-content: center; gap: 16px; margin: 12px 0 0; }
+.talk-legal[hidden] { display: none; }
+.talk-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }

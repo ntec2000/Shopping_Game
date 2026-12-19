@@ -41,10 +41,12 @@ SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 php tests/PolicyTest.php
+php tests/ClientIpTest.php
 php tests/EngineTest.php
 php tests/ApiTest.php
 php tests/AuthTest.php
 php tests/MatrixAuthTest.php
+php tests/WithdrawTest.php
 php tests/SecurityTest.php
 php tests/StatsTest.php
 php tests/SocialTest.php

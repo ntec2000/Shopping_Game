@@ -164,6 +164,10 @@ final class App
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $this->moderation->assertAllowed($uid);
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/me/withdraw' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) { // 멱등 기록도 남기지 않게 따로 처리
+                $this->rateLimit($uid);
+                return [200, (new Services\Withdraw($this->db))->run($uid, $req->json()), ['Set-Cookie' => $this->auth->clearCookie($req)]];
+            }
             if ($req->method === 'GET' && in_array(rtrim($req->path, '/'), ['/v1/rewards/summary', '/v1/summary'], true)) $this->envelopes->refundExpired($uid);
             $envelopeId = null;
             if (preg_match('~^/v1/envelopes/([a-f0-9]{32})(?:/open)?/?$~D', $req->path, $match)
@@ -403,7 +407,7 @@ final class App
     private function guest(Request $req): array
     {
         if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) throw ApiError::notFound('없는 경로예요');
-        $ipKey = 'ip:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 33);
+        $ipKey = 'ip:' . substr(hash('sha256', \Kkb\Http\ClientIp::get($req)), 0, 33);
         $this->rateLimit($ipKey, 5);
         [$uid, $cookie] = $this->auth->issue($req);
         return [200, ['userId' => $uid], ['Set-Cookie' => $cookie]];
@@ -413,7 +417,7 @@ final class App
     private function matrixLogin(Request $req): array
     {
         if ($this->matrix === null) throw ApiError::notFound('없는 경로예요');
-        $this->rateLimit('mx:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 33), 10);
+        $this->rateLimit('mx:' . substr(hash('sha256', \Kkb\Http\ClientIp::get($req)), 0, 33), 10);
         return $this->matrix->login($req);
     }
 

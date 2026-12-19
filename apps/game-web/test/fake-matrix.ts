@@ -13,6 +13,7 @@ export function fakeMatrix(): Server {
   const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
   const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
   const profiles = new Map<string, Record<string, string>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
+  const gone = new Set<string>();
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
     const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: Date.now(), content };
     rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
@@ -47,12 +48,12 @@ export function fakeMatrix(): Server {
     const reply = (code: number, data: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
     if (p[0] === 'login') {
       const u = body.identifier?.user;
-      return ['minsu', 'jiyu'].includes(u) && body.password === 'test' ? reply(200, { user_id: `@${u}:${NAME}`, access_token: `t-${u}` }) : reply(403, { errcode: 'M_FORBIDDEN', error: 'Invalid' });
+      return ['minsu', 'jiyu'].includes(u) && !gone.has(u) && body.password === 'test' ? reply(200, { user_id: `@${u}:${NAME}`, access_token: `t-${u}` }) : reply(403, { errcode: 'M_FORBIDDEN', error: 'Invalid' });
     }
     const oid = /^oid-(minsu|jiyu)$/.exec(url.searchParams.get('access_token') ?? '')?.[1]; // 쇼핑 서버가 톡 로그인을 확인하는 주소
     if (url.pathname === '/_matrix/federation/v1/openid/userinfo') return oid ? reply(200, { sub: `@${oid}:${NAME}` }) : reply(401, { errcode: 'M_UNKNOWN_TOKEN' });
     const who = /^Bearer t-(minsu|jiyu)$/.exec(req.headers.authorization ?? '')?.[1];
-    if (!who) return reply(401, { errcode: 'M_UNKNOWN_TOKEN', error: 'Unknown token' });
+    if (!who || gone.has(who)) return reply(401, { errcode: 'M_UNKNOWN_TOKEN', error: 'Unknown token' });
     const user = `@${who}:${NAME}`, member = (state: string, target = user) => ({ membership: state, ...profile(target) });
     if (upload) { const id = `m${++n}`; media.set(id, { type: req.headers['content-type'] ?? '', data: bin }); return reply(200, { content_uri: `mxc://${NAME}/${id}` }); }
     const dl = /^\/_matrix\/client\/v1\/media\/download\/[^/]+\/(\w+)$/.exec(url.pathname);
@@ -84,6 +85,12 @@ export function fakeMatrix(): Server {
     }
     const room = p[1] ?? '';
     if (p[0] === 'logout') return reply(200, {});
+    if (url.pathname.endsWith('/account/deactivate')) { // 비밀번호를 다시 묻는 두 단계 (Matrix UIA)
+      const flow = { session: 'ui1', flows: [{ stages: ['m.login.password'] }], params: {} };
+      if (!body.auth) return reply(401, flow);
+      if (body.auth.session !== 'ui1' || body.auth.password !== 'test') return reply(401, { ...flow, errcode: 'M_FORBIDDEN', error: 'Invalid password' });
+      gone.add(who); return reply(200, { id_server_unbind_result: 'no-support' });
+    }
     if (!rooms.has(room)) return reply(404, { errcode: 'M_NOT_FOUND', error: 'No room' });
     if (p[0] === 'join') { add(room, user, 'm.room.member', member('join'), user); return reply(200, { room_id: room }); }
     if (p[2] === 'invite') { add(room, user, 'm.room.member', member('invite', body.user_id), body.user_id); return reply(200, {}); }

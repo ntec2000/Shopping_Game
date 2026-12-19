@@ -39,7 +39,7 @@ final class Owner
         $h = (string) ($req->header('x-kg-store') ?? '');
         if (!preg_match('/^([\w-]{1,16}):([A-Z2-9]{10})$/', $h, $m)) throw new ApiError(401, 'OWNER_LOGIN', '매장 코드를 넣어 주세요');
         // 틀린 코드는 IP당 분당 10번까지 (무작위 대입 막기). IP는 해시로만 저장
-        $ipKey = 'own:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 32);
+        $ipKey = 'own:' . substr(hash('sha256', \Kkb\Http\ClientIp::get($req)), 0, 32);
         $window = gmdate('Y-m-d H:i:00');
         $fails = (int) ($this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$ipKey, $window])['hits'] ?? 0);
         if ($fails >= 10) throw new ApiError(429, 'RATE_LIMITED', '매장 코드를 여러 번 틀렸어요. 1분 뒤 다시 시도하세요', 60_000);

@@ -30,6 +30,7 @@ require $root . '/src/autoload.php';
 // 환경변수를 못 쓰는 호스팅이면 웹 루트 밖 config.php에서 읽는다 (저장소에 넣지 말 것). putenv가 막힌 호스팅도 있어 배열로 보관.
 $KG = @is_file($root . '/config.php') ? (array) require $root . '/config.php' : [];
 $conf = static fn (string $k, string $d = ''): string => getenv($k) !== false && getenv($k) !== '' ? (string) getenv($k) : (string) ($KG[$k] ?? $d);
+\Kkb\Http\ClientIp::$trustedProxy = $conf('KG_TRUSTED_PROXY', ''); // 신뢰할 프록시 IP(쉼표 구분)의 마지막 X-Forwarded-For만 사용, 빈 값이면 무시
 
 use Kkb\App;
 use Kkb\Auth\DevHeaderAuth;

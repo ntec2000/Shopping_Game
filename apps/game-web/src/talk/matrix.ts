@@ -280,6 +280,14 @@ export class MatrixClient {
     if (Number(res.headers.get('content-length') ?? 0) > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일이 너무 커요.');
     return res.blob();
   }
+  /** 톡 계정 없애기. 비밀번호를 한 번 더 확인하고, 되돌릴 수 없다. 비밀번호가 틀리면 M_FORBIDDEN */
+  async deactivate(password: string) {
+    const ask = await fetch(`${this.base}/_matrix/client/v3/account/deactivate`, { method: 'POST', signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: '{}' });
+    const session = ask.status === 401 ? (await ask.json().catch(() => ({})) as { session?: unknown }).session : undefined;
+    if (typeof session !== 'string') throw new MatrixError(ask.status, 'UNKNOWN', '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
+    await this.call('POST', '/account/deactivate', { erase: true, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } });
+  }
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }
 }
 

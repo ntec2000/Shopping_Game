@@ -2,6 +2,7 @@ import '../talk.css';
 import { h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';
+import { legalLinks } from '../market/widgets.ts';
 import { leaveShop } from '../api/talk-shop.ts';
 import { MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
@@ -70,7 +71,7 @@ function loginForm(): HTMLElement {
   const form = h('form', { class: 'sheet talk-login' },
     h('div', { class: 'sheet__head' }, h('h2', {}, '까까바톡 로그인')),
     h('p', { class: 'muted' }, '내부 시험용이에요. 받은 시험 계정으로 들어와 주세요.'),
-    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn, socialLoginPreview());
+    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn, legalLinks(), socialLoginPreview());
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. HTTPS나 Tailscale 주소로 열어 주세요.', 'err'); return; }

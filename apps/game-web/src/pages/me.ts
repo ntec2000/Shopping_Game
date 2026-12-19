@@ -13,6 +13,12 @@ const CAT: Record<string, string> = {
   gift: '선물 상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', etc: '기타',
 };
 
+function leaveBtn() {
+  const b = h('button', { class: 'link me__leave', type: 'button' }, '탈퇴하기');
+  b.addEventListener('click', () => void import('../ui/withdraw.ts').then((m) => m.openWithdraw()));
+  return b;
+}
+
 export function mePage(): Page {
   const el = h('div', { class: 'me' });
   async function load() {
@@ -42,7 +48,7 @@ export function mePage(): Page {
           h('a', { class: 'me__link', href: '#/badges' }, h('b', {}, '내 배지'), h('small', {}, '놀면서 모은 기록')),
           h('a', { class: 'me__link', href: '#/ad-info' }, h('b', {}, '매장 광고 안내'), h('small', {}, '사장님용 · 1P = 1원')),
           h('a', { class: 'me__link', href: '#/owner' }, h('b', {}, '사장님 화면'), h('small', {}, '광고·경품·타임세일 신청'))),
-        openOnPhone());
+        openOnPhone(), leaveBtn());
     } catch { el.replaceChildren(retryView(load)); }
   }
   function wallet(sum: RewardSummary) {

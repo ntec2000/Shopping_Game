@@ -257,3 +257,15 @@ test('톡: 망가진 투표는 화면을 멈추지 않고, 고친 글의 전달 
   const quoted = { ...body('> <@jiyu:x> 원래 글\n\n답장'), format: 'org.matrix.custom.html', formatted_body: '<mx-reply>원래 글</mx-reply>답장', 'm.relates_to': { 'm.in_reply_to': { event_id: '$0' } } };
   assert.deepEqual(forwardContent(ev('m.room.message', quoted)), body('답장'));
 });
+
+test('톡: 탈퇴는 비밀번호가 맞을 때만 되고, 그 뒤로는 로그인할 수 없다', async () => {
+  const server = fakeMatrix(), base = await listen(server);
+  try {
+    const c = new MatrixClient(await MatrixClient.login('minsu', 'test', base), base);
+    await assert.rejects(c.deactivate('wrong'), (e: unknown) => e instanceof MatrixError && e.code === 'M_FORBIDDEN');
+    await c.loadMe(); // 아직 쓸 수 있다
+    await c.deactivate('test');
+    await assert.rejects(c.loadMe(), (e: unknown) => e instanceof MatrixError && e.status === 401);
+    await assert.rejects(MatrixClient.login('minsu', 'test', base));
+  } finally { server.closeAllConnections(); server.close(); }
+});

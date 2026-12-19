@@ -472,6 +472,21 @@ paths:
       responses:
         '200': { description: kg_sid 쿠키 삭제 }
         '403': { description: FORBIDDEN_ORIGIN }
+  /v1/me/withdraw:
+    post:
+      summary: 탈퇴. 이 계정의 쇼핑 기록을 모두 지우고 쿠키를 지운다 (되돌릴 수 없음)
+      description: 톡 계정은 화면이 채팅 서버에서 따로 지운다. 남기는 기록은 Services/Withdraw.php의 KEEP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirm], properties: { confirm: { type: string, const: 탈퇴 } } }
+      responses:
+        '200': { description: ok }
+        '400': { description: CONFIRM_REQUIRED }
+        '401': { description: UNAUTHORIZED, MATRIX_SESSION_MISMATCH }
+        '403': { description: FORBIDDEN_ORIGIN, SUSPENDED }
+        '409': { description: STORE_OWNER }
   /v1/me/nickname:
     post:
       parameters: [{ $ref: '#/components/parameters/Idem' }]
