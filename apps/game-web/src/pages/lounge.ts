@@ -1,5 +1,5 @@
 /**
- * 게임 라운지 (#/play): 고급 10 · 카지노식 10(재미로만) · 보드 10 + 기존 포인트 게임.
+ * 게임 라운지 (#/play): 고급 10 · 3D 5 · 해외 인기 6 · 카지노식 10(재미로만) · 보드 10 + 기존 포인트 게임.
  * 한 판 화면은 #/g/<id>.
  */
 import { h } from '../ui/dom.ts';
@@ -9,11 +9,17 @@ import type { Page } from '../ui/shell.ts';
 import { ADV } from '../games/adv.ts';
 import { CASINO } from '../games/casino.ts';
 import { BOARD } from '../games/board.ts';
+import { G3D } from '../games/g3d.ts';
+import { WORLD } from '../games/world.ts';
 import { best, saveBest, type Cat, type GameDef } from '../games/kit.ts';
 
-export const ALL: GameDef[] = [...ADV, ...CASINO, ...BOARD];
-const CATS: [Cat | 'all' | 'point', string, string][] = [['all', '전체', '30종'], ['adv', '고급', '오래 즐기는'], ['casino', '카지노', '재미로만'], ['board', '보드·카드', '컴퓨터와 대결'], ['point', '포인트 게임', '적립']];
-const CAT_NAME: Record<Cat, string> = { adv: '고급 게임', casino: '카지노 (재미로만)', board: '보드·카드' };
+import { emoji3d } from '../ui/emoji3d.ts';
+import { findItem } from '../menu/catalog.ts';
+/** 게임 그림: 전체 메뉴에 적힌 이모지의 3D 그림, 없으면 예전 선 그림 */
+const gameArt = (g: GameDef, size: number) => { const em = findItem(`#/g/${g.id}`)?.em; return em ? emoji3d(em, size) : art(g.art as ArtKey, size); };
+export const ALL: GameDef[] = [...G3D, ...ADV, ...WORLD, ...CASINO, ...BOARD];
+const CATS: [Cat | 'all' | 'point', string, string][] = [['all', '전체', `${ALL.length}종`], ['3d', '3D', '고화질'], ['adv', '고급', '오래 즐기는'], ['world', '해외 인기', '세계가 즐기는'], ['casino', '카지노', '재미로만'], ['board', '보드·카드', '컴퓨터와 대결'], ['point', '포인트 게임', '적립']];
+const CAT_NAME: Record<Cat, string> = { '3d': '3D 게임', world: '해외 인기 게임', adv: '고급 게임', casino: '카지노 (재미로만)', board: '보드·카드' };
 const RECENT_KEY = 'kkb-recent-games';
 function recentGames(): GameDef[] {
   try {
@@ -28,7 +34,7 @@ function rememberGame(id: string) {
 function card(g: GameDef) {
   const b = best(g.id);
   return h('a', { class: `gx-tile gx-tile--${g.cat}`, href: `#/g/${g.id}` },
-    h('span', { class: 'gx-tile__art' }, art(g.art as ArtKey, 44)),
+    h('span', { class: 'gx-tile__art' }, gameArt(g, 48)),
     h('b', {}, g.name), h('small', {}, g.desc),
     h('span', { class: 'gx-tile__meta num' }, g.cat === 'casino' ? '재미 칩' : b ? `최고 ${b}${g.unit}` : 'NEW'));
 }
@@ -50,7 +56,7 @@ export function loungePage(): Page {
     search.hidden = tab === 'point';
     if (tab === 'point') { body.replaceChildren(h('p', { class: 'muted' }, '불러오는 중…')); void import('./play.ts').then((m) => { if (tab !== 'point') return; inner = m.playHubPage(); body.replaceChildren(inner.el); }); return; }
     const q = search.value.trim().toLocaleLowerCase('ko');
-    const cats = (tab === 'all' ? ['adv', 'casino', 'board'] : [tab]) as Cat[];
+    const cats = (tab === 'all' ? ['3d', 'adv', 'world', 'casino', 'board'] : [tab]) as Cat[];
     const sections = cats.map((ct) => {
       const games = ALL.filter((g) => g.cat === ct && (!q || `${g.name} ${g.desc}`.toLocaleLowerCase('ko').includes(q)));
       if (!games.length) return null;
@@ -64,12 +70,12 @@ export function loungePage(): Page {
   paint();
   const recent = recentGames();
   const el = h('div', { class: 'gx-lounge' },
-    h('section', { class: 'x-hero gx-hero' }, h('p', { class: 'x-hero__k' }, 'GAME LOUNGE'), h('h2', { class: 'x-hero__t' }, '게임 ', h('em', { style: 'display:inline' }, '30종')),
-      h('p', { class: 'x-hero__note' }, '블록 낙하·스도쿠·바둑·체스·홀덤·룰렛까지. 소리와 함께 마음껏.')),
+    h('section', { class: 'x-hero gx-hero' }, h('p', { class: 'x-hero__k' }, 'GAME LOUNGE'), h('h2', { class: 'x-hero__t' }, '게임 ', h('em', { style: 'display:inline' }, `${ALL.length}종`)),
+      h('p', { class: 'x-hero__note' }, '3D 레이싱·볼링·미니 골프부터 2048·솔리테어·바둑·체스까지. 소리와 함께 마음껏.')),
     h('section', { class: 'game-discover', 'aria-labelledby': 'game-discover-title' },
       h('div', { class: 'game-discover__heading' }, h('div', {}, h('p', { class: 'game-discover__eyebrow' }, '가볍게 한 판'), h('h2', { id: 'game-discover-title' }, '오늘의 게임')), h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => document.getElementById('game-categories')?.scrollIntoView() }, '전체 보기 ↓')),
       h('a', { class: 'game-discover__feature', href: `#/g/${ADV[0]!.id}` },
-        h('span', { class: 'game-discover__art' }, art(ADV[0]!.art as ArtKey, 64)),
+        h('span', { class: 'game-discover__art' }, gameArt(ADV[0]!, 64)),
         h('span', { class: 'game-discover__copy' }, h('b', {}, ADV[0]!.name), h('small', {}, ADV[0]!.desc)),
         h('span', { class: 'game-discover__play' }, '게임 시작'))),
     recent.length ? h('section', { class: 'sheet', 'aria-labelledby': 'recent-games-title' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'recent-games-title' }, '최근 즐긴 게임')), h('div', { class: 'gx-tiles' }, ...recent.map(card)), h('p', { class: 'muted' }, '이 기기에만 저장돼요.')) : null,
@@ -88,7 +94,7 @@ export function gamePage(id: string): Page {
   const start = () => {
     stop();
     const stage = h('div', { class: 'gx-stage' });
-    el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, art(g.art as ArtKey, 30)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
+    el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
       g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
     g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),

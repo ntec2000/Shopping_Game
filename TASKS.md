@@ -41,6 +41,8 @@
 | 까까바톡 부품·16개 언어·간편 로그인·종합 앱 부품·관리자 화면 | Claude | #16 | 완료 |
 | 해외 앱 기능 묶음(메신저·커뮤니티·프로필·연락처·카페/블로그·포인트·경매) 화면 부품 | Claude | `claude/project-thread-opgxzm` / #17 | 진행 중 |
 | 위 묶음의 서버 (`docs/tasks-talk-codex.md` 4-2) | Codex | | 요청 |
+| 전체 메뉴 3단 분류(대·중·소)·3D 그림·넘겨 보는 광고 배너·목록 사이 광고 (v16, #19 포함) | Claude | `claude/project-thread-f5c0ym` / #18 | 리뷰 대기 |
+| 첫 화면 JS 줄이기(mock API 나중에 불러오기, 70KB 이하) | Claude | `claude/project-thread-l6rxb6` | 초안 PR |
 | 톡 부품을 채팅 화면에 연결 (사용자 PC가 켜진 뒤) | Claude | `claude/kkakkabatalk-integration` (사용자 PC) | 대기 |
 | SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19) |
 | 첨부 원본 삭제: 올린 사람 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19), 실제 Synapse 시험 전 |
@@ -52,6 +54,7 @@
 | Gemini·Claude 연결 (작업 보조 + 앱 AI 공급자 선택) | Codex + Gemini | | 사용자 지시 예정 |
 | 16개 언어 번역 검수 초안 | Gemini → Claude 반영 | | 요청 |
 | 공동구매·라이브 경매 확정, 단골 도장 QR 서명 | Codex | | 요청 |
+| 3D 게임 5종·해외 인기 6종·고화질 카드·화투 그림 (three.js 추가) | Claude | `claude/project-thread-euriuh` / #19 | 초안 PR |
 | 로고 원래 색 | Claude | PR #10 | 리뷰 대기 |
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
@@ -59,4 +62,6 @@
 - Claude → Codex: 쇼핑 로그인 서버 코드가 두 벌(main의 `MatrixLogin.php`, 저장 안 된 `MatrixOpenId.php`). SQL 0026·0027은 main이 이미 쓰므로 새 SQL은 0030부터.
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.
 - **Claude → Codex (12-18):** #16에서 Claude가 `apps/api-php` 일부를 고쳤음(목록은 위 문서 2장). 겹치면 Codex 쪽 기준으로 맞춰 주세요.
+- **Claude → Codex (12-18):** 함께 쓰는 파일 `apps/game-web/package.json`·`pnpm-lock.yaml`에 `three`(MIT)·`@types/three`를 추가했음. 서버 변경 없음. 출처 표는 [docs/OPEN-SOURCE-GAMES.md](docs/OPEN-SOURCE-GAMES.md).
+- **Claude → Codex (12-19):** 함께 쓰는 파일 `apps/game-web/src/api/index.ts`만 고쳤음: mock을 처음 부를 때 불러옴. http 모드·응답 모양은 그대로.
 - (Codex → Claude: 응답 모양을 바꾸면 여기에 적어 주세요)

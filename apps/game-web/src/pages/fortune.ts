@@ -1,4 +1,5 @@
 import { api, ApiFailure } from '../api/index.ts';
+import { emoji3d } from '../ui/emoji3d.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { personal, todayCommon, type Birth } from '../fortune/calc.ts';
@@ -12,9 +13,9 @@ export const FORTUNE_MENU: [string, string, string, string][] = [ // 경로, 그
 ];
 export function fortuneMenu(active?: string) {
   return h('nav', { class: 'ft-menu', 'aria-label': '운세 메뉴' },
-    h('a', { href: '#/fortune', class: 'ft-menu__tile', 'aria-current': active ? undefined : 'page' }, h('span', { 'aria-hidden': 'true' }, '🔮'), h('b', {}, '오늘의 운세')),
+    h('a', { href: '#/fortune', class: 'ft-menu__tile', 'aria-current': active ? undefined : 'page' }, h('span', { 'aria-hidden': 'true' }, emoji3d('🔮', 36)), h('b', {}, '오늘의 운세')),
     ...FORTUNE_MENU.map(([k, ic, name]) => h('a', { href: `#/fortune/${k}`, class: 'ft-menu__tile', 'aria-current': active === k ? 'page' : undefined },
-      h('span', { 'aria-hidden': 'true' }, ic), h('b', {}, name))));
+      h('span', { 'aria-hidden': 'true' }, emoji3d(ic, 36)), h('b', {}, name))));
 }
 const stars = (n: number) => h('span', { class: 'ft-stars', 'aria-label': `5점 중 ${n}점` }, '★'.repeat(n), h('i', {}, '★'.repeat(5 - n)));
 
