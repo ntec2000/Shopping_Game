@@ -225,6 +225,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
       tile('😊', '이모티콘', async () => { const choose = (emoji: string) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); box.close(); }); const box = sheet('이모티콘', h('h3', {}, '최근 사용 (최대 24개)'), h('div', { class: 'room-plus-emoji' }, ...recentEmoji(c).map(choose)), h('h3', {}, '전체'), h('div', { class: 'room-plus-emoji' }, ...EMOJI.map(choose))); }),
       tile('📷', '한 번만 보기 사진', async () => world.composeOnce(c, r)),
       tile('🧩', '작은 앱 공유', async () => world.shareMini(c, r)),
+      tile('👤', '연락처 보내기', async () => (await import('./room-more.ts')).openContactShare(c, r.id)),
       tile('👉', '콕 찌르기', async () => sheet('누구를 콕 찌를까요?', ...Object.entries(r.members).filter(([u, p]) => u !== c.session.userId && p.membership === 'join').map(([u, p]) => button(p.name.slice(0, 50), async () => { const last = Math.max(lastNudge, ...r.msgs.filter((v) => v.sender === c.session.userId && NUDGE in obj(v.content)).map((v) => v.ts)); await send(nudgeContent(c.session.userId, u, c.me.name.slice(0, 30), p.name.slice(0, 30), '', last)); lastNudge = Date.now(); })))),
       tile('❗', '꼭 확인', async () => composeMode('urgent')), tile('🌙', '조용히 보내기', async () => composeMode('silent')),
       tile('🔖', '내 할 일·책갈피', async () => saved()), tile('📝', '노트 쓰기', async () => write('노트 쓰기', noteContent)),

@@ -8,6 +8,7 @@ import { watchReminders } from './remind.ts';
 import { leaveShop, rememberTalk } from '../api/talk-shop.ts';
 import { isChat, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
+import { keywordHit, savedKeywords } from './room-more-data.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 import { loadTalkSession, saveTalkSession } from './session-storage.ts';
 
@@ -37,7 +38,7 @@ function alertMsg(room: Room, m: Msg) {
   if (!client || roomHidden(client, room)) return;
   const me = client.session.userId, open = twins(client.rooms, room, me).some((r) => location.hash === roomHref(r.id));
   if (open && !document.hidden) return;
-  if (twins(client.rooms, room, me).some((r) => client!.muted.has(r.id)) && !m.mentions?.includes(me)) return; // 알림을 꺼도 나를 부르면 알린다
+  if (twins(client.rooms, room, me).some((r) => client!.muted.has(r.id)) && !m.mentions?.includes(me) && !keywordHit(savedKeywords(client), m.body)) return; // 알림을 꺼도 나를 부르거나 정한 키워드가 나오면 알린다
   const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
   if (!document.hidden) { toast(`${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -70,7 +71,8 @@ export async function finishSocialLogin(): Promise<boolean> {
   enter(s); return true;
 }
 
-export const message = (e: unknown) => e instanceof KitError ? e.message : !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
+export const message = (e: unknown) => e instanceof KitError || (e instanceof Error && !(e instanceof MatrixError) && /[가-힣]/.test(e.message)) ? e.message : // 우리가 쓴 안내는 그대로 보여 준다
+   !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
   : e.code === 'M_FORBIDDEN' ? '할 수 없는 일이에요. 방에서 나왔거나 권한이 없을 수 있어요.'
   : e.code === 'M_LIMIT_EXCEEDED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.'
   : e.code === 'M_TOO_LARGE' ? '파일이 너무 커요.'
@@ -111,7 +113,7 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
   const off = h('p', { class: 'talk-off', role: 'status' }, '연결이 끊겨 다시 연결하고 있어요');
   let form: HTMLElement | null = null;
   // 같은 요소면 다시 붙이지 않는다: 새 소식이 와도 입력 포커스와 스크롤이 그대로 남게
-  const show = (...next: HTMLElement[]) => { if (next.length !== el.children.length || next.some((n, i) => el.children[i] !== n)) el.replaceChildren(...next); };
+  const show = (...next: HTMLElement[]) => { if (next.length !== el.children.length || next.some((n, i) => el.children[i] !== n)) { const at = next.map((n) => n.scrollTop); el.replaceChildren(...next); next.forEach((n, i) => { if (at[i]) n.scrollTop = at[i]!; }); } }; // 다시 붙이면 스크롤이 맨 위로 가므로 되돌린다
   const render = () => {
     if (!client) { if (!form) set(el, form = loginForm()); return; } // 입력 중인 글자가 지워지지 않게 한 번만
     form = null;

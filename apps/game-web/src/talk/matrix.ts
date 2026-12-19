@@ -8,9 +8,10 @@ import { toContent, type Member } from './kit/mention.ts';
 import { POLL_START } from './kit/poll.ts';
 import { muteRule, pinTag } from './kit/roomlist.ts';
 import { PIN_UNTIL } from './kit/world2.ts';
+import { mediaKind } from './msg-view.ts';
 import { PUBLIC_PROFILE, publicStatus } from './profile-extra-data.ts';
 
-export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
+export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number; /** 바로 재생할 수 있는 파일 */ play?: 'video' | 'audio' }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
 export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean; /** 방 상태: '종류|키' → 마지막 값 (방 종류·권한·규칙·우리 기능) */ state: Map<string, TEvent>; /** 이 방에 대한 내 설정 */ mine: Map<string, Record<string, unknown>> }
 export interface Session { userId: string; token: string; deviceId?: string }
 export const PIN_KEY = 'kkb-talk-pin'; // PIN으로 잠근 로그인 (pin.ts)
@@ -64,9 +65,9 @@ function applyEvent(room: Room, e: Ev) {
       const i = (c.info ?? {}) as { w?: unknown; h?: unknown }, n = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.round(v) : undefined);
       push(room, e, '사진', { image: { mxc: str(c.url), w: n(i.w), h: n(i.h) }, replyTo }); return;
     }
-    if (MXC.test(str(c.url))) { // 파일·영상·음성은 모두 내려받기로 보여 준다
-      const size = (c.info as { size?: unknown } | undefined)?.size;
-      push(room, e, str(c.filename) || str(c.body) || '파일', { file: { mxc: str(c.url), size: typeof size === 'number' ? size : 0 }, replyTo }); return;
+    if (MXC.test(str(c.url))) { // 재생할 수 없는 형식은 내려받기로 보여 준다
+      const { size, mimetype } = (c.info ?? {}) as { size?: unknown; mimetype?: unknown }, play = mediaKind(str(mimetype)) ?? undefined;
+      push(room, e, str(c.filename) || str(c.body) || '파일', { file: { mxc: str(c.url), size: typeof size === 'number' ? size : 0, play }, replyTo }); return;
     }
     const ids = (c['m.mentions'] as { user_ids?: unknown } | undefined)?.user_ids, mentions = Array.isArray(ids) && ids.length ? ids.filter((x): x is string => typeof x === 'string') : undefined;
     push(room, e, replyTo ? str(c.body).replace(/^(> .*\n)+\n/, '') : str(c.body), { replyTo, ...(mentions && { mentions }) }); // 다른 앱이 답장 앞에 붙이는 인용 글은 뺀다
@@ -374,7 +375,7 @@ export class MatrixClient {
     this.ensureWritable(roomId);
     if (file.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
     const mimetype = file.type || 'application/octet-stream';
-    await this.post(roomId, { msgtype: 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
+    await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
   }
   async upload(data: Blob, name: string): Promise<string> {
     const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });

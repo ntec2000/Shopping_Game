@@ -26,6 +26,8 @@ const reactBtn = (label: string, name: string, on: boolean, fn: () => Promise<un
   b.className = 'talk-react'; b.setAttribute('aria-label', tr(name)); b.setAttribute('aria-pressed', String(on));
   return b;
 };
+/** 두 번 눌러 하트. 다시 두 번 누르면 거둔다 */
+export const heart = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined) => react(c, room, m, sums, REACTIONS[0]);
 export function reactionRow(c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined): HTMLElement | null {
   if (!sums?.length || m.deleted) return null;
   return h('span', { class: 'talk-reacts' }, ...sums.map((s) => reactBtn(`${s.key} ${s.count}`, `공감 ${s.key} ${s.count}명`, !!s.mine, () => react(c, room, m, sums, s.key))));
@@ -64,13 +66,13 @@ export function pollBox(c: MatrixClient, room: Room, m: Msg): HTMLElement {
 }
 
 /* ── 전달 ── */
-export function openForward(c: MatrixClient, m: Msg) {
-  const content = forwardContent(eventOf(m)), me = c.session.userId;
+export function openForward(c: MatrixClient, ...list: Msg[]) {
+  const contents = list.map((m) => forwardContent(eventOf(m))), me = c.session.userId;
   const rooms = [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && twins(c.rooms, r, me)[0] === r);
-  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '어디로 전달할까요?'), h('p', { class: 'talk-quote' }, raw(m.body)),
+  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '어디로 전달할까요?'), h('p', { class: 'talk-quote' }, list.length > 1 ? `메시지 ${list.length}개` : raw(list[0]!.body)),
     h('div', { class: 'talk-people talk-ask__in' }, ...rooms.map((r) => {
-      const txn = txnId();
-      return actBtn(roomTitle(r, me), 'btn--ghost btn--block', async () => { await c.event(r.id, 'm.room.message', content, txn); box.close(); toast('전달했어요'); });
+      const txns = contents.map(() => txnId()); let sent = 0; // 중간에 끊겨도 보낸 것은 다시 보내지 않는다
+      return actBtn(roomTitle(r, me), 'btn--ghost btn--block', async () => { for (; sent < contents.length; sent++) await c.event(r.id, 'm.room.message', contents[sent]!, txns[sent]!); box.close(); toast('전달했어요'); });
     }))), { label: '전달' });
 }
 

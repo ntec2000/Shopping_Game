@@ -11,10 +11,10 @@ import { publicStatus } from '../talk/profile-extra-data.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, end, jpegBlob, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
-import { fullId, isChat, isSpace, kindOf, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { fullId, isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
 
-/** 1:1 대화면 상대의 프로필 사진, 단체방이면 없음 */
-function face(r: Room, me: string) { const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
+/** 방 사진. 없으면 1:1 대화 상대의 프로필 사진 */
+function face(r: Room, me: string) { const own = stateOf(r, 'm.room.avatar').url; if (typeof own === 'string' && own) return own; const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
 
 function inviteRow(c: MatrixClient, r: Room) {
   const name = roomTitle(r, c.session.userId);
