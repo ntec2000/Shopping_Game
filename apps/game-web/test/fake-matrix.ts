@@ -18,6 +18,9 @@ export function fakeMatrix(): Server {
     rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
     return e.event_id;
   };
+  const account = new Map<string, { n: number; type: string; content: Record<string, unknown> }>(); // 내 설정: '아이디|종류' 또는 '아이디 방|종류'
+  const save = (who: string, type: string, content: Record<string, unknown>) => { account.set(`${who}|${type}`, { n: ++n, type, content }); waiting.forEach((f) => f()); waiting.clear(); };
+  const mineOf = (who: string, since: number) => [...account].filter(([k, v]) => k.startsWith(`${who}|`) && v.n > since).map(([, v]) => ({ type: v.type, content: v.content }));
   const last = (room: string, user: string) => rooms.get(room)!.filter((e) => e.type === 'm.room.member' && e.state_key === user).at(-1);
   const sync = (user: string, since: number) => {
     const join: Record<string, unknown> = {}, invite: Record<string, unknown> = {}, leave: Record<string, unknown> = {};
@@ -26,14 +29,14 @@ export function fakeMatrix(): Server {
       const fresh = evs.filter((e) => e.n > (m === 'join' && mine!.n > since ? 0 : since)); // 막 들어온 방은 처음부터
       const seen = receipts.filter((x) => x.room === id && x.n > since), mineSeen = receipts.filter((x) => x.room === id && x.user === user).at(-1);
       const seenAt = evs.find((e) => e.event_id === mineSeen?.event)?.n ?? 0;
-      if (!m || (!fresh.length && !(m === 'join' && seen.length))) continue;
+      if (!m || (!fresh.length && !(m === 'join' && (seen.length || mineOf(`${user} ${id}`, since).length)))) continue;
       const cut = fresh.slice(-50), old = fresh.slice(0, -50);
       if (m === 'join') join[id] = { state: { events: old.filter((e) => e.state_key !== undefined) }, timeline: { events: cut, limited: old.length > 0, prev_batch: String(cut[0]?.n ?? n) }, ephemeral: { events: seen.map((x) => ({ type: 'm.receipt', content: { [x.event]: { 'm.read': { [x.user]: { ts: x.ts } } } } })) },
-        unread_notifications: { notification_count: evs.filter((e) => e.type === 'm.room.message' && e.sender !== user && e.n > seenAt).length } };
+        account_data: { events: mineOf(`${user} ${id}`, since) }, unread_notifications: { notification_count: evs.filter((e) => e.type === 'm.room.message' && e.sender !== user && e.n > seenAt).length } };
       else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => e.state_key !== undefined) } };
       else leave[id] = {};
     }
-    return { next_batch: String(n), rooms: { join, invite, leave } };
+    return { next_batch: String(n), account_data: { events: mineOf(user, since) }, rooms: { join, invite, leave } };
   };
 
   return createServer(async (req, res) => {
@@ -71,6 +74,11 @@ export function fakeMatrix(): Server {
       for (const i of body.invite ?? []) add(id, user, 'm.room.member', member('invite', i), i);
       return reply(200, { room_id: id });
     }
+    if (p[0] === 'user' && p[4] === 'tags') { save(`${user} ${p[3]}`, 'm.tag', { tags: req.method === 'PUT' ? { [p[5]!]: body } : {} }); return reply(200, {}); }
+    if (p[0] === 'pushrules') {
+      const old = (account.get(`${user}|m.push_rules`)?.content.global as { override: { rule_id: string }[] } | undefined)?.override ?? [], rest = old.filter((r) => r.rule_id !== p[3]);
+      save(user, 'm.push_rules', { global: { override: req.method === 'PUT' ? [...rest, { rule_id: p[3]!, enabled: true, ...body }] : rest } }); return reply(200, {});
+    }
     const room = p[1] ?? '';
     if (p[0] === 'logout') return reply(200, {});
     if (!rooms.has(room)) return reply(404, { errcode: 'M_NOT_FOUND', error: 'No room' });
@@ -86,6 +94,8 @@ export function fakeMatrix(): Server {
       e.content = {}; const id = add(room, user, 'm.room.redaction', { redacts: p[3] });
       return reply(200, { event_id: id });
     }
+    if (p[2] === 'state') return reply(200, { event_id: add(room, user, p[3]!, body, p[4] ?? '') });
+    if (p[2] === 'report') return rooms.get(room)!.some((e) => e.event_id === p[3]) ? reply(200, {}) : reply(404, { errcode: 'M_NOT_FOUND' });
     if (p[2] === 'leave') { add(room, user, 'm.room.member', member('leave'), user); return reply(200, {}); }
     if (p[2] === 'receipt') { receipts.push({ n: ++n, room, user, event: p[4]!, ts: Date.now() }); waiting.forEach((f) => f()); waiting.clear(); return reply(200, {}); }
     if (p[2] === 'send') {

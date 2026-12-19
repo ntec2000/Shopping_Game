@@ -71,3 +71,18 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-social__stack { display: grid; gap: 10px; }
 .talk-social__button { min-height: 46px; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font: inherit; }
 .talk-social__button:disabled { opacity: .8; cursor: not-allowed; }
+.talk-reacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.talk-reacts[hidden], .talk-notice[hidden] { display: none; }
+.talk-react { min-width: 44px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer; }
+.talk-react[aria-pressed="true"], .talk-poll__a[aria-pressed="true"] { border-color: var(--lime-ink); background: var(--lime-wash); color: var(--lime-ink); font-weight: 700; }
+.talk-notice { flex: none; overflow: hidden; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.talk-log .is-called > p { border-color: var(--lime-ink); }
+.talk-poll { display: grid; gap: 8px; width: 260px; max-width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-align: left; }
+.talk-log .talk-poll b { color: var(--ink); font-size: 1rem; }
+.talk-poll__a { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.talk-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.talk-ask__in { display: grid; gap: 8px; }
+.talk-ctx { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 12px; border: 1px dashed var(--line); border-radius: 14px; background: var(--surface-2); }
+.talk-ctx a { flex: 1; display: grid; color: var(--ink); text-decoration: none; }
+.talk-log .talk-ctx b { color: var(--ink); font-size: .9375rem; }
+.talk-ctx small, .talk-ctx span { color: var(--ink-3); font-size: .8125rem; }

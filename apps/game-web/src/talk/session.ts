@@ -11,7 +11,7 @@ export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 
 const views = new Set<() => void>();
 export const paint = () => {
   views.forEach((f) => f());
-  const n = client ? [...client.rooms.values()].reduce((s, r) => s + (r.invite ? 1 : r.unread), 0) : 0;
+  const n = client ? [...client.rooms.values()].reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread), 0) : 0;
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };
 
@@ -28,6 +28,7 @@ function alertMsg(room: Room, m: Msg) {
   if (!client) return;
   const me = client.session.userId, open = twins(client.rooms, room, me).some((r) => location.hash === roomHref(r.id));
   if (open && !document.hidden) return;
+  if (twins(client.rooms, room, me).some((r) => client!.muted.has(r.id)) && !m.mentions?.includes(me)) return; // 알림을 꺼도 나를 부르면 알린다
   const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
   if (!document.hidden) { toast(`${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;

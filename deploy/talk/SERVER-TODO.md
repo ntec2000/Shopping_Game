@@ -59,7 +59,7 @@
 - 카카오: developers.kakao.com → 내 애플리케이션 → 카카오 로그인 켜기 + **OpenID Connect 켜기**, Redirect URI 등록. 구글: Google Cloud 콘솔 OAuth 클라이언트.
 - 네이버: developers.naver.com → 애플리케이션 등록(네이버 로그인), Callback URL 등록. OpenID Connect가 아니라 예시처럼 주소를 직접 적는 방식이며 Synapse의 `subject_template`이 필요(최신 Synapse). 켠 뒤 실제 로그인 한 번 시험 필수.
 - 이메일 가입·로그인: 예시 12번 `email:` SMTP 설정. 비밀번호 찾기 메일도 이걸로 보냄.
-- QR로 PC 로그인: `talk-api/Rendezvous.php`, `talk-api/rendezvous.php`를 첨부 삭제 파일과 같은 폴더에 두고, `talk-api-config.php`에 `rendezvous` 칸 추가.
+- QR로 PC 로그인: `talk-api/Rendezvous.php`, `talk-api/qr-login.php`를 첨부 삭제 파일과 같은 폴더에 두고, `talk-api-config.php`에 `rendezvous` 칸 추가.
 - 확인: `php tests/RendezvousTest.php` → 10 passed.
 - PIN·지문 로그인은 서버 설정이 필요 없음(기기 안에서만 동작).
 

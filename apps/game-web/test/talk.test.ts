@@ -1,3 +1,6 @@
+import { aggregate, reactionContent } from '../src/talk/kit/reactions.ts';
+import { POLL_RESPONSE, POLL_START, pollStart, pollVote, tally } from '../src/talk/kit/poll.ts';
+import { pin } from '../src/talk/kit/pins.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applySync, fullId, MatrixClient, MatrixError, roomTitle, safeTransport, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
@@ -194,6 +197,45 @@ test('톡: 아이디 모양·방 이름·비밀번호를 보내도 되는 연결
   assert.equal(fullId(' Jiyu ', ME), YOU);
   assert.equal(fullId('@jiyu:other.kr', ME), '@jiyu:other.kr');
   for (const bad of ['', '지유', 'a b', '@x']) assert.equal(fullId(bad, ME), null);
-  assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, prev: '', members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
+  assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, prev: '', extra: [], pinned: [], fav: false, members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
   for (const [p, host, ok] of [['https:', 'a.kr', true], ['http:', 'localhost', true], ['http:', '100.66.1.2', true], ['http:', 'pc.tail1.ts.net', true], ['http:', '100.128.0.1', false], ['http:', '192.168.0.5', false], ['http:', 'kkakkabatalk.com', false]] as const) assert.equal(safeTransport(p, host), ok, host);
+});
+
+test('톡: 공감·투표·공지·부르기·신고·목록 고정·알림 끄기가 맞는 사람에게만 보인다', async () => {
+  const server = fakeMatrix(), base = await listen(server), all: MatrixClient[] = [];
+  const enter = async (u: string) => { const c = new MatrixClient(await MatrixClient.login(u, 'test', base), base); all.push(c); void c.start(); await until(() => c.ready); return c; };
+  try {
+    const a = await enter('minsu'), b = await enter('jiyu'), id = await a.openDm(YOU);
+    await until(() => b.rooms.get(id)?.invite === true); await b.join(id);
+    const A = () => a.rooms.get(id)!, B = () => b.rooms.get(id)!, sums = () => aggregate(A().extra, ME).get(A().msgs[0]!.id);
+    await until(() => A().members[YOU]?.membership === 'join' && !B().invite);
+    await a.send(id, '@jiyu 점심 먹자', 't1', undefined, [{ userId: YOU, name: 'jiyu' }]);
+    await until(() => B().msgs.length === 1);
+    assert.deepEqual([B().msgs[0]!.body, B().msgs[0]!.mentions], ['jiyu 점심 먹자', [YOU]]);
+
+    const target = B().msgs[0]!.id;
+    await b.event(id, 'm.reaction', reactionContent(target, '👍'), 're1');
+    await until(() => sums()?.[0]?.count === 1 && B().extra.length === 1);
+    assert.equal(A().msgs.length, 1, '공감은 글로 보이지 않는다');
+    await b.remove(id, B().extra[0]!.event_id, 're2');
+    await until(() => !sums());
+
+    await a.event(id, POLL_START, pollStart('메뉴', ['돈가스', '냉면']), 'p1');
+    await until(() => B().msgs.at(-1)?.poll === true && A().msgs.at(-1)?.poll === true);
+    const poll = () => tally(A().extra.find((e) => e.type === POLL_START)!, A().extra, ME)!;
+    await b.event(id, POLL_RESPONSE, pollVote(B().msgs.at(-1)!.id, ['a2']), 'p2');
+    await until(() => poll().answers[1]!.votes === 1);
+
+    await a.setPinned(id, pin(A().pinned, target)); await until(() => B().pinned[0] === target);
+    await b.report(id, target, { reason: '[spam]' });
+    await a.setFav(id, true); await a.setMuted(id, true);
+    await until(() => A().fav && a.muted.has(id));
+    assert.deepEqual([B().fav, b.muted.size], [false, 0], '내 설정은 상대에게 보이지 않는다');
+    await a.setFav(id, false); await a.setMuted(id, false);
+    await until(() => !A().fav && !a.muted.has(id));
+
+    await a.remove(id, target, 'd1');
+    await until(() => B().msgs[0]!.deleted === true);
+    assert.equal(B().msgs[0]!.content, undefined, '지운 글은 전달할 내용도 남지 않는다');
+  } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
 });

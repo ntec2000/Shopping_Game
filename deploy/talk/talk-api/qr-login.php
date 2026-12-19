@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// 서버 PC: talk-api/rendezvous.php (Rendezvous.php와 같은 폴더). 설정은 talk-api-config.php의 'rendezvous' 칸.
+// 서버 PC: talk-api/qr-login.php (Rendezvous.php와 같은 폴더). 설정은 talk-api-config.php의 'rendezvous' 칸.
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');

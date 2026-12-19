@@ -1,0 +1,140 @@
+/** 대화방에 붙는 도구: 공감·투표·공지·부르기·전달·신고·모아 보기·추천 카드. 규칙은 kit/·app/ 부품이 정하고 여기서는 그리기만 한다. */
+import { h, set, toast } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { actBtn, client, paint, txnId } from './session.ts';
+import { others, roomTitle, twins, type MatrixClient, type Msg, type Room } from './matrix.ts';
+import type { TEvent } from './kit/event.ts';
+import { REACTIONS, reactionContent, toggle, type ReactionSum } from './kit/reactions.ts';
+import { POLL_END, POLL_RESPONSE, POLL_START, pollEnd, pollStart, pollVote, tally } from './kit/poll.ts';
+import { forwardContent } from './kit/extras.ts';
+import { drawer, type DrawerItem } from './kit/drawer.ts';
+import { suggest, type Member } from './kit/mention.ts';
+import { reportBody, type ReportReason } from './app/safety.ts';
+import { cardBadge, cardFor, CTX_CONSENT_TEXT, CTX_DEFAULT, CTX_SAMPLE, ctxActive, giveCtxConsent, loadCatalog, muteTopic, withdrawCtxConsent, type CtxCard, type CtxPrefs, type ShownLog } from './app/context-ads.ts';
+import { t } from './i18n/index.ts';
+
+const eventOf = (m: Msg): TEvent => ({ event_id: m.id, sender: m.sender, type: 'm.room.message', origin_server_ts: m.ts, content: m.content ?? {}, redacted: m.deleted });
+
+/* ── 공감 ── */
+const react = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined, key: string) => {
+  const { redact } = toggle(sums, key);
+  return redact ? c.remove(room.id, redact, txnId()) : c.event(room.id, 'm.reaction', reactionContent(m.id, key), txnId());
+};
+const reactBtn = (label: string, name: string, on: boolean, fn: () => Promise<unknown>) => {
+  const b = actBtn(label, '', fn);
+  b.className = 'talk-react'; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', String(on));
+  return b;
+};
+export function reactionRow(c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined): HTMLElement | null {
+  if (!sums?.length || m.deleted) return null;
+  return h('span', { class: 'talk-reacts' }, ...sums.map((s) => reactBtn(`${s.key} ${s.count}`, `공감 ${s.key} ${s.count}명`, !!s.mine, () => react(c, room, m, sums, s.key))));
+}
+export function reactionPicker(c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined, done: () => void): HTMLElement {
+  return h('div', { class: 'talk-reacts', role: 'group', 'aria-label': '공감' },
+    ...REACTIONS.map((k) => reactBtn(k, `공감 ${k}`, !!sums?.find((s) => s.key === k)?.mine, async () => { await react(c, room, m, sums, k); done(); })));
+}
+
+/* ── 투표 ── */
+export function openPoll(c: MatrixClient, roomId: string) {
+  const q = h('input', { class: 'inp', maxlength: 100 }), a = h('textarea', { class: 'inp', rows: 4, maxlength: 600, placeholder: '돈가스\n냉면' });
+  const secret = h('input', { type: 'checkbox' }), txn = txnId();
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '투표 만들기'), h('label', { class: 'field' }, '질문', q), h('label', { class: 'field' }, '보기 (한 줄에 하나)', a),
+    h('label', { class: 'talk-check' }, secret, '끝날 때까지 결과 숨기기'),
+    actBtn('투표 올리기', 'btn--block', async () => {
+      const list = [...new Set(a.value.split('\n').map((x) => x.trim()).filter(Boolean))];
+      if (!q.value.trim() || list.length < 2) { toast(t('err.poll'), 'err'); return; }
+      await c.event(roomId, POLL_START, pollStart(q.value, list, { disclosed: !secret.checked }), txn); m.close();
+    })), { label: '투표 만들기' });
+}
+export function pollBox(c: MatrixClient, room: Room, m: Msg): HTMLElement {
+  const start = room.extra.find((e) => e.event_id === m.id), v = start && tally(start, room.extra, c.session.userId);
+  if (!v) return h('p', {}, m.body);
+  return h('div', { class: 'talk-poll' }, h('b', {}, v.question), ...v.answers.map((a) => {
+    const on = v.myVote.includes(a.id);
+    const b = actBtn('', '', async () => {
+      const next = on ? v.myVote.filter((x) => x !== a.id) : v.max === 1 ? [a.id] : [...v.myVote, a.id].slice(-v.max);
+      await c.event(room.id, POLL_RESPONSE, pollVote(m.id, next), txnId());
+    });
+    b.className = 'talk-poll__a'; b.setAttribute('aria-pressed', String(on)); b.disabled = v.ended;
+    set(b, h('span', {}, `${v.winners.includes(a.id) ? '🏆 ' : ''}${a.text}`), v.showResults ? h('small', {}, `${a.votes}표`) : null);
+    return b;
+  }), h('small', {}, `${v.ended ? '끝난 투표' : '진행 중'} · ${v.total}명 참여${v.showResults ? '' : ' · 결과는 끝나면 보여요'}`),
+  m.sender === c.session.userId && !v.ended ? actBtn('투표 끝내기', 'btn--ghost btn--sm', () => c.event(room.id, POLL_END, pollEnd(m.id), txnId())) : null);
+}
+
+/* ── 전달 ── */
+export function openForward(c: MatrixClient, m: Msg) {
+  const content = forwardContent(eventOf(m)), me = c.session.userId;
+  const rooms = [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && twins(c.rooms, r, me)[0] === r);
+  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '어디로 전달할까요?'), h('p', { class: 'talk-quote' }, m.body),
+    h('div', { class: 'talk-people talk-ask__in' }, ...rooms.map((r) => {
+      const txn = txnId();
+      return actBtn(roomTitle(r, me), 'btn--ghost btn--block', async () => { await c.event(r.id, 'm.room.message', content, txn); box.close(); toast('전달했어요'); });
+    }))), { label: '전달' });
+}
+
+/* ── 신고: 톡 서버 관리자에게 간다 ── */
+const REASONS: [ReportReason, string][] = [['spam', '광고·도배'], ['abuse', '욕설·괴롭힘'], ['sexual', '음란한 내용'], ['scam', '사기 의심'], ['illegal', '불법 내용'], ['minor', '청소년에게 해로움'], ['privacy', '개인정보 노출'], ['other', '그 밖']];
+export function openReport(c: MatrixClient, room: Room, m: Msg) {
+  const why = h('select', { class: 'inp' }, ...REASONS.map(([v, label]) => h('option', { value: v }, label)));
+  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '신고하기'), h('p', { class: 'talk-quote' }, m.body),
+    h('p', { class: 'muted' }, '이 메시지를 톡 서버 관리자에게 알려요.'), h('label', { class: 'field' }, '이유', why),
+    actBtn('신고하기', 'btn--block', async () => { await c.report(room.id, m.id, reportBody(why.value as ReportReason)); box.close(); toast('신고했어요'); })), { label: '신고하기' });
+}
+
+/* ── 사진·파일·링크 모아 보기 (불러온 대화에서) ── */
+const KIND: Record<DrawerItem['kind'], string> = { photo: '사진', video: '동영상', file: '파일', link: '링크' };
+export function openDrawer(msgs: readonly Msg[], jump: (id: string) => void) {
+  const all = Object.values(drawer(msgs.map(eventOf))).flat().sort((a, b) => b.ts - a.ts);
+  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '사진·파일·링크'), h('p', { class: 'muted' }, '불러온 대화에서 모았어요. 누르면 그 대화로 가요.'),
+    all.length ? h('div', { class: 'talk-people' }, ...all.map((x) => h('button', { class: 'talk-row', type: 'button', onclick: () => { box.close(); jump(x.eventId); } },
+      h('span', { class: 'talk-row__t' }, h('b', {}, x.name), h('small', {}, `${KIND[x.kind]} · ${new Date(x.ts).toLocaleDateString('ko-KR')}`))))) : h('p', { class: 'empty' }, '아직 없어요.')), { label: '사진·파일·링크' });
+}
+
+/* ── @부르기 자동 완성 ── */
+export const membersOf = (r: Room, me: string): Member[] => others(r, me).map((userId) => ({ userId, name: r.members[userId]!.name }));
+export function mentionBar(input: HTMLTextAreaElement, members: () => Member[]): HTMLElement {
+  const bar = h('div', { class: 'talk-reacts', hidden: true, role: 'group', 'aria-label': '부를 사람' });
+  const draw = () => {
+    const hit = suggest(input.value, input.selectionStart, members(), '');
+    bar.hidden = !hit; if (!hit) return;
+    set(bar, ...hit.list.map((m) => h('button', { class: 'talk-react', type: 'button', onclick: () => {
+      input.setRangeText(`@${m.name} `, hit.start, input.selectionStart, 'end'); input.focus(); input.dispatchEvent(new Event('input'));
+    } }, `@${m.name}`)));
+  };
+  input.addEventListener('input', draw); input.addEventListener('click', draw);
+  return bar;
+}
+
+/* ── 대화 속 추천 카드: 처음엔 꺼짐. 글은 이 기기 안에서만 읽는다 ── */
+// shortcut: 앱에 든 정보 카드 예시만 쓴다(광고 없음). GET /v1/ctx/catalog가 생기면 내려받은 목록으로 바꾼다
+const catalog = loadCatalog(CTX_SAMPLE, Date.now()).filter((e) => e.kind === 'info');
+const key = () => `kkb-ctx:${client?.session.userId ?? ''}`;
+function ctxPrefs(): CtxPrefs { try { return { ...CTX_DEFAULT, ...JSON.parse(localStorage.getItem(key()) ?? '{}') as Partial<CtxPrefs> }; } catch { return CTX_DEFAULT; } }
+function savePrefs(p: CtxPrefs) { try { localStorage.setItem(key(), JSON.stringify(p)); } catch { toast('이 브라우저에는 설정을 저장할 수 없어요.', 'err'); } cards.clear(); paint(); }
+const cards = new Map<string, CtxCard | null>(); // 메시지마다 한 번만 정한다: 다시 그려도 카드가 바뀌지 않게
+let shown: ShownLog[] = [];
+export function ctxCard(room: Room, m: Msg): HTMLElement | null {
+  const prefs = ctxPrefs();
+  if (!ctxActive(prefs) || m.deleted || m.image || m.file || m.poll || m.ts < prefs.consentAt) return null; // 켜기 전 대화는 읽지 않는다
+  const id = `${key()} ${m.id}`;
+  if (!cards.has(id)) {
+    // 나이를 아직 모르므로 청소년 기준으로 거른다. 14세 미만은 켤 때 확인한다
+    const r = cardFor({ text: m.body, room: room.id, roomInfo: { encrypted: room.encrypted, ttl: false, hidden: false }, band: 'teen', prefs, catalog, log: shown, now: Date.now() });
+    cards.set(id, r.card); shown = r.log;
+  }
+  const card = cards.get(id);
+  if (!card) return null;
+  return h('div', { class: 'talk-ctx' },
+    h('a', { href: new URL(card.url).hash }, h('small', {}, cardBadge(card, t)), h('b', {}, `${card.emoji ?? ''} ${card.title}`), card.sub ? h('span', {}, card.sub) : null),
+    h('button', { class: 'talk-dots', type: 'button', 'aria-label': t('ctx.mute'), onclick: () => savePrefs(muteTopic(ctxPrefs(), card.topic)) }, '✕'));
+}
+export function openCtxSetting() {
+  const p = ctxPrefs(), age = h('input', { type: 'checkbox' });
+  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '대화 속 추천 카드'), h('p', {}, CTX_CONSENT_TEXT),
+    ...(ctxActive(p) ? [actBtn('추천 카드 끄기', 'btn--block', async () => { savePrefs(withdrawCtxConsent(p)); box.close(); toast('추천 카드를 껐어요'); })]
+      : [h('label', { class: 'talk-check' }, age, '만 14세 이상이에요'), actBtn('동의하고 켜기', 'btn--block', async () => {
+        if (!age.checked) { toast('만 14세 이상만 켤 수 있어요.', 'err'); return; }
+        savePrefs(giveCtxConsent({ ...p, muted: [] }, Date.now())); box.close(); toast('지금부터 나누는 대화에 카드를 보여 드려요');
+      })])), { label: '대화 속 추천 카드' });
+}

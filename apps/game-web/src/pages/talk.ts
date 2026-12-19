@@ -30,7 +30,7 @@ export function talkListPage(): Page {
   };
   return talkPage('채팅', (c) => {
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
-    const rooms = [...c.rooms.values()].filter((r) => all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || ts(b) - ts(a));
+    const rooms = [...c.rooms.values()].filter((r) => all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
     if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구 화면에서 첫 대화를 시작해 보세요.'), h('a', { class: 'btn', href: '#/friends' }, '친구 찾기'))];
     const q = find.value.trim().toLowerCase();
     set(filters, filterButton('전체', 'all'), filterButton('읽지 않음', 'unread'), filterButton('단체', 'groups'));
@@ -43,7 +43,7 @@ export function talkListPage(): Page {
       if (r.invite) return inviteRow(c, r);
       const last = hit ?? msgs.at(-1), unread = all(r).reduce((s, x) => s + x.unread, 0);
       return h('li', {}, h('a', { class: 'talk-row', href: roomHref(r.id) }, avatar(name, face(r, me)),
-        h('span', { class: 'talk-row__t' }, h('b', {}, name), h('small', {}, last?.body ?? '새 대화')),
+        h('span', { class: 'talk-row__t' }, h('b', {}, `${r.fav ? '📌 ' : ''}${name}${c.muted.has(r.id) ? ' 🔕' : ''}`), h('small', {}, last?.body ?? '새 대화')),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread ? h('i', { 'aria-label': `안 읽은 메시지 ${unread}개` }, unread > 99 ? '99+' : fmtNum(unread)) : null)));
     }).filter((x) => x !== null);
     set(box, rows.length ? h('ul', { class: 'sheet talk-list' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : '찾는 대화가 없어요.'));
