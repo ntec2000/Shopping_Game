@@ -15,7 +15,7 @@ let loaded: Promise<void> | null = null;
 /** 한 번만 불러오고, 실패하면 모두 켜진 것으로 본다 */
 export const loadFeatures = () => (loaded ??= api.features().then((f) => { flags = f ?? {}; }, () => {}));
 /** 서버가 켰다고 답할 때만 여는 기능 */
-const OPT_IN: readonly Feature[] = ['goals', 'auction2', 'shopmall', 'talkgift', 'envelope', 'emoticon'];
+const OPT_IN: readonly Feature[] = ['goals', 'auction2', 'shopmall', 'talkgift', 'envelope', 'emoticon', 'donate'];
 export const featureOn = (f: Feature) => OPT_IN.includes(f) ? flags[f] === true : flags[f] !== false;
 export const routeFeature = (route: string) => ROUTES.find(([re]) => re.test(route))?.[1];
 export const routeOn = (route: string) => { const f = routeFeature(route); return !f || featureOn(f); };

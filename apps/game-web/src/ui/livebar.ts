@@ -10,12 +10,17 @@ import { art, type ArtKey } from './art.ts';
 import { liveNow, mmss, nextAuctionMs } from './live-time.ts';
 import { h, tr } from './dom.ts';
 import { talkLiveItems } from './talk-live-items.ts';
+import { feedItems, tickOff } from './live-items.ts';
 
 export interface LiveFeed {
   updatedAt: string;
   news: { title: string; url: string; source: string; at?: string | null }[];
   currents?: { title: string; url: string; source: string; at?: string | null }[] | null;
   weather: { city: string; temp: number; sky: 'sun' | 'cloud' | 'rain' | 'snow'; text: string; pm10?: number | null; pm10Grade?: string | null } | null;
+  /** 하루 늦은 종가. 공공데이터포털 금융위원회 */
+  stocks?: { date: string; items: { name: string; price: number; rate: number }[] } | null;
+  /** 광고주가 낸 글. 늘 '광고'로 표시한다 */
+  ads?: { title: string; url: string }[] | null;
   shows: { count: number; items: { title: string; place: string; source?: string; url?: string | null }[] } | null;
 }
 
@@ -27,29 +32,24 @@ export function liveFeed(): Promise<LiveFeed | null> {
 }
 
 export const liveBar = h('div', { class: 'xbar__tick-host' });
-mountTicker(liveBar, {
+const shopTick = mountTicker(liveBar, {
   label: 'LIVE',
   load: async () => {
     const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
-    const items: NewsItem[] = [...(notice.on ? notice.items : [])];
-    for (const n of f?.news ?? []) items.push({ title: n.title, href: n.url, source: n.source, urgent: false, at: n.at ?? null });
-    if (f?.weather) {
-      const w = f.weather;
-      items.push({ title: `${w.city} 날씨 ${Math.round(w.temp)}° ${w.text}${w.pm10 != null ? ` · 미세먼지 ${w.pm10Grade ?? ''} ${w.pm10}㎍/㎥` : ''}`, source: '기상청·에어코리아', urgent: false });
-    }
-    for (const event of f?.shows?.items ?? []) items.push({ title: `${event.title}${event.place ? ` · ${event.place}` : ''}`, href: '#/events', source: event.source ?? '공연·행사', urgent: false });
+    const items = feedItems(notice.on ? notice.items : [], f, tickOff());
     return { on: items.length > 0, speed: 'normal', items };
   },
 });
 
 /** 톡 목록의 한 줄 소식: 공지, 날씨, 행사, 뉴스 제목. 톡 목록을 처음 열 때 만든다 */
-let talkBar: HTMLElement | undefined;
+let talkBar: HTMLElement | undefined, talkTick: { refresh(): Promise<void> } | undefined;
+addEventListener('kkb-ticker', () => { void shopTick.refresh(); void talkTick?.refresh(); });
 export function talkLiveBar(): HTMLElement {
   if (talkBar) return talkBar;
   talkBar = h('div', { class: 'xbar__tick-host' });
-  mountTicker(talkBar, { label: '소식', load: async () => {
+  talkTick = mountTicker(talkBar, { label: '소식', load: async () => {
     const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
-    return { on: true, speed: 'normal', items: talkLiveItems(notice.on ? notice.items : [], f) };
+    return { on: true, speed: 'normal', items: talkLiveItems(notice.on ? notice.items : [], f, tickOff()) };
   } });
   return talkBar;
 }

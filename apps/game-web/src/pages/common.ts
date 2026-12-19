@@ -2,7 +2,7 @@ import { TALK } from '../talk/flag.ts';
 import { savedTalkSession } from '../api/talk-shop.ts';
 import { ApiFailure } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, toast } from '../ui/dom.ts';
+import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
 import type { Auction } from '../api/index.ts';
 import { SHOW_EXAMPLE_TAGS } from '../config.ts';
 
@@ -72,3 +72,10 @@ export function participantsLine(a: Auction) {
   return h('p', { class: 'people num' }, h('span', { class: 'people__dot', 'aria-hidden': 'true' }),
     a.participants ? `${fmtNum(a.participants)}명 참여 · 오늘 ${fmtNum(a.todayParticipants ?? 0)}명` : '아직 참여자가 없어요. 첫 참여자가 되어 보세요');
 }
+
+/** 누르면 끝날 때까지 잠기는 큰 단추 */
+export const claimBtn = (label: string, disabled: boolean, fn: () => Promise<void>) => {
+  const b = h('button', { type: 'button', class: 'btn btn--block btn--lg', disabled }, label);
+  b.addEventListener('click', () => void withBusy(b, async () => { try { await fn(); } catch (e) { showError(e); } }));
+  return b;
+};
