@@ -15,6 +15,7 @@ import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, me
 import { icGift } from '../ui/icons.ts';
 import { adTop } from '../ui/ads.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
+import { SUMMON } from '../talk/summon-data.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
 import { isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
@@ -151,6 +152,7 @@ function openSettings(c: MatrixClient) {
     menuGroup('알림과 잠금',
       menuRow('보안 점검', go(async () => { location.hash = '#/security'; })),
       canAsk ? menuRow('알림 켜기', go(async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); })) : null,
+      menuRow(c.account.get(SUMMON)?.off === true ? '경매 긴급 호출 알림 켜기' : '경매 긴급 호출 알림 끄기', go(async () => { const off = c.account.get(SUMMON)?.off !== true; await c.setAccount(SUMMON, { ...c.account.get(SUMMON), off }); toast(off ? '긴급 호출이 와도 알리지 않아요. 카드는 대화방에 남아요.' : '긴급 호출을 알려 드려요.'); })),
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
     menuGroup('화면', menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
     menuGroup('연결', menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
