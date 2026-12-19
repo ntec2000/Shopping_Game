@@ -39,7 +39,7 @@ final class Admin
         'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+    public const FEATURES = ['features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
     private const CAPS = ['lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
@@ -72,6 +72,14 @@ final class Admin
             $m === 'GET' && $p === '/v1/admin/me' => ['user' => $this->user],
             $m === 'GET' && $p === '/v1/admin/dashboard' => $this->dashboard(),
             $m === 'GET' && $p === '/v1/admin/users' => $this->users((string) ($q['q'] ?? '')),
+            $m === 'GET' && $p === '/v1/admin/reports' => (new ReportSanctions($this->db))->reports($q['status'] ?? 'open'),
+            $m === 'GET' && $p === '/v1/admin/sanctions' => (new ReportSanctions($this->db))->sanctions($q['active'] ?? '1'),
+            $m === 'POST' && preg_match('#^/v1/admin/reports/([1-9][0-9]{0,17})/(hide|action|dismiss)$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'report.' . $mm[2], fn () => (new ReportSanctions($this->db))->decide((int) $mm[1], $mm[2], $b())),
+            $m === 'POST' && preg_match('#^/v1/admin/users/([^/]{1,765})/sanction$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'sanction.create', fn () => (new ReportSanctions($this->db))->sanction(rawurldecode($mm[1]), $b())),
+            $m === 'POST' && preg_match('#^/v1/admin/sanctions/([1-9][0-9]{0,17})/lift$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'sanction.lift', fn () => (new ReportSanctions($this->db))->lift((int) $mm[1], $b())),
             $m === 'POST' && $p === '/v1/admin/points' => $this->points($b()),
             $m === 'GET' && $p === '/v1/admin/policy' => $this->policy(),
             $m === 'POST' && $p === '/v1/admin/policy' => $this->savePolicy($b()),
@@ -152,6 +160,27 @@ final class Admin
     private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }
+
+    /** 신규 관리 경로는 변경·멱등 응답·감사 기록을 한 번에 저장한다. */
+    private function moderationWrite(Request $req, string $action, callable $fn): array
+    {
+        $key = $req->header('idempotency-key') ?? '';
+        // 기존 관리자 화면은 키를 보내지 않는다. 그 경우에도 변경과 감사는 함께 확정한다.
+        if ($key === '') return $this->db->tx(fn () => $this->logged($action, $fn()));
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+        $uid = 'admin:' . substr(hash('sha256', $this->user), 0, 30);
+        $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
+        return $this->db->tx(function () use ($uid, $key, $hash, $action, $fn) {
+            $this->db->run("INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, 200, 'null')
+                ON DUPLICATE KEY UPDATE idem_key = idem_key", [$uid, $key, $action, $hash]);
+            $saved = $this->db->one('SELECT request_hash, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ? FOR UPDATE', [$uid, $key]);
+            if (!hash_equals($saved['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+            if ($saved['response_json'] !== 'null') return json_decode($saved['response_json'], true, 512, JSON_THROW_ON_ERROR);
+            $result = $this->logged($action, $fn());
+            $this->db->run('UPDATE kg_idempotency SET response_json = ? WHERE user_id = ? AND idem_key = ?', [json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $uid, $key]);
+            return $result;
+        });
+    }
 
     // ───────── 로그인·세션 ─────────
     private function login(Request $req): array

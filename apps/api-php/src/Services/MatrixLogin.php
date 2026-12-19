@@ -41,6 +41,7 @@ final class MatrixLogin
 
         [$uid, $merged, $isNew] = $this->db->tx(function () use ($mxid, $current) {
             $own = $this->db->one('SELECT user_id FROM kg_matrix_accounts WHERE matrix_user_id = ? FOR UPDATE', [$mxid]);
+            (new ReportSanctions($this->db))->assertAllowed(...array_values(array_unique(array_filter([$current, $own['user_id'] ?? null]))));
             $freeGuest = $current !== null && $this->isFreeGuest($current);
             if ($own) {
                 $uid = $own['user_id'];

@@ -61,6 +61,9 @@ final class App
     public Raffle $raffle;
     public Extras $extras;
     public Social $social;
+    public Services\ContextCards $contextCards;
+    public Services\Envelopes $envelopes;
+    public Services\ReportSanctions $moderation;
     public LottoDraws $lotto;
     public Market $market;
     public Perks $perks;
@@ -106,6 +109,9 @@ final class App
         $this->raffle = new Raffle($db, $ledger);
         $this->extras = new Extras($db, $ledger);
         $this->social = new Social($db, $ledger);
+        $this->contextCards = new Services\ContextCards($db);
+        $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
+        $this->moderation = new Services\ReportSanctions($db);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
@@ -140,6 +146,7 @@ final class App
     public function handle(Request $req): array
     {
         try {
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
@@ -155,11 +162,31 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/live') return [200,$this->liveFeed->feed()];
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
+            $this->moderation->assertAllowed($uid);
+            if ($req->method === 'GET' && in_array(rtrim($req->path, '/'), ['/v1/rewards/summary', '/v1/summary'], true)) $this->envelopes->refundExpired($uid);
+            $envelopeId = null;
+            if (preg_match('~^/v1/envelopes/([a-f0-9]{32})(?:/open)?/?$~D', $req->path, $match)
+                && in_array($req->method, ['GET', 'POST'], true)) {
+                $envelopeId = $match[1];
+                $this->envelopes->refund($envelopeId);
+            }
             $route = $this->route($req);
             if ($route === null) throw ApiError::notFound('없는 경로예요');
             [$name, $fn] = $route;
+            if (rtrim($req->path, '/') === '/v1/envelopes' || $envelopeId !== null) $this->envelopes->enabled();
             if ($req->method === 'POST') {
                 $this->rateLimit($uid);
+                if (rtrim($req->path, '/') === '/v1/ctx/impressions') {
+                    if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+                    return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
+                }
+                if (in_array(rtrim($req->path, '/'), ['/v1/reports', '/v1/envelopes', '/v1/gifts'], true) || $envelopeId !== null) {
+                    try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
+                    catch (ApiError $e) {
+                        if ($envelopeId !== null && $e->codeName === 'ENVELOPE_EXPIRED') $this->envelopes->refund($envelopeId);
+                        throw $e;
+                    }
+                }
                 return $this->idempotent($uid, $req, $name, fn (string $key) => $fn($uid, $key));
             }
             return [200, $fn($uid, '')];
@@ -167,6 +194,10 @@ final class App
             $headers = $e->retryAfterMs ? ['Retry-After' => (string) max(1, (int) ceil($e->retryAfterMs / 1000))] : [];
             return [$e->status, ['code' => $e->codeName, 'message' => $e->getMessage()] + ($e->retryAfterMs ? ['retryAfterMs' => $e->retryAfterMs] : []), $headers];
         } catch (\Throwable $e) {
+            if (rtrim($req->path, '/') === '/v1/ctx/impressions') {
+                error_log('[kg-api] ctx impressions failed');
+                return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
+            }
             error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
             Perks::logError($this->db, get_class($e), $req->path, $e->getMessage());
             return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
@@ -205,6 +236,10 @@ final class App
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
         $routes = [
+            ['POST', '#^/v1/ctx/impressions$#', fn ($u) => $this->contextCards->impressions($u, $body())],
+            ['POST', '#^/v1/envelopes$#', fn ($u) => $this->envelopes->create($u, $body())],
+            ['GET', '#^/v1/envelopes/([a-f0-9]{32})$#', fn ($u, $k, $a) => $this->envelopes->view($u, $a)],
+            ['POST', '#^/v1/envelopes/([a-f0-9]{32})/open$#', fn ($u, $k, $a) => $this->envelopes->open($u, $a, $body())],
             ['POST','#^/v1/lounge/clear$#',fn($u,$k)=>$this->rewards->lounge($u,$body(),$k)],
             ['GET','#^/v1/prize/wheel$#',fn($u)=>$this->plans->wheel($u,is_string($req->query['store']??null)?$req->query['store']:'')],
             ['POST','#^/v1/prize/draw$#',fn($u)=>$this->plans->draw($u,$body())],
@@ -252,7 +287,7 @@ final class App
             ['GET', '#^/v1/favorites$#', fn ($u) => $this->market->favorites($u)],
             ['POST', '#^/v1/favorites$#', fn ($u) => $this->market->favorite($u, $body()['kind'] ?? null, $body()['ref'] ?? null, ($body()['on'] ?? true) === true)],
             ['POST', "#^/v1/reviews/$id$#", fn ($u, $k, $a) => $this->market->writeReview($u, (string) $a, $body())],
-            ['POST', '#^/v1/reports$#', fn ($u) => $this->market->report($u, $body()['kind'] ?? null, $body()['ref'] ?? null, $body()['reason'] ?? null)],
+            ['POST', '#^/v1/reports$#', fn ($u) => array_key_exists('ref', $body()) ? $this->market->report($u, $body()['kind'] ?? null, $body()['ref'], $body()['reason'] ?? null) : $this->moderation->report($u, $body())],
             ['GET', '#^/v1/season$#', fn () => $this->market->season()],
             ['GET', '#^/v1/level$#', fn ($u) => $this->market->level($u)],
             ['GET', '#^/v1/lotto/draws$#', fn () => $this->lotto->feed()],
@@ -310,6 +345,26 @@ final class App
             }
         }
         return null;
+    }
+
+    /** 신규 포인트 이동과 멱등 응답을 함께 확정한다. 실패는 모두 롤백한다. */
+    private function atomicIdempotent(string $uid, Request $req, string $route, callable $fn): array
+    {
+        $key = $req->header('idempotency-key') ?? '';
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+        $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
+        return $this->db->tx(function () use ($uid, $key, $hash, $route, $fn) {
+            (new Ledger($this->db, $this->cfg))->lockWallet($uid);
+            $row = $this->db->one('SELECT request_hash, status_code, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
+            if ($row) {
+                if (!hash_equals($row['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+                return [(int) $row['status_code'], json_decode($row['response_json'], true)];
+            }
+            $result = $fn();
+            $this->db->run('INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, ?, ?)',
+                [$uid, $key, substr($route, 0, 100), $hash, 200, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+            return [200, $result];
+        });
     }
 
     /** 같은 키·같은 요청 → 저장된 응답. 같은 키·다른 요청 → 409. 동시 같은 키는 PK 충돌로 한쪽만 기록. */

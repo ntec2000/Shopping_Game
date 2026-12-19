@@ -106,7 +106,7 @@ final class Social
         return $this->me($uid);
     }
 
-    private function verified(string $uid): bool
+    public function verified(string $uid): bool
     {
         return ($this->db->one('SELECT kind FROM kg_accounts WHERE user_id = ?', [$uid])['kind'] ?? '') === 'KAKKABA'
             || $this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ?', [$uid]) !== null;
@@ -114,7 +114,38 @@ final class Social
 
     private function sum(string $col, string $uid, int $sinceMs): int
     {
-        return (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) s FROM kg_gifts WHERE $col = ? AND created_at >= ?", [$uid, Db::msToDt($sinceMs)])['s'] ?? 0);
+        $since = Db::msToDt($sinceMs);
+        $gifts = (int) $this->db->one("SELECT COALESCE(SUM(amount),0) s FROM kg_gifts WHERE $col = ? AND created_at >= ?", [$uid, $since])['s'];
+        $sql = $col === 'from_user'
+            ? 'SELECT COALESCE(SUM(amount),0) s FROM kg_envelopes WHERE from_user = ? AND created_at >= ?'
+            : 'SELECT COALESCE(SUM(amount),0) s FROM kg_envelope_opens WHERE user_id = ? AND created_at >= ?';
+        try { return $gifts + (int) $this->db->one($sql, [$uid, $since])['s']; }
+        catch (\PDOException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) !== 1146) throw $e;
+            return $gifts;
+        }
+    }
+
+    public function requireSender(string $uid, int $now): void
+    {
+        if (!$this->verified($uid)) throw ApiError::conflict('VERIFY_FIRST', '회원 연결을 해야 보낼 수 있어요');
+        $created = Db::dtToMs($this->db->one('SELECT created_at FROM kg_accounts WHERE user_id = ?', [$uid])['created_at'] ?? null) ?? $now;
+        if ($now - $created < self::AGE_DAYS * 86_400_000) throw ApiError::conflict('TOO_NEW', '가입하고 7일이 지나면 보낼 수 있어요');
+    }
+
+    /** 선물과 봉투 모두 지갑을 잠근 뒤 같은 한도를 검사한다. 환불로 송신 한도를 되살리지 않는다. */
+    public function checkSendLimits(string $uid, int $amount, int $now): void
+    {
+        $day = strtotime(Db::kstDay($now) . ' 00:00:00 UTC') * 1000 - 9 * 3_600_000;
+        $month = strtotime(substr(Db::kstDay($now), 0, 7) . '-01 00:00:00 UTC') * 1000 - 9 * 3_600_000;
+        if ($this->sum('from_user', $uid, $day) + $amount > self::GIFT_DAY) throw ApiError::conflict('GIFT_DAY_LIMIT', '오늘 보낼 수 있는 선물을 다 썼어요');
+        if ($this->sum('from_user', $uid, $month) + $amount > self::GIFT_MONTH) throw ApiError::conflict('GIFT_MONTH_LIMIT', '이번 달 보낼 수 있는 선물을 다 썼어요');
+    }
+
+    public function checkReceiveLimit(string $uid, int $amount, int $now): void
+    {
+        $day = strtotime(Db::kstDay($now) . ' 00:00:00 UTC') * 1000 - 9 * 3_600_000;
+        if ($this->sum('to_user', $uid, $day) + $amount > self::RECEIVE_DAY) throw ApiError::conflict('RECEIVE_LIMIT', '오늘 받을 수 있는 선물을 넘어요');
     }
 
     public function gift(string $uid, array $b): array
@@ -134,18 +165,18 @@ final class Social
         $created = Db::dtToMs((string) ($this->db->one('SELECT created_at FROM kg_accounts WHERE user_id = ?', [$uid])['created_at'] ?? Db::msToDt($now)));
         if ($now - $created < self::AGE_DAYS * 86_400_000) throw ApiError::conflict('TOO_NEW', '가입하고 7일이 지나면 선물할 수 있어요');
         $dayStart = strtotime(Db::kstDay($now) . ' 00:00:00 UTC') * 1000 - 9 * 3_600_000;
-        $monthStart = strtotime(substr(Db::kstDay($now), 0, 7) . '-01 00:00:00 UTC') * 1000 - 9 * 3_600_000;
         $id = bin2hex(random_bytes(16));
-        $this->db->tx(function () use ($uid, $to, $amount, $memo, $id, $dayStart, $monthStart, $nick) {
-            foreach ($uid < $to ? [$uid, $to] : [$to, $uid] as $u) $this->ledger->lockWallet($u); // 항상 같은 순서로 잠가 교착을 막는다
-            if ($this->sum('from_user', $uid, $dayStart) + $amount > self::GIFT_DAY) throw ApiError::conflict('GIFT_DAY_LIMIT', '오늘 보낼 수 있는 선물을 다 썼어요 (하루 ' . number_format(self::GIFT_DAY) . 'P)');
-            if ($this->sum('from_user', $uid, $monthStart) + $amount > self::GIFT_MONTH) throw ApiError::conflict('GIFT_MONTH_LIMIT', '이번 달 보낼 수 있는 선물을 다 썼어요 (한 달 ' . number_format(self::GIFT_MONTH) . 'P)');
-            if ($this->sum('to_user', $to, $dayStart) + $amount > self::RECEIVE_DAY) throw ApiError::conflict('RECEIVE_LIMIT', '받는 사람이 오늘 받을 수 있는 선물을 넘어요');
+        $transfer = function () use ($uid, $to, $amount, $memo, $id, $nick) {
+            foreach ($uid < $to ? [$uid, $to] : [$to, $uid] as $u) $this->ledger->lockWallet($u); // 송수신 지갑을 잠가 봉투와 한도를 공유한다
+            $now = $this->db->nowMs();
+            $this->checkSendLimits($uid, $amount, $now);
+            $this->checkReceiveLimit($to, $amount, $now);
             $me = $this->db->one('SELECT nickname FROM kg_reward_wallets WHERE user_id = ?', [$uid])['nickname'] ?? '회원';
             $this->ledger->credit($uid, -$amount, "선물 보냄: $nick", "pgift:out:$id");
             $this->ledger->credit($to, $amount, "선물 받음: $me", "pgift:in:$id");
             $this->db->run('INSERT INTO kg_gifts (id, from_user, to_user, amount, memo) VALUES (?, ?, ?, ?, ?)', [$id, $uid, $to, $amount, $memo ?: null]);
-        });
+        };
+        if ($this->db->pdo->inTransaction()) $transfer(); else $this->db->tx($transfer);
         return ['id' => $id, 'to' => $nick, 'amount' => $amount, 'balance' => (int) $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'],
             'sentToday' => $this->sum('from_user', $uid, $dayStart)];
     }

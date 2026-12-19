@@ -51,7 +51,13 @@ final class MediaDelete
 
             $deleted = 0;
             foreach ($this->mediaIds(is_array($e['content'] ?? null) ? $e['content'] : []) as $id) {
-                [$s] = ($this->http)('DELETE', "$base/_synapse/admin/v1/media/" . rawurlencode($this->cfg['serverName']) . '/' . rawurlencode($id), $this->cfg['adminToken']);
+                $url = "$base/_synapse/admin/v1/media/" . rawurlencode($this->cfg['serverName']) . '/' . rawurlencode($id);
+                // 전달한 파일도 있으므로 원본과 미리보기의 업로더를 각각 확인한다.
+                [$s, $media] = ($this->http)('GET', $url, $this->cfg['adminToken']);
+                if ($s !== 200 && $s !== 404) return [502, self::err('MATRIX_ERROR', '사진을 지우지 못했어요. 잠시 후 다시 시도하세요')]; // 누가 올렸는지 모르면 지우지 않고 알린다
+                $info = is_array($media) ? ($media['media_info'] ?? null) : null;
+                if ($s !== 200 || !is_array($info) || ($info['user_id'] ?? null) !== $me) continue;
+                [$s] = ($this->http)('DELETE', $url, $this->cfg['adminToken']);
                 if ($s === 200) $deleted++;
                 elseif ($s !== 404) return [502, self::err('MATRIX_ERROR', '사진을 지우지 못했어요. 잠시 후 다시 시도하세요')]; // 404는 이미 지워짐
             }
