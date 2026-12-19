@@ -69,7 +69,7 @@ function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
 }
 
 const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|com\.kkakkabatalk\.\w+)$/;
-const GONE = '삭제된 메시지예요';
+const GONE = '삭제된 메시지예요', STATUS = 'com.kkakkabatalk.status';
 const sawUntil = (room: Room, user: string, ts: number) => { room.reads[user] = Math.max(room.reads[user] ?? 0, ts); };
 const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
 
@@ -139,7 +139,7 @@ export class MatrixClient {
   onChange: () => void = () => {};
   /** 접속한 뒤 다른 사람이 보낸 새 글 (알림용) */
   onMessage: (room: Room, msg: Msg) => void = () => {};
-  me: { name: string; avatar?: string };
+  me: { name: string; avatar?: string; status?: string };
   onLogout: () => void = () => {};
   /** 알림을 끈 방 */
   muted = new Set<string>();
@@ -248,9 +248,15 @@ export class MatrixClient {
     room.prev = res.end ?? '';
     this.onChange();
   }
+  /** 누구나 볼 수 있는 프로필. 상태 메시지는 Matrix 1.16 추가 칸이라 옛 서버에는 없을 수 있다 */
+  async profile(user: string): Promise<{ name: string; avatar?: string; status: string }> {
+    const p = await this.call<Record<string, unknown>>('GET', `/profile/${encodeURIComponent(user)}`);
+    return { name: str(p.displayname), avatar: str(p.avatar_url) || undefined, status: str(p[STATUS]).slice(0, 60) };
+  }
+  async setStatus(text: string) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/${STATUS}`, { [STATUS]: text }); await this.loadMe(); }
   async loadMe() {
-    const p = await this.call<{ displayname?: string; avatar_url?: string }>('GET', `/profile/${encodeURIComponent(this.session.userId)}`);
-    this.me = { name: p.displayname || this.me.name, avatar: p.avatar_url || undefined }; this.onChange();
+    const p = await this.profile(this.session.userId);
+    this.me = { name: p.name || this.me.name, avatar: p.avatar, status: p.status }; this.onChange();
   }
   async setName(displayname: string) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); }
   async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); }

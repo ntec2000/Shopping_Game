@@ -2,6 +2,9 @@ import { forwardContent } from '../src/talk/kit/extras.ts';
 import { aggregate, reactionContent } from '../src/talk/kit/reactions.ts';
 import { POLL_RESPONSE, POLL_START, pollStart, pollVote, tally } from '../src/talk/kit/poll.ts';
 import { pin } from '../src/talk/kit/pins.ts';
+import { CAL, upsert } from '../src/talk/app/calendar.ts';
+import { befriend, blockedOf, friendsOf, setBlocked } from '../src/talk/friends.ts';
+import { myEvents } from '../src/talk/remind.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applySync, fullId, isChat, MatrixClient, MatrixError, roomTitle, safeTransport, stateOf, statesOf, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
@@ -287,4 +290,22 @@ test('방 상태·내 설정·우리 기능 이벤트를 받고, 게시판 같�
     assert.equal(r.mine.get('com.kkakkabatalk.translate')?.on, true);
     assert.equal((stateOf(r, 'm.room.power_levels').users as Record<string, number>)[c.session.userId], 100);
   } finally { c.stop(); s.closeAllConnections(); s.close(); }
+});
+
+test('친구 추가·차단·상태 메시지·일정이 톡 계정에 남는다', async () => {
+  const s = fakeMatrix(), base = await listen(s), log = async () => new MatrixClient(await MatrixClient.login('minsu', 'test', base), base);
+  const c = await log(), jiyu = '@jiyu:kkakkabatalk.test';
+  try {
+    await befriend(c, jiyu); await befriend(c, jiyu); await setBlocked(c, jiyu, true);
+    await c.setStatus('가게에 있어요');
+    await c.setAccount(CAL, { events: upsert([], { id: 'a', kind: 'personal', title: '장보기', start: Date.now() + 60_000, remind: [0] }) });
+    const again = await log(); void again.start();
+    for (let i = 0; i < 100 && !again.ready; i++) await new Promise((r) => setTimeout(r, 20));
+    again.stop();
+    assert.deepEqual([Object.keys(friendsOf(again).friends), blockedOf(again)], [[jiyu], [jiyu]]);
+    assert.equal((await again.profile(c.session.userId)).status, '가게에 있어요');
+    assert.deepEqual(myEvents(again).map((e) => e.title), ['장보기']);
+    again.account.set(CAL, { events: [{ id: 1 }, null, 'x'] });
+    assert.deepEqual(myEvents(again), []); // 모양이 틀린 값은 버린다
+  } finally { s.closeAllConnections(); s.close(); }
 });

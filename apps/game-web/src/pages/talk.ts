@@ -1,6 +1,10 @@
 import { fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { qrImg } from '../ui/qr.ts';
 import { shrink } from '../ui/image.ts';
+import { friendList } from '../talk/kit/contacts.ts';
+import { befriend, blockedOf, friendsOf, setBlocked } from '../talk/friends.ts';
+import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, end, jpegBlob, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
 import { fullId, isChat, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
@@ -53,6 +57,7 @@ export function talkListPage(): Page {
 
 function openProfile(c: MatrixClient) {
   const name = h('input', { class: 'inp', maxlength: 30, required: true, value: c.me.name });
+  const status = h('input', { class: 'inp', maxlength: 60, value: c.me.status ?? '', placeholder: '예: 오늘은 가게에 있어요' });
   const save = h('button', { class: 'btn btn--block', type: 'submit' }, '저장');
   const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
   const face = h('div', { class: 'talk-face' }, avatar(c.me.name, c.me.avatar));
@@ -65,24 +70,24 @@ function openProfile(c: MatrixClient) {
       try { await c.setAvatar(jpegBlob(url)); set(face, avatar(c.me.name, c.me.avatar)); toast('프로필 사진을 바꿨어요'); } catch (e) { toast(message(e), 'err'); }
     });
   });
-  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), face, pick, file, h('label', { class: 'field' }, '이름', name), save);
+  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), face, pick, file, h('label', { class: 'field' }, '이름', name), h('label', { class: 'field' }, '상태 메시지 (모두에게 보여요)', status), save);
   const m = openModal(form, { label: '내 프로필' });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault(); const v = name.value.trim(); if (!v) return;
-    void withBusy(save, async () => { try { await c.setName(v); m.close(); toast('이름을 바꿨어요'); } catch (e) { toast(message(e), 'err'); } });
+    void withBusy(save, async () => { try { if (v !== c.me.name) await c.setName(v); if (status.value.trim() !== (c.me.status ?? '')) await c.setStatus(status.value.trim()); m.close(); toast('프로필을 저장했어요'); } catch (e) { toast(message(e), 'err'); } });
   });
 }
 
 export function friendsPage(): Page {
   const open = (c: MatrixClient, id: string) => async () => { location.hash = roomHref(await c.openDm(id)); };
-  const input = h('input', { class: 'inp', 'aria-label': '친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true });
+  const input = h('input', { class: 'inp', 'aria-label': '친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true, value: (new URLSearchParams(location.hash.split('?')[1] ?? '').get('add') ?? '').slice(0, 255) }); // 친구가 보낸 링크로 들어오면 아이디를 채운다
   const btn = h('button', { class: 'btn', type: 'submit' }, '대화하기');
   const form = h('form', { class: 'talk-add' }, input, btn);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const c = client, id = c && fullId(input.value, c.session.userId);
     if (!c || !id || id === c.session.userId) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; }
-    void withBusy(btn, async () => { try { await open(c, id)(); } catch (e) { toast(message(e), 'err'); } });
+    void withBusy(btn, async () => { try { await befriend(c, id); await open(c, id)(); } catch (e) { toast(message(e), 'err'); } });
   });
   const gName = h('input', { class: 'inp', 'aria-label': '단체방 이름', placeholder: '단체방 이름', maxlength: 40, required: true });
   const gIds = h('input', { class: 'inp', 'aria-label': '초대할 친구 아이디들', placeholder: '친구 아이디 (쉼표로 구분)', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true });
@@ -95,22 +100,38 @@ export function friendsPage(): Page {
     if (!name || !ids.length || ids.some((x) => !x || x === c.session.userId)) { toast('방 이름과 친구 아이디를 다시 확인해 주세요.', 'err'); return; }
     void withBusy(gBtn, async () => { try { location.hash = roomHref(await c.openGroup(name, ids as string[])); } catch (e) { toast(message(e), 'err'); } });
   });
-  const meBox = h('section', { class: 'sheet' }), list = h('section', { class: 'sheet' });
-  const add = h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '새 대화')), form);
+  const search = h('input', { class: 'inp', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디로 찾기', autocomplete: 'off' }), people = h('div', {});
+  const meBox = h('section', { class: 'sheet' }), list = h('section', { class: 'sheet' }, search, people);
+  const add = h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '친구 추가·새 대화')), form);
   return talkPage('친구', (c) => {
     const me = c.session.userId, friends = new Map<string, { name: string; avatar?: string }>();
     for (const r of c.rooms.values()) if (!r.invite) for (const id of others(r, me)) friends.set(id, r.members[id]!);
     const canAsk = 'Notification' in window && Notification.permission === 'default';
-    set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, c.me.name), h('small', {}, me))),
+    set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, c.me.name), c.me.status ? h('small', {}, c.me.status) : null, h('small', {}, me))),
       h('div', { class: 'talk-mine' }, actBtn('프로필', 'btn--sm btn--ghost', async () => openProfile(c)),
+        h('a', { class: 'btn btn--sm btn--ghost', href: '#/calendar' }, '달력'),
+        actBtn('내 아이디 보내기', 'btn--sm btn--ghost', async () => {
+          const url = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;
+          const send = actBtn('주소 보내기', 'btn--block', async () => { try { if (navigator.share) await navigator.share({ text: `까까바톡에서 친구해요! ${url}` }); else { await navigator.clipboard.writeText(url); toast('친구 추가 주소를 복사했어요'); } } catch { /* 공유 창을 닫은 것 */ } });
+          openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '내 친구 추가 QR'), qrImg(url, '내 친구 추가 QR 코드'), h('p', { class: 'muted' }, '친구가 휴대폰 카메라로 찍으면 내 아이디가 채워져요.'), send), { label: '내 친구 추가 QR' });
+        }),
         canAsk ? actBtn('알림 켜기', 'btn--sm btn--ghost', async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); paint(); }) : null,
         actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await c.logout().catch(() => {}); end(); })));
-    set(list, h('div', { class: 'sheet__head' }, h('h2', {}, `대화한 친구 ${friends.size}`)),
-      friends.size ? h('ul', { class: 'talk-list' }, ...[...friends].sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko')).map(([id, f]) => {
-        const b = actBtn('', '', open(c, id)); b.className = 'talk-row';
-        b.append(avatar(f.name, f.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, f.name), h('small', {}, id)));
-        return h('li', {}, b);
-      })) : h('p', { class: 'muted' }, '대화를 시작하면 여기에 보여요.'));
+    const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
+    const row = (id: string, name: string, small: string) => {
+      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, name), h('small', {}, small)));
+      b.className = 'talk-row'; return h('li', {}, b);
+    };
+    const drawList = () => {
+      const q = search.value.trim(), mine = friendList(data, names, blocked, q);
+      const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && (!q || f.name.toLowerCase().includes(q.toLowerCase()) || id.includes(q.toLowerCase()))).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
+      const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
+      set(people, h('h3', {}, `친구 ${mine.length}`), mine.length ? h('ul', { class: 'talk-list' }, ...mine.map((f) => row(f.id, f.name, `${f.fav ? '★ ' : ''}${f.id}`))) : h('p', { class: 'muted' }, q ? '찾는 친구가 없어요.' : '아이디로 친구를 추가해 보세요.'),
+        met.length ? h('h3', {}, `대화한 사람 ${met.length}`) : null, met.length ? h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, id))) : null,
+        hidden.length ? h('details', {}, h('summary', {}, `숨긴 친구 ${hidden.length}`), h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, id)))) : null,
+        blocked.length ? h('details', {}, h('summary', {}, `차단한 사람 ${blocked.length}`), h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, id)), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
+    };
+    search.oninput = drawList; drawList();
     return [meBox, add, group, list];
   });
 }

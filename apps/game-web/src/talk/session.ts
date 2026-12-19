@@ -3,6 +3,7 @@ import { h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
+import { watchReminders } from './remind.ts';
 import { leaveShop } from '../api/talk-shop.ts';
 import { MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
@@ -18,6 +19,7 @@ export const paint = () => {
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };
 
+let quiet = () => {};
 function begin(s: Session) {
   client = new MatrixClient(s);
   client.onChange = paint;
@@ -25,6 +27,7 @@ function begin(s: Session) {
   client.onMessage = alertMsg;
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
   void client.start();
+  quiet(); quiet = watchReminders(client);
 }
 /** 보고 있지 않은 방의 새 글을 알린다. shortcut: 화면이 열려 있을 때만. 앱을 닫아도 오는 알림은 푸시 서버가 생기면 붙인다 */
 function alertMsg(room: Room, m: Msg) {
@@ -41,7 +44,7 @@ function alertMsg(room: Room, m: Msg) {
 }
 export function end() {
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
-  client?.stop(); client = null; faces.clear(); leaveShop();
+  quiet(); client?.stop(); client = null; faces.clear(); leaveShop();
   try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
 }
