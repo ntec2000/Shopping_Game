@@ -28,20 +28,21 @@ body { background: var(--bg); color: var(--ink); }
 /* 제목 글꼴 */
 .sheet__head h2, .topbar__title, .x-h, .x-hero__t, .x-card__t { font-family: var(--display); font-weight: 900; letter-spacing: -.02em; }
 
-/* 셸: 아래 탭은 떠 있는 둥근 막대 */
+/* 셸: 아래 탭은 화면 맨 아래에 붙은 막대. 본문 스크롤 칸 밖에 있어 내용을 가리지 않는다 */
 .topbar { background: color-mix(in srgb, var(--bg) 90%, transparent); }
 .tabbar { background: #151517; border: 1px solid #2c2c31; }
-@media (max-width: 899px) {
+@media (max-width: 1023px) {
   .app { height: 100dvh; min-height: 0; overflow: hidden; }
   .topbar { flex: none; }
-  .main { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scroll-padding-bottom: 24px; padding-bottom: 32px; }
-  .tabbar { position: relative; flex: none; left: auto; transform: none; width: calc(100% - 24px); max-width: 456px; bottom: auto; margin: 32px auto max(10px, env(safe-area-inset-bottom)); border-radius: 32px; padding-bottom: 0; overflow: visible; box-shadow: 0 12px 30px rgb(0 0 0 / .5); }
+  .main { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scroll-padding-bottom: 16px; padding-bottom: 20px; }
+  .tabbar { position: relative; flex: none; left: auto; transform: none; width: 100%; max-width: none; margin: 0; border-width: 1px 0 0; }
+  .tab-live__btn { position: static; transform: none; margin: 0; width: 34px; height: 34px; }
   .tabbar a { min-height: 62px; }
 }
 .tabbar a { color: #9c9ca3; }
 .tabbar a[aria-current='page'] { color: #f5f5f2; }
 .tabbar a[aria-current='page']::before { background: var(--lime); }
-.tab-live__btn { background: var(--lime); color: var(--on-lime); box-shadow: 0 0 0 4px #151517; }
+.tab-live__btn { background: var(--lime); color: var(--on-lime); box-shadow: none; }
 .sheet { background: var(--surface); border-color: var(--line); }
 
 /* ── 맨 위 실시간 줄: 뉴스·공연 흐름 + 날씨 칩 ── */
