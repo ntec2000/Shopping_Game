@@ -9,3 +9,14 @@
 .club-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:8px; }
 .club-photos img { display:block; width:100%; height:auto; border-radius:10px; }
 .club-row { display:flex; flex-wrap:wrap; gap:8px; }
+.club { display:flex; flex-wrap:wrap; gap:8px; }
+.club > :not(.btn) { flex:1 1 100%; margin:0; }
+.club > .btn { flex:none; min-width:0; padding:0 14px; font-size:.9375rem; }
+.club h2, .club h3 { margin:6px 0 0; }
+.club p { margin:0; }
+.club-panel { display:flex; flex-wrap:wrap; gap:8px; background:var(--surface); }
+.club-panel > :not(.btn) { flex:1 1 100%; }
+.club-panel > .btn { flex:none; min-width:0; padding:0 14px; font-size:.9375rem; }
+.club-photos:empty { display:none; }
+.club-panel > a.btn:first-child { width:100%; justify-content:flex-start; padding:0; background:none; border:0; color:var(--ink); font-size:1.0625rem; text-align:left; }
+.mdl .club { display:grid; }

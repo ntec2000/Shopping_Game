@@ -29,10 +29,10 @@ export function roomPage(id: string): Page {
   const clip = h('button', { class: 'btn btn--ghost talk-pic', type: 'button', 'aria-label': '사진·파일 보내기' }, '첨부');
   const form = h('form', { class: 'talk-send' }, clip, pick, input, btn);
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
-  const plusBtn = actBtn('더하기', 'btn--ghost', async () => { if (plus) await plus.open(); });
-  plusBtn.disabled = true; form.insertBefore(plusBtn, input);
-  void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input })).then((p) => {
-    if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = false; form.classList.add('room-plus-send'); paint();
+  const plusBtn = actBtn('＋', 'btn--ghost talk-pic', async () => { if (plus) await plus.open(); });
+  plusBtn.disabled = true; plusBtn.setAttribute('aria-label', '더하기'); form.insertBefore(plusBtn, input);
+  void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input, attach: () => pick.click() })).then((p) => {
+    if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = false; clip.hidden = true; paint();
   }).catch(() => { plusBtn.remove(); });
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });
   // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.

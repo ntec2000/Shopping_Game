@@ -1,15 +1,15 @@
 import '../club.css';
 import { h } from '../ui/dom.ts';
 import { talkPage, txnId } from '../talk/session.ts';
-import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { ARTICLE, article, boardRule, readingMinutes, claps, clapContent, CLAP, SUBSCRIBE, subscribeRecord, canRepost, quoteNote } from '../talk/app/blog.ts';
 import { openReport } from '../talk/room-tools.ts';
-import { KIND, kindState, record, str, href, link, field, panel, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, photos, friends, inviteButton, roomId, ownerOf } from './club.ts';
+import { kindState, record, str, href, link, field, panel, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, photos, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
 const owner = ownerOf;
-const story = (r: Room) => stateOf(r, KIND).kind === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
+const story = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
 function compose(c: MatrixClient, r: Room) {
   const mode = h('select', { 'aria-label': '글 종류' }, h('option', { value: 'story' }, '스토리'), h('option', { value: 'short' }, '짧은 글 (500자)'), h('option', { value: 'blog' }, '블로그 긴 글'));
   const title = field('긴 글 제목', 80), body = field('내용', 20000, true), file = photoInput();
@@ -97,7 +97,7 @@ export function storyPage(id?: string) {
       root.append(box);
     }
     // 방명록만 초대가 남아 있어도 수락할 수 있어야 한다.
-    for (const r of c.rooms.values()) if (r.invite && !r.encrypted && stateOf(r, KIND).kind === 'guestbook') root.append(panel(h('p', {}, '방명록 초대'), inviteButton(c, r)));
+    for (const r of c.rooms.values()) if (r.invite && !r.encrypted && kindOf(r) === 'guestbook') root.append(panel(h('p', {}, '방명록 초대'), inviteButton(c, r)));
     return [root];
   });
 }

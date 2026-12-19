@@ -1,7 +1,7 @@
 import '../club.css';
 import { h, set } from '../ui/dom.ts';
 import { talkPage, txnId } from '../talk/session.ts';
-import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { board, postContent, commentContent, POST } from '../talk/kit/community.ts';
 import { can } from '../talk/kit/groups.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -9,7 +9,7 @@ import { relOf, bodyOf } from '../talk/kit/event.ts';
 import { votes, sortHot, withTags, TAGS } from '../talk/app/community2.ts';
 import { ARTICLE, BOARD, POST_KINDS, article, boardRule, levelOf, canDo, readingMinutes, claps, clapContent, CLAP, canRepost, quoteNote, reviewLink, type PostKind } from '../talk/app/blog.ts';
 import { openReport } from '../talk/room-tools.ts';
-import { KIND, record, str, strings, href, link, panel, field, action, dialog, confirmAction, power, events, safeText, photoInput, uploadPhotos, photos, inviteButton, clubGate, ownerOf } from './club.ts';
+import { record, str, strings, href, link, panel, field, action, dialog, confirmAction, power, events, safeText, photoInput, uploadPhotos, photos, inviteButton, clubGate, ownerOf } from './club.ts';
 
 const names: Record<PostKind, string> = { free: '자유 글', question: '질문', review: '후기', photo: '사진', notice: '공지', info: '정보' };
 function level(r: Room, me: string) {
@@ -52,16 +52,19 @@ function write(c: MatrixClient, r: Room) {
   });
 }
 
+/** 다른 앱을 위해 본문 첫 줄에 제목을 함께 넣어 보내므로, 우리 화면에서는 한 번만 보인다 */
+const withoutTitle = (body: string, title: string) => body.startsWith(`${title}\n`) ? body.slice(title.length).trim() : body;
+
 export function boardPage(id: string, eventId?: string) {
   const search = field('게시판 안에서 검색', 100), tag = field('꼬리표로 찾기', 16), order = h('select', { 'aria-label': '글 정렬' }, h('option', { value: 'new' }, '최신순'), h('option', { value: 'hot' }, '인기순'));
   const list = panel(), seen = new Set<string>();
   return talkPage('게시판', (c) => {
     const r = c.rooms.get(id), root = h('div', { class: 'club' }, link('커뮤니티', '#/club'));
-    if (!r || r.encrypted || !['board', 'market', 'guestbook'].includes(str(stateOf(r, KIND).kind))) { root.append(h('p', {}, '열 수 없는 게시판이에요.')); return [root]; }
+    if (!r || r.encrypted || !['board', 'market', 'guestbook'].includes(kindOf(r))) { root.append(h('p', {}, '열 수 없는 게시판이에요.')); return [root]; }
     root.append(h('h2', {}, str(r.title, 80)));
     const gate = clubGate(c, r); if (gate) { root.append(gate); return [root]; }
     if (r.invite) { root.append(inviteButton(c, r)); return [root]; }
-    if (stateOf(r, KIND).kind === 'market') {
+    if (kindOf(r) === 'market') {
       root.append(link('장터 열기', `#/market-talk/${encodeURIComponent(r.id)}`)); return [root];
     }
     const me = c.session.userId, raw = events(r), evs = raw.filter((e) => {
@@ -93,12 +96,12 @@ export function boardPage(id: string, eventId?: string) {
       if (!e) { root.append(h('p', {}, '글이 삭제됐거나 아직 불러오지 못했어요.')); }
       else {
         const a = record(e.content[ARTICLE]), title = str(record(e.content[POST]).title, 100), applause = claps(evs, eventId);
-        root.append(h('h3', {}, title), h('p', { class: 'club-body' }, bodyOf(e)), h('small', {}, `읽는 시간 약 ${readingMinutes(bodyOf(e))}분 · ${str(r.members[e.sender]?.name, 80) || e.sender}`), photos(c, a.photos));
+        root.append(h('h3', {}, title), h('p', { class: 'club-body' }, withoutTitle(bodyOf(e), title)), h('small', {}, `읽는 시간 약 ${readingMinutes(bodyOf(e))}분 · ${str(r.members[e.sender]?.name, 80) || e.sender}`), photos(c, a.photos));
         const review = record(a.review), store = str(review.storeId, 40);
         if (/^[\w-]{1,40}$/.test(store)) root.append(link('후기 매장 보기', `#/store/${encodeURIComponent(store)}`));
         root.append(action(`추천 ${votes(evs).get(eventId)?.score ?? 0}`, async () => { await c.event(id, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: eventId, key: '▲' } }, txnId()); }), action(`박수 ${applause.total}`, async () => { await c.event(id, CLAP, clapContent(eventId, claps(events(r), eventId).mine(me), 1), txnId()); }));
         if (stateOf(r, 'm.room.join_rules').join_rule === 'public' && canRepost(e)) root.append(action('내 스토리에 인용', async () => {
-          const own = [...c.rooms.values()].find((x) => !x.invite && !x.encrypted && stateOf(x, KIND).kind === 'story' && ownerOf(x) === me);
+          const own = [...c.rooms.values()].find((x) => !x.invite && !x.encrypted && kindOf(x) === 'story' && ownerOf(x) === me);
           if (!own) throw new KitError('required', '스토리 화면에서 내 스토리를 먼저 만들어 주세요.');
           const note = field('덧붙일 말', 500);
           dialog('인용하기', [note], async () => {

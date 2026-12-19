@@ -1,13 +1,13 @@
 import '../club.css';
 import { h } from '../ui/dom.ts';
 import { talkPage, txnId, roomHref } from '../talk/session.ts';
-import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { kindOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { PROFILE2 } from '../talk/kit/profile2.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { ageOn, ageBand, allowed, maskPii } from '../talk/app/safety.ts';
 import { CATEGORIES, newListing, priceLabel, setStatus, offerContent, offerReply, OFFER, SAFE_TIPS, type Listing, type Category } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
-import { KIND, record, str, strings, link, panel, field, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, photos, inviteButton, clubGate } from './club.ts';
+import { record, str, strings, link, panel, field, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, photos, inviteButton, clubGate } from './club.ts';
 
 const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status';
 const labels = ['디지털', '가전', '가구', '유아용품', '옷', '미용', '운동', '취미', '책', '밀봉 식품', '식물', '기타'];
@@ -41,7 +41,7 @@ function listings(r: Room) {
 export function marketTalkPage(id: string) {
   return talkPage('동네 장터', (c) => {
     const root = h('div', { class: 'club' }, link('커뮤니티', '#/club'), h('h2', {}, '동네 장터'), h('p', {}, '앱에는 결제·송금 기능이 없어요. 직접 만나 물건을 확인해 주세요.'), ...SAFE_TIPS.map((s) => h('p', {}, s)));
-    const r = c.rooms.get(id); if (!r || r.encrypted || stateOf(r, KIND).kind !== 'market') { root.append(h('p', {}, '열 수 없는 장터예요.')); return [root]; }
+    const r = c.rooms.get(id); if (!r || r.encrypted || kindOf(r) !== 'market') { root.append(h('p', {}, '열 수 없는 장터예요.')); return [root]; }
     const gate = clubGate(c, r); if (gate) { root.append(gate); return [root]; }
     if (r.invite) { root.append(inviteButton(c, r)); return [root]; }
     const me = c.session.userId;

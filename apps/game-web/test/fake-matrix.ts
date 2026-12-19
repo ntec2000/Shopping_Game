@@ -40,7 +40,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       const cut = fresh.slice(-50), old = fresh.slice(0, -50);
       if (m === 'join') join[id] = { state: { events: old.filter((e) => e.state_key !== undefined) }, timeline: { events: cut, limited: old.length > 0, prev_batch: String(cut[0]?.n ?? n) }, ephemeral: { events: [...typeEvents, ...seen.map((x) => ({ type: 'm.receipt', content: { [x.event]: { 'm.read': { [x.user]: { ts: x.ts } } } } }))] },
         account_data: { events: mineOf(`${user} ${id}`, since) }, unread_notifications: { notification_count: evs.filter((e) => e.type === 'm.room.message' && e.sender !== user && e.n > seenAt).length } };
-      else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => e.state_key !== undefined) } };
+      else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => /^m\.room\.(create|name|topic|avatar|join_rules|canonical_alias|encryption)$/.test(e.type) || (e.type === 'm.room.member' && [user, mine!.sender].includes(e.state_key!))) /* 실제 Synapse처럼 초대장에는 기본 정보와 초대한 사람만 */ } };
       else leave[id] = {};
     }
     return { next_batch: String(n), account_data: { events: mineOf(user, since) }, rooms: { join, invite, leave } };

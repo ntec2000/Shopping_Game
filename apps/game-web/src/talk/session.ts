@@ -5,7 +5,7 @@ import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
 import { watchReminders } from './remind.ts';
 import { leaveShop } from '../api/talk-shop.ts';
-import { MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
+import { isChat, MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 
@@ -15,7 +15,7 @@ export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 
 const views = new Set<() => void>();
 export const paint = () => {
   views.forEach((f) => f());
-  const n = client ? [...client.rooms.values()].reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread), 0) : 0;
+  const n = client ? [...client.rooms.values()].filter(isChat).reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread), 0) : 0;
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };
 

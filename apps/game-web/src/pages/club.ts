@@ -3,7 +3,7 @@ import { h, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/session.ts';
-import { isSpace, isChat, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { isSpace, isChat, KIND, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { communitySpace } from '../talk/kit/community.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { can } from '../talk/kit/groups.ts';
@@ -11,7 +11,6 @@ import type { TEvent } from '../talk/kit/event.ts';
 import { ONBOARD, onboardSetup, joinAnswer, MEMBER_CARD, memberCard, findMembers, activityScore, autoBadges, autoMod } from '../talk/app/community2.ts';
 import { bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
 
-export const KIND = 'com.kkakkabatalk.kind';
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export const str = (v: unknown, max = 200) => typeof v === 'string' ? v.slice(0, max) : '';
 export const strings = (v: unknown, max = 20) => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 200).slice(0, max) : [];
@@ -84,7 +83,10 @@ export async function knock(c: MatrixClient, id: string, note: string) {
   throw new MatrixError(response.status, str(result.errcode, 80), '가입 신청을 보내지 못했어요.');
 }
 
-function accept(c: MatrixClient, r: Room) {
+async function accept(c: MatrixClient, r: Room) {
+  if (r.invite && !r.state.has(`${ONBOARD}|`)) { // 초대장에는 규칙이 없다. 들어간 뒤 규칙 확인을 받아야 게시판이 열린다
+    await c.join(r.id); toast(isSpace(r) ? '들어왔어요. 가입 규칙을 확인해 주세요.' : '초대를 받았어요.'); return;
+  }
   const raw = stateOf(r, ONBOARD), o = onboardSetup(strings(raw.rules, 10), strings(raw.questions, 3), strings(raw.interests, 30));
   const yes = h('input', { type: 'checkbox', 'aria-label': '규칙에 동의합니다' });
   const answers = o.questions.map((q) => field(q, 300));
@@ -96,7 +98,7 @@ function accept(c: MatrixClient, r: Room) {
   });
 }
 export function inviteButton(c: MatrixClient, r: Room) {
-  return action('초대 수락', async () => { accept(c, r); });
+  return action('초대 수락', () => accept(c, r));
 }
 async function addBoard(c: MatrixClient, space: string, name: string, kind: 'board' | 'market') {
   const server = c.session.userId.split(':').slice(1).join(':');
@@ -148,7 +150,7 @@ export function clubPage(id?: string) {
     if (r.encrypted || !isSpace(r)) { root.append(h('p', {}, '열 수 없는 커뮤니티예요.')); return [root]; }
     root.append(h('h2', {}, str(r.title, 50)), h('p', {}, r.id));
     if (r.invite) { root.append(inviteButton(c, r)); return [root]; }
-    root.append(action('가입 규칙 확인', async () => { accept(c, r); }));
+    root.append(action('가입 규칙 확인', () => accept(c, r)));
     const children = statesOf(r, 'm.space.child').filter((x) => roomId(x.state_key) && strings(x.content.via).length);
     if (can('settings', power(r, c.session.userId))) root.append(action('게시판 추가', async () => {
       const name = field('게시판 이름', 60), kind = h('select', { 'aria-label': '게시판 종류' }, h('option', { value: 'board' }, '게시판'), h('option', { value: 'market' }, '장터'));

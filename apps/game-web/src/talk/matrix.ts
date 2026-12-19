@@ -109,7 +109,10 @@ export const stateOf = (r: Room, type: string, key = ''): Record<string, unknown
 export const statesOf = (r: Room, type: string): (TEvent & { state_key: string })[] => [...r.state].filter(([k, e]) => k.startsWith(`${type}|`) && Object.keys(e.content).length > 0).map(([k, e]) => ({ ...e, state_key: k.slice(type.length + 1) }));
 export const isSpace = (r: Room) => stateOf(r, 'm.room.create').type === 'm.space';
 /** 채팅 목록에 나오는 방인지. 게시판·스토리 같은 공간은 만들 때 com.kkakkabatalk.kind로 표시해 자기 화면에서만 보여 준다 */
-export const isChat = (r: Room) => !isSpace(r) && !stateOf(r, 'com.kkakkabatalk.kind').kind;
+export const KIND = 'com.kkakkabatalk.kind';
+/** 방 종류. 초대장에는 서버가 기본 정보만 담아 주므로 만들 때 m.room.create에도 적어 둔다 */
+export const kindOf = (r: Room) => str(stateOf(r, KIND).kind) || str(stateOf(r, 'm.room.create')[KIND]);
+export const isChat = (r: Room) => !isSpace(r) && !kindOf(r);
 
 /** 나 말고 방에 있는(또는 초대된) 사람 */
 export const others = (r: Room, me: string) => Object.keys(r.members).filter((id) => id !== me && /^(join|invite)$/.test(r.members[id]!.membership));
@@ -203,7 +206,7 @@ export class MatrixClient {
         this.since = res.next_batch; this.ready = true; this.online = true;
         if (changed) this.onChange();
         for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
-          const room = this.rooms.get(id)!, m = (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
+          const room = this.rooms.get(id)!, m = isChat(room) && (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
           if (m && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true) this.onMessage(room, m);
         }
       } catch (e) {
@@ -271,7 +274,11 @@ export class MatrixClient {
   }
   kick(roomId: string, user: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/kick`, { user_id: user }); }
   /** 만들기 요청(kit/·app/ 부품이 준 모양)을 보내고 방 주소를 돌려준다 */
-  async create(body: object): Promise<string> { return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, ...body })).room_id; }
+  async create(body: object): Promise<string> {
+    const b = body as { creation_content?: object; initial_state?: { type: string; content: Record<string, unknown> }[] }, kind = b.initial_state?.find((x) => x.type === KIND)?.content.kind;
+    if (kind) body = { ...body, creation_content: { ...b.creation_content, [KIND]: kind } };
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, ...body })).room_id;
+  }
   setState(roomId: string, type: string, content: object, key = '') { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content); }
   /** 내 계정 설정 저장. roomId를 주면 그 방에 대한 내 설정 */
   async setAccount(type: string, content: Record<string, unknown>, roomId?: string) {

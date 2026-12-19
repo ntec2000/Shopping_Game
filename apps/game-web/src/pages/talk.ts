@@ -8,7 +8,7 @@ import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, end, jpegBlob, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
-import { fullId, isChat, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { fullId, isChat, isSpace, kindOf, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
 
 /** 1:1 대화면 상대의 프로필 사진, 단체방이면 없음 */
 function face(r: Room, me: string) { const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
@@ -136,7 +136,9 @@ export function friendsPage(): Page {
         blocked.length ? h('details', {}, h('summary', {}, `차단한 사람 ${blocked.length}`), h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, id)), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
     };
     search.oninput = drawList; drawList();
-    const nav = h('nav', { class: 'talk-mine', 'aria-label': '커뮤니티 바로가기' }, h('a', { class: 'btn btn--sm btn--ghost', href: '#/club' }, '커뮤니티'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/story' }, '스토리'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/calendar' }, '달력'));
-    return [meBox, nav, add, group, list];
+    const club = (r: Room) => /^(board|market)$/.test(kindOf(r));
+    const invited = (f: (r: Room) => boolean) => { const n = [...c.rooms.values()].filter((r) => r.invite && f(r)).length; return n ? ` 초대 ${n}` : ''; };
+    const nav = h('nav', { class: 'talk-mine talk-nav', 'aria-label': '커뮤니티 바로가기' }, h('a', { class: 'btn btn--sm btn--ghost', href: '#/club' }, `커뮤니티${invited((r) => isSpace(r) || club(r))}`), h('a', { class: 'btn btn--sm btn--ghost', href: '#/story' }, `스토리${invited((r) => !isSpace(r) && !isChat(r) && !club(r))}`), h('a', { class: 'btn btn--sm btn--ghost', href: '#/calendar' }, '달력'));
+    return [meBox, nav, list, add, group];
   });
 }
