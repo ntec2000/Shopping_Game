@@ -75,7 +75,7 @@ $check($count('kg_matrix_accounts', 'matrix_user_id', "@wd$me:talk.test") === 0,
 
 // 3) 매장 주인은 먼저 매장을 정리
 [$own, $oc] = $guest();
-$db->run("INSERT INTO kg_stores (id, owner_id, name, type) SELECT ?, ?, '탈퇴 시험', type FROM kg_stores LIMIT 1", [$sid = 'wd' . bin2hex(random_bytes(4)), $own]);
+$db->run("INSERT INTO kg_stores (id, owner_id, name, type) VALUES (?, ?, '탈퇴 시험', 'cafe')", [$sid = 'wd' . bin2hex(random_bytes(4)), $own]);
 $check($r('POST', '/v1/me/withdraw', $oc, ['confirm' => '탈퇴'])[1]['code'] === 'STORE_OWNER' && $count('kg_accounts', 'user_id', $own) === 1, '매장이 있으면 막음');
 $db->run('DELETE FROM kg_stores WHERE id = ?', [$sid]);
 
