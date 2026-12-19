@@ -26,6 +26,8 @@ export function readClub(v: unknown): ClubInfo {
   const x = obj(v);
   return { topic: (TOPICS as readonly string[]).includes(String(x.topic)) ? String(x.topic) : '', intro: line(x.intro, 300), area: line(x.area, 40), ageMin: int(x.ageMin, 14, 99), ageMax: int(x.ageMax, 14, 99), cap: int(x.cap, 2, 1000), spots: lines(x.spots, 10, 60), welcome: line(x.welcome, 200) };
 }
+/** 모임 찾기에 보이는 소개 글. 자주 모이는 곳과 환영 인사는 회원에게만 보인다 */
+export const listText = (i: ClubInfo) => [[i.topic, i.area, i.ageMin && i.ageMax ? `${i.ageMin}~${i.ageMax}세` : i.ageMin ? `${i.ageMin}세 이상` : i.ageMax ? `${i.ageMax}세 이하` : ''].filter(Boolean).join(', '), i.intro].filter(Boolean).join('\n');
 export function clubInfo(x: ClubInfo): ClubInfo {
   const n = [x.ageMin, x.ageMax, x.cap]; if (n.some((v) => !Number.isInteger(v) || v < 0)) throw kitError('invalid', '나이와 정원은 숫자로 넣어 주세요.');
   if ((x.ageMin && (x.ageMin < 14 || x.ageMin > 99)) || (x.ageMax && (x.ageMax < 14 || x.ageMax > 99)) || (x.ageMin && x.ageMax && x.ageMin > x.ageMax)) throw kitError('invalid', '나이는 14세부터 99세 사이로 넣어 주세요.');

@@ -85,3 +85,9 @@ test('예약: 먼저 누른 사람이 자리, 취소하면 다음 사람', () =>
   assert.deepEqual(bookState(list, '$p', t, '@b')[0], { slot: '10시', users: ['@a'], waiting: ['@b'], mine: 1 });
   assert.deepEqual(bookState([...list, ev('@a', { slot: '10시', on: false })], '$p', t, '@b')[0]!.users, ['@b']);
 });
+
+test('모임 찾기 소개에는 주제, 동네, 나이, 소개만 나오고 모이는 곳과 환영 인사는 나오지 않는다', async () => {
+  const { listText, readClub } = await import('../src/talk/app/club3.ts');
+  const i = readClub({ topic: '운동', area: '역삼동', ageMin: 19, intro: '아침 달리기', spots: ['우리 집 앞'], welcome: '비밀 인사' });
+  assert.equal(listText(i), '운동, 역삼동, 19세 이상\n아침 달리기'); assert.equal(listText(readClub({})), '');
+});

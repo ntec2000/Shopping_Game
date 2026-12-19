@@ -28,6 +28,7 @@
 ### 3-1. 12-19 보안 보완 (3번을 할 때 함께)
 - `httpd.conf`에 `ServerTokens Prod` 한 줄(버전 숨기기). 나머지(`TraceEnable Off`, 가짜 접속 주소 지우기, 보안 헤더, 주소 뒤 `?값`을 남기지 않는 접속 기록)는 예시 conf에 들어 있습니다.
 - 접속 기록: 이 사이트에 이미 `CustomLog` 줄이 있으면 지우고 예시의 줄만 남깁니다. 두 줄이 같이 있으면 간편 로그인 1회용 토큰이 예전 기록에 계속 남습니다.
+- 모임 찾기는 `room_list_publication_rules`(예시의 `action: allow`)가 있어야 열립니다. 모임장이 직접 켠 모임만 로그인한 회원에게 보입니다. 확인: 앱의 커뮤니티 → [모임 찾기]
 - `homeserver.yaml`의 `media_upload_limits`(한 사람 1시간 200MB, 1주 2GB)는 Synapse 1.139 이상에서만 넣습니다. `docker exec <컨테이너> python -c "import synapse;print(synapse.__version__)"`로 먼저 확인합니다.
 - 확인: `curl.exe -sI https://kkakkabatalk.com/`의 `Server:`에 버전이 없고, `curl.exe -s -o NUL -w "%{http_code}" -X TRACE https://kkakkabatalk.com/`가 405.
 

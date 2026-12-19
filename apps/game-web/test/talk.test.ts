@@ -329,3 +329,10 @@ test('톡: 보통 글로 위장한 방 설정은 따르지 않는다', () => {
   const r = [...rooms.values()][0]!;
   assert.equal(r.title, '진짜 이름'); assert.ok(!r.encrypted); assert.deepEqual(r.pinned ?? [], []);
 });
+
+test('톡: 가입 신청에 적은 인사를 운영진이 볼 수 있다', () => {
+  const rooms = new MatrixClient({ userId: ME, token: 't' }).rooms;
+  applySync(rooms, joined([{ type: 'm.room.member', event_id: '$k', sender: YOU, state_key: YOU, content: { membership: 'knock', reason: '함께 달리고 싶어요' } }]));
+  const r = [...rooms.values()][0]!;
+  assert.equal(r.members[YOU]!.membership, 'knock'); assert.equal(r.state.get(`m.room.member|${YOU}`)?.content.reason, '함께 달리고 싶어요');
+});

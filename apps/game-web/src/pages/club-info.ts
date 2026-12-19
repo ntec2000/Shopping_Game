@@ -8,7 +8,7 @@ import { stateOf, MatrixError, type MatrixClient, type Room } from '../talk/matr
 import { communitySpace } from '../talk/kit/community.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { CHANNEL, channelMeta, MEMBER_CARD, ONBOARD, onboardSetup, type ChannelKind } from '../talk/app/community2.ts';
-import { CLUB, clubInfo, readClub, TOPICS, type ClubInfo } from '../talk/app/club3.ts';
+import { CLUB, clubInfo, listText, readClub, TOPICS, type ClubInfo } from '../talk/app/club3.ts';
 import { action, addBoard, dialog, field, href, myAge, safeText, strings } from './club.ts';
 
 /** 모임 종류마다 처음 만들어 주는 게시판 */
@@ -63,7 +63,7 @@ export async function editClub(c: MatrixClient, r: Room) {
   dialog('모임 정보', [name, ...form.list, welcome, spots], async () => {
     const info = clubInfo({ ...form.read(), welcome: welcome.value, spots: spots.value.split('\n') }), title = safeText(r, c.session.userId, name.value).trim(); if (!title) throw new KitError('required', '이름을 넣어 주세요.');
     const photo = await form.photo(); if (photo) await c.setState(r.id, 'm.room.avatar', { url: await c.upload(photo, 'club.jpg') });
-    await c.setState(r.id, CLUB, info); if (title !== r.title) await c.setState(r.id, 'm.room.name', { name: title }); toast('저장했어요.');
+    await c.setState(r.id, CLUB, info); if (stateOf(r, 'm.room.topic').topic) await c.setState(r.id, 'm.room.topic', { topic: listText(info) }); if (title !== r.title) await c.setState(r.id, 'm.room.name', { name: title }); toast('저장했어요.');
   });
 }
 /** 게시판마다 글을 나누는 대표 태그 */

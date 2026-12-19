@@ -23,6 +23,8 @@ allow_guest_access: false
 federation_domain_whitelist: []
 allow_public_rooms_over_federation: false
 allow_public_rooms_without_auth: false
+room_list_publication_rules:   # 모임 찾기: 모임장이 켠 모임만 로그인한 회원에게 보인다. 새 Synapse는 이 줄이 없으면 모두 막는다
+  - action: allow
 
 # 4) 프로필·사용자 검색을 같은 방 사람으로 제한
 require_auth_for_profile_requests: true

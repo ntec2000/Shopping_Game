@@ -70,7 +70,7 @@ export function clubHome(attend?: string) {
     const writable = boards.filter((x) => metaOf(x).kind !== 'notice' || power(x, me) >= 50);
 
     const root = h('div', { class: 'club bd' }, h('header', { class: 'bd-cover' }, avatar(name, face || undefined, r.id), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `회원 ${joinedCount(r)}명 · 글 ${feed.length}개`)), action('초대', async () => { invite(c, r, childIds, admin); })));
-    root.append(h('nav', { class: 'pc-pills', 'aria-label': '커뮤니티 메뉴' }, ...TABS.filter(([k]) => (k !== 'admin' || admin) && (k !== 'chats' || chats.length || admin)).map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: (ev: Event) => { const x = (ev.currentTarget as HTMLElement).parentElement?.scrollLeft ?? 0; tab = k; paint(); const nav = document.querySelector('.bd-cover + .pc-pills'); if (nav) { nav.scrollLeft = x; nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } } }, label))));
+    root.append(h('nav', { class: 'pc-pills', 'aria-label': '커뮤니티 메뉴' }, ...TABS.filter(([k]) => (k !== 'admin' || admin) && (k !== 'chats' || chats.length || admin)).map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: (ev: Event) => { const x = (ev.currentTarget as HTMLElement).parentElement?.scrollLeft ?? 0; tab = k; paint(); const nav = document.querySelector('.bd-cover + .pc-pills'); if (nav) { nav.scrollLeft = x; nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } } }, label, k === 'admin' ? badge(Object.values(r.members).filter((m) => m.membership === 'knock').length) : null))));
 
     if (tab === 'home') {
       const facts = [info.topic, info.area, ageLabel(info), info.cap ? `정원 ${info.cap}명` : ''].filter(Boolean), people = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join').sort((a, b) => power(r, b) - power(r, a)).slice(0, 6);
@@ -241,6 +241,7 @@ function manage(c: MatrixClient, r: Room, children: readonly string[]): HTMLElem
         toast('저장했어요.');
       });
     }));
+  if (power(r, me) >= 100) out.push(row('모임 찾기에 보이기', '모르는 사람도 찾아서 가입을 신청할 수 있어요', async () => { await (await import('./club-find.ts')).openListing(c, r); }));
   if (power(r, me) >= 100) out.push(row('운영진 정하기', '게시판과 회원을 함께 관리해요', async () => {
     const checks = Object.keys(r.members).filter((u) => u !== me && r.members[u]!.membership === 'join' && power(r, u) < 100).map((u) => ({ u, el: h('input', { type: 'checkbox', 'aria-label': nameOf(r, u) }) })); for (const x of checks) x.el.checked = power(r, x.u) >= 50;
     dialog('운영진 정하기', checks.length ? checks.map((x) => h('label', {}, x.el, raw(nameOf(r, x.u)))) : [h('p', {}, '아직 다른 회원이 없어요.')], async () => {
