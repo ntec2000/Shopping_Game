@@ -9,7 +9,7 @@ import { POLL_START } from './kit/poll.ts';
 import { muteRule, pinTag } from './kit/roomlist.ts';
 
 export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
-export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean }
+export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean; /** 방 상태: '종류|키' → 마지막 값 (방 종류·권한·규칙·우리 기능) */ state: Map<string, TEvent>; /** 이 방에 대한 내 설정 */ mine: Map<string, Record<string, unknown>> }
 export interface Session { userId: string; token: string }
 export type Rooms = Map<string, Room>;
 
@@ -27,11 +27,12 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 function applyEvent(room: Room, e: Ev) {
   const c = e.content ?? {};
+  if (e.state_key !== undefined && e.type !== 'm.room.member') room.state.set(`${e.type}|${e.state_key}`, { event_id: e.event_id ?? '', sender: e.sender, type: e.type, origin_server_ts: e.origin_server_ts ?? 0, content: c });
   if (e.type === 'm.room.name') room.title = str(c.name);
   else if (e.type === 'm.room.encryption') room.encrypted = true;
   else if (e.type === 'm.room.member' && e.state_key) room.members[e.state_key] = { name: str(c.displayname) || e.state_key.slice(1).split(':')[0]!, membership: str(c.membership), avatar: str(c.avatar_url) || undefined };
   else if (e.type === 'm.room.pinned_events') room.pinned = Array.isArray(c.pinned) ? c.pinned.filter((x): x is string => typeof x === 'string') : [];
-  else if (EXTRA.test(e.type)) {
+  else if (EXTRA.test(e.type) && e.state_key === undefined) {
     if (!e.event_id || room.extra.some((x) => x.event_id === e.event_id)) return;
     room.extra.push({ event_id: e.event_id, sender: e.sender, type: e.type, origin_server_ts: e.origin_server_ts ?? 0, content: c });
     if (e.type === POLL_START) push(room, e, c[POLL_START] ? '투표' : GONE, c[POLL_START] ? { poll: true } : { deleted: true });
@@ -67,7 +68,7 @@ function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
   sawUntil(room, e.sender, ts); // 글을 쓴 사람은 그 앞까지 읽은 것으로 본다
 }
 
-const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end))$/;
+const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|com\.kkakkabatalk\.\w+)$/;
 const GONE = '삭제된 메시지예요';
 const sawUntil = (room: Room, user: string, ts: number) => { room.reads[user] = Math.max(room.reads[user] ?? 0, ts); };
 const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
@@ -76,12 +77,13 @@ const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
 export function applySync(rooms: Rooms, res: SyncRes) {
   const get = (id: string, invite: boolean) => {
     let r = rooms.get(id);
-    if (!r || r.invite !== invite) { r = { id, title: '', members: {}, msgs: [], encrypted: false, invite, unread: 0, reads: {}, prev: '', extra: [], pinned: [], fav: false }; rooms.set(id, r); }
+    if (!r || r.invite !== invite) { r = { id, title: '', members: {}, msgs: [], encrypted: false, invite, unread: 0, reads: {}, prev: '', extra: [], pinned: [], fav: false, state: new Map(), mine: new Map() }; rooms.set(id, r); }
     return r;
   };
   for (const id of Object.keys(res.rooms?.leave ?? {})) rooms.delete(id);
   for (const [id, j] of Object.entries(res.rooms?.join ?? {})) {
     const r = get(id, false);
+    for (const e of j.account_data?.events ?? []) r.mine.set(e.type, e.content);
     for (const e of j.account_data?.events ?? []) if (e.type === 'm.tag') r.fav = 'm.favourite' in ((e.content.tags as object | undefined) ?? {});
     if (j.timeline?.limited) { r.msgs = []; r.extra = []; r.prev = j.timeline.prev_batch ?? ''; } // 중간이 빠졌으므로 이어 붙이지 않고, 앞부분은 '이전 대화'로 받는다
     for (const e of [...(j.state?.events ?? []), ...(j.timeline?.events ?? [])]) applyEvent(r, e);
@@ -90,6 +92,14 @@ export function applySync(rooms: Rooms, res: SyncRes) {
   }
   for (const [id, i] of Object.entries(res.rooms?.invite ?? {})) for (const e of i.invite_state?.events ?? []) applyEvent(get(id, true), e);
 }
+
+/** 방 상태 값 하나. 없으면 빈 객체 */
+export const stateOf = (r: Room, type: string, key = ''): Record<string, unknown> => r.state.get(`${type}|${key}`)?.content ?? {};
+/** 같은 종류의 방 상태 모두 (일정·카드처럼 여러 개인 것) */
+export const statesOf = (r: Room, type: string): (TEvent & { state_key: string })[] => [...r.state].filter(([k, e]) => k.startsWith(`${type}|`) && Object.keys(e.content).length > 0).map(([k, e]) => ({ ...e, state_key: k.slice(type.length + 1) }));
+export const isSpace = (r: Room) => stateOf(r, 'm.room.create').type === 'm.space';
+/** 채팅 목록에 나오는 방인지. 게시판·스토리 같은 공간은 만들 때 com.kkakkabatalk.kind로 표시해 자기 화면에서만 보여 준다 */
+export const isChat = (r: Room) => !isSpace(r) && !stateOf(r, 'com.kkakkabatalk.kind').kind;
 
 /** 나 말고 방에 있는(또는 초대된) 사람 */
 export const others = (r: Room, me: string) => Object.keys(r.members).filter((id) => id !== me && /^(join|invite)$/.test(r.members[id]!.membership));
@@ -133,6 +143,8 @@ export class MatrixClient {
   onLogout: () => void = () => {};
   /** 알림을 끈 방 */
   muted = new Set<string>();
+  /** 내 계정 설정 (친구·책갈피·일정 등) */
+  account = new Map<string, Record<string, unknown>>();
   readonly session: Session;
   private base: string;
   private since = '';
@@ -168,6 +180,7 @@ export class MatrixClient {
         const res = await this.call<SyncRes>('GET', `/sync?filter=${filter}&timeout=${this.since ? 25_000 : 0}${this.since ? `&since=${encodeURIComponent(this.since)}` : ''}`, undefined, signal);
         const known = new Set([...this.rooms.values()].filter((r) => !r.invite).map((r) => r.id)); // 방금 들어온 방의 지난 글은 알리지 않는다
         applySync(this.rooms, res);
+        for (const e of res.account_data?.events ?? []) this.account.set(e.type, e.content);
         for (const e of res.account_data?.events ?? []) if (e.type === 'm.push_rules') {
           const rules = (e.content.global as { override?: { rule_id: string; enabled?: boolean; actions?: unknown[] }[] } | undefined)?.override ?? [];
           this.muted = new Set(rules.filter((r) => r.rule_id.startsWith('!') && r.enabled !== false && !r.actions?.includes('notify')).map((r) => r.rule_id));
@@ -208,6 +221,15 @@ export class MatrixClient {
     this.ensureWritable(roomId);
     await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content);
   }
+  /** 만들기 요청(kit/·app/ 부품이 준 모양)을 보내고 방 주소를 돌려준다 */
+  async create(body: object): Promise<string> { return (await this.call<{ room_id: string }>('POST', '/createRoom', body)).room_id; }
+  setState(roomId: string, type: string, content: object, key = '') { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content); }
+  /** 내 계정 설정 저장. roomId를 주면 그 방에 대한 내 설정 */
+  async setAccount(type: string, content: Record<string, unknown>, roomId?: string) {
+    await this.call('PUT', `/user/${encodeURIComponent(this.session.userId)}/${roomId ? `rooms/${encodeURIComponent(roomId)}/` : ''}account_data/${type}`, content);
+    if (roomId) this.rooms.get(roomId)?.mine.set(type, content); else this.account.set(type, content);
+    this.onChange();
+  }
   setPinned(roomId: string, content: { pinned: string[] }) { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/m.room.pinned_events/`, content); }
   report(roomId: string, eventId: string, body: object) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/report/${encodeURIComponent(eventId)}`, body); }
   setFav(roomId: string, on: boolean) { const { tag, content } = pinTag(); return this.call(on ? 'PUT' : 'DELETE', `/user/${encodeURIComponent(this.session.userId)}/rooms/${encodeURIComponent(roomId)}/tags/${tag}`, on ? content : undefined); }
@@ -220,7 +242,7 @@ export class MatrixClient {
     const res = await this.call<{ chunk: Ev[]; end?: string }>('GET', `/rooms/${encodeURIComponent(room.id)}/messages?dir=b&limit=50&from=${encodeURIComponent(from)}`);
     if (room.prev !== from) return; // 기다리는 사이 방을 새로 받았으면 버린다
     const past: Room = { ...room, msgs: [], extra: [] }; // 옛 이름·입장 기록이 지금 상태를 덮지 않게 글만 반영한다
-    for (const e of [...res.chunk].reverse()) if (/^m\.room\.(message|encrypted|redaction)$/.test(e.type) || EXTRA.test(e.type)) applyEvent(past, e);
+    for (const e of [...res.chunk].reverse()) if (e.state_key === undefined && (/^m\.room\.(message|encrypted|redaction)$/.test(e.type) || EXTRA.test(e.type))) applyEvent(past, e);
     room.msgs = [...past.msgs.filter((m) => !room.msgs.some((x) => x.id === m.id)), ...room.msgs];
     room.extra = [...past.extra.filter((x) => !room.extra.some((y) => y.event_id === x.event_id)), ...room.extra];
     room.prev = res.end ?? '';
@@ -262,7 +284,7 @@ export class MatrixClient {
     const mimetype = file.type || 'application/octet-stream';
     await this.post(roomId, { msgtype: 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
   }
-  private async upload(data: Blob, name: string): Promise<string> {
+  async upload(data: Blob, name: string): Promise<string> {
     const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });
     return (await readJson(res) as { content_uri: string }).content_uri;
   }

@@ -3,7 +3,7 @@ import type { Page } from '../ui/shell.ts';
 import { shrink } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, end, jpegBlob, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
-import { fullId, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { fullId, isChat, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
 
 /** 1:1 대화면 상대의 프로필 사진, 단체방이면 없음 */
 function face(r: Room, me: string) { const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
@@ -30,7 +30,7 @@ export function talkListPage(): Page {
   };
   return talkPage('채팅', (c) => {
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
-    const rooms = [...c.rooms.values()].filter((r) => all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
+    const rooms = [...c.rooms.values()].filter((r) => isChat(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
     if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구 화면에서 첫 대화를 시작해 보세요.'), h('a', { class: 'btn', href: '#/friends' }, '친구 찾기'))];
     const q = find.value.trim().toLowerCase();
     set(filters, filterButton('전체', 'all'), filterButton('읽지 않음', 'unread'), filterButton('단체', 'groups'));

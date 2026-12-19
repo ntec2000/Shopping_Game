@@ -72,13 +72,18 @@ export function fakeMatrix(): Server {
     }
     if (p[0] === 'createRoom') {
       const id = `!r${++n}:${NAME}`; rooms.set(id, []);
+      add(id, user, 'm.room.create', { ...body.creation_content, creator: user }, '');
       add(id, user, 'm.room.member', member('join'), user);
+      add(id, user, 'm.room.power_levels', { users: { [user]: 100 }, ...body.power_level_content_override }, '');
+      for (const e of body.initial_state ?? []) add(id, user, e.type, e.content, e.state_key ?? '');
       if (body.name) add(id, user, 'm.room.name', { name: body.name }, '');
       for (const i of body.invite ?? []) add(id, user, 'm.room.member', member('invite', i), i);
       return reply(200, { room_id: id });
     }
     if (p[0] === 'user' && p[2] === 'openid') return reply(200, { access_token: `oid-${who}`, token_type: 'Bearer', matrix_server_name: NAME, expires_in: 3600 });
     if (p[0] === 'user' && p[4] === 'tags') { save(`${user} ${p[3]}`, 'm.tag', { tags: req.method === 'PUT' ? { [p[5]!]: body } : {} }); return reply(200, {}); }
+    if (p[0] === 'user' && p[2] === 'account_data') { save(user, p[3]!, body); return reply(200, {}); }
+    if (p[0] === 'user' && p[4] === 'account_data') { save(`${user} ${p[3]}`, p[5]!, body); return reply(200, {}); }
     if (p[0] === 'pushrules') {
       const old = (account.get(`${user}|m.push_rules`)?.content.global as { override: { rule_id: string }[] } | undefined)?.override ?? [], rest = old.filter((r) => r.rule_id !== p[3]);
       save(user, 'm.push_rules', { global: { override: req.method === 'PUT' ? [...rest, { rule_id: p[3]!, enabled: true, ...body }] : rest } }); return reply(200, {});

@@ -4,7 +4,7 @@ import { POLL_RESPONSE, POLL_START, pollStart, pollVote, tally } from '../src/ta
 import { pin } from '../src/talk/kit/pins.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applySync, fullId, MatrixClient, MatrixError, roomTitle, safeTransport, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
+import { applySync, fullId, isChat, MatrixClient, MatrixError, roomTitle, safeTransport, stateOf, statesOf, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
 import { fakeMatrix, listen } from './fake-matrix.ts';
 
 const ME = '@minsu:kkakkabatalk.test', YOU = '@jiyu:kkakkabatalk.test';
@@ -198,7 +198,7 @@ test('톡: 아이디 모양·방 이름·비밀번호를 보내도 되는 연결
   assert.equal(fullId(' Jiyu ', ME), YOU);
   assert.equal(fullId('@jiyu:other.kr', ME), '@jiyu:other.kr');
   for (const bad of ['', '지유', 'a b', '@x']) assert.equal(fullId(bad, ME), null);
-  assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, prev: '', extra: [], pinned: [], fav: false, members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
+  assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, prev: '', extra: [], pinned: [], fav: false, state: new Map(), mine: new Map(), members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
   for (const [p, host, ok] of [['https:', 'a.kr', true], ['http:', 'localhost', true], ['http:', '100.66.1.2', true], ['http:', 'pc.tail1.ts.net', true], ['http:', '100.128.0.1', false], ['http:', '192.168.0.5', false], ['http:', 'kkakkabatalk.com', false]] as const) assert.equal(safeTransport(p, host), ok, host);
 });
 
@@ -268,4 +268,23 @@ test('톡: 탈퇴는 비밀번호가 맞을 때만 되고, 그 뒤로는 로그�
     await assert.rejects(c.loadMe(), (e: unknown) => e instanceof MatrixError && e.status === 401);
     await assert.rejects(MatrixClient.login('minsu', 'test', base));
   } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('방 상태·내 설정·우리 기능 이벤트를 받고, 게시판 같은 공간은 채팅 목록에서 뺀다', async () => {
+  const s = fakeMatrix(), base = await listen(s), c = new MatrixClient(await MatrixClient.login('minsu', 'test', base), base);
+  const until = async (f: () => unknown) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 30)); assert.ok(f()); };
+  void c.start();
+  try {
+    const id = await c.create({ name: '동네 게시판', initial_state: [{ type: 'com.kkakkabatalk.kind', state_key: '', content: { kind: 'board' } }] });
+    await c.setState(id, 'com.kkakkabatalk.event', { title: '모임' }, 'ev1');
+    await c.event(id, 'com.kkakkabatalk.groupbuy', { item: '귤' }, 't1');
+    await c.setAccount('com.kkakkabatalk.friends', { friends: {} });
+    await c.setAccount('com.kkakkabatalk.translate', { on: true }, id);
+    await until(() => c.rooms.get(id)?.extra.length === 1 && c.account.has('com.kkakkabatalk.friends'));
+    const r = c.rooms.get(id)!;
+    assert.equal(isChat(r), false);
+    assert.deepEqual(statesOf(r, 'com.kkakkabatalk.event').map((e) => [e.state_key, e.content.title]), [['ev1', '모임']]);
+    assert.equal(r.mine.get('com.kkakkabatalk.translate')?.on, true);
+    assert.equal((stateOf(r, 'm.room.power_levels').users as Record<string, number>)[c.session.userId], 100);
+  } finally { c.stop(); s.closeAllConnections(); s.close(); }
 });
