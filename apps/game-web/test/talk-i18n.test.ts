@@ -39,3 +39,14 @@ test('문구·오류·날짜가 고른 언어로', async () => {
   assert.equal(errorText(kitError('limit', '사진은 10장까지예요', { n: 10 })), '사진은 10장까지예요');
   assert.equal(t('time.min', { n: 5 }), '5분 전');
 });
+
+test('화면 글 바꾸기: 정확한 문구·숫자 자리·이어 붙인 글만 바꾸고, 사람이 쓴 글과 모르는 글은 그대로', async () => {
+  const { screenText } = await import('../src/talk/i18n/screens.ts'), { screensEn } = await import('../src/talk/i18n/screens-en.ts');
+  const { en } = await import('../src/talk/i18n/en.ts'), { ja } = await import('../src/talk/i18n/ja.ts');
+  for (const [k, v] of Object.entries(screensEn)) assert.equal(holes(v), holes(k), k);
+  const f = screenText(en), j = screenText(ja);
+  assert.equal(f('친구 3'), 'Friends 3'); assert.equal(f('참여 12명'), '12 members'); assert.equal(f('오늘 목표'), '오늘 목표');
+  assert.equal(f('카카오 로그인 · 준비 중'), 'Log in with Kakao · Coming soon'); assert.equal(f('5.0MB · 내려받기'), '5.0MB · Download');
+  assert.equal(f('민수네 떡집'), '민수네 떡집'); assert.equal(f('Hello'), 'Hello');
+  assert.equal(j('보내기'), ja['msg.send']); assert.equal(j('대화 폴더별 보기'), 'View by folder');
+});

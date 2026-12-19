@@ -4,7 +4,7 @@ import { promoBar } from './promo.ts';
 import { liveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
-import { fmtNum, h, prefersReducedMotion } from './dom.ts';
+import { fmtNum, h, prefersReducedMotion, tr } from './dom.ts';
 import { icBack, icChat, icFriends, icGame, icGavel, icHome, icList, icMenu, icMute, icPlay, icSound, icStore, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
 import { adCarousel, adSlot } from './ads.ts';
@@ -47,7 +47,7 @@ const TABS: [string, string, () => SVGElement, RegExp][] = TALK ? [ // 까까바
 import { LIVE_PERIOD_MS, nextAuctionMs } from './live-time.ts';
 export { LIVE_PERIOD_MS, nextAuctionMs };
 const soundBtn = h('button', { class: 'icon-btn sound-btn', type: 'button' });
-function paintSound() { const on = sfxOn(); soundBtn.replaceChildren(on ? icSound() : icMute()); soundBtn.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundBtn.setAttribute('aria-pressed', String(on)); }
+function paintSound() { const on = sfxOn(); soundBtn.replaceChildren(on ? icSound() : icMute()); soundBtn.setAttribute('aria-label', tr(on ? '효과음 끄기' : '효과음 켜기')); soundBtn.setAttribute('aria-pressed', String(on)); }
 soundBtn.addEventListener('click', () => { setSfx(!sfxOn()); paintSound(); }); paintSound();
 const liveClock = h('span', { class: 'tab-live__clock num' });
 function paintClock() {
@@ -56,9 +56,11 @@ function paintClock() {
   const s = Math.ceil(nextAuctionMs() / 1000); liveClock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
 setInterval(paintClock, 1000); paintClock();
 
+/** 언어를 불러온 뒤, 그 전에 만들어진 버튼의 이름을 다시 붙인다 */
+export const relabel = () => { paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
 /** 채팅 탭의 안 읽은 수. 톡 화면 묶음이 'kkb-talk' 이벤트로 알려 준다 */
 const talkCount = h('i', { class: 'tab__n num', hidden: true });
-window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', `안 읽은 메시지 ${n}개`); });
+window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); });
 
 let watcher: MutationObserver | null = null;
 /** 꺼진 기능 링크 숨김: 꺼진 게 있을 때만 화면 변화를 지켜본다 */

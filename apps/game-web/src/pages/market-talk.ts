@@ -1,5 +1,5 @@
 import '../club.css';
-import { h } from '../ui/dom.ts';
+import { h, raw } from '../ui/dom.ts';
 import { talkPage, txnId, roomHref } from '../talk/session.ts';
 import { kindOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { PROFILE2 } from '../talk/kit/profile2.ts';
@@ -60,7 +60,7 @@ export function marketTalkPage(id: string) {
     }));
     const all = listings(r);
     for (const { listing: l, event } of all.reverse()) {
-      const card = panel(h('h3', {}, l.title), h('p', {}, `${priceLabel(l.price)} · ${{ selling: '판매중', reserved: '예약중', sold: '거래완료' }[l.status]}`), h('p', { class: 'club-body' }, l.body), h('p', {}, l.dong), photos(c, l.photos));
+      const card = panel(h('h3', {}, raw(l.title)), h('p', {}, `${priceLabel(l.price)} · ${{ selling: '판매중', reserved: '예약중', sold: '거래완료' }[l.status]}`), h('p', { class: 'club-body' }, raw(l.body)), h('p', {}, raw(l.dong)), photos(c, l.photos));
       const msg = r.msgs.find((m) => m.id === event)!;
       card.append(action('신고', async () => { openReport(c, r, msg); }));
       if (l.seller === me) {

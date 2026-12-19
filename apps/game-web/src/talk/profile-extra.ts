@@ -1,4 +1,4 @@
-import { h, set, toast } from '../ui/dom.ts';
+import { h, set, toast, raw, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, paint } from './session.ts';
 import { friendsOf, blockedOf } from './friends.ts';
@@ -35,7 +35,7 @@ export function profileDetails(c: MatrixClient, id: string, host: HTMLElement) {
   let stopped = false;
   void c.profile(id).then((p) => {
     if (stopped) return;
-    const extra = readProfileExtra(p.extra), status = h('p', {}, p.status);
+    const extra = readProfileExtra(p.extra), status = h('p', {}, raw(p.status));
     set(host, status, ...extra.links.map((link) => button(link.label, async () => {
       const m = openModal(h('div', { class: 'sheet talk-world' }, h('h2', {}, '바깥 주소로 이동'), h('p', {}, '까까바 밖의 사이트예요. 주소를 확인해 주세요.'), h('p', {}, link.url),
         h('a', { class: 'btn', href: link.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', onclick: () => m.close() }, '확인하고 열기')), { label: '바깥 주소 확인' });
@@ -45,7 +45,7 @@ export function profileDetails(c: MatrixClient, id: string, host: HTMLElement) {
       const tick = () => { status.textContent = statusNow(extra, Date.now()); };
       tick(); const timer = setInterval(tick, 1000); cleanup = () => clearInterval(timer);
     }
-  }, () => { if (!stopped) host.textContent = '프로필을 불러오지 못했어요.'; });
+  }, () => { if (!stopped) host.textContent = tr('프로필을 불러오지 못했어요.'); });
   let cleanup = () => {};
   return () => { stopped = true; cleanup(); };
 }

@@ -1,5 +1,5 @@
 import '../club.css';
-import { h, set, toast } from '../ui/dom.ts';
+import { h, set, toast, raw } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/session.ts';
@@ -148,7 +148,7 @@ export function clubPage(id?: string) {
       })); return [root];
     }
     if (r.encrypted || !isSpace(r)) { root.append(h('p', {}, '열 수 없는 커뮤니티예요.')); return [root]; }
-    root.append(h('h2', {}, str(r.title, 50)), h('p', {}, r.id));
+    root.append(h('h2', {}, raw(str(r.title, 50))), h('p', {}, r.id));
     if (r.invite) { root.append(inviteButton(c, r)); return [root]; }
     root.append(action('가입 규칙 확인', () => accept(c, r)));
     const children = statesOf(r, 'm.space.child').filter((x) => roomId(x.state_key) && strings(x.content.via).length);
@@ -169,7 +169,7 @@ export function clubPage(id?: string) {
       });
     }));
     if (can('settings', power(r, c.session.userId))) for (const [who, member] of Object.entries(r.members)) if (member.membership === 'knock') {
-      root.append(panel(h('p', {}, `${str(member.name, 80) || who}님의 가입 신청`), h('p', {}, str(stateOf(r, 'm.room.member', who).reason, 300)), action('신청자 초대', async () => { await c.invite(r.id, who); for (const child of children) await c.invite(child.state_key, who); })));
+      root.append(panel(h('p', {}, `${str(member.name, 80) || who}님의 가입 신청`), h('p', {}, raw(str(stateOf(r, 'm.room.member', who).reason, 300))), action('신청자 초대', async () => { await c.invite(r.id, who); for (const child of children) await c.invite(child.state_key, who); })));
     }
     root.append(action('내 소개 쓰기', async () => {
       const intro = field('소개', 120), interests = field('관심사 (쉼표로 구분)', 170), listed = h('input', { type: 'checkbox', 'aria-label': '회원 찾기에 표시' });
@@ -185,7 +185,7 @@ export function clubPage(id?: string) {
       const own = all.filter((e) => e.sender === m.user && !e.redacted && Date.now() - e.origin_server_ts < 30 * 86400000 && e.type === 'm.room.message');
       const joined = r.state.get(`m.room.member|${m.user}`)?.origin_server_ts;
       const badges = joined ? autoBadges(joined, own.length, own.filter((e) => { const rel = record(e.content['m.relates_to']); return rel.rel_type === 'm.thread' && all.some((p) => p.event_id === rel.event_id && p.sender !== m.user); }).length, Date.now()) : [];
-      return panel(h('b', {}, str(r.members[m.user]?.name, 80) || m.user), h('p', {}, m.intro), h('small', {}, `${m.interests.join(' · ')} · 활동 ${activityScore(all, m.user)} · ${badges.join(' ')}`));
+      return panel(h('b', {}, raw(str(r.members[m.user]?.name, 80) || m.user)), h('p', {}, raw(m.intro)), h('small', {}, `${m.interests.join(' · ')} · 활동 ${activityScore(all, m.user)} · ${badges.join(' ')}`));
     }));
     query.oninput = show; show(); root.append(query, membersBox, h('p', {}, '활동 점수와 배지는 불러온 글 기준이에요. 포인트나 보상으로 바뀌지 않아요.'));
     return [root];

@@ -1,4 +1,4 @@
-import { h } from '../ui/dom.ts';
+import { h, raw, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, dataUrl, jpegBlob, paint } from './session.ts';
 import { shrinkKeep } from '../ui/image.ts';
@@ -10,7 +10,7 @@ import './world-ui.css';
 
 export function momentPanel(c: MatrixClient) {
   const now = Date.now(), today = momentToday(now), feed = moments(c, now), mine = momentRooms(c).find((r) => storyOwner(r) === c.session.userId);
-  const time = (at: number) => new Date(at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
+  const time = (at: number) => new Date(at).toLocaleTimeString(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
   const box = h('section', { class: 'club-panel talk-world' }, h('h2', {}, '오늘의 순간'), h('p', {}, `오늘 ${time(today)}부터 사진 두 장을 올려요. 2분 뒤에는 늦게 표시돼요. 푸시 알림은 없어요.`), h('small', {}, '내가 올리면 친구 사진이 보여요. 이 앱의 화면 규칙이며 서버의 열람 제한은 아니에요.'));
   if (!mine) box.append(h('p', {}, '먼저 내 스토리를 만들어 주세요.'));
   else if (feed.posted || c.account.get(MOMENT)?.day === Math.floor((now + 9 * 3600000) / 86400000)) box.append(h('p', {}, '오늘은 올렸어요.'));
@@ -29,7 +29,7 @@ export function momentPanel(c: MatrixClient) {
   if (!feed.posted) box.append(h('p', {}, `${feed.waiting}명의 사진이 기다려요.`));
   for (const e of feed.items) {
     const value = object(e.content[MOMENT]), name = [...c.rooms.values()].map((r) => r.members[e.sender]?.name).find(Boolean) ?? e.sender;
-    const card = h('section', {}, h('h3', {}, name.slice(0, 80)), h('p', {}, e.origin_server_ts > momentToday(e.origin_server_ts) + 120000 ? '늦게 올렸어요' : '오늘의 순간'));
+    const card = h('section', {}, h('h3', {}, raw(name.slice(0, 80))), h('p', {}, e.origin_server_ts > momentToday(e.origin_server_ts) + 120000 ? '늦게 올렸어요' : '오늘의 순간'));
     for (const [url, label] of [[value.front, '앞쪽 사진'], [value.back, '뒤쪽 사진']] as const) {
       const image = h('img', { alt: label, loading: 'lazy' }); card.append(image);
       void c.image(url as string).then(dataUrl).then((src) => { image.src = src; }).catch(() => { image.alt = '사진을 불러오지 못했어요.'; });

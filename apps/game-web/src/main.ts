@@ -2,7 +2,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 import './theme.css';
 import './v13.css';
-import { renderShell, type Page } from './ui/shell.ts';
+import { relabel, renderShell, type Page } from './ui/shell.ts';
 import { homePage } from './pages/home.ts';
 import { videosPage } from './pages/videos.ts';
 import { loading, retryView } from './pages/common.ts';
@@ -11,7 +11,7 @@ import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
-import { h } from './ui/dom.ts';
+import { h, tr } from './ui/dom.ts';
 import { startPwa } from './ui/pwa.ts';
 import { TALK } from './talk/flag.ts';
 import { noteRecent } from './menu/recent.ts';
@@ -28,7 +28,7 @@ function lazy(title: string, load: () => Promise<Page>): Page {
     if (gone) { p.dispose?.(); return; }
     inner = p; el.replaceChildren(p.el);
     const t = document.querySelector('.topbar__title');
-    if (t && p.title && p.title !== title) t.textContent = p.title;
+    if (t && p.title && p.title !== title) t.textContent = tr(p.title);
   }).catch(() => el.replaceChildren(retryView(() => { el.replaceChildren(loading(2)); void run(); })));
   void run();
   return { el, title, dispose: () => { gone = true; inner?.dispose?.(); } };
@@ -144,7 +144,11 @@ window.addEventListener('hashchange', navigate);
 const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
 if (socialReturn) {
   void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; }).finally(() => void loadFeatures().finally(navigate));
-} else void loadFeatures().finally(navigate);
+} else {
+  let chosen = false; try { chosen = TALK && !!localStorage.getItem('kkb-talk-lang'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  const ready = chosen ? import('./talk/i18n/index.ts').then((x) => x.setLang(x.savedLang())).then(relabel).catch(() => {}) : null; // 번역을 못 받으면 한국어로 연다
+  void Promise.all([loadFeatures(), ready]).finally(navigate);
+}
 startLiveReminders();
 startBidReminders();
 startStoreAds();

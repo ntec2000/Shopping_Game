@@ -1,5 +1,5 @@
 import '../club.css';
-import { h, set } from '../ui/dom.ts';
+import { h, set, raw as own } from '../ui/dom.ts';
 import { talkPage, txnId } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { board, postContent, commentContent, POST } from '../talk/kit/community.ts';
@@ -61,7 +61,7 @@ export function boardPage(id: string, eventId?: string) {
   return talkPage('게시판', (c) => {
     const r = c.rooms.get(id), root = h('div', { class: 'club' }, link('커뮤니티', '#/club'));
     if (!r || r.encrypted || !['board', 'market', 'guestbook'].includes(kindOf(r))) { root.append(h('p', {}, '열 수 없는 게시판이에요.')); return [root]; }
-    root.append(h('h2', {}, str(r.title, 80)));
+    root.append(h('h2', {}, own(str(r.title, 80))));
     const gate = clubGate(c, r); if (gate) { root.append(gate); return [root]; }
     if (r.invite) { root.append(inviteButton(c, r)); return [root]; }
     if (kindOf(r) === 'market') {
@@ -96,7 +96,7 @@ export function boardPage(id: string, eventId?: string) {
       if (!e) { root.append(h('p', {}, '글이 삭제됐거나 아직 불러오지 못했어요.')); }
       else {
         const a = record(e.content[ARTICLE]), title = str(record(e.content[POST]).title, 100), applause = claps(evs, eventId);
-        root.append(h('h3', {}, title), h('p', { class: 'club-body' }, withoutTitle(bodyOf(e), title)), h('small', {}, `읽는 시간 약 ${readingMinutes(bodyOf(e))}분 · ${str(r.members[e.sender]?.name, 80) || e.sender}`), photos(c, a.photos));
+        root.append(h('h3', {}, own(title)), h('p', { class: 'club-body' }, own(withoutTitle(bodyOf(e), title))), h('small', {}, `읽는 시간 약 ${readingMinutes(bodyOf(e))}분 · ${str(r.members[e.sender]?.name, 80) || e.sender}`), photos(c, a.photos));
         const review = record(a.review), store = str(review.storeId, 40);
         if (/^[\w-]{1,40}$/.test(store)) root.append(link('후기 매장 보기', `#/store/${encodeURIComponent(store)}`));
         root.append(action(`추천 ${votes(evs).get(eventId)?.score ?? 0}`, async () => { await c.event(id, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: eventId, key: '▲' } }, txnId()); }), action(`박수 ${applause.total}`, async () => { await c.event(id, CLAP, clapContent(eventId, claps(events(r), eventId).mine(me), 1), txnId()); }));
@@ -117,7 +117,7 @@ export function boardPage(id: string, eventId?: string) {
           return box;
         };
         root.append(controls(e));
-        for (const reply of evs.filter((x) => !x.redacted && x.type === 'm.room.message' && relOf(x).rel_type === 'm.thread' && relOf(x).event_id === eventId)) root.append(panel(h('b', {}, str(r.members[reply.sender]?.name, 80) || reply.sender), h('p', { class: 'club-body' }, bodyOf(reply).slice(0, 1000)), controls(reply)));
+        for (const reply of evs.filter((x) => !x.redacted && x.type === 'm.room.message' && relOf(x).rel_type === 'm.thread' && relOf(x).event_id === eventId)) root.append(panel(h('b', {}, own(str(r.members[reply.sender]?.name, 80) || reply.sender)), h('p', { class: 'club-body' }, own(bodyOf(reply).slice(0, 1000))), controls(reply)));
         root.append(action('댓글 쓰기', async () => {
           const body = field('댓글', 1000, true);
           dialog('댓글 쓰기', [body], async () => { const text = safeText(r, me, body.value.trim()); if (!text) throw new KitError('required', '댓글을 넣어 주세요.'); await c.event(id, 'm.room.message', commentContent(eventId, text), txnId()); });

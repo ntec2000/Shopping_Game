@@ -6,6 +6,7 @@
  */
 import { ko, type Dict, type Key } from './ko.ts';
 import { KitError } from '../kit/errors.ts';
+import { setTr } from '../../ui/dom.ts';
 
 export const LANGS = [
   { code: 'ko', name: '한국어' }, { code: 'en', name: 'English' }, { code: 'ja', name: '日本語' },
@@ -55,6 +56,7 @@ export async function setLang(choice: Lang | 'auto'): Promise<Lang> {
   const lang = choice === 'auto' ? pickLang(typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]) : choice;
   dict = lang === 'ko' ? ko : await LOAD[lang]();
   cur = lang;
+  setTr(lang === 'ko' ? (s) => s : (await import('./screens.ts')).screenText(dict));
   try { choice === 'auto' ? localStorage.removeItem(STORE) : localStorage.setItem(STORE, choice); } catch { /* 사생활 모드 */ }
   if (typeof document !== 'undefined') {
     document.documentElement.lang = TAG[lang];

@@ -1,6 +1,6 @@
 import '../talk/list-menu.css';
 import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-settings.ts';
-import { fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, set, toast, withBusy, raw } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
 import { shrink } from '../ui/image.ts';
@@ -18,7 +18,7 @@ function face(r: Room, me: string) { const o = others(r, me); return !r.title &&
 
 function inviteRow(c: MatrixClient, r: Room) {
   const name = roomTitle(r, c.session.userId);
-  return h('li', { class: 'talk-row' }, avatar(name, face(r, c.session.userId)), h('span', { class: 'talk-row__t' }, h('b', {}, name), h('small', {}, '대화에 초대했어요')),
+  return h('li', { class: 'talk-row' }, avatar(name, face(r, c.session.userId)), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, '대화에 초대했어요')),
     actBtn('수락', 'btn--sm', () => c.join(r.id)), actBtn('거절', 'btn--sm btn--ghost', () => c.leave(r.id)));
 }
 
@@ -60,7 +60,7 @@ export function talkListPage(): Page {
       if (r.invite) return inviteRow(c, r);
       const last = hit ?? msgs.at(-1), unread = all(r).reduce((s, x) => s + x.unread, 0), marked = all(r).some(markedUnread);
       return h('li', { class: 'talk-list-entry' }, h('a', { class: 'talk-row', href: roomHref(r.id) }, avatar(name, face(r, me)),
-        h('span', { class: 'talk-row__t' }, h('b', {}, `${r.fav ? '📌 ' : ''}${name}${c.muted.has(r.id) ? ' 🔕' : ''}`), h('small', {}, last?.body ?? '새 대화')),
+        h('span', { class: 'talk-row__t' }, h('b', {}, raw(`${r.fav ? '📌 ' : ''}${name}${c.muted.has(r.id) ? ' 🔕' : ''}`)), h('small', {}, last && !last.deleted ? raw(last.body) : last?.body ?? '새 대화')),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread ? h('i', { 'aria-label': `안 읽은 메시지 ${unread}개` }, unread > 99 ? '99+' : fmtNum(unread)) : marked ? h('i', { 'aria-label': '안 읽음으로 표시됨' }, '●') : null)),
         !r.encrypted ? actBtn('정리', 'btn--ghost talk-list-organize', async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); }) : null);
     }).filter((x) => x !== null);
@@ -125,7 +125,7 @@ export function friendsPage(): Page {
     for (const r of c.rooms.values()) if (!r.invite) for (const id of others(r, me)) friends.set(id, r.members[id]!);
     const canAsk = 'Notification' in window && Notification.permission === 'default';
     const status = publicStatus(c.me.extra, c.me.status ?? '');
-    set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, c.me.name), status ? h('small', {}, status) : null, h('small', {}, me))),
+    set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, raw(c.me.name)), status ? h('small', {}, raw(status)) : null, h('small', {}, me))),
       h('div', { class: 'talk-mine' }, actBtn('프로필', 'btn--sm btn--ghost', async () => openProfile(c)),
         actBtn('이번 달 생일 친구', 'btn--sm btn--ghost', async () => (await import('../talk/profile-extra.ts')).birthdayFriends(c)),
         actBtn('내 아이디 보내기', 'btn--sm btn--ghost', async () => {
@@ -135,10 +135,11 @@ export function friendsPage(): Page {
         }),
         canAsk ? actBtn('알림 켜기', 'btn--sm btn--ghost', async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); paint(); }) : null,
         actBtn('PIN 잠금', 'btn--sm btn--ghost', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)),
+        actBtn('언어 · Language', 'btn--sm btn--ghost', async () => (await import('../talk/lang-ui.ts')).openLang()),
         actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await c.logout().catch(() => {}); end(); })));
     const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
     const row = (id: string, name: string, small: string) => {
-      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, name), h('small', {}, small)));
+      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, small)));
       b.className = 'talk-row'; return h('li', {}, b);
     };
     const drawList = () => {

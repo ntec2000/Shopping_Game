@@ -1,5 +1,5 @@
 import '../club.css';
-import { h } from '../ui/dom.ts';
+import { h, raw } from '../ui/dom.ts';
 import { talkPage, txnId, paint } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
@@ -75,8 +75,8 @@ export function storyPage(id?: string) {
       const items = feed([{ roomId: r.id, owner: owner(r), events: evs }], 500);
       for (const it of items) {
         const e = evs.find((e) => e.event_id === it.id)!, a = record(e.content[ARTICLE]), applause = claps(evs, it.id);
-        const card = panel(h('p', { class: 'club-body' }, it.text), photos(c, it.photos.map((p) => p.url)));
-        if (a.title) card.prepend(h('h3', {}, str(a.title, 100)), h('small', {}, `읽는 시간 약 ${readingMinutes(it.text)}분`));
+        const card = panel(h('p', { class: 'club-body' }, raw(it.text)), photos(c, it.photos.map((p) => p.url)));
+        if (a.title) card.prepend(h('h3', {}, raw(str(a.title, 100))), h('small', {}, `읽는 시간 약 ${readingMinutes(it.text)}분`));
         const repost = record(a.repost), sourceRoom = str(repost.roomId, 401), sourceEvent = str(repost.eventId, 512);
         if (roomId(sourceRoom) && /^\$[^\s/#?]{1,511}$/.test(sourceEvent)) {
           const source = c.rooms.get(sourceRoom), original = source && !source.encrypted && !source.invite ? events(source).find((x) => x.event_id === sourceEvent && !x.redacted) : undefined;

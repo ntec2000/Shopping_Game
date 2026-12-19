@@ -2,6 +2,13 @@
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | EventListener | undefined> & { class?: string };
 
+/** 화면 글 번역. 톡에서 다른 언어를 고르면 바뀐다(talk/i18n). 사람이 쓴 글은 raw()로 넣어 그대로 둔다 */
+export let tr = (s: string) => s;
+export const setTr = (f: (s: string) => string) => { tr = f; };
+export const raw = (s: string) => document.createTextNode(s);
+export const locale = () => (typeof document !== 'undefined' && document.documentElement.lang) || 'ko-KR';
+const SPOKEN = new Set(['aria-label', 'placeholder', 'title', 'alt']);
+
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -9,9 +16,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
     if (k.startsWith('on')) { if (typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener); continue; } // 문자열 on* 속성 금지
     if (k === 'style') { el.style.cssText = String(v); continue; } // CSP(style-src 'self'): 속성 대신 CSSOM으로
     if (v === true) el.setAttribute(k, '');
-    else el.setAttribute(k, String(v));
+    else el.setAttribute(k, SPOKEN.has(k) ? tr(String(v)) : String(v));
   }
-  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(typeof c === 'object' ? c : String(c));
+  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(typeof c === 'object' ? c : tr(String(c)));
   return el;
 }
 
@@ -43,7 +50,7 @@ export function toast(message: string, tone: 'ok' | 'err' = 'ok') {
     el = h('div', { id: 'toast', role: 'status' });
     document.body.append(el);
   }
-  el.textContent = message;
+  el.textContent = tr(message);
   el.className = `toast toast--${tone} is-on`;
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el!.classList.remove('is-on'), 2600);
@@ -59,5 +66,5 @@ export async function withBusy(btn: HTMLButtonElement, fn: () => Promise<void>) 
 
 /** null/false를 건너뛰고 자식을 교체한다. */
 export function set(el: Element, ...children: Child[]) {
-  el.replaceChildren(...children.filter((c): c is Node | string | number => c !== null && c !== undefined && c !== false).map((c) => (typeof c === 'object' ? c : String(c))));
+  el.replaceChildren(...children.filter((c): c is Node | string | number => c !== null && c !== undefined && c !== false).map((c) => (typeof c === 'object' ? c : tr(String(c)))));
 }

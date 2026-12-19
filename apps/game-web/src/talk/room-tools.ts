@@ -1,5 +1,5 @@
 /** 대화방에 붙는 도구: 공감·투표·공지·부르기·전달·신고·모아 보기·추천 카드. 규칙은 kit/·app/ 부품이 정하고 여기서는 그리기만 한다. */
-import { h, set, toast } from '../ui/dom.ts';
+import { h, set, toast, raw, tr, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { api } from '../api/index.ts';
 import { actBtn, client, paint, txnId } from './session.ts';
@@ -23,7 +23,7 @@ const react = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[]
 };
 const reactBtn = (label: string, name: string, on: boolean, fn: () => Promise<unknown>) => {
   const b = actBtn(label, '', fn);
-  b.className = 'talk-react'; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', String(on));
+  b.className = 'talk-react'; b.setAttribute('aria-label', tr(name)); b.setAttribute('aria-pressed', String(on));
   return b;
 };
 export function reactionRow(c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined): HTMLElement | null {
@@ -49,7 +49,7 @@ export function openPoll(c: MatrixClient, roomId: string) {
 }
 export function pollBox(c: MatrixClient, room: Room, m: Msg): HTMLElement {
   const start = room.extra.find((e) => e.event_id === m.id), v = start && tally(start, room.extra, c.session.userId);
-  if (!v) return h('p', {}, m.body);
+  if (!v) return h('p', {}, raw(m.body));
   return h('div', { class: 'talk-poll' }, h('b', {}, v.question), ...v.answers.map((a) => {
     const on = v.myVote.includes(a.id);
     const b = actBtn('', '', async () => {
@@ -57,7 +57,7 @@ export function pollBox(c: MatrixClient, room: Room, m: Msg): HTMLElement {
       await c.event(room.id, POLL_RESPONSE, pollVote(m.id, next), txnId());
     });
     b.className = 'talk-poll__a'; b.setAttribute('aria-pressed', String(on)); b.disabled = v.ended;
-    set(b, h('span', {}, `${v.winners.includes(a.id) ? '🏆 ' : ''}${a.text}`), v.showResults ? h('small', {}, `${a.votes}표`) : null);
+    set(b, h('span', {}, raw(`${v.winners.includes(a.id) ? '🏆 ' : ''}${a.text}`)), v.showResults ? h('small', {}, `${a.votes}표`) : null);
     return b;
   }), h('small', {}, `${v.ended ? '끝난 투표' : '진행 중'} · ${v.total}명 참여${v.showResults ? '' : ' · 결과는 끝나면 보여요'}`),
   m.sender === c.session.userId && !v.ended ? actBtn('투표 끝내기', 'btn--ghost btn--sm', () => c.event(room.id, POLL_END, pollEnd(m.id), txnId())) : null);
@@ -67,7 +67,7 @@ export function pollBox(c: MatrixClient, room: Room, m: Msg): HTMLElement {
 export function openForward(c: MatrixClient, m: Msg) {
   const content = forwardContent(eventOf(m)), me = c.session.userId;
   const rooms = [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && twins(c.rooms, r, me)[0] === r);
-  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '어디로 전달할까요?'), h('p', { class: 'talk-quote' }, m.body),
+  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '어디로 전달할까요?'), h('p', { class: 'talk-quote' }, raw(m.body)),
     h('div', { class: 'talk-people talk-ask__in' }, ...rooms.map((r) => {
       const txn = txnId();
       return actBtn(roomTitle(r, me), 'btn--ghost btn--block', async () => { await c.event(r.id, 'm.room.message', content, txn); box.close(); toast('전달했어요'); });
@@ -78,7 +78,7 @@ export function openForward(c: MatrixClient, m: Msg) {
 const REASONS: [ReportReason, string][] = [['spam', '광고·도배'], ['abuse', '욕설·괴롭힘'], ['sexual', '음란한 내용'], ['scam', '사기 의심'], ['illegal', '불법 내용'], ['minor', '청소년에게 해로움'], ['privacy', '개인정보 노출'], ['other', '그 밖']];
 export function openReport(c: MatrixClient, room: Room, m: Msg) {
   const why = h('select', { class: 'inp' }, ...REASONS.map(([v, label]) => h('option', { value: v }, label)));
-  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '신고하기'), h('p', { class: 'talk-quote' }, m.body),
+  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '신고하기'), h('p', { class: 'talk-quote' }, raw(m.body)),
     h('p', { class: 'muted' }, '이 메시지를 톡 서버 관리자에게 알려요.'), h('label', { class: 'field' }, '이유', why),
     actBtn('신고하기', 'btn--block', async () => { await c.report(room.id, m.id, reportBody(why.value as ReportReason)); box.close(); toast('신고했어요'); })), { label: '신고하기' });
 }
@@ -89,7 +89,7 @@ export function openDrawer(msgs: readonly Msg[], jump: (id: string) => void) {
   const all = Object.values(drawer(msgs.map(eventOf))).flat().sort((a, b) => b.ts - a.ts);
   const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '사진·파일·링크'), h('p', { class: 'muted' }, '불러온 대화에서 모았어요. 누르면 그 대화로 가요.'),
     all.length ? h('div', { class: 'talk-people' }, ...all.map((x) => h('button', { class: 'talk-row', type: 'button', onclick: () => { box.close(); jump(x.eventId); } },
-      h('span', { class: 'talk-row__t' }, h('b', {}, x.name), h('small', {}, `${KIND[x.kind]} · ${new Date(x.ts).toLocaleDateString('ko-KR')}`))))) : h('p', { class: 'empty' }, '아직 없어요.')), { label: '사진·파일·링크' });
+      h('span', { class: 'talk-row__t' }, h('b', {}, raw(x.name)), h('small', {}, `${KIND[x.kind]} · ${new Date(x.ts).toLocaleDateString(locale())}`))))) : h('p', { class: 'empty' }, '아직 없어요.')), { label: '사진·파일·링크' });
 }
 
 /* ── @부르기 자동 완성 ── */
