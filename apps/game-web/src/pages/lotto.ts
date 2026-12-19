@@ -1,7 +1,7 @@
 import { h, toast } from '../ui/dom.ts';
 import { haptic } from '../bridge.ts';
 import type { Page } from '../ui/shell.ts';
-import { MAX, draw, pickLine, rank } from '../lotto/lotto.ts';
+import { MAX, pickLine, rank } from '../lotto/lotto.ts';
 import { MODES, balanced, stats, statLine, top, type DrawRow, type Mode, type Stats } from '../lotto/stats.ts';
 import { analyze, combos, companions, historyHits, numberInfo, tooConsecutive } from '../lotto/analyze.ts';
 import { createDrum } from '../lotto/drum.ts';
@@ -21,12 +21,12 @@ export function lottoPage(): Page {
   type Mark = 0 | 1 | 2;
   const marks = new Array<Mark>(MAX + 1).fill(0);
   const fixed = () => marks.flatMap((m, n) => m === 1 ? [n] : []), excl = () => marks.flatMap((m, n) => m === 2 ? [n] : []);
-  let rows: DrawRow[] = [], st: Stats | null = null, sample = false, mode: GenMode = 'random', busy = false, lines: number[][] = [];
+  let rows: DrawRow[] = [], st: Stats | null = null, sample = false, mode: GenMode = 'random', busy = false, disposed = false, lines: number[][] = [];
 
   // ───── 추첨기 ─────
   const cv = h('canvas', { role: 'img', 'aria-label': '번호 공이 구르는 추첨기' });
   const drum = createDrum(cv);
-  const tray = h('div', { class: 'lx-tray', 'aria-live': 'polite' }, h('span', { class: 'lx-fine' }, '추첨기를 돌리면 공이 하나씩 나와요'));
+  const tray = h('div', { class: 'lx-tray', 'aria-live': 'polite' }, h('span', { class: 'lx-fine' }, '행운 번호를 뽑으면 공이 하나씩 나와요'));
   const count = h('select', { class: 'lcount', 'aria-label': '줄 수' }, ...[1, 2, 3, 4, 5].map((n) => h('option', { value: n, selected: n === 5 }, `${n}줄`)));
   const optBal = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
   const optLast = h('input', { type: 'checkbox' }) as HTMLInputElement;
@@ -57,25 +57,22 @@ export function lottoPage(): Page {
     if (busy) return;
     try { lines = Array.from({ length: Number(count.value) }, makeLine); } catch (e) { toast((e as Error).message, 'err'); return; }
     busy = true; goBtn.disabled = true; drum.reset(); tray.replaceChildren(); out.replaceChildren(); haptic('light', false);
-    await drum.draw(lines[0]!, (n) => { const b = xball(n, 'lg'); b.classList.add('is-pop'); tray.append(b); });
-    lines.forEach((l, i) => setTimeout(() => { out.append(lineRow(l, 'ABCDE'[i]!)); play('flip'); }, i * 180));
-    setTimeout(() => { play('win'); busy = false; goBtn.disabled = false; goBtn.textContent = '다시 돌리기'; }, lines.length * 180);
+    try {
+      await drum.draw(lines[0]!, (n) => { const b = xball(n, 'lg'); b.classList.add('is-pop'); tray.append(b); });
+      if (disposed) return;
+      lines.forEach((l) => out.append(lineRow(l, 'ABCDE'[out.children.length]!)));
+      play('win'); goBtn.textContent = '번호 다시 뽑기';
+    } catch { if (!disposed) toast('번호를 표시하지 못했어요. 다시 시도해 주세요.', 'err'); }
+    finally { busy = false; goBtn.disabled = false; }
   }
-  const goBtn = h('button', { class: 'btn btn--block btn--lg', type: 'button', onclick: () => void run() }, '추첨기 돌리기 ▶');
+  const goBtn = h('button', { class: 'btn btn--block btn--lg', type: 'button', onclick: () => void run() }, '행운 번호 뽑기');
   const copyBtn = h('button', { class: 'btn btn--line', type: 'button', onclick: async () => {
     if (!lines.length) return; try { await navigator.clipboard.writeText(lines.map((l, i) => `${'ABCDE'[i]} ${l.join(' ')}`).join('\n')); toast('번호를 복사했어요'); } catch { toast('복사할 수 없어요', 'err'); } } }, '번호 복사');
-  const mockBtn = h('button', { class: 'btn btn--line', type: 'button', onclick: async () => {
-    if (busy) return; busy = true; goBtn.disabled = true; mockBtn.disabled = true;
-    const d = draw(); tray.replaceChildren(h('span', { class: 'lx-fine' }, '모의 추첨'));
-    await drum.draw([...d.main, d.bonus], (n) => { const b = xball(n, 'lg'); b.classList.add('is-pop'); if (tray.children.length === 7) tray.append(h('span', { class: 'lx-plus' }, '+')); tray.append(b); });
-    out.querySelectorAll('.lx-res').forEach((el, i) => { const r = rank(lines[i]!, d); el.textContent = r ? `${r}등` : '꽝'; });
-    play(lines.some((l) => rank(l, d)) ? 'win' : 'tick'); busy = false; goBtn.disabled = false; mockBtn.disabled = false; } }, '모의 추첨 ▶');
-
   const stage = h('section', { class: 'lx-stage', 'aria-labelledby': 'lx-h' },
     h('p', { class: 'x-hero__k' }, 'LOTTO LUCKY NUMBER'), h('h2', { id: 'lx-h', class: 'x-hero__t' }, '로또 ', h('em', { style: 'display:inline' }, '행운 번호')),
     cv, tray,
     h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '번호 만드는 방식' }, ...modeBtns),
-    h('div', { class: 'lx-ctl' }, count, goBtn), h('div', { class: 'lx-ctl' }, mockBtn),
+    h('div', { class: 'lx-ctl' }, count, goBtn),
     h('div', { class: 'lx-opts' },
       h('label', {}, optBal, '홀짝·합계 고르게 (홀수 2~4개, 합계 100~175)'),
       h('label', {}, optCon, '연속 번호는 한 쌍까지'),
@@ -160,7 +157,7 @@ export function lottoPage(): Page {
 
   const grid = h('div', { class: 'lgrid', role: 'group', 'aria-label': '번호 고정·제외 (누를 때마다 고정 → 제외 → 해제)' },
     ...Array.from({ length: MAX }, (_, i) => {
-      const n = i + 1, b = h('button', { type: 'button', class: 'lcell', 'aria-pressed': 'false', 'aria-label': `${n}번 선택 안 함` }, n);
+      const n = i + 1, b = h('button', { type: 'button', class: `lcell lcell--${Math.min(4, Math.floor((n - 1) / 10))}`, 'aria-pressed': 'false', 'aria-label': `${n}번 선택 안 함` }, n);
       b.addEventListener('click', () => {
         const next = ((marks[n]! + 1) % 3) as Mark;
         if (next === 1 && fixed().length >= 5) { marks[n] = 2; toast('고정은 5개까지예요. 제외로 바꿨어요'); } else marks[n] = next;
@@ -180,5 +177,5 @@ export function lottoPage(): Page {
     h('section', { class: 'sheet', 'aria-label': '뽑은 번호' }, out, h('div', { class: 'lx-ctl' }, copyBtn)),
     h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '로또 정보' }, ...tabBtns), panel,
     h('p', { class: 'notice' }, '재미로 보는 번호예요. 복권 판매·구매·당첨금과 관계없고 포인트도 걸지 않아요. 실제 로또는 공식 판매처에서만 살 수 있어요. 유료 "당첨 예측" 서비스에 주의하세요.'));
-  return { title: '로또 행운 번호', el, dispose: () => drum.dispose() };
+  return { title: '로또 행운 번호', el, dispose: () => { disposed = true; drum.dispose(); } };
 }

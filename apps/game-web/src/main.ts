@@ -114,7 +114,10 @@ function navigate() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', navigate);
-void loadFeatures().finally(navigate);
+const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
+if (socialReturn) {
+  void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; }).finally(() => void loadFeatures().finally(navigate));
+} else void loadFeatures().finally(navigate);
 startLiveReminders();
 startStoreAds();
 if (TALK && sessionStorage.getItem('kkb-talk')) void import('./talk/session.ts').then((x) => x.restore()).catch(() => {}); // 쇼핑·게임 중에도 새 메시지를 알린다

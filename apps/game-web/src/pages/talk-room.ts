@@ -17,6 +17,10 @@ export function roomPage(id: string): Page {
   const pick = h('input', { type: 'file', hidden: true });
   const clip = h('button', { class: 'btn btn--ghost talk-pic', type: 'button', 'aria-label': '사진·파일 보내기' }, '첨부');
   const form = h('form', { class: 'talk-send' }, clip, pick, input, btn);
+  // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.
+  let draftKey = '';
+  const saveDraft = () => { if (!draftKey) return; try { if (input.value) sessionStorage.setItem(draftKey, input.value); else sessionStorage.removeItem(draftKey); } catch { /* 저장할 수 없으면 입력만 유지 */ } };
+  input.addEventListener('input', saveDraft);
   /** 같은 친구와의 방이 둘이면 합쳐 보여 주고, 첫 번째 방으로 보낸다 */
   const parts = (c: MatrixClient): Room[] => { const r = c.rooms.get(id); return r ? twins(c.rooms, r, c.session.userId) : []; };
   const target = (c: MatrixClient) => parts(c)[0]?.id ?? id;
@@ -72,6 +76,12 @@ export function roomPage(id: string): Page {
     const mine = m.sender === c.session.userId;
     const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지'), h('p', { class: 'talk-quote' }, m.body),
       room.encrypted ? null : actBtn('답장', 'btn--block', async () => { box.close(); setTimeout(() => setReply({ room: room.id, msg: m }, who)); }),
+      mine && !room.encrypted && !m.image && !m.file ? actBtn('수정', 'btn--ghost btn--block', async () => {
+        box.close();
+        const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
+        const save = actBtn('수정 내용 보내기', 'btn--block', async () => { const text = editInput.value.trim(); if (!text) { toast('메시지를 입력해 주세요.'); return; } await c.edit(room.id, m, text, txnId()); editor.close(); });
+        const editor = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지 수정'), editInput, save), { label: '메시지 수정' }); editInput.focus();
+      }) : null,
       m.image || m.file ? null : actBtn('복사', 'btn--ghost btn--block', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
       mine ? actBtn('모두에게서 삭제', 'btn--ghost btn--block', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }) : null), { label: '메시지 메뉴' });
   }
@@ -83,7 +93,7 @@ export function roomPage(id: string): Page {
     if (!c || !body) return;
     if (txn.body !== body) txn = { body, id: txnId() }; // 실패 뒤 다시 보내도 두 번 저장되지 않게 같은 번호
     void withBusy(btn, async () => {
-      try { await c.send(to?.room ?? target(c), body, txn.id, to?.msg.id); txn = { body: '', id: '' }; if (input.value.trim() === body) input.value = ''; if (reply === to) setReply(null); input.focus(); }
+      try { await c.send(to?.room ?? target(c), body, txn.id, to?.msg.id); txn = { body: '', id: '' }; if (input.value.trim() === body) { input.value = ''; saveDraft(); } if (reply === to) setReply(null); input.focus(); }
       catch (e) { toast(message(e), 'err'); }
     });
   });
@@ -110,6 +120,8 @@ export function roomPage(id: string): Page {
   const body = talkPage('채팅', (c) => {
     const r = c.rooms.get(id), me = c.session.userId;
     if (!r || r.invite) return [h('p', { class: 'empty' }, '대화를 불러오고 있어요. 계속 보이지 않으면 목록에서 다시 들어와 주세요.')];
+    const key = `kkb-draft:${encodeURIComponent(me)}:${encodeURIComponent(id)}`;
+    if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } }
     title.textContent = roomTitle(r, me);
     const all = parts(c), end = atEnd(), name = (x: string) => r.members[x]?.name ?? x;
     const msgs = all.flatMap((room) => room.msgs.map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(msgs.map(({ m }) => [m.id, m]));

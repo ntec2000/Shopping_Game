@@ -31,7 +31,7 @@ function applyEvent(room: Room, e: Ev) {
     const replyTo = str(rel?.['m.in_reply_to']?.event_id) || undefined;
     if (rel?.rel_type === 'm.replace') { // 고친 메시지: 쓴 사람이 같을 때만 원래 글을 바꾼다
       const m = room.msgs.find((x) => x.id === rel.event_id && x.sender === e.sender);
-      if (m) m.body = str((c['m.new_content'] as { body?: unknown } | undefined)?.body) || m.body;
+      if (m && !m.deleted) m.body = str((c['m.new_content'] as { body?: unknown } | undefined)?.body) || m.body;
       return;
     }
     if (!str(c.msgtype)) { push(room, e, GONE, { deleted: true }); return; }
@@ -129,7 +129,17 @@ export class MatrixClient {
     return { userId: r.user_id, token: r.access_token };
   }
 
+  static async loginToken(token: string, base = ''): Promise<Session> {
+    const r = await request<{ user_id: string; access_token: string }>(base, 'POST', '/login', undefined,
+      { type: 'm.login.token', token, initial_device_display_name: '까까바톡 웹' });
+    return { userId: r.user_id, token: r.access_token };
+  }
+
   private call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) { return request<T>(this.base, method, path, this.session.token, body, signal); }
+
+  openId() {
+    return this.call<{ access_token: string; token_type: string; matrix_server_name: string; expires_in: number }>('POST', `/user/${encodeURIComponent(this.session.userId)}/openid/request_token`, {});
+  }
 
   /** 새 소식을 계속 받는다. 끊기면 3초 뒤 같은 자리부터 다시 */
   async start() {
@@ -162,8 +172,15 @@ export class MatrixClient {
   send(roomId: string, body: string, txn: string, replyTo?: string) {
     return this.post(roomId, { msgtype: 'm.text', body, ...(replyTo ? { 'm.relates_to': { 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
   }
-  private async post(roomId: string, content: Record<string, unknown>, txn: string) {
+  edit(roomId: string, original: Msg, body: string, txn: string) {
+    if (original.sender !== this.session.userId || original.deleted || original.image || original.file) throw new MatrixError(0, 'BAD_EDIT', '수정할 수 없는 메시지예요.');
+    return this.post(roomId, { msgtype: 'm.text', body: `* ${body}`, 'm.new_content': { msgtype: 'm.text', body }, 'm.relates_to': { rel_type: 'm.replace', event_id: original.id } }, txn);
+  }
+  private ensureWritable(roomId: string) {
     if (this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에는 아직 보낼 수 없어요.');
+  }
+  private async post(roomId: string, content: Record<string, unknown>, txn: string) {
+    this.ensureWritable(roomId);
     await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/m.room.message/${encodeURIComponent(txn)}`, content);
   }
   /** 내 글을 모두에게서 지운다. shortcut: 올린 사진·파일 원본은 서버에 남는다, 공개 전 Synapse 보관 기간(media_retention)을 정한다 */
@@ -207,9 +224,11 @@ export class MatrixClient {
   }
   /** JPEG 사진을 올리고 방에 보낸다 */
   async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {
+    this.ensureWritable(roomId);
     await this.post(roomId, { msgtype: 'm.image', body: '사진.jpg', url: await this.upload(jpeg, 'photo.jpg'), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
   }
   async sendFile(roomId: string, file: File, txn: string) {
+    this.ensureWritable(roomId);
     const mimetype = file.type || 'application/octet-stream';
     await this.post(roomId, { msgtype: 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
   }

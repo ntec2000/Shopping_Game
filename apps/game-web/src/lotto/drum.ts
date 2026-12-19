@@ -115,7 +115,8 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
       if (k >= 1) { flying = null; const f = flyDone; flyDone = null; f?.(); }
     }
     paint();
-    if (visible && (spinning || flying || balls.some((b) => Math.abs(b.vy) > 5))) raf = requestAnimationFrame(frame);
+    // 뽑는 중 화면 밖으로 스크롤해도 공 이동 완료와 다음 번호 표시가 멈추지 않는다.
+    if (flying || (visible && (spinning || balls.some((b) => Math.abs(b.vy) > 5)))) raf = requestAnimationFrame(frame);
     else last = 0;
   }
   const kick = () => { if (!raf && alive) raf = requestAnimationFrame(frame); };
@@ -133,12 +134,19 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
         const n = nums[i]!, idx = balls.findIndex((b) => b.n === n);
         const b = idx >= 0 ? balls.splice(idx, 1)[0]! : { n, x: cx, y: cy, vx: 0, vy: 0, a: 0 };
         flying = b; flyT = 0; kick();
-        await new Promise<void>((res) => { flyDone = res; if (reduce) { flying = null; flyDone = null; res(); } });
+        await new Promise<void>((res) => {
+          let finished = false;
+          const finish = () => { if (finished) return; finished = true; clearTimeout(fallback); flying = null; flyDone = null; res(); };
+          const fallback = setTimeout(finish, 1200);
+          flyDone = finish;
+          if (reduce || !alive) finish();
+        });
+        if (!alive) break;
         play('popup'); onEach?.(n, i);
       }
       spinning = false; kick();
     },
     reset() { fill(); flying = null; kick(); },
-    dispose() { alive = false; io.disconnect(); if (raf) cancelAnimationFrame(raf); },
+    dispose() { alive = false; io.disconnect(); if (raf) cancelAnimationFrame(raf); flyDone?.(); },
   };
 }

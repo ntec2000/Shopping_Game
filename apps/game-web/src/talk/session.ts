@@ -3,6 +3,7 @@ import { h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';
 import { MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
+import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 
 // shortcut: 시험 단계라 탭을 닫으면 로그아웃되는 sessionStorage. 정식 로그인 연동(까까바 회원) 때 바꾼다.
 const KEY = 'kkb-talk';
@@ -30,14 +31,37 @@ function alertMsg(room: Room, m: Msg) {
   const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
   if (!document.hidden) { toast(`${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body, tag: room.id, icon: './kkakkaba-symbol.svg' };
-  try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); location.hash = roomHref(room.id); n.close(); }; }
-  catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification(title, opts)); } // 안드로이드 크롬은 이 방법만 된다
+  const opts = { body: '새 메시지가 도착했어요.', tag: room.id, icon: './kkakkaba-symbol.svg' };
+  try { const n = new Notification('까까바톡', opts); n.onclick = () => { window.focus(); location.hash = roomHref(room.id); n.close(); }; }
+  catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', opts)); } // 안드로이드 크롬은 이 방법만 된다
 }
-export function end() { client?.stop(); client = null; faces.clear(); sessionStorage.removeItem(KEY); paint(); }
+export function end() {
+  const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
+  client?.stop(); client = null; faces.clear();
+  try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  paint();
+}
+
+/** 쇼핑 쿠키를 먼저 해제해야 로그아웃 후 이전 회원 포인트가 남지 않는다. */
+export async function logoutShopping(userId: string): Promise<void> {
+  if (import.meta.env.VITE_API_MODE !== 'http' || import.meta.env.VITE_MATRIX_SHOP_AUTH !== '1') return;
+  const base = new URL(import.meta.env.VITE_API_BASE || '/api', location.href);
+  if (base.origin !== location.origin) throw new Error('쇼핑 API는 같은 주소에서 연결해야 해요.');
+  const response = await fetch(`${base.toString().replace(/\/$/, '')}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Matrix-User': userId } });
+  if (!response.ok) throw new Error('쇼핑 로그아웃에 실패했어요. 연결을 확인한 뒤 다시 시도해 주세요.');
+}
 export function restore() {
   if (client) return;
   try { const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Session | null; if (s?.token && s.userId) begin(s); } catch { sessionStorage.removeItem(KEY); }
+}
+
+export async function finishSocialLogin(): Promise<boolean> {
+  const token = takeSocialToken(new URL(location.href), sessionStorage, (path) => history.replaceState(history.state, '', path));
+  if (!token) return false;
+  if (!safeTransport(location.protocol, location.hostname)) throw new Error('안전한 연결이 필요해요.');
+  const s = await MatrixClient.loginToken(token);
+  sessionStorage.setItem(KEY, JSON.stringify(s)); begin(s); paint(); return true;
 }
 
 export const message = (e: unknown) => !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
@@ -53,7 +77,7 @@ function loginForm(): HTMLElement {
   const form = h('form', { class: 'sheet talk-login' },
     h('div', { class: 'sheet__head' }, h('h2', {}, '까까바톡 로그인')),
     h('p', { class: 'muted' }, '내부 시험용이에요. 받은 시험 계정으로 들어와 주세요.'),
-    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
+    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn, socialLoginPreview());
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. HTTPS나 Tailscale 주소로 열어 주세요.', 'err'); return; }

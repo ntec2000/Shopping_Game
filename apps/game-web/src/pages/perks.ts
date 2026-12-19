@@ -87,12 +87,24 @@ function overviewCard(o: Overview, reload: () => void) {
 
 export function perksPage(): Page {
   const el = h('div', { class: 'pc-2col' });
+  const ways = () => sheet('earn-ways', '포인트 모으기', null,
+    h('p', { class: 'muted' }, '원하는 활동을 골라 시작하세요.'),
+    h('nav', { class: 'earn-ways', 'aria-label': '포인트 모으는 방법' },
+      h('a', { href: '#/' }, h('b', {}, '출석'), h('small', {}, '오늘의 출석 확인')),
+      h('a', { href: '#/missions' }, h('b', {}, '오늘의 미션'), h('small', {}, '활동과 진행 상황')),
+      h('a', { href: '#/play?tab=point' }, h('b', {}, '포인트 게임'), h('small', {}, '게임하고 참여')),
+      h('a', { href: '#/videos' }, h('b', {}, '영상 보기'), h('small', {}, '시청 보상 확인')),
+      h('a', { href: '#/invite' }, h('b', {}, '친구 초대'), h('small', {}, '초대 조건 확인')),
+      h('a', { href: '#/stamps' }, h('b', {}, '매장 스탬프'), h('small', {}, '단골 매장 혜택'))));
   const load = () => {
     el.replaceChildren(loading(3));
     const opt = <T,>(on: boolean, path: string) => (on ? api.raw<T>('GET', path).catch(() => null) : Promise.resolve(null));
     Promise.all([opt<{ poll: Poll | null }>(featureOn('poll'), '/v1/perks/poll'), api.raw<PuzzleView>('GET', '/v1/perks/puzzle'), api.raw<StepsView>('GET', '/v1/perks/steps'), api.raw<Overview>('GET', '/v1/perks/overview')])
-      .then(([pl, z, st, ov]) => el.replaceChildren(...[todayLeft(ov), pollCard(pl?.poll ?? null, load), puzzleCard(z, load), stepsCard(st, load), featureOn('codes') ? codeCard() : null, ...overviewCard(ov, load),
-        h('p', { class: 'notice' }, '모든 보상은 무료 참여 포인트예요. 뽑기·확률형 보상은 없고, 포인트는 현금으로 바꿀 수 없어요.')].filter((x): x is HTMLElement => !!x)))
+      .then(([pl, z, st, ov]) => {
+        const [balance, inquiry] = overviewCard(ov, load);
+        el.replaceChildren(...[balance, ways(), todayLeft(ov), pollCard(pl?.poll ?? null, load), puzzleCard(z, load), stepsCard(st, load), featureOn('codes') ? codeCard() : null, inquiry,
+          h('p', { class: 'notice' }, '모든 보상은 무료 참여 포인트예요. 뽑기·확률형 보상은 없고, 포인트는 현금으로 바꿀 수 없어요.')].filter((x): x is HTMLElement => !!x));
+      })
       .catch(() => el.replaceChildren(retryView(load)));
   };
   load();

@@ -21,6 +21,8 @@ export function mePage(): Page {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
       el.replaceChildren(nickCard(), levelBadge(), wallet(sum), byCategory(sum), couponBox(sum, coupons),
         h('nav', { class: 'sheet me__links', 'aria-label': '내 정보 메뉴' },
+          TALK ? h('a', { class: 'me__link', href: '#/fortune' }, h('b', {}, '운세'), h('small', {}, '오늘의 운세와 다양한 풀이')) : null,
+          TALK ? h('a', { class: 'me__link', href: '#/lotto' }, h('b', {}, '행운 번호'), h('small', {}, '번호 조합과 지난 기록 분석')) : null,
           TALK ? h('a', { class: 'me__link', href: '#/live' }, h('b', {}, '실시간 경매'), h('small', {}, '15분마다 열려요')) : null, // 통합판 아래 메뉴에서 빠진 두 화면
           TALK ? h('a', { class: 'me__link', href: '#/videos' }, h('b', {}, '영상'), h('small', {}, '보고 포인트 받기')) : null,
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),

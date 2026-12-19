@@ -14,6 +14,7 @@ import { introPending, openIntro } from '../ui/intro.ts';
 import { featureOn } from '../ui/features.ts';
 import { homeHero } from '../ui/hero.ts';
 import { homeTop } from './home-top.ts';
+import { TALK } from '../talk/flag.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
@@ -203,6 +204,15 @@ export function homePage(): Page {
     if (!s) return;
     tickers.length = 0;
     set(el,
+      TALK ? h('section', { class: 'sheet', 'aria-label': '까까바톡과 경매 바로가기' },
+        h('div', { class: 'sheet__head' }, h('h2', {}, '톡과 경매, 한곳에서')),
+        h('p', { class: 'muted' }, '채팅은 로그인 후 이용할 수 있어요. 경매는 현재 시험용이에요.'),
+        h('div', { class: 'talk-home-links' },
+          h('a', { class: 'btn btn--line', href: '#/talk' }, '채팅 열기'),
+          h('a', { class: 'btn btn--line', href: '#/game' }, '혼자 하는 경매'),
+          h('a', { class: 'btn btn--line', href: '#/live' }, '실시간 경매'),
+          h('a', { class: 'btn btn--line', href: '#/haggle' }, '흥정 경매'),
+          h('a', { class: 'btn btn--line', href: '#/bid' }, '실시간 입찰'))) : null,
       top.el,
       wallet(s),
       hero,

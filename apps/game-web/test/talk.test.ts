@@ -8,6 +8,23 @@ const until = async (ok: () => boolean) => { for (let i = 0; i < 200; i++) { if 
 const text = (id: string, sender: string, body: string, more = {}) => ({ type: 'm.room.message', event_id: id, sender, content: { msgtype: 'm.text', body, ...more } });
 const joined = (events: unknown[], limited = false) => ({ next_batch: 's', rooms: { join: { '!a:x': { timeline: { events, limited } } } } }) as SyncRes;
 
+test('톡: 암호화 방의 사진과 파일은 업로드 전에 차단한다', async () => {
+  const c = new MatrixClient({ userId: ME, token: 'test' }, 'http://127.0.0.1:1');
+  applySync(c.rooms, joined([{ type: 'm.room.encryption', sender: ME, content: {} }]));
+  const blocked = (e: unknown) => e instanceof MatrixError && e.code === 'ENCRYPTED';
+  await assert.rejects(c.sendImage('!a:x', new Blob(['image']), 1, 1, 'a'), blocked);
+  await assert.rejects(c.sendFile('!a:x', new File(['file'], 'test.txt'), 'b'), blocked);
+});
+
+test('톡: 메시지 수정은 작성자만 반영하며 삭제된 내용을 되살리지 않는다', () => {
+  const rooms: Rooms = new Map();
+  const edit = (sender: string, body: string) => text('$edit' + body, sender, '* ' + body, { 'm.relates_to': { rel_type: 'm.replace', event_id: '$original' }, 'm.new_content': { msgtype: 'm.text', body } });
+  applySync(rooms, joined([text('$original', ME, '처음'), edit(YOU, '타인'), edit(ME, '수정')]));
+  assert.equal(rooms.get('!a:x')!.msgs[0]!.body, '수정');
+  applySync(rooms, joined([{ type: 'm.room.redaction', sender: ME, redacts: '$original', content: {} }, edit(ME, '복구')]));
+  assert.equal(rooms.get('!a:x')!.msgs[0]!.body, '삭제된 메시지예요');
+});
+
 test('톡: 두 사람이 초대·수락·송수신하고, 다시 접속해도 대화가 남는다', async () => {
   const server = fakeMatrix(), base = await listen(server), all: MatrixClient[] = [];
   const enter = async (u: string) => { const c = new MatrixClient(await MatrixClient.login(u, 'test', base), base); all.push(c); void c.start(); await until(() => c.ready); return c; };
@@ -28,10 +45,16 @@ test('톡: 두 사람이 초대·수락·송수신하고, 다시 접속해도 �
     await until(() => a.rooms.get(id)!.msgs.length === 2);
     assert.deepEqual(a.rooms.get(id)!.msgs.map((m) => m.body), ['안녕 👋', '반가워']);
 
+    const original = a.rooms.get(id)!.msgs[0]!;
+    await a.edit(id, original, '안녕하세요', 'edit1');
+    await until(() => b.rooms.get(id)!.msgs[0]?.body === '안녕하세요');
+    assert.equal(b.rooms.get(id)!.msgs.length, 2, '수정은 새 메시지를 추가하지 않는다');
+    assert.throws(() => b.edit(id, b.rooms.get(id)!.msgs[0]!, '다른 사람 글 수정', 'bad'), (e: unknown) => e instanceof MatrixError && e.code === 'BAD_EDIT');
+
     b.stop();
     await a.send(id, '자리 비운 사이', 'x2');
     const again = await enter('jiyu');
-    assert.deepEqual(again.rooms.get(id)!.msgs.map((m) => m.body), ['안녕 👋', '반가워', '자리 비운 사이']);
+    assert.deepEqual(again.rooms.get(id)!.msgs.map((m) => m.body), ['안녕하세요', '반가워', '자리 비운 사이']);
   } finally { all.forEach((c) => c.stop()); server.closeAllConnections(); server.close(); }
 });
 

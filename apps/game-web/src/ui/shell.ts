@@ -33,8 +33,8 @@ const TABS: [string, string, () => SVGElement, RegExp][] = TALK ? [ // 까까바
   ['#/friends', '친구', icFriends, /^#\/friends\b/],
   ['#/talk', '채팅', icChat, /^#\/talk\b/],
   ['#/', '쇼핑', icStore, /^#\/(stores?\b|live\b|bid\b|game\b|haggle\b|nearby\b|favorites\b|$)/],
-  ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|fortune|roulette|trivia|jackpot|lotto|arcade|farm|raffle)\b/],
-  ['#/me', '더보기', icList, /^#\/(me|history|exchange|videos|events|wallet|inbox|perks|ranking|invite|stamps|badges)\b/],
+  ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|roulette|trivia|jackpot|arcade|farm|raffle)\b/],
+  ['#/me', '더보기', icList, /^#\/(me|fortune|lotto|history|exchange|videos|events|wallet|inbox|perks|ranking|invite|stamps|badges)\b/],
 ] : [
   ['#/', '홈', icHome, /^#\/$/],
   ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],

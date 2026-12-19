@@ -2,7 +2,7 @@ import { fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { shrink } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
-import { actBtn, avatar, client, end, jpegBlob, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
+import { actBtn, avatar, client, end, jpegBlob, logoutShopping, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
 import { fullId, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
 
 /** 1:1 대화면 상대의 프로필 사진, 단체방이면 없음 */
@@ -18,13 +18,25 @@ export function talkListPage(): Page {
   // shortcut: 불러온 글에서만 찾는다(방마다 최근 50개 + 더 본 대화). 오래된 글까지 찾아야 하면 서버 검색(/search)을 붙인다
   const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화방 이름·최근 대화 찾기', autocomplete: 'off' });
   find.addEventListener('input', paint);
+  const searchHint = h('p', { class: 'muted talk-search-hint' }, '불러온 최근 대화에서 검색해요.');
   const box = h('div', {});
+  let selected: 'all' | 'unread' | 'groups' = 'all';
+  const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
+  const filterButton = (label: string, filter: typeof selected) => {
+    const button = h('button', { type: 'button', class: 'talk-filter', 'aria-pressed': String(selected === filter) }, label);
+    button.addEventListener('click', () => { selected = filter; paint(); filters.querySelector<HTMLButtonElement>(`button[data-filter="${filter}"]`)?.focus(); });
+    button.dataset.filter = filter;
+    return button;
+  };
   return talkPage('채팅', (c) => {
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
     const rooms = [...c.rooms.values()].filter((r) => all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || ts(b) - ts(a));
     if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구 화면에서 첫 대화를 시작해 보세요.'), h('a', { class: 'btn', href: '#/friends' }, '친구 찾기'))];
     const q = find.value.trim().toLowerCase();
+    set(filters, filterButton('전체', 'all'), filterButton('읽지 않음', 'unread'), filterButton('단체', 'groups'));
     const rows = rooms.map((r) => {
+      if (selected === 'unread' && !r.invite && !all(r).some((x) => x.unread > 0)) return null;
+      if (selected === 'groups' && !r.title && others(r, me).length < 2) return null;
       const name = roomTitle(r, me), msgs = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts);
       const hit = q ? msgs.filter((m) => !m.deleted && m.body.toLowerCase().includes(q)).at(-1) : undefined;
       if (q && !hit && !name.toLowerCase().includes(q)) return null;
@@ -34,8 +46,8 @@ export function talkListPage(): Page {
         h('span', { class: 'talk-row__t' }, h('b', {}, name), h('small', {}, last?.body ?? '새 대화')),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread ? h('i', { 'aria-label': `안 읽은 메시지 ${unread}개` }, unread > 99 ? '99+' : fmtNum(unread)) : null)));
     }).filter((x) => x !== null);
-    set(box, rows.length ? h('ul', { class: 'sheet talk-list' }, ...rows) : h('p', { class: 'empty', role: 'status' }, '찾는 대화가 없어요.'));
-    return [find, box];
+    set(box, rows.length ? h('ul', { class: 'sheet talk-list' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : '찾는 대화가 없어요.'));
+    return [find, searchHint, filters, box];
   });
 }
 
@@ -91,8 +103,8 @@ export function friendsPage(): Page {
     const canAsk = 'Notification' in window && Notification.permission === 'default';
     set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, c.me.name), h('small', {}, me))),
       h('div', { class: 'talk-mine' }, actBtn('프로필', 'btn--sm btn--ghost', async () => openProfile(c)),
-        canAsk ? actBtn('알림 켜기', 'btn--sm btn--ghost', async () => { toast(await Notification.requestPermission() === 'granted' ? '새 메시지를 알려 드릴게요' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); paint(); }) : null,
-        actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await c.logout().catch(() => {}); end(); })));
+        canAsk ? actBtn('알림 켜기', 'btn--sm btn--ghost', async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); paint(); }) : null,
+        actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await logoutShopping(c.session.userId); await c.logout().catch(() => {}); end(); })));
     set(list, h('div', { class: 'sheet__head' }, h('h2', {}, `대화한 친구 ${friends.size}`)),
       friends.size ? h('ul', { class: 'talk-list' }, ...[...friends].sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko')).map(([id, f]) => {
         const b = actBtn('', '', open(c, id)); b.className = 'talk-row';

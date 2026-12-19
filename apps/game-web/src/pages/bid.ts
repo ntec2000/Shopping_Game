@@ -14,12 +14,12 @@ import { loading, retryView, showError } from './common.ts';
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const hms = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
-export function auctionTabs(active: 'live' | 'bid' | 'haggle') {
+export function auctionTabs(active: 'live' | 'bid' | 'haggle' | 'solo') {
   return h('nav', { class: 'lx-tabs', 'aria-label': '경매 종류' },
     h('a', { href: '#/live', class: 'lx-tab', 'aria-current': active === 'live' ? 'page' : undefined }, '가격 내림 경매'),
     h('a', { href: '#/haggle', class: 'lx-tab', 'aria-current': active === 'haggle' ? 'page' : undefined }, '흥정 경매'),
     h('a', { href: '#/bid', class: 'lx-tab', 'aria-current': active === 'bid' ? 'page' : undefined }, '실시간 입찰'),
-    h('a', { href: '#/game', class: 'lx-tab' }, '혼자 하는 경매'));
+    h('a', { href: '#/game', class: 'lx-tab', 'aria-current': active === 'solo' ? 'page' : undefined }, '혼자 하는 경매'));
 }
 
 export function bidPage(): Page {

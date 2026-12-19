@@ -127,6 +127,7 @@ final class App
     private Services\Haggle $haggle;
     public Services\Bidding $bidding;
     public Services\LiveFeed $liveFeed;
+    public ?\Kkb\Auth\MatrixOpenId $matrixOpenId = null;
 
     public function game(): Game { return $this->game; }
 
@@ -134,6 +135,12 @@ final class App
     public function handle(Request $req): array
     {
         try {
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/logout') {
+                if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) throw ApiError::notFound('없는 경로예요');
+                if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', '요청 키가 필요해요');
+                return [200, ['loggedOut' => true], ['Set-Cookie' => $this->auth->logout($req)]];
+            }
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
@@ -336,6 +343,44 @@ final class App
         $this->rateLimit($ipKey, 5);
         [$uid, $cookie] = $this->auth->issue($req);
         return [200, ['userId' => $uid], ['Set-Cookie' => $cookie]];
+    }
+
+    private function matrixLogin(Request $req): array
+    {
+        if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth || !$this->matrixOpenId) throw new ApiError(503, 'MATRIX_NOT_CONFIGURED', '톡 계정 연결을 준비 중이에요');
+        $this->auth->requireOrigin($req);
+        $key = $req->header('idempotency-key') ?? '';
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', '요청 키가 필요해요');
+        $this->rateLimit('mx:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 33), 10);
+        $body = $req->json();
+        $subject = $this->matrixOpenId->verify($body);
+        $tokenHash = hash('sha256', $body['access_token']);
+        // 계정 생성과 토큰 사용 기록은 같은 트랜잭션. 경합 패자는 전체 롤백 후 다시 조회한다.
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                $uid = $this->db->tx(function () use ($subject, $tokenHash, $key): string {
+                    $row = $this->db->one('SELECT user_id FROM kg_matrix_accounts WHERE matrix_id = ?', [$subject]);
+                    if (!$row) {
+                        $uid = Services\Game::uuid();
+                        $this->db->run('INSERT INTO kg_accounts (user_id, kind) VALUES (?, ?)', [$uid, 'KAKKABA']);
+                        $this->db->run('INSERT INTO kg_matrix_accounts (matrix_id, user_id) VALUES (?, ?)', [$subject, $uid]);
+                    } else { $uid = $row['user_id']; }
+                    $sameKey = $this->db->one('SELECT token_hash FROM kg_matrix_tokens WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
+                    if ($sameKey && $sameKey['token_hash'] !== $tokenHash) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+                    $saved = $this->db->one('SELECT idem_key, user_id FROM kg_matrix_tokens WHERE token_hash = ?', [$tokenHash]);
+                    if ($saved) {
+                        if ($saved['idem_key'] !== $key || $saved['user_id'] !== $uid) throw ApiError::conflict('MATRIX_TOKEN_USED', '톡 인증을 다시 받아 주세요');
+                    } else {
+                        $this->db->run('INSERT INTO kg_matrix_tokens (token_hash, idem_key, user_id) VALUES (?, ?, ?)', [$tokenHash, $key, $uid]);
+                    }
+                    return $uid;
+                });
+                break;
+            } catch (\PDOException $e) {
+                if ((int) ($e->errorInfo[1] ?? 0) !== 1062 || $attempt >= 2) throw $e;
+            }
+        }
+        return [200, ['userId' => $uid, 'matrixUserId' => $subject, 'guestBalanceTransferred' => false], ['Set-Cookie' => $this->auth->memberCookie($req, $uid)]];
     }
 
     private function rateLimit(string $uid, ?int $limit = null): void

@@ -1,4 +1,5 @@
 import { getAccessToken } from '../bridge.ts';
+import { connectMatrixShop, MatrixShopSession, savedTalkSession } from './matrix-session.ts';
 import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
@@ -10,15 +11,27 @@ export class HttpApi implements Api {
   readonly mode = 'http' as const;
   private readonly base: string;
   private guestTried = false;
+  private readonly matrixSession = new MatrixShopSession((s) => connectMatrixShop(this.base, s));
   constructor(base: string) {
     // '/api' 처럼 상대 주소면 지금 열린 주소(kkakkaba.com 또는 www.kkakkaba.com) 기준 → 항상 같은 출처라 쿠키·Origin 문제가 없다
     const u = new URL(base, location.href);
+    if (import.meta.env.VITE_MATRIX_SHOP_AUTH === '1' && u.origin !== location.origin) throw new Error('톡 통합 API는 같은 출처여야 합니다');
     if (u.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) throw new Error('API 주소는 https만 허용합니다');
     this.base = u.toString().replace(/\/$/, '');
   }
 
   private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
+    const publicRead = method === 'GET' && /^\/v1\/(features|company|ads|ads\/points-info|stores|news|events|feed\/live)(\?|$)/.test(path);
+    const linked = import.meta.env.VITE_MATRIX_SHOP_AUTH === '1' && !publicRead;
+    const session = linked ? savedTalkSession() : null;
+    if (linked) {
+      if (!session) throw new ApiFailure({ code: 'TALK_LOGIN_REQUIRED', message: '톡에 로그인한 뒤 이용해 주세요.', status: 401 });
+      try { await this.matrixSession.ensure(session); }
+      catch { throw new ApiFailure({ code: 'MATRIX_LINK_FAILED', message: '톡 계정과 쇼핑 계정을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', status: 503 }); }
+      if (savedTalkSession()?.userId !== session.userId) throw new ApiFailure({ code: 'ACCOUNT_CHANGED', message: '계정이 변경됐어요. 다시 열어 주세요.', status: 401 });
+      headers['X-Matrix-User'] = session.userId;
+    }
     const token = await getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     const key = method === 'POST' ? newIdempotencyKey() : undefined;
@@ -31,8 +44,13 @@ export class HttpApi implements Api {
           method, headers, body: body === undefined ? undefined : JSON.stringify(body),
           credentials: 'same-origin', cache: 'no-store', // 같은 도메인 PHP 세션 재사용 가능
         });
-        if (res.ok) return (await res.json()) as T;
-        if (res.status === 401 && !this.guestTried) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
+        if (res.ok) {
+          const data = await res.json();
+          if (linked && savedTalkSession()?.userId !== session?.userId) throw new ApiFailure({ code: 'ACCOUNT_CHANGED', message: '계정이 변경됐어요. 다시 열어 주세요.', status: 401 });
+          return data as T;
+        }
+        if (res.status === 401 && linked) this.matrixSession.reset();
+        if (res.status === 401 && !linked && !this.guestTried) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
           this.guestTried = true;
           await fetch(`${this.base}/v1/auth/guest`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
           attempt--; continue;
