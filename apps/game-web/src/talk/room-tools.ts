@@ -1,6 +1,7 @@
 /** 대화방에 붙는 도구: 공감·투표·공지·부르기·전달·신고·모아 보기·추천 카드. 규칙은 kit/·app/ 부품이 정하고 여기서는 그리기만 한다. */
 import { h, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { api } from '../api/index.ts';
 import { actBtn, client, paint, txnId } from './session.ts';
 import { others, roomTitle, twins, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import type { TEvent } from './kit/event.ts';
@@ -107,8 +108,15 @@ export function mentionBar(input: HTMLTextAreaElement, members: () => Member[]):
 }
 
 /* ── 대화 속 추천 카드: 처음엔 꺼짐. 글은 이 기기 안에서만 읽는다 ── */
-// shortcut: 앱에 든 정보 카드 예시만 쓴다(광고 없음). GET /v1/ctx/catalog가 생기면 내려받은 목록으로 바꾼다
-const catalog = loadCatalog(CTX_SAMPLE, Date.now()).filter((e) => e.kind === 'info');
+// 광고 카드는 심사 절차가 생길 때까지 받지 않는다
+const infoOnly = (raw: unknown) => loadCatalog(raw, Date.now()).filter((e) => e.kind === 'info');
+let catalog = infoOnly(CTX_SAMPLE), asked = false;
+/** 추천 카드를 켠 사람만 목록을 한 번 내려받는다. 서버가 없거나 비어 있으면 앱에 든 목록을 그대로 쓴다 */
+function loadCards() {
+  if (asked || api.mode !== 'http') return;
+  asked = true;
+  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = infoOnly(r.items); if (list.length) catalog = list; }).catch(() => {});
+}
 const key = () => `kkb-ctx:${client?.session.userId ?? ''}`;
 function ctxPrefs(): CtxPrefs { try { return { ...CTX_DEFAULT, ...JSON.parse(localStorage.getItem(key()) ?? '{}') as Partial<CtxPrefs> }; } catch { return CTX_DEFAULT; } }
 function savePrefs(p: CtxPrefs) { try { localStorage.setItem(key(), JSON.stringify(p)); } catch { toast('이 브라우저에는 설정을 저장할 수 없어요.', 'err'); } cards.clear(); paint(); }
@@ -117,6 +125,7 @@ let shown: ShownLog[] = [];
 export function ctxCard(room: Room, m: Msg): HTMLElement | null {
   const prefs = ctxPrefs();
   if (!ctxActive(prefs) || m.deleted || m.image || m.file || m.poll || m.ts < prefs.consentAt) return null; // 켜기 전 대화는 읽지 않는다
+  loadCards();
   const id = `${key()} ${m.id}`;
   if (!cards.has(id)) {
     // 나이를 아직 모르므로 청소년 기준으로 거른다. 14세 미만은 켤 때 확인한다
