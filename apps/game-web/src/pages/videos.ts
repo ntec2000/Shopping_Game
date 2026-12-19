@@ -3,6 +3,7 @@ import { closeOrBack } from '../bridge.ts';
 import { fmtClock, fmtNum, h, svg, toast } from '../ui/dom.ts';
 import { icBack, icCC, icDown, icFlag, icMute, icPause, icPlay, icSound, icUp } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
+import { TALK } from '../talk/flag.ts';
 import { exTag, loading, retryView } from './common.ts';
 
 /**
@@ -131,7 +132,7 @@ export function videosPage(): Page {
       const frameEl = h('div', { class: 'reel__frame', 'aria-hidden': 'true' });
       let video: HTMLVideoElement | null = null;
       if (v.src) {
-        video = h('video', { class: 'reel__video', src: v.src, playsinline: true, loop: true, preload: i === 0 ? 'auto' : 'metadata' });
+        video = h('video', { class: 'reel__video', src: TALK && v.src.startsWith('/') ? `https://kkakkaba.com${v.src}` : v.src, playsinline: true, loop: true, preload: i === 0 ? 'auto' : 'metadata' });
         video.muted = muted;
         // 버퍼링·탐색은 서버에 알려 그 구간을 끊는다
         video.addEventListener('waiting', () => { if (i === idx) void beat('buffering'); });

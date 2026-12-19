@@ -97,6 +97,8 @@ $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (str
 $app->admin->secureCookie = $env !== 'dev';
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)
 $app->auctionMeta->uploadDir = $app->stores->uploadDir;
+$app->videos->dir = (string) $conf('KG_VIDEO_DIR', dirname($app->stores->uploadDir, 2) . '/video_clips'); // 기본: /www/video_clips
+$app->videos->needFile = $env === 'production';
 } catch (Throwable $e) {
     error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());
     $boot('BOOT_FAILED');

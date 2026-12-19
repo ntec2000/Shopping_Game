@@ -93,7 +93,7 @@ const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
-  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
+  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
 const ctx = (): Ctx => ({ req, toast, act, table, inp: inp as Ctx['inp'], field, kst, isStatus: (e, s) => e instanceof HttpErr && e.status === s });
@@ -519,6 +519,47 @@ async function ads(box: HTMLElement) {
       field('버튼 글', f.cta), field('색', f.tone), field('시작', f.startsAt), field('끝', f.endsAt), field('순서', f.sort),
       h('label', { class: 'ad-check' }, f.active, ' 노출')),
     h('div', { class: 'ad-actions' }, reset, save), f.id);
+}
+
+// ───────── 광고 영상 ─────────
+async function videos(box: HTMLElement) {
+  const r = await req('GET', 'videos');
+  const files = r.files as string[];
+  const f = {
+    file: h('select', { class: 'ad-input' }, h('option', { value: '' }, files.length ? '파일 고르기' : '올린 파일이 없어요'), ...files.map((x) => h('option', { value: x }, x))),
+    title: inp({ maxlength: 100 }), store: inp({ maxlength: 60 }), endsAt: inp({ type: 'datetime-local' }),
+    ad: h('input', { type: 'checkbox', checked: true }), rights: h('input', { type: 'checkbox' }),
+  };
+  const view = h('video', { controls: true, muted: true, playsinline: true, preload: 'metadata', class: 'ad-video' });
+  view.hidden = true;
+  const known = (x: string) => (r.videos as J[]).find((v) => v.hls_url === `/video_clips/${x}`);
+  f.file.addEventListener('change', () => {
+    const x = f.file.value, v = known(x);
+    view.hidden = !x;
+    if (x) view.src = `/video_clips/${x}`; else view.removeAttribute('src');
+    f.title.value = v?.title ?? ''; f.store.value = v?.store_name ?? ''; f.ad.checked = v ? Number(v.ad) === 1 : true; f.rights.checked = false;
+    f.endsAt.value = v?.rights_expire_at ? new Date(+new Date(v.rights_expire_at.replace(' ', 'T') + 'Z') + 9 * 3600e3).toISOString().slice(0, 16) : '';
+  });
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장하고 공개');
+  act(save, async () => {
+    if (f.file.value && !Number.isFinite(view.duration)) throw new Error('영상 길이를 아직 읽지 못했어요. 미리 보기가 나오는지 확인해 주세요');
+    await req('POST', 'videos', { file: f.file.value, title: f.title.value, store: f.store.value, durationMs: Math.round(view.duration * 1000), ad: f.ad.checked, rights: f.rights.checked, endsAt: f.endsAt.value || null });
+    toast('저장했어요'); await reload(box, videos);
+  });
+  box.append(
+    h('p', { class: 'ad-sub' }, '영상을 90% 넘게 본 사람에게 한 번만 포인트를 줘요. 포인트와 하루 편수는 "보상·상한 정책"에서 바꿔요.'),
+    table(['영상', '매장·광고주', '종류', '길이', '끝', '적립한 사람', '나간 포인트', '상태', ''], (r.videos as J[]).map((v) => {
+      const on = v.status === 'PUBLISHED';
+      const b = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, on ? '숨기기' : '공개');
+      act(b, async () => { await req('POST', `videos/${v.id}/toggle`, { on: !on }); await reload(box, videos); });
+      return [v.title, v.store_name, Number(v.ad) ? '광고' : '일반', `${Math.round(v.duration_ms / 1000)}초`, kst(v.rights_expire_at) || '계속', won(v.viewers), `${won(v.paid)}P`,
+        !v.hls_url ? '파일 없음 (손님에게 안 보임)' : on ? '공개' : '숨김', b];
+    }), '등록한 영상이 없어요.'),
+    h('h3', { class: 'ad-h3' }, '영상 등록·고치기'),
+    h('p', { class: 'ad-sub' }, '먼저 FTP로 서버의 video_clips 폴더에 mp4 파일을 올려 주세요. 파일 이름은 영문, 숫자, -, _만 돼요.'),
+    h('div', { class: 'ad-grid' }, field('파일', f.file), field('제목', f.title), field('매장·광고주', f.store), field('끝나는 때', f.endsAt, '비워 두면 계속 보여요'),
+      h('label', { class: 'ad-check' }, f.ad, ' 광고 영상 (화면에 "광고" 표시)'), h('label', { class: 'ad-check' }, f.rights, ' 이 영상을 써도 되는 권리를 확인했어요')),
+    view, h('div', { class: 'ad-actions' }, save));
 }
 
 // ───────── 매장 광고 포인트 (1P = 1원, 입금 확인형) ─────────

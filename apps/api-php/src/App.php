@@ -42,7 +42,7 @@ final class App
 {
     private Rewards $rewards;
     private Game $game;
-    private Videos $videos;
+    public Videos $videos;
     private MiniGames $mini;
     public Stores $stores;
     public Link $link;
@@ -106,6 +106,7 @@ final class App
         $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz-sample.json");
         $this->adPoints = new AdPoints($db, $cfg);
         $this->admin->adPoints = $this->adPoints;
+        $this->admin->videos = $this->videos;
         $this->news = new News($db, $cfg);
         $this->admin->news = $this->news;
         $this->farm = new Farm($db, $ledger);

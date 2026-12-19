@@ -107,6 +107,9 @@ final class Admin
             $m === 'GET' && $p === '/v1/admin/ads' => ['ads' => $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id')],
             $m === 'POST' && $p === '/v1/admin/ads' => $this->saveAd($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/ads/([\w-]{1,40})/delete$#', $p, $mm) => $this->deleteAd($mm[1]),
+            $m === 'GET' && $p === '/v1/admin/videos' => $this->vd()->adminList(),
+            $m === 'POST' && $p === '/v1/admin/videos' => $this->logged('video.save', $this->vd()->adminSave($b(), self::adDateUtc($b()['endsAt'] ?? null))),
+            $m === 'POST' && preg_match('#^/v1/admin/videos/([\w-]{1,36})/toggle$#D', $p, $mm) === 1 => $this->logged('video.toggle', $this->vd()->adminToggle($mm[1], $b()['on'] ?? null)),
             $m === 'GET' && $p === '/v1/admin/quiz' => $this->quizList((string) ($q['category'] ?? ''), (string) ($q['q'] ?? '')),
             $m === 'POST' && $p === '/v1/admin/quiz' => $this->saveQuiz($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/quiz/(\d{1,9})/toggle$#', $p, $mm) => $this->toggleQuiz((int) $mm[1]),
@@ -149,6 +152,7 @@ final class Admin
     }
 
     public ?AdPoints $adPoints = null;
+    public ?Videos $videos = null;
     public ?News $news = null;
     public ?AuctionMeta $auctionMeta = null;
     private function am(): AuctionMeta { return $this->auctionMeta ?? throw ApiError::notFound('경매 상세가 없어요'); }
@@ -165,6 +169,7 @@ final class Admin
     private function lt(): LottoDraws { return $this->lotto ?? throw ApiError::notFound('로또 자료 기능이 없어요'); }
     private function ev(): Events { return $this->events ?? throw ApiError::notFound('공연·행사 기능이 없어요'); }
     private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
+    private function vd(): Videos { return $this->videos ?? throw ApiError::notFound('영상 기능이 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
     private function talkRelay(): TalkRelay { return $this->talk ?? new TalkRelay('', ''); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }
