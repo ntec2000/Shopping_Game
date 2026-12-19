@@ -72,6 +72,7 @@ function resolve(hash: string): [string, Page] {
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
     if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
+    if (route === '#/pc-login') { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 200); return [route, lazy('PC 로그인', () => import('./talk/pc-login.ts').then((x) => x.pcLoginPage(code)))]; }
     if (route === '#/calendar') return [route, lazy('달력', () => import('./pages/calendar.ts').then((x) => x.calendarPage()))];
     if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
   }

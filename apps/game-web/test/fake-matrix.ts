@@ -16,7 +16,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
   const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
   const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
   const profiles = new Map<string, Record<string, unknown>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
-  const gone = new Set<string>();
+  const gone = new Set<string>(), once = new Map<string, string>(); // 한 번만 쓰는 로그인 토큰
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
     const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: now(), content };
     rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
@@ -54,6 +54,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
     const reply = (code: number, data: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
     if (url.pathname === '/_matrix/client/versions') return reply(200, { versions: ['v1.11'], unstable_features: { 'org.matrix.msc4140': options.schedule === true } });
     if (p[0] === 'login') {
+      if (body.type === 'm.login.token') { const by = once.get(String(body.token)); once.delete(String(body.token)); return by ? reply(200, { user_id: `@${by}:${NAME}`, access_token: `t-${by}` }) : reply(403, { errcode: 'M_FORBIDDEN', error: 'Invalid login token' }); }
       const u = body.identifier?.user;
       return ['minsu', 'jiyu'].includes(u) && !gone.has(u) && body.password === 'test' ? reply(200, { user_id: `@${u}:${NAME}`, access_token: `t-${u}` }) : reply(403, { errcode: 'M_FORBIDDEN', error: 'Invalid' });
     }
@@ -99,6 +100,12 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
     }
     const room = p[1] ?? '';
     if (p[0] === 'logout') return reply(200, {});
+    if (url.pathname === '/_matrix/client/v1/login/get_token') {
+      const flow = { session: 'ui2', flows: [{ stages: ['m.login.password'] }], params: {} };
+      if (!body.auth) return reply(401, flow);
+      if (body.auth.session !== 'ui2' || body.auth.password !== 'test') return reply(401, { ...flow, errcode: 'M_FORBIDDEN', error: 'Invalid password' });
+      const token = `once_${who}_${++n}`; once.set(token, who); return reply(200, { login_token: token, expires_in_ms: 120000 });
+    }
     if (url.pathname.endsWith('/account/deactivate')) { // 비밀번호를 다시 묻는 두 단계 (Matrix UIA)
       const flow = { session: 'ui1', flows: [{ stages: ['m.login.password'] }], params: {} };
       if (!body.auth) return reply(401, flow);

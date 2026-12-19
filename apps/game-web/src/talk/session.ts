@@ -56,7 +56,7 @@ export function restore() {
 }
 
 export async function finishSocialLogin(): Promise<boolean> {
-  const token = takeSocialToken(new URL(location.href), sessionStorage, (path) => history.replaceState(history.state, '', path));
+  const token = takeSocialToken(new URL(location.href), () => sessionStorage, (path) => history.replaceState(history.state, '', path));
   if (!token) return false;
   if (!safeTransport(location.protocol, location.hostname)) throw new Error('안전한 연결이 필요해요.');
   const s = await MatrixClient.loginToken(token);
@@ -89,9 +89,11 @@ function loginForm(): HTMLElement {
       finally { pw.value = ''; }
     });
   });
+  const enter = (s: Session) => { if (!safeTransport(location.protocol, location.hostname)) return; sessionStorage.setItem(KEY, JSON.stringify(s)); begin(s); paint(); };
+  form.append(actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin(enter)));
   const box = h('div', {}, form);
   let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-  if (saved) void import('./pin.ts').then((p) => { const f = p.pinForm((s) => { if (!safeTransport(location.protocol, location.hostname)) return; sessionStorage.setItem(KEY, JSON.stringify(s)); begin(s); paint(); }); if (f) box.prepend(f); });
+  if (saved) void import('./pin.ts').then((p) => { const f = p.pinForm(enter); if (f) box.prepend(f); });
   return box;
 }
 

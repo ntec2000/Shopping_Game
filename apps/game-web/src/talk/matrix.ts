@@ -380,11 +380,19 @@ export class MatrixClient {
   }
   /** 톡 계정 없애기. 비밀번호를 한 번 더 확인하고, 되돌릴 수 없다. 비밀번호가 틀리면 M_FORBIDDEN */
   async deactivate(password: string) {
-    const ask = await fetch(`${this.base}/_matrix/client/v3/account/deactivate`, { method: 'POST', signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: '{}' });
-    const { session, errcode } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string };
-    if (ask.status !== 401 || typeof session !== 'string') throw new MatrixError(ask.status, errcode ?? 'UNKNOWN', '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
-    await this.call('POST', '/account/deactivate', { erase: true, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } });
+    await this.confirmed('v3/account/deactivate', { erase: true }, password, '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
+  }
+  /** 다른 기기에서 한 번만 쓰는 로그인 토큰 (QR로 PC 로그인) */
+  async loginTokenFor(password: string): Promise<string> {
+    return (await this.confirmed<{ login_token: string }>('v1/login/get_token', {}, password, '비밀번호가 있는 계정에서만 쓸 수 있어요. PC에서도 간편 로그인을 써 주세요.')).login_token;
+  }
+  /** 비밀번호를 한 번 더 묻는 요청 (Matrix UIA 두 단계) */
+  private async confirmed<T>(path: string, body: Record<string, unknown>, password: string, refused: string): Promise<T> {
+    const send = (data: unknown) => fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const ask = await send({}), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
+    if (ask.status !== 401 || typeof session !== 'string' || !flows?.some((f) => f.stages?.length === 1 && f.stages[0] === 'm.login.password')) throw new MatrixError(ask.status === 401 ? 0 : ask.status, errcode ?? 'UNKNOWN', refused);
+    return await readJson(await send({ ...body, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } })) as T;
   }
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }
 }

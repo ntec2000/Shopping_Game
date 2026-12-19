@@ -1,6 +1,6 @@
 import { h, toast, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { openWithPin, pinOk, sealWithPin, type Session as Sealed, type Vault } from './kit/login.ts';
+import { addPasskey, b64u, openWithPasskey, openWithPin, passkeyCreateOptions, passkeyGetOptions, pinOk, prfOf, sealWithPin, type Session as Sealed, type Vault } from './kit/login.ts';
 import { PIN_KEY, type Session } from './matrix.ts';
 
 /** PIN으로 빠르게 열기: 로그인 정보를 이 기기 안에만 잠가 둔다. shortcut: 6자리라 기기 저장소를 통째로 빼내면 풀 수 있다, 지문(패스키)을 붙이면 더 안전하다 */
@@ -19,8 +19,34 @@ export async function unlock(pin: string, now = Date.now()): Promise<Unlock> {
   return r.session ? { session: r.session as unknown as Session } : { waitMs: r.waitMs, left: r.wipe ? 0 : 10 - r.vault.fails };
 }
 
+/** 지문·얼굴: 이 기기의 패스키가 주는 비밀(PRF)로 같은 로그인을 한 벌 더 잠근다. PRF가 없는 기기는 PIN만 쓴다 */
+export async function setPasskey(s: Session): Promise<boolean> {
+  const v = readVault(); if (!v) return false;
+  const made = await navigator.credentials.create(passkeyCreateOptions(location.hostname, s.userId, s.userId)) as PublicKeyCredential | null;
+  if (!made) return false;
+  const secret = prfOf(made) ?? prfOf(await navigator.credentials.get(passkeyGetOptions(location.hostname, b64u(made.rawId))) as PublicKeyCredential | null);
+  if (!secret) return false;
+  save(await addPasskey(v, s as unknown as Sealed, made.rawId, secret)); return true;
+}
+export async function unlockPasskey(): Promise<Session | null> {
+  const v = readVault(); if (!v?.passkey) return null;
+  const secret = prfOf(await navigator.credentials.get(passkeyGetOptions(location.hostname, v.passkey.id)) as PublicKeyCredential | null);
+  return secret ? await openWithPasskey(v, secret) as unknown as Session | null : null;
+}
+
 export function openPinSetup(s: Session, changed: () => void) {
-  if (readVault()) { localStorage.removeItem(PIN_KEY); toast('PIN을 껐어요. 다음에는 비밀번호로 들어와요.'); changed(); return; }
+  const on = readVault();
+  if (on) {
+    const finger = h('button', { class: 'btn btn--block', type: 'button' }, '지문·얼굴로 열기 켜기'), off = h('button', { class: 'btn btn--ghost btn--block', type: 'button' }, 'PIN 끄기');
+    finger.addEventListener('click', () => void withBusy(finger, async () => {
+      const ok = await setPasskey(s).catch(() => false);
+      toast(ok ? '이제 지문·얼굴로 열 수 있어요' : '켜지 못했어요. 취소했거나 이 기기가 지원하지 않아요. PIN은 그대로 쓸 수 있어요.', ok ? undefined : 'err');
+      if (ok) box.close();
+    }));
+    off.addEventListener('click', () => { localStorage.removeItem(PIN_KEY); box.close(); toast('PIN을 껐어요. 다음에는 비밀번호로 들어와요.'); changed(); });
+    const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, 'PIN 잠금'), h('p', { class: 'muted' }, on.passkey ? 'PIN과 지문·얼굴로 열 수 있어요.' : 'PIN으로 열 수 있어요.'), on.passkey || !('credentials' in navigator) ? null : finger, off), { label: 'PIN 잠금' });
+    return;
+  }
   const a = pinInput('새 PIN 6자리'), b = pinInput('PIN 한 번 더'), btn = h('button', { class: 'btn btn--block', type: 'submit' }, 'PIN 켜기');
   const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, 'PIN으로 빠르게 열기'),
     h('p', { class: 'muted' }, '앱을 닫았다 열 때 비밀번호 대신 숫자 6자리로 들어와요. 여럿이 쓰는 기기에서는 켜지 마세요.'),
@@ -48,5 +74,13 @@ export function pinForm(done: (s: Session) => void): HTMLElement | null {
       toast(r.waitMs ? `${Math.ceil(r.waitMs / 60_000)}분 뒤에 다시 해 주세요.` : `PIN이 맞지 않아요. ${r.left}번 더 틀리면 지워져요.`, 'err');
     });
   });
+  if (v.passkey) {
+    const finger = h('button', { class: 'btn btn--ghost btn--block', type: 'button' }, '지문·얼굴로 열기');
+    finger.addEventListener('click', () => void withBusy(finger, async () => {
+      const s = await unlockPasskey().catch(() => null);
+      if (s) done(s); else toast('열지 못했어요. PIN으로 들어와 주세요.', 'err');
+    }));
+    form.append(finger);
+  }
   return form;
 }

@@ -92,3 +92,5 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
 .talk-ai { margin: 8px 0; padding-left: 0; list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; } .talk-ai li { padding: 6px 0; }
 .talk-nav { padding: 12px 0; }
+
+.talk-check { margin: 8px 0; text-align: center; font-size: 3rem; font-weight: 800; letter-spacing: .1em; color: var(--ink); }
