@@ -1,5 +1,6 @@
 import { h, toast } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { TALK } from '../talk/flag.ts';
 import { kstDay } from '../farm/farm.ts';
 import { HABIT_LATER, INTERESTS, habitsToday, loadInterests, quizFor, saveInterests, toggleHabit, type Interest } from '../interests/interests.ts';
 
@@ -34,5 +35,8 @@ export function interestsPage(): Page {
       h('p', { class: 'notice' }, '습관 체크는 스스로 기록하는 용도라 포인트를 주지 않아요. 관심사는 서버로 보내지 않아요.')));
   }
   render();
-  return { title: '내 관심사', el };
+  const root = h('div', {}); // 톡에서는 취미 고르기와 맞춤 소식을 위에 둔다
+  if (TALK) void Promise.all([import('../talk/likes-ui.ts'), import('../talk/session.ts')]).then(([x, s]) => { s.restore(); if (s.client) root.prepend(x.likesBox()); }).catch(() => {});
+  root.append(el);
+  return { title: '내 관심사', el: root };
 }

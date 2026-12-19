@@ -154,7 +154,7 @@ export function workPage(id?: string, first = '') {
           return h('li', {}, h('div', {}, h('b', {}, raw(str(e.v.title, 60))), h('small', {}, raw(`${n(e.by)} · `), time(e.at)), sum ? h('p', { class: 'wk-sum' }, raw(sum)) : null, h('details', {}, h('summary', {}, '모두 보기'), h('p', {}, raw(body)))), e.by === me ? h('div', { class: 'club-row' }, action(sum ? '다시 요약' : 'AI 요약', async () => {
             const lines = body.split('\n').map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 80);
             if (lines.length < 3) throw new KitError('invalid', '세 줄 이상 적으면 요약할 수 있어요.');
-            const [{ askAi }, { summaryLines }] = await Promise.all([import('../talk/ai.ts'), import('../talk/kit/together.ts')]), { text } = await askAi<{ text: string }>(c, { kind: 'summary', lines, style: '3줄', lang: 'ko' });
+            const [{ askAi }, { summaryLines }] = await Promise.all([import('../talk/ai.ts'), import('../talk/kit/together.ts')]), { text } = await askAi<{ text: string }>(c, { kind: 'note', lines, lang: 'ko' });
             await save(W.note, { title: str(e.v.title, 60), body, sum: summaryLines(text).join('\n') }, e.id);
           }), drop(W.note, e.id, '이 회의록을 지울까요?')) : null);
         }))));

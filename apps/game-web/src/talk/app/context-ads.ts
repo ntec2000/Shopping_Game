@@ -13,9 +13,9 @@
  */
 import { maskPii, type AgeBand } from './safety.ts';
 
-export const CTX_CONSENT_VERSION = 1;
+export const CTX_CONSENT_VERSION = 2; // 2: 광고를 따로 고르고, 내가 쓴 말에서 관심사를 센다
 export const CTX_CONSENT_TEXT =
-  '대화 글을 이 휴대폰 안에서만 읽고, 관련 매장·행사·상품 카드를 메시지 아래에 보여 줘요. 대화 내용은 서버로 보내지 않아요. 카드에는 광고가 섞여 있어요. 설정에서 언제든 끌 수 있어요.';
+  '대화 글을 이 기기 안에서만 읽고, 관련 매장·행사·상품 소식을 메시지 아래에 보여 줘요. 내가 쓴 말에서는 관심사(예: 여행, 카페)가 몇 번 나왔는지만 세어 이 기기에 적어 둬요. 대화 내용과 관심사는 서버로 보내지 않아요. 비밀 대화방, 숨긴 방, 건강이나 돈 문제 같은 민감한 말은 보지 않아요. 언제든 끌 수 있어요.';
 
 export interface CtxPrefs {
   on: boolean;
@@ -170,7 +170,7 @@ export function cardFor(i: CtxInput): { card: CtxCard | null; log: ShownLog[] } 
 }
 
 /** 표시 글자: 광고는 반드시 "광고", 정보는 "관련 정보" */
-export const cardBadge = (c: CtxCard, t: (k: 'ctx.ad' | 'ctx.info') => string) => t(c.label === 'ad' ? 'ctx.ad' : 'ctx.info');
+export const cardBadge = (c: Pick<CtxCard, 'label'>, t: (k: 'ctx.ad' | 'ctx.info') => string) => t(c.label === 'ad' ? 'ctx.ad' : 'ctx.info');
 
 /** 카드를 누르면 열 주소. 우리 주소가 아니면 열지 않는다. */
 export function safeOpen(url: string): string | null {

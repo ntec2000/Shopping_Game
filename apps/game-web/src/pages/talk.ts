@@ -205,7 +205,8 @@ export function friendsPage(): Page {
         line(icGift, '생일·기념일과 축하 카드', () => { location.hash = '#/anniv'; }));
     }
     search.oninput = drawList; drawList();
-    return [search, ad, people];
+    const hello = h('div', {}); void import('../talk/likes-ui.ts').then((x) => { const a = x.askLikes(); if (a) hello.append(a); }).catch(() => {});
+    return [hello, search, ad, people];
   });
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
   return { ...page, lead, tools, dispose: () => { clearInterval(timer); page.dispose?.(); } };

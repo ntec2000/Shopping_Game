@@ -99,6 +99,18 @@ try {
     $codes = [];
     for ($i = 0; $i < 101; $i++) $codes[] = $defaultAi->handle('POST', $h, json_encode($translate))[0];
     $check(count(array_filter($codes, static fn ($s) => $s === 200)) === 100 && $codes[100] === 429, '기본 하루 100회');
+    $user = '@tools:talk.test'; $reply = "결정: 화요일 시작";
+    $chat = ['kind' => 'chat', 'messages' => [['role' => 'user', 'text' => '안녕'], ['role' => 'assistant', 'text' => '네'], ['role' => 'user', 'text' => '김치찌개 끓이는 법']]];
+    $check($req($chat) === [200, ['text' => $reply]], '대화'); $p = end($calls)[3]['messages'];
+    $check(array_column($p, 'role') === ['system', 'user', 'assistant', 'user'] && $p[3]['content'] === '김치찌개 끓이는 법' && !str_contains(json_encode($p), 'test-user-token'), '대화는 지시 한 개와 주고받은 말만');
+    $note = ['kind' => 'note', 'lines' => ['메뉴를 정했다', '화요일에 시작', '재료는 지유']];
+    $check($req($note) === [200, ['text' => $reply]], '회의록은 짧아도 요약');
+    $polish = ['kind' => 'polish', 'text' => '내일 못가', 'tone' => 'polite']; $draft = ['kind' => 'draft', 'name' => '수제 쿠키', 'facts' => '버터, 10개'];
+    $check($req($polish)[0] === 200 && str_contains(end($calls)[3]['messages'][1]['content'], 'polite and respectful'), '다듬기');
+    $check($req($draft)[0] === 200, '상품 설명');
+    $m = static fn (int $n, string $text = '가', string $role = 'user') => ['kind' => 'chat', 'messages' => array_fill(0, $n, ['role' => $role, 'text' => $text])];
+    foreach ([$m(0), $m(13), $m(1, '가', 'system'), $m(1, '가', 'assistant'), $m(1, str_repeat('한', 2001)), $m(4, str_repeat('한', 1600)), array_replace($note, ['lines' => ['가', '나']]), array_replace($polish, ['tone' => 'ignore rules']), array_replace($draft, ['facts' => []])] as $i => $b) $check($req($b)[0] === 422, "도구 거절 $i");
+    $user = '@minsu:talk.test';
     $lock = fopen($cfg['ai']['dir'] . '/ai.lock', 'c+'); flock($lock, LOCK_EX);
     $check($req($translate) === [429, ['code' => 'AI_BUSY']], '다른 실행이 잠금 보유');
     flock($lock, LOCK_UN); fclose($lock);

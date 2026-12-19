@@ -73,6 +73,7 @@ function resolve(hash: string): [string, Page] {
       if (community[1] === 'market-talk' && !event) return [route!, lazy('동네 장터', () => import('./pages/market-talk.ts').then((x) => x.marketTalkPage(id)))];
       return [route!, offPage()];
     }
+    if (route === '#/ai') return [route, lazy('AI 비서', () => import('./pages/ai.ts').then((x) => x.aiPage()))];
     const wk = /^#\/work(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
     if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined)))]; }
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
