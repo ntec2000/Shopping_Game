@@ -2,7 +2,7 @@ import { fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { shrink } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
-import { actBtn, avatar, client, end, jpegBlob, logoutShopping, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
+import { actBtn, avatar, client, end, jpegBlob, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
 import { fullId, lastTs, others, roomTitle, twins, type MatrixClient, type Room } from '../talk/matrix.ts';
 
 /** 1:1 대화면 상대의 프로필 사진, 단체방이면 없음 */
@@ -104,7 +104,7 @@ export function friendsPage(): Page {
     set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, c.me.name), h('small', {}, me))),
       h('div', { class: 'talk-mine' }, actBtn('프로필', 'btn--sm btn--ghost', async () => openProfile(c)),
         canAsk ? actBtn('알림 켜기', 'btn--sm btn--ghost', async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); paint(); }) : null,
-        actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await logoutShopping(c.session.userId); await c.logout().catch(() => {}); end(); })));
+        actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await c.logout().catch(() => {}); end(); })));
     set(list, h('div', { class: 'sheet__head' }, h('h2', {}, `대화한 친구 ${friends.size}`)),
       friends.size ? h('ul', { class: 'talk-list' }, ...[...friends].sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko')).map(([id, f]) => {
         const b = actBtn('', '', open(c, id)); b.className = 'talk-row';

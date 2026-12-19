@@ -25,7 +25,6 @@ final class GuestCookieAuth implements Auth
         private readonly string $allowedOrigin,
         private readonly string $cookiePath = '/',
         private readonly bool $secure = true,
-        private readonly bool $matrixRequired = false,
     ) {
         if (strlen($secret) < 32) throw new \RuntimeException('KG_SECRET은 32자 이상이어야 합니다');
     }
@@ -40,11 +39,6 @@ final class GuestCookieAuth implements Auth
         if (!hash_equals($this->sign("$uid.$ver.$exp"), $mac) || (int) $exp < time()) throw new ApiError(401, 'UNAUTHORIZED', '로그인이 필요해요');
         $acc = $this->db->one('SELECT token_version FROM kg_accounts WHERE user_id = ?', [$uid]);
         if (!$acc || (int) $acc['token_version'] !== (int) $ver) throw new ApiError(401, 'UNAUTHORIZED', '로그인이 필요해요');
-        // 통합 인증을 켠 서버에서 톡 로그아웃/계정 전환 후 이전 쇼핑 계정 접근을 막는다.
-        if ($this->matrixRequired || $req->header('x-matrix-user') !== null) {
-            $linked = $this->db->one('SELECT matrix_id FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
-            if (!$linked || !hash_equals($linked['matrix_id'], $req->header('x-matrix-user') ?? '')) throw new ApiError(401, 'MATRIX_SESSION_MISMATCH', '톡 계정을 다시 연결해 주세요');
-        }
         return $uid;
     }
 
@@ -52,7 +46,6 @@ final class GuestCookieAuth implements Auth
     public function issue(Request $req): array
     {
         $this->checkOrigin($req, true);
-        if ($this->matrixRequired) throw new ApiError(401, 'TALK_LOGIN_REQUIRED', '톡에 로그인한 뒤 이용해 주세요');
         $uid = \Kkb\Services\Game::uuid();
         $this->db->run('INSERT INTO kg_accounts (user_id) VALUES (?)', [$uid]);
         $exp = time() + self::TTL;
@@ -82,27 +75,6 @@ final class GuestCookieAuth implements Auth
     private function sign(string $data): string
     {
         return rtrim(strtr(base64_encode(hash_hmac('sha256', $data, $this->secret, true)), '+/', '-_'), '=');
-    }
-
-    /** 검증된 회원 계정에만 호출. 게스트 계정의 잔액이나 소유권은 변경하지 않는다. */
-    public function memberCookie(Request $req, string $uid): string
-    {
-        $this->checkOrigin($req, true);
-        $acc = $this->db->one('SELECT token_version FROM kg_accounts WHERE user_id = ?', [$uid]);
-        if (!$acc) throw new ApiError(401, 'UNAUTHORIZED', '로그인이 필요해요');
-        $ttl = 3600; $exp = time() + $ttl; $ver = (int) $acc['token_version'];
-        $val = "$uid.$ver.$exp." . $this->sign("$uid.$ver.$exp");
-        return sprintf('%s=%s; Path=%s; Max-Age=%d; HttpOnly; SameSite=Lax%s', self::COOKIE, $val, $this->cookiePath, $ttl, $this->secure ? '; Secure' : '');
-    }
-
-    public function requireOrigin(Request $req): void { $this->checkOrigin($req, true); }
-
-    public function logout(Request $req): string
-    {
-        $this->checkOrigin($req, true);
-        try { $uid = $this->userId($req); $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$uid]); }
-        catch (ApiError $e) { if ($e->status !== 401) throw $e; }
-        return sprintf('%s=; Path=%s; Max-Age=0; HttpOnly; SameSite=Lax%s', self::COOKIE, $this->cookiePath, $this->secure ? '; Secure' : '');
     }
 
     private static function cookie(string $header, string $name): ?string

@@ -42,15 +42,6 @@ export function end() {
   paint();
 }
 
-/** 쇼핑 쿠키를 먼저 해제해야 로그아웃 후 이전 회원 포인트가 남지 않는다. */
-export async function logoutShopping(userId: string): Promise<void> {
-  if (import.meta.env.VITE_API_MODE !== 'http' || import.meta.env.VITE_MATRIX_SHOP_AUTH !== '1') return;
-  const base = new URL(import.meta.env.VITE_API_BASE || '/api', location.href);
-  if (base.origin !== location.origin) throw new Error('쇼핑 API는 같은 주소에서 연결해야 해요.');
-  const response = await fetch(`${base.toString().replace(/\/$/, '')}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Matrix-User': userId } });
-  if (!response.ok) throw new Error('쇼핑 로그아웃에 실패했어요. 연결을 확인한 뒤 다시 시도해 주세요.');
-}
 export function restore() {
   if (client) return;
   try { const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Session | null; if (s?.token && s.userId) begin(s); } catch { sessionStorage.removeItem(KEY); }

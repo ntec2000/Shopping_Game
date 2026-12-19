@@ -58,13 +58,12 @@ try {
 try {
 $auth = match ($conf('KG_AUTH', 'guest')) {
     'dev' => $env === 'dev' ? new DevHeaderAuth() : new KakkabaSessionAuth(),
-    'guest' => new GuestCookieAuth($db, $conf('KG_SECRET'), $conf('KG_ALLOWED_ORIGIN'), $conf('KG_BASE_PATH', '/'), $env !== 'dev', $conf('KG_MATRIX_AUTH') === '1'),
+    'guest' => new GuestCookieAuth($db, $conf('KG_SECRET'), $conf('KG_ALLOWED_ORIGIN'), $conf('KG_BASE_PATH', '/'), $env !== 'dev'),
     default => new KakkabaSessionAuth(), // 까까바 계정 연동은 이후 (결정 D-2)
 };
 $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
-$app->matrixOpenId = $conf('KG_MATRIX_AUTH') === '1' ? new \Kkb\Auth\MatrixOpenId($conf('KG_MATRIX_SERVER_NAME'), $conf('KG_MATRIX_BASE_URL')) : null;
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
 $app->adPoints->bank = (string) $conf('KG_AD_BANK', '');       // 광고 포인트 입금 계좌 안내 (예: '○○은행 123-456 패스파인더랩스'), 비우면 "준비 중"

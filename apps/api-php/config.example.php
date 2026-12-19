@@ -1,12 +1,6 @@
 <?php
-// 톡 통합 인증: KG_MATRIX_SERVER_NAME은 실제 Matrix ID의 서버명,
-// KG_MATRIX_BASE_URL은 운영자가 지정한 HTTPS origin. 환경변수로 설정한다.
-// 기본 미설정이면 통합 인증은 503이며 기존 게스트 모드는 유지된다.
 // 서버의 /kg-api/config.php 로 복사해서 값만 채우세요. 웹 루트(/www) 안에 두지 말고, 저장소에 커밋하지 마세요.
 return [
-    'KG_MATRIX_AUTH' => '0', // SQL 0027와 실제 OpenID 검증 후 1. 회원 API는 톡 계정 필수
-    'KG_MATRIX_SERVER_NAME' => '', // Matrix 사용자 ID의 : 뒤 실제 서버명
-    'KG_MATRIX_BASE_URL' => '', // OpenID 검증 가능한 HTTPS origin (경로·쿼리 없음)
     'KG_DB_DSN'         => 'mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=path2027;charset=utf8mb4',
     'KG_DB_USER'        => 'kg_api',
     'KG_DB_PASS'        => '여기에 비밀번호',
