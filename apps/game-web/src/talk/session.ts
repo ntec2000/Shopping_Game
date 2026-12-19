@@ -8,7 +8,8 @@ import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
 import { watchReminders } from './remind.ts';
 import { leaveShop, rememberTalk } from '../api/talk-shop.ts';
-import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
+import { isQuiet, readQuiet, readSet, W_QUIET, W_SET } from './work-data.ts';
+import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
@@ -38,9 +39,13 @@ function begin(s: Session) {
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
   void Promise.all([import('./ring.ts'), import('./anniv-watch.ts')]).then(([r, a]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine)); }).catch(() => {}); // 첫 화면 크기를 지키려고 나중에 받는다
 }
+/** 업무 공간에서 정한 쉬는 시간이면 그 공간과 묶은 대화방은 울리지 않는다 */
+function resting(c: MatrixClient, room: Room) {
+  return [...c.rooms.values()].some((w) => w.mine.get(W_QUIET)?.on === true && kindOf(w) === 'work' && (w === room || readSet(stateOf(w, W_SET)).links.includes(room.id)) && isQuiet(readQuiet(w.mine.get(W_QUIET)), Date.now()));
+}
 /** 보고 있지 않은 방의 새 글을 알린다. shortcut: 화면이 열려 있을 때만. 앱을 닫아도 오는 알림은 푸시 서버가 생기면 붙인다 */
 function alertMsg(room: Room, m: Msg) {
-  if (!client || roomHidden(client, room)) return;
+  if (!client || roomHidden(client, room) || resting(client, room)) return;
   if (m.content?.[SUMMON] && client.account.get(SUMMON)?.off === true) return; // 긴급 호출 알림을 끈 사람에게는 카드만 남긴다
   const me = client.session.userId, open = twins(client.rooms, room, me).some((r) => location.hash === roomHref(r.id));
   if (open && !document.hidden) return;

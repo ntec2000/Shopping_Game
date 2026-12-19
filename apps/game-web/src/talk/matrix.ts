@@ -134,11 +134,13 @@ export const statesOf = (r: Room, type: string): (TEvent & { state_key: string }
 export const HIDDEN = 'com.kkakkabatalk.hidden';
 export const sharedOf = (r: Room, type: string): (TEvent & { state_key: string })[] => {
   const ids = stateOf(r, HIDDEN).ids, gone = new Set(Array.isArray(ids) ? ids : []);
-  return statesOf(r, type).filter((e) => e.state_key === e.sender && e.content.items && typeof e.content.items === 'object').flatMap((e) => Object.entries(e.content.items as Record<string, unknown>).slice(0, SHARED_MAX)
+  return statesOf(r, type).filter((e) => e.state_key === e.sender && e.content.items && typeof e.content.items === 'object').flatMap((e) => Object.entries(e.content.items as Record<string, unknown>).slice(0, maxOf(type))
     .filter(([id, v]) => v && typeof v === 'object' && !gone.has(`${e.sender}|${id}`))
     .map(([id, v]) => { const at = (v as { at?: unknown }).at; return { ...e, event_id: `${e.event_id}/${id}`, state_key: id, origin_server_ts: typeof at === 'number' && at > 0 && at < e.origin_server_ts ? at : e.origin_server_ts, content: v as Record<string, unknown> }; }));
 };
 const SHARED_MAX = 50;
+/** 할 일 표시와 결재는 글이 짧아 더 많이 둔다. shortcut: 한 칸은 65KB까지, 넘으면 달마다 칸을 나눈다 */
+const maxOf = (type: string) => /\.work(done|sign)$/.test(type) ? 200 : SHARED_MAX;
 export const isSpace = (r: Room) => stateOf(r, 'm.room.create').type === 'm.space';
 /** 채팅 목록에 나오는 방인지. 게시판·스토리 같은 공간은 만들 때 com.kkakkabatalk.kind로 표시해 자기 화면에서만 보여 준다 */
 export const KIND = 'com.kkakkabatalk.kind';
@@ -257,7 +259,7 @@ export class MatrixClient {
       return this.setState(r.id, HIDDEN, { ids: [...ids, `${by}|${id}`] });
     }
     const items = { ...(stateOf(r, type, by).items as Record<string, unknown> | undefined) };
-    if (v) { items[id] = { ...v, at: Date.now() }; if (Object.keys(items).length > SHARED_MAX) throw new MatrixError(0, 'TOO_MANY', '한 방에 한 사람이 50개까지 올릴 수 있어요. 지난 것을 지우고 다시 올려 주세요.'); } else delete items[id];
+    if (v) { items[id] = { ...v, at: Date.now() }; if (Object.keys(items).length > maxOf(type)) throw new MatrixError(0, 'TOO_MANY', `한 방에 한 사람이 ${maxOf(type)}개까지 올릴 수 있어요. 지난 것을 지우고 다시 올려 주세요.`); } else delete items[id];
     await this.setState(r.id, type, { items }, by);
     r.state.set(`${type}|${by}`, { event_id: r.state.get(`${type}|${by}`)?.event_id ?? `$local-${Date.now()}`, sender: by, type, origin_server_ts: Date.now(), content: { items } }); // 소식이 오기 전에 이어서 올려도 앞의 것이 사라지지 않게
   }
@@ -468,12 +470,16 @@ export class MatrixClient {
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }
 }
 
-async function request<T>(base: string, method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function request<T>(base: string, method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal, tries = 3): Promise<T> {
   const res = await fetch(`${base}/_matrix/client/v3${path}`, {
     method, redirect: 'error', signal: signal ?? AbortSignal.timeout(15_000), // 토큰이 다른 주소로 따라가지 않게
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 429 && token && tries > 1) { // 서버가 처리하기 전에 물린 것이라 다시 보내도 두 번 되지 않는다. 로그인은 다시 하지 않는다
+    const ms = (await res.clone().json().catch(() => ({})) as { retry_after_ms?: unknown }).retry_after_ms;
+    if (typeof ms === 'number' && ms >= 0 && ms <= 15_000) { await new Promise((ok) => setTimeout(ok, ms + 100)); signal?.throwIfAborted(); return request(base, method, path, token, body, signal, tries - 1); }
+  }
   return await readJson(res) as T;
 }
 async function readJson(res: Response): Promise<unknown> {

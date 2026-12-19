@@ -73,6 +73,8 @@ function resolve(hash: string): [string, Page] {
       if (community[1] === 'market-talk' && !event) return [route!, lazy('동네 장터', () => import('./pages/market-talk.ts').then((x) => x.marketTalkPage(id)))];
       return [route!, offPage()];
     }
+    const wk = /^#\/work(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
+    if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined)))]; }
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
     if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];

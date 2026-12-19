@@ -195,13 +195,13 @@ export function friendsPage(): Page {
         hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
         blocked.length ? part('blocked', `차단한 사람 ${blocked.length}`, h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
     };
-    const club = (r: Room) => /^(board|market)$/.test(kindOf(r));
+    const club = (r: Room) => /^(board|market)$/.test(kindOf(r)), work = (r: Room) => kindOf(r) === 'work';
     const invited = (f: (r: Room) => boolean) => [...c.rooms.values()].filter((r) => r.invite && f(r)).length;
     const line = (ic: () => SVGElement, label: string, go: () => unknown) => h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => void go() }, h('span', { class: 'talk-short' }, ic()), h('span', { class: 'talk-row__t' }, h('b', {}, label))));
     /** 받은 초대와 이달 생일 */
     function news() {
-      const clubs = invited((r) => isSpace(r) || club(r)), stories = invited((r) => !isSpace(r) && !isChat(r) && !club(r));
-      return h('ul', { class: 'talk-list' }, clubs ? line(icPeople, `커뮤니티 초대 ${clubs}개`, () => { location.hash = '#/club'; }) : null, stories ? line(icStory, `스토리 초대 ${stories}개`, () => { location.hash = '#/story'; }) : null,
+      const clubs = invited((r) => isSpace(r) || club(r)), jobs = invited(work), stories = invited((r) => !isSpace(r) && !isChat(r) && !club(r) && !work(r));
+      return h('ul', { class: 'talk-list' }, clubs ? line(icPeople, `커뮤니티 초대 ${clubs}개`, () => { location.hash = '#/club'; }) : null, jobs ? line(icPeople, `업무 공간 초대 ${jobs}개`, () => { location.hash = '#/work'; }) : null, stories ? line(icStory, `스토리 초대 ${stories}개`, () => { location.hash = '#/story'; }) : null,
         line(icGift, '생일·기념일과 축하 카드', () => { location.hash = '#/anniv'; }));
     }
     search.oninput = drawList; drawList();
