@@ -7,6 +7,7 @@ import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { ballTone, pickLine } from '../lotto/lotto.ts';
+import { TALK } from '../talk/flag.ts';
 import { createDrum } from '../lotto/drum.ts';
 
 export const xball = (n: number, size = '') => h('span', { class: `xb xb--${ballTone(n)}${size ? ` xb--${size}` : ''}` }, n);
@@ -24,7 +25,7 @@ export const todayLucky = () => pickLine([], [], seeded(`${kstDate()}:${deviceId
 function heroCard(): { el: HTMLElement; dispose: () => void } {
   const nums = todayLucky();
   const cv = h('canvas', { 'aria-hidden': 'true' });
-  const kicker = h('span', { class: 'x-hero__k' }, 'LOTTO LUCKY NUMBER');
+  const kicker = h('span', { class: 'x-hero__k' }, '오늘의 번호');
   const el = h('a', { class: 'x-hero', href: '#/lotto', 'aria-label': `로또 행운 번호. 오늘의 번호 ${nums.join(', ')}. 추첨기 돌리러 가기` },
     kicker,
     h('p', { class: 'x-hero__t' }, '로또', h('em', {}, '행운 번호')),
@@ -32,7 +33,7 @@ function heroCard(): { el: HTMLElement; dispose: () => void } {
     h('p', { class: 'x-hero__note' }, '지난 당첨 통계로 만든 재미 번호예요 · 당첨을 보장하지 않아요'),
     h('span', { class: 'x-hero__cta' }, '추첨기 돌리기 ▶'), cv);
   const drum = createDrum(cv, { mini: true });
-  void api.lottoDraws().then((d) => { const last = d.draws.reduce((m, r) => Math.max(m, r[0]), 0); if (last && !d.sample) kicker.textContent = tr(`LOTTO LUCKY NUMBER · ${last + 1}회`); }).catch(() => {});
+  void api.lottoDraws().then((d) => { const last = d.draws.reduce((m, r) => Math.max(m, r[0]), 0); if (last && !d.sample) kicker.textContent = tr(`${last + 1}회에 맞춘 번호`); }).catch(() => {});
   return { el, dispose: () => drum.dispose() };
 }
 
@@ -69,21 +70,25 @@ export const ENJOY: [string, string, string, string][] = [ // 주소, 3D 그림(
   ['#/trivia', '❓', '퀴즈', '49분야'], ['#/play?tab=3d', '🏎️', '3D 게임', '레이싱·볼링'], ['#/play?tab=board', '♟️', '보드', '오목·바둑'], ['#/prize', '🎁', '경품 응모', '매장 룰렛'],
   ['#/haggle', '💬', '흥정', '가격 깎기'], ['#/menu', 'all', '전체', '메뉴 전체'],
 ];
-function tiles(): HTMLElement {
-  return h('nav', { class: 'x-tiles', 'aria-label': '오늘의 즐길거리' },
-    ...ENJOY.map(([href, ic, name, sub]) => h('a', { class: 'x-tile', href }, h('span', { class: 'x-tile__ic' }, ic === 'all' ? art('all', 30) : emoji3d(ic, 40)), name, h('small', {}, sub))));
+/** 톡 앱의 쇼핑 탭에서는 쇼핑 먼저. 게임·운세는 다른 탭에 있다 */
+const SHOP: typeof ENJOY = [
+  ['#/stores', '🏪', '매장', '둘러보기'], ['#/nearby', '📍', '동네', '가까운 곳'], ['#/live', '🔨', '경매', '실시간'], ['#/haggle', '💬', '흥정', '가격 깎기'], ['#/exchange', '🎟️', '할인권', '포인트로'],
+  ['#/orders', '🧾', '내 주문', '픽업 예약'], ['#/favorites', '❤️', '찜', '단골 소식'], ['#/wallet', '👛', '쿠폰 지갑', 'QR'], ['#/prize', '🎁', '경품 응모', '매장 룰렛'], ['#/menu', 'all', '전체', '메뉴 전체'],
+];
+function tiles(list = ENJOY, label = '오늘의 즐길거리'): HTMLElement {
+  return h('nav', { class: 'x-tiles', 'aria-label': label },
+    ...list.map(([href, ic, name, sub]) => h('a', { class: 'x-tile', href }, h('span', { class: 'x-tile__ic' }, ic === 'all' ? art('all', 30) : emoji3d(ic, 40)), name, h('small', {}, sub))));
 }
 
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],
   ['gomoku', '⚫', '오목', '컴퓨터와 대결', 'board'], ['2048', '🔟', '2048', '해외 인기', 'world'], ['matgo', '🎴', '맞고', '보드·카드', 'board']];
-export function homeTop(): { el: HTMLElement; dispose: () => void } {
+export function homeTop(): { el: HTMLElement; shop: HTMLElement; dispose: () => void } {
   const hero = heroCard();
   const el = h('div', { class: 'x-top' },
-    liveChips(), hero.el,
+    TALK ? null : liveChips(), TALK ? h('h2', { class: 'x-h' }, '재미로 보기') : null, hero.el,
     h('div', { class: 'x-duo' }, fortuneCard(), lastDrawCard()),
-    h('h2', { class: 'x-h' }, '오늘의 즐길거리', h('a', { href: '#/play' }, '전체 보기 ›')),
-    tiles(),
+    ...(TALK ? [] : [h('h2', { class: 'x-h' }, '오늘의 즐길거리', h('a', { href: '#/play' }, '전체 보기 ›')), tiles()]),
     h('h2', { class: 'x-h' }, '인기 게임', h('a', { href: '#/play' }, '전체 ›')),
     h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48)), h('b', {}, name), h('small', {}, sub)))));
-  return { el, dispose: hero.dispose };
+  return { el, shop: h('div', {}, ...(TALK ? [liveChips(), tiles(SHOP, '쇼핑 바로가기')] : [])), dispose: hero.dispose };
 }

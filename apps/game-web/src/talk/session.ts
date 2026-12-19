@@ -89,7 +89,7 @@ function loginForm(): HTMLElement {
     h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. HTTPS나 Tailscale 주소로 열어 주세요.', 'err'); return; }
+    if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
     void withBusy(btn, async () => {
       try {
         const s = await MatrixClient.login(id.value.trim(), pw.value);

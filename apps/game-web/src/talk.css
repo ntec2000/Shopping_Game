@@ -84,7 +84,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-social__button--kakao { background: #fee500; color: #191919; border-color: transparent; }
 .talk-social__button--naver { background: #03c75a; color: #fff; border-color: transparent; }
 .talk-social__button--google { background: var(--surface); color: var(--ink); }
-.talk-social__button--apple { background: #000; color: #fff; border-color: #444; }
+.talk-social__button--email { background: var(--deep); color: #fff; border-color: transparent; }
 .talk-social__button:disabled { opacity: .8; cursor: not-allowed; }
 .talk-social__icon { position: absolute; inset-inline-start: 16px; font-weight: 800; }
 @keyframes talk-social-enter { from { opacity: 0; transform: translateY(16px) scale(.94); } }

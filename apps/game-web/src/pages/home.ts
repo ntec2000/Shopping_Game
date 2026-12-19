@@ -206,19 +206,7 @@ export function homePage(): Page {
     if (!s) return;
     tickers.length = 0;
     set(el,
-      TALK ? h('section', { class: 'sheet', 'aria-label': '까까바톡과 경매 바로가기' },
-        h('div', { class: 'sheet__head' }, h('h2', {}, '톡과 경매, 한곳에서')),
-        h('p', { class: 'muted' }, '채팅은 로그인 후 이용할 수 있어요. 경매는 현재 시험용이에요.'),
-        h('div', { class: 'talk-home-links' },
-          h('a', { class: 'btn btn--line', href: '#/talk' }, '채팅 열기'),
-          h('a', { class: 'btn btn--line', href: '#/game' }, '혼자 하는 경매'),
-          h('a', { class: 'btn btn--line', href: '#/live' }, '실시간 경매'),
-          h('a', { class: 'btn btn--line', href: '#/haggle' }, '흥정 경매'),
-          h('a', { class: 'btn btn--line', href: '#/bid' }, '실시간 입찰'))) : null,
-      top.el,
-      wallet(s),
-      hero,
-      banners,
+      ...(TALK ? [top.shop, wallet(s), hero, banners] : [top.el, wallet(s), hero, banners]),
       leftSlot,
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
       h('section', { class: 'sheet', 'aria-labelledby': 'games' },
@@ -229,6 +217,7 @@ export function homePage(): Page {
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
         attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
+      TALK ? top.el : null,
       h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 50,000P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }

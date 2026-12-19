@@ -731,10 +731,14 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .catbars__bar { height: 10px; border-radius: 10px; background: var(--bg); overflow: hidden; }
 .catbars__bar i { display: block; height: 100%; border-radius: 10px; background: var(--purple); }
 .catbars li.is-full .catbars__bar i { background: var(--mint); }
-.me__links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
-.me__link { display: grid; gap: 2px; padding: 16px; border-radius: 20px; background: var(--bg); text-decoration: none; color: var(--ink); }
+.me__links h2 { margin: 12px 0 4px; color: var(--ink-3); font-size: .875rem; font-weight: 700; }
+.me__link { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.me__link:last-child { border-bottom: 0; }
+.me__link b { flex: none; font-weight: 600; }
 .me__leave { justify-self: center; display: block; margin: 8px auto 0; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
-.me__link small { color: var(--ink-2); }
+.me__link small { color: var(--ink-3); text-align: end; }
+.me details summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-2); font-weight: 600; cursor: pointer; }
+.boot { max-width: 420px; margin: 30vh auto 0; padding: 0 24px; text-align: center; } .boot h1 { font-size: 1.5rem; }
 
 /* 영상 이전·다음 (PC) */
 .feed__nav { display: none; }
@@ -1631,7 +1635,7 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 }
 @media (min-width: 768px) and (max-width: 1279px) { .arc-list { grid-template-columns: repeat(3, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .poll__bar i { transition: none; } }
-.tl a.chip { text-decoration: none; display: inline-flex; align-items: center; }
+.tl a.chip { color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; }
 .pk-steps .tag { white-space: nowrap; }
 .talk-home-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .talk-home-links .btn { display: flex; justify-content: center; align-items: center; text-align: center; }

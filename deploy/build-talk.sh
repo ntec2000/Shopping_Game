@@ -9,6 +9,7 @@ OUT=out/pkg-talk; rm -rf "$OUT"; mkdir -p "$OUT/web/.well-known/matrix"
 (cd apps/game-web && VITE_TALK=1 VITE_API_MODE=http VITE_API_BASE=/api npx vite build --outDir "../../$OUT/web" --emptyOutDir >/dev/null)
 if grep -rqE '[A-Z]:/[^"`]*/api' "$OUT/web/assets"; then echo "API 주소가 잘못 들어갔습니다 (윈도 경로)" >&2; exit 1; fi
 rm -rf "$OUT/web/admin" "$OUT"/web/assets/admin-* # 쇼핑 관리자는 kkakkaba.com에서만
+sed -i 's/까까바 흥정 게임쇼핑/까까바톡/g; s/"short_name": "까까바"/"short_name": "까까바톡"/; s/게임하고 포인트 모아 동네 매장 할인권으로 바꾸는 까까바톡/친구와 톡하고 동네에서 장보는 까까바톡/' "$OUT/web/manifest.webmanifest"
 cp deploy/talk/talk-web.htaccess "$OUT/web/.htaccess"
 mkdir -p "$OUT/web/.well-known/matrix" && cp deploy/talk/well-known-client.json "$OUT/web/.well-known/matrix/client"
 mkdir -p "$OUT/web/talk-api" && cp deploy/talk/talk-api/*.php "$OUT/web/talk-api/" # 설정 파일이 없으면 모두 거절한다

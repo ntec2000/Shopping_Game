@@ -167,12 +167,8 @@ export function fullId(input: string, me: string): string | null {
   return /^@[a-z0-9._=\/+-]+:[a-z0-9.-]+(:\d+)?$/.test(id) ? id : null;
 }
 
-/** 비밀번호를 보내도 되는 연결인지: HTTPS, 내 기기, 또는 Tailscale 안(WireGuard로 암호화됨) */
-export function safeTransport(protocol: string, host: string): boolean {
-  if (protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) || host.endsWith('.ts.net')) return true;
-  const m = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
-  return Boolean(m && +m[1]! >= 64 && +m[1]! <= 127);
-}
+/** 비밀번호를 보내도 되는 연결인지: HTTPS이거나 내 기기 */
+export const safeTransport = (protocol: string, host: string): boolean => protocol === 'https:' || (protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host));
 
 export const MAX_FILE = 20_000_000;
 
@@ -401,7 +397,7 @@ export class MatrixClient {
     await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
   }
   async upload(data: Blob, name: string): Promise<string> {
-    const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });
+    const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });
     const uri = (await readJson(res) as { content_uri?: unknown }).content_uri;
     if (!MXC.test(str(uri))) throw new MatrixError(0, 'BAD_MEDIA', '파일을 올리지 못했어요. 다시 시도해 주세요.');
     return str(uri);
@@ -415,7 +411,7 @@ export class MatrixClient {
   /** 로그인한 사람만 받을 수 있는 사진·파일 */
   async media(mxc: string): Promise<Blob> {
     const m = MXC.exec(mxc); if (!m) throw new MatrixError(0, 'BAD_MEDIA', '사진 주소가 잘못됐어요.');
-    const res = await fetch(`${this.base}/_matrix/client/v1/media/download/${encodeURIComponent(m[1]!)}/${m[2]}`, { headers: { Authorization: `Bearer ${this.session.token}` }, signal: AbortSignal.timeout(120_000) });
+    const res = await fetch(`${this.base}/_matrix/client/v1/media/download/${encodeURIComponent(m[1]!)}/${m[2]}`, { redirect: 'error', headers: { Authorization: `Bearer ${this.session.token}` }, signal: AbortSignal.timeout(120_000) });
     if (!res.ok) await readJson(res);
     if (Number(res.headers.get('content-length') ?? 0) > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일이 너무 커요.');
     if (!res.body) return new Blob([], { type: res.headers.get('content-type') ?? '' });
@@ -446,7 +442,7 @@ export class MatrixClient {
   }
   /** 비밀번호를 한 번 더 묻는 요청 (Matrix UIA 두 단계) */
   private async confirmed<T>(path: string, body: Record<string, unknown>, password: string, refused: string): Promise<T> {
-    const send = (data: unknown) => fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', signal: AbortSignal.timeout(15_000),
+    const send = (data: unknown) => fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     const ask = await send({}), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
     if (ask.status !== 401 || typeof session !== 'string' || !flows?.some((f) => f.stages?.length === 1 && f.stages[0] === 'm.login.password')) throw new MatrixError(ask.status === 401 ? 0 : ask.status, errcode ?? 'UNKNOWN', refused);
@@ -457,7 +453,7 @@ export class MatrixClient {
 
 async function request<T>(base: string, method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`${base}/_matrix/client/v3${path}`, {
-    method, signal: signal ?? AbortSignal.timeout(15_000),
+    method, redirect: 'error', signal: signal ?? AbortSignal.timeout(15_000), // 토큰이 다른 주소로 따라가지 않게
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

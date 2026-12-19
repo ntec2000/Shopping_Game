@@ -27,7 +27,7 @@ export function shareLink(connect: (s: Session) => Promise<void>): (s: Session) 
 export async function connectShop(base: string, s: Session): Promise<void> {
   const { MatrixClient } = await import('../talk/matrix.ts');
   const proof = await new MatrixClient(s).openId();
-  const res = await fetch(`${base}/v1/auth/matrix`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+  const res = await fetch(`${base}/v1/auth/matrix`, { method: 'POST', redirect: 'error', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: proof.access_token }) });
   if (!res.ok || (await res.json()).matrixUserId !== s.userId) throw new Error('shop link failed');
 }

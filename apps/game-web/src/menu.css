@@ -75,7 +75,7 @@
 .mn-pane { padding: 14px 12px 24px; min-width: 0; }
 .mn-pane__head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .mn-pane__head h2 { font-size: 1.25rem; font-weight: 900; margin: 0; }
-.mn-pane__head span { margin-left: auto; font-size: .75rem; color: var(--ink-3); font-weight: 700; }
+.mn-pane__head > .num { margin-left: auto; font-size: .75rem; color: var(--ink-3); font-weight: 700; }
 .mn-subnav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .mn-subnav a { min-height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: .75rem; font-weight: 700; text-decoration: none; }
 .mn-subnav a:active { background: var(--lime); color: var(--on-lime); }

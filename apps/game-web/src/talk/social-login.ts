@@ -6,8 +6,8 @@ type Provider = { id: string; name: string };
 type Flow = { type?: string; identity_providers?: Provider[] };
 
 /** Synapse는 oidc- 접두사를 붙인 provider ID를 반환할 수 있다. */
-export function findSocialProvider(providers: Provider[], name: '카카오' | '네이버' | 'Apple' | 'Google'): Provider | undefined {
-  const aliases = { '카카오': ['카카오', 'kakao'], '네이버': ['네이버', 'naver'], Apple: ['apple'], Google: ['google'] };
+export function findSocialProvider(providers: Provider[], name: '카카오' | '네이버' | 'Google' | '이메일'): Provider | undefined {
+  const aliases = { '카카오': ['카카오', 'kakao'], '네이버': ['네이버', 'naver'], Google: ['google'], 이메일: ['email', '이메일'] };
   return providers.find((provider) => aliases[name].some((alias) => provider.id.toLowerCase().replace(/^oidc-/, '') === alias || provider.name.toLowerCase() === alias));
 }
 
@@ -30,12 +30,12 @@ export function takeSocialToken(url: URL, storage: () => Storage, clearUrl: (pat
   return token;
 }
 
-const LOOK = { '카카오': ['kakao', '●'], '네이버': ['naver', 'N'], Apple: ['apple', 'A'], Google: ['google', 'G'] } as const;
+const LOOK = { '카카오': ['kakao', '●'], '네이버': ['naver', 'N'], Google: ['google', 'G'], 이메일: ['email', '@'] } as const;
 export function socialLoginPreview(): HTMLElement {
   const status = h('p', { class: 'muted', role: 'status' }, '간편 로그인 설정을 확인하고 있어요.');
   const stack = h('div', { class: 'talk-social__stack' });
   const render = (providers: Provider[]) => {
-    const names = (['카카오', '네이버', 'Google', 'Apple'] as const).filter((name) => name !== 'Apple' || findSocialProvider(providers, name)); // Apple은 서버에 등록한 뒤에만 보인다
+    const names = ['카카오', '네이버', 'Google', '이메일'] as const;
     const supported = names.map((name) => findSocialProvider(providers, name));
     stack.replaceChildren(...names.map((name) => {
       const provider = findSocialProvider(providers, name);

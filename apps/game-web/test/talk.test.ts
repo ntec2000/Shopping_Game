@@ -202,7 +202,7 @@ test('톡: 아이디 모양·방 이름·비밀번호를 보내도 되는 연결
   assert.equal(fullId('@jiyu:other.kr', ME), '@jiyu:other.kr');
   for (const bad of ['', '지유', 'a b', '@x']) assert.equal(fullId(bad, ME), null);
   assert.equal(roomTitle({ id: '', title: '', msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, prev: '', extra: [], pinned: [], fav: false, state: new Map(), mine: new Map(), members: { [ME]: { name: '민수', membership: 'join' }, [YOU]: { name: '지유', membership: 'join' } } }, ME), '지유');
-  for (const [p, host, ok] of [['https:', 'a.kr', true], ['http:', 'localhost', true], ['http:', '100.66.1.2', true], ['http:', 'pc.tail1.ts.net', true], ['http:', '100.128.0.1', false], ['http:', '192.168.0.5', false], ['http:', 'kkakkabatalk.com', false]] as const) assert.equal(safeTransport(p, host), ok, host);
+  for (const [p, host, ok] of [['https:', 'a.kr', true], ['http:', 'localhost', true], ['http:', '100.66.1.2', false], ['http:', 'pc.tail1.ts.net', false], ['file:', 'localhost', false], ['http:', '100.128.0.1', false], ['http:', '192.168.0.5', false], ['http:', 'kkakkabatalk.com', false]] as const) assert.equal(safeTransport(p, host), ok, host);
 });
 
 test('톡: 공감·투표·공지·부르기·신고·목록 고정·알림 끄기가 맞는 사람에게만 보인다', async () => {

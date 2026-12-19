@@ -88,7 +88,7 @@ export function lottoPage(): Page {
   const copyBtn = h('button', { class: 'btn btn--line', type: 'button', onclick: async () => {
     if (!lines.length) return; try { await navigator.clipboard.writeText(lines.map((l, i) => `${'ABCDE'[i]} ${l.join(' ')}`).join('\n')); toast('번호를 복사했어요'); } catch { toast('복사할 수 없어요', 'err'); } } }, '번호 복사');
   const stage = h('section', { class: 'lx-stage', 'aria-labelledby': 'lx-h' },
-    h('p', { class: 'x-hero__k' }, 'LOTTO LUCKY NUMBER'), h('h2', { id: 'lx-h', class: 'x-hero__t' }, '로또 ', h('em', { style: 'display:inline' }, '행운 번호')),
+    h('h2', { id: 'lx-h', class: 'x-hero__t' }, '로또 ', h('em', { style: 'display:inline' }, '행운 번호')),
     cv, tray,
     h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '번호 만드는 방식' }, ...modeBtns),
     h('div', { class: 'lx-ctl' }, count, goBtn),

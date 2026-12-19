@@ -25,7 +25,7 @@ test('콜백이 없으면 차단된 저장소에 접근하지 않는다', () => 
   assert.equal(takeSocialToken(new URL('https://example.com/'), () => { throw new Error('blocked'); }, () => {}), null);
 });
 test('Synapse oidc 접두사와 대소문자가 달라도 등록된 네 제공자를 찾는다', () => {
-  for (const [id, name] of [['oidc-kakao', '카카오'], ['oidc-naver', '네이버'], ['oidc-apple', 'Apple'], ['oidc-google', 'Google']] as const) {
+  for (const [id, name] of [['oidc-kakao', '카카오'], ['oidc-naver', '네이버'], ['oidc-email', '이메일'], ['oidc-google', 'Google']] as const) {
     const provider = { id: id.toUpperCase(), name: '외부 로그인' };
     assert.equal(findSocialProvider([provider], name)?.id, provider.id);
   }

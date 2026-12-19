@@ -25,4 +25,4 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   return { close, box };
 }
 /** 팝업이 하나라도 열려 있나 */
-export const modalOpen = () => !!document.querySelector('.mdl:not(.is-out)');
+export const modalOpen = () => !!document.querySelector('.mdl:not(.is-out), .deck:not(.is-out)');

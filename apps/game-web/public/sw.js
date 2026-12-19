@@ -1,7 +1,19 @@
 // 까까바 흥정 게임쇼핑 서비스 워커: 화면 파일만 캐시한다. API(/api/)·포인트 요청은 절대 캐시하지 않는다.
-const V = 'kkb-v16';
-const CORE = ['./', './index.html', './manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-wordmark.png', './icon-192.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
+const V = 'kkb-v17';
+const CORE = ['./manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-wordmark.png', './icon-192.png'];
+function cacheableHtml(res) {
+  return res.ok && !res.redirected && /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '')
+    && !/\b(?:no-store|private)\b/i.test(res.headers.get('cache-control') || '');
+}
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(V).then(async (cache) => {
+    await cache.addAll(CORE);
+    try {
+      const res = await fetch('./index.html', { cache: 'no-store' });
+      if (cacheableHtml(res)) await cache.put('./index.html', res);
+    } catch { /* 연결 중인 화면은 계속 이용할 수 있다 */ }
+  }).then(() => self.skipWaiting()));
+});
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('kkb-v') && k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
@@ -20,9 +32,18 @@ self.addEventListener('notificationclick', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/') || u.pathname.includes('/admin/')) return;
+  // 인증·채팅 응답과 일회용 로그인 복귀 주소는 화면 캐시나 오프라인 대체에 사용하지 않는다.
+  if (r.method !== 'GET' || u.origin !== location.origin || /\/(?:api|admin|_matrix|_synapse)(?:\/|$)/.test(u.pathname)
+      || ['loginToken', 'kkb_sso', 'code', 'state'].some((key) => u.searchParams.has(key))) return;
   if (r.mode === 'navigate') { // 화면: 네트워크 먼저, 끊기면 저장본
-    e.respondWith(fetch(r).then((res) => { const c = res.clone(); caches.open(V).then((x) => x.put('./index.html', c)); return res; }).catch(() => caches.match('./index.html')));
+    const appPath = new URL(self.registration.scope).pathname;
+    if (u.search || (u.pathname !== appPath && u.pathname !== `${appPath}index.html`)) return;
+    e.respondWith(fetch(r).then(async (res) => {
+      if (cacheableHtml(res)) {
+        try { const cache = await caches.open(V); await cache.put('./index.html', res.clone()); } catch { /* 화면은 네트워크 응답으로 계속 연다 */ }
+      }
+      return res;
+    }).catch(() => caches.match('./index.html')));
     return;
   }
   if (/\/assets\/|\.(png|jpg|webp|svg|woff2)$/.test(u.pathname)) { // 이름에 해시가 붙은 파일·그림: 저장본 먼저

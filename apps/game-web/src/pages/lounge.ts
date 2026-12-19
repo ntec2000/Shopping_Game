@@ -71,7 +71,7 @@ export function loungePage(): Page {
   paint();
   const recent = recentGames();
   const el = h('div', { class: 'gx-lounge' },
-    h('section', { class: 'x-hero gx-hero' }, h('p', { class: 'x-hero__k' }, 'GAME LOUNGE'), h('h2', { class: 'x-hero__t' }, '게임 ', h('em', { style: 'display:inline' }, `${ALL.length}종`)),
+    h('section', { class: 'x-hero gx-hero' }, h('h2', { class: 'x-hero__t' }, '게임 ', h('em', { style: 'display:inline' }, `${ALL.length}종`)),
       h('p', { class: 'x-hero__note' }, '3D 레이싱·볼링·미니 골프부터 2048·솔리테어·바둑·체스까지. 소리와 함께 마음껏.')),
     h('section', { class: 'game-discover', 'aria-labelledby': 'game-discover-title' },
       h('div', { class: 'game-discover__heading' }, h('div', {}, h('p', { class: 'game-discover__eyebrow' }, '가볍게 한 판'), h('h2', { id: 'game-discover-title' }, '오늘의 게임')), h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => document.getElementById('game-categories')?.scrollIntoView() }, '전체 보기 ↓')),

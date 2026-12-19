@@ -5,7 +5,27 @@ import { resolve } from 'node:path';
 const target = process.env.MATRIX_TARGET;
 const proxy = target ? { '/_matrix/client': { target }, '/_matrix/media/v3/upload': { target } } : undefined;
 
+/** 검색에 보이는 이름·설명·주소. 톡 앱과 쇼핑게임은 다른 사이트라 따로 적는다 */
+const talk = process.env.VITE_TALK === '1';
+const HEAD = talk ? {
+  N: '까까바톡', T: '까까바톡 · 친구와 톡하고 동네에서 장보는 메신저', U: 'https://kkakkabatalk.com/', C: 'CommunicationApplication',
+  D: '까까바톡은 친구와 대화하고, 모임과 동네 장터를 함께 쓰고, 게임으로 모은 포인트를 동네 매장 할인권으로 바꾸는 메신저예요. 지금은 시험 운영 중이에요.',
+  K: '까까바톡, 메신저, 단체 채팅, 동네 모임, 동네 장터, 동네 매장 할인권, 실시간 경매, 무료 게임',
+} : {
+  N: '까까바 흥정 게임쇼핑', T: '까까바 흥정 게임쇼핑 · 게임하고 동네 할인권 받기', U: 'https://kkakkaba.com/reward/', C: 'GameApplication',
+  D: '출석, 상식 퀴즈, 실시간 경매, 무료 게임으로 포인트를 모아 까까바 동네 매장 할인권으로 바꿔요. 하루 50,000P까지 무료로 즐겨요.',
+  K: '까까바, 까까바 흥정 게임쇼핑, 포인트 적립, 앱테크, 할인권, 동네 매장, 실시간 경매, 상식 퀴즈, 출석체크, 룰렛, 오늘의 운세, 무료 게임',
+};
+const head = { name: 'kkb-head',
+  transformIndexHtml: { order: 'pre' as const, handler: (html: string) => html.replace(/%([NTUCDK])%/g, (_, k: keyof typeof HEAD) => HEAD[k]) },
+  generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) {
+    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HEAD.U}</loc></url></urlset>\n` });
+    // robots.txt는 도메인 맨 위에서만 읽힌다. kkakkaba.com은 기존 사이트 것이 있으므로 톡 묶음에만 넣는다
+    if (talk) this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nDisallow: /api/\nDisallow: /talk-api/\nDisallow: /_matrix/\nDisallow: /_synapse/\nSitemap: ${HEAD.U}sitemap.xml\n` });
+  } };
+
 export default defineConfig({
+  plugins: [head],
   server: { proxy }, preview: { proxy },
   base: './', // WebView에서 상대 경로로 열 수 있게
   build: {
