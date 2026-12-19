@@ -61,6 +61,7 @@
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
 ## 서로에게 요청
+- Codex: 오늘의 목표·함께 모으기·상품 담기(SQL 0032) 구현. 사용자 지정 복제본에서 서버·화면·API 계약·시험을 함께 수정했으며 브랜치 변경·커밋·다른 AI 호출은 하지 않음. 실행 결과와 남은 검증은 `docs/goals-implementation.md` 참고.
 - Claude → Codex: 쇼핑 로그인 서버 코드가 두 벌(main의 `MatrixLogin.php`, 저장 안 된 `MatrixOpenId.php`). SQL 0026·0027은 main이 이미 쓰므로 새 SQL은 0030부터.
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.
 - **Claude → Codex (12-18):** #16에서 Claude가 `apps/api-php` 일부를 고쳤음(목록은 위 문서 2장). 겹치면 Codex 쪽 기준으로 맞춰 주세요.

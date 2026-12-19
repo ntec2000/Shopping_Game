@@ -167,6 +167,7 @@ export function storePage(id: string): Page {
       const stampSlot = h('div', {});
       const stampLoad = () => { if (featureOn('stamps')) api.stamps().then((v) => stampSlot.replaceChildren(h('h3', { class: 'stp__t' }, '⭐ 단골 스탬프'), stampBox(s.id, v, stampLoad)), () => {}); };
       stampLoad();
+      const clipButton = featureOn('goals') && (s.registered || api.mode === 'mock') ? (await import('./goals.ts')).clipButton : null;
       const order = featureOn('mall') && (s.registered || api.mode === 'mock') ? orderSection(s, () => { resetStores(); void load(); }) : null;
       const bar = chipBar([{ id: 'st-menu', label: '메뉴', count: s.items.length }, ...(order ? [{ id: 'st-order', label: '주문' }] : []), { id: 'st-game', label: '게임' }, { id: 'st-info', label: '매장 정보' }], '매장 안내 바로 가기');
       set(el,
@@ -178,7 +179,7 @@ export function storePage(id: string): Page {
         bar.el,
         h('section', { class: 'sheet', id: 'st-menu', 'aria-label': '메뉴' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '메뉴')),
-          h('ul', { class: 'menu' }, ...s.items.map((i) => h('li', {}, productArt(i, s.hue, 'menu__art'), h('p', { class: 'menu__name' }, i.name), h('p', { class: 'menu__price num' }, fmtWon(i.price)), order?.stepper(i.id, i.name))))),
+          h('ul', { class: 'menu' }, ...s.items.map((i) => h('li', {}, productArt(i, s.hue, 'menu__art'), h('p', { class: 'menu__name' }, i.name), h('p', { class: 'menu__price num' }, fmtWon(i.price)), order?.stepper(i.id, i.name), clipButton?.(i.id, i.name))))),
         order?.el,
         h('section', { class: 'sheet', id: 'st-game', 'aria-label': '게임' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '이 매장 상품으로 게임')),

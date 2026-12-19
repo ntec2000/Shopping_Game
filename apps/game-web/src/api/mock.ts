@@ -47,6 +47,7 @@ interface StoredRound {
 interface VideoState { intervals: [number, number][] }
 interface Session { id: string; videoId: string; token: string; lastSeq: number; lastAt: number; lastPos: number; lastState: string; ended: boolean }
 interface State {
+  goals?: import('./goals-mock.ts').GoalsMockState;
   ledger: LedgerEntry[]; points: number; coupons: number; couponHolds: Record<string, number>;
   attendance: { lastDay: string | null; streak: number };
   timer: { nextClaimAt: number | null; day: string; claimed: number };
@@ -103,7 +104,7 @@ function crc32(str: string): number {
   for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
   return (~c) >>> 0;
 }
-const CATEGORY: Record<string, string> = { lounge: 'lounge', attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
+const CATEGORY: Record<string, string> = { goals: 'goals', lounge: 'lounge', attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
 const EXEMPT = ['attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
@@ -116,6 +117,20 @@ export class MockApi implements Api {
   private market?: MarketMock;
   async raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     const p = path.split('?')[0]!;
+    if (p.startsWith('/v1/goals/')) {
+      const { goalsMock } = await import('./goals-mock.ts');
+      try {
+        return goalsMock({ state: (this.s.goals ??= { claims: [], clips: [] }), enabled: (await this.features()).goals, now: this.now(), stores: (await this.stores()).stores,
+          count: (task, start, end) => {
+            // 미리보기의 기존 지급 기록만 사용한다. 실제 판 수 판정은 PHP 완료 세션을 따른다.
+            const prefixes: Record<string, string[]> = { checkin: ['attendance:'], game3: ['mini:'], quiz: ['quiz:'], video: ['video:'], auctionVisit: ['live:join:', 'game:'] };
+            if (task === 'storeVisit') return this.ex().claims.includes(`stamp:${kstDay(start)}`) ? 1 : 0;
+            return this.s.ledger.filter((e) => Date.parse(e.at) >= start && Date.parse(e.at) < end && (prefixes[task] ?? []).some((prefix) => e.id.startsWith(prefix))).length;
+          }, room: () => { this.rollDay(); return Math.min(C.daily.total - this.s.earn!.total, 800 - (this.s.earn!.byCat.goals ?? 0)); },
+          credit: (a, r, k) => this.credit(a, r, k), save: () => this.save(),
+        }, method, p, (body ?? {}) as Record<string, unknown>) as T;
+      } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure(x); }
+    }
     if (p.startsWith('/v1/bid/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
       try { return bidMock(method, p, (body ?? {}) as object, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
     if (p.startsWith('/v1/orders')) { await delay(); try { return ordersMock(method, p, (body ?? {}) as Record<string, unknown>, (await this.stores()).stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
@@ -570,7 +585,7 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return {}; }
+  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1' }; }
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
   /** mock: 예시 공연·행사 (날짜는 오늘 기준). 실제는 서버가 KOPIS·TourAPI에서 가져와 캐시 */
   async events(q: EventsQuery = {}) {

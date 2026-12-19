@@ -19,6 +19,7 @@ export const MENU: MenuGroup[] = [
   ] }] : []),
   { id: 'benefit', name: '혜택', em: '💰', subs: [
     { name: '포인트 모으기', items: [
+      I('#/goals', '목표 모으기', '🤝', '오늘의 목표 함께 모으기 상품 담기'),
       I('#/missions', '오늘의 미션', '📋', '출석 할일', 'HOT'), I('#/perks', '포인트 더 받기', '💰', '적립 보너스'),
       I('#/videos', '영상 보고 적립', '📺', '광고 시청'), I('#/invite', '친구 초대', '🤝', '추천 공유'),
     ] },

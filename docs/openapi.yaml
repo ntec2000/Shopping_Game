@@ -226,7 +226,207 @@ components:
         seq: { type: integer, minimum: 1 }
         state: { enum: [playing, paused, buffering, ended, seek, hidden] }
         positionMs: { type: integer, minimum: 0 }
+    GoalsDaily:
+      type: object
+      required: [day, tasks, bonus, complete, claimed]
+      properties:
+        day: { type: string, format: date }
+        bonus: { type: integer, const: 300 }
+        complete: { type: boolean }
+        claimed: { type: boolean }
+        tasks:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            required: [id, name, href, target, count, done]
+            properties:
+              id: { enum: [checkin, game3, quiz, video, auctionVisit, storeVisit] }
+              name: { type: string }
+              href: { type: string }
+              target: { type: integer }
+              count: { type: integer, minimum: 0 }
+              done: { type: boolean }
+    GoalsTeam:
+      type: object
+      required: [team, claimed, canClaim]
+      properties:
+        claimed: { type: boolean }
+        canClaim: { type: boolean, description: 현재 팀 또는 이미 완성한 팀의 이번 주 미수령 보상 여부 }
+        team:
+          type: [object, 'null']
+          required: [code, week, endsAt, metric, target, perMemberCap, sum, contributors, complete, bonus, active, myContribution, members]
+          properties:
+            code: { type: string, minLength: 8, maxLength: 8 }
+            week: { type: string, format: date }
+            endsAt: { type: string, format: date-time }
+            metric: { enum: [games, checkins] }
+            target: { enum: [60, 10] }
+            perMemberCap: { enum: [30, 5] }
+            sum: { type: integer, minimum: 0 }
+            contributors: { type: integer, minimum: 0 }
+            complete: { type: boolean }
+            bonus: { type: integer, const: 500 }
+            active: { type: boolean }
+            myContribution: { type: integer, minimum: 0 }
+            members:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [nickname, contribution]
+                properties:
+                  nickname: { type: string }
+                  contribution: { type: integer, minimum: 0 }
+    GoalsClips:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [itemId, name, price, storeId, storeName, expiresAt]
+            properties:
+              itemId: { type: string }
+              name: { type: string }
+              price: { type: integer }
+              storeId: { type: string }
+              storeName: { type: string }
+              expiresAt: { type: string, format: date-time }
+    GoalItemInput:
+      type: object
+      additionalProperties: false
+      required: [itemId]
+      properties:
+        itemId: { type: string, pattern: '^[A-Za-z0-9_-]{1,24}$' }
 paths:
+  /v1/goals/daily:
+    get:
+      summary: 오늘의 목표 4개와 서버 진행 기록
+      description: |
+        모든 goals 경로는 인증이 필요하며 features.goals 기본 0, 꺼짐은 403 FEATURE_OFF.
+        KST 날짜마다 6개 후보 중 연속 4개를 날짜 순번으로 선택해 모두에게 같은 목표를 준다.
+        출석 원장, 완료된 미니게임(퀴즈 제외) 3판, 완료 퀴즈 세션, 영상 지급 원장,
+        무료 경매 참여(실시간 입장·직접 입찰·경매 게임 시작), 방문 도장 기록만 센다.
+        게임 성공이나 적립액은 조건이 아니다. 영상은 기존 서버의 시청 적립 완료 기준이다.
+        기존 오늘의 미션 3개와 별도이며 걸음 수는 제외한다.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsDaily' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/daily/claim:
+    post:
+      summary: 목표 4개 완성 보상 300P 받기
+      description: |
+        모든 goals POST는 지갑 잠금과 멱등 응답을 같은 트랜잭션에 저장한다.
+        NOT_DONE·ALREADY_CLAIMED·DAILY_CAP·PERIOD_ENDED는 409. 입력의 추가 필드는 422 UNKNOWN_FIELD.
+        Ledger를 통해 전체 하루 상한 및 goals 분류 하루 800P를 적용한다.
+        300P 전액을 지급할 수 없으면 원장·카운터·청구 기록을 모두 롤백한다.
+        회원·daily·KST 날짜 유일 키로 다른 멱등 키도 중복 지급하지 않는다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [credited], properties: { credited: { type: integer, const: 300 } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team:
+    get:
+      summary: 내 이번 주 팀과 수령 가능 여부
+      description: |
+        KST 월요일 00시~다음 월요일 00시 미만. 진행 팀을 우선 표시하고 없으면 완성한 팀을 표시한다.
+        게임은 완료 미니게임(퀴즈 제외) 60판, 개인 30판 상한. 출석은 10회, 개인 5회 상한.
+        가입 시각 이후의 해당 주 기록만 센다. 회원 번호는 반환하지 않는다.
+        팀원은 닉네임과 기여 수만 표시한다. 첫 지급 또는 목표 달성 뒤 나가기 때 기여를 확정한다.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsTeam' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/create:
+    post:
+      summary: 무료 팀 생성과 8자 초대 코드
+      description: 진행 팀은 한 사람당 하나(409 TEAM_ACTIVE). 처음 한 명은 모집 상태이며 두 명 이상 기여해야 완성된다. 목표 수와 보상은 서버 고정값이다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [metric], properties: { metric: { enum: [games, checkins] } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsTeam' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/join:
+    post:
+      summary: 초대 코드로 무료 참여
+      description: |
+        팀 행 FOR UPDATE와 active_user 유일 키로 인원·중복 참여를 직렬화한다. 최대 10명(409 TEAM_FULL).
+        이번 주 진행 팀만 가능(404 NOT_FOUND). 이미 목표를 채웠으면 409 TEAM_DONE. 잘못된 코드 형식은 422 BAD_CODE.
+        계정·IP 각각 분당 5회(실패·재시도 포함), 초과는 429 RATE_LIMITED. 제한 횟수는 실패 롤백 밖에서 기록한다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [code], properties: { code: { type: string, pattern: '^[23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz]{8}$' } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsTeam' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/leave:
+    post:
+      summary: 팀 나가기
+      description: 완성 전 기여는 제외한다. 재가입하면 새 가입 시각부터 센다. 이미 확정된 기여 보상은 그 주 안에 받을 수 있다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { ok: { const: true } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/claim:
+    post:
+      summary: 내가 기여한 완성 팀의 주간 500P 받기
+      description: |
+        목표 달성·두 명 이상 기여·본인 기여 1 이상을 서버에서 확인한다(409 NOT_DONE).
+        기여한 사람이 각자 요청하며 다른 회원 지갑에 지급하거나 포인트를 주고받지 않는다.
+        회원·team·KST 월요일 날짜 유일 키로 팀 이동과 계정 합치기 후에도 한 주 한 번(409 ALREADY_CLAIMED).
+        Ledger의 하루 상한이 부족하면 전부 롤백(409 DAILY_CAP). 같은 주 안에 다시 받을 수 있다.
+        계정을 합치면 지급 이력·완성 팀 수령 자격·담은 상품을 옮기고 옛 계정의 진행 팀 참여는 제거한다.
+        탈퇴하면 새 세 표의 회원 기록을 지운다. 팀 표에는 회원 번호를 저장하지 않는다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [credited], properties: { credited: { type: integer, const: 500 } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/clips:
+    get:
+      summary: 내 담은 상품 최대 20개
+      description: 만료·삭제 상품·미승인 매장은 제외. 만료 시각 내림차순. 현재 상품 정보만 표시하며 할인·재고·주문을 예약하지 않는다.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsClips' } } } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: 상품 7일 담기
+      description: APPROVED 매장 상품만 가능. 20개 초과 409 CLIP_LIMIT. 같은 상품은 기간을 갱신한다. 서버 UTC 현재 시각부터 정확히 7일이며 회원 지갑 잠금 아래 처리한다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GoalItemInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsClips' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/clips/remove:
+    post:
+      summary: 내 담은 상품 제거
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GoalItemInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsClips' } } } }
+        default: { $ref: '#/components/responses/Error' }
   /v1/orders:
     get:
       summary: 내 픽업 주문 최근 50건

@@ -3,6 +3,7 @@ import { inApp } from '../bridge.ts';
 
 /** 화면 경로 → 기능 (관리자가 끄면 메뉴를 숨기고 들어와도 안내만 보여 줌) */
 const ROUTES: [RegExp, Feature][] = [
+  [/^#\/goals\b/, 'goals'],
   [/^#\/live\b/, 'live'], [/^#\/game\b/, 'auction'], [/^#\/(memory|shoot|quiz|easy)\b/, 'mini'], [/^#\/trivia\b/, 'quiz'],
   [/^#\/videos\b/, 'video'], [/^#\/(roulette|jackpot|fortune|lotto|farm|raffle)\b/, 'fun'], [/^#\/arcade\b/, 'arcade'], [/^#\/badges\b/, 'badges'], [/^#\/events\b/, 'events'], [/^#\/(exchange|wallet)\b/, 'exchange'],
   [/^#\/missions\b/, 'missions'], [/^#\/ranking\b/, 'ranking'], [/^#\/invite\b/, 'invite'], [/^#\/stamps\b/, 'stamps'], [/^#\/health\b/, 'health'], [/^#\/inbox\b/, 'inbox'],
@@ -12,7 +13,7 @@ let flags: Partial<Record<Feature, boolean>> = {};
 let loaded: Promise<void> | null = null;
 /** 한 번만 불러오고, 실패하면 모두 켜진 것으로 본다 */
 export const loadFeatures = () => (loaded ??= api.features().then((f) => { flags = f ?? {}; }, () => {}));
-export const featureOn = (f: Feature) => flags[f] !== false;
+export const featureOn = (f: Feature) => f === 'goals' ? flags[f] === true : flags[f] !== false;
 export const routeFeature = (route: string) => ROUTES.find(([re]) => re.test(route))?.[1];
 export const routeOn = (route: string) => { const f = routeFeature(route); return !f || featureOn(f); };
 

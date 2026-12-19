@@ -1,0 +1,16 @@
+.goals { min-width: 0; overflow-wrap: anywhere; }
+.goal-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.goals button, .goals input, .goals select, .goals a, .goal-clip { min-height: 44px; min-width: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.goal-tabs button { padding: 8px 4px; }
+.goal-tabs [aria-pressed="true"] { background: var(--surface-2); color: var(--mint-ink); border-color: var(--mint-ink); }
+.goal-list, .goal-products { padding: 0; list-style: none; }
+.goal-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+.goal-list li > :first-child { min-width: 0; }
+.goal-list li > :last-child { flex-shrink: 0; }
+.goal-list a, .goal-products a { display: flex; align-items: center; }
+.goal-products li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.goal-form { display: grid; gap: 12px; margin-top: 16px; }
+.goal-form label, .goal-form select, .goal-form input { display: block; width: 100%; box-sizing: border-box; }
+.goal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.goals progress { width: 100%; accent-color: var(--mint-ink); }
+.goal-clip { display: block; width: 100%; margin-top: 8px; padding: 8px 4px; }
