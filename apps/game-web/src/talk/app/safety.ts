@@ -1,0 +1,77 @@
+/**
+ * 종합 앱 안전 제한 (모든 기능이 함께 쓴다).
+ * - 나이: 만 14세 미만은 법정대리인 동의 없이는 가입 불가(개인정보 보호법 제22조의2),
+ *   만 19세 미만(청소년)은 중고 거래 글쓰기·라이브 경매 입찰·성인 오픈채팅 불가, 모르는 어른의 1:1 대화 요청은 막음.
+ * - 신고: Matrix 신고 API 모양 + 사유. 도배: 10초 20개, 같은 글 반복, 친구 아닌 사람의 첫 메시지 링크 막기.
+ * - 공개 글의 개인정보(전화·주민·계좌·이메일)는 가려서 올린다. 금지 품목·사행성 낱말은 올리지 못한다.
+ */
+import { kitError } from '../kit/errors.ts';
+
+/* ── 나이 ── */
+export function ageOn(birth: { y: number; m: number; d: number }, now: Date): number {
+  let a = now.getFullYear() - birth.y;
+  if (now.getMonth() + 1 < birth.m || (now.getMonth() + 1 === birth.m && now.getDate() < birth.d)) a--;
+  return a;
+}
+export type AgeBand = 'child' | 'teen' | 'adult';
+export const ageBand = (age: number): AgeBand => (age < 14 ? 'child' : age < 19 ? 'teen' : 'adult');
+export type Action = 'signup' | 'marketPost' | 'liveBid' | 'adultRoom' | 'dmFromStranger' | 'groupBuy' | 'chat' | 'game' | 'review';
+/** 할 수 있는지. guardianOk: 14세 미만 법정대리인 동의 확인됨 */
+export function allowed(band: AgeBand, action: Action, guardianOk = false): boolean {
+  if (band === 'child' && !guardianOk) return false;
+  if (band === 'adult') return true;
+  return !['marketPost', 'liveBid', 'adultRoom', 'dmFromStranger', 'groupBuy'].includes(action);
+}
+
+/* ── 신고 ── */
+export const REPORT_REASONS = ['spam', 'abuse', 'sexual', 'scam', 'illegal', 'minor', 'privacy', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+/** POST /_matrix/client/v3/rooms/{roomId}/report/{eventId} 본문 (서버 관리자에게 감) */
+export function reportBody(reason: ReportReason, detail = '') {
+  if (!REPORT_REASONS.includes(reason)) throw kitError('invalid', '신고 사유가 맞지 않아요');
+  return { reason: `[${reason}] ${detail.replace(/\s+/g, ' ').trim().slice(0, 300)}`.trim(), score: -100 };
+}
+/** 같은 사람이 3명 이상에게 신고되면 임시 숨김 표시 (최종 판단은 관리자) */
+export const hideByReports = (reporters: readonly string[]) => new Set(reporters).size >= 3;
+
+/* ── 도배 막기 ── */
+export interface SendLog { at: number; text: string }
+export function spamCheck(log: readonly SendLog[], text: string, now: number): { ok: boolean; waitMs: number; why?: 'burst' | 'repeat' } {
+  const recent = log.filter((l) => now - l.at < 10_000);
+  if (recent.length >= 20) return { ok: false, waitMs: 10_000 - (now - recent[0]!.at), why: 'burst' };
+  const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+  const same = log.filter((l) => now - l.at < 60_000 && norm(l.text) === norm(text) && norm(text).length > 0).length;
+  if (same >= 3) return { ok: false, waitMs: 60_000, why: 'repeat' };
+  return { ok: true, waitMs: 0 };
+}
+const LINK = /\bhttps?:\/\/|\bwww\.|[a-z0-9-]+\.(com|net|kr|io|me|ly|xyz|top|shop)\b/i;
+/** 친구 아닌 사람의 첫 메시지 3개에 링크가 있으면 링크를 누를 수 없게(가림) */
+export const strangerLinkBlocked = (isFriend: boolean, theirMsgCount: number, text: string) => !isFriend && theirMsgCount < 3 && LINK.test(text);
+
+/* ── 개인정보 가리기 (공개 글·중고 거래 글) ── */
+const PII: [RegExp, string][] = [
+  [/\b\d{6}[- ]?[1-4]\d{6}\b/g, '******-*******'],                  // 주민등록번호
+  [/\b01[016789][- .]?\d{3,4}[- .]?\d{4}\b/g, '010-****-****'],      // 휴대전화
+  [/\b0\d{1,2}[- .]\d{3,4}[- .]\d{4}\b/g, '0**-****-****'],          // 일반 전화
+  [/\b\d{2,6}-\d{2,6}-\d{2,8}(-\d{1,4})?\b/g, '***-***-****'],      // 계좌번호 모양
+  [/[\w.+-]+@[\w-]+\.[\w.]+/g, '***@***'],                          // 이메일
+];
+export function maskPii(text: string): { text: string; found: boolean } {
+  let found = false, t = text;
+  for (const [re, rep] of PII) t = t.replace(re, () => { found = true; return rep; });
+  return { text: t, found };
+}
+
+/* ── 금지 품목·사행성 ── */
+export const BANNED_CATEGORIES = ['alcohol', 'tobacco', 'medicine', 'weapon', 'live-animal', 'adult', 'counterfeit', 'gift-card', 'account', 'personal-data'] as const;
+/** 어디서나 막는 낱말(도박·불법 환전·계정 거래) */
+const BANNED_WORDS = ['도박', '토토', '사설토토', '배팅', '베팅', '카지노 머니', '환전', '현금화', '대리 입금', '계정 판매', '아이디 판매', '대포통장', '대포폰'];
+/** 중고 거래 글에서만 막는 품목(주류·담배·의약품·무기·동물 판매·가품·상품권 현금) — 리뷰·소식 글의 "맥주 맛있어요"는 괜찮다 */
+const BANNED_SALE_WORDS = [...BANNED_WORDS, '담배', '전자담배', '니코틴', '소주', '맥주', '양주', '위스키', '막걸리', '와인 팝니다', '술 팝니다', '의약품', '처방약', '다이어트약', '비아그라',
+  '총포', '도검', '석궁', '가스총', '강아지 분양', '고양이 분양', '강아지 판매', '고양이 판매', '짝퉁', '레플리카', '가품', '상품권 현금'];
+const squash = (s: string) => s.replace(/[\s\p{P}\p{S}_]/gu, '').toLowerCase();
+const find = (list: readonly string[], text: string) => { const t = squash(text); return list.find((w) => t.includes(squash(w))) ?? null; };
+/** 금지 낱말이 있으면 그 낱말을 돌려준다 (띄어쓰기·기호로 피해 가는 것도 잡음). sale=true면 거래 금지 품목까지 */
+export const bannedWord = (text: string, sale = false): string | null => find(sale ? BANNED_SALE_WORDS : BANNED_WORDS, text);
+/** 돈·포인트를 거는 내기(챌린지·대결)는 막는다 */
+export const WAGER = /(내기|걸고|판돈|배팅|베팅|돈\s*걸|포인트\s*걸)/;

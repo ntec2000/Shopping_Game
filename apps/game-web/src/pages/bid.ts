@@ -2,6 +2,8 @@
  * 실시간 입찰 (값을 올려 부르는 경매): 닉네임으로 입찰, 입찰 기록, 자동 입찰(최대가), 관심 표시, 막판 30초 연장.
  * 입찰에는 포인트를 쓰지 않는다. 낙찰하면 낙찰 포인트만 받는다(실제 결제·배송 없음).
  */
+import { trackBidRooms } from '../ui/bid-remind.ts';
+import { inviteButton } from '../ui/invite-share.ts';
 import { api } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
@@ -14,12 +16,14 @@ import { loading, retryView, showError } from './common.ts';
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const hms = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
-export function auctionTabs(active: 'live' | 'bid' | 'haggle' | 'solo') {
+export function auctionTabs(active: 'live' | 'bid' | 'haggle' | 'solo' | 'results') {
   return h('nav', { class: 'lx-tabs', 'aria-label': '경매 종류' },
     h('a', { href: '#/live', class: 'lx-tab', 'aria-current': active === 'live' ? 'page' : undefined }, '가격 내림 경매'),
     h('a', { href: '#/haggle', class: 'lx-tab', 'aria-current': active === 'haggle' ? 'page' : undefined }, '흥정 경매'),
     h('a', { href: '#/bid', class: 'lx-tab', 'aria-current': active === 'bid' ? 'page' : undefined }, '실시간 입찰'),
-    h('a', { href: '#/game', class: 'lx-tab', 'aria-current': active === 'solo' ? 'page' : undefined }, '혼자 하는 경매'));
+    h('a', { href: '#/game', class: 'lx-tab', 'aria-current': active === 'solo' ? 'page' : undefined }, '혼자 하는 경매'),
+    h('a', { href: '#/results', class: 'lx-tab', 'aria-current': active === 'results' ? 'page' : undefined }, '결과·시세'),
+    h('a', { href: '#/mybox', class: 'lx-tab' }, '♥ 내 경매함'));
 }
 
 export function bidPage(): Page {
@@ -29,7 +33,7 @@ export function bidPage(): Page {
 
   async function load(first = false) {
     if (first) el.replaceChildren(loading(3));
-    try { const t0 = Date.now(), d = await api.raw<BidRooms>('GET', '/v1/bid/rooms'); if (gone) return; skew = Date.parse(d.now) - Math.round((t0 + Date.now()) / 2); data = d;
+    try { const t0 = Date.now(), d = await api.raw<BidRooms>('GET', '/v1/bid/rooms'); if (gone) return; skew = Date.parse(d.now) - Math.round((t0 + Date.now()) / 2); data = d; trackBidRooms(d);
       const a = document.activeElement; if (!first && a instanceof HTMLInputElement && el.contains(a)) return; render(); }
     catch (e) { if (!first) return; const code = (e as { status?: number }).status;
       el.replaceChildren(auctionTabs('bid'), code === 404 || code === 403 ? h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '실시간 입찰은 곧 열려요'), h('p', { class: 'muted' }, '서버 준비가 끝나면 닉네임으로 입찰할 수 있어요. 지금은 가격 내림 경매를 즐겨 보세요.'), h('a', { class: 'btn btn--block', href: '#/live', role: 'button' }, '가격 내림 경매 보기'))
@@ -80,6 +84,7 @@ export function bidPage(): Page {
             h('div', {}, h('small', {}, '지켜보는 중'), h('b', { class: 'num' }, `${fmtNum(r.watchers)}명`))),
           r.leader ? h('p', { class: `bd__leader${r.leaderMe ? ' is-me' : ''}` }, avatar(r.leader, 26), h('span', {}, r.leaderMe ? '내가 최고 입찰자예요' : `${r.leader}님이 앞서고 있어요`)) : h('p', { class: 'muted' }, '첫 입찰자가 되어 보세요'),
           h('div', { class: 'lx-ctl bd__quick' }, ...quick), bidBtn,
+          r.status === 'live' && ends - (Date.now() + skew) < 120_000 ? inviteButton('#/bid', r.item.name, '곧 마감돼요') : null,
           h('div', { class: 'lx-search bd__auto' }, maxIn, autoBtn),
           r.myMax ? h('p', { class: 'lx-fine' }, `자동 입찰 중 · 최대 ${fmtNum(r.myMax)}P까지 한 단위씩 대신 불러요`) : null)),
       h('section', { class: 'sheet', 'aria-labelledby': 'bd-log' },

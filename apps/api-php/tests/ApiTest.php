@@ -448,6 +448,12 @@ $S2 = $S + 1800000; $GLOBALS['testNow'] = $S2 + 599_000;
 [$c, $b2] = req('POST', "/v1/live/{$lid($S2)}/buy", 72);
 $w = req('GET', '/v1/live', 72)[1]['current']['winner'];
 check($c === 409 && $b2['code'] === 'LIVE_TAKEN' && $w['kind'] === 'AI' && str_starts_with($w['label'], '입찰자 '), '경매: 늦으면 AI 낙찰 (AI로 표시)');
+[$c, $rs] = req('GET', '/v1/live/results', 71);
+$byId = array_column($rs['rounds'], null, 'id');
+check($c === 200 && ($byId[$lid($S)]['winner'] ?? '') === 'ME' && $byId[$lid($S)]['winPrice'] === $by['round']['winner']['price'] && ($byId[$lid($S2)]['winner'] ?? '') === 'AI', '경매 결과: 나·AI 낙찰 기록');
+$r70 = array_column(req('GET', '/v1/live/results', 70)[1]['rounds'], null, 'id');
+check(($r70[$lid($S)]['winner'] ?? '') === 'USER' && count($rs['rounds']) <= 24 * 60 / 15 + 1 && $rs['rounds'][0]['startsAt'] > $rs['rounds'][1]['startsAt'], '경매 결과: 남은 회원, 24시간, 새것이 위');
+check(!array_filter($rs['rounds'], fn ($r) => $r['winPrice'] > $r['startPrice'] || $r['winPrice'] <= 0), '경매 결과: 낙찰가는 시작가 이하');
 check(req('POST', '/v1/live/202001010000/register', 72)[0] === 404, '경매: 지난 회차 404');
 unset($GLOBALS['testNow']);
 

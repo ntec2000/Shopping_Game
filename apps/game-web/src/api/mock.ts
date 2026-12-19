@@ -10,6 +10,8 @@ import {
   type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
+import { pointStats } from './point-stats.ts';
+import { socialMock, type SocialStore } from './social-mock.ts';
 import { MarketMock } from '../market/mock.ts';
 import catalog from '../../../../data/catalog.json';
 import auctionMeta from '../../../../data/auctions.json';
@@ -124,6 +126,16 @@ export class MockApi implements Api {
       x.lounge[d] = n + 1; const credited = this.credit(C.lounge.breakout, '벽돌 깨기 판 완성', `lounge:${d}:${n}`); this.save(); return { credited, points: this.s.points, left: C.lounge.dailyLimit - n - 1 } as T; }
     if (p.startsWith('/v1/prize/') || p.startsWith('/v1/wallet')) { await delay(); const cat = await this.stores();
       try { return prizeMock(method, path, (body ?? {}) as Record<string, unknown>, cat.stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p.startsWith('/v1/profile') || p === '/v1/gifts') {
+      await delay();
+      const x = this.ex() as NonNullable<State['extras']> & { social?: SocialStore };
+      const nick = (() => { try { return localStorage.getItem('kkb-nick'); } catch { return null; } })();
+      const earned = () => this.s.ledger.filter((e) => e.amount > 0 && !e.id.startsWith('merge:') && !e.id.startsWith('pgift:')).reduce((a, e) => a + e.amount, 0);
+      try {
+        return socialMock({ st: (x.social ??= {}), nick, points: () => this.s.points, earned, credit: (a, r, k) => this.credit(a, r, k), save: () => this.save(), now: () => this.now() },
+          method, path, (body ?? {}) as Record<string, unknown>) as T;
+      } catch (e) { const z = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: z.code, status: z.status, message: z.message }); }
+    }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {
       await delay();
@@ -202,6 +214,7 @@ export class MockApi implements Api {
   }
 
   async ledger() { await delay(); return this.s.ledger.slice(0, 100); }
+  async pointStats(days: number) { await delay(); return pointStats(this.s.ledger, this.s.points, this.now(), days); }
 
   async claimAttendance() {
     await delay();
@@ -288,6 +301,17 @@ export class MockApi implements Api {
     const L = C.live;
     return { now: new Date(now).toISOString(), current: this.liveView(cur), next: this.liveView(cur + periodMs),
       policy: { joinPoints: L.joinPoints, winPoints: L.winPoints, preMin: L.preMin, periodMin: L.periodMin } };
+  }
+  async liveResults() {
+    await delay();
+    const now = this.now(), cur = Math.floor(now / periodMs) * periodMs, rounds = [];
+    for (let i = 0; i <= 86_400_000 / periodMs; i++) {
+      const r = this.liveView(cur - i * periodMs);
+      if (!r.winner || r.status !== 'ended') continue;
+      rounds.push({ id: r.id, startsAt: r.startsAt, item: { id: r.item.id, name: r.item.name, category: r.item.category, emoji: r.item.emoji, img: r.item.img },
+        startPrice: r.startPrice, winPrice: r.winner.price, winner: r.winner.kind });
+    }
+    return { now: new Date(now).toISOString(), rounds };
   }
   private liveCheck(id: string) {
     const start = liveStart(id), now = this.now();
@@ -566,6 +590,12 @@ export class MockApi implements Api {
   async ads() { await delay(); return adData.ads.map((a) => ({ ...a })) as Ad[]; }
   async adPointsInfo(): Promise<AdPointsInfo> { await delay(); return { company: '패스파인더랩스', pointWon: 1, dailyPrice: 10000, minOrder: 10000, maxOrder: 5000000, maxDays: 90, bank: null, contact: null }; }
   async coupons() { await delay(); return (this.s.coupons2 ?? []).map((c) => ({ ...c })); }
+  /** mock: 토큰 확인 없이 지금 계정을 채팅 계정에 연결한 것으로 본다 */
+  async matrixLogin(accessToken: string) {
+    await delay();
+    if (!accessToken || accessToken.length > 512) throw new ApiFailure({ code: 'INVALID_TOKEN', message: '채팅 로그인 정보가 올바르지 않아요', status: 422 });
+    return { matrixUserId: '@mock:talk.test', points: this.s.points ?? 0, mergedPoints: 0, isNew: false };
+  }
   /** mock: 코드만 보여 준다 (실제 연결은 까까바 서버가 /v1/link/claim 호출) */
   async linkCode() {
     await delay();

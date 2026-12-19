@@ -7,6 +7,7 @@ import { homePage } from './pages/home.ts';
 import { videosPage } from './pages/videos.ts';
 import { loading, retryView } from './pages/common.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
+import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
@@ -60,6 +61,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
     if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
   }
+  if (route === '#/u') { const n = (new URLSearchParams(query).get('nick') ?? '').slice(0, 20); return [route, lazy('프로필', () => import('./pages/profile.ts').then((x) => x.userPage(n)))]; }
   switch (route) {
     case '#/play': return [route, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.loungePage()))];
     case '#/stores': return [route, lazy('매장', () => import('./pages/play.ts').then((x) => x.storesPage()))];
@@ -96,6 +98,10 @@ function resolve(hash: string): [string, Page] {
     case '#/arcade': return [route, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadeListPage()))];
     case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
     case '#/videos': return [route, videosPage()];
+    case '#/results': return [route, lazy('경매 결과·시세', () => import('./pages/results.ts').then((x) => x.resultsPage()))];
+    case '#/profile': return [route, lazy('내 프로필', () => import('./pages/profile.ts').then((x) => x.profilePage()))];
+    case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];
+    case '#/points': return [route, lazy('포인트 현황', () => import('./pages/points.ts').then((x) => x.pointsPage()))];
     case '#/history': return [route, lazy('포인트 내역', () => import('./pages/history.ts').then((x) => x.historyPage()))];
     case '#/exchange': return [route, lazy('할인권 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
     default: return ['#/', homePage()];
@@ -119,6 +125,7 @@ if (socialReturn) {
   void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; }).finally(() => void loadFeatures().finally(navigate));
 } else void loadFeatures().finally(navigate);
 startLiveReminders();
+startBidReminders();
 startStoreAds();
 if (TALK && sessionStorage.getItem('kkb-talk')) void import('./talk/session.ts').then((x) => x.restore()).catch(() => {}); // 쇼핑·게임 중에도 새 메시지를 알린다
 startPwa();

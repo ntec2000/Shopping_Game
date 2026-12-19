@@ -8,6 +8,8 @@ return [
     'KG_AUTH'           => 'guest',               // 자체 게스트 계정 (결정 D-2)
     'KG_SECRET'         => '여기에 64자 무작위 값', // php -r "echo bin2hex(random_bytes(32));"
     'KG_LINK_SECRET'    => '', // 까까바 앱 회원 연결용 공유 키 (32자 이상). 까까바 개발 쪽과 같은 값. 비워 두면 연결 기능 꺼짐
+    'KG_MATRIX_URL'     => '', // 선택: 채팅 계정 로그인. 이 서버에서 닿는 Synapse 주소 (예: http://127.0.0.1:8008). 비우면 꺼짐
+    'KG_MATRIX_SERVER_NAME' => '', // 채팅 서버 이름 (Matrix ID의 : 뒤). 다른 서버의 계정은 거절
     'KG_ADMIN_USER'     => '', // 관리자 아이디. 아래 세 값은 /kg-admin-setup.php 로 만든다 (한 번 쓰고 지우기)
     'KG_ADMIN_PASS_HASH'=> '', // 관리자 비밀번호 해시 (password_hash 결과, 비밀번호 원문은 넣지 않음)
     'KG_ADMIN_TOTP'     => '', // OTP 비밀 (Base32, 휴대폰 인증 앱에 등록)

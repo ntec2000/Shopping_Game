@@ -100,3 +100,4 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 12px
 .ad-details { margin: 12px 0 0; }
 .ad-details summary { cursor: pointer; font-weight: 700; color: var(--p-ink); padding: 6px 0; }
 .ad-details .ad-grid { margin-top: 8px; }
+.ad-row > select.ad-input { flex: 0 0 auto; width: auto; min-width: 140px; }

@@ -4,6 +4,7 @@ import { haptic } from '../bridge.ts';
 import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { rememberLive } from '../ui/live-remind.ts';
+import { inviteButton } from '../ui/invite-share.ts';
 import { exTag, loading, retryView, showError } from './common.ts';
 import { auctionTabs } from './bid.ts';
 import { priceChart } from '../ui/pricechart.ts';
@@ -134,7 +135,7 @@ export function livePage(): Page {
       h('div', { class: 'sheet__head' }, h('h2', { id: 'lv-next' }, `다음 경매 ${hm.format(new Date(r.startsAt))}`), h('span', { class: 'lv-next__in' }, nextClock, ' 후 시작')),
       h('div', { class: 'lv-next__row' }, art(r, 'aart--sm'),
         h('div', {}, h('p', { class: 'lot__name' }, r.item.name), h('p', { class: 'lot__price num' }, `시작가 ${fmtWon(r.startPrice)}`), nextCounts)),
-      btn);
+      btn, r.status === 'open' ? inviteButton('#/live', r.item.name, `${hm.format(new Date(r.startsAt))}에 시작해요`) : null);
   }
 
   function logCard() {

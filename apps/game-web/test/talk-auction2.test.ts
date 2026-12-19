@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as A from '../src/talk/app/auction2.ts';
+
+const T0 = Date.UTC(2026, 11, 18, 11);
+test('역경매·최저 유일가·봉인·두 번째 가격', async () => {
+  assert.throws(() => A.nameYourPrice(10_000, 2_000, 0));
+  assert.throws(() => A.nameYourPrice(10_000, 5_000, 3));
+  assert.deepEqual(A.nameYourPrice(10_000, 7_000, 0), { offer: 7000, pct: 30 });
+  assert.equal(A.autoAccept(7000, 6500), true);
+  assert.throws(() => A.lubBid([], 105, 10, 1000));
+  const bids = [{ user: 'a', amount: 10, at: 1 }, { user: 'b', amount: 10, at: 2 }, { user: 'c', amount: 30, at: 3 }, { user: 'd', amount: 20, at: 4 }];
+  assert.equal(A.lubWinner(bids)?.user, 'd');
+  assert.equal(A.lubHint(bids, 10), 'taken');
+  const c = await A.sealCommit(5000, 'abcdefghijklmnop');
+  assert.equal(await A.sealReveal(c, 5000, 'abcdefghijklmnop'), true);
+  assert.equal(await A.sealReveal(c, 6000, 'abcdefghijklmnop'), false);
+  assert.deepEqual(A.secondPrice([{ user: 'a', amount: 9000, at: 1 }, { user: 'b', amount: 7000, at: 2 }, { user: 'a', amount: 8000, at: 3 }], 1000, 100), { winner: 'a', price: 7100, others: 1 });
+  assert.equal(A.secondPrice([{ user: 'a', amount: 500, at: 1 }], 1000, 100), null);
+});
+test('캔디·갑작스러운 마감·막판 연장·즉시가·호가·그래프·주제', async () => {
+  const end = await A.candyEnd(T0, T0 + 600_000, 'seed-1');
+  assert.ok(end >= T0 && end < T0 + 600_000);
+  assert.equal(await A.candyEnd(T0, T0 + 600_000, 'seed-1'), end, '같은 씨앗이면 같은 시각(검증 가능)');
+  assert.equal(A.validBefore([{ user: 'a', amount: 1, at: end }, { user: 'b', amount: 1, at: end - 1 }], end).length, 1);
+  const sd = A.suddenDeath([{ user: 'a', amount: 1, at: T0 + 5000 }], T0, 10, 60, T0 + 14_000);
+  assert.deepEqual([sd.end, sd.over], [T0 + 15_000, false]);
+  assert.deepEqual(A.antiSnipe(T0 + 60_000, T0, 120_000, 120_000), { end: T0 + 120_000, extended: 1 });
+  assert.deepEqual(A.antiSnipe(T0 + 600_000, T0), { end: T0 + 600_000, extended: 0 });
+  assert.throws(() => A.antiSnipe(T0, T0));
+  assert.deepEqual(A.buyNow(5000, 9000, 9500), { ended: true, price: 9000 });
+  assert.equal(A.bidderAllowed({ score: 2, noShows90d: 0, trades: 3 }, { minScore: 3, maxNoShows: 1, newOk: true }), false);
+  assert.equal(A.ORDER_BOOK_ENABLED, false);
+  const m = A.matchOrders([{ id: 's1', user: 'x', side: 'sell', price: 900, at: 1 }, { id: 's2', user: 'y', side: 'sell', price: 800, at: 2 }], { id: 'b', user: 'z', side: 'buy', price: 850, at: 3 });
+  assert.deepEqual(m.trade, { buyer: 'z', seller: 'y', price: 800 });
+  assert.deepEqual(A.spread(m.book), { highestBid: null, lowestAsk: 900 });
+  const ps = A.priceSeries([{ price: 100, at: T0 }, { price: 300, at: T0 + 1 }, { price: 50, at: T0 - 40 * 86_400_000 }], 30, T0);
+  assert.deepEqual(ps.map((x) => [x.min, x.avg, x.max]), [[100, 200, 300]]);
+  assert.throws(() => A.theme('겨울 간식', ['a', 'b', 'c'], '@x', 0, 1));
+  assert.equal(A.auctionTimeline([{ user: 'a', amount: 1000, at: 2 }], [{ user: 'b', text: '유통기한?', at: 1 }])[0]!.kind, 'question');
+});

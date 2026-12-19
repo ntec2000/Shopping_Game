@@ -59,14 +59,7 @@ final class Link
             $target = $uid; $merged = 0;
             if ($owner && $owner['user_id'] !== $uid) { // 이 회원에 이미 연결된 기기 계정이 있으면 그쪽으로 포인트를 옮긴다
                 $target = $owner['user_id'];
-                $this->ledger->lockWallet($uid); $this->ledger->lockWallet($target);
-                $bal = (int) $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'];
-                if ($bal > 0) {
-                    $this->ledger->credit($uid, -$bal, '까까바 회원 계정으로 합침', "merge:out:$uid");
-                    $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$uid");
-                }
-                $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $uid]);
-                $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$uid]); // 옛 기기 쿠키는 무효 → 앱 로그인으로 다시 들어옴
+                $merged = $this->mergeInto($uid, $target, '까까바 회원 계정으로 합침');
             } else {
                 $this->db->run("UPDATE kg_accounts SET linked_member_id = ?, kind = 'KAKKABA' WHERE user_id = ?", [$member, $uid]);
             }
@@ -76,5 +69,24 @@ final class Link
             return ['ok' => true, 'memberId' => $member, 'points' => $bal, 'mergedPoints' => $merged, 'newlyIssued' => $issued,
                 'coupons' => array_map(fn ($c) => ['code' => $c['coupon_code'], 'faceValueWon' => (int) $c['face_value_won']], $coupons)];
         });
+    }
+
+    /**
+     * 게스트 계정 $from의 포인트·보관 할인권을 $target으로 옮기고 $from의 쿠키를 무효로 한다 (트랜잭션 안에서 부를 것).
+     * 까까바 회원 연결(claim)과 채팅 계정 로그인(MatrixLogin)이 함께 쓴다. @return int 옮긴 포인트
+     */
+    public function mergeInto(string $from, string $target, string $outLabel): int
+    {
+        if ($from === $target) return 0;
+        $merged = 0;
+        $this->ledger->lockWallet($from); $this->ledger->lockWallet($target);
+        $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$from])['balance'] ?? 0);
+        if ($bal > 0) {
+            $this->ledger->credit($from, -$bal, $outLabel, "merge:out:$from");
+            $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$from");
+        }
+        $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $from]);
+        $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$from]); // 옛 기기 쿠키는 무효
+        return $merged;
     }
 }
