@@ -38,8 +38,12 @@ $check($entry['words'] === ['돈가스', 'tonkatsu'] && $entry['weight'] === 1, 
 foreach (['#/g/abc-1', '#/store/shop-1', '#/live', '#/events?q=영화'] as $route) $check(ContextCards::entry(array_replace($card, ['route' => $route]), $now) !== null, '허용 경로');
 foreach (['https://example.invalid', '#/admin', '#/stores?q=a&next=b', '#/stores?q=a#b', '#/g/ABC', '#/live/extra'] as $route) $check(ContextCards::entry(array_replace($card, ['route' => $route]), $now) === null, '금지 경로');
 foreach (['kind' => 'other', 'topic' => 'bad topic', 'id' => 'UPPER', 'words' => ['x'], 'title' => ' ', 'until' => $now] as $k => $v) $check(ContextCards::entry(array_replace($card, [$k => $v]), $now) === null, '카드 검사 ' . $k);
-$r = ['id' => 'food', 'day' => Db::kstDay($now), 'shown' => 1, 'clicked' => 0];
-$check(ContextCards::rows(['rows' => [$r]], ['food'], $now) === [$r], '오늘 집계');
+$r = ['id' => 'food', 'day' => Db::kstDay($now - 86_400_000), 'shown' => 1, 'clicked' => 0];
+$check(ContextCards::rows(['rows' => [$r]], ['food'], $now) === [$r], '어제 집계');
+$reject(fn () => ContextCards::rows(['rows' => [array_replace($r, ['day' => Db::kstDay($now)])]], ['food'], $now), 'BAD_DAY');
+$check(ContextCards::rows(['rows' => [array_replace($r, ['clicked' => 300])]], ['food'], $now)[0]['clicked'] === 30, '클릭 30으로 자름');
+$reject(fn () => ContextCards::rows(['rows' => [array_replace($r, ['shown' => 20]), array_replace($r, ['id' => 'movie', 'shown' => 11])]], ['food', 'movie'], $now), 'BAD_COUNT');
+$check(array_sum(array_column(ContextCards::rows(['rows' => [array_replace($r, ['clicked' => 25]), array_replace($r, ['id' => 'movie', 'clicked' => 20])]], ['food', 'movie'], $now), 'clicked')) === 30, '클릭 합계 30');
 $check(count(ContextCards::rows(['rows' => [array_replace($r, ['day' => Db::kstDay($now - 86_400_000)])]], ['food'], $now)) === 1, '어제 집계');
 foreach (['text', 'room', 'peer', 'message'] as $key) {
     $reject(fn () => ContextCards::rows(['rows' => [$r], $key => 'x'], ['food'], $now), 'UNKNOWN_FIELD');
@@ -235,17 +239,58 @@ try {
     $check($headers['Cache-Control'] === 'public, max-age=86400', '하루 캐시');
     $conditional = $app->handle(new Request('GET', '/v1/ctx/catalog', ['if-none-match' => 'W/' . $headers['ETag']], ''));
     $check($conditional[0] === 304 && $conditional[1] === null && $conditional[2]['ETag'] === $headers['ETag'], 'ETag 304');
-    $day = Db::kstDay($db->nowMs()); $row = ['id' => 'food-donkatsu', 'day' => $day, 'shown' => 10, 'clicked' => 2]; $key = bin2hex(random_bytes(12));
+    $day = Db::kstDay($db->nowMs() - 86_400_000); $row = ['id' => 'food-donkatsu', 'day' => $day, 'shown' => 10, 'clicked' => 200]; $key = bin2hex(random_bytes(12));
     $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$row]], $key)[1]['accepted'] === 1, '카드 집계 기록');
-    $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$row]], $key)[1]['accepted'] === 1, '집계 같은 키 저장 응답');
-    $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$row]])[1]['accepted'] === 0, '회원·카드·날짜 한 번');
-    $check($req($b, 'POST', '/v1/ctx/impressions', ['rows' => [$row]])[1]['accepted'] === 1, '다른 회원 집계 분리');
+    $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$row]], $key)[1]['accepted'] === 0, '같은 키도 날짜 중복 0건');
+    $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [array_replace($row, ['id' => 'movie-week'])]])[1]['accepted'] === 0, '다른 카드도 같은 날짜 중복 0건');
+    $check($req($b, 'POST', '/v1/ctx/impressions', ['rows' => [$row]])[1]['accepted'] === 1, '다른 회원 합계에 더함');
+    $sum = $db->one('SELECT shown, clicked FROM kg_ctx_impressions WHERE card_id = ? AND kst_date = ?', [$row['id'], $day]);
+    $check((int) $sum['shown'] === 20 && (int) $sum['clicked'] === 60, '회원 없는 카드 합계·클릭 자름');
+    $check(!$db->one('SELECT 1 FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$a['id'], $key]), '집계 본문 해시·응답 멱등 저장 없음');
+    $cols = array_column($db->all('SHOW COLUMNS FROM kg_ctx_impressions'), 'Field');
+    $check(!in_array('user_id', $cols, true) && array_column($db->all('SHOW COLUMNS FROM kg_ctx_sent'), 'Field') === ['user_id', 'kst_date'], '회원과 카드 연결 열 없음');
     $bad = array_replace($row, ['id' => 'movie-week', 'shown' => 21]);
-    $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$bad]])[1]['code'] === 'BAD_COUNT', '여러 카드 하루 합산 상한');
-    $check(!$db->one('SELECT 1 FROM kg_ctx_impressions WHERE user_id = ? AND card_id = ?', [$a['id'], 'movie-week']), '잘못된 묶음 전체 롤백');
+    $check($req($c, 'POST', '/v1/ctx/impressions', ['rows' => [$row, $bad]])[1]['code'] === 'BAD_COUNT', '여러 카드 표시 합산 상한');
+    $check(!$db->one('SELECT 1 FROM kg_ctx_sent WHERE user_id = ? AND kst_date = ?', [$c['id'], $day]), '잘못된 묶음 전송 여부도 롤백');
     $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$row + ['room' => '금지']]])[1]['code'] === 'UNKNOWN_FIELD', '대화 정보 거절');
     $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [array_replace($row, ['id' => 'unknown'])]])[1]['code'] === 'BAD_CARD', '목록 밖 카드 거절');
     $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [array_replace($row, ['day' => '2000-01-01'])]])[1]['code'] === 'BAD_DAY', '오래된 집계 거절');
+    $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [array_replace($row, ['day' => Db::kstDay($db->nowMs())])]])[1]['code'] === 'BAD_DAY', '오늘 집계 거절');
+    $responses = $parallel([$wire($c, '/v1/ctx/impressions', ['rows' => [$row]]), $wire($c, '/v1/ctx/impressions', ['rows' => [$bad]])]);
+    $accepted = array_column(array_column($responses, 1), 'accepted'); sort($accepted);
+    $check($accepted === [0, 1], '동시 날짜 집계 하나만 기록');
+
+    $sender = $user(); $other = $user();
+    $e1 = $create($sender); $e2 = $create($other); $expire($e1['id']); $expire($e2['id']);
+    $before = $balance($sender); $otherBefore = $balance($other);
+    $check($req($sender, 'GET', '/v1/rewards/summary')[0] === 200 && $balance($sender) === $before + 100 && $balance($other) === $otherBefore, '요약 조회는 자기 봉투만 환불');
+    $app->envelopes->refundExpired();
+    $check($balance($other) === $otherBefore + 100, '작업자 경로로 조회 없는 봉투 환불');
+    $app->envelopes->refundExpired();
+    $check($balance($other) === $otherBefore + 100, '자동 환불 중복 없음');
+
+    // 한 회원의 101개 봉투를 원장과 함께 준비한다.
+    $batchUser = $user();
+    for ($i = 0; $i < 101; $i++) {
+        $eid = bin2hex(random_bytes(16));
+        $db->tx(function () use ($db, $ledger, $batchUser, $eid) {
+            $ledger->credit($batchUser['id'], -100, '시험 봉투', 'pgift:envelope-out:' . $eid);
+            $db->run("INSERT INTO kg_envelopes (id, from_user, amount, share_count, each_amount, memo, created_at, expires_at) VALUES (?, ?, 100, 2, 50, '시험', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3) - INTERVAL 1 SECOND)", [$eid, $batchUser['id']]);
+        });
+    }
+    $before = $balance($batchUser);
+    $app->envelopes->refundExpired($batchUser['id']);
+    $check($balance($batchUser) === $before + 10000, '한 번에 최대 100개');
+    $app->envelopes->refundExpired($batchUser['id']);
+    $check($balance($batchUser) === $before + 10100, '남은 봉투 다음 실행');
+
+    $sender = $user(); $broken = $create($sender); $good = $create($sender);
+    $expire($broken['id']); $expire($good['id']);
+    $db->run('UPDATE kg_envelopes SET expires_at = UTC_TIMESTAMP(3) - INTERVAL 2 SECOND, each_amount = 4294967295 WHERE id = ?', [$broken['id']]);
+    $before = $balance($sender);
+    $check($req($sender, 'GET', '/v1/rewards/summary')[0] === 200 && $balance($sender) === $before + 100, '환불 하나 실패해도 요약·다음 환불 성공');
+    $db->run('UPDATE kg_envelopes SET each_amount = 50 WHERE id = ?', [$broken['id']]);
+    $app->envelopes->refundExpired($sender['id']);
     $check($assets() === $funded, '전체 시험 포인트 총합 보존');
 } finally {
     $db->run("UPDATE kg_app_config SET config_value = ? WHERE config_key = 'policy'", [$savedPolicy]);

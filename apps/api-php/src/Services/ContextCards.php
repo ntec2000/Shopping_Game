@@ -78,13 +78,17 @@ final class ContextCards
         self::only($body, ['rows']);
         $rows = $body['rows'] ?? null;
         if (!is_array($rows) || !array_is_list($rows) || count($rows) > 100) throw ApiError::badRequest('BAD_ROWS', '집계는 100개까지 보낼 수 있어요');
-        $days = [Db::kstDay($now), Db::kstDay($now - 86_400_000)]; $seen = [];
-        foreach ($rows as $r) {
+        $day = Db::kstDay($now - 86_400_000); $seen = []; $shown = 0; $clickRoom = 30;
+        foreach ($rows as &$r) {
             if (!is_array($r)) throw ApiError::badRequest('BAD_ROWS', '집계 형식이 올바르지 않아요');
             self::only($r, ['id', 'day', 'shown', 'clicked']);
             if (!is_string($r['id'] ?? null) || !in_array($r['id'], $ids, true)) throw ApiError::badRequest('BAD_CARD', '목록에 없는 카드예요');
-            if (!in_array($r['day'] ?? null, $days, true)) throw ApiError::badRequest('BAD_DAY', '오늘과 어제 집계만 보낼 수 있어요');
-            foreach (['shown', 'clicked'] as $k) if (!is_int($r[$k] ?? null) || $r[$k] < 0 || $r[$k] > 30) throw ApiError::badRequest('BAD_COUNT', '집계 숫자는 0~30 정수여야 해요');
+            if (($r['day'] ?? null) !== $day) throw ApiError::badRequest('BAD_DAY', '어제 집계만 보낼 수 있어요');
+            foreach (['shown', 'clicked'] as $k) if (!is_int($r[$k] ?? null) || $r[$k] < 0) throw ApiError::badRequest('BAD_COUNT', '집계 숫자는 0 이상 정수여야 해요');
+            if ($r['shown'] > 30 - $shown) throw ApiError::badRequest('BAD_COUNT', '하루 표시 상한은 30이에요');
+            $shown += $r['shown'];
+            $r['clicked'] = min($r['clicked'], $clickRoom);
+            $clickRoom -= $r['clicked'];
             $key = $r['id'] . ':' . $r['day'];
             if (isset($seen[$key])) throw ApiError::badRequest('DUPLICATE_ROW', '같은 카드와 날짜가 두 번 있어요');
             $seen[$key] = true;
@@ -92,19 +96,18 @@ final class ContextCards
         return $rows;
     }
 
-    /** App의 멱등 트랜잭션과 회원 지갑 잠금 안에서 호출한다. */
+    /** 전송 날짜와 익명 합계를 같은 트랜잭션으로 저장한다. 본문 해시는 남기지 않는다. */
     public function impressions(string $uid, array $body): array
     {
         $rows = self::rows($body, array_column($this->items(), 'id'), $this->db->nowMs());
-        $accepted = 0;
-        foreach ($rows as $r) {
-            $accepted += $this->db->run('INSERT IGNORE INTO kg_ctx_impressions (user_id, card_id, kst_date, shown, clicked) VALUES (?, ?, ?, ?, ?)',
-                [$uid, $r['id'], $r['day'], $r['shown'], $r['clicked']])->rowCount();
-        }
-        foreach (array_unique(array_column($rows, 'day')) as $day) {
-            $sum = $this->db->one('SELECT SUM(shown) shown, SUM(clicked) clicked FROM kg_ctx_impressions WHERE user_id = ? AND kst_date = ?', [$uid, $day]);
-            if ((int) $sum['shown'] > 30 || (int) $sum['clicked'] > 30) throw ApiError::badRequest('BAD_COUNT', '하루 집계 상한은 30이에요');
-        }
-        return ['accepted' => $accepted];
+        if (!$rows) return ['accepted' => 0];
+        return $this->db->tx(function () use ($uid, $rows) {
+            if ($this->db->run('INSERT IGNORE INTO kg_ctx_sent (user_id, kst_date) VALUES (?, ?)', [$uid, $rows[0]['day']])->rowCount() === 0) return ['accepted' => 0];
+            // 같은 카드들을 같은 순서로 잠가 서로 다른 회원의 집계 교착을 줄인다.
+            usort($rows, fn ($a, $b) => strcmp($a['id'], $b['id']));
+            foreach ($rows as $r) $this->db->run('INSERT INTO kg_ctx_impressions (card_id, kst_date, shown, clicked) VALUES (?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE shown = shown + VALUES(shown), clicked = clicked + VALUES(clicked)', [$r['id'], $r['day'], $r['shown'], $r['clicked']]);
+            return ['accepted' => count($rows)];
+        });
     }
 }

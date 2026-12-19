@@ -63,6 +63,7 @@ final class App
     public Social $social;
     public Services\ContextCards $contextCards;
     public Services\Envelopes $envelopes;
+    public Services\ReportSanctions $moderation;
     public LottoDraws $lotto;
     public Market $market;
     public Perks $perks;
@@ -110,6 +111,7 @@ final class App
         $this->social = new Social($db, $ledger);
         $this->contextCards = new Services\ContextCards($db);
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
+        $this->moderation = new Services\ReportSanctions($db);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
@@ -160,6 +162,8 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/live') return [200,$this->liveFeed->feed()];
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
+            $this->moderation->assertAllowed($uid);
+            if ($req->method === 'GET' && in_array(rtrim($req->path, '/'), ['/v1/rewards/summary', '/v1/summary'], true)) $this->envelopes->refundExpired($uid);
             $envelopeId = null;
             if (preg_match('~^/v1/envelopes/([a-f0-9]{32})(?:/open)?/?$~D', $req->path, $match)
                 && in_array($req->method, ['GET', 'POST'], true)) {
@@ -172,7 +176,11 @@ final class App
             if (rtrim($req->path, '/') === '/v1/envelopes' || $envelopeId !== null) $this->envelopes->enabled();
             if ($req->method === 'POST') {
                 $this->rateLimit($uid);
-                if (in_array(rtrim($req->path, '/'), ['/v1/ctx/impressions', '/v1/envelopes', '/v1/gifts'], true) || $envelopeId !== null) {
+                if (rtrim($req->path, '/') === '/v1/ctx/impressions') {
+                    if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+                    return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
+                }
+                if (in_array(rtrim($req->path, '/'), ['/v1/reports', '/v1/envelopes', '/v1/gifts'], true) || $envelopeId !== null) {
                     try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
                     catch (ApiError $e) {
                         if ($envelopeId !== null && $e->codeName === 'ENVELOPE_EXPIRED') $this->envelopes->refund($envelopeId);
@@ -186,6 +194,10 @@ final class App
             $headers = $e->retryAfterMs ? ['Retry-After' => (string) max(1, (int) ceil($e->retryAfterMs / 1000))] : [];
             return [$e->status, ['code' => $e->codeName, 'message' => $e->getMessage()] + ($e->retryAfterMs ? ['retryAfterMs' => $e->retryAfterMs] : []), $headers];
         } catch (\Throwable $e) {
+            if (rtrim($req->path, '/') === '/v1/ctx/impressions') {
+                error_log('[kg-api] ctx impressions failed');
+                return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
+            }
             error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
             Perks::logError($this->db, get_class($e), $req->path, $e->getMessage());
             return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
@@ -275,7 +287,7 @@ final class App
             ['GET', '#^/v1/favorites$#', fn ($u) => $this->market->favorites($u)],
             ['POST', '#^/v1/favorites$#', fn ($u) => $this->market->favorite($u, $body()['kind'] ?? null, $body()['ref'] ?? null, ($body()['on'] ?? true) === true)],
             ['POST', "#^/v1/reviews/$id$#", fn ($u, $k, $a) => $this->market->writeReview($u, (string) $a, $body())],
-            ['POST', '#^/v1/reports$#', fn ($u) => $this->market->report($u, $body()['kind'] ?? null, $body()['ref'] ?? null, $body()['reason'] ?? null)],
+            ['POST', '#^/v1/reports$#', fn ($u) => array_key_exists('ref', $body()) ? $this->market->report($u, $body()['kind'] ?? null, $body()['ref'], $body()['reason'] ?? null) : $this->moderation->report($u, $body())],
             ['GET', '#^/v1/season$#', fn () => $this->market->season()],
             ['GET', '#^/v1/level$#', fn ($u) => $this->market->level($u)],
             ['GET', '#^/v1/lotto/draws$#', fn () => $this->lotto->feed()],

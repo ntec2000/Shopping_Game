@@ -698,6 +698,7 @@ check(($rv['reviews']['list'][0]['body'] ?? '') !== '' && !str_contains($rv['rev
 check(($rv['seller']['bizNo'] ?? '') === '123-45-67890' && !isset($rv['jobs']) && !isset($rv['deals']), '매장: 사업자 정보 표시, 구인·흥정 없음');
 $rvid = (int) $rv['reviews']['list'][0]['id'];
 check(req('POST', '/v1/reports', 127, ['kind' => 'post', 'ref' => $rvid, 'reason' => 'spam'])[1]['code'] === 'BAD_REPORT', '신고: 후기만');
+check(req('POST', '/v1/reports', 129, ['kind' => 'review', 'ref' => $rvid, 'reason' => 'fraud'])[0] === 200, '후기 신고: 화면의 거짓 내용 사유');
 foreach ([126, 127, 128] as $n) req('POST', '/v1/reports', $n, ['kind' => 'review', 'ref' => $rvid, 'reason' => 'abuse']);
 check(req('GET', "/v1/stores/$sid/extras", 132)[1]['reviews']['list'] === [], '신고 3건이면 후기 가림');
 check($adm('POST', "/v1/admin/v10/review/$rvid/restore")[0] === 200 && count(req('GET', "/v1/stores/$sid/extras", 132)[1]['reviews']['list']) === 1, '관리자: 다시 보이기');

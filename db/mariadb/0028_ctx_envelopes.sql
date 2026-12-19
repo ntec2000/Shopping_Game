@@ -11,13 +11,18 @@ INSERT IGNORE INTO kg_ctx_catalog (id, entry) VALUES
 ('movie-week', '{"id":"movie-week","kind":"info","topic":"movie","words":["영화","극장","시사회","movie"],"title":"이번 주 영화·공연","sub":"내 동네 상영·행사","emoji":"🎬","route":"#/events?q=영화"}'),
 ('auction-live', '{"id":"auction-live","kind":"info","topic":"auction","words":["경매","흥정","싸게"],"title":"지금 진행 중인 경매","emoji":"🔨","route":"#/live"}');
 
-CREATE TABLE IF NOT EXISTS kg_ctx_impressions (
+CREATE TABLE IF NOT EXISTS kg_ctx_sent (
   user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  kst_date DATE NOT NULL,
+  PRIMARY KEY (user_id, kst_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kg_ctx_impressions (
   card_id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   kst_date DATE NOT NULL,
-  shown SMALLINT UNSIGNED NOT NULL,
-  clicked SMALLINT UNSIGNED NOT NULL,
-  PRIMARY KEY (user_id, card_id, kst_date)
+  shown BIGINT UNSIGNED NOT NULL,
+  clicked BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (card_id, kst_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS kg_envelopes (
@@ -33,7 +38,8 @@ CREATE TABLE IF NOT EXISTS kg_envelopes (
   refunded_at DATETIME(3) NULL,
   refund_amount INT UNSIGNED NOT NULL DEFAULT 0,
   KEY ix_from (from_user, created_at),
-  KEY ix_expiry (expires_at, refunded_at)
+  KEY ix_expiry (refunded_at, expires_at, id),
+  KEY ix_from_expiry (from_user, refunded_at, expires_at, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS kg_envelope_opens (

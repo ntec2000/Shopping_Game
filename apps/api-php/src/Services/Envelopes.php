@@ -60,6 +60,22 @@ final class Envelopes
         });
     }
 
+    /** 후보 조회는 한 번만 한다. 각 환불 실패는 다음 봉투와 원래 요청을 막지 않는다. */
+    public function refundExpired(?string $uid = null): void
+    {
+        try {
+            $rows = $this->db->all('SELECT id FROM kg_envelopes WHERE refunded_at IS NULL AND expires_at <= UTC_TIMESTAMP(3)'
+                . ($uid === null ? '' : ' AND from_user = ?') . ' ORDER BY expires_at, id LIMIT 100', $uid === null ? [] : [$uid]);
+        } catch (\Throwable $e) {
+            if (!$e instanceof \PDOException || (int) ($e->errorInfo[1] ?? 0) !== 1146) error_log('[kg-api] envelope refund scan failed');
+            return;
+        }
+        foreach ($rows as $row) {
+            try { $this->refund($row['id']); }
+            catch (\Throwable) { error_log('[kg-api] envelope refund failed'); }
+        }
+    }
+
     public function open(string $uid, string $id, array $body): array
     {
         $this->enabled();
