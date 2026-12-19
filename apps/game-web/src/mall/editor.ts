@@ -3,7 +3,7 @@ import { h, raw, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { mall } from './api.ts';
-import { blank, cleanBlock, draftPage, KINDS, moveBlock, newBlock, PAGE_MAX, TEMPLATES, type Block, type Kind, type Template } from './blocks.ts';
+import { blank, cleanBlock, draftPage, GO, KINDS, moveBlock, newBlock, PAGE_MAX, TEMPLATES, type Block, type Kind, type Template } from './blocks.ts';
 import type { Product } from './product.ts';
 import { blockView, pageView, photoSrc } from './view.ts';
 import { btn } from './ui.ts';
@@ -51,6 +51,7 @@ function blockForm(b: Block, change: (b: Block) => void, redraw: () => void): HT
     case 'quote': return box(text('한마디', 'text', b.text, 300, true), text('누가 한 말', 'by', b.by, 40));
     case 'video': return box(text('영상 제목', 'title', b.title, 60), text('영상 주소 (https로 시작)', 'url', b.url, 500), h('p', { class: 'muted' }, '누르면 영상이 있는 사이트가 새 창으로 열려요.'));
     case 'button': return box(text('버튼 글', 'label', b.label, 20), pick('누르면', 'act', [['cart', '장바구니에 담기'], ['ask', '상품 문의'], ['coupon', '할인권 받기'], ['shop', '가게 보기']], b.act));
+    case 'go': { const ask = GO[b.to][3], to = pick('어디로', 'to', Object.entries(GO).map(([k, v]) => [k, v[0]]), b.to); to.addEventListener('change', redraw); return box(to, ask ? text(`${ask} 붙여 넣기`, 'id', b.id, 600) : null, text('카드 제목 (비우면 화면 이름)', 'title', b.title, 40), text('한 줄 설명 (선택)', 'text', b.text, 80)); }
     case 'gap': return box(pick('높이', 'h', [['s', '좁게'], ['m', '보통'], ['l', '넓게']], b.h));
     case 'line': return null;
   }

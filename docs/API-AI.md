@@ -22,4 +22,8 @@
 - 고른 관심사와 대화에서 찾은 관심사는 **기기에만** 둔다. 앱은 `GET /v1/ctx/catalog` 목록을 통째로 받아 기기에서 고른다. 서버에 관심사를 보내는 주소는 만들지 않는다.
 - 기본은 꺼짐. 만 14세 이상 확인과 동의 뒤에만 켜지고, 광고는 따로 고른 사람에게만 "광고" 표시와 함께 보인다.
 - 비밀 방, 숨긴 방, 사라지는 메시지, 민감한 말, 개인 정보가 든 말은 보지 않는다.
-- 남은 서버 몫: 총관리자가 `kg_ctx_catalog`에 카드를 올리고 내리는 주소. `kind=ad`는 총관리자만.
+- 남은 서버 몫 (총관리자만, 변경 기록에 남김):
+  - `GET /v1/admin/ctx` → `{items}`
+  - `POST /v1/admin/ctx` `{entry}`: `ContextCards::entry`로 검사해 같은 `id`면 바꾼다
+  - `POST /v1/admin/ctx/{id}/delete`
+- 관리자 기능 스위치에 더할 이름: `shopmall`, `talkgift`, `envelope`, `emoticon`, `donate`, `deals`(기본 0), `aichat`, `work`, `community`, `story`, `cards`(기본 1)

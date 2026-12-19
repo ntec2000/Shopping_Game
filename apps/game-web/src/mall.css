@@ -53,3 +53,4 @@
 .pe-photo { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .pe-photo img { width: 84px; height: 84px; object-fit: cover; border-radius: 18px; } .pe-vars { width: 100%; margin-top: 10px; } .pe-vars th { text-align: left; font-weight: 600; overflow-wrap: anywhere; } .pe-vars .inp { width: 100%; min-width: 72px; }
 .pe-bad { margin: 0; padding: 14px 14px 14px 30px; border-radius: 18px; background: #ffe4e6; color: #8a1025; }
 .is-moving .pe-peek, .is-moving .pe-add, .is-moving .pe-form { display: none; } .pe-head { user-select: none; }
+.pb-go { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); text-decoration: none; } .pb-go > span:first-child { font-size: 1.75rem; } .pb-go > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; } .pb-go small { color: var(--ink-3); }

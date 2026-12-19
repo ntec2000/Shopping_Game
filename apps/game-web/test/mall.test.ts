@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bestCoupon, bizNoOk, cartTotals, checkProduct, chosung, cleanProduct, findProducts, matches, percentOff, pickupFrom, priceOf, putLine, stockOf, unitPrice, variantKeys, type Product } from '../src/mall/product.ts';
-import { blank, cleanBlock, cleanPage, draftPage, moveBlock, newBlock, KINDS, type Kind, type Template, TEMPLATES } from '../src/mall/blocks.ts';
+import { blank, cleanBlock, cleanPage, draftPage, goHref, moveBlock, newBlock, KINDS, type Kind, type Template, TEMPLATES } from '../src/mall/blocks.ts';
 const now = Date.parse('2026-12-21T10:00:00+09:00'); // 월요일
 const make = (o: Partial<Product> = {}) => cleanProduct({ id: 'p1', shopId: 's1', name: '수제 딸기잼 300g', category: '식품', price: 12000, sale: 9000, photos: ['uploads/a.webp'], stock: 5, keywords: ['잼'], unit: { amount: 300, unit: 'g' }, page: [{ t: 'text', text: '달아요' }], status: 'open', ...o });
 test('상품 검사', () => {
@@ -35,4 +35,10 @@ test('상세 페이지 블록', () => {
   assert.deepEqual(cleanBlock({ t: 'video', url: 'javascript:alert(1)' }), { t: 'video', url: '', title: '' }); assert.ok(blank(newBlock('faq')));
   assert.deepEqual(moveBlock([{ t: 'line' }, { t: 'gap', h: 'm' }], 0, 1).map((b) => b.t), ['gap', 'line']);
   for (const t of Object.keys(TEMPLATES) as Template[]) assert.ok(draftPage(t, { name: '잼', category: '식품', photos: ['uploads/a.webp', 'uploads/b.webp'], options: [], points: ['달아요'] }).length > 5);
+});
+test('바로 가기 카드: 우리 화면으로만, 번호가 이상하면 손님에게 안 보임', () => {
+  const go = (to: string, id = '') => { const b = cleanBlock({ t: 'go', to, id }); assert.ok(b?.t === 'go'); return [goHref(b), blank(b)]; };
+  assert.deepEqual([go('live', 'javascript:x'), go('evil'), go('item', 'https://kkakkaba.com/reward/#/mall/i/p-12?x=1'), go('shop', 's1')], [['#/live', false], ['#/live', false], ['#/mall/i/p-12', false], ['#/mall?shop=s1', false]]);
+  assert.deepEqual([go('item', 'javascript:alert(1)'), go('club', '<b>'), go('item')], [['#/mall/i/', true], ['#/club/', true], ['#/mall/i/', true]]);
+  assert.deepEqual([go('club', 'https://kkakkabatalk.com/#/club/!abc%3Akkakkabatalk.com'), go('club', '!AbC-12_x')], [['#/club/!abc%3Akkakkabatalk.com', false], ['#/club/!AbC-12_x', false]]);
 });

@@ -3,6 +3,8 @@
  * 서버 경로는 Codex 담당(docs/tasks-talk-codex.md 4장). 서버가 아직 없으면(404) "서버 준비 중"을 보여 준다.
  */
 import { h } from '../ui/dom.ts';
+import { HOBBIES } from '../talk/app/likes.ts';
+import { loadCatalog } from '../talk/app/context-ads.ts';
 
 type J = Record<string, any>;
 export interface Ctx {
@@ -133,6 +135,9 @@ export function orders(c: Ctx) {
 
 /** 기능 스위치 이름 (서버가 목록을 주면 보인다) */
 export const COMMUNITY_FEATURES: Record<string, [string, string]> = {
+  shopmall: ['입점 쇼핑몰', '가게를 열고 상품을 파는 화면 (기본 꺼짐)'], talkgift: ['톡으로 선물하기', '포인트와 할인권 보내기 (기본 꺼짐)'], envelope: ['나눠 받는 봉투', '여러 명이 나눠 받는 포인트 (기본 꺼짐)'],
+  emoticon: ['이모티콘 샵', '포인트로 받는 이모티콘 (기본 꺼짐)'], donate: ['기부와 응원', '회사가 대신 기부 (기본 꺼짐)'], deals: ['가격 제안·견적', '즉시 구매와 역경매 (기본 꺼짐)'],
+  aichat: ['AI 비서', '묻기·다듬기·번역·요약'], work: ['업무 공간', '할 일·결재·출퇴근'], community: ['커뮤니티', '모임과 게시판'], story: ['스토리', '사진과 짧은 글'], cards: ['카드 뉴스', '넘겨 보는 생활 정보'],
   profile: ['프로필·등급', '대표 그림·꾸미기·새싹 등급'], gift: ['포인트 선물 [확인 필요]', '한도 있음. 법률 확인 전 끄는 것도 고려'],
   talk: ['까까바톡', '메신저 전체'], calendar: ['캘린더', '일정·알림'], local: ['동네', '동네 인증·매장 지도·소식판'],
   market: ['중고 거래·나눔', '돈은 당사자끼리, 청소년 글쓰기 불가'], groupbuy: ['공동구매', '매장에서 결제·수령'],
@@ -141,3 +146,27 @@ export const COMMUNITY_FEATURES: Record<string, [string, string]> = {
   stampQr: ['도장 QR 확인', '켜면 매장 화면의 QR을 찍어야 단골 도장을 받음'],
   translate: ['번역 말풍선', '톡 서버 Ollama'], aiSummary: ['톡 AI 요약', '비밀 대화방 제외'],
 };
+
+/** 맞춤 소식과 광고 카드. 앱은 이 목록을 통째로 받아 기기에서 고르므로, 누가 무엇에 관심 있는지는 여기서도 볼 수 없다 */
+export function ctxCards(c: Ctx) {
+  return async (box: HTMLElement) => guard(c, box, async () => {
+    const id = c.inp({ placeholder: 'cafe-winter', maxlength: 40, pattern: '[a-z0-9-]+' }), title = c.inp({ maxlength: 40 }), sub = c.inp({ maxlength: 60 }), words = c.inp({ placeholder: '커피, 카페, 라떼' }), route = c.inp({ placeholder: '#/stores?q=카페' }), until = c.inp({ type: 'date' });
+    const kind = sel([['info', '관련 정보'], ['ad', '광고']]), topic = sel(HOBBIES.map((x) => [x[0], x[2]])), adult = h('input', { type: 'checkbox' }), go = btn('올리기', 'ad-btn ad-btn--main'), list = h('div', {});
+    const load = async () => {
+      const r = await c.req<{ items: J[] }>('GET', 'ctx');
+      list.replaceChildren(c.table(['번호', '종류', '관심사', '제목', '찾는 말', '여는 화면', '끝나는 날', ''], r.items.map((x) => {
+        const del = btn('내리기', 'ad-btn ad-btn--small ad-btn--danger');
+        c.act(del, async () => { if (!confirm(`${x.title} 카드를 내릴까요?`)) return; await c.req('POST', `ctx/${x.id}/delete`, {}); c.toast('내렸어요'); await load(); });
+        return [x.id, x.kind === 'ad' ? '광고' : '정보', HOBBIES.find((y) => y[0] === x.topic)?.[2] ?? x.topic, x.title, (x.words as string[]).join(', '), x.route, x.until ? new Date(x.until).toLocaleDateString('ko-KR') : '없음', del];
+      }), '올린 카드가 없어요'));
+    };
+    c.act(go, async () => {
+      const entry = { id: id.value.trim(), kind: kind.value, topic: topic.value, title: title.value.trim(), sub: sub.value.trim(), words: words.value.split(',').map((x) => x.trim()).filter(Boolean), route: route.value.trim(), adultOnly: adult.checked, ...(until.value ? { until: Date.parse(`${until.value}T23:59:59+09:00`) } : {}) };
+      if (!loadCatalog([entry], Date.now()).length) { c.toast('번호, 제목, 찾는 말(두 글자 이상), 여는 화면을 확인해 주세요', true); return; } // 앱이 받아 줄 모양인지 같은 규칙으로 먼저 본다
+      await c.req('POST', 'ctx', { entry }); c.toast('올렸어요'); await load();
+    });
+    box.append(h('p', { class: 'ad-sub' }, '맞춤 소식을 켠 사람의 화면에만, 관심사가 맞을 때 보여요. 광고는 "광고" 표시가 붙고, 광고도 받겠다고 고른 사람에게만 보여요.'),
+      c.field('번호 (영문 소문자, 숫자, -)', id), c.field('종류', kind), c.field('관심사', topic), c.field('제목', title), c.field('한 줄 설명', sub), c.field('찾는 말 (쉼표로 구분)', words), c.field('여는 화면', route, '우리 앱 화면만 돼요. 예: #/live, #/stores?q=카페'), c.field('끝나는 날 (선택)', until), h('label', { class: 'ad-row' }, adult, '성인용'), go, h('h3', { class: 'ad-h3' }, '올린 카드'), list);
+    await load();
+  });
+}
