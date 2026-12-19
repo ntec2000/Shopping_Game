@@ -189,7 +189,7 @@ export function followTag(list: readonly string[] | undefined, tag: string) {
 }
 export const taggedFeed = (events: readonly TEvent[], follow: readonly string[]) => {
   const f = new Set(follow);
-  return events.filter((e) => !e.redacted && ((e.content[ARTICLE] as { tags?: string[] } | undefined)?.tags ?? []).some((t) => f.has(t)))
+  return events.filter((e) => !e.redacted && [(e.content[ARTICLE] as { tags?: unknown } | undefined)?.tags].flat().some((t) => f.has(t as string)))
     .sort((a, b) => b.origin_server_ts - a.origin_server_ts);
 };
 

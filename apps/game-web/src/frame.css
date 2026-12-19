@@ -103,3 +103,6 @@
 
 /* 피드 */
 .k .club-panel.talk-world { display: flex; flex-flow: row wrap; } .k .club-panel.talk-world > :not(.btn) { flex: 1 1 100%; min-width: 0; margin: 0; } .k .club-panel.talk-world h2 { font-size: 1.125rem; }
+
+.talk-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; } .talk-badges span { padding: 4px 10px; border-radius: 12px; background: var(--surface-2); font-size: .875rem; }
+.talk-pickrow { display: flex; align-items: center; gap: 12px; min-height: 48px; }

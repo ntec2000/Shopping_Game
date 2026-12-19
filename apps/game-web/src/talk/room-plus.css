@@ -23,3 +23,5 @@
 .talk-room li .room-plus-card { max-width: 100%; background: var(--surface); }
 .talk-room li .room-plus-card p { margin: 4px 0; padding: 0; border: 0; background: none; color: inherit; }
 .talk-room li .room-plus-card .room-plus-big { font-size: 48px; }
+
+.talk-tr { margin: 4px 0 0; padding: 8px 12px; border-inline-start: 3px solid #b4cf2c; font-size: .9375rem; white-space: pre-wrap; overflow-wrap: anywhere; }

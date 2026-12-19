@@ -2,7 +2,7 @@ import { h } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, dataUrl, jpegBlob, txnId } from './session.ts';
 import { shrinkKeep } from '../ui/image.ts';
-import { MINI, MINI_APPS, miniShare } from './kit/world2.ts';
+import { MINI, MINI_APPS, miniShare, recentMini } from './kit/world2.ts';
 import { viewOnce } from './kit/world.ts';
 import { canView, openOnce, miniPath, onceValid, roles, saveRole, power, pinFor } from './world-wire.ts';
 import type { MatrixClient, Room, Msg } from './matrix.ts';
@@ -33,9 +33,12 @@ export function onceCard(c: MatrixClient, r: Room, msg: Msg) {
     }));
   })); return box;
 }
+const RECENT = 'kkb-mini-recent';
 export function shareMini(c: MatrixClient, r: Room) {
   if (r.encrypted) return;
-  const m = sheet('작은 앱 공유', ...MINI_APPS.map((app) => button(`${app.icon} ${app.name}`, async () => { if (r.encrypted) return; await c.event(r.id, 'm.room.message', miniShare(app.id), txnId()); m.close(); })));
+  let used: string[] = []; try { const v: unknown = JSON.parse(localStorage.getItem(RECENT) ?? '[]'); if (Array.isArray(v)) used = v.filter((x): x is string => typeof x === 'string'); } catch { /* 처음이면 정해진 순서 */ }
+  const order = (id: string) => { const i = used.indexOf(id); return i < 0 ? 99 : i; }; // 최근에 보낸 앱이 먼저
+  const m = sheet('작은 앱 공유', ...[...MINI_APPS].sort((a, b) => order(a.id) - order(b.id)).map((app) => button(`${app.icon} ${app.name}`, async () => { if (r.encrypted) return; try { localStorage.setItem(RECENT, JSON.stringify(recentMini(used, app.id))); } catch { /* 저장소를 쓸 수 없는 환경 */ } await c.event(r.id, 'm.room.message', miniShare(app.id), txnId()); m.close(); })));
 }
 export function miniCard(r: Room, msg: Msg) {
   const path = r.encrypted ? null : miniPath(msg.content), id = (msg.content?.[MINI] as { id?: unknown } | undefined)?.id;

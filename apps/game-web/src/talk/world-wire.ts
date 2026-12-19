@@ -1,6 +1,6 @@
 import { stateOf, type MatrixClient, type Room, type Msg } from './matrix.ts';
 import { VIEW_ONCE, VIEWED, canOpenOnce, setRole, ROLES, ROLE_COLORS, chatStreak } from './kit/world.ts';
-import { PIN_UNTIL, PIN_DURATIONS, pinUntil, pinExpired, MINI, MINI_APPS, miniUrl } from './kit/world2.ts';
+import { PIN_UNTIL, PIN_DURATIONS, pinUntil, pinExpired, MINI, MINI_APPS, miniUrl, STREAK_REPAIR } from './kit/world2.ts';
 import { pin } from './kit/pins.ts';
 import { canDeleteForAll } from './kit/edit.ts';
 import type { TEvent } from './kit/event.ts';
@@ -32,10 +32,17 @@ export async function pinFor(c: MatrixClient, r: Room, id: string, duration: key
   await c.setState(r.id, PIN_UNTIL, pinUntil(numbers(stateOf(r, PIN_UNTIL)), id, duration, now));
   await c.setPinned(r.id, pin(activePins(r, now), id));
 }
+/** 되살린 날 (한국 날짜 번호). 30일에 한 번만 인정한다 */
+export function repairedDays(r: Room): number[] {
+  const v = stateOf(r, STREAK_REPAIR).days, out: number[] = [];
+  for (const d of (Array.isArray(v) ? v.slice(-12) : []).filter((x): x is number => Number.isInteger(x) && x > 0 && x < 1e6).sort((a, b) => a - b)) if (!out.length || d - out.at(-1)! >= 30) out.push(d);
+  return out;
+}
 export function streak(r: Room, me: string, now = Date.now()) {
   const ids = Object.keys(r.members).filter((id) => ['join', 'invite'].includes(r.members[id]!.membership));
   if (r.encrypted || r.title || ids.length !== 2 || !ids.includes(me)) return null;
-  return chatStreak(r.msgs.filter((m) => !m.deleted && Number.isFinite(m.ts) && m.ts >= 0 && m.ts <= now).map(eventOf), me, ids.find((id) => id !== me)!, now);
+  const peer = ids.find((id) => id !== me)!, fixed = repairedDays(r).flatMap((d) => [me, peer].map((sender) => ({ event_id: `$fix${d}${sender}`, sender, type: 'm.room.message', origin_server_ts: d * 86_400_000 - 9 * 3_600_000 + 1, content: {} })));
+  return chatStreak([...r.msgs.filter((m) => !m.deleted && Number.isFinite(m.ts) && m.ts >= 0 && m.ts <= now).map(eventOf), ...fixed], me, peer, now);
 }
 export function miniPath(content: unknown) {
   const v = object(content), id = object(v[MINI]).id;

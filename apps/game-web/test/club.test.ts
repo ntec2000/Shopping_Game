@@ -164,7 +164,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   const hook = registerHooks({ load(url, context, next) {
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
     if (url.endsWith('/talk/room-tools.ts')) return { format: 'module', source: 'export function openReport() {}', shortCircuit: true };
-    if (url.endsWith('/api/index.ts')) return { format: 'module', shortCircuit: true, source: `export const api = { mode: 'http', stamps: async (...args) => { if (args.length) throw new Error('글 내용 전송 금지'); globalThis.__clubShopReads++; return { stores: [{storeId:'s1',stamps:1,rewards:0}] }; } };` };
+    if (url.endsWith('/api/index.ts')) return { format: 'module', shortCircuit: true, source: `export const api = { mode: 'http', ads: async () => [], stamps: async (...args) => { if (args.length) throw new Error('글 내용 전송 금지'); globalThis.__clubShopReads++; return { stores: [{storeId:'s1',stamps:1,rewards:0}] }; } };` };
     if (url.endsWith('/talk/session.ts')) return { format: 'module', shortCircuit: true, source: `
       import { h } from '../ui/dom.ts';
       export const talkPage = (title, draw) => ({ title, el: h('div', {}, ...draw(globalThis.__clubUiClient)) });
@@ -174,6 +174,8 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
       export const jpegBlob = () => new Blob();
       export const dataUrl = async () => '';
       export const roomHref = id => '#/talk/r/' + encodeURIComponent(id);
+      export const avatar = () => h('span', {});
+      export const time = (ts) => String(ts);
     ` };
     return next(url, context);
   } });
@@ -233,4 +235,17 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
       } finally { globalThis.fetch = originalFetch; }
     });
   } finally { disposers.forEach((dispose) => dispose()); hook.deregister(); for (const [key, value] of previous) { if (value === undefined) delete globals[key]; else globals[key] = value; } }
+});
+
+test('글 카드: 공감은 한 사람에 하나, 투표는 마지막 표만', async () => {
+  const card = readFileSync(new URL('../src/pages/post-card.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML/);
+  const { feels, pollCount, pollOptions } = await import('../src/pages/post-count.ts');
+  const ev = (id: string, sender: string, ts: number, type: string, content: Record<string, unknown>) => ({ event_id: id, sender, origin_server_ts: ts, type, content });
+  const like = (id: string, sender: string, ts: number, key: string) => ev(id, sender, ts, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: '$p', key } });
+  const f = feels([like('$1', ME, 1, '👍'), like('$2', ME, 2, '💪'), like('$3', YOU, 1, '💪'), like('$4', YOU, 3, '<b>')], '$p', ME);
+  assert.equal(f.total, 2); assert.deepEqual(f.top, ['💪']); assert.equal(f.mine?.event_id, '$2');
+  const vote = (id: string, sender: string, ts: number, pick: unknown) => ev(id, sender, ts, 'com.kkakkabatalk.quickvote', { 'com.kkakkabatalk.quickvote': { post: '$p', pick } });
+  assert.deepEqual(pollCount([vote('$a', ME, 1, 0), vote('$b', ME, 2, 1), vote('$c', YOU, 1, 9), vote('$d', YOU, 2, -1)], '$p', 2, ME), { count: [0, 1], total: 1, mine: 1 });
+  assert.deepEqual(pollOptions(''), []); assert.throws(() => pollOptions('하나')); assert.deepEqual(pollOptions('가\n나\n가'), ['가', '나']);
 });

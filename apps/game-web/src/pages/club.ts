@@ -1,5 +1,5 @@
 import '../club.css';
-import { h, set, toast, raw } from '../ui/dom.ts';
+import { h, toast, raw } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { adTop } from '../ui/ads.ts';
@@ -7,9 +7,9 @@ import { avatar, talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/sess
 import { isSpace, isChat, KIND, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { communitySpace } from '../talk/kit/community.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { can } from '../talk/kit/groups.ts';
 import type { TEvent } from '../talk/kit/event.ts';
-import { ONBOARD, onboardSetup, joinAnswer, MEMBER_CARD, memberCard, findMembers, activityScore, autoBadges, autoMod } from '../talk/app/community2.ts';
+import { ONBOARD, onboardSetup, joinAnswer, MEMBER_CARD, activityScore, autoMod, CHANNEL, channelMeta, type ChannelKind } from '../talk/app/community2.ts';
+import { clubHome } from './club-home.ts';
 import { bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
 
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
@@ -22,7 +22,11 @@ export const kindState = (kind: string) => ({ type: KIND, state_key: '', content
 export const ownerOf = (r: Room) => str(stateOf(r, 'm.room.create').creator, 401) || r.state.get('m.room.create|')?.sender || '';
 export const link = (text: string, to: string) => h('a', { class: 'btn btn--ghost', href: to }, text);
 export const panel = (...nodes: (HTMLElement | string)[]) => h('section', { class: 'club-panel' }, ...nodes);
-export const field = (label: string, max = 200, long = false) => long ? h('textarea', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max, rows: 5 }) : h('input', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max });
+export function field(label: string, max: number, long: true): HTMLTextAreaElement;
+export function field(label: string, max?: number): HTMLInputElement;
+export function field(label: string, max = 200, long = false): HTMLInputElement | HTMLTextAreaElement {
+  return long ? h('textarea', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max, rows: 5 }) : h('input', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max });
+}
 export function action(label: string, fn: () => Promise<unknown>) {
   return actBtn(label, 'btn--ghost', async () => { try { return await fn(); } catch (e) { if (e instanceof KitError) { toast(e.message, 'err'); return; } throw e; } });
 }
@@ -46,12 +50,15 @@ export function clubGate(c: MatrixClient, r: Room): HTMLElement | null {
   if (space && !space.invite && !space.encrypted && (power(space, me) >= 50 || space.mine.get(ONBOARD)?.agreed === true || events(space).some((e) => !e.redacted && e.type === ONBOARD && e.sender === me && typeof e.content.reason === 'string' && (() => { try { return record(JSON.parse(str(e.content.reason, 1500))).agreed === true; } catch { return false; } })()))) return null;
   return panel(h('p', {}, '먼저 커뮤니티 초대를 수락하고 가입 규칙을 확인해 주세요.'), link('가입 규칙 확인', href('club', parent.state_key)));
 }
+/** 모임에서 정한 자동 관리 규칙 (게시판마다 같은 값을 둔다) */
+export const AUTOMOD = 'com.kkakkabatalk.automod';
 export function safeText(r: Room, me: string, text: string) {
   const bad = bannedWord(text); if (bad || WAGER.test(text)) throw new KitError('invalid', '쓸 수 없는 말이 있어요.');
   const clean = maskPii(text).text;
   const check = spamCheck(r.msgs.filter((m) => m.sender === me).map((m) => ({ at: m.ts, text: m.body })), clean, Date.now());
   if (!check.ok) throw new KitError('wait', '잠시 뒤에 다시 올려 주세요.');
-  const mod = autoMod({ minAccountDays: 0, minScore: -5, blockLinks: true, words: [] }, clean, 0, activityScore(events(r), me), power(r, me));
+  const rule = stateOf(r, AUTOMOD);
+  const mod = autoMod({ minAccountDays: 0, minScore: -5, blockLinks: rule.blockLinks !== false, words: strings(rule.words, 50) }, clean, 0, activityScore(events(r), me), power(r, me));
   if (mod.action !== 'ok') throw new KitError('invalid', '링크나 제한된 내용을 빼고 올려 주세요.');
   return clean;
 }
@@ -84,31 +91,42 @@ export async function knock(c: MatrixClient, id: string, note: string) {
   throw new MatrixError(response.status, str(result.errcode, 80), '가입 신청을 보내지 못했어요.');
 }
 
-async function accept(c: MatrixClient, r: Room) {
+export async function accept(c: MatrixClient, r: Room) {
   if (r.invite && !r.state.has(`${ONBOARD}|`)) { // 초대장에는 규칙이 없다. 들어간 뒤 규칙 확인을 받아야 게시판이 열린다
     await c.join(r.id); toast(isSpace(r) ? '들어왔어요. 가입 규칙을 확인해 주세요.' : '초대를 받았어요.'); return;
   }
-  const raw = stateOf(r, ONBOARD), o = onboardSetup(strings(raw.rules, 10), strings(raw.questions, 3), strings(raw.interests, 30));
+  const info = stateOf(r, ONBOARD), o = onboardSetup(strings(info.rules, 10), strings(info.questions, 3), strings(info.interests, 30));
   const yes = h('input', { type: 'checkbox', 'aria-label': '규칙에 동의합니다' });
   const answers = o.questions.map((q) => field(q, 300));
-  dialog('가입하기', [...o.rules.map((x) => h('p', {}, x)), h('label', {}, yes, '규칙에 동의합니다'), ...answers], async () => {
-    const a = joinAnswer(o, yes.checked, answers.map((x) => x.value), []);
+  const picks = o.interests.map((x) => ({ x, el: h('input', { type: 'checkbox', 'aria-label': x }) }));
+  dialog('가입하기', [...o.rules.map((x) => h('p', {}, raw(x))), h('label', {}, yes, '규칙에 동의합니다'), ...answers, ...(picks.length ? [h('p', {}, '관심사를 골라 주세요 (선택)'), h('div', { class: 'bd-pick' }, ...picks.map((p) => h('label', {}, p.el, raw(p.x))))] : [])], async () => {
+    const a = joinAnswer(o, yes.checked, answers.map((x) => x.value), picks.filter((p) => p.el.checked).map((p) => p.x));
     await c.join(r.id);
     if (isSpace(r)) { await c.event(r.id, ONBOARD, a, txnId()); await c.setAccount(ONBOARD, { agreed: true }, r.id); }
-    toast('가입했어요. 게시판 초대도 수락해 주세요.');
+    toast('가입했어요.');
   });
 }
 export function inviteButton(c: MatrixClient, r: Room) {
   return action('초대 수락', () => accept(c, r));
 }
-async function addBoard(c: MatrixClient, space: string, name: string, kind: 'board' | 'market') {
+export async function addBoard(c: MatrixClient, space: string, name: string, kind: 'board' | 'market', meta = channelMeta(kind === 'market' ? 'market' : 'text')) {
   const server = c.session.userId.split(':').slice(1).join(':');
-  const child = await c.create({ name: name.trim().slice(0, 60), preset: 'private_chat', initial_state: [kindState(kind), { type: 'm.space.parent', state_key: space, content: { via: [server], canonical: true } }], power_level_content_override: { users: { [c.session.userId]: 100 }, events_default: 0, state_default: 50, redact: 50 } });
+  const child = await c.create({ name: name.trim().slice(0, 60), preset: 'private_chat', initial_state: [kindState(kind), { type: CHANNEL, state_key: '', content: meta }, { type: 'm.space.parent', state_key: space, content: { via: [server], canonical: true } }], power_level_content_override: { users: { [c.session.userId]: 100 }, events_default: 0, state_default: 50, redact: 50 } });
   await c.setState(space, 'm.space.child', { via: [server], order: kind }, child);
-  for (const [who, member] of Object.entries(c.rooms.get(space)?.members ?? {})) if (who !== c.session.userId && member.membership === 'join') await c.invite(child, who);
+  for (const [who, member] of Object.entries(c.rooms.get(space)?.members ?? {})) if (who !== c.session.userId && member.membership === 'join' && power(c.rooms.get(space)!, who) >= meta.minRole) await c.invite(child, who);
 }
+/** 모임 종류마다 처음 만들어 주는 게시판 */
+const SHAPES: { name: string; boards: [ChannelKind, string, string[]?][] }[] = [
+  { name: '친목 모임', boards: [['text', '자유 게시판'], ['notice', '공지'], ['market', '나눔 장터']] },
+  { name: '동네 이웃', boards: [['forum', '동네 소식', ['분실물', '추천 가게', '안전 알림', '자유']], ['notice', '공지'], ['market', '동네 장터']] },
+  { name: '운동', boards: [['forum', '운동 기록', ['인증', '질문', '대회']], ['notice', '공지']] },
+  { name: '공부', boards: [['forum', '공부 기록', ['인증', '질문', '자료']], ['notice', '공지']] },
+  { name: '가족', boards: [['text', '우리 가족 소식']] },
+  { name: '팬 모임', boards: [['forum', '팬 게시판', ['소식', '사진', '후기']], ['notice', '공지'], ['market', '교환 장터']] },
+  { name: '학교·반', boards: [['notice', '알림장'], ['text', '반 게시판']] },
+];
 export function clubPage(id?: string) {
-  const query = field('회원 소개 찾기', 30), membersBox = panel(), ad = adTop(3);
+  const ad = adTop(3), home = clubHome();
   return talkPage('커뮤니티', (c) => {
     const root = h('div', { class: 'club' });
     if (!id) {
@@ -118,8 +136,9 @@ export function clubPage(id?: string) {
         return h('li', {}, r.invite ? h('div', { class: 'talk-row' }, ...top, inviteButton(c, r)) : h('a', { class: 'talk-row', href: href('club', r.id) }, ...top));
       })) : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 들어간 커뮤니티가 없어요'), h('p', {}, '초대를 받거나 전달받은 커뮤니티 아이디로 들어가요. 공개 검색은 제공하지 않아요.')));
       root.append(action('커뮤니티 만들기', async () => {
+        const shape = h('select', { 'aria-label': '모임 종류' }, ...SHAPES.map((x, i) => h('option', { value: i }, x.name)));
         const name = field('커뮤니티 이름', 50), rules = field('규칙 (한 줄에 하나)', 2000, true), questions = field('가입 질문 (최대 3줄)', 300, true);
-        dialog('커뮤니티 만들기', [name, rules, questions], async () => {
+        dialog('커뮤니티 만들기', [name, shape, rules, questions], async () => {
           const setup = communitySpace(name.value, c.session.userId, c.session.userId.split(':').slice(1).join(':'));
           const onboarding = onboardSetup(rules.value.split('\n'), questions.value.split('\n'), []);
           const request = { ...setup.space, initial_state: [...setup.space.initial_state, { type: ONBOARD, state_key: '', content: onboarding }], power_level_content_override: { ...setup.space.power_level_content_override, events: { [MEMBER_CARD]: 0, [ONBOARD]: 0 } } };
@@ -131,9 +150,7 @@ export function clubPage(id?: string) {
             toast('이 서버에서는 초대로만 가입할 수 있어요.');
           }
           location.hash = href('club', space);
-          for (const [kind, label] of [['board', '게시판'], ['market', '장터']] as const) {
-            await addBoard(c, space, `${name.value.trim()} ${label}`, kind);
-          }
+          for (const [kind, label, tags] of (SHAPES[Number(shape.value) || 0] ?? SHAPES[0]!).boards) await addBoard(c, space, label, kind === 'market' ? 'market' : 'board', channelMeta(kind, 0, tags));
         });
       }), action('받은 아이디로 들어가기', async () => {
         const input = field('커뮤니티 아이디 (!로 시작)', 401);
@@ -145,7 +162,6 @@ export function clubPage(id?: string) {
       return [root];
     }
     const r = c.rooms.get(id);
-    root.append(link('커뮤니티 목록', '#/club'));
     if (!r) {
       root.append(h('p', {}, '가입 질문과 규칙은 초대를 받은 뒤 확인할 수 있어요. 신청을 지원하지 않으면 운영자에게 초대를 요청해 주세요.'), action('가입 신청 보내기', async () => {
         const note = field('가입 인사', 300);
@@ -153,46 +169,7 @@ export function clubPage(id?: string) {
       })); return [root];
     }
     if (r.encrypted || !isSpace(r)) { root.append(h('p', {}, '열 수 없는 커뮤니티예요.')); return [root]; }
-    root.append(h('h2', {}, raw(str(r.title, 50))), h('p', {}, r.id));
-    if (r.invite) { root.append(inviteButton(c, r)); return [root]; }
-    root.append(action('가입 규칙 확인', () => accept(c, r)));
-    const children = statesOf(r, 'm.space.child').filter((x) => roomId(x.state_key) && strings(x.content.via).length);
-    if (can('settings', power(r, c.session.userId))) root.append(action('게시판 추가', async () => {
-      const name = field('게시판 이름', 60), kind = h('select', { 'aria-label': '게시판 종류' }, h('option', { value: 'board' }, '게시판'), h('option', { value: 'market' }, '장터'));
-      dialog('게시판 추가', [name, kind], async () => { if (!name.value.trim()) throw new KitError('required', '이름을 넣어 주세요.'); await addBoard(c, r.id, name.value, kind.value === 'market' ? 'market' : 'board'); });
-    }));
-    for (const ch of children) {
-      const child = c.rooms.get(ch.state_key); if (child?.encrypted) continue;
-      root.append(panel(child ? link(str(child.title, 80) || '게시판', href('board', child.id)) : h('p', {}, `게시판 초대가 필요해요: ${ch.state_key}`)));
-    }
-    if (can('settings', power(r, c.session.userId))) root.append(action('회원 초대', async () => {
-      const input = field('회원 아이디 (@로 시작)', 401);
-      dialog('회원 초대', [input], async () => {
-        const who = input.value.trim(); if (!userId(who)) throw new KitError('address', '회원 아이디를 확인해 주세요.');
-        await c.invite(r.id, who); for (const child of children) await c.invite(child.state_key, who);
-        toast('초대를 보냈어요.');
-      });
-    }));
-    if (can('settings', power(r, c.session.userId))) for (const [who, member] of Object.entries(r.members)) if (member.membership === 'knock') {
-      root.append(panel(h('p', {}, `${str(member.name, 80) || who}님의 가입 신청`), h('p', {}, raw(str(stateOf(r, 'm.room.member', who).reason, 300))), action('신청자 초대', async () => { await c.invite(r.id, who); for (const child of children) await c.invite(child.state_key, who); })));
-    }
-    root.append(action('내 소개 쓰기', async () => {
-      const intro = field('소개', 120), interests = field('관심사 (쉼표로 구분)', 170), listed = h('input', { type: 'checkbox', 'aria-label': '회원 찾기에 표시' });
-      dialog('내 소개', [intro, interests, h('label', {}, listed, '회원 찾기에 표시')], async () => { await c.event(r.id, MEMBER_CARD, memberCard(safeText(r, c.session.userId, intro.value), interests.value.split(','), listed.checked), txnId()); });
-    }));
-    const cards = new Map<string, ReturnType<typeof memberCard> & { user: string }>();
-    for (const e of events(r).filter((e) => e.type === MEMBER_CARD && !e.redacted).sort((a, b) => a.origin_server_ts - b.origin_server_ts)) {
-      if (r.members[e.sender]?.membership !== 'join') continue;
-      cards.set(e.sender, { ...memberCard(str(e.content.intro, 120), strings(e.content.interests, 10), e.content.listed === true), user: e.sender });
-    }
-    const all = children.flatMap((ch) => { const child = c.rooms.get(ch.state_key); return child && !child.encrypted && !child.invite ? events(child) : []; });
-    const show = () => set(membersBox, ...findMembers([...cards.values()], { text: query.value }).map((m) => {
-      const own = all.filter((e) => e.sender === m.user && !e.redacted && Date.now() - e.origin_server_ts < 30 * 86400000 && e.type === 'm.room.message');
-      const joined = r.state.get(`m.room.member|${m.user}`)?.origin_server_ts;
-      const badges = joined ? autoBadges(joined, own.length, own.filter((e) => { const rel = record(e.content['m.relates_to']); return rel.rel_type === 'm.thread' && all.some((p) => p.event_id === rel.event_id && p.sender !== m.user); }).length, Date.now()) : [];
-      return panel(h('b', {}, raw(str(r.members[m.user]?.name, 80) || m.user)), h('p', {}, raw(m.intro)), h('small', {}, `${m.interests.join(' · ')} · 활동 ${activityScore(all, m.user)} · ${badges.join(' ')}`));
-    }));
-    query.oninput = show; show(); root.append(query, membersBox, h('p', {}, '활동 점수와 배지는 불러온 글 기준이에요. 포인트나 보상으로 바뀌지 않아요.'));
-    return [root];
+    if (r.invite) { root.append(h('h2', {}, raw(str(r.title, 50))), inviteButton(c, r)); return [root]; }
+    return home(c, r);
   });
 }

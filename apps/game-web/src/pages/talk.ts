@@ -1,6 +1,6 @@
 import '../talk/list-menu.css';
 import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-settings.ts';
-import { fmtNum, h, set, toast, withBusy, raw } from '../ui/dom.ts';
+import { fmtNum, h, set, toast, withBusy, raw, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
 import { shrink } from '../ui/image.ts';
@@ -10,6 +10,7 @@ import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, draftKeyOf, end, jpegBlob, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
+import { maybeFriends, openClose } from '../talk/people-more.ts';
 import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { icGift } from '../ui/icons.ts';
 import { adTop } from '../ui/ads.ts';
@@ -146,7 +147,7 @@ function openSettings(c: MatrixClient) {
   const canAsk = 'Notification' in window && Notification.permission === 'default';
   const go = (fn: () => Promise<unknown>) => async () => { m.close(); await fn(); };
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'),
-    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c)))),
+    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('친한 친구', go(async () => openClose(c)))),
     menuGroup('알림과 잠금',
       canAsk ? menuRow('알림 켜기', go(async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); })) : null,
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
@@ -182,9 +183,11 @@ export function friendsPage(): Page {
     const drawList = () => {
       const q = search.value.trim(), mine = friendList(data, names, blocked, q);
       const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && (!q || f.name.toLowerCase().includes(q.toLowerCase()) || id.includes(q.toLowerCase()))).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
+      const maybe = q ? [] : maybeFriends(c);
       const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
       const favs = mine.filter((f) => f.fav), rest = mine.filter((f) => !f.fav), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, shortId(f.id, me))));
       set(people, favs.length ? part('fav', `즐겨찾기 ${favs.length}`, rowsOf(favs)) : null, q ? null : news(), part('all', `친구 ${rest.length}`, rest.length ? rowsOf(rest) : q ? h('p', { class: 'muted' }, '찾는 친구가 없어요.') : h('div', { class: 'talk-hello' }, h('p', {}, favs.length ? '다른 친구도 불러 보세요.' : '친구를 추가하면 여기에 모여요.'), actBtn('아이디로 추가', 'btn--sm', async () => openAddFriend(c)), actBtn('내 QR 보여 주기', 'btn--sm btn--ghost', async () => openMyQr(me)))),
+        !q && maybe.length ? part('maybe', `알 수도 있는 친구 ${maybe.length}`, h('ul', { class: 'talk-list' }, ...maybe.map((x) => row(x.id, names.get(x.id) ?? x.id, tr(x.why))))) : null,
         met.length ? part('met', `대화한 사람 ${met.length}`, h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, shortId(id, me))))) : null,
         hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
         blocked.length ? part('blocked', `차단한 사람 ${blocked.length}`, h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
