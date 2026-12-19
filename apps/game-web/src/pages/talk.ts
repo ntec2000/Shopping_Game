@@ -1,3 +1,5 @@
+import '../talk/list-menu.css';
+import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-settings.ts';
 import { fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
@@ -25,7 +27,10 @@ export function talkListPage(): Page {
   find.addEventListener('input', paint);
   const searchHint = h('p', { class: 'muted talk-search-hint' }, '불러온 최근 대화에서 검색해요.');
   const box = h('div', {});
-  let selected: 'all' | 'unread' | 'groups' = 'all';
+  let selected: 'all' | 'unread' | 'groups' | 'hidden' = 'all';
+  let folder = '';
+  const folderSelect = h('select', { class: 'inp talk-folder-select', 'aria-label': '대화 폴더별 보기' });
+  folderSelect.addEventListener('change', () => { folder = folderSelect.value; paint(); });
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
   const filterButton = (label: string, filter: typeof selected) => {
     const button = h('button', { type: 'button', class: 'talk-filter', 'aria-pressed': String(selected === filter) }, label);
@@ -38,21 +43,28 @@ export function talkListPage(): Page {
     const rooms = [...c.rooms.values()].filter((r) => isChat(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
     if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구 화면에서 첫 대화를 시작해 보세요.'), h('a', { class: 'btn', href: '#/friends' }, '친구 찾기'))];
     const q = find.value.trim().toLowerCase();
-    set(filters, filterButton('전체', 'all'), filterButton('읽지 않음', 'unread'), filterButton('단체', 'groups'));
+    set(filters, filterButton('전체', 'all'), filterButton('읽지 않음', 'unread'), filterButton('단체', 'groups'), filterButton('숨긴 대화방', 'hidden'));
+    const available = roomFolders([...c.rooms.values()].filter((r) => isChat(r) && !r.encrypted && !roomHidden(c, r)));
+    if (!available.includes(folder)) folder = '';
+    set(folderSelect, h('option', { value: '' }, '모든 폴더'), ...available.map((x) => h('option', { value: x }, x)));
+    folderSelect.value = folder; folderSelect.hidden = selected === 'hidden';
     const rows = rooms.map((r) => {
-      if (selected === 'unread' && !r.invite && !all(r).some((x) => x.unread > 0)) return null;
+      if (roomHidden(c, r) !== (selected === 'hidden')) return null;
+      if (selected !== 'hidden' && folder && !all(r).some((x) => roomTags(x)['u.' + folder])) return null;
+      if (selected === 'unread' && !r.invite && !all(r).some((x) => x.unread > 0 || markedUnread(x))) return null;
       if (selected === 'groups' && !r.title && others(r, me).length < 2) return null;
       const name = roomTitle(r, me), msgs = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts);
       const hit = q ? msgs.filter((m) => !m.deleted && m.body.toLowerCase().includes(q)).at(-1) : undefined;
       if (q && !hit && !name.toLowerCase().includes(q)) return null;
       if (r.invite) return inviteRow(c, r);
-      const last = hit ?? msgs.at(-1), unread = all(r).reduce((s, x) => s + x.unread, 0);
-      return h('li', {}, h('a', { class: 'talk-row', href: roomHref(r.id) }, avatar(name, face(r, me)),
+      const last = hit ?? msgs.at(-1), unread = all(r).reduce((s, x) => s + x.unread, 0), marked = all(r).some(markedUnread);
+      return h('li', { class: 'talk-list-entry' }, h('a', { class: 'talk-row', href: roomHref(r.id) }, avatar(name, face(r, me)),
         h('span', { class: 'talk-row__t' }, h('b', {}, `${r.fav ? '📌 ' : ''}${name}${c.muted.has(r.id) ? ' 🔕' : ''}`), h('small', {}, last?.body ?? '새 대화')),
-        h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread ? h('i', { 'aria-label': `안 읽은 메시지 ${unread}개` }, unread > 99 ? '99+' : fmtNum(unread)) : null)));
+        h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread ? h('i', { 'aria-label': `안 읽은 메시지 ${unread}개` }, unread > 99 ? '99+' : fmtNum(unread)) : marked ? h('i', { 'aria-label': '안 읽음으로 표시됨' }, '●') : null)),
+        !r.encrypted ? actBtn('정리', 'btn--ghost talk-list-organize', async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); }) : null);
     }).filter((x) => x !== null);
     set(box, rows.length ? h('ul', { class: 'sheet talk-list' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : '찾는 대화가 없어요.'));
-    return [find, searchHint, filters, box];
+    return [find, searchHint, filters, folderSelect, box];
   });
 }
 

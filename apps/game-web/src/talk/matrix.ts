@@ -289,6 +289,13 @@ export class MatrixClient {
   }
   setPinned(roomId: string, content: { pinned: string[] }) { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/m.room.pinned_events/`, content); }
   report(roomId: string, eventId: string, body: object) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/report/${encodeURIComponent(eventId)}`, body); }
+  /** 방 폴더. 톡 서버는 태그를 account_data가 아니라 이 주소로만 받는다 */
+  async setTag(roomId: string, tag: string, on: boolean) {
+    await this.call(on ? 'PUT' : 'DELETE', `/user/${encodeURIComponent(this.session.userId)}/rooms/${encodeURIComponent(roomId)}/tags/${encodeURIComponent(tag)}`, on ? {} : undefined);
+    const mine = this.rooms.get(roomId)?.mine, tags = { ...(mine?.get('m.tag')?.tags as object | undefined) } as Record<string, unknown>;
+    if (on) tags[tag] = {}; else delete tags[tag];
+    mine?.set('m.tag', { tags }); this.onChange();
+  }
   setFav(roomId: string, on: boolean) { const { tag, content } = pinTag(); return this.call(on ? 'PUT' : 'DELETE', `/user/${encodeURIComponent(this.session.userId)}/rooms/${encodeURIComponent(roomId)}/tags/${tag}`, on ? content : undefined); }
   setMuted(roomId: string, on: boolean) { return this.call(on ? 'PUT' : 'DELETE', `/pushrules/global/override/${encodeURIComponent(roomId)}`, on ? muteRule(roomId) : undefined); }
   /** 내 글을 모두에게서 지운다. shortcut: 올린 사진·파일 원본은 서버에 남는다, 공개 전 Synapse 보관 기간(media_retention)을 정한다 */
@@ -319,6 +326,7 @@ export class MatrixClient {
   async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); }
   invite(roomId: string, user: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/invite`, { user_id: user }); }
   read(room: Room) {
+    if (room.mine.get('m.marked_unread')?.unread === true) { room.mine.set('m.marked_unread', { unread: false }); void this.setAccount('m.marked_unread', { unread: false }, room.id).catch(() => {}); }
     const last = room.msgs.at(-1);
     if (!last || last.sender === this.session.userId || this.readSent.get(room.id) === last.id) return Promise.resolve();
     this.readSent.set(room.id, last.id); // 같은 글에 두 번 보내지 않는다 (읽음 소식 → 다시 그리기 → 읽음 …이 돌지 않게)

@@ -88,8 +88,9 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       return reply(200, { room_id: id });
     }
     if (p[0] === 'user' && p[2] === 'openid') return reply(200, { access_token: `oid-${who}`, token_type: 'Bearer', matrix_server_name: NAME, expires_in: 3600 });
-    if (p[0] === 'user' && p[4] === 'tags') { save(`${user} ${p[3]}`, 'm.tag', { tags: req.method === 'PUT' ? { [p[5]!]: body } : {} }); return reply(200, {}); }
+    if (p[0] === 'user' && p[4] === 'tags') { const tags = { ...(account.get(`${user} ${p[3]}|m.tag`)?.content.tags as object | undefined) } as Record<string, unknown>; if (req.method === 'PUT') tags[p[5]!] = body; else delete tags[p[5]!]; save(`${user} ${p[3]}`, 'm.tag', { tags }); return reply(200, {}); }
     if (p[0] === 'user' && p[2] === 'account_data') { save(user, p[3]!, body); return reply(200, {}); }
+    if (p[0] === 'user' && p[4] === 'account_data' && p[5] === 'm.tag') return reply(400, { errcode: 'M_UNKNOWN', error: 'use /tags' });
     if (p[0] === 'user' && p[4] === 'account_data') { save(`${user} ${p[3]}`, p[5]!, body); return reply(200, {}); }
     if (p[0] === 'pushrules') {
       const old = (account.get(`${user}|m.push_rules`)?.content.global as { override: { rule_id: string }[] } | undefined)?.override ?? [], rest = old.filter((r) => r.rule_id !== p[3]);

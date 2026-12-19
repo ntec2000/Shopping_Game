@@ -1,3 +1,4 @@
+import { markedUnread, roomHidden } from './list-settings.ts';
 import '../talk.css';
 import { h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
@@ -15,7 +16,7 @@ export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 
 const views = new Set<() => void>();
 export const paint = () => {
   views.forEach((f) => f());
-  const n = client ? [...client.rooms.values()].filter(isChat).reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread), 0) : 0;
+  const n = client ? [...client.rooms.values()].filter((r) => isChat(r) && !roomHidden(client!, r)).reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread || Number(markedUnread(r))), 0) : 0;
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };
 
@@ -31,7 +32,7 @@ function begin(s: Session) {
 }
 /** 보고 있지 않은 방의 새 글을 알린다. shortcut: 화면이 열려 있을 때만. 앱을 닫아도 오는 알림은 푸시 서버가 생기면 붙인다 */
 function alertMsg(room: Room, m: Msg) {
-  if (!client) return;
+  if (!client || roomHidden(client, room)) return;
   const me = client.session.userId, open = twins(client.rooms, room, me).some((r) => location.hash === roomHref(r.id));
   if (open && !document.hidden) return;
   if (twins(client.rooms, room, me).some((r) => client!.muted.has(r.id)) && !m.mentions?.includes(me)) return; // 알림을 꺼도 나를 부르면 알린다
