@@ -121,7 +121,7 @@ async function showApp() {
 }
 
 // ───────── 대시보드 ─────────
-const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
+const CAT: Record<string, string> = { activity: '활동', attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
 async function dash(box: HTMLElement) {
   const d = await req('GET', 'dashboard');
   const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
@@ -200,6 +200,7 @@ async function policy(box: HTMLElement) {
 
 // ───────── 기능 켜기·끄기 ─────────
 const FEATURE_LABEL: Record<string, [string, string]> = {
+  activity: ['활동 포인트', '대화·글쓰기·업무·기록을 하면 활동마다 하루 한 번 (기본 꺼짐)'],
   goals: ['목표 모으기', '오늘의 목표 4개·함께 모으기·상품 담기 (기본 꺼짐)'],
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],

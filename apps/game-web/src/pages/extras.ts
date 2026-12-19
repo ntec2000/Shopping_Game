@@ -4,7 +4,8 @@ import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
-import { featureOn } from '../ui/features.ts';
+import { featureOn, routeOn } from '../ui/features.ts';
+import type { Act } from '../talk/earn-data.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { kstDay } from '../config.ts';
@@ -35,7 +36,9 @@ export function missionCard(m: MissionsView, reload: () => void) {
     }));
 }
 export const missionsPage = () => page('오늘의 미션', async (el, reload) => {
-  el.replaceChildren(missionCard(await api.missions(), reload), h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
+  const acts = featureOn('activity') ? await api.raw<{ rows: { id: string; points: number; done: boolean }[] }>('GET', '/v1/activity').catch(() => null) : null, names = acts && (await import('../talk/earn-data.ts')).ACTS;
+  el.replaceChildren(missionCard(await api.missions(), reload), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
+    h('ol', { class: 'ms-list' }, ...acts.rows.filter((x) => Object.hasOwn(names, x.id) && routeOn(names[x.id as Act][1])).map((x) => h('li', { class: x.done ? 'is-done' : undefined }, h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: names[x.id as Act][1] }, names[x.id as Act][0]), h('small', {}, x.done ? '완료' : `${fmtNum(x.points)}P`)))), h('p', { class: 'notice' }, '활동마다 하루에 한 번 받아요. 무엇을 썼는지는 쇼핑 서버로 보내지 않아요.')) : '', h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
 });
 
 /** 랭킹 TOP10: 일간·주간·월간 (모은 포인트, 이름은 가림) */

@@ -186,6 +186,8 @@ export class MatrixClient {
   onLogout: () => void = () => {};
   /** 방 기록에 남지 않는 신호 (통화·파일 연결) */
   onToDevice: (events: unknown[]) => void = () => {};
+  /** 내가 글이나 공용 자료를 보낸 뒤 */
+  onSent: (type: string, content: object) => void = () => {};
   /** 알림을 끈 방 */
   muted = new Set<string>();
   /** 내 계정 설정 (친구·책갈피·일정 등) */
@@ -262,6 +264,7 @@ export class MatrixClient {
     if (v) { items[id] = { ...v, at: Date.now() }; if (Object.keys(items).length > maxOf(type)) throw new MatrixError(0, 'TOO_MANY', `한 방에 한 사람이 ${maxOf(type)}개까지 올릴 수 있어요. 지난 것을 지우고 다시 올려 주세요.`); } else delete items[id];
     await this.setState(r.id, type, { items }, by);
     r.state.set(`${type}|${by}`, { event_id: r.state.get(`${type}|${by}`)?.event_id ?? `$local-${Date.now()}`, sender: by, type, origin_server_ts: Date.now(), content: { items } }); // 소식이 오기 전에 이어서 올려도 앞의 것이 사라지지 않게
+    if (v) this.onSent(type, v);
   }
 
   /** txn이 같으면 서버가 한 번만 저장한다 (다시 보내기 안전) */
@@ -290,7 +293,7 @@ export class MatrixClient {
       if (typeof seconds === 'number' && SLOW_CHOICES.some((s) => s === seconds) && slowWait(seconds, last, power, Date.now())) throw new MatrixError(0, 'SLOW', '천천히 모드예요. 잠시 뒤에 보내 주세요.');
       this.sentAt.set(roomId, Date.now());
     }
-    try { return (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content)).event_id; }
+    try { const id = (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content)).event_id; this.onSent(type, content); return id; }
     catch (e) { this.sentAt.set(roomId, before); throw e; }
   }
   async typing(roomId: string, on: boolean, now = Date.now()) {

@@ -1,4 +1,5 @@
 /** 내 기록: 명함 보관함(#/namecards), 가계부(#/ledger), 반려동물(#/pets). 모두 이 기기에만 잠가 둔다 */
+import { earn } from '../ui/earn.ts';
 import '../club.css';
 import '../own.css';
 import { h, locale, raw, set, toast } from '../ui/dom.ts';
@@ -68,7 +69,7 @@ function editCard(c: MatrixClient, old: Partial<NameCard>, again: () => Promise<
   const m = sheet(old.mine ? '내 명함' : old.id ? '명함 고치기' : '명함 넣기', pic.el, ...(Object.keys(CARD_FIELDS) as CardField[]).map((k) => h('label', {}, CARD_FIELDS[k], f[k])), old.mine ? null : tags, old.mine || !friends.length ? null : h('label', {}, '톡 친구와 잇기', user), old.mine ? null : memo,
     action('저장', async () => {
       const row = cleanCard({ ...old, ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), tags: tags.value.split(','), memo: memo.value, photo: pic.value(), user: user.value }); if (!row.name) throw new Error('이름을 적어 주세요.');
-      await box<NameCard>(c.session.userId, 'card').put(row); m.close(); toast('저장했어요.'); await again();
+      await box<NameCard>(c.session.userId, 'card').put(row); m.close(); toast('저장했어요.'); void earn('card'); await again();
     }, 'btn--primary'));
 }
 function viewCard(c: MatrixClient, x: NameCard, again: () => Promise<void>) {
@@ -100,7 +101,7 @@ export function nameCard(c: MatrixClient, m: Msg): HTMLElement | null {
 function editMoney(c: MatrixClient, old: Partial<Money>, again: () => Promise<void>) {
   const amount = field('금액 (원)', 15), memo = field('어디에 썼나요?', 100), date = dated('날짜', old.date ?? day()), cat = pick('종류', CATS, old.cat ?? 'food'); amount.inputMode = 'numeric'; amount.value = old.amount ? old.amount.toLocaleString('ko-KR') : ''; memo.value = old.memo ?? '';
   const pic = photoBox('영수증 찍기·고르기', old.photo ?? '', (t) => { const r = parseReceipt(t); if (r.amount) amount.value = r.amount.toLocaleString('ko-KR'); if (r.date) date.el.value = r.date; if (r.memo) memo.value = r.memo; });
-  const store = box<Money>(c.session.userId, 'money'), m = sheet(old.id ? '고치기' : '적기', amount, cat, memo, date.row, pic.el, action('저장', async () => { await store.put(cleanMoney({ ...old, amount: amount.value, memo: memo.value, date: date.el.value, cat: cat.value, photo: pic.value() })); m.close(); toast('저장했어요.'); await again(); }, 'btn--primary'),
+  const store = box<Money>(c.session.userId, 'money'), m = sheet(old.id ? '고치기' : '적기', amount, cat, memo, date.row, pic.el, action('저장', async () => { await store.put(cleanMoney({ ...old, amount: amount.value, memo: memo.value, date: date.el.value, cat: cat.value, photo: pic.value() })); m.close(); toast('저장했어요.'); void earn('money'); await again(); }, 'btn--primary'),
     old.id ? action('지우기', async () => confirmAction('이 기록을 지울까요?', async () => { await store.del(old.id!); m.close(); await again(); })) : null);
 }
 export function ledgerPage() {
@@ -131,7 +132,7 @@ export function petsPage() {
     const editLog = (old?: PetLog) => {
       const kind = pick('무엇을 적을까요?', LOGS, old?.kind ?? 'weight'), date = dated('날짜', old?.date ?? day()), value = field('', 8), next = dated('다음에 갈 날 (선택)', old?.next ?? ''), note = field('메모', 1000, true), pic = photoBox('사진 고르기', old?.photo ?? ''); value.inputMode = 'decimal'; value.value = old?.value ? String(old.value) : ''; note.value = old?.note ?? ''; note.rows = 2;
       const fit = () => { const k = kind.value as LogKind, unit = { weight: '몸무게 (kg)', walk: '걸은 시간 (분)', meal: '먹은 양 (g)' }[k as string]; value.hidden = !unit; value.placeholder = unit ?? ''; value.setAttribute('aria-label', unit ?? ''); next.row.hidden = k !== 'shot' && k !== 'vet'; }; kind.onchange = fit; fit();
-      const m = sheet(old ? '고치기' : '기록하기', kind, value, date.row, next.row, note, pic.el, action('저장', async () => { await store.put(cleanLog({ ...old, pet: pet!.id, kind: kind.value, date: date.el.value, value: value.hidden ? 0 : value.value, next: next.row.hidden ? '' : next.el.value, note: note.value, photo: pic.value() })); m.close(); await again(); }, 'btn--primary'), old ? action('지우기', async () => confirmAction('이 기록을 지울까요?', async () => { await store.del(old.id); m.close(); await again(); })) : null);
+      const m = sheet(old ? '고치기' : '기록하기', kind, value, date.row, next.row, note, pic.el, action('저장', async () => { await store.put(cleanLog({ ...old, pet: pet!.id, kind: kind.value, date: date.el.value, value: value.hidden ? 0 : value.value, next: next.row.hidden ? '' : next.el.value, note: note.value, photo: pic.value() })); m.close(); void earn('pet'); await again(); }, 'btn--primary'), old ? action('지우기', async () => confirmAction('이 기록을 지울까요?', async () => { await store.del(old.id); m.close(); await again(); })) : null);
     };
     if (!pet) return [h('p', { class: 'bd-empty' }, '함께 사는 동물의 몸무게, 산책, 예방접종을 적어 두세요.'), action('가족 더하기', async () => editPet(), 'btn--primary')];
     const due = petDue(logs, pet.id), weights = logs.filter((x) => x.kind === 'weight'), gap = weights.length > 1 ? Math.round((weights[0]!.value - weights[1]!.value) * 100) / 100 : 0, unit = (x: PetLog) => x.kind === 'weight' ? `${x.value}kg` : x.value ? `${x.value}${x.kind === 'walk' ? '분' : 'g'}` : '';

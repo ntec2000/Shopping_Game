@@ -1,4 +1,5 @@
 /** AI 비서 (#/ai): 톡 서버 PC에서 도는 무료 AI. 주고받은 말은 이 화면을 닫으면 사라진다 */
+import { earn } from '../ui/earn.ts';
 import '../club.css';
 import '../ai.css';
 import { h, raw, toast } from '../ui/dom.ts';
@@ -20,7 +21,7 @@ function chat(c: MatrixClient) {
   const say = (role: Turn['role'], text: string) => { const b = h('div', { class: 'ai-say', 'data-role': role }, h('p', {}, raw(text))); log.append(b); b.scrollIntoView({ block: 'nearest' }); return b; };
   const ask = action('보내기', async () => {
     const text = need(q.value), mine = say('user', text), wait = say('assistant', '생각하고 있어요. 길면 1분쯤 걸려요.'); q.value = '';
-    try { const r = await askAi<{ text: string }>(c, chatBody([...turns, { role: 'user', text }])); turns.push({ role: 'user', text }, { role: 'assistant', text: r.text }); wait.replaceChildren(h('p', {}, raw(r.text)), copy(r.text)); }
+    try { const r = await askAi<{ text: string }>(c, chatBody([...turns, { role: 'user', text }])); void earn('ai'); turns.push({ role: 'user', text }, { role: 'assistant', text: r.text }); wait.replaceChildren(h('p', {}, raw(r.text)), copy(r.text)); }
     catch (e) { mine.remove(); wait.remove(); q.value ||= text; throw e; }
   }, 'btn--primary');
   q.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.click(); } };
@@ -40,7 +41,7 @@ function tool(c: MatrixClient, tab: Exclude<Tab, 'chat'>) {
   };
   return h('div', { class: 'ai-box' }, tab === 'draft' ? name : null, text, opt, action({ polish: '다듬기', translate: '번역하기', note: '요약하기', draft: '설명 쓰기' }[tab], async () => {
     const b = body(); out.replaceChildren(h('p', { class: 'bd-note' }, 'AI가 쓰고 있어요. 길면 1분쯤 걸려요.'));
-    try { const r = await askAi<{ text: string }>(c, { kind: tab, ...b }); out.replaceChildren(h('div', { class: 'ai-say', 'data-role': 'assistant' }, h('p', {}, raw(r.text)), copy(r.text))); } catch (e) { out.replaceChildren(); throw e; }
+    try { const r = await askAi<{ text: string }>(c, { kind: tab, ...b }); void earn('ai'); out.replaceChildren(h('div', { class: 'ai-say', 'data-role': 'assistant' }, h('p', {}, raw(r.text)), copy(r.text))); } catch (e) { out.replaceChildren(); throw e; }
   }, 'btn--primary'), out);
 }
 export function aiPage() {

@@ -33,6 +33,7 @@ function begin(s: Session) {
   client.onChange = paint;
   client.onLogout = () => { kicked = true; end(); };
   client.onMessage = alertMsg;
+  client.onSent = (type, content) => void Promise.all([import('./earn-data.ts'), import('../ui/earn.ts')]).then(([d, e]) => e.earn(d.actOf(type, content))).catch(() => {});
   const mine = client; client.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
   void client.start();
