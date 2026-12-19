@@ -25,9 +25,9 @@ export function healthPage(): Page {
 
   function timerBox(key: 'stretch' | 'meditate', label: string, min: number) {
     const out = h('b', { class: 'num hl-clock', 'aria-live': 'polite' }, `${min}:00`);
-    const btn = h('button', { type: 'button', class: 'btn btn--mint' }, `${label} ${min}분 시작`);
+    const btn = h('button', { type: 'button', class: 'btn btn--mint' }, `${tr(label)} ${min}분 시작`);
     btn.addEventListener('click', () => {
-      if (timer) { clearInterval(timer); timer = 0; btn.textContent = tr(`${label} ${min}분 시작`); out.textContent = `${min}:00`; return; }
+      if (timer) { clearInterval(timer); timer = 0; btn.textContent = tr(`${tr(label)} ${min}분 시작`); out.textContent = `${min}:00`; return; }
       const end = Date.now() + min * 60_000;
       btn.textContent = tr('그만하기');
       timer = window.setInterval(() => {

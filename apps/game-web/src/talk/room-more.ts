@@ -8,7 +8,7 @@ import { roomTitle, stateOf, type MatrixClient, type Room } from './matrix.ts';
 import { friendsOf, blockedOf } from './friends.ts';
 import { friendList } from './kit/contacts.ts';
 import { openPerson } from './people.ts';
-import { CONTACT, KEYWORDS, contactOf, savedKeywords, keywordWords, canRoomState, isLinkRoom, canInviteLink,
+import { CONTACT, KEYWORDS, contactOf, savedKeywords, keywordWords, canRoomState, isLinkRoom, canInviteLink, canCloseLink, linkOpen,
   loadedMessages, roomSearch, firstOnDate, exportChatText, type Contact } from './room-more-data.ts';
 
 export { contactOf, keywordHit, savedKeywords } from './room-more-data.ts';
@@ -109,13 +109,14 @@ export function openRoomSettings(c: MatrixClient, room: Room): void {
 
 export function openInviteLink(c: MatrixClient, room: Room): void {
   const me = c.session.userId, current = () => c.rooms.get(room.id) ?? room;
-  if (!isLinkRoom(current(), me)) { toast('1:1 방과 이름 없는 방에서는 초대 링크를 쓸 수 없어요.'); return; }
-  if (!canInviteLink(current(), me)) { toast('초대 링크는 방장만 관리할 수 있어요.', 'err'); return; }
+  if (!linkOpen(current()) && !isLinkRoom(current(), me)) { toast('1:1 방과 이름 없는 방에서는 초대 링크를 쓸 수 없어요.'); return; }
+  if (!canCloseLink(current(), me) && !canInviteLink(current(), me)) { toast('초대 링크는 방장만 관리할 수 있어요.', 'err'); return; }
   const url = `${location.origin}${location.pathname}${roomHref(room.id)}`, body = h('div');
-  let enabled = stateOf(current(), 'm.room.join_rules').join_rule === 'public';
+  let enabled = linkOpen(current());
   const check = () => { if (!canInviteLink(current(), me)) throw new Error('초대 링크를 바꿀 권한이 없어요.'); };
   const change = async (on: boolean) => {
-    check(); await c.setState(room.id, 'm.room.join_rules', { join_rule: on ? 'public' : 'invite' });
+    if (on || !canCloseLink(current(), me)) check();
+    await c.setState(room.id, 'm.room.join_rules', { join_rule: on ? 'public' : 'invite' });
     enabled = on; render(); toast('바꿨어요');
   };
   const render = () => {

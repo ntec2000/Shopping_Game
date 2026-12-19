@@ -4,7 +4,7 @@
  * - 모델은 전부 기본 도형으로 직접 만든다(외부 그림·모델 파일 없음).
  */
 import * as THREE from 'three';
-import { h } from '../../ui/dom.ts';
+import { h, tr } from '../../ui/dom.ts';
 import { loop, type GameCtx } from '../kit.ts';
 
 export { THREE };
@@ -43,7 +43,7 @@ export function world(c: GameCtx, label: string, opt: { fov?: number; aspect?: n
   let timer = 0, last = '';
   return {
     scene, camera, renderer, el, cv, sun, hud,
-    msg(t) { note.textContent = t; note.classList.add('is-on'); clearTimeout(timer); timer = window.setTimeout(() => note.classList.remove('is-on'), 1600); },
+    msg(t) { note.textContent = tr(t); note.classList.add('is-on'); clearTimeout(timer); timer = window.setTimeout(() => note.classList.remove('is-on'), 1600); },
     stat(...kv) { const k = kv.map((x) => x.join(':')).join('|'); if (k === last) return; last = k; hud.replaceChildren(...kv.map(([a, b]) => h('span', {}, a, ' ', h('b', {}, String(b))))); },
     run(f) { loop(c, (dt) => { const r = f(dt); renderer.render(scene, camera); return r; }); },
   };

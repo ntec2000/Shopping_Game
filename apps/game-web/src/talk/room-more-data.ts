@@ -1,5 +1,5 @@
 /** 방 더보기의 검사·검색·내보내기. DOM이나 서버에 접근하지 않는다. */
-import { others, roomTitle, type MatrixClient, type Msg, type Room } from './matrix.ts';
+import { others, roomTitle, stateOf, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { search } from './kit/drawer.ts';
 import { isUserId } from './kit/contacts.ts';
 import { isOnce, mayState, object, power } from './world-wire.ts';
@@ -40,6 +40,9 @@ export function keywordHit(words: readonly string[], body: string): string | nul
 export const canRoomState = (r: Room, me: string, type: string): boolean =>
   r.members[me]?.membership === 'join' && mayState(r, me, type);
 export const isLinkRoom = (r: Room, me: string): boolean => !!r.title.trim() && others(r, me).length >= 2;
+export const linkOpen = (r: Room): boolean => stateOf(r, 'm.room.join_rules').join_rule === 'public';
+/** 켜 둔 링크는 사람이 줄거나 방 이름이 없어져도 끌 수 있어야 한다 */
+export const canCloseLink = (r: Room, me: string): boolean => linkOpen(r) && canRoomState(r, me, 'm.room.join_rules');
 export const canInviteLink = (r: Room, me: string): boolean => isLinkRoom(r, me) && power(r, me) >= 100 && canRoomState(r, me, 'm.room.join_rules');
 
 export function loadedMessages(rooms: readonly Room[]): { room: Room; message: Msg }[] {

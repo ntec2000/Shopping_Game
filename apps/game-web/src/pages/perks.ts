@@ -1,6 +1,6 @@
 // v11 적립 편의 화면 (#/perks): 오늘의 질문·조각 모으기·게임 단계 보상·보너스 코드·내 포인트 한눈에·누락 문의
 import { api } from '../api/index.ts';
-import { fmtNum, h, toast, tr, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, toast, tr, withBusy, raw } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
@@ -21,9 +21,9 @@ function pollCard(p: Poll | null, reload: () => void) {
   if (!p) return null;
   const body = p.result
     ? h('ul', { class: 'poll' }, ...p.options.map((o, i) => h('li', { class: p.voted === i ? 'is-me' : undefined },
-      h('span', {}, o), h('span', { class: 'poll__bar', role: 'img', 'aria-label': `${p.result![i]}%` }, h('i', { class: `w${Math.round(p.result![i]! / 5) * 5}` })), h('b', { class: 'num' }, `${p.result![i]}%`))))
+      h('span', {}, raw(o)), h('span', { class: 'poll__bar', role: 'img', 'aria-label': `${p.result![i]}%` }, h('i', { class: `w${Math.round(p.result![i]! / 5) * 5}` })), h('b', { class: 'num' }, `${p.result![i]}%`))))
     : h('div', { class: 'poll-opts' }, ...p.options.map((o, i) => act(o, false, async () => { got(await api.raw<Pts>('POST', `/v1/perks/poll/${p.id}`, { choice: i }), '질문 참여'); reload(); }, 'btn btn--line btn--block')));
-  return sheet('pl-h', '오늘의 질문', h('span', { class: 'tag' }, `참여 +${p.points}P`), h('p', { class: 'poll__q' }, p.question), body,
+  return sheet('pl-h', '오늘의 질문', h('span', { class: 'tag' }, `참여 +${p.points}P`), h('p', { class: 'poll__q' }, raw(p.question)), body,
     h('p', { class: 'muted' }, '이름·연락처는 묻지 않아요. 결과는 전체 비율만 보여 줘요.'));
 }
 

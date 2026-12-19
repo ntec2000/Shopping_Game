@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Msg, Room } from '../src/talk/matrix.ts';
-import { CONTACT, KEYWORDS, contactOf, keywordHit, keywordWords, savedKeywords, canRoomState, canInviteLink,
+import { CONTACT, KEYWORDS, contactOf, keywordHit, keywordWords, savedKeywords, canRoomState, canInviteLink, canCloseLink,
   isLinkRoom, roomSearch, firstOnDate, exportChatText, loadedMessages } from '../src/talk/room-more-data.ts';
 
 const me = '@me:example.org', alice = '@alice:example.org', bob = '@bob:example.org';
@@ -140,4 +140,11 @@ test('초대 링크: 이름 있는 단체방의 방장이면서 join_rules 권�
   r.title = '  '; assert.equal(isLinkRoom(r, me), false); assert.equal(canInviteLink(r, me), false);
   r.title = '이름 있는 1:1'; r.members[bob]!.membership = 'leave';
   assert.equal(isLinkRoom(r, me), false); assert.equal(canInviteLink(r, me), false);
+});
+
+test('초대 링크: 켜 둔 링크는 사람이 줄거나 방 이름이 없어져도 방장이 끌 수 있어요', () => {
+  const r = room(); state(r, 'm.room.power_levels', { users: { [me]: 100 }, state_default: 50 });
+  assert.equal(canCloseLink(r, me), false);
+  state(r, 'm.room.join_rules', { join_rule: 'public' }); r.members = { [me]: r.members[me]! }; r.title = '';
+  assert.equal(canInviteLink(r, me), false); assert.equal(canCloseLink(r, me), true); assert.equal(canCloseLink(r, alice), false);
 });

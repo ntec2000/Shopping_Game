@@ -12,7 +12,8 @@ test('재생할 수 있는 형식만 동영상·음성', () => {
   assert.equal(mediaKind('video/mp4'), 'video'); assert.equal(mediaKind('audio/ogg; codecs=opus'), 'audio');
   for (const x of ['text/html', 'image/svg+xml', 'video/x-msvideo', '']) assert.equal(mediaKind(x), null);
 });
-test('여기까지 읽음: 내 글과 이미 읽은 글은 건너뛴다', () => {
-  const m = [{ id: 'a', sender: 'x', ts: 1 }, { id: 'b', sender: 'me', ts: 3 }, { id: 'c', sender: 'x', ts: 4 }];
-  assert.equal(firstUnread(m, 2, 'me'), 'c'); assert.equal(firstUnread(m, 4, 'me'), ''); assert.equal(firstUnread(m, 0, 'me'), '');
+test('여기까지 읽음: 내 글과 그 방에서 읽은 글은 건너뛴다', () => {
+  const m = (read: number, other = read) => [{ id: 'a', sender: 'x', ts: 1, read }, { id: 'b', sender: 'me', ts: 3, read }, { id: 'c', sender: 'x', ts: 4, read: other }];
+  assert.equal(firstUnread(m(2), 'me'), 'c'); assert.equal(firstUnread(m(4), 'me'), ''); assert.equal(firstUnread(m(0), 'me'), '');
+  assert.equal(firstUnread(m(9, 2), 'me'), 'c'); // 합쳐 보여 주는 다른 방의 안 읽은 글
 });

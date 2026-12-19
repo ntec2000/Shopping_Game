@@ -145,7 +145,7 @@ const ttt: Game = { id: 'ttt', icon: '⭕', name: '틱택토', desc: '컴퓨터�
       return b[4] ? free()[rand(free().length)]! : 4;
     };
     const grid = h('div', { class: 'arc-grid arc-grid--3' }), info = h('p', { class: 'arc-sub' }, '나는 X, 먼저 두세요');
-    const end = (s: number, m: string) => { over = true; info.textContent = m; play(s === 3 ? 'win' : s ? 'coin' : 'lose'); setTimeout(() => done(s), 700); };
+    const end = (s: number, m: string) => { over = true; info.textContent = tr(m); play(s === 3 ? 'win' : s ? 'coin' : 'lose'); setTimeout(() => done(s), 700); };
     const paint = () => grid.replaceChildren(...b.map((v, i) => { const c = btn(v, `arc-tile arc-ttt${v ? ` is-${v}` : ''}`);
       c.addEventListener('click', () => { if (over || b[i]) return; b[i] = 'X'; play('tap');
         if (win('X')) { paint(); return end(3, '이겼어요!'); } if (!free().length) { paint(); return end(1, '비겼어요'); }

@@ -28,8 +28,8 @@ export function player(kind: 'video' | 'audio', blob: Blob, name: string): HTMLM
 }
 
 /** 이 사람이 마지막으로 읽은 뒤 처음 온 남의 글. 읽은 기록이 없으면 표시하지 않는다 */
-export const firstUnread = (msgs: readonly { id: string; sender: string; ts: number }[], readTo: number, me: string): string =>
-  readTo > 0 ? msgs.find((m) => m.ts > readTo && m.sender !== me)?.id ?? '' : '';
+export const firstUnread = (msgs: readonly { id: string; sender: string; ts: number; read: number /** 그 방에서 읽은 시각 */ }[], me: string): string =>
+  msgs.find((m) => m.read > 0 && m.ts > m.read && m.sender !== me)?.id ?? '';
 
 /* ── 배경·글자 크기 (이 기기에만 저장) ── */
 const LOOK = 'kkb-talk-look';

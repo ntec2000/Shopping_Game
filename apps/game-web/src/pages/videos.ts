@@ -45,7 +45,7 @@ export function videosPage(): Page {
     ring.classList.toggle('is-done', rewarded);
     ring.setAttribute('aria-valuenow', String(Math.round(k * 100)));
     const left = rewarded || !v ? 0 : Math.max(0, v.durationMs * 0.9 - Math.max(seen, pos));
-    const txt = rewarded ? '적립 완료' : v ? `${fmtClock(left)} 남음` : '';
+    const txt = tr(rewarded ? '적립 완료' : v ? `${fmtClock(left)} 남음` : '');
     if (remainEl.textContent !== txt) remainEl.textContent = txt;
   }
   function showPoints(p: number, gained: number) {

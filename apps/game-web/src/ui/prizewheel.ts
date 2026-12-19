@@ -3,7 +3,7 @@
  * - 평소에는 천천히 돈다. spinTo(i): 서버가 정한 칸이 위쪽 바늘(또는 화살이 꽂히는 곳)에 오도록 감속해 멈춘다.
  * - shoot(i): 아래에서 화살이 날아가 위쪽 칸에 꽂힌다 (활쏘기 연출). 결과는 이미 정해져 있다.
  */
-import { h, prefersReducedMotion, svg } from './dom.ts';
+import { h, prefersReducedMotion, svg, tr } from './dom.ts';
 import type { PrizeSlice } from '../api/prize-mock.ts';
 
 const FILL: Record<PrizeSlice['kind'], [string, string]> = {
@@ -27,7 +27,7 @@ export function prizeWheel(slices: PrizeSlice[]) {
       const id = `pw${i}`; defs.append(svg('clipPath', { id }, svg('circle', { cx: R, cy: 40, r: 19 })));
       g.append(svg('circle', { cx: R, cy: 40, r: 21, fill: '#fff' }), svg('image', { href: s.img.startsWith('data:') ? s.img : `./${s.img}`, x: R - 19, y: 21, width: 38, height: 38, preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#${id})` }));
     }
-    const words = s.label.length > 7 ? [s.label.slice(0, 7), s.label.slice(7, 14)] : [s.label];
+    const label = s.kind === 'miss' ? tr(s.label) : s.label, words = label.length > 7 ? [label.slice(0, 7), label.slice(7, 14)] : [label];
     words.forEach((w, k) => { const t = svg('text', { x: R, y: (s.img && wide ? 76 : 46) + k * 13, 'text-anchor': 'middle', 'font-size': s.kind === 'miss' ? 20 : 11, 'font-weight': 900, fill: ink }); t.textContent = w; g.append(t); });
     out.push(g);
     return out;

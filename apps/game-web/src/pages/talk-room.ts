@@ -17,7 +17,7 @@ import { guessLang, summaryLines, summaryRequest } from '../talk/kit/together.ts
 import { lang } from '../talk/i18n/index.ts';
 import { featureOn } from '../ui/features.ts';
 import { applyLook, bodyNodes, firstUnread, openLook, player } from '../talk/msg-view.ts';
-import { contactOf } from '../talk/room-more-data.ts';
+import { contactOf, linkOpen } from '../talk/room-more-data.ts';
 import { ctxCard, membersOf, heart, mentionBar, openCtxSetting, openDrawer, openForward, openPoll, openReport, pollBox, reactionPicker, reactionRow } from '../talk/room-tools.ts';
 
 const clock = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
@@ -161,7 +161,7 @@ export function roomPage(id: string): Page {
       room.encrypted ? null : actBtn('답장', 'btn--block', async () => { box.close(); setTimeout(() => setReply({ room: room.id, msg: m }, who)); }),
       room.encrypted || m.deleted || isOnce(m) ? null : actBtn('내 할 일·책갈피', 'btn--ghost btn--block', async () => { box.close(); plus?.messageTools(c, room, m); }),
       pickable(room, m) ? actBtn('여러 개 고르기', 'btn--ghost btn--block', async () => { box.close(); picked = new Map([[m.id, { m, room }]]); paint(); }) : null,
-      mine && !room.encrypted && !m.image && !m.file && !m.poll && !isOnce(m) ? actBtn('수정', 'btn--ghost btn--block', async () => {
+      mine && !room.encrypted && !contactOf(m.content) && !m.image && !m.file && !m.poll && !isOnce(m) ? actBtn('수정', 'btn--ghost btn--block', async () => {
         box.close();
         const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
         const save = actBtn('수정 내용 보내기', 'btn--block', async () => { const text = editInput.value.trim(); if (!text) { toast('메시지를 입력해 주세요.'); return; } await c.edit(room.id, m, text, txnId()); editor.close(); });
@@ -221,7 +221,7 @@ export function roomPage(id: string): Page {
         }),
         actBtn('대화 검색', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSearch(c, parts(c), jump); }),
         r.encrypted ? null : actBtn('방 설정', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSettings(c, r); }),
-        r.encrypted || !r.title ? null : actBtn('초대 링크', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); }),
+        r.encrypted || (!r.title && !linkOpen(r)) ? null : actBtn('초대 링크', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); }),
         actBtn('대화 내보내기', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.exportChat(parts(c), me); }),
         actBtn('키워드 알림', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }),
         actBtn('배경·글자 크기', 'btn--ghost btn--sm', async () => { m.close(); openLook(el); }),
@@ -237,7 +237,7 @@ export function roomPage(id: string): Page {
   };
   const paintPick = () => { pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
   const top = h('button', { class: 'talk-notice', type: 'button' });
-  let first = '', readTo: number | null = null, newFrom = '', landed = false;
+  let first = '', checked = false, newFrom = '', landed = false;
   // 초대 링크로 왔거나 아직 들어가지 않은 방
   const joinBox = [h('p', { class: 'empty' }, '아직 들어가지 않은 대화방이에요.'), actBtn('이 방에 들어가기', 'btn--block', async () => { const c = client; if (!c) return; await c.join(id); toast('들어왔어요. 대화를 불러오고 있어요.'); })];
   const body = talkPage('채팅', (c) => {
@@ -253,7 +253,7 @@ export function roomPage(id: string): Page {
     const msgs = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(msgs.map(({ m }) => [m.id, m]));
     const sums = aggregate(all.flatMap((x) => x.extra), me);
     if (msgs.length) lastList = msgs.map(({ m }) => m);
-    if (readTo === null && msgs.length) { readTo = Math.max(0, ...all.map((x) => x.reads[me] ?? 0)); newFrom = firstUnread(lastList as Msg[], readTo, me); } // 들어온 순간의 자리. 나갈 때까지 그대로 둔다
+    if (!checked && msgs.length) { checked = true; newFrom = firstUnread(msgs.map(({ m, room }) => ({ id: m.id, sender: m.sender, ts: m.ts, read: room.reads[me] ?? 0 })), me); } // 들어온 순간의 자리. 나갈 때까지 그대로 둔다
     const rows: HTMLElement[] = []; let d = '';
     if (all.some((x) => x.prev)) rows.push(h('li', { class: 'talk-day' }, more));
     for (const { m, room } of msgs) {

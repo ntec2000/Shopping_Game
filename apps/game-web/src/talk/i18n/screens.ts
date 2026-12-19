@@ -8,7 +8,7 @@ export function screenText(dict: Dict, table: Record<string, string>): (s: strin
   for (const k of Object.keys(ko) as Key[]) exact.set(ko[k], dict[k]);
   const patterns = [...exact].filter(([k]) => /\{\w+\}/.test(k) && /[가-힣]/.test(k)).map(([k, to]) => {
     const fixed = k.replace(HOLE, ''), hole = (fixed.match(/[가-힣]/g) ?? []).length < 3 ? '([\\d,.:%+\\-원PA-F ]+)' : '(.*?)'; // 짧은 말은 숫자일 때만 (다른 글을 잘못 바꾸지 않게)
-    return { re: new RegExp(`^${k.split(HOLE).map(esc).join(hole)}$`, 's'), names: k.match(HOLE)!, to, size: fixed.length };
+    return { re: new RegExp(`^${k.split(HOLE).map(esc).reduce((a, b) => a + (/^분[ .]/.test(b) ? '([\\d,.]+)' : hole) + b)}$`, 's'), names: k.match(HOLE)!, to, size: fixed.length };
   }).sort((a, b) => b.size - a.size);
   const one = (s: string): string | undefined => {
     const hit = exact.get(s); if (hit !== undefined) return hit;
