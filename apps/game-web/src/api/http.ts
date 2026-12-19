@@ -1,4 +1,6 @@
 import { getAccessToken } from '../bridge.ts';
+import { TALK } from '../talk/flag.ts';
+import { connectShop, isPublicRead, savedTalkSession, shareLink } from './talk-shop.ts';
 import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthResult, type PointStats, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
@@ -10,6 +12,7 @@ export class HttpApi implements Api {
   readonly mode = 'http' as const;
   private readonly base: string;
   private guestTried = false;
+  private readonly linkTalk = shareLink((s) => connectShop(this.base, s));
   constructor(base: string) {
     // '/api' 처럼 상대 주소면 지금 열린 주소(kkakkaba.com 또는 www.kkakkaba.com) 기준 → 항상 같은 출처라 쿠키·Origin 문제가 없다
     const u = new URL(base, location.href);
@@ -19,6 +22,11 @@ export class HttpApi implements Api {
 
   private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown, noGuest = false): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
+    // 까까바톡: 포인트·할인권은 톡 계정의 것. 서버가 쿠키와 이 아이디가 다르면 401을 주므로 다른 탭의 계정과 섞이지 않는다
+    const own = TALK && !isPublicRead(method, path), talk = own ? savedTalkSession() : null;
+    if (own && !talk) throw new ApiFailure({ code: 'TALK_LOGIN_REQUIRED', message: '톡에 로그인한 뒤 이용해 주세요.', status: 401 });
+    if (talk) headers['X-Matrix-User'] = talk.userId;
+    let linked = false;
     const token = await getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     const key = method === 'POST' ? newIdempotencyKey() : undefined;
@@ -32,7 +40,12 @@ export class HttpApi implements Api {
           credentials: 'same-origin', cache: 'no-store', // 같은 도메인 PHP 세션 재사용 가능
         });
         if (res.ok) return (await res.json()) as T;
-        if (res.status === 401 && !this.guestTried && !noGuest) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
+        if (res.status === 401 && talk && !linked) { // 쇼핑 쿠키가 없거나 다른 계정 것: 한 번 연결하고 같은 멱등키로 재시도
+          linked = true;
+          try { await this.linkTalk(talk); } catch { throw new ApiFailure({ code: 'MATRIX_LINK_FAILED', message: '톡 계정과 쇼핑을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', status: 503 }); }
+          attempt--; continue;
+        }
+        if (res.status === 401 && !TALK && !this.guestTried && !noGuest) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
           this.guestTried = true;
           await fetch(`${this.base}/v1/auth/guest`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
           attempt--; continue;

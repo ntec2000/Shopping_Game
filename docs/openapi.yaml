@@ -464,6 +464,14 @@ paths:
         '429': { description: RATE_LIMITED }
         '502': { description: MATRIX_UNREACHABLE }
         '503': { description: MATRIX_DISABLED }
+  /v1/auth/logout:
+    post:
+      summary: 이 기기의 쇼핑 쿠키 지우기 (톡 로그아웃 때)
+      description: |
+        까까바톡 화면은 회원 요청마다 X-Matrix-User(톡 아이디)를 보낸다. 쿠키의 계정에 연결된 아이디와 다르면 401 MATRIX_SESSION_MISMATCH.
+      responses:
+        '200': { description: kg_sid 쿠키 삭제 }
+        '403': { description: FORBIDDEN_ORIGIN }
   /v1/me/nickname:
     post:
       parameters: [{ $ref: '#/components/parameters/Idem' }]

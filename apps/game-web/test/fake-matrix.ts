@@ -49,6 +49,8 @@ export function fakeMatrix(): Server {
       const u = body.identifier?.user;
       return ['minsu', 'jiyu'].includes(u) && body.password === 'test' ? reply(200, { user_id: `@${u}:${NAME}`, access_token: `t-${u}` }) : reply(403, { errcode: 'M_FORBIDDEN', error: 'Invalid' });
     }
+    const oid = /^oid-(minsu|jiyu)$/.exec(url.searchParams.get('access_token') ?? '')?.[1]; // 쇼핑 서버가 톡 로그인을 확인하는 주소
+    if (url.pathname === '/_matrix/federation/v1/openid/userinfo') return oid ? reply(200, { sub: `@${oid}:${NAME}` }) : reply(401, { errcode: 'M_UNKNOWN_TOKEN' });
     const who = /^Bearer t-(minsu|jiyu)$/.exec(req.headers.authorization ?? '')?.[1];
     if (!who) return reply(401, { errcode: 'M_UNKNOWN_TOKEN', error: 'Unknown token' });
     const user = `@${who}:${NAME}`, member = (state: string, target = user) => ({ membership: state, ...profile(target) });
@@ -74,6 +76,7 @@ export function fakeMatrix(): Server {
       for (const i of body.invite ?? []) add(id, user, 'm.room.member', member('invite', i), i);
       return reply(200, { room_id: id });
     }
+    if (p[0] === 'user' && p[2] === 'openid') return reply(200, { access_token: `oid-${who}`, token_type: 'Bearer', matrix_server_name: NAME, expires_in: 3600 });
     if (p[0] === 'user' && p[4] === 'tags') { save(`${user} ${p[3]}`, 'm.tag', { tags: req.method === 'PUT' ? { [p[5]!]: body } : {} }); return reply(200, {}); }
     if (p[0] === 'pushrules') {
       const old = (account.get(`${user}|m.push_rules`)?.content.global as { override: { rule_id: string }[] } | undefined)?.override ?? [], rest = old.filter((r) => r.rule_id !== p[3]);

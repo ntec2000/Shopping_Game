@@ -1,3 +1,5 @@
+import { TALK } from '../talk/flag.ts';
+import { savedTalkSession } from '../api/talk-shop.ts';
 import { ApiFailure } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, h, toast } from '../ui/dom.ts';
@@ -17,6 +19,10 @@ export function loading(n = 3) {
 }
 
 export function retryView(onRetry: () => void) {
+  if (TALK && !savedTalkSession()) return h('div', { class: 'empty' }, // 까까바톡: 로그인 전에는 연결 문제가 아니다
+    h('h2', {}, '톡에 로그인하면 이용할 수 있어요'),
+    h('p', {}, '포인트와 할인권은 톡 계정에 모여요.'),
+    h('a', { class: 'btn', href: '#/talk' }, '로그인하기'));
   return h('div', { class: 'empty', role: 'alert' },
     h('h2', {}, '정보를 불러오지 못했어요'),
     h('p', {}, '네트워크 연결을 확인한 뒤 다시 시도하세요.'),

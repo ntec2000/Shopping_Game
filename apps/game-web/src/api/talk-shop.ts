@@ -1,0 +1,35 @@
+import type { Session } from '../talk/matrix.ts';
+
+/** 로그인하지 않아도 보이는 쇼핑 정보 (서버 App::handle의 공개 경로와 같게) */
+export const isPublicRead = (method: string, path: string) =>
+  method === 'GET' && /^\/v1\/(features|company|ads|ads\/points-info|stores|news|events|feed\/live|ctx\/catalog)(\?|$)/.test(path);
+
+/** 이 탭에 로그인한 톡 계정 (talk/session.ts가 저장) */
+export function savedTalkSession(): Session | null {
+  try { const s = JSON.parse(sessionStorage.getItem('kkb-talk') ?? 'null'); return typeof s?.userId === 'string' && typeof s?.token === 'string' && s.token ? s : null; } catch { return null; }
+}
+
+/** 동시에 여러 요청이 401을 받아도 같은 톡 로그인은 한 번만 연결한다. 실패는 기억하지 않는다 */
+export function shareLink(connect: (s: Session) => Promise<void>): (s: Session) => Promise<void> {
+  const going = new Map<string, Promise<void>>();
+  return (s) => {
+    let p = going.get(s.token);
+    if (!p) { p = connect(s).finally(() => going.delete(s.token)); going.set(s.token, p); }
+    return p;
+  };
+}
+
+/** 톡 로그인 증명(짧은 수명)을 쇼핑 서버에 보내 쇼핑 쿠키를 받는다. 톡 비밀번호·접속 토큰은 보내지 않는다 */
+export async function connectShop(base: string, s: Session): Promise<void> {
+  const { MatrixClient } = await import('../talk/matrix.ts');
+  const proof = await new MatrixClient(s).openId();
+  const res = await fetch(`${base}/v1/auth/matrix`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: proof.access_token }) });
+  if (!res.ok || (await res.json()).matrixUserId !== s.userId) throw new Error('shop link failed');
+}
+
+/** 톡에서 나가면 쇼핑 쿠키도 지운다. 실패해도 서버가 아이디를 확인하므로 다음 사람이 이전 포인트를 쓸 수는 없다 */
+export function leaveShop(): void {
+  if (import.meta.env.VITE_API_MODE !== 'http') return;
+  void fetch(`${import.meta.env.VITE_API_BASE.replace(/\/$/, '')}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' }).catch(() => {});
+}

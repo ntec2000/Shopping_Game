@@ -2,6 +2,7 @@ import '../talk.css';
 import { h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';
+import { leaveShop } from '../api/talk-shop.ts';
 import { MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 
@@ -38,7 +39,7 @@ function alertMsg(room: Room, m: Msg) {
 }
 export function end() {
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
-  client?.stop(); client = null; faces.clear();
+  client?.stop(); client = null; faces.clear(); leaveShop();
   try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
 }

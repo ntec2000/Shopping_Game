@@ -2,11 +2,13 @@
 # 배포 묶음 만들기: kkakkaba.com에 FTP로 올릴 폴더 구조 그대로 zip을 만든다. 서버에 올리지는 않는다.
 # 사용: deploy/build.sh   → out/kkakkaba-reward-<날짜>.zip
 set -euo pipefail
+export MSYS2_ENV_CONV_EXCL=VITE_API_BASE # 윈도 Git Bash가 /api를 C:/Program Files/Git/api로 바꾸지 않게
 cd "$(dirname "$0")/.."
 STAMP=$(date +%Y%m%d-%H%M)
 OUT=out/pkg; rm -rf "$OUT"; mkdir -p "$OUT"/{kg-api/data,www/api,www/reward,sql/staging-only}
 # 1) 화면: 실제 API 모드로 빌드
 (cd apps/game-web && VITE_API_MODE=http VITE_API_BASE=/api npx vite build --outDir "../../$OUT/www/reward" --emptyOutDir >/dev/null)
+if grep -rqE '[A-Z]:/[^"`]*/api' "$OUT/www/reward/assets"; then echo "API 주소가 잘못 들어갔습니다 (윈도 경로)" >&2; exit 1; fi
 cp deploy/reward.htaccess "$OUT/www/reward/.htaccess"
 mkdir -p "$OUT/www/reward/uploads" && cp deploy/uploads.htaccess "$OUT/www/reward/uploads/.htaccess" # 매장 상품 사진 (스크립트 실행 차단)
 # 2) API 입구 (웹 루트 안)

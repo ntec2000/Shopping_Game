@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# 까까바톡 앱 묶음: kkakkabatalk.com 폴더에 풀 파일만 담는다 (채팅 서버 설정·비밀값 없음). 서버에 올리지는 않는다.
+# 사용: deploy/build-talk.sh   → out/kkakkabatalk-app-<날짜>.zip
+set -euo pipefail
+export MSYS2_ENV_CONV_EXCL=VITE_API_BASE # 윈도 Git Bash가 /api를 C:/Program Files/Git/api로 바꾸지 않게
+cd "$(dirname "$0")/.."
+STAMP=$(date +%Y%m%d-%H%M)
+OUT=out/pkg-talk; rm -rf "$OUT"; mkdir -p "$OUT/web/.well-known/matrix"
+(cd apps/game-web && VITE_TALK=1 VITE_API_MODE=http VITE_API_BASE=/api npx vite build --outDir "../../$OUT/web" --emptyOutDir >/dev/null)
+if grep -rqE '[A-Z]:/[^"`]*/api' "$OUT/web/assets"; then echo "API 주소가 잘못 들어갔습니다 (윈도 경로)" >&2; exit 1; fi
+rm -rf "$OUT/web/admin" "$OUT"/web/assets/admin-* # 쇼핑 관리자는 kkakkaba.com에서만
+cp deploy/talk/talk-web.htaccess "$OUT/web/.htaccess"
+mkdir -p "$OUT/web/.well-known/matrix" && cp deploy/talk/well-known-client.json "$OUT/web/.well-known/matrix/client"
+cp deploy/talk/apache-kkakkabatalk-matrix.example.conf deploy/talk/homeserver-public.example.yaml deploy/talk/SERVER-TODO.md "$OUT/"
+(cd "$OUT" && zip -qr "../kkakkabatalk-app-$STAMP.zip" .)
+echo "out/kkakkabatalk-app-$STAMP.zip"

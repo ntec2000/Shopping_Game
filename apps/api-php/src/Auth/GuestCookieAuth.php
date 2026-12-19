@@ -39,7 +39,17 @@ final class GuestCookieAuth implements Auth
         if (!hash_equals($this->sign("$uid.$ver.$exp"), $mac) || (int) $exp < time()) throw new ApiError(401, 'UNAUTHORIZED', '로그인이 필요해요');
         $acc = $this->db->one('SELECT token_version FROM kg_accounts WHERE user_id = ?', [$uid]);
         if (!$acc || (int) $acc['token_version'] !== (int) $ver) throw new ApiError(401, 'UNAUTHORIZED', '로그인이 필요해요');
+        // 까까바톡 화면은 톡 아이디를 함께 보낸다: 같은 브라우저에서 계정을 바꿔도 이전 계정의 포인트를 쓰지 않게
+        $mx = $req->header('x-matrix-user');
+        if ($mx !== null && !$this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ? AND matrix_user_id = ?', [$uid, $mx])) throw new ApiError(401, 'MATRIX_SESSION_MISMATCH', '톡 계정을 다시 연결해 주세요');
         return $uid;
+    }
+
+    /** 이 기기의 쿠키만 지운다 (다른 기기와 게스트 포인트는 그대로). @return string Set-Cookie 값 */
+    public function clearCookie(Request $req): string
+    {
+        $this->checkOrigin($req, true);
+        return sprintf('%s=; Path=%s; Max-Age=0; HttpOnly; SameSite=Lax%s', self::COOKIE, $this->cookiePath, $this->secure ? '; Secure' : '');
     }
 
     /** 새 게스트 계정을 만들고 Set-Cookie 값을 돌려준다. @return array{0:string,1:string} */
