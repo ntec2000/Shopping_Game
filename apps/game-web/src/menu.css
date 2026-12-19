@@ -35,7 +35,7 @@
 
 /* 목록 사이 광고 (네이티브 광고: "광고" 꼬리표) */
 .adfeed { margin: 4px 0 16px; }
-.adf { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 14px 16px; border-radius: 18px; background: var(--surface); border: 1px dashed var(--line); color: var(--ink); text-decoration: none; }
+.adf { display: grid; grid-template-columns: minmax(0, 1fr) auto; overflow-wrap: anywhere; gap: 2px 12px; align-items: center; padding: 14px 16px; border-radius: 18px; background: var(--surface); border: 1px dashed var(--line); color: var(--ink); text-decoration: none; }
 .adf__label { grid-column: 1 / -1; justify-self: start; font-size: .625rem; font-weight: 800; letter-spacing: .04em; color: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
 .adf__t { font-size: .9375rem; }
 .adf__s { grid-column: 1; font-size: .8125rem; color: var(--ink-3); }
@@ -117,3 +117,9 @@
 .lang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .lang-opt { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .lang-opt[aria-pressed=true] { border: 2px solid var(--purple); background: var(--purple-wash); }
+
+/* 한국어보다 글이 긴 언어: 단추 글이 밖으로 나가지 않게 줄을 바꾼다 */
+html:not([lang^='ko']) .btn { white-space: normal; text-align: center; line-height: 1.25; padding-block: 6px; overflow-wrap: break-word; }
+html:not([lang^='ko']) .adf__cta { white-space: normal; max-width: 110px; text-align: center; }
+@media (max-width: 400px) { html:not([lang^='ko']) .btn { padding-inline: 12px; min-width: 0; } }
+@media (max-width: 360px) { html:not([lang^='ko']) .ft-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
