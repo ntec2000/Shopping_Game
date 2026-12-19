@@ -68,6 +68,7 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
 $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
+$app->requireTalkLogin = (string) $conf('KG_REQUIRE_TALK_LOGIN', '0') === '1';
 if ($app->matrix) { $app->matrix->url = trim((string) $conf('KG_MATRIX_URL', '')); $app->matrix->serverName = trim((string) $conf('KG_MATRIX_SERVER_NAME', '')); }
 $app->admin->talk = new Kkb\Services\TalkRelay(trim((string) $conf('KG_TALK_ADMIN_URL', '')), (string) $conf('KG_TALK_ADMIN_SECRET', ''));
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)

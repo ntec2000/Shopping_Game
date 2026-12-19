@@ -73,6 +73,8 @@ final class App
     public AiDraft $ai;
     public Owner $owner;
     public Events $events;
+    /** 화면과 서버 동시 전환 전까지 기본 꺼짐. */
+    public bool $requireTalkLogin = false;
 
     public function __construct(
         private readonly Db $db,
@@ -153,7 +155,15 @@ final class App
     /** @return array{0:int,1:mixed,2?:array<string,string>} */
     public function handle(Request $req): array
     {
+        $response = $this->handleRequest($req);
+        if ($this->requireTalkLogin) $response[2]['Cache-Control'] = 'private, no-store';
+        return $response;
+    }
+
+    private function handleRequest(Request $req): array
+    {
         try {
+            if ($this->requireTalkLogin) $this->requireTalkSession($req);
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
@@ -223,6 +233,21 @@ final class App
             Perks::logError($this->db, get_class($e), $req->path, $e->getMessage());
             return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
         }
+    }
+
+    private function requireTalkSession(Request $req): void
+    {
+        $path = rtrim($req->path, '/') ?: '/';
+        if ($req->method === 'POST' && $path === '/v1/auth/guest') {
+            throw new ApiError(401, 'TALK_LOGIN_REQUIRED', '톡 로그인이 필요해요');
+        }
+        // 로그인 부트스트랩과 각자 인증하는 관리자·매장·서버 간 요청은 해당 인증을 유지한다.
+        if (($req->method === 'POST' && in_array($path, ['/v1/auth/matrix', '/v1/auth/logout', '/v1/link/claim'], true))
+            || str_starts_with($path, '/v1/admin/') || $path === '/v1/owner' || str_starts_with($path, '/v1/owner/')) return;
+        if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) {
+            throw new ApiError(503, 'TALK_AUTH_UNAVAILABLE', '톡 로그인 연결을 확인해 주세요');
+        }
+        $this->auth->linkedTalkUserId($req);
     }
 
     /** 경로 앞부분 → 기능 이름 */

@@ -6,6 +6,7 @@ return [
     'KG_DB_PASS'        => '여기에 비밀번호',
     'KG_ENV'            => 'staging',             // 운영 전환 시 production
     'KG_AUTH'           => 'guest',               // 자체 게스트 계정 (결정 D-2)
+    'KG_REQUIRE_TALK_LOGIN' => '0', // 시험 전 기본 꺼짐. 1이면 게스트 발급과 비로그인 회원 API 차단. 화면 호환 검증 필요
     'KG_TRUSTED_PROXY'  => '', // 신뢰할 프록시 IP(쉼표 구분)의 마지막 X-Forwarded-For만 사용, 빈 값이면 무시
     'KG_SECRET'         => '여기에 64자 무작위 값', // php -r "echo bin2hex(random_bytes(32));"
     'KG_LINK_SECRET'    => '', // 까까바 앱 회원 연결용 공유 키 (32자 이상). 까까바 개발 쪽과 같은 값. 비워 두면 연결 기능 꺼짐
