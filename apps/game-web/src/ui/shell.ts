@@ -91,7 +91,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const talk = /^#\/(talk|friends)\b/.test(route); // 친구·채팅 화면에는 광고·홍보 줄을 넣지 않는다
+  const talk = /^#\/(talk|friends|login)\b/.test(route); // 로그인·친구·채팅 화면에는 광고·홍보 줄을 넣지 않는다
   const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, route === '#/' ? adCarousel('top') : null, page.el, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: 'app' }, skip, top, main, tabs));

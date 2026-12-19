@@ -1,3 +1,4 @@
+import { gate } from './access-gate.ts';
 import { play } from './sfx.ts';
 import { fmtNum, fmtWon, h, toast } from './dom.ts';
 import { api, type LiveRound } from '../api/index.ts';
@@ -55,6 +56,7 @@ async function preStartPopup() {
 
 export function startLiveReminders() {
   const check = () => {
+    if (gate.locked) return; // 로그인 전에는 쇼핑 알림·광고를 띄우지 않는다
     void preStartPopup();
     const now = Date.now();
     const list = read().filter((r) => Date.parse(r.startsAt) + 10 * 60_000 > now);

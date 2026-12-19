@@ -9,6 +9,7 @@ import { leaveShop } from '../api/talk-shop.ts';
 import { isChat, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
+import { loadTalkSession, saveTalkSession } from './session-storage.ts';
 
 // shortcut: 시험 단계라 탭을 닫으면 로그아웃되는 sessionStorage. 정식 로그인 연동(까까바 회원) 때 바꾼다.
 const KEY = 'kkb-talk';
@@ -39,7 +40,7 @@ function alertMsg(room: Room, m: Msg) {
   const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
   if (!document.hidden) { toast(`${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body: '새 메시지가 도착했어요.', tag: room.id, icon: './kkakkaba-symbol.svg' };
+  const opts = { body: '새 메시지가 도착했어요.', tag: room.id, icon: './kkakkaba-symbol.svg', data: { roomId: room.id } };
   try { const n = new Notification('까까바톡', opts); n.onclick = () => { window.focus(); location.hash = roomHref(room.id); n.close(); }; }
   catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', opts)); } // 안드로이드 크롬은 이 방법만 된다
 }
@@ -52,7 +53,12 @@ export function end() {
 
 export function restore() {
   if (client) return;
-  try { const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Session | null; if (s?.token && s.userId) begin(s); } catch { sessionStorage.removeItem(KEY); }
+  const s = loadTalkSession(() => sessionStorage); if (s) begin(s);
+}
+/** 새로 로그인한 계정으로 시작 */
+function enter(s: Session) {
+  if (!saveTalkSession(() => sessionStorage, s)) toast('브라우저 저장소를 사용할 수 없어 새로고침하면 로그아웃돼요.');
+  begin(s); paint();
 }
 
 export async function finishSocialLogin(): Promise<boolean> {
@@ -60,7 +66,7 @@ export async function finishSocialLogin(): Promise<boolean> {
   if (!token) return false;
   if (!safeTransport(location.protocol, location.hostname)) throw new Error('안전한 연결이 필요해요.');
   const s = await MatrixClient.loginToken(token);
-  sessionStorage.setItem(KEY, JSON.stringify(s)); begin(s); paint(); return true;
+  enter(s); return true;
 }
 
 export const message = (e: unknown) => e instanceof KitError ? e.message : !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
@@ -74,26 +80,27 @@ function loginForm(): HTMLElement {
   const pw = h('input', { class: 'inp', name: 'password', type: 'password', autocomplete: 'current-password', required: true });
   const btn = h('button', { class: 'btn btn--block', type: 'submit' }, '로그인');
   const form = h('form', { class: 'sheet talk-login' },
-    h('div', { class: 'sheet__head' }, h('h2', {}, '까까바톡 로그인')),
-    h('p', { class: 'muted' }, '내부 시험용이에요. 받은 시험 계정으로 들어와 주세요.'),
-    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn, legalLinks(), socialLoginPreview());
+    h('img', { class: 'talk-login__logo', src: './kkakkaba-symbol.svg', alt: '' }), h('h2', {}, '까까바톡 로그인'),
+    h('p', { class: 'muted' }, '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
+    socialLoginPreview(), h('p', { class: 'talk-login__or' }, h('span', {}, '또는')),
+    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. HTTPS나 Tailscale 주소로 열어 주세요.', 'err'); return; }
     void withBusy(btn, async () => {
       try {
         const s = await MatrixClient.login(id.value.trim(), pw.value);
-        sessionStorage.setItem(KEY, JSON.stringify(s));
-        begin(s); paint();
+        enter(s);
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }
       finally { pw.value = ''; }
     });
   });
-  const enter = (s: Session) => { if (!safeTransport(location.protocol, location.hostname)) return; sessionStorage.setItem(KEY, JSON.stringify(s)); begin(s); paint(); };
-  form.append(actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin(enter)));
+  const safely = (s: Session) => { if (safeTransport(location.protocol, location.hostname)) enter(s); };
+  form.append(actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin(safely)),
+    actBtn('언어/Language', 'btn--ghost btn--block', async () => (await import('./lang-ui.ts')).openLang()), legalLinks());
   const box = h('div', {}, form);
   let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-  if (saved) void import('./pin.ts').then((p) => { const f = p.pinForm(enter); if (f) box.prepend(f); });
+  if (saved) void import('./pin.ts').then((p) => { const f = p.pinForm(safely); if (f) box.prepend(f); });
   return box;
 }
 
@@ -120,7 +127,7 @@ export function avatar(name: string, mxc?: string) {
   if (!mxc || !client) return el;
   const put = (src: string) => el.replaceChildren(h('img', { src, alt: '' }));
   let f = faces.get(mxc);
-  if (!f) { f = client.image(mxc).then(dataUrl); faces.set(mxc, f); f.then((v) => faces.set(mxc, v), () => {}); } // 실패한 사진은 다시 받지 않고 글자로 둔다
+  if (!f) { f = client.image(mxc).then(dataUrl); faces.set(mxc, f); const pending = f; f.then((v) => { if (faces.get(mxc) === pending) faces.set(mxc, v); }, () => { if (faces.get(mxc) === pending) faces.delete(mxc); }); } // 일시적인 실패는 다음 화면 표시에서 다시 시도한다
   if (typeof f === 'string') put(f); else f.then(put, () => {});
   return el;
 }

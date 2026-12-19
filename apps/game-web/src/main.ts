@@ -11,7 +11,8 @@ import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
-import { h, tr } from './ui/dom.ts';
+import { h, toast, tr } from './ui/dom.ts';
+import { gate, needsLogin } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { TALK } from './talk/flag.ts';
 import { noteRecent } from './menu/recent.ts';
@@ -132,25 +133,33 @@ function resolve(hash: string): [string, Page] {
 const offPage = (): Page => ({ title: '잠시 쉬는 중', el: h('section', { class: 'empty-state' },
   h('p', { class: 'empty-state__title' }, '지금은 쉬고 있는 기능이에요'), h('p', {}, '다른 게임을 즐겨 보세요.'), h('a', { class: 'btn', href: '#/' }, '홈으로')) });
 
-function navigate() {
+let talk: typeof import('./talk/session.ts') | null = null, turn = 0;
+async function navigate() {
+  const my = ++turn;
+  if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
+  talk?.restore();
+  gate.locked = TALK && !talk?.client;
   current?.dispose?.();
-  const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()];
+  // 로그인하면 'kkb-talk' 소식을 받아 원래 가려던 화면을 연다
+  const [route, page]: [string, Page] = gate.locked && needsLogin(location.hash) ? ['#/login', talk?.talkPage('로그인', () => []) ?? { title: '로그인', el: retryView(() => void navigate()) }]
+    : routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()];
   current = page;
-  if (route !== '#/off') noteRecent(location.hash);
+  if (route !== '#/off' && route !== '#/login') noteRecent(location.hash);
   renderShell(root, page, route);
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', navigate);
+if (TALK) window.addEventListener('kkb-talk', () => { if (!talk || gate.locked === !talk.client) return; gate.locked = !talk.client; if (needsLogin(location.hash)) void navigate(); });
 const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
 if (socialReturn) {
-  void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; }).finally(() => void loadFeatures().finally(navigate));
+  void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; toast('간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));
 } else {
   let chosen = false; try { chosen = TALK && !!localStorage.getItem('kkb-talk-lang'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   const ready = chosen ? import('./talk/i18n/index.ts').then((x) => x.setLang(x.savedLang())).then(relabel).catch(() => {}) : null; // 번역을 못 받으면 한국어로 연다
   void Promise.all([loadFeatures(), ready]).finally(navigate);
 }
+gate.locked = TALK; // 첫 화면이 열릴 때 로그인 여부로 바뀐다
 startLiveReminders();
 startBidReminders();
 startStoreAds();
-if (TALK && sessionStorage.getItem('kkb-talk')) void import('./talk/session.ts').then((x) => x.restore()).catch(() => {}); // 쇼핑·게임 중에도 새 메시지를 알린다
 startPwa();

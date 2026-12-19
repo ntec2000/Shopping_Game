@@ -1,3 +1,4 @@
+import { gate } from './access-gate.ts';
 import { play } from './sfx.ts';
 import { loadStores } from '../pages/play.ts';
 import { modalOpen, openModal } from './modal.ts';
@@ -12,6 +13,7 @@ const FIRST_MS = 45_000, EVERY_MS = 150_000;
 export function startStoreAds() {
   let since = 0, last = 0, k = Math.floor(Math.random() * 20);
   const tick = async () => {
+    if (gate.locked) return; // 로그인 전에는 쇼핑 알림·광고를 띄우지 않는다
     const on = ROUTES.test(location.hash);
     if (!on) { since = 0; return; }
     const now = Date.now();

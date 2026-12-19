@@ -14,6 +14,11 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-add .btn, .talk-send .btn { flex: none; }
 .talk-login { padding-bottom: 20px; }
 .talk-login .btn { margin-top: 12px; }
+.talk-login { max-width: 420px; margin-inline: auto; padding-top: 24px; text-align: center; }
+.talk-login .field { text-align: start; }
+.talk-login__logo { width: 64px; height: 64px; margin: 0 auto 12px; }
+.talk-login__or { display: flex; align-items: center; gap: 12px; margin: 20px 0 8px; color: var(--ink-3); font-size: .875rem; }
+.talk-login__or::before, .talk-login__or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .talk-off { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: .9375rem; text-align: center; }
 .talk-room { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; background: var(--bg); }
 .talk-room > header { flex: none; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
@@ -70,7 +75,20 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-social h3 { margin: 0 0 8px; }
 .talk-social__stack { display: grid; gap: 10px; }
 .talk-social__button { min-height: 46px; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font: inherit; }
+.talk-social__button { position: relative; font-weight: 600; cursor: pointer; animation: talk-social-enter .7s cubic-bezier(.34,1.45,.64,1) backwards; transition: transform .3s, box-shadow .3s; }
+.talk-social__button:nth-child(2) { animation-delay: 70ms; }
+.talk-social__button:nth-child(3) { animation-delay: 140ms; }
+.talk-social__button:nth-child(4) { animation-delay: 210ms; }
+.talk-social__button:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgba(0,0,0,.35); }
+.talk-social__button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.talk-social__button--kakao { background: #fee500; color: #191919; border-color: transparent; }
+.talk-social__button--naver { background: #03c75a; color: #fff; border-color: transparent; }
+.talk-social__button--google { background: var(--surface); color: var(--ink); }
+.talk-social__button--apple { background: #000; color: #fff; border-color: #444; }
 .talk-social__button:disabled { opacity: .8; cursor: not-allowed; }
+.talk-social__icon { position: absolute; inset-inline-start: 16px; font-weight: 800; }
+@keyframes talk-social-enter { from { opacity: 0; transform: translateY(16px) scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .talk-social__button { animation: none; transition: none; } }
 .talk-reacts { display: flex; flex-wrap: wrap; gap: 6px; }
 .talk-reacts[hidden], .talk-notice[hidden] { display: none; }
 .talk-react { min-width: 44px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer; }

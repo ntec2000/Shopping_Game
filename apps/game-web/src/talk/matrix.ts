@@ -12,7 +12,7 @@ import { PUBLIC_PROFILE, publicStatus } from './profile-extra-data.ts';
 
 export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
 export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean; /** 방 상태: '종류|키' → 마지막 값 (방 종류·권한·규칙·우리 기능) */ state: Map<string, TEvent>; /** 이 방에 대한 내 설정 */ mine: Map<string, Record<string, unknown>> }
-export interface Session { userId: string; token: string }
+export interface Session { userId: string; token: string; deviceId?: string }
 export const PIN_KEY = 'kkb-talk-pin'; // PIN으로 잠근 로그인 (pin.ts)
 export type Rooms = Map<string, Room>;
 
@@ -27,6 +27,14 @@ export class MatrixError extends Error {
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
+function loginSession(value: unknown): Session {
+  const response = value && typeof value === 'object' ? value as { user_id?: unknown; access_token?: unknown; device_id?: unknown } : {};
+  if (typeof response.user_id !== 'string' || !response.user_id || typeof response.access_token !== 'string' || !response.access_token || (response.device_id !== undefined && (typeof response.device_id !== 'string' || !response.device_id))) {
+    throw new MatrixError(0, 'BAD_LOGIN_RESPONSE', '로그인 응답을 확인하지 못했어요. 다시 시도해 주세요.');
+  }
+  return { userId: response.user_id, token: response.access_token, ...(typeof response.device_id === 'string' ? { deviceId: response.device_id } : {}) };
+}
 
 function applyEvent(room: Room, e: Ev) {
   const c = e.content ?? {};
@@ -66,7 +74,7 @@ function applyEvent(room: Room, e: Ev) {
 }
 function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
   if (!e.event_id || room.msgs.some((m) => m.id === e.event_id)) return;
-  const ts = e.origin_server_ts ?? 0;
+  const ts = typeof e.origin_server_ts === 'number' && Number.isFinite(e.origin_server_ts) && e.origin_server_ts >= 0 && e.origin_server_ts <= 8_640_000_000_000_000 ? e.origin_server_ts : 0;
   room.msgs.push({ id: e.event_id, sender: e.sender, body, ts, ...(!more.deleted && { content: e.content }), ...more });
   sawUntil(room, e.sender, ts); // 글을 쓴 사람은 그 앞까지 읽은 것으로 본다
 }
@@ -90,10 +98,12 @@ export function applySync(rooms: Rooms, res: SyncRes) {
   };
   for (const id of Object.keys(res.rooms?.leave ?? {})) rooms.delete(id);
   for (const [id, j] of Object.entries(res.rooms?.join ?? {})) {
+    const first = !rooms.has(id) || rooms.get(id)?.invite;
     const r = get(id, false);
     for (const e of j.account_data?.events ?? []) r.mine.set(e.type, e.content);
     for (const e of j.account_data?.events ?? []) if (e.type === 'm.tag') r.fav = 'm.favourite' in ((e.content.tags as object | undefined) ?? {});
     if (j.timeline?.limited) { r.msgs = []; r.extra = []; r.prev = j.timeline.prev_batch ?? ''; } // 중간이 빠졌으므로 이어 붙이지 않고, 앞부분은 '이전 대화'로 받는다
+    else if (first) r.prev = j.timeline?.prev_batch ?? '';
     for (const e of [...(j.state?.events ?? []), ...(j.timeline?.events ?? [])]) applyEvent(r, e);
     for (const e of j.ephemeral?.events ?? []) {
       if (e.type === 'm.typing') r.mine.set('m.typing', { user_ids: Array.isArray(e.content.user_ids) ? e.content.user_ids.filter((u): u is string => typeof u === 'string' && u.length <= 255 && r.members[u]?.membership === 'join').slice(0, 300) : [], at: Date.now() });
@@ -105,7 +115,10 @@ export function applySync(rooms: Rooms, res: SyncRes) {
     }
     r.unread = j.unread_notifications?.notification_count ?? r.unread;
   }
-  for (const [id, i] of Object.entries(res.rooms?.invite ?? {})) for (const e of i.invite_state?.events ?? []) applyEvent(get(id, true), e);
+  for (const [id, i] of Object.entries(res.rooms?.invite ?? {})) {
+    const room = get(id, true);
+    for (const e of i.invite_state?.events ?? []) applyEvent(room, e);
+  }
 }
 
 /** 방 상태 값 하나. 없으면 빈 객체 */
@@ -175,15 +188,15 @@ export class MatrixClient {
   constructor(session: Session, base = '') { this.session = session; this.base = base; this.me = { name: session.userId.slice(1).split(':')[0]! }; }
 
   static async login(user: string, password: string, base = ''): Promise<Session> {
-    const r = await request<{ user_id: string; access_token: string }>(base, 'POST', '/login', undefined, {
+    const r = await request<{ user_id?: unknown; access_token?: unknown; device_id?: unknown }>(base, 'POST', '/login', undefined, {
       type: 'm.login.password', identifier: { type: 'm.id.user', user }, password, initial_device_display_name: '까까바톡 웹' });
-    return { userId: r.user_id, token: r.access_token };
+    return loginSession(r);
   }
 
   static async loginToken(token: string, base = ''): Promise<Session> {
-    const r = await request<{ user_id: string; access_token: string }>(base, 'POST', '/login', undefined,
+    const r = await request<{ user_id?: unknown; access_token?: unknown; device_id?: unknown }>(base, 'POST', '/login', undefined,
       { type: 'm.login.token', token, initial_device_display_name: '까까바톡 웹' });
-    return { userId: r.user_id, token: r.access_token };
+    return loginSession(r);
   }
 
   private call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) { return request<T>(this.base, method, path, this.session.token, body, signal); }
@@ -200,6 +213,7 @@ export class MatrixClient {
       try {
         const res = await this.call<SyncRes>('GET', `/sync?filter=${filter}&timeout=${this.since ? 25_000 : 0}${this.since ? `&since=${encodeURIComponent(this.since)}` : ''}`, undefined, signal);
         const known = new Set([...this.rooms.values()].filter((r) => !r.invite).map((r) => r.id)); // 방금 들어온 방의 지난 글은 알리지 않는다
+        const seen = new Map([...this.rooms].map(([id, room]) => [id, new Set(room.msgs.map((m) => m.id))]));
         applySync(this.rooms, res);
         for (const e of res.account_data?.events ?? []) this.account.set(e.type, e.content);
         for (const e of res.account_data?.events ?? []) if (e.type === 'm.push_rules') {
@@ -212,7 +226,7 @@ export class MatrixClient {
         if (changed) this.onChange();
         for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
           const room = this.rooms.get(id)!, m = isChat(room) && (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
-          if (m && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true) this.onMessage(room, m);
+          if (m && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
         }
       } catch (e) {
         if (signal.aborted) return;
@@ -325,7 +339,7 @@ export class MatrixClient {
   async setStatus(text: string) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/${STATUS}`, { [STATUS]: text }); await this.loadMe(); }
   async loadMe() {
     const p = await this.profile(this.session.userId);
-    this.me = { name: p.name || this.me.name, avatar: p.avatar, status: p.status, extra: p.extra }; this.onChange();
+    this.me = { name: p.name || this.session.userId.slice(1).split(':')[0]!, avatar: p.avatar, status: p.status, extra: p.extra }; this.onChange();
   }
   async setName(displayname: string) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); }
   async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); }
@@ -333,9 +347,9 @@ export class MatrixClient {
   read(room: Room) {
     if (room.mine.get('m.marked_unread')?.unread === true) { room.mine.set('m.marked_unread', { unread: false }); void this.setAccount('m.marked_unread', { unread: false }, room.id).catch(() => {}); }
     const last = room.msgs.at(-1);
-    if (!last || last.sender === this.session.userId || this.readSent.get(room.id) === last.id) return Promise.resolve();
+    if (!last || this.readSent.get(room.id) === last.id) return Promise.resolve();
     this.readSent.set(room.id, last.id); // 같은 글에 두 번 보내지 않는다 (읽음 소식 → 다시 그리기 → 읽음 …이 돌지 않게)
-    return this.call('POST', `/rooms/${encodeURIComponent(room.id)}/receipt/m.read/${encodeURIComponent(last.id)}`, {}).catch((e: unknown) => { this.readSent.delete(room.id); throw e; });
+    return this.call('POST', `/rooms/${encodeURIComponent(room.id)}/receipt/m.read/${encodeURIComponent(last.id)}`, {}).catch((e: unknown) => { if (this.readSent.get(room.id) === last.id) this.readSent.delete(room.id); throw e; });
   }
   join(roomId: string) { return this.call('POST', `/join/${encodeURIComponent(roomId)}`, {}); }
   leave(roomId: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/leave`, {}); }
@@ -353,16 +367,20 @@ export class MatrixClient {
   /** JPEG 사진을 올리고 방에 보낸다 */
   async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {
     this.ensureWritable(roomId);
+    if (jpeg.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
     await this.post(roomId, { msgtype: 'm.image', body: '사진.jpg', url: await this.upload(jpeg, 'photo.jpg'), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
   }
   async sendFile(roomId: string, file: File, txn: string) {
     this.ensureWritable(roomId);
+    if (file.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
     const mimetype = file.type || 'application/octet-stream';
     await this.post(roomId, { msgtype: 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
   }
   async upload(data: Blob, name: string): Promise<string> {
     const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });
-    return (await readJson(res) as { content_uri: string }).content_uri;
+    const uri = (await readJson(res) as { content_uri?: unknown }).content_uri;
+    if (!MXC.test(str(uri))) throw new MatrixError(0, 'BAD_MEDIA', '파일을 올리지 못했어요. 다시 시도해 주세요.');
+    return str(uri);
   }
   /** 화면에 그려도 안전한 형식의 사진만 돌려준다 */
   async image(mxc: string): Promise<Blob> {
@@ -376,7 +394,23 @@ export class MatrixClient {
     const res = await fetch(`${this.base}/_matrix/client/v1/media/download/${encodeURIComponent(m[1]!)}/${m[2]}`, { headers: { Authorization: `Bearer ${this.session.token}` }, signal: AbortSignal.timeout(120_000) });
     if (!res.ok) await readJson(res);
     if (Number(res.headers.get('content-length') ?? 0) > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일이 너무 커요.');
-    return res.blob();
+    if (!res.body) return new Blob([], { type: res.headers.get('content-type') ?? '' });
+    const reader = res.body.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_FILE) {
+          await reader.cancel().catch(() => {});
+          throw new MatrixError(0, 'BAD_MEDIA', '파일이 너무 커요.');
+        }
+        chunks.push(new Uint8Array(value));
+      }
+    } finally { reader.releaseLock(); }
+    return new Blob(chunks, { type: res.headers.get('content-type') ?? '' });
   }
   /** 톡 계정 없애기. 비밀번호를 한 번 더 확인하고, 되돌릴 수 없다. 비밀번호가 틀리면 M_FORBIDDEN */
   async deactivate(password: string) {

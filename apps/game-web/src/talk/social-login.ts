@@ -1,5 +1,5 @@
 // Lucian UX/UI Prompt #402 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#402
-import { h } from '../ui/dom.ts';
+import { h, tr } from '../ui/dom.ts';
 import { safeTransport } from './matrix.ts';
 const KEY = 'kkb-sso-state';
 type Provider = { id: string; name: string };
@@ -30,25 +30,26 @@ export function takeSocialToken(url: URL, storage: () => Storage, clearUrl: (pat
   return token;
 }
 
+const LOOK = { '카카오': ['kakao', '●'], '네이버': ['naver', 'N'], Apple: ['apple', 'A'], Google: ['google', 'G'] } as const;
 export function socialLoginPreview(): HTMLElement {
   const status = h('p', { class: 'muted', role: 'status' }, '간편 로그인 설정을 확인하고 있어요.');
   const stack = h('div', { class: 'talk-social__stack' });
   const render = (providers: Provider[]) => {
-    const names = ['카카오', '네이버', 'Apple', 'Google'] as const;
+    const names = (['카카오', '네이버', 'Google', 'Apple'] as const).filter((name) => name !== 'Apple' || findSocialProvider(providers, name)); // Apple은 서버에 등록한 뒤에만 보인다
     const supported = names.map((name) => findSocialProvider(providers, name));
     stack.replaceChildren(...names.map((name) => {
       const provider = findSocialProvider(providers, name);
-      const b = h('button', { class: 'talk-social__button', type: 'button', disabled: !provider }, `${name} 로그인${provider ? '' : ' · 준비 중'}`);
-      if (provider) b.addEventListener('click', () => { try { startSocial(provider.id); } catch (error) { status.textContent = error instanceof Error ? error.message : '간편 로그인을 시작할 수 없어요.'; } });
+      const b = h('button', { class: `talk-social__button talk-social__button--${LOOK[name][0]}`, type: 'button', disabled: !provider }, h('span', { class: 'talk-social__icon', 'aria-hidden': 'true' }, LOOK[name][1]), h('span', {}, `${name} 로그인`, provider ? null : ' · 준비 중'));
+      if (provider) b.addEventListener('click', () => { try { startSocial(provider.id); } catch (error) { status.textContent = tr(error instanceof Error ? error.message : '간편 로그인을 시작할 수 없어요.'); } });
       return b;
     }));
-    status.textContent = supported.some(Boolean) ? '사용할 수 있는 계정으로 로그인하세요.' : '간편 로그인 연결을 준비하고 있어요. 시험 계정으로 로그인해 주세요.';
+    status.textContent = tr(supported.some(Boolean) ? '사용할 수 있는 계정으로 로그인하세요.' : '간편 로그인 연결을 준비하고 있어요. 아이디로 로그인해 주세요.');
   };
   render([]);
   void fetch('/_matrix/client/v3/login', { signal: AbortSignal.timeout(10000) }).then(async (r) => {
     if (!r.ok) throw new Error('login flows');
     const body = await r.json() as { flows?: Flow[] };
     render((body.flows?.find((f) => f.type === 'm.login.sso')?.identity_providers ?? []).filter((p) => typeof p.id === 'string' && typeof p.name === 'string'));
-  }).catch(() => { status.textContent = '간편 로그인 설정을 확인할 수 없어요. 시험 계정으로 로그인해 주세요.'; });
+  }).catch(() => { status.textContent = tr('간편 로그인 설정을 확인할 수 없어요. 아이디로 로그인해 주세요.'); });
   return h('section', { class: 'talk-social', 'aria-labelledby': 'talk-social-title' }, h('h3', { id: 'talk-social-title' }, '간편 로그인'), status, stack);
 }
