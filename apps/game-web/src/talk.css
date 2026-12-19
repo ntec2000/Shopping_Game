@@ -17,6 +17,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-login { max-width: 420px; margin-inline: auto; padding-top: 24px; text-align: center; }
 .talk-login .field { text-align: start; }
 .talk-login__logo { width: 64px; height: 64px; margin: 0 auto 12px; }
+.talk-keep { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; font-weight: 700; } .talk-keep input { width: 22px; height: 22px; }
 .talk-login__or { display: flex; align-items: center; gap: 12px; margin: 20px 0 8px; color: var(--ink-3); font-size: .875rem; }
 .talk-login__or::before, .talk-login__or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .talk-safety { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--surface-2); font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .04em; text-align: center; }

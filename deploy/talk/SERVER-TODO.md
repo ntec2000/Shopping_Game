@@ -55,6 +55,17 @@
 - 확인: 토큰 없이 부르면 401. `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/one-device.php`
 - 확인: 간편 로그인 계정으로 휴대폰에 로그인한 뒤 다른 브라우저에서 로그인하면 휴대폰이 로그아웃됩니다.
 
+## 5-2. 앱을 닫아도 오는 알림 (12-20 추가)
+
+따로 설치할 프로그램은 없습니다. 앱 묶음에 든 `talk-api/push.php`, `PushGate.php`, `LocalHttp.php`가 알림을 내보냅니다. 알림에는 "새 메시지가 도착했어요."와 방 번호만 들어가고, 대화 내용과 보낸 사람은 넣지 않습니다.
+1. 5번의 `C:\xampp\talk-api-config.php`에 `push` 줄을 넣습니다([예시](talk-api-config.example.php)). `C:\xampp\talk-push` 폴더는 저절로 생기고 안에 서명 열쇠(`vapid.pem`)가 들어갑니다. 웹 폴더 밖에 두고 백업에 넣습니다. 지우면 모두 알림을 다시 켜야 합니다.
+2. Apache 설정에 `Alias /_matrix/push/v1/notify` 줄을 넣고([예시](apache-kkakkabatalk-matrix.example.conf)) `httpd.exe -t`가 `Syntax OK`일 때만 다시 시작합니다.
+3. 확인
+   - `curl.exe -s https://kkakkabatalk.com/talk-api/push.php` → `key`와 `url`이 나옴. 503이면 1번 설정이 없는 것
+   - **Synapse가 도는 곳 안에서**(WSL이나 Docker면 그 안에서) `curl -s -X POST -d '{}' https://kkakkabatalk.com/_matrix/push/v1/notify` → `INVALID_REQUEST`. 응답이 없으면 공유기가 안에서 밖 주소로 돌아오는 길을 막은 것입니다. 그때는 `push.url`을 Synapse에서 닿는 안쪽 주소로 바꾸고, 안쪽 주소면 `homeserver.yaml`의 `ip_range_whitelist`에 그 주소 하나만 넣습니다
+   - 서버 PC에서 밖으로 나가는 HTTPS(443)가 열려 있어야 합니다
+- 설정 전에는 앱이 "앱이 열려 있을 때 알려 드려요"라고만 안내합니다.
+
 ## 6. P2P 파일 전송 중계 서버(TURN)
 1. coturn 설치 (Docker `coturn/coturn` 또는 WSL), [turnserver.example.conf](turnserver.example.conf) 적용, 무작위 비밀값 하나 만들기
 2. 공유기에서 3478(UDP·TCP), 5349(TCP), 49160-49200(UDP)을 서버 PC로 연결 (공유기 관리자 접속이 필요)

@@ -2,6 +2,7 @@ import { h, toast, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { addPasskey, b64u, openWithPasskey, openWithPin, passkeyCreateOptions, passkeyGetOptions, pinOk, prfOf, sealWithPin, type Session as Sealed, type Vault } from './kit/login.ts';
 import { PIN_KEY, type Session } from './matrix.ts';
+import { putSession } from './session-storage.ts';
 
 /** PIN으로 빠르게 열기: 로그인 정보를 이 기기 안에만 잠가 둔다. shortcut: 6자리라 기기 저장소를 통째로 빼내면 풀 수 있다, 지문(패스키)을 붙이면 더 안전하다 */
 export function readVault(): Vault | null {
@@ -43,7 +44,7 @@ export function openPinSetup(s: Session, changed: () => void) {
       toast(ok ? '이제 지문·얼굴로 열 수 있어요' : '켜지 못했어요. 취소했거나 이 기기가 지원하지 않아요. PIN은 그대로 쓸 수 있어요.', ok ? undefined : 'err');
       if (ok) box.close();
     }));
-    off.addEventListener('click', () => { localStorage.removeItem(PIN_KEY); box.close(); toast('PIN을 껐어요. 다음에는 비밀번호로 들어와요.'); changed(); });
+    off.addEventListener('click', () => { localStorage.removeItem(PIN_KEY); putSession(s); box.close(); toast('PIN을 껐어요.'); changed(); });
     const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, 'PIN 잠금'), h('p', { class: 'muted' }, on.passkey ? 'PIN과 지문·얼굴로 열 수 있어요.' : 'PIN으로 열 수 있어요.'), on.passkey || !('credentials' in navigator) ? null : finger, off), { label: 'PIN 잠금' });
     return;
   }
@@ -56,7 +57,7 @@ export function openPinSetup(s: Session, changed: () => void) {
     ev.preventDefault();
     if (!pinOk(a.value)) { toast('숫자 6자리로, 같은 숫자나 이어지는 숫자는 피해 주세요.', 'err'); return; }
     if (a.value !== b.value) { toast('두 번 넣은 PIN이 달라요.', 'err'); return; }
-    void withBusy(btn, async () => { try { await setPin(s, a.value); m.close(); toast('이제 PIN으로 열 수 있어요'); changed(); } catch { toast('이 기기에는 저장할 수 없어요.', 'err'); } });
+    void withBusy(btn, async () => { try { await setPin(s, a.value); putSession(s); m.close(); toast('이제 PIN으로 열 수 있어요'); changed(); } catch { toast('이 기기에는 저장할 수 없어요.', 'err'); } });
   });
 }
 

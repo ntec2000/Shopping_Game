@@ -60,6 +60,7 @@ function mediaUrl(c: Record<string, unknown>): string {
 function applyEvent(room: Room, e: Ev, opened = false) {
   const c = e.content ?? {}, said = e.type === 'm.room.message' || EXTRA.test(e.type);
   if (opened && !said) return; // 비밀 글 속에 방 이름·삭제 같은 명령을 숨겨 보낼 수 없게
+  if (e.state_key === undefined && /^m\.room\.(name|encryption|pinned_events)$/.test(e.type)) return; // 권한 없는 사람이 보통 글처럼 보낸 방 설정은 따르지 않는다
   if (room.encrypted && said && !opened && e.type !== 'm.reaction') { push(room, e, '암호로 잠기지 않은 채 온 글이라 보여 드리지 않아요', { deleted: true }); return; }
   if (e.state_key !== undefined && e.type !== 'm.room.member') room.state.set(`${e.type}|${e.state_key}`, { event_id: e.event_id ?? '', sender: e.sender, type: e.type, origin_server_ts: e.origin_server_ts ?? 0, content: c });
   if (e.type === 'm.room.name') room.title = str(c.name);

@@ -17,7 +17,7 @@ const joined = (events: unknown[], limited = false) => ({ next_batch: 's', rooms
 
 test('톡: 암호화 방의 사진과 파일은 업로드 전에 차단한다', async () => {
   const c = new MatrixClient({ userId: ME, token: 'test' }, 'http://127.0.0.1:1');
-  applySync(c.rooms, joined([{ type: 'm.room.encryption', sender: ME, content: {} }]));
+  applySync(c.rooms, joined([{ type: 'm.room.encryption', sender: ME, state_key: '', content: {} }]));
   const blocked = (e: unknown) => e instanceof MatrixError && e.code === 'ENCRYPTED';
   await assert.rejects(c.sendImage('!a:x', new Blob(['image']), 1, 1, 'a'), blocked);
   await assert.rejects(c.sendFile('!a:x', new File(['file'], 'test.txt'), 'b'), blocked);
@@ -320,4 +320,12 @@ test('친구 추가·차단·상태 메시지·일정이 톡 계정에 남는다
     again.account.set(CAL, { events: [{ id: 1 }, null, 'x'] });
     assert.deepEqual(myEvents(again), []); // 모양이 틀린 값은 버린다
   } finally { s.closeAllConnections(); s.close(); }
+});
+
+test('톡: 보통 글로 위장한 방 설정은 따르지 않는다', () => {
+  const rooms = new MatrixClient({ userId: ME, token: 't' }).rooms;
+  applySync(rooms, joined([{ type: 'm.room.name', event_id: '$n', sender: ME, state_key: '', content: { name: '진짜 이름' } }, { type: 'm.room.name', event_id: '$f', sender: YOU, content: { name: '가짜 이름' } },
+    { type: 'm.room.encryption', event_id: '$e', sender: YOU, content: {} }, { type: 'm.room.pinned_events', event_id: '$p', sender: YOU, content: { pinned: ['$x'] } }]));
+  const r = [...rooms.values()][0]!;
+  assert.equal(r.title, '진짜 이름'); assert.ok(!r.encrypted); assert.deepEqual(r.pinned ?? [], []);
 });

@@ -5,7 +5,7 @@ import { openModal } from '../ui/modal.ts';
 import { icBack } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
-import { fullId, MAX_FILE, others, roomTitle, stateOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { fullId, kindOf, MAX_FILE, others, roomTitle, stateOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
 import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
@@ -304,6 +304,7 @@ export function roomPage(id: string): Page {
   const body = talkPage('채팅', (c) => {
     const r = c.rooms.get(id), me = c.session.userId;
     if (!r || r.invite) return joinBox;
+    if (kindOf(r) === 'board') { location.replace(`#/board/${encodeURIComponent(id)}`); return []; } // 알림은 게시판인지 모르고 이 주소로 온다
     const key = draftKeyOf(me, id);
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } updateLengthHint(); }
     const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = roomTitle(r, me);

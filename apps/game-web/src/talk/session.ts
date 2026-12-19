@@ -15,10 +15,8 @@ import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 import { deviceFor, dropStore, forgetDevice, keepDevice, keptDevice } from './crypt-device.ts';
-import { loadTalkSession, saveTalkSession } from './session-storage.ts';
+import { dropSession, keepOn, putSession, savedSession, setKeep, watchSession } from './session-storage.ts';
 
-// shortcut: 시험 단계라 탭을 닫으면 로그아웃되는 sessionStorage. 정식 로그인 연동(까까바 회원) 때 바꾼다.
-const KEY = 'kkb-talk';
 export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 항상 지금 값이 보인다
 const views = new Set<() => void>();
 export const paint = () => {
@@ -42,6 +40,7 @@ function begin(s: Session) {
   mine.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
   void client.start();
+  void import('./push.ts').then((x) => { if (client === mine) x.renewPush(mine); }).catch(() => {});
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
   void Promise.all([import('./ring.ts'), import('./anniv-watch.ts')]).then(([r, a]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine)); }).catch(() => {}); // 첫 화면 크기를 지키려고 나중에 받는다
 }
@@ -49,7 +48,7 @@ function begin(s: Session) {
 function resting(c: MatrixClient, room: Room) {
   return [...c.rooms.values()].some((w) => w.mine.get(W_QUIET)?.on === true && kindOf(w) === 'work' && (w === room || readSet(stateOf(w, W_SET)).links.includes(room.id)) && isQuiet(readQuiet(w.mine.get(W_QUIET)), Date.now()));
 }
-/** 보고 있지 않은 방의 새 글을 알린다. shortcut: 화면이 열려 있을 때만. 앱을 닫아도 오는 알림은 푸시 서버가 생기면 붙인다 */
+/** 보고 있지 않은 방의 새 글을 알린다. 화면이 열려 있을 때. 앱을 닫았을 때는 push.ts */
 function alertMsg(room: Room, m: Msg) {
   if (!client || roomHidden(client, room) || resting(client, room)) return;
   if (m.content?.[SUMMON] && client.account.get(SUMMON)?.off === true) return; // 긴급 호출 알림을 끈 사람에게는 카드만 남긴다
@@ -64,20 +63,24 @@ function alertMsg(room: Room, m: Msg) {
   catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', opts)); } // 안드로이드 크롬은 이 방법만 된다
 }
 export function end() {
+  if (client) try { dropSession(client.session.token); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
   dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); const k = client && ours(client.session); if (k && k.mark === mark) { forgetDevice(); dropStore(k.user, k.id); } client = null; faces.clear(); leaveShop();
-  try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
 }
 
 export function restore() {
   if (client) return;
-  const s = loadTalkSession(() => sessionStorage); if (s) begin(s);
+  let s: Session | null = null; try { s = savedSession(); if (s) putSession(s); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  if (s) begin(s);
 }
+watchSession(() => client?.session.token);
 /** 새로 로그인한 계정으로 시작 */
 function enter(s: Session) {
   if (ours(s)) keepDevice(s.userId, s.deviceId!); // 밀려난 옛 탭이 열쇠를 지우지 않게 표시를 바꾼다
-  if (!saveTalkSession(() => sessionStorage, s)) toast('브라우저 저장소를 사용할 수 없어 새로고침하면 로그아웃돼요.');
+  let saved = false; try { saved = putSession(s); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  if (!saved) toast('브라우저 저장소를 사용할 수 없어 새로고침하면 로그아웃돼요.');
   kicked = false; begin(s); paint();
 }
 
@@ -109,9 +112,11 @@ function loginForm(): HTMLElement {
   const id = h('input', { class: 'inp', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
   const pw = h('input', { class: 'inp', name: 'password', type: 'password', autocomplete: 'current-password', required: true });
   const btn = h('button', { class: 'btn btn--block', type: 'submit' }, '로그인');
+  const keep = h('input', { type: 'checkbox', checked: keepOn(), onchange: () => setKeep(keep.checked) });
   const form = h('form', { class: 'sheet talk-login' },
     h('img', { class: 'talk-login__logo', src: './kkakkaba-symbol.svg', alt: '' }), h('h2', {}, '까까바톡 로그인'),
     kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
+    h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
     socialLoginPreview(), h('p', { class: 'talk-login__or' }, h('span', {}, '또는')),
     h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
   form.addEventListener('submit', (ev) => {

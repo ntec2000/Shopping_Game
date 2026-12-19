@@ -9,7 +9,7 @@ let here: Session | null = null;
 export const rememberTalk = (s: Session) => { here = s; };
 /** 이 탭에 로그인한 톡 계정 (talk/session.ts가 저장) */
 export function savedTalkSession(): Session | null {
-  try { const s = JSON.parse(sessionStorage.getItem('kkb-talk') ?? 'null'); if (typeof s?.userId === 'string' && typeof s?.token === 'string' && s.token) return s; } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  try { const s = JSON.parse(sessionStorage.getItem('kkb-talk') ?? localStorage.getItem('kkb-talk') ?? 'null'); if (typeof s?.userId === 'string' && typeof s?.token === 'string' && s.token) return s; } catch { /* 저장소를 쓸 수 없는 환경 */ }
   return here;
 }
 
