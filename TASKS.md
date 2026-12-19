@@ -28,7 +28,7 @@
 2. `main`에 직접 푸시하지 않습니다. PR 하나에 한 가지 일.
 3. **상대 담당 폴더를 고쳐야 하면** 고치지 말고 "서로에게 요청"에 적어 넘깁니다. 급해서 고쳤다면 PR 설명에 파일 목록을 적습니다.
 4. API 모양이 바뀌면 Codex가 먼저 `docs/openapi.yaml`을 고치고, Claude가 화면을 맞춥니다.
-5. SQL 번호는 표에 먼저 적고 씁니다. **다음 번호: 0030.**
+5. SQL 번호는 표에 먼저 적고 씁니다. **다음 번호: 0033.**
 6. 한 PC에서 Claude가 Codex에 맡길 때(12-19부터): 저장소를 따로 복제한 폴더에서 `codex exec --sandbox workspace-write`로 부릅니다. 맡기는 글에는 고칠 폴더, 하면 안 되는 것, 끝난 기준을 적습니다.
    - 적용할 스킬도 함께 적습니다: 서버는 `php-pro`·`api-security-best-practices`, 화면은 `frontend-ui-engineering`, 공통은 `ponytail`(가장 작은 완전한 변경).
    - 만든 쪽이 아닌 AI가 검토하고, 실제 DB 시험까지 통과한 뒤에 커밋합니다. 검토는 작업마다 1~2번, 서로를 계속 부르지 않습니다.
@@ -43,14 +43,16 @@
 | 위 묶음의 서버 (`docs/tasks-talk-codex.md` 4-2) | Codex | | 요청 |
 | 전체 메뉴 3단 분류(대·중·소)·3D 그림·넘겨 보는 광고 배너·목록 사이 광고 (v16, #19 포함) | Claude | `claude/project-thread-f5c0ym` / #18 | 리뷰 대기 |
 | 첫 화면 JS 줄이기(mock API 나중에 불러오기, 70KB 이하) | Claude | `claude/project-thread-l6rxb6` | 초안 PR |
-| 톡 부품을 채팅 화면에 연결 (사용자 PC가 켜진 뒤) | Claude | `claude/kkakkabatalk-integration` (사용자 PC) | 대기 |
+| 톡 부품을 채팅 화면에 연결 | Claude | `claude/complete` | 완료 (12-19) |
 | SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19) |
 | 첨부 원본 삭제: 올린 사람 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19), 실제 Synapse 시험 전 |
 | 추천 카드 목록·집계, 포인트 봉투 서버 (SQL 0028) | Codex (검토 Claude) | `claude/talk-wire` | DB 시험 통과 (12-19), 봉투는 법률 확인 전 꺼 둠 |
-| 신고·제재 서버 (SQL 0029) | Codex (검토 Claude) | `claude/talk-wire` | DB 시험 통과 (12-19). 톡 서버 쪽 제재는 남음 |
+| 신고·제재 서버 (SQL 0029) | Codex (검토 Claude) | `claude/talk-wire` | DB 시험 통과 (12-19). 톡 서버 쪽 통로(`talk-admin.php`)도 만듦, 실제 Synapse 시험 전 |
 | 이메일 인증 서버 `/v1/auth/email/*` | Codex | | 요청 |
-| 쇼핑몰 주문 서버 (결제는 매장만) | Codex | | 요청 |
-| AI 요약·번역·쇼핑 도우미를 Ollama로 (talk-api) | Codex + Ollama | | 요청 |
+| 쇼핑몰 주문 서버 (결제는 매장만, SQL 0030) | Codex (화면·검토 Claude) | `claude/complete` | DB 시험 통과 (12-19), 스위치 `mall` 꺼 둠 |
+| 이색 경매 (SQL 0031) / 오늘의 목표·함께 모으기·상품 담기 (SQL 0032) | Codex (검토 Claude) | `claude/complete` | 스위치 `auction2`·`goals` 꺼 둠 |
+| 톡 대화방 도구·커뮤니티·게시판·스토리·장터 화면 | Codex (검토 Claude) | `claude/complete` | 모의 서버 시험 통과 (12-19), 실제 Synapse 시험 전 |
+| AI 요약·번역·쇼핑 도우미를 Ollama로 (talk-api) | Codex + Ollama (시험 Claude) | `claude/complete` | 연결 됨 (12-19), 작은 모델의 번역이 틀려 꺼 둠 |
 | Gemini·Claude 연결 (작업 보조 + 앱 AI 공급자 선택) | Codex + Gemini | | 사용자 지시 예정 |
 | 16개 언어 번역 검수 초안 | Gemini → Claude 반영 | | 요청 |
 | 공동구매·라이브 경매 확정, 단골 도장 QR 서명 | Codex | | 요청 |
