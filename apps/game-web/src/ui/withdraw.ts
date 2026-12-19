@@ -2,6 +2,7 @@
 import '../talk.css'; // 확인 칸·입력 칸 모양
 import { api, ApiFailure } from '../api/index.ts';
 import { TALK } from '../talk/flag.ts';
+import { MatrixError } from '../talk/matrix.ts';
 import { h, toast, withBusy } from './dom.ts';
 import { openModal } from './modal.ts';
 
@@ -27,23 +28,28 @@ export async function openWithdraw() {
     h('label', { class: 'talk-check' }, ok, '내용을 확인했어요'),
     c ? h('label', { class: 'field' }, '톡 비밀번호', pw) : null, btn);
   let talkGone = false; // 톡 계정은 지웠는데 쇼핑 기록에서 끊긴 경우: 다시 누르면 쇼핑부터 이어서 한다
-  const box = openModal(form, { label: '탈퇴', onClose: () => { if (talkGone) talk?.end(); } });
+  let unsure = false; // 톡 탈퇴를 보냈는데 답을 못 받은 경우: 다음에 토큰이 무효면 지워진 것이다
+  const box = openModal(form, { label: '탈퇴', onClose: () => { if (talkGone || unsure) talk?.end(); } });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     void withBusy(btn, async () => {
       const back = c?.onLogout;
       try {
         if (c && !talkGone) {
-          await api.summary(); // 쇼핑 연결을 먼저 확인한다: 톡 계정이 없어지면 새로 연결할 수 없다
+          await api.raw('POST', '/v1/me/withdraw', { confirm: '탈퇴', check: true }); // 쇼핑 탈퇴가 되는지 먼저 확인한다: 톡 계정이 없어지면 새로 연결할 수 없다
           c.onLogout = () => {};
-          await c.deactivate(pw.value);
+          try { await c.deactivate(pw.value); unsure = false; }
+          catch (e) {
+            if (!(unsure && (e as { code?: string }).code === 'M_UNKNOWN_TOKEN')) { unsure ||= !(e instanceof MatrixError) || e.status >= 500; throw e; }
+          }
           talkGone = true; c.stop();
         }
         await api.raw('POST', '/v1/me/withdraw', { confirm: '탈퇴' });
       } catch (e) {
-        if (c && back && !talkGone) c.onLogout = back;
+        if (c && back && !talkGone && !unsure) c.onLogout = back;
         toast((e as { code?: string }).code === 'M_FORBIDDEN' ? '비밀번호를 확인해 주세요.'
           : talkGone ? '톡 계정은 지웠지만 쇼핑 기록을 지우지 못했어요. 이 창을 닫지 말고 다시 눌러 주세요.'
+          : unsure ? '톡 서버의 답을 받지 못했어요. 이 창을 닫지 말고 비밀번호를 넣어 다시 눌러 주세요.'
           : e instanceof ApiFailure ? e.message : '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.', 'err');
         return;
       } finally { pw.value = ''; pw.required = !talkGone; }

@@ -480,7 +480,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [confirm], properties: { confirm: { type: string, const: 탈퇴 } } }
+            schema: { type: object, required: [confirm], properties: { confirm: { type: string, const: 탈퇴 }, check: { type: boolean, description: true면 탈퇴할 수 있는지만 확인 } } }
       responses:
         '200': { description: ok }
         '400': { description: CONFIRM_REQUIRED }

@@ -79,12 +79,16 @@ final class Link
     {
         if ($from === $target) return 0;
         $merged = 0;
+        $this->db->one('SELECT 1 FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$from]);
         $this->ledger->lockWallet($from); $this->ledger->lockWallet($target);
         $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$from])['balance'] ?? 0);
         if ($bal > 0) {
             $this->ledger->credit($from, -$bal, $outLabel, "merge:out:$from");
             $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$from");
+        } else {
+            $this->ledger->credit($target, 0, '다른 기기 합침', "merge:$from"); // 탈퇴할 때 옛 기기 기록까지 찾아 지우는 표시
         }
+        $this->db->run('DELETE FROM kg_link_codes WHERE user_id = ? AND used_at IS NULL', [$from]); // 합친 계정을 남은 코드로 다시 연결하지 못하게
         $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $from]);
         $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$from]); // 옛 기기 쿠키는 무효
         return $merged;

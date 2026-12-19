@@ -10,9 +10,17 @@ final class Ledger
 {
     public function __construct(private readonly Db $db, private readonly Config $cfg) {}
 
+    /** 탈퇴한 계정인지 (token_version 0). 탈퇴와 엇갈리지 않게 계정 행을 먼저 잠근다: 잠금 순서는 늘 계정 → 지갑 */
+    private function left(string $userId): bool
+    {
+        $a = $this->db->one('SELECT token_version FROM kg_accounts WHERE user_id = ? LOCK IN SHARE MODE', [$userId]);
+        return $a && (int) $a['token_version'] === 0;
+    }
+
     /** 지갑 행을 만들고 잠근다. 트랜잭션 안에서 호출. */
     public function lockWallet(string $userId): array
     {
+        if ($this->left($userId)) throw new ApiError(401, 'UNAUTHORIZED', '탈퇴한 계정이에요');
         $this->db->run('INSERT IGNORE INTO kg_reward_wallets (user_id) VALUES (?)', [$userId]);
         return $this->db->one('SELECT * FROM kg_reward_wallets WHERE user_id = ? FOR UPDATE', [$userId]);
     }
@@ -30,6 +38,7 @@ final class Ledger
      */
     public function credit(string $userId, int $amount, string $reason, string $sourceKey): int
     {
+        if ($amount > 0 && $this->left($userId)) return 0; // 봉투 환불·낙찰 보상처럼 탈퇴 뒤에 오는 적립은 버린다
         $this->lockWallet($userId);
         $day = null; $cat = null;
         $prefix = explode(':', $sourceKey, 2)[0];

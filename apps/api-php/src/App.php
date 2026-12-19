@@ -166,7 +166,8 @@ final class App
             $this->moderation->assertAllowed($uid);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/me/withdraw' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) { // 멱등 기록도 남기지 않게 따로 처리
                 $this->rateLimit($uid);
-                return [200, (new Services\Withdraw($this->db))->run($uid, $req->json()), ['Set-Cookie' => $this->auth->clearCookie($req)]];
+                $body = $req->json(); $done = (new Services\Withdraw($this->db))->run($uid, $body);
+                return [200, $done, ($body['check'] ?? null) === true ? [] : ['Set-Cookie' => $this->auth->clearCookie($req)]];
             }
             if ($req->method === 'GET' && in_array(rtrim($req->path, '/'), ['/v1/rewards/summary', '/v1/summary'], true)) $this->envelopes->refundExpired($uid);
             $envelopeId = null;

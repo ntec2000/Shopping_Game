@@ -284,8 +284,8 @@ export class MatrixClient {
   async deactivate(password: string) {
     const ask = await fetch(`${this.base}/_matrix/client/v3/account/deactivate`, { method: 'POST', signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: '{}' });
-    const session = ask.status === 401 ? (await ask.json().catch(() => ({})) as { session?: unknown }).session : undefined;
-    if (typeof session !== 'string') throw new MatrixError(ask.status, 'UNKNOWN', '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
+    const { session, errcode } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string };
+    if (ask.status !== 401 || typeof session !== 'string') throw new MatrixError(ask.status, errcode ?? 'UNKNOWN', '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
     await this.call('POST', '/account/deactivate', { erase: true, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } });
   }
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }

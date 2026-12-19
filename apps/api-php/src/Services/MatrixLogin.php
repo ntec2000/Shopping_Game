@@ -42,6 +42,7 @@ final class MatrixLogin
         [$uid, $merged, $isNew] = $this->db->tx(function () use ($mxid, $current) {
             $own = $this->db->one('SELECT user_id FROM kg_matrix_accounts WHERE matrix_user_id = ? FOR UPDATE', [$mxid]);
             (new ReportSanctions($this->db))->assertAllowed(...array_values(array_unique(array_filter([$current, $own['user_id'] ?? null]))));
+            if (!$own && $this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE matrix_user_id = ?', [Withdraw::leftKey($mxid)])) throw new ApiError(403, 'LEFT_ACCOUNT', '탈퇴한 톡 계정이에요. 쇼핑을 다시 쓰려면 고객센터에 문의해 주세요');
             $freeGuest = $current !== null && $this->isFreeGuest($current);
             if ($own) {
                 $uid = $own['user_id'];
@@ -64,8 +65,8 @@ final class MatrixLogin
     /** 까까바 회원·다른 Matrix ID와 연결되지 않은 게스트 계정인지 (FOR UPDATE로 잠금) */
     private function isFreeGuest(string $uid): bool
     {
-        $a = $this->db->one('SELECT kind, linked_member_id FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$uid]);
-        if (!$a || $a['kind'] !== 'GUEST' || $a['linked_member_id'] !== null) return false;
+        $a = $this->db->one('SELECT kind, linked_member_id, token_version FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$uid]);
+        if (!$a || (int) $a['token_version'] === 0 || $a['kind'] !== 'GUEST' || $a['linked_member_id'] !== null) return false;
         return !$this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
     }
 

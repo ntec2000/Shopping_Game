@@ -8,6 +8,8 @@ use Kkb\Http\ApiError;
 
 /**
  * 탈퇴: POST /v1/me/withdraw {confirm:"탈퇴"}. 이 계정의 기록을 한 번에 지운다. 되돌릴 수 없다.
+ * {check:true}면 탈퇴할 수 있는지만 확인한다 (톡 계정을 지우기 전에 부른다).
+ * shortcut: 탈퇴와 같은 순간에 처리 중이던 다른 요청이 찜·멱등 기록 한 줄을 남길 수 있다. 포인트·할인권은 잠금으로 막는다.
  * 새 kg_* 표에 회원 번호 칸을 더하면 WIPE나 KEEP에 꼭 넣는다 (tests/WithdrawTest.php가 빠진 칸을 찾는다).
  */
 final class Withdraw
@@ -20,10 +22,13 @@ final class Withdraw
         'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
         'kg_raffle_tickets' => 'user_id', 'kg_rate_limits' => 'user_id', 'kg_reports' => 'user_id', 'kg_reviews' => 'user_id', 'kg_reward_ledger' => 'user_id', 'kg_reward_wallets' => 'user_id', 'kg_stamps' => 'user_id',
         'kg_video_sessions' => 'user_id', 'kg_video_watch_intervals' => 'user_id', 'kg_wheel_entries' => 'user_id', 'kg_bid_proxy' => 'member_id', 'kg_bid_viewers' => 'member_id', 'kg_bid_watch' => 'member_id',
-        'kg_rounds' => 'user_id', 'kg_matrix_accounts' => 'user_id', 'kg_accounts' => 'user_id',
+        'kg_rounds' => 'user_id',
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_accounts.user_id' => '빈 계정 표시 (token_version 0). 뒤늦은 적립을 막는다', 'kg_matrix_accounts.user_id' => '톡 아이디 변환값만 1년: 보상을 다시 받으려는 재연결 막기',
+        'kg_accounts.linked_member_id' => '비운다', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '초대한 사람의 초대 횟수',
+        'kg_bid_rounds.winner_member_id' => '지난 경매 결과', 'kg_haggle.winner' => '번호를 새로 바꾼다',
         'kg_bids.member_id' => '다른 참가자의 경매 결과', 'kg_live_rounds.winner_user_id' => '비운다', 'kg_prize_claims.user_id' => '이미 쓴 쿠폰은 매장 기록, 안 쓴 것은 지운다',
         'kg_gifts.from_user' => '받은 사람의 기록 (메모는 지운다)', 'kg_gifts.to_user' => '보낸 사람의 기록', 'kg_envelopes.from_user' => '받은 사람의 기록 (메모는 지운다)',
         'kg_community_reports.user_id' => '신고 처리 기록', 'kg_sanctions.user_id' => '제재 기록', 'kg_stores.owner_id' => '매장이 있으면 탈퇴 전에 정리',
@@ -34,21 +39,34 @@ final class Withdraw
     public function run(string $uid, array $body): array
     {
         if (($body['confirm'] ?? null) !== '탈퇴') throw ApiError::badRequest('CONFIRM_REQUIRED', '탈퇴 확인이 필요해요');
-        $this->db->tx(function () use ($uid) {
-            $this->db->one('SELECT 1 FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$uid]);
+        $check = ($body['check'] ?? null) === true;
+        $this->db->tx(function () use ($uid, $check) {
+            $this->lock($uid);
             if ($this->db->one('SELECT 1 FROM kg_stores WHERE owner_id = ? LIMIT 1', [$uid])) throw ApiError::conflict('STORE_OWNER', '운영 중인 매장이 있어요. 고객센터에서 매장을 먼저 정리해 주세요');
+            if ($check) return;
             for ($todo = [$uid], $done = []; $todo;) {
                 $u = array_pop($todo);
                 if (isset($done[$u])) continue;
                 $done[$u] = true;
                 // 이 계정에 합쳐진 옛 기기 계정의 기록도 함께 지운다. 따로 연결된 계정은 건드리지 않는다
+                if ($u !== $uid) $this->lock($u);
                 foreach ($this->db->all("SELECT SUBSTRING(source_key, 7) f FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'merge:%' AND source_key NOT LIKE 'merge:out:%'", [$u]) as $m) {
-                    if ($this->db->one('SELECT 1 FROM kg_accounts a LEFT JOIN kg_matrix_accounts x ON x.user_id = a.user_id WHERE a.user_id = ? AND a.linked_member_id IS NULL AND x.user_id IS NULL', [$m['f']])) $todo[] = $m['f'];
+                    if ($this->db->one('SELECT 1 FROM kg_accounts a LEFT JOIN kg_matrix_accounts x ON x.user_id = a.user_id WHERE a.user_id = ? AND a.linked_member_id IS NULL AND x.user_id IS NULL FOR UPDATE', [$m['f']])) $todo[] = $m['f'];
                 }
                 $this->wipe($u);
             }
         });
         return ['ok' => true];
+    }
+
+    /** 톡 아이디를 되돌려 읽을 수 없는 값으로 (MatrixLogin이 다시 연결을 막을 때 쓴다) */
+    public static function leftKey(string $mxid): string { return 'left:' . hash('sha256', $mxid); }
+
+    /** 계정 → 지갑 순서로 잠근다 (Ledger::lockWallet과 같은 순서) */
+    private function lock(string $u): void
+    {
+        $this->db->one('SELECT 1 FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$u]);
+        $this->db->one('SELECT 1 FROM kg_reward_wallets WHERE user_id = ? FOR UPDATE', [$u]);
     }
 
     private function wipe(string $u): void
@@ -58,6 +76,16 @@ final class Withdraw
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);
         $this->db->run("UPDATE kg_envelopes SET memo = '' WHERE from_user = ?", [$u]);
         $this->db->run('DELETE FROM kg_prize_claims WHERE user_id = ? AND used_at IS NULL', [$u]);
+        foreach ($this->db->all('SELECT id, entries, winner FROM kg_haggle WHERE entries LIKE ? FOR UPDATE', ["%$u%"]) as $h) { // 흥정 기록 안의 번호와 별명
+            $e = json_decode($h['entries'], true); $new = Game::uuid();
+            $e[$new] = ['nick' => '탈퇴한 회원'] + $e[$u]; unset($e[$u]);
+            $this->db->run('UPDATE kg_haggle SET entries = ?, winner = ? WHERE id = ?', [json_encode($e), $h['winner'] === $u ? $new : $h['winner'], $h['id']]);
+        }
+        $this->db->run("DELETE FROM kg_matrix_accounts WHERE matrix_user_id LIKE 'left:%' AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 YEAR");
+        if ($mx = $this->db->one('SELECT matrix_user_id m FROM kg_matrix_accounts WHERE user_id = ?', [$u])) {
+            $this->db->run('UPDATE kg_matrix_accounts SET matrix_user_id = ?, user_id = ?, created_at = UTC_TIMESTAMP(3) WHERE user_id = ?', [self::leftKey($mx['m']), Game::uuid(), $u]);
+        }
+        $this->db->run("UPDATE kg_accounts SET token_version = 0, linked_member_id = NULL, kind = 'GUEST' WHERE user_id = ?", [$u]);
         foreach (self::WIPE as $table => $col) $this->db->run("DELETE FROM $table WHERE $col = ?", [$u]);
     }
 }
