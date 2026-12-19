@@ -51,7 +51,7 @@
 | 이메일 인증 서버 `/v1/auth/email/*` | Codex | | 요청 |
 | 쇼핑몰 주문 서버 (결제는 매장만, SQL 0030) | Codex (화면·검토 Claude) | `claude/complete` | DB 시험 통과 (12-19), 스위치 `mall` 꺼 둠 |
 | 이색 경매 (SQL 0031) / 오늘의 목표·함께 모으기·상품 담기 (SQL 0032) | Codex (검토 Claude) | `claude/complete` | 스위치 `auction2`·`goals` 꺼 둠 |
-| 모임 가입 승인 서버·모임 목록 (`Community*.php`, `src/community/`, 합칠 때 SQL **0033**) | Codex | `codex/kkakkabatalk-next` | 진행 중. Claude는 만들지 않고 검토·합치기만 |
+| 모임 가입 승인 서버 (`Community*.php`, 합칠 때 SQL **0033**) | Codex (화면은 서버가 끝난 뒤 Claude) | `codex/kkakkabatalk-next` | 서버 진행 중 |
 | 종단간 암호화, 푸시, 실제 Synapse 확인, 첨부 원본 삭제 | Codex | `codex/kkakkabatalk-next` | 진행 중. Claude는 만들지 않고 검토·합치기만 |
 | 톡 대화방 도구·커뮤니티·게시판·스토리·장터 화면 | Codex (검토 Claude) | `claude/complete` | 모의 서버 시험 통과 (12-19), 실제 Synapse 시험 전 |
 | AI 요약·번역·쇼핑 도우미를 Ollama로 (talk-api) | Codex + Ollama (시험 Claude) | `claude/complete` | 연결 됨 (12-19), 작은 모델의 번역이 틀려 꺼 둠 |
