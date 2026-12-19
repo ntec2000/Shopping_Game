@@ -263,7 +263,7 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
 
-export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map' | 'perks' | 'codes' | 'poll' | 'cashback' | 'rankBonus';
+export type Feature = 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map' | 'perks' | 'codes' | 'poll' | 'cashback' | 'rankBonus' | 'mall' | 'assistant' | 'translate' | 'aiSummary';
 export type { NewsFeed, NewsItem } from '../news/ticker.ts';
 
 /** v9 작은 기능 (서버 Extras.php 와 같은 모양) */

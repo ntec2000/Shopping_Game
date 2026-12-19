@@ -90,3 +90,4 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-legal { display: flex; justify-content: center; gap: 16px; margin: 12px 0 0; }
 .talk-legal[hidden] { display: none; }
 .talk-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
+.talk-ai { margin: 8px 0; padding-left: 0; list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; } .talk-ai li { padding: 6px 0; }

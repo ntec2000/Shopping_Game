@@ -8,11 +8,18 @@ import { fullId, MAX_FILE, others, roomTitle, twins, unreadBy, type MatrixClient
 
 import { aggregate, type ReactionSum } from '../talk/kit/reactions.ts';
 import { notice, pin, unpin } from '../talk/kit/pins.ts';
+import { askAi } from '../talk/ai.ts';
+import { guessLang, summaryLines, summaryRequest } from '../talk/kit/together.ts';
+import { lang } from '../talk/i18n/index.ts';
+import { featureOn } from '../ui/features.ts';
 import { ctxCard, membersOf, mentionBar, openCtxSetting, openDrawer, openForward, openPoll, openReport, pollBox, reactionPicker, reactionRow } from '../talk/room-tools.ts';
 
 const clock = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' });
 const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
 const fileSize = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1e3))}KB`;
+
+/** AI 번역이 되는 말. 화면 말이 여기 없으면 영어로 옮긴다 */
+const toLang = () => { const l = lang().slice(0, 2); return ['ko', 'en', 'ja', 'zh'].includes(l) ? l : 'en'; };
 
 export function roomPage(id: string): Page {
   const title = h('h1', {}, '채팅'), log = h('ol', { class: 'talk-log', 'aria-label': '대화 내용' });
@@ -90,6 +97,10 @@ export function roomPage(id: string): Page {
       }) : null,
       room.encrypted || m.poll ? null : actBtn('전달', 'btn--ghost btn--block', async () => { box.close(); openForward(c, m); }),
       room.encrypted ? null : actBtn(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', 'btn--ghost btn--block', async () => { await c.setPinned(room.id, (room.pinned.includes(m.id) ? unpin : pin)(room.pinned, m.id)); box.close(); }),
+      room.encrypted || m.image || m.file || m.poll || m.body.length > 2000 || guessLang(m.body) === toLang() || !featureOn('translate') ? null : actBtn('번역', 'btn--ghost btn--block', async () => {
+        const { text } = await askAi<{ text: string }>(c, { kind: 'translate', text: m.body, to: toLang() });
+        box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, m.body), h('p', { class: 'talk-ai' }, text), h('p', { class: 'muted' }, 'AI 번역이라 틀릴 수 있어요.')), { label: '번역' });
+      }),
       m.image || m.file || m.poll ? null : actBtn('복사', 'btn--ghost btn--block', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
       mine ? actBtn('모두에게서 삭제', 'btn--ghost btn--block', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }) : actBtn('신고하기', 'btn--ghost btn--block', async () => { box.close(); openReport(c, room, m); })), { label: '메시지 메뉴' });
   }
@@ -126,6 +137,13 @@ export function roomPage(id: string): Page {
         actBtn('모아 보기', 'btn--ghost btn--sm', async () => { m.close(); openDrawer(parts(c).flatMap((x) => x.msgs), jump); }),
         actBtn(r.fav ? '목록 고정 풀기' : '목록 위에 고정', 'btn--ghost btn--sm', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }),
         actBtn(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', 'btn--ghost btn--sm', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }),
+        r.encrypted || !featureOn('aiSummary') ? null : actBtn('AI 요약', 'btn--ghost btn--sm', async () => {
+          const events = parts(c).flatMap((x) => x.msgs.filter((v) => !v.deleted && !v.poll).map((v) => ({ event_id: v.id, sender: v.sender, type: 'm.room.message', origin_server_ts: v.ts, content: { body: v.body } }))).sort((a, b) => a.origin_server_ts - b.origin_server_ts);
+          const req = summaryRequest(events, 0, (x) => r.members[x]?.name ?? x, { encrypted: r.encrypted });
+          if (!req.ok) { toast(req.why.replace('안 읽은 메시지', '불러온 메시지'), 'err'); return; }
+          const { text } = await askAi<{ text: string }>(c, { kind: 'summary', ...req.body });
+          m.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, `최근 ${req.count}개 요약`), h('ul', { class: 'talk-ai' }, ...summaryLines(text).map((x) => h('li', {}, x))), h('p', { class: 'muted' }, 'AI 요약이라 빠지거나 틀린 내용이 있을 수 있어요.')), { label: '대화 요약' });
+        }),
         r.encrypted ? null : actBtn('추천 카드', 'btn--ghost btn--sm', async () => { m.close(); openCtxSetting(); })), leave), { label: '대화방 정보' });
   });
 

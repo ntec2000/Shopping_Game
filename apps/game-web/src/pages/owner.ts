@@ -3,6 +3,7 @@ import { api } from '../api/index.ts';
 import { fmtWon, h, set, toast, withBusy } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
+import { ownerOrders } from './orders.ts';
 import { POPUP_PRICE } from '../market/rules.ts';
 import { couponCodeFromQr } from '../market/coupon-qr.ts';
 
@@ -44,7 +45,8 @@ export function ownerPage(): Page {
   const el = h('div', {});
   let stopScanner: (() => void) | undefined;
   let scannerGeneration = 0;
-  const pg: Page = { el, title: '사장님', dispose: () => { scannerGeneration++; stopScanner?.(); } };
+  let orders: ReturnType<typeof ownerOrders> | undefined;
+  const pg: Page = { el, title: '사장님', dispose: () => { scannerGeneration++; stopScanner?.(); orders?.stop(); } };
   const login = () => {
     const code = field('매장 코드', { placeholder: '예: s21:ABCD2345EF', autocomplete: 'off', spellcheck: 'false' });
     const b = h('button', { type: 'button', class: 'btn btn--block btn--lg' }, '들어가기');
@@ -53,9 +55,10 @@ export function ownerPage(): Page {
       h('p', {}, '관리자에게 받은 매장 코드를 넣어 주세요. 이 창을 닫으면 코드는 지워져요.'), code, b),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '여기서 할 수 있는 일')),
         h('ul', { class: 'how' }, h('li', {}, `팝업 광고: 1주 ${fmtWon(POPUP_PRICE)}, 계좌이체 후 관리자 확인`), h('li', {}, '경품: 무료 시식권 등을 선착순·무료 응모로'),
-          h('li', {}, '타임세일·후기 답글'))));
+          h('li', {}, '픽업 주문 받기'), h('li', {}, '타임세일·후기 답글'))));
   };
   async function load() {
+    orders?.stop();
     scannerGeneration++;
     stopScanner?.();
     if (api.mode === 'mock') { set(el, h('p', { class: 'notice' }, '미리보기에서는 사장님 화면을 쓸 수 없어요. 서버에 올린 뒤 매장 코드로 들어와 주세요.')); login(); return; }
@@ -113,10 +116,11 @@ export function ownerPage(): Page {
       return h('li', {}, h('b', {}, r.name), ' ', r.keywords.join(' · '), r.body ? h('p', {}, r.body) : null, t, b);
     };
     const logout = h('button', { type: 'button', class: 'btn btn--ghost btn--sm' }, '나가기');
-    logout.addEventListener('click', () => { scannerGeneration++; stopScanner?.(); setCode(''); login(); });
+    logout.addEventListener('click', () => { scannerGeneration++; stopScanner?.(); orders?.stop(); setCode(''); login(); });
     set(el,
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, d.store.name), logout),
         h('p', { class: 'num' }, `광고 포인트 ${d.adBalance.toLocaleString('ko-KR')}P`), d.store.bizNo ? null : h('p', { class: 'notice' }, '사업자 정보가 없어요. 관리자에게 사업자등록번호를 알려 주세요 (손님에게 판매자 정보로 보여요).')),
+      (orders = ownerOrders(call, fail)).el,
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '쿠폰 사용 처리')), redeem, scan, video,
         (() => { const b = h('button', { type: 'button', class: 'btn btn--block' }, '사용 완료로 바꾸기'); b.addEventListener('click', () => void withBusy(b, async () => { try { const r = await call<{ title: string }>('POST', '/v1/owner/prizes/redeem', { code: v(redeem) }); done(`「${r.title}」 사용 완료`); } catch (e) { fail(e); } })); return b; })()),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '월정액 광고'), h('span', { class: 'pill' }, '월 50,000원')),

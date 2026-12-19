@@ -22,6 +22,7 @@ import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } fr
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT_MODES, type ShootMode } from './minigames.ts';
 import { comboOf } from './combo.ts';
 import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plant, water, type FarmState } from '../farm/farm.ts';
+import { ordersMock } from './orders-mock.ts';
 import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
 import { sampleRows } from '../lotto/stats.ts';
 import { liveFeedSample } from './live-feed-sample.ts';
@@ -117,6 +118,7 @@ export class MockApi implements Api {
     const p = path.split('?')[0]!;
     if (p.startsWith('/v1/bid/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
       try { return bidMock(method, p, (body ?? {}) as object, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p.startsWith('/v1/orders')) { await delay(); try { return ordersMock(method, p, (body ?? {}) as Record<string, unknown>, (await this.stores()).stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
     if (p === '/v1/me/withdraw') { await delay(); return { ok: true } as T; }
     if (p === '/v1/me/nickname') { await delay(); return { nickname: String((body as { nickname?: string })?.nickname ?? '') } as T; }
     if (p === '/v1/feed/live') { await delay(); return liveFeedSample() as T; }

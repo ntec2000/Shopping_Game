@@ -5,6 +5,7 @@ import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
 import { leaveShop } from '../api/talk-shop.ts';
 import { MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
+import { KitError } from './kit/errors.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 
 // shortcut: 시험 단계라 탭을 닫으면 로그아웃되는 sessionStorage. 정식 로그인 연동(까까바 회원) 때 바꾼다.
@@ -58,7 +59,7 @@ export async function finishSocialLogin(): Promise<boolean> {
   sessionStorage.setItem(KEY, JSON.stringify(s)); begin(s); paint(); return true;
 }
 
-export const message = (e: unknown) => !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
+export const message = (e: unknown) => e instanceof KitError ? e.message : !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
   : e.code === 'M_FORBIDDEN' ? '할 수 없는 일이에요. 방에서 나왔거나 권한이 없을 수 있어요.'
   : e.code === 'M_LIMIT_EXCEEDED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.'
   : e.code === 'M_TOO_LARGE' ? '파일이 너무 커요.'

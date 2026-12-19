@@ -10,6 +10,8 @@ import { loading, retryView, exTag } from './common.ts';
 import { QUIZ_GAMES } from './quiz.ts';
 import { featureOn } from '../ui/features.ts';
 import { stampBox } from './extras.ts';
+import { orderSection } from './orders.ts';
+import { TALK } from '../talk/flag.ts';
 
 let cache: Promise<StoreCatalog> | null = null;
 export const loadStores = () => (cache ??= api.stores().catch((e) => { cache = null; throw e; }));
@@ -141,7 +143,9 @@ export function storesPage(): Page {
         }
         bar.el.hidden = !!q; status.hidden = !q; status.textContent = count ? `매장 ${count}곳을 찾았어요.` : '찾는 매장이 없어요.';
       });
-      set(el, search, status, bar.el,
+      const ai = h('div', {});
+      if (TALK && featureOn('assistant')) void import('../talk/finder.ts').then((x) => { const f = x.finder(cat.stores); if (f) ai.append(f); });
+      set(el, ai, search, status, bar.el,
         ...sections.map((group) => group.section),
         h('p', { class: 'notice' }, cat.notice));
       bar.watch(); page.dispose = bar.dispose;
@@ -163,7 +167,8 @@ export function storePage(id: string): Page {
       const stampSlot = h('div', {});
       const stampLoad = () => { if (featureOn('stamps')) api.stamps().then((v) => stampSlot.replaceChildren(h('h3', { class: 'stp__t' }, '⭐ 단골 스탬프'), stampBox(s.id, v, stampLoad)), () => {}); };
       stampLoad();
-      const bar = chipBar([{ id: 'st-menu', label: '메뉴', count: s.items.length }, { id: 'st-game', label: '게임' }, { id: 'st-info', label: '매장 정보' }], '매장 안내 바로 가기');
+      const order = featureOn('mall') ? orderSection(s, () => { resetStores(); void load(); }) : null;
+      const bar = chipBar([{ id: 'st-menu', label: '메뉴', count: s.items.length }, ...(order ? [{ id: 'st-order', label: '주문' }] : []), { id: 'st-game', label: '게임' }, { id: 'st-info', label: '매장 정보' }], '매장 안내 바로 가기');
       set(el,
         h('section', { class: 'sheet store-hero' },
           photoFan(s.items.map((i) => ({ art: () => productArt(i, s.hue, 'fan__art'), caption: i.name, sub: fmtWon(i.price) })), `${s.name} 상품 사진`),
@@ -173,7 +178,8 @@ export function storePage(id: string): Page {
         bar.el,
         h('section', { class: 'sheet', id: 'st-menu', 'aria-label': '메뉴' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '메뉴')),
-          h('ul', { class: 'menu' }, ...s.items.map((i) => h('li', {}, productArt(i, s.hue, 'menu__art'), h('p', { class: 'menu__name' }, i.name), h('p', { class: 'menu__price num' }, fmtWon(i.price)))))),
+          h('ul', { class: 'menu' }, ...s.items.map((i) => h('li', {}, productArt(i, s.hue, 'menu__art'), h('p', { class: 'menu__name' }, i.name), h('p', { class: 'menu__price num' }, fmtWon(i.price)), order?.stepper(i.id, i.name))))),
+        order?.el,
         h('section', { class: 'sheet', id: 'st-game', 'aria-label': '게임' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '이 매장 상품으로 게임')),
           h('div', { class: 'cta-row' },
@@ -185,7 +191,7 @@ export function storePage(id: string): Page {
           storeInfoList(s),
           s.items.some((i) => i.credit) ? h('p', { class: 'tr-credit' }, '사진: ', s.items.filter((i) => i.credit).map((i) => `${i.name} ${i.credit}`).join(' / '), ' (위키미디어 공용)') : null,
           stampSlot,
-          h('p', { class: 'notice' }, s.registered ? '관리자가 등록한 매장이에요. 게임 안에서는 주문할 수 없어요.' : '게임 안에서는 주문할 수 없어요.')),
+          h('p', { class: 'notice' }, `${s.registered ? '관리자가 등록한 매장이에요. ' : ''}${order ? '결제는 매장에서 해요.' : '게임 안에서는 주문할 수 없어요.'}`)),
         storeExtras(s.id));
       bar.watch(); page.dispose = bar.dispose;
     } catch { set(el, retryView(load)); }

@@ -37,6 +37,7 @@ export function mePage(): Page {
           h('a', { class: 'me__link', href: '#/history' }, h('b', {}, '포인트 내역'), h('small', {}, '적립·사용 기록')),
           h('a', { class: 'me__link', href: '#/exchange' }, h('b', {}, '할인권 교환'), h('small', {}, '1,000P → 1,000원')),
           h('a', { class: 'me__link', href: '#/prize?tab=wallet' }, h('b', {}, '내 지갑'), h('small', {}, '경품 쿠폰 QR')),
+          h('a', { class: 'me__link', href: '#/orders' }, h('b', {}, '내 주문'), h('small', {}, '매장 픽업 예약')),
           h('a', { class: 'me__link', href: '#/wallet' }, h('b', {}, '쿠폰 지갑'), h('small', {}, '바꾼 할인권 모두 보기')),
           h('a', { class: 'me__link', href: '#/inbox' }, h('b', {}, '알림함'), h('small', {}, '오늘 할 일')),
           h('a', { class: 'me__link', href: '#/perks', 'data-feature': 'perks' }, h('b', {}, '포인트 더 받기'), h('small', {}, '질문·조각·단계 보상·코드')),
