@@ -1,6 +1,6 @@
 import '../club.css';
 import { h } from '../ui/dom.ts';
-import { talkPage, txnId } from '../talk/session.ts';
+import { talkPage, txnId, paint } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -31,10 +31,13 @@ function compose(c: MatrixClient, r: Room) {
   });
 }
 export function storyPage(id?: string) {
-  return talkPage('스토리·블로그', (c) => {
+  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false;
+  void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
+  const page = talkPage('스토리·블로그', (c) => {
     const root = h('div', { class: 'club' }, link('커뮤니티', '#/club')), me = c.session.userId;
     const rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
     const mine = rooms.find((r) => !r.invite && owner(r) === me);
+    if (moment && (!id || rooms.some((r) => r.id === id && !r.invite))) root.append(moment.momentPanel(c));
     if (!mine) root.append(action('내 스토리 만들기', async () => {
       const checks = friends(c).map((user) => ({ user, input: h('input', { type: 'checkbox', 'aria-label': `${user} 초대` }) }));
       dialog('친구를 골라 주세요', [h('p', {}, '내가 초대한 친구만 읽을 수 있어요.'), ...checks.map((x) => h('label', {}, x.input, x.user))], async () => {
@@ -100,4 +103,6 @@ export function storyPage(id?: string) {
     for (const r of c.rooms.values()) if (r.invite && !r.encrypted && kindOf(r) === 'guestbook') root.append(panel(h('p', {}, '방명록 초대'), inviteButton(c, r)));
     return [root];
   });
+  const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
+  return { ...page, dispose: () => { disposed = true; clearInterval(timer); page.dispose?.(); } };
 }

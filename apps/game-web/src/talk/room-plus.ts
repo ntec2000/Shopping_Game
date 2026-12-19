@@ -2,7 +2,7 @@ import { h, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { stateOf, statesOf, twins, type MatrixClient, type Room, type Msg } from './matrix.ts';
 import type { TEvent } from './kit/event.ts';
-import { voiceContent, VOICE_MAX_MS, locationContent, readLocation } from './kit/media.ts';
+import { recentStickers, voiceContent, VOICE_MAX_MS, locationContent, readLocation } from './kit/media.ts';
 import { TODOS, addTodo, toggleTodo, sortTodos, nudgeContent, urgentContent, urgentStatus, silent, NUDGE, SLOW, SLOW_CHOICES, URGENT, SILENT, type Todo } from './kit/world.ts';
 import { BOOKMARKS, toggleBookmark, typingText, channelRoom, type Bookmark } from './kit/extras.ts';
 import { NOTE, ALBUM, noteContent, notesOf, albumContent } from './kit/world2.ts';
@@ -22,6 +22,8 @@ const uid = (v: unknown): v is string => text(v, 255) && /^@[^\s:]+:[^\s]+$/.tes
 const id = (v: unknown): v is string => text(v, 255) && !/[\u0000-\u001f]/.test(v);
 export const EMOJI = ['😊🌸', '🥰💗', '😂✨', '😭💧', '😎👍', '🙌🎉', '🙏💐', '💪🔥', '👋🌈', '🤗💕', '😴🌙', '🤔💭', '😋🍚', '☕🌞', '🐱🐾', '🐶❤️'] as const;
 const EMOJI_KEY = 'com.kkakkabatalk.emoji';
+export const RECENT_EMOJI = 'com.kkakkabatalk.recent_stickers';
+export const recentEmoji = (c: MatrixClient) => { const v = c.account.get(RECENT_EMOJI)?.items; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && EMOJI.some((e) => e === x)).slice(0, 24) : []; };
 const ATTEND = 'com.kkakkabatalk.attendance', DUES = 'com.kkakkabatalk.dues';
 export const asEvent = (m: Msg): TEvent => ({ event_id: m.id, sender: m.sender, type: 'm.room.message', origin_server_ts: m.ts, content: m.content ? obj(m.content) : { msgtype: 'm.text', body: m.body }, redacted: m.deleted });
 export const powerOf = (r: Room, user: string) => { const p = stateOf(r, 'm.room.power_levels'), n = obj(p.users)[user] ?? p.users_default; return num(n, -1000, 1000) ? n : 0; };
@@ -88,6 +90,8 @@ export async function expireMessages(c: MatrixClient, r: Room, now = Date.now())
 
 export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Room } | null; input: HTMLTextAreaElement; attach: () => void }) {
   await import('./room-plus.css');
+  const world = await import('./world-ui.ts');
+  const wire = await import('./world-wire.ts');
   const { actBtn, dataUrl, jpegBlob, txnId, roomHref } = await import('./session.ts');
   const { shrinkKeep } = await import('../ui/image.ts');
   let disposed = false, lastNudge = 0, expiring = false, ticks = 0;
@@ -218,7 +222,9 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
     const m = sheet('더하기', tile('📎', '사진·파일', async () => opts.attach()),
       typeof MediaRecorder !== 'undefined' && 'mediaDevices' in navigator ? tile('🎙️', '음성 메시지', voice) : null,
       navigator.geolocation ? tile('📍', '위치 보내기', locationOnce) : null,
-      tile('😊', '이모티콘', async () => { const box = sheet('이모티콘', h('div', { class: 'room-plus-emoji' }, ...EMOJI.map((emoji) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); box.close(); })))); }),
+      tile('😊', '이모티콘', async () => { const choose = (emoji: string) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); box.close(); }); const box = sheet('이모티콘', h('h3', {}, '최근 사용 (최대 24개)'), h('div', { class: 'room-plus-emoji' }, ...recentEmoji(c).map(choose)), h('h3', {}, '전체'), h('div', { class: 'room-plus-emoji' }, ...EMOJI.map(choose))); }),
+      tile('📷', '한 번만 보기 사진', async () => world.composeOnce(c, r)),
+      tile('🧩', '작은 앱 공유', async () => world.shareMini(c, r)),
       tile('👉', '콕 찌르기', async () => sheet('누구를 콕 찌를까요?', ...Object.entries(r.members).filter(([u, p]) => u !== c.session.userId && p.membership === 'join').map(([u, p]) => button(p.name.slice(0, 50), async () => { const last = Math.max(lastNudge, ...r.msgs.filter((v) => v.sender === c.session.userId && NUDGE in obj(v.content)).map((v) => v.ts)); await send(nudgeContent(c.session.userId, u, c.me.name.slice(0, 30), p.name.slice(0, 30), '', last)); lastNudge = Date.now(); })))),
       tile('❗', '꼭 확인', async () => composeMode('urgent')), tile('🌙', '조용히 보내기', async () => composeMode('silent')),
       tile('🔖', '내 할 일·책갈피', async () => saved()), tile('📝', '노트 쓰기', async () => write('노트 쓰기', noteContent)),
@@ -236,6 +242,8 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const card = (c: MatrixClient, r: Room, m: Msg): HTMLElement | null => {
     if (r.encrypted || m.deleted) return null;
+    if (wire.isOnce(m)) return world.onceCard(c, r, m);
+    if (m.content?.msgtype === 'com.kkakkabatalk.mini' || 'com.kkakkabatalk.mini' in (m.content ?? {})) return world.miniCard(r, m);
     const e = asEvent(m), content = e.content;
     if (!validPlus(e)) {
       if ([TOGETHER, GROUPBUY, CHALLENGE, MEETUP, ATTEND, DUES, EMOJI_KEY, SCORE, ROOM_EVENT, ALBUM, NUDGE].some((k) => k in content) || ['m.audio', 'm.location', NOTE].includes(String(content.msgtype))) return h('p', {}, '내용을 확인할 수 없는 메시지예요.');
@@ -284,7 +292,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   const messageTools = (c: MatrixClient, r: Room, m: Msg) => sheet('내 할 일·책갈피', button('내 할 일에 추가', async () => { await saveMessage(c, r, m, 'todo'); toast('내 할 일에 넣었어요.'); }), button(savedBookmarks(c).some((b) => b.eventId === m.id) ? '책갈피 해제' : '책갈피', async () => { await saveMessage(c, r, m, 'bookmark'); toast('책갈피를 바꿨어요.'); }));
   const manage = (c: MatrixClient, r: Room) => {
     if (r.encrypted) return;
-    sheet('채널·참여자 관리', ...Object.entries(r.members).filter(([, p]) => p.membership === 'join').map(([u, p]) => h('section', { class: 'room-plus-card' }, h('p', {}, `${p.name.slice(0, 50)} · ${ROLE_NAME[roleOf(powerOf(r, u))] || '참여자'}`),
+    sheet('채널·참여자 관리', powerOf(r, c.session.userId) >= 100 ? button('역할 이름표', async () => world.editRoles(c, r)) : null, ...Object.entries(r.members).filter(([, p]) => p.membership === 'join').map(([u, p]) => h('section', { class: 'room-plus-card' }, h('p', {}, `${p.name.slice(0, 50)} · ${ROLE_NAME[roleOf(powerOf(r, u))] || '참여자'}`),
       powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('promote', powerOf(r, c.session.userId), powerOf(r, u)) ? button(powerOf(r, u) >= 50 ? '부방장 해제' : '부방장으로', async () => confirm('이 사람의 방 관리 권한을 바꿀까요?', async () => { await changeMember(c, r, u, 'promote'); toast('권한을 바꿨어요.'); })) : null,
       powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('kick', powerOf(r, c.session.userId), powerOf(r, u)) ? button('내보내기', async () => confirm('이 사람을 방에서 내보낼까요?', async () => { await changeMember(c, r, u, 'kick'); toast('내보냈어요.'); })) : null)),
       button('새 채널 만들기', async () => { const name = input('채널 이름', 'text', 50); const m = sheet('새 채널', name, h('p', {}, '운영자만 글을 쓰는 새 방을 만들어요.'), button('만들기', async () => { current(); const body = channelRoom(safeText(name.value, 50), c.session.userId); const room = await c.create(body); m.close(); location.hash = roomHref(room); })); }));
@@ -300,7 +308,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const timer = setInterval(() => {
     refresh(); const value = opts.get(); if (!value || document.hidden || expiring || ++ticks % 5) return;
-    expiring = true; void Promise.all(twins(value.c.rooms, value.r, value.c.session.userId).map((r) => expireMessages(value.c, r))).catch(() => {}).finally(() => { expiring = false; });
+    expiring = true; void Promise.all(twins(value.c.rooms, value.r, value.c.session.userId).map(async (r) => { await expireMessages(value.c, r); await wire.deleteOpened(value.c, r); })).catch(() => {}).finally(() => { expiring = false; });
   }, 1000);
-  return { open, card, extras, messageTools, manage, typing, refresh, readOnly, isState: (m: Msg) => ROOM_EVENT in obj(m.content) || ALBUM in obj(m.content), dispose: () => { disposed = true; clearInterval(timer); onBlur(); opts.input.removeEventListener('input', onInput); opts.input.removeEventListener('blur', onBlur); cleanups.forEach((f) => f()); mediaCache.clear(); } };
+  return { pinDialog: world.pinDialog, open, card, extras, messageTools, manage, typing, refresh, readOnly, isState: (m: Msg) => ROOM_EVENT in obj(m.content) || ALBUM in obj(m.content), dispose: () => { disposed = true; clearInterval(timer); onBlur(); opts.input.removeEventListener('input', onInput); opts.input.removeEventListener('blur', onBlur); cleanups.forEach((f) => f()); mediaCache.clear(); } };
 }

@@ -8,14 +8,14 @@ import type { AddressInfo } from 'node:net';
 type Ev = { n: number; type: string; event_id: string; sender: string; state_key?: string; origin_server_ts: number; content: Record<string, unknown> };
 const NAME = 'kkakkabatalk.test';
 
-export function fakeMatrix(options: { schedule?: boolean; now?: () => number; knock?: boolean } = {}): Server {
+export function fakeMatrix(options: { schedule?: boolean; now?: () => number; knock?: boolean; profileExtra?: boolean } = {}): Server {
   let n = 0;
   const now = options.now ?? Date.now;
   const typing = new Map<string, { n: number; users: Map<string, number> }>();
   const delayed = new Map<string, { room: string; user: string; type: string; content: Record<string, unknown>; at: number }>();
   const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
   const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
-  const profiles = new Map<string, Record<string, string>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
+  const profiles = new Map<string, Record<string, unknown>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
   const gone = new Set<string>();
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
     const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: now(), content };
@@ -71,6 +71,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       return reply(200, sync(user, since));
     }
     if (p[0] === 'profile') {
+      if (req.method === 'PUT' && p[2] === 'com.kkakkabatalk.profile_public' && options.profileExtra === false) return reply(404, { errcode: 'M_UNRECOGNIZED', error: 'Profile fields unavailable' });
       if (req.method === 'PUT') {
         profiles.set(user, { ...profiles.get(user), ...body });
         for (const id of rooms.keys()) if (last(id, user)?.content.membership === 'join') add(id, user, 'm.room.member', member('join'), user);

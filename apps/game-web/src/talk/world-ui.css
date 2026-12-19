@@ -1,0 +1,11 @@
+.talk-world{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:100%;color:var(--ink);overflow-wrap:anywhere}
+.talk-world *{box-sizing:border-box;min-width:0;max-width:100%}
+.talk-world input,.talk-world select,.talk-world button,.talk-world a{min-height:44px}
+.talk-world button,.talk-world a{white-space:normal;overflow-wrap:anywhere}
+.talk-world input[type=checkbox]{min-width:44px;vertical-align:middle}
+.talk-world input:not([type=checkbox]),.talk-world select{width:100%}
+.talk-world section{padding:12px 0;border-bottom:1px solid var(--line)}
+.talk-world img{display:block;max-height:65vh;object-fit:contain}
+.talk-world a{color:var(--purple)}
+.talk-world label{display:block}
+.talk-world small{color:var(--ink)}

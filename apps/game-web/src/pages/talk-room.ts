@@ -7,7 +7,8 @@ import { actBtn, avatar, client, dataUrl, jpegBlob, message, paint, talkPage, tx
 import { fullId, MAX_FILE, others, roomTitle, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
 import { aggregate, type ReactionSum } from '../talk/kit/reactions.ts';
-import { notice, pin, unpin } from '../talk/kit/pins.ts';
+import { notice, unpin } from '../talk/kit/pins.ts';
+import { activePins, isOnce, roles, streak, mayState } from '../talk/world-wire.ts';
 import { askAi } from '../talk/ai.ts';
 import { guessLang, summaryLines, summaryRequest } from '../talk/kit/together.ts';
 import { lang } from '../talk/i18n/index.ts';
@@ -95,20 +96,20 @@ export function roomPage(id: string): Page {
     const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지'), h('p', { class: 'talk-quote' }, m.body),
       room.encrypted ? null : reactionPicker(c, room, m, sums, () => box.close()),
       room.encrypted ? null : actBtn('답장', 'btn--block', async () => { box.close(); setTimeout(() => setReply({ room: room.id, msg: m }, who)); }),
-      room.encrypted || m.deleted ? null : actBtn('내 할 일·책갈피', 'btn--ghost btn--block', async () => { box.close(); plus?.messageTools(c, room, m); }),
-      mine && !room.encrypted && !m.image && !m.file && !m.poll ? actBtn('수정', 'btn--ghost btn--block', async () => {
+      room.encrypted || m.deleted || isOnce(m) ? null : actBtn('내 할 일·책갈피', 'btn--ghost btn--block', async () => { box.close(); plus?.messageTools(c, room, m); }),
+      mine && !room.encrypted && !m.image && !m.file && !m.poll && !isOnce(m) ? actBtn('수정', 'btn--ghost btn--block', async () => {
         box.close();
         const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
         const save = actBtn('수정 내용 보내기', 'btn--block', async () => { const text = editInput.value.trim(); if (!text) { toast('메시지를 입력해 주세요.'); return; } await c.edit(room.id, m, text, txnId()); editor.close(); });
         const editor = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지 수정'), editInput, save), { label: '메시지 수정' }); editInput.focus();
       }) : null,
-      room.encrypted || m.poll ? null : actBtn('전달', 'btn--ghost btn--block', async () => { box.close(); openForward(c, m); }),
-      room.encrypted ? null : actBtn(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', 'btn--ghost btn--block', async () => { await c.setPinned(room.id, (room.pinned.includes(m.id) ? unpin : pin)(room.pinned, m.id)); box.close(); }),
+      room.encrypted || m.poll || isOnce(m) ? null : actBtn('전달', 'btn--ghost btn--block', async () => { box.close(); openForward(c, m); }),
+      room.encrypted || isOnce(m) || !mayState(room, c.session.userId, 'm.room.pinned_events') ? null : actBtn(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', 'btn--ghost btn--block', async () => { box.close(); if (room.pinned.includes(m.id)) await c.setPinned(room.id, unpin(room.pinned, m.id)); else plus?.pinDialog(c, room, m); }),
       room.encrypted || m.image || m.file || m.poll || m.body.length > 2000 || guessLang(m.body) === toLang() || !featureOn('translate') ? null : actBtn('번역', 'btn--ghost btn--block', async () => {
         const { text } = await askAi<{ text: string }>(c, { kind: 'translate', text: m.body, to: toLang() });
         box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, m.body), h('p', { class: 'talk-ai' }, text), h('p', { class: 'muted' }, 'AI 번역이라 틀릴 수 있어요.')), { label: '번역' });
       }),
-      m.image || m.file || m.poll ? null : actBtn('복사', 'btn--ghost btn--block', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
+      m.image || m.file || m.poll || isOnce(m) ? null : actBtn('복사', 'btn--ghost btn--block', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
       mine ? actBtn('모두에게서 삭제', 'btn--ghost btn--block', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }) : actBtn('신고하기', 'btn--ghost btn--block', async () => { box.close(); openReport(c, room, m); })), { label: '메시지 메뉴' });
   }
 
@@ -165,6 +166,9 @@ export function roomPage(id: string): Page {
     const key = `kkb-draft:${encodeURIComponent(me)}:${encodeURIComponent(id)}`;
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } }
     title.textContent = roomTitle(r, me);
+    const flame = streak(r, me);
+    title.title = flame ? `불러온 대화 기준 · 불꽃 ${flame.days}일` : '';
+    if (flame) title.textContent += ` · 🔥 ${flame.days}일`;
     const all = parts(c), end = atEnd(), name = (x: string) => r.members[x]?.name ?? x;
     const msgs = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(msgs.map(({ m }) => [m.id, m]));
     const sums = aggregate(all.flatMap((x) => x.extra), me);
@@ -174,9 +178,10 @@ export function roomPage(id: string): Page {
       const today = day.format(m.ts); if (today !== d) rows.push(h('li', { class: 'talk-day' }, d = today));
       const n = unreadBy(room, m), got = sums.get(m.id), src = m.replyTo ? byId.get(m.replyTo) : undefined;
       rows.push(h('li', { class: m.sender === me ? 'is-me' : m.mentions?.includes(me) ? 'is-called' : undefined, 'data-id': m.id },
-        m.sender === me ? null : h('b', {}, name(m.sender)),
+        m.sender === me ? null : h('b', {}, `${name(m.sender)}${!room.encrypted && roles(room).users[m.sender] ? ` · ${roles(room).users[m.sender]}` : ''}`),
+        m.sender === me && !room.encrypted && roles(room).users[me] ? h('small', {}, roles(room).users[me]) : null,
         m.replyTo ? h('small', { class: 'talk-quote' }, src ? `${name(src.sender)}: ${src.body}` : '이전 메시지에 답장') : null,
-        plus?.card(c, room, m) ?? (m.image ? picture(c, m) : m.file ? fileBox(c, m) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : undefined }, m.body)),
+        plus?.card(c, room, m) ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? fileBox(c, m) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : undefined }, m.body)),
         reactionRow(c, room, m, got), ctxCard(room, m),
         h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, h('time', {}, clock.format(m.ts)),
           m.deleted || plus?.isState(m) ? null : h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, '⋯'))));
@@ -187,7 +192,7 @@ export function roomPage(id: string): Page {
     if (grew) log.scrollTop = was + log.scrollHeight - tall; // 앞에 대화가 붙어도 보던 자리를 지킨다
     else if (end) requestAnimationFrame(toEnd);
     if (!document.hidden) for (const x of all) void c.read(x).catch(() => {});
-    const said = all.map((x) => notice(x.pinned, (q) => byId.get(q)?.deleted === true)).find((q) => q);
+    const said = all.map((x) => notice(activePins(x), (q) => byId.get(q)?.deleted === true)).find((q) => q);
     top.hidden = !said;
     if (said) { top.textContent = `📢 ${byId.get(said)?.body ?? '공지 보기'}`; top.onclick = () => jump(said); }
     plus?.refresh();
@@ -196,5 +201,6 @@ export function roomPage(id: string): Page {
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, title, info), body.el);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
-  return { ...body, el, dispose: () => { disposed = true; plus?.dispose(); document.removeEventListener('visibilitychange', paint); body.dispose?.(); } };
+  const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
+  return { ...body, el, dispose: () => { disposed = true; clearInterval(expiryTimer); plus?.dispose(); document.removeEventListener('visibilitychange', paint); body.dispose?.(); } };
 }

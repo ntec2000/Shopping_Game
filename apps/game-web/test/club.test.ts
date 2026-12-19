@@ -170,12 +170,14 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
       export const talkPage = (title, draw) => ({ title, el: h('div', {}, ...draw(globalThis.__clubUiClient)) });
       export const actBtn = (label, cls, fn) => { const b = h('button', {class: cls, type:'button'}, label); b.run = fn; return b; };
       export const txnId = () => 'ui-test';
+      export const paint = () => {};
       export const jpegBlob = () => new Blob();
       export const dataUrl = async () => '';
       export const roomHref = id => '#/talk/r/' + encodeURIComponent(id);
     ` };
     return next(url, context);
   } });
+  const disposers: (() => void)[] = [];
   try {
     const club = await import('../src/pages/club.ts'), boardUi = await import('../src/pages/board.ts'), storyUi = await import('../src/pages/story.ts'), marketUi = await import('../src/pages/market-talk.ts');
     const c = new MatrixClient({ userId: ME, token: 'test' }); globals.__clubUiClient = c;
@@ -188,6 +190,9 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
     add('!club:test', 'space'); add('!board:test', 'board', [{ type: 'm.room.message', event_id: '$bad', sender: YOU, origin_server_ts: 1, content: { msgtype: 'm.text', body: '<img onerror=alert(1)>', 'com.kkakkabatalk.post': { title: ['wrong'] } } }]);
     add('!story:test', 'story'); add('!market:test', 'market');
     const screens = [club.clubPage(), club.clubPage('!club:test'), boardUi.boardPage('!board:test'), storyUi.storyPage(), marketUi.marketTalkPage('!market:test')];
+    for (const screen of screens) if (screen.dispose) disposers.push(screen.dispose);
+    const momentUi = await import('../src/talk/moment-ui.ts');
+    screens[3]!.el.append(momentUi.momentPanel(c));
     const walk = (node: Element): Element[] => [node, ...node.children.flatMap((x) => typeof x === 'string' ? [] : walk(x))];
     for (const screen of screens) for (const el of walk(screen.el as unknown as Element)) {
       if (['input', 'textarea', 'select'].includes(el.tagName)) assert.ok(el.attributes.get('aria-label'));
@@ -199,7 +204,8 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
     c.rooms.get('!board:test')!.encrypted = true;
     assert.doesNotMatch((boardUi.boardPage('!board:test').el as unknown as Element).textContent, /글 쓰기|댓글 쓰기/);
     c.rooms.get('!story:test')!.encrypted = true;
-    assert.doesNotMatch((storyUi.storyPage('!story:test').el as unknown as Element).textContent, /박수|내 글 쓰기/);
+    const lockedStory = storyUi.storyPage('!story:test'); disposers.push(lockedStory.dispose);
+    assert.doesNotMatch((lockedStory.el as unknown as Element).textContent, /박수|내 글 쓰기/);
     await pair(async (a, b, base) => {
       const originalFetch = globalThis.fetch;
       globalThis.fetch = (input, init) => originalFetch(typeof input === 'string' && input.startsWith('/') ? base + input : input, init);
@@ -226,5 +232,5 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
         assert.equal(globals.__clubShopReads, 1, '도장 읽기만 한 번 호출');
       } finally { globalThis.fetch = originalFetch; }
     });
-  } finally { hook.deregister(); for (const [key, value] of previous) { if (value === undefined) delete globals[key]; else globals[key] = value; } }
+  } finally { disposers.forEach((dispose) => dispose()); hook.deregister(); for (const [key, value] of previous) { if (value === undefined) delete globals[key]; else globals[key] = value; } }
 });

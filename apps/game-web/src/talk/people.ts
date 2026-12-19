@@ -7,7 +7,8 @@ import { actBtn, avatar, roomHref } from './session.ts';
 import type { MatrixClient } from './matrix.ts';
 
 export function openPerson(c: MatrixClient, id: string, name: string, face?: string) {
-  const d = friendsOf(c), f = d.friends[id], about = h('p', { class: 'muted' }, '');
+  const d = friendsOf(c), f = d.friends[id], about = h('div', { class: 'talk-world' }, '');
+  let closed = false, cleanup = () => {};
   const save = async (next: FriendsData, done: string) => { await saveFriends(c, next); m.close(); toast(done); };
   const label = h('input', { class: 'inp', maxlength: 20, value: f?.name ?? '', placeholder: name });
   const danger = h('div', {}, actBtn('차단', 'btn--ghost btn--block', async () => {
@@ -21,6 +22,6 @@ export function openPerson(c: MatrixClient, id: string, name: string, face?: str
       actBtn(f.hidden ? '다시 보이기' : '숨기기', 'btn--sm btn--ghost', () => save(setFlag(d, id, 'hidden', !f.hidden), f.hidden ? '목록에 다시 보여요' : '목록에서 숨겼어요')),
       actBtn('친구 삭제', 'btn--sm btn--ghost', () => save(removeFriend(d, id), '친구에서 뺐어요. 대화는 남아 있어요.')))
       : actBtn('친구로 추가', 'btn--ghost btn--block', () => save(addFriend(d, id, Date.now()), '친구로 추가했어요')),
-    f ? h('div', {}, h('label', { class: 'field' }, '나에게만 보이는 이름', label), actBtn('이름 저장', 'btn--ghost btn--block', () => save(rename(d, id, label.value), '이름을 바꿨어요'))) : null, danger), { label: `${name} 프로필` });
-  void c.profile(id).then((p) => { about.textContent = p.status; }, () => {});
+    f ? h('div', {}, h('label', { class: 'field' }, '나에게만 보이는 이름', label), actBtn('이름 저장', 'btn--ghost btn--block', () => save(rename(d, id, label.value), '이름을 바꿨어요'))) : null, danger), { label: `${name} 프로필`, onClose: () => { closed = true; cleanup(); } });
+  void import('./profile-extra.ts').then((p) => { if (!closed) cleanup = p.profileDetails(c, id, about); }).catch(() => { if (!closed) about.textContent = '프로필을 불러오지 못했어요.'; });
 }

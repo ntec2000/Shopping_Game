@@ -7,6 +7,7 @@ import type { TEvent } from './kit/event.ts';
 import { toContent, type Member } from './kit/mention.ts';
 import { POLL_START } from './kit/poll.ts';
 import { muteRule, pinTag } from './kit/roomlist.ts';
+import { PUBLIC_PROFILE, publicStatus } from './profile-extra-data.ts';
 
 export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
 export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean; /** 방 상태: '종류|키' → 마지막 값 (방 종류·권한·규칙·우리 기능) */ state: Map<string, TEvent>; /** 이 방에 대한 내 설정 */ mine: Map<string, Record<string, unknown>> }
@@ -153,7 +154,7 @@ export class MatrixClient {
   onChange: () => void = () => {};
   /** 접속한 뒤 다른 사람이 보낸 새 글 (알림용) */
   onMessage: (room: Room, msg: Msg) => void = () => {};
-  me: { name: string; avatar?: string; status?: string };
+  me: { name: string; avatar?: string; status?: string; extra?: unknown };
   onLogout: () => void = () => {};
   /** 알림을 끈 방 */
   muted = new Set<string>();
@@ -313,14 +314,15 @@ export class MatrixClient {
     this.onChange();
   }
   /** 누구나 볼 수 있는 프로필. 상태 메시지는 Matrix 1.16 추가 칸이라 옛 서버에는 없을 수 있다 */
-  async profile(user: string): Promise<{ name: string; avatar?: string; status: string }> {
+  async profile(user: string): Promise<{ name: string; avatar?: string; status: string; extra?: unknown }> {
     const p = await this.call<Record<string, unknown>>('GET', `/profile/${encodeURIComponent(user)}`);
-    return { name: str(p.displayname), avatar: str(p.avatar_url) || undefined, status: str(p[STATUS]).slice(0, 60) };
+    return { name: str(p.displayname), avatar: str(p.avatar_url) || undefined, status: publicStatus(p[PUBLIC_PROFILE], str(p[STATUS]).slice(0, 60)), extra: p[PUBLIC_PROFILE] };
   }
+  async setProfileExtra(content: Record<string, unknown>) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/${PUBLIC_PROFILE}`, { [PUBLIC_PROFILE]: content }); await this.loadMe(); }
   async setStatus(text: string) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/${STATUS}`, { [STATUS]: text }); await this.loadMe(); }
   async loadMe() {
     const p = await this.profile(this.session.userId);
-    this.me = { name: p.name || this.me.name, avatar: p.avatar, status: p.status }; this.onChange();
+    this.me = { name: p.name || this.me.name, avatar: p.avatar, status: p.status, extra: p.extra }; this.onChange();
   }
   async setName(displayname: string) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); }
   async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); }

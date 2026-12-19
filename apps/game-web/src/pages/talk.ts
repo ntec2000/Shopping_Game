@@ -7,6 +7,7 @@ import { shrink } from '../ui/image.ts';
 import { friendList } from '../talk/kit/contacts.ts';
 import { befriend, blockedOf, friendsOf, setBlocked } from '../talk/friends.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
+import { publicStatus } from '../talk/profile-extra-data.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, end, jpegBlob, message, paint, roomHref, talkPage, time } from '../talk/session.ts';
@@ -70,7 +71,6 @@ export function talkListPage(): Page {
 
 function openProfile(c: MatrixClient) {
   const name = h('input', { class: 'inp', maxlength: 30, required: true, value: c.me.name });
-  const status = h('input', { class: 'inp', maxlength: 60, value: c.me.status ?? '', placeholder: '예: 오늘은 가게에 있어요' });
   const prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, bd = prof.birthday, was = bd?.y ? `${bd.y}-${String(bd.m).padStart(2, '0')}-${String(bd.d).padStart(2, '0')}` : '';
   const birth = h('input', { class: 'inp', type: 'date', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
   const save = h('button', { class: 'btn btn--block', type: 'submit' }, '저장');
@@ -85,11 +85,11 @@ function openProfile(c: MatrixClient) {
       try { await c.setAvatar(jpegBlob(url)); set(face, avatar(c.me.name, c.me.avatar)); toast('프로필 사진을 바꿨어요'); } catch (e) { toast(message(e), 'err'); }
     });
   });
-  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), face, pick, file, h('label', { class: 'field' }, '이름', name), h('label', { class: 'field' }, '상태 메시지 (모두에게 보여요)', status), h('label', { class: 'field' }, '생년월일 (나만 보여요. 동네 장터에서 나이를 확인할 때만 써요)', birth), save);
+  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), face, pick, file, h('label', { class: 'field' }, '이름', name), actBtn('상태·링크·생일 공개 설정', 'btn--ghost btn--block', async () => { m.close(); await (await import('../talk/profile-extra.ts')).editProfileExtra(c); }), h('label', { class: 'field' }, '생년월일 (나만 보여요. 동네 장터에서 나이를 확인할 때만 써요)', birth), save);
   const m = openModal(form, { label: '내 프로필' });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault(); const v = name.value.trim(); if (!v) return;
-    void withBusy(save, async () => { try { if (v !== c.me.name) await c.setName(v); if (status.value.trim() !== (c.me.status ?? '')) await c.setStatus(status.value.trim());
+    void withBusy(save, async () => { try { if (v !== c.me.name) await c.setName(v);
       if (birth.value && birth.value !== was) { const [y, mo, d] = birth.value.split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), mo!, d!, y).birthday }); }
       m.close(); toast('프로필을 저장했어요'); } catch (e) { toast(message(e), 'err'); } });
   });
@@ -120,12 +120,14 @@ export function friendsPage(): Page {
   const search = h('input', { class: 'inp', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디로 찾기', autocomplete: 'off' }), people = h('div', {});
   const meBox = h('section', { class: 'sheet' }), list = h('section', { class: 'sheet' }, search, people);
   const add = h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '친구 추가·새 대화')), form);
-  return talkPage('친구', (c) => {
+  const page = talkPage('친구', (c) => {
     const me = c.session.userId, friends = new Map<string, { name: string; avatar?: string }>();
     for (const r of c.rooms.values()) if (!r.invite) for (const id of others(r, me)) friends.set(id, r.members[id]!);
     const canAsk = 'Notification' in window && Notification.permission === 'default';
-    set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, c.me.name), c.me.status ? h('small', {}, c.me.status) : null, h('small', {}, me))),
+    const status = publicStatus(c.me.extra, c.me.status ?? '');
+    set(meBox, h('div', { class: 'talk-row' }, avatar(c.me.name, c.me.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, c.me.name), status ? h('small', {}, status) : null, h('small', {}, me))),
       h('div', { class: 'talk-mine' }, actBtn('프로필', 'btn--sm btn--ghost', async () => openProfile(c)),
+        actBtn('이번 달 생일 친구', 'btn--sm btn--ghost', async () => (await import('../talk/profile-extra.ts')).birthdayFriends(c)),
         actBtn('내 아이디 보내기', 'btn--sm btn--ghost', async () => {
           const url = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;
           const send = actBtn('주소 보내기', 'btn--block', async () => { try { if (navigator.share) await navigator.share({ text: `까까바톡에서 친구해요! ${url}` }); else { await navigator.clipboard.writeText(url); toast('친구 추가 주소를 복사했어요'); } } catch { /* 공유 창을 닫은 것 */ } });
@@ -154,4 +156,6 @@ export function friendsPage(): Page {
     const nav = h('nav', { class: 'talk-mine talk-nav', 'aria-label': '커뮤니티 바로가기' }, h('a', { class: 'btn btn--sm btn--ghost', href: '#/club' }, `커뮤니티${invited((r) => isSpace(r) || club(r))}`), h('a', { class: 'btn btn--sm btn--ghost', href: '#/story' }, `스토리${invited((r) => !isSpace(r) && !isChat(r) && !club(r))}`), h('a', { class: 'btn btn--sm btn--ghost', href: '#/calendar' }, '달력'));
     return [meBox, nav, list, add, group];
   });
+  const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
+  return { ...page, dispose: () => { clearInterval(timer); page.dispose?.(); } };
 }
