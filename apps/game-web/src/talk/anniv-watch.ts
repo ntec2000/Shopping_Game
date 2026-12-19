@@ -1,5 +1,6 @@
-/** 기념일 알림. 하루에 한 번, 앱을 열었을 때와 날짜가 바뀔 때 알린다 */
+/** 기념일 알림. 하루에 한 번, 앱을 열었을 때와 날짜가 바뀔 때 알린다. 열어 둔 창이 있으면 닫힌 뒤에 */
 import { toast, tr } from '../ui/dom.ts';
+import { modalOpen } from '../ui/modal.ts';
 import { ANNIV, dayNo, dueMoments, readAnnivs, type Anniv } from './app/anniv.ts';
 import { friendsOf, blockedOf } from './friends.ts';
 import { readProfileExtra } from './profile-extra-data.ts';
@@ -12,15 +13,15 @@ async function loadFriends(c: MatrixClient) {
   const data = friendsOf(c), blocked = new Set(blockedOf(c)), list: Anniv[] = []; friends = { day, me, list };
   for (const [id, f] of Object.entries(data.friends).slice(0, 300)) { if (f.hidden || blocked.has(id)) continue; const p = await c.profile(id).catch(() => null), b = p && readProfileExtra(p.extra).birthday; if (b) list.push({ id: `friend:${id}`, title: String(f.name || p.name || id).slice(0, 40), kind: 'birthday', y: 2000, m: b.m, d: b.d }); }
 }
-/** 친구 생일과 가입한 모임의 창립일 */
+/** 친구 생일과 가입한 모임의 창립일. 오늘 만든 모임은 뺀다 */
 export function friendDays(c: MatrixClient): Anniv[] {
-  const clubs = [...c.rooms.values()].filter((r) => !r.invite && isSpace(r)).flatMap((r): Anniv[] => { const at = r.state.get('m.room.create|')?.origin_server_ts; if (!at || at < 1e12) return []; const d = new Date(at); return [{ id: `club:${r.id}`, title: r.title || tr('모임'), kind: 'club', y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }]; });
+  const clubs = [...c.rooms.values()].filter((r) => !r.invite && isSpace(r)).flatMap((r): Anniv[] => { const at = r.state.get('m.room.create|')?.origin_server_ts; if (!at || at < 1e12 || dayNo(at) === dayNo(Date.now())) return []; const d = new Date(at); return [{ id: `club:${r.id}`, title: r.title || tr('모임'), kind: 'club', y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }]; });
   return [...(friends?.me === c.session.userId ? friends.list : []), ...clubs];
 }
 export function watchAnniv(c: MatrixClient): () => void {
   let stopped = false, seen = 0;
   const check = async () => {
-    const day = dayNo(Date.now()); if (stopped || seen === day || !c.rooms.size) return; seen = day;
+    const day = dayNo(Date.now()); if (stopped || seen === day || !c.rooms.size || modalOpen()) return; seen = day;
     await loadFriends(c); if (stopped) return;
     const key = `kkb-anniv-day:${c.session.userId}`; try { if (localStorage.getItem(key) === String(day)) return; localStorage.setItem(key, String(day)); } catch { /* 이번만 */ }
     const mine = readAnnivs(c.account.get(ANNIV)?.items), due = dueMoments([...mine, ...friendDays(c)], Date.now()), own = due.find((x) => x.left === 0 && mine.includes(x.a));

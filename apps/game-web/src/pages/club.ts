@@ -28,11 +28,11 @@ export function field(label: string, max?: number): HTMLInputElement;
 export function field(label: string, max = 200, long = false): HTMLInputElement | HTMLTextAreaElement {
   return long ? h('textarea', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max, rows: 5 }) : h('input', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max });
 }
-export function action(label: string, fn: () => Promise<unknown>) {
-  return actBtn(label, 'btn--ghost', async () => { try { return await fn(); } catch (e) { if (e instanceof KitError) { toast(e.message, 'err'); return; } throw e; } });
+export function action(label: string, fn: () => Promise<unknown>, look = 'btn--ghost') {
+  return actBtn(label, look, async () => { try { return await fn(); } catch (e) { if (e instanceof KitError) { toast(e.message, 'err'); return; } throw e; } });
 }
 export function dialog(title: string, fields: HTMLElement[], run: () => Promise<unknown>) {
-  const save = action('확인', async () => { await run(); modal.close(); });
+  const save = action('확인', async () => { await run(); modal.close(); }, 'btn--primary');
   const modal = openModal(h('div', { class: 'club' }, h('h2', {}, title), ...fields, save), { label: title });
 }
 export function confirmAction(text: string, run: () => Promise<unknown>) { dialog('다시 확인해 주세요', [h('p', {}, text)], run); }
