@@ -68,6 +68,8 @@ export class HttpApi implements Api {
     if (!/^\/v1\/[\w\/?=&%.-]*$/.test(path)) throw new Error('잘못된 API 경로');
     return this.call<T>(method, path, method === 'POST' ? (body ?? {}) : undefined);
   };
+  auction2Rooms = () => this.call<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
+  auction2Bid = (id: string, amount: number) => this.call<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${encodeURIComponent(id)}/bid`, { amount });
   summary = () => this.call<any>('GET', '/v1/rewards/summary');
   ledger = () => this.call<any>('GET', '/v1/rewards/ledger');
   pointStats = (days: number) => this.call<PointStats>('GET', `/v1/rewards/stats?days=${[7, 30, 90].includes(days) ? days : 7}`);

@@ -17,6 +17,7 @@ final class Withdraw
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
         'kg_goal_members' => 'user_id', 'kg_goal_claims' => 'user_id', 'kg_goal_clips' => 'user_id',
+        'kg_auction2_awards' => 'user_id',
         'kg_bonus_redeems' => 'user_id', 'kg_coupon_exchange_orders' => 'user_id', 'kg_coupon_holds' => 'user_id', 'kg_coupon_ledger' => 'user_id', 'kg_coupon_wallets' => 'user_id',
         'kg_ctx_sent' => 'user_id', 'kg_daily_reward_counters' => 'user_id', 'kg_envelope_opens' => 'user_id', 'kg_farm' => 'user_id', 'kg_favorites' => 'user_id', 'kg_fun_daily' => 'user_id',
         'kg_idempotency' => 'user_id', 'kg_invite_codes' => 'user_id', 'kg_link_codes' => 'user_id', 'kg_live_entries' => 'user_id', 'kg_minigame_sessions' => 'user_id', 'kg_mission_claims' => 'user_id',
@@ -28,6 +29,8 @@ final class Withdraw
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
         'kg_goal_members.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸',
+        'kg_auction2_bids.member_id' => '번호를 비우고 다른 참가자의 가격 판정을 보존한다',
+        'kg_auction2_rounds.winner_member_id' => '번호를 비우고 지난 낙찰가만 남긴다',
         'kg_store_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 매장 기록만 남긴다',
         'kg_accounts.user_id' => '빈 계정 표시 (token_version 0). 뒤늦은 적립을 막는다', 'kg_matrix_accounts.user_id' => '톡 아이디 변환값만 1년: 보상을 다시 받으려는 재연결 막기',
         'kg_accounts.linked_member_id' => '비운다', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '초대한 사람의 초대 횟수',
@@ -77,6 +80,10 @@ final class Withdraw
         // 팀 완성 판정과 탈퇴가 엇갈리지 않도록 팀부터 잠근다.
         $this->db->all('SELECT t.id FROM kg_goal_teams t JOIN kg_goal_members m ON m.team_id = t.id WHERE m.user_id = ? ORDER BY t.id FOR UPDATE', [$u]);
         $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', ['gj:' . substr(hash('sha256', $u), 0, 33)]);
+        // 정산이 입찰 목록을 읽는 동안 탈퇴가 목록을 바꾸지 않도록 회차부터 잠근다.
+        $this->db->all('SELECT r.id FROM kg_auction2_rounds r JOIN kg_auction2_bids b ON b.round_id=r.id WHERE b.member_id=? ORDER BY r.id FOR UPDATE', [$u]);
+        $this->db->run('UPDATE kg_auction2_bids SET member_id=NULL WHERE member_id=?', [$u]);
+        $this->db->run('UPDATE kg_auction2_rounds SET winner_member_id=NULL WHERE winner_member_id=?', [$u]);
         $this->db->run("UPDATE kg_store_orders SET status = IF(status IN ('placed','accepted','ready'), 'canceled', status), user_id = ? WHERE user_id = ?", [Game::uuid(), $u]);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);

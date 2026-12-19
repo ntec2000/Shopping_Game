@@ -93,6 +93,13 @@ final class Link
         $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $from]);
         Goals::merge($this->db, $from, $target);
         $this->db->run('UPDATE kg_store_orders SET user_id = ? WHERE user_id = ?', [$target, $from]);
+        // 입찰 횟수·일일 보상을 옮겨 합치기로 제한이 초기화되지 않게 한다.
+        $this->db->all('SELECT r.id FROM kg_auction2_rounds r JOIN kg_auction2_bids b ON b.round_id=r.id WHERE b.member_id IN (?,?) ORDER BY r.id FOR UPDATE', [$from, $target]);
+        $this->db->run('UPDATE kg_auction2_bids SET member_id=? WHERE member_id=?', [$target, $from]);
+        $this->db->run('UPDATE kg_auction2_rounds SET winner_member_id=? WHERE winner_member_id=?', [$target, $from]);
+        // 같은 날짜는 대상 계정의 기록을 남긴다. 회차 유일 키 때문에 INSERT 후 삭제 대신 이동한다.
+        $this->db->run('DELETE a FROM kg_auction2_awards a JOIN kg_auction2_awards t ON t.kst_date=a.kst_date AND t.user_id=? WHERE a.user_id=?', [$target, $from]);
+        $this->db->run('UPDATE kg_auction2_awards SET user_id=? WHERE user_id=?', [$target, $from]);
         $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$from]); // 옛 기기 쿠키는 무효
         return $merged;
     }

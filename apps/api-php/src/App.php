@@ -66,6 +66,7 @@ final class App
     public Services\ReportSanctions $moderation;
     public Services\Goals $goals;
     public Services\Orders $orders;
+    public Services\Auction2 $auction2;
     public LottoDraws $lotto;
     public Market $market;
     public Perks $perks;
@@ -116,6 +117,7 @@ final class App
         $this->moderation = new Services\ReportSanctions($db);
         $this->orders = new Services\Orders($db, $cfg);
         $this->goals = new Services\Goals($db, $cfg, new Ledger($db, $cfg));
+        $this->auction2 = new Services\Auction2($db, $cfg, $ledger);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
@@ -196,7 +198,8 @@ final class App
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
                 if (in_array(rtrim($req->path, '/'), ['/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
-                    || preg_match('#^/v1/orders/[a-f0-9]{32}/cancel/?$#D', $req->path)) {
+                    || preg_match('#^/v1/orders/[a-f0-9]{32}/cancel/?$#D', $req->path)
+                    || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
                     try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
                     catch (ApiError $e) {
                         if ($envelopeId !== null && $e->codeName === 'ENVELOPE_EXPIRED') $this->envelopes->refund($envelopeId);
@@ -239,6 +242,7 @@ final class App
 
     private function guardFeature(string $path): void
     {
+        if ($path === '/v1/auction2' || str_starts_with($path, '/v1/auction2/')) $this->auction2->enabled();
         foreach (self::FEATURE_PATHS as $pre => $name) {
             if (str_starts_with($path, $pre) && (int) ($this->cfg->get("features.$name") ?? 1) !== 1) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
         }
@@ -262,6 +266,8 @@ final class App
             ['GET', '#^/v1/goals/clips$#', fn ($u) => $this->goals->clips($u)],
             ['POST', '#^/v1/goals/clips$#', fn ($u) => $this->goals->clip($u, $body())],
             ['POST', '#^/v1/goals/clips/remove$#', fn ($u) => $this->goals->clip($u, $body(), true)],
+            ['GET', '#^/v1/auction2/rooms$#D', fn ($u) => $this->auction2->rooms($u)],
+            ['POST', '#^/v1/auction2/([a-f0-9]{32})/bid$#D', fn ($u, $k, $a) => $this->auction2->bid($u, $a, $body())],
             ['POST', '#^/v1/orders$#', fn ($u) => $this->orders->create($u, $body())],
             ['GET', '#^/v1/orders$#', fn ($u) => $this->orders->listing('user', $u)],
             ['POST', '#^/v1/orders/([a-f0-9]{32})/cancel$#D', fn ($u, $k, $a) => $this->orders->transition('user', $u, $a, 'cancel', $body())],

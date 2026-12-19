@@ -137,6 +137,6 @@ export const COMMUNITY_FEATURES: Record<string, [string, string]> = {
   talk: ['까까바톡', '메신저 전체'], calendar: ['캘린더', '일정·알림'], local: ['동네', '동네 인증·매장 지도·소식판'],
   market: ['중고 거래·나눔', '돈은 당사자끼리, 청소년 글쓰기 불가'], groupbuy: ['공동구매', '매장에서 결제·수령'],
   liveAuction: ['라이브 방송 경매', '무료 입찰, 낙찰자는 매장에서 구매'], meetup: ['모임', '일정·출석·회비 기록(돈 안 받음)'],
-  challenge: ['친구 챌린지', '내기 없음'], assistant: ['AI 쇼핑 도우미', '톡 서버 Ollama'], mall: ['쇼핑몰', '매장 결제(픽업)만'],
+  challenge: ['친구 챌린지', '내기 없음'], assistant: ['AI 쇼핑 도우미', '톡 서버 Ollama'], mall: ['쇼핑몰', '매장 결제(픽업)만'], auction2: ['이색 경매', '무료 연습 · 하루 한 번 낙찰 포인트'],
   translate: ['번역 말풍선', '톡 서버 Ollama'], aiSummary: ['톡 AI 요약', '비밀 대화방 제외'],
 };

@@ -1,0 +1,13 @@
+.a2 { min-width: 0; overflow-wrap: anywhere; padding-bottom: 24px; }
+.a2 *, .a2 *::before, .a2 *::after { box-sizing: border-box; }
+.a2-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 12px 0; }
+.a2 button, .a2 input, .a2 summary { min-height: 44px; min-width: 44px; max-width: 100%; }
+.a2-tabs button { white-space: normal; padding: 8px 4px; }
+.a2-tabs [aria-selected="true"] { color: var(--ink); background: var(--surface-2); border: 2px solid var(--mint-ink); }
+.a2 :focus-visible { outline: 2px solid var(--mint-ink); outline-offset: 2px; }
+.a2-form { display: grid; gap: 10px; min-width: 0; }
+.a2-form input { width: 100%; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 10px; border-radius: 8px; }
+.a2-result { border-top: 1px solid var(--line); padding: 12px 0; }
+.a2-proof { margin: 12px 0; min-width: 0; }
+.a2-proof summary { cursor: pointer; padding: 10px 0; color: var(--mint-ink); }
+.a2-proof code { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--ink); background: var(--surface-2); padding: 8px; }

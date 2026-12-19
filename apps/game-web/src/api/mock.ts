@@ -131,6 +131,11 @@ export class MockApi implements Api {
         }, method, p, (body ?? {}) as Record<string, unknown>) as T;
       } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure(x); }
     }
+    if (p.startsWith('/v1/auction2/')) {
+      const { auction2Mock } = await import('./auction2-mock.ts');
+      let nick = ''; try { nick = localStorage.getItem('kkb-nick') ?? ''; } catch { /* 닉네임 없음 */ }
+      return await auction2Mock.call(method, p, (body ?? {}) as Record<string, unknown>, nick, (await this.features()).auction2) as T;
+    }
     if (p.startsWith('/v1/bid/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
       try { return bidMock(method, p, (body ?? {}) as object, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
     if (p.startsWith('/v1/orders')) { await delay(); try { return ordersMock(method, p, (body ?? {}) as Record<string, unknown>, (await this.stores()).stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
@@ -585,7 +590,9 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1' }; }
+  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1' }; }
+  auction2Rooms = () => this.raw<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
+  auction2Bid = (id: string, amount: number) => this.raw<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${id}/bid`, { amount });
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
   /** mock: 예시 공연·행사 (날짜는 오늘 기준). 실제는 서버가 KOPIS·TourAPI에서 가져와 캐시 */
   async events(q: EventsQuery = {}) {

@@ -108,9 +108,11 @@ if ($pdo) {
         $add(in_array('kg_bonus_codes', $tables, true) && in_array('kg_error_log', $tables, true), '0022 적용(v11 적립 편의·오류 기록)', '', 'sql/0022_v11.sql을 실행하세요');
         if (in_array('kg_reward_wallets', $tables, true)) $add((bool) $pdo->query("SHOW COLUMNS FROM kg_reward_wallets LIKE 'nickname'")->fetch(), '0023 적용(닉네임)', '', 'sql/0023_nickname.sql을 실행하세요');
         foreach (['0024_bid' => ['kg_bid_viewers', '실시간 입찰'], '0025_v14' => ['kg_haggle', '흥정·월 경품'], '0026_matrix_accounts' => ['kg_matrix_accounts', '톡 계정 연결'], '0027_profile_social' => ['kg_gifts', '프로필·선물'],
-            '0028_ctx_envelopes' => ['kg_envelope_opens', '추천 카드·봉투'], '0029_reports_sanctions' => ['kg_sanctions', '신고·제재']] as $f => [$t, $n])
+            '0028_ctx_envelopes' => ['kg_envelope_opens', '추천 카드·봉투'], '0029_reports_sanctions' => ['kg_sanctions', '신고·제재'], '0030_store_orders' => ['kg_store_orders', '픽업 주문']] as $f => [$t, $n])
             $add(in_array($t, $tables, true), substr($f, 0, 4) . " 적용($n)", '', "sql/$f.sql을 실행하세요");
         foreach (['kg_goal_teams', 'kg_goal_members', 'kg_goal_claims', 'kg_goal_clips'] as $t) $add(in_array($t, $tables, true), "0032 적용($t)", '', 'sql/0032_goals.sql을 실행하세요');
+        foreach (['kg_auction2_slots', 'kg_auction2_rounds', 'kg_auction2_bids', 'kg_auction2_awards'] as $t)
+            $add(in_array($t, $tables, true), "0031 적용(이색 경매) $t", '', 'sql/0031_auction2.sql을 실행하세요. features.auction2 기본값은 0이에요');
         // 상식 퀴즈: 분야마다 DB에 들어간 문제 수를 기대값(data/quiz-sample.json counts)과 비교
         $meta = $root ? @json_decode((string) @file_get_contents("$root/data/quiz-sample.json"), true) : null;
         if (in_array('kg_quiz_questions', $tables, true) && is_array($meta['counts'] ?? null)) {

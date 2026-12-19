@@ -27,7 +27,7 @@ final class Ledger
 
     /** source_key 앞부분 → 하루 상한 분류. 목록에 없는 적립은 'etc'. */
     private const CATEGORY = ['goals'=>'goals', 'lounge'=>'lounge', 'attendance' => 'attendance', 'timer' => 'timer', 'reserve' => 'etc', 'video' => 'video', 'mini' => 'mini', 'quiz' => 'quiz',
-        'bid' => 'auction', 'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm',
+        'bid' => 'auction', 'auction2' => 'auction', 'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm',
         'mission3' => 'mission', 'invite' => 'invite', 'invited' => 'invite', 'stamp' => 'stamp', 'health' => 'health', 'perk' => 'perk', 'bonuscode' => 'code', 'cashback' => 'cashback'];
     /** 하루 상한에서 빼는 적립 (출석 7일 보너스, 기기 합치기, 관리자 조정) */
     private const EXEMPT = ['attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus', 'pgift']; // pgift: 포인트 선물(별도 한도)
@@ -36,7 +36,7 @@ final class Ledger
      * 포인트 기록. 적립(+)은 분류별 하루 상한과 전체 하루 상한(daily.total, 기본 50,000P)으로 잘라서 넣는다.
      * @return int 실제로 기록된 포인트 (같은 source_key거나 상한에 걸리면 0)
      */
-    public function credit(string $userId, int $amount, string $reason, string $sourceKey): int
+    public function credit(string $userId, int $amount, string $reason, string $sourceKey, ?int $atMs = null): int
     {
         if ($amount > 0 && $this->left($userId)) return 0; // 봉투 환불·낙찰 보상처럼 탈퇴 뒤에 오는 적립은 버린다
         $this->lockWallet($userId);
@@ -44,7 +44,8 @@ final class Ledger
         $prefix = explode(':', $sourceKey, 2)[0];
         if ($amount > 0 && !in_array($prefix, self::EXEMPT, true)) {
             if ($this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$userId, $sourceKey])) return 0;
-            $day = Db::kstDay($this->db->nowMs());
+            // 회차 정산은 DB에서 얻은 판정 시각을 넘겨 자정에도 보상 횟수와 적립 상한의 날짜를 맞춘다.
+            $day = Db::kstDay($atMs ?? $this->db->nowMs());
             $cat = self::CATEGORY[$prefix] ?? 'etc';
             $caps = $this->cfg->get('daily.caps');
             $room = (int) $this->cfg->get('daily.total') - $this->counter($userId, $day, 'earn_total');

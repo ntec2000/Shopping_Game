@@ -177,6 +177,8 @@ export interface Api {
   ads(): Promise<Ad[]>;
   /** 관리자가 켜고 끈 기능 (없는 키는 켜짐) */
   features(): Promise<Partial<Record<Feature, boolean>>>;
+  auction2Rooms(): Promise<Auction2Rooms>;
+  auction2Bid(id: string, amount: number): Promise<Auction2Room>;
   /** 한 줄 공지 (관리자가 쓴 긴급 공지·소식, 꺼져 있으면 on:false) */
   news(): Promise<import('../news/ticker.ts').NewsFeed>;
   /** 전국 공연·행사 (서버 캐시, 꺼져 있으면 on:false) */
@@ -263,7 +265,7 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
 
-export type Feature = 'goals' | 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map' | 'perks' | 'codes' | 'poll' | 'cashback' | 'rankBonus' | 'mall' | 'assistant' | 'translate' | 'aiSummary';
+export type Feature = 'auction2' | 'goals' | 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map' | 'perks' | 'codes' | 'poll' | 'cashback' | 'rankBonus' | 'mall' | 'assistant' | 'translate' | 'aiSummary';
 export interface GoalsDaily { day: string; tasks: { id: string; name: string; href: string; target: number; count: number; done: boolean }[]; bonus: number; complete: boolean; claimed: boolean }
 export interface GoalsTeam { canClaim: boolean; team: null | { code: string; week: string; endsAt: string; metric: 'games' | 'checkins'; target: number; perMemberCap: number; sum: number; contributors: number; complete: boolean; bonus: number; active: boolean; myContribution: number; members: { nickname: string; contribution: number }[] }; claimed: boolean }
 export interface GoalsClips { rows: { itemId: string; name: string; price: number; storeId: string; storeName: string; expiresAt: string }[] }
@@ -278,3 +280,14 @@ export interface StampsView { goal: number; points: number; stampedToday: boolea
 export interface StampResult extends PointsResult { storeId: string; stamps: number; rewards: number }
 /** 로또 역대 당첨 번호: [회차, 날짜, n1..n6, 보너스]. sample=true면 개발용 예시 */
 export interface LottoDraws { source: string; count: number; draws: [number, string, number, number, number, number, number, number, number][]; sample?: boolean }
+/** 이색 경매: 마감 전에는 결과·공개 원문이 없고, 공개 최고가는 candy에만 있다. */
+export type Auction2Mode = 'sealed' | 'unique' | 'candy';
+export interface Auction2Room {
+  id: string; mode: Auction2Mode; item: { name: string; emoji: string }; status: 'live' | 'ended';
+  startPrice: number; step: number; maxAmount: number; winPoints: number;
+  startsAt: string; windowAt: string; latestAt: string; participantCount: number; myAmounts: number[];
+  commitment?: string; top?: number | null; leader?: string | null; leaderMe?: boolean;
+  endsAt?: string; winner?: string | null; winnerMe?: boolean; price?: number | null; awardedPoints?: number;
+  reveal?: { endMs: number; nonce: string };
+}
+export interface Auction2Rooms { now: string; nickname: string | null; rooms: Auction2Room[]; history: Record<Auction2Mode, Auction2Room[]> }

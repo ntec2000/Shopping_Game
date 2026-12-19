@@ -29,6 +29,94 @@ components:
       headers: { Retry-After: { schema: { type: integer }, description: 429일 때 초 } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
+    Auction2Room:
+      type: object
+      additionalProperties: false
+      required: [id, mode, item, status, startPrice, step, maxAmount, winPoints, startsAt, windowAt, latestAt, participantCount, myAmounts]
+      description: |
+        무료 연습 경매. 실결제·배송·입찰 포인트 차감 없음. 한 회차 최대 5분.
+        sealed는 한 번, 최고가가 승리하고 두 번째 금액을 표시(한 명이면 시작가, 동률은 접수 시각·번호 순).
+        unique는 10원부터 10원 단위, 서로 다른 금액 5번. 겹치지 않은 최저 금액이 승리하며 없으면 낙찰자 없음.
+        candy는 시작가부터 100원 단위로 올림. 선두의 연속 입찰 불가. 마지막 1분 안 실제 마감은 서버가 random_int로 미리 정함.
+        마감 정각 및 이후 입찰은 무효. 서버 DB UTC 시각만 사용한다.
+        봉인·유일가는 마감 전 남의 금액·최고가·순위·겹침 힌트를 보내지 않는다. myAmounts는 요청자 본인 것만.
+        계정 합치기는 기존 입찰·횟수를 모두 옮긴다. 봉인 두 번째 가격은 합쳐진 자기 금액을 제외한다.
+        탈퇴 입찰은 회원 번호만 비우고 판정에 남겨 다른 참가자의 가격·유일 여부를 바꾸지 않는다. 탈퇴자는 적립하지 않는다.
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{32}$' }
+        mode: { type: string, enum: [sealed, unique, candy] }
+        item:
+          type: object
+          required: [name, emoji]
+          properties:
+            name: { type: string }
+            emoji: { type: string }
+        status: { type: string, enum: [live, ended] }
+        startPrice: { type: integer, minimum: 10 }
+        step: { type: integer, enum: [10, 100] }
+        maxAmount: { type: integer, const: 9007199254740900 }
+        winPoints: { type: integer, minimum: 0, description: 회차 생성 때의 bid.winPoints }
+        startsAt: { type: string, format: date-time }
+        windowAt: { type: string, format: date-time, description: candy 마감 가능 구간 시작. 나머지는 latestAt과 같음 }
+        latestAt: { type: string, format: date-time, description: 공개된 최종 마감. candy 실제 마감은 이 시각 미만 }
+        participantCount: { type: integer, minimum: 0, description: 탈퇴자를 제외한 서로 다른 참가자 수 }
+        myAmounts: { type: array, items: { type: integer } }
+        commitment:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: 'candy 전용. SHA-256(회차번호:실제마감Unix밀리초:64자리nonce)의 소문자 hex. 원문 인코딩 UTF-8.'
+        top: { type: [integer, 'null'], description: candy만, 공개된 최고 입찰 금액 }
+        leader: { type: [string, 'null'], description: candy만, 최고 입찰자 닉네임 }
+        leaderMe: { type: boolean, description: candy만 }
+        endsAt: { type: string, format: date-time, description: 마감 뒤만 공개되는 실제 시각 }
+        winner: { type: [string, 'null'], description: 마감 뒤 닉네임. 낙찰자 없음은 null, 탈퇴자는 탈퇴한 회원 }
+        winnerMe: { type: boolean, description: 마감 뒤만 }
+        price: { type: [integer, 'null'], description: 표시 금액. 실제 결제 없음. 마감 뒤만 }
+        awardedPoints: { type: integer, minimum: 0, description: 실제 Ledger 적립량. 일일 제한에 걸리면 0. 마감 뒤만 }
+        reveal:
+          type: object
+          additionalProperties: false
+          required: [endMs, nonce]
+          description: candy 마감 뒤만 공개. 원문을 해시하고 commitment·공지 구간과 비교할 수 있다.
+          properties:
+            endMs: { type: integer }
+            nonce: { type: string, pattern: '^[a-f0-9]{64}$' }
+      allOf:
+        - if: { properties: { status: { const: live } } }
+          then:
+            not:
+              anyOf:
+                - { required: [endsAt] }
+                - { required: [winner] }
+                - { required: [winnerMe] }
+                - { required: [price] }
+                - { required: [awardedPoints] }
+                - { required: [reveal] }
+          else: { required: [endsAt, winner, winnerMe, price, awardedPoints] }
+        - if: { properties: { mode: { enum: [sealed, unique] } } }
+          then:
+            not:
+              anyOf:
+                - { required: [top] }
+                - { required: [leader] }
+                - { required: [leaderMe] }
+                - { required: [commitment] }
+                - { required: [reveal] }
+          else: { required: [commitment, top, leader, leaderMe] }
+    Auction2Rooms:
+      type: object
+      required: [now, nickname, rooms, history]
+      properties:
+        now: { type: string, format: date-time }
+        nickname: { type: [string, 'null'], description: 서버에 등록된 요청자 닉네임 }
+        rooms: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/Auction2Room' } }
+        history:
+          type: object
+          required: [sealed, unique, candy]
+          properties:
+            sealed: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Auction2Room' } }
+            unique: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Auction2Room' } }
+            candy: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Auction2Room' } }
     StoreOrderInput:
       type: object
       additionalProperties: false
@@ -426,6 +514,50 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/GoalItemInput' } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsClips' } } } }
+  /v1/auction2/rooms:
+    get:
+      summary: 이색 경매 세 방과 방식별 최근 5개 결과
+      description: |
+        features.auction2 기본 0. 꺼지면 403 FEATURE_OFF. 게스트 포함 로그인 필수.
+        조회 트랜잭션이 슬롯·회차를 FOR UPDATE로 잠가 마감하고 기존 OPEN 상품으로 다음 회차를 만든다. 상품이 없으면 해당 방은 없다.
+        정산 시점 KST 날짜로 세 방식 합쳐 회원당 한 번 보상 기회를 사용한다(상한으로 0P여도 사용).
+        kg_auction2_awards 회원·날짜 유일 키와 Ledger source_key=auction2:회차번호로 중복 지급 방지.
+        적립은 기존 daily.total 및 daily.caps.auction 상한 적용. 동시 정산·입찰·계정 합치기·탈퇴는 잠금과 교착 재시도로 처리.
+      responses:
+        '200':
+          description: 본인 입찰과 공개 가능한 필드만 포함. Cache-Control no-store.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Auction2Rooms' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/auction2/{id}/bid:
+    post:
+      summary: 이색 경매 무료 입찰
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' }
+      description: |
+        features.auction2=1, 로그인(게스트 포함), 서버 닉네임 필요. id는 소문자 hex 32자리.
+        요청자의 지갑과 회차를 잠그고 입찰 및 멱등 응답을 한 트랜잭션으로 확정한다.
+        같은 키·본문이면 같은 응답, 같은 키·다른 요청은 409 IDEMPOTENCY_CONFLICT.
+        기존 회원별 분당 제한 및 이색 경매 세 방 합쳐 초당 두 번 적용(429 BID_RATE).
+        403 NICK_REQUIRED, 409 BID_ENDED/BID_LIMIT/BID_DUPLICATE/BID_LEADING,
+        400 BAD_AMOUNT/UNKNOWN_FIELD/IDEMPOTENCY_KEY_REQUIRED. 화면의 시간·보상·회원 번호는 받지 않는다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount]
+              properties:
+                amount: { type: integer, minimum: 10, maximum: 9007199254740900, description: 원 단위 정수. 문자열·실수 불가. mode별 최소가·단위는 회차 응답 참조 }
+      responses:
+        '200':
+          description: 접수 직후 본인 기준 회차. 남의 비공개 금액 없음.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Auction2Room' } } }
         default: { $ref: '#/components/responses/Error' }
   /v1/orders:
     get:
