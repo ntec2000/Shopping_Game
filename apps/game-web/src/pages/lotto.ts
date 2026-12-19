@@ -3,20 +3,21 @@ import { haptic } from '../bridge.ts';
 import type { Page } from '../ui/shell.ts';
 import { MAX, pickLine, rank } from '../lotto/lotto.ts';
 import { MODES, balanced, stats, statLine, top, type DrawRow, type Mode, type Stats } from '../lotto/stats.ts';
-import { analyze, combos, companions, historyHits, numberInfo, tooConsecutive } from '../lotto/analyze.ts';
+import { analyze, combos, companions, historyHits, numberInfo, tooConsecutive, parseHistoryLine, lineSummary, searchRounds } from '../lotto/analyze.ts';
+import { copyLine } from '../lotto/copy.ts';
 import { createDrum, type Drum } from '../lotto/drum.ts';
 import { features, filterBy, groupBy, KEYS, type DrawFeat, type Key } from '../lotto/classify.ts';
 import { buildModel, GROUPS, recommend, STYLES, type Model, type Pick, type Style } from '../lotto/ai.ts';
 import { xball } from './home-top.ts';
 import { play } from '../ui/sfx.ts';
 import { api } from '../api/index.ts';
+import { parseSaved, type Saved } from '../lotto/saved.ts';
 
 type GenMode = 'random' | 'ai' | Mode;
 const GEN: [GenMode, string][] = [['ai', 'AI 추천'], ['random', '무작위'], ['hot', MODES.hot[0]], ['cold', MODES.cold[0]], ['mix', MODES.mix[0]]];
 const SAVE_KEY = 'kkb-lotto-saved';
-interface Saved { at: string; nums: number[] }
-const readSaved = (): Saved[] => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) ?? '[]') as Saved[]; } catch { return []; } };
-const writeSaved = (v: Saved[]) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(v.slice(0, 30))); } catch { /* 무시 */ } };
+const readSaved = (): Saved[] | null => { try { return parseSaved(localStorage.getItem(SAVE_KEY)); } catch { return null; } };
+const writeSaved = (v: Saved[]): boolean => { try { if (readSaved() === null) return false; localStorage.setItem(SAVE_KEY, JSON.stringify(v.slice(0, 30))); return true; } catch { return false; } };
 
 /** 로또 행운 번호: 추첨기 애니메이션 + 통계 조합 + 분석 + 지난 당첨번호 + 내 번호. 포인트·돈과 무관, 기기 안에서만 계산. */
 export function lottoPage(): Page {
@@ -56,9 +57,12 @@ export function lottoPage(): Page {
   const rowsLatest = () => rows.reduce<DrawRow | null>((m, r) => (!m || r[0] > m[0] ? r : m), null);
 
   function lineRow(l: number[], tag: string, note?: Pick | null) {
+    const summary = lineSummary(l);
     const save = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': `${tag}줄 저장` }, '저장');
-    save.addEventListener('click', () => { writeSaved([{ at: new Date().toISOString(), nums: l }, ...readSaved()]); toast('내 번호에 저장했어요'); paintSaved(); save.disabled = true; });
-    const li = h('li', {}, h('b', {}, tag), h('span', { class: 'lx-balls' }, ...l.map((n) => xball(n, 'sm'))), h('span', { class: 'lx-res' }), save);
+    const copy = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': `${tag}줄 번호 복사` }, '복사');
+    copy.addEventListener('click', () => { void copyNumbers(l); });
+    save.addEventListener('click', () => { const saved = readSaved(); if (saved === null || !writeSaved([{ at: new Date().toISOString(), nums: l }, ...saved])) { toast('저장된 번호를 읽을 수 없어 변경하지 않았어요.', 'err'); return; } toast('내 번호에 저장했어요'); paintSaved(); save.disabled = true; });
+    const li = h('li', {}, h('b', {}, tag), h('span', { class: 'lx-balls' }, ...l.map((n) => xball(n, 'sm'))), h('span', { class: 'lx-res' }, `합계 ${summary.sum} · 홀 ${summary.odd} / 짝 ${summary.even}`), copy, save);
     if (note) li.append(h('p', { class: 'lx-why' }, h('b', {}, `패턴 일치 ${note.fit}점`), ' · ', note.reasons.join(' · ')));
     return li;
   }
@@ -136,17 +140,16 @@ export function lottoPage(): Page {
     if (!rows.length) return h('p', { class: 'muted' }, '당첨 기록을 불러오는 중이에요…');
     const q = h('input', { type: 'search', inputmode: 'numeric', placeholder: '회차 번호 (예: 1150)', 'aria-label': '회차 찾기' }) as HTMLInputElement;
     const list = h('ol', { class: 'lx-list' });
-    const sorted = [...rows].sort((a, b) => b[0] - a[0]);
-    const paintList = () => { const n = Number(q.value); const show = n ? sorted.filter((r) => String(r[0]).startsWith(String(n))).slice(0, 30) : sorted.slice(0, 30);
-      list.replaceChildren(...show.map((r) => h('li', {}, h('b', {}, `${r[0]}회`), h('span', { class: 'lx-balls' }, ...(r.slice(2, 8) as number[]).map((x) => xball(x, 'sm')), h('span', { class: 'lx-plus' }, '+'), xball(r[8], 'sm')), h('span', { class: 'lx-res muted' }, r[1] || '')))); };
+    const paintList = () => { const show = searchRounds(rows, q.value);
+      list.replaceChildren(...(show.length ? show.map((r) => h('li', {}, h('b', {}, `${r[0]}회`), h('span', { class: 'lx-balls' }, ...(r.slice(2, 8) as number[]).map((x) => xball(x, 'sm')), h('span', { class: 'lx-plus' }, '+'), xball(r[8], 'sm')), h('span', { class: 'lx-res muted' }, r[1] || ''))) : [h('li', { class: 'muted', role: 'status' }, '해당 회차를 찾지 못했어요.')])); };
     q.addEventListener('input', paintList); paintList();
     // 내 번호 역대 등수 확인
     const mine = h('input', { type: 'text', inputmode: 'numeric', placeholder: '번호 6개 (예: 3 11 24 31 38 42)', 'aria-label': '확인할 번호 6개' }) as HTMLInputElement;
     const res = h('p', { class: 'muted', 'aria-live': 'polite' });
     const check = h('button', { class: 'btn', type: 'button' }, '역대 확인');
     check.addEventListener('click', () => {
-      const ns = [...new Set((mine.value.match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= MAX))];
-      if (ns.length !== 6) { res.textContent = '1~45 사이 번호 6개를 넣어 주세요'; return; }
+      const ns = parseHistoryLine(mine.value);
+      if (!ns) { res.textContent = '1~45 사이의 서로 다른 번호 6개를 입력해 주세요'; return; }
       const hits = historyHits(rows, ns), best = hits[0];
       res.textContent = best ? `역대 ${rows.length}회 중 3개 이상 맞은 회차 ${hits.length}번 · 가장 좋은 기록 ${best.rank}등 (${best.round}회)` : `역대 ${rows.length}회 동안 3개 이상 맞은 적이 없어요`;
       play(best && best.rank <= 3 ? 'win' : 'tick');
@@ -212,14 +215,18 @@ export function lottoPage(): Page {
   }
 
   const savedBox = h('ol', { class: 'lx-list' });
+  const copyNumbers = async (numbers: number[]) => { const clipboard = navigator.clipboard; const ok = await copyLine(numbers, clipboard?.writeText?.bind(clipboard)); toast(ok ? '번호를 복사했어요' : '번호를 복사하지 못했어요.', ok ? 'ok' : 'err'); };
   function paintSaved() {
     const v = readSaved(), latest = rowsLatest();
+    if (v === null) { savedBox.replaceChildren(h('li', {}, '저장된 번호를 읽을 수 없어 변경하지 않았어요.')); return; }
     savedBox.replaceChildren(...(v.length ? v.map((s, i) => {
       const r = latest ? rank(s.nums, { main: latest.slice(2, 8) as number[], bonus: latest[8] }) : 0;
       const del = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '삭제' }, '삭제');
-      del.addEventListener('click', () => { const nv = readSaved(); nv.splice(i, 1); writeSaved(nv); paintSaved(); });
+      const copy = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '저장한 번호 복사' }, '복사');
+      copy.addEventListener('click', () => { void copyNumbers(s.nums); });
+      del.addEventListener('click', () => { const nv = readSaved(); if (nv === null) { toast('저장된 번호를 읽을 수 없어 변경하지 않았어요.', 'err'); return; } nv.splice(i, 1); if (!writeSaved(nv)) toast('저장된 번호를 변경하지 못했어요.', 'err'); paintSaved(); });
       return h('li', {}, h('b', {}, new Date(s.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })), h('span', { class: 'lx-balls' }, ...s.nums.map((n) => xball(n, 'sm'))),
-        h('span', { class: 'lx-res' }, latest ? (r ? `${latest[0]}회 ${r}등` : `${latest[0]}회 낙첨`) : ''), del);
+        h('span', { class: 'lx-res' }, latest ? (r ? `${latest[0]}회 ${r}등` : `${latest[0]}회 낙첨`) : ''), copy, del);
     }) : [h('li', {}, h('span', { class: 'muted' }, '저장한 번호가 없어요. 뽑은 번호 옆 "저장"을 눌러 보세요.'))]));
   }
   const mineView = () => { paintSaved(); return h('div', { class: 'sheet' }, h('p', { class: 'muted' }, '이 기기에만 저장돼요 (최대 30줄). 가장 최근 회차와 맞춰 봐요.'), savedBox); };

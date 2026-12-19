@@ -3,11 +3,12 @@
  * 오목·리버시·사목 잇기·체커·점 잇기·만칼라·바둑 9줄·맞고(고스톱)·텍사스 홀덤·체스. 돈·포인트를 걸지 않는다.
  */
 import { h } from '../ui/dom.ts';
+import { updateGameRecord } from './storage.ts';
 import { btn, cardEl, deck, shuffle, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, run: (c: GameCtx) => void, credit?: string): GameDef => ({ id, cat: 'board', name, desc, art, unit: '승', better: 'high', run, credit });
 const status = () => h('p', { class: 'gx-msg', 'aria-live': 'polite' });
-const winRec = (id: string, win: boolean) => { const k = `kkb-gx-w-${id}`, v = JSON.parse(localStorage.getItem(k) ?? '[0,0]') as [number, number]; v[win ? 0 : 1]++; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 무시 */ } return v; };
+const winRec = (id: string, win: boolean) => { const k = `kkb-gx-w-${id}`; return updateGameRecord(() => localStorage.getItem(k), (value) => localStorage.setItem(k, value), win); };
 const grid = (cls: string, n: number, cell: (i: number) => HTMLElement) => { const el = h('div', { class: `gx-board ${cls}` }, ...Array.from({ length: n }, (_, i) => cell(i))); return el; };
 const finish = (c: GameCtx, id: string, win: boolean | null, text: string) => { const [w] = win === null ? [0] : winRec(id, win); c.sfx(win ? 'win' : win === null ? 'tap' : 'lose'); setTimeout(() => c.end(w, text), 900); };
 

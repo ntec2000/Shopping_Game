@@ -79,7 +79,7 @@ $guest = function () use ($auth, $origin, &$users): array {
     return $users[] = ['id' => $id, 'cookie' => explode(';', $cookie)[0]];
 };
 $req = function (array $u, string $method, string $path, array $body = [], ?string $key = null, ?App $target = null) use ($app, $origin): array {
-    return ($target ?? $app)->handle(new Request($method, '/v1/goals/' . $path, ['origin' => $origin, 'cookie' => $u['cookie'], 'x-test-ip' => $u['id'], 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body)));
+    return ($target ?? $app)->handle(new Request($method, '/v1/goals/' . $path, ['origin' => $origin, 'cookie' => $u['cookie'], 'x-test-ip' => $u['id'], 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body ?: new stdClass())));
 };
 $race = function (array $jobs) use ($check): array {
     if (!function_exists('proc_open')) throw new RuntimeException('동시 DB 시험에는 proc_open이 필요합니다');

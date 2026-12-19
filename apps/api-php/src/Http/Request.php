@@ -17,7 +17,10 @@ final class Request
     public static function fromGlobals(string $basePath): self
     {
         $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-        if ($basePath !== '' && str_starts_with($uri, $basePath)) $uri = substr($uri, strlen($basePath)) ?: '/';
+        $basePath = rtrim($basePath, '/');
+        if ($basePath !== '' && ($uri === $basePath || str_starts_with($uri, $basePath . '/'))) {
+            $uri = substr($uri, strlen($basePath)) ?: '/';
+        }
         $headers = [];
         foreach ($_SERVER as $k => $v) {
             if (str_starts_with($k, 'HTTP_')) $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string) $v;
@@ -46,7 +49,8 @@ final class Request
         } catch (\JsonException) {
             throw ApiError::badRequest('INVALID_JSON', '요청 형식이 올바르지 않아요');
         }
-        if (!is_array($data)) throw ApiError::badRequest('INVALID_JSON', '요청 형식이 올바르지 않아요');
+        // PHP의 연관 배열 변환은 {}와 []를 모두 배열로 바꾸므로 원래 최상위 형식도 확인한다.
+        if (!is_array($data) || !str_starts_with(ltrim($this->rawBody), '{')) throw ApiError::badRequest('INVALID_JSON', '요청 형식이 올바르지 않아요');
         return $data;
     }
 }

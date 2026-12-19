@@ -2,6 +2,7 @@
 // 판정은 화면에서만 하므로 보상을 주지 않는다. 최고 기록은 이 기기(localStorage)에만 남긴다.
 import { h, set } from '../ui/dom.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
+import { readGameNumber } from '../games/storage.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 
@@ -11,7 +12,7 @@ interface Game { id: string; icon: string; name: string; desc: string; rec: Rec;
 const rand = (n: number) => Math.floor(Math.random() * n);
 const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
 const btn = (text: string, cls = 'btn') => h('button', { class: cls, type: 'button' }, text);
-const best = (id: string) => Number(localStorage.getItem(`kkb-arc-${id}`) || 0);
+const best = (id: string) => readGameNumber(() => localStorage.getItem(`kkb-arc-${id}`), 0);
 function saveBest(g: Game, v: number): boolean {
   const b = best(g.id);
   const better = !b || (g.rec.better === 'low' ? v < b : v > b);

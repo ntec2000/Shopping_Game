@@ -62,7 +62,7 @@ $guest = function () use ($auth, $origin): array {
 };
 $me = $guest(); $you = $guest(); $old = $guest();
 $req = function (array $user, string $method, string $path, array $body = [], ?string $key = null, ?App $target = null) use ($app, $origin): array {
-    return ($target ?? $app)->handle(new Request($method, $path, ['origin' => $origin, 'cookie' => $user['cookie'], 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body)));
+    return ($target ?? $app)->handle(new Request($method, $path, ['origin' => $origin, 'cookie' => $user['cookie'], 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body ?: new stdClass())));
 };
 $sid = 'ord' . bin2hex(random_bytes(4)); $sid2 = 'ord' . bin2hex(random_bytes(4));
 foreach ([$sid, $sid2] as $s) {
@@ -72,7 +72,7 @@ foreach ([$sid, $sid2] as $s) {
 $app->owner->secret = bin2hex(random_bytes(24));
 $ownerCode = $app->owner->issueKey($sid)['storeCode']; $otherCode = $app->owner->issueKey($sid2)['storeCode'];
 $own = function (string $method, string $path, ?string $key = null, ?string $code = null, array $body = []) use ($app, $ownerCode): array {
-    return $app->handle(new Request($method, '/v1/owner/orders' . $path, ['x-kg-store' => $code ?? $ownerCode, 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body)));
+    return $app->handle(new Request($method, '/v1/owner/orders' . $path, ['x-kg-store' => $code ?? $ownerCode, 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body ?: new stdClass())));
 };
 $app->admin->user = 'orders-' . bin2hex(random_bytes(4));
 $password = bin2hex(random_bytes(16)); $app->admin->passHash = password_hash($password, PASSWORD_DEFAULT);

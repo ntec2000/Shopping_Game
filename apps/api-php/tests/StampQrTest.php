@@ -25,7 +25,7 @@ foreach ([$sid, $sid2] as $s) {
     for ($i = 1; $i <= 6; $i++) $db->run('INSERT INTO kg_store_items (id, store_id, name, price) VALUES (?, ?, ?, 1000)', ["$s-$i", $s, "상품$i"]);
 }
 $guest = function () use ($auth, $origin): string { return explode(';', $auth->issue(new Request('POST', '/v1/auth/guest', ['origin' => $origin], ''))[1])[0]; };
-$req = fn (App $app, string $cookie, string $method, string $path, array $body = []) => $app->handle(new Request($method, $path, ['origin' => $origin, 'cookie' => $cookie, 'idempotency-key' => bin2hex(random_bytes(12))], json_encode($body)));
+$req = fn (App $app, string $cookie, string $method, string $path, array $body = []) => $app->handle(new Request($method, $path, ['origin' => $origin, 'cookie' => $cookie, 'idempotency-key' => bin2hex(random_bytes(12))], json_encode($body ?: new stdClass())));
 $key = $on->owner->issueKey($sid)['storeCode'];
 $own = fn (App $app, string $k) => $app->handle(new Request('GET', '/v1/owner/stamp', ['x-kg-store' => $k], ''));
 

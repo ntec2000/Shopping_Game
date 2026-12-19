@@ -368,6 +368,26 @@ final class Admin
     }
 
     // ───────── 광고 ─────────
+    private static function adDateUtc(mixed $v): ?string
+    {
+        if ($v === null || $v === '') return null;
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/D', $v, $m)
+            || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || (int) ($m[4] ?? 0) > 23 || (int) ($m[5] ?? 0) > 59) {
+            throw ApiError::badRequest('BAD_AD', '날짜는 2026-12-31 또는 2026-12-31 09:00 형식이에요');
+        }
+        $time = strtotime($v . (strlen($v) === 10 ? ' 00:00:00' : ':00') . ' +09:00');
+        if ($time === false) throw ApiError::badRequest('BAD_AD', '날짜를 확인해 주세요');
+        return gmdate('Y-m-d H:i:s', $time);
+    }
+
+    private static function adPeriod(mixed $start, mixed $end): array
+    {
+        $start = self::adDateUtc($start);
+        $end = self::adDateUtc($end);
+        if ($start !== null && $end !== null && $end < $start) throw ApiError::badRequest('BAD_AD', '종료 시간은 시작 시간보다 빨라서는 안 돼요');
+        return [$start, $end];
+    }
+
     private function saveAd(array $b): array
     {
         $id = (string) ($b['id'] ?? '') ?: 'ad-' . bin2hex(random_bytes(4));
@@ -377,13 +397,12 @@ final class Admin
         if ($title === '' || mb_strlen($title) > 60) throw ApiError::badRequest('BAD_AD', '제목은 1~60자예요');
         $href = trim((string) ($b['href'] ?? ''));
         if ($href !== '' && !preg_match('~^(#/[\w\-/?=&]*|https://[^\s"<>]{4,290})$~', $href)) throw ApiError::badRequest('BAD_AD', '링크는 #/... 또는 https:// 주소만 돼요');
-        $dt = function ($v) { if ($v === null || $v === '') return null; if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/', $v)) throw ApiError::badRequest('BAD_AD', '날짜는 2026-12-31 또는 2026-12-31 09:00 형식이에요'); return strlen($v) === 10 ? "$v 00:00:00" : "$v:00"; };
         $s = fn ($k, $max) => ($v = trim((string) ($b[$k] ?? ''))) === '' ? null : mb_substr($v, 0, $max);
         $tone = in_array($b['tone'] ?? null, ['purple', 'mint', 'ink'], true) ? $b['tone'] : null;
         // 시작·끝은 KST로 받아 UTC로 저장 (DB 세션 시간대 UTC)
-        $toUtc = fn (?string $v) => $v === null ? null : gmdate('Y-m-d H:i:s', strtotime("$v +09:00") ?: 0);
+        [$startsAt, $endsAt] = self::adPeriod($b['startsAt'] ?? null, $b['endsAt'] ?? null);
         $this->db->run('REPLACE INTO kg_ads (id, slot, label, title, body, href, cta, tone, active, starts_at, ends_at, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $toUtc($dt($b['startsAt'] ?? null)), $toUtc($dt($b['endsAt'] ?? null)), (int) ($b['sort'] ?? 0)]);
+            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $startsAt, $endsAt, (int) ($b['sort'] ?? 0)]);
         $this->audit('ad.save', true, ['id' => $id, 'slot' => $slot, 'title' => $title]);
         return ['ok' => true, 'id' => $id];
     }

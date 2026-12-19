@@ -77,7 +77,7 @@ for ($i = 0; $i < 4; $i++) {
 }
 [$a, $b, $c, $d] = $users;
 $req = function (?array $u, string $method, string $path, array $body = [], ?string $key = null) use ($app, $origin): array {
-    return $app->handle(new Request($method, $path, ['origin' => $origin, 'cookie' => $u['cookie'] ?? '', 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body)));
+    return $app->handle(new Request($method, $path, ['origin' => $origin, 'cookie' => $u['cookie'] ?? '', 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body ?: new stdClass())));
 };
 $admin = $app->admin;
 $admin->user = 'review-test'; $password = bin2hex(random_bytes(16));
@@ -89,12 +89,12 @@ $admin->totpSecret = strtr($admin->totpSecret, '0189', 'ABCD');
 $check($status === 200, '관리자 기존 로그인');
 $adminCookie = explode(';', $headers['Set-Cookie'])[0];
 $adm = function (string $method, string $path, array $body = [], ?string $key = null, array $query = []) use ($app, $adminCookie): array {
-    return $app->handle(new Request($method, '/v1/admin/' . $path, ['cookie' => $adminCookie, 'x-kg-admin' => '1'] + ($key === null ? [] : ['idempotency-key' => $key]), json_encode($body), $query));
+    return $app->handle(new Request($method, '/v1/admin/' . $path, ['cookie' => $adminCookie, 'x-kg-admin' => '1'] + ($key === null ? [] : ['idempotency-key' => $key]), json_encode($body ?: new stdClass()), $query));
 };
 $target = 'post-' . bin2hex(random_bytes(8));
 $body = ['kind' => 'post', 'targetId' => $target, 'reason' => 'spam', 'detail' => "가\x00나\n다\u{0085}라"];
 $check($req(null, 'POST', '/v1/reports', $body)[0] === 401, '신고 로그인 필요');
-$check($app->handle(new Request('POST', '/v1/reports', ['origin' => $origin, 'cookie' => $a['cookie']], json_encode($body)))[1]['code'] === 'IDEMPOTENCY_KEY_REQUIRED', '회원 신고 멱등키 필요');
+$check($app->handle(new Request('POST', '/v1/reports', ['origin' => $origin, 'cookie' => $a['cookie']], json_encode($body ?: new stdClass())))[1]['code'] === 'IDEMPOTENCY_KEY_REQUIRED', '회원 신고 멱등키 필요');
 foreach (['reports', 'sanctions'] as $path) $check($req($a, 'GET', '/v1/admin/' . $path)[0] === 401, '회원은 관리자 목록 불가');
 $check($app->handle(new Request('POST', '/v1/admin/users/' . $a['id'] . '/sanction', ['cookie' => $adminCookie], '{}'))[0] === 403, 'X-KG-Admin 필요');
 $key = bin2hex(random_bytes(12));

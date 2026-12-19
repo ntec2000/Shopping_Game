@@ -5,6 +5,9 @@ import { openModal } from '../ui/modal.ts';
 import { icBack } from '../ui/icons.ts';
 import { actBtn, avatar, client, dataUrl, jpegBlob, message, paint, talkPage, txnId } from '../talk/session.ts';
 import { fullId, MAX_FILE, others, roomTitle, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
+import { mediaRetry } from '../talk/media-retry.ts';
+import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
 
 import { aggregate, type ReactionSum } from '../talk/kit/reactions.ts';
 import { notice, unpin } from '../talk/kit/pins.ts';
@@ -36,10 +39,13 @@ export function roomPage(id: string): Page {
     if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = false; clip.hidden = true; paint();
   }).catch(() => { plusBtn.remove(); });
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });
+  const lengthHint = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const updateLengthHint = () => { lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; };
+  updateLengthHint();
   // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.
   let draftKey = '';
   const saveDraft = () => { if (!draftKey) return; try { if (input.value) sessionStorage.setItem(draftKey, input.value); else sessionStorage.removeItem(draftKey); } catch { /* 저장할 수 없으면 입력만 유지 */ } };
-  input.addEventListener('input', saveDraft);
+  input.addEventListener('input', () => { saveDraft(); updateLengthHint(); });
   /** 같은 친구와의 방이 둘이면 합쳐 보여 주고, 첫 번째 방으로 보낸다 */
   const parts = (c: MatrixClient): Room[] => { const r = c.rooms.get(id); return r ? twins(c.rooms, r, c.session.userId) : []; };
   const target = (c: MatrixClient) => parts(c)[0]?.id ?? id;
@@ -70,12 +76,10 @@ export function roomPage(id: string): Page {
     const old = pics.get(m.id); if (old) return old;
     const img = h('img', { alt: '사진', width: m.image!.w, height: m.image!.h });
     const b = h('button', { class: 'talk-img', type: 'button', 'aria-label': '사진 크게 보기' }, img);
-    b.addEventListener('click', () => { if (img.src) openModal(h('img', { class: 'talk-full', src: img.src, alt: '사진' }), { label: '사진' }); });
-    const load = async () => {
-      try { const data = await dataUrl(await c.image(m.image!.mxc)), end = atEnd(); img.src = data; await img.decode(); if (end) toEnd(); }
-      catch { b.replaceWith(h('p', {}, '사진을 불러오지 못했어요')); pics.delete(m.id); }
-    };
-    pics.set(m.id, b); void load();
+    let ready = false;
+    const retry = mediaRetry(async () => { b.textContent = tr('사진 불러오는 중'); const data = await dataUrl(await c.image(m.image!.mxc)), end = atEnd(); img.src = data; await img.decode(); b.replaceChildren(img); b.setAttribute('aria-label', tr('사진 크게 보기')); ready = true; if (end) toEnd(); }, () => { ready = false; b.textContent = tr('사진 다시 불러오기'); b.setAttribute('aria-label', tr('사진 다시 불러오기')); });
+    b.addEventListener('click', () => { if (ready) openModal(h('img', { class: 'talk-full', src: img.src, alt: '사진' }), { label: '사진' }); else retry(); });
+    pics.set(m.id, b); retry();
     return b;
   };
   const fileBox = (c: MatrixClient, m: Msg) => {
@@ -101,6 +105,7 @@ export function roomPage(id: string): Page {
         box.close();
         const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
         const save = actBtn('수정 내용 보내기', 'btn--block', async () => { const text = editInput.value.trim(); if (!text) { toast('메시지를 입력해 주세요.'); return; } await c.edit(room.id, m, text, txnId()); editor.close(); });
+        editInput.addEventListener('keydown', (event) => { if (sendMessageKey(event, false)) { event.preventDefault(); save.click(); } });
         const editor = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지 수정'), editInput, save), { label: '메시지 수정' }); editInput.focus();
       }) : null,
       room.encrypted || m.poll || isOnce(m) ? null : actBtn('전달', 'btn--ghost btn--block', async () => { box.close(); openForward(c, m); }),
@@ -113,18 +118,19 @@ export function roomPage(id: string): Page {
       mine ? actBtn('모두에게서 삭제', 'btn--ghost btn--block', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }) : actBtn('신고하기', 'btn--ghost btn--block', async () => { box.close(); openReport(c, room, m); })), { label: '메시지 메뉴' });
   }
 
-  let txn = { body: '', id: '' };
+  let txn = { key: '', id: '' };
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const c = client, body = input.value.trim(), to = reply;
-    if (!c || !body) return;
-    if (txn.body !== body) txn = { body, id: txnId() }; // 실패 뒤 다시 보내도 두 번 저장되지 않게 같은 번호
+    const c = client, submitted = input.value, body = submitted.trim(), to = reply;
+    if (!c || !canStartMessageSend(btn.disabled, body)) return;
+    const room = to?.room ?? target(c), key = messageAttemptKey(room, body, to?.msg.id);
+    if (txn.key !== key) txn = { key, id: txnId() }; // 동일 요청만 거래 ID 재사용
     void withBusy(btn, async () => {
-      try { await c.send(to?.room ?? target(c), body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId))); txn = { body: '', id: '' }; if (input.value.trim() === body) { input.value = ''; saveDraft(); } if (reply === to) setReply(null); input.focus(); }
+      try { await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId))); txn = { key: '', id: '' }; if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); }
       catch (e) { toast(message(e), 'err'); }
     });
   });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); form.requestSubmit(); } });
+  input.addEventListener('keydown', (e) => { if (cancelReplyKey(e, !!reply)) { e.preventDefault(); setReply(null); } else if (sendMessageKey(e, matchMedia('(pointer: fine)').matches)) { e.preventDefault(); form.requestSubmit(); } });
 
   const locked = h('p', { class: 'talk-off' }, '암호화된 방은 아직 지원하지 않아 메시지를 보낼 수 없어요.');
   const back = h('a', { class: 'icon-btn', href: '#/talk', 'aria-label': '채팅 목록으로' }, icBack());
@@ -164,7 +170,7 @@ export function roomPage(id: string): Page {
     const r = c.rooms.get(id), me = c.session.userId;
     if (!r || r.invite) return [h('p', { class: 'empty' }, '대화를 불러오고 있어요. 계속 보이지 않으면 목록에서 다시 들어와 주세요.')];
     const key = `kkb-draft:${encodeURIComponent(me)}:${encodeURIComponent(id)}`;
-    if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } }
+    if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } updateLengthHint(); }
     title.textContent = roomTitle(r, me);
     const flame = streak(r, me);
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
@@ -197,7 +203,7 @@ export function roomPage(id: string): Page {
     if (said) { top.textContent = `📢 ${byId.get(said)?.body ?? tr('공지 보기')}`; top.onclick = () => jump(said); }
     plus?.refresh();
     if (!r.encrypted && plus?.readOnly(r, me)) return [top, log, h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
-    return r.encrypted ? [log, locked] : [top, log, replyBar, names, ...(plus ? [plus.typing] : []), form];
+    return r.encrypted ? [log, locked] : [top, log, replyBar, names, ...(plus ? [plus.typing] : []), lengthHint, form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, title, info), body.el);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다

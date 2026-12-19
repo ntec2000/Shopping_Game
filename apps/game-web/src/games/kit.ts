@@ -6,6 +6,8 @@
  */
 import { h } from '../ui/dom.ts';
 import { play, type Sfx } from '../ui/sfx.ts';
+import { isGameKeyboardTarget, normalizeGameKey } from './keyboard.ts';
+import { canStartSwipe, SwipeInput } from './swipe.ts';
 
 export type Cat = 'adv' | '3d' | 'world' | 'casino' | 'board';
 export interface GameCtx {
@@ -43,21 +45,24 @@ export function loop(c: GameCtx, f: (dt: number) => boolean | void) {
 /** 방향 입력: 키보드 화살표·WASD + 화면 밀기 + 버튼 패드 */
 export function dirs(c: GameCtx, el: HTMLElement, on: (d: 'up' | 'down' | 'left' | 'right' | 'act') => void) {
   const K: Record<string, 'up' | 'down' | 'left' | 'right' | 'act'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', ' ': 'act' };
-  const key = (e: KeyboardEvent) => { const d = K[e.key]; if (d) { e.preventDefault(); on(d); } };
+  const key = (e: KeyboardEvent) => { if (!isGameKeyboardTarget(e.target)) return; const d = K[normalizeGameKey(e.key)]; if (d) { e.preventDefault(); on(d); } };
   window.addEventListener('keydown', key);
-  let sx = 0, sy = 0;
-  el.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
-  el.addEventListener('pointerup', (e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { on('act'); return; } on(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); });
+  const swipe = new SwipeInput();
+  el.addEventListener('pointerdown', (e) => { if (canStartSwipe(e)) swipe.down(e.pointerId, e.clientX, e.clientY); });
+  el.addEventListener('pointercancel', (e) => swipe.cancel(e.pointerId));
+  el.addEventListener('pointerleave', (e) => swipe.cancel(e.pointerId));
+  el.addEventListener('pointerup', (e) => { const direction = swipe.up(e.pointerId, e.clientX, e.clientY); if (direction) on(direction); });
   el.style.touchAction = 'none';
   c.onDispose(() => window.removeEventListener('keydown', key));
 }
 export function pad(on: (d: 'up' | 'down' | 'left' | 'right' | 'act') => void, act = '') {
-  const b = (d: 'up' | 'down' | 'left' | 'right' | 'act', t: string, label: string) => { const x = h('button', { class: `gx-pad__${d}`, type: 'button', 'aria-label': label }, t); x.addEventListener('pointerdown', (e) => { e.preventDefault(); on(d); }); return x; };
+  const b = (d: 'up' | 'down' | 'left' | 'right' | 'act', t: string, label: string) => { const x = h('button', { class: `gx-pad__${d}`, type: 'button', 'aria-label': label }, t); x.addEventListener('click', () => on(d)); return x; };
   return h('div', { class: 'gx-pad' }, b('left', '◀', '왼쪽'), b('up', '▲', '위'), b('down', '▼', '아래'), b('right', '▶', '오른쪽'), act ? b('act', act, act) : null);
 }
 
 /** 최고 기록 */
-export const best = (id: string) => Number(localStorage.getItem(`kkb-gx-${id}`) || 0);
+import { readGameNumber } from './storage.ts';
+export const best = (id: string) => readGameNumber(() => localStorage.getItem(`kkb-gx-${id}`), 0);
 export function saveBest(g: GameDef, v: number) {
   const b = best(g.id), better = !b || (g.better === 'low' ? v < b : v > b);
   if (better) { try { localStorage.setItem(`kkb-gx-${g.id}`, String(v)); } catch { /* 무시 */ } }
@@ -66,7 +71,7 @@ export function saveBest(g: GameDef, v: number) {
 
 /* ── 재미 칩 (카지노식 게임 공용, 놀이용) ── */
 const CHIP = 'kkb-fun-chips';
-export const chips = () => { const v = Number(localStorage.getItem(CHIP)); return Number.isFinite(v) && localStorage.getItem(CHIP) !== null ? v : 1000; };
+export const chips = () => readGameNumber(() => localStorage.getItem(CHIP), 1000);
 export function setChips(v: number) { try { localStorage.setItem(CHIP, String(Math.max(0, Math.round(v)))); } catch { /* 무시 */ } document.dispatchEvent(new Event('kkb-chips')); }
 /** 칩 표시 + 걸 칩 고르기. 칩이 없으면 무료로 다시 채운다 (놀이용이라) */
 export function betBar(c: GameCtx, opts: number[] = [10, 50, 100]) {

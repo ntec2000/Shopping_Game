@@ -131,13 +131,14 @@ final class Owner
     }
     private static function date(mixed $v, string $name): string
     {
-        if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || !strtotime($v)) throw ApiError::badRequest('BAD_DATE', "$name 날짜를 확인해 주세요");
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $v, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) throw ApiError::badRequest('BAD_DATE', "$name 날짜를 확인해 주세요");
         return $v;
     }
     /** "2026-12-20T18:00" (한국 시간) → UTC DATETIME */
     private static function kstDt(mixed $v, string $name): int
     {
-        if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $v)) throw ApiError::badRequest('BAD_DATE', "$name 시간을 확인해 주세요");
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/D', $v, $parts)
+            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) || (int) $parts[4] > 23 || (int) $parts[5] > 59) throw ApiError::badRequest('BAD_DATE', "$name 시간을 확인해 주세요");
         $t = strtotime("$v:00+09:00");
         if ($t === false) throw ApiError::badRequest('BAD_DATE', "$name 시간을 확인해 주세요");
         return $t * 1000;

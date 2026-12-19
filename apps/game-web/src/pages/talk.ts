@@ -135,7 +135,7 @@ export function friendsPage(): Page {
         }),
         canAsk ? actBtn('알림 켜기', 'btn--sm btn--ghost', async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); paint(); }) : null,
         actBtn('PIN 잠금', 'btn--sm btn--ghost', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)),
-        actBtn('언어 · Language', 'btn--sm btn--ghost', async () => (await import('../talk/lang-ui.ts')).openLang()),
+        actBtn('언어/Language', 'btn--sm btn--ghost', async () => (await import('../talk/lang-ui.ts')).openLang()),
         actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await c.logout().catch(() => {}); end(); })));
     const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
     const row = (id: string, name: string, small: string) => {

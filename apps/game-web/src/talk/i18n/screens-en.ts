@@ -1,5 +1,8 @@
 /** 톡 화면 글 → 영어. {0}은 값이 들어갈 자리. 화면 글을 바꾸면 여기도 바꾼다(빠지면 한국어로 보인다) */
 export const screensEn: Record<string, string> = {
+  '사진 불러오는 중': 'Loading photo',
+  '사진 다시 불러오기': 'Load photo again',
+  '메시지 {0}자 남음': '{0} characters left',
   '내 포인트 내역 보기': 'See my points',
   '친구': 'Friends',
   '채팅': 'Chats',

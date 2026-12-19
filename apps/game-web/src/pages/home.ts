@@ -2,6 +2,7 @@ import type { Overview } from '../perks/rules.ts';
 import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
+import { shouldShowDailyPopup } from '../ui/daily-popup.ts';
 import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, exTag, loading, retryView, showError } from './common.ts';
@@ -127,7 +128,7 @@ export function homePage(): Page {
     const board = attendanceBoard(sum, async () => { openAttendance(s!); return null; });
     // 하루 한 번 자동 팝업 (출석 전일 때만)
     const day = kstDay(Date.now());
-    if (featureOn('attendance') && !a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
+    if (featureOn('attendance') && !a.todayClaimed && shouldShowDailyPopup(() => localStorage.getItem('kkb-att-pop'), day)) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
     return h('div', { class: 'row row--stamp', 'data-feature': 'attendance' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
   }
 

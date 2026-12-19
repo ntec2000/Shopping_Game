@@ -90,7 +90,7 @@ try {
         return $u;
     };
     $req = fn (array $u, string $method, string $path, array $body = [], ?string $key = null, ?App $target = null) => ($target ?? $app)->handle(
-        new Request($method, $path, $u['h'] + ['idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body)));
+        new Request($method, $path, $u['h'] + ['idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode($body ?: new stdClass())));
     $balance = fn (array $u) => (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$u['id']])['balance'];
     $assets = function () use ($db, &$users): int {
         $sum = 0;
@@ -205,7 +205,7 @@ try {
         }
     };
     $wire = fn (array $u, string $path, array $body = [], ?string $key = null) => ['method' => 'POST', 'path' => $path,
-        'headers' => $u['h'] + ['idempotency-key' => $key ?? bin2hex(random_bytes(12))], 'body' => json_encode($body)];
+        'headers' => $u['h'] + ['idempotency-key' => $key ?? bin2hex(random_bytes(12))], 'body' => json_encode($body ?: new stdClass())];
     $giver = $user(); $x = $user(); $y = $user(); $z = $user();
     $e = $create($giver, 100); $path = '/v1/envelopes/' . $e['id'] . '/open';
     $req($x, 'POST', $path);

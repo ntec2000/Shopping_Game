@@ -46,6 +46,14 @@ sleep 1
 php tests/PolicyTest.php
 php tests/ClientIpTest.php
 php tests/EngineTest.php
+php tests/RequestPathTest.php
+php tests/RequestBodyTest.php
+php tests/RequestJsonObjectTest.php
+php tests/OwnerDateTest.php
+php tests/AdminAdDateTest.php
+php tests/AdminAdPeriodTest.php
+php tests/EventDateTest.php
+php tests/PollOptionsTest.php
 php tests/ApiTest.php
 php tests/AuthTest.php
 php tests/MatrixAuthTest.php

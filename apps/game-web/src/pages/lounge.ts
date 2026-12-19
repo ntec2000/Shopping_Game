@@ -12,6 +12,7 @@ import { BOARD } from '../games/board.ts';
 import { G3D } from '../games/g3d.ts';
 import { WORLD } from '../games/world.ts';
 import { best, saveBest, type Cat, type GameDef } from '../games/kit.ts';
+import { addRecent, recentIds } from '../games/recent.ts';
 
 import { emoji3d } from '../ui/emoji3d.ts';
 import { findItem } from '../menu/catalog.ts';
@@ -23,12 +24,12 @@ const CAT_NAME: Record<Cat, string> = { '3d': '3D 게임', world: '해외 인기
 const RECENT_KEY = 'kkb-recent-games';
 function recentGames(): GameDef[] {
   try {
-    const ids: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    return Array.isArray(ids) ? ids.slice(0, 5).map((id) => ALL.find((g) => g.id === id)).filter((g): g is GameDef => !!g) : [];
+    const ids = recentIds(localStorage.getItem(RECENT_KEY));
+    return ids ? ids.slice(0, 5).map((id) => ALL.find((g) => g.id === id)).filter((g): g is GameDef => !!g) : [];
   } catch { return []; }
 }
 function rememberGame(id: string) {
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentGames().map((g) => g.id).filter((x) => x !== id)].slice(0, 5))); } catch { /* 저장을 사용할 수 없어도 게임은 실행한다 */ }
+  try { const ids = recentIds(localStorage.getItem(RECENT_KEY)); if (ids) localStorage.setItem(RECENT_KEY, JSON.stringify(addRecent(ids, id))); } catch { /* 저장을 사용할 수 없어도 게임은 실행한다 */ }
 }
 
 function card(g: GameDef) {
