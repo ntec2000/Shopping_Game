@@ -1,4 +1,4 @@
 # CLAUDE.md
 
-공통 규칙은 @AGENTS.md, 작업 나누기(Claude·Codex·Gemini·Ollama)는 @TASKS.md 를 따릅니다.
-Claude는 화면(`apps/game-web/`)과 문서를 맡습니다. 서버·SQL은 TASKS.md "서로에게 요청"으로 Codex에게 넘깁니다.
+공통 규칙은 @AGENTS.md, 작업 나누기는 @docs/코덱스_클로드_작업분담.md 를 따릅니다.
+Claude는 화면(`apps/game-web/`)과 문서를 맡습니다. 쇼핑 서버 PHP·SQL과 톡 서버 설치는 Codex가 맡으니, 작업분담 문서의 기록에 부탁을 적습니다.
