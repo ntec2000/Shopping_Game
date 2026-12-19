@@ -1186,7 +1186,7 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 @media (max-width: 380px) { .sh-modes { grid-template-columns: 1fr; } }
 
 /* ── 상단 홍보 문구·소리 버튼 ── */
-.promo { margin: 8px 12px 0; height: 40px; border-radius: 14px; background: linear-gradient(90deg, var(--purple), #9a6bff); overflow: hidden; }
+.promo { margin: 8px 12px 10px; height: 40px; border-radius: 14px; background: linear-gradient(90deg, var(--purple), #9a6bff); overflow: hidden; }
 .promo__link { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px; color: #fff; text-decoration: none; font-weight: 700; font-size: .875rem; white-space: nowrap; }
 .promo__link::after { content: '›'; margin-left: auto; font-size: 1.25rem; opacity: .8; }
 .promo__text { overflow: hidden; text-overflow: ellipsis; }
