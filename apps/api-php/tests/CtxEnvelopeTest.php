@@ -68,6 +68,7 @@ if (($argv[1] ?? '') === '--unit') exit($fail ? 1 : 0);
 if (!getenv('KG_DB_DSN')) { echo "SKIP: KG_DB_DSN 없음. DB 통합 시험을 실행하지 않았습니다.\n"; exit(2); }
 
 $db = $connect();
+$db->run("INSERT IGNORE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{}', 'v14')"); // ApiTest 뒤에는 이 줄이 없다. 빈 값은 기본 정책과 같다
 $savedPolicy = $db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'")['config_value'];
 $policy = json_decode($savedPolicy, true, 512, JSON_THROW_ON_ERROR);
 $policy['features']['envelope'] = 1; $policy['features']['gift'] = 1; $policy['rateLimitPerMinute'] = 100000;
