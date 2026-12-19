@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MatrixClient, applySync, stateOf, statesOf, type SyncRes } from '../src/talk/matrix.ts';
+import { MatrixClient, applySync, stateOf, sharedOf, type SyncRes } from '../src/talk/matrix.ts';
 import { EMOJI, validPlus, asEvent, roomEvents, roomPlans, saveMessage, savedTodos, savedBookmarks, changeMember, expireMessages, readOnly } from '../src/talk/room-plus.ts';
 import { voiceContent, locationContent, readLocation } from '../src/talk/kit/media.ts';
 import { nudgeContent, urgentContent, silent, SLOW, TODOS, toggleTodo } from '../src/talk/kit/world.ts';
@@ -53,8 +53,8 @@ test('더하기: 두 계정의 기능별 Matrix 왕복', async (t) => {
     await t.test('노트와 사진 여러 장 앨범', async () => {
       await send(a, noteContent('준비물', '물과 수건')); assert.equal(notesOf(roomEvents(br())).length, 1);
       const urls = await Promise.all([a.upload(new Blob(['photo1'], { type: 'image/jpeg' }), 'one.jpg'), a.upload(new Blob(['photo2'], { type: 'image/png' }), 'two.png')]);
-      await a.setState(room, ALBUM, albumContent(undefined, me, '모임 사진', urls), 'album1'); await wait(() => statesOf(br(), ALBUM).length === 1);
-      assert.deepEqual(statesOf(br(), ALBUM)[0]!.content.photos, urls); assert.equal(await (await b.image(urls[1]!)).text(), 'photo2'); await send(b, noteContent('사진 확인', '두 장 받았어요'));
+      await a.setShared(ar(), ALBUM, 'album1', albumContent(undefined, me, '모임 사진', urls)); await wait(() => sharedOf(br(), ALBUM).length === 1);
+      assert.deepEqual(sharedOf(br(), ALBUM)[0]!.content.photos, urls); assert.equal(await (await b.image(urls[1]!)).text(), 'photo2'); await send(b, noteContent('사진 확인', '두 장 받았어요'));
     });
     await t.test('공동구매 받은 기록 집계 (화면의 모집·참여는 성인 확인 전 차단)', async () => {
       await send(a, groupBuyStart({ id: 'buy1', storeId: 'store1', item: '사과', price: 10000, salePrice: 9000, goal: 2, maxQty: 3, deadline: now + 3600000, pickup: '매장 수령' }, now));
@@ -63,13 +63,18 @@ test('더하기: 두 계정의 기능별 Matrix 왕복', async (t) => {
     });
     await t.test('방 일정 생성·모임 참석·출석·회비 기록·삭제', async () => {
       const event = validate({ id: 'meet1', title: '동네 산책', start: now + 600000, end: now + 3600000, kind: 'meetup', roomId: room });
-      await a.setState(room, ROOM_EVENT, event, event.id); await wait(() => roomPlans(br()).length === 1);
+      await a.setShared(ar(), ROOM_EVENT, event.id, event); await wait(() => roomPlans(br()).length === 1);
       await send(b, rsvpContent(event.id, 'yes')); assert.deepEqual(rsvpCount(roomEvents(ar()), event.id).yes, [you]);
       await send(a, { msgtype: 'm.notice', body: '출석 기록', 'com.kkakkabatalk.attendance': { id: event.id, member: you, at: now } });
       const d = { id: event.id, member: you, amount: 1000, paidAt: now };
       await send(a, { msgtype: 'm.notice', body: '회비 기록', 'com.kkakkabatalk.dues': d }); assert.equal(duesSummary([d], [you], 1000).total, 1000);
-      await b.setState(room, ROOM_EVENT, { ...event, id: 'meet2' }, 'meet2'); await wait(() => roomPlans(ar()).length === 2); // 방장이 아니어도 일정을 올린다
-      await a.setState(room, ROOM_EVENT, {}, 'meet2'); await a.setState(room, ROOM_EVENT, {}, event.id); await wait(() => roomPlans(br()).length === 0);
+      await b.setShared(br(), ROOM_EVENT, 'meet2', { ...event, id: 'meet2' }); await wait(() => roomPlans(ar()).length === 2); // 방장이 아니어도 일정을 올린다
+      // 남의 칸은 쓸 수 없고, 같은 이름으로 올려도 내 것은 그대로다
+      await assert.rejects(b.setState(room, ROOM_EVENT, { items: {} }, a.session.userId));
+      await b.setState(room, ROOM_EVENT, { title: '가로채기', start: 1 }, event.id); await b.setShared(br(), ROOM_EVENT, event.id, { ...event, title: '가로채기' });
+      await wait(() => roomPlans(ar()).length === 3); assert.deepEqual(roomPlans(ar()).filter((e) => e.by === a.session.userId).map((e) => e.title), [event.title]);
+      await b.setShared(br(), ROOM_EVENT, event.id, null); await assert.rejects(b.setShared(br(), ROOM_EVENT, event.id, null, a.session.userId));
+      await a.setShared(ar(), ROOM_EVENT, 'meet2', null, b.session.userId); await a.setShared(ar(), ROOM_EVENT, event.id, null); await wait(() => roomPlans(br()).length === 0);
     });
     await t.test('챌린지 매일 인증 중복 집계 방지', async () => {
       const ch = { id: 'challenge1', title: '매일 산책', days: 7, start: now, goal: 'checkin' as const };
@@ -138,7 +143,7 @@ test('더하기: 잘못된 이벤트·설정·외부 경로를 화면 경계에�
     { 'com.kkakkabatalk.score': { game: 'run', score: 100 }, [TOGETHER]: { action: 'start', roundId: 1, item: [], startsAt: Infinity } },
   ]) assert.equal(validPlus(event(c)), false);
   const c = new MatrixClient({ userId: me, token: 'test' });
-  applySync(c.rooms, { next_batch: '1', rooms: { join: { '!a:x': { state: { events: [{ type: ROOM_EVENT, state_key: '1', event_id: '$cal', sender: me, origin_server_ts: 1, content: { title: '일정', start: 1, kind: 'personal', route: 'https://evil.test' } }] } } } } } as SyncRes);
+  applySync(c.rooms, { next_batch: '1', rooms: { join: { '!a:x': { state: { events: [{ type: ROOM_EVENT, state_key: me, event_id: '$cal', sender: me, origin_server_ts: 1, content: { items: { 1: { title: '일정', start: 1, kind: 'personal', route: 'https://evil.test' } } } }] } } } } } as SyncRes);
   assert.equal(roomPlans(c.rooms.get('!a:x')!)[0]?.route, undefined);
   c.account.set(TODOS, { items: [null, { text: [] }] }); c.account.set(BOOKMARKS, { items: 'invalid' }); assert.deepEqual(savedTodos(c), []); assert.deepEqual(savedBookmarks(c), []);
 });

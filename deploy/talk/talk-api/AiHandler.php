@@ -11,7 +11,7 @@ final class Ai
         $this->http = $http ?? [LocalHttp::class, 'request'];
     }
 
-    public function handle(string $method, array $headers, string $body): array
+    public function handle(string $method, array $headers, string $body, string $ip = ''): array
     {
         $lock = null;
         try {
@@ -29,11 +29,13 @@ final class Ai
             if (strlen($body) > 1_000_000) return [422, ['code' => 'INVALID_REQUEST']];
             $b = json_decode($body, true, 16);
             if (!is_array($b) || !$this->valid($b)) return [422, ['code' => 'INVALID_REQUEST']];
+            LocalHttp::directory($a['dir']);
+            // 로그인 확인 전에도 접속 주소마다 막는다
+            if (!LocalHttp::perMinute($a['dir'] . '/ip', $ip, max(60, (int) ($a['perMinute'] ?? 6)), $this->now ? ($this->now)() : time())) return [429, ['code' => 'RATE_LIMITED']];
             [$s, $who] = ($this->http)('GET', rtrim($this->cfg['synapse'], '/') . '/_matrix/client/v3/account/whoami', $m[1]);
             if ($s === 0 || $s >= 500) return [503, ['code' => 'AI_UNAVAILABLE']];
             $me = $who['user_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !preg_match('/^@[^:\s]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $me)) return [401, ['code' => 'UNAUTHORIZED']];
-            LocalHttp::directory($a['dir']);
             $lock = @fopen($a['dir'] . '/ai.lock', 'c+');
             if ($lock === false) throw new RuntimeException('STORAGE');
             if (!flock($lock, LOCK_EX | LOCK_NB)) return [429, ['code' => 'AI_BUSY']];

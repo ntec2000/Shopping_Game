@@ -247,6 +247,9 @@ test('톡: 공감·투표·공지·부르기·신고·목록 고정·알림 끄�
 test('톡: 망가진 투표는 화면을 멈추지 않고, 고친 글의 전달 금지와 답장 인용이 새지 않는다', () => {
   const ev = (type: string, content: Record<string, unknown>) => ({ event_id: '$1', sender: YOU, type, origin_server_ts: 1, content });
   assert.equal(tally(ev(POLL_START, { [POLL_START]: { answers: [null, { id: 'a1' }] } }), [], ME)!.answers.length, 1);
+  const bomb = { toString: null, valueOf: null }, T = 'org.matrix.msc1767.text'; // 글자로 바꿀 수 없는 값
+  const bad = tally(ev(POLL_START, { [POLL_START]: { question: { [T]: bomb }, max_selections: bomb, answers: [{ id: 'a1', [T]: bomb }] } }), [], ME)!;
+  assert.deepEqual([bad.question, bad.max, bad.answers[0]!.text], ['', 1, '']);
 
   const rooms: Rooms = new Map(), body = (b: string) => ({ msgtype: 'm.text', body: b });
   applySync(rooms, { next_batch: '1', rooms: { join: { '!r:x': { timeline: { events: [

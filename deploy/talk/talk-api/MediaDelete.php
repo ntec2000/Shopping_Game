@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/LocalHttp.php';
 
 /**
  * 까까바톡 첨부 원본 삭제 (서버 PC 전용, docs/talk-push-media-design.md 2절).
@@ -20,7 +21,7 @@ final class MediaDelete
     }
 
     /** @return array{0:int,1:array} [HTTP 상태, 응답] */
-    public function handle(string $method, array $headers, string $body): array
+    public function handle(string $method, array $headers, string $body, string $ip = ''): array
     {
         try {
             if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
@@ -35,12 +36,14 @@ final class MediaDelete
                 return [422, self::err('INVALID_REQUEST', '요청 형식이 올바르지 않아요')];
             }
 
+            // 로그인 확인 전에도 접속 주소마다 막아 채팅 서버가 가짜 토큰으로 바빠지지 않게 한다
+            if (!LocalHttp::perMinute($this->cfg['rateDir'], 'ip:' . $ip, 60, time())) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
             $base = rtrim($this->cfg['synapse'], '/');
             [$s, $who] = ($this->http)('GET', "$base/_matrix/client/v3/account/whoami", $tok);
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
             $me = is_array($who) ? ($who['user_id'] ?? null) : null;
             if ($s !== 200 || !is_string($me)) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
-            if (!$this->allow($me)) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
+            if (!LocalHttp::perMinute($this->cfg['rateDir'], $me, $this->cfg['perMinute'] ?? 10, time())) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
 
             [$s, $ev] = ($this->http)('GET', "$base/_synapse/admin/v1/fetch_event/" . rawurlencode($event), $this->cfg['adminToken']);
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
@@ -80,21 +83,6 @@ final class MediaDelete
             if (preg_match('/^[A-Za-z0-9_-]{1,255}$/', $id) === 1 && !in_array($id, $ids, true)) $ids[] = $id;
         }
         return $ids;
-    }
-
-    /** 사용자당 분당 N회 (DB 없이 파일로) */
-    private function allow(string $user): bool
-    {
-        $dir = $this->cfg['rateDir'];
-        if (!is_dir($dir)) @mkdir($dir, 0700, true);
-        $f = $dir . '/' . hash('sha256', $user) . '-' . gmdate('YmdHi');
-        $h = @fopen($f, 'c+');
-        if ($h === false) return true; // 기록을 못 하면 막지 않음 (삭제는 본인 메시지에만 되므로)
-        flock($h, LOCK_EX);
-        $n = (int) stream_get_contents($h) + 1;
-        ftruncate($h, 0); rewind($h); fwrite($h, (string) $n);
-        flock($h, LOCK_UN); fclose($h);
-        return $n <= ($this->cfg['perMinute'] ?? 10);
     }
 
     /** @return array{0:int,1:?array} */

@@ -28,17 +28,18 @@ export const pollVote = (pollId: string, answerIds: readonly string[]) =>
 export const pollEnd = (pollId: string, text = '투표가 끝났어요') =>
   ({ 'm.relates_to': { rel_type: 'm.reference', event_id: pollId }, [TEXT]: text, [POLL_END]: {} });
 
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : ''); // 남이 보낸 값: 글자가 아니면 버린다
 export interface PollView {
   question: string; answers: { id: string; text: string; votes: number; voters: string[] }[];
   max: number; disclosed: boolean; ended: boolean; total: number; myVote: string[]; showResults: boolean; winners: string[];
 }
 
 export function tally(start: TEvent, related: readonly TEvent[], me: string): PollView | null {
-  const p = start.content[POLL_START] as { kind?: string; max_selections?: number; question?: Record<string, unknown>; answers?: { id?: unknown }[] } | undefined;
+  const p = start.content[POLL_START] as { kind?: string; max_selections?: unknown; question?: Record<string, unknown>; answers?: { id?: unknown }[] } | undefined;
   if (start.type !== POLL_START || !p || !Array.isArray(p.answers)) return null;
-  const answers = p.answers.filter((a): a is { id: string } => typeof a?.id === 'string').map((a) => ({ id: a.id, text: String((a as Record<string, unknown>)[TEXT] ?? ''), votes: 0, voters: [] as string[] }));
+  const answers = p.answers.filter((a): a is { id: string } => typeof a?.id === 'string').slice(0, 20).map((a) => ({ id: a.id, text: str((a as Record<string, unknown>)[TEXT], 200), votes: 0, voters: [] as string[] }));
   const ids = new Set(answers.map((a) => a.id));
-  const max = Math.max(1, Math.min(Number(p.max_selections) || 1, answers.length));
+  const max = Math.max(1, Math.min(typeof p.max_selections === 'number' && p.max_selections > 1 ? Math.floor(p.max_selections) : 1, answers.length));
   const mine = (e: TEvent) => !e.redacted && relOf(e).rel_type === 'm.reference' && relOf(e).event_id === start.event_id;
   const end = related.filter((e) => e.type === POLL_END && mine(e) && e.sender === start.sender).sort((a, b) => a.origin_server_ts - b.origin_server_ts)[0];
   const last = new Map<string, TEvent>();
@@ -60,5 +61,5 @@ export function tally(start: TEvent, related: readonly TEvent[], me: string): Po
   const disclosed = p.kind === DISCLOSED, ended = !!end, top = Math.max(0, ...answers.map((a) => a.votes));
   const showResults = ended || disclosed;
   if (!showResults) for (const a of answers) { a.votes = 0; a.voters = []; } // 익명 투표는 끝날 때까지 결과를 숨긴다
-  return { question: String(p.question?.[TEXT] ?? ''), answers, max, disclosed, ended, total, myVote, showResults, winners: ended && top > 0 ? answers.filter((a) => a.votes === top).map((a) => a.id) : [] };
+  return { question: str(p.question?.[TEXT], 500), answers, max, disclosed, ended, total, myVote, showResults, winners: ended && top > 0 ? answers.filter((a) => a.votes === top).map((a) => a.id) : [] };
 }

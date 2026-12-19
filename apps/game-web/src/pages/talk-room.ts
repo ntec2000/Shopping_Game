@@ -259,6 +259,7 @@ export function roomPage(id: string): Page {
     for (const { m, room } of msgs) {
       const today = day.format(m.ts); if (today !== d) rows.push(h('li', { class: 'talk-day' }, d = today));
       if (m.id === newFrom) rows.push(h('li', { class: 'talk-day talk-new' }, '여기까지 읽었어요'));
+      try {
       const n = unreadBy(room, m), got = sums.get(m.id), src = m.replyTo ? byId.get(m.replyTo) : undefined;
       rows.push(h('li', { class: m.sender === me ? 'is-me' : m.mentions?.includes(me) ? 'is-called' : undefined, 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
@@ -269,6 +270,7 @@ export function roomPage(id: string): Page {
         reactionRow(c, room, m, got), ctxCard(room, m),
         h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, h('time', {}, clock.format(m.ts)),
           m.deleted || picked || plus?.isState(m) ? null : h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, '⋯'))));
+      } catch (e) { console.error(e); rows.push(h('li', { 'data-id': m.id }, h('p', { class: 'is-gone' }, '내용을 확인할 수 없는 메시지예요.'))); } // 글 하나가 잘못돼도 나머지는 보인다
     }
     const tall = log.scrollHeight, was = log.scrollTop, grew = first !== '' && first !== (msgs[0]?.m.id ?? '') && byId.has(first);
     first = msgs[0]?.m.id ?? '';

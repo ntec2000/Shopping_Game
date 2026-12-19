@@ -126,6 +126,18 @@ export function applySync(rooms: Rooms, res: SyncRes) {
 export const stateOf = (r: Room, type: string, key = ''): Record<string, unknown> => r.state.get(`${type}|${key}`)?.content ?? {};
 /** 같은 종류의 방 상태 모두 (일정·카드처럼 여러 개인 것) */
 export const statesOf = (r: Room, type: string): (TEvent & { state_key: string })[] => [...r.state].filter(([k, e]) => k.startsWith(`${type}|`) && Object.keys(e.content).length > 0).map(([k, e]) => ({ ...e, state_key: k.slice(type.length + 1) }));
+/**
+ * 방 일정·앨범: 올린 사람마다 한 칸(state_key = 그 사람 아이디)에 { items: { id: 내용 } }로 둔다.
+ * '@'로 시작하는 칸은 서버가 본인만 쓰게 막으므로 다른 사람이 고치거나 지우지 못한다. 관리자는 HIDDEN으로 가린다.
+ */
+export const HIDDEN = 'com.kkakkabatalk.hidden';
+export const sharedOf = (r: Room, type: string): (TEvent & { state_key: string })[] => {
+  const ids = stateOf(r, HIDDEN).ids, gone = new Set(Array.isArray(ids) ? ids : []);
+  return statesOf(r, type).filter((e) => e.state_key === e.sender && e.content.items && typeof e.content.items === 'object').flatMap((e) => Object.entries(e.content.items as Record<string, unknown>).slice(0, SHARED_MAX)
+    .filter(([id, v]) => v && typeof v === 'object' && !gone.has(`${e.sender}|${id}`))
+    .map(([id, v]) => { const at = (v as { at?: unknown }).at; return { ...e, event_id: `${e.event_id}/${id}`, state_key: id, origin_server_ts: typeof at === 'number' && at > 0 && at < e.origin_server_ts ? at : e.origin_server_ts, content: v as Record<string, unknown> }; }));
+};
+const SHARED_MAX = 50;
 export const isSpace = (r: Room) => stateOf(r, 'm.room.create').type === 'm.space';
 /** 채팅 목록에 나오는 방인지. 게시판·스토리 같은 공간은 만들 때 com.kkakkabatalk.kind로 표시해 자기 화면에서만 보여 준다 */
 export const KIND = 'com.kkakkabatalk.kind';
@@ -238,6 +250,17 @@ export class MatrixClient {
     }
   }
   stop() { this.stopper.abort(); }
+  /** 방 일정·앨범에 내 것을 올리거나(v) 내린다(null). 남의 것을 내릴 때는 관리자 가림 목록에 넣는다 */
+  async setShared(r: Room, type: string, id: string, v: object | null, by = this.session.userId) {
+    if (by !== this.session.userId) {
+      const old = stateOf(r, HIDDEN).ids, ids = Array.isArray(old) ? old.slice(-499) : [];
+      return this.setState(r.id, HIDDEN, { ids: [...ids, `${by}|${id}`] });
+    }
+    const items = { ...(stateOf(r, type, by).items as Record<string, unknown> | undefined) };
+    if (v) { items[id] = { ...v, at: Date.now() }; if (Object.keys(items).length > SHARED_MAX) throw new MatrixError(0, 'TOO_MANY', '한 방에 한 사람이 50개까지 올릴 수 있어요. 지난 것을 지우고 다시 올려 주세요.'); } else delete items[id];
+    await this.setState(r.id, type, { items }, by);
+    r.state.set(`${type}|${by}`, { event_id: r.state.get(`${type}|${by}`)?.event_id ?? `$local-${Date.now()}`, sender: by, type, origin_server_ts: Date.now(), content: { items } }); // 소식이 오기 전에 이어서 올려도 앞의 것이 사라지지 않게
+  }
 
   /** txn이 같으면 서버가 한 번만 저장한다 (다시 보내기 안전) */
   send(roomId: string, body: string, txn: string, replyTo?: string, members: readonly Member[] = []) {

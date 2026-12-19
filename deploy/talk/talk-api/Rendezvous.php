@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/LocalHttp.php';
 
 /**
  * QR로 PC 로그인 중계함. 휴대폰이 넣은 암호문(PC만 열 수 있음)을 PC가 한 번 꺼내 가면 지운다.
@@ -56,11 +57,6 @@ final class Rendezvous
 
     private function rate(string $ip): bool
     {
-        $dir = $this->cfg['dir'] . '/rate';
-        if (!is_dir($dir)) @mkdir($dir, 0700, true);
-        $f = $dir . '/' . hash('sha256', $ip) . '-' . intdiv($this->now(), 60);
-        $n = (int) @file_get_contents($f) + 1;
-        @file_put_contents($f, (string) $n, LOCK_EX);
-        return $n <= ($this->cfg['perMinute'] ?? 30);
+        return LocalHttp::perMinute($this->cfg['dir'] . '/rate', $ip, $this->cfg['perMinute'] ?? 30, $this->now());
     }
 }

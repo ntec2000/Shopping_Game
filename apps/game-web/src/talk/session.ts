@@ -17,7 +17,7 @@ const KEY = 'kkb-talk';
 export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 항상 지금 값이 보인다
 const views = new Set<() => void>();
 export const paint = () => {
-  views.forEach((f) => f());
+  views.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); // 이상한 글 하나 때문에 새 소식 받기가 멈추지 않게
   const n = client ? [...client.rooms.values()].filter((r) => isChat(r) && !roomHidden(client!, r)).reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread || Number(markedUnread(r))), 0) : 0;
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };

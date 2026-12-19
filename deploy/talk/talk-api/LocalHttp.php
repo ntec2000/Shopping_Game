@@ -61,6 +61,20 @@ final class LocalHttp
         if (!rewind($h) || !ftruncate($h, 0) || fwrite($h, $s) !== strlen($s) || !fflush($h)) throw new RuntimeException('STORAGE');
     }
 
+    /** 1분에 max번까지. 읽고 더하고 쓰는 동안 잠그며, 기록할 수 없으면 막는다 */
+    public static function perMinute(string $dir, string $who, int $max, int $now): bool
+    {
+        if ($dir === '' || (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir))) return false;
+        if (random_int(1, 50) === 1) foreach (glob($dir . '/*.rate') ?: [] as $old) if ((int) @filemtime($old) < time() - 300) @unlink($old);
+        $h = @fopen($dir . '/' . hash('sha256', $who) . '-' . intdiv($now, 60) . '.rate', 'c+');
+        if ($h === false) return false;
+        try {
+            if (!flock($h, LOCK_EX)) return false;
+            $n = (int) stream_get_contents($h) + 1;
+            return $n <= $max && rewind($h) && fwrite($h, (string) $n) !== false && fflush($h);
+        } finally { flock($h, LOCK_UN); fclose($h); }
+    }
+
     public static function directory(string $dir): void
     {
         if ($dir === '' || (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir))) throw new RuntimeException('STORAGE');

@@ -12,6 +12,6 @@ foreach ($_SERVER as $k => $v) if (str_starts_with($k, 'HTTP_')) $headers[strtol
 if (!isset($headers['authorization']) && function_exists('apache_request_headers')) {
     foreach (apache_request_headers() as $k => $v) if (strtolower($k) === 'authorization') $headers['authorization'] = (string) $v;
 }
-[$status, $res] = (new Ai(is_array($cfg) ? $cfg : []))->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $headers, (string) file_get_contents('php://input', false, null, 0, 1_000_001));
+[$status, $res] = (new Ai(is_array($cfg) ? $cfg : []))->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $headers, (string) file_get_contents('php://input', false, null, 0, 1_000_001), (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
 http_response_code($status);
 echo json_encode($res, JSON_UNESCAPED_UNICODE);

@@ -1,13 +1,13 @@
 /** 달력 알림. shortcut: 앱이 열려 있을 때만 울린다, 푸시 서버가 생기면 서버가 보낸다 */
 import { toast } from '../ui/dom.ts';
 import { CAL, dueReminders, ROOM_EVENT, validate, type CalEvent } from './app/calendar.ts';
-import { statesOf, type MatrixClient } from './matrix.ts';
+import { sharedOf, type MatrixClient } from './matrix.ts';
 
 /** 남이 올린 방 일정도 섞이므로 모양이 맞는 것만 쓴다 */
 const clean = (v: unknown): CalEvent[] => { try { const e = v as CalEvent; return typeof e?.id === 'string' && typeof e.title === 'string' ? [validate(e)] : []; } catch { return []; } };
 export const myEvents = (c: MatrixClient): CalEvent[] => { const l = c.account.get(CAL)?.events; return Array.isArray(l) ? l.flatMap(clean) : []; };
 export const roomEvents = (c: MatrixClient): CalEvent[] => [...c.rooms.values()].filter((r) => !r.invite)
-  .flatMap((r) => statesOf(r, ROOM_EVENT).flatMap((e) => clean({ ...e.content, id: e.state_key, route: undefined })).map((e) => ({ ...e, roomId: r.id })));
+  .flatMap((r) => sharedOf(r, ROOM_EVENT).flatMap((e) => clean({ ...e.content, id: e.state_key, route: undefined })).map((e) => ({ ...e, roomId: r.id })));
 
 export function watchReminders(c: MatrixClient): () => void {
   let last = Date.now();

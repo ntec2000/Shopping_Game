@@ -19,7 +19,7 @@ export const RECALLED = 'com.kkakkabatalk.recalled';
 export const recallReason = () => ({ reason: RECALLED });
 export const isRecalled = (e: TEvent) => !!e.redacted && (e.content as { reason?: unknown }).reason === RECALLED;
 
-/* ── LINE: 방 앨범 ── 방 상태 com.kkakkabatalk.album (state_key = 앨범 id). 사진은 mxc 주소만, 앨범당 300장 */
+/* ── LINE: 방 앨범 ── 방 상태 com.kkakkabatalk.album (state_key = 올린 사람, items 안에 앨범 id). 사진은 mxc 주소만, 앨범당 300장 */
 export const ALBUM = 'com.kkakkabatalk.album';
 export const ALBUM_MAX = 300, ALBUMS_MAX = 100;
 export interface Album { name: string; photos: string[]; cover?: string; by: string; at: number }

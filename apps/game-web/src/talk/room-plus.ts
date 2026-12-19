@@ -1,6 +1,6 @@
 import { h, toast, raw, tr, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { stateOf, statesOf, twins, type MatrixClient, type Room, type Msg } from './matrix.ts';
+import { stateOf, sharedOf, HIDDEN, twins, type MatrixClient, type Room, type Msg } from './matrix.ts';
 import type { TEvent } from './kit/event.ts';
 import { recentStickers, voiceContent, VOICE_MAX_MS, locationContent, readLocation } from './kit/media.ts';
 import { TODOS, addTodo, toggleTodo, sortTodos, nudgeContent, urgentContent, urgentStatus, silent, NUDGE, SLOW, SLOW_CHOICES, URGENT, SILENT, type Todo } from './kit/world.ts';
@@ -56,7 +56,7 @@ export function validPlus(e: TEvent): boolean {
 }
 export const roomEvents = (r: Room) => [...r.msgs.map(asEvent), ...r.extra].filter(validPlus).sort((a, b) => a.origin_server_ts - b.origin_server_ts || a.event_id.localeCompare(b.event_id));
 export function roomPlans(r: Room): (CalEvent & { by: string })[] {
-  return statesOf(r, ROOM_EVENT).flatMap((e) => {
+  return sharedOf(r, ROOM_EVENT).flatMap((e) => {
     const c = obj(e.content);
     if (!id(e.state_key) || !text(c.title, 60) || !num(c.start) || c.end !== undefined && (!num(c.end) || c.end < c.start) || c.place !== undefined && !text(c.place, 80)) return [];
     try { return [{ ...validate({ id: e.state_key, title: c.title, start: c.start, end: c.end as number | undefined, place: c.place as string | undefined, kind: c.kind === 'meetup' ? 'meetup' : 'personal', roomId: r.id }), by: e.sender }]; } catch { return []; }
@@ -120,7 +120,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
       button('저장', async () => {
         current(); const a = Date.parse(start.value), b = Date.parse(end.value); if (!num(a) || !num(b)) throw new Error('시작과 끝 시각을 넣어 주세요.');
         const e = validate({ id: txnId(), title: safeText(name.value, 60), start: a, end: b, place: place.value ? safeText(place.value, 80) : undefined, kind: meetup ? 'meetup' : 'personal', roomId: r.id });
-        await c.setState(r.id, ROOM_EVENT, e, e.id); m.close();
+        await c.setShared(r, ROOM_EVENT, e.id, e); m.close();
       }));
   };
   const plans = (source?: Room) => {
@@ -142,7 +142,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
             button('받은 회비 기록', async () => { const n = Number(amount.value); if (!integer(n, 1, 1e8)) throw new Error('금액을 확인해 주세요.'); confirm(`${n.toLocaleString(locale())}원을 받은 기록을 남길까요?`, async () => { await send({ msgtype: 'm.notice', body: '회비 기록', [DUES]: { id: e.id, member: members.value, amount: n, paidAt: Date.now() } }, r.id); m.close(); }); }));
         }));
       }
-      if (mayState(r, me, ROOM_EVENT) && (e.by === me || powerOf(r, me) >= 50)) row.append(button('일정 지우기', async () => confirm('방 사람 모두의 달력에서 지울까요?', async () => { current(); await c.setState(r.id, ROOM_EVENT, {}, e.id); row.remove(); })));
+      if (mayState(r, me, ROOM_EVENT) && (e.by === me || mayState(r, me, HIDDEN))) row.append(button('일정 지우기', async () => confirm('방 사람 모두의 달력에서 지울까요?', async () => { current(); await c.setShared(r, ROOM_EVENT, e.id, null, e.by); row.remove(); })));
       return row;
     }), list.length ? null : h('p', {}, '아직 일정이 없어요.'));
   };
@@ -153,8 +153,8 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
       const chosen = [...(files.files ?? [])]; if (!chosen.length || chosen.length > 10) throw new Error('사진을 1~10장 골라 주세요.');
       const title = safeText(name.value, 30), photos: string[] = [];
       for (const f of chosen) { current(); if (!/^image\/(jpeg|png|webp)$/.test(f.type)) throw new Error('사진 파일만 골라 주세요.'); const url = await shrinkKeep(f, 1600); photos.push(await c.upload(jpegBlob(url), 'album.jpg')); }
-      current(); await c.setState(r.id, ALBUM, albumContent(undefined, c.session.userId, title, photos), txnId()); m.close();
-    }), ...statesOf(r, ALBUM).flatMap((e) => {
+      current(); await c.setShared(r, ALBUM, txnId(), albumContent(undefined, c.session.userId, title, photos)); m.close();
+    }), ...sharedOf(r, ALBUM).flatMap((e) => {
       const a = obj(e.content); if (!text(a.name, 30) || !Array.isArray(a.photos) || a.photos.length > 300 || !a.photos.every(mxc)) return [];
       return [button(`${a.name} · ${a.photos.length}장 보기`, async () => {
         const box = h('div', { class: 'room-plus-album' }); sheet(a.name as string, box);
@@ -287,7 +287,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const extras = (r: Room): Msg[] => {
     if (r.encrypted) return [];
-    const states = [ROOM_EVENT, ALBUM].flatMap((type) => statesOf(r, type).map((e) => ({ ...e, content: { [type]: { ...e.content, id: e.state_key }, body: '방 일정·앨범' } })));
+    const states = [ROOM_EVENT, ALBUM].flatMap((type) => sharedOf(r, type).map((e) => ({ ...e, content: { [type]: { ...e.content, id: e.state_key }, body: '방 일정·앨범' } })));
     return [...r.extra, ...states].filter(validPlus).map((e) => ({ id: e.event_id, sender: e.sender, ts: e.origin_server_ts, body: typeof e.content.body === 'string' ? e.content.body.slice(0, 2100) : '방 활동', content: e.content }));
   };
   const messageTools = (c: MatrixClient, r: Room, m: Msg) => sheet('내 할 일·책갈피', button('내 할 일에 추가', async () => { await saveMessage(c, r, m, 'todo'); toast('내 할 일에 넣었어요.'); }), button(savedBookmarks(c).some((b) => b.eventId === m.id) ? '책갈피 해제' : '책갈피', async () => { await saveMessage(c, r, m, 'bookmark'); toast('책갈피를 바꿨어요.'); }));

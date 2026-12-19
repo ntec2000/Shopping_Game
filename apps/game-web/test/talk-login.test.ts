@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ssoProviders, ssoRedirect, takeLoginToken, tokenLogin, pinOk, sealWithPin, openWithPin, addPasskey, openWithPasskey,
-  qrOffer, readQr, qrApprove, qrReceive } from '../src/talk/kit/login.ts';
+  qrOffer, readQr, qrPhone, qrPc } from '../src/talk/kit/login.ts';
 
 const S = { userId: '@minsu:talk.test', deviceId: 'DEV1', accessToken: 'syt_secret', homeserver: 'https://talk.test' };
 
@@ -46,13 +46,16 @@ test('지문·얼굴(패스키 PRF)로 열기', async () => {
 test('QR로 PC 로그인: 같은 확인 숫자, 다른 PC는 못 연다', async () => {
   const pc = await qrOffer();
   assert.ok(readQr(pc.qr)); assert.equal(readQr('https://evil'), null);
-  const phone = await qrApprove(pc.qr, 'login_token_123', S.userId);
-  const got = await qrReceive(pc.rid, pc.privateKey, phone.box);
-  assert.deepEqual([got.token, got.userId, got.check], ['login_token_123', S.userId, phone.check]);
+  const phone = await qrPhone(pc.qr), got = await qrPc(pc.rid, pc.privateKey, phone.hello);
+  assert.deepEqual([got.check, got.next], [phone.check, phone.next]); assert.notEqual(got.next, pc.rid); assert.match(got.next, /^[A-Za-z0-9_-]{22}$/);
+  assert.match(phone.hello.data, /^[A-Za-z0-9_-]{40,2048}$/); // 중계함이 받는 크기
+  const sealed = await phone.seal('login_token_123', S.userId);
+  assert.deepEqual(await got.open(sealed), { token: 'login_token_123', userId: S.userId });
+  await assert.rejects(got.open(phone.hello));
   assert.match(phone.check, /^\d{2}$/);
   const other = await qrOffer();
-  await assert.rejects(qrReceive(pc.rid, other.privateKey, phone.box));
-  await assert.rejects(qrReceive(other.rid, pc.privateKey, phone.box));
+  await assert.rejects(qrPc(pc.rid, other.privateKey, phone.hello));
+  await assert.rejects(qrPc(other.rid, pc.privateKey, phone.hello));
 });
 
 import { emailLogin, emailTokenRequest, cleanNick, displayNameBody, roomNickContent } from '../src/talk/kit/login.ts';

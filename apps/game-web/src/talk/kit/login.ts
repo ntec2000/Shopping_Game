@@ -4,7 +4,7 @@
  * 2) PIN·지문/얼굴로 빠르게 열기: 로그인 정보(access token)를 기기 안에 암호화해 두고 PIN이나 패스키(PRF)로 푼다.
  *    서버에는 PIN·지문이 가지 않는다. 5번 틀리면 잠기고 10번이면 저장된 로그인을 지운다(다시 로그인).
  * 3) QR로 PC 로그인: PC가 일회용 열쇠를 QR로 보여 주고, 휴대폰이 짧게 쓰는 로그인 토큰을 그 열쇠로 잠가 중계함에 넣는다.
- *    중계함(talk-api/qr-login.php)은 암호문만 2분 보관. 양쪽에 같은 확인 숫자 2자리를 보여 줘 엉뚱한 PC를 막는다.
+ *    중계함(talk-api/qr-login.php)은 암호문만 2분 보관. PC에 뜬 숫자 2자리를 휴대폰에 넣어 맞아야 토큰을 보낸다(엉뚱한 PC를 막음).
  */
 import { kitError } from './errors.ts';
 
@@ -125,30 +125,39 @@ export function readQr(text: string) {
   const [rid, pub] = text.slice(LOGIN_QR_PREFIX.length).split(':');
   return rid && pub && /^[A-Za-z0-9_-]{22}$/.test(rid) && /^[A-Za-z0-9_-]{87}$/.test(pub) ? { rid, pub } : null;
 }
+type QrBox = { pub: string; iv: string; data: string };
 async function shared(priv: CryptoKey, pubRaw: Uint8Array<ArrayBuffer>, rid: string) {
   const pub = await crypto.subtle.importKey('raw', pubRaw, ECDH, false, []);
   const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, priv, 256);
   const base = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey', 'deriveBits']);
+  const more = async (info: string, n: number) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(rid), info: enc.encode(info) }, base, n));
   const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(rid), info: enc.encode('kkbtalk-qr-key') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  const chk = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(rid), info: enc.encode('kkbtalk-qr-check') }, base, 16));
-  return { key, check: String(((chk[0]! << 8) | chk[1]!) % 100).padStart(2, '0') };
+  const chk = await more('kkbtalk-qr-check', 16);
+  return { key, check: String(((chk[0]! << 8) | chk[1]!) % 100).padStart(2, '0'), next: b64u(await more('kkbtalk-qr-next', 128)) };
 }
-/** 휴대폰: QR을 읽고, 로그인 토큰(get_token)을 PC 열쇠로 잠근다. check를 화면에 보여 준다 */
-export async function qrApprove(qrText: string, loginToken: string, userId: string) {
+async function unbox(key: CryptoKey, rid: string, box: QrBox): Promise<unknown> {
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(box.iv), additionalData: enc.encode(rid) }, key, unb64u(box.data))));
+}
+/**
+ * 휴대폰: QR을 읽고 먼저 인사(hello)만 보낸다. 이때는 로그인 토큰이 없다.
+ * PC 화면에 뜬 숫자(check)를 사람이 휴대폰에 넣어 맞은 뒤에만 seal로 토큰을 잠가 next 칸에 넣는다.
+ */
+export async function qrPhone(qrText: string) {
   const q = readQr(qrText);
   if (!q) throw kitError('invalid', 'QR이 맞지 않아요');
   const kp = await crypto.subtle.generateKey(ECDH, true, ['deriveKey', 'deriveBits']);
-  const { key, check } = await shared(kp.privateKey, unb64u(q.pub), q.rid);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(q.rid) }, key, enc.encode(JSON.stringify({ token: loginToken, userId })));
-  return { rid: q.rid, check, box: { pub: b64u(await crypto.subtle.exportKey('raw', kp.publicKey)), iv: b64u(iv), data: b64u(data) } };
+  const { key, check, next } = await shared(kp.privateKey, unb64u(q.pub), q.rid), pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const pack = async (rid: string, v: object): Promise<QrBox> => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    return { pub, iv: b64u(iv), data: b64u(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(rid) }, key, enc.encode(JSON.stringify(v)))) };
+  };
+  return { rid: q.rid, next, check, hello: await pack(q.rid, { hello: 'kkbtalk-qr-v2' }), seal: (token: string, userId: string) => pack(next, { token, userId }) };
 }
-/** PC: 중계함에서 받은 상자를 열어 토큰과 확인 숫자를 얻는다 */
-export async function qrReceive(rid: string, privateKey: CryptoKey, box: { pub: string; iv: string; data: string }) {
-  const { key, check } = await shared(privateKey, unb64u(box.pub), rid);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(box.iv), additionalData: enc.encode(rid) }, key, unb64u(box.data));
-  const o = JSON.parse(dec.decode(plain)) as { token: string; userId: string };
-  return { ...o, check };
+/** PC: 인사를 열어 보여 줄 숫자와, 토큰이 올 칸을 얻는다 */
+export async function qrPc(rid: string, privateKey: CryptoKey, hello: QrBox) {
+  const { key, check, next } = await shared(privateKey, unb64u(hello.pub), rid);
+  await unbox(key, rid, hello); // 이 PC 열쇠로 잠근 것이 아니면 여기서 실패한다
+  return { check, next, open: async (box: QrBox) => await unbox(key, next, box) as { token: string; userId: string } };
 }
 /** 휴대폰에서 로그인 토큰 받기: POST /_matrix/client/v1/login/get_token (서버 login_via_existing_session 켜야 함) */
 export const GET_TOKEN_PATH = '/_matrix/client/v1/login/get_token';

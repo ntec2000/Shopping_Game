@@ -157,6 +157,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       return reply(200, { event_id: id });
     }
     if (p[2] === 'state') {
+      if (p[4]?.startsWith('@') && p[4] !== user) return reply(403, { errcode: 'M_FORBIDDEN' }); // 실제 규칙: @로 시작하는 칸은 본인만
       const need = (powers.events as Record<string, number> | undefined)?.[p[3]!] ?? Number(powers.state_default ?? 50);
       if (level < need) return reply(403, { errcode: 'M_FORBIDDEN' });
       return reply(200, { event_id: add(room, user, p[3]!, body, p[4] ?? '') });
