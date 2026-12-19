@@ -9,4 +9,16 @@ return [
     'perMinute'  => 10,
     // QR로 PC 로그인 중계함 (talk-api/qr-login.php). 암호문만 2분 보관
     'rendezvous' => ['dir' => 'C:/xampp/tmp/talk-rendezvous', 'origin' => 'https://kkakkabatalk.com', 'perMinute' => 30],
+    'ai' => [
+        'provider' => 'ollama',
+        'url' => 'http://127.0.0.1:11434/api/chat',
+        'model' => 'qwen2.5:3b',
+        'timeout' => 60, // 초, 1~300. 웹 서버/PHP 제한 시간도 이보다 길게 설정
+        'dir' => 'C:/xampp/tmp/talk-ai', // 웹 루트 밖, PHP 실행 계정만 읽기·쓰기
+        'perMinute' => 6, 'perDay' => 100, // 최근 60초 / UTC 날짜 기준
+    ],
+    'talkAdmin' => [
+        'secret' => '', // 자리표시: 별도로 생성한 32자 이상 비밀값. 쇼핑 서버와 동일하게 설정
+        'dir' => 'C:/xampp/tmp/talk-admin', // 웹 루트 밖, nonce 재사용 방지
+    ],
 ];

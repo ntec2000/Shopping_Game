@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+
+/** 두 통로의 로컬 HTTP 전송. 리다이렉트·프록시를 사용하지 않는다. */
+final class LocalHttp
+{
+    public static function localUrl(mixed $url, bool $ollama = false): bool
+    {
+        if (!is_string($url)) return false;
+        $p = parse_url($url);
+        return is_array($p) && ($p['scheme'] ?? '') === 'http'
+            && in_array($p['host'] ?? '', $ollama ? ['127.0.0.1', 'localhost'] : ['127.0.0.1'], true)
+            && !isset($p['user']) && !isset($p['pass'])
+            && !isset($p['query']) && !isset($p['fragment'])
+            && in_array($p['path'] ?? '', $ollama ? ['/api/chat'] : ['', '/'], true);
+    }
+
+    /** @return array{0:int,1:?array} */
+    public static function request(string $method, string $url, string $token, ?array $data = null, int $timeout = 10): array
+    {
+        // localhost도 DNS를 거치지 않고 IPv4 루프백으로 고정한다.
+        $url = preg_replace('#^http://localhost(?=[:/])#', 'http://127.0.0.1', $url);
+        $ch = curl_init($url);
+        if ($ch === false) return [0, null];
+        $body = '';
+        $headers = ['Content-Type: application/json'];
+        if ($token !== '') $headers[] = 'Authorization: Bearer ' . $token;
+        curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROXY => '', CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body): int {
+                if (strlen($body) + strlen($chunk) > 1_000_000) return 0;
+                $body .= $chunk;
+                return strlen($chunk);
+            }]);
+        if ($data !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        try {
+            $ok = curl_exec($ch);
+            $status = $ok === false ? 0 : (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $json = json_decode($body, true);
+            return [$status, is_array($json) ? $json : null];
+        } finally { curl_close($ch); }
+    }
+
+    public static function text(mixed $s, int $max, int $min = 1): bool
+    {
+        return is_string($s) && preg_match('//u', $s) === 1
+            && ($n = preg_match_all('/./us', $s)) >= $min && $n <= $max;
+    }
+
+    public static function clean(string $s, int $max): string
+    {
+        $s = preg_replace('/[\p{Cc}\p{Cf}]/u', '', str_replace(["\r\n", "\r"], "\n", $s));
+        return implode('', array_slice(preg_split('//u', $s ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, $max));
+    }
+
+    /** 파일이 손상되거나 저장할 수 없으면 통과시키지 않는다. */
+    public static function write($h, array $data): void
+    {
+        $s = json_encode($data, JSON_THROW_ON_ERROR);
+        if (!rewind($h) || !ftruncate($h, 0) || fwrite($h, $s) !== strlen($s) || !fflush($h)) throw new RuntimeException('STORAGE');
+    }
+
+    public static function directory(string $dir): void
+    {
+        if ($dir === '' || (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir))) throw new RuntimeException('STORAGE');
+    }
+}

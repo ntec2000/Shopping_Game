@@ -59,6 +59,9 @@ final class Owner
         $m = $req->method;
         $b = fn () => $req->json();
         $r = match (true) {
+            $m === 'GET' && $p === '/v1/owner/orders' => (new Orders($this->db, $this->cfg))->listing('store', $sid),
+            $m === 'POST' && preg_match('#^/v1/owner/orders/([a-f0-9]{32})/(accept|ready|picked|cancel|noshow)$#D', $p, $mm) === 1 =>
+                $this->orderWrite($req, $sid, $mm[1], $mm[2]),
             $m === 'POST' && $p === '/v1/owner/plan' => (new Plans($this->db,$this->cfg))->apply($sid,$b()),
             $m === 'GET' && $p === '/v1/owner' => $this->dashboard($sid),
             $m === 'POST' && $p === '/v1/owner/popups' => $this->popup($sid, $b()),
@@ -70,6 +73,25 @@ final class Owner
             default => throw ApiError::notFound('없는 경로예요'),
         };
         return [200, $r];
+    }
+
+    /** 기존 관리자와 같은 예약 행 방식으로 변경과 멱등 응답을 함께 저장한다. */
+    private function orderWrite(Request $req, string $sid, string $id, string $action): array
+    {
+        $key = $req->header('idempotency-key') ?? '';
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+        $uid = 'owner:' . $sid;
+        $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
+        return $this->db->tx(function () use ($req, $sid, $id, $action, $uid, $key, $hash) {
+            $this->db->run("INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, 200, 'null')
+                ON DUPLICATE KEY UPDATE idem_key = idem_key", [$uid, $key, 'owner.order.' . $action, $hash]);
+            $saved = $this->db->one('SELECT request_hash, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ? FOR UPDATE', [$uid, $key]);
+            if (!hash_equals($saved['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+            if ($saved['response_json'] !== 'null') return json_decode($saved['response_json'], true, 512, JSON_THROW_ON_ERROR);
+            $result = (new Orders($this->db, $this->cfg))->transition('store', $sid, $id, $action, $req->json());
+            $this->db->run('UPDATE kg_idempotency SET response_json = ? WHERE user_id = ? AND idem_key = ?', [json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $uid, $key]);
+            return $result;
+        });
     }
 
     public function dashboard(string $sid): array

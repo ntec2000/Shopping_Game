@@ -64,6 +64,7 @@ final class App
     public Services\ContextCards $contextCards;
     public Services\Envelopes $envelopes;
     public Services\ReportSanctions $moderation;
+    public Services\Orders $orders;
     public LottoDraws $lotto;
     public Market $market;
     public Perks $perks;
@@ -112,6 +113,7 @@ final class App
         $this->contextCards = new Services\ContextCards($db);
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
         $this->moderation = new Services\ReportSanctions($db);
+        $this->orders = new Services\Orders($db, $cfg);
         $this->lotto = new LottoDraws($db);
         $this->admin->lotto = $this->lotto;
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
@@ -186,7 +188,8 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (in_array(rtrim($req->path, '/'), ['/v1/reports', '/v1/envelopes', '/v1/gifts'], true) || $envelopeId !== null) {
+                if (in_array(rtrim($req->path, '/'), ['/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null
+                    || preg_match('#^/v1/orders/[a-f0-9]{32}/cancel/?$#D', $req->path)) {
                     try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
                     catch (ApiError $e) {
                         if ($envelopeId !== null && $e->codeName === 'ENVELOPE_EXPIRED') $this->envelopes->refund($envelopeId);
@@ -242,6 +245,9 @@ final class App
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
         $routes = [
+            ['POST', '#^/v1/orders$#', fn ($u) => $this->orders->create($u, $body())],
+            ['GET', '#^/v1/orders$#', fn ($u) => $this->orders->listing('user', $u)],
+            ['POST', '#^/v1/orders/([a-f0-9]{32})/cancel$#D', fn ($u, $k, $a) => $this->orders->transition('user', $u, $a, 'cancel', $body())],
             ['POST', '#^/v1/ctx/impressions$#', fn ($u) => $this->contextCards->impressions($u, $body())],
             ['POST', '#^/v1/envelopes$#', fn ($u) => $this->envelopes->create($u, $body())],
             ['GET', '#^/v1/envelopes/([a-f0-9]{32})$#', fn ($u, $k, $a) => $this->envelopes->view($u, $a)],

@@ -39,7 +39,7 @@ final class Admin
         'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+    public const FEATURES = ['features.mall' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
     private const CAPS = ['lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
@@ -69,6 +69,9 @@ final class Admin
         $b = fn () => $req->json();
         $q = $req->query;
         $r = match (true) {
+            $m === 'GET' && $p === '/v1/admin/orders' => (new Orders($this->db, $this->cfg))->listing('admin', '', $q['status'] ?? ''),
+            $m === 'POST' && preg_match('#^/v1/admin/orders/([a-f0-9]{32})/(accept|ready|picked|cancel|noshow)$#D', $p, $mm) === 1 =>
+                $this->orderWrite($req, $mm[1], $mm[2]),
             $m === 'GET' && $p === '/v1/admin/me' => ['user' => $this->user],
             $m === 'GET' && $p === '/v1/admin/dashboard' => $this->dashboard(),
             $m === 'GET' && $p === '/v1/admin/users' => $this->users((string) ($q['q'] ?? '')),
@@ -180,6 +183,15 @@ final class Admin
             $this->db->run('UPDATE kg_idempotency SET response_json = ? WHERE user_id = ? AND idem_key = ?', [json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $uid, $key]);
             return $result;
         });
+    }
+
+    private function orderWrite(Request $req, string $id, string $action): object
+    {
+        $this->moderationWrite($req, 'order.' . $action, function () use ($req, $id, $action) {
+            $order = (new Orders($this->db, $this->cfg))->transition('admin', '', $id, $action, $req->json());
+            return ['id' => $id, 'status' => $order['status']];
+        });
+        return (object) [];
     }
 
     // ───────── 로그인·세션 ─────────

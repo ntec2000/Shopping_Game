@@ -26,6 +26,7 @@ final class Withdraw
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_store_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 매장 기록만 남긴다',
         'kg_accounts.user_id' => '빈 계정 표시 (token_version 0). 뒤늦은 적립을 막는다', 'kg_matrix_accounts.user_id' => '톡 아이디 변환값만 1년: 보상을 다시 받으려는 재연결 막기',
         'kg_accounts.linked_member_id' => '비운다', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '초대한 사람의 초대 횟수',
         'kg_bid_rounds.winner_member_id' => '지난 경매 결과', 'kg_haggle.winner' => '번호를 새로 바꾼다',
@@ -71,6 +72,7 @@ final class Withdraw
 
     private function wipe(string $u): void
     {
+        $this->db->run("UPDATE kg_store_orders SET status = IF(status IN ('placed','accepted','ready'), 'canceled', status), user_id = ? WHERE user_id = ?", [Game::uuid(), $u]);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);

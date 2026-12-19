@@ -91,6 +91,7 @@ final class Link
         }
         $this->db->run('DELETE FROM kg_link_codes WHERE user_id = ? AND used_at IS NULL', [$from]); // 합친 계정을 남은 코드로 다시 연결하지 못하게
         $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $from]);
+        $this->db->run('UPDATE kg_store_orders SET user_id = ? WHERE user_id = ?', [$target, $from]);
         $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$from]); // 옛 기기 쿠키는 무효
         return $merged;
     }

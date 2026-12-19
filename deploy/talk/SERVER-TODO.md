@@ -69,3 +69,14 @@
 
 ## 7. 알게 된 문제
 - `0025_v14.sql`의 MariaDB 10.11 오류(`ERROR 1901`)는 12-19에 `VARCHAR(7)`로 고쳤습니다. 예전 파일을 이미 실행했다면 `SHOW TABLES LIKE 'kg_month_plans';`로 표가 있는지 확인하세요. 서버 업데이트 순서는 [CHECKLIST-v16.md](../CHECKLIST-v16.md).
+
+## 8. 로컬 AI·쇼핑 관리자 통로 설치
+
+1. 기존 `C:\xampp\talk-api-config.php`를 백업하고 예시의 `ai`, `talkAdmin`을 추가합니다. 기존 설정을 덮어쓰지 않습니다. `secret`은 따로 만든 32자 이상 무작위 값으로 채우고 쇼핑 서버에도 같은 값을 둡니다. 비밀값은 저장소에 넣지 않습니다.
+2. `AiHandler.php`, `ai.php`, `TalkAdmin.php`, `talk-admin.php`, `LocalHttp.php`를 기존 `talk-api/`에 복사합니다. Windows는 `Ai.php`와 `ai.php`를 구별하지 않아 클래스 파일 이름을 `AiHandler.php`로 정했습니다(클래스 이름은 Ai). PHP cURL을 켜고, 세 저장 폴더(`rateDir`, `ai.dir`, `talkAdmin.dir`)는 웹 루트 밖에 두며 PHP 계정만 접근하도록 Windows ACL을 설정합니다. 폴더·파일 쓰기가 실패하면 새 통로는 요청을 거절합니다.
+3. 같은 PC의 Ollama에 `qwen2.5:3b`를 준비하고 127.0.0.1:11434에만 바인딩합니다. Synapse도 127.0.0.1:18008로 접근합니다. PHP `max_execution_time`과 Apache/프록시 시간 제한은 AI 제한 60초보다 충분히 길게(예: 90초 이상) 설정합니다. AI 원문·응답·Authorization을 Apache/프록시/Ollama 디버그 로그에 남기지 않습니다.
+4. 앱 요청은 같은 Origin에서 `ai.php`로 POST합니다(다른 Origin CORS는 열지 않음). `kind`는 `summary`, `translate`, `assistant`입니다. 기존 화면의 body에 kind를 붙이는 연결은 별도 작업입니다. 비밀 대화방·개인정보 차단은 기존 화면 규칙을 유지합니다. AI는 최근 60초 6회, UTC 하루 100회, PC 전체 한 번에 1건입니다. 처리 시작한 실패 요청도 횟수에 포함합니다. 사용자 해시·횟수·시각만 저장하며 원문·답·토큰은 저장하지 않습니다.
+5. 쇼핑 PHP는 JSON **보낸 그대로의 바이트**에 `hash_hmac('sha256', $time . "\n" . $nonce . "\n" . $body, $secret)`을 계산해 `X-KKB-Time`, `X-KKB-Nonce`, `X-KKB-Sign`으로 보냅니다. nonce는 `bin2hex(random_bytes(16))`처럼 매번 새로 만듭니다. 시계 오차는 60초 이내로 유지합니다. 브라우저에서 이 통로를 부르거나 secret을 노출하지 않습니다. HTTPS를 사용하며 재시도 시에도 새 nonce를 씁니다. nonce는 요청 중 파일 잠금으로 기록하고 유효 기간이 지난 항목은 다음 인증 요청에서 정리합니다.
+6. 설치 전 `C:\xampp\php\php.exe deploy/talk/tests/AiTest.php`와 `TalkAdminTest.php`, 기존 `MediaDeleteTest.php`를 실행합니다. 가짜 HTTP 시험이며 실제 통신 성공을 뜻하지 않습니다.
+7. **실서버 확인 필요(Synapse 1.167):** `mute`의 v2 사용자 `locked` 필드가 전송을 제한하는지, `suspend`의 `PUT /_synapse/admin/v1/suspend/{userId}` 및 `suspend:false`가 정지·해제를 수행하는지 시험 계정으로 확인합니다. `lift`는 locked를 먼저 풀고 suspend도 풉니다. 두 호출 중 하나가 실패하면 일부만 적용될 수 있으므로 상태 확인 후 재시도합니다. deactivate는 호출하지 않습니다. 메시지 redaction은 관리자 계정이 대상 방에 참가하고 삭제 권한을 가져야 하며, 부족하면 502로 실패합니다. 방 차단은 동기 v1 DELETE에 `block:true,purge:false`를 보내고 퇴장 실패가 있으면 502로 알립니다. 기록 삭제는 요청하지 않습니다.
+8. 상태의 `activeToday`는 확실한 통계 API가 없어 null입니다. `mediaMb`는 미디어 통계 한 페이지(100명)에 전체가 있을 때만 합산하며, 전체를 얻지 못하면 null입니다. 신고는 최근 최대 100건이고 조회 실패는 null입니다. 실제 Ollama 출력 품질·Synapse 권한·Apache 헤더 전달은 설치 후 별도로 확인합니다.
