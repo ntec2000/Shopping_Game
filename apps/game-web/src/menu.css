@@ -2,7 +2,8 @@
    카카오톡 더보기·네이버 전체 서비스·쿠팡 카테고리 구성. 색은 v13.css 변수만 쓴다. 라임 위 글자는 검정. */
 
 /* 위 막대: 전체 메뉴 버튼 한 칸 더 */
-.topbar { grid-template-columns: var(--tap) 1fr auto auto auto; }
+.topbar { grid-template-columns: var(--tap) minmax(0, 1fr) auto auto auto; }
+.topbar__title img { max-width: 100%; min-width: 0; object-fit: contain; object-position: left; }
 .menu-btn { color: var(--ink); }
 .menu-btn[aria-current='page'] { background: var(--lime); color: var(--on-lime); }
 

@@ -7,6 +7,7 @@ import type { TEvent } from './kit/event.ts';
 import { toContent, type Member } from './kit/mention.ts';
 import { POLL_START } from './kit/poll.ts';
 import { muteRule, pinTag } from './kit/roomlist.ts';
+import { PIN_UNTIL } from './kit/world2.ts';
 import { PUBLIC_PROFILE, publicStatus } from './profile-extra-data.ts';
 
 export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
@@ -74,6 +75,8 @@ const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|co
 /** 방 일정·앨범은 누구나 올린다. events를 주면 서버 기본값이 통째로 바뀌므로 나머지 기본값도 함께 적는다 */
 const ROOM = '11'; // shortcut: 12판부터 방장 권한 표기가 달라서(만든 사람은 users에 안 적힘) 11판으로 고정, 권한 읽는 곳을 모두 고치면 올린다
 const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
+/** 1:1 대화에서는 두 사람 모두 공지를 올릴 수 있다 */
+const DM = { events: { ...SHARED.events, 'm.room.pinned_events': 0, [PIN_UNTIL]: 0 } };
 const GONE = '삭제된 메시지예요', STATUS = 'com.kkakkabatalk.status';
 const sawUntil = (room: Room, user: string, ts: number) => { room.reads[user] = Math.max(room.reads[user] ?? 0, ts); };
 const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
@@ -342,7 +345,7 @@ export class MatrixClient {
     const found = [...this.rooms.values()].filter((r) => { const o = others(r, me); return !r.title && o.length === 1 && o[0] === peer; }).sort((a, b) => Number(a.invite) - Number(b.invite))[0];
     if (found?.invite) { await this.join(found.id); return found.id; }
     if (found) return twins(this.rooms, found, me)[0]!.id;
-    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: SHARED })).room_id;
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: DM })).room_id;
   }
   async openGroup(name: string, invite: string[]): Promise<string> {
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name, invite, power_level_content_override: SHARED })).room_id;

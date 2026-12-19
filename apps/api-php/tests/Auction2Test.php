@@ -162,6 +162,7 @@ try {
     $check($send($me, $u, 10)[0] === 200 && $send($you, $u, 10)[0] === 200, '겹친 금액 접수');
     $hidden = $send($me, $u, 20)[1];
     $check(!array_intersect($private, array_keys($hidden)) && $hidden['myAmounts'] === [10, 20], '겹침 힌트 없음');
+    $db->run('UPDATE kg_auction2_bids SET created_at=UTC_TIMESTAMP(3) WHERE round_id=?', [$u]); // 느린 컴퓨터에서도 같은 1초 안으로 본다
     $check($send($me, $u, 30)[1]['code'] === 'BID_RATE', '초당 두 번 제한');
     $cool(); $check($send($me, $u, 10)[1]['code'] === 'BID_DUPLICATE', '자기 중복 금액 거절');
     foreach ([30, 40] as $amount) $check($send($me, $u, $amount)[0] === 200, '네 번째까지 접수');

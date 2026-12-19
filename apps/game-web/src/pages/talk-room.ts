@@ -167,8 +167,8 @@ export function roomPage(id: string): Page {
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } }
     title.textContent = roomTitle(r, me);
     const flame = streak(r, me);
-    title.title = flame ? `불러온 대화 기준 · 불꽃 ${flame.days}일` : '';
-    if (flame) title.textContent += ` · 🔥 ${flame.days}일`;
+    title.title = flame?.badge ? `불러온 대화 기준 · 불꽃 ${flame.days}일` : '';
+    if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
     const all = parts(c), end = atEnd(), name = (x: string) => r.members[x]?.name ?? x;
     const msgs = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(msgs.map(({ m }) => [m.id, m]));
     const sums = aggregate(all.flatMap((x) => x.extra), me);

@@ -67,7 +67,11 @@ test('새 톡 화면 흐름: 두 계정 Matrix 왕복', async (t) => {
         await wait(() => stateOf(br(), PIN_UNTIL)[m.id] === now + days * 86400000 && br().pinned.includes(m.id));
         assert.ok(activePins(br(), now).includes(m.id)); assert.ok(!activePins(br(), now + days * 86400000).includes(m.id));
       }
-      await assert.rejects(pinFor(b, br(), m.id, 'day', now));
+      await pinFor(b, br(), m.id, 'day', now); // 1:1에서는 둘 다 올릴 수 있다
+      const g = await a.openGroup('모임', [b.session.userId]); await wait(() => b.rooms.has(g)); await b.join(g);
+      await a.send(g, '모임 공지', 'g-notice');
+      await wait(() => b.rooms.get(g)?.msgs.some((x) => x.body === '모임 공지') === true);
+      await assert.rejects(pinFor(b, b.rooms.get(g)!, b.rooms.get(g)!.msgs.at(-1)!.id, 'day', now)); // 단체방은 관리자만
     });
     await t.test('최근 이모티콘: 실제 전송·계정별 저장·재접속', async () => {
       for (const c of [a, b]) for (const emoji of EMOJI.slice(0, 2)) { await send(c, { msgtype: 'm.text', body: emoji, 'com.kkakkabatalk.emoji': true }); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); }
