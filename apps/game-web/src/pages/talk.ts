@@ -120,6 +120,7 @@ export function friendsPage(): Page {
           openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '내 친구 추가 QR'), qrImg(url, '내 친구 추가 QR 코드'), h('p', { class: 'muted' }, '친구가 휴대폰 카메라로 찍으면 내 아이디가 채워져요.'), send), { label: '내 친구 추가 QR' });
         }),
         canAsk ? actBtn('알림 켜기', 'btn--sm btn--ghost', async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); paint(); }) : null,
+        actBtn('PIN 잠금', 'btn--sm btn--ghost', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)),
         actBtn('로그아웃', 'btn--sm btn--ghost', async () => { await c.logout().catch(() => {}); end(); })));
     const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
     const row = (id: string, name: string, small: string) => {

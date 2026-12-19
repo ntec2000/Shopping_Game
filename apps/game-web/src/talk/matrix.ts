@@ -11,6 +11,7 @@ import { muteRule, pinTag } from './kit/roomlist.ts';
 export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
 export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean; /** 방 상태: '종류|키' → 마지막 값 (방 종류·권한·규칙·우리 기능) */ state: Map<string, TEvent>; /** 이 방에 대한 내 설정 */ mine: Map<string, Record<string, unknown>> }
 export interface Session { userId: string; token: string }
+export const PIN_KEY = 'kkb-talk-pin'; // PIN으로 잠근 로그인 (pin.ts)
 export type Rooms = Map<string, Room>;
 
 interface Ev { type: string; event_id?: string; sender: string; state_key?: string; origin_server_ts?: number; redacts?: string; content: Record<string, unknown> }

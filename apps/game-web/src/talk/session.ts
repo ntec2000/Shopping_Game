@@ -5,7 +5,7 @@ import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
 import { watchReminders } from './remind.ts';
 import { leaveShop } from '../api/talk-shop.ts';
-import { isChat, MatrixClient, MatrixError, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
+import { isChat, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 
@@ -45,7 +45,7 @@ function alertMsg(room: Room, m: Msg) {
 export function end() {
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
   quiet(); client?.stop(); client = null; faces.clear(); leaveShop();
-  try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
 }
 
@@ -88,7 +88,10 @@ function loginForm(): HTMLElement {
       finally { pw.value = ''; }
     });
   });
-  return form;
+  const box = h('div', {}, form);
+  let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  if (saved) void import('./pin.ts').then((p) => { const f = p.pinForm((s) => { if (!safeTransport(location.protocol, location.hostname)) return; sessionStorage.setItem(KEY, JSON.stringify(s)); begin(s); paint(); }); if (f) box.prepend(f); });
+  return box;
 }
 
 /** 로그인 전·불러오는 중을 공통으로 처리하고, 새 소식이 오면 다시 그린다 */
