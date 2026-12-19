@@ -1,6 +1,6 @@
 /**
  * 텔레그램식 보안.
- * - 비밀 대화방: 처음부터 종단간 암호화(m.megolm.v1.aes-sha2), 초대로만, 들어온 뒤 대화만 보임. 암호화는 켜면 끌 수 없다.
+ * - 비밀 대화방: 처음부터 종단간 암호화(m.megolm.v1.aes-sha2), 초대로만, 초대받은 뒤 대화만 보임. 암호화는 켜면 끌 수 없다.
  * - 자동 삭제(방 전체): m.room.retention { max_lifetime } 1일·1주·1달. 서버가 기간 지난 메시지를 숨기고 지운다.
  * - 사라지는 메시지(한 통씩): 보낼 때 기한(초)을 붙이고, 보낸 사람 기기가 기한이 지나면 지운다(redact).
  * - 전달 금지 표시, 앱 잠금 비밀번호(PBKDF2, 5번 틀리면 잠금), 로그인된 기기 점검.
@@ -15,7 +15,7 @@ export function secretRoom(name: string, invite: readonly string[], me: string) 
     invite: [...new Set(invite)].filter((u) => u !== me).slice(0, 50),
     initial_state: [
       { type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2', rotation_period_ms: 604_800_000, rotation_period_msgs: 100 } },
-      { type: 'm.room.history_visibility', state_key: '', content: { history_visibility: 'joined' } },
+      { type: 'm.room.history_visibility', state_key: '', content: { history_visibility: 'invited' } },
       { type: 'm.room.guest_access', state_key: '', content: { guest_access: 'forbidden' } },
       { type: 'm.room.join_rules', state_key: '', content: { join_rule: 'invite' } },
     ] };

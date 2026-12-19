@@ -17,7 +17,7 @@ DirectoryIndex index.html
   Header always set X-Permitted-Cross-Domain-Policies "none"
   Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
   # 이름에 해시가 붙은 파일은 1년, 사진은 30일, 화면·서비스 워커는 매번 확인
-  <FilesMatch "\.(js|css|woff2)$">
+  <FilesMatch "\.(js|css|woff2|wasm)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
   <FilesMatch "\.(webp|png|jpg|svg)$">
@@ -33,14 +33,15 @@ DirectoryIndex index.html
 # 압축 (서버에 있는 모듈만 동작, 없으면 무시). AddOutputFilterByType은 mod_filter의 명령
 <IfModule mod_filter.c>
 <IfModule mod_brotli.c>
-  AddOutputFilterByType BROTLI_COMPRESS text/html text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json
+  AddOutputFilterByType BROTLI_COMPRESS application/wasm text/html text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json
 </IfModule>
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json
+  AddOutputFilterByType DEFLATE application/wasm text/html text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json
 </IfModule>
 </IfModule>
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
   AddType font/woff2 .woff2
   AddType image/webp .webp
+  AddType application/wasm .wasm
 </IfModule>

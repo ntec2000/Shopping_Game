@@ -176,7 +176,12 @@ async function navigate() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', navigate);
-if (TALK) window.addEventListener('kkb-talk', () => { if (!talk || gate.locked === !talk.client) return; void navigate(); });
+if (TALK) window.addEventListener('kkb-talk', () => {
+  const same = () => !talk || gate.locked === !talk.client;
+  if (same()) return;
+  // 로그인 전에는 기능 목록을 못 받았을 수 있다. 쇼핑 서버가 느려도 톡은 3초 안에 연다
+  void Promise.race([talk!.client ? loadFeatures() : null, new Promise((ok) => setTimeout(ok, 3000))]).then(() => { if (!same()) void navigate(); });
+});
 const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
 if (socialReturn) {
   void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; toast('간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));

@@ -13,8 +13,8 @@ const ROUTES: [RegExp, Feature][] = [
 ];
 let flags: Partial<Record<Feature, boolean>> = {};
 let loaded: Promise<void> | null = null;
-/** 한 번만 불러오고, 실패하면 모두 켜진 것으로 본다 */
-export const loadFeatures = () => (loaded ??= api.features().then((f) => { flags = f ?? {}; }, () => {}));
+/** 한 번만 불러온다. 실패하면 모두 켜진 것으로 보고 다음에 다시 부른다 */
+export const loadFeatures = () => (loaded ??= api.features().then((f) => { flags = f ?? {}; }, () => { loaded = null; }));
 /** 서버가 켰다고 답할 때만 여는 기능 */
 const OPT_IN: readonly Feature[] = ['goals', 'auction2', 'shopmall', 'talkgift', 'envelope', 'emoticon', 'donate', 'deals', 'activity'];
 export const featureOn = (f: Feature) => OPT_IN.includes(f) ? flags[f] === true : flags[f] !== false;

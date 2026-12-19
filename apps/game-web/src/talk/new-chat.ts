@@ -4,6 +4,7 @@ import { openModal } from '../ui/modal.ts';
 import { friendList } from './kit/contacts.ts';
 import { befriend, blockedOf, friendsOf } from './friends.ts';
 import { actBtn, avatar, roomHref, shortId } from './session.ts';
+import { secretRoom } from './kit/secure.ts';
 import { fullId, others, type MatrixClient } from './matrix.ts';
 
 /** 내 친구와 같은 방에 있는 사람 (차단한 사람 빼고) */
@@ -19,11 +20,13 @@ export function openNewChat(c: MatrixClient) {
   const all = contacts(c), picked = new Set<string>();
   const q = h('input', { class: 'inp', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   const name = h('input', { class: 'inp', maxlength: 40, 'aria-label': '단체방 이름', placeholder: '단체방 이름 (비워 두면 친구 이름)', hidden: true });
+  const secret = h('input', { type: 'checkbox' }), secretRow = h('label', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, '🔒 비밀 대화'), h('small', {}, '서버도 내용을 볼 수 없어요')), secret);
   const list = h('ul', { class: 'talk-list talk-people' });
   const go = actBtn('친구를 골라 주세요', 'btn--block', async () => {
     const ids = [...picked];
     if (ids.length === 1) await befriend(c, ids[0]!);
-    const room = ids.length === 1 ? await c.openDm(ids[0]!) : await c.openGroup(name.value.trim() || [c.me.name, ...ids.map((id) => all.find((x) => x.id === id)?.name ?? shortId(id, c.session.userId))].join(', ').slice(0, 40), ids);
+    if (secret.checked) await c.ensureCrypt();
+    const room = secret.checked ? await c.create(secretRoom(ids.length > 1 ? name.value : '', ids, c.session.userId)) : ids.length === 1 ? await c.openDm(ids[0]!) : await c.openGroup(name.value.trim() || [c.me.name, ...ids.map((id) => all.find((x) => x.id === id)?.name ?? shortId(id, c.session.userId))].join(', ').slice(0, 40), ids);
     m.close(); location.hash = roomHref(room);
   });
   const update = () => { go.disabled = !picked.size; name.hidden = picked.size < 2; go.textContent = tr(picked.size > 1 ? `${picked.size}명과 단체 대화 시작` : picked.size ? '대화 시작' : '친구를 골라 주세요'); };
@@ -38,7 +41,7 @@ export function openNewChat(c: MatrixClient) {
     }), rows.length ? null : h('li', { class: 'empty' }, '찾는 친구가 없어요. 아이디를 모두 넣으면 바로 부를 수 있어요.'));
   };
   q.addEventListener('input', draw);
-  const m = openModal(h('section', { class: 'sheet talk-ask talk-pick' }, h('h2', {}, '새 대화'), q, list, name, go), { label: '새 대화' });
+  const m = openModal(h('section', { class: 'sheet talk-ask talk-pick' }, h('h2', {}, '새 대화'), q, list, name, secretRow, go), { label: '새 대화' });
   draw(); update();
 }
 

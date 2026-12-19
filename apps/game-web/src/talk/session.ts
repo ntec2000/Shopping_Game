@@ -14,6 +14,7 @@ import { KitError } from './kit/errors.ts';
 import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
+import { deviceFor, dropStore, forgetDevice, keepDevice, keptDevice } from './crypt-device.ts';
 import { loadTalkSession, saveTalkSession } from './session-storage.ts';
 
 // shortcut: 시험 단계라 탭을 닫으면 로그아웃되는 sessionStorage. 정식 로그인 연동(까까바 회원) 때 바꾼다.
@@ -26,7 +27,9 @@ export const paint = () => {
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };
 
-let quiet = () => {}, kicked = false;
+let quiet = () => {}, kicked = false, mark = '';
+/** 이 로그인이 비밀 대화 열쇠를 가진 기기인지 */
+const ours = (s: Session) => { const k = keptDevice(); return k?.user === s.userId && k.id === s.deviceId ? k : null; };
 function begin(s: Session) {
   rememberTalk(s);
   client = new MatrixClient(s);
@@ -34,7 +37,9 @@ function begin(s: Session) {
   client.onLogout = () => { kicked = true; end(); };
   client.onMessage = alertMsg;
   client.onSent = (type, content) => void Promise.all([import('./earn-data.ts'), import('../ui/earn.ts')]).then(([d, e]) => e.earn(d.actOf(type, content))).catch(() => {});
-  const mine = client; client.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
+  const mine = client; mark = ours(s)?.mark ?? ''; mine.wantCrypt = !!mark;
+  mine.openCrypt = async () => { const x = await (await import('./crypt.ts')).startCrypt({ session: s, call: (...a) => mine.call(...a), getAccount: (t) => mine.account.get(t), setAccount: (t, v) => mine.setAccount(t, v) }); mark = ours(s)?.mark ?? ''; return x; };
+  mine.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
   void client.start();
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
@@ -60,7 +65,7 @@ function alertMsg(room: Room, m: Msg) {
 }
 export function end() {
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
-  dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); client = null; faces.clear(); leaveShop();
+  dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); const k = client && ours(client.session); if (k && k.mark === mark) { forgetDevice(); dropStore(k.user, k.id); } client = null; faces.clear(); leaveShop();
   try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
 }
@@ -71,6 +76,7 @@ export function restore() {
 }
 /** 새로 로그인한 계정으로 시작 */
 function enter(s: Session) {
+  if (ours(s)) keepDevice(s.userId, s.deviceId!); // 밀려난 옛 탭이 열쇠를 지우지 않게 표시를 바꾼다
   if (!saveTalkSession(() => sessionStorage, s)) toast('브라우저 저장소를 사용할 수 없어 새로고침하면 로그아웃돼요.');
   kicked = false; begin(s); paint();
 }
@@ -79,7 +85,7 @@ export async function finishSocialLogin(): Promise<boolean> {
   const token = takeSocialToken(new URL(location.href), () => sessionStorage, (path) => history.replaceState(history.state, '', path));
   if (!token) return false;
   if (!safeTransport(location.protocol, location.hostname)) throw new Error('안전한 연결이 필요해요.');
-  const s = await MatrixClient.loginToken(token);
+  const s = await MatrixClient.loginToken(token, '', deviceFor());
   enter(s); return true;
 }
 
@@ -104,7 +110,7 @@ function loginForm(): HTMLElement {
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
     void withBusy(btn, async () => {
       try {
-        const s = await MatrixClient.login(id.value.trim(), pw.value);
+        const s = await MatrixClient.login(id.value.trim(), pw.value, '', deviceFor(id.value));
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
         await c.dropOthers(pw.value).then((n) => { if (n) toast('전에 쓰던 기기는 로그아웃했어요.'); }, () => toast('전에 쓰던 기기를 로그아웃시키지 못했어요. 보안 점검에서 다시 해 주세요.', 'err'));
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }

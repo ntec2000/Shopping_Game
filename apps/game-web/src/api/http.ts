@@ -24,8 +24,8 @@ export class HttpApi implements Api {
   private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown, noGuest = false): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     // 까까바톡: 포인트·할인권은 톡 계정의 것. 서버가 쿠키와 이 아이디가 다르면 401을 주므로 다른 탭의 계정과 섞이지 않는다
-    const own = TALK && !isPublicRead(method, path), talk = own ? savedTalkSession() : null;
-    if (own && !talk) throw new ApiFailure({ code: 'TALK_LOGIN_REQUIRED', message: '톡에 로그인한 뒤 이용해 주세요.', status: 401 });
+    const talk = TALK ? savedTalkSession() : null; // 로그인 필수 모드에서는 공개 조회도 401이 온다
+    if (TALK && !talk && !isPublicRead(method, path)) throw new ApiFailure({ code: 'TALK_LOGIN_REQUIRED', message: '톡에 로그인한 뒤 이용해 주세요.', status: 401 });
     if (talk) headers['X-Matrix-User'] = talk.userId;
     let linked = false, guested = false;
     const token = await getAccessToken();

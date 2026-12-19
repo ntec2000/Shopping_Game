@@ -19,6 +19,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-login__logo { width: 64px; height: 64px; margin: 0 auto 12px; }
 .talk-login__or { display: flex; align-items: center; gap: 12px; margin: 20px 0 8px; color: var(--ink-3); font-size: .875rem; }
 .talk-login__or::before, .talk-login__or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.talk-safety { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--surface-2); font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .04em; text-align: center; }
 .talk-off { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: .9375rem; text-align: center; }
 .talk-room { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; background: var(--bg); }
 .talk-room > header { flex: none; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
