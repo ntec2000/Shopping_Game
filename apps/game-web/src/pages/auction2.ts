@@ -45,7 +45,7 @@ export function auction2Page(): Page {
       try {
         const saved = await api.raw<{ nickname: string }>('POST', '/v1/me/nickname', { nickname: input.value.trim() });
         try { localStorage.setItem('kkb-nick', saved.nickname); } catch { /* 서버 응답을 기준으로 표시 */ }
-        await load();
+        sending = false; await load(); // 먼저 풀어야 다시 그린 입찰 단추가 바로 눌린다
       }
       catch (err) { error(err); } finally { sending = false; }
     }); }); return form;

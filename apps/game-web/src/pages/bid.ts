@@ -7,6 +7,7 @@ import { inviteButton } from '../ui/invite-share.ts';
 import { api } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
 import { fmtNum, h, toast, locale } from '../ui/dom.ts';
+import { featureOn } from '../ui/features.ts';
 import { priceChart } from '../ui/pricechart.ts';
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
 import { play } from '../ui/sfx.ts';
@@ -16,11 +17,13 @@ import { loading, retryView, showError } from './common.ts';
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const hms = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
-export function auctionTabs(active: 'live' | 'bid' | 'haggle' | 'solo' | 'results') {
+export function auctionTabs(active: 'live' | 'bid' | 'haggle' | 'deals' | 'solo' | 'results') {
   return h('nav', { class: 'lx-tabs', 'aria-label': '경매 종류' },
     h('a', { href: '#/live', class: 'lx-tab', 'aria-current': active === 'live' ? 'page' : undefined }, '가격 내림 경매'),
     h('a', { href: '#/haggle', class: 'lx-tab', 'aria-current': active === 'haggle' ? 'page' : undefined }, '흥정 경매'),
     h('a', { href: '#/bid', class: 'lx-tab', 'aria-current': active === 'bid' ? 'page' : undefined }, '실시간 입찰'),
+    h('a', { href: '#/deals', class: 'lx-tab', 'aria-current': active === 'deals' ? 'page' : undefined }, '가격 제안·견적'),
+    featureOn('auction2') ? h('a', { href: '#/auction2', class: 'lx-tab' }, '밀봉·유일가 경매') : null,
     h('a', { href: '#/game', class: 'lx-tab', 'aria-current': active === 'solo' ? 'page' : undefined }, '혼자 하는 경매'),
     h('a', { href: '#/results', class: 'lx-tab', 'aria-current': active === 'results' ? 'page' : undefined }, '결과·시세'),
     h('a', { href: '#/mybox', class: 'lx-tab' }, '♥ 내 경매함'));
