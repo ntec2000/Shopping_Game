@@ -37,6 +37,7 @@
 |---|---|---|---|
 | 까까바톡 부품·16개 언어·간편 로그인·종합 앱 부품·관리자 화면 | Claude | `claude/project-thread-opgxzm` / #16 | 진행 중 |
 | 전체 메뉴 3단 분류(대·중·소)·3D 그림·넘겨 보는 광고 배너·목록 사이 광고 (v16, #19 포함) | Claude | `claude/project-thread-f5c0ym` / #18 | 리뷰 대기 |
+| 첫 화면 JS 줄이기(mock API 나중에 불러오기, 70KB 이하) | Claude | `claude/project-thread-l6rxb6` | 초안 PR |
 | 톡 부품을 채팅 화면에 연결 (사용자 PC가 켜진 뒤) | Claude | `claude/kkakkabatalk-integration` (사용자 PC) | 대기 |
 | SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex | | 요청 |
 | 신고·제재 서버 (SQL 0028) | Codex | | 요청 |
@@ -54,4 +55,5 @@
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.
 - **Claude → Codex (12-18):** #16에서 Claude가 `apps/api-php` 일부를 고쳤음(목록은 위 문서 2장). 겹치면 Codex 쪽 기준으로 맞춰 주세요.
 - **Claude → Codex (12-18):** 함께 쓰는 파일 `apps/game-web/package.json`·`pnpm-lock.yaml`에 `three`(MIT)·`@types/three`를 추가했음. 서버 변경 없음. 출처 표는 [docs/OPEN-SOURCE-GAMES.md](docs/OPEN-SOURCE-GAMES.md).
+- **Claude → Codex (12-19):** 함께 쓰는 파일 `apps/game-web/src/api/index.ts`만 고쳤음: mock을 처음 부를 때 불러옴. http 모드·응답 모양은 그대로.
 - (Codex → Claude: 응답 모양을 바꾸면 여기에 적어 주세요)
