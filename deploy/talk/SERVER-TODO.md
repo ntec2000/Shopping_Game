@@ -25,6 +25,12 @@
 
 `C:\apache-certs`와 HTTPS 부분(인증서 줄)은 바꾸지 않습니다.
 
+### 3-1. 12-19 보안 보완 (3번을 할 때 함께)
+- `httpd.conf`에 `ServerTokens Prod` 한 줄(버전 숨기기). 나머지(`TraceEnable Off`, 가짜 접속 주소 지우기, 보안 헤더, 주소 뒤 `?값`을 남기지 않는 접속 기록)는 예시 conf에 들어 있습니다.
+- 접속 기록: 이 사이트에 이미 `CustomLog` 줄이 있으면 지우고 예시의 줄만 남깁니다. 두 줄이 같이 있으면 간편 로그인 1회용 토큰이 예전 기록에 계속 남습니다.
+- `homeserver.yaml`의 `media_upload_limits`(한 사람 1시간 200MB, 1주 2GB)는 Synapse 1.139 이상에서만 넣습니다. `docker exec <컨테이너> python -c "import synapse;print(synapse.__version__)"`로 먼저 확인합니다.
+- 확인: `curl.exe -sI https://kkakkabatalk.com/`의 `Server:`에 버전이 없고, `curl.exe -s -o NUL -w "%{http_code}" -X TRACE https://kkakkabatalk.com/`가 405.
+
 ## 4. 채팅 계정으로 쇼핑 로그인 켜기 (이번 PR)
 1. DB에 `db/mariadb/0026_matrix_accounts.sql` 실행
 2. 쇼핑 API `config.php`에 추가
@@ -38,7 +44,7 @@
 
 1. 첨부 삭제 전용 Synapse 관리자 계정을 만들고 그 계정의 access token을 받음 (사용자가 직접)
 2. [talk-api-config.example.php](talk-api-config.example.php)를 `C:\xampp\talk-api-config.php`로 복사해 값 채우기 (웹 루트 밖)
-3. `talk-api/`의 `media-delete.php`, `MediaDelete.php` **두 파일만** `C:\xampp\htdocs\kkakkabatalk.com\talk-api\`에 복사
+3. `talk-api/`의 `media-delete.php`, `MediaDelete.php`, `LocalHttp.php` **세 파일을** `C:\xampp\htdocs\kkakkabatalk.com\talk-api\`에 복사
 4. 확인: 토큰 없이 부르면 `401`, 설정 파일이 없으면 `503`
    `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/media-delete.php`
 
@@ -63,8 +69,9 @@
 - 카카오: developers.kakao.com → 내 애플리케이션 → 카카오 로그인 켜기 + **OpenID Connect 켜기**, Redirect URI 등록. 구글: Google Cloud 콘솔 OAuth 클라이언트.
 - 네이버: developers.naver.com → 애플리케이션 등록(네이버 로그인), Callback URL 등록. OpenID Connect가 아니라 예시처럼 주소를 직접 적는 방식이며 Synapse의 `subject_template`이 필요(최신 Synapse). 켠 뒤 실제 로그인 한 번 시험 필수.
 - 이메일 가입·로그인: 예시 12번 `email:` SMTP 설정. 비밀번호 찾기 메일도 이걸로 보냄.
-- QR로 PC 로그인: `talk-api/Rendezvous.php`, `talk-api/qr-login.php`를 첨부 삭제 파일과 같은 폴더에 두고, `talk-api-config.php`에 `rendezvous` 칸 추가.
-- 확인: `php tests/RendezvousTest.php` → 10 passed.
+- QR로 PC 로그인: `talk-api/Rendezvous.php`, `talk-api/qr-login.php`, `talk-api/LocalHttp.php`를 첨부 삭제 파일과 같은 폴더에 두고, `talk-api-config.php`에 `rendezvous` 칸 추가.
+- 확인: `php tests/RendezvousTest.php` → 13 passed.
+- 가입할 때 아이디를 고를 수 있다는 안내: `deploy/prepare-synapse-signup-template.py`(Codex)가 Synapse 기본 화면 사본에 안내 문장을 넣어 줍니다. 원본은 바꾸지 않습니다.
 - PIN·지문 로그인은 서버 설정이 필요 없음(기기 안에서만 동작).
 
 ## 7. 알게 된 문제
