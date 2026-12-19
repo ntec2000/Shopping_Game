@@ -3,6 +3,7 @@
  * 주소는 항상 같은 출처의 /_matrix (개발 서버·프록시가 Synapse로 넘김) → CSP connect-src 'self' 그대로.
  * shortcut: 종단간 암호화 미지원. 암호화된 방에는 보내지 않는다. 실제 공개 전 matrix-js-sdk(암호화 포함)로 바꿀지 결정.
  */
+import type { Device } from './kit/secure.ts';
 import type { TEvent } from './kit/event.ts';
 import { toContent, type Member } from './kit/mention.ts';
 import { POLL_START } from './kit/poll.ts';
@@ -450,11 +451,17 @@ export class MatrixClient {
   async loginTokenFor(password: string): Promise<string> {
     return (await this.confirmed<{ login_token: string }>('v1/login/get_token', {}, password, '비밀번호가 있는 계정에서만 쓸 수 있어요. PC에서도 간편 로그인을 써 주세요.')).login_token;
   }
+  async devices() { return (await this.call<{ devices?: Device[] }>('GET', '/devices')).devices ?? []; }
+  /** 이 기기만 남기고 모두 로그아웃시킨다. 로그아웃시킨 수를 돌려준다 */
+  async dropOthers(password: string): Promise<number> {
+    const mine = this.session.deviceId, ids = mine ? (await this.devices()).map((d) => d.device_id).filter((x) => x !== mine) : [];
+    if (ids.length) await this.confirmed('v3/delete_devices', { devices: ids }, password, '비밀번호가 있는 계정에서만 쓸 수 있어요.', { devices: ids }); return ids.length;
+  }
   /** 비밀번호를 한 번 더 묻는 요청 (Matrix UIA 두 단계) */
-  private async confirmed<T>(path: string, body: Record<string, unknown>, password: string, refused: string): Promise<T> {
+  private async confirmed<T>(path: string, body: Record<string, unknown>, password: string, refused: string, first: Record<string, unknown> = {}): Promise<T> {
     const send = (data: unknown) => fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    const ask = await send({}), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
+    const ask = await send(first), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
     if (ask.status !== 401 || typeof session !== 'string' || !flows?.some((f) => f.stages?.length === 1 && f.stages[0] === 'm.login.password')) throw new MatrixError(ask.status === 401 ? 0 : ask.status, errcode ?? 'UNKNOWN', refused);
     return await readJson(await send({ ...body, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } })) as T;
   }

@@ -1,6 +1,7 @@
 /** 대화방에서 메시지를 보여 주는 작은 부품: 누를 수 있는 링크, 동영상·음성 재생, 배경과 글자 크기 */
 import { h, raw } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { guardLink } from './guard/link-ui.ts';
 
 /** 글을 [글, 링크, 글…]로 나눈다. http·https만 링크로 본다 */
 export function splitLinks(body: string): { text: string; href?: string }[] {
@@ -16,7 +17,7 @@ export function splitLinks(body: string): { text: string; href?: string }[] {
   return out;
 }
 export const bodyNodes = (body: string): Node[] => splitLinks(body).map((x) => x.href
-  ? h('a', { href: x.href, target: '_blank', rel: 'noopener noreferrer nofollow' }, raw(x.text)) : raw(x.text));
+  ? h('a', { href: x.href, target: '_blank', rel: 'noopener noreferrer nofollow', onclick: (e: Event) => guardLink(e, x.href!, x.text) }, raw(x.text)) : raw(x.text));
 
 const PLAY = { video: /^video\/(mp4|webm|quicktime|ogg)$/, audio: /^audio\/(mpeg|mp4|aac|ogg|webm|wav|x-wav|x-m4a)$/ };
 /** 보낼 파일의 종류. 브라우저가 재생할 수 있는 형식만 동영상·음성으로 보낸다 */

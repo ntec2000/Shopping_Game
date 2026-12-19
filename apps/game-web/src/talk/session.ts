@@ -1,6 +1,7 @@
 import { markedUnread, roomHidden } from './list-settings.ts';
 import '../talk.css';
 import '../frame.css';
+import '../guard.css';
 import { h, set, toast, withBusy, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';
@@ -23,17 +24,18 @@ export const paint = () => {
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };
 
-let quiet = () => {};
+let quiet = () => {}, kicked = false;
 function begin(s: Session) {
   rememberTalk(s);
   client = new MatrixClient(s);
   client.onChange = paint;
-  client.onLogout = () => { end(); toast('로그인이 끝났어요. 다시 로그인해 주세요.', 'err'); };
+  client.onLogout = () => { kicked = true; end(); };
   client.onMessage = alertMsg;
   const mine = client; client.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
   void client.start();
-  quiet(); quiet = watchReminders(client);
+  quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
+  void Promise.all([import('./ring.ts'), import('./anniv-watch.ts')]).then(([r, a]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine)); }).catch(() => {}); // 첫 화면 크기를 지키려고 나중에 받는다
 }
 /** 보고 있지 않은 방의 새 글을 알린다. shortcut: 화면이 열려 있을 때만. 앱을 닫아도 오는 알림은 푸시 서버가 생기면 붙인다 */
 function alertMsg(room: Room, m: Msg) {
@@ -62,7 +64,7 @@ export function restore() {
 /** 새로 로그인한 계정으로 시작 */
 function enter(s: Session) {
   if (!saveTalkSession(() => sessionStorage, s)) toast('브라우저 저장소를 사용할 수 없어 새로고침하면 로그아웃돼요.');
-  begin(s); paint();
+  kicked = false; begin(s); paint();
 }
 
 export async function finishSocialLogin(): Promise<boolean> {
@@ -86,7 +88,7 @@ function loginForm(): HTMLElement {
   const btn = h('button', { class: 'btn btn--block', type: 'submit' }, '로그인');
   const form = h('form', { class: 'sheet talk-login' },
     h('img', { class: 'talk-login__logo', src: './kkakkaba-symbol.svg', alt: '' }), h('h2', {}, '까까바톡 로그인'),
-    h('p', { class: 'muted' }, '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
+    kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
     socialLoginPreview(), h('p', { class: 'talk-login__or' }, h('span', {}, '또는')),
     h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
   form.addEventListener('submit', (ev) => {
@@ -95,7 +97,8 @@ function loginForm(): HTMLElement {
     void withBusy(btn, async () => {
       try {
         const s = await MatrixClient.login(id.value.trim(), pw.value);
-        enter(s);
+        enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
+        await c.dropOthers(pw.value).then((n) => { if (n) toast('전에 쓰던 기기는 로그아웃했어요.'); }, () => toast('전에 쓰던 기기를 로그아웃시키지 못했어요. 보안 점검에서 다시 해 주세요.', 'err'));
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }
       finally { pw.value = ''; }
     });

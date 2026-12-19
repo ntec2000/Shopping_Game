@@ -1,4 +1,5 @@
 /** 글에 붙이는 도구 화면: 투표, 설문, 할 일, 나눠 내기, 미션, 같이해요, 파일 (세는 규칙은 club3.ts) */
+import { runsByName, scanFile } from '../talk/guard/scan.ts';
 import { h, raw, set, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { roomHref, time, txnId } from '../talk/session.ts';
@@ -126,18 +127,15 @@ export async function attendeeRoom(c: MatrixClient, room: string, name: string, 
 
 const size = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1e3))}KB`;
 export function fileRow(c: MatrixClient, f: ClubFile) {
-  const b = action('', async () => { // 브라우저가 열지 않고 저장만 하게 한다
-    const url = URL.createObjectURL(new Blob([await c.media(f.url)], { type: 'application/octet-stream' })); h('a', { href: url, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  });
+  const b = action('', async () => { const g = await import('../talk/guard/ui.ts'); g.stopByName(c, f.name); await g.saveChecked(c, await c.media(f.url), f.name); });
   b.className = 'pt-file'; b.append(h('b', {}, raw(f.name)), h('small', {}, f.size ? `${size(f.size)} · ` : '', '내려받기')); return b;
 }
 export const filesOf = (e: TEvent) => isPost(e) ? readFiles(e.content[FILES]) : [];
 export const fileInput = () => h('input', { type: 'file', multiple: true, 'aria-label': '파일 첨부 (5개까지, 하나에 20MB)' });
-const RISKY = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|jse|wsf|hta|jar|apk|lnk|reg|dll)$/i;
 export async function uploadFiles(c: MatrixClient, input: HTMLInputElement): Promise<ClubFile[]> {
   const list = [...(input.files ?? [])], out: ClubFile[] = [];
   if (list.length > 5) throw new KitError('limit', '파일은 5개까지예요.');
-  for (const f of list) { if (RISKY.test(f.name)) throw new KitError('invalid', '실행 파일은 올릴 수 없어요.'); if (f.size > 20_000_000) throw new KitError('limit', '파일은 하나에 20MB까지예요.'); }
+  for (const f of list) { if (runsByName(f.name) || (await scanFile(f, f.name)).level === 'block') throw new KitError('invalid', '실행 파일이나 위험한 파일은 올릴 수 없어요.'); if (f.size > 20_000_000) throw new KitError('limit', '파일은 하나에 20MB까지예요.'); }
   for (const f of list) out.push({ url: await c.upload(new Blob([f], { type: 'application/octet-stream' }), f.name), name: f.name.slice(0, 120), size: f.size, type: f.type.slice(0, 80) });
   return out;
 }

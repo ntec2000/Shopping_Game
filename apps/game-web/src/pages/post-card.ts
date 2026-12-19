@@ -59,8 +59,8 @@ export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEve
   const tool = toolBox(c, r, e, evs); if (tool) card.append(tool);
   const files = filesOf(e); if (files.length) card.append(h('div', { class: 'pt-files' }, ...files.map((f) => fileRow(c, f))));
   if (o.tags?.length) card.append(h('div', { class: 'pc-tags' }, ...o.tags.slice(0, 5).map((t) => { const b = action(`#${t}`, async () => { o.onTag?.(t); }); return b; })));
-  const pick = action(f.mine ? `${relOf(f.mine).key} ${FEELS.find(([x]) => x === relOf(f.mine!).key)![1]}` : '공감', async () => {
-    const m = openModal(h('div', { class: 'sheet pc-feels' }, h('h2', {}, '공감'), ...FEELS.map(([x, label]) => { const b = action(`${x} ${label}`, async () => { await feel(c, r, e.event_id, x, f.mine); m.close(); }); b.setAttribute('aria-pressed', String(!!f.mine && relOf(f.mine).key === x)); return b; })), { label: '공감 고르기' });
+  const pick = action(f.mine ? `${relOf(f.mine).key} ${FEELS.find(([x]) => x === relOf(f.mine!).key)?.[1] ?? ''}` : '공감', async () => {
+    const m = openModal(h('div', { class: 'sheet pc-feels' }, h('h2', {}, '공감'), ...FEELS.map(([x, label]) => { const b = action(`${x} ${label}`, async () => { await feel(c, r, e.event_id, x, f.mine); m.close(); }); b.setAttribute('aria-pressed', String(!!f.mine && relOf(f.mine).key === x)); return b; }), action('＋ 다른 공감과 누른 사람', async () => { m.close(); (await import('../talk/feel-pick.ts')).pickFeel(f.mine ? [relOf(f.mine).key!] : [], [...f.who].map(([key, ids]) => ({ key, names: ids.map((u) => nameOf(r, u)) })), (x) => feel(c, r, e.event_id, x, f.mine)); })), { label: '공감 고르기' });
   });
   pick.setAttribute('aria-pressed', String(!!f.mine));
   if (f.total || n) card.append(h('p', { class: 'pc-sum' }, f.total ? h('span', {}, `${f.top.join('')} ${f.total}`) : h('span', {}), n ? h('span', {}, `댓글 ${n}`) : null));

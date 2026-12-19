@@ -9,7 +9,7 @@ export interface FileInfo { id: string; name: string; size: number; mime: string
 /** 받은 묶음을 쌓는 곳 (메모리 또는 기기 저장소) */
 export interface Sink { blocks: number; write(b: Uint8Array): Promise<void>; done(mime: string): Promise<Blob>; drop(): Promise<void> }
 
-export const CHUNK = 64 * 1024, BLOCK = 4 * 1024 * 1024, P2P_MAX = 2_000_000_000, MEMORY_MAX = 300_000_000;
+export const CHUNK = 64 * 1024, BLOCK = 4 * 1024 * 1024, P2P_MAX = 1_000_000_000_000, MEMORY_MAX = 300_000_000;
 const HIGH = 1024 * 1024, AHEAD = 4; // 보낼 대기량과 확인 안 된 묶음 수를 제한한다 (휴대폰 메모리 보호)
 export const blockCount = (size: number) => Math.max(1, Math.ceil(size / BLOCK));
 /** 이름은 화면 표시와 저장용으로만: 경로 글자·제어 문자를 빼고 100자로 자른다 */

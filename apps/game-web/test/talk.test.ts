@@ -264,6 +264,15 @@ test('톡: 망가진 투표는 화면을 멈추지 않고, 고친 글의 전달 
   assert.deepEqual(forwardContent(ev('m.room.message', quoted)), body('답장'));
 });
 
+test('톡: 새 기기로 들어오면 비밀번호를 확인하고 나머지 기기를 로그아웃시킨다', async () => {
+  const server = fakeMatrix({ devices: { minsu: ['old-phone', 'new-phone'] } }), base = await listen(server);
+  try {
+    const c = new MatrixClient({ ...await MatrixClient.login('minsu', 'test', base), deviceId: 'new-phone' }, base);
+    await assert.rejects(c.dropOthers('wrong'), (e: unknown) => e instanceof MatrixError && e.code === 'M_FORBIDDEN'); assert.equal((await c.devices()).length, 2);
+    assert.equal(await c.dropOthers('test'), 1); assert.deepEqual((await c.devices()).map((d) => d.device_id), ['new-phone']); assert.equal(await c.dropOthers('test'), 0);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
 test('톡: 탈퇴는 비밀번호가 맞을 때만 되고, 그 뒤로는 로그인할 수 없다', async () => {
   const server = fakeMatrix(), base = await listen(server);
   try {

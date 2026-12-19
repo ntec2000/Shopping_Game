@@ -235,3 +235,13 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-share, .talk-call { display: grid; gap: 6px; justify-items: start; cursor: default; }
 .talk-share progress { width: 100%; }
 .talk-share > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.ring { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .55); }
+.ring__box { width: min(100%, 360px); padding: 28px 20px 20px; border-radius: 28px; background: var(--surface); color: var(--ink); text-align: center; display: grid; gap: 10px; }
+.ring__box p { margin: 0; font-size: 1.375rem; font-weight: 800; overflow-wrap: anywhere; }
+.ring__icon { font-size: 3.5rem; animation: ring-shake .5s infinite alternate ease-in-out; }
+@keyframes ring-shake { from { rotate: -12deg; } to { rotate: 12deg; } }
+@media (prefers-reduced-motion: reduce) { .ring__icon { animation: none; } }
+/* 공감 고르기 */
+.feel-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; } .feel-tabs button { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: var(--ink-2); font: inherit; } .feel-tabs [aria-selected='true'] { background: var(--ink); color: var(--surface); font-weight: 700; }
+.feel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; margin: 10px 0; } .feel-grid button { aspect-ratio: 1; border: 0; border-radius: 16px; background: none; font-size: 1.75rem; line-height: 1; } .feel-grid [aria-pressed='true'] { background: var(--lime); } .feel-who { list-style: none; margin: 0; padding: 0; } .feel-who li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) { .feel-grid button:active { transform: scale(1.25); transition: transform .12s; } }

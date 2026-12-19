@@ -41,7 +41,7 @@ test('답이 없으면 기다리다 멈춘다', async () => {
 test('파일 안내와 이름 검사', () => {
   assert.equal(readFileInfo({ id: 'abcdefgh12', name: '../../a\u202Egpj.exe', size: 5, mime: '<script>' })?.name, '_.._a_gpj.exe');
   assert.equal(readFileInfo({ id: 'abcdefgh12', name: 'a', size: 5, mime: '<script>' })?.mime, 'application/octet-stream');
-  for (const bad of [{ size: 0 }, { size: 3e9 }, { size: 1.5 }, { id: '../x' }, { name: 1 }]) assert.equal(readFileInfo({ id: 'abcdefgh12', name: 'a', size: 5, ...bad }), null);
+  for (const bad of [{ size: 0 }, { size: 3e12 }, { size: 1.5 }, { id: '../x' }, { name: 1 }]) assert.equal(readFileInfo({ id: 'abcdefgh12', name: 'a', size: 5, ...bad }), null);
   assert.equal(safeName(''), '파일');
 });
 test('신호는 같은 방에 들어와 있는 사람 것만, 크기와 시각을 확인하고 받는다', () => {

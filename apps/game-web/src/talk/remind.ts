@@ -15,7 +15,7 @@ export function watchReminders(c: MatrixClient): () => void {
     const now = Date.now();
     for (const d of dueReminders([...myEvents(c), ...roomEvents(c)], last, now)) {
       const when = d.minutes ? d.minutes >= 1440 ? `${Math.round(d.minutes / 1440)}일 뒤` : d.minutes >= 60 ? `${Math.round(d.minutes / 60)}시간 뒤` : `${d.minutes}분 뒤` : '지금';
-      toast(`⏰ ${when} · ${d.ev.title}`);
+      void import('./ring.ts').then((x) => { const tone = x.eventTone(); if (tone) x.ring(`${when} · ${d.ev.title}`, { tone, snooze: 5 }); else toast(`⏰ ${when} · ${d.ev.title}`); });
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
     }
     last = now;

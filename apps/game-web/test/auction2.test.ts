@@ -104,7 +104,7 @@ test('새 화면은 lazy import, 메뉴 한 줄, 꺼진 기본값, 비공개 기
   const src = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   assert.match(src('main.ts'), /case '#\/auction2':.*lazy.*import\('\.\/pages\/auction2\.ts'\)/);
   assert.equal((src('menu/catalog.ts').match(/I\('#\/auction2'/g) ?? []).length, 1);
-  assert.match(src('ui/features.ts'), /f === 'auction2' \? flags\[f\] === true/);
+  assert.match(src('ui/features.ts'), /f === 'auction2' .*\? flags\[f\] === true/);
   assert.match(src('api/mock.ts'), /await import\('\.\/auction2-mock\.ts'\)/);
   assert.doesNotMatch(src('pages/auction2.ts'), /innerHTML|\.style\b/);
   assert.match(src('auction2.css'), /min-height: 44px/);

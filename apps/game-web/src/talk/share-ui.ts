@@ -24,7 +24,7 @@ export function askWay(file: File): Promise<Way | null> {
   return new Promise((ok) => {
     let way: Way | null = null; const keep = h('input', { type: 'checkbox' }), big = file.size > MAX_FILE, pick = (w: Way) => async () => { way = w; if (keep.checked) setFileWay(w); m.close(); };
     const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '파일 보내기'), h('p', {}, raw(`${file.name} · ${size(file.size)}`)),
-      actBtn('기기끼리 바로 보내기', 'btn--block', pick('direct')), h('p', { class: 'muted' }, '서버에 남지 않아요. 상대가 받을 때까지 이 앱을 열어 두세요. 2GB까지 돼요.'),
+      actBtn('기기끼리 바로 보내기', 'btn--block', pick('direct')), h('p', { class: 'muted' }, '서버에 남지 않아요. 상대가 받을 때까지 이 앱을 열어 두세요. 파일 종류와 크기에 제한이 없어요.'),
       big ? h('p', { class: 'muted' }, '20MB가 넘어 서버로는 보낼 수 없어요.') : actBtn('서버로 보내기', 'btn--ghost btn--block', pick('server')), big ? null : h('p', { class: 'muted' }, '상대가 나중에 열어도 받을 수 있어요. 20MB까지 돼요.'),
       h('label', {}, keep, '다음부터 묻지 않기')), { label: '파일 보내기', onClose: () => ok(way) });
   });
@@ -36,7 +36,7 @@ function shareCard(c: MatrixClient, r: Room, m: Msg, info: FileInfo): HTMLElemen
   const mine = m.sender === c.session.userId, note = h('small', {}), bar = h('progress', { max: 100, value: 0, hidden: true, 'aria-label': '받는 중' }), act = h('div'), el = h('div', { class: 'talk-file talk-share' }, h('b', {}, raw(info.name)), note, bar, act);
   let got: Blob | null = null;
   const say = (t: string) => { note.textContent = `${size(info.size)} · ${t}`; };
-  const save = () => { const url = URL.createObjectURL(new Blob([got!], { type: 'application/octet-stream' })); h('a', { href: url, download: info.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); };
+  const save = async () => (await import('./guard/ui.ts')).saveChecked(c, got!, info.name, m.sender);
   const drawMine = async () => {
     const { shares } = await import('./rtc-hub.ts'), s = shares.get(info.id); s?.on.add(() => void drawMine());
     const sent = s ? [...s.sent.values()] : [], done = sent.filter((v) => v >= 1).length, busy = sent.find((v) => v < 1);
@@ -46,10 +46,11 @@ function shareCard(c: MatrixClient, r: Room, m: Msg, info: FileInfo): HTMLElemen
   };
   const draw = () => {
     say(got ? tr('받았어요') : tr('서버를 거치지 않는 파일'));
-    set(act, got ? actBtn('저장하기', 'btn--sm', async () => save()) : actBtn('받기', 'btn--sm', async () => {
+    set(act, got ? actBtn('저장하기', 'btn--sm', save) : actBtn('받기', 'btn--sm', async () => {
+      (await import('./guard/ui.ts')).stopByName(c, info.name, m.sender);
       const hub = await import('./rtc-hub.ts'); if (!await hub.allowLink(c)) return;
       bar.hidden = false; say(tr('연결 중'));
-      try { got = await hub.fetchShare(c, r.id, m.sender, info, (n) => { bar.value = n * 100; say(`${Math.round(n * 100)}%`); }); save(); toast('파일을 다 받았어요.'); }
+      try { got = await hub.fetchShare(c, r.id, m.sender, info, (n) => { bar.value = n * 100; say(`${Math.round(n * 100)}%`); }); say(tr('검사하고 있어요')); await save(); }
       catch (e) { toast(message(e), 'err'); } finally { bar.hidden = true; draw(); }
     }));
   };

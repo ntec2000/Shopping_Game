@@ -1,0 +1,109 @@
+/** 쇼핑몰 규칙: 상품 검사, 값 계산, 찾기, 할인권, 장바구니. 서버도 같은 규칙으로 다시 검사한다 (docs/API-MALL.md) */
+import { cleanPage, type Block } from './blocks.ts';
+
+export const CATEGORIES = ['식품', '패션', '뷰티', '생활', '주방', '가전·디지털', '가구·인테리어', '유아·아동', '스포츠·레저', '반려동물', '문구·취미', '꽃·선물', '서비스·이용권'] as const;
+export type Category = (typeof CATEGORIES)[number];
+export const UNITS = ['g', 'ml', '개', '매', 'm'] as const;
+export interface Variant { key: string; add: number; stock: number }
+export interface Deal { price: number; from: number; until: number }
+export interface Product {
+  id: string; shopId: string; name: string; category: Category; price: number; sale: number; photos: string[];
+  options: { name: string; values: string[] }[]; variants: Variant[]; stock: number; keywords: string[];
+  unit: { amount: number; unit: (typeof UNITS)[number] } | null; page: Block[]; facts: [string, string][];
+  status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; at: number; sold: number; stars: number; reviews: number;
+}
+export interface Coupon { id: string; title: string; off: number; pct: number; max: number; min: number; until: number }
+export interface Shop { id: string; name: string; intro: string; logo: string; cover: string; address: string; phone: string; owner: string; bizNo: string; mailOrderNo: string; open: number; close: number; offDays: number[]; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note?: string; coupons: Coupon[]; notice: string }
+
+const line = (v: unknown, n: number) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, n) : '';
+const int = (v: unknown, a: number, b: number, or: number) => typeof v === 'number' && Number.isInteger(v) && v >= a && v <= b ? v : or;
+const WON = 100_000_000;
+const PHOTO = /^(uploads\/[\w.-]{1,100}|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+)$/;
+/** 상품 이름에 넣지 못하는 홍보 문구 */
+const HYPE = /최저가|무료\s*배송|공짜|1위|최고|대박|파격|특가|세일|할인|사은품|이벤트|당일\s*발송|100\s*%|★|☆|♥|❤|!{2,}/;
+const ILLEGAL = /담배|전자\s*담배|니코틴|주류|소주|맥주|와인|위스키|의약품|처방약|도검|총기|모의\s*총포|상품권|기프티콘\s*매입|성인용품|짝퉁|레플리카/;
+
+/** 고른 값의 조합마다 재고와 추가 금액을 한 줄씩 */
+export function variantKeys(options: Product['options']): string[] {
+  return options.reduce<string[]>((keys, o) => keys.flatMap((k) => o.values.map((v) => k ? `${k} / ${v}` : v)), ['']).filter(Boolean);
+}
+export function cleanProduct(v: unknown): Product {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const options = (Array.isArray(o.options) ? o.options : []).slice(0, 2).flatMap((x: Record<string, unknown>) => { const name = line(x?.name, 20), values = [...new Set((Array.isArray(x?.values) ? x.values : []).map((y) => line(y, 30).replaceAll(' / ', '/')).filter(Boolean))].slice(0, 20); return name && values.length ? [{ name, values }] : []; });
+  const given = new Map((Array.isArray(o.variants) ? o.variants : []).map((x: Record<string, unknown>) => [String(x?.key), x]));
+  const unit = o.unit as Product['unit'], deal = o.deal as Deal | null, price = int(o.price, 0, WON, 0);
+  return { id: line(o.id, 40), shopId: line(o.shopId, 40), name: line(o.name, 200), category: CATEGORIES.includes(o.category as Category) ? o.category as Category : '생활', price, sale: int(o.sale, 0, WON, 0),
+    photos: (Array.isArray(o.photos) ? o.photos : []).filter((x): x is string => typeof x === 'string' && PHOTO.test(x)).slice(0, 10), options,
+    variants: variantKeys(options).slice(0, 100).map((key) => { const x = given.get(key); return { key, add: int(x?.add, -WON, WON, 0), stock: int(x?.stock, 0, 99_999, 0) }; }),
+    stock: int(o.stock, 0, 99_999, 0), keywords: [...new Set((Array.isArray(o.keywords) ? o.keywords : []).map((x) => line(x, 20)).filter(Boolean))].slice(0, 20),
+    unit: unit && typeof unit.amount === 'number' && unit.amount > 0 && unit.amount <= 1e6 && UNITS.includes(unit.unit) ? { amount: unit.amount, unit: unit.unit } : null, page: cleanPage(o.page),
+    facts: (Array.isArray(o.facts) ? o.facts : []).slice(0, 15).flatMap((x): [string, string][] => Array.isArray(x) && line(x[0], 30) ? [[line(x[0], 30), line(x[1], 200)]] : []),
+    status: ['draft', 'review', 'open', 'hidden'].includes(String(o.status)) ? o.status as Product['status'] : 'draft', prep: int(o.prep, 10, 10_080, 60),
+    deal: deal && int(deal.price, 100, WON, 0) && deal.until > deal.from ? { price: deal.price, from: deal.from, until: deal.until } : null, at: int(o.at, 0, 1e14, 0), sold: int(o.sold, 0, 1e9, 0), stars: typeof o.stars === 'number' ? Math.min(5, Math.max(0, o.stars)) : 0, reviews: int(o.reviews, 0, 1e9, 0) };
+}
+/** 올리기 전에 고칠 곳. 비어 있으면 올려도 된다 */
+export function checkProduct(p: Product): string[] {
+  const out: string[] = [], text = [p.name, ...p.keywords, ...p.page.flatMap((b) => Object.values(b)).flat(2).filter((x) => typeof x === 'string' && !x.startsWith('data:'))].join(' ');
+  if ([...p.name].length < 2 || [...p.name].length > 120) out.push('상품 이름은 2자부터 120자까지예요.');
+  if (HYPE.test(p.name)) out.push('상품 이름에는 홍보 문구(최저가, 할인, 무료배송 등)를 넣을 수 없어요.');
+  if (ILLEGAL.test(text)) out.push('팔 수 없는 물건(술, 담배, 의약품, 상품권 등)이 들어 있어요.');
+  if (!p.photos.length) out.push('대표 사진을 한 장 이상 올려 주세요.');
+  if (p.price < 100 || p.price % 10) out.push('가격은 100원부터, 10원 단위로 적어 주세요.');
+  if (p.sale && p.sale >= p.price) out.push('할인가는 정상가보다 낮아야 해요.');
+  if (p.deal && p.deal.price >= (p.sale || p.price)) out.push('타임딜 가격은 지금 파는 값보다 낮아야 해요.');
+  if (p.deal && p.deal.until - p.deal.from > 7 * 86_400_000) out.push('타임딜은 7일까지예요.');
+  if (p.variants.some((v) => (p.sale || p.price) + v.add < 100)) out.push('옵션을 더한 값이 100원보다 적은 조합이 있어요.');
+  if (variantKeys(p.options).length > 100) out.push('옵션 조합은 100개까지예요.');
+  if (stockOf(p) < 1) out.push('재고를 1개 이상 적어 주세요.');
+  if (!p.page.length) out.push('상세 설명을 만들어 주세요. 틀을 고르면 바로 채워져요.');
+  return out;
+}
+export const stockOf = (p: Product, key = '') => p.variants.length ? key ? p.variants.find((v) => v.key === key)?.stock ?? 0 : p.variants.reduce((n, v) => n + v.stock, 0) : p.stock;
+export const dealOn = (p: Product, now: number) => !!p.deal && p.deal.from <= now && now < p.deal.until;
+export const priceOf = (p: Product, now: number, key = '') => (dealOn(p, now) ? p.deal!.price : p.sale || p.price) + (p.variants.find((v) => v.key === key)?.add ?? 0);
+export const percentOff = (p: Product, now: number) => { const v = priceOf(p, now); return v < p.price ? Math.floor((1 - v / p.price) * 100) : 0; };
+/** 단위 가격: g·ml은 100마다, 나머지는 하나마다 */
+export function unitPrice(p: Product, now: number): string { if (!p.unit) return ''; const per = p.unit.unit === 'g' || p.unit.unit === 'ml' ? 100 : 1; return `${per === 1 ? '1' : per}${p.unit.unit}당 ${Math.round(priceOf(p, now) / p.unit.amount * per).toLocaleString('ko-KR')}원`; }
+
+/** 가장 빨리 찾아갈 수 있는 시각. 문 닫은 시간과 쉬는 날을 건너뛴다 (한국 시각) */
+export function pickupFrom(s: Pick<Shop, 'open' | 'close' | 'offDays'>, prep: number, now: number): number | null {
+  const H9 = 9 * 3_600_000, DAY = 86_400_000, MIN = 60_000; let left = Math.max(30, prep) * MIN;
+  for (let i = 0; i < 15; i++) {
+    const day = Math.floor((now + H9) / DAY) * DAY - H9 + i * DAY; if (s.offDays.includes(new Date(day + H9).getUTCDay()) || s.close <= s.open) continue;
+    const start = Math.max(now, day + s.open * MIN), end = day + s.close * MIN; if (start >= end) continue;
+    if (start + left <= end) return Math.ceil((start + left) / (10 * MIN)) * 10 * MIN; left -= end - start;
+  }
+  return null;
+}
+
+/* ── 찾기 ── */
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+export const chosung = (s: string) => [...s].map((c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 ? CHO[Math.floor(n / 588)]! : c; }).join('');
+const flat = (s: string) => s.toLocaleLowerCase('ko').replace(/\s+/g, '');
+export function matches(p: Product, q: string, shop = '') {
+  const words = q.trim().split(/\s+/).filter(Boolean), all = flat([p.name, p.category, shop, ...p.keywords].join('|')), cho = chosung(all);
+  return words.every((w) => { const x = flat(w); return all.includes(x) || (/^[ㄱ-ㅎ]+$/.test(x) && cho.includes(x)); });
+}
+export interface Query { q: string; category: string; min: number; max: number; stock: boolean; off: boolean; sort: 'new' | 'low' | 'high' | 'sold' | 'stars' }
+export function findProducts(list: readonly Product[], q: Query, shops: ReadonlyMap<string, Pick<Shop, 'name'>>, now: number): Product[] {
+  const by: Record<Query['sort'], (a: Product, b: Product) => number> = { new: (a, b) => b.at - a.at, low: (a, b) => priceOf(a, now) - priceOf(b, now), high: (a, b) => priceOf(b, now) - priceOf(a, now), sold: (a, b) => b.sold - a.sold, stars: (a, b) => b.stars - a.stars || b.reviews - a.reviews };
+  return list.filter((p) => { const v = priceOf(p, now); return p.status === 'open' && (!q.category || p.category === q.category) && v >= q.min && (!q.max || v <= q.max) && (!q.stock || stockOf(p) > 0) && (!q.off || percentOff(p, now) > 0) && matches(p, q.q, shops.get(p.shopId)?.name); }).sort(by[q.sort]);
+}
+
+/* ── 장바구니 ── */
+export interface CartLine { id: string; key: string; qty: number }
+export const MAX_QTY = 99;
+export function putLine(cart: readonly CartLine[], l: CartLine, set = false): CartLine[] {
+  const old = cart.find((x) => x.id === l.id && x.key === l.key), qty = Math.min(MAX_QTY, (set ? 0 : old?.qty ?? 0) + l.qty);
+  const rest = cart.filter((x) => x !== old); return qty < 1 ? rest : old ? cart.map((x) => x === old ? { ...l, qty } : x) : [...rest, { ...l, qty }].slice(-50);
+}
+export const couponOff = (c: Coupon, total: number, now: number) => now < c.until && total >= c.min ? Math.min(total, c.pct ? Math.min(Math.floor(total * c.pct / 100 / 10) * 10, c.max || Infinity) : c.off) : 0;
+/** 받아 둔 할인권 가운데 가장 많이 깎이는 한 장 */
+export const bestCoupon = (list: readonly Coupon[], total: number, now: number) => list.map((c) => ({ c, off: couponOff(c, total, now) })).filter((x) => x.off > 0).sort((a, b) => b.off - a.off || a.c.until - b.c.until)[0] ?? null;
+export function cartTotals(lines: readonly CartLine[], products: ReadonlyMap<string, Product>, now: number) {
+  const rows = lines.flatMap((l) => { const p = products.get(l.id); if (!p) return []; const unit = priceOf(p, now, l.key), stock = p.status === 'open' ? stockOf(p, l.key) : 0, gone = p.variants.length > 0 && !p.variants.some((v) => v.key === l.key); return [{ ...l, p, unit, stock: gone ? 0 : stock, sum: unit * l.qty, ok: !gone && stock >= l.qty }]; });
+  const list = rows.reduce((n, r) => n + (r.p.price + (r.unit - priceOf(r.p, now))) * r.qty, 0), total = rows.reduce((n, r) => n + r.sum, 0);
+  return { rows, list, total, saved: list - total };
+}
+/** 사업자등록번호 검증식 */
+export function bizNoOk(v: string) { const d = v.replace(/\D/g, ''); if (d.length !== 10) return false; const w = [1, 3, 7, 1, 3, 7, 1, 3, 5], n = w.reduce((s, x, i) => s + x * Number(d[i]), 0) + Math.floor(5 * Number(d[8]) / 10); return (10 - n % 10) % 10 === Number(d[9]); }

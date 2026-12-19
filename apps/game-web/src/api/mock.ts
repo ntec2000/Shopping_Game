@@ -138,6 +138,11 @@ export class MockApi implements Api {
     }
     if (p.startsWith('/v1/bid/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
       try { return bidMock(method, p, (body ?? {}) as object, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p.startsWith('/v1/mall') || p.startsWith('/v1/orders')) {
+      const m = await import('../mall/mock.ts'), id = /^\/v1\/orders\/([\w-]+)\/cancel$/.exec(p)?.[1];
+      if (p.startsWith('/v1/mall') || m.mallOrders().some((o) => o.id === id)) { await delay(); try { return m.mallMock(method, id ? `/v1/mall/orders/${id}/cancel` : p, (body ?? {}) as Record<string, unknown>) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+      if (p === '/v1/orders' && method === 'GET') { const r = ordersMock(method, p, {}, (await this.stores()).stores) as { rows: unknown[] }; return { rows: [...m.mallOrders().map((o) => ({ ...o, storeId: '' })), ...r.rows] } as T; }
+    }
     if (p.startsWith('/v1/orders')) { await delay(); try { return ordersMock(method, p, (body ?? {}) as Record<string, unknown>, (await this.stores()).stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
     if (p === '/v1/me/withdraw') { await delay(); return { ok: true } as T; }
     if (p === '/v1/me/nickname') { await delay(); return { nickname: String((body as { nickname?: string })?.nickname ?? '') } as T; }
@@ -590,7 +595,7 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1' }; }
+  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopmall: true }; }
   auction2Rooms = () => this.raw<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
   auction2Bid = (id: string, amount: number) => this.raw<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${id}/bid`, { amount });
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */

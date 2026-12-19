@@ -40,8 +40,8 @@ export function mePage(): Page {
     return h('section', { class: 'k-wallet', 'aria-label': '내 포인트' }, h('a', { class: 'k-wallet__p', href: '#/points' }, h('span', {}, '까까 포인트'), h('b', { class: 'num' }, fmtPoint(sum.points))),
       h('nav', { 'aria-label': '포인트 바로가기' }, h('a', { href: '#/exchange' }, '할인권 교환'), h('a', { href: '#/profile' }, '선물'), h('a', { href: '#/history' }, '내역')));
   }
-  const TOP: [string, string, string][] = [['#/calendar', '📅', '달력'], ['#/orders', '🧾', '내 주문'], ['#/favorites', '❤️', '찜'], ['#/missions', '📋', '미션'], ['#/perks', '💰', '더 받기'],
-    ['#/fortune', '🔮', '운세'], ['#/lotto', '🍀', '행운 번호'], ['#/trivia', '❓', '퀴즈'], ['#/invite', '🤝', '친구 초대'], ['#/menu', 'all', '전체 메뉴']];
+  const TOP: [string, string, string][] = [['#/calendar', '📅', '달력'], ['#/clock', '⏰', '시계·알람'], ['#/anniv', '🎉', '기념일'], ['#/orders', '🧾', '내 주문'], ['#/favorites', '❤️', '찜'], ['#/missions', '📋', '미션'], ['#/perks', '💰', '더 받기'],
+    ['#/fortune', '🔮', '운세'], ['#/trivia', '❓', '퀴즈'], ['#/invite', '🤝', '친구 초대'], ['#/menu', 'all', '전체 메뉴']];
   const grid = () => h('nav', { class: 'k-grid', 'aria-label': '자주 쓰는 메뉴' }, ...TOP.map(([href, em, name]) => h('a', { href }, em === 'all' ? art('all', 36) : emoji3d(em, 40), h('span', {}, name))));
   type Link = [href: string, name: string, note: string, feature?: string];
   /** 메뉴는 쓰는 목적대로 묶는다 */

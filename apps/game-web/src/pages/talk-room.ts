@@ -19,6 +19,10 @@ import { guessLang, type Lang, needsTranslate, TRANSLATE, summaryLines, summaryR
 import { lang } from '../talk/i18n/index.ts';
 import { featureOn } from '../ui/features.ts';
 import { applyLook, bodyNodes, firstUnread, openLook, player } from '../talk/msg-view.ts';
+import { cheerCard } from '../talk/cheer.ts';
+import { friendsOf } from '../talk/friends.ts';
+import { moneyCaution } from '../talk/app/safety.ts';
+import { impostor, scamWords } from '../talk/guard/link.ts';
 import { askWay, fileWay, rtcCard, sendDirect } from '../talk/share-ui.ts';
 import { contactOf, linkOpen } from '../talk/room-more-data.ts';
 import { ctxCard, membersOf, heart, mentionBar, openCtxSetting, openDrawer, openForward, openPoll, openReport, pollBox, reactionPicker, reactionRow } from '../talk/room-tools.ts';
@@ -64,6 +68,7 @@ export function roomPage(id: string): Page {
   clip.addEventListener('click', () => pick.click());
   const sendOne = async (c: MatrixClient, f: File) => {
     if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
+      if (!await (await import('../talk/guard/ui.ts')).okToSend(f)) return;
       const set = fileWay(), way = set && (set === 'direct' || f.size <= MAX_FILE) ? set : await askWay(f); if (!way) return;
       if (way === 'direct') await sendDirect(c, target(c), f); else await c.sendFile(target(c), f, txnId());
       return;
@@ -151,8 +156,7 @@ export function roomPage(id: string): Page {
   };
   const fileBox = (c: MatrixClient, m: Msg) => {
     const b = actBtn('', '', async () => {
-      const url = URL.createObjectURL(new Blob([await c.media(m.file!.mxc)], { type: 'application/octet-stream' })); // 브라우저가 열지 않고 저장만 하게
-      h('a', { href: url, download: m.body }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const g = await import('../talk/guard/ui.ts'); g.stopByName(c, m.body, m.sender); await g.saveChecked(c, await c.media(m.file!.mxc), m.body, m.sender);
     });
     b.className = 'talk-file'; b.append(h('b', {}, raw(m.body)), h('small', {}, m.file!.size ? `${fileSize(m.file!.size)} · 내려받기` : '내려받기'));
     return b;
@@ -305,6 +309,8 @@ export function roomPage(id: string): Page {
     const off = new Date().getTimezoneOffset() * 60_000, counts = msgs.map(({ m, room }) => unreadBy(room, m)), auto = autoTr(r);
     index = new Map(msgs.map((x) => [x.m.id, x]));
     const newest = msgs.at(-1)?.m.id ?? '', fresh = landed && newest !== lastSeen && msgs.at(-2)?.m.id === lastSeen ? newest : ''; lastSeen = newest; // 방금 온 글만 살짝 튀어나오게
+    const alone = r.title ? [] : others(r, me), odd = alone.length === 1 ? impostor(name(alone[0]!), !!friendsOf(c).friends[alone[0]!], Object.entries(friendsOf(c).friends).filter(([id]) => id !== alone[0]).map(([id]) => c.rooms.size ? [...c.rooms.values()].find((x) => x.members[id])?.members[id]?.name ?? '' : '')) : '';
+    if (odd) keep('odd', odd, () => h('li', { class: 'talk-guard talk-care', role: 'alert' }, odd));
     if (all.some((x) => x.prev)) keep('more', '', () => h('li', { class: 'talk-day' }, more));
     for (const [at, { m, room }] of msgs.entries()) {
       const no = Math.floor((m.ts - off) / 86_400_000), newDay = no !== dayNo; if (newDay) { dayNo = no; today = day.format(m.ts); }
@@ -317,7 +323,7 @@ export function roomPage(id: string): Page {
       const cont = near(msgs[at - 1]) && m.id !== newFrom && !newDay, tail = !near(msgs[at + 1]) || counts[at + 1] !== n;
       const role = room.encrypted ? '' : roles(room).users[m.sender] ?? '', can = !m.deleted && !picked && !plus?.isState(m);
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
-      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? rtcCard(c, room, m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
+      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? rtcCard(c, room, m) ?? cheerCard(c, room, m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
@@ -327,7 +333,7 @@ export function roomPage(id: string): Page {
           m.replyTo ? h('button', { class: 'talk-quote', type: 'button', onclick: () => jump(m.replyTo!) }, src ? raw(`${name(src.sender)}: ${src.body}`) : '이전 메시지에 답장') : null,
           h('div', { class: 'talk-line' }, content, h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, tail ? h('time', {}, clock.format(m.ts)) : null,
             can ? h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, icMore()) : null)),
-          said ? h('p', { class: 'talk-tr' }, raw(said)) : null, reactionRow(c, room, m, got), ctx)); };
+          said ? h('p', { class: 'talk-tr' }, raw(said)) : null, !mine && !m.deleted && !special && (scamWords(m.body) || moneyCaution(m.body)) ? h('p', { class: 'talk-care' }, '돈이나 인증 번호를 달라는 글이에요. 먼저 전화로 본인인지 확인하세요.') : null, reactionRow(c, room, m, got), ctx)); };
       if (picked || special || ctx || m.poll || isOnce(m)) rows.push(build());
       else keep(m.id, JSON.stringify([m.body, m.deleted, m.image?.mxc, m.file?.mxc, n, got?.map((x) => [x.key, x.count, x.mine]), src && [name(src.sender), src.body], m.replyTo, mine, name(m.sender), r.members[m.sender]?.avatar, role, cont, tail, can, m.id === fresh, m.mentions?.includes(me), room.pinned.includes(m.id), said]), build);
       } catch (e) { console.error(e); rows.push(h('li', { 'data-id': m.id }, h('p', { class: 'is-gone' }, '내용을 확인할 수 없는 메시지예요.'))); } // 글 하나가 잘못돼도 나머지는 보인다

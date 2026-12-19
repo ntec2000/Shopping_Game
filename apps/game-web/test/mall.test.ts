@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bestCoupon, bizNoOk, cartTotals, checkProduct, chosung, cleanProduct, findProducts, matches, percentOff, pickupFrom, priceOf, putLine, stockOf, unitPrice, variantKeys, type Product } from '../src/mall/product.ts';
+import { blank, cleanBlock, cleanPage, draftPage, moveBlock, newBlock, KINDS, type Kind, type Template, TEMPLATES } from '../src/mall/blocks.ts';
+const now = Date.parse('2026-12-21T10:00:00+09:00'); // 월요일
+const make = (o: Partial<Product> = {}) => cleanProduct({ id: 'p1', shopId: 's1', name: '수제 딸기잼 300g', category: '식품', price: 12000, sale: 9000, photos: ['uploads/a.webp'], stock: 5, keywords: ['잼'], unit: { amount: 300, unit: 'g' }, page: [{ t: 'text', text: '달아요' }], status: 'open', ...o });
+test('상품 검사', () => {
+  assert.deepEqual(checkProduct(make()), []); assert.equal(checkProduct(make({ name: '최저가 딸기잼' })).length, 1); assert.equal(checkProduct(make({ name: '수제 맥주' })).length, 1); assert.equal(checkProduct(make({ photos: [] })).length, 1); assert.equal(checkProduct(make({ sale: 12000 })).length, 1); assert.equal(checkProduct(make({ stock: 0 })).length, 1);
+  assert.equal(make({ photos: ['javascript:alert(1)', 'https://x.y/z.png', 'uploads/../a'] as string[] }).photos.length, 0);
+});
+test('옵션, 값, 타임딜', () => {
+  const p = make({ options: [{ name: '크기', values: ['S', 'M', 'M'] }, { name: '색', values: ['빨강', '파랑'] }], variants: [{ key: 'S / 빨강', add: 1000, stock: 2 }, { key: '없는 것', add: 1, stock: 9 }] });
+  assert.equal(variantKeys(p.options).length, 4); assert.equal(stockOf(p), 2); assert.equal(stockOf(p, 'M / 빨강'), 0); assert.equal(priceOf(p, now, 'S / 빨강'), 10000); assert.equal(percentOff(p, now), 25); assert.equal(unitPrice(p, now), '100g당 3,000원');
+  const d = make({ deal: { price: 6000, from: now - 1, until: now + 1 } }); assert.equal(priceOf(d, now), 6000); assert.equal(priceOf(d, now + 1), 9000);
+});
+test('찾기: 초성, 여러 낱말, 거르기와 순서', () => {
+  assert.equal(chosung('딸기'), 'ㄸㄱ'); const a = make(), b = make({ id: 'p2', name: '사과 주스', sale: 0, price: 5000, at: 9, keywords: [] }), c = make({ id: 'p3', status: 'draft' }), shops = new Map([['s1', { name: '달콤상점' }]]);
+  assert.ok(matches(a, 'ㄸㄱ 300')); assert.ok(matches(a, '달콤', '달콤상점')); assert.ok(!matches(a, '사과'));
+  const q = { q: '', category: '', min: 0, max: 0, stock: true, off: false, sort: 'low' as const };
+  assert.deepEqual(findProducts([a, b, c], q, shops, now).map((x) => x.id), ['p2', 'p1']); assert.deepEqual(findProducts([a, b, c], { ...q, off: true }, shops, now).map((x) => x.id), ['p1']);
+});
+test('찾아가는 시각은 문 여는 시간 안에서', () => {
+  const s = { open: 600, close: 1200, offDays: [2] }, at = (iso: string) => Date.parse(`${iso}:00+09:00`);
+  assert.equal(pickupFrom(s, 60, now), at('2026-12-21T11:00')); assert.equal(pickupFrom(s, 60, at('2026-12-21T19:30')), at('2026-12-23T10:30'), '화요일은 쉰다'); assert.equal(pickupFrom({ ...s, offDays: [0, 1, 2, 3, 4, 5, 6] }, 60, now), null);
+});
+test('장바구니와 할인권', () => {
+  const p = make(), map = new Map([[p.id, p]]); let cart = putLine([], { id: 'p1', key: '', qty: 2 }); cart = putLine(cart, { id: 'p1', key: '', qty: 1 }); assert.equal(cart[0]!.qty, 3);
+  const t = cartTotals(cart, map, now); assert.deepEqual([t.list, t.total, t.saved, t.rows[0]!.ok], [36000, 27000, 9000, true]); assert.equal(cartTotals(putLine(cart, { id: 'p1', key: '', qty: 6 }, true), map, now).rows[0]!.ok, false); assert.equal(putLine(cart, { id: 'p1', key: '', qty: 0 }, true).length, 0);
+  const c = (id: string, o: object) => ({ id, title: id, off: 0, pct: 0, max: 0, min: 0, until: now + 1, ...o });
+  assert.equal(bestCoupon([c('a', { off: 2000 }), c('b', { pct: 10, max: 2500 }), c('late', { off: 9000, until: now }), c('min', { off: 9000, min: 30000 })], 27000, now)!.c.id, 'b');
+  assert.ok(bizNoOk('124-81-00998')); assert.ok(!bizNoOk('124-81-00997'));
+});
+test('상세 페이지 블록', () => {
+  for (const k of Object.keys(KINDS) as Kind[]) assert.equal(newBlock(k).t, k); assert.equal(cleanPage([{ t: 'script' }, null, { t: 'photo', src: 'https://evil/x.png' }]).length, 1);
+  assert.deepEqual(cleanBlock({ t: 'video', url: 'javascript:alert(1)' }), { t: 'video', url: '', title: '' }); assert.ok(blank(newBlock('faq')));
+  assert.deepEqual(moveBlock([{ t: 'line' }, { t: 'gap', h: 'm' }], 0, 1).map((b) => b.t), ['gap', 'line']);
+  for (const t of Object.keys(TEMPLATES) as Template[]) assert.ok(draftPage(t, { name: '잼', category: '식품', photos: ['uploads/a.webp', 'uploads/b.webp'], options: [], points: ['달아요'] }).length > 5);
+});

@@ -1,9 +1,8 @@
 import { h, set, toast, raw, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, paint } from './session.ts';
-import { friendsOf, blockedOf } from './friends.ts';
 import { PROFILE2, STATUS_TTL, setStatus, setLinks, setBirthday, statusNow } from './kit/profile2.ts';
-import { readProfileExtra, monthBirthdays, savePublicProfile } from './profile-extra-data.ts';
+import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
 import type { MatrixClient } from './matrix.ts';
 import { api } from '../api/index.ts';
 import { BADGES, badgeLevel } from '../pages/badges.ts';
@@ -61,20 +60,4 @@ export function profileDetails(c: MatrixClient, id: string, host: HTMLElement) {
   }, () => { if (!stopped) host.textContent = tr('프로필을 불러오지 못했어요.'); });
   let cleanup = () => {};
   return () => { stopped = true; cleanup(); };
-}
-export async function birthdayFriends(c: MatrixClient) {
-  const data = friendsOf(c), blocked = new Set(blockedOf(c));
-  const host = h('div', { class: 'talk-world' }, h('p', {}, '생일을 불러오고 있어요.'));
-  let closed = false;
-  openModal(h('div', { class: 'sheet talk-world' }, h('h2', {}, '이번 달 생일 친구'), h('p', {}, '생일을 공개한 친구만 보여요. 한국 날짜 기준이에요.'), host), { label: '이번 달 생일 친구', onClose: () => { closed = true; } });
-  const ids = Object.keys(data.friends).filter((id) => /^@[^\s:]+:[^\s]+$/.test(id) && id.length <= 255 && data.friends[id] && typeof data.friends[id] === 'object' && !data.friends[id]!.hidden && !blocked.has(id));
-  const people: { id: string; name: string; birthday?: { m: number; d: number } }[] = [];
-  let failed = 0;
-  for (const id of ids) {
-    if (closed) return;
-    try { const p = await c.profile(id), alias = data.friends[id]?.name; people.push({ id, name: typeof alias === 'string' && alias ? alias : p.name || id, birthday: readProfileExtra(p.extra).birthday }); } catch { failed++; }
-  }
-  if (closed) return;
-  const rows = monthBirthdays(people);
-  set(host, ...rows.map((p) => h('p', {}, `${people.find((x) => x.id === p.id)!.name.slice(0, 50)} · ${p.birthday!.m}월 ${p.birthday!.d}일${p.today ? ' · 오늘 🎂' : ''}`)), rows.length ? null : h('p', {}, '이번 달에 공개된 생일이 없어요.'), failed ? h('p', {}, `${failed}명의 프로필은 확인하지 못했어요.`) : null);
 }

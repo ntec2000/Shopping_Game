@@ -1,0 +1,104 @@
+/** 상세 페이지 블록 편집기. 워드프레스처럼 블록을 골라 쌓고 끌어 옮긴다 */
+import { h, raw, set, toast } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { shrinkKeep } from '../ui/image.ts';
+import { mall } from './api.ts';
+import { blank, cleanBlock, draftPage, KINDS, moveBlock, newBlock, PAGE_MAX, TEMPLATES, type Block, type Kind, type Template } from './blocks.ts';
+import type { Product } from './product.ts';
+import { blockView, pageView, photoSrc } from './view.ts';
+import { btn } from './ui.ts';
+
+export const inp = (label: string, value: string | number, o: Record<string, unknown> = {}) => h('input', { class: 'inp', 'aria-label': label, placeholder: label, value, ...o });
+export const area = (label: string, value: string, max: number, rows = 3) => { const t = h('textarea', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max, rows }); t.value = value; return t; };
+export const pickOne = (label: string, opts: readonly (readonly [string, string])[], value: string) => { const s = h('select', { class: 'inp', 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v }, t))); s.value = value; return s; };
+/** 사진 고르기. 긴 변 1280px으로 줄이고 위치 정보를 지운 뒤 올린다 */
+export function choosePhotos(many: boolean, done: (src: string[]) => void, small?: () => void) {
+  const f = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: many });
+  f.onchange = () => void (async () => {
+    const out: string[] = [];
+    try { for (const x of [...f.files ?? []].slice(0, many ? 10 : 1)) { if (small) { const bmp = await createImageBitmap(x); if (Math.min(bmp.width, bmp.height) < 1000) small(); bmp.close(); } out.push((await mall.photo(await shrinkKeep(x))).src); } }
+    catch (e) { toast(e instanceof Error ? e.message : '사진을 올리지 못했어요.', 'err'); }
+    if (out.length) done(out);
+  })();
+  f.click();
+}
+
+function blockForm(b: Block, change: (b: Block) => void, redraw: () => void): HTMLElement | null {
+  const put = (o: object) => { const v = cleanBlock({ ...b, ...o }); if (v) { b = v; change(v); } };
+  const text = (label: string, key: string, value: string, max: number, long = false) => { const e = long ? area(label, value, max) : inp(label, value, { maxlength: max }); e.oninput = () => put({ [key]: e.value }); return e; };
+  const pick = (label: string, key: string, opts: [string, string][], value: string) => { const e = pickOne(label, opts, value); e.onchange = () => put({ [key]: e.value }); return e; };
+  const flag = (label: string, key: string, on: boolean) => { const e = h('input', { type: 'checkbox', checked: on }); e.onchange = () => put({ [key]: e.checked }); return h('label', { class: 'ml-check' }, e, label); };
+  const align = (v: string) => pick('맞추기', 'align', [['left', '왼쪽'], ['center', '가운데']], v);
+  const photo = (src: string) => h('div', { class: 'pe-photo' }, src ? h('img', { src: photoSrc(src), alt: '' }) : null, btn(src ? '사진 바꾸기' : '사진 고르기', 'btn--ghost', () => choosePhotos(false, ([s]) => { put({ src: s }); redraw(); })));
+  /** 줄을 더하고 빼는 목록. 칸이 하나 또는 둘 */
+  const rows = (key: string, list: string[][], labels: string[], max: number) => {
+    const now = list.map((x) => [...x]), send = () => put({ [key]: labels.length > 1 ? now : now.map((x) => x[0]) });
+    return h('div', { class: 'pe-rows' }, ...now.map((r, i) => h('div', {}, ...labels.map((l, k) => { const e = inp(l, r[k] ?? '', { maxlength: 600 }); e.oninput = () => { r[k] = e.value; send(); }; return e; }),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${i + 1}번째 줄 지우기`, onclick: () => { now.splice(i, 1); send(); redraw(); } }, raw('✕')))),
+    now.length < max ? btn('줄 더하기', 'btn--ghost btn--sm', () => { now.push(labels.map(() => '')); send(); redraw(); }) : null);
+  };
+  const box = (...x: (HTMLElement | null)[]) => h('div', { class: 'pe-form' }, ...x), pics = () => (b as { src: string[] }).src;
+  switch (b.t) {
+    case 'head': return box(text('제목', 'text', b.text, 80), align(b.align));
+    case 'text': return box(text('글', 'text', b.text, 2000, true), h('div', { class: 'ml-two' }, align(b.align), pick('크기', 'size', [['s', '작게'], ['m', '보통'], ['l', '크게']], b.size)), flag('굵게', 'bold', b.bold));
+    case 'photo': return box(photo(b.src), text('사진 설명 (화면을 못 보는 손님에게 읽어 줘요)', 'alt', b.alt, 100), text('사진 아래 글 (선택)', 'cap', b.cap, 100));
+    case 'gallery': return box(h('div', { class: 'pe-thumbs' }, ...b.src.map((s, i) => h('button', { type: 'button', 'aria-label': `${i + 1}번째 사진 빼기`, onclick: () => { put({ src: pics().filter((_, k) => k !== i) }); redraw(); } }, h('img', { src: photoSrc(s), alt: '' }), raw('✕')))), b.src.length < 6 ? btn('사진 더하기', 'btn--ghost', () => choosePhotos(true, (s) => { put({ src: [...pics(), ...s] }); redraw(); })) : null);
+    case 'side': return box(photo(b.src), text('제목', 'title', b.title, 60), text('글', 'text', b.text, 400, true), flag('사진을 오른쪽에', 'flip', b.flip));
+    case 'list': case 'steps': return box(rows('items', b.items.map((x) => [x]), ['내용'], 20));
+    case 'table': return box(rows('rows', b.rows, ['항목', '내용'], 30));
+    case 'faq': return box(rows('items', b.items, ['묻는 말', '답'], 20));
+    case 'box': return box(text('알릴 내용', 'text', b.text, 500, true), pick('색', 'tone', [['plain', '회색'], ['lime', '연두'], ['warn', '주의']], b.tone));
+    case 'quote': return box(text('한마디', 'text', b.text, 300, true), text('누가 한 말', 'by', b.by, 40));
+    case 'video': return box(text('영상 제목', 'title', b.title, 60), text('영상 주소 (https로 시작)', 'url', b.url, 500), h('p', { class: 'muted' }, '누르면 영상이 있는 사이트가 새 창으로 열려요.'));
+    case 'button': return box(text('버튼 글', 'label', b.label, 20), pick('누르면', 'act', [['cart', '장바구니에 담기'], ['ask', '상품 문의'], ['coupon', '할인권 받기'], ['shop', '가게 보기']], b.act));
+    case 'gap': return box(pick('높이', 'h', [['s', '좁게'], ['m', '보통'], ['l', '넓게']], b.h));
+    case 'line': return null;
+  }
+}
+
+export function pageEditor(first: readonly Block[], change: (page: Block[]) => void, draft: () => { name: string; category: string; photos: string[]; options: Product['options'] }) {
+  let page = [...first], open = -1, preview = false, typing = -1;
+  const past: Block[][] = [], el = h('div', { class: 'pe' });
+  const keep = () => { past.push(page); if (past.length > 30) past.shift(); };
+  const put = (next: Block[], save = true) => { if (save) keep(); typing = -1; page = next; change(page); draw(); };
+  const add = (at: number) => {
+    const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '블록 넣기'), h('div', { class: 'pe-kinds' }, ...(Object.keys(KINDS) as Kind[]).map((k) => h('button', { type: 'button', onclick: () => {
+      m.close(); if (page.length >= PAGE_MAX) { toast('블록은 60개까지예요.', 'err'); return; }
+      open = at; put([...page.slice(0, at), newBlock(k), ...page.slice(at)]);
+    } }, h('b', {}, KINDS[k][0]), h('small', {}, KINDS[k][1]))))), { label: '블록 넣기' });
+  };
+  const start = () => {
+    const points = [1, 2, 3].map((i) => inp(`좋은 점 ${i}`, '', { maxlength: 100 })), kinds = h('div', { class: 'ml-chips' }); let kind: Template = 'basic';
+    const drawKinds = () => set(kinds, ...(Object.keys(TEMPLATES) as Template[]).map((k) => h('button', { type: 'button', 'aria-pressed': String(k === kind), onclick: () => { kind = k; drawKinds(); } }, TEMPLATES[k]))); drawKinds();
+    const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '틀로 시작하기'), kinds, h('p', { class: 'muted' }, '상품 이름, 사진, 옵션을 넣어 초안을 만들어요. 빈칸은 나중에 채우면 돼요.'), ...points,
+      btn(page.length ? '지금 페이지를 바꾸기' : '만들기', 'btn--block', () => { m.close(); open = -1; put(draftPage(kind, { ...draft(), points: points.map((p) => p.value) })); })), { label: '틀로 시작하기' });
+  };
+  /** 손잡이를 끌어 옮긴다. 자판과 화면 읽기에는 위·아래 버튼이 있다 */
+  const drag = (handle: HTMLElement, li: HTMLElement, i: number) => {
+    handle.onpointerdown = (e) => {
+      e.preventDefault(); handle.setPointerCapture(e.pointerId); const ol = li.parentElement!, was = li.getBoundingClientRect().top; ol.classList.add('is-moving'); li.classList.add('is-drag'); // 긴 블록을 접어 한눈에 보이게 하고, 잡은 블록은 손가락 아래에 그대로 둔다
+      let scroller: Element | null = ol; while (scroller && scroller.scrollHeight <= scroller.clientHeight + 1) scroller = scroller.parentElement; (scroller ?? document.documentElement).scrollTop += li.getBoundingClientRect().top - was;
+      const items = [...ol.children] as HTMLElement[]; let to = i;
+      handle.onpointermove = (ev) => { const over = items.findIndex((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }); to = over < 0 ? items.length : over; items.forEach((x, k) => x.classList.toggle('is-over', k === to)); };
+      handle.onpointerup = handle.onpointercancel = () => { handle.onpointermove = handle.onpointerup = handle.onpointercancel = null; const at = to > i ? to - 1 : to; open = -1; if (at !== i) put(moveBlock(page, i, at)); else draw(); };
+    };
+  };
+  function item(b: Block, i: number) {
+    const name = `${i + 1}번 ${KINDS[b.t][0]}`, tool = (label: string, sign: string, fn: () => void, off = false) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${name} ${label}`, disabled: off, onclick: fn }, raw(sign));
+    const handle = h('span', { class: 'pe-hold', 'aria-hidden': 'true' }, raw('⠿')), view = h('div', { class: 'pe-peek', inert: true });
+    const peek = (x: Block) => set(view, blank(x) ? h('p', { class: 'muted' }, '아직 비어 있어요. 손님에게는 안 보여요.') : blockView(x, () => {})); peek(b);
+    const edit = (x: Block) => { if (typing !== i) { keep(); typing = i; } page = page.map((y, k) => k === i ? x : y); change(page); peek(x); }; // 한 블록에서 쓰는 동안은 되돌리기 한 번으로 묶는다
+    const li = h('li', { class: `pe-item${open === i ? ' is-open' : ''}` },
+      h('div', { class: 'pe-head' }, handle, h('button', { type: 'button', class: 'pe-name', 'aria-expanded': String(open === i), onclick: () => { open = open === i ? -1 : i; typing = -1; draw(); } }, KINDS[b.t][0]),
+        tool('위로', '↑', () => { if (open === i) open = i - 1; put(moveBlock(page, i, i - 1)); }, !i), tool('아래로', '↓', () => { if (open === i) open = i + 1; put(moveBlock(page, i, i + 1)); }, i === page.length - 1),
+        tool('똑같이 하나 더', '⧉', () => put([...page.slice(0, i + 1), page[i]!, ...page.slice(i + 1)]), page.length >= PAGE_MAX), tool('지우기', '✕', () => { open = -1; put(page.filter((_, k) => k !== i)); })),
+      open === i ? blockForm(b, edit, draw) : null, view, h('button', { type: 'button', class: 'pe-add', 'aria-label': `${name} 아래에 블록 넣기`, onclick: () => add(i + 1) }, raw('+')));
+    drag(handle, li, i); return li;
+  }
+  function draw() {
+    const bar = h('div', { class: 'pe-bar' }, btn('틀', 'btn--ghost btn--sm', start), btn('되돌리기', 'btn--ghost btn--sm', () => { const p = past.pop(); if (p) { open = -1; put(p, false); } }, { disabled: !past.length && typing < 0 }), btn(preview ? '고치기' : '미리 보기', 'btn--sm', () => { preview = !preview; draw(); }));
+    if (preview) { set(el, bar, h('div', { class: 'pe-view' }, pageView(page, () => toast('손님 화면에서 눌려요.')))); return; }
+    set(el, bar, page.length ? h('ol', { class: 'pe-list' }, ...page.map(item)) : h('div', { class: 'pe-empty' }, h('p', {}, '틀을 고르면 상세 페이지가 바로 채워져요. 빈 페이지에서 하나씩 쌓아도 돼요.'), btn('틀로 시작하기', 'btn--block', start), btn('블록 넣기', 'btn--ghost btn--block', () => add(0))));
+  }
+  draw(); return el;
+}

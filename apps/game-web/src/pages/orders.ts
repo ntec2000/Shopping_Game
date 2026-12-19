@@ -6,7 +6,7 @@ import { featureOn } from '../ui/features.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 
-export interface Order { id: string; storeId: string; storeName: string; summary: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; pickupAt: string; pickupCode: string; status: string; createdAt: string }
+export interface Order { id: string; /** 쇼핑몰 주문이면 가게 번호 */ shopId?: string; storeId: string; storeName: string; summary: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; pickupAt: string; pickupCode: string; status: string; createdAt: string }
 export const ORDER_STATUS: Record<string, string> = { placed: '매장 확인 중', accepted: '매장이 받았어요', ready: '준비됐어요', picked: '받아 갔어요', canceled: '취소됨', noshow: '찾아가지 않음' };
 const kst = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 export const pickupText = (iso: string) => kst.format(new Date(iso));
@@ -75,7 +75,7 @@ export function ordersPage(): Page {
             void withBusy(cancel, async () => { try { await api.raw('POST', `/v1/orders/${o.id}/cancel`, {}); toast('주문을 취소했어요'); } catch (e) { showError(e); } await load(); });
           });
           return h('section', { class: 'sheet', 'aria-label': `${o.storeName} 주문` },
-            h('div', { class: 'sheet__head' }, h('h2', {}, h('a', { href: `#/store/${o.storeId}` }, o.storeName)), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)),
+            h('div', { class: 'sheet__head' }, h('h2', {}, h('a', { href: o.shopId ? `#/mall?shop=${encodeURIComponent(o.shopId)}` : `#/store/${o.storeId}` }, o.storeName)), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)),
             h('p', {}, `${pickupText(o.pickupAt)}에 찾으러 가기`),
             open ? h('p', { class: 'od-code' }, h('span', {}, '매장에 보여 줄 번호'), h('b', { class: 'num' }, o.pickupCode)) : null,
             orderLines(o), o.status === 'placed' || o.status === 'accepted' ? cancel : null);

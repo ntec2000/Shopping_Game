@@ -1,0 +1,25 @@
+/** 상세 페이지 블록을 화면으로. 편집기의 미리 보기와 손님 화면이 같은 것을 쓴다 */
+import { h, raw } from '../ui/dom.ts';
+import { blank, type Block } from './blocks.ts';
+
+export const photoSrc = (s: string) => s.startsWith('data:') ? s : `./${s}`;
+const img = (s: string, alt: string) => s ? h('img', { src: photoSrc(s), alt, loading: 'lazy', decoding: 'async' }) : null;
+export function blockView(b: Block, act: (a: 'cart' | 'ask' | 'shop' | 'coupon') => void): HTMLElement {
+  switch (b.t) {
+    case 'head': return h('h3', { class: `pb-${b.align}` }, raw(b.text));
+    case 'text': return h('p', { class: `pb-text pb-${b.align} pb-${b.size}${b.bold ? ' pb-bold' : ''}` }, raw(b.text));
+    case 'photo': return h('figure', {}, img(b.src, b.alt), b.cap ? h('figcaption', {}, raw(b.cap)) : null);
+    case 'gallery': return h('div', { class: 'pb-gal' }, ...b.src.map((s) => img(s, '')));
+    case 'side': return h('div', { class: `pb-side${b.flip ? ' is-flip' : ''}` }, img(b.src, b.title), h('div', {}, h('h4', {}, raw(b.title)), h('p', {}, raw(b.text))));
+    case 'list': case 'steps': return h(b.t === 'list' ? 'ul' : 'ol', { class: `pb-${b.t}` }, ...b.items.filter((x) => x.trim()).map((x) => h('li', {}, raw(x))));
+    case 'table': return h('table', { class: 'pb-table' }, h('tbody', {}, ...b.rows.filter(([a, c]) => a || c).map(([a, c]) => h('tr', {}, h('th', { scope: 'row' }, raw(a)), h('td', {}, raw(c))))));
+    case 'box': return h('p', { class: `pb-box pb-box--${b.tone}` }, raw(b.text));
+    case 'quote': return h('blockquote', {}, h('p', {}, raw(b.text)), b.by ? h('cite', {}, raw(b.by)) : null);
+    case 'faq': return h('div', { class: 'pb-faq' }, ...b.items.filter(([q]) => q.trim()).map(([q, a]) => h('details', {}, h('summary', {}, raw(q)), h('p', {}, raw(a)))));
+    case 'video': return h('a', { class: 'pb-video', href: b.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer' }, h('span', { 'aria-hidden': 'true' }, '▶'), h('span', {}, b.title ? raw(b.title) : '영상 보기', h('small', {}, raw(b.url ? new URL(b.url).hostname : ''))));
+    case 'button': return h('button', { type: 'button', class: 'btn btn--block', onclick: () => act(b.act) }, raw(b.label));
+    case 'line': return h('hr');
+    case 'gap': return h('div', { class: `pb-gap pb-gap--${b.h}`, 'aria-hidden': 'true' });
+  }
+}
+export const pageView = (page: readonly Block[], act: Parameters<typeof blockView>[1]) => h('div', { class: 'pb' }, ...page.filter((b) => !blank(b)).map((b) => blockView(b, act)));

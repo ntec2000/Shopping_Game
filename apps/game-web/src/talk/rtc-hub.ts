@@ -68,7 +68,7 @@ export const shares = new Map<string, Share>(), serving = new Map<string, Link>(
 const guard = (e: BeforeUnloadEvent) => { if (shares.size || call) e.preventDefault(); };
 addEventListener('beforeunload', guard);
 export function share(room: string, file: File): FileInfo {
-  if (file.size > P2P_MAX) throw new Error('파일은 2GB까지 보낼 수 있어요.');
+  if (file.size > P2P_MAX) throw new Error('파일은 1TB까지 보낼 수 있어요.');
   if (!file.size) throw new Error('빈 파일은 보낼 수 없어요.');
   const info = { id: newId(), name: safeName(file.name), size: file.size, mime: file.type || 'application/octet-stream' };
   shares.set(info.id, { file, room, info, sent: new Map(), on: new Set() }); return info;

@@ -1,0 +1,32 @@
+/** 기념일 알림. 하루에 한 번, 앱을 열었을 때와 날짜가 바뀔 때 알린다 */
+import { toast, tr } from '../ui/dom.ts';
+import { ANNIV, dayNo, dueMoments, readAnnivs, type Anniv } from './app/anniv.ts';
+import { friendsOf, blockedOf } from './friends.ts';
+import { readProfileExtra } from './profile-extra-data.ts';
+import { isSpace, type MatrixClient } from './matrix.ts';
+
+let friends: { day: number; me: string; list: Anniv[] } | null = null;
+/** 생일을 공개한 친구. 하루에 한 번만 물어본다 */
+async function loadFriends(c: MatrixClient) {
+  const day = dayNo(Date.now()), me = c.session.userId; if (friends?.day === day && friends.me === me) return;
+  const data = friendsOf(c), blocked = new Set(blockedOf(c)), list: Anniv[] = []; friends = { day, me, list };
+  for (const [id, f] of Object.entries(data.friends).slice(0, 300)) { if (f.hidden || blocked.has(id)) continue; const p = await c.profile(id).catch(() => null), b = p && readProfileExtra(p.extra).birthday; if (b) list.push({ id: `friend:${id}`, title: String(f.name || p.name || id).slice(0, 40), kind: 'birthday', y: 2000, m: b.m, d: b.d }); }
+}
+/** 친구 생일과 가입한 모임의 창립일 */
+export function friendDays(c: MatrixClient): Anniv[] {
+  const clubs = [...c.rooms.values()].filter((r) => !r.invite && isSpace(r)).flatMap((r): Anniv[] => { const at = r.state.get('m.room.create|')?.origin_server_ts; if (!at || at < 1e12) return []; const d = new Date(at); return [{ id: `club:${r.id}`, title: r.title || tr('모임'), kind: 'club', y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }]; });
+  return [...(friends?.me === c.session.userId ? friends.list : []), ...clubs];
+}
+export function watchAnniv(c: MatrixClient): () => void {
+  let stopped = false, seen = 0;
+  const check = async () => {
+    const day = dayNo(Date.now()); if (stopped || seen === day || !c.rooms.size) return; seen = day;
+    await loadFriends(c); if (stopped) return;
+    const key = `kkb-anniv-day:${c.session.userId}`; try { if (localStorage.getItem(key) === String(day)) return; localStorage.setItem(key, String(day)); } catch { /* 이번만 */ }
+    const mine = readAnnivs(c.account.get(ANNIV)?.items), due = dueMoments([...mine, ...friendDays(c)], Date.now()), own = due.find((x) => x.left === 0 && mine.includes(x.a));
+    for (const x of due.filter((x) => x !== own).slice(0, 3)) toast(`${x.left ? `${x.left}일 뒤` : '오늘'} · ${x.a.title} ${tr(x.label)}`);
+    if (own) { const { celebrate } = await import('./cheer.ts'); celebrate(own.a.kind === 'memorial' ? 'candle' : own.a.kind === 'birthday' ? 'cake' : own.a.kind === 'wedding' ? 'ring' : 'heart', own.a.title, tr(own.label)); }
+  };
+  const first = setTimeout(() => void check(), 6000), t = setInterval(() => void check(), 60_000);
+  return () => { stopped = true; clearTimeout(first); clearInterval(t); };
+}

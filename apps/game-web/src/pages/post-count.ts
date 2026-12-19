@@ -9,11 +9,12 @@ export function feels(evs: readonly TEvent[], id: string, me: string) {
   const last = new Map<string, TEvent>(), count = new Map<string, number>();
   for (const e of evs) {
     const r = relOf(e);
-    if (e.type !== 'm.reaction' || e.redacted || r.rel_type !== 'm.annotation' || r.event_id !== id || !FEELS.some(([x]) => x === r.key)) continue;
+    if (e.type !== 'm.reaction' || e.redacted || r.rel_type !== 'm.annotation' || r.event_id !== id || typeof r.key !== 'string' || r.key.length > 16 || !/^\p{Extended_Pictographic}/u.test(r.key)) continue;
     const old = last.get(e.sender); if (!old || old.origin_server_ts <= e.origin_server_ts) last.set(e.sender, e);
   }
   for (const e of last.values()) { const k = relOf(e).key!; count.set(k, (count.get(k) ?? 0) + 1); }
-  return { total: last.size, top: [...count].sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, 3), mine: last.get(me), count };
+  const who = new Map<string, string[]>(); for (const e of last.values()) { const k = relOf(e).key!; who.set(k, [...who.get(k) ?? [], e.sender]); }
+  return { who, total: last.size, top: [...count].sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, 3), mine: last.get(me), count };
 }
 
 /** 글 속 투표: 보기 2~6개, 한 사람 한 표(마지막 표). 돈이나 포인트를 걸지 않는다 */

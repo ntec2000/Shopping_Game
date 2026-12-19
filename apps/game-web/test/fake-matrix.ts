@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 type Ev = { n: number; type: string; event_id: string; sender: string; state_key?: string; origin_server_ts: number; content: Record<string, unknown> };
 const NAME = 'kkakkabatalk.test';
 
-export function fakeMatrix(options: { schedule?: boolean; now?: () => number; knock?: boolean; profileExtra?: boolean } = {}): Server {
+export function fakeMatrix(options: { schedule?: boolean; now?: () => number; knock?: boolean; profileExtra?: boolean; devices?: Record<string, string[]> } = {}): Server {
   let n = 0;
   const now = options.now ?? Date.now;
   const typing = new Map<string, { n: number; users: Map<string, number> }>();
@@ -17,7 +17,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
   const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
   const profiles = new Map<string, Record<string, unknown>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
   const boxes = new Map<string, { n: number; e: unknown }[]>(); // 기기로 바로 보낸 신호
-  const gone = new Set<string>(), once = new Map<string, string>(); // 한 번만 쓰는 로그인 토큰
+  const devices = new Map(Object.entries(options.devices ?? {}).map(([k, v]) => [k, new Set(v)])), gone = new Set<string>(), once = new Map<string, string>(); // 한 번만 쓰는 로그인 토큰
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
     const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: now(), content };
     rooms.get(room)!.push(e); waiting.forEach((f) => f()); waiting.clear();
@@ -112,6 +112,13 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       if (!body.auth) return reply(401, flow);
       if (body.auth.session !== 'ui2' || body.auth.password !== 'test') return reply(401, { ...flow, errcode: 'M_FORBIDDEN', error: 'Invalid password' });
       const token = `once_${who}_${++n}`; once.set(token, who); return reply(200, { login_token: token, expires_in_ms: 120000 });
+    }
+    if (p[0] === 'devices') return reply(200, { devices: [...(devices.get(who) ?? [])].map((device_id) => ({ device_id, display_name: device_id, last_seen_ip: '10.0.0.7', last_seen_ts: Date.now() })) });
+    if (p[0] === 'delete_devices') {
+      const flow = { session: 'ui3', flows: [{ stages: ['m.login.password'] }], params: {} }; if (!Array.isArray(body.devices)) return reply(400, { errcode: 'M_MISSING_PARAM', error: 'devices' });
+      if (!body.auth) return reply(401, flow);
+      if (body.auth.session !== 'ui3' || body.auth.password !== 'test') return reply(401, { ...flow, errcode: 'M_FORBIDDEN', error: 'Invalid password' });
+      body.devices.forEach((d: string) => devices.get(who)?.delete(d)); return reply(200, {});
     }
     if (url.pathname.endsWith('/account/deactivate')) { // 비밀번호를 다시 묻는 두 단계 (Matrix UIA)
       const flow = { session: 'ui1', flows: [{ stages: ['m.login.password'] }], params: {} };

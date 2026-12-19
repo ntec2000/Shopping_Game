@@ -149,6 +149,7 @@ function openSettings(c: MatrixClient) {
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'),
     menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('친한 친구', go(async () => openClose(c)))),
     menuGroup('알림과 잠금',
+      menuRow('보안 점검', go(async () => { location.hash = '#/security'; })),
       canAsk ? menuRow('알림 켜기', go(async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); })) : null,
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
     menuGroup('화면', menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
@@ -199,7 +200,7 @@ export function friendsPage(): Page {
     function news() {
       const clubs = invited((r) => isSpace(r) || club(r)), stories = invited((r) => !isSpace(r) && !isChat(r) && !club(r));
       return h('ul', { class: 'talk-list' }, clubs ? line(icPeople, `커뮤니티 초대 ${clubs}개`, () => { location.hash = '#/club'; }) : null, stories ? line(icStory, `스토리 초대 ${stories}개`, () => { location.hash = '#/story'; }) : null,
-        line(icGift, '이달 생일인 친구', async () => (await import('../talk/profile-extra.ts')).birthdayFriends(c)));
+        line(icGift, '생일·기념일과 축하 카드', () => { location.hash = '#/anniv'; }));
     }
     search.oninput = drawList; drawList();
     return [search, ad, people];

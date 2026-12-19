@@ -1,0 +1,98 @@
+/** 시계: 알람, 맞춤 알람, 타이머, 스톱워치, 세계 시계 */
+import '../clock.css';
+import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { icPlus, iconBtn } from '../talk/menu-ui.ts';
+import type { Page } from '../ui/shell.ts';
+import { actBtn, client, talkPage } from '../talk/session.ts';
+import type { MatrixClient } from '../talk/matrix.ts';
+import { ALARMS, clockText, nextRing, setAlarm, type Alarm } from '../talk/app/alarm.ts';
+import { alarmsOf, eventTone, readTimers, saveTimers, setEventTone } from '../talk/ring.ts';
+import { isTone, playTone, TONES, type ToneId } from '../ui/tones.ts';
+
+type Tab = 'alarm' | 'timer' | 'watch' | 'world';
+const TABS: [Tab, string][] = [['alarm', '알람'], ['timer', '타이머'], ['watch', '스톱워치'], ['world', '세계 시계']], DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const CITIES: [string, string][] = [['Asia/Seoul', '서울'], ['Asia/Tokyo', '도쿄'], ['Asia/Shanghai', '베이징'], ['Asia/Ho_Chi_Minh', '호찌민'], ['Asia/Manila', '마닐라'], ['Asia/Bangkok', '방콕'], ['Asia/Kolkata', '뉴델리'], ['Asia/Dubai', '두바이'], ['Europe/Paris', '파리'], ['Europe/London', '런던'], ['America/New_York', '뉴욕'], ['America/Los_Angeles', '로스앤젤레스'], ['Australia/Sydney', '시드니']];
+/** 맞춤 알람 모음: 누르면 값이 채워지고 바꿀 수 있다 */
+const READY: [string, Partial<Alarm>][] = [['기상', { label: '일어날 시간', h: 7, m: 0, days: [1, 2, 3, 4, 5], tone: 'morning', gentle: true }], ['약 먹기', { label: '약 먹을 시간', h: 8, m: 0, every: 720, until: 1200, tone: 'bell' }], ['물 마시기', { label: '물 한 잔 마셔요', h: 9, m: 0, every: 60, until: 1080, tone: 'wave' }], ['스트레칭', { label: '잠깐 일어나 움직여요', h: 10, m: 0, every: 50, until: 1080, days: [1, 2, 3, 4, 5], tone: 'birds' }], ['공부·집중', { label: '공부 시작', h: 19, m: 0, days: [1, 2, 3, 4, 5], tone: 'march' }], ['잘 준비', { label: '이제 쉬어요', h: 22, m: 30, days: [0, 1, 2, 3, 4, 5, 6], tone: 'lullaby', gentle: true }]];
+const two = (n: number) => String(n).padStart(2, '0'), timeOf = (m: number) => `${two(Math.floor(m / 60))}:${two(m % 60)}`, minOf = (s: string) => { const [a = NaN, b = NaN] = s.split(':').map(Number); return a * 60 + b; };
+const store = { get: (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* 이번만 */ } } };
+
+/** 소리 고르기. 고르면 한 번 들려준다 */
+function tonePick(now: ToneId | '', none = false) {
+  let stop = () => {}, value = now;
+  const row = (v: ToneId | '', label: string) => { const el = h('input', { type: 'radio', name: 'tone', value: v, checked: v === now }); el.onchange = () => { value = v; stop(); if (v) stop = playTone(v, { once: true, volume: .6 }); }; return h('label', {}, el, label); };
+  return { el: h('fieldset', { class: 'clk-tones' }, h('legend', {}, '소리'), none ? row('', '소리 없음') : null, ...(Object.keys(TONES) as ToneId[]).map((k) => row(k, TONES[k].name))), get value() { return value; }, stop: () => stop() };
+}
+function editAlarm(c: MatrixClient, old: Partial<Alarm>) {
+  const input = (label: string, o: Record<string, unknown>) => h('input', { class: 'inp', 'aria-label': label, ...o });
+  const at = input('시각', { type: 'time', value: timeOf((old.h ?? 7) * 60 + (old.m ?? 0)) }), label = input('이름', { maxlength: 40, placeholder: '이름 (선택)', value: old.label ?? '' }), days = new Set(old.days ?? []);
+  const pick = h('div', { class: 'clk-days', role: 'group', 'aria-label': '요일' }, ...DAYS.map((d, i) => { const b = h('button', { type: 'button', 'aria-pressed': String(days.has(i)) }, d); b.onclick = () => { if (!days.delete(i)) days.add(i); b.setAttribute('aria-pressed', String(days.has(i))); }; return b; }));
+  const many = h('input', { type: 'checkbox', checked: !!old.every }), every = input('몇 분마다', { type: 'number', min: 5, max: 720, value: old.every || 60 }), until = input('끝나는 시각', { type: 'time', value: timeOf(old.every ? old.until ?? 1080 : 1080) });
+  const more = h('div', { class: 'clk-two', hidden: !old.every }, h('label', { class: 'field' }, '몇 분마다', every), h('label', { class: 'field' }, '끝나는 시각', until)); many.onchange = () => { more.hidden = !many.checked; };
+  const tone = tonePick(isTone(old.tone) ? old.tone : 'morning'), volume = input('크기', { type: 'range', min: 10, max: 100, value: Math.round((old.volume ?? .7) * 100) }), gentle = h('input', { type: 'checkbox', checked: !!old.gentle }), buzz = h('input', { type: 'checkbox', checked: old.buzz !== false });
+  const snooze = h('select', { class: 'inp', 'aria-label': '다시 알림' }, ...[0, 5, 10, 15].map((n) => h('option', { value: n }, n ? `${n}분 뒤에 다시` : '다시 알리지 않음'))); snooze.value = String(old.snooze ?? 5);
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, old.id ? '알람 고치기' : '알람 만들기'), at, label, pick, h('p', { class: 'muted' }, '요일을 고르지 않으면 한 번만 울려요.'), h('label', { class: 'clk-check' }, many, '정한 시간 동안 되풀이하기'), more, tone.el,
+    h('label', { class: 'field' }, '크기', volume), h('label', { class: 'clk-check' }, gentle, '점점 크게'), h('label', { class: 'clk-check' }, buzz, '진동도 함께'), snooze,
+    actBtn('저장', 'btn--block', async () => {
+      const [hh = NaN, mm = NaN] = at.value.split(':').map(Number);
+      const list = setAlarm(alarmsOf(c), { id: old.id ?? crypto.randomUUID(), label: label.value, on: true, h: hh, m: mm, days: [...days], every: many.checked ? Number(every.value) : 0, until: minOf(until.value), tone: tone.value, volume: Number(volume.value) / 100, gentle: gentle.checked, buzz: buzz.checked, snooze: Number(snooze.value) }, Date.now());
+      await c.setAccount(ALARMS, { items: list }); m.close(); toast('알람을 저장했어요.');
+    }), old.id ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ALARMS, { items: alarmsOf(c).filter((x) => x.id !== old.id) }); m.close(); }) : null), { label: '알람', onClose: () => tone.stop() });
+}
+const daysText = (a: Alarm) => a.days.length === 7 ? tr('매일') : a.days.join() === '1,2,3,4,5' ? tr('평일') : a.days.join() === '0,6' ? tr('주말') : a.days.length ? a.days.map((d) => tr(DAYS[d]!)).join(' ') : a.every ? tr('매일') : tr('한 번');
+
+export function clockPage(start: Tab = 'alarm'): Page {
+  let tab = start, tick = () => {}, watch = { from: 0, kept: 0, laps: [] as number[] }, sig = '';
+  const box = h('div', { class: 'clk' }), tools = [iconBtn(icPlus, '알람 만들기', () => { if (client) editAlarm(client, {}); })];
+  const alarmTab = (c: MatrixClient) => {
+    const list = alarmsOf(c), next = Math.min(...list.map((a) => nextRing(a, Date.now()) ?? Infinity)), soon = h('p', { class: 'clk-next', role: 'status' });
+    tick = () => { const left = next - Date.now(), mins = Math.max(1, Math.ceil(left / 60_000)); soon.textContent = !Number.isFinite(next) ? tr('켜진 알람이 없어요') : tr(mins >= 1440 ? `${Math.floor(mins / 1440)}일 ${Math.floor(mins / 60) % 24}시간 뒤에 울려요` : mins >= 60 ? `${Math.floor(mins / 60)}시간 ${mins % 60}분 뒤에 울려요` : `${mins}분 뒤에 울려요`); };
+    const tone = eventTone();
+    return [soon, h('ul', { class: 'clk-list' }, ...list.map((a) => {
+      const on = h('input', { type: 'checkbox', role: 'switch', checked: a.on, 'aria-label': `${timeOf(a.h * 60 + a.m)} ${a.label}` });
+      on.onchange = () => void c.setAccount(ALARMS, { items: on.checked ? setAlarm(alarmsOf(c), { ...a, on: true }, Date.now()) : alarmsOf(c).map((x) => x.id === a.id ? { ...x, on: false } : x) }).catch(() => { on.checked = a.on; toast('저장하지 못했어요.', 'err'); });
+      return h('li', { class: a.on ? '' : 'is-off' }, h('button', { type: 'button', onclick: () => editAlarm(c, a) }, h('b', {}, timeOf(a.h * 60 + a.m)), h('span', {}, a.label ? raw(a.label) : null, h('small', {}, daysText(a), a.every ? ` · ${a.every}분마다 ${timeOf(a.until)}까지` : ''))), on);
+    })), h('h2', {}, '맞춤 알람'), h('div', { class: 'clk-ready' }, ...READY.map(([name, v]) => h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => editAlarm(c, v) }, name))),
+    h('h2', {}, '일정 알림 소리'), h('button', { type: 'button', class: 'talk-item', onclick: () => { const p = tonePick(eventTone(), true); const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '일정 알림 소리'), p.el, actBtn('저장', 'btn--block', async () => { setEventTone(p.value); m.close(); sig = ''; draw(c); })), { label: '일정 알림 소리', onClose: () => p.stop() }); } }, tone ? TONES[tone].name : '소리 없음'),
+    h('p', { class: 'muted' }, '알람은 까까바톡이 열려 있을 때 울려요. 화면을 끄거나 앱을 닫으면 울리지 않을 수 있으니, 꼭 일어나야 하는 시각은 휴대폰 기본 알람도 함께 맞춰 주세요.')];
+  };
+  const timerTab = () => {
+    const mk = (label: string, max: number, v = 0) => h('input', { class: 'inp', type: 'number', min: 0, max, value: v, inputmode: 'numeric', 'aria-label': label }), hh = mk('시간', 23), mm = mk('분', 59, 5), ss = mk('초', 59), name = h('input', { class: 'inp', maxlength: 40, placeholder: '이름 (선택)', 'aria-label': '이름' });
+    const list = h('ul', { class: 'clk-list' }), tone = h('select', { class: 'inp', 'aria-label': '소리' }, ...(Object.keys(TONES) as ToneId[]).map((k) => h('option', { value: k }, TONES[k].name))); tone.value = store.get('kkb-timer-tone') || 'bell';
+    const add = (ms: number, label: string) => { if (!(ms >= 1000) || ms > 86_400_000) { toast('1초부터 24시간까지 정할 수 있어요.', 'err'); return; } if (readTimers().length >= 10) { toast('타이머는 10개까지예요.', 'err'); return; } store.set('kkb-timer-tone', tone.value); playTone('bell', { volume: 0, once: true }); saveTimers([...readTimers(), { id: crypto.randomUUID(), label, end: Date.now() + ms, left: 0, total: ms, tone: isTone(tone.value) ? tone.value : 'bell' }]); rows(); };
+    const texts = new Map<string, HTMLElement>();
+    const rows = () => { texts.clear(); set(list, ...readTimers().map((t) => {
+      const left = h('b', { role: 'timer' }), bar = h('progress', { max: t.total, 'aria-hidden': 'true' }); texts.set(t.id, left);
+      const put = (f: (x: typeof t) => typeof t | null) => { saveTimers(readTimers().flatMap((x) => x.id === t.id ? f(x) ?? [] : x)); rows(); };
+      return h('li', {}, h('div', {}, left, h('span', {}, raw(t.label), bar)), h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => put((x) => x.left ? { ...x, end: Date.now() + x.left, left: 0 } : { ...x, left: Math.max(1, x.end - Date.now()) }) }, t.left ? '이어서' : '멈춤'), h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => put(() => null) }, '지우기'));
+    })); tick(); };
+    tick = () => { for (const t of readTimers()) { const el = texts.get(t.id), v = t.left || t.end - Date.now(); if (el) { el.textContent = clockText(v); el.parentElement!.querySelector('progress')!.value = Math.max(0, v); } } };
+    addEventListener('kkb-timers', rows, { signal: gone.signal }); rows();
+    return [h('div', { class: 'clk-set' }, h('label', {}, hh, '시간'), h('label', {}, mm, '분'), h('label', {}, ss, '초')), name, tone, h('button', { type: 'button', class: 'btn btn--block', onclick: () => { add((Number(hh.value) * 3600 + Number(mm.value) * 60 + Number(ss.value)) * 1000, name.value.trim()); name.value = ''; } }, '시작'),
+      h('div', { class: 'clk-ready' }, ...([[1, '1분'], [3, '3분 · 컵라면'], [5, '5분'], [10, '10분'], [25, '25분 · 집중'], [60, '1시간']] as const).map(([n, t]) => h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => add(n * 60_000, '') }, t))), list];
+  };
+  const watchTab = () => {
+    const face = h('b', { class: 'clk-big', role: 'timer' }), laps = h('ol', { class: 'clk-laps' }), go = h('button', { type: 'button', class: 'btn' }), lap = h('button', { type: 'button', class: 'btn btn--ghost' });
+    const ms = () => watch.kept + (watch.from ? Date.now() - watch.from : 0), text = (v: number) => `${two(Math.floor(v / 60_000))}:${two(Math.floor(v / 1000) % 60)}.${two(Math.floor(v / 10) % 100)}`;
+    const show = () => { go.textContent = tr(watch.from ? '멈춤' : watch.kept ? '이어서' : '시작'); lap.textContent = tr(watch.from ? '구간 기록' : '처음부터'); lap.disabled = !watch.from && !watch.kept; set(laps, ...watch.laps.map((v, i) => h('li', {}, raw(`${watch.laps.length - i}. ${text(v - (watch.laps[i + 1] ?? 0))}  (${text(v)})`)))); tick(); };
+    go.onclick = () => { if (watch.from) { watch.kept = ms(); watch.from = 0; } else watch.from = Date.now(); show(); };
+    lap.onclick = () => { if (watch.from) watch.laps = [ms(), ...watch.laps].slice(0, 100); else watch = { from: 0, kept: 0, laps: [] }; show(); };
+    tick = () => { face.textContent = text(ms()); }; show(); return [face, h('div', { class: 'clk-ready' }, go, lap), laps];
+  };
+  const worldTab = () => {
+    const now = h('b', { class: 'clk-big' }), day = h('p', { class: 'clk-next' }), saved = store.get('kkb-cities'), picked = new Set((saved ? saved.split(',') : ['Asia/Seoul', 'Asia/Tokyo', 'Asia/Shanghai', 'America/New_York']).filter((z) => CITIES.some(([x]) => x === z)));
+    const list = h('ul', { class: 'clk-list' }), cells = new Map<string, HTMLElement>(), f = (tz?: string) => new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }), d = (tz?: string) => new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric', weekday: 'short', timeZone: tz });
+    const rows = () => { cells.clear(); set(list, ...CITIES.filter(([z]) => picked.has(z)).map(([z, name]) => { const t = h('b'); cells.set(z, t); return h('li', {}, h('div', {}, t, h('span', {}, name, h('small', {}, raw(d(z).format(Date.now())))))); })); tick(); };
+    tick = () => { const t = new Date(); now.textContent = `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}`; day.textContent = d().format(t); for (const [z, el] of cells) el.textContent = f(z).format(t); };
+    rows(); return [now, day, list, h('details', { class: 'pc-more' }, h('summary', {}, '도시 고르기'), ...CITIES.map(([z, name]) => { const b = h('input', { type: 'checkbox', checked: picked.has(z) }); b.onchange = () => { if (b.checked) picked.add(z); else picked.delete(z); store.set('kkb-cities', [...picked].join(',')); rows(); }; return h('label', { class: 'clk-check' }, b, name); }))];
+  };
+  let gone = new AbortController();
+  const draw = (c: MatrixClient) => {
+    const key = tab + (tab === 'alarm' ? JSON.stringify(alarmsOf(c)) : ''); if (key === sig) return; sig = key; gone.abort(); gone = new AbortController();
+    const body = tab === 'alarm' ? alarmTab(c) : tab === 'timer' ? timerTab() : tab === 'watch' ? watchTab() : worldTab();
+    set(box, h('div', { class: 'clk-tabs', role: 'tablist' }, ...TABS.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; draw(c); } }, label))), ...body); tick();
+  };
+  const page = talkPage('시계', (c) => { draw(c); return [box]; }), timer = setInterval(() => { if (!document.hidden) tick(); }, 100);
+  return { ...page, tools, dispose: () => { clearInterval(timer); gone.abort(); page.dispose?.(); } };
+}
