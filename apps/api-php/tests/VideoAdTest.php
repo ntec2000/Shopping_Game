@@ -45,6 +45,20 @@ $v->adminSave($good, gmdate('Y-m-d H:i:s', time() - 60));
 $check(!in_array($id, $ids(), true) && $start($id) === '404', '기간이 끝난 영상');
 $v->adminSave($good, gmdate('Y-m-d H:i:s', time() + 3600));
 $check($start($id) === 'OK', '기간이 남은 영상');
+// 보는 중에 숨기면 적립하지 않고, 다시 공개하면 적립한다
+$sid = $v->start($user, $id)['id'];
+$beat = function (int $seq, int $pos) use ($v, $db, $user, $sid): int {
+    $db->run('UPDATE kg_video_sessions SET last_seen_at = UTC_TIMESTAMP(3) - INTERVAL 20 SECOND WHERE id = ?', [$sid]);
+    return $v->heartbeat($user, $sid, ['seq' => $seq, 'state' => 'playing', 'positionMs' => $pos])['credited'];
+};
+$beat(1, 0); $v->adminToggle($id, false);
+$check($beat(2, 18500) === 0, '숨긴 뒤에는 적립 없음');
+$v->adminToggle($id, true);
+$check($beat(3, 19500) === 600, '공개 중이면 적립');
+file_put_contents("$v->dir/ad_1.mp4", random_bytes(80)); $v->adminSave($good, null);
+$same = array_values(array_filter($v->feed($user), fn ($x) => $x['src'] === '/video_clips/ad_1.mp4'));
+$check(count($same) === 1 && $same[0]['id'] !== $id, '같은 이름으로 바꾼 파일은 새 영상 하나만 공개');
+$v->adminToggle($same[0]['id'], false);
 $db->run('DELETE FROM kg_video_assets WHERE id = ?', [$id]);
 array_map('unlink', glob("$v->dir/*") ?: []); rmdir($v->dir);
 echo "VideoAd: $pass passed, $fail failed\n";

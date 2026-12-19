@@ -5,7 +5,7 @@ import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
 import { watchReminders } from './remind.ts';
-import { leaveShop } from '../api/talk-shop.ts';
+import { leaveShop, rememberTalk } from '../api/talk-shop.ts';
 import { isChat, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
@@ -23,6 +23,7 @@ export const paint = () => {
 
 let quiet = () => {};
 function begin(s: Session) {
+  rememberTalk(s);
   client = new MatrixClient(s);
   client.onChange = paint;
   client.onLogout = () => { end(); toast('로그인이 끝났어요. 다시 로그인해 주세요.', 'err'); };

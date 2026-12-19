@@ -51,6 +51,7 @@ final class Videos
         $this->db->run("INSERT INTO kg_video_assets (id, title, store_name, duration_ms, hls_url, content_hash, campaign_id, status, rights_expire_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'PUBLISHED', ?)
             ON DUPLICATE KEY UPDATE title = VALUES(title), store_name = VALUES(store_name), duration_ms = VALUES(duration_ms), hls_url = VALUES(hls_url), campaign_id = VALUES(campaign_id), status = 'PUBLISHED', rights_expire_at = VALUES(rights_expire_at)",
             ['vc-' . substr($hash, 0, 16), trim($title), trim($store), $ms, "/video_clips/$file", $hash, ($b['ad'] ?? null) === true ? 'ad' : null, $endsAtUtc]);
+        $this->db->run("UPDATE kg_video_assets SET status = 'BLOCKED' WHERE hls_url = ? AND content_hash <> ?", ["/video_clips/$file", $hash]); // 같은 이름으로 파일을 바꾸면 예전 영상은 내린다
         return ['ok' => true, 'file' => $file, 'title' => trim($title), 'ad' => ($b['ad'] ?? null) === true];
     }
 
@@ -170,6 +171,7 @@ final class Videos
     private function complete(string $userId, array $s, string $day): int
     {
         $key = "video:done:{$s['video_id']}";
+        if (!$this->db->one("SELECT 1 FROM kg_video_assets v WHERE v.id = ? AND {$this->open()}", [$s['video_id']])) return 0; // 보는 중에 내리거나 기간이 끝난 영상
         if ($this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$userId, $key])) return 0;
         $seen = (int) $this->db->one('SELECT COALESCE(SUM(end_ms - start_ms), 0) s FROM kg_video_watch_intervals WHERE user_id = ? AND video_id = ?', [$userId, $s['video_id']])['s'];
         if ($seen * 1000 < (int) $s['duration_ms'] * (int) $this->cfg->get('video.completePermille')) return 0;

@@ -4,9 +4,13 @@ import type { Session } from '../talk/matrix.ts';
 export const isPublicRead = (method: string, path: string) =>
   method === 'GET' && /^\/v1\/(features|company|ads|ads\/points-info|stores|news|events|feed\/live|ctx\/catalog)(\?|$)/.test(path);
 
+let here: Session | null = null;
+/** 저장소가 막힌 브라우저에서도 이 탭이 열려 있는 동안은 쇼핑을 쓸 수 있게 */
+export const rememberTalk = (s: Session) => { here = s; };
 /** 이 탭에 로그인한 톡 계정 (talk/session.ts가 저장) */
 export function savedTalkSession(): Session | null {
-  try { const s = JSON.parse(sessionStorage.getItem('kkb-talk') ?? 'null'); return typeof s?.userId === 'string' && typeof s?.token === 'string' && s.token ? s : null; } catch { return null; }
+  try { const s = JSON.parse(sessionStorage.getItem('kkb-talk') ?? 'null'); if (typeof s?.userId === 'string' && typeof s?.token === 'string' && s.token) return s; } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  return here;
 }
 
 /** 동시에 여러 요청이 401을 받아도 같은 톡 로그인은 한 번만 연결한다. 실패는 기억하지 않는다 */
@@ -30,6 +34,7 @@ export async function connectShop(base: string, s: Session): Promise<void> {
 
 /** 톡에서 나가면 쇼핑 쿠키도 지운다. 실패해도 서버가 아이디를 확인하므로 다음 사람이 이전 포인트를 쓸 수는 없다 */
 export function leaveShop(): void {
+  here = null;
   if (import.meta.env.VITE_API_MODE !== 'http') return;
   void fetch(`${import.meta.env.VITE_API_BASE.replace(/\/$/, '')}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' }).catch(() => {});
 }
