@@ -79,6 +79,16 @@
 
 빼거나 끈 것: 영수증 적립, 현금 캐시백, 유료 회원·유료 글·후원, 무작위 금액 봉투, 입찰마다 돈 내는 경매, 할인권 되팔기(끔).
 
+## 4-3. 대화 속 추천 카드 (12-19, PR #17) — 서버가 필요한 것
+
+화면 부품: `apps/game-web/src/talk/app/context-ads.ts`. **대화 글은 서버로 오지 않습니다.** 각 기기가 카드 목록을 내려받아 기기 안에서 맞춥니다.
+
+| 경로 | 하는 일 | 주의 |
+|---|---|---|
+| `GET /v1/ctx/catalog` | 카드 목록 `[{id, kind:'ad'|'info', topic, words[], title, sub?, emoji?, route, adultOnly?, until?, weight?}]` (최대 2,000개, `ETag`·하루 캐시) | `route`는 `#/stores?q=…`, `#/events?q=…`, `#/live` 같은 우리 화면만. 금지 품목(`safety.ts` BANNED_CATEGORIES) 광고 X, 술·성인은 `adultOnly` |
+| `POST /v1/ctx/impressions` | `[{id, day, shown, clicked}]` 하루 묶음 (글·방·상대 없음) | 회원별 하루 1번, 숫자 상한 검사, `Idempotency-Key` |
+| 관리자·매장 | 카드 등록·기간·단어 관리, 광고비는 기존 매장 월정액 광고에 포함 | 광고 심사(표시광고법), 단어에 민감 주제 금지 |
+
 ## 5. 지켜야 할 것 (사용자 결정)
 - `kova_*` 표 건드리지 않기, 자체 `kg_*`만. 비밀값은 `config.php`/`.env` 예시만 저장소에.
 - 현금화·확률형·돈 거는 내기 금지. 리뷰에 포인트 주지 않기. 공동구매·회비·중고 거래 돈은 앱이 받지 않음.
