@@ -517,3 +517,9 @@ body { background: var(--bg); color: var(--ink); }
 .input, .select { max-width: 100%; box-sizing: border-box; }
 .nk__in, .nk__row { min-width: 0; }
 .lx-search input, .lx-search .input { min-width: 0; width: 100%; }
+
+/* 작은 링크·확인 칸도 손가락으로 누르기 쉽게 (320px 검사에서 찾음) */
+.x-h a { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; }
+.wallet__more { display: inline-flex; align-items: center; min-height: 44px; margin: 0; }
+.ms-check + a { display: inline-flex; align-items: center; min-height: 44px; }
+label:has(> input[type='checkbox']) { min-height: 44px; }

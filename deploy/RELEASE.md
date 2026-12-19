@@ -23,12 +23,13 @@
 각 단계에서 바꾸기 전 파일을 백업합니다.
 
 1. **채팅 서버 설정**: `homeserver.yaml`에 `homeserver-public.example.yaml`의 값을 합치고 Synapse 다시 시작.
-2. **쇼핑 서버 설정**: kkakkaba.com의 `/kg-api/config.php`에서 세 값을 바꿉니다.
+2. **쇼핑 서버 설정**: kkakkaba.com의 `/kg-api/config.php`에서 네 값을 바꿉니다.
    - `KG_ALLOWED_ORIGIN` → `https://kkakkaba.com,https://kkakkabatalk.com`
    - `KG_MATRIX_URL` → `https://kkakkabatalk.com`
    - `KG_MATRIX_SERVER_NAME` → 톡 아이디에서 `:` 뒤의 이름
+   - `KG_TRUSTED_PROXY` → 톡 서버 PC의 공인 IP (그 PC에서 "내 IP"를 검색하면 나오는 숫자). 로그인 횟수 제한을 사람마다 따로 셉니다. 인터넷 회선의 IP가 바뀌면 이 값도 바꿉니다. 틀려도 앱은 되고, 제한만 모두 함께 씁니다.
 3. **앱 파일**: 묶음의 `web` 폴더 **안의 것**을 `C:\xampp\htdocs\kkakkabatalk.com\`에 덮어쓰기.
-4. **Apache**: `apache-kkakkabatalk-matrix.example.conf`의 내용을 `httpd-vhosts.conf`의 kkakkabatalk.com `<VirtualHost *:443>` 안에 넣기. `proxy`, `proxy_http`, `headers`, `ssl` 모듈이 켜져 있어야 합니다.
+4. **Apache**: `apache-kkakkabatalk-matrix.example.conf`의 내용을 `httpd-vhosts.conf`의 kkakkabatalk.com `<VirtualHost *:443>` 안에 넣기. `proxy`, `proxy_http`, `headers`, `ssl` 모듈이 켜져 있어야 합니다. 앱이 빨리 열리도록 `deflate`, `filter` 모듈도 켭니다(`httpd.conf`의 `LoadModule deflate_module`, `LoadModule filter_module` 줄 앞 `#` 지우기). 안 켜도 앱은 되지만 받는 양이 약 3배입니다.
 5. `httpd.exe -t`가 `Syntax OK`일 때만 다시 시작. **문법이 맞아도 인증서 목록 파일(`curl-ca-bundle.crt`)을 못 읽으면 Apache가 켜지지 않습니다.** 안 켜지면 백업한 `httpd-vhosts.conf`로 되돌리고 `logs\error.log` 마지막 줄을 보내 주세요.
 
 ### 확인 (휴대폰 LTE에서)
@@ -46,7 +47,8 @@
 백업한 `httpd-vhosts.conf`를 되돌리고 Apache를 다시 시작하면 채팅 서버는 밖에서 바로 닫힙니다.
 
 ## 처음에는 적은 인원으로
-- 쇼핑 서버에는 톡 앱 사용자가 모두 같은 주소(톡 서버 PC)로 보입니다. 그래서 쇼핑 계정 연결이 **전체 합쳐 1분에 10번**으로 제한됩니다. 처음 연결할 때만 쓰므로 소수 시험에는 충분하고, 많이 열기 전에 바꿔야 합니다.
+- `KG_TRUSTED_PROXY`를 비워 두면 쇼핑 계정 연결이 **톡 사용자 전체 합쳐 1분에 10번**으로 제한됩니다.
+- 탈퇴는 `내 정보` 맨 아래에 있습니다. 매장을 가진 계정은 매장을 먼저 정리해야 탈퇴됩니다.
 - 앱을 닫으면 로그아웃되고, 닫힌 동안에는 새 메시지 알림이 오지 않습니다(푸시 서버 필요).
 - 가입은 막혀 있습니다. 계정은 관리자가 만듭니다.
 

@@ -1,4 +1,5 @@
 /** 탈퇴 창. 쇼핑 기록은 서버가, 톡 계정은 채팅 서버가 지운다. 끝나면 이 기기의 기록도 지운다 */
+import '../talk.css'; // 확인 칸·입력 칸 모양
 import { api, ApiFailure } from '../api/index.ts';
 import { TALK } from '../talk/flag.ts';
 import { h, toast, withBusy } from './dom.ts';
