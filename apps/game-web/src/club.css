@@ -66,4 +66,4 @@
 .bd-members { display: grid; margin: 0; padding: 0; list-style: none; } .bd-members li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--line); } .bd-members .pc-who { flex: 1; } .bd-members p { flex: 1 1 100%; margin: 0; padding-inline-start: 50px; color: var(--ink-2); font-size: .9375rem; } .k .bd-members .btn { min-width: 0; padding: 0 12px; font-size: .8125rem; }
 .k .bd-set { display: grid; gap: 2px; width: 100%; min-height: 64px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-weight: 700; text-align: start; cursor: pointer; } .bd-set small { color: var(--ink-3); font-weight: 500; }
 .bd-pick { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.modal .club:not(.sheet) { padding: 20px 18px; }
+.mdl__box > .club:not(.sheet) { padding: 20px 18px; }

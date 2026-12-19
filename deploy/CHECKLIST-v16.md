@@ -42,7 +42,7 @@ v12~v15는 화면만 바꿨습니다. 이번에는 **DB → API → 화면 순�
 | `goals` | 오늘의 목표·함께 모으기·상품 담기 | 300P·500P 예산 확인 |
 | `assistant` `translate` `aiSummary` | 톡 AI (Ollama) | 작은 모델은 번역이 자주 틀렸습니다. 더 큰 모델로 시험한 뒤 |
 
-- **`config.php`에 더할 값** (없으면 그 기능만 꺼진 채로 동작): `KG_TERMS_URL`, `KG_PRIVACY_URL`(이용약관·개인정보 주소), `KG_TALK_ADMIN_URL`, `KG_TALK_ADMIN_SECRET`(관리자 화면에서 톡 관리. 비밀값은 32자 이상, 톡 서버 설정과 같은 값).
+- **`config.php`에 더할 값** (없으면 그 기능만 꺼진 채로 동작): `KG_CURRENTS_KEY`(톡 한 줄 소식의 기사 제목), `KG_TERMS_URL`, `KG_PRIVACY_URL`(이용약관·개인정보 주소), `KG_TALK_ADMIN_URL`, `KG_TALK_ADMIN_SECRET`(관리자 화면에서 톡 관리. 비밀값은 32자 이상, 톡 서버 설정과 같은 값).
 - 포인트 봉투(`envelope`)는 꺼진 채로 올라갑니다. 법률 확인 뒤 켭니다.
 - 추천 카드는 각자 동의해야 켜집니다. 서버에는 대화 내용이 가지 않습니다.
 

@@ -11,6 +11,7 @@ export function readProfileExtra(raw: unknown): Profile2 {
   }
   const s = obj(v.status);
   if (typeof s.text === 'string' && s.text.length <= 60 && (s.until === undefined || typeof s.until === 'number' && Number.isSafeInteger(s.until) && s.until > 0 && s.until <= 8.64e15)) p.status = { text: s.text, until: s.until as number | undefined };
+  if (Array.isArray(v.showcase)) p.showcase = v.showcase.slice(0, 6).map(obj).filter((x) => typeof x.id === 'string' && /^[A-Za-z]{1,20}$/.test(x.id) && Number.isInteger(x.lv) && (x.lv as number) >= 1 && (x.lv as number) <= 4).map((x) => ({ kind: 'badge' as const, id: x.id as string, label: '', value: String(x.lv) }));
   const b = obj(v.birthday);
   if (typeof b.m === 'number' && typeof b.d === 'number') { try { p.birthday = setBirthday(p, b.m, b.d).birthday; } catch { /* 받은 날짜가 틀리면 표시하지 않는다. */ } }
   return p;
@@ -22,7 +23,7 @@ export async function savePublicProfile(c: MatrixClient, content: Record<string,
   if (!Array.isArray(rawLinks) || rawLinks.length > 5 || rawLinks.some((v) => typeof obj(v).url !== 'string' || (obj(v).url as string).length > 300 || typeof obj(v).label !== 'string' || (obj(v).label as string).length > 20)) throw new Error('링크는 이름 20자·주소 300자 이내로 5개까지예요.');
   const links = setLinks(emptyProfile(), rawLinks).links;
   if (links.some((l) => l.url.length > 300)) throw new Error('링크 주소가 너무 길어요.');
-  const p = readProfileExtra(content), value = { links, status: p.status, birthday: p.birthday ? { m: p.birthday.m, d: p.birthday.d } : undefined };
+  const p = readProfileExtra(content), value = { links, status: p.status, birthday: p.birthday ? { m: p.birthday.m, d: p.birthday.d } : undefined, ...(p.showcase.length ? { showcase: p.showcase.map((x) => ({ id: x.id, lv: Number(x.value) })) } : {}) };
   await c.setProfileExtra(value);
   await c.setAccount(PUBLIC_PROFILE, value);
   await c.setStatus('');

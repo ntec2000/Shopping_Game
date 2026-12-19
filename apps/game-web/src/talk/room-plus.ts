@@ -6,6 +6,7 @@ import { recentStickers, voiceContent, VOICE_MAX_MS, locationContent, readLocati
 import { TODOS, addTodo, toggleTodo, sortTodos, nudgeContent, urgentContent, urgentStatus, silent, NUDGE, SLOW, SLOW_CHOICES, URGENT, SILENT, type Todo } from './kit/world.ts';
 import { BOOKMARKS, toggleBookmark, typingText, channelRoom, type Bookmark } from './kit/extras.ts';
 import { NOTE, ALBUM, noteContent, notesOf, albumContent } from './kit/world2.ts';
+import { DUELS, duelCard, openDuel, readDuel } from './duel.ts';
 import { TOGETHER, togetherStart, togetherJoin, togetherLeave, togetherState, SCORE, GAME_ID, roomBoard } from './kit/together.ts';
 import { GROUPBUY, groupBuyState, MEETUP, rsvpContent, rsvpCount, duesSummary, CHALLENGE, challengeStart, checkIn, challengeBoard, type Challenge, type Dues } from './app/together2.ts';
 import { ROOM_EVENT, validate, type CalEvent } from './app/calendar.ts';
@@ -36,7 +37,7 @@ export function validPlus(e: TEvent): boolean {
   const c = obj(e.content);
   if ([TOGETHER, GROUPBUY, CHALLENGE, MEETUP, ATTEND, DUES, EMOJI_KEY, SCORE, ROOM_EVENT, ALBUM, NOTE, NUDGE].filter((key) => key in c).length > 1) return false;
   if (NUDGE in c) { const v = obj(c[NUDGE]); return uid(v.to) && typeof v.tail === 'string' && v.tail.length <= 20; }
-  if (SCORE in c) { const v = obj(c[SCORE]); return text(v.game, 40) && GAME_ID.test(v.game) && integer(v.score, 0, Number.MAX_SAFE_INTEGER); }
+  if (SCORE in c) { const v = obj(c[SCORE]); if ('duel' in v) return !!readDuel(e); return text(v.game, 40) && GAME_ID.test(v.game) && integer(v.score, 0, Number.MAX_SAFE_INTEGER); }
   if (ROOM_EVENT in c) { const v = obj(c[ROOM_EVENT]); return id(v.id) && text(v.title, 60) && num(v.start) && (v.end === undefined || num(v.end, v.start, v.start + 31 * 86400000)); }
   if (ALBUM in c) { const v = obj(c[ALBUM]); return text(v.name, 30) && Array.isArray(v.photos) && v.photos.length <= 300 && v.photos.every(mxc); }
   if (TOGETHER in c) { const v = obj(c[TOGETHER]); return integer(v.roundId, 1, Number.MAX_SAFE_INTEGER) && (v.action === 'start' ? num(v.startsAt) && text(v.item, 40) : v.action === 'join' || v.action === 'leave'); }
@@ -227,8 +228,8 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
       typeof MediaRecorder !== 'undefined' && 'mediaDevices' in navigator ? tile('🎙️', '음성 메시지', voice) : null, tile('😊', '이모티콘', stickers),
       navigator.geolocation ? tile('📍', '위치 보내기', locationOnce) : null, tile('👤', '연락처 보내기', async () => (await import('./room-more.ts')).openContactShare(c, r.id)), tile('👉', '콕 찌르기', async () => sheet('누구를 콕 찌를까요?', ...Object.entries(r.members).filter(([u, p]) => u !== c.session.userId && p.membership === 'join').map(([u, p]) => button(p.name.slice(0, 50), async () => { const last = Math.max(lastNudge, ...r.msgs.filter((v) => v.sender === c.session.userId && NUDGE in obj(v.content)).map((v) => v.ts)); await send(nudgeContent(c.session.userId, u, c.me.name.slice(0, 30), p.name.slice(0, 30), '', last)); lastNudge = Date.now(); })))), tile('🧩', '작은 앱 공유', async () => world.shareMini(c, r))),
       ways, records, group('쇼핑·놀이', tile('🤝', '함께 깎기', async () => { const round = input('경매 회차 번호', 'number'), name = input('상품 이름', 'text', 40), at = input('모집 마감 시각', 'datetime-local'); const box = sheet('함께 깎기', round, name, at, h('p', {}, '참여 의사만 모아요. 실제 할인 확정은 매장 확인이 필요해요.'), button('모집하기', async () => { const n = Number(round.value), end = Date.parse(at.value); if (!integer(n, 1, Number.MAX_SAFE_INTEGER) || !num(end, Date.now() + 60000, Date.now() + 14 * 86400000)) throw new Error('회차와 1분 뒤~14일 안 마감을 확인해 주세요.'); const content = togetherStart(n, end, safeText(name.value, 40)); await send({ ...content, body: '🤝 함께 깎기 참여 모집 · 할인은 매장 확인' }); box.close(); })); }), tile('🛒', '공동구매', async () => sheet('공동구매', h('p', {}, '성인 확인을 연결하기 전에는 모집·참여할 수 없어요. 받은 모집 글만 확인할 수 있어요. 결제·수령은 매장에서 해요.'))),
-      tile('🏃', '챌린지 만들기', async () => { const name = input('챌린지 이름', 'text', 30), days = input('기간 (3~30일)', 'number'); days.value = '7'; const box = sheet('챌린지', name, days, h('p', {}, '매일 스스로 인증해요. 돈·포인트·경품은 걸지 않아요.'), button('시작', async () => { const n = Number(days.value); if (!integer(n, 3, 30)) throw new Error('기간은 3~30일이에요.'); await send(challengeStart({ id: txnId(), title: safeText(name.value, 30), days: n, start: Date.now(), goal: 'checkin' })); box.close(); })); })));
-    const scored = roomEvents(r).filter((e) => SCORE in e.content);
+      tile('⚔️', '게임 대결', async () => openDuel(c, r)), tile('🏃', '챌린지 만들기', async () => { const name = input('챌린지 이름', 'text', 30), days = input('기간 (3~30일)', 'number'); days.value = '7'; const box = sheet('챌린지', name, days, h('p', {}, '매일 스스로 인증해요. 돈·포인트·경품은 걸지 않아요.'), button('시작', async () => { const n = Number(days.value); if (!integer(n, 3, 30)) throw new Error('기간은 3~30일이에요.'); await send(challengeStart({ id: txnId(), title: safeText(name.value, 30), days: n, start: Date.now(), goal: 'checkin' })); box.close(); })); })));
+    const scored = roomEvents(r).filter((e) => SCORE in e.content && !('duel' in obj(e.content[SCORE])));
     if (scored.length) records.lastElementChild!.append(tile('🏆', '방 순위', async () => sheet('방 순위', h('p', {}, '방에 공유된 점수예요. 보상은 없어요.'), ...[...new Set(scored.map((e) => obj(e.content[SCORE]).game as string))].slice(0, 30).map((game) => h('section', { class: 'room-plus-card' }, h('h3', {}, game), ...roomBoard(scored, game).map((v) => h('p', {}, `${v.rank}위 · ${(r.members[v.user]?.name ?? v.user).slice(0, 50)} · ${v.score}점`)))))));
     if (powerOf(r, c.session.userId) >= 100 && mayState(r, c.session.userId, SLOW)) ways.lastElementChild!.append(tile('🐢', '천천히 모드', async () => sheet('천천히 모드', h('p', {}, '이 앱의 전송 간격을 제한해요. 다른 앱의 전송까지 막지는 못해요.'), ...SLOW_CHOICES.map((seconds) => button(seconds ? `${seconds}초 간격` : '끄기', async () => { current(); await c.setState(r.id, SLOW, { seconds }); toast('전송 간격을 바꿨어요.'); })))));
     m.box.querySelector('.room-plus')!.classList.add('room-plus-menu');
@@ -258,7 +259,8 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
         box.replaceChildren(h('p', {}, '음성 메시지'), player); void player.play().catch(() => {});
       })); mediaCache.set(cacheKey, box);
     } else if (NUDGE in content) { const v = obj(content[NUDGE]); box.append(h('p', {}, `${(r.members[m.sender]?.name ?? m.sender).slice(0, 50)}님이 ${(r.members[v.to as string]?.name ?? v.to as string).slice(0, 50)}님을 콕 찔렀어요 ${v.tail}`)); }
-    else if (SCORE in content) { const v = obj(content[SCORE]); box.append(h('p', {}, `${v.game} · ${v.score}점 (공유된 점수)`)); }
+    else if (SCORE in content && 'duel' in obj(content[SCORE])) return duelCard(c, r, e, evs);
+    else if (SCORE in content) { const v = obj(content[SCORE]); box.append(h('p', {}, `${DUELS.find(([g]) => g === v.game)?.[2] ?? v.game} · ${v.score}점 (공유된 점수)`)); }
     else if (content[EMOJI_KEY] === true) box.append(h('p', { class: 'room-plus-big' }, raw(content.body as string)));
     else if (TOGETHER in content) {
       const value = obj(content[TOGETHER]), state = togetherState(evs, value.roundId as number, Date.now());

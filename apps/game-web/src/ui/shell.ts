@@ -1,7 +1,7 @@
 import { companyFooter } from '../market/widgets.ts';
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
-import { liveBar } from './livebar.ts';
+import { liveBar, talkLiveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, locale, prefersReducedMotion, retr, toast, tr } from './dom.ts';
@@ -61,7 +61,7 @@ setInterval(paintClock, 1000); paintClock();
 const langCode = h('span', { class: 'lang-btn__c' }, 'KO');
 const langBtn = h('button', { class: 'icon-btn lang-btn', type: 'button', 'aria-label': '언어/Language', onclick: () => void import('../talk/lang-ui.ts').then((x) => x.openLang()).catch(() => toast('언어를 불러오지 못했어요', 'err')) }, icGlobe(), langCode);
 /** 언어를 불러온 뒤, 그 전에 만들어진 버튼의 이름을 다시 붙인다 */
-export const relabel = () => { for (const x of [promoBar, liveBar]) retr(x); langCode.textContent = locale().slice(0, 2).toUpperCase(); paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
+export const relabel = () => { for (const x of [promoBar, liveBar]) { retr(x); if (x.shadowRoot) retr(x.shadowRoot); } langCode.textContent = locale().slice(0, 2).toUpperCase(); paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
 /** 채팅 탭의 안 읽은 수. 톡 화면 묶음이 'kkb-talk' 이벤트로 알려 준다 */
 const talkCount = h('i', { class: 'tab__n num', hidden: true });
 window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); });
@@ -120,7 +120,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const talk = tab || /^#\/(talk|friends|login)\b/.test(route); // 로그인 화면과 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
-  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, tab && (route === '#/talk' || route === '#/friends') ? talkLiveBar() : null, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, main, tabs));
   watchFeatures(root);

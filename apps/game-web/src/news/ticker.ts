@@ -80,7 +80,7 @@ function itemEl(it: NewsItem, tabbable: boolean): HTMLElement {
     if (href.startsWith('https://')) { a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; }
     if (!tabbable) a.tabIndex = -1;
   }
-  if (it.urgent) a.append(el('span', 'urgent', '속보'));
+  if (it.urgent) a.append(el('span', 'urgent', tr('속보')));
   a.append(el('span', 't', it.title));
   if (it.source) a.append(el('span', 'src', it.source));
   return a;
@@ -94,7 +94,7 @@ export function mountTicker(host: HTMLElement, opts: TickerOptions): { destroy()
   const bar = el('div', 'bar');
   bar.setAttribute('role', 'region');
   bar.setAttribute('aria-label', tr(`${opts.label ?? '공지'} 한 줄 소식`));
-  const tag = el('span', 'tag'); tag.append(el('span', 'dot'), document.createTextNode(opts.label ?? '공지'));
+  const tag = el('span', 'tag'); tag.append(el('span', 'dot'), document.createTextNode(tr(opts.label ?? '공지')));
   tag.setAttribute('aria-hidden', 'true');
   const view = el('div', 'view');
   const btn = el('button', 'btn'); btn.type = 'button';
@@ -105,7 +105,7 @@ export function mountTicker(host: HTMLElement, opts: TickerOptions): { destroy()
   let anim: Animation | null = null, swap = 0, idx = 0, userPaused = false, hover = false;
   const paused = () => userPaused || hover;
   const paintBtn = () => {
-    btn.replaceChildren(icon(userPaused ? PLAY : PAUSE), el('span', 'sr', userPaused ? '공지 다시 흐르기' : '공지 멈추기'));
+    btn.replaceChildren(icon(userPaused ? PLAY : PAUSE), el('span', 'sr', tr(userPaused ? '공지 다시 흐르기' : '공지 멈추기')));
     btn.setAttribute('aria-pressed', String(userPaused));
   };
   const apply = () => { if (anim) { if (paused()) anim.pause(); else anim.play(); } };

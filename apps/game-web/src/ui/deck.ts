@@ -14,7 +14,7 @@ export function cardDeck(cards: DeckCard[], opts: { onClose?: (hideToday: boolea
   const prev = h('button', { class: 'btn btn--line', type: 'button', onclick: () => go(-1) }, '이전');
   const next = h('button', { class: 'btn', type: 'button', onclick: () => go(1) }, '다음');
   const close = () => {
-    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close);
     dlg.classList.add('is-out');
     setTimeout(() => dlg.remove(), prefersReducedMotion() ? 0 : 220);
     opts.onClose?.(hide.checked);
@@ -34,7 +34,7 @@ export function cardDeck(cards: DeckCard[], opts: { onClose?: (hideToday: boolea
     h('img', { class: 'deck__mark', src: './kkakkaba-symbol.svg', alt: '' }),
     h('h2', {}, c.title),
     h('p', {}, c.body),
-    c.href ? h('a', { class: 'btn btn--mint', href: c.href, onclick: () => close() }, c.cta ?? '자세히') : null));
+    c.href ? h('a', { class: 'btn btn--mint', href: c.href, onclick: close }, c.cta ?? '자세히') : null));
   stack.append(...els);
 
   function paint() {
@@ -78,7 +78,7 @@ export function cardDeck(cards: DeckCard[], opts: { onClose?: (hideToday: boolea
   stack.addEventListener('pointerup', end);
   stack.addEventListener('pointercancel', end);
 
-  document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onKey); window.addEventListener('hashchange', close); // 다른 화면으로 가면 함께 닫는다
   document.body.append(dlg);
   paint();
   next.focus();

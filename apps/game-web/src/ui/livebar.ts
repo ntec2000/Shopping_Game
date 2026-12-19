@@ -9,10 +9,12 @@ import { mountTicker, type NewsItem } from '../news/ticker.ts';
 import { art, type ArtKey } from './art.ts';
 import { liveNow, mmss, nextAuctionMs } from './live-time.ts';
 import { h, tr } from './dom.ts';
+import { talkLiveItems } from './talk-live-items.ts';
 
 export interface LiveFeed {
   updatedAt: string;
   news: { title: string; url: string; source: string; at?: string | null }[];
+  currents?: { title: string; url: string; source: string; at?: string | null }[] | null;
   weather: { city: string; temp: number; sky: 'sun' | 'cloud' | 'rain' | 'snow'; text: string; pm10?: number | null; pm10Grade?: string | null } | null;
   shows: { count: number; items: { title: string; place: string; source?: string; url?: string | null }[] } | null;
 }
@@ -39,6 +41,18 @@ mountTicker(liveBar, {
     return { on: items.length > 0, speed: 'normal', items };
   },
 });
+
+/** 톡 목록의 한 줄 소식: 공지, 날씨, 행사, 뉴스 제목. 톡 목록을 처음 열 때 만든다 */
+let talkBar: HTMLElement | undefined;
+export function talkLiveBar(): HTMLElement {
+  if (talkBar) return talkBar;
+  talkBar = h('div', { class: 'xbar__tick-host' });
+  mountTicker(talkBar, { label: '소식', load: async () => {
+    const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
+    return { on: true, speed: 'normal', items: talkLiveItems(notice.on ? notice.items : [], f) };
+  } });
+  return talkBar;
+}
 
 /** 다음 실시간 경매까지 남은 시간 칩 */
 function clockChip(): HTMLElement {

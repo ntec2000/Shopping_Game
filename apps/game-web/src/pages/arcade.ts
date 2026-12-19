@@ -5,6 +5,7 @@ import { emoji3d } from '../ui/emoji3d.ts';
 import { readGameNumber } from '../games/storage.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
+import { TALK } from '../talk/flag.ts';
 
 type Rec = { better: 'low' | 'high'; unit: string };
 interface Game { id: string; icon: string; name: string; desc: string; rec: Rec; run: (stage: HTMLElement, done: (score: number) => void) => () => void }
@@ -335,6 +336,7 @@ export function arcadePlayPage(id: string): Page {
       const again = btn('다시 하기', 'btn btn--mint btn--block'); again.addEventListener('click', start);
       stage.replaceChildren(h('div', { class: 'arc-done' }, h('p', { class: 'arc-word num' }, `${score}${g.rec.unit}`), h('p', { class: 'arc-sub' }, nb ? '새 최고 기록이에요!' : `최고 기록 ${best(g.id)}${g.rec.unit}`),
         again, h('a', { class: 'btn btn--line btn--block', href: '#/arcade', role: 'button' }, '다른 게임')));
+      if (TALK) void import('../talk/duel.ts').then((m) => m.duelSend(g.id, score)).then((b) => { if (b && again.isConnected) again.before(b); }).catch(() => {});
     });
   };
   start();

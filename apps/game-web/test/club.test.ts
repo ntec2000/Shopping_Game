@@ -249,3 +249,13 @@ test('글 카드: 공감은 한 사람에 하나, 투표는 마지막 표만', a
   assert.deepEqual(pollCount([vote('$a', ME, 1, 0), vote('$b', ME, 2, 1), vote('$c', YOU, 1, 9), vote('$d', YOU, 2, -1)], '$p', 2, ME), { count: [0, 1], total: 1, mine: 1 });
   assert.deepEqual(pollOptions(''), []); assert.throws(() => pollOptions('하나')); assert.deepEqual(pollOptions('가\n나\n가'), ['가', '나']);
 });
+
+test('게임 대결: 하루보다 긴 기한, 모르는 게임, 잘못된 상대는 그리지 않음', async () => {
+  const { SCORE, duelContent, duelResult, scoreContent } = await import('../src/talk/kit/together.ts');
+  const ev = (sender: string, ts: number, content: Record<string, unknown>) => ({ event_id: `$${sender}${ts}`, sender, origin_server_ts: ts, type: 'm.room.message', content });
+  const evs = [ev(ME, 5, scoreContent('mole', 99, '두더지')), ev(ME, 20, scoreContent('mole', 7, '두더지')), ev(YOU, 30, scoreContent('mole', 9, '두더지')), ev(ME, 200, scoreContent('mole', 50, '두더지'))];
+  assert.deepEqual(duelResult(evs, 'mole', ME, YOU, 10, 100), { a: 7, b: 9, winner: YOU }, '신청 전과 마감 뒤 점수는 빼고');
+  const src = readFileSync(new URL('../src/talk/duel.ts', import.meta.url), 'utf8'), arcade = readFileSync(new URL('../src/pages/arcade.ts', import.meta.url), 'utf8');
+  for (const id of [...src.matchAll(/\['([a-z0-9]+)', '/g)].map((m) => m[1]!)) assert.match(arcade, new RegExp(`id: '${id}'[^\\n]*better: 'high'`), id);
+  assert.ok(SCORE in duelContent('mole', '두더지', YOU, 1));
+});

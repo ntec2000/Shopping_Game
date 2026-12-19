@@ -25,3 +25,4 @@
 .talk-room li .room-plus-card .room-plus-big { font-size: 48px; }
 
 .talk-tr { margin: 4px 0 0; padding: 8px 12px; border-inline-start: 3px solid #b4cf2c; font-size: .9375rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.duel-row { display: flex; justify-content: space-between; gap: 16px; margin: 0; }
