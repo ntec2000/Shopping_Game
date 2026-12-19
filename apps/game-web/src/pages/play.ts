@@ -2,7 +2,7 @@ import { icBasket, icEye, icPriceDown, icStore, icUpDown } from '../ui/icons.ts'
 import { storeExtras } from '../market/widgets.ts';
 import { storeInfoList } from '../ui/storecard.ts';
 import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } from '../api/index.ts';
-import { fmtWon, h, set } from '../ui/dom.ts';
+import { fmtWon, h, set, tr } from '../ui/dom.ts';
 import { chipBar } from '../ui/chipbar.ts';
 import { photoFan } from '../ui/fan.ts';
 import type { Page } from '../ui/shell.ts';
@@ -141,7 +141,7 @@ export function storesPage(): Page {
           }
           group.section.hidden = groupCount === 0;
         }
-        bar.el.hidden = !!q; status.hidden = !q; status.textContent = count ? `매장 ${count}곳을 찾았어요.` : '찾는 매장이 없어요.';
+        bar.el.hidden = !!q; status.hidden = !q; status.textContent = tr(count ? `매장 ${count}곳을 찾았어요.` : '찾는 매장이 없어요.');
       });
       const ai = h('div', {});
       if (TALK && featureOn('assistant')) void import('../talk/finder.ts').then((x) => { const f = x.finder(cat.stores); if (f) ai.append(f); });

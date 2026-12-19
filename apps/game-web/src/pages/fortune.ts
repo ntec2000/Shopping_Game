@@ -1,6 +1,6 @@
 import { api, ApiFailure } from '../api/index.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
-import { fmtNum, h, toast } from '../ui/dom.ts';
+import { fmtNum, h, toast, locale } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { personal, todayCommon, type Birth } from '../fortune/calc.ts';
 import { birthForm, birthText, readProfile, saveProfile } from '../fortune/profile.ts';
@@ -28,7 +28,7 @@ export function fortunePage(): Page {
     const c = todayCommon(now), b = readBirth();
     el.replaceChildren(
       h('section', { class: 'ft-today', 'aria-labelledby': 'ft-t' },
-        h('p', { class: 'ft-today__date num' }, new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(now)),
+        h('p', { class: 'ft-today__date num' }, new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(now)),
         h('h2', { id: 'ft-t' }, '오늘의 운세'), h('span', { class: 'ft-fun' }, '재미로 보는 운세'),
         h('p', {}, c.line)),
       fortuneMenu(),

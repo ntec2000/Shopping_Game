@@ -1,5 +1,5 @@
 // 첫 방문 안내: 3장으로 이 화면에서 할 수 있는 일을 보여 준다. 한 번 보면(닫으면) 다시 안 뜬다.
-import { h } from './dom.ts';
+import { h, tr } from './dom.ts';
 import { openModal } from './modal.ts';
 import { TALK } from '../talk/flag.ts';
 
@@ -32,7 +32,7 @@ export function openIntro(): void {
     const st = steps[i]!;
     icon.textContent = st.icon; title.textContent = st.title; body.textContent = st.body;
     dots.forEach((d, k) => d.classList.toggle('is-on', k === i));
-    next.textContent = i === steps.length - 1 ? '시작하기' : '다음';
+    next.textContent = tr(i === steps.length - 1 ? '시작하기' : '다음');
   };
   const m = openModal(h('div', { class: 'intro' }, h('div', { class: 'intro__dots', 'aria-hidden': 'true' }, ...dots), icon, title, body,
     h('p', { class: 'sr-only', 'aria-live': 'polite' }), h('div', { class: 'intro__actions' }, skip, next)),

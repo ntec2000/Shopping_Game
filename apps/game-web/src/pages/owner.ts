@@ -1,6 +1,6 @@
 /** 사장님 화면 (#/owner): 관리자가 준 매장 코드로 들어와 팝업 광고·경품·타임세일을 신청하고 후기에 답글 */
 import { api } from '../api/index.ts';
-import { fmtWon, h, set, toast, withBusy } from '../ui/dom.ts';
+import { fmtWon, h, set, toast, withBusy, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { openModal } from '../ui/modal.ts';
 import { qrImg } from '../ui/qr.ts';
@@ -107,10 +107,10 @@ export function ownerPage(): Page {
         if (generation !== scannerGeneration) { stream.getTracks().forEach((track) => track.stop()); return; }
         let active = true;
         video.srcObject = stream; video.hidden = false;
-        stopScanner = () => { active = false; stream.getTracks().forEach((track) => track.stop()); video.srcObject = null; video.hidden = true; scan.textContent = '카메라로 쿠폰 QR 읽기'; stopScanner = undefined; };
+        stopScanner = () => { active = false; stream.getTracks().forEach((track) => track.stop()); video.srcObject = null; video.hidden = true; scan.textContent = tr('카메라로 쿠폰 QR 읽기'); stopScanner = undefined; };
         await video.play();
         const detector = new Barcode({ formats: ['qr_code'] });
-        scan.textContent = '카메라 닫기'; scan.disabled = false;
+        scan.textContent = tr('카메라 닫기'); scan.disabled = false;
         const read = async () => {
           if (!active) return;
           try {

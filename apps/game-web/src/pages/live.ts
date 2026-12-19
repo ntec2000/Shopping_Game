@@ -1,7 +1,7 @@
 import { play } from '../ui/sfx.ts';
 import { api, ApiFailure, type LiveOverview, type LiveRound } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { rememberLive } from '../ui/live-remind.ts';
 import { inviteButton } from '../ui/invite-share.ts';
@@ -10,8 +10,8 @@ import { auctionTabs } from './bid.ts';
 import { priceChart } from '../ui/pricechart.ts';
 
 const POLL_MS = 2000;
-const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
-const hms = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const hm = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+const hms = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const hueOf = (id: string) => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
@@ -166,8 +166,8 @@ export function livePage(): Page {
     }
     barFill.style.width = `${((c.startPrice - price) / k) * 100}%`;
     const toNext = start + (step + 1) * c.tickMs - now;
-    nextEl.textContent = step >= c.steps ? '최저가예요' : `${Math.ceil(toNext / 1000)}초 후 ${fmtWon(Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * (step + 1)) / c.steps)) / 100) * 100)}`;
-    clockEl.textContent = `남은 시간 ${mmss(Date.parse(c.endsAt) - now)}`;
+    nextEl.textContent = tr(step >= c.steps ? '최저가예요' : `${Math.ceil(toNext / 1000)}초 후 ${fmtWon(Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * (step + 1)) / c.steps)) / 100) * 100)}`);
+    clockEl.textContent = tr(`남은 시간 ${mmss(Date.parse(c.endsAt) - now)}`);
   }
 
   const onVis = () => { if (!document.hidden) void load(); };

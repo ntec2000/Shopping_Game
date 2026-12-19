@@ -1,12 +1,12 @@
 /** 경매 결과·시세 (#/results): 지난 24시간 가격 내림 경매의 낙찰가와 할인율, 상품별 시세. 표시용 금액이며 결제 없음. */
 import { api } from '../api/index.ts';
 import { offPermille, pct, summarize, type LiveOutcomes } from '../auction/results.ts';
-import { fmtNum, fmtWon, h } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { auctionTabs } from './bid.ts';
 import { loading, retryView } from './common.ts';
 
-const hm = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
+const hm = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
 const WHO = { ME: ['나', 'good'], USER: ['회원', 'plain'], AI: ['AI 참여자', 'ai'] } as const;
 
 export function resultsPage(): Page {

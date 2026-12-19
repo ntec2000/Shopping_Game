@@ -3,7 +3,7 @@ import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { shouldShowDailyPopup } from '../ui/daily-popup.ts';
-import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set } from '../ui/dom.ts';
+import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, exTag, loading, retryView, showError } from './common.ts';
 import { GAMES } from './play.ts';
@@ -138,10 +138,10 @@ export function homePage(): Page {
     const meta = h('p', { class: 'row__meta num' }, `오늘 ${t.claimedToday}/${t.dailyLimit}번 받았어요`);
     const paint = () => {
       const left = t.nextClaimAt ? Date.parse(t.nextClaimAt) - Date.now() : 0;
-      if (t.state === 'limit') { btn.disabled = true; btn.textContent = '내일 다시'; return; }
-      if (t.state === 'idle') { btn.disabled = false; btn.textContent = '타이머 시작'; return; }
-      if (left > 0) { btn.disabled = true; btn.textContent = fmtClock(left); btn.setAttribute('aria-label', `${Math.ceil(left / 60000)}분 후 받을 수 있어요`); }
-      else { btn.disabled = false; btn.textContent = '받기'; btn.removeAttribute('aria-label'); }
+      if (t.state === 'limit') { btn.disabled = true; btn.textContent = tr('내일 다시'); return; }
+      if (t.state === 'idle') { btn.disabled = false; btn.textContent = tr('타이머 시작'); return; }
+      if (left > 0) { btn.disabled = true; btn.textContent = fmtClock(left); btn.setAttribute('aria-label', tr(`${Math.ceil(left / 60000)}분 후 받을 수 있어요`)); }
+      else { btn.disabled = false; btn.textContent = tr('받기'); btn.removeAttribute('aria-label'); }
     };
     // 선 위에 받은 횟수를 번호로: 1…dailyLimit. 받은 칸은 채우고, 지금 기다리는 칸까지 선이 차오른다
     const fillLine = h('i', { class: 'tm-line__fill' });

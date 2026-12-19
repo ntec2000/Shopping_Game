@@ -8,7 +8,7 @@ import { api } from '../api/index.ts';
 import { mountTicker, type NewsItem } from '../news/ticker.ts';
 import { art, type ArtKey } from './art.ts';
 import { liveNow, mmss, nextAuctionMs } from './live-time.ts';
-import { h } from './dom.ts';
+import { h, tr } from './dom.ts';
 
 export interface LiveFeed {
   updatedAt: string;
@@ -43,7 +43,7 @@ mountTicker(liveBar, {
 /** 다음 실시간 경매까지 남은 시간 칩 */
 function clockChip(): HTMLElement {
   const v = h('b', { class: 'num' }), el = h('a', { class: 'xchip', href: '#/live' }, art('auction', 28), h('span', {}, '다음 경매'), v);
-  const tick = () => { if (!el.isConnected && el.dataset.on) { clearInterval(t); return; } el.dataset.on = '1'; v.textContent = liveNow() ? '진행 중' : mmss(nextAuctionMs()); };
+  const tick = () => { if (!el.isConnected && el.dataset.on) { clearInterval(t); return; } el.dataset.on = '1'; v.textContent = tr(liveNow() ? '진행 중' : mmss(nextAuctionMs())); };
   const t = setInterval(tick, 1000); tick(); return el;
 }
 /** 홈 전용: 날씨·미세먼지·다음 경매 칩 (공연 정보는 v14에서 뺌) */

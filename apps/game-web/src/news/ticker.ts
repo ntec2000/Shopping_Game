@@ -1,3 +1,4 @@
+import { tr } from '../ui/dom.ts';
 /**
  * 한 줄 공지 티커 (의존성 없음). 리워드 앱과 다른 페이지 삽입용(news-ticker.js)이 같은 코드를 쓴다.
  * - 그림자 DOM + 생성형 스타일시트(adoptedStyleSheets): 바깥 페이지 CSS와 섞이지 않고, CSP style-src 'self'에서도 동작.
@@ -92,7 +93,7 @@ export function mountTicker(host: HTMLElement, opts: TickerOptions): { destroy()
   host.hidden = true;
   const bar = el('div', 'bar');
   bar.setAttribute('role', 'region');
-  bar.setAttribute('aria-label', `${opts.label ?? '공지'} 한 줄 소식`);
+  bar.setAttribute('aria-label', tr(`${opts.label ?? '공지'} 한 줄 소식`));
   const tag = el('span', 'tag'); tag.append(el('span', 'dot'), document.createTextNode(opts.label ?? '공지'));
   tag.setAttribute('aria-hidden', 'true');
   const view = el('div', 'view');

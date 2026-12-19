@@ -6,7 +6,7 @@ import { trackBidRooms } from '../ui/bid-remind.ts';
 import { inviteButton } from '../ui/invite-share.ts';
 import { api } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
-import { fmtNum, h, toast } from '../ui/dom.ts';
+import { fmtNum, h, toast, locale } from '../ui/dom.ts';
 import { priceChart } from '../ui/pricechart.ts';
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
 import { play } from '../ui/sfx.ts';
@@ -14,7 +14,7 @@ import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-const hms = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const hms = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 export function auctionTabs(active: 'live' | 'bid' | 'haggle' | 'solo' | 'results') {
   return h('nav', { class: 'lx-tabs', 'aria-label': '경매 종류' },

@@ -1,14 +1,14 @@
 /** 매장 픽업 주문: 앱에서 고르고 결제는 매장에서 한다. 금액은 서버가 다시 계산한다. */
 import '../orders.css';
 import { api, ApiFailure, type Store } from '../api/index.ts';
-import { fmtNum, fmtWon, h, set, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, set, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 
 export interface Order { id: string; storeId: string; storeName: string; summary: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; pickupAt: string; pickupCode: string; status: string; createdAt: string }
 export const ORDER_STATUS: Record<string, string> = { placed: '매장 확인 중', accepted: '매장이 받았어요', ready: '준비됐어요', picked: '받아 갔어요', canceled: '취소됨', noshow: '찾아가지 않음' };
-const kst = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const kst = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 export const pickupText = (iso: string) => kst.format(new Date(iso));
 /** datetime-local 칸에 넣는 한국 시각 (기기 시간대와 상관없이 매장 시각으로) */
 export const kstInput = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 16);
@@ -71,7 +71,7 @@ export function ordersPage(): Page {
           const cancel = h('button', { type: 'button', class: 'btn btn--ghost btn--block' }, '주문 취소');
           let sure = false;
           cancel.addEventListener('click', () => {
-            if (!sure) { sure = true; cancel.textContent = '한 번 더 누르면 취소돼요'; return; }
+            if (!sure) { sure = true; cancel.textContent = tr('한 번 더 누르면 취소돼요'); return; }
             void withBusy(cancel, async () => { try { await api.raw('POST', `/v1/orders/${o.id}/cancel`, {}); toast('주문을 취소했어요'); } catch (e) { showError(e); } await load(); });
           });
           return h('section', { class: 'sheet', 'aria-label': `${o.storeName} 주문` },
@@ -97,7 +97,7 @@ export function ownerOrders(call: <T>(method: 'GET' | 'POST', path: string, body
       if (stopped) return;
       const open = rows.filter((o) => NEXT[o.status]), fresh = rows.filter((o) => o.status === 'placed').length;
       if (known >= 0 && fresh > known) toast(`새 주문이 ${fmtNum(fresh - known)}건 들어왔어요`);
-      known = fresh; count.textContent = `진행 중 ${fmtNum(open.length)}건`;
+      known = fresh; count.textContent = tr(`진행 중 ${fmtNum(open.length)}건`);
       if (quiet && list.contains(document.activeElement)) return; // 누르려던 버튼이 바뀌지 않게
       set(list, open.length ? null : h('p', { class: 'muted' }, '진행 중인 주문이 없어요.'), ...open.map((o) => h('article', { class: 'od-owner' },
         h('p', { class: 'od-code' }, h('span', {}, `${ORDER_STATUS[o.status]} · ${pickupText(o.pickupAt)}`), h('b', { class: 'num' }, o.pickupCode)), orderLines(o),

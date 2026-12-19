@@ -3,7 +3,7 @@
  * 2048(원작 Gabriele Cirulli, MIT — 규칙만 참고)·클론다이크 솔리테어·프리셀·요트 주사위·해전·네모 로직.
  * 카드 그림은 public/cards/(CC0). 다른 회사 게임 이름·그림은 쓰지 않는다. 포인트와 연결하지 않음.
  */
-import { h } from '../ui/dom.ts';
+import { h, tr } from '../ui/dom.ts';
 import { btn, cardEl, deck, dirs, rand, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
 import { dieEl, setDie } from './cards-art.ts';
 import { canFound, canStack, isRed, nonoClue, slide, yachtBonus, yachtScore, YACHT_CATS } from './3d/rules.ts';
@@ -24,7 +24,7 @@ const g2048 = G('2048', '2048', '같은 숫자를 밀어 합쳐 2048을 만들�
   dirs(c, grid, (d) => {
     if (over || d === 'act') return; const r = slide(b, ({ left: 0, up: 1, right: 2, down: 3 } as const)[d]); if (!r.moved) return;
     b = r.board; score += r.gain; c.sfx(r.gain >= 64 ? 'combo' : r.gain ? 'correct' : 'tap'); paint(add());
-    if (!won && b.flat().includes(2048)) { won = true; m.textContent = '2048 완성! 계속 해도 돼요'; c.sfx('win'); }
+    if (!won && b.flat().includes(2048)) { won = true; m.textContent = tr('2048 완성! 계속 해도 돼요'); c.sfx('win'); }
     if (!canMove()) { over = true; c.end(score); }
   });
   add(); add(); paint(); c.stage.append(hd.el, grid, m);
@@ -113,13 +113,13 @@ const yacht = G('yacht', '요트 주사위', '주사위 5개를 세 번까지 �
   const roll = btn('굴리기', 'btn btn--lg', async () => {
     if (rolls >= 3) return; rolls++; roll.disabled = true; c.sfx('spin');
     for (let k = 0; k < 6; k++) { dice = dice.map((v, i) => hold[i] ? v : 1 + rand(6)); dEls.forEach((b, i) => setDie(b.firstElementChild as HTMLElement, dice[i]!)); await sleep(60); }
-    roll.disabled = rolls >= 3; m.textContent = rolls >= 3 ? '칸을 골라 점수를 적으세요' : `${3 - rolls}번 더 굴릴 수 있어요 · 남길 주사위를 누르세요`; paint();
+    roll.disabled = rolls >= 3; m.textContent = tr(rolls >= 3 ? '칸을 골라 점수를 적으세요' : `${3 - rolls}번 더 굴릴 수 있어요 · 남길 주사위를 누르세요`); paint();
   });
   function paint() {
     dEls.forEach((b, i) => { b.classList.toggle('is-hold', hold[i]!); b.setAttribute('aria-pressed', String(hold[i])); });
     table.replaceChildren(...YACHT_CATS.map((name, k) => { const v = sc[k], pv = rolls ? yachtScore(dice, k) : 0;
       const b = h('button', { type: 'button', class: `wx-yrow${v !== null ? ' is-done' : ''}`, disabled: v !== null || !rolls }, h('span', {}, name), h('b', { class: 'num' }, v !== null ? String(v) : rolls ? `+${pv}` : ''));
-      b.addEventListener('click', () => { sc[k] = pv; rolls = 0; hold = hold.map(() => false); roll.disabled = false; c.sfx(pv ? 'coin' : 'tap'); m.textContent = '굴리기를 누르세요';
+      b.addEventListener('click', () => { sc[k] = pv; rolls = 0; hold = hold.map(() => false); roll.disabled = false; c.sfx(pv ? 'coin' : 'tap'); m.textContent = tr('굴리기를 누르세요');
         if (sc.every((x) => x !== null)) { c.end(total(), `${total()}점${yachtBonus(sc) ? ' (보너스 +35)' : ''}`); } paint(); });
       return b; }));
     hd.set(['점수', total()], ['윗칸', `${sc.slice(0, 6).reduce<number>((a, b) => a + (b ?? 0), 0)}/63`], ['굴림', `${rolls}/3`]);
@@ -150,10 +150,10 @@ const navy = G('navy', '해전', '바다에 숨은 컴퓨터의 배 5척을 먼�
   };
   const fire = async (i: number) => {
     if (busy || over || shotF[i]) return; shotF[i] = 1; shots++; const hit = foe[i]; c.sfx(hit ? 'boom' : 'tap');
-    m.textContent = hit ? (sunk(foe, shotF, hit) ? `${SHIPS[hit - 1]}칸 배를 가라앉혔어요!` : '맞았어요!') : '빗나갔어요'; paint();
+    m.textContent = tr(hit ? (sunk(foe, shotF, hit) ? `${SHIPS[hit - 1]}칸 배를 가라앉혔어요!` : '맞았어요!') : '빗나갔어요'); paint();
     if (!left(foe, shotF)) { over = true; c.end(shots, `${shots}발 만에 이겼어요`); return; }
     busy = true; await sleep(450); const h2 = aiShot(); c.sfx(h2 ? 'hit' : 'tap'); paint(); busy = false;
-    if (!left(mine, shotM)) { over = true; m.textContent = '컴퓨터가 먼저 모두 맞혔어요'; c.sfx('lose'); setTimeout(() => c.end(0, '졌어요 · 다시 도전'), 900); }
+    if (!left(mine, shotM)) { over = true; m.textContent = tr('컴퓨터가 먼저 모두 맞혔어요'); c.sfx('lose'); setTimeout(() => c.end(0, '졌어요 · 다시 도전'), 900); }
   };
   paint(); c.stage.append(hd.el, h('small', { class: 'muted' }, '컴퓨터 바다'), foeEl, m, h('small', { class: 'muted' }, '내 바다'), mineEl);
 });
@@ -177,7 +177,7 @@ const nono = G('nonogram', '네모 로직', '숫자 힌트대로 칸을 칠해 �
     }
     el.replaceChildren(...kids);
   };
-  const mode = btn('칠하기', 'btn btn--line', () => { mark = !mark; mode.textContent = mark ? 'X 표시' : '칠하기'; });
+  const mode = btn('칠하기', 'btn btn--line', () => { mark = !mark; mode.textContent = tr(mark ? 'X 표시' : '칠하기'); });
   paint(); hd.set(['시간', '0초']); c.stage.append(hd.el, el, mode, m);
 });
 

@@ -3,7 +3,7 @@
  * 포인트·할인권과 연결하지 않는다(다른 라운지 게임과 같이 기록만 이 기기에 저장).
  * HexGL은 핵심 코드 파일마다 CC BY-NC 3.0(비상업) 표시가 남아 있어 넣지 않고, 같은 장르 레이싱을 새로 만들었다.
  */
-import { h } from '../ui/dom.ts';
+import { h, tr } from '../ui/dom.ts';
 import type { GameCtx, GameDef } from './kit.ts';
 
 type Mod = { run(c: GameCtx): void };
@@ -13,7 +13,7 @@ function lazy(load: () => Promise<Mod>) {
     let gone = false; c.onDispose(() => { gone = true; });
     const wait = h('p', { class: 'muted gx-note' }, '3D 게임을 불러오는 중…'); c.stage.append(wait);
     load().then((m) => { if (gone) return; wait.remove(); m.run(c); })
-      .catch(() => { wait.textContent = '불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.'; });
+      .catch(() => { wait.textContent = tr('불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.'); });
   };
 }
 const G = (id: string, name: string, desc: string, art: string, unit: string, better: 'high' | 'low', run: (c: GameCtx) => void, credit?: string): GameDef => ({ id, cat: '3d', name, desc, art, unit, better, run, credit });

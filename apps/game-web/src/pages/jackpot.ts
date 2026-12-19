@@ -1,7 +1,7 @@
 import { play } from '../ui/sfx.ts';
 import { api, type FunStatus, type Store } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, prefersReducedMotion, toast, withBusy, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { storePromoCard } from '../ui/storecard.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
@@ -63,7 +63,7 @@ export function jackpotPage(): Page {
         await new Promise((res) => setTimeout(res, fast ? 0 : 1400 + 2 * 500 + 100));
         haptic(r.match >= 2 ? 'success' : 'light', false); play(r.match === 3 ? 'win' : r.match === 2 ? 'coin' : 'lose');
         if (r.match === 3) box.classList.add('is-win', 'is-big'); else if (r.match === 2) box.classList.add('is-win');
-        msg.textContent = r.match === 3 ? `🎉 잭팟! ${fmtNum(r.prize)}P` : r.match === 2 ? `2개 맞춤! ${fmtNum(r.prize)}P` : `아깝다! 참가 ${fmtNum(r.prize)}P`;
+        msg.textContent = tr(r.match === 3 ? `🎉 잭팟! ${fmtNum(r.prize)}P` : r.match === 2 ? `2개 맞춤! ${fmtNum(r.prize)}P` : `아깝다! 참가 ${fmtNum(r.prize)}P`);
         if (r.limited) msg.textContent += ` (오늘 한도로 ${fmtNum(r.credited)}P)`;
         void refreshPoints(r.points);
         if (r.match === 3) { const s = stores[r.reels[0]!]; if (s) setTimeout(() => openModal(storePromoCard(s, { badge: `잭팟 ${fmtNum(r.prize)}P` }), { label: `${s.name} 매장 안내` }), 600); }

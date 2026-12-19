@@ -4,8 +4,8 @@ import { promoBar } from './promo.ts';
 import { liveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
-import { fmtNum, h, prefersReducedMotion, tr } from './dom.ts';
-import { icBack, icChat, icFriends, icGame, icGavel, icHome, icList, icMenu, icMute, icPlay, icSound, icStore, icUser } from './icons.ts';
+import { fmtNum, h, locale, prefersReducedMotion, retr, toast, tr } from './dom.ts';
+import { icBack, icChat, icFriends, icGame, icGavel, icGlobe, icHome, icList, icMenu, icMute, icPlay, icSound, icStore, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
 import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, showAdminLink } from './features.ts';
@@ -56,8 +56,10 @@ function paintClock() {
   const s = Math.ceil(nextAuctionMs() / 1000); liveClock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
 setInterval(paintClock, 1000); paintClock();
 
+const langCode = h('span', { class: 'lang-btn__c' }, 'KO');
+const langBtn = h('button', { class: 'icon-btn lang-btn', type: 'button', 'aria-label': '언어/Language', onclick: () => void import('../talk/lang-ui.ts').then((x) => x.openLang()).catch(() => toast('언어를 불러오지 못했어요', 'err')) }, icGlobe(), langCode);
 /** 언어를 불러온 뒤, 그 전에 만들어진 버튼의 이름을 다시 붙인다 */
-export const relabel = () => { paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
+export const relabel = () => { for (const x of [promoBar, liveBar]) retr(x); langCode.textContent = locale().slice(0, 2).toUpperCase(); paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
 /** 채팅 탭의 안 읽은 수. 톡 화면 묶음이 'kkb-talk' 이벤트로 알려 준다 */
 const talkCount = h('i', { class: 'tab__n num', hidden: true });
 window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); });
@@ -81,7 +83,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     route === '#/' ? null : page.title ?? '');
   const top = h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
-    title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), soundBtn, pointPill);
+    title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 흥정 게임쇼핑' }),
     ...TABS.map(([href, label, ic, re]) => {

@@ -1,7 +1,7 @@
 import { play } from '../ui/sfx.ts';
 import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type RoundView } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
+import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { auctionDetail } from '../ui/auction-detail.ts';
 import { auctionArt, everySecond, exTag, loading, participantsLine, retryView, showError } from './common.ts';
@@ -59,10 +59,10 @@ export function gamePlayPage(auctionId: string): Page {
     const go = h('button', { class: 'btn btn--block', type: 'button' }, '이 가격으로 시작');
     go.addEventListener('click', () => withBusy(go, async () => {
       const raw = input.value.replace(/[^\d]/g, '');
-      if (!raw) { err.textContent = '입찰가를 입력하세요'; input.focus(); return; }
+      if (!raw) { err.textContent = tr('입찰가를 입력하세요'); input.focus(); return; }
       const B = BigInt(raw);
       const min = (P * BigInt(cfg.minBidPermille)) / 1000n;
-      if (B < min || B >= P) { err.textContent = `${fmtWon(min)}부터 ${fmtWon(P - 1n)} 사이로 입력하세요`; input.focus(); return; }
+      if (B < min || B >= P) { err.textContent = tr(`${fmtWon(min)}부터 ${fmtWon(P - 1n)} 사이로 입력하세요`); input.focus(); return; }
       try { round = await api.createRound(a.id, raw); lastSeq = 0; haptic('light', false); play('whoosh'); render(); }
       catch (e) { if (e instanceof ApiFailure) err.textContent = e.message; else showError(e); }
     }));
@@ -131,8 +131,8 @@ export function gamePlayPage(auctionId: string): Page {
       const paint = () => {
         const left = Date.parse(r.nextRequestAt) - Date.now();
         const total = r.cooldownSec * 1000;
-        if (left > 0) { btn.disabled = true; btn.textContent = `다음 요청까지 ${fmtClock(left)}`; fill.style.width = `${(1 - left / total) * 100}%`; }
-        else { btn.disabled = false; btn.textContent = r.items.auto ? '자동으로 깎는 중 · 직접 요청' : '할인 요청'; fill.style.width = '0'; }
+        if (left > 0) { btn.disabled = true; btn.textContent = tr(`다음 요청까지 ${fmtClock(left)}`); fill.style.width = `${(1 - left / total) * 100}%`; }
+        else { btn.disabled = false; btn.textContent = tr(r.items.auto ? '자동으로 깎는 중 · 직접 요청' : '할인 요청'); fill.style.width = '0'; }
         btn.append(fill);
       };
       paint(); tickers.push(paint);

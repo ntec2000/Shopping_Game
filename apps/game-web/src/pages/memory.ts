@@ -1,7 +1,7 @@
 import { play as sfx } from '../ui/sfx.ts';
 import { api, type CardItem, type MemoryGame, type MiniStatus } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtWon, h, prefersReducedMotion, set, withBusy } from '../ui/dom.ts';
+import { fmtClock, fmtWon, h, prefersReducedMotion, set, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
 import { loadStores, productArt } from './play.ts';
@@ -60,7 +60,7 @@ export function memoryPage(storeParam: string | null): Page {
       c.btn.classList.add('is-open');
       c.btn.setAttribute('aria-label', `${item.storeName} ${item.name} ${fmtWon(item.price)}`);
     };
-    const hide = (i: number) => { const c = cards[i]!; c.btn.classList.remove('is-open'); c.btn.setAttribute('aria-label', `카드 ${i + 1}, 뒷면`); };
+    const hide = (i: number) => { const c = cards[i]!; c.btn.classList.remove('is-open'); c.btn.setAttribute('aria-label', tr(`카드 ${i + 1}, 뒷면`)); };
 
     async function flip(i: number) {
       sfx('flip');

@@ -1,7 +1,7 @@
 import { play } from './sfx.ts';
 import { modalOpen } from './modal.ts';
 import { api, type Ad } from '../api/index.ts';
-import { h, prefersReducedMotion } from './dom.ts';
+import { h, prefersReducedMotion, tr } from './dom.ts';
 import { emoji3d } from './emoji3d.ts';
 
 /** 큰 배너 오른쪽 3D 그림: 광고가 가리키는 화면에 맞춰 고른다 */
@@ -90,7 +90,7 @@ export function liveClockLine(host: HTMLElement): HTMLElement {
   const el = h('p', { class: 'adclock', 'aria-live': 'off' }, h('span', {}, '지금 '), now, h('i', { 'aria-hidden': 'true' }, ' · '), h('span', {}, ''), left);
   const lab = el.children[3] as HTMLElement;
   const tick = () => { if (!host.isConnected && el.dataset.on) { clearInterval(t); return; } el.dataset.on = '1';
-    now.textContent = kstClock(); if (liveNow()) { lab.textContent = '경매 '; left.textContent = '진행 중'; el.classList.add('is-live'); } else { el.classList.remove('is-live'); lab.textContent = '다음 경매 시작까지 '; left.textContent = mmss(nextAuctionMs()); } };
+    now.textContent = kstClock(); if (liveNow()) { lab.textContent = tr('경매 '); left.textContent = tr('진행 중'); el.classList.add('is-live'); } else { el.classList.remove('is-live'); lab.textContent = tr('다음 경매 시작까지 '); left.textContent = mmss(nextAuctionMs()); } };
   const t = setInterval(tick, 1000); tick(); return el;
 }
 

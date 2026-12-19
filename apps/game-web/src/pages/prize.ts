@@ -5,7 +5,7 @@
  */
 import { api, type Store } from '../api/index.ts';
 import type { PrizeDraw, PrizeWheel, WalletCoupon } from '../api/prize-mock.ts';
-import { h, toast } from '../ui/dom.ts';
+import { h, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { prizeWheel } from '../ui/prizewheel.ts';
 import { qrImg } from '../ui/qr.ts';
@@ -70,9 +70,9 @@ export function prizePage(): Page {
       try {
         const r = await api.raw<PrizeDraw>('POST', '/v1/prize/draw', { storeId: cur, mode });
         const i = w.slices.findIndex((s) => s.id === r.sliceId);
-        msg.textContent = mode === 'bow' ? '활시위를 당겨요…' : '두근두근…'; play(mode === 'bow' ? 'whoosh' : 'spin');
+        msg.textContent = tr(mode === 'bow' ? '활시위를 당겨요…' : '두근두근…'); play(mode === 'bow' ? 'whoosh' : 'spin');
         await (mode === 'bow' ? wheel.shoot(i) : wheel.spinTo(i)); play(r.win ? 'win' : 'lose');
-        msg.textContent = r.win ? `당첨! ${r.coupon!.title} · 내 지갑에 넣었어요` : '꽝! 내일 또 응모해요';
+        msg.textContent = tr(r.win ? `당첨! ${r.coupon!.title} · 내 지갑에 넣었어요` : '꽝! 내일 또 응모해요');
         openModal(h('div', {}, r.coupon ? h('div', { class: 'wl-qr' }, h('p', { class: 'x-hero__k' }, 'WIN'), h('h2', { class: 'x-h' }, r.coupon.title), h('p', { class: 'muted' }, '내 지갑에 넣었어요. 매장에서 QR을 보여 주세요.')) : h('p', { class: 'x-h' }, '아쉬워요, 꽝!'),
           storePromoCard(store, { badge: r.win ? '당첨 매장' : '오늘의 매장' })), { label: r.win ? '당첨' : '꽝' });
       } catch (e) { showError(e); btns.forEach((x) => (x.disabled = false)); void btn; }

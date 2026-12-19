@@ -5,6 +5,14 @@ type Attrs = Record<string, string | number | boolean | EventListener | undefine
 /** 화면 글 번역. 톡에서 다른 언어를 고르면 바뀐다(talk/i18n). 사람이 쓴 글은 raw()로 넣어 그대로 둔다 */
 export let tr = (s: string) => s;
 export const setTr = (f: (s: string) => string) => { tr = f; };
+/** 언어를 불러오기 전에 만들어 둔 화면을 다시 번역한다 */
+export function retr(root: Node) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n: Node | null = root; n; n = w.nextNode()) {
+    if (n.nodeType === 3) { const to = tr(n.nodeValue ?? ''); if (to !== n.nodeValue) n.nodeValue = to; }
+    else if (n instanceof Element) for (const a of SPOKEN) { const v = n.getAttribute(a); if (v) n.setAttribute(a, tr(v)); }
+  }
+}
 export const raw = (s: string) => document.createTextNode(s);
 export const locale = () => (typeof document !== 'undefined' && document.documentElement.lang) || 'ko-KR';
 const SPOKEN = new Set(['aria-label', 'placeholder', 'title', 'alt']);

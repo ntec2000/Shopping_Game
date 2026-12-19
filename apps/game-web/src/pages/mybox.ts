@@ -3,12 +3,12 @@ import { api, type LiveRound } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
 import { auctionRecords, isMine, recordSummary } from '../auction/mybox.ts';
 import { trackBidRooms } from '../ui/bid-remind.ts';
-import { fmtNum, fmtPoint, fmtWon, h } from '../ui/dom.ts';
+import { fmtNum, fmtPoint, fmtWon, h, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from './common.ts';
 
-const hm = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
-const md = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+const hm = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+const md = new Intl.DateTimeFormat(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
 const left = (ms: number) => ms <= 0 ? '마감' : ms < 60_000 ? `${Math.ceil(ms / 1000)}초 남음` : `${Math.floor(ms / 60_000)}분 남음`;
 
 export function myboxPage(): Page {

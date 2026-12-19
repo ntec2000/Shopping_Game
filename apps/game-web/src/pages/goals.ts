@@ -1,7 +1,7 @@
 /** 목표 진행과 보상은 서버 응답만 표시한다. */
 import '../goals.css';
 import { api, type GoalsDaily, type GoalsTeam, type GoalsClips } from '../api/index.ts';
-import { h, set, toast, withBusy, fmtNum, fmtWon } from '../ui/dom.ts';
+import { h, set, toast, withBusy, fmtNum, fmtWon, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
@@ -74,7 +74,7 @@ export function goalsPage(): Page {
         if (gone || current !== version) return;
         set(body, h('section', { class: 'sheet' }, h('h2', {}, '담은 상품'), h('p', {}, '최대 20개를 7일 동안 보관해요. 주문·할인 예약은 아니에요.'),
           v.rows.length ? h('ul', { class: 'goal-products' }, ...v.rows.map((r) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(r.storeId)}` }, `${r.name} · ${r.storeName}`),
-            h('p', {}, `${fmtWon(r.price)} · ${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).format(new Date(r.expiresAt))}까지`),
+            h('p', {}, `${fmtWon(r.price)} · ${new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).format(new Date(r.expiresAt))}까지`),
             action(`${r.name} 빼기`, '/v1/goals/clips/remove', () => ({ itemId: r.itemId }))))) : h('p', {}, '아직 담은 상품이 없어요.'),
           h('a', { class: 'btn btn--ghost', href: '#/stores' }, '매장 둘러보기')));
       }

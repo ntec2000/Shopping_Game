@@ -2,7 +2,7 @@
  * 홈 첫 화면 위쪽 (v13): 날씨·경매 시계 칩 → 로또 행운 번호(추첨기) → 오늘의 운세·지난 당첨번호 → 오늘의 즐길거리 그림 타일.
  */
 import { api } from '../api/index.ts';
-import { h } from '../ui/dom.ts';
+import { h, tr } from '../ui/dom.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { liveChips } from '../ui/livebar.ts';
@@ -32,7 +32,7 @@ function heroCard(): { el: HTMLElement; dispose: () => void } {
     h('p', { class: 'x-hero__note' }, '지난 당첨 통계로 만든 재미 번호예요 · 당첨을 보장하지 않아요'),
     h('span', { class: 'x-hero__cta' }, '추첨기 돌리기 ▶'), cv);
   const drum = createDrum(cv, { mini: true });
-  void api.lottoDraws().then((d) => { const last = d.draws.reduce((m, r) => Math.max(m, r[0]), 0); if (last && !d.sample) kicker.textContent = `LOTTO LUCKY NUMBER · ${last + 1}회`; }).catch(() => {});
+  void api.lottoDraws().then((d) => { const last = d.draws.reduce((m, r) => Math.max(m, r[0]), 0); if (last && !d.sample) kicker.textContent = tr(`LOTTO LUCKY NUMBER · ${last + 1}회`); }).catch(() => {});
   return { el, dispose: () => drum.dispose() };
 }
 
@@ -56,10 +56,10 @@ function lastDrawCard(): HTMLElement {
   const t = h('p', { class: 'x-card__t' }, '불러오는 중'), row = h('div', { class: 'x-row' }), k = h('p', { class: 'x-card__k' }, '지난 당첨번호');
   void api.lottoDraws().then((d) => {
     const r = [...d.draws].sort((a, b) => b[0] - a[0])[0];
-    if (!r) { t.textContent = '자료 준비 중'; return; }
-    k.textContent = `지난 당첨번호 · ${r[0]}회${d.sample ? ' (예시)' : ''}`; t.textContent = r[1] ? r[1] : '최근 회차';
+    if (!r) { t.textContent = tr('자료 준비 중'); return; }
+    k.textContent = tr(`지난 당첨번호 · ${r[0]}회${d.sample ? ' (예시)' : ''}`); t.textContent = tr(r[1] ? r[1] : '최근 회차');
     row.replaceChildren(...(r.slice(2, 8) as number[]).map((n) => xball(n, 'sm')), h('span', { class: 'lx-plus', 'aria-hidden': 'true' }, '+'), xball(r[8], 'sm'));
-  }).catch(() => { t.textContent = '잠시 후 다시'; });
+  }).catch(() => { t.textContent = tr('잠시 후 다시'); });
   return h('a', { class: 'x-card', href: '#/lotto?tab=history' }, k, t, row, h('p', { class: 'x-card__s' }, '회차별 번호 · 통계 보기 →'));
 }
 

@@ -4,13 +4,13 @@
  */
 import { api } from '../api/index.ts';
 import type { DecorItem, GiftEntry, GiftResult, Grade, MyProfile, Profile } from '../api/social-mock.ts';
-import { fmtNum, fmtPoint, h, toast } from '../ui/dom.ts';
+import { fmtNum, fmtPoint, h, toast, locale } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 
 const THEME_NAME: Record<string, string> = { plain: '기본', mint: '민트', sky: '하늘', peach: '복숭아', night: '밤하늘', forest: '숲' };
-const md = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul' });
+const md = new Intl.DateTimeFormat(locale(), { month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul' });
 
 function card(p: Profile, extra?: HTMLElement): HTMLElement {
   return h('section', { class: `pf pf--${p.theme}`, 'aria-label': `${p.nickname ?? '회원'} 프로필` },

@@ -1,6 +1,6 @@
 import { api, ApiFailure, type HeartbeatInput, type VideoItem, type VideoSession } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
-import { fmtClock, fmtNum, h, svg, toast } from '../ui/dom.ts';
+import { fmtClock, fmtNum, h, svg, toast, tr } from '../ui/dom.ts';
 import { icBack, icCC, icDown, icFlag, icMute, icPause, icPlay, icSound, icUp } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
 import { TALK } from '../talk/flag.ts';
@@ -66,11 +66,11 @@ export function videosPage(): Page {
       const gained = r.credited;
       if (gained > 0) { toast(`영상 시청 ${gained}포인트 적립`); if (list[idx]) list[idx]!.rewarded = true; }
       showPoints(r.points, gained);
-      status.textContent = rewarded ? '적립 완료 · 다음 영상으로 넘겨 보세요' : limitReached ? '오늘 영상 적립(10편)을 다 받았어요' : `끝까지 보면 ${list[idx]?.ad ? r.summary.adPoints : r.summary.points}P`;
+      status.textContent = tr(rewarded ? '적립 완료 · 다음 영상으로 넘겨 보세요' : limitReached ? '오늘 영상 적립(10편)을 다 받았어요' : `끝까지 보면 ${list[idx]?.ad ? r.summary.adPoints : r.summary.points}P`);
       paintRing();
     } catch (e) {
-      if (e instanceof ApiFailure && e.code === 'SESSION_ENDED') { status.textContent = '다른 기기에서 재생 중이라 적립이 멈췄어요'; session = null; }
-      else status.textContent = '연결이 끊겨 이 구간은 적립되지 않아요';
+      if (e instanceof ApiFailure && e.code === 'SESSION_ENDED') { status.textContent = tr('다른 기기에서 재생 중이라 적립이 멈췄어요'); session = null; }
+      else status.textContent = tr('연결이 끊겨 이 구간은 적립되지 않아요');
     }
   }
 
@@ -86,7 +86,7 @@ export function videosPage(): Page {
       session = await api.startVideo(v.id);
       seen = session.creditedMs;
       await beat(playing ? 'playing' : 'paused');
-    } catch { status.textContent = '영상 정보를 불러오지 못했어요'; }
+    } catch { status.textContent = tr('영상 정보를 불러오지 못했어요'); }
     lastFrame = performance.now();
   }
 
@@ -122,7 +122,7 @@ export function videosPage(): Page {
     playing = p;
     const vid = cur();
     if (vid) { if (p) void vid.play().catch(() => {}); else vid.pause(); }
-    reels.forEach((r) => { r.play.replaceChildren(playing ? icPause() : icPlay()); r.play.setAttribute('aria-label', playing ? '일시정지' : '재생'); r.play.style.opacity = playing ? '0' : '1'; });
+    reels.forEach((r) => { r.play.replaceChildren(playing ? icPause() : icPlay()); r.play.setAttribute('aria-label', tr(playing ? '일시정지' : '재생')); r.play.style.opacity = playing ? '0' : '1'; });
     void beat(playing ? 'playing' : 'paused');
   }
 
@@ -149,7 +149,7 @@ export function videosPage(): Page {
       const cc = h('p', { class: 'reel__cc' }, `[자막] ${v.title}`);
       cc.hidden = !captions;
       const mute = h('button', { class: 'icon-btn', type: 'button', 'aria-label': muted ? '소리 켜기' : '소리 끄기' }, muted ? icMute() : icSound());
-      mute.addEventListener('click', () => { muted = !muted; reels.forEach((r) => { if (r.video) r.video.muted = muted; }); mute.replaceChildren(muted ? icMute() : icSound()); mute.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기'); });
+      mute.addEventListener('click', () => { muted = !muted; reels.forEach((r) => { if (r.video) r.video.muted = muted; }); mute.replaceChildren(muted ? icMute() : icSound()); mute.setAttribute('aria-label', tr(muted ? '소리 켜기' : '소리 끄기')); });
       const ccBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '자막 켜고 끄기', 'aria-pressed': String(captions) }, icCC());
       ccBtn.addEventListener('click', () => { captions = !captions; reels.forEach((r) => (r.cc.hidden = !captions)); ccBtn.setAttribute('aria-pressed', String(captions)); });
       const report = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '영상 신고' }, icFlag());

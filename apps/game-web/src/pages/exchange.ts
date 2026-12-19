@@ -1,6 +1,6 @@
 import { api, type Coupon, type ExchangeItem, type LinkCode, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtNum, h, set, toast, withBusy } from '../ui/dom.ts';
+import { fmtClock, fmtNum, h, set, toast, withBusy, tr } from '../ui/dom.ts';
 import { tearCoupon } from '../ui/coupon.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
@@ -64,13 +64,13 @@ export function exchangePage(): Page {
       if (c.linked || !c.code || !c.expiresAt) { void load(); return; }
       const exp = Date.parse(c.expiresAt);
       const left = h('span', { class: 'num' });
-      const tick = () => { const ms = exp - Date.now(); left.textContent = ms > 0 ? `${fmtClock(ms)} 남음` : '만료됨 · 새 코드를 받아 주세요'; };
+      const tick = () => { const ms = exp - Date.now(); left.textContent = tr(ms > 0 ? `${fmtClock(ms)} 남음` : '만료됨 · 새 코드를 받아 주세요'); };
       tick(); stop(); stop = everySecond(tick);
       const copy = h('button', { class: 'btn btn--ghost', type: 'button' }, '복사');
       copy.addEventListener('click', () => { void navigator.clipboard?.writeText(c.code!).catch(() => {}); toast('연결 코드를 복사했어요'); });
       box.replaceChildren(h('code', { class: 'lk__big' }, c.code), h('div', { class: 'lk__row' }, left, copy),
         h('div', { class: 'lk__qr' }, qrImg(c.code, `연결 코드 ${c.code} QR`, 120), h('small', { class: 'muted' }, 'PC에서 보고 있다면 휴대폰 카메라로 찍어 코드를 복사할 수 있어요. 까까바 앱에는 QR 읽기 기능이 없어서 코드는 직접 붙여 넣어 주세요.')));
-      btn.textContent = '새 코드 받기';
+      btn.textContent = tr('새 코드 받기');
     };
     return h('section', { class: 'sheet lk', 'aria-labelledby': 'lk' },
       h('div', { class: 'sheet__head' }, h('h2', { id: 'lk' }, '까까바 앱과 연결')),

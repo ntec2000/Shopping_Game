@@ -1,6 +1,6 @@
 /** v10 화면: 찜·쿠폰 지갑의 매장 경품·동네 매장 */
 import { api, ApiFailure } from '../api/index.ts';
-import { h, set } from '../ui/dom.ts';
+import { h, set, tr } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
@@ -50,7 +50,7 @@ export const nearbyPage = () => page('동네 매장', async (el) => {
   const count = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
   const draw = () => {
     const rows = stores.filter((s) => matchStore(s, area, search.value));
-    count.textContent = `매장 ${rows.length}곳`;
+    count.textContent = tr(`매장 ${rows.length}곳`);
     list.replaceChildren(...(rows.length ? rows.map((s) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(s.id)}` }, h('span', { 'aria-hidden': 'true' }, '🏪'),
       h('span', {}, h('b', {}, s.name), h('br', {}), h('small', { class: 'muted' }, [s.type, s.address].filter(Boolean).join(' · '))), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›'))))
       : [h('li', { class: 'muted', role: 'status' }, '조건에 맞는 매장이 없어요.')]));

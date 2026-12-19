@@ -1,5 +1,5 @@
 import { api, type StoreItem } from '../api/index.ts';
-import { fmtWon, h } from './dom.ts';
+import { fmtWon, h, tr } from './dom.ts';
 import { featureOn } from './features.ts';
 import { LIVE_PERIOD_MS, nextAuctionMs } from './shell.ts';
 
@@ -17,7 +17,7 @@ export function homeHero(): HTMLElement {
     const clock = h('span', { class: 'num' });
     const tick = () => {
       const inLive = Date.now() % LIVE_PERIOD_MS < 600_000, s = Math.ceil(nextAuctionMs() / 1000);
-      clock.textContent = inLive ? '경매 진행 중' : `경매 ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} 뒤`;
+      clock.textContent = tr(inLive ? '경매 진행 중' : `경매 ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} 뒤`);
     };
     let seen = false;
     tick(); const t = setInterval(() => { if (box.isConnected) { seen = true; tick(); } else if (seen) clearInterval(t); }, 1000);

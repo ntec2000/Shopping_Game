@@ -1,4 +1,4 @@
-import { h, toast } from '../ui/dom.ts';
+import { h, toast, tr, locale } from '../ui/dom.ts';
 import { haptic } from '../bridge.ts';
 import type { Page } from '../ui/shell.ts';
 import { MAX, pickLine, rank } from '../lotto/lotto.ts';
@@ -80,7 +80,7 @@ export function lottoPage(): Page {
       await drum.draw(lines[0]!, (n) => { const b = xball(n, 'lg'); b.classList.add('is-pop'); tray.append(b); });
       if (disposed) return;
       lines.forEach((l, i) => out.append(lineRow(l, 'ABCDE'[i]!, notes[i])));
-      play('win'); goBtn.textContent = '번호 다시 뽑기';
+      play('win'); goBtn.textContent = tr('번호 다시 뽑기');
     } catch { if (!disposed) toast('번호를 표시하지 못했어요. 다시 시도해 주세요.', 'err'); }
     finally { busy = false; goBtn.disabled = false; }
   }
@@ -149,9 +149,9 @@ export function lottoPage(): Page {
     const check = h('button', { class: 'btn', type: 'button' }, '역대 확인');
     check.addEventListener('click', () => {
       const ns = parseHistoryLine(mine.value);
-      if (!ns) { res.textContent = '1~45 사이의 서로 다른 번호 6개를 입력해 주세요'; return; }
+      if (!ns) { res.textContent = tr('1~45 사이의 서로 다른 번호 6개를 입력해 주세요'); return; }
       const hits = historyHits(rows, ns), best = hits[0];
-      res.textContent = best ? `역대 ${rows.length}회 중 3개 이상 맞은 회차 ${hits.length}번 · 가장 좋은 기록 ${best.rank}등 (${best.round}회)` : `역대 ${rows.length}회 동안 3개 이상 맞은 적이 없어요`;
+      res.textContent = tr(best ? `역대 ${rows.length}회 중 3개 이상 맞은 회차 ${hits.length}번 · 가장 좋은 기록 ${best.rank}등 (${best.round}회)` : `역대 ${rows.length}회 동안 3개 이상 맞은 적이 없어요`);
       play(best && best.rank <= 3 ? 'win' : 'tick');
     });
     return h('div', { class: 'sheet' },
@@ -225,7 +225,7 @@ export function lottoPage(): Page {
       const copy = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '저장한 번호 복사' }, '복사');
       copy.addEventListener('click', () => { void copyNumbers(s.nums); });
       del.addEventListener('click', () => { const nv = readSaved(); if (nv === null) { toast('저장된 번호를 읽을 수 없어 변경하지 않았어요.', 'err'); return; } nv.splice(i, 1); if (!writeSaved(nv)) toast('저장된 번호를 변경하지 못했어요.', 'err'); paintSaved(); });
-      return h('li', {}, h('b', {}, new Date(s.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })), h('span', { class: 'lx-balls' }, ...s.nums.map((n) => xball(n, 'sm'))),
+      return h('li', {}, h('b', {}, new Date(s.at).toLocaleDateString(locale(), { month: 'numeric', day: 'numeric' })), h('span', { class: 'lx-balls' }, ...s.nums.map((n) => xball(n, 'sm'))),
         h('span', { class: 'lx-res' }, latest ? (r ? `${latest[0]}회 ${r}등` : `${latest[0]}회 낙첨`) : ''), copy, del);
     }) : [h('li', {}, h('span', { class: 'muted' }, '저장한 번호가 없어요. 뽑은 번호 옆 "저장"을 눌러 보세요.'))]));
   }
@@ -237,7 +237,7 @@ export function lottoPage(): Page {
       b.addEventListener('click', () => {
         const next = ((marks[n]! + 1) % 3) as Mark;
         if (next === 1 && fixed().length >= 5) { marks[n] = 2; toast('고정은 5개까지예요. 제외로 바꿨어요'); } else marks[n] = next;
-        b.dataset.mark = ['', 'fix', 'ex'][marks[n]!]!; b.setAttribute('aria-pressed', String(marks[n] !== 0)); b.setAttribute('aria-label', `${n}번 ${['선택 안 함', '고정', '제외'][marks[n]!]}`); play('tap');
+        b.dataset.mark = ['', 'fix', 'ex'][marks[n]!]!; b.setAttribute('aria-pressed', String(marks[n] !== 0)); b.setAttribute('aria-label', tr(`${n}번 ${['선택 안 함', '고정', '제외'][marks[n]!]}`)); play('tap');
       });
       return b;
     }));

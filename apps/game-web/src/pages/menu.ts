@@ -8,8 +8,8 @@ import { readRecent } from '../menu/recent.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { adCarousel, adFeed } from '../ui/ads.ts';
 import { routeOn } from '../ui/features.ts';
-import { play } from '../ui/sfx.ts';
-import { h } from '../ui/dom.ts';
+import { play, setSfx, sfxOn } from '../ui/sfx.ts';
+import { h, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 
 const tile = (i: MenuItem, withPath = false) => {
@@ -76,9 +76,12 @@ export function menuPage(): Page {
   if (cur) paint();
   browse.append(side, pane);
 
+  // 좁은 화면에서는 위쪽 소리 단추가 숨으므로 여기에도 둔다
+  const sound = h('button', { class: 'btn btn--line btn--block mn-sound', type: 'button' }, sfxOn() ? '효과음 끄기' : '효과음 켜기');
+  sound.addEventListener('click', () => { setSfx(!sfxOn()); sound.textContent = tr(sfxOn() ? '효과음 끄기' : '효과음 켜기'); });
   const el = h('div', { class: 'mn' },
     h('form', { class: 'mn-search', role: 'search', onsubmit: (e: Event) => { e.preventDefault(); results.querySelector('a')?.click(); } }, input),
-    recentRow, adCarousel('top'), results, browse,
+    recentRow, adCarousel('top'), results, browse, sound,
     h('p', { class: 'mn-foot' }, '"광고" 표시는 매장·까까바 광고예요. 포인트는 현금으로 바꿀 수 없어요. 3D 그림: Microsoft Fluent Emoji (MIT)'));
   return { el, title: '전체 메뉴' };
 }

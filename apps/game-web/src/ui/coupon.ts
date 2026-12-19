@@ -1,6 +1,6 @@
 // Lucian UX/UI Prompt #298 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#298
 // 뜯어서 받는 할인권: 오른쪽 받기 부분을 누르면 점선을 따라 떨어지고, 코드와 복사 버튼이 드러난다.
-import { fmtNum, h, svg, toast } from './dom.ts';
+import { fmtNum, h, svg, toast, tr } from './dom.ts';
 
 const icCopy = () => svg('svg', { viewBox: '0 0 12 12', 'aria-hidden': 'true' },
   svg('rect', { x: 3.5, y: 3.5, width: 6.5, height: 6.5, rx: 1.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4 }),
@@ -38,7 +38,7 @@ export function tearCoupon(o: TearOpts) {
   });
   cp.addEventListener('click', () => {
     void navigator.clipboard?.writeText(code.textContent ?? '').catch(() => {});
-    cpLabel.textContent = '복사됨'; cp.firstElementChild!.replaceWith(icCheck());
+    cpLabel.textContent = tr('복사됨'); cp.firstElementChild!.replaceWith(icCheck());
     toast('할인권 코드를 복사했어요');
   });
   return root;

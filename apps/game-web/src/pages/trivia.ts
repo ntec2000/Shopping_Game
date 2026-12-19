@@ -4,7 +4,7 @@ import { quizMedia } from '../ui/quizmedia.ts';
 import { api, type TriviaBank, type TriviaReportReason, type TriviaRun } from '../api/index.ts';
 import { openModal } from '../ui/modal.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, prefersReducedMotion, set, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, prefersReducedMotion, set, toast, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { burst, loading, retryView, showError } from './common.ts';
 
@@ -43,7 +43,7 @@ function reportQuestion(runId: string, n: number, q: string, btn: HTMLButtonElem
     b.addEventListener('click', () => withBusy(b, async () => {
       try {
         const r = await api.triviaReport(runId, n, k);
-        m.close(); btn.disabled = true; btn.textContent = '신고함';
+        m.close(); btn.disabled = true; btn.textContent = tr('신고함');
         toast(r.duplicate ? '이미 신고한 문제예요' : '신고했어요. 확인 후 고칠게요');
       } catch (e) { showError(e); }
     }));

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { play } from '../ui/sfx.ts';
-import { prefersReducedMotion } from '../ui/dom.ts';
+import { prefersReducedMotion, tr } from '../ui/dom.ts';
 import type { Drum } from './drum.ts';
 
 const TONE = (n: number) => n <= 10 ? '#fbc400' : n <= 20 ? '#4fa8f0' : n <= 30 ? '#ff5f55' : n <= 40 ? '#a9a9a9' : '#6fcf5f';
@@ -43,7 +43,7 @@ export function createDrum3d(): { drum: Drum; el: HTMLCanvasElement } | null {
   try { renderer = new THREE.WebGLRenderer({ antialias: !lowEnd(), alpha: true, powerPreference: 'high-performance' }); } catch { return null; }
   renderer.setPixelRatio(Math.min(lowEnd() ? 1.25 : 1.5, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const el = renderer.domElement; el.setAttribute('role', 'img'); el.setAttribute('aria-label', '번호 공 45개가 도는 3D 추첨기');
+  const el = renderer.domElement; el.setAttribute('role', 'img'); el.setAttribute('aria-label', tr('번호 공 45개가 도는 3D 추첨기'));
   el.classList.add('lx-3d');
 
   const scene = new THREE.Scene();

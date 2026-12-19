@@ -1,6 +1,6 @@
 // 무료 게임 15종: 포인트 없이 즐기는 짧은 게임. 모두 이 저장소에서 직접 만든 것(외부 코드·그림 없음).
 // 판정은 화면에서만 하므로 보상을 주지 않는다. 최고 기록은 이 기기(localStorage)에만 남긴다.
-import { h, set } from '../ui/dom.ts';
+import { h, set, tr } from '../ui/dom.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { readGameNumber } from '../games/storage.ts';
 import { play } from '../ui/sfx.ts';
@@ -26,11 +26,11 @@ const reaction: Game = { id: 'reaction', icon: '⚡', name: '반응 속도', des
     const pad = h('button', { class: 'arc-pad', type: 'button' }, '누르면 시작');
     let state: 'idle' | 'wait' | 'go' = 'idle', t0 = 0, timer = 0; const times: number[] = [];
     pad.addEventListener('pointerdown', () => {
-      if (state === 'idle') { state = 'wait'; pad.className = 'arc-pad is-wait'; pad.textContent = '초록색이 되면 누르세요'; timer = window.setTimeout(() => { state = 'go'; t0 = performance.now(); pad.className = 'arc-pad is-go'; pad.textContent = '지금!'; play('tick'); }, 900 + rand(2200)); }
-      else if (state === 'wait') { clearTimeout(timer); state = 'idle'; pad.className = 'arc-pad is-bad'; pad.textContent = '너무 빨라요! 다시 누르기'; play('wrong'); }
+      if (state === 'idle') { state = 'wait'; pad.className = 'arc-pad is-wait'; pad.textContent = tr('초록색이 되면 누르세요'); timer = window.setTimeout(() => { state = 'go'; t0 = performance.now(); pad.className = 'arc-pad is-go'; pad.textContent = tr('지금!'); play('tick'); }, 900 + rand(2200)); }
+      else if (state === 'wait') { clearTimeout(timer); state = 'idle'; pad.className = 'arc-pad is-bad'; pad.textContent = tr('너무 빨라요! 다시 누르기'); play('wrong'); }
       else { const ms = Math.round(performance.now() - t0); times.push(ms); play('correct'); state = 'idle';
         if (times.length >= 3) return done(Math.round(times.reduce((a, b) => a + b) / 3));
-        pad.className = 'arc-pad'; pad.textContent = `${ms}ms · ${times.length}/3 · 누르면 다음`; }
+        pad.className = 'arc-pad'; pad.textContent = tr(`${ms}ms · ${times.length}/3 · 누르면 다음`); }
     });
     set(stage, pad); return () => clearTimeout(timer);
   } };
@@ -60,7 +60,7 @@ const stroop: Game = { id: 'stroop', icon: '🎨', name: '색 이름', desc: '�
       word.textContent = COLORS[w]![0]; word.style.color = COLORS[ink]![1];
       opts.replaceChildren(...COLORS.map(([n], i) => { const b = btn(n, 'chip'); b.addEventListener('click', () => { if (i === ink) { score++; play('correct'); } else { score = Math.max(0, score - 1); play('wrong'); } next(); }); return b; }));
     };
-    const t = window.setInterval(() => { const s = Math.ceil((end - performance.now()) / 1000); left.textContent = `${s}초 · ${score}점`; if (s <= 0) { clearInterval(t); done(score); } }, 200);
+    const t = window.setInterval(() => { const s = Math.ceil((end - performance.now()) / 1000); left.textContent = tr(`${s}초 · ${score}점`); if (s <= 0) { clearInterval(t); done(score); } }, 200);
     next(); set(stage, word, opts, left); return () => clearInterval(t);
   } };
 
@@ -68,14 +68,14 @@ const stroop: Game = { id: 'stroop', icon: '🎨', name: '색 이름', desc: '�
 const simon: Game = { id: 'simon', icon: '🧩', name: '기억 패턴', desc: '켜진 순서를 그대로 따라 해요', rec: { better: 'high', unit: '단계' },
   run(stage, done) {
     const tones = [330, 392, 494, 587];
-    const pads = tones.map((_, i) => btn('', `arc-simon arc-simon--${i}`)); pads.forEach((b, i) => b.setAttribute('aria-label', `${i + 1}번 칸`));
+    const pads = tones.map((_, i) => btn('', `arc-simon arc-simon--${i}`)); pads.forEach((b, i) => b.setAttribute('aria-label', tr(`${i + 1}번 칸`)));
     const info = h('p', { class: 'arc-sub' }, '잘 보세요');
     const seq: number[] = []; let pos = 0, busy = true, alive = true;
     const flash = (i: number) => { pads[i]!.classList.add('is-on'); play('flip'); setTimeout(() => pads[i]!.classList.remove('is-on'), 320); };
     const round = async () => {
-      busy = true; seq.push(rand(4)); pos = 0; info.textContent = `${seq.length}단계 · 잘 보세요`;
+      busy = true; seq.push(rand(4)); pos = 0; info.textContent = tr(`${seq.length}단계 · 잘 보세요`);
       for (const i of seq) { await new Promise((r) => setTimeout(r, 520)); if (!alive) return; flash(i); }
-      busy = false; info.textContent = '따라 누르세요';
+      busy = false; info.textContent = tr('따라 누르세요');
     };
     pads.forEach((p, i) => p.addEventListener('click', () => {
       if (busy) return; flash(i);
@@ -89,11 +89,11 @@ const simon: Game = { id: 'simon', icon: '🧩', name: '기억 패턴', desc: '�
 const mole: Game = { id: 'mole', icon: '🔨', name: '두더지 잡기', desc: '튀어나오면 재빨리 눌러요', rec: { better: 'high', unit: '마리' },
   run(stage, done) {
     let score = 0; const end = performance.now() + 30_000;
-    const holes = Array.from({ length: 9 }, () => btn('', 'arc-hole')); holes.forEach((b, i) => b.setAttribute('aria-label', `${i + 1}번 구멍`));
+    const holes = Array.from({ length: 9 }, () => btn('', 'arc-hole')); holes.forEach((b, i) => b.setAttribute('aria-label', tr(`${i + 1}번 구멍`)));
     const info = h('p', { class: 'arc-sub num' });
     holes.forEach((b) => b.addEventListener('pointerdown', () => { if (!b.classList.contains('is-up')) return; b.classList.remove('is-up'); b.classList.add('is-hit'); setTimeout(() => b.classList.remove('is-hit'), 200); score++; play('hit'); }));
     const t = window.setInterval(() => {
-      const left = Math.ceil((end - performance.now()) / 1000); info.textContent = `${left}초 · ${score}마리`;
+      const left = Math.ceil((end - performance.now()) / 1000); info.textContent = tr(`${left}초 · ${score}마리`);
       if (left <= 0) { clearInterval(t); return done(score); }
       const b = holes[rand(9)]!; if (!b.classList.contains('is-up')) { b.classList.add('is-up'); setTimeout(() => b.classList.remove('is-up'), 650 + rand(400)); }
     }, 420);
@@ -112,7 +112,7 @@ const calc: Game = { id: 'calc', icon: '➗', name: '빠른 계산', desc: '30�
       const set4 = new Set([ans]); while (set4.size < 4) set4.add(ans + (rand(2) ? 1 : -1) * (1 + rand(9)));
       opts.replaceChildren(...shuffle([...set4]).map((v) => { const b2 = btn(String(v), 'chip num'); b2.addEventListener('click', () => { if (v === ans) { score++; play('correct'); } else play('wrong'); next(); }); return b2; }));
     };
-    const t = window.setInterval(() => { const s = Math.ceil((end - performance.now()) / 1000); info.textContent = `${s}초 · ${score}개`; if (s <= 0) { clearInterval(t); done(score); } }, 200);
+    const t = window.setInterval(() => { const s = Math.ceil((end - performance.now()) / 1000); info.textContent = tr(`${s}초 · ${score}개`); if (s <= 0) { clearInterval(t); done(score); } }, 200);
     next(); set(stage, q, opts, info); return () => clearInterval(t);
   } };
 
@@ -124,7 +124,7 @@ const slide: Game = { id: 'slide', icon: '🧱', name: '슬라이드 퍼즐', de
     for (let k = 0; k < 160; k++) { const z = s.indexOf(0), m = nb(z); const j = m[rand(m.length)]!; [s[z], s[j]] = [s[j]!, s[z]!]; }
     const grid = h('div', { class: 'arc-grid arc-grid--3' }), info = h('p', { class: 'arc-sub num' });
     const paint = () => {
-      info.textContent = `${moves}번 움직임`;
+      info.textContent = tr(`${moves}번 움직임`);
       grid.replaceChildren(...s.map((v, i) => { const b = btn(v ? String(v) : '', `arc-tile num${v ? '' : ' is-empty'}`);
         b.addEventListener('click', () => { const z = s.indexOf(0); if (!nb(z).includes(i)) return; [s[z], s[i]] = [s[i]!, 0]; moves++; play('tap'); paint();
           if (s.join() === '1,2,3,4,5,6,7,8,0') done(moves); });
@@ -161,7 +161,7 @@ const stopwatch: Game = { id: 'stop5', icon: '⏱️', name: '정확히 5초', d
     let t0 = 0, raf = 0;
     const tick = () => { const s = (performance.now() - t0) / 1000; disp.textContent = s < 1.5 ? s.toFixed(2) : '?.??'; raf = requestAnimationFrame(tick); };
     b.addEventListener('click', () => {
-      if (!t0) { t0 = performance.now(); b.textContent = '멈추기'; play('tick'); raf = requestAnimationFrame(tick); return; }
+      if (!t0) { t0 = performance.now(); b.textContent = tr('멈추기'); play('tick'); raf = requestAnimationFrame(tick); return; }
       cancelAnimationFrame(raf); const ms = performance.now() - t0; disp.textContent = (ms / 1000).toFixed(2);
       const diff = Math.round(Math.abs(ms - 5000)); play(diff < 100 ? 'win' : diff < 400 ? 'coin' : 'lose'); b.disabled = true; setTimeout(() => done(diff), 600);
     });
@@ -176,7 +176,7 @@ const rps: Game = { id: 'rps', icon: '✌️', name: '가위바위보', desc: '�
     const opts = h('div', { class: 'arc-opts' }, ...H.map((t, i) => { const b = btn(t, 'chip'); b.addEventListener('click', () => {
       if (n >= 5) return; const c = rand(3), r = (i - c + 3) % 3; n++; if (r === 1) w++;
       show.textContent = `${H[i]!.split(' ')[0]} vs ${H[c]!.split(' ')[0]}`; play(r === 1 ? 'correct' : r === 2 ? 'wrong' : 'tap');
-      info.textContent = `${n}판 · ${w}승 · ${r === 1 ? '이김' : r === 2 ? '짐' : '비김'}`; if (n >= 5) setTimeout(() => done(w), 700); }); return b; }));
+      info.textContent = tr(`${n}판 · ${w}승 · ${r === 1 ? '이김' : r === 2 ? '짐' : '비김'}`); if (n >= 5) setTimeout(() => done(w), 700); }); return b; }));
     set(stage, show, opts, info); return () => {};
   } };
 
@@ -191,15 +191,15 @@ const cashier: Game = { id: 'cashier', icon: '🧾', name: '꼬마 계산원', d
       const k = 1 + rand(3), picks = shuffle([...ITEMS]).slice(0, k), total = picks.reduce((a, x) => a + x[2], 0);
       const paid = MONEY.find((m) => m >= total && (m > total || rand(2))) ?? Math.ceil(total / 10000) * 10000;
       change = paid - total; give = 0;
-      cart.textContent = `${n + 1}/5번째 손님 · ${picks.map((x) => `${x[0]} ${x[1]} ${x[2].toLocaleString()}원`).join(', ')}`;
-      bill.textContent = `합계 ${total.toLocaleString()}원 · 받은 돈 ${paid.toLocaleString()}원`; show();
+      cart.textContent = tr(`${n + 1}/5번째 손님 · ${picks.map((x) => `${x[0]} ${x[1]} ${x[2].toLocaleString()}원`).join(', ')}`);
+      bill.textContent = tr(`합계 ${total.toLocaleString()}원 · 받은 돈 ${paid.toLocaleString()}원`); show();
     };
-    const show = () => { gv.textContent = `건넬 거스름돈 ${give.toLocaleString()}원`; };
+    const show = () => { gv.textContent = tr(`건넬 거스름돈 ${give.toLocaleString()}원`); };
     const opts = h('div', { class: 'arc-opts' }, ...MONEY.slice(1).map((m) => { const b = btn(`+${m.toLocaleString()}`, 'chip num'); b.addEventListener('click', () => { give += m; play('tap'); show(); }); return b; }));
     const undo = btn('다시 세기', 'btn btn--line'); undo.addEventListener('click', () => { give = 0; show(); });
     const ok = btn('건네기', 'btn btn--mint');
     ok.addEventListener('click', () => {
-      if (give !== change) { penalty += 5; play('wrong'); gv.textContent = `거스름돈은 ${change.toLocaleString()}원이에요 (+5초)`; give = 0; return; }
+      if (give !== change) { penalty += 5; play('wrong'); gv.textContent = tr(`거스름돈은 ${change.toLocaleString()}원이에요 (+5초)`); give = 0; return; }
       play('correct'); if (++n >= 5) return done(Math.round((performance.now() - t0) / 100) / 10 + penalty); next();
     });
     set(stage, cart, bill, gv, opts, h('div', { class: 'lrow' }, undo, ok)); next(); return () => {};
@@ -231,7 +231,7 @@ const merge: Game = { id: 'merge', icon: '➕', name: '숫자 합치기', desc: 
     let b = Array<number>(16).fill(0), score = 0; const end = performance.now() + 180_000;
     const add = () => { const e = b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0); if (e.length) b[e[rand(e.length)]!] = rand(10) ? 2 : 4; };
     const grid = h('div', { class: 'arc-grid arc-grid--4' }), info = h('p', { class: 'arc-sub num' });
-    const draw = () => { grid.replaceChildren(...b.map((v) => h('div', { class: `arc-tile${v ? ' is-on' : ''}` }, v ? String(v) : ''))); info.textContent = `${score}점`; };
+    const draw = () => { grid.replaceChildren(...b.map((v) => h('div', { class: `arc-tile${v ? ' is-on' : ''}` }, v ? String(v) : ''))); info.textContent = tr(`${score}점`); };
     const line = (a: number[]) => { const n = a.filter(Boolean); for (let i = 0; i < n.length - 1; i++) if (n[i] === n[i + 1]) { n[i]! *= 2; score += n[i]!; n.splice(i + 1, 1); } while (n.length < 4) n.push(0); return n; };
     const move = (d: 'l' | 'r' | 'u' | 'd') => {
       if (performance.now() > end) return done(score);
@@ -251,7 +251,7 @@ const merge: Game = { id: 'merge', icon: '➕', name: '숫자 합치기', desc: 
     grid.addEventListener('pointerup', (e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u')); });
     const key = (e: KeyboardEvent) => { const m = ({ ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' } as const)[e.key as 'ArrowLeft']; if (m) { e.preventDefault(); move(m); } };
     window.addEventListener('keydown', key);
-    const pad = h('div', { class: 'arc-opts' }, ...(['l', 'u', 'd', 'r'] as const).map((d) => { const x = btn({ l: '←', u: '↑', d: '↓', r: '→' }[d], 'chip'); x.setAttribute('aria-label', { l: '왼쪽', u: '위', d: '아래', r: '오른쪽' }[d]); x.addEventListener('click', () => move(d)); return x; }));
+    const pad = h('div', { class: 'arc-opts' }, ...(['l', 'u', 'd', 'r'] as const).map((d) => { const x = btn({ l: '←', u: '↑', d: '↓', r: '→' }[d], 'chip'); x.setAttribute('aria-label', tr({ l: '왼쪽', u: '위', d: '아래', r: '오른쪽' }[d])); x.addEventListener('click', () => move(d)); return x; }));
     add(); add(); draw(); set(stage, info, grid, pad, h('p', { class: 'arc-sub' }, '밀어서(스와이프) 또는 화살표로 움직여요'));
     return () => window.removeEventListener('keydown', key);
   } };
@@ -277,7 +277,7 @@ const catcher: Game = { id: 'catch', icon: '🛒', name: '장바구니 받기', 
         if (d.y > H) { d.el.remove(); drops.splice(i, 1); continue; }
         d.el.style.transform = `translate(${(d.x / W) * 100}cqw, ${d.y}px)`;
       }
-      cart.style.left = `${(cx / W) * 100}%`; info.textContent = `${got}개 · ${Math.max(0, Math.ceil((end - t) / 1000))}초`;
+      cart.style.left = `${(cx / W) * 100}%`; info.textContent = tr(`${got}개 · ${Math.max(0, Math.ceil((end - t) / 1000))}초`);
       raf = requestAnimationFrame(tick);
     };
     set(stage, info, field, h('p', { class: 'arc-sub' }, '화면을 좌우로 움직여요. 💣는 -3개')); raf = requestAnimationFrame(tick);
@@ -302,7 +302,7 @@ const maze: Game = { id: 'maze', icon: '🧭', name: '미로 탈출', desc: '출
     const go = (d: number) => { if (walls[me]![d]) { play('wrong'); return; } me += DY[d]! * N + DX[d]!; play('tap'); draw(); if (me === N * N - 1) done(Math.round((performance.now() - t0) / 100) / 10); };
     const key = (e: KeyboardEvent) => { const d = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key); if (d >= 0) { e.preventDefault(); go(d); } };
     window.addEventListener('keydown', key);
-    const pad = h('div', { class: 'arc-opts' }, ...[3, 0, 2, 1].map((d) => { const x = btn('←↑↓→'[[3, 0, 2, 1].indexOf(d)]!, 'chip'); x.setAttribute('aria-label', ['위', '오른쪽', '아래', '왼쪽'][d]!); x.addEventListener('click', () => go(d)); return x; }));
+    const pad = h('div', { class: 'arc-opts' }, ...[3, 0, 2, 1].map((d) => { const x = btn('←↑↓→'[[3, 0, 2, 1].indexOf(d)]!, 'chip'); x.setAttribute('aria-label', tr(['위', '오른쪽', '아래', '왼쪽'][d]!)); x.addEventListener('click', () => go(d)); return x; }));
     draw(); set(stage, grid, pad); return () => window.removeEventListener('keydown', key);
   } };
 

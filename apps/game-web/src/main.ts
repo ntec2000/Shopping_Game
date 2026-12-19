@@ -154,7 +154,8 @@ const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToke
 if (socialReturn) {
   void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; toast('간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));
 } else {
-  let chosen = false; try { chosen = TALK && !!localStorage.getItem('kkb-talk-lang'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  let want: string | null = null; try { want = localStorage.getItem('kkb-talk-lang'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  const chosen = !/^ko/i.test(want ?? navigator.language); // 고른 언어, 없으면 휴대폰 설정 언어
   const ready = chosen ? import('./talk/i18n/index.ts').then((x) => x.setLang(x.savedLang())).then(relabel).catch(() => {}) : null; // 번역을 못 받으면 한국어로 연다
   void Promise.all([loadFeatures(), ready]).finally(navigate);
 }

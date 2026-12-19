@@ -1,10 +1,10 @@
 import { api } from '../api/index.ts';
-import { fmtNum, h } from '../ui/dom.ts';
+import { fmtNum, h, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { monthlyTotals } from '../market/rules.ts';
 
-const dt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dt = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export function historyPage(): Page {
   const el = h('div', {});

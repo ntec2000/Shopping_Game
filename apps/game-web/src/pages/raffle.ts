@@ -1,5 +1,5 @@
 import { api, type RaffleView } from '../api/index.ts';
-import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
@@ -12,7 +12,7 @@ export function rafflePage(): Page {
   const tick = () => {
     if (!v) return;
     const t = Math.max(0, Math.floor((Date.parse(v.drawAt) - Date.now()) / 1000)), d = Math.floor(t / 86400), p = (n: number) => String(n).padStart(2, '0');
-    clock.textContent = t ? `${d ? `${d}일 ` : ''}${p(Math.floor(t / 3600) % 24)}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : '추첨 중';
+    clock.textContent = tr(t ? `${d ? `${d}일 ` : ''}${p(Math.floor(t / 3600) % 24)}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : '추첨 중');
   };
   const timer = window.setInterval(tick, 1000);
   async function load() {

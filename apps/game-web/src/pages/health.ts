@@ -1,6 +1,6 @@
 import { api } from '../api/index.ts';
 import { kstDay } from '../config.ts';
-import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { HEALTH_MIN, HEALTH_POINTS } from '../extras/extras.ts';
@@ -27,9 +27,9 @@ export function healthPage(): Page {
     const out = h('b', { class: 'num hl-clock', 'aria-live': 'polite' }, `${min}:00`);
     const btn = h('button', { type: 'button', class: 'btn btn--mint' }, `${label} ${min}분 시작`);
     btn.addEventListener('click', () => {
-      if (timer) { clearInterval(timer); timer = 0; btn.textContent = `${label} ${min}분 시작`; out.textContent = `${min}:00`; return; }
+      if (timer) { clearInterval(timer); timer = 0; btn.textContent = tr(`${label} ${min}분 시작`); out.textContent = `${min}:00`; return; }
       const end = Date.now() + min * 60_000;
-      btn.textContent = '그만하기';
+      btn.textContent = tr('그만하기');
       timer = window.setInterval(() => {
         const t = Math.max(0, Math.ceil((end - Date.now()) / 1000));
         out.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -44,7 +44,7 @@ export function healthPage(): Page {
     const res = h('p', { class: 'muted', 'aria-live': 'polite' });
     const btns = q.a.map((a, i) => {
       const b = h('button', { type: 'button', class: 'chip' }, a);
-      b.addEventListener('click', () => { for (const x of btns) x.disabled = true; b.setAttribute('aria-pressed', 'true'); res.textContent = `${i === q.ok ? '⭕ 정답' : '❌ 아쉬워요'} · ${q.why}`; });
+      b.addEventListener('click', () => { for (const x of btns) x.disabled = true; b.setAttribute('aria-pressed', 'true'); res.textContent = tr(`${i === q.ok ? '⭕ 정답' : '❌ 아쉬워요'} · ${q.why}`); });
       return b;
     });
     return h('section', { class: 'sheet', 'aria-labelledby': 'hl-q' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-q' }, '오늘의 건강 상식')), h('p', {}, q.q), h('div', { class: 'hl-quiz' }, ...btns), res,
@@ -55,7 +55,7 @@ export function healthPage(): Page {
     const s = loadHealth(), today = day(), d: HealthDay = { ...empty(), ...s.days[today] }, g = s.goals, n = doneCount(d, g);
     const claim = h('button', { type: 'button', class: 'btn btn--block btn--lg', disabled: n < HEALTH_MIN }, n < HEALTH_MIN ? `${HEALTH_MIN}개 달성하면 +${HEALTH_POINTS}P (${n}/${HEALTH_MIN})` : `건강 미션 ${HEALTH_POINTS}P 받기`);
     claim.addEventListener('click', () => void withBusy(claim, async () => {
-      try { const r = await api.healthClaim(n); play('coin'); toast(`건강 미션 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); claim.textContent = '오늘 보상 받음'; claim.disabled = true; } catch (e) { showError(e); }
+      try { const r = await api.healthClaim(n); play('coin'); toast(`건강 미션 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); claim.textContent = tr('오늘 보상 받음'); claim.disabled = true; } catch (e) { showError(e); }
     }));
     const cups = h('div', { class: 'hl-cups', role: 'group', 'aria-label': `물 ${d.water}/${g.water}잔` }, ...Array.from({ length: Math.max(g.water, d.water) }, (_, i) => {
       const b = h('button', { type: 'button', class: `hl-cup${i < d.water ? ' is-on' : ''}`, 'aria-label': `물 ${i + 1}잔`, 'aria-pressed': String(i < d.water) }, '💧');

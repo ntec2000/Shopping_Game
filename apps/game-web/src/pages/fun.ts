@@ -4,7 +4,7 @@ import { openModal } from '../ui/modal.ts';
 import { storePromoCard } from '../ui/storecard.ts';
 import { loadStores } from './play.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
 import { giftBox } from '../ui/giftbox.ts';
 import { prizeWheel } from '../ui/prizewheel.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
@@ -31,12 +31,12 @@ export function funPage(): Page {
     btn.addEventListener('click', () => withBusy(btn, async () => {
       try {
         const res = await api.funPlay('roulette');
-        msg.textContent = '두근두근…';
+        msg.textContent = tr('두근두근…');
         await wheel.spinTo(res.slot ?? 0); haptic('success', false); play('win');
         showStore(res.slot ?? 0, res.prize);
-        msg.textContent = res.limited ? `${fmtNum(res.prize)}P 당첨! 오늘 한도로 ${fmtNum(res.credited)}P만 받았어요` : `${fmtNum(res.prize)}P 당첨!`;
+        msg.textContent = tr(res.limited ? `${fmtNum(res.prize)}P 당첨! 오늘 한도로 ${fmtNum(res.credited)}P만 받았어요` : `${fmtNum(res.prize)}P 당첨!`);
         toast(`룰렛 +${fmtNum(res.credited)}P`); void refreshPoints(res.points);
-        btn.textContent = '내일 다시 돌릴 수 있어요'; btn.dataset.done = '1';
+        btn.textContent = tr('내일 다시 돌릴 수 있어요'); btn.dataset.done = '1';
       } catch (e) { showError(e); }
     }).then(() => { if (btn.dataset.done) btn.disabled = true; }));
     return h('section', { class: 'sheet fun', 'aria-labelledby': 'fun-r' },
@@ -56,7 +56,7 @@ export function funPage(): Page {
         await box.open(res.prize); haptic('success', false); play('win');
         const gs = cat[Math.floor(Math.random() * cat.length)]; if (gs) openModal(storePromoCard(gs, { badge: `깜짝 선물 ${fmtNum(res.prize)}P` }), { label: `${gs.name} 매장 안내` });
         toast(`선물 +${fmtNum(res.credited)}P`); void refreshPoints(res.points);
-        btn.textContent = '내일 새 상자가 와요'; btn.dataset.done = '1';
+        btn.textContent = tr('내일 새 상자가 와요'); btn.dataset.done = '1';
       } catch (e) { showError(e); }
     }).then(() => { if (btn.dataset.done) btn.disabled = true; });
     btn.addEventListener('click', open);

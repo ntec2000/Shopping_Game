@@ -1,7 +1,7 @@
 // 경매 상품 상세: 리셀·리퍼브·가격비교 몰의 "항목 구성"만 참고 (상태 등급, 정가 대비, 가격 추이, 검수, 구성품, 알림).
 // 값은 모두 게임용 예시이고, 가격 추이도 실제 거래 기록이 아니라 상품 id로 만든 예시 곡선이다.
 import type { Auction } from '../api/index.ts';
-import { fmtWon, h, svg, toast } from './dom.ts';
+import { fmtWon, h, svg, toast, tr } from './dom.ts';
 
 const COND_TONE: Record<string, string> = { 새상품: 'new', 미개봉: 'new', '이월 새상품': 'new', 전시: 'disp', 리퍼브: 'refurb' };
 const COND_HELP: Record<string, string> = {
@@ -41,7 +41,7 @@ export function auctionDetail(a: Auction) {
   bell.addEventListener('click', () => {
     on = !on; const list = watched().filter((x) => x !== a.id); if (on) list.push(a.id);
     try { localStorage.setItem(WATCH, JSON.stringify(list.slice(-30))); } catch { /* 무시 */ }
-    bell.setAttribute('aria-pressed', String(on)); bell.textContent = on ? '알림 받는 중' : '경매 열리면 알림';
+    bell.setAttribute('aria-pressed', String(on)); bell.textContent = tr(on ? '알림 받는 중' : '경매 열리면 알림');
     toast(on ? '이 상품 경매가 열리면 알려 드릴게요 (미리보기)' : '알림을 껐어요');
   });
   const photos = (a.photos ?? (a.img ? [a.img] : [])).filter(Boolean);

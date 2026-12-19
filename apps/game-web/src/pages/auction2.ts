@@ -1,7 +1,7 @@
 import '../auction2.css';
 import { api, type Auction2Mode, type Auction2Room, type Auction2Rooms } from '../api/index.ts';
 import { verifyCandy } from '../auction/auction2-proof.ts';
-import { fmtNum, fmtWon, h, set, withBusy } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, set, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
@@ -13,7 +13,7 @@ const rules = {
   unique: '10원 단위로 서로 다른 금액을 5번까지 써요. 다른 사람과 겹치지 않은 가장 낮은 금액이 이겨요. 겹치는지는 마감 뒤 판정해요.',
   candy: '100원씩 더 높게 불러요. 마지막 1분 중 서버가 미리 정한 순간에 끝나요. 마감 시각은 끝난 뒤 확인할 수 있어요.',
 };
-const time = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(iso));
+const time = (iso: string) => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(iso));
 
 export function auction2Page(): Page {
   const el = h('div', { class: 'a2' });
@@ -36,7 +36,7 @@ export function auction2Page(): Page {
     buttons.forEach((b, i) => { b.setAttribute('aria-selected', String(modes[i] === mode)); b.tabIndex = modes[i] === mode ? 0 : -1; });
     panel.setAttribute('aria-labelledby', `a2-tab-${mode}`); render();
   }
-  const error = (e: unknown) => { message.textContent = e instanceof Error ? e.message : '다시 시도해 주세요'; };
+  const error = (e: unknown) => { message.textContent = tr(e instanceof Error ? e.message : '다시 시도해 주세요'); };
   function nickname() {
     const input = h('input', { class: 'input', id: 'a2-nickname', maxlength: 10, autocomplete: 'nickname', required: true });
     const save = h('button', { class: 'btn', type: 'submit' }, '닉네임 정하기');
@@ -57,8 +57,8 @@ export function auction2Page(): Page {
       const raw = `${r.id}:${r.reveal.endMs}:${r.reveal.nonce}`;
       const out = h('p', { role: 'status' }), check = h('button', { class: 'btn btn--ghost', type: 'button' }, '약속과 같은지 확인');
       check.addEventListener('click', () => void withBusy(check, async () => {
-        try { const old = commitments.get(r.id); out.textContent = (!old || old === r.commitment) && await verifyCandy(r) ? '공개된 시각과 약속값이 같아요.' : '약속값이 맞지 않아요. 고객센터에 알려 주세요.'; }
-        catch { out.textContent = '이 브라우저에서는 확인하지 못했어요.'; }
+        try { const old = commitments.get(r.id); out.textContent = tr((!old || old === r.commitment) && await verifyCandy(r) ? '공개된 시각과 약속값이 같아요.' : '약속값이 맞지 않아요. 고객센터에 알려 주세요.'); }
+        catch { out.textContent = tr('이 브라우저에서는 확인하지 못했어요.'); }
       }));
       detail.append(h('p', {}, '공개 원문 · 회차번호:UTC 밀리초:무작위 값'), h('code', {}, raw), h('p', {}, '이 원문을 UTF-8로 SHA-256 계산하면 위 약속값이 나와야 해요.'), check, out);
     } else detail.append(h('p', {}, '마감 뒤 원문을 공개해요. 이 약속값을 미리 보관해 두세요.'));
@@ -81,7 +81,7 @@ export function auction2Page(): Page {
         const amount = Number(input.value); if (!Number.isSafeInteger(amount) || !input.checkValidity()) { input.reportValidity(); return; }
         sending = true;
         void withBusy(send, async () => {
-          try { await api.auction2Bid(r.id, amount); drafts.delete(r.id); message.textContent = '입찰했어요. 돈이나 포인트는 쓰지 않아요.'; }
+          try { await api.auction2Bid(r.id, amount); drafts.delete(r.id); message.textContent = tr('입찰했어요. 돈이나 포인트는 쓰지 않아요.'); }
           catch (err) { error(err); }
           finally { sending = false; await load(); }
         });

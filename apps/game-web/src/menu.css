@@ -103,3 +103,17 @@
 .mn-foot { font-size: .6875rem; color: var(--ink-3); text-align: center; margin: 12px 0 0; }
 @media (min-width: 1024px) { .mn-browse { margin: 0; border: 1px solid var(--line); border-radius: var(--r-sheet); overflow: clip; grid-template-columns: 120px minmax(0, 1fr); } .mn-side { top: 64px; } }
 @media (prefers-reduced-motion: reduce) { .adswipe__dots i, .e3d { transition: none !important; } }
+
+/* 언어 고르기 */
+.topbar { grid-template-columns: var(--tap) minmax(0, 1fr) auto auto auto auto; }
+.lang-btn { position: relative; }
+.lang-btn__c { position: absolute; right: 3px; bottom: 4px; padding: 0 3px; border-radius: 4px; background: var(--ink); color: var(--bg); font-size: .5625rem; font-weight: 800; line-height: 1.4; }
+@media (max-width: 379px) { .topbar .sound-btn { display: none; } }
+@media (min-width: 380px) { .mn-sound { display: none; } } /* 좁은 화면은 전체 메뉴에서 끄고 켠다 */
+.lang-sheet { display: grid; gap: 10px; margin: 0; padding: 20px; text-align: left; }
+.lang-sheet :is(h2, p) { margin: 0; }
+.lang-sheet summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.lang-sheet details p { margin-bottom: 8px; }
+.lang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lang-opt { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.lang-opt[aria-pressed=true] { border: 2px solid var(--purple); background: var(--purple-wash); }

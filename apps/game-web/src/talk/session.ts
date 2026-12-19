@@ -1,6 +1,6 @@
 import { markedUnread, roomHidden } from './list-settings.ts';
 import '../talk.css';
-import { h, set, toast, withBusy } from '../ui/dom.ts';
+import { h, set, toast, withBusy, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
@@ -132,7 +132,7 @@ export function avatar(name: string, mxc?: string) {
   if (typeof f === 'string') put(f); else f.then(put, () => {});
   return el;
 }
-export const time = (ts: number) => ts ? new Intl.DateTimeFormat('ko-KR', new Date(ts).toDateString() === new Date().toDateString() ? { hour: 'numeric', minute: '2-digit' } : { month: 'numeric', day: 'numeric' }).format(ts) : '';
+export const time = (ts: number) => ts ? new Intl.DateTimeFormat(locale(), new Date(ts).toDateString() === new Date().toDateString() ? { hour: 'numeric', minute: '2-digit' } : { month: 'numeric', day: 'numeric' }).format(ts) : '';
 export const txnId = () => `kkb${Date.now()}.${Math.random().toString(36).slice(2)}`;
 /** CSP(img-src 'self' data:)에 맞춰 blob: 대신 data:로 */
 export const dataUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });

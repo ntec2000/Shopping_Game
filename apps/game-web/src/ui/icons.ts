@@ -13,6 +13,7 @@ export const icPlay = icon('M8 5v14l11-7z');
 export const icPause = icon('M9 5v14', 'M15 5v14');
 export const icList = icon('M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h0', 'M4 12h0', 'M4 18h0');
 export const icSound = icon('M4 10v4h4l5 4V6L8 10z', 'M17 9a4 4 0 0 1 0 6');
+export const icGlobe = icon('M2 12h20', 'M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20', 'M12 2a15 15 0 0 1 0 20', 'M12 2a15 15 0 0 0 0 20');
 export const icMute = icon('M4 10v4h4l5 4V6L8 10z', 'M17 10l4 4', 'M21 10l-4 4');
 export const icCC = icon('M3 6h18v12H3z', 'M10 10H8v4h2', 'M16 10h-2v4h2');
 export const icFlag = icon('M5 21V4', 'M5 4h11l-2 4 2 4H5');

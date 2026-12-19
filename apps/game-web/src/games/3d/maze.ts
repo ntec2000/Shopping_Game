@@ -2,6 +2,7 @@
  * 3D 공 굴리기 미로 — Astray(wwwtyro, 공공 도메인 Unlicense)의 놀이 방식을 참고해 three.js 최신판으로 새로 짰다.
  * 원작 코드·그림은 쓰지 않음(물리 엔진 Box2D 대신 칸 충돌을 직접 계산). 단계마다 미로가 커진다.
  */
+import { tr } from '../../ui/dom.ts';
 import { THREE, world, mat, canvasTex, drag, keys, free } from './core.ts';
 import { makeMaze } from './rules.ts';
 import type { GameCtx } from '../kit.ts';
@@ -70,6 +71,6 @@ export function run(c: GameCtx) {
     }
   });
   // 포기하면 지금까지 깬 단계로 끝
-  const quit = document.createElement('button'); quit.type = 'button'; quit.className = 'btn btn--line'; quit.textContent = '여기까지 하기';
+  const quit = document.createElement('button'); quit.type = 'button'; quit.className = 'btn btn--line'; quit.textContent = tr('여기까지 하기');
   quit.addEventListener('click', () => c.end(level - 1, `${level - 1}단계 통과`)); c.stage.append(quit);
 }

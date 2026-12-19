@@ -2,7 +2,7 @@
  * 고급 게임 10종 — 오래 붙잡고 할 수 있는 게임(단계·기록·점점 빨라짐). 모두 직접 만든 코드.
  * 블록 낙하·꼬리 뱀·벽돌 깨기·지뢰 찾기·스도쿠·날갯짓 비행·우주 방어·보석 맞추기·점프 러너·색 채우기.
  */
-import { h } from '../ui/dom.ts';
+import { h, tr } from '../ui/dom.ts';
 import { btn, canvas, dirs, loop, loungeReward, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, unit: string, better: 'high' | 'low', run: (c: GameCtx) => void): GameDef => ({ id, cat: 'adv', name, desc, art, unit, better, run });
@@ -104,7 +104,7 @@ const mines = G('mines', '지뢰 찾기', '숫자를 보고 지뢰를 피해 칸
       if (s2.f) return; if (s2.m) { grid.forEach((x) => { if (x.m) x.o = true; }); done = true; c.sfx('boom'); paint(); setTimeout(() => c.end(0, '지뢰를 밟았어요'), 900); return; }
       open(i); c.sfx('flip'); paint(); if (opened === N * N - M) { done = true; c.end(Math.round((performance.now() - t0) / 100) / 10); } });
     return b; }));
-  const fb = btn('🚩 깃발 꽂기: 꺼짐', 'btn btn--line btn--block', () => { flag = !flag; fb.textContent = `🚩 깃발 꽂기: ${flag ? '켜짐' : '꺼짐'}`; fb.setAttribute('aria-pressed', String(flag)); });
+  const fb = btn('🚩 깃발 꽂기: 꺼짐', 'btn btn--line btn--block', () => { flag = !flag; fb.textContent = tr(`🚩 깃발 꽂기: ${flag ? '켜짐' : '꺼짐'}`); fb.setAttribute('aria-pressed', String(flag)); });
   hd.set(['지뢰', M], ['판', `${N}×${N}`]); paint(); c.stage.replaceChildren(hd.el, box, fb);
 });
 
@@ -227,7 +227,7 @@ const flood = G('flood', '색 채우기', '왼쪽 위부터 같은 색으로 22�
   const pick = (col: number) => { const from = b[0]!; if (col === from) return; moves++; const st = [0], seen = new Set<number>();
     while (st.length) { const i = st.pop()!; if (seen.has(i) || b[i] !== from) continue; seen.add(i); b[i] = col; const x = i % N; if (x > 0) st.push(i - 1); if (x < N - 1) st.push(i + 1); if (i >= N) st.push(i - N); if (i < N * N - N) st.push(i + N); }
     c.sfx('flip'); paint(); if (b.every((v) => v === b[0])) c.end(moves); else if (moves >= MAX) c.end(0, '횟수를 다 썼어요'); };
-  paint(); c.stage.replaceChildren(hd.el, cv, h('div', { class: 'gx-fcs' }, ...FC.map((col, i) => { const e = btn('', 'gx-fc', () => pick(i)); e.style.background = col; e.setAttribute('aria-label', `${['빨강', '노랑', '초록', '파랑', '보라', '라임'][i]}`); return e; })));
+  paint(); c.stage.replaceChildren(hd.el, cv, h('div', { class: 'gx-fcs' }, ...FC.map((col, i) => { const e = btn('', 'gx-fc', () => pick(i)); e.style.background = col; e.setAttribute('aria-label', tr(`${['빨강', '노랑', '초록', '파랑', '보라', '라임'][i]}`)); return e; })));
 });
 
 export const ADV: GameDef[] = [blocks, snake, breakout, mines, sudoku, flyer, shooter, gems, runner, flood];

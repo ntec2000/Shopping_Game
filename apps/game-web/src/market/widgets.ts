@@ -1,6 +1,6 @@
 /** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 레벨 배지, 운영사 정보 */
 import { api } from '../api/index.ts';
-import { fmtWon, h, toast, withBusy } from '../ui/dom.ts';
+import { fmtWon, h, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import { openModal, modalOpen } from '../ui/modal.ts';
 import { showError } from '../pages/common.ts';
@@ -8,8 +8,8 @@ import { KEYWORDS, NOT_PARTY, REPORT_REASONS } from './rules.ts';
 import type { Company, Level, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
 
 const kst = (ms = Date.now()) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
-const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
-export const fmtTime = (iso: string) => hm.format(new Date(iso));
+const hm = () => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
+export const fmtTime = (iso: string) => hm().format(new Date(iso));
 
 /** 팝업 광고: 하루 1번, "광고" 표시, 닫기·오늘 하루 안 보기 */
 const POP_KEY = 'kkb-adpop-day';
@@ -72,7 +72,7 @@ export function favButton(kind: 'store', ref: string, on: boolean): HTMLButtonEl
     const next = b.getAttribute('aria-pressed') !== 'true';
     try {
       await api.raw('POST', '/v1/favorites', { kind, ref, on: next });
-      b.setAttribute('aria-pressed', String(next)); b.textContent = next ? '♥' : '♡'; b.setAttribute('aria-label', next ? '찜 풀기' : '찜하기');
+      b.setAttribute('aria-pressed', String(next)); b.textContent = next ? '♥' : '♡'; b.setAttribute('aria-label', tr(next ? '찜 풀기' : '찜하기'));
       toast(next ? '찜했어요. 소식이 생기면 알림함에 보여요' : '찜을 풀었어요');
     } catch (e) { showError(e); }
   }));

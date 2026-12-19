@@ -1,6 +1,6 @@
 // Lucian UX/UI Prompt #053 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#053
 // 카드 더미: 공지·광고 카드가 겹쳐 쌓여 있고, 맨 위 카드를 옆으로 밀거나 버튼으로 넘기면 다음 카드가 올라온다.
-import { h, prefersReducedMotion } from './dom.ts';
+import { h, prefersReducedMotion, tr } from './dom.ts';
 import { icClose } from './icons.ts';
 
 export interface DeckCard { label: string; title: string; body: string; href?: string; cta?: string }
@@ -47,7 +47,7 @@ export function cardDeck(cards: DeckCard[], opts: { onClose?: (hideToday: boolea
     });
     count.textContent = `${i + 1} / ${cards.length}`;
     prev.disabled = i === 0;
-    next.textContent = i === cards.length - 1 ? '닫기' : '다음';
+    next.textContent = tr(i === cards.length - 1 ? '닫기' : '다음');
   }
   function go(step: number) {
     if (step > 0 && i === cards.length - 1) { close(); return; }

@@ -1,6 +1,6 @@
 import { play } from '../ui/sfx.ts';
 /** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로 (모두 기기 안에서 계산, 재미로 보는 풀이) */
-import { h } from '../ui/dom.ts';
+import { h, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { EL_INFO, fnv, kstYmd, starSign, CAREFUL, type El } from '../fortune/calc.ts';
 import { castGua, DAY_MASTER, EL_LESS, EL_MORE, fourPillars, gunghap, tojeong } from '../fortune/saju.ts';
@@ -154,9 +154,9 @@ export function fortuneSubPage(kind: string): Page {
       const c = [rand(2), rand(2), rand(2)]; // 앞면=3, 뒷면=2
       const v = c.reduce((t, x) => t + (x ? 3 : 2), 0);
       lines.push(v);
-      coins.textContent = `${c.map((x) => (x ? '앞' : '뒤')).join(' · ')} → ${v === 9 ? '노양(변함)' : v === 7 ? '양' : v === 8 ? '음' : '노음(변함)'}`;
+      coins.textContent = tr(`${c.map((x) => (x ? '앞' : '뒤')).join(' · ')} → ${v === 9 ? '노양(변함)' : v === 7 ? '양' : v === 8 ? '음' : '노음(변함)'}`);
       stage.replaceChildren(h('ol', { class: 'ic-gua', reversed: true }, ...[...lines].reverse().map(lineEl)));
-      btn.textContent = lines.length < 6 ? `동전 세 개 던지기 (${lines.length + 1}/6)` : '처음부터 다시 던지기';
+      btn.textContent = tr(lines.length < 6 ? `동전 세 개 던지기 (${lines.length + 1}/6)` : '처음부터 다시 던지기');
       if (lines.length === 6) {
         const g = castGua(lines);
         res.replaceChildren(h('section', { class: `sheet ft-card${CAREFUL.has(g.no) ? ' is-careful' : ''}` },
@@ -203,11 +203,11 @@ export function fortuneSubPage(kind: string): Page {
           h('span', { class: `tr-front${p.rev ? ' is-rev' : ''}` },
             h('img', { class: 'tr-img', src: `./tarot/tarot-${String(TAROT.indexOf(p.c)).padStart(2, '0')}.webp`, alt: `${p.c[1]} (${p.c[2]}) 카드 그림`, loading: 'lazy', decoding: 'async' }),
             h('b', {}, p.c[1])));
-        card.addEventListener('click', () => { if (!card.classList.contains('is-open')) play('flip'); card.classList.add('is-open'); card.setAttribute('aria-label', `${SPREAD[i]}: ${p.c[1]}${p.rev ? ' 역방향' : ''}`); show(); });
+        card.addEventListener('click', () => { if (!card.classList.contains('is-open')) play('flip'); card.classList.add('is-open'); card.setAttribute('aria-label', tr(`${SPREAD[i]}: ${p.c[1]}${p.rev ? ' 역방향' : ''}`)); show(); });
         return h('div', { class: 'tr-slot' }, card, h('small', {}, SPREAD[i]!));
       }));
       res.replaceChildren();
-      btn.textContent = '다시 뽑기';
+      btn.textContent = tr('다시 뽑기');
       function show() {
         const open = [...row.querySelectorAll('.tr-card')].map((c) => c.classList.contains('is-open'));
         res.replaceChildren(h('ul', { class: 'gh-notes' }, ...picks.map((p, i) => open[i] ? h('li', { class: p.rev ? 'is-low' : '' },

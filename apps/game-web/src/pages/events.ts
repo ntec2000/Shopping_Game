@@ -1,5 +1,5 @@
 import { api } from '../api/index.ts';
-import { h } from '../ui/dom.ts';
+import { h, tr, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { addDays, badge, kstDate, REGIONS, safeHref, type EventItem, type EventKind, type EventsQuery } from '../events/events.ts';
 
@@ -47,10 +47,10 @@ export function eventsPage(): Page {
       if (my !== seq) return; // 늦게 온 옛 응답은 버림
       if (!f.on) { list.replaceChildren(h('li', { class: 'evempty' }, '지금은 공연·행사 소식을 쉬고 있어요.')); count.textContent = ''; return; }
       note.hidden = !f.sample;
-      note.textContent = '지금은 예시 데이터예요. 실제 공연·행사가 아니에요.';
-      count.textContent = `${f.total ?? f.items.length}개`;
+      note.textContent = tr('지금은 예시 데이터예요. 실제 공연·행사가 아니에요.');
+      count.textContent = tr(`${f.total ?? f.items.length}개`);
       list.replaceChildren(...(f.items.length ? f.items.map((e) => card(e, today)) : [h('li', { class: 'evempty' }, '고른 조건에 맞는 공연·행사가 없어요. 날짜를 "30일"로 넓혀 보세요.')]));
-      const at = f.updatedAt ? new Date(f.updatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      const at = f.updatedAt ? new Date(f.updatedAt).toLocaleString(locale(), { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
       foot.replaceChildren(
         h('p', {}, at ? `${at} 기준 정보예요. 일정은 바뀔 수 있으니 예매 전에 원래 사이트에서 확인하세요.` : ''),
         ...(f.credits ?? []).map((c) => h('p', {}, '출처: ', safeHref(c.href) ? h('a', { href: c.href, target: '_blank', rel: 'noopener noreferrer' }, c.name) : c.name)));

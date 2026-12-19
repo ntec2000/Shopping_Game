@@ -2,7 +2,7 @@
  * 입찰·가격 그래프 (SVG 선 그래프). 실시간 경매·단독 입찰·흥정 경매가 같이 쓴다.
  * pts: [시각(ms), 가격]. band: 내 범위(아래·위). marks: 점 표시(입찰자 등).
  */
-import { svg } from './dom.ts';
+import { svg, tr } from './dom.ts';
 
 export interface ChartOpts { band?: [number, number] | null; floor?: number | null; marks?: { t: number; v: number; me?: boolean }[]; label: string; color?: string }
 
@@ -17,7 +17,7 @@ export function priceChart(pts: [number, number][], o: ChartOpts): SVGElement {
   const kids: SVGElement[] = [];
   for (let i = 0; i <= 3; i++) { const v = lo + ((hi - lo) * i) / 3, yy = y(v).toFixed(1);
     kids.push(svg('line', { x1: P.l, x2: W - P.r, y1: yy, y2: yy, stroke: 'currentColor', 'stroke-opacity': 0.12 }));
-    const t = svg('text', { x: P.l - 6, y: Number(yy) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'currentColor', 'fill-opacity': 0.65 }); t.textContent = v >= 10000 ? `${(v / 10000).toFixed(1)}만` : Math.round(v).toLocaleString('ko-KR'); kids.push(t); }
+    const t = svg('text', { x: P.l - 6, y: Number(yy) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'currentColor', 'fill-opacity': 0.65 }); t.textContent = tr(v >= 10000 ? `${(v / 10000).toFixed(1)}만` : Math.round(v).toLocaleString('ko-KR')); kids.push(t); }
   if (o.band) kids.push(svg('rect', { x: P.l, width: W - P.l - P.r, y: y(o.band[1]).toFixed(1), height: Math.max(2, y(o.band[0]) - y(o.band[1])).toFixed(1), fill: '#d8f34e', 'fill-opacity': 0.45, rx: 3 }));
   if (o.floor != null) kids.push(svg('line', { x1: P.l, x2: W - P.r, y1: y(o.floor).toFixed(1), y2: y(o.floor).toFixed(1), stroke: '#e5352b', 'stroke-dasharray': '4 4', 'stroke-width': 1.5 }));
   if (pts.length) {
