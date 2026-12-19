@@ -82,7 +82,7 @@ export function sanctions(c: Ctx) {
       await c.req('POST', `users/${encodeURIComponent(id)}/sanction`, { kind: kind.value, days: Number(days.value), reason: reason.value.trim() });
       c.toast('제재했어요'); reason.value = ''; await load();
     });
-    box.append(h('p', { class: 'ad-sub' }, '경고 → 말 막기(톡·글쓰기 불가) → 이용 정지 → 영구 정지 순서를 권해요. 톡 아이디면 톡 서버에도 같이 적용돼요.'),
+    box.append(h('p', { class: 'ad-sub' }, '경고 → 말 막기(톡·글쓰기 불가) → 이용 정지 → 영구 정지 순서를 권해요. 여기 제재는 쇼핑·포인트에 적용돼요. 톡은 까까바톡 탭에서 따로 막고 풀어요.'),
       h('div', { class: 'ad-row ad-row--wrap' }, uid, kind, days, reason, go), h('h3', { class: 'ad-h3' }, '진행 중'), list);
     await load();
   });
@@ -95,6 +95,8 @@ export function talk(c: Ctx) {
     const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
     const room = c.inp({ placeholder: '방 ID (!로 시작)' }), ev = c.inp({ placeholder: '메시지 ID ($로 시작)' });
     const redact = btn('메시지 지우기', 'ad-btn ad-btn--danger'), block = btn('방 막기', 'ad-btn ad-btn--danger');
+    const who = c.inp({ placeholder: '톡 아이디 @이름:서버' }), how = sel([['mute', '잠그기 (로그인 막음)'], ['suspend', '말 막기 (읽기만)'], ['lift', '모두 풀기']], 'suspend'), stop = btn('적용', 'ad-btn ad-btn--danger');
+    c.act(stop, async () => { const id = who.value.trim(); if (!id || !confirm(`${id}: ${how.selectedOptions[0]!.text} 할까요?`)) return; await c.req('POST', 'talk/sanction', { userId: id, kind: how.value }); c.toast('톡에 적용했어요'); });
     c.act(redact, async () => { await c.req('POST', 'talk/redact', { roomId: room.value.trim(), eventId: ev.value.trim() }); c.toast('지웠어요'); });
     c.act(block, async () => { if (!confirm('이 방을 막을까요? 모든 사람이 나가게 돼요.')) return; await c.req('POST', 'talk/block-room', { roomId: room.value.trim() }); c.toast('방을 막았어요'); });
     box.append(
@@ -102,6 +104,7 @@ export function talk(c: Ctx) {
       h('h3', { class: 'ad-h3' }, '톡에서 들어온 신고'),
       c.table(['시각', '방', '메시지', '신고자', '사유'], (r.reports ?? []).map((x) => [c.kst(x.at), x.roomId, x.eventId, x.reporter, String(x.reason ?? '').slice(0, 100)]), '톡 신고가 없어요'),
       h('h3', { class: 'ad-h3' }, '직접 처리'), h('div', { class: 'ad-row ad-row--wrap' }, room, ev, redact, block),
+      h('h3', { class: 'ad-h3' }, '톡 회원 막기·풀기'), h('p', { class: 'ad-note' }, '기한이 없어요. 풀 때까지 이어져요.'), h('div', { class: 'ad-row ad-row--wrap' }, who, how, stop),
       h('p', { class: 'ad-note' }, '비밀 대화방(종단간 암호화)의 내용은 서버도 볼 수 없어요. 신고자가 보낸 내용으로만 판단해요.'));
   });
 }

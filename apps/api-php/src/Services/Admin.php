@@ -39,7 +39,7 @@ final class Admin
         'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.mall' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+    public const FEATURES = ['features.mall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
     private const CAPS = ['lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
@@ -72,6 +72,9 @@ final class Admin
             $m === 'GET' && $p === '/v1/admin/orders' => (new Orders($this->db, $this->cfg))->listing('admin', '', $q['status'] ?? ''),
             $m === 'POST' && preg_match('#^/v1/admin/orders/([a-f0-9]{32})/(accept|ready|picked|cancel|noshow)$#D', $p, $mm) === 1 =>
                 $this->orderWrite($req, $mm[1], $mm[2]),
+            $m === 'GET' && $p === '/v1/admin/talk' => $this->talkRelay()->call('status'),
+            $m === 'POST' && preg_match('#^/v1/admin/talk/(redact|block-room|sanction)$#D', $p, $mm) === 1 =>
+                $this->logged('talk.' . $mm[1], $this->talkRelay()->call($mm[1], $b()) + $b()),
             $m === 'GET' && $p === '/v1/admin/me' => ['user' => $this->user],
             $m === 'GET' && $p === '/v1/admin/dashboard' => $this->dashboard(),
             $m === 'GET' && $p === '/v1/admin/users' => $this->users((string) ($q['q'] ?? '')),
@@ -156,12 +159,14 @@ final class Admin
     public ?Perks $perks = null;
     public ?Extras $extras = null;
     public ?AiDraft $ai = null;
+    public ?TalkRelay $talk = null;
     private function pk(): Perks { return $this->perks ?? throw ApiError::notFound('v11 기능이 없어요'); }
     private function v10(): AdminV10 { return $this->v10 ?? throw ApiError::notFound('v10 기능이 없어요'); }
     private function lt(): LottoDraws { return $this->lotto ?? throw ApiError::notFound('로또 자료 기능이 없어요'); }
     private function ev(): Events { return $this->events ?? throw ApiError::notFound('공연·행사 기능이 없어요'); }
     private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
+    private function talkRelay(): TalkRelay { return $this->talk ?? new TalkRelay('', ''); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }
 
     /** 신규 관리 경로는 변경·멱등 응답·감사 기록을 한 번에 저장한다. */

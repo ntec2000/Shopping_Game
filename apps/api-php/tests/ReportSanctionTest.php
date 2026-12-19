@@ -49,6 +49,16 @@ foreach ([1146, 1054, 1142, 2006] as $errno) {
     try { $result = $sum->invoke($social, 'from_user', 'test-user', 1800000000000); } catch (PDOException) { $thrown = true; }
     $check($errno === 1146 ? $result === 7 && !$thrown : $thrown, "선물 합산 오류 $errno 처리");
 }
+$relay = new Kkb\Services\TalkRelay('https://example.invalid/talk-admin.php', str_repeat('k', 32)); $seen = [];
+$relay->fetch = function ($url, $headers, $body) use (&$seen) { $seen = [$headers, $body]; return [200, ['server' => []]]; };
+$check($relay->call('redact', ['roomId' => '!a:x', 'eventId' => '$e']) === ['server' => []] && json_decode($seen[1], true)['action'] === 'redact', '톡 관리 요청 모양');
+[$time, $nonce, $sign] = array_map(fn ($h) => explode(': ', $h)[1], array_slice($seen[0], 1));
+$check(hash_equals(hash_hmac('sha256', "$time\n$nonce\n{$seen[1]}", str_repeat('k', 32)), $sign), '톡 관리 서명');
+$code = function (callable $f) { try { $f(); return ''; } catch (Kkb\Http\ApiError $e) { return $e->status . $e->codeName; } };
+$check($code(fn () => $relay->call('block-room', [])) === '422BAD_TALK', '빈 방 번호 거절');
+$relay->fetch = fn () => [0, null];
+$check($code(fn () => $relay->call('status')) === '502TALK_FAIL', '톡 서버 연결 실패');
+$check(str_starts_with($code(fn () => (new Kkb\Services\TalkRelay('http://evil.invalid/', str_repeat('k', 32)))->call('status')), '404'), 'https가 아니면 꺼짐');
 echo "report-sanction unit: $pass passed, $fail failed\n";
 if (($argv[1] ?? '') === '--unit') exit($fail ? 1 : 0);
 if (!getenv('KG_DB_DSN')) { echo "SKIP: KG_DB_DSN 없음. DB 통합 시험을 실행하지 않았습니다.\n"; exit(2); }
