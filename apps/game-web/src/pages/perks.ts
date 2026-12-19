@@ -1,6 +1,6 @@
 // v11 적립 편의 화면 (#/perks): 오늘의 질문·조각 모으기·게임 단계 보상·보너스 코드·내 포인트 한눈에·누락 문의
 import { api } from '../api/index.ts';
-import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, h, toast, tr, withBusy } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
@@ -63,7 +63,7 @@ export function todayLeft(o: Overview): HTMLElement | null {
   if (!left.length) return null;
   return h('section', { class: 'sheet tl', 'aria-labelledby': 'tl-h' },
     h('div', { class: 'sheet__head' }, h('h2', { id: 'tl-h' }, '오늘 더 받을 수 있어요'), h('span', { class: 'tl__right' }, h('b', { class: 'num tl__sum' }, `최대 ${fmtNum(total)}P`), exTag())),
-    h('div', { class: 'strip' }, ...left.map((x) => h('a', { class: 'chip', href: CAT_LINK[x.cat]![1] }, `${CAT_LINK[x.cat]![0]} ${fmtNum(x.left)}P`))));
+    h('div', { class: 'strip' }, ...left.map((x) => h('a', { class: 'chip', href: CAT_LINK[x.cat]![1] }, `${tr(CAT_LINK[x.cat]![0])} ${fmtNum(x.left)}P`))));
 }
 
 function overviewCard(o: Overview, reload: () => void) {

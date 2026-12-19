@@ -49,7 +49,7 @@ export function profilePage(): Page {
       card(p),
       h('section', { class: 'sheet', 'aria-labelledby': 'pf-grade' },
         h('h2', { id: 'pf-grade' }, '내 등급'),
-        h('p', {}, gradeTag(g), g.next ? ` · ${g.next.emoji} ${g.next.name}까지 ${fmtNum(g.next.at - (g.earned ?? 0))}P` : ' · 가장 높은 등급이에요'),
+        h('p', {}, gradeTag(g), g.next ? ` · 다음 등급 ${g.next.emoji} ${g.next.name}까지 ${fmtNum(g.next.at - (g.earned ?? 0))}P` : ' · 가장 높은 등급이에요'),
         h('span', { class: 'results__track', 'aria-hidden': 'true' }, fill),
         h('p', { class: 'muted mybox__note' }, '지금까지 모은 포인트로 정해져요. 쓰거나 선물해도 등급은 내려가지 않고, 선물로 받은 포인트는 넣지 않아요.'),
         h('ul', { class: 'pf__grades' }, ...[[0, '새싹', '🌱'], [3000, '떡잎', '🌿'], [20000, '꽃봉오리', '🌷'], [100000, '꽃', '🌸'], [300000, '열매', '🍎'], [1000000, '큰나무', '🌳']]
