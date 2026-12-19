@@ -572,3 +572,19 @@ label:has(> input[type='checkbox']) { min-height: 44px; }
 .wx-cl { font-size: .75rem; font-weight: 800; color: var(--ink-3); align-self: center; justify-self: end; padding-right: 4px; white-space: nowrap; }
 .wx-cl--c { display: grid; justify-self: center; align-self: end; padding: 0 0 2px; text-align: center; line-height: 1.1; }
 .wx-cl i { font-style: normal; } .wx-cl.is-ok { color: var(--lime-ink); }
+/* ── 로또: 3D 추첨기 · AI 추천 · 역대 분류 ── */
+.lx-stage canvas.lx-3d { touch-action: pan-y; cursor: grab; }
+.lx-list li:has(.lx-why) { display: grid; grid-template-columns: auto 1fr auto; row-gap: 6px; }
+.lx-list li:has(.lx-why) .lx-res:empty { display: none; }
+.lx-why { grid-column: 1 / -1; margin: 0; font-size: .75rem; color: var(--ink-3); line-height: 1.5; }
+.lx-why b { color: var(--lime-ink); }
+.lx-group { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lx-group > b { font-size: .8125rem; padding: 4px 0; border-radius: 10px; text-align: center; background: var(--surface-2); }
+.lx-group > b.lx-g0 { background: var(--lime); color: var(--on-lime); }
+.lx-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.lx-filters select, .x-h select { min-height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 8px; font-size: .875rem; max-width: 100%; }
+.lx-count { font-weight: 800; margin: 12px 0 8px; }
+.lx-row > b small { display: block; font-weight: 600; color: var(--ink-3); font-size: .6875rem; }
+.lx-row .lx-balls { flex: 1; min-width: 0; }
+.lx-list li:has(.lx-why) > b { min-width: 20px; }
+.lx-list li:has(.lx-why) .lx-balls { flex-wrap: nowrap; }
