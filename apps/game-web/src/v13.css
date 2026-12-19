@@ -275,8 +275,8 @@ body { background: var(--bg); color: var(--ink); }
 .gx-kn.is-drawn { box-shadow: inset 0 0 0 3px #4fa8f0; } .gx-kn.is-hit { background: #ff5f55; color: #fff; animation: x-pop .4s; }
 .gx-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 18px 4px; }
 .gx-box { position: relative; height: 130px; padding: 0; border: 0; background: none; display: grid; justify-items: center; align-content: end; cursor: pointer; }
-.gx-box__body { width: 84px; height: 70px; border-radius: 8px; background: linear-gradient(90deg, #fff 0 42%, #e5352b 42% 58%, #fff 58%); box-shadow: 0 6px 14px rgb(0 0 0 / .4); }
-.gx-box__lid { position: absolute; bottom: 64px; width: 94px; height: 22px; border-radius: 6px; background: linear-gradient(90deg, #f4f4f4 0 42%, #c8322b 42% 58%, #f4f4f4 58%); transition: transform .4s var(--ease-out); z-index: 1; }
+.gx-box__body { width: min(84px, 100%); height: 70px; border-radius: 8px; background: linear-gradient(90deg, #fff 0 42%, #e5352b 42% 58%, #fff 58%); box-shadow: 0 6px 14px rgb(0 0 0 / .4); }
+.gx-box__lid { position: absolute; bottom: 64px; width: min(94px, 110%); height: 22px; border-radius: 6px; background: linear-gradient(90deg, #f4f4f4 0 42%, #c8322b 42% 58%, #f4f4f4 58%); transition: transform .4s var(--ease-out); z-index: 1; }
 .gx-box__lid::after { content: ''; position: absolute; left: 50%; top: -16px; width: 36px; height: 20px; margin-left: -18px; border: 5px solid #e5352b; border-radius: 50% 50% 0 0; border-bottom: 0; }
 .gx-box b { position: absolute; bottom: 24px; font-size: 1.5rem; font-weight: 900; color: #101010; opacity: 0; z-index: 2; }
 .gx-boxes.is-open .gx-box__lid { transform: translateY(-34px) rotate(-14deg); }
