@@ -9,6 +9,7 @@ import { POST } from '../talk/kit/community.ts';
 import { STORY } from '../talk/kit/feed.ts';
 import { TAGS } from '../talk/app/community2.ts';
 import { ARTICLE, commentCount } from '../talk/app/blog.ts';
+import { fileRow, filesOf, toolBox } from './post-tools.ts';
 import { FEELS, feels, pollCount, POLL, VOTE } from './post-count.ts';
 import { record, str, strings, action, dialog, field, safeText } from './club.ts';
 
@@ -55,6 +56,8 @@ export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEve
       b.setAttribute('aria-pressed', String(p.mine === i)); b.append(h('progress', { max: 100, value: pct, 'aria-hidden': 'true' }), h('small', {}, `${p.count[i]}표`)); return b;
     }), h('small', {}, `${p.total}명 참여`)));
   }
+  const tool = toolBox(c, r, e, evs); if (tool) card.append(tool);
+  const files = filesOf(e); if (files.length) card.append(h('div', { class: 'pt-files' }, ...files.map((f) => fileRow(c, f))));
   if (o.tags?.length) card.append(h('div', { class: 'pc-tags' }, ...o.tags.slice(0, 5).map((t) => { const b = action(`#${t}`, async () => { o.onTag?.(t); }); return b; })));
   const pick = action(f.mine ? `${relOf(f.mine).key} ${FEELS.find(([x]) => x === relOf(f.mine!).key)![1]}` : '공감', async () => {
     const m = openModal(h('div', { class: 'sheet pc-feels' }, h('h2', {}, '공감'), ...FEELS.map(([x, label]) => { const b = action(`${x} ${label}`, async () => { await feel(c, r, e.event_id, x, f.mine); m.close(); }); b.setAttribute('aria-pressed', String(!!f.mine && relOf(f.mine).key === x)); return b; })), { label: '공감 고르기' });

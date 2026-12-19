@@ -1,0 +1,138 @@
+/**
+ * 모임 운영 도구: 모임 정보, 글에 붙이는 도구(투표·설문·할 일·나눠 내기·미션·같이해요), 읽음 확인, 파일, 회원 정렬.
+ * 다른 회원이 보낸 이벤트는 믿지 않고 여기서 모양을 확인해 읽는다. 답은 사람마다 마지막 것만 센다.
+ * 돈은 앱이 받지 않는다. 나눠 내기는 계산과 표시만 한다.
+ */
+import { kitError } from '../kit/errors.ts';
+import { relOf, type TEvent } from '../kit/event.ts';
+import { WAGER, bannedWord, maskPii } from './safety.ts';
+
+const DAY = 86_400_000, KST = 9 * 3_600_000;
+const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
+const line = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '').slice(0, max);
+const lines = (v: unknown, max: number, len: number) => [...new Set((Array.isArray(v) ? v : []).map((x) => line(x, len)).filter(Boolean))].slice(0, max);
+const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : 0;
+const when = (v: unknown) => int(v, 1, 8e15);
+const MXC = /^mxc:\/\/[\w.:-]+\/[\w-]+$/;
+/** 올리기 전 확인: 금지 낱말과 내기를 막고 전화번호 같은 개인정보를 가린다 */
+const safe = (s: string) => { if (bannedWord(s) || WAGER.test(s)) throw kitError('invalid', '쓸 수 없는 말이 있어요.'); return maskPii(s).text; };
+export const dayOf = (ms: number) => Math.floor((ms + KST) / DAY);
+
+/* ── 모임 정보 ── */
+export const CLUB = 'com.kkakkabatalk.club'; // 모임 공간의 상태
+export const TOPICS = ['동네친구', '운동', '자기계발', '취미', '음악', '공부', '가족·육아', '반려동물', '봉사', '음식', '문화·예술', '책', '게임', '공예', '기타'] as const;
+export interface ClubInfo { topic: string; intro: string; area: string; ageMin: number; ageMax: number; cap: number; spots: string[]; welcome: string }
+export function readClub(v: unknown): ClubInfo {
+  const x = obj(v);
+  return { topic: (TOPICS as readonly string[]).includes(String(x.topic)) ? String(x.topic) : '', intro: line(x.intro, 300), area: line(x.area, 40), ageMin: int(x.ageMin, 14, 99), ageMax: int(x.ageMax, 14, 99), cap: int(x.cap, 2, 1000), spots: lines(x.spots, 10, 60), welcome: line(x.welcome, 200) };
+}
+export function clubInfo(x: ClubInfo): ClubInfo {
+  const n = [x.ageMin, x.ageMax, x.cap]; if (n.some((v) => !Number.isInteger(v) || v < 0)) throw kitError('invalid', '나이와 정원은 숫자로 넣어 주세요.');
+  if ((x.ageMin && (x.ageMin < 14 || x.ageMin > 99)) || (x.ageMax && (x.ageMax < 14 || x.ageMax > 99)) || (x.ageMin && x.ageMax && x.ageMin > x.ageMax)) throw kitError('invalid', '나이는 14세부터 99세 사이로 넣어 주세요.');
+  if ((x.ageMin || x.ageMax) && (x.ageMin || 14) < 19 && (x.ageMax || 99) > 18) throw kitError('invalid', '나이를 정할 때는 14~18세 모임과 19세 이상 모임을 나눠 주세요.');
+  if (x.cap && (x.cap < 2 || x.cap > 1000)) throw kitError('invalid', '정원은 2명부터 1000명까지예요.');
+  const r = readClub(x); return { ...r, intro: safe(r.intro), area: safe(r.area), spots: r.spots.map(safe), welcome: safe(r.welcome) };
+}
+/** 나이 제한이 있으면 생년월일을 적은 사람만 들어온다 (본인 인증은 아니다) */
+export const ageFits = (i: ClubInfo, age: number | null) => !i.ageMin && !i.ageMax || age !== null && age >= (i.ageMin || 0) && age <= (i.ageMax || 200);
+export const isFull = (i: ClubInfo, joined: number) => i.cap > 0 && joined >= i.cap;
+
+/* ── 글에 붙이는 도구 ── */
+export const TOOL = 'com.kkakkabatalk.tool', ANSWER = 'com.kkakkabatalk.toolanswer', SEEN = 'com.kkakkabatalk.seen';
+export type Tool =
+  | { t: 'vote'; options: string[]; multi: boolean; names: boolean; add: boolean; until: number }
+  | { t: 'survey'; questions: { q: string; options: string[] }[]; until: number }
+  | { t: 'todo'; items: string[] }
+  | { t: 'split'; total: number; people: number; memo: string }
+  | { t: 'mission'; title: string; days: number; start: number }
+  | { t: 'gather'; kind: 'do' | 'buy'; at: number; place: string; cap: number; price: number };
+export function readTool(v: unknown): Tool | null {
+  const x = obj(v), until = when(x.until);
+  if (x.t === 'vote') { const options = lines(x.options, 10, 40); return options.length > 1 ? { t: 'vote', options, multi: x.multi === true, names: x.names === true, add: x.add === true, until } : null; }
+  if (x.t === 'survey') {
+    const questions = (Array.isArray(x.questions) ? x.questions : []).slice(0, 10).map(obj).map((q) => ({ q: line(q.q, 100), options: lines(q.options, 10, 40) }));
+    return questions.length && questions.every((q) => q.q && q.options.length !== 1) ? { t: 'survey', questions, until } : null;
+  }
+  if (x.t === 'todo') { const items = lines(x.items, 20, 60); return items.length ? { t: 'todo', items } : null; }
+  if (x.t === 'split') { const total = int(x.total, 1, 1e8), people = int(x.people, 2, 500); return total && people ? { t: 'split', total, people, memo: line(x.memo, 60) } : null; }
+  if (x.t === 'mission') { const title = line(x.title, 30), days = int(x.days, 3, 60), start = when(x.start); return title && days && start ? { t: 'mission', title, days, start } : null; }
+  if (x.t === 'gather') { const cap = int(x.cap, 2, 50), at = when(x.at); return cap && at ? { t: 'gather', kind: x.kind === 'buy' ? 'buy' : 'do', at, place: line(x.place, 60), cap, price: int(x.price, 1, 1e8) } : null; }
+  return null;
+}
+/** 새로 붙일 때: 모양이 틀리면 이유를 알려 주고, 글자는 올리기 전에 거른다 */
+export function makeTool(x: Tool, now: number): Tool {
+  if (x.t === 'vote' && (x.options.length < 2 || x.options.length > 10)) throw kitError('invalid', '투표 보기는 2개부터 10개까지 넣어 주세요.');
+  if (x.t === 'survey' && x.questions.some((q) => q.options.length === 1)) throw kitError('invalid', '설문 보기는 2개 이상 넣거나 비워 주세요.');
+  if ((x.t === 'vote' || x.t === 'survey') && x.until && x.until < now + 60_000) throw kitError('invalid', '마감 시각은 지금보다 뒤로 정해 주세요.');
+  if (x.t === 'gather' && x.at < now) throw kitError('invalid', '만나는 시각은 지금보다 뒤로 정해 주세요.');
+  const t = readTool(x); if (!t) throw kitError('invalid', '붙일 내용을 빠짐없이 넣어 주세요.');
+  return JSON.parse(JSON.stringify(t), (k, v: unknown) => typeof v === 'string' && k !== 't' && k !== 'kind' ? safe(v) : v) as Tool;
+}
+/** 글 하나에 온 답 (오래된 순). 마감 뒤에 온 답은 세지 않는다 */
+const answers = (evs: readonly TEvent[], post: string, until = 0) => evs.filter((e) => e.type === ANSWER && !e.redacted && obj(e.content[ANSWER]).post === post && (!until || e.origin_server_ts <= until))
+  .sort((a, b) => a.origin_server_ts - b.origin_server_ts).map((e) => ({ user: e.sender, ts: e.origin_server_ts, id: e.event_id, v: obj(e.content[ANSWER]) }));
+export const answer = (post: string, v: Record<string, unknown>) => ({ [ANSWER]: { ...v, post } });
+
+export function voteState(evs: readonly TEvent[], post: string, v: Tool & { t: 'vote' }, me: string, now: number) {
+  const list = answers(evs, post, v.until), options = [...v.options], last = new Map<string, string[]>();
+  if (v.add) for (const a of list) { const o = line(a.v.add, 40); if (o && !options.includes(o) && options.length < 10) options.push(o); }
+  for (const a of list) if (Array.isArray(a.v.picks)) last.set(a.user, lines(a.v.picks, v.multi ? 10 : 1, 40).filter((o) => options.includes(o)));
+  const rows = options.map((text) => ({ text, users: [...last].filter(([, p]) => p.includes(text)).map(([u]) => u) }));
+  return { rows, total: [...last.values()].filter((p) => p.length).length, mine: last.get(me) ?? [], closed: v.until > 0 && now > v.until };
+}
+export function surveyState(evs: readonly TEvent[], post: string, s: Tool & { t: 'survey' }, me: string, now: number) {
+  const last = new Map<string, string[]>();
+  for (const a of answers(evs, post, s.until)) if (Array.isArray(a.v.answers)) last.set(a.user, s.questions.map((_, i) => line((a.v.answers as unknown[])[i], 200)));
+  const rows = s.questions.map((q, i) => { const said = [...last.values()].map((x) => x[i]!).filter(Boolean); return { q: q.q, texts: q.options.length ? [] : said, counts: q.options.map((text) => ({ text, n: said.filter((x) => x === text).length })) }; });
+  return { rows, total: last.size, mine: last.get(me) ?? null, closed: s.until > 0 && now > s.until };
+}
+export function todoState(evs: readonly TEvent[], post: string, t: Tool & { t: 'todo' }, me: string) {
+  const last = new Map<string, boolean>();
+  for (const a of answers(evs, post)) if (int(a.v.item, 0, t.items.length - 1) === a.v.item) last.set(`${a.v.item as number}|${a.user}`, a.v.on === true);
+  return t.items.map((text, i) => { const users = [...last].filter(([k, on]) => on && k.startsWith(`${i}|`)).map(([k]) => k.slice(k.indexOf('|') + 1)); return { text, users, mine: users.includes(me) }; });
+}
+/** 한 사람 몫은 원 단위로 올린다 */
+export const perPerson = (total: number, people: number) => Math.ceil(total / people);
+export function splitState(evs: readonly TEvent[], post: string, me: string) {
+  const last = new Map<string, boolean>(); for (const a of answers(evs, post)) last.set(a.user, a.v.paid === true);
+  const users = [...last].filter(([, on]) => on).map(([u]) => u); return { users, mine: users.includes(me) };
+}
+export function missionState(evs: readonly TEvent[], post: string, m: Tool & { t: 'mission' }, me: string, now: number) {
+  const d0 = dayOf(m.start), today = dayOf(now) - d0, by = new Map<string, Set<number>>(), proofs: { id: string; user: string; ts: number; text: string; photo: string }[] = [];
+  for (const a of answers(evs, post)) {
+    const d = dayOf(a.ts) - d0; if (d < 0 || d >= m.days || a.v.check !== true) continue; // 인증한 날은 서버가 적은 시각으로만 센다
+    (by.get(a.user) ?? by.set(a.user, new Set()).get(a.user)!).add(d);
+    proofs.push({ id: a.id, user: a.user, ts: a.ts, text: line(a.v.text, 200), photo: MXC.test(String(a.v.photo)) ? String(a.v.photo) : '' });
+  }
+  const rows = [...by].map(([user, s]) => { let run = 0, d = s.has(today) ? today : today - 1; if (today >= m.days) d = m.days - 1; while (s.has(d)) { run++; d--; } return { user, done: s.size, run, rate: Math.round((s.size / m.days) * 100) }; }).sort((a, b) => b.done - a.done || b.run - a.run || a.user.localeCompare(b.user));
+  return { rows, proofs: proofs.reverse(), today, mine: rows.find((r) => r.user === me), doneToday: by.get(me)?.has(today) === true, over: today >= m.days, before: today < 0 };
+}
+/** 모집: 글쓴이가 첫 사람이고, 나머지는 신청한 순서대로 정원까지. 취소했다 다시 오면 맨 뒤로 간다 */
+export function gatherState(evs: readonly TEvent[], post: string, author: string, g: Tool & { t: 'gather' }, now: number) {
+  const on = new Map<string, number>(); let closed = now > g.at, room = '';
+  for (const a of answers(evs, post)) {
+    if (a.user === author) { if (a.v.close === true) closed = true; if (typeof a.v.room === 'string' && /^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(a.v.room)) room = a.v.room; continue; }
+    if (a.v.join === true) { if (!on.has(a.user)) on.set(a.user, a.ts); } else if (a.v.join === false) on.delete(a.user);
+  }
+  const all = [author, ...[...on].sort((a, b) => a[1] - b[1]).map(([u]) => u)];
+  return { going: all.slice(0, g.cap), waiting: all.slice(g.cap), full: all.length >= g.cap, closed, room };
+}
+/** 글을 연 회원 (공지에서만 남긴다) */
+export const seenBy = (evs: readonly TEvent[], post: string) => [...new Set(evs.filter((e) => e.type === SEEN && !e.redacted && obj(e.content[SEEN]).post === post).map((e) => e.sender))];
+
+/* ── 사진 앨범 · 파일 ── */
+export const CLUB_ALBUM = 'com.kkakkabatalk.clubalbum', FILES = 'com.kkakkabatalk.files';
+export interface ClubFile { url: string; name: string; size: number; type: string }
+export const readFiles = (v: unknown): ClubFile[] => (Array.isArray(v) ? v : []).slice(0, 10).map(obj).filter((f) => MXC.test(String(f.url)) && line(f.name, 120)).map((f) => ({ url: String(f.url), name: line(f.name, 120).replace(/[\\/:*?"<>|]/g, '_'), size: int(f.size, 0, 1e9), type: line(f.type, 80) }));
+export const albumPhotos = (evs: readonly TEvent[]) => evs.filter((e) => e.type === CLUB_ALBUM && !e.redacted).map((e) => { const a = obj(e.content[CLUB_ALBUM]); return { id: e.event_id, user: e.sender, ts: e.origin_server_ts, name: line(a.name, 30), photos: (Array.isArray(a.photos) ? a.photos : []).filter((x): x is string => typeof x === 'string' && MXC.test(x)).slice(0, 30) }; }).filter((a) => a.name && a.photos.length);
+
+/* ── 회원 정렬 ── */
+export const SORTS = { role: '운영진 먼저', new: '최근 가입순', old: '오래된 가입순', active: '글 많은 순', last: '최근 활동순', quiet: '활동 없는 순' } as const;
+export type Sort = keyof typeof SORTS;
+export function sortMembers<T extends { power: number; joined: number; posts: number; last: number; name: string }>(list: readonly T[], by: Sort): T[] {
+  const f: Record<Sort, (a: T, b: T) => number> = { role: (a, b) => b.power - a.power, new: (a, b) => b.joined - a.joined, old: (a, b) => a.joined - b.joined, active: (a, b) => b.posts - a.posts, last: (a, b) => b.last - a.last, quiet: (a, b) => a.last - b.last };
+  return [...list].sort((a, b) => f[by](a, b) || a.name.localeCompare(b.name));
+}
+/** 새 회원이 해 볼 일 (가입 14일 안) */
+export const starter = (x: { photo: boolean; intro: boolean; post: boolean }) => [['프로필 사진 넣기', x.photo], ['내 소개 쓰기', x.intro], ['첫 글 남기기', x.post]] as const;
+export const isPost = (e: TEvent) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type;

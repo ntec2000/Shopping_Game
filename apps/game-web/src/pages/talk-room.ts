@@ -3,7 +3,7 @@ import type { Page } from '../ui/shell.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { icBack } from '../ui/icons.ts';
-import { icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
+import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
 import { fullId, MAX_FILE, others, roomTitle, stateOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
@@ -19,6 +19,7 @@ import { guessLang, type Lang, needsTranslate, TRANSLATE, summaryLines, summaryR
 import { lang } from '../talk/i18n/index.ts';
 import { featureOn } from '../ui/features.ts';
 import { applyLook, bodyNodes, firstUnread, openLook, player } from '../talk/msg-view.ts';
+import { askWay, fileWay, rtcCard, sendDirect } from '../talk/share-ui.ts';
 import { contactOf, linkOpen } from '../talk/room-more-data.ts';
 import { ctxCard, membersOf, heart, mentionBar, openCtxSetting, openDrawer, openForward, openPoll, openReport, pollBox, reactionPicker, reactionRow } from '../talk/room-tools.ts';
 
@@ -63,8 +64,9 @@ export function roomPage(id: string): Page {
   clip.addEventListener('click', () => pick.click());
   const sendOne = async (c: MatrixClient, f: File) => {
     if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
-      if (f.size > MAX_FILE) { toast('파일은 20MB까지 보낼 수 있어요.', 'err'); return; }
-      await c.sendFile(target(c), f, txnId()); return;
+      const set = fileWay(), way = set && (set === 'direct' || f.size <= MAX_FILE) ? set : await askWay(f); if (!way) return;
+      if (way === 'direct') await sendDirect(c, target(c), f); else await c.sendFile(target(c), f, txnId());
+      return;
     }
     let url: string;
     try { url = await shrinkKeep(f, 1600); } catch { toast('이 사진은 보낼 수 없어요. 15MB 이하인지 확인해 주세요.', 'err'); return; } // 줄이면서 위치 같은 사진 정보도 지워진다
@@ -202,6 +204,11 @@ export function roomPage(id: string): Page {
   const back = h('a', { class: 'icon-btn', href: '#/talk', 'aria-label': '채팅 목록으로' }, icBack());
   const info = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '대화방 정보' }, icMore()), who = h('button', { class: 'talk-who', type: 'button', onclick: () => info.click() }, title), pic = h('span', { class: 'talk-who__pic' });
   const seek = iconBtn(icSearch, '대화 검색', () => { const c = client; if (c && c.rooms.get(id)) void import('../talk/room-more.ts').then((x) => x.openRoomSearch(c, parts(c), jump)).catch((e) => toast(message(e), 'err')); });
+  const phone = iconBtn(icCall, '전화 걸기', () => {
+    const c = client, r = c?.rooms.get(target(c)); if (!c || !r || r.invite) return;
+    const go = (video: boolean) => async () => { m.close(); await (await import('../talk/call-ui.ts')).startCall(c, r, video); };
+    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '전화 걸기'), menuRow('음성 통화', go(false)), menuRow('영상 통화', go(true))), { label: '전화 걸기' });
+  });
   info.addEventListener('click', () => {
     const c = client, r = c?.rooms.get(id); if (!c || !r) return;
     const me = c.session.userId, ids = [me, ...others(r, me)], fix = streakRepair(c, r);
@@ -310,7 +317,7 @@ export function roomPage(id: string): Page {
       const cont = near(msgs[at - 1]) && m.id !== newFrom && !newDay, tail = !near(msgs[at + 1]) || counts[at + 1] !== n;
       const role = room.encrypted ? '' : roles(room).users[m.sender] ?? '', can = !m.deleted && !picked && !plus?.isState(m);
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
-      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
+      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? rtcCard(c, room, m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
@@ -343,7 +350,7 @@ export function roomPage(id: string): Page {
     if (picked) return [top, log, down, pickBar];
     return r.encrypted ? [log, locked] : [top, log, down, sending, replyBar, names, ...(plus ? [plus.typing] : []), lengthHint, form];
   });
-  const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, seek, info), body.el);
+  const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
   const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);

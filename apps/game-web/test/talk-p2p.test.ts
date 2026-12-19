@@ -1,95 +1,61 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseRoute, P2P_DEFAULTS, sendFile, receiveFiles, parseCtrl, safeName, packChunk, Assembler, sha256Hex, CHUNK, chunkCount, acceptSignal, toDevice, SIG, type Channel, type Received } from '../src/talk/p2p/index.ts';
+import { BLOCK, memorySink, readFileInfo, readSig, receiveBlob, RTC, rtcConfig, safeName, sendBlob, type Channel, type FileInfo } from '../src/talk/p2p/index.ts';
 
-/** 서로 이어진 가짜 데이터 채널 두 개 (비동기 전달, tamper로 중간에서 바꾸기) */
-function pair(tamper?: (d: string | ArrayBuffer) => string | ArrayBuffer | null) {
-  const mk = (): Channel & { peer?: Channel } => ({ bufferedAmount: 0, onmessage: null, close() {}, send(d) { const t = tamper ? tamper(d) : d; if (t !== null) setTimeout(() => this.peer!.onmessage?.(t), 0); } });
-  const a = mk(), b = mk(); a.peer = b; b.peer = a;
-  return [a, b] as const;
+type Fake = Channel & { peer?: Fake };
+/** 서로 이어진 가짜 데이터 채널 두 개. tamper로 중간에서 바꾸거나(null이면 버림) cut으로 끊는다 */
+function pair(tamper: (d: string | ArrayBuffer, n: number) => string | ArrayBuffer | null = (d) => d) {
+  let n = 0;
+  const mk = (): Fake => ({ bufferedAmount: 0, onmessage: null, onclose: null, close() { const p = this.peer; this.onclose?.(); p?.onclose?.(); }, send(d) { const t = tamper(d, n++); if (t !== null) setTimeout(() => this.peer!.onmessage?.(t), 0); } });
+  const a = mk(), b = mk(); a.peer = b; b.peer = a; return [a, b] as const;
 }
 const bytes = (n: number) => { const u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = (i * 31 + 7) & 255; return u; };
-const base = { size: 1000, members: 2, peerOnline: true, preferP2P: true, serverMax: P2P_DEFAULTS.serverMax, p2pMax: P2P_DEFAULTS.p2pMax };
+const info = (size: number): FileInfo => ({ id: 'abcdefgh12', name: 'a.bin', size, mime: 'application/octet-stream' });
+const same = async (b: Blob, d: Uint8Array) => assert.equal(Buffer.compare(Buffer.from(await b.arrayBuffer()), Buffer.from(d)), 0);
 
-test('길 고르기: 1:1·접속 중이면 P2P(실패 시 서버), 아니면 서버', () => {
-  assert.deepEqual(chooseRoute(base), { route: 'p2p', fallback: 'server', reason: '' });
-  assert.equal(chooseRoute({ ...base, peerOnline: false }).route, 'server');
-  assert.equal(chooseRoute({ ...base, members: 3 }).route, 'server');
-  assert.equal(chooseRoute({ ...base, preferP2P: false }).route, 'server');
-  const big = chooseRoute({ ...base, size: 500 * 1048576 });
-  assert.equal(big.route, 'p2p'); assert.equal(big.fallback, null);
-  assert.equal(chooseRoute({ ...base, size: 500 * 1048576, peerOnline: false }).route, null);
-  assert.equal(chooseRoute({ ...base, size: 500 * 1048576, members: 4 }).route, null);
-  assert.equal(chooseRoute({ ...base, size: 3e9 }).route, null);
+test('큰 파일을 묶음으로 나눠 보내고 그대로 받는다', async () => {
+  const [a, b] = pair(), d = bytes(BLOCK * 2 + 12345); let sent = 0, got = 0;
+  const [blob] = await Promise.all([receiveBlob(b, info(d.length), memorySink(), (n) => { got = n; }), sendBlob(a, new Blob([d]), (n) => { sent = n; })]);
+  await same(blob, d); assert.equal(sent, d.length); assert.equal(got, d.length);
 });
-
-test('조각 나누기·조립·SHA-256', async () => {
-  const d = bytes(CHUNK * 2 + 123);
-  const meta = { t: 'meta' as const, id: 'abcdefgh12', name: 'a', mime: 'image/jpeg', size: d.length, sha256: await sha256Hex(d), chunks: chunkCount(d.length) };
-  const a = new Assembler(meta);
-  for (const i of [2, 0, 1, 1]) assert.equal(a.add(packChunk(d, i)), true); // 순서 섞이고 중복돼도
-  assert.equal(await a.verify(), true);
-  assert.equal(a.add(packChunk(bytes(10), 0)), false, '길이가 다른 조각');
-  assert.equal(new Assembler(meta).add(packChunk(d, 5)), false, '없는 번호');
-  assert.equal(chunkCount(0), 1);
+test('끊긴 뒤 다시 받으면 받은 자리부터 이어진다', async () => {
+  const d = bytes(BLOCK * 3), sink = memorySink(), [a, b] = pair();
+  const first = receiveBlob(b, info(d.length), sink, () => { if (sink.blocks === 1) b.close(); }), send = sendBlob(a, new Blob([d]));
+  await Promise.all([assert.rejects(first, /P2P_CLOSED/), assert.rejects(send, /P2P_CLOSED/)]);
+  const kept = sink.blocks; assert.ok(kept >= 1 && kept < 3);
+  const starts: string[] = [], [c, e] = pair((x) => { if (typeof x === 'string' && x.includes('"go"')) starts.push(x); return x; });
+  const [blob] = await Promise.all([receiveBlob(e, info(d.length), sink), sendBlob(c, new Blob([d]))]);
+  await same(blob, d); assert.deepEqual(starts, [`{"t":"go","from":${kept}}`]);
 });
-
-test('제어 메시지 검사', () => {
-  assert.equal(parseCtrl('{"t":"meta","id":"abcdefgh12","name":"x","mime":"image/png","size":10,"sha256":"' + 'a'.repeat(64) + '","chunks":1}', 5), null, '크기 상한');
-  assert.equal(parseCtrl('{"t":"meta","id":"abcdefgh12","name":"x","mime":"image/png","size":10,"sha256":"' + 'a'.repeat(64) + '","chunks":9}', 100), null, '조각 수 거짓');
-  assert.equal(parseCtrl('{"t":"meta","id":"abcdefgh12","name":"x","mime":"<script>","size":1,"sha256":"' + 'a'.repeat(64) + '","chunks":1}', 100), null, 'MIME 형식');
-  assert.equal(parseCtrl('{"t":"ok","id":"../x"}', 100), null);
-  assert.equal(parseCtrl('not json', 100), null);
-  assert.equal(safeName('../../etc/passwd'), '_.._etc_passwd');
-  assert.equal(safeName('\u0000'), '_');
+test('내용이 바뀌거나 약속보다 많이 오면 받지 않는다', async () => {
+  const d = bytes(1000), [a, b] = pair((x) => { if (typeof x === 'string') return x; const u = new Uint8Array(x.slice(0)); u[10]! ^= 1; return u.buffer; });
+  const s = sendBlob(a, new Blob([d]), undefined, 60).catch(() => 'stopped');
+  await assert.rejects(receiveBlob(b, info(1000), memorySink()), /P2P_BROKEN/); assert.equal(await s, 'stopped');
+  const [x, y] = pair(); const s2 = sendBlob(x, new Blob([d]), undefined, 60).catch(() => 'stopped');
+  await assert.rejects(receiveBlob(y, info(500), memorySink()), /P2P_BROKEN/); await s2;
+});
+test('답이 없으면 기다리다 멈춘다', async () => {
+  const [a, b] = pair(() => null);
+  await assert.rejects(sendBlob(a, new Blob(['x']), undefined, 30), /P2P_TIMEOUT/); await assert.rejects(receiveBlob(b, info(1), memorySink(), undefined, 30), /P2P_TIMEOUT/);
+});
+test('파일 안내와 이름 검사', () => {
+  assert.equal(readFileInfo({ id: 'abcdefgh12', name: '../../a\u202Egpj.exe', size: 5, mime: '<script>' })?.name, '_.._a_gpj.exe');
+  assert.equal(readFileInfo({ id: 'abcdefgh12', name: 'a', size: 5, mime: '<script>' })?.mime, 'application/octet-stream');
+  for (const bad of [{ size: 0 }, { size: 3e9 }, { size: 1.5 }, { id: '../x' }, { name: 1 }]) assert.equal(readFileInfo({ id: 'abcdefgh12', name: 'a', size: 5, ...bad }), null);
   assert.equal(safeName(''), '파일');
 });
-
-test('P2P로 보내고 받기', async () => {
-  const [a, b] = pair();
-  const got: Received[] = [];
-  receiveFiles(b, 10_000_000, () => true, (f) => got.push(f));
-  const data = bytes(CHUNK * 3 + 5);
-  let last = 0;
-  await sendFile(a, { name: '사진.jpg', mime: 'image/jpeg', data }, { onProgress: (s) => { last = s; } });
-  assert.equal(got.length, 1);
-  assert.deepEqual(got[0].data, data);
-  assert.equal(got[0].name, '사진.jpg');
-  assert.equal(last, data.length);
+test('신호는 같은 방에 들어와 있는 사람 것만, 크기와 시각을 확인하고 받는다', () => {
+  const at = 1_000_000, joined = (r: string, u: string) => r === '!r:t' && ['@j:t', '@k:t'].includes(u);
+  const ev = (content: object, sender = '@j:t') => ({ type: RTC, sender, content: { k: 'offer', room: '!r:t', id: 'call12345', dev: 'device111', to: 'device222', sdp: 'v=0', ...content } });
+  assert.equal(readSig(ev({}), joined, at)?.from, '@j:t');
+  assert.equal(readSig(ev({}, '@evil:t'), joined, at), null);
+  for (const bad of [{ room: '!x:t' }, { sdp: 'x'.repeat(50_000) }, { to: undefined }, { k: 'steal' }, { dev: 'a b' }]) assert.equal(readSig(ev(bad), joined, at), null);
+  const ring = { k: 'ring', to: undefined, sdp: undefined, at, people: ['@k:t', '@evil:t'] };
+  assert.deepEqual(readSig(ev(ring), joined, at)?.people, ['@k:t']);
+  assert.equal(readSig(ev(ring), joined, at + 200_000), null, '지난 전화는 울리지 않는다');
 });
-
-test('받는 쪽이 거절하면 보내기를 멈추고 실패', async () => {
-  const [a, b] = pair();
-  let sentChunks = 0;
-  const orig = a.send.bind(a);
-  a.send = (d) => { if (typeof d !== 'string') sentChunks++; orig(d); };
-  receiveFiles(b, 10_000_000, () => false, () => assert.fail('받으면 안 됨'));
-  await assert.rejects(sendFile(a, { name: 'x', mime: 'video/mp4', data: bytes(CHUNK * 50) }), /P2P_REJECTED/);
-  assert.equal(sentChunks, 0, "거절하면 한 조각도 안 보냄");
-});
-
-test('중간에 내용이 바뀌면 받지 않고 실패 → 서버로 다시 보낼 수 있음', async () => {
-  const [a, b] = pair((d) => { if (typeof d === 'string') return d; const u = new Uint8Array(d.slice(0)); if (u.length > 10) u[10] ^= 1; return u.buffer; });
-  const got: Received[] = [];
-  receiveFiles(b, 10_000_000, () => true, (f) => got.push(f));
-  await assert.rejects(sendFile(a, { name: 'x', mime: 'image/png', data: bytes(1000) }), /P2P_REJECTED/);
-  assert.equal(got.length, 0);
-});
-
-test('상대가 답이 없으면 시간 초과', async () => {
-  const [a] = pair();
-  await assert.rejects(sendFile(a, { name: 'x', mime: 'image/png', data: bytes(10) }, { timeoutMs: 30 }), /P2P_TIMEOUT/);
-});
-
-test('연결 신호: 1:1 방 상대만, 크기 제한', () => {
-  const peers = new Map([['!dm:t', '@j:t']]);
-  const ok = { type: SIG.offer, sender: '@j:t', content: { call: 'call12345', room: '!dm:t', sdp: 'v=0' } };
-  assert.equal(acceptSignal(ok, peers)?.from, '@j:t');
-  assert.equal(acceptSignal({ ...ok, sender: '@evil:t' }, peers), null);
-  assert.equal(acceptSignal({ ...ok, content: { ...ok.content, room: '!other:t' } }, peers), null);
-  assert.equal(acceptSignal({ ...ok, type: 'm.room.message' }, peers), null);
-  assert.equal(acceptSignal({ ...ok, content: { ...ok.content, sdp: 'x'.repeat(30_000) } }, peers), null);
-  const td = toDevice(SIG.answer, '@j:t', { call: 'call12345', room: '!dm:t', sdp: 'v=0' });
-  assert.match(td.path, /^\/_matrix\/client\/v3\/sendToDevice\/com\.kkakkabatalk\.p2p\.answer\/[a-z0-9]+$/);
-  assert.deepEqual(td.body, { messages: { '@j:t': { '*': { call: 'call12345', room: '!dm:t', sdp: 'v=0' } } } });
+test('중계가 없는데 주소를 숨겨야 하면 연결하지 않는다', () => {
+  assert.throws(() => rtcConfig(null, true), /NO_TURN/);
+  const t = { username: 'u', password: 'p', uris: ['turn:a:3478', 'http://x'] };
+  assert.deepEqual(rtcConfig(t, true), { iceServers: [{ urls: ['turn:a:3478'], username: 'u', credential: 'p' }], iceTransportPolicy: 'relay' });
 });

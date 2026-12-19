@@ -2,19 +2,22 @@
 import { h, set, raw, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, paint, roomHref, time, txnId } from '../talk/session.ts';
-import { isChat, kindOf, stateOf, statesOf, sharedOf, roomTitle, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { SHARED, isChat, kindOf, stateOf, statesOf, roomTitle, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { board, commentContent } from '../talk/kit/community.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { relOf } from '../talk/kit/event.ts';
-import { ROOM_EVENT, validate } from '../talk/app/calendar.ts';
-import { MEETUP, rsvpContent } from '../talk/app/together2.ts';
+import { ROOM_EVENT } from '../talk/app/calendar.ts';
 import { courseProgress } from '../talk/app/blog.ts';
-import { ANNOUNCE, announceAll, autoBadges, activityScore, channelMeta, CHANNEL, clubBoard, findMembers, FLAIR, setFlair, GUIDES, linkGroups, MEMBER_CARD, memberCard, ONBOARD, onboardSetup, readJoinAnswer, rsvpWithWaitlist, topics, topicStart, visibleChannels, type ChannelKind, type Flair } from '../talk/app/community2.ts';
+import { ANNOUNCE, announceAll, autoBadges, activityScore, channelMeta, CHANNEL, clubBoard, findMembers, FLAIR, setFlair, GUIDES, linkGroups, MEMBER_CARD, memberCard, ONBOARD, onboardSetup, readJoinAnswer, topics, topicStart, visibleChannels, type ChannelKind, type Flair } from '../talk/app/community2.ts';
 import { boardCard, commentsOf, nameOf, photoGrid, postCard, who } from './post-card.ts';
+import { albumPhotos, CLUB, CLUB_ALBUM, isFull, readClub, sortMembers, SORTS, starter, type Sort } from '../talk/app/club3.ts';
 import { boardEvents, guidesOf, READ, write } from './board.ts';
-import { accept, action, addBoard, AUTOMOD, confirmAction, dialog, events, field, href, power, record, roomId, safeText, str, strings, userId } from './club.ts';
+import { ageLabel, editClub, editTags, inviteLink, openInvite } from './club-info.ts';
+import { canPlan, makePlan, planCard, plansOf, sendCode } from './club-plans.ts';
+import { fileRow, filesOf } from './post-tools.ts';
+import { accept, action, addBoard, AUTOMOD, confirmAction, dialog, events, field, href, power, record, roomId, photoInput, safeText, str, strings, uploadPhotos, userId } from './club.ts';
 
-const TABS = [['home', '소식'], ['boards', '게시판'], ['chats', '채팅'], ['plans', '일정'], ['photos', '사진'], ['members', '회원'], ['admin', '운영']] as const;
+const TABS = [['home', '소식'], ['boards', '게시판'], ['chats', '채팅'], ['plans', '일정'], ['photos', '사진'], ['files', '파일'], ['members', '회원'], ['admin', '운영']] as const;
 type Tab = (typeof TABS)[number][0];
 const KINDS: [ChannelKind, string][] = [['text', '자유 게시판'], ['notice', '공지 (운영진만 글쓰기)'], ['forum', '주제별 게시판 (꼬리표로 나누기)'], ['market', '중고 장터']];
 const KIND_NAME: Record<string, string> = { text: '게시판', notice: '공지', forum: '주제별', market: '장터' };
@@ -41,13 +44,13 @@ const badge = (n: number) => n ? h('span', { class: 'talk-badge' }, String(Math.
 const empty = (text: string) => h('p', { class: 'bd-empty' }, text);
 const joining = new Set<string>();
 
-export function clubHome() {
-  let tab: Tab = 'home';
+export function clubHome(attend?: string) {
+  let tab: Tab = attend ? 'plans' : 'home', sort: Sort = 'role', album = '';
   const query = field('이름이나 관심사로 회원 찾기', 30);
   return (c: MatrixClient, r: Room): HTMLElement[] => {
-    const me = c.session.userId, admin = power(r, me) >= 50, server = me.split(':').slice(1).join(':'), o = stateOf(r, ONBOARD);
+    const me = c.session.userId, admin = power(r, me) >= 50, server = me.split(':').slice(1).join(':'), o = stateOf(r, ONBOARD), info = readClub(stateOf(r, CLUB)), face = str(stateOf(r, 'm.room.avatar').url, 300);
     const childIds = statesOf(r, 'm.space.child').filter((x) => roomId(x.state_key) && strings(x.content.via).length).map((x) => x.state_key);
-    const agreed = admin || r.mine.get(ONBOARD)?.agreed === true || !strings(o.rules, 10).length && !strings(o.questions, 3).length;
+    const agreed = admin || r.mine.get(ONBOARD)?.agreed === true || !strings(o.rules, 10).length && !strings(o.questions, 3).length && !info.ageMin && !info.ageMax;
     const name = str(r.title, 50) || '커뮤니티';
     if (!agreed) return [h('div', { class: 'club bd' }, h('h2', {}, raw(name)), h('p', {}, '가입 규칙을 확인하면 글을 볼 수 있어요.'), action('가입 규칙 확인', () => accept(c, r)))];
     // 커뮤니티에 이어진 방의 초대는 따로 누르지 않아도 받는다
@@ -59,12 +62,23 @@ export function clubHome() {
       const evs = boardEvents(room), byId = new Map(evs.map((e) => [e.event_id, e]));
       return board(evs, strings(room.pinned, 100)).map((p) => ({ room, evs, p, e: byId.get(p.id)! }));
     }).sort((a, b) => Number(b.p.pinned) - Number(a.p.pinned) || b.p.ts - a.p.ts);
+    const plans = plansOf(boards), planCards = (list: typeof plans) => list.map((p) => planCard(c, r, p));
+    if (attend) { // 출석 QR로 들어온 때 한 번만 보낸다
+      const [, code = '', ...rest] = attend.split('.'), p = plans.find((x) => x.id === rest.join('.'));
+      if (p) { attend = undefined; history.replaceState(null, '', href('club', r.id)); void sendCode(c, p, code).catch((e: unknown) => toast(e instanceof Error ? e.message : '출석을 보내지 못했어요.', 'err')); }
+    }
     const writable = boards.filter((x) => metaOf(x).kind !== 'notice' || power(x, me) >= 50);
 
-    const root = h('div', { class: 'club bd' }, h('header', { class: 'bd-cover' }, avatar(name, undefined, r.id), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `회원 ${joinedCount(r)}명 · 글 ${feed.length}개`)), action('초대', async () => { invite(c, r, childIds, admin); })));
+    const root = h('div', { class: 'club bd' }, h('header', { class: 'bd-cover' }, avatar(name, face || undefined, r.id), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `회원 ${joinedCount(r)}명 · 글 ${feed.length}개`)), action('초대', async () => { invite(c, r, childIds, admin); })));
     root.append(h('nav', { class: 'pc-pills', 'aria-label': '커뮤니티 메뉴' }, ...TABS.filter(([k]) => (k !== 'admin' || admin) && (k !== 'chats' || chats.length || admin)).map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: (ev: Event) => { const x = (ev.currentTarget as HTMLElement).parentElement?.scrollLeft ?? 0; tab = k; paint(); const nav = document.querySelector('.bd-cover + .pc-pills'); if (nav) { nav.scrollLeft = x; nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } } }, label))));
 
     if (tab === 'home') {
+      const facts = [info.topic, info.area, ageLabel(info), info.cap ? `정원 ${info.cap}명` : ''].filter(Boolean), people = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join').sort((a, b) => power(r, b) - power(r, a)).slice(0, 6);
+      root.append(h('section', { class: 'bd-about' }, facts.length ? h('p', { class: 'pc-tags' }, ...facts.map((x) => h('span', {}, x))) : null, info.intro ? h('p', {}, raw(info.intro)) : admin ? action('모임 소개 쓰기', async () => { await editClub(c, r); }) : null,
+        h('button', { type: 'button', class: 'bd-faces', 'aria-label': '회원 보기', onclick: () => { tab = 'members'; paint(); } }, ...people.map((u) => avatar(nameOf(r, u), r.members[u]?.avatar, u)), h('small', {}, `${joinedCount(r)}명`))));
+      const joinedAt = r.state.get(`m.room.member|${me}`)?.origin_server_ts ?? 0, todo = starter({ photo: !!c.me.avatar, intro: !!cardsOf(r).get(me)?.intro, post: feed.some((x) => x.p.sender === me) }).filter(([, done]) => !done);
+      if (!admin && todo.length && Date.now() - joinedAt < 14 * 86_400_000) root.append(h('section', { class: 'bd-hello' }, info.welcome ? h('b', {}, raw(info.welcome)) : h('b', {}, '반가워요! 먼저 이것부터 해 볼까요?'), ...todo.map(([label]) => h('p', {}, label))));
+      if (plans[0]) root.append(h('h3', {}, '다가오는 일정'), ...planCards(plans.slice(0, 1)));
       const call = events(r).filter((e) => e.type === 'm.room.message' && !e.redacted && e.content[ANNOUNCE] === true && power(r, e.sender) >= 50).at(-1);
       if (call) root.append(h('p', { class: 'bd-call' }, h('b', {}, '전체 공지'), raw(str(call.content.body, 1000).replace(/^📢 /, '')), h('small', {}, time(call.origin_server_ts))));
       const guides = guidesOf(stateOf(r, GUIDES));
@@ -111,29 +125,29 @@ export function clubHome() {
     }
 
     if (tab === 'plans') {
-      const now = Date.now(), soon = boards.flatMap((room) => sharedOf(room, ROOM_EVENT).map((e) => ({ room, e, v: record(e.content) }))).filter(({ v }) => str(v.title, 60) && typeof v.start === 'number' && v.start > 0 && v.start < 8e15 && (typeof v.end === 'number' ? v.end : v.start) > now - 3_600_000).sort((a, b) => (a.v.start as number) - (b.v.start as number));
-      if (admin && boards.length) root.append(action('일정 만들기', async () => {
-        const t = field('일정 이름', 60), start = h('input', { type: 'datetime-local', 'aria-label': '시작' }), end = h('input', { type: 'datetime-local', 'aria-label': '끝' }), place = field('장소', 80), cap = h('input', { type: 'number', min: 1, max: 500, 'aria-label': '정원 (비우면 제한 없음)', placeholder: '정원 (비우면 제한 없음)' });
-        dialog('일정 만들기', [t, h('label', {}, '시작', start), h('label', {}, '끝', end), place, cap], async () => {
-          const a = Date.parse(start.value), b = Date.parse(end.value), n = cap.value ? Number(cap.value) : 0;
-          if (!Number.isFinite(a) || !Number.isFinite(b)) throw new KitError('required', '시작과 끝 시각을 넣어 주세요.');
-          if (!Number.isInteger(n) || n < 0 || n > 500) throw new KitError('invalid', '정원은 1명부터 500명까지예요.');
-          const room = boards[0]!, e = validate({ id: txnId(), title: safeText(room, me, t.value), start: a, end: b, place: place.value ? safeText(room, me, place.value) : undefined, kind: 'meetup', roomId: room.id });
-          await c.setShared(room, ROOM_EVENT, e.id, { ...e, ...(n ? { cap: n } : {}) });
-        });
-      }));
-      root.append(...(soon.length ? soon.map(({ room, e, v }) => {
-        const cap = Number.isInteger(v.cap) && (v.cap as number) > 0 ? v.cap as number : Infinity, s = rsvpWithWaitlist(events(room), e.state_key, cap, MEETUP), at = new Date(v.start as number), wait = s.waiting.indexOf(me), on = wait >= 0 || s.going.includes(me);
-        return h('article', { class: 'bd-plan' }, h('time', { datetime: at.toISOString() }, h('small', {}, at.toLocaleDateString(locale(), { month: 'short' })), h('b', {}, String(at.getDate()))),
-          h('div', {}, h('h3', {}, raw(str(v.title, 60))), h('small', {}, raw([at.toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' }), str(v.place, 80)].filter(Boolean).join(' · '))),
-            h('p', {}, cap === Infinity ? `참석 ${s.going.length}명` : `참석 ${s.going.length}/${cap}명`, s.waiting.length ? ` · 대기 ${s.waiting.length}명` : ''), wait >= 0 ? h('p', {}, `대기 ${wait + 1}번이에요. 자리가 나면 바로 참석으로 바뀌어요.`) : null,
-            h('div', { class: 'club-row' }, action(on ? '참석 취소' : s.full ? '대기하기' : '참석하기', async () => { await c.event(room.id, 'm.room.message', rsvpContent(e.state_key, on ? 'no' : 'yes'), txnId()); }), e.sender === me ? action('지우기', async () => confirmAction('이 일정을 지울까요?', async () => { await c.setShared(room, ROOM_EVENT, e.state_key, null, e.sender); })) : null)));
-      }) : [empty('다가오는 일정이 없어요.')]));
+      if (canPlan(boards, me)) root.append(action('일정 만들기', async () => { makePlan(c, r, boards); }));
+      root.append(...(plans.length ? planCards(plans) : [empty('다가오는 일정이 없어요.')]));
     }
 
     if (tab === 'photos') {
-      const list = feed.flatMap((x) => boardCard(x.e).photos.map((url) => photoGrid(c, [url], href('board', x.room.id, x.p.id)))).filter((x) => !!x).slice(0, 60);
-      root.append(list.length ? h('div', { class: 'bd-photos' }, ...list) : empty('글에 올린 사진이 여기에 모여요.'));
+      const albums = boards.flatMap((room) => albumPhotos(events(room)).map((a) => ({ ...a, room }))).sort((a, b) => b.ts - a.ts), names = [...new Set(albums.map((a) => a.name))], day = (ts: number) => new Date(ts).toLocaleDateString(locale(), { year: 'numeric', month: 'long', day: 'numeric' });
+      if (writable.length) root.append(action('앨범에 사진 올리기', async () => {
+        const n = field('앨범 이름 (예: 봄 소풍)', 30), file = photoInput(); n.value = album;
+        dialog('앨범에 사진 올리기', [n, ...(names.length ? [h('div', { class: 'pc-pills' }, ...names.slice(0, 10).map((x) => h('button', { type: 'button', onclick: () => { n.value = x; } }, raw(x))))] : []), file, h('p', {}, '한 번에 10장까지예요. 위치 정보는 지우고 올려요. 다른 사람 얼굴이 나온 사진은 먼저 물어봐 주세요.')], async () => {
+          const room = writable[0]!, label = safeText(room, me, n.value).trim(); if (!label || !file.files?.length) throw new KitError('required', '앨범 이름과 사진을 넣어 주세요.');
+          await c.event(room.id, CLUB_ALBUM, { [CLUB_ALBUM]: { name: label, photos: await uploadPhotos(c, room, file) } }, txnId());
+        });
+      }));
+      if (names.length) root.append(h('div', { class: 'pc-pills' }, ...['', ...names].map((x) => h('button', { type: 'button', 'aria-pressed': String(album === x), onclick: () => { album = x; paint(); } }, x ? raw(x) : '모든 사진'))));
+      const shots = [...(album ? [] : feed.filter((x) => boardCard(x.e).photos.length).map((x) => ({ ts: x.p.ts, urls: [...boardCard(x.e).photos], to: href('board', x.room.id, x.p.id), remove: null as HTMLElement | null }))),
+        ...albums.filter((a) => !album || a.name === album).map((a) => ({ ts: a.ts, urls: a.photos, to: '', remove: a.user === me || power(a.room, me) >= 50 ? action('묶음 지우기', async () => confirmAction('이 사진 묶음을 지울까요?', async () => { await c.remove(a.room.id, a.id, txnId()); })) : null }))].sort((a, b) => b.ts - a.ts).slice(0, 60);
+      let last = ''; for (const x of shots) { const d = day(x.ts); if (d !== last) { last = d; root.append(h('h3', {}, raw(d))); } root.append(h('div', { class: 'bd-photos' }, ...x.urls.map((url) => photoGrid(c, [url], x.to || undefined)).filter((g) => !!g))); if (x.remove) root.append(x.remove); }
+      if (!shots.length) root.append(empty('글에 올린 사진이 여기에 모여요.'));
+    }
+
+    if (tab === 'files') {
+      const list = feed.flatMap((x) => filesOf(x.e).map((f) => ({ f, x }))).sort((a, b) => b.x.p.ts - a.x.p.ts).slice(0, 100);
+      root.append(...(list.length ? list.map(({ f, x }) => h('div', { class: 'pt-files' }, fileRow(c, f), h('a', { class: 'btn btn--ghost', href: href('board', x.room.id, x.p.id) }, raw(x.p.title.slice(0, 40))))) : [empty('글에 붙인 문서와 파일이 여기에 모여요.')]));
     }
 
     if (tab === 'members') {
@@ -142,10 +156,12 @@ export function clubHome() {
       if (week.rows.length) root.append(h('section', { class: 'bd-week' }, h('h3', {}, '이번 주 활발한 회원'), ...week.rows.slice(0, 3).map((x) => h('p', {}, h('b', {}, `${x.rank}`), raw(nameOf(r, x.user)), h('small', {}, `활동 ${x.value}`))), h('small', {}, '글 3점, 댓글 1점이에요. 포인트나 보상으로 바뀌지 않아요.')));
       const box = h('ul', { class: 'bd-members' }), show = () => {
         const q = query.value.trim().toLowerCase(), hit = new Set(findMembers([...cards.values()], { text: q }).map((x) => x.user));
-        set(box, ...members.filter((u) => !q || hit.has(u) || nameOf(r, u).toLowerCase().includes(q) || cards.get(u)?.listed && cards.get(u)!.interests.some((i) => i.toLowerCase().includes(q))).sort((a, b) => power(r, b) - power(r, a) || nameOf(r, a).localeCompare(nameOf(r, b))).slice(0, 200).map((u) => {
+        set(box, ...sortMembers(members.filter((u) => !q || hit.has(u) || nameOf(r, u).toLowerCase().includes(q) || cards.get(u)?.listed && cards.get(u)!.interests.some((i) => i.toLowerCase().includes(q))).map((u) => { const own = msgs.filter((e) => e.sender === u); return { u, name: nameOf(r, u), power: power(r, u), joined: r.state.get(`m.room.member|${u}`)?.origin_server_ts ?? 0, posts: own.length, last: own.at(-1)?.origin_server_ts ?? 0 }; }), sort).slice(0, 200).map(({ u, last }) => {
           const own = msgs.filter((e) => e.sender === u && Date.now() - e.origin_server_ts < 30 * 86_400_000), at = r.state.get(`m.room.member|${u}`)?.origin_server_ts ?? Date.now(), card = cards.get(u), score = activityScore(all, u), mark = flairOf(r, u);
           const badges = autoBadges(at, own.length, own.filter((e) => { const p = byId.get(relOf(e).event_id ?? ''); return relOf(e).rel_type === 'm.thread' && !!p && p.sender !== u; }).length, Date.now());
-          const row = h('li', {}, who(r, u, power(r, u) >= 100 ? '모임장 ' : power(r, u) >= 50 ? '운영진 ' : null, mark ? h('em', {}, raw(mark)) : null, ...badges, score ? ` 추천 ${score}` : null), card?.listed ? h('p', {}, raw([card.intro, card.interests.map((x) => `#${x}`).join(' ')].filter(Boolean).join(' '))) : null);
+          const row = h('li', {}, who(r, u, power(r, u) >= 100 ? '모임장 ' : power(r, u) >= 50 ? '운영진 ' : null, mark ? h('em', {}, raw(mark)) : null, ...badges, score ? ` 추천 ${score}` : null, ['last', 'quiet'].includes(sort) ? last ? raw(` ${time(last)}`) : ' 아직 글이 없어요' : null), card?.listed ? h('p', {}, raw([card.intro, card.interests.map((x) => `#${x}`).join(' ')].filter(Boolean).join(' '))) : null);
+          if (u !== me) row.append(action('1:1 대화', async () => { location.hash = roomHref(await c.openDm(u)); }));
+          if (admin && u !== me && power(r, me) > power(r, u)) row.append(action('내보내기', async () => confirmAction(`${nameOf(r, u)} 님을 모임과 모든 게시판에서 내보낼까요?`, async () => { for (const id of [...childIds, r.id]) { const x = c.rooms.get(id); if (x && /^(join|invite)$/.test(x.members[u]?.membership ?? '') && power(x, me) > power(x, u)) await c.kick(id, u); } toast('내보냈어요.'); })));
           if (admin && u !== me) row.append(action('이름표', async () => {
             const { list, users } = flairs(r); if (!list.length) throw new KitError('required', '운영 탭에서 이름표를 먼저 만들어 주세요.');
             const sel = h('select', { 'aria-label': '이름표' }, h('option', { value: '' }, '없음'), ...list.map((f) => h('option', { value: f.id }, raw(`${f.emoji} ${f.label}`))));
@@ -154,8 +170,9 @@ export function clubHome() {
           return row;
         }));
       };
+      const order = h('select', { 'aria-label': '회원 정렬' }, ...Object.entries(SORTS).map(([k, label]) => h('option', { value: k }, label))); order.value = sort; order.onchange = () => { sort = order.value as Sort; show(); };
       query.oninput = show; show();
-      root.append(query, action('내 소개 쓰기', async () => {
+      root.append(query, order, action('내 소개 쓰기', async () => {
         const old = cards.get(me), intro = field('소개', 120), tags = field('관심사 (쉼표로 구분)', 170), listed = h('input', { type: 'checkbox', 'aria-label': '회원 찾기에 표시' }), own = flairs(r).list.filter((f) => f.self), sel = h('select', { 'aria-label': '내 이름표' }, h('option', { value: '' }, '이름표 없음'), ...own.map((f) => h('option', { value: f.id }, raw(`${f.emoji} ${f.label}`))));
         intro.value = old?.intro ?? ''; tags.value = old?.interests.join(', ') ?? ''; listed.checked = old?.listed ?? true; sel.value = old?.flair ?? '';
         dialog('내 소개', [intro, tags, ...(own.length ? [sel] : []), h('label', {}, listed, '회원 찾기에 표시')], async () => { await c.event(r.id, MEMBER_CARD, { ...memberCard(safeText(r, me, intro.value), tags.value.split(','), listed.checked), ...(sel.value ? { flair: sel.value } : {}) }, txnId()); });
@@ -175,12 +192,11 @@ function openGuide(c: MatrixClient, g: { title: string; items: string[] }, read:
 }
 
 function invite(c: MatrixClient, r: Room, children: readonly string[], admin: boolean) {
-  const copy = action('모임 아이디 복사', async () => { await navigator.clipboard.writeText(r.id); toast('복사했어요. 받은 사람은 커뮤니티 화면에서 가입을 신청할 수 있어요.'); });
-  if (!admin) { openModal(h('div', { class: 'club' }, h('h2', {}, '초대'), h('p', {}, '모임 아이디를 친구에게 보내 주세요. 운영진이 가입 신청을 받아 줘요.'), copy), { label: '초대' }); return; }
+  if (!admin) { openInvite(r); return; }
   const input = field('회원 아이디 (@로 시작)', 401), known = new Map<string, string>();
   for (const x of c.rooms.values()) if (!x.invite && isChat(x)) for (const [u, m] of Object.entries(x.members)) if (m.membership === 'join' && u !== c.session.userId && !/^(join|invite)$/.test(r.members[u]?.membership ?? '')) known.set(u, m.name);
   const checks = [...known].slice(0, 100).map(([u, name]) => ({ u, name, el: h('input', { type: 'checkbox', 'aria-label': name }) }));
-  dialog('회원 초대', [...(checks.length ? [h('div', { class: 'bd-pick' }, ...checks.map((x) => h('label', {}, x.el, raw(x.name))))] : []), input, copy], async () => {
+  dialog('회원 초대', [...(checks.length ? [h('div', { class: 'bd-pick' }, ...checks.map((x) => h('label', {}, x.el, raw(x.name))))] : []), input, ...inviteLink(r)], async () => {
     const list = checks.filter((x) => x.el.checked).map((x) => x.u), typed = input.value.trim();
     if (typed) { if (!userId(typed)) throw new KitError('address', '회원 아이디를 확인해 주세요.'); list.push(typed); }
     if (!list.length) throw new KitError('required', '초대할 사람을 골라 주세요.');
@@ -190,6 +206,7 @@ function invite(c: MatrixClient, r: Room, children: readonly string[], admin: bo
 }
 /** 모임과 회원이 볼 수 있는 방에 함께 초대한다 */
 async function inviteAll(c: MatrixClient, r: Room, children: readonly string[], u: string) {
+  if (isFull(readClub(stateOf(r, CLUB)), joinedCount(r))) throw new KitError('limit', '정원이 찼어요. 모임 정보에서 정원을 먼저 늘려 주세요.');
   await c.invite(r.id, u);
   let missed = 0;
   for (const id of children) { const room = c.rooms.get(id); if (room && metaOf(room).minRole <= power(r, u) && !/^(join|invite)$/.test(room.members[u]?.membership ?? '')) await c.invite(id, u).catch(() => { missed++; }); }
@@ -202,7 +219,8 @@ function manage(c: MatrixClient, r: Room, children: readonly string[]): HTMLElem
     const reason = str(stateOf(r, 'm.room.member', u).reason, 1500), a = readJoinAnswer(reason);
     out.push(h('section', { class: 'club-panel' }, h('b', {}, raw(nameOf(r, u))), h('small', {}, '가입을 신청했어요'), h('p', {}, raw(a ? a.answers.join('\n') : reason)), action('받아 주기', async () => { await inviteAll(c, r, children, u); }), action('거절', async () => { await c.kick(r.id, u); })));
   }
-  out.push(row('전체 공지 보내기', '모임 첫 화면 맨 위에 보여요', async () => { const t = field('공지 내용', 1000, true); dialog('전체 공지', [t], async () => { await c.event(r.id, 'm.room.message', announceAll(safeText(r, me, t.value), power(r, me)), txnId()); }); }),
+  out.push(row('모임 정보', '이름, 소개, 동네, 나이, 정원, 사진', async () => { await editClub(c, r); }), row('대표 태그', '게시판 글을 나누는 말머리예요', async () => { await editTags(c, children.map((id) => c.rooms.get(id)).filter((x): x is Room => !!x && kindOf(x) === 'board')); }),
+    row('전체 공지 보내기', '모임 첫 화면 맨 위에 보여요', async () => { const t = field('공지 내용', 1000, true); dialog('전체 공지', [t], async () => { await c.event(r.id, 'm.room.message', announceAll(safeText(r, me, t.value), power(r, me)), txnId()); }); }),
     row('가입 규칙과 질문', '처음 들어온 사람이 확인해요', async () => {
       const rules = field('규칙 (한 줄에 하나)', 2000, true), qs = field('가입 질문 (최대 3줄)', 300, true), tags = field('고를 관심사 (쉼표로 구분)', 400);
       rules.value = strings(o.rules, 10).join('\n'); qs.value = strings(o.questions, 3).join('\n'); tags.value = strings(o.interests, 30).join(', ');
@@ -231,6 +249,17 @@ function manage(c: MatrixClient, r: Room, children: readonly string[]): HTMLElem
         const p = stateOf(room, 'm.room.power_levels'), users = { ...record(p.users) }; for (const x of checks) if (x.el.checked) users[x.u] = 50; else delete users[x.u];
         await c.setState(id, 'm.room.power_levels', { ...p, users });
       }
+    });
+  }));
+  if (power(r, me) >= 100) out.push(row('공동리더가 할 수 있는 일', '초대, 내보내기, 글 지우기를 나눠 맡겨요', async () => {
+    const pl = record(stateOf(r, 'm.room.power_levels')), list = [['invite', '회원 초대와 가입 승인'], ['kick', '회원 내보내기'], ['redact', '다른 사람 글 지우기']].map(([k, label]) => { const el = h('input', { type: 'checkbox', 'aria-label': label! }), n = pl[k!]; el.checked = (typeof n === 'number' ? n : 50) <= 50; return { k: k!, label: label!, el }; });
+    const plan = h('input', { type: 'checkbox', 'aria-label': '회원도 일정 만들기' }), boards = children.map((id) => c.rooms.get(id)).filter((x): x is Room => !!x && !!kindOf(x)); plan.checked = boards.some((b) => record(stateOf(b, 'm.room.power_levels').events)[ROOM_EVENT] === 0);
+    dialog('공동리더가 할 수 있는 일', [...list.map((x) => h('label', {}, x.el, x.label)), h('label', {}, plan, '회원도 일정 만들기'), h('p', {}, '공동리더는 운영진 정하기에서 골라요. 모임장은 늘 모두 할 수 있어요.')], async () => {
+      for (const room of [r, ...boards]) {
+        if (power(room, me) < 100) continue; const p = stateOf(room, 'm.room.power_levels');
+        await c.setState(room.id, 'm.room.power_levels', { ...p, ...Object.fromEntries(list.map((x) => [x.k, x.el.checked ? 50 : 100])), ...(room === r ? {} : { events: { ...SHARED.events, ...record(p.events), [ROOM_EVENT]: plan.checked ? 0 : 50 } }) });
+      }
+      toast('저장했어요.');
     });
   }));
   return out;

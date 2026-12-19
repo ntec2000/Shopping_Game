@@ -4,13 +4,14 @@ import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { adTop } from '../ui/ads.ts';
 import { avatar, talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/session.ts';
-import { isSpace, isChat, KIND, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
-import { communitySpace } from '../talk/kit/community.ts';
+import { SHARED, isSpace, isChat, KIND, kindOf, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { TEvent } from '../talk/kit/event.ts';
-import { ONBOARD, onboardSetup, joinAnswer, MEMBER_CARD, activityScore, autoMod, CHANNEL, channelMeta, type ChannelKind } from '../talk/app/community2.ts';
+import { ONBOARD, onboardSetup, joinAnswer, activityScore, autoMod, CHANNEL, channelMeta } from '../talk/app/community2.ts';
+import { ageFits, CLUB, isFull, readClub } from '../talk/app/club3.ts';
 import { clubHome } from './club-home.ts';
-import { bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
+import { ageBand, ageOn, allowed, bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
+import { PROFILE2 } from '../talk/kit/profile2.ts';
 
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export const str = (v: unknown, max = 200) => typeof v === 'string' ? v.slice(0, max) : '';
@@ -35,6 +36,14 @@ export function dialog(title: string, fields: HTMLElement[], run: () => Promise<
   const modal = openModal(h('div', { class: 'club' }, h('h2', {}, title), ...fields, save), { label: title });
 }
 export function confirmAction(text: string, run: () => Promise<unknown>) { dialog('다시 확인해 주세요', [h('p', {}, text)], run); }
+/** 프로필에 적은 생년월일로 센 나이. 없거나 틀리면 null (본인 인증은 아니다) */
+export function myAge(c: MatrixClient) {
+  const birth = record(c.account.get(PROFILE2)?.birthday), y = Number(birth.y), m = Number(birth.m), d = Number(birth.d);
+  if (![y, m, d].every(Number.isInteger) || y < 1900 || y > new Date().getFullYear()) return null;
+  const date = new Date(y, m - 1, d); if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
+  return ageOn({ y, m, d }, new Date());
+}
+export const isAdult = (c: MatrixClient) => { const a = myAge(c); return a !== null && allowed(ageBand(a), 'marketPost'); };
 export function power(r: Room, id: string) {
   const p = stateOf(r, 'm.room.power_levels'), n = record(p.users)[id] ?? p.users_default;
   return typeof n === 'number' && Number.isFinite(n) ? n : 0;
@@ -96,6 +105,9 @@ export async function accept(c: MatrixClient, r: Room) {
     await c.join(r.id); toast(isSpace(r) ? '들어왔어요. 가입 규칙을 확인해 주세요.' : '초대를 받았어요.'); return;
   }
   const info = stateOf(r, ONBOARD), o = onboardSetup(strings(info.rules, 10), strings(info.questions, 3), strings(info.interests, 30));
+  const club = readClub(stateOf(r, CLUB)), age = myAge(c);
+  if (!ageFits(club, age)) throw new KitError('ownerOnly', age === null ? '나이를 정한 모임이에요. 프로필에 생년월일을 먼저 넣어 주세요.' : '모임에서 정한 나이와 맞지 않아 들어갈 수 없어요.');
+  if (isFull(club, Object.entries(r.members).filter(([u, m]) => u !== c.session.userId && m.membership === 'join').length)) throw new KitError('limit', '정원이 찼어요. 운영진에게 물어봐 주세요.');
   const yes = h('input', { type: 'checkbox', 'aria-label': '규칙에 동의합니다' });
   const answers = o.questions.map((q) => field(q, 300));
   const picks = o.interests.map((x) => ({ x, el: h('input', { type: 'checkbox', 'aria-label': x }) }));
@@ -111,22 +123,12 @@ export function inviteButton(c: MatrixClient, r: Room) {
 }
 export async function addBoard(c: MatrixClient, space: string, name: string, kind: 'board' | 'market', meta = channelMeta(kind === 'market' ? 'market' : 'text')) {
   const server = c.session.userId.split(':').slice(1).join(':');
-  const child = await c.create({ name: name.trim().slice(0, 60), preset: 'private_chat', initial_state: [kindState(kind), { type: CHANNEL, state_key: '', content: meta }, { type: 'm.space.parent', state_key: space, content: { via: [server], canonical: true } }], power_level_content_override: { users: { [c.session.userId]: 100 }, events_default: 0, state_default: 50, redact: 50 } });
+  const child = await c.create({ name: name.trim().slice(0, 60), preset: 'private_chat', initial_state: [kindState(kind), { type: CHANNEL, state_key: '', content: meta }, { type: 'm.space.parent', state_key: space, content: { via: [server], canonical: true } }], power_level_content_override: { users: { [c.session.userId]: 100 }, events_default: 0, state_default: 50, redact: 50, ...SHARED } });
   await c.setState(space, 'm.space.child', { via: [server], order: kind }, child);
   for (const [who, member] of Object.entries(c.rooms.get(space)?.members ?? {})) if (who !== c.session.userId && member.membership === 'join' && power(c.rooms.get(space)!, who) >= meta.minRole) await c.invite(child, who);
 }
-/** 모임 종류마다 처음 만들어 주는 게시판 */
-const SHAPES: { name: string; boards: [ChannelKind, string, string[]?][] }[] = [
-  { name: '친목 모임', boards: [['text', '자유 게시판'], ['notice', '공지'], ['market', '나눔 장터']] },
-  { name: '동네 이웃', boards: [['forum', '동네 소식', ['분실물', '추천 가게', '안전 알림', '자유']], ['notice', '공지'], ['market', '동네 장터']] },
-  { name: '운동', boards: [['forum', '운동 기록', ['인증', '질문', '대회']], ['notice', '공지']] },
-  { name: '공부', boards: [['forum', '공부 기록', ['인증', '질문', '자료']], ['notice', '공지']] },
-  { name: '가족', boards: [['text', '우리 가족 소식']] },
-  { name: '팬 모임', boards: [['forum', '팬 게시판', ['소식', '사진', '후기']], ['notice', '공지'], ['market', '교환 장터']] },
-  { name: '학교·반', boards: [['notice', '알림장'], ['text', '반 게시판']] },
-];
-export function clubPage(id?: string) {
-  const ad = adTop(3), home = clubHome();
+export function clubPage(id?: string, attend?: string) {
+  const ad = adTop(3), home = clubHome(attend);
   return talkPage('커뮤니티', (c) => {
     const root = h('div', { class: 'club' });
     if (!id) {
@@ -135,24 +137,8 @@ export function clubPage(id?: string) {
         const name = str(r.title, 50) || '커뮤니티', top = [avatar(name, undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, r.invite ? '초대를 받았어요' : `회원 ${joined(r)}명`))];
         return h('li', {}, r.invite ? h('div', { class: 'talk-row' }, ...top, inviteButton(c, r)) : h('a', { class: 'talk-row', href: href('club', r.id) }, ...top));
       })) : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 들어간 커뮤니티가 없어요'), h('p', {}, '초대를 받거나 전달받은 커뮤니티 아이디로 들어가요. 공개 검색은 제공하지 않아요.')));
-      root.append(action('커뮤니티 만들기', async () => {
-        const shape = h('select', { 'aria-label': '모임 종류' }, ...SHAPES.map((x, i) => h('option', { value: i }, x.name)));
-        const name = field('커뮤니티 이름', 50), rules = field('규칙 (한 줄에 하나)', 2000, true), questions = field('가입 질문 (최대 3줄)', 300, true);
-        dialog('커뮤니티 만들기', [name, shape, rules, questions], async () => {
-          const setup = communitySpace(name.value, c.session.userId, c.session.userId.split(':').slice(1).join(':'));
-          const onboarding = onboardSetup(rules.value.split('\n'), questions.value.split('\n'), []);
-          const request = { ...setup.space, initial_state: [...setup.space.initial_state, { type: ONBOARD, state_key: '', content: onboarding }], power_level_content_override: { ...setup.space.power_level_content_override, events: { [MEMBER_CARD]: 0, [ONBOARD]: 0 } } };
-          let space: string;
-          try { space = await c.create(request); }
-          catch (e) {
-            if (!(e instanceof MatrixError) || !['M_UNSUPPORTED_ROOM_VERSION', 'M_INVALID_PARAM'].includes(e.code)) throw e;
-            space = await c.create({ ...request, initial_state: request.initial_state.map((x) => x.type === 'm.room.join_rules' ? { ...x, content: { join_rule: 'invite' } } : x) });
-            toast('이 서버에서는 초대로만 가입할 수 있어요.');
-          }
-          location.hash = href('club', space);
-          for (const [kind, label, tags] of (SHAPES[Number(shape.value) || 0] ?? SHAPES[0]!).boards) await addBoard(c, space, label, kind === 'market' ? 'market' : 'board', channelMeta(kind, 0, tags));
-        });
-      }), action('받은 아이디로 들어가기', async () => {
+      if ([...c.rooms.values()].some((r) => !r.invite && kindOf(r) === 'market')) root.append(link('동네 장터 모아 보기', '#/market-talk'));
+      root.append(action('모임 만들기', async () => { await (await import('./club-info.ts')).makeClub(c); }), action('받은 아이디로 들어가기', async () => {
         const input = field('커뮤니티 아이디 (!로 시작)', 401);
         dialog('받은 커뮤니티', [input, h('p', {}, '가입한 곳은 바로 열고, 아직 초대받지 않은 곳은 가입 신청을 보낼 수 있어요.')], async () => {
           if (!roomId(input.value.trim())) throw new KitError('address', '커뮤니티 아이디를 확인해 주세요.');

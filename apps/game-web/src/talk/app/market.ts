@@ -53,3 +53,29 @@ export function tradeReview(l: Listing, me: string, buyer: string, tags: string[
   if (!ok.length) throw kitError('required', '하나 이상 골라 주세요');
   return { listingId: l.id, from: me, to: me === l.seller ? buyer : l.seller, tags: ok };
 }
+
+/** 거래 후기: 팔린 물건의 판매자와 그때 정한 구매자만, 한 사람이 한 번. 조작된 후기는 세지 않는다 */
+export const TRADE_REVIEW = 'com.kkakkabatalk.tradereview';
+export const GOOD_TAGS: readonly string[] = MANNER_TAGS.slice(0, 4);
+export interface Sold { event: string; seller: string; buyer: string }
+export function tradeScores(sold: readonly Sold[], reviews: readonly { sender: string; event: unknown; tags: unknown }[]) {
+  const by = new Map(sold.map((s) => [s.event, s])), seen = new Set<string>(), out = new Map<string, { good: number; bad: number; tags: Map<string, number> }>();
+  for (const r of reviews) {
+    const s = by.get(String(r.event)), k = `${String(r.event)}|${r.sender}`; if (!s || s.seller === s.buyer || seen.has(k) || (r.sender !== s.seller && r.sender !== s.buyer)) continue;
+    const tags = [...new Set(Array.isArray(r.tags) ? r.tags : [])].filter((t): t is string => (MANNER_TAGS as readonly unknown[]).includes(t)).slice(0, 3); if (!tags.length) continue;
+    seen.add(k); const to = r.sender === s.seller ? s.buyer : s.seller, x = out.get(to) ?? out.set(to, { good: 0, bad: 0, tags: new Map() }).get(to)!;
+    if (tags.every((t) => GOOD_TAGS.includes(t))) x.good++; else x.bad++;
+    for (const t of tags) x.tags.set(t, (x.tags.get(t) ?? 0) + 1);
+  }
+  return out;
+}
+/** 끌어올리기는 하루 한 번. 자주 보낸 것은 세지 않는다 */
+export function bumpedAt(created: number, bumps: readonly number[]) {
+  let at = created; for (const t of [...bumps].sort((a, b) => a - b)) if (t - at >= 86_400_000) at = t; return at;
+}
+export interface MarketQuery { text: string; category: string; sort: 'new' | 'low' | 'high'; open: boolean; free: boolean; liked: ReadonlySet<string> | null }
+export function findListings<T extends { event: string; at: number; listing: Listing }>(list: readonly T[], q: MarketQuery): T[] {
+  const t = q.text.trim().toLowerCase();
+  return list.filter(({ listing: l, event }) => (!q.open || l.status !== 'sold') && (!q.free || l.price === 0) && (!q.category || l.category === q.category) && (!q.liked || q.liked.has(event)) && (!t || `${l.title} ${l.body} ${l.dong}`.toLowerCase().includes(t)))
+    .sort((a, b) => q.sort === 'low' ? a.listing.price - b.listing.price : q.sort === 'high' ? b.listing.price - a.listing.price : b.at - a.at);
+}

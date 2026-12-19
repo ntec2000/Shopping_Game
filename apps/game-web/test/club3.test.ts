@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
+import { bumpedAt, findListings, newListing, tradeScores } from '../src/talk/app/market.ts';
+import { moneyCaution } from '../src/talk/app/safety.ts';
+import type { TEvent } from '../src/talk/kit/event.ts';
+
+const DAY = 86_400_000, T0 = Date.UTC(2026, 11, 20, 1);
+let n = 0; const ev = (sender: string, v: Record<string, unknown>, ts = T0 + ++n, type = ANSWER): TEvent => ({ event_id: `$${++n}`, sender, type, origin_server_ts: ts, content: type === ANSWER ? answer('$p', v) : v });
+const tool = <K extends Tool['t']>(x: Extract<Tool, { t: K }>) => makeTool(x as Tool, T0) as Extract<Tool, { t: K }>;
+const base = { topic: '운동', intro: '', area: '', ageMin: 0, ageMax: 0, cap: 0, spots: [], welcome: '' };
+
+test('모임 정보: 나이대를 섞지 않고, 정원과 연락처를 확인한다', () => {
+  assert.throws(() => clubInfo({ ...base, ageMin: 16, ageMax: 30 }), /나눠/);
+  assert.throws(() => clubInfo({ ...base, ageMax: 40 }), /나눠/);
+  assert.equal(clubInfo({ ...base, ageMin: 14, ageMax: 18 }).ageMax, 18);
+  const i = clubInfo({ ...base, ageMin: 19, cap: 2, intro: '문의 010-1234-5678' });
+  assert.ok(!i.intro.includes('1234'));
+  assert.deepEqual([ageFits(i, null), ageFits(i, 18), ageFits(i, 70), ageFits(readClub({}), null)], [false, false, true, true]);
+  assert.deepEqual([isFull(i, 1), isFull(i, 2), isFull(readClub({}), 999)], [false, true, false]);
+  assert.deepEqual(readClub({ topic: 'x', cap: 1.5, spots: 'no' }), { ...base, topic: '' });
+});
+test('투표: 복수 선택, 항목 추가, 마감 뒤 표는 빼기', () => {
+  const v = tool({ t: 'vote', options: ['토', '일'], multi: true, names: true, add: true, until: T0 + DAY });
+  const s = voteState([ev('@a', { picks: ['토', '일'] }), ev('@b', { picks: ['토'] }), ev('@b', { add: '금' }), ev('@b', { picks: ['금', '없는것'] }), ev('@c', { picks: ['일'] }, T0 + 2 * DAY)], '$p', v, '@b', T0);
+  assert.deepEqual(s.rows.map((r) => [r.text, r.users.length]), [['토', 1], ['일', 1], ['금', 1]]); assert.deepEqual([s.total, s.mine, s.closed], [2, ['금'], false]);
+  const one = voteState([ev('@a', { picks: ['토', '일'] })], '$p', { ...v, multi: false, add: false }, '@a', T0 + 2 * DAY); assert.deepEqual([one.mine, one.closed], [['토'], true]);
+  assert.throws(() => tool({ t: 'vote', options: ['하나'], multi: false, names: false, add: false, until: 0 }));
+  assert.throws(() => tool({ t: 'vote', options: ['만원 내기', '안 함'], multi: false, names: false, add: false, until: 0 }), /쓸 수 없는/);
+});
+test('설문, 할 일, 나눠 내기', () => {
+  const s = tool({ t: 'survey', questions: [{ q: '크기', options: ['M', 'L'] }, { q: '하고 싶은 말', options: [] }], until: 0 });
+  const r = surveyState([ev('@a', { answers: ['M', '좋아요'] }), ev('@a', { answers: ['L', '바꿨어요'] }), ev('@b', { answers: ['XL', ''] })], '$p', s, '@a', T0);
+  assert.deepEqual([r.total, r.rows[0]!.counts, r.rows[1]!.texts], [2, [{ text: 'M', n: 0 }, { text: 'L', n: 1 }], ['바꿨어요']]);
+  const t = tool({ t: 'todo', items: ['돗자리', '물'] }), d = todoState([ev('@a', { item: 0, on: true }), ev('@b', { item: 1, on: true }), ev('@b', { item: 1, on: false }), ev('@b', { item: 9, on: true })], '$p', t, '@a');
+  assert.deepEqual(d.map((x) => [x.users.length, x.mine]), [[1, true], [0, false]]);
+  assert.equal(perPerson(10000, 3), 3334); assert.deepEqual(splitState([ev('@a', { paid: true }), ev('@b', { paid: true }), ev('@b', { paid: false })], '$p', '@a'), { users: ['@a'], mine: true });
+});
+test('미션: 하루 한 번, 서버 시각으로 세고 이어 온 날을 보여 준다', () => {
+  const m = tool({ t: 'mission', title: '걷기', days: 5, start: T0 });
+  const s = missionState([ev('@a', { check: true }, T0), ev('@a', { check: true }, T0 + 1000), ev('@a', { check: true }, T0 + DAY), ev('@b', { check: true }, T0 - DAY), ev('@b', { check: true }, T0 + 9 * DAY)], '$p', m, '@a', T0 + 2 * DAY);
+  assert.deepEqual(s.rows, [{ user: '@a', done: 2, run: 2, rate: 40 }]); assert.equal(s.doneToday, false); assert.equal(s.proofs.length, 3);
+});
+test('같이해요: 글쓴이 포함 정원, 취소하면 다음 사람, 마감은 글쓴이만', () => {
+  const g = tool({ t: 'gather', kind: 'do', at: T0 + DAY, place: '공원', cap: 2, price: 0 });
+  const list = [ev('@a', { join: true }), ev('@b', { join: true }), ev('@b', { close: true })];
+  let s = gatherState(list, '$p', '@me', g, T0); assert.deepEqual([s.going, s.waiting, s.full, s.closed], [['@me', '@a'], ['@b'], true, false]);
+  s = gatherState([...list, ev('@a', { join: false }), ev('@me', { close: true, room: '!r:x' })], '$p', '@me', g, T0); assert.deepEqual([s.going, s.closed, s.room], [['@me', '@b'], true, '!r:x']);
+  assert.throws(() => tool({ ...g, at: T0 - 1 }), /뒤로/);
+});
+test('남이 보낸 이상한 모양은 읽지 않는다', () => {
+  for (const x of [null, 1, {}, { t: 'vote', options: 'a' }, { t: 'todo', items: [] }, { t: 'split', total: -1, people: 2 }, { t: 'mission', title: 'a', days: 999, start: 1 }, { t: 'gather', cap: 1e9, at: 1 }]) assert.equal(readTool(x), null);
+  assert.deepEqual(readFiles([{ url: 'https://x', name: 'a' }, { url: 'mxc://s/a', name: '../a.pdf', size: -1 }]), [{ url: 'mxc://s/a', name: '.._a.pdf', size: 0, type: '' }]);
+  assert.deepEqual(seenBy([ev('@a', { [SEEN]: { post: '$p' } }, T0, SEEN), ev('@a', { [SEEN]: { post: '$p' } }, T0, SEEN), ev('@b', { [SEEN]: { post: '$x' } }, T0, SEEN)], '$p'), ['@a']);
+  assert.equal(albumPhotos([ev('@a', { [CLUB_ALBUM]: { name: '소풍', photos: ['mxc://s/a', 'http://x'] } }, T0, CLUB_ALBUM)])[0]!.photos.length, 1);
+  const m = [{ name: '가', power: 0, joined: 1, posts: 5, last: 9 }, { name: '나', power: 50, joined: 2, posts: 1, last: 3 }];
+  assert.deepEqual([sortMembers(m, 'role')[0]!.name, sortMembers(m, 'new')[0]!.name, sortMembers(m, 'active')[0]!.name, sortMembers(m, 'quiet')[0]!.name], ['나', '나', '가', '나']);
+});
+test('장터: 검색과 정렬, 끌어올리기 하루 한 번, 후기는 거래한 두 사람만', () => {
+  const l = (id: string, price: number, category: 'books' | 'sports' = 'books') => ({ event: id, at: price, listing: newListing({ id, seller: '@s', title: `책 ${id}`, body: '깨끗해요', price, category, photos: ['mxc://s/a'], dong: '역삼동' }, 1) });
+  const all = [l('1', 3000), l('2', 0), l('3', 500, 'sports')], q = { text: '', category: '', sort: 'low' as const, open: true, free: false, liked: null };
+  assert.deepEqual(findListings(all, q).map((x) => x.event), ['2', '3', '1']); assert.deepEqual(findListings(all, { ...q, category: 'sports' }).length, 1); assert.deepEqual(findListings(all, { ...q, text: '역삼', liked: new Set(['1']) }).map((x) => x.event), ['1']); assert.equal(findListings(all, { ...q, free: true })[0]!.event, '2');
+  assert.equal(bumpedAt(0, [1000, DAY, DAY + 5, 2 * DAY]), 2 * DAY);
+  const s = tradeScores([{ event: '1', seller: '@s', buyer: '@b' }], [{ sender: '@b', event: '1', tags: ['친절해요'] }, { sender: '@b', event: '1', tags: ['불친절해요'] }, { sender: '@x', event: '1', tags: ['불친절해요'] }, { sender: '@s', event: '1', tags: ['불친절해요', 'zz'] }]);
+  assert.deepEqual([s.get('@s')!.good, s.get('@s')!.bad, s.get('@b')!.bad], [1, 0, 1]);
+});
+test('계좌번호 주의: 전화번호에는 뜨지 않는다', () => {
+  assert.deepEqual(['110-123-456789', '국민 12345678901234로 입금해 주세요', '010-1234-5678', '내일 3시에 봐요', '2026-12-20 송금 말고 만나요'].map(moneyCaution), [true, true, false, false, false]);
+});

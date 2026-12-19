@@ -5,6 +5,7 @@ import { actBtn } from './session.ts';
 
 export { icSearch } from '../ui/icons.ts';
 export const icNewChat = icon('M4 5h16v11H10l-5 4v-4H4z', 'M12 8v5', 'M9.5 10.5h5');
+export const icCall = icon('M6 4h3l1.5 4.5L8.5 10a11 11 0 0 0 5.5 5.5l1.5-2L20 15v3a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2z');
 export const icMore = icon('M5 12h0', 'M12 12h0', 'M19 12h0');
 export const icSend = icon('M12 20V5', 'M5.5 11.5L12 5l6.5 6.5');
 export const icPlus = icon('M12 5v14', 'M5 12h14');

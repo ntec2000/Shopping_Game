@@ -11,7 +11,8 @@ import { votes, sortHot, withTags, byTag, neighborFeed, TAGS, UP, CHANNEL, GUIDE
 import { ARTICLE, BOARD, HIGHLIGHT, highlight, topHighlight, POST_KINDS, article, boardRule, levelOf, canDo, readingMinutes, claps, clapContent, CLAP, canRepost, quoteNote, reviewLink, type PostKind } from '../talk/app/blog.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { postCard, boardCard, commentsOf, who, nameOf } from './post-card.ts';
-import { pollOptions, POLL } from './post-count.ts';
+import { fileInput, toolPicker, uploadFiles } from './post-tools.ts';
+import { FILES, SEEN, seenBy, TOOL } from '../talk/app/club3.ts';
 import { flairOf } from './club-home.ts';
 import { record, str, strings, href, link, field, action, dialog, confirmAction, power, events, safeText, photoInput, uploadPhotos, inviteButton, clubGate, ownerOf } from './club.ts';
 
@@ -31,18 +32,25 @@ function rule(r: Room) {
 export async function write(c: MatrixClient, boards: readonly Room[]) {
   const me = c.session.userId, canLater = await c.supportsSchedule().catch(() => false);
   const where = h('select', { 'aria-label': '올릴 게시판' }, ...boards.map((x) => h('option', { value: x.id }, own(str(x.title, 60))))); where.value = boards[0]!.id;
-  const pollText = field('투표 보기 (한 줄에 하나씩 2~6개, 선택)', 260, true), later = h('input', { type: 'datetime-local', 'aria-label': '예약 발행 시각 (선택, 24시간 안)' }); pollText.rows = 2;
+  const tool = toolPicker(c), files = fileInput(), later = h('input', { type: 'datetime-local', 'aria-label': '예약 발행 시각 (선택, 24시간 안)' });
   const top = boards.reduce((a, b) => power(b, me) > power(a, me) ? b : a), r0 = boards[0]!;
   const title = field('제목', 80), body = field('내용', 20000, true), tag = field('꼬리표 (쉼표로 구분)', 100), file = photoInput(), store = field('후기에 연결할 매장 아이디 (선택)', 40);
   const rating = h('select', { 'aria-label': '후기 별점' }, ...[5, 4, 3, 2, 1].map((n) => h('option', { value: n }, `${n}점`)));
   const kind = h('select', { 'aria-label': '글 종류' }, ...rule(r0).kinds.filter((k) => k !== 'notice' || power(top, me) >= 50).map((k) => h('option', { value: k }, names[k])));
-  const lv0 = level(r0, me), extra = h('details', { class: 'pc-more' }, h('summary', {}, '투표, 꼬리표, 후기, 예약'), pollText, tag, store, rating,  h('p', {}, '매장 연결은 후기에서만 가능해요. 실제 서버의 내 방문 도장을 확인하며, 글 내용은 쇼핑 서버로 보내지 않아요.'), ...(canLater ? [later] : []));
-  dialog('글 쓰기', [...(boards.length > 1 ? [where] : []), kind, title, body, ...(canDo(lv0.lv, 'photo') || power(r0, me) >= 50 ? [file] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), extra], async () => {
+  const lv0 = level(r0, me), extra = h('details', { class: 'pc-more' }, h('summary', {}, '파일, 꼬리표, 후기, 예약'), h('label', {}, '파일', files), tag, store, rating,  h('p', {}, '매장 연결은 후기에서만 가능해요. 실제 서버의 내 방문 도장을 확인하며, 글 내용은 쇼핑 서버로 보내지 않아요.'), ...(canLater ? [later] : []));
+  const picked = new Set<string>(), tagRow = h('div', { class: 'pc-pills' }), showTags = () => {
+    const b = c.rooms.get(where.value), list = b ? strings(stateOf(b, CHANNEL).tags, 20) : []; picked.clear();
+    set(tagRow, ...list.map((t) => { const x = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { if (picked.has(t)) picked.delete(t); else picked.add(t); x.setAttribute('aria-pressed', String(picked.has(t))); } }, own(`#${t}`)); return x; }));
+  };
+  where.onchange = showTags; showTags();
+  const call = h('input', { type: 'checkbox', 'aria-label': '공지로 올리고 읽은 사람 보기' }), leader = power(top, me) >= 50;
+  dialog('글 쓰기', [...(boards.length > 1 ? [where] : []), kind, title, body, tagRow, ...(canDo(lv0.lv, 'photo') || power(r0, me) >= 50 ? [file] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기')] : []), extra], async () => {
     const r = c.rooms.get(boards.length > 1 ? where.value : r0.id); if (!r) throw new KitError('invalid', '게시판을 찾을 수 없어요.');
-    const lv = level(r, me), options = pollOptions(pollText.value), at = later.value ? Date.parse(later.value) : 0; options.forEach((x) => safeText(r, me, x));
+    const lv = level(r, me), extraTool = tool.read(), at = later.value ? Date.parse(later.value) : 0;
+    if (call.checked && at) throw new KitError('invalid', '예약한 글은 올라간 뒤에 공지로 고정해 주세요.');
     if (r.encrypted || r.invite) throw new KitError('invalid', '이 방에는 글을 쓸 수 없어요.');
     const t = safeText(r, c.session.userId, title.value), b = safeText(r, c.session.userId, body.value);
-    const tags = tag.value.split(',').map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 5);
+    const tags = [...picked, ...tag.value.split(',')].map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 5);
     let review: { storeId: string; rating: number } | undefined;
     if (store.value.trim()) {
       if (kind.value !== 'review' || !/^[\w-]{1,40}$/.test(store.value.trim())) throw new KitError('invalid', '후기 종류와 매장 아이디를 확인해 주세요.');
@@ -56,11 +64,13 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
     const input = { kind: kind.value as PostKind, title: t, body: b, tags, membersOnly: true, review };
     // 사진 업로드 전에 글 권한과 필수 내용을 확인한다.
     article({ ...rule(r), needPhoto: [] }, input, lv.lv, power(r, c.session.userId));
-    const urls = await uploadPhotos(c, r, file);
+    const urls = await uploadPhotos(c, r, file), docs = await uploadFiles(c, files);
     const content = article(rule(r), { ...input, photos: urls }, lv.lv, power(r, c.session.userId));
     safeText(r, c.session.userId, content.body);
-    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(options.length ? { [POLL]: { options } } : {}) };
-    if (at) { await c.schedule(r.id, full, txnId(), at); toast('정한 시각에 올라가요.'); } else await c.event(r.id, 'm.room.message', full, txnId());
+    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}) };
+    if (at) { await c.schedule(r.id, full, txnId(), at); toast('정한 시각에 올라가요.'); return; }
+    const sent = await c.event(r.id, 'm.room.message', full, txnId());
+    if (call.checked && sent && power(r, me) >= 50) await c.setPinned(r.id, { pinned: [...r.pinned, sent].slice(-100) });
   });
 }
 
@@ -109,7 +119,7 @@ export const boardEvents = (r: Room) => events(r).filter((e) => {
 const pill = (label: string, on: boolean, fn: () => void, user = false) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: fn }, user ? own(label) : label);
 
 export function boardPage(id: string, eventId?: string) {
-  const search = field('게시판 안에서 검색', 100), list = h('div', { class: 'pc-list' }), seen = new Set<string>();
+  const search = field('게시판 안에서 검색', 100), list = h('div', { class: 'pc-list' }), seen = new Set<string>(), told = new Set<string>();
   const reply = field('댓글을 남겨 보세요', 1000, true); reply.rows = 1;
   let tag = '', kind = '', hot = false, claping = false;
   return talkPage('게시판', (c) => {
@@ -161,6 +171,11 @@ export function boardPage(id: string, eventId?: string) {
           action(`박수 ${applause.total}`, async () => { if (claping) return; claping = true; try { await c.event(id, CLAP, clapContent(eventId, claps(events(r), eventId).mine(me), 1), txnId()); } finally { claping = false; } }),
           action('더 보기', async () => { postMenu(c, r, e, card.title!); }),
         ] }), h('small', { class: 'bd-read' }, `읽는 시간 약 ${readingMinutes(card.text ?? '', card.photos.length)}분`));
+        if (r.pinned.includes(eventId)) { // 공지만 누가 읽었는지 남긴다
+          const seen = seenBy(evs, eventId), all = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join' && u !== e.sender), read = all.filter((u) => seen.includes(u)), not = all.filter((u) => !seen.includes(u));
+          root.append(action(`읽은 사람 ${read.length} · 안 읽은 사람 ${not.length}`, async () => { openModal(h('div', { class: 'sheet club' }, h('h2', {}, '공지 읽음 확인'), h('h3', {}, `읽은 사람 ${read.length}`), h('p', {}, own(read.map((u) => nameOf(r, u)).join(', '))), h('h3', {}, `안 읽은 사람 ${not.length}`), h('p', {}, own(not.map((u) => nameOf(r, u)).join(', ')))), { label: '공지 읽음 확인' }); }));
+          if (e.sender !== me && !seen.includes(me) && !told.has(eventId)) { told.add(eventId); void c.event(id, SEEN, { [SEEN]: { post: eventId } }, txnId()).catch(() => { told.delete(eventId); }); }
+        }
         if (best) root.append(h('blockquote', { class: 'bd-quote' }, h('small', {}, `${best.count}명이 형광펜을 그은 문장`), own(best.quote)));
         const review = record(a.review), store = str(review.storeId, 40);
         if (/^[\w-]{1,40}$/.test(store)) root.append(link('후기 매장 보기', `#/store/${encodeURIComponent(store)}`));

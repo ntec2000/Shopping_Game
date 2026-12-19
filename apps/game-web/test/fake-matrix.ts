@@ -16,6 +16,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
   const rooms = new Map<string, Ev[]>(), txns = new Map<string, string>(), waiting = new Set<() => void>();
   const media = new Map<string, { type: string; data: Buffer }>(), receipts: { n: number; room: string; user: string; event: string; ts: number }[] = [];
   const profiles = new Map<string, Record<string, unknown>>(), profile = (u: string) => ({ displayname: u.slice(1).split(':')[0]!, ...profiles.get(u) });
+  const boxes = new Map<string, { n: number; e: unknown }[]>(); // 기기로 바로 보낸 신호
   const gone = new Set<string>(), once = new Map<string, string>(); // 한 번만 쓰는 로그인 토큰
   const add = (room: string, sender: string, type: string, content: Record<string, unknown>, state_key?: string) => {
     const e: Ev = { n: ++n, type, event_id: `$e${n}`, sender, state_key, origin_server_ts: now(), content };
@@ -43,7 +44,8 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       else if (m === 'invite') invite[id] = { invite_state: { events: evs.filter((e) => /^m\.room\.(create|name|topic|avatar|join_rules|canonical_alias|encryption)$/.test(e.type) || (e.type === 'm.room.member' && [user, mine!.sender].includes(e.state_key!))) /* 실제 Synapse처럼 초대장에는 기본 정보와 초대한 사람만 */ } };
       else leave[id] = {};
     }
-    return { next_batch: String(n), account_data: { events: mineOf(user, since) }, rooms: { join, invite, leave } };
+    const box = (boxes.get(user) ?? []).filter((x) => x.n > since); boxes.set(user, box); // 같은 사람의 화면이 여럿이면 since가 낮은 쪽은 놓칠 수 있다 (시험용)
+    return { next_batch: String(n), to_device: { events: box.map((x) => x.e) }, account_data: { events: mineOf(user, since) }, rooms: { join, invite, leave } };
   };
 
   return createServer(async (req, res) => {
@@ -71,6 +73,11 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       if (since >= n && url.searchParams.get('since')) await new Promise<void>((r) => { waiting.add(r); setTimeout(r, Math.min(2000, Number(url.searchParams.get('timeout')))).unref(); });
       return reply(200, sync(user, since));
     }
+    if (p[0] === 'sendToDevice') {
+      for (const [to, v] of Object.entries(body.messages as Record<string, Record<string, unknown>>)) boxes.set(to, [...boxes.get(to) ?? [], { n: ++n, e: { type: p[1], sender: user, content: v['*'] } }]);
+      waiting.forEach((f) => f()); waiting.clear(); return reply(200, {});
+    }
+    if (p[0] === 'voip') return reply(200, {});
     if (p[0] === 'profile') {
       if (req.method === 'PUT' && p[2] === 'com.kkakkabatalk.profile_public' && options.profileExtra === false) return reply(404, { errcode: 'M_UNRECOGNIZED', error: 'Profile fields unavailable' });
       if (req.method === 'PUT') {

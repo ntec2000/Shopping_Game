@@ -232,3 +232,6 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-room:is([data-bg=sky], [data-bg=mint], [data-bg=sunset], [data-bg=violet], [data-bg=sand]) .talk-dots { color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { .talk-log .is-fresh .talk-line { animation: none; } .talk-log li[data-id], .talk-send .talk-go.btn { transition: none; } }
 .talk-ask > h3 { margin: 8px 0 0; color: var(--ink-3); font-size: .875rem; font-weight: 700; }
+.talk-share, .talk-call { display: grid; gap: 6px; justify-items: start; cursor: default; }
+.talk-share progress { width: 100%; }
+.talk-share > div { display: flex; flex-wrap: wrap; gap: 6px; }

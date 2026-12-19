@@ -20,7 +20,7 @@ export type Rooms = Map<string, Room>;
 interface Ev { type: string; event_id?: string; sender: string; state_key?: string; origin_server_ts?: number; redacts?: string; content: Record<string, unknown> }
 interface AccountData { events?: { type: string; content: Record<string, unknown> }[] }
 interface JoinedRoom { account_data?: AccountData; state?: { events?: Ev[] }; timeline?: { events?: Ev[]; limited?: boolean; prev_batch?: string }; ephemeral?: { events?: { type: string; content: Record<string, unknown> }[] }; unread_notifications?: { notification_count?: number } }
-export interface SyncRes { next_batch: string; account_data?: AccountData; rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, { invite_state?: { events?: Ev[] } }>; leave?: Record<string, unknown> } }
+export interface SyncRes { next_batch: string; to_device?: { events?: unknown[] }; account_data?: AccountData; rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, { invite_state?: { events?: Ev[] } }>; leave?: Record<string, unknown> } }
 
 export class MatrixError extends Error {
   status: number; code: string;
@@ -83,7 +83,7 @@ function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
 const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|com\.kkakkabatalk\.\w+)$/;
 /** 방 일정·앨범은 누구나 올린다. events를 주면 서버 기본값이 통째로 바뀌므로 나머지 기본값도 함께 적는다 */
 const ROOM = '11'; // shortcut: 12판부터 방장 권한 표기가 달라서(만든 사람은 users에 안 적힘) 11판으로 고정, 권한 읽는 곳을 모두 고치면 올린다
-const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
+export const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
 /** 1:1 대화에서는 두 사람 모두 공지를 올릴 수 있다 */
 const DM = { events: { ...SHARED.events, 'm.room.pinned_events': 0, [PIN_UNTIL]: 0 } };
 const GONE = '삭제된 메시지예요', STATUS = 'com.kkakkabatalk.status';
@@ -181,6 +181,8 @@ export class MatrixClient {
   onMessage: (room: Room, msg: Msg) => void = () => {};
   me: { name: string; avatar?: string; status?: string; extra?: unknown };
   onLogout: () => void = () => {};
+  /** 방 기록에 남지 않는 신호 (통화·파일 연결) */
+  onToDevice: (events: unknown[]) => void = () => {};
   /** 알림을 끈 방 */
   muted = new Set<string>();
   /** 내 계정 설정 (친구·책갈피·일정 등) */
@@ -233,6 +235,7 @@ export class MatrixClient {
         const changed = !this.ready || !this.online || !!res.account_data?.events?.length || Object.values(res.rooms ?? {}).some((x) => Object.keys(x ?? {}).length > 0);
         this.since = res.next_batch; this.ready = true; this.online = true;
         if (changed) this.onChange();
+        if (res.to_device?.events?.length) this.onToDevice(res.to_device.events);
         for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
           const room = this.rooms.get(id)!, m = isChat(room) && (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
           if (m && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
@@ -284,7 +287,7 @@ export class MatrixClient {
       if (typeof seconds === 'number' && SLOW_CHOICES.some((s) => s === seconds) && slowWait(seconds, last, power, Date.now())) throw new MatrixError(0, 'SLOW', '천천히 모드예요. 잠시 뒤에 보내 주세요.');
       this.sentAt.set(roomId, Date.now());
     }
-    try { await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content); }
+    try { return (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content)).event_id; }
     catch (e) { this.sentAt.set(roomId, before); throw e; }
   }
   async typing(roomId: string, on: boolean, now = Date.now()) {
@@ -371,6 +374,13 @@ export class MatrixClient {
     this.readSent.set(room.id, last.id); // 같은 글에 두 번 보내지 않는다 (읽음 소식 → 다시 그리기 → 읽음 …이 돌지 않게)
     return this.call('POST', `/rooms/${encodeURIComponent(room.id)}/receipt/m.read/${encodeURIComponent(last.id)}`, {}).catch((e: unknown) => { if (this.readSent.get(room.id) === last.id) this.readSent.delete(room.id); throw e; });
   }
+  /** 사람들의 모든 기기에 신호를 보낸다 (방 기록에 남지 않는다) */
+  toDevice(type: string, users: readonly string[], content: object) {
+    const txn = `kkb${Date.now()}.${Math.random().toString(36).slice(2)}`;
+    return this.call('PUT', `/sendToDevice/${encodeURIComponent(type)}/${txn}`, { messages: Object.fromEntries(users.map((u) => [u, { '*': content }])) });
+  }
+  /** 통화 중계 서버의 짧은 계정 */
+  turn() { return this.call<{ username: string; password: string; uris: string[] }>('GET', '/voip/turnServer'); }
   join(roomId: string) { return this.call('POST', `/join/${encodeURIComponent(roomId)}`, {}); }
   leave(roomId: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/leave`, {}); }
   /** 둘만 있는 방이 있으면 그 방, 받은 초대가 있으면 수락, 없으면 새로 만든다 */

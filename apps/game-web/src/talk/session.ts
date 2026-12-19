@@ -30,6 +30,7 @@ function begin(s: Session) {
   client.onChange = paint;
   client.onLogout = () => { end(); toast('로그인이 끝났어요. 다시 로그인해 주세요.', 'err'); };
   client.onMessage = alertMsg;
+  const mine = client; client.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
   void client.start();
   quiet(); quiet = watchReminders(client);
@@ -49,7 +50,7 @@ function alertMsg(room: Room, m: Msg) {
 }
 export function end() {
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
-  quiet(); client?.stop(); client = null; faces.clear(); leaveShop();
+  dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); client = null; faces.clear(); leaveShop();
   try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } sessionStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
 }

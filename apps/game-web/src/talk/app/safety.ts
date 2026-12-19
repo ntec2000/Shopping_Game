@@ -75,3 +75,7 @@ const find = (list: readonly string[], text: string) => { const t = squash(text)
 export const bannedWord = (text: string, sale = false): string | null => find(sale ? BANNED_SALE_WORDS : BANNED_WORDS, text);
 /** 돈·포인트를 거는 내기(챌린지·대결)는 막는다 */
 export const WAGER = /(내기|걸고|판돈|배팅|베팅|돈\s*걸|포인트\s*걸)/;
+/** 대화에 계좌번호 모양이나 송금 부탁이 보이면 주의 문구를 띄운다 (막지는 않는다) */
+export const moneyCaution = (text: string) => (text.match(/\d[\d-]{8,}\d/g) ?? []).some((x) => {
+  const n = x.replace(/-/g, ''); return n.length >= 10 && !/^0(1[016789]|2|[3-7]\d)\d{7,8}$/.test(n) && (x.split('-').length > 2 || /(계좌|입금|송금|이체|은행|국민|신한|우리|하나|농협|기업|카카오뱅크|토스)/.test(text));
+});
