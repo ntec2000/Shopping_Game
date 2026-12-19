@@ -1,6 +1,7 @@
 // 무료 게임 15종: 포인트 없이 즐기는 짧은 게임. 모두 이 저장소에서 직접 만든 것(외부 코드·그림 없음).
 // 판정은 화면에서만 하므로 보상을 주지 않는다. 최고 기록은 이 기기(localStorage)에만 남긴다.
 import { h, set } from '../ui/dom.ts';
+import { emoji3d } from '../ui/emoji3d.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 
@@ -312,7 +313,7 @@ export function arcadeListPage(): Page {
     h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, `무료 게임 ${ARCADE.length}종`), h('span', { class: 'muted' }, '포인트 없이 무제한')),
       h('p', { class: 'muted' }, '짧게 즐기는 무료 게임이에요. 최고 기록은 이 기기에 남아요.')),
     h('div', { class: 'arc-list' }, ...ARCADE.map((g) => h('a', { class: 'arc-item', href: `#/arcade/${g.id}` },
-      h('span', { class: 'arc-item__icon', 'aria-hidden': 'true' }, g.icon), h('b', {}, g.name), h('small', {}, g.desc),
+      h('span', { class: 'arc-item__icon', 'aria-hidden': 'true' }, emoji3d(g.icon, 40)), h('b', {}, g.name), h('small', {}, g.desc),
       best(g.id) ? h('small', { class: 'arc-item__best num' }, `최고 ${best(g.id)}${g.rec.unit}`) : null))));
   return { el, title: '무료 게임' };
 }

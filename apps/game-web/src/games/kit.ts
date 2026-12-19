@@ -1,14 +1,13 @@
 /**
- * 게임 라운지 공통 도구. 게임 30종(고급 10·카지노식 10·보드 10)이 같이 쓴다.
- * - 카드·주사위 그림은 cards-art.ts에서 직접 그린 SVG. 체스 규칙만 chess.js(BSD-2-Clause)를 쓴다.
+ * 게임 라운지 공통 도구. 고급 10·3D 5·해외 인기 6·카지노식 10·보드 10이 같이 쓴다.
+ * - 카드 그림은 public/cards/(CC0), 화투는 public/hwatu/(CC BY-SA 4.0), 주사위는 cards-art.ts. 체스 규칙만 chess.js(BSD-2-Clause)를 쓴다.
  * - 포인트·할인권과 연결하지 않는다. 기록은 이 기기에만 저장한다.
  * - 카지노식 게임의 '재미 칩'은 이 기기 안의 놀이용 숫자일 뿐, 포인트·현금·경품으로 바꿀 수 없다.
  */
 import { h } from '../ui/dom.ts';
 import { play, type Sfx } from '../ui/sfx.ts';
-import { cardFace } from './cards-art.ts';
 
-export type Cat = 'adv' | 'casino' | 'board';
+export type Cat = 'adv' | '3d' | 'world' | 'casino' | 'board';
 export interface GameCtx {
   stage: HTMLElement;
   /** 한 판이 끝났을 때 (점수, 높을수록 좋은지) */
@@ -91,11 +90,13 @@ export const SUITS = ['♠', '♥', '♦', '♣'] as const;
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
 export interface Card { r: number; s: number } // r 0..12 (A..K), s 0..3
 export const deck = (n = 1) => shuffle(Array.from({ length: 52 * n }, (_, i) => ({ r: i % 13, s: Math.floor(i / 13) % 4 })));
+/** 카드 그림 (Adrian Kennard 트럼프 카드, CC0 — public/cards/) */
+export const cardSrc = (cd: Card) => `cards/${'SHDC'[cd.s]}${RANKS[cd.r]}.svg`;
 export function cardEl(cd: Card | null, small = false) {
   if (!cd) return h('span', { class: `gx-card is-back${small ? ' is-sm' : ''}`, 'aria-label': '뒤집힌 카드' });
   const red = cd.s === 1 || cd.s === 2;
   const el = h('span', { class: `gx-card is-face${red ? ' is-red' : ''}${small ? ' is-sm' : ''}`, role: 'img', 'aria-label': `${['스페이드', '하트', '다이아', '클로버'][cd.s]} ${RANKS[cd.r]}` });
-  el.append(cardFace(cd.r, cd.s));
+  el.append(h('img', { src: cardSrc(cd), alt: '', width: '120', height: '168', decoding: 'async', draggable: 'false' }));
   return el;
 }
 export const note = (t: string) => h('p', { class: 'lx-fine gx-note' }, t);

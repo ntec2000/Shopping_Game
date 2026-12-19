@@ -13,6 +13,8 @@ import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
 import { h } from './ui/dom.ts';
 import { startPwa } from './ui/pwa.ts';
+import { noteRecent } from './menu/recent.ts';
+import './menu.css';
 
 /**
  * 화면 나눠 불러오기: 홈·영상(전체 화면)만 첫 파일에 넣고, 나머지 화면은 들어갈 때 불러온다.
@@ -44,7 +46,7 @@ function resolve(hash: string): [string, Page] {
   if (m) return [route!, P.gamePlay(m[1]!)];
   const st = /^#\/store\/([\w-]{1,40})$/.exec(route!);
   if (st) return [route!, P.store(st[1]!)];
-  const tv = /^#\/trivia\/([a-z]{2,20})$/.exec(route!);
+  const tv = /^#\/trivia\/([a-z0-9]{2,20})$/.exec(route!); // english2·math3 같은 숫자 든 분야도
   if (tv) return [route!, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaPlayPage(tv[1]!)))];
   const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
   if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];
@@ -56,6 +58,7 @@ function resolve(hash: string): [string, Page] {
   if (ez) return [route!, lazy('1분 게임', () => import('./pages/quiz.ts').then((x) => x.quizPage(ez[1] as EasyKind)))];
   if (route === '#/u') { const n = (new URLSearchParams(query).get('nick') ?? '').slice(0, 20); return [route, lazy('프로필', () => import('./pages/profile.ts').then((x) => x.userPage(n)))]; }
   switch (route) {
+    case '#/menu': return [route, lazy('전체 메뉴', () => import('./pages/menu.ts').then((x) => x.menuPage()))];
     case '#/play': return [route, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.loungePage()))];
     case '#/stores': return [route, lazy('매장', () => import('./pages/play.ts').then((x) => x.storesPage()))];
     case '#/memory': return [route, lazy('카드 뒤집기', () => import('./pages/memory.ts').then((x) => x.memoryPage(store)))];
@@ -109,6 +112,7 @@ function navigate() {
   current?.dispose?.();
   const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()];
   current = page;
+  if (route !== '#/off') noteRecent(location.hash);
   renderShell(root, page, route);
   window.scrollTo(0, 0);
 }
