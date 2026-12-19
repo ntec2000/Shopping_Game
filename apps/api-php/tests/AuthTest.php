@@ -31,7 +31,7 @@ $check($r('POST', '/v1/rewards/timer/start', ['cookie' => $cookie, 'origin' => '
 $check($r('POST', '/v1/rewards/timer/start', ['cookie' => $cookie, 'origin' => 'https://www.kkakkaba.com.evil.example', 'idempotency-key' => 'abcdefgh5'])[0] === 403, '비슷한 가짜 Origin 403');
 $db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$body['userId']]);
 $check($r('GET', '/v1/rewards/summary', ['cookie' => $cookie])[0] === 401, 'token_version 올리면 쿠키 무효');
-$codes = array_map(fn () => $r('POST', '/v1/auth/guest', ['origin' => $origin, 'x-test-ip' => '2.2.2.2'])[0], range(1, 7));
+$codes = array_map(fn () => $r('POST', '/v1/auth/guest', ['origin' => $origin, 'x-test-ip' => '2.2.2.2'])[0], range(1, 11)); // 한도 5회: 분이 바뀌는 순간에 걸려도 한쪽은 6회 이상
 $check(in_array(429, $codes, true), '계정 발급 IP당 분당 제한');
 [$c, $e] = $r('POST', '/v1/rewards/exchanges', ['cookie' => 'x'], '{}');
 echo "auth: $pass passed, $fail failed\n";
