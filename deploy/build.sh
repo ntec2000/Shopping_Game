@@ -22,7 +22,7 @@ for f in db/mariadb/[0-9]*.sql; do case "$f" in *0002_seed_dev.sql) ;; *) cp "$f
 cp db/mariadb/0002_seed_dev.sql "$OUT/sql/staging-only/"
 # 퀴즈 7만 문제는 kg-quiz-import.php가 /kg-api/sql/ 에서 읽어 넣는다
 mkdir -p "$OUT/kg-api/sql" && cp db/mariadb/0013_quiz_bank_v5.sql db/mariadb/0013_quiz_part*.sql db/mariadb/0017_quiz_extra.sql db/mariadb/0019_quiz_ai.sql "$OUT/kg-api/sql/"
-cp deploy/CHECKLIST.md deploy/CHECKLIST-v5.md deploy/CHECKLIST-v7.md deploy/CHECKLIST-v8.md deploy/CHECKLIST-v9.md deploy/CHECKLIST-v10.md deploy/CHECKLIST-FINAL.md deploy/CHECKLIST-v12.md deploy/CHECKLIST-v13.md deploy/CHECKLIST-v14.md deploy/CHECKLIST-v15.md deploy/CHECKLIST-v16.md deploy/dbeditor.htaccess deploy/db-least-privilege.sql deploy/FIX-500.md deploy/kg-check.php deploy/kg-videos.php deploy/kg-admin-setup.php deploy/kg-quiz-import.php "$OUT/"
+cp deploy/CHECKLIST.md deploy/CHECKLIST-v5.md deploy/CHECKLIST-v7.md deploy/CHECKLIST-v8.md deploy/CHECKLIST-v9.md deploy/CHECKLIST-v10.md deploy/CHECKLIST-FINAL.md deploy/CHECKLIST-v12.md deploy/CHECKLIST-v13.md deploy/CHECKLIST-v14.md deploy/CHECKLIST-v15.md deploy/CHECKLIST-v16.md deploy/RELEASE.md deploy/dbeditor.htaccess deploy/db-least-privilege.sql deploy/FIX-500.md deploy/kg-check.php deploy/kg-videos.php deploy/kg-admin-setup.php deploy/kg-quiz-import.php "$OUT/"
 # 비밀값이 섞이지 않았는지 확인
 if grep -rIl --exclude=config.example.php -E "KG_DB_PASS'? *=>? *'[^']+'|password *= *['\"][^'\"]+" "$OUT" ; then echo "비밀값 의심 파일이 있습니다" >&2; exit 1; fi
 rm -f "out/kkakkaba-reward-$STAMP.zip"

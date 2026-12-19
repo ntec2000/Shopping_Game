@@ -1,0 +1,54 @@
+# 배포 순서 (12-19)
+
+두 번에 나눠 엽니다. **1단계가 잘 되는 것을 본 뒤 2단계로** 갑니다.
+
+| 단계 | 서버 | 묶음 | 지금 상태 |
+|---|---|---|---|
+| 1. 쇼핑 업데이트 | kkakkaba.com | `kkakkaba-reward-….zip` | 올릴 수 있음 |
+| 2. 까까바톡 열기 | kkakkabatalk.com (톡 서버 PC) | `kkakkabatalk-app-….zip` | 아래 준비가 끝나야 함 |
+
+## 1단계. 쇼핑 업데이트 (kkakkaba.com)
+`CHECKLIST-v16.md` 순서대로: 백업 → DB → API → 화면 → 확인.
+
+## 2단계. 까까바톡 열기 (kkakkabatalk.com)
+
+### 열기 전에 끝낼 것
+- [ ] 1단계 완료 (톡 앱의 포인트·할인권은 kkakkaba.com API를 씁니다)
+- [ ] 12-17에 안내한 보안 명령 2번·4번 (`SERVER-TODO.md` 1장)
+- [ ] 시험 계정 두 개로 실제 채팅 서버에서 로그인·메시지·사진 확인 (지금까지는 모의 서버로만 시험)
+- [ ] 이용약관·개인정보처리방침 주소 (`config.php`의 `KG_TERMS_URL`, `KG_PRIVACY_URL`)
+- [ ] 채팅 서버를 인터넷에 열지 **사용자 결정**
+
+### 순서
+각 단계에서 바꾸기 전 파일을 백업합니다.
+
+1. **채팅 서버 설정**: `homeserver.yaml`에 `homeserver-public.example.yaml`의 값을 합치고 Synapse 다시 시작.
+2. **쇼핑 서버 설정**: kkakkaba.com의 `/kg-api/config.php`에서 세 값을 바꿉니다.
+   - `KG_ALLOWED_ORIGIN` → `https://kkakkaba.com,https://kkakkabatalk.com`
+   - `KG_MATRIX_URL` → `https://kkakkabatalk.com`
+   - `KG_MATRIX_SERVER_NAME` → 톡 아이디에서 `:` 뒤의 이름
+3. **앱 파일**: 묶음의 `web` 폴더 **안의 것**을 `C:\xampp\htdocs\kkakkabatalk.com\`에 덮어쓰기.
+4. **Apache**: `apache-kkakkabatalk-matrix.example.conf`의 내용을 `httpd-vhosts.conf`의 kkakkabatalk.com `<VirtualHost *:443>` 안에 넣기. `proxy`, `proxy_http`, `headers`, `ssl` 모듈이 켜져 있어야 합니다.
+5. `httpd.exe -t`가 `Syntax OK`일 때만 다시 시작. **문법이 맞아도 인증서 목록 파일(`curl-ca-bundle.crt`)을 못 읽으면 Apache가 켜지지 않습니다.** 안 켜지면 백업한 `httpd-vhosts.conf`로 되돌리고 `logs\error.log` 마지막 줄을 보내 주세요.
+
+### 확인 (휴대폰 LTE에서)
+| 주소 | 정상 |
+|---|---|
+| `https://kkakkabatalk.com/_matrix/client/versions` | 글자가 나옴 |
+| `https://kkakkabatalk.com/api/v1/features` | 글자가 나옴 |
+| `https://kkakkabatalk.com/admin/` | 404 |
+| `https://kkakkabatalk.com/api/v1/admin/me` | 403 |
+| `https://kkakkabatalk.com/_synapse/admin/v1/server_version` | 403 |
+
+그다음 앱에서 로그인 → 출석 → 로그아웃 → 다른 계정 로그인 때 포인트가 따로 보이는지 확인합니다.
+
+### 되돌리기
+백업한 `httpd-vhosts.conf`를 되돌리고 Apache를 다시 시작하면 채팅 서버는 밖에서 바로 닫힙니다.
+
+## 처음에는 적은 인원으로
+- 쇼핑 서버에는 톡 앱 사용자가 모두 같은 주소(톡 서버 PC)로 보입니다. 그래서 쇼핑 계정 연결이 **전체 합쳐 1분에 10번**으로 제한됩니다. 처음 연결할 때만 쓰므로 소수 시험에는 충분하고, 많이 열기 전에 바꿔야 합니다.
+- 앱을 닫으면 로그아웃되고, 닫힌 동안에는 새 메시지 알림이 오지 않습니다(푸시 서버 필요).
+- 가입은 막혀 있습니다. 계정은 관리자가 만듭니다.
+
+## 아직 안 된 것 (열어도 앱에서 쓰지 않음)
+간편 로그인(카카오·네이버·구글 등록 필요), 이메일 인증, 쇼핑몰 주문, 톡 AI(Ollama), 톡 서버 쪽 제재, 포인트 봉투(법률 확인), 안드로이드·아이폰 스토어 앱(지금은 웹앱).
