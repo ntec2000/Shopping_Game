@@ -1,6 +1,6 @@
 /** 경매 긴급 호출: 친구와 단체방에 경매 카드를 보낸다. 받는 사람은 설정에서 알림을 끌 수 있다 */
 import '../gift.css';
-import { h, raw, toast } from '../ui/dom.ts';
+import { h, raw, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { friendsOf } from './friends.ts';
 import { isChat, others, roomTitle, twins, type Msg } from './matrix.ts';
@@ -8,7 +8,7 @@ import { contacts } from './new-chat.ts';
 import { actBtn, avatar, client, txnId } from './session.ts';
 import { readSummon, SUMMON, SUMMON_MAX, summonContent, summonUsed, summonWrong, type Summon } from './summon-data.ts';
 
-const hm = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' });
+const hm = () => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
 export function openSummon(s: Summon) {
   const c = client; if (!c) { toast('톡에 로그인하면 친구를 부를 수 있어요.'); return; }
   const bad = summonWrong(c.account.get(SUMMON), s, Date.now()); if (bad) { toast(bad, 'err'); return; }
@@ -36,5 +36,5 @@ export function summonCard(m: Msg): HTMLElement | null {
   const s = m.deleted ? null : readSummon(m.content); if (!s) return null;
   const live = s.kind === 'live', over = Date.now() > s.at + (live ? 600_000 : 0); // 내림 경매는 시작한 뒤에도 잠시 이어진다
   return h('div', { class: 'talk-file gift-card', 'data-kind': 'summon' }, h('span', { 'aria-hidden': 'true' }, '🚨'), h('b', {}, '경매 긴급 호출'), h('p', {}, raw(s.title)),
-    h('small', {}, over ? '끝난 경매예요' : `${hm.format(new Date(s.at))} ${live ? '시작' : '마감'}`), over ? null : h('a', { class: 'btn btn--sm', href: s.route }, '경매 보러 가기'));
+    h('small', {}, over ? '끝난 경매예요' : `${hm().format(new Date(s.at))} ${live ? '시작' : '마감'}`), over ? null : h('a', { class: 'btn btn--sm', href: s.route }, '경매 보러 가기'));
 }

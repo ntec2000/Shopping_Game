@@ -3,7 +3,7 @@ import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
-import { fmtNum, h, toast } from '../ui/dom.ts';
+import { fmtNum, h, toast, locale } from '../ui/dom.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import type { Act } from '../talk/earn-data.ts';
 import { play } from '../ui/sfx.ts';
@@ -137,7 +137,7 @@ export const walletPage = () => page('쿠폰 지갑', async (el) => {
         const b = h('button', { type: 'button', class: 'btn btn--sm', 'aria-label': `${c.title} 코드 복사` }, '복사');
         b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c.code); toast('코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
         return h('li', { class: 'wl-item' },
-          h('div', {}, h('b', {}, c.title), h('p', { class: 'num muted' }, c.code), h('small', { class: 'muted' }, new Date(c.at).toLocaleDateString('ko-KR'))),
+          h('div', {}, h('b', {}, c.title), h('p', { class: 'num muted' }, c.code), h('small', { class: 'muted' }, new Date(c.at).toLocaleDateString(locale()))),
           h('div', { class: 'wl-side' }, h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'), b));
       })) : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요.'),
       h('a', { class: 'btn btn--block', href: '#/exchange' }, '포인트로 할인권 바꾸기')),

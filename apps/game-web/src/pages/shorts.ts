@@ -1,7 +1,7 @@
 /** 짧은 영상(#/shorts): 내가 들어간 스토리와 모임에 올라온 1분 이하 영상을 위아래로 넘겨 본다. 모르는 사람에게는 보이지 않는다 */
 import '../club.css';
 import '../own.css';
-import { h, raw, toast } from '../ui/dom.ts';
+import { h, raw, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { talkPage, txnId } from '../talk/session.ts';
 import { isSpace, kindOf, roomTitle, type MatrixClient, type Room } from '../talk/matrix.ts';
@@ -47,7 +47,7 @@ export function shortsPage() {
   const one = (c: MatrixClient, x: Clip) => {
     const v = h('video', { loop: true, playsinline: true, 'aria-label': `${nameOf(x.r, x.e.sender)}님의 영상` }); v.muted = true; v.onclick = () => { if (quiet) { quiet = false; for (const y of urls.keys()) y.muted = false; } else if (v.paused) void v.play(); else v.pause(); }; from.set(v, x.f);
     const like = h('button', { type: 'button', onclick: () => void (async () => { const f = feels(events(x.r), x.e.event_id, c.session.userId); await feel(c, x.r, x.e.event_id, FEELS[0]![0], f.mine); })().catch(() => toast('다시 눌러 주세요.', 'err')) });
-    foot.set(x.e.event_id, () => { const f = feels(events(x.r), x.e.event_id, c.session.userId); like.setAttribute('aria-pressed', String(!!f.mine)); like.setAttribute('aria-label', `좋아요 ${f.total}`); like.replaceChildren(h('span', { 'aria-hidden': 'true' }, '♥'), String(f.total)); });
+    foot.set(x.e.event_id, () => { const f = feels(events(x.r), x.e.event_id, c.session.userId); like.setAttribute('aria-pressed', String(!!f.mine)); like.setAttribute('aria-label', tr(`좋아요 ${f.total}`)); like.replaceChildren(h('span', { 'aria-hidden': 'true' }, '♥'), String(f.total)); });
     const el = h('article', { class: 'sh-one' }, v, h('div', { class: 'sh-say' }, h('b', {}, raw(nameOf(x.r, x.e.sender))), h('p', {}, raw(bodyOf(x.e)))), h('div', { class: 'sh-side' }, like, h('button', { type: 'button', onclick: () => writeComment(c, x.r, x.e.event_id) }, '댓글'), h('a', { href: kindOf(x.r) === 'story' ? href('story', x.r.id) : href('board', x.r.id, x.e.event_id) }, '글 보기')));
     eye.observe(v); return el;
   };

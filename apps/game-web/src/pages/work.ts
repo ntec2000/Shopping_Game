@@ -1,7 +1,7 @@
 /** 업무 공간 (#/work): 혼자, 모임, 회사·매장. 쓰지 않는 기능은 공간마다 끈다 */
 import '../club.css';
 import '../work.css';
-import { h, raw, toast } from '../ui/dom.ts';
+import { h, raw, toast, locale } from '../ui/dom.ts';
 import { roomHref, talkPage, time, txnId } from '../talk/session.ts';
 import { isChat, kindOf, roomTitle, SHARED, sharedOf, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -17,7 +17,7 @@ const joined = (r: Room) => Object.keys(r.members).filter((u) => r.members[u]!.m
 const entries = (r: Room, type: string): Entry[] => sharedOf(r, type).map((e) => ({ id: e.state_key, by: e.sender, at: e.origin_server_ts, v: e.content }));
 const pick = (type: string, label: string, value = '') => h('input', { type, class: 'inp', 'aria-label': label, value });
 const select = (label: string, options: [string, string][], value = '') => { const s = h('select', { class: 'inp', 'aria-label': label }, ...options.map(([v, t]) => h('option', { value: v }, raw(t)))); s.value = value; return s; };
-const fmt = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ...o }).format(t);
+const fmt = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', ...o }).format(t);
 const dayName = (t: number) => fmt(t, { month: 'long', day: 'numeric', weekday: 'short' }), clockName = (t: number) => fmt(t, { hour: 'numeric', minute: '2-digit' });
 const kst = (v: string, end = false) => Date.parse(`${v}T${end ? '23:59:59' : '00:00:00'}+09:00`) || 0;
 const checks = (label: string, list: readonly [string, string][]) => {

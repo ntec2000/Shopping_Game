@@ -1,7 +1,7 @@
 /** 쇼핑몰: 상품 목록, 상품 상세, 장바구니. 돈은 매장에서 낸다 */
 import '../mall.css';
 import { api, ApiFailure } from '../api/index.ts';
-import { fmtNum, fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, raw, set, toast, tr, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
@@ -67,7 +67,7 @@ export function mallItemPage(id: string): Page {
     const photos = h('div', { class: 'ml-photos', tabindex: 0, role: 'group', 'aria-label': `${p.name} 사진` }, ...p.photos.map((s, i) => h('img', { src: photoSrc(s), alt: i ? '' : p.name }))), soon = pickupFrom(shop, p.prep, now), body = h('div', { class: 'ml-long' }, pageView(p.page, act)), more = h('button', { type: 'button', class: 'btn btn--ghost btn--block' }, '상세 설명 펼치기'); more.onclick = () => { body.classList.add('is-open'); more.remove(); };
     const share = btn('공유', 'btn--ghost', async () => { const url = `${location.origin}${location.pathname}#/mall/i/${encodeURIComponent(p.id)}`; if (navigator.share) await navigator.share({ title: p.name, url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast('상품 주소를 복사했어요.'); } });
     const review = btn('후기 쓰기', 'btn--ghost', () => { const s = h('select', { class: 'inp', 'aria-label': '별점' }, ...[5, 4, 3, 2, 1].map((x) => h('option', { value: x }, raw('★'.repeat(x))))), t = h('textarea', { class: 'inp', rows: 4, maxlength: 500, 'aria-label': '후기' }); const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '후기 쓰기'), s, t, btn('올리기', 'btn--block', async () => { if (!t.value.trim()) throw new Error('후기를 적어 주세요.'); await mall.review(p.id, Number(s.value), t.value.trim()); m.close(); void load(); })), { label: '후기 쓰기' }); });
-    const day = (at: number) => raw(new Date(at).toLocaleDateString('ko-KR')), law: [string, string][] = [['상호', shop.name], ['대표자', shop.owner], ['사업자등록번호', shop.bizNo], ['통신판매업 신고', shop.mailOrderNo], ['주소', shop.address], ['연락처', shop.phone]];
+    const day = (at: number) => raw(new Date(at).toLocaleDateString(locale())), law: [string, string][] = [['상호', shop.name], ['대표자', shop.owner], ['사업자등록번호', shop.bizNo], ['통신판매업 신고', shop.mailOrderNo], ['주소', shop.address], ['연락처', shop.phone]];
     set(el, photos, h('section', { class: 'ml-head' }, h('a', { href: `#/mall?shop=${encodeURIComponent(shop.id)}` }, raw(shop.name)), h('h1', {}, raw(p.name)), p.reviews ? h('p', {}, stars(p.stars), ` 후기 ${p.reviews}개`) : null, price(p, now), h('p', { class: 'ml-soon' }, soon ? `${pickupText(new Date(soon).toISOString())}부터 찾아갈 수 있어요` : '지금은 찾아갈 수 있는 시간이 없어요')),
       shop.coupons.length ? h('section', {}, h('h2', {}, '할인권'), couponList(shop, mine)) : null,
       h('section', { class: 'ml-buy' }, ...selects, h('div', { class: 'ml-qty' }, step(-1, '하나 빼기', '−'), n, step(1, '하나 더하기', '+'), left, sum)),

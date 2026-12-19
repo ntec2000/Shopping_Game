@@ -29,8 +29,8 @@ export function toolPicker(c: MatrixClient) {
     },
     survey: () => {
       const q = field('질문 (한 줄에 하나, 보기는 질문 뒤에 / 로 나눠 적기)', 3000, true), end = clock('마감 (선택)');
-      set(box, q, h('p', {}, '예: 옷 크기는? / M / L / XL. 보기를 적지 않으면 글로 답해요. 맨 앞에 *를 붙이면 여러 개를 고르고, 보기에 별점이라고만 적으면 별 다섯 개로 답해요. 결과에는 이름을 보이지 않아요.'), end.row);
-      read = () => ({ t: 'survey', questions: split(q.value).map((x) => { const [a = '', ...b] = x.split('/').map((y) => y.trim()); const o = b.filter(Boolean), star = o.length === 1 && o[0] === '별점'; return { q: a.replace(/^\*\s*/, ''), options: star ? [] : o, ...(star ? { kind: 'star' as const } : a.startsWith('*') && o.length ? { kind: 'multi' as const } : {}) }; }), until: Date.parse(end.el.value) || 0 });
+      set(box, q, h('p', {}, '예: 옷 크기는? / M / L / XL. 보기를 적지 않으면 글로 답해요. 맨 앞에 *를 붙이면 여러 개를 고르고, 보기에 ★만 적으면 별 다섯 개로 답해요. 결과에는 이름을 보이지 않아요.'), end.row);
+      read = () => ({ t: 'survey', questions: split(q.value).map((x) => { const [a = '', ...b] = x.split('/').map((y) => y.trim()); const o = b.filter(Boolean), star = o.length === 1 && /^(★|별점)$/.test(o[0]!); return { q: a.replace(/^\*\s*/, ''), options: star ? [] : o, ...(star ? { kind: 'star' as const } : a.startsWith('*') && o.length ? { kind: 'multi' as const } : {}) }; }), until: Date.parse(end.el.value) || 0 });
     },
     book: () => { const o = field('예약할 때나 자리 (한 줄에 하나, 40개까지)', 1640, true), cap = number('한 칸에 몇 명? (1~100)', 3); cap.value = '1'; set(box, o, cap, h('p', {}, '예: 12월 24일 오후 2시. 먼저 누른 순서대로 자리가 정해지고, 차면 대기로 들어가요. 돈은 앱이 받지 않아요.')); read = () => ({ t: 'book', slots: [...new Set(split(o.value))], cap: amount(cap.value) }); },
     todo: () => { const o = field('할 일이나 준비물 (한 줄에 하나, 20개까지)', 1300, true); set(box, o); read = () => ({ t: 'todo', items: split(o.value) }); },

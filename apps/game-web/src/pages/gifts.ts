@@ -1,5 +1,5 @@
 /** 선물함: 받은 선물과 보낸 선물 */
-import { h, raw, set } from '../ui/dom.ts';
+import { h, raw, set, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
@@ -7,7 +7,7 @@ import { viewGift } from '../talk/gift.ts';
 import { STATUS, type Gift } from '../talk/gift-data.ts';
 
 export function giftsPage(): Page {
-  const list = h('div', { role: 'status' }), tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '선물함' }), day = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' });
+  const list = h('div', { role: 'status' }), tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '선물함' }), day = new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric' });
   let rows: Gift[] = [], tab: 'wait' | 'got' | 'sent' = 'wait';
   const draw = () => {
     const pick = { wait: rows.filter((g) => !g.sent && g.status === 'waiting'), got: rows.filter((g) => !g.sent && g.status !== 'waiting'), sent: rows.filter((g) => g.sent) };

@@ -1,7 +1,7 @@
 /** 회원끼리 중고 거래와 나눔. 앱은 돈을 받지 않는다 */
 import '../club.css';
 import '../market-talk.css';
-import { h, raw, set, toast } from '../ui/dom.ts';
+import { h, raw, set, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { dataUrl, roomHref, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, type MatrixClient, type Room } from '../talk/matrix.ts';
@@ -130,7 +130,7 @@ export function marketTalkPage(id = '') {
     const likes = new Set(likesOf(c)), q: MarketQuery = { text: find.value, category: cat.value, sort: sort.value as MarketQuery['sort'], open: on.open, free: on.free, liked: on.like ? likes : null }, got = findListings(rooms.flatMap(itemsOf), q);
     const sig = JSON.stringify(got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)])); if (sig !== seen) { seen = sig;
       set(list, ...got.slice(0, 200).map((x) => { const l = x.listing, liked = likes.has(x.event);
-        return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), h('b', {}, priceLabel(l.price))))),
+        return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), h('b', {}, priceLabel(l.price))))),
           l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, liked ? '♥' : '♡')); }), got.length ? null : h('li', { class: 'empty' }, '조건에 맞는 물건이 없어요.')); }
     const older = rooms.filter((r) => r.prev); set(more, older.length ? action('지난 글 더 보기', async () => { await Promise.all(older.map((r) => c.older(r))); }) : null);
   };

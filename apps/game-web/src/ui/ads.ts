@@ -52,7 +52,7 @@ export function adCarousel(slot: 'top' | 'bottom' = 'top'): HTMLElement {
     const list = ads.filter((a) => a.slot === slot);
     if (!list.length) { box.remove(); return; }
     const track = h('div', { class: 'adswipe__track' }, ...list.map((a, i) => {
-      const c = adCard(a, 'adsl'); c.append(emoji3d(AD_ART[a.href?.split('?')[0] ?? ''] ?? '🎁', 84, 'adsl__art')); c.setAttribute('aria-roledescription', 'slide'); c.setAttribute('aria-label', `${i + 1} / ${list.length}: ${a.title}`); return c; }));
+      const c = adCard(a, 'adsl'); c.append(emoji3d(AD_ART[a.href?.split('?')[0] ?? ''] ?? '🎁', 84, 'adsl__art')); c.setAttribute('aria-roledescription', 'slide'); c.setAttribute('aria-label', `${i + 1} / ${list.length}: ${tr(a.title)}`); return c; }));
     const count = h('span', { class: 'adswipe__count num', 'aria-hidden': 'true' }, `1 / ${list.length}`);
     const dots = h('div', { class: 'adswipe__dots', 'aria-hidden': 'true' }, ...list.map((_, i) => h('i', { class: i ? '' : 'on' })));
     box.append(track);

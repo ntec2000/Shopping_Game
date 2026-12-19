@@ -1,6 +1,6 @@
 /** 즉시 구매, 가격 제안, 견적 받기(역경매) */
 import '../deals.css';
-import { fmtNum, fmtWon, h, raw, set, toast } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, raw, set, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
 import { api } from '../api/index.ts';
@@ -11,7 +11,7 @@ import { nameYourPrice } from '../talk/app/auction2.ts';
 import { askWrong, sortQuotes, type Ask, type Deal, type Deals } from '../market/deal.ts';
 
 export function dealsPage(): Page {
-  const body = h('div', { class: 'dl' }, loading()), when = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric' }); let data: Deals;
+  const body = h('div', { class: 'dl' }, loading()), when = new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', hour: 'numeric' }); let data: Deals;
   const post = async (path: string, b: object = {}) => { data = await api.raw<Deals>('POST', path, b); draw(); };
   const money = (label: string, value = '') => h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: 1000, step: 100, 'aria-label': label, placeholder: label, value });
   const form = (title: string, kids: (HTMLElement | null)[], ok: string, run: () => Promise<void>) => { const m = openModal(h('section', { class: 'sheet dl-form' }, h('h2', {}, title), ...kids, claimBtn(ok, false, async () => { await run(); m.close(); })), { label: title }); };
