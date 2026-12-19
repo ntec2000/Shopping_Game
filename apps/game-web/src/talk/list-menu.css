@@ -1,10 +1,5 @@
 .talk-list-menu { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
 .talk-list-menu button, .talk-list-menu input, .talk-list-menu select { min-height: 44px; max-width: 100%; white-space: normal; }
 .talk-list-menu .inp { width: 100%; min-width: 0; box-sizing: border-box; }
-
 .talk-list-entry { display: flex; align-items: center; min-width: 0; }
-.talk-list-entry > .talk-row { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.talk-list-organize { min-width: 44px; min-height: 44px; flex-shrink: 0; }
-.talk-filters { flex-wrap: wrap; overflow-x: visible; }
-.talk-filter { min-height: 44px; }
-.talk-folder-select { min-height: 44px; min-width: 0; max-width: 100%; }
+.talk-list-entry > .talk-row { flex: 1; min-width: 0; }

@@ -125,8 +125,9 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
 
 /** 받은 프로필 사진 (주소 → data URL). 로그아웃하면 비운다 */
 const faces = new Map<string, string | Promise<string>>();
-export function avatar(name: string, mxc?: string) {
-  const el = h('span', { class: 'talk-av', 'aria-hidden': 'true' }, [...name][0] ?? '?');
+export function avatar(name: string, mxc?: string, key = name) {
+  let n = 0; for (const x of key) n = (n * 31 + x.codePointAt(0)!) >>> 0; // 사람마다 늘 같은 색
+  const el = h('span', { class: 'talk-av', 'data-tone': n % 6, 'aria-hidden': 'true' }, [...name][0]?.toUpperCase() ?? '?');
   if (!mxc || !client) return el;
   const put = (src: string) => el.replaceChildren(h('img', { src, alt: '' }));
   let f = faces.get(mxc);
@@ -138,6 +139,9 @@ export const time = (ts: number) => ts ? new Intl.DateTimeFormat(locale(), new D
 export const txnId = () => `kkb${Date.now()}.${Math.random().toString(36).slice(2)}`;
 /** CSP(img-src 'self' data:)에 맞춰 blob: 대신 data:로 */
 export const dataUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+/** 우리 서버 아이디는 짧게: @minsu:kkakkabatalk.com → @minsu */
+export const shortId = (id: string, me: string) => (id.endsWith(me.slice(me.indexOf(':'))) ? id.slice(0, id.indexOf(':')) : id);
+export const draftKeyOf = (me: string, room: string) => `kkb-draft:${encodeURIComponent(me)}:${encodeURIComponent(room)}`;
 export const roomHref = (id: string) => `#/talk/r/${encodeURIComponent(id)}`;
 /** data URL(줄인 JPEG) → 올릴 파일 */
 export const jpegBlob = (url: string) => new Blob([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (x) => x.charCodeAt(0))], { type: 'image/jpeg' });

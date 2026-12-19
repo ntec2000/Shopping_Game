@@ -3,7 +3,8 @@ import type { Page } from '../ui/shell.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { icBack } from '../ui/icons.ts';
-import { actBtn, avatar, client, dataUrl, jpegBlob, message, paint, talkPage, txnId } from '../talk/session.ts';
+import { icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
+import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
 import { fullId, MAX_FILE, others, roomTitle, stateOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
@@ -27,24 +28,28 @@ const fileSize = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}MB` : `${Math
 /** AI 번역이 되는 말. 화면 말이 여기 없으면 영어로 옮긴다 */
 const toLang = () => { const l = lang().slice(0, 2); return ['ko', 'en', 'ja', 'zh'].includes(l) ? l : 'en'; };
 
+/** 그림 글자 1~3개만 보낸 글은 말풍선 없이 크게 */
+const BIG = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?){1,3}$/u;
 const topicOf = (r: Room) => { const t = stateOf(r, 'm.room.topic').topic; return typeof t === 'string' ? t.slice(0, 200) : ''; };
 
 export function roomPage(id: string): Page {
-  const title = h('h1', {}, '채팅'), log = h('ol', { class: 'talk-log', 'aria-label': '대화 내용' });
+  const title = h('h1', {}, '채팅'), sub = h('small', {}), log = h('ol', { class: 'talk-log', 'aria-label': '대화 내용' });
   const input = h('textarea', { class: 'inp', rows: 1, maxlength: 4000, 'aria-label': '메시지', placeholder: '메시지 입력' });
-  const btn = h('button', { class: 'btn', type: 'submit' }, '보내기');
+  const btn = h('button', { class: 'btn talk-go', type: 'submit', 'aria-label': '보내기' }, icSend());
   const pick = h('input', { type: 'file', hidden: true, multiple: true });
   const clip = h('button', { class: 'btn btn--ghost talk-pic', type: 'button', 'aria-label': '사진·파일 보내기' }, '첨부');
-  const form = h('form', { class: 'talk-send' }, clip, pick, input, btn);
+  const smile = iconBtn(icSmile, '이모티콘', () => void plus?.stickers().catch((e) => toast(message(e), 'err')));
+  smile.disabled = true;
+  const form = h('form', { class: 'talk-send' }, clip, pick, h('div', { class: 'talk-box' }, input, smile), btn);
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
-  const plusBtn = actBtn('＋', 'btn--ghost talk-pic', async () => { if (plus) await plus.open(); });
-  plusBtn.disabled = true; plusBtn.setAttribute('aria-label', tr('더하기')); form.insertBefore(plusBtn, input);
+  const plusBtn = actBtn('', 'btn--ghost talk-pic', async () => { if (plus) await plus.open(); }); plusBtn.append(icPlus());
+  plusBtn.disabled = true; plusBtn.setAttribute('aria-label', tr('더하기')); form.insertBefore(plusBtn, form.firstChild);
   void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input, attach: () => pick.click() })).then((p) => {
-    if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = false; clip.hidden = true; paint();
-  }).catch(() => { plusBtn.remove(); });
+    if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = smile.disabled = false; clip.hidden = true; paint();
+  }).catch(() => { plusBtn.remove(); smile.remove(); });
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });
   const lengthHint = h('p', { class: 'muted', 'aria-live': 'polite' });
-  const updateLengthHint = () => { lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; };
+  const updateLengthHint = () => { lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; btn.classList.toggle('is-ready', !!input.value.trim()); };
   updateLengthHint();
   // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.
   let draftKey = '';
@@ -156,26 +161,26 @@ export function roomPage(id: string): Page {
 
   function openMenu(c: MatrixClient, room: Room, m: Msg, who: string, sums?: readonly ReactionSum[]) {
     const mine = m.sender === c.session.userId;
-    const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지'), h('p', { class: 'talk-quote' }, raw(m.body)),
+    const box = openModal(h('div', { class: 'sheet talk-ask talk-do' }, h('h2', { class: 'sr-only' }, '메시지 메뉴'), h('p', { class: 'talk-quote' }, raw(m.body.slice(0, 200))),
       room.encrypted ? null : reactionPicker(c, room, m, sums, () => box.close()),
-      room.encrypted ? null : actBtn('답장', 'btn--block', async () => { box.close(); setTimeout(() => setReply({ room: room.id, msg: m }, who)); }),
-      room.encrypted || m.deleted || isOnce(m) ? null : actBtn('내 할 일·책갈피', 'btn--ghost btn--block', async () => { box.close(); plus?.messageTools(c, room, m); }),
-      pickable(room, m) ? actBtn('여러 개 고르기', 'btn--ghost btn--block', async () => { box.close(); picked = new Map([[m.id, { m, room }]]); paint(); }) : null,
-      mine && !room.encrypted && !contactOf(m.content) && !m.image && !m.file && !m.poll && !isOnce(m) ? actBtn('수정', 'btn--ghost btn--block', async () => {
+      room.encrypted ? null : menuRow('답장', async () => { box.close(); setTimeout(() => setReply({ room: room.id, msg: m }, who)); }),
+      room.encrypted || m.deleted || isOnce(m) ? null : menuRow('내 할 일·책갈피', async () => { box.close(); plus?.messageTools(c, room, m); }),
+      pickable(room, m) ? menuRow('여러 개 고르기', async () => { box.close(); picked = new Map([[m.id, { m, room }]]); paint(); }) : null,
+      mine && !room.encrypted && !contactOf(m.content) && !m.image && !m.file && !m.poll && !isOnce(m) ? menuRow('수정', async () => {
         box.close();
         const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
         const save = actBtn('수정 내용 보내기', 'btn--block', async () => { const text = editInput.value.trim(); if (!text) { toast('메시지를 입력해 주세요.'); return; } await c.edit(room.id, m, text, txnId()); editor.close(); });
         editInput.addEventListener('keydown', (event) => { if (sendMessageKey(event, false)) { event.preventDefault(); save.click(); } });
         const editor = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지 수정'), editInput, save), { label: '메시지 수정' }); editInput.focus();
       }) : null,
-      room.encrypted || m.poll || isOnce(m) ? null : actBtn('전달', 'btn--ghost btn--block', async () => { box.close(); openForward(c, m); }),
-      room.encrypted || isOnce(m) || !mayState(room, c.session.userId, 'm.room.pinned_events') ? null : actBtn(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', 'btn--ghost btn--block', async () => { box.close(); if (room.pinned.includes(m.id)) await c.setPinned(room.id, unpin(room.pinned, m.id)); else plus?.pinDialog(c, room, m); }),
-      room.encrypted || m.image || m.file || m.poll || m.body.length > 2000 || guessLang(m.body) === toLang() || !featureOn('translate') ? null : actBtn('번역', 'btn--ghost btn--block', async () => {
+      room.encrypted || m.poll || isOnce(m) ? null : menuRow('전달', async () => { box.close(); openForward(c, m); }),
+      room.encrypted || isOnce(m) || !mayState(room, c.session.userId, 'm.room.pinned_events') ? null : menuRow(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', async () => { box.close(); if (room.pinned.includes(m.id)) await c.setPinned(room.id, unpin(room.pinned, m.id)); else plus?.pinDialog(c, room, m); }),
+      room.encrypted || m.image || m.file || m.poll || m.body.length > 2000 || guessLang(m.body) === toLang() || !featureOn('translate') ? null : menuRow('번역', async () => {
         const { text } = await askAi<{ text: string }>(c, { kind: 'translate', text: m.body, to: toLang() });
         box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, raw(m.body)), h('p', { class: 'talk-ai' }, raw(text)), h('p', { class: 'muted' }, 'AI 번역이라 틀릴 수 있어요.')), { label: '번역' });
       }),
-      m.image || m.file || m.poll || isOnce(m) ? null : actBtn('복사', 'btn--ghost btn--block', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
-      mine ? actBtn('모두에게서 삭제', 'btn--ghost btn--block', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }) : actBtn('신고하기', 'btn--ghost btn--block', async () => { box.close(); openReport(c, room, m); })), { label: '메시지 메뉴' });
+      m.image || m.file || m.poll || isOnce(m) ? null : menuRow('복사', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
+      mine ? menuRow('모두에게서 삭제', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }, 'is-danger') : menuRow('신고하기', async () => { box.close(); openReport(c, room, m); }, 'is-danger')), { label: '메시지 메뉴' });
   }
 
   let txn = { key: '', id: '' };
@@ -194,38 +199,30 @@ export function roomPage(id: string): Page {
 
   const locked = h('p', { class: 'talk-off' }, '암호화된 방은 아직 지원하지 않아 메시지를 보낼 수 없어요.');
   const back = h('a', { class: 'icon-btn', href: '#/talk', 'aria-label': '채팅 목록으로' }, icBack());
-  const info = h('button', { class: 'btn btn--ghost btn--sm talk-out', type: 'button' }, '정보');
+  const info = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '대화방 정보' }, icMore()), who = h('button', { class: 'talk-who', type: 'button', onclick: () => info.click() }, title), pic = h('span', { class: 'talk-who__pic' });
+  const seek = iconBtn(icSearch, '대화 검색', () => { const c = client; if (c && c.rooms.get(id)) void import('../talk/room-more.ts').then((x) => x.openRoomSearch(c, parts(c), jump)).catch((e) => toast(message(e), 'err')); });
   info.addEventListener('click', () => {
     const c = client, r = c?.rooms.get(id); if (!c || !r) return;
     const me = c.session.userId, ids = [me, ...others(r, me)];
-    const who = h('input', { class: 'inp', 'aria-label': '초대할 친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
-    const invite = actBtn('초대', '', async () => { const x = fullId(who.value, me); if (!x || ids.includes(x)) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; } await c.invite(r.id, x); m.close(); toast('초대했어요'); });
-    const leave = h('div', {}, actBtn('대화방 나가기', 'btn--ghost btn--block', async () => {
+    const guest = h('input', { class: 'inp', 'aria-label': '초대할 친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
+    const invite = actBtn('초대', '', async () => { const x = fullId(guest.value, me); if (!x || ids.includes(x)) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; } await c.invite(r.id, x); m.close(); toast('초대했어요'); });
+    const leave = h('div', {}, menuRow('대화방 나가기', async () => {
       set(leave, h('p', {}, '내 채팅 목록에서 대화가 사라져요. 다시 보려면 초대를 받아야 해요.'), actBtn('나가기', 'btn--block', async () => { for (const x of parts(c)) await c.leave(x.id); m.close(); location.hash = '#/talk'; }));
-    }));
-    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, raw(roomTitle(r, me))), h('p', { class: 'muted' }, `참여 ${ids.length}명`), topicOf(r) ? h('p', {}, raw(topicOf(r))) : null,
-      h('ul', { class: 'talk-list talk-people' }, ...ids.map((x) => { const p = r.members[x]; return h('li', { class: 'talk-row' }, avatar(p?.name ?? x, p?.avatar), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p?.name ?? x), x === me ? ' (나)' : null), h('small', {}, p?.membership === 'invite' ? '초대받음' : x))); })),
-      r.title ? h('div', { class: 'talk-add' }, who, invite) : null,
-      h('div', { class: 'talk-mine' },
-        r.encrypted ? null : actBtn('채널·참여자 관리', 'btn--ghost btn--sm', async () => { m.close(); plus?.manage(c, r); }),
-        r.encrypted ? null : actBtn('투표 만들기', 'btn--ghost btn--sm', async () => { m.close(); openPoll(c, target(c)); }),
-        actBtn('모아 보기', 'btn--ghost btn--sm', async () => { m.close(); openDrawer(parts(c).flatMap((x) => x.msgs), jump); }),
-        actBtn(r.fav ? '목록 고정 풀기' : '목록 위에 고정', 'btn--ghost btn--sm', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }),
-        actBtn(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', 'btn--ghost btn--sm', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }),
-        r.encrypted || !featureOn('aiSummary') ? null : actBtn('AI 요약', 'btn--ghost btn--sm', async () => {
+    }, 'is-danger'));
+    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, raw(roomTitle(r, me))), topicOf(r) ? h('p', {}, raw(topicOf(r))) : null, h('h3', {}, `참여 ${ids.length}명`),
+      h('ul', { class: 'talk-list talk-people' }, ...ids.map((x) => { const p = r.members[x]; return h('li', { class: 'talk-row' }, avatar(p?.name ?? x, p?.avatar, x), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p?.name ?? x), x === me ? ' (나)' : null), h('small', {}, p?.membership === 'invite' ? '초대받음' : raw(shortId(x, me))))); })),
+      r.title ? h('div', { class: 'talk-add' }, guest, invite) : null,
+      menuGroup('대화 보기', menuRow('모아 보기', async () => { m.close(); openDrawer(parts(c).flatMap((x) => x.msgs), jump); }), menuRow('대화 검색', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSearch(c, parts(c), jump); }),
+        r.encrypted || !featureOn('aiSummary') ? null : menuRow('AI 요약', async () => {
           const events = parts(c).flatMap((x) => x.msgs.filter((v) => !v.deleted && !v.poll).map((v) => ({ event_id: v.id, sender: v.sender, type: 'm.room.message', origin_server_ts: v.ts, content: { body: v.body } }))).sort((a, b) => a.origin_server_ts - b.origin_server_ts);
           const req = summaryRequest(events, 0, (x) => r.members[x]?.name ?? x, { encrypted: r.encrypted });
           if (!req.ok) { toast(req.why.replace('안 읽은 메시지', '불러온 메시지'), 'err'); return; }
           const { text } = await askAi<{ text: string }>(c, { kind: 'summary', ...req.body });
           m.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, `최근 ${req.count}개 요약`), h('ul', { class: 'talk-ai' }, ...summaryLines(text).map((x) => h('li', {}, x))), h('p', { class: 'muted' }, 'AI 요약이라 빠지거나 틀린 내용이 있을 수 있어요.')), { label: '대화 요약' });
-        }),
-        actBtn('대화 검색', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSearch(c, parts(c), jump); }),
-        r.encrypted ? null : actBtn('방 설정', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSettings(c, r); }),
-        r.encrypted || (!r.title && !linkOpen(r)) ? null : actBtn('초대 링크', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); }),
-        actBtn('대화 내보내기', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.exportChat(parts(c), me); }),
-        actBtn('키워드 알림', 'btn--ghost btn--sm', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }),
-        actBtn('배경·글자 크기', 'btn--ghost btn--sm', async () => { m.close(); openLook(el); }),
-        r.encrypted ? null : actBtn('추천 카드', 'btn--ghost btn--sm', async () => { m.close(); openCtxSetting(); })), leave), { label: '대화방 정보' });
+        }), menuRow('대화 내보내기', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.exportChat(parts(c), me); })),
+      menuGroup('함께 하기', r.encrypted ? null : menuRow('투표 만들기', async () => { m.close(); openPoll(c, target(c)); }), r.encrypted || (!r.title && !linkOpen(r)) ? null : menuRow('초대 링크', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); })),
+      menuGroup('나에게만 적용', menuRow(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }), menuRow('키워드 알림', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }), menuRow(r.fav ? '목록 고정 풀기' : '목록 위에 고정', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }), menuRow('배경·글자 크기', async () => { m.close(); openLook(el); }), r.encrypted ? null : menuRow('추천 카드', async () => { m.close(); openCtxSetting(); })),
+      menuGroup('방 관리', r.encrypted ? null : menuRow('방 설정', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSettings(c, r); }), r.encrypted ? null : menuRow('채널·참여자 관리', async () => { m.close(); plus?.manage(c, r); }), leave)), { label: '대화방 정보' });
   });
 
   const more = actBtn('이전 대화 보기', 'btn--ghost btn--sm', async () => { const c = client; if (c) await Promise.all(parts(c).map((r) => c.older(r))); });
@@ -237,15 +234,45 @@ export function roomPage(id: string): Page {
   };
   const paintPick = () => { pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
   const top = h('button', { class: 'talk-notice', type: 'button' });
-  let first = '', checked = false, newFrom = '', landed = false;
+  let first = '', checked = false, newFrom = '', landed = false, lastSeen = '';
+  let index = new Map<string, { m: Msg; room: Room }>();
+  // 길게 누르면(컴퓨터는 오른쪽 단추) 메뉴, 왼쪽으로 밀면 답장. 같은 일을 하는 메뉴 단추가 글마다 따로 있다
+  const held = (t: EventTarget | null) => { const li = (t as Element | null)?.closest?.<HTMLElement>('li[data-id]'), x = li && index.get(li.dataset.id!); return li && x && !picked && !x.m.deleted && !plus?.isState(x.m) ? { li, ...x } : null; };
+  const hold = (t: EventTarget | null) => { const c = client, x = held(t); if (!c || !x) return false; openMenu(c, x.room, x.m, c.rooms.get(id)?.members[x.m.sender]?.name ?? x.m.sender, aggregate(parts(c).flatMap((r) => r.extra), c.session.userId).get(x.m.id)); return true; };
+  let touch: { x: number; y: number; t: EventTarget | null; li: HTMLElement | null; dx: number; timer: number; done: boolean } | null = null;
+  const letGo = () => { if (!touch) return; clearTimeout(touch.timer); if (touch.li) touch.li.style.translate = ''; touch = null; };
+  log.addEventListener('contextmenu', (e) => { if (!(e.target as Element).closest('a, input, .talk-dots') && !String(getSelection() ?? '') && (touch?.done || hold(e.target))) e.preventDefault(); });
+  log.addEventListener('touchstart', (e) => {
+    letGo(); if (e.touches.length !== 1) return;
+    const p = e.touches[0]!, now = touch = { x: p.clientX, y: p.clientY, t: e.target, li: null, dx: 0, done: false, timer: 0 } as NonNullable<typeof touch>;
+    now.timer = window.setTimeout(() => { if (touch === now && hold(now.t)) { now.done = true; navigator.vibrate?.(10); } }, 450);
+  }, { passive: true });
+  log.addEventListener('touchmove', (e) => {
+    if (!touch || touch.done) return;
+    const p = e.touches[0]!, dx = p.clientX - touch.x, dy = p.clientY - touch.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(touch.timer);
+    if (!touch.li) { if (Math.abs(dy) > 10) { letGo(); return; } const x = dx < -14 && Math.abs(dx) > Math.abs(dy) * 1.5 ? held(touch.t) : null; if (!x || x.room.encrypted || !canDrop()) return; touch.li = x.li; }
+    touch.dx = Math.max(-72, Math.min(0, dx + 14)); touch.li.style.translate = `${touch.dx}px 0`; touch.li.classList.toggle('is-reply', touch.dx < -44);
+  }, { passive: true });
+  log.addEventListener('touchend', (e) => {
+    const now = touch; if (!now) return;
+    if (now.done && e.cancelable) e.preventDefault(); // 메뉴를 연 손가락을 떼면서 아래 것이 눌리지 않게
+    if (now.li) { now.li.classList.remove('is-reply'); const x = now.dx < -44 ? held(now.t) : null; if (x) setReply({ room: x.room.id, msg: x.m }, client?.rooms.get(id)?.members[x.m.sender]?.name ?? x.m.sender); }
+    letGo();
+  });
+  log.addEventListener('touchcancel', letGo);
   // 초대 링크로 왔거나 아직 들어가지 않은 방
   const joinBox = [h('p', { class: 'empty' }, '아직 들어가지 않은 대화방이에요.'), actBtn('이 방에 들어가기', 'btn--block', async () => { const c = client; if (!c) return; await c.join(id); toast('들어왔어요. 대화를 불러오고 있어요.'); })];
   const body = talkPage('채팅', (c) => {
     const r = c.rooms.get(id), me = c.session.userId;
     if (!r || r.invite) return joinBox;
-    const key = `kkb-draft:${encodeURIComponent(me)}:${encodeURIComponent(id)}`;
+    const key = draftKeyOf(me, id);
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } updateLengthHint(); }
-    title.textContent = roomTitle(r, me);
+    const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = roomTitle(r, me);
+    title.textContent = label;
+    const roomPic = stateOf(r, 'm.room.avatar').url, look = `${label}|${String(roomPic)}|${solo ? r.members[solo]!.avatar ?? '' : ''}`;
+    if (pic.dataset.look !== look) { pic.dataset.look = look; set(pic, avatar(label, typeof roomPic === 'string' && roomPic ? roomPic : solo ? r.members[solo]!.avatar : undefined, solo || r.id)); set(who, pic, h('span', { class: 'talk-who__t' }, title, sub)); }
+    sub.textContent = tr(solo ? shortId(solo, me) : `${peers.length + 1}명`);
     const flame = streak(r, me);
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
     if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
@@ -255,21 +282,29 @@ export function roomPage(id: string): Page {
     if (msgs.length) lastList = msgs.map(({ m }) => m);
     if (!checked && msgs.length) { checked = true; newFrom = firstUnread(msgs.map(({ m, room }) => ({ id: m.id, sender: m.sender, ts: m.ts, read: room.reads[me] ?? 0 })), me); } // 들어온 순간의 자리. 나갈 때까지 그대로 둔다
     const rows: HTMLElement[] = []; let d = '';
+    index = new Map(msgs.map((x) => [x.m.id, x]));
+    const newest = msgs.at(-1)?.m.id ?? '', fresh = landed && newest !== lastSeen && msgs.at(-2)?.m.id === lastSeen ? newest : ''; lastSeen = newest; // 방금 온 글만 살짝 튀어나오게
     if (all.some((x) => x.prev)) rows.push(h('li', { class: 'talk-day' }, more));
-    for (const { m, room } of msgs) {
+    for (const [at, { m, room }] of msgs.entries()) {
       const today = day.format(m.ts); if (today !== d) rows.push(h('li', { class: 'talk-day' }, d = today));
       if (m.id === newFrom) rows.push(h('li', { class: 'talk-day talk-new' }, '여기까지 읽었어요'));
       try {
-      const n = unreadBy(room, m), got = sums.get(m.id), src = m.replyTo ? byId.get(m.replyTo) : undefined;
-      rows.push(h('li', { class: m.sender === me ? 'is-me' : m.mentions?.includes(me) ? 'is-called' : undefined, 'data-id': m.id },
+      const n = unreadBy(room, m), got = sums.get(m.id), src = m.replyTo ? byId.get(m.replyTo) : undefined, mine = m.sender === me;
+      // 같은 사람이 이어 쓴 글은 묶고, 시각은 같은 분의 마지막 글에만 적는다
+      const near = (x?: { m: Msg }) => !!x && x.m.sender === m.sender && Math.floor(x.m.ts / 60_000) === Math.floor(m.ts / 60_000);
+      const cont = near(msgs[at - 1]) && m.id !== newFrom && day.format(msgs[at - 1]!.m.ts) === today, tail = !near(msgs[at + 1]) || unreadBy(msgs[at + 1]!.room, msgs[at + 1]!.m) !== n;
+      const role = room.encrypted ? '' : roles(room).users[m.sender] ?? '', can = !m.deleted && !picked && !plus?.isState(m);
+      const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
+      const content = contactBox(c, m) ?? plus?.card(c, room, m) ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
+      rows.push(h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
-        m.sender === me ? null : h('b', {}, `${name(m.sender)}${!room.encrypted && roles(room).users[m.sender] ? ` · ${roles(room).users[m.sender]}` : ''}`),
-        m.sender === me && !room.encrypted && roles(room).users[me] ? h('small', {}, roles(room).users[me]) : null,
-        m.replyTo ? h('button', { class: 'talk-quote', type: 'button', onclick: () => jump(m.replyTo!) }, src ? raw(`${name(src.sender)}: ${src.body}`) : '이전 메시지에 답장') : null,
-        contactBox(c, m) ?? plus?.card(c, room, m) ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body)))),
-        reactionRow(c, room, m, got), ctxCard(room, m),
-        h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, h('time', {}, clock.format(m.ts)),
-          m.deleted || picked || plus?.isState(m) ? null : h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, '⋯'))));
+        mine ? null : cont ? h('span', { class: 'talk-gap' }) : avatar(name(m.sender), r.members[m.sender]?.avatar, m.sender),
+        h('div', { class: 'talk-b' },
+          mine ? (role && !cont ? h('small', {}, raw(role)) : null) : h('b', { class: cont ? 'sr-only' : undefined }, raw(name(m.sender)), role ? h('span', { class: 'talk-role' }, raw(role)) : null),
+          m.replyTo ? h('button', { class: 'talk-quote', type: 'button', onclick: () => jump(m.replyTo!) }, src ? raw(`${name(src.sender)}: ${src.body}`) : '이전 메시지에 답장') : null,
+          h('div', { class: 'talk-line' }, content, h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, tail ? h('time', {}, clock.format(m.ts)) : null,
+            can ? h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, icMore()) : null)),
+          reactionRow(c, room, m, got), ctxCard(room, m))));
       } catch (e) { console.error(e); rows.push(h('li', { 'data-id': m.id }, h('p', { class: 'is-gone' }, '내용을 확인할 수 없는 메시지예요.'))); } // 글 하나가 잘못돼도 나머지는 보인다
     }
     const tall = log.scrollHeight, was = log.scrollTop, grew = first !== '' && first !== (msgs[0]?.m.id ?? '') && byId.has(first);
@@ -288,7 +323,7 @@ export function roomPage(id: string): Page {
     if (picked) return [top, log, down, pickBar];
     return r.encrypted ? [log, locked] : [top, log, down, sending, replyBar, names, ...(plus ? [plus.typing] : []), lengthHint, form];
   });
-  const el = h('div', { class: 'talk-room' }, h('header', {}, back, title, info), body.el);
+  const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, seek, info), body.el);
   applyLook(el);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
   const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);

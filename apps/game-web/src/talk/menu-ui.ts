@@ -1,0 +1,25 @@
+/** 톡 화면에서 함께 쓰는 아이콘과 메뉴 줄. 아이콘을 여기 두어 첫 화면 묶음이 커지지 않게 한다 */
+import { h } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
+import { actBtn } from './session.ts';
+
+export const icSearch = icon('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M16 16l4.5 4.5');
+export const icMore = icon('M5 12h0', 'M12 12h0', 'M19 12h0');
+export const icSend = icon('M12 20V5', 'M5.5 11.5L12 5l6.5 6.5');
+export const icPlus = icon('M12 5v14', 'M5 12h14');
+export const icSmile = icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M8.5 14.5c1.8 2.2 5.2 2.2 7 0', 'M9 9.5h0', 'M15 9.5h0');
+export const icUserPlus = icon('M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M3 20c0-3.5 3-5.5 7-5.5 1.7 0 3.2.4 4.4 1', 'M18 14v6', 'M15 17h6');
+export const icQr = icon('M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h2v2h-2z', 'M20 14v6h-4');
+export const icGear = icon('M4 7h9', 'M17 7h3', 'M15 5v4', 'M4 17h3', 'M11 17h9', 'M9 15v4', 'M4 12h16');
+export const icPeople = icon('M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M2.5 19c0-3 2.5-4.5 5.5-4.5S13.5 16 13.5 19', 'M16 14.5c3 0 5.5 1.5 5.5 4.5');
+export const icStory = icon('M5 4h14v16l-7-4-7 4z', 'M9 9h6');
+export const icCalendar = icon('M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4');
+
+/** 왼쪽 글, 오른쪽 작은 설명이 있는 한 줄 메뉴 */
+export const menuRow = (label: string, fn: () => Promise<unknown>, cls = '') => { const b = actBtn(label, '', fn); b.className = `talk-item ${cls}`.trim(); return b; };
+/** 제목 아래 메뉴 줄 묶음. 줄이 하나도 없으면 묶음도 그리지 않는다 */
+export function menuGroup(title: string, ...rows: (HTMLElement | null)[]) {
+  const list = rows.filter((x) => x !== null);
+  return list.length ? h('section', { class: 'talk-menu' }, h('h3', {}, title), ...list) : null;
+}
+export const iconBtn = (ic: () => SVGElement, label: string, fn: () => unknown) => h('button', { class: 'icon-btn', type: 'button', 'aria-label': label, onclick: () => void fn() }, ic());

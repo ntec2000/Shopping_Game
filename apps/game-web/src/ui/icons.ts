@@ -1,7 +1,7 @@
 import { svg } from './dom.ts';
 
 const P = (d: string) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-const icon = (...paths: string[]) => () => {
+export const icon = (...paths: string[]) => () => {
   const s = svg('svg', { viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, ...paths.map(P));
   return s;
 };
