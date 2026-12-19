@@ -70,6 +70,7 @@ function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
 
 const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|com\.kkakkabatalk\.\w+)$/;
 /** 방 일정·앨범은 누구나 올린다. events를 주면 서버 기본값이 통째로 바뀌므로 나머지 기본값도 함께 적는다 */
+const ROOM = '11'; // shortcut: 12판부터 방장 권한 표기가 달라서(만든 사람은 users에 안 적힘) 11판으로 고정, 권한 읽는 곳을 모두 고치면 올린다
 const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
 const GONE = '삭제된 메시지예요', STATUS = 'com.kkakkabatalk.status';
 const sawUntil = (room: Room, user: string, ts: number) => { room.reads[user] = Math.max(room.reads[user] ?? 0, ts); };
@@ -270,7 +271,7 @@ export class MatrixClient {
   }
   kick(roomId: string, user: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/kick`, { user_id: user }); }
   /** 만들기 요청(kit/·app/ 부품이 준 모양)을 보내고 방 주소를 돌려준다 */
-  async create(body: object): Promise<string> { return (await this.call<{ room_id: string }>('POST', '/createRoom', body)).room_id; }
+  async create(body: object): Promise<string> { return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, ...body })).room_id; }
   setState(roomId: string, type: string, content: object, key = '') { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content); }
   /** 내 계정 설정 저장. roomId를 주면 그 방에 대한 내 설정 */
   async setAccount(type: string, content: Record<string, unknown>, roomId?: string) {
@@ -323,10 +324,10 @@ export class MatrixClient {
     const found = [...this.rooms.values()].filter((r) => { const o = others(r, me); return !r.title && o.length === 1 && o[0] === peer; }).sort((a, b) => Number(a.invite) - Number(b.invite))[0];
     if (found?.invite) { await this.join(found.id); return found.id; }
     if (found) return twins(this.rooms, found, me)[0]!.id;
-    return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: SHARED })).room_id;
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: SHARED })).room_id;
   }
   async openGroup(name: string, invite: string[]): Promise<string> {
-    return (await this.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', name, invite, power_level_content_override: SHARED })).room_id;
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name, invite, power_level_content_override: SHARED })).room_id;
   }
   /** JPEG 사진을 올리고 방에 보낸다 */
   async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {

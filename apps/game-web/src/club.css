@@ -1,0 +1,11 @@
+.club { display:grid; gap:12px; min-width:0; color:var(--ink); overflow-wrap:anywhere; }
+.club *, .club *::before, .club *::after { box-sizing:border-box; min-width:0; }
+.club-panel { display:grid; gap:10px; padding:14px; border:1px solid var(--line); border-radius:16px; }
+.club input:not([type=checkbox]), .club textarea, .club select { width:100%; max-width:100%; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px; }
+.club input, .club button, .club a, .club select, .club label { min-height:44px; }
+.club label { display:flex; align-items:center; gap:10px; }
+.club .btn { white-space:normal; max-width:100%; color:var(--purple-ink, var(--purple)); }
+.club-body { white-space:pre-wrap; overflow-wrap:anywhere; }
+.club-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:8px; }
+.club-photos img { display:block; width:100%; height:auto; border-radius:10px; }
+.club-row { display:flex; flex-wrap:wrap; gap:8px; }

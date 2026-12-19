@@ -68,7 +68,8 @@ test('더하기: 두 계정의 기능별 Matrix 왕복', async (t) => {
       await send(a, { msgtype: 'm.notice', body: '출석 기록', 'com.kkakkabatalk.attendance': { id: event.id, member: you, at: now } });
       const d = { id: event.id, member: you, amount: 1000, paidAt: now };
       await send(a, { msgtype: 'm.notice', body: '회비 기록', 'com.kkakkabatalk.dues': d }); assert.equal(duesSummary([d], [you], 1000).total, 1000);
-      await assert.rejects(b.setState(room, ROOM_EVENT, {}, event.id)); await a.setState(room, ROOM_EVENT, {}, event.id); await wait(() => roomPlans(br()).length === 0);
+      await b.setState(room, ROOM_EVENT, { ...event, id: 'meet2' }, 'meet2'); await wait(() => roomPlans(ar()).length === 2); // 방장이 아니어도 일정을 올린다
+      await a.setState(room, ROOM_EVENT, {}, 'meet2'); await a.setState(room, ROOM_EVENT, {}, event.id); await wait(() => roomPlans(br()).length === 0);
     });
     await t.test('챌린지 매일 인증 중복 집계 방지', async () => {
       const ch = { id: 'challenge1', title: '매일 산책', days: 7, start: now, goal: 'checkin' as const };
@@ -156,5 +157,5 @@ test('더하기: 암호화 방의 기능 전송·저장·관리 차단', async (
 test('더하기: lazy 연결·별도 CSS·CSP 내려받기·위험 DOM 금지', async () => {
   const src = await readFile(new URL('../src/talk/room-plus.ts', import.meta.url), 'utf8'), page = await readFile(new URL('../src/pages/talk-room.ts', import.meta.url), 'utf8');
   assert.match(page, /import\('\.\.\/talk\/room-plus\.ts'\)/); assert.match(src, /import\('\.\/room-plus\.css'\)/); assert.doesNotMatch(src, /innerHTML|watchPosition|viewOnce\(/);
-  assert.match(src, /getTracks\(\)\.forEach/); assert.match(src, /rel: 'noreferrer noopener'/); assert.match(src, /download: `voice/);
+  assert.match(src, /getTracks\(\)\.forEach/); assert.match(src, /rel: 'noreferrer noopener'/); assert.match(src, /h\('audio'/); assert.match(src, /revokeObjectURL/);
 });

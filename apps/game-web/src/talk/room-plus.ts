@@ -138,7 +138,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
             button('받은 회비 기록', async () => { const n = Number(amount.value); if (!integer(n, 1, 1e8)) throw new Error('금액을 확인해 주세요.'); confirm(`${n.toLocaleString('ko-KR')}원을 받은 기록을 남길까요?`, async () => { await send({ msgtype: 'm.notice', body: '회비 기록', [DUES]: { id: e.id, member: members.value, amount: n, paidAt: Date.now() } }, r.id); m.close(); }); }));
         }));
       }
-      if (mayState(r, me, ROOM_EVENT)) row.append(button('일정 지우기', async () => confirm('방 사람 모두의 달력에서 지울까요?', async () => { current(); await c.setState(r.id, ROOM_EVENT, {}, e.id); row.remove(); })));
+      if (mayState(r, me, ROOM_EVENT) && (e.by === me || powerOf(r, me) >= 50)) row.append(button('일정 지우기', async () => confirm('방 사람 모두의 달력에서 지울까요?', async () => { current(); await c.setState(r.id, ROOM_EVENT, {}, e.id); row.remove(); })));
       return row;
     }), list.length ? null : h('p', {}, '아직 일정이 없어요.'));
   };

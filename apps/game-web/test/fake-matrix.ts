@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 type Ev = { n: number; type: string; event_id: string; sender: string; state_key?: string; origin_server_ts: number; content: Record<string, unknown> };
 const NAME = 'kkakkabatalk.test';
 
-export function fakeMatrix(options: { schedule?: boolean; now?: () => number } = {}): Server {
+export function fakeMatrix(options: { schedule?: boolean; now?: () => number; knock?: boolean } = {}): Server {
   let n = 0;
   const now = options.now ?? Date.now;
   const typing = new Map<string, { n: number; users: Map<string, number> }>();
@@ -104,8 +104,27 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number } =
       gone.add(who); return reply(200, { id_server_unbind_result: 'no-support' });
     }
     if (!rooms.has(room)) return reply(404, { errcode: 'M_NOT_FOUND', error: 'No room' });
-    if (p[0] === 'join') { add(room, user, 'm.room.member', member('join'), user); return reply(200, { room_id: room }); }
-    if (p[2] === 'invite') { add(room, user, 'm.room.member', member('invite', body.user_id), body.user_id); return reply(200, {}); }
+    const powers = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {};
+    const level = (powers.users as Record<string, number> | undefined)?.[user] ?? Number(powers.users_default ?? 0);
+    const joined = last(room, user)?.content.membership === 'join';
+    if (p[0] === 'knock') {
+      if (options.knock === false) return reply(404, { errcode: 'M_UNRECOGNIZED' });
+      const rule = rooms.get(room)!.filter((e) => e.type === 'm.room.join_rules').at(-1)?.content.join_rule;
+      if (rule !== 'knock') return reply(403, { errcode: 'M_FORBIDDEN' });
+      add(room, user, 'm.room.member', { ...member('knock'), reason: String(body.reason ?? '').slice(0, 1500) }, user);
+      return reply(200, { room_id: room });
+    }
+    if (p[0] === 'join') {
+      const membership = last(room, user)?.content.membership;
+      const joinRule = rooms.get(room)!.filter((e) => e.type === 'm.room.join_rules').at(-1)?.content.join_rule;
+      if (membership !== 'invite' && membership !== 'join' && joinRule !== 'public') return reply(403, { errcode: 'M_FORBIDDEN' });
+      add(room, user, 'm.room.member', member('join'), user); return reply(200, { room_id: room });
+    }
+    if (!joined) return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not in room' });
+    if (p[2] === 'invite') {
+      if (level < Number(powers.invite ?? 0)) return reply(403, { errcode: 'M_FORBIDDEN' });
+      add(room, user, 'm.room.member', member('invite', body.user_id), body.user_id); return reply(200, {});
+    }
     if (p[2] === 'typing') {
       if (p[3] !== user || last(room, user)?.content.membership !== 'join') return reply(403, { errcode: 'M_FORBIDDEN' });
       const t = typing.get(room) ?? { n: 0, users: new Map<string, number>() };
@@ -124,14 +143,13 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number } =
     }
     if (p[2] === 'redact') {
       const e = rooms.get(room)!.find((x) => x.event_id === p[3]);
-      if (e?.sender !== user) return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not yours' });
+      if (!e || (e.sender !== user && level < Number(powers.redact ?? 50))) return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not yours' });
       e.content = {}; const id = add(room, user, 'm.room.redaction', { redacts: p[3] });
       return reply(200, { event_id: id });
     }
     if (p[2] === 'state') {
-      const pl = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {}, levels = pl.users as Record<string, number> | undefined;
-      const need = (pl.events as Record<string, number> | undefined)?.[p[3]!] ?? (p[3] === 'm.room.power_levels' ? 100 : Number(pl.state_default ?? 50));
-      if (last(room, user)?.content.membership !== 'join' || (levels?.[user] ?? Number(pl.users_default ?? 0)) < need) return reply(403, { errcode: 'M_FORBIDDEN' });
+      const need = (powers.events as Record<string, number> | undefined)?.[p[3]!] ?? Number(powers.state_default ?? 50);
+      if (level < need) return reply(403, { errcode: 'M_FORBIDDEN' });
       return reply(200, { event_id: add(room, user, p[3]!, body, p[4] ?? '') });
     }
     if (p[2] === 'report') return rooms.get(room)!.some((e) => e.event_id === p[3]) ? reply(200, {}) : reply(404, { errcode: 'M_NOT_FOUND' });
@@ -139,9 +157,8 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number } =
     if (p[2] === 'receipt') { receipts.push({ n: ++n, room, user, event: p[4]!, ts: Date.now() }); waiting.forEach((f) => f()); waiting.clear(); return reply(200, {}); }
     if (p[2] === 'send') {
       if (last(room, user)?.content.membership !== 'join') return reply(403, { errcode: 'M_FORBIDDEN', error: 'Not in room' });
-      const pl = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {}, levels = pl.users as Record<string, number> | undefined;
-      const need = (pl.events as Record<string, number> | undefined)?.[p[3]!] ?? Number(pl.events_default ?? 0);
-      if ((levels?.[user] ?? Number(pl.users_default ?? 0)) < need) return reply(403, { errcode: 'M_FORBIDDEN' });
+      const need = (powers.events as Record<string, number> | undefined)?.[p[3]!] ?? Number(powers.events_default ?? 0);
+      if (level < need) return reply(403, { errcode: 'M_FORBIDDEN' });
       const key = `${who}/${p[4]}`;
       const delay = url.searchParams.get('org.matrix.msc4140.delay');
       if (delay !== null) {

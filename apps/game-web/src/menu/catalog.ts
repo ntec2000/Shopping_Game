@@ -14,6 +14,9 @@ const g = (id: string) => `#/g/${id}`;
 const tv = (id: string) => `#/trivia/${id}`;
 
 export const MENU: MenuGroup[] = [
+  ...(import.meta.env?.VITE_TALK === '1' ? [{ id: 'community', name: '커뮤니티', em: '👥', subs: [
+    { name: '친구와 함께', items: [I('#/club', '모임·게시판·장터', '👥', '밴드 카페 동네 중고 거래'), I('#/story', '스토리·블로그', '📖', '짧은 글 방명록')] },
+  ] }] : []),
   { id: 'benefit', name: '혜택', em: '💰', subs: [
     { name: '포인트 모으기', items: [
       I('#/missions', '오늘의 미션', '📋', '출석 할일', 'HOT'), I('#/perks', '포인트 더 받기', '💰', '적립 보너스'),
