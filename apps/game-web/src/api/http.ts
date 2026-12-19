@@ -1,5 +1,6 @@
 import { getAccessToken } from '../bridge.ts';
 import { TALK } from '../talk/flag.ts';
+import { onceOk } from './once.ts';
 import { connectShop, isPublicRead, savedTalkSession, shareLink } from './talk-shop.ts';
 import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthResult, type PointStats, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
@@ -11,7 +12,7 @@ import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthRe
 export class HttpApi implements Api {
   readonly mode = 'http' as const;
   private readonly base: string;
-  private guestTried = false;
+  private readonly guest = onceOk(async () => (await fetch(`${this.base}/v1/auth/guest`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' })).ok);
   private readonly linkTalk = shareLink((s) => connectShop(this.base, s));
   constructor(base: string) {
     // '/api' 처럼 상대 주소면 지금 열린 주소(kkakkaba.com 또는 www.kkakkaba.com) 기준 → 항상 같은 출처라 쿠키·Origin 문제가 없다
@@ -26,7 +27,7 @@ export class HttpApi implements Api {
     const own = TALK && !isPublicRead(method, path), talk = own ? savedTalkSession() : null;
     if (own && !talk) throw new ApiFailure({ code: 'TALK_LOGIN_REQUIRED', message: '톡에 로그인한 뒤 이용해 주세요.', status: 401 });
     if (talk) headers['X-Matrix-User'] = talk.userId;
-    let linked = false;
+    let linked = false, guested = false;
     const token = await getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     const key = method === 'POST' ? newIdempotencyKey() : undefined;
@@ -45,9 +46,9 @@ export class HttpApi implements Api {
           try { await this.linkTalk(talk); } catch { throw new ApiFailure({ code: 'MATRIX_LINK_FAILED', message: '톡 계정과 쇼핑을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', status: 503 }); }
           attempt--; continue;
         }
-        if (res.status === 401 && !TALK && !this.guestTried && !noGuest) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
-          this.guestTried = true;
-          await fetch(`${this.base}/v1/auth/guest`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+        if (res.status === 401 && !TALK && !guested && !noGuest) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)
+          guested = true;
+          await this.guest();
           attempt--; continue;
         }
         const err = await res.json().catch(() => ({}));
