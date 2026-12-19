@@ -241,12 +241,13 @@ try {
     $conditional = $app->handle(new Request('GET', '/v1/ctx/catalog', ['if-none-match' => 'W/' . $headers['ETag']], ''));
     $check($conditional[0] === 304 && $conditional[1] === null && $conditional[2]['ETag'] === $headers['ETag'], 'ETag 304');
     $day = Db::kstDay($db->nowMs() - 86_400_000); $row = ['id' => 'food-donkatsu', 'day' => $day, 'shown' => 10, 'clicked' => 200]; $key = bin2hex(random_bytes(12));
+    $had = $db->one('SELECT shown, clicked FROM kg_ctx_impressions WHERE card_id = ? AND kst_date = ?', [$row['id'], $day]) ?? ['shown' => 0, 'clicked' => 0]; // 같은 날 다시 돌려도 되게 늘어난 만큼만 본다
     $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$row]], $key)[1]['accepted'] === 1, '카드 집계 기록');
     $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [$row]], $key)[1]['accepted'] === 0, '같은 키도 날짜 중복 0건');
     $check($req($a, 'POST', '/v1/ctx/impressions', ['rows' => [array_replace($row, ['id' => 'movie-week'])]])[1]['accepted'] === 0, '다른 카드도 같은 날짜 중복 0건');
     $check($req($b, 'POST', '/v1/ctx/impressions', ['rows' => [$row]])[1]['accepted'] === 1, '다른 회원 합계에 더함');
     $sum = $db->one('SELECT shown, clicked FROM kg_ctx_impressions WHERE card_id = ? AND kst_date = ?', [$row['id'], $day]);
-    $check((int) $sum['shown'] === 20 && (int) $sum['clicked'] === 60, '회원 없는 카드 합계·클릭 자름');
+    $check($sum['shown'] - $had['shown'] === 20 && $sum['clicked'] - $had['clicked'] === 60, '회원 없는 카드 합계·클릭 자름');
     $check(!$db->one('SELECT 1 FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$a['id'], $key]), '집계 본문 해시·응답 멱등 저장 없음');
     $cols = array_column($db->all('SHOW COLUMNS FROM kg_ctx_impressions'), 'Field');
     $check(!in_array('user_id', $cols, true) && array_column($db->all('SHOW COLUMNS FROM kg_ctx_sent'), 'Field') === ['user_id', 'kst_date'], '회원과 카드 연결 열 없음');
