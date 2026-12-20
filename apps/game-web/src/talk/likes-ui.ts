@@ -8,7 +8,7 @@ import { t } from './i18n/index.ts';
 
 const name = (id: string) => { const x = HOBBIES.find((y) => y[0] === id); return x ? `${x[1]} ${x[2]}` : ''; };
 const opened = new Set<string>([HOBBY_GROUPS[0]![0]]); // 다시 그려도 펼친 분류를 그대로 둔다
-const chips = (changed: () => void) => h('div', { class: 'like-groups' }, ...HOBBY_GROUPS.map(([group, items]) => {
+export const likePicker = (changed: () => void) => h('div', { class: 'like-groups' }, ...HOBBY_GROUPS.map(([group, items]) => {
   const count = h('small', {}), tell = () => { const n = items.filter((x) => likes().picked.includes(x[0])).length; count.textContent = n ? tr('{0}개 골랐어요').replace('{0}', String(n)) : ''; };
   const box = h('details', { open: opened.has(group) }, h('summary', {}, h('span', {}, h('b', {}, group), count)),
     h('div', { class: 'like-pick', role: 'group', 'aria-label': group }, ...items.map(([id, icon, label]) => {
@@ -28,11 +28,11 @@ export function askLikes(): HTMLElement | null {
   if (likes().asked) return null;
   const box = h('section', { class: 'sheet like-ask' });
   const done = h('div', {}), draw = () => done.replaceChildren(actBtn(likes().picked.length ? '다 골랐어요' : '나중에 고를게요', 'btn--block', async () => { saveLikes({ ...likes(), asked: true }); box.remove(); }));
-  box.append(h('h2', {}, '무엇을 좋아하세요?'), h('p', { class: 'muted' }, '고른 것은 이 기기에만 저장해요. 언제든 바꿀 수 있어요.'), chips(draw), done);
+  box.append(h('h2', {}, '무엇을 좋아하세요?'), h('p', { class: 'muted' }, '고른 것은 이 기기에만 저장해요. 언제든 바꿀 수 있어요.'), likePicker(draw), done);
   draw(); return box;
 }
 export function likesBox(): HTMLElement {
-  const pick = h('div', {}), box = h('div', { class: 'like-box' }), picks = () => pick.replaceChildren(chips(() => draw()));
+  const pick = h('div', {}), box = h('div', { class: 'like-box' }), picks = () => pick.replaceChildren(likePicker(() => draw()));
   const rest = h('div', { class: 'like-box' });
   const draw = () => {
     const l = likes(), on = ctxActive(ctxPrefs()), seen = Object.entries(l.seen).sort((a, b) => b[1] - a[1]), cards = on ? mine() : [];

@@ -12,7 +12,7 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
-import { gate, needsLogin } from './ui/access-gate.ts';
+import { CONSENT, gate, needsLogin, welcomed } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { TALK } from './talk/flag.ts';
 import './ui/easy.ts';
@@ -92,6 +92,7 @@ function resolve(hash: string): [string, Page] {
     if (TALK && route === '#/emoticons') return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage()))];
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
+    if (route === '#/my-info') return [route, lazy('개인정보와 약관', () => import('./pages/welcome.ts').then((x) => x.myInfoPage()))];
     if (route === '#/anniv') return [route, lazy('기념일', () => import('./pages/anniv.ts').then((x) => x.annivPage()))];
     if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
   }
@@ -161,24 +162,28 @@ const offPage = (): Page => ({ title: '잠시 쉬는 중', el: h('section', { cl
   h('p', { class: 'empty-state__title' }, '지금은 쉬고 있는 기능이에요'), h('p', {}, '다른 게임을 즐겨 보세요.'), h('a', { class: 'btn', href: '#/' }, '홈으로')) });
 
 let talk: typeof import('./talk/session.ts') | null = null, turn = 0;
+/** 로그인했지만 첫 안내(약관·프로필)를 아직 끝내지 않았는지 */
+const newcomer = () => !!talk?.client?.ready && !welcomed(talk.client.account.get(CONSENT));
+let greeting = false;
 async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
   talk?.restore();
-  gate.locked = TALK && !talk?.client;
+  gate.locked = TALK && !talk?.client; greeting = newcomer();
   current?.dispose?.();
   // 로그인하면 'kkb-talk' 소식을 받아 원래 가려던 화면을 연다
   const [route, page]: [string, Page] = gate.locked && needsLogin(location.hash) ? ['#/login', talk?.talkPage('로그인', () => []) ?? { title: '로그인', el: retryView(() => void navigate()) }]
+    : greeting ? ['#/welcome', { ...lazy('환영해요', () => import('./pages/welcome.ts').then((x) => x.welcomePage())), immersive: true }]
     : routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()];
   current = page;
-  if (route !== '#/off' && route !== '#/login') noteRecent(location.hash);
+  if (route !== '#/off' && route !== '#/login' && !greeting) noteRecent(location.hash);
   renderShell(root, page, route);
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', navigate);
 if (TALK) window.addEventListener('kkb-talk', () => {
   const same = () => !talk || gate.locked === !talk.client;
-  if (same()) return;
+  if (same()) { if (greeting !== newcomer()) void navigate(); return; }
   // 로그인 전에는 기능 목록을 못 받았을 수 있다. 쇼핑 서버가 느려도 톡은 3초 안에 연다
   void Promise.race([talk!.client ? loadFeatures() : null, new Promise((ok) => setTimeout(ok, 3000))]).then(() => { if (!same()) void navigate(); });
 });

@@ -1,0 +1,111 @@
+/** 첫 로그인: 까까바톡 안내와 약관 동의 → 프로필 → 내 정보 → 선호도 조사. 앞 단계를 마쳐야 다음이 열리고, 넷을 마쳐야 앱이 열린다. 나중에는 '개인정보와 약관'에서 고친다 */
+import '../talk.css';
+import '../welcome.css';
+import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import type { Page } from '../ui/shell.ts';
+import { agreedTo, CONSENT, TERMS_V } from '../ui/access-gate.ts';
+import { facePicker } from '../talk/face-pick.ts';
+import { KitError } from '../talk/kit/errors.ts';
+import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
+import type { MatrixClient } from '../talk/matrix.ts';
+import { actBtn, client, end, talkPage } from '../talk/session.ts';
+import { likePicker } from '../talk/likes-ui.ts';
+import { likes, saveLikes } from '../talk/room-tools.ts';
+import { checkInfo, DOCS, INFO, readInfo, under14 } from '../talk/terms.ts';
+
+const DRAFT = '시험 운영에 쓰는 초안이에요. 연락처처럼 정하는 중인 칸을 채워 정식 약관이 나오면 다시 동의를 받아요.';
+function openDoc(kind: keyof typeof DOCS) {
+  const body = h('div', { class: 'wel-doc', lang: 'ko' }); let list: HTMLElement | null = null;
+  for (const s of DOCS[kind].split('\n')) {
+    if (s.startsWith('- ')) { if (!list) body.append(list = h('ul', {})); list.append(h('li', {}, raw(s.slice(2)))); continue; }
+    list = null; body.append(s.startsWith('# ') ? h('h3', {}, raw(s.slice(2))) : h('p', {}, raw(s)));
+  }
+  const title = kind === 'terms' ? '이용약관' : '개인정보처리방침';
+  openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, title), h('p', { class: 'muted' }, DRAFT), body), { label: title });
+}
+const docBtn = (kind: keyof typeof DOCS, label: string) => h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'aria-label': label, onclick: () => openDoc(kind) }, '내용 보기');
+const check = (label: string, kind?: keyof typeof DOCS) => {
+  const box = h('input', { type: 'checkbox' });
+  return { box, row: h('div', { class: 'wel-check' }, h('label', {}, box, h('span', {}, label)), kind ? docBtn(kind, kind === 'terms' ? '이용약관 보기' : '개인정보처리방침 보기') : null) };
+};
+
+/** 이름과 사진 */
+function profileForm(c: MatrixClient, label: string, done: () => void) {
+  const name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: c.me.name });
+  return [...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), actBtn(label, 'btn--block', async () => {
+    const v = name.value.trim(); if (!v) throw new KitError('invalid', '이름을 적어 주세요.');
+    if (v !== c.me.name) await c.setName(v);
+    done();
+  })];
+}
+const infoDone = (c: MatrixClient) => { const v = readInfo(c.account.get(INFO)); return c.account.get(INFO)?.agreed === TERMS_V && !!v.name && !!v.phone; };
+/** 이름, 연락처, 생년월일은 꼭, 주소는 선택 */
+function infoForm(c: MatrixClient, label: string, done: () => void) {
+  const old = readInfo(c.account.get(INFO)), prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, b = prof.birthday;
+  const was = b?.y ? `${b.y}-${String(b.m).padStart(2, '0')}-${String(b.d).padStart(2, '0')}` : '';
+  const inp = (value: string, maxlength: number, autocomplete: string, more = {}) => h('input', { class: 'inp', value, maxlength, autocomplete, ...more });
+  const name = inp(old.name, 40, 'name'), phone = inp(old.phone, 20, 'tel', { type: 'tel' }), zip = inp(old.zip, 5, 'postal-code', { inputmode: 'numeric' }), addr = inp(old.addr, 120, 'street-address'), addr2 = inp(old.addr2, 80, 'off');
+  const birth = h('input', { class: 'inp', type: 'date', autocomplete: 'bday', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
+  const ok = check('위 정보를 모으고 쓰는 데 동의해요 (필수)', 'privacy'); ok.box.checked = infoDone(c);
+  const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el);
+  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), row('생년월일 (필수)', birth), row('우편번호 (선택)', zip), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
+    h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
+    actBtn(label, 'btn--block', async () => {
+      const v = checkInfo({ name: name.value, phone: phone.value, zip: zip.value, addr: addr.value, addr2: addr2.value });
+      if (!v.name || !v.phone || !birth.value) throw new KitError('invalid', '이름, 전화번호, 생년월일을 모두 적어 주세요.');
+      if (under14(birth.value)) throw new KitError('invalid', '만 14세 이상만 쓸 수 있어요. 생년월일을 확인해 주세요.');
+      if (!ok.box.checked) throw new KitError('invalid', '저장하려면 동의해 주세요.');
+      if (birth.value !== was) { const [y, m, d] = birth.value.split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), m!, d!, y).birthday }); }
+      await c.setAccount(INFO, { ...v, agreed: TERMS_V, at: Date.now() }); // 마지막에 저장한다: 이 기록이 있으면 다 넣은 것으로 본다
+      done();
+    })];
+}
+
+export function welcomePage(): Page {
+  const c = client!, el = h('div', { class: 'talk wel' }); let at = 0;
+  const show = (n: number, title: string, ...body: (HTMLElement | null)[]) => {
+    at = n; const head = h('h1', { tabindex: -1 }, title);
+    set(el, h('section', { class: 'sheet wel-step' }, h('p', { class: 'wel-at num', 'aria-label': tr('{0}단계, 모두 4단계').replace('{0}', String(n)) }, raw(`${n} / 4`)), head, ...body.filter((x) => x !== null)));
+    scrollTo(0, 0); head.focus();
+  };
+  const survey = () => {
+    const go = actBtn('까까바톡 시작하기', 'btn--block', async () => { saveLikes({ ...likes(), asked: true }); await c.setAccount(CONSENT, { ...c.account.get(CONSENT), done: true }); }); // main.ts가 이 소식을 받아 원래 가려던 화면을 연다
+    const sync = () => { go.disabled = !likes().picked.length; };
+    sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), go);
+  };
+  const info = () => show(3, '내 정보 입력', h('p', { class: 'muted' }, '여기까지 마치면 선호도 조사로 넘어가요. [더보기]의 [개인정보와 약관]에서 언제든 고칠 수 있어요.'), ...infoForm(c, '다음', () => { if (at < 4) survey(); }));
+  const profile = () => show(2, '내 프로필', h('p', { class: 'muted' }, '친구에게 보이는 사진과 이름이에요.'), ...profileForm(c, '다음', info));
+  const terms = () => {
+    const all = check('필수 항목에 모두 동의해요'), need = [check('만 14세 이상이에요 (필수)'), check('이용약관에 동의해요 (필수)', 'terms'), check('개인정보 수집과 이용에 동의해요 (필수)', 'privacy')];
+    const go = actBtn('동의하고 시작하기', 'btn--block', async () => { await c.setAccount(CONSENT, { v: TERMS_V, age14: true, at: Date.now() }); if (at < 2) profile(); });
+    const sync = () => { all.box.checked = need.every((x) => x.box.checked); go.disabled = !all.box.checked; };
+    all.box.onchange = () => { need.forEach((x) => { x.box.checked = all.box.checked; }); sync(); }; need.forEach((x) => { x.box.onchange = sync; });
+    all.row.classList.add('is-all'); sync();
+    const fact = (k: string, v: string | Node) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
+    show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-symbol.svg', alt: '' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
+      h('dl', { class: 'wel-facts' }, fact('운영하는 곳', raw('패스파인더랩스')), fact('대화 보관', '까까바톡이 직접 운영하는 서버에 보관해요. 비밀 대화는 참여한 사람의 기기에서만 열려요.'),
+        fact('로그인', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), fact('포인트', '활동하면 무료로 쌓이고 할인권으로 바꿔 써요. 현금으로는 바꿀 수 없어요.')),
+      h('h2', {}, '약관 동의'), all.row, ...need.map((x) => x.row),
+      h('p', { class: 'wel-why' }, '모으는 것: 아이디, 이름, 프로필 사진, 로그인 기록, 대화와 파일. 쓰는 곳: 로그인과 대화 전달. 보관: 탈퇴할 때까지, 접속 기록은 3개월 이상. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요.'), h('p', { class: 'wel-why' }, DRAFT),
+      go, actBtn('동의하지 않고 로그아웃', 'btn--ghost btn--block', async () => { await c.logout().catch(() => {}); end(); }));
+  };
+  // 새로고침 직후에는 톡 서버가 조금 전 기록을 먼저 줄 수 있다. 최신 기록이 오면 마친 단계를 건너뛴다
+  const resume = () => { const n = !agreedTo(c.account.get(CONSENT)) ? 1 : infoDone(c) ? 4 : 2; if (n > at) [terms, profile, info, survey][n - 1]!(); };
+  resume(); window.addEventListener('kkb-talk', resume);
+  return { el, title: '환영해요', dispose: () => window.removeEventListener('kkb-talk', resume) };
+}
+
+export function myInfoPage(): Page {
+  let box: HTMLElement | null = null;
+  const build = (c: MatrixClient) => {
+    const form = h('section', { class: 'sheet talk-ask' }), at = Number(c.account.get(CONSENT)?.at);
+    const draw = () => set(form, h('h2', {}, '연락처와 주소'), ...infoForm(c, '저장', () => { toast('저장했어요.'); draw(); }));
+    draw();
+    return h('div', { class: 'wel-page' }, h('section', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), ...profileForm(c, '저장', () => toast('프로필을 저장했어요'))), form,
+      h('section', { class: 'sheet talk-ask' }, h('h2', {}, '약관과 개인정보처리방침'), at ? h('p', { class: 'muted' }, tr('{0}에 동의했어요.').replace('{0}', new Date(at).toLocaleDateString(locale(), { dateStyle: 'long' }))) : h('span', { hidden: true }),
+        h('div', { class: 'wel-docs' }, h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => openDoc('terms') }, '이용약관'), h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => openDoc('privacy') }, '개인정보처리방침')),
+        h('p', { class: 'muted' }, '동의를 거두려면 [내 정보] 맨 아래에서 탈퇴할 수 있어요.')));
+  };
+  return talkPage('개인정보와 약관', (c) => [box ??= build(c)]);
+}

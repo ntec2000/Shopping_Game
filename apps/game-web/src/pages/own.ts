@@ -1,4 +1,5 @@
 /** 내 기록: 명함 보관함(#/namecards), 가계부(#/ledger), 반려동물(#/pets). 모두 이 기기에만 잠가 둔다 */
+import { fullAddress, INFO, readInfo } from '../talk/terms.ts';
 import { earn } from '../ui/earn.ts';
 import '../club.css';
 import '../own.css';
@@ -84,7 +85,7 @@ export function namecardsPage() {
     const mine = rows.find((x) => x.mine), nav = h('nav', { class: 'pc-pills', 'aria-label': '명함' }, ...[['box', `받은 명함 ${rows.filter((x) => !x.mine).length}`], ['me', '내 명함']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k!; void again(); } }, t)));
     if (tab === 'me') return [nav, ...(mine ? [paper(mine), h('div', { class: 'mr-qr' }, qrImg(toVcard(mine), '내 명함 QR 코드', 200), h('small', {}, '휴대폰 카메라로 찍으면 연락처에 저장돼요')),
       h('div', { class: 'mr-acts' }, action('톡으로 보내기', async () => openForward(c, { id: '', sender: c.session.userId, ts: Date.now(), body: `${mine.name}님의 명함`, content: { msgtype: 'm.text', body: `📇 ${[mine.name, mine.company, mine.title, mine.phone, mine.email].filter(Boolean).join(' / ')}`, [NAMECARD]: plain(mine) } } as unknown as Msg), 'btn--primary'), action('고치기', async () => editCard(c, mine, again)))]
-      : [h('p', { class: 'bd-empty' }, '내 명함을 만들어 두면 QR이나 톡으로 바로 건넬 수 있어요.'), action('내 명함 만들기', async () => editCard(c, { mine: true, name: c.me.name }, again), 'btn--primary')])];
+      : [h('p', { class: 'bd-empty' }, '내 명함을 만들어 두면 QR이나 톡으로 바로 건넬 수 있어요.'), action('내 명함 만들기', async () => { const my = readInfo(c.account.get(INFO)); editCard(c, { mine: true, name: my.name || c.me.name, phone: my.phone, address: fullAddress(my) }, again); }, 'btn--primary')])];
     const list = h('ul', { class: 'mr-list' }), find = field('이름, 회사, 전화로 찾기', 60), tags = [...new Set(rows.flatMap((x) => x.tags))].slice(0, 20); find.type = 'search'; find.value = q; if (!tags.includes(tag)) tag = '';
     const show = () => { const got = findCards(rows, q, tag); set(list, ...(got.length ? got.map((x) => h('li', {}, h('button', { class: 'mr-row', type: 'button', onclick: () => viewCard(c, x, again) }, face(x), h('span', {}, h('b', {}, raw(x.name)), h('small', {}, raw([x.company, x.title].filter(Boolean).join(' ') || x.phone)))))) : [h('li', { class: 'bd-empty' }, rows.some((x) => !x.mine) ? '찾는 명함이 없어요.' : '받은 명함을 찍어서 모아 보세요.')])); };
     find.oninput = () => { q = find.value; show(); }; show();

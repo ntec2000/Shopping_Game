@@ -3,13 +3,13 @@ import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-se
 import { fmtNum, h, set, toast, withBusy, raw, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
-import { shrink } from '../ui/image.ts';
+import { facePicker } from '../talk/face-pick.ts';
 import { friendList } from '../talk/kit/contacts.ts';
 import { blockedOf, friendsOf, setBlocked } from '../talk/friends.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
-import { actBtn, avatar, client, draftKeyOf, end, jpegBlob, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
+import { actBtn, avatar, client, draftKeyOf, end, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
 import { maybeFriends, openClose } from '../talk/people-more.ts';
 import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { icGift } from '../ui/icons.ts';
@@ -120,18 +120,7 @@ function openProfile(c: MatrixClient) {
   const prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, bd = prof.birthday, was = bd?.y ? `${bd.y}-${String(bd.m).padStart(2, '0')}-${String(bd.d).padStart(2, '0')}` : '';
   const birth = h('input', { class: 'inp', type: 'date', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
   const save = h('button', { class: 'btn btn--block', type: 'submit' }, '저장');
-  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
-  const face = h('div', { class: 'talk-face' }, avatar(c.me.name, c.me.avatar));
-  const pick = h('button', { class: 'btn btn--ghost', type: 'button' }, '사진 바꾸기');
-  pick.addEventListener('click', () => file.click());
-  file.addEventListener('change', () => {
-    const f = file.files?.[0]; file.value = ''; if (!f) return;
-    void withBusy(pick, async () => {
-      let url: string; try { url = await shrink(f); } catch { toast('JPG·PNG·WEBP 사진만 15MB까지 쓸 수 있어요.', 'err'); return; }
-      try { await c.setAvatar(jpegBlob(url)); set(face, avatar(c.me.name, c.me.avatar)); toast('프로필 사진을 바꿨어요'); } catch (e) { toast(message(e), 'err'); }
-    });
-  });
-  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), face, pick, file, h('label', { class: 'field' }, '이름', name), actBtn('상태·링크·생일 공개 설정', 'btn--ghost btn--block', async () => { m.close(); await (await import('../talk/profile-extra.ts')).editProfileExtra(c); }), h('label', { class: 'field' }, '생년월일 (나만 보여요. 동네 장터에서 나이를 확인할 때만 써요)', birth), save);
+  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), ...facePicker(c), h('label', { class: 'field' }, '이름', name), actBtn('상태·링크·생일 공개 설정', 'btn--ghost btn--block', async () => { m.close(); await (await import('../talk/profile-extra.ts')).editProfileExtra(c); }), h('label', { class: 'field' }, '생년월일 (나만 보여요. 동네 장터에서 나이를 확인할 때만 써요)', birth), save);
   const m = openModal(form, { label: '내 프로필' });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault(); const v = name.value.trim(); if (!v) return;
@@ -148,7 +137,7 @@ export const openMyCode = () => { if (client) openMyQr(client.session.userId); }
 function openSettings(c: MatrixClient) {
   const go = (fn: () => Promise<unknown>) => async () => { m.close(); await fn(); };
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'),
-    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('친한 친구', go(async () => openClose(c)))),
+    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('개인정보와 약관', go(async () => { location.hash = '#/my-info'; })), menuRow('친한 친구', go(async () => openClose(c)))),
     menuGroup('알림과 잠금',
       menuRow('보안 점검', go(async () => { location.hash = '#/security'; })),
       menuRow(pushOn() ? '앱을 닫았을 때 알림 끄기' : '앱을 닫아도 알림 받기', go(async () => togglePush(c))),

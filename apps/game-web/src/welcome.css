@@ -1,0 +1,10 @@
+/* 첫 로그인 안내와 개인정보 화면 */
+.wel { max-width: 520px; min-height: 100dvh; margin-inline: auto; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+.wel-step, .wel-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .wel-step { margin: 0; padding: 24px 20px; } .wel-step > * { margin: 0; min-width: 0; }
+.wel-step h1 { font-size: 1.5rem; line-height: 1.35; outline: none; } .wel-step h2 { margin-top: 8px; font-size: 1.125rem; } .wel-at { color: var(--ink-2); font-size: .875rem; } .wel-logo { width: 64px; height: 64px; }
+.wel-facts { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--surface-2); } .wel-facts dt { font-size: .875rem; font-weight: 700; } .wel-facts dd { margin: 2px 0 0; color: var(--ink-2); }
+.wel-check { display: flex; align-items: center; gap: 8px; } .wel-check label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; } .wel-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); } .wel-check .btn { flex: none; min-height: 44px; white-space: nowrap; } .wel-check.is-all { border-bottom: 1px solid var(--line); font-weight: 700; }
+.wel-why { color: var(--ink-2); font-size: .875rem; line-height: 1.55; }
+.wel-docs { display: flex; flex-wrap: wrap; gap: 8px; }
+.wel-doc { line-height: 1.65; } .wel-doc h3 { margin: 20px 0 6px; font-size: 1rem; } .wel-doc p, .talk-ask .wel-doc p { margin: 0 0 8px; } .wel-doc ul { margin: 0 0 8px; padding-left: 20px; } .wel-doc li { margin-bottom: 6px; }
+[lang^=ja] :is(.wel, .wel-page), [lang^=zh] :is(.wel, .wel-page) { word-break: normal; overflow-wrap: anywhere; }
