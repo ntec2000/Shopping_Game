@@ -6911,4 +6911,11 @@ export const shopFil: Record<string, string> = {
   "작은 대화 {0}개": "{0} sagot sa maliit na usapan",
   "이 대화에 쓰기": "Sumulat sa usapang ito",
   "이 글을 모두에게서 지울까요?": "Burahin ito para sa lahat?",
+  "쓰는 대로 저장돼요. 여러 사람이 함께 고쳐도 돼요.": "Nase-save habang nagta-type. Puwedeng sabay mag-edit ang marami.",
+  "저장하는 중": "Sine-save",
+  "저장했어요. 마지막으로 고친 사람: {0}": "Na-save na. Huling nag-edit: {0}",
+  "아직 저장하지 못했어요. 이 창을 닫지 말고 잠시 기다려 주세요.": "Hindi pa na-save. Huwag isara ang window na ito at maghintay sandali.",
+  "15,000자가 넘어 저장하지 못했어요. 글을 줄여 주세요.": "Lampas sa 15,000 character kaya hindi na-save. Paikliin ito.",
+  "다른 사람이 이 문서를 지웠어요. 필요한 글은 복사해 두세요.": "May nagbura ng dokumentong ito. Kopyahin ang kailangan mo.",
+  "지워진 문서예요.": "Nabura na ang dokumentong ito.",
 };

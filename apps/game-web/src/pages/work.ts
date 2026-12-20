@@ -2,7 +2,7 @@
 import '../club.css';
 import '../work.css';
 import { h, raw, toast, tr, locale } from '../ui/dom.ts';
-import { roomHref, talkPage, time, txnId } from '../talk/session.ts';
+import { message, roomHref, talkPage, time, txnId } from '../talk/session.ts';
 import { isChat, kindOf, roomTitle, SHARED, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { books, dayOf, docOf, DOCS, docState, hours, KEEP, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, shifts, SPACE, tasksOf, tree, W, W_BOT, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Part, type SpaceKind } from '../talk/work-data.ts';
@@ -10,6 +10,7 @@ import { entries, todayText } from '../talk/work-bot.ts';
 import { readFiles } from '../talk/app/club3.ts';
 import { action, confirmAction, dialog, events, field, inviteButton, kindState, link, power, str } from './club.ts';
 import { nameOf, who } from './post-card.ts';
+import { openDoc } from './work-doc.ts';
 import { fileInput, fileRow, uploadFiles } from './post-tools.ts';
 
 const href = (id = '') => `#/work${id ? `/${encodeURIComponent(id)}` : ''}`, clean = (v: string, max: number) => v.normalize('NFC').trim().slice(0, max);
@@ -171,16 +172,12 @@ export function workPage(id?: string, first = '') {
     }
 
     if (tab === 'file') {
-      // shortcut: 같은 문서를 동시에 고치면 나중 사람을 멈춘다. 글자 단위로 합치는 편집은 필요해지면
-      const edit = (k = '') => {
-        const old = stateOf(r, W_PAGE, k), rev = Number(old.rev) || 0, t = field('문서 이름', 60), b = field('내용', 15000, true); t.value = str(old.title, 60); b.value = str(old.body, 15000); b.rows = 14;
-        dialog(k ? '문서 고치기' : '새 문서', [t, b], async () => {
-          if (k && (Number(stateOf(c.rooms.get(r.id) ?? r, W_PAGE, k).rev) || 0) !== rev) throw new KitError('invalid', '그사이 다른 사람이 고쳤어요. 내 글을 복사해 두고 문서를 다시 열어 주세요.');
-          await c.setState(r.id, W_PAGE, { title: need(t.value, '이름을', 60), body: b.value.slice(0, 15000), rev: rev + 1 }, k || txnId());
-        });
+      const make = async () => {
+        const t = field('문서 이름', 60);
+        dialog('새 문서', [t], async () => { const k = txnId(), made = await c.setState(r.id, W_PAGE, { title: need(t.value, '이름을', 60), body: '' }, k); setTimeout(() => void openDoc(c, r, k, made.event_id).catch((e) => toast(message(e), 'err'))); }); // 이름 창이 닫히며 커서를 되돌린 다음에 연다
       };
       const pages = statesOf(r, W_PAGE).filter((e) => str(e.content.title, 60)).sort((a, b) => b.origin_server_ts - a.origin_server_ts), files = entries(r, W.file).sort((a, b) => b.at - a.at);
-      add(card('함께 쓰는 문서', action('새 문서', async () => edit()), pages.length ? rows(pages.map((e) => h('li', {}, h('div', {}, h('b', {}, raw(str(e.content.title, 60))), h('small', {}, raw(`${n(e.sender)} 고침 · `), time(e.origin_server_ts))), action('열기', async () => edit(e.state_key))))) : none('아직 문서가 없어요.')),
+      add(card('함께 쓰는 문서', action('새 문서', make), pages.length ? rows(pages.map((e) => h('li', {}, h('div', {}, h('b', {}, raw(str(e.content.title, 60))), h('small', {}, raw(`${n(e.sender)} 고침 · `), time(e.origin_server_ts))), action('열기', async () => openDoc(c, r, e.state_key))))) : none('아직 문서가 없어요.')),
         card('파일함', action('파일 올리기', async () => { const f = fileInput(), t = field('설명 (선택)', 100); dialog('파일 올리기', [f, t], async () => { const up = await uploadFiles(c, f); if (!up.length) throw new KitError('required', '파일을 골라 주세요.'); await save(W.file, { files: up, note: clean(t.value, 100) }); }); }),
           files.length ? rows(files.map((e) => h('li', {}, h('div', {}, h('small', {}, raw([n(e.by), str(e.v.note, 100)].filter(Boolean).join(' · '))), ...readFiles(e.v.files).map((f) => fileRow(c, f))), e.by === me ? drop(W.file, e.id, '이 파일을 목록에서 지울까요?') : null))) : none('올린 파일이 없어요.')));
     }

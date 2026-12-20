@@ -400,7 +400,7 @@ export class MatrixClient {
   }
   async setState(roomId: string, type: string, content: object, key = '') {
     if (type.startsWith('com.kkakkabatalk.') && this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에서는 쓸 수 없는 기능이에요.'); // 방 상태는 잠기지 않아 서버가 볼 수 있다
-    return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content);
+    return this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content);
   }
   /** 내 계정 설정 저장. roomId를 주면 그 방에 대한 내 설정 */
   async setAccount(type: string, content: Record<string, unknown>, roomId?: string) {
