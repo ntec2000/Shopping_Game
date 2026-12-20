@@ -45,6 +45,16 @@ final class GuestCookieAuth implements Auth
         return $uid;
     }
 
+    /** 톡 통합 모드에서는 게스트 쿠키만으로 회원 API를 열지 않는다. */
+    public function linkedTalkUserId(Request $req): string
+    {
+        $uid = $this->userId($req);
+        if (!$this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ?', [$uid])) {
+            throw new ApiError(401, 'TALK_LOGIN_REQUIRED', '톡 로그인이 필요해요');
+        }
+        return $uid;
+    }
+
     /** 이 기기의 쿠키만 지운다 (다른 기기와 게스트 포인트는 그대로). @return string Set-Cookie 값 */
     public function clearCookie(Request $req): string
     {

@@ -49,6 +49,7 @@ php tests/EngineTest.php
 php tests/RequestPathTest.php
 php tests/RequestBodyTest.php
 php tests/RequestJsonObjectTest.php
+php tests/TalkLoginGateTest.php
 php tests/OwnerDateTest.php
 php tests/AdminAdDateTest.php
 php tests/AdminAdPeriodTest.php
