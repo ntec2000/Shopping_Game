@@ -30,7 +30,7 @@ final class Admin
 
     /** 관리자가 바꿀 수 있는 정책 값과 범위 */
     private const POLICY = [
-        'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
+        'activity.points'=>[0,300], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
@@ -39,9 +39,9 @@ final class Admin
         'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+    public const FEATURES = ['features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
-    private const CAPS = ['goals','lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
+    private const CAPS = ['activity','goals','lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
 
