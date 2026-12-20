@@ -14,6 +14,7 @@ return [
     'KG_MATRIX_SERVER_NAME' => '', // 채팅 서버 이름 (Matrix ID의 : 뒤). 다른 서버의 계정은 거절
     'KG_TALK_ADMIN_URL'    => '', // 선택: 관리자 화면의 톡 관리 (예: https://kkakkabatalk.com/talk-api/talk-admin.php). 비우면 꺼짐
     'KG_TALK_ADMIN_SECRET' => '', // 위 주소와 나눠 갖는 서명 키 (32자 이상). 톡 서버 talk-api-config.php의 talkAdmin.secret과 같은 값
+    'KG_TALK_ADMINS'    => '', // 선택: 쇼핑몰 입점을 승인할 톡 관리자 목록 파일. 톡 서버와 같은 PC일 때만 (예: C:/xampp/talk-handles/admins.json)
     'KG_ADMIN_USER'     => '', // 관리자 아이디. 아래 세 값은 /kg-admin-setup.php 로 만든다 (한 번 쓰고 지우기)
     'KG_ADMIN_PASS_HASH'=> '', // 관리자 비밀번호 해시 (password_hash 결과, 비밀번호 원문은 넣지 않음)
     'KG_ADMIN_TOTP'     => '', // OTP 비밀 (Base32, 휴대폰 인증 앱에 등록)

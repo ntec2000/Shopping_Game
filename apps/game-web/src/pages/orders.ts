@@ -79,7 +79,7 @@ export function ordersPage(): Page {
             h('p', {}, `${pickupText(o.pickupAt)}에 찾으러 가기`),
             open ? h('p', { class: 'od-code' }, h('span', {}, '매장에 보여 줄 번호'), h('b', { class: 'num' }, o.pickupCode)) : null,
             orderLines(o), o.status === 'placed' || o.status === 'accepted' ? cancel : null);
-        }), featureOn('mall') ? null : h('p', { class: 'notice' }, '지금은 새 주문을 받지 않아요. 이미 한 주문은 여기에서 볼 수 있어요.'));
+        }), featureOn('mall') || featureOn('shopmall') ? null : h('p', { class: 'notice' }, '지금은 새 주문을 받지 않아요. 이미 한 주문은 여기에서 볼 수 있어요.'));
     } catch { set(el, retryView(() => void load())); }
   }
   void load();

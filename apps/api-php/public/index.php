@@ -12,12 +12,14 @@ declare(strict_types=1);
  *   KG_MATRIX_URL  채팅 계정 로그인: 쇼핑 API 서버에서 닿는 Synapse 주소 (예: http://127.0.0.1:8008). 비우면 꺼짐
  *   KG_MATRIX_SERVER_NAME 채팅 서버 이름 (Matrix ID의 : 뒤, 예: kkakkabatalk.com)
  *   KG_TALK_ADMIN_URL, KG_TALK_ADMIN_SECRET 관리자 화면의 톡 관리: 톡 서버 talk-admin.php 주소와 나눠 갖는 서명 키 (32자 이상). 비우면 꺼짐
+ *   KG_TALK_ADMINS 톡 앱 관리자 목록 파일 (talk-handles/admins.json). 쇼핑몰 입점 승인에 쓴다. 톡 서버와 같은 PC일 때만, 비우면 승인 꺼짐
  *   KG_LINK_SECRET 까까바 앱 회원 연결 서명 키 (까까바 서버와 공유, 32자 이상)
  *   KG_SECRET   쿠키 서명 키 (32자 이상 무작위), KG_ALLOWED_ORIGIN 예) https://kkakkaba.com
  *   KG_COUPONS  kg(기본, 게임 할인권 자체 원장. 현금성 할인권 교환은 막힘) | mock(개발: 가짜 코드 발급)
  *   KG_BASE_PATH 예) /api
  */
 // 코드 위치: 저장소 그대로면 ../src, 서버에서는 웹 루트 밖 /kg-api (예: /www/api/index.php → /kg-api)
+ini_set('display_errors', '0'); // XAMPP는 기본이 켜짐: PHP 경고가 응답에 섞이지 않게. 기록은 오류 로그에
 header('Content-Type: application/json; charset=utf-8');
 /** 시작 단계 실패도 빈 화면 대신 JSON으로 알린다 (원인 세부는 서버 오류 로그에만). */
 $boot = static function (string $code): never {
@@ -97,6 +99,7 @@ if ((string) $conf('KG_LOTTO_URL', '') !== '') $app->lotto->url = (string) $conf
 $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
 $app->admin->secureCookie = $env !== 'dev';
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)
+$app->mall->adminsFile = (string) $conf('KG_TALK_ADMINS', ''); // 톡 앱의 관리자 목록 (같은 PC일 때만)
 $app->auctionMeta->uploadDir = $app->stores->uploadDir;
 $app->videos->dir = (string) $conf('KG_VIDEO_DIR', dirname($app->stores->uploadDir, 2) . '/video_clips'); // 기본: /www/video_clips
 $app->videos->needFile = $env === 'production';
