@@ -6,7 +6,6 @@ import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, locale, prefersReducedMotion, retr, toast, tr } from './dom.ts';
 import { icBack, icBag, icBell, icGame, icGavel, icGear, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSound, icTabChat, icTabFriends, icTabMore, icTabOpen, icTabShop, icUser } from './icons.ts';
-import { gate } from './access-gate.ts';
 import { TALK } from '../talk/flag.ts';
 import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, showAdminLink } from './features.ts';
@@ -36,7 +35,7 @@ const TABS: [string, string, () => SVGElement, RegExp][] = TALK ? [ // 까까바
   ['#/talk', '채팅', icTabChat, /^#\/talk\b/],
   ['#/club', '커뮤니티', icTabOpen, /^#\/(club|board|market-talk|videos)\b/],
   ['#/', '쇼핑', icTabShop, /^#\/(stores?\b|live\b|bid\b|auction2\b|deals\b|game\b|haggle\b|nearby\b|favorites\b|orders\b|$)/],
-  ['#/me', '더보기', icTabMore, /^#\/(?!(friends|story|calendar|talk|club|board|market-talk|videos|stores?|live|bid|auction2|deals|game|haggle|nearby|favorites|orders|login)\b)./],
+  ['#/me', '더보기', icTabMore, /^#\/(?!(friends|story|calendar|talk|club|board|market-talk|videos|stores?|live|bid|auction2|deals|game|haggle|nearby|favorites|orders)\b)./],
 ] : [
   ['#/', '홈', icHome, /^#\/$/],
   ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
@@ -106,10 +105,10 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const title = h('div', { class: 'topbar__title' },
     route === '#/' ? h('img', { src: './kkakkaba-wordmark.png', alt: '까까바' }) : null,
     route === '#/' ? null : page.title ?? '');
-  const tab = TALK && !gate.locked && !!HEADS[route];
+  const tab = TALK && !!HEADS[route];
   const top = tab ? tabHead(page, route) : h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
-    title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK && !gate.locked ? null : langBtn, soundBtn, pointPill);
+    title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 흥정 게임쇼핑' }),
     ...TABS.map(([href, label, ic, re]) => {
@@ -119,7 +118,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const talk = tab || /^#\/(talk|friends|login)\b/.test(route); // 로그인 화면과 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
+  const talk = tab || /^#\/(talk|friends)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
   const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, tab && (route === '#/talk' || route === '#/friends') ? talkLiveBar() : null, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, main, tabs));
