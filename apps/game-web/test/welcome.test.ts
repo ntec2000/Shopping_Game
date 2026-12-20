@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { agreedTo, opted, TERMS_V, welcomed } from '../src/ui/access-gate.ts';
-import { DOCS } from '../src/talk/legal.ts';
+import { CO, DOCS } from '../src/talk/legal.ts';
 import { checkInfo, fullAddress, readInfo, under14 } from '../src/talk/terms.ts';
 
 test('동의: 지금 판에 동의하고 끝까지 본 사람만 지나간다', () => {
@@ -22,3 +22,8 @@ test('만 14세는 생일 당일부터', () => {
   assert.deepEqual(['2012-12-20', '2012-12-21', '1960-01-01'].map((x) => under14(x, now)), [false, true, false]);
 });
 test('약관에 서버 이름, 시험·초안 표시, 빈 줄이 없다', () => { for (const t of Object.values(DOCS)) { assert.ok(!/matrix|synapse|초안|시험|정하는 중|undefined/i.test(t)); assert.ok(t.split('\n').every((x) => x.trim())); } });
+test('회사 정보: 사업자등록번호 검사 숫자가 맞고 약관에 들어간다', () => {
+  const d = [...CO.bizNo.replace(/\D/g, '')].map(Number), w = [1, 3, 7, 1, 3, 7, 1, 3, 5]; // 국세청 검증 규칙
+  assert.equal((10 - (w.reduce((s, x, i) => s + x * d[i]!, 0) + Math.floor(d[8]! * 5 / 10)) % 10) % 10, d[9]);
+  for (const v of [CO.name, CO.ceo, CO.address, CO.bizNo, CO.mailOrderNo]) assert.ok(DOCS.terms.includes(v) && DOCS.location.includes(v));
+});

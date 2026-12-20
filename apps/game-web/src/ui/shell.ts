@@ -118,7 +118,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
         live ? h('span', { class: 'tab-live__btn' }, ic()) : ic(), h('span', { class: 'tab__label' }, label), live ? liveClock : href === '#/talk' ? talkCount : null);
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
-    ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
+    ? h('footer', { class: 'site-foot' }, h('span', {}, '© (주)패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const talk = tab || /^#\/(talk|friends|login)\b/.test(route); // 로그인 화면과 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
   const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, tab && (route === '#/talk' || route === '#/friends') ? talkLiveBar() : null, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');

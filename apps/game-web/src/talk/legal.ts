@@ -3,7 +3,7 @@
  * 글이나 CO를 고치면 ui/access-gate.ts의 TERMS_V도 올린다: 다음에 열 때 모두 다시 동의한다.
  * 바탕: 공정거래위원회 전자상거래 표준약관의 구성과 2026-12-20에 시행 중인 개인정보 보호법, 정보통신망법, 위치정보법, 전자상거래법.
  */
-const CO = { name: '패스파인더랩스', ceo: '', address: '', bizNo: '', mailOrderNo: '', phone: '', email: '', officer: '', host: '' }, START = '2026년 12월 20일';
+export const CO = { name: '(주)패스파인더랩스', ceo: 'CHOI SANG HEE(최상희)', address: '서울특별시 구로구 디지털로31길 12, 2층 넥스트데이 13호(구로동, TP타워)', bizNo: '320-88-03933', mailOrderNo: '제2026-서울구로-1296호', phone: '', email: '', officer: '', host: '' }, START = '2026년 12월 20일';
 const v = (x: string) => x || '추후 기재';
 const COMPANY = `- 상호: ${CO.name}
 - 대표자: ${v(CO.ceo)}

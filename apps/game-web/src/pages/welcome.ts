@@ -12,7 +12,7 @@ import { myIdRow } from '../talk/nick.ts';
 import { actBtn, client, end, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
 import { likes, saveLikes } from '../talk/room-tools.ts';
-import { TITLES, type DocKind } from '../talk/legal.ts';
+import { CO, TITLES, type DocKind } from '../talk/legal.ts';
 import { openDoc } from '../talk/legal-view.ts';
 import { checkInfo, INFO, readInfo, under14 } from '../talk/terms.ts';
 
@@ -31,7 +31,7 @@ function optChecks(c: MatrixClient, changed: () => void) {
   return { boxes: rows.map(([, x]) => x.box), rows: rows.map(([, x]) => x.row), value };
 }
 /** 정보통신망법 제50조제7항: 광고 받기를 켜거나 끈 결과를 보낸 회사, 날짜와 함께 알린다 */
-const adResult = (on: boolean) => toast(tr(on ? '{0}: {1}에 광고 받기를 켰어요.' : '{0}: {1}에 광고 받기를 껐어요.').replace('{0}', '패스파인더랩스').replace('{1}', day(Date.now())));
+const adResult = (on: boolean) => toast(tr(on ? '{0}: {1}에 광고 받기를 켰어요.' : '{0}: {1}에 광고 받기를 껐어요.').replace('{0}', CO.name).replace('{1}', day(Date.now())));
 const day = (at: number) => new Date(at).toLocaleDateString(locale(), { dateStyle: 'long' });
 
 /** 이름과 사진 */
@@ -89,7 +89,7 @@ export function welcomePage(): Page {
     all.row.classList.add('is-all'); sync();
     const fact = (k: string, v: string | Node) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
     show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-symbol.svg', alt: '' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
-      h('dl', { class: 'wel-facts' }, fact('운영하는 곳', raw('패스파인더랩스')), fact('대화 보관', '까까바톡이 직접 운영하는 서버에 보관해요. 비밀 대화는 참여한 사람의 기기에서만 열려요.'),
+      h('dl', { class: 'wel-facts' }, fact('운영하는 곳', raw(CO.name)), fact('대화 보관', '까까바톡이 직접 운영하는 서버에 보관해요. 비밀 대화는 참여한 사람의 기기에서만 열려요.'),
         fact('로그인', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), fact('포인트', '활동하면 무료로 쌓이고 할인권으로 바꿔 써요. 현금으로는 바꿀 수 없어요.')),
       h('h2', {}, '약관 동의'), all.row, ...need.map((x) => x.row), ...opt.rows,
         h('p', { class: 'wel-why' }, '선택 항목은 동의하지 않아도 까까바톡을 그대로 쓸 수 있고, 나중에 [개인정보와 약관]에서 바꿀 수 있어요.'),
