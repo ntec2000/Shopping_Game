@@ -38,6 +38,7 @@
    - `KG_MATRIX_URL` = 쇼핑 API 서버에서 닿는 Synapse 주소 (같은 PC면 `http://127.0.0.1:18008`)
    - `KG_MATRIX_SERVER_NAME` = Matrix ID의 `:` 뒤 이름
 3. 먼저 확인: 쇼핑 API 서버에서 `curl -s "http://127.0.0.1:18008/_matrix/federation/v1/openid/userinfo?access_token=x"` → `M_UNKNOWN_TOKEN` 같은 JSON이 오면 연결됨
+   - 12-20부터 쇼핑 API도 이 PC에 설치합니다([INSTALL-20261220.md](INSTALL-20261220.md) 3단계). 1~3번은 설치 프로그램이 대신 합니다.
    - 쇼핑 API가 kkakkaba.com(다른 서버)에 있으면 18008이 그 서버에서 안 보입니다. 이때는 openid만 따로 여는 방법을 정해야 합니다(사용자 결정).
 
 ## 5. 첨부 원본 삭제 켜기 (사용자 결정 12-18: 서버 PC에 둠)
