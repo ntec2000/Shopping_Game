@@ -6907,4 +6907,8 @@ export const shopFil: Record<string, string> = {
   "고객센터": "Customer service",
   "사업자정보 확인": "Suriin ang rehistro ng negosyo",
   "회사 정보": "Impormasyon ng kumpanya",
+  "작은 대화": "Maliit na usapan",
+  "작은 대화 {0}개": "{0} sagot sa maliit na usapan",
+  "이 대화에 쓰기": "Sumulat sa usapang ito",
+  "이 글을 모두에게서 지울까요?": "Burahin ito para sa lahat?",
 };

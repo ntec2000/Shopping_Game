@@ -157,6 +157,7 @@ final class Push
     {
         $ch = curl_init($url);
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA, // php.ini의 인증서 목록 파일이 없거나 깨져도 윈도의 목록으로 확인한다
             CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 10, CURLOPT_WRITEFUNCTION => static fn ($ch, string $x): int => strlen($x)]);
         return curl_exec($ch) === false ? 0 : (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     }

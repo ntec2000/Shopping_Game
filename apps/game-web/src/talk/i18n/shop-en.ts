@@ -6070,4 +6070,8 @@ export const shopEn: Record<string, string> = {
   "고객센터": "Customer service",
   "사업자정보 확인": "Check business registration",
   "회사 정보": "Company details",
+  "작은 대화": "Side chat",
+  "작은 대화 {0}개": "{0} replies in side chat",
+  "이 대화에 쓰기": "Write in this chat",
+  "이 글을 모두에게서 지울까요?": "Delete this message for everyone?",
 };

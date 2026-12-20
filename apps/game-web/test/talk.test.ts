@@ -7,7 +7,7 @@ import { befriend, blockedOf, friendsOf, setBlocked } from '../src/talk/friends.
 import { myEvents } from '../src/talk/remind.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applySync, fullId, isChat, MatrixClient, MatrixError, roomTitle, safeTransport, stateOf, statesOf, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
+import { applySync, fullId, isChat, MatrixClient, MatrixError, roomTitle, safeTransport, sideChats, stateOf, statesOf, threadOf, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
 import { fakeMatrix, listen } from './fake-matrix.ts';
 
 const ME = '@minsu:kkakkabatalk.test', YOU = '@jiyu:kkakkabatalk.test';
@@ -335,4 +335,13 @@ test('톡: 가입 신청에 적은 인사를 운영진이 볼 수 있다', () =>
   applySync(rooms, joined([{ type: 'm.room.member', event_id: '$k', sender: YOU, state_key: YOU, content: { membership: 'knock', reason: '함께 달리고 싶어요' } }]));
   const r = [...rooms.values()][0]!;
   assert.equal(r.members[YOU]!.membership, 'knock'); assert.equal(r.state.get(`m.room.member|${YOU}`)?.content.reason, '함께 달리고 싶어요');
+});
+
+test('톡: 작은 대화는 첫 글이 있을 때만 묶고 잠근 방은 그대로 둔다', () => {
+  const rooms = new MatrixClient({ userId: ME, token: 't' }).rooms, at = (id: string) => ({ 'm.relates_to': { rel_type: 'm.thread', event_id: id, 'm.in_reply_to': { event_id: id } } });
+  applySync(rooms, joined([text('$a', ME, '재고 확인'), text('$b', YOU, '답 1', at('$a')), text('$c', YOU, '보통 글'), text('$d', ME, '답 2', at('$a')), text('$e', YOU, '첫 글을 못 받은 답', at('$z')), text('$f', YOU, '답의 답', at('$b'))]));
+  const r = [...rooms.values()][0]!, list = r.msgs.map((m) => ({ m, room: r }));
+  assert.equal(threadOf(r.msgs[0]!), undefined);
+  assert.deepEqual([...sideChats(list)].map(([k, v]) => [k, v.map((x) => x.m.id)]), [['$a', ['$b', '$d']]]);
+  r.encrypted = true; assert.equal(sideChats(list).size, 0);
 });

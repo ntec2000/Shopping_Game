@@ -176,6 +176,14 @@ export const others = (r: Room, me: string) => Object.keys(r.members).filter((id
 export const roomTitle = (r: Room, me: string) => (r.encrypted && r.title === '비밀 대화' && others(r, me).length === 1 ? `🔒 ${r.members[others(r, me)[0]!]!.name}` : r.title) || others(r, me).map((id) => r.members[id]!.name).join(', ') || '대화 상대 없음';
 /** 이 글을 아직 읽지 않은 사람 수 (쓴 사람 빼고, 초대받고 안 들어온 사람 포함) */
 export const unreadBy = (r: Room, m: Msg) => others(r, m.sender).filter((id) => (r.reads[id] ?? 0) < m.ts).length;
+/** 작은 대화에 쓴 글이면 그 대화가 달린 첫 글 */
+export const threadOf = (m: Msg): string | undefined => { const r = m.content?.['m.relates_to'] as { rel_type?: unknown; event_id?: unknown } | undefined; return r?.rel_type === 'm.thread' && typeof r.event_id === 'string' ? r.event_id : undefined; };
+/** 첫 글이 화면에 있는 작은 대화를 묶는다. 잠근 방은 그대로 둔다 */
+export function sideChats<T extends { m: Msg; room: Room }>(list: readonly T[]): Map<string, T[]> {
+  const ids = new Set(list.filter((x) => !threadOf(x.m)).map((x) => x.m.id)), out = new Map<string, T[]>();
+  for (const x of list) { const id = threadOf(x.m); if (id && ids.has(id) && !x.room.encrypted) out.set(id, [...out.get(id) ?? [], x]); }
+  return out;
+}
 export const lastTs = (r: Room) => r.msgs.at(-1)?.ts ?? 0;
 
 /** 같은 사람과의 1:1 방들(동시에 말을 걸면 둘이 생길 수 있다). 첫 번째가 보낼 방이고, 양쪽 화면에서 같은 방이 뽑힌다 */
@@ -330,9 +338,9 @@ export class MatrixClient {
   }
 
   /** txn이 같으면 서버가 한 번만 저장한다 (다시 보내기 안전) */
-  send(roomId: string, body: string, txn: string, replyTo?: string, members: readonly Member[] = []) {
+  send(roomId: string, body: string, txn: string, replyTo?: string, members: readonly Member[] = [], thread?: string) {
     const c = toContent(body, members, this.session.userId);
-    return this.post(roomId, { ...(c['m.mentions'].user_ids.length ? c : { msgtype: 'm.text', body }), ...(replyTo ? { 'm.relates_to': { 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
+    return this.post(roomId, { ...(c['m.mentions'].user_ids.length ? c : { msgtype: 'm.text', body }), ...(replyTo ? { 'm.relates_to': { ...(thread && { rel_type: 'm.thread', event_id: thread, is_falling_back: true }), 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
   }
   edit(roomId: string, original: Msg, body: string, txn: string) {
     if (original.sender !== this.session.userId || original.deleted || original.poll || original.image || original.file) throw new MatrixError(0, 'BAD_EDIT', '수정할 수 없는 메시지예요.');

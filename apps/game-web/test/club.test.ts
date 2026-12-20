@@ -163,7 +163,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   globals.__clubShopReads = 0;
   const hook = registerHooks({ load(url, context, next) {
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
-    if (url.endsWith('/talk/room-tools.ts')) return { format: 'module', source: 'export function openReport() {}', shortCircuit: true };
+    if (url.endsWith('/talk/room-tools.ts')) return { format: 'module', source: 'export function openReport() {} export const membersOf = () => [], mentionBar = () => null;', shortCircuit: true };
     if (url.endsWith('/api/index.ts')) return { format: 'module', shortCircuit: true, source: `export const api = { mode: 'http', ads: async () => [], stamps: async (...args) => { if (args.length) throw new Error('글 내용 전송 금지'); globalThis.__clubShopReads++; return { stores: [{storeId:'s1',stamps:1,rewards:0}] }; } };` };
     if (url.endsWith('/talk/session.ts')) return { format: 'module', shortCircuit: true, source: `
       import { h } from '../ui/dom.ts';

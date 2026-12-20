@@ -6907,4 +6907,8 @@ export const shopVi: Record<string, string> = {
   "고객센터": "Chăm sóc khách hàng",
   "사업자정보 확인": "Kiểm tra thông tin doanh nghiệp",
   "회사 정보": "Thông tin công ty",
+  "작은 대화": "Cuộc trò chuyện nhỏ",
+  "작은 대화 {0}개": "{0} tin trong cuộc trò chuyện nhỏ",
+  "이 대화에 쓰기": "Viết vào cuộc trò chuyện này",
+  "이 글을 모두에게서 지울까요?": "Xóa tin nhắn này với mọi người?",
 };

@@ -6,7 +6,7 @@ import { icBack } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
 import { findId } from '../talk/nick.ts';
-import { kindOf, MAX_FILE, others, roomTitle, stateOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
 import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
@@ -187,6 +187,7 @@ export function roomPage(id: string): Page {
     const box = openModal(h('div', { class: 'sheet talk-ask talk-do' }, h('h2', { class: 'sr-only' }, '메시지 메뉴'), h('p', { class: 'talk-quote' }, raw(m.body.slice(0, 200))),
       room.encrypted ? null : reactionPicker(c, room, m, sums, () => box.close()),
       m.locked ? null : menuRow('답장', async () => { box.close(); setTimeout(() => setReply({ room: room.id, msg: m }, who)); }),
+      room.encrypted || m.deleted || isOnce(m) || threadOf(m) || plus?.isState(m) || plus?.readOnly(room, c.session.userId) ? null : menuRow('작은 대화', async () => { box.close(); await side(m.id, room); }),
       room.encrypted || m.deleted || isOnce(m) ? null : menuRow('내 할 일·책갈피', async () => { box.close(); plus?.messageTools(c, room, m); }),
       pickable(room, m) ? menuRow('여러 개 고르기', async () => { box.close(); picked = new Map([[m.id, { m, room }]]); paint(); }) : null,
       mine && !m.locked && !contactOf(m.content) && !m.image && !m.file && !m.poll && !isOnce(m) ? menuRow('수정', async () => {
@@ -256,7 +257,11 @@ export function roomPage(id: string): Page {
   });
 
   const more = actBtn('이전 대화 보기', 'btn--ghost btn--sm', async () => { const c = client; if (c) await Promise.all(parts(c).map((r) => c.older(r))); });
-  const jump = (mid: string) => { const li = log.querySelector<HTMLElement>(`[data-id="${CSS.escape(mid)}"]`); if (li) li.scrollIntoView({ block: 'center' }); else toast('이전 대화 보기를 눌러 더 불러와 주세요.'); };
+  /** 작은 대화에 쓴 글 → 그 대화의 첫 글 */
+  let sideOf = new Map<string, { root: string; room: Room }>();
+  const side = async (root: string, room: Room) => { const c = client; if (c) (await import('./side-chat.ts')).openSide(c, room.id, root, !plus?.readOnly(room, c.session.userId)); };
+  const openSideOf = (root: string, room: Room) => () => void side(root, room).catch((e) => toast(message(e), 'err'));
+  const jump = (mid: string) => { const at = sideOf.get(mid); if (at) { openSideOf(at.root, at.room)(); return; } const li = log.querySelector<HTMLElement>(`[data-id="${CSS.escape(mid)}"]`); if (li) li.scrollIntoView({ block: 'center' }); else toast('이전 대화 보기를 눌러 더 불러와 주세요.'); };
   const pickBox = (m: Msg, room: Room) => {
     const box = h('input', { type: 'checkbox', checked: picked!.has(m.id) });
     box.addEventListener('change', () => { if (!picked) return; if (box.checked) { if (picked.size >= 30) { box.checked = false; toast('한 번에 30개까지 고를 수 있어요.'); return; } picked.set(m.id, { m, room }); } else picked.delete(m.id); paintPick(); });
@@ -318,7 +323,10 @@ export function roomPage(id: string): Page {
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
     if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
     const all = parts(c), end = atEnd(), name = (x: string) => r.members[x]?.name ?? x;
-    const msgs = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(msgs.map(({ m }) => [m.id, m]));
+    const every = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(every.map(({ m }) => [m.id, m]));
+    // 작은 대화에 쓴 글은 가장 새것 자리에 한 줄로만 보인다
+    const sides = sideChats(every); sideOf = new Map([...sides].flatMap(([root, list]) => list.map((x) => [x.m.id, { root, room: x.room }])));
+    const msgs = every.filter(({ m }) => { const s = sideOf.get(m.id); return !s || sides.get(s.root)!.at(-1)!.m === m; });
     const sums = aggregate(all.flatMap((x) => x.extra), me);
     if (msgs.length) lastList = msgs.map(({ m }) => m);
     if (!checked && msgs.length) { checked = true; newFrom = firstUnread(msgs.map(({ m, room }) => ({ id: m.id, sender: m.sender, ts: m.ts, read: room.reads[me] ?? 0 })), me); } // 들어온 순간의 자리. 나갈 때까지 그대로 둔다
@@ -335,6 +343,12 @@ export function roomPage(id: string): Page {
       const no = Math.floor((m.ts - off) / 86_400_000), newDay = no !== dayNo; if (newDay) { dayNo = no; today = day.format(m.ts); }
       if (today !== d) { d = today; keep(`day${no}`, today, () => h('li', { class: 'talk-day' }, today)); }
       if (m.id === newFrom) keep('new', '', () => h('li', { class: 'talk-day talk-new' }, '여기까지 읽었어요'));
+      const own = sideOf.get(m.id);
+      if (own) {
+        const top = byId.get(own.root)!, count = sides.get(own.root)!.length;
+        keep(`side${own.root}`, JSON.stringify([count, m.id, m.body, top.body, name(m.sender)]), () => h('li', { class: 'talk-side' }, h('button', { type: 'button', onclick: openSideOf(own.root, room) }, h('b', {}, `작은 대화 ${count}개`), h('span', {}, raw(top.body)), h('small', {}, raw(`${name(m.sender)}: ${m.body}`)))));
+        continue;
+      }
       try {
       const n = counts[at]!, got = sums.get(m.id), src = m.replyTo ? byId.get(m.replyTo) : undefined, mine = m.sender === me;
       // 같은 사람이 이어 쓴 글은 묶고, 시각은 같은 분의 마지막 글에만 적는다
