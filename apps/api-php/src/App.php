@@ -83,6 +83,7 @@ final class App
         ?callable $rate = null,
     ) {
         $ledger = new Ledger($db, $cfg);
+        $this->activity = new Services\Activity($db, $cfg, $ledger);
         $this->rewards = new Rewards($db, $cfg, $ledger, $coupons, $mockCoupons);
         $this->game = new Game($db, $cfg, $ledger, $coupons, $rate);
         $this->videos = new Videos($db, $cfg, $ledger);
@@ -147,6 +148,7 @@ final class App
     private Services\Haggle $haggle;
     public Services\Bidding $bidding;
     public Services\LiveFeed $liveFeed;
+    private Services\Activity $activity;
 
     public function game(): Game { return $this->game; }
 
@@ -190,6 +192,9 @@ final class App
             if (rtrim($req->path, '/') === '/v1/envelopes' || $envelopeId !== null) $this->envelopes->enabled();
             if ($req->method === 'POST') {
                 $this->rateLimit($uid);
+                if (rtrim($req->path, '/') === '/v1/activity') {
+                    $this->rateLimit('act:' . substr(hash('sha256', $uid), 0, 32), 20);
+                }
                 if (rtrim($req->path, '/') === '/v1/goals/team/join') {
                     // 실패한 코드도 롤백 밖에서 센다. 계정·IP 모두 분당 5회.
                     $this->rateLimit('gj:' . substr(hash('sha256', $uid), 0, 33), 5);
@@ -199,7 +204,7 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (in_array(rtrim($req->path, '/'), ['/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (in_array(rtrim($req->path, '/'), ['/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/orders/[a-f0-9]{32}/cancel/?$#D', $req->path)
                     || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
                     try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
@@ -226,7 +231,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -258,6 +263,8 @@ final class App
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
         $routes = [
+            ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
+            ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
             ['GET', '#^/v1/goals/daily$#', fn ($u) => $this->goals->daily($u)],
             ['POST', '#^/v1/goals/daily/claim$#', fn ($u) => $this->goals->claimDaily($u, $body())],
             ['GET', '#^/v1/goals/team$#', fn ($u) => $this->goals->team($u)],
@@ -393,7 +400,7 @@ final class App
         return $this->db->tx(function () use ($uid, $key, $hash, $route, $fn, $req) {
             (new Ledger($this->db, $this->cfg))->lockWallet($uid);
             // 잠금을 기다리는 동안 합쳐진 옛 계정의 요청은 새 목표 기록을 남기지 못한다.
-            if (str_starts_with($req->path, '/v1/goals/')) $this->auth->userId($req);
+            if (str_starts_with($req->path, '/v1/goals/') || rtrim($req->path, '/') === '/v1/activity') $this->auth->userId($req);
             $row = $this->db->one('SELECT request_hash, status_code, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
             if ($row) {
                 if (!hash_equals($row['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');

@@ -12,7 +12,8 @@ final class Config
     public const DEFAULTS = [
         'version' => 'dev-2026-12-11',
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
-        'daily' => ['total' => 50000, 'caps' => ['goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
+        'daily' => ['total' => 50000, 'caps' => ['activity'=>300, 'goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
+        'activity' => ['points' => 30],
         'attendanceWeekBonus' => 70000,
         'payoutEnabled' => false,
         'attendanceRewards' => [3000,3000,4000,4000,5000,5000,6000],
@@ -59,7 +60,7 @@ final class Config
         'rateLimitPerMinute' => 120,
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
         'bid' => ['winPoints'=>300],
-        'features' => ['goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+        'features' => ['activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
     ];
