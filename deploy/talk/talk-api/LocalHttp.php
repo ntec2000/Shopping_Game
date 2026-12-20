@@ -75,6 +75,22 @@ final class LocalHttp
         } finally { flock($h, LOCK_UN); fclose($h); }
     }
 
+    /** $dir/$name.json을 잠그고 고친다. 파일이 손상됐으면 빈 값으로 보지 않고 멈춘다 */
+    public static function store(string $dir, string $name, array $empty, callable $f): array
+    {
+        self::directory($dir);
+        $l = fopen("$dir/$name.lock", 'c');
+        if ($l === false || !flock($l, LOCK_EX)) throw new RuntimeException('STORAGE');
+        try {
+            $was = is_file("$dir/$name.json") ? json_decode((string) file_get_contents("$dir/$name.json"), true, 8, JSON_THROW_ON_ERROR) : $empty;
+            $new = $f($was);
+            if ($new === $was) return $new;
+            $s = json_encode($new, JSON_THROW_ON_ERROR);
+            if (file_put_contents("$dir/$name.new", $s) !== strlen($s) || !rename("$dir/$name.new", "$dir/$name.json")) throw new RuntimeException('STORAGE');
+            return $new;
+        } finally { flock($l, LOCK_UN); fclose($l); }
+    }
+
     public static function directory(string $dir): void
     {
         if ($dir === '' || (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir))) throw new RuntimeException('STORAGE');

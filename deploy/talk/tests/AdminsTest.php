@@ -44,6 +44,12 @@ $check($run('status', null, 'minsu', $token)[1]['server']['users'] === 1, '서�
 $check(array_column($run('list')[1]['log'], 'do') === ['add', 'lift', 'suspend', 'add', 'owner'], '누가 무엇을 했는지 남음');
 $check($run('remove', $id('minsu'))[0] === 200 && $run('list', null, 'minsu')[0] === 403, '해제하면 바로 못 씀');
 $run('add', $id('minsu')); $check($run('remove', $id('minsu'), 'minsu')[1] === ['role' => null, 'admins' => [], 'log' => []], '스스로 그만두기');
+$rel = fn (string $who, array $q) => (new Admins($cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => 'release'] + $q), '10.0.0.4', $now += 60);
+$p = Person::plain('홍길동', '010-1234-5678'); $q = ['name' => '홍 길동', 'phone' => '+82 10 1234 5678'];
+Person::claim($dir, $p, $id('squat'));
+$check($rel('jiyu', $q)[0] === 403 && $rel('boss', ['name' => '홍길동'])[0] === 422, '이름·전화번호 풀기는 관리자만, 둘 다 적어야 함');
+$check($rel('boss', $q) === [200, ['user' => $id('squat')]] && $rel('boss', $q)[0] === 404, '남이 먼저 적은 이름·전화번호 풀기');
+$check(!Person::claim($dir, $p, $id('squat')) && Person::claim($dir, $p, $id('real')) && !Person::claim($dir, $p, $id('squat')), '풀린 계정은 다시 못 적고 본인은 적을 수 있음');
 file_put_contents("$dir/admins.json", '{broken'); $check($run('me')[0] === 503, '파일이 손상되면 멈춤');
 
 foreach ([...glob("$dir/rate/*"), ...array_filter(glob("$dir/*"), 'is_file')] as $f) unlink($f);

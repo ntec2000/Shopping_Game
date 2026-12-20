@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
+require_once __DIR__ . '/Person.php';
 
 /**
  * 내가 정한 아이디. 톡 서버의 원래 아이디는 바꿀 수 없어, 겹치지 않는 새 이름을 원래 아이디에 이어 둔다.
@@ -37,7 +38,7 @@ final class Handle
                 if ($do === 'free') return [200, ['free' => !self::valid($v) || !isset($this->read()[$v])]];
                 return $u !== null && preg_match('/^@(kakao|naver|google)_/', $u) !== 1 ? [200, ['user' => $u]] : [404, self::err('NOT_FOUND', '없는 아이디예요')];
             }
-            if (!in_array($do, ['find', 'names', 'set', 'drop'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['find', 'names', 'set', 'can', 'person', 'drop'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'all:' . $ip, 120, $now)) return self::slow();
             $base = rtrim($this->cfg['synapse'], '/') . '/_matrix/client/v3';
@@ -45,7 +46,7 @@ final class Handle
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
             $me = $who['user_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !str_contains($me, ':')) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
-            if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', ($do === 'set' || $do === 'drop' ? 'set:' : 'me:') . $me, $do === 'set' || $do === 'drop' ? 10 : 60, $now)) return self::slow();
+            if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', (in_array($do, ['find', 'names', 'can'], true) ? 'me:' : 'set:') . $me, in_array($do, ['find', 'names', 'can'], true) ? 60 : 10, $now)) return self::slow();
 
             [$own, $server] = explode(':', substr($me, 1), 2);
             if ($do !== 'drop') $this->keepOwn($own, $me);
@@ -61,8 +62,15 @@ final class Handle
                 foreach ($v as $u) if (is_string($u) && isset($by[$u])) $out[$u] = $by[$u];
                 return [200, ['names' => (object) $out]];
             }
-            $back = $do === 'set' && $v === $own; // 원래 아이디를 적으면 처음으로 되돌린다
-            if ($do === 'set' && !$back) {
+            if ($do === 'person') {
+                $plain = is_array($v) ? Person::plain($v['name'] ?? null, $v['phone'] ?? null) : null;
+                if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
+                return Person::claim($this->cfg['dir'], $plain, $me, ($v['first'] ?? false) === true) ? [200, ['ok' => true]] : [409, self::err('DUPLICATE', '같은 이름과 전화번호로 가입한 계정이 이미 있어요.')];
+            }
+            if ($do === 'drop') Person::drop($this->cfg['dir'], $me);
+            $pick = $do === 'set' || $do === 'can'; // can: 바꾸지 않고 쓸 수 있는지만 본다
+            $back = $pick && $v === $own; // 원래 아이디를 적으면 처음으로 되돌린다
+            if ($pick && !$back) {
                 if (!self::valid($v)) return [422, self::err('BAD_HANDLE', '영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.')];
                 if (preg_match(self::RESERVED, $v) === 1) return [422, self::err('RESERVED', '쓸 수 없는 아이디예요. 다른 아이디를 적어 주세요.')];
                 // 남의 원래 아이디인지: 관리자 토큰이 있으면 서버에 바로 묻고, 없으면 프로필이 보이는지로 안다(모르는 사람은 403).
@@ -72,6 +80,10 @@ final class Handle
                     : ($this->http)('GET', "$base/profile/" . rawurlencode("@$v:$server"), $m[1], null);
                 if ($admin !== '' ? $s === 400 && ($r['errcode'] ?? '') === 'M_USER_IN_USE' : $s === 200) return self::taken();
                 if ($admin !== '' ? $s !== 200 : !in_array($s, [403, 404], true)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+            }
+            if ($do === 'can') {
+                $x = $this->read()[$v] ?? null;
+                return $x === null || $x['k'] === hash('sha256', $me) || ($x['u'] === null && $x['at'] + self::HOLD <= $now) ? [200, ['can' => true]] : self::taken();
             }
             return $this->write(fn (array &$all) => $this->change($all, $me, $own, $do === 'set' && !$back ? $v : null, $do === 'drop', $now));
         } catch (\Throwable $t) {

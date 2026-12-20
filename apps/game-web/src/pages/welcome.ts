@@ -8,7 +8,8 @@ import { facePicker } from '../talk/face-pick.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
-import { myIdRow } from '../talk/nick.ts';
+import { claimPerson, myIdRow } from '../talk/nick.ts';
+import { openModal } from '../ui/modal.ts';
 import { actBtn, client, end, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
 import { likes, saveLikes } from '../talk/room-tools.ts';
@@ -44,6 +45,14 @@ function profileForm(c: MatrixClient, label: string, done: () => void) {
   })];
 }
 const infoDone = (c: MatrixClient) => { const v = readInfo(c.account.get(INFO)); return c.account.get(INFO)?.agreed === TERMS_V && !!v.name && !!v.phone; };
+/** 같은 이름과 전화번호로 만든 계정이 있을 때. 처음 가입하는 중이면 전에 만든 계정으로 돌아가게 한다 */
+function twice(c: MatrixClient) {
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '이미 가입했어요'), h('p', {}, '같은 이름과 전화번호로 가입한 계정이 이미 있어요.'),
+    h('p', {}, '한 사람은 계정을 하나만 쓸 수 있어요. 전에 만든 계정으로 로그인해 주세요. 카카오, 네이버, 구글로 가입했다면 그때 쓴 단추를 눌러 주세요.'),
+    h('p', { class: 'muted' }, tr('가입한 적이 없다면 다른 사람이 내 번호를 적은 것일 수 있어요. {0}로 알려 주세요.').replace('{0}', CO.email)),
+    infoDone(c) ? null : actBtn('로그아웃하고 전에 만든 계정으로 로그인', 'btn--block', async () => { await c.logout().catch(() => {}); m.close(); end(); }),
+    actBtn('다시 적기', 'btn--ghost btn--block', async () => m.close())), { label: '이미 가입했어요' });
+}
 /** 이름, 연락처, 생년월일은 꼭, 주소는 선택 */
 function infoForm(c: MatrixClient, label: string, done: () => void) {
   const old = readInfo(c.account.get(INFO)), prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, b = prof.birthday;
@@ -54,12 +63,13 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
   const ok = check('위 정보를 모으고 쓰는 데 동의해요 (필수)', 'privacy'); ok.box.checked = infoDone(c);
   const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el);
   return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), row('생년월일 (필수)', birth), row('우편번호 (선택)', zip), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
-    h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
+    h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 중복 가입 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
     actBtn(label, 'btn--block', async () => {
       const v = checkInfo({ name: name.value, phone: phone.value, zip: zip.value, addr: addr.value, addr2: addr2.value });
       if (!v.name || !v.phone || !birth.value) throw new KitError('invalid', '이름, 전화번호, 생년월일을 모두 적어 주세요.');
       if (under14(birth.value)) throw new KitError('invalid', '만 14세 이상만 쓸 수 있어요. 생년월일을 확인해 주세요.');
       if (!ok.box.checked) throw new KitError('invalid', '저장하려면 동의해 주세요.');
+      try { await claimPerson(c, v.name, v.phone); } catch (e) { if ((e as { code?: unknown }).code === 'DUPLICATE') { twice(c); return; } throw e; }
       if (birth.value !== was) { const [y, m, d] = birth.value.split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), m!, d!, y).birthday }); }
       await c.setAccount(INFO, { ...v, agreed: TERMS_V, at: Date.now() }); // 마지막에 저장한다: 이 기록이 있으면 다 넣은 것으로 본다
       done();

@@ -12,7 +12,7 @@ import { isQuiet, readQuiet, readSet, W_QUIET, W_SET } from './work-data.ts';
 import { deviceLabel, LOGINS, readLogins } from './kit/secure.ts';
 import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
-import { askNicks, forgetNicks, loginId, nickOf } from './nick.ts';
+import { askNicks, forgetNicks, keepPerson, loginId, nickOf } from './nick.ts';
 import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
@@ -41,7 +41,7 @@ function begin(s: Session) {
   mine.openCrypt = async () => { const x = await (await import('./crypt.ts')).startCrypt({ session: s, call: (...a) => mine.call(...a), getAccount: (t) => mine.account.get(t), setAccount: (t, v) => mine.setAccount(t, v) }); mark = ours(s)?.mark ?? ''; return x; };
   mine.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
-  void askNicks([s.userId]);
+  void askNicks([s.userId]); keepPerson(client);
   void client.start();
   void import('./push.ts').then((x) => { if (client === mine) x.renewPush(mine); }).catch(() => {});
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());

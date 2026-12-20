@@ -6,14 +6,15 @@ import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { fullId, type MatrixClient } from './matrix.ts';
 import { actBtn, client, paint, shortId } from './session.ts';
+import { INFO, readInfo } from './terms.ts';
 
 export const isNick = (x: string) => /^[a-z][a-z0-9_]{3,19}$/.test(x);
 const nicks = new Map<string, string | null>(), want = new Set<string>(); let timer = 0; // null: 정한 아이디가 없다
 async function ask<T>(q: Record<string, unknown>, token = ''): Promise<T | null> {
   const r = await fetch('/talk-api/my-id.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(q), signal: AbortSignal.timeout(15000) });
   if (r.status === 404) return null;
-  const v = await r.json().catch(() => null) as T & { message?: unknown } | null;
-  if (!r.ok || !v) throw new Error(typeof v?.message === 'string' ? tr(v.message.replace(/(\d+)(?=일 남았어요)/, '{0}')).replace('{0}', () => /(\d+)일 남았어요/.exec(String(v.message))?.[1] ?? '') : '아이디 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
+  const v = await r.json().catch(() => null) as T & { message?: unknown; code?: unknown } | null;
+  if (!r.ok || !v) throw Object.assign(new Error(typeof v?.message === 'string' ? tr(v.message.replace(/(\d+)(?=일 남았어요)/, '{0}')).replace('{0}', () => /(\d+)일 남았어요/.exec(String(v.message))?.[1] ?? '') : '아이디 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'), { code: v?.code });
   return v;
 }
 /** 아는 아이디를 주고, 모르면 모아서 한 번에 물어본 뒤 다시 그린다 */
@@ -56,6 +57,18 @@ export async function dropNick(c: MatrixClient): Promise<string | null> {
   return old;
 }
 
+/** 이름과 전화번호를 내 것으로 적는다. 다른 계정이 쓰고 있으면 code가 DUPLICATE인 오류. 서버에 아직 없으면(404) 그냥 지나간다 */
+export const claimPerson = (c: MatrixClient, name: string, phone: string, first = false) => ask({ person: { name, phone, first } }, c.session.token);
+/** 중복 확인이 생기기 전에 가입한 사람도 앱을 열 때 적어 둔다. 먼저 적은 계정이 있어도 쓰던 계정은 막지 않는다. 이때 온 정보는 옛것일 수 있어 적어 둔 것이 없을 때만 적는다(first) */
+export function keepPerson(c: MatrixClient) {
+  const go = () => {
+    if (client === c && !c.ready) return;
+    removeEventListener('kkb-talk', go); if (client !== c) return;
+    const v = readInfo(c.account.get(INFO)); if (v.name && v.phone) void claimPerson(c, v.name, v.phone, true).catch(() => {});
+  };
+  addEventListener('kkb-talk', go);
+}
+
 /** 내 아이디와 바꾸기 단추 */
 export function myIdRow(c: MatrixClient): HTMLElement {
   const me = c.session.userId, now = h('b', {}), draw = () => set(now, raw(shortId(me, me)));
@@ -66,11 +79,10 @@ export function openMyId(c: MatrixClient, done: () => void = () => {}) {
   const me = c.session.userId, own = me.slice(1, me.indexOf(':'));
   const input = h('input', { class: 'inp', maxlength: 20, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', value: nicks.get(me) ?? '' });
   const put = async (v: string) => { await setNick(c, v); done(); m.close(); toast(tr('아이디를 바꿨어요. 새 아이디는 {0}예요.').replace('{0}', () => shortId(me, me))); };
-  const save = actBtn('바꾸기', 'btn--block', async () => {
-    const v = bare(input.value); if (v !== own && !isNick(v)) throw new Error('영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.');
-    await put(v);
-  });
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '아이디 바꾸기'), h('label', { class: 'field' }, '새 아이디', input),
+  const read = () => { const v = bare(input.value); if (v !== own && !isNick(v)) throw new Error('영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.'); return v; };
+  const save = actBtn('바꾸기', 'btn--block', async () => put(read()));
+  const same = actBtn('중복 확인', 'btn--ghost btn--block', async () => { if (!await ask({ can: read() }, c.session.token)) throw new Error('아직 아이디를 바꿀 수 없어요. 서버 준비가 끝나면 쓸 수 있어요.'); toast('쓸 수 있는 아이디예요.'); });
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '아이디 바꾸기'), h('label', { class: 'field' }, '새 아이디', input), same,
     h('p', { class: 'muted' }, '영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.'),
     h('p', { class: 'muted' }, '대화, 친구, 포인트는 그대로예요. 한 번 바꾸면 7일 뒤에 다시 바꿀 수 있고, 전에 쓰던 아이디는 30일 동안 다른 사람이 쓸 수 없어요.'),
     save, nicks.get(me) ? actBtn('처음 아이디로 되돌리기', 'btn--ghost btn--block', () => put(own)) : null), { label: '아이디 바꾸기' });

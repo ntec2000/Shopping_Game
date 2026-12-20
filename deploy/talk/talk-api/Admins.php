@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
 require_once __DIR__ . '/TalkAdmin.php';
+require_once __DIR__ . '/Person.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -25,7 +26,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 2000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'release'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -40,6 +41,14 @@ final class Admins
             if ($do === 'list') return [200, self::view($all, $role)];
             if ($do === 'status') return $this->talk(['action' => 'status']);
 
+            if ($do === 'release') { // 남이 먼저 적은 이름과 전화번호를 풀어 준다
+                $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
+                if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
+                $old = Person::release($this->cfg['dir'], $plain);
+                if ($old === null) return [404, self::err('NOT_FOUND', '이 이름과 전화번호를 쓰는 계정이 없어요.')];
+                $this->edit(fn (array $x) => self::note($x, $now, $me, $do, $old));
+                return [200, ['user' => $old]];
+            }
             $user = $q['user'] ?? null;
             if (!is_string($user) || strlen($user) > 255 || preg_match('/^@[a-z0-9._=\/+-]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $user) !== 1) return [422, self::err('BAD_USER', '아이디를 다시 확인해 주세요')];
             if ($do === 'suspend' || $do === 'lift') {
@@ -113,21 +122,7 @@ final class Admins
         $x['log'] = array_slice([...$x['log'], ['at' => $now, 'by' => $by, 'do' => $do, 'user' => $user]], -500);
         return $x;
     }
-    /** 파일이 손상됐으면 빈 목록으로 보지 않고 멈춘다 */
-    private function edit(callable $f): array
-    {
-        $dir = $this->cfg['dir']; LocalHttp::directory($dir);
-        $l = fopen("$dir/admins.lock", 'c');
-        if ($l === false || !flock($l, LOCK_EX)) throw new \RuntimeException('STORAGE');
-        try {
-            $was = is_file("$dir/admins.json") ? json_decode((string) file_get_contents("$dir/admins.json"), true, 8, JSON_THROW_ON_ERROR) : ['owner' => null, 'admins' => [], 'log' => []];
-            $new = $f($was);
-            if ($new === $was) return $new;
-            $s = json_encode($new, JSON_THROW_ON_ERROR);
-            if (file_put_contents("$dir/admins.new", $s) !== strlen($s) || !rename("$dir/admins.new", "$dir/admins.json")) throw new \RuntimeException('STORAGE');
-            return $new;
-        } finally { flock($l, LOCK_UN); fclose($l); }
-    }
+    private function edit(callable $f): array { return LocalHttp::store($this->cfg['dir'], 'admins', ['owner' => null, 'admins' => [], 'log' => []], $f); }
     private static function slow(): array { return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')]; }
     private static function err(string $code, string $msg): array { return ['code' => $code, 'message' => $msg]; }
 }
