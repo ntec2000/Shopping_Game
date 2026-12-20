@@ -8,6 +8,7 @@ import { addParcel, COURIERS, PARCELS, readParcels, REASONS, trackUrl, type Reas
 import { codeOf, doneKey, GIFTS, moveStock, newQuote, newReview, newTold, oddBook, oddTake, ORDER, clean, readKeys, readMine, readReview, readShop, readShopGift, readTheirs, SHOP, SHOP_DONE, SHOP_GIFT, SHOP_IN, SHOP_REVIEW, shipped, stateOfOrder, unitsOf, type Ask, type Book, type Quote, type Answer, type ShopGift, type State, type Told } from './app/shop.ts';
 import { addBack, addSale, CENTER, channelOf, lowStock, monthOf, readCenter, readMonth, SALES, type Month } from './app/shop-center.ts';
 import { TRIP } from './app/trip.ts';
+import { helpFor } from './care.ts';
 import { kitError } from './kit/errors.ts';
 import { isChat, others, sharedOf, stateOf, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { canMeet, staleMeets } from './meet-data.ts';
@@ -185,6 +186,7 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
     if (drop ? st === 'out' : st === 'yes' && !gift) btns.push(actBtn(drop ? '배달 완료' : '이용 완료', 'btn--sm', async () => { await finish('yes', 'out'); if (drop) await say(`🏠 ${x.title} · ${tr('배달을 마쳤어요')}`); toast('이용 완료로 바꿨어요.'); }));
     if (!inquiry && ['asked', 'quoted', 'wait', 'yes', 'cook'].includes(st)) btns.push(actBtn(q?.order === 'quote' && q.offer && st === 'quoted' ? '견적서 거두기' : '어려워요', 'btn--ghost btn--sm', async () => { const taken = st === 'yes' || st === 'cook'; still('asked', 'quoted', 'wait', 'yes', 'cook'); if (taken && !confirm(tr('확정한 예약을 취소할까요? 손님에게도 알려요.'))) return; await reply('no', ['asked', 'quoted', 'wait', 'yes', 'cook']); if (taken && b1) await stock(c, b1, 1).catch(() => {}); await say(`🙏 ${x.title} · ${tr('이번에는 어려워요')}`); }));
   }
+  if (b1 && (customer ? ['yes', 'cook', 'out', 'done'].includes(st) : b1.back)) btns.push(actBtn('운영자에게 도움 요청', 'btn--ghost btn--sm', async () => { helpFor.v = { shop: x.shopName.slice(0, 60) || '-', title: x.title.slice(0, 100), price: b1.price, state: LABEL[st].slice(0, 20) }; location.hash = '#/help'; }));
   const quote = q?.order === 'quote' && x.order === 'ask' ? q : null, steps = post ? POST : STEPS, name = r.members[who]?.name ?? '', shopName = quote?.offer ? `${x.shopName} · ${r.members[others(r, who)[0] ?? '']?.name ?? ''}` : x.shopName, stay = b1?.stay;
   return h('section', { class: 'room-plus-card meet-card', 'data-s': st, 'data-order': id }, h('b', {}, raw(x.title)), h('p', {}, raw(customer ? shopName : name)), b1?.gift ? h('p', { class: 'sh-tag' }, '선물 받는 주소') : gift ? h('p', { class: 'sh-tag' }, '택배 선물') : x.order === 'ask' && x.trip ? h('p', { class: 'sh-tag' }, '여행 계획에서 왔어요') : null,
     x.order === 'ask' ? h('div', {}, x.photo ? photo(c, x.photo) : null, x.body ? h('p', {}, raw(x.body)) : null, x.area ? h('p', {}, raw(x.area)) : null) : drop ? h('div', {}, h('ul', { class: 'sh-items' }, ...drop.items.map((i) => h('li', {}, h('span', {}, raw(i.name)), h('span', { class: 'num' }, `${i.qty}개`), b1?.gift ? null : h('span', { class: 'num' }, fmtWon(i.price * i.qty))))),

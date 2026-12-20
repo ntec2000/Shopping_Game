@@ -65,5 +65,12 @@ export const queue = <T extends Deal1 & { at: number }>(list: readonly T[]) => [
 export const LOW = 3;
 export const lowStock = (list: readonly Goods[]) => list.filter((g) => g.st === 'on' && g.left >= 0 && g.left <= LOW);
 export const searchGoods = (list: readonly Goods[], q: string, kind: string, st: string, bizName: (b: string) => string) => { const t = q.trim().toLowerCase(); return list.filter((g) => (!kind || g.kind === kind) && (!st || g.st === st) && (!t || `${g.name} ${g.desc} ${bizName(g.biz)}`.toLowerCase().includes(t))); };
-export interface Center { shop: string; order: boolean; ask: boolean; stock: boolean }
-export const readCenter = (v: unknown): Center => { const c = plain(v) ? v : {}; return { shop: typeof c.shop === 'string' ? c.shop : '', order: c.order !== false, ask: c.ask !== false, stock: c.stock !== false }; };
+/** 운영자에게 보내는 실적: 이번 달 길마다 주문 수, 판 돈, 돌려준 돈. 손님과 상품은 넣지 않는다 */
+export type Share = Partial<Record<Channel, { n: number; won: number; back: number }>>;
+export function shareOf(rows: readonly Row[], shop: string, month: string): Share {
+  const out: Share = {};
+  for (const r of rows) if (r.shop === shop && r.day.slice(0, 7).replace('-', '') === month) { const o = out[r.ch] ??= { n: 0, won: 0, back: 0 }; o.n += r.n; o.won += r.won; o.back += r.back; }
+  return out;
+}
+export interface Center { shop: string; order: boolean; ask: boolean; stock: boolean; share: string[] }
+export const readCenter = (v: unknown): Center => { const c = plain(v) ? v : {}; return { shop: typeof c.shop === 'string' ? c.shop : '', order: c.order !== false, ask: c.ask !== false, stock: c.stock !== false, share: (Array.isArray(c.share) ? c.share : []).filter((x): x is string => typeof x === 'string').slice(0, 5) }; };

@@ -9,7 +9,7 @@ require_once __DIR__ . '/LocalHttp.php';
 final class Desk
 {
     public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
-    private const EMPTY = ['ai' => true, 'review' => false, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'reports' => [], 'stopped' => []];
+    private const EMPTY = ['ai' => true, 'review' => false, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
 
     public static function read(string $dir): array
     {

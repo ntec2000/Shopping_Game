@@ -4,6 +4,7 @@ require_once __DIR__ . '/LocalHttp.php';
 require_once __DIR__ . '/TalkAdmin.php';
 require_once __DIR__ . '/Person.php';
 require_once __DIR__ . '/Desk.php';
+require_once __DIR__ . '/Care.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -28,7 +29,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'helps', 'help', 'sales'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -42,7 +43,9 @@ final class Admins
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $me, 90, $now)) return self::slow();
             if ($do === 'list') return [200, self::view($all, $role)];
             if ($do === 'status') return $this->status($now);
-            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
+            if ($do === 'helps') return [200, ['helps' => Care::helps($this->cfg['dir'])]];
+            if ($do === 'sales') return [200, ['shops' => Care::sales($this->cfg['dir'])]];
+            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
 
             if ($do === 'release') { // 남이 먼저 적은 이름과 전화번호를 풀어 준다
                 $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
@@ -96,7 +99,7 @@ final class Admins
             foreach (glob($d . '/*.json') ?: [] as $f) { $v = json_decode((string) @file_get_contents($f), true); if (($v['day'] ?? null) === gmdate('Ymd', $now) && is_int($v['count'] ?? null)) $ai += $v['count']; }
         }
         $wait = $x['review'] ? count(array_filter($this->rooms()['shops'] ?? [], fn ($s) => $s['state'] === 'wait')) : 0;
-        return [200, $o + ['week' => $new === null ? null : $week, 'today' => $seen === null ? null : count($seen), 'aiToday' => $ai, 'shopsWaiting' => $wait, 'policy' => ['ai' => $x['ai'], 'review' => $x['review'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words']]]];
+        return [200, $o + ['week' => $new === null ? null : $week, 'today' => $seen === null ? null : count($seen), 'aiToday' => $ai, 'shopsWaiting' => $wait, 'helpsWaiting' => Care::waiting($this->cfg['dir']), 'tips' => Care::tips($this->cfg['dir'], $now), 'policy' => ['ai' => $x['ai'], 'review' => $x['review'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words']]]];
     }
     /** 이 시각 뒤의 값(밀리초)만. shortcut: 최근 1,000명까지만 센다, 하루 가입이나 사용자가 그보다 많아지면 DB에서 센다 @return ?list<int> */
     private function since(string $by, int $ms): ?array
@@ -158,6 +161,7 @@ final class Admins
             });
             return $n === null ? [404, self::err('NOT_FOUND', '이미 지운 공지예요.')] : $done($n['title']);
         }
+        if ($do === 'help') return ($r = Care::answer($dir, $q, $now)) === null ? $bad : ($r ? $done('#' . $q['id']) : [404, self::err('NOT_FOUND', '이미 지워진 요청이에요.')]);
         if ($do === 'report') {
             if (!is_string($q['key'] ?? null) || !preg_match('/^[0-9a-f]{16}$/D', $q['key']) || !in_array($q['state'] ?? null, ['open', 'hold', 'done'], true)) return $bad;
             Desk::edit($dir, function (array $x) use ($q) { unset($x['reports'][$q['key']]); if ($q['state'] !== 'open') $x['reports'][$q['key']] = $q['state']; $x['reports'] = array_slice($x['reports'], -2000, null, true); return $x; });
@@ -175,13 +179,13 @@ final class Admins
             return $done();
         }
         if ($do === 'shop') {
-            $room = $q['room'] ?? null;
-            if (!is_string($room) || strlen($room) > 255 || !preg_match('/^![A-Za-z0-9._~-]+(:[A-Za-z0-9.-]+(:\d{1,5})?)?$/D', $room) || !in_array($q['state'] ?? null, ['ok', 'hold'], true)) return $bad;
+            $room = $q['room'] ?? null; $why = $q['why'] ?? '';
+            if (!LocalHttp::text($why, 200, 0) || !is_string($room) || strlen($room) > 255 || !preg_match('/^![A-Za-z0-9._~-]+(:[A-Za-z0-9.-]+(:\d{1,5})?)?$/D', $room) || !in_array($q['state'] ?? null, ['ok', 'hold'], true)) return $bad;
             [$s, $r] = $this->admin('GET', '/v1/rooms/' . rawurlencode($room));
             if ($s !== 200 || ($r['room_type'] ?? null) !== self::SHOP) return [$s === 0 || $s >= 500 ? 502 : 404, self::err('NOT_FOUND', '가게를 찾지 못했어요.')];
             [$s] = ($this->http)('PUT', $this->api() . '/_matrix/client/v3/directory/list/room/' . rawurlencode($room), (string) ($this->cfg['adminToken'] ?? ''), ['visibility' => $q['state'] === 'ok' ? 'public' : 'private']);
             if ($s !== 200) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
-            Desk::edit($dir, function (array $x) use ($q, $room) { $x['shops'][$room] = $q['state']; return $x; });
+            Desk::edit($dir, function (array $x) use ($q, $room, $r, $why) { $x['shops'][$room] = $q['state']; unset($x['why'][$room]); if ($q['state'] === 'hold' && trim($why) !== '') $x['why'][$room] = ['owner' => $r['creator'] ?? null, 'why' => trim(LocalHttp::clean($why, 200))]; return $x; });
             return $done(LocalHttp::clean((string) ($r['name'] ?? ''), 50));
         }
         if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 넣으면 쓸 수 있어요.')];

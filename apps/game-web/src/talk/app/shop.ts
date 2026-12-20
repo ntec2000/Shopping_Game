@@ -2,6 +2,7 @@
  * 가게 톡의 규칙: 가게 소개, 오늘의 특가와 공동구매, 예약과 견적. 화면과 서버는 모른다.
  * 앱은 돈을 받지 않는다. 결제는 가게에서 한다.
  */
+import { bizNoOk } from './biz-no.ts';
 import { kitError } from '../kit/errors.ts';
 import { isCourier, isNo, cleanNo, REASONS, type Courier, type Reason } from './parcel.ts';
 import { bannedWord, maskPii } from './safety.ts';
@@ -39,6 +40,14 @@ export function openNow(t: Hours | null, now: number): 'open' | 'shut' | 'off' |
   if (!t) return null; const d = new Date(now + 9 * 3_600_000), m = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3)), at = d.getUTCHours() * 60 + d.getUTCMinutes(), a = m(t.open), b = m(t.shut), day = d.getUTCDay(), late = a >= b && at < b;
   if (t.off.includes(late ? (day + 6) % 7 : day)) return 'off'; return (a < b ? at >= a && at < b : late || at >= a) ? 'open' : 'shut';
 }
+/** 손님이 거래 상대를 알 수 있게 보여 주는 판매자 정보. 가게가 스스로 적어 공개한다 */
+export interface Seller { ceo: string; no: string; mail: string; addr: string; tel: string }
+export function readSeller(v: unknown): Seller | null { const s = obj(v), x = { ceo: txt(s.ceo, 30), no: txt(s.no, 12), mail: txt(s.mail, 40), addr: txt(s.addr, 100), tel: txt(s.tel, 20) }; return x.ceo && bizNoOk(x.no) && x.addr && /^\d[\d-]{6,18}\d$/.test(x.tel) ? x : null; }
+/** 하나라도 적었으면 통신판매업 번호를 뺀 나머지를 모두 적어야 한다 */
+export function putSeller(x: Seller): Seller | null {
+  if (!Object.values(x).some((t) => t.trim())) return null; const s = readSeller(x); if (s) return s;
+  throw kitError('invalid', !x.ceo.trim() || !x.addr.trim() ? '대표자 이름과 사업장 주소를 적어 주세요.' : !bizNoOk(x.no) ? '사업자등록번호를 다시 확인해 주세요.' : '연락처를 숫자와 줄표로 적어 주세요.');
+}
 export interface Faq { q: string; a: string }
 /** goal이 있으면 공동구매: 그 인원이 모여야 예약할 수 있다 */
 export interface Deal { id: string; title: string; was: number; now: number; until: number; left: number; goal: number; way: Way }
@@ -46,13 +55,13 @@ export type Way = 'pickup' | 'visit' | 'delivery';
 /** 배달·택배: 최소 주문 금액과 배달팁. 배달은 가게가 직접 한다 */
 export interface Dlv { min: number; tip: number }
 const readDlv = (v: unknown): Dlv | null => { const d = obj(v); return int(d.min, 0, MAX_WON) && int(d.tip, 0, 1_000_000) ? { min: d.min, tip: d.tip } : null; };
-export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null }
+export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null }
 
 /** 받은 가게 정보를 믿지 않고 다시 고른다 */
 export function readShop(v: unknown): Shop | null {
   const s = obj(v); if (typeof s.cat !== 'string' || !Object.hasOwn(CATS, s.cat)) return null;
   const list = (x: unknown, n: number) => (Array.isArray(x) ? x : []).slice(0, n).map(obj);
-  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 2) ? s.biz : '', time: readHours(s.time),
+  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 2) ? s.biz : '', time: readHours(s.time), seller: readSeller(s.seller),
     goods: list(s.goods, MAX_GOODS).map((g): Goods => { const biz = isBiz(g.biz, 3) ? g.biz : '', only = shopOnly(biz); return { name: txt(g.name, 40), price: g.price as number, was: int(g.was, 1, MAX_WON) && g.was > Number(g.price) ? g.was : 0, left: int(g.left, 0, 99_999) ? g.left : -1, st: pick(SALE, g.st, 'on'), kind: only && g.kind === 'parcel' ? 'booking' : pick(KINDS, g.kind, 'delivery'), biz, desc: txt(g.desc, 70), gift: only || (g.gift !== 'parcel' && g.gift !== 'voucher') ? '' : g.gift, say: txt(g.say, 60) }; }).filter((g) => g.name && int(g.price, 0, MAX_WON)),
     faq: list(s.faq, 10).map((f) => ({ q: txt(f.q, 40), a: txt(f.a, 300) })).filter((f) => f.q && f.a),
     deals: list(s.deals, 10).filter((d) => okId(d.id) && txt(d.title, 40) && int(d.was, 1, MAX_WON) && int(d.now, 0, d.was as number) && int(d.until, 0, 8e15) && int(d.left, 0, 9999) && int(d.goal, 0, 500))

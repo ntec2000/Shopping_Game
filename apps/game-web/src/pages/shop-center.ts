@@ -6,10 +6,11 @@ import { roomHref, talkPage } from '../talk/session.ts';
 import { sharedOf, stateOf, type MatrixClient } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { GIFTS, isTrip, KINDS, liveDeals, MAX_GOODS, offOf, openNow, putGoods, readKeys, SALE, SHOP, SHOP_DEAL, SHOP_DONE, SHOP_REVIEW, type Goods, type Kind } from '../talk/app/shop.ts';
-import { CENTER, CHANNELS, dayOf, guests, feeOf, isBack, lowStock, markPaid, monthOf, needs, netOf, paid, queue, readCenter, readMonth, SALES, searchGoods, sum, tabOf, TABS, week, type Center, type Month, type Row, type Tab } from '../talk/app/shop-center.ts';
+import { CENTER, CHANNELS, dayOf, guests, feeOf, isBack, lowStock, markPaid, monthOf, needs, netOf, paid, queue, readCenter, readMonth, SALES, searchGoods, shareOf, sum, tabOf, TABS, week, type Center, type Month, type Row, type Tab } from '../talk/app/shop-center.ts';
 import { allOrders, editSales, numOf, orderBox, quoteForm, realReviews, whenText, type Order } from '../talk/shop-order.ts';
 import { deskInfo, readDesk, type Desk } from '../talk/desk.ts';
 import { noticeList } from './notices.ts';
+import { care, type Mine } from '../talk/care.ts';
 import { action, confirmAction, dialog, field, link } from './club.ts';
 import { biz, bizPath, bizPick, checkCode, closeShop, dealForm, digits, labeled, myShops, needAdult, now, priceOf, select, shopForm, shopHref, WEEK, type View } from './shops.ts';
 
@@ -33,7 +34,7 @@ function goodsForm(c: MatrixClient, shop: string, B: Tree, old?: Goods) {
 }
 
 export function shopCenterPage() {
-  let page: Page = 'home', tab: Tab = 'delivery', kind = '', sale = '', month = '', pay = '', cur: MatrixClient | null = null, B: Tree | null = null, sig = '', asked = false, desk = readDesk(null);
+  let page: Page = 'home', tab: Tab = 'delivery', kind = '', sale = '', month = '', pay = '', cur: MatrixClient | null = null, B: Tree | null = null, sig = '', asked = false, desk = readDesk(null), why: Mine['why'] = {}; const told = new Map<string, string>();
   const find = h('input', { class: 'inp', type: 'search', placeholder: '상품 이름이나 분류', 'aria-label': '상품 찾기', maxlength: 40 }), goodsBox = h('div', { class: 'sh' }), box = h('div', { class: 'club sh sc' }); find.oninput = () => drawGoods();
   const pills = <T extends string>(label: string, list: readonly (readonly [T, string, number?])[], at: T, go: (v: T) => void) => h('div', { class: 'pc-pills', role: 'group', 'aria-label': label }, ...list.map(([k, n, x]) => h('button', { type: 'button', 'aria-pressed': String(at === k), onclick: () => { go(k); draw(true); } }, h('span', {}, n), x ? h('b', { class: 'sc-n' }, raw(String(x))) : null)));
   const to = (p: Page, t?: Tab) => { page = p; if (t) tab = t; draw(true); scrollTo(0, 0); };
@@ -45,6 +46,11 @@ export function shopCenterPage() {
   const fansOf = (v: View) => Math.max(0, Object.values(v.room!.members).filter((m) => m.membership === 'join').length - 1);
   const put = async (c: MatrixClient, id: string, edit: (l: Goods[]) => Goods[]) => { const s = now(c, id).shop; await c.setState(id, SHOP, { ...s, goods: edit(s.goods) }); };
 
+  /** 켜 둔 가게의 이번 달 실적을 보낸다. 바뀐 것이 없으면 보내지 않는다 */
+  const share = async (c: MatrixClient, v: View) => {
+    const month = monthOf(Date.now()), q = { do: 'share', room: v.id, month, rows: shareOf(months(c).flatMap((x) => x.m.rows), v.id, month), wait: ordersOf(c, v.id).filter(needs).length }, s = JSON.stringify(q);
+    if (told.get(v.id) === s) return; told.set(v.id, s); try { await care(c, q); } catch (e) { told.delete(v.id); throw e; }
+  };
   const home = (c: MatrixClient, v: View, os: Order[]) => {
     const t = Date.now(), ms = months(c), rows = ms.flatMap((x) => x.m.rows).filter((r) => r.shop === v.id), days = week(rows, t), top = Math.max(1, ...days.map((d) => d.won)), today = days[6]!.won, mine = rows.filter((r) => r.day.startsWith(dayOf(t).slice(0, 7))), due = mine.filter((r) => !paid(r));
     const n = (k: Tab) => os.filter((o) => needs(o) && inTab(o, k) && (k === 'back' || !isBack(o) || o.state !== 'done')).length, g = guests(ms, v.id, t), open = openNow(v.shop.time, t), low = lowStock(v.shop.goods);
@@ -98,8 +104,10 @@ export function shopCenterPage() {
       if (k !== 'stock') await c.call(el.checked ? 'DELETE' : 'PUT', `/pushrules/global/override/com.kkakkabatalk.shop.${k}`, el.checked ? undefined : { actions: [], conditions: [{ kind: 'event_match', key: 'content.com\\.kkakkabatalk\\.order.to', pattern: k }] }).catch((e: unknown) => { if (!el.checked || (e as { status?: number }).status !== 404) throw e; });
       await save(c, { [k]: el.checked }); toast('알림 설정을 바꿨어요.'); })().catch(() => { el.checked = !el.checked; toast('바꾸지 못했어요. 다시 눌러 주세요.', 'err'); }).finally(() => { el.disabled = false; }); }; return h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, name), h('small', {}, note)), el); };
     return [list.length > 1 ? h('h2', {}, '가게 바꾸기') : null, list.length > 1 ? h('ul', { class: 'sh-list' }, ...list.map((y) => h('li', { class: 'sc-line' }, h('b', {}, raw(y.name)), y.id === v.id ? h('small', {}, '지금 보는 가게') : action('이 가게로', async () => { await save(c, { shop: y.id }); page = 'home'; draw(true); }, 'btn--ghost btn--sm')))) : null,
-      h('h2', {}, '가게 정보'), h('dl', { class: 'sh-dl sc-card' }, ...([['가게 이름', raw(v.name)], ['동네', raw(s.area)], ['영업 시간', s.time ? `${s.time.open} ~ ${s.time.shut}` : '아직 안 적었어요'], ['배달 최소 금액', s.dlv ? fmtWon(s.dlv.min) : '배달 안 함'], ['배달팁', s.dlv ? fmtWon(s.dlv.tip) : '-']] as const).map(([k, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, t)))), action('가게 정보 고치기', async () => shopForm(c, now(c, v.id)), ''),
+      h('h2', {}, '가게 정보'), h('dl', { class: 'sh-dl sc-card' }, ...([['가게 이름', raw(v.name)], ['동네', raw(s.area)], ['영업 시간', s.time ? `${s.time.open} ~ ${s.time.shut}` : '아직 안 적었어요'], ['배달 최소 금액', s.dlv ? fmtWon(s.dlv.min) : '배달 안 함'], ['배달팁', s.dlv ? fmtWon(s.dlv.tip) : '-'], ['판매자 정보', s.seller ? raw(`${s.seller.ceo} · ${s.seller.no}`) : '아직 안 적었어요']] as const).map(([k, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, t)))), action('가게 정보 고치기', async () => shopForm(c, now(c, v.id)), ''),
       h('h2', {}, '알림'), flip('order', PUSH.order, '손님이 주문하거나 예약하면 알려요.'), flip('ask', PUSH.ask, '손님이 묻거나 견적을 요청하면 알려요.'), flip('stock', '재고 알림', '재고가 3개 이하로 남으면 알려요.'),
+      (() => { const el = h('input', { type: 'checkbox', role: 'switch', checked: x.share.includes(v.id) }); el.onchange = () => { el.disabled = true; void (async () => { if (el.checked) await share(c, v); else { told.delete(v.id); await care(c, { do: 'unshare', room: v.id }); } const rest = readCenter(c.account.get(CENTER)).share.filter((y) => y !== v.id); await save(c, { share: el.checked ? [...rest, v.id] : rest }); toast(el.checked ? '이번 달 실적을 운영자에게 보냈어요.' : '운영자에게 보낸 실적을 지웠어요.'); })().catch((e: Error) => { el.checked = !el.checked; toast(e.message, 'err'); }).finally(() => { el.disabled = false; }); };
+        return h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, '운영자에게 실적 보내기'), h('small', {}, '이번 달 주문 수와 매출, 돌려준 돈, 처리할 주문 수만 보내요. 손님과 상품은 보내지 않아요. 판매자센터를 열 때 새로 보내고, 끄면 바로 지워요.')), el); })(),
       h('div', { class: 'sh-top' }, action('가게 하나 더 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); }), action('가게 닫기', async () => closeShop(c, v.id)))];
   };
   const draw = (force = false) => {
@@ -107,9 +115,9 @@ export function shopCenterPage() {
     if (!v) { set(box, h('p', { class: 'empty' }, '아직 연 가게가 없어요. 가게를 열면 여기서 상품과 주문을 관리해요.'), action('가게 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); }, ''), link('가게 톡', '#/shops')); sig = ''; return; }
     const os = ordersOf(c, v.id), s = JSON.stringify([page, list.map((x) => x.id), v.id, v.name, v.shop, fansOf(v), v.room!.msgs.length, !!B, [...c.rooms.values()].filter((r) => r.invite).length, os.map((o) => [o.id, o.state, o.mine, o.theirs]), [...c.account].filter(([k]) => k === CENTER || k.startsWith(SALES)), Math.floor(Date.now() / 60_000)]);
     if (!force && s === sig) return; sig = s; const typing = document.activeElement === find, spot = find.selectionStart;
-    set(box, pills('판매자센터 메뉴', PAGES.map(([k, t]) => [k, t, k === 'orders' ? os.filter((o) => needs(o) && tabOf(o) !== 'ask').length : k === 'fans' ? os.filter((o) => needs(o) && tabOf(o) === 'ask').length : 0] as const), page, (k) => { page = k; }), ...(page === 'home' ? [desk.hold.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 이 가게를 잠시 보류했어요. 가게 찾기에 나오지 않아요. 단골과 받은 주문은 그대로예요.') : desk.review && !desk.ok.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 가게를 확인하고 있어요. 승인되면 가게 찾기에 나와요.') : null, ...home(c, v, os), ...(sellerNews(desk))] : page === 'goods' ? goods(c, v) : page === 'orders' ? orders(c, v, os) : page === 'fans' ? fans(c, v, os) : page === 'sales' ? sales(c, v) : setup(c, v, list)));
+    set(box, pills('판매자센터 메뉴', PAGES.map(([k, t]) => [k, t, k === 'orders' ? os.filter((o) => needs(o) && tabOf(o) !== 'ask').length : k === 'fans' ? os.filter((o) => needs(o) && tabOf(o) === 'ask').length : 0] as const), page, (k) => { page = k; }), ...(page === 'home' ? [desk.hold.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 이 가게를 잠시 보류했어요. 가게 찾기에 나오지 않아요. 단골과 받은 주문은 그대로예요.', why[v.id] ? h('span', {}, raw(' '), h('b', {}, '이유'), raw(`: ${why[v.id]}`)) : null, h('div', {}, link('운영자에게 도움 요청', '#/help'))) : desk.review && !desk.ok.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 가게를 확인하고 있어요. 승인되면 가게 찾기에 나와요.') : null, ...home(c, v, os), ...(sellerNews(desk))] : page === 'goods' ? goods(c, v) : page === 'orders' ? orders(c, v, os) : page === 'fans' ? fans(c, v, os) : page === 'sales' ? sales(c, v) : setup(c, v, list)));
     for (const b of box.querySelectorAll<HTMLElement>('.pc-pills > [aria-pressed=true]')) { const p = b.parentElement!, x = b.getBoundingClientRect(), y = p.getBoundingClientRect(); if (x.right > y.right || x.left < y.left) p.scrollLeft += x.left - y.left - 40; }
     if (typing) { find.focus(); find.setSelectionRange(spot, spot); }
   };
-  return talkPage('판매자센터', (c) => { cur = c; if (!asked) { asked = true; void biz().then((x) => { B = x; draw(); }, () => { asked = false; }); void deskInfo().then((d) => { desk = d; draw(true); }); } draw(); return [box]; });
+  return talkPage('판매자센터', (c) => { cur = c; if (!asked) { asked = true; void biz().then((x) => { B = x; draw(); }, () => { asked = false; }); void deskInfo().then((d) => { desk = d; draw(true); }); void care<Mine>(c, { do: 'mine' }).then((m) => { why = m.why; draw(true); }, () => {}); for (const y of myShops(c)) if (readCenter(c.account.get(CENTER)).share.includes(y.id)) void share(c, y).catch(() => {}); } draw(); return [box]; });
 }

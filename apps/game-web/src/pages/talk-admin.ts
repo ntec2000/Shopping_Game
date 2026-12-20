@@ -11,18 +11,23 @@ import type { MatrixClient } from '../talk/matrix.ts';
 import { confirmAction } from './club.ts';
 import { noticeList } from './notices.ts';
 import { WEEK } from './shops.ts';
+import { helpOrder, helpWhen } from './help.ts';
+import { KINDS, type Help } from '../talk/care.ts';
+import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
 
 type Role = 'owner' | 'admin' | null;
 interface View { role: Role; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
 type State = 'open' | 'hold' | 'done';
 interface Report { key: string; state: State; at: string | null; roomId: string | null; reporter: string | null; sender?: string | null; reason: string | null }
-interface Status { server: Record<'users' | 'rooms' | 'mediaMb', number | null>; reports: Report[] | null; week: number[] | null; today: number | null; aiToday: number | null; shopsWaiting: number; policy: unknown }
+interface Status { server: Record<'users' | 'rooms' | 'mediaMb', number | null>; reports: Report[] | null; week: number[] | null; today: number | null; aiToday: number | null; shopsWaiting: number; helpsWaiting: number; tips: Record<'show' | 'pick' | 'ai' | 'link', number>; policy: unknown }
+interface Sale { room: string; owner: string; name: string; wait: number; at: number; months: Record<string, Share> }
+type Ask = Help & { user: string };
 interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
-type Tab = 'home' | 'members' | 'reports' | 'shops' | 'notices' | 'policy' | 'admins';
-const TABS: [Tab, string][] = [['home', '현황'], ['members', '회원'], ['reports', '신고'], ['shops', '가게와 대화방'], ['notices', '공지'], ['policy', '정책'], ['admins', '관리자']];
+type Tab = 'home' | 'members' | 'reports' | 'helps' | 'sales' | 'shops' | 'notices' | 'policy' | 'admins';
+const TABS: [Tab, string][] = [['home', '현황'], ['members', '회원'], ['reports', '신고'], ['helps', '도움 요청'], ['shops', '가게와 대화방'], ['sales', '가게 실적'], ['notices', '공지'], ['policy', '정책'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
-const DID: Record<string, string> = { owner: '총관리자로 정함', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
 async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
   const r = await fetch('/talk-api/my-admin.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.session.token}` }, body: JSON.stringify(q), signal: AbortSignal.timeout(30000) });
@@ -57,11 +62,12 @@ export function talkAdminPage(): Page {
 
     const home = () => {
       const p = readPolicy(st.policy), week = st.week, top = Math.max(1, ...(week ?? [])), today = new Date(Date.now() + 9 * 3_600_000).getUTCDay(), kpi = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
-      const todo = ([['처리할 신고', open(), 'reports'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
+      const todo = ([['처리할 신고', open(), 'reports'], ['답할 도움 요청', st.helpsWaiting, 'helps'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
       return [sheet('처리할 일', ...(todo.length ? todo.map(([t, n, k]) => h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to(k) }, h('span', {}, h('span', {}, t), raw(` ${n}`)))) : [note('지금 처리할 일이 없어요.')])),
         h('div', { class: 'sc-kpis' }, kpi('전체 회원', st.server.users), kpi('오늘 쓴 사람', st.today), kpi('대화방', st.server.rooms), kpi('오늘 AI 사용', p.ai ? st.aiToday : 0), kpi('올린 파일', st.server.mediaMb, 'MB'), kpi('들어온 신고', st.reports?.length ?? null)),
         sheet('최근 7일 새 회원', week ? h('ol', { class: 'sc-bars' }, ...week.map((n, i) => h('li', { 'data-now': i === 6 ? '1' : undefined }, h('small', {}, raw(num(n))), h('i', { 'aria-hidden': 'true', style: `height:${Math.max(2, n / top * 96)}px` }), h('span', {}, i === 6 ? '오늘' : WEEK[(today + 1 + i) % 7]!)))) : note('숫자를 불러오지 못했어요.')),
-        note('주문, 배달, 선물, 예약은 손님과 가게의 대화 안에만 있어서 관리자도 볼 수 없어요. 가게는 판매자센터에서 처리해요.')];
+        sheet('답장 조언 (최근 7일)', h('div', { class: 'sc-kpis' }, kpi('보여 준 횟수', st.tips.show), kpi('문구를 고른 횟수', st.tips.pick), kpi('AI에게 부탁한 횟수', st.tips.ai), kpi('바로 가기를 누른 횟수', st.tips.link)), note('누가 썼는지는 남기지 않고 횟수만 세요.')),
+        note('주문, 배달, 선물, 예약은 손님과 가게의 대화 안에만 있어서 관리자도 볼 수 없어요. 문제가 생긴 주문은 도움 요청으로 들어와요.')];
     };
     const members = () => {
       const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'stopped' = '', n = 0;
@@ -89,10 +95,36 @@ export function talkAdminPage(): Page {
           h('div', { class: 'adm-acts' }, ...(['done', 'hold', 'open'] as const).filter((s) => s !== r.state).map((s) => s === 'open' || r.state === 'open' ? move(r, s) : null), r.sender && r.sender !== me ? actBtn('이용 정지', 'btn--ghost btn--sm', async () => { if (await limit('suspend', r.sender!) && r.state === 'open') { await ask(c, { do: 'report', key: r.key, state: 'done' }); await again(); } }) : null)))) : note('들어온 신고가 없어요.'),
         note('이용 정지를 누르면 그 신고는 처리 완료가 돼요. 정지는 회원 화면에서 풀 수 있어요.'))];
     };
+    const helps = () => {
+      const out = h('div', {}, note('불러오는 중')), t = turn;
+      const row = (x: Ask) => {
+        const say = h('textarea', { class: 'inp', maxlength: 500, 'aria-label': '답할 내용' }); say.value = x.say;
+        const send = (state: 'open' | 'done', label: string, cls: string) => actBtn(label, cls, async () => { if (state === 'done' && !say.value.trim()) throw new Error('답할 내용을 적어 주세요.'); await ask(c, { do: 'help', id: x.id, state, say: say.value.trim() }); toast(state === 'done' ? '답을 보냈어요.' : '대기로 되돌렸어요.'); await again(); });
+        return h('li', { class: 'adm-row' }, h('b', {}, KINDS[x.kind] ?? KINDS.other), h('small', {}, raw(`${tr('보낸 사람')} ${id(x.user)} · `), helpWhen(x.at)), h('p', {}, raw(x.text)), x.order ? helpOrder(x.order) : null, tag(x.state === 'open' ? '처리 대기' : '처리 완료', x.state === 'open' ? 'open' : 'ok'), say,
+          h('div', { class: 'adm-acts' }, send('done', x.state === 'open' ? '답 보내기' : '답 고치기', 'btn--sm'), x.state === 'done' ? send('open', '대기로 되돌리기', 'btn--ghost btn--sm') : null));
+      };
+      void ask<{ helps: Ask[] }>(c, { do: 'helps' }).then(async (r) => { await askNicks(r.helps.map((x) => x.user)); if (t === turn) set(out, r.helps.length ? h('ul', { class: 'gd-devices' }, ...r.helps.map(row)) : note('들어온 도움 요청이 없어요.')); }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
+      return [sheet('도움 요청', note('주문 정보는 보낸 사람이 붙인 것이에요. 가게의 말도 들어 보고 답해 주세요. 돈은 가게가 직접 돌려줘요.'), out)];
+    };
+    const sales = () => {
+      const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn, rate = readPolicy(st.policy).fee, month = monthOf(Date.now());
+      type Line = { k: Channel; n: number; net: number; fee: number };
+      const won = (n: number) => `${n.toLocaleString(locale())}원`, add = (l: Line[], k: 'n' | 'net' | 'fee') => l.reduce((a, r) => a + r[k], 0);
+      const lines = (s?: Share): Line[] => (Object.entries(s ?? {}) as [Channel, { n: number; won: number; back: number }][]).map(([k, r]) => ({ k, n: r.n, net: r.won - r.back, fee: Math.round(Math.max(0, r.won - r.back) * rate[FEE_OF[k]] / 100) }));
+      void ask<{ shops: Sale[] }>(c, { do: 'sales' }).then(async ({ shops: l }) => {
+        await askNicks(l.map((s) => s.owner)); if (t !== turn) return;
+        const all = l.flatMap((s) => lines(s.months[month])), n = add(all, 'n'), by = (Object.keys(CHANNELS) as Channel[]).map((k) => ({ k, n: add(all.filter((r) => r.k === k), 'n') })).filter((r) => r.n).sort((a, b) => b.n - a.n);
+        set(out, sheet('이번 달 가게 실적', note('실적 보내기를 켠 가게가 스스로 보낸 숫자예요. 이용을 마친 주문만 세고, 손님과 상품은 보이지 않아요.'), h('div', { class: 'sc-kpis' }, ...([['보낸 가게', raw(num(l.length))], ['주문', raw(num(n))], ['매출', won(add(all, 'net'))], ['셈한 수수료', won(add(all, 'fee'))]] as const).map(([k, v]) => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, v))))),
+          by.length ? sheet('어떤 주문이 많은가요?', h('ul', { class: 'adm-share' }, ...by.map((r) => h('li', {}, h('span', {}, CHANNELS[r.k]), h('i', { 'aria-hidden': 'true', style: `width:${Math.max(2, r.n / n * 100)}%` }), h('b', {}, raw(`${Math.round(r.n / n * 100)}% · ${num(r.n)}`)))))) : null,
+          sheet('가게마다', l.length ? h('ul', { class: 'gd-devices' }, ...l.map((s) => { const r = lines(s.months[month]); return h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · ${when(s.at * 1000)}`)), s.wait ? tag(`처리할 주문 ${s.wait}건`, 'wait') : null,
+            r.length ? h('dl', { class: 'sh-dl' }, ...r.map((x) => h('div', {}, h('dt', {}, CHANNELS[x.k]), h('dd', {}, h('span', {}, `주문 ${x.n}건`), raw(' · '), h('span', {}, won(x.net)))))) : note('이번 달 실적이 아직 없어요.'), h('small', {}, h('span', {}, '셈한 수수료'), raw(' '), h('span', {}, won(add(r, 'fee'))))); })) : note('아직 실적을 보낸 가게가 없어요. 사장님이 판매자센터의 가게 설정에서 켜면 보여요.')));
+      }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
+      return [out];
+    };
     const shops = () => {
       const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn;
       void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
-        await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { if (state === 'hold' && !confirm(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 돼요. 단골과의 대화와 받은 주문은 그대로예요.'))) return; await ask(c, { do: 'shop', room: s.room, state }); toast('가게 상태를 바꿨어요.'); await again(); });
+        await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const why = state === 'hold' ? prompt(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 되고, 단골과의 대화와 받은 주문은 그대로예요. 사장님에게 보여 줄 이유를 적어 주세요.')) : ''; if (why === null) return; await ask(c, { do: 'shop', room: s.room, state, why: why.slice(0, 200) }); toast('가게 상태를 바꿨어요.'); await again(); });
         set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null)))) : note('아직 가게가 없어요.')),
           sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
@@ -129,12 +161,12 @@ export function talkAdminPage(): Page {
         ...(owner() ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (sure('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), note('관리자는 회원, 신고, 가게, 공지를 맡아요. 정책을 바꾸고 관리자를 지정하는 일은 총관리자만 할 수 있어요.')] : [])),
         sheet('관리 기록', view.log.length ? h('ul', { class: 'gd-devices' }, ...view.log.map((x) => h('li', {}, h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)}${x.user ? ` → ${id(x.user)}` : ''}${x.what ? ` · ${x.what}` : ''} · ${when(x.at * 1000)}`))))) : note('아직 기록이 없어요.'))];
     };
-    const SHOW = { home, members, reports, shops, notices, policy, admins };
+    const SHOW = { home, members, reports, helps, sales, shops, notices, policy, admins };
     const draw = async () => {
       turn++;
       if (!view.role) { set(root, sheet('관리자', h('p', {}, '관리자만 볼 수 있는 화면이에요.'))); return; }
       const left = head.firstElementChild?.scrollLeft ?? 0;
-      set(head, pills('관리자 메뉴', TABS.map(([k, t]) => [k, t, k === 'reports' ? open() : k === 'shops' ? st.shopsWaiting : 0] as const), tab, (k) => to(k)())); set(body, ...SHOW[tab]()); head.firstElementChild!.scrollLeft = left;
+      set(head, pills('관리자 메뉴', TABS.map(([k, t]) => [k, t, k === 'reports' ? open() : k === 'helps' ? st.helpsWaiting : k === 'shops' ? st.shopsWaiting : 0] as const), tab, (k) => to(k)())); set(body, ...SHOW[tab]()); head.firstElementChild!.scrollLeft = left;
       head.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     set(root, note('불러오는 중'));

@@ -58,5 +58,5 @@ test('장부: 하루·방법마다 한 줄, 반품, 받은 돈, 단골 통계', 
 });
 test('상품 찾기, 재고 알림, 설정 읽기', () => {
   assert.deepEqual(lowStock(shop.goods).map((x) => x.name), ['묵']); assert.deepEqual(searchGoods(shop.goods, '신선', '', 'on', (b) => b === 'K03.0.0' ? '신선식품' : '').length, 6); assert.deepEqual(searchGoods(shop.goods, '', 'stay', '', () => '').map((x) => x.name), ['방']);
-  assert.deepEqual(readCenter(null), { shop: '', order: true, ask: true, stock: true }); assert.equal(readCenter({ order: false }).order, false);
+  assert.deepEqual(readCenter(null), { shop: '', order: true, ask: true, stock: true, share: [] }); assert.equal(readCenter({ order: false }).order, false);
 });

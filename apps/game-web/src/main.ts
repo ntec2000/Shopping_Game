@@ -99,6 +99,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
     if (TALK && route === '#/notices') return [route, lazy('공지사항', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];
+    if (TALK && route === '#/help') return [route, lazy('도움 요청', () => import('./pages/help.ts').then((x) => x.helpPage()))];
     if (route === '#/my-info') return [route, lazy('개인정보와 약관', () => import('./pages/welcome.ts').then((x) => x.myInfoPage()))];
     if (TALK && route === '#/talk-admin') return [route, lazy('관리자', () => import('./pages/talk-admin.ts').then((x) => x.talkAdminPage()))];
     if (route === '#/anniv') return [route, lazy('기념일', () => import('./pages/anniv.ts').then((x) => x.annivPage()))];

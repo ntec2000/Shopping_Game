@@ -39,4 +39,5 @@
 .sc-left[data-low] { color: #c2255c; font-weight: 700; } [data-theme=dark] .sc-left[data-low] { color: #ff8fb3; } .sc-order { display: grid; gap: 6px; }
 .sc-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; } .sc-line span { overflow-wrap: anywhere; white-space: pre-wrap; }
 .sc-sale { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 0; } .sc-sale div { display: grid; } .sc-sale small { color: var(--ink-2); }
-.club .sc-flip { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; } .sc-flip span { display: grid; } .sc-flip small { color: var(--ink-2); } .sc details summary { min-height: 44px; display: flex; align-items: center; }
+.club .sc-flip { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; } .sc-flip input { flex: none; } .sc-flip span { display: grid; } .sc-flip small { color: var(--ink-2); } .sc details summary { min-height: 44px; display: flex; align-items: center; }
+.sh-who summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; } .sh-who ul { padding-inline-start: 18px; }
