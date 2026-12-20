@@ -29,7 +29,7 @@ export const CTX_DEFAULT: CtxPrefs = { on: false, consentVersion: 0, consentAt: 
 export const giveCtxConsent = (p: CtxPrefs, now: number): CtxPrefs => ({ ...p, on: true, consentVersion: CTX_CONSENT_VERSION, consentAt: now });
 export const withdrawCtxConsent = (p: CtxPrefs): CtxPrefs => ({ ...p, on: false, consentVersion: 0, consentAt: 0 });
 export const muteTopic = (p: CtxPrefs, topic: string): CtxPrefs =>
-  (p.muted.includes(topic) ? p : { ...p, muted: [...p.muted, topic].slice(-50) });
+  (p.muted.includes(topic) ? p : { ...p, muted: [...p.muted, topic].slice(-100) });
 export const ctxActive = (p: CtxPrefs) => p.on && p.consentVersion === CTX_CONSENT_VERSION;
 
 /* ── 카드 목록 (서버에서 내려받음, 기기에서 검사) ── */
