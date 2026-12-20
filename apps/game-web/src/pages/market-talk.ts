@@ -9,6 +9,7 @@ import { KitError } from '../talk/kit/errors.ts';
 import { maskPii } from '../talk/app/safety.ts';
 import { bumpedAt, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
+import { openMeet } from '../talk/meet.ts';
 import { action, clubGate, confirmAction, dialog, events, field, inviteButton, isAdult, link, photoInput, photos, record, safeText, str, strings, uploadPhotos, userId } from './club.ts';
 
 const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status', BUMP = 'com.kkakkabatalk.bump', LIKES = 'com.kkakkabatalk.likes', DAY = 86_400_000;
@@ -17,6 +18,12 @@ interface Item { room: Room; event: string; listing: Listing; buyer: string; at:
 function direct(r: Room, me: string, peer: string) {
   const ids = Object.keys(r.members).filter((u) => /^(join|invite)$/.test(r.members[u]!.membership));
   return !r.encrypted && !r.invite && ids.length === 2 && ids.includes(me) && ids.includes(peer);
+}
+/** 상대와의 1:1 대화방. 없으면 만든다. 방이 먼저 보이고 초대한 사람은 조금 뒤에 보이므로 둘 다 나타날 때까지 잠깐 기다린다 */
+async function dmRoom(c: MatrixClient, peer: string): Promise<Room> {
+  const dm = await c.openDm(peer);
+  for (let i = 0; i < 80; i++) { const r = c.rooms.get(dm); if (r && direct(r, c.session.userId, peer)) return r; await new Promise((resolve) => setTimeout(resolve, 100)); }
+  throw new KitError('wait', '판매자와의 1:1 대화방이 준비된 뒤 다시 시도해 주세요.');
 }
 const needAdult = (c: MatrixClient) => { if (!isAdult(c)) throw new KitError('ownerOnly', '나이를 알 수 없거나 19세 미만이면 판매·가격 제안을 할 수 없어요.'); };
 const likesOf = (c: MatrixClient) => strings(c.account.get(LIKES)?.ids, 300), nameOf = (r: Room, u: string) => (r.members[u]?.name || u).slice(0, 50);
@@ -78,19 +85,17 @@ function openItem(c: MatrixClient, item: Item) {
     add('판매 글 삭제', async () => confirmAction('판매 글을 삭제할까요? 되돌릴 수 없어요.', async () => { await c.remove(id, event, txnId()); close(); }));
   } else {
     if (l.status === 'selling') add('판매자와 대화하기', async () => { const dm = await c.openDm(l.seller); close(); location.hash = roomHref(dm); }, '');
+    if (isAdult(c) && l.status !== 'sold') add('거래 약속 잡기', async () => { needAdult(c); const room = await dmRoom(c, l.seller); openMeet(c, room, { first: { title: l.title }, trade: true, after: () => { close(); location.hash = roomHref(room.id); } }); });
     if (isAdult(c) && l.status === 'selling' && l.price > 0) add('1:1로 가격 제안', async () => {
         const price = field('제안 가격', 9); price.setAttribute('inputmode', 'numeric');
         dialog('판매자에게만 보내요', [price], async () => {
           needAdult(c); const current = itemsOf(r).find((x) => x.event === event); if (!current) throw new KitError('invalid', '물건을 찾을 수 없어요.');
-          const dm = await c.openDm(l.seller);
-          for (let i = 0; i < 40 && !c.rooms.has(dm); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-          const room = c.rooms.get(dm);
-          if (!room || !direct(room, me, l.seller)) throw new KitError('wait', '판매자와의 1:1 대화방이 준비된 뒤 다시 시도해 주세요.');
+          const room = await dmRoom(c, l.seller);
           // 예전 제안이 더 있으면 먼저 읽어 하루 제한을 확인한다.
           while (room.prev && (!room.msgs.length || room.msgs[0]!.ts > Date.now() - 86400000)) await c.older(room);
           const count = events(room).filter((e) => e.sender === me && !e.redacted && e.origin_server_ts >= Date.now() - 86400000 && record(e.content[OFFER]).listingId === l.id && record(e.content[OFFER]).action === 'offer').length;
           if (!/^\d{1,9}$/.test(price.value)) throw new KitError('invalid', '가격은 숫자로 넣어 주세요.');
-          await c.event(dm, 'm.room.message', offerContent(current.listing, Number(price.value), count), txnId()); close(); location.hash = roomHref(dm);
+          await c.event(room.id, 'm.room.message', offerContent(current.listing, Number(price.value), count), txnId()); close(); location.hash = roomHref(room.id);
         });
     });
     add('신고', async () => { const msg = r.msgs.find((x) => x.id === event); if (msg) openReport(c, r, msg); });

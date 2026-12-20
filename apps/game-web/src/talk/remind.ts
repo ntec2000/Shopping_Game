@@ -2,12 +2,13 @@
 import { toast } from '../ui/dom.ts';
 import { CAL, dueReminders, ROOM_EVENT, validate, type CalEvent } from './app/calendar.ts';
 import { sharedOf, type MatrixClient } from './matrix.ts';
+import { settled } from './meet-data.ts';
 
 /** 남이 올린 방 일정도 섞이므로 모양이 맞는 것만 쓴다 */
 const clean = (v: unknown): CalEvent[] => { try { const e = v as CalEvent; return typeof e?.id === 'string' && typeof e.title === 'string' ? [validate(e)] : []; } catch { return []; } };
 export const myEvents = (c: MatrixClient): CalEvent[] => { const l = c.account.get(CAL)?.events; return Array.isArray(l) ? l.flatMap(clean) : []; };
 export const roomEvents = (c: MatrixClient): CalEvent[] => [...c.rooms.values()].filter((r) => !r.invite)
-  .flatMap((r) => sharedOf(r, ROOM_EVENT).flatMap((e) => clean({ ...e.content, id: e.state_key, route: undefined })).map((e) => ({ ...e, roomId: r.id })));
+  .flatMap((r) => sharedOf(r, ROOM_EVENT).filter((e) => settled(r, e)).flatMap((e) => clean({ ...e.content, id: e.state_key, route: undefined })).map((e) => ({ ...e, roomId: r.id })));
 
 export function watchReminders(c: MatrixClient): () => void {
   let last = Date.now();
