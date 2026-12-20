@@ -113,7 +113,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-ai { margin: 8px 0; padding-left: 0; list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; } .talk-ai li { padding: 6px 0; }
 .talk-nav { padding: 12px 0; }
 
-.talk-check { margin: 8px 0; text-align: center; font-size: 3rem; font-weight: 800; letter-spacing: .1em; color: var(--ink); }
+.talk-number { margin: 8px 0; text-align: center; font-size: 3rem; font-weight: 800; letter-spacing: .1em; color: var(--ink); }
 .talk-log p a { color: inherit; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .talk-log { touch-action: manipulation; }
 .talk-log button.talk-quote { border-width: 0 0 0 3px; background: none; font: inherit; font-size: .875rem; text-align: start; min-height: 32px; cursor: pointer; }

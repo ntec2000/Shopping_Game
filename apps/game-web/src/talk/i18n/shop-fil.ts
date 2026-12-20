@@ -6849,4 +6849,10 @@ export const shopFil: Record<string, string> = {
   "풀었어요. 쓰고 있던 계정은 {0}예요.": "Naalis na. Ginagamit ito ng {0}.",
   "이 이름과 전화번호를 쓰는 계정이 없어요.": "Walang account na gumagamit ng pangalan at numerong ito.",
   "이 이름과 전화번호의 중복을 풀까요?": "Alisin ang doble para sa pangalan at numerong ito?",
+  "간편 로그인으로 본인 확인": "Kumpirmahin gamit ang social login",
+  "새 창에서 가입할 때 쓴 간편 로그인을 한 번 더 하고 돌아와 주세요. 그러면 탈퇴할 수 있어요.": "Sa bagong window, mag-log in ulit gamit ang serbisyong ginamit mo sa pag-sign up, saka bumalik dito para isara ang account.",
+  "본인 확인이 아직 안 됐어요. [간편 로그인으로 본인 확인]을 먼저 마쳐 주세요.": "Hindi ka pa nakumpirma. Tapusin muna ang [Kumpirmahin gamit ang social login].",
+  "톡 서버의 답을 받지 못했어요. 이 창을 닫지 말고 다시 눌러 주세요.": "Walang tugon mula sa Talk server. Huwag isara ang window na ito at pindutin ulit.",
+  "동의를 거두려면 탈퇴해 주세요. 탈퇴하면 계정과 정보가 지워지고 되돌릴 수 없어요.": "Para bawiin ang pahintulot, isara ang account. Mabubura ang account at impormasyon at hindi na maibabalik.",
+  "같은 간편 로그인 계정으로는 다시 가입할 수 없어요.": "Hindi ka na makakapag-sign up ulit gamit ang parehong social login account.",
 };

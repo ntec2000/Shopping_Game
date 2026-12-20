@@ -6012,4 +6012,10 @@ export const shopEn: Record<string, string> = {
   "풀었어요. 쓰고 있던 계정은 {0}예요.": "Cleared. It was used by {0}.",
   "이 이름과 전화번호를 쓰는 계정이 없어요.": "No account uses this name and phone number.",
   "이 이름과 전화번호의 중복을 풀까요?": "Clear the duplicate for this name and phone number?",
+  "간편 로그인으로 본인 확인": "Confirm with social login",
+  "새 창에서 가입할 때 쓴 간편 로그인을 한 번 더 하고 돌아와 주세요. 그러면 탈퇴할 수 있어요.": "In the new window, log in once more with the service you signed up with, then come back here to close your account.",
+  "본인 확인이 아직 안 됐어요. [간편 로그인으로 본인 확인]을 먼저 마쳐 주세요.": "You are not confirmed yet. Please finish [Confirm with social login] first.",
+  "톡 서버의 답을 받지 못했어요. 이 창을 닫지 말고 다시 눌러 주세요.": "No response from the Talk server. Please keep this window open and try again.",
+  "동의를 거두려면 탈퇴해 주세요. 탈퇴하면 계정과 정보가 지워지고 되돌릴 수 없어요.": "To withdraw your consent, close your account. Your account and information will be deleted and cannot be restored.",
+  "같은 간편 로그인 계정으로는 다시 가입할 수 없어요.": "You cannot sign up again with the same social login account.",
 };

@@ -6849,4 +6849,10 @@ export const shopVi: Record<string, string> = {
   "풀었어요. 쓰고 있던 계정은 {0}예요.": "Đã gỡ. Tài khoản đang dùng là {0}.",
   "이 이름과 전화번호를 쓰는 계정이 없어요.": "Không có tài khoản nào dùng tên và số này.",
   "이 이름과 전화번호의 중복을 풀까요?": "Gỡ trùng cho tên và số này?",
+  "간편 로그인으로 본인 확인": "Xác minh bằng đăng nhập nhanh",
+  "새 창에서 가입할 때 쓴 간편 로그인을 한 번 더 하고 돌아와 주세요. 그러면 탈퇴할 수 있어요.": "Trong cửa sổ mới, hãy đăng nhập lại bằng dịch vụ bạn đã dùng để đăng ký rồi quay lại đây để xóa tài khoản.",
+  "본인 확인이 아직 안 됐어요. [간편 로그인으로 본인 확인]을 먼저 마쳐 주세요.": "Bạn chưa được xác minh. Hãy hoàn tất [Xác minh bằng đăng nhập nhanh] trước.",
+  "톡 서버의 답을 받지 못했어요. 이 창을 닫지 말고 다시 눌러 주세요.": "Máy chủ Talk không phản hồi. Đừng đóng cửa sổ này và hãy bấm lại.",
+  "동의를 거두려면 탈퇴해 주세요. 탈퇴하면 계정과 정보가 지워지고 되돌릴 수 없어요.": "Để rút lại đồng ý, hãy xóa tài khoản. Tài khoản và thông tin sẽ bị xóa và không thể khôi phục.",
+  "같은 간편 로그인 계정으로는 다시 가입할 수 없어요.": "Bạn không thể đăng ký lại bằng cùng tài khoản đăng nhập nhanh này.",
 };

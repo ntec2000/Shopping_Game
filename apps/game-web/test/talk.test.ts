@@ -277,9 +277,9 @@ test('톡: 탈퇴는 비밀번호가 맞을 때만 되고, 그 뒤로는 로그�
   const server = fakeMatrix(), base = await listen(server);
   try {
     const c = new MatrixClient(await MatrixClient.login('minsu', 'test', base), base);
-    await assert.rejects(c.deactivate('wrong'), (e: unknown) => e instanceof MatrixError && e.code === 'M_FORBIDDEN');
+    await assert.rejects(c.deactivate({ password: 'wrong' }), (e: unknown) => e instanceof MatrixError && e.code === 'M_FORBIDDEN');
     await c.loadMe(); // 아직 쓸 수 있다
-    await c.deactivate('test');
+    await c.deactivate({ password: 'test' });
     await assert.rejects(c.loadMe(), (e: unknown) => e instanceof MatrixError && e.status === 401);
     await assert.rejects(MatrixClient.login('minsu', 'test', base));
   } finally { server.closeAllConnections(); server.close(); }

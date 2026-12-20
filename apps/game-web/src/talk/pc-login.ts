@@ -8,7 +8,7 @@ import { MatrixClient, safeTransport, type Session } from './matrix.ts';
 import { greetPc, offer, waitForPhone } from './pc-relay.ts';
 import { actBtn, message, talkPage } from './session.ts';
 
-const number = (n: string) => h('p', { class: 'talk-check', 'aria-label': `확인 숫자 ${n}` }, n);
+const number = (n: string) => h('p', { class: 'talk-number', 'aria-label': `확인 숫자 ${n}` }, n);
 
 /** PC 쪽: QR을 보여 주고 기다린다 */
 export async function openQrLogin(done: (s: Session) => void) {

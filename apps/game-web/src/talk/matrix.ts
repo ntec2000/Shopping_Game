@@ -527,8 +527,17 @@ export class MatrixClient {
     return new Blob(chunks, { type: res.headers.get('content-type') ?? '' });
   }
   /** 톡 계정 없애기. 비밀번호를 한 번 더 확인하고, 되돌릴 수 없다. 비밀번호가 틀리면 M_FORBIDDEN */
-  async deactivate(password: string) {
-    await this.confirmed('v3/account/deactivate', { erase: true }, password, '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
+  async deactivate(auth: { password: string } | { session: string }) {
+    if ('password' in auth) { await this.confirmed('v3/account/deactivate', { erase: true }, auth.password, '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.', { erase: true }); return; }
+    await readJson(await this.confirmPost('v3/account/deactivate', { erase: true, auth: { session: auth.session } }));
+  }
+  /** 탈퇴할 때 본인을 확인하는 방법. 비밀번호가 없는 간편 로그인 계정이면 새 창에서 다시 로그인할 주소를 준다 */
+  async leaveWay(): Promise<{ password: true } | { session: string; url: string }> {
+    const { session, flows } = await (await this.confirmPost('v3/account/deactivate', { erase: true })).json().catch(() => ({})) as { session?: unknown; flows?: { stages?: string[] }[] };
+    const only = (s: string) => typeof session === 'string' && !!flows?.some((f) => f.stages?.length === 1 && f.stages[0] === s);
+    if (only('m.login.password')) return { password: true };
+    if (only('m.login.sso')) return { session: session as string, url: `${this.base}/_matrix/client/v3/auth/m.login.sso/fallback/web?session=${encodeURIComponent(session as string)}` };
+    throw new Error('탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
   }
   /** 톡 비밀번호 바꾸기. 이 기기만 남고 다른 기기는 모두 로그아웃된다 */
   async changePassword(old: string, next: string) {
@@ -545,13 +554,14 @@ export class MatrixClient {
     const mine = this.session.deviceId, ids = mine ? (await this.devices()).map((d) => d.device_id).filter((x) => x !== mine) : [];
     if (ids.length) await this.confirmed('v3/delete_devices', { devices: ids }, password, '비밀번호가 있는 계정에서만 쓸 수 있어요.', { devices: ids }); return ids.length;
   }
+  private confirmPost(path: string, data: unknown) {
+    return fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  }
   /** 비밀번호를 한 번 더 묻는 요청 (Matrix UIA 두 단계) */
   private async confirmed<T>(path: string, body: Record<string, unknown>, password: string, refused: string, first: Record<string, unknown> = {}): Promise<T> {
-    const send = (data: unknown) => fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    const ask = await send(first), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
+    const ask = await this.confirmPost(path, first), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
     if (ask.status !== 401 || typeof session !== 'string' || !flows?.some((f) => f.stages?.length === 1 && f.stages[0] === 'm.login.password')) throw new MatrixError(ask.status === 401 ? 0 : ask.status, errcode ?? 'UNKNOWN', refused);
-    return await readJson(await send({ ...body, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } })) as T;
+    return await readJson(await this.confirmPost(path, { ...body, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } })) as T;
   }
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }
 }
