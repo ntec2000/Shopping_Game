@@ -6642,4 +6642,7 @@ export const shopVi: Record<string, string> = {
   "최근 로그인": "Đăng nhập gần đây",
   "아직 기록이 없어요. 다음 로그인부터 남아요.": "Chưa có ghi nhận. Sẽ bắt đầu từ lần đăng nhập sau.",
   "내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.": "Nếu có lần đăng nhập không phải của bạn, hãy đổi mật khẩu ngay.",
+  "쇼핑을 준비하고 있어요": "Đang chuẩn bị mua sắm",
+  "쇼핑 서버를 연결하는 중이에요. 톡에서 여는 동네 장터는 지금도 쓸 수 있어요.": "Đang kết nối máy chủ mua sắm. Bạn vẫn có thể dùng chợ khu phố trong trò chuyện.",
+  "동네 장터 열기": "Mở chợ khu phố",
 };

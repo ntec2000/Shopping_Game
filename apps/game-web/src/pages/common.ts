@@ -1,5 +1,5 @@
 import { TALK } from '../talk/flag.ts';
-import { savedTalkSession } from '../api/talk-shop.ts';
+import { savedTalkSession, shopGate } from '../api/talk-shop.ts';
 import { ApiFailure } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
@@ -23,6 +23,10 @@ export function retryView(onRetry: () => void) {
     h('h2', {}, '톡에 로그인하면 이용할 수 있어요'),
     h('p', {}, '포인트와 할인권은 톡 계정에 모여요.'),
     h('a', { class: 'btn', href: '#/talk' }, '로그인하기'));
+  if (TALK && shopGate.closed) return h('div', { class: 'empty' },
+    h('h2', {}, '쇼핑을 준비하고 있어요'),
+    h('p', {}, '쇼핑 서버를 연결하는 중이에요. 톡에서 여는 동네 장터는 지금도 쓸 수 있어요.'),
+    h('a', { class: 'btn', href: '#/market-talk' }, '동네 장터 열기'));
   return h('div', { class: 'empty', role: 'alert' },
     h('h2', {}, '정보를 불러오지 못했어요'),
     h('p', {}, '네트워크 연결을 확인한 뒤 다시 시도하세요.'),

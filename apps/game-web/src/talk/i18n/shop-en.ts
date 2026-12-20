@@ -5805,4 +5805,7 @@ export const shopEn: Record<string, string> = {
   "최근 로그인": "Recent sign-ins",
   "아직 기록이 없어요. 다음 로그인부터 남아요.": "No records yet. They start from your next sign-in.",
   "내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.": "If you see a sign-in that wasn't you, change your password right away.",
+  "쇼핑을 준비하고 있어요": "Shopping is being set up",
+  "쇼핑 서버를 연결하는 중이에요. 톡에서 여는 동네 장터는 지금도 쓸 수 있어요.": "The shopping server is being connected. You can already use the local market inside chat.",
+  "동네 장터 열기": "Open local market",
 };

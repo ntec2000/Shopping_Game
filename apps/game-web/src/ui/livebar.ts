@@ -11,11 +11,14 @@ import { liveNow, mmss, nextAuctionMs } from './live-time.ts';
 import { h, tr } from './dom.ts';
 import { talkLiveItems } from './talk-live-items.ts';
 import { feedItems, tickOff } from './live-items.ts';
+import { TALK } from '../talk/flag.ts';
 
 export interface LiveFeed {
   updatedAt: string;
   news: { title: string; url: string; source: string; at?: string | null }[];
   currents?: { title: string; url: string; source: string; at?: string | null }[] | null;
+  /** 톡 서버가 모은 정부·서울시 새 소식 (talk-api/news.php) */
+  open?: { title: string; url: string; source: string; at?: string | null }[] | null;
   weather: { city: string; temp: number; sky: 'sun' | 'cloud' | 'rain' | 'snow'; text: string; pm10?: number | null; pm10Grade?: string | null } | null;
   /** 하루 늦은 종가. 공공데이터포털 금융위원회 */
   stocks?: { date: string; items: { name: string; price: number; rate: number }[] } | null;
@@ -25,9 +28,16 @@ export interface LiveFeed {
 }
 
 let feed: Promise<LiveFeed | null> | null = null, at = 0;
+/** 톡 앱은 쇼핑 서버가 없어도 톡 서버의 새 소식과 날씨를 쓴다 */
+async function loadFeed(): Promise<LiveFeed | null> {
+  const [shop, talk] = await Promise.all([api.raw<LiveFeed>('GET', '/v1/feed/live').catch(() => null),
+    TALK ? fetch('/talk-api/news.php', { credentials: 'omit', signal: AbortSignal.timeout(15000) }).then(async (r) => r.ok ? await r.json() as LiveFeed : null).catch(() => null) : null]);
+  if (!talk || !Array.isArray(talk.news)) return shop;
+  return { ...(shop ?? { updatedAt: talk.updatedAt, news: [], shows: null }), open: talk.news, weather: shop?.weather ?? talk.weather };
+}
 /** 5분 캐시 (화면을 옮겨도 다시 부르지 않음) */
 export function liveFeed(): Promise<LiveFeed | null> {
-  if (!feed || Date.now() - at > 300_000) { at = Date.now(); feed = api.raw<LiveFeed>('GET', '/v1/feed/live').catch(() => null); }
+  if (!feed || Date.now() - at > 300_000) { at = Date.now(); feed = loadFeed(); }
   return feed;
 }
 

@@ -143,7 +143,10 @@ oidc_providers:
         display_name_template: "{{ user.response.nickname }}"
 # 화면이 돌아올 주소로 쓸 수 있는 곳만 허용 (다른 사이트로 토큰이 가지 않게)
 sso:
-  client_whitelist: ["https://kkakkabatalk.com/"]
+  client_whitelist: ["https://kkakkabatalk.com/"]   # 우리 앱이면 "Continue to your account" 확인 화면 없이 바로 들어간다
+# 로그인·가입 화면을 우리말로 바꾸고 프로그램 이름과 서버 이름을 숨긴다 (묶음의 synapse-templates 폴더)
+templates:
+  custom_template_directory: "<Synapse가 읽을 수 있는 synapse-templates 폴더 주소>"
 
 # 메일 계정을 정하기 전에는 email 묶음을 빼고 합친다.
 # 12) 이메일 가입·로그인·비밀번호 찾기 (메일 보내는 계정은 이 파일에만)

@@ -6642,4 +6642,7 @@ export const shopFil: Record<string, string> = {
   "최근 로그인": "Mga kamakailang pag-sign in",
   "아직 기록이 없어요. 다음 로그인부터 남아요.": "Wala pang tala. Magsisimula ito sa susunod mong pag-sign in.",
   "내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.": "Kung may pag-sign in na hindi ikaw, palitan agad ang password.",
+  "쇼핑을 준비하고 있어요": "Inihahanda ang shopping",
+  "쇼핑 서버를 연결하는 중이에요. 톡에서 여는 동네 장터는 지금도 쓸 수 있어요.": "Ikinokonekta ang shopping server. Magagamit na ngayon ang lokal na palengke sa chat.",
+  "동네 장터 열기": "Buksan ang lokal na palengke",
 };

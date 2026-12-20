@@ -73,6 +73,26 @@
 - 서로 다른 세 사람이 신고하면 모임 찾기에서 내려갑니다. 신고 기록은 `talkAdmin.dir`의 `room-reports.json`에 90일 동안 있고, 관리자 화면 "톡 관리"에 보입니다.
 - 확인: 토큰 없이 부르면 401. `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/room-report.php`
 
+## 5-4. 한 줄 소식 (12-20 추가)
+
+설정할 것이 없습니다. 앱 묶음을 덮어쓰면 `talk-api/news.php`가 문체부, 복지부, 식약처, 행안부, 서울시의 새 소식 제목과 기상청 날씨를 10분마다 받아 옵니다.
+- 확인: `curl.exe -s https://kkakkabatalk.com/talk-api/news.php`에 `news`와 `weather`가 나옴
+- `news`가 비어 있으면 PHP의 `curl`, `simplexml`이 켜져 있는지, 서버 PC에서 밖으로 나가는 443이 열려 있는지 보고 `logs\error.log`의 `[talk-api] news` 줄을 기록에 적습니다.
+
+## 5-5. 로그인할 때 나오는 matrix 화면 없애기 (12-20 추가)
+
+1. 묶음의 `synapse-templates` 폴더를 Synapse가 읽을 수 있는 곳에 복사합니다. 웹 폴더에는 두지 않습니다. Docker면 `/data`로 이어진 폴더 안에 두고 주소를 `/data/synapse-templates`로 적습니다.
+2. `homeserver.yaml`을 복사해 두고 두 가지를 넣습니다. **이미 있는 `sso:`, `templates:` 묶음이 있으면 그 안에 합치고 같은 이름을 두 번 쓰지 않습니다.**
+   ```yaml
+   sso:
+     client_whitelist: ["https://kkakkabatalk.com/"]
+   templates:
+     custom_template_directory: "/data/synapse-templates"
+   ```
+   주소 끝의 `/`를 빼면 안 됩니다. 빼면 이름이 비슷한 다른 사이트로 로그인 정보가 갈 수 있습니다.
+3. Synapse만 다시 시작합니다. 켜지지 않으면 복사해 둔 `homeserver.yaml`로 되돌립니다.
+4. 확인: 휴대폰에서 간편 로그인하면 확인 화면 없이 채팅 화면으로 바로 들어갑니다. 처음 가입할 때는 "아이디를 정해 주세요" 화면이 나옵니다.
+
 ## 6. P2P 파일 전송 중계 서버(TURN)
 1. coturn 설치 (Docker `coturn/coturn` 또는 WSL), [turnserver.example.conf](turnserver.example.conf) 적용, 무작위 비밀값 하나 만들기
 2. 공유기에서 3478(UDP·TCP), 5349(TCP), 49160-49200(UDP)을 서버 PC로 연결 (공유기 관리자 접속이 필요)

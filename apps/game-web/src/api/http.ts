@@ -1,7 +1,7 @@
 import { getAccessToken } from '../bridge.ts';
 import { TALK } from '../talk/flag.ts';
 import { onceOk } from './once.ts';
-import { connectShop, isPublicRead, savedTalkSession, shareLink } from './talk-shop.ts';
+import { connectShop, isPublicRead, savedTalkSession, shareLink, shopGate } from './talk-shop.ts';
 import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthResult, type PointStats, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
@@ -40,6 +40,7 @@ export class HttpApi implements Api {
           method, headers, body: body === undefined ? undefined : JSON.stringify(body),
           credentials: 'same-origin', cache: 'no-store', // 같은 도메인 PHP 세션 재사용 가능
         });
+        if (TALK) shopGate.closed = res.status === 404 && !res.headers.get('content-type')?.includes('json');
         if (res.ok) return (await res.json()) as T;
         if (res.status === 401 && talk && !linked) { // 쇼핑 쿠키가 없거나 다른 계정 것: 한 번 연결하고 같은 멱등키로 재시도
           linked = true;

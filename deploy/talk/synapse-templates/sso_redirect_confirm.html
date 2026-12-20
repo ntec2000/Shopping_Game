@@ -1,0 +1,11 @@
+{% extends "_base.html" %}
+{% block title %}까까바톡 로그인{% endblock %}
+{% block header %}<style>{% include "sso.css" without context %}</style>{% endblock %}
+{% block body %}
+<header><h1>이 계정으로 로그인할까요?</h1></header>
+<main>
+{% include "sso_partial_profile.html" %}
+<p><strong>{{ display_url }}</strong>에서 이 계정을 쓰게 됩니다. 주소가 다르면 창을 닫으세요.</p>
+<a href="{{ redirect_url }}" class="primary-button">계속하기</a>
+</main>
+{% endblock %}
