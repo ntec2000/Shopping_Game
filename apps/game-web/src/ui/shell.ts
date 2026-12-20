@@ -1,10 +1,11 @@
 import { companyFooter } from '../market/widgets.ts';
+import { CO } from '../company.ts';
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
 import { liveBar, talkLiveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
-import { fmtNum, h, locale, prefersReducedMotion, retr, toast, tr } from './dom.ts';
+import { fmtNum, h, locale, prefersReducedMotion, raw, retr, toast, tr } from './dom.ts';
 import { icBack, icBag, icBell, icGame, icGavel, icGear, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSound, icTabChat, icTabFriends, icTabMore, icTabOpen, icTabShop, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
 import { adCarousel, adSlot } from './ads.ts';
@@ -117,7 +118,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
         live ? h('span', { class: 'tab-live__btn' }, ic()) : ic(), h('span', { class: 'tab__label' }, label), live ? liveClock : href === '#/talk' ? talkCount : null);
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
-    ? h('footer', { class: 'site-foot' }, h('span', {}, '© 패스파인더랩스'), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
+    ? h('footer', { class: 'site-foot' }, h('span', {}, raw(`© ${CO.name}`)), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const talk = tab || /^#\/(talk|friends)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
   const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, tab && (route === '#/talk' || route === '#/friends') ? talkLiveBar() : null, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');

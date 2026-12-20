@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from '../src/talk/matrix.ts';
-import { books, digest, docOf, docState, hours, isQuiet, key, readQuiet, readSet, sealOf, shifts, tasksOf, tree, type Entry } from '../src/talk/work-data.ts';
+import { books, botDue, staleWork, W, digest, docOf, docState, hours, isQuiet, key, readQuiet, readSet, sealOf, shifts, tasksOf, tree, type Entry } from '../src/talk/work-data.ts';
 
 const e = (by: string, id: string, v: Record<string, unknown>, at = 1): Entry => ({ by, id, at, v }), T = Date.parse('2026-12-21T09:00:00+09:00'), H = 3_600_000;
 test('업무: 할 일은 맡은 사람의 표시만 센다', () => {
@@ -48,4 +48,18 @@ test('서버가 천천히 하라면 기다렸다 다시 하고, 로그인과 긴
     assert.deepEqual([await run(2, 't'), await run(9, 't'), await run(1)], [[true, 3], [false, 3], [false, 1]]);
     wait = 60_000; assert.deepEqual(await run(1, 't'), [false, 1]);
   } finally { globalThis.fetch = real; }
+});
+test('업무 봇: 켠 사람의 앱에서만, 정한 시각 뒤에 하루 한 번', () => {
+  const at = Date.parse('2026-12-21T09:00:00+09:00'), day = Math.floor((at + 9 * 3_600_000) / 86_400_000), b = { by: '@a', at: 540, room: '!r', weekday: true }, ok = { day: 0, room: '!r' };
+  assert.deepEqual([botDue(b, ok, '@a', at), botDue(b, ok, '@a', at - 60_000), botDue(b, { ...ok, day }, '@a', at), botDue(b, ok, '@b', at), botDue(b, ok, '@a', at - 86_400_000), botDue({ ...b, weekday: false }, ok, '@a', at - 86_400_000), botDue(b, undefined, '@a', at), botDue({ ...b, room: '!other' }, ok, '@a', at)], [true, false, false, false, false, true, false, false]);
+  const set = (bot: unknown, keep?: unknown) => readSet({ links: ['!r'], bot, keep });
+  assert.deepEqual([set(b).bot, set({ ...b, room: '!x' }).bot, set({ ...b, at: 1440 }).bot, set({ ...b, at: '9' }).bot, set(null).bot, set(b, 90).keep, set(b, 1).keep, set(b, '90').keep], [b, null, null, null, null, 90, 0, 0]);
+});
+test('보관 기간: 내가 올린 끝난 일과 지난 일정만, 기간이 지난 뒤에', () => {
+  const D = 86_400_000, now = 2000 * D, e = (id: string, by: string, ago: number, v: Record<string, unknown> = {}): Entry => ({ id, by, at: now - ago * D, v });
+  const tasks = [e('old', '@a', 90, { title: 'x' }), e('fresh', '@a', 90, { title: 'x' }), e('open', '@a', 90, { title: 'x' }), e('his', '@b', 90, { title: 'x' })], done = { s: 'done' };
+  const marks = [e('@a|old', '@a', 40, done), e('@a|fresh', '@a', 5, done), e('@b|his', '@b', 40, done), e('@a|gone', '@a', 40, done), e('@a|gone2', '@a', 5, done)];
+  const plan = [e('p1', '@a', 50, { end: now - 31 * D }), e('p2', '@a', 50, { end: now - 29 * D }), e('p3', '@b', 50, { end: now - 31 * D }), e('p4', '@a', 50, {})];
+  assert.deepEqual(staleWork(now, 30, '@a', tasks, marks, plan), [[W.task, 'old'], [W.done, '@a|gone'], [W.book, 'p1']]);
+  assert.deepEqual(staleWork(now, 0, '@a', tasks, marks, plan), []);
 });

@@ -3,7 +3,7 @@ import '../talk.css';
 import '../welcome.css';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
-import { agreedTo, CONSENT, opted, TERMS_V, type OptKey } from '../ui/access-gate.ts';
+import { adCheckDue, agreedTo, CONSENT, opted, TERMS_V, type OptKey } from '../ui/access-gate.ts';
 import { facePicker } from '../talk/face-pick.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
@@ -34,6 +34,16 @@ function optChecks(c: MatrixClient, changed: () => void) {
 /** 정보통신망법 제50조제7항: 광고 받기를 켜거나 끈 결과를 보낸 회사, 날짜와 함께 알린다 */
 const adResult = (on: boolean) => toast(tr(on ? '{0}: {1}에 광고 받기를 켰어요.' : '{0}: {1}에 광고 받기를 껐어요.').replace('{0}', CO.name).replace('{1}', day(Date.now())));
 const day = (at: number) => new Date(at).toLocaleDateString(locale(), { dateStyle: 'long' });
+
+/** 2년마다: 동의한 날과 그만 받는 방법을 알린다. 답하지 않으면 동의가 이어진다. 확인한 날은 창을 닫을 때 적어, 못 보고 꺼진 창은 다음에 다시 뜬다 */
+export async function confirmAds(c: MatrixClient) {
+  const was = await c.call<Record<string, unknown>>('GET', `/user/${encodeURIComponent(c.session.userId)}/account_data/${CONSENT}`); if (!adCheckDue(was, Date.now())) return; // 막 열었을 때는 예전 기록이 먼저 올 수 있어 서버에 묻는다
+  let stopped = false;
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '광고를 계속 받을까요?'), h('p', {}, tr('{0}: {1}에 광고 받기에 동의하셨어요.').replace('{0}', CO.name).replace('{1}', day(Number(was.ads)))),
+    h('p', { class: 'muted' }, '답하지 않으면 지금처럼 이어져요. [더보기]의 [개인정보와 약관]에서 언제든 끌 수 있어요.'), actBtn('계속 받기', 'btn--block', async () => { m.close(); }),
+    actBtn('그만 받기', 'btn--ghost btn--block', async () => { await c.setAccount(CONSENT, { ...was, ads: 0, night: 0 }); stopped = true; m.close(); adResult(false); })),
+  { label: '광고를 계속 받을까요?', onClose: () => { if (!stopped) void c.setAccount(CONSENT, { ...was, adsAsked: Date.now() }).catch(() => {}); } });
+}
 
 /** 이름과 사진 */
 function profileForm(c: MatrixClient, label: string, done: () => void) {

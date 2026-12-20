@@ -12,7 +12,7 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
-import { gate, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { TALK } from './talk/flag.ts';
 import './ui/easy.ts';
@@ -169,7 +169,11 @@ const stage = (): Stage => {
   let joined = false; try { joined = localStorage.getItem(JOINED) === joinedAs(); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   return stageOf(talk?.client, joined);
 };
-let at: Stage | null = null;
+let at: Stage | null = null, adsAsked = false;
+function askAds() {
+  const c = talk?.client; if (adsAsked || at !== 'open' || !c?.ready || !adCheckDue(c.account.get(CONSENT), Date.now())) return;
+  adsAsked = true; void import('./pages/welcome.ts').then((x) => x.confirmAds(c)).catch(() => { adsAsked = false; });
+}
 async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
@@ -189,11 +193,11 @@ async function navigate() {
     if (route !== '#/off') noteRecent(location.hash);
     renderShell(root, page, route);
   }
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); askAds();
 }
 window.addEventListener('hashchange', navigate);
 if (TALK) window.addEventListener('kkb-talk', () => {
-  const go = () => { if (stage() !== at) void navigate(); };
+  const go = () => { if (stage() !== at) void navigate(); else askAds(); };
   // 로그인 전에는 기능 목록을 못 받았을 수 있다. 쇼핑 서버가 느려도 톡은 3초 안에 연다
   if (at === 'login' && talk?.client) void Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]).then(go); else go();
 });

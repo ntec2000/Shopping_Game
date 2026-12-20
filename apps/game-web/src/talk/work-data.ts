@@ -3,7 +3,7 @@
  * 출퇴근만은 시각을 서버가 찍는 글로 남긴다.
  */
 export const W = { task: 'com.kkakkabatalk.worktask', done: 'com.kkakkabatalk.workdone', doc: 'com.kkakkabatalk.workdoc', sign: 'com.kkakkabatalk.worksign', book: 'com.kkakkabatalk.workbook', note: 'com.kkakkabatalk.worknote', file: 'com.kkakkabatalk.workfile' } as const;
-export const W_SET = 'com.kkakkabatalk.workset', W_PAGE = 'com.kkakkabatalk.workpage', W_CLOCK = 'com.kkakkabatalk.workclock', W_QUIET = 'com.kkakkabatalk.workquiet';
+export const W_SET = 'com.kkakkabatalk.workset', W_PAGE = 'com.kkakkabatalk.workpage', W_CLOCK = 'com.kkakkabatalk.workclock', W_QUIET = 'com.kkakkabatalk.workquiet', W_BOT = 'com.kkakkabatalk.workbot';
 export const PARTS = { task: '할 일', doc: '결재', clock: '근태', book: '일정·회의실', talk: '대화·회의', file: '파일·문서', people: '사람' } as const;
 export type Part = keyof typeof PARTS;
 export type SpaceKind = 'me' | 'club' | 'company';
@@ -17,11 +17,15 @@ const KST = 9 * 3_600_000, DAY = 86_400_000;
 export const dayOf = (t: number) => Math.floor((t + KST) / DAY);
 
 export interface Dept { name: string; up: string }
-export interface WorkSet { kind: SpaceKind; on: Part[]; depts: Dept[]; rooms: string[]; links: string[]; people: Record<string, { dept: string; title: string }> }
+/** 매일 오늘 업무를 올리는 봇. at은 하루의 몇 분째 */
+export interface Bot { by: string; at: number; room: string; weekday: boolean }
+export const KEEP = [0, 30, 90, 365] as const;
+export interface WorkSet { keep: number; bot: Bot | null; kind: SpaceKind; on: Part[]; depts: Dept[]; rooms: string[]; links: string[]; people: Record<string, { dept: string; title: string }> }
 export function readSet(v: Record<string, unknown>): WorkSet {
   const kind: SpaceKind = v.kind === 'me' || v.kind === 'club' ? v.kind : 'company', names = new Set<string>();
   const depts = (Array.isArray(v.depts) ? v.depts : []).slice(0, 50).map(obj).map((d) => ({ name: s(d.name, 30).trim(), up: s(d.up, 30).trim() })).filter((d) => d.name && !names.has(d.name) && names.add(d.name));
-  return { kind, on: Array.isArray(v.on) ? list(v.on, 10).filter((x): x is Part => Object.hasOwn(PARTS, x)) : SPACE[kind][1], depts, rooms: list(v.rooms, 20, 30), links: list(v.links, 50),
+  const b = obj(v.bot), links = list(v.links, 50), bot = typeof b.by === 'string' && typeof b.at === 'number' && Number.isInteger(b.at) && b.at >= 0 && b.at < 1440 && typeof b.room === 'string' && links.includes(b.room) ? { by: b.by, at: b.at, room: b.room, weekday: b.weekday === true } : null;
+  return { keep: KEEP.find((x) => x === v.keep) ?? 0, bot, kind, on: Array.isArray(v.on) ? list(v.on, 10).filter((x): x is Part => Object.hasOwn(PARTS, x)) : SPACE[kind][1], depts, rooms: list(v.rooms, 20, 30), links,
     people: Object.fromEntries(Object.entries(obj(v.people)).slice(0, 500).map(([u, p]) => [u, { dept: s(obj(p).dept, 30), title: s(obj(p).title, 30) }])) };
 }
 /** 조직도를 위에서 아래로. 서로 위라고 적힌 부서가 있어도 멈춘다 */
@@ -89,10 +93,23 @@ export function books(items: readonly Entry[]): Book[] {
 /* 퇴근 뒤 조용히: 하루의 몇 분째인지로 적는다. 자정을 넘는 때도 센다 */
 export interface Quiet { on: boolean; from: number; to: number; weekend: boolean }
 export const readQuiet = (v: Record<string, unknown> | undefined): Quiet => ({ on: v?.on === true, from: Math.min(1439, num(v?.from ?? 1080)), to: Math.min(1439, num(v?.to ?? 540)), weekend: v?.weekend !== false });
+/** 한국 시각으로 하루의 몇 분째인지, 주말인지 */
+const clockOf = (now: number) => { const d = new Date(now + KST); return { min: d.getUTCHours() * 60 + d.getUTCMinutes(), off: d.getUTCDay() === 0 || d.getUTCDay() === 6 }; };
+/** 봇이 지금 올릴 차례인지: 정한 시각 뒤에 하루 한 번. mark는 내 계정에만 적힌 허락이라, 다른 관리자가 내 이름으로 다른 방에 글을 올리게 할 수 없다 */
+export const botDue = (b: Bot, mark: Record<string, unknown> | undefined, me: string, now: number) => { const t = clockOf(now); return b.by === me && mark?.room === b.room && mark.day !== dayOf(now) && t.min >= b.at && !(b.weekday && t.off); };
+/** 보관 기간(일)이 지난 내 것: 끝난 할 일, 지난 일정, 할 일이 사라진 진행 표시. 결재, 출퇴근, 회의록, 문서는 지우지 않는다 */
+export function staleWork(now: number, keep: number, me: string, tasks: readonly Entry[], marks: readonly Entry[], plan: readonly Entry[]): [type: string, id: string][] {
+  if (!keep) return [];
+  const old = now - keep * DAY, live = new Set(tasks.map(key)), done = new Set(tasksOf(tasks, marks).filter((t) => t.state === 'done').map((t) => t.key));
+  const doneAt = (e: Entry) => Math.max(e.at, ...marks.filter((m) => m.id === key(e)).map((m) => m.at));
+  return [...tasks.filter((e) => e.by === me && done.has(key(e)) && doneAt(e) < old).map((e): [string, string] => [W.task, e.id]),
+    ...marks.filter((m) => m.by === me && !live.has(m.id) && m.at < old).map((m): [string, string] => [W.done, m.id]),
+    ...plan.filter((e) => e.by === me && num(e.v.end) > 0 && num(e.v.end) < old).map((e): [string, string] => [W.book, e.id])];
+}
 export function isQuiet(q: Quiet, now: number): boolean {
   if (!q.on) return false;
-  const d = new Date(now + KST), m = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return (q.weekend && (d.getUTCDay() === 0 || d.getUTCDay() === 6)) || (q.from <= q.to ? m >= q.from && m < q.to : m >= q.from || m < q.to);
+  const { min: m, off } = clockOf(now);
+  return (q.weekend && off) || (q.from <= q.to ? m >= q.from && m < q.to : m >= q.from || m < q.to);
 }
 
 /** 업무 봇이 대화방에 올리는 오늘 업무 (기한이 지난 일도 함께) */

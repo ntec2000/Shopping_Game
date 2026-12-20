@@ -1,11 +1,12 @@
 /** 업무 공간 (#/work): 혼자, 모임, 회사·매장. 쓰지 않는 기능은 공간마다 끈다 */
 import '../club.css';
 import '../work.css';
-import { h, raw, toast, locale } from '../ui/dom.ts';
+import { h, raw, toast, tr, locale } from '../ui/dom.ts';
 import { roomHref, talkPage, time, txnId } from '../talk/session.ts';
-import { isChat, kindOf, roomTitle, SHARED, sharedOf, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { isChat, kindOf, roomTitle, SHARED, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { books, dayOf, digest, docOf, DOCS, docState, hours, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, shifts, SPACE, tasksOf, tree, W, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Entry, type Part, type SpaceKind } from '../talk/work-data.ts';
+import { books, dayOf, docOf, DOCS, docState, hours, KEEP, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, shifts, SPACE, tasksOf, tree, W, W_BOT, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Part, type SpaceKind } from '../talk/work-data.ts';
+import { entries, todayText } from '../talk/work-bot.ts';
 import { readFiles } from '../talk/app/club3.ts';
 import { action, confirmAction, dialog, events, field, inviteButton, kindState, link, power, str } from './club.ts';
 import { nameOf, who } from './post-card.ts';
@@ -14,16 +15,17 @@ import { fileInput, fileRow, uploadFiles } from './post-tools.ts';
 const href = (id = '') => `#/work${id ? `/${encodeURIComponent(id)}` : ''}`, clean = (v: string, max: number) => v.normalize('NFC').trim().slice(0, max);
 const need = (v: string, what: string, max = 100) => { const x = clean(v, max); if (!x) throw new KitError('required', `${what} 적어 주세요.`); return x; };
 const joined = (r: Room) => Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join');
-const entries = (r: Room, type: string): Entry[] => sharedOf(r, type).map((e) => ({ id: e.state_key, by: e.sender, at: e.origin_server_ts, v: e.content }));
 const pick = (type: string, label: string, value = '') => h('input', { type, class: 'inp', 'aria-label': label, value });
 const select = (label: string, options: [string, string][], value = '') => { const s = h('select', { class: 'inp', 'aria-label': label }, ...options.map(([v, t]) => h('option', { value: v }, raw(t)))); s.value = value; return s; };
 const fmt = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', ...o }).format(t);
-const dayName = (t: number) => fmt(t, { month: 'long', day: 'numeric', weekday: 'short' }), clockName = (t: number) => fmt(t, { hour: 'numeric', minute: '2-digit' });
+const dayName = (t: number) => fmt(t, { month: 'long', day: 'numeric', weekday: 'short' }), clockName = (t: number) => fmt(t, { hour: 'numeric', minute: '2-digit' }), clock24 = (t: number) => new Date(t + 9 * 3_600_000).toISOString().slice(11, 16);
 const kst = (v: string, end = false) => Date.parse(`${v}T${end ? '23:59:59' : '00:00:00'}+09:00`) || 0;
 const checks = (label: string, list: readonly [string, string][]) => {
   const x = list.map(([v, t]) => ({ v, t, el: h('input', { type: 'checkbox' }) }));
   return { el: h('fieldset', { class: 'wk-pick' }, h('legend', {}, label), ...(x.length ? x.map((k) => h('label', {}, k.el, raw(k.t))) : [h('p', {}, '고를 사람이 아직 없어요.')])), get: () => x.filter((k) => k.el.checked).map((k) => k.v) };
 };
+const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const min = (v: string) => { const [x, y] = v.split(':').map(Number); if (!Number.isInteger(x) || !Number.isInteger(y)) throw new KitError('required', '시각을 넣어 주세요.'); return x! * 60 + y!; };
 const card = (title: string, ...kids: (Node | string | null)[]) => h('section', { class: 'wk-card' }, h('h3', {}, title), ...kids), none = (t: string) => h('p', { class: 'bd-note' }, t);
 const rows = (list: (HTMLElement | null)[]) => h('ul', { class: 'wk-rows' }, ...list);
 /** 내가 아는 사람: 같은 방에 있는 사람 (아이디, 이름) */
@@ -75,10 +77,9 @@ export function workPage(id?: string, first = '') {
       const due = tasks.filter((t) => t.to.includes(me) && t.state !== 'done' && t.due && dayOf(t.due) <= today), soon = plan.filter((b) => !b.lost && b.end > now && dayOf(b.start) <= today), line = (k: Part, t: string) => on(k) ? h('button', { type: 'button', class: 'wk-line', onclick: go(k) }, t) : null;
       add(card('오늘 챙길 일', line('task', due.length ? `오늘까지 할 일 ${due.length}개` : '오늘까지인 할 일이 없어요'), line('doc', turn.length ? `내가 결재할 문서 ${turn.length}개` : '결재할 문서가 없어요'), line('book', soon.length ? `오늘 일정 ${soon.length}개` : '오늘 일정이 없어요'), away.length ? h('p', {}, raw(`오늘 쉬는 사람: ${away.map((d) => n(d.by)).join(', ')}`)) : null),
         on('clock') ? card('출퇴근', h('p', {}, working ? `${clockName(working.in)}에 출근했어요.` : '아직 출근 전이에요.'), punch()) : null);
-      const q = readQuiet(r.mine.get(W_QUIET)), hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      const q = readQuiet(r.mine.get(W_QUIET));
       if (set.kind !== 'me') add(card('퇴근 뒤 조용히', h('p', {}, q.on ? `${hm(q.from)}부터 ${hm(q.to)}까지${q.weekend ? ', 주말은 온종일' : ''} 이 공간의 알림을 울리지 않아요.` : '정한 시간에는 이 공간과 업무 대화방의 알림을 울리지 않아요.'), action(q.on ? '시간 바꾸기' : '켜기', async () => {
         const a = pick('time', '조용해지는 시각', hm(q.from)), b = pick('time', '다시 울리는 시각', hm(q.to)), o = h('input', { type: 'checkbox' }), w = h('input', { type: 'checkbox' }); o.checked = true; w.checked = q.weekend;
-        const min = (v: string) => { const [x, y] = v.split(':').map(Number); if (!Number.isInteger(x) || !Number.isInteger(y)) throw new KitError('required', '시각을 넣어 주세요.'); return x! * 60 + y!; };
         dialog('퇴근 뒤 조용히', [h('label', {}, o, '조용히 쓰기'), h('label', {}, '조용해지는 시각', a), h('label', {}, '다시 울리는 시각', b), h('label', {}, w, '주말은 온종일')], () => c.setAccount(W_QUIET, { on: o.checked, from: min(a.value), to: min(b.value), weekend: w.checked }, r.id));
       })));
     }
@@ -93,7 +94,7 @@ export function workPage(id?: string, first = '') {
       add(action('할 일 적기', async () => {
         const t = field('할 일', 100), b = field('덧붙일 말 (선택)', 1000, true), d = pick('date', '언제까지 (선택)'), p = checks('맡길 사람 (안 고르면 나)', [[me, '나'], ...mates]);
         dialog('할 일 적기', [t, b, h('label', {}, '언제까지 (선택)', d), p.el], () => save(W.task, { title: need(t.value, '할 일을'), note: clean(b.value, 1000), due: d.value ? kst(d.value, true) : 0, to: p.get() }));
-      }, 'btn--primary'), live.length ? rows(live.map(row)) : none('남은 할 일이 없어요.'), done.length ? action(openDone ? '끝난 일 접기' : `끝난 일 ${done.length}개 보기`, async () => { openDone = !openDone; redraw(); }) : null, openDone ? rows(done.map(row)) : null);
+      }, 'btn--primary'), live.length ? rows(live.map(row)) : none('남은 할 일이 없어요.'), done.length ? action(openDone ? '끝난 일 접기' : `끝난 일 ${done.length}개 보기`, async () => { openDone = !openDone; redraw(); }) : null, openDone ? rows(done.map(row)) : null, set.keep ? none(`끝난 지 ${set.keep}일이 지난 할 일은 저절로 정리돼요.`) : null);
     }
 
     if (tab === 'doc') {
@@ -146,8 +147,17 @@ export function workPage(id?: string, first = '') {
 
     if (tab === 'talk') {
       const chats = set.links.map((x) => c.rooms.get(x)).filter((x): x is Room => !!x && !x.encrypted && isChat(x)), notes = entries(r, W.note).sort((a, b) => b.at - a.at);
-      add(chats.length ? rows(chats.map((x) => h('li', {}, h('div', {}, h('b', {}, raw(roomTitle(x, me))), h('small', {}, `${joined(x).length}명`)), h('div', { class: 'club-row' }, ...(x.invite ? [action('들어가기', async () => { await c.join(x.id); location.hash = roomHref(x.id); })] : [link('대화하기', roomHref(x.id)), action('화상 회의', async () => { await (await import('../talk/call-ui.ts')).startCall(c, x, true); }), action('오늘 업무 알리기', async () => confirmAction(`${roomTitle(x, me)}에 오늘 업무를 올릴까요?`, async () => { await c.send(x.id, digest(now, tasks, plan, away.map((d) => n(d.by)), n), txnId()); toast('대화방에 올렸어요.'); }))]))))) : none('업무 대화방이 아직 없어요.'),
+      add(chats.length ? rows(chats.map((x) => h('li', {}, h('div', {}, h('b', {}, raw(roomTitle(x, me))), h('small', {}, `${joined(x).length}명`)), h('div', { class: 'club-row' }, ...(x.invite ? [action('들어가기', async () => { await c.join(x.id); location.hash = roomHref(x.id); })] : [link('대화하기', roomHref(x.id)), action('화상 회의', async () => { await (await import('../talk/call-ui.ts')).startCall(c, x, true); }), action('오늘 업무 알리기', async () => confirmAction(`${roomTitle(x, me)}에 오늘 업무를 올릴까요?`, async () => { await c.send(x.id, await todayText(r, Date.now()), txnId()); toast('대화방에 올렸어요.'); }))]))))) : none('업무 대화방이 아직 없어요.'),
         boss ? action('업무 대화방 만들기', async () => { const t = field('대화방 이름', 60), p = checks('들어올 사람', mates); dialog('업무 대화방 만들기', [t, p.el], async () => { const room = await c.openGroup(need(t.value, '이름을', 60), p.get()); await setup({ links: [...set.links, room] }); }); }) : null,
+        chats.length || set.bot ? card('업무 봇', h('p', {}, set.bot ? raw(`${tr(set.bot.weekday ? '평일' : '매일')} ${hm(set.bot.at)}, ${c.rooms.get(set.bot.room) ? roomTitle(c.rooms.get(set.bot.room)!, me) : tr('대화방')} (${n(set.bot.by)})`) : '정한 시각에 오늘 할 일, 일정, 쉬는 사람을 대화방에 스스로 올려요.'),
+          h('p', { class: 'bd-note' }, '봇을 켠 사람의 까까바톡이 열려 있어야 올라가요. 그 시각에 닫혀 있었으면 그날 처음 열었을 때 올려요.'),
+          boss ? h('div', { class: 'club-row' }, chats.some((x) => !x.invite) ? action(set.bot ? '봇 바꾸기' : '봇 켜기', async () => {
+            const room = select('올릴 대화방', chats.filter((x) => !x.invite).map((x): [string, string] => [x.id, roomTitle(x, me)]), set.bot?.room), at = pick('time', '올릴 시각', hm(set.bot?.at ?? 540)), w = h('input', { type: 'checkbox' }); w.checked = set.bot?.weekday ?? true; if (!room.value) room.selectedIndex = 0;
+            dialog('업무 봇', [h('label', {}, '올릴 대화방', room), h('label', {}, '올릴 시각', at), h('label', {}, w, '주말에는 쉬기')], async () => {
+              const m = min(at.value), late = m <= min(clock24(Date.now())); await c.setAccount(W_BOT, { day: late ? dayOf(Date.now()) : 0, room: room.value }, r.id); // 오늘 시각이 지났으면 내일부터
+              await setup({ bot: { by: me, at: m, room: room.value, weekday: w.checked } }); toast(late ? '봇을 켰어요. 내일부터 올려요.' : '봇을 켰어요.');
+            });
+          }) : null, set.bot ? action('봇 끄기', async () => confirmAction('업무 봇을 끌까요?', () => setup({ bot: null }))) : null) : null) : null,
         none('화상 회의에서 화면을 함께 볼 수 있어요. 휴대폰은 화면 보여 주기를 지원하지 않는 기기가 많아요.'),
         card('회의록', action('회의록 쓰기', async () => { const t = field('회의 이름', 60), b = field('나눈 이야기 (한 줄에 하나씩)', 1000, true); dialog('회의록 쓰기', [t, b], () => save(W.note, { title: need(t.value, '회의 이름을', 60), body: need(b.value, '내용을', 1000) })); }), rows(notes.map((e) => {
           const sum = str(e.v.sum, 400), body = str(e.v.body, 1000);
@@ -188,11 +198,15 @@ export function workPage(id?: string, first = '') {
     if (tab === 'admin') {
       const parts = Object.keys(PARTS) as Part[], last = set.depts.at(-1)?.name;
       add(card('쓰는 기능', h('div', { class: 'wk-pick' }, ...parts.map((p) => { const x = h('input', { type: 'checkbox' }); x.checked = on(p); x.onchange = () => { void setup({ on: parts.filter((y) => y === p ? x.checked : on(y)) }).catch(() => { x.checked = !x.checked; toast('바꾸지 못했어요.', 'err'); }); }; return h('label', {}, x, PARTS[p]); }))),
-        card('부서', h('p', {}, raw(set.depts.map((d) => d.up ? `${d.name} (${d.up})` : d.name).join(', ') || '아직 없어요.')), h('div', { class: 'club-row' }, action('부서 더하기', async () => {
+        card('부서', h('p', {}, raw(set.depts.map((d) => d.up ? `${d.name} (${d.up})` : d.name).join(', ') || tr('아직 없어요.'))), h('div', { class: 'club-row' }, action('부서 더하기', async () => {
           const t = field('부서 이름', 30), up = select('위 부서', [['', '맨 위'], ...set.depts.map((d): [string, string] => [d.name, d.name])]);
           dialog('부서 더하기', [t, h('label', {}, '위 부서', up)], async () => { const name = need(t.value, '부서 이름을', 30); if (set.depts.some((d) => d.name === name)) throw new KitError('invalid', '이미 있는 부서예요.'); await setup({ depts: [...set.depts, { name, up: up.value }] }); });
         }), last ? action('마지막 부서 지우기', async () => confirmAction(`${last} 부서를 지울까요?`, async () => { await setup({ depts: set.depts.slice(0, -1) }); })) : null)),
-        card('회의실', h('p', {}, raw(set.rooms.join(', ') || '아직 없어요.')), action('회의실 적기', async () => { const t = field('회의실 이름 (쉼표로 구분)', 400); t.value = set.rooms.join(', '); dialog('회의실 적기', [t], async () => { await setup({ rooms: t.value.split(',').map((x) => clean(x, 30)).filter(Boolean) }); }); })),
+        card('회의실', h('p', {}, raw(set.rooms.join(', ') || tr('아직 없어요.'))), action('회의실 적기', async () => { const t = field('회의실 이름 (쉼표로 구분)', 400); t.value = set.rooms.join(', '); dialog('회의실 적기', [t], async () => { await setup({ rooms: t.value.split(',').map((x) => clean(x, 30)).filter(Boolean) }); }); })),
+        card('보관 기간', h('p', {}, set.keep ? `끝난 지 ${set.keep}일이 지난 할 일과 일정을 목록에서 저절로 지워요.` : '끝난 할 일과 지난 일정을 지우지 않고 모두 둬요.'), h('p', { class: 'bd-note' }, '결재, 출퇴근, 회의록, 문서, 파일은 지우지 않아요. 각자 까까바톡을 열었을 때 자기가 올린 것부터 정리돼요.'), action('보관 기간 바꾸기', async () => {
+          const k = select('보관 기간', KEEP.map((x): [string, string] => [String(x), tr(x ? `${x}일` : '지우지 않기')]), String(set.keep));
+          dialog('보관 기간', [k, h('p', {}, '정리한 할 일과 일정은 되돌릴 수 없어요.')], () => setup({ keep: Number(k.value) }));
+        })),
         set.kind === 'me' ? null : card('사람 관리', h('div', { class: 'club-row' }, action('사람 부르기', async () => { const p = checks('부를 사람', known(c, (u) => /^(join|invite|ban)$/.test(r.members[u]?.membership ?? ''))); dialog('사람 부르기', [p.el], async () => { for (const u of p.get()) await c.invite(r.id, u); }); }), action('퇴사 처리', async () => {
           const u = select('나가는 사람', [['', '고르세요'], ...mates.filter(([x]) => power(r, x) < power(r, me))]);
           dialog('퇴사 처리', [h('p', {}, '이 업무 공간과 업무 대화방에서 바로 내보내요. 이미 내려받은 파일은 지울 수 없어요.'), u], async () => {

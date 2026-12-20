@@ -368,7 +368,7 @@ body { background: var(--bg); color: var(--ink); }
 .xf__cols a:hover { color: var(--lime); }
 .xf__info { display: grid; gap: 4px; padding-top: 16px; border-top: 1px solid #1f1f24; }
 .xf__info p { margin: 0; line-height: 1.6; } .xf__info b { color: #f5f5f2; }
-.xf__legal { display: flex; gap: 14px; } .xf__legal a { color: #c8c8ce; min-height: 44px; display: inline-flex; align-items: center; }
+.xf__legal { display: flex; flex-wrap: wrap; gap: 0 14px; } .xf__legal a, .xf__legal button { padding: 0; border: 0; background: none; font: inherit; color: #c8c8ce; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
 .xf__fine { margin: 0; font-size: .75rem; line-height: 1.6; color: #7c7c84; }
 .corp { display: none; }
 .x-games { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px 20px; padding: 0 16px 4px; scrollbar-width: none; }

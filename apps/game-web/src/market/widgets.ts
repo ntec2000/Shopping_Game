@@ -1,9 +1,10 @@
 /** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 레벨 배지, 운영사 정보 */
 import { api } from '../api/index.ts';
-import { fmtWon, h, toast, withBusy, tr, locale } from '../ui/dom.ts';
+import { fmtWon, h, raw, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import { openModal, modalOpen } from '../ui/modal.ts';
 import { showError } from '../pages/common.ts';
+import { BIZ_PAGE, CO } from '../company.ts';
 import { KEYWORDS, NOT_PARTY, REPORT_REASONS } from './rules.ts';
 import type { Company, Level, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
 
@@ -171,14 +172,18 @@ const FOOT_LINKS: [string, [string, string][]][] = [
   ['쇼핑', [['#/live', '실시간 경매'], ['#/bid', '실시간 입찰'], ['#/nearby', '동네 매장'], ['#/ranking', '랭킹']]],
   ['내 정보', [['#/me', '닉네임·포인트'], ['#/history', '적립 내역'], ['#/exchange', '할인권 교환'], ['#/ad-info', '매장 광고 안내']]],
 ];
-const legal = (k: Company['company']) => [k.terms ? h('a', { href: k.terms, target: '_blank', rel: 'noopener noreferrer' }, '이용약관') : null,
-  k.privacy ? h('a', { href: k.privacy, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, '개인정보처리방침')) : null];
+const DOC = { terms: '이용약관', privacy: '개인정보처리방침' } as const;
+/** 약관 링크. 서버에 따로 정한 주소가 없으면 앱에 든 약관을 연다 */
+const legal = (k: Company['company'] = {}) => [...(['terms', 'privacy'] as const).map((d) => { const name = d === 'privacy' ? h('b', {}, DOC[d]) : DOC[d];
+  return k[d] ? h('a', { href: k[d], target: '_blank', rel: 'noopener noreferrer' }, name) : h('button', { type: 'button', onclick: () => void import('../talk/legal-view.ts').then((x) => x.openDoc(d)).catch(showError) }, name); }),
+  h('a', { href: BIZ_PAGE, target: '_blank', rel: 'noopener noreferrer' }, '사업자정보 확인')];
 const company = () => companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null);
-/** 로그인 화면의 약관 링크. 주소(KG_TERMS_URL·KG_PRIVACY_URL)가 없으면 안 보인다 */
+const companyLine = () => h('p', {}, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['', CO.address], ['고객센터', CO.phone], ['', CO.email]].filter(([, v]) => v).flatMap(([t, v], i) => [raw(i ? ' · ' : ''), t ? h('span', {}, t) : null, raw(`${t ? ' ' : ''}${v}`)]));
+/** 로그인 화면 아래: 약관과 회사 정보 (가입 전에도 볼 수 있어야 한다) */
 export function legalLinks(): HTMLElement {
-  const el = h('p', { class: 'xf__legal talk-legal', hidden: true });
-  void company().then((c) => { if (c && (c.company.terms || c.company.privacy)) { el.replaceChildren(...legal(c.company).filter((x) => x !== null)); el.hidden = false; } });
-  return el;
+  const links = h('div', { class: 'talk-legal' }, ...legal());
+  void company().then((c) => { if (c) links.replaceChildren(...legal(c.company)); });
+  return h('section', { class: 'talk-corp', 'aria-label': '회사 정보' }, links, companyLine());
 }
 export function companyFooter(): HTMLElement {
   const info = h('div', { class: 'xf__info' });
@@ -194,12 +199,7 @@ export function companyFooter(): HTMLElement {
     info,
     h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
     h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.'));
-  void company().then((c) => {
-    if (!c) return;
-    const k = c.company;
-    const line = [k.name && `상호 ${k.name}`, k.ceo && `대표 ${k.ceo}`, k.bizNo && `사업자등록번호 ${k.bizNo}`, k.mailOrderNo && `통신판매업 ${k.mailOrderNo}`, k.address, k.phone && `고객센터 ${k.phone}`, k.email].filter(Boolean).join(' · ');
-    info.replaceChildren(h('p', {}, h('b', {}, c.appName)), h('p', { hidden: !line }, line), h('p', {}, c.notParty),
-      h('p', { class: 'xf__legal' }, ...legal(k)));
-  });
+  const fill = (c: Company | null) => info.replaceChildren(h('p', {}, h('b', {}, c?.appName ?? '까까바')), companyLine(), h('p', {}, c?.notParty ?? NOT_PARTY), h('p', { class: 'xf__legal' }, ...legal(c?.company)));
+  fill(null); void company().then((c) => { if (c) fill(c); });
   return el;
 }
