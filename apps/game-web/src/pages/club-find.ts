@@ -29,7 +29,7 @@ export function openFind(c: MatrixClient) {
   out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) m.close(); });
   go.click();
 }
-function reportClub(c: MatrixClient, id: string, name: string) {
+export function reportClub(c: MatrixClient, id: string, name: string) {
   const why = h('select', { 'aria-label': '이유' }, ...REASONS.map(([v, label]) => h('option', { value: v }, label)));
   dialog('모임 신고', [h('p', {}, raw(name)), h('label', {}, '이유', why), h('p', {}, '서로 다른 세 사람이 신고하면 모임 찾기에서 먼저 내려가고, 관리자가 확인해요.')], async () => {
     const r = await fetch('/talk-api/room-report.php', { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${c.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId: id, reason: why.value }), signal: AbortSignal.timeout(15000) });

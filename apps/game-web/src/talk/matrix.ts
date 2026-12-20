@@ -233,6 +233,7 @@ export class MatrixClient {
   readonly session: Session;
   private base: string;
   private since = '';
+  private born = Date.now();
   private readSent = new Map<string, string>();
   private stopper = new AbortController();
   private typedAt = new Map<string, number>();
@@ -283,7 +284,7 @@ export class MatrixClient {
         if (res.to_device?.events?.length) this.onToDevice(res.to_device.events);
         for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
           const room = this.rooms.get(id)!, m = (e.type === 'm.room.message' || e.type === 'm.room.encrypted' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
-          if (m && (isChat(room) || m.mentions?.includes(this.session.userId)) && !m.deleted && !m.locked && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
+          if (m && m.ts >= this.born /* 바로 다시 열면 서버가 보관한 옛 응답이 와서 이미 본 글이 또 새 글로 온다 */ && (isChat(room) || kindOf(room) === 'shop' || m.mentions?.includes(this.session.userId)) && !m.deleted && !m.locked && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
         }
       } catch (e) {
         if (signal.aborted) return;

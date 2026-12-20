@@ -4,6 +4,7 @@
  */
 import { ROOM_EVENT, validate } from './app/calendar.ts';
 import { maskPii } from './app/safety.ts';
+import { readMine, readTheirs, stateOfOrder } from './app/shop.ts';
 import { kitError } from './kit/errors.ts';
 import { others, sharedOf, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { mayState } from './world-wire.ts';
@@ -32,10 +33,11 @@ export function meetState(r: Room, x: Meet, by: string, now: number): MeetState 
   if (x.start < now) return 'past';
   return answer?.meet === 'yes' && same(answer, plan) ? 'yes' : 'wait';
 }
-/** 달력과 알림에 넣을 일정인지. 약속은 둘 다 좋다고 한 것만 */
+/** 달력과 알림에 넣을 일정인지. 약속은 둘 다 좋다고 한 것만, 가게 예약은 확정된 것만 */
 export function settled(r: Room, e: ReturnType<typeof sharedOf>[number]): boolean {
+  if ('order' in e.content) return e.content.order === 'book' && stateOfOrder(readMine(e.content), readTheirs(sharedOf(r, ROOM_EVENT).find((a) => a.state_key === e.state_key && a.sender !== e.sender)?.content), Date.now()) === 'yes';
   if (!('meet' in e.content)) return true;
   return e.content.meet === true && sharedOf(r, ROOM_EVENT).some((a) => a.state_key === e.state_key && a.sender !== e.sender && a.content.meet === 'yes' && same(a.content, e.content));
 }
-/** 한 달 지난 내 약속과 답. 한 방에 올릴 수 있는 수가 정해져 있어 새로 올릴 때 지운다 */
-export const staleMeets = (r: Room, me: string, now: number) => sharedOf(r, ROOM_EVENT).filter((e) => e.sender === me && 'meet' in e.content && Number(e.content.start) < now - 30 * DAY).map((e) => e.state_key);
+/** 한 달 지난 내 약속과 답, 가게 예약과 견적. 한 방에 올릴 수 있는 수가 정해져 있어 새로 올릴 때 지운다 */
+export const staleMeets = (r: Room, me: string, now: number) => sharedOf(r, ROOM_EVENT).filter((e) => e.sender === me && ('meet' in e.content || 'order' in e.content) && (Number(e.content.start) || e.origin_server_ts) < now - 30 * DAY).map((e) => e.state_key);

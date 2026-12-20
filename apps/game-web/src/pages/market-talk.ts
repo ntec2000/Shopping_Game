@@ -20,7 +20,7 @@ function direct(r: Room, me: string, peer: string) {
   return !r.encrypted && !r.invite && ids.length === 2 && ids.includes(me) && ids.includes(peer);
 }
 /** 상대와의 1:1 대화방. 없으면 만든다. 방이 먼저 보이고 초대한 사람은 조금 뒤에 보이므로 둘 다 나타날 때까지 잠깐 기다린다 */
-async function dmRoom(c: MatrixClient, peer: string): Promise<Room> {
+export async function dmRoom(c: MatrixClient, peer: string): Promise<Room> {
   const dm = await c.openDm(peer);
   for (let i = 0; i < 80; i++) { const r = c.rooms.get(dm); if (r && direct(r, c.session.userId, peer)) return r; await new Promise((resolve) => setTimeout(resolve, 100)); }
   throw new KitError('wait', '판매자와의 1:1 대화방이 준비된 뒤 다시 시도해 주세요.');

@@ -1,0 +1,17 @@
+/* 가게 톡 */
+.sh { display: grid; gap: 16px; } .sh h2 { margin: 0; font-size: 1.125rem; } .sh p { margin: 0; overflow-wrap: anywhere; }
+.sh-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sh-top > :only-child, .sh-top > :first-child:nth-last-child(3) { grid-column: 1 / -1; }
+.sh-deals { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sh-deal { display: grid; gap: 6px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.sh-deal__h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--ink-2); font-size: .875rem; } .sh-deal__h b { color: var(--ink); }
+.sh-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; } .sh-price em { color: #c2255c; font-style: normal; font-weight: 800; } .sh-price b { font-size: 1.25rem; } .sh-price s { color: var(--ink-3); }
+[data-theme=dark] .sh-price em { color: #ff8fb3; }
+.sh-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; } .sh-bar i { display: block; height: 100%; background: var(--purple); }
+.sh-list { margin: 0; padding: 0; list-style: none; } .sh-list li { border-bottom: 1px solid var(--line); }
+.sh-faq { display: flex; flex-wrap: wrap; gap: 8px; } .sh-faq button { min-height: 44px; } .sh-say { padding: 12px 16px; border-radius: 4px 16px 16px; background: var(--surface-2); white-space: pre-wrap; }
+.sh-goods li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; } .sh-goods span { min-width: 0; overflow-wrap: anywhere; }
+.sh-dl { display: grid; gap: 6px; margin: 0; } .sh-dl > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 8px; } .sh-dl dt { color: var(--ink-3); } .sh-dl dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.sh-pic { display: block; width: 100%; max-height: 220px; border-radius: 12px; object-fit: cover; }
+.sh-qr { justify-items: center; text-align: center; } .sh-qr .qr { display: block; margin: 0 auto; padding: 12px; border-radius: 12px; background: #fff; } .sh-qr .sh-dl { text-align: start; } .sh-code { font-size: 1.5rem; font-weight: 800; letter-spacing: .08em; }
+.sh-pick { display: grid; gap: 4px; max-height: 40vh; overflow: auto; } .sh-pick label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.club label.sh-field { display: grid; gap: 6px; } .club .sh-field .inp { width: 100%; } .sh-from { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }

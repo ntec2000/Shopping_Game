@@ -288,7 +288,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const extras = (r: Room): Msg[] => {
     if (r.encrypted) return [];
-    const states = [ROOM_EVENT, ALBUM].flatMap((type) => sharedOf(r, type).filter((e) => !('meet' in e.content)).map((e) => ({ ...e, content: { [type]: { ...e.content, id: e.state_key }, body: '방 일정·앨범' } })));
+    const states = [ROOM_EVENT, ALBUM].flatMap((type) => sharedOf(r, type).filter((e) => !('meet' in e.content || 'order' in e.content)).map((e) => ({ ...e, content: { [type]: { ...e.content, id: e.state_key }, body: '방 일정·앨범' } })));
     return [...r.extra, ...states].filter(validPlus).map((e) => ({ id: e.event_id, sender: e.sender, ts: e.origin_server_ts, body: typeof e.content.body === 'string' ? e.content.body.slice(0, 2100) : '방 활동', content: e.content }));
   };
   const messageTools = (c: MatrixClient, r: Room, m: Msg) => sheet('내 할 일·책갈피', button('내 할 일에 추가', async () => { await saveMessage(c, r, m, 'todo'); toast('내 할 일에 넣었어요.'); }), button(savedBookmarks(c).some((b) => b.eventId === m.id) ? '책갈피 해제' : '책갈피', async () => { await saveMessage(c, r, m, 'bookmark'); toast('책갈피를 바꿨어요.'); }));

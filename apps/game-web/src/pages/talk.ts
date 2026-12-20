@@ -12,7 +12,7 @@ import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, draftKeyOf, end, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
 import { maybeFriends, openClose } from '../talk/people-more.ts';
 import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
-import { icGift } from '../ui/icons.ts';
+import { icGift, icStore } from '../ui/icons.ts';
 import { adTop } from '../ui/ads.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
 import { pushOn, togglePush } from '../talk/push.ts';
@@ -194,7 +194,7 @@ export function friendsPage(): Page {
     function news() {
       const clubs = invited((r) => isSpace(r) || club(r)), jobs = invited(work), stories = invited((r) => !isSpace(r) && !isChat(r) && !club(r) && !work(r));
       return h('ul', { class: 'talk-list' }, clubs ? line(icPeople, `커뮤니티 초대 ${clubs}개`, () => { location.hash = '#/club'; }) : null, jobs ? line(icPeople, `업무 공간 초대 ${jobs}개`, () => { location.hash = '#/work'; }) : null, stories ? line(icStory, `스토리 초대 ${stories}개`, () => { location.hash = '#/story'; }) : null,
-        line(icGift, '생일·기념일과 축하 카드', () => { location.hash = '#/anniv'; }));
+        line(icStore, '가게 톡과 오늘의 특가', () => { location.hash = '#/shops'; }), line(icGift, '생일·기념일과 축하 카드', () => { location.hash = '#/anniv'; }));
     }
     search.oninput = drawList; drawList();
     const hello = h('div', {}); void import('../talk/likes-ui.ts').then((x) => { const a = x.askLikes(); if (a) hello.append(a); }).catch(() => {});

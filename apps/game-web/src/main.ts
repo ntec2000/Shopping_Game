@@ -74,6 +74,9 @@ function resolve(hash: string): [string, Page] {
       if (community[1] === 'market-talk' && !event) return [route!, lazy('동네 장터', () => import('./pages/market-talk.ts').then((x) => x.marketTalkPage(id)))];
       return [route!, offPage()];
     }
+    const sh = /^#\/shops(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
+    if (sh) { let id = ''; try { id = decodeURIComponent(sh[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, id && !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(id) ? offPage() : lazy('가게 톡', () => import('./pages/shops.ts').then((x) => x.shopsPage(id)))]; }
+    if (route === '#/bookings') return [route, lazy('견적·예약', () => import('./pages/shops.ts').then((x) => x.bookingsPage()))];
     const own = /^#\/(namecards|ledger|pets)$/.exec(route!)?.[1];
     if (own) return [route!, lazy('내 기록', () => import('./pages/own.ts').then((x) => own === 'pets' ? x.petsPage() : own === 'ledger' ? x.ledgerPage() : x.namecardsPage()))];
     if (route === '#/simple') return [route, lazy('쉬운 화면', () => import('./pages/simple.ts').then((x) => x.simplePage()))];
