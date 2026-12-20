@@ -2956,7 +2956,7 @@ export const shopEn: Record<string, string> = {
   "휴대폰으로 열기": "Open on your phone",
   "휴대폰 카메라로 찍으면 이 화면이 휴대폰에서 열려요.": "Scan with your phone's camera to open this screen on your phone.",
   "사진: {0} · {1} · 위키미디어 공용": "Photo: {0} · {1} · Wikimedia Commons",
-  "© (주)패스파인더랩스": "© Pathfinder Labs",
+  "© 패스파인더랩스": "© Pathfinder Labs",
   "{0} {1}일차{2}": "{0} Day {1}{2}",
   " 출석함": " Checked in",
   "7일 출석 도장": "7-day check-in stamps",

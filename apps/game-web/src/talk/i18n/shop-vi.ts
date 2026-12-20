@@ -3791,7 +3791,7 @@ export const shopVi: Record<string, string> = {
   "효과음 켜기": "Bật hiệu ứng âm thanh",
   "뒤로 가기": "Quay lại",
   "주요 메뉴": "Menu chính",
-  "© (주)패스파인더랩스": "© Pathfinder Labs",
+  "© 패스파인더랩스": "© Pathfinder Labs",
   "본문 바로 가기": "Đến nội dung chính",
   "{0} {1}일차{2}": "{0} Ngày {1}{2}",
   " 출석함": " Đã điểm danh",
