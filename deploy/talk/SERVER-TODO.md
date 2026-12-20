@@ -28,6 +28,7 @@
 ### 3-1. 12-19 보안 보완 (3번을 할 때 함께)
 - `httpd.conf`에 `ServerTokens Prod` 한 줄(버전 숨기기). 나머지(`TraceEnable Off`, 가짜 접속 주소 지우기, 보안 헤더, 주소 뒤 `?값`을 남기지 않는 접속 기록)는 예시 conf에 들어 있습니다.
 - 접속 기록: 이 사이트에 이미 `CustomLog` 줄이 있으면 지우고 예시의 줄만 남깁니다. 두 줄이 같이 있으면 간편 로그인 1회용 토큰이 예전 기록에 계속 남습니다.
+- 모임 찾기는 `room_list_publication_rules`(예시의 `action: allow`)가 있어야 열립니다. 모임장이 직접 켠 모임만 로그인한 회원에게 보입니다. 확인: 앱의 커뮤니티 → [모임 찾기]
 - `homeserver.yaml`의 `media_upload_limits`(한 사람 1시간 200MB, 1주 2GB)는 Synapse 1.139 이상에서만 넣습니다. `docker exec <컨테이너> python -c "import synapse;print(synapse.__version__)"`로 먼저 확인합니다.
 - 확인: `curl.exe -sI https://kkakkabatalk.com/`의 `Server:`에 버전이 없고, `curl.exe -s -o NUL -w "%{http_code}" -X TRACE https://kkakkabatalk.com/`가 405.
 
@@ -47,6 +48,55 @@
 3. `talk-api/`의 `media-delete.php`, `MediaDelete.php`, `LocalHttp.php` **세 파일을** `C:\xampp\htdocs\kkakkabatalk.com\talk-api\`에 복사
 4. 확인: 토큰 없이 부르면 `401`, 설정 파일이 없으면 `503`
    `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/media-delete.php`
+
+## 5-1. 간편 로그인·QR 로그인도 기기 하나만 (12-20 추가)
+
+5번의 설정 파일(`adminToken`)이 있으면 됩니다. `talk-api/`의 `one-device.php`, `OneDevice.php`, `LocalHttp.php`가 있어야 하고 앱 묶음에 들어 있습니다.
+- 설정 전에는 503이라 앱이 그냥 넘어갑니다. 간편 로그인으로 두 기기에 로그인할 수 있는 상태입니다.
+- 확인: 토큰 없이 부르면 401. `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/one-device.php`
+- 확인: 간편 로그인 계정으로 휴대폰에 로그인한 뒤 다른 브라우저에서 로그인하면 휴대폰이 로그아웃됩니다.
+
+## 5-2. 앱을 닫아도 오는 알림 (12-20 추가)
+
+따로 설치할 프로그램은 없습니다. 앱 묶음에 든 `talk-api/push.php`, `PushGate.php`, `LocalHttp.php`가 알림을 내보냅니다. 알림에는 "새 메시지가 도착했어요."와 방 번호만 들어가고, 대화 내용과 보낸 사람은 넣지 않습니다.
+1. 5번의 `C:\xampp\talk-api-config.php`에 `push` 줄을 넣습니다([예시](talk-api-config.example.php)). `C:\xampp\talk-push` 폴더는 저절로 생기고 안에 서명 열쇠(`vapid.pem`)가 들어갑니다. 웹 폴더 밖에 두고 백업에 넣습니다. 지우면 모두 알림을 다시 켜야 합니다.
+2. Apache 설정에 `Alias /_matrix/push/v1/notify` 줄을 넣고([예시](apache-kkakkabatalk-matrix.example.conf)) `httpd.exe -t`가 `Syntax OK`일 때만 다시 시작합니다.
+3. 확인
+   - `curl.exe -s https://kkakkabatalk.com/talk-api/push.php` → `key`와 `url`이 나옴. 503이면 1번 설정이 없는 것
+   - **Synapse가 도는 곳 안에서**(WSL이나 Docker면 그 안에서) `curl -s -X POST -d '{}' https://kkakkabatalk.com/_matrix/push/v1/notify` → `INVALID_REQUEST`. 응답이 없으면 공유기가 안에서 밖 주소로 돌아오는 길을 막은 것입니다. 그때는 4번을 합니다
+   - 서버 PC에서 밖으로 나가는 HTTPS(443)가 열려 있어야 합니다
+4. Synapse가 공개 주소에 닿지 못할 때만 합니다(**사용자가 12-20 16:47에 허락했습니다**). `push.url`은 공개 주소 그대로 두어야 인증서 이름이 맞습니다.
+   - 먼저 `homeserver.yaml`을 복사하고 `docker inspect`로 지금 실행 값을 적어 둡니다. 데이터 볼륨은 지우지 않습니다.
+   - 컨테이너 안에서 닿는 서버 PC의 안쪽 주소 하나를 정합니다. 같은 실행 값에 `--add-host kkakkabatalk.com:<안쪽 주소>`만 더해 컨테이너를 다시 만듭니다.
+   - `homeserver.yaml`의 `ip_range_whitelist`에 그 주소 하나만 넣습니다(예: `['<안쪽 주소>/32']`). 주소 묶음(`/24` 등)은 넣지 않습니다.
+   - 컨테이너 안에서 3번의 확인을 다시 하고 `INVALID_REQUEST`가 나오는지 봅니다. 안 되면 복사해 둔 설정과 전 실행 값으로 되돌립니다.
+- 설정 전에는 앱이 "앱이 열려 있을 때 알려 드려요"라고만 안내합니다.
+
+## 5-3. 모임 신고 (12-20 추가)
+
+5번의 `adminToken`과 설정 예시의 `talkAdmin.dir`이 있으면 됩니다. `talk-api/`의 `room-report.php`, `RoomReport.php`, `LocalHttp.php`가 있어야 하고 앱 묶음에 들어 있습니다.
+- 서로 다른 세 사람이 신고하면 모임 찾기에서 내려갑니다. 신고 기록은 `talkAdmin.dir`의 `room-reports.json`에 90일 동안 있고, 관리자 화면 "톡 관리"에 보입니다.
+- 확인: 토큰 없이 부르면 401. `curl.exe -s -X POST -H "Origin: https://kkakkabatalk.com" https://kkakkabatalk.com/talk-api/room-report.php`
+
+## 5-4. 한 줄 소식 (12-20 추가)
+
+설정할 것이 없습니다. 앱 묶음을 덮어쓰면 `talk-api/news.php`가 문체부, 복지부, 식약처, 행안부, 서울시의 새 소식 제목과 기상청 날씨를 10분마다 받아 옵니다.
+- 확인: `curl.exe -s https://kkakkabatalk.com/talk-api/news.php`에 `news`와 `weather`가 나옴
+- `news`가 비어 있으면 PHP의 `curl`, `simplexml`이 켜져 있는지, 서버 PC에서 밖으로 나가는 443이 열려 있는지 보고 `logs\error.log`의 `[talk-api] news` 줄을 기록에 적습니다.
+
+## 5-5. 로그인할 때 나오는 matrix 화면 없애기 (12-20 추가)
+
+1. 묶음의 `synapse-templates` 폴더를 Synapse가 읽을 수 있는 곳에 복사합니다. 웹 폴더에는 두지 않습니다. Docker면 `/data`로 이어진 폴더 안에 두고 주소를 `/data/synapse-templates`로 적습니다.
+2. `homeserver.yaml`을 복사해 두고 두 가지를 넣습니다. **이미 있는 `sso:`, `templates:` 묶음이 있으면 그 안에 합치고 같은 이름을 두 번 쓰지 않습니다.**
+   ```yaml
+   sso:
+     client_whitelist: ["https://kkakkabatalk.com/"]
+   templates:
+     custom_template_directory: "/data/synapse-templates"
+   ```
+   주소 끝의 `/`를 빼면 안 됩니다. 빼면 이름이 비슷한 다른 사이트로 로그인 정보가 갈 수 있습니다.
+3. Synapse만 다시 시작합니다. 켜지지 않으면 복사해 둔 `homeserver.yaml`로 되돌립니다.
+4. 확인: 휴대폰에서 간편 로그인하면 확인 화면 없이 채팅 화면으로 바로 들어갑니다. 처음 가입할 때는 "아이디를 정해 주세요" 화면이 나옵니다.
 
 ## 6. P2P 파일 전송 중계 서버(TURN)
 1. coturn 설치 (Docker `coturn/coturn` 또는 WSL), [turnserver.example.conf](turnserver.example.conf) 적용, 무작위 비밀값 하나 만들기

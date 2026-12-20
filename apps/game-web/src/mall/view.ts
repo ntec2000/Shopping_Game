@@ -1,6 +1,7 @@
 /** 상세 페이지 블록을 화면으로. 편집기의 미리 보기와 손님 화면이 같은 것을 쓴다 */
 import { h, raw } from '../ui/dom.ts';
-import { blank, type Block } from './blocks.ts';
+import { TALK } from '../talk/flag.ts';
+import { blank, GO, goHref, type Block } from './blocks.ts';
 
 export const photoSrc = (s: string) => s.startsWith('data:') ? s : `./${s}`;
 const img = (s: string, alt: string) => s ? h('img', { src: photoSrc(s), alt, loading: 'lazy', decoding: 'async' }) : null;
@@ -18,6 +19,7 @@ export function blockView(b: Block, act: (a: 'cart' | 'ask' | 'shop' | 'coupon')
     case 'faq': return h('div', { class: 'pb-faq' }, ...b.items.filter(([q]) => q.trim()).map(([q, a]) => h('details', {}, h('summary', {}, raw(q)), h('p', {}, raw(a)))));
     case 'video': return h('a', { class: 'pb-video', href: b.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer' }, h('span', { 'aria-hidden': 'true' }, '▶'), h('span', {}, b.title ? raw(b.title) : '영상 보기', h('small', {}, raw(b.url ? new URL(b.url).hostname : ''))));
     case 'button': return h('button', { type: 'button', class: 'btn btn--block', onclick: () => act(b.act) }, raw(b.label));
+    case 'go': { const [name, icon] = GO[b.to], out = b.to === 'club' && !TALK; return h('a', { class: 'pb-go', href: (out ? 'https://kkakkabatalk.com/' : '') + goHref(b), ...(out ? { target: '_blank', rel: 'noopener' } : {}) }, h('span', { 'aria-hidden': 'true' }, icon), h('span', {}, h('b', {}, b.title ? raw(b.title) : name), b.text ? h('small', {}, raw(b.text)) : null)); }
     case 'line': return h('hr');
     case 'gap': return h('div', { class: `pb-gap pb-gap--${b.h}`, 'aria-hidden': 'true' });
   }

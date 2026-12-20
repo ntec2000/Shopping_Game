@@ -12,7 +12,7 @@ import { closeFriends } from '../talk/people-more.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { commentsOf, nameOf, photoGrid, postCard, storyPhotos, who } from './post-card.ts';
-import { kindState, record, str, strings, href, link, field, panel, power, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
+import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
 const owner = ownerOf;
 const story = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
@@ -38,8 +38,6 @@ function compose(c: MatrixClient, r: Room) {
 }
 /** 글 속 #꼬리표 */
 const tagsIn = (text: string) => [...new Set([...text.matchAll(/#([\p{L}\p{N}_]{1,16})/gu)].map((x) => x[1]!))].slice(0, 5);
-/** 친구가 댓글을 쓸 수 있는 방인지 */
-const needOf = (r: Room) => { const p = stateOf(r, 'm.room.power_levels'), n = record(p.events)['m.room.message'] ?? p.events_default; return typeof n === 'number' ? n : 0; };
 const OPEN = { 'm.reaction': 0, 'm.room.message': 0, [CLAP]: 0, [HIGHLIGHT]: 0 };
 const boardsOf = (c: MatrixClient): PinBoard[] => {
   const v = c.account.get(PIN_BOARD)?.boards;

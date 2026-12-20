@@ -1,0 +1,24 @@
+/** 활동 포인트 규칙. 얼마를 줄지는 서버가 정하고, 하루에 한 번씩만 준다. 후기와 게임 결과에는 주지 않는다 */
+import { ARTICLE } from './app/blog.ts';
+import { ANSWER } from './app/club3.ts';
+import { STORY } from './kit/feed.ts';
+import { W, W_CLOCK } from './work-data.ts';
+
+export const ACTS = {
+  talk: ['첫 대화 보내기', '#/talk'], post: ['모임이나 스토리에 글쓰기', '#/club'], comment: ['댓글 남기기', '#/club'], answer: ['투표, 설문, 예약에 답하기', '#/club'],
+  market: ['중고 물건 올리기', '#/market'], work: ['할 일 끝내기, 출퇴근 적기', '#/work'], news: ['카드 뉴스 끝까지 보기', '#/cards'], ai: ['AI 비서에게 묻기', '#/ai'],
+  card: ['명함 담기', '#/namecards'], money: ['가계부 적기', '#/ledger'], pet: ['반려동물 기록하기', '#/pets'],
+} as const;
+export type Act = keyof typeof ACTS;
+
+/** 톡 서버로 보낸 것이 어떤 활동인지. 고친 글과 모르는 것은 세지 않는다 */
+export function actOf(type: string, content: object): Act | null {
+  if (type === ANSWER || type === 'com.kkakkabatalk.quickvote') return 'answer';
+  if (type === W_CLOCK || type === W.done) return 'work';
+  if (type !== 'm.room.message') return null;
+  const c = content as Record<string, unknown>, rel = (c['m.relates_to'] as { rel_type?: string } | undefined)?.rel_type;
+  if (rel === 'm.replace') return null;
+  if (c['com.kkakkabatalk.listing']) return 'market';
+  if (rel === 'm.thread') return 'comment';
+  return c[ARTICLE] || c[STORY] || c['com.kkakkabatalk.post'] ? 'post' : 'talk';
+}

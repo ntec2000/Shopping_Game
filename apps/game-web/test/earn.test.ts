@@ -1,0 +1,22 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { actOf, ACTS } from '../src/talk/earn-data.ts';
+import { activityMock } from '../src/api/activity-mock.ts';
+import { commentContent } from '../src/talk/kit/community.ts';
+import { ANSWER } from '../src/talk/app/club3.ts';
+import { W, W_CLOCK } from '../src/talk/work-data.ts';
+
+test('활동 포인트: 보낸 것을 활동으로 나누고, 고친 글·후기·모르는 것은 세지 않는다', () => {
+  const m = (x: object) => actOf('m.room.message', { msgtype: 'm.text', body: '안녕', ...x });
+  assert.deepEqual([m({}), m({ 'com.kkakkabatalk.listing': {} }), m({ 'com.kkakkabatalk.article': {} }), m({ 'com.kkakkabatalk.story': {} }), m(commentContent('$a', '네'))], ['talk', 'market', 'post', 'post', 'comment']);
+  assert.equal(m({ 'com.kkakkabatalk.article': {}, 'm.relates_to': { rel_type: 'm.replace' } }), null);
+  assert.deepEqual([actOf(ANSWER, {}), actOf(W.done, {}), actOf(W_CLOCK, {}), actOf('com.kkakkabatalk.tradereview', {}), actOf('m.reaction', {})], ['answer', 'work', 'work', null, null]);
+});
+test('활동 포인트: 활동마다 하루 한 번이고 없는 활동은 거절한다', () => {
+  const led = new Map<string, number>(), o = (day: string) => ({ day, points: () => [...led.values()].reduce((a, b) => a + b, 0), has: (k: string) => led.has(k), credit: (a: number, _w: string, k: string) => led.has(k) ? 0 : (led.set(k, a), a) });
+  const go = (act: string, day = '2026-12-20') => (activityMock('POST', { act }, o(day)) as { credited: number }).credited;
+  assert.deepEqual([go('talk'), go('talk'), go('ai'), go('talk', '2026-12-21')], [30, 0, 30, 30]);
+  for (const bad of ['review', 'constructor', '']) assert.throws(() => go(bad));
+  const v = activityMock('GET', {}, o('2026-12-20')) as { rows: { id: string; done: boolean }[] };
+  assert.equal(v.rows.length, Object.keys(ACTS).length); assert.deepEqual(v.rows.filter((x) => x.done).map((x) => x.id), ['talk', 'ai']);
+});

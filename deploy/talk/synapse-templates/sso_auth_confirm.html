@@ -1,0 +1,7 @@
+{% extends "_base.html" %}
+{% block title %}본인 확인{% endblock %}
+{% block header %}<style>{% include "sso.css" without context %}</style>{% endblock %}
+{% block body %}
+<header><h1>본인인지 확인할게요</h1><p>계정을 지키기 위해 한 번 더 로그인해 주세요. 내가 한 일이 아니면 창을 닫으세요.</p></header>
+<main><a href="{{ redirect_url }}" class="primary-button">{{ idp.idp_name }} 로그인으로 확인하기</a></main>
+{% endblock %}

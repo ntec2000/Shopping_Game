@@ -1,0 +1,44 @@
+import type { MatrixClient } from './matrix.ts';
+import { toast, tr } from '../ui/dom.ts';
+
+/** 앱을 닫아도 오는 알림. 알림에는 대화 내용과 보낸 사람을 싣지 않는다 (talk-api/push.php, public/sw.js) */
+const APP = 'com.kkakkabatalk.web', API = '/talk-api/push.php', KEY = 'kkb-push';
+const same = (a: ArrayBuffer | null | undefined, b: Uint8Array) => !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
+const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0));
+const worker = () => navigator.serviceWorker?.getRegistration() ?? Promise.resolve(undefined);
+const allowed = () => 'Notification' in window && Notification.permission === 'granted';
+export const pushOn = () => { try { return localStorage.getItem(KEY) === '1' && allowed(); } catch { return false; } };
+
+/** 켜면 true, 서버나 브라우저가 아직 지원하지 않으면 false */
+async function register(c: MatrixClient): Promise<boolean> {
+  const reg = await worker(); if (!reg?.pushManager) return false;
+  const r = await fetch(API, { redirect: 'error', signal: AbortSignal.timeout(10000) }); if (r.status === 404 || r.status === 503) return false;
+  const { key, url } = await r.json() as { key: string; url: string }, vapid = bytes(key);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !same(sub.options.applicationServerKey, vapid)) { await sub.unsubscribe(); sub = null; } // 서버 열쇠가 바뀌었다
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapid });
+  const { endpoint, keys } = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  const ok = await fetch(API, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${c.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint, key: keys.p256dh }), signal: AbortSignal.timeout(15000) });
+  if (!ok.ok) throw new Error('push');
+  const { mac } = await ok.json() as { mac: string };
+  // append를 켜지 않아 이 휴대폰에서 먼저 로그인했던 사람의 알림은 오지 않는다
+  await c.call('POST', '/pushers/set', { kind: 'http', app_id: APP, pushkey: keys.p256dh, app_display_name: '까까바톡', device_display_name: '까까바톡 웹', lang: document.documentElement.lang || 'ko', append: false,
+    data: { url, format: 'event_id_only', endpoint, auth: keys.auth, mac, text: tr('새 메시지가 도착했어요.') } });
+  return true;
+}
+/** 앱을 열 때마다 조용히 다시 맞춘다(로그인이 바뀌면 서버가 예전 등록을 지운다) */
+export const renewPush = (c: MatrixClient) => { if (pushOn()) void register(c).catch(() => {}); };
+
+export async function togglePush(c: MatrixClient) {
+  if (pushOn()) {
+    localStorage.setItem(KEY, '0');
+    const sub = await (await worker())?.pushManager?.getSubscription(), key = sub?.toJSON().keys?.p256dh;
+    if (key) await c.call('POST', '/pushers/set', { kind: null, app_id: APP, pushkey: key });
+    await sub?.unsubscribe(); toast('앱을 닫으면 알리지 않아요.'); return;
+  }
+  if (!('Notification' in window)) { toast(/iPhone|iPad/.test(navigator.userAgent) ? '아이폰은 공유 단추에서 홈 화면에 추가한 뒤, 그 앱에서 켤 수 있어요.' : '이 브라우저는 알림을 쓸 수 없어요.', 'err'); return; }
+  if (await Notification.requestPermission() !== 'granted') { toast('알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.', 'err'); return; }
+  const on = await register(c).catch(() => null);
+  if (on) localStorage.setItem(KEY, '1');
+  toast(on ? '앱을 닫아도 새 메시지를 알려 드려요.' : on === null ? '앱을 닫았을 때 알림은 켜지 못했어요. 잠시 후 다시 눌러 주세요.' : '앱이 열려 있을 때 새 메시지를 알려 드려요.', on === null ? 'err' : undefined);
+}

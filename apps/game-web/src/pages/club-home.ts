@@ -3,17 +3,18 @@ import { h, set, raw, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, paint, roomHref, time, txnId } from '../talk/session.ts';
 import { SHARED, isChat, kindOf, stateOf, statesOf, roomTitle, type MatrixClient, type Room } from '../talk/matrix.ts';
-import { board, commentContent } from '../talk/kit/community.ts';
+import { board } from '../talk/kit/community.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { relOf } from '../talk/kit/event.ts';
 import { ROOM_EVENT } from '../talk/app/calendar.ts';
 import { courseProgress } from '../talk/app/blog.ts';
 import { ANNOUNCE, announceAll, autoBadges, activityScore, channelMeta, CHANNEL, clubBoard, findMembers, FLAIR, setFlair, GUIDES, linkGroups, MEMBER_CARD, memberCard, ONBOARD, onboardSetup, readJoinAnswer, topics, topicStart, visibleChannels, type ChannelKind, type Flair } from '../talk/app/community2.ts';
-import { boardCard, commentsOf, nameOf, photoGrid, postCard, who } from './post-card.ts';
+import { boardCard, nameOf, photoGrid, postCard, who } from './post-card.ts';
 import { albumPhotos, CLUB, CLUB_ALBUM, isFull, readClub, sortMembers, SORTS, starter, type Sort } from '../talk/app/club3.ts';
-import { boardEvents, guidesOf, READ, write } from './board.ts';
+import { boardEvents, guidesOf, noticesOf, READ, write } from './board.ts';
 import { ageLabel, editClub, editTags, inviteLink, openInvite } from './club-info.ts';
 import { canPlan, makePlan, planCard, plansOf, sendCode } from './club-plans.ts';
+import { openSide } from './side-chat.ts';
 import { fileRow, filesOf } from './post-tools.ts';
 import { accept, action, addBoard, AUTOMOD, confirmAction, dialog, events, field, href, power, record, roomId, photoInput, safeText, str, strings, uploadPhotos, userId } from './club.ts';
 
@@ -60,7 +61,7 @@ export function clubHome(attend?: string) {
     const boards = channels.filter((x) => x.meta.kind !== 'market').map((x) => x.room), chats = rooms.filter(isChat);
     const feed = boards.flatMap((room) => {
       const evs = boardEvents(room), byId = new Map(evs.map((e) => [e.event_id, e]));
-      return board(evs, strings(room.pinned, 100)).map((p) => ({ room, evs, p, e: byId.get(p.id)! }));
+      return board(evs, noticesOf(room, evs)).map((p) => ({ room, evs, p, e: byId.get(p.id)! }));
     }).sort((a, b) => Number(b.p.pinned) - Number(a.p.pinned) || b.p.ts - a.p.ts);
     const plans = plansOf(boards), planCards = (list: typeof plans) => list.map((p) => planCard(c, r, p));
     if (attend) { // 출석 QR로 들어온 때 한 번만 보낸다
@@ -70,7 +71,7 @@ export function clubHome(attend?: string) {
     const writable = boards.filter((x) => metaOf(x).kind !== 'notice' || power(x, me) >= 50);
 
     const root = h('div', { class: 'club bd' }, h('header', { class: 'bd-cover' }, avatar(name, face || undefined, r.id), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `회원 ${joinedCount(r)}명 · 글 ${feed.length}개`)), action('초대', async () => { invite(c, r, childIds, admin); })));
-    root.append(h('nav', { class: 'pc-pills', 'aria-label': '커뮤니티 메뉴' }, ...TABS.filter(([k]) => (k !== 'admin' || admin) && (k !== 'chats' || chats.length || admin)).map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: (ev: Event) => { const x = (ev.currentTarget as HTMLElement).parentElement?.scrollLeft ?? 0; tab = k; paint(); const nav = document.querySelector('.bd-cover + .pc-pills'); if (nav) { nav.scrollLeft = x; nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } } }, label))));
+    root.append(h('nav', { class: 'pc-pills', 'aria-label': '커뮤니티 메뉴' }, ...TABS.filter(([k]) => (k !== 'admin' || admin) && (k !== 'chats' || chats.length || admin)).map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: (ev: Event) => { const x = (ev.currentTarget as HTMLElement).parentElement?.scrollLeft ?? 0; tab = k; paint(); const nav = document.querySelector('.bd-cover + .pc-pills'); if (nav) { nav.scrollLeft = x; nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } } }, label, k === 'admin' ? badge(Object.values(r.members).filter((m) => m.membership === 'knock').length) : null))));
 
     if (tab === 'home') {
       const facts = [info.topic, info.area, ageLabel(info), info.cap ? `정원 ${info.cap}명` : ''].filter(Boolean), people = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join').sort((a, b) => power(r, b) - power(r, a)).slice(0, 6);
@@ -241,6 +242,7 @@ function manage(c: MatrixClient, r: Room, children: readonly string[]): HTMLElem
         toast('저장했어요.');
       });
     }));
+  if (power(r, me) >= 100) out.push(row('모임 찾기에 보이기', '모르는 사람도 찾아서 가입을 신청할 수 있어요', async () => { await (await import('./club-find.ts')).openListing(c, r); }));
   if (power(r, me) >= 100) out.push(row('운영진 정하기', '게시판과 회원을 함께 관리해요', async () => {
     const checks = Object.keys(r.members).filter((u) => u !== me && r.members[u]!.membership === 'join' && power(r, u) < 100).map((u) => ({ u, el: h('input', { type: 'checkbox', 'aria-label': nameOf(r, u) }) })); for (const x of checks) x.el.checked = power(r, x.u) >= 50;
     dialog('운영진 정하기', checks.length ? checks.map((x) => h('label', {}, x.el, raw(nameOf(r, x.u)))) : [h('p', {}, '아직 다른 회원이 없어요.')], async () => {
@@ -267,13 +269,7 @@ function manage(c: MatrixClient, r: Room, children: readonly string[]): HTMLElem
 
 /** 단체방 안 주제(토픽): 주제마다 대화를 따로 모아 본다 */
 export function openTopics(c: MatrixClient, r: Room) {
-  const list = h('div', { class: 'pc-menu' }), show = () => { const all = topics(events(r)); set(list, ...(all.length ? all.map((t) => { const b = action(t.title, async () => { sheet.close(); openTopic(c, r, t.id, t.title); }); b.append(h('small', {}, `글 ${t.count}개`)); return b; }) : [h('p', {}, '주제를 만들면 이야기가 섞이지 않아요.')])); };
+  const list = h('div', { class: 'pc-menu' }), show = () => { const all = topics(events(r)); set(list, ...(all.length ? all.map((t) => { const b = action(t.title, async () => { sheet.close(); openSide(c, r.id, t.id, true); }); b.append(h('small', {}, `글 ${t.count}개`)); return b; }) : [h('p', {}, '주제를 만들면 이야기가 섞이지 않아요.')])); };
   const sheet = openModal(h('div', { class: 'sheet club' }, h('h2', {}, '주제별 대화'), list, action('새 주제 만들기', async () => { const t = field('주제 이름', 40); dialog('새 주제', [t], async () => { const name = safeText(r, c.session.userId, t.value); await c.event(r.id, 'm.room.message', topicStart(name), txnId()); sheet.close(); toast('주제를 만들었어요. 다시 열면 보여요.'); }); })), { label: '주제별 대화' });
   show();
-}
-function openTopic(c: MatrixClient, r: Room, id: string, title: string) {
-  const box = h('ul', { class: 'pc-comments' }), text = field('이 주제에 쓰기', 1000, true); text.rows = 1;
-  let last = -1; const show = () => { const l = commentsOf(events(r), id); if (l.length === last) return; last = l.length; set(box, ...(l.length ? l.map((e) => h('li', {}, who(r, e.sender, time(e.origin_server_ts)), h('p', {}, raw(str(e.content.body, 1000))))) : [h('li', {}, '첫 글을 남겨 보세요.')])); };
-  const timer = setInterval(show, 1000); show();
-  openModal(h('div', { class: 'sheet club' }, h('h2', {}, raw(title)), box, h('div', { class: 'pc-reply' }, text, action('보내기', async () => { const t = safeText(r, c.session.userId, text.value.trim()); if (!t) return; await c.event(r.id, 'm.room.message', commentContent(id, t), txnId()); text.value = ''; }))), { label: '주제 대화', onClose: () => clearInterval(timer) });
 }

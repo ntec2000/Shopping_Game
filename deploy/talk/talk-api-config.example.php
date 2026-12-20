@@ -21,4 +21,6 @@ return [
         'secret' => '', // 자리표시: 별도로 생성한 32자 이상 비밀값. 쇼핑 서버와 동일하게 설정
         'dir' => 'C:/xampp/tmp/talk-admin', // 웹 루트 밖, nonce 재사용 방지
     ],
+    // 앱을 닫아도 오는 알림 (push.php). dir은 웹 루트 밖이어야 한다. 열쇠가 처음 한 번 저절로 생기고, 지우면 모두 알림을 다시 켜야 한다
+    'push' => ['dir' => 'C:/xampp/talk-push', 'url' => 'https://kkakkabatalk.com/_matrix/push/v1/notify'],
 ];

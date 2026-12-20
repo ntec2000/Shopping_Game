@@ -3,18 +3,20 @@ import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-se
 import { fmtNum, h, set, toast, withBusy, raw, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
-import { shrink } from '../ui/image.ts';
+import { facePicker } from '../talk/face-pick.ts';
 import { friendList } from '../talk/kit/contacts.ts';
 import { blockedOf, friendsOf, setBlocked } from '../talk/friends.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
-import { actBtn, avatar, client, draftKeyOf, end, jpegBlob, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
+import { actBtn, avatar, client, draftKeyOf, end, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
 import { maybeFriends, openClose } from '../talk/people-more.ts';
 import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { icGift } from '../ui/icons.ts';
 import { adTop } from '../ui/ads.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
+import { pushOn, togglePush } from '../talk/push.ts';
+import { SUMMON } from '../talk/summon-data.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
 import { isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
@@ -103,7 +105,7 @@ export function talkListPage(): Page {
       const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me),
         h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last)),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread || marked ? unreadMark(unread) : null)),
-        !r.encrypted ? iconBtn(icMore, `${name} 정리`, menu) : null);
+        !r.encrypted ? iconBtn(icMore, tr('{0} 정리').replace('{0}', () => name), menu) : null);
       if (!r.encrypted) onHold(row, () => void menu());
       return row;
     }).filter((x) => x !== null);
@@ -118,18 +120,7 @@ function openProfile(c: MatrixClient) {
   const prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, bd = prof.birthday, was = bd?.y ? `${bd.y}-${String(bd.m).padStart(2, '0')}-${String(bd.d).padStart(2, '0')}` : '';
   const birth = h('input', { class: 'inp', type: 'date', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
   const save = h('button', { class: 'btn btn--block', type: 'submit' }, '저장');
-  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
-  const face = h('div', { class: 'talk-face' }, avatar(c.me.name, c.me.avatar));
-  const pick = h('button', { class: 'btn btn--ghost', type: 'button' }, '사진 바꾸기');
-  pick.addEventListener('click', () => file.click());
-  file.addEventListener('change', () => {
-    const f = file.files?.[0]; file.value = ''; if (!f) return;
-    void withBusy(pick, async () => {
-      let url: string; try { url = await shrink(f); } catch { toast('JPG·PNG·WEBP 사진만 15MB까지 쓸 수 있어요.', 'err'); return; }
-      try { await c.setAvatar(jpegBlob(url)); set(face, avatar(c.me.name, c.me.avatar)); toast('프로필 사진을 바꿨어요'); } catch (e) { toast(message(e), 'err'); }
-    });
-  });
-  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), face, pick, file, h('label', { class: 'field' }, '이름', name), actBtn('상태·링크·생일 공개 설정', 'btn--ghost btn--block', async () => { m.close(); await (await import('../talk/profile-extra.ts')).editProfileExtra(c); }), h('label', { class: 'field' }, '생년월일 (나만 보여요. 동네 장터에서 나이를 확인할 때만 써요)', birth), save);
+  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), ...facePicker(c), h('label', { class: 'field' }, '이름', name), actBtn('상태·링크·생일 공개 설정', 'btn--ghost btn--block', async () => { m.close(); await (await import('../talk/profile-extra.ts')).editProfileExtra(c); }), h('label', { class: 'field' }, '생년월일 (나만 보여요. 동네 장터에서 나이를 확인할 때만 써요)', birth), save);
   const m = openModal(form, { label: '내 프로필' });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault(); const v = name.value.trim(); if (!v) return;
@@ -144,15 +135,17 @@ export const openMySettings = () => { if (client) openSettings(client); };
 export const openMyCode = () => { if (client) openMyQr(client.session.userId); };
 /** 내 계정 설정을 한곳에 */
 function openSettings(c: MatrixClient) {
-  const canAsk = 'Notification' in window && Notification.permission === 'default';
   const go = (fn: () => Promise<unknown>) => async () => { m.close(); await fn(); };
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'),
-    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('친한 친구', go(async () => openClose(c)))),
+  const admin = menuGroup('관리자', menuRow('관리자 화면', go(async () => { location.hash = '#/talk-admin'; })))!; admin.hidden = true;
+  void import('./talk-admin.ts').then((x) => x.myRole(c)).then((r) => { admin.hidden = !r; }, () => {}); // 관리자에게만 보인다. 막는 일은 서버가 한다
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'), admin,
+    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('아이디 바꾸기', go(async () => { const x = await import('../talk/nick.ts'); await x.askNicks([c.session.userId]); x.openMyId(c); })), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('개인정보와 약관', go(async () => { location.hash = '#/my-info'; })), menuRow('친한 친구', go(async () => openClose(c)))),
     menuGroup('알림과 잠금',
       menuRow('보안 점검', go(async () => { location.hash = '#/security'; })),
-      canAsk ? menuRow('알림 켜기', go(async () => { toast(await Notification.requestPermission() === 'granted' ? '앱이 열려 있을 때 새 메시지를 알려 드려요.' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요.'); })) : null,
+      menuRow(pushOn() ? '앱을 닫았을 때 알림 끄기' : '앱을 닫아도 알림 받기', go(async () => togglePush(c))),
+      menuRow(c.account.get(SUMMON)?.off === true ? '경매 긴급 호출 알림 켜기' : '경매 긴급 호출 알림 끄기', go(async () => { const off = c.account.get(SUMMON)?.off !== true; await c.setAccount(SUMMON, { ...c.account.get(SUMMON), off }); toast(off ? '긴급 호출이 와도 알리지 않아요. 카드는 대화방에 남아요.' : '긴급 호출을 알려 드려요.'); })),
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
-    menuGroup('화면', menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
+    menuGroup('화면', menuRow('쉬운 화면 (큰 글자)', go(async () => { location.hash = '#/simple'; })), menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
     menuGroup('연결', menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
 }
 function openMyQr(me: string) {
@@ -182,8 +175,9 @@ export function friendsPage(): Page {
       b.className = 'talk-row'; return h('li', {}, b);
     };
     const drawList = () => {
-      const q = search.value.trim(), mine = friendList(data, names, blocked, q);
-      const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && (!q || f.name.toLowerCase().includes(q.toLowerCase()) || id.includes(q.toLowerCase()))).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
+      const q = search.value.replace(/\s+/g, '').toLowerCase(), fits = (id: string, name: string) => !q || name.replace(/\s+/g, '').toLowerCase().includes(q) || id.includes(q) || shortId(id, me).includes(q);
+      const mine = friendList(data, names, blocked).filter((f) => fits(f.id, f.name));
+      const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && fits(id, f.name)).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
       const maybe = q ? [] : maybeFriends(c);
       const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
       const favs = mine.filter((f) => f.fav), rest = mine.filter((f) => !f.fav), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, shortId(f.id, me))));
@@ -193,17 +187,18 @@ export function friendsPage(): Page {
         hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
         blocked.length ? part('blocked', `차단한 사람 ${blocked.length}`, h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
     };
-    const club = (r: Room) => /^(board|market)$/.test(kindOf(r));
+    const club = (r: Room) => /^(board|market)$/.test(kindOf(r)), work = (r: Room) => kindOf(r) === 'work';
     const invited = (f: (r: Room) => boolean) => [...c.rooms.values()].filter((r) => r.invite && f(r)).length;
     const line = (ic: () => SVGElement, label: string, go: () => unknown) => h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => void go() }, h('span', { class: 'talk-short' }, ic()), h('span', { class: 'talk-row__t' }, h('b', {}, label))));
     /** 받은 초대와 이달 생일 */
     function news() {
-      const clubs = invited((r) => isSpace(r) || club(r)), stories = invited((r) => !isSpace(r) && !isChat(r) && !club(r));
-      return h('ul', { class: 'talk-list' }, clubs ? line(icPeople, `커뮤니티 초대 ${clubs}개`, () => { location.hash = '#/club'; }) : null, stories ? line(icStory, `스토리 초대 ${stories}개`, () => { location.hash = '#/story'; }) : null,
+      const clubs = invited((r) => isSpace(r) || club(r)), jobs = invited(work), stories = invited((r) => !isSpace(r) && !isChat(r) && !club(r) && !work(r));
+      return h('ul', { class: 'talk-list' }, clubs ? line(icPeople, `커뮤니티 초대 ${clubs}개`, () => { location.hash = '#/club'; }) : null, jobs ? line(icPeople, `업무 공간 초대 ${jobs}개`, () => { location.hash = '#/work'; }) : null, stories ? line(icStory, `스토리 초대 ${stories}개`, () => { location.hash = '#/story'; }) : null,
         line(icGift, '생일·기념일과 축하 카드', () => { location.hash = '#/anniv'; }));
     }
     search.oninput = drawList; drawList();
-    return [search, ad, people];
+    const hello = h('div', {}); void import('../talk/likes-ui.ts').then((x) => { const a = x.askLikes(); if (a) hello.append(a); }).catch(() => {});
+    return [hello, search, ad, people];
   });
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
   return { ...page, lead, tools, dispose: () => { clearInterval(timer); page.dispose?.(); } };

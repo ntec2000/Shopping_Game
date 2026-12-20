@@ -1,7 +1,7 @@
 import { getAccessToken } from '../bridge.ts';
 import { TALK } from '../talk/flag.ts';
 import { onceOk } from './once.ts';
-import { connectShop, isPublicRead, savedTalkSession, shareLink } from './talk-shop.ts';
+import { connectShop, isPublicRead, savedTalkSession, shareLink, shopGate } from './talk-shop.ts';
 import { ApiFailure, newIdempotencyKey, type Ad, type Feature, type MatrixAuthResult, type PointStats, type AdPointsInfo, type Api, type FunKind, type FunResult, type JackpotResult, type FunStatus, type FarmView, type RaffleView, type MissionsView, type PointsResult, type RankingView, type InviteView, type StampsView, type StampResult, type LottoDraws, type LiveOverview, type LiveResult, type TriviaAnswer, type TriviaBank, type TriviaRun, type TriviaReportReason, type BadgeStats, type ItemKind, type QuizKind } from './types.ts';
 
 /**
@@ -24,8 +24,8 @@ export class HttpApi implements Api {
   private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown, noGuest = false): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     // 까까바톡: 포인트·할인권은 톡 계정의 것. 서버가 쿠키와 이 아이디가 다르면 401을 주므로 다른 탭의 계정과 섞이지 않는다
-    const own = TALK && !isPublicRead(method, path), talk = own ? savedTalkSession() : null;
-    if (own && !talk) throw new ApiFailure({ code: 'TALK_LOGIN_REQUIRED', message: '톡에 로그인한 뒤 이용해 주세요.', status: 401 });
+    const talk = TALK ? savedTalkSession() : null; // 로그인 필수 모드에서는 공개 조회도 401이 온다
+    if (TALK && !talk && !isPublicRead(method, path)) throw new ApiFailure({ code: 'TALK_LOGIN_REQUIRED', message: '톡에 로그인한 뒤 이용해 주세요.', status: 401 });
     if (talk) headers['X-Matrix-User'] = talk.userId;
     let linked = false, guested = false;
     const token = await getAccessToken();
@@ -40,6 +40,7 @@ export class HttpApi implements Api {
           method, headers, body: body === undefined ? undefined : JSON.stringify(body),
           credentials: 'same-origin', cache: 'no-store', // 같은 도메인 PHP 세션 재사용 가능
         });
+        if (TALK) shopGate.closed = res.status === 404 && !res.headers.get('content-type')?.includes('json');
         if (res.ok) return (await res.json()) as T;
         if (res.status === 401 && talk && !linked) { // 쇼핑 쿠키가 없거나 다른 계정 것: 한 번 연결하고 같은 멱등키로 재시도
           linked = true;

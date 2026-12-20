@@ -1,5 +1,6 @@
 /** 커뮤니티·피드에서 함께 쓰는 글 카드: 글쓴이, 사진 묶음, 공감, 투표, 댓글 수 */
 import { h, raw } from '../ui/dom.ts';
+import { readNotice } from '../talk/app/club3.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, time, txnId, dataUrl } from '../talk/session.ts';
 import type { MatrixClient, Room } from '../talk/matrix.ts';
@@ -13,7 +14,7 @@ import { fileRow, filesOf, toolBox } from './post-tools.ts';
 import { FEELS, feels, pollCount, POLL, VOTE } from './post-count.ts';
 import { record, str, strings, action, dialog, field, safeText } from './club.ts';
 
-async function feel(c: MatrixClient, r: Room, id: string, key: string, mine?: TEvent) {
+export async function feel(c: MatrixClient, r: Room, id: string, key: string, mine?: TEvent) {
   if (mine) await c.remove(r.id, mine.event_id, txnId());
   if (!mine || relOf(mine).key !== key) await c.event(r.id, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: id, key } }, txnId());
 }
@@ -45,7 +46,7 @@ export interface CardOpts { href?: string; where?: string; title?: string; text:
 /** href가 있으면 목록용(글을 짧게), 없으면 글 화면용 */
 export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], o: CardOpts) {
   const me = c.session.userId, f = feels(evs, e.event_id, me), n = commentCount(evs, e.event_id), kind = record(e.content[POLL]), options = strings(kind.options, 6);
-  const card = h('article', { class: 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, '공지') : null));
+  const card = h('article', { class: 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
   const text = [o.title ? h('h3', {}, raw(o.title)) : null, o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
   card.append(...(o.href ? [h('a', { class: 'pc-body', href: o.href }, ...text)] : text.filter((x): x is NonNullable<typeof x> => !!x)));
   const grid = photoGrid(c, o.photos, o.href); if (grid) card.append(grid);

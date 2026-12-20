@@ -1,22 +1,32 @@
 /** 보안 점검: 내 계정과 이 기기의 상태를 한눈에 보고, 파일과 주소를 검사한다 */
 import '../guard.css';
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
-import { actBtn, paint, talkPage, time } from '../talk/session.ts';
+import { actBtn, onlyHere, paint, talkPage, time } from '../talk/session.ts';
 import { blockedOf } from '../talk/friends.ts';
-import { reviewDevices } from '../talk/kit/secure.ts';
+import { LOGINS, passwordProblem, readLogins, reviewDevices } from '../talk/kit/secure.ts';
+import { KitError } from '../talk/kit/errors.ts';
 import { readVault } from '../talk/pin.ts';
 import { directOn, setDirect } from '../talk/rtc-hub.ts';
 import { fileWay, setFileWay } from '../talk/share-ui.ts';
 import { checkLink } from '../talk/guard/link.ts';
 import { scanFile } from '../talk/guard/scan.ts';
 import { reportView, riskyOk, setRiskyOk } from '../talk/guard/ui.ts';
-import type { MatrixClient } from '../talk/matrix.ts';
+import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
 
 function dropOthers(c: MatrixClient, done: () => void) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '다른 기기 모두 로그아웃'), h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value).finally(() => { pw.value = ''; }); m.close(); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
+}
+function changePassword(c: MatrixClient, done: () => void) {
+  const pw = (label: string, auto: 'current-password' | 'new-password') => h('input', { class: 'inp', type: 'password', autocomplete: auto, maxlength: 200, 'aria-label': label, placeholder: label });
+  const old = pw('지금 비밀번호', 'current-password'), a = pw('새 비밀번호', 'new-password'), b = pw('새 비밀번호 한 번 더', 'new-password');
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '비밀번호 바꾸기'), h('p', {}, '영어 소문자와 숫자를 넣어 열 글자 이상으로 정해 주세요. 바꾸면 다른 기기는 모두 로그아웃돼요.'), old, a, b, actBtn('바꾸기', 'btn--block', async () => {
+    const bad = passwordProblem(old.value, a.value, b.value); if (bad) throw new KitError('invalid', bad);
+    try { await c.changePassword(old.value, a.value); } catch (e) { if (e instanceof MatrixError && e.code === 'M_FORBIDDEN') throw new KitError('invalid', '지금 비밀번호가 맞지 않아요.'); throw e; }
+    old.value = a.value = b.value = ''; m.close(); toast('비밀번호를 바꿨어요.'); done();
+  })), { label: '비밀번호 바꾸기' });
 }
 export function securityPage(): Page {
   let box: HTMLElement | null = null;
@@ -28,20 +38,23 @@ export function securityPage(): Page {
       const checks = [safe, !framed, pin, others === 0, !loose, !direct], good = checks.filter(Boolean).length; score.textContent = tr(`6개 가운데 ${good}개가 안전해요`);
       set(list, row(safe && !framed, safe && !framed ? '연결이 안전해요' : '연결이 안전하지 않아요', framed ? '다른 사이트 안에서 열렸어요. 주소를 직접 넣어 다시 여세요.' : safe ? '서버와 주고받는 내용이 암호로 보호돼요.' : 'https로 시작하는 주소로 다시 여세요.'),
         row(pin, pin ? 'PIN 잠금을 쓰고 있어요' : 'PIN 잠금이 꺼져 있어요', '남이 휴대폰을 열어도 대화를 볼 수 없게 해요.', actBtn(pin ? '바꾸기' : '켜기', 'btn--ghost btn--sm', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, () => { paint(); draw(); }))),
-        row(others === null ? null : others === 0, others === null ? '로그인한 기기를 확인하지 못했어요' : others ? `다른 기기 ${others}대에 로그인되어 있어요` : '이 기기에서만 로그인되어 있어요', '새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.', others ? actBtn('모두 로그아웃', 'btn--ghost btn--sm', async () => dropOthers(c, () => void load())) : undefined),
+        row(others === null ? null : others === 0, others === null ? '로그인한 기기를 확인하지 못했어요' : others ? `다른 기기 ${others}대에 로그인되어 있어요` : '이 기기에서만 로그인되어 있어요', '새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.', others ? actBtn('모두 로그아웃', 'btn--ghost btn--sm', async () => { const n = await onlyHere(c.session.token).catch(() => null); if (n === null) { dropOthers(c, () => void load()); return; } toast(tr(`${n}대를 로그아웃시켰어요.`)); void load(); }) : undefined),
         row(!loose, loose ? '모르는 사람의 실행 파일도 받아요' : '모르는 사람의 실행 파일을 막아요', 'APK, EXE처럼 기기에서 실행되는 파일이에요. 친구가 보낸 것도 검사하고 물어봐요.', actBtn(loose ? '막기' : '풀기', 'btn--ghost btn--sm', async () => { if (!loose && !confirm(tr('보이스피싱 앱이 들어올 수 있어요. 그래도 풀까요?'))) return; setRiskyOk(!loose); draw(); })),
         row(!direct, direct ? '중계 없이 바로 연결하고 있어요' : '바로 연결할 때마다 물어봐요', '바로 연결하면 상대가 내 인터넷 주소를 알 수 있어요.', direct ? actBtn('매번 묻기', 'btn--ghost btn--sm', async () => { setDirect(false); draw(); }) : undefined),
         row(true, `차단한 사람 ${blockedOf(c).length}명`, '차단한 사람의 글, 전화, 파일은 오지 않아요.'), way ? row(null, way === 'direct' ? '파일을 늘 기기끼리 바로 보내요' : '파일을 늘 서버로 보내요', '보낼 때마다 고르게 되돌릴 수 있어요.', actBtn('매번 고르기', 'btn--ghost btn--sm', async () => { setFileWay(null); draw(); })) : null);
     };
     const load = async () => {
       try { const all = reviewDevices(await c.devices(), c.session.deviceId ?? '', Date.now()); others = all.filter((d) => !d.current).length;
-        set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : ''))))); } catch { others = null; } draw();
+        set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : '')))));
+        const seen = readLogins(c.account.get(LOGINS));
+        devices.append(h('h3', {}, '최근 로그인'), seen.length ? h('ul', { class: 'gd-devices' }, ...seen.map((x) => h('li', {}, h('b', {}, raw(x.on)), h('small', {}, new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))))) : h('p', { class: 'muted' }, '아직 기록이 없어요. 다음 로그인부터 남아요.'),
+          h('p', { class: 'muted' }, '내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.'), actBtn('비밀번호 바꾸기', 'btn--ghost', async () => changePassword(c, () => void load()))); } catch { others = null; } draw();
     };
     const out = h('div', { role: 'status' }), file = h('input', { type: 'file', hidden: true }), url = h('input', { class: 'inp', type: 'url', 'aria-label': '검사할 주소', placeholder: 'https://' });
     file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (!f) return; out.textContent = tr('검사하고 있어요'); void scanFile(f, f.name).then((r) => set(out, reportView(r, f.name)), () => { out.textContent = tr('이 파일은 읽을 수 없어요.'); }); };
     draw(); void load();
     return h('div', { class: 'gd-page' }, h('section', { class: 'sheet gd-top' }, h('h2', {}, '보안 점검'), score, list), h('section', { class: 'sheet' }, h('h2', {}, '파일과 주소 검사'), h('p', { class: 'muted' }, '파일은 이 기기 안에서만 검사해요. 어디로도 보내지 않아요.'), file, actBtn('파일 검사하기', 'btn--block', async () => file.click()), h('div', { class: 'gd-url' }, url, actBtn('주소 검사', 'btn--ghost', async () => { const v = url.value.trim(); if (!v) return; const r = checkLink(/^[a-z]+:/i.test(v) ? v : `https://${v}`); set(out, h('div', { class: `gd-report is-${r.level}` }, h('b', {}, r.level === 'block' ? '위험해요' : r.level === 'warn' ? '조심하세요' : '위험한 점을 찾지 못했어요'), h('p', { class: 'gd-host' }, raw(r.host)), h('ul', {}, ...r.why.map((x) => h('li', {}, x))))); })), out),
-      h('section', { class: 'sheet' }, devices, h('h3', {}, '무엇이 보호되나요'), h('ul', {}, h('li', {}, '통화와 기기끼리 바로 보내는 파일은 두 기기만 열 수 있는 암호로 보호돼요.'), h('li', {}, '대화 글은 서버까지 가는 길이 암호로 보호돼요. 서버에서도 볼 수 없게 하는 암호화는 준비하고 있어요.'), h('li', {}, '까까바톡은 대화로 비밀번호나 인증 번호를 묻지 않아요.'))));
+      h('section', { class: 'sheet' }, devices, h('h3', {}, '무엇이 보호되나요'), h('ul', {}, h('li', {}, '통화와 기기끼리 바로 보내는 파일은 두 기기만 열 수 있는 암호로 보호돼요.'), h('li', {}, '비밀 대화의 글, 사진, 파일은 참여한 사람의 기기에서만 열려요. 서버도 볼 수 없어요. 새 대화에서 비밀 대화를 고르면 돼요.'), h('li', {}, '보통 대화는 서버까지 가는 길이 암호로 보호돼요.'), h('li', {}, '까까바톡은 대화로 비밀번호나 인증 번호를 묻지 않아요.')), actBtn('비밀 대화 열쇠 보관', 'btn--ghost btn--block', async () => void (await import('../talk/secret-ui.ts')).openKeybox(c))));
   };
   return talkPage('보안 점검', (c) => [box ??= build(c)]);
 }

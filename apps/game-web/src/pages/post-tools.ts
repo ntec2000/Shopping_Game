@@ -6,11 +6,11 @@ import { roomHref, time, txnId } from '../talk/session.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { TEvent } from '../talk/kit/event.ts';
-import { ANSWER, answer, FILES, gatherState, isPost, makeTool, missionState, perPerson, readFiles, readTool, splitState, surveyState, todoState, TOOL, voteState, type ClubFile, type Tool } from '../talk/app/club3.ts';
+import { ANSWER, answer, bookState, FILES, gatherState, isPost, makeTool, missionState, perPerson, readFiles, readTool, splitState, surveyState, todoState, TOOL, voteState, type ClubFile, type Tool } from '../talk/app/club3.ts';
 import { nameOf, photoGrid, who } from './post-card.ts';
 import { action, confirmAction, dialog, field, isAdult, myAge, photoInput, safeText, uploadPhotos } from './club.ts';
 
-const KINDS = { '': '붙이지 않음', vote: '투표', survey: '설문', todo: '할 일 나누기', split: 'N빵 계산', mission: '미션 인증', gather: '같이해요·같이사요' } as const;
+const KINDS = { '': '붙이지 않음', vote: '투표', survey: '설문', book: '예약 받기', todo: '할 일 나누기', split: 'N빵 계산', mission: '미션 인증', gather: '같이해요·같이사요' } as const;
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const check = (label: string) => { const el = h('input', { type: 'checkbox', 'aria-label': label }); return { el, row: h('label', {}, el, label) }; };
 const clock = (label: string) => { const el = h('input', { type: 'datetime-local', 'aria-label': label }); return { el, row: h('label', {}, label, el) }; };
@@ -29,9 +29,10 @@ export function toolPicker(c: MatrixClient) {
     },
     survey: () => {
       const q = field('질문 (한 줄에 하나, 보기는 질문 뒤에 / 로 나눠 적기)', 3000, true), end = clock('마감 (선택)');
-      set(box, q, h('p', {}, '예: 옷 크기는? / M / L / XL. 보기를 적지 않으면 글로 답해요. 답은 회원에게 이름 없이 보여요.'), end.row);
-      read = () => ({ t: 'survey', questions: split(q.value).map((x) => { const [a = '', ...b] = x.split('/').map((y) => y.trim()); return { q: a, options: b.filter(Boolean) }; }), until: Date.parse(end.el.value) || 0 });
+      set(box, q, h('p', {}, '예: 옷 크기는? / M / L / XL. 보기를 적지 않으면 글로 답해요. 맨 앞에 *를 붙이면 여러 개를 고르고, 보기에 ★만 적으면 별 다섯 개로 답해요. 결과에는 이름을 보이지 않아요.'), end.row);
+      read = () => ({ t: 'survey', questions: split(q.value).map((x) => { const [a = '', ...b] = x.split('/').map((y) => y.trim()); const o = b.filter(Boolean), star = o.length === 1 && /^(★|별점)$/.test(o[0]!); return { q: a.replace(/^\*\s*/, ''), options: star ? [] : o, ...(star ? { kind: 'star' as const } : a.startsWith('*') && o.length ? { kind: 'multi' as const } : {}) }; }), until: Date.parse(end.el.value) || 0 });
     },
+    book: () => { const o = field('예약할 때나 자리 (한 줄에 하나, 40개까지)', 1640, true), cap = number('한 칸에 몇 명? (1~100)', 3); cap.value = '1'; set(box, o, cap, h('p', {}, '예: 12월 24일 오후 2시. 먼저 누른 순서대로 자리가 정해지고, 차면 대기로 들어가요. 돈은 앱이 받지 않아요.')); read = () => ({ t: 'book', slots: [...new Set(split(o.value))], cap: amount(cap.value) }); },
     todo: () => { const o = field('할 일이나 준비물 (한 줄에 하나, 20개까지)', 1300, true); set(box, o); read = () => ({ t: 'todo', items: split(o.value) }); },
     split: () => {
       const total = number('모두 얼마인가요? (원)', 12), people = number('몇 명이 나누나요?', 3), memo = field('무엇에 썼나요? (선택)', 60), out = h('output', { class: 'pt-sum' });
@@ -76,12 +77,13 @@ export function toolBox(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEven
     return h('div', { class: 'pt-box' }, h('b', {}, `설문 ${t.questions.length}문항`), h('small', {}, `${s.total}명이 답했어요`), closes(t.until, s.closed), h('div', { class: 'club-row' },
       s.closed ? null : action(s.mine ? '답 고치기' : '답하기', async () => {
         const inputs = t.questions.map((q, i) => {
-          const el = q.options.length ? h('select', { 'aria-label': q.q }, h('option', { value: '' }, '골라 주세요'), ...q.options.map((o) => h('option', { value: o }, raw(o)))) : field('답', 200); el.value = s.mine?.[i] ?? ''; return { el, row: h('label', { class: 'pt-q' }, raw(q.q), el) };
+          if (q.kind === 'multi') { const had = (s.mine?.[i] ?? '').split(' / '), boxes = q.options.map((o) => { const x = h('input', { type: 'checkbox', 'aria-label': o, checked: had.includes(o) }); return { o, x, row: h('label', {}, x, raw(o)) }; }); return { row: h('fieldset', { class: 'pt-q' }, h('legend', {}, raw(q.q), ' (여러 개)'), ...boxes.map((b) => b.row)), get: () => boxes.filter((b) => b.x.checked).map((b) => b.o).join(' / ') }; }
+          const el = q.options.length ? h('select', { 'aria-label': q.q }, h('option', { value: '' }, '골라 주세요'), ...q.options.map((o) => h('option', { value: o }, q.kind === 'star' ? `${'★'.repeat(Number(o))} ${o}점` : raw(o)))) : field('답', 200); el.value = s.mine?.[i] ?? ''; return { row: h('label', { class: 'pt-q' }, raw(q.q), el), get: () => el instanceof HTMLSelectElement || !el.value.trim() ? el.value : safeText(r, me, el.value) };
         });
         dialog('설문', [...inputs.map((x) => x.row), h('p', {}, '전화번호나 주소 같은 개인정보는 적지 마세요.')], async () => {
-          const said = inputs.map((x) => x.el instanceof HTMLSelectElement || !x.el.value.trim() ? x.el.value : safeText(r, me, x.el.value)); if (said.some((x) => !x)) throw new KitError('required', '질문에 모두 답해 주세요'); await say({ answers: said }); toast('답을 보냈어요.');
+          const said = inputs.map((x) => x.get()); if (said.some((x) => !x)) throw new KitError('required', '질문에 모두 답해 주세요'); await say({ answers: said }); toast('답을 보냈어요.');
         });
-      }), action('결과 보기', async () => { openModal(h('div', { class: 'sheet club pc-poll' }, h('h2', {}, '설문 결과'), ...s.rows.map((q) => h('section', {}, h('h3', {}, raw(q.q)), ...q.counts.map((o) => h('p', { class: 'pt-line' }, raw(o.text), h('small', {}, `${o.n}명`), bar(o.n, s.total))), ...q.texts.map((x) => h('p', { class: 'pt-said' }, raw(x)))))), { label: '설문 결과' }); })));
+      }), action('결과 보기', async () => { openModal(h('div', { class: 'sheet club pc-poll' }, h('h2', {}, '설문 결과'), ...s.rows.map((q) => h('section', {}, h('h3', {}, raw(q.q)), q.mean ? h('p', { class: 'pt-sum' }, '평균 ', h('strong', {}, `★ ${q.mean.toFixed(1)}`)) : null, ...q.counts.map((o) => h('p', { class: 'pt-line' }, q.mean === undefined ? raw(o.text) : `${o.text}점`, h('small', {}, `${o.n}명 · ${s.total ? Math.round(o.n / s.total * 100) : 0}%`), bar(o.n, s.total))), ...q.texts.map((x) => h('p', { class: 'pt-said' }, raw(x)))))), { label: '설문 결과' }); })));
   }
   if (t.t === 'todo') {
     const s = todoState(evs, id, t, me), done = s.filter((x) => x.users.length).length;
@@ -105,6 +107,13 @@ export function toolBox(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEven
         openModal(h('div', { class: 'sheet club' }, h('h2', {}, raw(t.title)), h('ul', { class: 'bd-members' }, ...(s.rows.length ? s.rows.slice(0, 50).map((x) => h('li', {}, who(r, x.user, `이어서 ${x.run}일`), h('b', {}, `${x.done}/${t.days}일 · ${x.rate}%`))) : [h('li', {}, '첫 인증을 기다려요.')])),
           ...s.proofs.slice(0, 30).map((p) => h('article', { class: 'pt-proof' }, who(r, p.user, time(p.ts)), p.text ? h('p', {}, raw(p.text)) : null, p.photo ? photoGrid(c, [p.photo]) : null, p.user === me ? action('지우기', async () => confirmAction('이 인증을 지울까요?', async () => { await c.remove(r.id, p.id, txnId()); })) : null))), { label: '미션 현황' });
       })));
+  }
+  if (t.t === 'book') {
+    const host = e.sender === me, left = (n: number) => t.cap - n;
+    return h('div', { class: 'pt-box' }, h('b', {}, '예약'), ...bookState(evs, id, t, me).map((x) => {
+      const go = action(x.mine >= 0 ? '취소' : x.users.length < t.cap ? '예약하기' : '대기하기', async () => { await say({ slot: x.slot, on: x.mine < 0 }); toast(x.mine >= 0 ? '예약을 취소했어요.' : x.users.length < t.cap ? '예약했어요.' : '대기로 넣었어요. 자리가 나면 올라가요.'); });
+      return h('div', { class: 'pt-slot', 'aria-label': x.slot }, h('span', {}, h('b', {}, raw(x.slot)), h('small', {}, x.mine >= t.cap ? `대기 ${x.mine - t.cap + 1}번` : x.mine >= 0 ? '내 예약' : left(x.users.length) > 0 ? `${left(x.users.length)}자리 남음` : `꽉 찼어요${x.waiting.length ? ` · 대기 ${x.waiting.length}명` : ''}`)), host ? action(`${x.users.length}/${t.cap}명 보기`, async () => people(r, x.slot, [...x.users, ...x.waiting])) : go);
+    }));
   }
   const s = gatherState(evs, id, e.sender, t, now), mine = s.going.includes(me), wait = s.waiting.indexOf(me), host = e.sender === me, chat = s.room ? c.rooms.get(s.room) : undefined;
   return h('div', { class: 'pt-box' }, h('b', {}, t.kind === 'buy' ? '같이사요' : '같이해요', ' ', h('small', {}, s.closed ? '모집이 끝났어요' : s.full ? '자리가 찼어요' : '모집 중')), h('p', {}, raw([new Date(t.at).toLocaleString(locale(), { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }), t.place].filter(Boolean).join(' · '))),

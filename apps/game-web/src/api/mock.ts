@@ -104,7 +104,7 @@ function crc32(str: string): number {
   for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
   return (~c) >>> 0;
 }
-const CATEGORY: Record<string, string> = { goals: 'goals', lounge: 'lounge', attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
+const CATEGORY: Record<string, string> = { activity: 'activity', goals: 'goals', lounge: 'lounge', attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
 const EXEMPT = ['attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
@@ -144,6 +144,16 @@ export class MockApi implements Api {
       if (p === '/v1/orders' && method === 'GET') { const r = ordersMock(method, p, {}, (await this.stores()).stores) as { rows: unknown[] }; return { rows: [...m.mallOrders().map((o) => ({ ...o, storeId: '' })), ...r.rows] } as T; }
     }
     if (p.startsWith('/v1/orders')) { await delay(); try { return ordersMock(method, p, (body ?? {}) as Record<string, unknown>, (await this.stores()).stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p.startsWith('/v1/deals')) { await delay(); const { dealMock } = await import('./deal-mock.ts');
+      try { return dealMock(method, p, (body ?? {}) as Record<string, unknown>, this.now()) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p.startsWith('/v1/donations')) { await delay(); const { donateMock } = await import('./donate-mock.ts');
+      try { return donateMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p === '/v1/activity') { await delay(); const { activityMock } = await import('./activity-mock.ts');
+      try { return activityMock(method, (body ?? {}) as Record<string, unknown>, { day: kstDay(this.now()), points: () => this.s.points, has: (k) => this.s.ledger.some((e) => e.id === k), credit: (a, r, k) => { const n = this.credit(a, r, k); this.save(); return n; } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p.startsWith('/v1/emoticons')) { await delay(); const { emoticonMock } = await import('./emoticon-mock.ts');
+      try { return emoticonMock(method, p, (body ?? {}) as Record<string, unknown>, { points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p.startsWith('/v1/talk-gifts') || p.startsWith('/v1/envelopes')) { await delay(); const { giftMock } = await import('./gift-mock.ts');
+      try { return giftMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as { code: string; status: number; message: string }); } }
     if (p === '/v1/me/withdraw') { await delay(); return { ok: true } as T; }
     if (p === '/v1/me/nickname') { await delay(); return { nickname: String((body as { nickname?: string })?.nickname ?? '') } as T; }
     if (p === '/v1/feed/live') { await delay(); return liveFeedSample() as T; }
@@ -595,7 +605,7 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopmall: true }; }
+  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopmall: true, talkgift: true, envelope: true, emoticon: true, donate: true, deals: true, activity: true }; }
   auction2Rooms = () => this.raw<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
   auction2Bid = (id: string, amount: number) => this.raw<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${id}/bid`, { amount });
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */

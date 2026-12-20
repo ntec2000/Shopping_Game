@@ -10,46 +10,56 @@ import { art, type ArtKey } from './art.ts';
 import { liveNow, mmss, nextAuctionMs } from './live-time.ts';
 import { h, tr } from './dom.ts';
 import { talkLiveItems } from './talk-live-items.ts';
+import { feedItems, tickOff } from './live-items.ts';
+import { TALK } from '../talk/flag.ts';
 
 export interface LiveFeed {
   updatedAt: string;
   news: { title: string; url: string; source: string; at?: string | null }[];
   currents?: { title: string; url: string; source: string; at?: string | null }[] | null;
+  /** 톡 서버가 모은 정부·서울시 새 소식 (talk-api/news.php) */
+  open?: { title: string; url: string; source: string; at?: string | null }[] | null;
   weather: { city: string; temp: number; sky: 'sun' | 'cloud' | 'rain' | 'snow'; text: string; pm10?: number | null; pm10Grade?: string | null } | null;
+  /** 하루 늦은 종가. 공공데이터포털 금융위원회 */
+  stocks?: { date: string; items: { name: string; price: number; rate: number }[] } | null;
+  /** 광고주가 낸 글. 늘 '광고'로 표시한다 */
+  ads?: { title: string; url: string }[] | null;
   shows: { count: number; items: { title: string; place: string; source?: string; url?: string | null }[] } | null;
 }
 
 let feed: Promise<LiveFeed | null> | null = null, at = 0;
+/** 톡 앱은 쇼핑 서버가 없어도 톡 서버의 새 소식과 날씨를 쓴다 */
+async function loadFeed(): Promise<LiveFeed | null> {
+  const [shop, talk] = await Promise.all([api.raw<LiveFeed>('GET', '/v1/feed/live').catch(() => null),
+    TALK ? fetch('/talk-api/news.php', { credentials: 'omit', signal: AbortSignal.timeout(15000) }).then(async (r) => r.ok ? await r.json() as LiveFeed : null).catch(() => null) : null]);
+  if (!talk || !Array.isArray(talk.news)) return shop;
+  return { ...(shop ?? { updatedAt: talk.updatedAt, news: [], shows: null }), open: talk.news, weather: shop?.weather ?? talk.weather };
+}
 /** 5분 캐시 (화면을 옮겨도 다시 부르지 않음) */
 export function liveFeed(): Promise<LiveFeed | null> {
-  if (!feed || Date.now() - at > 300_000) { at = Date.now(); feed = api.raw<LiveFeed>('GET', '/v1/feed/live').catch(() => null); }
+  if (!feed || Date.now() - at > 300_000) { at = Date.now(); feed = loadFeed(); }
   return feed;
 }
 
 export const liveBar = h('div', { class: 'xbar__tick-host' });
-mountTicker(liveBar, {
+const shopTick = mountTicker(liveBar, {
   label: 'LIVE',
   load: async () => {
     const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
-    const items: NewsItem[] = [...(notice.on ? notice.items : [])];
-    for (const n of f?.news ?? []) items.push({ title: n.title, href: n.url, source: n.source, urgent: false, at: n.at ?? null });
-    if (f?.weather) {
-      const w = f.weather;
-      items.push({ title: `${w.city} 날씨 ${Math.round(w.temp)}° ${w.text}${w.pm10 != null ? ` · 미세먼지 ${w.pm10Grade ?? ''} ${w.pm10}㎍/㎥` : ''}`, source: '기상청·에어코리아', urgent: false });
-    }
-    for (const event of f?.shows?.items ?? []) items.push({ title: `${event.title}${event.place ? ` · ${event.place}` : ''}`, href: '#/events', source: event.source ?? '공연·행사', urgent: false });
+    const items = feedItems(notice.on ? notice.items : [], f, tickOff());
     return { on: items.length > 0, speed: 'normal', items };
   },
 });
 
 /** 톡 목록의 한 줄 소식: 공지, 날씨, 행사, 뉴스 제목. 톡 목록을 처음 열 때 만든다 */
-let talkBar: HTMLElement | undefined;
+let talkBar: HTMLElement | undefined, talkTick: { refresh(): Promise<void> } | undefined;
+addEventListener('kkb-ticker', () => { void shopTick.refresh(); void talkTick?.refresh(); });
 export function talkLiveBar(): HTMLElement {
   if (talkBar) return talkBar;
   talkBar = h('div', { class: 'xbar__tick-host' });
-  mountTicker(talkBar, { label: '소식', load: async () => {
+  talkTick = mountTicker(talkBar, { label: '소식', load: async () => {
     const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
-    return { on: true, speed: 'normal', items: talkLiveItems(notice.on ? notice.items : [], f) };
+    return { on: true, speed: 'normal', items: talkLiveItems(notice.on ? notice.items : [], f, tickOff()) };
   } });
   return talkBar;
 }

@@ -150,7 +150,7 @@ test('더하기: 잘못된 이벤트·설정·외부 경로를 화면 경계에�
 
 test('더하기: 암호화 방의 기능 전송·저장·관리 차단', async () => {
   const c = new MatrixClient({ userId: me, token: 'test' });
-  applySync(c.rooms, { next_batch: '1', rooms: { join: { '!s:x': { state: { events: [{ type: 'm.room.encryption', sender: me, content: {} }] } } } } });
+  applySync(c.rooms, { next_batch: '1', rooms: { join: { '!s:x': { state: { events: [{ type: 'm.room.encryption', sender: me, state_key: '', content: {} }] } } } } });
   const r = c.rooms.get('!s:x')!;
   await assert.rejects(c.event(r.id, 'm.room.message', { body: 'x' }, 'secret'), /암호화/);
   await assert.rejects(c.typing(r.id, true), /암호화/);

@@ -4,12 +4,15 @@ import type { Session } from '../talk/matrix.ts';
 export const isPublicRead = (method: string, path: string) =>
   method === 'GET' && /^\/v1\/(features|company|ads|ads\/points-info|stores|news|events|feed\/live|ctx\/catalog)(\?|$)/.test(path);
 
+/** 톡 서버에서 쇼핑 서버로 가는 길이 아직 없는지 (쇼핑 API가 아닌 웹 서버가 404로 답함) */
+export const shopGate = { closed: false };
+
 let here: Session | null = null;
 /** 저장소가 막힌 브라우저에서도 이 탭이 열려 있는 동안은 쇼핑을 쓸 수 있게 */
 export const rememberTalk = (s: Session) => { here = s; };
 /** 이 탭에 로그인한 톡 계정 (talk/session.ts가 저장) */
 export function savedTalkSession(): Session | null {
-  try { const s = JSON.parse(sessionStorage.getItem('kkb-talk') ?? 'null'); if (typeof s?.userId === 'string' && typeof s?.token === 'string' && s.token) return s; } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  try { const s = JSON.parse(sessionStorage.getItem('kkb-talk') ?? localStorage.getItem('kkb-talk') ?? 'null'); if (typeof s?.userId === 'string' && typeof s?.token === 'string' && s.token) return s; } catch { /* 저장소를 쓸 수 없는 환경 */ }
   return here;
 }
 

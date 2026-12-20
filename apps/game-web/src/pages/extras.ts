@@ -3,14 +3,16 @@ import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
-import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
-import { featureOn } from '../ui/features.ts';
+import { fmtNum, h, toast, locale } from '../ui/dom.ts';
+import { featureOn, routeOn } from '../ui/features.ts';
+import type { Act } from '../talk/earn-data.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { kstDay } from '../config.ts';
 import { doneCount, loadHealth } from '../health/health.ts';
-import { loading, retryView, showError } from './common.ts';
+import { claimBtn, loading, retryView } from './common.ts';
 import { loadStores } from './play.ts';
+import { TALK } from '../talk/flag.ts';
 
 /** 공통: 불러오기 → 그리기, 실패하면 다시 시도 */
 function page(title: string, draw: (el: HTMLElement, reload: () => void) => Promise<void>): Page {
@@ -21,11 +23,6 @@ function page(title: string, draw: (el: HTMLElement, reload: () => void) => Prom
 }
 const sheet = (id: string, title: string, side: Node | string | null, ...body: (Node | null)[]) =>
   h('section', { class: 'sheet', 'aria-labelledby': id }, h('div', { class: 'sheet__head' }, h('h2', { id }, title), side), ...body);
-const claimBtn = (label: string, disabled: boolean, fn: () => Promise<void>) => {
-  const b = h('button', { type: 'button', class: 'btn btn--block btn--lg', disabled }, label);
-  b.addEventListener('click', () => void withBusy(b, async () => { try { await fn(); } catch (e) { showError(e); } }));
-  return b;
-};
 
 /** 오늘의 미션 3개 → 모두 하면 보너스 */
 export function missionCard(m: MissionsView, reload: () => void) {
@@ -39,7 +36,9 @@ export function missionCard(m: MissionsView, reload: () => void) {
     }));
 }
 export const missionsPage = () => page('오늘의 미션', async (el, reload) => {
-  el.replaceChildren(missionCard(await api.missions(), reload), h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
+  const acts = featureOn('activity') ? await api.raw<{ rows: { id: string; points: number; done: boolean }[] }>('GET', '/v1/activity').catch(() => null) : null, names = acts && (await import('../talk/earn-data.ts')).ACTS;
+  el.replaceChildren(missionCard(await api.missions(), reload), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
+    h('ol', { class: 'ms-list' }, ...acts.rows.filter((x) => Object.hasOwn(names, x.id) && routeOn(names[x.id as Act][1])).map((x) => h('li', { class: x.done ? 'is-done' : undefined }, h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: names[x.id as Act][1] }, names[x.id as Act][0]), h('small', {}, x.done ? '완료' : `${fmtNum(x.points)}P`)))), h('p', { class: 'notice' }, '활동마다 하루에 한 번 받아요. 무엇을 썼는지는 쇼핑 서버로 보내지 않아요.')) : '', h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
 });
 
 /** 랭킹 TOP10: 일간·주간·월간 (모은 포인트, 이름은 가림) */
@@ -118,17 +117,27 @@ export const stampsPage = () => page('단골 스탬프', async (el) => {
     h('p', { class: 'notice' }, `동네 매장 스탬프예요. 하루에 한 매장 1개, ${v.goal}개를 모으면 ${fmtNum(v.points)}P를 받아요.`));
 });
 
+/** 톡 앱의 내 지갑: 포인트, 할인권, 받을 선물, 이모티콘, 기부를 한눈에. 충전과 송금은 없다 */
+async function myWallet(coupons: number) {
+  await import('../donate.css'); const none = () => null;
+  const [sum, gifts, emo, give] = await Promise.all([api.summary(), featureOn('talkgift') ? api.raw<{ rows: { sent: boolean; status: string }[] }>('GET', '/v1/talk-gifts').catch(none) : null,
+    import('../talk/emoticon.ts').then((x) => x.loadShop()).catch(none), featureOn('donate') ? api.raw<{ total: number }>('GET', '/v1/donations').catch(none) : null]);
+  const tile = (href: string, name: string, value: string | null) => value === null ? null : h('a', { href }, h('span', {}, name), h('b', { class: 'num' }, value));
+  return sheet('mw-h', '내 지갑', h('a', { class: 'link', href: '#/history' }, '내역 보기'), h('div', { class: 'mw' }, tile('#/points', '포인트', `${fmtNum(sum.points)}P`), tile('#/exchange', '할인권', `${fmtNum(coupons)}장`),
+    tile('#/gifts', '받을 선물', gifts && `${fmtNum(gifts.rows.filter((g) => !g.sent && g.status === 'waiting').length)}개`), tile('#/emoticons', '이모티콘', emo && `${fmtNum(emo.owned.length)}세트`), tile('#/donate', '기부와 응원', give && `${fmtNum(give.total)}P`)));
+}
+
 /** 쿠폰 지갑: 바꾼 할인권 모두 보기·코드 복사 */
 export const walletPage = () => page('쿠폰 지갑', async (el) => {
   const list: Coupon[] = await api.coupons();
   const total = list.reduce((a, c) => a + c.faceValueWon, 0);
-  el.replaceChildren(
+  el.replaceChildren(TALK ? await myWallet(list.length) : '',
     sheet('wl-h', '내 할인권', h('span', { class: 'muted num' }, `${list.length}장 · ${fmtNum(total)}원`),
       list.length ? h('ul', { class: 'wl-list' }, ...list.map((c) => {
         const b = h('button', { type: 'button', class: 'btn btn--sm', 'aria-label': `${c.title} 코드 복사` }, '복사');
         b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c.code); toast('코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
         return h('li', { class: 'wl-item' },
-          h('div', {}, h('b', {}, c.title), h('p', { class: 'num muted' }, c.code), h('small', { class: 'muted' }, new Date(c.at).toLocaleDateString('ko-KR'))),
+          h('div', {}, h('b', {}, c.title), h('p', { class: 'num muted' }, c.code), h('small', { class: 'muted' }, new Date(c.at).toLocaleDateString(locale()))),
           h('div', { class: 'wl-side' }, h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'), b));
       })) : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요.'),
       h('a', { class: 'btn btn--block', href: '#/exchange' }, '포인트로 할인권 바꾸기')),

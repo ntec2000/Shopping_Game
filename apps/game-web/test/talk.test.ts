@@ -7,7 +7,7 @@ import { befriend, blockedOf, friendsOf, setBlocked } from '../src/talk/friends.
 import { myEvents } from '../src/talk/remind.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applySync, fullId, isChat, MatrixClient, MatrixError, roomTitle, safeTransport, stateOf, statesOf, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
+import { applySync, fullId, isChat, MatrixClient, MatrixError, roomTitle, safeTransport, sideChats, stateOf, statesOf, threadOf, twins, unreadBy, type Rooms, type SyncRes } from '../src/talk/matrix.ts';
 import { fakeMatrix, listen } from './fake-matrix.ts';
 
 const ME = '@minsu:kkakkabatalk.test', YOU = '@jiyu:kkakkabatalk.test';
@@ -17,7 +17,7 @@ const joined = (events: unknown[], limited = false) => ({ next_batch: 's', rooms
 
 test('톡: 암호화 방의 사진과 파일은 업로드 전에 차단한다', async () => {
   const c = new MatrixClient({ userId: ME, token: 'test' }, 'http://127.0.0.1:1');
-  applySync(c.rooms, joined([{ type: 'm.room.encryption', sender: ME, content: {} }]));
+  applySync(c.rooms, joined([{ type: 'm.room.encryption', sender: ME, state_key: '', content: {} }]));
   const blocked = (e: unknown) => e instanceof MatrixError && e.code === 'ENCRYPTED';
   await assert.rejects(c.sendImage('!a:x', new Blob(['image']), 1, 1, 'a'), blocked);
   await assert.rejects(c.sendFile('!a:x', new File(['file'], 'test.txt'), 'b'), blocked);
@@ -277,9 +277,9 @@ test('톡: 탈퇴는 비밀번호가 맞을 때만 되고, 그 뒤로는 로그�
   const server = fakeMatrix(), base = await listen(server);
   try {
     const c = new MatrixClient(await MatrixClient.login('minsu', 'test', base), base);
-    await assert.rejects(c.deactivate('wrong'), (e: unknown) => e instanceof MatrixError && e.code === 'M_FORBIDDEN');
+    await assert.rejects(c.deactivate({ password: 'wrong' }), (e: unknown) => e instanceof MatrixError && e.code === 'M_FORBIDDEN');
     await c.loadMe(); // 아직 쓸 수 있다
-    await c.deactivate('test');
+    await c.deactivate({ password: 'test' });
     await assert.rejects(c.loadMe(), (e: unknown) => e instanceof MatrixError && e.status === 401);
     await assert.rejects(MatrixClient.login('minsu', 'test', base));
   } finally { server.closeAllConnections(); server.close(); }
@@ -320,4 +320,28 @@ test('친구 추가·차단·상태 메시지·일정이 톡 계정에 남는다
     again.account.set(CAL, { events: [{ id: 1 }, null, 'x'] });
     assert.deepEqual(myEvents(again), []); // 모양이 틀린 값은 버린다
   } finally { s.closeAllConnections(); s.close(); }
+});
+
+test('톡: 보통 글로 위장한 방 설정은 따르지 않는다', () => {
+  const rooms = new MatrixClient({ userId: ME, token: 't' }).rooms;
+  applySync(rooms, joined([{ type: 'm.room.name', event_id: '$n', sender: ME, state_key: '', content: { name: '진짜 이름' } }, { type: 'm.room.name', event_id: '$f', sender: YOU, content: { name: '가짜 이름' } },
+    { type: 'm.room.encryption', event_id: '$e', sender: YOU, content: {} }, { type: 'm.room.pinned_events', event_id: '$p', sender: YOU, content: { pinned: ['$x'] } }]));
+  const r = [...rooms.values()][0]!;
+  assert.equal(r.title, '진짜 이름'); assert.ok(!r.encrypted); assert.deepEqual(r.pinned ?? [], []);
+});
+
+test('톡: 가입 신청에 적은 인사를 운영진이 볼 수 있다', () => {
+  const rooms = new MatrixClient({ userId: ME, token: 't' }).rooms;
+  applySync(rooms, joined([{ type: 'm.room.member', event_id: '$k', sender: YOU, state_key: YOU, content: { membership: 'knock', reason: '함께 달리고 싶어요' } }]));
+  const r = [...rooms.values()][0]!;
+  assert.equal(r.members[YOU]!.membership, 'knock'); assert.equal(r.state.get(`m.room.member|${YOU}`)?.content.reason, '함께 달리고 싶어요');
+});
+
+test('톡: 작은 대화는 첫 글이 있을 때만 묶고 잠근 방은 그대로 둔다', () => {
+  const rooms = new MatrixClient({ userId: ME, token: 't' }).rooms, at = (id: string) => ({ 'm.relates_to': { rel_type: 'm.thread', event_id: id, 'm.in_reply_to': { event_id: id } } });
+  applySync(rooms, joined([text('$a', ME, '재고 확인'), text('$b', YOU, '답 1', at('$a')), text('$c', YOU, '보통 글'), text('$d', ME, '답 2', at('$a')), text('$e', YOU, '첫 글을 못 받은 답', at('$z')), text('$f', YOU, '답의 답', at('$b'))]));
+  const r = [...rooms.values()][0]!, list = r.msgs.map((m) => ({ m, room: r }));
+  assert.equal(threadOf(r.msgs[0]!), undefined);
+  assert.deepEqual([...sideChats(list)].map(([k, v]) => [k, v.map((x) => x.m.id)]), [['$a', ['$b', '$d']]]);
+  r.encrypted = true; assert.equal(sideChats(list).size, 0);
 });

@@ -1,0 +1,145 @@
+/** 내 기록: 명함 보관함(#/namecards), 가계부(#/ledger), 반려동물(#/pets). 모두 이 기기에만 잠가 둔다 */
+import { fullAddress, INFO, readInfo } from '../talk/terms.ts';
+import { earn } from '../ui/earn.ts';
+import '../club.css';
+import '../own.css';
+import { h, locale, raw, set, toast } from '../ui/dom.ts';
+import { shrinkKeep } from '../ui/image.ts';
+import { openModal } from '../ui/modal.ts';
+import { qrImg } from '../ui/qr.ts';
+import { talkPage } from '../talk/session.ts';
+import { openForward } from '../talk/room-tools.ts';
+import { friendsOf } from '../talk/friends.ts';
+import type { MatrixClient, Msg } from '../talk/matrix.ts';
+import { backup, box, restore } from '../talk/vault.ts';
+import { BUDGET, CARD_FIELDS, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, parseReceipt, petDue, toVcard, type CardField, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
+import { action, confirmAction, field } from './club.ts';
+
+const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`, nice = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'short' });
+const pick = (label: string, o: Record<string, string>, v: string) => { const s = h('select', { class: 'inp', 'aria-label': label }, ...Object.entries(o).map(([k, t]) => h('option', { value: k }, t))); s.value = v; return s; };
+const dated = (label: string, v: string) => { const el = h('input', { class: 'inp', type: 'date', 'aria-label': label, value: v }); return { el, row: h('label', {}, label, el) }; };
+const save = (name: string, blob: Blob) => { const a = h('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); };
+const sheet = (title: string, ...nodes: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet club mr-form' }, h('h2', {}, title), ...nodes), { label: title });
+
+/** 사진 한 장을 고르고, 글자를 읽을 수 있는 기기면 읽어서 넘긴다. 사진은 기기 밖으로 나가지 않는다 */
+function photoBox(label: string, src: string, read?: (text: string) => void) {
+  let now = src; const img = h('img', { alt: label, hidden: !src, ...(src ? { src } : {}) }), input = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  type Eye = { detect(x: ImageBitmap): Promise<{ rawValue: string }[]> };
+  const w = window as unknown as { BarcodeDetector?: new (o?: object) => Eye; TextDetector?: new () => Eye };
+  input.addEventListener('change', () => void (async () => {
+    const f = input.files?.[0]; input.value = ''; if (!f) return;
+    try { now = await shrinkKeep(f); } catch { toast('15MB 이하 사진을 골라 주세요.', 'err'); return; }
+    img.src = now; img.hidden = false; if (!read) return;
+    const pic = await createImageBitmap(f).catch(() => null), see = async (K?: new (o?: object) => Eye, o?: object) => { try { return K && pic ? (await new K(o).detect(pic)).map((x) => x.rawValue).join('\n') : ''; } catch { return ''; } };
+    const text = await see(w.BarcodeDetector, { formats: ['qr_code'] }) || await see(w.TextDetector); pic?.close();
+    if (text) { read(text); toast('사진에서 읽은 글을 채웠어요. 틀린 곳이 없는지 봐 주세요.'); } else toast('이 휴대폰은 사진 속 글자를 바로 읽지 못해요. 아래에 글자를 붙여 넣어 주세요.');
+  })());
+  const el = h('div', {}, img, h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => input.click() }, label), input);
+  const paste = read ? (() => { const t = field('사진에서 복사한 글자', 8000, true); return h('details', {}, h('summary', {}, '글자를 붙여 넣어 채우기'), h('p', { class: 'bd-note' }, '휴대폰 사진첩에서 사진을 열고 글자를 길게 누르면 복사할 수 있어요.'), t, action('칸에 나눠 넣기', async () => { read(t.value); })); })() : null;
+  return { el: h('div', {}, el, paste), value: () => now };
+}
+/** 기록을 불러와 그리는 화면. 새 소식이 와도 적던 글이 남도록 화면은 한 번만 만든다 */
+function ownPage<T extends { id: string }>(title: string, name: 'card' | 'money' | 'pet', draw: (c: MatrixClient, rows: T[], again: () => Promise<void>) => (HTMLElement | null)[]) {
+  let root: HTMLElement | null = null;
+  return talkPage(title, (c) => {
+    if (root) return [root]; const me = c.session.userId, body = h('div', { class: 'club mr' }); root = body;
+    const again = async () => {
+      try {
+        const { rows, bad } = await box<T>(me, name).all();
+        set(body, ...draw(c, rows, again), bad ? h('p', { class: 'bd-note' }, `열지 못한 기록이 ${bad}개 있어요. 백업 파일이 있으면 가져와 주세요.`) : null, h('p', { class: 'bd-note' }, '이 기록은 이 휴대폰(브라우저)에만 잠가 두고 서버로 보내지 않아요. 브라우저 기록을 지우면 함께 사라지니 가끔 백업해 주세요.'),
+          h('div', { class: 'mr-acts' }, action('백업 파일 만들기', async () => {
+            const p = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', 'aria-label': '백업 비밀번호', placeholder: '백업 비밀번호 (여덟 글자 이상)' }), m = sheet('백업 파일 만들기', h('p', { class: 'bd-note' }, '명함, 가계부, 반려동물 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.'), p, action('만들기', async () => { save(`까까바톡-내기록-${day()}.kkb`, await backup(me, p.value)); m.close(); toast('백업 파일을 만들었어요.'); }, 'btn--primary'));
+          }), action('백업 가져오기', async () => {
+            const f = h('input', { type: 'file', 'aria-label': '백업 파일' }), p = h('input', { class: 'inp', type: 'password', autocomplete: 'off', 'aria-label': '백업 비밀번호', placeholder: '백업 비밀번호' }), m = sheet('백업 가져오기', f, p, action('가져오기', async () => { const x = f.files?.[0]; if (!x) throw new Error('백업 파일을 골라 주세요.'); const n = await restore(me, p.value, x); m.close(); toast(`${n}개를 가져왔어요.`); await again(); }, 'btn--primary'));
+          })));
+      } catch (e) { set(body, h('p', { class: 'bd-empty' }, e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '이 브라우저에서는 기록을 열 수 없어요.')); }
+    };
+    void again(); return [body];
+  });
+}
+
+/* ── 명함 ── */
+const face = (c: { name: string; photo?: string }) => c.photo ? h('img', { src: c.photo, alt: '' }) : h('span', { class: 'mr-face', 'aria-hidden': 'true' }, raw(c.name.slice(0, 1)));
+const plain = (c: NameCard) => Object.fromEntries((Object.keys(CARD_FIELDS) as CardField[]).filter((k) => c[k]).map((k) => [k, c[k]]));
+const paper = (c: Pick<NameCard, CardField>) => h('div', { class: 'mr-card' }, h('b', {}, raw(c.name)), h('small', {}, raw([c.company, c.title].filter(Boolean).join(' '))), h('p', {}, raw([c.phone, c.tel, c.email, c.address, c.web].filter(Boolean).join('\n'))));
+function editCard(c: MatrixClient, old: Partial<NameCard>, again: () => Promise<void>) {
+  const f = Object.fromEntries((Object.keys(CARD_FIELDS) as CardField[]).map((k) => { const el = h('input', { class: 'inp', 'aria-label': CARD_FIELDS[k], maxlength: 120, value: old[k] ?? '', ...(k === 'phone' || k === 'tel' ? { type: 'tel' } : {}) }); return [k, el]; })) as Record<CardField, HTMLInputElement>;
+  const tags = field('꼬리표 (쉼표로 나눠 적기)', 160), memo = field('메모', 500, true), friends = Object.keys(friendsOf(c).friends), user = pick('톡 친구와 잇기', { '': '잇지 않음', ...Object.fromEntries(friends.map((u) => [u, u.slice(1).split(':')[0]!])) }, friends.includes(old.user ?? '') ? old.user! : ''); tags.value = (old.tags ?? []).join(', '); memo.value = old.memo ?? ''; memo.rows = 2;
+  const pic = photoBox(old.mine ? '내 사진 고르기' : '명함 찍기·고르기', old.photo ?? '', old.mine ? undefined : (t) => { for (const [k, v] of Object.entries(parseCard(t))) if (v) f[k as CardField].value = v; });
+  const m = sheet(old.mine ? '내 명함' : old.id ? '명함 고치기' : '명함 넣기', pic.el, ...(Object.keys(CARD_FIELDS) as CardField[]).map((k) => h('label', {}, CARD_FIELDS[k], f[k])), old.mine ? null : tags, old.mine || !friends.length ? null : h('label', {}, '톡 친구와 잇기', user), old.mine ? null : memo,
+    action('저장', async () => {
+      const row = cleanCard({ ...old, ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), tags: tags.value.split(','), memo: memo.value, photo: pic.value(), user: user.value }); if (!row.name) throw new Error('이름을 적어 주세요.');
+      await box<NameCard>(c.session.userId, 'card').put(row); m.close(); toast('저장했어요.'); void earn('card'); await again();
+    }, 'btn--primary'));
+}
+function viewCard(c: MatrixClient, x: NameCard, again: () => Promise<void>) {
+  const call = (n: string) => h('a', { class: 'btn', href: `tel:${n.replace(/[^\d+]/g, '')}` }, '전화'), m = sheet('명함', paper(x), x.photo ? h('img', { src: x.photo, alt: '명함 사진' }) : null, x.tags.length ? h('p', {}, raw(x.tags.map((t) => `#${t}`).join(' '))) : null, x.memo ? h('p', {}, raw(x.memo)) : null,
+    h('div', { class: 'mr-acts' }, x.phone || x.tel ? call(x.phone || x.tel) : null, x.phone ? h('a', { class: 'btn btn--ghost', href: `sms:${x.phone.replace(/[^\d+]/g, '')}` }, '문자') : null, x.email ? h('a', { class: 'btn btn--ghost', href: `mailto:${encodeURIComponent(x.email)}` }, '이메일') : null,
+      x.user ? action('톡 보내기', async () => { const id = await c.openDm(x.user); m.close(); location.hash = `#/talk/r/${encodeURIComponent(id)}`; }) : null, action('휴대폰 연락처로', async () => { save('명함.vcf', new Blob([toVcard(x)], { type: 'text/vcard' })); }),
+      action('고치기', async () => { m.close(); editCard(c, x, again); }), action('지우기', async () => confirmAction('이 명함을 지울까요? 되돌릴 수 없어요.', async () => { await box<NameCard>(c.session.userId, 'card').del(x.id); m.close(); await again(); }))));
+}
+export function namecardsPage() {
+  let tab = 'box', q = '', tag = '';
+  return ownPage<NameCard>('명함', 'card', (c, rows, again) => {
+    const mine = rows.find((x) => x.mine), nav = h('nav', { class: 'pc-pills', 'aria-label': '명함' }, ...[['box', `받은 명함 ${rows.filter((x) => !x.mine).length}`], ['me', '내 명함']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k!; void again(); } }, t)));
+    if (tab === 'me') return [nav, ...(mine ? [paper(mine), h('div', { class: 'mr-qr' }, qrImg(toVcard(mine), '내 명함 QR 코드', 200), h('small', {}, '휴대폰 카메라로 찍으면 연락처에 저장돼요')),
+      h('div', { class: 'mr-acts' }, action('톡으로 보내기', async () => openForward(c, { id: '', sender: c.session.userId, ts: Date.now(), body: `${mine.name}님의 명함`, content: { msgtype: 'm.text', body: `📇 ${[mine.name, mine.company, mine.title, mine.phone, mine.email].filter(Boolean).join(' / ')}`, [NAMECARD]: plain(mine) } } as unknown as Msg), 'btn--primary'), action('고치기', async () => editCard(c, mine, again)))]
+      : [h('p', { class: 'bd-empty' }, '내 명함을 만들어 두면 QR이나 톡으로 바로 건넬 수 있어요.'), action('내 명함 만들기', async () => { const my = readInfo(c.account.get(INFO)); editCard(c, { mine: true, name: my.name || c.me.name, phone: my.phone, address: fullAddress(my) }, again); }, 'btn--primary')])];
+    const list = h('ul', { class: 'mr-list' }), find = field('이름, 회사, 전화로 찾기', 60), tags = [...new Set(rows.flatMap((x) => x.tags))].slice(0, 20); find.type = 'search'; find.value = q; if (!tags.includes(tag)) tag = '';
+    const show = () => { const got = findCards(rows, q, tag); set(list, ...(got.length ? got.map((x) => h('li', {}, h('button', { class: 'mr-row', type: 'button', onclick: () => viewCard(c, x, again) }, face(x), h('span', {}, h('b', {}, raw(x.name)), h('small', {}, raw([x.company, x.title].filter(Boolean).join(' ') || x.phone)))))) : [h('li', { class: 'bd-empty' }, rows.some((x) => !x.mine) ? '찾는 명함이 없어요.' : '받은 명함을 찍어서 모아 보세요.')])); };
+    find.oninput = () => { q = find.value; show(); }; show();
+    return [nav, action('명함 넣기', async () => editCard(c, {}, again), 'btn--primary'), find, tags.length ? h('div', { class: 'pc-pills' }, ...tags.map((t) => h('button', { type: 'button', 'aria-pressed': String(tag === t), onclick: () => { tag = tag === t ? '' : t; void again(); } }, raw(`#${t}`)))) : null, list];
+  });
+}
+/** 대화방에 온 명함 카드 */
+export function nameCard(c: MatrixClient, m: Msg): HTMLElement | null {
+  const v = m.deleted ? null : cardOf(m.content); if (!v) return null;
+  return h('div', { class: 'mr' }, paper(v), m.sender === c.session.userId ? null : action('명함 보관함에 담기', async () => { await box<NameCard>(c.session.userId, 'card').put(cleanCard({ ...v, id: `c${m.id.replace(/[^\w-]/g, '')}`.slice(0, 64), user: m.sender })); toast('담았어요.'); }));
+}
+
+/* ── 가계부 ── */
+function editMoney(c: MatrixClient, old: Partial<Money>, again: () => Promise<void>) {
+  const amount = field('금액 (원)', 15), memo = field('어디에 썼나요?', 100), date = dated('날짜', old.date ?? day()), cat = pick('종류', CATS, old.cat ?? 'food'); amount.inputMode = 'numeric'; amount.value = old.amount ? old.amount.toLocaleString('ko-KR') : ''; memo.value = old.memo ?? '';
+  const pic = photoBox('영수증 찍기·고르기', old.photo ?? '', (t) => { const r = parseReceipt(t); if (r.amount) amount.value = r.amount.toLocaleString('ko-KR'); if (r.date) date.el.value = r.date; if (r.memo) memo.value = r.memo; });
+  const store = box<Money>(c.session.userId, 'money'), m = sheet(old.id ? '고치기' : '적기', amount, cat, memo, date.row, pic.el, action('저장', async () => { await store.put(cleanMoney({ ...old, amount: amount.value, memo: memo.value, date: date.el.value, cat: cat.value, photo: pic.value() })); m.close(); toast('저장했어요.'); void earn('money'); await again(); }, 'btn--primary'),
+    old.id ? action('지우기', async () => confirmAction('이 기록을 지울까요?', async () => { await store.del(old.id!); m.close(); await again(); })) : null);
+}
+export function ledgerPage() {
+  const at = new Date(); at.setDate(1);
+  return ownPage<Money>('가계부', 'money', (c, rows, again) => {
+    const ym = day(at).slice(0, 7), s = monthOf(rows, ym), move = (n: number) => { at.setMonth(at.getMonth() + n); void again(); };
+    return [h('div', { class: 'mr-month' }, h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '지난달', onclick: () => move(-1) }, '‹'), h('b', {}, at.toLocaleDateString(locale(), { year: 'numeric', month: 'long' })), h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '다음 달', onclick: () => move(1) }, '›')),
+      h('section', { class: 'mr-sum' }, h('div', {}, h('span', {}, '나간 돈'), h('strong', {}, won(s.out))), h('div', {}, h('span', {}, '들어온 돈'), h('strong', {}, won(s.in))), s.budget ? h('progress', { max: 100, value: Math.min(100, Math.round(s.out / s.budget * 100)), 'aria-label': '예산 쓴 만큼' }) : null, s.budget ? h('p', {}, s.left >= 0 ? `예산 ${won(s.budget)} 가운데 ${won(s.left)} 남았어요` : `예산보다 ${won(-s.left)} 더 썼어요`) : null),
+      h('div', { class: 'mr-acts' }, action('적기', async () => editMoney(c, {}, again), 'btn--primary'), action('한 달 예산', async () => {
+        const n = field('한 달 예산 (원, 비우면 없앰)', 15); n.inputMode = 'numeric'; n.value = s.budget ? String(s.budget) : '';
+        const store = box<Money>(c.session.userId, 'money'), m = sheet('한 달 예산', n, action('저장', async () => { if (!n.value.trim()) await store.del(BUDGET); else await store.put({ ...cleanMoney({ amount: n.value, date: day(), cat: 'etc' }), id: BUDGET, budget: cleanMoney({ amount: n.value, date: day() }).amount }); m.close(); await again(); }, 'btn--primary'));
+      }), rows.length ? action('표로 저장', async () => save(`가계부-${day()}.csv`, new Blob([moneyCsv(rows)], { type: 'text/csv' }))) : null),
+      s.by.length ? h('section', {}, h('h2', {}, '어디에 많이 썼나요'), ...s.by.slice(0, 6).map(([k, n]) => h('p', { class: 'mr-bar' }, h('span', {}, CATS[k]), h('span', {}, won(n)), h('progress', { max: 100, value: Math.round(n / s.out * 100), 'aria-hidden': 'true' })))) : null,
+      h('ul', { class: 'mr-list' }, ...(s.list.length ? s.list.map((x) => h('li', {}, h('button', { class: 'mr-row', type: 'button', onclick: () => editMoney(c, x, again) }, x.photo ? h('img', { src: x.photo, alt: '' }) : h('span', { class: 'mr-face', 'aria-hidden': 'true' }, CATS[x.cat].slice(0, 1)), h('span', {}, h('b', {}, x.memo ? raw(x.memo) : CATS[x.cat]), h('small', {}, `${nice(x.date)} · `, CATS[x.cat])), h('strong', {}, `${INCOME.includes(x.cat as Cat) ? '+' : '-'}${won(x.amount)}`)))) : [h('li', { class: 'bd-empty' }, '이달 기록이 없어요. 영수증을 찍어 시작해 보세요.')]))];
+  });
+}
+
+/* ── 반려동물 ── */
+export function petsPage() {
+  let at = '';
+  return ownPage<Pet | PetLog>('반려동물', 'pet', (c, rows, again) => {
+    const store = box<Pet | PetLog>(c.session.userId, 'pet'), pets = rows.filter((x): x is Pet => x.t === 'pet'), pet = pets.find((x) => x.id === at) ?? pets[0], logs = rows.filter((x): x is PetLog => x.t === 'log' && x.pet === pet?.id).sort((a, b) => b.date.localeCompare(a.date));
+    const editPet = (old?: Pet) => {
+      const name = field('이름', 20), kind = field('종류 (예: 푸들)', 20), birth = dated('태어난 날 (선택)', old?.birth ?? ''), pic = photoBox('사진 고르기', old?.photo ?? ''); name.value = old?.name ?? ''; kind.value = old?.kind ?? '';
+      const m = sheet(old ? '고치기' : '가족 더하기', name, kind, birth.row, pic.el, action('저장', async () => { const x = cleanPet({ ...old, name: name.value, kind: kind.value, birth: birth.el.value, photo: pic.value() }); await store.put(x); at = x.id; m.close(); await again(); }, 'btn--primary'),
+        old ? action('지우기', async () => confirmAction(`${old.name}의 기록을 모두 지울까요? 되돌릴 수 없어요.`, async () => { for (const x of logs) await store.del(x.id); await store.del(old.id); m.close(); await again(); })) : null);
+    };
+    const editLog = (old?: PetLog) => {
+      const kind = pick('무엇을 적을까요?', LOGS, old?.kind ?? 'weight'), date = dated('날짜', old?.date ?? day()), value = field('', 8), next = dated('다음에 갈 날 (선택)', old?.next ?? ''), note = field('메모', 1000, true), pic = photoBox('사진 고르기', old?.photo ?? ''); value.inputMode = 'decimal'; value.value = old?.value ? String(old.value) : ''; note.value = old?.note ?? ''; note.rows = 2;
+      const fit = () => { const k = kind.value as LogKind, unit = { weight: '몸무게 (kg)', walk: '걸은 시간 (분)', meal: '먹은 양 (g)' }[k as string]; value.hidden = !unit; value.placeholder = unit ?? ''; value.setAttribute('aria-label', unit ?? ''); next.row.hidden = k !== 'shot' && k !== 'vet'; }; kind.onchange = fit; fit();
+      const m = sheet(old ? '고치기' : '기록하기', kind, value, date.row, next.row, note, pic.el, action('저장', async () => { await store.put(cleanLog({ ...old, pet: pet!.id, kind: kind.value, date: date.el.value, value: value.hidden ? 0 : value.value, next: next.row.hidden ? '' : next.el.value, note: note.value, photo: pic.value() })); m.close(); void earn('pet'); await again(); }, 'btn--primary'), old ? action('지우기', async () => confirmAction('이 기록을 지울까요?', async () => { await store.del(old.id); m.close(); await again(); })) : null);
+    };
+    if (!pet) return [h('p', { class: 'bd-empty' }, '함께 사는 동물의 몸무게, 산책, 예방접종을 적어 두세요.'), action('가족 더하기', async () => editPet(), 'btn--primary')];
+    const due = petDue(logs, pet.id), weights = logs.filter((x) => x.kind === 'weight'), gap = weights.length > 1 ? Math.round((weights[0]!.value - weights[1]!.value) * 100) / 100 : 0, unit = (x: PetLog) => x.kind === 'weight' ? `${x.value}kg` : x.value ? `${x.value}${x.kind === 'walk' ? '분' : 'g'}` : '';
+    return [h('div', { class: 'pc-pills' }, ...pets.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === pet), onclick: () => { at = x.id; void again(); } }, raw(x.name))), h('button', { type: 'button', onclick: () => editPet() }, '+ 가족')),
+      h('button', { class: 'mr-row', type: 'button', onclick: () => editPet(pet) }, face(pet), h('span', {}, h('b', {}, raw(pet.name)), h('small', {}, raw([pet.kind, pet.birth && `${pet.birth} 출생`].filter(Boolean).join(' · ') || '눌러서 고치기'))), weights[0] ? h('strong', {}, `${weights[0].value}kg${gap ? ` (${gap > 0 ? '+' : ''}${gap})` : ''}`) : null),
+      ...due.map((x) => h('p', { class: 'mr-due' }, h('b', {}, LOGS[x.kind]), x.next < day() ? `${nice(x.next)}이 지났어요` : x.next === day() ? '오늘이에요' : `${nice(x.next)}에 가요`)), action('기록하기', async () => editLog(), 'btn--primary'),
+      h('ul', { class: 'mr-list' }, ...(logs.length ? logs.slice(0, 200).map((x) => h('li', {}, h('button', { class: 'mr-row', type: 'button', onclick: () => editLog(x) }, x.photo ? h('img', { src: x.photo, alt: '' }) : h('span', { class: 'mr-face', 'aria-hidden': 'true' }, LOGS[x.kind].slice(0, 1)), h('span', {}, h('b', {}, LOGS[x.kind]), h('small', {}, `${nice(x.date)}${x.note ? ' · ' : ''}`, raw(x.note.slice(0, 80)))), h('strong', {}, unit(x))))) : [h('li', { class: 'bd-empty' }, '첫 기록을 남겨 보세요.')]))];
+  });
+}

@@ -135,7 +135,7 @@ export function livePage(): Page {
       h('div', { class: 'sheet__head' }, h('h2', { id: 'lv-next' }, `다음 경매 ${hm.format(new Date(r.startsAt))}`), h('span', { class: 'lv-next__in' }, nextClock, ' 후 시작')),
       h('div', { class: 'lv-next__row' }, art(r, 'aart--sm'),
         h('div', {}, h('p', { class: 'lot__name' }, r.item.name), h('p', { class: 'lot__price num' }, `시작가 ${fmtWon(r.startPrice)}`), nextCounts)),
-      btn, r.status === 'open' ? inviteButton('#/live', r.item.name, `${hm.format(new Date(r.startsAt))}에 시작해요`) : null);
+      btn, r.status === 'open' ? inviteButton('#/live', r.item.name, `${hm.format(new Date(r.startsAt))}에 시작해요`, r.startsAt) : null);
   }
 
   function logCard() {

@@ -37,6 +37,10 @@ export function wheelFor(store: Store): PrizeSlice[] {
   return s;
 }
 
+/** 선물로 내보내거나 받은 쿠폰 (개발용) */
+export function takeCoupon(code: string) { const st = load(), c = st.wallet.find((x) => x.code === code && x.status === 'ready'); if (c) { st.wallet = st.wallet.filter((x) => x !== c); save(st); } return c; }
+export function putCoupon(c: WalletCoupon) { const st = load(); st.wallet.unshift(c); save(st); }
+
 export function prizeMock(method: string, path: string, body: Record<string, unknown>, stores: Store[]): unknown {
   const st = load();
   st.wallet.forEach((c) => { if (c.status === 'ready' && c.validUntil < kst()) c.status = 'expired'; });

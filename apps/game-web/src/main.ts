@@ -12,9 +12,10 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
-import { gate, needsLogin } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { TALK } from './talk/flag.ts';
+import './ui/easy.ts';
 import { noteRecent } from './menu/recent.ts';
 import './menu.css';
 
@@ -50,6 +51,8 @@ function resolve(hash: string): [string, Page] {
   if (st) return [route!, P.store(st[1]!)];
   const tv = /^#\/trivia\/([a-z0-9]{2,20})$/.exec(route!); // english2·math3 같은 숫자 든 분야도
   if (tv) return [route!, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaPlayPage(tv[1]!)))];
+  const cn = /^#\/cards\/([a-z]{1,20})$/.exec(route!);
+  if (cn) return [route!, lazy('카드 뉴스', () => import('./pages/cards.ts').then((x) => x.cardsPage(cn[1])))];
   const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
   if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];
   const gx = /^#\/g\/([a-z0-9]+)$/.exec(route!);
@@ -71,13 +74,26 @@ function resolve(hash: string): [string, Page] {
       if (community[1] === 'market-talk' && !event) return [route!, lazy('동네 장터', () => import('./pages/market-talk.ts').then((x) => x.marketTalkPage(id)))];
       return [route!, offPage()];
     }
+    const own = /^#\/(namecards|ledger|pets)$/.exec(route!)?.[1];
+    if (own) return [route!, lazy('내 기록', () => import('./pages/own.ts').then((x) => own === 'pets' ? x.petsPage() : own === 'ledger' ? x.ledgerPage() : x.namecardsPage()))];
+    if (route === '#/simple') return [route, lazy('쉬운 화면', () => import('./pages/simple.ts').then((x) => x.simplePage()))];
+    if (route === '#/shorts') return [route, lazy('짧은 영상', () => import('./pages/shorts.ts').then((x) => x.shortsPage()))];
+    if (route === '#/music') return [route, lazy('음악', () => import('./pages/music.ts').then((x) => x.musicPage()))];
+    if (route === '#/interpret') return [route, lazy('통역 대화', () => import('./pages/interpret.ts').then((x) => x.interpretPage()))];
+    if (route === '#/ai') return [route, lazy('AI 비서', () => import('./pages/ai.ts').then((x) => x.aiPage()))];
+    const wk = /^#\/work(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
+    if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined)))]; }
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
     if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
     if (route === '#/pc-login') { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 200); return [route, lazy('PC 로그인', () => import('./talk/pc-login.ts').then((x) => x.pcLoginPage(code)))]; }
     if (route === '#/calendar') return [route, lazy('달력', () => import('./pages/calendar.ts').then((x) => x.calendarPage()))];
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
+    if (TALK && route === '#/emoticons') return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage()))];
+    if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
+    if (route === '#/my-info') return [route, lazy('개인정보와 약관', () => import('./pages/welcome.ts').then((x) => x.myInfoPage()))];
+    if (TALK && route === '#/talk-admin') return [route, lazy('관리자', () => import('./pages/talk-admin.ts').then((x) => x.talkAdminPage()))];
     if (route === '#/anniv') return [route, lazy('기념일', () => import('./pages/anniv.ts').then((x) => x.annivPage()))];
     if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
   }
@@ -99,6 +115,8 @@ function resolve(hash: string): [string, Page] {
     case '#/auction2': return [route, lazy('이색 경매', () => import('./pages/auction2.ts').then((x) => x.auction2Page()))];
     case '#/live': return [route, lazy('실시간 경매', () => import('./pages/live.ts').then((x) => x.livePage()))];
     case '#/me': return [route, lazy('내 정보', () => import('./pages/me.ts').then((x) => x.mePage()))];
+    case '#/cards': return [route, lazy('카드 뉴스', () => import('./pages/cards.ts').then((x) => x.cardsPage()))];
+    case '#/deals': return [route, lazy('가격 제안과 견적', () => import('./pages/deals.ts').then((x) => x.dealsPage()))];
     case '#/haggle': return [route, lazy('흥정 경매', () => import('./pages/haggle.ts').then((x) => x.hagglePage()))];
     case '#/prize': return [route, lazy('경품 응모', () => import('./pages/prize.ts').then((x) => x.prizePage()))];
     case '#/roulette': return [route, lazy('매장 룰렛', () => import('./pages/fun.ts').then((x) => x.funPage()))];
@@ -116,6 +134,8 @@ function resolve(hash: string): [string, Page] {
     case '#/inbox': return [route, lazy('알림함', () => import('./pages/extras.ts').then((x) => x.inboxPage()))];
     case '#/goals': return [route, lazy('목표 모으기', () => import('./pages/goals.ts').then((x) => x.goalsPage()))];
     case '#/orders': return [route, lazy('내 주문', () => import('./pages/orders.ts').then((x) => x.ordersPage()))];
+    case '#/donate': return [route, lazy('기부와 응원', () => import('./pages/donate.ts').then((x) => x.donatePage()))];
+    case '#/ticker': return [route, lazy('흐르는 소식 고르기', () => import('./pages/ticker-set.ts').then((x) => x.tickerSetPage()))];
     case '#/wallet': return [route, lazy('쿠폰 지갑', () => import('./pages/extras.ts').then((x) => x.walletPage()))];
     case '#/health': return [route, lazy('건강', () => import('./pages/health.ts').then((x) => x.healthPage()))];
     case '#/perks': return [route, lazy('포인트 더 받기', () => import('./pages/perks.ts').then((x) => x.perksPage()))];
@@ -143,22 +163,44 @@ const offPage = (): Page => ({ title: '잠시 쉬는 중', el: h('section', { cl
   h('p', { class: 'empty-state__title' }, '지금은 쉬고 있는 기능이에요'), h('p', {}, '다른 게임을 즐겨 보세요.'), h('a', { class: 'btn', href: '#/' }, '홈으로')) });
 
 let talk: typeof import('./talk/session.ts') | null = null, turn = 0;
+const JOINED = 'kkb-joined', joinedAs = () => `${talk?.client?.session.userId} ${TERMS_V}`;
+const stage = (): Stage => {
+  if (!TALK) return 'open';
+  let joined = false; try { joined = localStorage.getItem(JOINED) === joinedAs(); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  return stageOf(talk?.client, joined);
+};
+let at: Stage | null = null, adsAsked = false;
+function askAds() {
+  const c = talk?.client; if (adsAsked || at !== 'open' || !c?.ready || !adCheckDue(c.account.get(CONSENT), Date.now())) return;
+  adsAsked = true; void import('./pages/welcome.ts').then((x) => x.confirmAds(c)).catch(() => { adsAsked = false; });
+}
 async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
   talk?.restore();
-  gate.locked = TALK && !talk?.client;
+  const next = stage(); gate.locked = next !== 'open';
+  if (gate.locked && next === at) return; // 주소만 바뀌면 적던 글이 지워지지 않게 그대로 둔다
+  at = talk || !TALK ? next : null;
+  try { if (next === 'login') localStorage.removeItem(JOINED); else if (TALK && next === 'open') localStorage.setItem(JOINED, joinedAs()); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   current?.dispose?.();
-  // 로그인하면 'kkb-talk' 소식을 받아 원래 가려던 화면을 연다
-  const [route, page]: [string, Page] = gate.locked && needsLogin(location.hash) ? ['#/login', talk?.talkPage('로그인', () => []) ?? { title: '로그인', el: retryView(() => void navigate()) }]
-    : routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()];
-  current = page;
-  if (route !== '#/off' && route !== '#/login') noteRecent(location.hash);
-  renderShell(root, page, route);
-  window.scrollTo(0, 0);
+  if (next !== 'open') { // 가입을 마치기 전에는 메뉴 없이 이 화면만. 마치면 'kkb-talk' 소식을 받아 원래 가려던 화면을 연다
+    current = next === 'welcome' ? lazy('환영해요', () => import('./pages/welcome.ts').then((x) => x.welcomePage()))
+      : talk?.talkPage('로그인', () => []) ?? { title: '로그인', el: retryView(() => void navigate()) };
+    renderShell(root, { ...current, el: h('main', { class: 'gate' }, current.el), immersive: true }, '');
+  } else {
+    const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
+    current = page;
+    if (route !== '#/off') noteRecent(location.hash);
+    renderShell(root, page, route);
+  }
+  window.scrollTo(0, 0); askAds();
 }
 window.addEventListener('hashchange', navigate);
-if (TALK) window.addEventListener('kkb-talk', () => { if (!talk || gate.locked === !talk.client) return; void navigate(); });
+if (TALK) window.addEventListener('kkb-talk', () => {
+  const go = () => { if (stage() !== at) void navigate(); else askAds(); };
+  // 로그인 전에는 기능 목록을 못 받았을 수 있다. 쇼핑 서버가 느려도 톡은 3초 안에 연다
+  if (at === 'login' && talk?.client) void Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]).then(go); else go();
+});
 const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
 if (socialReturn) {
   void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; toast('간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));

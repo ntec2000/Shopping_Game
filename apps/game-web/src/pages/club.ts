@@ -48,6 +48,8 @@ export function power(r: Room, id: string) {
   const p = stateOf(r, 'm.room.power_levels'), n = record(p.users)[id] ?? p.users_default;
   return typeof n === 'number' && Number.isFinite(n) ? n : 0;
 }
+/** 이 방에 글을 쓰려면 필요한 힘 */
+export const needOf = (r: Room) => { const p = stateOf(r, 'm.room.power_levels'), n = record(p.events)['m.room.message'] ?? p.events_default; return typeof n === 'number' ? n : 0; };
 export function events(r: Room): TEvent[] {
   return [...r.msgs.map((m) => ({ event_id: m.id, sender: m.sender, type: 'm.room.message', origin_server_ts: m.ts, content: record(m.content), redacted: m.deleted })), ...r.extra]
     .filter((e) => typeof e.event_id === 'string' && e.event_id.length <= 512 && userId(e.sender) && Number.isSafeInteger(e.origin_server_ts) && e.origin_server_ts >= 0 && e.origin_server_ts <= Date.now() + 60000 && e.content && typeof e.content === 'object');
@@ -136,9 +138,9 @@ export function clubPage(id?: string, attend?: string) {
       root.append(ad, mine.length ? h('ul', { class: 'talk-list' }, ...mine.map((r) => {
         const name = str(r.title, 50) || '커뮤니티', top = [avatar(name, undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, r.invite ? '초대를 받았어요' : `회원 ${joined(r)}명`))];
         return h('li', {}, r.invite ? h('div', { class: 'talk-row' }, ...top, inviteButton(c, r)) : h('a', { class: 'talk-row', href: href('club', r.id) }, ...top));
-      })) : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 들어간 커뮤니티가 없어요'), h('p', {}, '초대를 받거나 전달받은 커뮤니티 아이디로 들어가요. 공개 검색은 제공하지 않아요.')));
+      })) : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 들어간 커뮤니티가 없어요'), h('p', {}, '모임 찾기에서 신청하거나, 초대를 받거나, 전달받은 커뮤니티 아이디로 들어가요.')));
       if ([...c.rooms.values()].some((r) => !r.invite && kindOf(r) === 'market')) root.append(link('동네 장터 모아 보기', '#/market-talk'));
-      root.append(action('모임 만들기', async () => { await (await import('./club-info.ts')).makeClub(c); }), action('받은 아이디로 들어가기', async () => {
+      root.append(action('모임 찾기', async () => { (await import('./club-find.ts')).openFind(c); }), action('모임 만들기', async () => { await (await import('./club-info.ts')).makeClub(c); }), action('받은 아이디로 들어가기', async () => {
         const input = field('커뮤니티 아이디 (!로 시작)', 401);
         dialog('받은 커뮤니티', [input, h('p', {}, '가입한 곳은 바로 열고, 아직 초대받지 않은 곳은 가입 신청을 보낼 수 있어요.')], async () => {
           if (!roomId(input.value.trim())) throw new KitError('address', '커뮤니티 아이디를 확인해 주세요.');

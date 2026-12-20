@@ -28,11 +28,11 @@
 3. 가게 공개는 총관리자 승인 뒤. 이름, 사업자 정보, 주소가 바뀌면 다시 확인 대기로.
 4. 값은 서버가 다시 계산한다. `expectTotal`과 다르면 409. 상품 값, 옵션 값, 타임딜 시각, 할인권 기한과 최소 금액을 모두 서버 시각으로 본다.
 5. 재고는 한 번에 확인하고 뺀다(`UPDATE … SET stock = stock - ? WHERE stock >= ?`). 취소하면 되돌린다.
-6. 상세 페이지는 HTML이 아니라 블록 자료다. `src/mall/blocks.ts`의 `cleanPage`와 같은 허용 목록으로 다시 검사하고 60개, 200KB를 넘으면 거절한다. 영상 주소는 https만.
+6. 상세 페이지는 HTML이 아니라 블록 자료다. `src/mall/blocks.ts`의 `cleanPage`와 같은 허용 목록으로 다시 검사하고 60개, 200KB를 넘으면 거절한다. 영상 주소는 https만. `go`(바로 가기)는 `to`가 정해진 이름이고 `id`가 번호 모양일 때만 받는다.
 7. 사진은 다시 인코딩해서 저장하고(위치 정보 제거), 확장자를 서버가 정한다. 상품 하나에 10장.
 8. 후기는 그 상품을 받아 간(`picked`) 사람만 주문마다 한 번. **후기에는 포인트를 주지 않는다**(표시광고법: 대가를 받은 후기는 밝혀야 함).
 9. 상태는 `placed → accepted → ready → picked/noshow`, 손님 취소는 `accepted` 전까지. 바꾼 사람과 시각을 남긴다.
 10. 앱은 돈을 받지 않는다. 온라인 결제는 결제대행사(PG) 계약 뒤에 따로.
 
 ## 한 기기 로그인 (함께 해야 할 것)
-비밀번호 로그인은 화면이 `POST /_matrix/client/v3/delete_devices`로 전 기기를 로그아웃시킨다. 간편 로그인(SSO)과 QR 로그인은 비밀번호가 없어서 서버가 해야 한다: 로그인이 끝난 사용자의 나머지 기기를 Synapse 관리자 API `POST /_synapse/admin/v2/users/{id}/delete_devices`로 지운다.
+비밀번호 로그인은 화면이 `POST /_matrix/client/v3/delete_devices`로 전 기기를 로그아웃시킨다. 간편 로그인(SSO)과 QR 로그인은 비밀번호가 없어서 톡 서버의 `talk-api/one-device.php`가 한다(클로드가 만듦, 설치는 [SERVER-TODO.md](../deploy/talk/SERVER-TODO.md) 5-1).

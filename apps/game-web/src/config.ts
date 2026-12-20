@@ -5,7 +5,7 @@
 export const DEV_POLICY = {
   version: 'dev-2026-12-11',
   /** 하루 적립 상한 5만P (KST 0시 초기화), 분야별로 고루 나눔. 출석은 상한 밖(별도). v14 사용자 요청 */
-  daily: { total: 50_000, caps: {goals: 800, timer: 2000, video: 8000, mini: 4800, quiz: 3000, auction: 4000, gift: 2000, roulette: 4000, fortune: 200, jackpot: 2000, farm: 6000, mission: 600, invite: 3000, stamp: 2000, health: 200, perk: 3000, code: 2000, cashback: 1000, etc: 1000, lounge: 3000} as Record<string, number> },
+  daily: { total: 50_000, caps: {activity: 300, goals: 800, timer: 2000, video: 8000, mini: 4800, quiz: 3000, auction: 4000, gift: 2000, roulette: 4000, fortune: 200, jackpot: 2000, farm: 6000, mission: 600, invite: 3000, stamp: 2000, health: 200, perk: 3000, code: 2000, cashback: 1000, etc: 1000, lounge: 3000} as Record<string, number> },
   /** 출석: 1~7일차 점점 많이, 7일 완성 보너스 (주당 합계 10만P). 하루 상한과 별도 */
   attendanceRewards: [3000, 3000, 4000, 4000, 5000, 5000, 6000],
   attendanceWeekBonus: 70_000,

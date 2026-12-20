@@ -79,7 +79,7 @@ test('상품 20개·재담기·7일 정확한 경계·제거·매장 링크 정�
 test('화면은 lazy import·기능 차단·이름 있는 입력·수량 버튼 보존', () => {
   const src = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   assert.match(src('main.ts'), /case '#\/goals'.+lazy\(.+import\('\.\/pages\/goals.ts'\)/);
-  assert.match(src('ui/features.ts'), /f === 'goals' .*\? flags\[f\] === true/);
+  assert.match(src('ui/features.ts'), /OPT_IN[^\n]*'goals'[^\n]*\n[^\n]*OPT_IN\.includes\(f\) \? flags\[f\] === true/);
   assert.match(src('pages/play.ts'), /order\?\.stepper\(i.id, i.name\), clipButton\?\.\(i.id, i.name\)/);
   assert.doesNotMatch(src('pages/goals.ts'), /innerHTML|style:/);
   assert.match(src('goals.css'), /min-height: 44px/);

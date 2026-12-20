@@ -33,6 +33,6 @@ jobs:
       - name: 엔진 테스트
         run: php apps/api-php/tests/EngineTest.php
       - name: 까까바톡 첨부 삭제 (가짜 Synapse)
-        run: php deploy/talk/tests/MediaDeleteTest.php
+        run: php deploy/talk/tests/MediaDeleteTest.php && php deploy/talk/tests/OneDeviceTest.php && php deploy/talk/tests/PushTest.php && php deploy/talk/tests/RoomReportTest.php && php deploy/talk/tests/NewsFeedTest.php
       - name: 까까바톡 QR 로그인 중계함
         run: php deploy/talk/tests/RendezvousTest.php

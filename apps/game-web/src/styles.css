@@ -1046,7 +1046,7 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 /* v5 운세 메뉴 */
 .ft-fun { display: inline-block; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.18); font-size: .75rem; font-weight: 700; }
 .ft-today--sub h2 { margin-top: 8px; }
-.ft-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.ft-menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow-wrap: anywhere; hyphens: auto; gap: 8px; margin: 12px 0; }
 .ft-menu__tile { display: grid; justify-items: center; gap: 2px; padding: 12px 4px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--line); text-decoration: none; color: var(--ink); font-size: .8125rem; text-align: center; }
 .ft-menu__tile span { font-size: 1.5rem; line-height: 1.2; }
 .ft-menu__tile[aria-current='page'] { border-color: var(--purple); background: var(--purple-wash); color: var(--purple-ink); }
@@ -1119,12 +1119,15 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 .tr-front { place-content: stretch; grid-template-rows: 1fr auto; padding: 4px; overflow: hidden; }
 .tr-img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
 .tr-front.is-rev .tr-img { transform: rotate(180deg); }
+.tr-row[data-n="1"] { grid-template-columns: minmax(0, 180px); justify-content: center; } .tr-card.is-deal { cursor: default; } .tr-card.is-deal .tr-back { transform: rotateY(-180deg); } .tr-card.is-deal .tr-front { transform: rotateY(0); animation: tr-deal .7s cubic-bezier(.2, .8, .2, 1) both; } @keyframes tr-deal { from { transform: rotateY(180deg) translateZ(40px); } }
+.tr-fan { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 10px 0; margin: 18px 22px 18px 4px; perspective: 700px; } .tr-fan button { width: calc(100% + 18px); aspect-ratio: 2 / 3.4; padding: 0; border: 2px solid #f5d77a; border-radius: 8px; background: repeating-linear-gradient(45deg, #3a2b8c 0 6px, #2a1f66 6px 12px); color: #f5d77a; font-size: .875rem; box-shadow: -3px 2px 6px rgb(0 0 0 / .28); transform: translateY(calc(var(--k) * var(--k) * .7px)) rotate(calc(var(--k) * 1.6deg)) rotateY(-12deg); transition: transform .2s, opacity .3s; cursor: pointer; }
+.tr-fan button:hover, .tr-fan button:focus-visible { z-index: 1; transform: translateY(-10px) rotate(calc(var(--k) * 1.6deg)) scale(1.08); } .tr-fan button:disabled { opacity: .18; transform: translateY(-26px) rotateY(60deg); } .tr-answer { margin: 4px 0 12px; text-align: center; font-size: 1.25rem; font-weight: 700; }
 .tr-credit { margin: 10px 0 0; font-size: .75rem; color: var(--ink-3); }
 .tr-ic { font-size: 2rem; }
 .tr-front b { font-size: .8125rem; text-align: center; padding: 2px 0 1px; }
 .tr-card.is-open .tr-back { transform: rotateY(-180deg); }
 .tr-card.is-open .tr-front { transform: rotateY(0); }
-@media (prefers-reduced-motion: reduce) { .tr-back, .tr-front { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tr-back, .tr-front, .tr-fan button { transition: none; } .tr-card.is-deal .tr-front { animation: none; } }
 .qr { display: block; image-rendering: pixelated; background: #fff; border-radius: 12px; }
 .qr-phone { display: none; }
 @media (min-width: 720px) and (hover: hover) { .qr-phone { display: flex; gap: 16px; align-items: center; } .qr-phone h2 { margin: 0 0 4px; font-size: 1.125rem; } .qr-phone code { font-size: .8125rem; color: var(--ink-3); } }
@@ -1667,3 +1670,6 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 .clk-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
 .clk-tabs button { min-height: 48px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-3); font: inherit; font-weight: 700; }
 .clk-tabs [aria-selected='true'] { color: var(--ink); border-color: var(--ink); }
+/* 알약 모양 탭 (모임, 선물) */
+.pc-pills { display: flex; gap: 8px; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; } .pc-pills::-webkit-scrollbar { display: none; }
+.pc-pills button { flex: none; min-height: 44px; padding: 0 15px; border: 0; border-radius: 22px; background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; } .pc-pills button[aria-pressed=true] { background: #121214; color: #fff; }

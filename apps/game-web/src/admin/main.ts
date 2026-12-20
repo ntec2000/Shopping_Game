@@ -7,7 +7,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { h } from '../ui/dom.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
-import { COMMUNITY_FEATURES, orders, reports, sanctions, talk, type Ctx } from './community.ts';
+import { COMMUNITY_FEATURES, orders, reports, sanctions, talk, type Ctx, ctxCards } from './community.ts';
 
 // 관리자 화면과 API는 같은 호스트(kkakkaba.com/reward/admin → /api)여서 상대 주소를 쓴다
 const BASE = String(import.meta.env.VITE_ADMIN_API_BASE ?? '/api').replace(/\/$/, '');
@@ -93,7 +93,7 @@ const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
-  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
+  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
 const ctx = (): Ctx => ({ req, toast, act, table, inp: inp as Ctx['inp'], field, kst, isStatus: (e, s) => e instanceof HttpErr && e.status === s });
@@ -121,7 +121,7 @@ async function showApp() {
 }
 
 // ───────── 대시보드 ─────────
-const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
+const CAT: Record<string, string> = { activity: '활동', attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
 async function dash(box: HTMLElement) {
   const d = await req('GET', 'dashboard');
   const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
@@ -200,6 +200,7 @@ async function policy(box: HTMLElement) {
 
 // ───────── 기능 켜기·끄기 ─────────
 const FEATURE_LABEL: Record<string, [string, string]> = {
+  activity: ['활동 포인트', '대화·글쓰기·업무·기록을 하면 활동마다 하루 한 번 (기본 꺼짐)'],
   goals: ['목표 모으기', '오늘의 목표 4개·함께 모으기·상품 담기 (기본 꺼짐)'],
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],

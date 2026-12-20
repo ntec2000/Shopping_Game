@@ -1,0 +1,19 @@
+{% extends "_base.html" %}
+{% block title %}까까바톡 시작하기{% endblock %}
+{% block header %}<style>{% include "sso.css" without context %}</style>{% endblock %}
+{% block body %}
+<header><h1>아이디를 정해 주세요</h1><p>친구가 나를 찾을 때 쓰는 이름이에요. 가입한 뒤에도 앱에서 바꿀 수 있어요.</p></header>
+<main>
+<form method="post" id="form">
+<label for="field-username">아이디</label>
+<input type="text" name="username" id="field-username" value="{{ user_attributes.localpart or '' }}" required maxlength="60" autofocus autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="username" aria-describedby="field-username-output">
+<button type="button" id="check-username">중복 확인</button>
+<output for="field-username" id="field-username-output">영어 소문자와 숫자를 쓸 수 있어요.</output>
+{% if user_attributes.display_name %}
+<label><input type="checkbox" name="use_display_name" value="true" checked> 친구에게 보일 이름으로 "{{ user_attributes.display_name }}" 쓰기</label>
+{% endif %}
+<input type="submit" value="시작하기" class="primary-button">
+</form>
+</main>
+<script>{% include "sso_auth_account_details.js" without context %}</script>
+{% endblock %}

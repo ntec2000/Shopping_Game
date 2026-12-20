@@ -10,3 +10,11 @@ export async function askAi<T>(c: MatrixClient, body: object): Promise<T> {
   if (!res.ok || !j) throw new MatrixError(0, j?.code ?? 'AI_UNAVAILABLE', WHY[j?.code ?? ''] ?? 'AI가 답하지 않아요. 잠시 뒤에 다시 해 주세요.');
   return j;
 }
+
+export interface Turn { role: 'user' | 'assistant'; text: string }
+/** 앞 대화는 서버가 받는 만큼만(12개, 6,000자) 최근 것부터 보낸다 */
+export function chatBody(turns: readonly Turn[]) {
+  const out: Turn[] = []; let size = 0;
+  for (const t of [...turns].reverse()) { const text = t.text.slice(0, 2000); if (out.length === 12 || (size += text.length) > 6000) break; out.unshift({ role: t.role, text }); }
+  return { kind: 'chat' as const, messages: out };
+}

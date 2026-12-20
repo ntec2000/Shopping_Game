@@ -1,7 +1,7 @@
 /**
  * Matrix Client-Server API 중 글자 채팅에 필요한 부분만 쓰는 작은 클라이언트.
  * 주소는 항상 같은 출처의 /_matrix (개발 서버·프록시가 Synapse로 넘김) → CSP connect-src 'self' 그대로.
- * shortcut: 종단간 암호화 미지원. 암호화된 방에는 보내지 않는다. 실제 공개 전 matrix-js-sdk(암호화 포함)로 바꿀지 결정.
+ * 비밀 대화방의 잠그고 여는 일은 crypt.ts가 한다. 준비되지 않았으면 그 방에는 아무것도 보내지 않는다.
  */
 import type { Device } from './kit/secure.ts';
 import type { TEvent } from './kit/event.ts';
@@ -12,7 +12,7 @@ import { PIN_UNTIL } from './kit/world2.ts';
 import { mediaKind } from './msg-view.ts';
 import { PUBLIC_PROFILE, publicStatus } from './profile-extra-data.ts';
 
-export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number; /** 바로 재생할 수 있는 파일 */ play?: 'video' | 'audio' }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
+export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number; /** 바로 재생할 수 있는 파일 */ play?: 'video' | 'audio' }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 아직 열지 못한 비밀 글 */ locked?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown> }
 export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string }>; msgs: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean; /** 방 상태: '종류|키' → 마지막 값 (방 종류·권한·규칙·우리 기능) */ state: Map<string, TEvent>; /** 이 방에 대한 내 설정 */ mine: Map<string, Record<string, unknown>> }
 export interface Session { userId: string; token: string; deviceId?: string }
 export const PIN_KEY = 'kkb-talk-pin'; // PIN으로 잠근 로그인 (pin.ts)
@@ -21,7 +21,20 @@ export type Rooms = Map<string, Room>;
 interface Ev { type: string; event_id?: string; sender: string; state_key?: string; origin_server_ts?: number; redacts?: string; content: Record<string, unknown> }
 interface AccountData { events?: { type: string; content: Record<string, unknown> }[] }
 interface JoinedRoom { account_data?: AccountData; state?: { events?: Ev[] }; timeline?: { events?: Ev[]; limited?: boolean; prev_batch?: string }; ephemeral?: { events?: { type: string; content: Record<string, unknown> }[] }; unread_notifications?: { notification_count?: number } }
-export interface SyncRes { next_batch: string; to_device?: { events?: unknown[] }; account_data?: AccountData; rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, { invite_state?: { events?: Ev[] } }>; leave?: Record<string, unknown> } }
+export interface SyncRes { next_batch: string; to_device?: { events?: unknown[] }; device_lists?: { changed?: string[]; left?: string[] }; device_one_time_keys_count?: Record<string, number>; device_unused_fallback_key_types?: string[]; account_data?: AccountData; rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, { invite_state?: { events?: Ev[] } }>; leave?: Record<string, unknown> } }
+
+/** 비밀 대화를 잠그고 여는 부품 (crypt.ts) */
+export interface Crypt {
+  /** 받은 소식에서 열쇠를 챙기고, 새 열쇠가 온 방을 돌려준다 */
+  sync(res: SyncRes): Promise<Set<string>>;
+  encrypt(room: Room, type: string, content: object): Promise<Record<string, unknown>>;
+  /** 내가 비밀 글을 보낸 적이 있는 방인지 */
+  wasSecret(roomId: string): Promise<boolean>;
+  decrypt(roomId: string, e: object): Promise<{ type: string; content: Record<string, unknown> } | null>;
+  lock(data: Uint8Array): { data: Uint8Array<ArrayBuffer>; info: object };
+  unlock(data: Uint8Array, info: object): Uint8Array<ArrayBuffer>;
+  close(): void;
+}
 
 export class MatrixError extends Error {
   status: number; code: string;
@@ -38,9 +51,18 @@ function loginSession(value: unknown): Session {
   return { userId: response.user_id, token: response.access_token, ...(typeof response.device_id === 'string' ? { deviceId: response.device_id } : {}) };
 }
 
-function applyEvent(room: Room, e: Ev) {
-  const c = e.content ?? {};
-  if (e.state_key !== undefined && e.type !== 'm.room.member') room.state.set(`${e.type}|${e.state_key}`, { event_id: e.event_id ?? '', sender: e.sender, type: e.type, origin_server_ts: e.origin_server_ts ?? 0, content: c });
+/** 잠긴 사진·파일은 여는 열쇠를 주소 뒤(#)에 붙여 함께 다닌다 */
+function mediaUrl(c: Record<string, unknown>): string {
+  const f = c.file as { url?: unknown } | undefined, url = str(c.url) || (f && typeof f === 'object' ? str(f.url) : '');
+  return !MXC.test(url) ? '' : str(c.url) ? url : `${url}#${encodeURIComponent(JSON.stringify({ ...f, type: str((c.info as { mimetype?: unknown } | undefined)?.mimetype) }))}`;
+}
+/** opened: 비밀 글을 이 기기에서 연 것. 서버가 주는 값으로는 켤 수 없다 */
+function applyEvent(room: Room, e: Ev, opened = false) {
+  const c = e.content ?? {}, said = e.type === 'm.room.message' || EXTRA.test(e.type);
+  if (opened && !said) return; // 비밀 글 속에 방 이름·삭제 같은 명령을 숨겨 보낼 수 없게
+  if (e.state_key === undefined && /^m\.room\.(name|encryption|pinned_events)$/.test(e.type)) return; // 권한 없는 사람이 보통 글처럼 보낸 방 설정은 따르지 않는다
+  if (room.encrypted && said && !opened && e.type !== 'm.reaction') { push(room, e, '암호로 잠기지 않은 채 온 글이라 보여 드리지 않아요', { deleted: true }); return; }
+  if (e.state_key !== undefined && (e.type !== 'm.room.member' || c.membership === 'knock')) room.state.set(`${e.type}|${e.state_key}`, { event_id: e.event_id ?? '', sender: e.sender, type: e.type, origin_server_ts: e.origin_server_ts ?? 0, content: c });
   if (e.type === 'm.room.name') room.title = str(c.name);
   else if (e.type === 'm.room.encryption') room.encrypted = true;
   else if (e.type === 'm.room.member' && e.state_key) room.members[e.state_key] = { name: str(c.displayname) || e.state_key.slice(1).split(':')[0]!, membership: str(c.membership), avatar: str(c.avatar_url) || undefined };
@@ -51,7 +73,7 @@ function applyEvent(room: Room, e: Ev) {
     if (e.type === POLL_START) push(room, e, c[POLL_START] ? '투표' : GONE, c[POLL_START] ? { poll: true } : { deleted: true });
   }
   else if (e.type === 'm.room.redaction') { const x = room.extra.find((v) => v.event_id === (e.redacts ?? c.redacts)); if (x) { x.redacted = true; x.content = {}; } const m = room.msgs.find((x) => x.id === (e.redacts ?? c.redacts)); if (m) { m.body = GONE; m.deleted = true; delete m.image; delete m.file; delete m.replyTo; delete m.content; delete m.mentions; delete m.poll; } }
-  else if (e.type === 'm.room.encrypted') push(room, e, '암호화된 메시지예요 (아직 볼 수 없어요)');
+  else if (e.type === 'm.room.encrypted') push(room, e, '암호화된 메시지예요 (아직 볼 수 없어요)', { locked: true }), room.encrypted = true;
   else if (e.type === 'm.room.message') {
     const rel = c['m.relates_to'] as { rel_type?: string; event_id?: string; 'm.in_reply_to'?: { event_id?: unknown } } | undefined;
     const replyTo = str(rel?.['m.in_reply_to']?.event_id) || undefined;
@@ -62,13 +84,14 @@ function applyEvent(room: Room, e: Ev) {
       return;
     }
     if (!str(c.msgtype)) { push(room, e, GONE, { deleted: true }); return; }
-    if (c.msgtype === 'm.image' && MXC.test(str(c.url))) {
+    const url = mediaUrl(c);
+    if (c.msgtype === 'm.image' && url) {
       const i = (c.info ?? {}) as { w?: unknown; h?: unknown }, n = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.round(v) : undefined);
-      push(room, e, '사진', { image: { mxc: str(c.url), w: n(i.w), h: n(i.h) }, replyTo }); return;
+      push(room, e, '사진', { image: { mxc: url, w: n(i.w), h: n(i.h) }, replyTo }); return;
     }
-    if (MXC.test(str(c.url))) { // 재생할 수 없는 형식은 내려받기로 보여 준다
+    if (url) { // 재생할 수 없는 형식은 내려받기로 보여 준다
       const { size, mimetype } = (c.info ?? {}) as { size?: unknown; mimetype?: unknown }, play = mediaKind(str(mimetype)) ?? undefined;
-      push(room, e, str(c.filename) || str(c.body) || '파일', { file: { mxc: str(c.url), size: typeof size === 'number' ? size : 0, play }, replyTo }); return;
+      push(room, e, str(c.filename) || str(c.body) || '파일', { file: { mxc: url, size: typeof size === 'number' ? size : 0, play }, replyTo }); return;
     }
     const ids = (c['m.mentions'] as { user_ids?: unknown } | undefined)?.user_ids, mentions = Array.isArray(ids) && ids.length ? ids.filter((x): x is string => typeof x === 'string') : undefined;
     push(room, e, replyTo ? str(c.body).replace(/^(> .*\n)+\n/, '') : str(c.body), { replyTo, ...(mentions && { mentions }) }); // 다른 앱이 답장 앞에 붙이는 인용 글은 뺀다
@@ -134,11 +157,13 @@ export const statesOf = (r: Room, type: string): (TEvent & { state_key: string }
 export const HIDDEN = 'com.kkakkabatalk.hidden';
 export const sharedOf = (r: Room, type: string): (TEvent & { state_key: string })[] => {
   const ids = stateOf(r, HIDDEN).ids, gone = new Set(Array.isArray(ids) ? ids : []);
-  return statesOf(r, type).filter((e) => e.state_key === e.sender && e.content.items && typeof e.content.items === 'object').flatMap((e) => Object.entries(e.content.items as Record<string, unknown>).slice(0, SHARED_MAX)
+  return statesOf(r, type).filter((e) => e.state_key === e.sender && e.content.items && typeof e.content.items === 'object').flatMap((e) => Object.entries(e.content.items as Record<string, unknown>).slice(0, maxOf(type))
     .filter(([id, v]) => v && typeof v === 'object' && !gone.has(`${e.sender}|${id}`))
     .map(([id, v]) => { const at = (v as { at?: unknown }).at; return { ...e, event_id: `${e.event_id}/${id}`, state_key: id, origin_server_ts: typeof at === 'number' && at > 0 && at < e.origin_server_ts ? at : e.origin_server_ts, content: v as Record<string, unknown> }; }));
 };
 const SHARED_MAX = 50;
+/** 할 일 표시와 결재는 글이 짧아 더 많이 둔다. shortcut: 한 칸은 65KB까지, 넘으면 달마다 칸을 나눈다 */
+const maxOf = (type: string) => /\.work(done|sign)$/.test(type) ? 200 : SHARED_MAX;
 export const isSpace = (r: Room) => stateOf(r, 'm.room.create').type === 'm.space';
 /** 채팅 목록에 나오는 방인지. 게시판·스토리 같은 공간은 만들 때 com.kkakkabatalk.kind로 표시해 자기 화면에서만 보여 준다 */
 export const KIND = 'com.kkakkabatalk.kind';
@@ -148,9 +173,17 @@ export const isChat = (r: Room) => !isSpace(r) && !kindOf(r);
 
 /** 나 말고 방에 있는(또는 초대된) 사람 */
 export const others = (r: Room, me: string) => Object.keys(r.members).filter((id) => id !== me && /^(join|invite)$/.test(r.members[id]!.membership));
-export const roomTitle = (r: Room, me: string) => r.title || others(r, me).map((id) => r.members[id]!.name).join(', ') || '대화 상대 없음';
+export const roomTitle = (r: Room, me: string) => (r.encrypted && r.title === '비밀 대화' && others(r, me).length === 1 ? `🔒 ${r.members[others(r, me)[0]!]!.name}` : r.title) || others(r, me).map((id) => r.members[id]!.name).join(', ') || '대화 상대 없음';
 /** 이 글을 아직 읽지 않은 사람 수 (쓴 사람 빼고, 초대받고 안 들어온 사람 포함) */
 export const unreadBy = (r: Room, m: Msg) => others(r, m.sender).filter((id) => (r.reads[id] ?? 0) < m.ts).length;
+/** 작은 대화에 쓴 글이면 그 대화가 달린 첫 글 */
+export const threadOf = (m: Msg): string | undefined => { const r = m.content?.['m.relates_to'] as { rel_type?: unknown; event_id?: unknown } | undefined; return r?.rel_type === 'm.thread' && typeof r.event_id === 'string' ? r.event_id : undefined; };
+/** 첫 글이 화면에 있는 작은 대화를 묶는다. 잠근 방은 그대로 둔다 */
+export function sideChats<T extends { m: Msg; room: Room }>(list: readonly T[]): Map<string, T[]> {
+  const ids = new Set(list.filter((x) => !threadOf(x.m)).map((x) => x.m.id)), out = new Map<string, T[]>();
+  for (const x of list) { const id = threadOf(x.m); if (id && ids.has(id) && !x.room.encrypted) out.set(id, [...out.get(id) ?? [], x]); }
+  return out;
+}
 export const lastTs = (r: Room) => r.msgs.at(-1)?.ts ?? 0;
 
 /** 같은 사람과의 1:1 방들(동시에 말을 걸면 둘이 생길 수 있다). 첫 번째가 보낼 방이고, 양쪽 화면에서 같은 방이 뽑힌다 */
@@ -184,10 +217,19 @@ export class MatrixClient {
   onLogout: () => void = () => {};
   /** 방 기록에 남지 않는 신호 (통화·파일 연결) */
   onToDevice: (events: unknown[]) => void = () => {};
+  /** 내가 글이나 공용 자료를 보낸 뒤 */
+  onSent: (type: string, content: object) => void = () => {};
   /** 알림을 끈 방 */
   muted = new Set<string>();
   /** 내 계정 설정 (친구·책갈피·일정 등) */
   account = new Map<string, Record<string, unknown>>();
+  /** 비밀 대화. 쓰는 사람에게만 나중에 받아 온다 */
+  crypt: Crypt | null = null;
+  openCrypt?: () => Promise<Crypt>;
+  /** 전에 비밀 대화를 쓰던 기기면 참: 서버가 방의 암호화를 숨겨도 열쇠를 받아 둔다 */
+  wantCrypt = false;
+  cryptFail = '';
+  private crypting?: Promise<Crypt>;
   readonly session: Session;
   private base: string;
   private since = '';
@@ -199,19 +241,19 @@ export class MatrixClient {
 
   constructor(session: Session, base = '') { this.session = session; this.base = base; this.me = { name: session.userId.slice(1).split(':')[0]! }; }
 
-  static async login(user: string, password: string, base = ''): Promise<Session> {
+  static async login(user: string, password: string, base = '', device_id?: string): Promise<Session> {
     const r = await request<{ user_id?: unknown; access_token?: unknown; device_id?: unknown }>(base, 'POST', '/login', undefined, {
-      type: 'm.login.password', identifier: { type: 'm.id.user', user }, password, initial_device_display_name: '까까바톡 웹' });
+      type: 'm.login.password', identifier: { type: 'm.id.user', user }, password, device_id, initial_device_display_name: '까까바톡 웹' });
     return loginSession(r);
   }
 
-  static async loginToken(token: string, base = ''): Promise<Session> {
+  static async loginToken(token: string, base = '', device_id?: string): Promise<Session> {
     const r = await request<{ user_id?: unknown; access_token?: unknown; device_id?: unknown }>(base, 'POST', '/login', undefined,
-      { type: 'm.login.token', token, initial_device_display_name: '까까바톡 웹' });
+      { type: 'm.login.token', token, device_id, initial_device_display_name: '까까바톡 웹' });
     return loginSession(r);
   }
 
-  private call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) { return request<T>(this.base, method, path, this.session.token, body, signal); }
+  call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) { return request<T>(this.base, method, path, this.session.token, body, signal); }
 
   openId() {
     return this.call<{ access_token: string; token_type: string; matrix_server_name: string; expires_in: number }>('POST', `/user/${encodeURIComponent(this.session.userId)}/openid/request_token`, {});
@@ -227,6 +269,7 @@ export class MatrixClient {
         const known = new Set([...this.rooms.values()].filter((r) => !r.invite).map((r) => r.id)); // 방금 들어온 방의 지난 글은 알리지 않는다
         const seen = new Map([...this.rooms].map(([id, room]) => [id, new Set(room.msgs.map((m) => m.id))]));
         applySync(this.rooms, res);
+        const early = !!this.crypt; if (early) await this.secret(res);
         for (const e of res.account_data?.events ?? []) this.account.set(e.type, e.content);
         for (const e of res.account_data?.events ?? []) if (e.type === 'm.push_rules') {
           const rules = (e.content.global as { override?: { rule_id: string; enabled?: boolean; actions?: unknown[] }[] } | undefined)?.override ?? [];
@@ -236,10 +279,11 @@ export class MatrixClient {
         const changed = !this.ready || !this.online || !!res.account_data?.events?.length || Object.values(res.rooms ?? {}).some((x) => Object.keys(x ?? {}).length > 0);
         this.since = res.next_batch; this.ready = true; this.online = true;
         if (changed) this.onChange();
+        if (!early && await this.secret(res)) this.onChange();
         if (res.to_device?.events?.length) this.onToDevice(res.to_device.events);
         for (const [id, j] of Object.entries(res.rooms?.join ?? {})) if (known.has(id)) for (const e of j.timeline?.events ?? []) {
-          const room = this.rooms.get(id)!, m = isChat(room) && (e.type === 'm.room.message' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
-          if (m && !m.deleted && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
+          const room = this.rooms.get(id)!, m = (e.type === 'm.room.message' || e.type === 'm.room.encrypted' || e.type === POLL_START) && e.sender !== this.session.userId && room.msgs.find((x) => x.id === e.event_id);
+          if (m && (isChat(room) || m.mentions?.includes(this.session.userId)) && !m.deleted && !m.locked && m.content?.['com.kkakkabatalk.silent'] !== true && !seen.get(id)?.has(m.id)) { seen.get(id)?.add(m.id); this.onMessage(room, m); }
         }
       } catch (e) {
         if (signal.aborted) return;
@@ -249,7 +293,37 @@ export class MatrixClient {
       }
     }
   }
-  stop() { this.stopper.abort(); }
+  /** 비밀 대화 부품을 한 번만 켠다 */
+  ensureCrypt(): Promise<Crypt> {
+    return this.crypting ??= (async () => {
+      try {
+        if (!this.openCrypt) throw new MatrixError(0, 'ENCRYPTED', '이 브라우저에서는 비밀 대화를 쓸 수 없어요.');
+        const x = await this.openCrypt(); if (this.stopper.signal.aborted) { x.close(); throw new Error('stopped'); }
+        this.cryptFail = ''; return this.crypt = x;
+      } catch (e) { this.cryptFail = e instanceof MatrixError ? e.message : '비밀 대화를 켜지 못했어요. 새로고침해 주세요.'; throw e; }
+    })();
+  }
+  /** 받은 열쇠를 챙기고 열 수 있게 된 글을 연다. 실패해도 다른 대화는 계속된다 */
+  private async secret(res: SyncRes): Promise<boolean> {
+    const was = this.cryptFail;
+    if (!this.wantCrypt && ![...this.rooms.values()].some((r) => r.encrypted)) return false;
+    try {
+      const fresh = await (await this.ensureCrypt()).sync(res);
+      for (const r of this.rooms.values()) if (r.encrypted && (fresh.has(r.id) || res.rooms?.join?.[r.id])) await this.unlock(r);
+    } catch (e) { if (this.crypt) { console.error(e); this.crypt.close(); this.crypt = null; this.cryptFail = '비밀 대화를 켜지 못했어요. 새로고침해 주세요.'; } }
+    return !!this.crypt || was !== this.cryptFail;
+  }
+  /** 잠긴 글을 열어 같은 자리에 놓는다 */
+  async unlock(room: Room) {
+    for (const m of room.msgs.filter((x) => x.locked)) {
+      const e = { type: 'm.room.encrypted', event_id: m.id, sender: m.sender, origin_server_ts: m.ts, content: m.content ?? {} };
+      const d = await this.crypt?.decrypt(room.id, e), at = room.msgs.indexOf(m); if (!d || at < 0) continue;
+      room.msgs.splice(at, 1); const n = room.msgs.length;
+      applyEvent(room, { ...e, type: d.type, content: d.content }, true);
+      if (room.msgs.length > n) room.msgs.splice(at, 0, ...room.msgs.splice(n));
+    }
+  }
+  stop() { this.stopper.abort(); this.crypt?.close(); this.crypt = null; }
   /** 방 일정·앨범에 내 것을 올리거나(v) 내린다(null). 남의 것을 내릴 때는 관리자 가림 목록에 넣는다 */
   async setShared(r: Room, type: string, id: string, v: object | null, by = this.session.userId) {
     if (by !== this.session.userId) {
@@ -257,27 +331,29 @@ export class MatrixClient {
       return this.setState(r.id, HIDDEN, { ids: [...ids, `${by}|${id}`] });
     }
     const items = { ...(stateOf(r, type, by).items as Record<string, unknown> | undefined) };
-    if (v) { items[id] = { ...v, at: Date.now() }; if (Object.keys(items).length > SHARED_MAX) throw new MatrixError(0, 'TOO_MANY', '한 방에 한 사람이 50개까지 올릴 수 있어요. 지난 것을 지우고 다시 올려 주세요.'); } else delete items[id];
+    if (v) { items[id] = { ...v, at: Date.now() }; if (Object.keys(items).length > maxOf(type)) throw new MatrixError(0, 'TOO_MANY', `한 방에 한 사람이 ${maxOf(type)}개까지 올릴 수 있어요. 지난 것을 지우고 다시 올려 주세요.`); } else delete items[id];
     await this.setState(r.id, type, { items }, by);
     r.state.set(`${type}|${by}`, { event_id: r.state.get(`${type}|${by}`)?.event_id ?? `$local-${Date.now()}`, sender: by, type, origin_server_ts: Date.now(), content: { items } }); // 소식이 오기 전에 이어서 올려도 앞의 것이 사라지지 않게
+    if (v) this.onSent(type, v);
   }
 
   /** txn이 같으면 서버가 한 번만 저장한다 (다시 보내기 안전) */
-  send(roomId: string, body: string, txn: string, replyTo?: string, members: readonly Member[] = []) {
+  send(roomId: string, body: string, txn: string, replyTo?: string, members: readonly Member[] = [], thread?: string) {
     const c = toContent(body, members, this.session.userId);
-    return this.post(roomId, { ...(c['m.mentions'].user_ids.length ? c : { msgtype: 'm.text', body }), ...(replyTo ? { 'm.relates_to': { 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
+    return this.post(roomId, { ...(c['m.mentions'].user_ids.length ? c : { msgtype: 'm.text', body }), ...(replyTo ? { 'm.relates_to': { ...(thread && { rel_type: 'm.thread', event_id: thread, is_falling_back: true }), 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
   }
   edit(roomId: string, original: Msg, body: string, txn: string) {
     if (original.sender !== this.session.userId || original.deleted || original.poll || original.image || original.file) throw new MatrixError(0, 'BAD_EDIT', '수정할 수 없는 메시지예요.');
     return this.post(roomId, { msgtype: 'm.text', body: `* ${body}`, 'm.new_content': { msgtype: 'm.text', body }, 'm.relates_to': { rel_type: 'm.replace', event_id: original.id } }, txn);
   }
   private ensureWritable(roomId: string) {
-    if (this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에는 아직 보낼 수 없어요.');
+    if (this.rooms.get(roomId)?.encrypted && !this.crypt) throw new MatrixError(0, 'ENCRYPTED', this.cryptFail || '암호화된 방이에요. 비밀 대화를 켜는 중이니 잠시 뒤에 보내 주세요.');
   }
   private post(roomId: string, content: Record<string, unknown>, txn: string) { return this.event(roomId, 'm.room.message', content, txn); }
   /** 글·공감·투표를 보낸다 */
   async event(roomId: string, type: string, content: object, txn: string) {
     this.ensureWritable(roomId);
+    if (this.crypt && !this.rooms.get(roomId)?.encrypted && await this.crypt.wasSecret(roomId)) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방이었는데 서버가 아니라고 해요. 내용이 새지 않게 보내지 않았어요.');
     const r = this.rooms.get(roomId), me = this.session.userId, before = this.sentAt.get(roomId) ?? 0;
     if (r && type === 'm.room.message') { // 천천히 모드는 글에만. 공감·투표는 바로 보낸다
       const { slowWait, SLOW, SLOW_CHOICES } = await import('./kit/world.ts');
@@ -288,7 +364,7 @@ export class MatrixClient {
       if (typeof seconds === 'number' && SLOW_CHOICES.some((s) => s === seconds) && slowWait(seconds, last, power, Date.now())) throw new MatrixError(0, 'SLOW', '천천히 모드예요. 잠시 뒤에 보내 주세요.');
       this.sentAt.set(roomId, Date.now());
     }
-    try { return (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${type}/${encodeURIComponent(txn)}`, content)).event_id; }
+    try { const lock = r?.encrypted ? await this.crypt!.encrypt(r, type, content) : null, id = (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${lock ? 'm.room.encrypted' : type}/${encodeURIComponent(txn)}`, lock ?? content)).event_id; this.onSent(type, content); return id; }
     catch (e) { this.sentAt.set(roomId, before); throw e; }
   }
   async typing(roomId: string, on: boolean, now = Date.now()) {
@@ -302,7 +378,7 @@ export class MatrixClient {
       .then(readJson).then((v) => (v as { unstable_features?: Record<string, unknown> }).unstable_features?.['org.matrix.msc4140'] === true).catch(() => false);
   }
   async schedule(roomId: string, content: Record<string, unknown>, txn: string, at: number) {
-    this.ensureWritable(roomId);
+    if (this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에서는 예약할 수 없어요.'); // 서버가 글을 맡아 두어야 하는 기능
     if (!await this.supportsSchedule()) throw new MatrixError(0, 'UNSUPPORTED', '이 서버는 예약 전송을 지원하지 않아요.');
     const { scheduleRequest } = await import('./kit/schedule.ts');
     const req = scheduleRequest(roomId, txn, content, at, Date.now());
@@ -322,7 +398,10 @@ export class MatrixClient {
     if (kind) body = { ...body, creation_content: { ...b.creation_content, [KIND]: kind } };
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, ...body })).room_id;
   }
-  setState(roomId: string, type: string, content: object, key = '') { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content); }
+  async setState(roomId: string, type: string, content: object, key = '') {
+    if (type.startsWith('com.kkakkabatalk.') && this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에서는 쓸 수 없는 기능이에요.'); // 방 상태는 잠기지 않아 서버가 볼 수 있다
+    return this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/state/${type}/${encodeURIComponent(key)}`, content);
+  }
   /** 내 계정 설정 저장. roomId를 주면 그 방에 대한 내 설정 */
   async setAccount(type: string, content: Record<string, unknown>, roomId?: string) {
     await this.call('PUT', `/user/${encodeURIComponent(this.session.userId)}/${roomId ? `rooms/${encodeURIComponent(roomId)}/` : ''}account_data/${type}`, content);
@@ -346,9 +425,10 @@ export class MatrixClient {
   async older(room: Room) {
     const from = room.prev; if (!from) return;
     const res = await this.call<{ chunk: Ev[]; end?: string }>('GET', `/rooms/${encodeURIComponent(room.id)}/messages?dir=b&limit=50&from=${encodeURIComponent(from)}`);
-    if (room.prev !== from) return; // 기다리는 사이 방을 새로 받았으면 버린다
     const past: Room = { ...room, msgs: [], extra: [] }; // 옛 이름·입장 기록이 지금 상태를 덮지 않게 글만 반영한다
     for (const e of [...res.chunk].reverse()) if (e.state_key === undefined && (/^m\.room\.(message|encrypted|redaction)$/.test(e.type) || EXTRA.test(e.type))) applyEvent(past, e);
+    await this.unlock(past);
+    if (room.prev !== from) return; // 기다리는 사이 방을 새로 받았으면 버린다
     room.msgs = [...past.msgs.filter((m) => !room.msgs.some((x) => x.id === m.id)), ...room.msgs];
     room.extra = [...past.extra.filter((x) => !room.extra.some((y) => y.event_id === x.event_id)), ...room.extra];
     room.prev = res.end ?? '';
@@ -387,7 +467,7 @@ export class MatrixClient {
   /** 둘만 있는 방이 있으면 그 방, 받은 초대가 있으면 수락, 없으면 새로 만든다 */
   async openDm(peer: string): Promise<string> {
     const me = this.session.userId;
-    const found = [...this.rooms.values()].filter((r) => { const o = others(r, me); return !r.title && o.length === 1 && o[0] === peer; }).sort((a, b) => Number(a.invite) - Number(b.invite))[0];
+    const found = [...this.rooms.values()].filter((r) => { const o = others(r, me); return !r.title && !r.encrypted && o.length === 1 && o[0] === peer; }).sort((a, b) => Number(a.invite) - Number(b.invite))[0];
     if (found?.invite) { await this.join(found.id); return found.id; }
     if (found) return twins(this.rooms, found, me)[0]!.id;
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: DM })).room_id;
@@ -395,17 +475,23 @@ export class MatrixClient {
   async openGroup(name: string, invite: string[]): Promise<string> {
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name, invite, power_level_content_override: SHARED })).room_id;
   }
+  /** 비밀 대화방이면 올리기 전에 잠근다 */
+  private async put(roomId: string, data: Blob, name: string): Promise<{ url: string } | { file: object }> {
+    if (!this.rooms.get(roomId)?.encrypted) return { url: await this.upload(data, name) };
+    const x = this.crypt!.lock(new Uint8Array(await data.arrayBuffer()));
+    return { file: { ...x.info, url: await this.upload(new Blob([x.data]), 'secret') } };
+  }
   /** JPEG 사진을 올리고 방에 보낸다 */
   async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {
     this.ensureWritable(roomId);
     if (jpeg.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
-    await this.post(roomId, { msgtype: 'm.image', body: '사진.jpg', url: await this.upload(jpeg, 'photo.jpg'), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
+    await this.post(roomId, { msgtype: 'm.image', body: '사진.jpg', ...await this.put(roomId, jpeg, 'photo.jpg'), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
   }
   async sendFile(roomId: string, file: File, txn: string) {
     this.ensureWritable(roomId);
     if (file.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
     const mimetype = file.type || 'application/octet-stream';
-    await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, url: await this.upload(file, file.name), info: { mimetype, size: file.size } }, txn);
+    await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, ...await this.put(roomId, file, file.name), info: { mimetype, size: file.size } }, txn);
   }
   async upload(data: Blob, name: string): Promise<string> {
     const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });
@@ -421,7 +507,12 @@ export class MatrixClient {
   }
   /** 로그인한 사람만 받을 수 있는 사진·파일 */
   async media(mxc: string): Promise<Blob> {
-    const m = MXC.exec(mxc); if (!m) throw new MatrixError(0, 'BAD_MEDIA', '사진 주소가 잘못됐어요.');
+    const [at = '', lock] = mxc.split('#');
+    if (lock) {
+      const { type, ...info } = JSON.parse(decodeURIComponent(lock)) as { type: string }, data = new Uint8Array(await (await this.media(at)).arrayBuffer());
+      return new Blob([(await this.ensureCrypt()).unlock(data, info)], { type }); // 내용이 바뀌었으면 여기서 실패한다
+    }
+    const m = MXC.exec(at); if (!m) throw new MatrixError(0, 'BAD_MEDIA', '사진 주소가 잘못됐어요.');
     const res = await fetch(`${this.base}/_matrix/client/v1/media/download/${encodeURIComponent(m[1]!)}/${m[2]}`, { redirect: 'error', headers: { Authorization: `Bearer ${this.session.token}` }, signal: AbortSignal.timeout(120_000) });
     if (!res.ok) await readJson(res);
     if (Number(res.headers.get('content-length') ?? 0) > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일이 너무 커요.');
@@ -444,8 +535,22 @@ export class MatrixClient {
     return new Blob(chunks, { type: res.headers.get('content-type') ?? '' });
   }
   /** 톡 계정 없애기. 비밀번호를 한 번 더 확인하고, 되돌릴 수 없다. 비밀번호가 틀리면 M_FORBIDDEN */
-  async deactivate(password: string) {
-    await this.confirmed('v3/account/deactivate', { erase: true }, password, '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
+  async deactivate(auth: { password: string } | { session: string }) {
+    if ('password' in auth) { await this.confirmed('v3/account/deactivate', { erase: true }, auth.password, '탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.', { erase: true }); return; }
+    await readJson(await this.confirmPost('v3/account/deactivate', { erase: true, auth: { session: auth.session } }));
+  }
+  /** 탈퇴할 때 본인을 확인하는 방법. 비밀번호가 없는 간편 로그인 계정이면 새 창에서 다시 로그인할 주소를 준다 */
+  async leaveWay(): Promise<{ password: true } | { session: string; url: string }> {
+    const { session, flows } = await (await this.confirmPost('v3/account/deactivate', { erase: true })).json().catch(() => ({})) as { session?: unknown; flows?: { stages?: string[] }[] };
+    const only = (s: string) => typeof session === 'string' && !!flows?.some((f) => f.stages?.length === 1 && f.stages[0] === s);
+    if (only('m.login.password')) return { password: true };
+    if (only('m.login.sso')) return { session: session as string, url: `${this.base}/_matrix/client/v3/auth/m.login.sso/fallback/web?session=${encodeURIComponent(session as string)}` };
+    throw new Error('탈퇴를 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.');
+  }
+  /** 톡 비밀번호 바꾸기. 이 기기만 남고 다른 기기는 모두 로그아웃된다 */
+  async changePassword(old: string, next: string) {
+    const body = { new_password: next, logout_devices: true };
+    await this.confirmed('v3/account/password', body, old, '비밀번호가 있는 계정에서만 쓸 수 있어요. 간편 로그인은 그 서비스에서 비밀번호를 바꿔 주세요.', body);
   }
   /** 다른 기기에서 한 번만 쓰는 로그인 토큰 (QR로 PC 로그인) */
   async loginTokenFor(password: string): Promise<string> {
@@ -457,23 +562,28 @@ export class MatrixClient {
     const mine = this.session.deviceId, ids = mine ? (await this.devices()).map((d) => d.device_id).filter((x) => x !== mine) : [];
     if (ids.length) await this.confirmed('v3/delete_devices', { devices: ids }, password, '비밀번호가 있는 계정에서만 쓸 수 있어요.', { devices: ids }); return ids.length;
   }
+  private confirmPost(path: string, data: unknown) {
+    return fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  }
   /** 비밀번호를 한 번 더 묻는 요청 (Matrix UIA 두 단계) */
   private async confirmed<T>(path: string, body: Record<string, unknown>, password: string, refused: string, first: Record<string, unknown> = {}): Promise<T> {
-    const send = (data: unknown) => fetch(`${this.base}/_matrix/client/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    const ask = await send(first), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
+    const ask = await this.confirmPost(path, first), { session, errcode, flows } = await ask.json().catch(() => ({})) as { session?: unknown; errcode?: string; flows?: { stages?: string[] }[] };
     if (ask.status !== 401 || typeof session !== 'string' || !flows?.some((f) => f.stages?.length === 1 && f.stages[0] === 'm.login.password')) throw new MatrixError(ask.status === 401 ? 0 : ask.status, errcode ?? 'UNKNOWN', refused);
-    return await readJson(await send({ ...body, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } })) as T;
+    return await readJson(await this.confirmPost(path, { ...body, auth: { type: 'm.login.password', session, password, identifier: { type: 'm.id.user', user: this.session.userId } } })) as T;
   }
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }
 }
 
-async function request<T>(base: string, method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${base}/_matrix/client/v3${path}`, {
+export async function request<T>(base: string, method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal, tries = 3): Promise<T> {
+  const res = await fetch(`${base}${path.startsWith('/_matrix/') ? '' : '/_matrix/client/v3'}${path}`, {
     method, redirect: 'error', signal: signal ?? AbortSignal.timeout(15_000), // 토큰이 다른 주소로 따라가지 않게
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 429 && token && tries > 1) { // 서버가 처리하기 전에 물린 것이라 다시 보내도 두 번 되지 않는다. 로그인은 다시 하지 않는다
+    const ms = (await res.clone().json().catch(() => ({})) as { retry_after_ms?: unknown }).retry_after_ms;
+    if (typeof ms === 'number' && ms >= 0 && ms <= 15_000) { await new Promise((ok) => setTimeout(ok, ms + 100)); signal?.throwIfAborted(); return request(base, method, path, token, body, signal, tries - 1); }
+  }
   return await readJson(res) as T;
 }
 async function readJson(res: Response): Promise<unknown> {

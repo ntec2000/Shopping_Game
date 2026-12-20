@@ -1,5 +1,5 @@
 // 까까바 흥정 게임쇼핑 서비스 워커: 화면 파일만 캐시한다. API(/api/)·포인트 요청은 절대 캐시하지 않는다.
-const V = 'kkb-v17';
+const V = 'kkb-v18';
 const CORE = ['./manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-wordmark.png', './icon-192.png'];
 function cacheableHtml(res) {
   return res.ok && !res.redirected && /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '')
@@ -15,12 +15,19 @@ self.addEventListener('install', (e) => {
   }).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('kkb-v') && k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+// 앱을 닫아도 오는 알림. 대화 내용은 오지 않고, 어느 방인지만 온다 (talk-api/push.php)
+self.addEventListener('push', (e) => e.waitUntil((async () => {
+  let d = {}; try { d = e.data.json() ?? {}; } catch { /* 내용 없이 와도 알린다 */ }
+  if ((await self.clients.matchAll({ type: 'window' })).some((w) => w.visibilityState === 'visible')) return; // 보고 있으면 앱이 직접 알린다
+  const roomId = typeof d.r === 'string' ? d.r : '';
+  await self.registration.showNotification('까까바톡', { body: typeof d.t === 'string' && d.t ? d.t : '새 메시지가 도착했어요.', tag: roomId || 'talk', renotify: true, icon: './icon-192.png', data: { roomId } });
+})()));
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const roomId = e.notification.data?.roomId;
   if (typeof roomId !== 'string' || !roomId.startsWith('!')) return;
   const target = new URL(self.registration.scope);
-  target.hash = `/talk/r/${encodeURIComponent(roomId)}`;
+  target.hash = `/${e.notification.data.board === true ? 'board' : 'talk/r'}/${encodeURIComponent(roomId)}`;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
     const existing = windows.find((client) => {
       const url = new URL(client.url);

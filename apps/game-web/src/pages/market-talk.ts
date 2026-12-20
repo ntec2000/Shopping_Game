@@ -1,102 +1,149 @@
+/** 회원끼리 중고 거래와 나눔. 앱은 돈을 받지 않는다 */
 import '../club.css';
-import { h, raw } from '../ui/dom.ts';
-import { talkPage, txnId, roomHref } from '../talk/session.ts';
+import '../market-talk.css';
+import { h, raw, set, toast, locale } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { dataUrl, roomHref, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, type MatrixClient, type Room } from '../talk/matrix.ts';
-import { PROFILE2 } from '../talk/kit/profile2.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { ageOn, ageBand, allowed, maskPii } from '../talk/app/safety.ts';
-import { CATEGORIES, newListing, priceLabel, setStatus, offerContent, offerReply, OFFER, SAFE_TIPS, type Listing, type Category } from '../talk/app/market.ts';
+import { maskPii } from '../talk/app/safety.ts';
+import { bumpedAt, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
-import { record, str, strings, link, panel, field, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, photos, inviteButton, clubGate } from './club.ts';
+import { openMeet } from '../talk/meet.ts';
+import { action, clubGate, confirmAction, dialog, events, field, inviteButton, isAdult, link, photoInput, photos, record, safeText, str, strings, uploadPhotos, userId } from './club.ts';
 
-const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status';
-const labels = ['디지털', '가전', '가구', '유아용품', '옷', '미용', '운동', '취미', '책', '밀봉 식품', '식물', '기타'];
+const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status', BUMP = 'com.kkakkabatalk.bump', LIKES = 'com.kkakkabatalk.likes', DAY = 86_400_000;
+const labels = ['디지털', '가전', '가구', '유아용품', '옷', '미용', '운동', '취미', '책', '밀봉 식품', '식물', '기타'], STATE = { selling: '판매중', reserved: '예약중', sold: '거래완료' };
+interface Item { room: Room; event: string; listing: Listing; buyer: string; at: number }
 function direct(r: Room, me: string, peer: string) {
   const ids = Object.keys(r.members).filter((u) => /^(join|invite)$/.test(r.members[u]!.membership));
   return !r.encrypted && !r.invite && ids.length === 2 && ids.includes(me) && ids.includes(peer);
 }
-function adult(c: MatrixClient) {
-  const birth = record(c.account.get(PROFILE2)?.birthday), y = Number(birth.y), m = Number(birth.m), d = Number(birth.d);
-  if (![y, m, d].every(Number.isInteger) || y < 1900 || y > new Date().getFullYear()) return false;
-  const date = new Date(y, m - 1, d); if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return false;
-  return allowed(ageBand(ageOn({ y, m, d }, new Date())), 'marketPost');
+/** 상대와의 1:1 대화방. 없으면 만든다. 방이 먼저 보이고 초대한 사람은 조금 뒤에 보이므로 둘 다 나타날 때까지 잠깐 기다린다 */
+async function dmRoom(c: MatrixClient, peer: string): Promise<Room> {
+  const dm = await c.openDm(peer);
+  for (let i = 0; i < 80; i++) { const r = c.rooms.get(dm); if (r && direct(r, c.session.userId, peer)) return r; await new Promise((resolve) => setTimeout(resolve, 100)); }
+  throw new KitError('wait', '판매자와의 1:1 대화방이 준비된 뒤 다시 시도해 주세요.');
 }
-function requireAdult(c: MatrixClient) { if (!adult(c)) throw new KitError('ownerOnly', '나이를 알 수 없거나 19세 미만이면 판매·가격 제안을 할 수 없어요.'); }
-function listings(r: Room) {
-  const out: { listing: Listing; event: string }[] = [], evs = events(r);
+const needAdult = (c: MatrixClient) => { if (!isAdult(c)) throw new KitError('ownerOnly', '나이를 알 수 없거나 19세 미만이면 판매·가격 제안을 할 수 없어요.'); };
+const likesOf = (c: MatrixClient) => strings(c.account.get(LIKES)?.ids, 300), nameOf = (r: Room, u: string) => (r.members[u]?.name || u).slice(0, 50);
+/** 받은 글은 모양과 쓴 사람을 다시 확인한다. 상태와 끌어올리기는 판매자가 남긴 것만 센다 */
+export function itemsOf(r: Room): Item[] {
+  const out: Item[] = [], evs = events(r).filter((e) => !e.redacted);
   for (const e of evs) {
-    if (e.redacted || e.type !== 'm.room.message') continue;
+    if (e.type !== 'm.room.message') continue;
     const x = record(e.content[LISTING]);
-    if (x.seller !== e.sender || typeof x.id !== 'string' || x.id.length > 100 || typeof x.title !== 'string' || typeof x.body !== 'string' || x.title.length > 40 || x.body.length > 2000 || typeof x.price !== 'number' || typeof x.createdAt !== 'number' || !Number.isFinite(x.createdAt) || x.createdAt < 0 || x.createdAt > Date.now() + 60000) continue;
+    if (x.seller !== e.sender || typeof x.id !== 'string' || x.id.length > 100 || typeof x.title !== 'string' || typeof x.body !== 'string' || x.title.length > 40 || x.body.length > 2000 || typeof x.price !== 'number') continue;
+    const mine = (type: string) => evs.filter((s) => s.type === type && s.sender === e.sender && s.content.event === e.event_id).sort((a, b) => a.origin_server_ts - b.origin_server_ts);
     try {
-      let listing = newListing({ id: x.id, seller: e.sender, title: x.title, body: x.body, price: x.price, category: x.category as Category, photos: strings(x.photos, 10), dong: str(x.dong, 40) }, x.createdAt);
-      for (const change of evs.filter((s) => !s.redacted && s.type === STATUS && s.sender === listing.seller && s.content.event === e.event_id).sort((a, b) => a.origin_server_ts - b.origin_server_ts)) {
-        if (['selling', 'reserved', 'sold'].includes(String(change.content.status))) { try { listing = setStatus(listing, change.content.status as Listing['status'], change.sender); } catch { /* 잘못된 상태 변경은 반영하지 않는다. */ } }
-      }
-      out.push({ listing, event: e.event_id });
+      let listing = newListing({ id: x.id, seller: e.sender, title: x.title, body: x.body, price: x.price, category: x.category as Category, photos: strings(x.photos, 10), dong: str(x.dong, 40) }, e.origin_server_ts), buyer = '';
+      for (const s of mine(STATUS)) if (String(s.content.status) in STATE) { try { listing = setStatus(listing, s.content.status as Listing['status'], s.sender); if (listing.status === 'sold' && userId(str(s.content.buyer, 401)) && s.content.buyer !== e.sender) buyer = s.content.buyer as string; } catch { /* 잘못된 상태 변경은 반영하지 않는다. */ } }
+      out.push({ room: r, event: e.event_id, listing, buyer, at: bumpedAt(e.origin_server_ts, mine(BUMP).map((s) => s.origin_server_ts)) });
     } catch { /* 금지 품목이나 깨진 글은 거래 화면에 올리지 않는다. */ }
   }
   return out;
 }
-export function marketTalkPage(id: string) {
-  return talkPage('동네 장터', (c) => {
-    const root = h('div', { class: 'club' }, link('커뮤니티', '#/club'), h('h2', {}, '동네 장터'), h('p', {}, '앱에는 결제·송금 기능이 없어요. 직접 만나 물건을 확인해 주세요.'), ...SAFE_TIPS.map((s) => h('p', {}, s)));
-    const r = c.rooms.get(id); if (!r || r.encrypted || kindOf(r) !== 'market') { root.append(h('p', {}, '열 수 없는 장터예요.')); return [root]; }
-    const gate = clubGate(c, r); if (gate) { root.append(gate); return [root]; }
-    if (r.invite) { root.append(inviteButton(c, r)); return [root]; }
-    const me = c.session.userId;
-    if (!adult(c)) root.append(h('p', {}, '나이를 알 수 없거나 19세 미만이면 판매·가격 제안을 할 수 없어요. 프로필 생년월일 기준이며 본인 인증은 아니에요.'));
-    else root.append(action('판매 글 쓰기', async () => {
+const reviewsOf = (r: Room) => events(r).filter((e) => !e.redacted && e.type === TRADE_REVIEW).map((e) => ({ sender: e.sender, event: e.content.event, tags: e.content.tags }));
+const scoresOf = (r: Room) => tradeScores(itemsOf(r).filter((x) => x.buyer && x.listing.status === 'sold').map((x) => ({ event: x.event, seller: x.listing.seller, buyer: x.buyer })), reviewsOf(r));
+
+const faces = new Map<string, Promise<string>>();
+function thumb(c: MatrixClient, url: string) {
+  const img = h('img', { class: 'mk-pic', alt: '', loading: 'lazy' }); if (!/^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(url)) return img;
+  let f = faces.get(url); if (!f) { f = c.image(url).then(dataUrl); faces.set(url, f); f.catch(() => faces.delete(url)); } void f.then((src) => { img.src = src; }, () => {}); return img;
+}
+function writeForm(c: MatrixClient, rooms: Room[]) {
+  const me = c.session.userId, where = h('select', { class: 'inp', 'aria-label': '올릴 장터' }, ...rooms.map((x, i) => h('option', { value: i }, raw((x.title || '장터').slice(0, 50))))); let r = rooms[0]!;
+  where.addEventListener('change', () => { r = rooms[Number(where.value)] ?? r; });
       const title = field('물건 이름', 40), body = field('물건 설명', 2000, true), price = field('가격 (나눔은 0)', 9), dong = field('거래할 동네', 40), file = photoInput();
       price.setAttribute('inputmode', 'numeric');
       const category = h('select', { 'aria-label': '품목' }, ...CATEGORIES.map((x, i) => h('option', { value: x }, labels[i]!)));
-      dialog('판매 글 쓰기', [title, body, price, dong, category, file], async () => {
-        requireAdult(c); if (!/^\d{1,9}$/.test(price.value)) throw new KitError('invalid', '가격은 숫자로 넣어 주세요.');
+      dialog('판매 글 쓰기', [...(rooms.length > 1 ? [where] : []), title, body, price, dong, category, file], async () => {
+        needAdult(c); if (!/^\d{1,9}$/.test(price.value)) throw new KitError('invalid', '가격은 숫자로 넣어 주세요.');
         const input = { id: txnId(), seller: me, title: safeText(r, me, title.value), body: safeText(r, me, body.value), price: Number(price.value), category: category.value as Category, dong: maskPii(dong.value).text };
         newListing({ ...input, photos: ['mxc://validation/photo'] }, Date.now());
         const urls = await uploadPhotos(c, r, file), listing = newListing({ ...input, photos: urls }, Date.now());
-        await c.event(id, 'm.room.message', { msgtype: 'm.text', body: `${listing.title}\n${listing.body}`, [LISTING]: listing }, txnId());
+        await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `${listing.title}\n${listing.body}`, [LISTING]: listing }, txnId());
       });
-    }));
-    const all = listings(r);
-    for (const { listing: l, event } of all.reverse()) {
-      const card = panel(h('h3', {}, raw(l.title)), h('p', {}, `${priceLabel(l.price)} · ${{ selling: '판매중', reserved: '예약중', sold: '거래완료' }[l.status]}`), h('p', { class: 'club-body' }, raw(l.body)), h('p', {}, raw(l.dong)), photos(c, l.photos));
-      const msg = r.msgs.find((m) => m.id === event)!;
-      card.append(action('신고', async () => { openReport(c, r, msg); }));
-      if (l.seller === me) {
-        for (const status of (l.status === 'selling' ? ['reserved', 'sold'] : l.status === 'reserved' ? ['selling', 'sold'] : []) as Listing['status'][]) card.append(action({ selling: '다시 판매', reserved: '예약중으로', sold: '거래완료로' }[status], async () => {
-          confirmAction('거래 상태를 바꿀까요? 거래완료는 되돌릴 수 없어요.', async () => { const current = listings(r).find((x) => x.event === event); if (!current) throw new KitError('invalid', '물건을 찾을 수 없어요.'); const next = setStatus(current.listing, status, me); await c.event(id, STATUS, { event, status: next.status }, txnId()); });
-        }));
-        card.append(action('판매 글 삭제', async () => { confirmAction('판매 글을 삭제할까요? 되돌릴 수 없어요.', async () => { await c.remove(id, event, txnId()); }); }));
-      } else if (adult(c) && l.status === 'selling' && l.price > 0) card.append(action('1:1로 가격 제안', async () => {
+}
+function openItem(c: MatrixClient, item: Item) {
+  const { room: r, event, listing: l, buyer } = item, me = c.session.userId, id = r.id, score = scoresOf(r).get(l.seller), close = () => m.close(), box = h('div', { class: 'club mk-view' });
+  const now = () => { const x = itemsOf(r).find((y) => y.event === event); if (!x) throw new KitError('invalid', '물건을 찾을 수 없어요.'); return x; };
+  box.append(photos(c, l.photos), h('h2', {}, raw(l.title)), h('p', { class: 'mk-price' }, h('b', {}, priceLabel(l.price)), h('em', { 'data-s': l.status }, STATE[l.status])), h('p', { class: 'club-body' }, raw(l.body)), h('p', { class: 'muted' }, raw([l.dong, labels[CATEGORIES.indexOf(l.category)]].filter(Boolean).join(' · '))),
+    h('p', { class: 'mk-who' }, h('b', {}, raw(nameOf(r, l.seller))), h('small', {}, score ? `거래 후기 좋아요 ${score.good} · 아쉬워요 ${score.bad}` : '아직 거래 후기가 없어요')),
+    score ? h('p', { class: 'muted' }, [...score.tags].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `${t} ${n}`).join(', ')) : '', h('details', { class: 'mk-tips' }, h('summary', {}, '안전하게 거래하기'), ...SAFE_TIPS.map((t) => h('p', {}, t))));
+  const add = (label: string, fn: () => Promise<unknown>, look?: string) => box.append(action(label, fn, look));
+  if (l.seller === me) {
+    if (l.status !== 'sold') {
+      add(l.status === 'selling' ? '예약중으로 바꾸기' : '다시 판매하기', async () => { await c.event(id, STATUS, { event, status: setStatus(now().listing, l.status === 'selling' ? 'reserved' : 'selling', me).status }, txnId()); close(); });
+      add('거래완료', async () => {
+        const who = h('select', { class: 'inp', 'aria-label': '산 사람' }, h('option', { value: '' }, '고르지 않기'), ...Object.entries(r.members).filter(([u, p]) => u !== me && p.membership === 'join').map(([u]) => h('option', { value: u }, raw(nameOf(r, u)))));
+        dialog('거래를 마칠까요?', [h('p', {}, '되돌릴 수 없어요. 산 사람을 고르면 서로 거래 후기를 남길 수 있어요.'), who], async () => { await c.event(id, STATUS, { event, status: setStatus(now().listing, 'sold', me).status, ...(who.value && { buyer: who.value }) }, txnId()); close(); });
+      }, '');
+      if (Date.now() - item.at >= DAY) add('끌어올리기 (하루 한 번)', async () => { if (Date.now() - now().at < DAY) throw new KitError('wait', '끌어올리기는 하루 한 번이에요.'); await c.event(id, BUMP, { event }, txnId()); close(); toast('목록 위로 올렸어요.'); });
+      if (isAdult(c)) box.append(...offersTo(c, item, now));
+    }
+    add('판매 글 삭제', async () => confirmAction('판매 글을 삭제할까요? 되돌릴 수 없어요.', async () => { await c.remove(id, event, txnId()); close(); }));
+  } else {
+    if (l.status === 'selling') add('판매자와 대화하기', async () => { const dm = await c.openDm(l.seller); close(); location.hash = roomHref(dm); }, '');
+    if (isAdult(c) && l.status !== 'sold') add('거래 약속 잡기', async () => { needAdult(c); const room = await dmRoom(c, l.seller); openMeet(c, room, { first: { title: l.title }, trade: true, after: () => { close(); location.hash = roomHref(room.id); } }); });
+    if (isAdult(c) && l.status === 'selling' && l.price > 0) add('1:1로 가격 제안', async () => {
         const price = field('제안 가격', 9); price.setAttribute('inputmode', 'numeric');
         dialog('판매자에게만 보내요', [price], async () => {
-          requireAdult(c); const current = listings(r).find((x) => x.event === event); if (!current) throw new KitError('invalid', '물건을 찾을 수 없어요.');
-          const dm = await c.openDm(l.seller);
-          for (let i = 0; i < 40 && !c.rooms.has(dm); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-          const room = c.rooms.get(dm);
-          if (!room || !direct(room, me, l.seller)) throw new KitError('wait', '판매자와의 1:1 대화방이 준비된 뒤 다시 시도해 주세요.');
+          needAdult(c); const current = itemsOf(r).find((x) => x.event === event); if (!current) throw new KitError('invalid', '물건을 찾을 수 없어요.');
+          const room = await dmRoom(c, l.seller);
           // 예전 제안이 더 있으면 먼저 읽어 하루 제한을 확인한다.
           while (room.prev && (!room.msgs.length || room.msgs[0]!.ts > Date.now() - 86400000)) await c.older(room);
           const count = events(room).filter((e) => e.sender === me && !e.redacted && e.origin_server_ts >= Date.now() - 86400000 && record(e.content[OFFER]).listingId === l.id && record(e.content[OFFER]).action === 'offer').length;
           if (!/^\d{1,9}$/.test(price.value)) throw new KitError('invalid', '가격은 숫자로 넣어 주세요.');
-          await c.event(dm, 'm.room.message', offerContent(current.listing, Number(price.value), count), txnId()); location.hash = roomHref(dm);
+          await c.event(room.id, 'm.room.message', offerContent(current.listing, Number(price.value), count), txnId()); close(); location.hash = roomHref(room.id);
         });
-      }));
-      if (l.seller === me && adult(c)) for (const dm of c.rooms.values()) {
-        if (dm.encrypted || dm.invite || Object.keys(dm.members).filter((u) => dm.members[u]?.membership === 'join').length !== 2) continue;
-        for (const e of events(dm)) {
-          const offer = record(e.content[OFFER]);
-          if (e.redacted || e.sender === me || !direct(dm, me, e.sender) || offer.action !== 'offer' || offer.listingId !== l.id || typeof offer.price !== 'number' || !Number.isInteger(offer.price) || offer.price <= 0 || offer.price > l.price) continue;
-          if (events(dm).some((x) => x.sender === me && !x.redacted && record(x.content[OFFER]).replyTo === e.event_id)) continue;
-          card.append(h('p', {}, `${str(dm.members[e.sender]?.name, 80) || e.sender}: ${priceLabel(offer.price)} 제안`));
-          for (const accept of [true, false]) card.append(action(accept ? '제안 수락' : '제안 거절', async () => { confirmAction('이 가격 제안에 답할까요? 결제나 거래완료 처리는 하지 않아요.', async () => { requireAdult(c); if (!direct(dm, me, e.sender)) throw new KitError('invalid', '상대와의 1:1 대화방에서만 답할 수 있어요.'); if (accept && listings(r).find((x) => x.event === event)?.listing.status !== 'selling') throw new KitError('expired', '판매중인 물건만 제안을 수락할 수 있어요.'); await c.event(dm.id, 'm.room.message', { ...offerReply(l.id, offer.price as number, accept), [OFFER]: { ...offerReply(l.id, offer.price as number, accept)[OFFER], replyTo: e.event_id } }, txnId()); }); }));
-        }
-      }
-      root.append(card);
-    }
-    if (!all.length) root.append(h('p', {}, '아직 판매 글이 없어요.'));
-    if (r.prev) root.append(action('더 보기', async () => { await c.older(r); }));
-    return [root];
+    });
+    add('신고', async () => { const msg = r.msgs.find((x) => x.id === event); if (msg) openReport(c, r, msg); });
+  }
+  if (l.status === 'sold' && buyer && (me === buyer || me === l.seller) && !reviewsOf(r).some((x) => x.event === event && x.sender === me)) add('거래 후기 남기기', async () => {
+    const checks = MANNER_TAGS.map((t) => h('input', { type: 'checkbox', value: t }));
+    dialog('거래는 어땠나요?', [h('p', {}, '3개까지 골라 주세요. 남긴 후기는 장터 회원이 볼 수 있어요.'), ...checks.map((x, i) => h('label', { class: 'mk-tag' }, x, MANNER_TAGS[i]!))], async () => {
+      const done = reviewsOf(r).filter((x) => x.event === event).map((x) => x.sender), v = tradeReview(now().listing, me, buyer, checks.filter((x) => x.checked).map((x) => x.value), done); await c.event(id, TRADE_REVIEW, { event, tags: v.tags }, txnId()); close(); toast('후기를 남겼어요.');
+    });
+  }, '');
+  const m = openModal(h('section', { class: 'sheet' }, box), { label: l.title });
+}
+/** 나에게 온 가격 제안 */
+function offersTo(c: MatrixClient, { listing: l }: Item, now: () => Item) {
+  const me = c.session.userId, out: HTMLElement[] = [];
+  for (const dm of c.rooms.values()) if (!dm.encrypted && !dm.invite) for (const e of events(dm)) {
+    const offer = record(e.content[OFFER]), price = offer.price;
+    if (e.redacted || e.sender === me || !direct(dm, me, e.sender) || offer.action !== 'offer' || offer.listingId !== l.id || typeof price !== 'number' || !Number.isInteger(price) || price <= 0 || price > l.price) continue;
+    if (events(dm).some((x) => x.sender === me && !x.redacted && record(x.content[OFFER]).replyTo === e.event_id)) continue;
+    const answer = (ok: boolean) => action(ok ? '제안 수락' : '제안 거절', async () => confirmAction('이 가격 제안에 답할까요? 결제나 거래완료 처리는 하지 않아요.', async () => {
+      needAdult(c); if (!direct(dm, me, e.sender)) throw new KitError('invalid', '상대와의 1:1 대화방에서만 답할 수 있어요.'); if (ok && now().listing.status !== 'selling') throw new KitError('expired', '판매중인 물건만 제안을 수락할 수 있어요.');
+      const reply = offerReply(l.id, price, ok); await c.event(dm.id, 'm.room.message', { ...reply, [OFFER]: { ...reply[OFFER], replyTo: e.event_id } }, txnId()); row.remove();
+    }));
+    const row = h('div', { class: 'mk-offer' }, h('p', {}, raw(nameOf(dm, e.sender)), ` ${priceLabel(price)} 제안`), answer(true), answer(false)); out.push(row);
+  }
+  return out;
+}
+/** id가 없으면 내가 들어간 모든 장터를 모아 본다 */
+export function marketTalkPage(id = '') {
+  const find = h('input', { class: 'inp', type: 'search', placeholder: '물건 이름, 동네', 'aria-label': '물건 찾기' }), cat = h('select', { class: 'inp', 'aria-label': '품목' }, h('option', { value: '' }, '모든 품목'), ...CATEGORIES.map((x, i) => h('option', { value: x }, labels[i]!)));
+  const sort = h('select', { class: 'inp', 'aria-label': '순서' }, h('option', { value: 'new' }, '새로 올린 순'), h('option', { value: 'low' }, '낮은 가격순'), h('option', { value: 'high' }, '높은 가격순')), on = { open: true, free: false, like: false };
+  const pills = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '보기' }), head = h('div', { class: 'mk-head' }), list = h('ul', { class: 'mk-list' }), more = h('div', {}), root = h('div', { class: 'club mk' }, head, find, h('div', { class: 'mk-sel' }, cat, sort), pills, list, more); let cur: MatrixClient | null = null, seen = '', top = '';
+  const draw = () => {
+    const c = cur; if (!c) return; const me = c.session.userId, rooms = (id ? [c.rooms.get(id)] : [...c.rooms.values()]).filter((r): r is Room => !!r && !r.encrypted && !r.invite && kindOf(r) === 'market' && !clubGate(c, r)), adult = isAdult(c);
+    const headSig = `${adult}|${rooms.map((r) => r.id)}`; if (headSig !== top) { top = headSig; set(head, adult ? rooms.length ? action('판매 글 쓰기', async () => writeForm(c, rooms), '') : null : h('p', {}, '나이를 알 수 없거나 19세 미만이면 판매·가격 제안을 할 수 없어요. 프로필 생년월일 기준이며 본인 인증은 아니에요.')); }
+    set(pills, ...([['open', '거래할 수 있는 것만'], ['free', '나눔'], ['like', '찜한 물건']] as const).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(on[k]), onclick: () => { on[k] = !on[k]; draw(); } }, t)));
+    const likes = new Set(likesOf(c)), q: MarketQuery = { text: find.value, category: cat.value, sort: sort.value as MarketQuery['sort'], open: on.open, free: on.free, liked: on.like ? likes : null }, got = findListings(rooms.flatMap(itemsOf), q);
+    const sig = JSON.stringify(got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)])); if (sig !== seen) { seen = sig;
+      set(list, ...got.slice(0, 200).map((x) => { const l = x.listing, liked = likes.has(x.event);
+        return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), h('b', {}, priceLabel(l.price))))),
+          l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, liked ? '♥' : '♡')); }), got.length ? null : h('li', { class: 'empty' }, '조건에 맞는 물건이 없어요.')); }
+    const older = rooms.filter((r) => r.prev); set(more, older.length ? action('지난 글 더 보기', async () => { await Promise.all(older.map((r) => c.older(r))); }) : null);
+  };
+  for (const x of [find, cat, sort]) x.addEventListener('input', draw);
+  return talkPage('동네 장터', (c) => {
+    cur = c; const r = id ? c.rooms.get(id) : null, stop = (...x: HTMLElement[]) => [h('div', { class: 'club' }, link('커뮤니티', '#/club'), h('h2', {}, '동네 장터'), ...x)];
+    if (id && (!r || r.encrypted || kindOf(r) !== 'market')) return stop(h('p', {}, '열 수 없는 장터예요.'));
+    if (r) { const gate = clubGate(c, r); if (gate) return stop(gate); if (r.invite) return stop(inviteButton(c, r)); }
+    draw(); return [root];
   });
 }

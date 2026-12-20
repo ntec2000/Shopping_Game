@@ -10,9 +10,11 @@ import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { openOnPhone } from '../ui/qr.ts';
 import { TALK } from '../talk/flag.ts';
+import { liveChips } from '../ui/livebar.ts';
+import { strip } from './home-top.ts';
 
 /** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
-const CAT: Record<string, string> = {
+const CAT: Record<string, string> = {activity: '활동', 
   attendance: '출석', timer: '타이머', video: '영상', mini: '미니 게임', quiz: '퀴즈', auction: '경매',
   gift: '선물 상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', goals: '목표 모으기', farm: '텃밭', mission: '미션', invite: '친구 초대',
   stamp: '스탬프', health: '건강', perk: '포인트 더 받기', code: '쿠폰 코드', cashback: '구매 적립', lounge: '게임 라운지', etc: '기타',
@@ -30,7 +32,7 @@ export function mePage(): Page {
     el.replaceChildren(loading(3));
     try {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
-      el.replaceChildren(...(TALK ? [band(sum), grid(), adTop(2), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
+      el.replaceChildren(...(TALK ? [band(sum), liveChips(), grid(), adTop(2), strip(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
         links(), byCategory(sum), couponBox(sum, coupons),
         openOnPhone(), leaveBtn());
     } catch { el.replaceChildren(retryView(load)); }
@@ -47,11 +49,14 @@ export function mePage(): Page {
   /** 메뉴는 쓰는 목적대로 묶는다 */
   function links() {
     const groups: [string, (Link | null)[]][] = [
-      ['내 계정', [['#/profile', '내 프로필', '등급·꾸미기·포인트 선물'], ['#/inbox', '알림함', '오늘 할 일'], ['#/invite', '친구 초대', '서로 500P']]],
+      ['내 계정', [TALK ? ['#/my-info', '개인정보와 약관', '사진·연락처·주소·동의'] : null, ['#/profile', '내 프로필', '등급·꾸미기·포인트 선물'], ['#/inbox', '알림함', '오늘 할 일'], ['#/invite', '친구 초대', '서로 500P']]],
       ['포인트·할인권', [['#/points', '포인트 현황', '날짜별 그래프'], ['#/history', '포인트 내역', '적립·사용 기록'], ['#/perks', '포인트 더 받기', '질문·조각·단계 보상·코드', 'perks'], TALK ? ['#/videos', '영상', '보고 포인트 받기'] : null,
         ['#/exchange', '할인권 교환', '1,000P → 1,000원'], ['#/wallet', '쿠폰 지갑', '바꾼 할인권 모두 보기'], ['#/prize?tab=wallet', '내 지갑', '경품 쿠폰 QR']]],
+      ...(TALK ? [['일과 모임', [['#/ai', 'AI 비서', '묻기·다듬기·번역·요약'], ['#/interests', '내 관심사', '맞춤 소식과 광고 정하기'], ['#/work', '업무 공간', '할 일·결재·출퇴근·회의실'], ['#/club', '커뮤니티', '모임과 게시판'], ['#/shorts', '짧은 영상', '친구와 모임의 1분 영상']]],
+        ['내 기록과 도구', [['#/namecards', '명함', '찍어서 모으고 QR로 건네기'], ['#/ledger', '가계부', '영수증과 한 달 예산'], ['#/pets', '반려동물', '몸무게·산책·예방접종'], ['#/interpret', '통역 대화', '번갈아 말하면 옮겨 줘요'], ['#/music', '음악', '쉴 때와 집중할 때'], ['#/simple', '쉬운 화면', '큰 글자와 도움 부르기']]],
+        ['선물·꾸미기', [['#/gifts', '선물함', '받은 포인트와 할인권'], ['#/emoticons', '이모티콘 샵', '포인트로 받기'], ['#/donate', '기부와 응원', '회사가 대신 기부해요'], ['#/ticker', '흐르는 소식 고르기', '뉴스·날씨·행사']]]] as [string, Link[]][] : []),
       ['쇼핑·경매', [['#/orders', '내 주문', '매장 픽업 예약'], ['#/favorites', '찜', '단골 매장 소식'], ['#/nearby', '동네 매장', '지역별로 보기'], ['#/stamps', '단골 스탬프', '10개면 1,000P'],
-        TALK ? ['#/live', '실시간 경매', '15분마다 열려요'] : null, ['#/mybox', '내 경매함', '관심 경매·낙찰 기록']]],
+        TALK ? ['#/live', '실시간 경매', '15분마다 열려요'] : null, ['#/deals', '가격 제안과 견적', '즉시 구매·역경매'], ['#/mybox', '내 경매함', '관심 경매·낙찰 기록']]],
       ['재미', [TALK ? ['#/fortune', '운세', '오늘의 운세와 다양한 풀이'] : null, TALK ? ['#/lotto', '행운 번호', '번호 조합과 지난 기록 분석'] : null, ['#/ranking', '주간 랭킹', 'TOP 10'], ['#/badges', '내 배지', '놀면서 모은 기록']]],
       ['사장님', [['#/owner', '사장님 화면', '광고·경품·타임세일 신청'], ['#/ad-info', '매장 광고 안내', '사장님용 · 1P = 1원']]],
     ];

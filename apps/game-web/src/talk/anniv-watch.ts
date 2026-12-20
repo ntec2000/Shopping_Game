@@ -6,12 +6,16 @@ import { friendsOf, blockedOf } from './friends.ts';
 import { readProfileExtra } from './profile-extra-data.ts';
 import { isSpace, type MatrixClient } from './matrix.ts';
 
-let friends: { day: number; me: string; list: Anniv[] } | null = null;
-/** 생일을 공개한 친구. 하루에 한 번만 물어본다 */
-async function loadFriends(c: MatrixClient) {
-  const day = dayNo(Date.now()), me = c.session.userId; if (friends?.day === day && friends.me === me) return;
-  const data = friendsOf(c), blocked = new Set(blockedOf(c)), list: Anniv[] = []; friends = { day, me, list };
-  for (const [id, f] of Object.entries(data.friends).slice(0, 300)) { if (f.hidden || blocked.has(id)) continue; const p = await c.profile(id).catch(() => null), b = p && readProfileExtra(p.extra).birthday; if (b) list.push({ id: `friend:${id}`, title: String(f.name || p.name || id).slice(0, 40), kind: 'birthday', y: 2000, m: b.m, d: b.d }); }
+let friends: { key: string; me: string; list: Anniv[]; done: Promise<void> } | null = null;
+/** 생일을 공개한 친구. 날짜나 친구 목록이 바뀔 때만 다시 물어보고, 다 모으면 화면을 다시 그린다 */
+export function loadFriends(c: MatrixClient): Promise<void> {
+  const me = c.session.userId, blocked = new Set(blockedOf(c)), people = Object.entries(friendsOf(c).friends).slice(0, 300).filter(([id, f]) => !f.hidden && !blocked.has(id));
+  const key = [dayNo(Date.now()), me, ...people.map(([id]) => id)].join(); if (friends?.key === key) return friends.done;
+  const list: Anniv[] = [], load = async () => {
+    for (const [id, f] of people) { const p = await c.profile(id).catch(() => null), b = p && readProfileExtra(p.extra).birthday; if (b) list.push({ id: `friend:${id}`, title: String(f.name || p.name || id).slice(0, 40), kind: 'birthday', y: 2000, m: b.m, d: b.d }); }
+    if (list.length) c.onChange();
+  };
+  return (friends = { key, me, list, done: load() }).done;
 }
 /** 친구 생일과 가입한 모임의 창립일. 오늘 만든 모임은 뺀다 */
 export function friendDays(c: MatrixClient): Anniv[] {

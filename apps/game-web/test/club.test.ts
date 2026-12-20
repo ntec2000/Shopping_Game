@@ -163,7 +163,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   globals.__clubShopReads = 0;
   const hook = registerHooks({ load(url, context, next) {
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
-    if (url.endsWith('/talk/room-tools.ts')) return { format: 'module', source: 'export function openReport() {}', shortCircuit: true };
+    if (url.endsWith('/talk/room-tools.ts')) return { format: 'module', source: 'export function openReport() {} export const membersOf = () => [], mentionBar = () => null;', shortCircuit: true };
     if (url.endsWith('/api/index.ts')) return { format: 'module', shortCircuit: true, source: `export const api = { mode: 'http', ads: async () => [], stamps: async (...args) => { if (args.length) throw new Error('글 내용 전송 금지'); globalThis.__clubShopReads++; return { stores: [{storeId:'s1',stamps:1,rewards:0}] }; } };` };
     if (url.endsWith('/talk/session.ts')) return { format: 'module', shortCircuit: true, source: `
       import { h } from '../ui/dom.ts';
@@ -191,6 +191,12 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
     ] } } } } } as SyncRes);
     add('!club:test', 'space'); add('!board:test', 'board', [{ type: 'm.room.message', event_id: '$bad', sender: YOU, origin_server_ts: 1, content: { msgtype: 'm.text', body: '<img onerror=alert(1)>', 'com.kkakkabatalk.post': { title: ['wrong'] } } }]);
     add('!story:test', 'story'); add('!market:test', 'market');
+    const sale = { id: 's1', seller: YOU, title: '책', body: '깨끗해요', price: 3000, category: 'books', photos: ['mxc://kkakkabatalk.test/a'], dong: '' }, at = Date.now() - 5000;
+    const say = (n: number, sender: string, type: string, content: object) => ({ type, event_id: `$m${n}`, sender, origin_server_ts: at + n, content });
+    add('!forged:test', 'market', [say(1, YOU, 'm.room.message', { msgtype: 'm.text', body: '책', 'com.kkakkabatalk.listing': sale }), say(2, ME, 'm.room.message', { msgtype: 'm.text', body: '책', 'com.kkakkabatalk.listing': { ...sale, id: 's2' } }),
+      say(3, ME, 'com.kkakkabatalk.listing_status', { event: '$m1', status: 'sold', buyer: ME }), say(4, ME, 'com.kkakkabatalk.bump', { event: '$m1' })]);
+    const got = marketUi.itemsOf(c.rooms.get('!forged:test')!);
+    assert.deepEqual(got.map((x) => [x.event, x.listing.status, x.buyer, x.at]), [['$m1', 'selling', '', at + 1]], '남의 이름으로 쓴 글, 남이 바꾼 상태와 끌어올리기는 세지 않는다');
     const screens = [club.clubPage(), club.clubPage('!club:test'), boardUi.boardPage('!board:test'), storyUi.storyPage(), marketUi.marketTalkPage('!market:test')];
     for (const screen of screens) if (screen.dispose) disposers.push(screen.dispose);
     const momentUi = await import('../src/talk/moment-ui.ts');

@@ -4,6 +4,7 @@
  */
 import { api } from '../api/index.ts';
 import { h, toast } from './dom.ts';
+import { TALK } from '../talk/flag.ts';
 
 export async function shareAuction(route: '#/live' | '#/bid', title: string, when: string) {
   let code = '';
@@ -17,8 +18,12 @@ export async function shareAuction(route: '#/live' | '#/bid', title: string, whe
   catch { toast('복사하지 못했어요', 'err'); }
 }
 
-export function inviteButton(route: '#/live' | '#/bid', title: string, when: string) {
+/** at: 시작이나 마감 시각. 톡 앱에서는 대화방으로 바로 부르는 긴급 호출 단추도 나온다 */
+export function inviteButton(route: '#/live' | '#/bid', title: string, when: string, at: string) {
   const b = h('button', { class: 'btn btn--line btn--block lx-invite', type: 'button' }, '👋 친구 불러오기');
   b.addEventListener('click', () => void shareAuction(route, title, when));
-  return b;
+  if (!TALK) return b;
+  const call = h('button', { class: 'btn btn--block lx-invite', type: 'button' }, '🚨 긴급 호출');
+  call.addEventListener('click', () => void import('../talk/summon.ts').then((x) => x.openSummon({ route, title, at: Date.parse(at) }), () => toast('화면을 불러오지 못했어요. 다시 눌러 주세요.', 'err')));
+  return h('div', {}, call, b);
 }

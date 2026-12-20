@@ -12,13 +12,16 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-add { display: flex; gap: 8px; align-items: center; padding-bottom: 12px; }
 .talk-add .inp { flex: 1; min-width: 0; }
 .talk-add .btn, .talk-send .btn { flex: none; }
+.gate > .talk:not(.wel) { max-width: 520px; margin-inline: auto; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
 .talk-login { padding-bottom: 20px; }
 .talk-login .btn { margin-top: 12px; }
 .talk-login { max-width: 420px; margin-inline: auto; padding-top: 24px; text-align: center; }
 .talk-login .field { text-align: start; }
 .talk-login__logo { width: 64px; height: 64px; margin: 0 auto 12px; }
+.talk-keep { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; font-weight: 700; } .talk-keep input { width: 22px; height: 22px; }
 .talk-login__or { display: flex; align-items: center; gap: 12px; margin: 20px 0 8px; color: var(--ink-3); font-size: .875rem; }
 .talk-login__or::before, .talk-login__or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.talk-safety { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--surface-2); font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .04em; text-align: center; }
 .talk-off { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: .9375rem; text-align: center; }
 .talk-room { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; background: var(--bg); }
 .talk-room > header { flex: none; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
@@ -61,6 +64,9 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-filter[aria-pressed="true"] { background: var(--lime); border-color: var(--lime); color: var(--on-lime); font-weight: 700; }
 .talk-log .talk-day { align-self: center; max-width: 100%; color: var(--ink-3); font-size: .8125rem; }
 .talk-log .talk-day:not(:first-child) { padding: 8px 0; }
+.talk-log .talk-side { align-self: center; width: 100%; max-width: 420px; }
+.talk-side button { display: grid; gap: 2px; width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.talk-log .talk-side b { color: var(--ink); } .talk-side button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .talk-quote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; padding-left: 8px; border-left: 3px solid var(--line); color: var(--ink-3); font-size: .875rem; }
 .talk-log p.is-gone { color: var(--ink-3); background: transparent; border-color: var(--line); }
 .talk-dots { min-width: 44px; min-height: 40px; margin: -12px 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-weight: 800; cursor: pointer; }
@@ -105,13 +111,10 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-log .talk-ctx b { color: var(--ink); font-size: .9375rem; }
 .talk-ctx small, .talk-ctx span { color: var(--ink-3); font-size: .8125rem; }
 
-.talk-legal { display: flex; justify-content: center; gap: 16px; margin: 12px 0 0; }
-.talk-legal[hidden] { display: none; }
-.talk-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
 .talk-ai { margin: 8px 0; padding-left: 0; list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; } .talk-ai li { padding: 6px 0; }
 .talk-nav { padding: 12px 0; }
 
-.talk-check { margin: 8px 0; text-align: center; font-size: 3rem; font-weight: 800; letter-spacing: .1em; color: var(--ink); }
+.talk-number { margin: 8px 0; text-align: center; font-size: 3rem; font-weight: 800; letter-spacing: .1em; color: var(--ink); }
 .talk-log p a { color: inherit; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .talk-log { touch-action: manipulation; }
 .talk-log button.talk-quote { border-width: 0 0 0 3px; background: none; font: inherit; font-size: .875rem; text-align: start; min-height: 32px; cursor: pointer; }
@@ -245,3 +248,10 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .feel-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; } .feel-tabs button { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: var(--ink-2); font: inherit; } .feel-tabs [aria-selected='true'] { background: var(--ink); color: var(--surface); font-weight: 700; }
 .feel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; margin: 10px 0; } .feel-grid button { aspect-ratio: 1; border: 0; border-radius: 16px; background: none; font-size: 1.75rem; line-height: 1; } .feel-grid [aria-pressed='true'] { background: var(--lime); } .feel-who { list-style: none; margin: 0; padding: 0; } .feel-who li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) { .feel-grid button:active { transform: scale(1.25); transition: transform .12s; } }
+/* 관심사 */
+.like-box { display: grid; gap: 14px; margin-bottom: 14px; } .like-box .sheet, .like-ask { display: grid; gap: 12px; } .like-box p, .like-ask p, .like-box h2, .like-ask h2 { margin: 0; }
+.like-pick { display: flex; flex-wrap: wrap; gap: 8px; } .like-pick button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; } .like-pick [aria-pressed=true] { border-color: transparent; background: var(--ink); color: var(--bg); font-weight: 700; }
+.like-groups { display: grid; gap: 8px; } .like-groups details { border: 1px solid var(--line); border-radius: 18px; } .like-groups summary { display: flex; align-items: center; min-height: 52px; padding: 0 16px; cursor: pointer; list-style: none; } .like-groups summary::-webkit-details-marker { display: none; } .like-groups summary > span { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; } .like-groups summary small { color: var(--ink-2); } .like-groups summary::after { content: ""; width: 8px; height: 8px; margin: -4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .like-groups [open] > summary::after { margin-top: 4px; transform: rotate(-135deg); } .like-groups .like-pick { padding: 4px 12px 14px; }
+.like-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-height: 56px; color: inherit; text-decoration: none; } .like-card span:nth-child(2) { display: grid; min-width: 0; } .like-card em { padding: 3px 8px; border-radius: 8px; background: var(--surface-2); font-size: .8125rem; font-style: normal; } .like-seen { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .like-seen li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; }
+.talk-corp { margin-top: 12px; } .talk-corp p { margin: 0; color: var(--ink-3); font-size: .75rem; line-height: 1.6; text-align: center; overflow-wrap: anywhere; }
+.talk-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; } .talk-legal a, .talk-legal button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .8125rem; text-decoration: underline; cursor: pointer; }
