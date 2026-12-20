@@ -1,5 +1,6 @@
 /** v10 화면: 찜·쿠폰 지갑의 매장 경품·동네 매장 */
 import { api, ApiFailure } from '../api/index.ts';
+import { shopGate } from '../api/talk-shop.ts';
 import { h, set, tr } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import type { Page } from '../ui/shell.ts';
@@ -12,7 +13,7 @@ import type { Favorites, MyPrize } from '../market/types.ts';
 function page(title: string, draw: (el: HTMLElement, reload: () => void, pg: Page) => Promise<void>): Page {
   const el = h('div', {});
   const pg: Page = { el, title };
-  const load = () => { pg.dispose?.(); pg.dispose = undefined; el.replaceChildren(loading(3)); draw(el, load, pg).catch((e) => el.replaceChildren(e instanceof ApiFailure && e.status === 404 ? h('div', { class: 'empty' }, h('h2', {}, e.message), h('a', { class: 'btn', href: '#/' }, '홈으로')) : retryView(load))); };
+  const load = () => { pg.dispose?.(); pg.dispose = undefined; el.replaceChildren(loading(3)); draw(el, load, pg).catch((e) => el.replaceChildren(e instanceof ApiFailure && e.status === 404 && !shopGate.closed ? h('div', { class: 'empty' }, h('h2', {}, e.message), h('a', { class: 'btn', href: '#/' }, '홈으로')) : retryView(load))); };
   load();
   return pg;
 }

@@ -6081,4 +6081,5 @@ export const shopEn: Record<string, string> = {
   "15,000자가 넘어 저장하지 못했어요. 글을 줄여 주세요.": "Over 15,000 characters, so it was not saved. Please shorten it.",
   "다른 사람이 이 문서를 지웠어요. 필요한 글은 복사해 두세요.": "Someone deleted this document. Copy any text you need.",
   "지워진 문서예요.": "This document was deleted.",
+  "봇을 켠 사람이 앱을 닫아도 올라가요. 하루에 한 번은 앱을 열어 주세요. 글은 마지막으로 앱을 열었을 때의 업무예요.": "It posts even if the person who turned it on has closed the app. Please open the app at least once a day. The post shows tasks as of the last time the app was open.",
 };

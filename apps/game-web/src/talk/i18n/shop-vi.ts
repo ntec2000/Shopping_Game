@@ -6918,4 +6918,5 @@ export const shopVi: Record<string, string> = {
   "15,000자가 넘어 저장하지 못했어요. 글을 줄여 주세요.": "Quá 15.000 ký tự nên chưa lưu được. Hãy rút ngắn.",
   "다른 사람이 이 문서를 지웠어요. 필요한 글은 복사해 두세요.": "Người khác đã xóa tài liệu này. Hãy sao chép phần bạn cần.",
   "지워진 문서예요.": "Tài liệu này đã bị xóa.",
+  "봇을 켠 사람이 앱을 닫아도 올라가요. 하루에 한 번은 앱을 열어 주세요. 글은 마지막으로 앱을 열었을 때의 업무예요.": "Bot vẫn đăng dù người bật đã đóng ứng dụng. Hãy mở ứng dụng ít nhất một lần mỗi ngày. Nội dung là công việc tại lần mở ứng dụng gần nhất.",
 };

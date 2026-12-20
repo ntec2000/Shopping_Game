@@ -6918,4 +6918,5 @@ export const shopFil: Record<string, string> = {
   "15,000자가 넘어 저장하지 못했어요. 글을 줄여 주세요.": "Lampas sa 15,000 character kaya hindi na-save. Paikliin ito.",
   "다른 사람이 이 문서를 지웠어요. 필요한 글은 복사해 두세요.": "May nagbura ng dokumentong ito. Kopyahin ang kailangan mo.",
   "지워진 문서예요.": "Nabura na ang dokumentong ito.",
+  "봇을 켠 사람이 앱을 닫아도 올라가요. 하루에 한 번은 앱을 열어 주세요. 글은 마지막으로 앱을 열었을 때의 업무예요.": "Nagpo-post kahit isinara na ng nag-on ng bot ang app. Buksan ang app kahit isang beses sa isang araw. Ang laman ay ang mga gawain noong huling binuksan ang app.",
 };

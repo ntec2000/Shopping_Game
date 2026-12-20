@@ -6,7 +6,7 @@ import { message, roomHref, talkPage, time, txnId } from '../talk/session.ts';
 import { isChat, kindOf, roomTitle, SHARED, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { books, dayOf, docOf, DOCS, docState, hours, KEEP, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, shifts, SPACE, tasksOf, tree, W, W_BOT, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Part, type SpaceKind } from '../talk/work-data.ts';
-import { entries, todayText } from '../talk/work-bot.ts';
+import { dropPlan, entries, todayText } from '../talk/work-bot.ts';
 import { readFiles } from '../talk/app/club3.ts';
 import { action, confirmAction, dialog, events, field, inviteButton, kindState, link, power, str } from './club.ts';
 import { nameOf, who } from './post-card.ts';
@@ -151,14 +151,14 @@ export function workPage(id?: string, first = '') {
       add(chats.length ? rows(chats.map((x) => h('li', {}, h('div', {}, h('b', {}, raw(roomTitle(x, me))), h('small', {}, `${joined(x).length}명`)), h('div', { class: 'club-row' }, ...(x.invite ? [action('들어가기', async () => { await c.join(x.id); location.hash = roomHref(x.id); })] : [link('대화하기', roomHref(x.id)), action('화상 회의', async () => { await (await import('../talk/call-ui.ts')).startCall(c, x, true); }), action('오늘 업무 알리기', async () => confirmAction(`${roomTitle(x, me)}에 오늘 업무를 올릴까요?`, async () => { await c.send(x.id, await todayText(r, Date.now()), txnId()); toast('대화방에 올렸어요.'); }))]))))) : none('업무 대화방이 아직 없어요.'),
         boss ? action('업무 대화방 만들기', async () => { const t = field('대화방 이름', 60), p = checks('들어올 사람', mates); dialog('업무 대화방 만들기', [t, p.el], async () => { const room = await c.openGroup(need(t.value, '이름을', 60), p.get()); await setup({ links: [...set.links, room] }); }); }) : null,
         chats.length || set.bot ? card('업무 봇', h('p', {}, set.bot ? raw(`${tr(set.bot.weekday ? '평일' : '매일')} ${hm(set.bot.at)}, ${c.rooms.get(set.bot.room) ? roomTitle(c.rooms.get(set.bot.room)!, me) : tr('대화방')} (${n(set.bot.by)})`) : '정한 시각에 오늘 할 일, 일정, 쉬는 사람을 대화방에 스스로 올려요.'),
-          h('p', { class: 'bd-note' }, '봇을 켠 사람의 까까바톡이 열려 있어야 올라가요. 그 시각에 닫혀 있었으면 그날 처음 열었을 때 올려요.'),
+          h('p', { class: 'bd-note' }, '봇을 켠 사람이 앱을 닫아도 올라가요. 하루에 한 번은 앱을 열어 주세요. 글은 마지막으로 앱을 열었을 때의 업무예요.'),
           boss ? h('div', { class: 'club-row' }, chats.some((x) => !x.invite) ? action(set.bot ? '봇 바꾸기' : '봇 켜기', async () => {
             const room = select('올릴 대화방', chats.filter((x) => !x.invite).map((x): [string, string] => [x.id, roomTitle(x, me)]), set.bot?.room), at = pick('time', '올릴 시각', hm(set.bot?.at ?? 540)), w = h('input', { type: 'checkbox' }); w.checked = set.bot?.weekday ?? true; if (!room.value) room.selectedIndex = 0;
             dialog('업무 봇', [h('label', {}, '올릴 대화방', room), h('label', {}, '올릴 시각', at), h('label', {}, w, '주말에는 쉬기')], async () => {
-              const m = min(at.value), late = m <= min(clock24(Date.now())); await c.setAccount(W_BOT, { day: late ? dayOf(Date.now()) : 0, room: room.value }, r.id); // 오늘 시각이 지났으면 내일부터
+              const m = min(at.value), late = m <= min(clock24(Date.now())); await dropPlan(c, r.id); await c.setAccount(W_BOT, { day: late ? dayOf(Date.now()) : 0, room: room.value }, r.id); // 오늘 시각이 지났으면 내일부터
               await setup({ bot: { by: me, at: m, room: room.value, weekday: w.checked } }); toast(late ? '봇을 켰어요. 내일부터 올려요.' : '봇을 켰어요.');
             });
-          }) : null, set.bot ? action('봇 끄기', async () => confirmAction('업무 봇을 끌까요?', () => setup({ bot: null }))) : null) : null) : null,
+          }) : null, set.bot ? action('봇 끄기', async () => confirmAction('업무 봇을 끌까요?', async () => { await setup({ bot: null }); if (set.bot?.by === me) await dropPlan(c, r.id); })) : null) : null) : null,
         none('화상 회의에서 화면을 함께 볼 수 있어요. 휴대폰은 화면 보여 주기를 지원하지 않는 기기가 많아요.'),
         card('회의록', action('회의록 쓰기', async () => { const t = field('회의 이름', 60), b = field('나눈 이야기 (한 줄에 하나씩)', 1000, true); dialog('회의록 쓰기', [t, b], () => save(W.note, { title: need(t.value, '회의 이름을', 60), body: need(b.value, '내용을', 1000) })); }), rows(notes.map((e) => {
           const sum = str(e.v.sum, 400), body = str(e.v.body, 1000);

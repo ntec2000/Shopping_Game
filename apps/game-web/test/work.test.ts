@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from '../src/talk/matrix.ts';
-import { books, botDue, staleWork, W, digest, docOf, docState, hours, isQuiet, key, readQuiet, readSet, sealOf, shifts, tasksOf, tree, type Entry } from '../src/talk/work-data.ts';
+import { books, botDue, botNext, staleWork, W, digest, docOf, docState, hours, isQuiet, key, readQuiet, readSet, sealOf, shifts, tasksOf, tree, type Entry } from '../src/talk/work-data.ts';
 
 const e = (by: string, id: string, v: Record<string, unknown>, at = 1): Entry => ({ by, id, at, v }), T = Date.parse('2026-12-21T09:00:00+09:00'), H = 3_600_000;
 test('업무: 할 일은 맡은 사람의 표시만 센다', () => {
@@ -54,6 +54,11 @@ test('업무 봇: 켠 사람의 앱에서만, 정한 시각 뒤에 하루 한 �
   assert.deepEqual([botDue(b, ok, '@a', at), botDue(b, ok, '@a', at - 60_000), botDue(b, { ...ok, day }, '@a', at), botDue(b, ok, '@b', at), botDue(b, ok, '@a', at - 86_400_000), botDue({ ...b, weekday: false }, ok, '@a', at - 86_400_000), botDue(b, undefined, '@a', at), botDue({ ...b, room: '!other' }, ok, '@a', at)], [true, false, false, false, false, true, false, false]);
   const set = (bot: unknown, keep?: unknown) => readSet({ links: ['!r'], bot, keep });
   assert.deepEqual([set(b).bot, set({ ...b, room: '!x' }).bot, set({ ...b, at: 1440 }).bot, set({ ...b, at: '9' }).bot, set(null).bot, set(b, 90).keep, set(b, 1).keep, set(b, '90').keep], [b, null, null, null, null, 90, 0, 0]);
+});
+test('업무 봇: 다음에 올릴 시각은 24시간 안, 쉬는 날과 이미 올린 날은 건너뛴다', () => {
+  const at = (s: string) => Date.parse(`${s}+09:00`), b = { by: '@a', at: 540, room: '!r', weekday: true }, mon = at('2026-12-21T09:00'), day = Math.floor((mon + 9 * 3_600_000) / 86_400_000);
+  assert.deepEqual([botNext(b, 0, at('2026-12-20T20:00')), botNext(b, 0, at('2026-12-21T08:00')), botNext(b, 0, mon), botNext(b, day, at('2026-12-21T08:00')), botNext(b, 0, at('2026-12-25T10:00')), botNext({ ...b, weekday: false }, 0, at('2026-12-25T10:00')), botNext(b, 0, mon - 30_000)],
+    [mon, mon, at('2026-12-22T09:00'), 0, 0, at('2026-12-26T09:00'), 0]);
 });
 test('보관 기간: 내가 올린 끝난 일과 지난 일정만, 기간이 지난 뒤에', () => {
   const D = 86_400_000, now = 2000 * D, e = (id: string, by: string, ago: number, v: Record<string, unknown> = {}): Entry => ({ id, by, at: now - ago * D, v });
