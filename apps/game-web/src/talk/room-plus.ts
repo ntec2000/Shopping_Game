@@ -1,5 +1,6 @@
 import { h, toast, raw, tr, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { CONSENT, opted } from '../ui/access-gate.ts';
 import { stateOf, sharedOf, HIDDEN, twins, type MatrixClient, type Room, type Msg } from './matrix.ts';
 import type { TEvent } from './kit/event.ts';
 import { recentStickers, voiceContent, VOICE_MAX_MS, locationContent, readLocation } from './kit/media.ts';
@@ -189,7 +190,8 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
     } catch (e) { m.close(); throw e; }
   };
   const locationOnce = async () => {
-    current(); confirm('현재 위치를 이 방 사람들에게 한 번 보낼까요?', async () => {
+    if (!opted(current().c.account.get(CONSENT), 'loc')) { toast('위치기반서비스 이용약관에 동의하면 쓸 수 있어요. 아래 선택 동의에서 켜 주세요.'); location.hash = '#/my-info'; return; }
+    confirm('현재 위치를 이 방 사람들에게 한 번 보낼까요?', async () => {
       const pos = await new Promise<GeolocationPosition>((yes, no) => navigator.geolocation.getCurrentPosition(yes, no, { enableHighAccuracy: false, timeout: 15000, maximumAge: 0 }));
       current(); await send(locationContent(pos.coords.latitude, pos.coords.longitude, num(pos.coords.accuracy, 0, 1e7) ? pos.coords.accuracy : undefined));
     });

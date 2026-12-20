@@ -1,11 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agreedTo, TERMS_V, welcomed } from '../src/ui/access-gate.ts';
-import { checkInfo, DOCS, fullAddress, readInfo, under14 } from '../src/talk/terms.ts';
+import { agreedTo, opted, TERMS_V, welcomed } from '../src/ui/access-gate.ts';
+import { DOCS } from '../src/talk/legal.ts';
+import { checkInfo, fullAddress, readInfo, under14 } from '../src/talk/terms.ts';
 
 test('동의: 지금 판에 동의하고 끝까지 본 사람만 지나간다', () => {
   const c = { v: TERMS_V, age14: true, at: 1 };
   assert.deepEqual([undefined, {}, { ...c, v: 'old', done: true }, { ...c, age14: false, done: true }, c, { ...c, done: true }].map((x) => [agreedTo(x), welcomed(x)]), [[false, false], [false, false], [false, false], [false, false], [true, false], [true, true]]);
+});
+test('선택 동의: 지금 판에서 시각이 적힌 것만 켜진 것이다', () => {
+  const c = { v: TERMS_V, age14: true, loc: 5, ads: 0 };
+  assert.deepEqual([opted(c, 'loc'), opted(c, 'ads'), opted(c, 'night'), opted({ ...c, v: 'old' }, 'loc'), opted(undefined, 'loc')], [true, false, false, false, false]);
 });
 test('연락처와 주소: 틀린 번호는 막고, 이상한 값은 빈칸으로', () => {
   assert.deepEqual(readInfo({ name: 3, phone: null, extra: 'x' }), { name: '', phone: '', zip: '', addr: '', addr2: '' });
@@ -16,4 +21,4 @@ test('만 14세는 생일 당일부터', () => {
   const now = new Date(2026, 11, 20, 9);
   assert.deepEqual(['2012-12-20', '2012-12-21', '1960-01-01'].map((x) => under14(x, now)), [false, true, false]);
 });
-test('약관에 서버 이름이나 빈 줄이 없다', () => { for (const t of Object.values(DOCS)) { assert.ok(!/matrix|synapse/i.test(t)); assert.ok(t.split('\n').every((x) => x.trim())); } });
+test('약관에 서버 이름, 시험·초안 표시, 빈 줄이 없다', () => { for (const t of Object.values(DOCS)) { assert.ok(!/matrix|synapse|초안|시험|정하는 중|undefined/i.test(t)); assert.ok(t.split('\n').every((x) => x.trim())); } });

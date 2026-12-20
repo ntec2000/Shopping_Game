@@ -113,6 +113,8 @@ export const message = (e: unknown) => e instanceof KitError || (e instanceof Er
   : e.code === 'M_TOO_LARGE' ? '파일이 너무 커요.'
   : e.status === 0 ? e.message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
+/** 로그인하기 전에도 약관을 읽을 수 있게 */
+const docLink = (kind: 'terms' | 'privacy', label: string) => h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => void import('./legal-view.ts').then((x) => x.openDoc(kind)).catch(() => toast('약관을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, label);
 function loginForm(): HTMLElement {
   const id = h('input', { class: 'inp', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
   const pw = h('input', { class: 'inp', name: 'password', type: 'password', autocomplete: 'current-password', required: true });
@@ -123,7 +125,7 @@ function loginForm(): HTMLElement {
     kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
     socialLoginPreview(), h('p', { class: 'talk-login__or' }, h('span', {}, '또는')),
-    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
+    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn, h('div', { class: 'talk-legal' }, docLink('terms', '이용약관'), docLink('privacy', '개인정보처리방침')));
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
