@@ -63,8 +63,13 @@
 2. Apache 설정에 `Alias /_matrix/push/v1/notify` 줄을 넣고([예시](apache-kkakkabatalk-matrix.example.conf)) `httpd.exe -t`가 `Syntax OK`일 때만 다시 시작합니다.
 3. 확인
    - `curl.exe -s https://kkakkabatalk.com/talk-api/push.php` → `key`와 `url`이 나옴. 503이면 1번 설정이 없는 것
-   - **Synapse가 도는 곳 안에서**(WSL이나 Docker면 그 안에서) `curl -s -X POST -d '{}' https://kkakkabatalk.com/_matrix/push/v1/notify` → `INVALID_REQUEST`. 응답이 없으면 공유기가 안에서 밖 주소로 돌아오는 길을 막은 것입니다. 그때는 `push.url`을 Synapse에서 닿는 안쪽 주소로 바꾸고, 안쪽 주소면 `homeserver.yaml`의 `ip_range_whitelist`에 그 주소 하나만 넣습니다
+   - **Synapse가 도는 곳 안에서**(WSL이나 Docker면 그 안에서) `curl -s -X POST -d '{}' https://kkakkabatalk.com/_matrix/push/v1/notify` → `INVALID_REQUEST`. 응답이 없으면 공유기가 안에서 밖 주소로 돌아오는 길을 막은 것입니다. 그때는 4번을 합니다
    - 서버 PC에서 밖으로 나가는 HTTPS(443)가 열려 있어야 합니다
+4. Synapse가 공개 주소에 닿지 못할 때만 합니다(**사용자 허락 뒤**). `push.url`은 공개 주소 그대로 두어야 인증서 이름이 맞습니다.
+   - 먼저 `homeserver.yaml`을 복사하고 `docker inspect`로 지금 실행 값을 적어 둡니다. 데이터 볼륨은 지우지 않습니다.
+   - 컨테이너 안에서 닿는 서버 PC의 안쪽 주소 하나를 정합니다. 같은 실행 값에 `--add-host kkakkabatalk.com:<안쪽 주소>`만 더해 컨테이너를 다시 만듭니다.
+   - `homeserver.yaml`의 `ip_range_whitelist`에 그 주소 하나만 넣습니다(예: `['<안쪽 주소>/32']`). 주소 묶음(`/24` 등)은 넣지 않습니다.
+   - 컨테이너 안에서 3번의 확인을 다시 하고 `INVALID_REQUEST`가 나오는지 봅니다. 안 되면 복사해 둔 설정과 전 실행 값으로 되돌립니다.
 - 설정 전에는 앱이 "앱이 열려 있을 때 알려 드려요"라고만 안내합니다.
 
 ## 5-3. 모임 신고 (12-20 추가)
