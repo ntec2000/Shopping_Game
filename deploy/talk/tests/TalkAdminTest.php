@@ -12,10 +12,10 @@ $http = static function (string $method, string $url, string $token, ?array $bod
     if ($mode === 'throw') throw new RuntimeException('비밀 내용을 기록하면 안 됨');
     if (str_ends_with($url, '/account/whoami')) return [200, ['user_id' => '@admin:talk.test']];
     if (str_contains($url, '/v2/users?')) return [200, ['total' => 5]];
-    if (str_contains($url, '/v1/rooms?')) return [200, ['total' => 2]];
+    if (str_contains($url, '/v1/rooms?')) return [200, ['total_rooms' => 2]];
     if (str_ends_with($url, '/server_version')) return [200, ['server_version' => '1.167.0']];
     if (str_contains($url, '/statistics/users/media')) return [200, ['total' => $mode === 'partial-media' ? 101 : 1, 'users' => [['media_length' => 2097152]]]];
-    if (str_contains($url, '/event_reports?')) return [200, ['event_reports' => [['received_ts' => 1800000000000, 'room_id' => '!room:talk.test', 'event_id' => '$event', 'user_id' => '@reporter:talk.test', 'reason' => "신고\x00"]]]];
+    if (str_contains($url, '/event_reports?')) return [200, ['event_reports' => [['received_ts' => 1800000000000, 'room_id' => '!room:talk.test', 'event_id' => '$event', 'user_id' => '@reporter:talk.test', 'sender' => '@bad:talk.test', 'reason' => "신고\x00"]]]];
     if (str_contains($url, '/v2/users/')) {
         if ($mode === 'no-user') return [404, null];
         if ($method === 'GET') return [200, ['name' => rawurldecode(basename($url))]];
@@ -61,7 +61,7 @@ try {
     $check(!isset($rows[hash('sha256', $future['x-kkb-nonce'])]), '만료 항목 제거 확인');
     $calls = []; [$s, $out] = $req(['action' => 'status']);
     $check($s === 200 && $out['server'] === ['users' => 5, 'activeToday' => null, 'rooms' => 2, 'mediaMb' => 2.0, 'version' => '1.167.0'], '상태 매핑');
-    $check($out['reports'][0] === ['at' => gmdate('Y-m-d\TH:i:s\Z', 1800000000), 'roomId' => '!room:talk.test', 'eventId' => '$event', 'reporter' => '@reporter:talk.test', 'reason' => '신고'], '신고 매핑·제어 문자 제거');
+    $check($out['reports'][0] === ['at' => gmdate('Y-m-d\TH:i:s\Z', 1800000000), 'roomId' => '!room:talk.test', 'eventId' => '$event', 'reporter' => '@reporter:talk.test', 'sender' => '@bad:talk.test', 'reason' => '신고'], '신고 매핑·제어 문자 제거');
     $check(count(array_filter($calls, static fn ($c) => !str_starts_with($c[1], 'http://127.0.0.1:18008/') || $c[2] !== 'admin-test-token')) === 0, '루프백·관리자 토큰만');
     $mode = 'offline'; [$s, $out] = $req(['action' => 'status']);
     $check($s === 200 && count(array_filter($out['server'], static fn ($v) => $v !== null)) === 0 && $out['reports'] === null, '상태 장애는 null');

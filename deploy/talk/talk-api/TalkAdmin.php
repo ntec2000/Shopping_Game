@@ -16,10 +16,7 @@ final class TalkAdmin
         try {
             $a = $this->cfg['talkAdmin'] ?? [];
             if (!is_array($a) || !is_string($a['secret'] ?? null) || strlen($a['secret']) < 32
-                || !is_string($a['dir'] ?? null) || $a['dir'] === ''
-                || !LocalHttp::localUrl($this->cfg['synapse'] ?? null)
-                || !is_string($this->cfg['adminToken'] ?? null) || !preg_match('/^[\x21-\x7e]{10,512}$/D', $this->cfg['adminToken'])
-                || !is_string($this->cfg['serverName'] ?? null) || !preg_match('/^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/D', $this->cfg['serverName'])) return [503, ['code' => 'DISABLED']];
+                || !is_string($a['dir'] ?? null) || $a['dir'] === '' || !$this->ready()) return [503, ['code' => 'DISABLED']];
             if ($method !== 'POST') return [405, ['code' => 'METHOD_NOT_ALLOWED']];
             if (isset($headers['origin'])) return [403, ['code' => 'FORBIDDEN_ORIGIN']];
             if (strlen($body) > 16384) return [422, ['code' => 'INVALID_REQUEST']];
@@ -30,26 +27,40 @@ final class TalkAdmin
                 || !hash_equals(hash_hmac('sha256', $time . "\n" . $nonce . "\n" . $body, $a['secret']), strtolower($sign))) return [401, ['code' => 'UNAUTHORIZED']];
             if (!$this->nonce($nonce, (int) $time, $now, $a['dir'])) return [409, ['code' => 'NONCE_REUSED']];
             $b = json_decode($body, true, 8);
-            if (!is_array($b) || !is_string($b['action'] ?? null)) return [422, ['code' => 'INVALID_REQUEST']];
-            if ($b['action'] === 'status') return [200, $this->status()];
-            if ($b['action'] === 'sanction') return $this->sanction($b);
-            if (!in_array($b['action'], ['redact', 'block-room'], true) || !$this->id($b['roomId'] ?? null, 'room')) return [422, ['code' => 'INVALID_REQUEST']];
-            $room = rawurlencode($b['roomId']);
-            if ($b['action'] === 'block-room') {
-                // v1은 동기 종료 API. purge=false로 기록을 보존한다.
-                [$s, $r] = $this->call('DELETE', '/_synapse/admin/v1/rooms/' . $room, ['block' => true, 'purge' => false]);
-                if ($s !== 200 || !is_array($r) || !isset($r['failed_to_kick_users']) || $r['failed_to_kick_users'] !== []) return [502, ['code' => 'MATRIX_ERROR']];
-            } else {
-                if (!$this->id($b['eventId'] ?? null, 'event')) return [422, ['code' => 'INVALID_REQUEST']];
-                // 관리자라도 이 방에 참가하고 redaction 권한이 있어야 한다. 임의 권한 상승은 하지 않는다.
-                [$s] = $this->call('PUT', '/_matrix/client/v3/rooms/' . $room . '/redact/' . rawurlencode($b['eventId']) . '/' . hash('sha256', $nonce), ['reason' => '관리자 조치']);
-                if ($s !== 200) return [502, ['code' => 'MATRIX_ERROR']];
-            }
-            return [200, (object) []];
+            return $this->act(is_array($b) ? $b : [], $nonce);
         } catch (Throwable $e) {
             error_log('[talk-api] talk-admin: ' . get_class($e));
             return [503, ['code' => 'ADMIN_UNAVAILABLE']];
         }
+    }
+
+    private function ready(): bool
+    {
+        return LocalHttp::localUrl($this->cfg['synapse'] ?? null)
+            && is_string($this->cfg['adminToken'] ?? null) && preg_match('/^[\x21-\x7e]{10,512}$/D', $this->cfg['adminToken'])
+            && is_string($this->cfg['serverName'] ?? null) && preg_match('/^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/D', $this->cfg['serverName']);
+    }
+
+    /** 누가 요청했는지 확인한 뒤에만 부른다: 쇼핑 서버의 서명(handle) 또는 앱 안의 관리자(Admins) */
+    public function act(array $b, string $nonce = ''): array
+    {
+        if (!$this->ready()) return [503, ['code' => 'DISABLED']];
+        if (!is_string($b['action'] ?? null)) return [422, ['code' => 'INVALID_REQUEST']];
+        if ($b['action'] === 'status') return [200, $this->status()];
+        if ($b['action'] === 'sanction') return $this->sanction($b);
+        if (!in_array($b['action'], ['redact', 'block-room'], true) || !$this->id($b['roomId'] ?? null, 'room')) return [422, ['code' => 'INVALID_REQUEST']];
+        $room = rawurlencode($b['roomId']);
+        if ($b['action'] === 'block-room') {
+            // v1은 동기 종료 API. purge=false로 기록을 보존한다.
+            [$s, $r] = $this->call('DELETE', '/_synapse/admin/v1/rooms/' . $room, ['block' => true, 'purge' => false]);
+            if ($s !== 200 || !is_array($r) || !isset($r['failed_to_kick_users']) || $r['failed_to_kick_users'] !== []) return [502, ['code' => 'MATRIX_ERROR']];
+        } else {
+            if (!$this->id($b['eventId'] ?? null, 'event')) return [422, ['code' => 'INVALID_REQUEST']];
+            // 관리자라도 이 방에 참가하고 redaction 권한이 있어야 한다. 임의 권한 상승은 하지 않는다.
+            [$s] = $this->call('PUT', '/_matrix/client/v3/rooms/' . $room . '/redact/' . rawurlencode($b['eventId']) . '/' . hash('sha256', $nonce), ['reason' => '관리자 조치']);
+            if ($s !== 200) return [502, ['code' => 'MATRIX_ERROR']];
+        }
+        return [200, (object) []];
     }
 
     private function call(string $method, string $path, ?array $body = null): array
@@ -97,7 +108,7 @@ final class TalkAdmin
         $server = ['users' => null, 'activeToday' => null, 'rooms' => null, 'mediaMb' => null, 'version' => null];
         foreach (['users' => '/_synapse/admin/v2/users?from=0&limit=1', 'rooms' => '/_synapse/admin/v1/rooms?from=0&limit=1', 'version' => '/_synapse/admin/v1/server_version'] as $key => $path) {
             try { [$s, $r] = $this->call('GET', $path); } catch (Throwable $e) { error_log('[talk-api] status: ' . get_class($e)); continue; }
-            $value = $r[$key === 'version' ? 'server_version' : 'total'] ?? null;
+            $value = $r[['users' => 'total', 'rooms' => 'total_rooms', 'version' => 'server_version'][$key]] ?? null;
             if ($s === 200 && ($key === 'version' ? is_string($value) : (is_int($value) && $value >= 0))) $server[$key] = $key === 'version' ? LocalHttp::clean($value, 100) : $value;
         }
         // 한 페이지에 전체가 있을 때만 합산한다. 부분 합계를 전체 용량으로 표시하지 않는다.
@@ -123,11 +134,12 @@ final class TalkAdmin
                         'roomId' => is_string($row['room_id'] ?? null) ? LocalHttp::clean($row['room_id'], 255) : null,
                         'eventId' => is_string($row['event_id'] ?? null) ? LocalHttp::clean($row['event_id'], 255) : null,
                         'reporter' => is_string($row['user_id'] ?? null) ? LocalHttp::clean($row['user_id'], 255) : null,
+                        'sender' => is_string($row['sender'] ?? null) ? LocalHttp::clean($row['sender'], 255) : null,
                         'reason' => is_string($row['reason'] ?? null) ? LocalHttp::clean($row['reason'], 1000) : null];
                 }
             }
         } catch (Throwable $e) { error_log('[talk-api] status: ' . get_class($e)); }
-        try { if ($rooms = RoomReport::rows($this->cfg['talkAdmin']['dir'])) $reports = array_merge($rooms, $reports ?? []); } catch (Throwable $e) { error_log('[talk-api] status: ' . get_class($e)); }
+        try { if ($rooms = RoomReport::rows($this->cfg['talkAdmin']['dir'] ?? '')) $reports = array_merge($rooms, $reports ?? []); } catch (Throwable $e) { error_log('[talk-api] status: ' . get_class($e)); }
         return ['server' => $server, 'reports' => $reports];
     }
 

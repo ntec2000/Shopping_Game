@@ -1,0 +1,52 @@
+<?php
+declare(strict_types=1);
+// php deploy/talk/tests/AdminsTest.php (DB·서버 필요 없음, 가짜 Synapse)
+require __DIR__ . '/../talk-api/Admins.php';
+
+$fail = 0; $pass = 0;
+$check = function (bool $ok, string $n) use (&$fail, &$pass) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+$dir = sys_get_temp_dir() . '/talk-admins-' . bin2hex(random_bytes(4)); mkdir($dir, 0700, true);
+$id = fn (string $n) => "@$n:talk.test";
+$row = fn (string $n, bool $nick = false) => ['u' => $nick ? $id($n) : null, 'k' => hash('sha256', $id($n)), 'at' => 1];
+file_put_contents("$dir/handles.json", json_encode(['boss' => $row('boss'), 'bigboss' => $row('boss', true), 'minsu' => $row('minsu'), 'jiyu' => $row('jiyu')]));
+$cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'serverName' => 'talk.test', 'dir' => $dir];
+$sent = [];
+$http = function (string $m, string $url, string $tok, ?array $data = null) use (&$sent, $id) {
+    if (str_ends_with($url, '/whoami')) return match (true) { $tok === 'admin-token-xyz' => [200, ['user_id' => $id('system')]], str_starts_with($tok, 'token-of-') => [200, ['user_id' => $id(substr($tok, 9))]], default => [401, null] };
+    if (str_contains($url, '/profile/')) return [403, null];
+    if (str_contains($url, '/v2/users/')) { $u = rawurldecode(basename($url)); return $u === $id('ghost') ? [404, null] : [200, ['name' => $u, 'locked' => $data['locked'] ?? false]]; }
+    if (str_contains($url, '/suspend/')) { $sent[] = [$url, $tok, $data]; return [200, []]; }
+    return [200, ['total' => 1]];
+};
+$now = 1_800_000_000;
+$run = function (string $do, ?string $user = null, string $who = 'boss', array $more = [], array $hh = [], string $m = 'POST') use ($cfg, $http, &$now) { $now += 60; return (new Admins($more + $cfg, $http))->handle($m, $hh + ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => $do] + ($user === null ? [] : ['user' => $user])), '10.0.0.1', $now); };
+$token = ['adminToken' => 'admin-token-xyz'];
+
+$check($run('me')[1] === ['role' => null] && $run('list')[0] === 403 && $run('add', $id('boss'))[0] === 403, '총관리자를 정하기 전에는 아무도 관리자가 아님');
+try { (new Admins($cfg, $http))->setOwner('nobody', $now); $check(false, '없는 아이디 거절'); } catch (DomainException) { $check($run('me', null, 'nobody')[1] === ['role' => null], '없는 아이디는 총관리자로 못 정함'); }
+$check((new Admins($cfg, $http))->setOwner('@BigBoss', $now) === $id('boss') && $run('me')[1] === ['role' => 'owner'], '새로 정한 아이디로도 총관리자 정하기');
+$check($run('me', null, 'boss', [], [], 'GET')[0] === 405 && $run('me', null, 'boss', [], ['origin' => 'https://evil.test'])[0] === 403 && $run('me', null, 'boss', [], ['authorization' => 'Bearer wrong-token-1'])[0] === 401, 'POST, 같은 주소, 로그인만');
+$check($run('owner', $id('minsu'))[0] === 400, '웹에서는 총관리자를 못 바꿈');
+$check($run('add', $id('minsu'), 'minsu')[0] === 403, '스스로 관리자가 되지 못함');
+$check($run('add', $id('future'))[0] === 404 && $run('add', '@minsu:evil.test')[0] === 422 && $run('add', $id("minsu\n"))[0] === 422 && $run('add')[0] === 422, '없는 사람, 다른 서버, 틀린 모양 거절');
+$r = $run('add', $id('minsu'));
+$check($r[0] === 200 && array_column($r[1]['admins'], 'role', 'user') === [$id('boss') => 'owner', $id('minsu') => 'admin'], '관리자로 지정');
+$check($run('me', null, 'minsu')[1] === ['role' => 'admin'] && $run('list', null, 'minsu')[0] === 200, '지정된 사람은 관리자 화면을 봄');
+$check($run('add', $id('jiyu'), 'minsu')[1]['code'] === 'OWNER_ONLY' && $run('remove', $id('boss'), 'minsu')[0] === 403, '관리자는 다른 관리자를 만들거나 총관리자를 해제하지 못함');
+$check($run('remove', $id('boss'))[0] === 409 && $run('add', $id('boss'))[0] === 409, '총관리자는 앱에서 바꿀 수 없음');
+$check($run('suspend', $id('jiyu'), 'minsu')[1]['code'] === 'DISABLED' && $run('status', null, 'minsu')[0] === 503, '관리자 토큰이 없으면 이용 정지는 꺼짐');
+$check($run('suspend', $id('jiyu'), 'minsu', $token)[0] === 200 && $sent[0][1] === 'admin-token-xyz' && $sent[0][2] === ['suspend' => true], '관리자가 회원 이용 정지');
+$check($run('lift', $id('jiyu'), 'minsu', $token)[0] === 200 && $sent[1][2] === ['suspend' => false], '정지 풀기');
+$check($run('suspend', $id('boss'), 'minsu', $token)[0] === 403 && $run('suspend', $id('minsu'), 'boss', $token)[0] === 403 && $run('suspend', $id('ghost'), 'boss', $token)[0] === 404 && count($sent) === 2, '관리자와 없는 사람은 정지하지 않음');
+$check($run('suspend', $id('minsu'), 'jiyu', $token)[0] === 403 && $run('status', null, 'jiyu', $token)[0] === 403, '보통 회원은 못 함');
+$check($run('add', $id('ghost'), 'boss', $token)[0] === 404 && $run('add', $id('someone'), 'boss', $token)[0] === 200, '토큰이 있으면 톡 서버에서 가입 확인');
+$check($run('status', null, 'minsu', $token)[1]['server']['users'] === 1, '서버 현황');
+$check(array_column($run('list')[1]['log'], 'do') === ['add', 'lift', 'suspend', 'add', 'owner'], '누가 무엇을 했는지 남음');
+$check($run('remove', $id('minsu'))[0] === 200 && $run('list', null, 'minsu')[0] === 403, '해제하면 바로 못 씀');
+$run('add', $id('minsu')); $check($run('remove', $id('minsu'), 'minsu')[1] === ['role' => null, 'admins' => [], 'log' => []], '스스로 그만두기');
+file_put_contents("$dir/admins.json", '{broken'); $check($run('me')[0] === 503, '파일이 손상되면 멈춤');
+
+foreach ([...glob("$dir/rate/*"), ...array_filter(glob("$dir/*"), 'is_file')] as $f) unlink($f);
+rmdir("$dir/rate"); rmdir($dir);
+echo "admins: $pass passed, $fail failed\n";
+exit($fail ? 1 : 0);

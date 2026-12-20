@@ -136,7 +136,9 @@ export const openMyCode = () => { if (client) openMyQr(client.session.userId); }
 /** 내 계정 설정을 한곳에 */
 function openSettings(c: MatrixClient) {
   const go = (fn: () => Promise<unknown>) => async () => { m.close(); await fn(); };
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'),
+  const admin = menuGroup('관리자', menuRow('관리자 화면', go(async () => { location.hash = '#/talk-admin'; })))!; admin.hidden = true;
+  void import('./talk-admin.ts').then((x) => x.myRole(c)).then((r) => { admin.hidden = !r; }, () => {}); // 관리자에게만 보인다. 막는 일은 서버가 한다
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'), admin,
     menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('아이디 바꾸기', go(async () => { const x = await import('../talk/nick.ts'); await x.askNicks([c.session.userId]); x.openMyId(c); })), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('개인정보와 약관', go(async () => { location.hash = '#/my-info'; })), menuRow('친한 친구', go(async () => openClose(c)))),
     menuGroup('알림과 잠금',
       menuRow('보안 점검', go(async () => { location.hash = '#/security'; })),
