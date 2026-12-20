@@ -6919,4 +6919,6 @@ export const shopVi: Record<string, string> = {
   "다른 사람이 이 문서를 지웠어요. 필요한 글은 복사해 두세요.": "Người khác đã xóa tài liệu này. Hãy sao chép phần bạn cần.",
   "지워진 문서예요.": "Tài liệu này đã bị xóa.",
   "봇을 켠 사람이 앱을 닫아도 올라가요. 하루에 한 번은 앱을 열어 주세요. 글은 마지막으로 앱을 열었을 때의 업무예요.": "Bot vẫn đăng dù người bật đã đóng ứng dụng. Hãy mở ứng dụng ít nhất một lần mỗi ngày. Nội dung là công việc tại lần mở ứng dụng gần nhất.",
+  "친구에게 내 생일을 알릴게요 (선택). 나와 같은 대화방에 있는 사람만 월과 일을 볼 수 있고, 태어난 해는 보이지 않아요.": "Cho bạn bè biết sinh nhật của tôi (không bắt buộc). Chỉ người ở cùng phòng chat với tôi thấy ngày và tháng, không hiện năm sinh.",
+  "생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.": "Chưa lưu được cài đặt hiển thị sinh nhật. Vui lòng thử lại sau trong Thông tin cá nhân và điều khoản.",
 };

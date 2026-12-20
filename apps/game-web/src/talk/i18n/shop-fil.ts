@@ -6919,4 +6919,6 @@ export const shopFil: Record<string, string> = {
   "다른 사람이 이 문서를 지웠어요. 필요한 글은 복사해 두세요.": "May nagbura ng dokumentong ito. Kopyahin ang kailangan mo.",
   "지워진 문서예요.": "Nabura na ang dokumentong ito.",
   "봇을 켠 사람이 앱을 닫아도 올라가요. 하루에 한 번은 앱을 열어 주세요. 글은 마지막으로 앱을 열었을 때의 업무예요.": "Nagpo-post kahit isinara na ng nag-on ng bot ang app. Buksan ang app kahit isang beses sa isang araw. Ang laman ay ang mga gawain noong huling binuksan ang app.",
+  "친구에게 내 생일을 알릴게요 (선택). 나와 같은 대화방에 있는 사람만 월과 일을 볼 수 있고, 태어난 해는 보이지 않아요.": "Ipaalam sa mga kaibigan ang kaarawan ko (opsyonal). Mga kasama ko lang sa chat ang makakakita ng buwan at araw, at hindi ipinapakita ang taon.",
+  "생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.": "Hindi na-save ang setting ng kaarawan. Subukan muli mamaya sa Personal na impormasyon at mga tuntunin.",
 };

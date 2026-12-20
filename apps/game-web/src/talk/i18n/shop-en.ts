@@ -6082,4 +6082,6 @@ export const shopEn: Record<string, string> = {
   "다른 사람이 이 문서를 지웠어요. 필요한 글은 복사해 두세요.": "Someone deleted this document. Copy any text you need.",
   "지워진 문서예요.": "This document was deleted.",
   "봇을 켠 사람이 앱을 닫아도 올라가요. 하루에 한 번은 앱을 열어 주세요. 글은 마지막으로 앱을 열었을 때의 업무예요.": "It posts even if the person who turned it on has closed the app. Please open the app at least once a day. The post shows tasks as of the last time the app was open.",
+  "친구에게 내 생일을 알릴게요 (선택). 나와 같은 대화방에 있는 사람만 월과 일을 볼 수 있고, 태어난 해는 보이지 않아요.": "Let friends know my birthday (optional). Only people in a chat with me can see the month and day, and the year is never shown.",
+  "생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.": "Your birthday setting was not saved. Please try again later in Personal info and terms.",
 };
