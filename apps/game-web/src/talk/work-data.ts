@@ -97,6 +97,14 @@ export const readQuiet = (v: Record<string, unknown> | undefined): Quiet => ({ o
 const clockOf = (now: number) => { const d = new Date(now + KST); return { min: d.getUTCHours() * 60 + d.getUTCMinutes(), off: d.getUTCDay() === 0 || d.getUTCDay() === 6 }; };
 /** 봇이 지금 올릴 차례인지: 정한 시각 뒤에 하루 한 번. mark는 내 계정에만 적힌 허락이라, 다른 관리자가 내 이름으로 다른 방에 글을 올리게 할 수 없다 */
 export const botDue = (b: Bot, mark: Record<string, unknown> | undefined, me: string, now: number) => { const t = clockOf(now); return b.by === me && mark?.room === b.room && mark.day !== dayOf(now) && t.min >= b.at && !(b.weekday && t.off); };
+/** 다음에 올릴 시각(ms). 서버가 맡아 주는 24시간 안에 없으면 0 */
+export function botNext(b: Bot, doneDay: unknown, now: number): number {
+  for (const day of [dayOf(now), dayOf(now) + 1]) {
+    const t = day * DAY - KST + b.at * 60_000, left = t - now;
+    if (left >= 60_000 && left <= DAY && day !== doneDay && !(b.weekday && clockOf(t).off)) return t;
+  }
+  return 0;
+}
 /** 보관 기간(일)이 지난 내 것: 끝난 할 일, 지난 일정, 할 일이 사라진 진행 표시. 결재, 출퇴근, 회의록, 문서는 지우지 않는다 */
 export function staleWork(now: number, keep: number, me: string, tasks: readonly Entry[], marks: readonly Entry[], plan: readonly Entry[]): [type: string, id: string][] {
   if (!keep) return [];

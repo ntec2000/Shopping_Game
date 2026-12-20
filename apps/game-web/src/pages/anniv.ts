@@ -6,7 +6,7 @@ import type { Page } from '../ui/shell.ts';
 import { actBtn, client, talkPage } from '../talk/session.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
 import { ANNIV, dayCount, KINDS, putAnniv, readAnnivs, upcoming, type Anniv, type AnnivKind, type Design } from '../talk/app/anniv.ts';
-import { friendDays } from '../talk/anniv-watch.ts';
+import { friendDays, loadFriends } from '../talk/anniv-watch.ts';
 import { celebrate, writeCard } from '../talk/cheer.ts';
 
 const ART: Record<AnnivKind, Design> = { couple: 'heart', wedding: 'ring', baby: 'baby', birthday: 'cake', join: 'trophy', club: 'balloon', home: 'clover', friend: 'flower', memorial: 'candle', etc: 'star' };
@@ -21,6 +21,7 @@ function edit(c: MatrixClient, old?: Anniv) {
 }
 export function annivPage(): Page {
   const page = talkPage('기념일', (c) => {
+    void loadFriends(c);
     const mine = readAnnivs(c.account.get(ANNIV)?.items), ids = new Set(mine.map((a) => a.id)), now = Date.now(), list = upcoming([...mine, ...friendDays(c)], now);
     const row = (x: typeof list[number]) => {
       const own = ids.has(x.a.id), user = x.a.id.startsWith('friend:') ? x.a.id.slice(7) : '', first = new Date(x.a.y, x.a.m - 1, x.a.d), when = new Date(now + x.left * 86_400_000);

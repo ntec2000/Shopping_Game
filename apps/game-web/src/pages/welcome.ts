@@ -8,6 +8,7 @@ import { facePicker } from '../talk/face-pick.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
+import { PUBLIC_PROFILE, readProfileExtra, savePublicProfile } from '../talk/profile-extra-data.ts';
 import { claimPerson, myIdRow } from '../talk/nick.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, client, end, talkPage } from '../talk/session.ts';
@@ -63,6 +64,11 @@ function twice(c: MatrixClient) {
     infoDone(c) ? null : actBtn('로그아웃하고 전에 만든 계정으로 로그인', 'btn--block', async () => { await c.logout().catch(() => {}); m.close(); end(); }),
     actBtn('다시 적기', 'btn--ghost btn--block', async () => m.close())), { label: '이미 가입했어요' });
 }
+/** 프로필에 생일의 월과 일만 올리거나(빈 값이면) 내린다. 상태, 링크, 배지는 그대로 둔다 */
+async function shareBirthday(c: MatrixClient, date: string) {
+  const now = await c.profile(c.session.userId), p = readProfileExtra(now.extra), [, m, d] = date.split('-').map(Number);
+  await savePublicProfile(c, { links: p.links, status: p.status ?? (now.status ? { text: now.status } : undefined), showcase: p.showcase.map((x) => ({ id: x.id, lv: Number(x.value) })), birthday: date ? { m, d } : undefined });
+}
 /** 이름, 연락처, 생년월일은 꼭, 주소는 선택 */
 function infoForm(c: MatrixClient, label: string, done: () => void) {
   const old = readInfo(c.account.get(INFO)), prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, b = prof.birthday;
@@ -70,9 +76,10 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
   const inp = (value: string, maxlength: number, autocomplete: string, more = {}) => h('input', { class: 'inp', value, maxlength, autocomplete, ...more });
   const name = inp(old.name, 40, 'name'), phone = inp(old.phone, 20, 'tel', { type: 'tel' }), zip = inp(old.zip, 5, 'postal-code', { inputmode: 'numeric' }), addr = inp(old.addr, 120, 'street-address'), addr2 = inp(old.addr2, 80, 'off');
   const birth = h('input', { class: 'inp', type: 'date', autocomplete: 'bday', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
+  const shown = !!readProfileExtra(c.account.get(PUBLIC_PROFILE)).birthday, show = check('친구에게 내 생일을 알릴게요 (선택). 나와 같은 대화방에 있는 사람만 월과 일을 볼 수 있고, 태어난 해는 보이지 않아요.'); show.box.checked = shown;
   const ok = check('위 정보를 모으고 쓰는 데 동의해요 (필수)', 'privacy'); ok.box.checked = infoDone(c);
   const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el);
-  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), row('생년월일 (필수)', birth), row('우편번호 (선택)', zip), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
+  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), row('생년월일 (필수)', birth), show.row, row('우편번호 (선택)', zip), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
     h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 중복 가입 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
     actBtn(label, 'btn--block', async () => {
       const v = checkInfo({ name: name.value, phone: phone.value, zip: zip.value, addr: addr.value, addr2: addr2.value });
@@ -81,6 +88,7 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
       if (!ok.box.checked) throw new KitError('invalid', '저장하려면 동의해 주세요.');
       try { await claimPerson(c, v.name, v.phone); } catch (e) { if ((e as { code?: unknown }).code === 'DUPLICATE') { twice(c); return; } throw e; }
       if (birth.value !== was) { const [y, m, d] = birth.value.split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), m!, d!, y).birthday }); }
+      if (show.box.checked !== shown || shown && birth.value !== was) try { await shareBirthday(c, show.box.checked ? birth.value : ''); } catch { toast('생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.', 'err'); } // 선택 항목이라 가입을 막지 않는다
       await c.setAccount(INFO, { ...v, agreed: TERMS_V, at: Date.now() }); // 마지막에 저장한다: 이 기록이 있으면 다 넣은 것으로 본다
       done();
     })];

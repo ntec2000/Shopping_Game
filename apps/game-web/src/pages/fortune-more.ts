@@ -181,7 +181,7 @@ export function fortuneSubPage(kind: string): Page {
       const k = fnv(`star:${day}:${s[0]}`);
       return h('li', { class: `st-card${s[0] === mine ? ' is-me' : ''}` },
         h('span', { class: 'st-sym', 'aria-hidden': 'true' }, s[1]), h('b', {}, s[0]), h('small', { class: 'num' }, `${s[2]} · ${s[3]}`),
-        h('p', {}, STAR_DAY[k % STAR_DAY.length]!), h('small', {}, `행운의 물건: ${STAR_ITEM[(k >> 8) % STAR_ITEM.length]!}`));
+        h('p', {}, STAR_DAY[k % STAR_DAY.length]!), h('small', {}, `행운의 물건: ${STAR_ITEM[(k >>> 8) % STAR_ITEM.length]!}`));
     };
     if (p) void claimFortune();
     const list = [...SIGN_INFO].sort((a, b) => (a[0] === mine ? -1 : b[0] === mine ? 1 : 0));

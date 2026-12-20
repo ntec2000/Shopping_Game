@@ -2,7 +2,7 @@
 import { toast } from '../ui/dom.ts';
 import { CAL, dueReminders, ROOM_EVENT, validate, type CalEvent } from './app/calendar.ts';
 import { kindOf, sharedOf, stateOf, type MatrixClient } from './matrix.ts';
-import { readSet, W_SET } from './work-data.ts';
+import { readSet, W_BOT, W_SET } from './work-data.ts';
 import { settled } from './meet-data.ts';
 
 /** 남이 올린 방 일정도 섞이므로 모양이 맞는 것만 쓴다 */
@@ -21,7 +21,7 @@ export function watchReminders(c: MatrixClient): () => void {
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
     }
     last = now;
-    if ([...c.rooms.values()].some((r) => { if (kindOf(r) !== 'work') return false; const s = readSet(stateOf(r, W_SET)); return s.keep > 0 || s.bot?.by === c.session.userId; })) void import('./work-bot.ts').then((x) => x.runWork(c)).catch(() => {});
+    if ([...c.rooms.values()].some((r) => { if (kindOf(r) !== 'work') return false; const s = readSet(stateOf(r, W_SET)); return s.keep > 0 || s.bot?.by === c.session.userId || !!r.mine.get(W_BOT)?.next; })) void import('./work-bot.ts').then((x) => x.runWork(c)).catch(() => {});
   }, 30_000);
   return () => clearInterval(t);
 }
