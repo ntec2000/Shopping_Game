@@ -1,0 +1,112 @@
+/** 판매자센터: 사장님이 할 일, 상품, 주문, 단골, 매출, 가게 설정을 한곳에서 본다. 셈은 talk/app/shop-center.ts */
+import '../club.css';
+import '../shops.css';
+import { fmtWon, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { roomHref, talkPage } from '../talk/session.ts';
+import { sharedOf, stateOf, type MatrixClient } from '../talk/matrix.ts';
+import { KitError } from '../talk/kit/errors.ts';
+import { GIFTS, isTrip, KINDS, liveDeals, MAX_GOODS, offOf, openNow, putGoods, readKeys, SALE, SHOP, SHOP_DEAL, SHOP_DONE, SHOP_REVIEW, type Goods, type Kind } from '../talk/app/shop.ts';
+import { CENTER, CHANNELS, dayOf, guests, isBack, lowStock, markPaid, monthOf, needs, netOf, paid, queue, readCenter, readMonth, SALES, searchGoods, sum, tabOf, TABS, week, type Center, type Month, type Row, type Tab } from '../talk/app/shop-center.ts';
+import { allOrders, editSales, numOf, orderBox, quoteForm, realReviews, whenText, type Order } from '../talk/shop-order.ts';
+import { action, confirmAction, dialog, field, link } from './club.ts';
+import { biz, bizPath, bizPick, checkCode, closeShop, dealForm, digits, labeled, myShops, needAdult, now, priceOf, select, shopForm, shopHref, WEEK, type View } from './shops.ts';
+
+type Page = 'home' | 'goods' | 'orders' | 'fans' | 'sales' | 'shop';
+const PAGES: [Page, string][] = [['home', '홈'], ['goods', '상품'], ['orders', '주문'], ['fans', '단골·문의'], ['sales', '매출'], ['shop', '가게 설정']];
+type Tree = Awaited<ReturnType<typeof biz>>;
+
+function goodsForm(c: MatrixClient, shop: string, B: Tree, old?: Goods) {
+  const kind = select(Object.entries(KINDS), old?.kind), cat = bizPick(B, old?.biz ?? '', 3), name = field('', 40), desc = field('', 70), full = digits(11, old ? String(old.was || old.price) : ''), off = digits(11, old?.was ? String(old.price) : ''), rate = h('small', { class: 'muted', 'aria-live': 'polite' });
+  const left = digits(5, old && old.left >= 0 ? String(old.left) : ''), many = h('input', { type: 'checkbox', checked: !old || old.left < 0 }), st = select(Object.entries(SALE), old?.st), gift = select([['', '선물하기에 보이지 않기'], ...Object.entries(GIFTS)], old?.gift), say = field('', 60), sayBox = labeled('선물에 붙일 추천 문구 (선택)', say), stock = h('div', {}, labeled('재고 (개)', left), h('label', {}, many, '재고를 세지 않아요 (무제한)'));
+  name.value = old?.name ?? ''; desc.value = old?.desc ?? ''; say.value = old?.say ?? '';
+  const draw = () => { const f = numOf(full), o = numOf(off); rate.textContent = tr(o > 0 && o < f ? `${Math.round((1 - o / f) * 100)}% 할인해요` : '할인가를 적으면 할인율을 셈해 드려요.'); left.disabled = many.checked; sayBox.hidden = !gift.value; stock.hidden = isTrip(kind.value) || kind.value === 'service'; };
+  for (const el of [full, off]) el.oninput = draw; for (const el of [many, gift, kind]) el.onchange = draw; draw();
+  dialog(old ? '상품 고치기' : '상품·서비스 올리기', [labeled('이름', name), labeled('판매 유형', kind), h('fieldset', { class: 'sh-set' }, h('legend', {}, '분류'), cat.el), labeled('한 줄 설명 (선택)', desc), h('div', { class: 'sh-two' }, labeled('정가 (원)', full), labeled('할인가 (선택)', off)), rate, stock, labeled('판매 상태', st), labeled('선물하기', gift), sayBox,
+    h('p', { class: 'muted' }, '렌터카는 하루, 숙소는 하룻밤, 맛집은 한 사람 값을 적어 주세요. 사거나 예약한 돈은 가게에서 받아요.')], async () => {
+    needAdult(c, '가게는 19세 이상만 열 수 있어요.');
+    const free = stock.hidden || many.checked, v = now(c, shop), goods = putGoods(v.shop.goods, { name: name.value, kind: kind.value as Kind, biz: cat.get(), desc: desc.value, full: numOf(full), off: off.value.trim() ? numOf(off) : 0, left: free ? -1 : numOf(left), st: st.value as Goods['st'], gift: gift.value as Goods['gift'], say: gift.value ? say.value : '' }, old?.name);
+    await c.setState(shop, SHOP, { ...v.shop, goods }); toast(old ? '상품을 고쳤어요.' : '상품을 올렸어요.');
+  });
+}
+
+export function shopCenterPage() {
+  let page: Page = 'home', tab: Tab = 'delivery', kind = '', sale = '', month = '', pay = '', cur: MatrixClient | null = null, B: Tree | null = null, sig = '', asked = false;
+  const find = h('input', { class: 'inp', type: 'search', placeholder: '상품 이름이나 분류', 'aria-label': '상품 찾기', maxlength: 40 }), goodsBox = h('div', { class: 'sh' }), box = h('div', { class: 'club sh sc' }); find.oninput = () => drawGoods();
+  const pills = <T extends string>(label: string, list: readonly (readonly [T, string, number?])[], at: T, go: (v: T) => void) => h('div', { class: 'pc-pills', role: 'group', 'aria-label': label }, ...list.map(([k, n, x]) => h('button', { type: 'button', 'aria-pressed': String(at === k), onclick: () => { go(k); draw(true); } }, h('span', {}, n), x ? h('b', { class: 'sc-n' }, raw(String(x))) : null)));
+  const to = (p: Page, t?: Tab) => { page = p; if (t) tab = t; draw(true); scrollTo(0, 0); };
+  const pick = (c: MatrixClient) => { const l = myShops(c), id = readCenter(c.account.get(CENTER)).shop; return { list: l, v: l.find((x) => x.id === id) ?? l[0] }; };
+  const save = (c: MatrixClient, x: Partial<Center>) => c.setAccount(CENTER, { ...readCenter(c.account.get(CENTER)), ...x });
+  const months = (c: MatrixClient): { month: string; m: Month }[] => [...c.account].filter(([k]) => k.startsWith(SALES)).map(([k, v]) => ({ month: k.slice(SALES.length), m: readMonth(v) })).sort((a, b) => a.month.localeCompare(b.month));
+  const ordersOf = (c: MatrixClient, shop: string) => allOrders(c).filter((o) => o.who !== c.session.userId && o.mine.shop === shop);
+  const inTab = (o: Order, t: Tab) => t === 'back' ? isBack(o) : tabOf(o) === t;
+  const fansOf = (v: View) => Math.max(0, Object.values(v.room!.members).filter((m) => m.membership === 'join').length - 1);
+  const put = async (c: MatrixClient, id: string, edit: (l: Goods[]) => Goods[]) => { const s = now(c, id).shop; await c.setState(id, SHOP, { ...s, goods: edit(s.goods) }); };
+
+  const home = (c: MatrixClient, v: View, os: Order[]) => {
+    const t = Date.now(), ms = months(c), rows = ms.flatMap((x) => x.m.rows).filter((r) => r.shop === v.id), days = week(rows, t), top = Math.max(1, ...days.map((d) => d.won)), today = days[6]!.won, mine = rows.filter((r) => r.day.startsWith(dayOf(t).slice(0, 7))), due = mine.filter((r) => !paid(r));
+    const n = (k: Tab) => os.filter((o) => needs(o) && inTab(o, k) && (k === 'back' || !isBack(o) || o.state !== 'done')).length, g = guests(ms, v.id, t), open = openNow(v.shop.time, t), low = lowStock(v.shop.goods);
+    const kpi = (name: string, value: string, note: HTMLElement | string, go: () => void) => h('button', { type: 'button', class: 'sc-kpi', onclick: go }, h('span', {}, name), h('b', {}, value), h('small', {}, note));
+    const job = (count: number, name: string, go: () => void) => count ? h('li', {}, h('button', { type: 'button', class: 'sc-job', onclick: go }, h('b', { class: 'num' }, raw(String(count))), h('span', {}, name))) : null;
+    const wait = [...c.rooms.values()].filter((r) => r.invite && !r.title).length, jobs = [job(wait, '새 대화 신청 받기 (받아야 주문이 보여요)', () => { location.hash = '#/talk'; }), job(n('delivery'), '배달 주문 처리', () => to('orders', 'delivery')), job(n('parcel'), '택배 보내기', () => to('orders', 'parcel')), job(n('visit'), '픽업·예약 확인', () => to('orders', 'visit')), job(n('gift'), '선물 주문 처리', () => to('orders', 'gift')), job(n('trip'), '여행·맛집 예약 확인', () => to('orders', 'trip')), job(n('quote'), '견적 보내기', () => to('orders', 'quote')), job(n('ask'), '문의에 답하기', () => to('fans')), job(n('back'), '반품·교환 처리', () => to('orders', 'back')), readCenter(c.account.get(CENTER)).stock ? job(low.length, '재고가 얼마 남지 않은 상품', () => to('goods')) : null].filter((x) => x !== null);
+    return [h('div', { class: 'sc-hi' }, h('div', {}, h('h2', {}, raw(v.name)), h('small', { class: 'muted' }, raw(new Date(t).toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'long' })))), open ? h('p', { class: 'sh-open', 'data-s': open }, h('b', {}, open === 'open' ? '영업 중' : open === 'off' ? '오늘은 쉬는 날이에요' : '영업이 끝났어요')) : null),
+      h('h2', {}, '지금 할 일'), jobs.length ? h('ul', { class: 'sh-list' }, ...jobs) : h('p', { class: 'empty' }, '지금 처리할 일이 없어요. 모두 마쳤어요.'),
+      h('div', { class: 'sc-kpis' }, kpi('오늘 매출', fmtWon(today), '이용을 마친 주문만 세요', () => to('sales')), kpi('이번 달 매출', fmtWon(sum(mine)), `주문 ${mine.reduce((a, r) => a + r.n, 0)}건`, () => to('sales')), kpi('아직 못 받은 돈', fmtWon(due.reduce((a, r) => a + netOf(r) - r.got, 0)), '받으면 매출에서 표시하세요', () => to('sales')), kpi('단골', `${fansOf(v)}명`, `재구매율 ${g.rate}%`, () => to('fans'))),
+      h('section', { class: 'sc-card' }, h('div', { class: 'sc-row' }, h('h2', {}, '최근 7일 매출'), h('b', {}, fmtWon(days.reduce((a, d) => a + d.won, 0)))),
+        h('ol', { class: 'sc-bars' }, ...days.map((d, i) => h('li', { 'data-now': i === 6 ? '1' : undefined }, h('small', {}, raw(d.won ? Math.abs(d.won) >= 10_000 ? new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(d.won) : d.won.toLocaleString() : '0')), h('i', { 'aria-hidden': 'true', style: `height:${Math.max(2, d.won / top * 96)}px` }), h('span', {}, i === 6 ? '오늘' : WEEK[new Date(d.at + 9 * 3_600_000).getUTCDay()]!))))),
+      h('div', { class: 'sh-top' }, action('예약 확인하기', async () => checkCode(c), ''), link('손님이 보는 화면', shopHref(v.id)))];
+  };
+  const drawGoods = () => {
+    const c = cur, v = c && pick(c).v; if (!c || !v) return; const all = v.shop.goods, name = (b: string) => B ? bizPath(B, b).flatMap((x) => [x, tr(x)]).join(' ') : '', list = searchGoods(all, find.value, kind, sale, name), n = (k: string) => all.filter((g) => g.st === k).length;
+    set(goodsBox, h('p', { class: 'muted' }, h('span', {}, `상품 ${all.length}개`), raw(' · '), h('span', {}, `판매중 ${n('on')}`), raw(' · '), h('span', {}, `품절 ${n('soldout')}`), raw(' · '), h('span', {}, `숨김 ${n('hidden')}`)),
+      list.length ? h('ul', { class: 'sh-deals' }, ...list.map((g) => h('li', { class: 'sh-deal', 'data-goods': g.name }, h('div', { class: 'sh-deal__h' }, h('b', {}, raw(g.name)), h('span', {}, KINDS[g.kind])), B && g.biz ? h('small', { class: 'muted' }, ...bizPath(B, g.biz).flatMap((x, i) => i ? [raw(' > '), h('span', {}, x)] : [h('span', {}, x)])) : h('small', { class: 'talk-care' }, '분류가 없어요. 고치기에서 골라 주세요.'), g.desc ? h('p', {}, raw(g.desc)) : null, priceOf(g),
+        isTrip(g.kind) || g.kind === 'service' ? null : h('small', { 'data-low': g.left >= 0 && g.left <= 3 ? '1' : undefined, class: 'sc-left' }, g.left < 0 ? '재고 무제한' : g.left ? `재고 ${g.left}개` : '재고가 없어요'), g.gift ? h('small', {}, h('span', {}, '선물'), raw(' · '), h('span', {}, GIFTS[g.gift]), g.say ? raw(` · “${g.say}”`) : null) : null,
+        h('div', { class: 'pc-pills', role: 'group', 'aria-label': '판매 상태' }, ...Object.entries(SALE).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(g.st === k), onclick: (e: Event) => { const b = e.currentTarget as HTMLButtonElement; if (g.st === k) return; b.disabled = true; void put(c, v.id, (l) => l.map((x) => x.name === g.name ? { ...x, st: k as Goods['st'] } : x)).catch(() => { b.disabled = false; toast('바꾸지 못했어요. 다시 눌러 주세요.', 'err'); }); } }, t))),
+        h('div', { class: 'sh-top' }, action('고치기', async () => goodsForm(c, v.id, B ?? await biz(), now(c, v.id).shop.goods.find((x) => x.name === g.name) ?? g)), action('지우기', async () => confirmAction('이 상품을 지울까요? 받은 주문은 그대로 있어요.', async () => { await put(c, v.id, (l) => l.filter((x) => x.name !== g.name)); toast('상품을 지웠어요.'); }))))))
+        : h('p', { class: 'empty' }, all.length ? '조건에 맞는 상품이 없어요.' : '아직 상품이 없어요. 첫 상품을 올려 보세요.'));
+  };
+  const goods = (c: MatrixClient, v: View) => { drawGoods(); return [action('상품·서비스 올리기', async () => { if (now(c, v.id).shop.goods.length >= MAX_GOODS) throw new KitError('limit', `상품은 ${MAX_GOODS}개까지 올릴 수 있어요.`); goodsForm(c, v.id, B ?? await biz()); }, ''), find, pills('판매 유형', [['', '전체'], ...Object.entries(KINDS)], kind, (k) => { kind = k; }), pills('판매 상태', [['', '전체'], ...Object.entries(SALE)], sale, (k) => { sale = k; }), goodsBox]; };
+  const cardOf = (c: MatrixClient, o: Order) => h('div', { class: 'sc-order' }, h('small', { class: 'muted' }, raw(whenText(o.at))), orderBox(c, o.r, o.id, o.who), link('대화 열기', roomHref(o.r.id)));
+  const orders = (c: MatrixClient, v: View, os: Order[]) => {
+    const tabs = (Object.entries(TABS) as [Tab, string][]).filter(([k]) => k !== 'ask'), list = queue(os.filter((o) => inTab(o, tab) && (tab === 'back' || !isBack(o))));
+    return [pills('주문 나누기', tabs.map(([k, t]) => [k, t, os.filter((o) => needs(o) && inTab(o, k) && (k === 'back' || !isBack(o))).length] as const), tab, (k) => { tab = k; }), h('div', { class: 'sh-top' }, action('예약 확인하기', async () => checkCode(c)), tab === 'quote' ? action('견적서 먼저 보내기', async () => quoteForm(c, null, { id: v.id, name: v.name })) : null),
+      ...(list.length ? list.slice(0, 100).map((o) => cardOf(c, o)) : [h('p', { class: 'empty' }, '아직 받은 주문이 없어요.')]), h('p', { class: 'muted' }, '주문 카드는 한 달이 지나면 정리돼요. 매출은 계속 남아요.')];
+  };
+  const fans = (c: MatrixClient, v: View, os: Order[]) => {
+    const g = guests(months(c), v.id, Date.now()), asks = queue(os.filter((o) => inTab(o, 'ask'))), live = liveDeals(v.shop, Date.now()), past = v.room!.msgs.filter((m) => !m.deleted && m.content?.[SHOP_DEAL]).slice(-10).reverse(), stars = h('p', {});
+    void realReviews(sharedOf(v.room!, SHOP_REVIEW).map((e) => ({ id: e.state_key, who: e.sender, name: '', at: e.origin_server_ts, v: e.content })), readKeys(stateOf(v.room!, SHOP_DONE))).then((l) => { if (l.length) set(stars, h('span', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), raw(' '), link('후기 보기', shopHref(v.id))); });
+    return [h('div', { class: 'sc-kpis sc-kpis--3' }, ...([['단골', `${fansOf(v)}명`], ['재구매율', `${g.rate}%`], ['이번 달 재방문', `${g.again}명`]] as const).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, n)))), h('p', { class: 'muted' }, '재구매율은 이용을 마친 손님 가운데 두 번 넘게 온 사람의 비율이에요.'), stars,
+      h('h2', {}, '특가 알림'), h('div', { class: 'sh-top' }, action('오늘의 특가 보내기', async () => dealForm(c, v.id, false), ''), action('공동구매 열기', async () => dealForm(c, v.id, true))), live.length ? h('ul', { class: 'sh-list' }, ...live.map((d) => h('li', { class: 'sc-line' }, h('b', {}, raw(d.title)), h('span', {}, raw(`${offOf(d)}% · ${fmtWon(d.now)}`)), h('small', { class: 'muted' }, raw(whenText(d.until)), ' 마감')))) : h('p', { class: 'empty' }, '지금 열린 특가가 없어요.'),
+      past.length ? h('details', {}, h('summary', {}, '보낸 알림'), h('ul', { class: 'sh-list' }, ...past.map((m) => h('li', { class: 'sc-line' }, h('span', {}, raw(m.body)), h('small', { class: 'muted' }, raw(whenText(m.ts))))))) : null,
+      h('h2', {}, '1:1 문의'), h('p', { class: 'muted' }, '손님의 전화번호는 보이지 않고, 문의 대화에는 광고가 나오지 않아요.'), ...(asks.length ? asks.slice(0, 50).map((o) => cardOf(c, o)) : [h('p', { class: 'empty' }, '아직 문의가 없어요.')])];
+  };
+  const sales = (c: MatrixClient, v: View) => {
+    const all = months(c).filter((x) => x.m.rows.some((r) => r.shop === v.id)), cm = monthOf(Date.now()), at = month || cm, keys = [...new Set([cm, ...all.map((x) => x.month)])].sort().reverse(), rows = (all.find((x) => x.month === at)?.m.rows ?? []).filter((r) => r.shop === v.id).sort((a, b) => b.day.localeCompare(a.day) || a.ch.localeCompare(b.ch)), list = rows.filter((r) => !pay || paid(r) === (pay === 'got'));
+    const when = select(keys.map((k) => [k, new Date(Number(k.slice(0, 4)), Number(k.slice(4)) - 1, 1).toLocaleDateString(locale(), { year: 'numeric', month: 'long' })]), at); when.onchange = () => { month = when.value; draw(true); };
+    const line = (k: string, n: number) => h('div', {}, h('dt', {}, k), h('dd', {}, h('b', {}, fmtWon(n)))), got = rows.reduce((a, r) => a + Math.min(r.got, Math.max(0, netOf(r))), 0);
+    return [labeled('어느 달', when), h('dl', { class: 'sh-dl sc-card' }, line('판 돈', rows.reduce((a, r) => a + r.won, 0)), line('돌려준 돈', rows.reduce((a, r) => a + r.back, 0)), line('매출', sum(rows)), line('받은 돈', got), line('아직 못 받은 돈', sum(rows) - got), line('앱 수수료', 0)),
+      h('p', { class: 'muted' }, '이용을 마친 주문만 세요. 돈은 손님이 가게에 직접 내고, 까까바톡은 수수료를 받지 않아요. 그래서 정산 계좌도 묻지 않아요.'), pills('받은 상태', [['', '전체'], ['wait', '받을 돈'], ['got', '받은 돈']], pay, (k) => { pay = k; }),
+      list.length ? h('ul', { class: 'sh-list' }, ...list.map((r: Row) => h('li', { class: 'sc-sale' }, h('div', {}, h('b', {}, raw(new Date(`${r.day}T12:00:00`).toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'short' }))), h('small', {}, h('span', {}, CHANNELS[r.ch]), raw(' · '), h('span', {}, `주문 ${r.n}건`), r.back ? h('span', {}, raw(' · '), h('span', {}, '돌려준 돈'), raw(` ${fmtWon(r.back)}`)) : null)), h('b', {}, fmtWon(netOf(r))), action(paid(r) ? '돈 받았어요' : '받음 표시', async () => editSales(c, at, (m) => markPaid(m, r)), paid(r) ? 'btn--ghost btn--sm' : 'btn--sm')))) : h('p', { class: 'empty' }, '이 조건의 매출이 아직 없어요.')];
+  };
+  const PUSH = { order: '새 주문 알림', ask: '문의와 견적 요청 알림' } as const;
+  const setup = (c: MatrixClient, v: View, list: View[]) => {
+    const x = readCenter(c.account.get(CENTER)), s = v.shop;
+    const flip = (k: 'order' | 'ask' | 'stock', name: string, note: string) => { const el = h('input', { type: 'checkbox', role: 'switch', checked: x[k] }); el.onchange = () => { el.disabled = true; void (async () => {
+      // 앱을 닫아 두었을 때 오는 알림은 톡 서버의 알림 규칙으로 끈다
+      if (k !== 'stock') await c.call(el.checked ? 'DELETE' : 'PUT', `/pushrules/global/override/com.kkakkabatalk.shop.${k}`, el.checked ? undefined : { actions: [], conditions: [{ kind: 'event_match', key: 'content.com\\.kkakkabatalk\\.order.to', pattern: k }] }).catch((e: unknown) => { if (!el.checked || (e as { status?: number }).status !== 404) throw e; });
+      await save(c, { [k]: el.checked }); toast('알림 설정을 바꿨어요.'); })().catch(() => { el.checked = !el.checked; toast('바꾸지 못했어요. 다시 눌러 주세요.', 'err'); }).finally(() => { el.disabled = false; }); }; return h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, name), h('small', {}, note)), el); };
+    return [list.length > 1 ? h('h2', {}, '가게 바꾸기') : null, list.length > 1 ? h('ul', { class: 'sh-list' }, ...list.map((y) => h('li', { class: 'sc-line' }, h('b', {}, raw(y.name)), y.id === v.id ? h('small', {}, '지금 보는 가게') : action('이 가게로', async () => { await save(c, { shop: y.id }); page = 'home'; draw(true); }, 'btn--ghost btn--sm')))) : null,
+      h('h2', {}, '가게 정보'), h('dl', { class: 'sh-dl sc-card' }, ...([['가게 이름', raw(v.name)], ['동네', raw(s.area)], ['영업 시간', s.time ? `${s.time.open} ~ ${s.time.shut}` : '아직 안 적었어요'], ['배달 최소 금액', s.dlv ? fmtWon(s.dlv.min) : '배달 안 함'], ['배달팁', s.dlv ? fmtWon(s.dlv.tip) : '-']] as const).map(([k, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, t)))), action('가게 정보 고치기', async () => shopForm(c, now(c, v.id)), ''),
+      h('h2', {}, '알림'), flip('order', PUSH.order, '손님이 주문하거나 예약하면 알려요.'), flip('ask', PUSH.ask, '손님이 묻거나 견적을 요청하면 알려요.'), flip('stock', '재고 알림', '재고가 3개 이하로 남으면 알려요.'),
+      h('div', { class: 'sh-top' }, action('가게 하나 더 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); }), action('가게 닫기', async () => closeShop(c, v.id)))];
+  };
+  const draw = (force = false) => {
+    const c = cur; if (!c) return; const { list, v } = pick(c);
+    if (!v) { set(box, h('p', { class: 'empty' }, '아직 연 가게가 없어요. 가게를 열면 여기서 상품과 주문을 관리해요.'), action('가게 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); }, ''), link('가게 톡', '#/shops')); sig = ''; return; }
+    const os = ordersOf(c, v.id), s = JSON.stringify([page, list.map((x) => x.id), v.id, v.name, v.shop, fansOf(v), v.room!.msgs.length, !!B, [...c.rooms.values()].filter((r) => r.invite).length, os.map((o) => [o.id, o.state, o.mine, o.theirs]), [...c.account].filter(([k]) => k === CENTER || k.startsWith(SALES)), Math.floor(Date.now() / 60_000)]);
+    if (!force && s === sig) return; sig = s; const typing = document.activeElement === find, spot = find.selectionStart;
+    set(box, pills('판매자센터 메뉴', PAGES.map(([k, t]) => [k, t, k === 'orders' ? os.filter((o) => needs(o) && tabOf(o) !== 'ask').length : k === 'fans' ? os.filter((o) => needs(o) && tabOf(o) === 'ask').length : 0] as const), page, (k) => { page = k; }), ...(page === 'home' ? home(c, v, os) : page === 'goods' ? goods(c, v) : page === 'orders' ? orders(c, v, os) : page === 'fans' ? fans(c, v, os) : page === 'sales' ? sales(c, v) : setup(c, v, list)));
+    for (const b of box.querySelectorAll<HTMLElement>('.pc-pills > [aria-pressed=true]')) { const p = b.parentElement!, x = b.getBoundingClientRect(), y = p.getBoundingClientRect(); if (x.right > y.right || x.left < y.left) p.scrollLeft += x.left - y.left - 40; }
+    if (typing) { find.focus(); find.setSelectionRange(spot, spot); }
+  };
+  return talkPage('판매자센터', (c) => { cur = c; if (!asked) { asked = true; void biz().then((x) => { B = x; draw(); }, () => { asked = false; }); } draw(); return [box]; });
+}

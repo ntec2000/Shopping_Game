@@ -15,7 +15,7 @@ test('특가: 할인 가격, 마감, 잘못된 값', () => {
 test('받은 가게 정보는 모양이 맞는 것만 남긴다', () => {
   for (const bad of [null, 1, [], {}, { cat: 'toString' }, { cat: 5 }]) assert.equal(readShop(bad), null);
   const s = readShop({ cat: 'food', area: 3, goods: [{ name: '밥', price: 8000 }, { name: '', price: 1 }, { name: '국', price: '1' }, 7], faq: 'x', quote: 'yes' })!;
-  assert.deepEqual(s.goods, [{ name: '밥', price: 8000 }]); assert.deepEqual(s.faq, []); assert.equal(s.quote, false); assert.equal(s.area, '');
+  assert.deepEqual(s.goods.map((g) => [g.name, g.price, g.was, g.left, g.st, g.kind]), [['밥', 8000, 0, -1, 'on', 'delivery']]); assert.deepEqual(s.faq, []); assert.equal(s.quote, false); assert.equal(s.area, '');
 });
 test('메뉴와 자주 묻는 질문 적기', () => {
   assert.deepEqual(parseGoods('비빔밥 8,000원\n\n한우 국밥 세트 12000'), [{ name: '비빔밥', price: 8000 }, { name: '한우 국밥 세트', price: 12_000 }]);

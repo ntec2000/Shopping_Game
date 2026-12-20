@@ -45,7 +45,7 @@ test('서버가 천천히 하라면 기다렸다 다시 하고, 로그인과 긴
   globalThis.fetch = (async () => { calls++; return left-- > 0 ? Response.json({ errcode: 'M_LIMIT_EXCEEDED', retry_after_ms: wait }, { status: 429 }) : Response.json({ ok: 1 }); }) as typeof fetch;
   const run = async (n: number, token?: string) => { left = n; calls = 0; const ok = await request('', 'POST', '/x', token, {}).then(() => true, () => false); return [ok, calls]; };
   try {
-    assert.deepEqual([await run(2, 't'), await run(9, 't'), await run(1)], [[true, 3], [false, 3], [false, 1]]);
+    assert.deepEqual([await run(2, 't'), await run(9, 't'), await run(1)], [[true, 3], [false, 6], [false, 1]]);
     wait = 60_000; assert.deepEqual(await run(1, 't'), [false, 1]);
   } finally { globalThis.fetch = real; }
 });

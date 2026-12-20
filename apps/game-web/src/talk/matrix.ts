@@ -575,7 +575,7 @@ export class MatrixClient {
   async logout() { this.stop(); await this.call('POST', '/logout', {}); }
 }
 
-export async function request<T>(base: string, method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal, tries = 3): Promise<T> {
+export async function request<T>(base: string, method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal, tries = 6): Promise<T> {
   const res = await fetch(`${base}${path.startsWith('/_matrix/') ? '' : '/_matrix/client/v3'}${path}`, {
     method, redirect: 'error', signal: signal ?? AbortSignal.timeout(15_000), // 토큰이 다른 주소로 따라가지 않게
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },

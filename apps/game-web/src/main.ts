@@ -78,6 +78,7 @@ function resolve(hash: string): [string, Page] {
     if (sh) { let id = ''; try { id = decodeURIComponent(sh[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, id && !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(id) ? offPage() : lazy('가게 톡', () => import('./pages/shops.ts').then((x) => x.shopsPage(id)))]; }
     if (route === '#/parcels') return [route, lazy('택배 보관함', () => import('./pages/parcels.ts').then((x) => x.parcelsPage()))];
     if (route === '#/travel') return [route, lazy('여행 계획', () => import('./pages/travel.ts').then((x) => x.travelPage()))];
+    if (route === '#/shop-center') return [route, lazy('판매자센터', () => import('./pages/shop-center.ts').then((x) => x.shopCenterPage()))];
     if (route === '#/bookings') return [route, lazy('견적·예약', () => import('./pages/shops.ts').then((x) => x.bookingsPage()))];
     const own = /^#\/(namecards|ledger|pets)$/.exec(route!)?.[1];
     if (own) return [route!, lazy('내 기록', () => import('./pages/own.ts').then((x) => own === 'pets' ? x.petsPage() : own === 'ledger' ? x.ledgerPage() : x.namecardsPage()))];

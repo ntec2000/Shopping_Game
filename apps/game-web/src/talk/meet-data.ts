@@ -35,7 +35,7 @@ export function meetState(r: Room, x: Meet, by: string, now: number): MeetState 
 }
 /** 달력과 알림에 넣을 일정인지. 약속은 둘 다 좋다고 한 것만, 가게 예약은 확정된 것만 */
 export function settled(r: Room, e: ReturnType<typeof sharedOf>[number]): boolean {
-  if ('order' in e.content) return e.content.order === 'book' && e.content.way !== 'delivery' && stateOfOrder(readMine(e.content), readTheirs(sharedOf(r, ROOM_EVENT).find((a) => a.state_key === e.state_key && a.sender !== e.sender)?.content), Date.now()) === 'yes';
+  if ('order' in e.content) return e.content.order === 'book' && e.content.way !== 'delivery' && e.content.way !== 'gift' && stateOfOrder(readMine(e.content), readTheirs(sharedOf(r, ROOM_EVENT).find((a) => a.state_key === e.state_key && a.sender !== e.sender)?.content), Date.now()) === 'yes';
   if (!('meet' in e.content)) return true;
   return e.content.meet === true && sharedOf(r, ROOM_EVENT).some((a) => a.state_key === e.state_key && a.sender !== e.sender && a.content.meet === 'yes' && same(a.content, e.content));
 }

@@ -54,6 +54,7 @@ function resting(c: MatrixClient, room: Room) {
 /** 보고 있지 않은 방의 새 글을 알린다. 화면이 열려 있을 때. 앱을 닫았을 때는 push.ts */
 function alertMsg(room: Room, m: Msg) {
   if (!client || roomHidden(client, room) || resting(client, room)) return;
+  const to = (m.content?.['com.kkakkabatalk.order'] as { to?: string } | null | undefined)?.to; if ((to === 'order' || to === 'ask') && client.account.get('com.kkakkabatalk.shop_center')?.[to] === false) return; // 판매자센터에서 끈 알림
   if (m.content?.[SUMMON] && client.account.get(SUMMON)?.off === true) return; // 긴급 호출 알림을 끈 사람에게는 카드만 남긴다
   const me = client.session.userId, open = twins(client.rooms, room, me).some((r) => location.hash === roomHref(r.id));
   if (open && !document.hidden) return;
