@@ -5,7 +5,8 @@ import { openModal } from '../ui/modal.ts';
 import { icBack } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
-import { fullId, kindOf, MAX_FILE, others, roomTitle, stateOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { findId } from '../talk/nick.ts';
+import { kindOf, MAX_FILE, others, roomTitle, stateOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
 import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
@@ -232,7 +233,7 @@ export function roomPage(id: string): Page {
     const c = client, r = c?.rooms.get(id); if (!c || !r) return;
     const me = c.session.userId, ids = [me, ...others(r, me)], fix = streakRepair(c, r);
     const guest = h('input', { class: 'inp', 'aria-label': '초대할 친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
-    const invite = actBtn('초대', '', async () => { const x = fullId(guest.value, me); if (!x || ids.includes(x)) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; } await c.invite(r.id, x); m.close(); toast('초대했어요'); });
+    const invite = actBtn('초대', '', async () => { const x = await findId(c, guest.value); if (!x || ids.includes(x)) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; } await c.invite(r.id, x); m.close(); toast('초대했어요'); });
     const leave = h('div', {}, menuRow('대화방 나가기', async () => {
       set(leave, h('p', {}, '내 채팅 목록에서 대화가 사라져요. 다시 보려면 초대를 받아야 해요.'), actBtn('나가기', 'btn--block', async () => { for (const x of parts(c)) await c.leave(x.id); m.close(); location.hash = '#/talk'; }));
     }, 'is-danger'));

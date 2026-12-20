@@ -1,0 +1,54 @@
+<?php
+declare(strict_types=1);
+// php deploy/talk/tests/HandleTest.php (DB·서버 필요 없음, 가짜 Synapse)
+require __DIR__ . '/../talk-api/Handle.php';
+
+$fail = 0; $pass = 0;
+$check = function (bool $ok, string $n) use (&$fail, &$pass) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+$dir = sys_get_temp_dir() . '/talk-handle-' . bin2hex(random_bytes(4));
+$cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'dir' => $dir]; $profile = null;
+$asked = [];
+$http = function (string $m, string $url, string $tok) use (&$profile, &$asked) {
+    if (str_ends_with($url, '/whoami')) return match ($tok) { 'token-of-minsu' => [200, ['user_id' => '@minsu:talk.test']], 'token-of-kakao' => [200, ['user_id' => '@kakao_123:talk.test']], default => [401, null] };
+    if (str_contains($url, '/username_available')) { $asked[] = $tok; return str_ends_with($url, '=somebody') ? [400, ['errcode' => 'M_USER_IN_USE']] : [200, ['available' => true]]; }
+    return [$profile ?? (str_ends_with($url, rawurlencode('@minsu:talk.test')) ? 200 : 403), []]; // 같은 방이 없는 사람의 프로필은 403
+};
+$now = 1_800_000_000; $day = 86400;
+$run = function (array $q, string $who = 'minsu', array $hh = [], string $m = 'POST') use ($cfg, $http, &$now) { $now += 60; return (new Handle($cfg, $http))->handle($m, $hh + ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode($q), '10.0.0.1', $now); };
+
+$check($run(['set' => 'starlight'], 'minsu', [], 'GET')[0] === 405, 'POST만');
+$check($run(['set' => 'starlight'], 'minsu', ['origin' => 'https://evil.test'])[0] === 403, '다른 Origin 거절');
+$check($run(['set' => 'starlight'], 'nobody')[0] === 401 && $run(['set' => 'starlight'], 'minsu', ['authorization' => ''])[0] === 401, '로그인해야 바꿈');
+$check($run([])[0] === 400 && $run(['what' => 1])[0] === 400, '모르는 요청 거절');
+foreach (['abc', 'Abcd', '1abc', 'ab cd', 'ab-cd', "abcd\n", str_repeat('a', 21), '한글이름', null, ['abcd']] as $bad) $check($run(['set' => $bad])[0] === 422, '모양이 틀린 아이디: ' . json_encode($bad));
+foreach (['admin', 'kkakkabatalk', 'my_kkakkaba', 'kakao_999', 'official'] as $bad) $check($run(['set' => $bad])[1]['code'] === 'RESERVED', "막은 아이디: $bad");
+$check($run(['set' => 'minsu'], 'kakao')[0] === 409, '남의 원래 아이디는 못 씀');
+$adm = fn (string $h) => (new Handle($cfg + ['adminToken' => 'admin-token-xyz'], $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer token-of-kakao'], json_encode(['set' => $h]), '10.0.0.3', $now);
+$check($adm('somebody')[0] === 409 && $asked === ['admin-token-xyz'], '관리자 토큰이 있으면 톡 서버에 바로 확인');
+$profile = 500; $check($run(['set' => 'starlight'])[0] === 502, '겹치는지 확인하지 못하면 바꾸지 않음'); $profile = null;
+
+$check($run(['set' => 'starlight'], 'kakao') === [200, ['handle' => 'starlight']], '아이디 정하기');
+$check($run(['set' => 'starlight'])[0] === 409, '남이 쓰는 아이디는 못 씀');
+$check($run(['find' => 'starlight'])[1] === ['user' => '@kakao_123:talk.test'], '새 아이디로 찾기');
+$check($run(['find' => 'nobody_here'])[0] === 404, '없는 아이디');
+$check(json_encode($run(['names' => ['@kakao_123:talk.test', '@minsu:talk.test', 3]])[1]) === '{"names":{"@kakao_123:talk.test":"starlight"}}', '여럿의 아이디 한 번에');
+$check($run(['login' => 'starlight'], 'x', ['authorization' => ''])[0] === 404, '간편 로그인 계정의 원래 아이디는 로그인 전에 알려 주지 않음');
+$check($run(['free' => 'starlight'], 'x', ['authorization' => ''])[1] === ['free' => false] && $run(['free' => 'moonlight'], 'x', ['authorization' => ''])[1] === ['free' => true], '가입할 때 겹침 확인');
+$check($run(['set' => 'moonlight'], 'kakao')[1]['code'] === 'WAIT', '7일 안에는 다시 못 바꿈');
+$now += 8 * $day;
+$check($run(['set' => 'moonlight'], 'kakao')[0] === 200 && $run(['find' => 'starlight'])[0] === 404, '7일 뒤 바꾸면 옛 아이디로는 못 찾음');
+$check($run(['set' => 'starlight'])[0] === 409, '놓은 아이디는 30일 동안 남이 못 가져감');
+$now += 31 * $day;
+$check($run(['set' => 'starlight'])[0] === 200, '30일 뒤에는 쓸 수 있음');
+$check($run(['login' => 'starlight'], 'x', ['authorization' => ''])[1] === ['user' => '@minsu:talk.test'], '새 아이디로 로그인');
+$now += 8 * $day;
+$check($run(['set' => 'minsu']) === [200, ['handle' => null]] && $run(['find' => 'starlight'])[0] === 404, '원래 아이디로 되돌리기');
+$check(($run(['find' => 'minsu'])[0] === 404) && $run(['free' => 'minsu'], 'x', ['authorization' => ''])[1] === ['free' => false], '앱을 연 사람의 원래 아이디는 맡아 둠');
+$check($run(['drop' => true], 'kakao')[0] === 200 && $run(['set' => 'moonlight'])[0] === 409 && $run(['set' => 'moonlight'], 'kakao')[0] === 200, '탈퇴하면 놓고, 비밀번호가 틀려 멈추면 되찾음');
+file_put_contents("$dir/handles.json", '{broken'); $check($run(['set' => 'sunlight'])[0] === 503 && file_get_contents("$dir/handles.json") === '{broken', '파일이 손상되면 덮어쓰지 않음');
+for ($i = 0; $i < 11; $i++) $r = (new Handle($cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer token-of-minsu'], '{"set":"ab"}', '10.0.0.2', $now);
+$check($r[0] === 429, '너무 자주 바꾸기 막음');
+
+array_map('unlink', array_merge(glob("$dir/rate/*") ?: [], array_filter(glob("$dir/*") ?: [], 'is_file'))); @rmdir("$dir/rate"); @rmdir($dir);
+echo "handle: $pass passed, $fail failed\n";
+exit($fail ? 1 : 0);

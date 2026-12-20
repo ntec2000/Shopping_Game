@@ -8,6 +8,7 @@ import { facePicker } from '../talk/face-pick.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
+import { myIdRow } from '../talk/nick.ts';
 import { actBtn, client, end, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
 import { likes, saveLikes } from '../talk/room-tools.ts';
@@ -36,7 +37,7 @@ const day = (at: number) => new Date(at).toLocaleDateString(locale(), { dateStyl
 /** 이름과 사진 */
 function profileForm(c: MatrixClient, label: string, done: () => void) {
   const name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: c.me.name });
-  return [...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), actBtn(label, 'btn--block', async () => {
+  return [...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), myIdRow(c), actBtn(label, 'btn--block', async () => {
     const v = name.value.trim(); if (!v) throw new KitError('invalid', '이름을 적어 주세요.');
     if (v !== c.me.name) await c.setName(v);
     done();

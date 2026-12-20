@@ -5,6 +5,7 @@ import { friendList } from './kit/contacts.ts';
 import { befriend, blockedOf, friendsOf } from './friends.ts';
 import { actBtn, avatar, roomHref, shortId } from './session.ts';
 import { secretRoom } from './kit/secure.ts';
+import { findId, isNick } from './nick.ts';
 import { fullId, others, type MatrixClient } from './matrix.ts';
 
 /** 내 친구와 같은 방에 있는 사람 (차단한 사람 빼고) */
@@ -30,9 +31,10 @@ export function openNewChat(c: MatrixClient) {
     m.close(); location.hash = roomHref(room);
   });
   const update = () => { go.disabled = !picked.size; name.hidden = picked.size < 2; go.textContent = tr(picked.size > 1 ? `${picked.size}명과 단체 대화 시작` : picked.size ? '대화 시작' : '친구를 골라 주세요'); };
+  let found: { v: string; id: string | null } | null = null, wait = 0; // 새로 정한 아이디는 서버에 물어봐야 안다
   const draw = () => {
-    const v = q.value.trim().toLowerCase(), rows = all.filter((x) => !v || x.name.toLowerCase().includes(v) || x.id.includes(v));
-    const typed = v ? fullId(v, c.session.userId) : null; // 목록에 없는 아이디도 바로 고를 수 있다
+    const v = q.value.trim().toLowerCase(), rows = all.filter((x) => !v || x.name.toLowerCase().includes(v) || x.id.includes(v) || shortId(x.id, c.session.userId).includes(v));
+    const typed = found?.v === v ? found.id : v && !isNick(v.replace(/^@/, '')) ? fullId(v, c.session.userId) : null; // 목록에 없는 아이디도 바로 고를 수 있다
     if (typed && typed !== c.session.userId && !all.some((x) => x.id === typed)) rows.push({ id: typed, name: shortId(typed, c.session.userId) });
     set(list, ...rows.slice(0, 200).map((x) => {
       const box = h('input', { type: 'checkbox', checked: picked.has(x.id) });
@@ -40,7 +42,7 @@ export function openNewChat(c: MatrixClient) {
       return h('li', {}, h('label', { class: 'talk-row' }, avatar(x.name, x.avatar, x.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(x.name)), h('small', {}, raw(shortId(x.id, c.session.userId)))), box));
     }), rows.length ? null : h('li', { class: 'empty' }, '찾는 친구가 없어요. 아이디를 모두 넣으면 바로 부를 수 있어요.'));
   };
-  q.addEventListener('input', draw);
+  q.addEventListener('input', () => { draw(); clearTimeout(wait); const v = q.value.trim().toLowerCase(); if (isNick(v.replace(/^@/, ''))) wait = window.setTimeout(() => void findId(c, v).then((id) => { found = { v, id }; if (q.value.trim().toLowerCase() === v) draw(); }), 400); });
   const m = openModal(h('section', { class: 'sheet talk-ask talk-pick' }, h('h2', {}, '새 대화'), q, list, name, secretRow, go), { label: '새 대화' });
   draw(); update();
 }
@@ -49,7 +51,7 @@ export function openNewChat(c: MatrixClient) {
 export function openAddFriend(c: MatrixClient, preset = '') {
   const input = h('input', { class: 'inp', 'aria-label': '친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true, value: preset });
   const find = async (then: (id: string) => Promise<unknown>) => {
-    const id = fullId(input.value, c.session.userId);
+    const id = await findId(c, input.value);
     if (!id || id === c.session.userId) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; }
     await befriend(c, id); await then(id); m.close();
   };

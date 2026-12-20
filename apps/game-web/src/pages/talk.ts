@@ -137,7 +137,7 @@ export const openMyCode = () => { if (client) openMyQr(client.session.userId); }
 function openSettings(c: MatrixClient) {
   const go = (fn: () => Promise<unknown>) => async () => { m.close(); await fn(); };
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'),
-    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('개인정보와 약관', go(async () => { location.hash = '#/my-info'; })), menuRow('친한 친구', go(async () => openClose(c)))),
+    menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('아이디 바꾸기', go(async () => { const x = await import('../talk/nick.ts'); await x.askNicks([c.session.userId]); x.openMyId(c); })), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('개인정보와 약관', go(async () => { location.hash = '#/my-info'; })), menuRow('친한 친구', go(async () => openClose(c)))),
     menuGroup('알림과 잠금',
       menuRow('보안 점검', go(async () => { location.hash = '#/security'; })),
       menuRow(pushOn() ? '앱을 닫았을 때 알림 끄기' : '앱을 닫아도 알림 받기', go(async () => togglePush(c))),
@@ -173,8 +173,9 @@ export function friendsPage(): Page {
       b.className = 'talk-row'; return h('li', {}, b);
     };
     const drawList = () => {
-      const q = search.value.trim(), mine = friendList(data, names, blocked, q);
-      const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && (!q || f.name.toLowerCase().includes(q.toLowerCase()) || id.includes(q.toLowerCase()))).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
+      const q = search.value.replace(/\s+/g, '').toLowerCase(), fits = (id: string, name: string) => !q || name.replace(/\s+/g, '').toLowerCase().includes(q) || id.includes(q) || shortId(id, me).includes(q);
+      const mine = friendList(data, names, blocked).filter((f) => fits(f.id, f.name));
+      const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && fits(id, f.name)).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
       const maybe = q ? [] : maybeFriends(c);
       const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
       const favs = mine.filter((f) => f.fav), rest = mine.filter((f) => !f.fav), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, shortId(f.id, me))));

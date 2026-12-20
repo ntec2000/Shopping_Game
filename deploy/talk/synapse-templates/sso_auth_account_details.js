@@ -5,6 +5,8 @@ async function usable() {
   try {
     const r = await fetch('check?username=' + encodeURIComponent(field.value), { credentials: 'same-origin' });
     if (r.ok && (await r.json()).available !== true) return say('이미 쓰고 있거나 쓸 수 없는 아이디예요. 다른 아이디를 적어 주세요.', true);
+    const n = await fetch('/talk-api/my-id.php', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ free: field.value }) }); // 다른 사람이 새로 정한 아이디와 겹치지 않게
+    if (n.ok && (await n.json()).free === false) return say('이미 쓰고 있거나 쓸 수 없는 아이디예요. 다른 아이디를 적어 주세요.', true);
   } catch { /* 확인하지 못해도 서버가 가입할 때 다시 확인한다 */ }
   return say('쓸 수 있는 아이디예요.', false);
 }

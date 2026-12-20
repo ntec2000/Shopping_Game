@@ -12,6 +12,7 @@ import { isQuiet, readQuiet, readSet, W_QUIET, W_SET } from './work-data.ts';
 import { deviceLabel, LOGINS, readLogins } from './kit/secure.ts';
 import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
+import { askNicks, forgetNicks, loginId, nickOf } from './nick.ts';
 import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
@@ -40,6 +41,7 @@ function begin(s: Session) {
   mine.openCrypt = async () => { const x = await (await import('./crypt.ts')).startCrypt({ session: s, call: (...a) => mine.call(...a), getAccount: (t) => mine.account.get(t), setAccount: (t, v) => mine.setAccount(t, v) }); mark = ours(s)?.mark ?? ''; return x; };
   mine.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
+  void askNicks([s.userId]);
   void client.start();
   void import('./push.ts').then((x) => { if (client === mine) x.renewPush(mine); }).catch(() => {});
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
@@ -66,7 +68,7 @@ function alertMsg(room: Room, m: Msg) {
 export function end() {
   if (client) try { dropSession(client.session.token); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
-  dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); const k = client && ours(client.session); if (k && k.mark === mark) { forgetDevice(); dropStore(k.user, k.id); } client = null; faces.clear(); leaveShop();
+  dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); const k = client && ours(client.session); if (k && k.mark === mark) { forgetDevice(); dropStore(k.user, k.id); } client = null; faces.clear(); forgetNicks(); leaveShop();
   try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
 }
@@ -131,7 +133,7 @@ function loginForm(): HTMLElement {
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
     void withBusy(btn, async () => {
       try {
-        const s = await MatrixClient.login(id.value.trim(), pw.value, '', deviceFor(id.value));
+        const who = await loginId(id.value), s = await MatrixClient.login(who, pw.value, '', deviceFor(who));
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
         await dropped(c.dropOthers(pw.value));
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }
@@ -179,8 +181,8 @@ export const time = (ts: number) => ts ? new Intl.DateTimeFormat(locale(), new D
 export const txnId = () => `kkb${Date.now()}.${Math.random().toString(36).slice(2)}`;
 /** CSP(img-src 'self' data:)에 맞춰 blob: 대신 data:로 */
 export const dataUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
-/** 우리 서버 아이디는 짧게: @minsu:kkakkabatalk.com → @minsu */
-export const shortId = (id: string, me: string) => (id.endsWith(me.slice(me.indexOf(':'))) ? id.slice(0, id.indexOf(':')) : id);
+/** 우리 서버 아이디는 짧게: @minsu:kkakkabatalk.com → @minsu. 새로 정한 아이디가 있으면 그것을 */
+export const shortId = (id: string, me: string) => { if (!id.endsWith(me.slice(me.indexOf(':')))) return id; const n = nickOf(id); return n ? `@${n}` : id.slice(0, id.indexOf(':')); };
 export const draftKeyOf = (me: string, room: string) => `kkb-draft:${encodeURIComponent(me)}:${encodeURIComponent(room)}`;
 export const roomHref = (id: string) => `#/talk/r/${encodeURIComponent(id)}`;
 /** data URL(줄인 JPEG) → 올릴 파일 */

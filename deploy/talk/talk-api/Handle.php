@@ -1,0 +1,135 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/LocalHttp.php';
+
+/**
+ * 내가 정한 아이디. 톡 서버의 원래 아이디는 바꿀 수 없어, 겹치지 않는 새 이름을 원래 아이디에 이어 둔다.
+ * 누구의 이름을 바꿀지는 화면이 보낸 값이 아니라 로그인 토큰으로만 정한다. 토큰과 이름은 기록하지 않는다.
+ * 놓은 이름은 30일 동안 원래 주인만 다시 쓸 수 있다(남이 바로 가져가 사칭하지 못하게).
+ * shortcut: 파일 하나에 모두 적는다, 회원이 1만 명을 넘으면 DB로 옮긴다
+ */
+final class Handle
+{
+    private const HOLD = 30 * 86400, WAIT = 7 * 86400, FOREVER = 9_000_000_000;
+    /** 운영자처럼 보이는 이름과, 간편 로그인이 저절로 붙이는 앞머리 */
+    private const RESERVED = '/^(admin|administrator|root|system|support|help|helpdesk|official|operator|manager|master|staff|security|moderator|notice|webmaster|postmaster|pathfinder.*|.*(kkakkaba|kakkaba|kkagkkaba).*|(kakao|naver|google)_.*)$/';
+    /** @var callable(string $method, string $url, string $token, ?array $data): array{0:int,1:?array} */
+    private $http;
+
+    /** @param array{synapse:string, origin:string, dir:string, adminToken?:string} $cfg */
+    public function __construct(private readonly array $cfg, ?callable $http = null) { $this->http = $http ?? [LocalHttp::class, 'request']; }
+
+    public static function valid(mixed $h): bool { return is_string($h) && preg_match('/^[a-z][a-z0-9_]{3,19}$/D', $h) === 1; }
+
+    /** @return array{0:int,1:array} [HTTP 상태, 응답] */
+    public function handle(string $method, array $headers, string $body, string $ip, int $now): array
+    {
+        try {
+            if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
+            if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요')];
+            if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
+            $q = strlen($body) <= 60_000 ? json_decode($body, true) : null;
+            if (!is_array($q) || count($q) !== 1) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            $do = (string) array_key_first($q); $v = $q[$do];
+            if ($do === 'login' || $do === 'free') { // 로그인 전: 비밀번호로 들어오는 계정의 원래 아이디, 가입할 때 겹치는지
+                if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'ip:' . $ip, 20, $now)) return self::slow();
+                $u = self::valid($v) ? $this->read()[$v]['u'] ?? null : null;
+                if ($do === 'free') return [200, ['free' => !self::valid($v) || !isset($this->read()[$v])]];
+                return $u !== null && preg_match('/^@(kakao|naver|google)_/', $u) !== 1 ? [200, ['user' => $u]] : [404, self::err('NOT_FOUND', '없는 아이디예요')];
+            }
+            if (!in_array($do, ['find', 'names', 'set', 'drop'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
+            if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'all:' . $ip, 120, $now)) return self::slow();
+            $base = rtrim($this->cfg['synapse'], '/') . '/_matrix/client/v3';
+            [$s, $who] = ($this->http)('GET', "$base/account/whoami", $m[1], null);
+            if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
+            $me = $who['user_id'] ?? null;
+            if ($s !== 200 || !is_string($me) || !str_contains($me, ':')) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
+            if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', ($do === 'set' || $do === 'drop' ? 'set:' : 'me:') . $me, $do === 'set' || $do === 'drop' ? 10 : 60, $now)) return self::slow();
+
+            [$own, $server] = explode(':', substr($me, 1), 2);
+            if ($do !== 'drop') $this->keepOwn($own, $me);
+            if ($do === 'find') {
+                $u = self::valid($v) ? $this->read()[$v]['u'] ?? null : null;
+                return $u === null ? [404, self::err('NOT_FOUND', '없는 아이디예요')] : [200, ['user' => $u]];
+            }
+            if ($do === 'names') {
+                if (!is_array($v) || count($v) > 200) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+                $by = [];
+                foreach ($this->read() as $h => $x) if ($x['u'] !== null) $by[$x['u']] = (string) $h;
+                $out = [];
+                foreach ($v as $u) if (is_string($u) && isset($by[$u])) $out[$u] = $by[$u];
+                return [200, ['names' => (object) $out]];
+            }
+            $back = $do === 'set' && $v === $own; // 원래 아이디를 적으면 처음으로 되돌린다
+            if ($do === 'set' && !$back) {
+                if (!self::valid($v)) return [422, self::err('BAD_HANDLE', '영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.')];
+                if (preg_match(self::RESERVED, $v) === 1) return [422, self::err('RESERVED', '쓸 수 없는 아이디예요. 다른 아이디를 적어 주세요.')];
+                // 남의 원래 아이디인지: 관리자 토큰이 있으면 서버에 바로 묻고, 없으면 프로필이 보이는지로 안다(모르는 사람은 403).
+                // 한 번이라도 앱을 연 사람의 원래 아이디는 keepOwn이 맡아 두어 여기까지 오지 않아도 막힌다
+                $admin = (string) ($this->cfg['adminToken'] ?? '');
+                [$s, $r] = $admin !== '' ? ($this->http)('GET', rtrim($this->cfg['synapse'], '/') . "/_synapse/admin/v1/username_available?username=$v", $admin, null)
+                    : ($this->http)('GET', "$base/profile/" . rawurlencode("@$v:$server"), $m[1], null);
+                if ($admin !== '' ? $s === 400 && ($r['errcode'] ?? '') === 'M_USER_IN_USE' : $s === 200) return self::taken();
+                if ($admin !== '' ? $s !== 200 : !in_array($s, [403, 404], true)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+            }
+            return $this->write(fn (array &$all) => $this->change($all, $me, $own, $do === 'set' && !$back ? $v : null, $do === 'drop', $now));
+        } catch (\Throwable $t) {
+            error_log('[talk-api] handle 실패: ' . get_class($t));
+            return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
+        }
+    }
+
+    /** 앱을 연 사람의 원래 아이디를 맡아 둔다: 남이 같은 이름을 새 아이디로 가져가 그 사람인 척하지 못하게 */
+    private function keepOwn(string $own, string $me): void
+    {
+        if (!self::valid($own)) return;
+        $row = ['u' => null, 'k' => hash('sha256', $me), 'at' => self::FOREVER]; $now = $this->read()[$own] ?? null;
+        if ($now === null || ($now !== $row && $now['k'] === $row['k'])) $this->write(function (array &$all) use ($own, $row, $now) { if (($all[$own] ?? null) === $now) $all[$own] = $row; return []; });
+    }
+    /** $new가 null이면 놓기만 한다. 탈퇴($leaving)는 기다리지 않고 놓는다 */
+    private function change(array &$all, string $me, string $own, ?string $new, bool $leaving, int $now): array
+    {
+        $key = hash('sha256', $me);
+        foreach ($all as $h => $x) if ($x['u'] === null && $x['at'] + self::HOLD <= $now) unset($all[$h]);
+        $old = null;
+        foreach ($all as $h => $x) if ($x['u'] === $me) $old = (string) $h;
+        if ($new === $old && !$leaving) return [200, ['handle' => $old]];
+        if ($new !== null && isset($all[$new]) && $all[$new]['k'] !== $key) return self::taken();
+        if ($old !== null && !$leaving && ($left = $all[$old]['at'] + self::WAIT - $now) > 0) return [429, self::err('WAIT', '아이디는 바꾼 뒤 7일이 지나야 다시 바꿀 수 있어요. ' . (int) ceil($left / 86400) . '일 남았어요.')];
+        if ($old !== null) $all[$old] = ['u' => null, 'k' => $key, 'at' => $now];
+        if ($leaving && isset($all[$own]) && $all[$own]['k'] === $key) $all[$own]['at'] = $now;
+        if ($new !== null) $all[$new] = ['u' => $me, 'k' => $key, 'at' => $now];
+        return [200, ['handle' => $new]];
+    }
+
+    private function read(): array { return $this->locked(LOCK_SH, fn () => $this->load()); }
+    private function write(callable $f): array
+    {
+        return $this->locked(LOCK_EX, function () use ($f) {
+            $all = $was = $this->load(); $out = $f($all);
+            if ($all === $was) return $out;
+            $tmp = $this->cfg['dir'] . '/new.json'; $s = json_encode((object) $all, JSON_THROW_ON_ERROR);
+            if (file_put_contents($tmp, $s) !== strlen($s) || !rename($tmp, $this->cfg['dir'] . '/handles.json')) throw new \RuntimeException('STORAGE');
+            return $out;
+        });
+    }
+    private function locked(int $how, callable $f): array
+    {
+        LocalHttp::directory($this->cfg['dir']);
+        $l = fopen($this->cfg['dir'] . '/lock', 'c');
+        if ($l === false || !flock($l, $how)) throw new \RuntimeException('STORAGE');
+        try { return $f(); } finally { flock($l, LOCK_UN); fclose($l); }
+    }
+    /** 파일이 손상됐으면 빈 목록으로 보지 않고 멈춘다: 남의 아이디를 다시 나눠 주지 않게 */
+    private function load(): array
+    {
+        $f = $this->cfg['dir'] . '/handles.json';
+        if (!is_file($f)) return [];
+        $x = json_decode((string) file_get_contents($f), true);
+        return is_array($x) ? $x : throw new \RuntimeException('STORAGE');
+    }
+    private static function taken(): array { return [409, self::err('TAKEN', '이미 쓰고 있거나 쓸 수 없는 아이디예요. 다른 아이디를 적어 주세요.')]; }
+    private static function slow(): array { return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')]; }
+    private static function err(string $code, string $msg): array { return ['code' => $code, 'message' => $msg]; }
+}

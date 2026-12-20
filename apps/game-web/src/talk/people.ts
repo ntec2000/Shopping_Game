@@ -4,11 +4,13 @@ import { openModal } from '../ui/modal.ts';
 import { addFriend, removeFriend, rename, setFlag, type FriendsData } from './kit/contacts.ts';
 import { friendExtras } from './people-more.ts';
 import { friendsOf, saveFriends, setBlocked } from './friends.ts';
-import { actBtn, avatar, roomHref } from './session.ts';
+import { askNicks } from './nick.ts';
+import { actBtn, avatar, roomHref, shortId } from './session.ts';
 import type { MatrixClient } from './matrix.ts';
 
 export function openPerson(c: MatrixClient, id: string, name: string, face?: string) {
   const d = friendsOf(c), f = d.friends[id], about = h('div', { class: 'talk-world' }, '');
+  const idLine = h('p', { class: 'muted' }), drawId = () => set(idLine, raw(shortId(id, c.session.userId))); drawId(); void askNicks([id]).then(drawId);
   let closed = false, cleanup = () => {};
   const save = async (next: FriendsData, done: string) => { await saveFriends(c, next); m.close(); toast(done); };
   const label = h('input', { class: 'inp', maxlength: 20, value: f?.name ?? '', placeholder: name });
@@ -16,7 +18,7 @@ export function openPerson(c: MatrixClient, id: string, name: string, face?: str
     set(danger, h('p', {}, '이 사람의 메시지와 초대를 받지 않아요. 친구 화면 맨 아래에서 풀 수 있어요.'), actBtn('차단하기', 'btn--block', async () => { await setBlocked(c, id, true); m.close(); toast('차단했어요'); }));
   }));
   const m = openModal(h('div', { class: 'sheet talk-ask' },
-    h('div', { class: 'talk-face' }, avatar(name, face)), h('h2', {}, raw(f?.name ?? name)), h('p', { class: 'muted' }, id), ...friendExtras(c, id, (to) => { m.close(); location.hash = to; }), about,
+    h('div', { class: 'talk-face' }, avatar(name, face)), h('h2', {}, raw(f?.name ?? name)), idLine, ...friendExtras(c, id, (to) => { m.close(); location.hash = to; }), about,
     actBtn('대화하기', 'btn--block', async () => { const room = await c.openDm(id); m.close(); location.hash = roomHref(room); }),
     f ? h('div', { class: 'talk-mine' },
       actBtn(f.fav ? '즐겨찾기 풀기' : '즐겨찾기', 'btn--sm btn--ghost', () => save(setFlag(d, id, 'fav', !f.fav), f.fav ? '즐겨찾기를 풀었어요' : '즐겨찾기에 넣었어요')),
