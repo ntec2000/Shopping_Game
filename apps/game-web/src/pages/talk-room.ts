@@ -23,7 +23,8 @@ import { applyLook, bodyNodes, firstUnread, openLook, player } from '../talk/msg
 import { cheerCard } from '../talk/cheer.ts';
 import { giftCard } from '../talk/gift.ts';
 import { meetCard } from '../talk/meet.ts';
-import { orderCard } from '../talk/shop-order.ts';
+import { adviceOn, openAdvice, switchAdvice } from '../talk/advice-ui.ts';
+import { orderCard, shopGiftCard } from '../talk/shop-order.ts';
 import { emoCard } from '../talk/emoticon.ts';
 import { summonCard } from '../talk/summon.ts';
 import { friendsOf } from '../talk/friends.ts';
@@ -76,6 +77,7 @@ export function roomPage(id: string): Page {
   const parts = (c: MatrixClient): Room[] => { const r = c.rooms.get(id); return r ? twins(c.rooms, r, c.session.userId) : []; };
   const target = (c: MatrixClient) => parts(c)[0]?.id ?? id;
 
+  const tips = actBtn('✨ 답장 조언', 'btn--ghost btn--sm talk-tips', async () => { const c = client, r = c?.rooms.get(target(c)); if (c && r) openAdvice(c, r, (t) => { input.value = t; input.dispatchEvent(new Event('input')); input.focus(); }); });
   clip.addEventListener('click', () => pick.click());
   const sendOne = async (c: MatrixClient, f: File) => {
     if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
@@ -253,7 +255,7 @@ export function roomPage(id: string): Page {
           m.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, `최근 ${req.count}개 요약`), h('ul', { class: 'talk-ai' }, ...summaryLines(text).map((x) => h('li', {}, x))), h('p', { class: 'muted' }, 'AI 요약이라 빠지거나 틀린 내용이 있을 수 있어요.')), { label: '대화 요약' });
         }), menuRow('대화 내보내기', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.exportChat(parts(c), me); })),
       menuGroup('함께 하기', r.encrypted ? null : menuRow('투표 만들기', async () => { m.close(); openPoll(c, target(c)); }), r.encrypted || !r.title ? null : menuRow('주제별 대화', async () => { const x = await import('./club-home.ts'); m.close(); x.openTopics(c, r); }), fix ? menuRow('끊긴 불꽃 되살리기', async () => { await fix(); m.close(); }) : null, r.encrypted || (!r.title && !linkOpen(r)) ? null : menuRow('초대 링크', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); })),
-      menuGroup('나에게만 적용', menuRow(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }), menuRow('키워드 알림', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }), menuRow(r.fav ? '목록 고정 풀기' : '목록 위에 고정', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }), r.encrypted || !featureOn('translate') ? null : menuRow(autoTr(r) ? '자동 번역 끄기' : '자동 번역 켜기', async () => { await c.setAccount(TRANSLATE, { on: !autoTr(r) }, r.id); trStop = false; m.close(); paint(); }), menuRow('배경·글자 크기', async () => { m.close(); openLook(el); }), r.encrypted ? null : menuRow('추천 카드', async () => { m.close(); openCtxSetting(); })),
+      menuGroup('나에게만 적용', menuRow(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }), r.encrypted ? null : menuRow(adviceOn(c) ? '답장 조언 끄기' : '답장 조언 켜기', async () => { m.close(); switchAdvice(c); }), menuRow('키워드 알림', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }), menuRow(r.fav ? '목록 고정 풀기' : '목록 위에 고정', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }), r.encrypted || !featureOn('translate') ? null : menuRow(autoTr(r) ? '자동 번역 끄기' : '자동 번역 켜기', async () => { await c.setAccount(TRANSLATE, { on: !autoTr(r) }, r.id); trStop = false; m.close(); paint(); }), menuRow('배경·글자 크기', async () => { m.close(); openLook(el); }), r.encrypted ? null : menuRow('추천 카드', async () => { m.close(); openCtxSetting(); })),
       menuGroup('방 관리', r.encrypted ? null : menuRow('방 설정', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSettings(c, r); }), r.encrypted ? null : menuRow('채널·참여자 관리', async () => { m.close(); plus?.manage(c, r); }), leave)), { label: '대화방 정보' });
   });
 
@@ -357,7 +359,7 @@ export function roomPage(id: string): Page {
       const cont = near(msgs[at - 1]) && m.id !== newFrom && !newDay, tail = !near(msgs[at + 1]) || counts[at + 1] !== n;
       const role = room.encrypted ? '' : roles(room).users[m.sender] ?? '', can = !m.deleted && !picked && !plus?.isState(m);
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
-      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
+      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? shopGiftCard(m) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
@@ -389,7 +391,7 @@ export function roomPage(id: string): Page {
     if (!r.encrypted && plus?.readOnly(r, me)) return [top, log, down, ...(picked ? [pickBar] : []), h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
     if (picked) return [top, log, down, pickBar];
     smile.hidden = r.encrypted; if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
-    return [top, log, down, sending, replyBar, names, ...(plus ? [plus.typing] : []), lengthHint, form];
+    return [top, log, down, sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);

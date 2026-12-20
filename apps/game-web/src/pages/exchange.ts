@@ -1,3 +1,4 @@
+import { TALK } from '../talk/flag.ts';
 import { api, type Coupon, type ExchangeItem, type LinkCode, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtNum, h, set, toast, withBusy, tr } from '../ui/dom.ts';
@@ -55,33 +56,40 @@ export function exchangePage(): Page {
 
   function linkSection(sum: RewardSummary) {
     if (sum.linked) return h('section', { class: 'sheet link-ok' }, h('p', {}, h('b', {}, '까까바 앱과 연결됨'), ' 포인트와 할인권이 회원 계정에 쌓여요.'));
-    const box = h('div', { class: 'lk__code', 'aria-live': 'polite' });
-    const btn = h('button', { class: 'btn btn--block', type: 'button' }, '연결 코드 받기');
-    btn.addEventListener('click', () => withBusy(btn, async () => {
-      try { show(await api.linkCode()); } catch (e) { showError(e); }
-    }));
-    const show = (c: LinkCode) => {
-      if (c.linked || !c.code || !c.expiresAt) { void load(); return; }
-      const exp = Date.parse(c.expiresAt);
-      const left = h('span', { class: 'num' });
-      const tick = () => { const ms = exp - Date.now(); left.textContent = tr(ms > 0 ? `${fmtClock(ms)} 남음` : '만료됨 · 새 코드를 받아 주세요'); };
-      tick(); stop(); stop = everySecond(tick);
-      const copy = h('button', { class: 'btn btn--ghost', type: 'button' }, '복사');
-      copy.addEventListener('click', () => { void navigator.clipboard?.writeText(c.code!).catch(() => {}); toast('연결 코드를 복사했어요'); });
-      box.replaceChildren(h('code', { class: 'lk__big' }, c.code), h('div', { class: 'lk__row' }, left, copy),
-        h('div', { class: 'lk__qr' }, qrImg(c.code, `연결 코드 ${c.code} QR`, 120), h('small', { class: 'muted' }, 'PC에서 보고 있다면 휴대폰 카메라로 찍어 코드를 복사할 수 있어요. 까까바 앱에는 QR 읽기 기능이 없어서 코드는 직접 붙여 넣어 주세요.')));
-      btn.textContent = tr('새 코드 받기');
-    };
-    return h('section', { class: 'sheet lk', 'aria-labelledby': 'lk' },
-      h('div', { class: 'sheet__head' }, h('h2', { id: 'lk' }, '까까바 앱과 연결')),
-      h('ol', { class: 'lk__steps' },
-        h('li', {}, '아래에서 연결 코드를 받아요 (10분 동안 유효).'),
-        h('li', {}, '까까바 앱에 로그인한 뒤 내 정보 → 게임 포인트 연결에 코드를 입력해요.'),
-        h('li', {}, '연결되면 포인트와 보관 중인 할인권이 내 회원 계정으로 옮겨져요.')),
-      box, btn,
-      h('p', { class: 'muted' }, '연결하기 전에는 포인트가 이 기기에 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 연결해 주세요.'));
+    stop(); const k = linkBox(() => void load()); stop = k.stop; return k.el;
   }
 
   void load();
   return { el, title: '할인권 교환', dispose: () => stop() };
+}
+
+/** 까까바 앱과 연결하는 코드 상자. 포인트 보내기 화면도 쓴다 */
+export function linkBox(done: () => void): { el: HTMLElement; stop: () => void } {
+  let stop = () => {};
+  const box = h('div', { class: 'lk__code', 'aria-live': 'polite' });
+  const btn = h('button', { class: 'btn btn--block', type: 'button' }, '연결 코드 받기');
+  btn.addEventListener('click', () => withBusy(btn, async () => {
+    try { show(await api.linkCode()); } catch (e) { showError(e); }
+  }));
+  const show = (c: LinkCode) => {
+    if (c.linked || !c.code || !c.expiresAt) { done(); return; }
+    const exp = Date.parse(c.expiresAt);
+    const left = h('span', { class: 'num' });
+    const tick = () => { const ms = exp - Date.now(); left.textContent = tr(ms > 0 ? `${fmtClock(ms)} 남음` : '만료됨 · 새 코드를 받아 주세요'); };
+    tick(); stop(); stop = everySecond(tick);
+    const copy = h('button', { class: 'btn btn--ghost', type: 'button' }, '복사');
+    copy.addEventListener('click', () => { void navigator.clipboard?.writeText(c.code!).catch(() => {}); toast('연결 코드를 복사했어요'); });
+    box.replaceChildren(h('code', { class: 'lk__big' }, c.code), h('div', { class: 'lk__row' }, left, copy),
+      h('div', { class: 'lk__qr' }, qrImg(c.code, `연결 코드 ${c.code} QR`, 120), h('small', { class: 'muted' }, 'PC에서 보고 있다면 휴대폰 카메라로 찍어 코드를 복사할 수 있어요. 까까바 앱에는 QR 읽기 기능이 없어서 코드는 직접 붙여 넣어 주세요.')));
+    btn.textContent = tr('새 코드 받기');
+  };
+  const el = h('section', { class: 'sheet lk', 'aria-labelledby': 'lk' },
+    h('div', { class: 'sheet__head' }, h('h2', { id: 'lk' }, '까까바 앱과 연결')),
+    h('ol', { class: 'lk__steps' },
+      h('li', {}, '아래에서 연결 코드를 받아요 (10분 동안 유효).'),
+      h('li', {}, '까까바 앱에 로그인한 뒤 내 정보 → 게임 포인트 연결에 코드를 입력해요.'),
+      h('li', {}, TALK ? '연결되면 이 화면에서 포인트를 보낼 수 있어요.' : '연결되면 포인트와 보관 중인 할인권이 내 회원 계정으로 옮겨져요.')),
+    box, btn,
+    TALK ? null : h('p', { class: 'muted' }, '연결하기 전에는 포인트가 이 기기에 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 연결해 주세요.'));
+  return { el, stop: () => stop() };
 }

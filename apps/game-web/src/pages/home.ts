@@ -40,7 +40,7 @@ export function homePage(): Page {
     const up = lastPoints !== null && sum.points > lastPoints; lastPoints = sum.points;
     const amount = h('p', { class: `wallet__amount num${up ? ' is-up' : ''}` }, fmtPoint(sum.points));
     const go = a.todayClaimed
-      ? h('a', { class: 'btn btn--block', href: '#/exchange', role: 'button' }, '할인권으로 교환')
+      ? h('a', { class: 'btn btn--block', href: '#/exchange', role: 'button' }, TALK ? '까까바 앱으로 보내기' : '할인권으로 교환')
       : h('button', { class: 'btn btn--block', type: 'button', 'data-feature': 'attendance' }, `출석하고 ${fmtNum(per)}P 받기`);
     if (!a.todayClaimed) go.addEventListener('click', () => openAttendance(s!));
     return h('section', { class: 'wallet', 'aria-label': '오늘 받을 혜택과 내 포인트' },
@@ -50,12 +50,12 @@ export function homePage(): Page {
         exTag()),
       h('div', { class: 'wallet__mine' },
         h('p', { class: 'wallet__label' }, '내 포인트'), amount,
-        h('p', { class: 'wallet__sub num' }, `보유 할인권 ${fmtNum(sum.coupons)}장`),
-        h('p', { class: 'wallet__sub num' }, toCoupon > 0 ? `할인권까지 ${fmtNum(toCoupon)}P` : '지금 할인권으로 바꿀 수 있어요')),
+        TALK ? null : h('p', { class: 'wallet__sub num' }, `보유 할인권 ${fmtNum(sum.coupons)}장`),
+        TALK ? null : h('p', { class: 'wallet__sub num' }, toCoupon > 0 ? `할인권까지 ${fmtNum(toCoupon)}P` : '지금 할인권으로 바꿀 수 있어요')),
       go,
       todayBar(sum),
       h('div', { class: 'wallet__actions' },
-        a.todayClaimed ? null : h('a', { class: 'btn btn--line', href: '#/exchange', role: 'button' }, '할인권 교환'),
+        a.todayClaimed ? null : h('a', { class: 'btn btn--line', href: '#/exchange', role: 'button' }, TALK ? '까까바 앱으로 보내기' : '할인권 교환'),
         h('a', { class: 'btn btn--line', href: '#/history', role: 'button' }, '적립 내역')));
   }
 

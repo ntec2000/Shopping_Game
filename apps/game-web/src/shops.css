@@ -15,3 +15,10 @@
 .sh-qr { justify-items: center; text-align: center; } .sh-qr .qr { display: block; margin: 0 auto; padding: 12px; border-radius: 12px; background: #fff; } .sh-qr .sh-dl { text-align: start; } .sh-code { font-size: 1.5rem; font-weight: 800; letter-spacing: .08em; }
 .sh-pick { display: grid; gap: 4px; max-height: 40vh; overflow: auto; } .sh-pick label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .club label.sh-field { display: grid; gap: 6px; } .club .sh-field .inp { width: 100%; } .sh-from { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
+.sh-qty { display: flex; align-items: center; gap: 4px; } .club .sh-goods .sh-qty input.inp { flex: none; width: 3.2em; min-height: 44px; text-align: center; } .sh-qty .btn { min-width: 44px; min-height: 44px; padding: 0; }
+.sh-items { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .sh-items li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; } .sh-items span { overflow-wrap: anywhere; }
+.sh-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; font-size: .8125rem; text-align: center; color: var(--ink-3); } .sh-steps li { padding-top: 6px; border-top: 4px solid var(--line); overflow-wrap: anywhere; } .sh-steps [data-on] { border-color: var(--purple); color: var(--ink); font-weight: 700; }
+.sh-stars { display: flex; justify-content: center; gap: 4px; } .sh-stars button { width: 48px; height: 48px; border: 0; background: none; color: var(--line); font-size: 2rem; line-height: 1; } .sh-stars [data-on] { color: #e0a100; }
+.sh-rev { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 0; } .sh-rev span { color: #9a6b00; } [data-theme=dark] .sh-rev span { color: #f0c04a; } .sh-rev p { grid-column: 1 / -1; }
+.sh-top--3 { grid-template-columns: repeat(3, 1fr); } .sh-top.sh-top--3 > :nth-child(n) { grid-column: auto; }
+.sh-goods li > span { white-space: normal; } .sh-goods li > span b { white-space: nowrap; }

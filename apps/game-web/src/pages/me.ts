@@ -40,7 +40,7 @@ export function mePage(): Page {
   /** 톡 앱: 포인트 띠와 아이콘 10개 */
   function band(sum: RewardSummary) {
     return h('section', { class: 'k-wallet', 'aria-label': '내 포인트' }, h('a', { class: 'k-wallet__p', href: '#/points' }, h('span', {}, '까까 포인트'), h('b', { class: 'num' }, fmtPoint(sum.points))),
-      h('nav', { 'aria-label': '포인트 바로가기' }, h('a', { href: '#/exchange' }, '할인권 교환'), h('a', { href: '#/profile' }, '선물'), h('a', { href: '#/history' }, '내역')));
+      h('nav', { 'aria-label': '포인트 바로가기' }, h('a', { href: '#/exchange' }, '까까바 앱으로'), h('a', { href: '#/profile' }, '선물'), h('a', { href: '#/history' }, '내역')));
   }
   const TOP: [string, string, string][] = [['#/calendar', '📅', '달력'], ['#/clock', '⏰', '시계·알람'], ['#/anniv', '🎉', '기념일'], ['#/orders', '🧾', '내 주문'], ['#/favorites', '❤️', '찜'], ['#/missions', '📋', '미션'], ['#/perks', '💰', '더 받기'],
     ['#/fortune', '🔮', '운세'], ['#/trivia', '❓', '퀴즈'], ['#/invite', '🤝', '친구 초대'], ['#/menu', 'all', '전체 메뉴']];
@@ -51,7 +51,7 @@ export function mePage(): Page {
     const groups: [string, (Link | null)[]][] = [
       ['내 계정', [TALK ? ['#/my-info', '개인정보와 약관', '사진·연락처·주소·동의'] : null, ['#/profile', '내 프로필', '등급·꾸미기·포인트 선물'], ['#/inbox', '알림함', '오늘 할 일'], ['#/invite', '친구 초대', '서로 500P']]],
       ['포인트·할인권', [['#/points', '포인트 현황', '날짜별 그래프'], ['#/history', '포인트 내역', '적립·사용 기록'], ['#/perks', '포인트 더 받기', '질문·조각·단계 보상·코드', 'perks'], TALK ? ['#/videos', '영상', '보고 포인트 받기'] : null,
-        ['#/exchange', '할인권 교환', '1,000P → 1,000원'], ['#/wallet', '쿠폰 지갑', '바꾼 할인권 모두 보기'], ['#/prize?tab=wallet', '내 지갑', '경품 쿠폰 QR']]],
+        TALK ? ['#/exchange', '까까바 앱으로 보내기', '모은 포인트 전달'] : ['#/exchange', '할인권 교환', '1,000P → 1,000원'], ['#/wallet', '쿠폰 지갑', '바꾼 할인권 모두 보기'], ['#/prize?tab=wallet', '내 지갑', '경품 쿠폰 QR']]],
       ...(TALK ? [['일과 모임', [['#/ai', 'AI 비서', '묻기·다듬기·번역·요약'], ['#/interests', '내 관심사', '맞춤 소식과 광고 정하기'], ['#/work', '업무 공간', '할 일·결재·출퇴근·회의실'], ['#/club', '커뮤니티', '모임과 게시판'], ['#/shorts', '짧은 영상', '친구와 모임의 1분 영상']]],
         ['내 기록과 도구', [['#/namecards', '명함', '찍어서 모으고 QR로 건네기'], ['#/ledger', '가계부', '영수증과 한 달 예산'], ['#/pets', '반려동물', '몸무게·산책·예방접종'], ['#/interpret', '통역 대화', '번갈아 말하면 옮겨 줘요'], ['#/music', '음악', '쉴 때와 집중할 때'], ['#/simple', '쉬운 화면', '큰 글자와 도움 부르기']]],
         ['선물·꾸미기', [['#/gifts', '선물함', '받은 포인트와 할인권'], ['#/emoticons', '이모티콘 샵', '포인트로 받기'], ['#/donate', '기부와 응원', '회사가 대신 기부해요'], ['#/ticker', '흐르는 소식 고르기', '뉴스·날씨·행사']]]] as [string, Link[]][] : []),

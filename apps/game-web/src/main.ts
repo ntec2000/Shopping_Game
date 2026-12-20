@@ -76,6 +76,8 @@ function resolve(hash: string): [string, Page] {
     }
     const sh = /^#\/shops(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
     if (sh) { let id = ''; try { id = decodeURIComponent(sh[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, id && !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(id) ? offPage() : lazy('가게 톡', () => import('./pages/shops.ts').then((x) => x.shopsPage(id)))]; }
+    if (route === '#/parcels') return [route, lazy('택배 보관함', () => import('./pages/parcels.ts').then((x) => x.parcelsPage()))];
+    if (route === '#/travel') return [route, lazy('여행 계획', () => import('./pages/travel.ts').then((x) => x.travelPage()))];
     if (route === '#/bookings') return [route, lazy('견적·예약', () => import('./pages/shops.ts').then((x) => x.bookingsPage()))];
     const own = /^#\/(namecards|ledger|pets)$/.exec(route!)?.[1];
     if (own) return [route!, lazy('내 기록', () => import('./pages/own.ts').then((x) => own === 'pets' ? x.petsPage() : own === 'ledger' ? x.ledgerPage() : x.namecardsPage()))];
@@ -156,7 +158,7 @@ function resolve(hash: string): [string, Page] {
     case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];
     case '#/points': return [route, lazy('포인트 현황', () => import('./pages/points.ts').then((x) => x.pointsPage()))];
     case '#/history': return [route, lazy('포인트 내역', () => import('./pages/history.ts').then((x) => x.historyPage()))];
-    case '#/exchange': return [route, lazy('할인권 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
+    case '#/exchange': if (TALK) return [route, lazy('까까바 앱으로 보내기', () => import('./pages/point-send.ts').then((x) => x.pointSendPage()))]; return [route, lazy('할인권 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
     default: return ['#/', homePage()];
   }
 }
