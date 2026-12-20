@@ -136,7 +136,7 @@ export const openMyCode = () => { if (client) openMyQr(client.session.userId); }
 /** 내 계정 설정을 한곳에 */
 function openSettings(c: MatrixClient) {
   const go = (fn: () => Promise<unknown>) => async () => { m.close(); await fn(); };
-  const admin = menuGroup('관리자', menuRow('관리자 화면', go(async () => { location.hash = '#/talk-admin'; })))!; admin.hidden = true;
+  const admin = menuGroup('관리자', menuRow('총괄 관리자', go(async () => { location.hash = '#/talk-admin'; })))!; admin.hidden = true;
   void import('./talk-admin.ts').then((x) => x.myRole(c)).then((r) => { admin.hidden = !r; }, () => {}); // 관리자에게만 보인다. 막는 일은 서버가 한다
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '설정'), admin,
     menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('아이디 바꾸기', go(async () => { const x = await import('../talk/nick.ts'); await x.askNicks([c.session.userId]); x.openMyId(c); })), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('개인정보와 약관', go(async () => { location.hash = '#/my-info'; })), menuRow('친한 친구', go(async () => openClose(c)))),
@@ -146,7 +146,7 @@ function openSettings(c: MatrixClient) {
       menuRow(c.account.get(SUMMON)?.off === true ? '경매 긴급 호출 알림 켜기' : '경매 긴급 호출 알림 끄기', go(async () => { const off = c.account.get(SUMMON)?.off !== true; await c.setAccount(SUMMON, { ...c.account.get(SUMMON), off }); toast(off ? '긴급 호출이 와도 알리지 않아요. 카드는 대화방에 남아요.' : '긴급 호출을 알려 드려요.'); })),
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
     menuGroup('화면', menuRow('쉬운 화면 (큰 글자)', go(async () => { location.hash = '#/simple'; })), menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
-    menuGroup('연결', menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
+    menuGroup('연결', menuRow('공지사항', go(async () => { location.hash = '#/notices'; })), menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
 }
 function openMyQr(me: string) {
   const url = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;

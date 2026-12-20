@@ -1,0 +1,72 @@
+<?php
+declare(strict_types=1);
+// php deploy/talk/tests/DeskTest.php (DB·서버 필요 없음, 가짜 Synapse): 총괄 관리자의 공지·정책·가게·회원
+require __DIR__ . '/../talk-api/Admins.php';
+
+$fail = 0; $pass = 0;
+$check = function (bool $ok, string $n) use (&$fail, &$pass) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+$dir = sys_get_temp_dir() . '/talk-desk-' . bin2hex(random_bytes(4)); mkdir("$dir/ai", 0700, true);
+$id = fn (string $n) => "@$n:talk.test"; $now = intdiv(1_800_000_000, 86400) * 86400 + 3 * 3600; // 한국 시간 낮 12시
+file_put_contents("$dir/handles.json", json_encode(['nick_a' => ['u' => $id('jiyu'), 'k' => hash('sha256', $id('jiyu')), 'at' => 1], 'minsu' => ['u' => null, 'k' => hash('sha256', $id('minsu')), 'at' => 1], 'boss' => ['u' => null, 'k' => hash('sha256', $id('boss')), 'at' => 1]]));
+file_put_contents("$dir/ai/a.json", json_encode(['day' => gmdate('Ymd', $now), 'count' => 4])); file_put_contents("$dir/ai/b.json", json_encode(['day' => '20200101', 'count' => 9]));
+$shop = fn (string $r, bool $pub = true) => ['room_id' => $r, 'name' => "가게 $r", 'creator' => $id('jiyu'), 'joined_members' => 4, 'room_type' => 'com.kkakkabatalk.shop', 'public' => $pub, 'encryption' => null];
+$rooms = [$shop('!s1:talk.test'), $shop('!s2:talk.test', false), ['room_id' => '!d:talk.test', 'name' => '비밀 이름', 'joined_members' => 2, 'encryption' => 'm.megolm.v1.aes-sha2'], ['room_id' => '!g:talk.test', 'joined_members' => 5], ['room_id' => '!c:talk.test', 'joined_members' => 9, 'room_type' => 'm.space']];
+$users = [['name' => $id('jiyu'), 'displayname' => "지유\x00", 'creation_ts' => ($now - 3600) * 1000, 'last_seen_ts' => ($now - 60) * 1000], ['name' => $id('minsu'), 'displayname' => '민수', 'admin' => true, 'creation_ts' => ($now - 86400) * 1000, 'last_seen_ts' => ($now - 60) * 1000], ['name' => $id('boss'), 'displayname' => '', 'creation_ts' => ($now - 30 * 86400) * 1000, 'last_seen_ts' => null]];
+$put = []; $down = false;
+$http = function (string $m, string $url, string $tok, ?array $data = null) use (&$put, &$down, &$rooms, $users, $id) {
+    if (str_ends_with($url, '/whoami')) return str_starts_with($tok, 'token-of-') ? [200, ['user_id' => $id(substr($tok, 9))]] : [200, ['user_id' => $id('system')]];
+    if ($tok !== 'admin-token-xyz') return [403, null];
+    if ($down) return [500, null];
+    if ($m === 'PUT') { $put[] = [$url, $data]; return [200, $data]; }
+    if (str_contains($url, '/v1/rooms?')) return [200, ['rooms' => $rooms, 'total_rooms' => count($rooms)]];
+    if (str_contains($url, '/v1/rooms/')) { foreach ($rooms as $r) if ($r['room_id'] === rawurldecode(basename($url))) return [200, $r]; return [404, null]; }
+    if (str_contains($url, '/event_reports')) return [200, ['event_reports' => [['received_ts' => 1_700_000_000_000, 'room_id' => '!g:talk.test', 'event_id' => '$e', 'user_id' => $id('minsu'), 'sender' => $id('jiyu'), 'reason' => '도배']]]];
+    if (str_contains($url, '/v2/users/')) { foreach ($users as $u) if ($u['name'] === rawurldecode(basename($url))) return [200, ['creation_ts' => intdiv($u['creation_ts'], 1000)] + $u]; return [404, null]; }
+    if (str_contains($url, '/v2/users?')) { $l = $users; if (str_contains($url, 'name=min')) $l = [$users[1]]; return [200, ['users' => $l, 'total' => count($l)]]; }
+    return [200, []];
+};
+$cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'serverName' => 'talk.test', 'dir' => $dir, 'adminToken' => 'admin-token-xyz', 'ai' => ['dir' => "$dir/ai"], 'talkAdmin' => ['dir' => "$dir/ta"]];
+$ip = 0; $run = function (string $do, array $q = [], string $who = 'boss', array $more = []) use ($cfg, $http, $now, &$ip) { return (new Admins($more + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => $do] + $q, JSON_UNESCAPED_UNICODE), '10.0.0.1', $now + 60 * intdiv($ip++, 20)); };
+(new Admins($cfg, $http))->setOwner('boss', $now); $run('add', ['user' => $id('minsu')]);
+$plan = ['ai' => true, 'review' => false, 'fee' => [], 'words' => []];
+
+foreach (['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy'] as $d) $check($run($d, $plan, 'jiyu')[0] === 403, "보통 회원은 $d 못 함");
+$r = $run('status', [], 'minsu')[1];
+$check($r['week'] === [0, 0, 0, 0, 0, 1, 1] && $r['today'] === 2 && $r['aiToday'] === 4, '최근 7일 가입, 오늘 쓴 사람, 오늘 AI 사용');
+$check($r['reports'][0]['state'] === 'open' && $run('report', ['key' => $r['reports'][0]['key'], 'state' => 'hold'], 'minsu')[0] === 200 && $run('status')[1]['reports'][0]['state'] === 'hold', '신고를 보류로 바꾸고 남김');
+$check($run('report', ['key' => '../x', 'state' => 'done'])[0] === 422 && $run('report', ['key' => str_repeat('a', 16), 'state' => 'x'])[0] === 422, '틀린 신고 상태 거절');
+$r = $run('rooms')[1];
+$check($r['count'] === ['one' => 1, 'group' => 1, 'club' => 1, 'shop' => 2] && $r['locked'] === 1 && array_column($r['shops'], 'room') === ['!s1:talk.test'] && !str_contains(json_encode($r, JSON_UNESCAPED_UNICODE), '비밀 이름'), '방은 종류와 수만, 공개 가게만 이름을 줌');
+$r = $run('members')[1];
+$check($r['total'] === 3 && $r['users'][0]['name'] === '지유' && $r['users'][2]['role'] === 'owner' && array_column($r['users'], 'role') === [null, 'admin', 'owner'], '회원 목록');
+$run('remove', ['user' => $id('minsu')]); $check($run('members')[1]['users'][1]['role'] === 'server', '톡 서버의 관리용 계정은 따로 표시'); $run('add', ['user' => $id('minsu')]);
+$check(array_column($run('members', ['q' => 'min'])[1]['users'], 'user') === [$id('minsu')] && array_column($run('members', ['q' => '@Nick_A'])[1]['users'], 'user') === [$id('jiyu')], '이름과 새 아이디로 찾기');
+$check($run('members', ['from' => -1])[0] === 422 && $run('members', ['q' => ['x']])[0] === 422, '틀린 찾기 거절');
+$run('suspend', ['user' => $id('jiyu')]); $r = $run('members', ['only' => 'stopped'])[1];
+$check(array_column($r['users'], 'user') === [$id('jiyu')] && $r['users'][0]['stopped'] && $r['users'][0]['at'] === ($now - 3600) * 1000, '정지한 사람만 보기');
+$run('lift', ['user' => $id('jiyu')]); $check($run('members', ['only' => 'stopped'])[1]['total'] === 0, '정지를 풀면 빠짐');
+
+$check($run('notice', ['title' => '점검 안내', 'body' => "첫 줄\n둘째\x07 줄", 'to' => 'all'], 'minsu')[0] === 200 && $run('notice', ['title' => '가게 안내', 'body' => '본문', 'to' => 'shop'])[0] === 200, '공지 쓰기');
+foreach ([['title' => '', 'body' => 'x', 'to' => 'all'], ['title' => str_repeat('가', 61), 'body' => 'x', 'to' => 'all'], ['title' => 'x', 'body' => str_repeat('가', 601), 'to' => 'all'], ['title' => 'x', 'body' => 'x', 'to' => 'me'], ['title' => '  ', 'body' => 'x', 'to' => 'all']] as $q) $check($run('notice', $q)[0] === 422, '틀린 공지 거절');
+$check($run('notice', ['title' => str_repeat('가', 60), 'body' => str_repeat('가', 600), 'to' => 'all'])[0] === 200, '가장 긴 공지');
+$open = json_decode(json_encode(Desk::open($dir)), true);
+$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
+$check($run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 200 && $run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 404 && count(Desk::open($dir)['notices']) === 2, '공지 지우기');
+
+$check($run('policy', $plan, 'minsu')[1]['code'] === 'OWNER_ONLY', '정책은 총관리자만');
+foreach ([['ai' => 1], ['fee' => ['market' => 30.1]], ['fee' => ['market' => -1]], ['fee' => ['gift' => 1.25]], ['fee' => ['gift' => '5']], ['words' => ['trip' => array_fill(0, 9, 'x')]], ['words' => ['trip' => [str_repeat('가', 13)]]], ['words' => ['trip' => ['']]]] as $q) $check($run('policy', $q + $plan)[0] === 422, '틀린 정책 거절');
+$check($run('policy', ['ai' => false, 'fee' => ['market' => 5, 'delivery' => 8.5, 'x' => 3], 'words' => ['quote' => ['이사', '이사', '청소']]] + $plan)[0] === 200 && Desk::read($dir)['ai'] === false && Desk::read($dir)['fee'] == ['market' => 5.0, 'delivery' => 8.5] && Desk::read($dir)['words'] === ['quote' => ['이사', '청소']], '정책 저장');
+$check($run('policy', ['review' => true] + $plan)[0] === 200 && Desk::read($dir)['shops'] === ['!s1:talk.test' => 'ok'], '심사를 켜도 이미 열린 가게는 그대로');
+$rooms[] = $shop('!s3:talk.test'); $check($run('status')[1]['shopsWaiting'] === 1 && array_column($run('rooms')[1]['shops'], 'state', 'room') === ['!s1:talk.test' => 'ok', '!s3:talk.test' => 'wait'], '새 가게는 심사를 기다림');
+$put = []; $check($run('shop', ['room' => '!s3:talk.test', 'state' => 'ok'])[0] === 200 && $put[0][1] === ['visibility' => 'public'] && $run('shop', ['room' => '!s1:talk.test', 'state' => 'hold'], 'minsu')[0] === 200 && $put[1][1] === ['visibility' => 'private'], '가게 승인과 보류');
+$o = Desk::open($dir)['shops']; $check($o === ['review' => true, 'hold' => ['!s1:talk.test'], 'ok' => ['!s3:talk.test']], '앱이 받는 가게 상태');
+$check($run('shop', ['room' => '!g:talk.test', 'state' => 'hold'])[0] === 404 && $run('shop', ['room' => '!s1/../x', 'state' => 'hold'])[0] === 422 && count($put) === 2, '가게가 아닌 방은 건드리지 않음');
+$log = $run('list')[1]['log']; $check($log[0]['do'] === 'shop-hold' && $log[0]['what'] === '가게 !s1:talk.test' && $log[0]['by'] === $id('minsu'), '누가 무엇을 했는지 남음');
+$check($run('members', [], 'boss', ['adminToken' => ''])[0] === 503 && $run('shop', ['room' => '!s1:talk.test', 'state' => 'ok'], 'boss', ['adminToken' => ''])[0] !== 200, '관리자 토큰이 없으면 꺼짐');
+$down = true; $check($run('members')[0] === 502 && $run('rooms')[0] === 502 && $run('status')[1]['week'] === null, '톡 서버가 답하지 않으면 0으로 속이지 않음'); $down = false;
+file_put_contents("$dir/desk.json", '{broken'); $check($run('notice', ['title' => 'x', 'body' => 'x', 'to' => 'all'])[0] === 503 && file_get_contents("$dir/desk.json") === '{broken', '파일이 손상되면 덮어쓰지 않고 멈춤');
+
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+foreach ($it as $f) { if ($f->isDir()) rmdir($f->getPathname()); else unlink($f->getPathname()); } rmdir($dir);
+echo "desk: $pass passed, $fail failed\n";
+exit($fail ? 1 : 0);

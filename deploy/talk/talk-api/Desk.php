@@ -1,0 +1,54 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/LocalHttp.php';
+
+/**
+ * 총괄 관리자가 정한 것: 공지, AI 켜고 끄기, 답장 조언 낱말, 수수료율(셈만 한다), 가게 심사와 보류, 신고 처리 상태.
+ * 명단과 같은 폴더(handleDir)의 desk.json에 둔다. 누가 부를 수 있는지는 Admins가 확인한다.
+ */
+final class Desk
+{
+    public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
+    private const EMPTY = ['ai' => true, 'review' => false, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'reports' => [], 'stopped' => []];
+
+    public static function read(string $dir): array
+    {
+        $f = "$dir/desk.json";
+        return is_file($f) ? json_decode((string) file_get_contents($f), true, 8, JSON_THROW_ON_ERROR) + self::EMPTY : self::EMPTY;
+    }
+    public static function edit(string $dir, callable $f): array { return LocalHttp::store($dir, 'desk', self::EMPTY, fn (array $x) => $f($x + self::EMPTY)); }
+
+    /** 로그인하지 않아도 볼 수 있는 것만. 신고, 회원, 누가 정했는지는 넣지 않는다 */
+    public static function open(string $dir): array
+    {
+        $x = self::read($dir); $of = fn (string $s) => array_map('strval', array_keys($x['shops'], $s, true));
+        return ['ai' => $x['ai'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse($x['notices']), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
+    }
+
+    /** @return ?array 틀리면 null */
+    public static function policy(array $q): ?array
+    {
+        if (!is_bool($q['ai'] ?? null) || !is_bool($q['review'] ?? null) || !is_array($q['fee'] ?? null) || !is_array($q['words'] ?? null)) return null;
+        $fee = $words = [];
+        foreach (self::FEES as $k) {
+            $v = $q['fee'][$k] ?? 0;
+            if ((!is_int($v) && !is_float($v)) || $v < 0 || $v > 30 || abs($v * 10 - round($v * 10)) > 1e-6) return null;
+            if ($v > 0) $fee[$k] = round($v, 1);
+        }
+        foreach (self::WORDS as $k) {
+            $l = $q['words'][$k] ?? [];
+            if (!is_array($l) || !array_is_list($l) || count($l) > 8) return null;
+            foreach ($l as $w) if (!LocalHttp::text($w, 12) || trim($w) !== $w || LocalHttp::clean($w, 12) !== $w) return null;
+            if ($l) $words[$k] = array_values(array_unique($l));
+        }
+        return ['ai' => $q['ai'], 'review' => $q['review'], 'fee' => $fee, 'words' => $words];
+    }
+    /** @return ?array 틀리면 null */
+    public static function notice(array $q, int $now): ?array
+    {
+        if (!LocalHttp::text($q['title'] ?? null, 60) || !LocalHttp::text($q['body'] ?? null, 600) || !in_array($q['to'] ?? null, ['all', 'shop'], true)) return null;
+        $title = trim(LocalHttp::clean($q['title'], 60)); $body = trim(implode("\n", array_map(fn ($l) => LocalHttp::clean($l, 600), preg_split('/\R/u', $q['body']))));
+        return $title === '' || $body === '' ? null : ['title' => $title, 'body' => $body, 'to' => $q['to'], 'at' => $now];
+    }
+    public static function reportKey(array $r): string { return substr(hash('sha256', json_encode([$r['at'] ?? null, $r['roomId'] ?? null, $r['eventId'] ?? null, $r['reporter'] ?? null], JSON_THROW_ON_ERROR)), 0, 16); }
+}

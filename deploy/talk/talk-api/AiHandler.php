@@ -26,6 +26,7 @@ final class Ai
                 || !is_string($this->cfg['origin'] ?? null) || $this->cfg['origin'] === ''
                 || !is_string($this->cfg['serverName'] ?? null) || $this->cfg['serverName'] === ''
                 || ($a['provider'] ?? 'ollama') !== 'ollama') return [503, ['code' => 'DISABLED']];
+            if (($this->cfg['aiOff'] ?? false) === true) return [503, ['code' => 'OFF']];
             if ($method !== 'POST') return [405, ['code' => 'METHOD_NOT_ALLOWED']];
             if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, ['code' => 'FORBIDDEN_ORIGIN']];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, ['code' => 'UNAUTHORIZED']];

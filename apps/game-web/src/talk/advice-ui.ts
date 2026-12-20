@@ -2,6 +2,7 @@
 import { ADVICE, adviceOf, repliesOf } from './app/advice.ts';
 import { maskPii } from './app/safety.ts';
 import { askAi } from './ai.ts';
+import { deskInfo } from './desk.ts';
 import type { MatrixClient, Room } from './matrix.ts';
 import { actBtn } from './session.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
@@ -15,8 +16,8 @@ export function switchAdvice(c: MatrixClient) {
     actBtn('동의하고 켜기', 'btn--block', async () => { await c.setAccount(ADVICE, { on: true }); m.close(); toast('답장 조언을 켰어요.'); })), { label: '답장 조언 켜기' });
 }
 const linesOf = (r: Room) => r.msgs.filter((m) => !m.deleted && !m.locked && !m.image && !m.file && !m.poll && m.body).slice(-8);
-export function openAdvice(c: MatrixClient, r: Room, use: (t: string) => void) {
-  if (r.encrypted) return; const list = linesOf(r), a = adviceOf(list.map((m) => m.body)), box = h('div', { class: 'talk-advice' });
+export async function openAdvice(c: MatrixClient, r: Room, use: (t: string) => void) {
+  if (r.encrypted) return; const desk = await deskInfo(); if (!desk.ai) throw new Error('관리자가 AI 기능을 잠시 꺼 두었어요.'); const list = linesOf(r), a = adviceOf(list.map((m) => m.body), desk.words), box = h('div', { class: 'talk-advice' });
   const show = (replies: readonly string[], own = true) => set(box, ...replies.map((t) => h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { m.close(); use(own ? tr(t) : t); } }, own ? t : raw(t)))); show(a.replies);
   const ai = actBtn('AI에게 부탁하기', 'btn--ghost btn--block', async () => {
     const text = list.map((x) => `${x.sender === c.session.userId ? '나' : '상대'}: ${maskPii(x.body).text.replace(/\s+/g, ' ').slice(0, 200)}`).join('\n');

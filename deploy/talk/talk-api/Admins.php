@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
 require_once __DIR__ . '/TalkAdmin.php';
 require_once __DIR__ . '/Person.php';
+require_once __DIR__ . '/Desk.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -11,6 +12,7 @@ require_once __DIR__ . '/Person.php';
  */
 final class Admins
 {
+    private const SHOP = 'com.kkakkabatalk.shop';
     /** @var callable(string $method, string $url, string $token, ?array $data): array{0:int,1:?array} */
     private $http;
 
@@ -24,9 +26,9 @@ final class Admins
             if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
             if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요')];
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
-            $q = strlen($body) <= 2000 ? json_decode($body, true) : null;
+            $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'release'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -37,9 +39,10 @@ final class Admins
             $role = self::role($all, $me);
             if ($do === 'me') return [200, ['role' => $role]];
             if ($role === null) return [403, self::err('NOT_ADMIN', '관리자만 쓸 수 있어요')];
-            if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $me, 30, $now)) return self::slow();
+            if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $me, 90, $now)) return self::slow();
             if ($do === 'list') return [200, self::view($all, $role)];
-            if ($do === 'status') return $this->talk(['action' => 'status']);
+            if ($do === 'status') return $this->status($now);
+            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
 
             if ($do === 'release') { // 남이 먼저 적은 이름과 전화번호를 풀어 준다
                 $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
@@ -54,7 +57,10 @@ final class Admins
             if ($do === 'suspend' || $do === 'lift') {
                 if ($user === $me || self::role($all, $user) !== null) return [403, self::err('IS_ADMIN', '관리자는 이용을 멈출 수 없어요. 먼저 관리자에서 해제해 주세요.')];
                 $r = $this->talk(['action' => 'sanction', 'userId' => $user, 'kind' => $do]);
-                if ($r[0] === 200) $this->edit(fn (array $x) => self::note($x, $now, $me, $do, $user));
+                if ($r[0] === 200) {
+                    $this->edit(fn (array $x) => self::note($x, $now, $me, $do, $user));
+                    Desk::edit($this->cfg['dir'], function (array $x) use ($do, $user, $now) { unset($x['stopped'][$user]); if ($do === 'suspend') $x['stopped'][$user] = $now; return $x; });
+                }
                 return $r;
             }
             // 관리자 지정과 해제는 총관리자만. 관리자는 스스로 그만둘 수만 있다
@@ -72,6 +78,118 @@ final class Admins
             return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
         }
     }
+
+    /** 현황: 톡 서버가 아는 숫자에 최근 7일 가입, 오늘 쓴 사람, AI 사용, 신고 처리 상태를 더한다 */
+    private function status(int $now): array
+    {
+        $r = $this->talk(['action' => 'status']);
+        if ($r[0] !== 200) return $r;
+        $x = Desk::read($this->cfg['dir']); $o = $r[1];
+        if ($o['reports'] !== null) $o['reports'] = array_map(fn (array $p) => $p + ['key' => $k = Desk::reportKey($p), 'state' => $x['reports'][$k] ?? 'open'], $o['reports']);
+        $from = intdiv($now + 32400, 86400) * 86400 - 32400; $week = array_fill(0, 7, 0); // 한국 시간 0시
+        $new = $this->since('creation_ts', ($from - 6 * 86400) * 1000);
+        foreach ($new ?? [] as $ms) $week[min(6, 6 - (int) ceil(($from * 1000 - $ms) / 86400000))]++;
+        $seen = $this->since('last_seen_ts', $from * 1000);
+        $ai = null;
+        if (is_string($d = $this->cfg['ai']['dir'] ?? null) && is_dir($d)) {
+            $ai = 0;
+            foreach (glob($d . '/*.json') ?: [] as $f) { $v = json_decode((string) @file_get_contents($f), true); if (($v['day'] ?? null) === gmdate('Ymd', $now) && is_int($v['count'] ?? null)) $ai += $v['count']; }
+        }
+        $wait = $x['review'] ? count(array_filter($this->rooms()['shops'] ?? [], fn ($s) => $s['state'] === 'wait')) : 0;
+        return [200, $o + ['week' => $new === null ? null : $week, 'today' => $seen === null ? null : count($seen), 'aiToday' => $ai, 'shopsWaiting' => $wait, 'policy' => ['ai' => $x['ai'], 'review' => $x['review'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words']]]];
+    }
+    /** 이 시각 뒤의 값(밀리초)만. shortcut: 최근 1,000명까지만 센다, 하루 가입이나 사용자가 그보다 많아지면 DB에서 센다 @return ?list<int> */
+    private function since(string $by, int $ms): ?array
+    {
+        $out = [];
+        for ($i = 0; $i < 1000; $i += 100) {
+            [$s, $r] = $this->admin('GET', "/v2/users?from=$i&limit=100&guests=false&deactivated=false&order_by=$by&dir=b");
+            if ($s !== 200 || !is_array($r['users'] ?? null)) return null;
+            foreach ($r['users'] as $u) { $t = $u[$by] ?? null; if (!is_int($t) || $t < $ms) return $out; $out[] = $t; }
+            if (count($r['users']) < 100) break;
+        }
+        return $out;
+    }
+    /** 방은 종류와 수만 알려 주고, 이름은 모두에게 보이는 가게만 준다. shortcut: 큰 방부터 1,000개까지 */
+    private function rooms(): ?array
+    {
+        $x = Desk::read($this->cfg['dir']); $n = ['one' => 0, 'group' => 0, 'club' => 0, 'shop' => 0]; $shops = []; $locked = 0;
+        for ($i = 0; $i < 1000; $i += 100) {
+            [$s, $r] = $this->admin('GET', "/v1/rooms?from=$i&limit=100&order_by=joined_members&dir=b");
+            if ($s !== 200 || !is_array($r['rooms'] ?? null)) return null;
+            foreach ($r['rooms'] as $o) {
+                if (!is_string($id = $o['room_id'] ?? null)) continue;
+                $many = (int) ($o['joined_members'] ?? 0); $kind = match ($o['room_type'] ?? null) { self::SHOP => 'shop', 'm.space' => 'club', default => $many > 2 ? 'group' : 'one' };
+                $n[$kind]++; if (($o['encryption'] ?? null) !== null) $locked++;
+                $state = $x['shops'][$id] ?? ($x['review'] ? 'wait' : 'ok');
+                if ($kind === 'shop' && (($o['public'] ?? false) === true || $state === 'hold')) $shops[] = ['room' => $id, 'name' => LocalHttp::clean((string) ($o['name'] ?? ''), 50), 'owner' => is_string($o['creator'] ?? null) ? $o['creator'] : null, 'fans' => max(0, $many - 1), 'state' => $state];
+            }
+            if (count($r['rooms']) < 100) break;
+        }
+        return ['count' => $n, 'locked' => $locked, 'shops' => $shops];
+    }
+    private function members(array $q, array $all): array
+    {
+        $text = $q['q'] ?? ''; $from = $q['from'] ?? 0; $stop = ($q['only'] ?? '') === 'stopped'; $x = Desk::read($this->cfg['dir'])['stopped'];
+        if (!is_string($text) || mb_strlen($text) > 60 || !is_int($from) || $from < 0 || $from > 1_000_000) return [422, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+        $name = strtolower(ltrim(trim($text), '@')); $one = $name === '' ? null : ($this->handles()[$name]['u'] ?? null); $rows = []; $total = 0; $next = null;
+        if ($stop || $one !== null) {
+            $ids = $one !== null ? (!$stop || isset($x[$one]) ? [$one] : []) : array_map('strval', array_keys(array_reverse($x, true)));
+            $total = count($ids); if ($from + 20 < $total) $next = $from + 20;
+            foreach (array_slice($ids, $from, 20) as $u) { [$s, $r] = $this->admin('GET', '/v2/users/' . rawurlencode($u)); if ($s === 200 && is_array($r)) $rows[] = ['creation_ts' => (int) ($r['creation_ts'] ?? 0) * 1000] + $r; } // 한 사람을 물으면 초로 준다
+        } else {
+            [$s, $r] = $this->admin('GET', "/v2/users?from=$from&limit=20&guests=false&deactivated=false&order_by=creation_ts&dir=b" . ($name === '' ? '' : '&name=' . rawurlencode($name)));
+            if ($s !== 200 || !is_array($r['users'] ?? null)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+            $rows = $r['users']; $total = (int) ($r['total'] ?? 0); if ($from + 20 < $total) $next = $from + 20;
+        }
+        return [200, ['total' => $total, 'next' => $next, 'users' => array_map(fn (array $u) => ['user' => (string) $u['name'], 'name' => LocalHttp::clean((string) ($u['displayname'] ?? ''), 60), 'at' => $u['creation_ts'] ?? null, 'seen' => $u['last_seen_ts'] ?? null, 'stopped' => isset($x[$u['name']]), 'role' => self::role($all, (string) $u['name']) ?? (($u['admin'] ?? false) === true ? 'server' : null)], $rows)]];
+    }
+    /** 총괄 관리자의 일. 정책은 총관리자만 바꾼다 */
+    private function desk(string $do, array $q, string $me, string $role, array $all, int $now): array
+    {
+        $dir = $this->cfg['dir']; $bad = [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
+        $done = function (string $what = '') use ($do, $q, $me, $now) { $this->edit(fn (array $x) => self::note($x, $now, $me, $do . (isset($q['state']) ? '-' . $q['state'] : ''), '', $what)); return [200, (object) []]; };
+        if ($do === 'notice' || $do === 'notice-del') {
+            $id = $q['id'] ?? null;
+            if ($do === 'notice' && ($n = Desk::notice($q, $now)) === null || $do !== 'notice' && !is_int($id)) return $bad;
+            Desk::edit($dir, function (array $x) use ($do, $id, &$n) {
+                if ($do !== 'notice') { $n = null; foreach ($x['notices'] as $o) if ($o['id'] === $id) $n = $o; $x['notices'] = array_values(array_filter($x['notices'], fn ($o) => $o['id'] !== $id)); return $x; }
+                $x['notices'] = array_slice([...$x['notices'], ['id' => ++$x['seq']] + $n], -50); return $x;
+            });
+            return $n === null ? [404, self::err('NOT_FOUND', '이미 지운 공지예요.')] : $done($n['title']);
+        }
+        if ($do === 'report') {
+            if (!is_string($q['key'] ?? null) || !preg_match('/^[0-9a-f]{16}$/D', $q['key']) || !in_array($q['state'] ?? null, ['open', 'hold', 'done'], true)) return $bad;
+            Desk::edit($dir, function (array $x) use ($q) { unset($x['reports'][$q['key']]); if ($q['state'] !== 'open') $x['reports'][$q['key']] = $q['state']; $x['reports'] = array_slice($x['reports'], -2000, null, true); return $x; });
+            return $done();
+        }
+        if ($do === 'policy') {
+            if ($role !== 'owner') return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
+            if (($p = Desk::policy($q)) === null) return $bad;
+            $was = [];
+            if ($p['review'] && !Desk::read($dir)['review']) { // 심사를 켜는 순간 이미 열려 있던 가게가 사라지지 않게
+                if (($r = $this->rooms()) === null) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+                foreach ($r['shops'] as $s) $was[$s['room']] = 'ok';
+            }
+            Desk::edit($dir, fn (array $x) => ['shops' => $x['shops'] + $was] + $p + $x);
+            return $done();
+        }
+        if ($do === 'shop') {
+            $room = $q['room'] ?? null;
+            if (!is_string($room) || strlen($room) > 255 || !preg_match('/^![A-Za-z0-9._~-]+(:[A-Za-z0-9.-]+(:\d{1,5})?)?$/D', $room) || !in_array($q['state'] ?? null, ['ok', 'hold'], true)) return $bad;
+            [$s, $r] = $this->admin('GET', '/v1/rooms/' . rawurlencode($room));
+            if ($s !== 200 || ($r['room_type'] ?? null) !== self::SHOP) return [$s === 0 || $s >= 500 ? 502 : 404, self::err('NOT_FOUND', '가게를 찾지 못했어요.')];
+            [$s] = ($this->http)('PUT', $this->api() . '/_matrix/client/v3/directory/list/room/' . rawurlencode($room), (string) ($this->cfg['adminToken'] ?? ''), ['visibility' => $q['state'] === 'ok' ? 'public' : 'private']);
+            if ($s !== 200) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+            Desk::edit($dir, function (array $x) use ($q, $room) { $x['shops'][$room] = $q['state']; return $x; });
+            return $done(LocalHttp::clean((string) ($r['name'] ?? ''), 50));
+        }
+        if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 넣으면 쓸 수 있어요.')];
+        if ($do === 'members') return $this->members($q, $all);
+        $r = $this->rooms();
+        return $r === null ? [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')] : [200, $r];
+    }
+    private function admin(string $method, string $path): array { return ($this->http)($method, $this->api() . '/_synapse/admin' . $path, (string) ($this->cfg['adminToken'] ?? ''), null); }
 
     /** 서버 PC의 명령줄에서만 부른다. 아이디는 원래 아이디나 새로 정한 아이디 @return string 정해진 원래 아이디 */
     public function setOwner(string $name, int $now): string
@@ -117,9 +235,9 @@ final class Admins
         foreach ($x['admins'] as $u => $a) $rows[] = ['user' => (string) $u, 'role' => 'admin', 'at' => $a['at']];
         return ['role' => $role, 'admins' => $role === null ? [] : $rows, 'log' => $role === null ? [] : array_reverse(array_slice($x['log'], -30))];
     }
-    private static function note(array $x, int $now, string $by, string $do, string $user): array
+    private static function note(array $x, int $now, string $by, string $do, string $user, string $what = ''): array
     {
-        $x['log'] = array_slice([...$x['log'], ['at' => $now, 'by' => $by, 'do' => $do, 'user' => $user]], -500);
+        $x['log'] = array_slice([...$x['log'], ['at' => $now, 'by' => $by, 'do' => $do, 'user' => $user] + ($what === '' ? [] : ['what' => $what])], -500);
         return $x;
     }
     private function edit(callable $f): array { return LocalHttp::store($this->cfg['dir'], 'admins', ['owner' => null, 'admins' => [], 'log' => []], $f); }

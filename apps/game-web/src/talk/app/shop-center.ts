@@ -4,6 +4,7 @@
  */
 import type { Answer, Ask, Book, Goods, Quote, State, Told } from './shop.ts';
 
+import type { Fee } from '../desk.ts';
 export const SALES = 'com.kkakkabatalk.sales.', CENTER = 'com.kkakkabatalk.shop_center';
 export const CHANNELS = { delivery: '배달', parcel: '택배', pickup: '픽업', visit: '예약·수강권', gift: '선물', trip: '여행·맛집', quote: '견적' } as const;
 export type Channel = keyof typeof CHANNELS;
@@ -36,6 +37,9 @@ export const netOf = (r: Row) => r.won - r.back;
 export const paid = (r: Row) => r.got >= netOf(r);
 /** 받았다고 표시하거나 되돌린다 */
 export const markPaid = (m: Month, x: Row): Month => ({ ...m, rows: m.rows.map((r) => r.shop === x.shop && r.day === x.day && r.ch === x.ch ? { ...r, got: paid(r) ? 0 : Math.max(0, netOf(r)) } : r) });
+/** 총관리자가 정한 수수료율로 셈만 한다. 실제로 빠져나가는 돈은 없다 */
+export const FEE_OF: Record<Channel, keyof Fee> = { delivery: 'delivery', parcel: 'market', quote: 'market', pickup: 'offline', visit: 'offline', gift: 'gift', trip: 'travel' };
+export const feeOf = (rows: readonly Row[], fee: Fee) => rows.reduce((a, r) => a + Math.round(Math.max(0, netOf(r)) * fee[FEE_OF[r.ch]] / 100), 0);
 export const sum = (rows: readonly Row[]) => rows.reduce((a, r) => a + netOf(r), 0);
 /** 오늘까지 7일의 매출 */
 export const week = (rows: readonly Row[], now: number) => Array.from({ length: 7 }, (_, i) => { const at = now - (6 - i) * DAY, day = dayOf(at); return { at, day, won: sum(rows.filter((r) => r.day === day)) }; });

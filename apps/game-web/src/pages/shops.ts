@@ -14,6 +14,7 @@ import type { BIZ as BizTree } from '../talk/app/biz.ts';
 import { take, again, allOrders, forInput, joinedIn, numOf, orderBox, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
 import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, record, roomId, str, uploadPhotos } from './club.ts';
 import { INFO, readInfo } from '../talk/terms.ts';
+import { deskInfo, shopShown } from '../talk/desk.ts';
 import { reportClub } from './club-find.ts';
 import { dmRoom } from './market-talk.ts';
 
@@ -54,7 +55,8 @@ async function findShops(c: MatrixClient, text: string, since: string): Promise<
     const e = record(await c.call('GET', `${path(id)}/state/${SHOP}/?format=event`).catch(() => null)), shop = readShop(e.content);
     return shop && { id, name: str(x.name, 40) || '가게', face: str(x.avatar_url, 300), owner: str(e.sender, 401), shop }; // 가게 정보는 사장님만 쓸 수 있으므로 쓴 사람이 사장님
   }));
-  return { list: list.filter((x) => x !== null && !x.shop.closed) as View[], next: str(r.next_batch, 500) };
+  const desk = await deskInfo();
+  return { list: list.filter((x) => x !== null && !x.shop.closed && (x.owner === c.session.userId || shopShown(desk, x.id))) as View[], next: str(r.next_batch, 500) };
 }
 type Said = { id: string; who: string; name: string; at: number; v: unknown }[];
 async function loadShop(c: MatrixClient, id: string): Promise<{ view: View; count: (deal: string) => number; said: Said; keys: string[] } | null> {

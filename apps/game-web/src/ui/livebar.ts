@@ -12,6 +12,7 @@ import { h, tr } from './dom.ts';
 import { talkLiveItems } from './talk-live-items.ts';
 import { feedItems, tickOff } from './live-items.ts';
 import { TALK } from '../talk/flag.ts';
+import { deskInfo } from '../talk/desk.ts';
 
 export interface LiveFeed {
   updatedAt: string;
@@ -25,6 +26,12 @@ export interface LiveFeed {
   /** 광고주가 낸 글. 늘 '광고'로 표시한다 */
   ads?: { title: string; url: string }[] | null;
   shows: { count: number; items: { title: string; place: string; source?: string; url?: string | null }[] } | null;
+}
+
+/** 쇼핑 서버의 공지와, 톡 앱이면 총괄 관리자가 최근 14일 안에 올린 공지 */
+async function notices(): Promise<NewsItem[]> {
+  const [shop, desk] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), TALK ? deskInfo() : null]);
+  return [...(desk?.notices ?? []).filter((n) => n.to === 'all' && n.at > Date.now() - 14 * 86_400_000).map((n) => ({ title: n.title, href: '#/notices', source: '공지', urgent: false })), ...(shop.on ? shop.items : [])];
 }
 
 let feed: Promise<LiveFeed | null> | null = null, at = 0;
@@ -45,8 +52,8 @@ export const liveBar = h('div', { class: 'xbar__tick-host' });
 const shopTick = mountTicker(liveBar, {
   label: 'LIVE',
   load: async () => {
-    const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
-    const items = feedItems(notice.on ? notice.items : [], f, tickOff());
+    const [notice, f] = await Promise.all([notices(), liveFeed()]);
+    const items = feedItems(notice, f, tickOff());
     return { on: items.length > 0, speed: 'normal', items };
   },
 });
@@ -58,8 +65,8 @@ export function talkLiveBar(): HTMLElement {
   if (talkBar) return talkBar;
   talkBar = h('div', { class: 'xbar__tick-host' });
   talkTick = mountTicker(talkBar, { label: '소식', load: async () => {
-    const [notice, f] = await Promise.all([api.news().catch(() => ({ on: false, items: [] as NewsItem[] })), liveFeed()]);
-    return { on: true, speed: 'normal', items: talkLiveItems(notice.on ? notice.items : [], f, tickOff()) };
+    const [notice, f] = await Promise.all([notices(), liveFeed()]);
+    return { on: true, speed: 'normal', items: talkLiveItems(notice, f, tickOff()) };
   } });
   return talkBar;
 }

@@ -77,7 +77,7 @@ export function roomPage(id: string): Page {
   const parts = (c: MatrixClient): Room[] => { const r = c.rooms.get(id); return r ? twins(c.rooms, r, c.session.userId) : []; };
   const target = (c: MatrixClient) => parts(c)[0]?.id ?? id;
 
-  const tips = actBtn('✨ 답장 조언', 'btn--ghost btn--sm talk-tips', async () => { const c = client, r = c?.rooms.get(target(c)); if (c && r) openAdvice(c, r, (t) => { input.value = t; input.dispatchEvent(new Event('input')); input.focus(); }); });
+  const tips = actBtn('✨ 답장 조언', 'btn--ghost btn--sm talk-tips', async () => { const c = client, r = c?.rooms.get(target(c)); if (c && r) await openAdvice(c, r, (t) => { input.value = t; input.dispatchEvent(new Event('input')); input.focus(); }); });
   clip.addEventListener('click', () => pick.click());
   const sendOne = async (c: MatrixClient, f: File) => {
     if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {

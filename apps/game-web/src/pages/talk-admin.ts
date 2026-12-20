@@ -1,16 +1,28 @@
-/** 톡 관리자(talk-api/my-admin.php). 총관리자는 서버 PC에서 정하고, 여기서 다른 사람을 관리자로 지정하고 해제한다. 권한은 늘 서버가 확인한다 */
+/** 총괄 관리자(talk-api/my-admin.php): 현황, 회원, 신고, 가게, 공지, 정책, 관리자. 총관리자는 서버 PC에서 정한다. 권한은 늘 서버가 확인한다 */
+import '../shops.css';
 import '../guard.css';
-import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { actBtn, shortId, talkPage } from '../talk/session.ts';
 import { askNicks, findId } from '../talk/nick.ts';
 import { REASONS } from '../talk/room-tools.ts';
+import { deskInfo, FEES, readPolicy, WORDS, wordsOf, type Notice } from '../talk/desk.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
+import { confirmAction } from './club.ts';
+import { noticeList } from './notices.ts';
+import { WEEK } from './shops.ts';
 
 type Role = 'owner' | 'admin' | null;
-interface View { role: Role; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string }[] }
-interface Status { server: Record<'users' | 'rooms' | 'mediaMb', number | null>; reports: { at: string | null; reporter: string | null; sender?: string | null; reason: string | null }[] | null }
-const ROLE = { owner: '총관리자', admin: '관리자' }, DID: Record<string, string> = { owner: '총관리자로 정함', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', release: '이름·전화번호 중복 풀기' };
+interface View { role: Role; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
+type State = 'open' | 'hold' | 'done';
+interface Report { key: string; state: State; at: string | null; roomId: string | null; reporter: string | null; sender?: string | null; reason: string | null }
+interface Status { server: Record<'users' | 'rooms' | 'mediaMb', number | null>; reports: Report[] | null; week: number[] | null; today: number | null; aiToday: number | null; shopsWaiting: number; policy: unknown }
+interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; role: Role | 'server' }[] }
+interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
+type Tab = 'home' | 'members' | 'reports' | 'shops' | 'notices' | 'policy' | 'admins';
+const TABS: [Tab, string][] = [['home', '현황'], ['members', '회원'], ['reports', '신고'], ['shops', '가게와 대화방'], ['notices', '공지'], ['policy', '정책'], ['admins', '관리자']];
+const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈' };
 
 async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
   const r = await fetch('/talk-api/my-admin.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.session.token}` }, body: JSON.stringify(q), signal: AbortSignal.timeout(30000) });
@@ -25,48 +37,109 @@ export const myRole = (c: MatrixClient): Promise<Role> => ask<{ role: Role }>(c,
 export function talkAdminPage(): Page {
   let box: HTMLElement | null = null;
   const build = (c: MatrixClient) => {
-    const me = c.session.userId, id = (u: string | null) => u ? shortId(u, me) : '-', when = (at: number | string) => new Date(at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
-    const root = h('div', { class: 'gd-page' }), list = h('section', { class: 'sheet' }), log = h('section', { class: 'sheet' }), twins = h('section', { class: 'sheet' }), reports = h('section', { class: 'sheet' });
+    const me = c.session.userId, id = (u: string | null) => u ? shortId(u, me) : '-', when = (at: number | string) => new Date(at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }), num = (v: number | null) => v === null ? '-' : v.toLocaleString(locale());
+    const root = h('div', { class: 'gd-page club adm' }), head = h('div', {}), body = h('div', { class: 'gd-page adm', style: 'padding:0' });
+    let view: View, st: Status, tab: Tab = 'home', turn = 0, show: State = 'open';
+    const sheet = (title: string, ...x: Child[]) => h('section', { class: 'sheet' }, h('h2', {}, title), ...x), note = (t: string) => h('p', { class: 'muted' }, t);
+    const pills = <K extends string>(label: string, list: readonly (readonly [K, string, number?])[], now: K, pick: (k: K) => void) => h('div', { class: 'pc-pills', role: 'group', 'aria-label': label }, ...list.map(([k, t, n]) => h('button', { type: 'button', 'aria-pressed': String(k === now), onclick: () => pick(k) }, h('span', {}, t), n ? raw(` ${n}`) : null)));
+    const tag = (t: string, s: string) => h('span', { class: 'adm-tag', 'data-s': s }, t);
+    const open = () => (st.reports ?? []).filter((r) => r.state === 'open').length, owner = () => view.role === 'owner';
     const idInput = () => h('input', { class: 'inp', maxlength: 255, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
     const target = async (i: HTMLInputElement) => { const u = i.value.trim() ? await findId(c, i.value) : null; if (!u) throw new Error('아이디를 다시 확인해 주세요'); return u; };
     const sure = (t: string, u: string) => confirm(tr(t).replace('{0}', () => id(u)));
-    const who = idInput(), stop = idInput();
-    const change = async (d: 'add' | 'remove', u: string, done: string) => { draw(await ask<View>(c, { do: d, user: u })); who.value = ''; toast(done); };
     const limit = async (d: 'suspend' | 'lift', u: string) => {
-      if (!sure(d === 'suspend' ? '{0}님의 이용을 멈출까요? 글을 보내거나 새 방에 들어갈 수 없게 돼요.' : '{0}님의 이용 정지를 풀까요?', u)) return;
-      await ask(c, { do: d, user: u }); stop.value = ''; toast(d === 'suspend' ? '이용을 멈췄어요.' : '이용 정지를 풀었어요.'); draw(await ask<View>(c, { do: 'list' }));
+      if (!sure(d === 'suspend' ? '{0}님의 이용을 멈출까요? 글을 보내거나 새 방에 들어갈 수 없게 돼요.' : '{0}님의 이용 정지를 풀까요?', u)) return false;
+      await ask(c, { do: d, user: u }); toast(d === 'suspend' ? '이용을 멈췄어요.' : '이용 정지를 풀었어요.'); return true;
     };
-    const draw = (v: View) => {
-      if (!v.role) { set(root, h('section', { class: 'sheet' }, h('h2', {}, '관리자'), h('p', {}, '관리자만 볼 수 있는 화면이에요.'))); return; }
-      const owner = v.role === 'owner';
-      set(list, h('h2', {}, '관리자'), h('ul', { class: 'gd-devices' }, ...v.admins.map((a) => h('li', { class: 'talk-admin__row' }, h('b', {}, raw(id(a.user))), h('small', {}, ROLE[a.role]),
-        a.role === 'admin' && (owner || a.user === me) ? actBtn(a.user === me ? '그만두기' : '해제', 'btn--ghost btn--sm', async () => { if (sure('{0}님을 관리자에서 해제할까요?', a.user!)) await change('remove', a.user!, '관리자에서 해제했어요.'); }) : null))),
-        ...(owner ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (sure('{0}님을 관리자로 지정할까요? 신고를 보고 회원의 이용을 멈출 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), h('p', { class: 'muted' }, '관리자는 신고를 보고 회원의 이용을 멈출 수 있어요. 관리자를 지정하고 해제하는 일은 총관리자만 할 수 있어요.')] : []));
-      set(log, h('h2', {}, '관리 기록'), v.log.length ? h('ul', { class: 'gd-devices' }, ...v.log.map((x) => h('li', {}, h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)} → ${id(x.user)} · ${when(x.at * 1000)}`))))) : h('p', { class: 'muted' }, '아직 기록이 없어요.'));
+    const load = async () => { [view, st] = await Promise.all([ask<View>(c, { do: 'list' }), ask<Status>(c, { do: 'status' })]); await askNicks([...view.admins.map((a) => a.user), ...view.log.flatMap((x) => [x.by, x.user]), ...(st.reports ?? []).flatMap((x) => [x.sender, x.reporter])].filter((x): x is string => !!x && x.startsWith('@'))); };
+    const again = async () => { await load(); await draw(); };
+    const to = (k: Tab) => () => { tab = k; void draw(); };
+
+    const home = () => {
+      const p = readPolicy(st.policy), week = st.week, top = Math.max(1, ...(week ?? [])), today = new Date(Date.now() + 9 * 3_600_000).getUTCDay(), kpi = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
+      const todo = ([['처리할 신고', open(), 'reports'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
+      return [sheet('처리할 일', ...(todo.length ? todo.map(([t, n, k]) => h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to(k) }, h('span', {}, h('span', {}, t), raw(` ${n}`)))) : [note('지금 처리할 일이 없어요.')])),
+        h('div', { class: 'sc-kpis' }, kpi('전체 회원', st.server.users), kpi('오늘 쓴 사람', st.today), kpi('대화방', st.server.rooms), kpi('오늘 AI 사용', p.ai ? st.aiToday : 0), kpi('올린 파일', st.server.mediaMb, 'MB'), kpi('들어온 신고', st.reports?.length ?? null)),
+        sheet('최근 7일 새 회원', week ? h('ol', { class: 'sc-bars' }, ...week.map((n, i) => h('li', { 'data-now': i === 6 ? '1' : undefined }, h('small', {}, raw(num(n))), h('i', { 'aria-hidden': 'true', style: `height:${Math.max(2, n / top * 96)}px` }), h('span', {}, i === 6 ? '오늘' : WEEK[(today + 1 + i) % 7]!)))) : note('숫자를 불러오지 못했어요.')),
+        note('주문, 배달, 선물, 예약은 손님과 가게의 대화 안에만 있어서 관리자도 볼 수 없어요. 가게는 판매자센터에서 처리해요.')];
     };
-    const drawReports = async () => {
-      let s: Status; try { s = await ask<Status>(c, { do: 'status' }); } catch (e) { set(reports, h('h2', {}, '신고와 이용 정지'), h('p', { class: 'muted' }, (e as Error).message)); return; }
-      await askNicks((s.reports ?? []).flatMap((x) => [x.sender, x.reporter]).filter((x): x is string => !!x));
-      const n = (v: number | null) => v === null ? '-' : v.toLocaleString(locale());
-      set(reports, h('h2', {}, '신고와 이용 정지'), h('p', {}, raw(tr('회원 {0}명, 대화방 {1}개, 파일 {2}MB').replace('{0}', n(s.server.users)).replace('{1}', n(s.server.rooms)).replace('{2}', n(s.server.mediaMb)))),
-        s.reports === null ? h('p', { class: 'muted' }, '신고를 불러오지 못했어요.') : s.reports.length ? h('ul', { class: 'gd-devices' }, ...s.reports.map((r) => h('li', { class: 'talk-admin__row' }, h('b', {}, raw(why(r.reason))), h('small', {}, raw(`${r.sender ? `${tr('신고된 사람')} ${id(r.sender)} · ` : ''}${tr('신고한 사람')} ${id(r.reporter)}${r.at ? ` · ${when(r.at)}` : ''}`)),
-          r.sender && r.sender !== me ? actBtn('이용 정지', 'btn--ghost btn--sm', () => limit('suspend', r.sender!)) : null))) : h('p', { class: 'muted' }, '들어온 신고가 없어요.'),
-        h('label', { class: 'field' }, '회원 아이디', stop), h('div', { class: 'talk-admin__two' }, actBtn('이용 정지', 'btn--ghost', async () => limit('suspend', await target(stop))), actBtn('정지 풀기', 'btn--ghost', async () => limit('lift', await target(stop)))));
+    const members = () => {
+      const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'stopped' = '', n = 0;
+      const row = (u: Members['users'][number]) => h('li', { class: 'adm-row' }, h('b', {}, raw(u.name || id(u.user))), h('small', {}, raw(`${id(u.user)}${u.at ? ` · ${tr('가입')} ${when(u.at)}` : ''}${u.seen ? ` · ${tr('최근 사용')} ${when(u.seen)}` : ''}`)), u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : '정상', u.stopped ? 'stop' : 'ok'),
+        u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }));
+      const get = async (from = 0) => {
+        const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['stopped', '이용 정지']], only, (k) => { only = k; void get(); }));
+        try { const r = await ask<Members>(c, { do: 'members', q: find.value, only, from }); await askNicks(r.users.map((u) => u.user)); if (t !== n) return;
+          set(list, h('p', { class: 'muted', role: 'status' }, `${num(r.total)}명`), h('ul', { class: 'gd-devices' }, ...r.users.map(row)), r.users.length ? null : note('찾는 회원이 없어요.'), h('div', { class: 'adm-acts' }, from ? actBtn('이전', 'btn--ghost btn--sm', () => get(from - 20)) : null, r.next !== null ? actBtn('다음', 'btn--ghost btn--sm', () => get(r.next!)) : null));
+        } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
+      };
+      let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
+      return [sheet('회원', find, kinds, list), sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
+        actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
+          if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
+          if (!confirm(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
+          const { user } = await ask<{ user: string }>(c, { do: 'release', name: name.value, phone: phone.value }); name.value = phone.value = ''; await askNicks([user]);
+          toast(tr('풀었어요. 쓰고 있던 계정은 {0}예요.').replace('{0}', () => id(user)));
+        }))];
     };
-    const name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' });
-    set(twins, h('h2', {}, '이름·전화번호 중복 풀기'), h('p', { class: 'muted' }, '본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
-      actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
-        if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
-        if (!confirm(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
-        const { user } = await ask<{ user: string }>(c, { do: 'release', name: name.value, phone: phone.value }); name.value = phone.value = ''; await askNicks([user]);
-        toast(tr('풀었어요. 쓰고 있던 계정은 {0}예요.').replace('{0}', () => id(user))); draw(await ask<View>(c, { do: 'list' }));
-      }));
-    set(root, h('p', { class: 'muted' }, '불러오는 중'));
-    void ask<View>(c, { do: 'list' }).then(async (v) => {
-      await askNicks([...v.admins.map((a) => a.user), ...v.log.flatMap((x) => [x.by, x.user])].filter((x): x is string => !!x && x !== 'server'));
-      set(root, list, reports, twins, log); draw(v); await drawReports();
-    }).catch((e: Error) => set(root, h('section', { class: 'sheet' }, h('h2', {}, '관리자'), h('p', {}, e.message))));
+    const reports = () => {
+      const all = st.reports, list = (all ?? []).filter((r) => r.state === show), move = (r: Report, state: State) => actBtn(state === 'open' ? '대기로 되돌리기' : state === 'hold' ? '보류하기' : '처리 완료로', 'btn--ghost btn--sm', async () => { await ask(c, { do: 'report', key: r.key, state }); await again(); });
+      return [sheet('신고', pills('신고 상태', (Object.entries(REPORT) as [State, string][]).map(([k, t]) => [k, t, (all ?? []).filter((r) => r.state === k).length] as const), show, (k) => { show = k; void draw(); }),
+        all === null ? note('신고를 불러오지 못했어요.') : list.length ? h('ul', { class: 'gd-devices' }, ...list.map((r) => h('li', { class: 'adm-row' }, h('b', {}, raw(why(r.reason))), h('small', {}, raw(`${r.sender ? `${tr('신고된 사람')} ${id(r.sender)} · ` : ''}${tr('신고한 사람')} ${id(r.reporter)}${r.at ? ` · ${when(r.at)}` : ''}`)),
+          h('div', { class: 'adm-acts' }, ...(['done', 'hold', 'open'] as const).filter((s) => s !== r.state).map((s) => s === 'open' || r.state === 'open' ? move(r, s) : null), r.sender && r.sender !== me ? actBtn('이용 정지', 'btn--ghost btn--sm', async () => { if (await limit('suspend', r.sender!) && r.state === 'open') { await ask(c, { do: 'report', key: r.key, state: 'done' }); await again(); } }) : null)))) : note('들어온 신고가 없어요.'),
+        note('이용 정지를 누르면 그 신고는 처리 완료가 돼요. 정지는 회원 화면에서 풀 수 있어요.'))];
+    };
+    const shops = () => {
+      const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn;
+      void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
+        await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { if (state === 'hold' && !confirm(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 돼요. 단골과의 대화와 받은 주문은 그대로예요.'))) return; await ask(c, { do: 'shop', room: s.room, state }); toast('가게 상태를 바꿨어요.'); await again(); });
+        set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null)))) : note('아직 가게가 없어요.')),
+          sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
+      }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
+      return [out];
+    };
+    const notices = () => {
+      const title = h('input', { class: 'inp', maxlength: 60 }), text = h('textarea', { class: 'inp', maxlength: 600 }), who = h('select', { class: 'inp' }, h('option', { value: 'all' }, '모두에게'), h('option', { value: 'shop' }, '판매자에게만')), list = h('div', {}, note('불러오는 중'));
+      const draw1 = async () => { const l = (await deskInfo(true)).notices; set(list, l.length ? h('div', {}, ...l.map((n: Notice) => h('div', { class: 'adm-row' }, noticeList([n]), h('div', { class: 'adm-acts' }, tag(n.to === 'all' ? '모두에게' : '판매자에게만', 'ok'), actBtn('지우기', 'btn--ghost btn--sm', async () => confirmAction('이 공지를 지울까요?', async () => { await ask(c, { do: 'notice-del', id: n.id }); toast('공지를 지웠어요.'); await draw1(); dispatchEvent(new Event('kkb-ticker')); })))))) : note('아직 공지가 없어요.')); };
+      void draw1();
+      return [sheet('공지 쓰기', h('label', { class: 'field' }, '제목', title), h('label', { class: 'field' }, '누구에게', who), h('label', { class: 'field' }, '내용', text), actBtn('공지 올리기', 'btn--block', async () => {
+        if (!title.value.trim() || !text.value.trim()) throw new Error('제목과 내용을 적어 주세요.');
+        await ask(c, { do: 'notice', title: title.value, body: text.value, to: who.value }); title.value = text.value = ''; toast('공지를 올렸어요.'); await draw1(); dispatchEvent(new Event('kkb-ticker'));
+      }), note('모두에게 올린 공지는 공지사항에 남고, 14일 동안 위쪽에 흐르는 소식에도 나와요.')), sheet('올린 공지', list)];
+    };
+    const policy = () => {
+      const p = readPolicy(st.policy), lock = !owner(), flip = (on: boolean, name: string, say: string) => { const el = h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: lock }); return { el, row: h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, name), h('small', {}, say)), el) }; };
+      const ai = flip(p.ai, 'AI 기능', '끄면 AI 비서, 요약, 번역, 답장 조언이 모든 사람에게서 바로 멈춰요.'), review = flip(p.review, '가게 심사', '켜면 새로 연 가게는 승인한 뒤에 가게 찾기에 나와요. 이미 열린 가게는 그대로예요.');
+      const words = (Object.entries(WORDS) as [keyof typeof WORDS, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', maxlength: 120, value: p.words[k].join(', '), disabled: lock }); return { k, n, el }; });
+      const fees = (Object.entries(FEES) as [keyof typeof FEES, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', type: 'number', min: 0, max: 30, step: 0.1, inputmode: 'decimal', value: String(p.fee[k]), disabled: lock }); return { k, n, el }; });
+      return [lock ? note('정책은 총관리자만 바꿀 수 있어요.') : null, sheet('AI와 가게', ai.row, review.row), sheet('답장 조언 낱말', note('대화에 이 낱말이 나오면 알맞은 답장과 바로 가기를 보여 줘요. 기본 낱말에 더하는 것이고, 쉼표로 나눠 8개까지 적어요.'), ...words.map((w) => h('label', { class: 'field' }, w.n, w.el))),
+        sheet('수수료율 (%)', note('0부터 30까지 적어요. 판매자센터의 매출 화면에서 셈해 보여 주기만 하고, 실제로 돈을 받거나 빼지 않아요.'), ...fees.map((f) => h('label', { class: 'adm-fee' }, h('span', {}, f.n), f.el))),
+        sheet('늘 지키는 원칙', h('ul', {}, ...['전화번호는 프로필, 대화, 주문 어디에도 다른 사람에게 보이지 않아요.', '가게와의 대화와 주문 화면에는 광고를 넣지 않아요.', 'AI 조언은 동의한 사람에게만 나오고, 동의를 거두면 바로 멈춰요.', '포인트를 현금이나 가상자산으로 바꾸는 기능은 두지 않아요.'].map((x) => h('li', {}, x)))),
+        lock ? null : actBtn('정책 저장', 'btn--block', async () => {
+          const w = Object.fromEntries(words.map((x) => [x.k, wordsOf(x.el.value)])), fee = Object.fromEntries(fees.map((x) => [x.k, x.el.value.trim() === '' ? 0 : Number(x.el.value)]));
+          if (Object.values(w).includes(null)) throw new Error('낱말은 8개까지, 하나에 12자까지 적을 수 있어요.');
+          if (Object.values(fee).some((x) => !(x >= 0 && x <= 30) || Math.abs(x * 10 - Math.round(x * 10)) > 1e-6)) throw new Error('수수료율은 0부터 30까지, 소수 첫째 자리까지 적어 주세요.');
+          await ask(c, { do: 'policy', ai: ai.el.checked, review: review.el.checked, words: w, fee }); await deskInfo(true); toast('정책을 저장했어요.'); await again();
+        })];
+    };
+    const admins = () => {
+      const who = idInput(), change = async (d: 'add' | 'remove', u: string, done: string) => { const v = await ask<View>(c, { do: d, user: u }); toast(done); if (!v.role) { view = v; await draw(); } else await again(); };
+      return [sheet('관리자', h('ul', { class: 'gd-devices' }, ...view.admins.map((a) => h('li', { class: 'talk-admin__row' }, h('b', {}, raw(id(a.user))), h('small', {}, ROLE[a.role]),
+        a.role === 'admin' && (owner() || a.user === me) ? actBtn(a.user === me ? '그만두기' : '해제', 'btn--ghost btn--sm', async () => { if (sure('{0}님을 관리자에서 해제할까요?', a.user!)) await change('remove', a.user!, '관리자에서 해제했어요.'); }) : null))),
+        ...(owner() ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (sure('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), note('관리자는 회원, 신고, 가게, 공지를 맡아요. 정책을 바꾸고 관리자를 지정하는 일은 총관리자만 할 수 있어요.')] : [])),
+        sheet('관리 기록', view.log.length ? h('ul', { class: 'gd-devices' }, ...view.log.map((x) => h('li', {}, h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)}${x.user ? ` → ${id(x.user)}` : ''}${x.what ? ` · ${x.what}` : ''} · ${when(x.at * 1000)}`))))) : note('아직 기록이 없어요.'))];
+    };
+    const SHOW = { home, members, reports, shops, notices, policy, admins };
+    const draw = async () => {
+      turn++;
+      if (!view.role) { set(root, sheet('관리자', h('p', {}, '관리자만 볼 수 있는 화면이에요.'))); return; }
+      const left = head.firstElementChild?.scrollLeft ?? 0;
+      set(head, pills('관리자 메뉴', TABS.map(([k, t]) => [k, t, k === 'reports' ? open() : k === 'shops' ? st.shopsWaiting : 0] as const), tab, (k) => to(k)())); set(body, ...SHOW[tab]()); head.firstElementChild!.scrollLeft = left;
+      head.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    set(root, note('불러오는 중'));
+    void load().then(() => { set(root, head, body); return draw(); }).catch((e: Error) => set(root, sheet('관리자', h('p', {}, e.message))));
     return root;
   };
-  return talkPage('관리자', (c) => [box ??= build(c)]);
+  return talkPage('총괄 관리자', (c) => [box ??= build(c)]);
 }

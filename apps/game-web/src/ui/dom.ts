@@ -1,5 +1,5 @@
 /** 작은 DOM 헬퍼. 사용자·서버 데이터는 항상 textContent로 넣는다 (innerHTML 금지). */
-type Child = Node | string | number | null | undefined | false;
+export type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | EventListener | undefined> & { class?: string };
 
 /** 화면 글 번역. 톡에서 다른 언어를 고르면 바뀐다(talk/i18n). 사람이 쓴 글은 raw()로 넣어 그대로 둔다 */
