@@ -51,15 +51,26 @@ final class Mall
             $args[] = $q;
         }
         $option = self::searchText($query['option'] ?? '');
-        if ($option !== '') {
-            $filter .= " AND EXISTS (SELECT 1 FROM JSON_TABLE(i.data, '$.variants[*]' COLUMNS (
-                label VARCHAR(500) PATH '$.key', qty INT PATH '$.stock')) v
-                WHERE v.qty>0 AND (v.label=? OR LOCATE(CONCAT(' / ',?,' / '),CONCAT(' / ',v.label,' / '))>0))";
-            array_push($args,$option,$option);
+        $sql = "SELECT i.id, i.shop_id, i.status, i.data, '[]' page, i.sold, i.created_at, r.n reviews, r.s stars FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED'
+            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' $filter ORDER BY $order LIMIT 500";
+        $items = [];
+        // MariaDB 10.4. Check option and stock on the same variant before limiting results.
+        for ($offset=0; count($items)<500; $offset+=500) {
+            $page=$this->db->all($sql." OFFSET $offset",$args);
+            if ($option==='') { $items=$page; break; }
+            foreach ($page as $row) {
+                $data=json_decode($row['data'],true,64,JSON_THROW_ON_ERROR);
+                foreach ($data['variants'] ?? [] as $variant) {
+                    $key=$variant['key'] ?? '';
+                    if (($variant['stock'] ?? 0)>0 && ($key===$option || in_array($option,explode(' / ',$key),true))) {
+                        $items[]=$row;
+                        if (count($items)===500) break 3;
+                        break;
+                    }
+                }
+            }
+            if (count($page)<500) break;
         }
-
-        $items = $this->db->all("SELECT i.id, i.shop_id, i.status, i.data, '[]' page, i.sold, i.created_at, r.n reviews, r.s stars FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED'
-            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' $filter ORDER BY $order LIMIT 500", $args);
         return ['now' => $now, 'shops' => array_map(self::publicShop(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map(self::itemView(...), $items),
             'coupons' => array_column($this->db->all('SELECT coupon_id FROM kg_mall_claims WHERE user_id = ? AND order_id IS NULL', [$uid]), 'coupon_id')];
     }
@@ -583,10 +594,10 @@ final class Mall
         $a=$start->getTimestamp()*1000; $b=$start->modify('+1 month')->getTimestamp()*1000;
         $policy=dirname($this->adminsFile).'/desk.json';
         $rates=is_file($policy)?json_decode(file_get_contents($policy),true,16,JSON_THROW_ON_ERROR)['fee'] ?? []:[];
-        $rows=$this->db->all("SELECT 'talk' source,shop_id shop,channel,SUM(state='done') AS n,
+        $rows=$this->db->all("SELECT 'talk' source,shop_id shop,MAX(t.name) shopName,channel,SUM(state='done') AS n,
             SUM(IF(state='done',total,0)) total,SUM(IF(state='refunded',refunded,0)) refund
-            FROM kg_shop_orders WHERE created_ms>=? AND created_ms<? AND state IN ('done','refunded') GROUP BY shop_id,channel
-            UNION ALL SELECT 'mall',shop_id,IF(pickup_at IS NULL,'parcel','pickup'),SUM(status<>'returned'),
+            FROM kg_shop_orders o JOIN kg_talk_shops t ON t.id=o.shop_id WHERE o.created_ms>=? AND o.created_ms<? AND state IN ('done','refunded') GROUP BY shop_id,channel
+            UNION ALL SELECT 'mall',shop_id,MAX(shop_name),IF(pickup_at IS NULL,'parcel','pickup'),SUM(status<>'returned'),
             SUM(IF(status='returned',0,total)),SUM(IF(status='returned',total,0))
             FROM kg_mall_orders WHERE created_at>=? AND created_at<? AND status IN ('picked','delivered','returned')
             GROUP BY shop_id,IF(pickup_at IS NULL,'parcel','pickup') ORDER BY source,shop,channel",[$a,$b,Db::msToDt($a),Db::msToDt($b)]);

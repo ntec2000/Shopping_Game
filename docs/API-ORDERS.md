@@ -74,3 +74,7 @@
 ## 통합 관리자 목록
 
 기존 관리자 세션으로 GET /v1/admin/all-orders를 호출한다. source는 mall, store, talk 중 선택이며 생략하면 전체이다. channel, state, limit(기본 50, 최대 100), offset(기본 0)을 선택할 수 있다. 반품 요청은 state=returning이다. rows는 source, id, shop, channel, state, total, created(밀리초)를 담고 next는 다음 offset 또는 null이다. 수령 코드, 구매자, 주소, 메모는 노출하지 않는다. 읽기 전용이며 별도 상세 및 매출 API는 유지한다.
+
+## 12-21 19:05 가게 취소
+
+POST /v1/shop-orders/{id}/cancel에 빈 객체를 보낸다. 가게 주인은 accepted 또는 cooking 주문만 canceled로 바꿀 수 있다. placed는 기존 reject를 쓴다. 손님 예약 취소 시간 제한은 손님에게만 적용한다. 다른 계정은 404, 상태 불일치는 409다. 톡 가게는 별도 쇼핑몰 알림을 보내지 않는다.

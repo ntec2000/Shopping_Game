@@ -128,6 +128,12 @@ $policy = ['base'=>3000,'freeFrom'=>10000,'jeju'=>4000,'island'=>6000,'islandZip
 $check(MallShipping::quote($policy,['zip'=>'01234'],9999)['total'] === 3000,'기준액 미만 고정 배송비');
 $check(MallShipping::quote($policy,['zip'=>'99999'],10000)['total'] === 6000,'무료 기준을 넘어도 도서 추가 요금');
 $check(MallShipping::quote(MallShipping::policy(['base'=>0]),['zip'=>'01234'],1)['total'] === 0,'무료 배송');
+(function () use ($db,$S,$check) {
+    $db->run('DELETE FROM kg_coupon_names WHERE shop_id=?',[$S['id']]);
+    require __DIR__.'/../bin/backfill-coupon-names.php';
+    require __DIR__.'/../bin/backfill-coupon-names.php';
+    $check((bool)$db->one("SELECT 1 FROM kg_coupon_names WHERE shop_id=? AND title<>''",[$S['id']]),'기존 할인권 복구와 재실행');
+})();
 $cart = $order(['shipping'=>['zip'=>'63001'],'expectTotal'=>14000]);
 unset($cart['pickupAt']);
 $route = '/v1/mall/orders';
@@ -194,6 +200,21 @@ $check($changed[0]===200 && $changed[1]['total']===12000 && $changed[1]['shippin
 $check($cut($seller,$part)[0]===409 && $r($buyer,'POST',"$route/$cutId/cancel",[])[0]===200 && $stock()['작음']===3,'나머지만 전체 취소');
 require __DIR__.'/MallSafety.php';
 if (getenv('KG_MALL_LOAD_TEST') === '1') require __DIR__.'/MallLoad.php';
+$alertsSent=[];
+$app->admin->talk=new Kkb\Services\TalkRelay('https://example.invalid/',str_repeat('k',32));
+$app->admin->talk->fetch=function ($url,$headers,$payload) use (&$alertsSent,$db,$sellerMx,$check) {
+    $data=json_decode($payload,true);
+    $check(!$db->pdo->inTransaction() && $data===['action'=>'order-alert','userId'=>$sellerMx,'kind'=>$data['kind']], 'commit 뒤 가게에 종류만 전송');
+    $alertsSent[]=$data['kind'];
+    throw new RuntimeException('mock offline');
+};
+$alertKey='alert-'.bin2hex(random_bytes(8));
+$once=$r($buyer,'POST',$route,$cart,$alertKey);
+$check($once[0]===200 && $once===$r($buyer,'POST',$route,$cart,$alertKey) && $alertsSent===['new'],'알림 실패와 주문 재시도 분리');
+$r($buyer,'POST',"$route/{$once[1]['id']}/cancel",[],$alertKey.'x');
+$r($buyer,'POST',"$route/{$once[1]['id']}/cancel",[],$alertKey.'x');
+$check($alertsSent===['new','cancel'],'취소 한 번');
+$alertsSent=[];
 $shipment = $r($buyer,'POST',$route,$cart)[1];
 $check($shipment['total'] === 14000 && $shipment['pickupCode'] === null && $shipment['shipping']['base'] === 0,'기준액 무료와 제주 추가');
 $sid = $shipment['id'];
@@ -213,6 +234,8 @@ $check($buyerOrders()[$sid]['shipping']['parcel'] === $bill && $change($buyer,'c
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'exchange',['reason'=>'사이즈'])[0] === 200,'교환 접수');
 $check($change($seller,'reship',$bill)[0] === 409 && $change($seller,'reship',['no'=>'009876543210']+$bill)[0] === 200,'교환 새 송장');
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'return',['reason'=>'파손'])[0] === 200,'반품 접수');
+$check($alertsSent===['new','return'],'반품 한 번');
+$app->admin->talk->fetch=fn()=>[200,['devices'=>0]];
 $processing=['source'=>'mall','id'=>$sid,'reason'=>'접수 확인'];
 $check($r($boss,'POST',$review.'returns',$processing)[1]['status']==='processing' && $r($boss,'POST',$review.'returns',$processing)[0]===409 && $buyerOrders()[$sid]['status']==='returning','반품 처리 기록만 남김');
 $check($change($seller,'deny',['reason'=>'확인 요청'])[1]['status'] === 'delivered' && $stock()['작음'] === 1,'반품 거절 재고 유지');
@@ -222,6 +245,7 @@ $check($sellerGet('sales',['from'=>$today,'to'=>$today])[1]['rows']===[['date'=>
 $check($sellerGet('sales',['from'=>'2026-01-01','to'=>'2026-04-03'])[0]===422 && $sellerGet('sales',['from'=>'2026-02-30','to'=>$today])[0]===422,'매출 기간 제한');
 file_put_contents("$dir/desk.json",json_encode(['fee'=>['market'=>2.5]]));
 $summaryRows=$app->handle(new Request('GET',$review.'settlement',['origin'=>$origin,'cookie'=>$boss],'',['month'=>gmdate('Ym',time()+32400)]))[1]['rows'];
+$check(!in_array('',array_column($summaryRows,'shopName'),true) && count(array_column($summaryRows,'shopName'))===count($summaryRows),'정산 가게 이름');
 $check((array_column($summaryRows,'fee','shop')[$S['id']]??null)===350,'정책 수수료 셈');
 unlink("$dir/desk.json");
 $check(isset($r($boss,'GET',$review.'reward-blocks')[1]['rows']),'톡 관리자 차단 기록');

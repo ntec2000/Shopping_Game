@@ -470,7 +470,8 @@ final class App
         $key = $req->header('idempotency-key') ?? '';
         if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
         $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
-        return $this->db->tx(function () use ($uid, $key, $hash, $route, $fn, $req) {
+        $created = false;
+        $response = $this->db->tx(function () use ($uid, $key, $hash, $route, $fn, $req, &$created) {
             (new Ledger($this->db, $this->cfg))->lockWallet($uid);
             // 잠금을 기다리는 동안 합쳐진 옛 계정의 요청은 새 목표 기록을 남기지 못한다.
             if (str_starts_with($req->path, '/v1/goals/') || rtrim($req->path, '/') === '/v1/activity') $this->auth->userId($req);
@@ -480,10 +481,32 @@ final class App
                 return [(int) $row['status_code'], json_decode($row['response_json'], true)];
             }
             $result = $fn();
+            $created = true;
             $this->db->run('INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, ?, ?)',
                 [$uid, $key, substr($route, 0, 100), $hash, 200, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             return [200, $result];
         });
+        if ($created && !$this->db->pdo->inTransaction() && $this->admin->talk?->on()) {
+            $path = rtrim($req->path, '/');
+            if ($path === '/v1/mall/orders') {
+                $this->notifyMallOwner($response[1]['id'], 'new');
+            } elseif (preg_match('#^/v1/(?:mall/)?orders/([a-f0-9]{32})/(cancel|return)$#D',$path,$match)) {
+                $this->notifyMallOwner($match[1],$match[2]);
+            }
+        }
+        return $response;
+    }
+
+    private function notifyMallOwner(string $id, string $kind): void
+    {
+        try {
+            $owner = $this->db->one('SELECT a.matrix_user_id AS mx FROM kg_mall_orders o
+                JOIN kg_mall_shops s ON s.id=o.shop_id JOIN kg_matrix_accounts a ON a.user_id=s.owner_id
+                WHERE o.id=?', [$id]);
+            if ($owner) $this->admin->talk->orderAlert($owner['mx'], $kind);
+        } catch (\Throwable) {
+            error_log('order-alert unavailable');
+        }
     }
 
     /** 같은 키·같은 요청 → 저장된 응답. 같은 키·다른 요청 → 409. 동시 같은 키는 PK 충돌로 한쪽만 기록. */

@@ -1490,7 +1490,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
   /v1/mall/review/settlement:
     get:
-      summary: 월별 예상 수수료
+      summary: 월별 예상 수수료와 가게 이름(shopName)
       parameters: [{ name: month, in: query, required: true, schema: { type: string } }]
       responses:
         '200': { description: API-MALL.md 참조 }

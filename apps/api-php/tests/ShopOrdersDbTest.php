@@ -168,6 +168,15 @@ $events = array_column($after['log'], 'do');
 $check(($events === ['place','accept','cancel'] && $results['accept'] === 200)
     || ($events === ['place','cancel'] && $results['accept'] === 409), '동시 수락과 취소의 기록 순서');
 
+foreach (['accepted','cooking'] as $stage) {
+    $testOrder=$call($buyer,$base,['channel'=>'delivery']+$body);
+    $testPath="$base/{$testOrder['id']}";
+    $call($seller,"$testPath/accept",[]);
+    if ($stage==='cooking') $call($seller,"$testPath/cook",[]);
+    $call($other,"$testPath/cancel",[],404);
+    $check($call($seller,"$testPath/cancel",[])['state']==='canceled',"seller cancel $stage");
+    $call($seller,"$testPath/cancel",[],409);
+}
 for ($i = 0; $i < 20; ++$i) $call($buyer, $base, $body);
 $call($buyer, $base, $body, 429);
 $check(count($call($seller, $base, query: ['as' => 'seller', 'shop' => $shop, 'state' => 'placed'])['orders']) === 20, '대기 주문 한도');

@@ -90,7 +90,9 @@ final class ShopOrderRules
     /** Caller resolves the actor and supplies a locked order and server time. */
     public static function transition(array $order, string $action, string $role, array $body, int $nowMs): array
     {
-        $rule = self::RULES[$action] ?? null;
+        $rule = $action === 'cancel' && $role === 'seller'
+            ? ['seller',['accepted','cooking'],'canceled']
+            : (self::RULES[$action] ?? null);
         $state = $order['state'];
         $channel = $order['channel'];
         if (!$rule || $role !== $rule[0] || !in_array($state, $rule[1], true)
@@ -103,7 +105,7 @@ final class ShopOrderRules
             default => [],
         });
         $changes = ['state' => $rule[2]];
-        if ($action === 'cancel' && $state === 'accepted' && isset($order['at'])
+        if ($action === 'cancel' && $role === 'buyer' && $state === 'accepted' && isset($order['at'])
             && in_array($channel, ['visit', 'pickup', 'trip'], true) && $nowMs >= $order['at']) {
             throw ApiError::conflict('BAD_STATE', '예약 시각이 지났어요.');
         }

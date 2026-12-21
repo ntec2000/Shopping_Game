@@ -65,8 +65,8 @@ expectOrder($channels, Rules::CHANNELS);
 foreach ($channels as $channel) {
     $allowed = [
         'placed' => ['seller.accept' => 'accepted', 'seller.reject' => 'rejected', 'buyer.cancel' => 'canceled'],
-        'accepted' => ['seller.done' => 'done', 'buyer.cancel' => 'canceled'],
-        'cooking' => ['seller.done' => 'done'],
+        'accepted' => ['seller.cancel'=>'canceled','seller.done' => 'done', 'buyer.cancel' => 'canceled'],
+        'cooking' => ['seller.cancel'=>'canceled','seller.done' => 'done'],
         'shipped' => ['seller.done' => 'done'],
         'done' => ['buyer.return' => 'returning'],
         'returning' => ['seller.approve' => 'refunded', 'seller.deny' => 'done'],

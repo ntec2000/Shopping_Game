@@ -10,7 +10,4 @@ CREATE TABLE IF NOT EXISTS kg_coupon_names (
  shop_id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  title VARCHAR(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-INSERT INTO kg_coupon_names(coupon_id,shop_id,title)
- SELECT j.cid,s.id,j.title FROM kg_mall_shops s,
- JSON_TABLE(s.data,'$.coupons[*]' COLUMNS(cid VARCHAR(20) PATH '$.id', title VARCHAR(255) PATH '$.title')) j
- ON DUPLICATE KEY UPDATE title=VALUES(title);
+-- After migration run apps/api-php/bin/backfill-coupon-names.php once.

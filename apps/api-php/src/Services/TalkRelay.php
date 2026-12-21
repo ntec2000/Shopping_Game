@@ -53,6 +53,13 @@ final class TalkRelay
         throw new ApiError(502, 'TALK_FAIL', '톡 서버가 처리하지 못했어요. 톡 서버 설정과 기록을 확인해 주세요');
     }
 
+    public function orderAlert(string $userId, string $kind): void
+    {
+        if (!$this->on() || !in_array($kind,['new','cancel','return'],true)) return;
+        [$status] = $this->signedRequest('order-alert', compact('userId','kind'));
+        if ($status !== 200) error_log('order-alert failed HTTP '.(int)$status);
+    }
+
     private function signedRequest(string $action, array $body): array
     {
         $raw = json_encode(['action' => $action] + $body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
