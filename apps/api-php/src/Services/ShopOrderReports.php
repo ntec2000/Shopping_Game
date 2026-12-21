@@ -83,6 +83,32 @@ trait ShopOrderReports
             $rows[$id]['waiting'] += (int)$r['waiting'];
             $rows[$id]['channels'][$r['channel']] = ['n' => (int)$r['n'], 'won' => (int)$r['won'], 'back' => (int)$r['back_won']];
         }
-        return ['rows' => array_values($rows)];
+        $base=['rows'=>array_values($rows)];
+        if($uid===null || !$this->cfg?->get('features.shopdashboard')) return $base;
+        $scope=' FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id=o.shop_id WHERE s.owner_id=?';
+        $params=[$uid];
+        if($shop!==''){
+            $scope.=' AND s.id=?';
+            $params[]=$shop;
+        }
+        $now=$this->db->nowMs();
+        $first=(intdiv($now+32400000,86400000)-6)*86400000-32400000;
+        $daily=[];
+        for($i=0;$i<7;$i++) $daily[]=['day'=>\Kkb\Db::kstDay($first+$i*86400000),'won'=>0];
+        foreach($this->db->all("SELECT FLOOR((o.done_ms-?)/86400000) idx,SUM(o.total) won".$scope.
+            " AND o.state='done' AND o.done_ms BETWEEN ? AND ? GROUP BY idx",[$first,...$params,$first,$now]) as $day)
+            $daily[(int)$day['idx']]['won']=(int)$day['won'];
+        $today=$daily[6]['won'];
+        $tasks=array_map('intval',$this->db->one("SELECT
+            SUM(o.channel='delivery' AND o.state='placed') delivery,
+            SUM(o.channel='parcel' AND o.state='accepted') parcel,
+            SUM(o.channel='gift' AND o.state IN ('placed','accepted')) gift,
+            SUM(o.channel IN ('visit','trip') AND o.state='placed') trip,
+            SUM(o.state='returning') AS returns_count".$scope,$params));
+        $tasks['returns']=$tasks['returns_count'];
+        unset($tasks['returns_count']);
+        $repeatRate=(float)$this->db->one("SELECT ROUND(100*AVG(n>1),1) rate FROM (SELECT COUNT(*) n".$scope.
+            " AND o.state='done' GROUP BY o.buyer_id) t",$params)['rate'];
+        return $base+compact('daily','today','tasks','repeatRate');
     }
 }
