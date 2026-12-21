@@ -10,11 +10,11 @@ $cfgFile = getenv('TALK_API_CONFIG') ?: dirname(__DIR__, 3) . '/talk-api-config.
 $cfg = is_file($cfgFile) ? require $cfgFile : [];
 // 총관리자가 AI를 끄면 바로 멈춘다. 정한 것을 읽지 못해도 멈춘다
 if (is_array($cfg)) try { $cfg['aiOff'] = !Desk::read($cfg['handleDir'] ?? dirname(__DIR__, 3) . '/talk-handles')['ai']; } catch (Throwable $e) { error_log('[talk-api] ai: ' . get_class($e)); $cfg['aiOff'] = true; }
-$headers = [];
+$headers = ['content-type' => (string) ($_SERVER['CONTENT_TYPE'] ?? '')];
 foreach ($_SERVER as $k => $v) if (str_starts_with($k, 'HTTP_')) $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string) $v;
 if (!isset($headers['authorization']) && function_exists('apache_request_headers')) {
     foreach (apache_request_headers() as $k => $v) if (strtolower($k) === 'authorization') $headers['authorization'] = (string) $v;
 }
-[$status, $res] = (new Ai(is_array($cfg) ? $cfg : []))->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $headers, (string) file_get_contents('php://input', false, null, 0, 1_000_001), (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+[$status, $res] = (new Ai(is_array($cfg) ? $cfg : []))->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $headers, (string) file_get_contents('php://input', false, null, 0, 20_000_001), (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
 http_response_code($status);
 echo json_encode($res, JSON_UNESCAPED_UNICODE);

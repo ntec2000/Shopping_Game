@@ -22,9 +22,9 @@ test('AI 대화는 최근 것부터 서버가 받는 만큼만', () => {
   assert.equal(chatBody(t(15)).messages.length, 12); assert.equal(chatBody(t(15)).messages.at(-1)!.role, 'user');
   assert.deepEqual(chatBody(t(5, 2500)).messages.map((x) => x.text.length), [2000, 2000, 2000]);
 });
-test('좋아하는 것 목록: 분류 8개, 항목 64개, 겹치는 이름과 말이 없고 모든 말이 자기 항목으로 세어진다', () => {
+test('좋아하는 것 목록: 분류 8개, 항목 65개, 겹치는 이름과 말이 없고 모든 말이 자기 항목으로 세어진다', () => {
   const words = HOBBIES.flatMap((x) => x[3]);
-  assert.deepEqual([HOBBY_GROUPS.length, HOBBIES.length, new Set(HOBBIES.map((x) => x[0])).size, new Set(HOBBIES.map((x) => x[2])).size], [8, 64, 64, 64]);
+  assert.deepEqual([HOBBY_GROUPS.length, HOBBIES.length, new Set(HOBBIES.map((x) => x[0])).size, new Set(HOBBIES.map((x) => x[2])).size], [8, 65, 65, 65]);
   assert.equal(new Set(words).size, words.length);
   for (const [id, , , list] of HOBBIES) for (const w of list) assert.deepEqual(learn(NO_LIKES, w, 1, p, 'teen').seen, { [id]: 1 }, w);
 });

@@ -21,6 +21,7 @@
 .call-tiles .is-away { opacity: .6; }
 .call-me { position: absolute; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 104px); width: 96px; aspect-ratio: 3/4; object-fit: cover; border-radius: 16px; border: 2px solid #fff; background: #000; }
 .call-me.is-flip { transform: scaleX(-1); }
+.call-rec { margin: 0; padding: 6px 14px; align-self: center; border-radius: 14px; background: #d92d48; color: #fff; }
 .call-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; padding-top: 8px; }
 .call-bar > button:not(.btn) { width: 56px; height: 56px; border: 0; border-radius: 50%; display: grid; place-items: center; color: #17151f; background: #fff; }
 .call-bar > button[aria-pressed='false'] { background: #3a3647; color: #fff; }

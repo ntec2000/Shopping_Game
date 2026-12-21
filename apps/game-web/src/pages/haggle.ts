@@ -4,7 +4,7 @@
  */
 import { api } from '../api/index.ts';
 import { HG, tOf, type HgState } from '../api/haggle-mock.ts';
-import { fmtNum, h, toast } from '../ui/dom.ts';
+import { fmtNum, h, locale, toast } from '../ui/dom.ts';
 import { mmss } from '../ui/live-time.ts';
 import { priceChart } from '../ui/pricechart.ts';
 import { play } from '../ui/sfx.ts';
@@ -30,18 +30,19 @@ export function hagglePage(): Page {
     if (s.price !== lastPrice && lastPrice) play('tick'); lastPrice = s.price;
     if (s.phase !== lastPhase && s.phase === 'done' && s.winner) play(s.winner.me ? 'win' : 'lose'); lastPhase = s.phase;
     const band: [number, number] | null = me ? [me.target - tOf(me.target, me.wide), me.target + tOf(me.target, me.wide)] : null;
-    const head = s.phase === 'aim' ? `목표가 정하기 · ${mmss(s.dropAt - now)} 뒤 가격이 내려가요` : s.phase === 'drop' ? '가격 내려가는 중 · 3초마다' : `회차 끝 · 다음 회차 ${mmss(s.endsAt - now)}`;
+    const over = s.phase === 'done' || s.phase === 'cancel', hm = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+    const head = s.phase === 'aim' ? `${hm(s.dropAt)}에 시작해요 · ${mmss(s.dropAt - now)} 남았어요` : s.phase === 'drop' ? '가격 내려가는 중 · 3초마다' : `회차 끝 · 다음 회차 ${mmss(s.endsAt - now)}`;
     const meLine = !me ? '아직 참가하지 않았어요' : me.out ? `탈락: 가격이 내 범위 아래로 내려갔어요` : `내 범위 ${fmtNum(band![0])} ~ ${fmtNum(band![1])}P${me.wide ? ' (범위 확장)' : ''}`;
-    const result = s.winner ? h('p', { class: `gx-msg${s.winner.me ? ' is-win' : ''}` }, s.winner.me ? `낙찰! ${fmtNum(s.winner.price)}P (테스트라 결제는 없어요)` : `${s.winner.nick}님이 ${fmtNum(s.winner.price)}P에 낙찰했어요`) : s.phase === 'done' ? h('p', { class: 'gx-msg' }, '아무도 낙찰하지 못했어요 (유찰)') : null;
-    const can = s.phase !== 'done' && (!me || s.phase === 'aim' || (!s.changed && !me.out));
+    const result = s.winner ? h('p', { class: `gx-msg${s.winner.me ? ' is-win' : ''}` }, s.winner.me ? `낙찰! ${fmtNum(s.winner.price)}P (테스트라 결제는 없어요)` : `${s.winner.nick}님이 ${fmtNum(s.winner.price)}P에 낙찰했어요`) : s.phase === 'cancel' ? h('p', { class: 'gx-msg' }, `참가한 사람이 ${s.minPlayers ?? 0}명보다 적어 이번 회차는 취소됐어요. 쓴 아이템은 돌려드려요.`) : s.phase === 'done' ? h('p', { class: 'gx-msg' }, '아무도 낙찰하지 못했어요 (유찰)') : null;
+    const can = !over && (!me || s.phase === 'aim' || (!s.changed && !me.out));
     const aimBtn = h('button', { type: 'button', class: 'btn', disabled: !can }, !me ? '참가하기' : s.phase === 'aim' ? '목표가 바꾸기' : '목표 바꾸기 (아이템)');
     aimBtn.addEventListener('click', () => { const v = Number(input.value); if (!v) { toast('목표가를 적어 주세요'); return; } play('bid'); void call('/v1/haggle/aim', { target: v }); input.value = ''; });
-    const wideBtn = h('button', { type: 'button', class: 'btn btn--line', disabled: !me || me.wide || me.out || s.phase === 'done' || !s.itemsLeft }, '범위 확장 (아이템)');
+    const wideBtn = h('button', { type: 'button', class: 'btn btn--line', disabled: !me || me.wide || me.out || over || !s.itemsLeft }, '범위 확장 (아이템)');
     wideBtn.addEventListener('click', () => { play('popup'); void call('/v1/haggle/wide', {}); });
     body.replaceChildren(
       h('section', { class: 'sheet' },
         h('div', { class: 'sheet__head' }, h('h2', { class: 'x-h' }, `${s.item.emoji} ${s.item.name}`), h('span', { class: 'pill' }, '테스트')),
-        h('p', { class: 'muted' }, head),
+        h('p', { class: 'muted' }, head), s.minPlayers && s.phase === 'aim' ? h('p', { class: 'num' }, `${s.minPlayers}명이 모여야 시작해요. 지금 ${s.players}명이에요.`) : null,
         h('div', { class: 'lx-grid2' }, h('div', { class: 'lx-kpi' }, h('p', {}, '지금 가격'), h('b', { class: 'num' }, `${fmtNum(s.price)}P`)),
           h('div', { class: 'lx-kpi' }, h('p', {}, '남은 참가자'), h('b', { class: 'num' }, `${s.alive} / ${s.players}명`))),
         h('div', { class: 'pchart-wrap' }, priceChart(s.history.length > 1 ? s.history : [[s.dropAt - 1, s.startPrice], [s.dropAt, s.startPrice]], { band, floor: s.floor, label: `가격 그래프: 시작 ${fmtNum(s.startPrice)}P, 지금 ${fmtNum(s.price)}P`, color: '#e5352b' }),

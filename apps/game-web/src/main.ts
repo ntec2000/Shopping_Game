@@ -88,6 +88,8 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/shorts') return [route, lazy('짧은 영상', () => import('./pages/shorts.ts').then((x) => x.shortsPage()))];
     if (route === '#/music') return [route, lazy('음악', () => import('./pages/music.ts').then((x) => x.musicPage()))];
     if (route === '#/interpret') return [route, lazy('통역 대화', () => import('./pages/interpret.ts').then((x) => x.interpretPage()))];
+    if (route === '#/memo') return [route, lazy('회의·녹음 정리', () => import('./pages/memo.ts').then((x) => x.memoPage()))];
+    if (route === '#/pay') { const q = new URLSearchParams(query); return [route, lazy('결제', () => import('./pages/pay.ts').then((x) => x.payPage(q.get('o') ?? '', q.get('t') ?? '')))]; }
     if (route === '#/ai') return [route, lazy('AI 비서', () => import('./pages/ai.ts').then((x) => x.aiPage()))];
     const wk = /^#\/work(?:\/([\w%.~!'()*-]+)(?:\/in\/([A-HJ-NP-Z2-9]{8}))?)?$/.exec(route!);
     if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined, wk[2] ? 'clock' : '', wk[2])))]; }

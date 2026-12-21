@@ -7,6 +7,8 @@ import { readShop, SHOP } from '../talk/app/shop.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
 import { actBtn } from '../talk/session.ts';
 import { down } from './mall-tools.ts';
+import { featureOn } from '../ui/features.ts';
+import { leftOf, PAY_KIND, PAY_STATE, refundOf, type PayOrder } from '../pay/pay.ts';
 
 interface Cut { source: 'mall' | 'talk'; shop: string; shopName?: string | null; channel: string; count: number; total: number; refund: number; rate: number; fee: number }
 interface Used { shopName: string | null; couponId: string; title: string | null; issued: number; used: number; discount: number }
@@ -37,7 +39,19 @@ const blockBox = () => part('막은 광고 적립', async (box) => {
   const { rows } = await get<{ rows: Block[] }>('reward-blocks');
   set(box, rows.length ? h('ul', { class: 'gd-devices' }, ...rows.map((r) => h('li', { class: 'adm-row' }, h('b', {}, raw(r.reason)), h('small', {}, raw(`${when(r.at)}${r.ipHash ? ` · ${r.ipHash.slice(0, 8)}` : ''}`))))) : note('최근 30일 동안 막은 적립이 없어요.'), note('같은 여덟 글자는 같은 곳에서 온 시도예요. 접속 주소는 남기지 않아요.'));
 });
-export const reviewBoxes = () => [cutBox(), couponBox(), blockBox()];
+/** 결제와 환불. 돈을 돌려주는 일은 서버가 결제 회사에 부탁한다 */
+const payBox = () => part('결제와 환불', async (box) => {
+  const pick = h('select', { class: 'inp', 'aria-label': '결제 상태' }, h('option', { value: '' }, '전체'), ...Object.entries(PAY_STATE).map(([k, t]) => h('option', { value: k }, t))), list = h('ul', { class: 'gd-devices' }), more = h('div', {}); let last = 0, asked = 0;
+  const row = (o: PayOrder): HTMLElement => { const li = h('li', { class: 'adm-row' }, h('b', {}, raw(o.title)), h('small', {}, h('span', {}, PAY_KIND[o.kind] ?? o.kind), raw(' · '), h('span', {}, PAY_STATE[o.state] ?? o.state), raw(` · ${when(o.paidAt ?? o.at)}`)), h('small', {}, h('span', {}, won(o.amount)), o.refunded ? raw(' · ') : null, o.refunded ? h('span', {}, `돌려준 돈 ${won(o.refunded)}`) : null),
+    leftOf(o) ? actBtn('환불하기', 'btn--ghost btn--sm', async () => {
+      const text = prompt(tr(`돌려줄 돈을 적어 주세요. ${won(leftOf(o))}까지 돼요.`), String(leftOf(o))); if (text === null) return; const amount = refundOf(text, o); if (!amount) throw new Error('돌려줄 돈을 다시 확인해 주세요.');
+      const reason = prompt(tr('손님에게 보여 줄 까닭을 적어 주세요.'))?.trim(); if (!reason) throw new Error('까닭을 적어 주세요.'); if (!confirm(tr(`${won(amount)}을 돌려줄까요? 되돌릴 수 없어요.`))) return;
+      li.replaceWith(row(await api.raw<PayOrder>('POST', `/v1/mall/review/payments/${encodeURIComponent(o.id)}/refund`, { amount, reason: reason.slice(0, 200) }))); toast('환불했어요.');
+    }) : null); return li; };
+  const load = async (first: boolean) => { const my = ++asked, { orders } = await get<{ orders: PayOrder[] }>(`payments?state=${pick.value}${first ? '' : `&before=${last}`}`); if (my !== asked) return; if (first) list.replaceChildren(); list.append(...orders.map(row)); last = orders.at(-1)?.at ?? last; set(more, orders.length === 30 ? actBtn('더 보기', 'btn--ghost btn--sm', () => load(false)) : list.children.length ? null : note('이 상태의 결제가 없어요.')); };
+  pick.onchange = () => void load(true).catch((e: Error) => toast(e.message, 'err')); await load(true); set(box, pick, list, more);
+});
+export const reviewBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox(), couponBox(), blockBox()];
 
 /** 처리 중으로 표시한 반품. 옛 서버면 null */
 export const returnsSeen = async () => { try { return new Set((await get<{ rows: { source: string; id: string }[] }>('returns')).rows.map((r) => `${r.source}|${r.id}`)); } catch { return null; } };

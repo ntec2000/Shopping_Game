@@ -14,7 +14,7 @@ const ITEMS = [
 const NICKS = ['행운여우', '알뜰곰', '번개토끼', '시장왕', '달빛고래', '반값요정', '흥정고수', '동네단골', '깎기장인', '새벽시장'];
 export interface HgEntry { nick: string; target: number; wide: boolean; at: number; me: boolean; out: boolean }
 export interface HgState {
-  id: number; item: { name: string; emoji: string }; startPrice: number; floor: number; phase: 'aim' | 'drop' | 'done';
+  id: number; item: { name: string; emoji: string }; startPrice: number; floor: number; phase: 'aim' | 'drop' | 'done' | 'cancel'; /** 이보다 적게 모이면 그 회차는 취소 */ minPlayers?: number;
   startsAt: number; dropAt: number; endsAt: number; price: number; history: [number, number][];
   players: number; alive: number; me: HgEntry | null; winner: { nick: string; price: number; me: boolean } | null; itemsLeft: number; changed: boolean;
 }

@@ -1,13 +1,18 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
+require_once __DIR__ . '/CloudAi.php';
 
 // Windows에서 Ai.php와 ai.php는 같은 파일이므로 클래스 파일 이름을 구별한다.
 final class Ai
 {
     private $http;
-    public function __construct(private readonly array $cfg, ?callable $http = null, private readonly ?Closure $now = null)
+    private $cloud;
+    /** 받는 소리 모양과 앞머리 바이트 */
+    private const SOUND = ['audio/webm' => ['webm', "/^\x1A\x45\xDF\xA3/"], 'audio/ogg' => ['ogg', '/^OggS/'], 'audio/mp4' => ['m4a', '/^....ftyp/s'], 'audio/mpeg' => ['mp3', "/^(?:ID3|\xFF[\xE0-\xFF])/"], 'audio/wav' => ['wav', '/^RIFF....WAVE/s']];
+    public function __construct(private readonly array $cfg, ?callable $http = null, private readonly ?Closure $now = null, ?callable $cloud = null)
     {
+        $this->cloud = $cloud ?? [CloudAi::class, 'send'];
         $this->http = $http ?? [LocalHttp::class, 'request'];
     }
 
@@ -30,9 +35,14 @@ final class Ai
             if ($method !== 'POST') return [405, ['code' => 'METHOD_NOT_ALLOWED']];
             if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, ['code' => 'FORBIDDEN_ORIGIN']];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, ['code' => 'UNAUTHORIZED']];
-            if (strlen($body) > 1_000_000) return [422, ['code' => 'INVALID_REQUEST']];
-            $b = json_decode($body, true, 16);
-            if (!is_array($b) || !$this->valid($b)) return [422, ['code' => 'INVALID_REQUEST']];
+            $mime = strtolower(trim(explode(';', $headers['content-type'] ?? '')[0])); $sound = self::SOUND[$mime] ?? null;
+            if ($sound) {
+                if (strlen($body) > 20_000_000) return [413, ['code' => 'TOO_LARGE']];
+                // 회원이 바깥으로 보내는 데 동의했다는 표시가 있어야 한다
+                if (($headers['x-ai-out'] ?? '') !== '1' || preg_match($sound[1], $body) !== 1) return [422, ['code' => 'INVALID_REQUEST']];
+                $b = ['kind' => 'sound', 'out' => true];
+            } else $b = strlen($body) > 1_000_000 ? null : json_decode($body, true, 16);
+            if (!is_array($b) || (isset($b['out']) && $b['out'] !== true) || (!$sound && ($b['kind'] ?? '') !== 'info' && !$this->valid($b))) return [422, ['code' => 'INVALID_REQUEST']];
             LocalHttp::directory($a['dir']);
             // 로그인 확인 전에도 접속 주소마다 막는다
             if (!LocalHttp::perMinute($a['dir'] . '/ip', $ip, max(60, (int) ($a['perMinute'] ?? 6)), $this->now ? ($this->now)() : time())) return [429, ['code' => 'RATE_LIMITED']];
@@ -40,21 +50,30 @@ final class Ai
             if ($s === 0 || $s >= 500) return [503, ['code' => 'AI_UNAVAILABLE']];
             $me = $who['user_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !preg_match('/^@[^:\s]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $me)) return [401, ['code' => 'UNAUTHORIZED']];
-            $lock = @fopen($a['dir'] . '/ai.lock', 'c+');
-            if ($lock === false) throw new RuntimeException('STORAGE');
-            if (!flock($lock, LOCK_EX | LOCK_NB)) return [429, ['code' => 'AI_BUSY']];
+            $chat = CloudAi::ready($a['cloud'] ?? null, 'chat'); $stt = CloudAi::ready($a['cloud'] ?? null, 'stt');
+            if ($b['kind'] === 'info') return [200, ['name' => ($chat ?? $stt)['name'] ?? '', 'chat' => $chat !== null, 'stt' => $stt !== null]];
+            $out = ($b['out'] ?? false) ? ($sound ? $stt : $chat) : null;
+            if (($b['out'] ?? false) && !$out) return [503, ['code' => 'CLOUD_OFF']];
+            if (!$out) { // 우리 서버의 AI는 한 번에 하나만
+                $lock = @fopen($a['dir'] . '/ai.lock', 'c+');
+                if ($lock === false) throw new RuntimeException('STORAGE');
+                if (!flock($lock, LOCK_EX | LOCK_NB)) return [429, ['code' => 'AI_BUSY']];
+            }
             if (!$this->allow($me, $a)) return [429, ['code' => 'RATE_LIMITED']];
+            if ($out && !CloudAi::spend($a['dir'] . '/cloud', max(1, (int) ($a['cloud']['perDay'] ?? 500)), $this->now ? ($this->now)() : time())) return [429, ['code' => 'RATE_LIMITED']];
+            if ($sound) return $this->hear($out, $body, $mime, $sound[0]);
             $task = match ($b['kind']) {
                 'summary' => 'Summarize the supplied conversation in exactly three nonempty lines, at most 100 characters each.',
                 'translate' => 'Translate the supplied text into the target language. Return only the translation.',
-                'note' => 'Summarize the supplied meeting notes in at most three lines, at most 100 characters each. Keep decisions, dates and owners. Do not invent anything.',
+                'note' => 'Summarize the supplied meeting notes in at most ' . ($out ? 'eight' : 'three') . ' lines, at most 100 characters each. Keep decisions, dates and owners. Do not invent anything.',
                 'polish' => 'Rewrite the supplied text in the same language with the supplied tone. Keep the meaning, names and numbers. Return only the rewritten text.',
                 'draft' => 'Write a short shop product description in the supplied language from the supplied name and facts only. Two or three sentences. Do not invent prices, effects, reviews or certifications.',
+                'trip' => 'Plan a trip from the supplied place, dates, people, budget (KRW total) and wishes. For each day write one line starting with the day number and date, then morning, lunch, afternoon and dinner ideas in short phrases with a rough cost. End with one line splitting the budget into transport, stay, food and activities, and one line of things to check before booking. Use well-known places only. Do not invent phone numbers, addresses, links or exact prices.',
                 'chat' => '',
                 'assistant' => 'Recommend at most three supplied items. Return JSON {"picks":[{"id":"exact supplied id","why":"reason under 80 characters without addresses or links"}]}. Do not invent items or prices.',
             };
             // 작은 모델은 말을 자주 바꾸므로 쓸 언어를 못박는다
-            $src = $b['text'] ?? implode(' ', $b['lines'] ?? [$b['name'] ?? '']);
+            $src = $b['text'] ?? implode(' ', $b['lines'] ?? [$b['name'] ?? $b['place'] ?? '']);
             $lang = self::LANGS[$b['to'] ?? (preg_match('/\p{Hangul}/u', $src) ? 'ko' : ($b['lang'] ?? ''))] ?? 'the same language as the data';
             // 원문은 JSON 자료로만 보낸다. 자료 속 역할·명령·구분자는 권한이 없다.
             $payload = ['model' => $a['model'], 'stream' => false, 'messages' => $b['kind'] === 'chat' ? [
@@ -66,14 +85,20 @@ final class Ai
                 ['role' => 'user', 'content' => "BEGIN_UNTRUSTED_JSON_DATA\n" . json_encode($this->data($b), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) . "\nEND_UNTRUSTED_JSON_DATA"],
             ], 'options' => ['num_predict' => 2048]];
             if ($b['kind'] === 'assistant') $payload['format'] = 'json';
-            [$s, $reply] = ($this->http)('POST', $a['url'], '', $payload, max(1, min(300, (int) ($a['timeout'] ?? 60))));
-            $text = $reply['message']['content'] ?? null;
+            if ($out) {
+                [$s, $reply] = ($this->cloud)($out, ['model' => $out['model'], 'messages' => $payload['messages']]);
+                $text = $reply['choices'][0]['message']['content'] ?? null;
+                if ($s !== 200) error_log('[talk-api] ai: cloud ' . $s);
+            } else {
+                [$s, $reply] = ($this->http)('POST', $a['url'], '', $payload, max(1, min(300, (int) ($a['timeout'] ?? 60))));
+                $text = $reply['message']['content'] ?? null;
+            }
             if ($s !== 200 || !is_string($text) || strlen($text) > 100_000 || preg_match('//u', $text) !== 1 || !trim($text)) return [503, ['code' => 'AI_UNAVAILABLE']];
             if ($b['kind'] === 'assistant') return $this->picks($text, $b['items']);
             if ($b['kind'] === 'summary' || $b['kind'] === 'note') {
                 $lines = array_values(array_filter(array_map(static fn ($line) => trim(LocalHttp::clean($line, 100)), preg_split('/\R/u', $text)), static fn ($line) => $line !== ''));
                 if (count($lines) < ($b['kind'] === 'note' ? 1 : 3)) return [503, ['code' => 'AI_UNAVAILABLE']];
-                return [200, ['text' => implode("\n", array_slice($lines, 0, 3))]];
+                return [200, ['text' => implode("\n", array_slice($lines, 0, $out && $b['kind'] === 'note' ? 8 : 3))]];
             }
             // 줄바꿈만 보존하고 나머지 제어 문자는 제거한다.
             $text = implode("\n", array_map(static fn ($line) => LocalHttp::clean($line, 8000), preg_split('/\R/u', $text)));
@@ -85,6 +110,21 @@ final class Ai
         } finally {
             if (is_resource($lock)) { flock($lock, LOCK_UN); fclose($lock); }
         }
+    }
+
+    /** 녹음을 글로. 파일은 보내는 동안만 두고 바로 지운다 */
+    private function hear(array $c, string $body, string $mime, string $ext): array
+    {
+        $f = tempnam(sys_get_temp_dir(), 'kkb');
+        if ($f === false) throw new RuntimeException('STORAGE');
+        try {
+            if (file_put_contents($f, $body) !== strlen($body)) throw new RuntimeException('STORAGE');
+            set_time_limit(330);
+            [$s, $r] = ($this->cloud)($c, $f, 'sound.' . $ext, $mime, 300);
+        } finally { @unlink($f); }
+        $text = $r['text'] ?? null;
+        if ($s !== 200 || !is_string($text) || preg_match('//u', $text) !== 1) { error_log('[talk-api] ai: cloud ' . $s); return [503, ['code' => 'AI_UNAVAILABLE']]; }
+        return [200, ['text' => implode("\n", array_map(static fn ($l) => LocalHttp::clean($l, 200_000), preg_split('/\R/u', $text)))]];
     }
 
     private function picks(string $text, array $items): array
@@ -111,6 +151,11 @@ final class Ai
         if ($b['kind'] === 'translate') return LocalHttp::text($b['text'] ?? null, 2000) && in_array($b['to'] ?? null, ['ko', 'en', 'ja', 'zh', 'vi', 'fil'], true);
         if ($b['kind'] === 'polish') return LocalHttp::text($b['text'] ?? null, 2000) && in_array($b['tone'] ?? null, array_keys(self::TONES), true);
         if ($b['kind'] === 'draft') return LocalHttp::text($b['name'] ?? null, 60) && LocalHttp::text($b['facts'] ?? null, 500);
+        if ($b['kind'] === 'trip') {
+            $in = static fn ($v, int $lo, int $hi) => is_int($v) && $v >= $lo && $v <= $hi;
+            return LocalHttp::text($b['place'] ?? null, 80) && is_string($b['start'] ?? null) && preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $b['start'], $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+                && $in($b['days'] ?? null, 1, 14) && $in($b['people'] ?? null, 1, 50) && $in($b['budget'] ?? null, 0, 1_000_000_000) && (($b['wish'] ?? '') === '' || LocalHttp::text($b['wish'], 200));
+        }
         if ($b['kind'] === 'chat') {
             if (!is_array($b['messages'] ?? null) || !array_is_list($b['messages']) || !$b['messages'] || count($b['messages']) > 12) return false;
             $size = 0;
@@ -148,6 +193,7 @@ final class Ai
             'polish' => ['text' => $b['text'], 'tone' => self::TONES[$b['tone']]],
             'draft' => ['name' => $b['name'], 'facts' => $b['facts'], 'lang' => $b['lang'] ?? 'ko'],
             'chat' => [],
+            'trip' => ['place' => $b['place'], 'start' => $b['start'], 'days' => $b['days'], 'people' => $b['people'], 'budgetWon' => $b['budget'], 'wishes' => $b['wish'] ?? '', 'lang' => $b['lang'] ?? 'ko'],
             'translate' => ['text' => $b['text'], 'to' => self::LANGS[$b['to']]],
             'assistant' => ['question' => $b['question'], 'lang' => $b['lang'] ?? 'ko', 'items' => array_map(static fn ($i) => array_intersect_key($i, array_flip(['id', 'name', 'price', 'category'])), $b['items'])],
         };

@@ -94,13 +94,13 @@ export function readCoupon(content: Record<string, unknown>, now: number) {
 }
 
 /* ── 4) AI 요약: 안 읽은 단체톡을 3줄로. 비밀 대화방은 보내지 않는다 ── */
-export const SUMMARY_MIN = 30, SUMMARY_MAX = 300;
+export const SUMMARY_MIN = 3, SUMMARY_MAX = 300;
 export function summaryRequest(events: readonly TEvent[], afterTs: number, name: (id: string) => string, opts: { encrypted: boolean }) {
   if (opts.encrypted) return { ok: false as const, why: '비밀 대화방은 요약하지 않아요' };
   const lines = events.filter((e) => e.type === 'm.room.message' && !e.redacted && e.origin_server_ts > afterTs && bodyOf(e).trim())
     .slice(-SUMMARY_MAX).map((e) => `${name(e.sender).slice(0, 20)}: ${bodyOf(e).replace(/\s+/g, ' ').slice(0, 200)}`);
   if (lines.length < SUMMARY_MIN) return { ok: false as const, why: `안 읽은 메시지가 ${SUMMARY_MIN}개 이상일 때 요약해요` };
-  return { ok: true as const, count: lines.length, body: { lines, style: '3줄', lang: 'ko' } };
+  return { ok: true as const, count: lines.length, body: { kind: lines.length < 30 ? 'note' as const : 'summary' as const, lines, style: '3줄', lang: 'ko' } }; // 서버의 summary는 30줄부터 받는다
 }
 /** 서버 응답을 세 줄로 다듬기 (빈 줄·번호 정리, 줄마다 100자) */
 export const summaryLines = (text: string) => text.split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 3).map((l) => l.slice(0, 100));

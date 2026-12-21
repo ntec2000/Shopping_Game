@@ -6,10 +6,10 @@ import { channelOf } from './shop-center.ts';
 export interface Line { goods: string; name: string; price: number; qty: number }
 export interface NewOrder { shop: string; channel: ReturnType<typeof channelOf>; lines: Line[]; tip: number; total: number; at?: number; until?: number; gift?: string }
 /** to: 선물 받을 사람. 선물은 받을 사람을 고른 뒤에 만든다 */
-export function orderBody(b: Book, shop: string, to?: string): NewOrder {
+export function orderBody(b: Book, shop: string, to?: string, dep?: number): NewOrder {
   const channel = channelOf(b), unit = b.price / b.qty, name = b.title.slice(0, 40).trim(), end = b.stay?.end ?? 0;
   const lines = b.dlv ? b.dlv.items.map((i) => ({ goods: i.name, name: i.name, price: i.price, qty: i.qty })) : [{ goods: name, name, ...(channel !== 'gift' && Number.isInteger(unit) && b.qty <= 20 ? { price: unit, qty: b.qty } : { price: b.price, qty: 1 }) }];
-  return { shop, channel, lines, tip: b.dlv?.tip ?? 0, total: b.price, ...(!b.dlv && channel !== 'gift' && { at: b.start, ...(end > b.start && { until: end }) }), ...(to && { gift: to }) };
+  return { shop, channel, lines, tip: b.dlv?.tip ?? 0, total: b.price, ...(!b.dlv && channel !== 'gift' && { at: b.start, ...(end > b.start && { until: end }) }), ...(to && { gift: to }), ...(dep && { deposit: dep }) };
 }
 export type Step = [act: 'accept' | 'reject' | 'cancel' | 'cook' | 'ship' | 'done' | 'return' | 'approve' | 'deny', body: Record<string, string>];
 /** 서버의 상태를 대화방의 상태까지 옮기는 순서. 앞에서 놓친 것도 함께 따라잡는다. 내가 할 수 있는 일만 돌려준다 */

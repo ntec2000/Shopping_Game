@@ -39,12 +39,13 @@ test('매장 쿠폰은 우리 주소·기한만', () => {
   assert.equal(storeChannel('까까바 마트', 'mart-1', '@me').room_alias_name, 'store-mart-1');
 });
 
-test('AI 요약: 비밀방 막기, 30개 이상, 세 줄', () => {
+test('AI 요약: 비밀방 막기, 3개 이상, 30개보다 적으면 짧은 정리, 세 줄', () => {
   const es = Array.from({ length: 40 }, (_, i) => ev('@a', i, { msgtype: 'm.text', body: `메시지 ${i}` }));
   assert.equal(summaryRequest(es, 0, (x) => x, { encrypted: true }).ok, false);
-  assert.equal(summaryRequest(es, 20, (x) => x, { encrypted: false }).ok, false);
+  assert.equal(summaryRequest(es, 37, (x) => x, { encrypted: false }).ok, false);
+  const few = summaryRequest(es, 20, (x) => x, { encrypted: false }); assert.ok(few.ok && few.body.kind === 'note');
   const r = summaryRequest(es, -1, () => '민수', { encrypted: false });
-  assert.ok(r.ok && r.count === 40 && r.body.lines[0] === '민수: 메시지 0');
+  assert.ok(r.ok && r.count === 40 && r.body.kind === 'summary' && r.body.lines[0] === '민수: 메시지 0');
   assert.deepEqual(summaryLines('1. 첫째\n\n- 둘째\n• 셋째\n넷째'), ['첫째', '둘째', '셋째']);
 });
 

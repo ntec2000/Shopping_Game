@@ -25,7 +25,7 @@ export async function open(c: MatrixClient, b: Book, to?: string): Promise<strin
   try {
     if (!await on()) return;
     const sid = readShop(await c.call<unknown>('GET', `/rooms/${encodeURIComponent(b.shop)}/state/${SHOP}/`))?.sid; if (!sid) return;
-    return (await api.raw<Row>('POST', '/v1/shop-orders', orderBody(b, sid, to))).id;
+    return (await api.raw<Row>('POST', '/v1/shop-orders', orderBody(b, sid, to, featureOn('pay') ? b.dep : undefined))).id;
   } catch (e) { if (e instanceof ApiFailure && (e.code === 'ORDER_LIMIT' || e.code === 'GIFT_HIDDEN')) throw e; }
 }
 /** 손님이 취소할 때. 연결이 끊겼으면 취소를 멈춘다. 이미 끝난 주문이면 그대로 둔다 */

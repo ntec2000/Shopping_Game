@@ -73,7 +73,7 @@ export function auctionArt(a: Auction, cls = 'aart') {
 /** 참여자 수 (실제 입찰 회원 수만, 가상 경쟁자 없음) */
 export function participantsLine(a: Auction) {
   if (a.participants === undefined) return null;
-  return h('p', { class: 'people num' }, h('span', { class: 'people__dot', 'aria-hidden': 'true' }),
+  return h('p', { class: 'people num' }, h('span', { class: 'people__dot', 'aria-hidden': 'true' }), a.nowPlaying ? h('b', {}, `지금 ${fmtNum(a.nowPlaying)}명이 깎는 중`) : null, a.nowPlaying ? ' · ' : null,
     a.participants ? `${fmtNum(a.participants)}명 참여 · 오늘 ${fmtNum(a.todayParticipants ?? 0)}명` : '아직 참여자가 없어요. 첫 참여자가 되어 보세요');
 }
 

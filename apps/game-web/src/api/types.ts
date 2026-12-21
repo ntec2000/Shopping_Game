@@ -76,6 +76,7 @@ export interface Auction {
   category: string;
   startPrice: string; // P (원, 정수 문자열)
   purchaseRatePermille: number; // 낙찰 시 구매가 비율
+  nowPlaying?: number; // 지금 깎고 있는 사람 수
   thumb: string; // 짧은 라벨
   hue: number;
   emoji?: string; // 상품 일러스트 (예시 상품: 실제 브랜드·사진 아님)
@@ -111,7 +112,9 @@ export interface RoundView {
   purchasePrice: string | null;
 }
 
-export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number }
+export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number;
+  /** 할인권 대신 모은 포인트로 쓰는 아이템과 다시 시작의 값 (옛 서버에는 없다) */
+  itemPoints?: Partial<Record<ItemKind | 'restart', number>> }
 
 export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null; ad?: boolean; rewarded?: boolean }
 export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
@@ -265,7 +268,7 @@ export interface AdPointsInfo { company: string; pointWon: number; dailyPrice: n
 export type TriviaReportReason = 'wrong_answer' | 'two_answers' | 'typo' | 'photo' | 'other';
 export interface BadgeStats { attendance: number; quizAnswered: number; quizCorrect: number; quizCategories: number; quizPerfect: number; auctionWins: number; liveEntries: number; liveWins: number; videos: number; miniGames: number }
 
-export type Feature = 'activity' | 'market' | 'aichat' | 'work' | 'community' | 'story' | 'cards' | 'deals' | 'apppoints' | 'donate' | 'emoticon' | 'talkgift' | 'envelope' | 'shopmall' | 'shoporders' | 'auction2' | 'goals' | 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map' | 'perks' | 'codes' | 'poll' | 'cashback' | 'rankBonus' | 'mall' | 'assistant' | 'translate' | 'aiSummary';
+export type Feature = 'pay' | 'activity' | 'market' | 'aichat' | 'work' | 'community' | 'story' | 'cards' | 'deals' | 'apppoints' | 'donate' | 'emoticon' | 'talkgift' | 'envelope' | 'shopmall' | 'shoporders' | 'auction2' | 'goals' | 'auction' | 'live' | 'mini' | 'quiz' | 'video' | 'fun' | 'attendance' | 'timer' | 'exchange' | 'arcade' | 'badges' | 'news' | 'events' | 'missions' | 'ranking' | 'invite' | 'stamps' | 'health' | 'inbox' | 'popupAds' | 'prizes' | 'favorites' | 'reviews' | 'timesale' | 'season' | 'levels' | 'map' | 'perks' | 'codes' | 'poll' | 'cashback' | 'rankBonus' | 'mall' | 'assistant' | 'translate' | 'aiSummary';
 export interface GoalsDaily { day: string; tasks: { id: string; name: string; href: string; target: number; count: number; done: boolean }[]; bonus: number; complete: boolean; claimed: boolean }
 export interface GoalsTeam { canClaim: boolean; team: null | { code: string; week: string; endsAt: string; metric: 'games' | 'checkins'; target: number; perMemberCap: number; sum: number; contributors: number; complete: boolean; bonus: number; active: boolean; myContribution: number; members: { nickname: string; contribution: number }[] }; claimed: boolean }
 export interface GoalsClips { rows: { itemId: string; name: string; price: number; storeId: string; storeName: string; expiresAt: string }[] }

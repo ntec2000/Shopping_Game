@@ -2,6 +2,7 @@
 import '../shops.css';
 import { fmtWon, h, locale, raw, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { featureOn } from '../ui/features.ts';
 import { qrImg } from '../ui/qr.ts';
 import { ROOM_EVENT } from './app/calendar.ts';
 import { addParcel, COURIERS, PARCELS, readParcels, REASONS, trackUrl, type Reason } from './app/parcel.ts';
@@ -181,7 +182,7 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
       const b: Book = { order: 'book', shop: a.shop, shopName: a.shopName, group: a.group, title: a.title, price: t.price, qty: 1, start: t.start, way: 'visit', deal: '', kind: 'meetup', remind: [60, 10], svc: true };
       await putOrder(c, r, id, b); await say(`✅ ${a.title} · ${whenText(b.start)} ${tr('예약했어요')}`); toast('예약했어요.');
     }));
-    if (st === 'yes' && !drop) btns.push(gift ? null : actBtn('QR 보기', 'btn--sm', async () => showQr(still('yes'))), b1?.stay ? null : actBtn('친구에게 선물', gift ? 'btn--sm' : 'btn--ghost btn--sm', async () => giveForm(c, still('yes'))));
+    if (st === 'yes' && !drop) btns.push(gift ? null : actBtn('QR 보기', 'btn--sm', async () => showQr(still('yes'))), featureOn('pay') && b1?.oid && b1.price ? actBtn(b1.dep ? '예약금 결제' : '앱에서 결제', 'btn--sm', async () => { const b = still('yes').mine as Book; await (await import('../pages/pay.ts')).payFor(b.dep ? 'deposit' : 'ticket', b.oid); }) : null, b1?.stay ? null : actBtn('친구에게 선물', gift ? 'btn--sm' : 'btn--ghost btn--sm', async () => giveForm(c, still('yes'))));
     if (['asked', ...(inquiry ? ['told'] : []), ...(x.start || !(q?.order === 'quote' && q.offer) ? ['quoted'] : []), 'wait', ...(drop ? [] : ['yes'])].includes(st)) btns.push(cancel());
     if (st === 'out' && ans?.courier && ans.no) { const { courier, no } = ans; btns.push(h('a', { class: 'btn btn--sm', href: trackUrl(courier, no), target: '_blank', rel: 'noopener noreferrer' }, '배송 조회'), actBtn('택배 보관함에 넣기', 'btn--ghost btn--sm', async () => { await c.setAccount(PARCELS, { items: addParcel(readParcels(c.account.get(PARCELS)), { id: txnId(), courier, no, name: x.title }, Date.now()) }); toast('택배 보관함에 넣었어요.'); })); }
     if (st === 'done' && !b1?.gift) btns.push(actBtn('후기 쓰기', 'btn--sm', async () => reviewForm(c, still('done'))));
@@ -209,6 +210,7 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
       h('dl', { class: 'sh-dl' }, b1?.gift ? null : line('배달팁', h('span', {}, fmtWon(drop.tip))), b1?.gift ? null : line(post ? '낼 돈' : '받을 때 낼 돈', h('b', {}, fmtWon(b1!.price))), line('받을 주소', drop.addr), drop.note ? line('요청', drop.note) : null, ans?.courier && ans.no ? line(COURIERS[ans.courier][0], ans.no) : null),
       steps.some((s) => s[0] === st) ? h('ol', { class: 'sh-steps', 'aria-label': '배달 진행' }, ...steps.map(([k, t], i) => h('li', { 'data-on': i <= steps.findIndex((s) => s[0] === st) ? '1' : undefined, 'aria-current': k === st ? 'step' : undefined }, t))) : null) : stay ? h('p', {}, TRIP[stay.kind], raw(' · '), `${stay.people}명`, stay.ins ? raw(` · ${stay.ins}`) : null, stay.kind === 'food' ? null : raw(' · '), stay.kind === 'food' ? null : stay.kind === 'stay' ? `${unitsOf(stay, x.start)}박` : `${unitsOf(stay, x.start)}일 동안`, raw(' · '), h('b', {}, fmtWon(b1!.price)))
       : h('p', {}, x.way === 'pickup' ? '가지러 가요' : gift ? '선물로 보내요' : '방문해요', ` · ${b1!.qty}개 · `, h('b', {}, fmtWon(b1!.price))),
+    b1?.dep ? h('p', {}, '예약금 ', h('b', {}, fmtWon(b1.dep))) : null,
     quote ? h('dl', { class: 'sh-dl' }, line('견적', h('b', {}, fmtWon(quote.price))), line('언제', whenText(quote.start)), line('해 드리는 일', quote.lines), quote.until ? line('유효 기간', whenText(quote.until)) : null, quote.as ? line('AS 보증', quote.as) : null, quote.fee ? line('방문비', quote.fee) : null) : x.start && !drop && !gift ? h('p', {}, raw(`${whenText(x.start)}${stay && stay.kind !== 'food' ? ` ~ ${whenText(stay.end)}` : ''}`)) : null,
     q?.order === 'told' ? h('p', { class: 'sh-say' }, raw(q.text)) : null, ans?.memo ? h('p', { class: 'sh-memo' }, h('b', {}, '일정 변경 메모'), raw(` ${ans.memo}`)) : null,
     b1?.back ? h('dl', { class: 'sh-dl' }, line(b1.back.swap ? '교환 요청' : '반품 요청', h('span', {}, REASONS[b1.back.why])), b1.back.more ? line('설명', b1.back.more) : null, line('결과', h('span', {}, ans?.back === 'ok' ? '승인했어요' : ans?.back === 'no' ? '반려했어요' : '검토하고 있어요'))) : null,

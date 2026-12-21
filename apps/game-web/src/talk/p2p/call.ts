@@ -20,6 +20,8 @@ export class Call {
   readonly said = new Map<string, 'declined' | 'busy'>();
   state: 'calling' | 'ringing' | 'talking' | 'ended' = 'calling';
   why: EndWhy | '' = ''; startedAt = 0;
+  /** 녹음: 통화에 있는 모두가 좋다고 해야 켜지고, 누구든 멈추게 할 수 있다. taping은 녹음하고 있는 상대 기기 */
+  rec: '' | 'ask' | 'on' = ''; readonly taping = new Set<string>(); onRec: (dev: string, what: 'ask' | 'on' | 'off' | 'no') => void = () => {}; private oks = new Set<string>();
   onChange: () => void = () => {}; onEnd: (why: EndWhy) => void = () => {};
   private net: Net; private links = new Map<string, Link>(); private chans = new Map<string, RTCDataChannel>(); private making = new Map<string, Promise<Link>>();
   /** 울리는 동안 통화 안에 있는 기기들. 모두 나가면 벨을 멈춘다 */
@@ -52,7 +54,7 @@ export class Call {
     this.media.audio?.stop(); this.media.video?.stop(); this.onChange(); this.onEnd(why);
   }
   private drop(dev: string, why: EndWhy) {
-    const was = this.seats.delete(dev); this.links.get(dev)?.close(); this.links.delete(dev); this.chans.delete(dev);
+    const was = this.seats.delete(dev); this.taping.delete(dev); if (this.rec === 'ask') this.stopRec(); this.links.get(dev)?.close(); this.links.delete(dev); this.chans.delete(dev);
     if (was && !this.seats.size && this.state === 'talking') this.finish(why, why === 'failed'); else if (was) this.onChange();
   }
   private async link(user: string, dev: string): Promise<Link> {
@@ -62,12 +64,12 @@ export class Call {
       const seat: Seat = { user, dev, stream: new MediaStream(), state: 'new', mic: true, cam: this.video, pc };
       const chan = pc.createDataChannel('state', { negotiated: true, id: 0 }); this.chans.set(dev, chan);
       chan.onopen = () => this.tellState();
-      chan.onmessage = (e) => { try { const v = JSON.parse(String(e.data).slice(0, 100)) as { mic?: unknown; cam?: unknown }; seat.mic = v.mic === true; seat.cam = v.cam === true; this.onChange(); } catch { /* 알 수 없는 상태 글 */ } };
+      chan.onmessage = (e) => { try { const v = JSON.parse(String(e.data).slice(0, 100)) as { mic?: unknown; cam?: unknown; rec?: unknown }; seat.mic = v.mic === true; seat.cam = v.cam === true; this.hear(dev, v.rec); this.onChange(); } catch { /* 알 수 없는 상태 글 */ } };
       pc.ontrack = (e) => { if (!seat.stream.getTracks().includes(e.track)) seat.stream.addTrack(e.track); this.onChange(); };
       l.beforeAnswer = async () => { for (const t of pc.getTransceivers()) { if (t.direction !== 'stopped') t.direction = 'sendrecv'; await t.sender.replaceTrack(t.receiver.track.kind === 'audio' ? this.media.audio : this.media.video); } };
       l.onState = (s) => { seat.state = s; if (s === 'connected') this.limit(); if (s === 'failed') this.drop(dev, 'failed'); else this.onChange(); };
       setTimeout(() => { if (this.seats.get(dev) === seat && pc.connectionState !== 'connected' && !['disconnected'].includes(pc.connectionState)) this.drop(dev, 'failed'); }, 30_000);
-      this.links.set(dev, l); this.seats.set(dev, seat); return l;
+      this.links.set(dev, l); this.seats.set(dev, seat); this.stopRec(); return l; // 새로 들어온 사람은 녹음에 동의한 적이 없다
     }).finally(() => this.making.delete(dev));
     this.making.set(dev, make); return make;
   }
@@ -99,6 +101,7 @@ export class Call {
   get ended() { return this.state === 'ended'; }
   get mic() { return !!this.media.audio?.enabled; }
   get cam() { return this.media.video; }
+  get voice() { return this.media.audio; }
   setMic(on: boolean) { if (this.media.audio) this.media.audio.enabled = on; this.tellState(); this.onChange(); }
   /** 카메라나 화면 공유로 바꾼다. 다시 연결하지 않고 보내는 그림만 바뀐다 */
   async setVideo(t: MediaStreamTrack | null) {
@@ -106,7 +109,21 @@ export class Call {
     for (const l of this.links.values()) await l.pc.getTransceivers().find((x) => x.receiver.track.kind === 'video')?.sender.replaceTrack(t);
     this.tellState(); this.onChange();
   }
-  private tellState() { const v = JSON.stringify({ mic: this.mic, cam: !!this.media.video }); for (const c of this.chans.values()) if (c.readyState === 'open') c.send(v); }
+  private tellState(rec?: string, to?: string) { const v = JSON.stringify({ mic: this.mic, cam: !!this.media.video, rec }); for (const [d, c] of this.chans) if (c.readyState === 'open' && (!to || d === to)) c.send(v); }
+  /** 모두에게 녹음해도 되는지 묻는다. 물을 수 없는 사람이 있으면 false */
+  askRec(): boolean {
+    if (this.rec || !this.seats.size || [...this.seats.keys()].some((d) => this.chans.get(d)?.readyState !== 'open')) return false;
+    this.rec = 'ask'; this.oks.clear(); this.tellState('ask'); return true;
+  }
+  answerRec(dev: string, yes: boolean) { this.tellState(yes ? 'ok' : 'no', dev); }
+  stopRec() { if (!this.rec) return; this.rec = ''; this.tellState('off'); this.onRec(this.net.dev, 'off'); this.onChange(); }
+  private hear(dev: string, rec: unknown) {
+    if (rec === 'ask') this.onRec(dev, 'ask');
+    else if (rec === 'on') this.taping.add(dev);
+    else if (rec === 'off') { this.taping.delete(dev); this.onRec(dev, 'off'); }
+    else if (rec === 'no' && this.rec) { this.stopRec(); this.onRec(dev, 'no'); }
+    else if (rec === 'ok' && this.rec === 'ask') { this.oks.add(dev); if ([...this.seats.keys()].every((d) => this.oks.has(d))) { this.rec = 'on'; this.tellState('on'); this.onRec(this.net.dev, 'on'); } }
+  }
   /** 여럿이면 한 사람에게 보내는 그림을 줄인다 (휴대폰 데이터·발열) */
   private limit() {
     for (const l of this.links.values()) for (const t of l.pc.getTransceivers()) if (t.receiver.track.kind === 'video') { const p = t.sender.getParameters(); if (!p.encodings?.length) continue; p.encodings[0]!.maxBitrate = this.links.size > 1 ? 400_000 : 1_200_000; void t.sender.setParameters(p).catch(() => {}); }

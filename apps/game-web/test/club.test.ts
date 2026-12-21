@@ -142,7 +142,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   class Element {
     tagName: string; attributes = new Map<string, string>(); children: (Element | string)[] = []; value = ''; checked = false;
     run?: () => Promise<unknown>;
-    classList = { add() {} };
+    classList = { add() {}, toggle() {} };
     constructor(tag: string) { this.tagName = tag; }
     setAttribute(key: string, value: string) { this.attributes.set(key, value); }
     append(...nodes: (Element | string)[]) { this.children.push(...nodes); }
@@ -157,7 +157,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   const globals = globalThis as unknown as Record<string, unknown>;
   const previous = new Map(['document', 'window', 'requestAnimationFrame', '__clubUiClient', '__clubShopReads'].map((key) => [key, globals[key]]));
   const body = new Element('body');
-  globals.document = { body, documentElement: { lang: '' }, createElement: (name: string) => new Element(name), createTextNode: (s: string) => s, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, getElementById: () => null };
+  globals.document = { body, documentElement: { lang: '', classList: { toggle() {} } }, createElement: (name: string) => new Element(name), createTextNode: (s: string) => s, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, getElementById: () => null };
   globals.window = { addEventListener() {}, removeEventListener() {}, setTimeout: () => 0 };
   globals.requestAnimationFrame = (fn: () => void) => { fn(); return 0; };
   globals.__clubShopReads = 0;

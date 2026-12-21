@@ -16,6 +16,15 @@ return [
         'timeout' => 60, // 초, 1~300. 웹 서버/PHP 제한 시간도 이보다 길게 설정
         'dir' => 'C:/xampp/tmp/talk-ai', // 웹 루트 밖, PHP 실행 계정만 읽기·쓰기
         'perMinute' => 6, 'perDay' => 100, // 최근 60초 / UTC 날짜 기준
+        // 바깥 AI 회사의 API (선택, OpenAI와 같은 모양). key가 비어 있으면 꺼져 있다. 회원이 화면에서 동의한 부탁만 나간다.
+        // 켜기 전에: 유료 API로 계약하고, 개인정보 처리방침에 회사 이름·보내는 내용·국외 이전을 적는다.
+        'cloud' => [
+            'name' => '', // 회원에게 보여 줄 회사 이름
+            'key' => '',  // 서버 담당자가 직접 넣는다. 저장소·대화에 적지 않는다
+            'chatUrl' => '', 'chatModel' => '', // 예: https://회사주소/v1/chat/completions
+            'sttUrl' => '', 'sttModel' => '',   // 예: https://회사주소/v1/audio/transcriptions
+            'perDay' => 500, // 모든 회원을 합친 하루 횟수
+        ],
     ],
     'talkAdmin' => [
         'secret' => '', // 자리표시: 별도로 생성한 32자 이상 비밀값. 쇼핑 서버와 동일하게 설정

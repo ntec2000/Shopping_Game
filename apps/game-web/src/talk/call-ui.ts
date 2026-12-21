@@ -8,10 +8,13 @@ import { icCall } from './menu-ui.ts';
 import { actBtn, avatar, message } from './session.ts';
 import { others, roomTitle, type MatrixClient, type Room } from './matrix.ts';
 import { allowLink, beginCall, call as now, callMax } from './rtc-hub.ts';
+import { recKind, REC_MAX, tape, type Tape } from './call-rec.ts';
+import { memo } from './memo-data.ts';
+import { saveFile } from '../ui/app-shell.ts';
 import { safetyFaces, type Call, type EndWhy, type Seat } from './p2p/index.ts';
 
 const icMic = icon('M12 4a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3z', 'M6 11.5a6 6 0 0 0 12 0', 'M12 17.5V21'), icCam = icon('M3 7h12v10H3z', 'M15 11l6-3.5v9L15 13');
-const icFlip = icon('M4 9a8 8 0 0 1 14-3l2 2', 'M20 4v4h-4', 'M20 15a8 8 0 0 1-14 3l-2-2', 'M4 20v-4h4'), icScreen = icon('M3 5h18v11H3z', 'M8 20h8', 'M12 16v4'), icHang = icon('M3 14c5-5 13-5 18 0l-2.5 2.5-3.5-1.5v-2.5c-2-.6-4-.6-6 0V15l-3.5 1.5z');
+const icFlip = icon('M4 9a8 8 0 0 1 14-3l2 2', 'M20 4v4h-4', 'M20 15a8 8 0 0 1-14 3l-2-2', 'M4 20v-4h4'), icScreen = icon('M3 5h18v11H3z', 'M8 20h8', 'M12 16v4'), icRec = icon('M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z'), icHang = icon('M3 14c5-5 13-5 18 0l-2.5 2.5-3.5-1.5v-2.5c-2-.6-4-.6-6 0V15l-3.5 1.5z');
 const END: Record<EndWhy, string> = { me: '통화를 끝냈어요', left: '상대가 통화를 끝냈어요', declined: '지금은 받을 수 없대요', busy: '상대가 통화 중이에요', missed: '받지 않아요', failed: '연결하지 못했어요. 인터넷을 확인하고 다시 걸어 주세요.', elsewhere: '다른 기기에서 받았어요' };
 
 async function media(video: boolean) {
@@ -82,9 +85,31 @@ function showCall(c: MatrixClient, call: Call) {
     sharing = true; t.onended = () => { if (sharing && call.cam === t) { sharing = false; void call.setVideo(null); } }; await call.setVideo(t);
   });
   screen.hidden = !('getDisplayMedia' in navigator.mediaDevices);
+  // 녹음: 모두에게 묻고, 모두 좋다고 하면 이 기기에서 합쳐 저장한다
+  let reel: Tape | null = null, wait = 0, limit = 0;
+  const keep = async () => {
+    const t = reel; reel = null; clearTimeout(limit); if (!t) return;
+    try { const f = await t.stop(); await saveFile(f.name, f); memo.file = f; toast('녹음을 이 기기에 저장했어요. 메뉴의 "회의·녹음 정리"에서 글로 바꿀 수 있어요.'); } catch (e) { toast(message(e), 'err'); }
+  };
+  const rec = ctl(icRec, '통화 녹음', () => {
+    if (call.rec) { call.stopRec(); return; }
+    if (!recKind()) throw new Error('이 기기에서는 음성을 녹음할 수 없어요.');
+    if (!call.askRec()) throw new Error('모두 연결된 뒤에 눌러 주세요. 상대 앱이 옛 버전이면 녹음할 수 없어요.');
+    toast('녹음해도 되는지 모두에게 묻고 있어요.'); wait = setTimeout(() => { if (call.rec === 'ask') { call.stopRec(); toast('모두가 답하지 않아 녹음하지 않았어요.', 'err'); } }, 30_000) as unknown as number;
+  });
+  const asks = new Map<string, { close(): void }>(), who = (dev: string) => name(call.seats.get(dev)?.user ?? '');
+  const shut = (dev: string) => { const m = asks.get(dev); asks.delete(dev); m?.close(); }, reply = (dev: string, yes: boolean) => { shut(dev); call.answerRec(dev, yes); };
+  const refuse = actBtn('녹음 멈추게 하기', 'btn--ghost', async () => { for (const d of call.taping) call.answerRec(d, false); });
+  call.onRec = (dev, what) => {
+    if (what === 'ask') { if (!asks.has(dev)) asks.set(dev, openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '통화를 녹음해도 될까요?'), h('p', {}, raw(who(dev))), h('p', {}, '위 사람이 이 통화를 녹음하고 싶어 해요. 모두 좋다고 해야 시작하고, 언제든 멈추게 할 수 있어요.'), actBtn('좋아요', 'btn--block', async () => reply(dev, true)), actBtn('싫어요', 'btn--ghost btn--block', async () => reply(dev, false))), { label: '통화 녹음', onClose: () => { if (asks.delete(dev)) call.answerRec(dev, false); } })); }
+    else if (what === 'on') { clearTimeout(wait); try { const d = new Date(); reel = tape([call.voice, ...[...call.seats.values()].flatMap((s) => s.stream.getAudioTracks())].filter((t): t is MediaStreamTrack => !!t), `${tr('통화 녹음')}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`); limit = setTimeout(() => call.stopRec(), REC_MAX) as unknown as number; toast('모두 좋다고 해서 녹음을 시작했어요.'); } catch (e) { call.stopRec(); toast(message(e), 'err'); } }
+    else if (what === 'no') { clearTimeout(wait); toast('녹음을 원하지 않는 사람이 있어요. 녹음하지 않아요.', 'err'); }
+    else if (call.seats.has(dev)) shut(dev); // 상대가 그만뒀다
+    else { clearTimeout(wait); void keep(); }
+  };
   const again = actBtn('다시 부르기', 'btn--ghost', async () => call.ring()), hang = ctl(icHang, '통화 끝내기', () => call.hangup()); hang.className = 'call-no';
   const shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿');
-  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info), faces), tiles, mine, h('div', { class: 'call-bar' }, again, mic, cam, flip, screen, hang));
+  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info), faces), tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), h('div', { class: 'call-bar' }, again, refuse, mic, cam, flip, screen, rec, hang));
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : hang).focus(); };
   shrink.onclick = () => size(true); bar.onclick = () => size(false);
   const made = new Map<string, { el: HTMLElement; note: HTMLElement; video?: HTMLVideoElement }>();
@@ -104,13 +129,14 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const wake = navigator.wakeLock?.request('screen').catch(() => null), timer = setInterval(tick, 1000);
   const draw = () => {
-    if (call.ended) { clearInterval(timer); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); toast(END[call.why || 'me']); return; }
+    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); toast(END[call.why || 'me']); return; }
     if (call.state === 'talking') stop();
     const seats = [...call.seats.values()], here = new Set(seats.map((s) => s.user)), away = call.people.filter((u) => !here.has(u));
     const next = [...seats.map(tile), ...away.map(empty)];
     if (next.length !== tiles.children.length || next.some((n, i) => tiles.children[i] !== n)) set(tiles, ...next);
     tiles.dataset.n = String(Math.min(4, next.length)); again.hidden = !call.out || !away.length || (call.state !== 'talking' && !call.said.size);
     mic.setAttribute('aria-pressed', String(call.mic)); cam.setAttribute('aria-pressed', String(!!call.cam && !sharing)); screen.setAttribute('aria-pressed', String(sharing)); flip.hidden = !call.cam || sharing;
+    rec.setAttribute('aria-pressed', String(call.rec === 'on')); rec.hidden = !call.seats.size; refuse.hidden = !call.taping.size; el.querySelector<HTMLElement>('.call-rec')!.hidden = call.rec !== 'on' && !call.taping.size;
     const v = call.cam; mine.hidden = !v; if (v && (mine.srcObject as MediaStream | null)?.getVideoTracks()[0] !== v) mine.srcObject = new MediaStream([v]); mine.classList.toggle('is-flip', !sharing && facing === 'user');
     if (seats.length === 1 && call.people.length === 1 && seats[0]!.state === 'connected' && !faces.textContent) void safetyFaces(seats[0]!.pc).then((x) => { faces.textContent = x; faces.title = tr('두 사람 화면의 그림이 같으면 안전한 통화예요'); });
     tick();
