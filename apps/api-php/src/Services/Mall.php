@@ -412,10 +412,12 @@ final class Mall
         $this->talkId($uid);
         $q = self::searchText($query['q'] ?? '');
         if ($q === '') return ['rows'=>[]];
-        $rows = $this->db->all("SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name')) AS label
+        $prefix = strtr($q, ['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+        $rows = $this->db->all("SELECT DISTINCT i.suggest_name AS label
             FROM kg_mall_items i JOIN kg_mall_shops s ON s.id=i.shop_id
             WHERE s.status='APPROVED' AND i.status='open'
-            AND LOCATE(LOWER(?),LOWER(JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name'))))=1 ORDER BY label LIMIT 10",[$q]);
+            AND i.suggest_name LIKE ? ESCAPE '!' AND LOCATE(LOWER(?),LOWER(i.suggest_name))=1
+            ORDER BY label LIMIT 10",[$prefix,$q]);
         return ['rows'=>array_column($rows,'label')];
     }
 
