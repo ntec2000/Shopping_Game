@@ -617,7 +617,7 @@ final class Mall
         return AdminOrderList::page($this->db, $query);
     }
 
-    private function admin(string $uid): string
+    public function admin(string $uid): string
     {
         $me = $this->talkId($uid); $x = $this->adminsFile !== '' && is_file($this->adminsFile) ? json_decode((string) file_get_contents($this->adminsFile), true) : null;
         if (!is_array($x) || (($x['owner'] ?? null) !== $me && !isset($x['admins'][$me]))) throw new ApiError(403, 'NOT_ADMIN', '관리자만 쓸 수 있어요');

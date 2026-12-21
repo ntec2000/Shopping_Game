@@ -63,9 +63,12 @@ final class ShopOrders
         return compact('shop','goods','hidden');
     }
 
-    public function create(string $uid, array $body): array
+    public function create(string $uid, array $body, bool $pay=false): array
     {
+        $deposit=$body['deposit']??0;
+        unset($body['deposit']);
         $b = ShopOrderRules::create($body);
+        if (!is_int($deposit) || $deposit<0 || $deposit>$b['total'] || ($deposit && !$pay)) throw ApiError::badRequest('DEPOSIT','예약금을 확인하세요.');
         $shop = $this->db->one("SELECT owner_id FROM kg_talk_shops WHERE id=? AND room<>CONCAT('closed-',id) FOR UPDATE", [$b['shop']]);
         if (!$shop) throw ApiError::notFound('가게를 찾을 수 없어요.');
         if ($shop['owner_id'] === $uid) throw new ApiError(409, 'SELF_ORDER', '내 가게에는 주문할 수 없어요.');
@@ -90,6 +93,7 @@ final class ShopOrders
             VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$b['shop'],$uid,$recipient,$b['channel'],json_encode($b['lines'], JSON_THROW_ON_ERROR),
                 $b['tip'],$b['total'],$b['at'],$b['until'],$now,$now]);
         $id = $this->db->pdo->lastInsertId();
+        if ($deposit) $this->db->run('UPDATE kg_shop_orders SET deposit=? WHERE id=?',[$deposit,$id]);
         $this->record($id,$now,'buyer',$uid,'place');
         return $this->detail($uid,$id);
     }

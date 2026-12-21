@@ -153,6 +153,11 @@ final class App
     public Services\LiveFeed $liveFeed;
     private Services\Activity $activity;
     public Services\Mall $mall;
+    public Pay\Gateway $gateway;
+    public function payments(): Pay\Payments
+    {
+        return new Pay\Payments($this->db,$this->cfg,$this->gateway ?? new Pay\OffGateway(),$this->mall);
+    }
 
     public function game(): Game { return $this->game; }
 
@@ -167,6 +172,9 @@ final class App
     private function handleRequest(Request $req): array
     {
         try {
+            if ($req->method==='POST' && preg_match('#^/v1/pay/webhook/([a-z0-9-]+)$#D',$req->path,$matches)) {
+                return [200,$this->payments()->webhook($matches[1],$req->headers,$req->rawBody)];
+            }
             if ($this->requireTalkLogin) $this->requireTalkSession($req);
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
@@ -218,7 +226,7 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if ($shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/review/?$#D', $req->path)
                     || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
@@ -300,8 +308,15 @@ final class App
         $body = fn () => $req->json();
         $orders = fn () => new Services\ShopOrders($this->db);
         $routes = [
+            ['GET','#^/v1/pay/info$#D',fn($u)=>$this->payments()->info($u)],
+            ['GET','#^/v1/pay/orders$#D',fn($u)=>$this->payments()->listing($u,$req->query)],
+            ['POST','#^/v1/pay/orders$#D',fn($u)=>$this->payments()->create($u,$body())],
+            ['GET','#^/v1/pay/orders/([a-f0-9]{32})$#D',fn($u,$k,$a)=>$this->payments()->detail($u,$a)],
+            ['POST','#^/v1/pay/orders/([a-f0-9]{32})/(confirm|cancel)$#D',fn($u,$k,$a,$act)=>$this->payments()->change($u,$a,$act,$body())],
+            ['GET','#^/v1/mall/review/payments$#D',fn($u)=>$this->payments()->listing($u,$req->query,true)],
+            ['POST','#^/v1/mall/review/payments/([a-f0-9]{32})/refund$#D',fn($u,$k,$a)=>$this->payments()->change($u,$a,'refund',$body())],
             ['POST', '#^/v1/talk-shops$#D', fn ($u) => $orders()->register($u, $body(), $this->admin->talk ?? new Services\TalkRelay('', ''))],
-            ['POST', '#^/v1/shop-orders$#D', fn ($u) => $orders()->create($u, $body())],
+            ['POST', '#^/v1/shop-orders$#D', fn ($u) => $orders()->create($u, $body(), (bool)$this->cfg->get('features.pay'))],
             ['GET', '#^/v1/shop-orders$#D', fn ($u) => $orders()->listing($u, $req->query)],
             ['GET', '#^/v1/shop-orders/hidden-gifts$#D', fn ($u) => $orders()->hiddenGifts($req->query['shop'] ?? null)],
             ['GET', '#^/v1/shop-orders/summary$#D', fn ($u) => $orders()->summary($u, $req->query)],
