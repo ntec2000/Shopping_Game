@@ -18,7 +18,7 @@ import { setSfx, sfxOn } from '../ui/sfx.ts';
 import { pushOn, togglePush } from '../talk/push.ts';
 import { SUMMON } from '../talk/summon-data.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
-import { isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { asking, canAnswer, isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
 /** 방 사진. 없으면 1:1 대화 상대의 프로필 사진 */
 function face(r: Room, me: string) { const own = stateOf(r, 'm.room.avatar').url; if (typeof own === 'string' && own) return own; const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
@@ -70,7 +70,7 @@ export function talkListPage(): Page {
   const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화방 이름·최근 대화 찾기', autocomplete: 'off' });
   find.addEventListener('input', paint);
   const tools = [findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화', () => { if (client) openNewChat(client); })], ad = adTop(1);
-  const box = h('div', {});
+  const box = h('div', {}), start = h('div', { class: 'talk-start' }, actBtn('새 대화', 'btn--sm btn--ghost', async () => { if (client) openNewChat(client); }), actBtn('단톡방 만들기', 'btn--sm', async () => { if (client) openNewChat(client, true); }));
   let selected = 'all'; // all·unread·groups·hidden 또는 'f:폴더 이름'
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
   const filterButton = (label: string | Node, filter: string) => {
@@ -85,7 +85,7 @@ export function talkListPage(): Page {
     if (!checked) { checked = true; void import('../talk/care.ts').then((x) => x.helpNews(c)).then((n) => { news.hidden = !n; }, () => {}); }
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
     const rooms = [...c.rooms.values()].filter((r) => isChat(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
-    if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), actBtn('새 대화 시작', '', async () => openNewChat(c)))];
+    if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), actBtn('새 대화 시작', '', async () => openNewChat(c)), actBtn('단톡방 만들기', 'btn--ghost', async () => openNewChat(c, true)))];
     const q = find.value.trim().toLowerCase();
     const folders = roomFolders([...c.rooms.values()].filter((r) => isChat(r) && !r.encrypted && !roomHidden(c, r))), hides = rooms.some((r) => roomHidden(c, r));
     if (selected.startsWith('f:') ? !folders.includes(selected.slice(2)) : selected === 'hidden' && !hides) selected = 'all';
@@ -105,14 +105,14 @@ export function talkListPage(): Page {
       const last = hit ?? msgs.at(-1), count = others(r, me).length + 1;
       const menu = async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); };
       const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me),
-        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last)),
+        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last)),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread || marked ? unreadMark(unread) : null)),
         !r.encrypted ? iconBtn(icMore, tr('{0} 정리').replace('{0}', () => name), menu) : null);
       if (!r.encrypted) onHold(row, () => void menu());
       return row;
     }).filter((x) => x !== null);
     set(box, rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : '찾는 대화가 없어요.'));
-    return [news, find, filters, ad, box];
+    return [news, find, start, filters, ad, box];
   });
   return { ...page, tools };
 }

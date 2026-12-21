@@ -3,7 +3,8 @@ import { h, set, raw, tr, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { qrImg } from '../ui/qr.ts';
-import { actBtn, avatar, jpegBlob, roomHref, txnId } from './session.ts';
+import { actBtn, avatar, jpegBlob, message, roomHref, txnId } from './session.ts';
+import { codeBox } from './invite.ts';
 import { roomTitle, stateOf, type MatrixClient, type Room } from './matrix.ts';
 import { friendsOf, blockedOf } from './friends.ts';
 import { friendList } from './kit/contacts.ts';
@@ -112,24 +113,24 @@ export function openInviteLink(c: MatrixClient, room: Room): void {
   if (!linkOpen(current()) && !isLinkRoom(current(), me)) { toast('1:1 방과 이름 없는 방에서는 초대 링크를 쓸 수 없어요.'); return; }
   if (!canCloseLink(current(), me) && !canInviteLink(current(), me)) { toast('초대 링크는 방장만 관리할 수 있어요.', 'err'); return; }
   const url = `${location.origin}${location.pathname}${roomHref(room.id)}`, body = h('div');
-  let enabled = linkOpen(current());
+  const codes = h('section', {}, h('h3', {}, '초대 코드'), h('p', { class: 'muted' }, '코드가 든 링크를 보내면 누른 사람이 이 방으로 바로 들어와요.'), codeBox(c, [current()], false));
+  let how = String(stateOf(current(), 'm.room.join_rules').join_rule ?? 'invite');
   const check = () => { if (!canInviteLink(current(), me)) throw new Error('초대 링크를 바꿀 권한이 없어요.'); };
-  const change = async (on: boolean) => {
-    if (on || !canCloseLink(current(), me)) check();
-    await c.setState(room.id, 'm.room.join_rules', { join_rule: on ? 'public' : 'invite' });
-    enabled = on; render(); toast('바꿨어요');
+  const change = async (rule: 'public' | 'knock' | 'invite') => {
+    if (rule !== 'invite' || !canCloseLink(current(), me)) check();
+    await c.setState(room.id, 'm.room.join_rules', { join_rule: rule });
+    how = rule; render(); toast('바꿨어요');
   };
   const render = () => {
-    set(body, h('p', {}, enabled ? '초대 링크가 켜져 있어요.' : '초대 링크가 꺼져 있어요.'), button(enabled ? '초대 링크 끄기' : '초대 링크 켜기', async () => {
-      if (enabled) { await change(false); return; }
-      const confirm = sheet('초대 링크 켜기', h('p', {}, '링크를 아는 사람은 누구나 들어올 수 있어요'),
-        button('확인하고 켜기', async () => { await change(true); confirm.close(); }), button('취소', async () => confirm.close()));
-    }));
-    if (enabled) body.append(h('p', {}, raw(url)), qrImg(url, '방 초대 링크 QR 코드'),
+    const ways = [['invite', '초대한 사람과 코드를 받은 사람만'], ['knock', '링크로 신청하면 방장이 받아 주기'], ['public', '링크를 아는 사람은 누구나']] as const;
+    set(body, codes, h('fieldset', { class: 'inv-ways' }, h('legend', {}, '코드 없이 들어오는 방법'), ...ways.map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'inv-way', checked: how === v, onchange: () => void pick(v) }), h('span', {}, t)))));
+    if (how !== 'invite') body.append(h('p', { class: 'inv-url' }, raw(url)), qrImg(url, '방 초대 링크 QR 코드'),
       button('링크 복사하기', async () => { check(); await navigator.clipboard.writeText(url); toast('링크를 복사했어요.'); }),
       ...(typeof navigator.share === 'function' ? [button('링크 보내기', async () => { check(); try { await navigator.share({ title: roomTitle(current(), me), url }); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } })] : []));
   };
-  sheet('방 초대 링크', body); render();
+  /** 누구나 들어오게 하는 것만 한 번 더 묻는다 */
+  const pick = async (v: 'invite' | 'knock' | 'public') => { try { if (v === 'public' && !confirm(tr('링크를 아는 사람은 누구나 들어올 수 있어요. 켤까요?'))) { render(); return; } await change(v); } catch (e) { toast(message(e), 'err'); render(); } };
+  sheet('사람 부르기', body); render();
 }
 
 export function exportChat(rooms: Room[], me: string): void {

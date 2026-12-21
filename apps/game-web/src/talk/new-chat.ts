@@ -17,20 +17,26 @@ export function contacts(c: MatrixClient): { id: string; name: string; avatar?: 
   return [...mine, ...rest].map(({ id, name }) => ({ id, name, avatar: seen.get(id)?.avatar }));
 }
 
-export function openNewChat(c: MatrixClient) {
+/** group: 단톡방 만들기. 이름을 먼저 정하고, 사람은 나중에 링크로 불러도 된다 */
+export function openNewChat(c: MatrixClient, group = false) {
   const all = contacts(c), picked = new Set<string>();
   const q = h('input', { class: 'inp', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
-  const name = h('input', { class: 'inp', maxlength: 40, 'aria-label': '단체방 이름', placeholder: '단체방 이름 (비워 두면 친구 이름)', hidden: true });
+  const name = h('input', { class: 'inp', maxlength: 40, 'aria-label': '단체방 이름', placeholder: group ? '단톡방 이름' : '단체방 이름 (비워 두면 친구 이름)', hidden: !group });
   const secret = h('input', { type: 'checkbox' }), secretRow = h('label', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, '🔒 비밀 대화'), h('small', {}, '서버도 내용을 볼 수 없어요')), secret);
   const list = h('ul', { class: 'talk-list talk-people' });
   const go = actBtn('친구를 골라 주세요', 'btn--block', async () => {
     const ids = [...picked];
+    if (group) {
+      const room = await c.openGroup(name.value.trim(), ids); m.close();
+      const [x, r] = await Promise.all([import('./room-more.ts'), c.seen(room), new Promise((ok) => { addEventListener('hashchange', ok, { once: true }); location.hash = roomHref(room); })]); // 화면이 바뀐 뒤에 연다. 팝업은 화면이 바뀌면 닫힌다
+      if (r) x.openInviteLink(c, r); return; // 바로 사람을 부를 수 있게
+    }
     if (ids.length === 1) await befriend(c, ids[0]!);
     if (secret.checked) await c.ensureCrypt();
     const room = secret.checked ? await c.create(secretRoom(ids.length > 1 ? name.value : '', ids, c.session.userId)) : ids.length === 1 ? await c.openDm(ids[0]!) : await c.openGroup(name.value.trim() || [c.me.name, ...ids.map((id) => all.find((x) => x.id === id)?.name ?? shortId(id, c.session.userId))].join(', ').slice(0, 40), ids);
     m.close(); location.hash = roomHref(room);
   });
-  const update = () => { go.disabled = !picked.size; name.hidden = picked.size < 2; go.textContent = tr(picked.size > 1 ? `${picked.size}명과 단체 대화 시작` : picked.size ? '대화 시작' : '친구를 골라 주세요'); };
+  const update = () => { if (group) { go.disabled = !name.value.trim(); go.textContent = tr('단톡방 만들기'); return; } go.disabled = !picked.size; name.hidden = picked.size < 2; go.textContent = tr(picked.size > 1 ? `${picked.size}명과 단체 대화 시작` : picked.size ? '대화 시작' : '친구를 골라 주세요'); };
   let found: { v: string; id: string | null } | null = null, wait = 0; // 새로 정한 아이디는 서버에 물어봐야 안다
   const draw = () => {
     const v = q.value.trim().toLowerCase(), rows = all.filter((x) => !v || x.name.toLowerCase().includes(v) || x.id.includes(v) || shortId(x.id, c.session.userId).includes(v));
@@ -43,7 +49,8 @@ export function openNewChat(c: MatrixClient) {
     }), rows.length ? null : h('li', { class: 'empty' }, '찾는 친구가 없어요. 아이디를 모두 넣으면 바로 부를 수 있어요.'));
   };
   q.addEventListener('input', () => { draw(); clearTimeout(wait); const v = q.value.trim().toLowerCase(); if (isNick(v.replace(/^@/, ''))) wait = window.setTimeout(() => void findId(c, v).then((id) => { found = { v, id }; if (q.value.trim().toLowerCase() === v) draw(); }), 400); });
-  const m = openModal(h('section', { class: 'sheet talk-ask talk-pick' }, h('h2', {}, '새 대화'), q, list, name, secretRow, go), { label: '새 대화' });
+  name.addEventListener('input', update);
+  const m = openModal(h('section', { class: 'sheet talk-ask talk-pick' }, ...(group ? [h('h2', {}, '단톡방 만들기'), name, h('p', { class: 'muted' }, '친구를 고르거나, 먼저 만든 뒤 링크로 불러도 돼요.'), q, list, go] : [h('h2', {}, '새 대화'), q, list, name, secretRow, go])), { label: group ? '단톡방 만들기' : '새 대화' });
   draw(); update();
 }
 

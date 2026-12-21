@@ -10,10 +10,11 @@ import { startLiveReminders } from './ui/live-remind.ts';
 import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
-import { loadFeatures, routeOn } from './ui/features.ts';
+import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
-import { adCheckDue, CONSENT, gate, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
+import './ui/install.ts';
 import { TALK } from './talk/flag.ts';
 import './ui/easy.ts';
 import { noteRecent } from './menu/recent.ts';
@@ -103,6 +104,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/my-info') return [route, lazy('개인정보와 약관', () => import('./pages/welcome.ts').then((x) => x.myInfoPage()))];
     if (TALK && route === '#/talk-admin') return [route, lazy('관리자', () => import('./pages/talk-admin.ts').then((x) => x.talkAdminPage()))];
     if (route === '#/anniv') return [route, lazy('기념일', () => import('./pages/anniv.ts').then((x) => x.annivPage()))];
+    if (route === '#/join') return [route, lazy('초대', () => import('./talk/invite.ts').then((x) => x.joinPage()))];
     if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
   }
   if (route === '#/u') { const n = (new URLSearchParams(query).get('nick') ?? '').slice(0, 20); return [route, lazy('프로필', () => import('./pages/profile.ts').then((x) => x.userPage(n)))]; }
@@ -185,9 +187,11 @@ function askAds() {
 async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
+  const code = TALK ? inviteIn(location.hash) : ''; if (code) holdInvite(code);
   talk?.restore();
   const next = stage(); gate.locked = next !== 'open';
   if (gate.locked && next === at) return; // 주소만 바뀌면 적던 글이 지워지지 않게 그대로 둔다
+  const opened = TALK && at !== 'open' && next === 'open';
   at = talk || !TALK ? next : null;
   try { if (next === 'login') localStorage.removeItem(JOINED); else if (TALK && next === 'open') localStorage.setItem(JOINED, joinedAs()); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   current?.dispose?.();
@@ -196,6 +200,8 @@ async function navigate() {
       : talk?.talkPage('로그인', () => []) ?? { title: '로그인', el: retryView(() => void navigate()) };
     renderShell(root, { ...current, el: h('main', { class: 'gate' }, current.el), immersive: true }, '');
   } else {
+    if (opened && !code && heldInvite()) history.replaceState(history.state, '', '#/join'); // 초대 링크로 와서 로그인이나 가입을 마쳤다
+    if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
     const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;
     if (route !== '#/off') noteRecent(location.hash);

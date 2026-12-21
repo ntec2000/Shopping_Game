@@ -3,6 +3,8 @@ import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
 import { fmtNum, fmtPoint, h, toast } from '../ui/dom.ts';
 import { adTop } from '../ui/ads.ts';
+import { talkOnly } from '../ui/features.ts';
+import { installed, openInstall } from '../ui/install.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { icQrCode, icSearch } from '../ui/icons.ts';
@@ -29,14 +31,16 @@ function leaveBtn() {
 export function mePage(): Page {
   const el = h('div', { class: 'me' });
   async function load() {
+    if (talkOnly()) { el.replaceChildren(quick(), grid(), links(), openOnPhone(), leaveBtn()); return; } // 쇼핑 서버의 포인트를 기다리지 않는다
     el.replaceChildren(loading(3));
     try {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
-      el.replaceChildren(...(TALK ? [band(sum), liveChips(), grid(), adTop(2), strip(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
+      el.replaceChildren(...(TALK ? [band(sum), liveChips(), grid(), adTop(2), strip(), quick(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
         links(), byCategory(sum), couponBox(sum, coupons),
         openOnPhone(), leaveBtn());
     } catch { el.replaceChildren(retryView(load)); }
   }
+  const quick = () => h('section', { class: 'sheet inv-quick' }, installed() ? null : h('button', { class: 'btn btn--block', type: 'button', onclick: () => void openInstall() }, '바탕화면에 아이콘 만들기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/join' }, '초대 코드 넣기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/help' }, '불편한 점 알리기'));
   /** 톡 앱: 포인트 띠와 아이콘 10개 */
   function band(sum: RewardSummary) {
     return h('section', { class: 'k-wallet', 'aria-label': '내 포인트' }, h('a', { class: 'k-wallet__p', href: '#/points' }, h('span', {}, '까까 포인트'), h('b', { class: 'num' }, fmtPoint(sum.points))),

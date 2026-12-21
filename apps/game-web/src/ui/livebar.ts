@@ -12,6 +12,7 @@ import { h, tr } from './dom.ts';
 import { talkLiveItems } from './talk-live-items.ts';
 import { feedItems, tickOff } from './live-items.ts';
 import { TALK } from '../talk/flag.ts';
+import { talkOnly } from './features.ts';
 import { deskInfo } from '../talk/desk.ts';
 
 export interface LiveFeed {
@@ -53,7 +54,7 @@ const shopTick = mountTicker(liveBar, {
   label: 'LIVE',
   load: async () => {
     const [notice, f] = await Promise.all([notices(), liveFeed()]);
-    const items = feedItems(notice, f, tickOff());
+    const items = talkOnly() ? notice : feedItems(notice, f, tickOff());
     return { on: items.length > 0, speed: 'normal', items };
   },
 });
@@ -66,7 +67,7 @@ export function talkLiveBar(): HTMLElement {
   talkBar = h('div', { class: 'xbar__tick-host' });
   talkTick = mountTicker(talkBar, { label: '소식', load: async () => {
     const [notice, f] = await Promise.all([notices(), liveFeed()]);
-    return { on: true, speed: 'normal', items: talkLiveItems(notice, f, tickOff()) };
+    return { on: true, speed: 'normal', items: talkOnly() ? notice : talkLiveItems(notice, f, tickOff()) };
   } });
   return talkBar;
 }

@@ -9,7 +9,7 @@ import { fmtNum, h, locale, prefersReducedMotion, raw, retr, toast, tr } from '.
 import { icBack, icBag, icBell, icGame, icGavel, icGear, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSound, icTabChat, icTabFriends, icTabMore, icTabOpen, icTabShop, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
 import { adCarousel, adSlot } from './ads.ts';
-import { featureOn, hideOff, showAdminLink } from './features.ts';
+import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features.ts';
 
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean;
   /** 톡 앱 탭 화면: 제목 자리에 넣을 것과 오른쪽 위 아이콘 */ lead?: HTMLElement; tools?: HTMLElement[] }
@@ -69,7 +69,7 @@ window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>
 let watcher: MutationObserver | null = null;
 /** 꺼진 기능 링크 숨김: 꺼진 게 있을 때만 화면 변화를 지켜본다 */
 function watchFeatures(root: HTMLElement) {
-  const any = (['auction', 'live', 'mini', 'quiz', 'video', 'fun', 'arcade', 'badges', 'exchange', 'attendance', 'timer'] as const).some((f) => !featureOn(f));
+  const any = talkOnly() || (['auction', 'live', 'mini', 'quiz', 'video', 'fun', 'arcade', 'badges', 'exchange', 'attendance', 'timer'] as const).some((f) => !featureOn(f));
   if (!any) return;
   hideOff(root);
   if (watcher) return;
@@ -112,15 +112,15 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 흥정 게임쇼핑' }),
-    ...TABS.map(([href, label, ic, re]) => {
+    ...TABS.filter(([href]) => routeOn(href)).map(([href, label, ic, re]) => {
       const live = href === '#/live';
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },
         live ? h('span', { class: 'tab-live__btn' }, ic()) : ic(), h('span', { class: 'tab__label' }, label), live ? liveClock : href === '#/talk' ? talkCount : null);
     }));
   const admin = (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, raw(`© ${CO.name}`)), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
-  const talk = tab || /^#\/(talk|friends)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
-  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, tab && (route === '#/talk' || route === '#/friends') ? talkLiveBar() : null, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const talk = tab || talkOnly() || /^#\/(talk|friends|join)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
+  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, tab && (route === '#/talk' || route === '#/friends') ? talkLiveBar() : null, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' && !talkOnly() ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, main, tabs));
   watchFeatures(root);

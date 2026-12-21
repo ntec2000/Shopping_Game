@@ -11,7 +11,7 @@ import type { MatrixClient } from '../talk/matrix.ts';
 import { PUBLIC_PROFILE, readProfileExtra, savePublicProfile } from '../talk/profile-extra-data.ts';
 import { claimPerson, myIdRow } from '../talk/nick.ts';
 import { openModal } from '../ui/modal.ts';
-import { actBtn, client, end, talkPage } from '../talk/session.ts';
+import { actBtn, client, end, message, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
 import { likes, saveLikes } from '../talk/room-tools.ts';
 import { CO, TITLES, type DocKind } from '../talk/legal.ts';
@@ -125,7 +125,17 @@ export function welcomePage(): Page {
       go, actBtn('동의하지 않고 로그아웃', 'btn--ghost btn--block', async () => { await c.logout().catch(() => {}); end(); }));
   };
   // 새로고침 직후에는 톡 서버가 조금 전 기록을 먼저 줄 수 있다. 최신 기록이 오면 마친 단계를 건너뛴다
-  const resume = () => { const n = !agreedTo(c.account.get(CONSENT)) ? 1 : infoDone(c) ? 4 : 2; if (n > at) [terms, profile, info, survey][n - 1]!(); };
+  let ok = agreedTo(c.account.get(CONSENT)), busy = false; // 초대 확인이 약관보다 먼저다. 확인하기 전에는 아무 정보도 받지 않는다
+  const gateFirst = async () => {
+    if (busy || at) return; busy = true;
+    set(el, h('section', { class: 'sheet wel-step' }, h('p', { role: 'status' }, '가입할 수 있는지 확인하고 있어요')));
+    try {
+      const x = await import('../talk/invite.ts'); ok = await x.entered(c);
+      if (ok) { resume(); return; }
+      set(el, h('section', { class: 'sheet wel-step' }, h('img', { class: 'wel-logo', src: './kkakkaba-symbol.svg', alt: '' }), h('h1', {}, '초대 코드 확인'), ...x.codeStep(c, () => { ok = true; resume(); }, async () => { await c.logout().catch(() => {}); end(); })));
+    } catch (e) { busy = false; set(el, h('section', { class: 'sheet wel-step' }, h('p', { role: 'alert' }, message(e)), actBtn('다시 하기', 'btn--block', gateFirst))); }
+  };
+  const resume = () => { if (!ok) { ok = agreedTo(c.account.get(CONSENT)); if (!ok) { void gateFirst(); return; } } const n = !agreedTo(c.account.get(CONSENT)) ? 1 : infoDone(c) ? 4 : 2; if (n > at) [terms, profile, info, survey][n - 1]!(); };
   resume(); window.addEventListener('kkb-talk', resume);
   return { el, title: '환영해요', dispose: () => window.removeEventListener('kkb-talk', resume) };
 }

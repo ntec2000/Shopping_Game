@@ -6,7 +6,7 @@ import { icBack } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
 import { findId } from '../talk/nick.ts';
-import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
 import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
@@ -254,7 +254,7 @@ export function roomPage(id: string): Page {
           const { text } = await askAi<{ text: string }>(c, { kind: 'summary', ...req.body });
           m.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, `최근 ${req.count}개 요약`), h('ul', { class: 'talk-ai' }, ...summaryLines(text).map((x) => h('li', {}, x))), h('p', { class: 'muted' }, 'AI 요약이라 빠지거나 틀린 내용이 있을 수 있어요.')), { label: '대화 요약' });
         }), menuRow('대화 내보내기', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.exportChat(parts(c), me); })),
-      menuGroup('함께 하기', r.encrypted ? null : menuRow('투표 만들기', async () => { m.close(); openPoll(c, target(c)); }), r.encrypted || !r.title ? null : menuRow('주제별 대화', async () => { const x = await import('./club-home.ts'); m.close(); x.openTopics(c, r); }), fix ? menuRow('끊긴 불꽃 되살리기', async () => { await fix(); m.close(); }) : null, r.encrypted || (!r.title && !linkOpen(r)) ? null : menuRow('초대 링크', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); })),
+      menuGroup('함께 하기', r.encrypted ? null : menuRow('투표 만들기', async () => { m.close(); openPoll(c, target(c)); }), r.encrypted || !r.title ? null : menuRow('주제별 대화', async () => { const x = await import('./club-home.ts'); m.close(); x.openTopics(c, r); }), fix ? menuRow('끊긴 불꽃 되살리기', async () => { await fix(); m.close(); }) : null, r.encrypted || (!r.title && !linkOpen(r)) ? null : menuRow('사람 부르기 (초대 코드·링크)', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); })),
       menuGroup('나에게만 적용', menuRow(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }), r.encrypted ? null : menuRow(adviceOn(c) ? '답장 조언 끄기' : '답장 조언 켜기', async () => { m.close(); switchAdvice(c); }), menuRow('키워드 알림', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }), menuRow(r.fav ? '목록 고정 풀기' : '목록 위에 고정', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }), r.encrypted || !featureOn('translate') ? null : menuRow(autoTr(r) ? '자동 번역 끄기' : '자동 번역 켜기', async () => { await c.setAccount(TRANSLATE, { on: !autoTr(r) }, r.id); trStop = false; m.close(); paint(); }), menuRow('배경·글자 크기', async () => { m.close(); openLook(el); }), r.encrypted ? null : menuRow('추천 카드', async () => { m.close(); openCtxSetting(); })),
       menuGroup('방 관리', r.encrypted ? null : menuRow('방 설정', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSettings(c, r); }), r.encrypted ? null : menuRow('채널·참여자 관리', async () => { m.close(); plus?.manage(c, r); }), leave)), { label: '대화방 정보' });
   });
@@ -271,6 +271,7 @@ export function roomPage(id: string): Page {
     return h('label', { class: 'talk-pickone' }, box, h('span', { class: 'sr-only' }, '이 메시지 고르기'));
   };
   const paintPick = () => { pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
+  const askBar = h('button', { class: 'talk-care inv-bar', type: 'button', onclick: () => void import('../talk/invite.ts').then((x) => { const c = client, r = c?.rooms.get(id); if (c && r) x.openAsking(c, r); }) });
   const top = h('button', { class: 'talk-notice', type: 'button' });
   let first = '', checked = false, newFrom = '', landed = false, lastSeen = '';
   let index = new Map<string, { m: Msg; room: Room }>();
@@ -300,7 +301,11 @@ export function roomPage(id: string): Page {
   });
   log.addEventListener('touchcancel', letGo);
   // 초대 링크로 왔거나 아직 들어가지 않은 방
-  const joinBox = [h('p', { class: 'empty' }, '아직 들어가지 않은 대화방이에요.'), actBtn('이 방에 들어가기', 'btn--block', async () => { const c = client; if (!c) return; await c.join(id); toast('들어왔어요. 대화를 불러오고 있어요.'); })];
+  const entry = h('div', { class: 'inv-box' });
+  const joinBox = [h('p', { class: 'empty' }, '아직 들어가지 않은 대화방이에요.'), actBtn('이 방에 들어가기', 'btn--block', async () => { const c = client; if (!c) return;
+    try { await c.join(id); toast('들어왔어요. 대화를 불러오고 있어요.'); }
+    catch (e) { if (!(e instanceof MatrixError && e.code === 'M_FORBIDDEN') || client?.rooms.get(id)?.invite) throw e; const { codeEntry } = await import('../talk/invite.ts'); set(entry, h('p', {}, '이 방은 초대 코드를 넣거나 방장이 받아 줘야 들어갈 수 있어요.'), ...codeEntry(c), actBtn('방장에게 들어가기 신청', 'btn--block', async () => { await c.knock(id); set(entry, h('p', { role: 'status' }, '신청을 보냈어요. 방장이 받아 주면 채팅 목록에 초대가 와요.')); })); }
+  }), entry];
   let lines = new Map<string, { sig: string; li: HTMLElement }>(), trBusy = false, trStop = false;
   const translated = new Map<string, string>(), autoTr = (r: Room) => !r.encrypted && featureOn('translate') && r.mine.get(TRANSLATE)?.on === true;
   /** 켠 방에서만, 최근 남의 글 20개까지 하나씩 옮긴다. 실패하면 이 화면에서는 멈춘다 */
@@ -391,7 +396,8 @@ export function roomPage(id: string): Page {
     if (!r.encrypted && plus?.readOnly(r, me)) return [top, log, down, ...(picked ? [pickBar] : []), h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
     if (picked) return [top, log, down, pickBar];
     smile.hidden = r.encrypted; if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
-    return [top, log, down, sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
+    const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
+    return [...(waiting ? [askBar] : []), top, log, down, sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);
