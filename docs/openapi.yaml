@@ -32,6 +32,124 @@ components:
       headers: { Retry-After: { schema: { type: integer }, description: 429일 때 초 } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
+    ShopChannel: { type: string, enum: [delivery, parcel, pickup, visit, gift, trip, quote] }
+    ShopState: { type: string, enum: [placed, accepted, rejected, canceled, cooking, shipped, done, returning, refunded] }
+    ShopLines:
+      type: array
+      minItems: 1
+      maxItems: 30
+      items:
+        type: object
+        additionalProperties: false
+        required: [goods, name, price, qty]
+        properties:
+          goods: { type: string, maxLength: 255 }
+          name: { type: string, maxLength: 40 }
+          price: { type: integer, minimum: 0, maximum: 1000000000 }
+          qty: { type: integer, minimum: 1, maximum: 20 }
+    TalkShopInput:
+      type: object
+      additionalProperties: false
+      required: [room, name, biz]
+      properties:
+        room: { type: string, maxLength: 255 }
+        name: { type: string, maxLength: 100 }
+        biz: { type: string, maxLength: 40 }
+    TalkShopResult:
+      type: object
+      required: [shop]
+      properties:
+        shop: { type: string }
+    ShopOrderInput:
+      description: 원 단위 정수와 밀리초 시각을 사용한다. 주소와 연락처는 대화방에만 남긴다.
+      type: object
+      additionalProperties: false
+      required: [shop, channel, lines, tip, total]
+      properties:
+        shop: { type: string, maxLength: 255 }
+        channel: { $ref: '#/components/schemas/ShopChannel' }
+        lines: { $ref: '#/components/schemas/ShopLines' }
+        tip: { type: integer, minimum: 0, maximum: 1000000 }
+        total: { type: integer, minimum: 0, maximum: 1000000000 }
+        at: { type: integer, format: int64 }
+        until: { type: integer, format: int64, description: at 이후 }
+        gift: { type: string, maxLength: 255, description: 선물일 때만 필수인 수신자 Matrix ID }
+    ShopParcel:
+      type: object
+      additionalProperties: false
+      required: [carrier, 'no']
+      properties:
+        carrier: { type: string, enum: [cj, hanjin, lotte, epost, logen] }
+        'no': { type: string, pattern: '^[0-9]{8,14}$' }
+    ShopActionInput:
+      description: 택배·선물 발송은 송장 필수. 반품 신청과 거절은 사유 필수. 나머지는 빈 객체.
+      oneOf:
+        - { type: object, maxProperties: 0 }
+        - { $ref: '#/components/schemas/ShopParcel' }
+        - type: object
+          additionalProperties: false
+          required: [reason]
+          properties:
+            reason: { type: string, minLength: 1, maxLength: 200 }
+    ShopOrder:
+      type: object
+      required: [id, shop, shopName, channel, state, lines, tip, total, refunded, at, until, parcel, created, updated]
+      properties:
+        id: { type: string }
+        shop: { type: string }
+        shopName: { type: string }
+        buyer: { type: string, description: 관리자에게만 앞 두 글자까지 표시 }
+        channel: { $ref: '#/components/schemas/ShopChannel' }
+        state: { $ref: '#/components/schemas/ShopState' }
+        lines: { $ref: '#/components/schemas/ShopLines' }
+        tip: { type: integer }
+        total: { type: integer }
+        refunded: { type: integer, description: 판매자가 기록한 환불 금액 }
+        at: { type: [integer, 'null'], format: int64 }
+        until: { type: [integer, 'null'], format: int64 }
+        parcel:
+          description: 선물을 보낸 사람에게는 송장 비공개
+          anyOf: [{ type: 'null' }, { $ref: '#/components/schemas/ShopParcel' }]
+        created: { type: integer, format: int64 }
+        updated: { type: integer, format: int64 }
+        log:
+          type: array
+          items:
+            type: object
+            required: [at, by, do]
+            properties:
+              at: { type: integer, format: int64 }
+              by: { type: string, enum: [buyer, seller, admin, system] }
+              do: { type: string }
+    ShopOrderList:
+      type: object
+      required: [orders, before]
+      properties:
+        orders: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ShopOrder' } }
+        before: { type: [string, 'null'] }
+    ShopOrderSummary:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [shop, shopName, owner, channels, waiting]
+            properties:
+              shop: { type: string }
+              shopName: { type: string }
+              owner: { type: string }
+              waiting: { type: integer }
+              channels:
+                type: object
+                additionalProperties:
+                  type: object
+                  required: [n, won, back]
+                  properties:
+                    n: { type: integer }
+                    won: { type: integer }
+                    back: { type: integer }
     Auction2Room:
       type: object
       additionalProperties: false
@@ -616,6 +734,99 @@ paths:
         '200':
           description: 접수 직후 본인 기준 회차. 남의 비공개 금액 없음.
           content: { application/json: { schema: { $ref: '#/components/schemas/Auction2Room' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/talk-shops:
+    post:
+      summary: 톡 가게 방 생성자 확인 및 등록
+      parameters:
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TalkShopInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TalkShopResult' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders:
+    get:
+      summary: 내 주문 또는 내 가게 주문
+      parameters:
+        - { name: as, in: query, schema: { type: string, enum: [buyer, seller] } }
+        - { name: shop, in: query, schema: { type: string } }
+        - { name: channel, in: query, schema: { $ref: '#/components/schemas/ShopChannel' } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/ShopState' } }
+        - { name: before, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderList' } } } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: 주문 생성 및 금액 검증 (불일치 시 409 PRICE_CHANGED)
+      parameters:
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/{id}:
+    get:
+      summary: 주문과 상태 변경 기록 조회
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/{id}/{do}:
+    post:
+      summary: 주문 상태 변경 (불가 시 409 BAD_STATE)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { $ref: '#/components/parameters/Idem' }
+        - { name: do, in: path, required: true, schema: { type: string, enum: [accept, reject, cancel, cook, ship, done, return, approve, deny] } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ShopActionInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/summary:
+    get:
+      summary: 내 가게 월별 주문 집계
+      parameters:
+        - { name: shop, in: query, schema: { type: string } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}(0[1-9]|1[0-2])$' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderSummary' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders:
+    get:
+      summary: 전체 주문 조회 (구매자 식별 정보 일부 숨김)
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: shop, in: query, schema: { type: string } }
+        - { name: channel, in: query, schema: { $ref: '#/components/schemas/ShopChannel' } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/ShopState' } }
+        - { name: before, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderList' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders/{id}:
+    get:
+      summary: 관리자 주문 상세 조회 및 열람 기록
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders/summary:
+    get:
+      summary: 판매자별 월별 주문 집계
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}(0[1-9]|1[0-2])$' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderSummary' } } } }
         default: { $ref: '#/components/responses/Error' }
   /v1/orders:
     get:
