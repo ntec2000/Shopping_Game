@@ -27,12 +27,12 @@ interface Report { key: string; state: State; at: string | null; roomId: string 
 interface Status { server: Record<'users' | 'rooms' | 'mediaMb', number | null>; reports: Report[] | null; week: number[] | null; today: number | null; aiToday: number | null; shopsWaiting: number; helpsWaiting: number; tips: Record<'show' | 'pick' | 'ai' | 'link', number>; policy: unknown }
 interface Sale { room: string; owner: string; name: string; wait: number; at: number; months: Record<string, Share> }
 type Ask = Help & { user: string };
-interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; role: Role | 'server' }[] }
+interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
 type Tab = 'home' | 'members' | 'codes' | 'reports' | 'helps' | 'sales' | 'shops' | 'notices' | 'policy' | 'admins';
 const TABS: [Tab, string][] = [['home', '현황'], ['members', '회원'], ['codes', '초대 코드'], ['reports', '신고'], ['helps', '도움 요청'], ['shops', '가게와 대화방'], ['sales', '가게 실적'], ['notices', '공지'], ['policy', '정책'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
-const DID: Record<string, string> = { owner: '총관리자로 정함', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
 async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
   const r = await fetch('/talk-api/my-admin.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.session.token}` }, body: JSON.stringify(q), signal: AbortSignal.timeout(30000) });
@@ -75,11 +75,12 @@ export function talkAdminPage(): Page {
         note('주문, 배달, 선물, 예약은 손님과 가게의 대화 안에만 있어서 관리자도 볼 수 없어요. 문제가 생긴 주문은 도움 요청으로 들어와요.')];
     };
     const members = () => {
-      const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'stopped' = '', n = 0;
-      const row = (u: Members['users'][number]) => h('li', { class: 'adm-row' }, h('b', {}, raw(u.name || id(u.user))), h('small', {}, raw(`${id(u.user)}${u.at ? ` · ${tr('가입')} ${when(u.at)}` : ''}${u.seen ? ` · ${tr('최근 사용')} ${when(u.seen)}` : ''}`)), u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : '정상', u.stopped ? 'stop' : 'ok'),
+      const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'wait' | 'stopped' = '', n = 0;
+      const row = (u: Members['users'][number]) => h('li', { class: 'adm-row' }, h('b', {}, raw(u.name || id(u.user))), h('small', {}, raw(`${id(u.user)}${u.at ? ` · ${tr('가입')} ${when(u.at)}` : ''}${u.seen ? ` · ${tr('최근 사용')} ${when(u.seen)}` : ''}`)), u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : u.wait ? '가입 대기' : '정상', u.stopped ? 'stop' : u.wait ? 'wait' : 'ok'),
+        u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!sure('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }));
       const get = async (from = 0) => {
-        const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['stopped', '이용 정지']], only, (k) => { only = k; void get(); }));
+        const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['wait', '가입 대기'], ['stopped', '이용 정지']], only, (k) => { only = k; void get(); }));
         try { const r = await ask<Members>(c, { do: 'members', q: find.value, only, from }); await askNicks(r.users.map((u) => u.user)); if (t !== n) return;
           set(list, h('p', { class: 'muted', role: 'status' }, `${num(r.total)}명`), h('ul', { class: 'gd-devices' }, ...r.users.map(row)), r.users.length ? null : note('찾는 회원이 없어요.'), h('div', { class: 'adm-acts' }, from ? actBtn('이전', 'btn--ghost btn--sm', () => get(from - 20)) : null, r.next !== null ? actBtn('다음', 'btn--ghost btn--sm', () => get(r.next!)) : null));
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }

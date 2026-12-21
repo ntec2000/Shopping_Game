@@ -5,7 +5,6 @@ import { openModal } from '../ui/modal.ts';
 import { icBack } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
-import { findId } from '../talk/nick.ts';
 import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
@@ -238,14 +237,12 @@ export function roomPage(id: string): Page {
   info.addEventListener('click', () => {
     const c = client, r = c?.rooms.get(id); if (!c || !r) return;
     const me = c.session.userId, ids = [me, ...others(r, me)], fix = streakRepair(c, r);
-    const guest = h('input', { class: 'inp', 'aria-label': '초대할 친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
-    const invite = actBtn('초대', '', async () => { const x = await findId(c, guest.value); if (!x || ids.includes(x)) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; } await c.invite(r.id, x); m.close(); toast('초대했어요'); });
     const leave = h('div', {}, menuRow('대화방 나가기', async () => {
       set(leave, h('p', {}, '내 채팅 목록에서 대화가 사라져요. 다시 보려면 초대를 받아야 해요.'), actBtn('나가기', 'btn--block', async () => { for (const x of parts(c)) await c.leave(x.id); m.close(); location.hash = '#/talk'; }));
     }, 'is-danger'));
     const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, raw(roomTitle(r, me))), topicOf(r) ? h('p', {}, raw(topicOf(r))) : null, h('h3', {}, `참여 ${ids.length}명`),
       h('ul', { class: 'talk-list talk-people' }, ...ids.map((x) => { const p = r.members[x]; return h('li', { class: 'talk-row' }, avatar(p?.name ?? x, p?.avatar, x), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p?.name ?? x), x === me ? ' (나)' : null), h('small', {}, p?.membership === 'invite' ? '초대받음' : raw(shortId(x, me))))); })),
-      r.title ? h('div', { class: 'talk-add' }, guest, invite) : null,
+      r.title ? actBtn('친구 초대', 'btn--block', async () => { const x = await import('../talk/new-chat.ts'); m.close(); x.openNewChat(c, false, r); }) : null,
       r.encrypted ? menuGroup('비밀 대화', menuRow('안전 번호와 열쇠 보관', async () => { const x = await import('../talk/secret-ui.ts'); m.close(); x.openSecretInfo(c, r); })) : null,
       menuGroup('대화 보기', menuRow('모아 보기', async () => { m.close(); openDrawer(parts(c).flatMap((x) => x.msgs), jump); }), menuRow('대화 검색', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSearch(c, parts(c), jump); }),
         r.encrypted || !featureOn('aiSummary') ? null : menuRow('AI 요약', async () => {

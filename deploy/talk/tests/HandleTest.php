@@ -57,6 +57,22 @@ $check($run(['person' => 'x'])[0] === 422 && $run(['person' => ['name' => 'a', '
 $raw = (string) file_get_contents("$dir/people.json"); $check(!str_contains($raw, '01012345678'), '번호를 그대로 저장하지 않음'); $check(!str_contains((string) json_encode(json_decode($raw), JSON_UNESCAPED_UNICODE), '홍길'), '이름을 그대로 저장하지 않음');
 $run(['drop' => true], 'kakao'); $check($person('홍길동', '010-1234-5678')[0] === 200, '탈퇴하면 다시 쓸 수 있음');
 $check($run(['can' => 'moonlight'])[0] === 409 && $run(['can' => 'brand_new1'])[1] === ['can' => true] && $run(['find' => 'brand_new1'])[0] === 404 && $run(['can' => 'admin'])[0] === 422, '아이디 중복 확인은 묻기만 함');
+// 전화번호로 친구 찾기. 해시는 앱의 시험(phonebook.test.ts)과 같은 값
+$H = 'a5nRxdETG2B4S1g5sv3tORBxRuGS1SBLmvUAN196zPc'; $h2 = rtrim(strtr(base64_encode(hash('sha256', '821099998888 msisdn kkakkabatalk-1', true)), '+/', '-_'), '=');
+$person('김민수', '010-9999-8888', 'minsu'); $person('홍길동', '010-1234-5678', 'kakao');
+$check(Phonebook::hash(Person::plain('x', '+82 10-1234-5678')) === $H, '앱과 같은 해시');
+$check($run(['known' => [$H, $h2]], 'minsu')[1] == ['users' => (object) []] && $run(['findable' => null], 'kakao')[1] === ['on' => false], '켜지 않은 사람은 찾아지지 않음');
+$check($run(['findable' => ['name' => '홍길동', 'phone' => '010-9999-8888']], 'kakao')[0] === 422, '내가 적은 번호로만 켤 수 있음');
+$check($run(['findable' => ['name' => '홍길동', 'phone' => '01012345678']], 'kakao')[1] === ['on' => true] && $run(['known' => [$H, $h2]], 'minsu')[1] == ['users' => (object) [$H => '@kakao_123:talk.test']], '켜면 찾아짐');
+$check($run(['known' => [$H]], 'kakao')[1] == ['users' => (object) []], '나는 나오지 않음');
+$pb = (string) file_get_contents("$dir/phonebook.json"); $check(!str_contains($pb, $H) && !str_contains($pb, $h2), '물어본 값도 켠 사람의 해시도 그대로 남기지 않음');
+$person('김민수', '010-1234-5678', 'minsu'); $run(['findable' => ['name' => '김민수', 'phone' => '010-1234-5678']], 'minsu');
+$check((array) Phonebook::find($dir, '@third:talk.test', [$H], $now) === [], '두 계정이 같은 번호를 켜면 아무도 찾아 주지 않음');
+$person('김민수', '010-9999-8888', 'minsu'); $check(Phonebook::find($dir, '@third:talk.test', [$H, $h2], $now) === [$H => '@kakao_123:talk.test', $h2 => '@minsu:talk.test'], '번호를 바꾸면 찾는 번호도 바뀜');
+foreach ([[], 'x', ['x'], [$H, 3], ['a' => $H], array_fill(0, 1001, $H)] as $b) $check($run(['known' => $b], 'minsu')[0] === 400, '틀린 찾기 요청');
+$check(Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 3001, $H), $now) === null && Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 3000, $H), $now) !== null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now) === null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now + 86400) !== null, '하루에 찾는 수를 막음');
+$check($run(['findable' => false], 'minsu')[1] === ['on' => false] && Phonebook::find($dir, '@third:talk.test', [$h2], $now) === [], '끄면 바로 사라짐');
+$run(['drop' => true], 'kakao'); $check(Phonebook::find($dir, '@third:talk.test', [$H], $now) === [], '탈퇴하면 사라짐');
 file_put_contents("$dir/handles.json", '{broken'); $check($run(['set' => 'sunlight'])[0] === 503 && file_get_contents("$dir/handles.json") === '{broken', '파일이 손상되면 덮어쓰지 않음');
 for ($i = 0; $i < 11; $i++) $r = (new Handle($cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer token-of-minsu'], '{"set":"ab"}', '10.0.0.2', $now);
 $check($r[0] === 429, '너무 자주 바꾸기 막음');

@@ -1675,3 +1675,5 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 .pc-pills button { flex: none; min-height: 44px; padding: 0 15px; border: 0; border-radius: 22px; background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; } .pc-pills button[aria-pressed=true] { background: #121214; color: #fff; }
 .newver:not([hidden]) { display: flex; align-items: center; gap: 12px; width: max-content; }
 .newver button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: #d7f84a; color: #131316; font: inherit; font-weight: 800; }
+.setup .setup__x { min-width: 44px; padding: 0; background: transparent; color: #fff; }
+.talk-ask .talk-row small { white-space: normal; }

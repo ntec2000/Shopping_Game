@@ -168,7 +168,7 @@ function openSettings(c: MatrixClient) {
       menuRow(c.account.get(SUMMON)?.off === true ? '경매 긴급 호출 알림 켜기' : '경매 긴급 호출 알림 끄기', go(async () => { const off = c.account.get(SUMMON)?.off !== true; await c.setAccount(SUMMON, { ...c.account.get(SUMMON), off }); toast(off ? '긴급 호출이 와도 알리지 않아요. 카드는 대화방에 남아요.' : '긴급 호출을 알려 드려요.'); })),
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
     menuGroup('화면', menuRow('쉬운 화면 (큰 글자)', go(async () => { location.hash = '#/simple'; })), menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
-    menuGroup('연결', menuRow('공지사항', go(async () => { location.hash = '#/notices'; })), menuRow('운영자에게 도움 요청', go(async () => { location.hash = '#/help'; })), menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
+    menuGroup('연결', menuRow('앱처럼 쓰기 (아이콘, 알림, 연락처)', go(async () => (await import('../talk/app-setup.ts')).openAppSetup(c))), menuRow('공지사항', go(async () => { location.hash = '#/notices'; })), menuRow('운영자에게 도움 요청', go(async () => { location.hash = '#/help'; })), menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
 }
 function openMyQr(me: string) {
   const url = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;

@@ -65,7 +65,7 @@ const langBtn = h('button', { class: 'icon-btn lang-btn', type: 'button', 'aria-
 export const relabel = () => { for (const x of [promoBar, liveBar]) { retr(x); if (x.shadowRoot) retr(x.shadowRoot); } langCode.textContent = locale().slice(0, 2).toUpperCase(); paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
 /** 채팅 탭의 안 읽은 수. 톡 화면 묶음이 'kkb-talk' 이벤트로 알려 준다 */
 const talkCount = h('i', { class: 'tab__n num', hidden: true });
-window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); });
+window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); void navigator.setAppBadge?.(n || 0).catch(() => {}); });
 
 let watcher: MutationObserver | null = null;
 /** 꺼진 기능 링크 숨김: 꺼진 게 있을 때만 화면 변화를 지켜본다 */

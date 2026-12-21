@@ -1,0 +1,69 @@
+/** 연락처로 친구 찾기: 고른 연락처에서 까까바톡을 쓰는 사람은 친구로 더하고, 아닌 사람은 문자로 초대한다 */
+import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { blockedOf, friendsOf, saveFriends } from './friends.ts';
+import { addFriend, rename } from './kit/contacts.ts';
+import type { RawContact } from './kit/contacts2.ts';
+import { entries, MAX, readCards, smsLink, type Entry } from './kit/phonebook.ts';
+import type { MatrixClient } from './matrix.ts';
+import { askNicks, myId } from './nick.ts';
+import { actBtn, avatar, message, paint, shortId } from './session.ts';
+import { INFO, readInfo } from './terms.ts';
+
+interface Picker { select(props: string[], opts: { multiple: boolean }): Promise<{ name?: string[]; tel?: string[] }[]> }
+const picker = () => 'ContactsManager' in window ? (navigator as unknown as { contacts?: Picker }).contacts : undefined;
+const GONE = '아직 연락처로 찾을 수 없어요. 서버 준비가 끝나면 쓸 수 있어요.';
+
+const local = (p: string) => p.startsWith('82') ? `0${p.slice(2)}`.replace(/^(\d{3})(\d+)(\d{4})$/, '$1-$2-$3') : `+${p}`;
+
+export function openPhonebook(c: MatrixClient) {
+  const me = c.session.userId, result = h('div', { class: 'pb-out', 'aria-live': 'polite' });
+  const file = h('input', { type: 'file', accept: '.vcf,text/vcard,text/x-vcard', hidden: true }), one = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off', placeholder: '010-0000-0000' });
+  const on = h('input', { type: 'checkbox', disabled: true });
+  void myId<{ on: boolean }>(c, { findable: null }).then((x) => { on.checked = on.defaultChecked = !!x?.on; on.disabled = !x; }, () => {});
+  on.addEventListener('change', () => { const want = on.checked; on.disabled = true;
+    const { name, phone } = readInfo(c.account.get(INFO));
+    void myId<{ on: boolean }>(c, { findable: want ? { name, phone } : false }).then((x) => { if (!x) throw new Error(GONE); on.checked = x.on; toast(x.on ? '이제 내 번호를 아는 사람이 나를 찾을 수 있어요.' : '이제 번호로 나를 찾을 수 없어요.'); })
+      .catch((e) => { on.checked = !want; toast(message(e), 'err'); }).finally(() => { on.disabled = false; }); });
+
+  const show = (found: { id: string; e: Entry }[], rest: Entry[], already: number) => {
+    const boxes = found.map((x) => ({ ...x, box: h('input', { type: 'checkbox', checked: true }) }));
+    const add = actBtn(`${found.length}명 친구 추가`, 'btn--block', async () => {
+      let d = friendsOf(c), n = 0;
+      for (const { id, e, box } of boxes) if (box.checked && !d.friends[id]) { d = addFriend(d, id, Date.now()); if (e.name) d = rename(d, id, e.name); n++; }
+      if (!n) throw new Error('추가할 친구를 골라 주세요.');
+      await saveFriends(c, d); paint(); toast(tr('{0}명을 친구로 추가했어요.').replace('{0}', String(n))); show([], rest, already + n);
+    });
+    const text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '초대하는 글' }); text.value = text.defaultValue = `${tr('까까바톡에서 친구해요!')} ${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;
+    const list = h('ul', { class: 'talk-list talk-people' }), q = h('input', { class: 'inp', type: 'search', 'aria-label': '초대할 사람 찾기', placeholder: '이름이나 전화번호' });
+    const draw = () => { const v = q.value.trim(), hit = rest.filter((e) => !v || e.name.includes(v) || local(e.phone).replace(/\D/g, '').includes(v.replace(/\D/g, '') || '-'));
+      set(list, ...hit.slice(0, 200).map((e) => { const a = h('a', { class: 'btn btn--ghost btn--sm', href: '#' }, '문자로 초대'); a.addEventListener('click', () => { a.href = smsLink(e.phone, text.value.trim()); });
+        return h('li', {}, h('div', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(e.name || local(e.phone))), h('small', {}, raw(local(e.phone)))), a)); }), hit.length > 200 ? h('li', { class: 'muted' }, '200명까지 보여요. 이름으로 찾아 주세요.') : null); };
+    q.addEventListener('input', draw); draw();
+    set(result, found.length ? h('section', {}, h('h3', {}, `까까바톡을 쓰는 사람 ${found.length}명`), h('ul', { class: 'talk-list talk-people' }, ...boxes.map(({ id, e, box }) => h('li', {}, h('label', { class: 'talk-row' }, avatar(e.name || shortId(id, me), undefined, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(e.name || shortId(id, me))), h('small', {}, raw(shortId(id, me)))), box)))),
+      h('p', { class: 'muted' }, '번호가 본인 것인지는 아직 문자로 확인하지 않아요. 돈이나 개인정보를 말하기 전에 본인인지 확인해 주세요.'), add) : h('p', {}, already ? '새로 추가할 친구가 없어요.' : '찾은 사람이 없어요. 번호로 찾기를 켠 사람만 보여요.'),
+      already ? h('p', { class: 'muted' }, `이미 친구 ${already}명`) : null,
+      rest.length ? h('section', {}, h('h3', {}, `초대할 수 있는 사람 ${rest.length}명`), h('label', { class: 'field' }, '초대하는 글', text), h('p', { class: 'muted' }, '초대받은 사람만 가입할 때는 운영자가 만든 초대 코드 링크를 이 글에 넣어 주세요. 문자는 내 휴대폰에서 보내고, 문자 요금이 나올 수 있어요.'), rest.length > 10 ? q : null, list) : null);
+    result.scrollIntoView({ block: 'nearest' });
+  };
+  const run = async (contacts: RawContact[]) => {
+    const all = await entries(contacts); if (!all.length) throw new Error('휴대폰 번호가 있는 연락처를 찾지 못했어요.');
+    const users: Record<string, string> = {};
+    for (let i = 0; i < all.length; i += 1000) { const r = await myId<{ users: Record<string, string> }>(c, { known: all.slice(i, i + 1000).map((e) => e.hash) }); if (!r) throw new Error(GONE); Object.assign(users, r.users); }
+    const mine = friendsOf(c).friends, blocked = blockedOf(c), hits = all.flatMap((e) => users[e.hash] ? [{ id: users[e.hash]!, e }] : []).filter((x) => x.id !== me && !blocked.includes(x.id));
+    await askNicks(hits.map((x) => x.id));
+    show(hits.filter((x) => !mine[x.id]), all.filter((e) => !users[e.hash]), hits.filter((x) => mine[x.id]).length);
+    if (all.length === MAX) toast('연락처는 한 번에 3,000명까지 찾아요.');
+  };
+  const p = picker();
+  const pick = p ? actBtn('휴대폰 연락처에서 고르기', 'btn--block', async () => { const got = await p.select(['name', 'tel'], { multiple: true }); if (got.length) await run(got.map((x) => ({ name: x.name?.[0], phones: x.tel }))); }) : null;
+  const load = actBtn('연락처 파일에서 불러오기 (.vcf)', p ? 'btn--ghost btn--block' : 'btn--block', async () => {
+    const f = await new Promise<File | undefined>((ok) => { file.value = ''; file.onchange = () => ok(file.files?.[0]); file.oncancel = () => ok(undefined); file.click(); }); if (!f) return;
+    if (f.size > 50_000_000) throw new Error('파일이 너무 커요. 사진을 빼고 내보내 주세요.'); await run(readCards(await f.text())); });
+  openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '연락처로 친구 찾기'),
+    h('p', { class: 'muted' }, '고른 연락처의 전화번호를 알아볼 수 없게 바꿔서 보내고, 비교한 뒤 서버에 남기지 않아요. 이름은 보내지 않아요. 단추를 누르면 이 내용에 동의하는 것으로 볼게요.'),
+    pick, load, file, p ? null : h('p', { class: 'muted' }, '아이폰은 연락처 앱의 목록에서 보내기(내보내기)로 파일을 만들 수 있어요. 안드로이드 크롬에서는 연락처를 바로 고를 수 있어요.'),
+    h('label', { class: 'field' }, '전화번호 하나로 찾기', one), actBtn('찾기', 'btn--ghost btn--block', () => run([{ phones: [one.value] }])),
+    h('label', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, '내 번호로 나를 찾게 하기'), h('small', {}, '내 번호를 아는 사람이 나를 친구로 추가할 수 있어요. 언제든 끌 수 있어요.')), on),
+    result), { label: '연락처로 친구 찾기' });
+}

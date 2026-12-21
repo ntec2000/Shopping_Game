@@ -14,7 +14,7 @@ import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
 import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
-import './ui/install.ts';
+import { offerSetup } from './ui/install.ts';
 import { TALK } from './talk/flag.ts';
 import './ui/easy.ts';
 import { noteRecent } from './menu/recent.ts';
@@ -206,6 +206,7 @@ async function navigate() {
     current = page;
     if (route !== '#/off') noteRecent(location.hash);
     renderShell(root, page, route);
+    if (TALK && talk?.client) offerSetup(() => { const c = talk?.client; if (c) void import('./talk/app-setup.ts').then((x) => x.openAppSetup(c)).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')); });
   }
   window.scrollTo(0, 0); askAds();
 }

@@ -32,6 +32,12 @@ final class Person
         });
         return $mine;
     }
+    /** 이 이름과 번호가 이 계정이 적어 둔 것인지 */
+    public static function owns(string $dir, string $plain, string $me): bool
+    {
+        $x = is_file("$dir/people.json") ? json_decode((string) file_get_contents("$dir/people.json"), true, 8, JSON_THROW_ON_ERROR) : null;
+        return $x !== null && ($x['who'][hash_hmac('sha256', $plain, $x['key'])]['u'] ?? null) === $me;
+    }
     /** 탈퇴할 때 놓는다 */
     public static function drop(string $dir, string $me): void
     {
