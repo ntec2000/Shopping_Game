@@ -73,8 +73,8 @@ export function talkListPage(): Page {
   // shortcut: 불러온 글에서만 찾는다(방마다 최근 50개 + 더 본 대화). 오래된 글까지 찾아야 하면 서버 검색(/search)을 붙인다
   const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화방 이름·최근 대화 찾기', autocomplete: 'off' });
   find.addEventListener('input', paint);
-  const trade0 = routeOn('#/shops'), tools = [actBtn('+ 단톡', 'btn--sm', async () => { if (client) openNewChat(client, true); }), ...(trade0 ? [pointPill] : [])], ad = adTop(1);
-  const box = h('div', {}), start = h('div', { class: 'talk-start--top' }, h('a', { href: '#/friends' }, '친구'), h('a', { href: '#/story' }, '피드'), h('a', { href: '#/club' }, '커뮤니티'), findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화', () => { if (client) openNewChat(client); }));
+  const trade0 = routeOn('#/shops'), tools = [...(trade0 ? [pointPill] : [])] /* 새 대화는 아래 단추 하나: 친구를 여럿 고르면 단톡 */, ad = adTop(1);
+  const box = h('div', {}), start = h('nav', { class: 'talk-start--top', 'aria-label': '톡 메뉴' }, h('a', { href: '#/talk', 'aria-current': 'page' }, '채팅'), h('a', { href: '#/friends' }, '친구'), h('a', { href: '#/story' }, '피드'), h('a', { href: '#/club' }, '커뮤니티'), findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화 (여럿 고르면 단톡)', () => { if (client) openNewChat(client); }));
   let selected = 'all'; // all·unread·one·groups·deal·ask·team·hidden 또는 'f:폴더 이름'
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
   const filterButton = (label: string | Node, filter: string) => {
@@ -123,7 +123,7 @@ export function talkListPage(): Page {
     }).filter((x) => x !== null);
     set(box, none ?? (rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.')),
       ['deal', 'ask', 'team'].includes(selected) ? h('div', { class: 'talk-start' }, h('a', { class: 'btn btn--sm', href: '#/shops' }, selected === 'ask' ? '견적 요청하기' : '가게 찾기'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/bookings' }, '견적·예약 보기')) : null);
-    return [news, filters, ...(trade ? [h('p', { class: 'talk-noad' }, '대화 글에는 광고가 붙지 않아요. 광고는 리워드에서 보고 포인트를 받아요.')] : []), start, find, ...(trade ? [talkStrip(c, shops)].filter((x) => x !== null) : []), box, ad];
+    return [start, news, filters, find, ...(trade ? [talkStrip(c, shops)].filter((x) => x !== null) : []), box, ad];
   });
   return { ...page, tools };
 }

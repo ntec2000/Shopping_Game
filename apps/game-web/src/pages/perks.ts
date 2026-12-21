@@ -8,6 +8,7 @@ import { play } from '../ui/sfx.ts';
 import { pointPill, refreshPoints, type Page } from '../ui/shell.ts';
 import { CAT_LINK, GAMES, remaining, type Overview, type Poll, type PuzzleView, type StepsView } from '../perks/rules.ts';
 import { exTag, loading, retryView, showError } from './common.ts';
+import { adVideoCard } from './home-top.ts';
 
 type Pts = { credited: number; balance: number };
 const sheet = (id: string, title: string, side: Node | string | null, ...body: (Node | string | null)[]) =>
@@ -119,7 +120,7 @@ export function perksPage(): Page {
     h('ul', { class: 'dm-list' }, ...M.filter(([, , , href]) => routeOn(href.split('?')[0]!)).map(([ic, t, d, href, go]) => h('li', {}, h('span', { class: 'dm-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'dm-t' }, h('b', {}, t), h('small', {}, d)), h('a', { class: 'btn btn--sm', href }, go)))));
   const load = () => {
     const opt = <T,>(on: boolean, path: string) => (on ? api.raw<T>('GET', path).catch(() => null) : Promise.resolve(null));
-    const over = api.raw<Overview>('GET', '/v1/perks/overview'), dm = ways(), t = TALK ? rewardTop(over) : [], top = TALK ? [t[0]!, dm, ...t.slice(1)] : []; el.replaceChildren(...top, loading(3));
+    const over = api.raw<Overview>('GET', '/v1/perks/overview'), dm = ways(), t = TALK ? rewardTop(over) : [], top = TALK ? [t[0]!, adVideoCard(), dm, ...t.slice(1)] : []; el.replaceChildren(...top, loading(3));
     Promise.all([opt<{ poll: Poll | null }>(featureOn('poll'), '/v1/perks/poll'), api.raw<PuzzleView>('GET', '/v1/perks/puzzle'), api.raw<StepsView>('GET', '/v1/perks/steps'), over])
       .then(([pl, z, st, ov]) => {
         const [balance, inquiry] = overviewCard(ov, load);

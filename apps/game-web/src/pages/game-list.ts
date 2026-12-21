@@ -3,14 +3,15 @@ import { fmtWon, h, set } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { auctionArt, exTag, isPremium, loading, participantsLine, retryView } from './common.ts';
 import { auctionTabs } from './bid.ts';
+import { gameShelf } from './lounge.ts';
 
 export function gameListPage(): Page {
-  const el = h('div', {});
+  const body = h('div', {}), el = h('div', {}, gameShelf(), body); // 게임 줄은 경매를 못 불러와도 보인다
   async function load() {
-    set(el, loading(4));
+    set(body, loading(4));
     try {
       const [list, active] = await Promise.all([api.auctions(), api.activeRound()]);
-      set(el, 
+      set(body, 
         auctionTabs('solo'),
         h('p', { class: 'notice' }, '시험용 경매 게임이에요. 표시된 상품과 가격은 예시이며 실제 구매나 배송은 이루어지지 않아요.'),
         active ? h('section', { class: 'mybid', 'aria-label': '내 입찰 상태' },
@@ -36,7 +37,7 @@ export function gameListPage(): Page {
             h('li', {}, '현재가가 입찰가와 딱 맞으면 낙찰, 아래로 내려가면 아웃이에요.'),
             h('li', {}, '낙찰 결과를 확인해요. 시험용 게임으로 실제 구매는 이루어지지 않아요.'))),
         h('p', { class: 'notice' }, '경매 상품은 게임용 예시예요. 실제 브랜드·판매 상품이 아니며 그림은 일러스트예요. 참여자 수는 실제로 입찰한 회원 수예요.'));
-    } catch { set(el, retryView(load)); }
+    } catch { set(body, retryView(load)); }
   }
   void load();
   return { el, title: '경매 게임' };

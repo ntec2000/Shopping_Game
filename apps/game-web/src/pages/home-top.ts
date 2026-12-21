@@ -3,7 +3,7 @@
  */
 import { api } from '../api/index.ts';
 import { h, raw, set, tr } from '../ui/dom.ts';
-import { icGift, icHome, icon, icSearch, icStore } from '../ui/icons.ts';
+import { icGift, icHome, icon, icPlay as icPlayBig, icSearch, icStore } from '../ui/icons.ts';
 import { dealTile, town } from '../ui/deal-tile.ts';
 import { adCarousel } from '../ui/ads.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
@@ -113,7 +113,7 @@ function shopTop(): HTMLElement {
   void fill();
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
   find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
-  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
+  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), adVideoCard(), ...hotGames(), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
     h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more), grid,
     h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기'), h('a', { class: 'btn btn--ghost', href: '#/shop-center' }, '내 가게 알리기')),
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
@@ -123,11 +123,20 @@ function shopTop(): HTMLElement {
     routeOn('#/fortune') || routeOn('#/lotto') ? h('div', { class: 'x-duo' }, routeOn('#/fortune') ? fortuneCard() : null, routeOn('#/lotto') ? lastDrawCard() : null) : null,
     h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')), strip(),
     picks([['#/trivia', '❓', '상식 퀴즈', '풀고 포인트'], ['#/missions', '🎯', '오늘의 미션', '활동별 적립'], ['#/ai', '🧠', 'AI 비서', '무엇이든 물어보기']]),
-    routeOn('#/play') ? h('div', { class: 'd-h' }, h('h2', {}, '인기 게임'), h('a', { href: '#/play' }, '전체')) : null, routeOn('#/play') ? h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48)), h('b', {}, name), h('small', {}, sub)))) : null);
+    picks([['#/story', '📸', '피드', '친구 소식 보기'], ['#/arcade', '🎮', '미니 게임', '한 판에 포인트'], ['#/goals', '🐷', '목표 모으기', '포인트 저금통']]),
+    null);
 }
 
 /** 전체 메뉴의 분류마다 꺼낸 대표 메뉴 카드 한 줄. 꺼진 메뉴는 빼고, 하나도 없으면 줄도 없다 */
 const picks = (list: [string, string, string, string][]) => { const on = list.filter(([href]) => routeOn(href)); return on.length ? h('nav', { class: 'k-reps', 'aria-label': '대표 메뉴' }, ...on.map(([href, ic, n, w]) => h('a', { href }, emoji3d(ic, 40), h('b', {}, n), h('small', {}, w)))) : null; };
+/** 광고 영상 보기를 앞에 크게. 볼 영상이 없으면 카드를 숨긴다 (적립 판정은 서버) */
+export function adVideoCard(): HTMLElement {
+  const sub = h('small', {}, '끝까지 보면 바로 포인트'), card = h('a', { class: 'k-adv', href: '#/videos', hidden: true }, h('span', { class: 'k-adv__play', 'aria-hidden': 'true' }, icPlayBig()), h('span', {}, h('b', {}, '광고 영상 보고 포인트 받기'), sub), h('span', { class: 'k-adv__tag' }, '광고'));
+  if (routeOn('#/videos')) void api.videoFeed().then((list: { rewarded?: boolean }[]) => { if (!list.length) return; const left = list.filter((v) => !v.rewarded).length; sub.textContent = left ? tr('오늘 볼 수 있는 영상 {0}편 · 끝까지 보면 포인트').replace('{0}', String(left)) : tr('오늘 영상은 다 봤어요. 내일 또 만나요'); card.hidden = false; }, () => {});
+  return card;
+}
+/** 바로 시작하는 게임 줄. 모두 보기는 게임 목록으로 */
+const hotGames = () => routeOn('#/play') ? [h('div', { class: 'd-h' }, h('h2', {}, '바로 하는 게임'), h('a', { href: '#/play' }, '모두 보기')), h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48)), h('b', {}, name), h('small', {}, sub))))] : [];
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],
   ['gomoku', '⚫', '오목', '컴퓨터와 대결', 'board'], ['2048', '🔟', '2048', '해외 인기', 'world'], ['matgo', '🎴', '맞고', '보드·카드', 'board']];
 export function homeTop(): { el: HTMLElement; dispose: () => void } {

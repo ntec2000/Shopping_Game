@@ -54,6 +54,13 @@ function talkTop(recent: GameDef[]): HTMLElement[] {
   ];
 }
 
+/** 쇼핑게임 화면 맨 위: 최근에 한 게임부터 모든 게임을 옆으로 넘겨 보고, 이름으로 찾는다 */
+export function gameShelf(): HTMLElement {
+  const recent = recentGames(), list = [...recent, ...ALL.filter((g) => !recent.includes(g))], row = h('div', { class: 'x-games' }, ...list.map(card));
+  const q = h('input', { class: 'inp', type: 'search', 'aria-label': '게임 이름으로 찾기', placeholder: '게임 이름으로 찾기', autocomplete: 'off' });
+  q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); [...row.children].forEach((el, i) => { (el as HTMLElement).hidden = !!t && !list[i]!.name.toLowerCase().includes(t); }); });
+  return h('section', { class: 'sheet', 'aria-label': '모든 게임' }, h('div', { class: 'd-h' }, h('h2', {}, `모든 게임 ${ALL.length}종`), h('a', { href: '#/play' }, '종류별로 보기')), q, row);
+}
 export function loungePage(): Page {
   let tab = (new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab') ?? 'all') as Cat | 'all' | 'point';
   if (!CATS.some(([k]) => k === tab)) tab = 'all';
