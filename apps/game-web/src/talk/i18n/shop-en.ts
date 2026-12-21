@@ -7737,4 +7737,8 @@ export const shopEn: Record<string, string> = {
   "끄면 이 상품을 새로 선물할 수 없어요. 이미 받은 주문은 그대로예요.": "Turn off to stop new gifts of this item. Existing orders stay.",
   "선물할 수 있게 했어요.": "This item can be gifted.",
   "선물 목록에서 뺐어요.": "Removed from gifts.",
+  "사진 (선택, 3장까지)": "Photos (optional, up to 3)",
+  "사진은 3장까지예요.": "Up to 3 photos.",
+  "사진 {0}장 보기": "View {0} photos",
+  "총괄 관리자 화면에서 여섯 자리 숫자를 먼저 넣어 주세요.": "Enter your six-digit code in the admin screen first.",
 };

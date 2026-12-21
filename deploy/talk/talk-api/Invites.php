@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
 require_once __DIR__ . '/Desk.php';
+require_once __DIR__ . '/TwoStep.php';
 
 /**
  * 초대 코드. 코드 하나로 가입 허락, 초대한 사람, 들어갈 방을 함께 준다.
@@ -33,7 +34,7 @@ final class Invites
             $me = $who['user_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !str_ends_with($me, ':' . $this->cfg['serverName'])) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!$this->rate($do === 'use' ? 'use:' . $me : 'me:' . $me, $do === 'use' ? 5 : 30, $now)) return self::slow();
-            return match ($do) { 'enter' => [200, ['in' => $this->enter($me, $now)]], 'use' => $this->useCode($me, $q, $now), 'make' => $this->make($me, $m[1], $q, $now), 'list' => $this->list($me, $q, $now), 'stop' => $this->stop($me, $q) };
+            return match ($do) { 'enter' => [200, ['in' => $this->enter($me, $now)]], 'use' => $this->useCode($me, $q, $now), 'make' => $this->make($me, $m[1], $q, $now), 'list' => $this->list($me, $m[1], $q, $now), 'stop' => $this->stop($me, $m[1], $q, $now) };
         } catch (\Throwable $t) {
             error_log('[talk-api] invite 실패: ' . get_class($t)); // 메시지에 토큰이 섞일 수 있어 종류만 남긴다
             return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
@@ -76,6 +77,7 @@ final class Invites
         $room = $q['room'] ?? null; $max = $q['max'] ?? null; $days = $q['days'] ?? null;
         if (!is_int($max) || $max < 1 || $max > 2000 || !is_int($days) || $days < 1 || $days > 30 || ($room !== null && !self::isRoom($room))) return [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
         if (!$this->enter($me, $now) || isset(Desk::read($this->cfg['dir'])['stopped'][$me]) || ($room === null && !$this->isAdmin($me))) return [403, self::err('NOT_ADMIN', '관리자만 쓸 수 있어요')];
+        if ($this->isAdmin($me) && !$this->proved($me, $token, $now)) return [403, self::err('NEED_CODE', '총괄 관리자 화면에서 여섯 자리 숫자를 먼저 넣어 주세요.')]; // 관리자의 코드는 가입까지 허락한다
         if ($room !== null) { // 들어가 있는 방만. 부를 권한은 쓸 때 톡 서버가 확인한다
             [$s, $r] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/rooms/' . rawurlencode($room) . '/state/m.room.member/' . rawurlencode($me), $token, null);
             if ($s !== 200 || ($r['membership'] ?? null) !== 'join') return [403, self::err('NOT_MEMBER', '들어가 있는 방의 코드만 만들 수 있어요.')];
@@ -91,15 +93,15 @@ final class Invites
     }
 
     /** 내가 만든 코드. 관리자는 모두의 코드를 본다 */
-    private function list(string $me, array $q, int $now): array
+    private function list(string $me, string $token, array $q, int $now): array
     {
-        $all = $this->isAdmin($me); $room = $q['room'] ?? null; $out = [];
+        $all = $this->isAdmin($me) && $this->proved($me, $token, $now); $room = $q['room'] ?? null; $out = [];
         foreach ($this->read()['codes'] as $k => $c) if ($c['until'] > $now && ($all || $c['by'] === $me) && ($room === null || $c['room'] === $room)) $out[] = ['code' => (string) $k, 'by' => $c['by'], 'room' => $c['room'], 'max' => $c['max'], 'used' => count($c['used']), 'until' => $c['until'], 'joins' => $this->isAdmin($c['by'])];
         return [200, ['codes' => array_reverse($out)]];
     }
-    private function stop(string $me, array $q): array
+    private function stop(string $me, string $token, array $q, int $now): array
     {
-        $code = self::code($q['code'] ?? null); $all = $this->isAdmin($me); $ok = false;
+        $code = self::code($q['code'] ?? null); $all = $this->isAdmin($me) && $this->proved($me, $token, $now); $ok = false;
         if ($code !== null) $this->edit(function (array $x) use ($code, $me, $all, &$ok) { if ($ok = isset($x['codes'][$code]) && ($all || $x['codes'][$code]['by'] === $me)) unset($x['codes'][$code]); return $x; });
         return $ok ? [200, (object) []] : [404, self::err('BAD_CODE', '이미 지운 코드예요.')];
     }
@@ -131,6 +133,8 @@ final class Invites
     }
 
     private function isIn(string $me): bool { return isset($this->read()['in'][$me]); }
+    /** 2단계 인증을 켠 관리자는 숫자를 맞힌 로그인만 */
+    private function proved(string $me, string $token, int $now): bool { return TwoStep::state($this->cfg['dir'], $me, $token, $now) !== 'need'; }
     private function isAdmin(string $u): bool
     {
         $f = $this->cfg['dir'] . '/admins.json'; $x = is_file($f) ? json_decode((string) file_get_contents($f), true, 8, JSON_THROW_ON_ERROR) : [];

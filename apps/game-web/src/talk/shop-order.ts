@@ -123,13 +123,14 @@ export function shopGiftCard(m: Msg, me = ''): HTMLElement | null {
     h('div', { class: 'meet-card__b' }, g.send ? m.sender === me ? null : actBtn('받을 주소 적기', 'btn--sm', async () => { take.v = g; location.hash = `#/shops/${encodeURIComponent(g.shop)}`; }) : actBtn('선물 QR 보기', 'btn--sm', async () => codeSheet('선물 QR', g.code, g.shopName, g.title, g.start)), h('a', { class: 'btn btn--ghost btn--sm', href: `#/shops/${encodeURIComponent(g.shop)}` }, '가게 보기')));
 }
 function reviewForm(c: MatrixClient, o: Order) {
-  let stars = 0; const text = h('textarea', { class: 'inp', rows: 3, maxlength: 200 }), box = h('div', { class: 'sh-stars', role: 'radiogroup', 'aria-label': '별점' });
+  let stars = 0; const text = h('textarea', { class: 'inp', rows: 3, maxlength: 200 }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true }), box = h('div', { class: 'sh-stars', role: 'radiogroup', 'aria-label': '별점' });
   const draw = () => box.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(n === stars), 'aria-label': tr(`${n}점`), 'data-on': n <= stars ? '1' : undefined, onclick: () => { stars = n; draw(); } }, '★'))); draw();
-  const inside = c.rooms.get(o.mine.shop), m = sheet('후기 쓰기', h('p', {}, raw(`${o.mine.shopName} · ${o.mine.title}`)), box, row('한 줄 후기 (선택)', text), h('p', { class: 'muted' }, inside && !inside.invite ? '가게 화면에 내 이름과 함께 보여요.' : '가게 화면에 내 이름과 함께 보여요. 후기를 남기면 이 가게의 단골이 되고 특가 알림(광고)이 와요. 가게 화면에서 그만둘 수 있어요.'), actBtn('후기 남기기', 'btn--block', async () => {
-    const v = newReview(stars, text.value); if (!inside || inside.invite) await c.join(o.mine.shop);
+  const inside = c.rooms.get(o.mine.shop), m = sheet('후기 쓰기', h('p', {}, raw(`${o.mine.shopName} · ${o.mine.title}`)), box, row('한 줄 후기 (선택)', text), row('사진 (선택, 3장까지)', file), h('p', { class: 'muted' }, inside && !inside.invite ? '가게 화면에 내 이름과 함께 보여요.' : '가게 화면에 내 이름과 함께 보여요. 후기를 남기면 이 가게의 단골이 되고 특가 알림(광고)이 와요. 가게 화면에서 그만둘 수 있어요.'), actBtn('후기 남기기', 'btn--block', async () => {
+    newReview(stars, text.value); if ((file.files?.length ?? 0) > 3) throw kitError('limit', '사진은 3장까지예요.'); if (!inside || inside.invite) await c.join(o.mine.shop);
     for (let i = 0; i < 80 && (!c.rooms.get(o.mine.shop) || c.rooms.get(o.mine.shop)!.invite); i++) await new Promise((ok) => setTimeout(ok, 100));
     const r = c.rooms.get(o.mine.shop); if (!r) throw kitError('wait', '가게 정보를 받고 있어요. 잠시 뒤에 다시 눌러 주세요.');
-    await c.setShared(r, SHOP_REVIEW, o.id, v); m.close(); toast('후기를 남겼어요.');
+    const pics = file.files?.length ? await (await import('../pages/club.ts')).uploadPhotos(c, r, file) : [];
+    await c.setShared(r, SHOP_REVIEW, o.id, newReview(stars, text.value, pics)); m.close(); toast('후기를 남겼어요.');
   }));
 }
 function backForm(c: MatrixClient, o: Order) {

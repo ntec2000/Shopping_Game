@@ -308,11 +308,11 @@ export const compareQuotes = <T extends { q: Quote; stars?: number }>(list: read
 
 /* ── 이용 후기 ──
  * 가게가 이용 완료로 바꾼 주문에만 쓸 수 있다. 가게는 끝난 주문의 확인 값만 공개하고, 보는 사람은 후기의 주문 번호와 쓴 사람으로 같은 값이 나오는지 확인한다. */
-export interface Review { stars: number; text: string }
+export interface Review { stars: number; text: string; photos?: string[] }
 export const doneKey = async (id: string, customer: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${customer}|${id}`)))].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
 export const readKeys = (v: unknown) => { const k = obj(v).keys; return (Array.isArray(k) ? k : []).filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{24}$/.test(x)).slice(0, 1000); };
-export function newReview(stars: number, text: string): Review { if (!int(stars, 1, 5)) throw kitError('required', '별점을 골라 주세요.'); return { stars, text: clean(text, 200) }; }
-export const readReview = (v: unknown): Review | null => { const r = obj(v); return int(r.stars, 1, 5) ? { stars: r.stars, text: txt(r.text, 200) } : null; };
+export function newReview(stars: number, text: string, photos: readonly string[] = []): Review { if (!int(stars, 1, 5)) throw kitError('required', '별점을 골라 주세요.'); return { stars, text: clean(text, 200), ...(photos.length ? { photos: pics(photos, 3) } : {}) }; }
+export const readReview = (v: unknown): Review | null => { const r = obj(v); return int(r.stars, 1, 5) ? { stars: r.stars, text: txt(r.text, 200), ...(pics(r.photos, 3).length ? { photos: pics(r.photos, 3) } : {}) } : null; };
 
 /** 친구에게 준 예약. 가게는 원래 예약 번호로 확인한다 */
 /** send: 친구가 주소를 적으면 가게가 보낸다 */

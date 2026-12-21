@@ -14,7 +14,7 @@ import { ASK_MAX, ASK_MORE, DEALS, dueOf, matchShops, putSeller, CATS, clean, co
 import type { BIZ as BizTree } from '../talk/app/biz.ts';
 import { hiddenGifts } from '../talk/shop-server.ts';
 import { stopAsks, take, again, allOrders, catchUp, forInput, joinedIn, numOf, orderBox, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
-import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, record, roomId, str, uploadPhotos } from './club.ts';
+import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, photos, record, roomId, str, uploadPhotos } from './club.ts';
 import { INFO, readInfo } from '../talk/terms.ts';
 import { deskInfo, shopShown } from '../talk/desk.ts';
 import { reportClub } from './club-find.ts';
@@ -75,6 +75,8 @@ export async function homeShops(c: MatrixClient): Promise<HTMLElement> {
   return h('section', { 'aria-labelledby': 'k-near' }, h('h2', { class: 'k-h', id: 'k-near' }, '우리 동네 가게'), kinds.length > 1 ? pills : null, box,
     h('div', { class: 'sh-top' }, h('a', { class: 'btn', href: '#/shops' }, '가게 모두 보기'), h('a', { class: 'btn btn--ghost', href: '#/shop-center' }, myShop(c) ? '내 가게 알리기' : '내 가게 열기')));
 }
+/** 후기 사진은 펼칠 때 받는다 */
+function shots(c: MatrixClient, list: string[]) { const d = h('details', {}, h('summary', {}, tr(`사진 ${list.length}장 보기`))); d.addEventListener('toggle', () => d.append(photos(c, list)), { once: true }); return d; }
 type Said = { id: string; who: string; name: string; at: number; v: unknown }[];
 async function loadShop(c: MatrixClient, id: string): Promise<{ view: View; count: (deal: string) => number; said: Said; keys: string[] } | null> {
   const all = await c.call<unknown>('GET', `${path(id)}/state`).catch((e) => { if (e instanceof MatrixError && (e.status === 403 || e.status === 404)) return []; throw e; }), evs = (Array.isArray(all) ? all : []).map(record);
@@ -289,7 +291,7 @@ export function shopsPage(id = '') {
       next && !state ? action('가게 더 보기', () => load(true)) : null);
   };
   const detail = (c: MatrixClient, v: View, count: (deal: string) => number, said: Said, keys: string[]) => {
-    const stars = h('div', { class: 'sh' }); void realReviews(said, keys).then((l) => { if (l.length) set(stars, h('h2', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), h('ul', { class: 'sh-list' }, ...l.slice(0, 30).map((x) => h('li', { class: 'sh-rev' }, h('b', {}, raw(x.name || '손님')), h('span', { 'aria-label': tr(`${x.stars}점`) }, '★'.repeat(x.stars)), x.text ? h('p', {}, raw(x.text)) : null)))); });
+    const stars = h('div', { class: 'sh' }); void realReviews(said, keys).then((l) => { if (l.length) set(stars, h('h2', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), h('ul', { class: 'sh-list' }, ...l.slice(0, 30).map((x) => h('li', { class: 'sh-rev' }, h('b', {}, raw(x.name || '손님')), h('span', { 'aria-label': tr(`${x.stars}점`) }, '★'.repeat(x.stars)), x.text ? h('p', {}, raw(x.text)) : null, x.photos ? shots(c, x.photos) : null)))); });
     const s = v.shop, me = c.session.userId, mine = v.owner === me, r = v.room, answer = h('div', { role: 'status' }), goods = s.goods.filter((g) => g.st !== 'hidden'), open = openNow(s.time, Date.now()), trade = h('p', { class: 'muted' }), deals = liveDeals(s, Date.now());
     if (s.biz) void biz().then((B) => set(trade, ...bizPath(B, s.biz).flatMap((t, i) => i ? [raw(' > '), h('span', {}, t)] : [h('span', {}, t)])), () => {});
     return h('div', { class: 'club sh' }, h('div', { class: 'talk-row' }, avatar(v.name, v.face || undefined, v.id), h('span', { class: 'talk-row__t' }, h('h2', {}, raw(v.name)), h('small', {}, CATS[s.cat], raw(` · ${s.area}`)))), s.about ? h('p', {}, raw(s.about)) : null, s.biz ? trade : null,

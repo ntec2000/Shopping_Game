@@ -8573,4 +8573,8 @@ export const shopFil: Record<string, string> = {
   "끄면 이 상품을 새로 선물할 수 없어요. 이미 받은 주문은 그대로예요.": "Patayin para hindi na ito mairegalo. Mananatili ang mga order.",
   "선물할 수 있게 했어요.": "Puwede na itong iregalo.",
   "선물 목록에서 뺐어요.": "Tinanggal sa mga regalo.",
+  "사진 (선택, 3장까지)": "Mga litrato (opsyonal, hanggang 3)",
+  "사진은 3장까지예요.": "Hanggang 3 litrato lang.",
+  "사진 {0}장 보기": "Tingnan ang {0} litrato",
+  "총괄 관리자 화면에서 여섯 자리 숫자를 먼저 넣어 주세요.": "Ilagay muna ang anim na digit na code sa admin screen.",
 };

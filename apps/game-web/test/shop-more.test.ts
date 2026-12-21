@@ -26,7 +26,7 @@ test('배달 주문: 값을 바꿔 보내면 사장님에게 알리고, 진행�
 });
 test('후기: 끝난 주문과 쓴 사람이 모두 맞아야 한다', async () => {
   const k = await doneKey('id1', '@a:x'); assert.match(k, /^[0-9a-f]{24}$/); assert.notEqual(k, await doneKey('id1', '@b:x')); assert.notEqual(k, await doneKey('id2', '@a:x'));
-  assert.deepEqual(readKeys({ keys: [k, 'x', 3] }), [k]); assert.deepEqual(readKeys(null), []); assert.throws(() => newReview(0, '')); assert.throws(() => newReview(6, '')); assert.equal(readReview({ stars: 9 }), null); assert.deepEqual(readReview({ stars: 5, text: 3 }), { stars: 5, text: '' });
+  assert.deepEqual(readKeys({ keys: [k, 'x', 3] }), [k]); assert.deepEqual(readKeys(null), []); assert.throws(() => newReview(0, '')); assert.throws(() => newReview(6, '')); assert.deepEqual(readReview({ stars: 5, text: '', photos: ['mxc://a.b/c1', 'https://x/y', 3, 'mxc://a.b/c2', 'mxc://a.b/c3', 'mxc://a.b/c4'] })?.photos, ['mxc://a.b/c1', 'mxc://a.b/c2', 'mxc://a.b/c3']); assert.equal(readReview({ stars: 9 }), null); assert.deepEqual(readReview({ stars: 5, text: 3 }), { stars: 5, text: '' });
 });
 test('가게 선물 카드는 모양이 맞을 때만', () => {
   const g = { code: codeOf('i', '@a:x'), title: '케이크', shop: '!s:x', shopName: '가게', start: T, memo: '', qty: 2, send: false }; assert.deepEqual(readShopGift(g), g);

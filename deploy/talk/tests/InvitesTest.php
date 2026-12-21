@@ -57,6 +57,13 @@ $desk(['inviteOnly' => true, 'inviteSince' => $now - 100, 'stopped' => [$id('bad
 $check($run('bad', ['do' => 'use', 'code' => $c2])[0] === 403 && $run('bad', ['do' => 'enter'])[1]['in'] && $users['bad'][1] === true, '정지된 사람은 코드로 풀리지 않음');
 $check($run('chief', ['do' => 'stop', 'code' => $c2])[0] === 404 && count($run('chief', ['do' => 'list'])[1]['codes']) === 1, '남의 코드는 못 지우고 안 보임');
 $check($run('boss', ['do' => 'stop', 'code' => $g])[0] === 200 && $run('new1', ['do' => 'use', 'code' => $g])[0] === 404, '관리자는 모두의 코드를 지움');
+// 관리자가 2단계 인증을 켜면 숫자를 맞힌 로그인만 관리자로 본다
+$key = TwoStep::start($dir, $id('boss')); $check($run('boss', ['do' => 'make', 'max' => 5, 'days' => 7])[0] === 200, '켜기 전에는 그대로');
+TwoStep::check($dir, $id('boss'), 'other-login', TwoStep::code($key, intdiv($t, 30)), $t);
+$check($run('boss', ['do' => 'make', 'max' => 5, 'days' => 7])[1]['code'] === 'NEED_CODE' && $run('boss', ['do' => 'make', 'room' => $room, 'max' => 5, 'days' => 7])[1]['code'] === 'NEED_CODE', '숫자를 넣지 않은 로그인은 코드를 못 만듦');
+$g2 = $run('chief', ['do' => 'make', 'room' => $room, 'max' => 9, 'days' => 7])[1]['code'];
+$check($run('boss', ['do' => 'stop', 'code' => $g2])[0] === 404 && !in_array($g2, array_column($run('boss', ['do' => 'list'])[1]['codes'], 'code'), true), '남의 코드도 안 보임');
+$t += 61; $check(TwoStep::check($dir, $id('boss'), 'user-token-boss', TwoStep::code($key, intdiv($t, 30)), $t) === 'ok' && $run('boss', ['do' => 'make', 'max' => 5, 'days' => 7])[0] === 200 && $run('boss', ['do' => 'stop', 'code' => $g2])[0] === 200, '숫자를 맞히면 다시 씀');
 $users['late'] = [$now, true]; $t += 86400; $check($run('late', ['do' => 'use', 'code' => $c2])[0] === 404, '날짜가 지난 코드');
 $same = fn (string $q) => (new Invites($cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer user-token-late'], $q, '10.0.0.9', $t + 600)[0];
 for ($i = 0; $i < 5; $i++) $same('{"do":"use","code":"ABCD2345"}');

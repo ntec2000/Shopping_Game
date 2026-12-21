@@ -8573,4 +8573,8 @@ export const shopVi: Record<string, string> = {
   "끄면 이 상품을 새로 선물할 수 없어요. 이미 받은 주문은 그대로예요.": "Tắt để không tặng mới sản phẩm này. Đơn đã nhận giữ nguyên.",
   "선물할 수 있게 했어요.": "Đã cho phép tặng.",
   "선물 목록에서 뺐어요.": "Đã bỏ khỏi quà tặng.",
+  "사진 (선택, 3장까지)": "Ảnh (không bắt buộc, tối đa 3)",
+  "사진은 3장까지예요.": "Tối đa 3 ảnh.",
+  "사진 {0}장 보기": "Xem {0} ảnh",
+  "총괄 관리자 화면에서 여섯 자리 숫자를 먼저 넣어 주세요.": "Hãy nhập mã sáu chữ số ở màn hình quản trị trước.",
 };
