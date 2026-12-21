@@ -39,8 +39,27 @@ final class Mall
             $filter .= " AND JSON_UNQUOTE(JSON_EXTRACT(i.data, '$field')) = ?";
         }
         if ($args) MallRules::path($args);
+        $sort = $query['sort'] ?? 'new';
+        $stars = $query['minStars'] ?? '0';
+        if (!in_array($sort,['new','sold'],true) || !is_numeric($stars) || $stars<0 || $stars>5)
+            throw ApiError::badRequest('BAD_FILTER','정렬과 별점을 확인해 주세요');
+        $order = ($sort === 'sold' ? 'i.sold DESC, ' : '') . 'i.created_at DESC, i.id DESC';
+        if ($stars>0) { $filter .= ' AND r.s >= ?'; $args[] = $stars; }
+        $q = self::searchText($query['q'] ?? '');
+        if ($q !== '') {
+            $filter .= " AND LOCATE(LOWER(?),LOWER(JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name'))))>0";
+            $args[] = $q;
+        }
+        $option = self::searchText($query['option'] ?? '');
+        if ($option !== '') {
+            $filter .= " AND EXISTS (SELECT 1 FROM JSON_TABLE(i.data, '$.variants[*]' COLUMNS (
+                label VARCHAR(500) PATH '$.key', qty INT PATH '$.stock')) v
+                WHERE v.qty>0 AND (v.label=? OR LOCATE(CONCAT(' / ',?,' / '),CONCAT(' / ',v.label,' / '))>0))";
+            array_push($args,$option,$option);
+        }
+
         $items = $this->db->all("SELECT i.id, i.shop_id, i.status, i.data, '[]' page, i.sold, i.created_at, r.n reviews, r.s stars FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED'
-            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' $filter ORDER BY i.created_at DESC LIMIT 500", $args);
+            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' $filter ORDER BY $order LIMIT 500", $args);
         return ['now' => $now, 'shops' => array_map(self::publicShop(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map(self::itemView(...), $items),
             'coupons' => array_column($this->db->all('SELECT coupon_id FROM kg_mall_claims WHERE user_id = ? AND order_id IS NULL', [$uid]), 'coupon_id')];
     }
@@ -276,6 +295,68 @@ final class Mall
         if ($n === 0) throw ApiError::conflict('SHOP_CHANGED', '그사이 가게 정보가 바뀌었어요. 다시 보고 정해 주세요.');
         return ['ok' => true];
     }
+    public function showcase(string $uid, bool $manage, ?array $body = null): array
+    {
+        if ($manage) $this->admin($uid);
+        else $this->talkId($uid);
+        $saved = $this->db->one('SELECT content FROM kg_mall_showcase WHERE id=1');
+        $data = $body ?? ($saved ? json_decode($saved['content'], true, 8, JSON_THROW_ON_ERROR) : ['banners'=>[], 'events'=>[]]);
+        $result = ['banners'=>[], 'events'=>[]];
+        $ids = [];
+        foreach ($result as $kind => $_) {
+            $rows = $data[$kind] ?? null;
+            if (!is_array($rows) || !array_is_list($rows) || count($rows)>10) throw ApiError::badRequest('BAD_SHOWCASE','목록을 확인해 주세요');
+            foreach ($rows as $row) {
+                $title = $row['title'] ?? null;
+                $list = $kind === 'banners' ? [$row['itemId'] ?? null] : ($row['itemIds'] ?? []);
+                if (!is_string($title) || !trim($title) || mb_strlen($title)>40 || !is_array($list) || !array_is_list($list) || !$list || count($list)>50)
+                    throw ApiError::badRequest('BAD_SHOWCASE','제목과 상품을 확인해 주세요');
+                foreach ($list as $id) {
+                    if (!is_string($id) || !preg_match('/^i[a-f0-9]{19}$/D',$id)) throw ApiError::badRequest('BAD_ITEM','상품 번호를 확인해 주세요');
+                    $ids[$id] = true;
+                }
+                $title = MallRules::line($title,40);
+                if ($kind === 'banners') {
+                    $image = MallRules::photo($row['image'] ?? '');
+                    if (!$image) throw ApiError::badRequest('BAD_IMAGE','사진을 확인해 주세요');
+                    $result[$kind][] = ['title'=>$title,'image'=>$image,'itemId'=>$list[0]];
+                } else $result[$kind][] = ['title'=>$title,'itemIds'=>array_values(array_unique($list))];
+            }
+        }
+        if ($ids && (!$manage || $body !== null)) {
+            $marks = implode(',',array_fill(0,count($ids),'?'));
+            $active = array_column($this->db->all("SELECT i.id FROM kg_mall_items i JOIN kg_mall_shops s ON i.shop_id=s.id
+                WHERE s.status='APPROVED' AND i.status='open' AND i.id IN ($marks)",array_keys($ids)),'id');
+            if ($body !== null && count($active)!==count($ids)) throw ApiError::badRequest('BAD_ITEM','공개 상품을 골라 주세요');
+            $result['banners'] = array_values(array_filter($result['banners'],fn($v)=>in_array($v['itemId'],$active,true)));
+            foreach ($result['events'] as &$event) $event['itemIds'] = array_values(array_intersect($event['itemIds'],$active));
+            unset($event);
+            $result['events'] = array_values(array_filter($result['events'],fn($v)=>$v['itemIds']));
+        }
+        if ($manage && $body !== null) {
+            $this->db->run('INSERT INTO kg_mall_showcase (id,content) VALUES (1,?) ON DUPLICATE KEY UPDATE content=VALUES(content)',[self::json($result)]);
+        }
+        return $result;
+    }
+
+    private static function searchText(mixed $value): string
+    {
+        if (!is_string($value) || mb_strlen($value)>40) throw ApiError::badRequest('BAD_SEARCH','검색어를 확인해 주세요');
+        return trim($value);
+    }
+
+    public function suggest(string $uid, array $query): array
+    {
+        $this->talkId($uid);
+        $q = self::searchText($query['q'] ?? '');
+        if ($q === '') return ['rows'=>[]];
+        $rows = $this->db->all("SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name')) AS label
+            FROM kg_mall_items i JOIN kg_mall_shops s ON s.id=i.shop_id
+            WHERE s.status='APPROVED' AND i.status='open'
+            AND LOCATE(LOWER(?),LOWER(JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name'))))=1 ORDER BY label LIMIT 10",[$q]);
+        return ['rows'=>array_column($rows,'label')];
+    }
+
     public function reviewOrders(string $uid, array $query): array
     {
         $this->admin($uid);

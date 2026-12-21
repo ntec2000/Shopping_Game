@@ -92,6 +92,18 @@ $row = fn () => array_values(array_filter($r($boss, 'GET', '/v1/mall/review')[1]
 $rev = $row()['rev'];
 $check($r($seller, 'POST', "/v1/mall/review/{$S['id']}", ['ok' => true, 'rev' => $rev])[0] === 403, '스스로 승인 못 함');
 $check($r($boss, 'POST', "/v1/mall/review/{$S['id']}", ['ok' => true, 'rev' => $rev + 1])[1]['code'] === 'SHOP_CHANGED' && $r($boss, 'POST', "/v1/mall/review/{$S['id']}", ['ok' => true, 'rev' => $rev])[0] === 200, '본 내용 그대로일 때만 승인');
+$getMall = fn($path,$query=[]) => $app->handle(new Request('GET','/v1/mall'.$path,['origin'=>$origin,'cookie'=>$buyer],'',$query));
+$show = ['banners'=>[['title'=>'봄','image'=>$src,'itemId'=>$id]],'events'=>[['title'=>'오늘','itemIds'=>[$id]]]];
+$manage = '/v1/mall/review/showcase';
+$check($r($seller,'POST',$manage,$show)[0]===403 && $r($buyer,'GET',$manage)[0]===403,'기획전 관리자 전용');
+$check($r($boss,'POST',$manage,$show)[1]===$show && $getMall('/showcase')[1]===$show,'배너와 기획전 표시');
+$check($r($boss,'POST',$manage,['events'=>[['title'=>'x','itemIds'=>['x']]]]+$show)[0]===422,'잘못된 상품 차단');
+$check(in_array('시험 잼',$getMall('/suggest',['q'=>'시험 잼'])[1]['rows'],true) && !$getMall('/suggest',['q'=>'%'])[1]['rows'],'상품명 추천과 와일드카드');
+$check(in_array($id,array_column($getMall('',['q'=>'잼','option'=>'작음','sort'=>'sold'])[1]['products'],'id')),'재고 옵션 검색');
+$check(!in_array($id,array_column($getMall('',['minStars'=>'4.5'])[1]['products'],'id')) && $getMall('',['sort'=>'bad'])[0]===422,'별점과 정렬 검사');
+$db->run("UPDATE kg_mall_items SET status='hidden' WHERE id=?",[$id]);
+$check($getMall('/showcase')[1]===['banners'=>[],'events'=>[]],'숨긴 상품은 배너와 기획전 제외');
+$db->run("UPDATE kg_mall_items SET status='open' WHERE id=?",[$id]);
 $front = $r($buyer, 'GET', '/v1/mall')[1]; $mine = array_values(array_filter($front['products'], fn ($x) => $x['id'] === $id))[0] ?? null;
 $check($mine && $mine['page'] === [] && !str_contains(json_encode($front), $sellerId), '승인 뒤 보이고 회원 번호는 없음');
 $check($r($seller, 'POST', '/v1/mall/shop', ['notice' => '안내'] + $shop + $S)[1]['status'] === 'APPROVED', '안내 글만 바꾸면 그대로 열림');
