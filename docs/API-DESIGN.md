@@ -26,6 +26,6 @@ GET /v1/features에서 아래 스위치를 읽는다. 모두 기본 0. 톡 주�
 
 ## designadmin
 - 기존 관리자 세션과 변경 보호 헤더 적용. GET /v1/admin/home → {daily:[{day,views,points}],channels:[{channel,count,percent}],tasks:{orders,returns,campaigns}}.
-- GET·POST /v1/admin/reward-policy → {points,dailyLimit}. POST도 같은 모양. 확인 광고 한 번 0~100P, 하루 0~10회. 기존 전체 한도 유지.
+- GET·POST /v1/admin/reward-policy → {points,dailyLimit}. POST도 같은 모양. daily는 확인 광고의 날짜별 지급 건수와 지급 당시 금액, channels는 7일간 톡 주문 기준이다. 확인 광고 한 번 0~100P, 하루 0~10회. 기존 전체 한도 유지.
 - GET /v1/admin/coupon-issues → {issues:[{member,itemId,status,at}]}. 최근 100건, 회원 표시 앞 두 글자만 노출.
-- 기존 쇼핑 관리 권한과 adcpc, shopmall도 필요. GET /v1/mall/review/campaigns?all=1, POST 같은 주소 {shop,title,url,keywords,cpc,dailyLimit}, POST /v1/mall/review/campaigns/{id}/enable 또는 /disable {} → {campaigns:[...]}. 기존 approve와 판매자 등록 주소 유지. 관리자 외부 차단 설정 유지.
+- 새 캠페인 등록·켜기·끄기와 전체 조회는 톡 총관리자 권한과 adcpc, shopmall도 필요. GET /v1/mall/review/campaigns?all=1, POST 같은 주소 {shop,title,url,keywords,cpc,dailyLimit}, POST /v1/mall/review/campaigns/{id}/enable 또는 /disable {} → {campaigns:[...]}. 기존 approve와 판매자 등록 주소 유지. 관리자 외부 차단 설정 유지.
