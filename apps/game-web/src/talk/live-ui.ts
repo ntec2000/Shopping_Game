@@ -10,6 +10,8 @@ import { dress } from './call-ui.ts';
 import { icPeople, icSmile } from './menu-ui.ts';
 import { newId } from './p2p/index.ts';
 import { KINDS, LIVE, LIVE_END, LIVE_MAX, type Ink, type Live, type LiveInfo, type LiveKind, type Peer, type Rule, type Why } from './p2p/live.ts';
+import { featureOn } from '../ui/features.ts';
+import { bidPanel, newBid } from './live-bid.ts';
 import { powerOf } from './room-plus.ts';
 import { allowLink, call, closeLive, live as busy, openLive } from './rtc-hub.ts';
 import { actBtn, avatar, message, txnId } from './session.ts';
@@ -19,7 +21,7 @@ import type { MatrixClient, Room } from './matrix.ts';
 const ic = {
   mic: icon('M12 4a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3z', 'M6 11.5a6 6 0 0 0 12 0', 'M12 17.5V21'), cam: icon('M3 7h12v10H3z', 'M15 11l6-3.5v9L15 13'), look: icon('M4 20L15 9', 'M14 4l1 2.500L17.500 7.500 15 8.500 14 11l-1-2.500L10.500 7.500 13 6.500z', 'M19 12v5', 'M16.500 14.500h5'),
   screen: icon('M3 5h18v11H3z', 'M8 20h8', 'M12 16v4'), page: icon('M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 12h7', 'M9 16h7'), pen: icon('M4 20l1-4L16 5l3 3L8 19z', 'M14 7l3 3'), hand: icon('M8 12V5.500a1.500 1.500 0 0 1 3 0V11', 'M11 10.500v-6a1.500 1.500 0 0 1 3 0v6', 'M14 11V6a1.500 1.500 0 0 1 3 0v8a7 7 0 0 1-7 7c-3 0-4-1.500-6.500-6a1.500 1.500 0 0 1 2.500-1.500L8 15'),
-  chat: icon('M4 5h16v11H10l-5 4v-4H4z'), rec: icon('M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M12 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z'), out: icon('M10 4H5v16h5', 'M9 12h11', 'M16 8l4 4-4 4'),
+  chat: icon('M4 5h16v11H10l-5 4v-4H4z'), rec: icon('M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M12 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z'), bid: icon('M13 4l6 6', 'M10 7l6 6', 'M12 5.500l5.500 5.500', 'M13 10l-8 8', 'M12 20h8'), out: icon('M10 4H5v16h5', 'M9 12h11', 'M16 8l4 4-4 4'),
 };
 const PENS = ['#e5243b', '#1f6feb', '#111111', '#12a150', '#ff9500', '#ffffff'], ENDS: Record<Why, string> = { me: '라이브에서 나왔어요', over: '라이브가 끝났어요', out: '진행자가 내보냈거나 들어갈 수 없는 라이브예요', full: '자리가 찼어요. 잠시 뒤에 다시 들어와 주세요.', other: '다른 기기에서 이 라이브에 들어갔어요' };
 
@@ -74,7 +76,7 @@ function show(c: MatrixClient, r: Room, lv: Live) {
   const hand = btn(ic.hand, '손들기', () => lv.setHand(!lv.hand));
   const emotes = h('div', { class: 'call-emotes', hidden: true }, ...EMOTES.map((e) => h('button', { type: 'button', 'aria-label': `${tr('화면에 띄우기')} ${e}`, onclick: () => lv.emote(e) }, raw(e)))), feel = btn(icSmile, '하트와 박수 띄우기', () => { emotes.hidden = !emotes.hidden; draw(); });
   const talk = btn(ic.chat, '채팅', () => { chatOn = !chatOn; draw(); if (chatOn) { said(); line.focus(); } }), peopleN = h('i', { class: 'live-n num' }), people = btn(icPeople, '참여자', () => openPeople()); people.append(peopleN);
-  const rec = btn(ic.rec, '녹화', async () => { if (tape) { await stopRec(); return; } tape = record(); lv.set({ rec: true }); }), out = btn(ic.out, '나가기', () => { if (!lv.can().host) { lv.leave(); return; } const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '라이브에서 나갈까요?'), actBtn('모두 끝내기', 'btn--block', async () => { m.close(); await finish(); }), actBtn('나만 나가기', 'btn--ghost btn--block', async () => { m.close(); lv.leave(); })), { label: '나가기' }); }); out.className = 'call-no';
+  const rec = btn(ic.rec, '녹화', async () => { if (tape) { await stopRec(); return; } tape = record(); lv.set({ rec: true }); }), sale = btn(ic.bid, '경매 물건 올리기', () => newBid(c, r, lv)), out = btn(ic.out, '나가기', () => { if (!lv.can().host) { lv.leave(); return; } const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '라이브에서 나갈까요?'), actBtn('모두 끝내기', 'btn--block', async () => { m.close(); await finish(); }), actBtn('나만 나가기', 'btn--ghost btn--block', async () => { m.close(); lv.leave(); })), { label: '나가기' }); }); out.className = 'call-no';
   const finish = async () => { lv.over(); await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: '라이브가 끝났어요', [LIVE_END]: { id: lv.info.id } }, txnId()); };
 
   /* 가운데 큰 화면: 화면 공유, 자료, 판서. 어느 기기에서나 같은 자리에 그려지게 16:9로 고정한다 */
@@ -100,7 +102,7 @@ function show(c: MatrixClient, r: Room, lv: Live) {
 
   /* 채팅: 대화방의 글을 그대로 쓴다 */
   const log = h('ol', { class: 'live-log', 'aria-live': 'polite' }), line = h('input', { class: 'inp', maxlength: 1000, placeholder: '톡 보내기', 'aria-label': '톡 보내기', autocomplete: 'off' });
-  const said = () => { if (!chatOn) return; const end = log.scrollHeight - log.scrollTop - log.clientHeight < 60, list = (c.rooms.get(r.id) ?? r).msgs.filter((m) => m.ts > joinedAt - 600_000 && !m.deleted && m.body && !m.content?.[LIVE] && !m.content?.[LIVE_END]).slice(-60); set(log, ...list.map((m) => h('li', {}, h('b', {}, raw(name(m.sender))), raw(` ${m.body.slice(0, 500)}`)))); if (end) log.scrollTop = log.scrollHeight; };
+  const said = () => { bid?.look(); if (!chatOn) return; const end = log.scrollHeight - log.scrollTop - log.clientHeight < 60, list = (c.rooms.get(r.id) ?? r).msgs.filter((m) => m.ts > joinedAt - 600_000 && !m.deleted && m.body && !m.content?.[LIVE] && !m.content?.[LIVE_END]).slice(-60); set(log, ...list.map((m) => h('li', {}, h('b', {}, raw(name(m.sender))), raw(` ${m.body.slice(0, 500)}`)))); if (end) log.scrollTop = log.scrollHeight; };
   const chat = h('form', { class: 'live-chat', hidden: true }, log, h('div', {}, line, h('button', { class: 'btn', type: 'submit' }, '보내기'))); chat.onsubmit = (e) => { e.preventDefault(); const t = line.value.trim(); if (!t) return; line.value = ''; void c.send(r.id, t, txnId()).catch((x) => { line.value = t; toast(message(x), 'err'); }); };
 
   /* 녹화 (진행자): 지금 보이는 큰 화면과 얼굴, 모두의 소리를 이 기기에 한 파일로 */
@@ -134,11 +136,13 @@ function show(c: MatrixClient, r: Room, lv: Live) {
   };
   const openPeople = () => { list = h('div', { class: 'sheet talk-ask' }); openModal(list, { label: '참여자' }); drawPeople(); };
 
+  const bid = featureOn('liveauction') ? bidPanel(() => c.rooms.get(r.id) ?? r, lv) : null;
   const info = h('p', { class: 'call-info', role: 'status' }), shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿'), note = h('p', { class: 'live-note', role: 'status', hidden: true }), sky = h('div', { class: 'live-sky', 'aria-hidden': 'true' });
   const el = h('section', { class: 'call live', 'data-kind': lv.info.kind, 'aria-label': tr(kind) }, h('header', {}, shrink, h('div', {}, h('b', {}, lv.info.title ? raw(lv.info.title) : kind), info)), h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹화하고 있어요'), note,
-    h('div', { class: 'live-main' }, h('div', { class: 'live-see' }, stage, h('div', { class: 'live-turn club-row', hidden: true }, back, pageN, next), tools, grid, sky), chat), emotes, h('div', { class: 'call-bar' }, mic, cam, look, screen, page, paper, hand, feel, talk, people, rec, out), files, sound);
+    h('div', { class: 'live-main' }, h('div', { class: 'live-see' }, stage, h('div', { class: 'live-turn club-row', hidden: true }, back, pageN, next), tools, grid, bid?.el ?? null, sky), chat), emotes, h('div', { class: 'call-bar' }, mic, cam, look, screen, page, paper, hand, feel, talk, people, rec, sale, out), files, sound);
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : out).focus(); }; shrink.onclick = () => size(true); bar.onclick = () => size(false);
-  const tick = () => { const s = Math.floor((Date.now() - lv.startedAt) / 1000), t = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; info.textContent = `${t} · ${tr(`${lv.peers.size + 1}명`)}`; if (small) bar.textContent = `${tr(kind)} ${t}`; };
+  const seesAll = () => lv.info.kind === 'meeting' || lv.can().host; // 세미나와 방송은 진행자하고만 이어져 있어 몇 명인지 모른다
+  const tick = () => { const s = Math.floor((Date.now() - lv.startedAt) / 1000), t = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; info.textContent = seesAll() ? `${t} · ${tr(`${lv.peers.size + 1}명`)}` : t; if (small) bar.textContent = `${tr(kind)} ${t}`; };
   const draw = () => {
     if (lv.ended) return; const can = lv.can(), sharer = [...lv.peers.values()].find((p) => lv.shown(p).share), own = lv.mine.screen;
     for (const [d, t] of made) if (!lv.peers.has(d)) { t.voice.remove(); t.screen.remove(); made.delete(d); }
@@ -148,7 +152,7 @@ function show(c: MatrixClient, r: Room, lv: Live) {
     const src = own ? own : sharer?.screen.getVideoTracks()[0]; if (src && (big.srcObject as MediaStream | null)?.getVideoTracks()[0] !== src) big.srcObject = new MediaStream([src]); if (!src) big.srcObject = null; if (src && big.paused) void big.play().catch(() => {});
     big.hidden = !src; sheet.hidden = !!src || !lv.page; if (lv.page && sheet.src !== lv.page.img) sheet.src = lv.page.img; stage.hidden = !src && !lv.page && !board && !lv.ink.length; stage.classList.toggle('is-paper', !src); el.classList.toggle('has-stage', !stage.hidden);
     const turnBar = el.querySelector<HTMLElement>('.live-turn')!; turnBar.hidden = !lv.page || pages.length < 2; pageN.textContent = lv.page ? `${lv.page.n} / ${lv.page.of}` : ''; back.disabled = lv.page?.n === 1; next.disabled = lv.page?.n === lv.page?.of; tools.hidden = !board || !can.draw; ink.classList.toggle('is-on', board && can.draw);
-    const on = (b: HTMLElement, v: boolean, ok = true) => { b.setAttribute('aria-pressed', String(v)); b.hidden = !ok; }; on(mic, lv.mic, can.talk); on(cam, !!f, can.talk); on(look, !!fx && !!f, can.talk); on(screen, !!own, can.share && 'getDisplayMedia' in navigator.mediaDevices); on(page, !!lv.page && !!pages.length, can.share); on(paper, board, can.draw); on(hand, lv.hand, !can.host); on(talk, chatOn); on(rec, !!tape, can.host); on(people, false); on(feel, !emotes.hidden); peopleN.textContent = String(lv.waiting.size || lv.peers.size + 1); peopleN.classList.toggle('is-wait', can.host && !!lv.waiting.size);
+    const on = (b: HTMLElement, v: boolean, ok = true) => { b.setAttribute('aria-pressed', String(v)); b.hidden = !ok; }; on(mic, lv.mic, can.talk); on(cam, !!f, can.talk); on(look, !!fx && !!f, can.talk); on(screen, !!own, can.share && 'getDisplayMedia' in navigator.mediaDevices); on(page, !!lv.page && !!pages.length, can.share); on(paper, board, can.draw); on(hand, lv.hand, !can.host); on(talk, chatOn); on(rec, !!tape, can.host); on(sale, false, can.host && !!bid); on(people, false, seesAll()); on(feel, !emotes.hidden); peopleN.textContent = String(lv.waiting.size || lv.peers.size + 1); peopleN.classList.toggle('is-wait', can.host && !!lv.waiting.size);
     chat.hidden = !chatOn; el.classList.toggle('has-chat', chatOn); el.querySelector<HTMLElement>('.call-rec')!.hidden = !lv.rule.rec;
     const wait = !lv.peers.size && !can.host; note.hidden = !wait && !(can.host && !lv.peers.size); note.textContent = wait ? tr('진행자가 받아 주기를 기다리고 있어요.') : tr('다른 사람이 들어오기를 기다리고 있어요. 대화방의 카드를 누르면 들어올 수 있어요.');
     drawPeople(); tick();
@@ -157,6 +161,6 @@ function show(c: MatrixClient, r: Room, lv: Live) {
   let asked = 0; lv.onChange = () => { if (lv.waiting.size > asked && lv.can().host) toast('들어오고 싶어 하는 사람이 있어요. 참여자를 눌러 주세요.'); asked = lv.waiting.size; draw(); };
   lv.onInk = drawInk; lv.onEmote = (e) => { if (sky.childElementCount > 30) return; const s = h('span', {}, raw(e)); s.style.left = `${15 + Math.random() * 70}%`; s.onanimationend = () => s.remove(); sky.append(s); };
   lv.onTold = (w) => toast({ mute: '진행자가 마이크를 껐어요.', camoff: '진행자가 카메라를 껐어요.', talk: '이제 말할 수 있어요. 마이크를 켜 주세요.', rec: '진행자가 녹화를 시작했어요. 원하지 않으면 나갈 수 있어요.' }[w]);
-  lv.onEnd = (why) => { closeLive(lv); clearInterval(timer); removeEventListener('kkb-talk', said); void wake?.then((w) => w?.release()); void stopRec().catch((e) => toast(message(e), 'err')); el.remove(); bar.remove(); toast(ENDS[why]); };
+  lv.onEnd = (why) => { closeLive(lv); clearInterval(timer); bid?.stop(); removeEventListener('kkb-talk', said); void wake?.then((w) => w?.release()); void stopRec().catch((e) => toast(message(e), 'err')); el.remove(); bar.remove(); toast(ENDS[why]); };
   document.body.append(el, bar); draw(); drawInk(); out.focus();
 }
