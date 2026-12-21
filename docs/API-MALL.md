@@ -75,3 +75,24 @@
 사진 후기와 분류 화면은 0038 서버면 그대로 켜진다(상품 상세의 `categoryPath`와 `/v1/mall/categories`로 알아본다).
 
 전체 주문 조회는 `source`(mall, store, talk), `channel`, `state`로 거르고 `limit`(기본 50, 최대 100), `offset`(기본 0)으로 나눈다. 응답의 `rows`는 주문 목록이며 `next`는 다음 offset 또는 null이다. 관리자 목록에는 `talk`가 없다. 권한이 없으면 403 NOT_ADMIN, 잘못된 페이지 범위는 422 BAD_PAGE로 응답한다.
+
+## 12-21 쇼핑몰 연동 계약 4~6 (시험용, 0039)
+
+공통 경로는 /v1/mall 이다. 기존 톡 로그인과 쇼핑몰 기능 설정을 그대로 사용한다. 변경 요청은 매번 Idempotency-Key를 보내며 같은 요청을 재시도할 때 같은 키를 쓴다. 시간은 밀리초, 금액은 원이다.
+
+### 4. 기획전·배너·검색
+- GET /review/showcase 와 POST /review/showcase 는 톡 관리자 전용이다. 전체 교체 요청과 응답은 {"banners":[{"title":"봄","image":"업로드한 사진 경로","itemId":"상품 번호"}],"events":[{"title":"특가","itemIds":["상품 번호"]}]} 이다. 제목 1~40자, 목록별 최대 10개, 기획전마다 1~50개 상품. 두 배열을 모두 보내고 빈 배열로 지운다.
+- GET /showcase 는 같은 구조로 승인 가게의 공개 상품만 남긴다. 빈 기획전은 숨긴다.
+- GET /v1/mall 에 sort=new 또는 sold(판매 수량 내림차순), minStars=0~5, option=옵션값 또는 조합 키, q=상품명 일부(40자 이내)를 추가한다. 재고 있는 옵션만 일치한다. 기존 분류 조건과 함께 적용하며 응답은 기존 products 형식이다.
+- GET /suggest?q=검색어 는 {"rows":["상품명"]} 을 준다. 승인·공개 상품명 앞부분으로 최대 10개, 빈 검색어는 빈 목록이다.
+
+### 5. 할인권
+- POST /shop 의 coupons 각 항목에 kind를 더한다. regular(기존 기본값), first(해당 가게 첫 주문), shipping(추가료 포함 배송비 전액), tier(누적 구매액 조건) 중 하나다. tier는 spendFrom에 최소 누적액을 넣는다. shipping은 off와 pct를 0으로 두며 나머지는 기존 정액 또는 정률 규칙을 쓴다. 기존 할인권 변경은 새 ID로 발행한다.
+- GET /benefits?shopId=가게번호 → {"first":true,"spent":0}. 첫 주문은 취소·반품·미방문을 제외한 이전 주문이 없을 때다. 누적액은 해당 가게에서 picked 또는 delivered인 주문의 할인 후 합계(배송비 포함)다.
+- POST /orders 의 couponId 문자열 한 개만 허용한다. 발급받았어도 주문 시 조건을 재검사한다. 불가 시 409 COUPON_CHANGED. 배송 할인은 원래 배송비를 shipping.total에 유지하고 off에 반영한다. 배송비가 없으면 사용할 수 없다.
+
+### 6. 판매자
+- POST /bulk/items 또는 /bulk/shipments 에 {"rows":[...]} 형태로 1~200줄을 보낸다. 최대 5MiB. 상품은 기존 /items 한 건과 같은 형식이며 name 필수, 수정 시 id와 sold를 보낸다. 송장은 {"id":"주문 번호","carrier":"cj","no":"001234567890"} 형식이다. 응답은 {"rows":[{"row":1,"ok":true,"id":"번호"},{"row":2,"ok":false,"code":"오류 코드"}]} 이다. 유효한 줄만 반영한다.
+- GET /sales?from=YYYY-MM-DD&to=YYYY-MM-DD → {"rows":[{"date":"2026-12-21","count":1,"total":12000}]}. 한국 주문일 양 끝 포함 최대 92일, 수령 완료 주문만 합산한다. 매출이 없는 날은 생략한다.
+- POST /orders/{id}/partial 에 {"itemId":"상품 번호","key":"옵션 키 또는 빈 문자열","qty":1,"expectTotal":10000} 을 보낸다. 판매자가 placed 또는 accepted 상태에서 수량 일부를 취소한다. 남은 수량이 있어야 한다. 주문 당시 조건으로 배송료와 할인을 재계산하며 할인 조건 미달·금액 증가·예상 잔액 불일치·기존 주문의 계산 근거 부족은 409로 거절한다. 응답은 수정된 주문이며 재고와 판매 수량도 반영한다. 전체 취소는 기존 cancel을 쓴다.
+- GET /alerts?threshold=5 → {"orders":["신규 주문 번호"],"stock":[{"itemId":"상품 번호","key":"","stock":2}]}. placed 주문과 공개 상품의 옵션별 재고가 기준 이하인 항목이다. 기준은 0~100, 기본 5다.
