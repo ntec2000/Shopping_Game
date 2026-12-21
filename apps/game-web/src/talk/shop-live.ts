@@ -52,7 +52,7 @@ export function slotNote(sid: string | undefined, name: string, now: () => Param
 /** 사장님: 날짜마다 받을 자리 수 */
 export function slotForm(sid: string, g: Goods) {
   const unit: Slot['unit'] = g.kind === 'stay' ? 'night' : g.kind === 'car' ? 'day' : 'hour', day = (n: number) => forInput(Date.now() + n * 86_400_000).slice(0, 10), from = h('input', { class: 'inp', type: 'date', min: day(0), value: day(0) }), to = h('input', { class: 'inp', type: 'date', min: day(0), value: day(6) }), h1 = num('11', 2), h2 = num('20', 2), cap = field('', 5), had = h('p', { class: 'muted', role: 'status' }); cap.inputMode = 'numeric'; cap.value = '1';
-  void slots(sid, g.name).then((l) => set(had, l.length ? `열어 둔 자리 ${l.reduce((a, s) => a + s.capacity, 0)}개 가운데 ${l.reduce((a, s) => a + s.left, 0)}개가 남았어요.` : '아직 자리를 열지 않았어요. 열기 전에는 예약을 개수 제한 없이 받아요.'), () => {});
+  void slots(sid, g.name).then((l) => set(had, l.length ? `열어 둔 자리 ${l.reduce((a, s) => a + s.capacity, 0)}개 가운데 ${l.reduce((a, s) => a + s.left, 0)}개가 남았어요.` : '아직 자리를 열지 않았어요. 열기 전에는 예약을 개수 제한 없이 받아요.'), () => set(had, '열어 둔 자리를 불러오지 못했어요.'));
   dialog('받을 자리 정하기', [h('p', {}, h('b', {}, raw(g.name))), had, h('div', { class: 'sh-two' }, row('첫날', from), row('마지막 날', to)), unit === 'hour' ? h('div', { class: 'sh-two' }, row('여는 시각 (0~23)', h1), row('닫는 시각 (1~24)', h2)) : null, row(unit === 'night' ? '하룻밤에 받을 방 수' : unit === 'day' ? '하루에 빌려줄 수' : '한 시간에 받을 사람 수', cap),
     h('p', { class: 'muted' }, '같은 때에 자리가 다 차면 예약을 더 받지 않아요. 한 번 열면 열어 둔 날짜에만 예약돼요. 0으로 적으면 그날은 받지 않아요.')].filter((x) => x !== null), async () => {
     const n = numOf(cap), a = numOf(h1), b = numOf(h2); if (!(n >= 0 && n <= 1000) || (unit === 'hour' && !(a >= 0 && a < b && b <= 24))) throw new KitError('invalid', '시각과 자리 수를 다시 확인해 주세요.');

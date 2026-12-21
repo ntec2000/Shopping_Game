@@ -66,7 +66,7 @@ export class HttpApi implements Api {
 
   raw = <T>(method: 'GET' | 'POST', path: string, body?: unknown) => {
     // 목표 API도 공통 인증·멱등 키·같은 키 재시도를 그대로 사용한다.
-    if (!/^\/v1\/[\w\/?=&%.-]*$/.test(path)) throw new Error('잘못된 API 경로');
+    if (!/^\/v1\/[\w\/?=&%.+*-]*$/.test(path)) throw new Error('잘못된 API 경로');
     return this.call<T>(method, path, method === 'POST' ? (body ?? {}) : undefined);
   };
   auction2Rooms = () => this.call<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');

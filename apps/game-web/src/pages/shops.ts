@@ -15,7 +15,7 @@ import { ASK_MAX, ASK_MORE, DEALS, dueOf, matchShops, putSeller, CATS, clean, co
 import type { BIZ as BizTree } from '../talk/app/biz.ts';
 import { checkQr, dealAct, hiddenGifts, putDeal } from '../talk/shop-server.ts';
 import { ended, live as onLive, liveDeal, slotNote } from '../talk/shop-live.ts';
-import { stopAsks, take, again, allOrders, catchUp, forInput, joinedIn, numOf, orderBox, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
+import { stopAsks, take, again, allOrders, catchUp, forInput, joinedIn, numOf, orderBox, orderOf, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
 import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, photos, record, roomId, str, uploadPhotos } from './club.ts';
 import { INFO, readInfo } from '../talk/terms.ts';
 import { deskInfo, shopShown } from '../talk/desk.ts';
@@ -143,9 +143,10 @@ export function dealForm(c: MatrixClient, id: string, group: boolean) {
 /** 손님이 보여 준 번호나 QR 사진으로 예약을 찾는다 */
 export function checkCode(c: MatrixClient) {
   const code = field('예약 번호 8자리', 12), sids = myShops(c).flatMap((v) => v.shop.sid ?? []), file = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true }), out = h('div', { role: 'status' });
+  let timer = 0; const show = (o: Order) => { let was = ''; const draw = () => { const n = orderOf(o.r, o.id, o.who), s = JSON.stringify([n?.state, n?.theirs]); if (s !== was) { was = s; set(out, orderBox(c, o.r, o.id, o.who)); } }; clearInterval(timer); draw(); timer = window.setInterval(() => { if (out.isConnected) draw(); else clearInterval(timer); }, 1000); };
   const find = async () => {
     const want = typedCode(code.value), me = c.session.userId, hit = allOrders(c).find((o) => o.who !== me && o.mine.order === 'book' && codeOf(o.id, o.who) === want);
-    set(out, hit ? orderBox(c, hit.r, hit.id, hit.who) : h('p', {}, '이 번호의 예약이 없어요. 번호를 다시 확인해 주세요.'));
+    clearInterval(timer); if (hit) show(hit); else set(out, h('p', {}, '이 번호의 예약이 없어요. 번호를 다시 확인해 주세요.'));
   };
   file.onchange = () => void (async () => {
     const f = file.files?.[0]; file.value = ''; if (!f) return;
@@ -153,7 +154,7 @@ export function checkCode(c: MatrixClient) {
     if (!got) { toast('QR을 읽지 못했어요. 아래 번호를 적어 주세요.', 'err'); return; }
     const once = /^KKB([a-f0-9]{32})$/.exec(got)?.[1]; if (!once) { code.value = got.slice(0, 12); await find(); return; }
     const oid = await checkQr(sids, once), hit = oid && allOrders(c).find((o) => o.who !== c.session.userId && o.mine.order === 'book' && o.mine.oid === oid);
-    set(out, hit ? orderBox(c, hit.r, hit.id, hit.who) : h('p', {}, '시간이 지났거나 이 가게의 QR이 아니에요. 손님에게 새 QR을 보여 달라고 해 주세요.'));
+    clearInterval(timer); if (hit) show(hit); else set(out, h('p', {}, '시간이 지났거나 이 가게의 QR이 아니에요. 손님에게 새 QR을 보여 달라고 해 주세요.'));
   })();
   openModal(h('section', { class: 'sheet talk-ask sh' }, h('h2', {}, '예약 확인하기'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => file.click() }, 'QR 사진 찍기'), file, code, action('찾기', find, 'btn--block'), out), { label: '예약 확인하기' });
 }
