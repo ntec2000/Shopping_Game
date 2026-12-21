@@ -22,7 +22,7 @@ export const mall = {
   /* 아래는 0039·0040 서버부터. 없으면 화면이 숨는다 */
   showcase: (admin = false) => get<Showcase>(`${admin ? '/review' : ''}/showcase`), saveShowcase: (s: Showcase) => post<Showcase>('/review/showcase', s), benefits: (shopId: string) => get<Benefits>(`/benefits?shopId=${encodeURIComponent(shopId)}`),
   bulk: (type: 'items' | 'shipments', rows: object[]) => post<{ rows: BulkRow[] }>(`/bulk/${type}`, { rows }), sales: (from: string, to: string) => get<{ rows: Sale[] }>(`/sales?from=${from}&to=${to}`), alerts: () => get<Alerts>('/alerts?threshold=5'),
-  partial: (id: string, l: { itemId: string; key: string; qty: number; expectTotal: number }) => post<MallOrder>(`/orders/${id}/partial`, l),
+  partialTotal: (id: string, itemId: string, key: string, qty: number) => get<{ total: number }>(`/orders/${id}/partial?itemId=${encodeURIComponent(itemId)}&key=${encodeURIComponent(key)}&qty=${qty}`), partial: (id: string, l: { itemId: string; key: string; qty: number; expectTotal: number }) => post<MallOrder>(`/orders/${id}/partial`, l),
 };
 const FOUND = 'kkb-mall-found', CART = 'kkb-mall-cart', SEEN = 'kkb-mall-seen', LIKE = 'kkb-mall-like';
 const read = <T>(k: string): T[] => { try { const v: unknown = JSON.parse(localStorage.getItem(k) ?? '[]'); return Array.isArray(v) ? v as T[] : []; } catch { return []; } };

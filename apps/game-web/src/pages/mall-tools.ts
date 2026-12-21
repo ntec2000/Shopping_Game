@@ -11,7 +11,7 @@ import { btn } from '../mall/ui.ts';
 import { ORDER_STATUS } from './orders.ts';
 
 const today = (back = 0) => new Date(Date.now() + 9 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
-const down = (name: string, rows: string[][]) => saveFile(`${name}-${today()}.csv`, new Blob([csv(rows)], { type: 'text/csv' }));
+export const down = (name: string, rows: string[][]) => saveFile(`${name}-${today()}.csv`, new Blob([csv(rows)], { type: 'text/csv' }));
 /** 다시 올리지 않는 표만 첫 줄을 앱의 말로 바꾼다 */
 const heads = (rows: string[][]) => [rows[0]!.map((x) => tr(x)), ...rows.slice(1)];
 
@@ -59,11 +59,12 @@ export const orderTools = (d: Mine, again: () => void, ships: boolean) => h('div
 export function partialButton(o: MallOrder, shop: Shop, again: () => void): HTMLElement | null {
   if (!['placed', 'accepted'].includes(o.status) || o.lines.some((l) => typeof l.key !== 'string') || (o.lines.length === 1 && o.lines[0]!.qty < 2)) return null;
   return btn('일부만 취소', 'btn--ghost', () => {
-    if (o.off) { toast('할인권을 쓴 주문은 일부만 취소할 수 없어요. 손님과 이야기한 뒤 전체를 취소해 주세요.', 'err'); return; }
     const which = h('select', { class: 'inp', 'aria-label': '취소할 상품' }, ...o.lines.map((l, i) => h('option', { value: i }, raw(`${l.name} × ${l.qty}`)))), n = h('input', { class: 'inp', type: 'number', min: 1, value: 1, inputmode: 'numeric', 'aria-label': '몇 개를 취소할까요?' }), out = h('p', { role: 'status' });
-    const now = () => afterPartial(o, Number(which.value), Math.floor(Number(n.value)), shop), draw = () => { const v = now(); out.textContent = v === null ? tr('이만큼은 취소할 수 없어요. 수량을 확인해 주세요.') : tr(`취소하면 받을 돈은 ${fmtWon(v)}이에요.`); }; which.onchange = n.oninput = draw; draw();
+    /** 할인권을 쓴 주문은 할인 조건이 걸려 있어 서버가 셈한다. 셈하지 못하면 취소할 수 없다 */
+    const now = async () => { const qty = Math.floor(Number(n.value)), l = o.lines[Number(which.value)]!; return !o.off ? afterPartial(o, Number(which.value), qty, shop) : qty > 0 && qty <= l.qty ? mall.partialTotal(o.id, l.itemId, l.key!, qty).then((r) => r.total, () => null) : null; };
+    let asked = 0; const draw = async () => { const my = ++asked, v = await now(); if (my === asked) out.textContent = v !== null ? tr(`취소하면 받을 돈은 ${fmtWon(v)}이에요.`) : tr(o.off ? '할인권을 쓴 주문이라 이만큼은 취소할 수 없어요. 손님과 이야기한 뒤 전체를 취소해 주세요.' : '이만큼은 취소할 수 없어요. 수량을 확인해 주세요.'); }; which.onchange = n.oninput = () => void draw(); void draw();
     const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '일부만 취소'), which, h('label', { class: 'field' }, '몇 개를 취소할까요?', n), out, h('p', { class: 'muted' }, '먼저 손님에게 알려 주세요. 취소한 만큼 재고가 돌아와요. 되돌릴 수 없어요.'), btn('취소하기', 'btn--block', async () => {
-      const v = now(), l = o.lines[Number(which.value)]!; if (v === null) throw new Error('이만큼은 취소할 수 없어요. 수량을 확인해 주세요.');
+      const v = await now(), l = o.lines[Number(which.value)]!; if (v === null) throw new Error('이만큼은 취소할 수 없어요. 수량을 확인해 주세요.');
       await mall.partial(o.id, { itemId: l.itemId, key: l.key!, qty: Math.floor(Number(n.value)), expectTotal: v }); m.close(); toast('일부를 취소했어요.'); again();
     })), { label: '일부만 취소' });
   });

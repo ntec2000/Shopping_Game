@@ -26,9 +26,10 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const roomId = e.notification.data?.roomId;
-  if (typeof roomId !== 'string' || !roomId.startsWith('!')) return;
+  const mall = roomId === 'mall'; // 쇼핑몰 주문 알림은 내 가게로
+  if (typeof roomId !== 'string' || (!mall && !roomId.startsWith('!'))) return;
   const target = new URL(self.registration.scope);
-  target.hash = `/${e.notification.data.board === true ? 'board' : 'talk/r'}/${encodeURIComponent(roomId)}`;
+  target.hash = mall ? '/mall/my' : `/${e.notification.data.board === true ? 'board' : 'talk/r'}/${encodeURIComponent(roomId)}`;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
     const existing = windows.find((client) => {
       const url = new URL(client.url);

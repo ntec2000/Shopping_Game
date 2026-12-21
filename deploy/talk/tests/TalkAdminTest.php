@@ -6,7 +6,8 @@ $check = static function (bool $ok, string $name) use (&$pass, &$fail): void { i
 $root = sys_get_temp_dir() . '/talk-admin-test-' . bin2hex(random_bytes(6)); mkdir($root, 0700, true);
 $cfg = ['synapse' => 'http://127.0.0.1:18008', 'serverName' => 'talk.test', 'adminToken' => 'admin-test-token', 'talkAdmin' => ['secret' => str_repeat('test', 8), 'dir' => $root . '/nonces']];
 $clock = 1800000000; $calls = []; $mode = ''; $counter = 0;
-$http = static function (string $method, string $url, string $token, ?array $body = null, int $timeout = 10) use (&$calls, &$mode): array {
+$pushers = [];
+$http = static function (string $method, string $url, string $token, ?array $body = null, int $timeout = 10) use (&$pushers, &$calls, &$mode): array {
     $calls[] = [$method, $url, $token, $body];
     if ($mode === 'offline') return [0, null];
     if ($mode === 'throw') throw new RuntimeException('비밀 내용을 기록하면 안 됨');
@@ -17,6 +18,8 @@ $http = static function (string $method, string $url, string $token, ?array $bod
     if (str_contains($url, '/statistics/users/media')) return [200, ['total' => $mode === 'partial-media' ? 101 : 1, 'users' => [['media_length' => 2097152]]]];
     if (str_contains($url, '/event_reports?')) return [200, ['event_reports' => [['received_ts' => 1800000000000, 'room_id' => '!room:talk.test', 'event_id' => '$event', 'user_id' => '@reporter:talk.test', 'sender' => '@bad:talk.test', 'reason' => "신고\x00"]]]];
     if (str_ends_with($url, '/v1/rooms/%21shop%3Atalk.test')) return [200, ['creator' => '@user:talk.test', 'room_type' => 'com.kkakkabatalk.shop', 'joined_members' => 9]];
+    if (str_ends_with($url, '/v1/users/%40user%3Atalk.test/pushers')) return [200, ['pushers' => $pushers]];
+    if (str_ends_with($url, '/pushers')) return [404, null];
     if (str_ends_with($url, '/v1/rooms/%21none%3Atalk.test')) return [404, null];
     if (str_contains($url, '/v2/users/')) {
         if ($mode === 'no-user') return [404, null];
@@ -75,6 +78,16 @@ try {
     $calls = []; $r = $req(['action' => 'redact', 'roomId' => '!r:talk.test', 'eventId' => '$ev']);
     $check($r[0] === 200 && json_encode($r[1]) === '{}' && $calls[0][0] === 'PUT' && str_contains($calls[0][1], '/rooms/%21r%3Atalk.test/redact/%24ev/'), '메시지 redaction');
     $mode = 'redact-denied'; $check($req(['action' => 'redact', 'roomId' => '!r:talk.test', 'eventId' => '$ev'])[0] === 502, '삭제 권한 실패'); $mode = '';
+    $sent = []; $pc = $cfg + ['origin' => 'https://talk.test', 'rateDir' => $root . '/rate', 'push' => ['dir' => $root . '/push', 'url' => 'http://127.0.0.1/x']];
+    $pa = new TalkAdmin($pc, $http, static function () use (&$clock): int { return $clock; }, static function (string $to, array $h, string $body) use (&$sent): int { $sent[] = [$to, $body]; return 201; });
+    $al = static function (array $b) use ($pa, $sign): array { $body = json_encode(['action' => 'order-alert'] + $b); return $pa->handle('POST', $sign($body), $body); };
+    $check($al(['userId' => '@user:talk.test', 'kind' => 'new']) === [200, ['devices' => 0]] && $sent === [], '알림을 켜지 않은 사장님');
+    require_once __DIR__ . '/../talk-api/PushGate.php'; (new Push($pc))->publicKey(); $ec = openssl_pkey_get_details(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1', 'private_key_bits' => 2048, 'config' => $root . '/push/openssl.cnf']) ?: throw new RuntimeException('EC'))['ec'];
+    $ua = Push::b64("\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT)); $to = 'https://fcm.googleapis.com/fcm/send/a:b';
+    $mac = (new Push($pc, static fn () => [200, ['user_id' => '@user:talk.test']]))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer user-token-abc'], json_encode(['endpoint' => $to, 'key' => $ua]))[1]['mac'];
+    $pushers = [['app_id' => Push::APP, 'pushkey' => $ua, 'lang' => 'vi', 'data' => ['endpoint' => $to, 'auth' => Push::b64(random_bytes(16)), 'mac' => $mac, 'text' => 'x']], ['app_id' => 'other', 'pushkey' => 'y', 'data' => ['url' => 'http://x']]];
+    $check($al(['userId' => '@user:talk.test', 'kind' => 'return'])[0] === 200 && count($sent) === 1 && $sent[0][0] === $to, '등록한 기기에만 보냄');
+    $check($al(['userId' => '@user:talk.test', 'kind' => 'x'])[0] === 422 && $al(['userId' => '@a:evil.test', 'kind' => 'new'])[0] === 422 && $al(['userId' => '@user:talk.test', 'kind' => 'new', 'text' => '광고'])[0] === 422 && $al(['userId' => '@none:talk.test', 'kind' => 'new'])[0] === 404 && count($sent) === 1, '정한 말 말고는 보낼 수 없음');
     $check($req(['action' => 'shop-creator', 'roomId' => '!shop:talk.test']) === [200, ['roomId' => '!shop:talk.test', 'creator' => '@user:talk.test', 'room_type' => 'com.kkakkabatalk.shop']], '가게를 만든 사람만 알려 준다');
     $check($req(['action' => 'shop-creator', 'roomId' => '!none:talk.test'])[0] === 404 && $req(['action' => 'shop-creator', 'roomId' => 'bad'])[0] === 422, '없는 가게와 잘못된 번호');
     $calls = []; $check($req(['action' => 'block-room', 'roomId' => '!r:talk.test'])[0] === 200 && $calls[0][0] === 'DELETE' && $calls[0][3] === ['block' => true, 'purge' => false], '방 차단·기록 보존');

@@ -6,7 +6,7 @@ require_once __DIR__ . '/RoomReport.php';
 final class TalkAdmin
 {
     private $http;
-    public function __construct(private readonly array $cfg, ?callable $http = null, private readonly ?Closure $now = null)
+    public function __construct(private readonly array $cfg, ?callable $http = null, private readonly ?Closure $now = null, private readonly ?Closure $send = null)
     {
         $this->http = $http ?? [LocalHttp::class, 'request'];
     }
@@ -48,6 +48,7 @@ final class TalkAdmin
         if (!is_string($b['action'] ?? null)) return [422, ['code' => 'INVALID_REQUEST']];
         if ($b['action'] === 'status') return [200, $this->status()];
         if ($b['action'] === 'sanction') return $this->sanction($b);
+        if ($b['action'] === 'order-alert') return $this->orderAlert($b);
         if (!in_array($b['action'], ['redact', 'block-room', 'shop-creator'], true) || !$this->id($b['roomId'] ?? null, 'room')) return [422, ['code' => 'INVALID_REQUEST']];
         $room = rawurlencode($b['roomId']);
         if ($b['action'] === 'shop-creator') { // 쇼핑 서버가 톡 가게를 등록할 때: 방을 만든 사람과 방 종류만 알려 준다
@@ -83,6 +84,28 @@ final class TalkAdmin
             'user' => '/^@[a-z0-9._=\/-]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D',
         }, $id) === 1;
     }
+
+    private const ALERTS = [
+        'new' => ['ko' => '쇼핑몰에 새 주문이 들어왔어요.', 'en' => 'You have a new shop order.', 'ja' => 'ショップに新しい注文が入りました。', 'zh' => '商城有新订单。', 'vi' => 'Cửa hàng có đơn hàng mới.', 'fil' => 'May bagong order sa shop mo.'],
+        'cancel' => ['ko' => '취소된 주문이 있어요.', 'en' => 'An order was canceled.', 'ja' => 'キャンセルされた注文があります。', 'zh' => '有订单已取消。', 'vi' => 'Có đơn hàng bị hủy.', 'fil' => 'May nakanselang order.'],
+        'return' => ['ko' => '반품 요청이 들어왔어요.', 'en' => 'You have a return request.', 'ja' => '返品の申し込みがあります。', 'zh' => '有退货申请。', 'vi' => 'Có yêu cầu trả hàng.', 'fil' => 'May humihiling ng return.'],
+    ];
+    /** 앱을 닫은 사장님에게 새 주문, 취소, 반품이 있다고만 알린다. 손님, 상품, 금액은 받지도 보내지도 않는다 */
+    private function orderAlert(array $b): array
+    {
+        if (array_diff(array_keys($b), ['action', 'userId', 'kind']) || !$this->id($b['userId'] ?? null, 'user') || !is_string($b['kind'] ?? null) || !isset(self::ALERTS[$b['kind']])) return [422, ['code' => 'INVALID_REQUEST']];
+        if (empty($this->cfg['push']['dir'])) return [503, ['code' => 'DISABLED']];
+        [$s, $r] = $this->call('GET', '/_synapse/admin/v1/users/' . rawurlencode($b['userId']) . '/pushers');
+        if ($s !== 200 || !is_array($r['pushers'] ?? null)) return [$s === 404 ? 404 : 502, ['code' => 'MATRIX_ERROR']];
+        require_once __DIR__ . '/PushGate.php';
+        $devices = [];
+        foreach (array_slice($r['pushers'], 0, 20) as $p) if (is_array($p) && is_array($p['data'] ?? null)) $devices[] = ['app_id' => $p['app_id'] ?? '', 'pushkey' => $p['pushkey'] ?? null, 'data' => ['text' => self::ALERTS[$b['kind']][$p['lang'] ?? 'ko'] ?? self::ALERTS[$b['kind']]['ko']] + $p['data']];
+        if ($devices === []) return [200, ['devices' => 0]];
+        [$s] = $this->push()->notify('POST', json_encode(['notification' => ['event_id' => '$order', 'room_id' => 'mall', 'devices' => $devices]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        return $s === 200 ? [200, ['devices' => count($devices)]] : [502, ['code' => 'PUSH_ERROR']];
+    }
+
+    private function push(): Push { return new Push($this->cfg, null, $this->send); }
 
     private function sanction(array $b): array
     {

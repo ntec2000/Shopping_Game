@@ -17,6 +17,9 @@ export async function register(c: MatrixClient, room: string, name: string): Pro
   const { shop } = await api.raw<{ shop: string }>('POST', '/v1/talk-shops', { room, name, biz: s.biz || CATS[s.cat] });
   await c.setState(room, SHOP, { ...readShop(stateOf(c.rooms.get(room)!, SHOP)), sid: shop }); return shop;
 }
+const hidden = new Map<string, Promise<Set<string>>>();
+/** 관리자가 선물 목록에서 뺀 상품 이름 */
+export const hiddenGifts = (sid: string) => { let p = hidden.get(sid); if (!p) hidden.set(sid, p = on().then(async (y) => new Set(y ? (await api.raw<{ goods: string[] }>('GET', `/v1/shop-orders/hidden-gifts?shop=${sid}`)).goods : [])).catch(() => { hidden.delete(sid); return new Set<string>(); })); return p; };
 /** 손님: 주문을 만들고 번호를 받는다. 가게가 등록하지 않았거나 서버가 쉬면 번호 없이 대화방에만 남긴다 */
 export async function open(c: MatrixClient, b: Book, to?: string): Promise<string | undefined> {
   try {

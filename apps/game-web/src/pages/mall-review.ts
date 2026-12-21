@@ -1,0 +1,54 @@
+/** 총괄 관리자: 월별 셈, 할인권 집계, 적립 차단 기록, 반품 처리, 선물 숨기기 (docs/API-MALL.md의 B). 서버에 없으면 칸마다 숨는다 */
+import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { api } from '../api/index.ts';
+import { CHANNELS } from '../talk/app/shop-center.ts';
+import { readShop, SHOP } from '../talk/app/shop.ts';
+import type { MatrixClient } from '../talk/matrix.ts';
+import { actBtn } from '../talk/session.ts';
+import { down } from './mall-tools.ts';
+
+interface Cut { source: 'mall' | 'talk'; shop: string; shopName?: string | null; channel: string; count: number; total: number; refund: number; rate: number; fee: number }
+interface Used { shopName: string | null; couponId: string; title: string | null; issued: number; used: number; discount: number }
+interface Block { at: number; reason: string; ipHash: string | null }
+const get = <T>(path: string) => api.raw<T>('GET', `/v1/mall/review/${path}`), won = (n: number) => `${n.toLocaleString(locale())}원`, when = (n: number) => new Date(n).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const note = (t: string) => h('p', { class: 'muted' }, t), FROM = { mall: '쇼핑몰', talk: '톡 가게' }, WAY: Record<string, string> = CHANNELS;
+/** 서버가 답할 때만 보이는 칸 */
+function part(title: string, fill: (box: HTMLElement) => Promise<void>) { const body = h('div', {}), box = h('section', { class: 'sheet', hidden: true }, h('h3', {}, title), body); void fill(body).then(() => { box.hidden = false; }, () => {}); return box; }
+
+const cutBox = () => part('이번 달 셈', async (box) => {
+  const names = new Map((await get<{ shops?: { id: string; name: string }[] }>('').catch(() => ({ shops: [] }))).shops?.map((s) => [s.id, s.name])), now = new Date(), at = h('input', { class: 'inp', type: 'month', 'aria-label': '셈할 달', value: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` }), out = h('div', {});
+  let asked = 0; const load = async () => {
+    const my = ++asked, month = at.value.replace('-', ''); if (!/^\d{6}$/.test(month)) return;
+    const { rows } = await get<{ rows: Cut[] }>(`settlement?month=${month}`); if (my !== asked) return;
+    const add = (k: 'count' | 'total' | 'refund' | 'fee') => rows.reduce((a, r) => a + r[k], 0), name = (r: Cut) => r.shopName || names.get(r.shop) || r.shop.slice(0, 8);
+    set(out, h('div', { class: 'sc-kpis' }, ...([['주문', raw(String(add('count')))], ['매출', won(add('total'))], ['돌려준 돈', won(add('refund'))], ['셈한 수수료', won(add('fee'))]] as const).map(([k, v]) => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, v)))),
+      rows.length ? h('ul', { class: 'gd-devices' }, ...rows.map((r) => h('li', { class: 'adm-row' }, h('b', {}, raw(name(r))), h('small', {}, h('span', {}, FROM[r.source] ?? r.source), raw(' · '), h('span', {}, WAY[r.channel] ?? r.channel), raw(' · '), h('span', {}, `주문 ${r.count}건`)),
+        h('small', {}, h('span', {}, won(r.total)), raw(' · '), h('span', {}, '셈한 수수료'), raw(` ${r.rate}% `), h('span', {}, won(r.fee)))))) : note('이 달에 끝난 주문이 없어요.'),
+      rows.length ? actBtn('셈 표 받기', 'btn--ghost btn--sm', async () => down(`${tr('셈')}-${month}`, [['어디서 온 주문', '가게', '주문 종류', '주문', '매출', '돌려준 돈', '수수료율 (%)', '셈한 수수료'].map((t) => tr(t)), ...rows.map((r) => [tr(FROM[r.source] ?? r.source), name(r), tr(WAY[r.channel] ?? r.channel), ...[r.count, r.total, r.refund, r.rate, r.fee].map(String)])])) : null);
+  };
+  at.onchange = () => void load().catch((e: Error) => toast(e.message, 'err')); await load(); set(box, at, out, note('셈만 보여요. 앱은 돈을 보내지 않아요. 수수료율은 정책 화면에서 정해요.'));
+});
+const couponBox = () => part('할인권 집계', async (box) => {
+  const { rows } = await get<{ rows: Used[] }>('coupons');
+  set(box, rows.length ? h('ul', { class: 'gd-devices' }, ...rows.map((r) => h('li', { class: 'adm-row' }, h('b', {}, r.title ? raw(r.title) : '지난 할인권'), h('small', {}, raw(`${r.shopName ?? '-'} · `), h('span', {}, `받음 ${r.issued}장`), raw(' · '), h('span', {}, `씀 ${r.used}장`), raw(' · '), h('span', {}, `깎아 준 돈 ${won(r.discount)}`))))) : note('아직 받아 간 할인권이 없어요.'));
+});
+const blockBox = () => part('막은 광고 적립', async (box) => {
+  const { rows } = await get<{ rows: Block[] }>('reward-blocks');
+  set(box, rows.length ? h('ul', { class: 'gd-devices' }, ...rows.map((r) => h('li', { class: 'adm-row' }, h('b', {}, raw(r.reason)), h('small', {}, raw(`${when(r.at)}${r.ipHash ? ` · ${r.ipHash.slice(0, 8)}` : ''}`))))) : note('최근 30일 동안 막은 적립이 없어요.'), note('같은 여덟 글자는 같은 곳에서 온 시도예요. 접속 주소는 남기지 않아요.'));
+});
+export const reviewBoxes = () => [cutBox(), couponBox(), blockBox()];
+
+/** 처리 중으로 표시한 반품. 옛 서버면 null */
+export const returnsSeen = async () => { try { return new Set((await get<{ rows: { source: string; id: string }[] }>('returns')).rows.map((r) => `${r.source}|${r.id}`)); } catch { return null; } };
+export async function takeReturn(source: string, id: string): Promise<boolean> {
+  const reason = prompt(tr('반품을 살펴보기 시작했다고 적어 둬요. 까닭을 적어 주세요. 돈은 가게가 직접 돌려줘요.'))?.trim(); if (reason === undefined) return false; if (!reason) throw new Error('까닭을 적어 주세요.');
+  await api.raw('POST', '/v1/mall/review/returns', { source, id, reason: reason.slice(0, 200) }); toast('처리 중으로 적었어요.'); return true;
+}
+/** 톡 가게의 선물 상품을 선물 목록에서 뺀다. 받은 주문은 그대로다 */
+export async function giftSheet(c: MatrixClient, room: string) {
+  const s = readShop(await c.call<unknown>('GET', `/rooms/${encodeURIComponent(room)}/state/${SHOP}/`)), goods = s?.goods.filter((g) => g.gift) ?? []; if (!s?.sid) throw new Error('사장님이 판매자센터를 한 번 열어야 정할 수 있어요.'); if (!goods.length) throw new Error('이 가게에는 선물 상품이 없어요.');
+  const shop = s.sid, off = new Set((await api.raw<{ goods: string[] }>('GET', `/v1/shop-orders/hidden-gifts?shop=${shop}`)).goods);
+  const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '선물 상품'), note('끄면 이 상품을 새로 선물할 수 없어요. 이미 받은 주문은 그대로예요.'), ...goods.map((g) => { const el = h('input', { type: 'checkbox', role: 'switch', checked: !off.has(g.name) }); el.onchange = () => { el.disabled = true; void api.raw('POST', '/v1/mall/review/gift-visibility', { shop, goods: g.name, hidden: !el.checked }).then(() => toast(el.checked ? '선물할 수 있게 했어요.' : '선물 목록에서 뺐어요.'), (e: Error) => { el.checked = !el.checked; toast(e.message, 'err'); }).finally(() => { el.disabled = false; }); }; return h('label', { class: 'sc-flip' }, h('span', {}, raw(g.name)), el); }),
+    h('button', { type: 'button', class: 'btn btn--block', onclick: () => m.close() }, '닫기')), { label: '선물 상품' });
+}
