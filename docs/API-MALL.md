@@ -103,3 +103,10 @@
 운영 백업의 mall.sql과 checksums.json을 입력받아 SHA-256 일치를 확인한다. 외부 연결이 없는 임시 MariaDB의 별도 DB에 복구한다. 0035까지만 설치된 사본에서만 0036~0041을 순서대로 시험하고 역순으로 되돌린다. 출력은 가게·상품·주문 수, 단계별 초, 검증 결과뿐이다. 불일치 시 중단한다. 원본과 운영에는 쓰지 않는다. 다음날 03시 작업의 실제 실행 시각과 결과, 공간도 확인한다.
 
 12-21 시험 결과. 17:38 보관본으로 시작해 가게·상품·주문 각 1건 유지. 0036→0037→0038→0039→0040→0041 적용 1.09초, 역순 되돌리기 1.11초. 복구와 DB 시작 시간은 제외했다. 열 이름·자료형·NULL 허용과 건수를 대조했다. db/restore_check.py에 백업 폴더를 인수로 준다. 운영은 별도 승인 및 직전 백업 후 쓰기를 멈추고 같은 순서로 진행한다. 새 데이터를 받은 뒤에는 자료를 잃는 역순 SQL을 실행하지 않는다. 운영 적용은 대기 중이다.
+
+## B. 톡 관리자 전용 (0042)
+모두 /v1/mall/review 아래다. showcase와 같은 톡 관리자 명단으로 검사한다. 기존 /api/v1/admin 차단은 유지한다. POST는 Idempotency-Key 필수.
+- POST /gift-visibility {shop,goods,hidden} → 같은 세 필드. GET /reward-blocks → {rows:[{at,reason,ipHash}]}.
+- GET /coupons → {rows:[{shop,shopName,couponId,title,issued,used,discount}]}. 현재 및 과거 발급 이력을 집계한다. 취소로 복원한 할인권은 미사용이다. 개인별 목록은 없다.
+- POST /returns {source:"talk" 또는 "mall",id,reason} → {source,id,status:"processing",at}. 선물을 포함해 returning인 요청을 처리 중으로 표시하고 관리자·시각·이유를 기록한다. 같은 요청의 중복 처리는 409. 판매자의 기존 최종 처리와 실제 금액은 바꾸지 않는다. GET /returns → {rows:[{source,id,status,at}]} 최근 100개 처리 기록.
+- GET /settlement?month=YYYYMM → {month,rows:[{source,shop,channel,count,total,refund,rate,fee}]}. 한국 주문월별 완료 매출과 반품액, 현재 톡 정책 퍼센트로 계산한 예상 수수료. 쇼핑몰 배송은 market, 방문 수령은 offline. 지급 기능 없음.
