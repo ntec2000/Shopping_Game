@@ -604,6 +604,11 @@ final class Mall
         foreach ($rows as &$r) {
             $k=match($r['channel']){'parcel','quote'=>'market','pickup','visit'=>'offline','trip'=>'travel',default=>$r['channel']};
             $r['rate']=$rates[$k] ?? 0;
+            if ($r['source']==='mall' && $this->cfg->get('features.adcpc')) {
+                $spent=$this->db->one("SELECT 1 FROM kg_ad_ledger WHERE store_id=? AND kind='SPEND' AND delta<0 AND created_at>=? AND created_at<? LIMIT 1",
+                    [$r['shop'],Db::msToDt($a),Db::msToDt($b)]);
+                $r['rate']=$spent?5:10;
+            }
             $r['count']=(int)$r['n']; unset($r['n']);
             $r['total']=(int)$r['total']; $r['refund']=(int)$r['refund'];
             $r['fee']=(int)round($r['total']*$r['rate']/100);

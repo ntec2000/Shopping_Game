@@ -307,7 +307,16 @@ final class App
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
         $orders = fn () => new Services\ShopOrders($this->db);
+        $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
         $routes = [
+            ['POST','#^/v1/ads/(view|confirm)$#D',fn($u,$k,$a)=>$campaign()->reward($u,$body(),$a==='confirm')],
+            ['GET','#^/v1/ads/search$#D',fn($u)=>$campaign()->search($req->query['q']??null)],
+            ['POST','#^/v1/ads/click$#D',fn($u)=>$campaign()->click($u,$body())],
+            ['GET','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u)],
+            ['POST','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u,$body())],
+            ['POST','#^/v1/mall/ads/campaigns/([a-f0-9]{32})/pause$#D',fn($u,$k,$a)=>$campaign()->pause($u,$a)],
+            ['GET','#^/v1/mall/review/campaigns$#D',fn($u)=>$campaign()->review($u)],
+            ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/approve$#D',fn($u,$k,$a)=>$campaign()->review($u,$a)],
             ['GET','#^/v1/membership$#D',fn($u)=>$this->payments()->membership($u)],
             ['POST','#^/v1/live-auctions$#D',fn($u)=>(new Services\StreamSale($this->db,$this->cfg))->create($u,$body())],
             ['GET','#^/v1/live-auctions/([a-f0-9]{32})$#D',fn($u,$k,$a)=>(new Services\StreamSale($this->db,$this->cfg))->handle($u,$a,'read',$req->query)],
