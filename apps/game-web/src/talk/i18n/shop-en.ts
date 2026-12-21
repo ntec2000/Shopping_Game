@@ -8391,4 +8391,7 @@ export const shopEn: Record<string, string> = {
   "{0}번째 사진": "Photo {0}",
   "사진을 저장했어요.": "Photo saved.",
   "대화로 가기": "Go to chat",
+  "사진으로 저장": "Save as picture",
+  "사진으로 저장했어요.": "Saved as a picture.",
+  "까까바톡에서 저장한 대화": "Chat saved from Kkakkaba Talk",
 };

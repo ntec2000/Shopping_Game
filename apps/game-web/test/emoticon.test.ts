@@ -17,3 +17,7 @@ test('이모티콘 찾기: 띄어쓰기와 옮긴 말도 맞추고 가진 묶음
   assert.ok(hit.length < EACH); const word = s.name.split(' ')[0]!; if (!Array.from({ length: EACH }, (_, n) => emoText(s, n)).some((x) => x.includes(word))) assert.equal(findEmo(s.name, [s]).length, EACH); assert.deepEqual(findEmo('  ', [s]), []); assert.deepEqual(findEmo(t, []), []);
   assert.ok(findEmo('HELLO', [s], (x) => (x === t ? 'Hello!' : x)).some((x) => x.n === 0));
 });
+test('대화 캡처 줄바꿈: 넓이를 넘기 전에 끊고 줄바꿈을 지킨다', async () => {
+  const { wrap } = await import('../src/talk/capture.ts');
+  assert.deepEqual(wrap('가나다라마\n바', (s) => s.length <= 2), ['가나', '다라', '마', '바']); assert.equal(wrap('x'.repeat(500), (s) => s.length <= 1).length, 60);
+});

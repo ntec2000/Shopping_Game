@@ -9227,4 +9227,7 @@ export const shopVi: Record<string, string> = {
   "{0}번째 사진": "Ảnh thứ {0}",
   "사진을 저장했어요.": "Đã lưu ảnh.",
   "대화로 가기": "Đến cuộc trò chuyện",
+  "사진으로 저장": "Lưu thành ảnh",
+  "사진으로 저장했어요.": "Đã lưu thành ảnh.",
+  "까까바톡에서 저장한 대화": "Cuộc trò chuyện lưu từ Kkakkaba Talk",
 };

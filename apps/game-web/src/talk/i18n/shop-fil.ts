@@ -9227,4 +9227,7 @@ export const shopFil: Record<string, string> = {
   "{0}번째 사진": "Larawan {0}",
   "사진을 저장했어요.": "Na-save ang larawan.",
   "대화로 가기": "Pumunta sa chat",
+  "사진으로 저장": "I-save bilang larawan",
+  "사진으로 저장했어요.": "Na-save bilang larawan.",
+  "까까바톡에서 저장한 대화": "Chat na na-save mula sa Kkakkaba Talk",
 };
