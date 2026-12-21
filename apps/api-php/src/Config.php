@@ -18,7 +18,7 @@ final class Config
         'payoutEnabled' => false,
         'attendanceRewards' => [3000,3000,4000,4000,5000,5000,6000],
         'lounge' => ['dailyLimit'=>3,'breakout'=>1000],
-        'haggle' => ['bots'=>0],
+        'haggle' => ['bots'=>0,'minPlayers'=>20],
         'plan' => ['price'=>50000],
         'timer' => ['intervalSec' => 1200, 'reward' => 100, 'dailyLimit' => 10],
         // 영상: 끝까지(90%) 본 영상마다 한 번만 적립 (평생 1회), 하루 10편
