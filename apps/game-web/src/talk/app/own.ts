@@ -85,7 +85,8 @@ export function parseReceipt(text: string): { memo?: string; date?: string; amou
   return { ...(memo ? { memo: memo.slice(0, 100) } : {}), ...(date ? { date } : {}), ...(amount ? { amount } : {}) };
 }
 /** 표 프로그램이 식으로 읽지 않게 = + - @ 로 시작하는 글 앞에 작은따옴표를 붙인다 */
-export const moneyCsv = (rows: readonly Money[]) => '\ufeff' + [['날짜', '구분', '종류', '금액', '메모'], ...rows.filter((x) => x.id !== BUDGET).sort((a, b) => a.date.localeCompare(b.date)).map((x) => [x.date, INCOME.includes(x.cat) ? '들어온 돈' : '나간 돈', CATS[x.cat], String(x.amount), x.memo])].map((r) => r.map((v) => `"${v.replace(/^(?=[=+\-@\t])/, "'").replaceAll('"', '""')}"`).join(',')).join('\r\n');
+export const csv = (rows: readonly (readonly string[])[]) => '\ufeff' + rows.map((r) => r.map((v) => `"${v.replace(/^(?=[=+\-@\t])/, "'").replaceAll('"', '""')}"`).join(',')).join('\r\n');
+export const moneyCsv = (rows: readonly Money[]) => csv([['날짜', '구분', '종류', '금액', '메모'], ...rows.filter((x) => x.id !== BUDGET).sort((a, b) => a.date.localeCompare(b.date)).map((x) => [x.date, INCOME.includes(x.cat) ? '들어온 돈' : '나간 돈', CATS[x.cat], String(x.amount), x.memo])]);
 
 /* ── 반려동물 ── */
 export const LOGS = { weight: '몸무게', walk: '산책', meal: '밥·물', shot: '예방접종', vet: '병원', diary: '일기' } as const;

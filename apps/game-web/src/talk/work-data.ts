@@ -20,13 +20,13 @@ export interface Dept { name: string; up: string }
 /** 매일 오늘 업무를 올리는 봇. at은 하루의 몇 분째 */
 export interface Bot { by: string; at: number; room: string; weekday: boolean }
 export const KEEP = [0, 30, 90, 365] as const;
-export interface WorkSet { keep: number; bot: Bot | null; kind: SpaceKind; on: Part[]; depts: Dept[]; rooms: string[]; links: string[]; people: Record<string, { dept: string; title: string }> }
+export interface WorkSet { keep: number; bot: Bot | null; kind: SpaceKind; on: Part[]; depts: Dept[]; rooms: string[]; links: string[]; people: Record<string, { dept: string; title: string; /** 한 해 연차 일수 */ off?: number }>; /** 출퇴근을 매장 QR로 확인 */ qr: boolean; /** 쉬는 시간을 빼고 셈하기 */ rest: boolean }
 export function readSet(v: Record<string, unknown>): WorkSet {
   const kind: SpaceKind = v.kind === 'me' || v.kind === 'club' ? v.kind : 'company', names = new Set<string>();
   const depts = (Array.isArray(v.depts) ? v.depts : []).slice(0, 50).map(obj).map((d) => ({ name: s(d.name, 30).trim(), up: s(d.up, 30).trim() })).filter((d) => d.name && !names.has(d.name) && names.add(d.name));
   const b = obj(v.bot), links = list(v.links, 50), bot = typeof b.by === 'string' && typeof b.at === 'number' && Number.isInteger(b.at) && b.at >= 0 && b.at < 1440 && typeof b.room === 'string' && links.includes(b.room) ? { by: b.by, at: b.at, room: b.room, weekday: b.weekday === true } : null;
-  return { keep: KEEP.find((x) => x === v.keep) ?? 0, bot, kind, on: Array.isArray(v.on) ? list(v.on, 10).filter((x): x is Part => Object.hasOwn(PARTS, x)) : SPACE[kind][1], depts, rooms: list(v.rooms, 20, 30), links,
-    people: Object.fromEntries(Object.entries(obj(v.people)).slice(0, 500).map(([u, p]) => [u, { dept: s(obj(p).dept, 30), title: s(obj(p).title, 30) }])) };
+  return { qr: v.qr === true, rest: v.rest !== false, keep: KEEP.find((x) => x === v.keep) ?? 0, bot, kind, on: Array.isArray(v.on) ? list(v.on, 10).filter((x): x is Part => Object.hasOwn(PARTS, x)) : SPACE[kind][1], depts, rooms: list(v.rooms, 20, 30), links,
+    people: Object.fromEntries(Object.entries(obj(v.people)).slice(0, 500).map(([u, p]) => [u, { dept: s(obj(p).dept, 30), title: s(obj(p).title, 30), ...(typeof obj(p).off === 'number' && (obj(p).off as number) > 0 && (obj(p).off as number) <= 100 ? { off: obj(p).off as number } : {}) }])) };
 }
 /** 조직도를 위에서 아래로. 서로 위라고 적힌 부서가 있어도 멈춘다 */
 export function tree(depts: readonly Dept[]): { name: string; depth: number }[] {
@@ -48,11 +48,11 @@ export function tasksOf(tasks: readonly Entry[], marks: readonly Entry[]): Task[
 }
 
 /* 결재: 차례대로. 결재한 뒤 내용이 바뀌면 봉인 값이 달라져 앞의 결재가 무효가 된다 */
-export const DOCS = { leave: '휴가', spend: '지출', buy: '구매', plain: '일반' } as const;
-export interface Doc { key: string; by: string; at: number; kind: keyof typeof DOCS; title: string; body: string; line: string[]; from: number; to: number; amount: number }
-export const docOf = (e: Entry): Doc => ({ key: key(e), by: e.by, at: e.at, kind: typeof e.v.kind === 'string' && Object.hasOwn(DOCS, e.v.kind) ? e.v.kind as Doc['kind'] : 'plain', title: s(e.v.title, 80), body: s(e.v.body, 3000), line: list(e.v.line, 10).filter((u) => u !== e.by), from: num(e.v.from), to: num(e.v.to), amount: num(e.v.amount) });
+export const DOCS = { leave: '휴가', over: '추가 근무', fix: '출퇴근 고치기', spend: '지출', buy: '구매', plain: '일반' } as const;
+export interface Doc { key: string; by: string; at: number; kind: keyof typeof DOCS; title: string; body: string; line: string[]; from: number; to: number; amount: number; /** 오전 반차, 오후 반차, 연차에서 빼지 않는 휴가. 없으면 하루 이상 연차 */ how?: 'am' | 'pm' | 'off' }
+export const docOf = (e: Entry): Doc => ({ key: key(e), by: e.by, at: e.at, kind: typeof e.v.kind === 'string' && Object.hasOwn(DOCS, e.v.kind) ? e.v.kind as Doc['kind'] : 'plain', title: s(e.v.title, 80), body: s(e.v.body, 3000), line: list(e.v.line, 10).filter((u) => u !== e.by), from: num(e.v.from), to: num(e.v.to), amount: num(e.v.amount), ...(e.v.how === 'am' || e.v.how === 'pm' || e.v.how === 'off' ? { how: e.v.how } : {}) });
 export async function sealOf(d: Doc): Promise<string> {
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([d.key, d.kind, d.title, d.body, d.line, d.from, d.to, d.amount])));
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([d.key, d.kind, d.title, d.body, d.line, d.from, d.to, d.amount, ...(d.how ? [d.how] : [])])));
   return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 export interface Sign { user: string; ok: boolean; note: string; at: number }
@@ -69,13 +69,13 @@ export function docState(d: Doc, seal: string, signs: readonly Entry[]): { state
 
 /* 근태: 서버가 찍은 시각으로 들어온 때와 나간 때를 짝짓는다. 나가기를 잊으면 16시간 뒤에 끊는다 */
 export const SHIFT_MAX = 16 * 3_600_000;
-export interface Shift { user: string; day: number; in: number; out: number }
-export function shifts(evs: readonly { sender: string; at: number; v: unknown }[]): Shift[] {
+export interface Shift { user: string; day: number; in: number; out: number; /** 매장 화면이 출근을 확인함 */ qr?: boolean; /** 매장 화면이 퇴근을 확인함 */ qrOut?: boolean; away?: boolean }
+export function shifts(evs: readonly { sender: string; at: number; v: unknown; id?: string; away?: unknown }[], ok: ReadonlySet<string> = new Set()): Shift[] {
   const out: Shift[] = [], open = new Map<string, Shift>();
   for (const e of [...evs].sort((a, b) => a.at - b.at)) {
     const o = open.get(e.sender), live = o && e.at - o.in < SHIFT_MAX;
-    if (e.v === 'in' && !live) { const n = { user: e.sender, day: dayOf(e.at), in: e.at, out: 0 }; out.push(n); open.set(e.sender, n); }
-    else if (e.v === 'out' && live) { o.out = e.at; open.delete(e.sender); }
+    if (e.v === 'in' && !live) { const n = { user: e.sender, day: dayOf(e.at), in: e.at, out: 0, ...(e.id && ok.has(e.id) ? { qr: true } : {}), ...(e.away === true ? { away: true } : {}) }; out.push(n); open.set(e.sender, n); }
+    else if (e.v === 'out' && live) { o.out = e.at; if (e.id && ok.has(e.id)) o.qrOut = true; open.delete(e.sender); }
   }
   return out;
 }

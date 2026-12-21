@@ -22,6 +22,10 @@ export function watchReminders(c: MatrixClient): () => void {
     }
     last = now;
     if ([...c.rooms.values()].some((r) => kindOf(r) === 'shop' && stateOf(r, 'com.kkakkabatalk.shop').autoq === true && r.state.get('m.room.create|')?.sender === c.session.userId)) void import('./shop-plus.ts').then((x) => x.runAutoQuotes(c)).catch(() => {});
+    if ([...c.rooms.values()].some((r) => kindOf(r) === 'work' && r.state.has(`com.kkakkabatalk.workplan|${c.session.userId.slice(1)}`))) void import('./work-bot.ts').then((x) => x.remindClock(c, (text, room) => {
+      toast(`⏰ ${text}`);
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 근무', { body: text, tag: `clock-${room}`, icon: './icon-192.png' }));
+    })).catch(() => {});
     if ([...c.rooms.values()].some((r) => { if (kindOf(r) !== 'work') return false; const s = readSet(stateOf(r, W_SET)); return s.keep > 0 || s.bot?.by === c.session.userId || !!r.mine.get(W_BOT)?.next; })) void import('./work-bot.ts').then((x) => x.runWork(c)).catch(() => {});
   }, 30_000);
   return () => clearInterval(t);

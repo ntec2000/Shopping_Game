@@ -5,10 +5,12 @@ import { h, raw, toast, tr, locale } from '../ui/dom.ts';
 import { message, roomHref, talkPage, time, txnId } from '../talk/session.ts';
 import { isChat, kindOf, roomTitle, SHARED, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { books, dayOf, docOf, DOCS, docState, hours, KEEP, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, shifts, SPACE, tasksOf, tree, W, W_BOT, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Part, type SpaceKind } from '../talk/work-data.ts';
-import { dropPlan, entries, todayText } from '../talk/work-bot.ts';
+import { books, dayOf, docOf, DOCS, docState, KEEP, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, SPACE, tasksOf, tree, W, W_BOT, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Part, type SpaceKind } from '../talk/work-data.ts';
+import { clockOf, dropPlan, entries, todayText } from '../talk/work-bot.ts';
+import { applyFix } from '../talk/work-time.ts';
+import { clockTab, punchBox } from './work-time.ts';
 import { readFiles } from '../talk/app/club3.ts';
-import { action, confirmAction, dialog, events, field, inviteButton, kindState, link, power, str } from './club.ts';
+import { action, confirmAction, dialog, field, inviteButton, kindState, link, power, str } from './club.ts';
 import { nameOf, who } from './post-card.ts';
 import { openDoc } from './work-doc.ts';
 import { fileInput, fileRow, uploadFiles } from './post-tools.ts';
@@ -46,8 +48,8 @@ async function makeSpace(c: MatrixClient) {
   });
 }
 
-export function workPage(id?: string, first = '') {
-  let tab = (first === 'admin' || Object.hasOwn(PARTS, first) ? first : '') as Part | 'admin' | '', find = '', month = 0, openDone = false;
+export function workPage(id?: string, first = '', code = '') {
+  let tab = (first === 'admin' || Object.hasOwn(PARTS, first) ? first : '') as Part | 'admin' | '', find = '', openDone = false;
   return talkPage('업무', (c) => {
     const me = c.session.userId, root = h('div', { class: 'club wk' }), add = (...x: (Node | null)[]) => root.append(...x.filter((y): y is Node => !!y)), redraw = () => c.onChange();
     if (!id) {
@@ -71,13 +73,34 @@ export function workPage(id?: string, first = '') {
     if (!tabs.some(([k]) => k === tab)) tab = '';
     const go = (k: typeof tab) => () => { tab = k; redraw(); };
     add(h('h2', {}, raw(str(r.title, 40))), h('nav', { class: 'pc-pills', 'aria-label': '업무 메뉴' }, ...tabs.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: go(k) }, t))));
-    const shift = shifts(events(r).filter((e) => e.type === W_CLOCK && !e.redacted).map((e) => ({ sender: e.sender, at: e.origin_server_ts, v: e.content.v }))), working = shift.filter((x) => x.user === me && !x.out && now - x.in < SHIFT_MAX).at(-1);
-    const punch = () => action(working ? '퇴근하기' : '출근하기', async () => { await c.event(r.id, W_CLOCK, { v: working ? 'out' : 'in' }, txnId()); toast(working ? '퇴근을 적었어요.' : '출근을 적었어요.'); }, 'btn--primary');
+    const managers = mates.filter(([u]) => power(r, u) >= 50), okOf = (kind: Doc['kind']) => docs.filter((d) => d.kind === kind && d.line.some((u) => power(r, u) >= 50) && stateFor(d)?.state === 'ok'); // 고치기와 추가 근무는 관리자가 결재한 것만
+    const askDoc = async (first: Doc['kind'] = 'leave') => {
+      const k = select('문서 종류', Object.entries(DOCS), first), t = field('제목', 80), b = field('내용', 3000, true), how = select('쉬는 방식', [['', '연차 (하루 이상)'], ['am', '오전 반차'], ['pm', '오후 반차'], ['off', '연차에서 빼지 않는 휴가']].map(([v, x]) => [v!, tr(x!)])), won = h('input', { type: 'number', class: 'inp', min: 0, inputmode: 'numeric', 'aria-label': '금액 (원)', placeholder: '금액 (원)' });
+      const from = pick('date', '첫날'), to = pick('date', '마지막 날'), begin = pick('datetime-local', '시작한 때'), end = pick('datetime-local', '끝난 때'), last = h('label', {}, '마지막 날', to), line = [1, 2, 3].map((i) => h('select', { class: 'inp', 'aria-label': `${i}번째 결재` }));
+      const days = h('div', { class: 'wk-two' }, h('label', {}, '첫날', from), last), span = h('div', { class: 'wk-two' }, h('label', {}, '시작한 때', begin), h('label', {}, '끝난 때', end)), hint = none('');
+      const shape = () => {
+        const timed = k.value === 'over' || k.value === 'fix', people = timed ? managers : mates; days.hidden = how.hidden = k.value !== 'leave'; span.hidden = !timed; won.hidden = k.value !== 'spend' && k.value !== 'buy'; last.hidden = how.value === 'am' || how.value === 'pm';
+        hint.hidden = !timed; hint.textContent = tr(people.length ? k.value === 'fix' ? '그날의 바른 출근과 퇴근 시각을 적어 주세요. 승인되면 기록이 바뀌고, 고치기 전 기록도 남아요.' : '추가로 일할(일한) 시간을 적어 주세요. 관리자가 결재해요.' : '결재할 다른 관리자가 없어요.');
+        line.forEach((x, i) => { const v = x.value; x.replaceChildren(...[['', tr(i ? '없음' : '고르세요')] as [string, string], ...people].map(([u, n]) => h('option', { value: u }, raw(n)))); x.value = people.some(([u]) => u === v) ? v : ''; });
+      };
+      k.onchange = how.onchange = shape; shape();
+      dialog('결재 올리기', [k, t, how, days, span, hint, won, b, ...line.map((x, i) => h('label', {}, `${i + 1}번째 결재`, x))], async () => {
+        const signers = [...new Set(line.map((x) => x.value).filter(Boolean))], timed = !span.hidden, a = timed ? Date.parse(begin.value) : kst(from.value), z = timed ? Date.parse(end.value) : kst(last.hidden ? from.value : to.value, true), amount = won.hidden ? 0 : Number(won.value || 0);
+        if (!signers.length) throw new KitError('required', '결재할 사람을 골라 주세요.');
+        if (!days.hidden && (!a || z < a)) throw new KitError('invalid', '쉬는 날짜를 확인해 주세요.');
+        if (timed && !(z > a && z - a < SHIFT_MAX)) throw new KitError('invalid', '시작과 끝 시각을 확인해 주세요. 16시간보다 짧아야 해요.');
+        if (k.value === 'fix' && z > Date.now()) throw new KitError('invalid', '지난 시각만 고칠 수 있어요.');
+        if (!Number.isSafeInteger(amount) || amount < 0) throw new KitError('invalid', '금액을 확인해 주세요.');
+        await save(W.doc, { kind: k.value, title: clean(t.value, 80) || (timed || !days.hidden ? DOCS[k.value as Doc['kind']] : need(t.value, '제목을', 80)), body: clean(b.value, 3000), line: signers, ...(days.hidden && !timed ? {} : { from: a, to: z }), ...(!days.hidden && how.value ? { how: how.value } : {}), ...(amount ? { amount } : {}) });
+        toast('결재를 올렸어요.');
+      });
+    };
+    const fresh = () => applyFix(clockOf(r), okOf('fix').sort((a, b) => a.at - b.at)), time_ = { c, r, me, boss, all, set, name: n, shift: on('clock') ? fresh() : [], fresh, leave: off, over: okOf('over'), now, redraw, setup, ask: on('doc') ? askDoc : null };
 
     if (tab === '') {
       const due = tasks.filter((t) => t.to.includes(me) && t.state !== 'done' && t.due && dayOf(t.due) <= today), soon = plan.filter((b) => !b.lost && b.end > now && dayOf(b.start) <= today), line = (k: Part, t: string) => on(k) ? h('button', { type: 'button', class: 'wk-line', onclick: go(k) }, t) : null;
-      add(card('오늘 챙길 일', line('task', due.length ? `오늘까지 할 일 ${due.length}개` : '오늘까지인 할 일이 없어요'), line('doc', turn.length ? `내가 결재할 문서 ${turn.length}개` : '결재할 문서가 없어요'), line('book', soon.length ? `오늘 일정 ${soon.length}개` : '오늘 일정이 없어요'), away.length ? h('p', {}, raw(`오늘 쉬는 사람: ${away.map((d) => n(d.by)).join(', ')}`)) : null),
-        on('clock') ? card('출퇴근', h('p', {}, working ? `${clockName(working.in)}에 출근했어요.` : '아직 출근 전이에요.'), punch()) : null);
+      add(card('오늘 챙길 일', line('task', due.length ? `오늘까지 할 일 ${due.length}개` : '오늘까지인 할 일이 없어요'), line('doc', turn.length ? `내가 결재할 문서 ${turn.length}개` : '결재할 문서가 없어요'), line('book', soon.length ? `오늘 일정 ${soon.length}개` : '오늘 일정이 없어요'), away.length ? h('p', {}, raw(`오늘 쉬는 사람: ${away.map((d) => n(d.by) + (d.how === 'am' ? ` (${tr('오전 반차')})` : d.how === 'pm' ? ` (${tr('오후 반차')})` : '')).join(', ')}`)) : null),
+        on('clock') ? card('출퇴근', punchBox(time_, code, () => { code = ''; })) : null);
       const q = readQuiet(r.mine.get(W_QUIET));
       if (set.kind !== 'me') add(card('퇴근 뒤 조용히', h('p', {}, q.on ? `${hm(q.from)}부터 ${hm(q.to)}까지${q.weekend ? ', 주말은 온종일' : ''} 이 공간의 알림을 울리지 않아요.` : '정한 시간에는 이 공간과 업무 대화방의 알림을 울리지 않아요.'), action(q.on ? '시간 바꾸기' : '켜기', async () => {
         const a = pick('time', '조용해지는 시각', hm(q.from)), b = pick('time', '다시 울리는 시각', hm(q.to)), o = h('input', { type: 'checkbox' }), w = h('input', { type: 'checkbox' }); o.checked = true; w.checked = q.weekend;
@@ -105,31 +128,14 @@ export function workPage(id?: string, first = '') {
           const t = field(ok ? '한마디 (선택)' : '반려하는 까닭', 100);
           dialog(ok ? '승인할까요?' : '반려할까요?', [h('p', {}, raw(d.title)), t], async () => { const note = ok ? clean(t.value, 100) : need(t.value, '까닭을'); await save(W.sign, { ok, note, seal: await sealOf(d) }, d.key); });
         });
-        return h('li', {}, h('div', {}, h('b', {}, raw(d.title)), h('small', {}, raw([DOCS[d.kind], n(d.by), d.amount ? `${d.amount.toLocaleString('ko-KR')}원` : '', d.from ? `${dayName(d.from)}부터 ${dayName(d.to)}까지` : ''].filter(Boolean).join(' · '))), d.body ? h('p', {}, raw(d.body)) : null,
+        return h('li', {}, h('div', {}, h('b', {}, raw(d.title)), h('small', {}, raw([DOCS[d.kind], n(d.by), d.amount ? `${d.amount.toLocaleString('ko-KR')}원` : '', d.how ? tr({ am: '오전 반차', pm: '오후 반차', off: '연차에서 빼지 않는 휴가' }[d.how]) : '', d.from ? d.kind === 'fix' || d.kind === 'over' ? `${dayName(d.from)} ${clockName(d.from)} ~ ${clockName(d.to)}` : dayOf(d.from) === dayOf(d.to) ? dayName(d.from) : `${dayName(d.from)}부터 ${dayName(d.to)}까지` : ''].filter(Boolean).join(' · '))), d.body ? h('p', {}, raw(d.body)) : null,
           h('ol', { class: 'wk-sign' }, ...d.line.map((u) => { const x = s?.done.find((y) => y.user === u); return h('li', { 'data-s': x ? x.ok ? 'ok' : 'no' : '' }, raw(n(u)), x ? h('small', {}, raw(`${x.ok ? '승인' : '반려'}${x.note ? `: ${x.note}` : ''}`)) : null); })), s?.stale ? none('결재한 뒤 내용이 바뀌어 다시 결재해야 해요.') : null),
         h('div', { class: 'club-row' }, h('span', { class: 'wk-tag', 'data-s': s?.state ?? '' }, raw(label)), ...(s?.next === me ? [sign(true), sign(false)] : []), d.by === me && s && !s.done.length ? drop(W.doc, idOf(d), '이 문서를 지울까요?') : null));
       };
-      add(action('결재 올리기', async () => {
-        const k = select('문서 종류', Object.entries(DOCS), 'leave'), t = field('제목', 80), b = field('내용', 3000, true), from = pick('date', '첫날'), to = pick('date', '마지막 날'), won = h('input', { type: 'number', class: 'inp', min: 0, inputmode: 'numeric', 'aria-label': '금액 (원)', placeholder: '금액 (원)' });
-        const line = [1, 2, 3].map((i) => select(`${i}번째 결재`, [['', i === 1 ? '고르세요' : '없음'], ...mates])), days = h('div', { class: 'wk-two' }, h('label', {}, '첫날', from), h('label', {}, '마지막 날', to));
-        const shape = () => { days.hidden = k.value !== 'leave'; won.hidden = k.value !== 'spend' && k.value !== 'buy'; }; k.onchange = shape; shape();
-        dialog('결재 올리기', [k, t, days, won, b, ...line.map((x, i) => h('label', {}, `${i + 1}번째 결재`, x))], async () => {
-          const signers = [...new Set(line.map((x) => x.value).filter(Boolean))], a = kst(from.value), z = kst(to.value, true), amount = won.hidden ? 0 : Number(won.value || 0);
-          if (!signers.length) throw new KitError('required', '결재할 사람을 골라 주세요.');
-          if (!days.hidden && (!a || z < a)) throw new KitError('invalid', '쉬는 날짜를 확인해 주세요.');
-          if (!Number.isSafeInteger(amount) || amount < 0) throw new KitError('invalid', '금액을 확인해 주세요.');
-          await save(W.doc, { kind: k.value, title: need(t.value, '제목을', 80), body: clean(b.value, 3000), line: signers, ...(days.hidden ? {} : { from: a, to: z }), ...(amount ? { amount } : {}) });
-        });
-      }, 'btn--primary'), turn.length ? card('내 차례', rows(turn.map(view))) : null, card('모든 문서', docs.length ? rows(docs.filter((d) => !turn.includes(d)).map(view)) : none('올린 문서가 없어요.')));
+      add(action('결재 올리기', () => askDoc(), 'btn--primary'), turn.length ? card('내 차례', rows(turn.map(view))) : null, card('모든 문서', docs.length ? rows(docs.filter((d) => !turn.includes(d)).map(view)) : none('올린 문서가 없어요.')));
     }
 
-    if (tab === 'clock') {
-      const d = new Date(now + 9 * 3_600_000), edge = (m: number) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, 1) - 9 * 3_600_000, from = edge(month), to = edge(month + 1), long = (ms: number) => `${Math.floor(ms / 3_600_000)}시간 ${Math.floor(ms / 60_000) % 60}분`, move = (step: number) => async () => { month += step; redraw(); };
-      add(card('오늘', punch()), h('div', { class: 'wk-month' }, action('이전 달', move(-1)), h('b', {}, fmt(from, { year: 'numeric', month: 'long' })), month < 0 ? action('다음 달', move(1)) : null), ...(boss ? all : [me]).map((u) => {
-        const x = shift.filter((y) => y.user === u && y.in >= from && y.in < to), rest = off.filter((y) => y.by === u && y.from < to && y.to >= from);
-        return h('details', { class: 'wk-card' }, h('summary', {}, raw(n(u)), h('small', {}, `${new Set(x.map((y) => y.day)).size}일 · ${long(hours(x))}`)), ...x.map((y) => h('p', {}, `${dayName(y.in)} ${clockName(y.in)}부터 ${y.out ? `${clockName(y.out)}까지` : '(퇴근 기록 없음)'}`)), ...rest.map((y) => h('p', {}, `휴가 ${dayName(y.from)}부터 ${dayName(y.to)}까지`)), x.length + rest.length ? null : none('기록이 없어요.'));
-      }), none('출퇴근 시각은 서버가 적어요. 이 화면에서 다른 사람의 기록은 관리자에게만 보여요.'), r.prev ? action('지난 기록 더 불러오기', () => c.older(r)) : null);
-    }
+    if (tab === 'clock') add(...clockTab(time_, code, () => { code = ''; }));
 
     if (tab === 'book') {
       const item = (at: number, title: string, sub: string, ...more: (HTMLElement | null)[]) => ({ at, el: h('li', {}, h('div', {}, h('b', {}, raw(title)), h('small', {}, raw(sub))), ...more) });
@@ -187,7 +193,7 @@ export function workPage(id?: string, first = '') {
       const hit = all.filter((u) => `${n(u)} ${of(u).dept} ${of(u).title}`.toLowerCase().includes(find.toLowerCase())), rest = hit.filter((u) => !set.depts.some((d) => d.name === of(u).dept));
       const line = (u: string) => h('li', {}, who(r, u, raw([of(u).title, away.some((d) => d.by === u) ? '오늘 휴가' : ''].filter(Boolean).join(' · '))), h('div', { class: 'club-row' }, u === me ? null : action('대화', async () => { location.hash = roomHref(await c.openDm(u)); }), boss ? action('부서·직함', async () => {
         const d = select('부서', [['', '부서 없음'], ...set.depts.map((x): [string, string] => [x.name, x.name])], of(u).dept), t = field('직함', 30); t.value = of(u).title;
-        dialog('부서와 직함', [d, t], async () => { await setup({ people: { ...set.people, [u]: { dept: d.value, title: clean(t.value, 30) } } }); });
+        dialog('부서와 직함', [d, t], async () => { await setup({ people: { ...set.people, [u]: { ...of(u), dept: d.value, title: clean(t.value, 30) } } }); });
       }) : null));
       add(q, ...tree(set.depts).map((d) => { const mine = hit.filter((u) => of(u).dept === d.name); return h('section', { class: 'wk-dept', style: `--d:${Math.min(d.depth, 4)}` }, h('h3', {}, raw(d.name), h('small', {}, `${mine.length}명`)), rows(mine.map(line))); }), rest.length ? h('section', {}, set.depts.length ? h('h3', {}, '부서 없음') : null, rows(rest.map(line))) : null);
     }
@@ -195,6 +201,7 @@ export function workPage(id?: string, first = '') {
     if (tab === 'admin') {
       const parts = Object.keys(PARTS) as Part[], last = set.depts.at(-1)?.name;
       add(card('쓰는 기능', h('div', { class: 'wk-pick' }, ...parts.map((p) => { const x = h('input', { type: 'checkbox' }); x.checked = on(p); x.onchange = () => { void setup({ on: parts.filter((y) => y === p ? x.checked : on(y)) }).catch(() => { x.checked = !x.checked; toast('바꾸지 못했어요.', 'err'); }); }; return h('label', {}, x, PARTS[p]); }))),
+        on('clock') ? card('근태 방식', h('div', { class: 'wk-pick' }, ...([['qr', '매장 QR로 확인하고 출퇴근하기', set.qr], ['rest', '쉬는 시간을 빼고 셈하기', set.rest]] as const).map(([key, t, v]) => { const x = h('input', { type: 'checkbox' }); x.checked = v; x.onchange = () => { void setup({ [key]: x.checked }).catch(() => { x.checked = !x.checked; toast('바꾸지 못했어요.', 'err'); }); }; return h('label', {}, x, t); })), none('매장 QR은 근태 화면에서 띄워요.')) : null,
         card('부서', h('p', {}, raw(set.depts.map((d) => d.up ? `${d.name} (${d.up})` : d.name).join(', ') || tr('아직 없어요.'))), h('div', { class: 'club-row' }, action('부서 더하기', async () => {
           const t = field('부서 이름', 30), up = select('위 부서', [['', '맨 위'], ...set.depts.map((d): [string, string] => [d.name, d.name])]);
           dialog('부서 더하기', [t, h('label', {}, '위 부서', up)], async () => { const name = need(t.value, '부서 이름을', 30); if (set.depts.some((d) => d.name === name)) throw new KitError('invalid', '이미 있는 부서예요.'); await setup({ depts: [...set.depts, { name, up: up.value }] }); });

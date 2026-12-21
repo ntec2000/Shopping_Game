@@ -13,3 +13,8 @@
 .wk-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .wk-card summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-weight: 700; cursor: pointer; }
 .wk-dept { padding-inline-start: calc(var(--d, 0) * 16px); } .wk-dept h3 { display: flex; gap: 8px; align-items: baseline; }
 .wk .pc-pills { flex-wrap: wrap; overflow: visible; } .wk-two label { display: grid; gap: 4px; min-width: 0; } .wk-rows > li > .btn { justify-self: start; }
+.wk-punch { display: grid; gap: 10px; } .wk .wk-now li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .wk .wk-now li small { grid-column: 1 / -1; } .wk .wk-now li small:empty { display: none; }
+.wk .wk-day { display: flex; flex-wrap: wrap; gap: 4px 16px; } .wk-day [data-me=true] { font-weight: 700; } .wk .wk-warn { padding: 10px 12px; border-radius: 12px; background: #fff0c9; color: #6b4300; font-weight: 700; }
+.wk-qr { display: grid; justify-items: center; gap: 12px; } .wk-qr img { width: min(70vw, 320px); height: auto; border-radius: 12px; background: #fff; image-rendering: pixelated; } .wk-qr b { font-size: 1.75rem; letter-spacing: .12em; }
+.wk-dows { grid-template-columns: repeat(4, 1fr); } .wk-dows legend { grid-column: 1 / -1; } .wk-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.wk-month .btn { flex: none; white-space: nowrap; }

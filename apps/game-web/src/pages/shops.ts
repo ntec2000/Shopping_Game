@@ -2,6 +2,7 @@
  * 가게 톡: 사장님이 여는 공개 가게방. 손님은 들어가지 않고도 가게를 볼 수 있고, 단골이 되면(방에 들어가면) 특가 알림을 받는다.
  * 예약과 견적은 사장님과의 1:1 대화에서 주고받아 다른 손님에게 보이지 않는다.
  */
+import { readQr } from '../ui/qr.ts';
 import '../club.css';
 import '../shops.css';
 import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
@@ -142,8 +143,8 @@ export function checkCode(c: MatrixClient) {
   };
   file.onchange = () => void (async () => {
     const f = file.files?.[0]; file.value = ''; if (!f) return;
-    const K = (window as unknown as { BarcodeDetector?: new (o: object) => { detect(x: ImageBitmap): Promise<{ rawValue: string }[]> } }).BarcodeDetector, pic = K && await createImageBitmap(f).catch(() => null), got = pic ? await new K!({ formats: ['qr_code'] }).detect(pic).catch(() => []) : []; pic?.close();
-    if (!got[0]) { toast('QR을 읽지 못했어요. 아래 번호를 적어 주세요.', 'err'); return; } code.value = got[0].rawValue.slice(0, 12); await find();
+    const got = await readQr(f);
+    if (!got) { toast('QR을 읽지 못했어요. 아래 번호를 적어 주세요.', 'err'); return; } code.value = got.slice(0, 12); await find();
   })();
   openModal(h('section', { class: 'sheet talk-ask sh' }, h('h2', {}, '예약 확인하기'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => file.click() }, 'QR 사진 찍기'), file, code, action('찾기', find, 'btn--block'), out), { label: '예약 확인하기' });
 }

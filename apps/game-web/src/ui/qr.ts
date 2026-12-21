@@ -10,6 +10,12 @@ export function qrImg(text: string, label: string, size = 160) {
   return img;
 }
 
+/** 사진 속 QR의 글. 읽지 못하는 기기나 사진이면 빈 글 */
+export async function readQr(f: Blob): Promise<string> {
+  const K = (window as unknown as { BarcodeDetector?: new (o: object) => { detect(x: ImageBitmap): Promise<{ rawValue: string }[]> } }).BarcodeDetector, pic = K && await createImageBitmap(f).catch(() => null);
+  const got = pic ? await new K!({ formats: ['qr_code'] }).detect(pic).catch(() => []) : []; pic?.close(); return got[0]?.rawValue ?? '';
+}
+
 /** 넓은 화면(PC)에서만 보이는 "휴대폰으로 열기" */
 export function openOnPhone() {
   const url = `${location.origin}${location.pathname}`;

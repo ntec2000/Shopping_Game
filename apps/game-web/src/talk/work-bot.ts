@@ -6,7 +6,8 @@
 import { kindOf, sharedOf, stateOf, type MatrixClient, type Room } from './matrix.ts';
 import { delayedAction } from './kit/schedule.ts';
 import { txnId } from './session.ts';
-import { books, botDue, botNext, dayOf, digest, docOf, docState, readSet, sealOf, staleWork, tasksOf, W, W_BOT, W_SET, type Bot, type Entry } from './work-data.ts';
+import { books, botDue, botNext, dayOf, digest, docOf, docState, readSet, sealOf, staleWork, shifts, tasksOf, W, W_BOT, W_CLOCK, W_SET, type Bot, type Doc, type Entry, type Shift } from './work-data.ts';
+import { forgot, planKey, planOn, readPlan, W_OK, W_PLAN } from './work-time.ts';
 
 export const entries = (r: Room, type: string): Entry[] => sharedOf(r, type).map((e) => ({ id: e.state_key, by: e.sender, at: e.origin_server_ts, v: e.content }));
 /** 오늘 업무를 글로. 휴가는 결재가 끝난 것만 */
@@ -14,6 +15,33 @@ export async function todayText(r: Room, now: number): Promise<string> {
   const name = (u: string) => r.members[u]?.name.slice(0, 80) || u.slice(1).split(':')[0]!, today = dayOf(now), signs = entries(r, W.sign), away: string[] = [];
   for (const d of entries(r, W.doc).map(docOf)) if (d.kind === 'leave' && dayOf(d.from) <= today && dayOf(d.to) >= today && docState(d, await sealOf(d), signs).state === 'ok') away.push(name(d.by));
   return digest(now, tasksOf(entries(r, W.task), entries(r, W.done)), books(entries(r, W.book)), away, name);
+}
+/** 그 시각까지의 기록을 받았는지 */
+export const loaded = (r: Room, since: number) => !r.prev || Math.min(...r.msgs.map((m) => m.ts), ...r.extra.map((e) => e.origin_server_ts), Date.now()) <= since;
+const loading = new Set<string>();
+/** 지난 기록을 그 시각까지 받는다(한 번에 40쪽까지). 다 받았으면 true */
+export async function loadSince(c: MatrixClient, r: Room, since: number): Promise<boolean> {
+  if (loading.has(r.id)) return false; loading.add(r.id);
+  try { for (let i = 0; i < 40 && !loaded(r, since); i++) await c.older(r); return loaded(r, since); } finally { loading.delete(r.id); }
+}
+/** 출퇴근 글을 짝짓는다. 매장 확인은 관리자가 올린 것만 센다 */
+export function clockOf(r: Room): Shift[] {
+  const pl = stateOf(r, 'm.room.power_levels') as { users?: Record<string, number>; users_default?: number }, boss = (u: string) => (pl.users?.[u] ?? pl.users_default ?? 0) >= 50, evs = r.extra.filter((e) => !e.redacted);
+  const ok = new Set(evs.filter((e) => e.type === W_OK && boss(e.sender)).map((e) => String(e.content.ref)));
+  return shifts(evs.filter((e) => e.type === W_CLOCK).map((e) => ({ sender: e.sender, at: e.origin_server_ts, v: e.content.v, id: e.event_id, away: e.content.away })), ok);
+}
+const okDocs = async (r: Room, kind: Doc['kind'], by: string) => { const signs = entries(r, W.sign), out: Doc[] = []; for (const d of entries(r, W.doc).map(docOf)) if (d.kind === kind && d.by === by && docState(d, await sealOf(d), signs).state === 'ok') out.push(d); return out; };
+/** 근무표가 있는데 출근이나 퇴근을 적지 않았으면 한 번 알린다. shortcut: 앱이 열려 있을 때만, 푸시 서버가 근무표를 알게 되면 서버가 보낸다 */
+export async function remindClock(c: MatrixClient, tell: (text: string, room: string) => void, now = Date.now()): Promise<void> {
+  const me = c.session.userId;
+  for (const r of c.rooms.values()) {
+    if (r.invite || r.encrypted || kindOf(r) !== 'work' || !readSet(stateOf(r, W_SET)).on.includes('clock')) continue;
+    const p = readPlan(stateOf(r, W_PLAN, planKey(me))), day = dayOf(now); if (!planOn(p, day) && !planOn(p, day - 1)) continue;
+    if (!loaded(r, now - 2 * 86_400_000) && !await loadSince(c, r, now - 2 * 86_400_000).catch(() => false)) continue; // 기록을 다 모르면 잊었다고 하지 않는다
+    const f = forgot(me, clockOf(r), p, await okDocs(r, 'leave', me), now), k = 'kkb-forgot'; if (!f) continue;
+    const mark = `${r.id}|${f.key}`; try { if (localStorage.getItem(k) === mark) continue; localStorage.setItem(k, mark); } catch { return; }
+    tell(f.v === 'in' ? '출근을 적었나요? 근무 시작 시각이 지났어요.' : '퇴근을 적었나요? 근무 끝 시각이 지났어요.', r.id);
+  }
 }
 interface Queued { delay_id: string; room_id: string; delay: number; running_since: number; content: Record<string, unknown> }
 const LIST = '/_matrix/client/unstable/org.matrix.msc4140/delayed_events', planned = new Map<string, string>();

@@ -89,8 +89,8 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/music') return [route, lazy('음악', () => import('./pages/music.ts').then((x) => x.musicPage()))];
     if (route === '#/interpret') return [route, lazy('통역 대화', () => import('./pages/interpret.ts').then((x) => x.interpretPage()))];
     if (route === '#/ai') return [route, lazy('AI 비서', () => import('./pages/ai.ts').then((x) => x.aiPage()))];
-    const wk = /^#\/work(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
-    if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined)))]; }
+    const wk = /^#\/work(?:\/([\w%.~!'()*-]+)(?:\/in\/([A-HJ-NP-Z2-9]{8}))?)?$/.exec(route!);
+    if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined, wk[2] ? 'clock' : '', wk[2])))]; }
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
     if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
