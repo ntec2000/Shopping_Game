@@ -45,6 +45,17 @@ $v->adminSave($good, gmdate('Y-m-d H:i:s', time() - 60));
 $check(!in_array($id, $ids(), true) && $start($id) === '404', '기간이 끝난 영상');
 $v->adminSave($good, gmdate('Y-m-d H:i:s', time() + 3600));
 $check($start($id) === 'OK', '기간이 남은 영상');
+// 다른 기기에서 시작하면 기존 세션은 더 이상 적립할 수 없고, 다른 사람도 사용할 수 없다.
+$oldSession = $v->start($user, $id)['id'];
+$newSession = $v->start($user, $id)['id'];
+try {
+    $v->heartbeat($user, $oldSession, ['seq' => 1, 'state' => 'playing', 'positionMs' => 0]);
+    $check(false, '이전 세션 종료');
+} catch (ApiError $e) { $check($e->codeName === 'SESSION_ENDED', '이전 세션 종료'); }
+try {
+    $v->heartbeat('00000000-0000-4000-8000-0000000a0002', $newSession, ['seq' => 1, 'state' => 'playing', 'positionMs' => 0]);
+    $check(false, '다른 사람 세션 접근 불가');
+} catch (ApiError $e) { $check($e->status === 404, '다른 사람 세션 접근 불가'); }
 // 보는 중에 숨기면 적립하지 않고, 다시 공개하면 적립한다
 $sid = $v->start($user, $id)['id'];
 $beat = function (int $seq, int $pos) use ($v, $db, $user, $sid): int {

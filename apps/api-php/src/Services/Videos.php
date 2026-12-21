@@ -106,10 +106,12 @@ final class Videos
             throw ApiError::badRequest('INVALID_HEARTBEAT', '재생 정보가 올바르지 않아요');
         }
         return $this->db->tx(function () use ($userId, $sessionId, $seq, $state, $pos) {
+            // start() also locks the wallet before changing sessions. Keep the same
+            // order here so concurrent starts and heartbeats cannot deadlock.
+            $this->ledger->lockWallet($userId);
             $s = $this->db->one('SELECT s.*, v.duration_ms, v.campaign_id, v.title FROM kg_video_sessions s JOIN kg_video_assets v ON v.id = s.video_id WHERE s.id = ? AND s.user_id = ? FOR UPDATE', [$sessionId, $userId]);
             if (!$s) throw ApiError::notFound('세션이 없어요');
             if ((int) $s['ended'] === 1) throw ApiError::conflict('SESSION_ENDED', '다른 화면에서 재생 중이에요');
-            $w = $this->ledger->lockWallet($userId);
             if ($seq <= (int) $s['last_seq']) return $this->result($userId, 0, $s['video_id']); // 재전송·순번 역전: 적립 없음
 
             $now = $this->db->nowMs();
