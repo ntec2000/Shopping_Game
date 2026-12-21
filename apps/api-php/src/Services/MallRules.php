@@ -102,7 +102,15 @@ final class MallRules
             if (isset($had[$id])) { $out[$id] = $had[$id]; continue; }
             $x = ['id' => $newId(), 'title' => self::line($c['title'] ?? '', 30), 'off' => self::int($c['off'] ?? null, 100, self::WON, 0), 'pct' => self::int($c['pct'] ?? null, 1, 90, 0),
                 'max' => self::int($c['max'] ?? null, 0, self::WON, 0), 'min' => self::int($c['min'] ?? null, 0, self::WON, 0), 'until' => self::int($c['until'] ?? null, $now, $now + 366 * self::DAY, 0)];
-            if ($x['title'] === '' || ($x['off'] > 0) === ($x['pct'] > 0) || !$x['until']) throw ApiError::badRequest('BAD_COUPON', '할인권 이름과 할인 값을 확인해 주세요.');
+            $kind = $c['kind'] ?? 'regular';
+            if (!in_array($kind,['regular','first','tier','shipping'],true)) throw ApiError::badRequest('BAD_COUPON','할인 종류를 확인해 주세요');
+            $x['kind'] = $kind;
+            if ($kind === 'tier') {
+                $x['spendFrom'] = self::int($c['spendFrom'] ?? null,1,PHP_INT_MAX,0);
+                if (!$x['spendFrom']) throw ApiError::badRequest('BAD_COUPON','등급 기준을 확인해 주세요');
+            }
+            $badDiscount = $kind === 'shipping' ? (($c['off'] ?? 0)!==0 || ($c['pct'] ?? 0)!==0) : (($x['off'] > 0) === ($x['pct'] > 0));
+            if ($x['title'] === '' || $badDiscount || !$x['until']) throw ApiError::badRequest('BAD_COUPON', '할인권 이름과 할인 값을 확인해 주세요.');
             $out[$x['id']] = $x;
         }
         return array_values($out);

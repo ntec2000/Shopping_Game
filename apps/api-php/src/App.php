@@ -309,6 +309,7 @@ final class App
             ['GET', '#^/v1/mall/showcase$#D', fn ($u) => $this->mall->showcase($u,false)],
             ['GET', '#^/v1/mall/review/showcase$#D', fn ($u) => $this->mall->showcase($u,true)],
             ['POST', '#^/v1/mall/review/showcase$#D', fn ($u) => $this->mall->showcase($u,true,$body())],
+            ['GET', '#^/v1/mall/benefits$#D', fn ($u) => $this->mall->benefits($u,$req->query['shopId'] ?? null)],
             ['GET', '#^/v1/mall/review/orders$#D', fn ($u) => $this->mall->reviewOrders($u, $req->query)],
             ['GET', '#^/v1/mall/review$#D', fn ($u) => $this->mall->waiting($u)],
             ['POST', '#^/v1/mall/review/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->mall->decide($u, $a, $body())],

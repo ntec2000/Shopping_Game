@@ -124,6 +124,25 @@ $route = '/v1/mall/orders';
 $check($r($buyer,'POST',$route,$cart)[1]['code'] === 'NO_SHIPPING', '배송 미지원 가게');
 $check($r($seller,'POST','/v1/mall/shop',['shipping'=>$policy]+$shop+$S)[0] === 200,'배송 정책 설정');
 $check($r($buyer,'POST',$route,['expectTotal'=>10000]+$cart)[1]['code'] === 'PRICE_CHANGED' && $stock()['작음'] === 3,'제주 추가 요금과 재고 롤백');
+$offers = [$shop['coupons'][0]];
+foreach (['first','shipping','tier'] as $kind) {
+    $offers[] = ['kind'=>$kind,'off'=>$kind==='shipping'?0:1000,'spendFrom'=>10000] + $shop['coupons'][0];
+}
+$issued = $r($seller,'POST','/v1/mall/shop',['shipping'=>$policy,'coupons'=>$offers]+$shop+$S)[1]['coupons'];
+[, $first,$free,$tier] = array_column($issued,'id');
+foreach ([$first,$free,$tier] as $offer) $check($r($buyer,'POST',"/v1/mall/coupons/$offer/claim",[])[0]===200,'종류별 발급');
+$benefits = fn() => $getMall('/benefits',['shopId'=>$S['id']])[1];
+$check($benefits()===['first'=>true,'spent'=>0],'첫 구매 자격');
+$tryCoupon = fn($coupon,$amount) => $r($buyer,'POST',$route,['couponId'=>$coupon,'expectTotal'=>$amount]+$cart);
+$check($tryCoupon([$first,$free],9000)[0]===409 && $tryCoupon($tier,16000)[0]===409,'중복과 누적액 미달 차단');
+$check($r($buyer,'POST',$route,$order(['couponId'=>$free]))[0]===409,'픽업 배송 할인 거절');
+$intro = $tryCoupon($first,16000)[1];
+$check($intro['off']===1000 && !$benefits()['first'],'첫 구매 할인과 무료 기준 재계산');
+$r($buyer,'POST',"$route/{$intro['id']}/cancel",[]);
+$zero = $tryCoupon($free,10000)[1];
+$check($zero['off']===4000 && $zero['total']===10000 && $tryCoupon($first,16000)[0]===409,'지역 배송비 전액 할인과 첫 구매 재검사');
+$r($buyer,'POST',"$route/{$zero['id']}/cancel",[]);
+$check($benefits()['first'],'취소 시 구매 자격 복구');
 $buyerOrders = fn() => array_column($r($buyer,'GET','/v1/orders')[1]['rows'],null,'id');
 $sellerOrders = fn() => array_column($r($seller,'GET','/v1/mall/mine')[1]['orders'],null,'id');
 $check($r($seller,'GET','/v1/mall/mine')[1]['can'] === ['personal','shipping'], '입점 후 기능 표시');
@@ -149,6 +168,10 @@ $check($change($buyer,'receive')[0] === 200 && $change($buyer,'exchange',['reaso
 $check($change($seller,'reship',$bill)[0] === 409 && $change($seller,'reship',['no'=>'009876543210']+$bill)[0] === 200,'교환 새 송장');
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'return',['reason'=>'파손'])[0] === 200,'반품 접수');
 $check($change($seller,'deny',['reason'=>'확인 요청'])[1]['status'] === 'delivered' && $stock()['작음'] === 1,'반품 거절 재고 유지');
+$check($benefits()['spent']===14000,'배송 완료 주문 누적액');
+$graded = $r($buyer,'POST',$route,$order(['couponId'=>$tier,'lines'=>[['id'=>$id,'key'=>'큼','qty'=>1]],'expectTotal'=>6000]))[1];
+$check(($graded['off']??0)===1000,'등급 할인');
+$r($buyer,'POST',"$route/{$graded['id']}/cancel",[]);
 $check($change($buyer,'return',['reason'=>'재검토'])[0] === 200,'반품 재신청');
 $check($change($seller,'approve')[1]['status'] === 'returned' && $change($seller,'approve')[0] === 409 && $stock()['작음'] === 3,'재고 중복 복구 방지');
 $cid = $r($seller, 'GET', '/v1/mall/mine')[1]['shop']['coupons'][0]['id'];

@@ -138,16 +138,27 @@ final class Mall
             }
             $this->db->run('UPDATE kg_mall_items SET data = ?, sold = sold + ? WHERE id = ?', [self::json($p), $n, $row['id']]);
         }
-        $cid = $b['couponId'] ?? ''; $off = 0;
+        $cid = $b['couponId'] ?? ''; $off = 0; $c = null; $freeShip = false;
         if ($cid !== '') {
             $c = is_string($cid) ? self::find($s['coupons'], $cid) : null;
-            if (!$c || !$this->db->one('SELECT 1 FROM kg_mall_claims WHERE coupon_id = ? AND user_id = ? AND order_id IS NULL FOR UPDATE', [$cid, $uid]) || ($off = MallRules::couponOff($c, $total, $now)) < 1) throw ApiError::conflict('COUPON_CHANGED', '이 할인권은 지금 쓸 수 없어요. 다시 골라 주세요.');
+            $invalid = ApiError::conflict('COUPON_CHANGED', '이 할인권은 지금 쓸 수 없어요. 다시 골라 주세요.');
+            if (!$c || $now >= $c['until'] || $total < $c['min']
+                || !$this->db->one('SELECT 1 FROM kg_mall_claims WHERE coupon_id = ? AND user_id = ? AND order_id IS NULL FOR UPDATE', [$cid, $uid])) throw $invalid;
+            $kind = $c['kind'] ?? 'regular';
+            if ($kind === 'first' && !$this->benefits($uid,$sid)['first']) throw $invalid;
+            if ($kind === 'tier' && $this->benefits($uid,$sid)['spent'] < $c['spendFrom']) throw $invalid;
+            $freeShip = $kind === 'shipping';
+            if (!$freeShip && ($off = MallRules::couponOff($c,$total,$now)) < 1) throw $invalid;
         }
         $shipping = null;
         if (array_key_exists('shipping', $b)) {
             if (isset($b['pickupAt']) || $uid === $shop['owner_id']) throw ApiError::badRequest('BAD_SHIPPING','배송 주문을 확인해 주세요.');
             $shipping = MallShipping::quote($s['shipping'] ?? null, $b['shipping'], $total - $off);
             $total += $shipping['total'];
+        }
+        if ($freeShip) {
+            $off = $shipping['total'] ?? 0;
+            if ($off < 1) throw $invalid;
         }
         if ($total - $off !== $b['expectTotal']) throw ApiError::conflict('PRICE_CHANGED', '값이 바뀌었어요. 다시 확인해 주세요.');
         $at = $code = null;
@@ -355,6 +366,17 @@ final class Mall
             WHERE s.status='APPROVED' AND i.status='open'
             AND LOCATE(LOWER(?),LOWER(JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name'))))=1 ORDER BY label LIMIT 10",[$q]);
         return ['rows'=>array_column($rows,'label')];
+    }
+
+    public function benefits(string $uid, mixed $shop): array
+    {
+        $this->talkId($uid);
+        if (!is_string($shop) || !preg_match('/^s[a-f0-9]{15}$/D',$shop))
+            throw ApiError::badRequest('BAD_SHOP','가게를 골라 주세요');
+        $row = $this->db->one("SELECT COUNT(*) n,
+            COALESCE(SUM(IF(status IN ('picked','delivered'),total,0)),0) spent
+            FROM kg_mall_orders WHERE user_id=? AND shop_id=? AND status NOT IN ('canceled','returned','noshow')",[$uid,$shop]);
+        return ['first'=>(int)$row['n']===0,'spent'=>(int)$row['spent']];
     }
 
     public function reviewOrders(string $uid, array $query): array
