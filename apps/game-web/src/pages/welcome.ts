@@ -116,7 +116,7 @@ export function welcomePage(): Page {
     all.box.onchange = () => { boxes.forEach((x) => { x.checked = all.box.checked; }); sync(); }; need.forEach((x) => { x.box.onchange = sync; });
     all.row.classList.add('is-all'); sync();
     const fact = (k: string, v: string | Node) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
-    show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
+    show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-login.svg', alt: '까까바톡 쇼핑게임' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
       h('dl', { class: 'wel-facts' }, fact('운영하는 곳', raw(CO.name)), fact('대화 보관', '까까바톡이 직접 운영하는 서버에 보관해요. 비밀 대화는 참여한 사람의 기기에서만 열려요.'),
         fact('로그인', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), fact('포인트', '활동하면 무료로 쌓이고 할인권으로 바꿔 써요. 현금으로는 바꿀 수 없어요.')),
       h('h2', {}, '약관 동의'), all.row, ...need.map((x) => x.row), ...opt.rows,
