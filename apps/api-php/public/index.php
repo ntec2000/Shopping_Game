@@ -72,6 +72,9 @@ $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
 $app->requireTalkLogin = (string) $conf('KG_REQUIRE_TALK_LOGIN', '0') === '1';
 if ($app->matrix) { $app->matrix->url = trim((string) $conf('KG_MATRIX_URL', '')); $app->matrix->serverName = trim((string) $conf('KG_MATRIX_SERVER_NAME', '')); }
+if ($auth instanceof GuestCookieAuth && ($app->requireTalkLogin || $app->matrix?->url !== '')) {
+    $auth->talkGate = Kkb\Services\TalkAccountGate::local($conf('KG_TALK_CONFIG', dirname($root) . '/talk-api-config.php'));
+}
 $app->admin->talk = new Kkb\Services\TalkRelay(trim((string) $conf('KG_TALK_ADMIN_URL', '')), (string) $conf('KG_TALK_ADMIN_SECRET', ''));
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
@@ -85,6 +88,7 @@ $app->admin->user = (string) $conf('KG_ADMIN_USER', '');
 $app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
 $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
+$app->videos->blockKey = $app->admin->secret;
 $app->raffle->secret = (string) $conf('KG_SECRET', '');
 $app->extras->secret = (string) $conf('KG_SECRET', '');
 $app->owner->secret = (string) $conf('KG_SECRET', '');

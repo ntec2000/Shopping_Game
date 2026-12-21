@@ -125,7 +125,7 @@ final class Stores
         $webp = function_exists('imagewebp');
         $file = $id . ($webp ? '.webp' : '.jpg');
         $ok = $webp ? imagewebp($img, $this->uploadDir . '/' . $file, 82) : imagejpeg($img, $this->uploadDir . '/' . $file, 85);
-        imagedestroy($img);
+        unset($img);
         if (!$ok) throw new ApiError(503, 'UPLOAD_FAILED', '사진을 저장하지 못했어요');
         return 'uploads/' . $file;
     }

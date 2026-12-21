@@ -61,6 +61,20 @@
 - 한 사람이 동시에 두 개를 보면 하나만 인정한다.
 - 막힌 시도는 이유와 함께 남기고, 관리자가 최근 100건을 볼 수 있다(`GET /v1/admin/reward-blocks`). 접속 주소는 원래 값 대신 열쇠를 섞은 해시로 30일만 둔다.
 
+## 1802 관리자 보완 (시험 전용, 0041)
+
+- GET /v1/admin/reward-blocks → {rows:[{at,reason,ipHash}]}. 최근 30일 안에 막힌 영상 적립 시도 100개. at은 밀리초, ipHash는 키가 없거나 접속 주소를 확인하지 못하면 null. 매일 db/maintenance/purge_reward_blocks.sql 실행.
+- GET /v1/shop-orders/hidden-gifts?shop=가게번호 → {goods:[상품번호]}. 선물 목록에서 뺄 번호들이다.
+- POST /v1/admin/shop-orders/gift-visibility 본문과 응답은 {shop,goods,hidden}. 관리자 로그인, X-KG-Admin과 Idempotency-Key 필수. 숨긴 상품이 든 새 선물 주문은 409 GIFT_HIDDEN. 과거 주문·반품은 유지한다.
+
 ## 끝났다고 볼 기준
 
 격리한 시험 DB에서 ① 상태 표의 되는 일과 안 되는 일 전부 ② 다른 사람의 주문 읽기와 바꾸기가 404 ③ 같은 `Idempotency-Key` 두 번 ④ 동시에 취소와 받기 ⑤ 금액 바꿔 보내기 ⑥ SQL 설치와 되돌리기가 통과하고, `docs/openapi.yaml`에 주소가 적혀 있으면 끝입니다.
+
+## 통합 관리자 목록
+
+기존 관리자 세션으로 GET /v1/admin/all-orders를 호출한다. source는 mall, store, talk 중 선택이며 생략하면 전체이다. channel, state, limit(기본 50, 최대 100), offset(기본 0)을 선택할 수 있다. 반품 요청은 state=returning이다. rows는 source, id, shop, channel, state, total, created(밀리초)를 담고 next는 다음 offset 또는 null이다. 수령 코드, 구매자, 주소, 메모는 노출하지 않는다. 읽기 전용이며 별도 상세 및 매출 API는 유지한다.
+
+## 12-21 19:05 가게 취소
+
+POST /v1/shop-orders/{id}/cancel에 빈 객체를 보낸다. 가게 주인은 accepted 또는 cooking 주문만 canceled로 바꿀 수 있다. placed는 기존 reject를 쓴다. 손님 예약 취소 시간 제한은 손님에게만 적용한다. 다른 계정은 404, 상태 불일치는 409다. 톡 가게는 별도 쇼핑몰 알림을 보내지 않는다.

@@ -23,7 +23,7 @@ final class ProductImage
         $dst = imagecreatetruecolor(max(1, (int) round($w * $k)), max(1, (int) round($h * $k)));
         imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
         imagecopyresampled($dst, $src, 0, 0, 0, 0, imagesx($dst), imagesy($dst), $w, $h);
-        imagedestroy($src);
+        unset($src);
         return $dst;
     }
 }

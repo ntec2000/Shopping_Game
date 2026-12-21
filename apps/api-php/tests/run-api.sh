@@ -38,6 +38,14 @@ mariadb -uroot "$DB" < ../../db/mariadb/0030_store_orders.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0031_auction2.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0032_goals.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0035_mall.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0036_shop_orders.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0037_mall_shipping.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0038_mall_review_photos.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0039_mall_showcase.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0040_mall_pricing.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0041_order_controls.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0042_review.sql
+php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
 PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
@@ -61,7 +69,11 @@ php tests/AuthTest.php
 php tests/MatrixAuthTest.php
 php tests/WithdrawTest.php
 php tests/OrderTest.php
+php tests/MallSellerTest.php
 php tests/MallTest.php
+php tests/ShopCreatorTest.php
+php tests/ShopOrderRulesTest.php
+php tests/ShopOrdersDbTest.php
 php tests/VideoAdTest.php
 php tests/StampQrTest.php
 php tests/GoalsTest.php

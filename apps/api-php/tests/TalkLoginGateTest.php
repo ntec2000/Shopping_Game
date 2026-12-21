@@ -10,9 +10,10 @@ use Kkb\Db;
 use Kkb\Http\Request;
 
 $db = (new ReflectionClass(Db::class))->newInstanceWithoutConstructor();
-$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
-$pdo->exec('CREATE TABLE kg_accounts (user_id TEXT PRIMARY KEY, token_version INTEGER NOT NULL)');
-$pdo->exec('CREATE TABLE kg_matrix_accounts (matrix_user_id TEXT PRIMARY KEY, user_id TEXT NOT NULL)');
+$dsn = getenv('KG_GATE_TEST_DSN') ?: 'sqlite::memory:';
+$pdo = new PDO($dsn, getenv('KG_GATE_TEST_USER') ?: null, getenv('KG_GATE_TEST_PASS') ?: null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+$pdo->exec('CREATE TABLE kg_accounts (user_id VARCHAR(255) PRIMARY KEY, token_version INTEGER NOT NULL)');
+$pdo->exec('CREATE TABLE kg_matrix_accounts (matrix_user_id VARCHAR(255) PRIMARY KEY, user_id VARCHAR(255) NOT NULL)');
 $pdo->exec("INSERT INTO kg_accounts VALUES ('guest', 1), ('linked', 1)");
 $pdo->exec("INSERT INTO kg_matrix_accounts VALUES ('@linked:example.test', 'linked')");
 (fn ($value) => $this->pdo = $value)->call($db, $pdo);

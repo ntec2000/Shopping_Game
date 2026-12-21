@@ -23,6 +23,24 @@ final class Videos
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
 
+    public string $blockKey = '';
+
+    public function blocked(string $reason): int
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        $hash = strlen($this->blockKey) >= 32 && filter_var($ip, FILTER_VALIDATE_IP)
+            ? hash_hmac('sha256', 'reward-block|'.$ip, $this->blockKey) : null;
+        $this->db->run('INSERT INTO kg_reward_blocks (at_ms,reason,ip_hash) VALUES (?,?,?)', [$this->db->nowMs(),$reason,$hash]);
+        return 0;
+    }
+
+    public function blocks(): array
+    {
+        $rows = $this->db->all('SELECT at_ms,reason,ip_hash FROM kg_reward_blocks WHERE at_ms>=? ORDER BY at_ms DESC,id DESC LIMIT 100',
+            [$this->db->nowMs()-30*86400000]);
+        return ['rows'=>array_map(fn($r)=>['at'=>(int)$r['at_ms'],'reason'=>$r['reason'],'ipHash'=>$r['ip_hash']], $rows)];
+    }
+
     private function open(): string { return self::OPEN . ($this->needFile ? ' AND v.hls_url IS NOT NULL' : ''); }
 
     /** 관리자: 등록한 영상(본 사람 수·지급 포인트)과 폴더에 있는 파일 */
@@ -106,11 +124,13 @@ final class Videos
             throw ApiError::badRequest('INVALID_HEARTBEAT', '재생 정보가 올바르지 않아요');
         }
         return $this->db->tx(function () use ($userId, $sessionId, $seq, $state, $pos) {
+            // start() also locks the wallet before changing sessions. Keep the same
+            // order here so concurrent starts and heartbeats cannot deadlock.
+            $this->ledger->lockWallet($userId);
             $s = $this->db->one('SELECT s.*, v.duration_ms, v.campaign_id, v.title FROM kg_video_sessions s JOIN kg_video_assets v ON v.id = s.video_id WHERE s.id = ? AND s.user_id = ? FOR UPDATE', [$sessionId, $userId]);
             if (!$s) throw ApiError::notFound('세션이 없어요');
             if ((int) $s['ended'] === 1) throw ApiError::conflict('SESSION_ENDED', '다른 화면에서 재생 중이에요');
-            $w = $this->ledger->lockWallet($userId);
-            if ($seq <= (int) $s['last_seq']) return $this->result($userId, 0, $s['video_id']); // 재전송·순번 역전: 적립 없음
+            if ($seq <= (int) $s['last_seq']) return $this->result($userId, $this->blocked('REPLAY'), $s['video_id']); // 재전송·순번 역전: 적립 없음
 
             $now = $this->db->nowMs();
             $pos = min($pos, (int) $s['duration_ms']);
@@ -121,9 +141,10 @@ final class Videos
             if ($s['last_state'] === 'playing' && in_array($state, ['playing', 'ended'], true)
                 && $elapsed <= (int) $this->cfg->get('video.sessionIdleMs')) { // 오래 끊긴 구간은 불인정
                 $dPos = $pos - $lastPos;
-                if ($dPos > 0 && $dPos <= $elapsed + $tol) $gained = $this->addInterval($userId, $s['video_id'], $lastPos, $pos);
+                if ($dPos > $elapsed + $tol) $this->blocked('POSITION_JUMP');
+                elseif ($dPos > 0 && $elapsed > 0) $gained = $this->addInterval($userId, $s['video_id'], $lastPos, min($pos, $lastPos+$elapsed));
             }
-            $this->db->run('UPDATE kg_video_sessions SET last_seq = ?, last_state = ?, last_position_ms = ?, last_seen_at = ? WHERE id = ?', [$seq, $state, $pos, Db::msToDt($now), $sessionId]);
+            $this->db->run('UPDATE kg_video_sessions SET ended = ?, last_seq = ?, last_state = ?, last_position_ms = ?, last_seen_at = ? WHERE id = ?', [(int)($state === 'ended'), $seq, $state, $pos, Db::msToDt($now), $sessionId]);
             $credited = $gained > 0 ? $this->complete($userId, $s, Db::kstDay($now)) : 0;
             return $this->result($userId, $credited, $s['video_id']);
         });
@@ -133,9 +154,8 @@ final class Videos
     {
         $s = $this->db->one('SELECT last_seq, ended, video_id FROM kg_video_sessions WHERE id = ? AND user_id = ?', [$sessionId, $userId]);
         if (!$s) throw ApiError::notFound('세션이 없어요');
-        if ((int) $s['ended'] === 1) return $this->result($userId, 0, $s['video_id']);
+        if ((int) $s['ended'] === 1) return $this->result($userId, $this->blocked('SESSION_ENDED'), $s['video_id']);
         $r = $this->heartbeat($userId, $sessionId, ['seq' => (int) $s['last_seq'] + 1, 'state' => 'ended', 'positionMs' => is_int($pos) ? $pos : 0]);
-        $this->db->run('UPDATE kg_video_sessions SET ended = 1 WHERE id = ? AND user_id = ?', [$sessionId, $userId]);
         return $r;
     }
 
@@ -172,10 +192,10 @@ final class Videos
     {
         $key = "video:done:{$s['video_id']}";
         if (!$this->db->one("SELECT 1 FROM kg_video_assets v WHERE v.id = ? AND {$this->open()}", [$s['video_id']])) return 0; // 보는 중에 내리거나 기간이 끝난 영상
-        if ($this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$userId, $key])) return 0;
+        if ($this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$userId, $key])) return $this->blocked('ALREADY_REWARDED');
         $seen = (int) $this->db->one('SELECT COALESCE(SUM(end_ms - start_ms), 0) s FROM kg_video_watch_intervals WHERE user_id = ? AND video_id = ?', [$userId, $s['video_id']])['s'];
         if ($seen * 1000 < (int) $s['duration_ms'] * (int) $this->cfg->get('video.completePermille')) return 0;
-        if ($this->ledger->counter($userId, $day, 'video_done') >= (int) $this->cfg->get('video.dailyLimit')) return 0;
+        if ($this->ledger->counter($userId, $day, 'video_done') >= (int) $this->cfg->get('video.dailyLimit')) return $this->blocked('DAILY_LIMIT');
         $ad = $s['campaign_id'] !== null;
         $got = $this->ledger->credit($userId, (int) $this->cfg->get($ad ? 'video.adPoints' : 'video.points'), ($ad ? '광고 영상 시청: ' : '영상 시청: ') . mb_substr((string) $s['title'], 0, 40), $key);
         if ($got > 0) $this->ledger->bump($userId, $day, 'video_done');

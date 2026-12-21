@@ -9,7 +9,34 @@ use Kkb\Http\ApiError;
 final class MallRules
 {
     public const PHOTO = '~^uploads/m[a-f0-9]{24}\.(webp|jpg)$~D';
-    private const CATEGORIES = ['식품', '패션', '뷰티', '생활', '주방', '가전·디지털', '가구·인테리어', '유아·아동', '스포츠·레저', '반려동물', '문구·취미', '꽃·선물', '서비스·이용권'];
+    public const TREE = [
+        '재능과 생활 서비스'=>['생활 도움'=>['심부름','줄 서기','못 박기'],'청소'=>['에어컨 청소','세탁기 청소','침대 청소']],
+        '식품'=>['가공식품'=>['잼','과자','음료'],'신선식품'=>['과일','채소','정육']],
+        '패션'=>['의류'=>['상의','하의'],'잡화'=>['가방','신발']],
+        '뷰티'=>['화장품'=>['기초','색조']],
+        '생활'=>['생활용품'=>['청소','세탁','수납']],
+        '주방'=>['주방용품'=>['식기','조리도구']],
+        '가전·디지털'=>['가전'=>['주방가전','생활가전'],'디지털'=>['컴퓨터','모바일']],
+        '가구·인테리어'=>['가구'=>['침대','의자','책상']],
+        '유아·아동'=>['육아용품'=>['완구','유모차']],
+        '스포츠·레저'=>['야외활동'=>['캠핑','등산']],
+        '반려동물'=>['반려용품'=>['사료','간식']],
+        '문구·취미'=>['문구'=>['필기구','노트']],
+        '꽃·선물'=>['꽃'=>['꽃다발','화분']],
+        '서비스·이용권'=>['이용권'=>['체험','공연']],
+    ];
+
+    public static function path(mixed $v): array
+    {
+        if (!is_array($v) || !array_is_list($v) || count($v) < 1 || count($v) > 3
+            || count(array_filter($v, 'is_string')) !== count($v)
+            || !isset(self::TREE[$v[0]])
+            || (count($v) >= 2 && !isset(self::TREE[$v[0]][$v[1]]))
+            || (count($v) === 3 && !in_array($v[2], self::TREE[$v[0]][$v[1]], true))) {
+            throw ApiError::badRequest('BAD_CATEGORY', '상품 분류 경로를 확인해 주세요');
+        }
+        return $v;
+    }
     private const WON = 100_000_000;
     private const DAY = 86_400_000;
     private const HYPE = '/최저가|무료\s*배송|공짜|1위|최고|대박|파격|특가|세일|할인|사은품|이벤트|당일\s*발송|100\s*%|★|☆|♥|❤|!{2,}/u';
@@ -45,7 +72,14 @@ final class MallRules
             'offDays' => array_values(array_unique(array_filter(self::rows($b['offDays'] ?? [], 7), fn ($d) => is_int($d) && $d >= 0 && $d <= 6))), 'notice' => self::text($b['notice'] ?? '', 200)];
         if (mb_strlen($s['name']) < 2) throw ApiError::badRequest('BAD_SHOP', '가게 이름을 두 글자 이상 적어 주세요.');
         if ($s['owner'] === '' || $s['address'] === '' || $s['phone'] === '') throw ApiError::badRequest('BAD_SHOP', '대표자, 주소, 전화를 모두 적어 주세요.');
-        if (!self::bizNoOk($s['bizNo'])) throw ApiError::badRequest('BAD_SHOP', '사업자등록번호를 다시 확인해 주세요.');
+        // Older clients only supported business sellers.
+        $s['sellerType'] = array_key_exists('sellerType', $b) ? $b['sellerType'] : 'business';
+        if (!in_array($s['sellerType'], ['personal', 'business'], true)) {
+            throw ApiError::badRequest('BAD_SHOP', '판매자 유형을 확인해 주세요.');
+        }
+        if ($s['sellerType'] === 'personal') {
+            $s['bizNo'] = $s['mailOrderNo'] = '';
+        } elseif (!is_string($b['bizNo'] ?? null) || !preg_match('/^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$/D', trim($b['bizNo'])) || !self::bizNoOk($s['bizNo'])) throw ApiError::badRequest('BAD_SHOP', '사업자등록번호를 다시 확인해 주세요.');
         if ($s['close'] <= $s['open']) throw ApiError::badRequest('BAD_SHOP', '닫는 시각을 여는 시각보다 뒤로 정해 주세요.');
         return $s;
     }
@@ -69,7 +103,15 @@ final class MallRules
             if (isset($had[$id])) { $out[$id] = $had[$id]; continue; }
             $x = ['id' => $newId(), 'title' => self::line($c['title'] ?? '', 30), 'off' => self::int($c['off'] ?? null, 100, self::WON, 0), 'pct' => self::int($c['pct'] ?? null, 1, 90, 0),
                 'max' => self::int($c['max'] ?? null, 0, self::WON, 0), 'min' => self::int($c['min'] ?? null, 0, self::WON, 0), 'until' => self::int($c['until'] ?? null, $now, $now + 366 * self::DAY, 0)];
-            if ($x['title'] === '' || ($x['off'] > 0) === ($x['pct'] > 0) || !$x['until']) throw ApiError::badRequest('BAD_COUPON', '할인권 이름과 할인 값을 확인해 주세요.');
+            $kind = $c['kind'] ?? 'regular';
+            if (!in_array($kind,['regular','first','tier','shipping'],true)) throw ApiError::badRequest('BAD_COUPON','할인 종류를 확인해 주세요');
+            $x['kind'] = $kind;
+            if ($kind === 'tier') {
+                $x['spendFrom'] = self::int($c['spendFrom'] ?? null,1,PHP_INT_MAX,0);
+                if (!$x['spendFrom']) throw ApiError::badRequest('BAD_COUPON','등급 기준을 확인해 주세요');
+            }
+            $badDiscount = $kind === 'shipping' ? (($c['off'] ?? 0)!==0 || ($c['pct'] ?? 0)!==0) : (($x['off'] > 0) === ($x['pct'] > 0));
+            if ($x['title'] === '' || $badDiscount || !$x['until']) throw ApiError::badRequest('BAD_COUPON', '할인권 이름과 할인 값을 확인해 주세요.');
             $out[$x['id']] = $x;
         }
         return array_values($out);
@@ -86,6 +128,8 @@ final class MallRules
     /** 상품 자료. 상세 페이지(page)는 따로 저장한다 */
     public static function product(array $b): array
     {
+        $path = self::path($b['categoryPath'] ?? [$b['category'] ?? '생활']);
+        if (isset($b['category']) && $b['category'] !== $path[0]) throw ApiError::badRequest('BAD_CATEGORY', '대분류가 달라요');
         $options = [];
         foreach (self::rows($b['options'] ?? [], 2) as $o) {
             if (!is_array($o)) continue;
@@ -98,7 +142,7 @@ final class MallRules
         $from = self::int($deal['from'] ?? null, 1, 10 ** 14, 0); $until = self::int($deal['until'] ?? null, 1, 10 ** 14, 0); $dealPrice = self::int($deal['price'] ?? null, 100, self::WON, 0);
         $facts = [];
         foreach (self::rows($b['facts'] ?? [], 15) as $x) if (is_array($x) && self::line($x[0] ?? '', 30) !== '') $facts[] = [self::line($x[0], 30), self::line($x[1] ?? '', 200)];
-        return ['name' => self::line($b['name'] ?? '', 200), 'category' => in_array($b['category'] ?? null, self::CATEGORIES, true) ? $b['category'] : '생활',
+        return ['name' => self::line($b['name'] ?? '', 200), 'category' => $path[0], 'categoryPath' => $path,
             'price' => self::int($b['price'] ?? null, 0, self::WON, 0), 'sale' => self::int($b['sale'] ?? null, 0, self::WON, 0),
             'photos' => array_values(array_filter(array_map(self::photo(...), self::rows($b['photos'] ?? [], 10)))), 'options' => $options,
             'variants' => array_map(fn ($k) => ['key' => $k, 'add' => self::int($given[$k]['add'] ?? null, -self::WON, self::WON, 0), 'stock' => self::int($given[$k]['stock'] ?? null, 0, 99_999, 0)], self::variantKeys($options)),

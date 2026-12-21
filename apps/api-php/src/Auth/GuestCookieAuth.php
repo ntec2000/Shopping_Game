@@ -16,6 +16,7 @@ use Kkb\Http\Request;
  */
 final class GuestCookieAuth implements Auth
 {
+    public ?\Kkb\Services\TalkAccountGate $talkGate = null;
     public const COOKIE = 'kg_sid';
     private const TTL = 365 * 86400;
 
@@ -42,6 +43,10 @@ final class GuestCookieAuth implements Auth
         // 까까바톡 화면은 톡 아이디를 함께 보낸다: 같은 브라우저에서 계정을 바꿔도 이전 계정의 포인트를 쓰지 않게
         $mx = $req->header('x-matrix-user');
         if ($mx !== null && !$this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ? AND matrix_user_id = ?', [$uid, $mx])) throw new ApiError(401, 'MATRIX_SESSION_MISMATCH', '톡 계정을 다시 연결해 주세요');
+        if ($this->talkGate !== null) {
+            $link = $this->db->one('SELECT matrix_user_id FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
+            if ($link) $this->talkGate->check($link['matrix_user_id']);
+        }
         return $uid;
     }
 

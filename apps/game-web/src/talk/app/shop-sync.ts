@@ -16,10 +16,9 @@ export type Step = [act: 'accept' | 'reject' | 'cancel' | 'cook' | 'ship' | 'don
 export function stepsTo(now: string, buyer: boolean, b: Book, state: State, ans?: Answer): Step[] {
   const ch = channelOf(b), out: Step[] = [], open = now === 'placed' || now === 'accepted';
   if (buyer) {
-    if (state === 'no') return now === 'accepted' ? [['cancel', {}]] : []; // 받은 주문을 가게가 무르면 서버에서는 손님만 거둘 수 있다
     return now === 'done' && state === 'done' && b.back && !b.back.swap && ans?.back !== 'no' ? [['return', { reason: REASONS[b.back.why] }]] : [];
   }
-  if (state === 'no') return now === 'placed' ? [['reject', {}]] : [];
+  if (state === 'no') return now === 'placed' ? [['reject', {}]] : now === 'accepted' || now === 'cooking' ? [['cancel', {}]] : [];
   if (now === 'returning') return ans?.back ? [ans.back === 'ok' ? ['approve', {}] : ['deny', { reason: '가게가 받아들이기 어렵다고 답했어요' }]] : [];
   if (now === 'placed' && ['yes', 'cook', 'out', 'done'].includes(state)) out.push(['accept', {}]);
   if (state === 'cook' && open && ch === 'delivery') out.push(['cook', {}]);

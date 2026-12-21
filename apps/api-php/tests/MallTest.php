@@ -3,6 +3,7 @@ declare(strict_types=1);
 // 입점 쇼핑몰 (docs/API-MALL.md, in-process). tests/run-api.sh가 DB를 준비한 뒤 실행.
 require __DIR__ . '/../src/autoload.php';
 
+use Kkb\Services\MallShipping;
 use Kkb\App;
 use Kkb\Auth\GuestCookieAuth;
 use Kkb\Config;
@@ -39,17 +40,42 @@ $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null
     return $app->handle(new Request($m, $p, ['origin' => $origin, 'idempotency-key' => $key ?? 'mall-' . getmypid() . '-' . (++$n)] + ($who ? ['cookie' => $who] : []), $b === null ? '' : json_encode($b)));
 };
 $r = fn (?string $who, string $m, string $p, ?array $b = null, ?string $key = null) => $call($app, $who, $m, $p, $b, $key);
+if (($argv[1]??'')==='--worker') {
+    if (getenv('KG_MALL_LOAD_TEST') !== '1' || !preg_match('/^kg_test_[a-z0-9_]+$/D',$db->one('SELECT DATABASE() db')['db'])) exit(2);
+    echo "ready\n";
+    fflush(STDOUT);
+    [$cookie,$body,$key]=json_decode(stream_get_contents(STDIN),true,flags:JSON_THROW_ON_ERROR);
+    [$status,$res]=$r($cookie,'POST','/v1/mall/orders',$body,$key);
+    echo json_encode([$status,$res['id']??$res['code']]);
+    rmdir($dir);
+    exit;
+}
 $user = function (string $name, bool $talk = true) use ($db, $auth, $origin): array {
     [$id, $c] = $auth->issue(new Request('POST', '/v1/auth/guest', ['origin' => $origin], '')); preg_match('/kg_sid=[^;]+/', $c, $m); $mx = "@$name" . bin2hex(random_bytes(3)) . ':talk.test';
     if ($talk) $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mx, $id]);
     return [$id, $m[0], $mx];
 };
-[$sellerId, $seller] = $user('seller'); [$buyerId, $buyer] = $user('buyer'); [, $other] = $user('other'); [, $guest] = $user('guest', false); [, $boss, $bossMx] = $user('boss');
+[$sellerId, $seller, $sellerMx] = $user('seller'); [$buyerId, $buyer, $buyerMx] = $user('buyer'); [, $other] = $user('other'); [, $guest] = $user('guest', false); [, $boss, $bossMx] = $user('boss');
 file_put_contents("$dir/admins.json", json_encode(['owner' => $bossMx, 'admins' => []]));
+$auth->talkGate = new Kkb\Services\TalkAccountGate(fn ($mx) => ['name'=>$mx, 'suspended'=>true]);
+$check($r($buyer, 'GET', '/v1/mall')[0] === 403, '정지된 기존 세션');
+$app->matrix->url = $origin;
+$app->matrix->serverName = 'talk.test';
+$app->matrix->fetch = fn () => [200, ['sub'=>'@held:talk.test']];
+$blocked = $r(null, 'POST', '/v1/auth/matrix', ['accessToken'=>'test']);
+$check($blocked[0] === 403 && !$db->one("SELECT 1 FROM kg_matrix_accounts WHERE matrix_user_id='@held:talk.test'"), '초대 전 계정 연결 금지');
+$auth->talkGate = null;
+
 
 $check($call(new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(0)), $buyer, 'GET', '/v1/mall')[1]['code'] === 'FEATURE_OFF', '꺼져 있으면 403');
 $check($r(null, 'GET', '/v1/mall')[0] === 401 && $r($guest, 'GET', '/v1/mall')[0] === 401, '톡 로그인 없이는 401');
 
+$check($r($seller,'GET','/v1/mall/mine')[1]['can'] === ['personal','shipping'], '입점 전에도 기능 표시');
+$adminPath = '/v1/mall/review/orders';
+$check($r($seller,'GET',$adminPath)[0] === 403 && $r($buyer,'GET',$adminPath)[0] === 403, '전체 주문은 관리자 전용');
+$adminPage = fn($query) => $app->handle(new Request('GET',$adminPath,['origin'=>$origin,'cookie'=>$boss],'',$query));
+[$badStatus,$badPage] = $adminPage(['limit'=>101]);
+$check($badStatus === 422 && $badPage['code'] === 'BAD_PAGE', '전체 주문 페이지 크기 제한');
 $shop = ['name' => '시험 가게', 'intro' => '', 'logo' => '', 'cover' => '', 'address' => '시험 주소', 'phone' => '000', 'owner' => '시험', 'bizNo' => '123-45-67891', 'mailOrderNo' => '', 'open' => 0, 'close' => 1440, 'offDays' => [], 'notice' => '', 'status' => 'APPROVED', 'id' => 'mine',
     'coupons' => [['id' => 'x', 'title' => '천 원', 'off' => 1000, 'pct' => 0, 'max' => 0, 'min' => 5000, 'until' => (time() + 86400) * 1000]]];
 $check($r($seller, 'POST', '/v1/mall/shop', ['bizNo' => '1'] + $shop)[0] === 422, '사업자번호가 틀리면 거절');
@@ -64,6 +90,9 @@ $item = ['id' => '', 'name' => '시험 잼', 'category' => '식품', 'price' => 
     'stock' => 0, 'keywords' => ['잼'], 'unit' => null, 'page' => [['t' => 'head', 'text' => '안녕']], 'facts' => [['원산지', '국산']], 'status' => 'open', 'prep' => 10, 'deal' => null, 'sold' => 0];
 $check($r($other, 'POST', '/v1/mall/items', $item)[1]['code'] === 'NO_SHOP', '가게 없이는 상품을 못 올림');
 foreach (['최저가 잼' => ['name' => '최저가 잼'], '금지 상품' => ['keywords' => ['소주']], '사진 없음' => ['photos' => []], '값' => ['price' => 55], '재고' => ['variants' => []]] as $why => $bad) $check($r($seller, 'POST', '/v1/mall/items', $bad + $item)[0] === 422, "거절: $why");
+$item['categoryPath'] = ['식품','가공식품','잼'];
+$check(isset($r($buyer,'GET','/v1/mall/categories')[1]['tree']['식품']['가공식품']), '분류 조회');
+$check($r($seller,'POST','/v1/mall/items',['categoryPath'=>['식품','의류','상의']]+$item)[0] === 422, '다른 분류 거절');
 $I = $r($seller, 'POST', '/v1/mall/items', $item)[1]; $id = $I['id'];
 $check($r($buyer, 'GET', '/v1/mall')[1]['products'] === [] || !in_array($id, array_column($r($buyer, 'GET', '/v1/mall')[1]['products'], 'id'), true), '승인 전 상품은 안 보임');
 $check($r($buyer, 'GET', "/v1/mall/items/$id")[0] === 404 && $r($seller, 'GET', "/v1/mall/items/$id")[0] === 200, '승인 전 상세는 주인만');
@@ -73,6 +102,18 @@ $row = fn () => array_values(array_filter($r($boss, 'GET', '/v1/mall/review')[1]
 $rev = $row()['rev'];
 $check($r($seller, 'POST', "/v1/mall/review/{$S['id']}", ['ok' => true, 'rev' => $rev])[0] === 403, '스스로 승인 못 함');
 $check($r($boss, 'POST', "/v1/mall/review/{$S['id']}", ['ok' => true, 'rev' => $rev + 1])[1]['code'] === 'SHOP_CHANGED' && $r($boss, 'POST', "/v1/mall/review/{$S['id']}", ['ok' => true, 'rev' => $rev])[0] === 200, '본 내용 그대로일 때만 승인');
+$getMall = fn($path,$query=[]) => $app->handle(new Request('GET','/v1/mall'.$path,['origin'=>$origin,'cookie'=>$buyer],'',$query));
+$show = ['banners'=>[['title'=>'봄','image'=>$src,'itemId'=>$id]],'events'=>[['title'=>'오늘','itemIds'=>[$id]]]];
+$manage = '/v1/mall/review/showcase';
+$check($r($seller,'POST',$manage,$show)[0]===403 && $r($buyer,'GET',$manage)[0]===403,'기획전 관리자 전용');
+$check($r($boss,'POST',$manage,$show)[1]===$show && $getMall('/showcase')[1]===$show,'배너와 기획전 표시');
+$check($r($boss,'POST',$manage,['events'=>[['title'=>'x','itemIds'=>['x']]]]+$show)[0]===422,'잘못된 상품 차단');
+$check(in_array('시험 잼',$getMall('/suggest',['q'=>'시험 잼'])[1]['rows'],true) && !$getMall('/suggest',['q'=>'%'])[1]['rows'],'상품명 추천과 와일드카드');
+$check(in_array($id,array_column($getMall('',['q'=>'잼','option'=>'작음','sort'=>'sold'])[1]['products'],'id')),'재고 옵션 검색');
+$check(!in_array($id,array_column($getMall('',['minStars'=>'4.5'])[1]['products'],'id')) && $getMall('',['sort'=>'bad'])[0]===422,'별점과 정렬 검사');
+$db->run("UPDATE kg_mall_items SET status='hidden' WHERE id=?",[$id]);
+$check($getMall('/showcase')[1]===['banners'=>[],'events'=>[]],'숨긴 상품은 배너와 기획전 제외');
+$db->run("UPDATE kg_mall_items SET status='open' WHERE id=?",[$id]);
 $front = $r($buyer, 'GET', '/v1/mall')[1]; $mine = array_values(array_filter($front['products'], fn ($x) => $x['id'] === $id))[0] ?? null;
 $check($mine && $mine['page'] === [] && !str_contains(json_encode($front), $sellerId), '승인 뒤 보이고 회원 번호는 없음');
 $check($r($seller, 'POST', '/v1/mall/shop', ['notice' => '안내'] + $shop + $S)[1]['status'] === 'APPROVED', '안내 글만 바꾸면 그대로 열림');
@@ -82,6 +123,156 @@ $cid = $r($seller, 'GET', '/v1/mall/mine')[1]['shop']['coupons'][0]['id'];
 $soon = fn () => Db::iso((int) (ceil((microtime(true) * 1000 + 2_400_000) / 600_000) * 600_000));
 $order = fn (array $x = []) => $x + ['shopId' => $S['id'], 'lines' => [['id' => $id, 'key' => '작음', 'qty' => 2]], 'couponId' => '', 'expectTotal' => 10000, 'pickupAt' => $soon(), 'memo' => '메모'];
 $stock = fn () => array_column(json_decode($db->one('SELECT data FROM kg_mall_items WHERE id = ?', [$id])['data'], true)['variants'], 'stock', 'key');
+// 배송 주문은 실제 가게 정책을 사용하고, 반품 승인 뒤 재고를 한 번만 복구한다.
+$policy = ['base'=>3000,'freeFrom'=>10000,'jeju'=>4000,'island'=>6000,'islandZips'=>['99999']];
+$check(MallShipping::quote($policy,['zip'=>'01234'],9999)['total'] === 3000,'기준액 미만 고정 배송비');
+$check(MallShipping::quote($policy,['zip'=>'99999'],10000)['total'] === 6000,'무료 기준을 넘어도 도서 추가 요금');
+$check(MallShipping::quote(MallShipping::policy(['base'=>0]),['zip'=>'01234'],1)['total'] === 0,'무료 배송');
+(function () use ($db,$S,$check) {
+    $db->run('DELETE FROM kg_coupon_names WHERE shop_id=?',[$S['id']]);
+    require __DIR__.'/../bin/backfill-coupon-names.php';
+    require __DIR__.'/../bin/backfill-coupon-names.php';
+    $check((bool)$db->one("SELECT 1 FROM kg_coupon_names WHERE shop_id=? AND title<>''",[$S['id']]),'기존 할인권 복구와 재실행');
+})();
+$cart = $order(['shipping'=>['zip'=>'63001'],'expectTotal'=>14000]);
+unset($cart['pickupAt']);
+$route = '/v1/mall/orders';
+$check($r($buyer,'POST',$route,$cart)[1]['code'] === 'NO_SHIPPING', '배송 미지원 가게');
+$check($r($seller,'POST','/v1/mall/shop',['shipping'=>$policy]+$shop+$S)[0] === 200,'배송 정책 설정');
+$check($r($buyer,'POST',$route,['expectTotal'=>10000]+$cart)[1]['code'] === 'PRICE_CHANGED' && $stock()['작음'] === 3,'제주 추가 요금과 재고 롤백');
+$offers = [$shop['coupons'][0]];
+foreach (['first','shipping','tier'] as $kind) {
+    $offers[] = ['kind'=>$kind,'off'=>$kind==='shipping'?0:1000,'spendFrom'=>10000] + $shop['coupons'][0];
+}
+$issued = $r($seller,'POST','/v1/mall/shop',['shipping'=>$policy,'coupons'=>$offers]+$shop+$S)[1]['coupons'];
+[, $first,$free,$tier] = array_column($issued,'id');
+foreach ([$first,$free,$tier] as $offer) $check($r($buyer,'POST',"/v1/mall/coupons/$offer/claim",[])[0]===200,'종류별 발급');
+$benefits = fn() => $getMall('/benefits',['shopId'=>$S['id']])[1];
+$check($benefits()===['first'=>true,'spent'=>0],'첫 구매 자격');
+$tryCoupon = fn($coupon,$amount) => $r($buyer,'POST',$route,['couponId'=>$coupon,'expectTotal'=>$amount]+$cart);
+$check($tryCoupon([$first,$free],9000)[0]===409 && $tryCoupon($tier,16000)[0]===409,'중복과 누적액 미달 차단');
+$check($r($buyer,'POST',$route,$order(['couponId'=>$free]))[0]===409,'픽업 배송 할인 거절');
+$intro = $tryCoupon($first,16000)[1];
+$check($intro['off']===1000 && !$benefits()['first'],'첫 구매 할인과 무료 기준 재계산');
+$review='/v1/mall/review/';
+$stats=array_column($r($boss,'GET',$review.'coupons')[1]['rows'],null,'couponId');
+$check(($stats[$first]['discount']??null)===1000 && $stats[$first]['issued']===1 && $stats[$first]['used']===1 && !isset($stats[$first]['user_id']),'할인권 집계');
+$half = ['itemId'=>$id,'key'=>'작음','qty'=>1];
+$preview=fn($q)=>$app->handle(new Request('GET',"$route/{$intro['id']}/partial",['origin'=>$origin,'cookie'=>$seller],'',$q));
+$check($preview(['qty'=>'1']+$half)[1]===['total'=>11000] && $stock()['작음']===1,'미리 보기 무변경');
+$check($preview(['qty'=>'2']+$half)[1]['code']==='PARTIAL_UNAVAILABLE','전체 취소 미리 보기 제한');
+$halfFirst = $r($seller,'POST',"$route/{$intro['id']}/partial",['expectTotal'=>11000]+$half)[1];
+$check($halfFirst['total']===11000 && $halfFirst['off']===1000 && $stock()['작음']===2,'첫 구매 할인 부분 취소');
+$r($buyer,'POST',"$route/{$intro['id']}/cancel",[]);
+$zero = $tryCoupon($free,10000)[1];
+$check($zero['off']===4000 && $zero['total']===10000 && $tryCoupon($first,16000)[0]===409,'지역 배송비 전액 할인과 첫 구매 재검사');
+$halfFree = $r($seller,'POST',"$route/{$zero['id']}/partial",['expectTotal'=>5000]+$half)[1];
+$check($halfFree['total']===5000 && $halfFree['off']===7000 && $halfFree['shipping']['total']===7000,'남은 주문 무료 배송 재계산');
+$r($buyer,'POST',"$route/{$zero['id']}/cancel",[]);
+$check($benefits()['first'],'취소 시 구매 자격 복구');
+$buyerOrders = fn() => array_column($r($buyer,'GET','/v1/orders')[1]['rows'],null,'id');
+$sellerOrders = fn() => array_column($r($seller,'GET','/v1/mall/mine')[1]['orders'],null,'id');
+$check($r($seller,'GET','/v1/mall/mine')[1]['can'] === ['personal','shipping'], '입점 후 기능 표시');
+$check(!str_contains(json_encode($front),$sellerMx), '공개 목록에서 판매자 톡 숨김');
+$cancelId = $r($buyer,'POST',$route,$cart)[1]['id'];
+$check($r($buyer,'POST',"$route/$cancelId/cancel",[])[0] === 200
+    && !array_key_exists('talk',$sellerOrders()[$cancelId]) && !array_key_exists('talk',$buyerOrders()[$cancelId]), '취소한 배송 주문 양쪽 톡 숨김');
+$sellerGet = fn($p,$q=[])=>$app->handle(new Request('GET','/v1/mall/'.$p,['origin'=>$origin,'cookie'=>$seller],'',$q));
+$bulk = fn($type,$rows,$k=null)=>$r($seller,'POST',"/v1/mall/bulk/$type",['rows'=>$rows],$k);
+$rows = array_fill(0,200,[]);
+$check($bulk('items',[...$rows,[]])[0]===422 && $bulk('items',[])[0]===422,'일괄 입력 수 제한');
+$rows[199] = ['status'=>'hidden','name'=>'묶음 시험']+$item;
+$batchKey = 'batch-'.bin2hex(random_bytes(10));
+$batch = $bulk('items',$rows,$batchKey);
+$check($batch[0]===200 && count($batch[1]['rows'])===200 && !$batch[1]['rows'][0]['ok'] && $batch[1]['rows'][199]['ok']
+    && $batch===$bulk('items',$rows,$batchKey),'200줄 선택 반영과 재시도');
+$cutId = $r($buyer,'POST',$route,$cart)[1]['id'];
+$alerts = $sellerGet('alerts',['threshold'=>'1'])[1];
+$check(in_array($cutId,$alerts['orders'],true) && in_array(['itemId'=>$id,'key'=>'작음','stock'=>1],$alerts['stock'],true)
+    && $sellerGet('alerts',['threshold'=>'101'])[0]===422,'새 주문과 옵션 재고 알림');
+$part = ['itemId'=>$id,'key'=>'작음','qty'=>1,'expectTotal'=>12000];
+$cut = fn($cookie,$body,$k=null)=>$r($cookie,'POST',"$route/$cutId/partial",$body,$k);
+$check($cut($buyer,$part)[0]===404 && $cut($seller,['expectTotal'=>9000]+$part)[0]===409 && $stock()['작음']===1,'부분 취소 권한과 금액');
+$cutKey = 'cut-'.bin2hex(random_bytes(10));
+$changed = $cut($seller,$part,$cutKey);
+$check($changed[0]===200 && $changed[1]['total']===12000 && $changed[1]['shipping']['base']===3000
+    && $cut($seller,$part,$cutKey)===$changed && $stock()['작음']===2,'부분 취소 재고와 배송비 재계산');
+$check($cut($seller,$part)[0]===409 && $r($buyer,'POST',"$route/$cutId/cancel",[])[0]===200 && $stock()['작음']===3,'나머지만 전체 취소');
+require __DIR__.'/MallSafety.php';
+if (getenv('KG_MALL_LOAD_TEST') === '1') require __DIR__.'/MallLoad.php';
+$alertsSent=[];
+$app->admin->talk=new Kkb\Services\TalkRelay('https://example.invalid/',str_repeat('k',32));
+$app->admin->talk->fetch=function ($url,$headers,$payload) use (&$alertsSent,$db,$sellerMx,$check) {
+    $data=json_decode($payload,true);
+    $check(!$db->pdo->inTransaction() && $data===['action'=>'order-alert','userId'=>$sellerMx,'kind'=>$data['kind']], 'commit 뒤 가게에 종류만 전송');
+    $alertsSent[]=$data['kind'];
+    throw new RuntimeException('mock offline');
+};
+$alertKey='alert-'.bin2hex(random_bytes(8));
+$once=$r($buyer,'POST',$route,$cart,$alertKey);
+$check($once[0]===200 && $once===$r($buyer,'POST',$route,$cart,$alertKey) && $alertsSent===['new'],'알림 실패와 주문 재시도 분리');
+$r($buyer,'POST',"$route/{$once[1]['id']}/cancel",[],$alertKey.'x');
+$r($buyer,'POST',"$route/{$once[1]['id']}/cancel",[],$alertKey.'x');
+$check($alertsSent===['new','cancel'],'취소 한 번');
+$alertsSent=[];
+$shipment = $r($buyer,'POST',$route,$cart)[1];
+$check($shipment['total'] === 14000 && $shipment['pickupCode'] === null && $shipment['shipping']['base'] === 0,'기준액 무료와 제주 추가');
+$sid = $shipment['id'];
+$check($buyerOrders()[$sid]['talk'] === $sellerMx && $sellerOrders()[$sid]['talk'] === $buyerMx, '배송 주문 양쪽 상대 톡');
+$query = ['source'=>'mall','channel'=>'parcel','limit'=>'1','offset'=>'0'];
+[$status,$page1] = $adminPage($query);
+$check($status === 200 && $page1['next'] === 1 && $page1['rows'][0]['channel'] === 'parcel'
+    && !array_key_exists('talk',$page1['rows'][0]) && $page1 === Kkb\Services\AdminOrderList::page($db,$query), '관리자 전체 주문 응답과 조건 일치');
+$check($adminPage(['offset'=>'1']+$query)[1]['rows'][0]['id'] !== $page1['rows'][0]['id'], '전체 주문 다음 쪽');
+$change = fn($who,$act,$data=[]) => $r($who,'POST',"$route/{$shipment['id']}/$act",$data);
+$check($change($other,'accept')[0] === 404 && $change($seller,'accept')[0] === 200,'판매자만 접수');
+$check($change($seller,'ready')[0] === 409 && $change($seller,'ship')[0] === 422,'매장 수령 및 빈 송장 금지');
+$bill = ['carrier'=>'cj','no'=>'001234567890'];
+$labels = $bulk('shipments',[['id'=>$sid]+$bill,['id'=>$sid]+$bill])[1]['rows'];
+$check($labels[0]['ok'] && !$labels[1]['ok'],'중복 발송 방지');
+$check($buyerOrders()[$sid]['shipping']['parcel'] === $bill && $change($buyer,'cancel')[0] === 409,'발송 후 취소 차단');
+$check($change($buyer,'receive')[0] === 200 && $change($buyer,'exchange',['reason'=>'사이즈'])[0] === 200,'교환 접수');
+$check($change($seller,'reship',$bill)[0] === 409 && $change($seller,'reship',['no'=>'009876543210']+$bill)[0] === 200,'교환 새 송장');
+$check($change($buyer,'receive')[0] === 200 && $change($buyer,'return',['reason'=>'파손'])[0] === 200,'반품 접수');
+$check($alertsSent===['new','return'],'반품 한 번');
+$app->admin->talk->fetch=fn()=>[200,['devices'=>0]];
+$processing=['source'=>'mall','id'=>$sid,'reason'=>'접수 확인'];
+$check($r($boss,'POST',$review.'returns',$processing)[1]['status']==='processing' && $r($boss,'POST',$review.'returns',$processing)[0]===409 && $buyerOrders()[$sid]['status']==='returning','반품 처리 기록만 남김');
+$check($change($seller,'deny',['reason'=>'확인 요청'])[1]['status'] === 'delivered' && $stock()['작음'] === 1,'반품 거절 재고 유지');
+$check($benefits()['spent']===14000,'배송 완료 주문 누적액');
+$today = gmdate('Y-m-d',time()+32400);
+$check($sellerGet('sales',['from'=>$today,'to'=>$today])[1]['rows']===[['date'=>$today,'count'=>1,'total'=>14000]],'한국 날짜 매출');
+$check($sellerGet('sales',['from'=>'2026-01-01','to'=>'2026-04-03'])[0]===422 && $sellerGet('sales',['from'=>'2026-02-30','to'=>$today])[0]===422,'매출 기간 제한');
+file_put_contents("$dir/desk.json",json_encode(['fee'=>['market'=>2.5]]));
+$summaryRows=$app->handle(new Request('GET',$review.'settlement',['origin'=>$origin,'cookie'=>$boss],'',['month'=>gmdate('Ym',time()+32400)]))[1]['rows'];
+$check(!in_array('',array_column($summaryRows,'shopName'),true) && count(array_column($summaryRows,'shopName'))===count($summaryRows),'정산 가게 이름');
+$check((array_column($summaryRows,'fee','shop')[$S['id']]??null)===350,'정책 수수료 셈');
+unlink("$dir/desk.json");
+$check(isset($r($boss,'GET',$review.'reward-blocks')[1]['rows']),'톡 관리자 차단 기록');
+$shopRef=$db->one('SELECT id FROM kg_talk_shops LIMIT 1')['id']??null;
+if ($shopRef) foreach ([true,false] as $hide) {
+    $check($r($boss,'POST',$review.'gift-visibility',['shop'=>$shopRef,'goods'=>'trial','hidden'=>$hide])[1]['hidden']===$hide,'선물 숨김과 복원');
+}
+$graded = $r($buyer,'POST',$route,$order(['couponId'=>$tier,'lines'=>[['id'=>$id,'key'=>'큼','qty'=>1]],'expectTotal'=>6000]))[1];
+$check(($graded['off']??0)===1000,'등급 할인');
+$r($buyer,'POST',"$route/{$graded['id']}/cancel",[]);
+$check($change($buyer,'return',['reason'=>'재검토'])[0] === 200,'반품 재신청');
+$check($change($seller,'approve')[1]['status'] === 'returned' && $change($seller,'approve')[0] === 409 && $stock()['작음'] === 3,'재고 중복 복구 방지');
+$cid = $r($seller, 'GET', '/v1/mall/mine')[1]['shop']['coupons'][0]['id'];
+[, $individual] = $user('individual');
+$personal = $r($individual,'POST','/v1/mall/shop',['sellerType'=>'personal']+$shop)[1];
+$check($personal['seller']==='personal' && $personal['sellerType'] === 'personal' && $personal['bizNo'] === '', '개인 판매자 가입');
+$individualRow = array_values(array_filter($r($boss,'GET','/v1/mall/review')[1]['shops'],fn($v)=>$v['id']===$personal['id']))[0];
+$check($r($boss,'POST',"/v1/mall/review/{$personal['id']}",['ok'=>true,'rev'=>$individualRow['rev']])[0] === 200,'개인 판매자 승인');
+$publicSeller = array_values(array_filter($r($buyer,'GET','/v1/mall')[1]['shops'],fn($v)=>$v['id']===$personal['id']))[0];
+$check($publicSeller['address'] === '' && $publicSeller['phone'] === '' && $publicSeller['owner'] === '', '개인 판매자 정보 보호');
+$check($publicSeller['seller']==='personal' && $S['seller']==='business','공개 판매자 유형');
+$services=$r($buyer,'GET','/v1/mall/categories')[1]['tree']['재능과 생활 서비스'];
+foreach ($services as $middle=>$list) foreach ($list as $leaf) {
+    $path=['재능과 생활 서비스',$middle,$leaf];
+    $check(MallRules::product(['category'=>$path[0],'categoryPath'=>$path]+$item)['categoryPath']===$path,'생활 서비스 분류');
+}
+$check($r($individual,'POST','/v1/mall/shop',$shop)[1]['status'] === 'PENDING','사업자 전환 심사');
 $check($r($buyer, 'POST', '/v1/mall/orders', $order(['expectTotal' => 100]))[1]['code'] === 'PRICE_CHANGED' && $stock()['작음'] === 3, '값이 다르면 거절하고 재고는 그대로');
 $check($r($buyer, 'POST', '/v1/mall/orders', $order(['couponId' => $cid, 'expectTotal' => 9000]))[1]['code'] === 'COUPON_CHANGED', '받지 않은 할인권은 못 씀');
 $check($r($buyer, 'POST', "/v1/mall/coupons/$cid/claim", [])[0] === 200 && in_array($cid, $r($buyer, 'GET', '/v1/mall')[1]['coupons'], true), '할인권 받기');
@@ -94,6 +285,7 @@ $oid = $o1[1]['id'];
 $check($r($buyer, 'POST', "/v1/mall/coupons/$cid/claim", [])[1]['code'] === 'COUPON_USED', '쓴 할인권은 다시 못 받음');
 $check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'status' => 'hidden'] + $item)[1]['code'] === 'STOCK_CHANGED', '옛 재고로 덮어쓰지 못함');
 $check($r($other, 'POST', "/v1/mall/orders/$oid/cancel", [])[0] === 404 && $r($buyer, 'POST', "/v1/mall/orders/$oid/accept", [])[0] === 404, '남의 주문, 손님의 접수는 못 함');
+$check(!array_key_exists('talk',$buyerOrders()[$oid]) && !array_key_exists('talk',$sellerOrders()[$oid]), '방문 수령 양쪽 톡 숨김');
 $check(in_array($oid, array_column($r($buyer, 'GET', '/v1/orders')[1]['rows'], 'id'), true) && $r($buyer, 'POST', "/v1/orders/$oid/cancel", [])[1]['status'] === 'canceled', '내 주문에 함께 보이고 거기서 취소');
 $check($stock()['작음'] === 3 && in_array($cid, $r($buyer, 'GET', '/v1/mall')[1]['coupons'], true) && $r($buyer, 'POST', "/v1/orders/$oid/cancel", [])[1]['code'] === 'BAD_STATUS', '취소하면 재고와 할인권이 돌아오고 두 번은 안 됨');
 
@@ -104,9 +296,25 @@ $oid = $a[1]['id'];
 $check($r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 5, 'text' => '좋아요'])[0] === 403, '받아 가기 전 후기 못 씀');
 foreach (['accept', 'ready', 'picked'] as $act) $check($r($seller, 'POST', "/v1/mall/orders/$oid/$act", [])[0] === 200, "가게: $act");
 $bal = fn () => (int) ($db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$buyerId])['balance'] ?? 0); $had = $bal();
-$check($r($buyer, 'GET', "/v1/mall/items/$id")[1]['canReview'] === true && $r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 4, 'text' => '맛있어요'])[0] === 200 && $bal() === $had, '받아 간 뒤 후기, 포인트 없음');
+$minePhoto = $r($buyer,'POST','/v1/mall/photos',['image'=>$jpg])[1]['src'];
+$check($r($buyer,'POST',"/v1/mall/items/$id/review",['stars'=>5,'text'=>'사진','photos'=>[$src]])[0] === 422, '타인 사진 거절');
+$check($r($buyer,'POST',"/v1/mall/items/$id/review",['stars'=>5,'text'=>'사진','photos'=>[$minePhoto,$minePhoto]])[0] === 422, '중복 거절');
+$check(in_array($id,array_column($app->mall->front($buyerId,['category'=>'식품','middle'=>'가공식품','small'=>'잼'])['products'],'id'),true),'3단계 검색');
+$check(!in_array($id,array_column($app->mall->front($buyerId,['category'=>'식품','middle'=>'가공식품','small'=>'과자'])['products'],'id'),true),'다른 분류 제외');
+$legacy = bin2hex(random_bytes(16));
+$db->run("INSERT INTO kg_store_orders(id,user_id,store_id,store_name,lines_json,total,pickup_at,pickup_code,status) VALUES (?,?,?,?, '[]',15,NOW(),'1449','picked')",[$legacy,$buyerId,substr($legacy,0,16),'demo']);
+$stores = Kkb\Services\AdminOrderList::page($db,['source'=>'store','channel'=>'pickup','state'=>'picked']);
+$check(in_array($legacy,array_column($stores['rows'],'id'),true),'관리자 매장 픽업 필터');
+$db->run("DELETE FROM kg_store_orders WHERE id=?",[$legacy]);
+$all = Kkb\Services\AdminOrderList::page($db,['source'=>'mall','limit'=>'1']);
+$check(count($all['rows'])===1 && !isset($all['rows'][0]['pickup_code']), '관리자 최소 목록');
+$check(in_array($r($buyer,'GET','/v1/admin/all-orders')[0],[401,503],true),'구매자 관리자 목록 금지');
+$check($r($buyer, 'GET', "/v1/mall/items/$id")[1]['canReview'] === true && $r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 4, 'text' => '맛있어요','photos'=>[$minePhoto]])[0] === 200 && $bal() === $had, '받아 간 뒤 후기, 포인트 없음');
+$db->run('UPDATE kg_mall_photos SET created_at=created_at - INTERVAL 2 DAY WHERE user_id=?',[$buyerId]);
+$r($buyer,'POST','/v1/mall/photos',['image'=>$jpg]);
+$check(is_file("$dir/$minePhoto"),'후기 사진 보존');
 $check($r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 1, 'text' => '또'])[0] === 403, '주문마다 한 번');
-$d = $r($other, 'GET', "/v1/mall/items/$id")[1]; $check((float) $d['product']['stars'] === 4.0 && $d['reviews'][0]['option'] === '큼', '별점과 옵션');
+$d = $r($other, 'GET', "/v1/mall/items/$id")[1]; $check((float) $d['product']['stars'] === 4.0 && $d['reviews'][0]['option'] === '큼' && $d['reviews'][0]['photos'] === [$minePhoto], '별점과 옵션 및 사진');
 
 // 문의
 $r($buyer, 'POST', "/v1/mall/items/$id/ask", ['text' => '비밀 질문', 'secret' => true]);
@@ -120,10 +328,22 @@ $junk = $r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']; $db
 $check(!is_file("$dir/$junk") && is_file("$dir/$src"), '안 쓰는 사진만 지움');
 $o = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000]))[1];
 $check($r($seller, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[1]['code'] === 'STORE_OWNER', '진행 중 주문이 있으면 가게 주인은 탈퇴 못 함');
+$talkShop=Kkb\Services\Game::uuid();
+$db->run("INSERT INTO kg_talk_shops VALUES (?,?,?,'test','test',1)",[$talkShop,'!'.$talkShop,$sellerId]);
+$db->run("INSERT INTO kg_shop_orders(shop_id,buyer_id,channel,state,lines_json,total,created_ms,updated_ms,parcel_no) VALUES (?,?,'parcel','shipped','[]',123,1,1,'test')",[$talkShop,$buyerId]);
+$check(($r($buyer,'POST','/v1/me/withdraw',['confirm'=>'탈퇴'])[1]['code']??'')==='ACTIVE_ORDER' && is_file("$dir/$minePhoto"),'진행 중 탈퇴 거절과 사진 유지');
+$db->run("UPDATE kg_shop_orders SET state='done' WHERE shop_id=?",[$talkShop]);
 $check($r($buyer, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[0] === 200 && $stock()['작음'] === 3 && $db->one('SELECT status, user_id, memo FROM kg_mall_orders WHERE id = ?', [$o['id']])['status'] === 'canceled' && !$db->one('SELECT 1 FROM kg_mall_orders WHERE user_id = ?', [$buyerId]), '손님이 탈퇴하면 주문을 취소하고 재고를 돌려줌');
 $check($r($seller, 'POST', '/v1/mall/shop', ['name' => '다른 이름'] + $shop)[1]['status'] === 'PENDING' && $r($other, 'GET', "/v1/mall/items/$id")[0] === 404, '이름을 바꾸면 다시 확인 대기');
+foreach (['kg_favorites','kg_mall_claims','kg_mall_reviews','kg_mall_asks','kg_mall_photos'] as $t)
+    $check(!$db->one("SELECT 1 FROM $t WHERE user_id=?",[$buyerId]),"withdraw $t");
+$check(!is_file("$dir/$minePhoto") && is_file("$dir/$src"),'구매자 사진만 삭제');
+$check((bool)$db->one('SELECT 1 FROM kg_shop_orders WHERE shop_id=? AND buyer_id<>? AND parcel_no IS NULL AND total=123',[$talkShop,$buyerId]),'톡 거래와 구매자 분리');
+$check((bool)$db->one("SELECT 1 FROM kg_mall_orders WHERE id=? AND shipping_json IS NULL AND memo=''",[$sid]),'배송지와 메모 제거');
+$check(!array_key_exists('talk',$sellerOrders()[$sid]), '탈퇴한 손님 톡 숨김');
 $check($r($seller, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[0] === 200 && !$db->one('SELECT 1 FROM kg_mall_items WHERE id = ?', [$id]), '가게 주인이 탈퇴하면 가게와 상품을 지움');
 
+$check(!is_file("$dir/$src") && $db->one("SELECT 1 FROM kg_talk_shops WHERE id=? AND owner_id<>? AND biz=''",[$talkShop,$sellerId]),'가게 식별 정보와 사진 삭제');
 foreach (glob("$dir/uploads/*") as $f) unlink($f); @rmdir("$dir/uploads"); unlink("$dir/admins.json"); rmdir($dir);
 echo "mall: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
