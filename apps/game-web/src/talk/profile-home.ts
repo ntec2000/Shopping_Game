@@ -2,7 +2,7 @@
 import './profile-home.css';
 import { fxLayer } from './fx-layer.ts';
 import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
-import { icChat, icClose, icon, icQrCode } from '../ui/icons.ts';
+import { icChat, icClose, icon } from '../ui/icons.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { now as playing, play, stop, TRACKS } from '../ui/music.ts';
@@ -11,7 +11,7 @@ import { friendsOf, saveFriends } from './friends.ts';
 import { addFriend, setFlag } from './kit/contacts.ts';
 import { statusNow } from './kit/profile2.ts';
 import { dday, FX, isBg, MXC, pastPhotos, readLook, sceneOf, STICKER_MAX, STICKERS, type FxId, type Look, type Sticker } from './look-data.ts';
-import { others, type MatrixClient } from './matrix.ts';
+import { others, stateOf, type MatrixClient } from './matrix.ts';
 import { iconBtn, icMore } from './menu-ui.ts';
 import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
 import { actBtn, avatar, dataUrl, jpegBlob, message, paint, roomHref, shortId } from './session.ts';
@@ -22,6 +22,7 @@ const swatch = (k: SceneId) => { const x = h('canvas', { width: 44, height: 44 }
 function back(c: MatrixClient, l: Look) {
   const cv = h('canvas', { width: 32, height: 64 }), box = h('div', { class: 'ph-bg', 'aria-hidden': 'true' }, cv); drawScene(cv.getContext('2d')!, sceneOf(l), 32, 64);
   if (l.bg && MXC.test(l.bg)) void c.image(l.bg).then(dataUrl).then((src) => box.replaceChildren(h('img', { src, alt: '' })), () => {});
+  if (l.blur) box.style.filter = `blur(${l.blur}px)`; if (l.dim) box.style.setProperty('--dim', String(l.dim / 100)); // 이름 글자가 잘 보이게 사람이 정한 만큼
   return box;
 }
 const put = <T extends HTMLElement>(el: T, s: Sticker) => { el.style.left = `${s.x}%`; el.style.top = `${s.y}%`; return el; };
@@ -73,6 +74,31 @@ const icPen = icon('M4 20h4L19 9l-4-4L4 16z', 'M14 6l4 4'), icBook = icon('M4 5h
 const act = (icon: string | (() => SVGElement), label: string, run: () => Promise<unknown> | void) => { const b = h('button', { type: 'button', onclick: () => void withBusy(b, async () => { try { await run(); } catch (e) { toast(message(e), 'err'); } }) }, h('span', { 'aria-hidden': 'true' }, typeof icon === 'string' ? icon : icon()), h('span', {}, label)); return b; };
 
 /** 그 사람의 전체 공개 스토리만 모아 본다. 들어가 있지 않으면 들어간다 */
+const icSpark = icon('M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z');
+/** 반짝이: 프로필 그림 만들기. 캐릭터는 기기 안에서 만들고, AI 그림·영상은 관리자가 켜기 전까지 준비 중 */
+const ART: Record<string, string> = { '얼굴 보정': '🪞', '내 사진 꾸미기': '🕶️', '아바타 만들기': '🧑', '동물 캐릭터': '🐱' };
+function makeSheet(c: MatrixClient) {
+  const card = (title: string, sub: string, run?: () => void, art = run ? ART[title] ?? '🧸' : '✨') => h('button', { class: 'ph-make', type: 'button', disabled: !run, onclick: () => { m.close(); run?.(); } }, h('span', { class: 'ph-make__art', 'aria-hidden': 'true' }, art), h('b', {}, title), h('small', {}, sub));
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '아바타 만들기·얼굴 보정'), h('p', { class: 'muted' }, '사진은 휴대폰 안에서만 다루고, 다 만든 그림만 프로필에 올라가요.'),
+    h('div', { class: 'ph-makes' }, card('얼굴 보정', '젊게·예쁘게·환하게', () => void import('./avatar-maker.ts').then((x) => x.openBeauty((jpeg) => changePhoto(c, jpeg)))), card('내 사진 꾸미기', '안경·모자·귀걸이·그림 효과', () => void import('./avatar-maker.ts').then((x) => x.openPhotoDecor((jpeg) => changePhoto(c, jpeg)))), card('아바타 만들기', '얼굴·머리·옷을 골라서', () => void import('./avatar-maker.ts').then((x) => x.openAvatarMaker((jpeg) => changePhoto(c, jpeg)))), card('동물 캐릭터', '기기 안에서 바로', () => pickCharacter((jpeg) => changePhoto(c, jpeg))), card('AI 그림·영상', '준비 중이에요'))), { label: '프로필 꾸미기' });
+}
+/** 점 세 개: 내 프로필에서 자주 하는 일 */
+function moreSheet(c: MatrixClient, close: () => void) {
+  const row = (label: string, run: () => unknown) => h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { m.close(); close(); void run(); } }, label);
+  const m = openModal(h('div', { class: 'sheet' }, row('프로필 공유 (내 QR)', async () => (await import('../pages/talk.ts')).openMyCode()), row('디데이·배경 꾸미기', () => editHome(c)),
+    row('내 활동 모두 보기', () => openStory(c, c.session.userId)), row('설정', () => { location.hash = '#/settings'; })), { label: '더 보기' });
+}
+/** 아래에서 살짝 올라온 스토리 창: 첫 줄 사진을 보여 주고, 누르거나 위로 밀면 모아 보기로 */
+function peek(c: MatrixClient, user: string) {
+  const row = h('span', { class: 'ph-peek__row' }), b = h('button', { class: 'ph-peek', type: 'button', 'aria-label': '스토리 모아 보기', onclick: () => void openStory(c, user) }, h('i', { 'aria-hidden': 'true' }), h('b', {}, '스토리'), row);
+  let y0 = 0; b.addEventListener('touchstart', (e) => { y0 = e.touches[0]!.clientY; }, { passive: true }); b.addEventListener('touchend', (e) => { if (y0 - e.changedTouches[0]!.clientY > 30) void openStory(c, user); });
+  void Promise.all([import('./kit/feed.ts'), import('../pages/club.ts')]).then(([f, club]) => {
+    const r = [...c.rooms.values()].find((x) => !x.invite && stateOf(x, 'm.room.canonical_alias').alias === f.storyAlias(user)); if (!r || !b.isConnected) return;
+    const urls = f.feed([{ roomId: r.id, owner: user, events: club.events(r) }], 30).flatMap((it) => it.photos.slice(0, 1).map((p) => p.url)).slice(0, 3);
+    for (const u of urls) { const img = h('img', { alt: '' }); row.append(img); void c.image(u).then(dataUrl).then((s) => { img.src = s; }, () => img.remove()); }
+  }).catch(() => {});
+  return b;
+}
 const openStory = async (c: MatrixClient, user: string) => {
   const { storyAlias } = await import('./kit/feed.ts');
   try { const r = await c.join(storyAlias(user)) as { room_id: string }; location.hash = `#/story/${encodeURIComponent(r.room_id)}`; }
@@ -96,12 +122,12 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
     if (star) star.onclick = () => { const on = star.getAttribute('aria-pressed') !== 'true'; void saveFriends(c, setFlag(friendsOf(c), id, 'fav', on)).then(() => { star.setAttribute('aria-pressed', String(on)); star.textContent = on ? '★' : '☆'; }, (e) => toast(message(e), 'err')); };
     fxOff(); const fx = fxLayer(l.fx); fxOff = fx.stop;
     set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
-      h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
+      h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? iconBtn(icSpark, '프로필 꾸미기', () => makeSheet(c)) : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
       h('div', { class: 'ph-main' }, l.day ? h('p', { class: 'ph-day' }, h('span', {}, raw(l.day.t)), h('b', {}, dday(l.day.on))) : null, pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
         mine ? null : h('small', {}, raw(shortId(id, c.session.userId))), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
-        ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '프로필 편집', async () => { s.close(); await editHome(c); }), act(icBook, '스토리', () => openStory(c, id)), act(icQrCode, '내 QR', async () => { const x = await import('../pages/talk.ts'); s.close(); x.openMyCode(); })]
-        : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), act(icBook, '스토리', () => openStory(c, id)), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])));
+        ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '편집', async () => { s.close(); await editHome(c); }), act(icBook, '새 글 올리기', () => openStory(c, id))]
+        : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])), peek(c, id));
   };
   draw({ name, avatar: face, status: '' });
   try { const p = await c.profile(id), dm = mine ? undefined : [...c.rooms.values()].find((r) => { const o = others(r, c.session.userId); return !r.invite && !r.title && o.length === 1 && o[0] === id; })?.members[id]; if (dm) { p.name = dm.name; p.avatar = dm.avatar; } /* 상대가 나에게만 보이는 프로필 */ if (s.el.isConnected) draw(p); } catch { if (s.el.isConnected) toast('프로필을 불러오지 못했어요.', 'err'); }
@@ -141,7 +167,10 @@ export async function editHome(c: MatrixClient) {
   const row = (label: string, run: () => void, now = false) => h('button', { class: now ? 'btn btn--block' : 'btn btn--ghost btn--block', type: 'button', onclick: run }, label);
   const tools = h('nav', { 'aria-label': '꾸미기' },
     act('📷', '사진', () => { const m = sheet('프로필 사진', row('앨범에서 고르기', () => { m.close(); album.click(); }), row('움직이는 사진 (5초 영상, GIF)', () => { m.close(); void import('./move-photo.ts').then((x) => x.pickMoving((v) => { photo = v.photo; clip = v.clip; void dataUrl(v.photo).then((u) => { shot = u; drawFace(); }); })); }), row('캐릭터 고르기', () => { m.close(); pickCharacter(async (b) => { photo = b; clip = null; shot = await dataUrl(b); drawFace(); }); })); }),
-    act('🖼️', '배경', () => { const m = sheet('배경', row('사진으로 정하기', () => { m.close(); wall.click(); }), h('div', { class: 'ph-pick' }, ...(Object.keys(SCENES) as SceneId[]).map((k, i) => h('button', { type: 'button', 'aria-label': `배경 색 ${i + 1}`, 'aria-pressed': String(l.bg === k), onclick: () => { l.bg = k; drawBg(); m.close(); } }, swatch(k))))); }),
+    act('🖼️', '배경', () => { const m = sheet('배경', row('사진으로 정하기', () => { m.close(); wall.click(); }), h('div', { class: 'ph-pick' }, ...(Object.keys(SCENES) as SceneId[]).map((k, i) => h('button', { type: 'button', 'aria-label': `배경 색 ${i + 1}`, 'aria-pressed': String(l.bg === k), onclick: () => { l.bg = k; drawBg(); m.close(); } }, swatch(k)))),
+      h('label', { class: 'field' }, '어둡게', h('input', { type: 'range', min: 0, max: 60, value: l.dim ?? 0, oninput: (e: Event) => { l.dim = Number((e.target as HTMLInputElement).value) || undefined; drawBg(); } })),
+      h('label', { class: 'field' }, '흐리게', h('input', { type: 'range', min: 0, max: 10, value: l.blur ?? 0, oninput: (e: Event) => { l.blur = Number((e.target as HTMLInputElement).value) || undefined; drawBg(); } })),
+      row('기본 배경으로', () => { delete l.bg; delete l.dim; delete l.blur; drawBg(); m.close(); })); }),
     act('😀', '스티커', () => {
       if (l.stickers.length >= STICKER_MAX) { toast(`스티커는 ${STICKER_MAX}개까지 붙일 수 있어요. 누르면 떼어져요.`, 'err'); return; }
       const m = sheet('스티커', h('div', { class: 'ph-pick' }, ...STICKERS.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => { l.stickers.push({ e, x: 20 + l.stickers.length * 9 % 60, y: 22 }); drawPins(); m.close(); toast('끌어서 옮기고, 누르면 떼어져요.'); } }, e))));

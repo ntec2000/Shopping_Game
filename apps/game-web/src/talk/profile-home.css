@@ -49,3 +49,12 @@ button.ph-stick { pointer-events: auto; touch-action: none; cursor: grab; }
 .k-news button { flex: none; width: 62px; padding: 4px 0 0; border: 0; background: none; color: inherit; font: inherit; font-size: .875rem; display: grid; justify-items: center; gap: 6px; }
 .k-news .talk-av { width: 48px; height: 48px; outline: 2px solid var(--purple-ink); outline-offset: 2px; }
 .k-news button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 할 일 단추는 반투명 유리 동그라미, 맨 아래에 스토리 창이 살짝 올라와 있다 */
+.ph nav { border-top: 0; background: none; padding-bottom: 12px; } .ph nav button span:first-child { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgb(255 255 255 / .18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ph header .icon-btn { border-radius: 50%; background: rgb(255 255 255 / .16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ph-peek { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; width: 100%; padding: 8px 12px calc(env(safe-area-inset-bottom) + 12px); border: 0; border-radius: 20px 20px 0 0; background: rgb(255 255 255 / .92); color: #15151a; font: inherit; cursor: pointer; text-shadow: none; }
+.ph-peek i { width: 36px; height: 4px; border-radius: 2px; background: #c9c9d1; } .ph-peek b { justify-self: start; font-size: .9375rem; }
+.ph-peek__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; } .ph-peek__row:empty { display: none; } .ph-peek__row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; max-height: 18dvh; }
+.ph-makes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .ph-make { display: grid; gap: 4px; padding: 0 0 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ph-make:disabled { cursor: default; opacity: .6; }
+.ph-make__art { display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: 16px; background: linear-gradient(160deg, #f3f9d2, #e8f3fb); font-size: 3rem; } .ph-make small { color: var(--ink-3); }
+.ph-bg::before { content: ''; position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / var(--dim, 0)); } .ph-bg { overflow: hidden; }

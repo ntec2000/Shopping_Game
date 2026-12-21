@@ -172,7 +172,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
       export const txnId = () => 'ui-test';
       export const paint = () => {};
       export const jpegBlob = () => new Blob();
-      export const dataUrl = async () => '';
+      export const dataUrl = async () => ''; export const message = (e) => String(e);
       export const roomHref = id => '#/talk/r/' + encodeURIComponent(id);
       export const avatar = () => h('span', {});
       export const time = (ts) => String(ts);

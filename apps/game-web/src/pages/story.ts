@@ -12,6 +12,8 @@ import { closeFriends } from '../talk/people-more.ts';
 import { friendsOf } from '../talk/friends.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
+import { storyGrid } from './story-grid.ts';
+import { upload as uploadVideo } from './shorts.ts';
 import { commentsOf, nameOf, photoGrid, postCard, storyPhotos, who } from './post-card.ts';
 import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
@@ -113,7 +115,7 @@ async function banBlocked(c: MatrixClient, r: Room) {
   for (const u of blocked) if (/^(join|invite|knock)$/.test(r.members[u]?.membership ?? '')) await c.ban(r.id, u).catch(() => {});
 }
 export function storyPage(id?: string) {
-  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20;
+  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20, grid = true;
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
   const page = talkPage('스토리·블로그', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
@@ -147,6 +149,14 @@ export function storyPage(id?: string) {
     }
     const tagged = tag ? new Set(taggedFeed(all.map((x) => x.e), [tag]).map((e) => e.event_id)) : null, shown = all.filter((x) => (!tagged || tagged.has(x.it.id)) && (!only || only.items.includes(x.it.id)));
     if (one) shown.sort((a, b) => Number(b.r.pinned.includes(b.it.id)) - Number(a.r.pinned.includes(a.it.id)));
+    if (one && !tag && !only) {
+      root.append(h('div', { class: 'pc-pills' }, chip('모아 보기', grid, () => { grid = true; }), chip('글로 보기', !grid, () => { grid = false; })));
+      if (grid) {
+        root.append(storyGrid(c, shown.map((x) => ({ id: x.it.id, photos: x.it.photos.map((p) => p.url), e: x.e, pinned: x.r.pinned.includes(x.it.id) })), () => { grid = false; paint(); }));
+        if (one.prev) root.append(action('지난 글 더 불러오기', async () => { await c.older(one); }));
+        return [root];
+      }
+    }
     root.append(h('div', { class: 'pc-list' }, ...shown.slice(0, limit).map(({ r, evs, it, e }) => {
       const a = record(e.content[ARTICLE]), title = str(a.title, 100), text = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, applause = claps(evs, it.id), repost = record(a.repost), sourceRoom = str(repost.roomId, 401), sourceEvent = str(repost.eventId, 512), canReply = power(r, me) >= needOf(r);
       const card = postCard(c, r, e, evs, { title, text, photos: it.photos.map((p) => p.url), tags: strings(a.tags, 5), onTag: (t) => { tag = t; only = undefined; paint(); }, pinned: !!one && r.pinned.includes(it.id), comment: canReply, more: [
@@ -179,7 +189,7 @@ export function storyPage(id?: string) {
 function profile(c: MatrixClient, r: Room): HTMLElement[] {
   const me = c.session.userId, user = owner(r), own = user === me, name = nameOf(r, user), guestId = str(stateOf(r, 'com.kkakkabatalk.guestbook').roomId, 401);
   const on = !!record(c.account.get(SUBSCRIBE)?.blogs)[r.id], readers = Object.values(r.members).filter((m) => m.membership === 'join').length - 1, row = h('div', { class: 'club-row' });
-  if (own) row.append(action('글 쓰기', async () => { compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))); }));
+  if (own) row.append(action('+ 사진·글', async () => { compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))); }), action('+ 영상', async () => { uploadVideo(c, () => toast('영상을 올렸어요.')); }));
   else row.append(action(on ? '구독 중' : '구독', async () => {
     const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; if (blogs[r.id]) delete blogs[r.id]; else blogs[r.id] = subscribeRecord(r.id, null);
     await c.setAccount(SUBSCRIBE, { blogs });

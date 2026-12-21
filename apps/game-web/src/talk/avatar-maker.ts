@@ -1,0 +1,115 @@
+/** 사람 아바타 만들기: 얼굴·머리·눈·입·옷·안경·바탕을 골라 캔버스에 직접 그린다. 남의 그림을 쓰지 않아 라이선스 걱정이 없다 */
+import { h, toast } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { saveFile } from '../ui/app-shell.ts';
+import { jpegBlob, message } from './session.ts';
+import { beautify, BEAUTY, drawFx, FX_LIST, scaleBeauty, type PhotoFx } from '../ui/photo-fx.ts';
+
+export const PARTS = {
+  skin: ['#f9dcc4', '#f1c27d', '#e0ac69', '#c68642', '#8d5524'],
+  hair: ['짧은 머리', '긴 머리', '올림 머리', '곱슬', '민머리'],
+  hairColor: ['#2b2b2b', '#5a3825', '#a0522d', '#d8b04a', '#b0b0b8', '#7a4fd0'],
+  eyes: ['동그란 눈', '웃는 눈', '윙크'],
+  mouth: ['미소', '활짝', '놀람', '무표정'],
+  cloth: ['#d8f34e', '#3b82f6', '#ef4444', '#111111', '#f5f5f5', '#10b981'],
+  glasses: ['없음', '동그란 안경'],
+  bg: ['#f3f9d2', '#e8f3fb', '#fde2e4', '#fff4e5', '#ede9fe', '#e5e7eb'],
+} as const;
+export type Avatar = { [K in keyof typeof PARTS]: number };
+const LABEL: Record<keyof typeof PARTS, string> = { skin: '피부', hair: '머리 모양', hairColor: '머리 색', eyes: '눈', mouth: '입', cloth: '옷 색', glasses: '안경', bg: '바탕' };
+export const randomAvatar = (rnd = Math.random): Avatar => Object.fromEntries(Object.entries(PARTS).map(([k, v]) => [k, Math.floor(rnd() * v.length)])) as Avatar;
+
+export function drawAvatar(x: CanvasRenderingContext2D, s: number, a: Avatar) {
+  const u = s / 100, P = PARTS, circle = (cx: number, cy: number, r: number) => { x.beginPath(); x.arc(cx * u, cy * u, r * u, 0, Math.PI * 2); x.fill(); };
+  x.fillStyle = P.bg[a.bg]!; x.fillRect(0, 0, s, s);
+  x.fillStyle = P.cloth[a.cloth]!; x.beginPath(); x.ellipse(50 * u, 104 * u, 38 * u, 30 * u, 0, 0, Math.PI * 2); x.fill(); // 어깨
+  x.fillStyle = P.skin[a.skin]!; x.fillRect(43 * u, 62 * u, 14 * u, 14 * u); // 목
+  const hair = P.hairColor[a.hairColor]!;
+  if (a.hair === 1) { x.fillStyle = hair; x.beginPath(); x.ellipse(50 * u, 52 * u, 30 * u, 34 * u, 0, 0, Math.PI * 2); x.fill(); x.fillRect(20 * u, 50 * u, 60 * u, 26 * u); }
+  x.fillStyle = P.skin[a.skin]!; x.beginPath(); x.ellipse(50 * u, 46 * u, 23 * u, 27 * u, 0, 0, Math.PI * 2); x.fill(); circle(27, 48, 4); circle(73, 48, 4); // 얼굴과 귀
+  x.fillStyle = hair;
+  if (a.hair === 0 || a.hair === 1) { x.beginPath(); x.ellipse(50 * u, 30 * u, 25 * u, 15 * u, 0, Math.PI, 0); x.fill(); x.fillRect(25 * u, 28 * u, 50 * u, 6 * u); }
+  if (a.hair === 2) { x.beginPath(); x.ellipse(50 * u, 30 * u, 24 * u, 13 * u, 0, Math.PI, 0); x.fill(); circle(50, 12, 9); }
+  if (a.hair === 3) for (let i = 0; i < 7; i++) circle(28 + i * 7.3, 24 + (i % 2) * 3, 7);
+  x.fillStyle = '#1f1f1f'; x.strokeStyle = '#1f1f1f'; x.lineWidth = 2.2 * u; x.lineCap = 'round';
+  const eye = (cx: number, wink: boolean) => { if (a.eyes === 1 || wink) { x.beginPath(); x.arc(cx * u, 47 * u, 3.5 * u, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); } else circle(cx, 46, 2.8); };
+  eye(41, false); eye(59, a.eyes === 2);
+  x.beginPath();
+  if (a.mouth === 0) { x.arc(50 * u, 56 * u, 7 * u, Math.PI * .15, Math.PI * .85); x.stroke(); }
+  else if (a.mouth === 1) { x.fillStyle = '#7a1f1f'; x.arc(50 * u, 57 * u, 7 * u, 0, Math.PI); x.fill(); }
+  else if (a.mouth === 2) { x.ellipse(50 * u, 61 * u, 3.5 * u, 4.5 * u, 0, 0, Math.PI * 2); x.fill(); }
+  else { x.moveTo(44 * u, 61 * u); x.lineTo(56 * u, 61 * u); x.stroke(); }
+  x.fillStyle = 'rgb(255 120 120 / .35)'; circle(35, 55, 4); circle(65, 55, 4); // 볼
+  if (a.glasses === 1) { x.lineWidth = 1.8 * u; for (const cx of [41, 59]) { x.beginPath(); x.arc(cx * u, 46 * u, 7 * u, 0, Math.PI * 2); x.stroke(); } x.beginPath(); x.moveTo(48 * u, 46 * u); x.lineTo(52 * u, 46 * u); x.stroke(); }
+}
+
+/** 고르는 창. 다 만들면 프로필 사진으로 쓰거나 기기에 저장한다 */
+export function openAvatarMaker(done: (jpeg: Blob) => Promise<void>) {
+  let a = randomAvatar(); const cv = h('canvas', { class: 'ph-char', width: 320, height: 320, 'aria-label': '만든 아바타' }), draw = () => { drawAvatar(cv.getContext('2d')!, 320, a); marks.forEach((f) => f()); };
+  const marks: (() => void)[] = [];
+  const rows = (Object.keys(PARTS) as (keyof typeof PARTS)[]).map((k) => {
+    const box = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': LABEL[k] }), vals = PARTS[k] as readonly string[];
+    const btns = vals.map((v, i) => { const color = v.startsWith('#'); return h('button', { type: 'button', role: 'radio', 'aria-label': color ? `${LABEL[k]} ${i + 1}` : v, style: color ? `background:${v};width:40px;padding:0` : undefined, onclick: () => { a = { ...a, [k]: i }; draw(); } }, color ? '' : v); });
+    marks.push(() => btns.forEach((b, i) => b.setAttribute('aria-checked', String(a[k] === i)))); box.append(...btns); return h('div', { class: 'k-field' }, h('b', {}, LABEL[k]), box);
+  });
+  const jpeg = () => jpegBlob(cv.toDataURL('image/jpeg', .92));
+  const btn = (label: string, cls: string, run: () => Promise<unknown> | void) => h('button', { class: `btn ${cls}`, type: 'button', onclick: () => void Promise.resolve(run()).catch((e) => toast(message(e), 'err')) }, label);
+  const m = openModal(h('div', { class: 'sheet talk-ask k-avatar' }, h('h2', {}, '아바타 만들기'), cv, btn('무작위로 만들기', 'btn--ghost', () => { a = randomAvatar(); draw(); }), ...rows,
+    h('div', { class: 'club-row' }, btn('기기에 저장', 'btn--ghost', () => saveFile('avatar.jpg', jpeg())), btn('프로필 사진으로', 'btn--primary', async () => { await done(jpeg()); m.close(); toast('프로필 사진을 바꿨어요.'); }))), { label: '아바타 만들기' });
+  draw();
+}
+
+/** 내 사진 꾸미기: 사진 위에 안경·모자·귀걸이 같은 장식을 얹고, 손가락으로 옮기고 크기와 각도를 맞춘다. 사진은 기기 안에서만 다룬다 */
+export const DECOR: [string, string[]][] = [['안경', ['👓', '🕶️', '🥽']], ['모자', ['🎩', '🧢', '👒', '👑', '🎓', '⛑️']], ['귀걸이', ['💎', '⭐', '🌙', '💗']], ['머리띠·리본', ['🎀', '🌸', '🌼', '🐰']], ['수염·볼터치', ['🥸', '🩷', '😊']], ['스티커', ['❤️', '✨', '🔥', '💯', '🍀', '🎉']]];
+interface Item { e: string; x: number; y: number; size: number; rot: number }
+export function openPhotoDecor(done: (jpeg: Blob) => Promise<void>) {
+  const S = 360, cv = h('canvas', { class: 'k-decor', width: S, height: S, 'aria-label': '꾸미는 사진' }), x = cv.getContext('2d')!;
+  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', 'aria-label': '내 사진 고르기', 'data-kit': '1' });
+  let photo: HTMLCanvasElement | null = null, fx: PhotoFx = 'none', items: Item[] = [], sel = -1; const undo: Item[][] = [];
+  const keep = () => { undo.push(items.map((i) => ({ ...i }))); if (undo.length > 30) undo.shift(); };
+  const draw = () => {
+    x.fillStyle = '#eef0f3'; x.fillRect(0, 0, S, S);
+    if (photo) x.drawImage(photo, 0, 0, S, S); else { x.fillStyle = '#7a7a85'; x.font = '600 16px sans-serif'; x.textAlign = 'center'; x.fillText('먼저 내 사진을 골라 주세요', S / 2, S / 2); }
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    items.forEach((it, i) => { x.save(); x.translate(it.x, it.y); x.rotate(it.rot); x.font = `${it.size}px sans-serif`; x.fillText(it.e, 0, 0); if (i === sel) { x.strokeStyle = '#7a4fd0'; x.setLineDash([4, 4]); x.strokeRect(-it.size * .6, -it.size * .6, it.size * 1.2, it.size * 1.2); } x.restore(); });
+    size.value = String(items[sel]?.size ?? 80); turn.value = String(Math.round((items[sel]?.rot ?? 0) * 180 / Math.PI));
+  };
+  const load = (f: File) => { const img = new Image(), url = URL.createObjectURL(f); img.onload = () => { URL.revokeObjectURL(url); const c = h('canvas', {}); const side = Math.min(img.naturalWidth, img.naturalHeight); const crop = h('canvas', { width: side, height: side }); crop.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, side, side); const sq = new Image(); sq.onload = () => { drawFx(c, sq, fx, S); photo = c; base = sq; draw(); }; sq.src = crop.toDataURL('image/jpeg', .92); }; img.onerror = () => { URL.revokeObjectURL(url); toast('이 사진은 열 수 없어요.', 'err'); }; img.src = url; };
+  let base: HTMLImageElement | null = null; file.onchange = () => { const f = file.files?.[0]; if (f) load(f); };
+  const size = h('input', { type: 'range', min: 24, max: 240, 'aria-label': '장식 크기', oninput: () => { if (items[sel]) { items[sel]!.size = Number(size.value); draw(); } } });
+  const turn = h('input', { type: 'range', min: -180, max: 180, 'aria-label': '장식 각도', oninput: () => { if (items[sel]) { items[sel]!.rot = Number(turn.value) * Math.PI / 180; draw(); } } });
+  size.addEventListener('pointerdown', keep); turn.addEventListener('pointerdown', keep);
+  const pos = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * S / r.width, (e.clientY - r.top) * S / r.height] as const; };
+  let drag = false, dx = 0, dy = 0;
+  cv.addEventListener('pointerdown', (e) => { const [px, py] = pos(e); sel = items.map((it, i) => [i, Math.hypot(it.x - px, it.y - py) < it.size * .7] as const).filter(([, hit]) => hit).pop()?.[0] ?? -1; if (sel >= 0) { keep(); drag = true; dx = px - items[sel]!.x; dy = py - items[sel]!.y; cv.setPointerCapture(e.pointerId); } draw(); });
+  cv.addEventListener('pointermove', (e) => { if (!drag || !items[sel]) return; const [px, py] = pos(e); items[sel]!.x = px - dx; items[sel]!.y = py - dy; draw(); });
+  cv.addEventListener('pointerup', () => { drag = false; });
+  const add = (e: string) => { keep(); items.push({ e, x: S / 2, y: S / 2 - 20, size: 90, rot: 0 }); sel = items.length - 1; draw(); };
+  const btn = (label: string, cls: string, run: () => Promise<unknown> | void) => h('button', { class: `btn ${cls}`, type: 'button', onclick: () => void Promise.resolve(run()).catch((err) => toast(message(err), 'err')) }, label);
+  const fxRow = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '그림 효과' }, ...FX_LIST.map(([id, name]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(id === 'none'), onclick: (ev: Event) => { fx = id; fxRow.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === ev.currentTarget))); if (base && photo) { drawFx(photo, base, fx, S); draw(); } } }, name)));
+  const jpeg = () => { const keepSel = sel; sel = -1; draw(); const b = jpegBlob(cv.toDataURL('image/jpeg', .92)); sel = keepSel; draw(); return b; };
+  const m = openModal(h('div', { class: 'sheet talk-ask k-avatar' }, h('h2', {}, '내 사진 꾸미기'), h('label', { class: 'btn btn--ghost' }, '내 사진 고르기', file), cv,
+    h('p', { class: 'muted' }, '장식을 누른 뒤 사진 위에서 끌어 옮겨요. 사진은 휴대폰 안에서만 꾸며요.'),
+    ...DECOR.map(([name, list]) => h('div', { class: 'k-field' }, h('b', {}, name), h('div', { class: 'k-chips' }, ...list.map((e) => h('button', { type: 'button', 'aria-label': `${name} ${e} 넣기`, onclick: () => add(e) }, e))))),
+    h('label', {}, '크기', size), h('label', {}, '각도', turn),
+    h('div', { class: 'club-row' }, btn('되돌리기', 'btn--ghost btn--sm', () => { const p = undo.pop(); if (p) { items = p; sel = -1; draw(); } }), btn('장식 빼기', 'btn--ghost btn--sm', () => { if (sel < 0) return; keep(); items.splice(sel, 1); sel = -1; draw(); })),
+    h('div', { class: 'k-field' }, h('b', {}, '그림 효과'), fxRow),
+    h('div', { class: 'club-row' }, btn('기기에 저장', 'btn--ghost', () => saveFile('my-avatar.jpg', jpeg())), btn('프로필 사진으로', 'btn--primary', async () => { if (!photo) throw new Error('먼저 내 사진을 골라 주세요.'); await done(jpeg()); m.close(); toast('프로필 사진을 바꿨어요.'); }))), { label: '내 사진 꾸미기' });
+  draw();
+}
+
+/** 얼굴 보정: 자연스럽게·젊게·예쁘게·환하게 중 고르고 세기를 맞춘다. 사진을 누르고 있으면 원본을 보여 준다 */
+export function openBeauty(done: (jpeg: Blob) => Promise<void>) {
+  const cv = h('canvas', { width: 360, height: 360, 'aria-label': '보정한 사진' }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', 'aria-label': '내 사진 고르기', 'data-kit': '1' });
+  let orig: ImageData | null = null, pick = 0, k = .6;
+  const render = (raw = false) => { if (!orig) return; const p = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height); if (!raw) beautify(p.data, p.width, p.height, scaleBeauty(BEAUTY[pick]![1], k)); cv.getContext('2d')!.putImageData(p, 0, 0); };
+  file.onchange = () => { const f = file.files?.[0]; if (!f) return; const img = new Image(), url = URL.createObjectURL(f); img.onload = () => { URL.revokeObjectURL(url); const s = Math.min(1, 720 / Math.max(img.naturalWidth, img.naturalHeight)); cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s); const x = cv.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0, cv.width, cv.height); orig = x.getImageData(0, 0, cv.width, cv.height); render(); }; img.onerror = () => { URL.revokeObjectURL(url); toast('이 사진은 열 수 없어요.', 'err'); }; img.src = url; };
+  for (const [ev, raw] of [['pointerdown', true], ['pointerup', false], ['pointerleave', false]] as const) cv.addEventListener(ev, () => render(raw));
+  const row = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '보정 종류' }, ...BEAUTY.map(([name], i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === 0), onclick: (e: Event) => { pick = i; row.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); render(); } }, name)));
+  const power = h('input', { type: 'range', min: 0, max: 100, value: 60, 'aria-label': '보정 세기', onchange: () => { k = Number(power.value) / 100; render(); } });
+  const jpeg = () => { render(); return jpegBlob(cv.toDataURL('image/jpeg', .92)); };
+  const btn = (label: string, cls: string, run: () => Promise<unknown> | void) => h('button', { class: `btn ${cls}`, type: 'button', onclick: () => void Promise.resolve(run()).catch((err) => toast(message(err), 'err')) }, label);
+  const m = openModal(h('div', { class: 'sheet talk-ask k-avatar' }, h('h2', {}, '얼굴 보정'), h('label', { class: 'btn btn--ghost' }, '내 사진 고르기', file), cv,
+    h('p', { class: 'muted' }, '사진을 누르고 있으면 원본을 보여 줘요. 사진은 휴대폰 안에서만 고쳐요.'), row, h('label', {}, '세기', power),
+    h('div', { class: 'club-row' }, btn('기기에 저장', 'btn--ghost', () => saveFile('my-photo.jpg', jpeg())), btn('프로필 사진으로', 'btn--primary', async () => { if (!orig) throw new Error('먼저 내 사진을 골라 주세요.'); await done(jpeg()); m.close(); toast('프로필 사진을 바꿨어요.'); }))), { label: '얼굴 보정' });
+}

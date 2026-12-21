@@ -25,7 +25,7 @@ const seconds = (f: File) => new Promise<number>((ok, no) => {
   const v = document.createElement('video'), src = URL.createObjectURL(f), end = () => URL.revokeObjectURL(src); v.preload = 'metadata';
   v.onloadedmetadata = () => { end(); ok(v.duration); }; v.onerror = () => { end(); no(new Error('이 영상은 열 수 없어요. MP4나 WEBM을 골라 주세요.')); }; v.src = src;
 });
-function upload(c: MatrixClient, done: (id: string) => void) {
+export function upload(c: MatrixClient, done: (id: string) => void) {
   const me = c.session.userId, open = spots(c).filter((r) => kindOf(r) === 'story' ? ownerOf(r) === me : kindOf(r) === 'board' && power(r, me) >= needOf(r)), file = h('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime', 'aria-label': '영상 고르기' }), say = field('한마디 (#꼬리표도 돼요)', 300, true), where = h('select', { class: 'inp', 'aria-label': '올릴 곳' }, ...open.map((r) => h('option', { value: r.id }, kindOf(r) === 'story' ? '내 스토리 (초대한 친구만)' : raw(placeOf(c, r)))));
   say.rows = 2;
   if (!open.length) { const m = openModal(h('div', { class: 'sheet club' }, h('p', {}, '영상은 내 스토리나 모임 게시판에 올려요. 먼저 스토리를 만들어 주세요.'), action('스토리 만들러 가기', async () => { m.close(); location.hash = href('story'); }, 'btn--primary')), { label: '영상 올리기' }); return; }

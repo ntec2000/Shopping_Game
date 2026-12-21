@@ -11,6 +11,7 @@ import type { Sale } from '../market/types.ts';
 import { loadStores, productArt } from './play.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
+import { installed, openInstall } from '../ui/install.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { ballTone, pickLine } from '../lotto/lotto.ts';
 import { TALK } from '../talk/flag.ts';
@@ -113,7 +114,7 @@ function shopTop(): HTMLElement {
   void fill();
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
   find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
-  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), adVideoCard(), ...hotGames(), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
+  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), adVideoCard(), favCard(), ...hotGames(), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
     h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more), grid,
     h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기'), h('a', { class: 'btn btn--ghost', href: '#/shop-center' }, '내 가게 알리기')),
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
@@ -129,6 +130,15 @@ function shopTop(): HTMLElement {
 
 /** 전체 메뉴의 분류마다 꺼낸 대표 메뉴 카드 한 줄. 꺼진 메뉴는 빼고, 하나도 없으면 줄도 없다 */
 const picks = (list: [string, string, string, string][]) => { const on = list.filter(([href]) => routeOn(href)); return on.length ? h('nav', { class: 'k-reps', 'aria-label': '대표 메뉴' }, ...on.map(([href, ic, n, w]) => h('a', { href }, emoji3d(ic, 40), h('b', {}, n), h('small', {}, w)))) : null; };
+const FAV = 'kkb-fav-later';
+/** 즐겨찾기: 바탕 화면에 아이콘 만들기. 아이콘으로 열었거나 닫은 지 7일이 안 됐으면 숨긴다 */
+function favCard(): HTMLElement | null {
+  let later = 0; try { later = Number(localStorage.getItem(FAV)) || 0; } catch { /* 저장소를 못 쓰면 그대로 보인다 */ }
+  if (installed() || Date.now() - later < 7 * 86_400_000) return null;
+  const card = h('div', { class: 'k-fav' }, h('button', { type: 'button', class: 'k-fav__go', onclick: () => void openInstall() }, h('span', { 'aria-hidden': 'true' }, '★'), h('span', {}, h('b', {}, '즐겨찾기'), h('small', {}, '바탕 화면에 아이콘을 만들어 앱처럼 열어요'))),
+    h('button', { type: 'button', class: 'k-fav__x', 'aria-label': '7일 동안 숨기기', onclick: () => { try { localStorage.setItem(FAV, String(Date.now())); } catch { /* 저장 못 해도 지금은 닫는다 */ } card.remove(); } }, '×'));
+  return card;
+}
 /** 광고 영상 보기를 앞에 크게. 볼 영상이 없으면 카드를 숨긴다 (적립 판정은 서버) */
 export function adVideoCard(): HTMLElement {
   const sub = h('small', {}, '끝까지 보면 바로 포인트'), card = h('a', { class: 'k-adv', href: '#/videos', hidden: true }, h('span', { class: 'k-adv__play', 'aria-hidden': 'true' }, icPlayBig()), h('span', {}, h('b', {}, '광고 영상 보고 포인트 받기'), sub), h('span', { class: 'k-adv__tag' }, '광고'));
@@ -136,7 +146,7 @@ export function adVideoCard(): HTMLElement {
   return card;
 }
 /** 바로 시작하는 게임 줄. 모두 보기는 게임 목록으로 */
-const hotGames = () => routeOn('#/play') ? [h('div', { class: 'd-h' }, h('h2', {}, '바로 하는 게임'), h('a', { href: '#/play' }, '모두 보기')), h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48)), h('b', {}, name), h('small', {}, sub))))] : [];
+const hotGames = () => routeOn('#/play') ? [h('div', { class: 'd-h' }, h('h2', {}, '바로 하는 게임'), h('a', { href: '#/play' }, '모두 보기')), h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48, 'is-now')), h('b', {}, name), h('small', {}, sub))))] : [];
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],
   ['gomoku', '⚫', '오목', '컴퓨터와 대결', 'board'], ['2048', '🔟', '2048', '해외 인기', 'world'], ['matgo', '🎴', '맞고', '보드·카드', 'board']];
 export function homeTop(): { el: HTMLElement; dispose: () => void } {
