@@ -9,6 +9,9 @@ GET /v1/features에서 아래 스위치를 읽는다. 모두 기본 0. 톡 주�
 - POST /v1/shop-deals/{id}/join {qty} 또는 /leave {}, 주인 /close {} → 상세. 한 사람 한 번 참여. 마감 시 첫 목표 미달이면 실패.
 - POST /v1/shop-orders {shop,channel:"pickup",deal} → 기존 주문. 성공 마감 뒤 참여자가 한 번 주문한다. 수량과 가격은 서버 확정값이다.
 
+- 진행 중인 sale/truck 예약은 join 후 POST /v1/shop-orders에 가게 shop, 서버 특가 번호 deal, channel(pickup 또는 visit), 선택값 at, until, deposit을 보낸다. 상품명, 값, 수량은 서버에서 정한다. 일반 주문에는 deal을 넣지 않는다.
+- POST /v1/shop-orders/{id}/reject {} → 기존 주문 응답(state=rejected). 참여와 수량은 주문과 함께 한 번만 풀린다. 마감된 특가의 성공 여부와 확정 단가는 유지한다. 이미 연결된 주문은 손님 취소 후에만 마감 전 leave가 가능하다.
+
 ## shopqr
 - POST /v1/shop-orders/{id}/code {} → {code,expiresAt}. 수락한 픽업·방문·여행·선물, 선물은 받는 사람만. 2분 뒤 만료. 같은 발급 요청 재전송은 409 REISSUE_REQUIRED. 재발급은 새 요청 키로 하고 이전 번호는 폐기한다.
 - POST /v1/shop-orders/check {shop,code} → 주문 상세. POST /v1/shop-orders/{id}/used {code} → 완료된 주문. 잘못된 번호·가게 404, 과도한 확인 429.
