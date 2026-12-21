@@ -10,7 +10,7 @@ GET /v1/features에서 아래 스위치를 읽는다. 모두 기본 0. 톡 주�
 - POST /v1/shop-orders {shop,channel:"pickup",deal} → 기존 주문. 성공 마감 뒤 참여자가 한 번 주문한다. 수량과 가격은 서버 확정값이다.
 
 ## shopqr
-- POST /v1/shop-orders/{id}/code {} → {code,expiresAt}. 수락한 픽업·방문·여행·선물, 선물은 받는 사람만. 2분 뒤 만료. 재발급은 새 요청 키로 하고 이전 번호는 폐기한다.
+- POST /v1/shop-orders/{id}/code {} → {code,expiresAt}. 수락한 픽업·방문·여행·선물, 선물은 받는 사람만. 2분 뒤 만료. 같은 발급 요청 재전송은 409 REISSUE_REQUIRED. 재발급은 새 요청 키로 하고 이전 번호는 폐기한다.
 - POST /v1/shop-orders/check {shop,code} → 주문 상세. POST /v1/shop-orders/{id}/used {code} → 완료된 주문. 잘못된 번호·가게 404, 과도한 확인 429.
 
 ## slots
@@ -21,7 +21,7 @@ GET /v1/features에서 아래 스위치를 읽는다. 모두 기본 0. 톡 주�
 ## shopdashboard, shopreviews, mehome
 - GET /v1/shop-orders/summary?month=YYYYMM&shop= → 기존 rows와 daily:[{day,won}],today,tasks:{delivery,parcel,gift,trip,returns},repeatRate(완료 고객 중 재구매 비율 %, 전체 기간). daily는 오늘까지 7일.
 - POST /v1/shop-orders/{id}/review {stars:1~5,text} → {stars,text}. GET /v1/talk-shops?ids=가게1,가게2 → {shops:[{shop,stars,reviews}]}. 최대 20곳. 견적 선택은 기존 POST /v1/shop-orders channel=quote.
-- GET /v1/me/home → {points,coupons,savedMonth,openOrders,giftsWaiting}. coupons는 발급 할인권 수, savedMonth는 완료한 특가 주문의 정상가 차액.
+- GET /v1/me/home → {points,coupons,savedMonth,openOrders,giftsWaiting}. coupons는 발급 할인권 수, savedMonth는 이번 달 완료한 특가 주문 정상가 차액과 쇼핑몰 주문 할인액의 합계.
 - 기존 GET /v1/rewards/coupon-catalog, POST /v1/rewards/exchanges {itemId} → {id,itemId,status,couponCode}, GET /v1/rewards/coupons, GET /v1/rewards/ledger 사용.
 
 ## designadmin

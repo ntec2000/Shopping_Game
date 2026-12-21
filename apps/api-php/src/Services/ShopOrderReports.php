@@ -7,6 +7,29 @@ use Kkb\Http\ApiError;
 
 trait ShopOrderReports
 {
+    public function home(string $uid):array
+    {
+        $now=$this->db->nowMs();
+        $start=(new \DateTimeImmutable(substr(\Kkb\Db::kstDay($now),0,7).'-01',new \DateTimeZone('Asia/Seoul')))->getTimestamp()*1000;
+        $points=(int)($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id=?',[$uid])['balance']??0);
+        $coupons=(int)$this->db->one("SELECT COUNT(*) n FROM kg_coupon_exchange_orders WHERE user_id=? AND coupon_code IS NOT NULL AND status IN ('HELD','ISSUED')",[$uid])['n'];
+        $savedMonth=(int)$this->db->one("SELECT SUM(saved) n FROM kg_shop_orders WHERE buyer_id=? AND state='done' AND done_ms BETWEEN ? AND ?",[$uid,$start,$now])['n'];
+        // A completion can belong to a different month from the order.
+        foreach($this->db->all("SELECT off,log_json FROM kg_mall_orders WHERE user_id=? AND off>0 AND status IN ('picked','delivered')",[$uid]) as $r){
+            foreach(json_decode($r['log_json'],true)??[] as $event){
+                if(!in_array($event['to']??'', ['picked','delivered'],true)) continue;
+                if(($event['at']??0)>=$start && $event['at']<=$now) $savedMonth+=(int)$r['off'];
+                break;
+            }
+        }
+        $openOrders=(int)$this->db->one("SELECT
+            (SELECT COUNT(*) FROM kg_shop_orders WHERE buyer_id=? AND state IN ".self::WAITING.")+
+            (SELECT COUNT(*) FROM kg_store_orders WHERE user_id=? AND status IN ('placed','accepted','ready'))+
+            (SELECT COUNT(*) FROM kg_mall_orders WHERE user_id=? AND status IN ('placed','accepted','ready','shipped','returning','exchanging')) n",[$uid,$uid,$uid])['n'];
+        $giftsWaiting=(int)$this->db->one("SELECT COUNT(*) n FROM kg_shop_orders WHERE recipient_id=? AND channel='gift' AND state IN ('placed','accepted','shipped')",[$uid])['n'];
+        return compact('points','coupons','savedMonth','openOrders','giftsWaiting');
+    }
+
     private static function queryValue(array $q, string $key): string
     {
         $value = $q[$key] ?? '';
