@@ -215,6 +215,8 @@ final class App
             if (rtrim($req->path, '/') === '/v1/envelopes' || $envelopeId !== null) $this->envelopes->enabled();
             if ($req->method === 'POST') {
                 $this->rateLimit($uid);
+                if(preg_match('#^/v1/shop-orders/(check|[0-9]+/used)/?$#D',$req->path))
+                    $this->rateLimit('qr:'.substr(hash('sha256',$uid),0,33),10);
                 if (rtrim($req->path, '/') === '/v1/activity') {
                     $this->rateLimit('act:' . substr(hash('sha256', $uid), 0, 32), 20);
                 }
@@ -311,6 +313,9 @@ final class App
         $deals = fn () => new Services\ShopDeals($this->db);
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
         $routes = [
+            ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/code$#D',fn($u,$k,$id)=>$orders()->issue($u,$id)],
+            ['POST','#^/v1/shop-orders/check$#D',fn($u)=>$orders()->scan($u,$body())],
+            ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/used$#D',fn($u,$k,$id)=>$orders()->scan($u,$body(),$id)],
             ['POST','#^/v1/shop-deals$#D',fn($u)=>$deals()->create($u,$body())],
             ['GET','#^/v1/shop-deals$#D',fn($u)=>$deals()->listing($u,$req->query)],
             ['GET','#^/v1/shop-deals/([a-f0-9]{32})$#D',fn($u,$k,$id)=>$deals()->detail($u,$id)],
@@ -515,9 +520,12 @@ final class App
                 return [(int) $row['status_code'], json_decode($row['response_json'], true)];
             }
             $result = $fn();
+            // A duplicate issue must not recover a bearer code from storage.
+            $ticket=preg_match('#^/v1/shop-orders/[0-9]+/code/?$#D',$req->path);
+            $stored=$ticket?['code'=>'REISSUE_REQUIRED','message'=>'새 요청으로 다시 발급하세요.']:$result;
             $created = true;
             $this->db->run('INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, ?, ?)',
-                [$uid, $key, substr($route, 0, 100), $hash, 200, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+                [$uid, $key, substr($route, 0, 100), $hash, $ticket?409:200, json_encode($stored, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             return [200, $result];
         });
         if ($created && !$this->db->pdo->inTransaction() && $this->admin->talk?->on()) {

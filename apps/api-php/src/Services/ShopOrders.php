@@ -139,6 +139,40 @@ final class ShopOrders
         return $this->detail($uid,$id);
     }
 
+    private function redeemable(array $r):void
+    {
+        if(!$this->cfg?->get('features.shopqr')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+        if(!in_array($r['channel'],['pickup','visit','trip','gift'],true)
+            || !in_array($r['state'],['accepted','cooking'],true)) throw ApiError::notFound();
+    }
+
+    public function issue(string $uid,string $id):array
+    {
+        $r=$this->db->one('SELECT * FROM kg_shop_orders WHERE id=? AND COALESCE(recipient_id,buyer_id)=? FOR UPDATE',[$id,$uid])??throw ApiError::notFound();
+        $this->redeemable($r);
+        $code=bin2hex(random_bytes(16));
+        $expiresAt=$this->db->nowMs()+120000;
+        $this->db->run('UPDATE kg_shop_orders SET qr_hash=?,qr_until=? WHERE id=?',[hash('sha256',$code),$expiresAt,$id]);
+        return compact('code','expiresAt');
+    }
+
+    public function scan(string $uid,array $body,?string $id=null):array
+    {
+        $code=$body['code']??null;
+        if(!is_string($code)||!preg_match('/^[a-f0-9]{32}$/D',$code)) throw ApiError::notFound();
+        $r=$this->db->one('SELECT o.* FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id=o.shop_id
+            WHERE o.qr_hash=? AND s.owner_id=? FOR UPDATE',[hash('sha256',$code),$uid])??throw ApiError::notFound();
+        if($r['qr_until']<=$this->db->nowMs()) throw ApiError::notFound();
+        $this->redeemable($r);
+        if($id===null){
+            if(($body['shop']??null)!==$r['shop_id']) throw ApiError::notFound();
+            return $this->detail($uid,(string)$r['id']);
+        }
+        if((string)$r['id']!==$id) throw ApiError::notFound();
+        $this->db->run('UPDATE kg_shop_orders SET qr_hash=NULL,qr_until=NULL WHERE id=?',[$id]);
+        return $this->move($uid,$id,'done',[]);
+    }
+
     private function present(array $r, ?string $uid): array
     {
         $hide = $r['channel'] === 'gift' && $uid === $r['buyer_id'];

@@ -10,7 +10,7 @@ if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('ì‹
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
 $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
-    ['features'=>['shoporders'=>1,'shopdeals'=>1,'shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
+    ['features'=>['shoporders'=>1,'shopqr'=>1,'shopdeals'=>1,'shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
@@ -69,4 +69,18 @@ $bad=ask($u,'shop-deals',$deal)['id'];
 $db->run('UPDATE kg_shop_deals SET ends=? WHERE id=?',[$db->nowMs(),$bad]);
 ask($a,"shop-deals/$bad/join",['qty'=>1],409);
 ok(ask($a,"shop-deals/$bad")['state']==='failed');
+$p='shop-orders/'.$o['id'];
+ask($u,$p.'/accept',[]);
+ask($b,$p.'/code',[],404);
+$k=bin2hex(random_bytes(10));
+$code=ask($a,$p.'/code',[],200,[],$k)['code'];
+ask($a,$p.'/code',[],409,[],$k);
+ok(!str_contains($db->one('SELECT response_json FROM kg_idempotency WHERE idem_key=?',[$k])['response_json'],$code));
+ask($b,'shop-orders/check',compact('shop','code'),404);
+ask($u,'shop-orders/check',['shop'=>'other','code'=>$code],404);
+ask($u,'shop-orders/check',compact('shop','code'));
+ok(ask($u,$p.'/used',compact('code'))['state']==='done');
+ask($u,$p.'/used',compact('code'),404);
+foreach(range(1,10) as $_)ask($a,'shop-orders/check',['code'=>'wrong'],404);
+ask($a,'shop-orders/check',['code'=>'wrong'],429);
 echo "Design $n passed\n";
