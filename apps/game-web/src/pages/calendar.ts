@@ -1,4 +1,5 @@
 /** 달력: 내 일정과 대화방에서 함께 쓰는 일정. 내 일정은 톡 계정에 저장돼 다른 기기에서도 보인다. */
+import { saveFile } from '../ui/app-shell.ts';
 import '../calendar.css';
 import { h, set, toast, raw, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
@@ -41,7 +42,7 @@ export function calendarPage(): Page {
       const on = (ms: number) => { const next = new Date(new Date(ms).setDate(new Date(ms).getDate() + 1)).getTime(); return occ.filter((o) => o.start < next && Math.max(o.end, o.start + 1) > ms); };
       const today = new Date().setHours(0, 0, 0, 0), rows = on(picked);
       const nav = (label: string, text: string, by: number) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, 'data-cal': label, onclick: () => move(by) }, text);
-      const ics = () => { const url = URL.createObjectURL(new Blob([toIcs(mine)], { type: 'text/calendar' })); h('a', { href: url, download: 'kkakkabatalk.ics' }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000); };
+      const ics = () => void saveFile('kkakkabatalk.ics', new Blob([toIcs(mine)], { type: 'text/calendar' })).catch((e: Error) => toast(e.message, 'err'));
       set(box, h('section', { class: 'sheet' },
         h('div', { class: 'cal-head' }, nav('지난달', '‹', -1), h('h2', { 'aria-live': 'polite' }, `${y}년 ${mo + 1}월`), nav('다음 달', '›', 1)),
         h('div', { class: 'cal-grid' }, ...[1, 2, 3, 4, 5, 6, 7].map((d) => h('span', { class: 'cal-w', 'aria-hidden': 'true' }, raw(new Intl.DateTimeFormat(locale(), { weekday: 'narrow' }).format(new Date(2023, 0, d))))),

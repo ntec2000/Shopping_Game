@@ -1,13 +1,14 @@
 /** 바탕화면에 아이콘 만들기. 앱 설치 파일 없이 주소를 앱처럼 연다 */
 import { h, toast } from './dom.ts';
+import { inApp } from './app-shell.ts';
 import { openModal } from './modal.ts';
 
 type Ask = Event & { prompt(): Promise<unknown> };
 let ask: Ask | null = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e as Ask; });
-export const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+export const installed = () => inApp() || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 /** 다른 앱 안에서 열린 화면이면 구글 로그인과 아이콘 만들기가 되지 않는다 */
-export const insideApp = (ua = navigator.userAgent) => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|\bLine\/|Telegram|; ?wv\)/i.test(ua);
+export const insideApp = (ua = navigator.userAgent) => !inApp() && /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|\bLine\/|Telegram|; ?wv\)/i.test(ua);
 export const copyHere = () => navigator.clipboard.writeText(location.href).then(() => toast('주소를 복사했어요. 크롬이나 사파리 주소 칸에 붙여 넣어 주세요.'), () => toast('주소를 복사하지 못했어요. 주소 칸을 길게 눌러 복사해 주세요.', 'err'));
 
 const LATER = 'kkb-setup';

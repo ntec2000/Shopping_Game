@@ -10,7 +10,7 @@ require_once __DIR__ . '/LocalHttp.php';
  */
 final class Phonebook
 {
-    private const EMPTY = ['key' => '', 'on' => [], 'day' => '', 'asked' => []], DAILY = 3000;
+    private const EMPTY = ['key' => '', 'on' => [], 'day' => '', 'asked' => []], DAILY = 6000;
 
     /** 앱의 hashAddress(kit/contacts2.ts)와 같은 값. $plain은 Person::plain의 결과 */
     public static function hash(string $plain): string

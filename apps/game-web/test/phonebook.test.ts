@@ -16,3 +16,11 @@ test('보낼 값: 서버(Phonebook.php)와 같은 해시, 같은 번호는 한 �
 test('문자 초대: 글의 특수 글자가 주소를 깨지 않는다', () => {
   assert.equal(smsLink('821012345678', '친구해요! a&b#c'), `sms:+821012345678?&body=${encodeURIComponent('친구해요! a&b#c')}`);
 });
+import { due, readSync, toAdd } from '../src/talk/kit/phone-sync.ts';
+test('자동 동기화: 나, 친구, 차단, 전에 더한 사람은 다시 넣지 않고 하루 한 번만', () => {
+  const hits = ['@me:x', '@old:x', '@bad:x', '@gone:x', '@new:x', '@new:x'].map((id) => ({ id }));
+  assert.deepEqual(toAdd(hits, '@me:x', { '@old:x': {} }, ['@bad:x'], ['@gone:x']), [{ id: '@new:x' }]);
+  const s = readSync(JSON.stringify({ on: true, at: 1000, seen: ['@a:x', 3] }))!; assert.deepEqual(s.seen, ['@a:x']);
+  assert.ok(!due(s, 1000 + 3600_000) && due(s, 1000 + 21 * 3600_000) && due(s, 0) && !due({ ...s, on: false }, 1e12) && !due(null, 1));
+  assert.equal(readSync('{엉뚱'), null);
+});

@@ -2,7 +2,7 @@ import { h, set, toast, withBusy, raw, tr, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
-import { icBack } from '../ui/icons.ts';
+import { icBack, icClose } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
@@ -11,7 +11,7 @@ import { mediaRetry } from '../talk/media-retry.ts';
 import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
 
 import { aggregate, type ReactionSum } from '../talk/kit/reactions.ts';
-import { notice, unpin } from '../talk/kit/pins.ts';
+import { notices, unpin } from '../talk/kit/pins.ts';
 import { activePins, isOnce, roles, streak, mayState } from '../talk/world-wire.ts';
 import { askAi } from '../talk/ai.ts';
 import { streakRepair } from '../talk/people-more.ts';
@@ -27,7 +27,8 @@ import { orderCard, shopGiftCard } from '../talk/shop-order.ts';
 import { roomBar, type Bar } from '../talk/shop-list.ts';
 import { emoCard } from '../talk/emoticon.ts';
 import { summonCard } from '../talk/summon.ts';
-import { friendsOf } from '../talk/friends.ts';
+import { friendsOf, savedName, titleFor } from '../talk/friends.ts';
+import { openPerson } from '../talk/people.ts';
 import { moneyCaution } from '../talk/app/safety.ts';
 import { impostor, scamWords } from '../talk/guard/link.ts';
 import { askWay, fileWay, rtcCard, sendDirect } from '../talk/share-ui.ts';
@@ -46,6 +47,8 @@ const toLang = () => { const l = lang().slice(0, 2); return ['ko', 'en', 'ja', '
 
 /** 그림 글자 1~3개만 보낸 글은 말풍선 없이 크게 */
 const BIG = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?){1,3}$/u;
+/** 접어 둔 공지 / 프로필 사진을 권한 때 (이 기기) */
+const FOLDED = 'kkb-pin-fold', FACE_ASK = 'kkb-face-ask';
 const topicOf = (r: Room) => { const t = stateOf(r, 'm.room.topic').topic; return typeof t === 'string' ? t.slice(0, 200) : ''; };
 
 export function roomPage(id: string): Page {
@@ -270,7 +273,13 @@ export function roomPage(id: string): Page {
   };
   const paintPick = () => { pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
   const askBar = h('button', { class: 'talk-care inv-bar', type: 'button', onclick: () => void import('../talk/invite.ts').then((x) => { const c = client, r = c?.rooms.get(id); if (c && r) x.openAsking(c, r); }) });
-  const top = h('button', { class: 'talk-notice', type: 'button' }); let bar: Bar | null = null;
+  const topText = h('button', { class: 'talk-notice__t', type: 'button' }), topNext = h('button', { class: 'talk-notice__n num', type: 'button', 'aria-label': '다음 공지', onclick: () => { pinAt++; paint(); } });
+  const topFold = h('button', { class: 'talk-notice__x', type: 'button', onclick: () => { let old: string[] = []; try { old = JSON.parse(localStorage.getItem(FOLDED) ?? '[]') as string[]; } catch { /* 처음 */ } const on = pins.every((x) => old.includes(x)); old = old.filter((x) => !pins.includes(x)); try { localStorage.setItem(FOLDED, JSON.stringify((on ? old : [...pins, ...old]).slice(0, 200))); } catch { toast('이 기기에 저장하지 못했어요.', 'err'); } paint(); } });
+  const top = h('div', { class: 'talk-notice', role: 'region', 'aria-label': '공지' }, topText, topNext, topFold); let pins: string[] = [], pinAt = 0;
+  let faceAsk = false; try { faceAsk = Date.now() - Number(localStorage.getItem(FACE_ASK)) > 7 * 86_400_000; } catch { /* 저장소를 쓸 수 없으면 묻지 않는다 */ }
+  const faceLater = () => { faceAsk = false; try { localStorage.setItem(FACE_ASK, String(Date.now())); } catch { /* 이번만 */ } paint(); };
+  const faceBar = h('div', { class: 'talk-faceask' }, h('span', {}, '프로필 사진을 넣으면 친구들에게 내 사진이 보여요.'), h('button', { class: 'btn btn--sm', type: 'button', onclick: () => { const c = client; faceLater(); if (c) void import('./talk.ts').then((x) => x.openProfile(c)).catch((e) => toast(message(e), 'err')); } }, '사진 넣기'), h('button', { class: 'talk-notice__x', type: 'button', 'aria-label': '닫기', onclick: faceLater }, icClose()));
+   let bar: Bar | null = null;
   let first = '', checked = false, newFrom = '', landed = false, lastSeen = '';
   let index = new Map<string, { m: Msg; room: Room }>();
   // 길게 누르면(컴퓨터는 오른쪽 단추) 메뉴, 왼쪽으로 밀면 답장. 같은 일을 하는 메뉴 단추가 글마다 따로 있다
@@ -320,7 +329,7 @@ export function roomPage(id: string): Page {
     if (kindOf(r) === 'board') { location.replace(`#/board/${encodeURIComponent(id)}`); return []; } // 알림은 게시판인지 모르고 이 주소로 온다
     const key = draftKeyOf(me, id);
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } updateLengthHint(); }
-    const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = roomTitle(r, me);
+    const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = titleFor(c, r);
     title.textContent = label;
     const roomPic = stateOf(r, 'm.room.avatar').url, look = `${label}|${String(roomPic)}|${solo ? r.members[solo]!.avatar ?? '' : ''}`;
     if (pic.dataset.look !== look) { pic.dataset.look = look; set(pic, avatar(label, typeof roomPic === 'string' && roomPic ? roomPic : solo ? r.members[solo]!.avatar : undefined, solo || r.id)); set(who, pic, h('span', { class: 'talk-who__t' }, title, sub)); }
@@ -328,7 +337,7 @@ export function roomPage(id: string): Page {
     const flame = streak(r, me);
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
     if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
-    const all = parts(c), end = atEnd(), name = (x: string) => r.members[x]?.name ?? x;
+    const all = parts(c), end = atEnd(), name = (x: string) => savedName(c, x) || (r.members[x]?.name ?? x);
     const every = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(every.map(({ m }) => [m.id, m]));
     // 작은 대화에 쓴 글은 가장 새것 자리에 한 줄로만 보인다
     const sides = sideChats(every); sideOf = new Map([...sides].flatMap(([root, list]) => list.map((x) => [x.m.id, { root, room: x.room }])));
@@ -342,7 +351,7 @@ export function roomPage(id: string): Page {
     const off = new Date().getTimezoneOffset() * 60_000, counts = msgs.map(({ m, room }) => unreadBy(room, m)), auto = autoTr(r);
     index = new Map(msgs.map((x) => [x.m.id, x]));
     const newest = msgs.at(-1)?.m.id ?? '', fresh = landed && newest !== lastSeen && msgs.at(-2)?.m.id === lastSeen ? newest : ''; lastSeen = newest; // 방금 온 글만 살짝 튀어나오게
-    const alone = r.title ? [] : others(r, me), odd = alone.length === 1 ? impostor(name(alone[0]!), !!friendsOf(c).friends[alone[0]!], Object.entries(friendsOf(c).friends).filter(([id]) => id !== alone[0]).map(([id]) => c.rooms.size ? [...c.rooms.values()].find((x) => x.members[id])?.members[id]?.name ?? '' : '')) : '';
+    const alone = r.title ? [] : others(r, me), odd = alone.length === 1 ? impostor(r.members[alone[0]!]?.name ?? '', !!friendsOf(c).friends[alone[0]!], Object.entries(friendsOf(c).friends).filter(([id]) => id !== alone[0]).map(([id]) => c.rooms.size ? [...c.rooms.values()].find((x) => x.members[id])?.members[id]?.name ?? '' : '')) : '';
     if (odd) keep('odd', odd, () => h('li', { class: 'talk-guard talk-care', role: 'alert' }, odd));
     if (all.some((x) => x.prev)) keep('more', '', () => h('li', { class: 'talk-day' }, more));
     for (const [at, { m, room }] of msgs.entries()) {
@@ -366,11 +375,12 @@ export function roomPage(id: string): Page {
       const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? picture(c, m) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
-        mine ? null : cont ? h('span', { class: 'talk-gap' }) : avatar(name(m.sender), r.members[m.sender]?.avatar, m.sender),
+        mine ? null : cont ? h('span', { class: 'talk-gap' }) : h('button', { class: 'talk-who1', type: 'button', disabled: picked ? true : undefined, 'aria-label': tr('{0} 프로필 보기').replace('{0}', name(m.sender)), onclick: () => openPerson(c, m.sender, r.members[m.sender]?.name ?? m.sender, r.members[m.sender]?.avatar) }, avatar(name(m.sender), r.members[m.sender]?.avatar, m.sender)),
         h('div', { class: 'talk-b' },
           mine ? (role && !cont ? h('small', {}, raw(role)) : null) : h('b', { class: cont ? 'sr-only' : undefined }, raw(name(m.sender)), role ? h('span', { class: 'talk-role' }, raw(role)) : null),
           m.replyTo ? h('button', { class: 'talk-quote', type: 'button', onclick: () => jump(m.replyTo!) }, src ? raw(`${name(src.sender)}: ${src.body}`) : '이전 메시지에 답장') : null,
           h('div', { class: 'talk-line' }, content, h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, tail ? h('time', {}, clock.format(m.ts)) : null,
+            can && !mine && tail && !got?.length && !room.encrypted ? h('button', { class: 'talk-feel', type: 'button', 'aria-label': '공감하기', onclick: (e: Event) => { const li = (e.currentTarget as HTMLElement).closest('li')!, had = li.querySelector('.talk-feels'); if (had) had.remove(); else { const x = reactionPicker(c, room, m, got, () => x.remove()); x.classList.add('talk-feels'); li.querySelector('.talk-b')!.append(x); x.scrollIntoView({ block: 'nearest' }); } } }, icSmile()) : null,
             can ? h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, icMore()) : null)),
           said ? h('p', { class: 'talk-tr' }, raw(said)) : null, !mine && !m.deleted && !special && (scamWords(m.body) || moneyCaution(m.body)) ? h('p', { class: 'talk-care' }, '돈이나 인증 번호를 달라는 글이에요. 먼저 전화로 본인인지 확인하세요.', easyOn() ? actBtn('가족에게 물어보기', 'btn--block', async () => { const x = await import('./simple.ts'); if (!x.helpersOf(c).length) { location.hash = '#/simple'; toast('먼저 도와줄 가족을 정해 주세요.'); return; } if (confirm('이 글을 가족에게 보내 물어볼까요?')) { await x.askHelp(c, `이런 글을 받았어요. 사기인지 봐 주세요.\n“${m.body.slice(0, 500)}”`); toast('가족에게 물어봤어요.'); } }) : null) : null, reactionRow(c, room, m, got), ctx)); };
       if (picked || special || ctx || m.poll || isOnce(m)) rows.push(build());
@@ -387,16 +397,22 @@ export function roomPage(id: string): Page {
     else if (end) requestAnimationFrame(toEnd);
     paintDown(); paintPick();
     if (!document.hidden) for (const x of all) void c.read(x).catch(() => {});
-    const said = all.map((x) => notice(activePins(x), (q) => byId.get(q)?.deleted === true)).find((q) => q);
-    top.hidden = !said;
-    if (said) { top.textContent = `📢 ${byId.get(said)?.body ?? tr('공지 보기')}`; top.onclick = () => jump(said); }
+    const newestPin = pins[0]; pins = all.flatMap((x) => notices(activePins(x), (q) => byId.get(q)?.deleted === true));
+    if (pins[0] !== newestPin) pinAt = 0; // 새 공지부터 보인다
+    top.hidden = !pins.length;
+    if (pins.length) {
+      let folded = false; try { const off = JSON.parse(localStorage.getItem(FOLDED) ?? '[]') as string[]; folded = pins.every((x) => off.includes(x)); } catch { /* 펴 둔다 */ } // 새 공지가 오르면 다시 펴진다
+      const i = pinAt % pins.length, said = pins[i]!; top.classList.toggle('is-folded', folded);
+      topText.textContent = folded ? '📢' : `📢 ${byId.get(said)?.body ?? tr('공지 보기')}`; topText.setAttribute('aria-label', folded ? tr('공지 펴기') : topText.textContent); topText.onclick = () => { if (folded) topFold.click(); else jump(said); };
+      topNext.hidden = folded || pins.length < 2; topNext.textContent = `${i + 1}/${pins.length}`; topFold.hidden = folded; set(topFold, icClose()); topFold.setAttribute('aria-label', tr('공지 접기'));
+    }
     plus?.refresh();
     if (!r.encrypted && plus?.readOnly(r, me)) return [top, log, down, ...(picked ? [pickBar] : []), h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
     if (picked) return [top, log, down, pickBar];
     smile.hidden = r.encrypted; if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
     bar = solo && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo, bar) : null;
-    return [...(waiting ? [askBar] : []), top, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
+    return [...(waiting ? [askBar] : []), top, ...(faceAsk && !c.me.avatar && c.me.name ? [faceBar] : []), log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);

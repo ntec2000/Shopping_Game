@@ -14,6 +14,7 @@ import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
 import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
+import { inApp } from './ui/app-shell.ts';
 import { offerSetup } from './ui/install.ts';
 import { TALK } from './talk/flag.ts';
 import './ui/easy.ts';
@@ -184,6 +185,8 @@ function askAds() {
   const c = talk?.client; if (adsAsked || at !== 'open' || !c?.ready || !adCheckDue(c.account.get(CONSENT), Date.now())) return;
   adsAsked = true; void import('./pages/welcome.ts').then((x) => x.confirmAds(c)).catch(() => { adsAsked = false; });
 }
+/** 안드로이드 앱: 연락처에 있는 회원을 친구로 */
+function syncPhone() { const c = talk?.client; if (at === 'open' && c?.ready && inApp()) void import('./talk/phone-sync.ts').then((x) => x.startSync(c)).catch(() => {}); }
 async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
@@ -208,11 +211,11 @@ async function navigate() {
     renderShell(root, page, route);
     if (TALK && talk?.client) offerSetup(() => { const c = talk?.client; if (c) void import('./talk/app-setup.ts').then((x) => x.openAppSetup(c)).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')); });
   }
-  window.scrollTo(0, 0); askAds();
+  window.scrollTo(0, 0); askAds(); syncPhone();
 }
 window.addEventListener('hashchange', navigate);
 if (TALK) window.addEventListener('kkb-talk', () => {
-  const go = () => { if (stage() !== at) void navigate(); else askAds(); };
+  const go = () => { if (stage() !== at) void navigate(); else { askAds(); syncPhone(); } };
   // 로그인 전에는 기능 목록을 못 받았을 수 있다. 쇼핑 서버가 느려도 톡은 3초 안에 연다
   if (at === 'login' && talk?.client) void Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]).then(go); else go();
 });

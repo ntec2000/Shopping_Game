@@ -1,4 +1,5 @@
 // Lucian UX/UI Prompt #402 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#402
+import { inApp } from '../ui/app-shell.ts';
 import { h, tr } from '../ui/dom.ts';
 import { safeTransport } from './matrix.ts';
 const KEY = 'kkb-sso-state';
@@ -40,7 +41,7 @@ export function socialLoginPreview(): HTMLElement {
     stack.replaceChildren(...names.map((name) => {
       const provider = findSocialProvider(providers, name);
       const b = h('button', { class: `talk-social__button talk-social__button--${LOOK[name][0]}`, type: 'button', disabled: !provider }, h('span', { class: 'talk-social__icon', 'aria-hidden': 'true' }, LOOK[name][1]), h('span', {}, `${name} 로그인`, provider ? null : ' · 준비 중'));
-      if (provider) b.addEventListener('click', () => { try { startSocial(provider.id); } catch (error) { status.textContent = tr(error instanceof Error ? error.message : '간편 로그인을 시작할 수 없어요.'); } });
+      if (provider) b.addEventListener('click', () => { if (name === 'Google' && inApp()) { status.textContent = tr('구글은 앱 안에서 로그인을 막고 있어요. 아이디나 다른 계정으로 로그인해 주세요.'); return; } try { startSocial(provider.id); } catch (error) { status.textContent = tr(error instanceof Error ? error.message : '간편 로그인을 시작할 수 없어요.'); } });
       return b;
     }));
     status.textContent = tr(supported.some(Boolean) ? '사용할 수 있는 계정으로 로그인하세요.' : '간편 로그인 연결을 준비하고 있어요. 아이디로 로그인해 주세요.');

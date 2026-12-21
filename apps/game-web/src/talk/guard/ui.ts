@@ -1,4 +1,5 @@
 /** 파일을 저장하거나 보내기 전에 검사 결과를 보여 준다 */
+import { saveFile } from '../../ui/app-shell.ts';
 import { h, raw, toast } from '../../ui/dom.ts';
 import { openModal } from '../../ui/modal.ts';
 import { friendsOf } from '../friends.ts';
@@ -29,7 +30,7 @@ export async function saveChecked(c: MatrixClient, blob: Blob, name: string, fro
   stopByName(c, name, from); const r = await scanFile(blob, name);
   if (r.runs && stranger(c, from) && !riskyOk()) throw new Error(STOP);
   if (r.level !== 'ok' && !await ask(r.level === 'block' ? '저장하지 않았어요' : '저장하기 전에 확인하세요', r, name, r.level === 'block' ? null : '확인했어요, 저장', r.level === 'block' ? '닫기' : '저장하지 않기')) return false;
-  const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' })); h('a', { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  await saveFile(name, new Blob([blob], { type: 'application/octet-stream' }));
   if (r.level === 'ok') toast('검사하고 저장했어요. 위험한 점을 찾지 못했어요.'); return true;
 }
 /** 보내기 전에 내 파일을 검사한다. 모르고 퍼뜨리는 일을 막는다 */

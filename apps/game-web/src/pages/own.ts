@@ -1,4 +1,5 @@
 /** 내 기록: 명함 보관함(#/namecards), 가계부(#/ledger), 반려동물(#/pets). 모두 이 기기에만 잠가 둔다 */
+import { saveFile } from '../ui/app-shell.ts';
 import { fullAddress, INFO, readInfo } from '../talk/terms.ts';
 import { earn } from '../ui/earn.ts';
 import '../club.css';
@@ -19,7 +20,7 @@ const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).p
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`, nice = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'short' });
 const pick = (label: string, o: Record<string, string>, v: string) => { const s = h('select', { class: 'inp', 'aria-label': label }, ...Object.entries(o).map(([k, t]) => h('option', { value: k }, t))); s.value = v; return s; };
 const dated = (label: string, v: string) => { const el = h('input', { class: 'inp', type: 'date', 'aria-label': label, value: v }); return { el, row: h('label', {}, label, el) }; };
-const save = (name: string, blob: Blob) => { const a = h('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); };
+const save = (name: string, blob: Blob) => void saveFile(name, blob).catch((e: Error) => toast(e.message, 'err'));
 const sheet = (title: string, ...nodes: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet club mr-form' }, h('h2', {}, title), ...nodes), { label: title });
 
 /** 사진 한 장을 고르고, 글자를 읽을 수 있는 기기면 읽어서 넘긴다. 사진은 기기 밖으로 나가지 않는다 */

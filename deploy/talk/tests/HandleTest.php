@@ -70,7 +70,7 @@ $person('김민수', '010-1234-5678', 'minsu'); $run(['findable' => ['name' => '
 $check((array) Phonebook::find($dir, '@third:talk.test', [$H], $now) === [], '두 계정이 같은 번호를 켜면 아무도 찾아 주지 않음');
 $person('김민수', '010-9999-8888', 'minsu'); $check(Phonebook::find($dir, '@third:talk.test', [$H, $h2], $now) === [$H => '@kakao_123:talk.test', $h2 => '@minsu:talk.test'], '번호를 바꾸면 찾는 번호도 바뀜');
 foreach ([[], 'x', ['x'], [$H, 3], ['a' => $H], array_fill(0, 1001, $H)] as $b) $check($run(['known' => $b], 'minsu')[0] === 400, '틀린 찾기 요청');
-$check(Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 3001, $H), $now) === null && Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 3000, $H), $now) !== null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now) === null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now + 86400) !== null, '하루에 찾는 수를 막음');
+$check(Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 6001, $H), $now) === null && Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 6000, $H), $now) !== null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now) === null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now + 86400) !== null, '하루에 찾는 수를 막음');
 $check($run(['findable' => false], 'minsu')[1] === ['on' => false] && Phonebook::find($dir, '@third:talk.test', [$h2], $now) === [], '끄면 바로 사라짐');
 $run(['drop' => true], 'kakao'); $check(Phonebook::find($dir, '@third:talk.test', [$H], $now) === [], '탈퇴하면 사라짐');
 file_put_contents("$dir/handles.json", '{broken'); $check($run(['set' => 'sunlight'])[0] === 503 && file_get_contents("$dir/handles.json") === '{broken', '파일이 손상되면 덮어쓰지 않음');

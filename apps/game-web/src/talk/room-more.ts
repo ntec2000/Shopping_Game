@@ -1,4 +1,5 @@
 /** 채팅방 더보기. 호출하는 화면과 스타일을 건드리지 않는 독립 부품. */
+import { saveFile } from '../ui/app-shell.ts';
 import { h, set, raw, tr, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
@@ -136,10 +137,7 @@ export function openInviteLink(c: MatrixClient, room: Room): void {
 export function exportChat(rooms: Room[], me: string): void {
   const modal = sheet('대화 내보내기', h('p', {}, '다른 사람의 대화도 들어 있으니 함부로 보내지 마세요'), h('p', { class: 'muted' }, '불러온 대화만 글 파일로 저장해요.'),
     button('확인하고 저장하기', async () => {
-      const blob = new Blob([exportChatText(rooms, me)], { type: 'text/plain;charset=utf-8' }), url = URL.createObjectURL(blob);
-      const link = h('a', { href: url, download: `까까바톡-대화-${new Date().toISOString().slice(0, 10)}.txt` });
-      document.body.append(link);
-      try { link.click(); modal.close(); } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
+      await saveFile(`까까바톡-대화-${new Date().toISOString().slice(0, 10)}.txt`, new Blob([exportChatText(rooms, me)], { type: 'text/plain;charset=utf-8' })); modal.close();
     }), button('취소', async () => modal.close()));
 }
 
