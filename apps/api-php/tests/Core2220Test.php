@@ -86,6 +86,21 @@ foreach ([false,true] as $bad) {
 }
 ok($app->gateway->cancelled);
 $app->gateway=$test;
+$talkShop=Kkb\Services\Game::uuid();
+$db->run("INSERT INTO kg_talk_shops VALUES (?,?,?,'test','test',1)",[$talkShop,'!'.$talkShop,Auth::uuidFor($u)]);
+foreach (['deposit'=>500,'ticket'=>0] as $kind=>$deposit) {
+    $now=$db->nowMs();
+    $db->run("INSERT INTO kg_shop_orders(shop_id,buyer_id,channel,lines_json,total,deposit,at_ms,created_ms,updated_ms)
+        VALUES (?,?,'visit','[]',3000,?,?,?,?)",[$talkShop,Auth::uuidFor($u),$deposit,$now+3600000,$now,$now]);
+    $ref=$db->pdo->lastInsertId();
+    $order=ask($u,'pay/orders',compact('kind','ref')+['amount'=>1]);
+    $path='pay/orders/'.$order['id'];
+    ok($order['amount']===($deposit?:3000));
+    ok(ask($u,$path.'/confirm',['token'=>'test-ok'])['state']==='paid');
+    ok($db->one('SELECT pay_state FROM kg_shop_orders WHERE id=?',[$ref])['pay_state']==='paid');
+    $refund=ask($u,$path.'/cancel',['reason'=>'이용 전 취소']);
+    ok($refund['state']==='refunded' && $refund['refunded']===$order['amount']);
+}
 $sale=['title'=>'시험','startPrice'=>2000,'step'=>100,'seconds'=>60];
 ask($u+1,'live-auctions',$sale,403);
 $s=ask($u,'live-auctions',$sale);
