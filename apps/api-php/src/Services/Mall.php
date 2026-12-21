@@ -147,7 +147,11 @@ final class Mall
 
     public function myOrders(string $uid): array
     {
-        return array_map(self::orderView(...), $this->db->all('SELECT * FROM kg_mall_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 50', [$uid]));
+        return array_map(self::orderView(...), $this->db->all('SELECT o.*, m.matrix_user_id AS counterpart
+            FROM kg_mall_orders o
+            LEFT JOIN kg_mall_shops s ON s.id = o.shop_id
+            LEFT JOIN kg_matrix_accounts m ON m.user_id = s.owner_id
+            WHERE o.user_id = ? ORDER BY o.created_at DESC LIMIT 50', [$uid]));
     }
     public function has(string $orderId): bool { return (bool) $this->db->one('SELECT 1 FROM kg_mall_orders WHERE id = ?', [$orderId]); }
 
@@ -165,9 +169,13 @@ final class Mall
     public function mine(string $uid): array
     {
         $this->talkId($uid); $shop = $this->own($uid);
-        if (!$shop) return ['shop' => null, 'products' => [], 'orders' => [], 'asks' => []];
-        return ['shop' => self::shopView($shop) + ['note' => $shop['note']], 'products' => array_map(self::itemView(...), $this->db->all(self::ITEM . ' WHERE i.shop_id = ? ORDER BY i.created_at DESC', [$shop['id']])),
-            'orders' => array_map(self::orderView(...), $this->db->all('SELECT * FROM kg_mall_orders WHERE shop_id = ? ORDER BY created_at DESC LIMIT 200', [$shop['id']])),
+        $features = ['can' => ['personal', 'shipping']];
+        if (!$shop) return $features + ['shop' => null, 'products' => [], 'orders' => [], 'asks' => []];
+        return $features + ['shop' => self::shopView($shop) + ['note' => $shop['note']], 'products' => array_map(self::itemView(...), $this->db->all(self::ITEM . ' WHERE i.shop_id = ? ORDER BY i.created_at DESC', [$shop['id']])),
+            'orders' => array_map(self::orderView(...), $this->db->all('SELECT o.*, m.matrix_user_id AS counterpart
+                FROM kg_mall_orders o
+                LEFT JOIN kg_matrix_accounts m ON m.user_id = o.user_id
+                WHERE o.shop_id = ? ORDER BY o.created_at DESC LIMIT 200', [$shop['id']])),
             'asks' => $this->asks('i.shop_id = ?', $shop['id'], $uid, true)];
     }
 
@@ -268,6 +276,12 @@ final class Mall
         if ($n === 0) throw ApiError::conflict('SHOP_CHANGED', '그사이 가게 정보가 바뀌었어요. 다시 보고 정해 주세요.');
         return ['ok' => true];
     }
+    public function reviewOrders(string $uid, array $query): array
+    {
+        $this->admin($uid);
+        return AdminOrderList::page($this->db, $query);
+    }
+
     private function admin(string $uid): string
     {
         $me = $this->talkId($uid); $x = $this->adminsFile !== '' && is_file($this->adminsFile) ? json_decode((string) file_get_contents($this->adminsFile), true) : null;
@@ -389,7 +403,9 @@ final class Mall
     }
     private static function orderView(array $o): array
     {
-        return ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
+        $contact = isset($o['shipping_json'], $o['counterpart']) && $o['counterpart'] !== '' && $o['status'] !== 'canceled'
+            ? ['talk' => $o['counterpart']] : [];
+        return $contact + ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
             'shipping' => isset($o['shipping_json']) ? json_decode($o['shipping_json'], true) : null,
             'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
     }

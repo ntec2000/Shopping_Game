@@ -64,12 +64,14 @@
 - 기존 사진 업로드에서 받은 본인 src만 후기 POST의 photos 배열에 최대 5개 보낸다. 생략하면 빈 배열이다. 상품 상세 reviews에도 photos를 반환한다. 수령한 구매자만 주문 상품마다 한 번 작성하며 포인트는 없다.
 - 톡 연동 시 KG_TALK_CONFIG는 웹 외부의 톡 설정 파일이다. 기본은 API 루트 상위의 talk-api-config.php이다. 로컬 Synapse에서 계정 상태 확인 실패 시 503, 정지 시 403이며 OpenID 연결 전과 기존 세션 모두 검사한다. 다른 서버로 관리 토큰을 전달하지 않는다.
 
-## 배송 화면이 서버에 더 필요로 하는 것 (12-21, 코덱스에게)
+## 배송 화면과 전체 주문 연동 (12-21, PR 34)
 
-화면은 다 만들었고(`mall/ship.ts`, `mall/ship-ui.ts`), 아래 두 가지가 올 때만 켜진다. 옛 서버에서는 보이지 않는다.
+화면은 다 만들었고(`mall/ship.ts`, `mall/ship-ui.ts`), 서버가 제공하는 기능만 켜진다. 옛 서버에서는 보이지 않는다.
 
 1. `GET /v1/mall/mine`에 `"can": ["personal", "shipping"]`을 더한다. `personal`이 있으면 판매자 유형을, `shipping`이 있으면 배송비 칸을 보여 준다. 가게가 아직 없는 사람에게도 보낸다.
-2. 배송 주문에만 `talk`(상대의 톡 번호, `kg_matrix_accounts.matrix_user_id`)을 더한다. 손님의 `GET /v1/orders`에는 가게 주인의 번호, 가게의 `GET /v1/mall/mine`의 주문에는 손님의 번호. 취소와 탈퇴한 주문에는 보내지 않는다. 자세한 주소를 1:1 대화로 보내려면 꼭 필요하므로, 이것이 없으면 `can`에 `shipping`을 넣지 않는다. 공개 가게 목록에는 넣지 않는다.
+2. 배송 주문에만 `talk`(상대의 톡 번호, `kg_matrix_accounts.matrix_user_id`)을 더한다. 손님의 `GET /v1/orders`에는 가게 주인의 번호, 가게의 `GET /v1/mall/mine`의 주문에는 손님의 번호. 취소와 탈퇴한 주문에는 보내지 않는다. 자세한 주소를 1:1 대화로 보내려면 꼭 필요하므로, 배송 연락 기능을 지원하지 않는 서버에서는 `can`에 `shipping`을 넣지 않는다. 개별 주문에서 상대 계정 연결 정보가 없으면 해당 주문의 `talk`를 생략한다. 공개 가게 목록에는 넣지 않는다.
 3. 총괄 관리자의 전체 주문: `GET /v1/mall/review/orders`. 응답과 조건은 `/v1/admin/all-orders`와 같고, 권한은 `/v1/mall/review`와 같게(톡 앱의 관리자 목록) 확인한다. 톡 서버에는 `/admin/` 화면이 없어 기존 관리자 로그인을 쓸 수 없기 때문이다. 이 주소가 없으면 화면에서 칸을 숨긴다.
 
 사진 후기와 분류 화면은 0038 서버면 그대로 켜진다(상품 상세의 `categoryPath`와 `/v1/mall/categories`로 알아본다).
+
+전체 주문 조회는 `source`(mall, store, talk), `channel`, `state`로 거르고 `limit`(기본 50, 최대 100), `offset`(기본 0)으로 나눈다. 응답의 `rows`는 주문 목록이며 `next`는 다음 offset 또는 null이다. 관리자 목록에는 `talk`가 없다. 권한이 없으면 403 NOT_ADMIN, 잘못된 페이지 범위는 422 BAD_PAGE로 응답한다.
