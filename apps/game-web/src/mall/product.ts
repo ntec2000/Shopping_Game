@@ -41,6 +41,12 @@ export function cleanProduct(v: unknown): Product {
     status: ['draft', 'review', 'open', 'hidden'].includes(String(o.status)) ? o.status as Product['status'] : 'draft', prep: int(o.prep, 10, 10_080, 60),
     deal: deal && int(deal.price, 100, WON, 0) && deal.until > deal.from ? { price: deal.price, from: deal.from, until: deal.until } : null, at: int(o.at, 0, 1e14, 0), sold: int(o.sold, 0, 1e9, 0), stars: typeof o.stars === 'number' ? Math.min(5, Math.max(0, o.stars)) : 0, reviews: int(o.reviews, 0, 1e9, 0) };
 }
+/** 상품 정보 칸: '이름: 내용' 줄만 표에 넣는다. 나머지는 버리지 않고 돌려준다 (상세 페이지의 글이 된다) */
+export function splitFacts(v: string): { facts: [string, string][]; rest: string } {
+  const facts: [string, string][] = [], rest: string[] = [];
+  for (const l of v.split('\n')) { const m = /^\s*([^:：]{1,30}?)\s*[:：]\s*(.{0,200})$/.exec(l); if (m && facts.length < 15 && !/^https?$/i.test(m[1]!) && !(/\d$/.test(m[1]!) && /^\d/.test(m[2]!))) facts.push([m[1]!, m[2]!.trim()]); else if (l.trim()) rest.push(l.trim()); }
+  return { facts, rest: rest.join('\n') };
+}
 /** 올리기 전에 고칠 곳. 비어 있으면 올려도 된다 */
 export function checkProduct(p: Product): string[] {
   const out: string[] = [], text = [p.name, ...p.keywords, ...p.page.flatMap((b) => Object.values(b)).flat(2).filter((x) => typeof x === 'string' && !x.startsWith('data:'))].join(' ');

@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS kg_mall_orders (
   memo        VARCHAR(100) NOT NULL DEFAULT '',
   log_json    TEXT         NOT NULL,
   created_at  DATETIME(3)  NOT NULL,
-  active_code CHAR(4) CHARACTER SET ascii COLLATE ascii_bin AS (IF(status IN ('placed','accepted','ready'), pickup_code, NULL)) PERSISTENT,
+  active_code CHAR(4) CHARACTER SET ascii COLLATE ascii_bin AS (IF(status IN ('placed','accepted','ready'), RTRIM(pickup_code), NULL)) PERSISTENT,
   UNIQUE KEY uq_active (shop_id, active_code),
   KEY idx_user (user_id, created_at),
   KEY idx_shop (shop_id, created_at)

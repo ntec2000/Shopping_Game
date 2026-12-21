@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS kg_store_orders (
   status ENUM('placed','accepted','ready','picked','canceled','noshow') NOT NULL DEFAULT 'placed',
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   active_code CHAR(4) CHARACTER SET ascii COLLATE ascii_bin
-    AS (IF(status IN ('placed','accepted','ready'), pickup_code, NULL)) STORED,
+    AS (IF(status IN ('placed','accepted','ready'), RTRIM(pickup_code), NULL)) STORED,
   UNIQUE KEY uq_store_pickup (store_id, active_code),
   KEY idx_user_status (user_id, status),
   KEY idx_user_created (user_id, created_at, id),

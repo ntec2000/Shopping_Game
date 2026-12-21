@@ -7038,4 +7038,11 @@ export const shopEn: Record<string, string> = {
   "사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.": "Write the reason to show the shop owner. The products will no longer appear in the mall.",
   "쇼핑몰 입점": "Mall shop applications",
   "아직 입점을 신청한 가게가 없어요.": "No shops have applied yet.",
+  "아직 파는 상품이 없어요. 가게가 문을 열면 여기에 나와요.": "Nothing is on sale yet. Products will appear here once a shop opens.",
+  "비어 있어요. 눌러서 채워 주세요.": "Empty. Tap to fill it in.",
+  "사진을 올리는 중이에요. {0}/{1}": "Uploading photos. {0}/{1}",
+  "사진을 다 올린 뒤에 다시 눌러 주세요.": "Please try again after the photos finish uploading.",
+  "설명 글은 상세 페이지의 맨 아래로 옮겼어요.": "Your description was moved to the bottom of the detail page.",
+  "저장하지 않은 내용이 있어요. 그래도 나갈까요?": "You have unsaved changes. Leave anyway?",
+  "{0}번째 사진 보기": "View photo {0}",
 };

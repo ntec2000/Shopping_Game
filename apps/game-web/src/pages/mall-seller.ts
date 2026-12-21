@@ -6,8 +6,9 @@ import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { ORDER_STATUS, pickupText } from './orders.ts';
 import { mall, type Mine } from '../mall/api.ts';
-import { area, choosePhotos, inp, pageEditor, pickOne } from '../mall/editor.ts';
-import { bizNoOk, CATEGORIES, checkProduct, cleanProduct, stockOf, UNITS, variantKeys, type Coupon, type Product, type Shop } from '../mall/product.ts';
+import { area, choosePhotos, inp, pageEditor, pickOne, uploading } from '../mall/editor.ts';
+import { cleanBlock, PAGE_MAX } from '../mall/blocks.ts';
+import { bizNoOk, CATEGORIES, checkProduct, cleanProduct, splitFacts, stockOf, UNITS, variantKeys, type Coupon, type Product, type Shop } from '../mall/product.ts';
 import { btn } from '../mall/ui.ts';
 import { photoSrc } from '../mall/view.ts';
 
@@ -37,17 +38,23 @@ function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: (
     return h('tr', {}, h('th', { scope: 'row' }, raw(x.key)), h('td', {}, add), h('td', {}, st));
   }))) : null);
   const facts = area('상품 정보 (한 줄에 하나, 예: 원산지: 국산)', p.facts.map(([a, b]) => `${a}: ${b}`).join('\n'), 2000, 4);
-  facts.onchange = () => { p.facts = facts.value.split('\n').flatMap((l): [string, string][] => { const i = l.indexOf(':'); return i > 0 ? [[l.slice(0, i).trim(), l.slice(i + 1).trim()]] : []; }); };
+  const editor = h('div', {}), drawPage = () => set(editor, pageEditor(p.page, (x) => { p.page = x; }, read));
+  facts.onchange = () => {
+    const { facts: list, rest } = splitFacts(facts.value); p.facts = list; if (!rest) return;
+    if (p.page.length >= PAGE_MAX) { toast('블록은 60개까지예요.', 'err'); return; }
+    p.page = [...p.page, cleanBlock({ t: 'text', text: rest })!]; facts.value = list.map(([a, b]) => `${a}: ${b}`).join('\n'); drawPage(); toast('설명 글은 상세 페이지의 맨 아래로 옮겼어요.');
+  };
   const save = async (status: Product['status']) => {
+    if (uploading) throw new Error('사진을 다 올린 뒤에 다시 눌러 주세요.');
     read(); const bad = status === 'open' ? checkProduct(p) : []; set(errors, bad.length ? h('ul', { class: 'pe-bad' }, ...bad.map((x) => h('li', {}, x))) : null);
     if (bad.length) { errors.scrollIntoView({ block: 'center' }); return; }
     p = await mall.saveItem({ ...p, status }); toast(status === 'open' ? '상품을 올렸어요.' : '임시로 저장했어요.'); back();
   };
-  drawPhotos(); drawOpts();
-  set(host, h('div', { class: 'ml-h' }, h('h2', {}, old?.id ? '상품 고치기' : '상품 올리기'), btn('돌아가기', 'btn--ghost btn--sm', back)),
+  drawPhotos(); drawOpts(); drawPage(); const first = JSON.stringify(read()), leave = () => { if ((uploading || JSON.stringify(read()) !== first) && !confirm(tr('저장하지 않은 내용이 있어요. 그래도 나갈까요?'))) return; back(); };
+  set(host, h('div', { class: 'ml-h' }, h('h2', {}, old?.id ? '상품 고치기' : '상품 올리기'), btn('돌아가기', 'btn--ghost btn--sm', leave)),
     h('section', { class: 'sheet' }, h('h3', {}, '사진'), photos, h('h3', {}, '기본 정보'), field('상품 이름', name), field('분류', cat), h('div', { class: 'ml-two' }, field('정상가', price), field('할인가', sale)), field('재고 (옵션이 있으면 조합마다 적어요)', stock), field('찾는 말', words), h('div', { class: 'ml-two' }, field('양 (단위 가격 계산)', amount), field('단위', unit)), field('준비 시간(분)', prep)),
     h('section', { class: 'sheet' }, h('h3', {}, '옵션'), opts), h('section', { class: 'sheet' }, h('h3', {}, '타임딜 (선택)'), h('div', { class: 'ml-two' }, dealPrice, dealHours)),
-    h('section', { class: 'sheet' }, h('h3', {}, '상세 페이지'), pageEditor(p.page, (x) => { p.page = x; }, read)), h('section', { class: 'sheet' }, h('h3', {}, '상품 정보'), facts), errors,
+    h('section', { class: 'sheet' }, h('h3', {}, '상세 페이지'), editor), h('section', { class: 'sheet' }, h('h3', {}, '상품 정보'), facts), errors,
     btn('판매 시작', 'btn--block btn--lg', () => save('open')), btn('임시 저장', 'btn--ghost btn--block', () => save('draft')), old?.id ? btn('상품 지우기', 'btn--ghost btn--block', async () => { if (!confirm(tr('이 상품을 지울까요? 되돌릴 수 없어요.'))) return; await mall.removeItem(p.id); back(); }) : null);
   scrollTo(0, 0);
 }
