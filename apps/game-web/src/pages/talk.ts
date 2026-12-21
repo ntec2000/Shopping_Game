@@ -1,14 +1,14 @@
 import '../talk/list-menu.css';
 import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-settings.ts';
 import { playVoice, setVoice, voiceOn } from '../talk/voice.ts';
-import { fmtNum, h, set, toast, withBusy, raw, tr } from '../ui/dom.ts';
+import { fmtNum, h, set, toast, raw, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
-import { facePicker } from '../talk/face-pick.ts';
 import { friendList } from '../talk/kit/contacts.ts';
 import { blockedOf, friendsOf, setBlocked, titleFor } from '../talk/friends.ts';
-import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import { openPerson } from '../talk/people.ts';
+import { peek } from '../talk/peek.ts';
+import '../talk/profile-home.css';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, draftKeyOf, end, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
 import { maybeFriends, openClose } from '../talk/people-more.ts';
@@ -129,20 +129,8 @@ export function talkListPage(): Page {
   return { ...page, tools };
 }
 
-export function openProfile(c: MatrixClient) {
-  const name = h('input', { class: 'inp', maxlength: 30, required: true, value: c.me.name });
-  const prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, bd = prof.birthday, was = bd?.y ? `${bd.y}-${String(bd.m).padStart(2, '0')}-${String(bd.d).padStart(2, '0')}` : '';
-  const birth = h('input', { class: 'inp', type: 'date', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
-  const save = h('button', { class: 'btn btn--block', type: 'submit' }, '저장');
-  const form = h('form', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), ...facePicker(c), h('label', { class: 'field' }, '이름', name), actBtn('상태·링크·생일 공개 설정', 'btn--ghost btn--block', async () => { m.close(); await (await import('../talk/profile-extra.ts')).editProfileExtra(c); }), h('label', { class: 'field' }, '생년월일 (나만 보여요. 동네 장터에서 나이를 확인할 때만 써요)', birth), save);
-  const m = openModal(form, { label: '내 프로필' });
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault(); const v = name.value.trim(); if (!v) return;
-    void withBusy(save, async () => { try { if (v !== c.me.name) await c.setName(v);
-      if (birth.value && birth.value !== was) { const [y, mo, d] = birth.value.split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), mo!, d!, y).birthday }); }
-      m.close(); toast('프로필을 저장했어요'); } catch (e) { toast(message(e), 'err'); } });
-  });
-}
+/** 내 프로필 홈. 생년월일은 [개인정보와 약관]에서 고친다 */
+export const openProfile = (c: MatrixClient) => void import('../talk/profile-home.ts').then((x) => x.openHome(c, c.session.userId, c.me.name, c.me.avatar)).catch((e) => toast(message(e), 'err'));
 
 /** 어느 탭에서나 여는 설정과 내 QR */
 export const openMySettings = () => { if (client) openSettings(client); };
@@ -193,7 +181,7 @@ export function friendsPage(): Page {
     set(lead, avatar(c.me.name, c.me.avatar, me), h('span', {}, raw(c.me.name)));
     const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
     const row = (id: string, name: string, small: string) => {
-      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, raw(small))));
+      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, raw(small))), data.friends[id] && peek(c, id).birthday ? h('span', { role: 'img', 'aria-label': '오늘 생일' }, '🎂') : null);
       b.className = 'talk-row'; return h('li', {}, b);
     };
     const drawList = () => {
@@ -202,8 +190,8 @@ export function friendsPage(): Page {
       const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && fits(id, f.name)).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
       const maybe = q ? [] : maybeFriends(c);
       const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
-      const favs = mine.filter((f) => f.fav), rest = mine.filter((f) => !f.fav), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, shortId(f.id, me))));
-      set(people, favs.length ? part('fav', `즐겨찾기 ${favs.length}`, rowsOf(favs)) : null, q ? null : news(), part('all', `친구 ${rest.length}`, rest.length ? rowsOf(rest) : q ? h('p', { class: 'muted' }, '찾는 친구가 없어요.') : h('div', { class: 'talk-hello' }, h('p', {}, favs.length ? '다른 친구도 불러 보세요.' : '친구를 추가하면 여기에 모여요.'), actBtn('아이디로 추가', 'btn--sm', async () => openAddFriend(c)), actBtn('내 QR 보여 주기', 'btn--sm btn--ghost', async () => openMyQr(me)))),
+      const favs = mine.filter((f) => f.fav), rest = mine.filter((f) => !f.fav), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, peek(c, f.id).status || shortId(f.id, me)))), fresh = q ? [] : mine.filter((f) => peek(c, f.id).at);
+      set(people, fresh.length ? part('news', `업데이트한 프로필 ${fresh.length}`, h('div', { class: 'k-news' }, ...fresh.map((f) => h('button', { type: 'button', onclick: () => openPerson(c, f.id, f.name, friends.get(f.id)?.avatar) }, avatar(f.name, friends.get(f.id)?.avatar, f.id), h('span', {}, raw(f.name)))))) : null, favs.length ? part('fav', `즐겨찾기 ${favs.length}`, rowsOf(favs)) : null, q ? null : news(), part('all', `친구 ${rest.length}`, rest.length ? rowsOf(rest) : q ? h('p', { class: 'muted' }, '찾는 친구가 없어요.') : h('div', { class: 'talk-hello' }, h('p', {}, favs.length ? '다른 친구도 불러 보세요.' : '친구를 추가하면 여기에 모여요.'), actBtn('아이디로 추가', 'btn--sm', async () => openAddFriend(c)), actBtn('내 QR 보여 주기', 'btn--sm btn--ghost', async () => openMyQr(me)))),
         !q && maybe.length ? part('maybe', `알 수도 있는 친구 ${maybe.length}`, h('ul', { class: 'talk-list' }, ...maybe.map((x) => row(x.id, names.get(x.id) ?? x.id, tr(x.why))))) : null,
         met.length ? part('met', `대화한 사람 ${met.length}`, h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, shortId(id, me))))) : null,
         hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,

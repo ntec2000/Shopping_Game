@@ -1,0 +1,48 @@
+/* 프로필 홈과 편집 */
+.ph { position: fixed; inset: 0; z-index: 70; background: #15151a; color: #fff; outline: 0; }
+.ph [hidden] { display: none; }
+.ph-view { position: relative; max-width: 560px; height: 100%; margin: 0 auto; overflow: hidden; display: flex; flex-direction: column; }
+.ph-bg, .ph-bg > *, .ph-fx, .ph-pins { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ph-bg img { object-fit: cover; }
+.ph-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .28), rgb(0 0 0 / .08) 30%, rgb(0 0 0 / .62)); }
+.ph-fx, .ph-pins { pointer-events: none; overflow: hidden; }
+.ph-fx span { position: absolute; }
+.ph-stick { position: absolute; min-width: 48px; min-height: 48px; padding: 0; border: 0; background: none; font-size: 2.5rem; line-height: 1.2; translate: -50% -50%; }
+.is-edit .ph-pins { z-index: 2; }
+button.ph-stick { pointer-events: auto; touch-action: none; cursor: grab; }
+.ph header, .ph-main, .ph nav { position: relative; z-index: 1; }
+.ph header { z-index: 3; display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; }
+.ph header > span, .ph header > b { flex: 1; text-align: center; }
+.ph .icon-btn { width: 48px; height: 48px; color: #fff; font-size: 1.5rem; }
+.ph-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px 20px; text-align: center; text-shadow: 0 1px 4px rgb(0 0 0 / .5); }
+.ph-main > * { flex: none; }
+.ph-main::before { content: ''; flex: 1; }
+.ph-main h2, .ph-main p { margin: 0; overflow-wrap: anywhere; }
+.ph-main h2 { font-size: 1.5rem; }
+.ph-face { padding: 0; border: 0; background: none; }
+.ph-face .talk-av { width: 112px; height: 112px; border-radius: 42px; font-size: 2.75rem; }
+.ph-face .talk-av img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.ph-day { display: grid; }
+.ph-day b { font-size: 2rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ph-main .ph-song, .ph-past { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 22px; background: rgb(0 0 0 / .45); color: #fff; font: inherit; }
+.ph-main .ph-song[aria-pressed='true'] { background: #fff; color: #15151a; text-shadow: none; }
+.ph nav { display: flex; justify-content: center; padding: 12px 8px calc(env(safe-area-inset-bottom) + 16px); border-top: 1px solid rgb(255 255 255 / .28); background: rgb(0 0 0 / .3); }
+.ph nav button { flex: 1; min-width: 0; min-height: 64px; display: grid; justify-items: center; align-content: center; gap: 4px; padding: 4px 2px; border: 0; background: none; color: #fff; font: inherit; font-size: .875rem; }
+.ph nav button span:first-child { font-size: 1.5rem; }
+.ph-in { width: min(100%, 320px); min-height: 48px; border: 0; border-bottom: 1px solid rgb(255 255 255 / .7); border-radius: 0; background: none; color: #fff; font: inherit; font-size: 1.125rem; text-align: center; }
+.ph-in::placeholder { color: #e4e4ea; }
+.ph-quiet { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: .9375rem; }
+.ph :focus-visible { outline: 3px solid #ffd84d; outline-offset: 2px; }
+.ph-char { width: 160px; height: 160px; border-radius: 48px; justify-self: center; align-self: center; }
+.ph-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
+.ph-pick button { min-height: 56px; padding: 4px; border: 2px solid transparent; border-radius: 16px; background: var(--surface-2); font-size: 1.75rem; }
+.ph-pick button[aria-checked='true'], .ph-pick button[aria-pressed='true'] { border-color: var(--purple-ink); }
+.ph-pick img, .ph-pick canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; }
+.ph-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.ph-photos figure { margin: 0; display: grid; gap: 4px; }
+.ph-photos figure > button:first-child { padding: 0; border: 0; background: none; }
+.ph-photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.k-news { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0 12px; }
+.k-news button { flex: none; width: 72px; padding: 4px 0 0; border: 0; background: none; color: inherit; font: inherit; font-size: .875rem; display: grid; justify-items: center; gap: 6px; }
+.k-news .talk-av { width: 60px; height: 60px; border-radius: 22px; outline: 2px solid var(--purple-ink); outline-offset: 2px; }
+.k-news button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

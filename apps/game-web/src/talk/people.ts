@@ -8,7 +8,9 @@ import { askNicks } from './nick.ts';
 import { actBtn, avatar, roomHref, shortId } from './session.ts';
 import type { MatrixClient } from './matrix.ts';
 
-export function openPerson(c: MatrixClient, id: string, name: string, face?: string) {
+/** 프로필 홈을 연다. 이름 바꾸기, 숨기기, 차단은 오른쪽 위 관리에 있다 */
+export const openPerson = (c: MatrixClient, id: string, name: string, face?: string) => void import('./profile-home.ts').then((x) => x.openHome(c, id, name, face, () => manage(c, id, name, face))).catch(() => toast('프로필을 불러오지 못했어요.', 'err'));
+function manage(c: MatrixClient, id: string, name: string, face?: string) {
   const d = friendsOf(c), f = d.friends[id], about = h('div', { class: 'talk-world' }, '');
   const idLine = h('p', { class: 'muted' }), drawId = () => set(idLine, raw(shortId(id, c.session.userId))); drawId(); void askNicks([id]).then(drawId);
   let closed = false, cleanup = () => {};

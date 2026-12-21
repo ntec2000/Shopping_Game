@@ -1,4 +1,5 @@
 import { emptyProfile, setLinks, setBirthday, birthdaysToday, statusNow, type Profile2 } from './kit/profile2.ts';
+import { readLook } from './look-data.ts';
 import type { MatrixClient } from './matrix.ts';
 
 export const PUBLIC_PROFILE = 'com.kkakkabatalk.profile_public';
@@ -24,6 +25,9 @@ export async function savePublicProfile(c: MatrixClient, content: Record<string,
   const links = setLinks(emptyProfile(), rawLinks).links;
   if (links.some((l) => l.url.length > 300)) throw new Error('링크 주소가 너무 길어요.');
   const p = readProfileExtra(content), value = { links, status: p.status, birthday: p.birthday ? { m: p.birthday.m, d: p.birthday.d } : undefined, ...(p.showcase.length ? { showcase: p.showcase.map((x) => ({ id: x.id, lv: Number(x.value) })) } : {}) };
+  // 꾸미기를 함께 주지 않은 저장(생일, 링크)은 꾸미기를 그대로 둔다
+  const src = obj(content.look ?? obj(c.me?.extra).look), at = src.at;
+  if (Object.keys(src).length) Object.assign(value, { look: { ...readLook(src), ...(typeof at === 'number' && Number.isSafeInteger(at) && { at }) } });
   await c.setProfileExtra(value);
   await c.setAccount(PUBLIC_PROFILE, value);
   await c.setStatus('');

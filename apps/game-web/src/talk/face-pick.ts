@@ -13,8 +13,9 @@ export function facePicker(c: MatrixClient): HTMLElement[] {
     const f = file.files?.[0]; file.value = ''; if (!f) return;
     void withBusy(pick, async () => {
       let url: string; try { url = await shrink(f); } catch { toast('JPG·PNG·WEBP 사진만 15MB까지 쓸 수 있어요.', 'err'); return; }
-      try { await c.setAvatar(jpegBlob(url)); set(face, avatar(c.me.name, c.me.avatar, c.session.userId)); toast('프로필 사진을 바꿨어요'); } catch (e) { toast(message(e), 'err'); }
+      try { await (await import('./profile-home.ts')).changePhoto(c, jpegBlob(url)); set(face, avatar(c.me.name, c.me.avatar, c.session.userId)); toast('프로필 사진을 바꿨어요'); } catch (e) { toast(message(e), 'err'); }
     });
   });
-  return [face, pick, file];
+  const art = h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => void import('./profile-home.ts').then((x) => x.pickCharacter(async (b) => { await x.changePhoto(c, b); set(face, avatar(c.me.name, c.me.avatar, c.session.userId)); toast('프로필 사진을 바꿨어요'); })).catch((e) => toast(message(e), 'err')) }, '캐릭터 고르기');
+  return [face, pick, art, file];
 }

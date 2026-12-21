@@ -1,0 +1,156 @@
+/** 프로필 홈: 배경, 사진, 이름, 상태, 디데이, 스티커, 음악, 효과를 한 화면에 보여 주고, 내 것이면 그 자리에서 꾸민다 */
+import './profile-home.css';
+import { fxLayer } from './fx-layer.ts';
+import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
+import { icClose } from '../ui/icons.ts';
+import { shrink, shrinkKeep } from '../ui/image.ts';
+import { openModal } from '../ui/modal.ts';
+import { now as playing, play, stop, TRACKS } from '../ui/music.ts';
+import { AVATARS, avatarJpeg, drawScene, SCENES, type AvatarId, type SceneId } from './avatar-art.ts';
+import { friendsOf, saveFriends } from './friends.ts';
+import { addFriend, setFlag } from './kit/contacts.ts';
+import { statusNow } from './kit/profile2.ts';
+import { dday, FX, isBg, MXC, pastPhotos, readLook, sceneOf, STICKER_MAX, STICKERS, type FxId, type Look, type Sticker } from './look-data.ts';
+import type { MatrixClient } from './matrix.ts';
+import { iconBtn, icMore } from './menu-ui.ts';
+import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
+import { actBtn, avatar, dataUrl, jpegBlob, message, paint, roomHref, shortId } from './session.ts';
+
+const lookOf = (extra: unknown) => readLook((extra as { look?: unknown } | null | undefined)?.look);
+const swatch = (k: SceneId) => { const x = h('canvas', { width: 44, height: 44 }); drawScene(x.getContext('2d')!, k, 44, 44); return x; };
+/** 배경 한 장을 깐다. 사진을 못 받으면 색만 남는다 */
+function back(c: MatrixClient, l: Look) {
+  const cv = h('canvas', { width: 32, height: 64 }), box = h('div', { class: 'ph-bg', 'aria-hidden': 'true' }, cv); drawScene(cv.getContext('2d')!, sceneOf(l), 32, 64);
+  if (l.bg && MXC.test(l.bg)) void c.image(l.bg).then(dataUrl).then((src) => box.replaceChildren(h('img', { src, alt: '' })), () => {});
+  return box;
+}
+const put = <T extends HTMLElement>(el: T, s: Sticker) => { el.style.left = `${s.x}%`; el.style.top = `${s.y}%`; return el; };
+const full = (src: string) => openModal(h('img', { class: 'talk-full', src, alt: '사진' }), { label: '사진' });
+
+/** 나에게 보내는 대화방. 없으면 만든다 */
+const SELF = 'com.kkakkabatalk.self';
+export async function openSelf(c: MatrixClient) {
+  let id = c.account.get(SELF)?.room; const r = typeof id === 'string' ? c.rooms.get(id) : undefined;
+  if (!r || r.invite) { id = (await c.call<{ room_id: string }>('POST', '/createRoom', { preset: 'private_chat', name: tr('나와의 채팅') })).room_id; await c.setAccount(SELF, { room: id }); }
+  location.hash = roomHref(String(id));
+}
+/** 꾸미기만 저장한다. quiet가 아니면 친구 목록의 "업데이트한 프로필"에 하루 동안 보인다 */
+async function saveLook(c: MatrixClient, look: Look, quiet = true) {
+  const now = await c.profile(c.session.userId), p = readProfileExtra(now.extra);
+  await savePublicProfile(c, { links: p.links, status: p.status ?? (now.status ? { text: now.status } : undefined), birthday: p.birthday, showcase: p.showcase.map((x) => ({ id: x.id, lv: Number(x.value) })), look: { ...look, ...(!quiet && { at: Date.now() }) } });
+}
+/** 사진을 바꾸고 앞의 사진은 지난 사진에 남긴다 */
+export async function changePhoto(c: MatrixClient, jpeg: Blob) {
+  const old = c.me.avatar; await c.setAvatar(jpeg);
+  await saveLook(c, { ...lookOf(c.me.extra), photos: pastPhotos(lookOf(c.me.extra), old, c.me.avatar) }, false).catch(() => {}); // 지난 사진 기록은 실패해도 사진은 이미 바뀌었다
+}
+/** 캐릭터와 배경 색을 골라 프로필 사진으로 */
+export function pickCharacter(done: (jpeg: Blob) => Promise<void>) {
+  let who: AvatarId = 'cat', scene: SceneId = 'peach'; const big = h('img', { class: 'ph-char', alt: '' }), draw = () => { big.src = avatarJpeg(who, scene, 320); };
+  const row = <K extends string>(label: string, keys: K[], name: (k: K, i: number) => string, on: () => K, pick: (k: K) => void, face: (k: K) => Node) => {
+    const box = h('div', { class: 'ph-pick', role: 'radiogroup', 'aria-label': label }), all = keys.map((k, i) => h('button', { type: 'button', role: 'radio', 'aria-label': name(k, i), onclick: () => { pick(k); draw(); mark(); } }, face(k))), mark = () => all.forEach((b, i) => b.setAttribute('aria-checked', String(keys[i] === on())));
+    mark(); box.append(...all); return box;
+  };
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '캐릭터 고르기'), big,
+    row('캐릭터', Object.keys(AVATARS) as AvatarId[], (k) => AVATARS[k], () => who, (k) => { who = k; }, (k) => h('img', { src: avatarJpeg(k, 'stone', 96), alt: '' })),
+    row('배경 색', Object.keys(SCENES) as SceneId[], (_, i) => `배경 색 ${i + 1}`, () => scene, (k) => { scene = k; }, swatch),
+    actBtn('이 캐릭터로 정하기', 'btn--block', async () => { await done(jpegBlob(avatarJpeg(who, scene))); m.close(); })), { label: '캐릭터 고르기' }); draw();
+}
+const photoFile = (run: (url: string) => Promise<void>, max?: number) => {
+  const f = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
+  f.onchange = () => { const x = f.files?.[0]; f.value = ''; if (x) void (max ? shrinkKeep(x, max) : shrink(x)).then((u) => run(u).catch((e) => toast(message(e), 'err')), () => toast('JPG·PNG·WEBP 사진만 15MB까지 쓸 수 있어요.', 'err')); }; return f;
+};
+
+/** 전체 화면. 다른 화면으로 가거나 X, Esc로 닫는다 */
+function stage(label: string) {
+  const prev = document.activeElement as HTMLElement | null, view = h('div', { class: 'ph-view' }), el = h('section', { class: 'ph', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' }, view), bye: (() => void)[] = [];
+  const close = () => { if (!el.isConnected) return; removeEventListener('hashchange', close); document.removeEventListener('keydown', key); el.remove(); bye.forEach((f) => f()); prev?.focus?.(); };
+  const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.mdl:not(.is-out)')) close(); };
+  addEventListener('hashchange', close); document.addEventListener('keydown', key); document.body.append(el); el.focus(); return { el, view, close, bye };
+}
+const act = (icon: string, label: string, run: () => Promise<unknown> | void) => { const b = h('button', { type: 'button', onclick: () => void withBusy(b, async () => { try { await run(); } catch (e) { toast(message(e), 'err'); } }) }, h('span', { 'aria-hidden': 'true' }, icon), h('span', {}, label)); return b; };
+
+export async function openHome(c: MatrixClient, id: string, name: string, face: string | undefined, manage?: () => void) {
+  const mine = id === c.session.userId, s = stage(tr('{0} 프로필').replace('{0}', name)); let song = '', fxOff = () => {};
+  s.bye.push(() => { fxOff(); if (song && playing() === song) stop(); });
+  const go = (fn: () => Promise<unknown>) => async () => { await fn(); s.close(); };
+  const call = (video: boolean) => go(async () => {
+    const room = await c.openDm(id); for (let i = 0; i < 40 && !c.rooms.get(room); i++) await new Promise((r) => setTimeout(r, 250));
+    const r = c.rooms.get(room); if (!r) throw new Error('대화방을 여는 중이에요. 잠시 뒤에 다시 눌러 주세요.'); await (await import('./call-ui.ts')).startCall(c, r, video);
+  });
+  const draw = (p: { name: string; avatar?: string; status: string; extra?: unknown }) => {
+    const l = lookOf(p.extra), extra = readProfileExtra(p.extra), f = friendsOf(c).friends[id], shown = f?.name || p.name || name;
+    const pic = h('button', { class: 'ph-face', type: 'button', 'aria-label': '프로필 사진 크게 보기', onclick: () => { if (p.avatar) void c.image(p.avatar).then(dataUrl).then(full).catch((e) => toast(message(e), 'err')); } }, avatar(shown, p.avatar, id));
+    const music = l.music ? h('button', { class: 'ph-song', type: 'button', 'aria-pressed': 'false' }, '♪ ', h('span', {}, TRACKS[l.music]!.name)) : null, mark = () => music?.setAttribute('aria-pressed', String(playing() === l.music));
+    if (music) music.onclick = () => { if (playing() === l.music) { stop(); mark(); } else { song = l.music!; void play(song).then(mark, () => toast('이 브라우저에서는 소리를 낼 수 없어요.', 'err')); } };
+    const star = f ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': '즐겨찾기', 'aria-pressed': String(!!f.fav) }, f.fav ? '★' : '☆') : null;
+    if (star) star.onclick = () => { const on = star.getAttribute('aria-pressed') !== 'true'; void saveFriends(c, setFlag(friendsOf(c), id, 'fav', on)).then(() => { star.setAttribute('aria-pressed', String(on)); star.textContent = on ? '★' : '☆'; }, (e) => toast(message(e), 'err')); };
+    fxOff(); const fx = fxLayer(l.fx); fxOff = fx.stop;
+    set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
+      h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
+      h('div', { class: 'ph-main' }, l.day ? h('p', { class: 'ph-day' }, h('span', {}, raw(l.day.t)), h('b', {}, dday(l.day.on))) : null, pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
+        mine ? null : h('small', {}, raw(shortId(id, c.session.userId))), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null),
+      h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
+        ? [act('💬', '나와의 채팅', go(() => openSelf(c))), act('✏️', '프로필 편집', async () => { s.close(); await editHome(c); }), act('📖', '스토리', () => { location.hash = '#/story'; }), act('🔳', '내 QR', async () => { const x = await import('../pages/talk.ts'); s.close(); x.openMyCode(); })]
+        : [act('💬', '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act('📞', '음성 통화', call(false)), act('🎥', '영상 통화', call(true)), ...(f ? [] : [act('➕', '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])));
+  };
+  draw({ name, avatar: face, status: '' });
+  try { const p = await c.profile(id); if (s.el.isConnected) draw(p); } catch { if (s.el.isConnected) toast('프로필을 불러오지 못했어요.', 'err'); }
+}
+function past(c: MatrixClient, mine: boolean, l: Look) {
+  const list = h('div', { class: 'ph-photos' }), m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '지난 프로필 사진'), list, mine ? h('p', { class: 'muted' }, '사진을 지우면 다른 사람에게도 보이지 않아요.') : null), { label: '지난 프로필 사진' });
+  for (const x of l.photos) {
+    const img = h('img', { alt: '지난 프로필 사진' }); void c.image(x).then(dataUrl).then((u) => { img.src = u; }, () => {});
+    const fig = h('figure', {}, h('button', { type: 'button', 'aria-label': '사진 크게 보기', onclick: () => { if (img.src) full(img.src); } }, img), mine ? actBtn('지우기', 'btn--ghost btn--sm', async () => { const now = lookOf(c.me.extra); await saveLook(c, { ...now, photos: now.photos.filter((y) => y !== x) }); fig.remove(); if (!list.children.length) m.close(); }) : null);
+    list.append(fig);
+  }
+}
+
+/** 내 프로필 편집: 보이는 그대로 고치고 한 번에 저장한다 */
+export async function editHome(c: MatrixClient) {
+  const me = await c.profile(c.session.userId), extra = readProfileExtra(me.extra), l: Look = lookOf(me.extra), s = stage('프로필 편집'); let photo: Blob | null = null, shot = '', fxOff = () => {};
+  s.view.classList.add('is-edit'); s.bye.push(() => fxOff());
+  const name = h('input', { class: 'ph-in', maxlength: 30, value: me.name, 'aria-label': '이름', placeholder: '이름' }), status = h('input', { class: 'ph-in', maxlength: 60, value: me.status, 'aria-label': '상태 메시지', placeholder: '상태 메시지' }), quiet = h('input', { type: 'checkbox' });
+  const bg = h('div', {}), pins = h('div', { class: 'ph-pins' }), face = h('span', { class: 'ph-face' }), day = h('p', { class: 'ph-day' }), fx = h('div', {}), song = h('p', { class: 'ph-song' });
+  const drawBg = () => set(bg, back(c, l)), drawFace = () => set(face, shot ? h('span', { class: 'talk-av' }, h('img', { src: shot, alt: '' })) : avatar(me.name, me.avatar, c.session.userId));
+  const drawRest = () => {
+    day.hidden = !l.day; if (l.day) set(day, h('span', {}, raw(l.day.t)), h('b', {}, dday(l.day.on)));
+    song.hidden = !l.music; if (l.music) set(song, '♪ ', h('span', {}, TRACKS[l.music]!.name)); fxOff(); const x = fxLayer(l.fx); fxOff = x.stop; set(fx, x.el);
+  };
+  // 스티커: 끌어서 옮기고, 누르기만 하면 뗀다. 자판으로는 화살표와 Delete
+  const drawPins = () => set(pins, ...l.stickers.map((st) => {
+    const b = put(h('button', { class: 'ph-stick', type: 'button', 'aria-label': tr('{0} 스티커. 화살표로 옮기고 Delete로 떼요').replace('{0}', st.e) }, st.e), st);
+    const move = (x: number, y: number) => { st.x = Math.round(Math.min(94, Math.max(6, x))); st.y = Math.round(Math.min(88, Math.max(12, y))); put(b, st); }, drop = () => { l.stickers = l.stickers.filter((x) => x !== st); drawPins(); };
+    let moved = false;
+    b.onpointerdown = (e) => { moved = false; b.setPointerCapture(e.pointerId); const r = s.view.getBoundingClientRect(); b.onpointermove = (v) => { if (!moved && Math.hypot(v.clientX - e.clientX, v.clientY - e.clientY) < 6) return; moved = true; move((v.clientX - r.left) / r.width * 100, (v.clientY - r.top) / r.height * 100); }; b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; }; };
+    b.onclick = (e) => { if (!moved && e.detail) drop(); };
+    b.onkeydown = (e) => { const d = ({ ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] } as Record<string, [number, number]>)[e.key]; if (d) { e.preventDefault(); move(st.x + d[0], st.y + d[1]); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); drop(); } };
+    return b;
+  }));
+  const album = photoFile(async (u) => { photo = jpegBlob(u); shot = u; drawFace(); }), wall = photoFile(async (u) => { l.bg = await c.upload(jpegBlob(u), 'background.jpg'); drawBg(); }, 1600);
+  const sheet = (title: string, ...body: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, title), ...body.filter((x) => x !== null)), { label: title });
+  const row = (label: string, run: () => void, now = false) => h('button', { class: now ? 'btn btn--block' : 'btn btn--ghost btn--block', type: 'button', onclick: run }, label);
+  const tools = h('nav', { 'aria-label': '꾸미기' },
+    act('📷', '사진', () => { const m = sheet('프로필 사진', row('앨범에서 고르기', () => { m.close(); album.click(); }), row('캐릭터 고르기', () => { m.close(); pickCharacter(async (b) => { photo = b; shot = await dataUrl(b); drawFace(); }); })); }),
+    act('🖼️', '배경', () => { const m = sheet('배경', row('사진으로 정하기', () => { m.close(); wall.click(); }), h('div', { class: 'ph-pick' }, ...(Object.keys(SCENES) as SceneId[]).map((k, i) => h('button', { type: 'button', 'aria-label': `배경 색 ${i + 1}`, 'aria-pressed': String(l.bg === k), onclick: () => { l.bg = k; drawBg(); m.close(); } }, swatch(k))))); }),
+    act('😀', '스티커', () => {
+      if (l.stickers.length >= STICKER_MAX) { toast(`스티커는 ${STICKER_MAX}개까지 붙일 수 있어요. 누르면 떼어져요.`, 'err'); return; }
+      const m = sheet('스티커', h('div', { class: 'ph-pick' }, ...STICKERS.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => { l.stickers.push({ e, x: 20 + l.stickers.length * 9 % 60, y: 22 }); drawPins(); m.close(); toast('끌어서 옮기고, 누르면 떼어져요.'); } }, e))));
+    }),
+    act('📅', '디데이', () => {
+      const t = h('input', { class: 'inp', maxlength: 20, value: l.day?.t ?? '', placeholder: '예: 우리 만난 날' }), on = h('input', { class: 'inp', type: 'date', value: l.day?.on ?? '' });
+      const m = sheet('디데이', h('label', { class: 'field' }, '제목', t), h('label', { class: 'field' }, '날짜', on), row('정하기', () => { const v = readLook({ day: { t: t.value, on: on.value } }).day; if (!v) { toast('제목과 날짜를 적어 주세요.', 'err'); return; } l.day = v; drawRest(); m.close(); }, true), l.day ? row('디데이 지우기', () => { delete l.day; drawRest(); m.close(); }) : null);
+    }),
+    act('🎵', '음악', () => { const m = sheet('프로필 음악', ...Object.entries(TRACKS).map(([k, x]) => row(x.name, () => { l.music = k; drawRest(); m.close(); }, l.music === k)), row('음악 없애기', () => { delete l.music; drawRest(); m.close(); })); }),
+    act('✨', '효과', () => { const m = sheet('움직이는 효과', ...(Object.keys(FX) as FxId[]).map((k) => row(FX[k][0], () => { l.fx = k; drawRest(); m.close(); }, l.fx === k)), row('효과 없애기', () => { delete l.fx; drawRest(); m.close(); })); }));
+  const save = actBtn('완료', 'btn--sm', async () => {
+    const n = name.value.trim(), t = status.value.trim(); if (!n) throw new Error('이름을 적어 주세요.'); if (l.bg && !isBg(l.bg)) delete l.bg;
+    if (n !== me.name) { await c.setName(n); me.name = n; }
+    if (photo) { const old = c.me.avatar; await c.setAvatar(photo); photo = null; l.photos = pastPhotos(l, old, c.me.avatar); }
+    await savePublicProfile(c, { links: extra.links, birthday: extra.birthday, showcase: extra.showcase.map((x) => ({ id: x.id, lv: Number(x.value) })), status: t ? { text: t, until: t === me.status ? extra.status?.until : undefined } : undefined, look: { ...l, ...(!quiet.checked && { at: Date.now() }) } });
+    s.close(); toast('프로필을 저장했어요'); paint();
+  });
+  set(s.view, bg, fx, pins, h('header', {}, iconBtn(icClose, '저장하지 않고 닫기', () => s.close()), h('b', {}, '프로필 편집'), save),
+    h('div', { class: 'ph-main' }, day, face, name, status, song, h('label', { class: 'ph-quiet' }, quiet, ' ', '조용히 바꾸기 (친구 목록에 알리지 않아요)'), h('button', { class: 'ph-past', type: 'button', onclick: () => { s.close(); void import('./profile-extra.ts').then((x) => x.editProfileExtra(c)).catch((e) => toast(message(e), 'err')); } }, '링크·생일·배지·상태 기간 정하기')), tools, album, wall);
+  drawBg(); drawFace(); drawRest(); drawPins();
+}
