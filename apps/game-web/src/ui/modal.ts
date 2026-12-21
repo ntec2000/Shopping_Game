@@ -3,9 +3,9 @@ import { h } from './dom.ts';
 /** 공용 팝업: 뒤 화면 가림, Esc·바깥·아래 X로 닫기. 열려 있는 동안 document에 'kkb-modal' 이벤트(open/close)를 보낸다 (게임 일시정지용) */
 export function openModal(content: HTMLElement, opts: { label: string; onClose?: () => void; closable?: boolean } ): { close: () => void; box: HTMLElement } {
   const prev = document.activeElement as HTMLElement | null;
-  const box = h('div', { class: 'mdl__box', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.label, tabindex: '-1' }, content);
-  const x = h('button', { class: 'mdl__x', type: 'button', 'aria-label': '닫기' }, '✕');
-  const root = h('div', { class: 'mdl' }, box, opts.closable === false ? null : x);
+  const x = h('button', { class: 'mdl__x', type: 'button', 'aria-label': '닫기' }, '✕'); // 창 안 오른쪽 위에 둔다 (글과 겹치지 않게 제목 줄 높이만큼)
+  const box = h('div', { class: 'mdl__box', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.label, tabindex: '-1' }, opts.closable === false ? null : x, content);
+  const root = h('div', { class: 'mdl' }, box);
   let done = false;
   const close = () => {
     if (done) return; done = true;

@@ -21,6 +21,8 @@ import './ui/easy.ts';
 import { noteRecent } from './menu/recent.ts';
 import './menu.css';
 import './design.css';
+import { fileKit } from './ui/filekit.ts';
+fileKit();
 
 /**
  * 화면 나눠 불러오기: 홈·영상(전체 화면)만 첫 파일에 넣고, 나머지 화면은 들어갈 때 불러온다.
