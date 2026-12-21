@@ -81,7 +81,7 @@ export async function saveMessage(c: MatrixClient, r: Room, m: Msg, kind: 'todo'
 export async function changeMember(c: MatrixClient, r: Room, user: string, action: 'promote' | 'kick') {
   const me = c.session.userId, mine = powerOf(r, me), target = powerOf(r, user), p = stateOf(r, 'm.room.power_levels');
   const need = num(p.kick, -1000, 1000) ? p.kick : 50;
-  if (r.encrypted || me === user || r.members[user]?.membership !== 'join' || mine < 100 || !can(action, mine, target, need)) throw new Error('방장만 낮은 권한의 참여자를 관리할 수 있어요.');
+  if (r.encrypted || me === user || !(action === 'kick' ? /^(join|invite)$/ : /^join$/).test(r.members[user]?.membership ?? '') || mine < 100 || !can(action, mine, target, need)) throw new Error('방장만 낮은 권한의 참여자를 관리할 수 있어요.');
   if (action === 'kick') await c.kick(r.id, user);
   else { if (!mayState(r, me, 'm.room.power_levels')) throw new Error('권한을 바꿀 수 없어요.'); await c.setState(r.id, 'm.room.power_levels', { ...p, users: { ...obj(p.users), [user]: target >= 50 ? 0 : 50 } }); }
 }
@@ -292,11 +292,11 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
     return [...r.extra, ...states].filter(validPlus).map((e) => ({ id: e.event_id, sender: e.sender, ts: e.origin_server_ts, body: typeof e.content.body === 'string' ? e.content.body.slice(0, 2100) : '방 활동', content: e.content }));
   };
   const messageTools = (c: MatrixClient, r: Room, m: Msg) => sheet('내 할 일·책갈피', button('내 할 일에 추가', async () => { await saveMessage(c, r, m, 'todo'); toast('내 할 일에 넣었어요.'); }), button(savedBookmarks(c).some((b) => b.eventId === m.id) ? '책갈피 해제' : '책갈피', async () => { await saveMessage(c, r, m, 'bookmark'); toast('책갈피를 바꿨어요.'); }));
-  const manage = (c: MatrixClient, r: Room) => {
-    if (r.encrypted) return;
-    sheet('채널·참여자 관리', powerOf(r, c.session.userId) >= 100 ? button('역할 이름표', async () => world.editRoles(c, r)) : null, ...Object.entries(r.members).filter(([, p]) => p.membership === 'join').map(([u, p]) => h('section', { class: 'room-plus-card' }, h('p', {}, `${p.name.slice(0, 50)} · ${ROLE_NAME[roleOf(powerOf(r, u))] || '참여자'}`),
-      powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('promote', powerOf(r, c.session.userId), powerOf(r, u)) ? button(powerOf(r, u) >= 50 ? '부방장 해제' : '부방장으로', async () => confirm('이 사람의 방 관리 권한을 바꿀까요?', async () => { await changeMember(c, r, u, 'promote'); toast('권한을 바꿨어요.'); })) : null,
-      powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('kick', powerOf(r, c.session.userId), powerOf(r, u)) ? button('내보내기', async () => confirm('이 사람을 방에서 내보낼까요?', async () => { await changeMember(c, r, u, 'kick'); toast('내보냈어요.'); })) : null)),
+  const manage = async (c: MatrixClient, r: Room) => {
+    if (r.encrypted) return; const { shortId } = await import('./session.ts');
+    const box = sheet('채널·참여자 관리', powerOf(r, c.session.userId) >= 100 ? button('역할 이름표', async () => world.editRoles(c, r)) : null, ...Object.entries(r.members).filter(([, p]) => /^(join|invite)$/.test(p.membership)).map(([u, p]) => h('section', { class: 'room-plus-card' }, h('p', {}, `${p.name.slice(0, 50)} · ${ROLE_NAME[roleOf(powerOf(r, u))] || '참여자'}`), h('small', {}, raw(`${shortId(u, c.session.userId)} `), p.membership === 'invite' ? '초대받음' : null),
+      powerOf(r, c.session.userId) >= 100 && p.membership === 'join' && u !== c.session.userId && can('promote', powerOf(r, c.session.userId), powerOf(r, u)) ? button(powerOf(r, u) >= 50 ? '부방장 해제' : '부방장으로', async () => confirm('이 사람의 방 관리 권한을 바꿀까요?', async () => { await changeMember(c, r, u, 'promote'); toast('권한을 바꿨어요.'); })) : null,
+      powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('kick', powerOf(r, c.session.userId), powerOf(r, u)) ? button('내보내기', async () => confirm('이 사람을 방에서 내보낼까요?', async () => { await changeMember(c, r, u, 'kick'); box.close(); toast('내보냈어요.'); })) : null)),
       button('새 채널 만들기', async () => { const name = input('채널 이름', 'text', 50); const m = sheet('새 채널', name, h('p', {}, '운영자만 글을 쓰는 새 방을 만들어요.'), button('만들기', async () => { current(); const body = channelRoom(safeText(name.value, 50), c.session.userId); const room = await c.create(body); m.close(); location.hash = roomHref(room); })); }));
   };
   const typing = h('p', { class: 'room-plus-typing', role: 'status', 'aria-live': 'polite' });

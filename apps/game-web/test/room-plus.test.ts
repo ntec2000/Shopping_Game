@@ -114,6 +114,11 @@ test('더하기: 두 계정의 기능별 Matrix 왕복', async (t) => {
       await changeMember(a, ar(), you, 'promote'); await wait(() => (stateOf(br(), 'm.room.power_levels').users as Record<string, number>)[you] === 0);
       await changeMember(a, ar(), you, 'kick'); await wait(() => !b.rooms.has(room));
     });
+    await t.test('초대만 받고 들어오지 않은 사람도 내보내기', async () => {
+      const id = await a.create(channelRoom('초대 시험', me)); await a.invite(id, you); await wait(() => a.rooms.get(id)?.members[you]?.membership === 'invite');
+      await assert.rejects(changeMember(a, a.rooms.get(id)!, you, 'promote')); await changeMember(a, a.rooms.get(id)!, you, 'kick'); await wait(() => a.rooms.get(id)?.members[you]?.membership === 'leave');
+      await assert.rejects(changeMember(a, a.rooms.get(id)!, you, 'kick'));
+    });
     await t.test('운영자 전용 채널 생성·초대·수락', async () => {
       const id = await a.create(channelRoom('소식 채널', me)); await a.invite(id, you); await wait(() => b.rooms.get(id)?.invite === true); await b.join(id); await wait(() => b.rooms.get(id)?.invite === false);
       assert.equal(stateOf(b.rooms.get(id)!, 'm.room.power_levels').events_default, 50); await a.send(id, '채널 소식', 'channel1'); await wait(() => b.rooms.get(id)?.msgs.length === 1);

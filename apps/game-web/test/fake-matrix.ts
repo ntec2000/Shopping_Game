@@ -157,7 +157,7 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
     if (p[2] === 'kick') {
       const pl = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {};
       const levels = pl.users as Record<string, number> | undefined, mine = levels?.[user] ?? Number(pl.users_default ?? 0), target = levels?.[body.user_id] ?? Number(pl.users_default ?? 0);
-      if (last(room, user)?.content.membership !== 'join' || mine < Number(pl.kick ?? 50) || mine <= target) return reply(403, { errcode: 'M_FORBIDDEN' });
+      if (last(room, user)?.content.membership !== 'join' || mine < Number(pl.kick ?? 50) || mine <= target || !/^(join|invite)$/.test(String(last(room, body.user_id)?.content.membership))) return reply(403, { errcode: 'M_FORBIDDEN' });
       add(room, user, 'm.room.member', member('leave', body.user_id), body.user_id); return reply(200, {});
     }
     if (p[2] === 'messages') {
