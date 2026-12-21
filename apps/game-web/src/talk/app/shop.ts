@@ -238,6 +238,14 @@ export function stateOfOrder(mine: Ask | Book | null, theirs: Quote | Answer | T
   if (same && theirs.order !== 'told') return 'yes'; // 가게가 낸 견적 그대로 고르면 바로 확정
   return mine.start < now - DAY ? 'past' : 'wait';
 }
+const TAG: Partial<Record<State, readonly [mine: string, shop: string]>> = { asked: ['견적 기다림', '견적 요청 옴'], told: ['답변 도착', '답변 보냄'], quoted: ['견적 도착', '견적 보냄'], wait: ['가게 확인 중', '새 예약'], yes: ['예약 확정', '예약 확정'], cook: ['준비 중', '준비 중'], out: ['배달 중', '배달 중'] };
+/** 아직 끝나지 않은 예약과 견적의 짧은 상태. 끝났으면 빈 글 */
+export function orderTag(o: { mine: Ask | Book; state: State; who: string }, me: string): string {
+  const side = o.who === me ? 0 : 1;
+  if (o.state === 'asked' && o.mine.order === 'ask' && o.mine.q) return ['답변 기다림', '문의 옴'][side]!;
+  if (o.state === 'yes' && o.mine.order === 'book' && o.mine.dlv) return '주문 받음';
+  return TAG[o.state]?.[side] ?? '';
+}
 /** 기다리는 예약이 내 가게에 올린 값이나 조건과 다른지. 손님이 고친 앱으로 보낼 수 있어, 맞는지 알 수 없으면 다르다고 본다. joined는 공동구매에 든 사람 수 */
 export function oddBook(s: Shop | null, b: Book, joined: number): boolean {
   if (b.gift) return true; // 선물 받는 주소는 oddTake로 본다

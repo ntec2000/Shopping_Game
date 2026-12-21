@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeOf, compareQuotes, dayTime, liveDeals, newAsk, newBook, newDeal, newQuote, oddBook, offOf, parseFaq, parseGoods, readMine, readShop, readTheirs, stateOfOrder, typedCode, type Book } from '../src/talk/app/shop.ts';
+import { codeOf, compareQuotes, dayTime, liveDeals, newAsk, newBook, newDeal, newQuote, oddBook, offOf, orderTag, parseFaq, parseGoods, readMine, readShop, readTheirs, stateOfOrder, typedCode, type Book } from '../src/talk/app/shop.ts';
 
 const T = Date.UTC(2026, 11, 21, 3), H = 3_600_000; // 한국 정오
 const deal = { id: 'd1', title: '반찬 3팩', was: 10_000, off: 40, until: T + 2 * H, left: 20, goal: 0, way: 'pickup' as const };
@@ -51,4 +51,10 @@ test('예약 번호: 손님과 예약마다 다르고, 적은 모양이 달라�
 });
 test('광고 알림은 한국 시각 8시부터 21시까지', () => {
   const at = (h: number) => Date.UTC(2026, 11, 21, h) - 9 * H; assert.equal(dayTime(at(8)), true); assert.equal(dayTime(at(20)), true); assert.equal(dayTime(at(21)), false); assert.equal(dayTime(at(7)), false); assert.equal(dayTime(at(0)), false);
+});
+test('목록에 보이는 처리 상태: 손님과 가게가 다른 말로 보고, 끝난 것은 보이지 않는다', () => {
+  const ask = newAsk({ shop: '!s:x', shopName: '가게', group: '', title: '에어컨 청소', body: '', area: '', photo: '', start: 0 }, T), book = newBook(buy, T), at = (mine: typeof ask | Book, state: Parameters<typeof orderTag>[0]['state'], me = 'a') => orderTag({ mine, state, who: 'a' }, me);
+  assert.deepEqual([at(ask, 'asked'), at(ask, 'asked', 'b'), at({ ...ask, q: true }, 'asked', 'b')], ['견적 기다림', '견적 요청 옴', '문의 옴']);
+  assert.deepEqual([at(ask, 'quoted'), at(book, 'yes'), at(book, 'wait', 'b')], ['견적 도착', '예약 확정', '새 예약']);
+  for (const end of ['done', 'gone', 'past', 'no'] as const) assert.equal(at(book, end), '');
 });

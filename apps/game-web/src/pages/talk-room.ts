@@ -18,13 +18,14 @@ import { askAi } from '../talk/ai.ts';
 import { streakRepair } from '../talk/people-more.ts';
 import { guessLang, type Lang, needsTranslate, TRANSLATE, summaryLines, summaryRequest } from '../talk/kit/together.ts';
 import { lang } from '../talk/i18n/index.ts';
-import { featureOn } from '../ui/features.ts';
+import { featureOn, routeOn } from '../ui/features.ts';
 import { applyLook, bodyNodes, firstUnread, openLook, player } from '../talk/msg-view.ts';
 import { cheerCard } from '../talk/cheer.ts';
 import { giftCard } from '../talk/gift.ts';
 import { meetCard } from '../talk/meet.ts';
 import { adviceOn, openAdvice, switchAdvice } from '../talk/advice-ui.ts';
 import { orderCard, shopGiftCard } from '../talk/shop-order.ts';
+import { roomBar, type Bar } from '../talk/shop-list.ts';
 import { emoCard } from '../talk/emoticon.ts';
 import { summonCard } from '../talk/summon.ts';
 import { friendsOf } from '../talk/friends.ts';
@@ -272,7 +273,7 @@ export function roomPage(id: string): Page {
   };
   const paintPick = () => { pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
   const askBar = h('button', { class: 'talk-care inv-bar', type: 'button', onclick: () => void import('../talk/invite.ts').then((x) => { const c = client, r = c?.rooms.get(id); if (c && r) x.openAsking(c, r); }) });
-  const top = h('button', { class: 'talk-notice', type: 'button' });
+  const top = h('button', { class: 'talk-notice', type: 'button' }); let bar: Bar | null = null;
   let first = '', checked = false, newFrom = '', landed = false, lastSeen = '';
   let index = new Map<string, { m: Msg; room: Room }>();
   // 길게 누르면(컴퓨터는 오른쪽 단추) 메뉴, 왼쪽으로 밀면 답장. 같은 일을 하는 메뉴 단추가 글마다 따로 있다
@@ -397,7 +398,8 @@ export function roomPage(id: string): Page {
     if (picked) return [top, log, down, pickBar];
     smile.hidden = r.encrypted; if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
-    return [...(waiting ? [askBar] : []), top, log, down, sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
+    bar = solo && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo, bar) : null;
+    return [...(waiting ? [askBar] : []), top, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);
