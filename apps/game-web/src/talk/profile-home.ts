@@ -72,6 +72,12 @@ function stage(label: string) {
 const icPen = icon('M4 20h4L19 9l-4-4L4 16z', 'M14 6l4 4'), icBook = icon('M4 5h7v14H4z', 'M13 5h7v14h-7z'), icPhone = icon('M6 3h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z'), icVideo = icon('M3 7h12v10H3z', 'M15 10l6-3v10l-6-3z'), icPlus = icon('M12 5v14', 'M5 12h14');
 const act = (icon: string | (() => SVGElement), label: string, run: () => Promise<unknown> | void) => { const b = h('button', { type: 'button', onclick: () => void withBusy(b, async () => { try { await run(); } catch (e) { toast(message(e), 'err'); } }) }, h('span', { 'aria-hidden': 'true' }, typeof icon === 'string' ? icon : icon()), h('span', {}, label)); return b; };
 
+/** 그 사람의 전체 공개 스토리만 모아 본다. 들어가 있지 않으면 들어간다 */
+const openStory = async (c: MatrixClient, user: string) => {
+  const { storyAlias } = await import('./kit/feed.ts');
+  try { const r = await c.join(storyAlias(user)) as { room_id: string }; location.hash = `#/story/${encodeURIComponent(r.room_id)}`; }
+  catch { if (user === c.session.userId) location.hash = '#/story'; else toast('아직 올린 전체 공개 스토리가 없어요.'); }
+};
 export async function openHome(c: MatrixClient, id: string, name: string, face: string | undefined, manage?: () => void) {
   const mine = id === c.session.userId, s = stage(tr('{0} 프로필').replace('{0}', name)); let song = '', fxOff = () => {};
   let stillOff = () => {}, drawn = 0; s.bye.push(() => { drawn = -1; stillOff(); fxOff(); if (song && playing() === song) stop(); });
@@ -94,8 +100,8 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
       h('div', { class: 'ph-main' }, l.day ? h('p', { class: 'ph-day' }, h('span', {}, raw(l.day.t)), h('b', {}, dday(l.day.on))) : null, pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
         mine ? null : h('small', {}, raw(shortId(id, c.session.userId))), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
-        ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '프로필 편집', async () => { s.close(); await editHome(c); }), act(icBook, '스토리', () => { location.hash = '#/story'; }), act(icQrCode, '내 QR', async () => { const x = await import('../pages/talk.ts'); s.close(); x.openMyCode(); })]
-        : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])));
+        ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '프로필 편집', async () => { s.close(); await editHome(c); }), act(icBook, '스토리', () => openStory(c, id)), act(icQrCode, '내 QR', async () => { const x = await import('../pages/talk.ts'); s.close(); x.openMyCode(); })]
+        : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), act(icBook, '스토리', () => openStory(c, id)), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])));
   };
   draw({ name, avatar: face, status: '' });
   try { const p = await c.profile(id), dm = mine ? undefined : [...c.rooms.values()].find((r) => { const o = others(r, c.session.userId); return !r.invite && !r.title && o.length === 1 && o[0] === id; })?.members[id]; if (dm) { p.name = dm.name; p.avatar = dm.avatar; } /* 상대가 나에게만 보이는 프로필 */ if (s.el.isConnected) draw(p); } catch { if (s.el.isConnected) toast('프로필을 불러오지 못했어요.', 'err'); }

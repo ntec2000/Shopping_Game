@@ -400,6 +400,7 @@ export class MatrixClient {
     const { silentPushRule } = await import('./kit/world.ts');
     await this.call('PUT', `/pushrules/global/override/${silentPushRule.rule_id}`, { actions: silentPushRule.actions, conditions: silentPushRule.conditions });
   }
+  ban(roomId: string, user: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/ban`, { user_id: user }); }
   kick(roomId: string, user: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/kick`, { user_id: user }); }
   /** 만들기 요청(kit/·app/ 부품이 준 모양)을 보내고 방 주소를 돌려준다 */
   async create(body: object): Promise<string> {

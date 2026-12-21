@@ -265,3 +265,11 @@ test('게임 대결: 하루보다 긴 기한, 모르는 게임, 잘못된 상대
   for (const id of [...src.matchAll(/\['([a-z0-9]+)', '/g)].map((m) => m[1]!)) assert.match(arcade, new RegExp(`id: '${id}'[^\\n]*better: 'high'`), id);
   assert.ok(SCORE in duelContent('mole', '두더지', YOU, 1));
 });
+test('전체 공개 스토리: 별칭으로 찾고 누구나 들어오며, 친구는 초대하지 않는다', async () => {
+  const { publicStoryRoom, storyAlias } = await import('../src/talk/kit/feed.ts');
+  assert.equal(storyAlias('@Minsu_1:talk.example'), '#kkbstory.minsu_1:talk.example');
+  const r = publicStoryRoom('@minsu:talk.example');
+  assert.equal(r.room_alias_name, 'kkbstory.minsu'); assert.equal(r.preset, 'public_chat'); assert.deepEqual(r.invite, []);
+  assert.equal(r.initial_state.find((x) => x.type === 'm.room.join_rules')?.content.join_rule, 'public');
+  assert.equal(r.power_level_content_override.events_default, 100); // 남은 글을 올릴 수 없고 공감만
+});

@@ -3,12 +3,13 @@ import { h, raw, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, talkPage, time, txnId, paint } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
-import { storyRoom, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
+import { storyRoom, publicStoryRoom, storyAlias, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { bodyOf, type TEvent } from '../talk/kit/event.ts';
 import { GUIDES, guideSet } from '../talk/app/community2.ts';
 import { ARTICLE, article, boardRule, readingMinutes, claps, clapContent, CLAP, HIGHLIGHT, SUBSCRIBE, subscribeRecord, canRepost, quoteNote, FOLLOW_TAGS, followTag, taggedFeed, PIN_BOARD, pinTo, type PinBoard } from '../talk/app/blog.ts';
 import { closeFriends } from '../talk/people-more.ts';
+import { friendsOf } from '../talk/friends.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { commentsOf, nameOf, photoGrid, postCard, storyPhotos, who } from './post-card.ts';
@@ -16,10 +17,14 @@ import { kindState, needOf, record, str, strings, href, link, field, panel, powe
 
 const owner = ownerOf;
 const story = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
-function compose(c: MatrixClient, r: Room) {
+const isPublic = (r: Room) => stateOf(r, 'm.room.join_rules').join_rule === 'public';
+/** 글 쓰기. 기본은 전체 공개(pub), 비밀을 고르면 초대한 친구만 있는 방(sec)에 쓴다 */
+function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
+  if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
+  const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
   const mode = h('select', { 'aria-label': '글 종류' }, h('option', { value: 'story' }, '스토리'), h('option', { value: 'short' }, '짧은 글 (500자)'), h('option', { value: 'blog' }, '블로그 긴 글'));
   const title = field('긴 글 제목', 80), body = field('내용', 20000, true), file = photoInput();
-  dialog('내 글 쓰기', [mode, title, body, file], async () => {
+  dialog('내 글 쓰기', [scope, mode, title, body, file], async () => {
     const text = safeText(r, c.session.userId, body.value);
     let content: Record<string, unknown>;
     if (mode.value === 'short') content = shortPost(text);
@@ -33,7 +38,8 @@ function compose(c: MatrixClient, r: Room) {
       const urls = await uploadPhotos(c, r, file); content = storyPost(text, urls.map((url) => ({ url })));
     }
     safeText(r, c.session.userId, str(content.body, 21000));
-    await c.event(r.id, 'm.room.message', { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }, txnId());
+    const post = (to: string) => c.event(to, 'm.room.message', { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }, txnId());
+    if (scope.value !== 'secret' && isPublic(r)) await post(r.id); else if (sec) await post(sec.id); else makeSecret(c, post);
   });
 }
 /** 글 속 #꼬리표 */
@@ -44,14 +50,22 @@ const boardsOf = (c: MatrixClient): PinBoard[] => {
   return (Array.isArray(v) ? v : []).slice(0, 30).map(record).map((b) => ({ name: str(b.name, 30), secret: true, editors: [], pins: (Array.isArray(b.pins) ? b.pins : []).slice(0, 500).map(record).map((p) => ({ url: str(p.url, 200), from: str(p.from, 900), note: str(p.note, 100) })).filter((p) => p.url) })).filter((b) => b.name);
 };
 
+const make = (c: MatrixClient, request: ReturnType<typeof storyRoom>) => c.create({ ...request, initial_state: [...request.initial_state, kindState('story')], power_level_content_override: { ...request.power_level_content_override, events: { ...request.power_level_content_override.events, ...OPEN } } });
+/** 전체 공개 스토리를 바로 만든다. 친구를 고를 필요가 없다 */
 async function startStory(c: MatrixClient) {
-  const me = c.session.userId, close = new Set(closeFriends(c)), checks = friends(c).map((user) => ({ user, input: h('input', { type: 'checkbox', 'aria-label': `${user} 초대`, checked: close.has(user) }) }));
-  dialog('친구를 골라 주세요', [h('p', {}, '내가 초대한 친구만 읽을 수 있어요.'), ...checks.map((x) => h('label', {}, x.input, raw(x.user)))], async () => {
-    const selected = checks.filter((x) => x.input.checked).map((x) => x.user), request = storyRoom(me, selected);
-    const storyId = await c.create({ ...request, initial_state: [...request.initial_state, kindState('story')], power_level_content_override: { ...request.power_level_content_override, events: { ...request.power_level_content_override.events, ...OPEN } } });
-    location.hash = href('story', storyId);
-    const guestId = await c.create({ ...guestbookRoom(me, selected), initial_state: [kindState('guestbook')] });
-    await c.setState(storyId, 'com.kkakkabatalk.guestbook', { roomId: guestId });
+  const me = c.session.userId, id = await make(c, publicStoryRoom(me)).catch(async () => (await c.join(storyAlias(me)) as { room_id: string }).room_id); // 이미 만든 적이 있으면 그 방
+  toast('내 스토리를 만들었어요. 이제 글을 올려 보세요.'); location.hash = href('story', id);
+}
+/** 비밀 글을 볼 친구를 골라 초대 방을 만들고 첫 글을 올린다. 초대받지 않은 사람은 글이 있는 것도 모른다 */
+function makeSecret(c: MatrixClient, post: (roomId: string) => Promise<unknown>) {
+  const me = c.session.userId, close = new Set(closeFriends(c)), list = friends(c);
+  if (!list.length) { dialog('비밀 글', [h('p', {}, '아직 친구가 없어요. 친구를 추가하면 비밀 글을 볼 친구를 고를 수 있어요.'), link('친구 추가하러 가기', '#/friends')], async () => {}); return; }
+  const checks = list.map((user) => ({ user, input: h('input', { type: 'checkbox', 'aria-label': `${user} 초대`, checked: close.has(user) }) }));
+  dialog('비밀 글을 볼 친구', [h('p', {}, '고른 친구만 볼 수 있고, 다른 사람에게는 글이 있다는 것도 보이지 않아요.'), ...checks.map((x) => h('label', {}, x.input, raw(friendsOf(c).friends[x.user]?.name || x.user.slice(1).split(':')[0]!)))], async () => {
+    const selected = checks.filter((x) => x.input.checked).map((x) => x.user);
+    if (!selected.length) throw new KitError('required', '친구를 한 명 이상 골라 주세요.');
+    const id = await make(c, { ...storyRoom(me, selected), name: '비밀 스토리' }); await post(id);
+    const guestId = await c.create({ ...guestbookRoom(me, selected), initial_state: [kindState('guestbook')] }); await c.setState(id, 'com.kkakkabatalk.guestbook', { roomId: guestId });
   });
 }
 
@@ -87,19 +101,31 @@ function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, 
 }
 
 let momentOpen = false;
+const tried = new Set<string>();
+/** 친구의 전체 공개 스토리에 들어가 피드에 이어 보이게 한다. 한 번 해 본 친구는 이 창을 닫을 때까지 다시 묻지 않는다 */
+async function joinFriends(c: MatrixClient) {
+  const have = new Set([...c.rooms.values()].filter((r) => !r.invite && story(r) && isPublic(r)).map(owner));
+  for (const f of friends(c).slice(0, 60)) { if (have.has(f) || tried.has(f)) continue; tried.add(f); await c.join(storyAlias(f)).catch(() => {}); }
+}
+/** 차단한 사람은 내 전체 공개 스토리에서 내보내고 다시 못 들어오게 한다 */
+async function banBlocked(c: MatrixClient, r: Room) {
+  const blocked = Object.keys(record(c.account.get('m.ignored_user_list')?.ignored_users));
+  for (const u of blocked) if (/^(join|invite|knock)$/.test(r.members[u]?.membership ?? '')) await c.ban(r.id, u).catch(() => {});
+}
 export function storyPage(id?: string) {
-  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20;
+  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20;
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
   const page = talkPage('스토리·블로그', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
-    const mine = rooms.find((r) => !r.invite && owner(r) === me), current = id ? rooms.filter((r) => r.id === id) : rooms;
+    const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), current = id ? rooms.filter((r) => r.id === id) : rooms;
     if (id && !current.length) { root.append(h('p', {}, '초대를 받지 않았거나 열 수 없는 스토리예요.'), link('피드', '#/story')); return [root]; }
     for (const r of current) if (r.invite) root.append(panel(h('b', {}, raw(str(r.members[owner(r)]?.name, 80) || str(r.title, 80))), h('p', {}, '스토리에 초대했어요'), inviteButton(c, r)));
     const open = current.filter((r) => !r.invite), one = id ? open[0] : undefined;
     if (one) root.append(...profile(c, one));
     else if (!id) {
-      if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?')); b.addEventListener('click', () => compose(c, mine)); root.append(b); }
-      else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 만들어 보세요'), h('p', {}, '사진과 글을 올리면 초대한 친구만 볼 수 있어요.'), action('내 스토리 만들기', () => startStory(c))));
+      if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void banBlocked(c, mine); } }
+      else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c))));
+      if (!joining) { joining = true; void joinFriends(c); }
       if (open.length) root.append(h('nav', { class: 'bd-people', 'aria-label': '친구 스토리' }, ...open.map((r) => h('a', { href: href('story', r.id) }, avatar(nameOf(r, owner(r)), r.members[owner(r)]?.avatar, owner(r)), h('span', {}, r === mine ? '내 스토리' : raw(nameOf(r, owner(r))))))));
       if (moment) { const d = h('details', { class: 'bd-moment' }, h('summary', {}, '오늘의 순간'), moment.momentPanel(c)); d.open = momentOpen; d.addEventListener('toggle', () => { momentOpen = d.open; }); root.append(d); }
     }
@@ -124,7 +150,7 @@ export function storyPage(id?: string) {
     root.append(h('div', { class: 'pc-list' }, ...shown.slice(0, limit).map(({ r, evs, it, e }) => {
       const a = record(e.content[ARTICLE]), title = str(a.title, 100), text = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, applause = claps(evs, it.id), repost = record(a.repost), sourceRoom = str(repost.roomId, 401), sourceEvent = str(repost.eventId, 512), canReply = power(r, me) >= needOf(r);
       const card = postCard(c, r, e, evs, { title, text, photos: it.photos.map((p) => p.url), tags: strings(a.tags, 5), onTag: (t) => { tag = t; only = undefined; paint(); }, pinned: !!one && r.pinned.includes(it.id), comment: canReply, more: [
-        action(`박수 ${applause.total}`, async () => { await c.event(r.id, CLAP, clapContent(it.id, claps(events(r), it.id).mine(me), 1), txnId()); }),
+        action(`♥ ${applause.total}`, async () => { await c.event(r.id, CLAP, clapContent(it.id, claps(events(r), it.id).mine(me), 1), txnId()); }),
         action('더 보기', async () => { storyMenu(c, r, e, mine, title || it.text.slice(0, 60)); }),
       ] });
       if (title) card.append(h('small', { class: 'bd-read' }, `읽는 시간 약 ${readingMinutes(it.text)}분`));
@@ -152,7 +178,7 @@ export function storyPage(id?: string) {
 function profile(c: MatrixClient, r: Room): HTMLElement[] {
   const me = c.session.userId, user = owner(r), own = user === me, name = nameOf(r, user), guestId = str(stateOf(r, 'com.kkakkabatalk.guestbook').roomId, 401);
   const on = !!record(c.account.get(SUBSCRIBE)?.blogs)[r.id], readers = Object.values(r.members).filter((m) => m.membership === 'join').length - 1, row = h('div', { class: 'club-row' });
-  if (own) row.append(action('글 쓰기', async () => { compose(c, r); }));
+  if (own) row.append(action('글 쓰기', async () => { compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))); }));
   else row.append(action(on ? '구독 중' : '구독', async () => {
     const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; if (blogs[r.id]) delete blogs[r.id]; else blogs[r.id] = subscribeRecord(r.id, null);
     await c.setAccount(SUBSCRIBE, { blogs });
