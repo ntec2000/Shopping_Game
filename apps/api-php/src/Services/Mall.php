@@ -1,0 +1,343 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb\Services;
+
+use Kkb\{Config, Db};
+use Kkb\Http\ApiError;
+
+/**
+ * 입점 쇼핑몰 (docs/API-MALL.md). 돈은 매장에서 내고 앱은 받지 않는다.
+ * 어느 가게인지는 언제나 로그인한 사람으로 정한다. 재고, 할인권, 주문 상태는 가게 행을 잠근 뒤에만 바꾼다.
+ */
+final class Mall
+{
+    private const NEXT = ['placed' => ['accept' => 'accepted', 'cancel' => 'canceled'], 'accepted' => ['ready' => 'ready', 'cancel' => 'canceled'], 'ready' => ['picked' => 'picked', 'noshow' => 'noshow']];
+    /** 바뀌면 관리자가 다시 확인하는 칸 */
+    private const LEGAL = ['name', 'owner', 'bizNo', 'mailOrderNo', 'address'];
+    private const PHOTOS_A_DAY = 200;
+    private const ITEMS = 200;
+    private const ITEM = 'SELECT i.*, (SELECT COUNT(*) FROM kg_mall_reviews WHERE item_id = i.id) reviews, (SELECT AVG(stars) FROM kg_mall_reviews WHERE item_id = i.id) stars FROM kg_mall_items i';
+    /** 톡 앱의 관리자 목록 파일 (talk-handles/admins.json). 비우면 아무도 입점을 승인하지 못한다 */
+    public string $adminsFile = '';
+
+    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Stores $stores) {}
+
+    /* ── 손님 ── */
+
+    /** shortcut: 새 상품 500개까지 한 번에 준다. 그보다 많아지면 쪽을 나눠 부른다 */
+    public function front(string $uid): array
+    {
+        $this->talkId($uid); $now = $this->db->nowMs();
+        $items = $this->db->all("SELECT i.id, i.shop_id, i.status, i.data, '[]' page, i.sold, i.created_at, r.n reviews, r.s stars FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED'
+            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' ORDER BY i.created_at DESC LIMIT 500");
+        return ['now' => $now, 'shops' => array_map(self::shopView(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map(self::itemView(...), $items),
+            'coupons' => array_column($this->db->all('SELECT coupon_id FROM kg_mall_claims WHERE user_id = ? AND order_id IS NULL', [$uid]), 'coupon_id')];
+    }
+
+    public function item(string $uid, string $id): array
+    {
+        $this->talkId($uid);
+        [$row, $shop] = $this->seen($uid, $id); $owner = $shop['owner_id'] === $uid;
+        $reviews = $this->db->all('SELECT r.*, w.nickname FROM kg_mall_reviews r LEFT JOIN kg_reward_wallets w ON w.user_id = r.user_id WHERE r.item_id = ? ORDER BY r.created_at DESC LIMIT 100', [$id]);
+        return ['product' => self::itemView($row), 'shop' => self::shopView($shop),
+            'reviews' => array_map(fn ($r) => ['id' => hash('crc32b', $r['order_id']), 'name' => $r['nickname'] ?? '손님', 'stars' => (int) $r['stars'], 'text' => $r['text'], 'option' => $r['opt'], 'at' => Db::dtToMs($r['created_at'])], $reviews),
+            'asks' => $this->asks('a.item_id = ?', $id, $uid, $owner), 'canReview' => !$owner && $this->reviewable($uid, $id) !== null];
+    }
+
+    public function claim(string $uid, string $id): array
+    {
+        $this->talkId($uid);
+        $s = $this->db->one("SELECT data FROM kg_mall_shops WHERE status = 'APPROVED' AND data LIKE ?", ['%"id":"' . $id . '"%']);
+        $c = $s ? self::find(self::data($s)['coupons'], $id) : null;
+        if (!$c || $c['until'] <= $this->db->nowMs()) throw ApiError::notFound('지금은 받을 수 없는 할인권이에요');
+        if ($this->db->run('INSERT IGNORE INTO kg_mall_claims (coupon_id, user_id) VALUES (?, ?)', [$id, $uid])->rowCount() === 0
+            && $this->db->one('SELECT 1 FROM kg_mall_claims WHERE coupon_id = ? AND user_id = ? AND order_id IS NOT NULL', [$id, $uid])) throw ApiError::conflict('COUPON_USED', '이미 쓴 할인권이에요');
+        return ['ok' => true];
+    }
+
+    public function ask(string $uid, string $id, array $b): array
+    {
+        ContextCards::only($b, ['text', 'secret']);
+        $this->talkId($uid); $this->seen($uid, $id); $text = self::said($b['text'] ?? null);
+        if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_mall_asks WHERE user_id = ? AND item_id = ? AND answer = ''", [$uid, $id])['n'] >= 5) throw ApiError::conflict('ASK_LIMIT', '답을 기다리는 문의가 많아요. 답을 받은 뒤 다시 물어봐 주세요.');
+        $this->db->run('INSERT INTO kg_mall_asks (id, item_id, user_id, text, secret) VALUES (?, ?, ?, ?, ?)', [self::id('q', 20), $id, $uid, $text, ($b['secret'] ?? null) === true ? 1 : 0]);
+        return ['ok' => true];
+    }
+
+    public function review(string $uid, string $id, array $b): array
+    {
+        ContextCards::only($b, ['stars', 'text']);
+        $this->talkId($uid); [, $shop] = $this->seen($uid, $id); $text = self::said($b['text'] ?? null); $stars = $b['stars'] ?? null;
+        if (!is_int($stars) || $stars < 1 || $stars > 5) throw ApiError::badRequest('BAD_STARS', '별점은 1점부터 5점까지예요');
+        $from = $shop['owner_id'] === $uid ? null : $this->reviewable($uid, $id);
+        if (!$from) throw new ApiError(403, 'NOT_BUYER', '물건을 찾아간 사람만 주문마다 한 번 쓸 수 있어요');
+        $this->db->run('INSERT INTO kg_mall_reviews (order_id, item_id, user_id, stars, text, opt) VALUES (?, ?, ?, ?, ?, ?)', [$from[0], $id, $uid, $stars, $text, $from[1]]);
+        return ['ok' => true];
+    }
+
+    /** 매장에서 돈을 내는 주문. App의 지갑 잠금(멱등 트랜잭션) 안에서 부른다 */
+    public function order(string $uid, array $b): array
+    {
+        ContextCards::only($b, ['shopId', 'lines', 'couponId', 'expectTotal', 'pickupAt', 'memo']);
+        $this->talkId($uid);
+        $sid = $b['shopId'] ?? null; $in = $b['lines'] ?? null;
+        if (!is_string($sid) || !is_array($in) || !array_is_list($in) || !$in || count($in) > 50 || !is_int($b['expectTotal'] ?? null)) throw ApiError::badRequest('BAD_ORDER', '상품과 금액을 확인해 주세요');
+        $want = [];
+        foreach ($in as $l) {
+            if (!is_array($l) || !is_string($l['id'] ?? null) || !is_string($l['key'] ?? null) || !is_int($l['qty'] ?? null) || $l['qty'] < 1 || $l['qty'] > 99 || isset($want[$l['id']][$l['key']])) throw ApiError::badRequest('BAD_LINES', '상품과 수량을 확인해 주세요');
+            $want[$l['id']][$l['key']] = $l['qty'];
+        }
+        if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_mall_orders WHERE user_id = ? AND status IN ('placed','accepted','ready')", [$uid])['n'] >= 5) throw ApiError::conflict('ORDER_LIMIT', '진행 중인 주문은 5건까지예요');
+        $shop = $this->db->one("SELECT * FROM kg_mall_shops WHERE id = ? AND status = 'APPROVED' FOR UPDATE", [$sid]) ?? throw ApiError::notFound('주문할 수 없는 가게예요');
+        $s = self::data($shop); $now = $this->db->nowMs(); $lines = []; $total = 0; $prep = 0;
+        foreach ($want as $id => $keys) {
+            $row = $this->db->one("SELECT * FROM kg_mall_items WHERE id = ? AND shop_id = ? AND status = 'open' FOR UPDATE", [(string) $id, $sid]) ?? throw ApiError::conflict('SOLD_OUT', '팔지 않게 된 상품이 있어요. 장바구니를 확인해 주세요.');
+            $p = self::data($row); $n = 0; $prep = max($prep, $p['prep']);
+            foreach ($keys as $key => $qty) {
+                $key = (string) $key; $add = self::take($p, $key, $qty) ?? throw ApiError::conflict('SOLD_OUT', '재고가 모자란 상품이 있어요.');
+                $unit = MallRules::price($p, $add, $now); $n += $qty; $total += $unit * $qty;
+                $lines[] = ['itemId' => $row['id'], 'key' => $key, 'name' => $p['name'] . ($key === '' ? '' : " ($key)"), 'unit' => $unit, 'qty' => $qty, 'sum' => $unit * $qty];
+            }
+            $this->db->run('UPDATE kg_mall_items SET data = ?, sold = sold + ? WHERE id = ?', [self::json($p), $n, $row['id']]);
+        }
+        $cid = $b['couponId'] ?? ''; $off = 0;
+        if ($cid !== '') {
+            $c = is_string($cid) ? self::find($s['coupons'], $cid) : null;
+            if (!$c || !$this->db->one('SELECT 1 FROM kg_mall_claims WHERE coupon_id = ? AND user_id = ? AND order_id IS NULL FOR UPDATE', [$cid, $uid]) || ($off = MallRules::couponOff($c, $total, $now)) < 1) throw ApiError::conflict('COUPON_CHANGED', '이 할인권은 지금 쓸 수 없어요. 다시 골라 주세요.');
+        }
+        if ($total - $off !== $b['expectTotal']) throw ApiError::conflict('PRICE_CHANGED', '값이 바뀌었어요. 다시 확인해 주세요.');
+        $at = Orders::pickupTime($b['pickupAt'] ?? null, $now);
+        if ($at < (MallRules::pickupFrom($s, $prep, $now) ?? PHP_INT_MAX) - 600_000 || !MallRules::openAt($s, $at)) throw ApiError::badRequest('BAD_PICKUP_TIME', '가게가 여는 시간에 맞춰 찾으러 갈 시각을 다시 골라 주세요.');
+        $used = array_flip(array_column($this->db->all('SELECT active_code FROM kg_mall_orders WHERE shop_id = ? AND active_code IS NOT NULL', [$sid]), 'active_code'));
+        for ($i = 0; isset($used[$code = sprintf('%04d', random_int(0, 9999))]); $i++) if ($i > 200) throw ApiError::conflict('STORE_BUSY', '가게 주문이 가득 찼어요');
+        $oid = bin2hex(random_bytes(16));
+        $this->db->run('INSERT INTO kg_mall_orders (id, user_id, shop_id, shop_name, lines_json, total, off, pickup_at, pickup_code, memo, log_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$oid, $uid, $sid, $s['name'], self::json($lines), $total - $off, $off, Db::msToDt($at), $code, MallRules::line($b['memo'] ?? '', 100), self::json([['by' => 'user', 'to' => 'placed', 'at' => $now]]), Db::msToDt($now)]);
+        if ($off) $this->db->run('UPDATE kg_mall_claims SET order_id = ? WHERE coupon_id = ? AND user_id = ?', [$oid, $cid, $uid]);
+        return self::orderView($this->db->one('SELECT * FROM kg_mall_orders WHERE id = ?', [$oid]));
+    }
+
+    public function myOrders(string $uid): array
+    {
+        return array_map(self::orderView(...), $this->db->all('SELECT * FROM kg_mall_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 50', [$uid]));
+    }
+    public function has(string $orderId): bool { return (bool) $this->db->one('SELECT 1 FROM kg_mall_orders WHERE id = ?', [$orderId]); }
+
+    /** 가게는 모든 단계, 손님은 준비가 끝나기 전 취소만 */
+    public function move(string $uid, string $id, string $action): array
+    {
+        $o = $this->db->one('SELECT o.user_id, o.shop_id, s.owner_id FROM kg_mall_orders o LEFT JOIN kg_mall_shops s ON s.id = o.shop_id WHERE o.id = ?', [$id]);
+        $by = !$o ? null : ($o['owner_id'] === $uid ? 'shop' : ($o['user_id'] === $uid && $action === 'cancel' ? 'user' : null));
+        if ($by === null) throw ApiError::notFound('없는 주문이에요');
+        return self::orderView(self::step($this->db, $id, $o['shop_id'], $action, $by));
+    }
+
+    /* ── 가게 주인 ── */
+
+    public function mine(string $uid): array
+    {
+        $this->talkId($uid); $shop = $this->own($uid);
+        if (!$shop) return ['shop' => null, 'products' => [], 'orders' => [], 'asks' => []];
+        return ['shop' => self::shopView($shop) + ['note' => $shop['note']], 'products' => array_map(self::itemView(...), $this->db->all(self::ITEM . ' WHERE i.shop_id = ? ORDER BY i.created_at DESC', [$shop['id']])),
+            'orders' => array_map(self::orderView(...), $this->db->all('SELECT * FROM kg_mall_orders WHERE shop_id = ? ORDER BY created_at DESC LIMIT 200', [$shop['id']])),
+            'asks' => $this->asks('i.shop_id = ?', $shop['id'], $uid, true)];
+    }
+
+    public function saveShop(string $uid, array $b): array
+    {
+        $this->talkId($uid); $s = MallRules::shop($b);
+        return $this->db->tx(function () use ($uid, $b, $s) {
+            $old = $this->own($uid, true); $was = $old ? self::data($old) : null;
+            $s['coupons'] = MallRules::coupons($b['coupons'] ?? [], $was['coupons'] ?? [], $this->db->nowMs(), fn () => self::id('c', 20));
+            if (!$old) {
+                try { $this->db->run('INSERT INTO kg_mall_shops (id, owner_id, data) VALUES (?, ?, ?)', [self::id('s', 16), $uid, self::json($s)]); }
+                catch (\PDOException $e) { if ((int) ($e->errorInfo[1] ?? 0) === 1062) throw ApiError::conflict('HAS_SHOP', '이미 가게가 있어요. 화면을 다시 열어 주세요.'); throw $e; }
+            } else {
+                $again = $old['status'] === 'REJECTED' || array_filter(self::LEGAL, fn ($k) => $s[$k] !== $was[$k]);
+                $this->db->run('UPDATE kg_mall_shops SET data = ?, status = ?, rev = rev + 1 WHERE id = ?', [self::json($s), $again ? 'PENDING' : $old['status'], $old['id']]);
+            }
+            $row = $this->own($uid);
+            return self::shopView($row) + ['note' => $row['note']];
+        });
+    }
+
+    public function saveItem(string $uid, array $b): array
+    {
+        $this->talkId($uid);
+        $p = MallRules::product($b); $page = MallRules::page($b['page'] ?? []); $status = in_array($b['status'] ?? null, ['open', 'hidden'], true) ? $b['status'] : 'draft';
+        if ($status === 'open') MallRules::checkOpen($p, $page);
+        return $this->db->tx(function () use ($uid, $b, $p, $page, $status) {
+            $shop = $this->own($uid, true) ?? throw ApiError::conflict('NO_SHOP', '가게를 먼저 만들어 주세요.'); $id = $b['id'] ?? '';
+            if ($id === '') {
+                if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_mall_items WHERE shop_id = ?', [$shop['id']])['n'] >= self::ITEMS) throw ApiError::conflict('ITEM_LIMIT', '상품은 ' . self::ITEMS . '개까지예요.');
+                $id = self::id('i', 20);
+                $this->db->run('INSERT INTO kg_mall_items (id, shop_id, status, data, page) VALUES (?, ?, ?, ?, ?)', [$id, $shop['id'], $status, self::json($p), self::json($page)]);
+            } else {
+                $old = is_string($id) ? $this->db->one('SELECT sold FROM kg_mall_items WHERE id = ? AND shop_id = ? FOR UPDATE', [$id, $shop['id']]) : null;
+                if (!$old) throw ApiError::notFound('없는 상품이에요');
+                // 고치는 사이 주문이나 취소가 있었으면 화면의 재고가 옛 값이다. 덮어쓰면 없는 물건을 판다
+                if ((int) $old['sold'] !== ($b['sold'] ?? null)) throw ApiError::conflict('STOCK_CHANGED', '그사이 주문이 들어와 재고가 바뀌었어요. 화면을 다시 열고 고쳐 주세요.');
+                $this->db->run('UPDATE kg_mall_items SET status = ?, data = ?, page = ? WHERE id = ?', [$status, self::json($p), self::json($page), $id]);
+            }
+            return self::itemView($this->db->one(self::ITEM . ' WHERE i.id = ?', [$id]));
+        });
+    }
+
+    public function removeItem(string $uid, string $id): array
+    {
+        $this->talkId($uid);
+        return $this->db->tx(function () use ($uid, $id) {
+            $shop = $this->own($uid, true);
+            if (!$shop || $this->db->run('DELETE FROM kg_mall_items WHERE id = ? AND shop_id = ?', [$id, $shop['id']])->rowCount() === 0) throw ApiError::notFound('없는 상품이에요');
+            return ['ok' => true];
+        });
+    }
+
+    public function answer(string $uid, string $id, array $b): array
+    {
+        ContextCards::only($b, ['text']);
+        $this->talkId($uid); $text = self::said($b['text'] ?? null);
+        if (!$this->db->one('SELECT 1 FROM kg_mall_asks a JOIN kg_mall_items i ON i.id = a.item_id JOIN kg_mall_shops s ON s.id = i.shop_id WHERE a.id = ? AND s.owner_id = ?', [$id, $uid])) throw ApiError::notFound('없는 문의예요');
+        $this->db->run('UPDATE kg_mall_asks SET answer = ? WHERE id = ?', [$text, $id]);
+        return ['ok' => true];
+    }
+
+    /** 사진을 다시 그려 저장한다. 올린 지 하루가 지나도 쓰지 않는 사진은 이때 지운다 */
+    public function photo(string $uid, array $b): array
+    {
+        ContextCards::only($b, ['image']);
+        $this->talkId($uid);
+        if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_mall_photos WHERE user_id = ? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 DAY', [$uid])['n'] >= self::PHOTOS_A_DAY) throw ApiError::conflict('PHOTO_LIMIT', '사진은 하루에 ' . self::PHOTOS_A_DAY . '장까지 올릴 수 있어요.');
+        $this->sweep($uid);
+        $src = $this->stores->saveImage(ProductImage::decode($b['image'] ?? null, $this->cfg), 'm' . bin2hex(random_bytes(12)));
+        $this->db->run('INSERT INTO kg_mall_photos (file, user_id) VALUES (?, ?)', [basename($src), $uid]);
+        return ['src' => $src];
+    }
+    private function sweep(string $uid): void
+    {
+        $old = $this->db->all("SELECT file FROM kg_mall_photos WHERE user_id IN (?, '') AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY", [$uid]);
+        if (!$old) return;
+        $used = implode('', array_column($this->db->all('SELECT data x FROM kg_mall_shops WHERE owner_id = ? UNION ALL SELECT CONCAT(i.data, i.page) FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ?', [$uid, $uid]), 'x'));
+        foreach ($old as ['file' => $f]) if (!str_contains($used, $f)) { @unlink($this->stores->uploadDir . '/' . basename($f)); $this->db->run('DELETE FROM kg_mall_photos WHERE file = ?', [$f]); }
+    }
+
+    /* ── 톡 관리자: 입점 승인 ── */
+
+    public function waiting(string $uid): array
+    {
+        $this->admin($uid);
+        return ['shops' => array_map(fn ($s) => self::shopView($s) + ['note' => $s['note'], 'rev' => (int) $s['rev']],
+            $this->db->all("SELECT * FROM kg_mall_shops ORDER BY status = 'PENDING' DESC, created_at DESC LIMIT 300"))];
+    }
+    /** rev: 관리자가 본 뒤 사장님이 내용을 바꿨으면 승인하지 않는다 */
+    public function decide(string $uid, string $id, array $b): array
+    {
+        ContextCards::only($b, ['ok', 'note', 'rev']);
+        $who = $this->admin($uid);
+        if (!is_bool($b['ok'] ?? null) || !is_int($b['rev'] ?? null)) throw ApiError::badRequest('BAD_REQUEST', '요청을 확인해 주세요');
+        $n = $this->db->run('UPDATE kg_mall_shops SET status = ?, note = ?, rev = rev + 1, reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(3) WHERE id = ? AND rev = ?', [$b['ok'] ? 'APPROVED' : 'REJECTED', MallRules::line($b['note'] ?? '', 200), $who, $id, $b['rev']])->rowCount();
+        if ($n === 0) throw ApiError::conflict('SHOP_CHANGED', '그사이 가게 정보가 바뀌었어요. 다시 보고 정해 주세요.');
+        return ['ok' => true];
+    }
+    private function admin(string $uid): string
+    {
+        $me = $this->talkId($uid); $x = $this->adminsFile !== '' && is_file($this->adminsFile) ? json_decode((string) file_get_contents($this->adminsFile), true) : null;
+        if (!is_array($x) || (($x['owner'] ?? null) !== $me && !isset($x['admins'][$me]))) throw new ApiError(403, 'NOT_ADMIN', '관리자만 쓸 수 있어요');
+        return $me;
+    }
+
+    /** 탈퇴: 진행 중인 내 주문은 취소해 재고를 돌려준다. 내 가게와 상품은 Withdraw가 지운다 */
+    public static function leave(Db $db, string $uid): void
+    {
+        foreach ($db->all("SELECT id, shop_id FROM kg_mall_orders WHERE user_id = ? AND status IN ('placed','accepted','ready') ORDER BY shop_id, id", [$uid]) as $o) self::step($db, $o['id'], $o['shop_id'], 'cancel', 'user', true);
+        $db->run("UPDATE kg_mall_orders SET user_id = ?, memo = '' WHERE user_id = ?", [Game::uuid(), $uid]);
+        $db->run("UPDATE kg_mall_photos SET user_id = '' WHERE user_id = ?", [$uid]);
+    }
+    public static function busy(Db $db, string $uid): bool
+    {
+        return (bool) $db->one("SELECT 1 FROM kg_mall_orders o JOIN kg_mall_shops s ON s.id = o.shop_id WHERE s.owner_id = ? AND o.user_id <> ? AND o.status IN ('placed','accepted','ready') LIMIT 1", [$uid, $uid]);
+    }
+
+    /* ── 안쪽 ── */
+
+    /** 톡 계정으로 로그인한 사람만. 게스트 쿠키로는 쓰지 못한다 */
+    private function talkId(string $uid): string
+    {
+        return $this->db->one('SELECT matrix_user_id m FROM kg_matrix_accounts WHERE user_id = ?', [$uid])['m'] ?? throw new ApiError(401, 'MATRIX_LINK_REQUIRED', '톡 계정으로 로그인해 주세요');
+    }
+    private function own(string $uid, bool $lock = false): ?array { return $this->db->one('SELECT * FROM kg_mall_shops WHERE owner_id = ?' . ($lock ? ' FOR UPDATE' : ''), [$uid]); }
+
+    /** 손님에게 보이는 상품, 또는 내 상품 @return array{0:array,1:array} */
+    private function seen(string $uid, string $id): array
+    {
+        $row = $this->db->one(self::ITEM . ' WHERE i.id = ?', [$id]);
+        $shop = $row ? $this->db->one('SELECT * FROM kg_mall_shops WHERE id = ?', [$row['shop_id']]) : null;
+        if (!$shop || ($shop['owner_id'] !== $uid && ($row['status'] !== 'open' || $shop['status'] !== 'APPROVED'))) throw ApiError::notFound('없는 상품이에요');
+        return [$row, $shop];
+    }
+
+    /** 비밀 문의는 쓴 사람과 가게 주인에게만 글을 준다 */
+    private function asks(string $where, string $arg, string $uid, bool $owner): array
+    {
+        return array_map(function ($a) use ($uid, $owner) {
+            $mine = $a['user_id'] === $uid; $show = !$a['secret'] || $mine || $owner;
+            return ['id' => $a['id'], 'productId' => $a['item_id'], 'name' => ($show ? $a['nickname'] : null) ?? '손님', 'text' => $show ? $a['text'] : '', 'secret' => (bool) $a['secret'], 'mine' => $mine, 'at' => Db::dtToMs($a['created_at']), 'answer' => $show ? $a['answer'] : ''];
+        }, $this->db->all("SELECT a.*, w.nickname FROM kg_mall_asks a JOIN kg_mall_items i ON i.id = a.item_id LEFT JOIN kg_reward_wallets w ON w.user_id = a.user_id WHERE $where ORDER BY a.created_at DESC LIMIT 200", [$arg]));
+    }
+
+    /** 이 상품을 받아 갔고 아직 후기를 쓰지 않은 주문 @return ?array{0:string,1:string} [주문, 옵션] */
+    private function reviewable(string $uid, string $item): ?array
+    {
+        $o = $this->db->one("SELECT o.id, o.lines_json FROM kg_mall_orders o LEFT JOIN kg_mall_reviews r ON r.order_id = o.id AND r.item_id = ? WHERE o.user_id = ? AND o.status = 'picked' AND o.lines_json LIKE ? AND r.order_id IS NULL ORDER BY o.created_at DESC LIMIT 1", [$item, $uid, '%"itemId":"' . $item . '"%']);
+        return $o ? [$o['id'], self::find(json_decode($o['lines_json'], true), $item, 'itemId')['key'] ?? ''] : null;
+    }
+
+    /** 상태 바꾸기: 가게 행 → 주문 행 순서로 잠근다. 취소하면 재고와 할인권을 되돌린다. force: 탈퇴할 때는 준비된 주문도 취소 */
+    private static function step(Db $db, string $id, string $shop, string $action, string $by, bool $force = false): array
+    {
+        $db->one('SELECT 1 FROM kg_mall_shops WHERE id = ? FOR UPDATE', [$shop]);
+        $o = $db->one('SELECT * FROM kg_mall_orders WHERE id = ? FOR UPDATE', [$id]);
+        $to = self::NEXT[$o['status']][$action] ?? ($force && $o['status'] === 'ready' ? 'canceled' : throw ApiError::conflict('BAD_STATUS', '이 상태에서는 처리할 수 없어요'));
+        $log = json_decode($o['log_json'], true); $log[] = ['by' => $by, 'to' => $to, 'at' => $db->nowMs()];
+        $db->run('UPDATE kg_mall_orders SET status = ?, log_json = ? WHERE id = ?', [$to, self::json($log), $id]);
+        if ($to === 'canceled') {
+            foreach (json_decode($o['lines_json'], true) as $l) {
+                $row = $db->one('SELECT data FROM kg_mall_items WHERE id = ? FOR UPDATE', [$l['itemId']]);
+                if (!$row) continue;
+                $p = self::data($row); self::take($p, $l['key'], -$l['qty']);
+                $db->run('UPDATE kg_mall_items SET data = ?, sold = GREATEST(CAST(sold AS SIGNED) - ?, 0) WHERE id = ?', [self::json($p), $l['qty'], $l['itemId']]);
+            }
+            $db->run('UPDATE kg_mall_claims SET order_id = NULL WHERE order_id = ?', [$id]);
+        }
+        return ['status' => $to] + $o;
+    }
+
+    /** 재고를 뺀다 (음수면 돌려놓는다). 없는 옵션이거나 모자라면 null, 되면 옵션 추가 금액 */
+    private static function take(array &$p, string $key, int $qty): ?int
+    {
+        if (!$p['variants']) { if ($key !== '' || $p['stock'] < $qty) return null; $p['stock'] = min(99_999, $p['stock'] - $qty); return 0; }
+        foreach ($p['variants'] as &$v) if ($v['key'] === $key) { if ($v['stock'] < $qty) return null; $v['stock'] = min(99_999, $v['stock'] - $qty); return $v['add']; }
+        return null;
+    }
+
+    private static function said(mixed $v): string
+    {
+        $t = trim(MallRules::text($v, 500));
+        return $t !== '' ? $t : throw ApiError::badRequest('EMPTY_TEXT', '글을 적어 주세요.');
+    }
+    private static function find(array $list, string $id, string $key = 'id'): ?array { foreach ($list as $x) if ($x[$key] === $id) return $x; return null; }
+    private static function id(string $head, int $len): string { return $head . substr(bin2hex(random_bytes(10)), 0, $len - 1); }
+    private static function json(array $v): string { return json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR); }
+    private static function data(array $row): array { return json_decode($row['data'], true, 16, JSON_THROW_ON_ERROR); }
+    private static function shopView(array $r): array { return ['id' => $r['id'], 'status' => $r['status']] + self::data($r); }
+    private static function itemView(array $r): array
+    {
+        return ['id' => $r['id'], 'shopId' => $r['shop_id'], 'status' => $r['status'], 'page' => json_decode($r['page'], true), 'at' => Db::dtToMs($r['created_at']), 'sold' => (int) $r['sold'], 'stars' => round((float) ($r['stars'] ?? 0), 2), 'reviews' => (int) ($r['reviews'] ?? 0)] + self::data($r);
+    }
+    private static function orderView(array $o): array
+    {
+        return ['id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
+            'pickupAt' => Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
+    }
+}

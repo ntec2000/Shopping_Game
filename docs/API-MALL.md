@@ -18,6 +18,8 @@
 | POST `/v1/mall/asks/:id/answer` `{text}` | 답하기 | `{ok}` |
 | POST `/v1/mall/items/:id/review` `{stars, text}` | 후기 | `{ok}` |
 | POST `/v1/mall/orders` `{shopId, lines, couponId, expectTotal, pickupAt, memo}` | 매장 결제 주문 | 주문 |
+| GET `/v1/mall/review` | 입점 심사 목록. 톡 앱의 총관리자·관리자만 (`KG_TALK_ADMINS`), 아니면 403 | `{shops: [{…Shop, status, note, rev}]}` |
+| POST `/v1/mall/review/:shopId` `{ok, note, rev}` | 승인 또는 보류. 그사이 가게 내용이 바뀌었으면 409 `SHOP_CHANGED` | 가게 |
 | POST `/v1/mall/orders/:id/:action` | `accept` `ready` `picked` `noshow` `cancel` | 주문 |
 
 `GET /v1/orders`에도 쇼핑몰 주문을 함께 준다.
@@ -36,3 +38,9 @@
 
 ## 한 기기 로그인 (함께 해야 할 것)
 비밀번호 로그인은 화면이 `POST /_matrix/client/v3/delete_devices`로 전 기기를 로그아웃시킨다. 간편 로그인(SSO)과 QR 로그인은 비밀번호가 없어서 톡 서버의 `talk-api/one-device.php`가 한다(클로드가 만듦, 설치는 [SERVER-TODO.md](../deploy/talk/SERVER-TODO.md) 5-1).
+
+## 서버 구현 (12-20, 클로드)
+`apps/api-php/src/Services/Mall.php`, `MallRules.php`, `db/mariadb/0035_mall.sql`, 시험 `apps/api-php/tests/MallTest.php`(59개). 기능 이름은 `shopmall`이고 기본은 꺼짐. 톡 서버 설치 프로그램(`deploy/talk/mall/setup.php`)이 켠다.
+- 재고는 상품 자료 안의 옵션 조합마다 있어서, 위 5번의 `UPDATE … WHERE stock >= ?` 대신 가게 줄을 잠그고(`FOR UPDATE`) 확인한 뒤 뺀다. 같은 가게의 주문은 한 줄로 처리된다.
+- 상품을 고치는 사이에 팔렸으면 409 `STOCK_CHANGED`. 화면이 다시 불러온다.
+- 첫 화면에는 새 상품 500개까지 나온다. 상품이 그보다 많아지면 쪽 나누기가 필요하다.

@@ -119,7 +119,7 @@ final class Stores
         });
     }
 
-    private function saveImage(\GdImage $img, string $id): string
+    public function saveImage(\GdImage $img, string $id): string
     {
         if ($this->uploadDir === '' || (!is_dir($this->uploadDir) && !@mkdir($this->uploadDir, 0755, true))) throw new ApiError(503, 'UPLOAD_DIR', '사진 저장 폴더를 만들 수 없어요');
         $webp = function_exists('imagewebp');

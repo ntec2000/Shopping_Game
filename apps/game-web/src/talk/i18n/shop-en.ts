@@ -7034,4 +7034,8 @@ export const shopEn: Record<string, string> = {
   "답을 기다리는 요청이 이미 많아요. 답을 받은 뒤에 다시 보내 주세요.": "You already have several requests waiting. Please send another after you get a reply.",
   "내 가게만 보낼 수 있어요.": "You can only send results for your own shop.",
   "이미 지워진 요청이에요.": "This request has already been deleted.",
+  "확인 대기": "Waiting for review",
+  "사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.": "Write the reason to show the shop owner. The products will no longer appear in the mall.",
+  "쇼핑몰 입점": "Mall shop applications",
+  "아직 입점을 신청한 가게가 없어요.": "No shops have applied yet.",
 };

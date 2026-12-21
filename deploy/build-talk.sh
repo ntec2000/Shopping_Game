@@ -15,5 +15,10 @@ mkdir -p "$OUT/web/.well-known/matrix" && cp deploy/talk/well-known-client.json 
 mkdir -p "$OUT/web/talk-api" && cp deploy/talk/talk-api/*.php "$OUT/web/talk-api/" # 설정 파일이 없으면 모두 거절한다
 cp -r deploy/talk/synapse-templates "$OUT/" # 톡 서버(Synapse)가 쓰는 로그인 화면. 웹 폴더에는 넣지 않는다
 cp deploy/talk/talk-api-config.example.php deploy/talk/apache-kkakkabatalk-matrix.example.conf deploy/talk/homeserver-public.example.yaml deploy/talk/SERVER-TODO.md deploy/RELEASE.md "$OUT/"
+# 쇼핑몰 서버: C:\xampp\kg-api 로 복사한다 (웹 폴더 밖). config.php는 setup.php가 서버에서 만든다
+mkdir -p "$OUT/kg-api"/{public,data,sql} && cp apps/api-php/public/index.php "$OUT/kg-api/public/" && cp -r apps/api-php/src apps/api-php/bin "$OUT/kg-api/"
+cp data/catalog.json data/auctions.json data/ads.json data/quiz-sample.json data/events-sample.json "$OUT/kg-api/data/"
+cp db/mariadb/[0-9]*.sql "$OUT/kg-api/sql/" && rm "$OUT/kg-api/sql/0002_seed_dev.sql" # 개발용 예시 자료
+cp deploy/talk/mall/setup.php deploy/talk/mall/apache-mall.conf "$OUT/kg-api/"
 (cd "$OUT" && zip -qr "../kkakkabatalk-app-$STAMP.zip" .)
 echo "out/kkakkabatalk-app-$STAMP.zip"

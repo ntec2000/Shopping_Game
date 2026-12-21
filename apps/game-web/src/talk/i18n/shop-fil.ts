@@ -7871,4 +7871,8 @@ export const shopFil: Record<string, string> = {
   "답을 기다리는 요청이 이미 많아요. 답을 받은 뒤에 다시 보내 주세요.": "Marami ka nang hiling na naghihintay. Magpadala ulit kapag may sagot na.",
   "내 가게만 보낼 수 있어요.": "Resulta lang ng sarili mong tindahan ang maipapadala mo.",
   "이미 지워진 요청이에요.": "Nabura na ang hiling na ito.",
+  "확인 대기": "Naghihintay ng pagsusuri",
+  "사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.": "Isulat ang dahilan na makikita ng may-ari. Hindi na lalabas ang mga produkto sa mall.",
+  "쇼핑몰 입점": "Pagpasok ng tindahan sa mall",
+  "아직 입점을 신청한 가게가 없어요.": "Wala pang tindahang nag-apply.",
 };
