@@ -78,3 +78,9 @@
 ## 12-21 19:05 가게 취소
 
 POST /v1/shop-orders/{id}/cancel에 빈 객체를 보낸다. 가게 주인은 accepted 또는 cooking 주문만 canceled로 바꿀 수 있다. placed는 기존 reject를 쓴다. 손님 예약 취소 시간 제한은 손님에게만 적용한다. 다른 계정은 404, 상태 불일치는 409다. 톡 가게는 별도 쇼핑몰 알림을 보내지 않는다.
+
+## 맞춤 경매와 흥정 경매 추가 약속
+
+- 기존 경매 목록에 activeParticipants(진행 중인 고유 참여자 수)를 더한다. 누적 participants와 todayParticipants는 유지한다. 맞춤 경매는 상품별로 언제든 자신의 입찰가로 시작한다.
+- 게임 설정 pointCost는 timeCut 200, extend 1000, auto 1000, restart 1000. POST /v1/rounds/{id}/boost 요청에 item과 정수 expectedPoints를 보낸다. 불일치는 409 PRICE_CHANGED. cap, shield는 기존 할인권으로 유지한다. extend는 입찰가의 ±0.2%로 원 미만 버림. restart는 진행 중만 가능하고 같은 상품과 입찰가로 새 회차를 반환한다. 요청 재시도는 같은 Idempotency-Key를 쓴다.
+- GET /v1/haggle/state에서 startsAt은 모집 시작, dropAt은 가격 하락 시작. minPlayers=20, cancelled=true이면 phase=done이고 낙찰자는 없다. 같은 회차 중복 참여는 1명으로 처리한다.
