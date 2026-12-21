@@ -137,3 +137,9 @@ html.kd .club { display: grid; gap: 14px; }
 html.kd .btn { min-height: var(--h-btn); border-radius: var(--r-field); font-weight: 700; letter-spacing: -.01em; }
 html.kd .btn--sm { min-height: 36px; border-radius: 10px; }
 html.kd .btn--block { min-height: 52px; }
+/* 고를 것이 적은 선택: 누르는 단추 묶음 */
+.k-chips { display: flex; flex-wrap: wrap; gap: 8px; } .k-chips button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 500; cursor: pointer; }
+.k-chips button[aria-checked=true] { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 700; }
+html.kd .club label { color: var(--ink-2); font-size: .8125rem; font-weight: 700; } html.kd .club label:has(.k-chips-w) { display: grid; gap: 8px; }
+html.kd .mdl__box > .club > .btn--primary:last-child { box-shadow: 0 -12px 12px -4px var(--surface); }
+html.kd .k-shop .x-games { margin-inline: 0; padding-inline: 0; }

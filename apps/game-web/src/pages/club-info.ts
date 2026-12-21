@@ -38,7 +38,7 @@ export async function makeClub(c: MatrixClient) {
   const me = c.session.userId, name = field('모임 이름', 50), shape = h('select', { 'aria-label': '처음 만들 게시판' }, ...SHAPES.map((x, i) => h('option', { value: i }, x.name)));
   const form = infoFields(readClub({})), join = h('select', { 'aria-label': '가입 방식' }, h('option', { value: 'knock' }, '신청을 받고 운영진이 승인'), h('option', { value: 'invite' }, '초대받은 사람만'));
   const rules = field('규칙 (한 줄에 하나)', 2000, true), questions = field('가입 질문 (최대 3줄)', 300, true); rules.rows = 3; questions.rows = 2;
-  dialog('모임 만들기', [name, ...form.list, h('label', {}, '게시판', shape), h('label', {}, '가입', join), h('details', { class: 'pc-more' }, h('summary', {}, '규칙과 가입 질문 (선택)'), rules, questions), h('p', {}, '나이는 프로필에 적은 생년월일로 확인해요. 본인 인증은 아니에요.')], async () => {
+  dialog('모임 만들기', [name, ...form.list, h('label', {}, '게시판', shape), h('label', {}, '가입', join), h('details', { class: 'pc-more' }, h('summary', {}, '규칙과 가입 질문 (선택)'), rules, questions), h('p', { class: 'muted' }, '나이는 프로필에 적은 생년월일로 확인해요. 본인 인증은 아니에요.')], async () => {
     const info = form.read(), age = myAge(c); for (const t of [name.value, rules.value, questions.value]) if (t.trim()) safeText(EMPTY, me, t);
     if (info.ageMin >= 19 && (age === null || age < 19)) throw new KitError('ownerOnly', '19세 이상 모임은 생년월일을 적은 19세 이상 회원만 만들 수 있어요.');
     const photo = await form.photo(), setup = communitySpace(name.value, me, me.split(':').slice(1).join(':')), onboarding = onboardSetup(rules.value.split('\n'), questions.value.split('\n'), []);
@@ -53,7 +53,7 @@ export async function makeClub(c: MatrixClient) {
     }
     location.hash = href('club', space);
     for (const [kind, label, tags] of (SHAPES[Number(shape.value) || 0] ?? SHAPES[0]!).boards) await addBoard(c, space, label, kind === 'market' ? 'market' : 'board', channelMeta(kind, 0, tags));
-  });
+  }, '모임 만들기');
 }
 const EMPTY: Room = { id: '', title: '', members: {}, msgs: [], encrypted: false, invite: false, unread: 0, reads: {}, prev: '', pinned: [], state: new Map(), extra: [], mine: new Map() } as unknown as Room; // 아직 없는 모임의 글자를 검사할 때만 쓴다
 

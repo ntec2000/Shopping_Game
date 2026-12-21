@@ -3,7 +3,7 @@ import { api } from '../api/index.ts';
 import { ApiFailure } from '../api/types.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { channelOf } from './app/shop-center.ts';
-import { dealBody, orderBody, slotSpan, slotted, stepsTo, type Slot } from './app/shop-sync.ts';
+import { dealBody, onServer, orderBody, slotSpan, slotted, stepsTo, type Slot } from './app/shop-sync.ts';
 import { KitError, kitError } from './kit/errors.ts';
 import { CATS, readShop, SHOP, type Book, type Deal } from './app/shop.ts';
 import { stateOf, type MatrixClient } from './matrix.ts';
@@ -23,16 +23,18 @@ const hidden = new Map<string, Promise<Set<string>>>();
 export const hiddenGifts = (sid: string) => { let p = hidden.get(sid); if (!p) hidden.set(sid, p = on().then(async (y) => new Set(y ? (await api.raw<{ goods: string[] }>('GET', `/v1/shop-orders/hidden-gifts?shop=${sid}`)).goods : [])).catch(() => { hidden.delete(sid); return new Set<string>(); })); return p; };
 /** 손님: 주문을 만들고 번호를 받는다. 가게가 등록하지 않았거나 서버가 쉬면 번호 없이 대화방에만 남긴다 */
 export async function open(c: MatrixClient, b: Book, to?: string): Promise<string | undefined> {
+  const held = !!b.deal && onServer(b.deal) && featureOn('shopdeals'); // 서버가 센 특가는 그 번호로 주문해야 거절할 때 수량이 돌아간다
   try {
     if (!await on()) return;
     const sid = readShop(await c.call<unknown>('GET', `/rooms/${encodeURIComponent(b.shop)}/state/${SHOP}/`))?.sid; if (!sid) return;
-    const body = orderBody(b, sid, to, featureOn('pay') ? b.dep : undefined), span = featureOn('slots') ? slotSpan(b) : null, open = span && (await slots(sid, b.title)).length;
+    const body = { ...orderBody(b, sid, to, featureOn('pay') ? b.dep : undefined), ...(held && { deal: b.deal }) }, span = featureOn('slots') ? slotSpan(b) : null, open = span && (await slots(sid, b.title)).length;
     if (open && span.qty > 20) throw kitError('limit', '자리를 세는 예약은 한 번에 20명까지예요.');
     return (await api.raw<Row>('POST', '/v1/shop-orders', open ? slotted(body, span) : body)).id;
   } catch (e) {
     if (e instanceof KitError) throw e;
     if (e instanceof ApiFailure && (e.code === 'FULL' || e.code === 'SLOT')) throw kitError('expired', '그때는 남은 자리가 없어요. 다른 날짜나 시간을 골라 주세요.');
     if (e instanceof ApiFailure && (e.code === 'ORDER_LIMIT' || e.code === 'GIFT_HIDDEN')) throw e;
+    if (held) throw kitError('wait', '특가 주문을 서버에 넣지 못했어요. 잠시 뒤 다시 눌러 주세요.'); // 특가는 일반 주문으로 넘기지 않는다
   }
 }
 /** 손님이 취소할 때. 연결이 끊겼으면 취소를 멈춘다. 이미 끝난 주문이면 그대로 둔다 */

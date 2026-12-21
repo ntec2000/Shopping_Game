@@ -31,9 +31,25 @@ export function field(label: string, max = 200, long = false): HTMLInputElement 
 export function action(label: string, fn: () => Promise<unknown>, look = 'btn--ghost') {
   return actBtn(label, look, async () => { try { return await fn(); } catch (e) { if (e instanceof KitError) { toast(e.message, 'err'); return; } throw e; } });
 }
-export function dialog(title: string, fields: HTMLElement[], run: () => Promise<unknown>) {
-  const save = action('확인', async () => { await run(); modal.close(); }, 'btn--primary');
-  const modal = openModal(h('div', { class: 'club' }, h('h2', {}, title), ...fields, save), { label: title });
+/** 창 안 입력: 이름표 없는 칸에는 칸 위 이름표를, 고를 것이 적은 선택 칸은 누르는 단추 묶음으로 */
+function tidy(el: HTMLElement): HTMLElement {
+  const tag = el.tagName; // 시험용 가짜 DOM에는 HTML…Element 클래스가 없어 이름으로 본다
+  if (tag === 'SELECT' && (el as HTMLSelectElement).options.length <= 16) return chips(el as HTMLSelectElement);
+  if (tag === 'LABEL') { const s = el.querySelector('select'); if (s && s.options.length <= 16) s.replaceWith(chips(s)); return el; }
+  if ((tag === 'INPUT' && !/^(checkbox|radio|file|hidden)$/.test((el as HTMLInputElement).type) || tag === 'TEXTAREA') && el.getAttribute('aria-label')) {
+    const name = el.getAttribute('aria-label')!.split(' (')[0]!; el.removeAttribute('aria-label'); return h('label', {}, name, el);
+  }
+  return el;
+}
+/** 선택 칸을 눌러 고르는 단추 묶음으로 보여 준다. 값은 그대로 원래 칸에 있다 */
+export function chips(sel: HTMLSelectElement): HTMLElement {
+  const box = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': sel.getAttribute('aria-label') ?? '' }), mark = () => [...box.children].forEach((b, i) => b.setAttribute('aria-checked', String(sel.options[i]?.value === sel.value)));
+  for (const o of [...sel.options]) box.append(h('button', { type: 'button', role: 'radio', onclick: () => { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); mark(); } }, o.text));
+  sel.hidden = true; sel.addEventListener('change', mark); queueMicrotask(mark); return h('div', { class: 'k-chips-w' }, sel, box);
+}
+export function dialog(title: string, fields: HTMLElement[], run: () => Promise<unknown>, ok = '확인') {
+  const save = action(ok, async () => { await run(); modal.close(); }, 'btn--primary');
+  const modal = openModal(h('div', { class: 'club' }, h('h2', {}, title), ...fields.map(tidy), save), { label: title });
 }
 export function confirmAction(text: string, run: () => Promise<unknown>) { dialog('다시 확인해 주세요', [h('p', {}, text)], run); }
 /** 프로필에 적은 생년월일로 센 나이. 없거나 틀리면 null (본인 인증은 아니다) */
