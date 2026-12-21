@@ -15,7 +15,7 @@ final class ShopOrders
     private const FIELDS = 'SELECT o.*,s.name AS shop_name,s.owner_id,m.matrix_user_id ';
     private const WAITING = "('placed','accepted','cooking','shipped','returning')";
 
-    public function __construct(private readonly Db $db) {}
+    public function __construct(private readonly Db $db,private readonly ?\Kkb\Config $cfg=null) {}
 
     public function identity(string $uid): string
     {
@@ -65,6 +65,12 @@ final class ShopOrders
 
     public function create(string $uid, array $body, bool $pay=false): array
     {
+        $deal=null;
+        if(array_key_exists('deal',$body)){
+            if(!$this->cfg?->get('features.shopdeals')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+            $deal=$body['deal'];
+            [$body,$saved]=(new ShopDeals($this->db))->order($uid,$body);
+        }
         $deposit=$body['deposit']??0;
         unset($body['deposit']);
         $b = ShopOrderRules::create($body);
@@ -72,6 +78,7 @@ final class ShopOrders
         $shop = $this->db->one("SELECT owner_id FROM kg_talk_shops WHERE id=? AND room<>CONCAT('closed-',id) FOR UPDATE", [$b['shop']]);
         if (!$shop) throw ApiError::notFound('가게를 찾을 수 없어요.');
         if ($shop['owner_id'] === $uid) throw new ApiError(409, 'SELF_ORDER', '내 가게에는 주문할 수 없어요.');
+        $slotQty=(new ShopSlots($this->db))->reserve($b,(bool)$this->cfg?->get('features.slots'));
         $recipient = null;
         if ($b['gift'] !== null) {
             $goods = array_column($b['lines'], 'goods');
@@ -93,6 +100,11 @@ final class ShopOrders
             VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$b['shop'],$uid,$recipient,$b['channel'],json_encode($b['lines'], JSON_THROW_ON_ERROR),
                 $b['tip'],$b['total'],$b['at'],$b['until'],$now,$now]);
         $id = $this->db->pdo->lastInsertId();
+        if($slotQty) $this->db->run('UPDATE kg_shop_orders SET slot_qty=? WHERE id=?',[$slotQty,$id]);
+        if($deal!==null){
+            $this->db->run('UPDATE kg_deal_joins SET order_id=? WHERE deal=? AND uid=?',[$id,$deal,$uid]);
+            $this->db->run('UPDATE kg_shop_orders SET deal_id=?,saved=? WHERE id=?',[$deal,$saved,$id]);
+        }
         if ($deposit) $this->db->run('UPDATE kg_shop_orders SET deposit=? WHERE id=?',[$deposit,$id]);
         $this->record($id,$now,'buyer',$uid,'place');
         return $this->detail($uid,$id);
@@ -125,8 +137,71 @@ final class ShopOrders
         $this->db->run('UPDATE kg_shop_orders SET state=?,updated_ms=?,done_ms=?,carrier=?,parcel_no=?,refunded=? WHERE id=?',
             [$change['state'],$now,$change['doneAt'] ?? $r['done_ms'],$change['parcel']['carrier'] ?? $r['carrier'],
                 $change['parcel']['no'] ?? $r['parcel_no'],$change['refunded'] ?? $r['refunded'],$id]);
+        if(($r['slot_qty']??0)>0 && in_array($change['state'],['canceled','rejected'],true))
+            (new ShopSlots($this->db))->release($r);
         $this->record($id,$now,$role,$uid,$action,$change['reason'] ?? null);
         return $this->detail($uid,$id);
+    }
+
+    public function review(string $uid,string $id,array $body):array
+    {
+        if(!$this->cfg?->get('features.shopreviews')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+        $stars=$body['stars']??null;$text=$body['text']??null;
+        if(!is_int($stars)||$stars<1||$stars>5||!is_string($text)||mb_strlen($text)>500||count($body)!==2)
+            throw ApiError::badRequest('REVIEW','별점과 내용을 확인하세요.');
+        $r=$this->find($uid,$id,true);
+        if($uid!==$r['buyer_id']) throw ApiError::notFound();
+        if($r['state']!=='done'||$r['review_stars']!==null) throw ApiError::conflict('REVIEW_UNAVAILABLE','후기를 남길 수 없어요.');
+        $this->db->run('UPDATE kg_shop_orders SET review_stars=?,review_text=? WHERE id=?',[$stars,$text,$id]);
+        return compact('stars','text');
+    }
+
+    public function ratings(mixed $ids):array
+    {
+        if(!$this->cfg?->get('features.shopreviews')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+        if(!is_string($ids)||!preg_match('/^[a-f0-9-]{36}(?:,[a-f0-9-]{36}){0,19}$/D',$ids))
+            throw ApiError::badRequest('SHOPS','가게는 20곳까지 조회할 수 있습니다.');
+        $args=explode(',',$ids);
+        $marks=implode(',',array_fill(0,count($args),'?'));
+        $shops=$this->db->all("SELECT s.id shop, COALESCE(ROUND(AVG(o.review_stars),1),0) stars, COUNT(o.review_stars) reviews
+            FROM kg_talk_shops s LEFT JOIN kg_shop_orders o ON o.shop_id=s.id AND o.state='done'
+            WHERE s.id IN ($marks) AND s.room<>CONCAT('closed-',s.id) GROUP BY s.id",$args);
+        foreach($shops as &$s) $s['stars']=(float)$s['stars'];
+        return compact('shops');
+    }
+
+    private function redeemable(array $r):void
+    {
+        if(!$this->cfg?->get('features.shopqr')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+        if(!in_array($r['channel'],['pickup','visit','trip','gift'],true)
+            || !in_array($r['state'],['accepted','cooking'],true)) throw ApiError::notFound();
+    }
+
+    public function issue(string $uid,string $id):array
+    {
+        $r=$this->db->one('SELECT * FROM kg_shop_orders WHERE id=? AND IF(channel=\'gift\',recipient_id,buyer_id)=? FOR UPDATE',[$id,$uid])??throw ApiError::notFound();
+        $this->redeemable($r);
+        $code=bin2hex(random_bytes(16));
+        $expiresAt=$this->db->nowMs()+120000;
+        $this->db->run('UPDATE kg_shop_orders SET qr_hash=?,qr_until=? WHERE id=?',[hash('sha256',$code),$expiresAt,$id]);
+        return compact('code','expiresAt');
+    }
+
+    public function scan(string $uid,array $body,?string $id=null):array
+    {
+        $code=$body['code']??null;
+        if(!is_string($code)||!preg_match('/^[a-f0-9]{32}$/D',$code)) throw ApiError::notFound();
+        $r=$this->db->one('SELECT o.* FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id=o.shop_id
+            WHERE o.qr_hash=? AND s.owner_id=? FOR UPDATE',[hash('sha256',$code),$uid])??throw ApiError::notFound();
+        if($r['qr_until']<=$this->db->nowMs()) throw ApiError::notFound();
+        $this->redeemable($r);
+        if($id===null){
+            if(($body['shop']??null)!==$r['shop_id']) throw ApiError::notFound();
+            return $this->detail($uid,(string)$r['id']);
+        }
+        if((string)$r['id']!==$id) throw ApiError::notFound();
+        $this->db->run('UPDATE kg_shop_orders SET qr_hash=NULL,qr_until=NULL WHERE id=?',[$id]);
+        return $this->move($uid,$id,'done',[]);
     }
 
     private function present(array $r, ?string $uid): array

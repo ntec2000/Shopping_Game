@@ -39,7 +39,11 @@ final class Admin
         'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+    public const FEATURES = [
+        'features.adcpc'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
+        'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1],
+        'features.mehome'=>[0,1], 'features.designadmin'=>[0,1],
+        'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
     private const CAPS = ['activity','goals','lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
@@ -68,6 +72,18 @@ final class Admin
         if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
         $b = fn () => $req->json();
         $q = $req->query;
+        if(in_array($p,['/v1/admin/reward-policy','/v1/admin/home','/v1/admin/coupon-issues'],true)){
+            if(!$this->cfg->get('features.designadmin')) throw ApiError::notFound();
+            $reports=new DesignAdmin($this->db);
+            if($m==='GET') return [200,match($p){
+                '/v1/admin/home'=>$reports->home(),
+                '/v1/admin/coupon-issues'=>$reports->issues(),
+                default=>$reports->policy()
+            }];
+            if($m==='POST' && $p==='/v1/admin/reward-policy')
+                return [200,$this->moderationWrite($req,'reward.policy',fn()=>$reports->policy($b()))];
+            throw ApiError::notFound();
+        }
         if ($m === 'GET' && $p === '/v1/admin/reward-blocks') {
             return [200, $this->vd()->blocks()];
         }

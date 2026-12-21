@@ -16,6 +16,7 @@ final class Withdraw
 {
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
+        'kg_deal_joins'=>'uid',
         'kg_ad_views'=>'uid','kg_members'=>'uid',
         'kg_goal_members' => 'user_id', 'kg_goal_claims' => 'user_id', 'kg_goal_clips' => 'user_id',
         'kg_auction2_awards' => 'user_id',
@@ -29,6 +30,8 @@ final class Withdraw
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_shop_slots.shop'=>'상품별 예약 정원에 연결한 가게 식별자. 탈퇴 시 가게와 회원 연결 해제',
+        'kg_shop_deals.shop'=>'마감된 특가와 주문의 가게 식별자. 탈퇴 시 가게와 회원 연결 해제',
         'kg_clicks.uid'=>'광고비 집계용으로 무작위 치환',
         'kg_charged.uid'=>'결제 이력 무작위 치환', 'kg_pay_orders.uid'=>'결제 이력 무작위 치환',
         'kg_pay_events.actor'=>'추가 전용 사건 기록의 내부 식별자 유지',
@@ -123,6 +126,10 @@ final class Withdraw
     private function wipe(string $u): void
     {
         $alias=Game::uuid();
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id=?',['qr:'.substr(hash('sha256',$u),0,33)]);
+        foreach($this->db->all('SELECT deal FROM kg_deal_joins WHERE uid=? ORDER BY deal',[$u]) as $join){
+            $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
+        }
         $this->db->run('DELETE c FROM kg_campaigns c JOIN kg_mall_shops s ON s.id=c.shop WHERE s.owner_id=?',[$u]);
         foreach (['kg_charged.uid','kg_pay_orders.uid','kg_stream_bids.bidder','kg_stream_sales.owner_id','kg_stream_sales.leader','kg_clicks.uid'] as $field) {
             [$table,$col]=explode('.',$field);
@@ -139,8 +146,8 @@ final class Withdraw
         Mall::leave($this->db, $u);
         $this->db->run('UPDATE kg_return_reviews SET actor=? WHERE actor=?',[Game::uuid(),$u]);
         $anon = Game::uuid();
-        $this->db->run('UPDATE kg_shop_orders SET buyer_id=?, carrier=NULL, parcel_no=NULL WHERE buyer_id=?',[$anon,$u]);
-        $this->db->run('UPDATE kg_shop_orders SET recipient_id=NULL, carrier=NULL, parcel_no=NULL WHERE recipient_id=?',[$u]);
+        $this->db->run('UPDATE kg_shop_orders SET buyer_id=?, review_stars=NULL,review_text=NULL,qr_hash=NULL,qr_until=NULL, carrier=NULL, parcel_no=NULL WHERE buyer_id=?',[$anon,$u]);
+        $this->db->run('UPDATE kg_shop_orders SET recipient_id=NULL,qr_hash=NULL,qr_until=NULL, carrier=NULL, parcel_no=NULL WHERE recipient_id=?',[$u]);
         $this->db->run("UPDATE kg_talk_shops SET room=CONCAT('closed-',id),owner_id=?,name='종료한 가게',biz='' WHERE owner_id=?",[$anon,$u]);
         $this->db->run('UPDATE kg_mall_shops s JOIN kg_matrix_accounts a ON BINARY a.matrix_user_id=BINARY s.reviewed_by SET s.reviewed_by=NULL WHERE a.user_id=?',[$u]);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);

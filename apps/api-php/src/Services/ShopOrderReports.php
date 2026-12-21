@@ -7,6 +7,29 @@ use Kkb\Http\ApiError;
 
 trait ShopOrderReports
 {
+    public function home(string $uid):array
+    {
+        $now=$this->db->nowMs();
+        $start=(new \DateTimeImmutable(substr(\Kkb\Db::kstDay($now),0,7).'-01',new \DateTimeZone('Asia/Seoul')))->getTimestamp()*1000;
+        $points=(int)($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id=?',[$uid])['balance']??0);
+        $coupons=(int)$this->db->one("SELECT COUNT(*) n FROM kg_coupon_exchange_orders WHERE user_id=? AND coupon_code IS NOT NULL AND status IN ('HELD','ISSUED')",[$uid])['n'];
+        $savedMonth=(int)$this->db->one("SELECT SUM(saved) n FROM kg_shop_orders WHERE buyer_id=? AND state='done' AND done_ms BETWEEN ? AND ?",[$uid,$start,$now])['n'];
+        // A completion can belong to a different month from the order.
+        foreach($this->db->all("SELECT off,log_json FROM kg_mall_orders WHERE user_id=? AND off>0 AND status IN ('picked','delivered')",[$uid]) as $r){
+            foreach(json_decode($r['log_json'],true)??[] as $event){
+                if(!in_array($event['to']??'', ['picked','delivered'],true)) continue;
+                if(($event['at']??0)>=$start && $event['at']<=$now) $savedMonth+=(int)$r['off'];
+                break;
+            }
+        }
+        $openOrders=(int)$this->db->one("SELECT
+            (SELECT COUNT(*) FROM kg_shop_orders WHERE buyer_id=? AND state IN ".self::WAITING.")+
+            (SELECT COUNT(*) FROM kg_store_orders WHERE user_id=? AND status IN ('placed','accepted','ready'))+
+            (SELECT COUNT(*) FROM kg_mall_orders WHERE user_id=? AND status IN ('placed','accepted','ready','shipped','returning','exchanging')) n",[$uid,$uid,$uid])['n'];
+        $giftsWaiting=(int)$this->db->one("SELECT COUNT(*) n FROM kg_shop_orders WHERE recipient_id=? AND channel='gift' AND state IN ('placed','accepted','shipped')",[$uid])['n'];
+        return compact('points','coupons','savedMonth','openOrders','giftsWaiting');
+    }
+
     private static function queryValue(array $q, string $key): string
     {
         $value = $q[$key] ?? '';
@@ -83,6 +106,32 @@ trait ShopOrderReports
             $rows[$id]['waiting'] += (int)$r['waiting'];
             $rows[$id]['channels'][$r['channel']] = ['n' => (int)$r['n'], 'won' => (int)$r['won'], 'back' => (int)$r['back_won']];
         }
-        return ['rows' => array_values($rows)];
+        $base=['rows'=>array_values($rows)];
+        if($uid===null || !$this->cfg?->get('features.shopdashboard')) return $base;
+        $scope=' FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id=o.shop_id WHERE s.owner_id=?';
+        $params=[$uid];
+        if($shop!==''){
+            $scope.=' AND s.id=?';
+            $params[]=$shop;
+        }
+        $now=$this->db->nowMs();
+        $first=(intdiv($now+32400000,86400000)-6)*86400000-32400000;
+        $daily=[];
+        for($i=0;$i<7;$i++) $daily[]=['day'=>\Kkb\Db::kstDay($first+$i*86400000),'won'=>0];
+        foreach($this->db->all("SELECT FLOOR((o.done_ms-?)/86400000) idx,SUM(o.total) won".$scope.
+            " AND o.state='done' AND o.done_ms BETWEEN ? AND ? GROUP BY idx",[$first,...$params,$first,$now]) as $day)
+            $daily[(int)$day['idx']]['won']=(int)$day['won'];
+        $today=$daily[6]['won'];
+        $tasks=array_map('intval',$this->db->one("SELECT
+            SUM(o.channel='delivery' AND o.state='placed') delivery,
+            SUM(o.channel='parcel' AND o.state='accepted') parcel,
+            SUM(o.channel='gift' AND o.state IN ('placed','accepted')) gift,
+            SUM(o.channel IN ('visit','trip') AND o.state='placed') trip,
+            SUM(o.state='returning') AS returns_count".$scope,$params));
+        $tasks['returns']=$tasks['returns_count'];
+        unset($tasks['returns_count']);
+        $repeatRate=(float)$this->db->one("SELECT ROUND(100*AVG(n>1),1) rate FROM (SELECT COUNT(*) n".$scope.
+            " AND o.state='done' GROUP BY o.buyer_id) t",$params)['rate'];
+        return $base+compact('daily','today','tasks','repeatRate');
     }
 }
