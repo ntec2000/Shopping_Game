@@ -85,6 +85,7 @@ final class App
         ?callable $rate = null,
     ) {
         $ledger = new Ledger($db, $cfg);
+        $this->activity = new Services\Activity($db, $cfg, $ledger);
         $this->rewards = new Rewards($db, $cfg, $ledger, $coupons, $mockCoupons);
         $this->game = new Game($db, $cfg, $ledger, $coupons, $rate);
         $this->videos = new Videos($db, $cfg, $ledger);
@@ -119,6 +120,7 @@ final class App
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
         $this->moderation = new Services\ReportSanctions($db);
         $this->orders = new Services\Orders($db, $cfg);
+        $this->mall = new Services\Mall($db, $cfg, $this->stores);
         $this->goals = new Services\Goals($db, $cfg, new Ledger($db, $cfg));
         $this->auction2 = new Services\Auction2($db, $cfg, $ledger);
         $this->lotto = new LottoDraws($db);
@@ -149,6 +151,8 @@ final class App
     private Services\Haggle $haggle;
     public Services\Bidding $bidding;
     public Services\LiveFeed $liveFeed;
+    private Services\Activity $activity;
+    public Services\Mall $mall;
 
     public function game(): Game { return $this->game; }
 
@@ -200,6 +204,9 @@ final class App
             if (rtrim($req->path, '/') === '/v1/envelopes' || $envelopeId !== null) $this->envelopes->enabled();
             if ($req->method === 'POST') {
                 $this->rateLimit($uid);
+                if (rtrim($req->path, '/') === '/v1/activity') {
+                    $this->rateLimit('act:' . substr(hash('sha256', $uid), 0, 32), 20);
+                }
                 if (rtrim($req->path, '/') === '/v1/goals/team/join') {
                     // 실패한 코드도 롤백 밖에서 센다. 계정·IP 모두 분당 5회.
                     $this->rateLimit('gj:' . substr(hash('sha256', $uid), 0, 33), 5);
@@ -209,8 +216,9 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (in_array(rtrim($req->path, '/'), ['/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
-                    || preg_match('#^/v1/orders/[a-f0-9]{32}/cancel/?$#D', $req->path)
+                if (in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                    || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
+                    || preg_match('#^/v1/mall/items/\w+/review/?$#D', $req->path)
                     || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
                     try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
                     catch (ApiError $e) {
@@ -218,6 +226,8 @@ final class App
                         throw $e;
                     }
                 }
+                // 사진, 가게, 상품 저장은 다시 보내도 결과가 같고 본문이 커서 멱등 기록을 남기지 않는다
+                if (preg_match('#^/v1/mall/(photos|shop|items|review/\w+)/?$#D', $req->path)) return [200, $fn($uid, '')];
                 return $this->idempotent($uid, $req, $name, fn (string $key) => $fn($uid, $key));
             }
             return [200, $fn($uid, '')];
@@ -251,7 +261,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -283,6 +293,23 @@ final class App
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
         $routes = [
+            ['GET', '#^/v1/mall$#D', fn ($u) => $this->mall->front($u)],
+            ['GET', '#^/v1/mall/mine$#D', fn ($u) => $this->mall->mine($u)],
+            ['GET', '#^/v1/mall/review$#D', fn ($u) => $this->mall->waiting($u)],
+            ['POST', '#^/v1/mall/review/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->mall->decide($u, $a, $body())],
+            ['GET', '#^/v1/mall/items/([\w-]{1,40})$#D', fn ($u, $k, $a) => $this->mall->item($u, $a)],
+            ['POST', '#^/v1/mall/shop$#D', fn ($u) => $this->mall->saveShop($u, $body())],
+            ['POST', '#^/v1/mall/items$#D', fn ($u) => $this->mall->saveItem($u, $body())],
+            ['POST', '#^/v1/mall/photos$#D', fn ($u) => $this->mall->photo($u, $body())],
+            ['POST', '#^/v1/mall/items/(\w{1,20})/remove$#D', fn ($u, $k, $a) => $this->mall->removeItem($u, $a)],
+            ['POST', '#^/v1/mall/items/(\w{1,20})/ask$#D', fn ($u, $k, $a) => $this->mall->ask($u, $a, $body())],
+            ['POST', '#^/v1/mall/items/(\w{1,20})/review$#D', fn ($u, $k, $a) => $this->mall->review($u, $a, $body())],
+            ['POST', '#^/v1/mall/asks/(\w{1,20})/answer$#D', fn ($u, $k, $a) => $this->mall->answer($u, $a, $body())],
+            ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
+            ['POST', '#^/v1/mall/orders$#D', fn ($u) => $this->mall->order($u, $body())],
+            ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2)],
+            ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
+            ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
             ['GET', '#^/v1/goals/daily$#', fn ($u) => $this->goals->daily($u)],
             ['POST', '#^/v1/goals/daily/claim$#', fn ($u) => $this->goals->claimDaily($u, $body())],
             ['GET', '#^/v1/goals/team$#', fn ($u) => $this->goals->team($u)],
@@ -296,8 +323,8 @@ final class App
             ['GET', '#^/v1/auction2/rooms$#D', fn ($u) => $this->auction2->rooms($u)],
             ['POST', '#^/v1/auction2/([a-f0-9]{32})/bid$#D', fn ($u, $k, $a) => $this->auction2->bid($u, $a, $body())],
             ['POST', '#^/v1/orders$#', fn ($u) => $this->orders->create($u, $body())],
-            ['GET', '#^/v1/orders$#', fn ($u) => $this->orders->listing('user', $u)],
-            ['POST', '#^/v1/orders/([a-f0-9]{32})/cancel$#D', fn ($u, $k, $a) => $this->orders->transition('user', $u, $a, 'cancel', $body())],
+            ['GET', '#^/v1/orders$#', fn ($u) => ['rows' => [...$this->mall->myOrders($u), ...$this->orders->listing('user', $u)['rows']]]],
+            ['POST', '#^/v1/orders/([a-f0-9]{32})/cancel$#D', fn ($u, $k, $a) => $this->mall->has($a) ? $this->mall->move($u, $a, 'cancel') : $this->orders->transition('user', $u, $a, 'cancel', $body())],
             ['POST', '#^/v1/ctx/impressions$#', fn ($u) => $this->contextCards->impressions($u, $body())],
             ['POST', '#^/v1/envelopes$#', fn ($u) => $this->envelopes->create($u, $body())],
             ['GET', '#^/v1/envelopes/([a-f0-9]{32})$#', fn ($u, $k, $a) => $this->envelopes->view($u, $a)],
@@ -418,7 +445,7 @@ final class App
         return $this->db->tx(function () use ($uid, $key, $hash, $route, $fn, $req) {
             (new Ledger($this->db, $this->cfg))->lockWallet($uid);
             // 잠금을 기다리는 동안 합쳐진 옛 계정의 요청은 새 목표 기록을 남기지 못한다.
-            if (str_starts_with($req->path, '/v1/goals/')) $this->auth->userId($req);
+            if (str_starts_with($req->path, '/v1/goals/') || rtrim($req->path, '/') === '/v1/activity') $this->auth->userId($req);
             $row = $this->db->one('SELECT request_hash, status_code, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
             if ($row) {
                 if (!hash_equals($row['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');

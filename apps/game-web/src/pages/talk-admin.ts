@@ -3,6 +3,8 @@ import '../shops.css';
 import '../guard.css';
 import { h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { api } from '../api/index.ts';
+import type { Shop } from '../mall/product.ts';
 import { actBtn, shortId, talkPage } from '../talk/session.ts';
 import { askNicks, findId } from '../talk/nick.ts';
 import { REASONS } from '../talk/room-tools.ts';
@@ -121,12 +123,23 @@ export function talkAdminPage(): Page {
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
     };
+    /** 쇼핑몰 입점 심사. 쇼핑 서버가 아직 없으면 칸을 숨긴다. rev: 본 내용 그대로일 때만 승인된다 */
+    const mallBox = () => {
+      const box = h('div', { hidden: true }), order = { PENDING: 0, REJECTED: 1, APPROVED: 2 }, STATE = { PENDING: ['확인 대기', 'wait'], APPROVED: ['승인', 'ok'], REJECTED: ['보류', 'stop'] } as const;
+      const load = async () => {
+        const { shops: l } = await api.raw<{ shops: (Shop & { rev: number })[] }>('GET', '/v1/mall/review');
+        const put = (s: Shop & { rev: number }, ok: boolean, label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const note = ok ? '' : prompt(tr('사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.')); if (note === null) return; try { await api.raw('POST', `/v1/mall/review/${s.id}`, { ok, note: note.slice(0, 200), rev: s.rev }); toast('가게 상태를 바꿨어요.'); } finally { await load(); } });
+        set(box, sheet('쇼핑몰 입점', l.length ? h('ul', { class: 'gd-devices' }, ...l.sort((a, b) => order[a.status] - order[b.status]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name)), h('small', {}, raw([s.owner, s.bizNo, s.address, s.phone, s.mailOrderNo].filter(Boolean).join(' · '))), tag(STATE[s.status][0], STATE[s.status][1]), h('div', { class: 'adm-acts' }, s.status !== 'APPROVED' ? put(s, true, '승인하기') : null, s.status !== 'REJECTED' ? put(s, false, '보류하기') : null)))) : note('아직 입점을 신청한 가게가 없어요.')));
+        box.hidden = false;
+      };
+      void load().catch(() => {}); return box;
+    };
     const shops = () => {
       const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn;
       void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
         await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const why = state === 'hold' ? prompt(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 되고, 단골과의 대화와 받은 주문은 그대로예요. 사장님에게 보여 줄 이유를 적어 주세요.')) : ''; if (why === null) return; await ask(c, { do: 'shop', room: s.room, state, why: why.slice(0, 200) }); toast('가게 상태를 바꿨어요.'); await again(); });
         set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null)))) : note('아직 가게가 없어요.')),
-          sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
+          mallBox(), sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
     };

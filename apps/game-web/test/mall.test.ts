@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestCoupon, bizNoOk, cartTotals, checkProduct, chosung, cleanProduct, findProducts, matches, percentOff, pickupFrom, priceOf, putLine, stockOf, unitPrice, variantKeys, type Product } from '../src/mall/product.ts';
+import { bestCoupon, bizNoOk, cartTotals, checkProduct, chosung, cleanProduct, splitFacts, findProducts, matches, percentOff, pickupFrom, priceOf, putLine, stockOf, unitPrice, variantKeys, type Product } from '../src/mall/product.ts';
 import { blank, cleanBlock, cleanPage, draftPage, goHref, moveBlock, newBlock, KINDS, type Kind, type Template, TEMPLATES } from '../src/mall/blocks.ts';
 const now = Date.parse('2026-12-21T10:00:00+09:00'); // 월요일
 const make = (o: Partial<Product> = {}) => cleanProduct({ id: 'p1', shopId: 's1', name: '수제 딸기잼 300g', category: '식품', price: 12000, sale: 9000, photos: ['uploads/a.webp'], stock: 5, keywords: ['잼'], unit: { amount: 300, unit: 'g' }, page: [{ t: 'text', text: '달아요' }], status: 'open', ...o });
@@ -41,4 +41,8 @@ test('바로 가기 카드: 우리 화면으로만, 번호가 이상하면 손�
   assert.deepEqual([go('live', 'javascript:x'), go('evil'), go('item', 'https://kkakkaba.com/reward/#/mall/i/p-12?x=1'), go('shop', 's1')], [['#/live', false], ['#/live', false], ['#/mall/i/p-12', false], ['#/mall?shop=s1', false]]);
   assert.deepEqual([go('item', 'javascript:alert(1)'), go('club', '<b>'), go('item')], [['#/mall/i/', true], ['#/club/', true], ['#/mall/i/', true]]);
   assert.deepEqual([go('club', 'https://kkakkabatalk.com/#/club/!abc%3Akkakkabatalk.com'), go('club', '!AbC-12_x')], [['#/club/!abc%3Akkakkabatalk.com', false], ['#/club/!AbC-12_x', false]]);
+});
+test('상품 정보 칸에 쓴 설명 글은 버려지지 않는다', () => {
+  assert.deepEqual(splitFacts('원산지: 국산\n바삭한 호두과자예요\n용량：10개\n매일 10:30에 구워요\nhttps://example.com'), { facts: [['원산지', '국산'], ['용량', '10개']], rest: '바삭한 호두과자예요\n매일 10:30에 구워요\nhttps://example.com' });
+  assert.deepEqual(splitFacts(''), { facts: [], rest: '' });
 });

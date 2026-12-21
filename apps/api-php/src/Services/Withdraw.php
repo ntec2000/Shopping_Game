@@ -24,10 +24,11 @@ final class Withdraw
         'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
         'kg_raffle_tickets' => 'user_id', 'kg_rate_limits' => 'user_id', 'kg_reports' => 'user_id', 'kg_reviews' => 'user_id', 'kg_reward_ledger' => 'user_id', 'kg_reward_wallets' => 'user_id', 'kg_stamps' => 'user_id',
         'kg_video_sessions' => 'user_id', 'kg_video_watch_intervals' => 'user_id', 'kg_wheel_entries' => 'user_id', 'kg_bid_proxy' => 'member_id', 'kg_bid_viewers' => 'member_id', 'kg_bid_watch' => 'member_id',
-        'kg_rounds' => 'user_id',
+        'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id',
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_mall_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 가게 기록만 남긴다', 'kg_mall_photos.user_id' => '비운다. 쓰지 않는 사진은 다음 정리 때 파일까지 지운다',
         'kg_goal_members.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸',
         'kg_auction2_bids.member_id' => '번호를 비우고 다른 참가자의 가격 판정을 보존한다',
         'kg_auction2_rounds.winner_member_id' => '번호를 비우고 지난 낙찰가만 남긴다',
@@ -49,6 +50,7 @@ final class Withdraw
         $this->db->tx(function () use ($uid, $check) {
             $this->lock($uid);
             if ($this->db->one('SELECT 1 FROM kg_stores WHERE owner_id = ? LIMIT 1', [$uid])) throw ApiError::conflict('STORE_OWNER', '운영 중인 매장이 있어요. 고객센터에서 매장을 먼저 정리해 주세요');
+            if (Mall::busy($this->db, $uid)) throw ApiError::conflict('STORE_OWNER', '내 가게에 진행 중인 주문이 있어요. 주문을 끝낸 뒤 탈퇴해 주세요');
             if ($check) return;
             for ($todo = [$uid], $done = []; $todo;) {
                 $u = array_pop($todo);
@@ -85,6 +87,7 @@ final class Withdraw
         $this->db->run('UPDATE kg_auction2_bids SET member_id=NULL WHERE member_id=?', [$u]);
         $this->db->run('UPDATE kg_auction2_rounds SET winner_member_id=NULL WHERE winner_member_id=?', [$u]);
         $this->db->run("UPDATE kg_store_orders SET status = IF(status IN ('placed','accepted','ready'), 'canceled', status), user_id = ? WHERE user_id = ?", [Game::uuid(), $u]);
+        Mall::leave($this->db, $u);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);

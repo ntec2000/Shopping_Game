@@ -26,7 +26,7 @@ final class Request
             if (str_starts_with($k, 'HTTP_')) $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string) $v;
         }
         if (isset($_SERVER['CONTENT_TYPE'])) $headers['content-type'] = (string) $_SERVER['CONTENT_TYPE'];
-        // 본문 상한: 관리자 사진 올리기(3MB 사진 → base64 약 4MB)만 5MB, 나머지 64KB. 넘으면 자르지 않고 413
+        // 본문 상한: 관리자와 쇼핑몰의 사진 올리기(3MB 사진 → base64 약 4MB)만 5MB, 쇼핑몰 상품(상세 페이지 200KB) 600KB, 나머지 64KB. 넘으면 자르지 않고 413
         $limit = self::bodyLimit($uri);
         $raw = (string) file_get_contents('php://input', false, null, 0, $limit + 1);
         if (strlen($raw) > $limit) throw new ApiError(413, 'BODY_TOO_LARGE', '요청이 너무 커요');
@@ -35,7 +35,7 @@ final class Request
 
     public static function bodyLimit(string $path): int
     {
-        return str_starts_with($path, '/v1/admin/') ? 5_000_000 : 65_536;
+        return match (true) { str_starts_with($path, '/v1/admin/'), rtrim($path, '/') === '/v1/mall/photos' => 5_000_000, rtrim($path, '/') === '/v1/mall/items' => 600_000, default => 65_536 };
     }
 
     public function header(string $name): ?string { return $this->headers[strtolower($name)] ?? null; }
