@@ -143,8 +143,8 @@ final class Withdraw
         Mall::leave($this->db, $u);
         $this->db->run('UPDATE kg_return_reviews SET actor=? WHERE actor=?',[Game::uuid(),$u]);
         $anon = Game::uuid();
-        $this->db->run('UPDATE kg_shop_orders SET buyer_id=?, carrier=NULL, parcel_no=NULL WHERE buyer_id=?',[$anon,$u]);
-        $this->db->run('UPDATE kg_shop_orders SET recipient_id=NULL, carrier=NULL, parcel_no=NULL WHERE recipient_id=?',[$u]);
+        $this->db->run('UPDATE kg_shop_orders SET buyer_id=?, review_stars=NULL,review_text=NULL,qr_hash=NULL,qr_until=NULL, carrier=NULL, parcel_no=NULL WHERE buyer_id=?',[$anon,$u]);
+        $this->db->run('UPDATE kg_shop_orders SET recipient_id=NULL,qr_hash=NULL,qr_until=NULL, carrier=NULL, parcel_no=NULL WHERE recipient_id=?',[$u]);
         $this->db->run("UPDATE kg_talk_shops SET room=CONCAT('closed-',id),owner_id=?,name='종료한 가게',biz='' WHERE owner_id=?",[$anon,$u]);
         $this->db->run('UPDATE kg_mall_shops s JOIN kg_matrix_accounts a ON BINARY a.matrix_user_id=BINARY s.reviewed_by SET s.reviewed_by=NULL WHERE a.user_id=?',[$u]);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);

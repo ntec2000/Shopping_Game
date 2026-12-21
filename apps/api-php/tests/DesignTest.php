@@ -10,7 +10,7 @@ if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('�
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
 $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
-    ['features'=>['shoporders'=>1,'shopdashboard'=>1,'slots'=>1,'shopqr'=>1,'shopdeals'=>1,'shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
+    ['features'=>['shoporders'=>1,'shopreviews'=>1,'shopdashboard'=>1,'slots'=>1,'shopqr'=>1,'shopdeals'=>1,'shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
@@ -99,4 +99,12 @@ $query=['month'=>str_replace('-','',substr(Db::kstDay($db->nowMs()),0,7)),'shop'
 $report=ask($u,'shop-orders/summary',null,200,$query);
 ok(count($report['daily'])===7&&$report['today']===200&&$report['tasks']['trip']===0);
 ok(ask($b,'shop-orders/summary',null,200,$query)['today']===0);
+$review=['stars'=>5,'text'=>'추천'];
+ask($b,$p.'/review',$review,404);
+ask($a,$p.'/review',['stars'=>6]+$review,422);
+ask($a,$p.'/review',$review);
+ask($a,$p.'/review',$review,409);
+$rating=ask($b,'talk-shops',null,200,['ids'=>$shop])['shops'][0];
+ok($rating['reviews']===1&&$rating['stars']==5);
+ask($b,'talk-shops',null,422,['ids'=>implode(',',array_fill(0,21,$shop))]);
 echo "Design $n passed\n";

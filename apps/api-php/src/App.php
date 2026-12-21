@@ -313,6 +313,8 @@ final class App
         $deals = fn () => new Services\ShopDeals($this->db);
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
         $routes = [
+            ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/review$#D',fn($u,$k,$id)=>$orders()->review($u,$id,$body())],
+            ['GET','#^/v1/talk-shops$#D',fn()=>$orders()->ratings($req->query['ids']??null)],
             ['POST','#^/v1/shop-slots$#D',fn($u)=>(new Services\ShopSlots($this->db))->put($u,$body())],
             ['GET','#^/v1/shop-slots$#D',fn()=>(new Services\ShopSlots($this->db))->listing($req->query)],
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/code$#D',fn($u,$k,$id)=>$orders()->issue($u,$id)],

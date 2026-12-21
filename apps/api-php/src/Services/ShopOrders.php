@@ -143,6 +143,33 @@ final class ShopOrders
         return $this->detail($uid,$id);
     }
 
+    public function review(string $uid,string $id,array $body):array
+    {
+        if(!$this->cfg?->get('features.shopreviews')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+        $stars=$body['stars']??null;$text=$body['text']??null;
+        if(!is_int($stars)||$stars<1||$stars>5||!is_string($text)||mb_strlen($text)>500||count($body)!==2)
+            throw ApiError::badRequest('REVIEW','별점과 내용을 확인하세요.');
+        $r=$this->find($uid,$id,true);
+        if($uid!==$r['buyer_id']) throw ApiError::notFound();
+        if($r['state']!=='done'||$r['review_stars']!==null) throw ApiError::conflict('REVIEW_UNAVAILABLE','후기를 남길 수 없어요.');
+        $this->db->run('UPDATE kg_shop_orders SET review_stars=?,review_text=? WHERE id=?',[$stars,$text,$id]);
+        return compact('stars','text');
+    }
+
+    public function ratings(mixed $ids):array
+    {
+        if(!$this->cfg?->get('features.shopreviews')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+        if(!is_string($ids)||!preg_match('/^[a-f0-9-]{36}(?:,[a-f0-9-]{36}){0,19}$/D',$ids))
+            throw ApiError::badRequest('SHOPS','가게는 20곳까지 조회할 수 있습니다.');
+        $args=explode(',',$ids);
+        $marks=implode(',',array_fill(0,count($args),'?'));
+        $shops=$this->db->all("SELECT s.id shop, COALESCE(ROUND(AVG(o.review_stars),1),0) stars, COUNT(o.review_stars) reviews
+            FROM kg_talk_shops s LEFT JOIN kg_shop_orders o ON o.shop_id=s.id AND o.state='done'
+            WHERE s.id IN ($marks) AND s.room<>CONCAT('closed-',s.id) GROUP BY s.id",$args);
+        foreach($shops as &$s) $s['stars']=(float)$s['stars'];
+        return compact('shops');
+    }
+
     private function redeemable(array $r):void
     {
         if(!$this->cfg?->get('features.shopqr')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
@@ -152,7 +179,7 @@ final class ShopOrders
 
     public function issue(string $uid,string $id):array
     {
-        $r=$this->db->one('SELECT * FROM kg_shop_orders WHERE id=? AND COALESCE(recipient_id,buyer_id)=? FOR UPDATE',[$id,$uid])??throw ApiError::notFound();
+        $r=$this->db->one('SELECT * FROM kg_shop_orders WHERE id=? AND IF(channel=\'gift\',recipient_id,buyer_id)=? FOR UPDATE',[$id,$uid])??throw ApiError::notFound();
         $this->redeemable($r);
         $code=bin2hex(random_bytes(16));
         $expiresAt=$this->db->nowMs()+120000;
