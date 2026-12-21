@@ -57,6 +57,7 @@ final class Live
                 $members=[]; $power=[]; $creator=null;
                 foreach ($state as $e) {
                     $k=$e['state_key']??'';
+                    if ($k!=='' && $e['type']!=='m.room.member') continue;
                     $this->check($e['type']!=='m.room.encryption');
                     if ($e['type']==='m.room.create') $creator=$e['sender']??null;
                     if ($e['type']==='m.room.member' && ($e['content']['membership']??'')==='join') $members[$k]=true;
