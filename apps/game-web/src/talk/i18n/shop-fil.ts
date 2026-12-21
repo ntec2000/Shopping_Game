@@ -8175,4 +8175,5 @@ export const shopFil: Record<string, string> = {
   "이용권": "Voucher",
   "체험": "Karanasan",
   "공연": "Palabas",
+  "새 버전이 나왔어요.": "May bagong bersyon na.",
 };

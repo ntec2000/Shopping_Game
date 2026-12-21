@@ -8175,4 +8175,5 @@ export const shopVi: Record<string, string> = {
   "이용권": "Phiếu sử dụng",
   "체험": "Trải nghiệm",
   "공연": "Biểu diễn",
+  "새 버전이 나왔어요.": "Đã có phiên bản mới.",
 };

@@ -7339,4 +7339,5 @@ export const shopEn: Record<string, string> = {
   "이용권": "Vouchers",
   "체험": "Experiences",
   "공연": "Shows",
+  "새 버전이 나왔어요.": "A new version is ready.",
 };
