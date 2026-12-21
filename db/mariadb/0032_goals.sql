@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS kg_goal_members (
   active TINYINT UNSIGNED NOT NULL DEFAULT 1,
   joined_at DATETIME(3) NOT NULL,
   contribution SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  active_user CHAR(36) CHARACTER SET ascii COLLATE ascii_bin AS (IF(active = 1, user_id, NULL)) STORED,
+  active_user CHAR(36) CHARACTER SET ascii COLLATE ascii_bin AS (IF(active = 1, RTRIM(user_id), NULL)) STORED,
   PRIMARY KEY (team_id, user_id),
   UNIQUE KEY uq_goal_active (active_user),
   KEY ix_goal_user (user_id)

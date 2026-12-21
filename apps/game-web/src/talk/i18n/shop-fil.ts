@@ -7875,4 +7875,5 @@ export const shopFil: Record<string, string> = {
   "사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.": "Isulat ang dahilan na makikita ng may-ari. Hindi na lalabas ang mga produkto sa mall.",
   "쇼핑몰 입점": "Pagpasok ng tindahan sa mall",
   "아직 입점을 신청한 가게가 없어요.": "Wala pang tindahang nag-apply.",
+  "아직 파는 상품이 없어요. 가게가 문을 열면 여기에 나와요.": "Wala pang ibinebentang produkto. Lalabas dito kapag may nagbukas na tindahan.",
 };

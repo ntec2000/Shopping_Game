@@ -4,7 +4,7 @@ CREATE TABLE kg_month_plans (
  plan_month CHAR(7) NOT NULL, depositor VARCHAR(40) NOT NULL, prizes VARCHAR(500) NOT NULL,
  amount_won INT NOT NULL, status ENUM('PENDING','APPROVED','REJECTED') DEFAULT 'PENDING',
  created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), decided_at DATETIME(3),
- active_month VARCHAR(7) AS (IF(status='REJECTED',NULL,plan_month)) STORED,
+ active_month VARCHAR(7) AS (IF(status='REJECTED',NULL,RTRIM(plan_month))) STORED,
  UNIQUE(store_id,active_month), INDEX(plan_month,status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE kg_plan_stock (

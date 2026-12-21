@@ -40,9 +40,10 @@ foreach ($files as $f) {
     $name = basename($f);
     if (isset($done[$name])) continue;
     try {
-        foreach (preg_split('/;[ \t]*\r?\n/', (string) file_get_contents($f) . "\n") as $sql) { // 파일 안의 문장은 줄 끝의 ; 로 끝난다
+        foreach (preg_split('/;[ \t]*\r?\n/', (string) file_get_contents($f) . "\n") as $i => $sql) { // 파일 안의 문장은 줄 끝의 ; 로 끝난다
             $sql = trim((string) preg_replace('/^--.*$/m', '', $sql));
-            if ($sql !== '') $db->exec($sql);
+            if ($sql === '' || isset($done["$name#$i"])) continue; // 도중에 멈췄으면 넣은 문장 다음부터
+            $db->exec($sql); $db->prepare('INSERT INTO kg_setup_files (name) VALUES (?)')->execute(["$name#$i"]);
         }
         $db->prepare('INSERT INTO kg_setup_files (name) VALUES (?)')->execute([$name]); $n++;
     } catch (PDOException $e) { stop("$name 에서 DB 오류 " . $e->getMessage()); }

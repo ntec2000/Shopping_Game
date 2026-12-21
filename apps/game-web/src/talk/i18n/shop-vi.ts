@@ -7875,4 +7875,5 @@ export const shopVi: Record<string, string> = {
   "사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.": "Hãy ghi lý do để chủ cửa hàng xem. Sản phẩm sẽ không còn hiển thị trong trung tâm mua sắm.",
   "쇼핑몰 입점": "Đăng ký bán hàng",
   "아직 입점을 신청한 가게가 없어요.": "Chưa có cửa hàng nào đăng ký.",
+  "아직 파는 상품이 없어요. 가게가 문을 열면 여기에 나와요.": "Chưa có sản phẩm nào được bán. Sản phẩm sẽ hiện ở đây khi có cửa hàng mở.",
 };

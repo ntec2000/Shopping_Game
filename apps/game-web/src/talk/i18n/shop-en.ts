@@ -7038,4 +7038,5 @@ export const shopEn: Record<string, string> = {
   "사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.": "Write the reason to show the shop owner. The products will no longer appear in the mall.",
   "쇼핑몰 입점": "Mall shop applications",
   "아직 입점을 신청한 가게가 없어요.": "No shops have applied yet.",
+  "아직 파는 상품이 없어요. 가게가 문을 열면 여기에 나와요.": "Nothing is on sale yet. Products will appear here once a shop opens.",
 };
