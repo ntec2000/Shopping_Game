@@ -45,6 +45,11 @@ mariadb -uroot "$DB" < ../../db/mariadb/0039_mall_showcase.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0040_mall_pricing.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0041_order_controls.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0042_review.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0043_pay.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0044_live.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0045_membership.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0046_campaigns.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0047_haggle.sql
 php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
@@ -89,3 +94,4 @@ php tests/EventsTest.php
 php tests/LottoTest.php
 php tests/V13Test.php
 php tests/HaggleTest.php
+php tests/Core2220Test.php

@@ -1,0 +1,3 @@
+ALTER TABLE kg_haggle ADD COLUMN IF NOT EXISTS min_players INT NOT NULL DEFAULT 20,
+ ADD COLUMN IF NOT EXISTS enrollment VARCHAR(10) NOT NULL DEFAULT 'legacy',
+ ADD INDEX IF NOT EXISTS idx_enrollment(enrollment,id);

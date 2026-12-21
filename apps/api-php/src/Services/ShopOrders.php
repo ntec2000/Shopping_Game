@@ -63,9 +63,12 @@ final class ShopOrders
         return compact('shop','goods','hidden');
     }
 
-    public function create(string $uid, array $body): array
+    public function create(string $uid, array $body, bool $pay=false): array
     {
+        $deposit=$body['deposit']??0;
+        unset($body['deposit']);
         $b = ShopOrderRules::create($body);
+        if (!is_int($deposit) || $deposit<0 || $deposit>$b['total'] || ($deposit && !$pay)) throw ApiError::badRequest('DEPOSIT','예약금을 확인하세요.');
         $shop = $this->db->one("SELECT owner_id FROM kg_talk_shops WHERE id=? AND room<>CONCAT('closed-',id) FOR UPDATE", [$b['shop']]);
         if (!$shop) throw ApiError::notFound('가게를 찾을 수 없어요.');
         if ($shop['owner_id'] === $uid) throw new ApiError(409, 'SELF_ORDER', '내 가게에는 주문할 수 없어요.');
@@ -90,6 +93,7 @@ final class ShopOrders
             VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$b['shop'],$uid,$recipient,$b['channel'],json_encode($b['lines'], JSON_THROW_ON_ERROR),
                 $b['tip'],$b['total'],$b['at'],$b['until'],$now,$now]);
         $id = $this->db->pdo->lastInsertId();
+        if ($deposit) $this->db->run('UPDATE kg_shop_orders SET deposit=? WHERE id=?',[$deposit,$id]);
         $this->record($id,$now,'buyer',$uid,'place');
         return $this->detail($uid,$id);
     }
@@ -130,7 +134,7 @@ final class ShopOrders
         $hide = $r['channel'] === 'gift' && $uid === $r['buyer_id'];
         $out = ['id'=>(string)$r['id'],'shop'=>$r['shop_id'],'shopName'=>$r['shop_name'],'channel'=>$r['channel'],
             'state'=>$r['state'],'lines'=>json_decode($r['lines_json'],true,512,JSON_THROW_ON_ERROR),
-            'tip'=>(int)$r['tip'],'total'=>(int)$r['total'],'refunded'=>(int)$r['refunded'],
+            'payState'=>$r['pay_state']??null,'deposit'=>(int)($r['deposit']??0),'tip'=>(int)$r['tip'],'total'=>(int)$r['total'],'refunded'=>(int)$r['refunded'],
             'at'=>$r['at_ms'],'until'=>$r['until_ms'],'created'=>$r['created_ms'],'updated'=>$r['updated_ms'],
             'parcel'=>$hide || !$r['carrier'] ? null : ['carrier'=>$r['carrier'],'no'=>$r['parcel_no']]];
         if ($uid === null) $out['buyer'] = substr(explode(':',ltrim($r['matrix_user_id'] ?? '', '@'))[0],0,2).'***';

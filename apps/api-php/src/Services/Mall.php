@@ -604,6 +604,11 @@ final class Mall
         foreach ($rows as &$r) {
             $k=match($r['channel']){'parcel','quote'=>'market','pickup','visit'=>'offline','trip'=>'travel',default=>$r['channel']};
             $r['rate']=$rates[$k] ?? 0;
+            if ($r['source']==='mall' && $this->cfg->get('features.adcpc')) {
+                $spent=$this->db->one("SELECT 1 FROM kg_ad_ledger WHERE store_id=? AND kind='SPEND' AND delta<0 AND created_at>=? AND created_at<? LIMIT 1",
+                    [$r['shop'],Db::msToDt($a),Db::msToDt($b)]);
+                $r['rate']=$spent?5:10;
+            }
             $r['count']=(int)$r['n']; unset($r['n']);
             $r['total']=(int)$r['total']; $r['refund']=(int)$r['refund'];
             $r['fee']=(int)round($r['total']*$r['rate']/100);
@@ -617,7 +622,7 @@ final class Mall
         return AdminOrderList::page($this->db, $query);
     }
 
-    private function admin(string $uid): string
+    public function admin(string $uid): string
     {
         $me = $this->talkId($uid); $x = $this->adminsFile !== '' && is_file($this->adminsFile) ? json_decode((string) file_get_contents($this->adminsFile), true) : null;
         if (!is_array($x) || (($x['owner'] ?? null) !== $me && !isset($x['admins'][$me]))) throw new ApiError(403, 'NOT_ADMIN', '관리자만 쓸 수 있어요');
@@ -746,6 +751,6 @@ final class Mall
             ? ['talk' => $o['counterpart']] : [];
         return $contact + ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
             'shipping' => isset($o['shipping_json']) ? json_decode($o['shipping_json'], true) : null,
-            'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
+            'payState'=>$o['pay_state']??null, 'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
     }
 }

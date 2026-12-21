@@ -221,7 +221,7 @@ check(req('POST', "/v1/minigames/memory/{$s['id']}/flip", 40, ['index' => 1])[0]
 [, $g] = req('POST', '/v1/minigames/shoot', 43, ['storeId' => 's03']);
 check(count($g['targets']) === 40 && $g['targets'][0]['itemId'] !== null, '출현표 40개');
 check(req('POST', "/v1/minigames/shoot/{$g['id']}/finish", 43, ['hits' => []])[1]['code'] === 'TOO_EARLY', '시간 전 제출 거부');
-usleep(3_200_000);
+$sql("UPDATE kg_minigame_sessions SET started_at=UTC_TIMESTAMP(3)-INTERVAL 4 SECOND WHERE id=?",[$g['id']]);
 $hits = []; $at = 0;
 $tg = $g['targets']; usort($tg, fn ($a, $b) => $a['spawnMs'] <=> $b['spawnMs']);
 foreach ($tg as $t) { $at = max($t['spawnMs'] + 5, $at + 25); if ($at <= $t['spawnMs'] + $t['lifeMs'] && $at < 3000) $hits[] = ['t' => $t['t'], 'at' => $at]; }
@@ -237,12 +237,12 @@ check($ok[0][1]['totalWon'] > 0, '격파 금액 합계');
 $cnt = (int) $sql("SELECT COUNT(*) FROM kg_reward_ledger WHERE user_id = '" . u(43) . "' AND reason = '상품 격파 슈팅'")->fetchColumn();
 check($cnt === 1, '슈팅 보상 원장 1건');
 [, $g2] = req('POST', '/v1/minigames/shoot', 44, ['storeId' => 's03']);
-usleep(3_200_000);
+$sql("UPDATE kg_minigame_sessions SET started_at=UTC_TIMESTAMP(3)-INTERVAL 4 SECOND WHERE id=?",[$g2['id']]);
 $r = req('POST', "/v1/minigames/shoot/{$g2['id']}/finish", 44, ['hits' => array_map(fn ($t) => ['t' => $t['t'], 'at' => $t['spawnMs'] + 1], array_slice($g2['targets'], 0, 12))])[1];
 check(in_array($r['points'] - $r['comboBonus'], [0, 200], true) && $r['comboBonus'] <= 300, '명중 수에 따른 단계 보상 (+콤보)');
 // 콤보: 0.2초 간격 5연속 → 5콤보 60P
 [, $g3] = req('POST', '/v1/minigames/shoot', 45, ['storeId' => 's03']);
-usleep(3_200_000);
+$sql("UPDATE kg_minigame_sessions SET started_at=UTC_TIMESTAMP(3)-INTERVAL 4 SECOND WHERE id=?",[$g3['id']]);
 $five = array_values(array_filter($g3['targets'], fn ($t) => $t['spawnMs'] < 200));
 $cr = req('POST', "/v1/minigames/shoot/{$g3['id']}/finish", 45, ['hits' => array_map(fn ($i) => ['t' => $five[$i]['t'], 'at' => 200 + $i * 150], array_keys(array_slice($five, 0, 5)))])[1];
 check(count($five) < 2 || ($cr['combos'] === [min(5, count($five))] && $cr['comboBonus'] > 0), '격파 콤보 보너스');
@@ -729,7 +729,8 @@ check(count(req('GET', '/v1/timesales', 132)[1]['sales'] ?? []) >= 1, '타임세
 check(req('POST', '/v1/favorites', 132, ['kind' => 'deal', 'ref' => '1'])[1]['code'] === 'BAD_FAV', '찜: 매장만');
 check(req('POST', '/v1/favorites', 132, ['kind' => 'store', 'ref' => $sid])[0] === 200 && count(req('GET', '/v1/favorites', 132)[1]['stores'] ?? []) === 1, '찜: 매장');
 // 빠진 기능: 경로 없음
-foreach (['/v1/deals', '/v1/membership', '/v1/community'] as $x) check(req('GET', $x, 132)[0] === 404, "법적 확인 필요 기능 없음: $x");
+check(req('GET','/v1/membership',132)[1]['on']===false && req('GET','/v1/pay/info',132)[1]['on']===false,'월정액과 결제 기본 꺼짐');
+foreach (['/v1/deals', '/v1/community'] as $x) check(req('GET', $x, 132)[0] === 404, "법적 확인 필요 기능 없음: $x");
 check($own('POST', '/v1/owner/jobs', ['title' => 'x'])[0] === 404 && $own('POST', '/v1/owner/deals', ['title' => 'x'])[0] === 404, '사장님: 구인·흥정 경로 없음');
 // 시즌·레벨·운영사
 check($adm('POST', '/v1/admin/season', ['title' => '연말 행사', 'from' => gmdate('Y-m-d', time() - 86400), 'to' => gmdate('Y-m-d', time() + 86400), 'href' => 'https://evil'])[1]['code'] === 'BAD_HREF', '시즌: 외부 링크 거절');
