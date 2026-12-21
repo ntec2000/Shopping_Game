@@ -175,7 +175,7 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
 const faces = new Map<string, string | Promise<string>>();
 export function avatar(name: string, mxc?: string, key = name) {
   let n = 0; for (const x of key) n = (n * 31 + x.codePointAt(0)!) >>> 0; // 사람마다 늘 같은 색
-  const el = h('span', { class: 'talk-av', 'data-tone': n % 6, 'aria-hidden': 'true' }, [...name][0]?.toUpperCase() ?? '?');
+  const el = h('span', { class: 'talk-av', 'data-tone': n % 6, 'aria-hidden': 'true' }, key.startsWith('@') ? h('img', { class: 'talk-av__logo', src: './icon-192.png', alt: '' }) : [...name][0]?.toUpperCase() ?? '?'); // 사진이 없는 회원은 까까바 로고, 방과 가게는 첫 글자
   if (!mxc || !client) return el;
   const put = (src: string) => el.replaceChildren(h('img', { src, alt: '' }));
   let f = faces.get(mxc);

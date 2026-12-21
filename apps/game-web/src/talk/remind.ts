@@ -21,6 +21,7 @@ export function watchReminders(c: MatrixClient): () => void {
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
     }
     last = now;
+    if ([...c.rooms.values()].some((r) => kindOf(r) === 'shop' && stateOf(r, 'com.kkakkabatalk.shop').autoq === true && r.state.get('m.room.create|')?.sender === c.session.userId)) void import('./shop-plus.ts').then((x) => x.runAutoQuotes(c)).catch(() => {});
     if ([...c.rooms.values()].some((r) => { if (kindOf(r) !== 'work') return false; const s = readSet(stateOf(r, W_SET)); return s.keep > 0 || s.bot?.by === c.session.userId || !!r.mine.get(W_BOT)?.next; })) void import('./work-bot.ts').then((x) => x.runWork(c)).catch(() => {});
   }, 30_000);
   return () => clearInterval(t);

@@ -3,7 +3,7 @@ import '../talk.css';
 import '../welcome.css';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
-import { adCheckDue, agreedTo, autoName, CONSENT, markNamed, opted, social, TERMS_V, type OptKey } from '../ui/access-gate.ts';
+import { adCheckDue, agreedTo, CONSENT, markNamed, noName, opted, social, TERMS_V, type OptKey } from '../ui/access-gate.ts';
 import { facePicker } from '../talk/face-pick.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
@@ -48,10 +48,10 @@ export async function confirmAds(c: MatrixClient) {
 
 /** 이름과 사진 */
 function profileForm(c: MatrixClient, label: string, done: () => void) {
-  const name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: autoName(c.me.name) ? '' : c.me.name }), id = idField(c);
+  const name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: noName(c.session.userId, c.me.name) ? '' : c.me.name }), id = idField(c);
   return [...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), id.el, actBtn(label, 'btn--block', async () => {
     const v = name.value.trim(); if (!v) throw new KitError('invalid', '이름을 적어 주세요.');
-    if (v !== c.me.name) await c.setName(v);
+    if (v !== c.me.name || noName(c.session.userId, v)) await c.setName(v);
     await id.save(); markNamed(c.session.userId); done();
   })];
 }

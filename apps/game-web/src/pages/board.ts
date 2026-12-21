@@ -11,6 +11,8 @@ import { votes, sortHot, withTags, byTag, neighborFeed, TAGS, UP, CHANNEL, GUIDE
 import { ARTICLE, BOARD, HIGHLIGHT, highlight, topHighlight, POST_KINDS, article, boardRule, levelOf, canDo, readingMinutes, claps, clapContent, CLAP, canRepost, quoteNote, reviewLink, type PostKind } from '../talk/app/blog.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { postCard, boardCard, commentsOf, who, nameOf } from './post-card.ts';
+import { ANSWER, answerOf } from './post-count.ts';
+import { shopNameOf } from '../talk/shop-list.ts';
 import { fileInput, toolPicker, uploadFiles } from './post-tools.ts';
 import { activeNotices, canNudge, FILES, NOTICE, NOTICE_OFF, NUDGE, readNotice, SEEN, seenBy, TOOL } from '../talk/app/club3.ts';
 import { flairOf } from './club-home.ts';
@@ -195,8 +197,8 @@ export function boardPage(id: string, eventId?: string) {
         if (best) root.append(h('blockquote', { class: 'bd-quote' }, h('small', {}, `${best.count}명이 형광펜을 그은 문장`), own(best.quote)));
         const review = record(a.review), store = str(review.storeId, 40);
         if (/^[\w-]{1,40}$/.test(store)) root.append(link('후기 매장 보기', `#/store/${encodeURIComponent(store)}`));
-        const comments = commentsOf(evs, eventId);
-        root.append(h('h3', {}, `댓글 ${comments.length}`), h('ul', { class: 'pc-comments' }, ...comments.map((x) => h('li', {}, who(r, x.sender, time(x.origin_server_ts)), h('p', {}, own(bodyOf(x).slice(0, 1000))), action('더 보기', async () => { postMenu(c, r, x, ''); })))),
+        const asked = record(e.content[POST]).kind === 'question', chosen = asked ? answerOf(evs, eventId, e.sender) : '', comments = commentsOf(evs, eventId).sort((x, y) => Number(y.event_id === chosen) - Number(x.event_id === chosen));
+        root.append(h('h3', {}, `댓글 ${comments.length}`), h('ul', { class: 'pc-comments' }, ...comments.map((x) => h('li', { class: x.event_id === chosen ? 'is-best' : undefined }, x.event_id === chosen ? h('b', { class: 'pc-best' }, '✅ 질문한 사람이 고른 답') : null, who(r, x.sender, time(x.origin_server_ts), shopNameOf(c, x.sender) ? own(` · 🏪 ${shopNameOf(c, x.sender)}`) : null), h('p', {}, own(bodyOf(x).slice(0, 1000))), asked && e.sender === me && x.sender !== me ? action(x.event_id === chosen ? '고른 답 거두기' : '이 답 고르기', async () => { await c.event(id, ANSWER, { [ANSWER]: { post: eventId, pick: x.event_id === chosen ? '' : x.event_id } }, txnId()); }) : null, action('더 보기', async () => { postMenu(c, r, x, ''); })))),
           h('div', { class: 'pc-reply' }, reply, action('등록', async () => { const text = safeText(r, me, reply.value.trim()); if (!text) throw new KitError('required', '댓글을 넣어 주세요.'); await c.event(id, 'm.room.message', commentContent(eventId, text), txnId()); reply.value = ''; })));
         if (!seen.has(eventId)) { seen.add(eventId); const ids = [...new Set([...strings(r.mine.get(READ)?.ids, 1000), eventId])].slice(-1000); void c.setAccount(READ, { ids }, id).catch(() => { seen.delete(eventId); }); }
       }

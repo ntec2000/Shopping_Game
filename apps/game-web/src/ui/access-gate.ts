@@ -19,6 +19,9 @@ export const welcomed = (raw: Record<string, unknown> | undefined) => agreedTo(r
 export const social = (userId: string) => /^@(kakao|naver|google)_/.test(userId);
 /** 간편 로그인이 붙인 이름 모양이거나 빈 이름 */
 export const autoName = (name: string) => /^\s*(@?(kakao|naver|google)_.*)?$/i.test(name);
+/** 이름을 아직 정하지 않았는지: 자동으로 붙은 이름, 빈 이름, 가입할 때 아이디가 그대로 들어간 이름 */
+export const noName = (userId: string, name: string) => autoName(name) || name.trim().toLowerCase() === userId.slice(1).split(':')[0]!.toLowerCase();
+export const NO_NAME = '이름을 정하지 않은 회원';
 /** 아이디와 이름을 정한 것을 확인한 계정(이 기기). 없으면 열 때 서버에 확인한다 */
 const NAMED = 'kkb-named';
 export const named = (userId: string) => { try { return localStorage.getItem(NAMED) === userId; } catch { return false; } };

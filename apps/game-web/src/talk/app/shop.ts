@@ -25,8 +25,13 @@ export const isTrip = (k: string): k is 'car' | 'stay' | 'food' => k === 'car' |
 export const SALE = { on: '판매중', soldout: '품절', hidden: '숨김' } as const;
 export const GIFTS = { parcel: '받는 사람이 주소를 적는 택배 선물', voucher: '가게에서 QR로 쓰는 교환권' } as const;
 /** price는 손님이 내는 값. was는 할인하기 전 값(0이면 할인 없음), left는 재고(-1이면 무제한) */
-export interface Goods { name: string; price: number; was: number; left: number; st: keyof typeof SALE; kind: Kind; biz: string; desc: string; gift: '' | keyof typeof GIFTS; say: string }
-export const sellable = (g: Goods) => g.st === 'on' && g.left !== 0;
+export interface Goods { name: string; price: number; was: number; left: number; st: keyof typeof SALE; kind: Kind; biz: string; desc: string; gift: '' | keyof typeof GIFTS; say: string; /** 렌터카에서 고르는 보험과 하루 값 */ ins?: Rate[]; /** 부동산 매물. 값(price)은 보증금이나 매매가 */ house?: House }
+export const DEALS = { rent: '월세', lease: '전세', sale: '매매' } as const;
+export interface House { deal: keyof typeof DEALS; rent: number; fee: number; size: number; rooms: number; floor: string; place: string; move: string; reg: string }
+function readHouse(v: unknown): House | null { const x = obj(v), y = { floor: txt(x.floor, 20), place: txt(x.place, 60), move: txt(x.move, 20), reg: txt(x.reg, 30) }; return typeof x.deal === 'string' && Object.hasOwn(DEALS, x.deal) && int(x.rent, 0, MAX_WON) && int(x.fee, 0, 100_000_000) && int(x.size, 1, 100_000) && int(x.rooms, 0, 50) && y.place && y.reg ? { deal: x.deal as House['deal'], rent: x.rent, fee: x.fee, size: x.size, rooms: x.rooms, ...y } : null; }
+const readIns = (v: unknown): Rate[] => (Array.isArray(v) ? v : []).slice(0, 3).map(obj).map((r) => ({ name: txt(r.name, 40), price: r.price as number })).filter((r) => r.name && int(r.price, 0, 1_000_000));
+/** 예약할 때 가게에서 낼 값. 매물은 집을 보러 가는 약속이라 0원 */
+export const dueOf = (g: Goods) => g.house ? 0 : g.price;export const sellable = (g: Goods) => g.st === 'on' && g.left !== 0;
 /** 주류, 담배·복권, 약국·의료기기, 동물약국, 상품권은 배송이나 선물로 팔 수 없다 */
 export const shopOnly = (biz: string) => /^(K03\.4|K14\.2|K14\.5|K23\.7)(\.|$)|^K03\.6\.10$/.test(biz);
 const isBiz = (v: unknown, n: 2 | 3): v is string => typeof v === 'string' && (n === 2 ? /^K\d\d\.\d{1,2}$/ : /^K\d\d\.\d{1,2}\.\d{1,2}$/).test(v);
@@ -50,22 +55,34 @@ export function putSeller(x: Seller): Seller | null {
 }
 export interface Faq { q: string; a: string }
 /** goal이 있으면 공동구매: 그 인원이 모여야 예약할 수 있다 */
-export interface Deal { id: string; title: string; was: number; now: number; until: number; left: number; goal: number; way: Way }
+export interface Deal { id: string; title: string; was: number; now: number; until: number; left: number; goal: number; way: Way; /** 더 모이면 더 싸진다 */ steps?: Step[] }
+export interface Step { goal: number; now: number }
+/** 푸드트럭이 오늘 서는 곳 */
+export interface Stop { place: string; from: number; until: number }
+/** 전문가 소개. 사진은 가게가 올린 것이고 확인된 것이 아니다 */
+export interface Pro { years: number; works: string[]; certs: string[] }
+export type Rate = Pick<Goods, 'name' | 'price'>;
 export type Way = 'pickup' | 'visit' | 'delivery';
 /** 배달·택배: 최소 주문 금액과 배달팁. 배달은 가게가 직접 한다 */
 export interface Dlv { min: number; tip: number }
 const readDlv = (v: unknown): Dlv | null => { const d = obj(v); return int(d.min, 0, MAX_WON) && int(d.tip, 0, 1_000_000) ? { min: d.min, tip: d.tip } : null; };
-export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null }
+export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true }
 
+const pics = (v: unknown, n: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, n);
+function readMore(s: Raw): Pick<Shop, 'auto' | 'stop' | 'pro' | 'rates' | 'autoq'> {
+  const t = obj(s.stop), p = obj(s.pro), rates = (Array.isArray(s.rates) ? s.rates : []).slice(0, 30).map(obj).map((r) => ({ name: txt(r.name, 40), price: r.price as number })).filter((r) => r.name && int(r.price, 0, MAX_WON));
+  return { ...(s.auto === true && { auto: true as const }), ...(txt(t.place, 60) && int(t.from, 1, 8e15) && int(t.until, t.from, t.from + DAY) && { stop: { place: txt(t.place, 60), from: t.from, until: t.until } }), ...(int(p.years, 0, 70) && { pro: { years: p.years, works: pics(p.works, 8), certs: pics(p.certs, 3) } }), ...(rates.length && { rates }), ...(s.autoq === true && rates.length && { autoq: true as const }) };
+}
+const readSteps = (d: Raw): Step[] => { const out: Step[] = []; let goal = Number(d.goal), now = Number(d.now); for (const s of (Array.isArray(d.steps) ? d.steps : []).slice(0, 2).map(obj)) { if (!goal || !int(s.goal, goal + 1, 500) || !int(s.now, 0, now - 1)) break; out.push({ goal: s.goal, now: s.now }); goal = s.goal; now = s.now; } return out; };
 /** 받은 가게 정보를 믿지 않고 다시 고른다 */
 export function readShop(v: unknown): Shop | null {
   const s = obj(v); if (typeof s.cat !== 'string' || !Object.hasOwn(CATS, s.cat)) return null;
   const list = (x: unknown, n: number) => (Array.isArray(x) ? x : []).slice(0, n).map(obj);
-  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 2) ? s.biz : '', time: readHours(s.time), seller: readSeller(s.seller),
-    goods: list(s.goods, MAX_GOODS).map((g): Goods => { const biz = isBiz(g.biz, 3) ? g.biz : '', only = shopOnly(biz); return { name: txt(g.name, 40), price: g.price as number, was: int(g.was, 1, MAX_WON) && g.was > Number(g.price) ? g.was : 0, left: int(g.left, 0, 99_999) ? g.left : -1, st: pick(SALE, g.st, 'on'), kind: only && g.kind === 'parcel' ? 'booking' : pick(KINDS, g.kind, 'delivery'), biz, desc: txt(g.desc, 70), gift: only || (g.gift !== 'parcel' && g.gift !== 'voucher') ? '' : g.gift, say: txt(g.say, 60) }; }).filter((g) => g.name && int(g.price, 0, MAX_WON)),
+  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 2) ? s.biz : '', time: readHours(s.time), seller: readSeller(s.seller), ...readMore(s),
+    goods: list(s.goods, MAX_GOODS).map((g): Goods => { const biz = isBiz(g.biz, 3) ? g.biz : '', only = shopOnly(biz); return { name: txt(g.name, 40), price: g.price as number, was: int(g.was, 1, MAX_WON) && g.was > Number(g.price) ? g.was : 0, left: int(g.left, 0, 99_999) ? g.left : -1, st: pick(SALE, g.st, 'on'), kind: only && g.kind === 'parcel' ? 'booking' : pick(KINDS, g.kind, 'delivery'), biz, desc: txt(g.desc, 70), gift: only || (g.gift !== 'parcel' && g.gift !== 'voucher') ? '' : g.gift, say: txt(g.say, 60), ...(g.kind === 'car' && readIns(g.ins).length && { ins: readIns(g.ins) }), ...(g.kind === 'booking' && s.cat === 'home' && readHouse(g.house) && { house: readHouse(g.house)! }) }; }).filter((g) => g.name && int(g.price, 0, MAX_WON)),
     faq: list(s.faq, 10).map((f) => ({ q: txt(f.q, 40), a: txt(f.a, 300) })).filter((f) => f.q && f.a),
     deals: list(s.deals, 10).filter((d) => okId(d.id) && txt(d.title, 40) && int(d.was, 1, MAX_WON) && int(d.now, 0, d.was as number) && int(d.until, 0, 8e15) && int(d.left, 0, 9999) && int(d.goal, 0, 500))
-      .map((d) => ({ id: d.id as string, title: txt(d.title, 40), was: d.was as number, now: d.now as number, until: d.until as number, left: d.left as number, goal: d.goal as number, way: d.way === 'visit' ? 'visit' : 'pickup' })) };
+      .map((d) => ({ id: d.id as string, title: txt(d.title, 40), was: d.was as number, now: d.now as number, until: d.until as number, left: d.left as number, goal: d.goal as number, way: d.way === 'visit' ? 'visit' : 'pickup', ...(readSteps(d).length && { steps: readSteps(d) }) })) };
 }
 export const MAX_GOODS = 50;
 /** 개인정보를 가리고, 쓸 수 없는 말과 팔 수 없는 물건을 막는다 */
@@ -99,6 +116,8 @@ export function putGoods(list: readonly Goods[], x: Omit<Goods, 'price' | 'was'>
   if (x.left !== -1 && !int(x.left, 0, 99_999)) throw kitError('invalid', '재고는 0부터 99,999까지예요. 세지 않으려면 무제한을 켜 주세요.');
   if (shopOnly(x.biz) && (x.kind === 'parcel' || x.kind === 'delivery' || x.gift)) throw kitError('invalid', '이 분류는 배송하거나 선물로 팔 수 없어요. 판매 유형을 예약으로 바꾸고 선물하기를 꺼 주세요.');
   if (x.gift && (isTrip(x.kind) || x.kind === 'service')) throw kitError('invalid', '날짜나 견적이 필요한 상품은 선물하기를 켤 수 없어요.');
+  if (x.house && !readHouse(x.house)) throw kitError('required', '매물은 소재지, 면적, 중개사무소 등록번호를 모두 적어 주세요.');
+  if (x.ins && (x.ins.length > 3 || readIns(x.ins).length !== x.ins.length)) throw kitError('invalid', '보험은 3가지까지, 한 줄에 하나씩 "이름 하루값"으로 적어 주세요.');
   const g: Goods = { ...rest, name, price: off || full, was: off ? full : 0, desc: clean(x.desc, 70), say: clean(x.say, 60) }, at = list.findIndex((y) => y.name === old);
   if (at >= 0) return list.map((y, i) => i === at ? g : y);
   if (list.length >= MAX_GOODS) throw kitError('limit', `상품은 ${MAX_GOODS}개까지 올릴 수 있어요.`);
@@ -137,10 +156,10 @@ export interface Quote { order: 'quote'; price: number; start: number; lines: st
 export interface Told { order: 'told'; price: 0; start: 0; text: string }
 export interface Line { name: string; price: number; qty: number }
 export interface Drop { items: Line[]; addr: string; note: string; tip: number; /** 모두 택배 상품 */ post?: boolean }
-export interface Stay { kind: 'car' | 'stay' | 'food'; end: number; people: number }
+export interface Stay { kind: 'car' | 'stay' | 'food'; end: number; people: number; ins?: string }
 export interface Back { swap: boolean; why: Reason; more: string }
 /** svc: 견적을 고른 것, gift: 이 번호의 선물을 받는 주소, say: 선물에 붙일 말 */
-export interface Book { order: 'book'; dlv?: Drop; stay?: Stay; back?: Back; svc?: boolean; gift?: string; say?: string; shop: string; shopName: string; title: string; price: number; qty: number; start: number; way: Way | 'gift'; deal: string; group: string; kind: 'meetup'; remind: number[] }
+export interface Book { order: 'book'; dlv?: Drop; stay?: Stay; back?: Back; svc?: boolean; gift?: string; say?: string; /** 특가로 아낀 돈 */ save?: number; shop: string; shopName: string; title: string; price: number; qty: number; start: number; way: Way | 'gift'; deal: string; group: string; kind: 'meetup'; remind: number[] }
 /** out: 배달이 떠났거나 택배를 보냈다. 택배면 송장이 있다 */
 export interface Answer { order: 'yes' | 'no' | 'cook' | 'out' | 'done'; price: number; start: number; courier?: Courier; no?: string; /** 일정이 바뀌면 적는 말 */ memo?: string; /** 반품·교환 답 */ back?: 'ok' | 'no' }
 export type State = 'asked' | 'told' | 'quoted' | 'cook' | 'wait' | 'yes' | 'no' | 'out' | 'done' | 'gone' | 'past';
@@ -184,15 +203,16 @@ export function newBook(x: Omit<Book, 'order' | 'kind' | 'remind' | 'price'> & {
   return { ...v, order: 'book', title: txt(x.title, 60), shopName: txt(x.shopName, 50), price: unit * x.qty, kind: 'meetup', remind: [60, 10] };
 }
 /** 렌터카·숙소·맛집 예약. 렌터카는 날, 숙소는 밤, 맛집은 사람 수를 세어 값을 정한다 */
-export function newStay(x: { shop: string; shopName: string; start: number; end: number; people: number }, g: Goods, now: number): Book {
+export function newStay(x: { shop: string; shopName: string; start: number; end: number; people: number; ins?: string }, g: Goods, now: number): Book {
   if (!isTrip(g.kind) || !sellable(g)) throw kitError('invalid', '지금은 예약할 수 없는 상품이에요.');
-  const stay: Stay = { kind: g.kind, end: g.kind === 'food' ? x.start : x.end, people: x.people };
+  const ins = x.ins ? g.ins?.find((r) => r.name === x.ins) : undefined; if (x.ins && !ins) throw kitError('expired', '보험이 바뀌었어요. 가게를 다시 열어 주세요.');
+  const stay: Stay = { kind: g.kind, end: g.kind === 'food' ? x.start : x.end, people: x.people, ...(ins && { ins: ins.name }) }, price = g.price + (ins?.price ?? 0);
   if (!(x.start > now && x.start <= now + 90 * DAY)) throw kitError('invalid', '날짜는 지금부터 90일 안으로 골라 주세요.');
   if (!int(x.people, 1, 50)) throw kitError('invalid', '인원은 1명부터 50명까지예요.');
   if (!Number.isFinite(stay.end) || stay.end < x.start || !int(unitsOf(stay, x.start), 1, 50)) throw kitError('invalid', g.kind === 'stay' ? '나가는 날은 들어가는 날 다음 날부터 30일 안으로 골라 주세요.' : '돌려주는 때는 빌리는 때 뒤로 30일 안에 골라 주세요.');
   const qty = unitsOf(stay, x.start); if (g.kind !== 'food' && qty > 30) throw kitError('invalid', '한 번에 30일까지 예약할 수 있어요.');
-  if (!int(g.price * qty, 0, MAX_WON)) throw kitError('invalid', '가격을 다시 확인해 주세요.');
-  return { order: 'book', shop: x.shop, shopName: txt(x.shopName, 50), title: g.name, price: g.price * qty, qty, start: x.start, way: 'visit', deal: '', group: '', kind: 'meetup', remind: [1440, 60], stay };
+  if (!int(price * qty, 0, MAX_WON)) throw kitError('invalid', '가격을 다시 확인해 주세요.');
+  return { order: 'book', shop: x.shop, shopName: txt(x.shopName, 50), title: g.name, price: price * qty, qty, start: x.start, way: 'visit', deal: '', group: '', kind: 'meetup', remind: [1440, 60], stay };
 }
 export const unitsOf = (s: Stay, start: number) => s.kind === 'food' ? s.people : spanOf({ kind: s.kind, start, end: s.end });
 /** 택배 선물: 보내는 사람이 사고, 받는 주소는 친구가 따로 적는다 */
@@ -235,11 +255,11 @@ export function readMine(v: unknown): Ask | Book | null {
   if (s.order !== 'book' || !int(s.price, 0, MAX_WON) || !int(s.qty, 1, 600) || !int(s.start, 1, 8e15)) return null;
   const dlv = s.way === 'delivery' ? readDrop(s.dlv) : null; const stay = s.way === 'visit' && s.stay ? readStay(s.stay) : null, b = obj(s.back);
   if (s.way === 'delivery' ? !dlv : s.stay ? !stay || s.qty !== unitsOf(stay, s.start) : s.qty > 20) return null;
-  return { order: 'book', ...base, price: s.price, qty: s.qty, start: s.start, way: dlv ? 'delivery' : s.way === 'visit' || s.way === 'gift' ? s.way : 'pickup', deal: okId(s.deal) ? s.deal : '', kind: 'meetup', remind: dlv || s.way === 'gift' ? [] : stay ? [1440, 60] : [60, 10], ...(dlv && { dlv }), ...(stay && { stay }), ...(s.svc === true && { svc: true }),
+  return { order: 'book', ...base, price: s.price, qty: s.qty, start: s.start, way: dlv ? 'delivery' : s.way === 'visit' || s.way === 'gift' ? s.way : 'pickup', deal: okId(s.deal) ? s.deal : '', kind: 'meetup', remind: dlv || s.way === 'gift' ? [] : stay ? [1440, 60] : [60, 10], ...(dlv && { dlv }), ...(stay && { stay }), ...(s.svc === true && { svc: true }), ...(int(s.save, 1, MAX_WON) && { save: s.save }),
     ...(dlv && isCode(s.gift) && { gift: s.gift }), ...(typeof s.say === 'string' && { say: txt(s.say, 60) }), ...(typeof b.why === 'string' && Object.hasOwn(REASONS, b.why) && { back: { swap: b.swap === true, why: b.why as Reason, more: txt(b.more, 200) } }) };
 }
 const isCode = (v: unknown): v is string => typeof v === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(v);
-const readStay = (v: unknown): Stay | null => { const t = obj(v); return typeof t.kind === 'string' && isTrip(t.kind) && int(t.end, 1, 8e15) && int(t.people, 1, 50) ? { kind: t.kind, end: t.end, people: t.people } : null; };
+const readStay = (v: unknown): Stay | null => { const t = obj(v); return typeof t.kind === 'string' && isTrip(t.kind) && int(t.end, 1, 8e15) && int(t.people, 1, 50) ? { kind: t.kind, end: t.end, people: t.people, ...(txt(t.ins, 40) && { ins: txt(t.ins, 40) }) } : null; };
 export function readTheirs(v: unknown): Quote | Answer | Told | null {
   const s = obj(v); if (!int(s.price, 0, MAX_WON) || !int(s.start, 0, 8e15)) return null;
   if (s.order === 'told') return { order: 'told', price: 0, start: 0, text: txt(s.text, 300) };
@@ -268,7 +288,7 @@ export function orderTag(o: { mine: Ask | Book; state: State; who: string }, me:
 export function oddBook(s: Shop | null, b: Book, joined: number): boolean {
   if (b.gift) return true; // 선물 받는 주소는 oddTake로 본다
   if (b.dlv) return !s?.dlv || b.group !== '' || b.dlv.tip !== s.dlv.tip || b.dlv.items.some((i) => s.goods.find((g) => g.name === i.name)?.price !== i.price) || b.price - b.dlv.tip < s.dlv.min || b.dlv.items.reduce((a, i) => a + i.price * i.qty, b.dlv!.tip) !== b.price;
-  const d = b.deal ? s?.deals.find((x) => x.id === b.deal) : undefined, unit = b.deal ? d?.now : s?.goods.find((g) => g.name === b.title)?.price;
+  const d = b.deal ? s?.deals.find((x) => x.id === b.deal) : undefined, base = s?.goods.find((g) => g.name === b.title), unit = b.deal ? (d?.steps?.find((x) => x.goal <= joined && x.now * b.qty === b.price) ?? d)?.now : base && b.stay?.ins ? base.price + (base.ins?.find((r) => r.name === b.stay!.ins)?.price ?? NaN) : base && dueOf(base);
   const good = b.deal ? undefined : s?.goods.find((g) => g.name === b.title);
   if (good && (good.st === 'hidden' || (b.stay ? b.stay.kind !== good.kind : isTrip(good.kind) || good.kind === 'service') || (b.way === 'gift' && good.gift !== 'parcel'))) return true;
   return b.group !== '' || unit === undefined || unit * b.qty + (b.way === 'gift' ? s?.dlv?.tip ?? 0 : 0) !== b.price || (!!b.deal && b.way === 'gift') || (!!d && (d.title !== b.title || joined < d.goal));

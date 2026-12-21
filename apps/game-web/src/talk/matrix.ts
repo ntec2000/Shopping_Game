@@ -3,7 +3,8 @@
  * 주소는 항상 같은 출처의 /_matrix (개발 서버·프록시가 Synapse로 넘김) → CSP connect-src 'self' 그대로.
  * 비밀 대화방의 잠그고 여는 일은 crypt.ts가 한다. 준비되지 않았으면 그 방에는 아무것도 보내지 않는다.
  */
-import { autoName } from '../ui/access-gate.ts';
+import { NO_NAME, noName } from '../ui/access-gate.ts';
+import { tr } from '../ui/dom.ts';
 import type { Device } from './kit/secure.ts';
 import type { TEvent } from './kit/event.ts';
 import { toContent, type Member } from './kit/mention.ts';
@@ -66,7 +67,7 @@ function applyEvent(room: Room, e: Ev, opened = false) {
   if (e.state_key !== undefined && (e.type !== 'm.room.member' || c.membership === 'knock')) room.state.set(`${e.type}|${e.state_key}`, { event_id: e.event_id ?? '', sender: e.sender, type: e.type, origin_server_ts: e.origin_server_ts ?? 0, content: c });
   if (e.type === 'm.room.name') room.title = str(c.name);
   else if (e.type === 'm.room.encryption') room.encrypted = true;
-  else if (e.type === 'm.room.member' && e.state_key) room.members[e.state_key] = { name: str(c.displayname) || e.state_key.slice(1).split(':')[0]!, membership: str(c.membership), avatar: str(c.avatar_url) || undefined };
+  else if (e.type === 'm.room.member' && e.state_key) room.members[e.state_key] = { name: noName(e.state_key, str(c.displayname)) ? tr(NO_NAME) : str(c.displayname), membership: str(c.membership), avatar: str(c.avatar_url) || undefined };
   else if (e.type === 'm.room.pinned_events') room.pinned = Array.isArray(c.pinned) ? c.pinned.filter((x): x is string => typeof x === 'string') : [];
   else if (EXTRA.test(e.type) && e.state_key === undefined) {
     if (!e.event_id || room.extra.some((x) => x.event_id === e.event_id)) return;
@@ -453,7 +454,7 @@ export class MatrixClient {
     const p = await this.profile(this.session.userId);
     this.me = { name: p.name || this.session.userId.slice(1).split(':')[0]!, avatar: p.avatar, status: p.status, extra: p.extra }; this.onChange();
   }
-  async setName(displayname: string) { if (autoName(displayname)) throw new Error('자동으로 붙은 이름은 쓸 수 없어요. 친구가 알아볼 이름을 적어 주세요.'); await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); }
+  async setName(displayname: string) { if (noName(this.session.userId, displayname)) throw new Error('자동으로 붙은 이름이나 아이디는 이름으로 쓸 수 없어요. 친구가 알아볼 이름을 적어 주세요.'); await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); }
   async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); }
   invite(roomId: string, user: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/invite`, { user_id: user }); }
   read(room: Room) {
