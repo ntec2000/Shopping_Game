@@ -8,7 +8,7 @@ import { ORDER_STATUS, pickupText } from './orders.ts';
 import { mall, type Mine } from '../mall/api.ts';
 import { area, choosePhotos, inp, pageEditor, pickOne, uploading } from '../mall/editor.ts';
 import { cleanBlock, PAGE_MAX } from '../mall/blocks.ts';
-import { bizNoOk, CATEGORIES, checkProduct, cleanProduct, splitFacts, stockOf, UNITS, variantKeys, type Coupon, type Product, type Shop } from '../mall/product.ts';
+import { bizNoOk, CATEGORIES, checkProduct, cleanProduct, splitFacts, stockOf, UNITS, variantKeys, type Coupon, type Product, type Shop, type Tree } from '../mall/product.ts';
 import { shipView } from '../mall/ship-ui.ts';
 import { btn } from '../mall/ui.ts';
 import { photoSrc } from '../mall/view.ts';
@@ -24,9 +24,12 @@ function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: (
   const name = inp('상품 이름', p.name, { maxlength: 120 }), cat = pickOne('분류', CATEGORIES.map((c) => [c, c] as const), p.category), price = inp('정상가(원)', p.price || '', money), sale = inp('할인가(원, 선택)', p.sale || '', money), stock = inp('재고', p.stock, { type: 'number', min: 0, inputmode: 'numeric' });
   const words = inp('찾는 말 (쉼표로 20개까지)', p.keywords.join(', ')), prep = inp('준비하는 데 걸리는 시간(분)', p.prep, { type: 'number', min: 10, inputmode: 'numeric' }), amount = inp('들어 있는 양', p.unit?.amount ?? '', { type: 'number', min: 0, inputmode: 'decimal' }), unit = pickOne('단위', UNITS.map((u) => [u, u] as const), p.unit?.unit ?? 'g');
   const hours = p.deal ? Math.round((p.deal.until - p.deal.from) / HOUR) : 0, dealPrice = inp('타임딜 값(원)', p.deal?.price ?? '', money), dealHours = inp('몇 시간 동안 (168까지)', hours || '', { type: 'number', min: 1, max: 168 });
+  let path = (p.categoryPath ?? []).slice(1), tree: Tree = {}; const subs = h('div', { class: 'ml-two' });
+  const drawSubs = () => set(subs, ...[Object.keys(tree[cat.value] ?? {}), path[0] ? tree[cat.value]?.[path[0]] ?? [] : []].map((list, i) => { if (!list.length) return null; const s = pickOne(i ? '소분류' : '중분류', [['', '고르지 않음'], ...list.map((x) => [x, x] as const)], path[i] ?? ''); s.onchange = () => { path = [...path.slice(0, i), s.value].filter(Boolean); drawSubs(); }; return field(i ? '소분류' : '중분류', s); }));
+  cat.onchange = () => { path = []; drawSubs(); }; void mall.categories().then((r) => { tree = r.tree; drawSubs(); }, () => { /* 옛 서버에는 없다 */ });
   const photos = h('div', { class: 'pe-thumbs' }), opts = h('div', {}), errors = h('div', { role: 'alert' });
   const deal = () => !num(dealPrice) || !num(dealHours) ? null : p.deal && p.deal.price === num(dealPrice) && hours === num(dealHours) ? p.deal : { price: num(dealPrice), from: Date.now(), until: Date.now() + num(dealHours) * HOUR };
-  const read = (): Product => p = cleanProduct({ ...p, name: name.value, category: cat.value, price: num(price), sale: num(sale), stock: num(stock), keywords: words.value.split(','), prep: num(prep), unit: Number(amount.value) > 0 ? { amount: Number(amount.value), unit: unit.value } : null, deal: deal() });
+  const read = (): Product => p = cleanProduct({ ...p, name: name.value, category: cat.value, categoryPath: [cat.value, ...path], price: num(price), sale: num(sale), stock: num(stock), keywords: words.value.split(','), prep: num(prep), unit: Number(amount.value) > 0 ? { amount: Number(amount.value), unit: unit.value } : null, deal: deal() });
   const drawPhotos = () => set(photos, ...p.photos.map((s, i) => h('button', { type: 'button', 'aria-label': i ? `${i + 1}번째 사진을 대표로` : '대표 사진 빼기', onclick: () => { p.photos = i ? [s, ...p.photos.filter((_, k) => k !== i)] : p.photos.slice(1); drawPhotos(); } }, h('img', { src: photoSrc(s), alt: '' }), raw(i ? '★' : '✕'))),
     p.photos.length < 10 ? btn('사진 더하기', 'btn--ghost', () => choosePhotos(true, (s) => { p.photos = [...p.photos, ...s].slice(0, 10); drawPhotos(); }, () => toast('짧은 쪽이 1000px보다 작은 사진은 흐리게 보일 수 있어요.'))) : null);
   const drawOpts = () => set(opts, ...p.options.map((o, i) => {
@@ -53,7 +56,7 @@ function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: (
   };
   drawPhotos(); drawOpts(); drawPage(); const first = JSON.stringify(read()), leave = () => { if ((uploading || JSON.stringify(read()) !== first) && !confirm(tr('저장하지 않은 내용이 있어요. 그래도 나갈까요?'))) return; back(); };
   set(host, h('div', { class: 'ml-h' }, h('h2', {}, old?.id ? '상품 고치기' : '상품 올리기'), btn('돌아가기', 'btn--ghost btn--sm', leave)),
-    h('section', { class: 'sheet' }, h('h3', {}, '사진'), photos, h('h3', {}, '기본 정보'), field('상품 이름', name), field('분류', cat), h('div', { class: 'ml-two' }, field('정상가', price), field('할인가', sale)), field('재고 (옵션이 있으면 조합마다 적어요)', stock), field('찾는 말', words), h('div', { class: 'ml-two' }, field('양 (단위 가격 계산)', amount), field('단위', unit)), field('준비 시간(분)', prep)),
+    h('section', { class: 'sheet' }, h('h3', {}, '사진'), photos, h('h3', {}, '기본 정보'), field('상품 이름', name), field('분류', cat), subs, h('div', { class: 'ml-two' }, field('정상가', price), field('할인가', sale)), field('재고 (옵션이 있으면 조합마다 적어요)', stock), field('찾는 말', words), h('div', { class: 'ml-two' }, field('양 (단위 가격 계산)', amount), field('단위', unit)), field('준비 시간(분)', prep)),
     h('section', { class: 'sheet' }, h('h3', {}, '옵션'), opts), h('section', { class: 'sheet' }, h('h3', {}, '타임딜 (선택)'), h('div', { class: 'ml-two' }, dealPrice, dealHours)),
     h('section', { class: 'sheet' }, h('h3', {}, '상세 페이지'), editor), h('section', { class: 'sheet' }, h('h3', {}, '상품 정보'), facts), errors,
     btn('판매 시작', 'btn--block btn--lg', () => save('open')), btn('임시 저장', 'btn--ghost btn--block', () => save('draft')), old?.id ? btn('상품 지우기', 'btn--ghost btn--block', async () => { if (!confirm(tr('이 상품을 지울까요? 되돌릴 수 없어요.'))) return; await mall.removeItem(p.id); back(); }) : null);

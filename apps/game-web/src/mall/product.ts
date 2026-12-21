@@ -7,7 +7,7 @@ export const UNITS = ['g', 'ml', '개', '매', 'm'] as const;
 export interface Variant { key: string; add: number; stock: number }
 export interface Deal { price: number; from: number; until: number }
 export interface Product {
-  id: string; shopId: string; name: string; category: Category; price: number; sale: number; photos: string[];
+  id: string; shopId: string; name: string; category: Category; /** 대·중·소. 한 단계뿐이면 없다 */ categoryPath?: string[]; price: number; sale: number; photos: string[];
   options: { name: string; values: string[] }[]; variants: Variant[]; stock: number; keywords: string[];
   unit: { amount: number; unit: (typeof UNITS)[number] } | null; page: Block[]; facts: [string, string][];
   status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; at: number; sold: number; stars: number; reviews: number;
@@ -29,12 +29,16 @@ const ILLEGAL = /담배|전자\s*담배|니코틴|주류|소주|맥주|와인|�
 export function variantKeys(options: Product['options']): string[] {
   return options.reduce<string[]>((keys, o) => keys.flatMap((k) => o.values.map((v) => k ? `${k} / ${v}` : v)), ['']).filter(Boolean);
 }
+/** 대분류 → 중분류 → 소분류. 서버가 준다 */
+export type Tree = Record<string, Record<string, string[]>>;
+/** 고른 상품들에 실제로 있는 다음 단계 이름 */
+export const nextSteps = (list: readonly Product[], path: readonly string[]) => [...new Set(list.flatMap((p) => { const c = p.categoryPath; return c && c.length > path.length && path.every((x, i) => c[i] === x) ? c[path.length]! : []; }))];
 export function cleanProduct(v: unknown): Product {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const options = (Array.isArray(o.options) ? o.options : []).slice(0, 2).flatMap((x: Record<string, unknown>) => { const name = line(x?.name, 20), values = [...new Set((Array.isArray(x?.values) ? x.values : []).map((y) => line(y, 30).replaceAll(' / ', '/')).filter(Boolean))].slice(0, 20); return name && values.length ? [{ name, values }] : []; });
   const given = new Map((Array.isArray(o.variants) ? o.variants : []).map((x: Record<string, unknown>) => [String(x?.key), x]));
   const unit = o.unit as Product['unit'], deal = o.deal as Deal | null, price = int(o.price, 0, WON, 0);
-  return { id: line(o.id, 40), shopId: line(o.shopId, 40), name: line(o.name, 200), category: CATEGORIES.includes(o.category as Category) ? o.category as Category : '생활', price, sale: int(o.sale, 0, WON, 0),
+  return { id: line(o.id, 40), shopId: line(o.shopId, 40), name: line(o.name, 200), category: CATEGORIES.includes(o.category as Category) ? o.category as Category : '생활', ...(Array.isArray(o.categoryPath) && o.categoryPath.length > 1 && o.categoryPath[0] === o.category ? { categoryPath: o.categoryPath.slice(0, 3).map((x) => line(x, 20)) } : {}), price, sale: int(o.sale, 0, WON, 0),
     photos: (Array.isArray(o.photos) ? o.photos : []).filter((x): x is string => typeof x === 'string' && PHOTO.test(x)).slice(0, 10), options,
     variants: variantKeys(options).slice(0, 100).map((key) => { const x = given.get(key); return { key, add: int(x?.add, -WON, WON, 0), stock: int(x?.stock, 0, 99_999, 0) }; }),
     stock: int(o.stock, 0, 99_999, 0), keywords: [...new Set((Array.isArray(o.keywords) ? o.keywords : []).map((x) => line(x, 20)).filter(Boolean))].slice(0, 20),
@@ -92,10 +96,10 @@ export function matches(p: Product, q: string, shop = '') {
   const words = q.trim().split(/\s+/).filter(Boolean), all = flat([p.name, p.category, shop, ...p.keywords].join('|')), cho = chosung(all);
   return words.every((w) => { const x = flat(w); return all.includes(x) || (/^[ㄱ-ㅎ]+$/.test(x) && cho.includes(x)); });
 }
-export interface Query { q: string; category: string; min: number; max: number; stock: boolean; off: boolean; sort: 'new' | 'low' | 'high' | 'sold' | 'stars' }
+export interface Query { q: string; category: string; /** 중분류와 소분류 */ sub?: string[]; min: number; max: number; stock: boolean; off: boolean; sort: 'new' | 'low' | 'high' | 'sold' | 'stars' }
 export function findProducts(list: readonly Product[], q: Query, shops: ReadonlyMap<string, Pick<Shop, 'name'>>, now: number): Product[] {
   const by: Record<Query['sort'], (a: Product, b: Product) => number> = { new: (a, b) => b.at - a.at, low: (a, b) => priceOf(a, now) - priceOf(b, now), high: (a, b) => priceOf(b, now) - priceOf(a, now), sold: (a, b) => b.sold - a.sold, stars: (a, b) => b.stars - a.stars || b.reviews - a.reviews };
-  return list.filter((p) => { const v = priceOf(p, now); return p.status === 'open' && (!q.category || p.category === q.category) && v >= q.min && (!q.max || v <= q.max) && (!q.stock || stockOf(p) > 0) && (!q.off || percentOff(p, now) > 0) && matches(p, q.q, shops.get(p.shopId)?.name); }).sort(by[q.sort]);
+  return list.filter((p) => { const v = priceOf(p, now); return p.status === 'open' && (!q.category || p.category === q.category) && (q.sub ?? []).every((x, i) => p.categoryPath?.[i + 1] === x) && v >= q.min && (!q.max || v <= q.max) && (!q.stock || stockOf(p) > 0) && (!q.off || percentOff(p, now) > 0) && matches(p, q.q, shops.get(p.shopId)?.name); }).sort(by[q.sort]);
 }
 
 /* ── 장바구니 ── */

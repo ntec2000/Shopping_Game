@@ -51,3 +51,6 @@
 
 1. `GET /v1/mall/mine`에 `"can": ["personal", "shipping"]`을 더한다. `personal`이 있으면 판매자 유형을, `shipping`이 있으면 배송비 칸을 보여 준다. 가게가 아직 없는 사람에게도 보낸다.
 2. 배송 주문에만 `talk`(상대의 톡 번호, `kg_matrix_accounts.matrix_user_id`)을 더한다. 손님의 `GET /v1/orders`에는 가게 주인의 번호, 가게의 `GET /v1/mall/mine`의 주문에는 손님의 번호. 취소와 탈퇴한 주문에는 보내지 않는다. 자세한 주소를 1:1 대화로 보내려면 꼭 필요하므로, 이것이 없으면 `can`에 `shipping`을 넣지 않는다. 공개 가게 목록에는 넣지 않는다.
+3. 총괄 관리자의 전체 주문: `GET /v1/mall/review/orders`. 응답과 조건은 `/v1/admin/all-orders`와 같고, 권한은 `/v1/mall/review`와 같게(톡 앱의 관리자 목록) 확인한다. 톡 서버에는 `/admin/` 화면이 없어 기존 관리자 로그인을 쓸 수 없기 때문이다. 이 주소가 없으면 화면에서 칸을 숨긴다.
+
+사진 후기와 분류 화면은 0038 서버면 그대로 켜진다(상품 상세의 `categoryPath`와 `/v1/mall/categories`로 알아본다).

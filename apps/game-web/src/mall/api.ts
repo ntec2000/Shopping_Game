@@ -1,10 +1,10 @@
 /** 쇼핑몰 서버와 주고받는 것. 서버 약속은 docs/API-MALL.md */
 import { api } from '../api/index.ts';
 import type { Shipping } from './ship.ts';
-import type { CartLine, Product, Shop } from './product.ts';
+import type { CartLine, Product, Shop, Tree } from './product.ts';
 
 export interface Front { now: number; shops: Shop[]; products: Product[]; coupons: string[] }
-export interface Review { id: string; name: string; stars: number; text: string; option: string; at: number }
+export interface Review { id: string; name: string; stars: number; text: string; option: string; at: number; photos?: string[] }
 export interface Ask { id: string; productId: string; name: string; text: string; secret: boolean; mine: boolean; at: number; answer: string }
 export interface Detail { product: Product; shop: Shop; reviews: Review[]; asks: Ask[]; canReview: boolean }
 export interface MallOrder { id: string; shopId: string; storeName: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; off: number; pickupAt: string | null; pickupCode: string | null; status: string; createdAt: string; memo: string; shipping?: Shipping | null; /** 상대의 톡 번호. 배송 주문에만 온다 */ talk?: string }
@@ -13,7 +13,7 @@ const get = <T>(path: string) => api.raw<T>('GET', `/v1/mall${path}`), post = <T
 export const mall = {
   front: () => get<Front>(''), item: (id: string) => get<Detail>(`/items/${encodeURIComponent(id)}`), mine: () => get<Mine>('/mine'),
   saveShop: (s: Shop) => post<Shop>('/shop', s), saveItem: (p: Product) => post<Product>('/items', p), removeItem: (id: string) => post(`/items/${id}/remove`), photo: (image: string) => post<{ src: string }>('/photos', { image }),
-  claim: (id: string) => post(`/coupons/${id}/claim`), ask: (id: string, text: string, secret: boolean) => post(`/items/${id}/ask`, { text, secret }), answer: (id: string, text: string) => post(`/asks/${id}/answer`, { text }), review: (id: string, stars: number, text: string) => post(`/items/${id}/review`, { stars, text }),
+  claim: (id: string) => post(`/coupons/${id}/claim`), ask: (id: string, text: string, secret: boolean) => post(`/items/${id}/ask`, { text, secret }), answer: (id: string, text: string) => post(`/asks/${id}/answer`, { text }), review: (id: string, stars: number, text: string, photos: string[]) => post(`/items/${id}/review`, { stars, text, ...(photos.length ? { photos } : {}) }), categories: () => get<{ tree: Tree }>('/categories'),
   order: (o: { shopId: string; lines: CartLine[]; couponId: string; expectTotal: number; pickupAt?: string; shipping?: { zip: string }; memo: string }) => post<MallOrder>('/orders', o), move: (id: string, action: string, body: object = {}) => post<MallOrder>(`/orders/${id}/${action}`, body),
 };
 const CART = 'kkb-mall-cart', SEEN = 'kkb-mall-seen', LIKE = 'kkb-mall-like';
