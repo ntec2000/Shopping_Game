@@ -138,9 +138,14 @@ $check($tryCoupon([$first,$free],9000)[0]===409 && $tryCoupon($tier,16000)[0]===
 $check($r($buyer,'POST',$route,$order(['couponId'=>$free]))[0]===409,'픽업 배송 할인 거절');
 $intro = $tryCoupon($first,16000)[1];
 $check($intro['off']===1000 && !$benefits()['first'],'첫 구매 할인과 무료 기준 재계산');
+$half = ['itemId'=>$id,'key'=>'작음','qty'=>1];
+$halfFirst = $r($seller,'POST',"$route/{$intro['id']}/partial",['expectTotal'=>11000]+$half)[1];
+$check($halfFirst['total']===11000 && $halfFirst['off']===1000 && $stock()['작음']===2,'첫 구매 할인 부분 취소');
 $r($buyer,'POST',"$route/{$intro['id']}/cancel",[]);
 $zero = $tryCoupon($free,10000)[1];
 $check($zero['off']===4000 && $zero['total']===10000 && $tryCoupon($first,16000)[0]===409,'지역 배송비 전액 할인과 첫 구매 재검사');
+$halfFree = $r($seller,'POST',"$route/{$zero['id']}/partial",['expectTotal'=>5000]+$half)[1];
+$check($halfFree['total']===5000 && $halfFree['off']===7000 && $halfFree['shipping']['total']===7000,'남은 주문 무료 배송 재계산');
 $r($buyer,'POST',"$route/{$zero['id']}/cancel",[]);
 $check($benefits()['first'],'취소 시 구매 자격 복구');
 $buyerOrders = fn() => array_column($r($buyer,'GET','/v1/orders')[1]['rows'],null,'id');
@@ -150,6 +155,27 @@ $check(!str_contains(json_encode($front),$sellerMx), '공개 목록에서 판매
 $cancelId = $r($buyer,'POST',$route,$cart)[1]['id'];
 $check($r($buyer,'POST',"$route/$cancelId/cancel",[])[0] === 200
     && !array_key_exists('talk',$sellerOrders()[$cancelId]) && !array_key_exists('talk',$buyerOrders()[$cancelId]), '취소한 배송 주문 양쪽 톡 숨김');
+$sellerGet = fn($p,$q=[])=>$app->handle(new Request('GET','/v1/mall/'.$p,['origin'=>$origin,'cookie'=>$seller],'',$q));
+$bulk = fn($type,$rows,$k=null)=>$r($seller,'POST',"/v1/mall/bulk/$type",['rows'=>$rows],$k);
+$rows = array_fill(0,200,[]);
+$check($bulk('items',[...$rows,[]])[0]===422 && $bulk('items',[])[0]===422,'일괄 입력 수 제한');
+$rows[199] = ['status'=>'hidden','name'=>'묶음 시험']+$item;
+$batchKey = 'batch-'.bin2hex(random_bytes(10));
+$batch = $bulk('items',$rows,$batchKey);
+$check($batch[0]===200 && count($batch[1]['rows'])===200 && !$batch[1]['rows'][0]['ok'] && $batch[1]['rows'][199]['ok']
+    && $batch===$bulk('items',$rows,$batchKey),'200줄 선택 반영과 재시도');
+$cutId = $r($buyer,'POST',$route,$cart)[1]['id'];
+$alerts = $sellerGet('alerts',['threshold'=>'1'])[1];
+$check(in_array($cutId,$alerts['orders'],true) && in_array(['itemId'=>$id,'key'=>'작음','stock'=>1],$alerts['stock'],true)
+    && $sellerGet('alerts',['threshold'=>'101'])[0]===422,'새 주문과 옵션 재고 알림');
+$part = ['itemId'=>$id,'key'=>'작음','qty'=>1,'expectTotal'=>12000];
+$cut = fn($cookie,$body,$k=null)=>$r($cookie,'POST',"$route/$cutId/partial",$body,$k);
+$check($cut($buyer,$part)[0]===404 && $cut($seller,['expectTotal'=>9000]+$part)[0]===409 && $stock()['작음']===1,'부분 취소 권한과 금액');
+$cutKey = 'cut-'.bin2hex(random_bytes(10));
+$changed = $cut($seller,$part,$cutKey);
+$check($changed[0]===200 && $changed[1]['total']===12000 && $changed[1]['shipping']['base']===3000
+    && $cut($seller,$part,$cutKey)===$changed && $stock()['작음']===2,'부분 취소 재고와 배송비 재계산');
+$check($cut($seller,$part)[0]===409 && $r($buyer,'POST',"$route/$cutId/cancel",[])[0]===200 && $stock()['작음']===3,'나머지만 전체 취소');
 $shipment = $r($buyer,'POST',$route,$cart)[1];
 $check($shipment['total'] === 14000 && $shipment['pickupCode'] === null && $shipment['shipping']['base'] === 0,'기준액 무료와 제주 추가');
 $sid = $shipment['id'];
@@ -163,12 +189,17 @@ $change = fn($who,$act,$data=[]) => $r($who,'POST',"$route/{$shipment['id']}/$ac
 $check($change($other,'accept')[0] === 404 && $change($seller,'accept')[0] === 200,'판매자만 접수');
 $check($change($seller,'ready')[0] === 409 && $change($seller,'ship')[0] === 422,'매장 수령 및 빈 송장 금지');
 $bill = ['carrier'=>'cj','no'=>'001234567890'];
-$check($change($seller,'ship',$bill)[1]['shipping']['parcel'] === $bill && $change($buyer,'cancel')[0] === 409,'발송 후 취소 차단');
+$labels = $bulk('shipments',[['id'=>$sid]+$bill,['id'=>$sid]+$bill])[1]['rows'];
+$check($labels[0]['ok'] && !$labels[1]['ok'],'중복 발송 방지');
+$check($buyerOrders()[$sid]['shipping']['parcel'] === $bill && $change($buyer,'cancel')[0] === 409,'발송 후 취소 차단');
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'exchange',['reason'=>'사이즈'])[0] === 200,'교환 접수');
 $check($change($seller,'reship',$bill)[0] === 409 && $change($seller,'reship',['no'=>'009876543210']+$bill)[0] === 200,'교환 새 송장');
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'return',['reason'=>'파손'])[0] === 200,'반품 접수');
 $check($change($seller,'deny',['reason'=>'확인 요청'])[1]['status'] === 'delivered' && $stock()['작음'] === 1,'반품 거절 재고 유지');
 $check($benefits()['spent']===14000,'배송 완료 주문 누적액');
+$today = gmdate('Y-m-d',time()+32400);
+$check($sellerGet('sales',['from'=>$today,'to'=>$today])[1]['rows']===[['date'=>$today,'count'=>1,'total'=>14000]],'한국 날짜 매출');
+$check($sellerGet('sales',['from'=>'2026-01-01','to'=>'2026-04-03'])[0]===422 && $sellerGet('sales',['from'=>'2026-02-30','to'=>$today])[0]===422,'매출 기간 제한');
 $graded = $r($buyer,'POST',$route,$order(['couponId'=>$tier,'lines'=>[['id'=>$id,'key'=>'큼','qty'=>1]],'expectTotal'=>6000]))[1];
 $check(($graded['off']??0)===1000,'등급 할인');
 $r($buyer,'POST',"$route/{$graded['id']}/cancel",[]);

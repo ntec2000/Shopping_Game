@@ -1357,6 +1357,59 @@ paths:
   /v1/auctions: { get: { summary: 경매 상품 목록, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Auction' } } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/game/config: { get: { summary: 쿨다운·아이템 비용 (app_config), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rounds: { post: { summary: 라운드 생성 (사용자당 진행 중 1개), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [auctionId, bidPrice], properties: { auctionId: { type: string }, bidPrice: { $ref: '#/components/schemas/Money' } } } } } }, responses: { '201': { description: 생성, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/showcase:
+    get:
+      summary: "공개 배너와 기획전"
+      parameters: []
+      responses: {"200":{"description":"banners, events"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/review/showcase:
+    get:
+      summary: "관리자 기획전 조회"
+      parameters: []
+      responses: {"200":{"description":"banners, events"},"default":{"$ref":"#/components/responses/Error"}}
+    post:
+      summary: "관리자 기획전 교체"
+      parameters: [{"$ref":"#/components/parameters/Idem"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["banners","events"],"properties":{"banners":{"type":"array","maxItems":10,"items":{"type":"object","required":["title","image","itemId"],"properties":{"title":{"type":"string"},"image":{"type":"string"},"itemId":{"type":"string"}},"additionalProperties":false}},"events":{"type":"array","maxItems":10,"items":{"type":"object","required":["title","itemIds"],"properties":{"title":{"type":"string"},"itemIds":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":50}},"additionalProperties":false}}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"banners, events"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/suggest:
+    get:
+      summary: "상품명 추천"
+      parameters: [{"name":"q","in":"query","required":false,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"rows 상품명 최대 10개"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/benefits:
+    get:
+      summary: "가게별 할인 자격"
+      parameters: [{"name":"shopId","in":"query","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"first, spent"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/alerts:
+    get:
+      summary: "판매자 새 주문과 재고 부족"
+      parameters: [{"name":"threshold","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":100,"default":5}}]
+      responses: {"200":{"description":"orders, stock"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/sales:
+    get:
+      summary: "한국 주문일 기준 수령 매출"
+      parameters: [{"name":"from","in":"query","required":true,"schema":{"type":"string","format":"date"}},{"name":"to","in":"query","required":true,"schema":{"type":"string","format":"date"}}]
+      responses: {"200":{"description":"rows 날짜별 건수와 금액"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/bulk/items:
+    post:
+      summary: "상품 일괄 등록"
+      parameters: [{"$ref":"#/components/parameters/Idem"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"rows 행별 결과"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/bulk/shipments:
+    post:
+      summary: "송장 일괄 등록"
+      parameters: [{"$ref":"#/components/parameters/Idem"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","required":["id","carrier","no"],"properties":{"id":{"type":"string"},"carrier":{"type":"string"},"no":{"type":"string"}},"additionalProperties":false}}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"rows 행별 결과"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/orders/{id}/partial:
+    post:
+      summary: "판매자 부분 취소"
+      parameters: [{"$ref":"#/components/parameters/Idem"},{"$ref":"#/components/parameters/Id"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["itemId","key","qty","expectTotal"],"properties":{"itemId":{"type":"string"},"key":{"type":"string"},"qty":{"type":"integer","minimum":1},"expectTotal":{"type":"integer","minimum":0}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"재계산한 주문"},"default":{"$ref":"#/components/responses/Error"}}
   /v1/mall: { get: { summary: 쇼핑몰 첫 화면 (자세한 모양은 API-MALL.md), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/items/{id}: { get: { summary: 상품 하나, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/mine:
