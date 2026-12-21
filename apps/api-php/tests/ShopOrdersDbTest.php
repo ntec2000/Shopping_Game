@@ -93,6 +93,24 @@ $call($seller, "$path/done", []);
 $call($buyer, "$path/return", ['reason' => '파손']);
 $check($call($seller, "$path/approve", [])['refunded'] === 7000, '반품 금액');
 $call($seller, "$path/approve", [], 409);
+// 격리 DB에서만 쓰는 관리자 세션
+$app->admin->user = 'qa';
+$app->admin->secret = bin2hex(random_bytes(24));
+$app->admin->passHash = password_hash(bin2hex(random_bytes(12)), PASSWORD_DEFAULT);
+$app->admin->totpSecret = bin2hex(random_bytes(12));
+$enc = fn($raw)=>rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+$payload = $enc(json_encode(['u'=>'qa','exp'=>time()+60,'h'=>substr(hash('sha256',$app->admin->passHash),0,12)]));
+$adminCookie = 'kg_admin='.$payload.'.'.$enc(hash_hmac('sha256','admin|'.$payload,$app->admin->secret,true));
+$visibility = fn($hide,$key)=>$app->handle(new Request('POST','/v1/admin/shop-orders/gift-visibility',
+    ['origin'=>$origin,'cookie'=>$adminCookie,'x-kg-admin'=>'1','idempotency-key'=>$key],
+    json_encode(['shop'=>$shop,'goods'=>'item1','hidden'=>$hide])));
+$k = Game::uuid();
+$check($visibility(true,'')[0]===422 && $visibility(true,$k)[0]===200,'상품 숨김 요청 번호');
+$check($call($buyer,"$base/hidden-gifts",null,200,null,['shop'=>$shop])['goods']===['item1'],'숨긴 상품 목록');
+$check($call($buyer,$base,['channel'=>'gift','gift'=>$recipient]+$body,409)['code']==='GIFT_HIDDEN','숨긴 상품 선물 차단');
+$check($visibility(false,Game::uuid())[0]===200 && $visibility(true,$k)[0]===200,'숨김 취소 후 이전 요청 재시도');
+$call($buyer,'/v1/admin/reward-blocks',null,401);
+$check(isset($call($adminCookie,'/v1/admin/reward-blocks')['rows']),'관리자 차단 목록');
 $gift = $call($buyer, $base, ['channel' => 'gift', 'gift' => $recipient] + $body);
 $giftPath = "$base/{$gift['id']}";
 $call($seller, "$giftPath/accept", []);
@@ -107,6 +125,17 @@ $stats = $summary['rows'][0]['channels'];
 $check($stats['parcel']['back'] === 7000 && $stats['parcel']['won'] === 0 && $stats['parcel']['n'] === 0, '반품은 매출에서 제외');
 $check($stats['gift']['won'] === 7000 && $stats['gift']['n'] === 1 && $stats['gift']['back'] === 0, '선물 매출');
 
+foreach (['delivery','trip'] as $channel) {
+    $extra = $call($buyer,$base,['channel'=>$channel]+$body);
+    $listing = $call($adminCookie,'/v1/admin/shop-orders',query:['shop'=>$shop,'channel'=>$channel]);
+    $check($listing['orders'][0]['id']===$extra['id'] && $listing['orders'][0]['buyer']==='bu***','관리자 유형별 조회와 구매자 가림');
+    $call($buyer,"$base/{$extra['id']}/cancel",[]);
+}
+$beforeViews = (int)$db->one("SELECT COUNT(*) n FROM kg_admin_audit WHERE action='shop-order.view'")['n'];
+$detail = $call($adminCookie,"/v1/admin/shop-orders/{$gift['id']}");
+$check($detail['buyer']==='bu***' && (int)$db->one("SELECT COUNT(*) n FROM kg_admin_audit WHERE action='shop-order.view'")['n']===$beforeViews+1,'관리자 상세 조회 감사');
+$returns = $call($adminCookie,'/v1/admin/shop-orders',query:['shop'=>$shop,'state'=>'refunded']);
+$check($returns['orders'][0]['refunded']===7000,'관리자 반품 조회');
 $gifts = Kkb\Services\AdminOrderList::page($db, ['source'=>'talk','channel'=>'gift','limit'=>'1']);
 $check(count($gifts['rows']) === 1 && $gifts['rows'][0]['channel'] === 'gift', '통합 조회 선물');
 $check(!array_intersect(['buyer_id','recipient_id','parcel_no'],array_keys($gifts['rows'][0])), '개인 정보 최소화');

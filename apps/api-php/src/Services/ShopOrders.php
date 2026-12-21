@@ -41,6 +41,28 @@ final class ShopOrders
         return ['shop'=>$shop['id']];
     }
 
+    public function hiddenGifts(mixed $shop): array
+    {
+        if (!is_string($shop) || !preg_match('/^[a-f0-9-]{36}$/D', $shop)) throw ApiError::notFound();
+        return ['goods'=>array_column($this->db->all('SELECT goods FROM kg_hidden_gifts WHERE shop_id=? ORDER BY goods', [$shop]), 'goods')];
+    }
+
+    public function visibility(array $body): array
+    {
+        $shop = $body['shop'] ?? null;
+        $goods = $body['goods'] ?? null;
+        $hidden = $body['hidden'] ?? null;
+        if (count($body)!==3 || !is_string($shop) || !is_string($goods) || !is_bool($hidden)
+            || !preg_match('/^[^\p{Cc}]{1,255}$/uD', $goods) || trim($goods)!==$goods || !preg_match('/\S/u',$goods)) {
+            throw new ApiError(400, 'BAD_GIFT', '가게와 상품 번호를 확인해 주세요.');
+        }
+        if (!$this->db->one('SELECT 1 FROM kg_talk_shops WHERE id=? FOR UPDATE', [$shop])) throw ApiError::notFound();
+        $this->db->run($hidden
+            ? 'INSERT INTO kg_hidden_gifts (shop_id,goods) VALUES (?,?) ON DUPLICATE KEY UPDATE goods=VALUES(goods)'
+            : 'DELETE FROM kg_hidden_gifts WHERE shop_id=? AND goods=?', [$shop,$goods]);
+        return compact('shop','goods','hidden');
+    }
+
     public function create(string $uid, array $body): array
     {
         $b = ShopOrderRules::create($body);
@@ -49,6 +71,11 @@ final class ShopOrders
         if ($shop['owner_id'] === $uid) throw new ApiError(409, 'SELF_ORDER', '내 가게에는 주문할 수 없어요.');
         $recipient = null;
         if ($b['gift'] !== null) {
+            $goods = array_column($b['lines'], 'goods');
+            $marks = implode(',',array_fill(0,count($goods),'?'));
+            if ($this->db->one("SELECT 1 FROM kg_hidden_gifts WHERE shop_id=? AND goods IN ($marks) LIMIT 1 FOR UPDATE", [$b['shop'],...$goods])) {
+                throw ApiError::conflict('GIFT_HIDDEN', '선물할 수 없는 상품이 있어요.');
+            }
             $recipient = $this->db->one('SELECT user_id FROM kg_matrix_accounts WHERE matrix_user_id=?', [$b['gift']])['user_id']
                 ?? throw ApiError::notFound('선물 받을 계정을 찾을 수 없어요.');
         }

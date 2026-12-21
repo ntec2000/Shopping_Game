@@ -68,6 +68,14 @@ final class Admin
         if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
         $b = fn () => $req->json();
         $q = $req->query;
+        if ($m === 'GET' && $p === '/v1/admin/reward-blocks') {
+            return [200, $this->vd()->blocks()];
+        }
+        if ($m === 'POST' && $p === '/v1/admin/shop-orders/gift-visibility') {
+            if ((int)$this->cfg->get('features.shoporders') !== 1) throw ApiError::notFound();
+            if (!$req->header('idempotency-key')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED','요청 번호가 필요해요.');
+            return [200, $this->moderationWrite($req, 'gift.visibility', fn()=>(new ShopOrders($this->db))->visibility($b()))];
+        }
         if ($m === 'GET' && $p === '/v1/admin/all-orders') {
             $result = AdminOrderList::page($this->db, $q);
             $this->audit('orders.list');

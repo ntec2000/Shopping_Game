@@ -234,6 +234,10 @@ final class App
             }
             return [200, $fn($uid, '')];
         } catch (ApiError $e) {
+            if ($req->method === 'POST' && str_starts_with($req->path, '/v1/videos/sessions')) {
+                try { $this->videos->blocked($e->codeName); }
+                catch (\Throwable) { error_log('[kg-api] video block log unavailable'); }
+            }
             $headers = $e->retryAfterMs ? ['Retry-After' => (string) max(1, (int) ceil($e->retryAfterMs / 1000))] : [];
             return [$e->status, ['code' => $e->codeName, 'message' => $e->getMessage()] + ($e->retryAfterMs ? ['retryAfterMs' => $e->retryAfterMs] : []), $headers];
         } catch (\Throwable $e) {
@@ -299,6 +303,7 @@ final class App
             ['POST', '#^/v1/talk-shops$#D', fn ($u) => $orders()->register($u, $body(), $this->admin->talk ?? new Services\TalkRelay('', ''))],
             ['POST', '#^/v1/shop-orders$#D', fn ($u) => $orders()->create($u, $body())],
             ['GET', '#^/v1/shop-orders$#D', fn ($u) => $orders()->listing($u, $req->query)],
+            ['GET', '#^/v1/shop-orders/hidden-gifts$#D', fn ($u) => $orders()->hiddenGifts($req->query['shop'] ?? null)],
             ['GET', '#^/v1/shop-orders/summary$#D', fn ($u) => $orders()->summary($u, $req->query)],
             ['GET', '#^/v1/shop-orders/([1-9][0-9]{0,18})$#D', fn ($u,$k,$a) => $orders()->detail($u, $a)],
             ['POST', '#^/v1/shop-orders/([1-9][0-9]{0,18})/([a-z]+)$#D', fn ($u,$k,$a,$action) => $orders()->move($u, $a, $action, $body())],

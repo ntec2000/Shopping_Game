@@ -809,6 +809,41 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderSummary' } } } }
         default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/hidden-gifts:
+    get:
+      summary: 선물 목록에서 제외할 상품 번호
+      parameters:
+        - { name: shop, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: goods 배열 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders/gift-visibility:
+    post:
+      summary: 관리자 선물 상품 숨김 및 복원
+      parameters:
+        - { $ref: '#/components/parameters/Idem' }
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [shop, goods, hidden]
+              properties:
+                shop: { type: string, format: uuid }
+                goods: { type: string, minLength: 1, maxLength: 255 }
+                hidden: { type: boolean }
+      responses:
+        '200': { description: 'shop, goods, hidden' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/reward-blocks:
+    get:
+      summary: 최근 30일 영상 적립 차단 내역 최대 100건
+      responses:
+        '200': { description: 'rows에 at, reason, ipHash' }
+        default: { $ref: '#/components/responses/Error' }
   /v1/admin/shop-orders:
     get:
       summary: 전체 주문 조회 (구매자 식별 정보 일부 숨김)

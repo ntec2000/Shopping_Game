@@ -61,6 +61,12 @@
 - 한 사람이 동시에 두 개를 보면 하나만 인정한다.
 - 막힌 시도는 이유와 함께 남기고, 관리자가 최근 100건을 볼 수 있다(`GET /v1/admin/reward-blocks`). 접속 주소는 원래 값 대신 열쇠를 섞은 해시로 30일만 둔다.
 
+## 1802 관리자 보완 (시험 전용, 0041)
+
+- GET /v1/admin/reward-blocks → {rows:[{at,reason,ipHash}]}. 최근 30일 안에 막힌 영상 적립 시도 100개. at은 밀리초, ipHash는 키가 없거나 접속 주소를 확인하지 못하면 null. 매일 db/maintenance/purge_reward_blocks.sql 실행.
+- GET /v1/shop-orders/hidden-gifts?shop=가게번호 → {goods:[상품번호]}. 선물 목록에서 뺄 번호들이다.
+- POST /v1/admin/shop-orders/gift-visibility 본문과 응답은 {shop,goods,hidden}. 관리자 로그인, X-KG-Admin과 Idempotency-Key 필수. 숨긴 상품이 든 새 선물 주문은 409 GIFT_HIDDEN. 과거 주문·반품은 유지한다.
+
 ## 끝났다고 볼 기준
 
 격리한 시험 DB에서 ① 상태 표의 되는 일과 안 되는 일 전부 ② 다른 사람의 주문 읽기와 바꾸기가 404 ③ 같은 `Idempotency-Key` 두 번 ④ 동시에 취소와 받기 ⑤ 금액 바꿔 보내기 ⑥ SQL 설치와 되돌리기가 통과하고, `docs/openapi.yaml`에 주소가 적혀 있으면 끝입니다.
