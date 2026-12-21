@@ -2,8 +2,12 @@ import { markedUnread, roomHidden } from './list-settings.ts';
 import '../talk.css';
 import '../frame.css';
 import '../guard.css';
+import '../invite.css';
 import { h, set, toast, withBusy, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { copyHere, insideApp } from '../ui/install.ts';
+import { talkOnly } from '../ui/features.ts';
+import { heldInvite } from '../ui/access-gate.ts';
 import { loading } from '../pages/common.ts';
 import { legalLinks } from '../market/widgets.ts';
 import { watchReminders } from './remind.ts';
@@ -124,7 +128,8 @@ function loginForm(): HTMLElement {
   const keep = h('input', { type: 'checkbox', checked: keepOn(), onchange: () => setKeep(keep.checked) });
   const form = h('form', { class: 'sheet talk-login' },
     h('img', { class: 'talk-login__logo', src: './kkakkaba-symbol.svg', alt: '' }), h('h2', {}, '까까바톡 로그인'),
-    kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
+    insideApp() ? h('div', { class: 'talk-care', role: 'note' }, h('p', {}, '다른 앱 안에서 열려 있어요. 구글 로그인이 안 되면 주소를 복사해 크롬이나 사파리에서 열어 주세요.'), h('button', { class: 'btn btn--sm', type: 'button', onclick: () => void copyHere() }, '주소 복사')) : heldInvite() ? h('p', { class: 'talk-care' }, '초대를 받으셨어요. 로그인하면 이어서 안내해 드려요.') : null,
+    kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
     socialLoginPreview(), h('p', { class: 'talk-login__or' }, h('span', {}, '또는')),
     h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);

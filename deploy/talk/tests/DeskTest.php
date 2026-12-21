@@ -50,7 +50,7 @@ $check($run('notice', ['title' => '점검 안내', 'body' => "첫 줄\n둘째\x0
 foreach ([['title' => '', 'body' => 'x', 'to' => 'all'], ['title' => str_repeat('가', 61), 'body' => 'x', 'to' => 'all'], ['title' => 'x', 'body' => str_repeat('가', 601), 'to' => 'all'], ['title' => 'x', 'body' => 'x', 'to' => 'me'], ['title' => '  ', 'body' => 'x', 'to' => 'all']] as $q) $check($run('notice', $q)[0] === 422, '틀린 공지 거절');
 $check($run('notice', ['title' => str_repeat('가', 60), 'body' => str_repeat('가', 600), 'to' => 'all'])[0] === 200, '가장 긴 공지');
 $open = json_decode(json_encode(Desk::open($dir)), true);
-$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
+$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'talkOnly', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
 $check($run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 200 && $run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 404 && count(Desk::open($dir)['notices']) === 2, '공지 지우기');
 
 $check($run('policy', $plan, 'minsu')[1]['code'] === 'OWNER_ONLY', '정책은 총관리자만');

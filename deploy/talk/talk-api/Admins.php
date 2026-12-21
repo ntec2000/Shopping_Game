@@ -99,7 +99,7 @@ final class Admins
             foreach (glob($d . '/*.json') ?: [] as $f) { $v = json_decode((string) @file_get_contents($f), true); if (($v['day'] ?? null) === gmdate('Ymd', $now) && is_int($v['count'] ?? null)) $ai += $v['count']; }
         }
         $wait = $x['review'] ? count(array_filter($this->rooms()['shops'] ?? [], fn ($s) => $s['state'] === 'wait')) : 0;
-        return [200, $o + ['week' => $new === null ? null : $week, 'today' => $seen === null ? null : count($seen), 'aiToday' => $ai, 'shopsWaiting' => $wait, 'helpsWaiting' => Care::waiting($this->cfg['dir']), 'tips' => Care::tips($this->cfg['dir'], $now), 'policy' => ['ai' => $x['ai'], 'review' => $x['review'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words']]]];
+        return [200, $o + ['week' => $new === null ? null : $week, 'today' => $seen === null ? null : count($seen), 'aiToday' => $ai, 'shopsWaiting' => $wait, 'helpsWaiting' => Care::waiting($this->cfg['dir']), 'tips' => Care::tips($this->cfg['dir'], $now), 'policy' => ['ai' => $x['ai'], 'review' => $x['review'], 'talkOnly' => $x['talkOnly'], 'inviteOnly' => $x['inviteOnly'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words']]]];
     }
     /** 이 시각 뒤의 값(밀리초)만. shortcut: 최근 1,000명까지만 센다, 하루 가입이나 사용자가 그보다 많아지면 DB에서 센다 @return ?list<int> */
     private function since(string $by, int $ms): ?array
@@ -175,7 +175,7 @@ final class Admins
                 if (($r = $this->rooms()) === null) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
                 foreach ($r['shops'] as $s) $was[$s['room']] = 'ok';
             }
-            Desk::edit($dir, fn (array $x) => ['shops' => $x['shops'] + $was] + $p + $x);
+            Desk::edit($dir, fn (array $x) => ['shops' => $x['shops'] + $was, 'inviteSince' => ($p['inviteOnly'] ?? false) && !$x['inviteOnly'] ? $now : $x['inviteSince']] + $p + $x); // 켜기 전에 가입한 사람은 그대로 쓴다
             return $done();
         }
         if ($do === 'shop') {

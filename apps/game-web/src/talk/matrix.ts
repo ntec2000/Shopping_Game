@@ -108,6 +108,12 @@ const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|co
 /** 방 일정·앨범은 누구나 올린다. events를 주면 서버 기본값이 통째로 바뀌므로 나머지 기본값도 함께 적는다 */
 const ROOM = '11'; // shortcut: 12판부터 방장 권한 표기가 달라서(만든 사람은 users에 안 적힘) 11판으로 고정, 권한 읽는 곳을 모두 고치면 올린다
 export const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
+/** 들어가기를 신청한 사람 */
+export const asking = (r: Room) => Object.keys(r.members).filter((u) => r.members[u]!.membership === 'knock');
+/** 신청을 받거나 거절할 수 있는지: 초대와 내보내기 권한이 모두 있을 때 */
+export const canAnswer = (r: Room, me: string) => { const p = stateOf(r, 'm.room.power_levels') as { users?: Record<string, number>; users_default?: number; invite?: number; kick?: number }; return (p.users?.[me] ?? p.users_default ?? 0) >= Math.max(p.invite ?? 0, p.kick ?? 50); };
+/** 단톡방 만들기로 연 방. 아직 혼자이거나 둘뿐이어도 초대 링크를 쓸 수 있다 */
+export const GROUP = 'com.kkakkabatalk.group';
 /** 1:1 대화에서는 두 사람 모두 공지를 올릴 수 있다 */
 const DM = { events: { ...SHARED.events, 'm.room.pinned_events': 0, [PIN_UNTIL]: 0 } };
 const GONE = '삭제된 메시지예요', STATUS = 'com.kkakkabatalk.status';
@@ -473,8 +479,12 @@ export class MatrixClient {
     if (found) return twins(this.rooms, found, me)[0]!.id;
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: DM })).room_id;
   }
+  /** 방장이 받아 줘야 들어가는 방에 신청한다 */
+  knock(id: string) { return this.call('POST', `/knock/${encodeURIComponent(id)}`, {}); }
+  /** 방금 만든 방이 목록에 올 때까지 잠깐 기다린다. 톡 서버는 방을 나눠서 주고 이름이 맨 뒤에 온다 */
+  async seen(id: string): Promise<Room | undefined> { for (let i = 0; i < 40 && !this.rooms.get(id)?.title; i++) await new Promise((ok) => setTimeout(ok, 250)); return this.rooms.get(id); }
   async openGroup(name: string, invite: string[]): Promise<string> {
-    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name, invite, power_level_content_override: SHARED })).room_id;
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name, invite, initial_state: name ? [{ type: GROUP, state_key: '', content: { v: 1 } }] : [], power_level_content_override: SHARED })).room_id;
   }
   /** 비밀 대화방이면 올리기 전에 잠근다 */
   private async put(roomId: string, data: Blob, name: string): Promise<{ url: string } | { file: object }> {

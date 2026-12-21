@@ -1,5 +1,10 @@
 /** 가입을 마치기 전이면 locked (main.ts가 바꾼다). 화면을 가리는 용도이고, 포인트와 회원 정보는 서버가 따로 확인한다 */
 export const gate = { locked: false };
+/** 누른 초대 링크의 코드. 간편 로그인으로 화면이 바뀌어도 남게 기기에 하루 적어 둔다 */
+const INVITE = 'kkb-invite';
+export const inviteIn = (hash: string) => /^#\/join\?c=([A-Za-z0-9-]{8,12})$/.exec(hash)?.[1] ?? '';
+export const holdInvite = (code: string) => { try { if (code) localStorage.setItem(INVITE, JSON.stringify([code, Date.now()])); else localStorage.removeItem(INVITE); } catch { /* 코드를 직접 적으면 된다 */ } };
+export const heldInvite = (): string => { try { const [code, at] = JSON.parse(localStorage.getItem(INVITE) ?? '[]') as [string?, number?]; return typeof code === 'string' && Date.now() - Number(at) < 86_400_000 ? code : ''; } catch { return ''; } };
 /** 약관 동의 기록(내 계정 설정). 약관 글(talk/legal.ts)을 바꾸면 판을 올린다: 다음에 열 때 모두 다시 동의한다 */
 export const CONSENT = 'com.kkakkabatalk.consent', TERMS_V = 'v2-20261220';
 export const agreedTo = (raw: Record<string, unknown> | undefined) => raw?.v === TERMS_V && raw.age14 === true;

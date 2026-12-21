@@ -18,7 +18,11 @@ import { setSfx, sfxOn } from '../ui/sfx.ts';
 import { pushOn, togglePush } from '../talk/push.ts';
 import { SUMMON } from '../talk/summon-data.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
-import { isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { orderTag } from '../talk/app/shop.ts';
+import type { Order } from '../talk/shop-order.ts';
+import { dealCount, myShopsIn, openOrders, shopRow } from '../talk/shop-list.ts';
+import { routeOn } from '../ui/features.ts';
+import { asking, canAnswer, isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
 /** 방 사진. 없으면 1:1 대화 상대의 프로필 사진 */
 function face(r: Room, me: string) { const own = stateOf(r, 'm.room.avatar').url; if (typeof own === 'string' && own) return own; const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
@@ -30,18 +34,20 @@ function roomFace(r: Room, me: string) {
   return h('span', { class: 'talk-whole' }, pic);
 }
 const unreadMark = (n: number) => n > 0 ? h('i', { class: 'k-n num', 'aria-label': `안 읽은 메시지 ${n}개` }, n > 99 ? '99+' : fmtNum(n)) : h('i', { class: 'k-n', role: 'img', 'aria-label': '안 읽음으로 표시됨' });
+const count = (n: number) => n ? h('span', { class: 'num talk-many' }, n) : null;
 /** 위쪽 돋보기: 찾기 칸을 펴고 접는다. 접으면 찾던 말도 지운다 */
 function findTool(input: HTMLInputElement, label: string, redraw: () => void) {
   input.hidden = true;
   const b = iconBtn(icSearch, label, () => { input.hidden = !input.hidden; b.setAttribute('aria-expanded', String(!input.hidden)); if (input.hidden) { input.value = ''; redraw(); } else input.focus(); });
   b.setAttribute('aria-expanded', 'false'); return b;
 }
-/** 목록에 보여 줄 한 줄: 입력 중 → 쓰다 만 글 → 마지막 글 */
-function preview(c: MatrixClient, rooms: readonly Room[], last?: Msg): HTMLElement {
+/** 목록에 보여 줄 한 줄: 입력 중 → 쓰다 만 글 → 예약·견적 상태(새 글이 없을 때) → 마지막 글 */
+function preview(c: MatrixClient, rooms: readonly Room[], last?: Msg, order?: Order): HTMLElement {
   const me = c.session.userId, r = rooms[0]!;
   for (const x of rooms) { const t = x.mine.get('m.typing') as { user_ids?: string[]; at?: number } | undefined, who = Date.now() - (t?.at ?? 0) < 10_000 ? t?.user_ids?.find((u) => u !== me) : undefined; if (who) return h('small', { class: 'is-live' }, r.title ? `${x.members[who]?.name ?? ''} 입력 중` : '입력 중'); }
   let draft = ''; try { draft = sessionStorage.getItem(draftKeyOf(me, r.id)) ?? ''; } catch { /* 저장소를 쓸 수 없는 환경 */ }
   if (draft.trim()) return h('small', {}, h('em', {}, '쓰던 글'), raw(` ${draft.trim().slice(0, 80)}`));
+  if (order) return h('small', { class: 'sh-state' }, h('b', {}, orderTag(order, me)), raw(` ${order.mine.title}`));
   if (!last) return h('small', {}, '새 대화');
   if (last.deleted) return h('small', {}, last.body);
   const who = last.sender === me ? '' : others(r, me).length > 1 ? `${r.members[last.sender]?.name ?? ''}: ` : '';
@@ -70,13 +76,13 @@ export function talkListPage(): Page {
   const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화방 이름·최근 대화 찾기', autocomplete: 'off' });
   find.addEventListener('input', paint);
   const tools = [findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화', () => { if (client) openNewChat(client); })], ad = adTop(1);
-  const box = h('div', {});
-  let selected = 'all'; // all·unread·groups·hidden 또는 'f:폴더 이름'
+  const box = h('div', {}), start = h('div', { class: 'talk-start' }, actBtn('새 대화', 'btn--sm btn--ghost', async () => { if (client) openNewChat(client); }), actBtn('단톡방 만들기', 'btn--sm', async () => { if (client) openNewChat(client, true); }));
+  let selected = 'all'; // all·unread·one·groups·deal·ask·team·hidden 또는 'f:폴더 이름'
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
   const filterButton = (label: string | Node, filter: string) => {
     const button = h('button', { type: 'button', class: 'talk-filter', 'aria-pressed': String(selected === filter) }, label);
     button.addEventListener('click', () => { selected = filter; paint(); [...filters.children].find((x) => (x as HTMLElement).dataset.filter === filter)?.dispatchEvent(new CustomEvent('kkb-focus')); });
-    button.addEventListener('kkb-focus', () => button.focus());
+    button.addEventListener('kkb-focus', () => { button.focus(); button.scrollIntoView({ block: 'nearest', inline: 'center' }); });
     button.dataset.filter = filter;
     return button;
   };
@@ -84,20 +90,24 @@ export function talkListPage(): Page {
   const page = talkPage('채팅', (c) => {
     if (!checked) { checked = true; void import('../talk/care.ts').then((x) => x.helpNews(c)).then((n) => { news.hidden = !n; }, () => {}); }
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
-    const rooms = [...c.rooms.values()].filter((r) => isChat(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
-    if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), actBtn('새 대화 시작', '', async () => openNewChat(c)))];
+    const trade = routeOn('#/shops'), shops = trade ? myShopsIn(c) : new Map<string, never>(), orders = trade ? openOrders(c) : new Map<string, never>();
+    const rooms = [...c.rooms.values()].filter((r) => shops.has(r.id) || isChat(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
+    if (!rooms.length) return [h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), actBtn('새 대화 시작', '', async () => openNewChat(c)), actBtn('단톡방 만들기', 'btn--ghost', async () => openNewChat(c, true)))];
     const q = find.value.trim().toLowerCase();
     const folders = roomFolders([...c.rooms.values()].filter((r) => isChat(r) && !r.encrypted && !roomHidden(c, r))), hides = rooms.some((r) => roomHidden(c, r));
-    if (selected.startsWith('f:') ? !folders.includes(selected.slice(2)) : selected === 'hidden' && !hides) selected = 'all';
+    if (selected.startsWith('f:') ? !folders.includes(selected.slice(2)) : selected === 'hidden' ? !hides : !trade && ['deal', 'ask', 'team'].includes(selected)) selected = 'all';
     const left = filters.scrollLeft, waiting = rooms.filter((r) => !roomHidden(c, r)).reduce((s, r) => s + all(r).reduce((n, x) => n + x.unread, 0), 0);
-    set(filters, filterButton('전체', 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), filterButton('단체', 'groups'), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
+    set(filters, filterButton('전체', 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), filterButton('친구 1:1', 'one'), filterButton('단톡', 'groups'),
+      ...(trade ? [filterButton(h('span', { class: 'k-pill' }, '단골특가', count(dealCount(shops, false))), 'deal'), filterButton(h('span', { class: 'k-pill' }, '견적·문의', count(orders.size)), 'ask'), filterButton(h('span', { class: 'k-pill' }, '공동구매', count(dealCount(shops, true))), 'team')] : []), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
     filters.scrollLeft = left;
     const rows = rooms.map((r) => {
       const unread = all(r).reduce((s, x) => s + x.unread, 0), marked = all(r).some(markedUnread);
       if (roomHidden(c, r) !== (selected === 'hidden')) return null;
       if (selected.startsWith('f:') && !all(r).some((x) => roomTags(x)['u.' + selected.slice(2)])) return null;
       if (selected === 'unread' && !r.invite && !unread && !marked) return null;
-      if (selected === 'groups' && !r.title && others(r, me).length < 2) return null;
+      const shop = shops.get(r.id), group = !!r.title || others(r, me).length > 1, order = all(r).map((x) => orders.get(x.id)).find((x) => x);
+      if (shop ? selected === 'one' || selected === 'groups' || selected === 'ask' : selected === 'deal' || selected === 'team' || selected === 'ask' && !order || selected === 'groups' && !group || selected === 'one' && group) return null;
+      if (shop) return q && !`${r.title} ${shop.area}`.toLowerCase().includes(q) ? null : shopRow(c, r, shop, selected === 'deal' || selected === 'team' ? selected : 'all');
       const name = roomTitle(r, me), msgs = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts);
       const hit = q ? msgs.filter((m) => !m.deleted && m.body.toLowerCase().includes(q)).at(-1) : undefined;
       if (q && !hit && !name.toLowerCase().includes(q)) return null;
@@ -105,14 +115,15 @@ export function talkListPage(): Page {
       const last = hit ?? msgs.at(-1), count = others(r, me).length + 1;
       const menu = async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); };
       const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me),
-        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last)),
+        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last, unread ? undefined : order)),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread || marked ? unreadMark(unread) : null)),
         !r.encrypted ? iconBtn(icMore, tr('{0} 정리').replace('{0}', () => name), menu) : null);
       if (!r.encrypted) onHold(row, () => void menu());
       return row;
     }).filter((x) => x !== null);
-    set(box, rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : '찾는 대화가 없어요.'));
-    return [news, find, filters, ad, box];
+    set(box, rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.'),
+      ['deal', 'ask', 'team'].includes(selected) ? h('div', { class: 'talk-start' }, h('a', { class: 'btn btn--sm', href: '#/shops' }, selected === 'ask' ? '견적 요청하기' : '가게 찾기'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/bookings' }, '견적·예약 보기')) : null);
+    return [news, find, start, filters, ad, box];
   });
   return { ...page, tools };
 }

@@ -43,6 +43,15 @@ rc_message:
   per_second: 1
   burst_count: 10
 
+# 접속 표시(온라인)는 앱이 쓰지 않는다. 켜 두면 큰 방에서 모두에게 알리느라 서버가 멈춘다 (1,500명 시험에서 확인)
+presence:
+  enabled: false
+
+# 비공개 시험: 새 계정은 초대를 확인할 때까지 멈춰 둔다. synapse-modules/kkb_gate.py를 PYTHONPATH에 둔 뒤 켠다
+# modules:
+#   - module: kkb_gate.Gate
+#     config: { exempt: ["kkb-system-"] }
+
 # 6) 비밀번호 규칙
 password_config:
   enabled: true

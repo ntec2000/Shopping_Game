@@ -9,7 +9,7 @@ require_once __DIR__ . '/LocalHttp.php';
 final class Desk
 {
     public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
-    private const EMPTY = ['ai' => true, 'review' => false, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
+    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
 
     public static function read(string $dir): array
     {
@@ -22,7 +22,7 @@ final class Desk
     public static function open(string $dir): array
     {
         $x = self::read($dir); $of = fn (string $s) => array_map('strval', array_keys($x['shops'], $s, true));
-        return ['ai' => $x['ai'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse($x['notices']), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
+        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse($x['notices']), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
     }
 
     /** @return ?array 틀리면 null */
@@ -41,7 +41,8 @@ final class Desk
             foreach ($l as $w) if (!LocalHttp::text($w, 12) || trim($w) !== $w || LocalHttp::clean($w, 12) !== $w) return null;
             if ($l) $words[$k] = array_values(array_unique($l));
         }
-        return ['ai' => $q['ai'], 'review' => $q['review'], 'fee' => $fee, 'words' => $words];
+        $on = array_filter(array_intersect_key($q, ['talkOnly' => 1, 'inviteOnly' => 1]), 'is_bool'); // 전에 받아 둔 앱은 보내지 않는다. 그때는 지금 값을 지킨다
+        return $on + ['ai' => $q['ai'], 'review' => $q['review'], 'fee' => $fee, 'words' => $words];
     }
     /** @return ?array 틀리면 null */
     public static function notice(array $q, int $now): ?array

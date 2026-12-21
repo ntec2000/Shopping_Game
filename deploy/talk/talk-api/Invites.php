@@ -1,0 +1,140 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/LocalHttp.php';
+require_once __DIR__ . '/Desk.php';
+
+/**
+ * 초대 코드. 코드 하나로 가입 허락, 초대한 사람, 들어갈 방을 함께 준다.
+ * 새 계정은 Synapse의 이용 정지(suspend)로 묶어 둔다. 관리자가 정지한 사람은 코드로 풀리지 않는다.
+ * 방에 들이는 일은 코드를 만든 사람의 이름으로 톡 서버에 부탁한다. 그 사람에게 권한이 없으면 톡 서버가 거절한다.
+ */
+final class Invites
+{
+    private const EMPTY = ['in' => [], 'codes' => []], ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LIVE = 30;
+    /** @var callable(string $method, string $url, string $token, ?array $data): array{0:int,1:?array} */
+    private $http;
+
+    /** @param array{synapse:string, origin:string, dir:string, serverName:string, adminToken?:string} $cfg */
+    public function __construct(private readonly array $cfg, ?callable $http = null) { $this->http = $http ?? [LocalHttp::class, 'request']; }
+
+    /** @return array{0:int,1:array} [HTTP 상태, 응답] */
+    public function handle(string $method, array $headers, string $body, string $ip, int $now): array
+    {
+        try {
+            if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
+            if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요')];
+            if (!LocalHttp::localUrl($this->cfg['synapse']) || (string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
+            $q = strlen($body) <= 2000 ? json_decode($body, true) : null; $do = is_array($q) ? ($q['do'] ?? null) : null;
+            if (!in_array($do, ['enter', 'use', 'make', 'list', 'stop'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
+            if (!$this->rate('ip:' . $ip, 60, $now)) return self::slow();
+            [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
+            if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
+            $me = $who['user_id'] ?? null;
+            if ($s !== 200 || !is_string($me) || !str_ends_with($me, ':' . $this->cfg['serverName'])) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
+            if (!$this->rate($do === 'use' ? 'use:' . $me : 'me:' . $me, $do === 'use' ? 5 : 30, $now)) return self::slow();
+            return match ($do) { 'enter' => [200, ['in' => $this->enter($me, $now)]], 'use' => $this->useCode($me, $q, $now), 'make' => $this->make($me, $m[1], $q, $now), 'list' => $this->list($me, $q, $now), 'stop' => $this->stop($me, $q) };
+        } catch (\Throwable $t) {
+            error_log('[talk-api] invite 실패: ' . get_class($t)); // 메시지에 토큰이 섞일 수 있어 종류만 남긴다
+            return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
+        }
+    }
+
+    /** 써도 되는 사람인지. 초대가 필요 없을 때와 그 전에 가입한 사람은 여기서 풀어 준다 */
+    private function enter(string $me, int $now): bool
+    {
+        $desk = Desk::read($this->cfg['dir']);
+        if ($this->isIn($me) || isset($desk['stopped'][$me])) return true; // 정지된 사람은 지금처럼 앱을 열고 이의 신청을 할 수 있다
+        [$s, $u] = $this->admin('GET', '/v2/users/' . rawurlencode($me));
+        if ($s !== 200 || !is_int($u['creation_ts'] ?? null)) throw new RuntimeException('MATRIX');
+        if (!$desk['inviteOnly'] || $this->isAdmin($me) || $u['creation_ts'] < $desk['inviteSince']) { $this->admit($me, $now); return true; } // 한 사람을 물으면 가입 시각을 초로 준다
+        if (($u['suspended'] ?? false) !== true) $this->suspend($me, true);
+        return false;
+    }
+
+    private function useCode(string $me, array $q, int $now): array
+    {
+        $code = self::code($q['code'] ?? null); $no = [404, self::err('BAD_CODE', '쓸 수 없는 초대 코드예요. 코드를 다시 확인하거나 새 코드를 받아 주세요.')];
+        if ($code === null) return $no;
+        if (isset(Desk::read($this->cfg['dir'])['stopped'][$me])) return [403, self::err('STOPPED', '이용이 정지된 계정이에요.')];
+        $in = $this->enter($me, $now); $key = substr(hash('sha256', $me), 0, 16); $got = null; $why = null;
+        $this->edit(function (array $x) use ($code, $key, $in, $now, &$got, &$why) {
+            $c = $x['codes'][$code] ?? null; $got = null;
+            if ($c === null || $c['until'] <= $now || (!isset($c['used'][$key]) && count($c['used']) >= $c['max'])) return $x;
+            if (!$in && !$this->isAdmin($c['by'])) { $why = 'ADMIN'; return $x; }
+            $got = $c; $x['codes'][$code]['used'][$key] = $now; return $x;
+        });
+        if ($got === null) return $why === null ? $no : [403, self::err('NEED_ADMIN_CODE', '이 코드로는 가입할 수 없어요. 운영자가 준 초대 코드를 넣어 주세요.')];
+        if (!$in) $this->admit($me, $now);
+        $room = $got['room'];
+        if ($room !== null && $got['by'] !== $me && !$this->bring($got['by'], $me, $room, $now)) return [200, ['from' => $got['by'], 'room' => null, 'missed' => true]];
+        return [200, ['from' => $got['by'] === $me ? null : $got['by'], 'room' => $room]];
+    }
+
+    private function make(string $me, string $token, array $q, int $now): array
+    {
+        $room = $q['room'] ?? null; $max = $q['max'] ?? null; $days = $q['days'] ?? null;
+        if (!is_int($max) || $max < 1 || $max > 2000 || !is_int($days) || $days < 1 || $days > 30 || ($room !== null && !self::isRoom($room))) return [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
+        if (!$this->enter($me, $now) || isset(Desk::read($this->cfg['dir'])['stopped'][$me]) || ($room === null && !$this->isAdmin($me))) return [403, self::err('NOT_ADMIN', '관리자만 쓸 수 있어요')];
+        if ($room !== null) { // 들어가 있는 방만. 부를 권한은 쓸 때 톡 서버가 확인한다
+            [$s, $r] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/rooms/' . rawurlencode($room) . '/state/m.room.member/' . rawurlencode($me), $token, null);
+            if ($s !== 200 || ($r['membership'] ?? null) !== 'join') return [403, self::err('NOT_MEMBER', '들어가 있는 방의 코드만 만들 수 있어요.')];
+        }
+        $code = ''; $full = false; $until = $now + $days * 86400;
+        $this->edit(function (array $x) use ($me, $room, $max, $until, $now, &$code, &$full) {
+            $x['codes'] = array_filter($x['codes'], fn ($c) => $c['until'] > $now); // 끝난 코드는 지운다
+            if ($full = count(array_filter($x['codes'], fn ($c) => $c['by'] === $me)) >= self::LIVE) return $x;
+            do { $code = ''; for ($i = 0; $i < 8; $i++) $code .= self::ABC[random_int(0, strlen(self::ABC) - 1)]; } while (isset($x['codes'][$code]));
+            $x['codes'][$code] = ['by' => $me, 'room' => $room, 'max' => $max, 'until' => $until, 'used' => []]; return $x;
+        });
+        return $full ? [409, self::err('TOO_MANY', '코드가 너무 많아요. 안 쓰는 코드를 먼저 지워 주세요.')] : [200, ['code' => $code, 'until' => $until]];
+    }
+
+    /** 내가 만든 코드. 관리자는 모두의 코드를 본다 */
+    private function list(string $me, array $q, int $now): array
+    {
+        $all = $this->isAdmin($me); $room = $q['room'] ?? null; $out = [];
+        foreach ($this->read()['codes'] as $k => $c) if ($c['until'] > $now && ($all || $c['by'] === $me) && ($room === null || $c['room'] === $room)) $out[] = ['code' => (string) $k, 'by' => $c['by'], 'room' => $c['room'], 'max' => $c['max'], 'used' => count($c['used']), 'until' => $c['until'], 'joins' => $this->isAdmin($c['by'])];
+        return [200, ['codes' => array_reverse($out)]];
+    }
+    private function stop(string $me, array $q): array
+    {
+        $code = self::code($q['code'] ?? null); $all = $this->isAdmin($me); $ok = false;
+        if ($code !== null) $this->edit(function (array $x) use ($code, $me, $all, &$ok) { if ($ok = isset($x['codes'][$code]) && ($all || $x['codes'][$code]['by'] === $me)) unset($x['codes'][$code]); return $x; });
+        return $ok ? [200, (object) []] : [404, self::err('BAD_CODE', '이미 지운 코드예요.')];
+    }
+
+    /** 정지를 먼저 풀고 적는다: 풀지 못했는데 들어온 사람으로 남지 않게 */
+    private function admit(string $me, int $now): void { $this->suspend($me, false); $this->edit(function (array $x) use ($me, $now) { $x['in'][$me] = $now; return $x; }); }
+    private function suspend(string $me, bool $on): void
+    {
+        [$s] = ($this->http)('PUT', $this->api() . '/_synapse/admin/v1/suspend/' . rawurlencode($me), $this->cfg['adminToken'], ['suspend' => $on]);
+        if ($s !== 200) throw new RuntimeException('MATRIX');
+    }
+    /** 코드를 만든 사람의 1분짜리 토큰으로 초대한다. 토큰은 저장하거나 밖으로 보내지 않는다 */
+    private function bring(string $by, string $me, string $room, int $now): bool
+    {
+        [$s, $r] = $this->admin('GET', '/v1/users/' . rawurlencode($me) . '/joined_rooms');
+        if ($s === 200 && in_array($room, $r['joined_rooms'] ?? [], true)) return true;
+        [$s, $t] = ($this->http)('POST', $this->api() . '/_synapse/admin/v1/users/' . rawurlencode($by) . '/login', $this->cfg['adminToken'], ['valid_until_ms' => ($now + 60) * 1000]);
+        if ($s !== 200 || !is_string($t['access_token'] ?? null)) return false;
+        return ($this->http)('POST', $this->api() . '/_matrix/client/v3/rooms/' . rawurlencode($room) . '/invite', $t['access_token'], ['user_id' => $me])[0] === 200;
+    }
+
+    private function isIn(string $me): bool { return isset($this->read()['in'][$me]); }
+    private function isAdmin(string $u): bool
+    {
+        $f = $this->cfg['dir'] . '/admins.json'; $x = is_file($f) ? json_decode((string) file_get_contents($f), true, 8, JSON_THROW_ON_ERROR) : [];
+        return ($x['owner'] ?? null) === $u || isset($x['admins'][$u]);
+    }
+    private function read(): array { $f = $this->cfg['dir'] . '/invites.json'; return is_file($f) ? json_decode((string) file_get_contents($f), true, 8, JSON_THROW_ON_ERROR) : self::EMPTY; }
+    private function edit(callable $f): array { return LocalHttp::store($this->cfg['dir'], 'invites', self::EMPTY, $f); }
+    private function admin(string $method, string $path): array { return ($this->http)($method, $this->api() . '/_synapse/admin' . $path, $this->cfg['adminToken'], null); }
+    private function api(): string { return rtrim($this->cfg['synapse'], '/'); }
+    private function rate(string $who, int $max, int $now): bool { return LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'invite-' . $who, $max, $now); }
+    /** 띄어쓰기, 줄표, 소문자로 적어도 받는다 */
+    private static function code(mixed $s): ?string { $s = is_string($s) && strlen($s) <= 40 ? strtoupper(preg_replace('/[\s-]+/', '', $s)) : ''; return preg_match('/^[' . self::ABC . ']{8}$/D', $s) === 1 ? $s : null; }
+    private static function isRoom(mixed $r): bool { return is_string($r) && strlen($r) <= 255 && preg_match('/^![A-Za-z0-9._~-]+(:[A-Za-z0-9.-]+(:\d{1,5})?)?$/D', $r) === 1; }
+    private static function slow(): array { return [429, self::err('RATE_LIMITED', '너무 자주 시도했어요. 1분 뒤에 다시 해 주세요.')]; }
+    private static function err(string $code, string $msg): array { return ['code' => $code, 'message' => $msg]; }
+}
