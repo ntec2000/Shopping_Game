@@ -209,7 +209,8 @@ final class App
             $route = $this->route($req);
             if ($route === null) throw ApiError::notFound('없는 경로예요');
             [$name, $fn] = $route;
-            $shopRoute = preg_match('#^/v1/(shop-orders|talk-shops)(/|$)#D', $req->path);
+            $shopRoute = preg_match('#^/v1/(shop-orders|talk-shops|shop-deals|shop-slots)(/|$)#D', $req->path);
+            if ($shopRoute && !$this->cfg->get('features.shoporders')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
             if ($shopRoute) (new Services\ShopOrders($this->db))->identity($uid);
             if (rtrim($req->path, '/') === '/v1/envelopes' || $envelopeId !== null) $this->envelopes->enabled();
             if ($req->method === 'POST') {
@@ -275,7 +276,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -306,9 +307,14 @@ final class App
         $p = rtrim($req->path, '/') ?: '/';
         $id = '([A-Za-z0-9-]{1,64})';
         $body = fn () => $req->json();
-        $orders = fn () => new Services\ShopOrders($this->db);
+        $orders = fn () => new Services\ShopOrders($this->db,$this->cfg);
+        $deals = fn () => new Services\ShopDeals($this->db);
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
         $routes = [
+            ['POST','#^/v1/shop-deals$#D',fn($u)=>$deals()->create($u,$body())],
+            ['GET','#^/v1/shop-deals$#D',fn($u)=>$deals()->listing($u,$req->query)],
+            ['GET','#^/v1/shop-deals/([a-f0-9]{32})$#D',fn($u,$k,$id)=>$deals()->detail($u,$id)],
+            ['POST','#^/v1/shop-deals/([a-f0-9]{32})/(join|leave|close)$#D',fn($u,$k,$id,$action)=>$deals()->change($u,$id,$action,$body())],
             ['POST','#^/v1/ads/(view|confirm)$#D',fn($u,$k,$a)=>$campaign()->reward($u,$body(),$a==='confirm')],
             ['GET','#^/v1/ads/search$#D',fn($u)=>$campaign()->search($req->query['q']??null)],
             ['POST','#^/v1/ads/click$#D',fn($u)=>$campaign()->click($u,$body())],

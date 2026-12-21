@@ -16,6 +16,7 @@ final class Withdraw
 {
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
+        'kg_deal_joins'=>'uid',
         'kg_ad_views'=>'uid','kg_members'=>'uid',
         'kg_goal_members' => 'user_id', 'kg_goal_claims' => 'user_id', 'kg_goal_clips' => 'user_id',
         'kg_auction2_awards' => 'user_id',
@@ -123,6 +124,9 @@ final class Withdraw
     private function wipe(string $u): void
     {
         $alias=Game::uuid();
+        foreach($this->db->all('SELECT deal FROM kg_deal_joins WHERE uid=? ORDER BY deal',[$u]) as $join){
+            $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
+        }
         $this->db->run('DELETE c FROM kg_campaigns c JOIN kg_mall_shops s ON s.id=c.shop WHERE s.owner_id=?',[$u]);
         foreach (['kg_charged.uid','kg_pay_orders.uid','kg_stream_bids.bidder','kg_stream_sales.owner_id','kg_stream_sales.leader','kg_clicks.uid'] as $field) {
             [$table,$col]=explode('.',$field);

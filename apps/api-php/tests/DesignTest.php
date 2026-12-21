@@ -1,0 +1,72 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../src/autoload.php';
+use Kkb\{App,Config,Db};
+use Kkb\Http\Request;
+use Kkb\Auth\DevHeaderAuth as Auth;
+use Kkb\Pay\{Gateway,TestGateway};
+
+if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('시험 DB 필요');
+$db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
+$cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
+(new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
+    ['features'=>['shoporders'=>1,'shopdeals'=>1,'shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
+$app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
+if (isset($argv[1])) {
+    [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
+    if ($worker==='pay') $app->gateway=TestGateway::select('dev','test',true,'',['HTTP_HOST'=>'localhost','REMOTE_ADDR'=>'127.0.0.1']);
+    while(microtime(true)<(float)$start) usleep(1000);
+    [$status,$response]=$app->handle(new Request('POST','/v1/'.$route,['authorization'=>"Bearer dev-$who",'idempotency-key'=>bin2hex(random_bytes(12))],base64_decode($payload)));
+    echo json_encode([$status,$response]);exit;
+}
+function race(string $type,array $users,string $route,array $body):array {
+    $jobs=[];$start=microtime(true)+1;
+    foreach ($users as $who) {
+        $p=proc_open([PHP_BINARY,__FILE__,$type,(string)$who,$route,base64_encode(json_encode((object)$body)),(string)$start],[1=>['pipe','w']],$pipes);
+        $jobs[]=[$p,$pipes[1]];
+    }
+    $out=[];
+    foreach ($jobs as [$p,$pipe]) {
+        $out[]=json_decode(stream_get_contents($pipe),true,32,JSON_THROW_ON_ERROR);
+        fclose($pipe);ok(proc_close($p)===0);
+    }
+    return $out;
+}
+$n=0;
+function ok(bool $b):void {global $n; ++$n; if (!$b) throw new Exception("검사 $n 실패");}
+function ask(int $u,string $path,?array $body=null,int $want=200,array $q=[],?string $key=null):array {
+    global $app;
+    [$s,$r]=$app->handle(new Request($body===null?'GET':'POST','/v1/'.$path,
+        ['authorization'=>"Bearer dev-$u",'idempotency-key'=>$key??bin2hex(random_bytes(12))],$body===null?'':json_encode((object)$body),$q));
+    if ($s!==$want) throw new Exception("$path $s ".json_encode($r,JSON_UNESCAPED_UNICODE));
+    ok(true);return $r;
+}
+$u=random_int(10000000,90000000); $shop=bin2hex(random_bytes(8)); $admin=$u+2;
+
+$shop=Kkb\Services\Game::uuid();
+foreach(range($u,$u+4) as $i)
+    $db->run('INSERT INTO kg_matrix_accounts(matrix_user_id,user_id) VALUES(?,?)',['@test'.$i.':example.invalid',Auth::uuidFor($i)]);
+$db->run("INSERT INTO kg_talk_shops VALUES (?,?,?,'test','test',1)",[$shop,'!'.$shop,Auth::uuidFor($u)]);
+$a=$u+1;$b=$u+2;
+$deal=['shop'=>$shop,'title'=>'test','kind'=>'group','area'=>'A','cat'=>'B','stock'=>2,'perPerson'=>1,
+    'steps'=>[['goal'=>1,'now'=>300],['goal'=>2,'now'=>200]],'was'=>500,'until'=>$db->nowMs()+100000];
+ask($a,'shop-deals',$deal,404);
+$path='shop-deals/'.($id=ask($u,'shop-deals',$deal)['id']);
+ask($a,$path.'/join',['qty'=>-1],422);
+ask($a,$path.'/join',['qty'=>10000000000],422);
+$key=bin2hex(random_bytes(12));
+foreach([1,2] as $_)ok(ask($a,$path.'/join',['qty'=>1],200,[],$key)['joined']===1);
+ok(ask($a,$path.'/leave',[])['left']===2);
+ask($a,$path.'/join',['qty'=>1]);
+$status=array_column(race('join',[$b,$u+3],$path.'/join',['qty'=>1]),0);sort($status);ok($status===[200,409]);
+ok(ask($a,$path)['now']===200);
+ask($a,$path.'/close',[],404);
+ask($u,$path.'/close',[]);
+$buy=['shop'=>$shop,'deal'=>$id,'total'=>1];
+$o=ask($a,'shop-orders',$buy);ok($o['total']===200);
+ask($a,'shop-orders',$buy,409);
+$bad=ask($u,'shop-deals',$deal)['id'];
+$db->run('UPDATE kg_shop_deals SET ends=? WHERE id=?',[$db->nowMs(),$bad]);
+ask($a,"shop-deals/$bad/join",['qty'=>1],409);
+ok(ask($a,"shop-deals/$bad")['state']==='failed');
+echo "Design $n passed\n";

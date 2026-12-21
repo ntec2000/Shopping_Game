@@ -15,7 +15,7 @@ final class ShopOrders
     private const FIELDS = 'SELECT o.*,s.name AS shop_name,s.owner_id,m.matrix_user_id ';
     private const WAITING = "('placed','accepted','cooking','shipped','returning')";
 
-    public function __construct(private readonly Db $db) {}
+    public function __construct(private readonly Db $db,private readonly ?\Kkb\Config $cfg=null) {}
 
     public function identity(string $uid): string
     {
@@ -65,6 +65,12 @@ final class ShopOrders
 
     public function create(string $uid, array $body, bool $pay=false): array
     {
+        $deal=null;
+        if(array_key_exists('deal',$body)){
+            if(!$this->cfg?->get('features.shopdeals')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+            $deal=$body['deal'];
+            [$body,$saved]=(new ShopDeals($this->db))->order($uid,$body);
+        }
         $deposit=$body['deposit']??0;
         unset($body['deposit']);
         $b = ShopOrderRules::create($body);
@@ -93,6 +99,10 @@ final class ShopOrders
             VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$b['shop'],$uid,$recipient,$b['channel'],json_encode($b['lines'], JSON_THROW_ON_ERROR),
                 $b['tip'],$b['total'],$b['at'],$b['until'],$now,$now]);
         $id = $this->db->pdo->lastInsertId();
+        if($deal!==null){
+            $this->db->run('UPDATE kg_deal_joins SET order_id=? WHERE deal=? AND uid=?',[$id,$deal,$uid]);
+            $this->db->run('UPDATE kg_shop_orders SET deal_id=?,saved=? WHERE id=?',[$deal,$saved,$id]);
+        }
         if ($deposit) $this->db->run('UPDATE kg_shop_orders SET deposit=? WHERE id=?',[$deposit,$id]);
         $this->record($id,$now,'buyer',$uid,'place');
         return $this->detail($uid,$id);
