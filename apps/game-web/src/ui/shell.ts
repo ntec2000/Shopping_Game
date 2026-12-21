@@ -104,14 +104,14 @@ function tabHead(page: Page, route: string) {
 export function renderShell(root: HTMLElement, page: Page, route: string) {
   if (page.immersive) { root.replaceChildren(page.el); return; }
   const title = h('div', { class: 'topbar__title' },
-    route === '#/' ? h('img', { src: './kkakkaba-wordmark.png', alt: '까까바' }) : null,
+    route === '#/' ? h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }) : null,
     route === '#/' ? null : page.title ?? '');
   const tab = TALK && !!HEADS[route];
   const top = tab ? tabHead(page, route) : h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
     title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
-    h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 흥정 게임쇼핑' }),
+    h('img', { class: 'tabbar__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }),
     ...TABS.filter(([href]) => routeOn(href)).map(([href, label, ic, re]) => {
       const live = href === '#/live';
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },

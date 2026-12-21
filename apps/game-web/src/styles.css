@@ -50,7 +50,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
   backdrop-filter: blur(12px);
 }
 .topbar__title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.0625rem; }
-.topbar__title img { height: 20px; width: auto; }
+.topbar__title img { height: 34px; width: auto; }
 .icon-btn { width: var(--tap); height: var(--tap); border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 .icon-btn:active { background: var(--purple-wash); }
 .pill {
@@ -765,7 +765,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
   .main { grid-column: 2; padding: 4px 0 48px; max-width: 880px; width: 100%; }
   .tabbar { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; left: auto; transform: none; height: 100dvh; max-width: none;
     display: flex; flex-direction: column; gap: 4px; padding: 24px 0; border-top: 0; background: none; }
-  .tabbar__logo { display: block; height: 28px; width: auto; align-self: flex-start; margin: 0 0 24px 14px; }
+  .tabbar__logo { display: block; height: 44px; width: auto; align-self: flex-start; margin: 0 0 24px 14px; }
   .tabbar a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 52px; padding: 0 14px; border-radius: 16px; font-size: 1rem; }
   .tabbar a:hover { background: var(--surface); }
   .tabbar a[aria-current='page'] { background: var(--surface); }
@@ -1262,7 +1262,7 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 .tabbar { background: rgb(20 13 52 / .86); backdrop-filter: blur(16px); border-top-color: rgb(255 255 255 / .06); }
 .pill { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .1); }
 .wallet { background: linear-gradient(135deg, #6a3df0 0%, #4f6bff 100%); box-shadow: 0 14px 34px rgb(79 107 255 / .3); }
-.topbar__title img, .tabbar__logo { filter: brightness(0) invert(1); }
+.topbar__title img, .tabbar__logo { max-width: 100%; object-fit: contain; }
 .input, .select { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
 
 .hero { position: relative; margin: 4px -16px 0; min-height: 360px; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 22px; color: #fff; text-decoration: none; overflow: hidden; isolation: isolate; }
