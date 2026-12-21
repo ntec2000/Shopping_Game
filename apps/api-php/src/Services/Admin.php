@@ -72,6 +72,19 @@ final class Admin
         if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
         $b = fn () => $req->json();
         $q = $req->query;
+        if (preg_match('#^/v1/admin/video-uploads(?:/([a-f0-9]{32})(/finish)?)?$#D',$p,$match)) {
+            $id=$match[1]??'';
+            $op=match(true) {
+                $m==='POST' && $id==='' => 'start',
+                $m==='POST' && isset($match[2]) => 'finish',
+                $m==='POST' => 'append',
+                $m==='GET' && $id!=='' && !isset($match[2]) => 'status',
+                default => throw ApiError::notFound()
+            };
+            $out=(new VideoUpload($this->vd()->dir))->handle($id,$op,$b());
+            if ($op==='finish') $this->audit('video.upload',true,$out);
+            return [200,$out];
+        }
         if ($p === '/v1/admin/activity-policy') {
             if ($m === 'GET') {
                 $policy = Config::load($this->db);
