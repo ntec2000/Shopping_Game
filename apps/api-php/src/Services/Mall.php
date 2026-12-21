@@ -746,6 +746,6 @@ final class Mall
             ? ['talk' => $o['counterpart']] : [];
         return $contact + ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
             'shipping' => isset($o['shipping_json']) ? json_decode($o['shipping_json'], true) : null,
-            'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
+            'payState'=>$o['pay_state']??null, 'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
     }
 }

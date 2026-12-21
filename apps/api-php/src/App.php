@@ -308,6 +308,9 @@ final class App
         $body = fn () => $req->json();
         $orders = fn () => new Services\ShopOrders($this->db);
         $routes = [
+            ['POST','#^/v1/live-auctions$#D',fn($u)=>(new Services\StreamSale($this->db,$this->cfg))->create($u,$body())],
+            ['GET','#^/v1/live-auctions/([a-f0-9]{32})$#D',fn($u,$k,$a)=>(new Services\StreamSale($this->db,$this->cfg))->handle($u,$a,'read',$req->query)],
+            ['POST','#^/v1/live-auctions/([a-f0-9]{32})/(bids|close|cancel)$#D',fn($u,$k,$a,$act)=>(new Services\StreamSale($this->db,$this->cfg))->handle($u,$a,$act,$body())],
             ['GET','#^/v1/pay/info$#D',fn($u)=>$this->payments()->info($u)],
             ['GET','#^/v1/pay/orders$#D',fn($u)=>$this->payments()->listing($u,$req->query)],
             ['POST','#^/v1/pay/orders$#D',fn($u)=>$this->payments()->create($u,$body())],

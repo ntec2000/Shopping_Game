@@ -12,6 +12,26 @@ $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
     ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
+if (isset($argv[1])) {
+    [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
+    if ($worker==='pay') $app->gateway=TestGateway::select('dev','test',true,'',['HTTP_HOST'=>'localhost','REMOTE_ADDR'=>'127.0.0.1']);
+    while(microtime(true)<(float)$start) usleep(1000);
+    [$status,$response]=$app->handle(new Request('POST','/v1/'.$route,['authorization'=>"Bearer dev-$who",'idempotency-key'=>bin2hex(random_bytes(12))],base64_decode($payload)));
+    echo json_encode([$status,$response]);exit;
+}
+function race(string $type,array $users,string $route,array $body):array {
+    $jobs=[];$start=microtime(true)+1;
+    foreach ($users as $who) {
+        $p=proc_open([PHP_BINARY,__FILE__,$type,(string)$who,$route,base64_encode(json_encode($body)),(string)$start],[1=>['pipe','w']],$pipes);
+        $jobs[]=[$p,$pipes[1]];
+    }
+    $out=[];
+    foreach ($jobs as [$p,$pipe]) {
+        $out[]=json_decode(stream_get_contents($pipe),true,32,JSON_THROW_ON_ERROR);
+        fclose($pipe);ok(proc_close($p)===0);
+    }
+    return $out;
+}
 $n=0;
 function ok(bool $b):void {global $n; ++$n; if (!$b) throw new Exception("검사 $n 실패");}
 function ask(int $u,string $path,?array $body=null,int $want=200,array $q=[],?string $key=null):array {
@@ -65,4 +85,26 @@ foreach ([false,true] as $bad) {
 }
 ok($app->gateway->cancelled);
 $app->gateway=$test;
+$sale=['title'=>'시험','startPrice'=>2000,'step'=>100,'seconds'=>60];
+ask($u+1,'live-auctions',$sale,403);
+$s=ask($u,'live-auctions',$sale);
+$path='live-auctions/'.$s['id'];$q=['key'=>$s['key']];
+ask($u,$path,null,404,['key'=>'bad']);
+ask($u,$path.'/bids',$q+['price'=>2100],403);
+$end=$db->nowMs()+6000;
+$db->run('UPDATE kg_stream_sales SET ends=? WHERE id=?',[$end,$s['id']]);
+$k=bin2hex(random_bytes(8));
+foreach ([1,2] as $_) ok(ask($u+1,$path.'/bids',$q+['price'=>2100],200,[],$k)['endsAt']===$end+10000);
+ask($u+1,$path.'/bids',$q+['price'=>2200],409);
+ask($u+2,$path.'/bids',$q+['price'=>2100],409);
+ask($u,$path.'/cancel',$q,409);
+$db->run('UPDATE kg_stream_sales SET ends=1 WHERE id=?',[$s['id']]);
+foreach ([1,2] as $_) ok(ask($u+1,$path,null,200,$q)['state']==='closed');
+ok($db->one("SELECT COUNT(*) n FROM kg_mall_orders WHERE shop_id=? AND pay_state='pending'",[$shop])['n']===1);
+$s=ask($u,'live-auctions',$sale);
+$codes=array_column(race('bid',[$u+1,$u+2],'live-auctions/'.$s['id'].'/bids',['key'=>$s['key'],'price'=>2100]),0);
+sort($codes);ok($codes===[200,409]);
+$id=ask($u,'pay/orders',$buy)['id'];
+ok(array_column(race('pay',[$u,$u],"pay/orders/$id/confirm",['token'=>'test-ok']),0)===[200,200]);
+ok(count(ask($u,"pay/orders/$id")['events'])===2);
 echo "Core2220 $n passed\n";

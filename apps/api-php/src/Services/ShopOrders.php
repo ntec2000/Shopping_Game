@@ -134,7 +134,7 @@ final class ShopOrders
         $hide = $r['channel'] === 'gift' && $uid === $r['buyer_id'];
         $out = ['id'=>(string)$r['id'],'shop'=>$r['shop_id'],'shopName'=>$r['shop_name'],'channel'=>$r['channel'],
             'state'=>$r['state'],'lines'=>json_decode($r['lines_json'],true,512,JSON_THROW_ON_ERROR),
-            'tip'=>(int)$r['tip'],'total'=>(int)$r['total'],'refunded'=>(int)$r['refunded'],
+            'payState'=>$r['pay_state']??null,'deposit'=>(int)($r['deposit']??0),'tip'=>(int)$r['tip'],'total'=>(int)$r['total'],'refunded'=>(int)$r['refunded'],
             'at'=>$r['at_ms'],'until'=>$r['until_ms'],'created'=>$r['created_ms'],'updated'=>$r['updated_ms'],
             'parcel'=>$hide || !$r['carrier'] ? null : ['carrier'=>$r['carrier'],'no'=>$r['parcel_no']]];
         if ($uid === null) $out['buyer'] = substr(explode(':',ltrim($r['matrix_user_id'] ?? '', '@'))[0],0,2).'***';
