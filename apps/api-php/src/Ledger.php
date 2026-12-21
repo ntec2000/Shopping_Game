@@ -48,9 +48,15 @@ final class Ledger
             $day = Db::kstDay($atMs ?? $this->db->nowMs());
             $cat = self::CATEGORY[$prefix] ?? 'etc';
             $caps = $this->cfg->get('daily.caps');
-            $room = (int) $this->cfg->get('daily.total') - $this->counter($userId, $day, 'earn_total');
-            if (isset($caps[$cat])) $room = min($room, (int) $caps[$cat] - $this->counter($userId, $day, "earn_$cat"));
-            $amount = min($amount, max(0, $room));
+            if ($cat === 'activity') {
+                // 활동은 별도 한도로 관리하고 일부만 지급해 일회용 키를 소진하지 않는다.
+                $cap = (int) $caps['activity'];
+                if ($cap > 0 && $amount + $this->counter($userId, $day, 'earn_activity') > $cap) return 0;
+            } else {
+                $room = (int) $this->cfg->get('daily.total') - $this->counter($userId, $day, 'earn_total');
+                if (isset($caps[$cat])) $room = min($room, (int) $caps[$cat] - $this->counter($userId, $day, "earn_$cat"));
+                $amount = min($amount, max(0, $room));
+            }
             if ($amount === 0) return 0;
         }
         $w = $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ? FOR UPDATE', [$userId]);
@@ -62,7 +68,10 @@ final class Ledger
         );
         if ($ins->rowCount() === 0) return 0;
         $this->db->run('UPDATE kg_reward_wallets SET balance = ? WHERE user_id = ?', [$balance, $userId]);
-        if ($day !== null) { $this->bump($userId, $day, 'earn_total', $amount); $this->bump($userId, $day, "earn_$cat", $amount); }
+        if ($day !== null) {
+            if ($cat !== 'activity') $this->bump($userId, $day, 'earn_total', $amount);
+            $this->bump($userId, $day, "earn_$cat", $amount);
+        }
         return $amount;
     }
 
