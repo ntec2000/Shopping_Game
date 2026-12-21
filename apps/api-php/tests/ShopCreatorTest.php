@@ -4,7 +4,7 @@ declare(strict_types=1);
 use Kkb\Http\ApiError;
 use Kkb\Services\TalkRelay;
 
-require_once __DIR__ . '/../src/Http/ApiError.php';
+require_once __DIR__ . '/../src/autoload.php';
 require_once __DIR__ . '/../src/Services/TalkRelay.php';
 
 $room = '!shop:example.invalid';
@@ -43,4 +43,17 @@ foreach ($cases as $i => $case) {
     }
     if ($actual !== $expected) throw new RuntimeException("Case $i expected $expected got $actual");
 }
+$timeouts = [];
+$relay->fetch = static function ($url, $headers, $raw, int $timeout) use (&$timeouts, $ok) {
+    $data = json_decode($raw, true);
+    $timeouts[] = [$data['kind'] ?? $data['action'], $timeout];
+    return [200, $ok];
+};
+foreach (['new', 'cancel', 'return', 'invalid'] as $kind) $relay->orderAlert($user, $kind);
+$relay->requireShopCreator($room, $user);
+$relay->call('status');
+if ($timeouts !== [['new',5], ['cancel',5], ['return',5], ['shop-creator',40], ['status',40]]) {
+    throw new RuntimeException('Unexpected relay timeout or action');
+}
+echo "Talk relay timeout checks passed\n";
 echo 'Shop creator: ' . count($cases) . " checks passed\n";
