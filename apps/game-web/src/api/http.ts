@@ -129,7 +129,7 @@ export class HttpApi implements Api {
   getRound = (id: string) => this.call<any>('GET', `/v1/rounds/${encodeURIComponent(id)}`);
   createRound = (auctionId: string, bidPrice: string) => this.call<any>('POST', '/v1/rounds', { auctionId, bidPrice });
   discount = (id: string) => this.call<any>('POST', `/v1/rounds/${encodeURIComponent(id)}/discount`);
-  boost = (id: string, item: ItemKind) => this.call<any>('POST', `/v1/rounds/${encodeURIComponent(id)}/boost`, { item });
+  boost = (id: string, item: ItemKind | 'restart', expectedPoints?: number) => this.call<any>('POST', `/v1/rounds/${encodeURIComponent(id)}/boost`, expectedPoints === undefined ? { item } : { item, expectedPoints: Math.trunc(expectedPoints) });
 
   videoFeed = () => this.call<any>('GET', '/v1/videos/feed');
   startVideo = (videoId: string) => this.call<any>('POST', '/v1/videos/sessions', { videoId });

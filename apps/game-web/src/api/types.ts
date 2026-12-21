@@ -76,7 +76,6 @@ export interface Auction {
   category: string;
   startPrice: string; // P (원, 정수 문자열)
   purchaseRatePermille: number; // 낙찰 시 구매가 비율
-  nowPlaying?: number; // 지금 깎고 있는 사람 수
   thumb: string; // 짧은 라벨
   hue: number;
   emoji?: string; // 상품 일러스트 (예시 상품: 실제 브랜드·사진 아님)
@@ -88,6 +87,7 @@ export interface Auction {
   sourceUrl?: string | null; // 사진·정보 제공처 링크
   participants?: number; // 지금까지 이 상품에 입찰한 실제 회원 수
   todayParticipants?: number; // 오늘 입찰한 실제 회원 수
+  activeParticipants?: number; // 지금 진행 중인 참여자 수(서버가 줄 때만)
 }
 
 /** 리셀·리퍼브 몰의 상세 항목 구성을 참고한 예시 상세 */
@@ -112,9 +112,7 @@ export interface RoundView {
   purchasePrice: string | null;
 }
 
-export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number;
-  /** 할인권 대신 모은 포인트로 쓰는 아이템과 다시 시작의 값 (옛 서버에는 없다) */
-  itemPoints?: Partial<Record<ItemKind | 'restart', number>> }
+export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number; pointCost?: Partial<Record<ItemKind | 'restart', number>> }
 
 export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null; ad?: boolean; rewarded?: boolean }
 export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
@@ -225,7 +223,8 @@ export interface Api {
   getRound(id: string): Promise<RoundView>;
   createRound(auctionId: string, bidPrice: string): Promise<RoundView>;
   discount(roundId: string): Promise<RoundView>;
-  boost(roundId: string, item: ItemKind): Promise<RoundView>;
+  /** expectedPoints: 포인트 아이템의 확인한 사용 금액(정수). 서버가 다르면 거절, restart는 새 회차를 돌려줌 */
+  boost(roundId: string, item: ItemKind | 'restart', expectedPoints?: number): Promise<RoundView>;
 
   videoFeed(): Promise<VideoItem[]>;
   startVideo(videoId: string): Promise<VideoSession>;
