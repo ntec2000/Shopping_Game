@@ -1,14 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="324" height="108" viewBox="0 0 324 108" role="img" aria-labelledby="brand-title">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="348" height="108" viewBox="0 0 348 108" role="img" aria-labelledby="brand-title" fill="none" stroke="#7950EA" stroke-linecap="round" stroke-linejoin="round">
   <title id="brand-title">까까바톡 쇼핑게임</title>
-
-    <g id="symbol" fill="none" stroke-linecap="round" stroke-linejoin="round" inkscape:groupmode="layer" inkscape:label="01 까까바 심볼" transform="translate(3 2)" stroke-width="16">
-      <path d="M10 14 H52 a12 12 0 0 1 12 12 V72" stroke="#30D1B4"/>
-      <path d="M36 34 H78 a12 12 0 0 1 12 12 V90" stroke="#7950EA"/>
-    </g>
-  <g id="brand" inkscape:groupmode="layer" inkscape:label="02 까까바톡" fill="#7950EA">
-    <text x="124" y="46.93" font-family="Pretendard, sans-serif" font-size="52" font-weight="800" letter-spacing="0">까까바톡</text>
+  <g id="symbol" inkscape:groupmode="layer" inkscape:label="01 까까바 심볼" transform="translate(3 2)" stroke-width="16">
+    <path d="M10 14 H52 a12 12 0 0 1 12 12 V72" stroke="#30D1B4"/>
+    <path d="M36 34 H78 a12 12 0 0 1 12 12 V90"/>
   </g>
-  <g id="shopping-game" inkscape:groupmode="layer" inkscape:label="03 쇼핑게임" fill="#7950EA">
-    <text x="124" y="97.93" font-family="Pretendard, sans-serif" font-size="52" font-weight="800" letter-spacing="0">쇼핑게임</text>
+  <g id="brand" inkscape:groupmode="layer" inkscape:label="02 까까바톡" transform="translate(124 9)" stroke-width="9">
+    <path id="kka1" inkscape:label="까 1" d="M0 0H8V17C8 24 6 29 3 37 M17 0H25V17C25 24 23 29 20 37 M37 0V37 M37 18.5H44"/>
+    <path id="kka2" inkscape:label="까 2" transform="translate(56)" d="M0 0H8V17C8 24 6 29 3 37 M17 0H25V17C25 24 23 29 20 37 M37 0V37 M37 18.5H44"/>
+    <path id="ba" inkscape:label="바" transform="translate(112)" d="M0 0V24A12.5 12.5 0 0 0 25 24V0 M25 18.5H11 M37 0V37 M37 18.5H44"/>
+    <path id="tok" inkscape:label="톡" transform="translate(168)" stroke-width="6.7" d="M39 -1H6V16H39 M6 7.5H37 M22 16V24.5 M1 24.5H43 M5 33H38V39"/>
+  </g>
+  <g id="shopping-game" inkscape:groupmode="layer" inkscape:label="03 쇼핑게임" transform="translate(124 63)" stroke-width="8">
+    <path id="sho" inkscape:label="쇼" d="M22 0C22 9 15 16 4 19 M22 0C22 9 29 16 40 19 M22 21V36 M1 36H43"/>
+    <g id="ping" inkscape:label="핑" transform="translate(56)" stroke-width="7">
+      <path d="M0 0H26 M5 0V16 M21 0V16 M0 16H26 M39 0V17"/>
+      <ellipse cx="21" cy="30.5" rx="14" ry="7.5"/>
+    </g>
+    <path id="ge" inkscape:label="게" transform="translate(112)" d="M0 1H14V14Q14 25 3 33 M16 16H27 M27 0V36 M40 0V37"/>
+    <g id="im" inkscape:label="임" transform="translate(168)" stroke-width="7.3">
+      <ellipse cx="13" cy="8.5" rx="12" ry="9"/>
+      <path d="M39 0V17"/>
+      <rect x="6" y="25" width="33" height="13" rx="5.5"/>
+    </g>
   </g>
 </svg>
