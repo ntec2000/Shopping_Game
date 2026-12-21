@@ -231,7 +231,7 @@ final class App
                 }
                 if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
-                    || preg_match('#^/v1/mall/items/\w+/review/?$#D', $req->path)
+                    || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
                     || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
                     try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
@@ -374,6 +374,8 @@ final class App
             ['POST', '#^/v1/mall/review/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->mall->decide($u, $a, $body())],
             ['GET', '#^/v1/mall/items/([\w-]{1,40})$#D', fn ($u, $k, $a) => $this->mall->item($u, $a)],
             ['POST', '#^/v1/mall/shop$#D', fn ($u) => $this->mall->saveShop($u, $body())],
+            ['GET','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,null)],
+            ['POST','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,$body())],
             ['POST', '#^/v1/mall/items$#D', fn ($u) => $this->mall->saveItem($u, $body())],
             ['POST', '#^/v1/mall/photos$#D', fn ($u) => $this->mall->photo($u, $body())],
             ['POST', '#^/v1/mall/items/(\w{1,20})/remove$#D', fn ($u, $k, $a) => $this->mall->removeItem($u, $a)],

@@ -134,8 +134,9 @@ final class Market
     // ───────── 찜 ─────────
     public function favorite(string $uid, mixed $kind, mixed $ref, bool $on): array
     {
-        if ($kind !== 'store' || !is_string($ref) || !preg_match('/^[\w-]{1,24}$/', $ref)) throw ApiError::badRequest('BAD_FAV', '찜할 대상을 확인해 주세요');
+        if (!in_array($kind,['store','item'],true) || !is_string($ref) || !preg_match('/^[\w-]{1,24}$/', $ref)) throw ApiError::badRequest('BAD_FAV', '찜할 대상을 확인해 주세요');
         if ($on) {
+            if ($kind==='item' && !$this->db->one("SELECT i.id FROM kg_mall_items i JOIN kg_mall_shops s ON i.shop_id=s.id WHERE i.id=? AND i.status='open' AND s.status='APPROVED'",[$ref])) throw ApiError::notFound();
             if ((int) ($this->db->one('SELECT COUNT(*) n FROM kg_favorites WHERE user_id = ?', [$uid])['n'] ?? 0) >= 200) throw ApiError::conflict('FAV_FULL', '찜은 200개까지예요');
             $this->db->run('INSERT IGNORE INTO kg_favorites (user_id, kind, ref) VALUES (?, ?, ?)', [$uid, $kind, $ref]);
         } else $this->db->run('DELETE FROM kg_favorites WHERE user_id = ? AND kind = ? AND ref = ?', [$uid, $kind, $ref]);
@@ -155,7 +156,7 @@ final class Market
             foreach ($this->db->all("SELECT t.title, s.name, t.store_id FROM kg_timesales t JOIN kg_stores s ON s.id = t.store_id WHERE t.status = 'OPEN' AND t.ends_at > ? AND t.store_id IN ($in) LIMIT 10", [$now, ...$stores]) as $t)
                 $alerts[] = ['kind' => 'store', 'ref' => $t['store_id'], 'text' => "단골 {$t['name']}: 타임세일 「{$t['title']}」"];
         }
-        return ['stores' => $stores, 'alerts' => $alerts];
+        return ['stores' => $stores, 'items'=>array_column(array_filter($f,fn($x)=>$x['kind']==='item'),'ref'), 'alerts' => $alerts];
     }
 
     // ───────── 후기 (경품을 매장에서 사용한 사람만) ─────────
