@@ -91,7 +91,7 @@ async function loadShop(c: MatrixClient, id: string): Promise<{ view: View; coun
 /** 업종 예시: 이름, 종류, 업종 분류, 여는 시간, 닫는 시간, 쉬는 요일, [최소 주문, 배달팁], 견적 받기 */
 const SAMPLES: [string, Cat, string, string, string, number[], [number, number] | null, boolean][] = [
   ['반찬가게', 'food', 'K03.7', '08:00', '20:00', [1], [12_000, 2500], false], ['푸드트럭', 'truck', 'K01.15', '11:00', '21:00', [1], [8000, 2000], false],
-  ['청소', 'repair', 'K17.3', '09:00', '18:00', [0], null, true], ['부동산', 'home', 'K21.1', '09:30', '19:00', [0], null, false],
+  ['개인 고수 (과외·수리·심부름)', 'repair', 'K17.3', '09:00', '21:00', [], null, true], ['청소', 'repair', 'K17.3', '09:00', '18:00', [0], null, true], ['부동산', 'home', 'K21.1', '09:30', '19:00', [0], null, false],
   ['렌터카', 'car', 'K18.1', '08:00', '20:00', [], null, true], ['숙소', 'stay', 'K19.0', '00:00', '23:59', [], null, true], ['맛집', 'food', 'K01.0', '07:00', '19:00', [2], null, false]];
 export async function shopForm(c: MatrixClient, old?: View) {
   if (!old && myShops(c).length >= 5) throw new KitError('limit', '가게는 5곳까지 열 수 있어요.');
@@ -271,12 +271,12 @@ function dealCard(c: MatrixClient, v: View, d: Deal, count: number, full: boolea
 }
 
 const giftOk = (sid: string | undefined, name: string, el: HTMLElement) => { if (sid) void hiddenGifts(sid).then((x) => { el.hidden = x.has(name); }); return el; };
-export function shopsPage(id = '') {
+export function shopsPage(id = '', asking = false) {
   let found: View[] = [], next = '', state = '', asked = false, turn = 0, guest: Awaited<ReturnType<typeof loadShop>> = null, cat = '', order: 'near' | 'stars' | 'count' | 'done' = 'near', cur: MatrixClient | null = null; const facts = new Map<string, Facts>();
   const find = h('input', { class: 'inp', type: 'search', placeholder: '가게 이름이나 동네', 'aria-label': '가게 찾기', maxlength: 50 }), head = h('div', {}), list = h('div', { class: 'sh' }), home = h('div', { class: 'club sh' }, head, find, list);
   const load = async (more = false) => {
     const c = cur; if (!c) return; const t = ++turn; state = 'load';
-    try { const r = await findShops(c, find.value.trim(), more ? next : ''); if (t !== turn) return; found = more ? [...found, ...r.list] : r.list; next = r.next; state = ''; const w = wish.v; if (w) { wish.v = null; const all = [...joined(c).filter((v) => !v.shop.closed), ...found.filter((v) => !c.rooms.has(v.id))].filter((v) => v.shop.cat === w.cat); try { askForm(c, all, w); } catch (e) { toast(e instanceof Error ? e.message : '', 'err'); } } } catch { if (t !== turn) return; state = 'err'; }
+    try { const r = await findShops(c, find.value.trim(), more ? next : ''); if (t !== turn) return; found = more ? [...found, ...r.list] : r.list; next = r.next; state = ''; const w = wish.v; if (w) { wish.v = null; const all = [...joined(c).filter((v) => !v.shop.closed), ...found.filter((v) => !c.rooms.has(v.id))].filter((v) => v.shop.cat === w.cat); try { askForm(c, all, w); } catch (e) { toast(e instanceof Error ? e.message : '', 'err'); } } else if (asking) { asking = false; try { askForm(c, [...joined(c), ...found.filter((v) => !c.rooms.has(v.id))]); } catch (e) { toast(e instanceof Error ? e.message : '', 'err'); } } } catch { if (t !== turn) return; state = 'err'; }
     draw();
   };
   if (!id && wish.v) { cat = wish.v.cat; find.value = CATS[cat as Cat] ?? ''; }

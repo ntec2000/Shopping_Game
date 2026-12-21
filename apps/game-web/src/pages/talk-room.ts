@@ -263,7 +263,8 @@ export function roomPage(id: string): Page {
       menuGroup('방 관리', r.encrypted ? null : menuRow('방 설정', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSettings(c, r); }), r.encrypted ? null : menuRow('채널·참여자 관리', async () => { m.close(); plus?.manage(c, r); }), leave)), { label: '대화방 정보' });
   });
 
-  const more = actBtn('이전 대화 보기', 'btn--ghost btn--sm', async () => { const c = client; if (c) await Promise.all(parts(c).map((r) => c.older(r))); });
+  const more = actBtn('이전 대화 보기', 'btn--ghost btn--sm', async () => { const c = client; if (c) await Promise.all(parts(c).map((r) => c.older(r))); reach.unobserve(more); reach.observe(more); });
+  const reach = new IntersectionObserver(([x]) => { if (x?.isIntersecting && !more.disabled) more.click(); }, { root: log, rootMargin: '300px 0px 0px' }); reach.observe(more); // 위로 올리면 알아서 더 불러온다
   /** 작은 대화에 쓴 글 → 그 대화의 첫 글 */
   let sideOf = new Map<string, { root: string; room: Room }>();
   const side = async (root: string, room: Room) => { const c = client; if (c) (await import('./side-chat.ts')).openSide(c, room.id, root, !plus?.readOnly(room, c.session.userId)); };
@@ -422,5 +423,5 @@ export function roomPage(id: string): Page {
   applyLook(el);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
   const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
-  return { ...body, el, dispose: () => { disposed = true; hush(); clearInterval(expiryTimer); plus?.dispose(); document.removeEventListener('visibilitychange', paint); for (const x of players.values()) { const src = x.querySelector<HTMLMediaElement>('video, audio')?.src; if (src?.startsWith('blob:')) URL.revokeObjectURL(src); } body.dispose?.(); } };
+  return { ...body, el, dispose: () => { disposed = true; reach.disconnect(); hush(); clearInterval(expiryTimer); plus?.dispose(); document.removeEventListener('visibilitychange', paint); for (const x of players.values()) { const src = x.querySelector<HTMLMediaElement>('video, audio')?.src; if (src?.startsWith('blob:')) URL.revokeObjectURL(src); } body.dispose?.(); } };
 }

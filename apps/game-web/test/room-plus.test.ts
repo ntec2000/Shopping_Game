@@ -95,8 +95,7 @@ test('더하기: 두 계정의 기능별 Matrix 왕복', async (t) => {
     });
     await t.test('입력 중 표시와 4초 제한·정지', async () => {
       await a.typing(room, true, now); await wait(() => (br().mine.get('m.typing')?.user_ids as string[] | undefined)?.includes(me) === true);
-      await a.typing(room, false, now + 3999); assert.deepEqual(br().mine.get('m.typing')?.user_ids, [me]);
-      await a.typing(room, false, now + 4000); await wait(() => (br().mine.get('m.typing')?.user_ids as string[] | undefined)?.length === 0);
+      await a.typing(room, false, now + 1); await wait(() => (br().mine.get('m.typing')?.user_ids as string[] | undefined)?.length === 0);
       await b.typing(room, true, now); await wait(() => (ar().mine.get('m.typing')?.user_ids as string[] | undefined)?.includes(you) === true);
     });
     await t.test('천천히 모드 일반 참여자 제한·방장 예외', async () => {

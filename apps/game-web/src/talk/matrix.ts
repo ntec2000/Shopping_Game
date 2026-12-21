@@ -371,15 +371,15 @@ export class MatrixClient {
       const seconds = stateOf(r, SLOW).seconds;
       const last = Math.max(this.sentAt.get(roomId) ?? 0, ...r.msgs.filter((m) => m.sender === me).map((m) => m.ts));
       if (typeof seconds === 'number' && SLOW_CHOICES.some((s) => s === seconds) && slowWait(seconds, last, power, Date.now())) throw new MatrixError(0, 'SLOW', '천천히 모드예요. 잠시 뒤에 보내 주세요.');
-      this.sentAt.set(roomId, Date.now());
+      this.sentAt.set(roomId, Date.now()); void this.typing(roomId, false).catch(() => {});
     }
     try { const lock = r?.encrypted ? await this.crypt!.encrypt(r, type, content) : null, id = (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${lock ? 'm.room.encrypted' : type}/${encodeURIComponent(txn)}`, lock ?? content)).event_id; this.onSent(type, content); return id; }
     catch (e) { this.sentAt.set(roomId, before); throw e; }
   }
   async typing(roomId: string, on: boolean, now = Date.now()) {
     this.ensureWritable(roomId);
-    if (now - (this.typedAt.get(roomId) ?? -Infinity) < 4000) return;
-    this.typedAt.set(roomId, now);
+    if (on ? now - (this.typedAt.get(roomId) ?? -Infinity) < 4000 : !this.typedAt.has(roomId)) return;
+    if (on) this.typedAt.set(roomId, now); else this.typedAt.delete(roomId); // 끄는 것은 늦추지 않는다
     await this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/typing/${encodeURIComponent(this.session.userId)}`, { typing: on, timeout: 8000 });
   }
   supportsSchedule() {

@@ -77,7 +77,7 @@ function resolve(hash: string): [string, Page] {
       return [route!, offPage()];
     }
     const sh = /^#\/shops(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
-    if (sh) { let id = ''; try { id = decodeURIComponent(sh[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, id && !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(id) ? offPage() : lazy('가게 톡', () => import('./pages/shops.ts').then((x) => x.shopsPage(id)))]; }
+    if (sh) { let id = ''; try { id = decodeURIComponent(sh[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, id && !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(id) ? offPage() : lazy('가게 톡', () => import('./pages/shops.ts').then((x) => x.shopsPage(id, query === 'do=ask')))]; }
     if (route === '#/parcels') return [route, lazy('택배 보관함', () => import('./pages/parcels.ts').then((x) => x.parcelsPage()))];
     if (route === '#/travel') return [route, lazy('여행 계획', () => import('./pages/travel.ts').then((x) => x.travelPage()))];
     if (route === '#/shop-center') return [route, lazy('판매자센터', () => import('./pages/shop-center.ts').then((x) => x.shopCenterPage()))];
@@ -92,7 +92,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/pay') { const q = new URLSearchParams(query); return [route, lazy('결제', () => import('./pages/pay.ts').then((x) => x.payPage(q.get('o') ?? '', q.get('t') ?? '')))]; }
     if (route === '#/ai') return [route, lazy('AI 비서', () => import('./pages/ai.ts').then((x) => x.aiPage()))];
     const wk = /^#\/work(?:\/([\w%.~!'()*-]+)(?:\/in\/([A-HJ-NP-Z2-9]{8}))?)?$/.exec(route!);
-    if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined, wk[2] ? 'clock' : '', wk[2])))]; }
+    if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined, wk[2] || query === 'do=clock' ? 'clock' : '', wk[2])))]; }
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
     if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
