@@ -78,6 +78,7 @@ final class ShopOrders
         $shop = $this->db->one("SELECT owner_id FROM kg_talk_shops WHERE id=? AND room<>CONCAT('closed-',id) FOR UPDATE", [$b['shop']]);
         if (!$shop) throw ApiError::notFound('가게를 찾을 수 없어요.');
         if ($shop['owner_id'] === $uid) throw new ApiError(409, 'SELF_ORDER', '내 가게에는 주문할 수 없어요.');
+        $slotQty=(new ShopSlots($this->db))->reserve($b,(bool)$this->cfg?->get('features.slots'));
         $recipient = null;
         if ($b['gift'] !== null) {
             $goods = array_column($b['lines'], 'goods');
@@ -99,6 +100,7 @@ final class ShopOrders
             VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$b['shop'],$uid,$recipient,$b['channel'],json_encode($b['lines'], JSON_THROW_ON_ERROR),
                 $b['tip'],$b['total'],$b['at'],$b['until'],$now,$now]);
         $id = $this->db->pdo->lastInsertId();
+        if($slotQty) $this->db->run('UPDATE kg_shop_orders SET slot_qty=? WHERE id=?',[$slotQty,$id]);
         if($deal!==null){
             $this->db->run('UPDATE kg_deal_joins SET order_id=? WHERE deal=? AND uid=?',[$id,$deal,$uid]);
             $this->db->run('UPDATE kg_shop_orders SET deal_id=?,saved=? WHERE id=?',[$deal,$saved,$id]);
@@ -135,6 +137,8 @@ final class ShopOrders
         $this->db->run('UPDATE kg_shop_orders SET state=?,updated_ms=?,done_ms=?,carrier=?,parcel_no=?,refunded=? WHERE id=?',
             [$change['state'],$now,$change['doneAt'] ?? $r['done_ms'],$change['parcel']['carrier'] ?? $r['carrier'],
                 $change['parcel']['no'] ?? $r['parcel_no'],$change['refunded'] ?? $r['refunded'],$id]);
+        if(($r['slot_qty']??0)>0 && in_array($change['state'],['canceled','rejected'],true))
+            (new ShopSlots($this->db))->release($r);
         $this->record($id,$now,$role,$uid,$action,$change['reason'] ?? null);
         return $this->detail($uid,$id);
     }

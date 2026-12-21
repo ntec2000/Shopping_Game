@@ -10,7 +10,7 @@ if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('ì‹
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
 $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
-    ['features'=>['shoporders'=>1,'shopqr'=>1,'shopdeals'=>1,'shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
+    ['features'=>['shoporders'=>1,'slots'=>1,'shopqr'=>1,'shopdeals'=>1,'shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
@@ -83,4 +83,16 @@ ok(ask($u,$p.'/used',compact('code'))['state']==='done');
 ask($u,$p.'/used',compact('code'),404);
 foreach(range(1,10) as $_)ask($a,'shop-orders/check',['code'=>'wrong'],404);
 ask($a,'shop-orders/check',['code'=>'wrong'],429);
+$at=(intdiv($db->nowMs(),3600000)+2)*3600000;$until=$at+3600000;
+$slot=['shop'=>$shop,'at'=>$at,'unit'=>'hour','goods'=>'lesson','capacity'=>1];
+ask($a,'shop-slots',$slot,404);
+ask($u,'shop-slots',$slot);
+$order=compact('shop','at','until')+['tip'=>0,'total'=>100,'channel'=>'visit','lines'=>[['goods'=>'lesson','name'=>'lesson','price'=>100,'qty'=>1]]];
+ask($a,'shop-orders',['until'=>$until+3600000]+$order,409);
+$res=race('slot',[$a,$b],'shop-orders',$order);
+$status=array_column($res,0);sort($status);ok($status===[200,409]);
+foreach($res as [$s,$r]) if($s===200) ask($u,'shop-orders/'.$r['id'].'/reject',[]);
+$booking=ask($a,'shop-orders',$order);
+ask($a,'shop-orders/'.$booking['id'].'/cancel',[]);
+ok(ask($a,'shop-slots',null,200,['shop'=>$shop,'goods'=>'lesson','from'=>(string)$at,'to'=>(string)$until])['slots'][0]['left']===1);
 echo "Design $n passed\n";
