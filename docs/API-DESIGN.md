@@ -32,3 +32,6 @@ GET /v1/features에서 아래 스위치를 읽는다. 모두 기본 0. 톡 주�
 - GET·POST /v1/admin/reward-policy → {points,dailyLimit}. POST도 같은 모양. daily는 확인 광고의 날짜별 지급 건수와 지급 당시 금액, channels는 7일간 톡 주문 기준이다. 확인 광고 한 번 0~100P, 하루 0~10회. 기존 전체 한도 유지.
 - GET /v1/admin/coupon-issues → {issues:[{member,itemId,status,at}]}. 최근 100건, 회원 표시 앞 두 글자만 노출.
 - 새 캠페인 등록·켜기·끄기와 전체 조회는 톡 총관리자 권한과 adcpc, shopmall도 필요. GET /v1/mall/review/campaigns?all=1, POST 같은 주소 {shop,title,url,keywords,cpc,dailyLimit}, POST /v1/mall/review/campaigns/{id}/enable 또는 /disable {} → {campaigns:[...]}. 기존 approve와 판매자 등록 주소 유지. 관리자 외부 차단 설정 유지.
+
+## 12-22 특가 주문 취소
+기존 POST /v1/shop-orders/{id}/cancel은 허용된 구매자·판매자 상태에서 canceled를 반환한다. deal 주문은 거절과 마찬가지로 당사자 예약량을 한 번만 반환한다. 종료된 행사는 재개하지 않는다. 주문 연결 불일치 시 409 DEAL_UNAVAILABLE과 함께 변경 전체를 취소한다. 같은 요청 키 재전송은 최초 응답을 재사용한다.
