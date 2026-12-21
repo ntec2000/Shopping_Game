@@ -190,6 +190,7 @@ final class MallRules
         $t = $o['t'] ?? null; $s = fn (string $k, int $n) => self::text($o[$k] ?? '', $n); $align = self::pick($o['align'] ?? null, ['left', 'center']);
         $pairs = function (string $k, int $n, int $a, int $b) use ($o): array { $r = []; foreach (self::rows($o[$k] ?? [], $n) as $x) if (is_array($x)) $r[] = [self::text($x[0] ?? '', $a), self::text($x[1] ?? '', $b)]; return $r; };
         return match ($t) {
+            'rich' => ['t'=>$t,'paragraphs'=>RichContent::clean($o['paragraphs']??null)],
             'head' => ['t' => $t, 'text' => $s('text', 80), 'align' => $align],
             'text' => ['t' => $t, 'text' => $s('text', 2000), 'align' => $align, 'size' => self::pick($o['size'] ?? null, ['m', 's', 'l']), 'bold' => ($o['bold'] ?? null) === true],
             'photo' => ['t' => $t, 'src' => self::photo($o['src'] ?? ''), 'alt' => $s('alt', 100), 'cap' => $s('cap', 100)],
