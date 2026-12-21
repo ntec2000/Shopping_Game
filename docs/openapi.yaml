@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: 까까바 쇼핑 게임·리워드 API
+  title: 까까바톡 게임쇼핑 API
   version: 0.1.0-draft
   description: |
     apps/game-web가 호출하는 계약 초안. 서버 구현(PHP 또는 Node)은 미정이며 현재는 mock만 있다.
@@ -297,6 +297,17 @@ components:
                   sum: { type: integer, description: 단가 곱하기 수량(원) }
             pickupCode: { type: string, pattern: '^[0-9]{4}$', description: 같은 매장의 진행 중 주문끼리 겹치지 않는 번호. 인증 수단이 아님 }
             createdAt: { type: string, format: date-time }
+    MallOrder:
+      type: object
+      required: [id, shopId, total, status, lines]
+      properties:
+        id: { type: string }
+        shopId: { type: string }
+        total: { type: integer }
+        status: { type: string }
+        lines: { type: array, items: { type: object } }
+        talk: { type: string, description: 취소·탈퇴를 제외한 배송 주문의 상대 톡 ID }
+        shipping: { type: [object, 'null'] }
     StoreOrderRows:
       type: object
       required: [rows]
@@ -830,10 +841,23 @@ paths:
         default: { $ref: '#/components/responses/Error' }
   /v1/orders:
     get:
-      summary: 내 픽업 주문 최근 50건
-      description: 생성 시각·주문 ID 내림차순. 회원 번호·이름·전화번호·주소를 응답하지 않는다.
+      summary: 내 쇼핑몰 주문과 매장 주문
+      description: 배송 주문에만 상대 판매자 talk가 있으며 취소·탈퇴·미연결 시 생략한다.
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/StoreOrderRows' } } } }
+        '200':
+          description: 주문 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      anyOf:
+                        - { $ref: '#/components/schemas/StoreOrder' }
+                        - { $ref: '#/components/schemas/MallOrder' }
         default: { $ref: '#/components/responses/Error' }
     post:
       summary: 매장 결제 픽업 주문 생성
@@ -1335,7 +1359,42 @@ paths:
   /v1/rounds: { post: { summary: 라운드 생성 (사용자당 진행 중 1개), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [auctionId, bidPrice], properties: { auctionId: { type: string }, bidPrice: { $ref: '#/components/schemas/Money' } } } } } }, responses: { '201': { description: 생성, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall: { get: { summary: 쇼핑몰 첫 화면 (자세한 모양은 API-MALL.md), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/items/{id}: { get: { summary: 상품 하나, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
-  /v1/mall/mine: { get: { summary: 내 가게 전체, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/mine:
+    get:
+      summary: 내 가게와 배송 기능
+      responses:
+        '200':
+          description: 미입점 시에도 can 제공. 주문의 talk는 구매자 ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [can, orders]
+                properties:
+                  can: { type: array, items: { type: string, enum: [personal, shipping] } }
+                  orders: { type: array, items: { $ref: '#/components/schemas/MallOrder' } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/orders:
+    get:
+      summary: 톡 관리자 전체 주문
+      parameters:
+        - { in: query, name: source, schema: { type: string, enum: [mall, store, talk] } }
+        - { in: query, name: channel, schema: { type: string } }
+        - { in: query, name: state, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { in: query, name: offset, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: 전체 주문과 다음 offset
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows, next]
+                properties:
+                  rows: { type: array, items: { type: object, required: [source, id, shop, channel, state, total, created] } }
+                  next: { type: [integer, 'null'] }
+        default: { $ref: '#/components/responses/Error' }
   /v1/mall/shop: { post: { summary: 가게 만들기·고치기, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/items: { post: { summary: 상품 저장, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/items/{id}/remove: { post: { summary: 상품 지우기, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
