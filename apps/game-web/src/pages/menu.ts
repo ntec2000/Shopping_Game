@@ -74,7 +74,14 @@ export function menuPage(): Page {
       }));
   }
   if (cur) paint();
-  browse.append(side, pane);
+  // 왼쪽 분류 줄은 왼쪽으로 밀면 숨고, 오른쪽으로 밀거나 손잡이를 누르면 다시 나온다 (화면 맨 끝은 휴대폰의 뒤로 가기 몫이라 피한다)
+  const fold = (on: boolean) => { browse.classList.toggle('is-folded', on); opener.hidden = !on; opener.setAttribute('aria-expanded', String(!on)); };
+  const opener = h('button', { class: 'mn-open', type: 'button', hidden: true, 'aria-label': '분류 펴기', onclick: () => fold(false) }, '›');
+  let x0 = 0, y0 = 0, onSide = false;
+  browse.addEventListener('touchstart', (e) => { const t = e.touches[0]!; x0 = t.clientX; y0 = t.clientY; onSide = side.contains(e.target as Node); }, { passive: true });
+  browse.addEventListener('touchend', (e) => { const t = e.changedTouches[0]!, dx = t.clientX - x0, dy = t.clientY - y0; if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (dx < 0 && onSide && !browse.classList.contains('is-folded')) fold(true); else if (dx > 0 && x0 > 24 && browse.classList.contains('is-folded')) fold(false); });
+  browse.append(opener, side, pane);
 
   // 좁은 화면에서는 위쪽 소리 단추가 숨으므로 여기에도 둔다
   const sound = h('button', { class: 'btn btn--line btn--block mn-sound', type: 'button' }, sfxOn() ? '효과음 끄기' : '효과음 켜기');

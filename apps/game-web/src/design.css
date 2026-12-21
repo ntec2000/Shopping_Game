@@ -1,11 +1,11 @@
-/* 첨부 시안(index.html)의 색과 모양. 톡 앱(html.kd)에만 쓴다. 색을 바꾸려면 첫 묶음의 변수만 고친다 */
+/* 첨부 시안(index.html)의 모양. 색은 사용자가 고른 흰 바탕, 연두, 검정 (연두 위 글자는 늘 검정, 흰 바탕 위 연두 글자는 쓰지 않음). 톡 앱(html.kd)에만 쓴다. 색을 바꾸려면 첫 묶음의 변수만 고친다 */
 html.kd {
-  --lime: #1e3a8a; --lime-press: #172e70; --lime-ink: #1e3a8a; --on-lime: #fff; --lime-wash: #e8edfb;
-  --bg: #f4f6fa; --surface-2: #e9eef6; --deep: #1e3a8a; --line: #e3e8f0; --ink: #0f172a; --ink-2: #475569; --ink-3: #5b6577;
+  --lime: #d8f34e; --lime-press: #c4de3a; --lime-ink: #3f4d00; --on-lime: #101010; --lime-wash: #eef7c4;
+  --bg: #f4f4f1; --surface-2: #ececea; --deep: #1b1b1e; --line: #e2e2de; --ink: #101010; --ink-2: #4a4a50; --ink-3: #5c5c63;
   --hot: #c2410c; --warm: #fff1e6; --warm-ink: #9a3412; --focus: #f97316;
 }
-.kd .k { --red: var(--hot); --bg: #f4f6fa; --surface-2: #e9eef6; background: var(--bg); }
-.kd .art { --lime: #bfd0ff; } /* 메뉴 그림은 짙은 선이 보이게 옅은 파랑 */
+.kd .k { --red: var(--hot); --bg: var(--theme-bg, #f4f4f1); --surface-2: #ececea; background: var(--bg); }
+.kd .art { --lime: #d8f34e; } /* 메뉴 그림은 짙은 선이 보이게 연두 */
 
 /* 위쪽 줄 */
 .kd .tabhead { background: #fff; } .kd .tabhead + .main { padding-top: 14px; }
@@ -48,14 +48,14 @@ html.kd {
 @media print { .xf { display: none; } }
 
 /* 어두운 덩어리였던 아래 막대와 회사 정보는 흰 바탕이라 글자색을 되돌린다 */
-html.kd :is(.xf, .tabbar) { --ink: #0f172a; --ink-2: #475569; --ink-3: #5b6577; --lime-ink: #1e3a8a; --surface: #fff; --surface-2: #e9eef6; --line: #e3e8f0; color: var(--ink); }
-html.kd .k[data-tab] { --bg: #f4f6fa; --surface-2: #e9eef6; background: var(--bg); }
+html.kd :is(.xf, .tabbar) { --ink: #101010; --ink-2: #4a4a50; --ink-3: #5c5c63; --lime-ink: #1b1b1e; --surface: #fff; --surface-2: #ececea; --line: #e2e2de; color: var(--ink); }
+html.kd .k[data-tab] { --bg: var(--theme-bg, #f4f4f1); --surface-2: #ececea; background: var(--bg); }
 .kd .talk-strip, .kd .xbar__tick-host { --kg-news-tag-fg: #fff; }
 
 /* 홈 */
 .kd .k-shop > .d-town-w { margin: -14px -16px 14px; padding: 0 16px 12px; background: #fff; } .kd .d-town { margin: 0; background: var(--surface-2); }
-.kd .k-shop .adswipe { margin: 0 0 14px; } .kd .k-shop .adswipe__track { border-radius: 22px; } .kd .adsl { background: linear-gradient(150deg, #1f3a86, #294ab4); } .kd .adsl::after { width: 170px; height: 170px; background: #fff; opacity: .12; }
-.kd .d-ban a, .kd .d-asset { background: radial-gradient(circle at 90% 90%, rgb(255 255 255 / .12) 0 74px, transparent 75px), linear-gradient(150deg, #1f3a86, #294ab4); } .kd .d-asset { background: linear-gradient(150deg, #1f3a86, #294ab4); }
+.kd .k-shop .adswipe { margin: 0 0 14px; } .kd .k-shop .adswipe__track { border-radius: 22px; } .kd .adsl { background: linear-gradient(150deg, #1b1b1e, #34343b); } .kd .adsl::after { width: 170px; height: 170px; background: #fff; opacity: .12; }
+.kd .d-ban a, .kd .d-asset { background: radial-gradient(circle at 90% 90%, rgb(255 255 255 / .12) 0 74px, transparent 75px), linear-gradient(150deg, #1b1b1e, #34343b); } .kd .d-asset { background: linear-gradient(150deg, #1b1b1e, #34343b); }
 .kd .d-kinds a, .kd .d-card { border: 0; } .kd .d-kinds svg, .kd .d-row > svg { color: var(--deep); }
 .kd .k .sheet, .kd .k .d-sheet { border: 0; border-radius: 22px; }
 
@@ -70,3 +70,26 @@ html.kd .k[data-tab] { --bg: #f4f6fa; --surface-2: #e9eef6; background: var(--bg
 .d-fast { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 14px; } .d-fast a { display: grid; gap: 3px; padding: 14px 12px; border-radius: 18px; background: var(--surface); color: var(--ink); text-decoration: none; } .d-fast svg { width: 26px; height: 26px; margin-bottom: 4px; color: var(--deep); } .d-fast b { font-size: .9375rem; } .d-fast small { color: var(--ink-3); font-size: .75rem; line-height: 1.35; }
 .d-fast + .d-kinds { margin-top: 0; }
 .pc-pills a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 15px; border-radius: 22px; background: var(--surface); color: var(--ink-2); font-size: .9375rem; font-weight: 600; text-decoration: none; } .pc-pills a[aria-current=page], .kd .pc-pills button[aria-pressed=true] { background: var(--deep); color: #fff; }
+/* 3D 느낌: 겹친 그림자로 떠 있는 카드, 누르면 들어가는 단추, 화면 사이 부드러운 이동. 동작 줄이기를 켠 사람에게는 움직임을 빼고 그림자만 둔다 */
+html.kd .sheet, html.kd .d-asset, html.kd .dm li { box-shadow: 0 1px 2px rgb(16 16 16 / .06), 0 8px 18px -6px rgb(16 16 16 / .14), inset 0 1px 0 rgb(255 255 255 / .6); }
+html.kd :is(.btn, .tabbar a, .dm li, .gx-tile, .arc-tile) { transition: transform .12s ease, box-shadow .12s ease; }
+html.kd :is(.btn, .dm li, .gx-tile):active { transform: translateY(1px) scale(.97); box-shadow: 0 1px 2px rgb(16 16 16 / .12); }
+html.kd .btn:not(.btn--ghost):not(.btn--line) { box-shadow: 0 3px 0 rgb(16 16 16 / .18), 0 6px 14px -6px rgb(16 16 16 / .3); }
+.dm-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dm li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface); }
+.dm-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(145deg, #fff, var(--surface-2)); box-shadow: inset 0 -3px 0 rgb(16 16 16 / .08), 0 3px 8px -3px rgb(16 16 16 / .25); font-size: 1.5rem; }
+.dm-t { display: grid; min-width: 0; } .dm-t small { color: var(--ink-3); }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: vt-out .18s ease both; } ::view-transition-new(root) { animation: vt-in .24s ease both; }
+  @keyframes vt-out { to { opacity: 0; transform: translateX(-12px); } } @keyframes vt-in { from { opacity: 0; transform: translateX(16px); } }
+  html.kd .tabbar { view-transition-name: tabbar; } ::view-transition-group(tabbar) { animation: none; }
+  @supports (animation-timeline: view()) { html.kd .main :is(.sheet, .dm li) { animation: rise linear both; animation-timeline: view(); animation-range: entry 0 entry 35%; } }
+  @keyframes rise { from { opacity: .4; transform: translateY(14px) scale(.98); } }
+  html.kd .dm-ic { animation: bob 3s ease-in-out infinite; } html.kd .dm li:nth-child(2n) .dm-ic { animation-delay: -1.5s; }
+  @keyframes bob { 50% { transform: translateY(-3px) rotate(-4deg); } }
+}
+/* 아래 막대 여섯 칸, 매장 안 구역 단추는 따라다니지 않고 제자리에 */
+@media (max-width: 1023px) { html.kd .tabbar:has(> a:nth-of-type(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); } html.kd .tabbar:has(> a:nth-of-type(6)) a { font-size: .6875rem; letter-spacing: -.02em; } }
+html.kd .chipbar { position: static; }
+.k-reps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0; } .k-reps a { display: grid; justify-items: center; gap: 4px; padding: 14px 6px; border-radius: 20px; background: var(--surface); color: var(--ink); text-align: center; text-decoration: none; box-shadow: 0 1px 2px rgb(16 16 16 / .06), 0 8px 18px -6px rgb(16 16 16 / .14); }
+.k-reps small { color: var(--ink-3); font-size: .75rem; } .k-shop .x-duo { margin: 16px 0; } .k-shop .x-games { margin-bottom: 16px; }

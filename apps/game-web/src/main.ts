@@ -11,7 +11,7 @@ import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
-import { h, toast, tr } from './ui/dom.ts';
+import { h, prefersReducedMotion, toast, tr } from './ui/dom.ts';
 import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { inApp } from './ui/app-shell.ts';
@@ -218,7 +218,8 @@ async function navigate() {
     const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;
     if (route !== '#/off') noteRecent(location.hash);
-    renderShell(root, page, route);
+    const draw = () => renderShell(root, page, route), vt = (document as { startViewTransition?: (f: () => void) => unknown }).startViewTransition;
+    if (vt && !prefersReducedMotion() && document.visibilityState === 'visible') vt.call(document, draw); else draw(); // 화면이 바뀔 때 부드럽게 넘어간다
     if (TALK && talk?.client) offerSetup(() => { const c = talk?.client; if (c) void import('./talk/app-setup.ts').then((x) => x.openAppSetup(c)).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')); });
   }
   window.scrollTo(0, 0); askAds(); syncPhone();

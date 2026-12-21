@@ -18,9 +18,10 @@ export function chipBar(sections: { id: string; label: string; count?: number }[
   /** 구역 요소가 화면에 붙은 뒤 부른다 */
   function watch() {
     io?.disconnect();
+    const seen = new Set<string>(); // 알림에는 바뀐 구역만 오므로 지금 보이는 구역을 모두 기억하고 그중 맨 위 것을 고른다
     io = new IntersectionObserver((es) => {
-      const vis = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (vis) setOn((vis.target as HTMLElement).id);
+      for (const e of es) { const id = (e.target as HTMLElement).id; if (e.isIntersecting) seen.add(id); else seen.delete(id); }
+      const first = sections.find((s) => seen.has(s.id)); if (first) setOn(first.id);
     }, { rootMargin: '-120px 0px -60% 0px' });
     for (const s of sections) { const t = document.getElementById(s.id); if (t) io.observe(t); }
   }

@@ -16,6 +16,17 @@ export const week = (c: Ctx) => async (box: HTMLElement) => {
     const p = Number(points.value), l = Number(limit.value); if (!points.value || !limit.value || !Number.isInteger(p) || p < 0 || p > 100 || !Number.isInteger(l) || l < 0 || l > 10) throw new Error('한 번에 0~100P, 하루 0~10회로 적어 주세요.');
     if (!confirm(`광고를 한 번 보면 ${p}P, 하루 ${l}회까지 줄까요?`)) return; await c.req('POST', 'reward-policy', { points: p, dailyLimit: l }); c.toast('저장했어요');
   });
+  // 활동 포인트(친구 추가, 게임, 글쓰기 등): 한 번에 몇 P, 하루 한 사람 최대 몇 P. 0이면 제한 없음
+  const act = h('div', {}); box.append(act);
+  void c.req<{ points: number; dayCap: number }>('GET', 'activity-policy').then((ap) => {
+    const ap1 = c.inp({ type: 'number', min: 0, max: 1000, value: ap.points }), cap = c.inp({ type: 'number', min: 0, max: 1000000, value: ap.dayCap }), keep = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+    c.act(keep, async () => {
+      const p = Number(ap1.value), d = Number(cap.value); if (!Number.isInteger(p) || p < 0 || p > 1000 || !Number.isInteger(d) || d < 0 || d > 1000000) throw new Error('한 번에 0~1,000P, 하루 0~1,000,000P로 적어 주세요.');
+      if (!confirm(d ? `활동 한 번에 ${p}P, 한 사람 하루 ${n(d)}P까지 줄까요?` : `활동 한 번에 ${p}P, 하루 제한 없이 줄까요?`)) return; await c.req('POST', 'activity-policy', { points: p, dayCap: d }); c.toast('저장했어요');
+    });
+    act.replaceChildren(h('h3', { class: 'ad-h3' }, '활동 포인트와 하루 한도'), h('p', { class: 'ad-sub' }, '친구 추가, 게임 한 판, 글쓰기 같은 활동에 주는 포인트예요. 하루 한도를 0으로 두면 제한이 없어요. 같은 친구를 다시 더하는 것처럼 같은 일은 한 번만 줘요.'),
+      h('div', { class: 'ad-grid' }, c.field('활동 한 번에 (P)', ap1, '0~1,000'), c.field('한 사람 하루 최대 (P)', cap, '0은 제한 없음')), h('div', { class: 'ad-actions' }, keep));
+  }).catch(() => act.replaceChildren(h('h3', { class: 'ad-h3' }, '활동 포인트와 하루 한도'), h('p', { class: 'ad-empty' }, '서버에 이 설정이 아직 없어요. 코덱스 설치가 끝나면 보여요.')));
   box.append(h('h3', { class: 'ad-h3' }, '지금 할 일'), c.table(['확인 기다리는 톡 주문', '반품 요청', '심사 기다리는 광고'], [[home.tasks.orders, home.tasks.returns, home.tasks.campaigns]]),
     h('h3', { class: 'ad-h3' }, '최근 7일 광고 적립'), c.table(['날짜', '확인한 광고', '준 포인트'], home.daily.map((d) => [d.day, n(d.views), `${n(d.points)}P`])),
     h('h3', { class: 'ad-h3' }, '최근 7일 톡 주문'), c.table(['주문 종류', '주문', '비율'], home.channels.map((x) => [WAY[x.channel] ?? x.channel, n(x.count), `${x.percent}%`]), '최근 7일 동안 주문이 없어요'),

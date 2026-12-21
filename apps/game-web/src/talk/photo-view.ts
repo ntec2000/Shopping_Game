@@ -9,7 +9,7 @@ import { dataUrl, message } from './session.ts';
 export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, jump: (id: string) => void) {
   const got = new Map<string, Promise<Blob>>(), load = (m: Msg) => { let p = got.get(m.id); if (!p) { got.set(m.id, p = c.image(m.image!.mxc)); p.catch(() => got.delete(m.id)); } return p; };
   let at = Math.max(0, list.findIndex((m) => m.id === id)), grid = false, turn = 0;
-  const body = h('div', { class: 'ph-view' }), count = h('span', { role: 'status' }), now = () => list[at]!;
+  const body = h('div', { class: 'pv-view' }), count = h('span', { role: 'status' }), now = () => list[at]!;
   const go = (n: number) => { if (grid || !list[at + n]) return; at += n; draw(); };
   const fill = (m: Msg, img: HTMLImageElement) => load(m).then(dataUrl).then((s) => { img.src = s; });
   const prev = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '이전 사진', onclick: () => go(-1) }, raw('‹')), next = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '다음 사진', onclick: () => go(1) }, raw('›'));
@@ -21,13 +21,13 @@ export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, ju
       if (list[at + 1]) void load(list[at + 1]!).catch(() => {}); return;
     }
     const cells = list.map((m, i) => { const img = h('img', { alt: '' }); return { m, img, b: h('button', { type: 'button', 'aria-label': `${i + 1}번째 사진`, 'aria-current': i === at ? 'true' : undefined, onclick: () => { at = i; grid = false; draw(); } }, img) }; });
-    set(body, h('div', { class: 'ph-grid' }, ...cells.map((x) => x.b)));
+    set(body, h('div', { class: 'pv-grid' }, ...cells.map((x) => x.b)));
     const see = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { see.unobserve(e.target); const x = cells.find((y) => y.b === e.target)!; void fill(x.m, x.img).catch(() => { x.b.disabled = true; }); } }, { root: body, rootMargin: '200px' }); // 보이는 것만 받는다
     for (const x of cells) see.observe(x.b); cells[at]!.b.scrollIntoView({ block: 'nearest' });
   }
   let x0 = 0, one = false; body.addEventListener('touchstart', (e) => { one = e.touches.length === 1; x0 = e.touches[0]!.clientX; }, { passive: true }); body.addEventListener('touchend', (e) => { const d = e.changedTouches[0]!.clientX - x0; if (one && Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
   const keys = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }; document.addEventListener('keydown', keys);
-  const m = openModal(h('div', { class: 'ph' }, body, h('div', { class: 'ph-bar' }, prev, count, next), h('div', { class: 'club-row' }, all,
+  const m = openModal(h('div', { class: 'pv' }, body, h('div', { class: 'pv-bar' }, prev, count, next), h('div', { class: 'club-row' }, all,
     action('저장', async () => { const b = await load(now()); await saveFile(`photo-${now().ts}.${b.type.split('/')[1]!.replace('jpeg', 'jpg')}`, b); toast('사진을 저장했어요.'); }, 'btn--ghost btn--sm'),
     action('대화로 가기', async () => { m.close(); jump(now().id); }, 'btn--ghost btn--sm'))), { label: '사진', onClose: () => document.removeEventListener('keydown', keys) });
   draw();

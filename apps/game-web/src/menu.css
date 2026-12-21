@@ -123,3 +123,7 @@ html:not([lang^='ko']) .btn { white-space: normal; text-align: center; line-heig
 html:not([lang^='ko']) .adf__cta { white-space: normal; max-width: 110px; text-align: center; }
 @media (max-width: 400px) { html:not([lang^='ko']) .btn { padding-inline: 12px; min-width: 0; } }
 @media (max-width: 360px) { html:not([lang^='ko']) .ft-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mn-browse { position: relative; } .mn-browse.is-folded { grid-template-columns: minmax(0, 1fr); } .mn-browse.is-folded .mn-side { display: none; }
+.mn-open { position: sticky; top: calc(env(safe-area-inset-top) + 120px); z-index: 2; grid-column: 1; grid-row: 1; justify-self: start; align-self: start; width: 28px; height: 56px; margin-left: -1px; border: 1px solid var(--line); border-left: 0; border-radius: 0 14px 14px 0; background: var(--surface); color: var(--ink-2); font-size: 1.25rem; box-shadow: 0 3px 8px -3px rgb(0 0 0 / .25); }
+.mn-browse.is-folded .mn-pane { grid-column: 1; grid-row: 1; padding-left: 30px; } .mn-open[hidden] { display: none; }
+html.kd .mn-side { padding-top: 8px; top: calc(env(safe-area-inset-top) + 72px); }

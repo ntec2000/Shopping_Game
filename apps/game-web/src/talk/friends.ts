@@ -11,7 +11,11 @@ export const blockedOf = (c: MatrixClient) => Object.keys((c.account.get(IGNORED
 /** 내가 저장한 이름. 친구가 아니거나 정하지 않았으면 빈 글 */
 export const savedName = (c: MatrixClient, id: string) => friendsOf(c).friends[id]?.name || '';
 export const saveFriends = (c: MatrixClient, d: FriendsData) => c.setAccount(FRIENDS, d as unknown as Record<string, unknown>);
-export const befriend = async (c: MatrixClient, id: string) => { if (!friendsOf(c).friends[id]) await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); };
+export const befriend = async (c: MatrixClient, id: string) => {
+  if (friendsOf(c).friends[id]) return; await saveFriends(c, addFriend(friendsOf(c), id, Date.now()));
+  // 같은 친구를 지웠다 다시 더해도 한 번만 받도록 친구 아이디는 해시로만 보낸다
+  if (typeof document === 'object') void crypto.subtle.digest('SHA-256', new TextEncoder().encode(id)).then((d) => import('../ui/earn.ts').then((e) => e.earn('friend', [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('')))).catch(() => {});
+};
 export const setBlocked = (c: MatrixClient, id: string, on: boolean) => c.setAccount(IGNORED, block(c.account.get(IGNORED) as Parameters<typeof block>[0], id, on));
 /** 방 이름. 이름 없는 1:1 방은 내가 저장한 친구 이름으로 */
 export const titleFor = (c: MatrixClient, r: Room) => { const o = others(r, c.session.userId), mine = !r.title && o.length === 1 ? savedName(c, o[0]!) : ''; return mine || roomTitle(r, c.session.userId); };

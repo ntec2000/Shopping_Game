@@ -2,7 +2,7 @@
    탭 화면은 큰 제목 + 오른쪽 아이콘 + 둥근 탭. 선택된 것은 검정, 라임은 눌러야 할 곳과 포인트 띠에만 쓴다. */
 .k { --red: #d42a2e; }
 .k .main > *, .k .main > * > *, .k .main > * > * > section { animation: none; } /* 새 소식이 올 때마다 화면이 흐려졌다 나타나지 않게 */
-.k:is([data-tab=friends], [data-tab=talk], [data-tab=story], [data-tab=club], [data-tab=shop]) { --bg: #fff; --surface-2: #f2f2ef; background: var(--bg); }
+.k:is([data-tab=friends], [data-tab=talk], [data-tab=story], [data-tab=club], [data-tab=shop]) { --bg: var(--theme-bg, #fff); --surface-2: #f2f2ef; background: var(--bg); }
 .tabhead { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; background: var(--bg); }
 .tabhead__row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .tabhead__t { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; }

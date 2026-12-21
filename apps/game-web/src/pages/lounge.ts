@@ -114,6 +114,7 @@ export function gamePage(id: string): Page {
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
     g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),
       end(score, text) {
+        if (g.cat !== 'casino') void import('../ui/earn.ts').then((e) => e.earn('game')).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임은 적립하지 않는다
         const nb = g.cat !== 'board' && score > 0 && saveBest(g, score); if (nb) play('win');
         const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
         const over = h('div', { class: 'gx-over', role: 'dialog', 'aria-label': '게임 결과' },

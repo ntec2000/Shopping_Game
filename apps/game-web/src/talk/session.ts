@@ -1,4 +1,4 @@
-import { QUIET, quietNow, readQuiet as nightOf, shut, useMine } from './own-data.ts';
+import { QUIET, quietNow, readQuiet as nightOf, shut, useMine, useTheme } from './own-data.ts';
 import { markedUnread, roomHidden } from './list-settings.ts';
 import { playVoice } from './voice.ts';
 import '../talk.css';
@@ -24,7 +24,7 @@ import { keywordHit, savedKeywords } from './room-more-data.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
 import { deviceFor, dropStore, forgetDevice, keepDevice, keptDevice } from './crypt-device.ts';
 import { dropSession, keepOn, putSession, savedSession, setKeep, watchSession } from './session-storage.ts';
-useMine(); // 이 기기에서 고른 말풍선 색
+useMine(); useTheme(); // 이 기기에서 고른 말풍선 색과 앱 색
 
 export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 항상 지금 값이 보인다
 const views = new Set<() => void>();

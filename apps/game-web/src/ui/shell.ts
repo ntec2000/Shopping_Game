@@ -8,6 +8,7 @@ import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, locale, prefersReducedMotion, raw, retr, toast, tr } from './dom.ts';
 import { icBack, icBell, icChat, icGame, icGavel, icGear, icGift, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSlip, icSound, icFriends, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
+import { installed } from './install.ts';
 import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features.ts';
 
@@ -33,11 +34,11 @@ export async function refreshPoints(points?: number) {
 
 type Tab = [string, string, () => SVGElement, RegExp];
 const T_TALK = /^#\/(talk|friends|story|calendar|club|board|join)\b/, T_GIFT = /^#\/(perks|missions|play|g|wallet|points|history|exchange|goals|badges|ranking|invite|stamps?|raffle|prize|donate|farm|memory|shoot|quiz|easy|trivia|arcade|roulette|jackpot|lotto|fortune)\b/, T_BOOK = /^#\/(bookings|orders|parcels|travel)\b/;
-const T_HOME = /^#\/((stores?|live|bid|auction2|deals|game|haggle|nearby|favorites|shops|shop-center|market-talk|videos|shorts|mall|results|mybox|events|cards)\b|$)/, T_ME: Pick<RegExp, 'test'> = { test: (r) => ![T_TALK, T_GIFT, T_BOOK, T_HOME].some((x) => x.test(r)) };
+const T_GAME = /^#\/(game|haggle)\b/, T_HOME = /^#\/((stores?|live|bid|auction2|deals|nearby|favorites|shops|shop-center|market-talk|videos|shorts|mall|results|mybox|events|cards)\b|$)/, T_ME: Pick<RegExp, 'test'> = { test: (r) => ![T_TALK, T_GIFT, T_BOOK, T_HOME, T_GAME].some((x) => x.test(r)) };
 /** 톡만 열기를 켰을 때는 홈·리워드·예약을 숨기고, 그 자리에 친구를 둔다 */
 const ONLY_TABS: Tab[] = [['#/talk', '톡', icChat, /^#\/(talk|join)\b/], ['#/friends', '친구', icFriends, /^#\/(friends|calendar)\b/], ['#/me', '마이', icUser, /^#\/(?!(talk|join|friends|calendar)\b)./]];
 const TABS: Tab[] = TALK ? [
-  ['#/', '홈', icHome, T_HOME], ['#/talk', '톡', icChat, T_TALK], ['#/perks', '리워드', icGift, T_GIFT], ['#/bookings', '예약', icSlip, T_BOOK], ['#/me', '마이', icUser, T_ME as RegExp],
+  ['#/', '홈', icHome, T_HOME], ['#/talk', '톡', icChat, T_TALK], ['#/game', '쇼핑게임', icGame, T_GAME], ['#/perks', '리워드', icGift, T_GIFT], ['#/bookings', '예약', icSlip, T_BOOK], ['#/me', '마이', icUser, T_ME as RegExp],
 ] : [
   ['#/', '홈', icHome, /^#\/$/],
   ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
@@ -93,8 +94,10 @@ export function fillHead(page: Page, route = '') {
   if (page.lead) lead.replaceChildren(page.lead);
   if (page.tools || route) tools.replaceChildren(
     ...(page.tools ?? (route === '#/' ? [pointPill, toolLink('#/inbox', '알림함', icBell)] : [toolLink('#/menu', '전체 메뉴에서 찾기', icSearch)])),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
+    ...[fullBtn()].filter((x) => !!x), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
 }
+/** 휴대폰 브라우저에서 주소창 없이 꽉 차게. 아이폰 사파리와 바탕화면 아이콘으로 연 앱에는 필요 없어 숨긴다 */
+const fullBtn = () => !installed() && document.fullscreenEnabled && matchMedia('(pointer: coarse)').matches ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': '전체 화면', onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => toast('이 브라우저는 전체 화면을 열 수 없어요. 바탕화면에 아이콘을 만들어 열어 주세요.', 'err')) }, raw('⛶')) : null;
 /** 시안의 제목 아래 한 줄 */
 const SUB: Record<string, string> = { '#/talk': '매장·친구·단톡 대화', '#/perks': '광고 보고 포인트, 모아서 할인권', '#/bookings': '받은 견적과 예약 QR', '#/me': '내 정보와 사장님 모드' };
 function tabHead(page: Page, route: string) {
