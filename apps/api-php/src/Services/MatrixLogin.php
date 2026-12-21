@@ -37,6 +37,7 @@ final class MatrixLogin
             throw new ApiError(422, 'INVALID_TOKEN', '채팅 로그인 정보가 올바르지 않아요');
         }
         $mxid = $this->verify($tok);
+        $this->auth->talkGate?->check($mxid);
         $current = $this->auth->peek($req);
 
         [$uid, $merged, $isNew] = $this->db->tx(function () use ($mxid, $current) {
@@ -91,7 +92,7 @@ final class MatrixLogin
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_MAXFILESIZE => 65536]);
         $body = curl_exec($ch);
         $status = $body === false ? 0 : (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
+        unset($ch);
         $json = is_string($body) && strlen($body) <= 65536 ? json_decode($body, true) : null;
         return [$status, is_array($json) ? $json : null];
     }

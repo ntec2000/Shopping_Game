@@ -47,6 +47,15 @@ $user = function (string $name, bool $talk = true) use ($db, $auth, $origin): ar
 };
 [$sellerId, $seller] = $user('seller'); [$buyerId, $buyer] = $user('buyer'); [, $other] = $user('other'); [, $guest] = $user('guest', false); [, $boss, $bossMx] = $user('boss');
 file_put_contents("$dir/admins.json", json_encode(['owner' => $bossMx, 'admins' => []]));
+$auth->talkGate = new Kkb\Services\TalkAccountGate(fn ($mx) => ['name'=>$mx, 'suspended'=>true]);
+$check($r($buyer, 'GET', '/v1/mall')[0] === 403, '정지된 기존 세션');
+$app->matrix->url = $origin;
+$app->matrix->serverName = 'talk.test';
+$app->matrix->fetch = fn () => [200, ['sub'=>'@held:talk.test']];
+$blocked = $r(null, 'POST', '/v1/auth/matrix', ['accessToken'=>'test']);
+$check($blocked[0] === 403 && !$db->one("SELECT 1 FROM kg_matrix_accounts WHERE matrix_user_id='@held:talk.test'"), '초대 전 계정 연결 금지');
+$auth->talkGate = null;
+
 
 $check($call(new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(0)), $buyer, 'GET', '/v1/mall')[1]['code'] === 'FEATURE_OFF', '꺼져 있으면 403');
 $check($r(null, 'GET', '/v1/mall')[0] === 401 && $r($guest, 'GET', '/v1/mall')[0] === 401, '톡 로그인 없이는 401');
@@ -65,6 +74,9 @@ $item = ['id' => '', 'name' => '시험 잼', 'category' => '식품', 'price' => 
     'stock' => 0, 'keywords' => ['잼'], 'unit' => null, 'page' => [['t' => 'head', 'text' => '안녕']], 'facts' => [['원산지', '국산']], 'status' => 'open', 'prep' => 10, 'deal' => null, 'sold' => 0];
 $check($r($other, 'POST', '/v1/mall/items', $item)[1]['code'] === 'NO_SHOP', '가게 없이는 상품을 못 올림');
 foreach (['최저가 잼' => ['name' => '최저가 잼'], '금지 상품' => ['keywords' => ['소주']], '사진 없음' => ['photos' => []], '값' => ['price' => 55], '재고' => ['variants' => []]] as $why => $bad) $check($r($seller, 'POST', '/v1/mall/items', $bad + $item)[0] === 422, "거절: $why");
+$item['categoryPath'] = ['식품','가공식품','잼'];
+$check(isset($r($buyer,'GET','/v1/mall/categories')[1]['tree']['식품']['가공식품']), '분류 조회');
+$check($r($seller,'POST','/v1/mall/items',['categoryPath'=>['식품','의류','상의']]+$item)[0] === 422, '다른 분류 거절');
 $I = $r($seller, 'POST', '/v1/mall/items', $item)[1]; $id = $I['id'];
 $check($r($buyer, 'GET', '/v1/mall')[1]['products'] === [] || !in_array($id, array_column($r($buyer, 'GET', '/v1/mall')[1]['products'], 'id'), true), '승인 전 상품은 안 보임');
 $check($r($buyer, 'GET', "/v1/mall/items/$id")[0] === 404 && $r($seller, 'GET', "/v1/mall/items/$id")[0] === 200, '승인 전 상세는 주인만');
@@ -138,9 +150,25 @@ $oid = $a[1]['id'];
 $check($r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 5, 'text' => '좋아요'])[0] === 403, '받아 가기 전 후기 못 씀');
 foreach (['accept', 'ready', 'picked'] as $act) $check($r($seller, 'POST', "/v1/mall/orders/$oid/$act", [])[0] === 200, "가게: $act");
 $bal = fn () => (int) ($db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$buyerId])['balance'] ?? 0); $had = $bal();
-$check($r($buyer, 'GET', "/v1/mall/items/$id")[1]['canReview'] === true && $r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 4, 'text' => '맛있어요'])[0] === 200 && $bal() === $had, '받아 간 뒤 후기, 포인트 없음');
+$minePhoto = $r($buyer,'POST','/v1/mall/photos',['image'=>$jpg])[1]['src'];
+$check($r($buyer,'POST',"/v1/mall/items/$id/review",['stars'=>5,'text'=>'사진','photos'=>[$src]])[0] === 422, '타인 사진 거절');
+$check($r($buyer,'POST',"/v1/mall/items/$id/review",['stars'=>5,'text'=>'사진','photos'=>[$minePhoto,$minePhoto]])[0] === 422, '중복 거절');
+$check(in_array($id,array_column($app->mall->front($buyerId,['category'=>'식품','middle'=>'가공식품','small'=>'잼'])['products'],'id'),true),'3단계 검색');
+$check(!in_array($id,array_column($app->mall->front($buyerId,['category'=>'식품','middle'=>'가공식품','small'=>'과자'])['products'],'id'),true),'다른 분류 제외');
+$legacy = bin2hex(random_bytes(16));
+$db->run("INSERT INTO kg_store_orders(id,user_id,store_id,store_name,lines_json,total,pickup_at,pickup_code,status) VALUES (?,?,?,?, '[]',15,NOW(),'1449','picked')",[$legacy,$buyerId,substr($legacy,0,16),'demo']);
+$stores = Kkb\Services\AdminOrderList::page($db,['source'=>'store','channel'=>'pickup','state'=>'picked']);
+$check(in_array($legacy,array_column($stores['rows'],'id'),true),'관리자 매장 픽업 필터');
+$db->run("DELETE FROM kg_store_orders WHERE id=?",[$legacy]);
+$all = Kkb\Services\AdminOrderList::page($db,['source'=>'mall','limit'=>'1']);
+$check(count($all['rows'])===1 && !isset($all['rows'][0]['pickup_code']), '관리자 최소 목록');
+$check(in_array($r($buyer,'GET','/v1/admin/all-orders')[0],[401,503],true),'구매자 관리자 목록 금지');
+$check($r($buyer, 'GET', "/v1/mall/items/$id")[1]['canReview'] === true && $r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 4, 'text' => '맛있어요','photos'=>[$minePhoto]])[0] === 200 && $bal() === $had, '받아 간 뒤 후기, 포인트 없음');
+$db->run('UPDATE kg_mall_photos SET created_at=created_at - INTERVAL 2 DAY WHERE user_id=?',[$buyerId]);
+$r($buyer,'POST','/v1/mall/photos',['image'=>$jpg]);
+$check(is_file("$dir/$minePhoto"),'후기 사진 보존');
 $check($r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 1, 'text' => '또'])[0] === 403, '주문마다 한 번');
-$d = $r($other, 'GET', "/v1/mall/items/$id")[1]; $check((float) $d['product']['stars'] === 4.0 && $d['reviews'][0]['option'] === '큼', '별점과 옵션');
+$d = $r($other, 'GET', "/v1/mall/items/$id")[1]; $check((float) $d['product']['stars'] === 4.0 && $d['reviews'][0]['option'] === '큼' && $d['reviews'][0]['photos'] === [$minePhoto], '별점과 옵션 및 사진');
 
 // 문의
 $r($buyer, 'POST', "/v1/mall/items/$id/ask", ['text' => '비밀 질문', 'secret' => true]);

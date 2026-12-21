@@ -64,3 +64,7 @@
 ## 끝났다고 볼 기준
 
 격리한 시험 DB에서 ① 상태 표의 되는 일과 안 되는 일 전부 ② 다른 사람의 주문 읽기와 바꾸기가 404 ③ 같은 `Idempotency-Key` 두 번 ④ 동시에 취소와 받기 ⑤ 금액 바꿔 보내기 ⑥ SQL 설치와 되돌리기가 통과하고, `docs/openapi.yaml`에 주소가 적혀 있으면 끝입니다.
+
+## 통합 관리자 목록
+
+기존 관리자 세션으로 GET /v1/admin/all-orders를 호출한다. source는 mall, store, talk 중 선택이며 생략하면 전체이다. channel, state, limit(기본 50, 최대 100), offset(기본 0)을 선택할 수 있다. 반품 요청은 state=returning이다. rows는 source, id, shop, channel, state, total, created(밀리초)를 담고 next는 다음 offset 또는 null이다. 수령 코드, 구매자, 주소, 메모는 노출하지 않는다. 읽기 전용이며 별도 상세 및 매출 API는 유지한다.

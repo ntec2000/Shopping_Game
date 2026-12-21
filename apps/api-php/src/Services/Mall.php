@@ -26,11 +26,21 @@ final class Mall
     /* ── 손님 ── */
 
     /** shortcut: 새 상품 500개까지 한 번에 준다. 그보다 많아지면 쪽을 나눠 부른다 */
-    public function front(string $uid): array
+    public function front(string $uid, array $query = []): array
     {
         $this->talkId($uid); $now = $this->db->nowMs();
+        $filter = '';
+        $args = [];
+        foreach (['category','middle','small'] as $i => $key) {
+            if (!array_key_exists($key, $query)) continue;
+            if (count($args) !== $i) throw ApiError::badRequest('BAD_CATEGORY', '상위 분류가 필요해요');
+            $args[] = $query[$key];
+            $field = $i === 0 ? '$.category' : '$.categoryPath[' . $i . ']';
+            $filter .= " AND JSON_UNQUOTE(JSON_EXTRACT(i.data, '$field')) = ?";
+        }
+        if ($args) MallRules::path($args);
         $items = $this->db->all("SELECT i.id, i.shop_id, i.status, i.data, '[]' page, i.sold, i.created_at, r.n reviews, r.s stars FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED'
-            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' ORDER BY i.created_at DESC LIMIT 500");
+            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' $filter ORDER BY i.created_at DESC LIMIT 500", $args);
         return ['now' => $now, 'shops' => array_map(self::publicShop(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map(self::itemView(...), $items),
             'coupons' => array_column($this->db->all('SELECT coupon_id FROM kg_mall_claims WHERE user_id = ? AND order_id IS NULL', [$uid]), 'coupon_id')];
     }
@@ -41,7 +51,7 @@ final class Mall
         [$row, $shop] = $this->seen($uid, $id); $owner = $shop['owner_id'] === $uid;
         $reviews = $this->db->all('SELECT r.*, w.nickname FROM kg_mall_reviews r LEFT JOIN kg_reward_wallets w ON w.user_id = r.user_id WHERE r.item_id = ? ORDER BY r.created_at DESC LIMIT 100', [$id]);
         return ['product' => self::itemView($row), 'shop' => self::publicShop($shop),
-            'reviews' => array_map(fn ($r) => ['id' => hash('crc32b', $r['order_id']), 'name' => $r['nickname'] ?? '손님', 'stars' => (int) $r['stars'], 'text' => $r['text'], 'option' => $r['opt'], 'at' => Db::dtToMs($r['created_at'])], $reviews),
+            'reviews' => array_map(fn ($r) => ['id' => hash('crc32b', $r['order_id']), 'name' => $r['nickname'] ?? '손님', 'stars' => (int) $r['stars'], 'text' => $r['text'], 'photos' => json_decode($r['photos_json'] ?? '[]', true), 'option' => $r['opt'], 'at' => Db::dtToMs($r['created_at'])], $reviews),
             'asks' => $this->asks('a.item_id = ?', $id, $uid, $owner), 'canReview' => !$owner && $this->reviewable($uid, $id) !== null];
     }
 
@@ -67,12 +77,20 @@ final class Mall
 
     public function review(string $uid, string $id, array $b): array
     {
-        ContextCards::only($b, ['stars', 'text']);
+        ContextCards::only($b, ['stars', 'text', 'photos']);
         $this->talkId($uid); [, $shop] = $this->seen($uid, $id); $text = self::said($b['text'] ?? null); $stars = $b['stars'] ?? null;
         if (!is_int($stars) || $stars < 1 || $stars > 5) throw ApiError::badRequest('BAD_STARS', '별점은 1점부터 5점까지예요');
         $from = $shop['owner_id'] === $uid ? null : $this->reviewable($uid, $id);
         if (!$from) throw new ApiError(403, 'NOT_BUYER', '물건을 찾아간 사람만 주문마다 한 번 쓸 수 있어요');
-        $this->db->run('INSERT INTO kg_mall_reviews (order_id, item_id, user_id, stars, text, opt) VALUES (?, ?, ?, ?, ?, ?)', [$from[0], $id, $uid, $stars, $text, $from[1]]);
+        $photos = $b['photos'] ?? [];
+        if (!is_array($photos) || !array_is_list($photos) || count($photos) > 5) throw ApiError::badRequest('BAD_PHOTOS', '사진은 5장까지 가능해요');
+        foreach ($photos as $i => $src) {
+            if (!MallRules::photo($src) || array_search($src, $photos, true) !== $i
+                || !$this->db->one('SELECT 1 FROM kg_mall_photos WHERE user_id=? AND file=?', [$uid, basename($src)])) {
+                throw ApiError::badRequest('BAD_PHOTOS', '직접 올린 사진을 확인해 주세요');
+            }
+        }
+        $this->db->run('INSERT INTO kg_mall_reviews (order_id, item_id, user_id, stars, text, opt, photos_json) VALUES (?, ?, ?, ?, ?, ?, ?)', [$from[0], $id, $uid, $stars, $text, $from[1], self::json($photos)]);
         return ['ok' => true];
     }
 
@@ -226,7 +244,7 @@ final class Mall
     }
     private function sweep(string $uid): void
     {
-        $old = $this->db->all("SELECT file FROM kg_mall_photos WHERE user_id IN (?, '') AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY", [$uid]);
+        $old = $this->db->all("SELECT file FROM kg_mall_photos p WHERE NOT EXISTS (SELECT 1 FROM kg_mall_reviews r WHERE LOCATE(p.file, r.photos_json)>0) AND user_id IN (?, '') AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY", [$uid]);
         if (!$old) return;
         $used = implode('', array_column($this->db->all('SELECT data x FROM kg_mall_shops WHERE owner_id = ? UNION ALL SELECT CONCAT(i.data, i.page) FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ?', [$uid, $uid]), 'x'));
         foreach ($old as ['file' => $f]) if (!str_contains($used, $f)) { @unlink($this->stores->uploadDir . '/' . basename($f)); $this->db->run('DELETE FROM kg_mall_photos WHERE file = ?', [$f]); }
@@ -365,7 +383,9 @@ final class Mall
 
     private static function itemView(array $r): array
     {
-        return ['id' => $r['id'], 'shopId' => $r['shop_id'], 'status' => $r['status'], 'page' => json_decode($r['page'], true), 'at' => Db::dtToMs($r['created_at']), 'sold' => (int) $r['sold'], 'stars' => round((float) ($r['stars'] ?? 0), 2), 'reviews' => (int) ($r['reviews'] ?? 0)] + self::data($r);
+        $data = self::data($r);
+        $data['categoryPath'] ??= [$data['category'] ?? '생활'];
+        return ['id' => $r['id'], 'shopId' => $r['shop_id'], 'status' => $r['status'], 'page' => json_decode($r['page'], true), 'at' => Db::dtToMs($r['created_at']), 'sold' => (int) $r['sold'], 'stars' => round((float) ($r['stars'] ?? 0), 2), 'reviews' => (int) ($r['reviews'] ?? 0)] + $data;
     }
     private static function orderView(array $o): array
     {

@@ -40,6 +40,8 @@ mariadb -uroot "$DB" < ../../db/mariadb/0032_goals.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0035_mall.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0036_shop_orders.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0037_mall_shipping.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0038_mall_review_photos.sql
+php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
 PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &

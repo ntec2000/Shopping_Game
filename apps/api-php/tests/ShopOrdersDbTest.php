@@ -107,6 +107,9 @@ $stats = $summary['rows'][0]['channels'];
 $check($stats['parcel']['back'] === 7000 && $stats['parcel']['won'] === 0 && $stats['parcel']['n'] === 0, '반품은 매출에서 제외');
 $check($stats['gift']['won'] === 7000 && $stats['gift']['n'] === 1 && $stats['gift']['back'] === 0, '선물 매출');
 
+$gifts = Kkb\Services\AdminOrderList::page($db, ['source'=>'talk','channel'=>'gift','limit'=>'1']);
+$check(count($gifts['rows']) === 1 && $gifts['rows'][0]['channel'] === 'gift', '통합 조회 선물');
+$check(!array_intersect(['buyer_id','recipient_id','parcel_no'],array_keys($gifts['rows'][0])), '개인 정보 최소화');
 // Both workers have connected to the test DB before either request starts.
 $race = $call($buyer, $base, $body);
 $racePath = "$base/{$race['id']}";

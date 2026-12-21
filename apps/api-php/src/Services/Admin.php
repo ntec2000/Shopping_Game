@@ -68,6 +68,11 @@ final class Admin
         if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
         $b = fn () => $req->json();
         $q = $req->query;
+        if ($m === 'GET' && $p === '/v1/admin/all-orders') {
+            $result = AdminOrderList::page($this->db, $q);
+            $this->audit('orders.list');
+            return [200, $result];
+        }
         if ($m === 'GET' && preg_match('#^/v1/admin/shop-orders(?:/(summary|[1-9][0-9]{0,18}))?$#D', $p, $parts)) {
             if ((int)$this->cfg->get('features.shoporders') !== 1) throw ApiError::notFound('없는 경로예요');
             $orders = new ShopOrders($this->db);

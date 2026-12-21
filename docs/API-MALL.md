@@ -57,3 +57,9 @@
 - POST /v1/mall/orders에서 방문 수령 시각 대신 `"shipping":{"zip":"63001"}`을 보내고 expectTotal에 배송비를 포함한다. 쿠폰을 적용한 상품 합계가 freeFrom 이상이면 기본료만 면제한다. 0이면 면제하지 않는다. 도서 우편번호가 제주 63 접두사보다 우선한다. 주문 서버는 우편번호만 받고 상세 주소는 대화방에서 별도로 전달한다.
 - POST /v1/mall/orders/{id}/{action}으로 처리한다. 판매자가 accept 후 ship에 `{"carrier":"cj","no":"1234567890"}`을 보낸다. 택배사는 cj, hanjin, lotte, epost, logen이고 송장은 8~14자리 숫자 문자열이다. 구매자는 receive 후 7일 안에 return 또는 exchange에 reason을 보낸다.
 - 판매자는 deny와 사유로 거절하거나 approve로 승인한다. 반품 승인 시 재고와 쿠폰을 한 번 복원하고 교환 시 reship으로 새 송장을 등록한다. 택배사 실시간 조회와 결제 환불은 연결하지 않았다.
+
+## 0038 사진 후기와 상품 분류
+
+- GET /v1/mall/categories 응답의 tree는 대분류 → 중분류 → 소분류 배열이다. 상품 등록 때 categoryPath에 이 경로를 문자열 배열로 1~3개 보낸다. category는 첫 단계이며 기존 한 단계 상품도 조회 가능하다. GET /v1/mall에서 category, middle, small 순으로 앞 단계부터 필터링한다.
+- 기존 사진 업로드에서 받은 본인 src만 후기 POST의 photos 배열에 최대 5개 보낸다. 생략하면 빈 배열이다. 상품 상세 reviews에도 photos를 반환한다. 수령한 구매자만 주문 상품마다 한 번 작성하며 포인트는 없다.
+- 톡 연동 시 KG_TALK_CONFIG는 웹 외부의 톡 설정 파일이다. 기본은 API 루트 상위의 talk-api-config.php이다. 로컬 Synapse에서 계정 상태 확인 실패 시 503, 정지 시 403이며 OpenID 연결 전과 기존 세션 모두 검사한다. 다른 서버로 관리 토큰을 전달하지 않는다.
