@@ -5,11 +5,13 @@ import { fmtNum, fmtWon, h, set, toast, withBusy, tr, locale } from '../ui/dom.t
 import { featureOn } from '../ui/features.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
+import type { MallOrder } from '../mall/api.ts';
+import type { Shipping } from '../mall/ship.ts';
 
-export interface Order { id: string; /** 쇼핑몰 주문이면 가게 번호 */ shopId?: string; storeId: string; storeName: string; summary: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; pickupAt: string; pickupCode: string; status: string; createdAt: string }
-export const ORDER_STATUS: Record<string, string> = { placed: '매장 확인 중', accepted: '매장이 받았어요', ready: '준비됐어요', picked: '받아 갔어요', canceled: '취소됨', noshow: '찾아가지 않음' };
+export interface Order { id: string; /** 쇼핑몰 주문이면 가게 번호 */ shopId?: string; storeId: string; storeName: string; summary: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; pickupAt: string | null; pickupCode: string | null; status: string; createdAt: string; shipping?: Shipping | null }
+export const ORDER_STATUS: Record<string, string> = { placed: '매장 확인 중', accepted: '매장이 받았어요', ready: '준비됐어요', picked: '받아 갔어요', canceled: '취소됨', noshow: '찾아가지 않음', shipped: '배송 중', delivered: '배송 끝', returning: '반품 요청', exchanging: '교환 요청', returned: '반품 끝' };
 const kst = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
-export const pickupText = (iso: string) => kst.format(new Date(iso));
+export const pickupText = (iso: string | null) => iso ? kst.format(new Date(iso)) : '';
 /** datetime-local 칸에 넣는 한국 시각 (기기 시간대와 상관없이 매장 시각으로) */
 export const kstInput = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 16);
 const MIN = 60_000, MAX_QTY = 10;
@@ -56,7 +58,7 @@ export function orderSection(s: Store, again: () => void) {
   return { el, stepper };
 }
 
-export const orderLines = (o: Order) => h('ul', { class: 'od-lines' }, ...o.lines.map((l) => h('li', {}, h('span', {}, `${l.name} × ${l.qty}`), h('b', { class: 'num' }, fmtWon(l.sum)))), h('li', { class: 'od-total' }, h('span', {}, '매장에서 낼 돈'), h('b', { class: 'num' }, fmtWon(o.total))));
+export const orderLines = (o: Order) => h('ul', { class: 'od-lines' }, ...o.lines.map((l) => h('li', {}, h('span', {}, `${l.name} × ${l.qty}`), h('b', { class: 'num' }, fmtWon(l.sum)))), h('li', { class: 'od-total' }, h('span', {}, o.shipping ? '가게에 낼 돈 (배송비 포함)' : '매장에서 낼 돈'), h('b', { class: 'num' }, fmtWon(o.total))));
 
 /** 내 주문 */
 export function ordersPage(): Page {
@@ -64,7 +66,7 @@ export function ordersPage(): Page {
   async function load() {
     set(el, loading(3));
     try {
-      const { rows } = await api.raw<{ rows: Order[] }>('GET', '/v1/orders');
+      const { rows } = await api.raw<{ rows: Order[] }>('GET', '/v1/orders'), ship = rows.some((o) => o.shipping) ? (await import('../mall/ship-ui.ts')).shipView : null;
       set(el, rows.length ? null : h('div', { class: 'empty' }, h('h2', {}, '아직 주문이 없어요'), h('p', {}, '매장 메뉴에서 골라 담고 찾으러 갈 시각을 정하면 돼요.'), h('a', { class: 'btn', href: '#/stores' }, '매장 보기')),
         ...rows.map((o) => {
           const open = ['placed', 'accepted', 'ready'].includes(o.status);
@@ -76,9 +78,9 @@ export function ordersPage(): Page {
           });
           return h('section', { class: 'sheet', 'aria-label': `${o.storeName} 주문` },
             h('div', { class: 'sheet__head' }, h('h2', {}, h('a', { href: o.shopId ? `#/mall?shop=${encodeURIComponent(o.shopId)}` : `#/store/${o.storeId}` }, o.storeName)), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)),
-            h('p', {}, `${pickupText(o.pickupAt)}에 찾으러 가기`),
-            open ? h('p', { class: 'od-code' }, h('span', {}, '매장에 보여 줄 번호'), h('b', { class: 'num' }, o.pickupCode)) : null,
-            orderLines(o), o.status === 'placed' || o.status === 'accepted' ? cancel : null);
+            ship && o.shipping ? ship('user', o as unknown as MallOrder, () => void load()) : h('p', {}, `${pickupText(o.pickupAt)}에 찾으러 가기`),
+            open && !o.shipping ? h('p', { class: 'od-code' }, h('span', {}, '매장에 보여 줄 번호'), h('b', { class: 'num' }, o.pickupCode ?? '')) : null,
+            orderLines(o), o.shipping ? null : o.status === 'placed' || o.status === 'accepted' ? cancel : null);
         }), featureOn('mall') || featureOn('shopmall') ? null : h('p', { class: 'notice' }, '지금은 새 주문을 받지 않아요. 이미 한 주문은 여기에서 볼 수 있어요.'));
     } catch { set(el, retryView(() => void load())); }
   }
@@ -100,7 +102,7 @@ export function ownerOrders(call: <T>(method: 'GET' | 'POST', path: string, body
       known = fresh; count.textContent = tr(`진행 중 ${fmtNum(open.length)}건`);
       if (quiet && list.contains(document.activeElement)) return; // 누르려던 버튼이 바뀌지 않게
       set(list, open.length ? null : h('p', { class: 'muted' }, '진행 중인 주문이 없어요.'), ...open.map((o) => h('article', { class: 'od-owner' },
-        h('p', { class: 'od-code' }, h('span', {}, `${ORDER_STATUS[o.status]} · ${pickupText(o.pickupAt)}`), h('b', { class: 'num' }, o.pickupCode)), orderLines(o),
+        h('p', { class: 'od-code' }, h('span', {}, `${ORDER_STATUS[o.status]} · ${pickupText(o.pickupAt)}`), h('b', { class: 'num' }, o.pickupCode ?? '')), orderLines(o),
         h('div', { class: 'cta-row' }, ...NEXT[o.status]!.map(([a, label], i) => {
           const b = h('button', { type: 'button', class: `btn${i ? ' btn--ghost' : ''}` }, label);
           b.addEventListener('click', () => { if (i && !confirm(`${o.pickupCode}번 주문: ${label}. 되돌릴 수 없어요.`)) return; void withBusy(b, async () => { try { await call('POST', `/v1/owner/orders/${o.id}/${a}`, {}); } catch (e) { fail(e); } b.blur(); await load(); }); });

@@ -13,7 +13,9 @@ export interface Product {
   status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; at: number; sold: number; stars: number; reviews: number;
 }
 export interface Coupon { id: string; title: string; off: number; pct: number; max: number; min: number; until: number }
-export interface Shop { id: string; name: string; intro: string; logo: string; cover: string; address: string; phone: string; owner: string; bizNo: string; mailOrderNo: string; open: number; close: number; offDays: number[]; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note?: string; coupons: Coupon[]; notice: string }
+export interface Shop { id: string; name: string; intro: string; logo: string; cover: string; address: string; phone: string; owner: string; bizNo: string; mailOrderNo: string; open: number; close: number; offDays: number[]; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note?: string; coupons: Coupon[]; notice: string; /** 없으면 사업자 */ sellerType?: 'personal' | 'business'; shipping?: Ship | null }
+/** 배송비 규칙. 무료 기준이 0이면 무료 배송이 없다 */
+export interface Ship { base: number; freeFrom: number; jeju: number; island: number; islandZips: string[] }
 
 const line = (v: unknown, n: number) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, n) : '';
 const int = (v: unknown, a: number, b: number, or: number) => typeof v === 'number' && Number.isInteger(v) && v >= a && v <= b ? v : or;
