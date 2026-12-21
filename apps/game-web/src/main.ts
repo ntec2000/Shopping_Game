@@ -12,7 +12,7 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
-import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, markNamed, named, social, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { inApp } from './ui/app-shell.ts';
 import { offerSetup } from './ui/install.ts';
@@ -178,9 +178,14 @@ const JOINED = 'kkb-joined', joinedAs = () => `${talk?.client?.session.userId} $
 const stage = (): Stage => {
   if (!TALK) return 'open';
   let joined = false; try { joined = localStorage.getItem(JOINED) === joinedAs(); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-  return stageOf(talk?.client, joined);
+  const next = stageOf(talk?.client, joined), c = talk?.client; if (next !== 'open' || !c || !social(c.session.userId) || named(c.session.userId)) return next;
+  if (naming.user !== c.session.userId) { // 간편 로그인: 자동으로 붙은 아이디와 이름을 바꿨는지 서버에 확인한 뒤 연다. 확인하지 못하면 이번에는 열고 다음에 다시 본다
+    naming = { user: c.session.userId, now: 'wait' }; const mine = naming;
+    void import('./pages/rename.ts').then((x) => x.mustRename(c)).then((x) => { mine.now = x ? 'rename' : 'open'; if (!x) markNamed(mine.user); }, () => { mine.now = 'open'; }).then(() => { if (naming === mine) void navigate(); });
+  }
+  return naming.now;
 };
-let at: Stage | null = null, adsAsked = false;
+let at: Stage | null = null, adsAsked = false, naming: { user: string; now: Stage } = { user: '', now: 'wait' };
 function askAds() {
   const c = talk?.client; if (adsAsked || at !== 'open' || !c?.ready || !adCheckDue(c.account.get(CONSENT), Date.now())) return;
   adsAsked = true; void import('./pages/welcome.ts').then((x) => x.confirmAds(c)).catch(() => { adsAsked = false; });
@@ -199,7 +204,7 @@ async function navigate() {
   try { if (next === 'login') localStorage.removeItem(JOINED); else if (TALK && next === 'open') localStorage.setItem(JOINED, joinedAs()); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   current?.dispose?.();
   if (next !== 'open') { // 가입을 마치기 전에는 메뉴 없이 이 화면만. 마치면 'kkb-talk' 소식을 받아 원래 가려던 화면을 연다
-    current = next === 'welcome' ? lazy('환영해요', () => import('./pages/welcome.ts').then((x) => x.welcomePage()))
+    current = next === 'rename' ? lazy('아이디와 이름 정하기', () => import('./pages/rename.ts').then((x) => x.renamePage(() => { naming.now = 'open'; void navigate(); }))) : next === 'welcome' ? lazy('환영해요', () => import('./pages/welcome.ts').then((x) => x.welcomePage()))
       : talk?.talkPage('로그인', () => []) ?? { title: '로그인', el: retryView(() => void navigate()) };
     renderShell(root, { ...current, el: h('main', { class: 'gate' }, current.el), immersive: true }, '');
   } else {
