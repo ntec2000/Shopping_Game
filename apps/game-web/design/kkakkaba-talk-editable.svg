@@ -11,7 +11,7 @@
     <path id="tok" inkscape:label="톡" transform="translate(168)" stroke-width="6.7" d="M39 -1H6V16H39 M6 7.5H37 M22 16V24.5 M1 24.5H43 M5 33H38V39"/>
   </g>
   <g id="shopping-game" inkscape:groupmode="layer" inkscape:label="03 쇼핑게임" transform="translate(124 63)" stroke-width="8">
-    <path id="sho" inkscape:label="쇼" d="M22 0C22 9 15 16 4 19 M22 0C22 9 29 16 40 19 M22 21V36 M1 36H43"/>
+    <path id="sho" inkscape:label="쇼" d="M22 0C22 8 15 13 4 16 M22 0C22 8 29 13 40 16 M14 23V36 M30 23V36 M1 36H43"/>
     <g id="ping" inkscape:label="핑" transform="translate(56)" stroke-width="7">
       <path d="M0 0H26 M5 0V16 M21 0V16 M0 16H26 M39 0V17"/>
       <ellipse cx="21" cy="30.5" rx="14" ry="7.5"/>
@@ -20,7 +20,7 @@
     <g id="im" inkscape:label="임" transform="translate(168)" stroke-width="7.3">
       <ellipse cx="13" cy="8.5" rx="12" ry="9"/>
       <path d="M39 0V17"/>
-      <rect x="6" y="25" width="33" height="13" rx="5.5"/>
+      <rect x="6" y="25" width="33" height="14" rx="0.6" stroke-width="6.5"/>
     </g>
   </g>
 </svg>
