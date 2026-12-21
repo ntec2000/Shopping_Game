@@ -7876,4 +7876,10 @@ export const shopFil: Record<string, string> = {
   "쇼핑몰 입점": "Pagpasok ng tindahan sa mall",
   "아직 입점을 신청한 가게가 없어요.": "Wala pang tindahang nag-apply.",
   "아직 파는 상품이 없어요. 가게가 문을 열면 여기에 나와요.": "Wala pang ibinebentang produkto. Lalabas dito kapag may nagbukas na tindahan.",
+  "비어 있어요. 눌러서 채워 주세요.": "Walang laman. Pindutin para punan.",
+  "사진을 올리는 중이에요. {0}/{1}": "Ina-upload ang mga larawan. {0}/{1}",
+  "사진을 다 올린 뒤에 다시 눌러 주세요.": "Pindutin ulit kapag tapos nang ma-upload ang mga larawan.",
+  "설명 글은 상세 페이지의 맨 아래로 옮겼어요.": "Inilipat ang paglalarawan sa dulo ng pahina ng detalye.",
+  "저장하지 않은 내용이 있어요. 그래도 나갈까요?": "May hindi pa na-save. Aalis pa rin?",
+  "{0}번째 사진 보기": "Tingnan ang larawan {0}",
 };

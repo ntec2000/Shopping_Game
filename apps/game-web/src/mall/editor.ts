@@ -11,14 +11,19 @@ import { btn } from './ui.ts';
 export const inp = (label: string, value: string | number, o: Record<string, unknown> = {}) => h('input', { class: 'inp', 'aria-label': label, placeholder: label, value, ...o });
 export const area = (label: string, value: string, max: number, rows = 3) => { const t = h('textarea', { class: 'inp', 'aria-label': label, placeholder: label, maxlength: max, rows }); t.value = value; return t; };
 export const pickOne = (label: string, opts: readonly (readonly [string, string])[], value: string) => { const s = h('select', { class: 'inp', 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v }, t))); s.value = value; return s; };
-/** 사진 고르기. 긴 변 1280px으로 줄이고 위치 정보를 지운 뒤 올린다 */
+/** 아직 올리는 중인 사진 수. 다 오르기 전에 저장하면 사진이 빠진다 */
+export let uploading = 0;
+/** 사진 고르기. 긴 변 1280px으로 줄이고 위치 정보를 지운 뒤 올린다. 한 장 오를 때마다 done을 부르고, 안 된 사진은 알리고 다음으로 넘어간다 */
 export function choosePhotos(many: boolean, done: (src: string[]) => void, small?: () => void) {
   const f = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: many });
   f.onchange = () => void (async () => {
-    const out: string[] = [];
-    try { for (const x of [...f.files ?? []].slice(0, many ? 10 : 1)) { if (small) { const bmp = await createImageBitmap(x); if (Math.min(bmp.width, bmp.height) < 1000) small(); bmp.close(); } out.push((await mall.photo(await shrinkKeep(x))).src); } }
-    catch (e) { toast(e instanceof Error ? e.message : '사진을 올리지 못했어요.', 'err'); }
-    if (out.length) done(out);
+    const list = [...f.files ?? []].slice(0, many ? 10 : 1); uploading += list.length;
+    for (const [i, x] of list.entries()) {
+      toast(`사진을 올리는 중이에요. ${i + 1}/${list.length}`);
+      try { if (small) { const bmp = await createImageBitmap(x); if (Math.min(bmp.width, bmp.height) < 1000) small(); bmp.close(); } done([(await mall.photo(await shrinkKeep(x))).src]); }
+      catch (e) { toast(e instanceof Error ? e.message : '사진을 올리지 못했어요.', 'err'); }
+      finally { uploading--; }
+    }
   })();
   f.click();
 }
@@ -87,13 +92,14 @@ export function pageEditor(first: readonly Block[], change: (page: Block[]) => v
   function item(b: Block, i: number) {
     const name = `${i + 1}번 ${KINDS[b.t][0]}`, tool = (label: string, sign: string, fn: () => void, off = false) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${name} ${label}`, disabled: off, onclick: fn }, raw(sign));
     const handle = h('span', { class: 'pe-hold', 'aria-hidden': 'true' }, raw('⠿')), view = h('div', { class: 'pe-peek', inert: true });
-    const peek = (x: Block) => set(view, blank(x) ? h('p', { class: 'muted' }, '아직 비어 있어요. 손님에게는 안 보여요.') : blockView(x, () => {})); peek(b);
+    const peek = (x: Block) => set(view, blank(x) ? h('p', { class: 'muted' }, '비어 있어요. 눌러서 채워 주세요.') : blockView(x, () => {})); peek(b);
     const edit = (x: Block) => { if (typing !== i) { keep(); typing = i; } page = page.map((y, k) => k === i ? x : y); change(page); peek(x); }; // 한 블록에서 쓰는 동안은 되돌리기 한 번으로 묶는다
     const li = h('li', { class: `pe-item${open === i ? ' is-open' : ''}` },
       h('div', { class: 'pe-head' }, handle, h('button', { type: 'button', class: 'pe-name', 'aria-expanded': String(open === i), onclick: () => { open = open === i ? -1 : i; typing = -1; draw(); } }, KINDS[b.t][0]),
         tool('위로', '↑', () => { if (open === i) open = i - 1; put(moveBlock(page, i, i - 1)); }, !i), tool('아래로', '↓', () => { if (open === i) open = i + 1; put(moveBlock(page, i, i + 1)); }, i === page.length - 1),
         tool('똑같이 하나 더', '⧉', () => put([...page.slice(0, i + 1), page[i]!, ...page.slice(i + 1)]), page.length >= PAGE_MAX), tool('지우기', '✕', () => { open = -1; put(page.filter((_, k) => k !== i)); })),
       open === i ? blockForm(b, edit, draw) : null, view, h('button', { type: 'button', class: 'pe-add', 'aria-label': `${name} 아래에 블록 넣기`, onclick: () => add(i + 1) }, raw('+')));
+    li.onclick = (e) => { if (e.target === li && open !== i) { open = i; typing = -1; draw(); } }; // 미리 보기(inert)를 누르면 여기로 온다
     drag(handle, li, i); return li;
   }
   function draw() {
