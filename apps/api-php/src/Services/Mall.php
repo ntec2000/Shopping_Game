@@ -14,7 +14,7 @@ final class Mall
 {
     private const NEXT = ['placed' => ['accept' => 'accepted', 'cancel' => 'canceled'], 'accepted' => ['ready' => 'ready', 'cancel' => 'canceled'], 'ready' => ['picked' => 'picked', 'noshow' => 'noshow']];
     /** 바뀌면 관리자가 다시 확인하는 칸 */
-    private const LEGAL = ['name', 'owner', 'bizNo', 'mailOrderNo', 'address'];
+    private const LEGAL = ['sellerType', 'name', 'owner', 'bizNo', 'mailOrderNo', 'address'];
     private const PHOTOS_A_DAY = 200;
     private const ITEMS = 200;
     private const ITEM = 'SELECT i.*, (SELECT COUNT(*) FROM kg_mall_reviews WHERE item_id = i.id) reviews, (SELECT AVG(stars) FROM kg_mall_reviews WHERE item_id = i.id) stars FROM kg_mall_items i';
@@ -31,7 +31,7 @@ final class Mall
         $this->talkId($uid); $now = $this->db->nowMs();
         $items = $this->db->all("SELECT i.id, i.shop_id, i.status, i.data, '[]' page, i.sold, i.created_at, r.n reviews, r.s stars FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED'
             LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' ORDER BY i.created_at DESC LIMIT 500");
-        return ['now' => $now, 'shops' => array_map(self::shopView(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map(self::itemView(...), $items),
+        return ['now' => $now, 'shops' => array_map(self::publicShop(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map(self::itemView(...), $items),
             'coupons' => array_column($this->db->all('SELECT coupon_id FROM kg_mall_claims WHERE user_id = ? AND order_id IS NULL', [$uid]), 'coupon_id')];
     }
 
@@ -40,7 +40,7 @@ final class Mall
         $this->talkId($uid);
         [$row, $shop] = $this->seen($uid, $id); $owner = $shop['owner_id'] === $uid;
         $reviews = $this->db->all('SELECT r.*, w.nickname FROM kg_mall_reviews r LEFT JOIN kg_reward_wallets w ON w.user_id = r.user_id WHERE r.item_id = ? ORDER BY r.created_at DESC LIMIT 100', [$id]);
-        return ['product' => self::itemView($row), 'shop' => self::shopView($shop),
+        return ['product' => self::itemView($row), 'shop' => self::publicShop($shop),
             'reviews' => array_map(fn ($r) => ['id' => hash('crc32b', $r['order_id']), 'name' => $r['nickname'] ?? '손님', 'stars' => (int) $r['stars'], 'text' => $r['text'], 'option' => $r['opt'], 'at' => Db::dtToMs($r['created_at'])], $reviews),
             'asks' => $this->asks('a.item_id = ?', $id, $uid, $owner), 'canReview' => !$owner && $this->reviewable($uid, $id) !== null];
     }
@@ -148,7 +148,7 @@ final class Mall
     {
         $this->talkId($uid); $s = MallRules::shop($b);
         return $this->db->tx(function () use ($uid, $b, $s) {
-            $old = $this->own($uid, true); $was = $old ? self::data($old) : null;
+            $old = $this->own($uid, true); $was = $old ? self::shopView($old) : null;
             $s['coupons'] = MallRules::coupons($b['coupons'] ?? [], $was['coupons'] ?? [], $this->db->nowMs(), fn () => self::id('c', 20));
             if (!$old) {
                 try { $this->db->run('INSERT INTO kg_mall_shops (id, owner_id, data) VALUES (?, ?, ?)', [self::id('s', 16), $uid, self::json($s)]); }
@@ -330,7 +330,17 @@ final class Mall
     private static function id(string $head, int $len): string { return $head . substr(bin2hex(random_bytes(10)), 0, $len - 1); }
     private static function json(array $v): string { return json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR); }
     private static function data(array $row): array { return json_decode($row['data'], true, 16, JSON_THROW_ON_ERROR); }
-    private static function shopView(array $r): array { return ['id' => $r['id'], 'status' => $r['status']] + self::data($r); }
+    private static function shopView(array $r): array { return ['id' => $r['id'], 'status' => $r['status']] + self::data($r) + ['sellerType' => 'business']; }
+
+    private static function publicShop(array $row): array
+    {
+        $shop = self::shopView($row);
+        if ($shop['sellerType'] === 'personal') {
+            foreach (['owner', 'address', 'phone', 'bizNo', 'mailOrderNo'] as $field) $shop[$field] = '';
+        }
+        return $shop;
+    }
+
     private static function itemView(array $r): array
     {
         return ['id' => $r['id'], 'shopId' => $r['shop_id'], 'status' => $r['status'], 'page' => json_decode($r['page'], true), 'at' => Db::dtToMs($r['created_at']), 'sold' => (int) $r['sold'], 'stars' => round((float) ($r['stars'] ?? 0), 2), 'reviews' => (int) ($r['reviews'] ?? 0)] + self::data($r);

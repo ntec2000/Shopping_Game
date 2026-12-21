@@ -61,6 +61,7 @@ php tests/AuthTest.php
 php tests/MatrixAuthTest.php
 php tests/WithdrawTest.php
 php tests/OrderTest.php
+php tests/MallSellerTest.php
 php tests/MallTest.php
 php tests/VideoAdTest.php
 php tests/StampQrTest.php

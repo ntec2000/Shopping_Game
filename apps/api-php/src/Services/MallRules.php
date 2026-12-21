@@ -45,7 +45,14 @@ final class MallRules
             'offDays' => array_values(array_unique(array_filter(self::rows($b['offDays'] ?? [], 7), fn ($d) => is_int($d) && $d >= 0 && $d <= 6))), 'notice' => self::text($b['notice'] ?? '', 200)];
         if (mb_strlen($s['name']) < 2) throw ApiError::badRequest('BAD_SHOP', '가게 이름을 두 글자 이상 적어 주세요.');
         if ($s['owner'] === '' || $s['address'] === '' || $s['phone'] === '') throw ApiError::badRequest('BAD_SHOP', '대표자, 주소, 전화를 모두 적어 주세요.');
-        if (!self::bizNoOk($s['bizNo'])) throw ApiError::badRequest('BAD_SHOP', '사업자등록번호를 다시 확인해 주세요.');
+        // Older clients only supported business sellers.
+        $s['sellerType'] = array_key_exists('sellerType', $b) ? $b['sellerType'] : 'business';
+        if (!in_array($s['sellerType'], ['personal', 'business'], true)) {
+            throw ApiError::badRequest('BAD_SHOP', '판매자 유형을 확인해 주세요.');
+        }
+        if ($s['sellerType'] === 'personal') {
+            $s['bizNo'] = $s['mailOrderNo'] = '';
+        } elseif (!is_string($b['bizNo'] ?? null) || !preg_match('/^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$/D', trim($b['bizNo'])) || !self::bizNoOk($s['bizNo'])) throw ApiError::badRequest('BAD_SHOP', '사업자등록번호를 다시 확인해 주세요.');
         if ($s['close'] <= $s['open']) throw ApiError::badRequest('BAD_SHOP', '닫는 시각을 여는 시각보다 뒤로 정해 주세요.');
         return $s;
     }
