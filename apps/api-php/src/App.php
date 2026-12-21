@@ -316,7 +316,7 @@ final class App
             ['POST', '#^/v1/mall/asks/(\w{1,20})/answer$#D', fn ($u, $k, $a) => $this->mall->answer($u, $a, $body())],
             ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
             ['POST', '#^/v1/mall/orders$#D', fn ($u) => $this->mall->order($u, $body())],
-            ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2)],
+            ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel|ship|receive|exchange|return|approve|deny|reship)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
             ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
             ['GET', '#^/v1/goals/daily$#', fn ($u) => $this->goals->daily($u)],

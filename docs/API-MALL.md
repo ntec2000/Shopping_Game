@@ -50,3 +50,10 @@
 - 기존 POST /v1/mall/shop에 sellerType을 추가한다. personal은 사업자번호와 통신판매업 신고번호를 보내지 않는다. 서버도 두 값을 비운다. business는 사업자번호 10자리 또는 3-2-5 형식과 검증식을 확인한다. 기존 요청에서 유형이 생략되면 business로 처리한다.
 - 이름, 연락처, 주소는 기존 입점 심사용으로 받는다. 개인 가게의 공개 목록과 상품 상세에서는 owner, phone, address, bizNo, mailOrderNo가 빈 문자열이다. 화면에서 개인 판매자임을 표시하고 빈 연락처 버튼은 숨긴다.
 - 개인에서 사업자로 전환 시 기존 가게를 수정한다. 유형 변경 시 PENDING으로 돌아가며 재승인 전에는 공개하지 않는다. 등록번호 검증식만으로 사업자 인증 표시를 하지 않는다.
+
+## 배송 주문과 사후 처리 (0037)
+
+- 판매자는 POST /v1/mall/shop 요청에 `"shipping":{"base":3000,"freeFrom":50000,"jeju":4000,"island":6000,"islandZips":["12345"]}`를 포함한다. 생략하면 기존 정책을 유지하고 null이면 배송을 중지한다.
+- POST /v1/mall/orders에서 방문 수령 시각 대신 `"shipping":{"zip":"63001"}`을 보내고 expectTotal에 배송비를 포함한다. 쿠폰을 적용한 상품 합계가 freeFrom 이상이면 기본료만 면제한다. 0이면 면제하지 않는다. 도서 우편번호가 제주 63 접두사보다 우선한다. 주문 서버는 우편번호만 받고 상세 주소는 대화방에서 별도로 전달한다.
+- POST /v1/mall/orders/{id}/{action}으로 처리한다. 판매자가 accept 후 ship에 `{"carrier":"cj","no":"1234567890"}`을 보낸다. 택배사는 cj, hanjin, lotte, epost, logen이고 송장은 8~14자리 숫자 문자열이다. 구매자는 receive 후 7일 안에 return 또는 exchange에 reason을 보낸다.
+- 판매자는 deny와 사유로 거절하거나 approve로 승인한다. 반품 승인 시 재고와 쿠폰을 한 번 복원하고 교환 시 reship으로 새 송장을 등록한다. 택배사 실시간 조회와 결제 환불은 연결하지 않았다.
