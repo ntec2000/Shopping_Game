@@ -1,4 +1,5 @@
 import { markedUnread, roomHidden } from './list-settings.ts';
+import { playVoice } from './voice.ts';
 import '../talk.css';
 import '../frame.css';
 import '../guard.css';
@@ -64,7 +65,7 @@ function alertMsg(room: Room, m: Msg) {
   if (open && !document.hidden) return;
   if (twins(client.rooms, room, me).some((r) => client!.muted.has(r.id)) && !m.mentions?.includes(me) && !keywordHit(savedKeywords(client), m.body)) return; // 알림을 꺼도 나를 부르거나 정한 키워드가 나오면 알린다
   const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
-  if (!document.hidden) { toast(`${title} · ${body}`); return; }
+  if (!document.hidden) { void playVoice(); toast(`${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opts = { body: '새 메시지가 도착했어요.', tag: room.id, icon: './kkakkaba-symbol.svg', data: { roomId: room.id, board: kindOf(room) === 'board' } };
   try { const n = new Notification('까까바톡', opts); n.onclick = () => { window.focus(); location.hash = kindOf(room) === 'board' ? `#/board/${encodeURIComponent(room.id)}` : roomHref(room.id); n.close(); }; }
@@ -127,7 +128,7 @@ function loginForm(): HTMLElement {
   const btn = h('button', { class: 'btn btn--block', type: 'submit' }, '로그인');
   const keep = h('input', { type: 'checkbox', checked: keepOn(), onchange: () => setKeep(keep.checked) });
   const form = h('form', { class: 'sheet talk-login' },
-    h('img', { class: 'talk-login__logo', src: './kkakkaba-symbol.svg', alt: '' }), h('h2', {}, '까까바톡 로그인'),
+    h('img', { class: 'talk-login__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }), h('h2', {}, '까까바톡 로그인'),
     insideApp() ? h('div', { class: 'talk-care', role: 'note' }, h('p', {}, '다른 앱 안에서 열려 있어요. 구글 로그인이 안 되면 주소를 복사해 크롬이나 사파리에서 열어 주세요.'), h('button', { class: 'btn btn--sm', type: 'button', onclick: () => void copyHere() }, '주소 복사')) : heldInvite() ? h('p', { class: 'talk-care' }, '초대를 받으셨어요. 로그인하면 이어서 안내해 드려요.') : null,
     kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),

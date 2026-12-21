@@ -357,7 +357,7 @@ body { background: var(--bg); color: var(--ink); }
 /* ── 푸터 ── */
 .xf { margin: 28px -16px 0; padding: 28px 20px 24px; background: #08080a; border-top: 1px solid var(--line); color: #9c9ca3; font-size: .8125rem; display: grid; gap: 20px; }
 .xf__brand { position: relative; display: grid; gap: 8px; }
-.xf__brand img { height: 30px; width: auto; justify-self: start; }
+.xf__brand img { height: 48px; width: auto; justify-self: start; }
 .xf__brand p { margin: 0; color: #c8c8ce; font-size: .9375rem; }
 .xf__top { position: absolute; right: 0; top: 0; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--lime); color: var(--on-lime); font-size: 1.25rem; font-weight: 900; }
 .xf__cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 12px; }

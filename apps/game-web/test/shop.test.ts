@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeOf, compareQuotes, dayTime, liveDeals, newAsk, newBook, newDeal, newQuote, oddBook, offOf, orderTag, parseFaq, parseGoods, readMine, readShop, readTheirs, stateOfOrder, typedCode, type Book } from '../src/talk/app/shop.ts';
+import { ASK_OPEN, matchShops, codeOf, compareQuotes, dayTime, liveDeals, newAsk, newBook, newDeal, newQuote, oddBook, offOf, orderTag, parseFaq, parseGoods, readMine, readShop, readTheirs, stateOfOrder, typedCode, type Book } from '../src/talk/app/shop.ts';
 
 const T = Date.UTC(2026, 11, 21, 3), H = 3_600_000; // 한국 정오
 const deal = { id: 'd1', title: '반찬 3팩', was: 10_000, off: 40, until: T + 2 * H, left: 20, goal: 0, way: 'pickup' as const };
@@ -57,4 +57,18 @@ test('목록에 보이는 처리 상태: 손님과 가게가 다른 말로 보�
   assert.deepEqual([at(ask, 'asked'), at(ask, 'asked', 'b'), at({ ...ask, q: true }, 'asked', 'b')], ['견적 기다림', '견적 요청 옴', '문의 옴']);
   assert.deepEqual([at(ask, 'quoted'), at(book, 'yes'), at(book, 'wait', 'b')], ['견적 도착', '예약 확정', '새 예약']);
   for (const end of ['done', 'gone', 'past', 'no'] as const) assert.equal(at(book, end), '');
+});
+
+test('견적 요청: 48시간 뒤 저절로 마감하고, 받은 견적은 남는다', () => {
+  const a = readMine(newAsk({ shop: '!s:x', shopName: '가게', group: 'g', title: '이사', body: '', area: '', photo: '', start: 0 }, T))!;
+  assert.equal(stateOfOrder(a, null, T + ASK_OPEN), 'asked'); assert.equal(stateOfOrder(a, null, T + ASK_OPEN + 1), 'past');
+  const q = newQuote({ price: 1000, start: T + 5 * 24 * H, lines: '이사', as: '', fee: '' }, T); assert.equal(stateOfOrder(a, readTheirs(q), T + 3 * ASK_OPEN), 'quoted');
+  const { until: _, ...old } = a as typeof a & { until: number }; assert.equal(stateOfOrder(readMine(old), null, T + 30 * 24 * H), 'asked'); // 예전에 보낸 요청
+});
+test('견적: 동네가 맞는 가게부터, 순서 고르기', () => {
+  const v = (id: string, area: string, cat = 'move', room?: object) => ({ id, room, shop: { cat: cat as 'move', area } });
+  assert.deepEqual(matchShops([v('a', '강남'), v('b', '강남', 'move', {}), v('c', '독산동, 시흥동'), v('d', '시흥동', 'food')], 'move', '금천구 시흥동').map((x) => [x.v.id, x.near]), [['c', true], ['b', false], ['a', false]]);
+  assert.ok(matchShops([v('a', '강남')], 'move', '').every((x) => !x.near));
+  const q = (price: number, start: number, stars: number) => ({ q: { ...newQuote({ price, start: T + start * H, lines: 'x', as: '', fee: '' }, T) }, stars }), l = [q(300, 1, 0), q(100, 9, 3), q(200, 5, 5)];
+  assert.deepEqual((['price', 'date', 'stars'] as const).map((k) => compareQuotes(l, k)[0]!.q.price), [100, 300, 200]);
 });

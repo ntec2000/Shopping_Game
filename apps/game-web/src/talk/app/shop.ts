@@ -130,7 +130,7 @@ export const dayTime = (now: number) => { const h = new Date(now + 9 * 3_600_000
 /* ── 예약과 견적 ──
  * 손님과 가게의 1:1 방에서 각자 자기 칸에만 적는다. 손님은 요청이나 예약을, 가게는 같은 번호로 답을 적는다.
  * 가격과 시각이 양쪽에서 같을 때만 확정이므로 한쪽이 몰래 바꿀 수 없다. */
-export interface Ask { order: 'ask'; shop: string; shopName: string; group: string; title: string; body: string; area: string; photo: string; start: number; /** 견적이 아니라 문의 */ q?: boolean; /** 여행 계획에서 왔다 */ trip?: boolean }
+export interface Ask { order: 'ask'; shop: string; shopName: string; group: string; title: string; body: string; area: string; photo: string; start: number; /** 견적이 아니라 문의 */ q?: boolean; /** 여행 계획에서 왔다 */ trip?: boolean; /** 이때까지 견적을 받는다 */ until?: number }
 /** until은 견적이 유효한 때까지. offer가 있으면 손님이 묻지 않았는데 가게가 먼저 보낸 견적서 */
 export interface Quote { order: 'quote'; price: number; start: number; lines: string; as: string; fee: string; until?: number; offer?: { shop: string; shopName: string; title: string } }
 /** 문의에 단 답 */
@@ -145,9 +145,27 @@ export interface Book { order: 'book'; dlv?: Drop; stay?: Stay; back?: Back; svc
 export interface Answer { order: 'yes' | 'no' | 'cook' | 'out' | 'done'; price: number; start: number; courier?: Courier; no?: string; /** 일정이 바뀌면 적는 말 */ memo?: string; /** 반품·교환 답 */ back?: 'ok' | 'no' }
 export type State = 'asked' | 'told' | 'quoted' | 'cook' | 'wait' | 'yes' | 'no' | 'out' | 'done' | 'gone' | 'past';
 
+/** 견적 요청은 48시간 동안 받고 저절로 마감한다 */
+export const ASK_OPEN = 2 * DAY, ASK_MAX = 10;
+const BUDGET = ['예산', ['5만원 이하', '5~10만원', '10~30만원', '30만원 넘음', '상담하고 정할게요']] as const, HOUR = ['원하는 시간', ['오전', '오후', '저녁', '아무 때나']] as const;
+/** 업종마다 눌러서 고르는 질문. 고른 것은 설명 앞에 붙여 보낸다 */
+export const ASK_MORE: Partial<Record<Cat, readonly (readonly [string, readonly string[]])[]>> = {
+  move: [['집 크기', ['10평 이하', '10~20평', '20~30평', '30평 넘음']], ['엘리베이터', ['있어요', '없어요']], HOUR, BUDGET],
+  repair: [['무엇을', ['에어컨', '집 청소', '가전 수리', '배관·전기', '그 밖']], ['대수나 크기', ['1대·10평 이하', '2대·10~20평', '3대 이상·20평 넘음']], HOUR, BUDGET],
+  sport: [['배우는 사람', ['나 혼자', '둘이서', '여럿이', '아이']], ['해 본 적', ['처음이에요', '조금 해 봤어요', '오래 했어요']], HOUR, BUDGET],
+  home: [['찾는 집', ['원룸', '투룸', '아파트', '상가·사무실']], ['계약', ['월세', '전세', '매매']]],
+  beauty: [['무엇을', ['머리', '손톱', '피부', '화장']], HOUR, BUDGET],
+  food: [['사람 수', ['1~4명', '5~10명', '11~30명', '30명 넘음']], HOUR, BUDGET], truck: [['사람 수', ['30명 이하', '30~100명', '100명 넘음']], HOUR, BUDGET], market: [['얼마나 자주', ['한 번만', '매주', '매달']], BUDGET],
+  car: [['차 크기', ['경차', '중형', '승합', '화물']], BUDGET], stay: [['사람 수', ['1~2명', '3~4명', '5명 이상']], BUDGET], etc: [HOUR, BUDGET],
+};
+/** 요청에 맞는 가게부터: 동네 이름이 겹치는 곳, 그다음 단골 */
+export function matchShops<T extends { shop: Pick<Shop, 'cat' | 'area'>; room?: unknown }>(list: readonly T[], cat: string, area: string): { v: T; near: boolean }[] {
+  const words = area.split(/[\s,·/]+/).filter((w) => w.length > 1);
+  return list.filter((v) => !cat || v.shop.cat === cat).map((v) => ({ v, near: words.some((w) => v.shop.area.includes(w)) })).sort((a, b) => Number(b.near) - Number(a.near) || Number(!!b.v.room) - Number(!!a.v.room));
+}
 export function newAsk(x: Omit<Ask, 'order'>, now: number): Ask {
   if (x.start && !(x.start > now && x.start <= now + 90 * DAY)) throw kitError('invalid', '날짜는 지금부터 90일 안으로 골라 주세요.');
-  return { order: 'ask', shop: x.shop, shopName: txt(x.shopName, 50), group: x.group, title: clean(x.title, 60, '무엇이 필요한지 적어 주세요.'), body: clean(x.body, 500), area: clean(x.area, 40), photo: x.photo, start: x.start, ...(x.trip && { trip: true }) };
+  return { order: 'ask', shop: x.shop, shopName: txt(x.shopName, 50), group: x.group, title: clean(x.title, 60, '무엇이 필요한지 적어 주세요.'), body: clean(x.body, 500), area: clean(x.area, 40), photo: x.photo, start: x.start, ...(x.trip && { trip: true }), until: now + ASK_OPEN };
 }
 export const newInquiry = (x: { shop: string; shopName: string; title: string; body: string }): Ask => ({ order: 'ask', q: true, shop: x.shop, shopName: txt(x.shopName, 50), group: '', title: txt(x.title, 60), body: clean(x.body, 500, '궁금한 것을 적어 주세요.'), area: '', photo: '', start: 0 });
 export const newTold = (text: string): Told => { const t = maskPhoneOnly(text); if (!t) throw kitError('required', '답을 적어 주세요.'); return { order: 'told', price: 0, start: 0, text: t }; };
@@ -213,7 +231,7 @@ const common = (v: Raw) => typeof v.shop === 'string' && v.shop.length <= 401 &&
 export function readMine(v: unknown): Ask | Book | null {
   const s = obj(v); if (!common(s)) return null;
   const base = { shop: s.shop as string, shopName: txt(s.shopName, 50), group: s.group as string, title: txt(s.title, 60) };
-  if (s.order === 'ask') return { order: 'ask', ...base, body: txt(s.body, 500), area: txt(s.area, 40), photo: /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(String(s.photo)) ? s.photo as string : '', start: int(s.start, 0, 8e15) ? s.start : 0, ...(s.q === true && { q: true }), ...(s.trip === true && { trip: true }) };
+  if (s.order === 'ask') return { order: 'ask', ...base, body: txt(s.body, 500), area: txt(s.area, 40), photo: /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(String(s.photo)) ? s.photo as string : '', start: int(s.start, 0, 8e15) ? s.start : 0, ...(s.q === true && { q: true }), ...(s.trip === true && { trip: true }), ...(int(s.until, 1, 8e15) && { until: s.until }) };
   if (s.order !== 'book' || !int(s.price, 0, MAX_WON) || !int(s.qty, 1, 600) || !int(s.start, 1, 8e15)) return null;
   const dlv = s.way === 'delivery' ? readDrop(s.dlv) : null; const stay = s.way === 'visit' && s.stay ? readStay(s.stay) : null, b = obj(s.back);
   if (s.way === 'delivery' ? !dlv : s.stay ? !stay || s.qty !== unitsOf(stay, s.start) : s.qty > 20) return null;
@@ -232,7 +250,7 @@ export function stateOfOrder(mine: Ask | Book | null, theirs: Quote | Answer | T
   if (!mine) return 'gone';
   if (theirs?.order === 'no') return 'no';
   if (mine.order === 'ask' && mine.q) return theirs?.order === 'told' ? 'told' : 'asked';
-  if (mine.order === 'ask') return theirs?.order === 'quote' ? 'quoted' : 'asked';
+  if (mine.order === 'ask') return theirs?.order === 'quote' ? 'quoted' : mine.until && now > mine.until ? 'past' : 'asked';
   const same = !!theirs && theirs.price === mine.price && theirs.start === mine.start;
   if (same && (theirs.order === 'done' || theirs.order === 'out' || theirs.order === 'cook')) return theirs.order;
   if (same && theirs.order !== 'told') return 'yes'; // 가게가 낸 견적 그대로 고르면 바로 확정
@@ -266,7 +284,7 @@ export function codeOf(id: string, customer: string): string {
 }
 export const typedCode = (t: string) => { const c = t.toUpperCase().replace(/[^0-9A-Z]/g, ''); return c.length === 11 && c.startsWith('KKB') ? c.slice(3) : c; };
 /** 값이 싼 견적부터. 같으면 빨리 올 수 있는 곳부터 */
-export const compareQuotes = <T extends { q: Quote }>(list: readonly T[]) => [...list].sort((a, b) => a.q.price - b.q.price || a.q.start - b.q.start);
+export const compareQuotes = <T extends { q: Quote; stars?: number }>(list: readonly T[], by: 'price' | 'date' | 'stars' = 'price') => [...list].sort((a, b) => (by === 'stars' ? (b.stars ?? 0) - (a.stars ?? 0) : by === 'date' ? a.q.start - b.q.start : 0) || a.q.price - b.q.price || a.q.start - b.q.start);
 
 /* ── 이용 후기 ──
  * 가게가 이용 완료로 바꾼 주문에만 쓸 수 있다. 가게는 끝난 주문의 확인 값만 공개하고, 보는 사람은 후기의 주문 번호와 쓴 사람으로 같은 값이 나오는지 확인한다. */

@@ -103,7 +103,9 @@ function shopTop(): HTMLElement {
     ].slice(0, 14);
     picks.hidden = !list.length; row.replaceChildren(...list);
   }).catch(() => {});
-  return h('div', { class: 'k-shop' }, find, adCarousel('top'), tiles(SHOP, '쇼핑 바로가기'),
+  const near = h('div', {}); // 판매자가 알리는 자리. 첫 화면을 늦추지 않게 나중에 받는다
+  void Promise.all([import('./shops.ts'), import('../talk/session.ts')]).then(async ([s, t]) => { if (t.client) near.append(await s.homeShops(t.client)); }).catch(() => {});
+  return h('div', { class: 'k-shop' }, find, adCarousel('top'), near, tiles(SHOP, '쇼핑 바로가기'),
     h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')),
     picks, strip(), h('a', { class: 'k-band', href: '#/haggle' }, emoji3d('🍜', 72), h('span', {}, h('small', {}, '흥정 경매'), h('b', {}, '말만 잘하면 더 싸게')), emoji3d('🎁', 72)));
 }

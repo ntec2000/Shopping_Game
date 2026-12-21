@@ -6,7 +6,7 @@ import { liveBar, talkLiveBar } from './livebar.ts';
 import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { fmtNum, h, locale, prefersReducedMotion, raw, retr, toast, tr } from './dom.ts';
-import { icBack, icBag, icBell, icGame, icGavel, icGear, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSound, icTabChat, icTabFriends, icTabMore, icTabOpen, icTabShop, icUser } from './icons.ts';
+import { icBack, icBag, icBell, icChat, icGame, icGavel, icGear, icGift, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSlip, icSound, icFriends, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
 import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features.ts';
@@ -31,12 +31,13 @@ export async function refreshPoints(points?: number) {
   requestAnimationFrame(step);
 }
 
-const TABS: [string, string, () => SVGElement, RegExp][] = TALK ? [ // 까까바톡 통합판: 친구·채팅·커뮤니티(영상)·쇼핑·더보기(게임)
-  ['#/friends', '친구', icTabFriends, /^#\/(friends|story|calendar)\b/],
-  ['#/talk', '채팅', icTabChat, /^#\/talk\b/],
-  ['#/club', '커뮤니티', icTabOpen, /^#\/(club|board|market-talk|videos|shops|shop-center|bookings|parcels|travel)\b/],
-  ['#/', '쇼핑', icTabShop, /^#\/(stores?\b|live\b|bid\b|auction2\b|deals\b|game\b|haggle\b|nearby\b|favorites\b|orders\b|$)/],
-  ['#/me', '더보기', icTabMore, /^#\/(?!(friends|story|calendar|talk|club|board|market-talk|videos|shops|shop-center|bookings|parcels|travel|stores?|live|bid|auction2|deals|game|haggle|nearby|favorites|orders)\b)./],
+type Tab = [string, string, () => SVGElement, RegExp];
+const T_TALK = /^#\/(talk|friends|story|calendar|club|board|join)\b/, T_GIFT = /^#\/(perks|missions|play|g|wallet|points|history|exchange|goals|badges|ranking|invite|stamps?|raffle|prize|donate|farm|memory|shoot|quiz|easy|trivia|arcade|roulette|jackpot|lotto|fortune)\b/, T_BOOK = /^#\/(bookings|orders|parcels|travel)\b/;
+const T_HOME = /^#\/((stores?|live|bid|auction2|deals|game|haggle|nearby|favorites|shops|shop-center|market-talk|videos|shorts|mall|results|mybox|events|cards)\b|$)/, T_ME: Pick<RegExp, 'test'> = { test: (r) => ![T_TALK, T_GIFT, T_BOOK, T_HOME].some((x) => x.test(r)) };
+/** 톡만 열기를 켰을 때는 홈·리워드·예약을 숨기고, 그 자리에 친구를 둔다 */
+const ONLY_TABS: Tab[] = [['#/talk', '톡', icChat, /^#\/(talk|join)\b/], ['#/friends', '친구', icFriends, /^#\/(friends|calendar)\b/], ['#/me', '마이', icUser, /^#\/(?!(talk|join|friends|calendar)\b)./]];
+const TABS: Tab[] = TALK ? [
+  ['#/', '홈', icHome, T_HOME], ['#/talk', '톡', icChat, T_TALK], ['#/perks', '리워드', icGift, T_GIFT], ['#/bookings', '예약', icSlip, T_BOOK], ['#/me', '마이', icUser, T_ME as RegExp],
 ] : [
   ['#/', '홈', icHome, /^#\/$/],
   ['#/play', '게임', icGame, /^#\/(play|g|memory|shoot|quiz|easy|stores?|fortune|roulette|trivia|jackpot|lotto|events)\b/],
@@ -80,11 +81,10 @@ function watchFeatures(root: HTMLElement) {
 
 /** 톡 앱 탭 화면의 큰 제목과 둥근 탭: 제목 왼쪽, 아이콘 오른쪽 */
 type Pill = [href: string, label: string];
-const ME: Pill[] = [['#/me', '홈'], ['#/wallet', '지갑'], ['#/play', '게임']], FRIENDS: Pill[] = [['#/friends', '친구'], ['#/story', '피드']], OPEN: Pill[] = [['#/club', '커뮤니티'], ['#/videos', '영상']];
-const HEADS: Record<string, { title: string; pills?: Pill[] }> = {
-  '#/friends': { title: '친구', pills: FRIENDS }, '#/story': { title: '피드', pills: FRIENDS }, '#/talk': { title: '채팅' }, '#/club': { title: '커뮤니티', pills: OPEN },
-  '#/': { title: '쇼핑' }, '#/me': { title: '더보기', pills: ME }, '#/wallet': { title: '더보기', pills: ME }, '#/play': { title: '더보기', pills: ME },
-};
+const HOME: Pill[] = [['#/', '홈'], ['#/shops', '가게'], ['#/videos', '영상']], CHAT: Pill[] = [['#/talk', '채팅'], ['#/friends', '친구'], ['#/story', '피드'], ['#/club', '커뮤니티']],
+  GIFT: Pill[] = [['#/perks', '적립'], ['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑']], BOOK: Pill[] = [['#/bookings', '견적·예약'], ['#/orders', '주문'], ['#/parcels', '택배']];
+const HEADS: Record<string, { title: string; pills?: Pill[] }> = { '#/me': { title: '마이' },
+  ...Object.fromEntries(([['홈', HOME], ['톡', CHAT], ['리워드', GIFT], ['예약', BOOK]] as const).flatMap(([title, pills]) => pills.map(([href]) => [href, { title, pills }]))) };
 const lead = h('h1', { class: 'tabhead__t' }), tools = h('div', { class: 'tabhead__i' });
 const toolLink = (href: string, label: string, ic: () => SVGElement) => h('a', { class: 'icon-btn', href, 'aria-label': label }, ic());
 /** 화면이 준 제목과 아이콘을 위쪽 줄에 넣는다. 설정은 어느 탭에서나 맨 오른쪽 */
@@ -98,21 +98,21 @@ function tabHead(page: Page, route: string) {
   const { title, pills } = HEADS[route]!;
   lead.replaceChildren(tr(title)); fillHead(page, route);
   return h('header', { class: 'tabhead' }, h('div', { class: 'tabhead__row' }, lead, tools),
-    pills ? h('nav', { class: 'tabpills', 'aria-label': '화면 나누기' }, ...pills.map(([href, label]) => h('a', { href, 'aria-current': href === route ? 'page' : undefined }, label))) : null);
+    pills && !talkOnly() ? h('nav', { class: 'tabpills', 'aria-label': '화면 나누기' }, ...pills.map(([href, label]) => h('a', { href, 'aria-current': href === route ? 'page' : undefined }, label))) : null);
 }
 
 export function renderShell(root: HTMLElement, page: Page, route: string) {
   if (page.immersive) { root.replaceChildren(page.el); return; }
   const title = h('div', { class: 'topbar__title' },
-    route === '#/' ? h('img', { src: './kkakkaba-wordmark.png', alt: '까까바' }) : null,
+    route === '#/' ? h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }) : null,
     route === '#/' ? null : page.title ?? '');
   const tab = TALK && !!HEADS[route];
   const top = tab ? tabHead(page, route) : h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
     title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
-    h('img', { class: 'tabbar__logo', src: './kkakkaba-wordmark.png', alt: '까까바 흥정 게임쇼핑' }),
-    ...TABS.filter(([href]) => routeOn(href)).map(([href, label, ic, re]) => {
+    h('img', { class: 'tabbar__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }),
+    ...(talkOnly() ? ONLY_TABS : TABS.filter(([href]) => routeOn(href))).map(([href, label, ic, re]) => {
       const live = href === '#/live';
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },
         live ? h('span', { class: 'tab-live__btn' }, ic()) : ic(), h('span', { class: 'tab__label' }, label), live ? liveClock : href === '#/talk' ? talkCount : null);

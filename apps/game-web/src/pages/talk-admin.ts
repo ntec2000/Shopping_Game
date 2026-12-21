@@ -5,6 +5,7 @@ import { h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { api } from '../api/index.ts';
 import type { Shop } from '../mall/product.ts';
+import { ORDER_STATUS } from './orders.ts';
 import { actBtn, shortId, talkPage } from '../talk/session.ts';
 import { askNicks, findId } from '../talk/nick.ts';
 import { REASONS } from '../talk/room-tools.ts';
@@ -136,12 +137,28 @@ export function talkAdminPage(): Page {
       };
       void load().catch(() => {}); return box;
     };
+    /** 세 곳(쇼핑몰, 매장, 톡 가게)의 주문을 한 줄로. 손님, 주소, 메모는 서버가 보내지 않는다 */
+    const orderBox = () => {
+      type Row = { source: string; id: string; shop: string | null; channel: string; state: string; total: number; created: number };
+      const FROM: Record<string, string> = { mall: '쇼핑몰', store: '매장', talk: '톡 가게' }, WAY: Record<string, string> = CHANNELS;
+      const STATES: Record<string, string> = { ...ORDER_STATUS, rejected: '거절', cooking: '만드는 중', done: '이용을 마쳤어요', refunded: '환불 끝' }, money = (n: number) => `${n.toLocaleString(locale())}원`;
+      const box = h('div', { hidden: true }), list = h('ul', { class: 'gd-devices' }), more = h('div', {}), pick = (label: string, all: [string, string][]) => { const s = h('select', { class: 'inp', 'aria-label': label }, ...all.map(([v, n]) => h('option', { value: v }, n))); s.onchange = () => void load(0).catch((e: Error) => toast(e.message, 'err')); return s; };
+      const source = pick('어디서 온 주문', [['', '모든 곳'], ...Object.entries(FROM)]), state = pick('주문 상태', [['', '모든 상태'], ...['placed', 'accepted', 'shipped', 'returning', 'exchanging', 'canceled'].map((k): [string, string] => [k, ORDER_STATUS[k]!])]); let asked = 0;
+      const load = async (offset: number) => {
+        const my = ++asked, q = new URLSearchParams({ limit: '50', offset: String(offset) }); if (source.value) q.set('source', source.value); if (state.value) q.set('state', state.value);
+        const r = await api.raw<{ rows: Row[]; next: number | null }>('GET', `/v1/mall/review/orders?${q}`); if (my !== asked) return;
+        const rows = r.rows.map((o) => h('li', { class: 'adm-row' }, h('b', {}, raw(o.shop || '-')), h('small', {}, h('span', {}, FROM[o.source] ?? o.source), raw(' · '), h('span', {}, WAY[o.channel] ?? o.channel), raw(` · ${when(o.created)}`)), h('b', {}, money(o.total)), tag(STATES[o.state] ?? o.state, ['returning', 'exchanging', 'placed'].includes(o.state) ? 'wait' : o.state === 'canceled' ? 'stop' : 'ok')));
+        if (offset) list.append(...rows); else set(list, ...(rows.length ? rows : [note('맞는 주문이 없어요.')]));
+        set(more, r.next === null ? null : actBtn('더 보기', 'btn--ghost btn--sm', () => load(r.next!))); box.hidden = false;
+      };
+      set(box, sheet('전체 주문', h('div', { class: 'ml-two' }, source, state), list, more)); void load(0).catch(() => { /* 옛 서버나 권한이 없으면 숨긴다 */ }); return box;
+    };
     const shops = () => {
       const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn;
       void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
         await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const why = state === 'hold' ? prompt(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 되고, 단골과의 대화와 받은 주문은 그대로예요. 사장님에게 보여 줄 이유를 적어 주세요.')) : ''; if (why === null) return; await ask(c, { do: 'shop', room: s.room, state, why: why.slice(0, 200) }); toast('가게 상태를 바꿨어요.'); await again(); });
         set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null)))) : note('아직 가게가 없어요.')),
-          mallBox(), sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
+          mallBox(), orderBox(), sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
     };
@@ -157,7 +174,7 @@ export function talkAdminPage(): Page {
     const policy = () => {
       const p = readPolicy(st.policy), lock = !owner(), flip = (on: boolean, name: string, say: string) => { const el = h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: lock }); return { el, row: h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, name), h('small', {}, say)), el) }; };
       const ai = flip(p.ai, 'AI 기능', '끄면 AI 비서, 요약, 번역, 답장 조언이 모든 사람에게서 바로 멈춰요.'), review = flip(p.review, '가게 심사', '켜면 새로 연 가게는 승인한 뒤에 가게 찾기에 나와요. 이미 열린 가게는 그대로예요.');
-      const solo = flip(p.talkOnly, '톡만 열기', '켜면 모든 사람에게 친구, 채팅, 더보기만 보여요. 쇼핑, 게임, 커뮤니티는 숨겨요.'), closed = flip(p.inviteOnly, '초대받은 사람만 가입', '켜면 새로 가입하는 사람은 운영자의 초대 코드가 있어야 해요. 이미 가입한 사람은 그대로 써요.');
+      const solo = flip(p.talkOnly, '톡만 열기', '켜면 모든 사람에게 톡, 친구, 마이만 보여요. 홈, 리워드, 예약은 숨겨요.'), closed = flip(p.inviteOnly, '초대받은 사람만 가입', '켜면 새로 가입하는 사람은 운영자의 초대 코드가 있어야 해요. 이미 가입한 사람은 그대로 써요.');
       const words = (Object.entries(WORDS) as [keyof typeof WORDS, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', maxlength: 120, value: p.words[k].join(', '), disabled: lock }); return { k, n, el }; });
       const fees = (Object.entries(FEES) as [keyof typeof FEES, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', type: 'number', min: 0, max: 30, step: 0.1, inputmode: 'decimal', value: String(p.fee[k]), disabled: lock }); return { k, n, el }; });
       return [lock ? note('정책은 총관리자만 바꿀 수 있어요.') : null, sheet('비공개 시험', solo.row, closed.row), sheet('AI와 가게', ai.row, review.row), sheet('답장 조언 낱말', note('대화에 이 낱말이 나오면 알맞은 답장과 바로 가기를 보여 줘요. 기본 낱말에 더하는 것이고, 쉼표로 나눠 8개까지 적어요.'), ...words.map((w) => h('label', { class: 'field' }, w.n, w.el))),

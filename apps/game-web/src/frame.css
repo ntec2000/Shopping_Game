@@ -12,7 +12,7 @@
 .tabpills { display: flex; gap: 6px; padding-top: 6px; }
 .tabpills a, .k .talk-filter { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--surface-2); color: var(--ink-2); font-size: .9375rem; font-weight: 700; text-decoration: none; }
 .tabpills a::after, .k .talk-filter::after { content: ''; position: absolute; inset: -2px 0; } /* 누르는 칸은 44px */
-.k:is([data-tab=me], [data-tab=wallet], [data-tab=play]) .tabpills a { background: var(--surface); }
+.k:is([data-tab=perks], [data-tab=missions], [data-tab=wallet], [data-tab=play], [data-tab=bookings], [data-tab=orders], [data-tab=parcels], [data-tab=shops], [data-tab=videos]) .tabpills a { background: var(--surface); }
 .k .tabpills a[aria-current=page], .k .talk-filter[aria-pressed=true] { background: var(--deep); color: #fff; }
 .k-pill { display: inline-flex; align-items: center; gap: 6px; }
 .k-n, .k .talk-row__m .k-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: .75rem; font-style: normal; font-weight: 800; line-height: 1; }
@@ -106,3 +106,4 @@
 
 .talk-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; } .talk-badges span { padding: 4px 10px; border-radius: 12px; background: var(--surface-2); font-size: .875rem; }
 .talk-pickrow { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.k-pick__p--shop > :first-child:not(i) { width: 100%; height: 100%; border-radius: 0; font-size: 2.5rem; } .k-pick__p--shop img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
