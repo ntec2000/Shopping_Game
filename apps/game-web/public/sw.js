@@ -7,7 +7,7 @@ function cacheableHtml(res) {
 }
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then(async (cache) => {
-    await cache.addAll(CORE);
+    await cache.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))); // 이름이 같은 로고가 바뀌어도 새것을 받는다
     try {
       const res = await fetch('./index.html', { cache: 'no-store' });
       if (cacheableHtml(res)) await cache.put('./index.html', res);
