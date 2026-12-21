@@ -235,7 +235,7 @@ export function roomPage(id: string): Page {
   const phone = iconBtn(icCall, '전화 걸기', () => {
     const c = client, r = c?.rooms.get(target(c)); if (!c || !r || r.invite) return;
     const go = (video: boolean) => async () => { m.close(); await (await import('../talk/call-ui.ts')).startCall(c, r, video); };
-    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '전화 걸기'), menuRow('음성 통화', go(false)), menuRow('영상 통화', go(true))), { label: '전화 걸기' });
+    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '전화 걸기'), menuRow('음성 통화', go(false)), menuRow('영상 통화', go(true)), menuRow('영상 꾸미기', async () => { m.close(); await (await import('../talk/video-look-ui.ts')).previewLook(); })), { label: '전화 걸기' });
   });
   info.addEventListener('click', () => {
     const c = client, r = c?.rooms.get(id); if (!c || !r) return;

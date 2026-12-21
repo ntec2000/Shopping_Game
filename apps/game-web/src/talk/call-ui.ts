@@ -4,20 +4,29 @@ import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
 import { playTone } from '../ui/tones.ts';
-import { icCall } from './menu-ui.ts';
+import { icCall, icSmile } from './menu-ui.ts';
 import { actBtn, avatar, message } from './session.ts';
 import { others, roomTitle, type MatrixClient, type Room } from './matrix.ts';
 import { allowLink, beginCall, call as now, callMax } from './rtc-hub.ts';
 import { recKind, REC_MAX, tape, type Tape } from './call-rec.ts';
 import { memo } from './memo-data.ts';
 import { saveFile } from '../ui/app-shell.ts';
+import { isPlain, videoLook, EMOTES, type VideoLook } from './video-look.ts';
+import type { Fx } from './video-fx.ts';
 import { safetyFaces, type Call, type EndWhy, type Seat } from './p2p/index.ts';
 
 const icMic = icon('M12 4a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3z', 'M6 11.5a6 6 0 0 0 12 0', 'M12 17.5V21'), icCam = icon('M3 7h12v10H3z', 'M15 11l6-3.5v9L15 13');
-const icFlip = icon('M4 9a8 8 0 0 1 14-3l2 2', 'M20 4v4h-4', 'M20 15a8 8 0 0 1-14 3l-2-2', 'M4 20v-4h4'), icScreen = icon('M3 5h18v11H3z', 'M8 20h8', 'M12 16v4'), icRec = icon('M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z'), icHang = icon('M3 14c5-5 13-5 18 0l-2.5 2.5-3.5-1.5v-2.5c-2-.6-4-.6-6 0V15l-3.5 1.5z');
+const icFlip = icon('M4 9a8 8 0 0 1 14-3l2 2', 'M20 4v4h-4', 'M20 15a8 8 0 0 1-14 3l-2-2', 'M4 20v-4h4'), icLook = icon('M4 20L15 9', 'M14 4l1 2.500L17.500 7.500 15 8.500 14 11l-1-2.500L10.500 7.500 13 6.500z', 'M19 12l.7 1.800 1.800.7-1.800.7L19 17l-.7-1.800-1.800-.7 1.800-.7z'), icScreen = icon('M3 5h18v11H3z', 'M8 20h8', 'M12 16v4'), icRec = icon('M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z'), icHang = icon('M3 14c5-5 13-5 18 0l-2.5 2.5-3.5-1.5v-2.5c-2-.6-4-.6-6 0V15l-3.5 1.5z');
 const END: Record<EndWhy, string> = { me: '통화를 끝냈어요', left: '상대가 통화를 끝냈어요', declined: '지금은 받을 수 없대요', busy: '상대가 통화 중이에요', missed: '받지 않아요', failed: '연결하지 못했어요. 인터넷을 확인하고 다시 걸어 주세요.', elsewhere: '다른 기기에서 받았어요' };
 
-async function media(video: boolean) {
+/** 꾸민 영상. 카메라 대신 보낼 트랙마다 하나 */
+const dressed = new WeakMap<MediaStreamTrack, Fx>();
+async function dress(l: VideoLook, voice: MediaStreamTrack | null | undefined, facing: 'user' | 'environment') { const fx = await (await import('./video-fx.ts')).openFx(l, { voice, facing }); dressed.set(fx.track, fx); return fx; }
+
+async function media(video: boolean, look = videoLook()): Promise<{ audio: MediaStreamTrack | null; video: MediaStreamTrack | null }> {
+  if (video && !isPlain(look)) { // 꾸미기가 안 되면 맨얼굴을 보내지 않고 소리로만 잇는다
+    const m = await media(false); try { return { ...m, video: (await dress(look, m.audio, 'user')).track }; } catch { toast('영상 꾸미기를 켜지 못해 소리로만 연결해요.', 'err'); return m; }
+  }
   if (!navigator.mediaDevices?.getUserMedia || !('RTCPeerConnection' in window)) throw new Error('이 브라우저에서는 통화할 수 없어요.');
   const ask = (v: boolean) => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: v && { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } });
   try { const s = await ask(video); return { audio: s.getAudioTracks()[0] ?? null, video: s.getVideoTracks()[0] ?? null }; }
@@ -52,18 +61,20 @@ export function showIncoming(c: MatrixClient, call: Call, from: string) {
     catch { void navigator.serviceWorker?.getRegistration().then((g) => g?.showNotification('까까바톡', { body: tr('전화가 왔어요'), tag: 'call' })); } // 안드로이드 크롬
   }
   const yes = h('button', { class: 'call-yes', type: 'button', 'aria-label': '전화 받기' }, icCall()), no = h('button', { class: 'call-no', type: 'button', 'aria-label': '거절하기' }, icHang());
-  const el = h('div', { class: 'call call--in', role: 'alertdialog', 'aria-label': title }, h('div', { class: 'call-face' }, avatar(p?.name ?? from, p?.avatar, from)), h('h2', {}, raw(p?.name ?? from)), h('p', {}, r.title ? raw(`${roomTitle(r, c.session.userId)} · `) : null, title), h('div', { class: 'call-bar' }, no, yes));
+  const mask = h('button', { class: 'btn btn--ghost call-mask', type: 'button', hidden: !call.video }, '얼굴 대신 캐릭터로 받기');
+  const el = h('div', { class: 'call call--in', role: 'alertdialog', 'aria-label': title }, h('div', { class: 'call-face' }, avatar(p?.name ?? from, p?.avatar, from)), h('h2', {}, raw(p?.name ?? from)), h('p', {}, r.title ? raw(`${roomTitle(r, c.session.userId)} · `) : null, title), h('div', { class: 'call-bar' }, no, yes), mask);
   const quiet = () => { stop(); note?.close(); el.remove(); call.onChange = () => {}; };
   call.onChange = () => { if (call.state !== 'ended') return; quiet(); if (call.why === 'missed') toast(`${tr(call.video ? '부재중 영상 통화' : '부재중 음성 통화')} · ${p?.name ?? from}`); };
   no.onclick = () => call.decline();
-  yes.onclick = () => void withBusy(yes, async () => {
+  const take = (b: HTMLButtonElement, look?: VideoLook) => () => void withBusy(b, async () => {
     stop();
     try {
       if (!await allowLink(c)) { call.decline(); return; }
-      const m = await media(call.video); if (call.state !== 'ringing') { drop(m); return; }
+      const m = await media(call.video, look); if (call.state !== 'ringing') { drop(m); return; }
       quiet(); call.accept(m); showCall(c, call);
     } catch (e) { toast(message(e), 'err'); call.decline(); }
   });
+  yes.onclick = take(yes); mask.onclick = take(mask, { ...videoLook(), who: 'avatar', follow: false });
   document.body.append(el); yes.focus();
 }
 /** 통화 중 화면. 작게 줄이면 위쪽 한 줄만 남아 다른 화면을 쓸 수 있다 */
@@ -74,16 +85,23 @@ function showCall(c: MatrixClient, call: Call) {
     const b = h('button', { type: 'button', 'aria-label': label }, ic());
     b.onclick = () => void withBusy(b, async () => { try { await fn(); } catch (e) { if (!(e instanceof DOMException && e.name === 'NotAllowedError')) toast(message(e), 'err'); } }); return b;
   };
-  let facing: 'user' | 'environment' = 'user', sharing = false, small = false;
+  let facing: 'user' | 'environment' = 'user', sharing = false, small = false; const fx = () => call.cam ? dressed.get(call.cam) : undefined;
+  let worn: VideoLook | null = null; const lookNow = () => worn = fx()?.look ?? worn ?? videoLook(); lookNow(); // 캐릭터로 받은 통화는 끝까지 캐릭터로. 카메라를 다시 켜도 맨얼굴로 바뀌지 않는다
   const mic = ctl(icMic, '마이크', () => call.setMic(!call.mic));
-  const camera = async () => { const t = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 720 } } })).getVideoTracks()[0]!; if (call.ended) { t.stop(); return; } await call.setVideo(t); };
-  const cam = ctl(icCam, '카메라', async () => { const on = !!call.cam && !sharing; sharing = false; if (on) await call.setVideo(null); else await camera(); });
-  const flip = ctl(icFlip, '앞뒤 카메라 바꾸기', async () => { facing = facing === 'user' ? 'environment' : 'user'; await call.setVideo(null); await camera(); });
+  const camera = async () => { const l = lookNow(); if (!isPlain(l)) { const x = await dress(l, call.voice, facing); if (call.ended) { x.stop(); return; } await call.setVideo(x.track); return; } const t = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 720 } } })).getVideoTracks()[0]!; if (call.ended) { t.stop(); return; } await call.setVideo(t); };
+  const cam = ctl(icCam, '카메라', async () => { const on = !!call.cam && !sharing; lookNow(); sharing = false; if (on) await call.setVideo(null); else await camera(); });
+  const flip = ctl(icFlip, '앞뒤 카메라 바꾸기', async () => { facing = facing === 'user' ? 'environment' : 'user'; lookNow(); await call.setVideo(null); await camera(); });
   const screen = ctl(icScreen, '화면 함께 보기', async () => {
     if (sharing) { sharing = false; await call.setVideo(null); return; }
     const t = (await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 } })).getVideoTracks()[0]!; if (call.ended) { t.stop(); return; }
-    sharing = true; t.onended = () => { if (sharing && call.cam === t) { sharing = false; void call.setVideo(null); } }; await call.setVideo(t);
+    lookNow(); sharing = true; t.onended = () => { if (sharing && call.cam === t) { sharing = false; void call.setVideo(null); } }; await call.setVideo(t);
   });
+  const wear = async () => { // 꾸미기 켜기. 이미 켜져 있으면 그대로
+    if (sharing) throw new Error('화면 함께 보기를 끄고 눌러 주세요.'); const old = fx(); if (old) return old; const l = lookNow(); await call.setVideo(null); const x = await dress(l, call.voice, facing); if (call.ended) { x.stop(); throw new Error('통화가 끝났어요.'); } await call.setVideo(x.track); return x;
+  };
+  const looks = ctl(icLook, '영상 꾸미기', async () => { const x = await wear(); (await import('./video-look-ui.ts')).openLook(x, draw); });
+  const emotes = h('div', { class: 'call-emotes', hidden: true }, ...EMOTES.map((e) => h('button', { type: 'button', 'aria-label': `${tr('화면에 띄우기')} ${e}`, onclick: () => fx()?.emote(e) }, raw(e))));
+  const feel = ctl(icSmile, '하트와 박수 띄우기', async () => { if (emotes.hidden) await wear(); emotes.hidden = !emotes.hidden; });
   screen.hidden = !('getDisplayMedia' in navigator.mediaDevices);
   // 녹음: 모두에게 묻고, 모두 좋다고 하면 이 기기에서 합쳐 저장한다
   let reel: Tape | null = null, wait = 0, limit = 0;
@@ -109,7 +127,7 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const again = actBtn('다시 부르기', 'btn--ghost', async () => call.ring()), hang = ctl(icHang, '통화 끝내기', () => call.hangup()); hang.className = 'call-no';
   const shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿');
-  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info), faces), tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), h('div', { class: 'call-bar' }, again, refuse, mic, cam, flip, screen, rec, hang));
+  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info), faces), tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, h('div', { class: 'call-bar' }, again, refuse, mic, cam, flip, looks, feel, screen, rec, hang));
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : hang).focus(); };
   shrink.onclick = () => size(true); bar.onclick = () => size(false);
   const made = new Map<string, { el: HTMLElement; note: HTMLElement; video?: HTMLVideoElement }>();
@@ -137,7 +155,7 @@ function showCall(c: MatrixClient, call: Call) {
     tiles.dataset.n = String(Math.min(4, next.length)); again.hidden = !call.out || !away.length || (call.state !== 'talking' && !call.said.size);
     mic.setAttribute('aria-pressed', String(call.mic)); cam.setAttribute('aria-pressed', String(!!call.cam && !sharing)); screen.setAttribute('aria-pressed', String(sharing)); flip.hidden = !call.cam || sharing;
     rec.setAttribute('aria-pressed', String(call.rec === 'on')); rec.hidden = !call.seats.size; refuse.hidden = !call.taping.size; el.querySelector<HTMLElement>('.call-rec')!.hidden = call.rec !== 'on' && !call.taping.size;
-    const v = call.cam; mine.hidden = !v; if (v && (mine.srcObject as MediaStream | null)?.getVideoTracks()[0] !== v) mine.srcObject = new MediaStream([v]); mine.classList.toggle('is-flip', !sharing && facing === 'user');
+    const v = call.cam; mine.hidden = !v; if (v && (mine.srcObject as MediaStream | null)?.getVideoTracks()[0] !== v) mine.srcObject = new MediaStream([v]); mine.classList.toggle('is-flip', !sharing && facing === 'user' && !fx()?.look.text); looks.hidden = sharing; feel.hidden = sharing || !v; if (!v || sharing) emotes.hidden = true;
     if (seats.length === 1 && call.people.length === 1 && seats[0]!.state === 'connected' && !faces.textContent) void safetyFaces(seats[0]!.pc).then((x) => { faces.textContent = x; faces.title = tr('두 사람 화면의 그림이 같으면 안전한 통화예요'); });
     tick();
   };
