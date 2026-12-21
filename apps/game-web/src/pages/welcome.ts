@@ -3,13 +3,13 @@ import '../talk.css';
 import '../welcome.css';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
-import { adCheckDue, agreedTo, CONSENT, opted, TERMS_V, type OptKey } from '../ui/access-gate.ts';
+import { adCheckDue, agreedTo, autoName, CONSENT, markNamed, opted, social, TERMS_V, type OptKey } from '../ui/access-gate.ts';
 import { facePicker } from '../talk/face-pick.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
 import { PUBLIC_PROFILE, readProfileExtra, savePublicProfile } from '../talk/profile-extra-data.ts';
-import { claimPerson, myIdRow } from '../talk/nick.ts';
+import { claimPerson, idField } from '../talk/nick.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, client, end, message, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
@@ -48,11 +48,11 @@ export async function confirmAds(c: MatrixClient) {
 
 /** 이름과 사진 */
 function profileForm(c: MatrixClient, label: string, done: () => void) {
-  const name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: c.me.name });
-  return [...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), myIdRow(c), actBtn(label, 'btn--block', async () => {
+  const name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: autoName(c.me.name) ? '' : c.me.name }), id = idField(c);
+  return [...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), id.el, actBtn(label, 'btn--block', async () => {
     const v = name.value.trim(); if (!v) throw new KitError('invalid', '이름을 적어 주세요.');
     if (v !== c.me.name) await c.setName(v);
-    done();
+    await id.save(); markNamed(c.session.userId); done();
   })];
 }
 const infoDone = (c: MatrixClient) => { const v = readInfo(c.account.get(INFO)); return c.account.get(INFO)?.agreed === TERMS_V && !!v.name && !!v.phone; };
@@ -107,7 +107,7 @@ export function welcomePage(): Page {
     sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), go);
   };
   const info = () => show(3, '내 정보 입력', h('p', { class: 'muted' }, '여기까지 마치면 선호도 조사로 넘어가요. [마이]의 [개인정보와 약관]에서 언제든 고칠 수 있어요.'), ...infoForm(c, '다음', () => { if (at < 4) survey(); }));
-  const profile = () => show(2, '내 프로필', h('p', { class: 'muted' }, '친구에게 보이는 사진과 이름이에요.'), ...profileForm(c, '다음', info));
+  const profile = () => show(2, '내 프로필', h('p', { class: 'muted' }, '친구에게 보이는 사진과 이름이에요.'), social(c.session.userId) ? h('p', {}, '간편 로그인이 자동으로 붙인 아이디와 이름은 쓸 수 없어요. 친구가 알아볼 수 있게 직접 정해 주세요.') : null, ...profileForm(c, '다음', info));
   const terms = () => {
     const all = check('전체 동의해요 (선택 항목 포함)'), need = [check('만 14세 이상이에요 (필수)'), check('이용약관에 동의해요 (필수)', 'terms'), check('개인정보 수집과 이용에 동의해요 (필수)', 'privacy')];
     const opt = optChecks(c, () => sync()), boxes = [...need.map((x) => x.box), ...opt.boxes];
@@ -116,7 +116,7 @@ export function welcomePage(): Page {
     all.box.onchange = () => { boxes.forEach((x) => { x.checked = all.box.checked; }); sync(); }; need.forEach((x) => { x.box.onchange = sync; });
     all.row.classList.add('is-all'); sync();
     const fact = (k: string, v: string | Node) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
-    show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
+    show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
       h('dl', { class: 'wel-facts' }, fact('운영하는 곳', raw(CO.name)), fact('대화 보관', '까까바톡이 직접 운영하는 서버에 보관해요. 비밀 대화는 참여한 사람의 기기에서만 열려요.'),
         fact('로그인', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), fact('포인트', '활동하면 무료로 쌓이고 할인권으로 바꿔 써요. 현금으로는 바꿀 수 없어요.')),
       h('h2', {}, '약관 동의'), all.row, ...need.map((x) => x.row), ...opt.rows,

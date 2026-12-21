@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSENT, heldInvite, holdInvite, inviteIn, stageOf, TERMS_V } from '../src/ui/access-gate.ts';
+import { autoName, CONSENT, heldInvite, holdInvite, inviteIn, social, stageOf, TERMS_V } from '../src/ui/access-gate.ts';
 import { asking, canAnswer, type Room } from '../src/talk/matrix.ts';
 
 const c = (ready: boolean, consent?: Record<string, unknown>) => ({ ready, account: new Map(consent ? [[CONSENT, consent]] : []) });
@@ -36,4 +36,9 @@ test('들어가기 신청은 초대와 내보내기 권한이 모두 있는 사�
   const levels = { users: { '@a:x': 100, '@m:x': 50 }, invite: 50, kick: 50 };
   assert.ok(canAnswer(room(levels), '@a:x') && canAnswer(room(levels), '@m:x'));
   assert.ok(!canAnswer(room(levels), '@z:x') && !canAnswer(room({ ...levels, invite: 100 }), '@m:x'));
+});
+test('간편 로그인이 붙인 이름만 자동 이름으로 본다', () => {
+  for (const x of ['kakao_5271777833', ' Naver_ab-c', '@google_1', '', '  ']) assert.ok(autoName(x), x);
+  for (const x of ['홍길동', '카카오_친구', 'my kakao_1', 'kakao']) assert.ok(!autoName(x), x);
+  assert.ok(social('@kakao_1:x') && social('@naver_a:x') && !social('@minsu:x') && !social('@my_kakao_1:x'));
 });

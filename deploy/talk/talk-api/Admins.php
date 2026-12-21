@@ -5,6 +5,8 @@ require_once __DIR__ . '/TalkAdmin.php';
 require_once __DIR__ . '/Person.php';
 require_once __DIR__ . '/Desk.php';
 require_once __DIR__ . '/Care.php';
+require_once __DIR__ . '/Invites.php';
+require_once __DIR__ . '/Phonebook.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -29,7 +31,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'helps', 'help', 'sales'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'helps', 'help', 'sales'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -52,11 +54,20 @@ final class Admins
                 if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
                 $old = Person::release($this->cfg['dir'], $plain);
                 if ($old === null) return [404, self::err('NOT_FOUND', '이 이름과 전화번호를 쓰는 계정이 없어요.')];
+                Phonebook::set($this->cfg['dir'], $old, null);
                 $this->edit(fn (array $x) => self::note($x, $now, $me, $do, $old));
                 return [200, ['user' => $old]];
             }
             $user = $q['user'] ?? null;
             if (!is_string($user) || strlen($user) > 255 || preg_match('/^@[a-z0-9._=\/+-]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $user) !== 1) return [422, self::err('BAD_USER', '아이디를 다시 확인해 주세요')];
+            if ($do === 'admit') { // 초대 코드 없이 가입한 사람을 들여보낸다
+                if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 적으면 볼 수 있어요.')];
+                [$s, $u] = $this->admin('GET', '/v2/users/' . rawurlencode($user)); $inv = new Invites($this->cfg, $this->http);
+                if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+                if ($s !== 200 || !is_int($u['creation_ts'] ?? null) || !Invites::waiting(Desk::read($this->cfg['dir']), $inv->entered(), $user, $u['creation_ts'] * 1000)) return [409, self::err('NOT_WAITING', '가입을 기다리는 회원이 아니에요. 목록을 새로 불러와 주세요.')];
+                $inv->allow($user, $now); $this->edit(fn (array $x) => self::note($x, $now, $me, $do, $user));
+                return [200, (object) []];
+            }
             if ($do === 'suspend' || $do === 'lift') {
                 if ($user === $me || self::role($all, $user) !== null) return [403, self::err('IS_ADMIN', '관리자는 이용을 멈출 수 없어요. 먼저 관리자에서 해제해 주세요.')];
                 $r = $this->talk(['action' => 'sanction', 'userId' => $user, 'kind' => $do]);
@@ -133,10 +144,20 @@ final class Admins
     }
     private function members(array $q, array $all): array
     {
-        $text = $q['q'] ?? ''; $from = $q['from'] ?? 0; $stop = ($q['only'] ?? '') === 'stopped'; $x = Desk::read($this->cfg['dir'])['stopped'];
+        $text = $q['q'] ?? ''; $from = $q['from'] ?? 0; $stop = ($q['only'] ?? '') === 'stopped'; $desk = Desk::read($this->cfg['dir']); $x = $desk['stopped']; $in = (new Invites($this->cfg, $this->http))->entered();
+        $waits = fn (array $u) => ($u['admin'] ?? false) !== true && self::role($all, (string) $u['name']) === null && Invites::waiting($desk, $in, (string) $u['name'], is_int($u['creation_ts'] ?? null) ? $u['creation_ts'] : null);
         if (!is_string($text) || mb_strlen($text) > 60 || !is_int($from) || $from < 0 || $from > 1_000_000) return [422, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
         $name = strtolower(ltrim(trim($text), '@')); $one = $name === '' ? null : ($this->handles()[$name]['u'] ?? null); $rows = []; $total = 0; $next = null;
-        if ($stop || $one !== null) {
+        if (($q['only'] ?? '') === 'wait') { // shortcut: 최근 가입한 1,000명까지만 본다
+            $found = [];
+            for ($i = 0; $desk['inviteOnly'] && $i < 1000; $i += 100) {
+                [$s, $r] = $this->admin('GET', "/v2/users?from=$i&limit=100&guests=false&deactivated=false&order_by=creation_ts&dir=b" . ($name === '' ? '' : '&name=' . rawurlencode($name)));
+                if ($s !== 200 || !is_array($r['users'] ?? null)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+                array_push($found, ...array_filter($r['users'], $waits));
+                if (count($r['users']) < 100 || intdiv((int) (end($r['users'])['creation_ts'] ?? 0), 1000) < $desk['inviteSince']) break;
+            }
+            $total = count($found); $rows = array_slice($found, $from, 20); if ($from + 20 < $total) $next = $from + 20;
+        } elseif ($stop || $one !== null) {
             $ids = $one !== null ? (!$stop || isset($x[$one]) ? [$one] : []) : array_map('strval', array_keys(array_reverse($x, true)));
             $total = count($ids); if ($from + 20 < $total) $next = $from + 20;
             foreach (array_slice($ids, $from, 20) as $u) { [$s, $r] = $this->admin('GET', '/v2/users/' . rawurlencode($u)); if ($s === 200 && is_array($r)) $rows[] = ['creation_ts' => (int) ($r['creation_ts'] ?? 0) * 1000] + $r; } // 한 사람을 물으면 초로 준다
@@ -145,7 +166,7 @@ final class Admins
             if ($s !== 200 || !is_array($r['users'] ?? null)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
             $rows = $r['users']; $total = (int) ($r['total'] ?? 0); if ($from + 20 < $total) $next = $from + 20;
         }
-        return [200, ['total' => $total, 'next' => $next, 'users' => array_map(fn (array $u) => ['user' => (string) $u['name'], 'name' => LocalHttp::clean((string) ($u['displayname'] ?? ''), 60), 'at' => $u['creation_ts'] ?? null, 'seen' => $u['last_seen_ts'] ?? null, 'stopped' => isset($x[$u['name']]), 'role' => self::role($all, (string) $u['name']) ?? (($u['admin'] ?? false) === true ? 'server' : null)], $rows)]];
+        return [200, ['total' => $total, 'next' => $next, 'users' => array_map(fn (array $u) => ['user' => (string) $u['name'], 'name' => LocalHttp::clean((string) ($u['displayname'] ?? ''), 60), 'at' => $u['creation_ts'] ?? null, 'seen' => $u['last_seen_ts'] ?? null, 'stopped' => isset($x[$u['name']]), 'wait' => $waits($u), 'role' => self::role($all, (string) $u['name']) ?? (($u['admin'] ?? false) === true ? 'server' : null)], $rows)]];
     }
     /** 총괄 관리자의 일. 정책은 총관리자만 바꾼다 */
     private function desk(string $do, array $q, string $me, string $role, array $all, int $now): array

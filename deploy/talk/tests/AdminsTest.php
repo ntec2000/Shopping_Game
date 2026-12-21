@@ -50,6 +50,24 @@ Person::claim($dir, $p, $id('squat'));
 $check($rel('jiyu', $q)[0] === 403 && $rel('boss', ['name' => '홍길동'])[0] === 422, '이름·전화번호 풀기는 관리자만, 둘 다 적어야 함');
 $check($rel('boss', $q) === [200, ['user' => $id('squat')]] && $rel('boss', $q)[0] === 404, '남이 먼저 적은 이름·전화번호 풀기');
 $check(!Person::claim($dir, $p, $id('squat')) && Person::claim($dir, $p, $id('real')) && !Person::claim($dir, $p, $id('squat')), '풀린 계정은 다시 못 적고 본인은 적을 수 있음');
+// 가입 대기: 초대제를 켠 뒤 가입했고 아직 확인되지 않은 사람만
+file_put_contents("$dir/desk.json", json_encode(['inviteOnly' => true, 'inviteSince' => 1000, 'stopped' => [$id('bad') => 5]])); file_put_contents("$dir/invites.json", json_encode(['in' => [$id('okay') => 1], 'codes' => []]));
+$born = ['wait1' => 2000, 'okay' => 2000, 'bad' => 2000, 'boss' => 2000, 'kkb-system-1' => 2000, 'old' => 500]; $freed = [];
+$h2 = function (string $m, string $url, string $tok, ?array $d = null) use ($http, $born, &$freed, $id) {
+    if (str_contains($url, '/v2/users?')) return [200, ['total' => count($born), 'users' => array_map(fn ($n) => ['name' => $id($n), 'displayname' => $n, 'creation_ts' => $born[$n] * 1000], array_keys($born))]];
+    if (str_contains($url, '/suspend/')) { $freed[] = [rawurldecode(basename($url)), $d['suspend']]; return [200, []]; }
+    if (str_contains($url, '/v2/users/')) { $n = preg_match('/@([^:]+):/', rawurldecode($url), $x) ? $x[1] : ''; return isset($born[$n]) ? [200, ['name' => $id($n), 'creation_ts' => $born[$n]]] : [404, null]; }
+    return $http($m, $url, $tok, $d);
+};
+$wr = function (array $q, string $who = 'boss', array $c = []) use ($cfg, $h2, $token, &$now) { $now += 60; return (new Admins($c + $token + $cfg, $h2))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode($q), '1.1.1.1', $now); };
+$names = fn (array $r) => array_column($r[1]['users'], 'name');
+$check($names($wr(['do' => 'members', 'only' => 'wait'])) === ['wait1'], '가입 대기 회원만 보기');
+$check(array_column($wr(['do' => 'members'])[1]['users'], 'wait', 'name') === ['wait1' => true, 'okay' => false, 'bad' => false, 'boss' => false, 'kkb-system-1' => false, 'old' => false], '전체 목록의 대기 표시');
+foreach (['okay', 'bad', 'old', 'ghost2'] as $n) $check($wr(['do' => 'admit', 'user' => $id($n)])[0] === 409, "대기 중이 아닌 사람은 허락하지 않음: $n");
+$check($wr(['do' => 'admit', 'user' => $id('wait1')], 'jiyu')[0] === 403 && $wr(['do' => 'admit', 'user' => $id('wait1')], 'boss', ['adminToken' => ''])[0] === 503 && $freed === [], '보통 회원은 허락하지 못함');
+$check($wr(['do' => 'admit', 'user' => $id('wait1')])[0] === 200 && $freed === [[$id('wait1'), false]], '가입 허락');
+$check($names($wr(['do' => 'members', 'only' => 'wait'])) === [] && $wr(['do' => 'admit', 'user' => $id('wait1')])[0] === 409 && $wr(['do' => 'list'])[1]['log'][0]['do'] === 'admit', '허락하면 대기에서 빠지고 기록이 남음');
+file_put_contents("$dir/invites.json", json_encode(['in' => [], 'codes' => []])); file_put_contents("$dir/desk.json", json_encode(['inviteOnly' => false])); $check($names($wr(['do' => 'members', 'only' => 'wait'])) === [], '초대제가 꺼져 있으면 대기가 없음');
 file_put_contents("$dir/admins.json", '{broken'); $check($run('me')[0] === 503, '파일이 손상되면 멈춤');
 
 foreach ([...glob("$dir/rate/*"), ...array_filter(glob("$dir/*"), 'is_file')] as $f) unlink($f);

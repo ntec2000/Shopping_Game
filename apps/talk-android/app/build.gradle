@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+
+// 시험할 때만: gradle assembleDebug -Psite=http://localhost:18090
+def site = findProperty('site') ?: 'https://kkakkabatalk.com'
+
+android {
+    namespace 'com.kkakkabatalk.app'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'com.kkakkabatalk.app'
+        minSdk 29
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+        buildConfigField 'String', 'SITE', "\"$site\""
+        manifestPlaceholders = [cleartext: site.startsWith('http://localhost') ? 'true' : 'false']
+    }
+    // shortcut: 시험판은 이 PC의 디버그 열쇠로 서명한다. 여러 사람에게 나눠 주기 전에 정식 서명 열쇠로 바꾼다(바꾸면 시험판을 지우고 다시 설치)
+    buildTypes { release { signingConfig signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }

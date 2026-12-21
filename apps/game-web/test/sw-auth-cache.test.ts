@@ -8,8 +8,9 @@ function worker(response: Response, scope = 'https://example.test/') {
   const stored: string[] = [];
   const precached: string[] = [];
   const self = { registration: { scope }, skipWaiting: async () => {}, addEventListener: (name: string, fn: (event: any) => void) => { listeners[name] = fn; } };
-  const caches = { open: async () => ({ addAll: async (keys: string[]) => { precached.push(...keys); }, put: async (key: string) => { stored.push(key); } }), match: async () => undefined };
+  const caches = { open: async () => ({ addAll: async (reqs: { url: string; cache: string }[]) => { for (const q of reqs) { assert.equal(q.cache, 'reload'); precached.push(q.url); } }, put: async (key: string) => { stored.push(key); } }), match: async () => undefined };
   runInNewContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), {
+    Request: class { url: string; cache: string; constructor(url: string, init: { cache: string }) { this.url = url; this.cache = init.cache; } },
     self, URL, location: { origin: 'https://example.test' }, caches, fetch: async () => response,
   });
   return { listeners, stored, precached };
@@ -21,6 +22,7 @@ test('설치 중에도 비공개 시작 화면을 미리 저장하지 않는다'
     let pending: Promise<void> | undefined;
     w.listeners.install!({ waitUntil: (promise: Promise<void>) => { pending = promise; } });
     await pending;
+    assert.ok(w.precached.includes('./kkakkaba-talk.svg'));
     assert.equal(w.precached.includes('./'), false);
     assert.equal(w.precached.includes('./index.html'), false);
     assert.equal(w.stored.includes('./index.html'), expected);

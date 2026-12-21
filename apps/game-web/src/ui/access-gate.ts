@@ -15,7 +15,15 @@ export const opted = (raw: Record<string, unknown> | undefined, k: OptKey) => ag
 export const adCheckDue = (raw: Record<string, unknown> | undefined, now: number) => opted(raw, 'ads') && now - Math.max(Number(raw!.ads), Number(raw!.adsAsked) || 0) >= 730 * 86_400_000;
 /** 첫 안내를 끝까지 봤는지 */
 export const welcomed = (raw: Record<string, unknown> | undefined) => agreedTo(raw) && raw?.done === true;
+/** 간편 로그인으로 만든 계정 */
+export const social = (userId: string) => /^@(kakao|naver|google)_/.test(userId);
+/** 간편 로그인이 붙인 이름 모양이거나 빈 이름 */
+export const autoName = (name: string) => /^\s*(@?(kakao|naver|google)_.*)?$/i.test(name);
+/** 아이디와 이름을 정한 것을 확인한 계정(이 기기). 없으면 열 때 서버에 확인한다 */
+const NAMED = 'kkb-named';
+export const named = (userId: string) => { try { return localStorage.getItem(NAMED) === userId; } catch { return false; } };
+export const markNamed = (userId: string) => { try { localStorage.setItem(NAMED, userId); } catch { /* 열 때마다 확인한다 */ } };
 /** 지금 열 수 있는 것: 로그인 화면, 계정 기록을 받는 동안의 빈 화면, 첫 안내, 메뉴가 있는 앱. joined: 이 기기에서 이 계정으로 가입을 마친 적이 있다 (연결이 끊겨도 앱을 연다) */
-export type Stage = 'login' | 'wait' | 'welcome' | 'open';
+export type Stage = 'login' | 'wait' | 'welcome' | 'rename' | 'open';
 export const stageOf = (c: { ready: boolean; account: Map<string, Record<string, unknown>> } | null | undefined, joined: boolean): Stage =>
   !c ? 'login' : c.ready ? welcomed(c.account.get(CONSENT)) ? 'open' : 'welcome' : joined ? 'open' : 'wait';

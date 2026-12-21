@@ -6,7 +6,7 @@ import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
 import { facePicker } from '../talk/face-pick.ts';
 import { friendList } from '../talk/kit/contacts.ts';
-import { blockedOf, friendsOf, setBlocked } from '../talk/friends.ts';
+import { blockedOf, friendsOf, setBlocked, titleFor } from '../talk/friends.ts';
 import { emptyProfile, PROFILE2, setBirthday } from '../talk/kit/profile2.ts';
 import { openPerson } from '../talk/people.ts';
 import { openModal } from '../ui/modal.ts';
@@ -109,7 +109,7 @@ export function talkListPage(): Page {
       const shop = shops.get(r.id), group = !!r.title || others(r, me).length > 1, order = all(r).map((x) => orders.get(x.id)).find((x) => x);
       if (shop ? selected === 'one' || selected === 'groups' || selected === 'ask' : selected === 'deal' || selected === 'team' || selected === 'ask' && !order || selected === 'groups' && !group || selected === 'one' && group) return null;
       if (shop) return q && !`${r.title} ${shop.area}`.toLowerCase().includes(q) ? null : shopRow(c, r, shop, selected === 'deal' || selected === 'team' ? selected : 'all');
-      const name = roomTitle(r, me), msgs = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts);
+      const name = titleFor(c, r), msgs = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts);
       const hit = q ? msgs.filter((m) => !m.deleted && m.body.toLowerCase().includes(q)).at(-1) : undefined;
       if (q && !hit && !name.toLowerCase().includes(q)) return null;
       if (r.invite) return inviteRow(c, r);
@@ -129,7 +129,7 @@ export function talkListPage(): Page {
   return { ...page, tools };
 }
 
-function openProfile(c: MatrixClient) {
+export function openProfile(c: MatrixClient) {
   const name = h('input', { class: 'inp', maxlength: 30, required: true, value: c.me.name });
   const prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, bd = prof.birthday, was = bd?.y ? `${bd.y}-${String(bd.m).padStart(2, '0')}-${String(bd.d).padStart(2, '0')}` : '';
   const birth = h('input', { class: 'inp', type: 'date', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
@@ -168,7 +168,7 @@ function openSettings(c: MatrixClient) {
       menuRow(c.account.get(SUMMON)?.off === true ? '경매 긴급 호출 알림 켜기' : '경매 긴급 호출 알림 끄기', go(async () => { const off = c.account.get(SUMMON)?.off !== true; await c.setAccount(SUMMON, { ...c.account.get(SUMMON), off }); toast(off ? '긴급 호출이 와도 알리지 않아요. 카드는 대화방에 남아요.' : '긴급 호출을 알려 드려요.'); })),
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
     menuGroup('화면', menuRow('쉬운 화면 (큰 글자)', go(async () => { location.hash = '#/simple'; })), menuRow('언어/Language', go(async () => (await import('../talk/lang-ui.ts')).openLang())), menuRow(sfxOn() ? '효과음 끄기' : '효과음 켜기', go(async () => setSfx(!sfxOn())))),
-    menuGroup('연결', menuRow('공지사항', go(async () => { location.hash = '#/notices'; })), menuRow('운영자에게 도움 요청', go(async () => { location.hash = '#/help'; })), menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
+    menuGroup('연결', menuRow('앱처럼 쓰기 (아이콘, 알림, 연락처)', go(async () => (await import('../talk/app-setup.ts')).openAppSetup(c))), menuRow('공지사항', go(async () => { location.hash = '#/notices'; })), menuRow('운영자에게 도움 요청', go(async () => { location.hash = '#/help'; })), menuRow('로그아웃', go(async () => { await c.logout().catch(() => {}); end(); }), 'is-danger'))), { label: '설정' });
 }
 function openMyQr(me: string) {
   const url = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;
@@ -220,7 +220,7 @@ export function friendsPage(): Page {
     }
     search.oninput = drawList; drawList();
     const hello = h('div', {}); void import('../talk/likes-ui.ts').then((x) => { const a = x.askLikes(); if (a) hello.append(a); }).catch(() => {});
-    return [hello, search, ad, people];
+    return [search, ad, people, hello];
   });
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
   return { ...page, lead, tools, dispose: () => { clearInterval(timer); page.dispose?.(); } };

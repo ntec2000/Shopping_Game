@@ -104,6 +104,15 @@ final class Invites
         return $ok ? [200, (object) []] : [404, self::err('BAD_CODE', '이미 지운 코드예요.')];
     }
 
+    /** 초대 확인을 기다리는 새 회원인지. enter()가 막는 사람과 같다. $ms: 가입 시각(밀리초) */
+    public static function waiting(array $desk, array $in, string $user, ?int $ms): bool
+    {
+        return $desk['inviteOnly'] && $ms !== null && intdiv($ms, 1000) >= $desk['inviteSince'] && !isset($in[$user]) && !isset($desk['stopped'][$user]) && !str_starts_with($user, '@kkb-system-');
+    }
+    public function entered(): array { return $this->read()['in']; }
+    /** 관리자가 코드 없이 들여보낸다. 권한은 부르는 쪽이 확인한다 */
+    public function allow(string $user, int $now): void { $this->admit($user, $now); }
+
     /** 정지를 먼저 풀고 적는다: 풀지 못했는데 들어온 사람으로 남지 않게 */
     private function admit(string $me, int $now): void { $this->suspend($me, false); $this->edit(function (array $x) use ($me, $now) { $x['in'][$me] = $now; return $x; }); }
     private function suspend(string $me, bool $on): void

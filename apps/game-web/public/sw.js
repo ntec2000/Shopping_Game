@@ -1,5 +1,5 @@
-// 까까바 흥정 게임쇼핑 서비스 워커: 화면 파일만 캐시한다. API(/api/)·포인트 요청은 절대 캐시하지 않는다.
-const V = 'kkb-v24';
+// 까까바톡 게임쇼핑 서비스 워커: 화면 파일만 캐시한다. API(/api/)·포인트 요청은 절대 캐시하지 않는다.
+const V = 'kkb-v26';
 const CORE = ['./manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-talk.svg', './kkakkaba-voice.mp3', './icon-192.png'];
 function cacheableHtml(res) {
   return res.ok && !res.redirected && /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '')
@@ -7,7 +7,7 @@ function cacheableHtml(res) {
 }
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then(async (cache) => {
-    await cache.addAll(CORE);
+    await cache.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))); // 이름이 같은 로고가 바뀌어도 새것을 받는다
     try {
       const res = await fetch('./index.html', { cache: 'no-store' });
       if (cacheableHtml(res)) await cache.put('./index.html', res);
@@ -20,6 +20,7 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
   let d = {}; try { d = e.data.json() ?? {}; } catch { /* 내용 없이 와도 알린다 */ }
   if ((await self.clients.matchAll({ type: 'window' })).some((w) => w.visibilityState === 'visible')) return; // 보고 있으면 앱이 직접 알린다
   const roomId = typeof d.r === 'string' ? d.r : '';
+  if (self.navigator?.setAppBadge) await self.navigator.setAppBadge().catch(() => {}); // 몇 개인지는 서버가 보내지 않는다. 앱을 열면 숫자로 바뀐다
   await self.registration.showNotification('까까바톡', { body: typeof d.t === 'string' && d.t ? d.t : '새 메시지가 도착했어요.', tag: roomId || 'talk', renotify: true, icon: './icon-192.png', data: { roomId } });
 })()));
 self.addEventListener('notificationclick', (e) => {

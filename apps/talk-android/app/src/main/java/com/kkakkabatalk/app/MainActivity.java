@@ -1,0 +1,178 @@
+package com.kkakkabatalk.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.WindowInsets;
+import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** 까까바톡 웹 화면을 담고, 웹이 못 하는 일(연락처 읽기, 파일 저장)만 우리 주소의 화면에 KkbApp으로 열어 준다. 약속: apps/game-web/src/ui/app-shell.ts */
+public class MainActivity extends Activity {
+    private static final int FILE = 1;
+    private final Uri site = Uri.parse(BuildConfig.SITE);
+    private final Map<Integer, Runnable> asked = new HashMap<>();
+    private int askNo = 10;
+    private WebView web;
+    private ValueCallback<Uri[]> picking;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        FrameLayout box = new FrameLayout(this);
+        box.addView(web);
+        box.setOnApplyWindowInsetsListener((v, in) -> { // 상태 표시줄과 키보드에 가리지 않게
+            Insets x = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(x.left, x.top, x.right, x.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(box);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false); // 받은 통화의 소리
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        web.setWebViewClient(new Pages());
+        web.setWebChromeClient(new Asks());
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+            WebViewCompat.addWebMessageListener(web, "KkbApp", Set.of(BuildConfig.SITE), (v, m, origin, main, reply) -> { if (main && m.getData() != null) answer(m.getData(), reply); });
+        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.SITE + "/");
+    }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
+
+    /* 웹이 부탁한 일 */
+    private void answer(String text, JavaScriptReplyProxy reply) {
+        try {
+            JSONObject q = new JSONObject(text), a = new JSONObject().put("id", q.getInt("id"));
+            switch (q.optString("do")) {
+                case "contacts" -> {
+                    Runnable read = () -> {
+                        if (!has(Manifest.permission.READ_CONTACTS)) { send(reply, a, "denied", true); return; }
+                        new Thread(() -> { try { send(reply, a, "contacts", contacts()); } catch (Exception e) { send(reply, a, "denied", true); } }).start();
+                    };
+                    if (q.optBoolean("ask")) need(read, Manifest.permission.READ_CONTACTS); else read.run();
+                }
+                case "save" -> new Thread(() -> send(reply, a, "ok", save(q))).start();
+                default -> send(reply, a, "ok", false);
+            }
+        } catch (JSONException e) { /* 우리 화면이 보낸 모양이 아니면 버린다 */ }
+    }
+    private void send(JavaScriptReplyProxy reply, JSONObject a, String key, Object value) {
+        try { a.put(key, value); } catch (JSONException e) { return; }
+        runOnUiThread(() -> { if (!isDestroyed()) reply.postMessage(a.toString()); });
+    }
+    private JSONArray contacts() throws JSONException {
+        Map<Long, JSONObject> people = new LinkedHashMap<>();
+        try (Cursor c = getContentResolver().query(Phone.CONTENT_URI, new String[] {Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                JSONObject p = people.get(c.getLong(0));
+                if (p == null) { p = new JSONObject().put("name", c.getString(1)).put("phones", new JSONArray()); people.put(c.getLong(0), p); }
+                p.getJSONArray("phones").put(c.getString(2));
+            }
+        }
+        return new JSONArray(people.values());
+    }
+    private boolean save(JSONObject q) {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Downloads.DISPLAY_NAME, q.optString("name", "kkakkabatalk"));
+        v.put(MediaStore.Downloads.MIME_TYPE, q.optString("type", "application/octet-stream"));
+        Uri at = null;
+        try {
+            byte[] data = Base64.decode(q.getString("data"), Base64.DEFAULT);
+            at = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            try (OutputStream out = getContentResolver().openOutputStream(at)) { out.write(data); }
+            return true;
+        } catch (Exception e) { if (at != null) getContentResolver().delete(at, null, null); return false; }
+    }
+
+    /* 권한 */
+    private boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+    /** 없는 권한을 묻고, 답이 무엇이든 이어서 한다 */
+    private void need(Runnable then, String... list) {
+        List<String> no = new ArrayList<>();
+        for (String p : list) if (!has(p)) no.add(p);
+        if (no.isEmpty()) { then.run(); return; }
+        asked.put(++askNo, then);
+        requestPermissions(no.toArray(new String[0]), askNo);
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { Runnable x = asked.remove(code); if (x != null) x.run(); }
+    private boolean ours(Uri u) { return u != null && site.getScheme().equals(u.getScheme()) && site.getAuthority().equals(u.getAuthority()); }
+
+    private class Pages extends WebViewClient {
+        /** 우리 주소와 카카오·네이버 로그인만 안에서 열고, 나머지는 휴대폰의 다른 앱으로 */
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl(); String host = u.getHost();
+            if (ours(u) || "https".equals(u.getScheme()) && ("kauth.kakao.com".equals(host) || "accounts.kakao.com".equals(host) || "nid.naver.com".equals(host))) return false;
+            if (Set.of("https", "http", "sms", "tel", "mailto", "geo").contains(String.valueOf(u.getScheme()))) {
+                try { startActivity(new Intent("tel".equals(u.getScheme()) ? Intent.ACTION_DIAL : "sms".equals(u.getScheme()) || "mailto".equals(u.getScheme()) ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* 열 앱이 없다 */ }
+            }
+            return true;
+        }
+    }
+    private class Asks extends WebChromeClient {
+        @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
+            if (picking != null) picking.onReceiveValue(null);
+            picking = done;
+            try { startActivityForResult(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE), FILE); return true; }
+            catch (ActivityNotFoundException e) { picking = null; return false; }
+        }
+        @Override public void onPermissionRequest(PermissionRequest r) {
+            if (!ours(r.getOrigin())) { r.deny(); return; }
+            Map<String, String> want = Map.of(PermissionRequest.RESOURCE_VIDEO_CAPTURE, Manifest.permission.CAMERA, PermissionRequest.RESOURCE_AUDIO_CAPTURE, Manifest.permission.RECORD_AUDIO);
+            List<String> perms = new ArrayList<>();
+            for (String x : r.getResources()) if (want.containsKey(x)) perms.add(want.get(x));
+            need(() -> {
+                List<String> ok = new ArrayList<>();
+                for (String x : r.getResources()) if (want.containsKey(x) && has(want.get(x))) ok.add(x);
+                if (ok.isEmpty()) r.deny(); else r.grant(ok.toArray(new String[0]));
+            }, perms.toArray(new String[0]));
+        }
+        @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback done) {
+            if (!ours(Uri.parse(origin))) { done.invoke(origin, false, false); return; }
+            need(() -> done.invoke(origin, has(Manifest.permission.ACCESS_COARSE_LOCATION), false), Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+    }
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != FILE || picking == null) return;
+        Uri[] got = null;
+        if (result == RESULT_OK && data != null) {
+            if (data.getClipData() != null) { got = new Uri[data.getClipData().getItemCount()]; for (int i = 0; i < got.length; i++) got[i] = data.getClipData().getItemAt(i).getUri(); }
+            else if (data.getData() != null) got = new Uri[] {data.getData()};
+        }
+        picking.onReceiveValue(got); picking = null;
+    }
+}

@@ -4,6 +4,7 @@ import { openModal } from '../ui/modal.ts';
 import { api } from '../api/index.ts';
 import { actBtn, client, message, paint, txnId } from './session.ts';
 import { others, roomTitle, twins, type MatrixClient, type Msg, type Room } from './matrix.ts';
+import { savedName } from './friends.ts';
 import type { TEvent } from './kit/event.ts';
 import { REACTIONS, reactionContent, toggle, type ReactionSum } from './kit/reactions.ts';
 import { POLL_END, POLL_RESPONSE, POLL_START, pollEnd, pollStart, pollVote, tally } from './kit/poll.ts';
@@ -33,13 +34,15 @@ const reactBtn = (label: string, name: string, on: boolean, fn: () => Promise<un
 export const heart = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined) => react(c, room, m, sums, REACTIONS[0]);
 export function reactionRow(c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined): HTMLElement | null {
   if (!sums?.length || m.deleted) return null;
-  return h('span', { class: 'talk-reacts' }, ...sums.map((s) => reactBtn(`${s.key} ${s.count}`, `공감 ${s.key} ${s.count}명`, !!s.mine, () => react(c, room, m, sums, s.key))));
+  return h('span', { class: 'talk-reacts' }, ...sums.map((s) => reactBtn(`${s.key} ${s.count}`, `공감 ${s.key} ${s.count}명`, !!s.mine, () => react(c, room, m, sums, s.key))), room.encrypted ? null : feelMore(c, room, m, sums));
 }
+/** 공감 전체와 누른 사람 보기 */
+export const feelMore = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined, done = () => {}) => reactBtn('＋', '다른 공감과 누른 사람 보기', false, async () => { const { pickFeel } = await import('./feel-pick.ts'); done();
+  pickFeel((sums ?? []).filter((s) => s.mine).map((s) => s.key), (sums ?? []).map((s) => ({ key: s.key, names: s.senders.map((u) => savedName(c, u) || (room.members[u]?.name ?? u)) })), (k) => react(c, room, m, sums, k).catch((e) => toast(message(e), 'err'))); });
 export function reactionPicker(c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined, done: () => void): HTMLElement {
   return h('div', { class: 'talk-reacts', role: 'group', 'aria-label': '공감' },
     ...REACTIONS.map((k) => reactBtn(k, `공감 ${k}`, !!sums?.find((s) => s.key === k)?.mine, async () => { await react(c, room, m, sums, k); done(); })),
-    reactBtn('＋', '다른 공감과 누른 사람 보기', false, async () => { const { pickFeel } = await import('./feel-pick.ts'); done();
-      pickFeel((sums ?? []).filter((s) => s.mine).map((s) => s.key), (sums ?? []).map((s) => ({ key: s.key, names: s.senders.map((u) => room.members[u]?.name ?? u) })), (k) => react(c, room, m, sums, k).catch((e) => toast(message(e), 'err'))); }));
+    feelMore(c, room, m, sums, done));
 }
 
 /* ── 투표 ── */

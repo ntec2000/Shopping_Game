@@ -65,7 +65,7 @@ const langBtn = h('button', { class: 'icon-btn lang-btn', type: 'button', 'aria-
 export const relabel = () => { for (const x of [promoBar, liveBar]) { retr(x); if (x.shadowRoot) retr(x.shadowRoot); } langCode.textContent = locale().slice(0, 2).toUpperCase(); paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
 /** 채팅 탭의 안 읽은 수. 톡 화면 묶음이 'kkb-talk' 이벤트로 알려 준다 */
 const talkCount = h('i', { class: 'tab__n num', hidden: true });
-window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); });
+window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); void navigator.setAppBadge?.(n || 0).catch(() => {}); });
 
 let watcher: MutationObserver | null = null;
 /** 꺼진 기능 링크 숨김: 꺼진 게 있을 때만 화면 변화를 지켜본다 */
@@ -104,14 +104,14 @@ function tabHead(page: Page, route: string) {
 export function renderShell(root: HTMLElement, page: Page, route: string) {
   if (page.immersive) { root.replaceChildren(page.el); return; }
   const title = h('div', { class: 'topbar__title' },
-    route === '#/' ? h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }) : null,
+    route === '#/' ? h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }) : null,
     route === '#/' ? null : page.title ?? '');
   const tab = TALK && !!HEADS[route];
   const top = tab ? tabHead(page, route) : h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
     title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
-    h('img', { class: 'tabbar__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임' }),
+    h('img', { class: 'tabbar__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }),
     ...(talkOnly() ? ONLY_TABS : TABS.filter(([href]) => routeOn(href))).map(([href, label, ic, re]) => {
       const live = href === '#/live';
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aggregate, toggle, reactionContent } from '../src/talk/kit/reactions.ts';
 import { applyEdits, canDeleteForAll, canEdit, editContent } from '../src/talk/kit/edit.ts';
-import { notice, pin, unpin } from '../src/talk/kit/pins.ts';
+import { notices, pin, unpin } from '../src/talk/kit/pins.ts';
 import { POLL_END, POLL_RESPONSE, POLL_START, pollEnd, pollStart, pollVote, tally } from '../src/talk/kit/poll.ts';
 import { drawer, search } from '../src/talk/kit/drawer.ts';
 import { pending, scheduleRequest } from '../src/talk/kit/schedule.ts';
@@ -43,9 +43,9 @@ test('수정·삭제: 본인 수정만, 가장 늦은 것, 삭제 표시', () =>
 test('공지: 새 고정이 맨 앞, 지운 것은 건너뜀', () => {
   let p = pin(undefined, '$a'); p = pin(p.pinned, '$b'); p = pin(p.pinned, '$a');
   assert.deepEqual(p.pinned, ['$a', '$b']);
-  assert.equal(notice(p.pinned, (id) => id === '$a'), '$b');
+  assert.equal(notices(p.pinned, (id: string) => id === '$a')[0], '$b');
   assert.deepEqual(unpin(p.pinned, '$a').pinned, ['$b']);
-  assert.equal(notice('엉뚱한 값'), null);
+  assert.equal(notices('엉뚱한 값').length, 0);
 });
 
 test('투표: 마지막 응답만, 마감 뒤 무시, 만든 사람만 마감, 익명은 끝날 때까지 숨김', () => {

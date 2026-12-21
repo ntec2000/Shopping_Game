@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
 require_once __DIR__ . '/Person.php';
+require_once __DIR__ . '/Phonebook.php';
 
 /**
  * 내가 정한 아이디. 톡 서버의 원래 아이디는 바꿀 수 없어, 겹치지 않는 새 이름을 원래 아이디에 이어 둔다.
@@ -38,7 +39,7 @@ final class Handle
                 if ($do === 'free') return [200, ['free' => !self::valid($v) || !isset($this->read()[$v])]];
                 return $u !== null && preg_match('/^@(kakao|naver|google)_/', $u) !== 1 ? [200, ['user' => $u]] : [404, self::err('NOT_FOUND', '없는 아이디예요')];
             }
-            if (!in_array($do, ['find', 'names', 'set', 'can', 'person', 'drop'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['find', 'names', 'set', 'can', 'person', 'drop', 'findable', 'known'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'all:' . $ip, 120, $now)) return self::slow();
             $base = rtrim($this->cfg['synapse'], '/') . '/_matrix/client/v3';
@@ -65,9 +66,25 @@ final class Handle
             if ($do === 'person') {
                 $plain = is_array($v) ? Person::plain($v['name'] ?? null, $v['phone'] ?? null) : null;
                 if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
-                return Person::claim($this->cfg['dir'], $plain, $me, ($v['first'] ?? false) === true) ? [200, ['ok' => true]] : [409, self::err('DUPLICATE', '같은 이름과 전화번호로 가입한 계정이 이미 있어요.')];
+                if (!Person::claim($this->cfg['dir'], $plain, $me, ($v['first'] ?? false) === true)) return [409, self::err('DUPLICATE', '같은 이름과 전화번호로 가입한 계정이 이미 있어요.')];
+                if (Person::owns($this->cfg['dir'], $plain, $me) && Phonebook::isOn($this->cfg['dir'], $me)) Phonebook::set($this->cfg['dir'], $me, Phonebook::hash($plain)); // 번호를 바꾸면 찾는 번호도 바뀐다
+                return [200, ['ok' => true]];
             }
-            if ($do === 'drop') Person::drop($this->cfg['dir'], $me);
+            if ($do === 'findable') { // null: 지금 상태, false: 끄기, {name, phone}: 켜기
+                if ($v === false) Phonebook::set($this->cfg['dir'], $me, null);
+                elseif ($v !== null) {
+                    $plain = is_array($v) ? Person::plain($v['name'] ?? null, $v['phone'] ?? null) : null;
+                    if ($plain === null || !Person::owns($this->cfg['dir'], $plain, $me)) return [422, self::err('BAD_PERSON', '내 정보의 이름과 전화번호를 다시 저장한 뒤 켜 주세요.')];
+                    Phonebook::set($this->cfg['dir'], $me, Phonebook::hash($plain));
+                }
+                return [200, ['on' => Phonebook::isOn($this->cfg['dir'], $me)]];
+            }
+            if ($do === 'known') {
+                if (!is_array($v) || !array_is_list($v) || $v === [] || count($v) > 1000 || array_filter($v, fn ($h) => !is_string($h) || preg_match('/^[\w-]{43}$/D', $h) !== 1)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+                $got = Phonebook::find($this->cfg['dir'], $me, array_values(array_unique($v)), $now);
+                return $got === null ? [429, self::err('DAILY', '오늘 찾을 수 있는 연락처 수를 넘었어요. 내일 다시 해 주세요.')] : [200, ['users' => (object) $got]];
+            }
+            if ($do === 'drop') { Person::drop($this->cfg['dir'], $me); Phonebook::set($this->cfg['dir'], $me, null); }
             $pick = $do === 'set' || $do === 'can'; // can: 바꾸지 않고 쓸 수 있는지만 본다
             $back = $pick && $v === $own; // 원래 아이디를 적으면 처음으로 되돌린다
             if ($pick && !$back) {

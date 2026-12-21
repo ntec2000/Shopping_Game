@@ -4,11 +4,13 @@
  */
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { autoName, social } from '../ui/access-gate.ts';
 import { fullId, type MatrixClient } from './matrix.ts';
 import { actBtn, client, paint, shortId } from './session.ts';
 import { INFO, readInfo } from './terms.ts';
 
 export const isNick = (x: string) => /^[a-z][a-z0-9_]{3,19}$/.test(x);
+const RULE = '영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.', AUTO = 'kakao_, naver_, google_로 시작하는 아이디는 쓸 수 없어요.';
 const nicks = new Map<string, string | null>(), want = new Set<string>(); let timer = 0; // null: 정한 아이디가 없다
 async function ask<T>(q: Record<string, unknown>, token = ''): Promise<T | null> {
   const r = await fetch('/talk-api/my-id.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(q), signal: AbortSignal.timeout(15000) });
@@ -17,6 +19,8 @@ async function ask<T>(q: Record<string, unknown>, token = ''): Promise<T | null>
   if (!r.ok || !v) throw Object.assign(new Error(typeof v?.message === 'string' ? tr(v.message.replace(/(\d+)(?=일 남았어요)/, '{0}')).replace('{0}', () => /(\d+)일 남았어요/.exec(String(v.message))?.[1] ?? '') : '아이디 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'), { code: v?.code });
   return v;
 }
+/** 로그인한 사람으로 아이디 서버에 묻는다. 서버에 아직 없으면 null */
+export const myId = <T,>(c: MatrixClient, q: Record<string, unknown>) => ask<T>(q, c.session.token);
 /** 아는 아이디를 주고, 모르면 모아서 한 번에 물어본 뒤 다시 그린다 */
 export function nickOf(id: string): string | null {
   if (!nicks.has(id)) { want.add(id); timer ||= window.setTimeout(() => void askNicks([]), 60); }
@@ -69,6 +73,19 @@ export function keepPerson(c: MatrixClient) {
   addEventListener('kkb-talk', go);
 }
 
+/** 가입하거나 이름을 정할 때 함께 적는 아이디 칸. 간편 로그인인데 아직 정하지 않았을 때만 칸이 나오고, 아니면 지금 아이디를 보여 준다 */
+export function idField(c: MatrixClient): { el: HTMLElement; save(): Promise<void> } {
+  const me = c.session.userId; let input: HTMLInputElement | null = null;
+  const el = h('div', {}, myIdRow(c));
+  const load = async () => social(me) ? ask<{ names?: Record<string, string> }>({ names: [me] }, c.session.token).then((x) => {
+    if (!x || x.names?.[me]) return; // 서버에 아이디 바꾸기가 없거나 이미 정했다
+    input = h('input', { class: 'inp', maxlength: 20, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', placeholder: '예: hong_1004' });
+    set(el, h('label', { class: 'field' }, '내가 쓸 아이디', input), h('p', { class: 'muted' }, RULE), actBtn('중복 확인', 'btn--ghost btn--block', async () => { await ask({ can: read() }, c.session.token); toast('쓸 수 있는 아이디예요.'); }));
+  }) : Promise.resolve();
+  let ready = load(); ready.catch(() => {});
+  const read = () => { const v = bare(input!.value); if (!isNick(v)) throw new Error(RULE); if (autoName(v)) throw new Error(AUTO); return v; };
+  return { el, save: async () => { await ready.catch(() => (ready = load())); if (input) await setNick(c, read()); } };
+}
 /** 내 아이디와 바꾸기 단추 */
 export function myIdRow(c: MatrixClient): HTMLElement {
   const me = c.session.userId, now = h('b', {}), draw = () => set(now, raw(shortId(me, me)));
@@ -79,12 +96,12 @@ export function openMyId(c: MatrixClient, done: () => void = () => {}) {
   const me = c.session.userId, own = me.slice(1, me.indexOf(':'));
   const input = h('input', { class: 'inp', maxlength: 20, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', value: nicks.get(me) ?? '' });
   const put = async (v: string) => { await setNick(c, v); done(); m.close(); toast(tr('아이디를 바꿨어요. 새 아이디는 {0}예요.').replace('{0}', () => shortId(me, me))); };
-  const read = () => { const v = bare(input.value); if (v !== own && !isNick(v)) throw new Error('영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.'); return v; };
+  const read = () => { const v = bare(input.value); if (v !== own && !isNick(v)) throw new Error(RULE); if (autoName(v)) throw new Error(AUTO); return v; };
   const save = actBtn('바꾸기', 'btn--block', async () => put(read()));
   const same = actBtn('중복 확인', 'btn--ghost btn--block', async () => { if (!await ask({ can: read() }, c.session.token)) throw new Error('아직 아이디를 바꿀 수 없어요. 서버 준비가 끝나면 쓸 수 있어요.'); toast('쓸 수 있는 아이디예요.'); });
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '아이디 바꾸기'), h('label', { class: 'field' }, '새 아이디', input), same,
     h('p', { class: 'muted' }, '영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.'),
     h('p', { class: 'muted' }, '대화, 친구, 포인트는 그대로예요. 한 번 바꾸면 7일 뒤에 다시 바꿀 수 있고, 전에 쓰던 아이디는 30일 동안 다른 사람이 쓸 수 없어요.'),
-    save, nicks.get(me) ? actBtn('처음 아이디로 되돌리기', 'btn--ghost btn--block', () => put(own)) : null), { label: '아이디 바꾸기' });
+    save, nicks.get(me) && !social(me) ? actBtn('처음 아이디로 되돌리기', 'btn--ghost btn--block', () => put(own)) : null), { label: '아이디 바꾸기' });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) save.click(); });
 }
