@@ -1,13 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="348" height="108" viewBox="0 0 348 108" role="img" aria-labelledby="brand-title" fill="none" stroke="#7950EA" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="324" height="108" viewBox="0 0 324 108" role="img" aria-labelledby="brand-title">
   <title id="brand-title">까까바톡 쇼핑게임</title>
-  <g id="symbol" inkscape:groupmode="layer" inkscape:label="01 까까바 심볼" transform="translate(3 2)" stroke-width="16">
-    <path d="M10 14 H52 a12 12 0 0 1 12 12 V72" stroke="#30D1B4"/>
-    <path d="M36 34 H78 a12 12 0 0 1 12 12 V90"/>
+
+    <g id="symbol" fill="none" stroke-linecap="round" stroke-linejoin="round" inkscape:groupmode="layer" inkscape:label="01 까까바 심볼" transform="translate(3 2)" stroke-width="16">
+      <path d="M10 14 H52 a12 12 0 0 1 12 12 V72" stroke="#30D1B4"/>
+      <path d="M36 34 H78 a12 12 0 0 1 12 12 V90" stroke="#7950EA"/>
+    </g>
+  <g id="brand" inkscape:groupmode="layer" inkscape:label="02 까까바톡" fill="#7950EA">
+    <text x="124" y="46.93" font-family="Pretendard, sans-serif" font-size="52" font-weight="800" letter-spacing="0">까까바톡</text>
   </g>
-  <g id="brand" inkscape:groupmode="layer" inkscape:label="02 까까바톡" fill="#7950EA" stroke="none" transform="translate(120.0000 47.2793) scale(0.06453523 0.05441354)">
-    <text font-family="Jua" font-weight="400" font-size="1000" style="font-kerning:none">까까바톡</text>
-  </g>
-  <g id="shopping-game" inkscape:groupmode="layer" inkscape:label="03 쇼핑게임" fill="#7950EA" stroke="none" transform="translate(119.7294 102.1179) scale(0.06765284 0.05535456)">
-    <text font-family="Jua" font-weight="400" font-size="1000" style="font-kerning:none">쇼핑게임</text>
+  <g id="shopping-game" inkscape:groupmode="layer" inkscape:label="03 쇼핑게임" fill="#7950EA">
+    <text x="124" y="97.93" font-family="Pretendard, sans-serif" font-size="52" font-weight="800" letter-spacing="0">쇼핑게임</text>
   </g>
 </svg>
