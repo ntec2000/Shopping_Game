@@ -28,6 +28,12 @@ final class Withdraw
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_hidden_gifts.shop_id' => '회원이 아닌 가게의 상품 노출 설정',
+        'kg_shop_orders.shop_id' => '거래에 연결된 가게 번호',
+        'kg_talk_shops.owner_id' => '무작위 번호로 바꾸고 가게와 방 연결 해제',
+        'kg_shop_orders.buyer_id' => '새 무작위 번호로 바꾸고 운송 정보 제거',
+        'kg_shop_orders.recipient_id' => '수령인 번호 제거',
+        'kg_return_reviews.actor' => '처리 이력을 별도 무작위 번호로 분리',
         'kg_mall_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 가게 기록만 남긴다', 'kg_mall_photos.user_id' => '비운다. 쓰지 않는 사진은 다음 정리 때 파일까지 지운다',
         'kg_goal_members.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸',
         'kg_auction2_bids.member_id' => '번호를 비우고 다른 참가자의 가격 판정을 보존한다',
@@ -41,16 +47,41 @@ final class Withdraw
         'kg_community_reports.user_id' => '신고 처리 기록', 'kg_sanctions.user_id' => '제재 기록', 'kg_stores.owner_id' => '매장이 있으면 탈퇴 전에 정리',
     ];
 
-    public function __construct(private readonly Db $db) {}
+    public function __construct(private readonly Db $db, private readonly string $uploadDir = '') {}
+
+    private function checkShopOrders(string $uid): void
+    {
+        $this->db->all('SELECT id FROM kg_talk_shops WHERE owner_id=? ORDER BY id FOR UPDATE', [$uid]);
+        if ($this->db->one("SELECT 1 FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id=o.shop_id
+            WHERE (o.buyer_id=? OR o.recipient_id=? OR s.owner_id=?)
+            AND o.state IN ('placed','accepted','cooking','shipped','returning') LIMIT 1 FOR UPDATE", [$uid,$uid,$uid])) {
+            throw ApiError::conflict('ACTIVE_ORDER','톡 주문과 반품을 마친 뒤 탈퇴해 주세요.');
+        }
+    }
+
+    // 탈퇴가 확정된 뒤에만 파일을 지운다. 실패한 파일은 다음 사진 정리 대상에 남긴다.
+    private function removePhotos(array $files): void
+    {
+        if ($this->uploadDir === '' || $this->db->pdo->inTransaction()) return;
+        foreach ($files as $file) {
+            if (!preg_match('/^[a-zA-Z0-9_-]+\.(jpg|webp)$/D', $file)) continue;
+            $path = $this->uploadDir . '/' . $file;
+            if (!is_file($path) || @unlink($path)) {
+                $this->db->run("DELETE FROM kg_mall_photos WHERE file=? AND user_id=''", [$file]);
+            }
+        }
+    }
 
     public function run(string $uid, array $body): array
     {
         if (($body['confirm'] ?? null) !== '탈퇴') throw ApiError::badRequest('CONFIRM_REQUIRED', '탈퇴 확인이 필요해요');
         $check = ($body['check'] ?? null) === true;
-        $this->db->tx(function () use ($uid, $check) {
+        $files = [];
+        $this->db->tx(function () use ($uid, $check, &$files) {
             $this->lock($uid);
             if ($this->db->one('SELECT 1 FROM kg_stores WHERE owner_id = ? LIMIT 1', [$uid])) throw ApiError::conflict('STORE_OWNER', '운영 중인 매장이 있어요. 고객센터에서 매장을 먼저 정리해 주세요');
             if (Mall::busy($this->db, $uid)) throw ApiError::conflict('STORE_OWNER', '내 가게에 진행 중인 주문이 있어요. 주문을 끝낸 뒤 탈퇴해 주세요');
+            $this->checkShopOrders($uid);
             if ($check) return;
             for ($todo = [$uid], $done = []; $todo;) {
                 $u = array_pop($todo);
@@ -61,9 +92,12 @@ final class Withdraw
                 foreach ($this->db->all("SELECT DISTINCT SUBSTRING(source_key, 7, 36) f FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'merge:%' AND source_key NOT LIKE 'merge:out:%'", [$u]) as $m) {
                     if ($this->db->one('SELECT 1 FROM kg_accounts a LEFT JOIN kg_matrix_accounts x ON x.user_id = a.user_id WHERE a.user_id = ? AND a.linked_member_id IS NULL AND x.user_id IS NULL FOR UPDATE', [$m['f']])) $todo[] = $m['f'];
                 }
+                if ($u !== $uid) $this->checkShopOrders($u);
+                foreach ($this->db->all('SELECT file FROM kg_mall_photos WHERE user_id=? FOR UPDATE',[$u]) as $photo) $files[]=$photo['file'];
                 $this->wipe($u);
             }
         });
+        $this->removePhotos($files);
         return ['ok' => true];
     }
 
@@ -88,6 +122,12 @@ final class Withdraw
         $this->db->run('UPDATE kg_auction2_rounds SET winner_member_id=NULL WHERE winner_member_id=?', [$u]);
         $this->db->run("UPDATE kg_store_orders SET status = IF(status IN ('placed','accepted','ready'), 'canceled', status), user_id = ? WHERE user_id = ?", [Game::uuid(), $u]);
         Mall::leave($this->db, $u);
+        $this->db->run('UPDATE kg_return_reviews SET actor=? WHERE actor=?',[Game::uuid(),$u]);
+        $anon = Game::uuid();
+        $this->db->run('UPDATE kg_shop_orders SET buyer_id=?, carrier=NULL, parcel_no=NULL WHERE buyer_id=?',[$anon,$u]);
+        $this->db->run('UPDATE kg_shop_orders SET recipient_id=NULL, carrier=NULL, parcel_no=NULL WHERE recipient_id=?',[$u]);
+        $this->db->run("UPDATE kg_talk_shops SET room=CONCAT('closed-',id),owner_id=?,name='종료한 가게',biz='' WHERE owner_id=?",[$anon,$u]);
+        $this->db->run('UPDATE kg_mall_shops s JOIN kg_matrix_accounts a ON BINARY a.matrix_user_id=BINARY s.reviewed_by SET s.reviewed_by=NULL WHERE a.user_id=?',[$u]);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);

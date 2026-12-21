@@ -305,8 +305,8 @@ final class Mall
     /** rev: 관리자가 본 뒤 사장님이 내용을 바꿨으면 승인하지 않는다 */
     public function decide(string $uid, string $id, array $b): array
     {
-        ContextCards::only($b, ['ok', 'note', 'rev']);
         $who = $this->admin($uid);
+        ContextCards::only($b, ['ok', 'note', 'rev']);
         if (!is_bool($b['ok'] ?? null) || !is_int($b['rev'] ?? null)) throw ApiError::badRequest('BAD_REQUEST', '요청을 확인해 주세요');
         $n = $this->db->run('UPDATE kg_mall_shops SET status = ?, note = ?, rev = rev + 1, reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(3) WHERE id = ? AND rev = ?', [$b['ok'] ? 'APPROVED' : 'REJECTED', MallRules::line($b['note'] ?? '', 200), $who, $id, $b['rev']])->rowCount();
         if ($n === 0) throw ApiError::conflict('SHOP_CHANGED', '그사이 가게 정보가 바뀌었어요. 다시 보고 정해 주세요.');
@@ -470,10 +470,10 @@ final class Mall
 
     public function partial(string $uid, string $id, array $body, bool $preview=false): array
     {
-        ContextCards::only($body, ['itemId','key','qty','expectTotal']);
         $shop = $this->sellerShop($uid, !$preview);
         $lock = $preview ? '' : ' FOR UPDATE';
         $o = $this->db->one('SELECT * FROM kg_mall_orders WHERE id=? AND shop_id=?'.$lock, [$id,$shop]) ?? throw ApiError::notFound();
+        ContextCards::only($body, ['itemId','key','qty','expectTotal']);
         $qty = $body['qty'] ?? null;
         $item = $body['itemId'] ?? null;
         $key = $body['key'] ?? null;

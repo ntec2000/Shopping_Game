@@ -40,6 +40,16 @@ $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null
     return $app->handle(new Request($m, $p, ['origin' => $origin, 'idempotency-key' => $key ?? 'mall-' . getmypid() . '-' . (++$n)] + ($who ? ['cookie' => $who] : []), $b === null ? '' : json_encode($b)));
 };
 $r = fn (?string $who, string $m, string $p, ?array $b = null, ?string $key = null) => $call($app, $who, $m, $p, $b, $key);
+if (($argv[1]??'')==='--worker') {
+    if (getenv('KG_MALL_LOAD_TEST') !== '1' || !preg_match('/^kg_test_[a-z0-9_]+$/D',$db->one('SELECT DATABASE() db')['db'])) exit(2);
+    echo "ready\n";
+    fflush(STDOUT);
+    [$cookie,$body,$key]=json_decode(stream_get_contents(STDIN),true,flags:JSON_THROW_ON_ERROR);
+    [$status,$res]=$r($cookie,'POST','/v1/mall/orders',$body,$key);
+    echo json_encode([$status,$res['id']??$res['code']]);
+    rmdir($dir);
+    exit;
+}
 $user = function (string $name, bool $talk = true) use ($db, $auth, $origin): array {
     [$id, $c] = $auth->issue(new Request('POST', '/v1/auth/guest', ['origin' => $origin], '')); preg_match('/kg_sid=[^;]+/', $c, $m); $mx = "@$name" . bin2hex(random_bytes(3)) . ':talk.test';
     if ($talk) $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mx, $id]);
@@ -182,6 +192,8 @@ $changed = $cut($seller,$part,$cutKey);
 $check($changed[0]===200 && $changed[1]['total']===12000 && $changed[1]['shipping']['base']===3000
     && $cut($seller,$part,$cutKey)===$changed && $stock()['작음']===2,'부분 취소 재고와 배송비 재계산');
 $check($cut($seller,$part)[0]===409 && $r($buyer,'POST',"$route/$cutId/cancel",[])[0]===200 && $stock()['작음']===3,'나머지만 전체 취소');
+require __DIR__.'/MallSafety.php';
+if (getenv('KG_MALL_LOAD_TEST') === '1') require __DIR__.'/MallLoad.php';
 $shipment = $r($buyer,'POST',$route,$cart)[1];
 $check($shipment['total'] === 14000 && $shipment['pickupCode'] === null && $shipment['shipping']['base'] === 0,'기준액 무료와 제주 추가');
 $sid = $shipment['id'];
@@ -292,11 +304,22 @@ $junk = $r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']; $db
 $check(!is_file("$dir/$junk") && is_file("$dir/$src"), '안 쓰는 사진만 지움');
 $o = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000]))[1];
 $check($r($seller, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[1]['code'] === 'STORE_OWNER', '진행 중 주문이 있으면 가게 주인은 탈퇴 못 함');
+$talkShop=Kkb\Services\Game::uuid();
+$db->run("INSERT INTO kg_talk_shops VALUES (?,?,?,'test','test',1)",[$talkShop,'!'.$talkShop,$sellerId]);
+$db->run("INSERT INTO kg_shop_orders(shop_id,buyer_id,channel,state,lines_json,total,created_ms,updated_ms,parcel_no) VALUES (?,?,'parcel','shipped','[]',123,1,1,'test')",[$talkShop,$buyerId]);
+$check(($r($buyer,'POST','/v1/me/withdraw',['confirm'=>'탈퇴'])[1]['code']??'')==='ACTIVE_ORDER' && is_file("$dir/$minePhoto"),'진행 중 탈퇴 거절과 사진 유지');
+$db->run("UPDATE kg_shop_orders SET state='done' WHERE shop_id=?",[$talkShop]);
 $check($r($buyer, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[0] === 200 && $stock()['작음'] === 3 && $db->one('SELECT status, user_id, memo FROM kg_mall_orders WHERE id = ?', [$o['id']])['status'] === 'canceled' && !$db->one('SELECT 1 FROM kg_mall_orders WHERE user_id = ?', [$buyerId]), '손님이 탈퇴하면 주문을 취소하고 재고를 돌려줌');
 $check($r($seller, 'POST', '/v1/mall/shop', ['name' => '다른 이름'] + $shop)[1]['status'] === 'PENDING' && $r($other, 'GET', "/v1/mall/items/$id")[0] === 404, '이름을 바꾸면 다시 확인 대기');
+foreach (['kg_favorites','kg_mall_claims','kg_mall_reviews','kg_mall_asks','kg_mall_photos'] as $t)
+    $check(!$db->one("SELECT 1 FROM $t WHERE user_id=?",[$buyerId]),"withdraw $t");
+$check(!is_file("$dir/$minePhoto") && is_file("$dir/$src"),'구매자 사진만 삭제');
+$check((bool)$db->one('SELECT 1 FROM kg_shop_orders WHERE shop_id=? AND buyer_id<>? AND parcel_no IS NULL AND total=123',[$talkShop,$buyerId]),'톡 거래와 구매자 분리');
+$check((bool)$db->one("SELECT 1 FROM kg_mall_orders WHERE id=? AND shipping_json IS NULL AND memo=''",[$sid]),'배송지와 메모 제거');
 $check(!array_key_exists('talk',$sellerOrders()[$sid]), '탈퇴한 손님 톡 숨김');
 $check($r($seller, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[0] === 200 && !$db->one('SELECT 1 FROM kg_mall_items WHERE id = ?', [$id]), '가게 주인이 탈퇴하면 가게와 상품을 지움');
 
+$check(!is_file("$dir/$src") && $db->one("SELECT 1 FROM kg_talk_shops WHERE id=? AND owner_id<>? AND biz=''",[$talkShop,$sellerId]),'가게 식별 정보와 사진 삭제');
 foreach (glob("$dir/uploads/*") as $f) unlink($f); @rmdir("$dir/uploads"); unlink("$dir/admins.json"); rmdir($dir);
 echo "mall: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

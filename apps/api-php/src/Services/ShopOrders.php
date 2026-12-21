@@ -66,7 +66,7 @@ final class ShopOrders
     public function create(string $uid, array $body): array
     {
         $b = ShopOrderRules::create($body);
-        $shop = $this->db->one('SELECT owner_id FROM kg_talk_shops WHERE id=? FOR UPDATE', [$b['shop']]);
+        $shop = $this->db->one("SELECT owner_id FROM kg_talk_shops WHERE id=? AND room<>CONCAT('closed-',id) FOR UPDATE", [$b['shop']]);
         if (!$shop) throw ApiError::notFound('가게를 찾을 수 없어요.');
         if ($shop['owner_id'] === $uid) throw new ApiError(409, 'SELF_ORDER', '내 가게에는 주문할 수 없어요.');
         $recipient = null;
