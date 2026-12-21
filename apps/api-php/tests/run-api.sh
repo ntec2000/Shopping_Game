@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DB=${KG_TEST_DB:-kg_test}
+[[ "$DB" =~ ^kg_test(_[a-zA-Z0-9_]+)?$ ]] || exit 2
 mariadb -uroot -e "DROP DATABASE IF EXISTS $DB; CREATE DATABASE $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 mariadb -uroot "$DB" < ../../db/mariadb/0001_game_rewards.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0002_seed_dev.sql
@@ -103,3 +104,5 @@ php tests/V13Test.php
 php tests/HaggleTest.php
 php tests/Core2220Test.php
 php tests/DesignTest.php
+php tests/RichTest.php
+php tests/AccessTest.php
