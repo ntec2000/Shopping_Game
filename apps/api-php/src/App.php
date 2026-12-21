@@ -441,7 +441,7 @@ final class App
             ['POST', '#^/v1/rounds$#', fn ($u) => $this->game->create($u, $body()['auctionId'] ?? null, $body()['bidPrice'] ?? null)],
             ['GET', "#^/v1/rounds/$id$#", fn ($u, $k, $a) => $this->game->get($u, $a)],
             ['POST', "#^/v1/rounds/$id/discount$#", fn ($u, $k, $a) => $this->game->discount($u, $a, $k)],
-            ['POST', "#^/v1/rounds/$id/boost$#", fn ($u, $k, $a) => $this->game->boost($u, $a, $body()['item'] ?? null, $k)],
+            ['POST', "#^/v1/rounds/$id/boost$#", fn ($u, $k, $a) => $this->game->boost($u, $a, $body()['item'] ?? null, $k, $body()['expectedPoints'] ?? null)],
             ['GET', '#^/v1/videos/feed$#', fn ($u) => $this->videos->feed($u)],
             ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],

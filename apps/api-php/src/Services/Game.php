@@ -17,6 +17,7 @@ use Kkb\Ledger;
  */
 final class Game
 {
+    private const POINTS = ['timeCut'=>200, 'extend'=>1000, 'auto'=>1000, 'restart'=>1000];
     private const ITEMS = ['timeCut' => 'item_time_cut', 'extend' => 'item_extend', 'auto' => 'item_auto', 'cap' => 'item_cap', 'shield' => 'item_shield'];
 
     /** @param callable():int|null $rate 테스트용 난수 주입. 기본은 random_int CSPRNG */
@@ -59,14 +60,14 @@ final class Game
         if ($ids) {
             $in = implode(',', array_fill(0, count($ids), '?'));
             $since = Db::msToDt((int) Db::dtToMs($day . ' 00:00:00') - 9 * 3_600_000); // KST 0시
-            foreach ($this->db->all("SELECT auction_id, COUNT(DISTINCT user_id) AS n, COUNT(DISTINCT CASE WHEN created_at >= ? THEN user_id END) AS t FROM kg_rounds WHERE auction_id IN ($in) GROUP BY auction_id",
+            foreach ($this->db->all("SELECT auction_id, COUNT(DISTINCT user_id) AS n, COUNT(DISTINCT CASE WHEN status='ACTIVE' THEN user_id END) AS active_count, COUNT(DISTINCT CASE WHEN created_at >= ? THEN user_id END) AS t FROM kg_rounds WHERE auction_id IN ($in) GROUP BY auction_id",
                 array_merge([$since], $ids)) as $c) $counts[$c['auction_id']] = $c;
         }
         return array_map(fn ($r) => [
             'id' => $r['id'], 'name' => $r['name'], 'category' => $r['category'], 'startPrice' => (string) $r['start_price'],
             'purchaseRatePermille' => (int) $r['purchase_rate_permille'], 'thumb' => $r['category'], 'hue' => crc32($r['id']) % 360,
         ] + ($this->meta?->view($r['id']) ?? []) + [
-            'participants' => (int) ($counts[$r['id']]['n'] ?? 0), 'todayParticipants' => (int) ($counts[$r['id']]['t'] ?? 0),
+            'activeParticipants'=>(int)($counts[$r['id']]['active_count'] ?? 0), 'participants' => (int) ($counts[$r['id']]['n'] ?? 0), 'todayParticipants' => (int) ($counts[$r['id']]['t'] ?? 0),
         ], $rows);
     }
 
@@ -76,7 +77,7 @@ final class Game
     public function config(): array
     {
         $g = $this->cfg->get('game');
-        return ['cooldownSec' => $g['cooldownSec'], 'timeCutCooldownSec' => $g['timeCutCooldownSec'], 'extendPermille' => $g['extendPermille'], 'itemCost' => $g['itemCost'], 'capPermille' => $g['capPermille'], 'minBidPermille' => $g['minBidPermille']];
+        return ['pointCost'=>self::POINTS, 'cooldownSec' => $g['cooldownSec'], 'timeCutCooldownSec' => $g['timeCutCooldownSec'], 'extendPermille' => $g['extendPermille'], 'itemCost' => $g['itemCost'], 'capPermille' => $g['capPermille'], 'minBidPermille' => $g['minBidPermille']];
     }
 
     public function active(string $userId): ?array
@@ -130,17 +131,35 @@ final class Game
         });
     }
 
-    public function boost(string $userId, string $id, mixed $item, string $idemKey): array
+    public function boost(string $userId, string $id, mixed $item, string $idemKey, mixed $expectedPoints=null): array
     {
-        if (!is_string($item) || !isset(self::ITEMS[$item])) throw ApiError::badRequest('UNKNOWN_ITEM', '없는 아이템이에요');
-        return $this->db->tx(function () use ($userId, $id, $item, $idemKey) {
+        if (!is_string($item) || ($item!=='restart' && !isset(self::ITEMS[$item]))) throw ApiError::badRequest('UNKNOWN_ITEM', '없는 아이템이에요');
+        return $this->db->tx(function () use ($userId, $id, $item, $expectedPoints) {
+            $points=self::POINTS[$item] ?? null;
+            if ($points!==null) {
+                if ($expectedPoints!==$points) throw ApiError::conflict('PRICE_CHANGED','아이템 포인트를 다시 확인하세요');
+                $this->ledger->lockWallet($userId);
+            }
             $r = $this->lock($id, $userId);
             if ($r['status'] !== 'ACTIVE') throw ApiError::conflict('ROUND_FINISHED', '이미 끝난 라운드예요');
-            $col = self::ITEMS[$item];
-            if ((int) $r[$col] === 1) throw ApiError::conflict('ITEM_USED', '이 아이템은 이번 라운드에서 이미 썼어요');
-            $cost = (int) $this->cfg->get('game.itemCost')[$item];
-            $holdId = $this->coupons->hold($userId, $cost, "boost:$id:$item");
-            $this->db->run("INSERT INTO kg_coupon_ledger (id, user_id, round_id, op, quantity, external_hold_id, idempotency_key, result) VALUES (?, ?, ?, 'HOLD', ?, ?, ?, 'OK')", [self::uuid(), $userId, $id, $cost, $holdId, "hold:$id:$item"]);
+            $col = self::ITEMS[$item] ?? null;
+            if ($col && (int)$r[$col]===1) throw ApiError::conflict('ITEM_USED','이번 회차에 이미 사용했어요');
+            if ($points!==null) {
+                if ($this->ledger->credit($userId,-$points,'맞춤 경매 아이템', "boost:$id:$item")!==-$points)
+                    throw ApiError::conflict('ITEM_USED','이미 처리한 요청이에요');
+                if ($item==='restart') {
+                    $this->db->run("UPDATE kg_rounds SET status='BUSTED', version=version+1 WHERE id=?",[$id]);
+                    $this->finishIfDone($this->lock($id,$userId));
+                    $next=self::uuid();
+                    $this->db->run("INSERT INTO kg_rounds (id,user_id,auction_id,start_price,bid_price,current_price,tolerance,status,request_count,next_request_at)
+                        VALUES (?,?,?,?,?,?,0,'ACTIVE',0,UTC_TIMESTAMP(3))",[$next,$userId,$r['auction_id'],$r['start_price'],$r['bid_price'],$r['start_price']]);
+                    return $this->view($this->lock($next,$userId));
+                }
+            } else {
+                $cost = (int) $this->cfg->get('game.itemCost')[$item];
+                $holdId = $this->coupons->hold($userId, $cost, "boost:$id:$item");
+                $this->db->run("INSERT INTO kg_coupon_ledger (id, user_id, round_id, op, quantity, external_hold_id, idempotency_key, result) VALUES (?, ?, ?, 'HOLD', ?, ?, ?, 'OK')", [self::uuid(), $userId, $id, $cost, $holdId, "hold:$id:$item"]);
+            }
             $set = "$col = 1, version = version + 1";
             $params = [];
             if ($item === 'timeCut') {

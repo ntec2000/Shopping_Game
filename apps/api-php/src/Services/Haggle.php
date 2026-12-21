@@ -8,6 +8,7 @@ use Kkb\Http\ApiError;
 
 final class Haggle
 {
+    private const MIN_PLAYERS=20;
     private const ITEMS = [
         ['한우 불고기 600g','🥩',36000], ['제철 과일 바구니','🧺',28000],
         ['수제 케이크 1호','🎂',32000], ['프리미엄 커피 원두 1kg','☕',30000]
@@ -67,12 +68,15 @@ final class Haggle
             $winner = $row['winner'];
             $tick = (int)$row['tick'];
             $until = min(count($prices)-1,intdiv($now-$drop,3000));
-            while (!$winner && $tick<$until) {
+            // Only real accounts enrolled before the first price drop count.
+            $real=count(array_filter(array_keys($entries),fn($key)=>!str_starts_with((string)$key,'bot')));
+            $cancelled=$now >= $drop && $real < self::MIN_PLAYERS && $tick===0 && !$winner;
+            while (!$cancelled && !$winner && $tick<$until) {
                 $tick++;
                 $winner = self::resolve($entries,$prices[$tick],$drop+$tick*3000);
             }
             $price = $prices[$tick];
-            $phase = $winner || $tick>=79 || $price<=$floor ? 'done' : ($now<$drop?'aim':'drop');
+            $phase = $cancelled || $winner || $tick>=79 || $price<=$floor ? 'done' : ($now<$drop?'aim':'drop');
             $day = Db::kstDay($now);
             $left = max(0,3-$this->ledger->counter($uid,$day,'hg_used'));
             $me = $entries[$uid]??null;
@@ -103,12 +107,12 @@ final class Haggle
                 $this->db->run('UPDATE kg_haggle SET entries=?,tick=?,winner=? WHERE id=?',[json_encode($entries),$tick,$winner,$id]);
             $history=[];
             for ($i=0;$i<=$tick;$i++) $history[]=[$drop+$i*3000,$prices[$i]];
-            $players = array_filter($entries,fn($e)=>$e['at']<=$now);
+            $players = array_filter($entries,fn($e,$key)=>!str_starts_with((string)$key,'bot') && $e['at']<=$now,ARRAY_FILTER_USE_BOTH);
             $changed = $me['changed']??false;
             if ($me) { unset($me['changed']); $me['me']=true; }
             return ['id'=>$id,'item'=>compact('name','emoji'),'startPrice'=>$start,'floor'=>$floor,'phase'=>$phase,
                 'startsAt'=>$starts,'dropAt'=>$drop,'endsAt'=>$starts+300000,'price'=>$price,'history'=>$history,
-                'players'=>count($players),'alive'=>count(array_filter($players,fn($e)=>!$e['out'])),'me'=>$me,
+                'players'=>count($players),'minPlayers'=>self::MIN_PLAYERS,'cancelled'=>$cancelled,'alive'=>count(array_filter($players,fn($e)=>!$e['out'])),'me'=>$me,
                 'winner'=>$winner?['nick'=>$entries[$winner]['nick'],'price'=>$price,'me'=>$winner===$uid]:null,
                 'itemsLeft'=>$left,'changed'=>$changed];
         });

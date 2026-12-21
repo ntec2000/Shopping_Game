@@ -47,7 +47,7 @@ check(req('POST', '/v1/rewards/timer/start', 1)[1]['code'] === 'TIMER_RUNNING', 
 
 // ── 경매 라운드 ──
 [$c, $auctions] = req('GET', '/v1/auctions', 1);
-check($c === 200 && count($auctions) === 6 && count(array_filter($auctions, fn ($a) => (int) $a['startPrice'] >= 1000000)) >= 1 && isset($auctions[0]['participants'], $auctions[0]['detail']), '경매 목록 6개·고가 1개 이상·참여자/상세');
+check($c === 200 && count($auctions) === 6 && count(array_filter($auctions, fn ($a) => (int) $a['startPrice'] >= 1000000)) >= 1 && isset($auctions[0]['participants'], $auctions[0]['activeParticipants'], $auctions[0]['detail']), '경매 목록 6개·고가 1개 이상·참여자/상세');
 check(req('POST', '/v1/rounds', 1, ['auctionId' => 'a-earbuds', 'bidPrice' => '189000'])[1]['code'] === 'INVALID_BID', 'B < P 검증');
 [$c, $round] = req('POST', '/v1/rounds', 1, ['auctionId' => 'a-earbuds', 'bidPrice' => '94500']);
 check($c === 200 && $round['status'] === 'ACTIVE' && $round['currentPrice'] === '189000', '라운드 생성');
@@ -73,10 +73,13 @@ $events2 = (int) $sql('SELECT COUNT(*) FROM kg_round_events WHERE round_id = ?',
 check($events2 === 2 && count($bodies) === 1, '같은 키 100개 → 이벤트 1건, 응답 동일 (200 ' . count($ok) . '개)');
 
 // 아이템
-[$c, $b] = req('POST', "/v1/rounds/$id/boost", 1, ['item' => 'timeCut']);
+$beforePoints=req('GET','/v1/rewards/summary',1)[1]['points'];
+check(req('POST', "/v1/rounds/$id/boost",1,['item'=>'timeCut'])[1]['code']==='PRICE_CHANGED','기존 할인권 요청으로 포인트 차감 방지');
+[$c, $b] = req('POST', "/v1/rounds/$id/boost", 1, ['item'=>'timeCut','expectedPoints'=>200]);
 check($c === 200 && $b['items']['timeCut'] === true && $b['cooldownSec'] === 5, '시간 단축 → 쿨다운 5초');
-check(req('POST', "/v1/rounds/$id/boost", 1, ['item' => 'timeCut'])[1]['code'] === 'ITEM_USED', '아이템 라운드당 1회');
-check(req('GET', '/v1/rewards/summary', 1)[1]['coupons'] === 2, '할인권 hold로 1장 차감');
+check(req('POST', "/v1/rounds/$id/boost", 1, ['item'=>'timeCut','expectedPoints'=>200])[1]['code'] === 'ITEM_USED', '아이템 라운드당 1회');
+$wallet=req('GET','/v1/rewards/summary',1)[1];
+check($wallet['coupons']===3 && $wallet['points']===$beforePoints-200,'시간 단축 200P 한 번만 차감');
 // 라운드를 끝까지 진행
 for ($i = 0; $i < 200; $i++) {
     $sql('UPDATE kg_rounds SET next_request_at = UTC_TIMESTAMP(3) WHERE id = ?', [$id]);
@@ -86,7 +89,7 @@ for ($i = 0; $i < 200; $i++) {
 check(in_array($rr['status'], ['WON', 'BUSTED'], true), '라운드 종료: ' . $rr['status']);
 check(req('POST', "/v1/rounds/$id/discount", 1)[1]['code'] === 'ROUND_FINISHED', '끝난 라운드 재요청 409');
 $held = $sql("SELECT state FROM kg_coupon_holds WHERE user_id = '00000000-0000-4000-8000-000000000001'")->fetchAll(PDO::FETCH_COLUMN);
-check($held === ['SETTLED'], '종료 시 hold settle');
+check(!$held, '포인트 아이템 할인권 보류 없음');
 $evs = $sql('SELECT price_before, rate_permille, decrease, price_after FROM kg_round_events WHERE round_id = ? ORDER BY seq', [$id])->fetchAll(PDO::FETCH_ASSOC);
 $replayOk = true; $c0 = 189000;
 foreach ($evs as $e) { if ((int) $e['price_before'] !== $c0 || intdiv(189000 * (int) $e['rate_permille'], 1000) !== (int) $e['decrease']) $replayOk = false; $c0 = (int) $e['price_after']; }
@@ -94,7 +97,19 @@ check($replayOk && (string) $c0 === $rr['currentPrice'], 'round_events로 재현
 
 // 자동 아이템 작업자
 [, $r2] = req('POST', '/v1/rounds', 4, ['auctionId' => 'a-vacuum', 'bidPrice' => '75000']);
-req('POST', "/v1/rounds/{$r2['id']}/boost", 4, ['item' => 'auto']);
+$url="/v1/rounds/{$r2['id']}/boost";
+check(req('POST',$url,4,['item'=>'auto','expectedPoints'=>1000])[1]['code']==='INSUFFICIENT_POINTS','잔액 부족 시 거부');
+req('POST','/v1/rewards/attendance/claim',4);
+check(req('POST',$url,4,['item'=>'extend','expectedPoints'=>1000])[1]['tolerance']==='150','입찰가 기준 0.2%');
+$key='restart-fixed-key-1234';
+$restart=['item'=>'restart','expectedPoints'=>1000];
+[$rc,$next]=req('POST',$url,4,$restart,$key);
+check($rc===200 && $next['id']!==$r2['id'] && $next['tolerance']==='0' && req('POST',$url,4,$restart,$key)[1]===$next,'재시작 중복 방지');
+$r2=$next;
+$listing=req('GET','/v1/auctions/a-vacuum',4)[1];
+check($listing['activeParticipants']===1,'재시작 후 진행 인원 중복 없음');
+req('POST', "/v1/rounds/{$r2['id']}/boost",4,['item'=>'auto','expectedPoints'=>1000]);
+check(req('GET','/v1/rewards/summary',4)[1]['points']===0,'확장 재시작 자동 각 1000P');
 require __DIR__ . '/../src/autoload.php';
 $db = new Kkb\Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $app = new Kkb\App($db, new Kkb\Auth\DevHeaderAuth(), new Kkb\Coupons\KgCouponClient($db, 3), true, Kkb\Config::load($db));
