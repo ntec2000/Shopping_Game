@@ -4,7 +4,6 @@ require __DIR__.'/../src/autoload.php';
 use Kkb\{App,Config,Db};
 use Kkb\Http\Request;
 use Kkb\Auth\DevHeaderAuth as Auth;
-use Kkb\Pay\{Gateway,TestGateway};
 
 if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('시험 DB 필요');
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
@@ -14,7 +13,6 @@ $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
-    if ($worker==='pay') $app->gateway=TestGateway::select('dev','test',true,'',['HTTP_HOST'=>'localhost','REMOTE_ADDR'=>'127.0.0.1']);
     while(microtime(true)<(float)$start) usleep(1000);
     [$status,$response]=$app->handle(new Request('POST','/v1/'.$route,['authorization'=>"Bearer dev-$who",'idempotency-key'=>bin2hex(random_bytes(12))],base64_decode($payload)));
     echo json_encode([$status,$response]);exit;
@@ -147,4 +145,18 @@ $c=ask($u,'mall/review/campaigns',$campaign)['campaigns'][0]['id'];
 ask($u,"mall/review/campaigns/$c/enable",[]);
 ask($u,"mall/review/campaigns/$c/disable",[]);
 ok($db->one('SELECT state FROM kg_campaigns WHERE id=?',[$c])['state']==='paused');
+$gift=ask($a,'shop-orders',['shop'=>$shop,'channel'=>'gift','tip'=>0,'gift'=>'@test'.$b.':example.invalid','total'=>100,'lines'=>$order['lines']]);
+$gp='shop-orders/'.$gift['id'];
+ask($u,$gp.'/accept',[]);
+ask($a,$gp.'/code',[],404);
+$c1=ask($b,$gp.'/code',[])['code'];
+$c2=ask($b,$gp.'/code',[])['code'];
+ask($u,$gp.'/used',['code'=>$c1],404);
+$db->run('UPDATE kg_shop_orders SET qr_until=? WHERE id=?',[$db->nowMs(),$gift['id']]);
+ask($u,$gp.'/used',['code'=>$c2],404);
+ok(ask($b,'me/home')['giftsWaiting']===1);
+$defaults=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,Config::defaults());
+[, $features]=$defaults->handle(new Request('GET','/v1/features',[],''));
+foreach(['shopdeals','slots','shopqr','shopdashboard','shopreviews','mehome','designadmin'] as $flag)
+    ok($features[$flag]===false && isset(Kkb\Services\Admin::FEATURES['features.'.$flag]));
 echo "Design $n passed\n";

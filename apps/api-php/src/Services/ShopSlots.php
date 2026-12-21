@@ -52,7 +52,7 @@ final class ShopSlots
             if(!$row) continue;
             if(!$enabled) throw new ApiError(403,'FEATURE_OFF','예약 준비 중입니다.');
             $step=self::period($row['unit']);$at=$b['at'];$end=$b['until'];$qty=$line['qty'];
-            self::check(count($b['lines'])===1&&$at&&$end&&$at+$step>$this->db->nowMs()
+            self::check(count($b['lines'])===1&&$at&&$end&&($row['unit']==='hour'?$at:$at+$step)>$this->db->nowMs()
                 &&($at+32400000)%$step===0&&($end-$at)%$step===0&&$end-$at<=93*86400000);
             $n=$this->db->run('UPDATE kg_shop_slots SET taken=taken+? WHERE shop=? AND goods=? AND at_ms>=? AND at_ms<? AND taken+?<=capacity',
                 [$qty,...$keys,$at,$end,$qty])->rowCount();

@@ -30,6 +30,8 @@ final class Withdraw
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_shop_slots.shop'=>'상품별 예약 정원에 연결한 가게 식별자. 탈퇴 시 가게와 회원 연결 해제',
+        'kg_shop_deals.shop'=>'마감된 특가와 주문의 가게 식별자. 탈퇴 시 가게와 회원 연결 해제',
         'kg_clicks.uid'=>'광고비 집계용으로 무작위 치환',
         'kg_charged.uid'=>'결제 이력 무작위 치환', 'kg_pay_orders.uid'=>'결제 이력 무작위 치환',
         'kg_pay_events.actor'=>'추가 전용 사건 기록의 내부 식별자 유지',
@@ -124,6 +126,7 @@ final class Withdraw
     private function wipe(string $u): void
     {
         $alias=Game::uuid();
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id=?',['qr:'.substr(hash('sha256',$u),0,33)]);
         foreach($this->db->all('SELECT deal FROM kg_deal_joins WHERE uid=? ORDER BY deal',[$u]) as $join){
             $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
         }
