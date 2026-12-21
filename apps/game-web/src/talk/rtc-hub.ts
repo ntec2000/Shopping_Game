@@ -4,6 +4,7 @@ import { h, tr } from '../ui/dom.ts';
 import { actBtn, txnId } from './session.ts';
 import { blockedOf } from './friends.ts';
 import { MatrixError, type MatrixClient } from './matrix.ts';
+import { Live, type LiveInfo } from './p2p/live.ts';
 import { Call, CALL_LOG, CALL_MAX, iceServers, Link, memorySink, MEMORY_MAX, newId, P2P_MAX, readSig, receiveBlob, RTC, rtcConfig, safeName, sendBlob, wrap, type Channel, type EndWhy, type FileInfo, type Net, type Sig, type Sink, type TurnInfo } from './p2p/index.ts';
 
 const dev = newId(), DIRECT = 'kkb-direct';
@@ -47,15 +48,23 @@ function logWhenDone(c: MatrixClient, now: Call) {
     void c.event(now.room, 'm.room.message', { msgtype: 'm.text', body: sec ? `${name} ${Math.floor(sec / 60)}분 ${sec % 60}초` : `부재중 ${name}`, [CALL_LOG]: { id: now.id, video: now.video, sec } }, txnId()).catch(() => {});
   };
 }
+/** 지금 들어가 있는 라이브 */
+export let live: Live | null = null;
+export function openLive(c: MatrixClient, room: string, info: LiveInfo, host: (u: string) => boolean): Live {
+  const now = live = new Live(netOf(c), room, info, host, () => { const m = c.rooms.get(room)?.members ?? {}; return Object.keys(m).filter((u) => m[u]!.membership === 'join' && !blockedOf(c).includes(u)); });
+  return now;
+}
+export const closeLive = (x: Live) => { if (live === x) live = null; };
 /** 새 소식으로 온 신호들 */
 export function receive(c: MatrixClient, evs: readonly unknown[]) {
   for (const e of evs) {
     const s = readSig(e, joined(c)); if (!s || blockedOf(c).includes(s.from) || s.dev === dev || (s.to && s.to !== dev)) continue;
     if (s.k === 'want') { void serve(c, s); continue; }
+    if (live?.info.id === s.id) { void live.signal(s); continue; }
     const f = wanted.get(s.id); if (f) { if (f.from === s.from) f.on(s); continue; }
     const l = serving.get(`${s.id}|${s.dev}`); if (l) { if (l.user === s.from) void l.signal(s); continue; }
     if (s.k === 'ring' && s.from !== c.session.userId && call?.id !== s.id) {
-      if (call) { void c.toDevice(RTC, [s.from], { k: 'busy', id: s.id, room: s.room, dev }).catch(() => {}); continue; }
+      if (call || live) { void c.toDevice(RTC, [s.from], { k: 'busy', id: s.id, room: s.room, dev }).catch(() => {}); continue; }
       const now = call = Call.incoming(netOf(c), s); logWhenDone(c, now); void ui().then((x) => x.showIncoming(c, now, s.from)); continue;
     }
     void call?.signal(s);
@@ -65,7 +74,7 @@ export function receive(c: MatrixClient, evs: readonly unknown[]) {
 /* ── 파일 직접 보내기 ── */
 export interface Share { file: File; room: string; info: FileInfo; sent: Map<string, number>; on: Set<() => void> }
 export const shares = new Map<string, Share>(), serving = new Map<string, Link>();
-const guard = (e: BeforeUnloadEvent) => { if (shares.size || call) e.preventDefault(); };
+const guard = (e: BeforeUnloadEvent) => { if (shares.size || call || live) e.preventDefault(); };
 addEventListener('beforeunload', guard);
 export function share(room: string, file: File): FileInfo {
   if (file.size > P2P_MAX) throw new Error('파일은 1TB까지 보낼 수 있어요.');
@@ -125,4 +134,4 @@ export async function fetchShare(c: MatrixClient, room: string, from: string, in
   } finally { clearTimeout(timer); wanted.delete(info.id); link?.close(); }
 }
 /** 로그아웃 */
-addEventListener('kkb-talk-end', () => { call?.hangup(); call = null; serving.forEach((l) => l.close()); serving.clear(); shares.clear(); partial.forEach((s) => void s.drop()); partial.clear(); turn = null; once = false; });
+addEventListener('kkb-talk-end', () => { call?.hangup(); call = null; live?.leave(); live = null; serving.forEach((l) => l.close()); serving.clear(); shares.clear(); partial.forEach((s) => void s.drop()); partial.clear(); turn = null; once = false; });

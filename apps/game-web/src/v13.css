@@ -375,7 +375,7 @@ body { background: var(--bg); color: var(--ink); }
 .x-games .gx-tile { flex: 0 0 140px; scroll-snap-align: start; min-height: 140px; }
 
 /* v14: 실제 까까바 로고(보라·민트) 그대로 — 흰색 처리 금지 */
-.topbar__title img, .tabbar__logo { filter: none !important; height: 26px; width: auto; }
+.topbar__title img, .tabbar__logo { filter: none !important; height: 34px; width: auto; }
 /* v14: 흰 바탕 안의 어두운 덩어리(사진 히어로·로또·푸터·탭)는 글자색 변수만 밝게 되돌린다 */
 .hero, .x-hero, .lx-stage, .xf, .tabbar, .bd__pic, .gx-felt, .gx-over {
   --ink: #f5f5f2; --ink-2: #d6d6dc; --ink-3: #b9b9c0; --lime-ink: var(--lime); --surface: #1b1b1e; --surface-2: #26262a; --line: #2c2c31; color: var(--ink); }

@@ -96,7 +96,7 @@ export function fillHead(page: Page, route = '') {
 }
 function tabHead(page: Page, route: string) {
   const { title, pills } = HEADS[route]!;
-  lead.replaceChildren(tr(title)); fillHead(page, route);
+  lead.replaceChildren(h('img', { class: 'tabhead__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }), h('span', { class: 'sr-only' }, title)); fillHead(page, route);
   return h('header', { class: 'tabhead' }, h('div', { class: 'tabhead__row' }, lead, tools),
     pills && !talkOnly() ? h('nav', { class: 'tabpills', 'aria-label': '화면 나누기' }, ...pills.map(([href, label]) => h('a', { href, 'aria-current': href === route ? 'page' : undefined }, label))) : null);
 }

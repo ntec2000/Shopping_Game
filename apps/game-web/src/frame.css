@@ -6,6 +6,7 @@
 .tabhead { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; background: var(--bg); }
 .tabhead__row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .tabhead__t { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; }
+.tabhead__logo { display: block; height: 42px; width: auto; max-width: 100%; }
 .tabhead__i { flex: none; display: flex; margin-inline-end: -10px; }
 .tabhead__i .icon-btn { width: 44px; height: 44px; color: var(--ink); text-decoration: none; }
 .tabhead__i svg path { stroke-width: 1.9; }

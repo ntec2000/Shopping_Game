@@ -1,5 +1,5 @@
 /* 통화 화면 */
-.call { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; color: #fff; background: #17151f; padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px); }
+.call { position: fixed; inset: 0; z-index: 79; display: flex; flex-direction: column; color: #fff; background: #17151f; padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px); }
 .call[hidden], .call-mini[hidden], .call [hidden] { display: none; }
 .call > header { display: flex; align-items: center; gap: 8px; min-height: 52px; }
 .call > header > div { flex: 1; min-width: 0; }
@@ -32,7 +32,7 @@
 .call--in { align-items: center; justify-content: center; text-align: center; gap: 12px; }
 .call--in h2, .call--in p { margin: 0; }
 .call--in .call-bar { gap: 72px; padding-top: 48px; }
-.call-mini { position: fixed; z-index: 90; top: calc(env(safe-area-inset-top) + 6px); left: 50%; translate: -50% 0; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #168a4a; color: #fff; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.call-mini { position: fixed; z-index: 79; top: calc(env(safe-area-inset-top) + 6px); left: 50%; translate: -50% 0; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #168a4a; color: #fff; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* 영상 꾸미기 */
 .vl-view { display: block; width: auto; max-width: 100%; height: min(34vh, 320px); object-fit: contain; position: sticky; top: 0; z-index: 1; margin: 0 auto 8px; border-radius: 18px; background: #17151f; }
 .vl-view.is-flip { transform: scaleX(-1); }

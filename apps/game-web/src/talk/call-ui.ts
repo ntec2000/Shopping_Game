@@ -7,7 +7,7 @@ import { playTone } from '../ui/tones.ts';
 import { icCall, icSmile } from './menu-ui.ts';
 import { actBtn, avatar, message } from './session.ts';
 import { others, roomTitle, type MatrixClient, type Room } from './matrix.ts';
-import { allowLink, beginCall, call as now, callMax } from './rtc-hub.ts';
+import { allowLink, beginCall, call as now, callMax, live } from './rtc-hub.ts';
 import { recKind, REC_MAX, tape, type Tape } from './call-rec.ts';
 import { memo } from './memo-data.ts';
 import { saveFile } from '../ui/app-shell.ts';
@@ -21,7 +21,7 @@ const END: Record<EndWhy, string> = { me: '통화를 끝냈어요', left: '상�
 
 /** 꾸민 영상. 카메라 대신 보낼 트랙마다 하나 */
 const dressed = new WeakMap<MediaStreamTrack, Fx>();
-async function dress(l: VideoLook, voice: MediaStreamTrack | null | undefined, facing: 'user' | 'environment') { const fx = await (await import('./video-fx.ts')).openFx(l, { voice, facing }); dressed.set(fx.track, fx); return fx; }
+export async function dress(l: VideoLook, voice: MediaStreamTrack | null | undefined, facing: 'user' | 'environment') { const fx = await (await import('./video-fx.ts')).openFx(l, { voice, facing }); dressed.set(fx.track, fx); return fx; }
 
 async function media(video: boolean, look = videoLook()): Promise<{ audio: MediaStreamTrack | null; video: MediaStreamTrack | null }> {
   if (video && !isPlain(look)) { // 꾸미기가 안 되면 맨얼굴을 보내지 않고 소리로만 잇는다
@@ -38,7 +38,7 @@ async function media(video: boolean, look = videoLook()): Promise<{ audio: Media
 const drop = (m: { audio: MediaStreamTrack | null; video: MediaStreamTrack | null }) => { m.audio?.stop(); m.video?.stop(); };
 /** 대화방에서 전화 걸기. 사람이 많으면 부를 사람을 고른다 */
 export async function startCall(c: MatrixClient, r: Room, video: boolean) {
-  if (now) throw new Error('이미 통화하고 있어요.');
+  if (now || live) throw new Error('이미 통화하고 있어요.');
   const all = others(r, c.session.userId).filter((u) => r.members[u]?.membership === 'join'), max = callMax(video) - 1;
   if (!all.length) throw new Error('아직 대화방에 들어온 상대가 없어요.');
   const go = async (people: string[]) => { if (!await allowLink(c)) return; const m = await media(video); if (now) { drop(m); return; } showCall(c, beginCall(c, r.id, people, video, m)); };
