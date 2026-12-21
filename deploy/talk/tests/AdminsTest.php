@@ -68,6 +68,18 @@ $check($wr(['do' => 'admit', 'user' => $id('wait1')], 'jiyu')[0] === 403 && $wr(
 $check($wr(['do' => 'admit', 'user' => $id('wait1')])[0] === 200 && $freed === [[$id('wait1'), false]], '가입 허락');
 $check($names($wr(['do' => 'members', 'only' => 'wait'])) === [] && $wr(['do' => 'admit', 'user' => $id('wait1')])[0] === 409 && $wr(['do' => 'list'])[1]['log'][0]['do'] === 'admit', '허락하면 대기에서 빠지고 기록이 남음');
 file_put_contents("$dir/invites.json", json_encode(['in' => [], 'codes' => []])); file_put_contents("$dir/desk.json", json_encode(['inviteOnly' => false])); $check($names($wr(['do' => 'members', 'only' => 'wait'])) === [], '초대제가 꺼져 있으면 대기가 없음');
+$check(TwoStep::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', intdiv(59, 30)) === '287082' && TwoStep::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', intdiv(1111111109, 30)) === '081804', '표준 예시와 같은 숫자');
+$two = function (string $do, ?string $code = null, string $who = 'minsu') use ($cfg, $http, &$now) { return (new Admins($cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => $do] + ($code === null ? [] : ['code' => $code])), '127.0.0.9', $now); };
+$now += 600; $run('add', $id('minsu')); $key = $two('2fa-start')[1]['key']; $bad = fn () => sprintf('%06d', ((int) TwoStep::code($key, intdiv($now, 30)) + 500_000) % 1_000_000);
+$check($two('list')[1]['two'] === false && $two('2fa', $bad())[1]['code'] === 'BAD_CODE' && $two('list')[0] === 200, '숫자를 맞히기 전에는 켜지지 않음');
+$good = TwoStep::code($key, intdiv($now, 30)); $check($two('2fa', $good)[0] === 200 && $two('list')[1]['two'] === true && $two('2fa-start')[0] === 409, '숫자를 맞히면 켜지고 열쇠를 다시 주지 않음');
+$check($two('2fa-off', $good)[0] === 403, '같은 숫자는 한 번만');
+$check(TwoStep::state($dir, $id('minsu'), 'another-token', $now) === 'need' && $two('2fa-start', null, 'jiyu')[0] === 403, '다른 로그인은 다시 묻고, 관리자가 아니면 못 켬');
+$now += 13 * 3600; $check($two('list')[1]['code'] === 'NEED_CODE' && $two('members')[0] === 403 && $two('policy')[0] === 403 && $two('me')[1] === ['role' => 'admin'] && $run('list')[0] === 200, '12시간 뒤에는 숫자가 있어야 하고, 켜지 않은 관리자는 그대로');
+for ($i = 0; $i < 5; $i++) $two('2fa', $bad()); $check($two('2fa', TwoStep::code($key, intdiv($now, 30)))[0] === 429, '다섯 번 틀리면 맞는 숫자도 쉼');
+$now += 901; $check($two('2fa', TwoStep::code($key, intdiv($now, 30)))[0] === 200 && $two('list')[0] === 200, '15분 뒤에 다시');
+$now += 60; $check($two('2fa-off', TwoStep::code($key, intdiv($now, 30)))[0] === 200 && $two('list')[1]['two'] === false && $two('list')[1]['log'][0]['do'] === '2fa-off', '숫자로 끄고 기록이 남음');
+$key = $two('2fa-start')[1]['key']; $two('2fa', TwoStep::code($key, intdiv($now, 30))); $now += 13 * 3600; (new Admins($cfg, $http))->dropTwoStep('minsu', $now); $check($two('list')[0] === 200, '서버 PC에서 끄기');
 file_put_contents("$dir/admins.json", '{broken'); $check($run('me')[0] === 503, '파일이 손상되면 멈춤');
 
 foreach ([...glob("$dir/rate/*"), ...array_filter(glob("$dir/*"), 'is_file')] as $f) unlink($f);

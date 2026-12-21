@@ -5,7 +5,9 @@ import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { ORDER_STATUS, pickupText } from './orders.ts';
-import { mall, type Mine } from '../mall/api.ts';
+import { mall, type Alerts, type Mine } from '../mall/api.ts';
+import { SELLER } from '../mall/alert.ts';
+import { alertBox, itemTools, orderTools, partialButton, salesTab } from './mall-tools.ts';
 import { area, choosePhotos, inp, pageEditor, pickOne, uploading } from '../mall/editor.ts';
 import { cleanBlock, PAGE_MAX } from '../mall/blocks.ts';
 import { bizNoOk, CATEGORIES, checkProduct, cleanProduct, splitFacts, stockOf, UNITS, variantKeys, type Coupon, type Product, type Shop, type Tree } from '../mall/product.ts';
@@ -91,14 +93,19 @@ function shopForm(s: Shop | null, can: readonly string[], done: () => void) {
       toast(r.status === 'APPROVED' ? '가게를 저장했어요.' : '신청했어요. 관리자가 확인하면 열려요.'); done();
     }));
 }
-function couponForm(s: Shop, done: () => void) {
+function couponForm(s: Shop, kinds: boolean, done: () => void) {
   const title = inp('이름 (예: 첫 주문 할인)', '', { maxlength: 30 }), kind = pickOne('할인 방법', [['off', '원 할인'], ['pct', '% 할인']], 'off'), amount = inp('얼마나', '', { type: 'number', min: 1 }), min = inp('얼마부터 (원)', '', { type: 'number', min: 0 }), max = inp('최대 할인 (원)', '', { type: 'number', min: 0 }), days = inp('며칠 동안', 30, { type: 'number', min: 1, max: 365 });
-  return h('section', { class: 'sheet' }, h('h3', {}, '할인권'), h('ul', { class: 'ml-coupons' }, ...s.coupons.map((c) => h('li', {}, h('span', {}, h('b', {}, raw(c.title)), h('small', {}, c.pct ? `${c.pct}% 할인` : `${fmtWon(c.off)} 할인`)), btn('없애기', 'btn--ghost btn--sm', async () => { await mall.saveShop({ ...s, coupons: s.coupons.filter((x) => x !== c) }); done(); })))),
-    title, h('div', { class: 'ml-two' }, kind, amount), h('div', { class: 'ml-two' }, min, max), field('며칠 동안', days), btn('할인권 만들기', 'btn--ghost btn--block', async () => {
-      const n = num(amount), pct = kind.value === 'pct';
-      if (!title.value.trim() || n < 1 || (pct && n > 90) || (!pct && n < 100)) throw new Error('할인권 이름과 할인 값을 확인해 주세요. %는 90까지, 원은 100원부터예요.');
+  const type = pickOne('할인권 종류', [['regular', '누구나'], ['first', '이 가게 첫 주문'], ['shipping', '배송비 무료'], ['tier', '많이 산 손님']], 'regular'), spend = inp('이 가게에서 얼마 넘게 산 손님 (원)', '', { type: 'number', min: 1, inputmode: 'numeric' }), spendRow = field('이 가게에서 얼마 넘게 산 손님 (원)', spend), how = h('div', { class: 'ml-two' }, kind, amount), maxRow = field('최대 할인 (원)', max);
+  const shape = () => { how.hidden = maxRow.hidden = type.value === 'shipping'; spendRow.hidden = type.value !== 'tier'; }; type.onchange = shape; shape();
+  return h('section', { class: 'sheet' }, h('h3', {}, '할인권'), h('ul', { class: 'ml-coupons' }, ...s.coupons.map((c) => h('li', {}, h('span', {}, h('b', {}, raw(c.title)), h('small', {}, c.kind === 'shipping' ? '배송비 무료' : c.pct ? `${c.pct}% 할인` : `${fmtWon(c.off)} 할인`, c.kind === 'first' ? h('span', {}, raw(' · '), '이 가게 첫 주문') : c.kind === 'tier' ? h('span', {}, raw(' · '), `${fmtWon(c.spendFrom ?? 0)} 넘게 산 손님`) : null)), btn('없애기', 'btn--ghost btn--sm', async () => { await mall.saveShop({ ...s, coupons: s.coupons.filter((x) => x !== c) }); done(); })))),
+    title, kinds ? field('할인권 종류', type) : null, spendRow, how, h('div', { class: 'ml-two' }, field('얼마부터 (원)', min), maxRow), field('며칠 동안', days), btn('할인권 만들기', 'btn--ghost btn--block', async () => {
+      const ship = type.value === 'shipping', n = ship ? 0 : num(amount), pct = !ship && kind.value === 'pct', from = num(spend);
+      if (ship && !title.value.trim()) throw new Error('할인권 이름을 적어 주세요.');
+      if (ship && !s.shipping) throw new Error('먼저 가게 정보에서 택배를 켜 주세요.');
+      if (type.value === 'tier' && from < 1) throw new Error('얼마 넘게 산 손님에게 줄지 적어 주세요.');
+      if (!ship && (!title.value.trim() || n < 1 || (pct && n > 90) || (!pct && n < 100))) throw new Error('할인권 이름과 할인 값을 확인해 주세요. %는 90까지, 원은 100원부터예요.');
       if (s.coupons.length >= 10) throw new Error('할인권은 10개까지예요.');
-      const c: Coupon = { id: crypto.randomUUID(), title: title.value.trim(), off: pct ? 0 : n, pct: pct ? n : 0, max: num(max), min: num(min), until: Date.now() + Math.min(365, Math.max(1, num(days))) * 24 * HOUR };
+      const c: Coupon = { id: crypto.randomUUID(), title: title.value.trim(), off: pct ? 0 : n, pct: pct ? n : 0, max: ship ? 0 : num(max), min: num(min), until: Date.now() + Math.min(365, Math.max(1, num(days))) * 24 * HOUR, ...(kinds ? { kind: type.value as Coupon['kind'] } : {}), ...(type.value === 'tier' ? { spendFrom: from } : {}) };
       await mall.saveShop({ ...s, coupons: [...s.coupons, c] }); done();
     }));
 }
@@ -110,18 +117,20 @@ export function mallSellerPage(): Page {
     set(el, loading(4)); let d: Mine;
     try { d = await mall.mine(); } catch (e) { set(el, e instanceof ApiFailure && [403, 404].includes(e.status) ? h('div', { class: 'empty' }, h('h2', {}, '쇼핑몰을 준비하고 있어요'), h('p', {}, '서버 준비가 끝나면 가게를 열 수 있어요.')) : retryView(() => void load())); return; }
     const again = () => void load(), s = d.shop, can = d.can ?? []; if (!s) { set(el, shopForm(null, can, again)); return; }
-    const waiting = d.orders.filter((o) => o.shipping ? ['placed', 'accepted', 'returning', 'exchanging'].includes(o.status) : NEXT[o.status]).length, tabs: [string, string][] = [['items', `상품 ${d.products.length}`], ['orders', `주문 ${waiting}`], ['asks', `문의 ${d.asks.filter((a) => !a.answer).length}`], ['shop', '가게']];
+    const alerts: Alerts | null = await mall.alerts().catch(() => null); // 0040 서버부터. 없으면 매출, 표, 할인권 종류를 숨긴다
+    try { if (alerts) localStorage.setItem(SELLER, ['-', ...alerts.orders.slice(-100)].join(',')); } catch { /* 알림만 못 한다 */ }
+    const waiting = d.orders.filter((o) => o.shipping ? ['placed', 'accepted', 'returning', 'exchanging'].includes(o.status) : NEXT[o.status]).length, tabs: [string, string][] = [['items', `상품 ${d.products.length}`], ['orders', `주문 ${waiting}`], ['asks', `문의 ${d.asks.filter((a) => !a.answer).length}`], ...(alerts ? [['sales', '매출'] as [string, string]] : []), ['shop', '가게']];
     const state: Record<Product['status'], string> = { open: '파는 중', hidden: '숨김', review: '확인 중', draft: '임시 저장' };
-    const items = () => [btn('상품 올리기', 'btn--block', () => editProduct(el, null, s, again)), d.products.length ? h('ul', { class: 'ml-lines' }, ...d.products.map((p) => h('li', {}, p.photos[0] ? h('img', { src: photoSrc(p.photos[0]), alt: '' }) : null, h('div', {}, h('b', {}, p.name ? raw(p.name) : '이름 없음'), h('small', {}, state[p.status], ` · 재고 ${stockOf(p)}`), h('b', { class: 'num' }, fmtWon(p.sale || p.price)),
+    const items = () => [btn('상품 올리기', 'btn--block', () => editProduct(el, null, s, again)), alerts ? itemTools(d, again) : null, d.products.length ? h('ul', { class: 'ml-lines' }, ...d.products.map((p) => h('li', {}, p.photos[0] ? h('img', { src: photoSrc(p.photos[0]), alt: '' }) : null, h('div', {}, h('b', {}, p.name ? raw(p.name) : '이름 없음'), h('small', {}, state[p.status], ` · 재고 ${stockOf(p)}`), h('b', { class: 'num' }, fmtWon(p.sale || p.price)),
       h('span', { class: 'ml-qty' }, btn('고치기', 'btn--ghost btn--sm', () => editProduct(el, p, s, again)), p.status === 'open' || p.status === 'hidden' ? btn(p.status === 'open' ? '숨기기' : '다시 팔기', 'btn--ghost btn--sm', async () => { await mall.saveItem({ ...p, status: p.status === 'open' ? 'hidden' : 'open' }); again(); }) : null,
         btn('똑같이 하나 더', 'btn--ghost btn--sm', () => editProduct(el, { ...cleanProduct(p), id: '', status: 'draft', sold: 0, reviews: 0, stars: 0, at: 0 }, s, again))))))) : h('p', { class: 'muted' }, '아직 올린 상품이 없어요.')];
-    const orders = () => [h('p', { class: 'ml-say' }, `받아 간 주문 합계 ${fmtWon(d.orders.filter((o) => o.status === 'picked' || o.status === 'delivered').reduce((n, o) => n + o.total, 0))}`), ...d.orders.map((o) => h('section', { class: 'sheet' }, h('div', { class: 'ml-h' }, o.shipping ? h('h3', {}, '택배 주문') : h('h3', { class: 'num' }, raw(o.pickupCode ?? '')), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)), o.shipping ? null : h('p', {}, pickupText(o.pickupAt)),
+    const orders = () => [h('p', { class: 'ml-say' }, `받아 간 주문 합계 ${fmtWon(d.orders.filter((o) => o.status === 'picked' || o.status === 'delivered').reduce((n, o) => n + o.total, 0))}`), alerts && d.orders.length ? orderTools(d, again, !!s.shipping || d.orders.some((o) => o.shipping)) : null, ...d.orders.map((o) => h('section', { class: 'sheet' }, h('div', { class: 'ml-h' }, o.shipping ? h('h3', {}, '택배 주문') : h('h3', { class: 'num' }, raw(o.pickupCode ?? '')), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)), o.shipping ? null : h('p', {}, pickupText(o.pickupAt)),
       h('ul', { class: 'od-lines' }, ...o.lines.map((l) => h('li', {}, h('span', {}, raw(`${l.name} × ${l.qty}`)), h('b', { class: 'num' }, fmtWon(l.sum))))), o.memo ? h('p', { class: 'ml-say' }, raw(o.memo)) : null, h('b', { class: 'num' }, `받을 돈 ${fmtWon(o.total)}`),
-      o.shipping ? shipView('shop', o, again) : h('div', { class: 'ml-qty' }, ...(NEXT[o.status] ?? []).map(([a, label], i) => btn(label, i ? 'btn--ghost' : '', async () => { if (i && !confirm(`${tr(label)}. ${tr('되돌릴 수 없어요.')}`)) return; await mall.move(o.id, a); again(); }))))), d.orders.length ? null : h('p', { class: 'muted' }, '아직 주문이 없어요.')];
+      o.shipping ? shipView('shop', o, again) : h('div', { class: 'ml-qty' }, ...(NEXT[o.status] ?? []).map(([a, label], i) => btn(label, i ? 'btn--ghost' : '', async () => { if (i && !confirm(`${tr(label)}. ${tr('되돌릴 수 없어요.')}`)) return; await mall.move(o.id, a); again(); }))), alerts ? partialButton(o, s, again) : null)), d.orders.length ? null : h('p', { class: 'muted' }, '아직 주문이 없어요.')];
     const asks = () => [...d.asks.map((a) => { const t = area('답 쓰기', a.answer, 500, 2); return h('section', { class: 'sheet' }, h('b', {}, raw(d.products.find((p) => p.id === a.productId)?.name ?? '')), h('p', {}, raw(a.text)), t, btn('답 올리기', 'btn--ghost', async () => { if (!t.value.trim()) throw new Error('답을 적어 주세요.'); await mall.answer(a.id, t.value.trim()); again(); })); }), d.asks.length ? null : h('p', { class: 'muted' }, '들어온 문의가 없어요.')];
-    const body = tab === 'items' ? items() : tab === 'orders' ? orders() : tab === 'asks' ? asks() : [couponForm(s, again), shopForm(s, can, again)];
+    const body = tab === 'items' ? items() : tab === 'orders' ? orders() : tab === 'asks' ? asks() : tab === 'sales' && alerts ? [salesTab()] : [couponForm(s, !!alerts, again), shopForm(s, can, again)];
     set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 이 기기에만 저장돼요.') : null, s.status === 'APPROVED' ? null : h('p', { class: 'notice' }, s.status === 'PENDING' ? '관리자가 가게를 확인하고 있어요. 상품은 미리 만들어 둘 수 있어요.' : '가게를 열지 못했어요. 관리자에게 물어보세요.', s.note ? raw(` ${s.note}`) : null),
-      h('div', { class: 'ml-h' }, h('h2', {}, raw(s.name)), h('a', { class: 'btn btn--ghost btn--sm', href: `#/mall?shop=${encodeURIComponent(s.id)}` }, '손님 화면')), h('div', { class: 'clk-tabs', role: 'tablist' }, ...tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; again(); } }, label))), ...body);
+      h('div', { class: 'ml-h' }, h('h2', {}, raw(s.name)), h('a', { class: 'btn btn--ghost btn--sm', href: `#/mall?shop=${encodeURIComponent(s.id)}` }, '손님 화면')), alerts ? alertBox(alerts, d, (t) => { tab = t; again(); }) : null, h('div', { class: 'clk-tabs', role: 'tablist' }, ...tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; again(); } }, label))), ...body);
   }
   void load(); return page;
 }

@@ -7,6 +7,7 @@ require_once __DIR__ . '/Desk.php';
 require_once __DIR__ . '/Care.php';
 require_once __DIR__ . '/Invites.php';
 require_once __DIR__ . '/Phonebook.php';
+require_once __DIR__ . '/TwoStep.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -31,7 +32,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'helps', 'help', 'sales'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -42,8 +43,18 @@ final class Admins
             $role = self::role($all, $me);
             if ($do === 'me') return [200, ['role' => $role]];
             if ($role === null) return [403, self::err('NOT_ADMIN', '관리자만 쓸 수 있어요')];
+            $two = TwoStep::state($this->cfg['dir'], $me, $m[1], $now);
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $me, 90, $now)) return self::slow();
-            if ($do === 'list') return [200, self::view($all, $role)];
+            if ($do === '2fa-start') return ($key = TwoStep::start($this->cfg['dir'], $me)) === null ? [409, self::err('ALREADY_ON', '이미 켜져 있어요.')] : [200, ['key' => $key]];
+            if ($do === '2fa' || $do === '2fa-off') {
+                $r = TwoStep::check($this->cfg['dir'], $me, $m[1], $q['code'] ?? null, $now);
+                if ($r !== 'ok') return $r === 'wait' ? [429, self::err('TOO_MANY_CODES', '여러 번 틀려서 15분 동안 쉬어요.')] : [403, self::err('BAD_CODE', '숫자가 맞지 않아요. 인증 앱에 지금 보이는 여섯 자리를 적어 주세요.')];
+                if ($do === '2fa-off') TwoStep::off($this->cfg['dir'], $me);
+                if ($do === '2fa-off' || $two === 'off') $this->edit(fn (array $x) => self::note($x, $now, $me, $do === '2fa-off' ? '2fa-off' : '2fa-on', $me));
+                return [200, (object) []];
+            }
+            if ($two === 'need') return [403, self::err('NEED_CODE', '인증 앱의 여섯 자리 숫자를 적어 주세요.')];
+            if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok']];
             if ($do === 'status') return $this->status($now);
             if ($do === 'helps') return [200, ['helps' => Care::helps($this->cfg['dir'])]];
             if ($do === 'sales') return [200, ['shops' => Care::sales($this->cfg['dir'])]];
@@ -226,6 +237,15 @@ final class Admins
             unset($x['admins'][$user]); $x['owner'] = $user;
             return self::note($x, $now, 'server', 'owner', $user);
         });
+        return $user;
+    }
+
+    /** 서버 PC의 명령줄에서만 부른다. 휴대폰을 잃어버린 관리자의 2단계 인증을 끈다 */
+    public function dropTwoStep(string $name, int $now): string
+    {
+        $name = strtolower(ltrim(trim($name), '@')); $user = $this->handles()[$name]['u'] ?? "@$name:{$this->cfg['serverName']}";
+        if (self::role($this->edit(fn (array $x) => $x), $user) === null) throw new \DomainException('관리자가 아닌 아이디입니다.');
+        TwoStep::off($this->cfg['dir'], $user); $this->edit(fn (array $x) => self::note($x, $now, 'server', '2fa-off', $user));
         return $user;
     }
 

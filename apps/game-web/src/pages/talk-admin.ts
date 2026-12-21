@@ -21,7 +21,7 @@ import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
 
 type Role = 'owner' | 'admin' | null;
-interface View { role: Role; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
+interface View { role: Role; /** 2단계 인증을 켰는지. 옛 서버는 주지 않는다 */ two?: boolean; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
 type State = 'open' | 'hold' | 'done';
 interface Report { key: string; state: State; at: string | null; roomId: string | null; reporter: string | null; sender?: string | null; reason: string | null }
 interface Status { server: Record<'users' | 'rooms' | 'mediaMb', number | null>; reports: Report[] | null; week: number[] | null; today: number | null; aiToday: number | null; shopsWaiting: number; helpsWaiting: number; tips: Record<'show' | 'pick' | 'ai' | 'link', number>; policy: unknown }
@@ -32,11 +32,13 @@ interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; lock
 type Tab = 'home' | 'members' | 'codes' | 'reports' | 'helps' | 'sales' | 'shops' | 'notices' | 'policy' | 'admins';
 const TABS: [Tab, string][] = [['home', '현황'], ['members', '회원'], ['codes', '초대 코드'], ['reports', '신고'], ['helps', '도움 요청'], ['shops', '가게와 대화방'], ['sales', '가게 실적'], ['notices', '공지'], ['policy', '정책'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
-const DID: Record<string, string> = { owner: '총관리자로 정함', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
+class NeedCode extends Error {}
 async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
   const r = await fetch('/talk-api/my-admin.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.session.token}` }, body: JSON.stringify(q), signal: AbortSignal.timeout(30000) });
-  const v = await r.json().catch(() => null) as T & { message?: unknown } | null;
+  const v = await r.json().catch(() => null) as T & { message?: unknown; code?: unknown } | null;
+  if (v?.code === 'NEED_CODE') throw new NeedCode();
   if (!r.ok || !v) throw new Error(typeof v?.message === 'string' ? tr(v.message) : '관리자 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
   return v;
 }
@@ -138,6 +140,8 @@ export function talkAdminPage(): Page {
       };
       void load().catch(() => {}); return box;
     };
+    /** 배너와 기획전. 0039 서버부터, 없으면 숨는다 */
+    const showBox = () => { const box = h('div', { hidden: true }); void import('./mall-show.ts').then((x) => x.showcaseBox()).then((el) => { box.replaceChildren(el); box.hidden = false; }).catch(() => {}); return box; };
     /** 세 곳(쇼핑몰, 매장, 톡 가게)의 주문을 한 줄로. 손님, 주소, 메모는 서버가 보내지 않는다 */
     const orderBox = () => {
       type Row = { source: string; id: string; shop: string | null; channel: string; state: string; total: number; created: number };
@@ -159,7 +163,7 @@ export function talkAdminPage(): Page {
       void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
         await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const why = state === 'hold' ? prompt(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 되고, 단골과의 대화와 받은 주문은 그대로예요. 사장님에게 보여 줄 이유를 적어 주세요.')) : ''; if (why === null) return; await ask(c, { do: 'shop', room: s.room, state, why: why.slice(0, 200) }); toast('가게 상태를 바꿨어요.'); await again(); });
         set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null)))) : note('아직 가게가 없어요.')),
-          mallBox(), orderBox(), sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
+          mallBox(), showBox(), orderBox(), sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
     };
@@ -193,7 +197,17 @@ export function talkAdminPage(): Page {
       return [sheet('관리자', h('ul', { class: 'gd-devices' }, ...view.admins.map((a) => h('li', { class: 'talk-admin__row' }, h('b', {}, raw(id(a.user))), h('small', {}, ROLE[a.role]),
         a.role === 'admin' && (owner() || a.user === me) ? actBtn(a.user === me ? '그만두기' : '해제', 'btn--ghost btn--sm', async () => { if (sure('{0}님을 관리자에서 해제할까요?', a.user!)) await change('remove', a.user!, '관리자에서 해제했어요.'); }) : null))),
         ...(owner() ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (sure('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), note('관리자는 회원, 신고, 가게, 공지를 맡아요. 정책을 바꾸고 관리자를 지정하는 일은 총관리자만 할 수 있어요.')] : [])),
+        view.two === undefined ? null : twoStep(),
         sheet('관리 기록', view.log.length ? h('ul', { class: 'gd-devices' }, ...view.log.map((x) => h('li', {}, h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)}${x.user ? ` → ${id(x.user)}` : ''}${x.what ? ` · ${x.what}` : ''} · ${when(x.at * 1000)}`))))) : note('아직 기록이 없어요.'))];
+    };
+    const digits = () => h('input', { class: 'inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': '인증 앱의 여섯 자리 숫자', placeholder: '000000' }), sendCode = (d: '2fa' | '2fa-off', i: HTMLInputElement) => { const code = i.value.replace(/\D/g, ''); if (code.length !== 6) throw new Error('숫자 여섯 자리를 적어 주세요.'); return ask(c, { do: d, code }); };
+    const twoStep = () => {
+      const box = h('div', {}), i = digits();
+      set(box, note(view.two ? '켜져 있어요. 로그인할 때마다, 그리고 12시간마다 인증 앱의 숫자를 물어요.' : '비밀번호를 빼앗겨도 관리자 화면은 열리지 않게 해요. 휴대폰에 인증 앱이 있어야 해요.'), view.two ? h('div', {}, i, actBtn('끄기', 'btn--ghost btn--block', async () => { await sendCode('2fa-off', i); toast('2단계 인증을 껐어요.'); await again(); })) : actBtn('2단계 인증 켜기', 'btn--block', async () => {
+        const [{ key }, { qrImg }] = await Promise.all([ask<{ key: string }>(c, { do: '2fa-start' }), import('../ui/qr.ts')]), url = `otpauth://totp/KkakkabaTalk:${encodeURIComponent(id(me).replace(/^@/, ''))}?secret=${key}&issuer=KkakkabaTalk`;
+        set(box, h('ol', {}, h('li', {}, '인증 앱에서 이 QR을 찍어 주세요. 이 휴대폰에 앱이 있으면 아래 단추를 눌러요.'), h('li', {}, '앱에 나온 여섯 자리 숫자를 적어 주세요.')), qrImg(url, '인증 앱에 넣을 QR', 200), h('a', { class: 'btn btn--ghost btn--block', href: url }, '이 휴대폰의 인증 앱에 넣기'), h('details', {}, h('summary', {}, '직접 적어 넣기'), h('code', { class: 'adm-key' }, raw(key.replace(/(.{4})(?=.)/g, '$1 ')))), i, actBtn('확인하고 켜기', 'btn--block', async () => { await sendCode('2fa', i); toast('2단계 인증을 켰어요.'); await again(); }), note('휴대폰을 잃어버리면 서버 PC에서만 끌 수 있어요.'));
+      }));
+      return sheet('2단계 인증', box);
     };
     const codes = () => [sheet('초대 코드', note('링크를 받은 사람은 가입한 뒤 나와 친구가 되고, 고른 단톡방에 바로 들어가요. 받은 사람이 다른 곳에 퍼뜨리지 않게 사람 수와 날짜를 알맞게 정해 주세요.'), codeBox(c, [...c.rooms.values()].filter((r) => !r.invite && isChat(r) && !r.encrypted && !!r.title.trim() && Object.values(r.members).some((m) => m.membership === 'join')), true))];
     const SHOW = { home, members, codes, reports, helps, sales, shops, notices, policy, admins };
@@ -205,7 +219,11 @@ export function talkAdminPage(): Page {
       head.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     set(root, note('불러오는 중'));
-    void load().then(() => { set(root, head, body); return draw(); }).catch((e: Error) => set(root, sheet('관리자', h('p', {}, e.message))));
+    const start = (): Promise<void> => load().then(() => { set(root, head, body); return draw(); }).catch((e: Error) => {
+      if (!(e instanceof NeedCode)) { set(root, sheet('관리자', h('p', {}, e.message))); return; }
+      const i = digits(); set(root, sheet('2단계 인증', note('인증 앱에 지금 보이는 여섯 자리 숫자를 적어 주세요.'), i, actBtn('확인', 'btn--block', async () => { await sendCode('2fa', i); await start(); }))); i.focus();
+    });
+    void start();
     return root;
   };
   return talkPage('총괄 관리자', (c) => [box ??= build(c)]);

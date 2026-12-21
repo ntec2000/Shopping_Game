@@ -1667,7 +1667,7 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 @media (max-width: 359px) { .deck__stack { height: 360px; } }
 .ms-list li { grid-template-columns: 28px minmax(0, 1fr) auto; } .ms-list .effort { max-width: 100%; white-space: normal; }
 /* 화면 안 작은 탭 (시계, 내 가게) */
-.clk-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.clk-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid var(--line); }
 .clk-tabs button { min-height: 48px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-3); font: inherit; font-weight: 700; }
 .clk-tabs [aria-selected='true'] { color: var(--ink); border-color: var(--ink); }
 /* 알약 모양 탭 (모임, 선물) */

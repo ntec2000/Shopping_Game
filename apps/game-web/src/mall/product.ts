@@ -12,7 +12,9 @@ export interface Product {
   unit: { amount: number; unit: (typeof UNITS)[number] } | null; page: Block[]; facts: [string, string][];
   status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; at: number; sold: number; stars: number; reviews: number;
 }
-export interface Coupon { id: string; title: string; off: number; pct: number; max: number; min: number; until: number }
+export interface Coupon { id: string; title: string; off: number; pct: number; max: number; min: number; until: number; /** 없으면 regular. first 첫 주문, shipping 배송비 전부, tier 이 가게에서 산 금액이 spendFrom 이상 */ kind?: 'regular' | 'first' | 'shipping' | 'tier'; spendFrom?: number }
+/** 이 가게에서의 첫 주문인지, 지금까지 산 금액 */
+export interface Benefits { first: boolean; spent: number }
 export interface Shop { id: string; name: string; intro: string; logo: string; cover: string; address: string; phone: string; owner: string; bizNo: string; mailOrderNo: string; open: number; close: number; offDays: number[]; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note?: string; coupons: Coupon[]; notice: string; /** 없으면 사업자 */ sellerType?: 'personal' | 'business'; shipping?: Ship | null }
 /** 배송비 규칙. 무료 기준이 0이면 무료 배송이 없다 */
 export interface Ship { base: number; freeFrom: number; jeju: number; island: number; islandZips: string[] }
@@ -96,10 +98,12 @@ export function matches(p: Product, q: string, shop = '') {
   const words = q.trim().split(/\s+/).filter(Boolean), all = flat([p.name, p.category, shop, ...p.keywords].join('|')), cho = chosung(all);
   return words.every((w) => { const x = flat(w); return all.includes(x) || (/^[ㄱ-ㅎ]+$/.test(x) && cho.includes(x)); });
 }
-export interface Query { q: string; category: string; /** 중분류와 소분류 */ sub?: string[]; min: number; max: number; stock: boolean; off: boolean; sort: 'new' | 'low' | 'high' | 'sold' | 'stars' }
+/** 지금 살 수 있는 옵션 값 */
+export const inStock = (p: Product) => [...new Set(p.variants.filter((v) => v.stock > 0).flatMap((v) => v.key.split(' / ')))];
+export interface Query { q: string; category: string; /** 중분류와 소분류 */ sub?: string[]; min: number; max: number; stock: boolean; off: boolean; /** 별점이 이보다 높은 것만 */ stars?: number; /** 재고가 있는 옵션 값 */ option?: string; sort: 'new' | 'low' | 'high' | 'sold' | 'stars' }
 export function findProducts(list: readonly Product[], q: Query, shops: ReadonlyMap<string, Pick<Shop, 'name'>>, now: number): Product[] {
   const by: Record<Query['sort'], (a: Product, b: Product) => number> = { new: (a, b) => b.at - a.at, low: (a, b) => priceOf(a, now) - priceOf(b, now), high: (a, b) => priceOf(b, now) - priceOf(a, now), sold: (a, b) => b.sold - a.sold, stars: (a, b) => b.stars - a.stars || b.reviews - a.reviews };
-  return list.filter((p) => { const v = priceOf(p, now); return p.status === 'open' && (!q.category || p.category === q.category) && (q.sub ?? []).every((x, i) => p.categoryPath?.[i + 1] === x) && v >= q.min && (!q.max || v <= q.max) && (!q.stock || stockOf(p) > 0) && (!q.off || percentOff(p, now) > 0) && matches(p, q.q, shops.get(p.shopId)?.name); }).sort(by[q.sort]);
+  return list.filter((p) => { const v = priceOf(p, now); return p.status === 'open' && (!q.category || p.category === q.category) && (q.sub ?? []).every((x, i) => p.categoryPath?.[i + 1] === x) && v >= q.min && (!q.max || v <= q.max) && (!q.stock || stockOf(p) > 0) && (!q.off || percentOff(p, now) > 0) && p.stars >= (q.stars ?? 0) && (!q.option || inStock(p).includes(q.option)) && matches(p, q.q, shops.get(p.shopId)?.name); }).sort(by[q.sort]);
 }
 
 /* ── 장바구니 ── */
@@ -110,8 +114,14 @@ export function putLine(cart: readonly CartLine[], l: CartLine, set = false): Ca
   const rest = cart.filter((x) => x !== old); return qty < 1 ? rest : old ? cart.map((x) => x === old ? { ...l, qty } : x) : [...rest, { ...l, qty }].slice(-50);
 }
 export const couponOff = (c: Coupon, total: number, now: number) => now < c.until && total >= c.min ? Math.min(total, c.pct ? Math.min(Math.floor(total * c.pct / 100 / 10) * 10, c.max || Infinity) : c.off) : 0;
+/** 할인권 종류까지 따져 깎이는 돈. fee는 이 할인권을 썼을 때의 배송비. 첫 주문과 산 금액을 모르면(ben 없음) 쓰지 않는다 */
+export function couponCut(c: Coupon, total: number, now: number, fee = 0, ben?: Benefits): number {
+  if (c.kind === 'shipping') return now < c.until && total >= c.min ? fee : 0;
+  if ((c.kind === 'first' && !ben?.first) || (c.kind === 'tier' && !(ben && ben.spent >= (c.spendFrom ?? Infinity)))) return 0;
+  return couponOff(c, total, now);
+}
 /** 받아 둔 할인권 가운데 가장 많이 깎이는 한 장 */
-export const bestCoupon = (list: readonly Coupon[], total: number, now: number) => list.map((c) => ({ c, off: couponOff(c, total, now) })).filter((x) => x.off > 0).sort((a, b) => b.off - a.off || a.c.until - b.c.until)[0] ?? null;
+export const bestCoupon = (list: readonly Coupon[], total: number, now: number, fee = 0, ben?: Benefits) => list.map((c) => ({ c, off: couponCut(c, total, now, fee, ben) })).filter((x) => x.off > 0).sort((a, b) => b.off - a.off || a.c.until - b.c.until)[0] ?? null;
 export function cartTotals(lines: readonly CartLine[], products: ReadonlyMap<string, Product>, now: number) {
   const rows = lines.flatMap((l) => { const p = products.get(l.id); if (!p) return []; const unit = priceOf(p, now, l.key), stock = p.status === 'open' ? stockOf(p, l.key) : 0, gone = p.variants.length > 0 && !p.variants.some((v) => v.key === l.key); return [{ ...l, p, unit, stock: gone ? 0 : stock, sum: unit * l.qty, ok: !gone && stock >= l.qty }]; });
   const list = rows.reduce((n, r) => n + (r.p.price + (r.unit - priceOf(r.p, now))) * r.qty, 0), total = rows.reduce((n, r) => n + r.sum, 0);

@@ -1,6 +1,7 @@
 /** 배송 주문: 단계, 배송비, 버튼. 값과 단계는 서버(MallShipping.php)가 다시 정한다. 서버에는 우편번호만 가고 자세한 주소는 가게와의 1:1 대화로 보낸다 */
 import { COURIERS, cleanNo, isCourier, isNo, REASONS, trackUrl } from '../talk/app/parcel.ts';
-import type { Ship } from './product.ts';
+import type { Ship, Shop } from './product.ts';
+import type { MallOrder } from './api.ts';
 
 export interface Shipping { zip: string; zone: 'basic' | 'jeju' | 'island'; base: number; surcharge: number; total: number; parcel?: { carrier: string; no: string }; receivedAt?: number; reason?: string }
 export const BACK_MS = 7 * 86_400_000;
@@ -28,3 +29,9 @@ export function parcelBody(carrier: string, text: string) {
 }
 export const track = (p?: { carrier: string; no: string }) => p && isCourier(p.carrier) && isNo(p.no) ? { name: COURIERS[p.carrier][0], url: trackUrl(p.carrier, p.no) } : null;
 export { COURIERS, REASONS };
+/** 일부만 취소한 뒤의 합계. 할인권을 쓴 주문은 어떤 할인권인지 화면이 몰라 셈하지 않는다 */
+export function afterPartial(o: MallOrder, i: number, qty: number, shop: Pick<Shop, 'shipping'>): number | null {
+  const l = o.lines[i]; if (!l || o.off || qty < 1 || qty > l.qty || (o.lines.length === 1 && qty === l.qty)) return null;
+  const goods = o.lines.reduce((n, x) => n + x.sum, 0) - qty * l.unit; if (!o.shipping) return goods;
+  if (!shop.shipping) return null; const total = goods + shipFee(shop.shipping, o.shipping.zip, goods).base + o.shipping.surcharge; return total > o.total ? null : total;
+}

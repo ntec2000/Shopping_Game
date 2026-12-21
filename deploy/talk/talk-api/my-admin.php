@@ -9,8 +9,8 @@ $cfgFile = getenv('TALK_API_CONFIG') ?: $root . '/talk-api-config.php';
 $cfg = @is_file($cfgFile) ? require $cfgFile : [];
 $cfg = ['synapse' => $cfg['synapse'] ?? 'http://127.0.0.1:18008', 'origin' => $cfg['origin'] ?? 'https://kkakkabatalk.com', 'serverName' => $cfg['serverName'] ?? 'kkakkabatalk.com', 'dir' => $cfg['handleDir'] ?? $root . '/talk-handles'] + $cfg;
 if (PHP_SAPI === 'cli') {
-    if ($argc !== 3 || $argv[1] !== 'owner') { fwrite(STDERR, "php my-admin.php owner 아이디\n"); exit(2); }
-    try { echo '총관리자: ' . (new Admins($cfg))->setOwner($argv[2], time()) . "\n"; } catch (Throwable $e) { fwrite(STDERR, ($e instanceof DomainException ? $e->getMessage() : '저장하지 못했습니다: ' . get_class($e)) . "\n"); exit(1); }
+    if ($argc !== 3 || !in_array($argv[1], ['owner', '2fa-off'], true)) { fwrite(STDERR, "php my-admin.php owner 아이디\nphp my-admin.php 2fa-off 아이디\n"); exit(2); }
+    try { $a = new Admins($cfg); echo $argv[1] === 'owner' ? '총관리자: ' . $a->setOwner($argv[2], time()) . "\n" : '2단계 인증을 껐습니다: ' . $a->dropTwoStep($argv[2], time()) . "\n"; } catch (Throwable $e) { fwrite(STDERR, ($e instanceof DomainException ? $e->getMessage() : '저장하지 못했습니다: ' . get_class($e)) . "\n"); exit(1); }
     exit;
 }
 ini_set('display_errors', '0');

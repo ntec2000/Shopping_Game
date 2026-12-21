@@ -12,7 +12,7 @@ export const roomEvents = (c: MatrixClient): CalEvent[] => [...c.rooms.values()]
   .flatMap((r) => sharedOf(r, ROOM_EVENT).filter((e) => settled(r, e)).flatMap((e) => clean({ ...e.content, id: e.state_key, route: undefined })).map((e) => ({ ...e, roomId: r.id })));
 
 export function watchReminders(c: MatrixClient): () => void {
-  let last = Date.now();
+  let last = Date.now(), n = 0;
   const t = setInterval(() => {
     const now = Date.now();
     for (const d of dueReminders([...myEvents(c), ...roomEvents(c)], last, now)) {
@@ -21,6 +21,7 @@ export function watchReminders(c: MatrixClient): () => void {
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
     }
     last = now;
+    if (n++ % 4 === 0) void import('../mall/alert.ts').then((x) => x.checkOrders()).catch(() => {}); // 2분마다. 가게를 연 사람이 아니면 묻지 않는다
     if ([...c.rooms.values()].some((r) => kindOf(r) === 'shop' && stateOf(r, 'com.kkakkabatalk.shop').autoq === true && r.state.get('m.room.create|')?.sender === c.session.userId)) void import('./shop-plus.ts').then((x) => x.runAutoQuotes(c)).catch(() => {});
     if ([...c.rooms.values()].some((r) => kindOf(r) === 'work' && r.state.has(`com.kkakkabatalk.workplan|${c.session.userId.slice(1)}`))) void import('./work-bot.ts').then((x) => x.remindClock(c, (text, room) => {
       toast(`⏰ ${text}`);
