@@ -1,5 +1,5 @@
 /**
- * 까까바 흥정 게임쇼핑·게임 API 계약 (docs/openapi.yaml과 같은 형태).
+ * 까까바톡 게임쇼핑·게임 API 계약 (docs/openapi.yaml과 같은 형태).
  * 금액(원)은 bigint 정밀도를 지키려고 JSON에서 문자열로 주고받는다. 포인트는 안전 정수 범위의 number.
  */
 export type RoundStatus = 'ACTIVE' | 'WON' | 'BUSTED';

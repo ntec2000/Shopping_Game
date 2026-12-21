@@ -1,15 +1,16 @@
 {
-  "name": "까까바톡 쇼핑게임",
+  "name": "까까바톡 게임쇼핑",
   "short_name": "까까바톡",
-  "description": "게임하고 포인트 모아 동네 매장 할인권으로 바꾸는 까까바 흥정 게임쇼핑",
+  "description": "친구와 톡하고, 무료 게임으로 모은 포인트를 동네 가게 할인권으로 바꿔요",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#131316",
+  "background_color": "#ffffff",
   "theme_color": "#131316",
   "icons": [
     { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

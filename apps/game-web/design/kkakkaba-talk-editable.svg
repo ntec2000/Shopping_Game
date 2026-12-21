@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="324" height="108" viewBox="0 0 324 108" role="img" aria-labelledby="brand-title">
-  <title id="brand-title">까까바톡 쇼핑게임</title>
+  <title id="brand-title">까까바톡 게임쇼핑</title>
 
     <g id="symbol" fill="none" stroke-linecap="round" stroke-linejoin="round" inkscape:groupmode="layer" inkscape:label="01 까까바 심볼" transform="translate(3 2)" stroke-width="16">
       <path d="M10 14 H52 a12 12 0 0 1 12 12 V72" stroke="#30D1B4"/>
@@ -8,7 +8,7 @@
   <g id="brand" inkscape:groupmode="layer" inkscape:label="02 까까바톡" fill="#7950EA">
     <text x="124" y="46.93" font-family="Pretendard, sans-serif" font-size="52" font-weight="800" letter-spacing="0">까까바톡</text>
   </g>
-  <g id="shopping-game" inkscape:groupmode="layer" inkscape:label="03 쇼핑게임" fill="#7950EA">
-    <text x="124" y="97.93" font-family="Pretendard, sans-serif" font-size="52" font-weight="800" letter-spacing="0">쇼핑게임</text>
+  <g id="shopping-game" inkscape:groupmode="layer" inkscape:label="03 게임쇼핑" fill="#7950EA">
+    <text x="124" y="97.93" font-family="Pretendard, sans-serif" font-size="52" font-weight="800" letter-spacing="0">게임쇼핑</text>
   </g>
 </svg>

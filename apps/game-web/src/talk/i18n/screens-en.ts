@@ -20,7 +20,7 @@ export const screensEn: Record<string, string> = {
   '뒤로 가기': 'Back',
   '전체 메뉴': 'All menus',
   '주요 메뉴': 'Main menu',
-  '까까바 흥정 게임쇼핑': 'Kkakkaba Game Shopping',
+  '까까바톡 게임쇼핑': 'KKAKKABA Talk',
   '관리자': 'Admin',
   '본문 바로 가기': 'Skip to content',
   '대화에 초대했어요': 'Invited you to a chat',

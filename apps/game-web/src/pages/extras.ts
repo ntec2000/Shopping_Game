@@ -72,7 +72,7 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
   copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v.code); toast('초대 코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
   const share = h('button', { type: 'button', class: 'btn' }, '공유하기');
   share.hidden = !('share' in navigator);
-  share.addEventListener('click', () => { void navigator.share?.({ text: `까까바 흥정 게임쇼핑에서 같이 할인권 모아요! 초대 코드: ${v.code}` }).catch(() => {}); });
+  share.addEventListener('click', () => { void navigator.share?.({ text: `까까바톡 게임쇼핑에서 같이 할인권 모아요! 초대 코드: ${v.code}` }).catch(() => {}); });
   const input = h('input', { class: 'input', inputmode: 'text', maxlength: '8', autocomplete: 'off', placeholder: '친구 코드 8자리', 'aria-label': '친구 초대 코드' }) as HTMLInputElement;
   const go = claimBtn(v.redeemed ? '이미 코드를 넣었어요' : '코드 넣고 받기', v.redeemed, async () => {
     const r = await api.inviteRedeem(input.value); play('coin'); toast(`초대 보상 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();

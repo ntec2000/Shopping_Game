@@ -160,7 +160,7 @@ export function ownerPage(): Page {
         h('h3', {}, '경품'), h('ul', { class: 'own-list' }, ...d.prizes.map((p) => h('li', {}, `「${p.title}」 ${p.mode === 'RAFFLE' ? '응모' : '선착순'} ${p.claims}/${p.qty} `, tag(p.status)))),
         h('h3', {}, '타임세일'), h('ul', { class: 'own-list' }, ...d.timesales.map((t) => h('li', {}, `「${t.title}」 ${fmtWon(t.sale_price)} `, tag(t.status))))),
       d.reviews.list.length ? h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '후기')), h('ul', { class: 'own-list' }, ...d.reviews.list.map(replyRow))) : null,
-      h('p', { class: 'notice' }, '까까바 흥정 게임쇼핑은 거래 당사자가 아니에요. 광고·경품·타임세일 내용과 상품·서비스의 책임은 매장에 있어요.'));
+      h('p', { class: 'notice' }, '까까바톡 게임쇼핑은 거래 당사자가 아니에요. 광고·경품·타임세일 내용과 상품·서비스의 책임은 매장에 있어요.'));
   }
   void load();
   return pg;
