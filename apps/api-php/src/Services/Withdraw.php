@@ -16,6 +16,7 @@ final class Withdraw
 {
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
+        'kg_ad_views'=>'uid','kg_members'=>'uid',
         'kg_goal_members' => 'user_id', 'kg_goal_claims' => 'user_id', 'kg_goal_clips' => 'user_id',
         'kg_auction2_awards' => 'user_id',
         'kg_bonus_redeems' => 'user_id', 'kg_coupon_exchange_orders' => 'user_id', 'kg_coupon_holds' => 'user_id', 'kg_coupon_ledger' => 'user_id', 'kg_coupon_wallets' => 'user_id',
@@ -28,6 +29,11 @@ final class Withdraw
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_clicks.uid'=>'광고비 집계용으로 무작위 치환',
+        'kg_charged.uid'=>'결제 이력 무작위 치환', 'kg_pay_orders.uid'=>'결제 이력 무작위 치환',
+        'kg_pay_events.actor'=>'추가 전용 사건 기록의 내부 식별자 유지',
+        'kg_stream_bids.bidder'=>'입찰 기록 무작위 치환','kg_stream_sales.owner_id'=>'진행자 무작위 치환',
+        'kg_stream_sales.leader'=>'낙찰자 무작위 치환',
         'kg_hidden_gifts.shop_id' => '회원이 아닌 가게의 상품 노출 설정',
         'kg_shop_orders.shop_id' => '거래에 연결된 가게 번호',
         'kg_talk_shops.owner_id' => '무작위 번호로 바꾸고 가게와 방 연결 해제',
@@ -51,6 +57,9 @@ final class Withdraw
 
     private function checkShopOrders(string $uid): void
     {
+        if ($this->db->one("SELECT 1 FROM kg_stream_sales WHERE state='open' AND (owner_id=? OR leader=?) LIMIT 1 FOR UPDATE",[$uid,$uid])
+            || $this->db->one("SELECT 1 FROM kg_pay_orders WHERE uid=? AND state='checking' LIMIT 1 FOR UPDATE",[$uid]))
+            throw ApiError::conflict('PENDING','진행 중인 경매 또는 결제 확인이 있어요.');
         $this->db->all('SELECT id FROM kg_talk_shops WHERE owner_id=? ORDER BY id FOR UPDATE', [$uid]);
         if ($this->db->one("SELECT 1 FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id=o.shop_id
             WHERE (o.buyer_id=? OR o.recipient_id=? OR s.owner_id=?)
@@ -113,6 +122,12 @@ final class Withdraw
 
     private function wipe(string $u): void
     {
+        $alias=Game::uuid();
+        $this->db->run('DELETE c FROM kg_campaigns c JOIN kg_mall_shops s ON s.id=c.shop WHERE s.owner_id=?',[$u]);
+        foreach (['kg_charged.uid','kg_pay_orders.uid','kg_stream_bids.bidder','kg_stream_sales.owner_id','kg_stream_sales.leader','kg_clicks.uid'] as $field) {
+            [$table,$col]=explode('.',$field);
+            $this->db->run("UPDATE $table SET $col=? WHERE $col=?",[$alias,$u]);
+        }
         // 팀 완성 판정과 탈퇴가 엇갈리지 않도록 팀부터 잠근다.
         $this->db->all('SELECT t.id FROM kg_goal_teams t JOIN kg_goal_members m ON m.team_id = t.id WHERE m.user_id = ? ORDER BY t.id FOR UPDATE', [$u]);
         $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', ['gj:' . substr(hash('sha256', $u), 0, 33)]);
