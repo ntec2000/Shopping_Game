@@ -1,20 +1,22 @@
 import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
-import { fmtNum, fmtPoint, fmtWon, h, raw, toast } from '../ui/dom.ts';
+import { fmtNum, fmtPoint, h, raw, toast } from '../ui/dom.ts';
 import { adTop } from '../ui/ads.ts';
 import { routeOn, talkOnly } from '../ui/features.ts';
 import { installed, openInstall } from '../ui/install.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
-import { icQrCode, icSearch } from '../ui/icons.ts';
+import { icBell, icGift, icPlay, icQrCode, icSearch, icSlip, icStore, icUser } from '../ui/icons.ts';
+import '../talk/settings.css';
+import { pointPill } from '../ui/shell.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { openOnPhone } from '../ui/qr.ts';
 import { TALK } from '../talk/flag.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { strip } from './home-top.ts';
-import { client } from '../talk/session.ts';
+import { avatar, client } from '../talk/session.ts';
 import { mySummary, town } from '../talk/shop-list.ts';
 
 /** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
@@ -34,19 +36,23 @@ export function mePage(): Page {
   const el = h('div', { class: 'me' });
   async function load() {
     if (talkOnly()) { el.replaceChildren(quick(), grid(), links(), openOnPhone(), leaveBtn()); return; } // 쇼핑 서버의 포인트를 기다리지 않는다
-    el.replaceChildren(loading(3));
+    const c = TALK && client; el.replaceChildren(...(c ? mine(null, []) : [loading(3)]));
     try {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
-      el.replaceChildren(...(TALK ? [band(sum), ...mine(coupons.length), liveChips(), grid(), adTop(2), strip(), quick(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
-        links(), byCategory(sum), couponBox(sum, coupons),
+      el.replaceChildren(...(TALK ? [...mine(sum, coupons), quick(), band(sum), grid(), liveChips(), adTop(2), strip(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
+        links(), byCategory(sum), TALK && client && routeOn('#/shops') ? '' : couponBox(sum, coupons),
         openOnPhone(), leaveBtn());
-    } catch { el.replaceChildren(retryView(load)); }
+    } catch { el.replaceChildren(...(c ? [...mine(null, []), quick(), grid(), links(), retryView(load), openOnPhone(), leaveBtn()] : [retryView(load)])); }
   }
-  /** 단골 가게, 쿠폰, 이번 달 아낀 돈, 내 동네. 사장님이면 판매자센터로 바꾸는 단추 */
-  const mine = (coupons: number) => {
-    if (!client || !routeOn('#/shops')) return []; const x = mySummary(client), go = (href: string, k: string, v: string | Node) => h('a', { class: 'sc-kpi', href }, h('span', {}, k), h('b', { class: 'num' }, v));
-    return [h('section', { class: 'sc-kpis', 'aria-label': '내 요약' }, go('#/shops', '단골 가게', `${x.fans}곳`), go('#/wallet', '쿠폰', `${coupons}장`), go('#/bookings', '이번 달 아낀 돈', fmtWon(x.saved)), go('#/shops', '내 동네', town() ? raw(town()) : '정하기')), h('a', { class: 'btn btn--ghost btn--block', href: '#/shop-center' }, x.owner ? '사장님 화면으로 바꾸기' : '내 가게 열기'),
-      h('section', { class: 'sheet' }, h('h2', {}, '설정 한눈에'), ...([['#/my-info', '전화번호', '가게와 다른 회원에게 보이지 않아요'], ['#/inbox', '알림', 'Notification' in window && Notification.permission === 'granted' ? '이 기기에서 받는 중' : '이 기기에서 꺼져 있어요'], ['#/interests', '맞춤 광고', '관심사와 광고 받기 정하기']] as const).map(([href, k, v]) => h('a', { class: 'me__link', href }, h('b', {}, k), h('small', {}, v))))];
+  /** 시안의 마이 차례: 프로필, 리워드·교환, 사장님 모드, 단골가게·보유 쿠폰·이번 달 절약, 내 쿠폰, 설정 요약 */
+  const mine = (sum: RewardSummary | null, coupons: Coupon[]): HTMLElement[] => {
+    const c = client; if (!c || !routeOn('#/shops')) return []; const x = mySummary(c), go = (href: string, v: string, k: string) => h('a', { href }, h('b', { class: 'num' }, v), h('span', {}, k));
+    const owner = h('input', { type: 'checkbox', role: 'switch', checked: false, onchange: () => { location.hash = '#/shop-center'; } }), row = (href: string, ic: () => SVGElement, k: string, w: string, v: string | Node) => h('a', { class: 'd-row', href }, ic(), h('span', {}, h('b', {}, k), h('small', {}, w)), h('strong', {}, v));
+    return [h('button', { class: 'd-sheet d-me', type: 'button', onclick: () => void import('./talk.ts').then((t) => t.openProfile(c)) }, avatar(c.me.name, c.me.avatar, c.session.userId), h('span', {}, h('b', {}, raw(c.me.name)), h('small', {}, town() ? raw(`${town()} · `) : null, '까까바 멤버'))),
+      h('div', { class: 'd-sheet d-rows' }, h('a', { class: 'd-row', href: '#/perks' }, icGift(), h('span', {}, h('b', {}, '리워드·교환'), h('small', { class: 'num' }, sum ? `포인트 ${fmtPoint(sum.points)} · 할인권 ${fmtNum(sum.coupons)}장` : '포인트와 할인권 모으고 바꾸기')), raw('›')), h('a', { class: 'd-row', href: '#/gifts' }, icGift(), h('span', {}, h('b', {}, '보낸·받은 선물함'), h('small', {}, '친구가 보낸 선물과 내가 보낸 선물')), raw('›'))),
+      h('label', { class: 'd-sheet set-flip' }, h('span', {}, h('b', {}, '사장님(제휴점) 모드'), h('small', {}, x.owner ? '켜면 판매자센터가 열려요. 오늘의 타임특가를 직접 톡으로 보내요.' : '켜면 내 가게를 열고 오늘의 타임특가를 직접 톡으로 보낼 수 있어요.')), owner),
+      h('nav', { class: 'd-kpi', 'aria-label': '내 요약' }, go('#/shops', fmtNum(x.fans), '단골가게'), go('#/wallet', sum ? fmtNum(coupons.length) : '-', '보유 쿠폰'), go('#/bookings', fmtNum(x.saved), '이번 달 절약(원)')), ...(sum ? [couponBox(sum, coupons)] : []),
+      h('section', { class: 'd-sheet d-rows' }, h('h2', {}, '설정 요약'), row('#/settings', icBell, '알림', '새 메시지, 특가, 주문 알림', 'Notification' in window && Notification.permission === 'granted' ? '받는 중' : '꺼짐'), row('#/my-info', icUser, '전화번호 보호', '가게와 다른 회원에게 보이지 않아요', '켜짐'), row('#/shops', icStore, '위치', '동네 특가 기준', town() ? raw(town()) : '정하기'), row('#/pay', icSlip, '결제수단', '결제사와 계약한 뒤 열려요', '준비 중'), row('#/interests', icPlay, '맞춤 광고', '관심사와 광고 받기', '정하기'))];
   };
   const quick = () => h('section', { class: 'sheet inv-quick' }, installed() ? null : h('button', { class: 'btn btn--block', type: 'button', onclick: () => void openInstall() }, '바탕화면에 아이콘 만들기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/join' }, '초대 코드 넣기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/help' }, '불편한 점 알리기'));
   /** 톡 앱: 포인트 띠와 아이콘 10개 */
@@ -106,5 +112,5 @@ export function mePage(): Page {
   void load();
   if (!TALK) return { el, title: '내 정보' };
   const code = () => void import('./talk.ts').then((x) => x.openMyCode()).catch(() => toast('QR을 열지 못했어요. 다시 눌러 주세요.', 'err'));
-  return { el, title: '마이', tools: [h('a', { class: 'icon-btn', href: '#/menu', 'aria-label': '전체 메뉴에서 찾기' }, icSearch()), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '내 친구 추가 QR', onclick: code }, icQrCode())] };
+  return { el, title: '마이', tools: [...(routeOn('#/shops') ? [pointPill] : []), h('a', { class: 'icon-btn', href: '#/menu', 'aria-label': '전체 메뉴에서 찾기' }, icSearch()), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '내 친구 추가 QR', onclick: code }, icQrCode())] };
 }

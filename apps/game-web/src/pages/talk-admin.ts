@@ -29,8 +29,8 @@ interface Sale { room: string; owner: string; name: string; wait: number; at: nu
 type Ask = Help & { user: string };
 interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
-type Tab = 'home' | 'members' | 'codes' | 'reports' | 'helps' | 'sales' | 'shops' | 'notices' | 'policy' | 'admins';
-const TABS: [Tab, string][] = [['home', '현황'], ['members', '회원'], ['codes', '초대 코드'], ['reports', '신고'], ['helps', '도움 요청'], ['shops', '가게와 대화방'], ['sales', '가게 실적'], ['notices', '공지'], ['policy', '정책'], ['admins', '관리자']];
+type Tab = 'home' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'helps' | 'admins';
+const TABS: [Tab, string][] = [['home', '대시보드'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['helps', '도움 요청'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
 const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
@@ -67,13 +67,14 @@ export function talkAdminPage(): Page {
     const again = async () => { await load(); await draw(); };
     const to = (k: Tab) => () => { tab = k; void draw(); };
 
+    const tile = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
+    const tips = () => sheet('답장 조언 (최근 7일)', h('div', { class: 'sc-kpis' }, tile('보여 준 횟수', st.tips.show), tile('문구를 고른 횟수', st.tips.pick), tile('AI에게 부탁한 횟수', st.tips.ai), tile('바로 가기를 누른 횟수', st.tips.link)), note('누가 썼는지는 남기지 않고 횟수만 세요.'));
     const home = () => {
       const p = readPolicy(st.policy), week = st.week, top = Math.max(1, ...(week ?? [])), today = new Date(Date.now() + 9 * 3_600_000).getUTCDay(), kpi = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
-      const todo = ([['처리할 신고', open(), 'reports'], ['답할 도움 요청', st.helpsWaiting, 'helps'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
+      const todo = ([['처리할 신고', open(), 'members'], ['답할 도움 요청', st.helpsWaiting, 'helps'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
       return [sheet('처리할 일', ...(todo.length ? todo.map(([t, n, k]) => h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to(k) }, h('span', {}, h('span', {}, t), raw(` ${n}`)))) : [note('지금 처리할 일이 없어요.')])),
         h('div', { class: 'sc-kpis' }, kpi('전체 회원', st.server.users), kpi('오늘 쓴 사람', st.today), kpi('대화방', st.server.rooms), kpi('오늘 AI 사용', p.ai ? st.aiToday : 0), kpi('올린 파일', st.server.mediaMb, 'MB'), kpi('들어온 신고', st.reports?.length ?? null)),
         sheet('최근 7일 새 회원', week ? h('ol', { class: 'sc-bars' }, ...week.map((n, i) => h('li', { 'data-now': i === 6 ? '1' : undefined }, h('small', {}, raw(num(n))), h('i', { 'aria-hidden': 'true', style: `height:${Math.max(2, n / top * 96)}px` }), h('span', {}, i === 6 ? '오늘' : WEEK[(today + 1 + i) % 7]!)))) : note('숫자를 불러오지 못했어요.')),
-        sheet('답장 조언 (최근 7일)', h('div', { class: 'sc-kpis' }, kpi('보여 준 횟수', st.tips.show), kpi('문구를 고른 횟수', st.tips.pick), kpi('AI에게 부탁한 횟수', st.tips.ai), kpi('바로 가기를 누른 횟수', st.tips.link)), note('누가 썼는지는 남기지 않고 횟수만 세요.')),
         note('주문, 배달, 선물, 예약은 손님과 가게의 대화 안에만 있어서 관리자도 볼 수 없어요. 문제가 생긴 주문은 도움 요청으로 들어와요.')];
     };
     const members = () => {
@@ -143,7 +144,7 @@ export function talkAdminPage(): Page {
     /** 배너와 기획전. 0039 서버부터, 없으면 숨는다 */
     const showBox = () => { const box = h('div', { hidden: true }); void import('./mall-show.ts').then((x) => x.showcaseBox()).then((el) => { box.replaceChildren(el); box.hidden = false; }).catch(() => {}); return box; };
     /** 세 곳(쇼핑몰, 매장, 톡 가게)의 주문을 한 줄로. 손님, 주소, 메모는 서버가 보내지 않는다 */
-    const orderBox = () => {
+    const orderBox = (only?: 'gift' | 'trip') => {
       type Row = { source: string; id: string; shop: string | null; channel: string; state: string; total: number; created: number };
       const FROM: Record<string, string> = { mall: '쇼핑몰', store: '매장', talk: '톡 가게' }, WAY: Record<string, string> = CHANNELS;
       const STATES: Record<string, string> = { ...ORDER_STATUS, rejected: '거절', cooking: '만드는 중', done: '이용을 마쳤어요', refunded: '환불 끝' }, money = (n: number) => `${n.toLocaleString(locale())}원`;
@@ -153,20 +154,26 @@ export function talkAdminPage(): Page {
         const my = ++asked, q = new URLSearchParams({ limit: '50', offset: String(offset) }); if (source.value) q.set('source', source.value); if (state.value) q.set('state', state.value);
         const r = await api.raw<{ rows: Row[]; next: number | null }>('GET', `/v1/mall/review/orders?${q}`); if (my !== asked) return;
         const seen = r.rows.some((o) => o.state === 'returning') ? await (await import('./mall-review.ts')).returnsSeen() : null; if (my !== asked) return;
-        const rows = r.rows.map((o) => h('li', { class: 'adm-row' }, h('b', {}, raw(o.shop || '-')), h('small', {}, h('span', {}, FROM[o.source] ?? o.source), raw(' · '), h('span', {}, WAY[o.channel] ?? o.channel), raw(` · ${when(o.created)}`)), h('b', {}, money(o.total)), tag(STATES[o.state] ?? o.state, ['returning', 'exchanging', 'placed'].includes(o.state) ? 'wait' : o.state === 'canceled' ? 'stop' : 'ok'), !seen || o.state !== 'returning' ? null : seen.has(`${o.source}|${o.id}`) ? tag('처리 중', 'open') : o.source === 'store' ? null : h('div', { class: 'adm-acts' }, actBtn('반품 살펴보기', 'btn--ghost btn--sm', async () => { if (await (await import('./mall-review.ts')).takeReturn(o.source, o.id)) await load(0); }))));
+        const rows = r.rows.filter((o) => !only || o.channel === only).map((o) => h('li', { class: 'adm-row' }, h('b', {}, raw(o.shop || '-')), h('small', {}, h('span', {}, FROM[o.source] ?? o.source), raw(' · '), h('span', {}, WAY[o.channel] ?? o.channel), raw(` · ${when(o.created)}`)), h('b', {}, money(o.total)), tag(STATES[o.state] ?? o.state, ['returning', 'exchanging', 'placed'].includes(o.state) ? 'wait' : o.state === 'canceled' ? 'stop' : 'ok'), !seen || o.state !== 'returning' ? null : seen.has(`${o.source}|${o.id}`) ? tag('처리 중', 'open') : o.source === 'store' ? null : h('div', { class: 'adm-acts' }, actBtn('반품 살펴보기', 'btn--ghost btn--sm', async () => { if (await (await import('./mall-review.ts')).takeReturn(o.source, o.id)) await load(0); }))));
         if (offset) list.append(...rows); else set(list, ...(rows.length ? rows : [note('맞는 주문이 없어요.')]));
         set(more, r.next === null ? null : actBtn('더 보기', 'btn--ghost btn--sm', () => load(r.next!))); box.hidden = false;
       };
-      set(box, sheet('전체 주문', h('div', { class: 'ml-two' }, source, state), list, more)); void load(0).catch(() => { /* 옛 서버나 권한이 없으면 숨긴다 */ }); return box;
+      set(box, sheet(only === 'gift' ? '선물 주문 · 수락 내역' : only === 'trip' ? '여행 예약 관제' : '전체 주문', h('div', { class: 'ml-two' }, source, state), list, more)); void load(0).catch(() => { /* 옛 서버나 권한이 없으면 숨긴다 */ }); return box;
     };
     /** 셈, 할인권 집계, 막은 적립. 0042 서버부터, 없으면 칸마다 숨는다 */
-    const reviewBox = () => { const box = h('div', { class: 'gd-page adm', style: 'padding:0' }); void import('./mall-review.ts').then((x) => box.replaceChildren(...x.reviewBoxes())).catch(() => {}); return box; };
+    const reviewBox = (k: 'moneyBoxes' | 'couponBoxes' | 'blockBoxes') => { const box = h('div', { class: 'gd-page adm', style: 'padding:0' }); void import('./mall-review.ts').then((x) => box.replaceChildren(...x[k]())).catch(() => {}); return box; };
+    /** 서버가 답하면 채우는 칸 */
+    const roomsBox = (fill: (r: Rooms) => HTMLElement) => { const box = h('div', {}); void ask<Rooms>(c, { do: 'rooms' }).then((r) => { box.replaceChildren(fill(r)); }, () => {}); return box; };
+    const ads = () => [sheet('광고 캠페인', note('매장 광고는 사장님 화면에서 신청하고, 쇼핑몰 배너와 기획전은 아래에서 올려요. 대화방 글에는 광고를 붙이지 않아요.'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), showBox(), reviewBox('blockBoxes')];
+    const coupons = () => [reviewBox('couponBoxes'), note('할인권을 가상자산으로 바꾸는 교환은 두지 않아요. 포인트는 까까바 앱으로만 보내요.')];
+    const gifts = () => [roomsBox((r) => sheet('선물 상품', note('가게마다 선물할 수 있는 상품을 켜고 꺼요. 이미 받은 선물은 그대로예요.'), r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('div', { class: 'adm-acts' }, featureOn('shoporders') ? actBtn('노출 정하기', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.'))), orderBox('gift')];
+    const aiTrip = () => [tips(), orderBox('trip'), sheet('AI 조언 정책', note('AI 기능을 켜고 끄는 일과 답장 조언 낱말은 공지 · 정책 설정에서 정해요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '공지 · 정책 설정 열기'))];
     const shops = () => {
       const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn;
       void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
         await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const why = state === 'hold' ? prompt(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 되고, 단골과의 대화와 받은 주문은 그대로예요. 사장님에게 보여 줄 이유를 적어 주세요.')) : ''; if (why === null) return; await ask(c, { do: 'shop', room: s.room, state, why: why.slice(0, 200) }); toast('가게 상태를 바꿨어요.'); await again(); });
         set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null, featureOn('shoporders') ? actBtn('선물 상품', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.')),
-          mallBox(), showBox(), orderBox(), reviewBox(), sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.')));
+          mallBox(), orderBox());
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
     };
@@ -213,12 +220,15 @@ export function talkAdminPage(): Page {
       return sheet('2단계 인증', box);
     };
     const codes = () => [sheet('초대 코드', note('링크를 받은 사람은 가입한 뒤 나와 친구가 되고, 고른 단톡방에 바로 들어가요. 받은 사람이 다른 곳에 퍼뜨리지 않게 사람 수와 날짜를 알맞게 정해 주세요.'), codeBox(c, [...c.rooms.values()].filter((r) => !r.invite && isChat(r) && !r.encrypted && !!r.title.trim() && Object.values(r.members).some((m) => m.membership === 'join')), true))];
-    const SHOW = { home, members, codes, reports, helps, sales, shops, notices, policy, admins };
+    const SHOW: Record<Tab, () => Child[]> = { home, helps, shops, admins, ads, coupons, gifts, ai: aiTrip,
+      members: () => [...members(), roomsBox((r) => sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.'))), ...reports(), ...codes()],
+      sales: () => [...sales(), reviewBox('moneyBoxes'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '수수료율 정하기')],
+      policy: () => [...notices(), ...policy()] };
     const draw = async () => {
       turn++;
       if (!view.role) { set(root, sheet('관리자', h('p', {}, '관리자만 볼 수 있는 화면이에요.'))); return; }
       const left = head.firstElementChild?.scrollLeft ?? 0;
-      set(head, pills('관리자 메뉴', TABS.map(([k, t]) => [k, t, k === 'reports' ? open() : k === 'helps' ? st.helpsWaiting : k === 'shops' ? st.shopsWaiting : 0] as const), tab, (k) => to(k)())); set(body, ...SHOW[tab]()); head.firstElementChild!.scrollLeft = left;
+      set(head, pills('관리자 메뉴', TABS.map(([k, t]) => [k, t, k === 'members' ? open() : k === 'helps' ? st.helpsWaiting : k === 'shops' ? st.shopsWaiting : 0] as const), tab, (k) => to(k)())); set(body, ...SHOW[tab]()); head.firstElementChild!.scrollLeft = left;
       head.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     set(root, note('불러오는 중'));

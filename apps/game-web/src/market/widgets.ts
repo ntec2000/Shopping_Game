@@ -1,7 +1,9 @@
 /** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 레벨 배지, 운영사 정보 */
 import { api } from '../api/index.ts';
-import { fmtWon, h, raw, toast, withBusy, tr, locale } from '../ui/dom.ts';
-import { featureOn } from '../ui/features.ts';
+import { fmtWon, h, prefersReducedMotion, raw, toast, withBusy, tr, locale } from '../ui/dom.ts';
+import { featureOn, routeOn } from '../ui/features.ts';
+import { icBack } from '../ui/icons.ts';
+import { TALK } from '../talk/flag.ts';
 import { openModal, modalOpen } from '../ui/modal.ts';
 import { showError } from '../pages/common.ts';
 import { BIZ_PAGE, CO } from '../company.ts';
@@ -166,7 +168,12 @@ export function levelBadge(): HTMLElement {
 /** 하단 운영사 정보 (전자상거래법 사이버몰 운영자 표시) */
 let companyCache: Promise<Company | null> | null = null;
 /** 푸터 (v13): 로고·바로가기 묶음·운영사 정보·약관·오픈 소스 표기·맨 위로 */
-const FOOT_LINKS: [string, [string, string][]][] = [
+const FOOT_LINKS: [string, [string, string][]][] = TALK ? [
+  ['톡', [['#/talk', '채팅'], ['#/friends', '친구'], ['#/club', '커뮤니티'], ['#/shops?do=ask', '견적 요청']]],
+  ['동네 가게', [['#/shops', '가게 찾기'], ['#/mall', '쇼핑몰'], ['#/live', '실시간 경매'], ['#/shop-center', '판매자센터']]],
+  ['리워드', [['#/perks', '포인트 모으기'], ['#/play', '게임'], ['#/exchange', '포인트 보내기'], ['#/history', '적립 내역']]],
+  ['고객 지원', [['#/notices', '공지사항'], ['#/help', '도움 요청'], ['#/settings', '설정'], ['#/ad-info', '매장 광고 안내']]],
+] : [
   ['즐길거리', [['#/lotto', '로또 행운 번호'], ['#/fortune', '오늘의 운세'], ['#/events', '공연·행사'], ['#/trivia', '상식 퀴즈']]],
   ['게임', [['#/play?tab=adv', '고급 게임'], ['#/play?tab=casino', '카지노 (재미)'], ['#/play?tab=board', '보드·카드'], ['#/play?tab=point', '포인트 게임']]],
   ['쇼핑', [['#/live', '실시간 경매'], ['#/bid', '실시간 입찰'], ['#/nearby', '동네 매장'], ['#/ranking', '랭킹']]],
@@ -185,21 +192,23 @@ export function legalLinks(): HTMLElement {
   void company().then((c) => { if (c) links.replaceChildren(...legal(c.company)); });
   return h('section', { class: 'talk-corp', 'aria-label': '회사 정보' }, links, companyLine());
 }
+const corp = () => h('dl', { class: 'xf__corp' }, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['주소', CO.address], ['고객센터', CO.phone], ['이메일', CO.email]].filter(([, v]) => v).flatMap(([t, v]) => [h('dt', {}, t!), h('dd', {}, raw(v!))]));
 export function companyFooter(): HTMLElement {
   const info = h('div', { class: 'xf__info' });
-  const top = h('button', { class: 'xf__top', type: 'button', 'aria-label': '맨 위로' }, '↑');
+  const top = h('button', { class: 'xf__top', type: 'button', 'aria-label': '맨 위로' }, icBack());
   top.addEventListener('click', () => {
-    const main = document.querySelector<HTMLElement>('.main');
-    if (main && main.scrollHeight > main.clientHeight) main.scrollTo({ top: 0, behavior: 'smooth' });
-    else window.scrollTo({ top: 0, behavior: 'smooth' });
+    const main = document.querySelector<HTMLElement>('.main'), to = { top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' } as const;
+    if (main && main.scrollHeight > main.clientHeight) main.scrollTo(to); else window.scrollTo(to);
   });
   const el = h('footer', { class: 'xf', 'aria-label': '사이트 정보' },
-    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑', loading: 'lazy' }), h('p', {}, '동네 매장 할인을 게임처럼. 흥정하고, 즐기고, 아껴요.'), top),
-    h('nav', { class: 'xf__cols', 'aria-label': '바로가기' }, ...FOOT_LINKS.map(([t, ls]) => h('div', {}, h('b', {}, t), ...ls.map(([href, name]) => h('a', { href }, name))))),
+    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑', loading: 'lazy' }), h('p', {}, '친구와 톡하고, 놀면서 모은 포인트로 동네 가게에서 아껴요.'), top),
+    h('nav', { class: 'xf__cols', 'aria-label': '바로가기' }, ...FOOT_LINKS.map(([t, ls]) => h('div', {}, h('b', {}, t), ...ls.filter(([href]) => routeOn(href.split('?')[0]!)).map(([href, name]) => h('a', { href }, name))))),
     info,
-    h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
-    h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.'));
-  const fill = (c: Company | null) => info.replaceChildren(h('p', {}, h('b', {}, c?.appName ?? '까까바')), companyLine(), h('p', {}, c?.notParty ?? NOT_PARTY), h('p', { class: 'xf__legal' }, ...legal(c?.company)));
+    h('details', {}, h('summary', {}, '이용 안내와 오픈 소스'),
+      h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
+      h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.')),
+    h('p', { class: 'xf__copy' }, raw(`© ${new Date().getFullYear()} ${CO.name}`)));
+  const fill = (c: Company | null) => info.replaceChildren(h('p', { class: 'xf__legal' }, ...legal(c?.company)), corp(), h('p', { class: 'xf__fine' }, c?.notParty ?? NOT_PARTY));
   fill(null); void company().then((c) => { if (c) fill(c); });
   return el;
 }

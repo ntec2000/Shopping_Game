@@ -2,8 +2,9 @@
  * 홈 첫 화면 위쪽 (v13): 날씨·경매 시계 칩 → 로또 행운 번호(추첨기) → 오늘의 운세·지난 당첨번호 → 오늘의 즐길거리 그림 타일.
  */
 import { api } from '../api/index.ts';
-import { fmtWon, h, raw, tr } from '../ui/dom.ts';
-import { icGift, icSearch } from '../ui/icons.ts';
+import { h, raw, set, tr } from '../ui/dom.ts';
+import { icGift, icHome, icon, icSearch, icStore } from '../ui/icons.ts';
+import { dealTile, town } from '../ui/deal-tile.ts';
 import { adCarousel } from '../ui/ads.ts';
 import { featureOn } from '../ui/features.ts';
 import type { Sale } from '../market/types.ts';
@@ -87,27 +88,36 @@ function tiles(list = ENJOY, label = '오늘의 즐길거리'): HTMLElement {
 
 /** 카드 뉴스 한 줄. 첫 화면을 늦추지 않게 나중에 받는다 */
 export const strip = () => { const box = h('div', {}); void import('./cards.ts').then((m) => { box.append(m.cardStrip()); }, () => {}); return box; };
-/** 톡 앱 쇼핑 첫 화면 위쪽: 찾기 칸 → 넘기는 배너 → 두 줄 아이콘 → 할인권 → 옆으로 넘기는 상품 → 기획 띠 */
+/** 시안의 업종 여덟 칸 */
+const pin = icon('M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z', 'M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'), down = icon('M7 10l5 5 5-5'), wrench = icon('M15 4a5 5 0 0 0-5 6.5L4 16.5 7.5 20l6-6A5 5 0 0 0 20 8l-3 3-3.5-.5L13 7z'), building = icon('M5 20V5h9v15', 'M14 10h5v10', 'M3 20h18', 'M8 9h3', 'M8 13h3');
+const box = icon('M4 8l8-4 8 4v8l-8 4-8-4z', 'M4 8l8 4 8-4', 'M12 12v8');
+const truck = icon('M3 6h11v10H3z', 'M14 9h4l3 3v4h-7', 'M7 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', 'M17 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'), fork = icon('M7 3v18', 'M4 3v5a3 3 0 0 0 6 0V3', 'M17 21V3c-3 2-3 8 0 10');
+const KINDS: [string, string, () => SVGElement][] = [['food', '음식', fork], ['truck', '푸드트럭', truck], ['market', '전통시장', icStore], ['move', '이사/인테리어', wrench], ['repair', '에어컨수리', icon('M12 3v18', 'M4 7.5l16 9', 'M20 7.5l-16 9')], ['sport', '필라테스', icon('M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', 'M4 9l8 1 8-1', 'M12 10v5', 'M8 21l4-6 4 6')], ['home', '부동산', building], ['home', '원룸임대', icHome]];
+/** 톡 앱 홈. 시안 차례 그대로: 동네, 특가 배너, 업종 여덟 칸, 동네 인기 특가. 쇼핑몰은 그 아래에 둔다 */
 function shopTop(): HTMLElement {
-  const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 });
-  const find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
-  find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
-  const row = h('div', { class: 'k-picks' }), picks = h('section', { hidden: true, 'aria-labelledby': 'k-picks' }, h('h2', { class: 'k-h', id: 'k-picks' }, '오늘 놓치기 아까운 상품'), row);
+  const place = h('span', {}, town() ? raw(town()) : '내 동네 정하기'), where = h('button', { class: 'd-town', type: 'button', onclick: () => void import('./shops.ts').then((s) => s.townForm(() => { set(place, town() ? raw(town()) : '내 동네 정하기'); void fill(); })) }, pin(), place, down());
+  const ban = h('div', {}, adCarousel('top')), grid = h('div', { class: 'd-grid' }), more = h('a', { href: '#/shops' }, '누르면 매장 톡이 바로 열려요');
   const sales = featureOn('timesale') ? api.raw<{ sales: Sale[] }>('GET', '/v1/timesales').then((x) => x.sales, () => [] as Sale[]) : Promise.resolve([] as Sale[]);
-  void Promise.all([loadStores(), sales]).then(([{ stores }, sale]) => {
-    const card = (id: string | null, pic: HTMLElement, name: string, store: string | null, price: HTMLElement, pct = 0) => h('a', { class: 'k-pick', href: id ? `#/store/${id}` : '#/stores' }, h('span', { class: 'k-pick__p' }, pic, pct ? h('i', { class: 'num' }, `세일 ${pct}%`) : null), h('span', { class: 'k-pick__n' }, raw(name)), price, store ? h('small', {}, raw(store)) : null);
+  const goods = Promise.all([loadStores(), sales]).then(([{ stores }, sale]) => {
     const day = stores.length ? Math.floor(Date.now() / 86_400_000) % stores.length : 0, turn = [...stores.slice(day), ...stores.slice(0, day)]; // 날마다 다른 매장부터
-    const list = [ // 할인 표시는 매장이 등록한 타임세일에만
-      ...sale.slice(0, 6).map((t) => { const s = stores.find((x) => x.id === t.storeId); return card(t.storeId, productArt(s?.items.find((i) => i.img && t.title.includes(i.name)) ?? { id: '', name: t.title, price: 0, emoji: '🏷️' }, s?.hue ?? 70), t.title, t.storeName, h('b', { class: 'num is-sale' }, h('s', {}, fmtWon(t.normalPrice)), ' ', fmtWon(t.salePrice)), t.pct); }),
-      ...[0, 1, 2].flatMap((n) => turn.flatMap((s) => s.items[n]?.img ? [card(s.id, productArt(s.items[n]!, s.hue), s.items[n]!.name, s.name, h('b', { class: 'num' }, fmtWon(s.items[n]!.price)))] : [])),
-    ].slice(0, 14);
-    picks.hidden = !list.length; row.replaceChildren(...list);
-  }).catch(() => {});
-  const near = h('div', {}); // 판매자가 알리는 자리. 첫 화면을 늦추지 않게 나중에 받는다
-  void Promise.all([import('./shops.ts'), import('../talk/session.ts')]).then(async ([s, t]) => { if (t.client) near.append(await s.homeShops(t.client)); }).catch(() => {});
-  return h('div', { class: 'k-shop' }, find, adCarousel('top'), near, tiles(SHOP, '쇼핑 바로가기'),
-    h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')),
-    picks, strip(), h('a', { class: 'k-band', href: '#/haggle' }, emoji3d('🍜', 72), h('span', {}, h('small', {}, '흥정 경매'), h('b', {}, '말만 잘하면 더 싸게')), emoji3d('🎁', 72)));
+    return [ // 할인 표시는 매장이 등록한 타임세일에만
+      ...sale.slice(0, 6).map((t) => { const s = stores.find((x) => x.id === t.storeId); return dealTile({ href: `#/store/${t.storeId}`, kind: '', pic: productArt(s?.items.find((i) => i.img && t.title.includes(i.name)) ?? { id: '', name: t.title, price: 0, emoji: '🏷️' }, s?.hue ?? 70), tag: '타임세일', hot: true, shop: t.storeName ?? '', name: t.title, now: t.salePrice, was: t.normalPrice }); }),
+      ...[0, 1, 2].flatMap((n) => turn.flatMap((s) => s.items[n]?.img ? [dealTile({ href: `#/store/${s.id}`, kind: '', pic: productArt(s.items[n]!, s.hue), shop: s.name, name: s.items[n]!.name, now: s.items[n]!.price })] : []))].slice(0, 14);
+  }).catch(() => [] as HTMLElement[]);
+  // 판매자가 알리는 자리. 첫 화면을 늦추지 않게 나중에 받고, 가게 특가가 적으면 매장 상품으로 채운다
+  const fill = async () => {
+    const [near, items] = await Promise.all([Promise.all([import('./shops.ts'), import('../talk/session.ts')]).then(([s, t]) => t.client ? s.homeShops(t.client) : null).catch(() => null), goods]);
+    if (near?.banners.length) set(ban, h('div', { class: 'd-ban', role: 'group', 'aria-label': '오늘의 동네 특가' }, ...near.banners));
+    const list = [...near?.cards ?? [], ...items].slice(0, 8); set(grid, ...(list.length ? list : [h('p', { class: 'muted' }, '아직 문을 연 가게가 없어요. 첫 가게를 열어 보세요.')]));
+  };
+  void fill();
+  const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
+  find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
+  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
+    h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more), grid,
+    h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기'), h('a', { class: 'btn btn--ghost', href: '#/shop-center' }, '내 가게 알리기')),
+    h('div', { class: 'd-h' }, h('h2', {}, '쇼핑과 즐길거리'), h('a', { href: '#/menu' }, '전체 메뉴')), find, tiles(SHOP, '쇼핑 바로가기'),
+    h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')), strip());
 }
 
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],

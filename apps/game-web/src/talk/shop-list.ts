@@ -29,7 +29,7 @@ export function shopRow(c: MatrixClient, r: Room, s: Shop, pick: Show): HTMLElem
   const stop = d || pick !== 'all' ? null : stopNow(s, Date.now()), what = stop ? h('small', { class: 'sh-state' }, h('b', {}, '서는 곳'), raw(` ${stop.place} · ${whenText(stop.from)}`)) : d ? h('small', { class: 'sh-state' }, h('b', {}, d.goal ? tr('{0}/{1}명 참여').replace('{0}', fmtNum(joinedIn(r, d.id))).replace('{1}', fmtNum(d.goal)) : tr('특가')), raw(` ${d.title} ${fmtWon(d.now)} · ${whenText(d.until)}`), ' 마감') : h('small', {}, pick === 'deal' ? '지금은 특가가 없어요' : raw(r.msgs.at(-1)?.body.slice(0, 120) ?? s.area));
   const face = stateOf(r, 'm.room.avatar').url;
   return h('li', { class: `talk-list-entry${r.unread ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: `#/shops/${encodeURIComponent(r.id)}` }, avatar(r.title, typeof face === 'string' && face ? face : undefined, r.id),
-    h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(r.title)), h('span', { class: 'inv-tag' }, ownerOf(r) === c.session.userId ? '내 가게' : '단골')), what), h('span', { class: 'talk-row__m num' }, time(lastTs(r)), r.unread ? h('i', { class: 'k-n num', 'aria-label': `안 읽은 메시지 ${r.unread}개` }, r.unread > 99 ? '99+' : fmtNum(r.unread)) : null)));
+    h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(r.title)), ownerOf(r) === c.session.userId ? h('span', { class: 'inv-tag' }, '내 가게') : h('span', { class: 'talk-kind', 'data-k': d?.goal ? 'group' : s.cat === 'truck' ? 'truck' : 'deal' }, d?.goal ? '공구톡방' : s.cat === 'truck' ? '푸드트럭' : '단골특가')), what), h('span', { class: 'talk-row__m num' }, time(lastTs(r)), r.unread ? h('i', { class: 'k-n num', 'aria-label': `안 읽은 메시지 ${r.unread}개` }, r.unread > 99 ? '99+' : fmtNum(r.unread)) : null)));
 }
 export const dealCount = (shops: Map<string, Shop>, team: boolean) => [...shops.values()].reduce((n, s) => n + liveDeals(s, Date.now()).filter((d) => !!d.goal === team).length, 0);
 
@@ -76,9 +76,7 @@ export function talkStrip(c: MatrixClient, shops: ReadonlyMap<string, Shop>): HT
 }
 
 /* ── 내 동네와 마이의 요약 ── */
-const TOWN = 'kkb-town';
-export const town = () => { try { return localStorage.getItem(TOWN) ?? ''; } catch { return ''; } };
-export const setTown = (t: string) => { try { if (t) localStorage.setItem(TOWN, t); else localStorage.removeItem(TOWN); } catch { /* 저장소를 쓸 수 없는 환경 */ } };
+export { setTown, town } from '../ui/deal-tile.ts';
 /** 내가 단골인 가게 수, 이번 달에 특가로 아낀 돈(확정된 예약만), 내 가게가 있는지 */
 export function mySummary(c: MatrixClient): { fans: number; saved: number; owner: boolean } {
   const me = c.session.userId, d = new Date(), from = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), ids = [...myShopsIn(c).keys()], owned = ids.filter((id) => ownerOf(c.rooms.get(id)!) === me).length;

@@ -1,0 +1,19 @@
+.set { display: grid; gap: 4px; }
+.set-me { display: flex; align-items: center; gap: 12px; padding: 8px 0 16px; }
+.set-face { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; } .set-face .talk-av { width: 58px; height: 58px; font-size: 1.375rem; }
+.set-face i { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--ink); font-style: normal; font-size: .875rem; }
+.set-find { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 22px; background: var(--surface-2); } .set-find .inp { flex: 1; min-width: 0; margin: 0; border: 0; background: none; }
+.set-list { padding: 4px 0; } .set-list + .set-list { border-top: 1px solid var(--line); }
+.set-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 54px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.set-list .set-row + .set-row { border-top: 1px solid var(--line); } .set-row[hidden] { display: none; }
+.set-row svg { flex: none; width: 24px; height: 24px; } .set-row span { display: grid; min-width: 0; } .set-row b { font-weight: 500; } .set-row small { color: var(--ink-3); font-size: .8125rem; }
+.set-in h3 { margin: 18px 0 4px; color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
+.set-flip { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line); } .set-flip > span { display: grid; gap: 2px; min-width: 0; } .set-flip small { color: var(--ink-3); line-height: 1.45; } .set-flip > :not(span) { flex: none; }
+.set-flip input { appearance: none; position: relative; width: 48px; height: 28px; margin: 0; border-radius: 14px; background: #b3b3b8; cursor: pointer; transition: background .15s; }
+.set-flip input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate .15s; }
+.set-flip input:checked { background: var(--purple-ink, #6b45d6); } .set-flip input:checked::after { translate: 20px 0; } .set-flip input:disabled { opacity: .5; }
+.set-flip input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.set-bar { position: sticky; bottom: -1px; display: flex; gap: 6px; padding: 10px 0; background: var(--bg); } .set-bar .btn { flex: 1; min-width: 0; padding-inline: 4px; }
+.set-colors { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; } .set-colors button { width: 46px; height: 46px; border: 2px solid var(--line); border-radius: 50%; cursor: pointer; } .set-colors [aria-checked=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.set-bubble { width: fit-content; margin-inline-start: auto; padding: 9px 13px; border-radius: 18px 4px 18px 18px; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); }
+.set-ul { display: grid; gap: 10px; padding-inline-start: 18px; line-height: 1.5; }

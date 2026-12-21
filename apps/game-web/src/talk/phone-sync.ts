@@ -8,6 +8,7 @@ import type { RawContact } from './kit/contacts2.ts';
 import { due, readSync, toAdd, type SyncState } from './kit/phone-sync.ts';
 import type { MatrixClient } from './matrix.ts';
 import { findKnown, setFindable } from './phonebook.ts';
+import { namesOn, syncedNow } from './own-data.ts';
 import { actBtn, message, paint } from './session.ts';
 
 const key = (c: MatrixClient) => `kkb-sync:${c.session.userId}`;
@@ -20,10 +21,10 @@ export async function syncNow(c: MatrixClient, ask: boolean): Promise<number> {
   const got = await askApp({ do: 'contacts', ask }); if (got.denied) throw new Error('연락처 권한이 꺼져 있어요. 휴대폰 설정의 까까바톡에서 켤 수 있어요.');
   const { hits } = await findKnown(c, (got.contacts ?? []) as RawContact[]), old = load(c) ?? { on: true, at: 0, seen: [] };
   let d = friendsOf(c); const add = toAdd(hits, c.session.userId, d.friends, blockedOf(c), old.seen);
-  for (const { id, e } of add) { d = addFriend(d, id, Date.now()); if (e.name) d = rename(d, id, e.name); }
+  for (const { id, e } of add) { d = addFriend(d, id, Date.now()); if (e.name && namesOn()) d = rename(d, id, e.name); }
   if (add.length) { await saveFriends(c, d); paint(); }
   store(c, { on: true, at: Date.now(), seen: [...new Set([...old.seen, ...hits.map((x) => x.id)])] });
-  return add.length;
+  syncedNow(c.session.userId); return add.length;
 }
 const done = (n: number) => toast(n ? tr('연락처에서 {0}명을 친구로 추가했어요.').replace('{0}', String(n)) : '새로 추가할 친구가 없어요.');
 export async function turnSync(c: MatrixClient, on: boolean) {

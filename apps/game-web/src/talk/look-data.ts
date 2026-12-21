@@ -6,7 +6,7 @@ export const FX = { snow: ['눈', '❄️'], petal: ['꽃잎', '🌸'], heart: [
 export type FxId = keyof typeof FX;
 export const STICKERS = ['😀', '😎', '🥰', '🤩', '😺', '🐶', '🐰', '🐻', '🌸', '🌻', '🍀', '🌈', '⭐', '🌙', '☀️', '❄️', '❤️', '💜', '💯', '🔥', '🎉', '🎂', '🎁', '🎈', '☕', '🍰', '🍜', '🍺', '⚽', '🎮', '🎧', '📷', '✈️', '🚗', '🏠', '💪'] as const;
 export interface Sticker { e: string; /** 화면의 어디 (0~100) */ x: number; y: number }
-export interface Look { /** 배경 사진 주소(mxc) 또는 배경 색 */ bg?: string; stickers: Sticker[]; day?: { t: string; on: string }; music?: string; fx?: FxId; /** 지난 프로필 사진, 새것부터 */ photos: string[] }
+export interface Look { /** 배경 사진 주소(mxc) 또는 배경 색 */ bg?: string; stickers: Sticker[]; day?: { t: string; on: string }; music?: string; fx?: FxId; /** 움직이는 프로필. of: 어느 사진과 짝인지. 사진이 바뀌면 쓰지 않는다 */ move?: { of: string; url: string }; /** 지난 프로필 사진, 새것부터 */ photos: string[] }
 export const MXC = /^mxc:\/\/[A-Za-z0-9.:-]{1,255}\/[A-Za-z0-9_-]{1,255}$/, PHOTOS = 12, STICKER_MAX = 8;
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const at = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 100;
@@ -14,7 +14,9 @@ export const isDay = (v: unknown): v is string => { if (typeof v !== 'string' ||
 export const isBg = (v: unknown): v is string => isScene(v) || typeof v === 'string' && MXC.test(v);
 export function readLook(raw: unknown): Look {
   const v = obj(raw), d = obj(v.day), t = typeof d.t === 'string' ? d.t.trim().slice(0, 20) : '';
+  const mv = obj(v.move);
   return {
+    ...(typeof mv.of === 'string' && typeof mv.url === 'string' && MXC.test(mv.of) && MXC.test(mv.url) && { move: { of: mv.of, url: mv.url } }),
     ...(isBg(v.bg) && { bg: v.bg }), ...(t && isDay(d.on) && { day: { t, on: d.on } }), ...(typeof v.music === 'string' && Object.hasOwn(TRACKS, v.music) && { music: v.music }), ...(typeof v.fx === 'string' && Object.hasOwn(FX, v.fx) && { fx: v.fx as FxId }),
     stickers: (Array.isArray(v.stickers) ? v.stickers : []).map(obj).filter((s) => (STICKERS as readonly unknown[]).includes(s.e) && at(s.x) && at(s.y)).slice(0, STICKER_MAX).map((s) => ({ e: s.e as string, x: Math.round(s.x as number), y: Math.round(s.y as number) })),
     photos: [...new Set((Array.isArray(v.photos) ? v.photos : []).filter((x): x is string => typeof x === 'string' && MXC.test(x)))].slice(0, PHOTOS),

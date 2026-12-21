@@ -222,8 +222,8 @@ export function homePage(): Page {
   }
 
   async function load() {
-    set(el, loading(4));
-    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, retryView(load)); }
+    if (TALK) set(el, top.el); else set(el, loading(4)); // 톡 앱은 시안의 첫 화면을 바로 보인다
+    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, TALK ? top.el : null, retryView(load)); }
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));

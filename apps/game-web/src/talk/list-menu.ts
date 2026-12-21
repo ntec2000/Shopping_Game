@@ -1,8 +1,8 @@
 import './list-menu.css';
-import { h } from '../ui/dom.ts';
+import { h, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn } from './session.ts';
-import { twins, type MatrixClient, type Room } from './matrix.ts';
+import { isChat, twins, type MatrixClient, type Room } from './matrix.ts';
 import { markedUnread, putFolder, putHidden, putUnread, roomFolders, roomHidden } from './list-settings.ts';
 
 export function openListMenu(c: MatrixClient, r: Room) {
@@ -14,6 +14,7 @@ export function openListMenu(c: MatrixClient, r: Room) {
   const m = openModal(h('section', { class: 'sheet talk-ask talk-list-menu' }, h('h2', {}, '대화 정리'),
     h('p', {}, '내 계정의 목록만 바뀌어요.'),
     actBtn(rooms.some(markedUnread) ? '안 읽음 표시 지우기' : '안 읽음으로 표시', 'btn--block', async () => { await putUnread(c, rooms, !rooms.some(markedUnread)); m.close(); }),
+    actBtn('모든 대화 읽음으로', 'btn--ghost btn--block', async () => { const list = [...c.rooms.values()].filter((x) => isChat(x) && !x.invite && (x.unread || markedUnread(x))); const done = await Promise.allSettled(list.map((x) => c.read(x))); m.close(); if (done.some((x) => x.status === 'rejected')) throw new Error('일부 대화는 읽음으로 바꾸지 못했어요.'); toast('모두 읽음으로 바꿨어요.'); }),
     h('label', { class: 'field' }, '새 폴더 이름', input),
     actBtn('폴더 만들고 이 방 넣기', 'btn--block', async () => { await putFolder(c, rooms, input.value); m.close(); }),
     h('label', { class: 'field' }, '기존 폴더', select),

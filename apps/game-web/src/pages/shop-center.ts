@@ -18,7 +18,7 @@ import { proForm, stopForm } from '../talk/shop-plus.ts';
 import { biz, bizPath, bizPick, checkCode, closeShop, dealForm, digits, houseBox, labeled, myShops, needAdult, now, priceOf, select, shopForm, shopHref, WEEK, type View } from './shops.ts';
 
 type Page = 'home' | 'goods' | 'orders' | 'fans' | 'sales' | 'shop';
-const PAGES: [Page, string][] = [['home', '홈'], ['goods', '상품'], ['orders', '주문'], ['fans', '단골·문의'], ['sales', '매출'], ['shop', '가게 설정']];
+const PAGES: [Page, string][] = [['home', '가게 대시보드'], ['goods', '상품 · 서비스 관리'], ['orders', '주문 · 배달 · 택배 · 예약'], ['fans', '단골 · 타임특가 · 문의'], ['sales', '정산 · 매출 내역'], ['shop', '가게 정보 · 영업 설정']];
 type Tree = Awaited<ReturnType<typeof biz>>;
 
 const sellerNews = (d: Desk) => { const l = d.notices.filter((n) => n.to === 'shop').slice(0, 5); return l.length ? [h('h2', {}, '판매자 공지'), noticeList(l)] : []; };
@@ -81,7 +81,7 @@ export function shopCenterPage() {
         h('div', { class: 'sh-top' }, action('고치기', async () => goodsForm(c, v.id, B ?? await biz(), now(c, v.id).shop.goods.find((x) => x.name === g.name) ?? g)), action('지우기', async () => confirmAction('이 상품을 지울까요? 받은 주문은 그대로 있어요.', async () => { await put(c, v.id, (l) => l.filter((x) => x.name !== g.name)); toast('상품을 지웠어요.'); }))))))
         : h('p', { class: 'empty' }, all.length ? '조건에 맞는 상품이 없어요.' : '아직 상품이 없어요. 첫 상품을 올려 보세요.'));
   };
-  const goods = (c: MatrixClient, v: View) => { drawGoods(); return [action('상품·서비스 올리기', async () => { if (now(c, v.id).shop.goods.length >= MAX_GOODS) throw new KitError('limit', `상품은 ${MAX_GOODS}개까지 올릴 수 있어요.`); goodsForm(c, v.id, B ?? await biz()); }, ''), find, pills('판매 유형', [['', '전체'], ...Object.entries(KINDS)], kind, (k) => { kind = k; }), pills('판매 상태', [['', '전체'], ...Object.entries(SALE)], sale, (k) => { sale = k; }), goodsBox]; };
+  const goods = (c: MatrixClient, v: View) => { drawGoods(); return [action('상품·서비스 등록', async () => { if (now(c, v.id).shop.goods.length >= MAX_GOODS) throw new KitError('limit', `상품은 ${MAX_GOODS}개까지 올릴 수 있어요.`); goodsForm(c, v.id, B ?? await biz()); }, ''), find, pills('판매 유형', [['', '전체'], ...Object.entries(KINDS)], kind, (k) => { kind = k; }), pills('판매 상태', [['', '전체'], ...Object.entries(SALE)], sale, (k) => { sale = k; }), goodsBox]; };
   const cardOf = (c: MatrixClient, o: Order) => h('div', { class: 'sc-order' }, h('small', { class: 'muted' }, raw(whenText(o.at))), orderBox(c, o.r, o.id, o.who), link('대화 열기', roomHref(o.r.id)));
   const orders = (c: MatrixClient, v: View, os: Order[]) => {
     const tabs = (Object.entries(TABS) as [Tab, string][]).filter(([k]) => k !== 'ask'), list = queue(os.filter((o) => inTab(o, tab) && (tab === 'back' || !isBack(o))));
@@ -92,7 +92,7 @@ export function shopCenterPage() {
     const g = guests(months(c), v.id, Date.now()), asks = queue(os.filter((o) => inTab(o, 'ask'))), live = liveDeals(v.shop, Date.now()), past = v.room!.msgs.filter((m) => !m.deleted && m.content?.[SHOP_DEAL]).slice(-10).reverse(), stars = h('p', {});
     void realReviews(sharedOf(v.room!, SHOP_REVIEW).map((e) => ({ id: e.state_key, who: e.sender, name: '', at: e.origin_server_ts, v: e.content })), readKeys(stateOf(v.room!, SHOP_DONE))).then((l) => { if (l.length) set(stars, h('span', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), raw(' '), link('후기 보기', shopHref(v.id))); });
     return [h('div', { class: 'sc-kpis sc-kpis--3' }, ...([['단골', `${fansOf(v)}명`], ['재구매율', `${g.rate}%`], ['이번 달 재방문', `${g.again}명`]] as const).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, n)))), h('p', { class: 'muted' }, '재구매율은 이용을 마친 손님 가운데 두 번 넘게 온 사람의 비율이에요.'), stars,
-      h('h2', {}, '특가 알림'), h('div', { class: 'sh-top' }, action('오늘의 특가 보내기', async () => dealForm(c, v.id, false), ''), action('공동구매 열기', async () => dealForm(c, v.id, true))), live.length ? h('ul', { class: 'sh-list' }, ...live.map((d) => h('li', { class: 'sc-line' }, h('b', {}, raw(d.title)), h('span', {}, raw(`${offOf(d)}% · ${fmtWon(d.now)}`)), h('small', { class: 'muted' }, raw(whenText(d.until)), ' 마감')))) : h('p', { class: 'empty' }, '지금 열린 특가가 없어요.'),
+      h('h2', {}, '특가 알림'), h('div', { class: 'sh-top' }, action('타임특가 알림 보내기', async () => dealForm(c, v.id, false), ''), action('공동구매 열기', async () => dealForm(c, v.id, true))), live.length ? h('ul', { class: 'sh-list' }, ...live.map((d) => h('li', { class: 'sc-line' }, h('b', {}, raw(d.title)), h('span', {}, raw(`${offOf(d)}% · ${fmtWon(d.now)}`)), h('small', { class: 'muted' }, raw(whenText(d.until)), ' 마감')))) : h('p', { class: 'empty' }, '지금 열린 특가가 없어요.'),
       past.length ? h('details', {}, h('summary', {}, '보낸 알림'), h('ul', { class: 'sh-list' }, ...past.map((m) => h('li', { class: 'sc-line' }, h('span', {}, raw(m.body)), h('small', { class: 'muted' }, raw(whenText(m.ts))))))) : null,
       h('h2', {}, '1:1 문의'), h('p', { class: 'muted' }, '손님의 전화번호는 보이지 않고, 문의 대화에는 광고가 나오지 않아요.'), ...(asks.length ? asks.slice(0, 50).map((o) => cardOf(c, o)) : [h('p', { class: 'empty' }, '아직 문의가 없어요.')])];
   };

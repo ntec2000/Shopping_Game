@@ -279,7 +279,7 @@ body { background: var(--bg); font-size: 1.0625rem; }
 /* 맨 위 가운데: 남은 시청 시간(크게)과 받을 포인트 */
 .feed__goal { justify-self: center; display: grid; justify-items: center; gap: 4px; padding: 8px 16px 10px; border-radius: 16px; background: rgb(0 0 0 / .62); }
 .feed__remain { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: #fff; }
-.feed__goal .feed__status { padding: 0; background: none; font-size: 1rem; color: var(--lime); }
+.feed__goal .feed__status { padding: 0; background: none; font-size: 1rem; color: #d8f34e; }
 .coinring__coin { background: var(--purple); box-shadow: none; }
 .coinring__pts { font-size: .875rem; }
 .coinring.is-done svg circle:last-child { stroke: var(--mint); }

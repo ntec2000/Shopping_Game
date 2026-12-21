@@ -37,18 +37,22 @@
 .k-adc__art { position: absolute; inset-inline-end: 22px; bottom: 8px; width: 54px; height: 54px; }
 
 /* 친구 */
+.k-book { display: grid; gap: 6px; margin: 4px 0 12px; } .k-book small { color: var(--ink-3); line-height: 1.4; }
+.k-sort { display: flex; justify-content: flex-end; gap: 2px; margin: -40px 28px 6px 0; } .k-sort button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: none; color: var(--ink-3); font: inherit; font-size: .8125rem; cursor: pointer; } .k-sort [aria-pressed=true] { background: var(--surface-2); color: var(--ink); font-weight: 700; }
+.talk-kind { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink-3); font-size: .6875rem; font-weight: 600; } .talk-kind[data-k=ask] { background: #e9e2ff; color: #4b2bb0; }
+.k .talk-start .pill { margin-inline-start: auto; }
 .k-me { display: flex; align-items: center; gap: 12px; max-width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
-.k-me span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .k-me .talk-av { width: 48px; height: 48px; letter-spacing: 0; }
+.k-me span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .k-me .talk-av { width: 38px; height: 38px; font-size: 1rem; letter-spacing: 0; }
 .k .talk-av, .k .talk-short { border-radius: 40%; }
 .k-part > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 4px; color: var(--ink-3); font-size: .875rem; font-weight: 600; list-style: none; cursor: pointer; }
 .k-part > summary::-webkit-details-marker { display: none; }
 .k-part > summary::after { content: ''; width: 8px; height: 8px; margin: 0 6px; border: solid var(--ink-3); border-width: 2px 2px 0 0; rotate: 135deg; } .k-part[open] > summary::after { rotate: -45deg; }
 .k .talk-short { flex: none; background: var(--surface-2); } .k .talk-find { background: var(--surface-2); margin-bottom: 8px; }
-.k .talk-row .talk-av, .k .talk-row .talk-short { width: 50px; height: 50px; } .k .talk-row .talk-faces .talk-av { width: 24px; height: 24px; }
+.k .talk-row .talk-av, .k .talk-row .talk-short { width: 44px; height: 44px; font-size: 1rem; } .k .talk-row :is(.talk-whole, .talk-bite, .talk-faces) { width: 44px; height: 44px; } .k .talk-row .talk-faces .talk-av { width: 21px; height: 21px; font-size: .6875rem; }
 
 /* 채팅 */
 .k[data-tab=talk] .main { padding-top: 0; } .k .talk-filters { padding-block: 4px 8px; }
-.k .talk-rooms .talk-row { align-items: flex-start; padding-block: 11px; -webkit-touch-callout: none; }
+.k .talk-rooms .talk-row { align-items: flex-start; padding-block: 9px; -webkit-touch-callout: none; }
 .k .talk-rooms .talk-row__t { padding-top: 3px; } .k .talk-rooms .talk-row__m { padding-top: 4px; gap: 6px; }
 .k .talk-rooms .talk-row__t small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .k .is-new .talk-row__t small { color: var(--ink-2); font-weight: 500; }

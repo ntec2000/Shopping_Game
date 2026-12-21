@@ -51,7 +51,8 @@ const payBox = () => part('결제와 환불', async (box) => {
   const load = async (first: boolean) => { const my = ++asked, { orders } = await get<{ orders: PayOrder[] }>(`payments?state=${pick.value}${first ? '' : `&before=${last}`}`); if (my !== asked) return; if (first) list.replaceChildren(); list.append(...orders.map(row)); last = orders.at(-1)?.at ?? last; set(more, orders.length === 30 ? actBtn('더 보기', 'btn--ghost btn--sm', () => load(false)) : list.children.length ? null : note('이 상태의 결제가 없어요.')); };
   pick.onchange = () => void load(true).catch((e: Error) => toast(e.message, 'err')); await load(true); set(box, pick, list, more);
 });
-export const reviewBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox(), couponBox(), blockBox()];
+/** 정산 · 할인권 · 광고 메뉴가 나누어 쓴다 */
+export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [blockBox()];
 
 /** 처리 중으로 표시한 반품. 옛 서버면 null */
 export const returnsSeen = async () => { try { return new Set((await get<{ rows: { source: string; id: string }[] }>('returns')).rows.map((r) => `${r.source}|${r.id}`)); } catch { return null; } };

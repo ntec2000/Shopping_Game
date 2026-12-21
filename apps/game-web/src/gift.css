@@ -1,7 +1,7 @@
 /* 대화방 선물과 선물함 */
 .gift-body { display: grid; gap: 10px; margin: 12px 0; } .gift-body p { margin: 0; } .gift-tabs { margin: 8px -16px; }
 .gift-money { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .gift-money button, .gift-coupons button { min-height: 52px; padding: 0 8px; border: 2px solid var(--line); border-radius: 14px; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
-.gift-money [aria-pressed=true], .gift-coupons [aria-pressed=true] { border-color: var(--ink); background: var(--lime, #d8f54a); color: #16170f; }
+.gift-money [aria-pressed=true], .gift-coupons [aria-pressed=true] { border-color: var(--ink); background: var(--lime, #d8f54a); color: var(--on-lime); }
 .gift-coupons { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; } .gift-coupons button { display: grid; gap: 2px; padding: 10px 14px; text-align: start; } .gift-coupons small { font-weight: 400; }
 .gift-card { display: grid; gap: 4px; width: 220px; max-width: 100%; background: #dfe9ff; color: #16213d; cursor: default; } .gift-card[data-kind=envelope] { background: #ffd9d2; color: #3d1610; } .gift-card[data-kind=summon] { background: #ffe08a; color: #3a2700; } .gift-card[data-kind=coupon] { background: #d9f3df; color: #12301b; }
 .gift-card > span { font-size: 2.25rem; line-height: 1.2; } .gift-card small { color: inherit; } .talk-b .gift-card p { margin: 0; padding: 0; background: none; color: inherit; overflow-wrap: anywhere; } .gift-card .btn { margin-top: 6px; background: #fff; color: #16170f; }
