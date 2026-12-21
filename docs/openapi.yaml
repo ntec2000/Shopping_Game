@@ -1447,6 +1447,44 @@ paths:
       responses: {"200":{"description":"재계산한 주문"},"default":{"$ref":"#/components/responses/Error"}}
   /v1/mall: { get: { summary: 쇼핑몰 첫 화면 (자세한 모양은 API-MALL.md), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/items/{id}: { get: { summary: 상품 하나, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/review/gift-visibility:
+    post:
+      summary: 선물 상품 표시
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/reward-blocks:
+    get:
+      summary: 적립 차단 기록
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/coupons:
+    get:
+      summary: 가게별 할인권 집계
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/returns:
+    post:
+      summary: 반품 처리 시작
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      summary: 반품 처리 기록
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/settlement:
+    get:
+      summary: 월별 예상 수수료
+      parameters: [{ name: month, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
   /v1/mall/mine:
     get:
       summary: 내 가게와 배송 기능

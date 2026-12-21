@@ -138,6 +138,9 @@ $check($tryCoupon([$first,$free],9000)[0]===409 && $tryCoupon($tier,16000)[0]===
 $check($r($buyer,'POST',$route,$order(['couponId'=>$free]))[0]===409,'픽업 배송 할인 거절');
 $intro = $tryCoupon($first,16000)[1];
 $check($intro['off']===1000 && !$benefits()['first'],'첫 구매 할인과 무료 기준 재계산');
+$review='/v1/mall/review/';
+$stats=array_column($r($boss,'GET',$review.'coupons')[1]['rows'],null,'couponId');
+$check(($stats[$first]['discount']??null)===1000 && $stats[$first]['issued']===1 && $stats[$first]['used']===1 && !isset($stats[$first]['user_id']),'할인권 집계');
 $half = ['itemId'=>$id,'key'=>'작음','qty'=>1];
 $halfFirst = $r($seller,'POST',"$route/{$intro['id']}/partial",['expectTotal'=>11000]+$half)[1];
 $check($halfFirst['total']===11000 && $halfFirst['off']===1000 && $stock()['작음']===2,'첫 구매 할인 부분 취소');
@@ -195,11 +198,22 @@ $check($buyerOrders()[$sid]['shipping']['parcel'] === $bill && $change($buyer,'c
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'exchange',['reason'=>'사이즈'])[0] === 200,'교환 접수');
 $check($change($seller,'reship',$bill)[0] === 409 && $change($seller,'reship',['no'=>'009876543210']+$bill)[0] === 200,'교환 새 송장');
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'return',['reason'=>'파손'])[0] === 200,'반품 접수');
+$processing=['source'=>'mall','id'=>$sid,'reason'=>'접수 확인'];
+$check($r($boss,'POST',$review.'returns',$processing)[1]['status']==='processing' && $r($boss,'POST',$review.'returns',$processing)[0]===409 && $buyerOrders()[$sid]['status']==='returning','반품 처리 기록만 남김');
 $check($change($seller,'deny',['reason'=>'확인 요청'])[1]['status'] === 'delivered' && $stock()['작음'] === 1,'반품 거절 재고 유지');
 $check($benefits()['spent']===14000,'배송 완료 주문 누적액');
 $today = gmdate('Y-m-d',time()+32400);
 $check($sellerGet('sales',['from'=>$today,'to'=>$today])[1]['rows']===[['date'=>$today,'count'=>1,'total'=>14000]],'한국 날짜 매출');
 $check($sellerGet('sales',['from'=>'2026-01-01','to'=>'2026-04-03'])[0]===422 && $sellerGet('sales',['from'=>'2026-02-30','to'=>$today])[0]===422,'매출 기간 제한');
+file_put_contents("$dir/desk.json",json_encode(['fee'=>['market'=>2.5]]));
+$summaryRows=$app->handle(new Request('GET',$review.'settlement',['origin'=>$origin,'cookie'=>$boss],'',['month'=>gmdate('Ym',time()+32400)]))[1]['rows'];
+$check((array_column($summaryRows,'fee','shop')[$S['id']]??null)===350,'정책 수수료 셈');
+unlink("$dir/desk.json");
+$check(isset($r($boss,'GET',$review.'reward-blocks')[1]['rows']),'톡 관리자 차단 기록');
+$shopRef=$db->one('SELECT id FROM kg_talk_shops LIMIT 1')['id']??null;
+if ($shopRef) foreach ([true,false] as $hide) {
+    $check($r($boss,'POST',$review.'gift-visibility',['shop'=>$shopRef,'goods'=>'trial','hidden'=>$hide])[1]['hidden']===$hide,'선물 숨김과 복원');
+}
 $graded = $r($buyer,'POST',$route,$order(['couponId'=>$tier,'lines'=>[['id'=>$id,'key'=>'큼','qty'=>1]],'expectTotal'=>6000]))[1];
 $check(($graded['off']??0)===1000,'등급 할인');
 $r($buyer,'POST',"$route/{$graded['id']}/cancel",[]);

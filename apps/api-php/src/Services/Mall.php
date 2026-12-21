@@ -226,6 +226,9 @@ final class Mall
                 $this->db->run('UPDATE kg_mall_shops SET data = ?, status = ?, rev = rev + 1 WHERE id = ?', [self::json($s), $again ? 'PENDING' : $old['status'], $old['id']]);
             }
             $row = $this->own($uid);
+            foreach ($s['coupons'] as $coupon) {
+                $this->db->run('INSERT INTO kg_coupon_names(coupon_id,shop_id,title) VALUES (?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title)',[$coupon['id'],$row['id'],$coupon['title']]);
+            }
             return self::shopView($row) + ['note' => $row['note']];
         });
     }
@@ -509,6 +512,82 @@ final class Mall
         $this->db->run('UPDATE kg_mall_orders SET lines_json=?,log_json=?,shipping_json=?,total=?,off=? WHERE id=?',
             [self::json($lines),self::json($log),$o['shipping_json'],$total,$off,$id]);
         return self::orderView($this->db->one('SELECT * FROM kg_mall_orders WHERE id=?', [$id]));
+    }
+
+    public function reviewTools(string $uid, string $action, array $input, Videos $videos): array
+    {
+        $this->admin($uid);
+        return match ($action) {
+            'gift-visibility'=>(new ShopOrders($this->db))->visibility($input),
+            'reward-blocks'=>$videos->blocks(),
+            'coupons'=>$this->couponStats(),
+            'settlement'=>$this->settlement($input['month'] ?? null),
+            'returns'=>['rows'=>$this->db->all("SELECT source,order_ref AS id,'processing' AS status,at_ms AS at FROM kg_return_reviews ORDER BY seq DESC LIMIT 100")],
+            'process'=>$this->processReturn($uid,$input),
+            default=>throw ApiError::notFound(),
+        };
+    }
+
+    private function couponStats(): array
+    {
+        $rows = $this->db->all("SELECT c.coupon_id AS couponId, COALESCE(k.shop_id,o.shop_id) shop,
+            JSON_UNQUOTE(JSON_EXTRACT(s.data,'$.name')) shopName,k.title,COUNT(*) issued,
+            COUNT(o.id) used,COALESCE(SUM(o.off),0) discount
+            FROM kg_mall_claims c LEFT JOIN kg_mall_orders o ON o.id=c.order_id
+            LEFT JOIN kg_coupon_names k ON k.coupon_id=c.coupon_id
+            LEFT JOIN kg_mall_shops s ON s.id=COALESCE(k.shop_id,o.shop_id)
+            GROUP BY c.coupon_id,shop,shopName,k.title ORDER BY shop,c.coupon_id");
+        foreach ($rows as &$r) foreach (['issued','used','discount'] as $f) $r[$f]=(int)$r[$f];
+        return ['rows'=>$rows];
+    }
+
+    private function processReturn(string $uid, array $b): array
+    {
+        ContextCards::only($b,['source','id','reason']);
+        $source=$b['source'] ?? ''; $id=$b['id'] ?? '';
+        $reason=MallRules::line($b['reason'] ?? '',201);
+        if (!in_array($source,['talk','mall'],true) || !is_string($id) || $reason==='' || mb_strlen($reason)>200
+            || !preg_match($source==='talk'?'/^[1-9][0-9]{0,18}$/D':'/^[a-f0-9]{32}$/D',$id)) {
+            throw ApiError::badRequest('BAD_RETURN','반품 번호와 처리 사유를 확인해 주세요.');
+        }
+        if ($source==='talk') {
+            $order=$this->db->one('SELECT state FROM kg_shop_orders WHERE id=? FOR UPDATE',[$id]);
+            $cycle=$this->db->one('SELECT MAX(id) n FROM kg_shop_order_log WHERE order_id=?',[$id])['n'];
+        } else {
+            $order=$this->db->one('SELECT status AS state,JSON_LENGTH(log_json) n FROM kg_mall_orders WHERE id=? FOR UPDATE',[$id]);
+            $cycle=$order['n'] ?? null;
+        }
+        if (!$order) throw ApiError::notFound();
+        if ($order['state']!=='returning' || !$cycle || $this->db->one('SELECT seq FROM kg_return_reviews WHERE source=? AND order_ref=? AND cycle=? FOR UPDATE',[$source,$id,$cycle])) {
+            throw ApiError::conflict('BAD_STATE','처리할 수 없는 요청이에요.');
+        }
+        $at=$this->db->nowMs();
+        $this->db->run('INSERT INTO kg_return_reviews(source,order_ref,cycle,actor,reason,at_ms) VALUES (?,?,?,?,?,?)',[$source,$id,$cycle,$uid,$reason,$at]);
+        return compact('source','id','at')+['status'=>'processing'];
+    }
+
+    private function settlement(mixed $month): array
+    {
+        if (!is_string($month) || !preg_match('/^20\d\d(0[1-9]|1[012])$/D',$month)) throw ApiError::badRequest('BAD_MONTH','연월을 확인해 주세요.');
+        $start=\DateTimeImmutable::createFromFormat('!Ym',$month,new \DateTimeZone('Asia/Seoul'));
+        $a=$start->getTimestamp()*1000; $b=$start->modify('+1 month')->getTimestamp()*1000;
+        $policy=dirname($this->adminsFile).'/desk.json';
+        $rates=is_file($policy)?json_decode(file_get_contents($policy),true,16,JSON_THROW_ON_ERROR)['fee'] ?? []:[];
+        $rows=$this->db->all("SELECT 'talk' source,shop_id shop,channel,SUM(state='done') AS n,
+            SUM(IF(state='done',total,0)) total,SUM(IF(state='refunded',refunded,0)) refund
+            FROM kg_shop_orders WHERE created_ms>=? AND created_ms<? AND state IN ('done','refunded') GROUP BY shop_id,channel
+            UNION ALL SELECT 'mall',shop_id,IF(pickup_at IS NULL,'parcel','pickup'),SUM(status<>'returned'),
+            SUM(IF(status='returned',0,total)),SUM(IF(status='returned',total,0))
+            FROM kg_mall_orders WHERE created_at>=? AND created_at<? AND status IN ('picked','delivered','returned')
+            GROUP BY shop_id,IF(pickup_at IS NULL,'parcel','pickup') ORDER BY source,shop,channel",[$a,$b,Db::msToDt($a),Db::msToDt($b)]);
+        foreach ($rows as &$r) {
+            $k=match($r['channel']){'parcel','quote'=>'market','pickup','visit'=>'offline','trip'=>'travel',default=>$r['channel']};
+            $r['rate']=$rates[$k] ?? 0;
+            $r['count']=(int)$r['n']; unset($r['n']);
+            $r['total']=(int)$r['total']; $r['refund']=(int)$r['refund'];
+            $r['fee']=(int)round($r['total']*$r['rate']/100);
+        }
+        return compact('month','rows');
     }
 
     public function reviewOrders(string $uid, array $query): array
