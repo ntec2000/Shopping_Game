@@ -19,11 +19,13 @@ final class Payments
     public function info(string $uid): array
     {
         $on=$this->on();
-        return ['on'=>$on,'provider'=>$on?$this->pg->name():'','membership'=>$this->membership($uid),'charged'=>0];
+        return ['on'=>$on,'provider'=>$on?$this->pg->name():'','membership'=>$this->membership($uid),'charged'=>$this->cfg->get('features.membership')?(int)$this->db->one('SELECT SUM(remaining) n FROM kg_charged WHERE uid=?',[$uid])['n']:0];
     }
-    private function membership(string $uid): array
+    public function membership(string $uid): array
     {
-        return ['on'=>false,'price'=>9900,'points'=>9900,'active'=>false,'until'=>null,'payPermille'=>['normal'=>100,'member'=>10]];
+        $on=(bool)$this->cfg->get('features.membership');
+        $until=$on?($this->db->one('SELECT until_ms FROM kg_members WHERE uid=?',[$uid])['until_ms']??null):null;
+        return ['on'=>$on,'price'=>9900,'points'=>9900,'active'=>$until>$this->db->nowMs(),'until'=>$until,'payPermille'=>['normal'=>100,'member'=>10]];
     }
     private function event(string $id,string $what,int $amount,string $actor='',string $reason=''): void
     {
@@ -117,7 +119,7 @@ final class Payments
     private function effect(array $r,int $delta): void
     {
         $ref=$r['ref'];$id=$r['id'];
-        if ($r['kind']==='membership') OffGateway::stop();
+        if ($r['kind']==='membership') { Membership::apply($this->db,$r,$delta); return; }
         if ($r['kind']==='adcharge') {
             $this->db->run('SELECT id FROM kg_mall_shops WHERE id=? FOR UPDATE',[$ref]);
             $balance=$this->db->one('SELECT COALESCE(SUM(delta),0) n FROM kg_ad_ledger WHERE store_id=?',[$ref])['n'];

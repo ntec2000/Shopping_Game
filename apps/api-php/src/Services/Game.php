@@ -236,6 +236,10 @@ final class Game
             $this->db->run("INSERT IGNORE INTO kg_coupon_ledger (id, user_id, round_id, op, quantity, external_hold_id, idempotency_key, result) VALUES (?, ?, ?, 'SETTLE', 0, ?, ?, 'OK')", [self::uuid(), $r['user_id'], $r['id'], $h['external_hold_id'], 'settle:' . $h['external_hold_id']]);
         }
         if ($r['status'] === 'WON') {
+            if ($this->cfg->get('features.membership') && !isset($r['member_rate'])) {
+                $rate=\Kkb\Pay\Membership::winRate($this->db,$r['user_id']);
+                $this->db->run('UPDATE kg_rounds SET member_rate=? WHERE id=?',[$rate,$r['id']]);
+            }
             $day = Db::kstDay($this->db->nowMs());
             $this->ledger->lockWallet((string) $r['user_id']);
             if ($this->ledger->counter((string) $r['user_id'], $day, 'game_wins') < $this->cfg->get('game.dailyWinRewardLimit')) {
@@ -277,7 +281,7 @@ final class Game
                 'seq' => (int) $e['seq'], 'ratePermille' => (int) $e['rate_permille'], 'decrease' => (string) $e['decrease'],
                 'after' => (string) $e['price_after'], 'at' => Db::iso(Db::dtToMs($e['created_at'])), 'auto' => (bool) $e['is_auto'], 'shielded' => (bool) $e['is_shielded'],
             ], $events)),
-            'purchasePrice' => $r['status'] === 'WON' ? (string) Engine::permilleOf((int) $r['start_price'], (int) $a['purchase_rate_permille']) : null,
+            'purchasePrice' => $r['status'] === 'WON' ? (string) Engine::permilleOf((int) $r['start_price'], (int) ($r['member_rate']??$a['purchase_rate_permille'])) : null,
         ];
     }
 
