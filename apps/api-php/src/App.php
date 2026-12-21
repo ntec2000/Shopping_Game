@@ -229,7 +229,7 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/review/?$#D', $req->path)
                     || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
@@ -313,6 +313,8 @@ final class App
         $deals = fn () => new Services\ShopDeals($this->db);
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
         $routes = [
+            ['POST','#^/v1/mall/review/campaigns$#D',fn($u)=>$campaign()->manage($u,$body())],
+            ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/(enable|disable)$#D',fn($u,$k,$id,$action)=>$campaign()->manage($u,null,$id,$action)],
             ['GET','#^/v1/me/home$#D',fn($u)=>$orders()->home($u)],
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/review$#D',fn($u,$k,$id)=>$orders()->review($u,$id,$body())],
             ['GET','#^/v1/talk-shops$#D',fn()=>$orders()->ratings($req->query['ids']??null)],
@@ -331,7 +333,7 @@ final class App
             ['GET','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u)],
             ['POST','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u,$body())],
             ['POST','#^/v1/mall/ads/campaigns/([a-f0-9]{32})/pause$#D',fn($u,$k,$a)=>$campaign()->pause($u,$a)],
-            ['GET','#^/v1/mall/review/campaigns$#D',fn($u)=>$campaign()->review($u)],
+            ['GET','#^/v1/mall/review/campaigns$#D',fn($u)=>($req->query['all']??'')==='1'?$campaign()->manage($u):$campaign()->review($u)],
             ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/approve$#D',fn($u,$k,$a)=>$campaign()->review($u,$a)],
             ['GET','#^/v1/membership$#D',fn($u)=>$this->payments()->membership($u)],
             ['POST','#^/v1/live-auctions$#D',fn($u)=>(new Services\StreamSale($this->db,$this->cfg))->create($u,$body())],

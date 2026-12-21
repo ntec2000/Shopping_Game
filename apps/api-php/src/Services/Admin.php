@@ -68,6 +68,18 @@ final class Admin
         if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
         $b = fn () => $req->json();
         $q = $req->query;
+        if(in_array($p,['/v1/admin/reward-policy','/v1/admin/home','/v1/admin/coupon-issues'],true)){
+            if(!$this->cfg->get('features.designadmin')) throw ApiError::notFound();
+            $reports=new DesignAdmin($this->db);
+            if($m==='GET') return [200,match($p){
+                '/v1/admin/home'=>$reports->home(),
+                '/v1/admin/coupon-issues'=>$reports->issues(),
+                default=>$reports->policy()
+            }];
+            if($m==='POST' && $p==='/v1/admin/reward-policy')
+                return [200,$this->moderationWrite($req,'reward.policy',fn()=>$reports->policy($b()))];
+            throw ApiError::notFound();
+        }
         if ($m === 'GET' && $p === '/v1/admin/reward-blocks') {
             return [200, $this->vd()->blocks()];
         }

@@ -20,13 +20,15 @@ final class Campaigns
             return ['startedAt'=>$view['started']??$now];
         }
         $row=$this->db->one('SELECT COUNT(confirmed) n,MAX(confirmed) recent FROM kg_ad_views WHERE uid=? AND day_kst=?',[$uid,$day]);
-        $left=max(0,10-$row['n']);
+        $policy=$this->cfg->get('features.designadmin')?(new DesignAdmin($this->db))->policy():['dailyLimit'=>10,'points'=>10];
+        $left=max(0,$policy['dailyLimit']-$row['n']);
+        if(!$policy['points']) return ['awarded'=>0,'left'=>0];
         if (!$left || isset($view['confirmed'])) return ['awarded'=>0,'left'=>$left];
         if (!$view || $now-$view['started']<5000 || $now-$row['recent']<5000)
             throw new ApiError(429,'AD_WAIT','5초 이상 확인해 주세요.');
-        $awarded=(new Ledger($this->db,$this->cfg))->credit($uid,10,'광고 확인',"ad:$day:".$args[2],$now);
+        $awarded=(new Ledger($this->db,$this->cfg))->credit($uid,$policy['points'],'광고 확인',"ad:$day:".$args[2],$now);
         if ($awarded>0) {
-            $this->db->run('UPDATE kg_ad_views SET confirmed=? WHERE uid=? AND day_kst=? AND ad=?',[$now,...$args]);
+            $this->db->run('UPDATE kg_ad_views SET confirmed=?,awarded=? WHERE uid=? AND day_kst=? AND ad=?',[$now,$awarded,...$args]);
             --$left;
         }
         return compact('awarded','left');
@@ -40,6 +42,26 @@ final class Campaigns
     {
         $this->enabled();
         $shop=$this->db->one("SELECT id FROM kg_mall_shops WHERE owner_id=? AND status='APPROVED'",[$uid])['id']??throw ApiError::notFound();
+        return $this->save($shop,$body);
+    }
+    public function manage(string $uid,?array $body=null,?string $id=null,?string $action=null):array
+    {
+        $this->enabled();
+        if(!$this->cfg->get('features.designadmin')) throw ApiError::notFound();
+        $this->mall->admin($uid,true);
+        if($body!==null){
+            $shop=$body['shop']??null;
+            if(!is_string($shop)||!$this->db->one("SELECT id FROM kg_mall_shops WHERE id=? AND status='APPROVED' FOR UPDATE",[$shop])) throw ApiError::notFound();
+            return $this->save($shop,$body);
+        }
+        if($id!==null){
+            if(!$this->db->one('SELECT id FROM kg_campaigns WHERE id=? FOR UPDATE',[$id])) throw ApiError::notFound();
+            $this->db->run('UPDATE kg_campaigns SET state=? WHERE id=?',[$action==='enable'?'active':'paused',$id]);
+        }
+        return $this->listing(null,true);
+    }
+    private function save(string $shop,?array $body):array
+    {
         if ($body!==null) {
             $title=$body['title']??null;$url=$body['url']??null;$words=$body['keywords']??null;
             $cpc=$body['cpc']??null;$limit=$body['dailyLimit']??null;
@@ -54,9 +76,9 @@ final class Campaigns
         }
         return $this->listing($shop);
     }
-    private function listing(?string $shop): array
+    private function listing(?string $shop,bool $all=false): array
     {
-        $rows=$this->db->all('SELECT id,shop,title,url,keywords,cpc,daily_limit dailyLimit,state FROM kg_campaigns WHERE '.($shop?'shop=?':"state='pending'"),$shop?[$shop]:[]);
+        $rows=$this->db->all('SELECT id,shop,title,url,keywords,cpc,daily_limit dailyLimit,state FROM kg_campaigns WHERE '.($shop?'shop=?':($all?'1=1':"state='pending'")),$shop?[$shop]:[]);
         foreach ($rows as &$r) $r['keywords']=json_decode($r['keywords'],true);
         return ['campaigns'=>$rows];
     }
