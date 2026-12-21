@@ -194,7 +194,7 @@ export function companyFooter(): HTMLElement {
     else window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   const el = h('footer', { class: 'xf', 'aria-label': '사이트 정보' },
-    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-wordmark.png', alt: '까까바', loading: 'lazy' }), h('p', {}, '동네 매장 할인을 게임처럼. 흥정하고, 즐기고, 아껴요.'), top),
+    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 쇼핑게임', loading: 'lazy' }), h('p', {}, '동네 매장 할인을 게임처럼. 흥정하고, 즐기고, 아껴요.'), top),
     h('nav', { class: 'xf__cols', 'aria-label': '바로가기' }, ...FOOT_LINKS.map(([t, ls]) => h('div', {}, h('b', {}, t), ...ls.map(([href, name]) => h('a', { href }, name))))),
     info,
     h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),

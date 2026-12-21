@@ -1,6 +1,6 @@
 // 까까바 흥정 게임쇼핑 서비스 워커: 화면 파일만 캐시한다. API(/api/)·포인트 요청은 절대 캐시하지 않는다.
-const V = 'kkb-v18';
-const CORE = ['./manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-wordmark.png', './icon-192.png'];
+const V = 'kkb-v19';
+const CORE = ['./manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-talk.svg', './kkakkaba-voice.mp3', './icon-192.png'];
 function cacheableHtml(res) {
   return res.ok && !res.redirected && /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '')
     && !/\b(?:no-store|private)\b/i.test(res.headers.get('cache-control') || '');
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => caches.match('./index.html')));
     return;
   }
-  if (/\/assets\/|\.(png|jpg|webp|svg|woff2)$/.test(u.pathname)) { // 이름에 해시가 붙은 파일·그림: 저장본 먼저
+  if (/\/assets\/|\.(png|jpg|webp|svg|woff2|mp3)$/.test(u.pathname)) { // 이름에 해시가 붙은 파일·그림: 저장본 먼저
     e.respondWith(caches.match(r).then((hit) => hit || fetch(r).then((res) => { if (res.ok) { const c = res.clone(); caches.open(V).then((x) => x.put(r, c)); } return res; })));
   }
 });

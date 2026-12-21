@@ -1,5 +1,6 @@
 import '../talk/list-menu.css';
 import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-settings.ts';
+import { playVoice, setVoice, voiceOn } from '../talk/voice.ts';
 import { fmtNum, h, set, toast, withBusy, raw, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { qrImg } from '../ui/qr.ts';
@@ -144,6 +145,14 @@ function openSettings(c: MatrixClient) {
     menuGroup('내 계정', menuRow('내 프로필', go(async () => openProfile(c))), menuRow('아이디 바꾸기', go(async () => { const x = await import('../talk/nick.ts'); await x.askNicks([c.session.userId]); x.openMyId(c); })), menuRow('상태·링크·생일 공개 설정', go(async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c))), menuRow('개인정보와 약관', go(async () => { location.hash = '#/my-info'; })), menuRow('친한 친구', go(async () => openClose(c)))),
     menuGroup('알림과 잠금',
       menuRow('보안 점검', go(async () => { location.hash = '#/security'; })),
+      menuRow(voiceOn() ? '앱 사용 중 까까바 음성 끄기' : '앱 사용 중 까까바 음성 켜기', go(async () => {
+        setVoice(!voiceOn());
+        if (!voiceOn()) toast('까까바 음성 알림을 껐어요.');
+        else if (!await playVoice(true)) toast('기기 소리와 브라우저 재생 설정을 확인해 주세요.', 'err');
+      })),
+      menuRow('까까바 알림음 미리 듣기', async () => {
+        if (!await playVoice(true)) toast('기기 소리와 브라우저 재생 설정을 확인해 주세요.', 'err');
+      }),
       menuRow(pushOn() ? '앱을 닫았을 때 알림 끄기' : '앱을 닫아도 알림 받기', go(async () => togglePush(c))),
       menuRow(c.account.get(SUMMON)?.off === true ? '경매 긴급 호출 알림 켜기' : '경매 긴급 호출 알림 끄기', go(async () => { const off = c.account.get(SUMMON)?.off !== true; await c.setAccount(SUMMON, { ...c.account.get(SUMMON), off }); toast(off ? '긴급 호출이 와도 알리지 않아요. 카드는 대화방에 남아요.' : '긴급 호출을 알려 드려요.'); })),
       menuRow('키워드 알림', go(async () => (await import('../talk/room-more.ts')).openKeywords(c))), menuRow('PIN 잠금', go(async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)))),
