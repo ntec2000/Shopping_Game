@@ -157,7 +157,7 @@ export function talkAdminPage(): Page {
     const policy = () => {
       const p = readPolicy(st.policy), lock = !owner(), flip = (on: boolean, name: string, say: string) => { const el = h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: lock }); return { el, row: h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, name), h('small', {}, say)), el) }; };
       const ai = flip(p.ai, 'AI 기능', '끄면 AI 비서, 요약, 번역, 답장 조언이 모든 사람에게서 바로 멈춰요.'), review = flip(p.review, '가게 심사', '켜면 새로 연 가게는 승인한 뒤에 가게 찾기에 나와요. 이미 열린 가게는 그대로예요.');
-      const solo = flip(p.talkOnly, '톡만 열기', '켜면 모든 사람에게 친구, 채팅, 더보기만 보여요. 쇼핑, 게임, 커뮤니티는 숨겨요.'), closed = flip(p.inviteOnly, '초대받은 사람만 가입', '켜면 새로 가입하는 사람은 운영자의 초대 코드가 있어야 해요. 이미 가입한 사람은 그대로 써요.');
+      const solo = flip(p.talkOnly, '톡만 열기', '켜면 모든 사람에게 톡, 친구, 마이만 보여요. 홈, 리워드, 예약은 숨겨요.'), closed = flip(p.inviteOnly, '초대받은 사람만 가입', '켜면 새로 가입하는 사람은 운영자의 초대 코드가 있어야 해요. 이미 가입한 사람은 그대로 써요.');
       const words = (Object.entries(WORDS) as [keyof typeof WORDS, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', maxlength: 120, value: p.words[k].join(', '), disabled: lock }); return { k, n, el }; });
       const fees = (Object.entries(FEES) as [keyof typeof FEES, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', type: 'number', min: 0, max: 30, step: 0.1, inputmode: 'decimal', value: String(p.fee[k]), disabled: lock }); return { k, n, el }; });
       return [lock ? note('정책은 총관리자만 바꿀 수 있어요.') : null, sheet('비공개 시험', solo.row, closed.row), sheet('AI와 가게', ai.row, review.row), sheet('답장 조언 낱말', note('대화에 이 낱말이 나오면 알맞은 답장과 바로 가기를 보여 줘요. 기본 낱말에 더하는 것이고, 쉼표로 나눠 8개까지 적어요.'), ...words.map((w) => h('label', { class: 'field' }, w.n, w.el))),

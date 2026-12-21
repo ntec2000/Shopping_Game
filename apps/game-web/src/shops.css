@@ -43,3 +43,5 @@
 .sh-who summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; } .sh-who ul { padding-inline-start: 18px; }
 .talk-row__t .sh-state b { display: inline-block; margin-inline-end: 4px; padding: 1px 8px; border-radius: 999px; background: var(--deep); color: #fff; font-size: .75rem; } .talk-many { opacity: .7; }
 .sh-now { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: var(--surface); } .sh-now__t { display: grid; flex: 1; min-width: 0; } .sh-now__t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); } .sh-now .btn { flex: none; margin: 0; min-height: 44px; }
+.club.sh .meet-card { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); } .club.sh .meet-card p { margin: 0; } .club.sh .meet-card__b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; } .club.sh .meet-card + .btn { margin-top: 8px; }
+.mdl .club .pc-pills { flex-wrap: wrap; }

@@ -41,7 +41,7 @@ export async function confirmAds(c: MatrixClient) {
   const was = await c.call<Record<string, unknown>>('GET', `/user/${encodeURIComponent(c.session.userId)}/account_data/${CONSENT}`); if (!adCheckDue(was, Date.now())) return; // 막 열었을 때는 예전 기록이 먼저 올 수 있어 서버에 묻는다
   let stopped = false;
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '광고를 계속 받을까요?'), h('p', {}, tr('{0}: {1}에 광고 받기에 동의하셨어요.').replace('{0}', CO.name).replace('{1}', day(Number(was.ads)))),
-    h('p', { class: 'muted' }, '답하지 않으면 지금처럼 이어져요. [더보기]의 [개인정보와 약관]에서 언제든 끌 수 있어요.'), actBtn('계속 받기', 'btn--block', async () => { m.close(); }),
+    h('p', { class: 'muted' }, '답하지 않으면 지금처럼 이어져요. [마이]의 [개인정보와 약관]에서 언제든 끌 수 있어요.'), actBtn('계속 받기', 'btn--block', async () => { m.close(); }),
     actBtn('그만 받기', 'btn--ghost btn--block', async () => { await c.setAccount(CONSENT, { ...was, ads: 0, night: 0 }); stopped = true; m.close(); adResult(false); })),
   { label: '광고를 계속 받을까요?', onClose: () => { if (!stopped) void c.setAccount(CONSENT, { ...was, adsAsked: Date.now() }).catch(() => {}); } });
 }
@@ -106,7 +106,7 @@ export function welcomePage(): Page {
     const sync = () => { go.disabled = !likes().picked.length; };
     sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), go);
   };
-  const info = () => show(3, '내 정보 입력', h('p', { class: 'muted' }, '여기까지 마치면 선호도 조사로 넘어가요. [더보기]의 [개인정보와 약관]에서 언제든 고칠 수 있어요.'), ...infoForm(c, '다음', () => { if (at < 4) survey(); }));
+  const info = () => show(3, '내 정보 입력', h('p', { class: 'muted' }, '여기까지 마치면 선호도 조사로 넘어가요. [마이]의 [개인정보와 약관]에서 언제든 고칠 수 있어요.'), ...infoForm(c, '다음', () => { if (at < 4) survey(); }));
   const profile = () => show(2, '내 프로필', h('p', { class: 'muted' }, '친구에게 보이는 사진과 이름이에요.'), ...profileForm(c, '다음', info));
   const terms = () => {
     const all = check('전체 동의해요 (선택 항목 포함)'), need = [check('만 14세 이상이에요 (필수)'), check('이용약관에 동의해요 (필수)', 'terms'), check('개인정보 수집과 이용에 동의해요 (필수)', 'privacy')];

@@ -48,6 +48,12 @@ export const take: { v: ShopGift | null } = { v: null };
 /** 여행 계획에서 넘어온 견적 요청 */
 export const wish: { v: { cat: string; title: string; body: string; area: string; start: number } | null } = { v: null };
 const LABEL: Record<State, string> = { asked: '견적을 기다리고 있어요', told: '답변이 왔어요', cook: '준비하고 있어요', quoted: '견적이 왔어요', wait: '가게의 확인을 기다리고 있어요', yes: '예약이 확정됐어요', no: '이 예약은 어려워요', out: '배달을 보냈어요', done: '이용을 마쳤어요', gone: '취소된 예약이에요', past: '지난 예약이에요' };
+/** 아직 답하지 않은 가게의 요청을 거둔다. 이미 한 곳을 골랐으면 받은 견적도 함께 거둔다 */
+export async function stopAsks(c: MatrixClient, group: string): Promise<number> {
+  const all = allOrders(c).filter((o) => o.who === c.session.userId && o.mine.group === group), won = all.some((o) => o.mine.order === 'book'), left = all.filter((o) => o.mine.order === 'ask' && (o.state === 'asked' || won && o.state === 'quoted'));
+  for (const o of left) { await putOrder(c, o.r, o.id, null); tellLater(c, o.r, `❌ ${o.mine.title} · ${tr('견적을 그만 받아요')}`); }
+  return left.length;
+}
 const photo = (c: MatrixClient, url: string) => { const img = h('img', { class: 'sh-pic', alt: '첨부 사진', loading: 'lazy' }); void c.image(url).then(dataUrl).then((s) => { img.src = s; }, () => img.remove()); return img; };
 const line = (k: string, v: string | HTMLElement) => h('div', {}, h('dt', {}, k), h('dd', {}, typeof v === 'string' ? raw(v) : v));
 const STEPS: [State, string][] = [['wait', '주문'], ['yes', '수락'], ['cook', '준비'], ['out', '배달'], ['done', '도착']], POST: [State, string][] = [['wait', '주문'], ['yes', '준비'], ['out', '발송'], ['done', '도착']], DROP: Partial<Record<State, string>> = { wait: '가게의 확인을 기다리고 있어요', yes: '가게가 주문을 받았어요', no: '이 주문은 어려워요', done: '배달이 끝났어요' };
@@ -70,7 +76,7 @@ export function quoteForm(c: MatrixClient, o: Order | null, shop?: { id: string;
     actBtn('견적 보내기', 'btn--block', async () => {
       const until = Date.now() + Number(valid.value) * 86_400_000, base = { price: numOf(price), start: new Date(at.value).getTime(), lines: lines.value, as: as.value, fee: fee.value, until };
       if (!o) { const x = list.find((y) => y.r.id === to.value)!, id = txnId(), q = newQuote({ ...base, offer: { shop: shop!.id, shopName: shop!.name, title: what.value } }, Date.now()); await putOrder(c, x.r, id, q); await sayOrder(c, x.r, `🧾 ${q.offer!.title}\n${tr('견적')} ${fmtWon(q.price)}`, { id, who: x.who }); m.close(); toast('견적서를 보냈어요.'); return; }
-      const now = orderOf(o.r, o.id, o.who); if (now?.mine.order !== 'ask') throw kitError('expired', '이미 바뀐 요청이에요. 대화에서 다시 확인해 주세요.');
+      const now = orderOf(o.r, o.id, o.who); if (now?.mine.order !== 'ask' || now.state === 'past') throw kitError('expired', '이미 바뀐 요청이에요. 대화에서 다시 확인해 주세요.');
       const was = now.theirs, q = newQuote({ ...base, ...(was?.order === 'quote' && was.offer && { offer: was.offer }) }, Date.now());
       await putOrder(c, o.r, o.id, q); tellLater(c, o.r, `🧾 ${o.mine.title}\n${tr('견적')} ${fmtWon(q.price)}`, { id: o.id, who: o.who }); m.close(); toast('견적을 보냈어요.');
     })), { label: '견적 보내기' });
@@ -197,7 +203,7 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
     q?.order === 'told' ? h('p', { class: 'sh-say' }, raw(q.text)) : null, ans?.memo ? h('p', { class: 'sh-memo' }, h('b', {}, '일정 변경 메모'), raw(` ${ans.memo}`)) : null,
     b1?.back ? h('dl', { class: 'sh-dl' }, line(b1.back.swap ? '교환 요청' : '반품 요청', h('span', {}, REASONS[b1.back.why])), b1.back.more ? line('설명', b1.back.more) : null, line('결과', h('span', {}, ans?.back === 'ok' ? '승인했어요' : ans?.back === 'no' ? '반려했어요' : '검토하고 있어요'))) : null,
     !customer && st === 'wait' && x.order === 'book' && odd(c, x) ? h('p', { class: 'talk-care' }, b1?.gift ? '내가 받은 선물 주문과 맞지 않아요. 보내기 전에 보낸 사람에게 확인해 주세요.' : '가게에 올린 가격이나 조건과 달라요. 확정하기 전에 확인해 주세요.') : null,
-    h('small', {}, inquiry ? st === 'told' ? '답변을 했어요' : '답변을 기다리고 있어요' : (post && st === 'out') ? '택배를 보냈어요' : gift && st === 'yes' ? '가게가 선물 주문을 받았어요. 친구에게 보내면 주소를 적을 수 있어요' : (drop && DROP[st]) || LABEL[st]), btns.length ? h('div', { class: 'meet-card__b' }, ...btns) : null);
+    h('small', {}, x.order === 'ask' && st === 'past' ? '마감한 견적 요청이에요' : inquiry ? st === 'told' ? '답변을 했어요' : '답변을 기다리고 있어요' : (post && st === 'out') ? '택배를 보냈어요' : gift && st === 'yes' ? '가게가 선물 주문을 받았어요. 친구에게 보내면 주소를 적을 수 있어요' : (drop && DROP[st]) || LABEL[st]), btns.length ? h('div', { class: 'meet-card__b' }, ...btns) : null);
 }
 /** 대화 속 카드. 글에 적힌 손님이 정말 이 방 사람이고, 글쓴이가 둘 중 하나일 때만 */
 export function orderCard(c: MatrixClient, r: Room, m: Msg): HTMLElement | null {
