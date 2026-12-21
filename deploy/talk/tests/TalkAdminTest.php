@@ -16,6 +16,8 @@ $http = static function (string $method, string $url, string $token, ?array $bod
     if (str_ends_with($url, '/server_version')) return [200, ['server_version' => '1.167.0']];
     if (str_contains($url, '/statistics/users/media')) return [200, ['total' => $mode === 'partial-media' ? 101 : 1, 'users' => [['media_length' => 2097152]]]];
     if (str_contains($url, '/event_reports?')) return [200, ['event_reports' => [['received_ts' => 1800000000000, 'room_id' => '!room:talk.test', 'event_id' => '$event', 'user_id' => '@reporter:talk.test', 'sender' => '@bad:talk.test', 'reason' => "신고\x00"]]]];
+    if (str_ends_with($url, '/v1/rooms/%21shop%3Atalk.test')) return [200, ['creator' => '@user:talk.test', 'room_type' => 'com.kkakkabatalk.shop', 'joined_members' => 9]];
+    if (str_ends_with($url, '/v1/rooms/%21none%3Atalk.test')) return [404, null];
     if (str_contains($url, '/v2/users/')) {
         if ($mode === 'no-user') return [404, null];
         if ($method === 'GET') return [200, ['name' => rawurldecode(basename($url))]];
@@ -73,6 +75,8 @@ try {
     $calls = []; $r = $req(['action' => 'redact', 'roomId' => '!r:talk.test', 'eventId' => '$ev']);
     $check($r[0] === 200 && json_encode($r[1]) === '{}' && $calls[0][0] === 'PUT' && str_contains($calls[0][1], '/rooms/%21r%3Atalk.test/redact/%24ev/'), '메시지 redaction');
     $mode = 'redact-denied'; $check($req(['action' => 'redact', 'roomId' => '!r:talk.test', 'eventId' => '$ev'])[0] === 502, '삭제 권한 실패'); $mode = '';
+    $check($req(['action' => 'shop-creator', 'roomId' => '!shop:talk.test']) === [200, ['roomId' => '!shop:talk.test', 'creator' => '@user:talk.test', 'room_type' => 'com.kkakkabatalk.shop']], '가게를 만든 사람만 알려 준다');
+    $check($req(['action' => 'shop-creator', 'roomId' => '!none:talk.test'])[0] === 404 && $req(['action' => 'shop-creator', 'roomId' => 'bad'])[0] === 422, '없는 가게와 잘못된 번호');
     $calls = []; $check($req(['action' => 'block-room', 'roomId' => '!r:talk.test'])[0] === 200 && $calls[0][0] === 'DELETE' && $calls[0][3] === ['block' => true, 'purge' => false], '방 차단·기록 보존');
     $mode = 'kick-failed'; $check($req(['action' => 'block-room', 'roomId' => '!r:talk.test'])[0] === 502, '퇴장 실패를 성공 처리하지 않음'); $mode = '';
     $calls = []; $check($req(['action' => 'sanction', 'userId' => '@admin:talk.test', 'kind' => 'mute'])[0] === 403 && count($calls) === 1, '관리자 자신 제재 거절');

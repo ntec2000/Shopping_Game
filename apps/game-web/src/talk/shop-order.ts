@@ -15,6 +15,7 @@ import { isChat, others, sharedOf, stateOf, type MatrixClient, type Msg, type Ro
 import { canMeet, staleMeets } from './meet-data.ts';
 import { actBtn, dataUrl, txnId } from './session.ts';
 
+const server = () => import('./shop-server.ts');
 const two = (n: number) => String(n).padStart(2, '0');
 export const forInput = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
 export const whenText = (ms: number) => new Date(ms).toLocaleString(locale(), { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
@@ -33,8 +34,14 @@ export const allOrders = (c: MatrixClient): Order[] => [...c.rooms.values()].fil
 export async function putOrder(c: MatrixClient, r: Room, id: string, v: object | null) {
   if (!canMeet(c, r)) throw kitError('invalid', '비밀 대화가 아닌 1:1 대화에서만 쓸 수 있어요.');
   if (v) for (const old of staleMeets(r, c.session.userId, Date.now())) await c.setShared(r, ROOM_EVENT, old, null);
-  await c.setShared(r, ROOM_EVENT, id, v);
+  const old = orderOf(r, id, c.session.userId)?.mine, was = old?.order === 'book' ? old.oid : undefined, b = readMine(v), fresh = b?.order === 'book' && !b.oid && !was && !b.gift && b.way !== 'gift' && old?.order !== 'book'; // 선물은 받을 친구를 고를 때 만든다
+  if (!v && was) await (await server()).cancel(was);
+  const oid = fresh ? await (await server()).open(c, b) : undefined;
+  try { await c.setShared(r, ROOM_EVENT, id, oid ? { ...v, oid } : v); } catch (e) { if (oid) void server().then((x) => x.cancel(oid)).catch(() => {}); throw e; }
+  if (v && !fresh) { const o = orderOf(r, id, b ? c.session.userId : others(r, c.session.userId)[0]!); if (o) void server().then((x) => x.follow(c, [o], allOrders(c))).catch(() => {}); } // 놓친 것은 판매자센터나 내 주문을 열 때 따라잡는다
 }
+/** 서버와 어긋난 주문을 따라잡는다 */
+export const catchUp = (c: MatrixClient, buyer: boolean) => { const all = allOrders(c); void server().then((x) => x.follow(c, all.filter((o) => (o.who === c.session.userId) === buyer && o.at > Date.now() - 30 * 86_400_000), all)).catch(() => {}); };
 /** card가 참이면 그 글 자리에 카드를 보인다. 알림이 가도록 보통 글로 보낸다 */
 export const sayOrder = (c: MatrixClient, r: Room, body: string, card?: { id: string; who: string; to?: 'order' | 'ask' }) => c.event(r.id, 'm.room.message', { msgtype: 'm.text', body, ...(card && { [ORDER]: card }) }, txnId());
 /** 상태는 이미 바뀌었으므로 알림 글은 기다리지 않는다 */
@@ -105,6 +112,7 @@ function giveForm(c: MatrixClient, o: Order) {
   const m = sheet('친구에게 선물하기', h('p', {}, raw(`${b.shopName} · ${b.title}`)), row('받는 친구', to), row('함께 보낼 말 (선택)', memo), h('div', { class: 'sh-faq' }, ...['생일 축하해!', '고마워요', '여행 잘 다녀와!'].map((t) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { memo.value = tr(t); } }, t))),
     h('p', { class: 'muted' }, send ? '친구가 받을 주소를 적으면 가게가 보내요. 주소는 사장님에게만 보여요.' : '친구가 이 예약의 QR로 이용해요. 돈은 선물하는 사람이 가게와 미리 정해 주세요.'), actBtn('선물 보내기', 'btn--block', async () => {
       const n = orderOf(o.r, o.id, o.who); if (n?.state !== 'yes') throw kitError('expired', '이미 바뀐 예약이에요. 대화에서 다시 확인해 주세요.');
+      if (send && !(n.mine as Book).oid) { const oid = await (await server()).open(c, b, list.find((x) => x.r.id === to.value)!.who); if (oid) await putOrder(c, o.r, o.id, { ...n.mine, oid }); }
       const g = { code: codeOf(o.id, o.who), title: b.title, shop: b.shop, shopName: b.shopName, start: b.start, memo: clean(memo.value, 100), qty: b.qty, send };
       await c.event(to.value, 'm.room.message', { msgtype: 'm.text', body: `🎁 ${b.shopName} · ${b.title}${g.memo ? `\n${g.memo}` : ''}`, [SHOP_GIFT]: g }, txnId()); m.close(); toast('선물을 보냈어요.');
     }));

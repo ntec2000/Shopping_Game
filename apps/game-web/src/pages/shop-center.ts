@@ -7,7 +7,8 @@ import { sharedOf, stateOf, type MatrixClient } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { DEALS, GIFTS, isTrip, KINDS, parseGoods, type House, liveDeals, MAX_GOODS, offOf, openNow, putGoods, readKeys, SALE, SHOP, SHOP_DEAL, SHOP_DONE, SHOP_REVIEW, type Goods, type Kind } from '../talk/app/shop.ts';
 import { CENTER, CHANNELS, dayOf, guests, feeOf, isBack, lowStock, markPaid, monthOf, needs, netOf, paid, queue, readCenter, readMonth, SALES, searchGoods, shareOf, sum, tabOf, TABS, week, type Center, type Month, type Row, type Tab } from '../talk/app/shop-center.ts';
-import { allOrders, editSales, numOf, orderBox, quoteForm, realReviews, whenText, type Order } from '../talk/shop-order.ts';
+import { register } from '../talk/shop-server.ts';
+import { allOrders, catchUp, editSales, numOf, orderBox, quoteForm, realReviews, whenText, type Order } from '../talk/shop-order.ts';
 import { deskInfo, readDesk, type Desk } from '../talk/desk.ts';
 import { noticeList } from './notices.ts';
 import { care, type Mine } from '../talk/care.ts';
@@ -124,5 +125,5 @@ export function shopCenterPage() {
     for (const b of box.querySelectorAll<HTMLElement>('.pc-pills > [aria-pressed=true]')) { const p = b.parentElement!, x = b.getBoundingClientRect(), y = p.getBoundingClientRect(); if (x.right > y.right || x.left < y.left) p.scrollLeft += x.left - y.left - 40; }
     if (typing) { find.focus(); find.setSelectionRange(spot, spot); }
   };
-  return talkPage('판매자센터', (c) => { cur = c; if (!asked) { asked = true; void biz().then((x) => { B = x; draw(); }, () => { asked = false; }); void deskInfo().then((d) => { desk = d; draw(true); }); void care<Mine>(c, { do: 'mine' }).then((m) => { why = m.why; draw(true); }, () => {}); for (const y of myShops(c)) if (readCenter(c.account.get(CENTER)).share.includes(y.id)) void share(c, y).catch(() => {}); } draw(); return [box]; });
+  return talkPage('판매자센터', (c) => { cur = c; if (!asked) { asked = true; void Promise.all(myShops(c).map((y) => register(c, y.id, y.name).catch(() => {}))).then(() => catchUp(c, false)); void biz().then((x) => { B = x; draw(); }, () => { asked = false; }); void deskInfo().then((d) => { desk = d; draw(true); }); void care<Mine>(c, { do: 'mine' }).then((m) => { why = m.why; draw(true); }, () => {}); for (const y of myShops(c)) if (readCenter(c.account.get(CENTER)).share.includes(y.id)) void share(c, y).catch(() => {}); } draw(); return [box]; });
 }

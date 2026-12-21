@@ -66,12 +66,12 @@ export type Way = 'pickup' | 'visit' | 'delivery';
 /** 배달·택배: 최소 주문 금액과 배달팁. 배달은 가게가 직접 한다 */
 export interface Dlv { min: number; tip: number }
 const readDlv = (v: unknown): Dlv | null => { const d = obj(v); return int(d.min, 0, MAX_WON) && int(d.tip, 0, 1_000_000) ? { min: d.min, tip: d.tip } : null; };
-export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true }
+export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true; /** 주문 서버의 가게 번호 */ sid?: string }
 
 const pics = (v: unknown, n: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, n);
 function readMore(s: Raw): Pick<Shop, 'auto' | 'stop' | 'pro' | 'rates' | 'autoq'> {
   const t = obj(s.stop), p = obj(s.pro), rates = (Array.isArray(s.rates) ? s.rates : []).slice(0, 30).map(obj).map((r) => ({ name: txt(r.name, 40), price: r.price as number })).filter((r) => r.name && int(r.price, 0, MAX_WON));
-  return { ...(s.auto === true && { auto: true as const }), ...(txt(t.place, 60) && int(t.from, 1, 8e15) && int(t.until, t.from, t.from + DAY) && { stop: { place: txt(t.place, 60), from: t.from, until: t.until } }), ...(int(p.years, 0, 70) && { pro: { years: p.years, works: pics(p.works, 8), certs: pics(p.certs, 3) } }), ...(rates.length && { rates }), ...(s.autoq === true && rates.length && { autoq: true as const }) };
+  return { ...(s.auto === true && { auto: true as const }), ...(txt(t.place, 60) && int(t.from, 1, 8e15) && int(t.until, t.from, t.from + DAY) && { stop: { place: txt(t.place, 60), from: t.from, until: t.until } }), ...(int(p.years, 0, 70) && { pro: { years: p.years, works: pics(p.works, 8), certs: pics(p.certs, 3) } }), ...(rates.length && { rates }), ...(s.autoq === true && rates.length && { autoq: true as const }), ...(/^[a-f0-9-]{36}$/.test(txt(s.sid, 40)) && { sid: s.sid as string }) };
 }
 const readSteps = (d: Raw): Step[] => { const out: Step[] = []; let goal = Number(d.goal), now = Number(d.now); for (const s of (Array.isArray(d.steps) ? d.steps : []).slice(0, 2).map(obj)) { if (!goal || !int(s.goal, goal + 1, 500) || !int(s.now, 0, now - 1)) break; out.push({ goal: s.goal, now: s.now }); goal = s.goal; now = s.now; } return out; };
 /** 받은 가게 정보를 믿지 않고 다시 고른다 */
@@ -159,7 +159,7 @@ export interface Drop { items: Line[]; addr: string; note: string; tip: number; 
 export interface Stay { kind: 'car' | 'stay' | 'food'; end: number; people: number; ins?: string }
 export interface Back { swap: boolean; why: Reason; more: string }
 /** svc: 견적을 고른 것, gift: 이 번호의 선물을 받는 주소, say: 선물에 붙일 말 */
-export interface Book { order: 'book'; dlv?: Drop; stay?: Stay; back?: Back; svc?: boolean; gift?: string; say?: string; /** 특가로 아낀 돈 */ save?: number; shop: string; shopName: string; title: string; price: number; qty: number; start: number; way: Way | 'gift'; deal: string; group: string; kind: 'meetup'; remind: number[] }
+export interface Book { order: 'book'; dlv?: Drop; stay?: Stay; back?: Back; svc?: boolean; gift?: string; say?: string; /** 특가로 아낀 돈 */ save?: number; /** 주문 서버의 번호 */ oid?: string; shop: string; shopName: string; title: string; price: number; qty: number; start: number; way: Way | 'gift'; deal: string; group: string; kind: 'meetup'; remind: number[] }
 /** out: 배달이 떠났거나 택배를 보냈다. 택배면 송장이 있다 */
 export interface Answer { order: 'yes' | 'no' | 'cook' | 'out' | 'done'; price: number; start: number; courier?: Courier; no?: string; /** 일정이 바뀌면 적는 말 */ memo?: string; /** 반품·교환 답 */ back?: 'ok' | 'no' }
 export type State = 'asked' | 'told' | 'quoted' | 'cook' | 'wait' | 'yes' | 'no' | 'out' | 'done' | 'gone' | 'past';
@@ -255,7 +255,7 @@ export function readMine(v: unknown): Ask | Book | null {
   if (s.order !== 'book' || !int(s.price, 0, MAX_WON) || !int(s.qty, 1, 600) || !int(s.start, 1, 8e15)) return null;
   const dlv = s.way === 'delivery' ? readDrop(s.dlv) : null; const stay = s.way === 'visit' && s.stay ? readStay(s.stay) : null, b = obj(s.back);
   if (s.way === 'delivery' ? !dlv : s.stay ? !stay || s.qty !== unitsOf(stay, s.start) : s.qty > 20) return null;
-  return { order: 'book', ...base, price: s.price, qty: s.qty, start: s.start, way: dlv ? 'delivery' : s.way === 'visit' || s.way === 'gift' ? s.way : 'pickup', deal: okId(s.deal) ? s.deal : '', kind: 'meetup', remind: dlv || s.way === 'gift' ? [] : stay ? [1440, 60] : [60, 10], ...(dlv && { dlv }), ...(stay && { stay }), ...(s.svc === true && { svc: true }), ...(int(s.save, 1, MAX_WON) && { save: s.save }),
+  return { order: 'book', ...base, price: s.price, qty: s.qty, start: s.start, way: dlv ? 'delivery' : s.way === 'visit' || s.way === 'gift' ? s.way : 'pickup', deal: okId(s.deal) ? s.deal : '', kind: 'meetup', remind: dlv || s.way === 'gift' ? [] : stay ? [1440, 60] : [60, 10], ...(dlv && { dlv }), ...(stay && { stay }), ...(s.svc === true && { svc: true }), ...(int(s.save, 1, MAX_WON) && { save: s.save }), ...(/^[1-9]\d{0,18}$/.test(txt(s.oid, 20)) && { oid: s.oid as string }),
     ...(dlv && isCode(s.gift) && { gift: s.gift }), ...(typeof s.say === 'string' && { say: txt(s.say, 60) }), ...(typeof b.why === 'string' && Object.hasOwn(REASONS, b.why) && { back: { swap: b.swap === true, why: b.why as Reason, more: txt(b.more, 200) } }) };
 }
 const isCode = (v: unknown): v is string => typeof v === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(v);

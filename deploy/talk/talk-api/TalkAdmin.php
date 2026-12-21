@@ -48,8 +48,14 @@ final class TalkAdmin
         if (!is_string($b['action'] ?? null)) return [422, ['code' => 'INVALID_REQUEST']];
         if ($b['action'] === 'status') return [200, $this->status()];
         if ($b['action'] === 'sanction') return $this->sanction($b);
-        if (!in_array($b['action'], ['redact', 'block-room'], true) || !$this->id($b['roomId'] ?? null, 'room')) return [422, ['code' => 'INVALID_REQUEST']];
+        if (!in_array($b['action'], ['redact', 'block-room', 'shop-creator'], true) || !$this->id($b['roomId'] ?? null, 'room')) return [422, ['code' => 'INVALID_REQUEST']];
         $room = rawurlencode($b['roomId']);
+        if ($b['action'] === 'shop-creator') { // 쇼핑 서버가 톡 가게를 등록할 때: 방을 만든 사람과 방 종류만 알려 준다
+            [$s, $r] = $this->call('GET', '/_synapse/admin/v1/rooms/' . $room);
+            if ($s === 404) return [404, ['code' => 'NOT_FOUND']];
+            if ($s !== 200 || !is_string($r['creator'] ?? null)) return [502, ['code' => 'MATRIX_ERROR']];
+            return [200, ['roomId' => $b['roomId'], 'creator' => $r['creator'], 'room_type' => is_string($r['room_type'] ?? null) ? $r['room_type'] : '']];
+        }
         if ($b['action'] === 'block-room') {
             // v1은 동기 종료 API. purge=false로 기록을 보존한다.
             [$s, $r] = $this->call('DELETE', '/_synapse/admin/v1/rooms/' . $room, ['block' => true, 'purge' => false]);

@@ -12,7 +12,7 @@ import { KIND, kindOf, MatrixError, SHARED, sharedOf, stateOf, type MatrixClient
 import { KitError } from '../talk/kit/errors.ts';
 import { ASK_MAX, ASK_MORE, DEALS, dueOf, matchShops, putSeller, CATS, clean, codeOf, compareQuotes, dayTime, GIFTS, isTrip, liveDeals, newAsk, newBook, newDeal, newDelivery, newGift, newInquiry, newStay, newTake, offOf, openNow, parseFaq, parseGoods, readKeys, readShop, sellable, SHOP, SHOP_DONE, SHOP_REVIEW, SHOP_DEAL, SHOP_IN, typedCode, unitsOf, type Book, type Ask, type Cat, type Deal, type Goods, type Hours, type Quote, type Shop, type ShopGift, type Stay, type Way } from '../talk/app/shop.ts';
 import type { BIZ as BizTree } from '../talk/app/biz.ts';
-import { stopAsks, take, again, allOrders, forInput, joinedIn, numOf, orderBox, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
+import { stopAsks, take, again, allOrders, catchUp, forInput, joinedIn, numOf, orderBox, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
 import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, record, roomId, str, uploadPhotos } from './club.ts';
 import { INFO, readInfo } from '../talk/terms.ts';
 import { deskInfo, shopShown } from '../talk/desk.ts';
@@ -341,5 +341,5 @@ export function bookingsPage() {
         ...won.map(card), ...quoted.map((o) => h('div', {}, stars.get(o.mine.shop) ? h('p', { class: 'muted' }, raw(`★ ${stars.get(o.mine.shop)!.toFixed(1)}`)) : null, card(o))), os.some((o) => o.mine.order === 'ask' && (o.state === 'asked' || won.length && o.state === 'quoted')) ? action('견적 그만 받기', async () => confirmAction('아직 고르지 않은 가게에 그만 받는다고 알릴까요?', async () => { await stopAsks(c, group); toast('견적을 그만 받아요.'); draw(true); })) : null, ...os.filter((o) => !won.includes(o) && !quoted.includes(o)).map(card)); }),
       rest.length ? h('h2', {}, side === 'me' ? '예약' : '받은 예약과 견적') : null, ...rest.map(card), list.length ? null : h('div', {}, h('p', { class: 'empty' }, side === 'me' ? '아직 견적이나 예약이 없어요.' : '아직 받은 예약이 없어요.'), link('가게 톡', '#/shops')));
   };
-  return talkPage('견적·예약', (c) => { cur = c; draw(); return [box]; });
+  return talkPage('견적·예약', (c) => { if (!cur) { catchUp(c, true); if (myShop(c)) catchUp(c, false); } cur = c; draw(); return [box]; });
 }
