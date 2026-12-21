@@ -748,8 +748,10 @@ export class MockApi implements Api {
     return this.view(r);
   }
 
-  async boost(roundId: string, item: ItemKind) {
+  async boost(roundId: string, item: ItemKind | 'restart', expectedPoints?: number) {
     await delay();
+    // 포인트 아이템은 실제 서버에만 있다. 여기서는 아무것도 빼지 않고 거절
+    if (expectedPoints !== undefined || item === 'restart') return fail(501, 'UNSUPPORTED', '아직 준비 중인 아이템이에요');
     const r = this.mustRound(roundId);
     if (r.status !== 'ACTIVE') fail(409, 'ROUND_FINISHED', '이미 끝난 라운드예요');
     if (!(item in C.game.itemCost)) fail(422, 'UNKNOWN_ITEM', '없는 아이템이에요');

@@ -58,6 +58,10 @@ export const HOBBY_GROUPS: readonly (readonly [name: string, items: readonly Hob
     ['volunteer', '🤝', '봉사·나눔 활동', ['자원봉사', '봉사활동']], ['bargain', '🏷️', '할인·알뜰 장보기', ['할인 행사', '장보기', '특가', '전통시장']],
     ['eco', '♻️', '환경·재활용', ['재활용', '분리수거', '텀블러']], ['gifting', '🎁', '선물·기념일', ['생일 선물', '기념일', '꽃다발']],
   ]],
+  ['시사·예술·문화·엔터', [ // 시사는 상식·헤드라인까지만. 정치 말은 matchText가 민감한 말로 거른다
+    ['current', '📰', '시사·상식', ['시사 상식', '헤드라인', '신문 읽']], ['arts', '🎭', '예술·연극', ['연극', '오페라', '갤러리']],
+    ['culture', '🏮', '문화 체험', ['문화센터', '전통 공예', '인문학']], ['enter', '🎤', '연예·엔터', ['연예인', '시상식', '오디션']],
+  ]],
 ];
 export const HOBBIES: readonly Hobby[] = HOBBY_GROUPS.flatMap(([, items]) => items);
 const IDS = new Set<string>(HOBBIES.map((x) => x[0]));

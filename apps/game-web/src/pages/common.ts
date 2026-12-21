@@ -74,7 +74,7 @@ export function auctionArt(a: Auction, cls = 'aart') {
 export function participantsLine(a: Auction) {
   if (a.participants === undefined) return null;
   return h('p', { class: 'people num' }, h('span', { class: 'people__dot', 'aria-hidden': 'true' }),
-    a.participants ? `${fmtNum(a.participants)}명 참여 · 오늘 ${fmtNum(a.todayParticipants ?? 0)}명` : '아직 참여자가 없어요. 첫 참여자가 되어 보세요');
+    a.participants ? `${fmtNum(a.participants)}명 참여 · 오늘 ${fmtNum(a.todayParticipants ?? 0)}명${a.activeParticipants !== undefined ? ` · 지금 ${fmtNum(a.activeParticipants)}명` : ''}` : '아직 참여자가 없어요. 첫 참여자가 되어 보세요');
 }
 
 /** 누르면 끝날 때까지 잠기는 큰 단추 */

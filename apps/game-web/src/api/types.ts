@@ -87,6 +87,7 @@ export interface Auction {
   sourceUrl?: string | null; // 사진·정보 제공처 링크
   participants?: number; // 지금까지 이 상품에 입찰한 실제 회원 수
   todayParticipants?: number; // 오늘 입찰한 실제 회원 수
+  activeParticipants?: number; // 지금 진행 중인 참여자 수(서버가 줄 때만)
 }
 
 /** 리셀·리퍼브 몰의 상세 항목 구성을 참고한 예시 상세 */
@@ -111,7 +112,7 @@ export interface RoundView {
   purchasePrice: string | null;
 }
 
-export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number }
+export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number; pointCost?: Partial<Record<ItemKind | 'restart', number>> }
 
 export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null; ad?: boolean; rewarded?: boolean }
 export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
@@ -222,7 +223,8 @@ export interface Api {
   getRound(id: string): Promise<RoundView>;
   createRound(auctionId: string, bidPrice: string): Promise<RoundView>;
   discount(roundId: string): Promise<RoundView>;
-  boost(roundId: string, item: ItemKind): Promise<RoundView>;
+  /** expectedPoints: 포인트 아이템의 확인한 사용 금액(정수). 서버가 다르면 거절, restart는 새 회차를 돌려줌 */
+  boost(roundId: string, item: ItemKind | 'restart', expectedPoints?: number): Promise<RoundView>;
 
   videoFeed(): Promise<VideoItem[]>;
   startVideo(videoId: string): Promise<VideoSession>;

@@ -6,7 +6,7 @@
  * 아이템(하루 3개 무료, 테스트용): 범위 확장 · 목표 바꾸기(가격이 내려가는 중 1번).
  * 서버(Codex)는 같은 규칙으로 /v1/haggle/* 를 만든다. 여기서는 다른 참가자를 시험용으로 흉내 낸다.
  */
-export const HG = { periodMs: 300_000, aimMs: 60_000, tickMs: 3000, floorPermille: 300, tPermille: 5, tWidePermille: 20, itemsPerDay: 3 } as const;
+export const HG = { periodMs: 300_000, aimMs: 60_000, tickMs: 3000, floorPermille: 300, tPermille: 5, tWidePermille: 20, itemsPerDay: 3, minPlayers: 20 } as const;
 const ITEMS = [
   { name: '한우 불고기 600g', emoji: '🥩', start: 36000 }, { name: '제철 과일 바구니', emoji: '🧺', start: 28000 },
   { name: '수제 케이크 1호', emoji: '🎂', start: 32000 }, { name: '프리미엄 커피 원두 1kg', emoji: '☕', start: 30000 },
@@ -17,7 +17,11 @@ export interface HgState {
   id: number; item: { name: string; emoji: string }; startPrice: number; floor: number; phase: 'aim' | 'drop' | 'done';
   startsAt: number; dropAt: number; endsAt: number; price: number; history: [number, number][];
   players: number; alive: number; me: HgEntry | null; winner: { nick: string; price: number; me: boolean } | null; itemsLeft: number; changed: boolean;
+  /** dropAt(모집 마감)까지 minPlayers명이 안 모이면 phase='done', cancelled=true */
+  cancelled?: boolean; minPlayers?: number;
 }
+/** 모집 마감(dropAt)에 모인 사람이 최소 인원보다 적으면 그 회차는 취소 */
+export const hgCancelled = (entries: HgEntry[], dropAt: number, now: number) => now >= dropAt && entries.filter((e) => e.at < dropAt).length < HG.minPlayers;
 
 const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const KEY = 'kkb-haggle-v1';
@@ -51,7 +55,7 @@ export function simulate(id: number, now: number, entries: HgEntry[]) {
 }
 
 function bots(id: number): HgEntry[] {
-  const r = rng(id * 7 + 3), n = 6 + Math.floor(r() * 6), it = ITEMS[id % ITEMS.length]!;
+  const r = rng(id * 7 + 3), n = 15 + Math.floor(r() * 10), it = ITEMS[id % ITEMS.length]!; // 15~24명: 최소 인원 미달 회차도 나온다
   return Array.from({ length: n }, (_, i) => ({ nick: NICKS[(id + i) % NICKS.length]!, target: Math.floor((it.start * (0.33 + r() * 0.37)) / 100) * 100, wide: r() < 0.3, at: id * HG.periodMs + Math.floor(r() * HG.aimMs), me: false, out: false }));
 }
 
@@ -61,7 +65,9 @@ export function haggleMock(method: string, path: string, body: Record<string, un
   if (s && s.round !== id) s = { ...s, round: -1 };
   const it = ITEMS[id % ITEMS.length]!, floor = Math.floor((it.start * HG.floorPermille) / 1000 / 100) * 100;
   const err = (code: string, message: string) => { throw { code, status: 422, message }; };
+  const dropAt = id * HG.periodMs + HG.aimMs, joined = () => [...bots(id), ...(s && s.round === id ? [{ at: s.at } as HgEntry] : [])];
   if (method === 'POST') {
+    if (hgCancelled(joined(), dropAt, now)) err('HG_CANCELLED', `참가자가 ${HG.minPlayers}명보다 적어 이번 회차는 취소됐어요`);
     const before = simulate(id, now, [...bots(id)]);
     if (before.winner) err('HG_DONE', '이번 회차는 끝났어요');
     const used = usedToday();
@@ -82,9 +88,13 @@ export function haggleMock(method: string, path: string, body: Record<string, un
   }
   const mine: HgEntry | null = s && s.round === id ? { nick, target: s.target, wide: s.wide, at: s.at, me: true, out: false } : null;
   const all = [...bots(id), ...(mine ? [mine] : [])];
+  const base = { id, item: { name: it.name, emoji: it.emoji }, startPrice: it.start, floor, startsAt: id * HG.periodMs, dropAt, endsAt: (id + 1) * HG.periodMs, me: mine, itemsLeft: Math.max(0, HG.itemsPerDay - usedToday()), changed: !!(s && s.round === id && s.changed), minPlayers: HG.minPlayers };
+  if (hgCancelled(all, dropAt, now)) {
+    const n = all.filter((e) => e.at < dropAt).length;
+    return { ...base, phase: 'done', cancelled: true, price: it.start, history: [[dropAt, it.start]], players: n, alive: n, winner: null };
+  }
   const sim = simulate(id, now, all);
   const phase: HgState['phase'] = sim.winner || now >= sim.endsAt - HG.tickMs || sim.price <= floor && now > sim.dropAt ? 'done' : now < sim.dropAt ? 'aim' : 'drop';
-  return { id, item: { name: it.name, emoji: it.emoji }, startPrice: it.start, floor, phase, startsAt: sim.startsAt, dropAt: sim.dropAt, endsAt: sim.endsAt, price: sim.price, history: sim.history,
-    players: all.filter((e) => e.at <= now).length, alive: all.filter((e) => e.at <= now && !e.out).length, me: mine, winner: sim.winner,
-    itemsLeft: Math.max(0, HG.itemsPerDay - usedToday()), changed: !!(s && s.round === id && s.changed) };
+  return { ...base, phase, price: sim.price, history: sim.history,
+    players: all.filter((e) => e.at <= now).length, alive: all.filter((e) => e.at <= now && !e.out).length, winner: sim.winner };
 }
