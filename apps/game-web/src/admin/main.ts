@@ -8,6 +8,7 @@ import { h } from '../ui/dom.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
 import { COMMUNITY_FEATURES, orders, reports, sanctions, talk, type Ctx, ctxCards } from './community.ts';
+import { week } from './week.ts';
 
 // 관리자 화면과 API는 같은 호스트(kkakkaba.com/reward/admin → /api)여서 상대 주소를 쓴다
 const BASE = String(import.meta.env.VITE_ADMIN_API_BASE ?? '/api').replace(/\/$/, '');
@@ -88,7 +89,7 @@ function showLogin(msg = '') {
 
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
-  ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
+  ['운영', [['dash', '대시보드', dash], ['week', '최근 7일', (b) => week(ctx())(b)], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
   ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],

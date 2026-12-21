@@ -9,6 +9,7 @@ import { addParcel, COURIERS, PARCELS, readParcels, REASONS, trackUrl, type Reas
 import { codeOf, doneKey, GIFTS, moveStock, newQuote, newReview, newTold, oddBook, oddTake, ORDER, clean, readKeys, readMine, readReview, readShop, readShopGift, readTheirs, SHOP, SHOP_DONE, SHOP_GIFT, SHOP_IN, SHOP_REVIEW, shipped, stateOfOrder, unitsOf, type Ask, type Book, type Quote, type Answer, type ShopGift, type State, type Told } from './app/shop.ts';
 import { addBack, addSale, CENTER, channelOf, lowStock, monthOf, readCenter, readMonth, SALES, type Month } from './app/shop-center.ts';
 import { rateFor } from './app/shop-plus.ts';
+import { onServer } from './app/shop-sync.ts';
 import { TRIP } from './app/trip.ts';
 import { helpFor } from './care.ts';
 import { kitError } from './kit/errors.ts';
@@ -37,6 +38,7 @@ export async function putOrder(c: MatrixClient, r: Room, id: string, v: object |
   if (v) for (const old of staleMeets(r, c.session.userId, Date.now())) await c.setShared(r, ROOM_EVENT, old, null);
   const old = orderOf(r, id, c.session.userId)?.mine, was = old?.order === 'book' ? old.oid : undefined, b = readMine(v), fresh = b?.order === 'book' && !b.oid && !was && !b.gift && b.way !== 'gift' && old?.order !== 'book'; // 선물은 받을 친구를 고를 때 만든다
   if (!v && was) await (await server()).cancel(was);
+  if (!v && old?.order === 'book' && onServer(old.deal)) void server().then((x) => x.dealAct(old.deal, 'leave')).catch(() => {}); // 마감 전이면 잡아 둔 수량을 돌려준다
   const oid = fresh ? await (await server()).open(c, b) : undefined;
   try { await c.setShared(r, ROOM_EVENT, id, oid ? { ...v, oid } : v); } catch (e) { if (oid) void server().then((x) => x.cancel(oid)).catch(() => {}); throw e; }
   if (v && !fresh) { const o = orderOf(r, id, b ? c.session.userId : others(r, c.session.userId)[0]!); if (o) void server().then((x) => x.follow(c, [o], allOrders(c))).catch(() => {}); } // 놓친 것은 판매자센터나 내 주문을 열 때 따라잡는다
@@ -67,11 +69,15 @@ const photo = (c: MatrixClient, url: string) => { const img = h('img', { class: 
 const line = (k: string, v: string | HTMLElement) => h('div', {}, h('dt', {}, k), h('dd', {}, typeof v === 'string' ? raw(v) : v));
 const STEPS: [State, string][] = [['wait', '주문'], ['yes', '수락'], ['cook', '준비'], ['out', '배달'], ['done', '도착']], POST: [State, string][] = [['wait', '주문'], ['yes', '준비'], ['out', '발송'], ['done', '도착']], DROP: Partial<Record<State, string>> = { wait: '가게의 확인을 기다리고 있어요', yes: '가게가 주문을 받았어요', no: '이 주문은 어려워요', done: '배달이 끝났어요' };
 
-export const showQr = (o: Order) => { const b = o.mine as Book; codeSheet(b.way === 'pickup' ? '픽업 QR' : '예약 QR', codeOf(o.id, o.who), b.shopName, b.title, b.start, b.price); };
-function codeSheet(title: string, code: string, shop: string, what: string, start: number, price?: number) {
-  const m = openModal(h('section', { class: 'sheet talk-ask sh-qr' }, h('h2', {}, title), qrImg(`KKB${code}`, '예약 QR 코드', 220), h('p', { class: 'sh-code num' }, raw(`${code.slice(0, 4)}-${code.slice(4)}`)),
+export const showQr = async (o: Order) => { const b = o.mine as Book, once = b.oid ? await (await server()).qrCode(b.oid) : null; codeSheet(b.way === 'pickup' ? '픽업 QR' : '예약 QR', codeOf(o.id, o.who), b.shopName, b.title, b.start, b.price, once && { ...once, again: () => showQr(o) }); };
+/** once: 서버가 준 2분짜리 번호. 지나면 새로 받는다 */
+function codeSheet(title: string, code: string, shop: string, what: string, start: number, price?: number, once?: { code: string; expiresAt: number; again: () => Promise<void> } | null) {
+  const left = once ? h('p', { class: 'muted', role: 'timer' }) : null, end = Date.now() + 120_000; // 기기 시계가 틀려도 2분은 같다
+  const m = openModal(h('section', { class: 'sheet talk-ask sh-qr' }, h('h2', {}, title), qrImg(`KKB${once?.code ?? code}`, '예약 QR 코드', 220), left, h('p', { class: 'sh-code num' }, raw(`${code.slice(0, 4)}-${code.slice(4)}`)),
     h('dl', { class: 'sh-dl' }, line('가게', shop), line('예약', what), line('언제', whenText(start)), price === undefined ? null : line('금액', h('span', {}, fmtWon(price)))), h('p', { class: 'muted' }, price === undefined ? '가게에서 이 QR이나 번호를 보여 주세요.' : '가게에서 이 QR이나 번호를 보여 주세요. 돈은 가게에서 내요.'),
     h('button', { type: 'button', class: 'btn btn--block', onclick: () => m.close() }, '확인')), { label: title });
+  if (!once || !left) return;
+  const tick = () => { const s = Math.ceil((end - Date.now()) / 1000); if (!left.isConnected) { clearInterval(t); return; } if (s > 0) { left.textContent = tr(`${s}초 동안 쓸 수 있어요`); return; } clearInterval(t); left.replaceChildren(actBtn('새 QR 받기', 'btn--sm', async () => { m.close(); await once.again(); })); }, t = setInterval(tick, 1000); tick();
 }
 /** o가 없으면 손님이 묻지 않아도 대화 중인 손님에게 먼저 보내는 견적서 */
 export function quoteForm(c: MatrixClient, o: Order | null, shop?: { id: string; name: string }) {
@@ -131,7 +137,7 @@ function reviewForm(c: MatrixClient, o: Order) {
     for (let i = 0; i < 80 && (!c.rooms.get(o.mine.shop) || c.rooms.get(o.mine.shop)!.invite); i++) await new Promise((ok) => setTimeout(ok, 100));
     const r = c.rooms.get(o.mine.shop); if (!r) throw kitError('wait', '가게 정보를 받고 있어요. 잠시 뒤에 다시 눌러 주세요.');
     const pics = file.files?.length ? await (await import('../pages/club.ts')).uploadPhotos(c, r, file) : [];
-    await c.setShared(r, SHOP_REVIEW, o.id, newReview(stars, text.value, pics)); m.close(); toast('후기를 남겼어요.');
+    const said = newReview(stars, text.value, pics); await c.setShared(r, SHOP_REVIEW, o.id, said); void server().then((x) => x.rate((o.mine as Book).oid, said.stars, said.text)).catch(() => {}); m.close(); toast('후기를 남겼어요.');
   }));
 }
 function backForm(c: MatrixClient, o: Order) {

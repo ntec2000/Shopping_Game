@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readMine, readShop, type Answer, type Book } from '../src/talk/app/shop.ts';
-import { orderBody, stepsTo } from '../src/talk/app/shop-sync.ts';
+import { dealBody, onServer, orderBody, slotLeft, slotSpan, slotted, slotTimes, stepsTo } from '../src/talk/app/shop-sync.ts';
 import { REASONS } from '../src/talk/app/parcel.ts';
 
 const base: Book = { order: 'book', shop: '!s:x', shopName: '가게', title: '반찬', price: 16_000, qty: 2, start: 5000, way: 'pickup', deal: '', group: '', kind: 'meetup', remind: [] };
@@ -26,4 +26,21 @@ test('상태 따라잡기: 놓친 단계까지, 내 몫만', () => {
 test('번호는 모양이 맞을 때만 읽는다', () => {
   assert.equal((readMine({ ...base, oid: '12' }) as Book).oid, '12'); for (const oid of ['0', '1/x', 12, '']) assert.equal((readMine({ ...base, oid }) as Book).oid, undefined);
   const sid = '0123abcd-0123-4abc-8abc-0123456789ab'; assert.equal(readShop({ cat: 'food', sid })!.sid, sid); assert.equal(readShop({ cat: 'food', sid: '../x' })!.sid, undefined);
+});
+test('서버에 올릴 특가: 수량이 있는 것과 픽업 공동구매만', () => {
+  const d = { id: 'kkb1.a', title: '반찬', was: 10_000, now: 8000, until: 9e12, left: 5, goal: 0, way: 'pickup' as const };
+  assert.deepEqual(dealBody('s', d, 'truck', '독산동'), { shop: 's', kind: 'truck', title: '반찬', was: 10_000, steps: [{ goal: 1, now: 8000 }], stock: 5, perPerson: 5, until: 9e12, area: '독산동', cat: 'truck' });
+  const g = dealBody('s', { ...d, left: 0, goal: 10, steps: [{ goal: 20, now: 7000 }] }, 'food', 'x')!; assert.equal(g.kind, 'group'); assert.deepEqual(g.steps, [{ goal: 10, now: 8000 }, { goal: 20, now: 7000 }]); assert.ok(g.stock >= 500 && g.perPerson === 20);
+  assert.equal(dealBody('s', { ...d, left: 0 }, 'food', 'x'), null); assert.equal(dealBody('s', { ...d, goal: 3, way: 'visit' }, 'food', 'x'), null); assert.equal(dealBody('s', { ...d, now: 0 }, 'food', 'x'), null);
+  assert.ok(onServer('a'.repeat(32)) && !onServer(d.id) && !onServer('kkb1-a'));
+});
+test('예약 자리: 한국 시각으로 맞추고 합계는 그대로', () => {
+  const at = Date.parse('2027-01-05T15:00:00+09:00'), H = 3_600_000, D = 24 * H, b = { ...base, way: 'visit' as const, start: at };
+  const stay: Book = { ...b, qty: 2, price: 160_000, title: '방', stay: { kind: 'stay', end: at + 2 * D - 4 * H, people: 3 } }, s = slotSpan(stay)!;
+  assert.deepEqual(s, { unit: 'night', at: Date.parse('2027-01-05T00:00:00+09:00'), until: Date.parse('2027-01-07T00:00:00+09:00'), n: 2, qty: 1 });
+  const o = slotted(orderBody(stay, 'sid'), s); assert.deepEqual([o.at, o.until, o.total, o.lines], [s.at, s.until, 160_000, [{ goods: '방', name: '방', price: 160_000, qty: 1 }]]);
+  const eat = slotSpan({ ...b, start: at + 1_800_000, qty: 4, stay: { kind: 'food', end: at + 1_800_000, people: 4 } })!; assert.deepEqual([eat.unit, eat.at, eat.until, eat.qty], ['hour', at, at + H, 4]);
+  assert.equal(slotSpan(base), null); assert.equal(slotSpan({ ...b, deal: 'x' }), null);
+  const l = slotTimes('night', '2027-01-05', '2027-01-06').map((t, i) => ({ at: t, unit: 'night' as const, capacity: 3, left: 3 - i })); assert.equal(slotLeft(l, s), 2); assert.equal(slotLeft(l.slice(1), s), 0);
+  assert.equal(slotTimes('hour', '2027-01-05', '2027-01-06', 11, 13).length, 4); assert.equal(slotTimes('day', '2027-01-06', '2027-01-05').length, 0); assert.equal(slotTimes('day', '', '').length, 0);
 });

@@ -13,7 +13,8 @@ import { KIND, kindOf, MatrixError, SHARED, sharedOf, stateOf, type MatrixClient
 import { KitError } from '../talk/kit/errors.ts';
 import { ASK_MAX, ASK_MORE, DEALS, dueOf, matchShops, putSeller, CATS, clean, codeOf, compareQuotes, dayTime, GIFTS, isTrip, liveDeals, newAsk, newBook, newDeal, newDelivery, newGift, newInquiry, newStay, newTake, offOf, openNow, parseFaq, parseGoods, readKeys, readShop, sellable, SHOP, SHOP_DONE, SHOP_REVIEW, SHOP_DEAL, SHOP_IN, typedCode, unitsOf, type Book, type Ask, type Cat, type Deal, type Goods, type Hours, type Quote, type Shop, type ShopGift, type Stay, type Way } from '../talk/app/shop.ts';
 import type { BIZ as BizTree } from '../talk/app/biz.ts';
-import { hiddenGifts } from '../talk/shop-server.ts';
+import { checkQr, dealAct, hiddenGifts, putDeal } from '../talk/shop-server.ts';
+import { ended, live as onLive, liveDeal, slotNote } from '../talk/shop-live.ts';
 import { stopAsks, take, again, allOrders, catchUp, forInput, joinedIn, numOf, orderBox, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
 import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, photos, record, roomId, str, uploadPhotos } from './club.ts';
 import { INFO, readInfo } from '../talk/terms.ts';
@@ -130,9 +131,10 @@ export function dealForm(c: MatrixClient, id: string, group: boolean) {
   dialog(group ? '공동구매 열기' : '오늘의 특가 보내기', [labeled('상품이나 서비스', title), labeled('원래 가격 (원)', was), labeled('할인 (%)', off), ...(group ? [labeled('몇 명이 모이면 할인할까요?', goal), h('fieldset', { class: 'sh-set' }, h('legend', {}, '더 모이면 더 할인 (선택)'), ...step.map((s) => h('div', { class: 'sh-two' }, labeled('몇 명이 모이면', s.goal), labeled('할인 (%)', s.off))))] : []), ...(group ? [] : [labeled('선착순 수량 (0이면 제한 없음)', left)]), labeled('마감', until), h('div', { class: 'sh-faq' }, ...soon.map(([t, at]) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { until.value = forInput(at()); look(); } }, t))), labeled('이용 방법', way), shown, h('p', {}, `받는 사람: 단골 ${fans}명`),
     h('p', { class: 'muted' }, '단골에게 알림이 가요. 밤 9시부터 아침 8시까지는 알림 없이 가게 화면에만 올라가요. 알림은 하루 3번까지예요.')], async () => {
     needAdult(c, '가게는 19세 이상만 열 수 있어요.');
-    const v = now(c, id), r = v.room!, t = Date.now(), d = newSteps(newDeal({ id: txnId().replace(/[^\w.-]/g, '-'), title: title.value, was: numOf(was), off: numOf(off), left: group ? 0 : numOf(left), goal: group ? numOf(goal) : 0, until: new Date(until.value).getTime(), way: way.value as Way }, t), group ? step.filter((s) => s.goal.value.trim() || s.off.value.trim()).map((s) => ({ goal: numOf(s.goal), off: numOf(s.off) })) : []), live = v.shop.deals.filter((x) => x.until > t);
+    const v = now(c, id), r = v.room!, t = Date.now(), made = newSteps(newDeal({ id: txnId().replace(/[^\w.-]/g, '-'), title: title.value, was: numOf(was), off: numOf(off), left: group ? 0 : numOf(left), goal: group ? numOf(goal) : 0, until: new Date(until.value).getTime(), way: way.value as Way }, t), group ? step.filter((s) => s.goal.value.trim() || s.off.value.trim()).map((s) => ({ goal: numOf(s.goal), off: numOf(s.off) })) : []), live = v.shop.deals.filter((x) => x.until > t);
     if (live.length >= 10) throw new KitError('limit', '한꺼번에 열 수 있는 특가는 10개까지예요.');
-    await c.setState(id, SHOP, { ...v.shop, deals: [d, ...live] });
+    const d = await putDeal(v.shop.sid, made, v.shop.cat, v.shop.area || CATS[v.shop.cat]);
+    await c.setState(id, SHOP, { ...v.shop, deals: [d, ...live, ...ended(v.shop, t)].slice(0, 10) });
     const sent = r.msgs.filter((m) => !m.deleted && m.ts > t - 86_400_000 && m.content?.[SHOP_DEAL]).length;
     if (!dayTime(t) || sent >= 3) { toast('가게 화면에 올렸어요. 알림은 보내지 않았어요.'); return; }
     await c.event(id, 'm.room.message', { msgtype: 'm.text', body: `(광고) ${v.name}\n${d.title} ${offOf(d)}% ${fmtWon(d.now)}\n${whenText(d.until)} ${tr('마감')}`, [SHOP_DEAL]: { id: d.id } }, txnId()); toast('단골에게 알렸어요.');
@@ -140,7 +142,7 @@ export function dealForm(c: MatrixClient, id: string, group: boolean) {
 }
 /** 손님이 보여 준 번호나 QR 사진으로 예약을 찾는다 */
 export function checkCode(c: MatrixClient) {
-  const code = field('예약 번호 8자리', 12), file = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true }), out = h('div', { role: 'status' });
+  const code = field('예약 번호 8자리', 12), sids = myShops(c).flatMap((v) => v.shop.sid ?? []), file = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true }), out = h('div', { role: 'status' });
   const find = async () => {
     const want = typedCode(code.value), me = c.session.userId, hit = allOrders(c).find((o) => o.who !== me && o.mine.order === 'book' && codeOf(o.id, o.who) === want);
     set(out, hit ? orderBox(c, hit.r, hit.id, hit.who) : h('p', {}, '이 번호의 예약이 없어요. 번호를 다시 확인해 주세요.'));
@@ -148,7 +150,10 @@ export function checkCode(c: MatrixClient) {
   file.onchange = () => void (async () => {
     const f = file.files?.[0]; file.value = ''; if (!f) return;
     const got = await readQr(f);
-    if (!got) { toast('QR을 읽지 못했어요. 아래 번호를 적어 주세요.', 'err'); return; } code.value = got.slice(0, 12); await find();
+    if (!got) { toast('QR을 읽지 못했어요. 아래 번호를 적어 주세요.', 'err'); return; }
+    const once = /^KKB([a-f0-9]{32})$/.exec(got)?.[1]; if (!once) { code.value = got.slice(0, 12); await find(); return; }
+    const oid = await checkQr(sids, once), hit = oid && allOrders(c).find((o) => o.who !== c.session.userId && o.mine.order === 'book' && o.mine.oid === oid);
+    set(out, hit ? orderBox(c, hit.r, hit.id, hit.who) : h('p', {}, '시간이 지났거나 이 가게의 QR이 아니에요. 손님에게 새 QR을 보여 달라고 해 주세요.'));
   })();
   openModal(h('section', { class: 'sheet talk-ask sh' }, h('h2', {}, '예약 확인하기'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => file.click() }, 'QR 사진 찍기'), file, code, action('찾기', find, 'btn--block'), out), { label: '예약 확인하기' });
 }
@@ -166,7 +171,7 @@ function stayForm(c: MatrixClient, v: View, g: Goods) {
   const ins = select([['', '보험 없이'], ...(g.ins ?? []).map((r) => [r.name, `${r.name} +${fmtWon(r.price)}`] as const)]), each = () => g.price + (g.ins?.find((r) => r.name === ins.value)?.price ?? 0), a = timeBox(first), b = timeBox(first + day - (kind === 'stay' ? 4 * 3_600_000 : 0)), people = digits(2, '2'), sum = h('b', {}), note = h('small', { class: 'muted' });
   const draw = () => { const s = new Date(a.value).getTime(), e = new Date(b.value).getTime(), n = unitsOf({ kind, end: e, people: numOf(people) || 0 }, s), ok = Number.isFinite(n) && n > 0; sum.textContent = fmtWon(ok ? n * each() : 0); note.textContent = ok ? tr(kind === 'food' ? `${n}명` : kind === 'stay' ? `${n}박` : `${n}일 동안`) : ''; };
   for (const el of [a, b, people]) el.oninput = draw; ins.onchange = draw; draw();
-  dialog('예약하기', [h('p', {}, h('b', {}, raw(g.name))), labeled(kind === 'car' ? '빌리는 때' : kind === 'stay' ? '들어가는 때' : '언제', a), ...(kind === 'food' ? [] : [labeled(kind === 'car' ? '돌려주는 때' : '나가는 때', b)]), labeled('인원', people), ...(g.ins ? [labeled('보험', ins), h('p', { class: 'muted' }, '가게가 파는 보험이에요. 어디까지 보상하는지 빌리기 전에 가게에 확인하세요.')] : []), h('p', {}, h('span', {}, '가게에서 낼 돈'), raw(' '), sum, raw(' '), note), h('p', { class: 'muted' }, '가게가 확인하면 예약이 확정되고 QR이 나와요. 사장님에게 내 이름이 보여요.')], async () => {
+  dialog('예약하기', [h('p', {}, h('b', {}, raw(g.name))), labeled(kind === 'car' ? '빌리는 때' : kind === 'stay' ? '들어가는 때' : '언제', a), ...(kind === 'food' ? [] : [labeled(kind === 'car' ? '돌려주는 때' : '나가는 때', b)]), labeled('인원', people), slotNote(v.shop.sid, g.name, () => { const start = new Date(a.value).getTime(), stay = { kind, end: kind === 'food' ? start : new Date(b.value).getTime(), people: numOf(people) || 1 }; return { start, qty: unitsOf(stay, start) || 1, way: 'visit', deal: '', stay }; }, [a, b, people]), ...(g.ins ? [labeled('보험', ins), h('p', { class: 'muted' }, '가게가 파는 보험이에요. 어디까지 보상하는지 빌리기 전에 가게에 확인하세요.')] : []), h('p', {}, h('span', {}, '가게에서 낼 돈'), raw(' '), sum, raw(' '), note), h('p', { class: 'muted' }, '가게가 확인하면 예약이 확정되고 QR이 나와요. 사장님에게 내 이름이 보여요.')], async () => {
     const x = newStay({ shop: v.id, shopName: v.name, start: new Date(a.value).getTime(), end: new Date(b.value).getTime(), people: numOf(people), ins: ins.value }, await freshGoods(c, v, g.name), Date.now());
     const r = await place(c, v, x, `🧳 ${x.title}\n${whenText(x.start)} · ${fmtWon(x.price)}`, 'order'); toast('예약을 보냈어요.'); location.hash = roomHref(r.id);
   });
@@ -199,10 +204,11 @@ const depLine = (n?: number) => n ? h('p', { class: 'sh-say' }, '예약금 ', h(
 function bookForm(c: MatrixClient, v: View, what: { title: string; unit: number; way?: Way; deal?: Deal; say?: string }) {
   const d = what.deal, qty = digits(2, '1'), soon = Date.now() + 30 * 60_000, at = timeBox(d && d.way === 'pickup' ? Math.min(soon, d.until) : soon), way = select([['pickup', '가지러 가기'], ['visit', '방문해서 이용']], what.way), sum = h('b', {}, fmtWon(what.unit));
   if (what.way) way.disabled = true; qty.oninput = () => { sum.textContent = fmtWon(what.unit * (numOf(qty) || 0)); };
-  dialog('예약하기', [h('p', {}, h('b', {}, raw(what.title))), labeled('수량', qty), labeled('언제', at), labeled('이용 방법', way), depLine(v.shop.goods.find((g) => !d && g.name === what.title)?.dep), what.unit ? h('p', {}, '가게에서 낼 돈 ', sum) : h('p', {}, '집을 보러 가는 약속이에요. 돈은 내지 않아요.'), h('p', { class: 'muted' }, '가게가 확인하면 예약이 확정되고 QR이 나와요. 사장님에게 내 이름이 보여요.')], async () => {
+  dialog('예약하기', [h('p', {}, h('b', {}, raw(what.title))), labeled('수량', qty), labeled('언제', at), labeled('이용 방법', way), slotNote(v.shop.sid, what.title, () => ({ start: new Date(at.value).getTime(), qty: numOf(qty) || 1, way: way.value as Way, deal: d?.id ?? '' }), [at, qty, way]), depLine(v.shop.goods.find((g) => !d && g.name === what.title)?.dep), what.unit ? h('p', {}, '가게에서 낼 돈 ', sum) : h('p', {}, '집을 보러 가는 약속이에요. 돈은 내지 않아요.'), h('p', { class: 'muted' }, '가게가 확인하면 예약이 확정되고 QR이 나와요. 사장님에게 내 이름이 보여요.')], async () => {
     const good = d ? null : await freshGoods(c, v, what.title); if (good && good.left > 0 && numOf(qty) > good.left) throw new KitError('limit', `${good.left}개만 남았어요: ${good.name}`);
     const b = newBook({ shop: v.id, shopName: v.name, title: what.title, unit: good ? dueOf(good) : what.unit, ...(good?.dep && { dep: good.dep }), qty: numOf(qty), start: new Date(at.value).getTime(), way: way.value as Way, deal: d?.id ?? '', group: '', ...(what.say !== undefined && { say: what.say }), ...(d && d.was > what.unit && { save: (d.was - what.unit) * (numOf(qty) || 0) }) }, Date.now(), d?.until);
-    const r = await place(c, v, b, `🛍️ ${b.title} ${b.qty}${tr('개')}\n${whenText(b.start)} · ${fmtWon(b.price)}`, 'order');
+    const held = !!d && onLive(d); if (held) await dealAct(d.id, 'join', b.qty);
+    const r = await place(c, v, b, `🛍️ ${b.title} ${b.qty}${tr('개')}\n${whenText(b.start)} · ${fmtWon(b.price)}`, 'order').catch((e) => { if (held) void dealAct(d.id, 'leave').catch(() => {}); throw e; });
     toast('예약을 보냈어요.'); location.hash = roomHref(r.id);
   });
 }
@@ -257,13 +263,15 @@ export const closeShop = (c: MatrixClient, id: string) => confirmAction('가게�
 const follow = (c: MatrixClient, id: string) => confirmAction('단골이 될까요? 특가 알림(광고)을 받고, 이 가게의 다른 단골에게 내 이름과 공개 프로필이 보일 수 있어요. 언제든 그만둘 수 있어요.', async () => { await c.join(id); toast('단골이 됐어요.'); });
 
 function dealCard(c: MatrixClient, v: View, d: Deal, count: number, full: boolean) {
-  const mine = v.owner === c.session.userId, r = v.room, inIt = !!r && sharedOf(r, SHOP_IN).some((e) => e.sender === c.session.userId && e.state_key === d.id), open = !d.goal || count >= d.goal, unit = unitAt(d, count), next = nextStep(d, count);
+  const mine = v.owner === c.session.userId, r = v.room, off = action('내리기', async () => confirmAction('이 특가를 내릴까요? 이미 받은 예약은 그대로 있어요.', async () => { if (onLive(d)) await dealAct(d.id, 'close'); const x = now(c, v.id); await c.setState(v.id, SHOP, { ...x.shop, deals: onLive(d) && d.goal ? x.shop.deals.map((y) => y.id === d.id ? { ...y, until: Date.now() } : y) : x.shop.deals.filter((y) => y.id !== d.id) }); }));
+  if (full && onLive(d)) return liveDeal(c, v, d, { follow: () => follow(c, v.id), book: (x) => bookForm(c, v, { title: d.title, unit: x.now, way: d.way, deal: d }), send: async (b) => { const room = await place(c, v, b, `🛍️ ${b.title} ${b.qty}${tr('개')}\n${whenText(b.start)} · ${fmtWon(b.price)}`, 'order'); location.hash = roomHref(room.id); }, owner: [d.until > Date.now() ? off : null, d.goal && count ? action('참여자 단톡방', async () => dealRoom(c, v, d)) : null] });
+  const inIt = !!r && sharedOf(r, SHOP_IN).some((e) => e.sender === c.session.userId && e.state_key === d.id), open = !d.goal || count >= d.goal, unit = unitAt(d, count), next = nextStep(d, count);
   const book = () => action(d.way === 'pickup' ? '픽업 예약' : '방문 예약', async () => bookForm(c, v, { title: d.title, unit, way: d.way, deal: d }), '');
   return h('li', { class: 'sh-deal' }, h('div', { class: 'sh-deal__h' }, h('b', {}, d.goal ? '공동구매' : '오늘의 특가'), h('span', {}, raw(whenText(d.until)), ' 마감')), full ? null : h('a', { class: 'sh-from', href: shopHref(v.id) }, raw(v.name)), h('b', {}, raw(d.title)),
     h('p', { class: 'sh-price' }, h('em', {}, `${offOf({ ...d, now: unit })}%`), h('b', {}, fmtWon(unit)), h('s', {}, fmtWon(d.was))), d.left ? h('small', {}, `선착순 ${d.left}개`) : null,
     d.goal && full ? h('div', {}, h('div', { class: 'sh-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, count / d.goal * 100)}%` })), h('small', {}, `${d.goal}명 가운데 ${count}명 참여`, open ? ' · 모두 모였어요' : ''), open && next ? h('small', { class: 'sh-more' }, raw(' '), tr('{0}명 더 모이면 {1}').replace('{0}', String(next.goal - count)).replace('{1}', fmtWon(next.now))) : null, r ? dealFaces(r, d.id) : null) : null,
     !full ? h('a', { class: 'btn', href: shopHref(v.id) }, d.goal ? '공동구매 보기' : '가게 보기')
-      : mine ? action('내리기', async () => confirmAction('이 특가를 내릴까요? 이미 받은 예약은 그대로 있어요.', async () => { const x = now(c, v.id); await c.setState(v.id, SHOP, { ...x.shop, deals: x.shop.deals.filter((y) => y.id !== d.id) }); }))
+      : mine ? off
         : d.goal && !r ? action('단골이 되고 참여하기', async () => follow(c, v.id), '')
           : d.goal && !inIt ? action('참여하기', async () => { if (d.until <= Date.now()) throw new KitError('expired', '마감한 특가예요.'); await c.setShared(r!, SHOP_IN, d.id, { ok: true }); toast('참여했어요. 사람이 모이면 예약할 수 있어요.'); }, '')
             : open ? book() : h('p', { class: 'muted' }, `참여했어요. ${d.goal - count}명 더 모이면 예약할 수 있어요.`),
@@ -296,7 +304,7 @@ export function shopsPage(id = '', asking = false) {
   };
   const detail = (c: MatrixClient, v: View, count: (deal: string) => number, said: Said, keys: string[]) => {
     const stars = h('div', { class: 'sh' }); void realReviews(said, keys).then((l) => { if (l.length) set(stars, h('h2', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), h('ul', { class: 'sh-list' }, ...l.slice(0, 30).map((x) => h('li', { class: 'sh-rev' }, h('b', {}, raw(x.name || '손님')), h('span', { 'aria-label': tr(`${x.stars}점`) }, '★'.repeat(x.stars)), x.text ? h('p', {}, raw(x.text)) : null, x.photos ? shots(c, x.photos) : null)))); });
-    const s = v.shop, me = c.session.userId, mine = v.owner === me, r = v.room, answer = h('div', { role: 'status' }), goods = s.goods.filter((g) => g.st !== 'hidden'), open = openNow(s.time, Date.now()), trade = h('p', { class: 'muted' }), deals = liveDeals(s, Date.now());
+    const s = v.shop, me = c.session.userId, mine = v.owner === me, r = v.room, answer = h('div', { role: 'status' }), goods = s.goods.filter((g) => g.st !== 'hidden'), open = openNow(s.time, Date.now()), trade = h('p', { class: 'muted' }), deals = [...liveDeals(s, Date.now()), ...(mine || s.closed ? [] : ended(s, Date.now()))];
     if (s.biz) void biz().then((B) => set(trade, ...bizPath(B, s.biz).flatMap((t, i) => i ? [raw(' > '), h('span', {}, t)] : [h('span', {}, t)])), () => {});
     return h('div', { class: 'club sh' }, h('div', { class: 'talk-row' }, avatar(v.name, v.face || undefined, v.id), h('span', { class: 'talk-row__t' }, h('h2', {}, raw(v.name)), h('small', {}, CATS[s.cat], raw(` · ${s.area}`)))), s.about ? h('p', {}, raw(s.about)) : null, s.biz ? trade : null,
       s.time && open && !s.closed ? h('p', { class: 'sh-open', 'data-s': open }, h('b', {}, OPEN[open]), raw(` ${s.time.open} ~ ${s.time.shut}`), s.time.off.length ? h('span', {}, raw(' · '), h('span', {}, '쉬는 날'), raw(' '), ...s.time.off.map((d) => h('span', {}, WEEK[d]!, raw(' ')))) : null) : null, s.hours ? h('p', {}, '영업 안내 ', raw(s.hours)) : null, stopLine(s),

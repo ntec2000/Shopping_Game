@@ -3,8 +3,9 @@ import { api } from '../api/index.ts';
 import { ApiFailure } from '../api/types.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { channelOf } from './app/shop-center.ts';
-import { orderBody, stepsTo } from './app/shop-sync.ts';
-import { CATS, readShop, SHOP, type Book } from './app/shop.ts';
+import { dealBody, orderBody, slotSpan, slotted, stepsTo, type Slot } from './app/shop-sync.ts';
+import { KitError, kitError } from './kit/errors.ts';
+import { CATS, readShop, SHOP, type Book, type Deal } from './app/shop.ts';
 import { stateOf, type MatrixClient } from './matrix.ts';
 import type { Order } from './shop-order.ts';
 
@@ -25,8 +26,14 @@ export async function open(c: MatrixClient, b: Book, to?: string): Promise<strin
   try {
     if (!await on()) return;
     const sid = readShop(await c.call<unknown>('GET', `/rooms/${encodeURIComponent(b.shop)}/state/${SHOP}/`))?.sid; if (!sid) return;
-    return (await api.raw<Row>('POST', '/v1/shop-orders', orderBody(b, sid, to, featureOn('pay') ? b.dep : undefined))).id;
-  } catch (e) { if (e instanceof ApiFailure && (e.code === 'ORDER_LIMIT' || e.code === 'GIFT_HIDDEN')) throw e; }
+    const body = orderBody(b, sid, to, featureOn('pay') ? b.dep : undefined), span = featureOn('slots') ? slotSpan(b) : null, open = span && (await slots(sid, b.title)).length;
+    if (open && span.qty > 20) throw kitError('limit', '자리를 세는 예약은 한 번에 20명까지예요.');
+    return (await api.raw<Row>('POST', '/v1/shop-orders', open ? slotted(body, span) : body)).id;
+  } catch (e) {
+    if (e instanceof KitError) throw e;
+    if (e instanceof ApiFailure && (e.code === 'FULL' || e.code === 'SLOT')) throw kitError('expired', '그때는 남은 자리가 없어요. 다른 날짜나 시간을 골라 주세요.');
+    if (e instanceof ApiFailure && (e.code === 'ORDER_LIMIT' || e.code === 'GIFT_HIDDEN')) throw e;
+  }
 }
 /** 손님이 취소할 때. 연결이 끊겼으면 취소를 멈춘다. 이미 끝난 주문이면 그대로 둔다 */
 export async function cancel(oid: string) {
@@ -45,3 +52,36 @@ export async function follow(c: MatrixClient, list: readonly Order[], all: reado
     for (const [act, body] of stepsTo(r.state, buyer, b, o.state, t && t.order !== 'quote' && t.order !== 'told' ? t : undefined)) await api.raw('POST', url(b.oid, act), body);
   }
 }
+
+/* ── 서버가 세는 일 (docs/API-DESIGN.md) ── */
+export interface Live { id: string; state: 'open' | 'closed' | 'failed'; was: number; joined: number; goal: number; left: number; now: number; next: { goal: number; now: number } | null; until: number; mine: number }
+const dealUrl = (id: string, act = '') => `/v1/shop-deals/${id}${act && `/${act}`}`;
+/** 특가를 서버에 올리고 서버 번호를 받는다. 서버가 세지 않는 특가면 그대로 둔다 */
+export async function putDeal(sid: string | undefined, d: Deal, cat: string, area: string): Promise<Deal> {
+  if (!sid || !await on() || !featureOn('shopdeals')) return d; const body = dealBody(sid, d, cat, area);
+  return body ? { ...d, id: (await api.raw<Live>('POST', '/v1/shop-deals', body)).id } : d;
+}
+export const deal = (id: string) => api.raw<Live>('GET', dealUrl(id));
+export const dealAct = (id: string, act: 'join' | 'leave' | 'close', qty?: number) => api.raw<Live>('POST', dealUrl(id, act), qty ? { qty } : {});
+/** 마감한 공동구매를 정해진 값으로 주문한다. 앞서 만든 주문이 있으면 그 번호를 돌려준다 */
+export async function orderDeal(shop: string, id: string): Promise<string> {
+  try { return (await api.raw<Row>('POST', '/v1/shop-orders', { shop, channel: 'pickup', deal: id })).id; } catch (e) {
+    const old = e instanceof ApiFailure && e.code === 'DEAL_UNAVAILABLE' ? (await api.raw<{ orders: (Row & { lines?: { goods: string }[] })[] }>('GET', '/v1/shop-orders?as=buyer')).orders.find((o) => o.state === 'placed' && o.lines?.[0]?.goods === id) : undefined;
+    if (old) return old.id; throw e;
+  }
+}
+/** 오늘부터 92일 안에 열어 둔 자리 */
+export async function slots(shop: string, goods: string): Promise<Slot[]> {
+  const from = Math.floor(Date.now() / 3_600_000) * 3_600_000 - 86_400_000;
+  return (await api.raw<{ slots: Slot[] }>('GET', `/v1/shop-slots?${new URLSearchParams({ shop, goods, from: String(from), to: String(from + 93 * 86_400_000) })}`)).slots;
+}
+export const putSlot = (shop: string, goods: string, unit: Slot['unit'], at: number, capacity: number) => api.raw<Slot>('POST', '/v1/shop-slots', { shop, goods, unit, at, capacity });
+/** 2분 동안만 쓰는 QR 번호. 서버가 쉬거나 아직 확정 전이면 null */
+export async function qrCode(oid: string | undefined): Promise<{ code: string; expiresAt: number } | null> { if (!oid || !await on() || !featureOn('shopqr')) return null; return api.raw<{ code: string; expiresAt: number }>('POST', url(oid, 'code'), {}).catch(() => null); }
+/** 손님의 QR 번호로 내 가게의 주문을 찾는다 */
+export async function checkQr(sids: readonly string[], code: string): Promise<string | null> {
+  for (const shop of sids) try { return (await api.raw<Row>('POST', '/v1/shop-orders/check', { shop, code })).id; } catch (e) { if (!(e instanceof ApiFailure) || e.status !== 404) throw e; }
+  return null;
+}
+/** 별점을 서버에도 남긴다. 한 주문에 한 번이고, 못 남겨도 가게 화면의 후기는 그대로다 */
+export async function rate(oid: string | undefined, stars: number, text: string) { if (oid && await on() && featureOn('shopreviews')) await api.raw('POST', url(oid, 'review'), { stars, text }).catch(() => {}); }
