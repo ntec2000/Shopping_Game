@@ -110,3 +110,9 @@
 - GET /coupons → {rows:[{shop,shopName,couponId,title,issued,used,discount}]}. 현재 및 과거 발급 이력을 집계한다. 취소로 복원한 할인권은 미사용이다. 개인별 목록은 없다.
 - POST /returns {source:"talk" 또는 "mall",id,reason} → {source,id,status:"processing",at}. 선물을 포함해 returning인 요청을 처리 중으로 표시하고 관리자·시각·이유를 기록한다. 같은 요청의 중복 처리는 409. 판매자의 기존 최종 처리와 실제 금액은 바꾸지 않는다. GET /returns → {rows:[{source,id,status,at}]} 최근 100개 처리 기록.
 - GET /settlement?month=YYYYMM → {month,rows:[{source,shop,channel,count,total,refund,rate,fee}]}. 한국 주문월별 완료 매출과 반품액, 현재 톡 정책 퍼센트로 계산한 예상 수수료. 쇼핑몰 배송은 market, 방문 수령은 offline. 지급 기능 없음.
+
+## C. 구매 및 판매자 연동
+- 판매자의 GET /v1/mall/orders/{id}/partial?itemId=&key=&qty= → {total}. 수량 1 이상. 계산 불가 409 PARTIAL_UNAVAILABLE. POST와 조건 동일, 조회는 저장하지 않는다.
+- 가게 응답에 seller를 추가한다. 기존 sellerType과 동일한 personal 또는 business이며 신청 입력은 sellerType 유지. 사업자로 변경하면 PENDING 재심사.
+- /v1/mall/categories 에 재능과 생활 서비스 → 생활 도움(심부름, 줄 서기, 못 박기), 청소(에어컨 청소, 세탁기 청소, 침대 청소) 추가.
+- 알림은 시험 환경의 기존 톡 게이트에 주문 이벤트 전달 가능 여부를 먼저 확인한다. 허용할 문구는 새 주문, 주문 취소, 반품 요청뿐이며 이름·주소·주문 상세는 제외한다.
