@@ -74,6 +74,18 @@ $cfg = array_filter($old, fn ($v) => $v !== '') + [
     'KG_COMPANY_NAME' => '(주)패스파인더랩스', 'KG_COMPANY_CEO' => '최상희', 'KG_COMPANY_EMAIL' => 'info@pathfinderlabs.kr', 'KG_COMPANY_BIZNO' => '320-88-03933', 'KG_COMPANY_MAILORDER' => '제2026-서울구로-1296호',
     'KG_COMPANY_ADDRESS' => '(08507) 서울특별시 금천구 가산동 371-28 우림라이온스밸리 C동 1008호',
 ];
+if ($talk) $cfg['KG_TALK_CONFIG'] = str_replace('\\', '/', $talkFile);
+// 톡 서버와 잇는 서명 키는 talk-api-config.php의 것을 그대로 쓴다. 실제로 답하는 주소를 고른다
+$key = (string) ($talk['talkAdmin']['secret'] ?? ''); $linked = false;
+$ask = function (string $url) use ($key): int {
+    $raw = '{"action":"status"}'; $t = (string) time(); $n = bin2hex(random_bytes(16)); $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_POSTFIELDS => $raw, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 15,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', "X-KKB-Time: $t", "X-KKB-Nonce: $n", 'X-KKB-Sign: ' . hash_hmac('sha256', "$t\n$n\n$raw", $key)]]);
+    $r = json_decode((string) curl_exec($c), true); return is_array($r) ? (int) curl_getinfo($c, CURLINFO_RESPONSE_CODE) : 0;
+};
+if (strlen($key) >= 32) foreach (array_filter([$env('MALL_TALK_URL', ''), 'http://127.0.0.1/talk-api/talk-admin.php', "$origin/talk-api/talk-admin.php"]) as $u) {
+    if ($linked = $ask($u) === 200) { $cfg['KG_TALK_ADMIN_URL'] = $u; $cfg['KG_TALK_ADMIN_SECRET'] = $key; break; }
+}
 $cfg = ['KG_DB_DSN' => $dsn, 'KG_DB_USER' => DB, 'KG_DB_PASS' => $pw] + $cfg;
 foreach (['KG_UPLOAD_DIR', 'KG_VIDEO_DIR'] as $k) if (!is_dir($cfg[$k]) && !mkdir($cfg[$k], 0755, true)) stop("폴더를 만들지 못했습니다: {$cfg[$k]}");
 if ($cfg != $old) {
@@ -81,6 +93,10 @@ if ($cfg != $old) {
     $s = "<?php\n// setup.php가 만든 설정. 비밀값이 있으니 GitHub나 채팅에 올리지 마세요.\nreturn " . var_export($cfg, true) . ";\n";
     if (file_put_contents("$file.new", $s) !== strlen($s) || !rename("$file.new", $file)) stop('설정 파일을 저장하지 못했습니다.');
 }
+
+// 전부터 있던 할인권의 이름 채우기 (0042). 여러 번 해도 된다
+foreach (['KG_DB_DSN' => $dsn, 'KG_DB_USER' => DB, 'KG_DB_PASS' => $pw] as $k => $v) putenv("$k=$v");
+(function () { require __DIR__ . '/bin/backfill-coupon-names.php'; })();
 
 // 4) 쇼핑몰 켜기. 관리자가 이미 정한 값은 바꾸지 않는다
 $p = json_decode((string) $db->query("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'")->fetchColumn(), true) ?: [];
@@ -94,5 +110,7 @@ $ch = curl_init(rtrim($cfg['KG_MATRIX_URL'], '/') . '/_matrix/federation/v1/open
 curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
 $body = (string) curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 echo $code === 401 && str_contains($body, 'M_UNKNOWN_TOKEN') ? "톡 로그인 연결: 됨\n" : "꼭 하기: 톡 로그인 확인 주소가 답하지 않습니다($code). homeserver.yaml의 listeners resources names에 openid를 넣고 Synapse를 다시 시작하세요.\n";
+echo $linked ? "톡 서버 연결(가게 확인, 주문 알림): 됨\n" : '꼭 하기: 톡 서버와 이어지지 않았습니다. ' . basename($talkFile) . "의 talkAdmin.secret(32자 이상)과 talkAdmin.dir을 채우고 다시 실행하세요. 그 전에는 톡 가게 주문과 주문 알림을 켤 수 없습니다.\n";
+if ((string) ($talk['adminToken'] ?? '') === '') echo '꼭 하기: ' . basename($talkFile) . "에 adminToken이 없습니다. 이대로 켜면 모든 회원의 쇼핑이 503으로 막힙니다.\n";
 if (!is_file($cfg['KG_TALK_ADMINS'])) echo "알림: 톡 앱의 총관리자가 아직 없습니다. 정하기 전에는 가게 입점을 승인할 수 없습니다.\n";
 echo "끝났습니다. 다음: apache-mall.conf를 Apache 설정에 넣고 httpd.exe -t 로 확인하세요.\n";
