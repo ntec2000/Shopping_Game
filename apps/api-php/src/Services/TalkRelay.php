@@ -8,7 +8,7 @@ use Kkb\Http\ApiError;
 /** 관리자 화면의 톡 관리: 톡 서버의 talk-admin.php에 서명한 요청만 보낸다. 톡 관리자 토큰은 톡 서버 밖으로 나오지 않는다. */
 final class TalkRelay
 {
-    /** 시험에서 바꿔 끼운다: fn(string $url, array $headers, string $body): array{0:int,1:?array} */
+    /** 시험에서 바꿔 끼운다: fn(string $url, array $headers, string $body, int $timeout): array{0:int,1:?array} */
     public $fetch = null;
 
     public function __construct(private readonly string $url, private readonly string $secret) {}
@@ -56,23 +56,23 @@ final class TalkRelay
     public function orderAlert(string $userId, string $kind): void
     {
         if (!$this->on() || !in_array($kind,['new','cancel','return'],true)) return;
-        [$status] = $this->signedRequest('order-alert', compact('userId','kind'));
+        [$status] = $this->signedRequest('order-alert', compact('userId','kind'), 5);
         if ($status !== 200) error_log('order-alert failed HTTP '.(int)$status);
     }
 
-    private function signedRequest(string $action, array $body): array
+    private function signedRequest(string $action, array $body, int $timeout = 40): array
     {
         $raw = json_encode(['action' => $action] + $body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         $time = (string) time(); $nonce = bin2hex(random_bytes(16));
         $headers = ['Content-Type: application/json', "X-KKB-Time: $time", "X-KKB-Nonce: $nonce", 'X-KKB-Sign: ' . hash_hmac('sha256', "$time\n$nonce\n$raw", $this->secret)];
-        return $this->fetch ? ($this->fetch)($this->url, $headers, $raw) : self::post($this->url, $headers, $raw);
+        return $this->fetch ? ($this->fetch)($this->url, $headers, $raw, $timeout) : self::post($this->url, $headers, $raw, $timeout);
     }
 
-    private static function post(string $url, array $headers, string $raw): array
+    private static function post(string $url, array $headers, string $raw, int $timeout): array
     {
         $c = curl_init($url);
         curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $raw, CURLOPT_HTTPHEADER => $headers, CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 40, CURLOPT_MAXFILESIZE => 1_000_000]);
+            CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => $timeout, CURLOPT_MAXFILESIZE => 1_000_000]);
         $res = curl_exec($c);
         return [(int) curl_getinfo($c, CURLINFO_RESPONSE_CODE), is_string($res) && is_array($j = json_decode($res, true)) ? $j : null];
     }
