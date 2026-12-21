@@ -1440,6 +1440,16 @@ paths:
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","required":["id","carrier","no"],"properties":{"id":{"type":"string"},"carrier":{"type":"string"},"no":{"type":"string"}},"additionalProperties":false}}},"additionalProperties":false}}}}
       responses: {"200":{"description":"rows 행별 결과"},"default":{"$ref":"#/components/responses/Error"}}
   /v1/mall/orders/{id}/partial:
+    get:
+      summary: 부분 취소 후 잔액 미리 보기
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: itemId, in: query, required: true, schema: { type: string } }
+        - { name: key, in: query, required: true, allowEmptyValue: true, schema: { type: string } }
+        - { name: qty, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: total }
+        default: { $ref: '#/components/responses/Error' }
     post:
       summary: "판매자 부분 취소"
       parameters: [{"$ref":"#/components/parameters/Idem"},{"$ref":"#/components/parameters/Id"}]

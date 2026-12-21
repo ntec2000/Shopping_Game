@@ -142,6 +142,9 @@ $review='/v1/mall/review/';
 $stats=array_column($r($boss,'GET',$review.'coupons')[1]['rows'],null,'couponId');
 $check(($stats[$first]['discount']??null)===1000 && $stats[$first]['issued']===1 && $stats[$first]['used']===1 && !isset($stats[$first]['user_id']),'할인권 집계');
 $half = ['itemId'=>$id,'key'=>'작음','qty'=>1];
+$preview=fn($q)=>$app->handle(new Request('GET',"$route/{$intro['id']}/partial",['origin'=>$origin,'cookie'=>$seller],'',$q));
+$check($preview(['qty'=>'1']+$half)[1]===['total'=>11000] && $stock()['작음']===1,'미리 보기 무변경');
+$check($preview(['qty'=>'2']+$half)[1]['code']==='PARTIAL_UNAVAILABLE','전체 취소 미리 보기 제한');
 $halfFirst = $r($seller,'POST',"$route/{$intro['id']}/partial",['expectTotal'=>11000]+$half)[1];
 $check($halfFirst['total']===11000 && $halfFirst['off']===1000 && $stock()['작음']===2,'첫 구매 할인 부분 취소');
 $r($buyer,'POST',"$route/{$intro['id']}/cancel",[]);
@@ -222,11 +225,17 @@ $check($change($seller,'approve')[1]['status'] === 'returned' && $change($seller
 $cid = $r($seller, 'GET', '/v1/mall/mine')[1]['shop']['coupons'][0]['id'];
 [, $individual] = $user('individual');
 $personal = $r($individual,'POST','/v1/mall/shop',['sellerType'=>'personal']+$shop)[1];
-$check($personal['sellerType'] === 'personal' && $personal['bizNo'] === '', '개인 판매자 가입');
+$check($personal['seller']==='personal' && $personal['sellerType'] === 'personal' && $personal['bizNo'] === '', '개인 판매자 가입');
 $individualRow = array_values(array_filter($r($boss,'GET','/v1/mall/review')[1]['shops'],fn($v)=>$v['id']===$personal['id']))[0];
 $check($r($boss,'POST',"/v1/mall/review/{$personal['id']}",['ok'=>true,'rev'=>$individualRow['rev']])[0] === 200,'개인 판매자 승인');
 $publicSeller = array_values(array_filter($r($buyer,'GET','/v1/mall')[1]['shops'],fn($v)=>$v['id']===$personal['id']))[0];
 $check($publicSeller['address'] === '' && $publicSeller['phone'] === '' && $publicSeller['owner'] === '', '개인 판매자 정보 보호');
+$check($publicSeller['seller']==='personal' && $S['seller']==='business','공개 판매자 유형');
+$services=$r($buyer,'GET','/v1/mall/categories')[1]['tree']['재능과 생활 서비스'];
+foreach ($services as $middle=>$list) foreach ($list as $leaf) {
+    $path=['재능과 생활 서비스',$middle,$leaf];
+    $check(MallRules::product(['category'=>$path[0],'categoryPath'=>$path]+$item)['categoryPath']===$path,'생활 서비스 분류');
+}
 $check($r($individual,'POST','/v1/mall/shop',$shop)[1]['status'] === 'PENDING','사업자 전환 심사');
 $check($r($buyer, 'POST', '/v1/mall/orders', $order(['expectTotal' => 100]))[1]['code'] === 'PRICE_CHANGED' && $stock()['작음'] === 3, '값이 다르면 거절하고 재고는 그대로');
 $check($r($buyer, 'POST', '/v1/mall/orders', $order(['couponId' => $cid, 'expectTotal' => 9000]))[1]['code'] === 'COUPON_CHANGED', '받지 않은 할인권은 못 씀');

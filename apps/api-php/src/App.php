@@ -321,6 +321,7 @@ final class App
             ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/partial$#D', fn ($u,$k,$a) => $this->mall->partial($u,$a,$body())],
             ['GET', '#^/v1/mall/review/(coupons|returns|settlement|reward-blocks)$#D', fn ($u,$k,$a) => $this->mall->reviewTools($u,$a,$req->query,$this->videos)],
             ['POST', '#^/v1/mall/review/(returns|gift-visibility)$#D', fn ($u,$k,$a) => $this->mall->reviewTools($u,$a==='returns'?'process':$a,$body(),$this->videos)],
+            ['GET', '#^/v1/mall/orders/([a-f0-9]{32})/partial$#D', fn ($u,$k,$a) => $this->mall->preview($u,$a,$req->query)],
             ['GET', '#^/v1/mall/review/orders$#D', fn ($u) => $this->mall->reviewOrders($u, $req->query)],
             ['GET', '#^/v1/mall/review$#D', fn ($u) => $this->mall->waiting($u)],
             ['POST', '#^/v1/mall/review/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->mall->decide($u, $a, $body())],

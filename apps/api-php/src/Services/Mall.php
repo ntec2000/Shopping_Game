@@ -461,15 +461,24 @@ final class Mall
         return ['rows'=>array_map(fn($r)=>['date'=>$r['day_kst'],'count'=>(int)$r['n'],'total'=>(int)$r['amount']], $rows)];
     }
 
-    public function partial(string $uid, string $id, array $body): array
+    public function preview(string $uid, string $id, array $query): array
+    {
+        ContextCards::only($query,['itemId','key','qty']);
+        $query['qty']=filter_var($query['qty'] ?? null,FILTER_VALIDATE_INT);
+        return $this->partial($uid,$id,$query,true);
+    }
+
+    public function partial(string $uid, string $id, array $body, bool $preview=false): array
     {
         ContextCards::only($body, ['itemId','key','qty','expectTotal']);
-        $shop = $this->sellerShop($uid, true);
-        $o = $this->db->one('SELECT * FROM kg_mall_orders WHERE id=? AND shop_id=? FOR UPDATE', [$id,$shop]) ?? throw ApiError::notFound();
+        $shop = $this->sellerShop($uid, !$preview);
+        $lock = $preview ? '' : ' FOR UPDATE';
+        $o = $this->db->one('SELECT * FROM kg_mall_orders WHERE id=? AND shop_id=?'.$lock, [$id,$shop]) ?? throw ApiError::notFound();
         $qty = $body['qty'] ?? null;
         $item = $body['itemId'] ?? null;
         $key = $body['key'] ?? null;
-        if (!is_int($qty) || $qty < 1 || !is_string($item) || !is_string($key) || !is_int($body['expectTotal'] ?? null)) {
+        if (!is_int($qty) || $qty < 1 || !is_string($item) || !is_string($key) || (!$preview && !is_int($body['expectTotal'] ?? null))) {
+            if ($preview) throw ApiError::conflict('PARTIAL_UNAVAILABLE','수량과 옵션을 확인해 주세요.');
             throw ApiError::badRequest('BAD_LINES', '상품과 수량, 금액을 확인해 주세요.');
         }
         $bad = ApiError::conflict('PARTIAL_UNAVAILABLE', '부분 취소 조건과 남은 주문 금액을 확인해 주세요.');
@@ -500,12 +509,13 @@ final class Mall
         if ($free) $off = $fee;
         if ($coupon && ($subtotal < $coupon['min'] || !$off)) throw $bad;
         $total = $subtotal + $fee - $off;
-        if ($total > (int)$o['total'] || $total !== $body['expectTotal']) throw $bad;
+        if ($total > (int)$o['total'] || (!$preview && $total !== $body['expectTotal'])) throw $bad;
 
-        $row = $this->db->one('SELECT data,sold FROM kg_mall_items WHERE id=? AND shop_id=? FOR UPDATE', [$item,$shop]) ?? throw $bad;
+        $row = $this->db->one('SELECT data,sold FROM kg_mall_items WHERE id=? AND shop_id=?'.$lock, [$item,$shop]) ?? throw $bad;
         $p = self::data($row);
         $stock = $p['variants'] ? (self::find($p['variants'], $key, 'key')['stock'] ?? null) : $p['stock'];
         if ($stock === null || $stock+$qty > 99999 || (int)$row['sold'] < $qty || self::take($p,$key,-$qty) === null) throw $bad;
+        if ($preview) return ['total'=>$total];
         $this->db->run('UPDATE kg_mall_items SET data=?, sold=sold-? WHERE id=?', [self::json($p),$qty,$item]);
         $log = json_decode($o['log_json'], true, 16, JSON_THROW_ON_ERROR);
         $log[] = ['by'=>'shop','to'=>$o['status'],'action'=>'partial','at'=>$this->db->nowMs(),'itemId'=>$item,'key'=>$key,'qty'=>$qty];
@@ -698,7 +708,11 @@ final class Mall
     private static function id(string $head, int $len): string { return $head . substr(bin2hex(random_bytes(10)), 0, $len - 1); }
     private static function json(array $v): string { return json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR); }
     private static function data(array $row): array { return json_decode($row['data'], true, 16, JSON_THROW_ON_ERROR); }
-    private static function shopView(array $r): array { return ['id' => $r['id'], 'status' => $r['status']] + self::data($r) + ['sellerType' => 'business']; }
+    private static function shopView(array $r): array
+    {
+        $data=self::data($r)+['sellerType'=>'business'];
+        return ['id'=>$r['id'],'status'=>$r['status'],'seller'=>$data['sellerType']] + $data;
+    }
 
     private static function publicShop(array $row): array
     {
