@@ -21,7 +21,7 @@ import { SUMMON } from '../talk/summon-data.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
 import { orderTag } from '../talk/app/shop.ts';
 import type { Order } from '../talk/shop-order.ts';
-import { dealCount, myShopsIn, openOrders, shopRow } from '../talk/shop-list.ts';
+import { dealCount, myShopsIn, openOrders, shopRow, talkStrip } from '../talk/shop-list.ts';
 import { routeOn } from '../ui/features.ts';
 import { asking, canAnswer, isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
@@ -124,7 +124,7 @@ export function talkListPage(): Page {
     }).filter((x) => x !== null);
     set(box, rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.'),
       ['deal', 'ask', 'team'].includes(selected) ? h('div', { class: 'talk-start' }, h('a', { class: 'btn btn--sm', href: '#/shops' }, selected === 'ask' ? '견적 요청하기' : '가게 찾기'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/bookings' }, '견적·예약 보기')) : null);
-    return [news, find, start, filters, ad, box];
+    return [news, find, start, ...(trade ? [talkStrip(c, shops)].filter((x) => x !== null) : []), filters, ad, box];
   });
   return { ...page, tools };
 }

@@ -260,3 +260,4 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-notice.is-folded { align-self: flex-end; padding: 0; border-radius: 22px; } .talk-notice.is-folded .talk-notice__t { width: 44px; text-align: center; }
 .talk-faceask { flex: none; display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-inline-start: 14px; border-radius: 12px; background: var(--surface); font-size: .875rem; } .talk-faceask span { flex: 1; }
 .talk-feel { min-width: 32px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; } .talk-feel svg { width: 18px; height: 18px; } .talk-feels { margin-top: 6px; }
+.talk-av__logo { box-sizing: border-box; border: 1px solid var(--line); }

@@ -33,3 +33,9 @@ export function pollCount(evs: readonly TEvent[], id: string, options: number, m
   const count = Array.from({ length: options }, () => 0); for (const v of last.values()) count[v.n]!++;
   return { count, total: last.size, mine: last.get(me)?.n };
 }
+
+/** 질문 글에서 글쓴이가 고른 답. 마지막에 고른 것만 보고, 빈 값이면 거둔 것 */
+export const ANSWER = 'com.kkakkabatalk.answer';
+export function answerOf(evs: readonly TEvent[], id: string, author: string): string {
+  let at = -1, pick = ''; for (const e of evs) { const v = record(e.content[ANSWER]); if (e.type === ANSWER && !e.redacted && e.sender === author && v.post === id && typeof v.pick === 'string' && e.origin_server_ts >= at) { at = e.origin_server_ts; pick = v.pick; } } return pick;
+}

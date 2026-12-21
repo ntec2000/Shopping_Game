@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoName, CONSENT, heldInvite, holdInvite, inviteIn, social, stageOf, TERMS_V } from '../src/ui/access-gate.ts';
+import { autoName, noName, CONSENT, heldInvite, holdInvite, inviteIn, social, stageOf, TERMS_V } from '../src/ui/access-gate.ts';
 import { asking, canAnswer, type Room } from '../src/talk/matrix.ts';
 
 const c = (ready: boolean, consent?: Record<string, unknown>) => ({ ready, account: new Map(consent ? [[CONSENT, consent]] : []) });
@@ -41,4 +41,7 @@ test('간편 로그인이 붙인 이름만 자동 이름으로 본다', () => {
   for (const x of ['kakao_5271777833', ' Naver_ab-c', '@google_1', '', '  ']) assert.ok(autoName(x), x);
   for (const x of ['홍길동', '카카오_친구', 'my kakao_1', 'kakao']) assert.ok(!autoName(x), x);
   assert.ok(social('@kakao_1:x') && social('@naver_a:x') && !social('@minsu:x') && !social('@my_kakao_1:x'));
+});
+test('이름을 정하지 않은 회원: 아이디가 그대로 이름인 사람도 고르게 한다', () => {
+  for (const x of ['minsu', ' Minsu ', '', 'kakao_12']) assert.ok(noName('@minsu:x', x), x); for (const x of ['김민수', 'minsu k', '민수']) assert.ok(!noName('@minsu:x', x), x);
 });

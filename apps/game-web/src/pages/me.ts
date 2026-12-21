@@ -1,9 +1,9 @@
 import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
-import { fmtNum, fmtPoint, h, toast } from '../ui/dom.ts';
+import { fmtNum, fmtPoint, fmtWon, h, raw, toast } from '../ui/dom.ts';
 import { adTop } from '../ui/ads.ts';
-import { talkOnly } from '../ui/features.ts';
+import { routeOn, talkOnly } from '../ui/features.ts';
 import { installed, openInstall } from '../ui/install.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
@@ -14,6 +14,8 @@ import { openOnPhone } from '../ui/qr.ts';
 import { TALK } from '../talk/flag.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { strip } from './home-top.ts';
+import { client } from '../talk/session.ts';
+import { mySummary, town } from '../talk/shop-list.ts';
 
 /** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
 const CAT: Record<string, string> = {activity: '활동', 
@@ -35,11 +37,17 @@ export function mePage(): Page {
     el.replaceChildren(loading(3));
     try {
       const [sum, coupons] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[])]);
-      el.replaceChildren(...(TALK ? [band(sum), liveChips(), grid(), adTop(2), strip(), quick(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
+      el.replaceChildren(...(TALK ? [band(sum), ...mine(coupons.length), liveChips(), grid(), adTop(2), strip(), quick(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
         links(), byCategory(sum), couponBox(sum, coupons),
         openOnPhone(), leaveBtn());
     } catch { el.replaceChildren(retryView(load)); }
   }
+  /** 단골 가게, 쿠폰, 이번 달 아낀 돈, 내 동네. 사장님이면 판매자센터로 바꾸는 단추 */
+  const mine = (coupons: number) => {
+    if (!client || !routeOn('#/shops')) return []; const x = mySummary(client), go = (href: string, k: string, v: string | Node) => h('a', { class: 'sc-kpi', href }, h('span', {}, k), h('b', { class: 'num' }, v));
+    return [h('section', { class: 'sc-kpis', 'aria-label': '내 요약' }, go('#/shops', '단골 가게', `${x.fans}곳`), go('#/wallet', '쿠폰', `${coupons}장`), go('#/bookings', '이번 달 아낀 돈', fmtWon(x.saved)), go('#/shops', '내 동네', town() ? raw(town()) : '정하기')), h('a', { class: 'btn btn--ghost btn--block', href: '#/shop-center' }, x.owner ? '사장님 화면으로 바꾸기' : '내 가게 열기'),
+      h('section', { class: 'sheet' }, h('h2', {}, '설정 한눈에'), ...([['#/my-info', '전화번호', '가게와 다른 회원에게 보이지 않아요'], ['#/inbox', '알림', 'Notification' in window && Notification.permission === 'granted' ? '이 기기에서 받는 중' : '이 기기에서 꺼져 있어요'], ['#/interests', '맞춤 광고', '관심사와 광고 받기 정하기']] as const).map(([href, k, v]) => h('a', { class: 'me__link', href }, h('b', {}, k), h('small', {}, v))))];
+  };
   const quick = () => h('section', { class: 'sheet inv-quick' }, installed() ? null : h('button', { class: 'btn btn--block', type: 'button', onclick: () => void openInstall() }, '바탕화면에 아이콘 만들기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/join' }, '초대 코드 넣기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/help' }, '불편한 점 알리기'));
   /** 톡 앱: 포인트 띠와 아이콘 10개 */
   function band(sum: RewardSummary) {

@@ -12,7 +12,7 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, toast, tr } from './ui/dom.ts';
-import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, markNamed, named, social, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, heldInvite, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { inApp } from './ui/app-shell.ts';
 import { offerSetup } from './ui/install.ts';
@@ -178,8 +178,8 @@ const JOINED = 'kkb-joined', joinedAs = () => `${talk?.client?.session.userId} $
 const stage = (): Stage => {
   if (!TALK) return 'open';
   let joined = false; try { joined = localStorage.getItem(JOINED) === joinedAs(); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-  const next = stageOf(talk?.client, joined), c = talk?.client; if (next !== 'open' || !c || !social(c.session.userId) || named(c.session.userId)) return next;
-  if (naming.user !== c.session.userId) { // 간편 로그인: 자동으로 붙은 아이디와 이름을 바꿨는지 서버에 확인한 뒤 연다. 확인하지 못하면 이번에는 열고 다음에 다시 본다
+  const next = stageOf(talk?.client, joined), c = talk?.client; if (next !== 'open' || !c || named(c.session.userId)) return next;
+  if (naming.user !== c.session.userId) { // 아이디가 이름으로 보이는 회원인지 서버에 확인한 뒤 연다. 확인하지 못하면 이번에는 열고 다음에 다시 본다
     naming = { user: c.session.userId, now: 'wait' }; const mine = naming;
     void import('./pages/rename.ts').then((x) => x.mustRename(c)).then((x) => { mine.now = x ? 'rename' : 'open'; if (!x) markNamed(mine.user); }, () => { mine.now = 'open'; }).then(() => { if (naming === mine) void navigate(); });
   }
