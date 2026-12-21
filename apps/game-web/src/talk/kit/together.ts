@@ -103,7 +103,7 @@ export function summaryRequest(events: readonly TEvent[], afterTs: number, name:
   return { ok: true as const, count: lines.length, body: { kind: lines.length < 30 ? 'note' as const : 'summary' as const, lines, style: '3줄', lang: 'ko' } }; // 서버의 summary는 30줄부터 받는다
 }
 /** 서버 응답을 세 줄로 다듬기 (빈 줄·번호 정리, 줄마다 100자) */
-export const summaryLines = (text: string) => text.split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 3).map((l) => l.slice(0, 100));
+export const summaryLines = (text: string, max = 3) => text.split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, max).map((l) => l.slice(0, 100));
 
 /* ── 5) 번역 말풍선: 방마다 켜고, 내 말과 다른 언어일 때만 번역 버튼 ── */
 export const TRANSLATE = 'com.kkakkabatalk.translate'; // 방 계정 데이터 { on: boolean, to: 'ko' }

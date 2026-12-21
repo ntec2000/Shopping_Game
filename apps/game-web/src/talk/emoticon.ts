@@ -6,7 +6,7 @@ import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import type { MatrixClient, Msg } from './matrix.ts';
 import { message } from './session.ts';
-import { EACH, EMOTICON, emoMotion, emoSvg, emoText, readEmo, recentOf, SETS, usedEmo, type EmoRef, type EmoSet } from './emoticon-data.ts';
+import { EACH, EMOTICON, emoMotion, emoSvg, emoText, findEmo, readEmo, recentOf, SETS, usedEmo, type EmoRef, type EmoSet } from './emoticon-data.ts';
 
 export interface EmoShop { on: boolean; owned: string[]; popular: string[] }
 /** 무료 세트는 서버 없이도 쓴다 */
@@ -27,13 +27,15 @@ export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Pr
     if (busy) return; busy = true;
     try { await send(s, n); m.close(); void c.setAccount(EMOTICON, usedEmo(c.account.get(EMOTICON), s, n)).catch(() => {}); } catch (e) { toast(message(e), 'err'); } finally { busy = false; }
   } }, emoImg(s, n), h('small', { 'aria-hidden': 'true' }, emoText(s, n)));
+  const find = h('input', { class: 'inp', type: 'search', maxlength: 20, placeholder: '이모티콘 찾기', 'aria-label': '이모티콘 찾기', oninput: () => draw() });
   const draw = () => {
     if (!tab) tab = owned[0]!.id; const now = owned.find((s) => s.id === tab);
-    const t = (id: string, label: string, face: Node | string) => h('button', { type: 'button', 'aria-label': label, 'aria-pressed': String(id === tab), onclick: () => { tab = id; draw(); } }, face);
+    const t = (id: string, label: string, face: Node | string) => h('button', { type: 'button', 'aria-label': label, 'aria-pressed': String(id === tab), onclick: () => { tab = id; find.value = ''; draw(); } }, face);
     set(tabs, t('recent', '최근 사용', '🕘'), ...owned.map((s) => t(s.id, s.name, emoImg(s, 0))), t('basic', '글자 이모티콘', '😊'), h('a', { href: '#/emoticons', onclick: () => m.close() }, '샵'));
+    if (find.value.trim()) { const hit = findEmo(find.value, owned, tr); set(body, hit.length ? h('div', { class: 'emo-grid' }, ...hit.map(cell)) : h('p', { class: 'muted' }, '가진 이모티콘에는 없어요. 샵에서 찾아보세요.')); body.scrollTop = 0; return; }
     const list = now ? Array.from({ length: EACH }, (_, n) => ({ set: now, n })) : recentOf(c.account.get(EMOTICON));
     set(body, tab === 'basic' ? basic(() => m.close()) : list.length ? h('div', { class: 'emo-grid' }, ...list.map(cell)) : h('p', { class: 'muted' }, '아직 보낸 이모티콘이 없어요.')); body.scrollTop = 0;
   };
-  const m = openModal(h('section', { class: 'sheet talk-ask emo-pick' }, h('h2', {}, '이모티콘'), tabs, body), { label: '이모티콘' }); draw();
+  const m = openModal(h('section', { class: 'sheet talk-ask emo-pick' }, h('h2', {}, '이모티콘'), find, tabs, body), { label: '이모티콘' }); draw();
   void loadShop().then((x) => { owned = SETS.filter((s) => x.owned.includes(s.id)); draw(); }).catch(() => {}); // 샵 서버가 쉬어도 무료 세트는 보낼 수 있다
 }

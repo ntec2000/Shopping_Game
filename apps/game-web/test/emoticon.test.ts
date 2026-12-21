@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { EACH, EMOTICON, emoContent, emoMotion, emoSvg, emoText, readEmo, recentOf, SETS, setOf, usedEmo } from '../src/talk/emoticon-data.ts';
+import { EACH, EMOTICON, emoContent, emoMotion, emoSvg, emoText, findEmo, readEmo, recentOf, SETS, setOf, usedEmo } from '../src/talk/emoticon-data.ts';
 test('이모티콘: 모든 세트의 그림이 빠짐없이 있고 바깥 파일이나 코드를 부르지 않는다', () => {
   assert.equal(new Set(SETS.map((s) => s.id)).size, SETS.length); assert.ok(SETS.some((s) => !s.price));
   for (const s of SETS) for (let n = 0; n < EACH; n++) { const svg = emoSvg(s, n); assert.ok(emoText(s, n)); assert.match(emoMotion(s, n), /^(hop|sway|shake|pop)$/); assert.doesNotMatch(svg, /undefined|NaN|href|script|url\(/); assert.equal(svg.split('<g').length, svg.split('</g>').length); }
@@ -11,4 +11,9 @@ test('이모티콘 글: 있는 세트와 번호만 읽는다', () => {
 test('최근 이모티콘: 앞으로 오고 겹치지 않고 24개까지', () => {
   let v: Record<string, unknown> | undefined; for (const s of SETS.slice(0, 3)) for (let n = 0; n < EACH; n++) v = usedEmo(v, s, n);
   assert.equal(recentOf(v).length, 24); v = usedEmo(v, SETS[2]!, 5); assert.equal(recentOf(v).length, 24); assert.equal(recentOf(v)[0]!.n, 5); assert.deepEqual(recentOf({ recent: 'x' }), []);
+});
+test('이모티콘 찾기: 띄어쓰기와 옮긴 말도 맞추고 가진 묶음에서만 찾는다', () => {
+  const s = setOf('kabi-day')!, t = emoText(s, 0), hit = findEmo(` ${[...t].join(' ')} `, [s]); assert.ok(hit.some((x) => x.set === s && x.n === 0));
+  assert.ok(hit.length < EACH); const word = s.name.split(' ')[0]!; if (!Array.from({ length: EACH }, (_, n) => emoText(s, n)).some((x) => x.includes(word))) assert.equal(findEmo(s.name, [s]).length, EACH); assert.deepEqual(findEmo('  ', [s]), []); assert.deepEqual(findEmo(t, []), []);
+  assert.ok(findEmo('HELLO', [s], (x) => (x === t ? 'Hello!' : x)).some((x) => x.n === 0));
 });

@@ -55,6 +55,12 @@ export function emoSvg(s: EmoSet, n: number) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${b.art}<g fill="#ff8fa3" opacity=".55"><circle cx="${60 - cheek}" cy="${b.y + 9}" r="5"/><circle cx="${60 + cheek}" cy="${b.y + 9}" r="5"/></g>${eye(47, b.y, eyes)}${eye(73, b.y, eyes)}${mouth(my, lips)}${PROP[prop] ?? ''}</svg>`;
 }
 export interface EmoRef { set: EmoSet; n: number }
+/** 가진 묶음에서 글이나 묶음 이름으로 찾기. say는 고른 말로 옮긴 글 */
+export function findEmo(q: string, sets: readonly EmoSet[], say: (t: string) => string = (t) => t): EmoRef[] {
+  const f = (t: string) => t.toLowerCase().replace(/\s/g, ''), k = f(q); if (!k) return [];
+  const all = sets.flatMap((set) => Array.from({ length: EACH }, (_, n) => ({ set, n }))), has = (t: string) => f(t).includes(k) || f(say(t)).includes(k), said = all.filter((x) => has(emoText(x.set, x.n)));
+  return (said.length ? said : all.filter((x) => has(x.set.name))).slice(0, 48);
+}
 export function readEmo(v: unknown): EmoRef | null {
   const x = v as { set?: unknown; n?: unknown } | null | undefined, set = setOf(x?.set); return set && Number.isInteger(x!.n) && (x!.n as number) >= 0 && (x!.n as number) < EACH ? { set, n: x!.n as number } : null;
 }

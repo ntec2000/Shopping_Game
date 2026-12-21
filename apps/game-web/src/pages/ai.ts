@@ -3,7 +3,7 @@ import { earn } from '../ui/earn.ts';
 import '../club.css';
 import '../ai.css';
 import { h, raw, toast } from '../ui/dom.ts';
-import { askAi, chatBody, type Turn } from '../talk/ai.ts';
+import { askAi, chatBody, outBox, type Turn } from '../talk/ai.ts';
 import { talkPage } from '../talk/session.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
@@ -16,18 +16,18 @@ const pick = (label: string, o: Record<string, string>) => h('select', { class: 
 const copy = (text: string) => action('복사', async () => { await navigator.clipboard.writeText(text); toast('복사했어요.'); });
 const need = (v: string) => { const x = v.trim(); if (!x) throw new KitError('required', '내용을 적어 주세요.'); return x; };
 
-function chat(c: MatrixClient) {
-  const turns: Turn[] = [], log = h('div', { class: 'ai-log', role: 'log', 'aria-live': 'polite' }), q = field('무엇이든 물어보세요', 2000, true); q.rows = 2;
+function chat(c: MatrixClient, out: () => boolean) {
+  const turns: Turn[] = [], sent = new Set<Turn>(), log = h('div', { class: 'ai-log', role: 'log', 'aria-live': 'polite' }), q = field('무엇이든 물어보세요', 2000, true); q.rows = 2;
   const say = (role: Turn['role'], text: string) => { const b = h('div', { class: 'ai-say', 'data-role': role }, h('p', {}, raw(text))); log.append(b); b.scrollIntoView({ block: 'nearest' }); return b; };
   const ask = action('보내기', async () => {
-    const text = need(q.value), mine = say('user', text), wait = say('assistant', '생각하고 있어요. 길면 1분쯤 걸려요.'); q.value = '';
-    try { const r = await askAi<{ text: string }>(c, chatBody([...turns, { role: 'user', text }])); void earn('ai'); turns.push({ role: 'user', text }, { role: 'assistant', text: r.text }); wait.replaceChildren(h('p', {}, raw(r.text)), copy(r.text)); }
+    const far = out(), text = need(q.value), mine = say('user', text), wait = say('assistant', '생각하고 있어요. 길면 1분쯤 걸려요.'); q.value = '';
+    try { const r = await askAi<{ text: string }>(c, chatBody([...turns.filter((t) => !far || sent.has(t)), { role: 'user', text }]), far); void earn('ai'); const pair: Turn[] = [{ role: 'user', text }, { role: 'assistant', text: r.text }]; turns.push(...pair); if (far) for (const t of pair) sent.add(t); wait.replaceChildren(h('p', {}, raw(r.text)), copy(r.text)); }
     catch (e) { mine.remove(); wait.remove(); q.value ||= text; throw e; }
   }, 'btn--primary');
   q.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.click(); } };
   return h('div', { class: 'ai-box' }, log, q, ask);
 }
-function tool(c: MatrixClient, tab: Exclude<Tab, 'chat'>) {
+function tool(c: MatrixClient, tab: Exclude<Tab, 'chat'>, far: () => boolean) {
   const out = h('div', { role: 'status' }), name = field('상품 이름', 60), text = field({ polish: '다듬을 글', translate: '번역할 글', note: '요약할 글 (세 줄 이상)', draft: '특징 (재료, 크기, 개수처럼 사실만)' }[tab], tab === 'draft' ? 500 : tab === 'note' ? 8000 : 2000, true);
   const opt = tab === 'polish' ? pick('말투', TONES) : tab === 'translate' ? pick('어느 말로', LANGS) : null; if (tab === 'translate') opt!.value = 'en';
   const body = () => {
@@ -41,7 +41,7 @@ function tool(c: MatrixClient, tab: Exclude<Tab, 'chat'>) {
   };
   return h('div', { class: 'ai-box' }, tab === 'draft' ? name : null, text, opt, action({ polish: '다듬기', translate: '번역하기', note: '요약하기', draft: '설명 쓰기' }[tab], async () => {
     const b = body(); out.replaceChildren(h('p', { class: 'bd-note' }, 'AI가 쓰고 있어요. 길면 1분쯤 걸려요.'));
-    try { const r = await askAi<{ text: string }>(c, { kind: tab, ...b }); void earn('ai'); out.replaceChildren(h('div', { class: 'ai-say', 'data-role': 'assistant' }, h('p', {}, raw(r.text)), copy(r.text))); } catch (e) { out.replaceChildren(); throw e; }
+    try { const r = await askAi<{ text: string }>(c, { kind: tab, ...b }, far()); void earn('ai'); out.replaceChildren(h('div', { class: 'ai-say', 'data-role': 'assistant' }, h('p', {}, raw(r.text)), copy(r.text))); } catch (e) { out.replaceChildren(); throw e; }
   }, 'btn--primary'), out);
 }
 export function aiPage() {
@@ -49,13 +49,13 @@ export function aiPage() {
   // 새 소식이 올 때마다 다시 그려지므로 적던 글이 사라지지 않게 한 번 만든 화면을 그대로 쓴다
   return talkPage('AI 비서', (c) => {
     if (root) return [root];
-    const nav = h('nav', { class: 'pc-pills', 'aria-label': 'AI 기능' }), body = h('div', {});
+    const nav = h('nav', { class: 'pc-pills', 'aria-label': 'AI 기능' }), body = h('div', {}), far = outBox(c, 'chat');
     const draw = () => {
       nav.replaceChildren(...(Object.keys(TABS) as Tab[]).map((k) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; draw(); } }, TABS[k])));
-      if (!made.has(tab)) made.set(tab, tab === 'chat' ? chat(c) : tool(c, tab)); body.replaceChildren(made.get(tab)!);
+      if (!made.has(tab)) made.set(tab, tab === 'chat' ? chat(c, far.on) : tool(c, tab, far.on)); body.replaceChildren(made.get(tab)!);
     };
     draw();
-    root = h('div', { class: 'club ai' }, nav, body, h('p', { class: 'bd-note' }, 'AI가 쓴 글이라 틀릴 수 있어요. 여기 적은 글은 우리 톡 서버의 AI만 읽고 저장하지 않아요. 비밀번호나 주민등록번호는 적지 마세요.'));
+    root = h('div', { class: 'club ai' }, nav, far.el, body, h('p', { class: 'bd-note' }, 'AI가 쓴 글이라 틀릴 수 있어요. 바깥 회사 AI를 켜지 않으면 우리 톡 서버의 AI만 읽고 저장하지 않아요. 비밀번호나 주민등록번호는 적지 마세요.'));
     return [root];
   });
 }

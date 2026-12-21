@@ -1,5 +1,6 @@
 /** 여행 계획: 렌터카, 숙소, 맛집의 날짜와 예상 금액을 정리해 친구와 나누고, 가게 톡으로 견적을 받는다 */
 import '../club.css';
+import '../ai.css';
 import '../shops.css';
 import { CAL, ROOM_EVENT, upsert, type CalEvent } from '../talk/app/calendar.ts';
 import { clean } from '../talk/app/shop.ts';
@@ -9,7 +10,7 @@ import { isChat, roomTitle, type MatrixClient } from '../talk/matrix.ts';
 import { talkPage, txnId } from '../talk/session.ts';
 import { forInput, numOf, whenText, wish } from '../talk/shop-order.ts';
 import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
-import { askAi } from '../talk/ai.ts';
+import { askAi, outBox } from '../talk/ai.ts';
 import { memo } from '../talk/memo-data.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import { action, confirmAction, dialog, link } from './club.ts';
@@ -44,10 +45,10 @@ export function travelPage() {
   /** AI에게 며칠 일정을 부탁한다. 답은 정리 화면으로 넘겨 고치고 저장한다 */
   const plan = (c: MatrixClient) => {
     const inp = (max: number, value = '') => h('input', { class: 'inp', maxlength: max, value }), num = (v: string) => h('input', { class: 'inp', inputmode: 'numeric', maxlength: 11, value: v });
-    const land = inp(30, tr('대한민국')), city = inp(40), start = h('input', { class: 'inp', type: 'date', value: forInput(Date.now() + 7 * 86_400_000).slice(0, 10) }), days = num('3'), people = num('2'), budget = num('500000'), wish = inp(200);
-    dialog('AI 여행 일정', [row('나라', land), row('도시', city), row('떠나는 날', start), row('며칠 동안 (14일까지)', days), row('인원', people), row('전체 예산 (원)', budget), row('바라는 것 (선택, 예: 아이와 함께, 많이 걷지 않기)', wish), h('p', { class: 'muted' }, 'AI가 만들어 주는 초안이에요. 길면 1분쯤 걸려요. 문 여는 시간과 가격은 꼭 다시 확인하세요.')], async () => {
+    const land = inp(30, tr('대한민국')), city = inp(40), start = h('input', { class: 'inp', type: 'date', value: forInput(Date.now() + 7 * 86_400_000).slice(0, 10) }), days = num('3'), people = num('2'), budget = num('500000'), wish = inp(200), far = outBox(c, 'chat');
+    dialog('AI 여행 일정', [row('나라', land), row('도시', city), row('떠나는 날', start), row('며칠 동안 (14일까지)', days), row('인원', people), row('전체 예산 (원)', budget), row('바라는 것 (선택, 예: 아이와 함께, 많이 걷지 않기)', wish), h('p', { class: 'muted' }, 'AI가 만들어 주는 초안이에요. 길면 1분쯤 걸려요. 문 여는 시간과 가격은 꼭 다시 확인하세요.'), far.el], async () => {
       const d = numOf(days), p = numOf(people), won = numOf(budget); if (!city.value.trim()) throw kitError('required', '어디로 가는지 적어 주세요.'); if (!(d >= 1 && d <= 14) || !(p >= 1 && p <= 50) || !start.value || !(won >= 0)) throw kitError('invalid', '날짜, 며칠(1~14), 인원(1~50), 예산을 다시 확인해 주세요.');
-      const place = `${land.value.trim()} ${city.value.trim()}`.trim(), { text } = await askAi<{ text: string }>(c, { kind: 'trip', place, start: start.value, days: d, people: p, budget: won, wish: wish.value.trim(), lang: document.documentElement.lang || 'ko' });
+      const place = `${land.value.trim()} ${city.value.trim()}`.trim(), { text } = await askAi<{ text: string }>(c, { kind: 'trip', place, start: start.value, days: d, people: p, budget: won, wish: wish.value.trim(), lang: document.documentElement.lang || 'ko' }, far.on());
       if ((memo.v.text || memo.v.sum) && !confirm(tr('정리 화면에 적던 글이 있어요. 지우고 여행 일정으로 바꿀까요?'))) return;
       memo.v = { title: `${place} ${tr('여행 일정')}`.slice(0, 60), text, sum: '' }; location.hash = '#/memo'; toast('일정을 만들었어요. 고쳐서 저장하세요.');
     });
