@@ -102,8 +102,8 @@ const fullBtn = () => !installed() && document.fullscreenEnabled && matchMedia('
 const SUB: Record<string, string> = { '#/perks': '광고 보고 포인트, 모아서 할인권', '#/bookings': '받은 견적과 예약 QR', '#/me': '내 정보와 사장님 모드' };
 function tabHead(page: Page, route: string) {
   const { title, pills } = HEADS[route]!, sub = SUB[route];
-  lead.replaceChildren(...(sub ? [h('span', { class: 'tabhead__in' }, h('img', { src: './kkakkaba-app.svg', alt: '까까바톡 게임쇼핑' }), h('span', {}, route === '#/bookings' ? '견적·예약' : title, h('small', {}, sub)))]
-    : [h('img', { class: 'tabhead__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }), h('span', { class: 'sr-only' }, title)])); fillHead(page, route);
+  lead.replaceChildren(...(sub ? [h('span', { class: 'tabhead__in' }, h('img', { src: './kkakkaba-app.svg', alt: '까까바톡' }), h('span', {}, route === '#/bookings' ? '견적·예약' : title, h('small', {}, sub)))]
+    : [h('img', { class: 'tabhead__logo', src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }), h('span', { class: 'sr-only' }, title)])); fillHead(page, route);
   return h('header', { class: 'tabhead' }, h('div', { class: 'tabhead__row' }, lead, tools),
     pills && !talkOnly() && !['#/', '#/talk', '#/perks', '#/bookings'].includes(route) ? h('nav', { class: 'tabpills', 'aria-label': '화면 나누기' }, ...pills.map(([href, label]) => h('a', { href, 'aria-current': href === route ? 'page' : undefined }, label))) : null);
 }
@@ -111,14 +111,14 @@ function tabHead(page: Page, route: string) {
 export function renderShell(root: HTMLElement, page: Page, route: string) {
   if (page.immersive) { root.replaceChildren(page.el); return; }
   const title = h('div', { class: 'topbar__title' },
-    route === '#/' ? h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }) : null,
+    route === '#/' ? h('img', { src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }) : null,
     route === '#/' ? null : page.title ?? '');
   const tab = TALK && !!HEADS[route];
   const top = tab ? tabHead(page, route) : h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
     title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
-    h('img', { class: 'tabbar__logo', src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑' }),
+    h('img', { class: 'tabbar__logo', src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }),
     ...(talkOnly() ? ONLY_TABS : TABS.filter(([href]) => routeOn(href))).map(([href, label, ic, re]) => {
       const live = href === '#/live';
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },

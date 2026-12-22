@@ -1677,3 +1677,7 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 .newver button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: #d7f84a; color: #131316; font: inherit; font-weight: 800; }
 .setup .setup__x { min-width: 44px; padding: 0; background: transparent; color: #fff; }
 .talk-ask .talk-row small { white-space: normal; }
+.date-pick { display: grid; gap: 8px; }
+.date-pick__row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+.date-pick .select, .date-pick .inp { min-height: 52px; font-size: 1.125rem; }
+.date-pick .select { padding: 0 6px 0 12px; }

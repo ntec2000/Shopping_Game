@@ -1,4 +1,5 @@
 /** 기념일: 내가 적은 날, 생일을 공개한 친구, 내가 가입한 모임의 창립일. 축하 카드도 여기서 쓴다 */
+import { datePick } from '../ui/date-pick.ts';
 import { h, locale, raw, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { icPlus, iconBtn } from '../talk/menu-ui.ts';
@@ -12,11 +13,11 @@ import { celebrate, writeCard } from '../talk/cheer.ts';
 const ART: Record<AnnivKind, Design> = { couple: 'heart', wedding: 'ring', baby: 'baby', birthday: 'cake', join: 'trophy', club: 'balloon', home: 'clover', friend: 'flower', memorial: 'candle', etc: 'star' };
 const two = (n: number) => String(n).padStart(2, '0');
 function edit(c: MatrixClient, old?: Anniv) {
-  const title = h('input', { class: 'inp', maxlength: 40, value: old?.title ?? '', placeholder: '이름 (예: 우리 처음 만난 날)', 'aria-label': '이름' }), date = h('input', { class: 'inp', type: 'date', min: '1900-01-01', max: '2200-12-31', 'aria-label': '날짜', value: old ? `${old.y}-${two(old.m)}-${two(old.d)}` : '' });
+  const title = h('input', { class: 'inp', maxlength: 40, value: old?.title ?? '', placeholder: '이름 (예: 우리 처음 만난 날)', 'aria-label': '이름' }), pick = datePick('날짜', old ? `${old.y}-${two(old.m)}-${two(old.d)}` : '', '1900-01-01', '2200-12-31'), date = pick.el;
   const kind = h('select', { class: 'inp', 'aria-label': '종류' }, ...Object.entries(KINDS).map(([k, v]) => h('option', { value: k }, v))); kind.value = old?.kind ?? 'couple';
   const mine = () => readAnnivs(c.account.get(ANNIV)?.items);
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, old ? '기념일 고치기' : '기념일 만들기'), kind, title, date, h('p', { class: 'muted' }, '나만 볼 수 있어요. 일주일 전, 하루 전, 그날 알려 드려요.'),
-    actBtn('저장', 'btn--block', async () => { const [y, mo, d] = date.value.split('-').map(Number); await c.setAccount(ANNIV, { items: putAnniv(mine(), { id: old?.id ?? crypto.randomUUID(), title: title.value, kind: kind.value, y, m: mo, d }) }); m.close(); toast('기념일을 저장했어요.'); }),
+    actBtn('저장', 'btn--block', async () => { if (!pick.value()) throw new Error('날짜를 골라 주세요.'); const [y, mo, d] = pick.value().split('-').map(Number); await c.setAccount(ANNIV, { items: putAnniv(mine(), { id: old?.id ?? crypto.randomUUID(), title: title.value, kind: kind.value, y, m: mo, d }) }); m.close(); toast('기념일을 저장했어요.'); }),
     old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ANNIV, { items: mine().filter((x) => x.id !== old.id) }); m.close(); }) : null), { label: '기념일' });
 }
 export function annivPage(): Page {

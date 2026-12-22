@@ -78,11 +78,13 @@ export async function saveMessage(c: MatrixClient, r: Room, m: Msg, kind: 'todo'
   if (kind === 'todo') await c.setAccount(TODOS, { items: addTodo(savedTodos(c), r.id, asEvent(m)) });
   else await c.setAccount(BOOKMARKS, { items: toggleBookmark(savedBookmarks(c), { roomId: r.id, eventId: m.id, preview: m.body || '(사진·파일)', at: m.ts }) });
 }
-export async function changeMember(c: MatrixClient, r: Room, user: string, action: 'promote' | 'kick') {
+/** kick은 내보내고 다시 못 들어오게(ban) 한다: 켜 둔 초대 링크나 코드로 되돌아오지 못하게 */
+export async function changeMember(c: MatrixClient, r: Room, user: string, action: 'promote' | 'kick' | 'unban') {
   const me = c.session.userId, mine = powerOf(r, me), target = powerOf(r, user), p = stateOf(r, 'm.room.power_levels');
-  const need = num(p.kick, -1000, 1000) ? p.kick : 50;
+  const need = num(p.ban, -1000, 1000) ? p.ban : 50;
+  if (action === 'unban') { if (r.encrypted || r.members[user]?.membership !== 'ban' || mine < 100 || mine < need) throw new Error('방장만 풀어 줄 수 있어요.'); await c.unban(r.id, user); return; }
   if (r.encrypted || me === user || !(action === 'kick' ? /^(join|invite)$/ : /^join$/).test(r.members[user]?.membership ?? '') || mine < 100 || !can(action, mine, target, need)) throw new Error('방장만 낮은 권한의 참여자를 관리할 수 있어요.');
-  if (action === 'kick') await c.kick(r.id, user);
+  if (action === 'kick') await c.ban(r.id, user);
   else { if (!mayState(r, me, 'm.room.power_levels')) throw new Error('권한을 바꿀 수 없어요.'); await c.setState(r.id, 'm.room.power_levels', { ...p, users: { ...obj(p.users), [user]: target >= 50 ? 0 : 50 } }); }
 }
 export async function expireMessages(c: MatrixClient, r: Room, now = Date.now()) {
@@ -296,7 +298,8 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
     if (r.encrypted) return; const { shortId } = await import('./session.ts');
     const box = sheet('채널·참여자 관리', powerOf(r, c.session.userId) >= 100 ? button('역할 이름표', async () => world.editRoles(c, r)) : null, ...Object.entries(r.members).filter(([, p]) => /^(join|invite)$/.test(p.membership)).map(([u, p]) => h('section', { class: 'room-plus-card' }, h('p', {}, `${p.name.slice(0, 50)} · ${ROLE_NAME[roleOf(powerOf(r, u))] || '참여자'}`), h('small', {}, raw(`${shortId(u, c.session.userId)} `), p.membership === 'invite' ? '초대받음' : null),
       powerOf(r, c.session.userId) >= 100 && p.membership === 'join' && u !== c.session.userId && can('promote', powerOf(r, c.session.userId), powerOf(r, u)) ? button(powerOf(r, u) >= 50 ? '부방장 해제' : '부방장으로', async () => confirm('이 사람의 방 관리 권한을 바꿀까요?', async () => { await changeMember(c, r, u, 'promote'); toast('권한을 바꿨어요.'); })) : null,
-      powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('kick', powerOf(r, c.session.userId), powerOf(r, u)) ? button('내보내기', async () => confirm('이 사람을 방에서 내보낼까요?', async () => { await changeMember(c, r, u, 'kick'); box.close(); toast('내보냈어요.'); })) : null)),
+      powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('kick', powerOf(r, c.session.userId), powerOf(r, u)) ? button('내보내기', async () => confirm('이 사람을 방에서 내보낼까요? 초대 링크로도 다시 들어오지 못해요. 아래 내보낸 사람에서 풀어 줄 수 있어요.', async () => { await changeMember(c, r, u, 'kick'); box.close(); toast('내보냈어요.'); })) : null)),
+      ...(powerOf(r, c.session.userId) >= 100 ? Object.entries(r.members).filter(([, p]) => p.membership === 'ban') : []).map(([u, p], i) => h('section', { class: 'room-plus-card' }, i ? null : h('h3', {}, '내보낸 사람'), h('p', {}, raw(p.name.slice(0, 50))), button('다시 들어올 수 있게', async () => confirm('이 사람이 다시 들어올 수 있게 할까요? 초대하거나 링크를 보내야 들어와요.', async () => { await changeMember(c, r, u, 'unban'); box.close(); toast('풀어 줬어요.'); })))),
       button('새 채널 만들기', async () => { const name = input('채널 이름', 'text', 50); const m = sheet('새 채널', name, h('p', {}, '운영자만 글을 쓰는 새 방을 만들어요.'), button('만들기', async () => { current(); const body = channelRoom(safeText(name.value, 50), c.session.userId); const room = await c.create(body); m.close(); location.hash = roomHref(room); })); }));
   };
   const typing = h('p', { class: 'room-plus-typing', role: 'status', 'aria-live': 'polite' });

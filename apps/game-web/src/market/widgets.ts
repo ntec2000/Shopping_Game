@@ -201,7 +201,7 @@ export function companyFooter(): HTMLElement {
     if (main && main.scrollHeight > main.clientHeight) main.scrollTo(to); else window.scrollTo(to);
   });
   const el = h('footer', { class: 'xf', 'aria-label': '사이트 정보' },
-    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-talk.svg', alt: '까까바톡 게임쇼핑', loading: 'lazy' }), h('p', {}, '친구와 톡하고, 놀면서 모은 포인트로 동네 가게에서 아껴요.'), top),
+    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-talk-v2.svg', alt: '까까바톡', loading: 'lazy' }), h('p', {}, '친구와 톡하고, 놀면서 모은 포인트로 동네 가게에서 아껴요.'), top),
     h('nav', { class: 'xf__cols', 'aria-label': '바로가기' }, ...FOOT_LINKS.map(([t, ls]) => h('div', {}, h('b', {}, t), ...ls.filter(([href]) => routeOn(href.split('?')[0]!)).map(([href, name]) => h('a', { href }, name))))),
     info,
     h('details', {}, h('summary', {}, '이용 안내와 오픈 소스'),

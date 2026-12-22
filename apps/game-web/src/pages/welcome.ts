@@ -1,4 +1,5 @@
 /** 첫 로그인: 까까바톡 안내와 약관 동의 → 프로필 → 내 정보 → 선호도 조사. 앞 단계를 마쳐야 다음이 열리고, 넷을 마쳐야 앱이 열린다. 나중에는 '개인정보와 약관'에서 고친다 */
+import { datePick } from '../ui/date-pick.ts';
 import '../talk.css';
 import '../welcome.css';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
@@ -75,20 +76,20 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
   const was = b?.y ? `${b.y}-${String(b.m).padStart(2, '0')}-${String(b.d).padStart(2, '0')}` : '';
   const inp = (value: string, maxlength: number, autocomplete: string, more = {}) => h('input', { class: 'inp', value, maxlength, autocomplete, ...more });
   const name = inp(old.name, 40, 'name'), phone = inp(old.phone, 20, 'tel', { type: 'tel' }), zip = inp(old.zip, 5, 'postal-code', { inputmode: 'numeric' }), addr = inp(old.addr, 120, 'street-address'), addr2 = inp(old.addr2, 80, 'off');
-  const birth = h('input', { class: 'inp', type: 'date', autocomplete: 'bday', min: '1900-01-01', max: new Date().toISOString().slice(0, 10), value: was });
+  const birth = datePick('생년월일', was), bday = () => birth.value();
   const shown = !!readProfileExtra(c.account.get(PUBLIC_PROFILE)).birthday, show = check('친구에게 내 생일을 알릴게요 (선택). 나와 같은 대화방에 있는 사람만 월과 일을 볼 수 있고, 태어난 해는 보이지 않아요.'); show.box.checked = shown;
   const ok = check('위 정보를 모으고 쓰는 데 동의해요 (필수)', 'privacy'); ok.box.checked = infoDone(c);
   const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el);
-  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), row('생년월일 (필수)', birth), show.row, row('우편번호 (선택)', zip), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
+  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), h('div', { class: 'field' }, '생년월일 (필수)', birth.el), show.row, row('우편번호 (선택)', zip), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
     h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 중복 가입 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
     actBtn(label, 'btn--block', async () => {
       const v = checkInfo({ name: name.value, phone: phone.value, zip: zip.value, addr: addr.value, addr2: addr2.value });
-      if (!v.name || !v.phone || !birth.value) throw new KitError('invalid', '이름, 전화번호, 생년월일을 모두 적어 주세요.');
-      if (under14(birth.value)) throw new KitError('invalid', '만 14세 이상만 쓸 수 있어요. 생년월일을 확인해 주세요.');
+      if (!v.name || !v.phone || !bday()) throw new KitError('invalid', '이름, 전화번호, 생년월일을 모두 적어 주세요.');
+      if (under14(bday())) throw new KitError('invalid', '만 14세 이상만 쓸 수 있어요. 생년월일을 확인해 주세요.');
       if (!ok.box.checked) throw new KitError('invalid', '저장하려면 동의해 주세요.');
       try { await claimPerson(c, v.name, v.phone); } catch (e) { if ((e as { code?: unknown }).code === 'DUPLICATE') { twice(c); return; } throw e; }
-      if (birth.value !== was) { const [y, m, d] = birth.value.split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), m!, d!, y).birthday }); }
-      if (show.box.checked !== shown || shown && birth.value !== was) try { await shareBirthday(c, show.box.checked ? birth.value : ''); } catch { toast('생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.', 'err'); } // 선택 항목이라 가입을 막지 않는다
+      if (bday() !== was) { const [y, m, d] = bday().split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), m!, d!, y).birthday }); }
+      if (show.box.checked !== shown || shown && bday() !== was) try { await shareBirthday(c, show.box.checked ? bday() : ''); } catch { toast('생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.', 'err'); } // 선택 항목이라 가입을 막지 않는다
       await c.setAccount(INFO, { ...v, agreed: TERMS_V, at: Date.now() }); // 마지막에 저장한다: 이 기록이 있으면 다 넣은 것으로 본다
       done();
     })];
@@ -116,7 +117,7 @@ export function welcomePage(): Page {
     all.box.onchange = () => { boxes.forEach((x) => { x.checked = all.box.checked; }); sync(); }; need.forEach((x) => { x.box.onchange = sync; });
     all.row.classList.add('is-all'); sync();
     const fact = (k: string, v: string | Node) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
-    show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-login.svg', alt: '까까바톡 게임쇼핑' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
+    show(1, '까까바톡에 오신 것을 환영해요', h('img', { class: 'wel-logo', src: './kkakkaba-login-v2.svg', alt: '까까바톡' }), h('p', {}, '톡, 쇼핑, 게임을 한 계정으로 쓰는 까까바의 메신저예요.'),
       h('dl', { class: 'wel-facts' }, fact('운영하는 곳', raw(CO.name)), fact('대화 보관', '까까바톡이 직접 운영하는 서버에 보관해요. 비밀 대화는 참여한 사람의 기기에서만 열려요.'),
         fact('로그인', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), fact('포인트', '활동하면 무료로 쌓이고 할인권으로 바꿔 써요. 현금으로는 바꿀 수 없어요.')),
       h('h2', {}, '약관 동의'), all.row, ...need.map((x) => x.row), ...opt.rows,

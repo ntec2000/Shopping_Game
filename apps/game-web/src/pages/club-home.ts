@@ -162,7 +162,7 @@ export function clubHome(attend?: string) {
           const badges = autoBadges(at, own.length, own.filter((e) => { const p = byId.get(relOf(e).event_id ?? ''); return relOf(e).rel_type === 'm.thread' && !!p && p.sender !== u; }).length, Date.now());
           const row = h('li', {}, who(r, u, power(r, u) >= 100 ? '모임장 ' : power(r, u) >= 50 ? '운영진 ' : null, mark ? h('em', {}, raw(mark)) : null, ...badges, score ? ` 추천 ${score}` : null, ['last', 'quiet'].includes(sort) ? last ? raw(` ${time(last)}`) : ' 아직 글이 없어요' : null), card?.listed ? h('p', {}, raw([card.intro, card.interests.map((x) => `#${x}`).join(' ')].filter(Boolean).join(' '))) : null);
           if (u !== me) row.append(action('1:1 대화', async () => { location.hash = roomHref(await c.openDm(u)); }));
-          if (admin && u !== me && power(r, me) > power(r, u)) row.append(action('내보내기', async () => confirmAction(`${nameOf(r, u)} 님을 모임과 모든 게시판에서 내보낼까요?`, async () => { for (const id of [...childIds, r.id]) { const x = c.rooms.get(id); if (x && /^(join|invite)$/.test(x.members[u]?.membership ?? '') && power(x, me) > power(x, u)) await c.kick(id, u); } toast('내보냈어요.'); })));
+          if (admin && u !== me && power(r, me) > power(r, u)) row.append(action('내보내기', async () => confirmAction(`${nameOf(r, u)} 님을 모임과 모든 게시판에서 내보낼까요?`, async () => { for (const id of [...childIds, r.id]) { const x = c.rooms.get(id); if (x && /^(join|invite)$/.test(x.members[u]?.membership ?? '') && power(x, me) > power(x, u)) await c.ban(id, u); } toast('내보냈어요.'); })));
           if (admin && u !== me) row.append(action('이름표', async () => {
             const { list, users } = flairs(r); if (!list.length) throw new KitError('required', '운영 탭에서 이름표를 먼저 만들어 주세요.');
             const sel = h('select', { 'aria-label': '이름표' }, h('option', { value: '' }, '없음'), ...list.map((f) => h('option', { value: f.id }, raw(`${f.emoji} ${f.label}`))));
@@ -259,9 +259,17 @@ function manage(c: MatrixClient, r: Room, children: readonly string[]): HTMLElem
     dialog('공동리더가 할 수 있는 일', [...list.map((x) => h('label', {}, x.el, x.label)), h('label', {}, plan, '회원도 일정 만들기'), h('p', {}, '공동리더는 운영진 정하기에서 골라요. 모임장은 늘 모두 할 수 있어요.')], async () => {
       for (const room of [r, ...boards]) {
         if (power(room, me) < 100) continue; const p = stateOf(room, 'm.room.power_levels');
-        await c.setState(room.id, 'm.room.power_levels', { ...p, ...Object.fromEntries(list.map((x) => [x.k, x.el.checked ? 50 : 100])), ...(room === r ? {} : { events: { ...SHARED.events, ...record(p.events), [ROOM_EVENT]: plan.checked ? 0 : 50 } }) });
+        await c.setState(room.id, 'm.room.power_levels', { ...p, ...Object.fromEntries(list.flatMap((x) => (x.k === 'kick' ? ['kick', 'ban'] : [x.k]).map((k) => [k, x.el.checked ? 50 : 100]))), ...(room === r ? {} : { events: { ...SHARED.events, ...record(p.events), [ROOM_EVENT]: plan.checked ? 0 : 50 } }) });
       }
       toast('저장했어요.');
+    });
+  }));
+  const banned = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'ban');
+  if (power(r, me) >= 50 && banned.length) out.push(row('내보낸 사람', `${banned.length}명은 다시 들어오지 못해요`, async () => {
+    const checks = banned.map((u) => ({ u, el: h('input', { type: 'checkbox', 'aria-label': nameOf(r, u) }) }));
+    dialog('다시 들어올 수 있게', [...checks.map((x) => h('label', {}, x.el, raw(nameOf(r, x.u)))), h('p', {}, '고른 사람은 다시 초대하거나 링크를 받으면 들어올 수 있어요.')], async () => {
+      for (const x of checks) if (x.el.checked) for (const id of [r.id, ...children]) { const room = c.rooms.get(id); if (room?.members[x.u]?.membership === 'ban' && power(room, me) >= 50) await c.unban(id, x.u); }
+      toast('풀어 줬어요.');
     });
   }));
   return out;

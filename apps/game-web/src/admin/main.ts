@@ -80,7 +80,7 @@ function showLogin(msg = '') {
   for (const i of [user, pass, otp]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
   root.replaceChildren(h('main', { class: 'ad-login' },
     h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-login__logo' }),
-    h('h1', {}, '까까바톡 게임쇼핑 관리자'),
+    h('h1', {}, '까까바톡 관리자'),
     h('p', { class: 'ad-sub' }, 'OTP는 인증 앱(Google Authenticator 등)에 등록한 6자리 숫자예요.'),
     field('아이디', user), field('비밀번호', pass), field('OTP', otp), err, go,
     h('p', { class: 'ad-note' }, '5번 틀리면 15분 동안 잠겨요. 모든 로그인과 변경은 기록에 남아요.')), toastEl);
@@ -116,7 +116,7 @@ async function showApp() {
   };
   for (const [g, tabs] of GROUPS) nav.append(h('p', { class: 'ad-nav__group' }, g), ...tabs.map(([id, label]) => h('button', { type: 'button', 'data-id': id, onclick: () => open(id) }, label)));
   root.replaceChildren(h('header', { class: 'ad-top' },
-    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '까까바톡 게임쇼핑 관리자'),
+    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '까까바톡 관리자'),
     h('span', { class: 'ad-top__me' }, me), out), h('div', { class: 'ad-body' }, nav, box), toastEl);
   open(location.hash.slice(1));
 }

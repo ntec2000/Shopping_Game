@@ -5,7 +5,7 @@ import { openModal } from '../ui/modal.ts';
 import { icBack, icClose } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
-import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, noteText, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
 import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
@@ -262,7 +262,7 @@ export function roomPage(id: string): Page {
       set(leave, h('p', {}, '내 채팅 목록에서 대화가 사라져요. 다시 보려면 초대를 받아야 해요.'), actBtn('나가기', 'btn--block', async () => { for (const x of parts(c)) await c.leave(x.id); m.close(); location.hash = '#/talk'; }));
     }, 'is-danger'));
     const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, raw(roomTitle(r, me))), topicOf(r) ? h('p', {}, raw(topicOf(r))) : null, h('h3', {}, `참여 ${ids.length}명`),
-      h('ul', { class: 'talk-list talk-people' }, ...ids.map((x) => { const p = r.members[x]; return h('li', { class: 'talk-row' }, avatar(p?.name ?? x, p?.avatar, x), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p?.name ?? x), x === me ? ' (나)' : null), h('small', {}, p?.membership === 'invite' ? '초대받음' : raw(shortId(x, me))))); })),
+      h('ul', { class: 'talk-list talk-people' }, ...ids.map((x) => { const p = r.members[x]; return h('li', { class: 'talk-row' }, avatar(p?.name ?? x, p?.avatar, x), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p?.name ?? x), x === me ? ' (나)' : null), h('small', {}, p?.membership === 'invite' ? '초대받음' : raw(shortId(x, me)), p?.membership === 'join' && x !== me && p.since && Date.now() - p.since < 7 * 86_400_000 ? h('em', { class: 'talk-newbie' }, ` 새로 들어옴 · ${new Date(p.since).getMonth() + 1}월 ${new Date(p.since).getDate()}일`) : null))); })),
       r.title ? actBtn('친구 초대', 'btn--block', async () => { const x = await import('../talk/new-chat.ts'); m.close(); x.openNewChat(c, false, r); }) : null,
       r.encrypted ? menuGroup('비밀 대화', menuRow('안전 번호와 열쇠 보관', async () => { const x = await import('../talk/secret-ui.ts'); m.close(); x.openSecretInfo(c, r); })) : null,
       menuGroup('대화 보기', menuRow('모아 보기', async () => { m.close(); openDrawer(parts(c).flatMap((x) => x.msgs), jump); }), menuRow('대화 검색', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSearch(c, parts(c), jump); }),
@@ -362,7 +362,7 @@ export function roomPage(id: string): Page {
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
     if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
     const all = parts(c), end = atEnd(), name = (x: string) => savedName(c, x) || (r.members[x]?.name ?? x);
-    const every = all.flatMap((room) => [...room.msgs, ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(every.map(({ m }) => [m.id, m]));
+    const every = all.flatMap((room) => [...room.msgs, ...(room.notes ?? []), ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(every.map(({ m }) => [m.id, m]));
     // 작은 대화에 쓴 글은 가장 새것 자리에 한 줄로만 보인다
     const sides = sideChats(every); sideOf = new Map([...sides].flatMap(([root, list]) => list.map((x) => [x.m.id, { root, room: x.room }])));
     const msgs = every.filter(({ m }) => { const s = sideOf.get(m.id); return !s || sides.get(s.root)!.at(-1)!.m === m; });
@@ -378,10 +378,19 @@ export function roomPage(id: string): Page {
     const alone = r.title ? [] : others(r, me), odd = alone.length === 1 ? impostor(r.members[alone[0]!]?.name ?? '', !!friendsOf(c).friends[alone[0]!], Object.entries(friendsOf(c).friends).filter(([id]) => id !== alone[0]).map(([id]) => c.rooms.size ? [...c.rooms.values()].find((x) => x.members[id])?.members[id]?.name ?? '' : '')) : '';
     if (odd) keep('odd', odd, () => h('li', { class: 'talk-guard talk-care', role: 'alert' }, odd));
     if (all.some((x) => x.prev)) keep('more', '', () => h('li', { class: 'talk-day' }, more));
+    let noteTo = -1;
     for (const [at, { m, room }] of msgs.entries()) {
+      if (at <= noteTo) continue;
       const no = Math.floor((m.ts - off) / 86_400_000), newDay = no !== dayNo; if (newDay) { dayNo = no; today = day.format(m.ts); }
       if (today !== d) { d = today; keep(`day${no}`, today, () => h('li', { class: 'talk-day' }, today)); }
       if (m.id === newFrom) keep('new', '', () => h('li', { class: 'talk-day talk-new' }, '여기까지 읽었어요'));
+      if (m.note) { // 같은 일이 잇달아 생기면 한 줄로 묶는다
+        const x = m.note, same = (y?: { m: Msg }) => !!y?.m.note && y.m.note.kind === x.kind && y.m.note.by === x.by && y.m.note.how === x.how && y.m.ts - m.ts < 300_000 && y.m.id !== newFrom;
+        noteTo = at; while (same(msgs[noteTo + 1])) noteTo++;
+        const text = noteText(x.kind, msgs.slice(at, noteTo + 1).map((y) => y.m.note!.who), x.by, x.how);
+        keep(`note${m.id}`, text, () => h('li', { class: 'talk-day talk-note' }, text));
+        continue;
+      }
       const own = sideOf.get(m.id);
       if (own) {
         const top = byId.get(own.root)!, count = sides.get(own.root)!.length;

@@ -1,4 +1,5 @@
 /** 내 기록: 명함 보관함(#/namecards), 가계부(#/ledger), 반려동물(#/pets). 모두 이 기기에만 잠가 둔다 */
+import { datePick } from '../ui/date-pick.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { fullAddress, INFO, readInfo } from '../talk/terms.ts';
 import { earn } from '../ui/earn.ts';
@@ -127,8 +128,8 @@ export function petsPage() {
   return ownPage<Pet | PetLog>('반려동물', 'pet', (c, rows, again) => {
     const store = box<Pet | PetLog>(c.session.userId, 'pet'), pets = rows.filter((x): x is Pet => x.t === 'pet'), pet = pets.find((x) => x.id === at) ?? pets[0], logs = rows.filter((x): x is PetLog => x.t === 'log' && x.pet === pet?.id).sort((a, b) => b.date.localeCompare(a.date));
     const editPet = (old?: Pet) => {
-      const name = field('이름', 20), kind = field('종류 (예: 푸들)', 20), birth = dated('태어난 날 (선택)', old?.birth ?? ''), pic = photoBox('사진 고르기', old?.photo ?? ''); name.value = old?.name ?? ''; kind.value = old?.kind ?? '';
-      const m = sheet(old ? '고치기' : '가족 더하기', name, kind, birth.row, pic.el, action('저장', async () => { const x = cleanPet({ ...old, name: name.value, kind: kind.value, birth: birth.el.value, photo: pic.value() }); await store.put(x); at = x.id; m.close(); await again(); }, 'btn--primary'),
+      const name = field('이름', 20), kind = field('종류 (예: 푸들)', 20), birth = datePick('태어난 날', old?.birth ?? ''), pic = photoBox('사진 고르기', old?.photo ?? ''); name.value = old?.name ?? ''; kind.value = old?.kind ?? '';
+      const m = sheet(old ? '고치기' : '가족 더하기', name, kind, h('div', { class: 'field' }, '태어난 날 (선택)', birth.el), pic.el, action('저장', async () => { const x = cleanPet({ ...old, name: name.value, kind: kind.value, birth: birth.value(), photo: pic.value() }); await store.put(x); at = x.id; m.close(); await again(); }, 'btn--primary'),
         old ? action('지우기', async () => confirmAction(`${old.name}의 기록을 모두 지울까요? 되돌릴 수 없어요.`, async () => { for (const x of logs) await store.del(x.id); await store.del(old.id); m.close(); await again(); })) : null);
     };
     const editLog = (old?: PetLog) => {

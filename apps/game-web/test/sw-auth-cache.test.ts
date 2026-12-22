@@ -22,7 +22,7 @@ test('설치 중에도 비공개 시작 화면을 미리 저장하지 않는다'
     let pending: Promise<void> | undefined;
     w.listeners.install!({ waitUntil: (promise: Promise<void>) => { pending = promise; } });
     await pending;
-    assert.ok(w.precached.includes('./kkakkaba-talk.svg'));
+    assert.ok(w.precached.includes('./kkakkaba-talk-v2.svg'));
     assert.equal(w.precached.includes('./'), false);
     assert.equal(w.precached.includes('./index.html'), false);
     assert.equal(w.stored.includes('./index.html'), expected);

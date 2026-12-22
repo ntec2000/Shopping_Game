@@ -116,8 +116,9 @@ test('더하기: 두 계정의 기능별 Matrix 왕복', async (t) => {
     });
     await t.test('초대만 받고 들어오지 않은 사람도 내보내기', async () => {
       const id = await a.create(channelRoom('초대 시험', me)); await a.invite(id, you); await wait(() => a.rooms.get(id)?.members[you]?.membership === 'invite');
-      await assert.rejects(changeMember(a, a.rooms.get(id)!, you, 'promote')); await changeMember(a, a.rooms.get(id)!, you, 'kick'); await wait(() => a.rooms.get(id)?.members[you]?.membership === 'leave');
-      await assert.rejects(changeMember(a, a.rooms.get(id)!, you, 'kick'));
+      await assert.rejects(changeMember(a, a.rooms.get(id)!, you, 'promote')); await changeMember(a, a.rooms.get(id)!, you, 'kick'); await wait(() => a.rooms.get(id)?.members[you]?.membership === 'ban'); // 내보내면 링크로도 못 돌아온다
+      await assert.rejects(changeMember(a, a.rooms.get(id)!, you, 'kick')); await assert.rejects(changeMember(b, a.rooms.get(id)!, you, 'unban'));
+      await changeMember(a, a.rooms.get(id)!, you, 'unban'); await wait(() => a.rooms.get(id)?.members[you]?.membership === 'leave');
     });
     await t.test('운영자 전용 채널 생성·초대·수락', async () => {
       const id = await a.create(channelRoom('소식 채널', me)); await a.invite(id, you); await wait(() => b.rooms.get(id)?.invite === true); await b.join(id); await wait(() => b.rooms.get(id)?.invite === false);

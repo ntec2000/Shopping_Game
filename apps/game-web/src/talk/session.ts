@@ -43,6 +43,7 @@ function begin(s: Session) {
   client.onChange = paint;
   client.onLogout = () => { kicked = true; end(); };
   client.onMessage = alertMsg;
+  client.onJoin = (r, m) => toast(`${roomTitle(r, s.userId)}: ${m.body}`); // 방장에게만 온다
   client.onSent = (type, content) => void Promise.all([import('./earn-data.ts'), import('../ui/earn.ts')]).then(([d, e]) => e.earn(d.actOf(type, content))).catch(() => {});
   const mine = client; mark = ours(s)?.mark ?? ''; mine.wantCrypt = !!mark;
   mine.openCrypt = async () => { const x = await (await import('./crypt.ts')).startCrypt({ session: s, call: (...a) => mine.call(...a), getAccount: (t) => mine.account.get(t), setAccount: (t, v) => mine.setAccount(t, v) }); mark = ours(s)?.mark ?? ''; return x; };
@@ -131,7 +132,7 @@ function loginForm(): HTMLElement {
   const btn = h('button', { class: 'btn btn--block', type: 'submit' }, '로그인');
   const keep = h('input', { type: 'checkbox', checked: keepOn(), onchange: () => setKeep(keep.checked) });
   const form = h('form', { class: 'sheet talk-login' },
-    h('img', { class: 'talk-login__logo', src: './kkakkaba-login.svg', alt: '까까바톡 게임쇼핑' }), h('h2', {}, '까까바톡 로그인'),
+    h('img', { class: 'talk-login__logo', src: './kkakkaba-login-v2.svg', alt: '까까바톡' }), h('h2', {}, '까까바톡 로그인'),
     insideApp() ? h('div', { class: 'talk-care', role: 'note' }, h('p', {}, '다른 앱 안에서 열려 있어요. 구글 로그인이 안 되면 주소를 복사해 크롬이나 사파리에서 열어 주세요.'), h('button', { class: 'btn btn--sm', type: 'button', onclick: () => void copyHere() }, '주소 복사')) : heldInvite() ? h('p', { class: 'talk-care' }, '초대를 받으셨어요. 로그인하면 이어서 안내해 드려요.') : null,
     kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '로그인하면 채팅, 쇼핑, 게임을 모두 쓸 수 있어요.'),
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),

@@ -216,7 +216,7 @@ export function workPage(id?: string, first = '', code = '') {
           dialog('퇴사 처리', [h('p', {}, '이 업무 공간과 업무 대화방에서 바로 내보내요. 이미 내려받은 파일은 지울 수 없어요.'), u], async () => {
             if (!u.value) throw new KitError('required', '나가는 사람을 골라 주세요.');
             const left: string[] = [];
-            for (const x of [...set.links.map((y) => c.rooms.get(y)), r]) if (x && /^(join|invite)$/.test(x.members[u.value]?.membership ?? '')) await c.kick(x.id, u.value).catch(() => { left.push(roomTitle(x, me)); });
+            for (const x of [...set.links.map((y) => c.rooms.get(y)), r]) if (x && /^(join|invite)$/.test(x.members[u.value]?.membership ?? '')) await c.ban(x.id, u.value).catch(() => { left.push(roomTitle(x, me)); });
             if (left.length) throw new KitError('invalid', `내보내지 못한 곳: ${left.join(', ')}`);
             toast('모든 업무 방에서 내보냈어요.');
           });

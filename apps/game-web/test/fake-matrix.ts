@@ -154,11 +154,12 @@ export function fakeMatrix(options: { schedule?: boolean; now?: () => number; kn
       if (body.typing === true) t.users.set(user, now() + Math.min(30000, Number(body.timeout) || 8000)); else t.users.delete(user);
       t.n = ++n; typing.set(room, t); waiting.forEach((f) => f()); waiting.clear(); return reply(200, {});
     }
-    if (p[2] === 'kick') {
+    if (p[2] === 'kick' || p[2] === 'ban' || p[2] === 'unban') {
       const pl = rooms.get(room)!.filter((e) => e.type === 'm.room.power_levels').at(-1)?.content ?? {};
       const levels = pl.users as Record<string, number> | undefined, mine = levels?.[user] ?? Number(pl.users_default ?? 0), target = levels?.[body.user_id] ?? Number(pl.users_default ?? 0);
-      if (last(room, user)?.content.membership !== 'join' || mine < Number(pl.kick ?? 50) || mine <= target || !/^(join|invite)$/.test(String(last(room, body.user_id)?.content.membership))) return reply(403, { errcode: 'M_FORBIDDEN' });
-      add(room, user, 'm.room.member', member('leave', body.user_id), body.user_id); return reply(200, {});
+      const was = String(last(room, body.user_id)?.content.membership), ok = p[2] === 'unban' ? was === 'ban' : p[2] === 'ban' ? was !== 'ban' : /^(join|invite)$/.test(was);
+      if (last(room, user)?.content.membership !== 'join' || mine < Number(pl[p[2] === 'kick' ? 'kick' : 'ban'] ?? 50) || mine <= target || !ok) return reply(403, { errcode: 'M_FORBIDDEN' });
+      add(room, user, 'm.room.member', member(p[2] === 'ban' ? 'ban' : 'leave', body.user_id), body.user_id); return reply(200, {});
     }
     if (p[2] === 'messages') {
       const before = rooms.get(room)!.filter((e) => e.n < Number(url.searchParams.get('from'))), chunk = before.slice(-Number(url.searchParams.get('limit'))).reverse();

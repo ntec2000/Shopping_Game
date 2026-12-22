@@ -67,6 +67,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-filter[aria-pressed="true"] { background: var(--lime); border-color: var(--lime); color: var(--on-lime); font-weight: 700; }
 .talk-log .talk-day { align-self: center; max-width: 100%; color: var(--ink-3); font-size: .8125rem; }
 .talk-log .talk-day:not(:first-child) { padding: 8px 0; }
+.talk-log .talk-day.talk-note { padding: 4px 12px; margin: 4px 0; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); text-align: center; }
 .talk-log .talk-side { align-self: center; width: 100%; max-width: 420px; }
 .talk-side button { display: grid; gap: 2px; width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .talk-log .talk-side b { color: var(--ink); } .talk-side button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

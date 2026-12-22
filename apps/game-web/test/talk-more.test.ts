@@ -70,3 +70,25 @@ test('친구 지우기는 다시 추가 칸에 남고, 다시 추가하면 빠�
   d = skipS(skipS(d, '@lee:talk.x'), '@lee:talk.x'); assert.deepEqual(d.skip, ['@lee:talk.x']);
   assert.equal(rmF(d, '@nobody:talk.x', 11), d); // 친구가 아니면 그대로
 });
+
+test('들어옴·나감 안내 줄과 날짜 고르기', async () => {
+  const { noteOf, noteText, applySync } = await import('../src/talk/matrix.ts');
+  const { parseDate, realDate } = await import('../src/ui/date-pick.ts');
+  assert.deepEqual(noteOf('', 'join', 'a', 'a', 'public'), { kind: 'join', how: 'link' });
+  assert.deepEqual(noteOf('invite', 'join', 'a', 'a', 'invite'), { kind: 'join', how: 'invite' });
+  assert.equal(noteOf('join', 'join', 'a', 'a', 'public'), null); // 이름·사진 바꾸기
+  assert.deepEqual(noteOf('join', 'leave', 'a', 'b', ''), { kind: 'kick' });
+  assert.deepEqual(noteOf('join', 'leave', 'a', 'a', ''), { kind: 'leave' });
+  assert.deepEqual(noteOf('ban', 'leave', 'a', 'b', ''), { kind: 'unban' });
+  assert.equal(noteOf('invite', 'leave', 'a', 'a', ''), null);
+  assert.equal(noteText('join', ['민수', '지유'], '', 'link'), '민수님, 지유님이 들어왔어요 (초대 링크)');
+  assert.equal(noteText('ban', ['하나'], '민수'), '민수님이 하나님을 내보냈어요. 다시 들어올 수 없어요');
+  const rooms = new Map(), mem = (id: string, u: string, s: string, m: string, ts: number) => ({ type: 'm.room.member', event_id: id, sender: s, state_key: u, origin_server_ts: ts, content: { membership: m, displayname: u } });
+  const state = [{ type: 'm.room.create', event_id: '$c', sender: 'a', state_key: '', origin_server_ts: 1, content: {} }, { type: 'm.room.name', event_id: '$n', sender: 'a', state_key: '', origin_server_ts: 1, content: { name: '모임' } }, { type: 'm.room.join_rules', event_id: '$j', sender: 'a', state_key: '', origin_server_ts: 1, content: { join_rule: 'public' } }, mem('$a', 'a', 'a', 'join', 1)];
+  applySync(rooms as never, { rooms: { join: { '!r': { state: { events: state }, timeline: { events: [mem('$b', 'b', 'b', 'join', 2), mem('$b2', 'b', 'b', 'join', 3), mem('$k', 'b', 'a', 'ban', 4)] } } } } } as never);
+  const r = rooms.get('!r') as { msgs: unknown[]; notes: { body: string; sender: string }[]; members: Record<string, { membership: string; since?: number }> };
+  assert.equal(r.msgs.length, 0); assert.deepEqual(r.notes.map((m) => m.body), ['b님이 들어왔어요 (초대 링크)', 'a님이 b님을 내보냈어요. 다시 들어올 수 없어요']);
+  assert.equal(r.members.b!.membership, 'ban'); assert.equal(r.members.b!.since, 4);
+  assert.equal(parseDate('19650315'), '1965-03-15'); assert.equal(parseDate('1965.3.5'), '1965-03-05');
+  assert.equal(parseDate('19650230'), ''); assert.equal(realDate(1899, 12, 31), ''); assert.equal(parseDate('20991231', undefined, '2026-12-22'), '');
+});
