@@ -9911,4 +9911,11 @@ export const shopEn: Record<string, string> = {
   "들어옴": "Seated",
   "기다리는 손님이 없어요.": "No one is waiting.",
   "줄서기 받기 (손님이 앱으로 줄을 서요)": "Take a waitlist (customers line up in the app)",
+  "광고 보고서 (최근 30일)": "Ad report (last 30 days)",
+  "누른 수 {0} · 쓴 포인트 {1}P": "{0} clicks · {1}P spent",
+  "누른 수": "Clicks",
+  "아직 누른 사람이 없어요.": "No clicks yet.",
+  "광고 정산표": "Ad settlement sheet",
+  "충전": "Top-ups",
+  "이 달에는 광고 클릭이 없어요.": "No ad clicks this month.",
 };

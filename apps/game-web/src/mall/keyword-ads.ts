@@ -1,6 +1,6 @@
 /** 판매자센터 '키워드 광고': 말과 광고 글을 신청하면 관리자가 승인한다. 승인되면 대화에 그 말이 나올 때 가게 광고가 보이고, 검색에서도 보인다 */
 import { api, ApiFailure } from '../api/index.ts';
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { inp } from './editor.ts';
 import { btn } from './ui.ts';
 import { risky } from './ad-words.ts';
@@ -10,6 +10,17 @@ const STATE: Record<string, string> = { pending: '승인 기다림', active: '�
 /** 화면에서 먼저 거르는 말(서버가 다시 막는다) */
 // 서버(Campaigns::sensitive)와 같은 규칙. 미리 알려 주는 것일 뿐, 최종 판단은 서버가 한다
 
+/** 광고 보고서: 최근 30일 광고별·날짜별 클릭과 쓴 포인트. 옛 서버면 칸이 사라진다 */
+function report(): HTMLElement {
+  const box = h('section', { class: 'sheet' }, h('h3', {}, '광고 보고서 (최근 30일)'), h('p', { class: 'muted' }, '불러오고 있어요.'));
+  void api.raw<{ rows: { title: string; day: string; clicks: number; cost: number }[] }>('GET', '/v1/mall/ads/report?days=30').then(({ rows }) => {
+    const sum = rows.reduce((a, r) => ({ clicks: a.clicks + r.clicks, cost: a.cost + r.cost }), { clicks: 0, cost: 0 });
+    set(box, h('h3', {}, '광고 보고서 (최근 30일)'), h('p', {}, tr('누른 수 {0} · 쓴 포인트 {1}P').replace('{0}', fmtNum(sum.clicks)).replace('{1}', fmtNum(sum.cost))),
+      rows.length ? h('table', { class: 'ka-rep' }, h('thead', {}, h('tr', {}, h('th', {}, '날짜'), h('th', {}, '광고'), h('th', {}, '누른 수'), h('th', {}, '포인트'))),
+        h('tbody', {}, ...rows.map((r) => h('tr', {}, h('td', { class: 'num' }, r.day.slice(5)), h('td', {}, raw(r.title)), h('td', { class: 'num' }, fmtNum(r.clicks)), h('td', { class: 'num' }, fmtNum(r.cost)))))) : h('p', { class: 'muted' }, '아직 누른 사람이 없어요.'));
+  }, () => box.remove());
+  return box;
+}
 export function keywordAds(): HTMLElement {
   const box = h('div', {}, h('p', { class: 'muted' }, '불러오고 있어요.'));
   const title = inp('광고 글', '', { maxlength: 40, placeholder: '예: 골목 수제 돈가스, 점심 할인' }), words = inp('키워드 (쉼표로 나눠 10개까지)', '', { maxlength: 300, placeholder: '예: 돈가스, 점심, 혼밥' });
@@ -27,7 +38,7 @@ export function keywordAds(): HTMLElement {
     });
     set(box, h('section', { class: 'sheet' }, h('h3', {}, '키워드 광고 신청'), h('p', { class: 'muted' }, '대화에 이 키워드가 나오면 가게 광고가 작게 보이고, 누르면 내 가게로 가요. 검색에서도 보여요. 관리자가 확인한 뒤 시작돼요.'), title, words, cpc, limit, send),
       h('section', { class: 'sheet' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'ml-lines' }, ...list.map((c) => h('li', {}, h('div', {}, h('b', {}, raw(c.title)), h('small', {}, tr(STATE[c.state] ?? c.state), raw(` · ${c.keywords.join(', ')}`))),
-        c.state === 'active' ? btn('멈추기', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/campaigns/${encodeURIComponent(c.id)}/pause`); toast('멈췄어요.'); await load(); }) : null))) : h('p', { class: 'muted' }, '아직 신청한 광고가 없어요.')));
+        c.state === 'active' ? btn('멈추기', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/campaigns/${encodeURIComponent(c.id)}/pause`); toast('멈췄어요.'); await load(); }) : null))) : h('p', { class: 'muted' }, '아직 신청한 광고가 없어요.')), list.length ? report() : null);
   };
   void load(); return box;
 }

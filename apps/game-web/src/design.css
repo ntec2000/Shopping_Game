@@ -499,3 +499,4 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .hl-score { font-size: 1.4rem; font-weight: 800; } .hl-cmp { margin: 0; padding-left: 18px; font-size: .9rem; }
 .src-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .src-bars li > span:first-child { display: flex; justify-content: space-between; gap: 8px; }
 .src-bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .src-bar i { display: block; height: 100%; background: var(--ink); border-radius: 4px; }
+.ka-rep { width: 100%; border-collapse: collapse; font-size: .875rem; } .ka-rep th, .ka-rep td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; } .ka-rep .num { text-align: right; }

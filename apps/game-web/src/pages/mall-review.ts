@@ -60,8 +60,17 @@ const campaignBox = () => part('키워드 광고 승인', async (box) => {
       actBtn('거절', 'btn--ghost btn--sm', async () => { if (!confirm(tr('이 광고를 거절할까요?'))) return; await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/reject`); toast('거절했어요.'); await draw(); })))) : note('승인을 기다리는 광고가 없어요.'), note('광고는 가게 화면으로만 가요. 도박, 대출, 성인, 약물 같은 말은 서버가 막아요.')); };
   await draw();
 });
+/** 광고 정산표: 한 달 동안 가게별 클릭·쓴 광고비·충전. 셈만(청구·지급 없음) */
+const adSheetBox = () => part('광고 정산표', async (box) => {
+  const month = h('input', { class: 'inp', type: 'month', value: new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7), 'aria-label': '달' }) as HTMLInputElement, out = h('div', {});
+  const draw = async () => { const r = await api.raw<{ rows: { name: string; clicks: number; cost: number; deposit: number }[]; total: { clicks: number; cost: number }; note: string }>('GET', `/v1/mall/review/ads-sheet?month=${month.value}`);
+    set(out, note(r.note), r.rows.length ? h('table', { class: 'ka-rep' }, h('thead', {}, h('tr', {}, h('th', {}, '가게'), h('th', {}, '누른 수'), h('th', {}, '쓴 포인트'), h('th', {}, '충전'))),
+      h('tbody', {}, ...r.rows.map((x) => h('tr', {}, h('td', {}, raw(x.name)), h('td', { class: 'num' }, x.clicks.toLocaleString()), h('td', { class: 'num' }, x.cost.toLocaleString()), h('td', { class: 'num' }, x.deposit.toLocaleString()))),
+        h('tr', {}, h('th', {}, '합계'), h('th', { class: 'num' }, r.total.clicks.toLocaleString()), h('th', { class: 'num' }, r.total.cost.toLocaleString()), h('th', {})))) : note('이 달에는 광고 클릭이 없어요.')); };
+  month.onchange = () => void draw().catch((e: Error) => toast(e.message, 'err')); set(box, month, out); await draw();
+});
 /** 정산 · 할인권 · 광고 메뉴가 나누어 쓴다 */
-export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), blockBox()];
+export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), adSheetBox(), blockBox()];
 
 /** 처리 중으로 표시한 반품. 옛 서버면 null */
 export const returnsSeen = async () => { try { return new Set((await get<{ rows: { source: string; id: string }[] }>('returns')).rows.map((r) => `${r.source}|${r.id}`)); } catch { return null; } };

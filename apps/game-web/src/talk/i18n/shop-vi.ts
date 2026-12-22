@@ -10747,4 +10747,11 @@ export const shopVi: Record<string, string> = {
   "들어옴": "Đã vào",
   "기다리는 손님이 없어요.": "Không có khách đang chờ.",
   "줄서기 받기 (손님이 앱으로 줄을 서요)": "Nhận xếp hàng (khách xếp hàng qua ứng dụng)",
+  "광고 보고서 (최근 30일)": "Báo cáo quảng cáo (30 ngày qua)",
+  "누른 수 {0} · 쓴 포인트 {1}P": "{0} lượt nhấn · đã dùng {1}P",
+  "누른 수": "Lượt nhấn",
+  "아직 누른 사람이 없어요.": "Chưa có ai nhấn.",
+  "광고 정산표": "Bảng quyết toán quảng cáo",
+  "충전": "Nạp",
+  "이 달에는 광고 클릭이 없어요.": "Tháng này không có lượt nhấn quảng cáo.",
 };
