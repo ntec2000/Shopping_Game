@@ -9,8 +9,8 @@ import { actBtn, avatar, roomHref, shortId } from './session.ts';
 import type { MatrixClient } from './matrix.ts';
 
 /** 프로필 홈을 연다. 이름 바꾸기, 숨기기, 차단은 오른쪽 위 관리에 있다 */
-export const openPerson = (c: MatrixClient, id: string, name: string, face?: string, back?: () => void) => void import('./profile-home.ts').then((x) => x.openHome(c, id, name, face, () => manage(c, id, name, face), back)).catch(() => toast('프로필을 불러오지 못했어요.', 'err'));
-function manage(c: MatrixClient, id: string, name: string, face?: string) {
+export const openPerson = (c: MatrixClient, id: string, name: string, face?: string, back?: () => void) => void import('./profile-home.ts').then((x) => x.openHome(c, id, name, face, () => manage(c, id, name, face, back), back)).catch(() => toast('프로필을 불러오지 못했어요.', 'err'));
+function manage(c: MatrixClient, id: string, name: string, face?: string, back?: () => void) {
   const d = friendsOf(c), f = d.friends[id], about = h('div', { class: 'talk-world' }, '');
   const idLine = h('p', { class: 'muted' }), drawId = () => set(idLine, raw(/^@(kakao|naver|google)_/.test(id) && !nickOf(id) ? '' : shortId(id, c.session.userId))); drawId(); void askNicks([id]).then(drawId); // 간편 로그인 원래 아이디는 보이지 않는다
   let closed = false, cleanup = () => {};
@@ -31,6 +31,6 @@ function manage(c: MatrixClient, id: string, name: string, face?: string) {
       actBtn(f.hidden ? '다시 보이기' : '숨기기', 'btn--sm btn--ghost', () => save(setFlag(d, id, 'hidden', !f.hidden), f.hidden ? '목록에 다시 보여요' : '목록에서 숨겼어요')),
       actBtn('친구 삭제', 'btn--sm btn--ghost', () => save(removeFriend(d, id), '친구에서 뺐어요. 대화는 남아 있어요.')))
       : actBtn('친구로 추가', 'btn--ghost btn--block', () => save(addFriend(d, id, Date.now()), '친구로 추가했어요')),
-    f ? h('div', {}, h('label', { class: 'field' }, '나에게만 보이는 이름', label), actBtn('이름 저장', 'btn--ghost btn--block', () => save(rename(d, id, label.value), '이름을 바꿨어요'))) : null, report, danger), { label: `${name} 프로필`, onClose: () => { closed = true; cleanup(); } });
+    f ? h('div', {}, h('label', { class: 'field' }, '나에게만 보이는 이름', label), actBtn('이름 저장', 'btn--ghost btn--block', () => save(rename(d, id, label.value), '이름을 바꿨어요'))) : null, report, danger), { label: `${name} 프로필`, onClose: () => { closed = true; cleanup(); if (back) setTimeout(back, 0); } }); // 추천 친구에서 열었으면 관리 창을 닫을 때 그 창으로
   void import('./profile-extra.ts').then((p) => { if (!closed) cleanup = p.profileDetails(c, id, about); }).catch(() => { if (!closed) about.textContent = tr('프로필을 불러오지 못했어요.'); });
 }

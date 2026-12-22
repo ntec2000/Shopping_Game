@@ -124,7 +124,7 @@ let catalog = loadCatalog(CTX_SAMPLE, Date.now()).filter((e) => e.kind === 'info
 function loadCards() {
   if (asked || api.mode !== 'http') return;
   asked = true;
-  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = loadCatalog(r.items, Date.now()); if (list.length) catalog = list; }).catch(() => {});
+  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = loadCatalog(r.items, Date.now()); if (!list.length) return; catalog = list; for (const [k, v] of cards) if (!v) cards.delete(k); paint(); }) // 받기 전에 정한 '카드 없음'은 다시 본다.catch(() => {});
 }
 const key = () => `kkb-ctx:${client?.session.userId ?? ''}`;
 export function ctxPrefs(): CtxPrefs { try { return { ...CTX_DEFAULT, ...JSON.parse(localStorage.getItem(key()) ?? '{}') as Partial<CtxPrefs> }; } catch { return CTX_DEFAULT; } }
@@ -137,8 +137,9 @@ const cards = new Map<string, CtxCard | null>(); // 메시지마다 한 번만 �
 let shown: ShownLog[] = [];
 export function ctxCard(room: Room, m: Msg): HTMLElement | null {
   const prefs = ctxPrefs();
-  if (!ctxActive(prefs) || m.deleted || m.image || m.file || m.poll || m.ts < prefs.consentAt) return null; // 켜기 전 대화는 읽지 않는다
-  loadCards();
+  if (!ctxActive(prefs)) return null;
+  loadCards(); // 방을 열 때 바로 받아 두어야 첫 글부터 광고를 찾는다
+  if (m.deleted || m.image || m.file || m.poll || m.ts < prefs.consentAt) return null; // 켜기 전 대화는 읽지 않는다
   const id = `${key()} ${m.id}`;
   if (!cards.has(id)) {
     // 나이를 아직 모르므로 청소년 기준으로 거른다. 14세 미만은 켤 때 확인한다
