@@ -10,7 +10,7 @@ require_once __DIR__ . '/LocalHttp.php';
  */
 final class Phonebook
 {
-    private const EMPTY = ['key' => '', 'on' => [], 'day' => '', 'asked' => []], DAILY = 6000;
+    private const EMPTY = ['key' => '', 'on' => [], 'day' => '', 'asked' => []], DAILY = 3000;
 
     /** 앱의 hashAddress(kit/contacts2.ts)와 같은 값. $plain은 Person::plain의 결과 */
     public static function hash(string $plain): string
@@ -31,14 +31,39 @@ final class Phonebook
     {
         $ok = false; $day = gmdate('Ymd', $now + 32400);
         $x = self::edit($dir, function (array $x) use ($me, $hashes, $day, &$ok) {
-            if ($x['day'] !== $day) { $x['day'] = $day; $x['asked'] = []; }
+            if ($x['day'] !== $day) { $x['day'] = $day; $x['asked'] = []; $x['calls'] = []; }
             $n = ($x['asked'][$me] ?? 0) + count($hashes);
-            if ($ok = $n <= self::DAILY) $x['asked'][$me] = $n;
+            // 짧은 목록을 수없이 바꿔 보내는 탐색도 제한한다. 요청 수와 총량만 기록한다.
+            if ($n <= self::DAILY && ($x['calls'][$me] ?? 0) < 12) {
+                $x['asked'][$me] = $n;
+                $x['calls'][$me] = ($x['calls'][$me] ?? 0) + 1;
+                $ok = true;
+            }
             return $x;
         });
         if (!$ok) return null;
         $many = array_count_values($x['on']); $by = array_flip($x['on']); $out = [];
         foreach ($hashes as $h) { $k = hash_hmac('sha256', $h, $x['key']); if (($many[$k] ?? 0) === 1 && $by[$k] !== $me) $out[$h] = $by[$k]; }
+        return $out;
+    }
+    /** 상대가 나를 차단했거나 확인이 실패하면 아이디를 응답에 넣지 않는다. */
+    public static function visible(array $matches, string $me, array $cfg, callable $http): array
+    {
+        $admin = $cfg['adminToken'] ?? '';
+        if (!is_string($admin) || strlen($admin) < 10) return [];
+        $base = rtrim($cfg['synapse'], '/') . '/_synapse/admin/v1/users/';
+        $out = [];
+        foreach ($matches as $hash => $user) {
+            [$status, $data] = $http('GET', $base . rawurlencode($user) . '/accountdata', $admin, null, 2);
+            if ($status === 404) continue;
+            if ($status !== 200 || !is_array($data['global'] ?? null)) return [];
+            $global = $data['global'];
+            if (array_key_exists('m.ignored_user_list', $global)) {
+                $ignored = $global['m.ignored_user_list']['ignored_users'] ?? null;
+                if (!is_array($ignored) || array_key_exists($me, $ignored)) continue;
+            }
+            $out[$hash] = $user;
+        }
         return $out;
     }
     private static function edit(string $dir, callable $f): array
