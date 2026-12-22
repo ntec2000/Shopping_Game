@@ -494,3 +494,5 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .mu-src { font-size: .8125rem; color: var(--ink-3); padding: 12px 4px; }
 .mu-dark { position: fixed; inset: 0; z-index: 90; border: 0; background: #000; color: var(--ink-3); display: grid; place-items: end center; padding-bottom: 48px; font: inherit; }
 .mr input[type=range] { accent-color: var(--ink); width: 100%; }
+.k-cands { display: flex; flex-wrap: wrap; gap: 8px; } .k-cands p { flex-basis: 100%; margin: 0; } .k-cands button { padding: 0; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: none; line-height: 0; }
+.k-cands canvas { width: 72px; height: 72px; } .k-avatar input[type=range] { accent-color: var(--ink); width: 100%; }
