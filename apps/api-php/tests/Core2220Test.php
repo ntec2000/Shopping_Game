@@ -10,7 +10,7 @@ if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('�
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
 $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
-    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
+    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1,'adslots'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
@@ -141,6 +141,21 @@ ok(array_sum(array_column(array_column($clicks,1),'charged'))===100);
 $rep=ask($u,'mall/ads/report',null,200,['days'=>'7']); ok(count($rep['rows'])===1&&$rep['rows'][0]['clicks']===1&&$rep['rows'][0]['cost']===100);
 $sh=ask($admin,'mall/review/ads-sheet',null,200,['month'=>substr(Kkb\Db::kstDay($db->nowMs()),0,7)]); ok($sh['total']['cost']===100&&$sh['rows'][0]['clicks']===1&&str_contains($sh['note'],'청구'));
 ask($u,'mall/review/ads-sheet',null,403,['month'=>'2026-12']); ask($admin,'mall/review/ads-sheet',null,422,['month'=>'2026-13']);
+// 광고 자리 예약판: 내일부터 60일, 같은 날 한 번, 관리자 승인, 하루 3자리, 승인된 날에 맨 위 띠로
+$today=Kkb\Db::kstDay($db->nowMs()); $day=fn(int $n)=>date('Y-m-d',strtotime("$today +$n days"));
+ask($u,'mall/ads/slots',['day'=>$today,'title'=>'오늘'],422); ask($u,'mall/ads/slots',['day'=>$day(61),'title'=>'멀리'],422); ask($u,'mall/ads/slots',['day'=>$day(3),'title'=>'카지노 할인'],422);
+$sl=ask($u,'mall/ads/slots',['day'=>$day(3),'title'=>'  골목   빵집 ','body'=>'갓 구운 빵']); ok($sl['state']==='pending'&&$sl['title']==='골목 빵집');
+ask($u,'mall/ads/slots',['day'=>$day(3),'title'=>'또'],409);
+ask($u,'mall/review/ad-slots',null,403); $pend=ask($admin,'mall/review/ad-slots')['slots']; ok(count($pend)===1&&$pend[0]['taken']===0);
+ask($admin,"mall/review/ad-slots/{$sl['id']}/approve",[]);
+$db->run("INSERT INTO kg_ad_slots (id,shop_id,day,title,body,state,created_at) VALUES (?,?,?,?,?,'approved',NOW(3)),(?,?,?,?,?,'approved',NOW(3))",[str_repeat('a',32),'s00000000000000a',$day(5),'x','','approved'===''?'':str_repeat('b',32),'s00000000000000b',$day(5),'y','']);
+$db->run("INSERT INTO kg_ad_slots (id,shop_id,day,title,body,state,created_at) VALUES (?,?,?,?,?,'approved',NOW(3))",[str_repeat('c',32),'s00000000000000c',$day(5),'z','']);
+ask($u,'mall/ads/slots',['day'=>$day(5),'title'=>'꽉 참'],409);
+$bd=ask($u,'mall/ads/slots',null,200,['month'=>substr($day(3),0,7)]); ok(count($bd['mine'])===1&&$bd['mine'][0]['state']==='approved'&&$bd['perDay']===3);
+$db->run('UPDATE kg_ad_slots SET day=? WHERE id=?',[$today,$sl['id']]);
+$top=array_values(array_filter(ask($u,'ads')['ads'],fn($a)=>str_starts_with($a['id'],'slot-'))); ok(count($top)===1&&$top[0]['title']==='골목 빵집'&&str_starts_with($top[0]['href'],'#/mall?shop='));
+ask($u,"mall/ads/slots/{$sl['id']}/cancel",[],404);
+$db->run("UPDATE kg_ad_slots SET state='canceled'");
 ask($u+1,"mall/ads/campaigns/$c/pause",[],404);
 ask($u,"mall/ads/campaigns/$c/pause",[]);
 $ad=['id'=>ask($u,'ads')['ads'][0]['id']];

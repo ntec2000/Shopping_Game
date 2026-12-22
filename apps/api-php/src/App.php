@@ -190,7 +190,7 @@ final class App
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/company') return [200, $this->market->company(), ['Cache-Control' => 'public, max-age=3600']]; // 공개: 운영사 정보
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(Services\AdSlots::today($this->db, $this->cfg)), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores(), ['Cache-Control' => 'public, max-age=300']]; // 공개 동네 매장 카탈로그 (배포 확인용으로도 씀)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
@@ -235,7 +235,7 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns|ad-slots/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
@@ -343,6 +343,11 @@ final class App
             ['GET','#^/v1/ads/search$#D',fn($u)=>$campaign()->search($req->query['q']??null)],
             ['POST','#^/v1/ads/click$#D',fn($u)=>$campaign()->click($u,$body())],
             ['GET','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u)],
+            ['GET','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->board($u,$req->query['month']??null)],
+            ['POST','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->book($u,$body())],
+            ['POST','#^/v1/mall/ads/slots/([a-f0-9]{32})/cancel$#D',fn($u,$k,$a)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->cancel($u,$a)],
+            ['GET','#^/v1/mall/review/ad-slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->pending($u)],
+            ['POST','#^/v1/mall/review/ad-slots/([a-f0-9]{32})/(approve|reject)$#D',fn($u,$k,$a,$d)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->decide($u,$a,$d==='approve')],
             ['GET','#^/v1/mall/ads/report$#D',fn($u)=>$campaign()->report($u,$req->query['days']??null)],
             ['GET','#^/v1/mall/review/ads-sheet$#D',fn($u)=>$campaign()->sheet($u,$req->query['month']??null)],
             ['POST','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u,$body())],
