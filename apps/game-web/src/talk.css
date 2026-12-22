@@ -326,7 +326,8 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 @media (max-width: 340px) { .add-tiles { grid-template-columns: repeat(2, 1fr); } }
 .pb-sent { display: inline-flex; align-items: center; gap: 6px; } .pb-send { min-height: 56px; font-size: 1.0625rem; }
 .mdl.mdl--vv { z-index: 100; padding: 0; gap: 0; background: #000; animation: none; } /* 아래 메뉴(90)보다 위, 화면 전체 */
-.mdl.mdl--vv .mdl__box { animation: none; overflow: hidden; width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; background: #000; box-shadow: none; }
+html.kd .mdl.mdl--vv .mdl__box::before { display: none; } /* 바텀 시트 손잡이 없이 */
+html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; background: #000; box-shadow: none; }
 .mdl--vv .mdl__x { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; float: none; margin: 0; background: rgb(255 255 255 / .18); color: #fff; }
 .vv { position: relative; display: grid; place-items: center; width: 100%; height: 100%; background: #000; color: #fff; touch-action: none; }
 .vv__v { width: 100%; height: 100%; object-fit: contain; background: #000; }
