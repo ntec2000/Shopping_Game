@@ -52,7 +52,7 @@ export function healthPage(): Page {
       const on = (e: DeviceMotionEvent) => { const a = e.accelerationIncludingGravity; if (a?.x == null) return; sensed = true; c.push(Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0), e.timeStamp); };
       addEventListener('devicemotion', on); btn.textContent = tr('걷기 끝');
       const tick = window.setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), n = sensed ? c.count : Math.floor(s / 60 * 100); out.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${fmtNum(n)}${tr('보')}${sensed ? '' : ` (${tr('어림')})`}`; }, 1000);
-      walkOff = () => { removeEventListener('devicemotion', on); clearInterval(tick); walkOff = noop; const min = Math.round((Date.now() - t0) / 60_000), n = sensed ? c.count : min * 100; if (min >= 1 || n > 0) { save((d) => ({ ...d, steps: Math.min(100_000, d.steps + n), walkMin: (d.walkMin ?? 0) + min })); toast(tr('{0}분 걸었어요').replace('{0}', String(min))); } else render(); };
+      walkOff = () => { removeEventListener('devicemotion', on); clearInterval(tick); walkOff = noop; const min = Math.round((Date.now() - t0) / 60_000), n = sensed ? c.count : min * 100; if (min >= 10) void import('../talk/talk-points.ts').then((m) => m.evt('walk', `walk:${Date.now()}`)).catch(() => {}); if (min >= 1 || n > 0) { save((d) => ({ ...d, steps: Math.min(100_000, d.steps + n), walkMin: (d.walkMin ?? 0) + min })); toast(tr('{0}분 걸었어요').replace('{0}', String(min))); } else render(); };
     });
     return h('div', { class: 'hl-timer' }, out, btn);
   }
@@ -66,7 +66,7 @@ export function healthPage(): Page {
       if (!bed) { localStorage.setItem(BED, String(Date.now())); toast('잘 자요. 일어나면 눌러 주세요.'); render(); return; }
       localStorage.removeItem(BED); const hrs = (Date.now() - bed) / 3_600_000;
       if (hrs < 0.5 || hrs > 16) { toast('30분보다 짧거나 16시간보다 길어 적지 않았어요.', 'err'); render(); return; }
-      save((x) => ({ ...x, bed, wake: Date.now(), sleep: Math.round(hrs * 2) / 2 }));
+      save((x) => ({ ...x, bed, wake: Date.now(), sleep: Math.round(hrs * 2) / 2 })); void import('../talk/talk-points.ts').then((m) => m.evt('sleep', `sleep:${Date.now()}`)).catch(() => {});
     });
     const rate = h('div', { class: 'hl-quiz', role: 'group', 'aria-label': tr('잠 만족') }, ...[1, 2, 3, 4, 5].map((n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d.rate === n), 'aria-label': tr('별 {0}개').replace('{0}', String(n)), onclick: () => save((x) => ({ ...x, rate: n })) }, '★'.repeat(n))));
     const tags = h('div', { class: 'hl-quiz' }, ...SLEEP_TAGS.map((t) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!d.tags?.includes(t)), onclick: () => save((x) => ({ ...x, tags: x.tags?.includes(t) ? x.tags.filter((y) => y !== t) : [...(x.tags ?? []), t] })) }, t)));

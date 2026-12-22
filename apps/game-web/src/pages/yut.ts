@@ -50,7 +50,7 @@ export function yutPage(): Page {
       return b; }));
   }
   function finish() {
-    for (const who of [0, 1] as const) if (won(s, who)) { done = true; play(who ? 'lose' : 'win'); set(pickBox, h('button', { type: 'button', class: 'btn btn--block', onclick: () => { s = newGame(); queue = []; done = false; throwBtn.disabled = false; say.textContent = tr('휴대폰을 흔들거나 단추를 눌러 던지세요'); drawBoard(); set(pickBox); } }, '한 판 더')); say.textContent = who ? tr('컴퓨터가 이겼어요') : tr('이겼어요! 🎉'); throwBtn.disabled = true; return true; }
+    for (const who of [0, 1] as const) if (won(s, who)) { done = true; play(who ? 'lose' : 'win'); void import('../talk/talk-points.ts').then((m) => m.evt('play', `play:${Date.now()}`)).catch(() => {}); set(pickBox, h('button', { type: 'button', class: 'btn btn--block', onclick: () => { s = newGame(); queue = []; done = false; throwBtn.disabled = false; say.textContent = tr('휴대폰을 흔들거나 단추를 눌러 던지세요'); drawBoard(); set(pickBox); } }, '한 판 더')); say.textContent = who ? tr('컴퓨터가 이겼어요') : tr('이겼어요! 🎉'); throwBtn.disabled = true; return true; }
     return false;
   }
   async function computer() {

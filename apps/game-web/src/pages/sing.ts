@@ -53,6 +53,7 @@ export function singPage(): Page {
       score = freeScore(heard);
     }
     if (stopped) return; stop();
+    void import('../talk/talk-points.ts').then((m) => m.evt('sing', `sing:${Date.now()}`)).catch(() => {}); // 참여 포인트(서버가 하루 횟수로 막음)
     const key = song?.id ?? 'free', b = best(), top = score > (b[key] ?? 0); if (top) localStorage.setItem(BEST, JSON.stringify({ ...b, [key]: score }));
     const big = h('p', { class: 'sg-score num' }, String(score)); play(score >= 70 ? 'win' : 'lose');
     set(el, h('section', { class: 'sheet sg-done' }, big, h('h2', {}, titleOf(score)), top ? h('p', {}, '내 최고 기록이에요!') : null, h('p', { class: 'muted' }, '재미로 보는 점수예요.'),

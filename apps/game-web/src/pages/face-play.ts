@@ -57,6 +57,7 @@ export function facePlayPage(): Page {
       }
     }
     if (stopped) return; stop();
+    void import('../talk/talk-points.ts').then((m) => m.evt('play', `play:${Date.now()}`)).catch(() => {}); // 참여 포인트(서버가 하루 횟수로 막음)
     const b = best(), top = score > (b[mode] ?? 0); if (top) localStorage.setItem(BEST, JSON.stringify({ ...b, [mode]: score })); play(top ? 'win' : 'lose');
     set(el, h('section', { class: 'sheet fp-done' }, h('p', { class: 'fp-big' }, lost ? (mode === 'smile' ? '😆' : '😵') : '🎉'),
       h('h2', {}, mode === 'copy' ? tr('{0}개 성공 (8개 중)').replace('{0}', String(score)) : tr('{0}초').replace('{0}', String(score))), top ? h('p', {}, '내 최고 기록이에요!') : null,
