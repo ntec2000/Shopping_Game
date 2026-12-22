@@ -69,8 +69,16 @@ const adSheetBox = () => part('광고 정산표', async (box) => {
         h('tr', {}, h('th', {}, '합계'), h('th', { class: 'num' }, r.total.clicks.toLocaleString()), h('th', { class: 'num' }, r.total.cost.toLocaleString()), h('th', {})))) : note('이 달에는 광고 클릭이 없어요.')); };
   month.onchange = () => void draw().catch((e: Error) => toast(e.message, 'err')); set(box, month, out); await draw();
 });
+/** 광고 자리 예약 승인: 하루 3자리 */
+const slotBox = () => part('광고 자리 승인', async (box) => {
+  const draw = async () => { const { slots } = await api.raw<{ slots: { id: string; day: string; title: string; body: string; shopName: string; taken: number }[] }>('GET', '/v1/mall/review/ad-slots');
+    set(box, slots.length ? h('ul', { class: 'gd-devices' }, ...slots.map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, raw(`${s.shopName} · ${s.body}`), ' · ', tr('승인 {0}/3').replace('{0}', String(s.taken))),
+      actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/approve`, {}); toast('승인했어요.'); await draw(); }),
+      actBtn('거절', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/reject`, {}); toast('거절했어요.'); await draw(); })))) : note('승인을 기다리는 자리가 없어요.')); };
+  await draw();
+});
 /** 정산 · 할인권 · 광고 메뉴가 나누어 쓴다 */
-export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), adSheetBox(), blockBox()];
+export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), ...(featureOn('adslots') ? [slotBox()] : []), adSheetBox(), blockBox()];
 
 /** 처리 중으로 표시한 반품. 옛 서버면 null */
 export const returnsSeen = async () => { try { return new Set((await get<{ rows: { source: string; id: string }[] }>('returns')).rows.map((r) => `${r.source}|${r.id}`)); } catch { return null; } };
