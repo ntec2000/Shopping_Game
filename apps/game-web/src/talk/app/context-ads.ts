@@ -48,7 +48,7 @@ export interface CtxEntry {
   weight?: number;              // 1~3, 같은 점수일 때 우선
 }
 
-const ROUTE = /^#\/(live|bid|haggle|results|mybox|play|game|stores|events|nearby|perks|prize|videos|g\/[a-z0-9-]{1,40}|store\/[a-z0-9-]{1,40})(\?q=[^&#]{1,90})?$/;
+const ROUTE = /^#\/(live|bid|haggle|results|mybox|play|game|stores|events|nearby|perks|prize|videos|g\/[a-z0-9-]{1,40}|store\/[a-z0-9-]{1,40}|mall\?shop=[a-z0-9]{1,40})(\?q=[^&#]{1,90})?$/;
 export const CTX_ORIGIN = 'https://kkakkaba.com/reward/';
 const ID = /^[a-z0-9-]{1,40}$/;
 

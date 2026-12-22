@@ -18,14 +18,19 @@ export const week = (c: Ctx) => async (box: HTMLElement) => {
   });
   // 활동 포인트(친구 추가, 게임, 글쓰기 등): 한 번에 몇 P, 하루 한 사람 최대 몇 P. 0이면 제한 없음
   const act = h('div', {}); box.append(act);
-  void c.req<{ points: number; dayCap: number }>('GET', 'activity-policy').then((ap) => {
+  void c.req<{ points: number; dayCap: number; msgPoints?: number; adShow?: number; adView?: number; adSeconds?: number }>('GET', 'activity-policy').then((ap) => {
     const ap1 = c.inp({ type: 'number', min: 0, max: 1000, value: ap.points }), cap = c.inp({ type: 'number', min: 0, max: 1000000, value: ap.dayCap }), keep = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+    const has = typeof ap.msgPoints === 'number', msg = c.inp({ type: 'number', min: 0, max: 100, value: ap.msgPoints ?? 1 }), show = c.inp({ type: 'number', min: 0, max: 1000, value: ap.adShow ?? 10 }), view = c.inp({ type: 'number', min: 0, max: 10000, value: ap.adView ?? 100 }), secs = c.inp({ type: 'number', min: 3, max: 60, value: ap.adSeconds ?? 10 });
     c.act(keep, async () => {
       const p = Number(ap1.value), d = Number(cap.value); if (!Number.isInteger(p) || p < 0 || p > 1000 || !Number.isInteger(d) || d < 0 || d > 1000000) throw new Error('한 번에 0~1,000P, 하루 0~1,000,000P로 적어 주세요.');
-      if (!confirm(d ? `활동 한 번에 ${p}P, 한 사람 하루 ${n(d)}P까지 줄까요?` : `활동 한 번에 ${p}P, 하루 제한 없이 줄까요?`)) return; await c.req('POST', 'activity-policy', { points: p, dayCap: d }); c.toast('저장했어요');
+      if (!confirm(d ? `활동 한 번에 ${p}P, 한 사람 하루 ${n(d)}P까지 줄까요?` : `활동 한 번에 ${p}P, 하루 제한 없이 줄까요?`)) return; const more = has ? { msgPoints: Number(msg.value), adShow: Number(show.value), adView: Number(view.value), adSeconds: Number(secs.value) } : {};
+      if (Object.values(more).some((v) => !Number.isInteger(v) || v < 0)) throw new Error('톡 글과 광고 값은 0 이상 정수로 적어 주세요.');
+      await c.req('POST', 'activity-policy', { points: p, dayCap: d, ...more }); c.toast('저장했어요');
     });
     act.replaceChildren(h('h3', { class: 'ad-h3' }, '활동 포인트와 하루 한도'), h('p', { class: 'ad-sub' }, '친구 추가, 게임 한 판, 글쓰기 같은 활동에 주는 포인트예요. 하루 한도를 0으로 두면 제한이 없어요. 같은 친구를 다시 더하는 것처럼 같은 일은 한 번만 줘요.'),
-      h('div', { class: 'ad-grid' }, c.field('활동 한 번에 (P)', ap1, '0~1,000'), c.field('한 사람 하루 최대 (P)', cap, '0은 제한 없음')), h('div', { class: 'ad-actions' }, keep));
+      h('div', { class: 'ad-grid' }, c.field('활동 한 번에 (P)', ap1, '0~1,000'), c.field('한 사람 하루 최대 (P)', cap, '0은 제한 없음')),
+      has ? h('div', { class: 'ad-grid' }, c.field('톡 글 하나에 (P)', msg, '0~100, 1분에 20개까지'), c.field('대화 속 광고가 보이면 (P)', show, '같은 광고 하루 한 번'), c.field('광고 화면을 끝까지 보면 (P)', view, '같은 광고 하루 한 번'), c.field('광고 화면 타이머 (초)', secs, '3~60')) : '',
+      h('div', { class: 'ad-actions' }, keep));
   }).catch(() => act.replaceChildren(h('h3', { class: 'ad-h3' }, '활동 포인트와 하루 한도'), h('p', { class: 'ad-empty' }, '서버에 이 설정이 아직 없어요. 코덱스 설치가 끝나면 보여요.')));
   box.append(h('h3', { class: 'ad-h3' }, '지금 할 일'), c.table(['확인 기다리는 톡 주문', '반품 요청', '심사 기다리는 광고'], [[home.tasks.orders, home.tasks.returns, home.tasks.campaigns]]),
     h('h3', { class: 'ad-h3' }, '최근 7일 광고 적립'), c.table(['날짜', '확인한 광고', '준 포인트'], home.daily.map((d) => [d.day, n(d.views), `${n(d.points)}P`])),

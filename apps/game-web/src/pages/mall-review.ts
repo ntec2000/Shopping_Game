@@ -51,8 +51,17 @@ const payBox = () => part('결제와 환불', async (box) => {
   const load = async (first: boolean) => { const my = ++asked, { orders } = await get<{ orders: PayOrder[] }>(`payments?state=${pick.value}${first ? '' : `&before=${last}`}`); if (my !== asked) return; if (first) list.replaceChildren(); list.append(...orders.map(row)); last = orders.at(-1)?.at ?? last; set(more, orders.length === 30 ? actBtn('더 보기', 'btn--ghost btn--sm', () => load(false)) : list.children.length ? null : note('이 상태의 결제가 없어요.')); };
   pick.onchange = () => void load(true).catch((e: Error) => toast(e.message, 'err')); await load(true); set(box, pick, list, more);
 });
+/** 판매자가 신청한 키워드 광고: 승인하면 대화 속 광고와 검색에 나온다 */
+interface Campaign { id: string; shop: string; title: string; keywords: string[]; cpc: number; dailyLimit: number; state: string }
+const campaignBox = () => part('키워드 광고 승인', async (box) => {
+  const draw = async () => { const { campaigns } = await api.raw<{ campaigns: Campaign[] }>('GET', '/v1/mall/review/campaigns');
+    set(box, campaigns.length ? h('ul', { class: 'gd-devices' }, ...campaigns.map((c) => h('li', { class: 'adm-row' }, h('b', {}, raw(c.title)), h('small', {}, raw(`${c.keywords.join(', ')} · ${c.shop.slice(0, 8)}`)),
+      actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/approve`); toast('승인했어요. 하루 안에 대화 광고에 나와요.'); await draw(); }),
+      actBtn('거절', 'btn--ghost btn--sm', async () => { if (!confirm(tr('이 광고를 거절할까요?'))) return; await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/reject`); toast('거절했어요.'); await draw(); })))) : note('승인을 기다리는 광고가 없어요.'), note('광고는 가게 화면으로만 가요. 도박, 대출, 성인, 약물 같은 말은 서버가 막아요.')); };
+  await draw();
+});
 /** 정산 · 할인권 · 광고 메뉴가 나누어 쓴다 */
-export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [blockBox()];
+export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), blockBox()];
 
 /** 처리 중으로 표시한 반품. 옛 서버면 null */
 export const returnsSeen = async () => { try { return new Set((await get<{ rows: { source: string; id: string }[] }>('returns')).rows.map((r) => `${r.source}|${r.id}`)); } catch { return null; } };
