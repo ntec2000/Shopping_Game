@@ -34,7 +34,7 @@ export function drawFx(cv: HTMLCanvasElement, img: HTMLImageElement, fx: PhotoFx
   if (fx === 'comic' || fx === 'pencil' || fx === 'water') { const p = x.getImageData(0, 0, w, h); pixelFx(p.data, w, h, fx, fx === 'water' ? 8 : 5); x.putImageData(p, 0, 0); }
 }
 
-export interface Beauty { smooth: number; bright: number; warm: number; blush: number; eyes?: number; slim?: number } // eyes·slim은 얼굴 점을 찾았을 때만 // 0~1. 기본은 약하게 해서 본인으로 보이게
+export interface Beauty { smooth: number; bright: number; warm: number; blush: number; eyes?: number; slim?: number; lip?: number; lipColor?: string } // eyes·slim은 얼굴 점을 찾았을 때만 // 0~1. 기본은 약하게 해서 본인으로 보이게
 export const BEAUTY: [string, Beauty][] = [['자연스럽게', { smooth: .4, bright: .25, warm: .2, blush: .1 }], ['젊게', { smooth: .7, bright: .3, warm: .15, blush: .12, eyes: .15, slim: .15 }], ['예쁘게', { smooth: .55, bright: .3, warm: .2, blush: .35, eyes: .3, slim: .35 }], ['환하게', { smooth: .35, bright: .6, warm: .1, blush: .1 }]];
 export const scaleBeauty = (b: Beauty, k: number): Beauty => ({ smooth: b.smooth * k, bright: b.bright * k, warm: b.warm * k, blush: b.blush * k, eyes: (b.eyes ?? 0) * k, slim: (b.slim ?? 0) * k });
 /** 피부처럼 보이는 색(붉은 기 > 초록 > 파랑)인지. 얼굴 위치를 모르니 색으로만 고른다 */

@@ -9864,4 +9864,5 @@ export const shopEn: Record<string, string> = {
   "지금보다 낮은 값을 숫자로 넣어 주세요": "Enter a number lower than the current price",
   "값을 내렸어요. 목록에 값 내림 표시가 붙어요.": "Price lowered. The list now shows a price-drop tag.",
   "값 내림": "Price drop",
+  "입술 색": "Lip color",
 };

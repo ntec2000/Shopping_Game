@@ -6,7 +6,7 @@ import { saveFile } from '../ui/app-shell.ts';
 import { jpegBlob, message } from './session.ts';
 import { beautify, BEAUTY, drawFx, FX_LIST, scaleBeauty, type Beauty, type PhotoFx } from '../ui/photo-fx.ts';
 import { findFace, skinMask } from '../ui/face-mesh.ts';
-import { decorSpots, faceWarp, type Pt } from '../ui/face-data.ts';
+import { decorSpots, FACE, faceWarp, type Pt } from '../ui/face-data.ts';
 import { nearest, PLAIN, shapeOf, spots, type Rgb, type Shape } from './app/look-alike.ts';
 
 /** 고른 사진을 data: 주소로 연다. 화면 보안 설정(img-src)이 blob: 그림을 막기 때문 */
@@ -136,14 +136,20 @@ export function openPhotoDecor(done: (jpeg: Blob) => Promise<void>) {
 }
 
 /** 얼굴 보정: 자연스럽게·젊게·예쁘게·환하게 중 고르고 세기를 맞춘다. 사진을 누르고 있으면 원본을 보여 준다 */
+/** 입술만 살짝 물들인다(곱하기 섞기, 가장자리 흐리게). 얼굴 점을 찾았을 때만 */
+function tintLips(g: CanvasRenderingContext2D, pts: readonly Pt[], k: number, col: string) {
+  g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = Math.min(.6, k); g.fillStyle = col; g.filter = 'blur(1.5px)';
+  g.beginPath(); FACE.lips.forEach((i, n) => { const [x, y] = pts[i]!; if (n) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); g.fill(); g.restore();
+}
 /** 항목별 막대. 끝값은 본인으로 보이는 데까지만(과한 보정 막기) */
-const KNOBS: [keyof Beauty, string, number][] = [['smooth', '피부 결', .8], ['bright', '밝기', .6], ['warm', '따뜻한 색', .5], ['blush', '볼 색', .6], ['eyes', '눈 크기', .4], ['slim', '턱선', .4]];
+const KNOBS: [Exclude<keyof Beauty, 'lipColor'>, string, number][] = [['smooth', '피부 결', .8], ['bright', '밝기', .6], ['warm', '따뜻한 색', .5], ['blush', '볼 색', .6], ['eyes', '눈 크기', .4], ['slim', '턱선', .4], ['lip', '입술 색', .6]];
+const LIPS = ['#c43c4e', '#e0707a', '#b5523b'];
 const MINE = 'kkb-beauty-mine';
 export function openBeauty(done: (jpeg: Blob) => Promise<void>) {
   let custom: Beauty | null = null; const saved = (() => { try { const v = JSON.parse(localStorage.getItem(MINE) ?? 'null') as Beauty | null; return v && typeof v.smooth === 'number' ? v : null; } catch { return null; } })();
   const cv = h('canvas', { width: 360, height: 360, 'aria-label': '보정한 사진' }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', 'aria-label': '내 사진 고르기', 'data-kit': '1' });
   let orig: ImageData | null = null, pick = 0, k = .6, face: Pt[] | null = null, mask: Uint8ClampedArray | undefined; const tip = h('p', { class: 'muted', 'aria-live': 'polite' });
-  const render = (raw = false) => { if (!orig) return; const p = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height); if (!raw) { const b = custom ?? scaleBeauty(BEAUTY[pick]![1], k); if (face) faceWarp(p.data, p.width, p.height, face, b.eyes ?? 0, b.slim ?? 0); beautify(p.data, p.width, p.height, b, mask); } cv.getContext('2d')!.putImageData(p, 0, 0); };
+  const render = (raw = false) => { if (!orig) return; const p = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height); if (!raw) { const b = custom ?? scaleBeauty(BEAUTY[pick]![1], k); if (face) faceWarp(p.data, p.width, p.height, face, b.eyes ?? 0, b.slim ?? 0); beautify(p.data, p.width, p.height, b, mask); } const g = cv.getContext('2d')!; g.putImageData(p, 0, 0); if (!raw && face && custom?.lip) tintLips(g, face, custom.lip, custom.lipColor ?? LIPS[0]!); };
   file.onchange = () => { const f = file.files?.[0]; if (!f) return; const img = new Image(); img.onload = () => { const s = Math.min(1, 720 / Math.max(img.naturalWidth, img.naturalHeight)); cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s); const x = cv.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0, cv.width, cv.height); orig = x.getImageData(0, 0, cv.width, cv.height); face = null; mask = undefined; render(); const mine = orig; tip.textContent = '얼굴 찾는 중…'; void findFace(cv).then((f) => { if (orig !== mine) return; face = f; mask = f ? skinMask(f, cv.width, cv.height) : undefined; render(); tip.textContent = f ? '얼굴을 찾아 피부만 고치고, 눈과 턱선도 맞춰요.' : '얼굴을 찾지 못해 색으로만 고쳐요.'; }); }; img.onerror = () => toast('이 사진은 열 수 없어요.', 'err'); readImg(f, img); };
   for (const [ev, raw] of [['pointerdown', true], ['pointerup', false], ['pointerleave', false]] as const) cv.addEventListener(ev, () => render(raw));
   const row = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '보정 종류' }, ...BEAUTY.map(([name], i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === 0), onclick: (e: Event) => { pick = i; row.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); render(); } }, name)));
@@ -154,6 +160,8 @@ export function openBeauty(done: (jpeg: Blob) => Promise<void>) {
   const more = h('details', { class: 'k-more' }, h('summary', {}, '항목별로 고치기'), ...knobs.map((x) => x.el), h('div', { class: 'club-row' },
     h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { localStorage.setItem(MINE, JSON.stringify(custom ?? scaleBeauty(BEAUTY[pick]![1], k))); toast('내 값으로 저장했어요.'); } }, '내 값 저장'),
     saved ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { custom = { ...saved }; sync(); render(); } }, '저장한 값 쓰기') : null));
+  const lipRow = h('div', { class: 'k-chips', role: 'group', 'aria-label': tr('입술 색') }, ...LIPS.map((col) => { const b = h('button', { type: 'button', 'aria-label': col, onclick: () => { custom = { ...(custom ?? scaleBeauty(BEAUTY[pick]![1], k)), lipColor: col, lip: custom?.lip || .3 }; sync(); render(); } }); b.style.background = col; b.style.width = b.style.height = '32px'; b.style.borderRadius = '50%'; return b; }));
+  more.insertBefore(lipRow, more.lastChild);
   sync();
   const jpeg = () => { render(); return jpegBlob(cv.toDataURL('image/jpeg', .92)); };
   const btn = (label: string, cls: string, run: () => Promise<unknown> | void) => h('button', { class: `btn ${cls}`, type: 'button', onclick: () => void Promise.resolve(run()).catch((err) => toast(message(err), 'err')) }, label);

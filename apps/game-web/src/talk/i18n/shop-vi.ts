@@ -10700,4 +10700,5 @@ export const shopVi: Record<string, string> = {
   "지금보다 낮은 값을 숫자로 넣어 주세요": "Hãy nhập số thấp hơn giá hiện tại",
   "값을 내렸어요. 목록에 값 내림 표시가 붙어요.": "Đã giảm giá. Danh sách sẽ hiện nhãn giảm giá.",
   "값 내림": "Giảm giá",
+  "입술 색": "Màu môi",
 };
