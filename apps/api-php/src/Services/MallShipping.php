@@ -43,6 +43,8 @@ final class MallShipping
         return ['zip'=>$zip,'zone'=>$zone,'base'=>$base,'surcharge'=>$surcharge,'total'=>$base+$surcharge];
     }
 
+    public const KINDS = ['broken','wrong','size','missing','fake','mind'];
+
     public static function transition(array &$shipping, string $state, string $action, string $by, array $body, int $now): string
     {
         $next = match ("$by/$state/$action") {
@@ -67,12 +69,24 @@ final class MallShipping
             }
             $shipping['parcel'] = ['carrier'=>$body['carrier'],'no'=>$body['no']];
         } elseif (in_array($action,['return','exchange','deny'],true)) {
-            ContextCards::only($body, ['reason']);
-            if ($action !== 'deny' && $now - $shipping['receivedAt'] > 604800000) throw ApiError::conflict('WINDOW_CLOSED','자동 접수 기간이 지났어요. 가게로 문의해 주세요.');
+            ContextCards::only($body, $action === 'deny' ? ['reason'] : ['reason','kind','want','detail','photos']);
             $reason = MallRules::line($body['reason'] ?? '', 150);
             if ($reason === '') throw ApiError::badRequest('REASON_REQUIRED','사유를 입력해 주세요.');
+            if ($action !== 'deny') {
+                // 하자·설명과 다른 물건은 받은 날부터 3개월(전자상거래법 제17조 제3항), 단순 변심은 7일
+                $kind = $body['kind'] ?? 'mind';
+                if (!in_array($kind, self::KINDS, true)) throw ApiError::badRequest('BAD_KIND','문제 종류를 다시 골라 주세요.');
+                $want = $body['want'] ?? ($action === 'return' ? 'refund' : 'exchange');
+                if (!in_array($want, $action === 'return' ? ['refund','partial'] : ['exchange','repair'], true)) throw ApiError::badRequest('BAD_WANT','원하는 처리를 다시 골라 주세요.');
+                $photos = $body['photos'] ?? [];
+                if (!is_array($photos) || count($photos) > 5) throw ApiError::badRequest('BAD_PHOTOS','사진은 5장까지예요.');
+                foreach ($photos as $ph) if (!is_string($ph) || !preg_match('#^mxc://[A-Za-z0-9.:-]+/[A-Za-z0-9_-]{1,255}$#D', $ph)) throw ApiError::badRequest('BAD_PHOTOS','사진을 다시 올려 주세요.');
+                if ($now - $shipping['receivedAt'] > ($kind === 'mind' ? 7 : 92) * 86400000) throw ApiError::conflict('WINDOW_CLOSED','자동 접수 기간이 지났어요. 가게로 문의해 주세요.');
+                $shipping['claim'] = ['kind'=>$kind,'want'=>$want,'detail'=>MallRules::line($body['detail'] ?? '', 300),'photos'=>array_values($photos),'at'=>$now];
+            } elseif (isset($shipping['claim'])) $shipping['claim']['answeredAt'] = $now;
             $shipping['reason'] = $reason;
         } else {
+            if (in_array($action, ['approve','reship'], true) && isset($shipping['claim'])) $shipping['claim']['answeredAt'] = $now;
             ContextCards::only($body, []);
             if ($action === 'receive') $shipping['receivedAt'] = $now;
         }

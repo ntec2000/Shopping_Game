@@ -3,7 +3,18 @@ import { COURIERS, cleanNo, isCourier, isNo, REASONS, trackUrl } from '../talk/a
 import type { Ship, Shop } from './product.ts';
 import type { MallOrder } from './api.ts';
 
-export interface Shipping { zip: string; zone: 'basic' | 'jeju' | 'island'; base: number; surcharge: number; total: number; parcel?: { carrier: string; no: string }; receivedAt?: number; reason?: string }
+export interface Shipping { zip: string; zone: 'basic' | 'jeju' | 'island'; base: number; surcharge: number; total: number; parcel?: { carrier: string; no: string }; receivedAt?: number; reason?: string; claim?: Claim }
+export interface Claim { kind: string; want: string; detail: string; photos: string[]; at: number; answeredAt?: number }
+/** 받은 날부터: 하자·설명과 다름은 3개월(전자상거래법 제17조 제3항), 단순 변심은 7일. 서버(MallShipping.php)도 같은 값 */
+export const KINDS: [string, string][] = [['broken', '파손·고장'], ['wrong', '다른 상품이 왔어요'], ['size', '크기·색상이 설명과 달라요'], ['missing', '빠진 구성품이 있어요'], ['fake', '가짜 같아요'], ['mind', '마음이 바뀌었어요']];
+export const WANTS: Record<string, [string, string][]> = { return: [['refund', '환불'], ['partial', '부분 환불(가게와 합의)']], exchange: [['exchange', '교환'], ['repair', '수리']] };
+export const DEFECT_MS = 92 * 86_400_000;
+/** 가게 답 기한: 신청한 때부터 영업일 2일(토·일 뺌). shortcut: 공휴일은 세지 않는다, 공휴일 표를 붙이면 빼기 */
+export function answerBy(at: number): number {
+  const d = new Date(at + 9 * 3_600_000); let n = 0;
+  while (n < 2) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w !== 0 && w !== 6) n++; }
+  return d.getTime() - 9 * 3_600_000;
+}
 export const BACK_MS = 7 * 86_400_000;
 export const isZip = (v: string) => /^\d{5}$/.test(v);
 /** 쿠폰까지 뺀 상품 값으로 센다. 무료 기준은 기본 배송비에만 쓴다 */
@@ -16,7 +27,7 @@ const USER: Record<string, Record<string, string>> = { placed: { cancel: 'cancel
 export const LABEL: Record<string, string> = { accept: '주문 받기', cancel: '취소', ship: '송장 넣기', approve: '반품 받아 주기', deny: '거절', reship: '교환 상품 보내기', receive: '잘 받았어요', return: '반품 신청', exchange: '교환 신청' };
 export const nextOf = (by: 'shop' | 'user', status: string, action: string): string | undefined => (by === 'shop' ? SHOP : USER)[status]?.[action];
 export function shipActions(by: 'shop' | 'user', o: { status: string; shipping?: Shipping | null }, now: number): string[] {
-  if (by === 'user' && o.status === 'delivered' && now - (o.shipping?.receivedAt ?? 0) > BACK_MS) return [];
+  if (by === 'user' && o.status === 'delivered' && now - (o.shipping?.receivedAt ?? 0) > DEFECT_MS) return [];
   return Object.keys((by === 'shop' ? SHOP : USER)[o.status] ?? {});
 }
 /** 버튼마다 서버가 받는 칸 */

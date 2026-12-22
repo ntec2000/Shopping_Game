@@ -256,8 +256,12 @@ if ($shopRef) foreach ([true,false] as $hide) {
 $graded = $r($buyer,'POST',$route,$order(['couponId'=>$tier,'lines'=>[['id'=>$id,'key'=>'큼','qty'=>1]],'expectTotal'=>6000]))[1];
 $check(($graded['off']??0)===1000,'등급 할인');
 $r($buyer,'POST',"$route/{$graded['id']}/cancel",[]);
-$check($change($buyer,'return',['reason'=>'재검토'])[0] === 200,'반품 재신청');
+$check($change($buyer,'return',['reason'=>'재검토','want'=>'repair'])[0] === 422 && $change($buyer,'return',['reason'=>'재검토','kind'=>'hack'])[0] === 422 && $change($buyer,'return',['reason'=>'재검토','photos'=>['https://evil/x']])[0] === 422,'하자 접수 칸 확인');
+$check($change($buyer,'return',['reason'=>'재검토','kind'=>'broken','want'=>'partial','detail'=>'모서리가 깨졌어요','photos'=>['mxc://talk.test/abc']])[0] === 200,'반품 재신청');
+$claim = $buyerOrders()[$sid]['shipping']['claim'] ?? [];
+$check(($claim['kind'] ?? '') === 'broken' && $claim['want'] === 'partial' && $claim['photos'] === ['mxc://talk.test/abc'] && is_int($claim['at']) && !isset($claim['answeredAt']),'하자 내용 저장');
 $check($change($seller,'approve')[1]['status'] === 'returned' && $change($seller,'approve')[0] === 409 && $stock()['작음'] === 3,'재고 중복 복구 방지');
+$check(is_int($buyerOrders()[$sid]['shipping']['claim']['answeredAt'] ?? null),'가게 답한 시각');
 $cid = $r($seller, 'GET', '/v1/mall/mine')[1]['shop']['coupons'][0]['id'];
 [, $individual] = $user('individual');
 $personal = $r($individual,'POST','/v1/mall/shop',['sellerType'=>'personal']+$shop)[1];

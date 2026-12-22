@@ -428,3 +428,9 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .fr-list { list-style: none; padding: 0; display: grid; gap: 8px; } .fr-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
 .fr-st { font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
 .fr-st[data-s="action"] { background: var(--lime); color: var(--on-lime); }
+/* 물건 문제 신청 진행 */
+.cl { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 8px 0; display: grid; gap: 6px; }
+.cl-steps { list-style: none; display: flex; gap: 8px; padding: 0; margin: 0; font-size: .8rem; }
+.cl-steps li { flex: 1; text-align: center; padding: 6px 4px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink-3); }
+.cl-steps li[data-on="1"] { background: var(--lime); color: var(--on-lime); }
+.cl-late { color: var(--warm-ink); font-weight: 600; }
