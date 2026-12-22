@@ -10920,4 +10920,5 @@ export const shopFil: Record<string, string> = {
   "톡 아이디": "Talk ID",
   "까까바 연결": "Naka-link sa Kkakkaba",
   "사진·파일 준비 중…": "Inihahanda ang mga larawan at file…",
+  "못 넣은 줄 {0}개 보기": "Ipakita ang {0} hilerang hindi naidagdag",
 };

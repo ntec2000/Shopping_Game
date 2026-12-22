@@ -10084,4 +10084,5 @@ export const shopEn: Record<string, string> = {
   "톡 아이디": "Talk ID",
   "까까바 연결": "Linked to Kkakkaba",
   "사진·파일 준비 중…": "Preparing photos and files…",
+  "못 넣은 줄 {0}개 보기": "Show {0} rows not added",
 };

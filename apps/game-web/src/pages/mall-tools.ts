@@ -71,7 +71,7 @@ function recentJobs(again: () => void): HTMLElement | null {
   type Job = { id: string; type: string; total: number; done: number; ok: number; failed: { row: number; code: string }[]; state: string; at: string };
   const box = h('div', { class: 'ml-jobs' }), load = () => void api.raw<{ jobs: Job[] }>('GET', '/v1/mall/jobs').then(({ jobs }) => set(box, ...(jobs.length ? [h('b', {}, '최근 표 올리기'), h('ul', { class: 'ml-lines' }, ...jobs.map((j) => h('li', {}, h('div', {},
     h('span', {}, raw(`${new Date(j.at.replace(' ', 'T') + 'Z').toLocaleString()} · `), tr(j.type === 'items' ? '상품 표' : '송장 표'), ' · ', tr('{0}/{1}줄 넣음').replace('{0}', String(j.ok)).replace('{1}', String(j.total))),
-    j.failed.length ? h('small', { class: 'ml-bad' }, tr('못 넣은 줄: {0}').replace('{0}', j.failed.slice(0, 20).map((f) => `${f.row}(${tr(CODES[f.code] ?? f.code)})`).join(', ') + (j.failed.length > 20 ? ' …' : ''))) : null),
+    j.failed.length ? h('details', { class: 'ml-bad' }, h('summary', {}, tr('못 넣은 줄 {0}개 보기').replace('{0}', String(j.failed.length))), h('small', {}, j.failed.slice(0, 50).map((f) => `${f.row}(${tr(CODES[f.code] ?? f.code)})`).join(', ') + (j.failed.length > 50 ? ' …' : ''))) : null),
     j.state === 'running' ? btn('이어 하기', 'btn--sm', async () => { let x = j; while (x.state === 'running') x = await api.raw<Job>('POST', `/v1/mall/jobs/${x.id}/step`, {}); toast('표를 마쳤어요.'); load(); again(); }) : null)))] : [])), () => box.remove());
   load(); return box;
 }

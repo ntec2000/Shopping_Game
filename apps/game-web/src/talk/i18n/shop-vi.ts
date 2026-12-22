@@ -10920,4 +10920,5 @@ export const shopVi: Record<string, string> = {
   "톡 아이디": "ID trò chuyện",
   "까까바 연결": "Đã liên kết Kkakkaba",
   "사진·파일 준비 중…": "Đang chuẩn bị ảnh và tệp…",
+  "못 넣은 줄 {0}개 보기": "Xem {0} dòng chưa thêm",
 };
