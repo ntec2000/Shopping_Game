@@ -22,7 +22,7 @@ html.kd {
 }
 
 /* 톡 */
-.kd .k .talk-filter { min-height: 44px; background: #fff; } .kd .k .talk-filter[aria-pressed=true] { background: var(--deep); }
+.kd .k .talk-filter { min-height: 44px; background: #fff; } .kd .k .talk-filter[aria-pressed=true] { background: var(--lime); color: var(--on-lime); }
 .kd ul.talk-list.talk-rooms { padding: 4px 12px; border-radius: 22px; background: #fff; } .kd .k .talk-list-entry > .icon-btn { background: #fff; }
 .kd .talk-kind { background: var(--surface-2); } .kd .talk-kind[data-k=one] { background: #fce4ee; color: #9d174d; } .kd .talk-kind[data-k=team] { background: #e5e9ff; color: #3730a3; }
 .kd .talk-kind[data-k=ask] { background: #e0f2fe; color: #075985; } .kd .talk-kind[data-k=deal] { background: var(--lime-wash); color: var(--deep); } .kd .talk-kind[data-k=truck] { background: var(--warm); color: var(--warm-ink); } .kd .talk-kind[data-k=group] { background: #e7f6ec; color: #166534; }
@@ -212,3 +212,38 @@ html.kd .burst i { background: var(--c); }
   html.kd .d-fast > a:nth-child(n+4), html.kd .x-games > a:nth-child(n+4) { animation-delay: 120ms; }
   @keyframes stagger-in { from { opacity: 0; transform: translateY(8px); } }
 }
+
+/* ── 디자인 2차: 배치 ── */
+/* 머리줄: 제목이 잘리지 않게 아이콘 칸을 좁히고, 맨 위 띠는 소식 하나만 */
+@media (max-width: 430px) {
+  html.kd .tabhead__i .icon-btn { width: 38px; }
+  html.kd .tabhead__i > .pill { margin-inline: 2px 4px; padding-inline: 6px 10px; }
+  html.kd .main > .promo { display: none; }
+}
+/* 아이콘 칸: 회색 상자 → 연두 바탕에 검정 그림(누를 곳이 한눈에) */
+html.kd .d-row > svg:first-child { background: var(--lime-wash); color: var(--ink); border-radius: var(--r-ctl); }
+html.kd .d-fast a > svg:first-child { box-sizing: content-box; padding: var(--s2); border-radius: var(--r-ctl); background: var(--lime-wash); color: var(--ink); }
+html.kd .d-fast a { gap: var(--s1); padding: var(--s4); border-radius: var(--r-card); }
+/* 마이 맨 위: 내 카드가 화면의 주인공. 큰 사진, 이름, 멤버 표시 */
+html.kd .d-me { padding: var(--s5); border-radius: var(--r-card); background: var(--ink); color: var(--surface); }
+html.kd .d-me .talk-av { width: 64px; height: 64px; box-shadow: 0 0 0 3px var(--lime); }
+html.kd .d-me span:last-child { display: grid; gap: var(--s1); }
+html.kd .d-me span:last-child > :first-child { font-size: 1.25rem; font-weight: 800; }
+html.kd .d-me span:last-child > :last-child { justify-self: start; padding: 2px var(--s2); border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: .75rem; font-weight: 700; }
+/* 숫자 세 칸: 따로 떨어진 상자 셋 → 한 장의 카드를 세로줄로 나눔 */
+html.kd .d-kpi { gap: 0; padding: var(--s2) 0; border-radius: var(--r-card); background: var(--surface); }
+html.kd .d-kpi a { padding: var(--s3) var(--s2); border-radius: 0; background: none; }
+html.kd .d-kpi a + a { border-inline-start: 1px solid var(--line); }
+html.kd .d-kpi b { font-size: 1.375rem; }
+/* 카드 사이 간격을 하나로 */
+html.kd .me > * { margin-block: 0 var(--s3); }
+html.kd .me > section > h2, html.kd .d-h h2 { font-size: 1.125rem; font-weight: 800; letter-spacing: -.01em; }
+html.kd .k-shop > .d-h { margin-block: var(--s6) var(--s3); }
+/* 쇼핑 바로가기 칸(홈): 3D 그림 칸에 연두 바탕 */
+html.kd .x-tile__ic { background: var(--lime-wash); }
+/* 쇼핑몰: 본문이 다른 화면보다 16px 안쪽에 있던 것을 같은 선으로 */
+@media (max-width: 1023px) { html.kd .ml { padding-inline: 0; } }
+/* 고른 칸은 어느 화면이든 연두 바탕 + 검정 글자 한 가지(검정 칩과 섞이지 않게) */
+html.kd :is(.ml-chips button, .talk-filter, .pc-pills a, .pc-pills button, .tabpills a, .chip):is([aria-pressed='true'], [aria-current='page'], [aria-selected='true']) { background: var(--lime); color: var(--on-lime); border-color: transparent; }
+/* 카드 그림자는 한 가지: 마이 안에서 혼자 떠 보이던 카드 */
+html.kd .me > .sheet { box-shadow: none; }
