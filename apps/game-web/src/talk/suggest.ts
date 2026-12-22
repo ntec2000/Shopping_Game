@@ -58,7 +58,7 @@ export async function topSuggest(c: MatrixClient, box: HTMLElement, fresh = fals
   const list = topCache.list.filter((x) => ok(x.id)).slice(0, 5);
   if (!list.length) { box.replaceChildren(); return; }
   const rows = await Promise.all(list.map(async (x) => { const p = x.p ?? await nameOf(c, x.id); return h('li', { class: 'talk-row' }, avatar(p.name, p.avatar, x.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p.name)), h('small', {}, x.why)),
-    actBtn('추가', 'btn--sm', async () => { await befriend(c, x.id); toast('친구로 추가했어요.'); void topSuggest(c, box); })); }));
+    actBtn('추가', 'btn--sm', async () => { await befriend(c, x.id, p.name); toast('친구로 추가했어요.'); void topSuggest(c, box); })); }));
   set(box, h('h3', { class: 'x-h' }, '추천 친구'), h('ul', { class: 'talk-list' }, ...rows));
 }
 /** 이미 가입한 회원에게 한 번 묻는다. 답하기 전에는 '모든 회원 추천'에 보이지 않는다 */
@@ -76,7 +76,8 @@ export function openSuggest(c: MatrixClient) {
   const shops = h('div', { class: 'k-chan' }), people = h('ul', { class: 'talk-list' }), again = h('div', {}), addedMe = h('div', {}), book = h('div', {}), off = new Set<string>(); let wait = false;
   const face = (id: string, name: string) => avatar(name, names.get(id)?.avatar, id);
   const line = (id: string, name: string, why: string, ...acts: HTMLElement[]) => h('li', { class: 'talk-row' }, face(id, name), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, why)), ...acts);
-  const add = (id: string) => actBtn('친구 추가', 'btn--sm', async () => { await befriend(c, id); toast('친구로 추가했어요.'); draw(); });
+  // 누르는 동안은 막히고(actBtn), 끝나면 그 자리가 '친구예요'로 바뀐다. 실패하면 이유를 알림으로 보인다
+  const add = (id: string, name?: string) => { const b = actBtn('친구 추가', 'btn--sm', async () => { await befriend(c, id, name); toast('친구로 추가했어요.'); b.replaceWith(h('span', { class: 'muted' }, '친구예요')); topCache = null; draw(); }); return b; };
   const draw = () => {
     const mates = contactFriends(c).slice(0, 100);
     set(book, ...(mates.length ? [h('h3', { class: 'x-h' }, `연락처에 있는 친구 ${mates.length}명`), mates.length > 1 ? actBtn('모두 친구로 추가', 'btn--block', async () => { await addContacts(c, mates.map((x) => x.id)); toast('친구로 추가했어요.'); draw(); }) : null,
@@ -103,13 +104,14 @@ export function openSuggest(c: MatrixClient) {
   const added = async () => {
     const r = await api(c, 'added-me.php').catch(() => null), list = r?.ok ? ids(await r.json().catch(() => null), 'ids') ?? [] : [];
     const d = friendsOf(c), blocked = new Set(blockedOf(c)), show = list.filter((id) => !d.friends[id] && !blocked.has(id)).slice(0, 50);
-    set(addedMe, ...(show.length ? [h('h3', { class: 'x-h' }, '나를 추가한 사람'), h('ul', { class: 'talk-list' }, ...show.map((id) => line(id, names.get(id)?.name ?? id, '나를 친구로 추가했어요', add(id))))] : []));
+    const rows = await Promise.all(show.map(async (id) => { const p = names.get(id) ?? await nameOf(c, id); return h('li', { class: 'talk-row' }, avatar(p.name, p.avatar, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p.name)), h('small', {}, '나를 친구로 추가했어요')), add(id, p.name)); })); // 아이디 대신 이름
+    set(addedMe, ...(show.length ? [h('h3', { class: 'x-h' }, '나를 추가한 사람'), h('ul', { class: 'talk-list' }, ...rows)] : []));
   };
   const all = h('div', {}); let next: number | null = 0;
   const more = async () => {
     if (next === null) return; const r = await members(c, next); next = r.next;
     const d = friendsOf(c), blocked = new Set(blockedOf(c)), show = r.people.filter((p) => !d.friends[p.id] && !blocked.has(p.id) && !d.gone?.[p.id]);
-    const rows = show.map((p) => h('li', { class: 'talk-row' }, avatar(p.name, p.avatar, p.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p.name)), h('small', {}, newbie(p))), add(p.id)));
+    const rows = show.map((p) => h('li', { class: 'talk-row' }, avatar(p.name, p.avatar, p.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p.name)), h('small', {}, newbie(p))), add(p.id, p.name)));
     if (!all.firstChild && (rows.length || next !== null)) all.append(h('h3', { class: 'x-h' }, '가입한 회원'), h('ul', { class: 'talk-list' }));
     all.querySelector('ul')?.append(...rows); all.querySelector('.add-more-btn')?.remove();
     if (next !== null) all.append(actBtn('더 보기', 'btn--ghost btn--block add-more-btn', more));
