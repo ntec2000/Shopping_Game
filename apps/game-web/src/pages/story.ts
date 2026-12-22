@@ -1,5 +1,5 @@
 import '../club.css';
-import { h, raw, toast, tr } from '../ui/dom.ts';
+import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, dataUrl, talkPage, time, txnId, paint } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
@@ -117,6 +117,7 @@ async function banBlocked(c: MatrixClient, r: Room) {
   for (const u of blocked) if (/^(join|invite|knock)$/.test(r.members[u]?.membership ?? '')) await c.ban(r.id, u).catch(() => {});
 }
 const scroller = () => document.querySelector<HTMLElement>('main.main') ?? document.documentElement; // 앱은 창이 아니라 main이 스크롤된다
+let feedView: 'all' | 'chon' | 'list' = 'all';
 const tabOf = new Map<string, 'all' | 'text' | 'gallery'>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
 export function storyPage(id?: string, eventId?: string) {
   let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20, tab = tabOf.get(id ?? '') ?? 'all', restored = !!eventId;
@@ -137,7 +138,10 @@ export function storyPage(id?: string, eventId?: string) {
       if (moment) { const d = h('details', { class: 'bd-moment' }, h('summary', {}, '오늘의 순간'), moment.momentPanel(c)); d.open = momentOpen; d.addEventListener('toggle', () => { momentOpen = d.open; }); root.append(d); }
     }
 
-    const all = open.flatMap((r) => {
+    const chon = record(c.account.get(SUBSCRIBE)?.blogs);
+    if (!id) root.append(h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '피드 보기' }, ...([['all', '모두'], ['chon', '1촌 새 글'], ['list', '1촌 목록']] as const).map(([v, t]) => { const b = h('button', { type: 'button', 'aria-pressed': String(feedView === v) }, t); b.addEventListener('click', () => { feedView = v; paint(); }); return b; })));
+    if (!id && feedView === 'list') { root.append(chonList(c, chon)); return [root]; }
+    const all = open.filter((r) => id || feedView !== 'chon' || chon[r.id]).flatMap((r) => {
       const evs = events(r).filter((e) => typeof e.content.body !== 'string' || e.content.body.length <= 21000);
       return feed([{ roomId: r.id, owner: owner(r), events: evs }], 500).map((it) => ({ r, evs, it, e: evs.find((e) => e.event_id === it.id)! }));
     }).sort((a, b) => b.it.ts - a.it.ts);
@@ -204,6 +208,25 @@ export function storyPage(id?: string, eventId?: string) {
   return { ...page, dispose: () => { disposed = true; clearInterval(timer); more.disconnect(); off.abort(); page.dispose?.(); } };
 }
 
+/** 1촌 목록: 사진·이름·마지막 글, 찾기·그룹·정렬, ⋮(그룹 정하기·1촌 끊기) */
+let chonFind = '', chonGroup = '', chonSort: 'new' | 'name' = 'new';
+function chonList(c: MatrixClient, chon: Record<string, unknown>) {
+  const rows = Object.keys(chon).filter(roomId).map((rid) => { const r = c.rooms.get(rid), o = r ? owner(r) : '', last = r ? events(r).filter((e) => e.type === 'm.room.message' && !e.redacted).at(-1)?.origin_server_ts ?? 0 : 0;
+    return { rid, r, name: r ? nameOf(r, o) : tr('들어가지 않은 스토리'), o, last, group: str(record(chon[rid]).group, 20) }; });
+  const groups = [...new Set(rows.map((x) => x.group).filter(Boolean))], body = h('div', {});
+  const find = h('input', { class: 'inp', type: 'search', value: chonFind, placeholder: '1촌 찾기', 'aria-label': '1촌 찾기' }); find.addEventListener('input', () => { chonFind = find.value; draw(); });
+  const sort = h('select', { class: 'inp', 'aria-label': '순서' }, h('option', { value: 'new' }, '새 글 순'), h('option', { value: 'name' }, '이름 순')); sort.value = chonSort; sort.addEventListener('change', () => { chonSort = sort.value as typeof chonSort; draw(); });
+  const draw = () => {
+    const t = chonFind.trim().toLowerCase(), list = rows.filter((x) => (!t || x.name.toLowerCase().includes(t)) && (!chonGroup || x.group === chonGroup)).sort((a, b) => chonSort === 'name' ? a.name.localeCompare(b.name) : b.last - a.last);
+    const chips = groups.length ? h('div', { class: 'pc-pills' }, ...['', ...groups].map((g) => { const b = h('button', { type: 'button', 'aria-pressed': String(chonGroup === g) }, g ? raw(g) : '모든 그룹'); b.addEventListener('click', () => { chonGroup = g; draw(); }); return b; })) : null;
+    const menu = (x: typeof rows[number]) => () => { const m = openModal(h('div', { class: 'sheet pc-menu' },
+      action('그룹 정하기', async () => { m.close(); const f = field('그룹 이름 (예: 가족, 회사)', 20); f.value = x.group; dialog('그룹 정하기', [f], async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; blogs[x.rid] = { ...record(blogs[x.rid]), group: f.value.trim().slice(0, 20) }; await c.setAccount(SUBSCRIBE, { blogs }); }); }),
+      action('1촌 끊기', async () => { m.close(); confirmAction('1촌을 끊을까요?', async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; delete blogs[x.rid]; await c.setAccount(SUBSCRIBE, { blogs }); }); })), { label: '1촌 메뉴' }); };
+    set(body, chips ?? '', list.length ? h('ul', { class: 'ch-list' }, ...list.map((x) => h('li', {}, h('a', { href: href('story', x.rid) }, x.r ? avatar(x.name, x.r.members[x.o]?.avatar, x.o) : null, h('span', {}, h('b', {}, raw(x.name)), h('small', {}, x.group ? `${x.group} · ` : '', x.last ? tr(`새 글 ${time(x.last)}`) : tr('아직 글 없음')))),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr(`${x.name} 메뉴`), onclick: menu(x) }, '⋮')))) : h('p', { class: 'bd-empty' }, rows.length ? '맞는 1촌이 없어요.' : '아직 1촌이 없어요. 친구 스토리에서 1촌 신청을 눌러 보세요.'));
+  };
+  draw(); return h('div', { class: 'ch' }, h('div', { class: 'ch-bar' }, find, sort), body);
+}
 /** 블로그 목록 한 줄: 날짜 → 둥근 대표 사진 → 제목 두 줄 → 회색 내용 두 줄 → 좋아요·댓글 */
 function blogItem(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], it: { id: string; text: string; ts: number; photos: readonly { url: string }[] }) {
   const title = str(record(e.content[ARTICLE]).title, 100), body = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, img = h('img', { alt: '', loading: 'lazy' });
@@ -216,9 +239,9 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
   const me = c.session.userId, user = owner(r), own = user === me, name = nameOf(r, user), guestId = str(stateOf(r, 'com.kkakkabatalk.guestbook').roomId, 401);
   const on = !!record(c.account.get(SUBSCRIBE)?.blogs)[r.id], readers = Object.values(r.members).filter((m) => m.membership === 'join').length - 1, row = h('div', { class: 'club-row' });
   if (own) row.append(action('+ 사진·글', async () => { compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))); }), action('+ 영상', async () => { uploadVideo(c, () => toast('영상을 올렸어요.')); }));
-  else row.append(action(on ? '구독 중' : '구독', async () => {
-    const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; if (blogs[r.id]) delete blogs[r.id]; else blogs[r.id] = subscribeRecord(r.id, null);
-    await c.setAccount(SUBSCRIBE, { blogs });
+  else row.append(action(on ? '✓ 1촌' : '1촌 신청', async () => {
+    const go = async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; if (blogs[r.id]) delete blogs[r.id]; else blogs[r.id] = subscribeRecord(r.id, null); await c.setAccount(SUBSCRIBE, { blogs }); };
+    if (on) confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', go); else { await go(); toast('1촌이 됐어요. 새 글을 1촌 새 글에서 모아 볼 수 있어요.'); }
   }));
   if (roomId(guestId)) row.append(link('방명록', href('board', guestId)));
   if (own) {
