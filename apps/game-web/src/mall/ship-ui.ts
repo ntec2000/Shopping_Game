@@ -30,7 +30,10 @@ function claimForm(action: 'return' | 'exchange', send: (body: object) => Promis
         for (const f of files) { if (f.size > 50_000_000) throw new Error('파일 하나는 50MB까지예요.'); photos.push(await client.upload(f, f.name || 'claim')); }
       }
       const label = KINDS.find(([k]) => k === kind.value)?.[1] ?? '';
-      await send({ reason: [label, detail.value.trim()].filter(Boolean).join(' · ').slice(0, 150), kind: kind.value, want: want.value, detail: detail.value.trim(), photos }); m.close();
+      const reason = [label, detail.value.trim()].filter(Boolean).join(' · ').slice(0, 150);
+      // 옛 쇼핑 서버는 reason만 받는다(UNKNOWN_FIELD): 그때는 사유만 보내 접수는 되게 한다
+      try { await send({ reason, kind: kind.value, want: want.value, detail: detail.value.trim(), photos }); } catch (e) { if ((e as { code?: string }).code !== 'UNKNOWN_FIELD') throw e; await send({ reason }); }
+      m.close();
     })), { label: '물건에 문제가 있어요' });
 }
 /** 신청 뒤 진행: 신청함 → 가게 답(영업일 2일 안) → 처리 끝. 늦으면 운영자에게, 사기 같으면 사기 신고로 */
