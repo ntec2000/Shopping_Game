@@ -85,6 +85,17 @@ final class Admin
             if ($op==='finish') $this->audit('video.upload',true,$out);
             return [200,$out];
         }
+        if (in_array($p, ['/v1/admin/today-points', '/v1/admin/today-points/fix'], true)) {
+            $today = new TodayPoints($this->db, $this->cfg);
+            if ($q) throw ApiError::badRequest('INVALID_REQUEST', '날짜 조회는 지원하지 않아요.');
+            if ($m === 'GET' && $p === '/v1/admin/today-points') return [200, $today->admin(), ['Cache-Control'=>'no-store']];
+            if ($m === 'POST') {
+                if (!$req->header('idempotency-key')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', '요청 번호가 필요해요.');
+                return [200, $this->moderationWrite($req, $p === '/v1/admin/today-points' ? 'todaypoints.save' : 'todaypoints.fix',
+                    fn () => $p === '/v1/admin/today-points' ? $today->save($b()) : $today->fix($b())), ['Cache-Control'=>'no-store']];
+            }
+            throw ApiError::notFound();
+        }
         if ($p === '/v1/admin/activity-policy') {
             if ($m === 'GET') {
                 $policy = Config::load($this->db);

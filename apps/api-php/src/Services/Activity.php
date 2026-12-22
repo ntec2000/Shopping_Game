@@ -23,7 +23,9 @@ final class Activity
     public function listing(string $uid): array
     {
         $this->linked($uid);
-        $day = Db::kstDay($this->db->nowMs());
+        $today = (new TodayPoints($this->db, $this->cfg))->today();
+        $day = $today['day'];
+        $dailyPoints = array_column($today['rows'], 'points', 'id');
         // 이전 날짜 키와 새 키 모두 세 번째 항목이 활동 이름이다.
         $keys = array_flip(array_column($this->db->all(
             "SELECT DISTINCT SUBSTRING_INDEX(SUBSTRING_INDEX(source_key, ':', 3), ':', -1) AS act
@@ -31,15 +33,15 @@ final class Activity
              AND created_at >= DATE_SUB(?, INTERVAL 9 HOUR) AND created_at < DATE_ADD(?, INTERVAL 15 HOUR)",
             [$uid, "$day 00:00:00", "$day 00:00:00"],
         ), 'act'));
-        $points = max(0, (int) $this->cfg->get('activity.points'));
-        return ['rows' => array_map(fn ($act) => ['id' => $act, 'points' => $points,
+        $points = max(0, min(1000, (int) $this->cfg->get('activity.points')));
+        return ['rows' => array_map(fn ($act) => ['id' => $act, 'points' => $dailyPoints[$act] ?? $points,
             'done' => isset($keys[$act])], self::ACTS)];
     }
 
     /** 지갑 잠금과 요청 멱등 처리는 App의 단일 트랜잭션에서 수행한다. */
     public function claim(string $uid, array $body): array
     {
-        ContextCards::only($body, ['act', 'ref']);
+        ContextCards::only($body, ['act', 'ref', 'game']);
         $ref = $body['ref'] ?? null;
         if (array_key_exists('ref', $body) && (!is_string($ref) || !preg_match('/^[a-z0-9]{16,64}$/D', $ref))) {
             throw ApiError::badRequest('INVALID_REQUEST', '활동 식별값을 확인하세요.');
@@ -48,9 +50,12 @@ final class Activity
         if (!is_string($act) || !in_array($act, self::ACTS, true)) {
             throw ApiError::badRequest('INVALID_REQUEST', '없는 활동이에요');
         }
+        if (array_key_exists('game', $body) && ($act !== 'game' || !is_string($body['game']) || !preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/D', $body['game']))) {
+            throw ApiError::badRequest('INVALID_REQUEST', '게임 아이디를 확인하세요.');
+        }
         $this->linked($uid, true);
-        $now = $this->db->nowMs();
-        $points = max(0, (int) $this->cfg->get('activity.points'));
+        $now = null;
+        $points = (new TodayPoints($this->db, $this->cfg))->amount($act, $body['game'] ?? null, $now);
         if ($ref !== null) {
             $source = "activity:$uid:$act:$ref";
         } else {
