@@ -10723,4 +10723,12 @@ export const shopFil: Record<string, string> = {
   "테이블 {0}번 주문 · 결제는 매장에서": "Order sa mesa {0} · magbayad sa tindahan",
   "내 스토리 (전체 공개)": "Aking story (pampubliko)",
   "증거 사진": "Mga larawang ebidensya",
+  "제휴 가게": "Mga partner na tindahan",
+  "제휴 가게는 10곳까지예요.": "Hanggang 10 partner na tindahan lang.",
+  "제휴 가게 (✓는 상대도 나를 고른 곳. 서로 골라야 제휴 할인권을 쓸 수 있어요)": "Mga partner na tindahan (✓ ay pinili ka rin nila. Gagana lang ang partner coupon kapag pinili ninyo ang isa't isa)",
+  "어느 제휴 가게 손님에게": "Para sa mga customer ng aling partner na tindahan",
+  "제휴 가게 손님": "Mga customer ng partner na tindahan",
+  "{0} 손님": "Mga customer ng {0}",
+  "제휴 할인권": "Mga partner coupon",
+  "제휴 가게에서 산 손님": "Mga customer na bumili sa partner na tindahan",
 };

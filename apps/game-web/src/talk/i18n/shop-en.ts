@@ -9887,4 +9887,12 @@ export const shopEn: Record<string, string> = {
   "테이블 {0}번 주문 · 결제는 매장에서": "Table {0} order · pay in store",
   "내 스토리 (전체 공개)": "My story (public)",
   "증거 사진": "Evidence photos",
+  "제휴 가게": "Partner shops",
+  "제휴 가게는 10곳까지예요.": "You can have up to 10 partner shops.",
+  "제휴 가게 (✓는 상대도 나를 고른 곳. 서로 골라야 제휴 할인권을 쓸 수 있어요)": "Partner shops (✓ means they picked you too. Partner coupons work only when both pick each other)",
+  "어느 제휴 가게 손님에게": "For customers of which partner shop",
+  "제휴 가게 손님": "Partner shop customers",
+  "{0} 손님": "{0} customers",
+  "제휴 할인권": "Partner coupons",
+  "제휴 가게에서 산 손님": "Customers who bought at a partner shop",
 };

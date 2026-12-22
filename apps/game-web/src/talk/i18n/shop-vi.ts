@@ -10723,4 +10723,12 @@ export const shopVi: Record<string, string> = {
   "테이블 {0}번 주문 · 결제는 매장에서": "Đơn bàn {0} · thanh toán tại quán",
   "내 스토리 (전체 공개)": "Câu chuyện của tôi (công khai)",
   "증거 사진": "Ảnh bằng chứng",
+  "제휴 가게": "Cửa hàng liên kết",
+  "제휴 가게는 10곳까지예요.": "Tối đa 10 cửa hàng liên kết.",
+  "제휴 가게 (✓는 상대도 나를 고른 곳. 서로 골라야 제휴 할인권을 쓸 수 있어요)": "Cửa hàng liên kết (✓ là bên kia cũng chọn bạn. Hai bên cùng chọn mới dùng được phiếu liên kết)",
+  "어느 제휴 가게 손님에게": "Dành cho khách của cửa hàng liên kết nào",
+  "제휴 가게 손님": "Khách của cửa hàng liên kết",
+  "{0} 손님": "Khách của {0}",
+  "제휴 할인권": "Phiếu giảm giá liên kết",
+  "제휴 가게에서 산 손님": "Khách đã mua ở cửa hàng liên kết",
 };
