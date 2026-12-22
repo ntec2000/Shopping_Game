@@ -78,6 +78,7 @@ function alertMsg(room: Room, m: Msg) {
 export function end() {
   if (client) try { dropSession(client.session.token); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
+  if (client) { try { localStorage.removeItem(`kkb-sync:${client.session.userId}`); } catch { /* 저장소를 쓸 수 없는 환경 */ } void import('./kit/vault.ts').then((x) => x.vaultClear()); } // 맞춘 연락처는 로그아웃하면 지운다
   dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); const k = client && ours(client.session); if (k && k.mark === mark) { forgetDevice(); dropStore(k.user, k.id); } client = null; faces.clear(); forgetNicks(); leaveShop();
   try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
@@ -121,6 +122,7 @@ export async function finishSocialLogin(): Promise<boolean> {
 export const message = (e: unknown) => e instanceof KitError || (e instanceof Error && !(e instanceof MatrixError) && /[가-힣]/.test(e.message)) ? e.message : // 우리가 쓴 안내는 그대로 보여 준다
    !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
   : e.code === 'M_FORBIDDEN' ? '할 수 없는 일이에요. 방에서 나왔거나 권한이 없을 수 있어요.'
+  : e.code === 'M_USER_SUSPENDED' ? '가입 확인이 아직 끝나지 않았어요. 앱을 닫았다 다시 열어 주세요. 계속되면 초대 코드를 넣었는지 확인하거나 고객센터에 알려 주세요.'
   : e.code === 'M_LIMIT_EXCEEDED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.'
   : e.code === 'M_TOO_LARGE' ? '파일이 너무 커요.'
   : e.status === 0 ? e.message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';

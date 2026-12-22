@@ -1,7 +1,7 @@
 import { h, toast, raw, tr, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { CONSENT, opted } from '../ui/access-gate.ts';
-import { stateOf, sharedOf, HIDDEN, twins, type MatrixClient, type Room, type Msg } from './matrix.ts';
+import { isChat, stateOf, sharedOf, HIDDEN, twins, type MatrixClient, type Room, type Msg } from './matrix.ts';
 import type { TEvent } from './kit/event.ts';
 import { canMeet, settled } from './meet-data.ts';
 import { recentStickers, voiceContent, VOICE_MAX_MS, locationContent, readLocation } from './kit/media.ts';
@@ -296,7 +296,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   const messageTools = (c: MatrixClient, r: Room, m: Msg) => sheet('내 할 일·책갈피', button('내 할 일에 추가', async () => { await saveMessage(c, r, m, 'todo'); toast('내 할 일에 넣었어요.'); }), button(savedBookmarks(c).some((b) => b.eventId === m.id) ? '책갈피 해제' : '책갈피', async () => { await saveMessage(c, r, m, 'bookmark'); toast('책갈피를 바꿨어요.'); }));
   const manage = async (c: MatrixClient, r: Room) => {
     if (r.encrypted) return; const { shortId } = await import('./session.ts');
-    const box = sheet('채널·참여자 관리', powerOf(r, c.session.userId) >= 100 ? button('역할 이름표', async () => world.editRoles(c, r)) : null, ...Object.entries(r.members).filter(([, p]) => /^(join|invite)$/.test(p.membership)).map(([u, p]) => h('section', { class: 'room-plus-card' }, h('p', {}, `${p.name.slice(0, 50)} · ${ROLE_NAME[roleOf(powerOf(r, u))] || '참여자'}`), h('small', {}, raw(`${shortId(u, c.session.userId)} `), p.membership === 'invite' ? '초대받음' : null),
+    const box = sheet('채널·참여자 관리', powerOf(r, c.session.userId) >= 100 ? button('역할 이름표', async () => world.editRoles(c, r)) : null, powerOf(r, c.session.userId) >= 100 && r.title && isChat(r) ? button('단톡방 찾기에 보이기·내리기', async () => (await import('../pages/club-find.ts')).openListing(c, r)) : null, ...Object.entries(r.members).filter(([, p]) => /^(join|invite)$/.test(p.membership)).map(([u, p]) => h('section', { class: 'room-plus-card' }, h('p', {}, `${p.name.slice(0, 50)} · ${ROLE_NAME[roleOf(powerOf(r, u))] || '참여자'}`), h('small', {}, raw(`${shortId(u, c.session.userId)} `), p.membership === 'invite' ? '초대받음' : null),
       powerOf(r, c.session.userId) >= 100 && p.membership === 'join' && u !== c.session.userId && can('promote', powerOf(r, c.session.userId), powerOf(r, u)) ? button(powerOf(r, u) >= 50 ? '부방장 해제' : '부방장으로', async () => confirm('이 사람의 방 관리 권한을 바꿀까요?', async () => { await changeMember(c, r, u, 'promote'); toast('권한을 바꿨어요.'); })) : null,
       powerOf(r, c.session.userId) >= 100 && u !== c.session.userId && can('kick', powerOf(r, c.session.userId), powerOf(r, u)) ? button('내보내기', async () => confirm('이 사람을 방에서 내보낼까요? 초대 링크로도 다시 들어오지 못해요. 아래 내보낸 사람에서 풀어 줄 수 있어요.', async () => { await changeMember(c, r, u, 'kick'); box.close(); toast('내보냈어요.'); })) : null)),
       ...(powerOf(r, c.session.userId) >= 100 ? Object.entries(r.members).filter(([, p]) => p.membership === 'ban') : []).map(([u, p], i) => h('section', { class: 'room-plus-card' }, i ? null : h('h3', {}, '내보낸 사람'), h('p', {}, raw(p.name.slice(0, 50))), button('다시 들어올 수 있게', async () => confirm('이 사람이 다시 들어올 수 있게 할까요? 초대하거나 링크를 보내야 들어와요.', async () => { await changeMember(c, r, u, 'unban'); box.close(); toast('풀어 줬어요.'); })))),

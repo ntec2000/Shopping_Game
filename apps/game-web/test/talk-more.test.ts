@@ -92,3 +92,10 @@ test('들어옴·나감 안내 줄과 날짜 고르기', async () => {
   assert.equal(parseDate('19650315'), '1965-03-15'); assert.equal(parseDate('1965.3.5'), '1965-03-05');
   assert.equal(parseDate('19650230'), ''); assert.equal(realDate(1899, 12, 31), ''); assert.equal(parseDate('20991231', undefined, '2026-12-22'), '');
 });
+
+test('참여 신청 안내 줄', async () => {
+  const { noteOf, noteText } = await import('../src/talk/matrix.ts');
+  assert.deepEqual(noteOf('', 'knock', '@a:x', '@a:x', 'knock'), { kind: 'knock' });
+  assert.equal(noteOf('knock', 'leave', '@a:x', '@o:x', 'knock'), null); // 거절은 줄을 남기지 않는다
+  assert.equal(noteText('knock', ['가나']), '가나님이 참여를 신청했어요');
+});

@@ -15,7 +15,7 @@ import { mediaKind } from './msg-view.ts';
 import { PUBLIC_PROFILE, publicStatus } from './profile-extra-data.ts';
 
 export interface Msg { id: string; sender: string; body: string; ts: number; image?: { mxc: string; w?: number; h?: number }; file?: { mxc: string; size: number; /** 바로 재생할 수 있는 파일 */ play?: 'video' | 'audio' }; replyTo?: string; deleted?: boolean; poll?: boolean; /** 아직 열지 못한 비밀 글 */ locked?: boolean; /** 부른 사람들 */ mentions?: string[]; /** 원래 내용 (전달·모아 보기용) */ content?: Record<string, unknown>; /** 들어옴·나감 같은 방 안내 줄 */ note?: Note }
-export type NoteKind = 'join' | 'leave' | 'kick' | 'ban' | 'unban' | 'invite';
+export type NoteKind = 'join' | 'leave' | 'kick' | 'ban' | 'unban' | 'invite' | 'knock';
 export interface Note { kind: NoteKind; who: string; by?: string; how?: 'link' | 'invite' }
 export interface Room { id: string; title: string; members: Record<string, { name: string; membership: string; avatar?: string; /** 지금 상태가 된 시각 */ since?: number }>; msgs: Msg[]; /** 들어옴·나감 안내 줄. 글(msgs)과 따로 둔다: 게시판·장터처럼 msgs를 글로 세는 곳이 많다 */ notes?: Msg[]; encrypted: boolean; invite: boolean; unread: number; /** 사람마다 어디까지 읽었는지(시각) */ reads: Record<string, number>; /** 더 앞의 대화를 받을 자리. 비어 있으면 처음까지 본 것 */ prev: string; /** 공감·투표 이벤트 */ extra: TEvent[]; /** 공지로 올린 메시지 */ pinned: string[]; /** 목록 위에 고정 */ fav: boolean; /** 방 상태: '종류|키' → 마지막 값 (방 종류·권한·규칙·우리 기능) */ state: Map<string, TEvent>; /** 이 방에 대한 내 설정 */ mine: Map<string, Record<string, unknown>> }
 export interface Session { userId: string; token: string; deviceId?: string }
@@ -113,6 +113,11 @@ const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|co
 const ROOM = '11'; // shortcut: 12판부터 방장 권한 표기가 달라서(만든 사람은 users에 안 적힘) 11판으로 고정, 권한 읽는 곳을 모두 고치면 올린다
 export const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
 /** 들어가기를 신청한 사람 */
+/** 단톡방 찾기에서 참여를 신청한 방. 방장이 받아 주면(초대) 다시 묻지 않고 바로 들어간다 */
+const ASKED = (me: string) => `kkb-asked:${me}`;
+const askedList = (me: string): string[] => { try { const v = JSON.parse(localStorage.getItem(ASKED(me)) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(-50) : []; } catch { return []; } };
+const saveAsked = (me: string, l: string[]) => { try { localStorage.setItem(ASKED(me), JSON.stringify(l.slice(-50))); } catch { /* 이번만 */ } };
+export const askedRoom = (me: string, id: string) => saveAsked(me, [...askedList(me).filter((x) => x !== id), id]);
 export const asking = (r: Room) => Object.keys(r.members).filter((u) => r.members[u]!.membership === 'knock');
 /** 신청을 받거나 거절할 수 있는지: 초대와 내보내기 권한이 모두 있을 때 */
 export const canAnswer = (r: Room, me: string) => { const p = stateOf(r, 'm.room.power_levels') as { users?: Record<string, number>; users_default?: number; invite?: number; kick?: number }; return (p.users?.[me] ?? p.users_default ?? 0) >= Math.max(p.invite ?? 0, p.kick ?? 50); };
@@ -129,13 +134,14 @@ export function noteOf(before: string, now: string, target: string, sender: stri
   if (now === 'join') return before === 'join' ? null : { kind: 'join', how: before === 'invite' ? 'invite' : rule === 'public' ? 'link' : undefined };
   if (now === 'ban') return before === 'ban' ? null : { kind: 'ban' };
   if (now === 'invite') return before === 'invite' ? null : { kind: 'invite' };
+  if (now === 'knock') return before === 'knock' ? null : { kind: 'knock' };
   if (now === 'leave') return before === 'ban' ? { kind: 'unban' } : before !== 'join' ? null : { kind: sender === target ? 'leave' : 'kick' };
   return null;
 }
 /** 이어서 같은 일이 생긴 사람들을 한 줄로 */
 export function noteText(kind: NoteKind, who: string[], by = '', how?: Note['how']): string {
   const n = who.map((x) => `${x}님`).join(', ');
-  const t = { join: `${n}이 들어왔어요`, leave: `${n}이 나갔어요`, kick: `${by}님이 ${n}을 내보냈어요`, ban: `${by}님이 ${n}을 내보냈어요. 다시 들어올 수 없어요`, unban: `${by}님이 ${n}이 다시 들어올 수 있게 했어요`, invite: `${by}님이 ${n}을 초대했어요` }[kind];
+  const t = { knock: `${n}이 참여를 신청했어요`, join: `${n}이 들어왔어요`, leave: `${n}이 나갔어요`, kick: `${by}님이 ${n}을 내보냈어요`, ban: `${by}님이 ${n}을 내보냈어요. 다시 들어올 수 없어요`, unban: `${by}님이 ${n}이 다시 들어올 수 있게 했어요`, invite: `${by}님이 ${n}을 초대했어요` }[kind];
   return how === 'link' ? `${t} (초대 링크)` : how === 'invite' ? `${t} (초대받음)` : t;
 }
 function memberNote(room: Room, e: Ev, before: string) {
@@ -143,7 +149,7 @@ function memberNote(room: Room, e: Ev, before: string) {
   if (!x) return;
   const people = Object.values(room.members).filter((p) => /^(join|invite)$/.test(p.membership)).length;
   if ((x.kind === 'join' || x.kind === 'invite') && (!room.title && people <= 2 || x.kind === 'join' && before === '' && r0(room) === target)) return;
-  const name = (u: string) => (room.members[u]?.name ?? u).slice(0, 40), note: Note = { kind: x.kind, who: name(target), ...(x.kind !== 'join' && x.kind !== 'leave' && { by: name(e.sender) }), ...(x.how && { how: x.how }) };
+  const name = (u: string) => (room.members[u]?.name ?? u).slice(0, 40), note: Note = { kind: x.kind, who: name(target), ...(x.kind !== 'join' && x.kind !== 'leave' && x.kind !== 'knock' && { by: name(e.sender) }), ...(x.how && { how: x.how }) };
   const list = room.notes ??= []; if (e.event_id && !list.some((m) => m.id === e.event_id)) list.push({ id: e.event_id, sender: target, ts: e.origin_server_ts ?? 0, body: noteText(note.kind, [note.who], note.by, note.how), note });
 }
 const r0 = (room: Room) => room.state.get('m.room.create|')?.sender ?? '';
@@ -306,7 +312,8 @@ export class MatrixClient {
         const known = new Set([...this.rooms.values()].filter((r) => !r.invite).map((r) => r.id)); // 방금 들어온 방의 지난 글은 알리지 않는다
         const seen = new Map([...this.rooms].map(([id, room]) => [id, new Set(room.msgs.map((m) => m.id))])), joined = new Set([...this.rooms.values()].flatMap((r) => (r.notes ?? []).map((m) => m.id)));
         applySync(this.rooms, res);
-        for (const id of known) { const r = this.rooms.get(id), pl = r && stateOf(r, 'm.room.power_levels').users as Record<string, unknown> | undefined; if (r && Number(pl?.[this.session.userId] ?? 0) >= 100) for (const m of r.notes ?? []) if (m.note?.kind === 'join' && m.ts >= this.born && !joined.has(m.id)) this.onJoin(r, m); }
+        const asked = askedList(this.session.userId); for (const id of Object.keys(res.rooms?.invite ?? {})) if (asked.includes(id)) { saveAsked(this.session.userId, asked.filter((x) => x !== id)); void this.join(id).catch(() => {}); }
+        for (const id of known) { const r = this.rooms.get(id), pl = r && stateOf(r, 'm.room.power_levels').users as Record<string, unknown> | undefined; if (r && Number(pl?.[this.session.userId] ?? 0) >= 100) for (const m of r.notes ?? []) if ((m.note?.kind === 'join' || m.note?.kind === 'knock') && m.ts >= this.born && !joined.has(m.id)) this.onJoin(r, m); }
         const early = !!this.crypt; if (early) await this.secret(res);
         for (const e of res.account_data?.events ?? []) this.account.set(e.type, e.content);
         for (const e of res.account_data?.events ?? []) if (e.type === 'm.push_rules') {

@@ -19,6 +19,7 @@ import { TALK } from '../talk/flag.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
+  const faceSlot = h('div', {});
   let stopTick = () => {};
   let s: RewardSummary | null = null;
 
@@ -204,9 +205,10 @@ export function homePage(): Page {
   const tickers: (() => void)[] = [];
   function render() {
     if (!s) return;
+    if (TALK) void Promise.all([import('../talk/session.ts'), import('../talk/profile-nudge.ts')]).then(([t, x]) => set(faceSlot, t.client ? x.profileBanner(t.client) : null), () => {}); // 사진이 없으면 프로필 완성 띠
     tickers.length = 0;
     set(el,
-      ...(TALK ? [top.el, banners, h('section', { class: 'sheet', 'aria-label': '실시간 경매' }, auctionRow())] : [top.el, wallet(s), hero, banners]),
+      ...(TALK ? [top.el, faceSlot, banners, h('section', { class: 'sheet', 'aria-label': '실시간 경매' }, auctionRow())] : [top.el, wallet(s), hero, banners]),
       leftSlot,
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
       TALK ? null : h('section', { class: 'sheet', 'aria-labelledby': 'games' },

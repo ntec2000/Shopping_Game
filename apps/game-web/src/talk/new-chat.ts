@@ -23,6 +23,8 @@ export function openNewChat(c: MatrixClient, group = false, into?: Room) {
   const q = h('input', { class: 'inp', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   const name = h('input', { class: 'inp', maxlength: 40, 'aria-label': '단체방 이름', placeholder: group ? '비우면 고른 친구 이름으로 만들어요' : '단체방 이름 (비워 두면 친구 이름)', hidden: !group });
   const secret = h('input', { type: 'checkbox' }), secretRow = h('label', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, '🔒 비밀 대화'), h('small', {}, '서버도 내용을 볼 수 없어요')), secret);
+  const listed = h('input', { type: 'checkbox' }), listRow = h('label', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, '단톡방 찾기에 보이기'), h('small', {}, '끄면 초대받은 사람만 들어와요. 켜면 누구나 찾아서 참여를 신청하고, 방장이 받아 주면 들어와요.')), listed);
+  const findRooms = actBtn('단톡방 찾기', 'btn--ghost btn--block', async () => { const x = await import('../pages/club-find.ts'); m.close(); x.openFind(c, true); });
   const list = h('ul', { class: 'talk-list talk-people' }), count = h('b', { class: 'num' }), autoName = (ids: string[]) => [c.me.name, ...ids.map((id) => all.find((x) => x.id === id)?.name ?? shortId(id, c.session.userId))].join(', ').slice(0, 40);
   const go = actBtn('친구를 골라 주세요', 'btn--block', async () => {
     const ids = [...picked];
@@ -32,6 +34,7 @@ export function openNewChat(c: MatrixClient, group = false, into?: Room) {
     }
     if (group) {
       const room = await c.openGroup(name.value.trim() || autoName(ids), ids); m.close();
+      if (listed.checked) await (await import('../pages/club-find.ts')).listRoom(c, room, '').catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')); // 만든 방은 그대로 두고 알린다
       const [x, r] = await Promise.all([import('./room-more.ts'), c.seen(room), new Promise((ok) => { addEventListener('hashchange', ok, { once: true }); location.hash = roomHref(room); })]); // 화면이 바뀐 뒤에 연다. 팝업은 화면이 바뀌면 닫힌다
       if (r) x.openInviteLink(c, r); return; // 바로 사람을 부를 수 있게
     }
@@ -54,21 +57,46 @@ export function openNewChat(c: MatrixClient, group = false, into?: Room) {
   };
   q.addEventListener('input', () => { draw(); clearTimeout(wait); const v = q.value.trim().toLowerCase(); if (isNick(v.replace(/^@/, ''))) wait = window.setTimeout(() => void findId(c, v).then((id) => { found = { v, id }; if (q.value.trim().toLowerCase() === v) draw(); }), 400); });
   name.addEventListener('input', update);
-  const m = openModal(h('section', { class: `sheet talk-ask talk-pick${group ? ' grp' : ''}` }, ...(into ? [h('h2', {}, '친구 초대'), q, list, go] : group ? [h('p', { class: 'grp-eye' }, '친구와 함께하는 단체 대화'), h('h2', {}, '새 단톡방 만들기'), h('p', { class: 'grp-l' }, '단톡방 이름', h('i', {}, '선택')), name, h('p', { class: 'grp-l' }, '참여할 친구 선택', h('i', {}, '2명 이상'), count), q, list, h('p', { class: 'muted' }, '친구를 2명 이상 고르거나, 이름만 적고 만든 뒤 링크로 불러도 돼요.'), go] : [h('h2', {}, '새 대화'), q, list, name, secretRow, go])), { label: into ? '친구 초대' : group ? '단톡방 만들기' : '새 대화' });
+  const m = openModal(h('section', { class: `sheet talk-ask talk-pick${group ? ' grp' : ''}` }, ...(into ? [h('h2', {}, '친구 초대'), q, list, go] : group ? [h('p', { class: 'grp-eye' }, '친구와 함께하는 단체 대화'), h('h2', {}, '새 단톡방 만들기'), h('p', { class: 'grp-l' }, '단톡방 이름', h('i', {}, '선택')), name, h('p', { class: 'grp-l' }, '참여할 친구 선택', h('i', {}, '2명 이상'), count), q, list, h('p', { class: 'muted' }, '친구를 2명 이상 고르거나, 이름만 적고 만든 뒤 링크로 불러도 돼요.'), listRow, go, findRooms] : [h('h2', {}, '새 대화'), q, list, name, secretRow, go, findRooms])), { label: into ? '친구 초대' : group ? '단톡방 만들기' : '새 대화' });
   draw(); update();
 }
 
 /** 아이디로 친구 추가 */
+/** QR이나 링크 속 친구 아이디 (#/friends?add=아이디) */
+export const addIdOf = (text: string): string => { const t = text.trim(); try { const u = new URL(t); return (new URLSearchParams(u.hash.split('?')[1] ?? '').get('add') ?? '').slice(0, 255); } catch { return t.slice(0, 255); } };
+/** 친구 추가 한 화면: 큰 단추 넷(QR 찍기, 연락처, 아이디, 초대 링크) 아래에 추천 친구 */
 export function openAddFriend(c: MatrixClient, preset = '') {
+  const me = c.session.userId, link = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;
   const input = h('input', { class: 'inp', 'aria-label': '친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true, value: preset });
   const find = async (then: (id: string) => Promise<unknown>) => {
     const id = await findId(c, input.value);
-    if (!id || id === c.session.userId) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; }
+    if (!id || id === me) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; }
     await befriend(c, id); await then(id); m.close();
   };
   const add = actBtn('친구 추가', 'btn--block', () => find(async () => toast('친구로 추가했어요')));
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '친구 추가'), input, add,
-    actBtn('추가하고 바로 대화', 'btn--ghost btn--block', () => find(async (id) => { location.hash = roomHref(await c.openDm(id)); })),
-    actBtn('연락처로 친구 찾기', 'btn--ghost btn--block', async () => { const x = await import('./phonebook.ts'); m.close(); x.openPhonebook(c); })), { label: '친구 추가' });
+  const byId = h('div', { class: 'add-id', hidden: !preset }, input, add, actBtn('추가하고 바로 대화', 'btn--ghost btn--block', () => find(async (id) => { location.hash = roomHref(await c.openDm(id)); })));
+  const showId = (v = '') => { byId.hidden = false; if (v) input.value = v; input.focus(); };
+  const photo = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+  photo.addEventListener('change', () => { const f = photo.files?.[0]; photo.value = ''; if (!f) return;
+    void import('../ui/qr.ts').then((x) => x.readQr(f)).then((t) => { const id = t && addIdOf(t); if (id) showId(id); else toast('QR을 읽지 못했어요. 휴대폰 카메라 앱으로 친구의 QR을 찍어도 돼요.', 'err'); }); });
+  const mine = h('div', { class: 'add-qr', hidden: true });
+  const big = (label: string, sub: string, run: () => unknown) => h('button', { class: 'add-big', type: 'button', onclick: () => void Promise.resolve(run()).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')) }, h('b', {}, label), h('small', {}, sub));
+  const grid = h('div', { class: 'add-grid' },
+    big('QR 찍기', '친구의 QR을 찍어요', () => { if (!('BarcodeDetector' in window)) { toast('이 휴대폰은 휴대폰 카메라 앱으로 친구의 QR을 찍어 주세요. 찍으면 친구 추가 화면이 열려요.'); return; } photo.click(); }),
+    big('연락처', '연락처에 있는 회원', async () => { const x = await import('./phonebook.ts'); m.close(); x.openPhonebook(c, true); }),
+    big('아이디', '아이디로 찾기', () => showId()),
+    big('초대 링크 보내기', '문자·다른 앱으로', async () => { const text = `${tr('까까바톡에서 친구해요!')} ${link}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('초대 링크를 복사했어요. 문자나 다른 앱에 붙여 넣어 주세요.'); } } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } }));
+  const qrBtn = h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { if (!mine.firstChild) void import('../ui/qr.ts').then((x) => mine.append(x.qrImg(link, '내 친구 추가 QR 코드', 200), h('p', { class: 'muted' }, '친구가 휴대폰 카메라로 찍으면 나를 친구로 추가할 수 있어요.'))); mine.hidden = !mine.hidden; } }, '내 QR 보여 주기');
+  const more = h('div', { class: 'add-more' });
+  void Promise.all([import('./phone-sync.ts'), import('./people-more.ts')]).then(([ps, pm]) => {
+    const draw = () => {
+      const d = friendsOf(c), book = ps.contactFriends(c).slice(0, 5), near = pm.maybeFriends(c, 5).filter((x) => !d.friends[x.id] && !book.some((b) => b.id === x.id)).slice(0, 5 - Math.min(5, book.length));
+      const row = (id: string, name: string, why: string, go: () => Promise<unknown>) => h('li', { class: 'talk-row' }, avatar(name, undefined, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, why)), actBtn('추가', 'btn--sm', async () => { await go(); toast('친구로 추가했어요.'); draw(); }));
+      set(more, ...(book.length || near.length ? [h('h3', { class: 'x-h' }, '추천 친구'), h('ul', { class: 'talk-list' }, ...book.map((x) => row(x.id, x.name || shortId(x.id, me), '내 연락처에 있어요', () => ps.addContacts(c, [x.id]))), ...near.map((x) => row(x.id, [...c.rooms.values()].find((r) => r.members[x.id])?.members[x.id]?.name ?? shortId(x.id, me), x.why, () => befriend(c, x.id))))] : []),
+        actBtn('추천 친구 모두 보기', 'btn--ghost btn--block', async () => { const x = await import('./suggest.ts'); m.close(); x.openSuggest(c); }));
+    };
+    draw();
+  }, () => {});
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '친구 추가'), grid, photo, byId, qrBtn, mine, more), { label: '친구 추가' });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) add.click(); });
 }
