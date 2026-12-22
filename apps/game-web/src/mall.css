@@ -64,3 +64,7 @@
 .ml-big-n { font-size: 1.625rem; } .ml-sales { width: 100%; margin-bottom: 12px; border-collapse: collapse; } .ml-sales th, .ml-sales td { padding: 10px 6px; border-bottom: 1px solid var(--line); text-align: end; font-weight: 400; } .ml-sales th:first-child { text-align: start; } .ml-sales thead { color: var(--ink-3); font-size: .875rem; } .ml-sales tbody td:last-child { background: linear-gradient(var(--lime-wash), var(--lime-wash)) right / var(--w) 100% no-repeat; font-weight: 700; }
 .ml-picks { display: grid; gap: 6px; max-height: 280px; margin: 10px 0; overflow-y: auto; } .ml-picks button { display: grid; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; overflow-wrap: anywhere; } .ml-picks small { color: var(--ink-3); } .ml-picks [aria-pressed='true'] { border-color: var(--ink); background: var(--lime-wash); font-weight: 700; }
 .ml-kinds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; } .ml-kinds .btn { min-height: 56px; justify-content: flex-start; }
+.addr-find { display: flex; gap: 8px; } .addr-find .inp { flex: 1; }
+.addr-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+.addr-list button { display: grid; width: 100%; text-align: left; gap: 2px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; cursor: pointer; }
+.addr-list small { color: var(--ink-2); }

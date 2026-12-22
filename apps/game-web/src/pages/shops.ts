@@ -3,6 +3,7 @@
  * 예약과 견적은 사장님과의 1:1 대화에서 주고받아 다른 손님에게 보이지 않는다.
  */
 import { icQrCode } from '../ui/icons.ts';
+import { findAddress } from '../ui/address.ts';
 import { readQr } from '../ui/qr.ts';
 import '../club.css';
 import '../shops.css';
@@ -105,7 +106,7 @@ export async function shopForm(c: MatrixClient, old?: View) {
   if (s) { area.value = s.area; hours.value = s.hours; about.value = s.about; faq.value = s.faq.map((f) => `${f.q} = ${f.a}`).join('\n'); }
   const fill = ([, k, code, open, shut, off, dlv, ask]: typeof SAMPLES[number]) => { cat.value = k; kind.put(...code.split('.')); from.value = open; to.value = shut; days.forEach((d, i) => { d.checked = off.includes(i); }); send.checked = !!dlv; if (dlv) { min.value = String(dlv[0]); tip.value = String(dlv[1]); } quote.checked = ask; toast('예시로 채웠어요. 내 가게에 맞게 고쳐 주세요.'); };
   dialog(old ? '가게 정보 고치기' : '가게 열기', [h('fieldset', { class: 'sh-set' }, h('legend', {}, '업종 예시로 채우기 (선택)'), h('div', { class: 'sh-top sh-top--3' }, ...SAMPLES.map((x) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => fill(x) }, x[0])))), labeled('가게 이름', name), labeled('종류', cat), h('fieldset', { class: 'sh-set' }, h('legend', {}, '업종 분류 (선택)'), kind.el), labeled('동네', area), h('div', { class: 'sh-two' }, labeled('문 여는 시간', from), labeled('문 닫는 시간', to)), h('fieldset', { class: 'sh-set' }, h('legend', {}, '매주 쉬는 날'), h('div', { class: 'sh-days' }, ...days.map((d, i) => h('label', {}, d, WEEK[i]!)))), labeled('영업 안내 (선택)', hours), labeled('소개', about), ...(old ? [h('p', { class: 'muted' }, '메뉴와 가격은 판매자센터의 상품에서 고쳐요.')] : [labeled('메뉴와 가격', goods)]), labeled('자주 묻는 질문', faq), labeled('가게 사진 (선택)', file),
-    h('label', {}, quote, '견적 요청을 받을게요'), h('label', {}, send, '메뉴를 배달이나 택배로 보낼게요'), labeled('배달 최소 주문 금액 (원)', min), labeled('배달팁 (원)', tip), h('fieldset', { class: 'sh-set' }, h('legend', {}, '판매자 정보 (사업자라면 꼭)'), h('p', { class: 'muted' }, '가게 화면에서 모든 손님에게 보여요. 손님이 누구와 거래하는지 알 수 있게 법에서 정한 내용이에요. 집 주소나 개인 번호 대신 사업장 것을 적어 주세요.'), labeled('대표자 이름', who.ceo), labeled('사업자등록번호', who.no), labeled('통신판매업 신고번호 (있으면)', who.mail), labeled('사업장 주소', who.addr), labeled('연락처', who.tel)), h('label', {}, real, '실제로 운영하는 가게이고, 적은 내용이 사실이에요'), h('p', { class: 'muted' }, '로그인한 모든 사람에게 보여요. 까까바톡은 돈을 받지 않고, 거래의 당사자가 아니에요.')], async () => {
+    h('label', {}, quote, '견적 요청을 받을게요'), h('label', {}, send, '메뉴를 배달이나 택배로 보낼게요'), labeled('배달 최소 주문 금액 (원)', min), labeled('배달팁 (원)', tip), h('fieldset', { class: 'sh-set' }, h('legend', {}, '판매자 정보 (사업자라면 꼭)'), h('p', { class: 'muted' }, '가게 화면에서 모든 손님에게 보여요. 손님이 누구와 거래하는지 알 수 있게 법에서 정한 내용이에요. 집 주소나 개인 번호 대신 사업장 것을 적어 주세요.'), labeled('대표자 이름', who.ceo), labeled('사업자등록번호', who.no), labeled('통신판매업 신고번호 (있으면)', who.mail), labeled('사업장 주소', who.addr), findAddress((a) => { who.addr.value = `${a.road}${a.extra} `; who.addr.focus(); }), labeled('연락처', who.tel)), h('label', {}, real, '실제로 운영하는 가게이고, 적은 내용이 사실이에요'), h('p', { class: 'muted' }, '로그인한 모든 사람에게 보여요. 까까바톡은 돈을 받지 않고, 거래의 당사자가 아니에요.')], async () => {
     needAdult(c, '가게는 19세 이상만 열 수 있어요.'); if (!real.checked) throw new KitError('invalid', '실제로 운영하는 가게인지 확인해 주세요.');
     if (!!from.value !== !!to.value) throw new KitError('required', '문 여는 시간과 닫는 시간을 함께 적어 주세요.');
     const time: Hours | null = from.value ? { open: from.value, shut: to.value, off: days.flatMap((d, i) => d.checked ? [i] : []) } : null;
@@ -190,7 +191,7 @@ function giftForm(c: MatrixClient, v: View, g: Goods) {
 function takeForm(c: MatrixClient, v: View, g: ShopGift) {
   const info = readInfo(c.account.get(INFO)), addr = h('input', { class: 'inp', maxlength: 120, autocomplete: 'street-address', value: [info.addr, info.addr2].filter(Boolean).join(' ') }), note = field('', 100);
   if (allOrders(c).some((o) => o.who === c.session.userId && o.mine.order === 'book' && o.mine.gift === g.code)) throw new KitError('invalid', '이 선물의 주소는 이미 보냈어요.');
-  dialog('선물 받을 주소', [h('p', {}, h('b', {}, raw(`${g.title} · ${v.name}`))), labeled('받을 주소', addr), labeled('요청 (선택)', note), h('p', { class: 'muted' }, '주소는 이 가게 사장님에게만 보여요. 선물을 보낸 친구에게는 보이지 않아요.')], async () => {
+  dialog('선물 받을 주소', [h('p', {}, h('b', {}, raw(`${g.title} · ${v.name}`))), labeled('받을 주소', addr), findAddress((a) => { addr.value = `${a.road}${a.extra} `; addr.focus(); }), labeled('요청 (선택)', note), h('p', { class: 'muted' }, '주소는 이 가게 사장님에게만 보여요. 선물을 보낸 친구에게는 보이지 않아요.')], async () => {
     const r = await place(c, v, newTake(g, addr.value, note.value, Date.now()), `🎁 ${tr('선물 받을 주소를 보냈어요')}: ${g.title}`, 'order'); toast('주소를 보냈어요.'); location.hash = roomHref(r.id);
   });
 }
@@ -220,7 +221,7 @@ function deliveryForm(c: MatrixClient, v: View, old?: { name: string; qty: numbe
   const draw = () => { const n = rows.reduce((a, r) => a + r.g.price * (numOf(r.el) || 0), 0); sum.textContent = fmtWon(n + (n ? d.tip : 0)); left.textContent = n >= d.min ? '' : tr(`${fmtWon(d.min - n)} 더 담으면 주문할 수 있어요.`); };
   const step = (el: HTMLInputElement, by: number, label: string) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'aria-label': label, onclick: () => { el.value = String(Math.min(20, Math.max(0, (numOf(el) || 0) + by))); draw(); } }, by > 0 ? '+' : '−');
   for (const r of rows) { r.el.oninput = draw; r.el.setAttribute('aria-label', `${r.g.name} ${tr('수량')}`); } draw();
-  dialog('배달 주문하기', [h('ul', { class: 'sh-list sh-goods' }, ...rows.map((r) => h('li', {}, h('span', {}, raw(r.g.name), h('br'), h('b', {}, fmtWon(r.g.price))), h('div', { class: 'sh-qty' }, step(r.el, -1, '빼기'), r.el, step(r.el, 1, '더하기'))))), labeled('받을 주소', addr), labeled('요청 (선택)', note),
+  dialog('배달 주문하기', [h('ul', { class: 'sh-list sh-goods' }, ...rows.map((r) => h('li', {}, h('span', {}, raw(r.g.name), h('br'), h('b', {}, fmtWon(r.g.price))), h('div', { class: 'sh-qty' }, step(r.el, -1, '빼기'), r.el, step(r.el, 1, '더하기'))))), labeled('받을 주소', addr), findAddress((a) => { addr.value = `${a.road}${a.extra} `; addr.focus(); }), labeled('요청 (선택)', note),
     h('div', { class: 'sh-faq' }, ...NOTES.map((t) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { note.value = tr(t); } }, t))), h('p', {}, h('span', {}, '배달팁'), ' ', fmtWon(d.tip)), h('p', {}, h('span', {}, '받을 때 낼 돈'), ' ', sum), left, h('p', { class: 'muted' }, '배달은 가게가 직접 해요. 주소는 이 가게 사장님에게만 보여요.')], async () => {
     const fresh = await freshShop(c, v), b = newDelivery({ shop: v.id, shopName: v.name, items: rows.map((r) => ({ name: r.g.name, price: r.g.price, qty: r.el.value.trim() === '' ? 0 : numOf(r.el) })), addr: addr.value, note: note.value }, fresh, Date.now());
     const r = await place(c, v, b, `${b.dlv!.post ? '📦' : '🛵'} ${tr(b.dlv!.post ? '택배 주문' : '배달 주문')}: ${b.title} · ${fmtWon(b.price)}`, 'order');

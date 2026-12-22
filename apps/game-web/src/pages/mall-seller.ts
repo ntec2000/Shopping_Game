@@ -1,5 +1,6 @@
 /** 내 가게: 가게 정보, 상품, 블록으로 쌓는 상세 페이지, 주문, 문의 */
 import '../mall.css';
+import { findAddress } from '../ui/address.ts';
 import { api, ApiFailure } from '../api/index.ts';
 import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
@@ -84,7 +85,7 @@ function shopForm(s: Shop | null, can: readonly string[], done: () => void, seed
   const pic = (key: 'logo' | 'cover', label: string) => { const box = h('div', { class: 'pe-photo' }), draw = () => set(box, v[key] ? h('img', { src: photoSrc(v[key]), alt: label }) : null, btn(label, 'btn--ghost', () => choosePhotos(false, ([x]) => { v[key] = x!; draw(); }))); draw(); return box; };
   const off = h('div', { class: 'ml-chips', role: 'group', 'aria-label': '쉬는 요일' }, ...[...'일월화수목금토'].map((d, i) => { const b = h('button', { type: 'button', 'aria-pressed': String(days.has(i)) }, d); b.onclick = () => { if (!days.delete(i)) days.add(i); b.setAttribute('aria-pressed', String(days.has(i))); }; return b; }));
   return h('section', { class: 'sheet' }, h('h2', {}, s ? '가게 정보' : '가게 만들기'), s ? null : h('p', { class: 'muted' }, '관리자가 확인하면 가게가 열려요.'), pic('logo', '로고 고르기'), pic('cover', '대표 사진 고르기'),
-    field('가게 이름', name), field('한 줄 소개', intro), field('알림 글', notice), can.includes('personal') ? field('판매자 유형', type) : null, note, field('대표자', owner), bizRow, mailRow, field('주소', addr), field('전화', phone), h('div', { class: 'ml-two' }, field('여는 시각', open), field('닫는 시각', close)), h('p', { class: 'muted' }, '쉬는 요일'), off, ...(can.includes('shipping') ? [h('label', { class: 'ml-check' }, ships, '택배로도 보내요'), shipBox] : []),
+    field('가게 이름', name), field('한 줄 소개', intro), field('알림 글', notice), can.includes('personal') ? field('판매자 유형', type) : null, note, field('대표자', owner), bizRow, mailRow, field('주소', addr), findAddress((a) => { addr.value = `${a.road}${a.extra} `; addr.focus(); }), field('전화', phone), h('div', { class: 'ml-two' }, field('여는 시각', open), field('닫는 시각', close)), h('p', { class: 'muted' }, '쉬는 요일'), off, ...(can.includes('shipping') ? [h('label', { class: 'ml-check' }, ships, '택배로도 보내요'), shipBox] : []),
     btn(s ? '저장' : '가게 열기 신청', 'btn--block', async () => {
       if (name.value.trim().length < 2) throw new Error('가게 이름을 두 글자 이상 적어 주세요.');
       if (!owner.value.trim() || !addr.value.trim() || !phone.value.trim()) throw new Error('대표자, 주소, 전화를 모두 적어 주세요.');

@@ -7,6 +7,7 @@ return [
     'origin'     => 'https://kkakkabatalk.com', // 화면 주소
     'rateDir'    => 'C:/xampp/tmp/talk-api-rate',
     'perMinute'  => 10,
+    'jusoKey'    => '',                         // 도로명주소 검색 API 승인키 (business.juso.go.kr). 비우면 주소 찾기 없이 직접 입력
     // QR로 PC 로그인 중계함 (talk-api/qr-login.php). 암호문만 2분 보관
     'rendezvous' => ['dir' => 'C:/xampp/tmp/talk-rendezvous', 'origin' => 'https://kkakkabatalk.com', 'perMinute' => 30],
     'ai' => [

@@ -9719,4 +9719,13 @@ export const shopVi: Record<string, string> = {
   "비슷한 상품": "Sản phẩm tương tự",
   "업데이트 중이에요. 모은 포인트는 그대로 있어요.": "Đang cập nhật. Điểm của bạn vẫn còn nguyên.",
   "QR 로그인은 업데이트 중이에요. 다른 방법으로 로그인해 주세요.": "Đăng nhập QR đang được cập nhật. Vui lòng đăng nhập cách khác.",
+  "주소 찾기": "Tìm địa chỉ",
+  "예: 테헤란로 152, 역삼동 737, 건물 이름": "Ví dụ: Teheran-ro 152, Yeoksam-dong 737, tên tòa nhà",
+  "찾을 주소": "Địa chỉ cần tìm",
+  "도로명주소: 행정안전부 도로명주소 안내": "Địa chỉ tên đường: Bộ Hành chính và An toàn",
+  "두 글자 이상 적어 주세요.": "Hãy nhập ít nhất hai ký tự.",
+  "찾는 주소가 없어요. 도로명과 건물 번호를 함께 적어 보세요.": "Không tìm thấy địa chỉ. Hãy nhập tên đường kèm số nhà.",
+  "잠시 뒤에 다시 찾아 주세요.": "Vui lòng tìm lại sau giây lát.",
+  "톡에 로그인하면 주소를 찾을 수 있어요. 지금은 직접 적어 주세요.": "Đăng nhập trò chuyện để tìm địa chỉ. Bây giờ hãy tự nhập.",
+  "지금은 주소 찾기를 쓸 수 없어요. 직접 적어 주세요.": "Hiện không thể tìm địa chỉ. Hãy tự nhập.",
 };

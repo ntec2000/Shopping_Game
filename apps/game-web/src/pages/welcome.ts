@@ -1,5 +1,6 @@
 /** 첫 로그인: 까까바톡 안내와 약관 동의 → 프로필 → 내 정보 → 선호도 조사. 앞 단계를 마쳐야 다음이 열리고, 넷을 마쳐야 앱이 열린다. 나중에는 '개인정보와 약관'에서 고친다 */
 import { datePick } from '../ui/date-pick.ts';
+import { findAddress } from '../ui/address.ts';
 import '../talk.css';
 import '../welcome.css';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
@@ -81,7 +82,7 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
   const find = label === '저장' ? null : check('내 번호로 친구가 나를 찾게 하기 (선택). 내 번호를 저장한 사람의 추천 친구에 내가 나와요. 언제든 끌 수 있어요.'); // 가입할 때만 묻는다. 고치는 곳은 연락처로 친구 찾기
   const ok = check('위 정보를 모으고 쓰는 데 동의해요 (필수)', 'privacy'); ok.box.checked = infoDone(c);
   const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el);
-  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), find?.row ?? null, h('div', { class: 'field' }, '생년월일 (필수)', birth.el), show.row, row('우편번호 (선택)', zip), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
+  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), find?.row ?? null, h('div', { class: 'field' }, '생년월일 (필수)', birth.el), show.row, row('우편번호 (선택)', zip), findAddress((a) => { zip.value = a.zip; addr.value = `${a.road}${a.extra}`; addr2.focus(); }), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
     h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 중복 가입 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
     actBtn(label, 'btn--block', async () => {
       const v = checkInfo({ name: name.value, phone: phone.value, zip: zip.value, addr: addr.value, addr2: addr2.value });

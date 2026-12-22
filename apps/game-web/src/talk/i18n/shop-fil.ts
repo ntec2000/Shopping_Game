@@ -9719,4 +9719,13 @@ export const shopFil: Record<string, string> = {
   "비슷한 상품": "Katulad na produkto",
   "업데이트 중이에요. 모은 포인트는 그대로 있어요.": "Nag-a-update pa. Ligtas ang iyong mga puntos.",
   "QR 로그인은 업데이트 중이에요. 다른 방법으로 로그인해 주세요.": "Ina-update pa ang QR login. Mag-login sa ibang paraan.",
+  "주소 찾기": "Hanapin ang address",
+  "예: 테헤란로 152, 역삼동 737, 건물 이름": "Hal.: Teheran-ro 152, Yeoksam-dong 737, pangalan ng gusali",
+  "찾을 주소": "Address na hahanapin",
+  "도로명주소: 행정안전부 도로명주소 안내": "Road address: Ministry of the Interior and Safety",
+  "두 글자 이상 적어 주세요.": "Maglagay ng hindi bababa sa dalawang character.",
+  "찾는 주소가 없어요. 도로명과 건물 번호를 함께 적어 보세요.": "Walang nahanap na address. Subukan ang pangalan ng kalsada at numero ng gusali.",
+  "잠시 뒤에 다시 찾아 주세요.": "Pakihanap muli mamaya.",
+  "톡에 로그인하면 주소를 찾을 수 있어요. 지금은 직접 적어 주세요.": "Mag-login sa chat para makahanap ng address. Sa ngayon, i-type ito.",
+  "지금은 주소 찾기를 쓸 수 없어요. 직접 적어 주세요.": "Hindi magagamit ang paghahanap ng address ngayon. Pakii-type ito.",
 };
