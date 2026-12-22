@@ -398,6 +398,8 @@ final class App
             ['POST', '#^/v1/mall/asks/(\w{1,20})/answer$#D', fn ($u, $k, $a) => $this->mall->answer($u, $a, $body())],
             ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
             ['GET', '#^/v1/mall/queue$#D', fn ($u) => $this->queue->list($u)],
+            ['GET', '#^/v1/mall/staff/orders$#D', fn ($u) => (new Services\MallStaff($this->db, $this->cfg))->orders($u)],
+            ['GET', '#^/v1/mall/staff/log$#D', fn ($u) => (new Services\MallStaff($this->db, $this->cfg))->history($u)],
             ['POST', '#^/v1/mall/queue/item/([0-9]{1,18})$#D', fn ($u, $k, $a) => $this->queue->act($u, (int) $a, $body())],
             ['POST', '#^/v1/mall/queue/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->queue->join($u, $a, $body())],
             ['GET', '#^/v1/mall/queue/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->queue->mine($u, $a)],

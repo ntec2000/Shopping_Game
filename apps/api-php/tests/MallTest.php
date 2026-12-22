@@ -33,7 +33,7 @@ MallRules::product(['options' => 'x', 'variants' => [1], 'unit' => 3, 'deal' => 
 // 2) DB
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('m', 40), $origin, '/api', true);
-$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
+$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
 $app = new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(1));
 $dir = sys_get_temp_dir() . '/kg-mall-' . getmypid(); $app->stores->uploadDir = "$dir/uploads"; $app->mall->adminsFile = "$dir/admins.json"; mkdir($dir);
 $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null, ?string $key = null) use ($origin, &$n) {
@@ -350,6 +350,22 @@ $r($seller, 'POST', '/v1/mall/queue/item/' . $ql['rows'][0]['id'], ['action' => 
 $check($r($buyer, 'GET', $q)[1]['ticket'] === null && $r($buyer, 'POST', $q, ['party' => 1])[1]['ticket']['no'] === 3, '앉은 뒤 다시 서면 새 번호');
 $check($r($other, 'POST', "$q/leave", [])[0] === 200 && $r($other, 'GET', $q)[1]['ticket'] === null, '줄에서 나가기');
 $r($buyer, 'POST', "$q/leave", []); $r($seller, 'POST', '/v1/mall/shop', ['queue' => false] + $shop + $S);
+
+// 가게 직원: 접수·준비·건넴만, 한 일은 기록, 손님 톡 아이디는 안 보임
+[, $staffC, $staffMx] = $user('staffer');
+$check($r($seller, 'POST', '/v1/mall/shop', ['staff' => ['bad id']] + $shop + $S)[1]['code'] === 'BAD_SHOP', '틀린 직원 아이디 거절');
+$check($r($seller, 'POST', '/v1/mall/shop', ['staff' => [$staffMx, $sellerMx]] + $shop + $S)[1]['staff'] === [$staffMx], '직원 정하기(주인 자신은 빠짐)');
+[$sc, $so] = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000])); $sid = $so['id'] ?? '';
+$check($sc === 200 && $r($other, 'POST', "/v1/mall/orders/$sid/accept", [])[0] === 404, '직원이 아니면 접수 못 함 ' . $sc);
+$check($r($staffC, 'POST', "/v1/mall/orders/$sid/accept", [])[0] === 200, '직원이 접수');
+$check($r($staffC, 'POST', "/v1/mall/orders/$sid/cancel", [])[0] === 404, '직원은 취소 못 함');
+$sl = $r($staffC, 'GET', '/v1/mall/staff/orders')[1]; $mineO = array_values(array_filter($sl['shops'][0]['orders'] ?? [], fn ($x) => $x['id'] === $sid));
+$check(count($mineO) === 1 && !isset($mineO[0]['talk']) && !str_contains(json_encode($sl), $buyerMx), '직원 주문 목록에 손님 아이디 없음');
+$lg = $r($seller, 'GET', '/v1/mall/staff/log')[1]['rows']; $check(($lg[0]['who'] ?? '') === $staffMx && $lg[0]['action'] === 'accept' && $lg[0]['order'] === $sid, '직원이 한 일 기록');
+$check($r($staffC, 'GET', '/v1/mall/staff/log')[0] === 404, '직원은 기록을 못 봄');
+$r($seller, 'POST', '/v1/mall/shop', ['staff' => []] + $shop + $S);
+$check($r($staffC, 'POST', "/v1/mall/orders/$sid/ready", [])[0] === 404, '직원에서 빼면 바로 못 함');
+$r($seller, 'POST', "/v1/mall/orders/$sid/cancel", []);
 
 // 마지막 하나를 두 사람이
 $last = fn ($who) => $r($who, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '큼', 'qty' => 1]], 'expectTotal' => 7000]));

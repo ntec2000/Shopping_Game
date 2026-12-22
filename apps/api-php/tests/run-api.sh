@@ -61,6 +61,7 @@ mariadb -uroot "$DB" < ../../db/mariadb/0054_mall_pages.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0055_mall_suggest.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0056_today_points.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0057_mall_queue.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0058_mall_staff.sql
 php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
