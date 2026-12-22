@@ -76,3 +76,5 @@
 .ml-zoomwrap { display: grid; gap: 8px; text-align: center; } .ml-zoom { max-height: 78dvh; overflow: auto; } .ml-zoom .ml-big { cursor: zoom-in; } .ml-zoom.is-on .ml-big { width: 200%; max-width: none; max-height: none; cursor: zoom-out; }
 .tq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; } .tq-grid figure { margin: 0; text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px; } .tq-grid figcaption { display: grid; font-size: .8125rem; }
 @media print { body * { visibility: hidden; } .tq, .tq * { visibility: visible; } .tq { position: absolute; inset: 0; } .tq .btn, .tq .muted { display: none; } }
+.mq-no { margin: 0; font-size: 1rem; } .mq-no b { font-size: 2.5rem; margin-right: 4px; }
+.mq-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .mq-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .mq-rows b { min-width: 2.5ch; font-size: 1.25rem; }
