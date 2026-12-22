@@ -9943,4 +9943,6 @@ export const shopFil: Record<string, string> = {
   "파스텔": "Pastel",
   "계절": "Panahon",
   "자연": "Kalikasan",
+  "글자 색": "Kulay ng teksto",
+  "구분선": "Divider",
 };

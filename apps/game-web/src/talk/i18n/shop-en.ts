@@ -9107,4 +9107,6 @@ export const shopEn: Record<string, string> = {
   "파스텔": "Pastel",
   "계절": "Seasons",
   "자연": "Nature",
+  "글자 색": "Text color",
+  "구분선": "Divider",
 };

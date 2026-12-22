@@ -9943,4 +9943,6 @@ export const shopVi: Record<string, string> = {
   "파스텔": "Pastel",
   "계절": "Mùa",
   "자연": "Thiên nhiên",
+  "글자 색": "Màu chữ",
+  "구분선": "Đường phân cách",
 };

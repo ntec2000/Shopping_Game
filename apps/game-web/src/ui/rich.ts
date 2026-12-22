@@ -1,6 +1,6 @@
 /** 꾸민 글: 문단과 글 조각(굵게·기울임·밑줄·크기·색·형광펜·링크). 서버 계약 docs/API-RICH-CONTENT.md와 같은 모양.
  *  HTML을 저장하지 않고, 그릴 때도 textContent와 style만 쓴다 */
-import { h } from './dom.ts';
+import { h, set, svg } from './dom.ts';
 
 /** 톡 글에 꾸민 글을 함께 담는 이벤트 키. body에는 같은 글이 그대로 있어 다른 앱에서도 읽힌다 */
 export const RICH = 'com.kkakkabatalk.rich';
@@ -72,13 +72,30 @@ export function readEditor(root: HTMLElement): Para[] {
   return readRich(out);
 }
 
-/** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만 */
-export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean } ) {
+/* 도구 막대 아이콘 (선 하나 두께로 통일) */
+const I: Record<string, string[]> = {
+  undo: ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'], redo: ['M15 14l5-5-5-5', 'M20 9H10a6 6 0 0 0 0 12h3'],
+  size: ['M4 18L9 6l5 12', 'M6 14h6', 'M15 18l3-7 3 7', 'M16 16h4'], bold: ['M7 5h6a3.5 3.5 0 0 1 0 7H7z', 'M7 12h7a3.5 3.5 0 0 1 0 7H7z'],
+  italic: ['M10 5h8', 'M6 19h8', 'M14 5l-4 14'], underline: ['M7 4v7a5 5 0 0 0 10 0V4', 'M5 20h14'],
+  color: ['M5 20L12 4l7 16', 'M8 14h8'], mark: ['M4 20h8', 'M14 4l6 6-8 8H8v-4z'],
+  left: ['M4 6h16', 'M4 10h10', 'M4 14h16', 'M4 18h10'], center: ['M4 6h16', 'M7 10h10', 'M4 14h16', 'M7 18h10'], right: ['M4 6h16', 'M10 10h10', 'M4 14h16', 'M10 18h10'],
+  ul: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4.5 6h.01', 'M4.5 12h.01', 'M4.5 18h.01'], ol: ['M10 6h10', 'M10 12h10', 'M10 18h10', 'M4 5l1.5-1V9', 'M4 15.5a1.5 1.5 0 0 1 3 0c0 1.5-3 2-3 3.5h3'],
+  quote: ['M7 7H4v5h3v-2', 'M7 12c0 3-1.5 4.5-3 5', 'M17 7h-3v5h3v-2', 'M17 12c0 3-1.5 4.5-3 5'], hr: ['M3 12h18', 'M8 7h8', 'M8 17h8'],
+  link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
+  photo: ['M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01'], video: ['M4 6h11v12H4z', 'M15 10l5-3v10l-5-3'],
+  emoji: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M8.5 14a4 4 0 0 0 7 0', 'M9 9.5h.01', 'M15 9.5h.01'], clear: ['M6 6l12 12', 'M5 19h7', 'M9 5h10', 'M14 5l-3 9'],
+};
+const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, ...I[k]!.map((d) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
+const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
+
+/** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만. media를 주면 사진·동영상 단추가 생긴다 */
+export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; media?: { photo?: () => void; video?: () => void } } ) {
   const area = h('div', { class: 'rich rich-ed', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label });
   if (opts.start?.length) area.append(...renderRich(opts.start).childNodes); // 처음 내용도 textContent로 만든 요소로만 채운다
   area.addEventListener('paste', (e) => { e.preventDefault(); const t = e.clipboardData?.getData('text/plain') ?? ''; document.execCommand('insertText', false, t); }); // 남의 HTML은 받지 않는다
   const cmd = (name: string, value?: string) => { area.focus(); document.execCommand('styleWithCSS', false, 'true'); document.execCommand(name, false, value); };
-  const b = (label: string, aria: string, run: () => void, cls = '') => h('button', { type: 'button', class: `rich-tool ${cls}`.trim(), 'aria-label': aria, onmousedown: (e: Event) => e.preventDefault(), onclick: run }, label);
+  // 누르는 크기 44px, 아이콘만 있는 단추는 이름을 읽어 준다. 누를 때 쓰는 칸의 선택이 풀리지 않게 mousedown을 막는다
+  const b = (ic: string, aria: string, run: () => void, cls = '') => h('button', { type: 'button', class: `rich-tool ${cls}`.trim(), 'aria-label': aria, title: aria, onmousedown: (e: Event) => e.preventDefault(), onclick: run }, icon(ic));
   // 글자 모양은 고른 부분을 span으로 감싸 직접 정한다(서식 명령은 브라우저마다 결과가 달라서). 커서만 있으면 이어 쓸 빈 칸을 만든다
   const wrap = (set: (s: CSSStyleDeclaration, at: HTMLElement) => void) => {
     const sel = getSelection(); if (!sel?.rangeCount || !area.contains(sel.anchorNode)) { area.focus(); return; }
@@ -86,14 +103,25 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
     if (range.collapsed) span.textContent = '\u200b'; else span.append(range.extractContents());
     set(span.style, at); range.insertNode(span); sel.removeAllRanges(); const r = document.createRange(); r.selectNodeContents(span); if (span.textContent === '\u200b') r.collapse(false); sel.addRange(r);
   };
-  const size = (n: number) => wrap((st) => { st.fontSize = `${n}px`; });
-  const tools = [b('B', '굵게', () => wrap((st, at) => { st.fontWeight = Number(getComputedStyle(at).fontWeight) >= 600 ? '400' : '700'; }), 'is-b'), b('I', '기울임', () => wrap((st, at) => { st.fontStyle = getComputedStyle(at).fontStyle === 'italic' ? 'normal' : 'italic'; }), 'is-i'), b('U', '밑줄', () => wrap((st) => { st.textDecoration = 'underline'; }), 'is-u'),
-    ...SIZES.map(([n, px]) => b(n, `글자 ${n}`, () => size(px))), ...COLORS.map((c) => { const x = b('', `글자 색 ${c}`, () => wrap((st) => { st.color = c; }), 'is-color'); x.style.background = c; return x; }),
-    ...(opts.light ? [] : [...MARKS.map((c) => { const x = b('형', `형광펜 ${c}`, () => wrap((st) => { st.backgroundColor = c; }), 'is-mark'); x.style.background = c; return x; }),
-      b('왼', '왼쪽 정렬', () => cmd('justifyLeft')), b('가운데', '가운데 정렬', () => cmd('justifyCenter')), b('오른', '오른쪽 정렬', () => cmd('justifyRight')),
-      b('• 목록', '점 목록', () => cmd('insertUnorderedList')), b('1. 목록', '번호 목록', () => cmd('insertOrderedList')), b('“ 인용', '인용', () => cmd('formatBlock', 'blockquote')),
-      b('링크', '링크', () => { const u = prompt('https 주소를 넣어 주세요'); if (u && /^https:\/\//.test(u)) cmd('createLink', u); })]),
-    b('지우기', '꾸밈 지우기', () => { const sel = getSelection(); if (!sel?.rangeCount || !area.contains(sel.anchorNode)) return; const r = sel.getRangeAt(0), t = document.createTextNode(r.toString()); r.deleteContents(); r.insertNode(t); })];
-  const el = h('div', { class: 'rich-box' }, h('div', { class: 'rich-tools', role: 'toolbar', 'aria-label': '글 꾸미기' }, ...tools), area);
-  return { el, area, read: () => readEditor(area), text: () => area.innerText.trim(), clear: () => area.replaceChildren() };
+  // 색·크기·이모티콘은 막대 아래 한 줄을 열어 고른다
+  const sub = h('div', { class: 'rich-sub', hidden: true }); let open = '';
+  const pane = (key: string, items: HTMLElement[]) => () => { if (open === key) { sub.hidden = true; open = ''; return; } open = key; set(sub, ...items); sub.hidden = false; };
+  const chip = (label: string, aria: string, run: () => void, bg = '') => { const x = h('button', { type: 'button', class: 'rich-chip', 'aria-label': aria, onmousedown: (e: Event) => e.preventDefault(), onclick: () => { run(); sub.hidden = true; open = ''; } }, label); if (bg) x.style.background = bg; return x; };
+  const sizes = SIZES.map(([n, px]) => chip(n, `글자 ${n}`, () => wrap((st) => { st.fontSize = `${px}px`; })));
+  const colors = COLORS.map((c) => chip('', `글자 색 ${c}`, () => wrap((st) => { st.color = c; }), c)), marks = MARKS.map((c) => chip('', `형광펜 ${c}`, () => wrap((st) => { st.backgroundColor = c; }), c));
+  const emojis = EMOJI.map((e) => chip(e, e, () => { area.focus(); document.execCommand('insertText', false, e); }));
+  const tools = [b('undo', '되돌리기', () => cmd('undo')), b('redo', '다시 하기', () => cmd('redo')), b('size', '글자 크기', pane('size', sizes)),
+    b('bold', '굵게', () => wrap((st, at) => { st.fontWeight = Number(getComputedStyle(at).fontWeight) >= 600 ? '400' : '700'; })), b('italic', '기울임', () => wrap((st, at) => { st.fontStyle = getComputedStyle(at).fontStyle === 'italic' ? 'normal' : 'italic'; })),
+    b('underline', '밑줄', () => wrap((st) => { st.textDecoration = 'underline'; })), b('color', '글자 색', pane('color', colors)),
+    ...(opts.light ? [] : [b('mark', '형광펜', pane('mark', marks)), b('left', '왼쪽 정렬', () => cmd('justifyLeft')), b('center', '가운데 정렬', () => cmd('justifyCenter')), b('right', '오른쪽 정렬', () => cmd('justifyRight')),
+      b('ul', '점 목록', () => cmd('insertUnorderedList')), b('ol', '번호 목록', () => cmd('insertOrderedList')), b('quote', '인용', () => cmd('formatBlock', 'blockquote')),
+      // shortcut: 구분선은 가운데 정렬한 '⸻' 문단으로 넣는다(꾸민 글 계약·쇼핑 서버 검사에 새 종류를 늘리지 않으려고). 진짜 선이 필요하면 계약에 'hr'을 더한다
+      b('hr', '구분선', () => { area.focus(); document.execCommand('insertParagraph'); document.execCommand('insertText', false, '⸻'); cmd('justifyCenter'); document.execCommand('insertParagraph'); cmd('justifyLeft'); }),
+      b('link', '링크', () => { const u = prompt('https 주소를 넣어 주세요'); if (u && /^https:\/\//.test(u)) cmd('createLink', u); }),
+      ...(opts.media?.photo ? [b('photo', '사진', opts.media.photo)] : []), ...(opts.media?.video ? [b('video', '동영상', opts.media.video)] : []),
+      b('emoji', '이모티콘', pane('emoji', emojis))]),
+    b('clear', '꾸밈 지우기', () => { const sel = getSelection(); if (!sel?.rangeCount || !area.contains(sel.anchorNode)) return; const r = sel.getRangeAt(0), t = document.createTextNode(r.toString()); r.deleteContents(); r.insertNode(t); })];
+  const bar = h('div', { class: 'rich-bar' }, sub, h('div', { class: 'rich-tools', role: 'toolbar', 'aria-label': '글 꾸미기' }, ...tools));
+  const el = h('div', { class: 'rich-box' }, bar, area);
+  return { el, area, bar, read: () => readEditor(area), text: () => area.innerText.trim(), clear: () => area.replaceChildren() };
 }

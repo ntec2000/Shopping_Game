@@ -331,3 +331,30 @@ html.kd .sh-empty p { margin: 0 0 var(--s2); }
 html.kd .sh-next > div { padding: var(--s4); border-radius: var(--r-card); border: 2px solid var(--ink); background: var(--surface); }
 html.kd .sh-past { margin-top: var(--s4); }
 html.kd .sh-past summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-2); font-weight: 600; cursor: pointer; }
+/* 긴 글 쓰기 창: 화면 가득, 위 줄(취소·제목·올리기), 아래 꾸미기 막대는 키보드 바로 위 */
+html.kd .mdl:has(.wr) { place-items: start stretch; align-content: start; padding: 0; }
+html.kd .mdl:has(.wr) .mdl__box { width: 100%; max-width: none; max-height: none; height: auto; border-radius: 0; padding: 0; overflow: hidden; }
+html.kd .mdl:has(.wr) .mdl__x { display: none; }
+html.kd .wr { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; background: var(--surface); }
+html.kd .wr__top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
+html.kd .wr__top h2 { margin: 0; font-size: 1rem; text-align: center; }
+html.kd .wr__body { overflow-y: auto; display: grid; align-content: start; gap: var(--s3); padding: var(--s4); }
+html.kd .wr__body .rich-ed { min-height: 40vh; }
+html.kd .rich-bar { border-top: 1px solid var(--line); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
+html.kd .rich-tools { display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; padding: var(--s1); scrollbar-width: none; }
+html.kd .rich-tools::-webkit-scrollbar { display: none; }
+html.kd .rich-tool { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; }
+html.kd .rich-tool:active { background: var(--surface-2); }
+html.kd .rich-sub { display: flex; flex-wrap: nowrap; gap: var(--s2); overflow-x: auto; padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
+html.kd .rich-chip { flex: none; min-width: 44px; height: 44px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.125rem; cursor: pointer; }
+html.kd .rich-box > .rich-bar { border: 1px solid var(--line); border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
+html.kd .rich-ed { min-height: 160px; padding: var(--s3); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-ctl) var(--r-ctl); background: var(--surface); line-height: 1.6; outline: none; overflow-wrap: anywhere; }
+html.kd .rich-ed:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+html.kd .wr .rich-ed { border: 0; border-radius: 0; padding: 0; }
+html.kd .wr .rich-box { display: block; }
+html.kd .mdl:has(.wr) { z-index: 200; }
+html.kd .mdl:has(.wr) .mdl__box::before { content: none; }
+html.kd body:has(.wr) .tabbar { display: none; }
+html.kd .wr { width: 100vw; grid-template-columns: minmax(0, 1fr); }
+html.kd .wr__body { grid-template-columns: minmax(0, 1fr); }
+html.kd .wr__body .pc-pills { flex-wrap: wrap; }

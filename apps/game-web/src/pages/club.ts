@@ -51,6 +51,14 @@ export function dialog(title: string, fields: HTMLElement[], run: () => Promise<
   const save = action(ok, async () => { await run(); modal.close(); }, 'btn--primary');
   const modal = openModal(h('div', { class: 'club' }, h('h2', {}, title), ...fields.map(tidy), save), { label: title });
 }
+/** 긴 글 쓰기: 전체 화면, 위에 취소·올리기, 꾸미기 막대는 키보드 바로 위(보이는 높이에 맞춘다) */
+export function writer(title: string, fields: HTMLElement[], bar: HTMLElement, run: () => Promise<unknown>, ok = '올리기') {
+  const vv = window.visualViewport, box = h('div', { class: 'wr' }), fit = () => { box.style.height = `${Math.round(vv?.height ?? innerHeight)}px`; };
+  const post = action(ok, async () => { await run(); modal.close(); }, 'btn--primary btn--sm');
+  box.append(h('header', { class: 'wr__top' }, h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => modal.close() }, '취소'), h('h2', {}, title), post), h('div', { class: 'wr__body' }, ...fields.map(tidy)), bar);
+  const modal = openModal(box, { label: title, onClose: () => vv?.removeEventListener('resize', fit) });
+  fit(); vv?.addEventListener('resize', fit);
+}
 export function confirmAction(text: string, run: () => Promise<unknown>) { dialog('다시 확인해 주세요', [h('p', {}, text)], run); }
 /** 프로필에 적은 생년월일로 센 나이. 없거나 틀리면 null (본인 인증은 아니다) */
 export function myAge(c: MatrixClient) {

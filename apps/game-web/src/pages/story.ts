@@ -16,7 +16,7 @@ import { storyGrid } from './story-grid.ts';
 import { richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
 import { commentsOf, nameOf, photoGrid, postCard, storyPhotos, who } from './post-card.ts';
-import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
+import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, writer, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
 const owner = ownerOf;
 const story = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
@@ -26,8 +26,8 @@ function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
   if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
   const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
   const mode = h('select', { 'aria-label': '글 종류' }, h('option', { value: 'story' }, '스토리'), h('option', { value: 'short' }, '짧은 글 (500자)'), h('option', { value: 'blog' }, '블로그 긴 글'));
-  const title = field('긴 글 제목', 80), body = richEditor({ label: '내용' }), file = photoInput();
-  dialog('내 글 쓰기', [scope, mode, title, body.el, file], async () => {
+  const title = field('긴 글 제목', 80), file = photoInput(), body = richEditor({ label: '내용', media: { photo: () => file.click() } });
+  writer('내 글 쓰기', [scope, mode, title, body.el, file], body.bar, async () => {
     const text = safeText(r, c.session.userId, body.text()), rich = body.read();
     let content: Record<string, unknown>;
     if (mode.value === 'short') content = shortPost(text);
