@@ -128,16 +128,33 @@ final class Mall
     /** 내가 쓴 후기 지우기. id는 화면에 보인 후기 번호 */
     public function removeReview(string $uid, string $item, string $rid): array
     {
-        foreach ($this->db->all('SELECT order_id FROM kg_mall_reviews WHERE item_id = ? AND user_id = ?', [$item, $uid]) as $r)
-            if (hash('crc32b', $r['order_id']) === $rid) { $this->db->run('DELETE FROM kg_mall_reviews WHERE order_id = ? AND item_id = ? AND user_id = ?', [$r['order_id'], $item, $uid]); return ['ok' => true]; }
+        foreach ($this->db->all('SELECT order_id, hidden, photos_json FROM kg_mall_reviews WHERE item_id = ? AND user_id = ?', [$item, $uid]) as $r) {
+            if (hash('crc32b', $r['order_id']) !== $rid) continue;
+            $k = [$r['order_id'], $item, $uid];
+            // 관리자가 숨긴 후기는 줄과 숨김을 남기고 내용만 비운다(같은 주문으로 다시 써서 숨김을 푸는 것을 막는다)
+            if ((int) $r['hidden']) $this->db->run("UPDATE kg_mall_reviews SET text = '', photos_json = '[]' WHERE order_id = ? AND item_id = ? AND user_id = ?", $k);
+            else $this->db->run('DELETE FROM kg_mall_reviews WHERE order_id = ? AND item_id = ? AND user_id = ?', $k);
+            foreach (json_decode($r['photos_json'] ?? '[]', true) ?: [] as $f) if (is_string($f)) {
+                @unlink($this->stores->uploadDir . '/' . basename($f)); $this->db->run('DELETE FROM kg_mall_photos WHERE user_id = ? AND file = ?', [$uid, basename($f)]);
+            }
+            return ['ok' => true];
+        }
         throw ApiError::notFound('후기를 찾지 못했어요');
     }
     /** 관리자: 후기 숨기기·다시 보이기(지우지 않는다). 숨긴 후기 목록도 본다 */
-    public function hideReview(string $uid, string $item, string $rid, bool $hide): array
+    public function hideReview(string $uid, string $item, string $rid, bool $hide, array $b = []): array
     {
         $this->admin($uid);
+        ContextCards::only($b, ['reason']);
+        $why = trim((string) ($b['reason'] ?? ''));
+        if ($why === '' || mb_strlen($why) > 200) throw ApiError::badRequest('BAD_REASON', '까닭을 200자 안으로 적어 주세요');
         foreach ($this->db->all('SELECT order_id FROM kg_mall_reviews WHERE item_id = ?', [$item]) as $r)
-            if (hash('crc32b', $r['order_id']) === $rid) { $this->db->run('UPDATE kg_mall_reviews SET hidden = ? WHERE order_id = ? AND item_id = ?', [(int) $hide, $r['order_id'], $item]); return ['ok' => true]; }
+            if (hash('crc32b', $r['order_id']) === $rid) {
+                $this->db->run('UPDATE kg_mall_reviews SET hidden = ? WHERE order_id = ? AND item_id = ?', [(int) $hide, $r['order_id'], $item]);
+                // 누가 언제 왜 숨겼는지(되돌릴 수 없는 관리 기록)
+                $this->db->run("INSERT INTO kg_admin_audit (ip_hash, action, ok, detail) VALUES ('mall-review', ?, 1, ?)", [$hide ? 'review.hide' : 'review.show', json_encode(['by' => $uid, 'item' => $item, 'review' => $rid, 'reason' => $why], JSON_UNESCAPED_UNICODE)]);
+                return ['ok' => true];
+            }
         throw ApiError::notFound('후기를 찾지 못했어요');
     }
     public function hiddenReviews(string $uid): array

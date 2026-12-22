@@ -469,11 +469,17 @@ $check($r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 1, 'text' => 
 $d = $r($other, 'GET', "/v1/mall/items/$id")[1]; $check((float) $d['product']['stars'] === 4.0 && $d['reviews'][0]['option'] === '큼' && $d['reviews'][0]['photos'] === [$minePhoto], '별점과 옵션 및 사진');
 // 후기: 쓴 사람만 지우고, 관리자는 숨기고 다시 보이게 한다(숨기면 별점에서도 빠짐)
 $rv = $d['reviews'][0]; $check(!$rv['mine'] && $r($buyer, 'GET', "/v1/mall/items/$id")[1]['reviews'][0]['mine'] === true, '내 후기 표시');
-$x1 = $r($other, 'POST', "/v1/mall/items/$id/reviews/{$rv['id']}/remove", []); $x2 = $r($seller, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", []);
+$x1 = $r($other, 'POST', "/v1/mall/items/$id/reviews/{$rv['id']}/remove", []); $x2 = $r($seller, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reason' => '시험']);
 $check($x1[0] === 404 && $x2[0] === 403, '남의 후기는 못 지우고, 관리자만 숨김 ' . json_encode([$x1, $x2, $rv['id']], JSON_UNESCAPED_UNICODE));
-$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", [])[0] === 200 && $r($other, 'GET', "/v1/mall/items/$id")[1]['reviews'] === [] && (int) $r($other, 'GET', "/v1/mall/items/$id")[1]['product']['reviews'] === 0
+$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reason' => '욕설'])[0] === 200 && $r($other, 'GET', "/v1/mall/items/$id")[1]['reviews'] === [] && (int) $r($other, 'GET', "/v1/mall/items/$id")[1]['product']['reviews'] === 0
     && count($r($boss, 'GET', '/v1/mall/review/reviews')[1]['rows']) === 1, '관리자가 숨기면 손님에게 안 보이고 숨긴 목록에 있음');
-$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/show", [])[0] === 200 && count($r($other, 'GET', "/v1/mall/items/$id")[1]['reviews']) === 1, '다시 보이기');
+$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/show", ['reason' => '오해'])[0] === 200 && count($r($other, 'GET', "/v1/mall/items/$id")[1]['reviews']) === 1, '다시 보이기');
+$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reason' => ' '])[1]['code'] === 'BAD_REASON', '숨길 때 까닭 필요');
+$check((int) $db->one("SELECT COUNT(*) n FROM kg_admin_audit WHERE ip_hash = 'mall-review' AND action IN ('review.hide','review.show')")['n'] === 2, '숨기기 기록');
+// 숨긴 후기를 쓴 사람이 지워도 숨김은 남고 같은 주문으로 다시 못 쓴다. 사진도 지운다
+$r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reason' => '광고']);
+$check($r($buyer, 'POST', "/v1/mall/items/$id/reviews/{$rv['id']}/remove", [])[0] === 200 && (int) $db->one('SELECT hidden FROM kg_mall_reviews WHERE item_id = ?', [$id])['hidden'] === 1
+    && $r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 5, 'text' => '다시'])[0] === 403 && !is_file("$dir/$minePhoto") && !$db->one('SELECT 1 FROM kg_mall_photos WHERE file = ?', [basename($minePhoto)]), '숨긴 후기 지우기: 숨김 유지·다시 못 씀·사진 지움');
 
 // 문의
 $r($buyer, 'POST', "/v1/mall/items/$id/ask", ['text' => '비밀 질문', 'secret' => true]);
@@ -490,7 +496,8 @@ $check($r($seller, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[1]['code'
 $talkShop=Kkb\Services\Game::uuid();
 $db->run("INSERT INTO kg_talk_shops VALUES (?,?,?,'test','test',1)",[$talkShop,'!'.$talkShop,$sellerId]);
 $db->run("INSERT INTO kg_shop_orders(shop_id,buyer_id,channel,state,lines_json,total,created_ms,updated_ms,parcel_no) VALUES (?,?,'parcel','shipped','[]',123,1,1,'test')",[$talkShop,$buyerId]);
-$check(($r($buyer,'POST','/v1/me/withdraw',['confirm'=>'탈퇴'])[1]['code']??'')==='ACTIVE_ORDER' && is_file("$dir/$minePhoto"),'진행 중 탈퇴 거절과 사진 유지');
+$keepPhoto = $r($buyer,'POST','/v1/mall/photos',['image'=>$jpg])[1]['src'];
+$check(($r($buyer,'POST','/v1/me/withdraw',['confirm'=>'탈퇴'])[1]['code']??'')==='ACTIVE_ORDER' && is_file("$dir/$keepPhoto"),'진행 중 탈퇴 거절과 사진 유지');
 $db->run("UPDATE kg_shop_orders SET state='done' WHERE shop_id=?",[$talkShop]);
 $check($r($buyer, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[0] === 200 && $stock()['작음'] === 3 && $db->one('SELECT status, user_id, memo FROM kg_mall_orders WHERE id = ?', [$o['id']])['status'] === 'canceled' && !$db->one('SELECT 1 FROM kg_mall_orders WHERE user_id = ?', [$buyerId]), '손님이 탈퇴하면 주문을 취소하고 재고를 돌려줌');
 $check($r($seller, 'POST', '/v1/mall/shop', ['name' => '다른 이름'] + $shop)[1]['status'] === 'PENDING' && $r($other, 'GET', "/v1/mall/items/$id")[0] === 404, '이름을 바꾸면 다시 확인 대기');
