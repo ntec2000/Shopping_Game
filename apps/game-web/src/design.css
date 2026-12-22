@@ -170,3 +170,23 @@ html.kd .k-reps a .e3d { width: 40px; height: 40px; border-radius: 12px; backgro
 html.kd .talk-box .inp:focus-visible { outline: 0; } /* 바깥 둥근 칸만 테두리를 그린다 */
 .k-today { display: inline-block; justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, #f2f2f2); color: #111; font-size: .75rem; font-weight: 700; } .k-today.is-hot { background: #d8f34e; color: #111; }
 .k-hot { display: grid; gap: 8px; } .k-hot ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .k-hot li a { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 8px 12px; border-radius: 14px; background: #d8f34e; color: #111; font-weight: 700; text-decoration: none; }
+
+/* ── 디자인 규칙 v15 (docs/디자인규칙.md). 색·간격·모서리·움직임은 이 변수만 쓴다 ── */
+html.kd {
+  --warm: var(--lime-wash); --warm-ink: var(--lime-ink); --focus: var(--ink);
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+  --r-ctl: 12px; --r-card: 16px; --r-sheet: 22px; --r-pill: 999px;
+  --ease: cubic-bezier(.2, .8, .2, 1); --t-tap: .12s; --t-move: .24s; --t-enter: .36s;
+}
+/* 옆으로 넘기는 줄: 더 있는 쪽 끝을 흐리게 (잘린 것처럼 보이지 않게) */
+html.kd .sx { --fl: 0px; --fr: 28px; mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); scroll-padding-inline: var(--s4); }
+html.kd .sx.sx-start { --fl: 20px; } html.kd .sx.sx-end { --fr: 0px; }
+/* 누르는 느낌: 줄·칸·탭이 살짝 눌린다 */
+html.kd :is(.talk-row, .k-reps a, .lx-tab, .talk-filter, .tabpills a, .chip, .x-games a, .gx-tile) { transition: transform var(--t-tap) var(--ease), background-color var(--t-move) var(--ease); }
+html.kd :is(.talk-row, .k-reps a, .lx-tab, .talk-filter, .tabpills a, .chip, .x-games a):active { transform: scale(.98); }
+html.kd :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html.kd :is(.talk-row, .k-reps a, .lx-tab, .talk-filter, .tabpills a, .chip, .x-games a):active { transform: none; } }
+/* 화면 맨 위 띠(홍보·소식): 본문과 같은 폭, 띠 사이 8px, 본문까지 16px */
+@media (max-width: 1023px) { html.kd .main > .promo { margin: var(--s2) 0 0; } }
+html.kd .main > .xbar__tick-host { margin: var(--s2) 0 var(--s4); }
+html.kd .sh > .pc-pills { margin-inline: 0; padding-inline: 0; } /* 예약 탭 줄: 제목과 같은 선에서 시작 */

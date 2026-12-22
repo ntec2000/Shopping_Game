@@ -1,4 +1,5 @@
 import { companyFooter } from '../market/widgets.ts';
+import { watchScrollRows } from './scrollx.ts';
 import { CO } from '../company.ts';
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
@@ -133,6 +134,6 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, talk ? null : liveBar, tab && (route === '#/talk' || route === '#/friends') ? talkLiveBar() : null, route === '#/' && !TALK ? adCarousel('top') : null, page.el, TALK && route === '#/me' && !talkOnly() ? liveBar : null, talk ? null : adSlot('bottom'), route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, main, tabs));
-  watchFeatures(root);
+  watchFeatures(root); watchScrollRows(root);
   void refreshPoints();
 }

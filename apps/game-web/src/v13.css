@@ -588,3 +588,5 @@ label:has(> input[type='checkbox']) { min-height: 44px; }
 .lx-row .lx-balls { flex: 1; min-width: 0; }
 .lx-list li:has(.lx-why) > b { min-width: 20px; }
 .lx-list li:has(.lx-why) .lx-balls { flex-wrap: nowrap; }
+/* 연두 바탕 위 글자는 늘 검정 (흰 글자는 읽기 어렵다) */
+html .cal-d[aria-pressed='true'], .evday[aria-pressed='true'] small, .evday[aria-pressed='true'] b { color: var(--on-lime); }

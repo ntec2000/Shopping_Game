@@ -1,0 +1,19 @@
+// 테마를 바꿀 수 있게: 색은 변수(design.css·v13.css의 :root/html.kd)로만 쓴다. 화면마다 직접 적은 색이 늘지 않게 막는다.
+// shortcut: 이미 있는 색은 숫자로만 묶어 둠. 줄일 때마다 아래 숫자도 내린다
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LIMIT = { css: 1099, ts: 390 };
+function count(dir: string, ext: string, re: RegExp): number {
+  let n = 0;
+  for (const f of readdirSync(dir)) { const q = join(dir, f); if (statSync(q).isDirectory()) n += count(q, ext, re); else if (q.endsWith(ext)) n += (readFileSync(q, 'utf8').match(re) ?? []).length; }
+  return n;
+}
+test('직접 적은 색이 늘지 않는다', () => {
+  const src = fileURLToPath(new URL('../src', import.meta.url));
+  assert.ok(count(src, '.css', /#[0-9a-fA-F]{3,8}\b/g) <= LIMIT.css, 'CSS에 색을 직접 적지 말고 변수를 쓰세요');
+  assert.ok(count(src, '.ts', /#[0-9a-fA-F]{6}\b/g) <= LIMIT.ts, '화면 코드에 색을 직접 적지 말고 변수를 쓰세요');
+});
