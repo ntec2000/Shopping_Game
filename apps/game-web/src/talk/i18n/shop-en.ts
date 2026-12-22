@@ -8906,4 +8906,10 @@ export const shopEn: Record<string, string> = {
   "가입한 회원": "Members",
   "켜 두면 나와 같은 모임·단톡에 있는 사람에게 추천돼요.": "When on, you're suggested to people in the same groups and group chats.",
   "가입한 모든 회원에게 보이기": "Show me to all members",
+  "가입한 회원의 추천 친구에 나를 보이기 (선택). 사진과 이름만 보이고 전화번호는 보이지 않아요. 언제든 끌 수 있어요.": "Show me in members' friend suggestions (optional). Only your photo and name are shown, never your phone number. You can turn this off anytime.",
+  "추천 친구에 보이기는 저장하지 못했어요. 친구 탭 > 추천 친구에서 다시 골라 주세요.": "Couldn't save your suggestion setting. Please choose again in Friends > Suggested friends.",
+  "내 초대로 가입했어요": "Joined with your invite",
+  "나를 초대한 분이에요": "Invited you",
+  "초대로 이어진 {0}명과 친구가 됐어요.": "You're now friends with {0} people through invites.",
+  "새로 가입했어요": "Just joined",
 };

@@ -79,10 +79,11 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
   const name = inp(old.name, 40, 'name'), phone = inp(old.phone, 20, 'tel', { type: 'tel' }), zip = inp(old.zip, 5, 'postal-code', { inputmode: 'numeric' }), addr = inp(old.addr, 120, 'street-address'), addr2 = inp(old.addr2, 80, 'off');
   const birth = datePick('생년월일', was), bday = () => birth.value();
   const shown = !!readProfileExtra(c.account.get(PUBLIC_PROFILE)).birthday, show = check('친구에게 내 생일을 알릴게요 (선택). 나와 같은 대화방에 있는 사람만 월과 일을 볼 수 있고, 태어난 해는 보이지 않아요.'); show.box.checked = shown;
+  const all = label === '저장' ? null : check('가입한 회원의 추천 친구에 나를 보이기 (선택). 사진과 이름만 보이고 전화번호는 보이지 않아요. 언제든 끌 수 있어요.');
   const find = label === '저장' ? null : check('내 번호로 친구가 나를 찾게 하기 (선택). 내 번호를 저장한 사람의 추천 친구에 내가 나와요. 언제든 끌 수 있어요.'); // 가입할 때만 묻는다. 고치는 곳은 연락처로 친구 찾기
   const ok = check('위 정보를 모으고 쓰는 데 동의해요 (필수)', 'privacy'); ok.box.checked = infoDone(c);
   const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el);
-  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), find?.row ?? null, h('div', { class: 'field' }, '생년월일 (필수)', birth.el), show.row, row('우편번호 (선택)', zip), findAddress((a) => { zip.value = a.zip; addr.value = `${a.road}${a.extra}`; addr2.focus(); }), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
+  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), find?.row ?? null, all?.row ?? null, h('div', { class: 'field' }, '생년월일 (필수)', birth.el), show.row, row('우편번호 (선택)', zip), findAddress((a) => { zip.value = a.zip; addr.value = `${a.road}${a.extra}`; addr2.focus(); }), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
     h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 중복 가입 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
     actBtn(label, 'btn--block', async () => {
       const v = checkInfo({ name: name.value, phone: phone.value, zip: zip.value, addr: addr.value, addr2: addr2.value });
@@ -93,6 +94,7 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
       if (bday() !== was) { const [y, m, d] = bday().split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), m!, d!, y).birthday }); }
       if (show.box.checked !== shown || shown && bday() !== was) try { await shareBirthday(c, show.box.checked ? bday() : ''); } catch { toast('생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.', 'err'); } // 선택 항목이라 가입을 막지 않는다
       await c.setAccount(INFO, { ...v, agreed: TERMS_V, at: Date.now() }); // 마지막에 저장한다: 이 기록이 있으면 다 넣은 것으로 본다
+      if (all) await (await import('../talk/suggest.ts')).setShowAll(c, all.box.checked).catch(() => toast('추천 친구에 보이기는 저장하지 못했어요. 친구 탭 > 추천 친구에서 다시 골라 주세요.', 'err')); // 고른 대로 저장해 두면 친구 탭에서 다시 묻지 않는다
       if (find?.box.checked) await (await import('../talk/phonebook.ts')).setFindable(c, true).catch(() => toast('번호로 찾기는 켜지 못했어요. 나중에 연락처로 친구 찾기에서 켜 주세요.', 'err')); // 선택 항목이라 가입을 막지 않는다. 저장한 이름·번호를 쓰므로 뒤에 한다
       done();
     })];

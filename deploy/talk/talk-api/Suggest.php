@@ -71,11 +71,12 @@ final class Suggest
         if ($method === 'POST') {
             $q = strlen($body) <= 200 ? json_decode($body) : null;
             if (!$q instanceof \stdClass || count(get_object_vars($q)) !== 1 || !is_bool($q->show ?? null)) return self::error(400, 'BAD_REQUEST');
-            LocalHttp::store($this->cfg['rateDir'], 'suggest-all', [], function (array $all) use ($me, $q): array { if ($q->show) $all[$me] = 1; else unset($all[$me]); return $all; });
+            LocalHttp::store($this->cfg['rateDir'], 'suggest-all', [], function (array $all) use ($me, $q): array { if ($q->show) $all[$me] = $all[$me] ?? time(); else unset($all[$me]); return $all; });
             return [200, ['show' => $q->show]];
         }
         if (preg_match('/^(0|[1-9][0-9]{0,5})$/D', $body) !== 1) return self::error(400, 'BAD_REQUEST');
-        $all = array_keys(LocalHttp::store($this->cfg['rateDir'], 'suggest-all', [], fn (array $a): array => $a)); sort($all, SORT_STRING);
+        $on = LocalHttp::store($this->cfg['rateDir'], 'suggest-all', [], fn (array $a): array => $a); $all = array_keys($on);
+        usort($all, fn ($p, $q) => [$on[$q], $p] <=> [$on[$p], $q]); // 최근에 켠 사람(새로 가입한 사람)부터
         $ignored = $mine['m.ignored_user_list']['ignored_users'] ?? [];
         $skip = self::friends($mine) + (is_array($ignored) ? $ignored : []);
         $out = []; $at = (int) $body; $i = $at;
@@ -89,8 +90,8 @@ final class Suggest
             $data = $this->account($id);
             $theirs = $data['m.ignored_user_list']['ignored_users'] ?? [];
             if ($data === null || !is_array($theirs) || array_key_exists($me, $theirs)) continue;
-            $face = $u['avatar_url'] ?? null;
-            $out[] = ['id' => $id, 'name' => mb_substr(is_string($u['displayname'] ?? null) ? $u['displayname'] : '', 0, 40),
+            $face = $u['avatar_url'] ?? null; $made = is_int($u['creation_ts'] ?? null) ? $u['creation_ts'] : 0;
+            $out[] = ['id' => $id, 'joined' => $made > 99999999999 ? intdiv($made, 1000) : $made, 'name' => mb_substr(is_string($u['displayname'] ?? null) ? $u['displayname'] : '', 0, 40),
                 'avatar' => is_string($face) && preg_match('#^mxc://[A-Za-z0-9.\-:]+/[A-Za-z0-9_\-]+$#D', $face) === 1 ? $face : null];
         }
         return [200, ['people' => $out, 'next' => $i < count($all) ? $i : null]];

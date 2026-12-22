@@ -92,8 +92,11 @@ try {
     $check($mem() === [200, ['people' => [], 'next' => null]], '아무도 켜지 않으면 비어 있음');
     $check($on($a, true) === [200, ['show' => true]] && $on($b, true)[0] === 200 && $on($c, true)[0] === 200 && $on($me, true)[0] === 200, '켜기 저장');
     $users[$a]['displayname'] = '가'; $users[$a]['avatar_url'] = 'mxc://example.test/abc'; $users[$b]['avatar_url'] = 'https://evil.test/x.png';
-    $check($mem() === [200, ['people' => [['id' => $a, 'name' => '가', 'avatar' => 'mxc://example.test/abc'], ['id' => $b, 'name' => '', 'avatar' => null], ['id' => $c, 'name' => '', 'avatar' => null]], 'next' => null]], '켠 회원만, 나는 빼기, 사진 주소 검사');
+    $check($mem() === [200, ['people' => [['id' => $a, 'joined' => 0, 'name' => '가', 'avatar' => 'mxc://example.test/abc'], ['id' => $b, 'joined' => 0, 'name' => '', 'avatar' => null], ['id' => $c, 'joined' => 0, 'name' => '', 'avatar' => null]], 'next' => null]], '켠 회원만, 나는 빼기, 사진 주소 검사');
     $on($b, false); $check(array_column($mem()[1]['people'], 'id') === [$a, $c], '끄면 빠짐');
+    $users[$c]['creation_ts'] = 1700000000000; $check($mem()[1]['people'][1]['joined'] === 1700000000, '가입 시각(밀리초도 초로)');
+    $f = $dir . '/suggest-all.json'; $j = json_decode(file_get_contents($f), true); $j[$c] = $j[$a] + 50; file_put_contents($f, json_encode($j));
+    $check(array_column($mem()[1]['people'], 'id') === [$c, $a], '최근에 켠 사람부터');
     $data[$me]['com.kkakkabatalk.friends']['friends'][$a] = []; $data[$c]['m.ignored_user_list']['ignored_users'][$me] = [];
     $check($mem()[1]['people'] === [], '친구·나를 차단 제외');
     unset($data[$me]['com.kkakkabatalk.friends'], $data[$c]['m.ignored_user_list']); $data[$me]['m.ignored_user_list']['ignored_users'][$a] = []; $users[$c]['suspended'] = true;

@@ -9742,4 +9742,10 @@ export const shopVi: Record<string, string> = {
   "가입한 회원": "Thành viên",
   "켜 두면 나와 같은 모임·단톡에 있는 사람에게 추천돼요.": "Khi bật, bạn được gợi ý cho người trong cùng nhóm và nhóm chat.",
   "가입한 모든 회원에게 보이기": "Hiện cho mọi thành viên",
+  "가입한 회원의 추천 친구에 나를 보이기 (선택). 사진과 이름만 보이고 전화번호는 보이지 않아요. 언제든 끌 수 있어요.": "Hiện tôi trong gợi ý kết bạn của thành viên (tùy chọn). Chỉ hiện ảnh và tên, không hiện số điện thoại. Có thể tắt bất cứ lúc nào.",
+  "추천 친구에 보이기는 저장하지 못했어요. 친구 탭 > 추천 친구에서 다시 골라 주세요.": "Không lưu được cài đặt hiện trong gợi ý. Hãy chọn lại ở Bạn bè > Gợi ý kết bạn.",
+  "내 초대로 가입했어요": "Đã tham gia qua lời mời của bạn",
+  "나를 초대한 분이에요": "Người đã mời bạn",
+  "초대로 이어진 {0}명과 친구가 됐어요.": "Bạn đã kết bạn với {0} người qua lời mời.",
+  "새로 가입했어요": "Mới tham gia",
 };

@@ -22,6 +22,7 @@ $http = function (string $m, string $url, string $tok, ?array $d) use (&$users, 
     if (str_contains($p, '/suspend/')) { $users[$n][1] = $d['suspend']; return [200, []]; }
     if (str_ends_with($p, '/joined_rooms')) return [200, ['joined_rooms' => $member[$n] ?? []]];
     if (str_ends_with($p, '/login')) return [200, ['access_token' => "as-token-$n"]];
+    if (str_contains($p, '/v2/users?')) return [200, ['users' => array_map(fn ($u) => ['name' => $id($u)], array_keys($users))]];
     return [200, ['name' => $id($n), 'creation_ts' => $users[$n][0], 'suspended' => $users[$n][1]]];
 };
 $t = $now;
@@ -65,6 +66,12 @@ $g2 = $run('chief', ['do' => 'make', 'room' => $room, 'max' => 9, 'days' => 7])[
 $check($run('boss', ['do' => 'stop', 'code' => $g2])[0] === 404 && !in_array($g2, array_column($run('boss', ['do' => 'list'])[1]['codes'], 'code'), true), '남의 코드도 안 보임');
 $t += 61; $check(TwoStep::check($dir, $id('boss'), 'user-token-boss', TwoStep::code($key, intdiv($t, 30)), $t) === 'ok' && $run('boss', ['do' => 'make', 'max' => 5, 'days' => 7])[0] === 200 && $run('boss', ['do' => 'stop', 'code' => $g2])[0] === 200, '숫자를 맞히면 다시 씀');
 $users['late'] = [$now, true]; $t += 86400; $check($run('late', ['do' => 'use', 'code' => $c2])[0] === 404, '날짜가 지난 코드');
+// 누가 누구를 초대했는지: 초대한 사람에게는 mine, 들어온 사람에게는 by. 예전 가입은 코드의 해시로 찾는다
+$j = fn (string $u) => $run($u, ['do' => 'joined'])[1]['people'];
+$check(in_array(['id' => $id('new2'), 'at' => $j('boss')[0]['at'], 'how' => 'mine'], $j('boss'), true) && $j('new2')[0]['id'] === $id('boss') && $j('new2')[0]['how'] === 'by', '초대한 사람과 들어온 사람이 서로 보임');
+$inv = json_decode(file_get_contents("$dir/invites.json"), true); $inv['joins'] = []; $inv['codes']['OLDX2345'] = ['by' => $id('boss'), 'room' => null, 'max' => 5, 'until' => $t + 99999, 'used' => [substr(hash('sha256', $id('chief')), 0, 16) => $now - 5000]]; file_put_contents("$dir/invites.json", json_encode($inv));
+$check(in_array($id('chief'), array_column($j('boss'), 'id'), true) && in_array($id('boss'), array_column($j('chief'), 'id'), true), '예전 가입도 코드에 남은 표시로 찾음');
+$check(!array_filter($j('boss'), fn ($x) => $x['id'] === $id('boss')) && $run('nobody2', ['do' => 'joined'])[0] === 401, '나는 빼고, 모르는 토큰은 거절');
 $same = fn (string $q) => (new Invites($cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer user-token-late'], $q, '10.0.0.9', $t + 600)[0];
 for ($i = 0; $i < 5; $i++) $same('{"do":"use","code":"ABCD2345"}');
 $check($same('{"do":"use","code":"ABCD2345"}') === 429, '코드 맞히기는 1분 5번까지');

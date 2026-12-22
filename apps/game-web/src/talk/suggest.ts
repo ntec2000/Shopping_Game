@@ -7,8 +7,9 @@ import { befriend, blockedOf, friendsOf, saveFriends } from './friends.ts';
 import { maybeFriends } from './people-more.ts';
 import { savePublicProfile } from './profile-extra-data.ts';
 import { others, type MatrixClient } from './matrix.ts';
-import { actBtn, avatar, message } from './session.ts';
+import { actBtn, avatar, client, message } from './session.ts';
 import { addContacts, contactFriends } from './phone-sync.ts';
+import { invited, syncInvites } from './invited.ts';
 
 /** 남이 '나를 추천에 보이기'를 끈 표시(공개 프로필). 없으면 보인다 */
 export const noSuggest = (extra: unknown) => !!extra && typeof extra === 'object' && (extra as { nosuggest?: unknown }).nosuggest === true;
@@ -18,11 +19,11 @@ const ids = (v: unknown, key: string) => { const a = (v as Record<string, unknow
 
 const ALL = '가입한 회원이 추천 친구에서 나를 볼 수 있어요. 사진, 이름, 추천한 까닭만 보이고 전화번호와 아이디는 보이지 않아요.';
 const nameOf = (c: MatrixClient, id: string) => c.profile(id).then((p) => ({ name: p.name || '까까바톡 회원', avatar: p.avatar }), () => ({ name: '까까바톡 회원', avatar: undefined as string | undefined }));
-type Person = { id: string; name: string; avatar?: string };
+type Person = { id: string; name: string; avatar?: string; joined?: number };
 /** 공개를 켠 가입 회원을 20명씩(서버가 사진·이름만 준다). 서버가 없거나 실패하면 빈 목록 */
 export const members = async (c: MatrixClient, from = 0): Promise<{ people: Person[]; next: number | null }> => {
   const r = await api(c, `members.php?from=${from}`).catch(() => null), v = r?.ok ? await r.json().catch(() => null) as { people?: unknown; next?: unknown } | null : null;
-  const people = Array.isArray(v?.people) ? (v.people as Record<string, unknown>[]).filter((x) => typeof x?.id === 'string').map((x) => ({ id: x.id as string, name: typeof x.name === 'string' && x.name ? x.name : '까까바톡 회원', avatar: typeof x.avatar === 'string' ? x.avatar : undefined })) : [];
+  const people = Array.isArray(v?.people) ? (v.people as Record<string, unknown>[]).filter((x) => typeof x?.id === 'string').map((x) => ({ id: x.id as string, name: typeof x.name === 'string' && x.name ? x.name : '까까바톡 회원', avatar: typeof x.avatar === 'string' ? x.avatar : undefined, joined: typeof x.joined === 'number' ? x.joined : 0 })) : [];
   return { people, next: typeof v?.next === 'number' ? v.next : null };
 };
 /** '모든 회원 추천'에 나를 보일지: 서버 목록에 넣고 빼고, 한 번 답한 것을 공개 프로필에 남긴다 */
@@ -32,19 +33,26 @@ export async function setShowAll(c: MatrixClient, on: boolean) {
   await savePublicProfile(c, { ...(c.me?.extra as Record<string, unknown> | undefined), suggestAll: on });
 }
 
+const newbie = (p: Person) => (p.joined ?? 0) * 1000 > Date.now() - 7 * 86400000 ? '새로 가입했어요' : '까까바톡 회원이에요';
+let topBox: HTMLElement | null = null, ticking = false;
+/** 앱이 열려 있으면 5분마다 초대로 이어진 사람과 추천을 새로 본다(친구 탭이 보이면 바로 바뀐다) */
+const tick = (c: MatrixClient) => { if (ticking) return; ticking = true; window.setInterval(() => { if (document.visibilityState !== 'visible' || client !== c) return; void syncInvites(c, true).then(() => { if (topBox?.isConnected) void topSuggest(c, topBox, true); }); }, 300000); };
 let topCache: { me: string; at: number; list: { id: string; why: string; p?: Person }[] } | null = null;
 /** 친구 탭 위쪽 추천 친구 다섯 명: 나를 추가한 회원, 연락처, 같은 방·함께 아는 친구, 공개를 켠 회원 순서 */
 export async function topSuggest(c: MatrixClient, box: HTMLElement, fresh = false) {
+  topBox = box; tick(c);
   const me = c.session.userId, d = friendsOf(c), no = new Set([...blockedOf(c), ...(d.skip ?? []), ...Object.keys(d.gone ?? {})]);
   const ok = (id: string) => id !== me && !d.friends[id] && !no.has(id);
   if (fresh || !topCache || topCache.me !== me || Date.now() - topCache.at > 600000) {
     const out: { id: string; why: string; p?: Person }[] = [], push = (id: string, why: string, p?: Person) => { if (out.length < 8 && !out.some((x) => x.id === id)) out.push({ id, why, p }); };
+    await syncInvites(c);
+    for (const x of invited) push(x.id, x.why);
     const r = await api(c, 'added-me.php').catch(() => null);
     for (const id of (r?.ok ? ids(await r.json().catch(() => null), 'ids') : null) ?? []) push(id, '나를 친구로 추가했어요');
     for (const x of contactFriends(c)) push(x.id, '내 연락처에 있어요');
     const near = maybeFriends(c, 10), chk = near.length ? await api(c, 'suggest-ok.php', { ids: near.map((x) => x.id) }).catch(() => null) : null, keep = chk?.ok ? new Set(ids(await chk.json().catch(() => null), 'ok') ?? []) : null;
     for (const x of near) if (keep ? keep.has(x.id) : !chk || chk.status === 404 || chk.status === 503) push(x.id, x.why);
-    if (out.length < 5) for (const p of (await members(c)).people) push(p.id, '까까바톡 회원이에요', p);
+    if (out.length < 5) for (const p of (await members(c)).people) push(p.id, newbie(p), p);
     topCache = { me, at: Date.now(), list: out };
   }
   const list = topCache.list.filter((x) => ok(x.id)).slice(0, 5);
@@ -101,7 +109,7 @@ export function openSuggest(c: MatrixClient) {
   const more = async () => {
     if (next === null) return; const r = await members(c, next); next = r.next;
     const d = friendsOf(c), blocked = new Set(blockedOf(c)), show = r.people.filter((p) => !d.friends[p.id] && !blocked.has(p.id) && !d.gone?.[p.id]);
-    const rows = show.map((p) => h('li', { class: 'talk-row' }, avatar(p.name, p.avatar, p.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p.name)), h('small', {}, '까까바톡 회원이에요')), add(p.id)));
+    const rows = show.map((p) => h('li', { class: 'talk-row' }, avatar(p.name, p.avatar, p.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(p.name)), h('small', {}, newbie(p))), add(p.id)));
     if (!all.firstChild && (rows.length || next !== null)) all.append(h('h3', { class: 'x-h' }, '가입한 회원'), h('ul', { class: 'talk-list' }));
     all.querySelector('ul')?.append(...rows); all.querySelector('.add-more-btn')?.remove();
     if (next !== null) all.append(actBtn('더 보기', 'btn--ghost btn--block add-more-btn', more));

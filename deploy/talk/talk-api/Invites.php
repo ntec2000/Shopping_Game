@@ -26,7 +26,7 @@ final class Invites
             if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요')];
             if (!LocalHttp::localUrl($this->cfg['synapse']) || (string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 2000 ? json_decode($body, true) : null; $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['enter', 'use', 'make', 'list', 'stop'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['enter', 'use', 'make', 'list', 'stop', 'joined'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!$this->rate('ip:' . $ip, 60, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -34,7 +34,7 @@ final class Invites
             $me = $who['user_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !str_ends_with($me, ':' . $this->cfg['serverName'])) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!$this->rate($do === 'use' ? 'use:' . $me : 'me:' . $me, $do === 'use' ? 5 : 30, $now)) return self::slow();
-            return match ($do) { 'enter' => [200, ['in' => $this->enter($me, $now)]], 'use' => $this->useCode($me, $q, $now), 'make' => $this->make($me, $m[1], $q, $now), 'list' => $this->list($me, $m[1], $q, $now), 'stop' => $this->stop($me, $m[1], $q, $now) };
+            return match ($do) { 'enter' => [200, ['in' => $this->enter($me, $now)]], 'use' => $this->useCode($me, $q, $now), 'make' => $this->make($me, $m[1], $q, $now), 'list' => $this->list($me, $m[1], $q, $now), 'stop' => $this->stop($me, $m[1], $q, $now), 'joined' => $this->joined($me) };
         } catch (\Throwable $t) {
             error_log('[talk-api] invite 실패: ' . get_class($t)); // 메시지에 토큰이 섞일 수 있어 종류만 남긴다
             return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
@@ -59,10 +59,11 @@ final class Invites
         if ($code === null) return $no;
         if (isset(Desk::read($this->cfg['dir'])['stopped'][$me])) return [403, self::err('STOPPED', '이용이 정지된 계정이에요.')];
         $in = $this->enter($me, $now); $key = substr(hash('sha256', $me), 0, 16); $got = null; $why = null;
-        $this->edit(function (array $x) use ($code, $key, $in, $now, &$got, &$why) {
+        $this->edit(function (array $x) use ($code, $key, $in, $now, $me, &$got, &$why) {
             $c = $x['codes'][$code] ?? null; $got = null;
             if ($c === null || $c['until'] <= $now || (!isset($c['used'][$key]) && count($c['used']) >= $c['max'])) return $x;
             if (!$in && !$this->isAdmin($c['by'])) { $why = 'ADMIN'; return $x; }
+            if (!isset($c['used'][$key]) && $c['by'] !== $me) $x['joins'] = array_slice([...($x['joins'] ?? []), [$c['by'], $me, $now]], -5000); // 누가 누구를 초대했는지(서로 친구로 잇는 데만 쓴다)
             $got = $c; $x['codes'][$code]['used'][$key] = $now; return $x;
         });
         if ($got === null) return $why === null ? $no : [403, self::err('NEED_ADMIN_CODE', '이 코드로는 가입할 수 없어요. 운영자가 준 초대 코드를 넣어 주세요.')];
@@ -99,6 +100,31 @@ final class Invites
         foreach ($this->read()['codes'] as $k => $c) if ($c['until'] > $now && ($all || $c['by'] === $me) && ($room === null || $c['room'] === $room)) $out[] = ['code' => (string) $k, 'by' => $c['by'], 'room' => $c['room'], 'max' => $c['max'], 'used' => count($c['used']), 'until' => $c['until'], 'joins' => $this->isAdmin($c['by'])];
         return [200, ['codes' => array_reverse($out)]];
     }
+    /** 내 초대로 들어온 사람(mine)과 나를 초대한 사람(by). 기록이 없던 예전 가입은 코드에 남은 가입 표시(아이디 해시)로 찾는다 */
+    private function joined(string $me): array
+    {
+        $x = $this->read(); $h = fn (string $id) => substr(hash('sha256', $id), 0, 16); $key = $h($me); $out = []; $hashes = [];
+        foreach ($x['joins'] ?? [] as $j) {
+            if (!is_array($j) || count($j) !== 3) continue; [$by, $who, $at] = $j;
+            if ($by === $me && is_string($who)) $out[$who] = ['id' => $who, 'at' => (int) $at, 'how' => 'mine'];
+            elseif ($who === $me && is_string($by)) $out[$by] ??= ['id' => $by, 'at' => (int) $at, 'how' => 'by'];
+        }
+        foreach ($x['codes'] as $c) {
+            if ($c['by'] !== $me && isset($c['used'][$key])) $out[$c['by']] ??= ['id' => $c['by'], 'at' => (int) $c['used'][$key], 'how' => 'by'];
+            if ($c['by'] === $me) foreach ($c['used'] as $k => $at) $hashes[$k] = (int) $at;
+        }
+        foreach ($out as $o) unset($hashes[$h($o['id'])]);
+        unset($hashes[$key]);
+        for ($from = 0; $hashes && $from < 1000; $from += 100) { // 남은 해시는 회원 목록에서 맞춰 본다(최대 1,000명)
+            [$s, $r] = $this->admin('GET', '/v2/users?from=' . $from . '&limit=100&guests=false&deactivated=false&order_by=name&dir=f');
+            if ($s !== 200 || !is_array($r['users'] ?? null)) throw new RuntimeException('MATRIX');
+            foreach ($r['users'] as $u) { $id = $u['name'] ?? null; if (is_string($id) && isset($hashes[$h($id)])) { $out[$id] = ['id' => $id, 'at' => $hashes[$h($id)], 'how' => 'mine']; unset($hashes[$h($id)]); } }
+            if (count($r['users']) < 100) break;
+        }
+        unset($out[$me]);
+        return [200, ['people' => array_values($out)]];
+    }
+
     private function stop(string $me, string $token, array $q, int $now): array
     {
         $code = self::code($q['code'] ?? null); $all = $this->isAdmin($me) && $this->proved($me, $token, $now); $ok = false;

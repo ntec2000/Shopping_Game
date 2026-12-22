@@ -9742,4 +9742,10 @@ export const shopFil: Record<string, string> = {
   "가입한 회원": "Mga miyembro",
   "켜 두면 나와 같은 모임·단톡에 있는 사람에게 추천돼요.": "Kapag naka-on, imumungkahi ka sa mga taong nasa parehong grupo at group chat.",
   "가입한 모든 회원에게 보이기": "Ipakita ako sa lahat ng miyembro",
+  "가입한 회원의 추천 친구에 나를 보이기 (선택). 사진과 이름만 보이고 전화번호는 보이지 않아요. 언제든 끌 수 있어요.": "Ipakita ako sa mga mungkahing kaibigan ng mga miyembro (opsyonal). Larawan at pangalan lang ang ipinapakita, hindi ang numero ng telepono. Puwede mo itong i-off anumang oras.",
+  "추천 친구에 보이기는 저장하지 못했어요. 친구 탭 > 추천 친구에서 다시 골라 주세요.": "Hindi na-save ang setting ng mungkahi. Pakipili muli sa Mga Kaibigan > Mga mungkahing kaibigan.",
+  "내 초대로 가입했어요": "Sumali gamit ang iyong imbitasyon",
+  "나를 초대한 분이에요": "Ang nag-imbita sa iyo",
+  "초대로 이어진 {0}명과 친구가 됐어요.": "Kaibigan mo na ang {0} tao sa pamamagitan ng imbitasyon.",
+  "새로 가입했어요": "Bagong sali",
 };
