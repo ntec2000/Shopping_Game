@@ -79,16 +79,18 @@ final class Campaigns
         return $this->listing($shop);
     }
     /** 광고로 쓸 수 없는 말(대화 속 광고와 검색 광고 모두). 띄어쓰기를 빼고 본다 */
-    private const SENSITIVE=['도박','카지노','바카라','토토','슬롯','배팅','베팅','대출','사채','급전','대부','코인리딩','리딩방','주식리딩','성인','야동','조건만남','마약','대마','필로폰','비아그라','시알리스','처방전없','담배','전자담배','술','주류','총기','불법','자살','다이어트약','환전','상품권매입','카드깡'];
+    private const SENSITIVE=['도박','카지노','까지노','바카라','토토','파워볼','슬롯','배팅','베팅','대출','사채','급전','대부','코인리딩','리딩방','주식리딩','성인용품','성인영상','성인사이트','성인방송','성인만화','성인물','야동','조건만남','마약','대마','필로폰','비아그라','시알리스','처방전없','담배','전자담배','술','주류','총기','불법','자살','다이어트약','환전','상품권매입','카드깡'];
     /** 금지어 안에 든 보통 낱말: 먼저 지우고 본다('미술'의 술, '대부분'의 대부) */
-    private const ALLOW=['미술','기술','예술','수술','마술','학술','무술','술래','상술','대부분','대부도','성인병','성인반','성인영어','성인발레','성인수영'];
+    private const ALLOW=['미술','기술','예술','수술','마술','학술','무술','술래','상술','전술','화술','요술','검술','의술','저술','서술','논술','진술','시술','입술','대부분','대부도','대마도','토토로'];
     private const SENSITIVE_EN=['casino','gambl','betting','baccarat','slot','loan','porn','xxx','viagra','cialis','weed','cannabis','marijuana','escort'];
     public static function sensitive(string $text): bool
     {
-        $t=preg_replace('/[^\p{L}\p{N}]+/u','',mb_strtolower($text))??''; // 띄어쓰기·점·기호로 쪼갠 말('카.지.노')도 잡는다
-        if (preg_match('/1[89]금|19세|미성년/u',$t)) return true;
-        $t=str_replace(self::ALLOW,'',$t);
-        foreach ([...self::SENSITIVE,...self::SENSITIVE_EN] as $w) if (str_contains($t,$w)) return true;
+        $t=preg_replace('/[^\p{L}\p{N}]+/u','',mb_strtolower(mb_convert_kana($text,'a')))??''; // 전각 글자를 반각으로, 띄어쓰기·점·기호로 쪼갠 말('카.지.노')도 잡는다
+        if (preg_match('/19금|19세/u',$t)) return true; // 18금은 금 순도(목걸이)라 막지 않는다
+        foreach ([$t, preg_replace('/\p{N}+/u','',$t)??''] as $v) { // 숫자를 끼운 말('카1지1노')도 본다
+            $v=str_replace(self::ALLOW,'',$v);
+            foreach ([...self::SENSITIVE,...self::SENSITIVE_EN] as $w) if (str_contains($v,$w)) return true;
+        }
         return false;
     }
     /** 승인된 광고를 대화 속 광고 목록에 넣는다: 가게 화면으로만 간다(밖으로 가는 주소는 쓰지 않음) */

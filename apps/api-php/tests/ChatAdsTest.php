@@ -43,7 +43,8 @@ try {
     // 판매자가 신청하고 관리자가 승인한 키워드 광고가 대화 속 광고 목록에 들어간다
     $check(\Kkb\Services\Campaigns::sensitive('급 전 대출') && \Kkb\Services\Campaigns::sensitive('카지노 쿠폰') && !\Kkb\Services\Campaigns::sensitive('수제 돈가스'), '민감한 말 막기(띄어써도)');
     foreach (['casino 쿠폰','카.지.노','19금 영상','Online Gambling','성인용품'] as $w) $check(\Kkb\Services\Campaigns::sensitive($w), "금지어 막기: $w");
-    foreach (['미술 학원','기술 상담','대부분 할인','예술의 전당 근처','성인 영어 회화','슬로우 커피'] as $w) $check(!\Kkb\Services\Campaigns::sensitive($w), "보통 말은 통과: $w");
+    foreach (['카1지1노','까지노','파워볼','ｃａｓｉｎｏ'] as $w) $check(\Kkb\Services\Campaigns::sensitive($w), "금지어 막기: $w");
+    foreach (['미술 학원','기술 상담','대부분 할인','예술의 전당 근처','성인 영어 회화','슬로우 커피','18금 목걸이','대마도 여행','입술 보호제','토토로 인형','전술 게임','성인 피아노','미성년자 할인'] as $w) $check(!\Kkb\Services\Campaigns::sensitive($w), "보통 말은 통과: $w");
     $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES ('stestshop000001', ?, 'APPROVED', '{}')", [$a]);
     $db->run("INSERT INTO kg_campaigns (id, shop, title, url, keywords, cpc, daily_limit, state) VALUES (?, 'stestshop000001', '골목 돈가스', '#/mall', ?, 10, 100, 'pending'), (?, 'stestshop000001', '카지노 쿠폰', '#/mall', ?, 10, 100, 'active')",
         [str_repeat('a', 32), json_encode(['돈가스', '점심'], JSON_UNESCAPED_UNICODE), str_repeat('b', 32), json_encode(['쿠폰'], JSON_UNESCAPED_UNICODE)]);
