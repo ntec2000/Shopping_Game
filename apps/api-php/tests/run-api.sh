@@ -110,3 +110,4 @@ php tests/DesignTest.php
 php tests/RichTest.php
 php tests/AccessTest.php
 php tests/ChatAdsTest.php
+php tests/ActivityEventsTest.php

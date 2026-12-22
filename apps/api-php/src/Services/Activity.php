@@ -89,6 +89,40 @@ final class Activity
         return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '톡 글 포인트', "talkmsg:$uid:$minute"));
     }
 
+    /** 한 사람이 1분에 받을 수 있는 수: 작은 활동은 10번, 10P짜리는 3번, 큰 것은 1번(사람이 하는 빠르기) */
+    private static function perMinute(int $base): int { return $base <= 3 ? 10 : ($base <= 10 ? 3 : 1); }
+    private const ONCE = ['profile'];
+    /** 오늘 두 배인 활동: 날짜로 정해 누구에게나 같다 */
+    private function hot(string $day): array
+    {
+        $kinds = array_values(array_filter(array_keys($this->cfg->get('events')), fn ($k) => $k !== 'hot'));
+        usort($kinds, fn ($a, $b) => crc32("$day:$a") <=> crc32("$day:$b"));
+        return array_slice($kinds, 0, max(0, min(10, (int) $this->cfg->get('events.hot'))));
+    }
+    public function events(string $uid): array
+    {
+        $this->linked($uid);
+        $hot = $this->hot(Db::kstDay($this->db->nowMs())); $rows = [];
+        foreach ($this->cfg->get('events') as $k => $v) if ($k !== 'hot') $rows[] = ['id' => $k, 'points' => (int) $v * (in_array($k, $hot, true) ? 2 : 1), 'hot' => in_array($k, $hot, true)];
+        return ['rows' => $rows];
+    }
+    /** 활동 하나(좋아요, 댓글, 1촌 등). ref는 기기가 만든 그 일의 번호(같은 일은 한 번). 글·상대는 받지 않는다 */
+    public function event(string $uid, array $body): array
+    {
+        ContextCards::only($body, ['kind', 'ref', 'short']);
+        $table = $this->cfg->get('events'); $kind = $body['kind'] ?? null;
+        if (!is_string($kind) || $kind === 'hot' || !isset($table[$kind])) throw ApiError::badRequest('INVALID_REQUEST', '없는 활동이에요');
+        $ref = in_array($kind, self::ONCE, true) ? 'once' : ($body['ref'] ?? null);
+        if (!is_string($ref) || ($ref !== 'once' && !preg_match('/^[a-z0-9]{16,64}$/D', $ref))) throw ApiError::badRequest('INVALID_REQUEST', '활동 식별값을 확인하세요.');
+        if (array_key_exists('short', $body) && ($kind !== 'post' || !is_bool($body['short']))) throw ApiError::badRequest('INVALID_REQUEST', '활동 내용을 확인하세요.');
+        $this->linked($uid, true);
+        $base = max(0, min(1000, (int) $table[$kind])); $now = $this->db->nowMs();
+        $points = ($body['short'] ?? false) ? min($base, 1) : $base * (in_array($kind, $this->hot(Db::kstDay($now)), true) ? 2 : 1);
+        $recent = (int) $this->db->one('SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE ? AND created_at > FROM_UNIXTIME(? / 1000)', [$uid, "evt:$uid:$kind:%", $now - 60000])['n'];
+        if ($recent >= self::perMinute($base)) $points = 0;
+        return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', "evt:$uid:$kind:$ref", $now));
+    }
+
     private function ad(array $body): string
     {
         ContextCards::only($body, ['id']);

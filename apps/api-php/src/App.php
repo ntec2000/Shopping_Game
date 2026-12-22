@@ -401,6 +401,8 @@ final class App
             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
             ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
             ['POST', '#^/v1/activity/talk$#D', fn ($u) => $this->activity->talk($u, $body())],
+            ['GET', '#^/v1/activity/events$#D', fn ($u) => $this->activity->events($u)],
+            ['POST', '#^/v1/activity/event$#D', fn ($u) => $this->activity->event($u, $body())],
             ['POST', '#^/v1/activity/ad-(shown|start|done)$#D', fn ($u, $k, $a) => match ($a) { 'shown' => $this->activity->adShown($u, $body()), 'start' => $this->activity->adStart($u, $body()), default => $this->activity->adDone($u, $body()) }],
             ['GET', '#^/v1/goals/daily$#', fn ($u) => $this->goals->daily($u)],
             ['POST', '#^/v1/goals/daily/claim$#', fn ($u) => $this->goals->claimDaily($u, $body())],

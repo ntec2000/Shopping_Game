@@ -30,7 +30,7 @@ final class Admin
 
     /** 관리자가 바꿀 수 있는 정책 값과 범위 */
     private const POLICY = [
-        'activity.points'=>[0,1000], 'talk.msgPoints'=>[0,100], 'ctxAd.showPoints'=>[0,1000], 'ctxAd.viewPoints'=>[0,10000], 'ctxAd.viewSeconds'=>[3,60], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
+        'activity.points'=>[0,1000], 'talk.msgPoints'=>[0,100], 'events.like'=>[0,1000], 'events.chonAsk'=>[0,1000], 'events.visit'=>[0,1000], 'events.comment'=>[0,1000], 'events.share'=>[0,1000], 'events.browse'=>[0,1000], 'events.media'=>[0,1000], 'events.post'=>[0,1000], 'events.chon'=>[0,1000], 'events.friend'=>[0,1000], 'events.blog'=>[0,1000], 'events.profile'=>[0,1000], 'events.invite'=>[0,1000], 'events.gotLike'=>[0,1000], 'events.gotComment'=>[0,1000], 'events.gotShare'=>[0,1000], 'events.likes10'=>[0,1000], 'events.likes50'=>[0,1000], 'events.likes100'=>[0,1000], 'events.hot'=>[0,10], 'ctxAd.showPoints'=>[0,1000], 'ctxAd.viewPoints'=>[0,10000], 'ctxAd.viewSeconds'=>[3,60], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
@@ -100,15 +100,17 @@ final class Admin
             if ($m === 'GET') {
                 $policy = Config::load($this->db);
                 return [200, ['points'=>$policy->get('activity.points'), 'dayCap'=>$policy->get('daily.caps.activity'), 'msgPoints'=>$policy->get('talk.msgPoints'),
-                    'adShow'=>$policy->get('ctxAd.showPoints'), 'adView'=>$policy->get('ctxAd.viewPoints'), 'adSeconds'=>$policy->get('ctxAd.viewSeconds')]];
+                    'adShow'=>$policy->get('ctxAd.showPoints'), 'adView'=>$policy->get('ctxAd.viewPoints'), 'adSeconds'=>$policy->get('ctxAd.viewSeconds'), 'events'=>$policy->get('events')]];
             }
             if ($m === 'POST') {
                 $body = $b();
-                ContextCards::only($body, ['points','dayCap','msgPoints','adShow','adView','adSeconds']);
+                ContextCards::only($body, ['points','dayCap','msgPoints','adShow','adView','adSeconds','events']);
+                $ev = is_array($body['events'] ?? null) ? $body['events'] : [];
+                foreach (array_keys($ev) as $k) if (!is_string($k) || !array_key_exists($k, Config::DEFAULTS['events'])) throw ApiError::badRequest('INVALID_REQUEST', '없는 활동이에요');
                 // 기존 정책 저장에서 범위 검사, 설정 잠금, 감사 기록을 함께 처리한다.
                 $this->savePolicy(['values'=>['activity.points'=>$body['points'] ?? null,
                     'daily.caps.activity'=>$body['dayCap'] ?? null] + array_filter(['talk.msgPoints'=>$body['msgPoints'] ?? null, 'ctxAd.showPoints'=>$body['adShow'] ?? null,
-                    'ctxAd.viewPoints'=>$body['adView'] ?? null, 'ctxAd.viewSeconds'=>$body['adSeconds'] ?? null], fn ($v) => $v !== null)]);
+                    'ctxAd.viewPoints'=>$body['adView'] ?? null, 'ctxAd.viewSeconds'=>$body['adSeconds'] ?? null] + array_combine(array_map(fn ($k) => "events.$k", array_keys($ev)), array_values($ev)), fn ($v) => $v !== null)]);
                 return [200, $body];
             }
         }
