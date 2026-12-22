@@ -7,7 +7,7 @@ export const FACE = {
   browL: [276, 283, 282, 295, 285, 300, 293, 334, 296, 336],
   browR: [46, 53, 52, 65, 55, 70, 63, 105, 66, 107],
   lips: [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185],
-  top: 10, chin: 152, cheekL: 454, cheekR: 234, eyeOutL: 263, eyeOutR: 33, eyeInL: 362, eyeInR: 133, nose: 1, blushL: 280, blushR: 50,
+  top: 10, chin: 152, cheekL: 454, cheekR: 234, eyeOutL: 263, eyeOutR: 33, eyeInL: 362, eyeInR: 133, nose: 1, blushL: 280, blushR: 50, earL: 361, earR: 132,
   jaw: [172, 136, 150, 397, 365, 379],
 } as const;
 
@@ -20,13 +20,17 @@ export interface Spot { x: number; y: number; size: number; rot: number }
 export function decorSpots(kind: string, e: string, p: Pt[]): Spot[] {
   const fw = dist(p[FACE.cheekL]!, p[FACE.cheekR]!), eyeL = p[FACE.eyeOutL]!, eyeR = p[FACE.eyeOutR]!, rot = Math.atan2(eyeL[1] - eyeR[1], eyeL[0] - eyeR[0]);
   const top = p[FACE.top]!, chin = p[FACE.chin]!, h = dist(top, chin) || 1, up: Pt = [(top[0] - chin[0]) / h, (top[1] - chin[1]) / h], side: Pt = [-up[1], up[0]];
-  const at = (o: Pt, u: number, s = 0): Pt => [o[0] + (up[0] * u + side[0] * s) * fw, o[1] + (up[1] * u + side[1] * s) * fw];
+  const at = (o: Pt, u: number, s = 0): Pt => [o[0] + (up[0] * u + side[0] * s) * h, o[1] + (up[1] * u + side[1] * s) * h]; // 얼굴 높이 단위: 고개를 돌려도 덜 변한다
   const one = (q: Pt, size: number): Spot => ({ x: q[0], y: q[1], size, rot });
+  const head = mid(p[FACE.cheekL]!, p[FACE.cheekR]!), nose = p[FACE.nose]!, hw = Math.max(fw, h * .8);
+  // 코가 한쪽으로 쏠린 만큼 고개를 돌린 것(-1~1). 양수면 사진 오른쪽(cheekL 쪽)이 멀어져 가려진다
+  const yaw = ((nose[0] - head[0]) * side[0] + (nose[1] - head[1]) * side[1]) / (fw / 2 || 1);
+  const both = (r: Spot, l: Spot, far = .2): Spot[] => [...(yaw < -far ? [] : [r]), ...(yaw > far ? [] : [l])];
   if (kind === '안경') return [one(mid(eyeL, eyeR), dist(eyeL, eyeR) * 1.15)];
-  if (kind === '모자') return [one(at(top, .3), fw * 1.25)];
-  if (kind === '귀걸이') return [one(at(p[FACE.cheekR]!, -.38, -.06), fw * .2), one(at(p[FACE.cheekL]!, -.38, .06), fw * .2)];
-  if (kind === '머리띠·리본') return e === '🐰' ? [one(at(top, .45), fw * 1.1)] : [one(at(top, .2, .32), fw * .45)];
-  if (kind === '수염·볼터치') return e === '🥸' ? [one(avg(p, [FACE.eyeInL, FACE.eyeInR, FACE.nose]), fw * 1.05)] : [one(p[FACE.blushR]!, fw * .22), one(p[FACE.blushL]!, fw * .22)];
+  if (kind === '모자') return [one(at(head, .7), hw * 1.15)];
+  if (kind === '귀걸이') return both(one(at(p[FACE.earR]!, -.06, -.04), hw * .18), one(at(p[FACE.earL]!, -.06, .04), hw * .18));
+  if (kind === '머리띠·리본') return e === '🐰' ? [one(at(head, .78), hw * 1.1)] : [one(at(head, .5, yaw > 0 ? -.3 : .3), hw * .4)];
+  if (kind === '수염·볼터치') return e === '🥸' ? [one(avg(p, [FACE.eyeInL, FACE.eyeInR, FACE.nose]), fw * 1.05)] : both(one(p[FACE.blushR]!, hw * .2 * (yaw > 0 ? 1 : 1 + yaw)), one(p[FACE.blushL]!, hw * .2 * (yaw < 0 ? 1 : 1 - yaw)), .45);
   return [];
 }
 
