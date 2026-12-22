@@ -9918,4 +9918,5 @@ export const shopEn: Record<string, string> = {
   "광고 정산표": "Ad settlement sheet",
   "충전": "Top-ups",
   "이 달에는 광고 클릭이 없어요.": "No ad clicks this month.",
+  "{0} 근태 기록": "{0} attendance record",
 };

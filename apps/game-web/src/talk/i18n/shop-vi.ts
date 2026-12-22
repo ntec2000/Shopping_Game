@@ -10754,4 +10754,5 @@ export const shopVi: Record<string, string> = {
   "광고 정산표": "Bảng quyết toán quảng cáo",
   "충전": "Nạp",
   "이 달에는 광고 클릭이 없어요.": "Tháng này không có lượt nhấn quảng cáo.",
+  "{0} 근태 기록": "Chấm công {0}",
 };

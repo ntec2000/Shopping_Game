@@ -10754,4 +10754,5 @@ export const shopFil: Record<string, string> = {
   "광고 정산표": "Talaan ng ad settlement",
   "충전": "Top-up",
   "이 달에는 광고 클릭이 없어요.": "Walang ad click ngayong buwan.",
+  "{0} 근태 기록": "Talaan ng attendance ng {0}",
 };

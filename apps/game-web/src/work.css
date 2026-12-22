@@ -26,3 +26,4 @@
   .wk-print .wk-card summary { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; }
   .wk-print .wk-card summary > :first-child, .wk-print .wk-card summary { white-space: nowrap; }
 }
+.wk-print h2 { margin: 0 0 4px; font-size: 1.25rem; }
