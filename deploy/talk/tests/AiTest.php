@@ -32,6 +32,8 @@ try {
         $check((new Ai($bad, $http))->handle('POST', $h, '{}')[0] === 503, 'Ollama 주소 거절 ' . $url);
     }
     $check(LocalHttp::localUrl('http://localhost:11434/api/chat', true), 'localhost 허용');
+    $out = $cfg; $out['ai']['url'] = 'https://ai.example.com/api/chat'; $out['ai']['key'] = str_repeat('k', 32);
+    $check((new Ai($out, $http))->handle('POST', $h, '{}')[0] === 503, '열쇠가 있어도 밖의 AI 서버로는 보내지 않음');
     $bad = $cfg; $bad['synapse'] = 'http://other.test';
     $check((new Ai($bad, $http))->handle('POST', $h, '{}')[0] === 503, '외부 Synapse 거절');
     $check($ai->handle('GET', $h, '')[0] === 405, 'POST만');

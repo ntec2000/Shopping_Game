@@ -585,7 +585,7 @@ async function videos(box: HTMLElement) {
       const file = pick.files?.[0]; if (!file) throw new Error('올릴 영상을 골라 주세요');
       bar.hidden = false; let name: string;
       try { name = await uploadVideo(file, (x) => { bar.value = x; }); }
-      catch (e) { if (e instanceof HttpErr && (e.status === 404 || e.status === 405)) throw new Error('이 서버는 아직 바로 올리기를 지원하지 않아요. FTP로 올려 주세요'); throw e; }
+      catch (e) { if (e instanceof HttpErr && [404, 405, 503].includes(e.status)) throw new Error('업데이트 중이에요. 지금은 영상을 FTP로 올려 주세요'); throw e; } // 503: 서버에 영상 저장소·변환 프로그램이 아직 없음(VIDEO_IO)
       toast('올렸어요. 아래에서 제목을 적고 저장해 주세요'); await reload(box, videos);
       const sel = box.querySelector<HTMLSelectElement>('select.ad-input'); if (sel && [...sel.options].some((o) => o.value === name)) { sel.value = name; sel.dispatchEvent(new Event('change')); }
     });
