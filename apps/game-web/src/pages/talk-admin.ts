@@ -83,7 +83,7 @@ export function talkAdminPage(): Page {
         u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!sure('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }),
         // 총관리자만: 이름으로 찾은 회원을 바로 관리자로 (같은 이름이 있을 수 있어 확인 창에 이름과 아이디를 함께 적는다. 서버도 총관리자인지 다시 본다)
-        owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!confirm(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => u.name ? `${u.name} (${id(u.user)})` : id(u.user)))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null);
+        owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!confirm(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => `${u.name ? `${u.name} (${id(u.user)})` : id(u.user)}${u.at ? `, ${tr('가입')} ${when(u.at)}` : ''}`))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null);
       const get = async (from = 0) => {
         const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['wait', '가입 대기'], ['stopped', '이용 정지']], only, (k) => { only = k; void get(); }));
         try { const r = await ask<Members>(c, { do: 'members', q: find.value, only, from }); await askNicks(r.users.map((u) => u.user)); if (t !== n) return;

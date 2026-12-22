@@ -334,7 +334,7 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .vv__v.is-tall { object-fit: cover; }
 .vv__bar { position: absolute; inset: auto 0 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .6)); }
 .vv__b { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: rgb(255 255 255 / .18); color: #fff; font: inherit; cursor: pointer; }
-.vv__b[aria-pressed="true"] { background: var(--lime); color: #111; }
+.vv__b[aria-pressed="true"] { background: var(--lime); color: var(--on-lime); }
 .vv__n { font-size: .875rem; opacity: .85; }
 .vv__side { position: absolute; top: 50%; width: 44px; height: 64px; margin-top: -32px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .12); color: #fff; font-size: 2rem; cursor: pointer; }
 .vv__side--l { left: 6px; } .vv__side--r { right: 6px; }

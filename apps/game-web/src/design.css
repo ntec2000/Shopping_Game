@@ -50,7 +50,7 @@ html.kd {
 /* 어두운 덩어리였던 아래 막대와 회사 정보는 흰 바탕이라 글자색을 되돌린다 */
 html.kd :is(.xf, .tabbar) { --ink: #101010; --ink-2: #4a4a50; --ink-3: #5c5c63; --lime-ink: #1b1b1e; --surface: #fff; --surface-2: #ececea; --line: #e2e2de; color: var(--ink); }
 html.kd .k[data-tab] { --bg: var(--theme-bg, #f4f4f1); --surface-2: #ececea; background: var(--bg); }
-.kd .talk-strip, .kd .xbar__tick-host { --kg-news-tag-fg: #101010; } /* 연두 위에는 검은 글자 */
+.kd .talk-strip, .kd .xbar__tick-host { --kg-news-tag-fg: var(--on-lime); } /* 대표색 위 글자는 테마가 고른 색(진한 대표색이면 흰색) */
 
 /* 홈 */
 .kd .k-shop > .d-town-w { margin: -14px -16px 14px; padding: 0 16px 12px; background: #fff; } .kd .d-town { margin: 0; background: var(--surface-2); }

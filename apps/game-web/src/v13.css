@@ -143,7 +143,7 @@ body { background: var(--bg); color: var(--ink); }
 .lx-fine { font-size: .75rem; color: var(--ink-3); margin: 8px 0 0; }
 
 @media (prefers-reduced-motion: reduce) { .xbar__run { animation: none; } .xb.is-pop { animation: none; } }
-.xbar__tick-host { margin: 4px 0 10px; --kg-news-h: 40px; --kg-news-radius: 14px; --kg-news-bg: var(--surface); --kg-news-fg: var(--ink); --kg-news-line: var(--line); --kg-news-tag-bg: var(--lime); --kg-news-tag-fg: #101010; }
+.xbar__tick-host { margin: 4px 0 10px; --kg-news-h: 40px; --kg-news-radius: 14px; --kg-news-bg: var(--surface); --kg-news-fg: var(--ink); --kg-news-line: var(--line); --kg-news-tag-bg: var(--lime); --kg-news-tag-fg: var(--on-lime); }
 .xbar__chips { margin-bottom: 12px; }
 .x-hero canvas { width: 150px; height: 163px; top: 16px; right: -8px; }
 .x-hero__balls .xb { width: 31px; height: 31px; font-size: .8125rem; }
