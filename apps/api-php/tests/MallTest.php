@@ -33,7 +33,7 @@ MallRules::product(['options' => 'x', 'variants' => [1], 'unit' => 3, 'deal' => 
 // 2) DB
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('m', 40), $origin, '/api', true);
-$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
+$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
 $app = new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(1));
 $dir = sys_get_temp_dir() . '/kg-mall-' . getmypid(); $app->stores->uploadDir = "$dir/uploads"; $app->mall->adminsFile = "$dir/admins.json"; mkdir($dir);
 $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null, ?string $key = null) use ($origin, &$n) {
@@ -303,6 +303,17 @@ $check($r($other, 'POST', "/v1/mall/orders/$oid/cancel", [])[0] === 404 && $r($b
 $check(!array_key_exists('talk',$buyerOrders()[$oid]) && !array_key_exists('talk',$sellerOrders()[$oid]), '방문 수령 양쪽 톡 숨김');
 $check(in_array($oid, array_column($r($buyer, 'GET', '/v1/orders')[1]['rows'], 'id'), true) && $r($buyer, 'POST', "/v1/orders/$oid/cancel", [])[1]['status'] === 'canceled', '내 주문에 함께 보이고 거기서 취소');
 $check($stock()['작음'] === 3 && in_array($cid, $r($buyer, 'GET', '/v1/mall')[1]['coupons'], true) && $r($buyer, 'POST', "/v1/orders/$oid/cancel", [])[1]['code'] === 'BAD_STATUS', '취소하면 재고와 할인권이 돌아오고 두 번은 안 됨');
+// 테이블 QR 주문: 가게가 테이블 수를 정해야 하고, 결제는 매장에서, 픽업 시각·번호표 없음
+$tab = fn (array $x = []) => array_diff_key($order($x + ['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000, 'table' => '3']), isset($x['pickupAt']) ? [] : ['pickupAt' => 1]);
+$check($r($buyer, 'POST', '/v1/mall/orders', $tab())[1]['code'] === 'TABLE_CLOSED', '테이블이 없는 가게는 거절');
+$t10 = $r($seller, 'POST', '/v1/mall/shop', ['tables' => 10, 'open' => 0, 'close' => 1440] + $shop + $S); $check($t10[0] === 200 && ($t10[1]['tables'] ?? null) === 10, '테이블 10개 ' . json_encode([$t10[0], $t10[1]['tables'] ?? 'none', $t10[1]['code'] ?? '']));
+$check($r($seller, 'POST', '/v1/mall/shop', array_diff_key(['open' => 0, 'close' => 1440] + $shop + $S, ['tables' => 1]))[1]['tables'] === 10, '테이블 수를 빼고 저장해도 그대로 ' . json_encode(array_intersect_key($r($seller, 'GET', '/v1/mall/mine')[1]['shop'], ['tables' => 1, 'status' => 1, 'open' => 1])));
+[$tc, $to] = $r($buyer, 'POST', '/v1/mall/orders', $tab());
+$check($tc === 200 && $to['table'] === 3 && $to['pickupCode'] === null && $stock()['작음'] === 2, '테이블 3번 주문, 번호표 없음 ' . $tc . json_encode($to));
+$check($r($buyer, 'POST', '/v1/mall/orders', $tab(['table' => '11']))[1]['code'] === 'TABLE_CLOSED' && $r($buyer, 'POST', '/v1/mall/orders', $tab(['table' => 'x']))[1]['code'] === 'BAD_TABLE', '없는 테이블·틀린 번호 거절');
+$check($r($buyer, 'POST', '/v1/mall/orders', $tab(['pickupAt' => $soon()]))[1]['code'] === 'BAD_TABLE', '테이블 주문에 픽업 시각을 함께 보내면 거절');
+$check($r($buyer, 'POST', "/v1/orders/{$to['id']}/cancel", [])[0] === 200 && $stock()['작음'] === 3, '테이블 주문 취소하면 재고 복구');
+$r($seller, 'POST', '/v1/mall/shop', ['tables' => 0] + $shop + $S);
 
 // 마지막 하나를 두 사람이
 $last = fn ($who) => $r($who, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '큼', 'qty' => 1]], 'expectTotal' => 7000]));

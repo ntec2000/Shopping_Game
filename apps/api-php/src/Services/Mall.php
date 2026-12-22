@@ -127,7 +127,10 @@ final class Mall
     /** 매장에서 돈을 내는 주문. App의 지갑 잠금(멱등 트랜잭션) 안에서 부른다 */
     public function order(string $uid, array $b): array
     {
-        ContextCards::only($b, ['shopId', 'lines', 'couponId', 'expectTotal', 'pickupAt', 'memo', 'shipping']);
+        ContextCards::only($b, ['shopId', 'lines', 'couponId', 'expectTotal', 'pickupAt', 'memo', 'shipping', 'table']);
+        // 테이블 QR 주문: 매장 안에서 바로 먹는 주문. 결제는 매장에서, 픽업 시각·배송 없음
+        $table = $b['table'] ?? null;
+        if ($table !== null && (!$this->cfg->get('features.tableorder') || !is_string($table) || !preg_match('/^[0-9]{1,3}$/D', $table) || array_key_exists('shipping', $b) || isset($b['pickupAt']))) throw ApiError::badRequest('BAD_TABLE', '테이블 번호를 확인해 주세요.');
         $this->talkId($uid);
         $sid = $b['shopId'] ?? null; $in = $b['lines'] ?? null;
         if (!is_string($sid) || !is_array($in) || !array_is_list($in) || !$in || count($in) > 50 || !is_int($b['expectTotal'] ?? null)) throw ApiError::badRequest('BAD_ORDER', '상품과 금액을 확인해 주세요');
@@ -161,6 +164,7 @@ final class Mall
             $freeShip = $kind === 'shipping';
             if (!$freeShip && ($off = MallRules::couponOff($c,$total,$now)) < 1) throw $invalid;
         }
+        if ($table !== null && ((int) $table < 1 || (int) $table > (int) ($s['tables'] ?? 0) || !MallRules::openAt($s, $now))) throw ApiError::conflict('TABLE_CLOSED', '지금은 이 테이블에서 주문할 수 없어요. 직원에게 말해 주세요.');
         $shipping = null;
         if (array_key_exists('shipping', $b)) {
             if (isset($b['pickupAt']) || $uid === $shop['owner_id']) throw ApiError::badRequest('BAD_SHIPPING','배송 주문을 확인해 주세요.');
@@ -173,7 +177,9 @@ final class Mall
         }
         if ($total - $off !== $b['expectTotal']) throw ApiError::conflict('PRICE_CHANGED', '값이 바뀌었어요. 다시 확인해 주세요.');
         $at = $code = null;
-        if ($shipping === null) {
+        if ($shipping === null && $table !== null) {
+            $at = $now; // 매장 안 주문은 번호표 없이 테이블 번호로 찾는다
+        } elseif ($shipping === null) {
             $at = Orders::pickupTime($b['pickupAt'] ?? null, $now);
             if ($at < (MallRules::pickupFrom($s, $prep, $now) ?? PHP_INT_MAX) - 600_000 || !MallRules::openAt($s, $at)) throw ApiError::badRequest('BAD_PICKUP_TIME', '가게가 여는 시간에 맞춰 찾으러 갈 시각을 다시 골라 주세요.');
             $used = array_flip(array_column($this->db->all('SELECT active_code FROM kg_mall_orders WHERE shop_id = ? AND active_code IS NOT NULL', [$sid]), 'active_code'));
@@ -182,7 +188,7 @@ final class Mall
         $oid = bin2hex(random_bytes(16));
         $this->db->run('INSERT INTO kg_mall_orders (id, user_id, shop_id, shop_name, lines_json, total, off, pickup_at, pickup_code, memo, log_json, created_at, shipping_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$oid, $uid, $sid, $s['name'], self::json($lines), $total - $off, $off, $at === null ? null : Db::msToDt($at), $code, MallRules::line($b['memo'] ?? '', 100), self::json([['by' => 'user', 'to' => 'placed', 'at' => $now]]), Db::msToDt($now), $shipping ? self::json($shipping) : null]);
-        $pricing = ['coupon'=>$c,'at'=>$now,'base'=>$s['shipping']['base'] ?? 0,'freeFrom'=>$s['shipping']['freeFrom'] ?? 0];
+        $pricing = ['coupon'=>$c,'at'=>$now,'base'=>$s['shipping']['base'] ?? 0,'freeFrom'=>$s['shipping']['freeFrom'] ?? 0] + ($table === null ? [] : ['table'=>(int) $table]);
         $this->db->run('UPDATE kg_mall_orders SET pricing_json=? WHERE id=?', [self::json($pricing),$oid]);
         if ($off) $this->db->run('UPDATE kg_mall_claims SET order_id = ? WHERE coupon_id = ? AND user_id = ?', [$oid, $cid, $uid]);
         return self::orderView($this->db->one('SELECT * FROM kg_mall_orders WHERE id = ?', [$oid]));
@@ -228,6 +234,7 @@ final class Mall
         return $this->db->tx(function () use ($uid, $b, $s) {
             $old = $this->own($uid, true); $was = $old ? self::shopView($old) : null;
             $s['shipping'] = array_key_exists('shipping', $b) ? MallShipping::policy($b['shipping']) : ($was['shipping'] ?? null);
+            $s['tables'] = array_key_exists('tables', $b) ? (is_int($b['tables']) && $b['tables'] >= 0 && $b['tables'] <= 100 ? $b['tables'] : throw ApiError::badRequest('BAD_SHOP', '테이블 수는 0~100이에요.')) : (int) ($was['tables'] ?? 0);
             $s['coupons'] = MallRules::coupons($b['coupons'] ?? [], $was['coupons'] ?? [], $this->db->nowMs(), fn () => self::id('c', 20));
             if (!$old) {
                 try { $this->db->run('INSERT INTO kg_mall_shops (id, owner_id, data) VALUES (?, ?, ?)', [self::id('s', 16), $uid, self::json($s)]); }
@@ -787,6 +794,6 @@ final class Mall
             ? ['talk' => $o['counterpart']] : [];
         return $contact + ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
             'shipping' => isset($o['shipping_json']) ? json_decode($o['shipping_json'], true) : null,
-            'payState'=>$o['pay_state']??null, 'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
+            'table'=>isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['table'] ?? null) : null, 'payState'=>$o['pay_state']??null, 'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
     }
 }

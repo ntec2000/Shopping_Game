@@ -152,3 +152,8 @@ PHP 8.5.14와 MariaDB 10.11.20 격리 DB에서 0042까지 적용하고 KG_MALL_L
 - POST 같은 주소 {draft:블록 배열} → {draft}. 기존 상품 저장은 게시 전 설명을 보관한다.
 - POST 같은 주소 {restore:판 번호} → {page}. 설명만 복원한다. 가격, 재고, 공개 상태는 유지한다.
 - GET·POST /v1/favorites에서 kind=item과 ref=상품 번호를 지원한다. 쓰기는 on으로 지정한다.
+
+## 테이블 QR 주문 (claude/server-extras, 스위치 `tableorder` 기본 꺼짐)
+- 가게 저장 `POST /v1/mall/shop`에 `tables`(0~100). 빼고 저장하면 그대로 둔다.
+- 주문 `POST /v1/mall/orders`에 `table`("1"~"100", 숫자 글자). 이때 `pickupAt`·`shipping`은 보내지 않는다. 가게가 연 시간이고 테이블 수 안이어야 한다(아니면 409 TABLE_CLOSED, 틀린 값은 400 BAD_TABLE).
+- 결제는 매장에서. 번호표(pickupCode) 없음. 주문 보기에 `table` 숫자. SQL 없음(pricing_json에 함께 저장).
