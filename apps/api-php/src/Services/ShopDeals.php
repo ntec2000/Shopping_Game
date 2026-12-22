@@ -74,6 +74,9 @@ final class ShopDeals
         }
         $until=(int)$r['ends'];$serverNow=$this->db->nowMs();
         $state=$serverNow<$until?'open':($r['joined']<$goal?'failed':'closed');
+        // After close joined freezes the price tier. Only active participants appear in the response.
+        if($state==='closed')
+            $r['joined']=(int)$this->db->one('SELECT COUNT(*) n FROM kg_deal_joins WHERE deal=?',[$r['id']])['n'];
         $left=$r['stock']-$r['reserved'];
         $mine=(int)($this->db->one('SELECT qty FROM kg_deal_joins WHERE deal=? AND uid=?',[$r['id'],$u])['qty']??0);
         $faces=array_column($this->db->all("SELECT LEFT(COALESCE(NULLIF(w.nickname,''),'회원'),1) face FROM kg_deal_joins j
@@ -91,7 +94,7 @@ final class ShopDeals
             $this->db->run('UPDATE kg_shop_deals SET ends=? WHERE id=?',[$now,$id]);
         }else{
             if($r['owner_id']===$u) throw ApiError::conflict('SELF_ORDER','내 가게입니다.');
-            $j=$this->db->one('SELECT qty FROM kg_deal_joins WHERE deal=? AND uid=? FOR UPDATE',[$id,$u]);
+            $j=$this->db->one('SELECT qty,order_id FROM kg_deal_joins WHERE deal=? AND uid=? FOR UPDATE',[$id,$u]);
             if($action==='join'){
                 $qty=$b['qty']??null;
                 self::valid(is_int($qty)&&$qty>=1&&$qty<=$r['cap']);
@@ -100,6 +103,8 @@ final class ShopDeals
                 $delta=1;
             }else{
                 if(!$j) throw ApiError::notFound();
+                if($j['order_id']!==null && !$this->db->one("SELECT id FROM kg_shop_orders WHERE id=? AND state='canceled'",[$j['order_id']]))
+                    throw ApiError::conflict('DEAL_IN_USE','먼저 주문을 취소하세요.');
                 $this->db->run('DELETE FROM kg_deal_joins WHERE deal=? AND uid=?',[$id,$u]);
                 $qty=-$j['qty'];$delta=-1;
             }
@@ -107,15 +112,36 @@ final class ShopDeals
         }
         return $this->detail($u,$id);
     }
+    /** Called inside the locked order transition. Never release another reservation. */
+    public function releaseReservation(array $order):void
+    {
+        $id=$order['deal_id'];
+        $r=$this->row($id);
+        $keys=[$id,$order['buyer_id'],$order['id']];
+        $where=' WHERE deal=? AND uid=? AND order_id=?';
+        $j=$this->db->one('SELECT qty FROM kg_deal_joins'.$where.' FOR UPDATE',$keys);
+        if(!$j || $r['shop']!==$order['shop_id'] || $j['qty']<1 || $r['reserved']<$j['qty'] || $r['joined']<1)
+            throw ApiError::conflict('DEAL_UNAVAILABLE','예약 연결을 확인하세요.');
+        $delta=$r['ends']>$this->db->nowMs()?1:0;
+        $this->db->run('DELETE FROM kg_deal_joins'.$where,$keys);
+        $this->db->run('UPDATE kg_shop_deals SET reserved=reserved-?,joined=joined-? WHERE id=?',[$j['qty'],$delta,$id]);
+    }
     public function order(string $u,array $b):array
     {
-        self::valid(is_string($b['deal'])&&($b['channel']??'pickup')==='pickup');
+        $channel=$b['channel']??'pickup';
+        self::valid(is_string($b['deal'])&&in_array($channel,['pickup','visit'],true));
         $r=$this->row($b['deal']);
         $j=$this->db->one('SELECT qty,order_id FROM kg_deal_joins WHERE deal=? AND uid=? FOR UPDATE',[$r['id'],$u]);
         if(!$j||($b['shop']??null)!==$r['shop']) throw ApiError::notFound();
         $v=$this->view($u,$r);
-        if($v['state']!=='closed'||$j['order_id']) throw ApiError::conflict('DEAL_UNAVAILABLE','주문할 수 없습니다.');
+        $booking=$r['kind']!=='group' && $v['state']==='open';
+        if((!$booking && ($v['state']!=='closed'||$channel!=='pickup'))||$j['order_id']) throw ApiError::conflict('DEAL_UNAVAILABLE','주문할 수 없습니다.');
         $line=['goods'=>$r['id'],'name'=>$r['title'],'price'=>$v['now'],'qty'=>(int)$j['qty']];
-        return [['shop'=>$r['shop'],'channel'=>'pickup','tip'=>0,'lines'=>[$line],'total'=>$v['now']*$j['qty']],($r['was']-$v['now'])*$j['qty']];
+        $extra=[];
+        if($booking){
+            $line['goods']=$r['title']; // Bookable slots use the shop's goods name.
+            $extra=array_intersect_key($b,array_flip(['at','until','deposit']));
+        }
+        return [['shop'=>$r['shop'],'channel'=>$channel,'tip'=>0,'lines'=>[$line],'total'=>$v['now']*$j['qty']]+$extra,($r['was']-$v['now'])*$j['qty']];
     }
 }

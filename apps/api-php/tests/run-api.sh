@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DB=${KG_TEST_DB:-kg_test}
+[[ "$DB" =~ ^kg_test(_[a-zA-Z0-9_]+)?$ ]] || exit 2
 mariadb -uroot -e "DROP DATABASE IF EXISTS $DB; CREATE DATABASE $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 mariadb -uroot "$DB" < ../../db/mariadb/0001_game_rewards.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0002_seed_dev.sql
@@ -55,6 +56,9 @@ mariadb -uroot "$DB" < ../../db/mariadb/0049_shop_codes.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0050_shop_slots.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0051_shop_reviews.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0052_reward_policy.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0053_rich_posts.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0054_mall_pages.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0055_mall_suggest.sql
 php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
@@ -101,3 +105,5 @@ php tests/V13Test.php
 php tests/HaggleTest.php
 php tests/Core2220Test.php
 php tests/DesignTest.php
+php tests/RichTest.php
+php tests/AccessTest.php

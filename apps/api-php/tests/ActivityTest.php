@@ -28,10 +28,12 @@ $check = function (bool $ok, string $name) use (&$pass, &$fail): void {
 };
 $defaults = Config::defaults();
 $check($defaults->get('features.activity') === 0 && isset(Admin::FEATURES['features.activity']), '기본 비활성과 관리 스위치');
-$check($defaults->get('activity.points') === 30 && $defaults->get('daily.caps.activity') === 300, '개발용 지급액과 상한');
+$check($defaults->get('activity.points') === 30 && $defaults->get('daily.caps.activity') === 0, '개발용 지급액과 상한');
 $fake = (new ReflectionClass(Db::class))->newInstanceWithoutConstructor();
 $service = new Activity($fake, $defaults, new Ledger($fake, $defaults));
-foreach ([[], ['act' => 'review'], ['act' => []], ['act' => 'talk', 'points' => 999]] as $body) {
+foreach ([[], ['act'=>'unknown'], ['act'=>'friend','ref'=>null], ['act'=>'friend','ref'=>[]],
+    ['act'=>'friend','ref'=>str_repeat('x',15)], ['act'=>'friend','ref'=>str_repeat('a',65)],
+    ['act'=>'friend','ref'=>str_repeat('A',16)], ['act'=>'friend','ref'=>str_repeat('a',16)."\n"], ['act' => 'review'], ['act' => []], ['act' => 'talk', 'points' => 999]] as $body) {
     try { $service->claim('u', $body); $check(false, '잘못된 활동 거부'); }
     catch (ApiError $e) { $check($e->status === 422, '잘못된 활동 거부'); }
 }
@@ -67,7 +69,7 @@ try {
     $check($app->handle(new Request('GET', '/v1/activity', [], ''))[0] === 401, '로그인 필수');
     $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@activity-' . str_replace('-', '', $uid) . ':test.invalid', $uid]);
     [$status, $before] = $request('GET', [], 'unusedkey');
-    $check($status === 200 && count($before['rows']) === 11 && !in_array(true, array_column($before['rows'], 'done'), true), '연결 회원의 초기 목록');
+    $check($status === 200 && count($before['rows']) === 13 && !in_array(true, array_column($before['rows'], 'done'), true), '연결 회원의 초기 목록');
     $key = bin2hex(random_bytes(12));
     [$status, $first] = $request('POST', ['act' => 'talk'], $key);
     $check($status === 200 && $first['credited'] === 30 && $first['balance'] === 30, '첫 지급');
@@ -80,7 +82,22 @@ try {
         [$status, $last] = $request('POST', ['act' => $act], bin2hex(random_bytes(12)));
         $check($status === 200, '활동 요청 처리');
     }
-    $check($last['credited'] === 0 && $last['balance'] === 300, '분류 하루 상한');
+    $check($last['credited'] === 30 && $last['balance'] === 330, '기본 하루 제한 없음');
+    $earn = fn(array $body) => $request('POST', $body, bin2hex(random_bytes(12)))[1]['credited'];
+    $friend = ['act'=>'friend','ref'=>str_repeat('a',64)];
+    $check($earn($friend)===30 && $earn($friend)===0, '같은 친구는 한 번만');
+    $check($earn(['act'=>'friend','ref'=>str_repeat('b',16)])===30, '다른 친구 추가');
+    $check($earn(['act'=>'game'])===30 && $earn(['act'=>'game'])===0, '게임 60초 이내 중복');
+    $db->run("UPDATE kg_reward_ledger SET created_at=UTC_TIMESTAMP(3)-INTERVAL 61 SECOND WHERE user_id=? AND source_key LIKE 'activity:repeat:game:%'",[$uid]);
+    usleep(2000);
+    $check($earn(['act'=>'game'])===30, '60초 뒤 새 게임');
+    $done = array_column($request('GET', [], 'unusedkey')[1]['rows'],'done','id');
+    $check($done['friend'] && $done['game'], '오늘 완료한 활동 표시');
+    $db->run('UPDATE kg_reward_ledger SET created_at=UTC_TIMESTAMP(3)-INTERVAL 2 DAY WHERE user_id=? AND source_key=?',
+        [$uid,"activity:$uid:friend:".$friend['ref']]);
+    // 회원별 HTTP 요청 한도와 별도로 원장의 영구 중복 방지를 확인한다.
+    $activity = new Activity($db,$cfg,new Ledger($db,$cfg));
+    $check($db->tx(fn()=>$activity->claim($uid,$friend))['credited']===0,'날짜가 바뀌어도 같은 친구는 한 번만');
     foreach (array_slice($users, 1) as [$other]) {
         $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@activity-' . str_replace('-', '', $other) . ':test.invalid', $other]);
     }
@@ -90,7 +107,38 @@ try {
     $totalApp = new App($db, $auth, new KgCouponClient($db, 3), false, $totalCfg);
     [$status, $partial] = $totalApp->handle(new Request('POST', '/v1/activity',
         ['origin' => $origin, 'cookie' => $users[1][1], 'idempotency-key' => bin2hex(random_bytes(12))], '{"act":"talk"}'));
-    $check($status === 200 && $partial['credited'] === 15 && $partial['balance'] === 15, '전체 하루 상한');
+    $check($status === 200 && $partial['credited'] === 30 && $partial['balance'] === 30, '활동은 별도 한도');
+    $app->admin->user = 'activity-'.bin2hex(random_bytes(4));
+    $pw = bin2hex(random_bytes(16));
+    $app->admin->passHash = password_hash($pw, PASSWORD_DEFAULT);
+    $app->admin->totpSecret = str_repeat('A',32);
+    $app->admin->secret = bin2hex(random_bytes(24));
+    $policy = fn($method,$session,$body=[]) => $app->handle(new Request($method,'/v1/admin/activity-policy',
+        ['cookie'=>$session,'x-kg-admin'=>'1'],json_encode((object)$body)));
+    $check($policy('GET',$cookie)[0]===401 && $policy('POST',$cookie,['points'=>999,'dayCap'=>0])[0]===401, '일반 회원 관리 거절');
+    $login=$app->handle(new Request('POST','/v1/admin/login',['x-kg-admin'=>'1'],json_encode([
+        'user'=>$app->admin->user,'password'=>$pw,'otp'=>Admin::totp($app->admin->totpSecret,intdiv(time(),30))])));
+    $admin=explode(';',$login[2]['Set-Cookie'])[0];
+    foreach([[-1,1],[1001,1],[1,-1],[1,1000001],[1.5,3]] as [$p,$lim])
+        $check($policy('POST',$admin,['points'=>$p,'dayCap'=>$lim])[0]===422,'정책 범위 검사');
+    $saved=$db->one("SELECT * FROM kg_app_config WHERE config_key='policy'");
+    try {
+        $limits=['points'=>20,'dayCap'=>50];
+        $check($policy('POST',$admin,$limits)[0]===200 && $policy('GET',$admin)[1]===$limits,'관리자 정책 저장과 조회');
+        $check((bool)$db->one("SELECT 1 FROM kg_admin_audit WHERE action='policy' AND detail LIKE '%daily.caps.activity%'"),'정책 감사 기록');
+        $limited=new Activity($db,Config::load($db),new Ledger($db,Config::load($db)));
+        $claim=fn($body)=>$db->tx(fn()=>$limited->claim($users[1][0],$body))['credited'];
+        $check($claim($friend)===20 && $claim(['act'=>'game'])===0,'다른 회원 동일 ref 허용과 하루 한도');
+        $refused=['act'=>'friend','ref'=>str_repeat('z',16)];
+        $check($claim($refused)===0,'한도 초과 시 일회용 활동 미지급');
+        $check($policy('POST',$admin,['points'=>1000,'dayCap'=>1000000])[0]===200,'정책 최댓값');
+        $newConfig=Config::load($db);
+        $raised=new Activity($db,$newConfig,new Ledger($db,$newConfig));
+        $check($db->tx(fn()=>$raised->claim($users[1][0],$refused))['credited']===1000,'한도가 늘어나면 미지급 활동 재시도 가능');
+    } finally {
+        if($saved) $db->run("UPDATE kg_app_config SET config_value=?,policy_version=? WHERE config_key='policy'",[$saved['config_value'],$saved['policy_version']]);
+        else $db->run("DELETE FROM kg_app_config WHERE config_key='policy'");
+    }
     $zeroCfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
     (new ReflectionProperty(Config::class, 'values'))->setValue($zeroCfg, array_replace_recursive(Config::DEFAULTS,
         ['features' => ['activity' => 1], 'activity' => ['points' => 0]]));

@@ -51,7 +51,7 @@ final class Videos
         return [
             'videos' => array_map(fn ($v) => $v + ['viewers' => (int) ($paid["video:done:{$v['id']}"]['n'] ?? 0), 'paid' => (int) ($paid["video:done:{$v['id']}"]['p'] ?? 0)],
                 $this->db->all('SELECT id, title, store_name, duration_ms, hls_url, campaign_id IS NOT NULL AS ad, status, rights_expire_at FROM kg_video_assets ORDER BY created_at DESC, id LIMIT 300')),
-            'files' => array_values(array_filter(array_map('basename', glob($this->dir . '/*.mp4') ?: []), fn ($f) => preg_match('/^[A-Za-z0-9_-]{1,80}\.mp4$/D', $f) === 1)),
+            'files' => array_values(array_filter(array_map('basename', array_merge(glob($this->dir . '/*.mp4') ?: [], glob($this->dir . '/*.webm') ?: [])), fn ($f) => preg_match('/^[A-Za-z0-9_-]{1,80}\.(?:mp4|webm)$/D', $f) === 1)),
         ];
     }
 
@@ -60,7 +60,7 @@ final class Videos
     {
         $bad = fn (string $m) => ApiError::badRequest('BAD_VIDEO', $m);
         $file = $b['file'] ?? null; $title = $b['title'] ?? null; $store = $b['store'] ?? null; $ms = $b['durationMs'] ?? null;
-        if (!is_string($file) || preg_match('/^[A-Za-z0-9_-]{1,80}\.mp4$/D', $file) !== 1 || !is_file("$this->dir/$file")) throw $bad('영상 파일을 골라 주세요');
+        if (!is_string($file) || preg_match('/^[A-Za-z0-9_-]{1,80}\.(?:mp4|webm)$/D', $file) !== 1 || !is_file("$this->dir/$file")) throw $bad('영상 파일을 골라 주세요');
         if (!is_string($title) || trim($title) === '' || mb_strlen(trim($title)) > 100) throw $bad('제목은 1~100자예요');
         if (!is_string($store) || trim($store) === '' || mb_strlen(trim($store)) > 60) throw $bad('매장·광고주 이름은 1~60자예요');
         if (!is_int($ms) || $ms < 5000 || $ms > 600000) throw $bad('영상 길이는 5초~10분이어야 해요');

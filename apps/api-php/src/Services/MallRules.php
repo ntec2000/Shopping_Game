@@ -205,6 +205,7 @@ final class MallRules
             'video' => ['t' => $t, 'url' => self::video($o['url'] ?? ''), 'title' => $s('title', 60)],
             'button' => ['t' => $t, 'label' => $s('label', 20), 'act' => self::pick($o['act'] ?? null, ['cart', 'ask', 'shop', 'coupon'])],
             'go' => self::go($o, $s),
+            'discount' => ['t'=>$t,'text'=>$s('text',300)],
             'line' => ['t' => $t],
             'gap' => ['t' => $t, 'h' => self::pick($o['h'] ?? null, ['m', 's', 'l'])],
             default => null,
