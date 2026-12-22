@@ -19,6 +19,7 @@ import { WEEK } from './shops.ts';
 import { helpOrder, helpWhen } from './help.ts';
 import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
+import { memberSheets, openMember } from './admin-members.ts';
 
 type Role = 'owner' | 'admin' | null;
 interface View { role: Role; /** 2단계 인증을 켰는지. 옛 서버는 주지 않는다 */ two?: boolean; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
@@ -80,6 +81,7 @@ export function talkAdminPage(): Page {
     const members = () => {
       const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'wait' | 'stopped' = '', n = 0;
       const row = (u: Members['users'][number]) => h('li', { class: 'adm-row' }, h('b', {}, raw(u.name || id(u.user))), h('small', {}, raw(`${id(u.user)}${u.at ? ` · ${tr('가입')} ${when(u.at)}` : ''}${u.seen ? ` · ${tr('최근 사용')} ${when(u.seen)}` : ''}`)), u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : u.wait ? '가입 대기' : '정상', u.stopped ? 'stop' : u.wait ? 'wait' : 'ok'),
+        u.wait ? null : actBtn('자세히', 'btn--ghost btn--sm', () => openMember(u.user, () => void get())),
         u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!sure('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }),
         // 총관리자만: 이름으로 찾은 회원을 바로 관리자로 (같은 이름이 있을 수 있어 확인 창에 이름과 아이디를 함께 적는다. 서버도 총관리자인지 다시 본다)
@@ -91,7 +93,7 @@ export function talkAdminPage(): Page {
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
       };
       let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
-      return [sheet('회원', find, kinds, list), sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
+      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
         actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
           if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
           if (!confirm(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
