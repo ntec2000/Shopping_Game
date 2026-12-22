@@ -59,3 +59,18 @@ test('앞 문단이 숫자·영문으로 끝나도 다음 문단의 번호를 �
   assert.ok(!/1234|5678/.test(go(['연락 010-', '1234', '-5678']).join('')));
   assert.deepEqual(go(['가격 35000', '2026-12-23', '수량 12', '3개']), ['가격 35000', '2026-12-23', '수량 12', '3개']);
 });
+
+test('목록만 쓴 글: DIV 안의 점·번호 목록도 목록으로 읽는다', async () => {
+  const ps = await readFake(el('DIV', el('DIV', el('UL', el('LI', txt('사과')), el('LI', txt('배')))), el('DIV', el('OL', el('LI', txt('하나'))))));
+  assert.deepEqual(ps.map((p) => [p.kind, richText([p])]), [['ul', '사과'], ['ul', '배'], ['ol', '하나']]);
+});
+
+test('줄 넘는 날짜·시각·큰 수는 그대로, 잘게 나뉜 옛 번호는 가린다', async () => {
+  const { maskRich } = await import('../src/talk/app/safety.ts');
+  const go = (lines: string[]) => maskRich(readRich(lines.map((t) => ({ runs: [{ text: t }] })))).map((p) => p.runs.map((r) => r.text).join(''));
+  for (const keep of [['2026-12-23', '12:30'], ['2026-12-23', '2026-12-24'], ['수량 12', '2026-12-23'], ['350000', '1200000']]) assert.deepEqual(go(keep), keep);
+  assert.ok(!/1234|5678/.test(go(['가격 35000', '010-', '1234', '-5678']).join('')));
+  assert.deepEqual(go(['가격 35000', '010-', '1234', '-5678'])[0], '가격 35000');
+  assert.ok(!/1234|5678/.test(go(['010', '1234', '5678']).join('')));
+  assert.ok(!/1234567/.test(go(['계좌', '3333-01-', '1234567']).join('')));
+});

@@ -65,15 +65,20 @@ export function readEditor(root: HTMLElement): Para[] {
     (Array.isArray(nodes) ? nodes : [nodes]).forEach(walk); if (runs.length) out.push({ align, kind, runs });
   };
   // 문단 요소 밖에 이어진 글자·span·b 등은 한 문단으로 묶는다(굵게 한 낱말마다 줄이 나뉘지 않게)
-  const BLOCK = new Set(['DIV', 'P', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE']); let inline: Node[] = [];
-  const flush = () => { if (inline.length) para(inline, 'p', 'left'); inline = []; };
-  for (const n of blocks) {
-    if (!(n.nodeType === 1 && BLOCK.has((n as HTMLElement).tagName))) { inline.push(n); continue; } flush();
-    const el = n.nodeType === 1 ? n as HTMLElement : null, align = (el && (['left', 'right', 'center', 'justify'] as const).find((x) => getComputedStyle(el).textAlign === x)) || 'left';
-    if (el && (el.tagName === 'UL' || el.tagName === 'OL')) { for (const li of el.children) para(li, el.tagName === 'UL' ? 'ul' : 'ol', align); continue; }
-    para(n, el?.tagName === 'BLOCKQUOTE' ? 'quote' : 'p', align);
-  }
-  flush();
+  const BLOCK = new Set(['DIV', 'P', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE']);
+  const group = (nodes: readonly Node[]) => {
+    let inline: Node[] = []; const flush = () => { if (inline.length) para(inline, 'p', 'left'); inline = []; };
+    for (const n of nodes) {
+      if (!(n.nodeType === 1 && BLOCK.has((n as HTMLElement).tagName))) { inline.push(n); continue; } flush();
+      const el = n as HTMLElement, align = (['left', 'right', 'center', 'justify'] as const).find((x) => getComputedStyle(el).textAlign === x) || 'left';
+      if (el.tagName === 'UL' || el.tagName === 'OL') { for (const li of el.children) para(li, el.tagName === 'UL' ? 'ul' : 'ol', align); continue; }
+      // 목록만 쓴 글은 브라우저가 DIV 안에 UL·OL을 넣는다: 안에 문단 요소가 있으면 한 겹 더 들어가 읽는다
+      if (el.tagName === 'DIV' && [...el.children].some((c) => BLOCK.has(c.tagName))) { group([...el.childNodes]); continue; }
+      para(n, el.tagName === 'BLOCKQUOTE' ? 'quote' : 'p', align);
+    }
+    flush();
+  };
+  group(blocks);
   return readRich(out);
 }
 

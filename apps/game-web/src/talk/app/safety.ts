@@ -72,8 +72,16 @@ export function maskRich<P extends { runs: { text: string }[] }>(ps: readonly P[
   // 같은 길이의 *로 바꾸므로 조각 위치가 그대로다. 보이지 않는 글자는 지운다
   const hide = (t: string) => { for (const [re] of PII) t = t.replace(re, (m) => isDate(m) ? m : m.replace(/[^-@ .]/g, '*')); return t; };
   const clean = ps.map((p) => ({ ...p, runs: p.runs.map((r) => ({ ...r, text: r.text.replace(INVISIBLE, '') })).filter((r) => r.text) })).filter((p) => p.runs.length);
-  const t = hide(clean.map((p) => hide(p.runs.map((r) => r.text).join(''))).join(''));
-  let at = 0; return clean.map((p) => ({ ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) }));
+  const one = clean.map((p) => hide(p.runs.map((r) => r.text).join('')));
+  // 이어 붙일 때: 날짜·시각·다섯 자리 넘는 수만 있는 줄은 따로 떼고(줄 넘는 날짜·가격을 번호로 잘못 보지 않게),
+  // '-'로 이어지는 줄은 늘 붙이고(3333-01-/1234567), 글자 뒤에 수가 끝난 줄과 수로 시작하는 줄 사이에는 띄어쓰기를 넣는다("가격 35000"/"010-1234-5678"의 번호를 찾게)
+  // shortcut: 숫자만 있는 다섯 자리 넘는 두 줄로 나눈 주민번호는 가리지 않는다. 그런 옛 글이 나오면 이 규칙을 좁힌다
+  const whole = (x: string) => { const v = x.trim(); return isDate(v) || /^\d{1,2}:\d{2}$/.test(v) || (/^[\d,]+$/.test(v) && v.replace(/,/g, '').length >= 5); };
+  let joined = ''; const starts = one.map((x, i) => { const prev = one[i - 1];
+    if (prev !== undefined) joined += /-$/.test(prev) || /^-/.test(x) ? '' : whole(prev) || whole(x) ? '\n' : /\d$/.test(prev) && /^\d/.test(x) && /\D/.test(prev) ? ' ' : '';
+    const at = joined.length; joined += x; return at; });
+  const t = hide(joined);
+  return clean.map((p, i) => { let at = starts[i]!; return { ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) }; });
 }
 
 /* ── 금지 품목·사행성 ── */
