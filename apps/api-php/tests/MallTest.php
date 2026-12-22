@@ -33,7 +33,7 @@ MallRules::product(['options' => 'x', 'variants' => [1], 'unit' => 3, 'deal' => 
 // 2) DB
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('m', 40), $origin, '/api', true);
-$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on, 'placestock' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
+$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on, 'placestock' => $on, 'malljobs' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
 $app = new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(1));
 $dir = sys_get_temp_dir() . '/kg-mall-' . getmypid(); $app->stores->uploadDir = "$dir/uploads"; $app->mall->adminsFile = "$dir/admins.json"; mkdir($dir);
 $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null, ?string $key = null) use ($origin, &$n) {
@@ -388,6 +388,17 @@ $check($r($buyer, 'POST', '/v1/mall/orders', $order(['place' => '창고', 'lines
 $r($buyer, 'POST', "/v1/mall/orders/{$W['id']}/cancel", []);
 $check(array_column($it()['places'], 'qty') === [2, 1] && $it()['stock'] === 3, '취소하면 창고로 돌아옴');
 $r($seller, 'POST', "/v1/mall/items/{$P['id']}/remove", []);
+// 일 줄: 큰 표를 50줄씩, 틀린 줄만 빠지고 진행·실패한 줄을 본다
+$jrows = []; for ($k = 0; $k < 120; $k++) $jrows[] = $k === 7 || $k === 99 ? ['name' => ''] : ['name' => "일줄 상품 $k", 'price' => 1000, 'stock' => 1, 'category' => '생활'];
+$check($r($seller, 'POST', '/v1/mall/jobs', ['type' => 'items', 'rows' => array_fill(0, 2001, ['name' => 'x'])])[1]['code'] === 'BAD_ROWS', '2,000줄 넘으면 거절');
+[$jc, $J] = $r($seller, 'POST', '/v1/mall/jobs', ['type' => 'items', 'rows' => $jrows]); $check($jc === 200 && $J['state'] === 'running' && $J['total'] === 120, '일 만들기 ' . $jc);
+$check($r($seller, 'POST', '/v1/mall/jobs', ['type' => 'items', 'rows' => $jrows])[1]['code'] === 'JOB_RUNNING', '하던 일이 있으면 거절');
+$check($r($other, 'POST', "/v1/mall/jobs/{$J['id']}/step", [])[0] === 404, '남의 가게 일은 못 함');
+$J = $r($seller, 'POST', "/v1/mall/jobs/{$J['id']}/step", [])[1]; $check($J['done'] === 50 && $J['state'] === 'running', '50줄씩');
+$J = $r($seller, 'POST', "/v1/mall/jobs/{$J['id']}/step", [])[1]; $J = $r($seller, 'POST', "/v1/mall/jobs/{$J['id']}/step", [])[1];
+$check($J['state'] === 'done' && $J['ok'] === 118 && array_column($J['failed'], 'row') === [8, 100], '끝: 틀린 두 줄만 빠짐 ' . json_encode($J['failed']));
+$check(($r($seller, 'GET', '/v1/mall/jobs')[1]['jobs'][0]['id'] ?? '') === $J['id'] && $db->one('SELECT rows_json FROM kg_mall_jobs WHERE id = ?', [$J['id']])['rows_json'] === null, '목록에 보이고 끝난 표는 지움');
+foreach ($db->all("SELECT id FROM kg_mall_items WHERE JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) LIKE '일줄 상품%'") as $x) $r($seller, 'POST', "/v1/mall/items/{$x['id']}/remove", []);
 // 업종과 첫 화면 모양
 $check($r($seller, 'POST', '/v1/mall/shop', ['layout' => 'wide'] + $shop + $S)[1]['code'] === 'BAD_SHOP', '없는 모양 거절');
 $lv = $r($seller, 'POST', '/v1/mall/shop', ['biz' => 'cafe', 'layout' => 'menu'] + $shop + $S)[1]; $check($lv['biz'] === 'cafe' && $lv['layout'] === 'menu', '업종·모양 저장');

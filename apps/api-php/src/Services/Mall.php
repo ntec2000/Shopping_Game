@@ -463,7 +463,7 @@ final class Mall
         return ['first'=>(int)$row['n']===0,'spent'=>(int)$row['spent']];
     }
 
-    private function sellerShop(string $uid, bool $lock = false): string
+    public function sellerShop(string $uid, bool $lock = false): string
     {
         $this->talkId($uid);
         return $this->own($uid, $lock)['id'] ?? throw ApiError::notFound();
@@ -476,9 +476,14 @@ final class Mall
         if (!is_array($rows) || !array_is_list($rows) || !$rows || count($rows) > 200) {
             throw ApiError::badRequest('BAD_ROWS', '한 번에 1~200줄을 보내 주세요.');
         }
-        $shop = $this->sellerShop($uid, true);
+        return ['rows'=>$this->bulkRows($uid, $this->sellerShop($uid, true), $type, $rows, 0)];
+    }
+
+    /** 표의 줄들을 하나씩 넣는다. 줄마다 따로 되돌리므로 틀린 줄만 빠진다. $base: 앞서 처리한 줄 수(일 줄에서 이어 할 때) */
+    public function bulkRows(string $uid, string $shop, string $type, array $rows, int $base): array
+    {
         $result = [];
-        foreach ($rows as $i => $row) {
+        foreach ($rows as $j => $row) { $i = $base + $j;
             $this->db->run('SAVEPOINT mall_row');
             try {
                 if (!is_array($row)) throw ApiError::badRequest('BAD_ROW', '입력 형식을 확인해 주세요.');
@@ -500,7 +505,7 @@ final class Mall
             }
             $this->db->run('RELEASE SAVEPOINT mall_row');
         }
-        return ['rows'=>$result];
+        return $result;
     }
 
     public function alerts(string $uid, array $query): array

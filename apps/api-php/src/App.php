@@ -235,7 +235,7 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns|ad-slots/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
@@ -383,6 +383,9 @@ final class App
             ['GET', '#^/v1/mall/benefits$#D', fn ($u) => $this->mall->benefits($u,$req->query['shopId'] ?? null)],
             ['GET', '#^/v1/mall/sales$#D', fn ($u) => $this->mall->sales($u, $req->query)],
             ['GET', '#^/v1/mall/alerts$#D', fn ($u) => $this->mall->alerts($u, $req->query)],
+            ['GET', '#^/v1/mall/jobs$#D', fn ($u) => (new Services\MallJobs($this->db, $this->cfg, $this->mall))->list($u)],
+            ['POST', '#^/v1/mall/jobs$#D', fn ($u) => (new Services\MallJobs($this->db, $this->cfg, $this->mall))->create($u, $body())],
+            ['POST', '#^/v1/mall/jobs/([a-f0-9]{32})/step$#D', fn ($u, $k, $a) => (new Services\MallJobs($this->db, $this->cfg, $this->mall))->step($u, $a)],
             ['POST', '#^/v1/mall/bulk/(items|shipments)$#D', fn ($u,$k,$a) => $this->mall->bulk($u,$a,$body())],
             ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/partial$#D', fn ($u,$k,$a) => $this->mall->partial($u,$a,$body())],
             ['GET', '#^/v1/mall/review/(coupons|returns|settlement|reward-blocks)$#D', fn ($u,$k,$a) => $this->mall->reviewTools($u,$a,$req->query,$this->videos)],
