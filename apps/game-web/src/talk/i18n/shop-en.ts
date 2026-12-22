@@ -10083,4 +10083,5 @@ export const shopEn: Record<string, string> = {
   "찾는 것이 없어요.": "Nothing found.",
   "톡 아이디": "Talk ID",
   "까까바 연결": "Linked to Kkakkaba",
+  "사진·파일 준비 중…": "Preparing photos and files…",
 };

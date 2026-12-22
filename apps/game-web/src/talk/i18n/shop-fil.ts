@@ -10919,4 +10919,5 @@ export const shopFil: Record<string, string> = {
   "찾는 것이 없어요.": "Walang nahanap.",
   "톡 아이디": "Talk ID",
   "까까바 연결": "Naka-link sa Kkakkaba",
+  "사진·파일 준비 중…": "Inihahanda ang mga larawan at file…",
 };

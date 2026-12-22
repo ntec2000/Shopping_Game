@@ -10919,4 +10919,5 @@ export const shopVi: Record<string, string> = {
   "찾는 것이 없어요.": "Không tìm thấy.",
   "톡 아이디": "ID trò chuyện",
   "까까바 연결": "Đã liên kết Kkakkaba",
+  "사진·파일 준비 중…": "Đang chuẩn bị ảnh và tệp…",
 };
