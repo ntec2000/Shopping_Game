@@ -10031,4 +10031,12 @@ export const shopEn: Record<string, string> = {
   "비밀 글을 볼 친구": "Friends who can see the secret post",
   "고른 친구만 볼 수 있고, 다른 사람에게는 글이 있다는 것도 보이지 않아요.": "Only the friends you pick can see it. Others won't even know the post exists.",
   "비밀 글은 대화처럼 끝에서 끝까지 잠그지는 않아요. 서버 관리자는 볼 수 있으니, 아주 민감한 내용은 1:1 비밀 대화로 보내 주세요.": "Secret posts aren't end-to-end encrypted like chats. Server admins can see them, so send very sensitive things in a 1:1 secret chat.",
+  "수정됨": "Edited",
+  "내가 쓴 글만 고칠 수 있어요.": "You can only edit your own posts.",
+  "지운 글이에요.": "This post was deleted.",
+  "누가 답한 투표는 고칠 수 없어요. 지우고 새로 올려 주세요.": "Polls that have votes can't be edited. Delete it and post a new one.",
+  "글 고치기": "Edit post",
+  "글자 꾸밈은 빠지고 글만 남아요.": "Text styling will be removed and only the text kept.",
+  "댓글과 좋아요는 그대로 남고, 글 옆에 '수정됨'이 보여요.": "Comments and likes stay, and \"Edited\" shows next to the post.",
+  "고쳤어요.": "Edited.",
 };

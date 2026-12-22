@@ -102,6 +102,7 @@ function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, 
     });
   }
   if (msg) add('신고', async () => { openReport(c, r, msg); });
+  if (e.sender === me) add('고치기', async () => { (await import('./post-edit.ts')).editPost(c, r, e, events(r)); });
   if (e.sender === me) add('삭제', async () => { confirmAction('이 글을 모두에게서 삭제할까요? 되돌릴 수 없어요.', async () => { await (await import('../talk/unsend.ts')).removePost(c, r.id, e.event_id, e.content); }); });
   const menu = openModal(h('div', { class: 'sheet pc-menu' }, ...list), { label: '글 메뉴' });
 }

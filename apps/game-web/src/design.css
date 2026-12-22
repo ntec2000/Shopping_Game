@@ -501,3 +501,6 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .src-bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .src-bar i { display: block; height: 100%; background: var(--ink); border-radius: 4px; }
 .ka-rep td:first-child, .ka-rep th:first-child { white-space: nowrap; }
 .ka-rep { width: 100%; border-collapse: collapse; font-size: .875rem; } .ka-rep th, .ka-rep td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; } .ka-rep .num { text-align: right; }
+
+/* 고친 글 표시 */
+.pc-edited { color: var(--ink-3); font-size: 12px; margin-left: 4px; }

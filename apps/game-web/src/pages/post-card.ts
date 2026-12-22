@@ -16,6 +16,7 @@ import { TAGS } from '../talk/app/community2.ts';
 import { ARTICLE, commentCount } from '../talk/app/blog.ts';
 import { fileRow, filesOf, toolBox } from './post-tools.ts';
 import { FEELS, feels, pollCount, POLL, VOTE } from './post-count.ts';
+import { editPost, editedMark } from './post-edit.ts';
 import { record, str, strings, action, dialog, field, safeText, photoInput, uploadPhotos, confirmAction } from './club.ts';
 
 export async function feel(c: MatrixClient, r: Room, id: string, key: string, mine?: TEvent) {
@@ -50,7 +51,7 @@ export interface CardOpts { href?: string; where?: string; title?: string; text:
 /** href가 있으면 목록용(글을 짧게), 없으면 글 화면용 */
 export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], o: CardOpts) {
   const me = c.session.userId, f = feels(evs, e.event_id, me), n = commentCount(evs, e.event_id), kind = record(e.content[POLL]), options = strings(kind.options, 6);
-  const paperOf = str(e.content[PAPER], 10), card = h('article', { class: PAPERS.some(([v]) => v === paperOf && v !== 'plain') ? `pc tr-paper--${paperOf}` : 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
+  const paperOf = str(e.content[PAPER], 10), card = h('article', { class: PAPERS.some(([v]) => v === paperOf && v !== 'plain') ? `pc tr-paper--${paperOf}` : 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), editedMark(e), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
   const rich = o.href ? [] : maskRich(readRich(e.content[RICH])); // 줄여 보이는 목록에서는 그냥 글로
   const text = [o.title ? h('h3', {}, raw(o.title)) : null, rich.length ? renderRich(rich, guardLink) : o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
   card.append(...(o.href ? [h('a', { class: 'pc-body', href: o.href }, ...text)] : text.filter((x): x is NonNullable<typeof x> => !!x)));
@@ -95,9 +96,9 @@ export function commentList(c: MatrixClient, r: Room, evs: readonly TEvent[], po
   const me = c.session.userId, ids = new Set(list.map((x) => x.event_id)), parent = (x: TEvent) => { const p = str(x.content[REPLY_TO], 512); return ids.has(p) ? p : ''; };
   const one = (x: TEvent, child: boolean) => {
     const f = feels(evs, x.event_id, me), name = nameOf(r, x.sender), pic = str(x.content[COMMENT_PHOTO], 300), msg = r.msgs.find((m) => m.id === x.event_id);
-    return h('li', { class: child ? 'cm-reply' : '' }, who(r, x.sender, time(x.origin_server_ts)), h('p', {}, raw(bodyOf(x).slice(0, 1000))), /^mxc:\/\//.test(pic) ? photoGrid(c, [pic]) : null,
+    return h('li', { class: child ? 'cm-reply' : '' }, who(r, x.sender, time(x.origin_server_ts), editedMark(x)), h('p', {}, raw(bodyOf(x).slice(0, 1000))), /^mxc:\/\//.test(pic) ? photoGrid(c, [pic]) : null,
       h('div', { class: 'cm-acts' }, action(`♥ ${f.total}`, async () => { await feel(c, r, x.event_id, FEELS[0]![0], f.mine); }), child || commentsOff(r, postId) ? null : action('답글', async () => { writeComment(c, r, postId, { id: x.event_id, name }); }),
-        x.sender === me || host === me ? action('지우기', async () => { confirmAction('이 댓글을 지울까요?', async () => { await (await import('../talk/unsend.ts')).removePost(c, r.id, x.event_id, x.content); }); }) : msg ? action('신고', async () => { openReport(c, r, msg); }) : null));
+        x.sender === me ? action('고치기', async () => { editPost(c, r, x, evs); }) : null, x.sender === me || host === me ? action('지우기', async () => { confirmAction('이 댓글을 지울까요?', async () => { await (await import('../talk/unsend.ts')).removePost(c, r.id, x.event_id, x.content); }); }) : msg ? action('신고', async () => { openReport(c, r, msg); }) : null));
   };
   return h('ul', { class: 'pc-comments' }, ...list.filter((x) => !parent(x)).flatMap((x) => [one(x, false), ...list.filter((y) => parent(y) === x.event_id).map((y) => one(y, true))]));
 }

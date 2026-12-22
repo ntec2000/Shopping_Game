@@ -10867,4 +10867,12 @@ export const shopFil: Record<string, string> = {
   "비밀 글을 볼 친구": "Mga kaibigang makakakita ng lihim na post",
   "고른 친구만 볼 수 있고, 다른 사람에게는 글이 있다는 것도 보이지 않아요.": "Ang mga piniling kaibigan lang ang makakakita, at hindi malalaman ng iba na may post.",
   "비밀 글은 대화처럼 끝에서 끝까지 잠그지는 않아요. 서버 관리자는 볼 수 있으니, 아주 민감한 내용은 1:1 비밀 대화로 보내 주세요.": "Hindi end-to-end encrypted ang lihim na post tulad ng chat. Makikita ito ng mga admin ng server, kaya ipadala ang sensitibong bagay sa 1:1 na lihim na chat.",
+  "수정됨": "Na-edit",
+  "내가 쓴 글만 고칠 수 있어요.": "Sariling post mo lang ang mae-edit mo.",
+  "지운 글이에요.": "Nabura na ang post na ito.",
+  "누가 답한 투표는 고칠 수 없어요. 지우고 새로 올려 주세요.": "Hindi mae-edit ang poll na may boto na. Burahin at mag-post ng bago.",
+  "글 고치기": "I-edit ang post",
+  "글자 꾸밈은 빠지고 글만 남아요.": "Mawawala ang istilo ng teksto, teksto lang ang matitira.",
+  "댓글과 좋아요는 그대로 남고, 글 옆에 '수정됨'이 보여요.": "Mananatili ang mga komento at like, at lalabas ang \"Na-edit\" sa tabi ng post.",
+  "고쳤어요.": "Na-edit na.",
 };

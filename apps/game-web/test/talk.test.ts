@@ -185,6 +185,7 @@ test('톡: 고친 글·지운 글·중복·빠진 구간·나간 방', () => {
   const edit = (who: string, body: string) => text('$9', who, `* ${body}`, { 'm.new_content': { body }, 'm.relates_to': { rel_type: 'm.replace', event_id: '$1' } });
   applySync(rooms, joined([edit(ME, '남이 고침'), edit(YOU, '고친 글'), { type: 'm.room.redaction', event_id: '$3', sender: YOU, content: { redacts: '$2' } }]));
   assert.deepEqual(r.msgs.map((m) => m.body), ['고친 글', '삭제된 메시지예요']);
+  assert.equal(typeof r.msgs[0]!.content?.['kkb.edited'], 'number'); // 고친 글 표시('수정됨')
   applySync(rooms, joined([text('$5', YOU, '새 글')], true));
   assert.deepEqual(r.msgs.map((m) => m.id), ['$5']);
   applySync(rooms, { next_batch: 's', rooms: { leave: { '!a:x': {} } } });

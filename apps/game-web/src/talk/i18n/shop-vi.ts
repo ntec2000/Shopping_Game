@@ -10867,4 +10867,12 @@ export const shopVi: Record<string, string> = {
   "비밀 글을 볼 친구": "Bạn bè được xem bài bí mật",
   "고른 친구만 볼 수 있고, 다른 사람에게는 글이 있다는 것도 보이지 않아요.": "Chỉ bạn bè được chọn mới xem được, người khác không biết có bài này.",
   "비밀 글은 대화처럼 끝에서 끝까지 잠그지는 않아요. 서버 관리자는 볼 수 있으니, 아주 민감한 내용은 1:1 비밀 대화로 보내 주세요.": "Bài bí mật không mã hóa đầu cuối như trò chuyện. Quản trị máy chủ có thể xem, nên nội dung rất nhạy cảm hãy gửi qua trò chuyện bí mật 1:1.",
+  "수정됨": "Đã sửa",
+  "내가 쓴 글만 고칠 수 있어요.": "Bạn chỉ sửa được bài của mình.",
+  "지운 글이에요.": "Bài này đã bị xóa.",
+  "누가 답한 투표는 고칠 수 없어요. 지우고 새로 올려 주세요.": "Không thể sửa bình chọn đã có người trả lời. Hãy xóa và đăng lại.",
+  "글 고치기": "Sửa bài",
+  "글자 꾸밈은 빠지고 글만 남아요.": "Định dạng chữ sẽ bị bỏ, chỉ giữ chữ.",
+  "댓글과 좋아요는 그대로 남고, 글 옆에 '수정됨'이 보여요.": "Bình luận và lượt thích vẫn giữ, bên cạnh bài hiện \"Đã sửa\".",
+  "고쳤어요.": "Đã sửa.",
 };
