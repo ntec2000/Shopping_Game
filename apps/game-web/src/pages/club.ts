@@ -139,9 +139,9 @@ export async function accept(c: MatrixClient, r: Room) {
 export function inviteButton(c: MatrixClient, r: Room) {
   return action('초대 수락', () => accept(c, r));
 }
-export async function addBoard(c: MatrixClient, space: string, name: string, kind: 'board' | 'market', meta = channelMeta(kind === 'market' ? 'market' : 'text')) {
+export async function addBoard(c: MatrixClient, space: string, name: string, kind: 'board' | 'market', meta = channelMeta(kind === 'market' ? 'market' : 'text'), open = false) {
   const server = c.session.userId.split(':').slice(1).join(':');
-  const child = await c.create({ name: name.trim().slice(0, 60), preset: 'private_chat', initial_state: [kindState(kind), { type: CHANNEL, state_key: '', content: meta }, { type: 'm.space.parent', state_key: space, content: { via: [server], canonical: true } }], power_level_content_override: { users: { [c.session.userId]: 100 }, events_default: 0, state_default: 50, redact: 50, ...SHARED } });
+  const child = await c.create({ name: name.trim().slice(0, 60), preset: 'private_chat', initial_state: [kindState(kind), ...(open ? [{ type: 'm.room.join_rules', state_key: '', content: { join_rule: 'restricted', allow: [{ type: 'm.room_membership', room_id: space }] } }] : []), { type: CHANNEL, state_key: '', content: meta }, { type: 'm.space.parent', state_key: space, content: { via: [server], canonical: true } }], power_level_content_override: { users: { [c.session.userId]: 100 }, events_default: 0, state_default: 50, redact: 50, ...SHARED } });
   await c.setState(space, 'm.space.child', { via: [server], order: kind }, child);
   for (const [who, member] of Object.entries(c.rooms.get(space)?.members ?? {})) if (who !== c.session.userId && member.membership === 'join' && power(c.rooms.get(space)!, who) >= meta.minRole) await c.invite(child, who);
 }
@@ -156,7 +156,7 @@ export function clubPage(id?: string, attend?: string) {
         return h('li', {}, r.invite ? h('div', { class: 'talk-row' }, ...top, inviteButton(c, r)) : h('a', { class: 'talk-row', href: href('club', r.id) }, ...top));
       })) : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 들어간 커뮤니티가 없어요'), h('p', {}, '모임 찾기에서 신청하거나, 초대를 받거나, 전달받은 커뮤니티 아이디로 들어가요.')));
       if ([...c.rooms.values()].some((r) => !r.invite && kindOf(r) === 'market')) root.append(link('동네 장터 모아 보기', '#/market-talk'));
-      root.append(action('모임 찾기', async () => { (await import('./club-find.ts')).openFind(c); }), action('모임 만들기', async () => { await (await import('./club-info.ts')).makeClub(c); }), action('받은 아이디로 들어가기', async () => {
+      root.append(action('공개 게시판', async () => { await (await import('./square.ts')).openSquare(c); }), action('모임 찾기', async () => { (await import('./club-find.ts')).openFind(c); }), action('모임 만들기', async () => { await (await import('./club-info.ts')).makeClub(c); }), action('받은 아이디로 들어가기', async () => {
         const input = field('커뮤니티 아이디 (!로 시작)', 401);
         dialog('받은 커뮤니티', [input, h('p', {}, '가입한 곳은 바로 열고, 아직 초대받지 않은 곳은 가입 신청을 보낼 수 있어요.')], async () => {
           if (!roomId(input.value.trim())) throw new KitError('address', '커뮤니티 아이디를 확인해 주세요.');

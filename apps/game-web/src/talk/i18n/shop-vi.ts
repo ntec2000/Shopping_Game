@@ -9885,4 +9885,13 @@ export const shopVi: Record<string, string> = {
   "통화 중계 서버를 다시 써요.": "Dùng lại máy chủ chuyển tiếp cuộc gọi.",
   "중계 서버 다시 쓰기": "Dùng lại máy chủ chuyển tiếp",
   "기기끼리 바로 연결만 쓰도록 골랐어요. 상대가 내 인터넷 주소(IP)를 알 수 있고, 같은 와이파이가 아니면 연결되지 않을 수 있어요.": "Bạn đã chọn chỉ kết nối trực tiếp giữa thiết bị. Người kia có thể thấy địa chỉ IP của bạn, và nếu không cùng Wi-Fi thì có thể không kết nối được.",
+  "공개 게시판": "Bảng tin công khai",
+  "질문과 답": "Hỏi và đáp",
+  "정보·후기": "Thông tin & đánh giá",
+  "이미 있어요.": "Đã có rồi.",
+  "까까바톡 광장": "Quảng trường Kkakkabatalk",
+  "회원 누구나 보고 쓰는 공개 게시판이에요.": "Bảng tin công khai mà mọi thành viên đều xem và viết được.",
+  "공개 게시판을 만들었어요.": "Đã tạo bảng tin công khai.",
+  "회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.": "Tạo Quảng trường Kkakkabatalk, cộng đồng mà mọi thành viên đều xem và viết được. Kèm bảng tự do, hỏi đáp, thông tin & đánh giá, hỏi đáp hỗ trợ; thành viên vào qua [Bảng tin công khai] ở tab Cộng đồng. Chỉ cần nhấn một lần.",
+  "공개 게시판 만들기": "Tạo bảng tin công khai",
 };

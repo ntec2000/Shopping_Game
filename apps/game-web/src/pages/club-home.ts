@@ -55,7 +55,8 @@ export function clubHome(attend?: string) {
     const name = str(r.title, 50) || '커뮤니티';
     if (!agreed) return [h('div', { class: 'club bd' }, h('h2', {}, raw(name)), h('p', {}, '가입 규칙을 확인하면 글을 볼 수 있어요.'), action('가입 규칙 확인', () => accept(c, r)))];
     // 커뮤니티에 이어진 방의 초대는 따로 누르지 않아도 받는다
-    for (const id of childIds) if (c.rooms.get(id)?.invite && !joining.has(id)) { joining.add(id); void c.join(id).catch(() => { joining.delete(id); }); }
+    for (const id of childIds) if ((!c.rooms.has(id) || c.rooms.get(id)?.invite) && !joining.has(id)) { // 모임 회원이면 들어갈 수 있는 게시판(공개 게시판)도 바로 들어간다
+       joining.add(id); void c.join(id).catch(() => { joining.delete(id); }); }
     const rooms = childIds.map((id) => c.rooms.get(id)).filter((x): x is Room => !!x && !x.encrypted && !x.invite);
     const channels = visibleChannels(rooms.filter((x) => ['board', 'market'].includes(kindOf(x))).map((room) => ({ room, meta: metaOf(room) })), power(r, me));
     const boards = channels.filter((x) => x.meta.kind !== 'market').map((x) => x.room), chats = rooms.filter(isChat);

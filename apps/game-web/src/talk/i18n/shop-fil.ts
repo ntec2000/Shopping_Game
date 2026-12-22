@@ -9885,4 +9885,13 @@ export const shopFil: Record<string, string> = {
   "통화 중계 서버를 다시 써요.": "Gagamitin ulit ang relay server ng tawag.",
   "중계 서버 다시 쓰기": "Gamitin ulit ang relay server",
   "기기끼리 바로 연결만 쓰도록 골랐어요. 상대가 내 인터넷 주소(IP)를 알 수 있고, 같은 와이파이가 아니면 연결되지 않을 수 있어요.": "Pinili mo ang direktang device-to-device lang. Maaaring makita ng kausap ang IP address mo, at maaaring hindi kumonekta kung hindi kayo pareho ng Wi-Fi.",
+  "공개 게시판": "Pampublikong board",
+  "질문과 답": "Tanong at sagot",
+  "정보·후기": "Impormasyon at review",
+  "이미 있어요.": "Mayroon na.",
+  "까까바톡 광장": "Kkakkabatalk Square",
+  "회원 누구나 보고 쓰는 공개 게시판이에요.": "Pampublikong board na mababasa at masusulatan ng sinumang miyembro.",
+  "공개 게시판을 만들었어요.": "Nagawa na ang pampublikong board.",
+  "회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.": "Gagawa ng Kkakkabatalk Square, isang komunidad na mababasa at masusulatan ng sinumang miyembro. May kasamang Free board, Q&A, Tips & reviews at Inquiries, at papasok ang mga miyembro sa [Public board] sa Community tab. Isang beses lang pindutin.",
+  "공개 게시판 만들기": "Gumawa ng pampublikong board",
 };
