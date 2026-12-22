@@ -295,7 +295,7 @@ html.kd .lx-heat span { aspect-ratio: auto; min-height: 44px; display: grid; pla
 html.kd .lx-heat span b { font-size: .8125rem; line-height: 1.1; }
 html.kd .lx-heat span small { font-size: .625rem; line-height: 1.1; opacity: .75; }
 html.kd .lx-switches { display: flex; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
-html.kd .lx-switch { min-height: 36px; padding: 0 var(--s3); border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--surface) 22%, transparent); background: color-mix(in srgb, var(--surface) 6%, transparent); color: var(--surface); font: inherit; font-size: .8125rem; cursor: pointer; }
+html.kd .lx-switch { min-height: 36px; padding: 0 var(--s3); border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; font: inherit; font-size: .8125rem; cursor: pointer; }
 html.kd .lx-switch[aria-pressed='true'] { background: var(--lime); color: var(--on-lime); border-color: transparent; }
 /* 운세 큰 카드: 짙은 밤하늘 한 가지 색 + 은은한 별·달. 연두는 작은 딱지에만 */
 html.kd .ft-today { position: relative; overflow: hidden; color: var(--surface); background: var(--ink); isolation: isolate; }
@@ -315,3 +315,19 @@ html.kd .ic-ready { display: flex; align-items: end; gap: var(--s2); }
 @media (prefers-reduced-motion: no-preference) { html.kd .ic-ready img:nth-child(2) { animation: ic-bob 1.6s var(--ease) infinite alternate; } }
 @keyframes ic-bob { to { transform: translateY(-8px) rotate(12deg); } }
 html.kd .tr-back { background: repeating-linear-gradient(45deg, var(--ink) 0 8px, color-mix(in srgb, var(--ink) 82%, var(--lime)) 8px 16px); color: var(--lime); border-color: var(--lime); }
+/* 견적·예약: 두 칸 탭, 단계 표시, 다가오는 예약 크게, 지난 예약 접기, 그림 있는 빈 화면 */
+html.kd .sh-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); padding: var(--s1); margin: var(--s4) 0; border-radius: var(--r-pill); background: var(--surface-2); }
+html.kd .sh-tabs button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: inherit; font-weight: 700; cursor: pointer; transition: background-color var(--t-tap) var(--ease); }
+html.kd .sh-tabs button[aria-selected='true'] { background: var(--ink); color: var(--surface); }
+html.kd .sh-tabs small { min-width: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--lime); color: var(--on-lime); font-size: .75rem; }
+html.kd .sh-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s1); margin: var(--s2) 0 var(--s3); padding: 0; list-style: none; counter-reset: st; }
+html.kd .sh-steps li { position: relative; padding-top: var(--s3); font-size: .75rem; color: var(--ink-3); text-align: center; }
+html.kd .sh-steps li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--line); }
+html.kd .sh-steps li.is-done::before { background: var(--lime); }
+html.kd .sh-steps li[aria-current='step'] { color: var(--ink); font-weight: 700; }
+html.kd .sh-empty { display: grid; justify-items: center; gap: var(--s2); padding: var(--s8) var(--s5); text-align: center; }
+html.kd .sh-empty b { font-size: 1.0625rem; }
+html.kd .sh-empty p { margin: 0 0 var(--s2); }
+html.kd .sh-next > div { padding: var(--s4); border-radius: var(--r-card); border: 2px solid var(--ink); background: var(--surface); }
+html.kd .sh-past { margin-top: var(--s4); }
+html.kd .sh-past summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-2); font-weight: 600; cursor: pointer; }
