@@ -33,7 +33,7 @@ MallRules::product(['options' => 'x', 'variants' => [1], 'unit' => 3, 'deal' => 
 // 2) DB
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('m', 40), $origin, '/api', true);
-$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
+$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on, 'placestock' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
 $app = new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(1));
 $dir = sys_get_temp_dir() . '/kg-mall-' . getmypid(); $app->stores->uploadDir = "$dir/uploads"; $app->mall->adminsFile = "$dir/admins.json"; mkdir($dir);
 $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null, ?string $key = null) use ($origin, &$n) {
@@ -379,6 +379,14 @@ $check($oc === 200 && array_column($it()['places'], 'qty') === [0, 1], '앞 장�
 $check($r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $P['id'] ?? '', 'key' => '', 'qty' => 1]], 'expectTotal' => $unit]))[1]['code'] === 'SOLD_OUT', '묶어 둔 1개는 팔지 않음');
 $r($buyer, 'POST', "/v1/mall/orders/{$O1['id']}/cancel", []);
 $check(array_column($it()['places'], 'qty') === [2, 1] && $it()['stock'] === 3, '취소하면 첫 장소로 돌아옴');
+// 받을 매장을 고르면 그 매장 재고에서 빼고, 취소하면 그 매장으로
+$check($r($buyer, 'POST', '/v1/mall/orders', $order(['place' => '창고', 'shipping' => ['zip' => '06236'], 'lines' => [['id' => $P['id'], 'key' => '', 'qty' => 1]], 'expectTotal' => $unit]))[1]['code'] === 'BAD_PLACE', '택배 주문은 매장 고르기 거절');
+$check($r($buyer, 'POST', '/v1/mall/orders', $order(['place' => '없는 곳', 'lines' => [['id' => $P['id'], 'key' => '', 'qty' => 1]], 'expectTotal' => $unit]))[1]['code'] === 'SOLD_OUT', '없는 매장은 품절로');
+[$wc, $W] = $r($buyer, 'POST', '/v1/mall/orders', $order(['place' => '창고', 'lines' => [['id' => $P['id'], 'key' => '', 'qty' => 1]], 'expectTotal' => $unit]));
+$check($wc === 200 && array_column($it()['places'], 'qty') === [2, 0] && ($W['place'] ?? '') === '창고', '창고에서 뺌 ' . $wc . json_encode($W['code'] ?? ''));
+$check($r($buyer, 'POST', '/v1/mall/orders', $order(['place' => '창고', 'lines' => [['id' => $P['id'], 'key' => '', 'qty' => 1]], 'expectTotal' => $unit]))[1]['code'] === 'SOLD_OUT', '창고가 비면 품절');
+$r($buyer, 'POST', "/v1/mall/orders/{$W['id']}/cancel", []);
+$check(array_column($it()['places'], 'qty') === [2, 1] && $it()['stock'] === 3, '취소하면 창고로 돌아옴');
 $r($seller, 'POST', "/v1/mall/items/{$P['id']}/remove", []);
 // 업종과 첫 화면 모양
 $check($r($seller, 'POST', '/v1/mall/shop', ['layout' => 'wide'] + $shop + $S)[1]['code'] === 'BAD_SHOP', '없는 모양 거절');

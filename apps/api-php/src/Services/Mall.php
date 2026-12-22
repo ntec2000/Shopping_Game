@@ -128,7 +128,10 @@ final class Mall
     /** 매장에서 돈을 내는 주문. App의 지갑 잠금(멱등 트랜잭션) 안에서 부른다 */
     public function order(string $uid, array $b): array
     {
-        ContextCards::only($b, ['shopId', 'lines', 'couponId', 'expectTotal', 'pickupAt', 'memo', 'shipping', 'table']);
+        ContextCards::only($b, ['shopId', 'lines', 'couponId', 'expectTotal', 'pickupAt', 'memo', 'shipping', 'table', 'place']);
+        // 받을 매장(장소별 재고): 가서 받는 주문만. 그 장소 재고에서 뺀다
+        $place = $b['place'] ?? null;
+        if ($place !== null && (!$this->cfg->get('features.placestock') || !is_string($place) || mb_strlen($place) > 20 || trim($place) === '' || array_key_exists('shipping', $b))) throw ApiError::badRequest('BAD_PLACE', '받을 매장을 다시 골라 주세요');
         // 테이블 QR 주문: 매장 안에서 바로 먹는 주문. 결제는 매장에서, 픽업 시각·배송 없음
         $table = $b['table'] ?? null;
         if ($table !== null && (!$this->cfg->get('features.tableorder') || !is_string($table) || !preg_match('/^[0-9]{1,3}$/D', $table) || array_key_exists('shipping', $b) || isset($b['pickupAt']))) throw ApiError::badRequest('BAD_TABLE', '테이블 번호를 확인해 주세요.');
@@ -147,9 +150,9 @@ final class Mall
             $row = $this->db->one("SELECT * FROM kg_mall_items WHERE id = ? AND shop_id = ? AND status = 'open' FOR UPDATE", [(string) $id, $sid]) ?? throw ApiError::conflict('SOLD_OUT', '팔지 않게 된 상품이 있어요. 장바구니를 확인해 주세요.');
             $p = self::data($row); $n = 0; $prep = max($prep, $p['prep']);
             foreach ($keys as $key => $qty) {
-                $key = (string) $key; $add = self::take($p, $key, $qty) ?? throw ApiError::conflict('SOLD_OUT', '재고가 모자란 상품이 있어요.');
+                $key = (string) $key; $at = $place !== null && !empty($p['places']) ? $place : null; $add = self::take($p, $key, $qty, $at) ?? throw ApiError::conflict('SOLD_OUT', '재고가 모자란 상품이 있어요.');
                 $unit = MallRules::price($p, $add, $now, $qty); $n += $qty; $total += $unit * $qty;
-                $lines[] = ['itemId' => $row['id'], 'key' => $key, 'name' => $p['name'] . ($key === '' ? '' : " ($key)"), 'unit' => $unit, 'qty' => $qty, 'sum' => $unit * $qty];
+                $lines[] = ['itemId' => $row['id'], 'key' => $key, 'name' => $p['name'] . ($key === '' ? '' : " ($key)"), 'unit' => $unit, 'qty' => $qty, 'sum' => $unit * $qty] + ($at === null ? [] : ['place' => $at]);
             }
             $this->db->run('UPDATE kg_mall_items SET data = ?, sold = sold + ? WHERE id = ?', [self::json($p), $n, $row['id']]);
         }
@@ -190,7 +193,7 @@ final class Mall
         $oid = bin2hex(random_bytes(16));
         $this->db->run('INSERT INTO kg_mall_orders (id, user_id, shop_id, shop_name, lines_json, total, off, pickup_at, pickup_code, memo, log_json, created_at, shipping_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$oid, $uid, $sid, $s['name'], self::json($lines), $total - $off, $off, $at === null ? null : Db::msToDt($at), $code, MallRules::line($b['memo'] ?? '', 100), self::json([['by' => 'user', 'to' => 'placed', 'at' => $now]]), Db::msToDt($now), $shipping ? self::json($shipping) : null]);
-        $pricing = ['coupon'=>$c,'at'=>$now,'base'=>$s['shipping']['base'] ?? 0,'freeFrom'=>$s['shipping']['freeFrom'] ?? 0] + ($table === null ? [] : ['table'=>(int) $table]);
+        $pricing = ['coupon'=>$c,'at'=>$now,'base'=>$s['shipping']['base'] ?? 0,'freeFrom'=>$s['shipping']['freeFrom'] ?? 0] + ($table === null ? [] : ['table'=>(int) $table]) + ($place === null ? [] : ['place'=>$place]);
         $this->db->run('UPDATE kg_mall_orders SET pricing_json=? WHERE id=?', [self::json($pricing),$oid]);
         if ($off) $this->db->run('UPDATE kg_mall_claims SET order_id = ? WHERE coupon_id = ? AND user_id = ?', [$oid, $cid, $uid]);
         return self::orderView($this->db->one('SELECT * FROM kg_mall_orders WHERE id = ?', [$oid]));
@@ -564,6 +567,7 @@ final class Mall
             if ($line['itemId'] === $item && $line['key'] === $key) { $index = $i; break; }
         }
         if ($index === null || $lines[$index]['qty'] < $qty) throw $bad;
+        $placeBack = $lines[$index]['place'] ?? null;
         $lines[$index]['qty'] -= $qty;
         $lines[$index]['sum'] -= $qty * $lines[$index]['unit'];
         if (!$lines[$index]['qty']) array_splice($lines, $index, 1);
@@ -589,7 +593,7 @@ final class Mall
         $row = $this->db->one('SELECT data,sold FROM kg_mall_items WHERE id=? AND shop_id=?'.$lock, [$item,$shop]) ?? throw $bad;
         $p = self::data($row);
         $stock = $p['variants'] ? (self::find($p['variants'], $key, 'key')['stock'] ?? null) : $p['stock'];
-        if ($stock === null || $stock+$qty > 99999 || (int)$row['sold'] < $qty || self::take($p,$key,-$qty) === null) throw $bad;
+        if ($stock === null || $stock+$qty > 99999 || (int)$row['sold'] < $qty || self::take($p,$key,-$qty,$placeBack) === null) throw $bad;
         if ($preview) return ['total'=>$total];
         $this->db->run('UPDATE kg_mall_items SET data=?, sold=sold-? WHERE id=?', [self::json($p),$qty,$item]);
         $log = json_decode($o['log_json'], true, 16, JSON_THROW_ON_ERROR);
@@ -763,7 +767,7 @@ final class Mall
             foreach (json_decode($o['lines_json'], true) as $l) {
                 $row = $db->one('SELECT data FROM kg_mall_items WHERE id = ? FOR UPDATE', [$l['itemId']]);
                 if (!$row) continue;
-                $p = self::data($row); self::take($p, $l['key'], -$l['qty']);
+                $p = self::data($row); self::take($p, $l['key'], -$l['qty'], $l['place'] ?? null);
                 $db->run('UPDATE kg_mall_items SET data = ?, sold = GREATEST(CAST(sold AS SIGNED) - ?, 0) WHERE id = ?', [self::json($p), $l['qty'], $l['itemId']]);
             }
             $db->run('UPDATE kg_mall_claims SET order_id = NULL WHERE order_id = ?', [$id]);
@@ -772,15 +776,19 @@ final class Mall
     }
 
     /** 재고를 뺀다 (음수면 돌려놓는다). 없는 옵션이거나 모자라면 null, 되면 옵션 추가 금액 */
-    private static function take(array &$p, string $key, int $qty): ?int
+    /** $place: 그 장소에서만 빼거나(주문) 그 장소로 돌려놓는다(취소). 없으면 앞 장소부터 빼고 첫 장소로 돌려놓는다 */
+    private static function take(array &$p, string $key, int $qty, ?string $place = null): ?int
     {
         if (!$p['variants']) {
             if ($key !== '' || $p['stock'] - ($qty > 0 ? (int) ($p['hold'] ?? 0) : 0) < $qty) return null;
-            $p['stock'] = min(99_999, $p['stock'] - $qty);
-            if (!empty($p['places'])) { // 판 것은 앞 장소부터 빼고, 돌려받은 것은 첫 장소에 넣는다
-                if ($qty < 0) $p['places'][0]['qty'] = min(99_999, $p['places'][0]['qty'] - $qty);
+            if (!empty($p['places'])) { // 판 것은 앞 장소부터 빼고, 돌려받은 것은 첫 장소에 넣는다(받을 매장을 고른 주문은 그 매장)
+                $i = $place === null ? null : array_search($place, array_column($p['places'], 'name'), true);
+                if ($place !== null && $i === false) { if ($qty > 0) return null; $i = 0; }
+                if ($i !== null) { if ($qty > 0 && $p['places'][$i]['qty'] < $qty) return null; $p['places'][$i]['qty'] = min(99_999, $p['places'][$i]['qty'] - $qty); }
+                elseif ($qty < 0) $p['places'][0]['qty'] = min(99_999, $p['places'][0]['qty'] - $qty);
                 else { $left = $qty; foreach ($p['places'] as &$pl) { $d = min($pl['qty'], $left); $pl['qty'] -= $d; $left -= $d; } unset($pl); }
             }
+            $p['stock'] = min(99_999, $p['stock'] - $qty);
             return 0;
         }
         foreach ($p['variants'] as &$v) if ($v['key'] === $key) { if ($v['stock'] < $qty) return null; $v['stock'] = min(99_999, $v['stock'] - $qty); return $v['add']; }
@@ -823,6 +831,6 @@ final class Mall
             ? ['talk' => $o['counterpart']] : [];
         return $contact + ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
             'shipping' => isset($o['shipping_json']) ? json_decode($o['shipping_json'], true) : null,
-            'table'=>isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['table'] ?? null) : null, 'payState'=>$o['pay_state']??null, 'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
+            'table'=>isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['table'] ?? null) : null, 'place'=>isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['place'] ?? null) : null, 'payState'=>$o['pay_state']??null, 'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
     }
 }
