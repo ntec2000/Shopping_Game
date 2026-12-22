@@ -118,3 +118,17 @@ export function mallCartPage(): Page {
   }
   void load(); return page;
 }
+
+/** 모든 가게 할인권을 한곳에서 받기(추천 친구 위 가게 톡 줄의 '쿠폰') */
+export async function openAllCoupons() {
+  const f = await mall.front(), now = Date.now(), mine = new Set(f.coupons), list = h('ul', { class: 'ml-coupons' });
+  const rows = f.shops.filter((s) => s.status === 'APPROVED').flatMap((s) => s.coupons.filter((c) => c.until > now).map((c) => ({ s, c })));
+  const big = (c: Shop['coupons'][number]) => c.off || c.pct * 1000; // 정률은 대략 만 원 기준으로 견준다
+  let order: 'big' | 'soon' = 'big';
+  const draw = () => set(list, ...(rows.length ? [...rows].sort((a, b) => order === 'big' ? big(b.c) - big(a.c) : a.c.until - b.c.until).map(({ s, c }) => {
+    const got = mine.has(c.id), b = btn(got ? '받았어요' : '쿠폰 받기', 'btn--sm', async () => { await mall.claim(c.id); mine.add(c.id); b.textContent = tr('받았어요'); b.disabled = true; toast('할인권을 받았어요. 주문할 때 자동으로 골라 드려요.'); }, { disabled: got });
+    return h('li', {}, s.logo ? h('img', { class: 'ml-logo', src: photoSrc(s.logo), alt: '' }) : null, h('span', {}, h('b', { class: 'ml-off' }, c.off ? `${fmtWon(c.off)} 할인` : `${c.pct}% 할인`), h('small', {}, raw(s.name), ' · ', raw(c.title)), c.min ? h('small', {}, `${fmtNum(c.min)}원 이상`) : null), b);
+  }) : [h('li', { class: 'muted' }, '지금 받을 수 있는 가게 할인권이 없어요.')]));
+  const sort = h('select', { class: 'inp', 'aria-label': '정렬', onchange: () => { order = sort.value === 'soon' ? 'soon' : 'big'; draw(); } }, h('option', { value: 'big' }, '할인 큰 순'), h('option', { value: 'soon' }, '마감 가까운 순'));
+  draw(); openModal(h('div', { class: 'sheet' }, h('h2', {}, '가게 할인권'), sort, list), { label: '가게 할인권' });
+}
