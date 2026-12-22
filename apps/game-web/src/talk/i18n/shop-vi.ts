@@ -9772,4 +9772,8 @@ export const shopVi: Record<string, string> = {
   "다른 앱으로 보내기": "Gửi bằng ứng dụng khác",
   "글 복사": "Sao chép nội dung",
   "초대 글을 복사했어요.": "Đã sao chép lời mời.",
+  "회원의 연락처 초대로도 가입": "Cho phép đăng ký qua lời mời danh bạ của thành viên",
+  "위를 켰을 때, 회원이 연락처 초대로 보낸 링크로도 가입할 수 있어요. 링크 하나에 한 사람, 7일까지예요.": "Khi bật mục trên, mọi người cũng có thể đăng ký bằng liên kết thành viên gửi từ danh bạ. Mỗi liên kết một người, hiệu lực 7 ngày.",
+  "쇼핑 초대 코드": "Mã mời mua sắm",
+  "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요. 문자는 내 휴대폰에서 보내고, 문자 요금이 나올 수 있어요.": "Mỗi lần gửi sẽ thêm liên kết đăng ký chỉ dành cho người đó (7 ngày) vào cuối. Đăng ký bằng liên kết đó thì hai người thành bạn. Tin nhắn gửi từ điện thoại của bạn và có thể mất phí.",
 };

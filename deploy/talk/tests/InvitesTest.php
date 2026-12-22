@@ -39,6 +39,16 @@ $desk(['inviteOnly' => true, 'inviteSince' => $now - 100]); $users['new3'] = [$n
 $check($run('old', ['do' => 'enter'])[1]['in'] && $run('new1', ['do' => 'enter'])[1]['in'] && $run('boss', ['do' => 'enter'])[1]['in'], '전에 가입한 사람과 관리자는 그대로');
 $check($run('new2', ['do' => 'enter'])[1] === ['in' => false] && $users['new2'][1] === true, '모듈이 없어도 새 사람을 멈춤');
 $check($run('new3', ['do' => 'enter'])[1] === ['in' => false] && $users['new3'][1] === true, '새 사람은 멈춘 그대로');
+// 회원의 연락처 초대: 한 사람용(1명, 7일까지) 코드. 비공개 시험 중에는 운영자가 '친구 초대로 가입'을 켰을 때만 가입까지
+$users['new4'] = [$now, true]; $users['new5'] = [$now, true];
+foreach ([['max' => 2, 'days' => 7], ['max' => 1, 'days' => 8], ['max' => 1, 'days' => 7, 'room' => $room]] as $b) $check($run('old', ['do' => 'make', 'once' => true] + $b)[0] === 422, '한 사람용 코드는 1명·7일까지 ' . json_encode($b));
+[$s1, $o1] = $run('old', ['do' => 'make', 'once' => true, 'max' => 1, 'days' => 7]); $check($s1 === 200 && strlen($o1['code']) === 8, '회원도 한 사람용 코드는 만듦');
+$check(($run('new4', ['do' => 'use', 'code' => $o1['code']])[1]['code'] ?? '') === 'NEED_ADMIN_CODE' && $users['new4'][1] === true, '켜기 전에는 회원 코드로 가입 못 함');
+$desk(['inviteOnly' => true, 'inviteSince' => $now - 100, 'friendJoin' => true]);
+$check($run('new4', ['do' => 'use', 'code' => $o1['code']])[1] === ['from' => $id('old'), 'room' => null] && $users['new4'][1] === false, '켜면 회원 코드로 가입되고 멈춤이 풀림');
+$check($run('new5', ['do' => 'use', 'code' => $o1['code']])[0] === 404, '한 번 쓴 코드는 다시 못 씀');
+$jo = $run('new4', ['do' => 'joined'])[1]['people'] ?? []; $check(count($jo) === 1 && $jo[0]['id'] === $id('old') && $jo[0]['how'] === 'by', '누가 초대했는지 남아 서로 친구가 됨');
+$desk(['inviteOnly' => true, 'inviteSince' => $now - 100]);
 
 $check($run('new2', ['do' => 'make', 'max' => 5, 'days' => 7])[0] === 403 && $run('old', ['do' => 'make', 'max' => 5, 'days' => 7])[0] === 403, '가입용 코드는 관리자만');
 $check($run('old', ['do' => 'make', 'room' => $room, 'max' => 5, 'days' => 7])[0] === 403, '들어가 있지 않은 방의 코드는 못 만듦');

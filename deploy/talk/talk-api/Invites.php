@@ -62,7 +62,7 @@ final class Invites
         $this->edit(function (array $x) use ($code, $key, $in, $now, $me, &$got, &$why) {
             $c = $x['codes'][$code] ?? null; $got = null;
             if ($c === null || $c['until'] <= $now || (!isset($c['used'][$key]) && count($c['used']) >= $c['max'])) return $x;
-            if (!$in && !$this->isAdmin($c['by'])) { $why = 'ADMIN'; return $x; }
+            if (!$in && !$this->isAdmin($c['by']) && !(($c['once'] ?? false) && Desk::read($this->cfg['dir'])['friendJoin'])) { $why = 'ADMIN'; return $x; } // 비공개 시험 중 회원의 초대는 운영자가 '친구 초대로 가입'을 켰을 때만 가입까지
             if (!isset($c['used'][$key]) && $c['by'] !== $me) $x['joins'] = array_slice([...($x['joins'] ?? []), [$c['by'], $me, $now]], -5000); // 누가 누구를 초대했는지(서로 친구로 잇는 데만 쓴다)
             $got = $c; $x['codes'][$code]['used'][$key] = $now; return $x;
         });
@@ -75,20 +75,21 @@ final class Invites
 
     private function make(string $me, string $token, array $q, int $now): array
     {
-        $room = $q['room'] ?? null; $max = $q['max'] ?? null; $days = $q['days'] ?? null;
+        $room = $q['room'] ?? null; $max = $q['max'] ?? null; $days = $q['days'] ?? null; $once = ($q['once'] ?? false) === true; // once: 회원이 연락처 초대로 보내는 한 사람용 코드(1명, 7일까지)
+        if ($once && ($room !== null || $max !== 1 || !is_int($days) || $days > 7)) return [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
         if (!is_int($max) || $max < 1 || $max > 2000 || !is_int($days) || $days < 1 || $days > 30 || ($room !== null && !self::isRoom($room))) return [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
-        if (!$this->enter($me, $now) || isset(Desk::read($this->cfg['dir'])['stopped'][$me]) || ($room === null && !$this->isAdmin($me))) return [403, self::err('NOT_ADMIN', '관리자만 쓸 수 있어요')];
-        if ($this->isAdmin($me) && !$this->proved($me, $token, $now)) return [403, self::err('NEED_CODE', '총괄 관리자 화면에서 여섯 자리 숫자를 먼저 넣어 주세요.')]; // 관리자의 코드는 가입까지 허락한다
+        if (!$this->enter($me, $now) || isset(Desk::read($this->cfg['dir'])['stopped'][$me]) || ($room === null && !$once && !$this->isAdmin($me))) return [403, self::err('NOT_ADMIN', '관리자만 쓸 수 있어요')];
+        if (!$once && $this->isAdmin($me) && !$this->proved($me, $token, $now)) return [403, self::err('NEED_CODE', '총괄 관리자 화면에서 여섯 자리 숫자를 먼저 넣어 주세요.')]; // 관리자의 코드는 가입까지 허락한다
         if ($room !== null) { // 들어가 있는 방만. 부를 권한은 쓸 때 톡 서버가 확인한다
             [$s, $r] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/rooms/' . rawurlencode($room) . '/state/m.room.member/' . rawurlencode($me), $token, null);
             if ($s !== 200 || ($r['membership'] ?? null) !== 'join') return [403, self::err('NOT_MEMBER', '들어가 있는 방의 코드만 만들 수 있어요.')];
         }
         $code = ''; $full = false; $until = $now + $days * 86400;
-        $this->edit(function (array $x) use ($me, $room, $max, $until, $now, &$code, &$full) {
+        $this->edit(function (array $x) use ($me, $room, $max, $until, $now, $once, &$code, &$full) {
             $x['codes'] = array_filter($x['codes'], fn ($c) => $c['until'] > $now); // 끝난 코드는 지운다
             if ($full = count(array_filter($x['codes'], fn ($c) => $c['by'] === $me)) >= self::LIVE) return $x;
             do { $code = ''; for ($i = 0; $i < 8; $i++) $code .= self::ABC[random_int(0, strlen(self::ABC) - 1)]; } while (isset($x['codes'][$code]));
-            $x['codes'][$code] = ['by' => $me, 'room' => $room, 'max' => $max, 'until' => $until, 'used' => []]; return $x;
+            $x['codes'][$code] = ['by' => $me, 'room' => $room, 'max' => $max, 'until' => $until, 'used' => []] + ($once ? ['once' => true] : []); return $x;
         });
         return $full ? [409, self::err('TOO_MANY', '코드가 너무 많아요. 안 쓰는 코드를 먼저 지워 주세요.')] : [200, ['code' => $code, 'until' => $until]];
     }
@@ -97,7 +98,7 @@ final class Invites
     private function list(string $me, string $token, array $q, int $now): array
     {
         $all = $this->isAdmin($me) && $this->proved($me, $token, $now); $room = $q['room'] ?? null; $out = [];
-        foreach ($this->read()['codes'] as $k => $c) if ($c['until'] > $now && ($all || $c['by'] === $me) && ($room === null || $c['room'] === $room)) $out[] = ['code' => (string) $k, 'by' => $c['by'], 'room' => $c['room'], 'max' => $c['max'], 'used' => count($c['used']), 'until' => $c['until'], 'joins' => $this->isAdmin($c['by'])];
+        foreach ($this->read()['codes'] as $k => $c) if ($c['until'] > $now && ($all || $c['by'] === $me) && ($room === null || $c['room'] === $room)) $out[] = ['code' => (string) $k, 'by' => $c['by'], 'room' => $c['room'], 'max' => $c['max'], 'used' => count($c['used']), 'until' => $c['until'], 'joins' => $this->isAdmin($c['by']) || ($c['once'] ?? false)];
         return [200, ['codes' => array_reverse($out)]];
     }
     /** 내 초대로 들어온 사람(mine)과 나를 초대한 사람(by). 기록이 없던 예전 가입은 코드에 남은 가입 표시(아이디 해시)로 찾는다 */

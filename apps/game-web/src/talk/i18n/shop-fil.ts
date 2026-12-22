@@ -9772,4 +9772,8 @@ export const shopFil: Record<string, string> = {
   "다른 앱으로 보내기": "Ipadala gamit ang ibang app",
   "글 복사": "Kopyahin ang mensahe",
   "초대 글을 복사했어요.": "Nakopya na ang mensahe ng imbitasyon.",
+  "회원의 연락처 초대로도 가입": "Payagan din ang pag-sign up mula sa imbitasyon ng miyembro",
+  "위를 켰을 때, 회원이 연락처 초대로 보낸 링크로도 가입할 수 있어요. 링크 하나에 한 사람, 7일까지예요.": "Kapag naka-on ang nasa itaas, puwede ring mag-sign up gamit ang link na ipinadala ng miyembro mula sa contacts. Isang tao bawat link, 7 araw ang bisa.",
+  "쇼핑 초대 코드": "Shopping invite code",
+  "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요. 문자는 내 휴대폰에서 보내고, 문자 요금이 나올 수 있어요.": "Sa bawat pagpapadala, may idinadagdag na sign-up link para lang sa taong iyon (7 araw) sa dulo. Kapag nag-sign up gamit ito, magiging magkaibigan kayo. Mula sa phone mo ipinapadala ang text at maaaring may bayad.",
 };

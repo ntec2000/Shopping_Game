@@ -8936,4 +8936,8 @@ export const shopEn: Record<string, string> = {
   "다른 앱으로 보내기": "Send with another app",
   "글 복사": "Copy message",
   "초대 글을 복사했어요.": "Copied the invitation message.",
+  "회원의 연락처 초대로도 가입": "Also allow sign-up from members' contact invites",
+  "위를 켰을 때, 회원이 연락처 초대로 보낸 링크로도 가입할 수 있어요. 링크 하나에 한 사람, 7일까지예요.": "When the option above is on, people can also sign up with a link a member sent from contacts. One person per link, valid for 7 days.",
+  "쇼핑 초대 코드": "Shopping invite code",
+  "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요. 문자는 내 휴대폰에서 보내고, 문자 요금이 나올 수 있어요.": "Each time you send, a sign-up link just for that person (valid 7 days) is added to the end. Signing up with it makes you friends. Texts are sent from your phone and may cost money.",
 };

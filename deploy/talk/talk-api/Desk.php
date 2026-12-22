@@ -9,7 +9,7 @@ require_once __DIR__ . '/LocalHttp.php';
 final class Desk
 {
     public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
-    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
+    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
 
     public static function read(string $dir): array
     {
@@ -41,7 +41,7 @@ final class Desk
             foreach ($l as $w) if (!LocalHttp::text($w, 12) || trim($w) !== $w || LocalHttp::clean($w, 12) !== $w) return null;
             if ($l) $words[$k] = array_values(array_unique($l));
         }
-        $on = array_filter(array_intersect_key($q, ['talkOnly' => 1, 'inviteOnly' => 1]), 'is_bool'); // 전에 받아 둔 앱은 보내지 않는다. 그때는 지금 값을 지킨다
+        $on = array_filter(array_intersect_key($q, ['talkOnly' => 1, 'inviteOnly' => 1, 'friendJoin' => 1]), 'is_bool'); // 전에 받아 둔 앱은 보내지 않는다. 그때는 지금 값을 지킨다
         return $on + ['ai' => $q['ai'], 'review' => $q['review'], 'fee' => $fee, 'words' => $words];
     }
     /** @return ?array 틀리면 null */

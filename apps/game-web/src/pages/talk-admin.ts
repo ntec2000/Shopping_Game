@@ -189,17 +189,17 @@ export function talkAdminPage(): Page {
     const policy = () => {
       const p = readPolicy(st.policy), lock = !owner(), flip = (on: boolean, name: string, say: string) => { const el = h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: lock }); return { el, row: h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, name), h('small', {}, say)), el) }; };
       const ai = flip(p.ai, 'AI 기능', '끄면 AI 비서, 요약, 번역, 답장 조언이 모든 사람에게서 바로 멈춰요.'), review = flip(p.review, '가게 심사', '켜면 새로 연 가게는 승인한 뒤에 가게 찾기에 나와요. 이미 열린 가게는 그대로예요.');
-      const solo = flip(p.talkOnly, '톡만 열기', '켜면 모든 사람에게 톡, 친구, 마이만 보여요. 홈, 리워드, 예약은 숨겨요.'), closed = flip(p.inviteOnly, '초대받은 사람만 가입', '켜면 새로 가입하는 사람은 운영자의 초대 코드가 있어야 해요. 이미 가입한 사람은 그대로 써요.');
+      const solo = flip(p.talkOnly, '톡만 열기', '켜면 모든 사람에게 톡, 친구, 마이만 보여요. 홈, 리워드, 예약은 숨겨요.'), closed = flip(p.inviteOnly, '초대받은 사람만 가입', '켜면 새로 가입하는 사람은 운영자의 초대 코드가 있어야 해요. 이미 가입한 사람은 그대로 써요.'), friendJoin = flip(p.friendJoin, '회원의 연락처 초대로도 가입', '위를 켰을 때, 회원이 연락처 초대로 보낸 링크로도 가입할 수 있어요. 링크 하나에 한 사람, 7일까지예요.');
       const words = (Object.entries(WORDS) as [keyof typeof WORDS, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', maxlength: 120, value: p.words[k].join(', '), disabled: lock }); return { k, n, el }; });
       const fees = (Object.entries(FEES) as [keyof typeof FEES, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', type: 'number', min: 0, max: 30, step: 0.1, inputmode: 'decimal', value: String(p.fee[k]), disabled: lock }); return { k, n, el }; });
-      return [lock ? note('정책은 총관리자만 바꿀 수 있어요.') : null, sheet('비공개 시험', solo.row, closed.row), sheet('AI와 가게', ai.row, review.row), sheet('답장 조언 낱말', note('대화에 이 낱말이 나오면 알맞은 답장과 바로 가기를 보여 줘요. 기본 낱말에 더하는 것이고, 쉼표로 나눠 8개까지 적어요.'), ...words.map((w) => h('label', { class: 'field' }, w.n, w.el))),
+      return [lock ? note('정책은 총관리자만 바꿀 수 있어요.') : null, sheet('비공개 시험', solo.row, closed.row, friendJoin.row), sheet('AI와 가게', ai.row, review.row), sheet('답장 조언 낱말', note('대화에 이 낱말이 나오면 알맞은 답장과 바로 가기를 보여 줘요. 기본 낱말에 더하는 것이고, 쉼표로 나눠 8개까지 적어요.'), ...words.map((w) => h('label', { class: 'field' }, w.n, w.el))),
         sheet('수수료율 (%)', note('0부터 30까지 적어요. 판매자센터의 매출 화면에서 셈해 보여 주기만 하고, 실제로 돈을 받거나 빼지 않아요.'), ...fees.map((f) => h('label', { class: 'adm-fee' }, h('span', {}, f.n), f.el))),
         sheet('늘 지키는 원칙', h('ul', {}, ...['전화번호는 프로필, 대화, 주문 어디에도 다른 사람에게 보이지 않아요.', '가게와의 대화와 주문 화면에는 광고를 넣지 않아요.', 'AI 조언은 동의한 사람에게만 나오고, 동의를 거두면 바로 멈춰요.', '포인트를 현금이나 가상자산으로 바꾸는 기능은 두지 않아요.'].map((x) => h('li', {}, x)))),
         lock ? null : actBtn('정책 저장', 'btn--block', async () => {
           const w = Object.fromEntries(words.map((x) => [x.k, wordsOf(x.el.value)])), fee = Object.fromEntries(fees.map((x) => [x.k, x.el.value.trim() === '' ? 0 : Number(x.el.value)]));
           if (Object.values(w).includes(null)) throw new Error('낱말은 8개까지, 하나에 12자까지 적을 수 있어요.');
           if (Object.values(fee).some((x) => !(x >= 0 && x <= 30) || Math.abs(x * 10 - Math.round(x * 10)) > 1e-6)) throw new Error('수수료율은 0부터 30까지, 소수 첫째 자리까지 적어 주세요.');
-          await ask(c, { do: 'policy', ai: ai.el.checked, review: review.el.checked, talkOnly: solo.el.checked, inviteOnly: closed.el.checked, words: w, fee }); setTalkOnly((await deskInfo(true)).talkOnly); toast('정책을 저장했어요.'); await again();
+          await ask(c, { do: 'policy', ai: ai.el.checked, review: review.el.checked, talkOnly: solo.el.checked, inviteOnly: closed.el.checked, friendJoin: friendJoin.el.checked, words: w, fee }); setTalkOnly((await deskInfo(true)).talkOnly); toast('정책을 저장했어요.'); await again();
         })];
     };
     const admins = () => {

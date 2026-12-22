@@ -9,9 +9,9 @@ export interface Desk { /** 받은 시각. 받지 못했으면 0 */ at: number; 
 const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
 const strs = (v: unknown, max: number, len: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && !!x && x.length <= len).slice(0, max);
 const each = <K extends string, T>(keys: Record<K, unknown>, f: (k: K) => T) => Object.fromEntries((Object.keys(keys) as K[]).map((k) => [k, f(k)])) as Record<K, T>;
-export function readPolicy(v: unknown): Pick<Desk, 'ai' | 'talkOnly' | 'fee' | 'words' | 'review'> & { inviteOnly: boolean } {
+export function readPolicy(v: unknown): Pick<Desk, 'ai' | 'talkOnly' | 'fee' | 'words' | 'review'> & { inviteOnly: boolean; friendJoin: boolean } {
   const o = obj(v), fee = obj(o.fee), words = obj(o.words);
-  return { ai: o.ai !== false, talkOnly: o.talkOnly === true, inviteOnly: o.inviteOnly === true, review: o.review === true, fee: each(FEES, (k) => { const n = fee[k]; return typeof n === 'number' && n > 0 && n <= 30 ? n : 0; }), words: each(WORDS, (k) => strs(words[k], 8, 12)) };
+  return { ai: o.ai !== false, talkOnly: o.talkOnly === true, inviteOnly: o.inviteOnly === true, friendJoin: o.friendJoin === true, review: o.review === true, fee: each(FEES, (k) => { const n = fee[k]; return typeof n === 'number' && n > 0 && n <= 30 ? n : 0; }), words: each(WORDS, (k) => strs(words[k], 8, 12)) };
 }
 export function readDesk(v: unknown): Desk {
   const o = obj(v), s = obj(o.shops);
