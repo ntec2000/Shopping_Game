@@ -10765,4 +10765,9 @@ export const shopVi: Record<string, string> = {
   "직원 톡 아이디": "ID Talk của nhân viên",
   "@아이디:kkakkabatalk.com": "@id:kkakkabatalk.com",
   "직원 톡 아이디 (쉼표로, 10명까지. 주문 받기·준비·건넴만 할 수 있어요)": "ID Talk của nhân viên (phân cách bằng dấu phẩy, tối đa 10. Chỉ nhận đơn, chuẩn bị và giao)",
+  "몇 개부터": "Từ bao nhiêu cái",
+  "한 개에 덜 받을 값(원)": "Giảm mỗi cái (won)",
+  "많이 살 때 할인 (선택)": "Giảm giá khi mua nhiều (tùy chọn)",
+  "정한 개수 이상 담으면 한 개 값에서 빼 줘요. 예: 10개부터 한 개에 300원": "Mua từ số lượng này trở lên sẽ được giảm mỗi cái. Ví dụ: từ 10 cái giảm 300 won mỗi cái",
+  "{0}개부터 한 개에 {1} 덜": "Từ {0} cái giảm {1} mỗi cái",
 };

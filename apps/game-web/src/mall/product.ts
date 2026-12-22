@@ -10,7 +10,7 @@ export interface Product {
   id: string; shopId: string; name: string; category: Category; /** 대·중·소. 한 단계뿐이면 없다 */ categoryPath?: string[]; price: number; sale: number; photos: string[];
   options: { name: string; values: string[] }[]; variants: Variant[]; stock: number; keywords: string[];
   unit: { amount: number; unit: (typeof UNITS)[number] } | null; page: Block[]; facts: [string, string][];
-  status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; at: number; sold: number; stars: number; reviews: number;
+  status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; /** 많이 사면 한 개에 덜 받기: from개부터 off원 */ bulk?: { from: number; off: number }[]; at: number; sold: number; stars: number; reviews: number;
 }
 export interface Coupon { id: string; title: string; off: number; pct: number; max: number; min: number; until: number; /** 없으면 regular. first 첫 주문, shipping 배송비 전부, tier 이 가게에서 산 금액이 spendFrom 이상 */ kind?: 'regular' | 'first' | 'shipping' | 'tier' | 'partner'; spendFrom?: number; /** partner: 이 가게에서 받아 간 손님만 */ partner?: string }
 /** 이 가게에서의 첫 주문인지, 지금까지 산 금액 */
@@ -47,7 +47,7 @@ export function cleanProduct(v: unknown): Product {
     unit: unit && typeof unit.amount === 'number' && unit.amount > 0 && unit.amount <= 1e6 && UNITS.includes(unit.unit) ? { amount: unit.amount, unit: unit.unit } : null, page: cleanPage(o.page),
     facts: (Array.isArray(o.facts) ? o.facts : []).slice(0, 15).flatMap((x): [string, string][] => Array.isArray(x) && line(x[0], 30) ? [[line(x[0], 30), line(x[1], 200)]] : []),
     status: ['draft', 'review', 'open', 'hidden'].includes(String(o.status)) ? o.status as Product['status'] : 'draft', prep: int(o.prep, 10, 10_080, 60),
-    deal: deal && int(deal.price, 100, WON, 0) && deal.until > deal.from ? { price: deal.price, from: deal.from, until: deal.until } : null, at: int(o.at, 0, 1e14, 0), sold: int(o.sold, 0, 1e9, 0), stars: typeof o.stars === 'number' ? Math.min(5, Math.max(0, o.stars)) : 0, reviews: int(o.reviews, 0, 1e9, 0) };
+    deal: deal && int(deal.price, 100, WON, 0) && deal.until > deal.from ? { price: deal.price, from: deal.from, until: deal.until } : null, bulk: (Array.isArray(o.bulk) ? o.bulk : []).slice(0, 3).filter((b: { from: number; off: number }) => int(b?.from, 2, 99, 0) && int(b?.off, 10, WON, 0)).map((b: { from: number; off: number }) => ({ from: b.from, off: b.off })), at: int(o.at, 0, 1e14, 0), sold: int(o.sold, 0, 1e9, 0), stars: typeof o.stars === 'number' ? Math.min(5, Math.max(0, o.stars)) : 0, reviews: int(o.reviews, 0, 1e9, 0) };
 }
 /** 상품 정보 칸: '이름: 내용' 줄만 표에 넣는다. 나머지는 버리지 않고 돌려준다 (상세 페이지의 글이 된다) */
 export function splitFacts(v: string): { facts: [string, string][]; rest: string } {
@@ -74,7 +74,7 @@ export function checkProduct(p: Product): string[] {
 }
 export const stockOf = (p: Product, key = '') => p.variants.length ? key ? p.variants.find((v) => v.key === key)?.stock ?? 0 : p.variants.reduce((n, v) => n + v.stock, 0) : p.stock;
 export const dealOn = (p: Product, now: number) => !!p.deal && p.deal.from <= now && now < p.deal.until;
-export const priceOf = (p: Product, now: number, key = '') => (dealOn(p, now) ? p.deal!.price : p.sale || p.price) + (p.variants.find((v) => v.key === key)?.add ?? 0);
+export const priceOf = (p: Product, now: number, key = '', qty = 1) => Math.max(0, (dealOn(p, now) ? p.deal!.price : p.sale || p.price) - ([...(p.bulk ?? [])].reverse().find((b) => qty >= b.from)?.off ?? 0)) + (p.variants.find((v) => v.key === key)?.add ?? 0);
 export const percentOff = (p: Product, now: number) => { const v = priceOf(p, now); return v < p.price ? Math.floor((1 - v / p.price) * 100) : 0; };
 /** 단위 가격: g·ml은 100마다, 나머지는 하나마다 */
 export function unitPrice(p: Product, now: number): string { if (!p.unit) return ''; const per = p.unit.unit === 'g' || p.unit.unit === 'ml' ? 100 : 1; return `${per === 1 ? '1' : per}${p.unit.unit}당 ${Math.round(priceOf(p, now) / p.unit.amount * per).toLocaleString('ko-KR')}원`; }
@@ -123,8 +123,8 @@ export function couponCut(c: Coupon, total: number, now: number, fee = 0, ben?: 
 /** 받아 둔 할인권 가운데 가장 많이 깎이는 한 장 */
 export const bestCoupon = (list: readonly Coupon[], total: number, now: number, fee = 0, ben?: Benefits) => list.map((c) => ({ c, off: couponCut(c, total, now, fee, ben) })).filter((x) => x.off > 0).sort((a, b) => b.off - a.off || a.c.until - b.c.until)[0] ?? null;
 export function cartTotals(lines: readonly CartLine[], products: ReadonlyMap<string, Product>, now: number) {
-  const rows = lines.flatMap((l) => { const p = products.get(l.id); if (!p) return []; const unit = priceOf(p, now, l.key), stock = p.status === 'open' ? stockOf(p, l.key) : 0, gone = p.variants.length > 0 && !p.variants.some((v) => v.key === l.key); return [{ ...l, p, unit, stock: gone ? 0 : stock, sum: unit * l.qty, ok: !gone && stock >= l.qty }]; });
-  const list = rows.reduce((n, r) => n + (r.p.price + (r.unit - priceOf(r.p, now))) * r.qty, 0), total = rows.reduce((n, r) => n + r.sum, 0);
+  const rows = lines.flatMap((l) => { const p = products.get(l.id); if (!p) return []; const unit = priceOf(p, now, l.key, l.qty), stock = p.status === 'open' ? stockOf(p, l.key) : 0, gone = p.variants.length > 0 && !p.variants.some((v) => v.key === l.key); return [{ ...l, p, unit, stock: gone ? 0 : stock, sum: unit * l.qty, ok: !gone && stock >= l.qty }]; });
+  const list = rows.reduce((n, r) => n + (r.p.price + (r.unit - priceOf(r.p, now, '', r.qty))) * r.qty, 0), total = rows.reduce((n, r) => n + r.sum, 0);
   return { rows, list, total, saved: list - total };
 }
 export { bizNoOk } from '../talk/app/biz-no.ts';

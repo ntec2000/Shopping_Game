@@ -10765,4 +10765,9 @@ export const shopFil: Record<string, string> = {
   "직원 톡 아이디": "Talk ID ng staff",
   "@아이디:kkakkabatalk.com": "@id:kkakkabatalk.com",
   "직원 톡 아이디 (쉼표로, 10명까지. 주문 받기·준비·건넴만 할 수 있어요)": "Talk ID ng staff (hiwalay ng kuwit, hanggang 10. Pagtanggap, paghahanda at pag-abot lang)",
+  "몇 개부터": "Mula ilang piraso",
+  "한 개에 덜 받을 값(원)": "Bawas bawat piraso (won)",
+  "많이 살 때 할인 (선택)": "Diskwento sa maramihan (opsyonal)",
+  "정한 개수 이상 담으면 한 개 값에서 빼 줘요. 예: 10개부터 한 개에 300원": "Kapag bumili ng ganito karami, bawas sa bawat piraso. Hal.: 300 won bawas bawat isa mula 10",
+  "{0}개부터 한 개에 {1} 덜": "{1} bawas bawat isa mula {0}",
 };

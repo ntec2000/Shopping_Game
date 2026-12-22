@@ -53,3 +53,10 @@ test('꾸민 글·할인 블록은 허용된 모양만 남긴다', () => {
   assert.equal(blank(cleanBlock({ t: 'rich', paragraphs: 'x' })!), true);
   assert.equal((cleanBlock({ t: 'discount', text: 'a'.repeat(300) }) as { text: string }).text.length, 200);
 });
+
+test('많이 사면 한 개에 덜: 서버 MallRules::price와 같은 셈', () => {
+  const p = cleanProduct({ id: 'b1', name: '잼', price: 5000, sale: 0, stock: 50, status: 'open', variants: [], bulk: [{ from: 3, off: 500 }, { from: 10, off: 900 }] });
+  const t = (qty: number) => cartTotals([{ id: 'b1', key: '', qty }], new Map([['b1', p]]), 0).total;
+  assert.equal(t(2), 10000); assert.equal(t(3), 13500); assert.equal(t(10), 41000);
+  assert.equal(cleanProduct({ ...p, bulk: [{ from: 1, off: 5 }] }).bulk?.length, 0);
+});
