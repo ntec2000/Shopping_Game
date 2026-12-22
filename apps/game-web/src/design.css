@@ -480,3 +480,10 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .sg-graph { width: 100%; max-width: 480px; aspect-ratio: 8 / 3; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .sg-now { font-size: 2rem; font-weight: 800; margin: 0; min-height: 2.4rem; } .sg-combo { margin: 0; font-weight: 700; min-height: 1.4em; }
 .sg-say { margin: 0; color: var(--ink-3); } .sg-score { font-size: 4rem; font-weight: 800; margin: 0; line-height: 1; }
+/* 하루 조각 */
+.dc { display: grid; gap: 8px; } .dc-frame { position: relative; }
+.dc-cam { width: 100%; max-width: 360px; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: var(--ink); justify-self: center; display: block; margin: 0 auto; }
+.dc-frame .dc-cam { transform: scaleX(-1); }
+.dc-rec { position: absolute; top: 8px; left: 8px; margin: 0; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--danger, var(--ink)); font-weight: 800; }
+.dc-parts { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; } .dc-parts li { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.dc-time { display: grid; gap: 4px; font-size: .9rem; color: var(--ink-3); }

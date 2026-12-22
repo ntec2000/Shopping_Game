@@ -539,11 +539,11 @@ export class MatrixClient {
     if (jpeg.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
     await this.post(roomId, { msgtype: 'm.image', body: '사진.jpg', ...await this.put(roomId, jpeg, 'photo.jpg'), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
   }
-  async sendFile(roomId: string, file: File, txn: string) {
+  async sendFile(roomId: string, file: File, txn: string, extra: Record<string, unknown> = {}) {
     this.ensureWritable(roomId);
     if (file.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
     const mimetype = file.type || 'application/octet-stream';
-    await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, ...await this.put(roomId, file, file.name), info: { mimetype, size: file.size } }, txn);
+    await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, ...await this.put(roomId, file, file.name), info: { mimetype, size: file.size }, ...extra }, txn);
   }
   /** 올리는 정도(0~1)를 알려 주는 올리기. 취소는 signal로 */
   uploadProgress(data: Blob, name: string, on: (k: number) => void, signal?: AbortSignal): Promise<string> {

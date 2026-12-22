@@ -8,7 +8,7 @@ import type { MatrixClient } from '../talk/matrix.ts';
 export const MAX_SEC = 60;
 export interface Picked { file: Blob; name: string; type: string; cover: Blob; seconds: number }
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const TYPES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+export const TYPES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
 
 /** start초부터 len초를 다시 녹화해 자른다(실제 시간만큼 걸린다). 못 하는 브라우저는 null */
 async function cut(src: string, start: number, len: number, on: (k: number) => void, signal: AbortSignal): Promise<Blob | null> {
