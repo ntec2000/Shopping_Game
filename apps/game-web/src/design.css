@@ -266,3 +266,15 @@ html.kd .lv__badge, html.kd .lv__badge:is(.lv--5, .lv--6, .lv--7, .lv--8, .lv--9
 html.kd .tabhead__logo { object-fit: contain; object-position: left center; min-width: 72px; }
 @media (max-width: 400px) { html.kd .tabhead__i > .pill .coin { display: none; } }
 html.kd .me__foot { display: flex; justify-content: center; gap: var(--s6); padding: var(--s4) 0 var(--s6); }
+/* 푸터(가볍게): 약관 한 줄 + '© 상호 · 사업자 정보' 한 줄, 누르면 펼친다 */
+html.kd .xf.xf--slim { display: grid; gap: var(--s2); margin: var(--s8) 0 0; padding: var(--s4) 0 var(--s6); background: none; border: 0; border-top: 1px solid var(--line); color: var(--ink-3); }
+html.kd .xf.xf--slim::before { content: none; }
+html.kd .xf--slim .xf__legal { display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin: 0; }
+html.kd .xf--slim .xf__legal :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .8125rem; text-decoration: none; }
+html.kd .xf--slim summary { min-height: 44px; display: flex; align-items: center; gap: var(--s2); color: var(--ink-3); font-size: .8125rem; cursor: pointer; list-style: none; }
+html.kd .xf--slim summary::-webkit-details-marker { display: none; }
+html.kd .xf--slim summary b { font-weight: 600; color: var(--ink-2); }
+html.kd .xf--slim summary b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--t-tap) var(--ease); }
+html.kd .xf--slim details[open] summary b::after { transform: translateY(1px) rotate(-135deg); }
+html.kd .xf--slim .xf__more { display: grid; gap: var(--s3); padding-top: var(--s2); font-size: .8125rem; }
+html.kd .xf--slim .xf__corp { margin: 0; }
