@@ -5,7 +5,7 @@ import { h, raw, toast, tr, locale } from '../ui/dom.ts';
 import { message, roomHref, talkPage, time, txnId } from '../talk/session.ts';
 import { isChat, kindOf, roomTitle, SHARED, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { books, dayOf, docOf, DOCS, docState, KEEP, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, SPACE, tasksOf, tree, W, W_BOT, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Part, type SpaceKind } from '../talk/work-data.ts';
+import { books, closedAt, dayOf, docOf, DOCS, docState, KEEP, PARTS, readQuiet, readSet, sealOf, SHIFT_MAX, SPACE, tasksOf, tree, W, W_BOT, W_CLOCK, W_PAGE, W_QUIET, W_SET, type Doc, type Part, type SpaceKind } from '../talk/work-data.ts';
 import { clockOf, dropPlan, entries, todayText } from '../talk/work-bot.ts';
 import { applyFix } from '../talk/work-time.ts';
 import { clockTab, punchBox } from './work-time.ts';
@@ -90,6 +90,7 @@ export function workPage(id?: string, first = '', code = '') {
         if (!days.hidden && (!a || z < a)) throw new KitError('invalid', '쉬는 날짜를 확인해 주세요.');
         if (timed && !(z > a && z - a < SHIFT_MAX)) throw new KitError('invalid', '시작과 끝 시각을 확인해 주세요. 16시간보다 짧아야 해요.');
         if (k.value === 'fix' && z > Date.now()) throw new KitError('invalid', '지난 시각만 고칠 수 있어요.');
+        if (timed && closedAt(set, a)) throw new KitError('invalid', '마감한 달이에요. 관리자에게 마감을 풀어 달라고 해 주세요.');
         if (!Number.isSafeInteger(amount) || amount < 0) throw new KitError('invalid', '금액을 확인해 주세요.');
         await save(W.doc, { kind: k.value, title: clean(t.value, 80) || (timed || !days.hidden ? DOCS[k.value as Doc['kind']] : need(t.value, '제목을', 80)), body: clean(b.value, 3000), line: signers, ...(days.hidden && !timed ? {} : { from: a, to: z }), ...(!days.hidden && how.value ? { how: how.value } : {}), ...(amount ? { amount } : {}) });
         toast('결재를 올렸어요.');
@@ -125,6 +126,7 @@ export function workPage(id?: string, first = '', code = '') {
       const view = (d: Doc) => {
         const s = stateFor(d), label = !s ? '확인 중' : s.state === 'ok' ? '승인' : s.state === 'no' ? '반려' : `${n(s.next)} 차례`;
         const sign = (ok: boolean) => action(ok ? '승인' : '반려', async () => {
+          if (ok && (d.kind === 'fix' || d.kind === 'over') && d.from && closedAt(set, d.from)) throw new KitError('invalid', '마감한 달이라 승인할 수 없어요. 마감을 푼 뒤 승인해 주세요.');
           const t = field(ok ? '한마디 (선택)' : '반려하는 까닭', 100);
           dialog(ok ? '승인할까요?' : '반려할까요?', [h('p', {}, raw(d.title)), t], async () => { const note = ok ? clean(t.value, 100) : need(t.value, '까닭을'); await save(W.sign, { ok, note, seal: await sealOf(d) }, d.key); });
         });

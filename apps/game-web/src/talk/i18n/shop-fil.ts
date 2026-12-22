@@ -10795,4 +10795,11 @@ export const shopFil: Record<string, string> = {
   "목록 (작은 사진과 설명)": "Listahan (maliit na larawan at detalye)",
   "가게 첫 화면 모양": "Layout ng home ng tindahan",
   "가게 첫 화면 모양 (업종을 고르면 알맞은 모양으로 바뀌어요)": "Layout ng home (napapalitan ayon sa uri ng negosyo)",
+  "마감한 달이에요. 고치기·추가 근무 요청과 승인을 받지 않아요.": "Sarado na ang buwang ito. Hindi na tinatanggap ang hiling na pagwawasto, overtime at pag-apruba.",
+  "마감 풀기": "Buksan muli ang buwan",
+  "이 달 마감": "Isara ang buwang ito",
+  "마감을 풀었어요.": "Nabuksan muli ang buwan.",
+  "이 달을 마감했어요.": "Naisara na ang buwang ito.",
+  "마감한 달이에요. 관리자에게 마감을 풀어 달라고 해 주세요.": "Sarado na ang buwang ito. Hilingin sa admin na buksan ito muli.",
+  "마감한 달이라 승인할 수 없어요. 마감을 푼 뒤 승인해 주세요.": "Sarado na ang buwan kaya hindi maaaprubahan. Buksan muna ang buwan.",
 };

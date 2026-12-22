@@ -6,7 +6,7 @@ import { qrImg, readQr } from '../ui/qr.ts';
 import { txnId } from '../talk/session.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { dayOf, SHIFT_MAX, W_CLOCK, type Doc, type WorkSet } from '../talk/work-data.ts';
+import { closedAt, dayOf, SHIFT_MAX, W_CLOCK, type Doc, type WorkSet } from '../talk/work-data.ts';
 import { CODE, dateOf, lateOf, leaveDays, mondayOf, netOf, newCode, nowOf, onLeave, planKey, planOn, proofOf, QR_KEEP, QR_MS, readPlan, setPlan, timeCsv, extraOf, WARN, weekOf, W_OK, W_PLAN, type Fixed, type Range, absentDays, earlyOf, SHIFTS } from '../talk/work-time.ts';
 import { loaded, loadSince } from '../talk/work-bot.ts';
 import { action, dialog, events, field } from './club.ts';
@@ -117,6 +117,9 @@ export function clockTab(x: Ctx, code: string, used: () => void): (Node | null)[
       });
     }) : null)), note('승인된 휴가만 세요. 근무표가 없으면 공휴일과 주말은 빼고 세요.')),
     h('div', { class: 'wk-month' }, action('이전 달', go('month', -1)), h('b', {}, fmt(from, { year: 'numeric', month: 'long' })), at.month < 0 ? action('다음 달', go('month', 1)) : null),
+    closedAt(x.set, from + 43_200_000) ? note('마감한 달이에요. 고치기·추가 근무 요청과 승인을 받지 않아요.') : null,
+    x.boss ? h('div', { class: 'club-row' }, action(closedAt(x.set, from + 43_200_000) ? '마감 풀기' : '이 달 마감', async () => { const m = new Date(from + 43_200_000 + 9 * 3600_000).toISOString().slice(0, 7);
+      await x.setup({ closed: x.set.closed.includes(m) ? x.set.closed.filter((y) => y !== m) : [...x.set.closed, m].sort().slice(-60) }); toast(x.set.closed.includes(m) ? '마감을 풀었어요.' : '이 달을 마감했어요.'); })) : null,
     ...people.map((u) => {
       const s = x.shift.filter((y) => y.user === u && y.in >= from && y.in < to), off = x.leave.filter((y) => y.by === u && inMonth(y)), over = x.over.filter((y) => y.by === u && inMonth(y)), gone = absentDays(u, x.shift, of(u), x.leave, from, to, x.now);
       const marks = [s.filter((y) => late(y)).length ? tr('지각 {0}번').replace('{0}', String(s.filter((y) => late(y)).length)) : '', s.filter((y) => early(y)).length ? tr('조퇴 {0}번').replace('{0}', String(s.filter((y) => early(y)).length)) : '', gone.length ? tr('결근 {0}일').replace('{0}', String(gone.length)) : ''].filter(Boolean).join(' · ');

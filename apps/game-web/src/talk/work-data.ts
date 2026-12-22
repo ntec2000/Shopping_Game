@@ -20,12 +20,14 @@ export interface Dept { name: string; up: string }
 /** 매일 오늘 업무를 올리는 봇. at은 하루의 몇 분째 */
 export interface Bot { by: string; at: number; room: string; weekday: boolean }
 export const KEEP = [0, 30, 90, 365] as const;
-export interface WorkSet { keep: number; bot: Bot | null; kind: SpaceKind; on: Part[]; depts: Dept[]; rooms: string[]; links: string[]; people: Record<string, { dept: string; title: string; /** 한 해 연차 일수 */ off?: number }>; /** 출퇴근을 매장 QR로 확인 */ qr: boolean; /** 쉬는 시간을 빼고 셈하기 */ rest: boolean }
+export interface WorkSet { keep: number; bot: Bot | null; kind: SpaceKind; on: Part[]; depts: Dept[]; rooms: string[]; links: string[]; people: Record<string, { dept: string; title: string; /** 한 해 연차 일수 */ off?: number }>; /** 출퇴근을 매장 QR로 확인 */ qr: boolean; /** 쉬는 시간을 빼고 셈하기 */ rest: boolean; /** 마감한 달(YYYY-MM): 고치기·추가 근무 요청과 승인을 받지 않는다 */ closed: string[] }
+/** 한국 시각으로 그 순간이 마감한 달인지 */
+export const closedAt = (set: Pick<WorkSet, 'closed'>, ms: number) => set.closed.includes(new Date(ms + 9 * 3600_000).toISOString().slice(0, 7));
 export function readSet(v: Record<string, unknown>): WorkSet {
   const kind: SpaceKind = v.kind === 'me' || v.kind === 'club' ? v.kind : 'company', names = new Set<string>();
   const depts = (Array.isArray(v.depts) ? v.depts : []).slice(0, 50).map(obj).map((d) => ({ name: s(d.name, 30).trim(), up: s(d.up, 30).trim() })).filter((d) => d.name && !names.has(d.name) && names.add(d.name));
   const b = obj(v.bot), links = list(v.links, 50), bot = typeof b.by === 'string' && typeof b.at === 'number' && Number.isInteger(b.at) && b.at >= 0 && b.at < 1440 && typeof b.room === 'string' && links.includes(b.room) ? { by: b.by, at: b.at, room: b.room, weekday: b.weekday === true } : null;
-  return { qr: v.qr === true, rest: v.rest !== false, keep: KEEP.find((x) => x === v.keep) ?? 0, bot, kind, on: Array.isArray(v.on) ? list(v.on, 10).filter((x): x is Part => Object.hasOwn(PARTS, x)) : SPACE[kind][1], depts, rooms: list(v.rooms, 20, 30), links,
+  return { closed: list(v.closed, 60).filter((m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m)), qr: v.qr === true, rest: v.rest !== false, keep: KEEP.find((x) => x === v.keep) ?? 0, bot, kind, on: Array.isArray(v.on) ? list(v.on, 10).filter((x): x is Part => Object.hasOwn(PARTS, x)) : SPACE[kind][1], depts, rooms: list(v.rooms, 20, 30), links,
     people: Object.fromEntries(Object.entries(obj(v.people)).slice(0, 500).map(([u, p]) => [u, { dept: s(obj(p).dept, 30), title: s(obj(p).title, 30), ...(typeof obj(p).off === 'number' && (obj(p).off as number) > 0 && (obj(p).off as number) <= 100 ? { off: obj(p).off as number } : {}) }])) };
 }
 /** 조직도를 위에서 아래로. 서로 위라고 적힌 부서가 있어도 멈춘다 */
