@@ -10814,4 +10814,6 @@ export const shopFil: Record<string, string> = {
   "많이 살 때": "Maramihan",
   "지금 걸린 할인": "Mga aktibong diskwento",
   "할인이 겹치면 할인 값·타임딜·많이 살 때 할인이 먼저 붙고, 할인권은 주문 금액에서 한 장만 빼요.": "Kapag nagsabay ang mga diskwento, nauuna ang sale price, time deal at diskwento sa maramihan, saka ibabawas ang isang kupon sa kabuuan ng order.",
+  "받을 매장": "Tindahang kukunan",
+  "어디든 (가게가 정해요)": "Kahit saan (ang tindahan ang bahala)",
 };
