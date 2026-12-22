@@ -9791,4 +9791,6 @@ export const shopFil: Record<string, string> = {
   "준비됐어요. 보낼 앱을 골라 주세요.": "Handa na. Pumili ng app na gagamitin.",
   "초대하는 글 고치기": "I-edit ang mensahe ng imbitasyon",
   "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요.": "Sa bawat pagpapadala, may idinadagdag na sign-up link para lang sa taong iyon (7 araw) sa dulo. Kapag nag-sign up gamit ito, magiging magkaibigan kayo.",
+  "지금은 두 사람이 같은 와이파이일 때만 이어져요.": "Sa ngayon, kumokonekta lang kapag pareho kayo ng Wi-Fi.",
+  "눌러서 소리 켜기": "I-tap para buksan ang tunog",
 };

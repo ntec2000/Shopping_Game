@@ -9791,4 +9791,6 @@ export const shopVi: Record<string, string> = {
   "준비됐어요. 보낼 앱을 골라 주세요.": "Đã sẵn sàng. Hãy chọn ứng dụng để gửi.",
   "초대하는 글 고치기": "Sửa lời mời",
   "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요.": "Mỗi lần gửi sẽ thêm liên kết đăng ký chỉ dành cho người đó (7 ngày) vào cuối. Đăng ký bằng liên kết đó thì hai người thành bạn.",
+  "지금은 두 사람이 같은 와이파이일 때만 이어져요.": "Hiện chỉ kết nối được khi cả hai dùng cùng một Wi-Fi.",
+  "눌러서 소리 켜기": "Nhấn để bật âm thanh",
 };

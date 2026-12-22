@@ -312,3 +312,4 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .adv .btn:not(.btn--ghost):not(:disabled) { background: #d8f34e; color: #101010; }
 @media (prefers-reduced-motion: reduce) { .adv-ring__on { transition: none; } }
 .pb-sms { display: block; margin-top: 4px; text-align: center; color: var(--ink-3); font-size: .8125rem; }
+.call-hint { display: block; color: #d8f34e; font-size: .8125rem; } .call-unmute { margin: 8px 16px; background: #d8f34e; color: #101010; }

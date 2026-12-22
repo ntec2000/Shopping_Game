@@ -8955,4 +8955,6 @@ export const shopEn: Record<string, string> = {
   "준비됐어요. 보낼 앱을 골라 주세요.": "Ready. Choose an app to send with.",
   "초대하는 글 고치기": "Edit the invite message",
   "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요.": "Each time you send, a sign-up link just for that person (7 days) is added to the end. Signing up with it makes you friends.",
+  "지금은 두 사람이 같은 와이파이일 때만 이어져요.": "For now, calls only connect when you're both on the same Wi-Fi.",
+  "눌러서 소리 켜기": "Tap to turn on sound",
 };

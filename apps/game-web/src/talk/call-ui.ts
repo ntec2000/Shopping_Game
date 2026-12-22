@@ -80,7 +80,8 @@ export function showIncoming(c: MatrixClient, call: Call, from: string) {
 /** 통화 중 화면. 작게 줄이면 위쪽 한 줄만 남아 다른 화면을 쓸 수 있다 */
 function showCall(c: MatrixClient, call: Call) {
   const r = c.rooms.get(call.room)!, name = (u: string) => r.members[u]?.name ?? u, stop = call.out ? playTone('wave', { volume: .3 }) : () => {};
-  const tiles = h('div', { class: 'call-tiles' }), info = h('p', { class: 'call-info', role: 'status' }), faces = h('p', { class: 'call-faces' }), mine = h('video', { class: 'call-me', autoplay: true, playsinline: true, 'aria-label': '내 화면' }); mine.muted = true;
+  const tiles = h('div', { class: 'call-tiles' }), info = h('p', { class: 'call-info', role: 'status' }), hint = h('small', { class: 'call-hint', hidden: true }, '지금은 두 사람이 같은 와이파이일 때만 이어져요.'),
+    unmute = h('button', { class: 'btn btn--block call-unmute', type: 'button', hidden: true }, '눌러서 소리 켜기'), /* 브라우저가 상대 소리를 막으면 한 번 눌러 켠다 */ faces = h('p', { class: 'call-faces' }), mine = h('video', { class: 'call-me', autoplay: true, playsinline: true, 'aria-label': '내 화면' }); mine.muted = true;
   const ctl = (ic: () => SVGElement, label: string, fn: () => Promise<unknown> | void) => {
     const b = h('button', { type: 'button', 'aria-label': label }, ic());
     b.onclick = () => void withBusy(b, async () => { try { await fn(); } catch (e) { if (!(e instanceof DOMException && e.name === 'NotAllowedError')) toast(message(e), 'err'); } }); return b;
@@ -127,14 +128,15 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const again = actBtn('다시 부르기', 'btn--ghost', async () => call.ring()), hang = ctl(icHang, '통화 끝내기', () => call.hangup()); hang.className = 'call-no';
   const shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿');
-  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info), faces), tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, h('div', { class: 'call-bar' }, again, refuse, mic, cam, flip, looks, feel, screen, rec, hang));
+  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info, hint), faces), unmute, tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, h('div', { class: 'call-bar' }, again, refuse, mic, cam, flip, looks, feel, screen, rec, hang));
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : hang).focus(); };
   shrink.onclick = () => size(true); bar.onclick = () => size(false);
   const made = new Map<string, { el: HTMLElement; note: HTMLElement; video?: HTMLVideoElement }>();
+  unmute.addEventListener('click', () => { unmute.hidden = true; for (const t of made.values()) void t.video?.play().catch(() => { unmute.hidden = false; }); });
   const tile = (s: Seat) => {
     let t = made.get(s.dev);
     if (!t) { const video = h('video', { autoplay: true, playsinline: true }), note = h('small'); video.srcObject = s.stream; t = { video, note, el: h('figure', {}, avatar(name(s.user), r.members[s.user]?.avatar, s.user), video, h('figcaption', {}, raw(name(s.user)), note)) }; made.set(s.dev, t); }
-    if (t.video!.paused && s.stream.getTracks().length) void t.video!.play().catch(() => {});
+    if (t.video!.paused && s.stream.getTracks().length) void t.video!.play().catch(() => { unmute.hidden = false; });
     t.el.classList.toggle('has-video', s.cam); t.note.textContent = s.state === 'disconnected' ? ` ${tr('연결이 불안정해요')}` : s.state !== 'connected' ? ` ${tr('연결 중')}` : s.mic ? '' : ` ${tr('마이크 꺼짐')}`; return t.el;
   };
   const empty = (u: string) => {
@@ -143,7 +145,7 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const tick = () => {
     const s = Math.max(0, Math.floor((Date.now() - call.startedAt) / 1000)), on = [...call.seats.values()].some((x) => x.state === 'connected'), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    info.textContent = call.state === 'calling' ? tr('부르는 중') : on ? t : tr('연결 중'); if (small) bar.textContent = `${tr('통화 중')} ${on ? t : ''}`;
+    info.textContent = call.state === 'calling' ? tr('부르는 중') : on ? t : tr('연결 중'); hint.hidden = on || call.state === 'calling' || !noRelay() || s < 10; if (small) bar.textContent = `${tr('통화 중')} ${on ? t : ''}`;
   };
   const wake = navigator.wakeLock?.request('screen').catch(() => null), timer = setInterval(tick, 1000);
   const draw = () => {
