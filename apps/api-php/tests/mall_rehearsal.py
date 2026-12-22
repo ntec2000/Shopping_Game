@@ -6,9 +6,8 @@ run('run','-d','--rm','--network','none','--name',name,'--tmpfs','/var/lib/mysql
 try:
  def query(sql):
     return run('exec','-i',name,'mysql','--default-character-set=utf8mb4','-N','-uroot',data=sql).decode().strip()
- for _ in range(50):
-    if sp.run(['docker','exec',name,'mysqladmin','ping','-uroot'],capture_output=True).returncode==0:
-        time.sleep(4)
+ for _ in range(100):
+    if sp.run(['docker','exec',name,'mysql','-h127.0.0.1','-uroot','-e','SELECT 1'],capture_output=True).returncode==0:
         break
     time.sleep(1)
  sql=[p for p in sorted(pl.Path('db/mariadb').glob('[0-9]*.sql')) if not p.name.startswith('0002_')]
@@ -26,5 +25,18 @@ try:
  print(sql[-1].name,round(time.monotonic()-t,2),stats())
  assert query(b"""USE restored;select coalesce(json_extract(config_value,'$.features.pay'),0) from kg_app_config where config_key='policy';""") == "0"
  print('pay off')
+ assert [int(p.name[:4]) for p in sql if int(p.name[:4])>35]==list(range(36,57))
+ rollback=list(reversed(sorted(pl.Path('db/rollback').glob('*.sql'))))
+ t=time.monotonic()
+ for p in rollback:
+    if 36<=int(p.name[:4])<=56: query(b'USE restored;\n'+p.read_bytes())
+ print('rollback',round(time.monotonic()-t,2),stats())
+ def schema(base):
+    return query(("select table_name,column_name,column_type,is_nullable from information_schema.columns where table_schema='"+base+"' order by table_name,ordinal_position").encode())
+ assert schema('restored')==schema('rehearsal')
+ t=time.monotonic()
+ query(b'CREATE DATABASE recovery CHARACTER SET utf8mb4; USE recovery;\n'+dump)
+ assert schema('recovery')==schema('rehearsal')
+ print('restore verified',round(time.monotonic()-t,2))
 finally:
  run('stop','-t','3',name)
