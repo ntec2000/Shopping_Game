@@ -25,11 +25,11 @@ try:
  print(sql[-1].name,round(time.monotonic()-t,2),stats())
  assert query(b"""USE restored;select coalesce(json_extract(config_value,'$.features.pay'),0) from kg_app_config where config_key='policy';""") == "0"
  print('pay off')
- assert [int(p.name[:4]) for p in sql if int(p.name[:4])>35]==list(range(36,57))
+ assert [int(p.name[:4]) for p in sql if int(p.name[:4])>35]==list(range(36,58))
  rollback=list(reversed(sorted(pl.Path('db/rollback').glob('*.sql'))))
  t=time.monotonic()
  for p in rollback:
-    if 36<=int(p.name[:4])<=56: query(b'USE restored;\n'+p.read_bytes())
+    if 36<=int(p.name[:4])<=57: query(b'USE restored;\n'+p.read_bytes())
  print('rollback',round(time.monotonic()-t,2),stats())
  def schema(base):
     return query(("select table_name,column_name,column_type,is_nullable from information_schema.columns where table_schema='"+base+"' order by table_name,ordinal_position").encode())

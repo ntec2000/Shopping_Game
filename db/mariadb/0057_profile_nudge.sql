@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS kg_profile_nudge (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ last_day DATE NULL,
+ rewarded TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ FOREIGN KEY (user_id) REFERENCES kg_accounts(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
