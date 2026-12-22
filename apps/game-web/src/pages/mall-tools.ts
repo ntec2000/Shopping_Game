@@ -43,6 +43,7 @@ async function sendRows(type: 'items' | 'shipments', rows: object[], tick: (t: s
   if (!featureOn('malljobs')) return (await mall.bulk(type, rows)).rows;
   type Job = { id: string; total: number; done: number; failed: { row: number; code: string }[]; state: string };
   const { jobs } = await api.raw<{ jobs: Job[] }>('GET', '/v1/mall/jobs'); let j = jobs.find((x) => x.state === 'running');
+  if (!j && new TextEncoder().encode(JSON.stringify(rows)).length > 850_000) throw new Error(tr('표가 너무 커요. 두 번에 나눠 올려 주세요.')); // 서버가 한 번에 받는 크기
   const mine = !j; if (!j) j = await api.raw<Job>('POST', '/v1/mall/jobs', { type, rows });
   while (j.state === 'running') { tick(tr('{0}/{1}줄 처리했어요').replace('{0}', String(j.done)).replace('{1}', String(j.total))); j = await api.raw<Job>('POST', `/v1/mall/jobs/${j.id}/step`, {}); }
   if (!mine) { toast('지난번에 하던 표를 마쳤어요. 이번 표를 다시 올려 주세요.'); return []; }

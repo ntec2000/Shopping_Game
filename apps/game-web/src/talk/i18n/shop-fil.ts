@@ -10845,4 +10845,8 @@ export const shopFil: Record<string, string> = {
   "바꿨어요.": "Na-update na.",
   "거절하는 까닭을 적어 주세요.": "Pakisulat ang dahilan ng pagtanggi.",
   "확인할 광고 대행 신청이 없어요.": "Walang hiling sa pamamahala ng ad na susuriin.",
+  "가게 정보를 한 번 저장하면 테이블 QR이 만들어져요.": "I-save muna ang detalye ng tindahan para magawa ang table QR.",
+  "새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?": "Kapag gumawa ng bago, hindi na gagana ang lahat ng nakadikit na QR. I-print at palitan. Gagawa ba?",
+  "표가 너무 커요. 두 번에 나눠 올려 주세요.": "Masyadong malaki ang talahanayan. I-upload ito sa dalawang bahagi.",
+  "AI가 지금 꺼져 있어요. 나중에 다시 해 주세요.": "Naka-off ang AI ngayon. Subukan ulit mamaya.",
 };

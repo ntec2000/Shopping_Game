@@ -4,11 +4,17 @@ import { MatrixError, type MatrixClient } from './matrix.ts';
 
 const WHY: Record<string, string> = { CLOUD_OFF: '바깥 회사 AI가 꺼졌어요. 칸을 끄고 다시 눌러 주세요.', TOO_LARGE: '녹음 파일이 너무 커요. 20MB까지 보낼 수 있어요.',  AI_BUSY: 'AI가 다른 부탁을 하고 있어요. 잠시 뒤에 다시 눌러 주세요.', RATE_LIMITED: '잠깐 쉬었다가 다시 눌러 주세요. 하루에 쓸 수 있는 횟수가 정해져 있어요.', INVALID_REQUEST: '이 글은 AI가 다룰 수 없어요.', DISABLED: 'AI 기능을 아직 준비하고 있어요.', OFF: '관리자가 AI 기능을 잠시 꺼 두었어요.' };
 
+/** 서버가 AI를 꺼 두었다고(DISABLED·OFF) 답하면 10분 동안 다시 부르지 않는다: 꺼진 서버에 503만 쌓이지 않게 */
+let offUntil = 0;
+const OFF_MSG = 'AI가 지금 꺼져 있어요. 나중에 다시 해 주세요.';
+export const aiOff = () => Date.now() < offUntil;
 export async function askAi<T>(c: MatrixClient, body: object, out = false): Promise<T> {
+  if (aiOff()) throw new MatrixError(0, 'OFF', OFF_MSG);
   const sound = body instanceof Blob;
   const res = await fetch('/talk-api/ai.php', { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${c.session.token}`, 'Content-Type': sound ? body.type : 'application/json', ...(sound && { 'X-AI-Out': '1' }) }, body: sound ? body : JSON.stringify(out ? { ...body, out } : body), signal: AbortSignal.timeout(sound ? 330_000 : 90_000) })
     .catch(() => { throw new MatrixError(0, 'AI_UNAVAILABLE', 'AI가 답하지 않아요. 잠시 뒤에 다시 해 주세요.'); });
   const j = await res.json().catch(() => null) as (T & { code?: string }) | null;
+  if (j?.code === 'DISABLED' || j?.code === 'OFF') { offUntil = Date.now() + 600_000; throw new MatrixError(0, j.code, OFF_MSG); }
   if (!res.ok || !j) throw new MatrixError(0, j?.code ?? 'AI_UNAVAILABLE', WHY[j?.code ?? ''] ?? 'AI가 답하지 않아요. 잠시 뒤에 다시 해 주세요.');
   return j;
 }

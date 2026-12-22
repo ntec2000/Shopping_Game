@@ -10845,4 +10845,8 @@ export const shopVi: Record<string, string> = {
   "바꿨어요.": "Đã cập nhật.",
   "거절하는 까닭을 적어 주세요.": "Vui lòng ghi lý do từ chối.",
   "확인할 광고 대행 신청이 없어요.": "Không có yêu cầu quản lý quảng cáo cần kiểm tra.",
+  "가게 정보를 한 번 저장하면 테이블 QR이 만들어져요.": "Lưu thông tin cửa hàng một lần để tạo mã QR bàn.",
+  "새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?": "Tạo mới thì mọi mã QR đã dán sẽ không dùng được. Hãy in và dán lại. Tạo mới chứ?",
+  "표가 너무 커요. 두 번에 나눠 올려 주세요.": "Bảng quá lớn. Vui lòng tải lên thành hai lần.",
+  "AI가 지금 꺼져 있어요. 나중에 다시 해 주세요.": "AI đang tắt. Vui lòng thử lại sau.",
 };

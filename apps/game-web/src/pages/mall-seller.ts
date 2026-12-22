@@ -25,10 +25,13 @@ import { agencyBox, slotBoard } from '../mall/ad-slots.ts';
 
 /** 테이블마다 QR 한 장: 찍으면 이 가게 쇼핑몰이 테이블 번호와 함께 열린다. 인쇄해서 테이블에 붙인다 */
 function tableQrs(s: Shop) {
-  const base = `${location.origin}${location.pathname}#/mall?shop=${encodeURIComponent(s.id)}&table=`;
-  openModal(h('div', { class: 'sheet tq' }, h('h2', {}, '테이블 QR'), h('p', { class: 'muted' }, '인쇄해서 테이블마다 붙여 주세요. 손님은 찍고 주문하고, 결제는 매장에서 해요.'),
-    h('div', { class: 'tq-grid' }, ...Array.from({ length: s.tables ?? 0 }, (_, i) => h('figure', {}, qrImg(base + (i + 1), tr('테이블 {0}번').replace('{0}', String(i + 1)), 140), h('figcaption', {}, raw(s.name), h('b', {}, tr('테이블 {0}번').replace('{0}', String(i + 1))))))),
-    btn('인쇄', 'btn--block', () => { print(); })), { label: '테이블 QR' });
+  const base = `${location.origin}${location.pathname}#/mall?shop=${encodeURIComponent(s.id)}&table=`, keys = s.tableKeys ?? [];
+  if (keys.length < (s.tables ?? 0)) { toast('가게 정보를 한 번 저장하면 테이블 QR이 만들어져요.'); return; }
+  const m = openModal(h('div', { class: 'sheet tq' }, h('h2', {}, '테이블 QR'), h('p', { class: 'muted' }, '인쇄해서 테이블마다 붙여 주세요. 손님은 찍고 주문하고, 결제는 매장에서 해요.'),
+    h('div', { class: 'tq-grid' }, ...Array.from({ length: s.tables ?? 0 }, (_, i) => h('figure', {}, qrImg(`${base}${i + 1}&k=${keys[i]}`, tr('테이블 {0}번').replace('{0}', String(i + 1)), 140), h('figcaption', {}, raw(s.name), h('b', {}, tr('테이블 {0}번').replace('{0}', String(i + 1))))))),
+    btn('인쇄', 'btn--block', () => { print(); }),
+    // 번호만 바꿔 매장 밖에서 주문하는 일이 생기면 새로 만든다: 예전 QR은 바로 못 쓴다
+    btn('QR 새로 만들기', 'btn--ghost btn--block', async () => { if (!confirm(tr('새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?'))) return; const n = await mall.saveShop({ ...s, newTableKeys: true } as Shop); m.close(); tableQrs(n); })), { label: '테이블 QR' });
 }
 
 const HOUR = 3_600_000;

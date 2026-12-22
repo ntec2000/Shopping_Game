@@ -10009,4 +10009,8 @@ export const shopEn: Record<string, string> = {
   "바꿨어요.": "Updated.",
   "거절하는 까닭을 적어 주세요.": "Please write the reason for rejecting.",
   "확인할 광고 대행 신청이 없어요.": "No ad management requests to check.",
+  "가게 정보를 한 번 저장하면 테이블 QR이 만들어져요.": "Save the shop details once to create table QR codes.",
+  "새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?": "New codes make every posted QR stop working. Print and replace them. Create new ones?",
+  "표가 너무 커요. 두 번에 나눠 올려 주세요.": "The table is too large. Please upload it in two parts.",
+  "AI가 지금 꺼져 있어요. 나중에 다시 해 주세요.": "AI is off right now. Please try again later.",
 };

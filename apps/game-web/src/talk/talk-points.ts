@@ -9,16 +9,17 @@ import { refreshPoints } from '../ui/shell.ts';
 type Paid = { credited: number; balance: number };
 const status = (e: unknown) => (e as { status?: number } | null)?.status;
 const paid = (r: Paid, what: string) => { if (r.credited > 0) { toast(`${tr(what)} ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); } };
-const on = async () => { await loadFeatures(); return featureOn('activity'); };
+/** 활동 포인트가 켜져 있고, 그 포인트의 스위치(talkpoints·actevents·adpoints)도 켜져 있을 때만 서버에 묻는다 */
+const on = async (f: 'talkpoints' | 'actevents' | 'adpoints') => { await loadFeatures(); return featureOn('activity') && featureOn(f); };
 
 /* 글 보내기: 1분 동안 센 수를 한 번에. 옛 서버(경로 없음)면 예전 '대화' 활동으로 */
 let sent = 0, timer = 0, old = false;
 export function countSent() {
-  if (old) { void earn('talk'); return; }
+  if (old || !featureOn('talkpoints')) { void earn('talk'); return; }
   sent++; if (!timer) timer = window.setTimeout(() => void flush(), 60_000);
 }
 async function flush() {
-  clearTimeout(timer); timer = 0; const n = sent; sent = 0; if (!n || !(await on())) return;
+  clearTimeout(timer); timer = 0; const n = sent; sent = 0; if (!n || !(await on('talkpoints'))) return;
   try { paid(await api.raw<Paid>('POST', '/v1/activity/talk', { n }), '톡 글 포인트'); }
   catch (e) { if (status(e) === 404) { old = true; void earn('talk'); } } // 포인트 때문에 대화가 멈추면 안 된다
 }
@@ -26,7 +27,7 @@ if (typeof document === 'object') document.addEventListener('visibilitychange', 
 
 /** 활동 하나마다(좋아요·댓글·글·1촌 등). key는 그 일의 번호(이벤트 아이디 등): 기기에서 해시로 바꿔 보내 글·상대는 서버에 가지 않는다 */
 export async function evt(kind: string, key: string, short?: boolean) {
-  if (!key || !(await on().catch(() => false))) return;
+  if (!key || !(await on('actevents').catch(() => false))) return;
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}|${key}`)), ref = [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
   try { paid(await api.raw<Paid>('POST', '/v1/activity/event', { kind, ref, ...(short === undefined ? {} : { short }) }), '활동 포인트'); } catch { /* 옛 서버(경로 없음)거나 잠시 안 됨: 활동은 그대로 */ }
 }
@@ -38,7 +39,7 @@ export function adShown(id: string) {
   try { seen = JSON.parse(localStorage.getItem(k) ?? '[]') as string[]; } catch { /* 처음 */ }
   if (seen.includes(id)) return;
   try { localStorage.setItem(k, JSON.stringify([...seen, id].slice(-200))); } catch { /* 서버가 하루 한 번을 지킨다 */ }
-  void on().then(async (ok) => { if (ok) paid(await api.raw<Paid>('POST', '/v1/activity/ad-shown', { id }), '광고 키워드 포인트'); }).catch(() => {});
+  void on('adpoints').then(async (ok) => { if (ok) paid(await api.raw<Paid>('POST', '/v1/activity/ad-shown', { id }), '광고 키워드 포인트'); }).catch(() => {});
 }
 
 /** 광고 화면: 원이 도는 타이머가 다 차면 '완료'로 포인트. 화면이 가려지면 멈추고 돌아오면 이어 간다. 닫으면 포인트는 없다 */
@@ -63,7 +64,7 @@ export function openAdView(ad: { id: string; title: string; sub?: string; emoji?
   };
   const run = () => { const now = performance.now(); if (!document.hidden && last) spent += now - last; last = document.hidden ? 0 : now; draw(); };
   void (async () => {
-    if (!(await on())) { say.textContent = tr('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.'); return; }
+    if (!(await on('adpoints'))) { say.textContent = tr('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.'); return; }
     try { need = (await api.raw<{ seconds: number }>('POST', '/v1/activity/ad-start', { id: ad.id })).seconds || 10; }
     catch { say.textContent = tr('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.'); return; } // 광고는 그대로 볼 수 있다
     last = performance.now(); draw(); tick = window.setInterval(run, 250);
