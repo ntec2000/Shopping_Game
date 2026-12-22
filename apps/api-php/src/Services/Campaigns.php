@@ -116,6 +116,26 @@ final class Campaigns
         if ($id && !$this->db->run('UPDATE kg_campaigns SET state=? WHERE id=? AND state=\'pending\'',[$ok?'active':'rejected',$id])->rowCount()) throw ApiError::notFound();
         return $this->listing(null);
     }
+    /** 내 광고 보고서: 최근 days일 광고별·날짜별 클릭 수와 쓴 광고비 */
+    public function report(string $uid,mixed $days): array
+    {
+        $this->enabled(true);
+        $shop=$this->db->one("SELECT id FROM kg_mall_shops WHERE owner_id=? AND status='APPROVED'",[$uid])['id']??throw ApiError::notFound();
+        $n=is_string($days)&&ctype_digit($days)?max(1,min(90,(int)$days)):30; $from=Db::kstDay($this->db->nowMs()-($n-1)*86400000);
+        $rows=$this->db->all('SELECT c.id campaign,c.title,k.day_kst day,COUNT(*) clicks,SUM(k.cost) cost FROM kg_clicks k JOIN kg_campaigns c ON c.id=k.campaign COLLATE utf8mb4_unicode_ci WHERE c.shop=? AND k.day_kst>=? GROUP BY c.id,c.title,k.day_kst ORDER BY k.day_kst DESC,c.title',[$shop,$from]);
+        return ['from'=>$from,'rows'=>array_map(fn($r)=>['campaign'=>$r['campaign'],'title'=>$r['title'],'day'=>$r['day'],'clicks'=>(int)$r['clicks'],'cost'=>(int)$r['cost']],$rows)];
+    }
+    /** 관리자 정산표: 한 달 동안 가게별 클릭·쓴 광고비·충전. 셈만 보여 주고 청구·지급은 하지 않는다 */
+    public function sheet(string $uid,mixed $month): array
+    {
+        $this->enabled(true);$this->mall->admin($uid);
+        if(!is_string($month)||!preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/D',$month)) throw ApiError::badRequest('BAD_MONTH','달을 YYYY-MM으로 적어 주세요');
+        $from="$month-01"; $to=date('Y-m-d',strtotime("$from +1 month"));
+        $rows=$this->db->all("SELECT s.id shop,JSON_UNQUOTE(JSON_EXTRACT(s.data,'$.name')) name,COUNT(k.uid) clicks,COALESCE(SUM(k.cost),0) cost FROM kg_clicks k JOIN kg_campaigns c ON c.id=k.campaign COLLATE utf8mb4_unicode_ci JOIN kg_mall_shops s ON s.id=c.shop WHERE k.day_kst>=? AND k.day_kst<? GROUP BY s.id,name ORDER BY cost DESC",[$from,$to]);
+        $dep=[]; foreach($this->db->all("SELECT store_id,SUM(delta) n FROM kg_ad_ledger WHERE kind='DEPOSIT' AND created_at>=? AND created_at<? GROUP BY store_id",[$from,$to]) as $d) $dep[$d['store_id']]=(int)$d['n'];
+        $out=array_map(fn($r)=>['shop'=>$r['shop'],'name'=>(string)$r['name'],'clicks'=>(int)$r['clicks'],'cost'=>(int)$r['cost'],'deposit'=>$dep[$r['shop']]??0],$rows);
+        return ['month'=>$month,'rows'=>$out,'total'=>['clicks'=>array_sum(array_column($out,'clicks')),'cost'=>array_sum(array_column($out,'cost'))],'note'=>'셈만 보여 줘요. 이 표로 돈을 청구하거나 보내지 않아요.'];
+    }
     public function pause(string $uid,string $id): array
     {
         $this->enabled(true);
