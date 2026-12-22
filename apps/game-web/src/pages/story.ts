@@ -1,4 +1,5 @@
 import '../club.css';
+import { maskRich } from '../talk/app/safety.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, dataUrl, talkPage, time, txnId, paint } from '../talk/session.ts';
@@ -41,7 +42,7 @@ function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
       if (text.length > 2000) throw new KitError('tooLong', '스토리는 2,000자까지예요. 긴 글을 골라 주세요.');
       const urls = await uploadPhotos(c, r, file); content = storyPost(text, urls.map((url) => ({ url })));
     }
-    safeText(r, c.session.userId, str(content.body, 21000)); if (mode.value !== 'short' && styled(rich)) content = { ...content, [RICH]: rich };
+    safeText(r, c.session.userId, str(content.body, 21000)); if (mode.value !== 'short' && styled(rich)) content = { ...content, [RICH]: maskRich(rich) };
     const post = (to: string) => c.event(to, 'm.room.message', { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }, txnId());
     if (scope.value !== 'secret' && isPublic(r)) await post(r.id); else if (sec) await post(sec.id); else makeSecret(c, post);
   });

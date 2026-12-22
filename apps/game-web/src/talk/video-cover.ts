@@ -25,7 +25,7 @@ const cache = new Map<string, Promise<string>>();
 export function coverOf(c: MatrixClient, f: ClubFile): Promise<string> {
   let p = cache.get(f.url);
   if (!p) {
-    p = f.thumb ? c.image(f.thumb).then(dataUrl) : c.media(f.url).then((b) => frameAt(new Blob([b], { type: f.type }), 1)).then((j) => URL.createObjectURL(j));
+    p = f.thumb ? c.image(f.thumb).then(dataUrl) : c.media(f.url).then((b) => frameAt(new Blob([b], { type: f.type }), 1)).then(dataUrl);
     p.catch(() => cache.delete(f.url)); cache.set(f.url, p);
   }
   return p;

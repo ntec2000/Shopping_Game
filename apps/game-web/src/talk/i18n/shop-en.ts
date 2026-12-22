@@ -9885,4 +9885,6 @@ export const shopEn: Record<string, string> = {
   "테이블 {0}번에서 먹기": "Eat at table {0}",
   "앱에서는 돈을 받지 않아요. 다 먹고 매장에서 결제해요.": "The app doesn't take payment. Pay in the store after your meal.",
   "테이블 {0}번 주문 · 결제는 매장에서": "Table {0} order · pay in store",
+  "내 스토리 (전체 공개)": "My story (public)",
+  "증거 사진": "Evidence photos",
 };

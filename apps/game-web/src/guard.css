@@ -13,3 +13,4 @@
 .club.adm .sheet label.field { display: grid; gap: 6px; } .club.adm .sheet label.adm-fee { display: grid; grid-template-columns: minmax(0, 1fr) 96px; } .adm .sheet .pc-pills { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; } .adm-row > .btn { justify-self: start; }
 .adm-share { display: grid; gap: 8px; padding: 0; list-style: none; } .adm-share li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; align-items: center; gap: 8px; } .adm-share i { height: 12px; border-radius: 6px; background: var(--ink-2); }
 .adm-key { display: block; padding: 12px; border-radius: 12px; background: var(--soft); font-size: 1rem; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
+.adm-proof { display: block; max-width: 100%; max-height: 360px; margin-top: 8px; border-radius: 8px; border: 1px solid var(--line); }

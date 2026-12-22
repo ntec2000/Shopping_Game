@@ -10721,4 +10721,6 @@ export const shopFil: Record<string, string> = {
   "테이블 {0}번에서 먹기": "Kumain sa mesa {0}",
   "앱에서는 돈을 받지 않아요. 다 먹고 매장에서 결제해요.": "Hindi tumatanggap ng bayad ang app. Magbayad sa tindahan pagkatapos kumain.",
   "테이블 {0}번 주문 · 결제는 매장에서": "Order sa mesa {0} · magbayad sa tindahan",
+  "내 스토리 (전체 공개)": "Aking story (pampubliko)",
+  "증거 사진": "Mga larawang ebidensya",
 };

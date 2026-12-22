@@ -58,7 +58,7 @@ final class Admins
             if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok']];
             if ($do === 'status') return $this->status($now);
             if ($do === 'helps') return [200, ['helps' => Care::helps($this->cfg['dir'])]];
-            if ($do === 'fraud') return [200, ['cases' => FraudCases::adminList($this->cfg['dir'], $now)]];
+            if ($do === 'fraud') return [200, ['cases' => FraudCases::adminList($this->cfg['dir'], $now, $me)]];
             if ($do === 'fraud-set') { if (!is_string($q['no'] ?? null) || !is_string($q['status'] ?? null)) return [422, self::err('INVALID_REQUEST', '요청을 읽지 못했어요')];
                 $r = FraudCases::set($this->cfg['dir'], $me, $q['no'], $q['status'], is_string($q['note'] ?? null) ? $q['note'] : '', $now);
                 if ($r[0] === 200) $this->edit(fn (array $x) => self::note($x, $now, $me, 'fraud', '', $q['no'] . ' ' . $q['status'])); return $r; }

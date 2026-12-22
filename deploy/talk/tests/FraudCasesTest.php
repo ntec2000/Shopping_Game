@@ -40,4 +40,10 @@ foreach (['$f1', '$f2', '$f3'] as $e) { [, $r] = $run('liar', $case($e)); FraudC
 foreach (['$d1', '$d2', '$d3', '$d4', '$d5'] as $e) $run('busy', $case($e));
 [$s] = $run('busy', $case('$d6')); $check($s === 429, '하루 5건');
 [$s] = $run('busy', $case('$d6'), 86401); $check($s === 200, '다음 날은 다시');
+// 신고당한 관리자는 자기 신고를 보지도, 처리하지도 못한다
+$check(count(FraudCases::adminList($dir, $now, $id('seller'))) === 0 + count(array_filter(FraudCases::adminList($dir, $now), fn ($c) => $c['target']['user'] !== $id('seller'))), '신고당한 관리자 목록에 자기 신고 없음');
+[$s, $r] = FraudCases::set($dir, $id('seller'), $no, 'closed', '', $now); $check($s === 403 && $r['code'] === 'OWN_CASE', '신고당한 관리자는 자기 신고를 처리 못 함');
+// 긴 증거 대화(20줄 × 300자 한글)도 받는다
+$long = ['lines' => array_map(fn ($i) => ['who' => $id('seller'), 'body' => str_repeat('가', 300), 'ts' => $i], range(1, 20))] + $case('$long1');
+[$s, $r] = $run('longer', $long); $check($s === 200 && strlen(json_encode($long, JSON_UNESCAPED_UNICODE)) > 16000, '긴 증거 대화 받기');
 echo "fraud: $pass passed, $fail failed\n"; exit($fail ? 1 : 0);

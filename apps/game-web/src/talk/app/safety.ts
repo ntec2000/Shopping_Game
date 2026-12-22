@@ -62,6 +62,17 @@ export function maskPii(text: string): { text: string; found: boolean } {
   return { text: t, found };
 }
 
+/** 꾸민 글(문단·글 조각)도 가린다. 번호가 여러 조각에 나뉘어 있어도 문단을 이어 붙여 찾고,
+ *  같은 길이의 *로 바꿔 조각마다 모양(굵게·색 등)은 그대로 둔다. 보낼 때와 보여 줄 때(이미 올라간 글) 모두 쓴다 */
+export function maskRich<P extends { runs: { text: string }[] }>(ps: readonly P[]): P[] {
+  return ps.map((p) => {
+    const whole = p.runs.map((r) => r.text).join(''); let t = whole;
+    for (const [re] of PII) t = t.replace(re, (m) => m.replace(/[^-@ .]/g, '*'));
+    if (t === whole) return p;
+    let at = 0; return { ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) };
+  });
+}
+
 /* ── 금지 품목·사행성 ── */
 export const BANNED_CATEGORIES = ['alcohol', 'tobacco', 'medicine', 'weapon', 'live-animal', 'adult', 'counterfeit', 'gift-card', 'account', 'personal-data'] as const;
 /** 어디서나 막는 낱말(도박·불법 환전·계정 거래) */

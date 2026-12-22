@@ -10721,4 +10721,6 @@ export const shopVi: Record<string, string> = {
   "테이블 {0}번에서 먹기": "Ăn tại bàn {0}",
   "앱에서는 돈을 받지 않아요. 다 먹고 매장에서 결제해요.": "Ứng dụng không thu tiền. Ăn xong thanh toán tại quán.",
   "테이블 {0}번 주문 · 결제는 매장에서": "Đơn bàn {0} · thanh toán tại quán",
+  "내 스토리 (전체 공개)": "Câu chuyện của tôi (công khai)",
+  "증거 사진": "Ảnh bằng chứng",
 };
