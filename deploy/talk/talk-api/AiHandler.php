@@ -22,7 +22,7 @@ final class Ai
     private const LANGS = ['ko' => 'Korean', 'en' => 'English', 'ja' => 'Japanese', 'zh' => 'Simplified Chinese', 'vi' => 'Vietnamese', 'fil' => 'Filipino'];
     private const TONES = ['polite' => 'polite and respectful', 'short' => 'shorter and clear', 'soft' => 'warm and gentle', 'fix' => 'same tone, fix spelling and spacing only'];
 
-    public function handle(string $method, array $headers, string $body, string $ip = ''): array
+    public function handle(string $method, array $headers, string $body, string $ip = '', ?callable $emit = null): array
     {
         $lock = null;
         try {
@@ -53,6 +53,13 @@ final class Ai
             if ($s === 0 || $s >= 500) return [503, ['code' => 'AI_UNAVAILABLE']];
             $me = $who['user_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !preg_match('/^@[^:\s]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $me)) return [401, ['code' => 'UNAUTHORIZED']];
+            $ax = ($a['localAx'] ?? false) === true;
+            if ($ax) {
+                require_once __DIR__ . '/AxChat.php';
+                if ($a['url'] !== AxChat::URL || $a['model'] !== AxChat::MODEL) return [503, ['code'=>'DISABLED']];
+                if (!empty($b['out'])) return [503, ['code'=>'CLOUD_OFF']];
+                unset($a['cloud']);
+            }
             $chat = CloudAi::ready($a['cloud'] ?? null, 'chat'); $stt = CloudAi::ready($a['cloud'] ?? null, 'stt');
             if ($b['kind'] === 'info') return [200, ['name' => ($chat ?? $stt)['name'] ?? '', 'chat' => $chat !== null, 'stt' => $stt !== null]];
             $out = ($b['out'] ?? false) ? ($sound ? $stt : $chat) : null;
@@ -65,6 +72,10 @@ final class Ai
             if (!$this->allow($me, $a)) return [429, ['code' => 'RATE_LIMITED']];
             if ($out && !CloudAi::spend($a['dir'] . '/cloud', max(1, (int) ($a['cloud']['perDay'] ?? 500)), $this->now ? ($this->now)() : time())) return [429, ['code' => 'RATE_LIMITED']];
             if ($sound) return $this->hear($out, $body, $mime, $sound[0]);
+            if ($ax && $b['kind'] === 'chat') {
+                $text = AxChat::answer($b, max(1,min(90,(int)($a['timeout']??60))), $emit);
+                return [200, ['text'=>$text]];
+            }
             $task = match ($b['kind']) {
                 'summary' => 'Summarize the supplied conversation in exactly three nonempty lines, at most 100 characters each.',
                 'translate' => 'Translate the supplied text into the target language. Return only the translation.',
