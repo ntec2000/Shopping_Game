@@ -7,14 +7,15 @@ $fail = 0; $pass = 0;
 $check = function (bool $ok, string $n) use (&$fail, &$pass) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
 $dir = sys_get_temp_dir() . '/talk-handle-' . bin2hex(random_bytes(4));
 $cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'dir' => $dir]; $profile = null;
-$asked = [];
-$http = function (string $m, string $url, string $tok) use (&$profile, &$asked) {
+$asked = []; $ignore = [];
+$http = function (string $m, string $url, string $tok) use (&$profile, &$asked, &$ignore) {
+    if (str_ends_with($url, '/accountdata')) return $ignore === null ? [503,null] : [200,['global'=>['m.ignored_user_list'=>['ignored_users'=>$ignore]]]];
     if (str_ends_with($url, '/whoami')) return match ($tok) { 'token-of-minsu' => [200, ['user_id' => '@minsu:talk.test']], 'token-of-kakao' => [200, ['user_id' => '@kakao_123:talk.test']], default => [401, null] };
     if (str_contains($url, '/username_available')) { $asked[] = $tok; return str_ends_with($url, '=somebody') ? [400, ['errcode' => 'M_USER_IN_USE']] : [200, ['available' => true]]; }
     return [$profile ?? (str_ends_with($url, rawurlencode('@minsu:talk.test')) ? 200 : 403), []]; // 같은 방이 없는 사람의 프로필은 403
 };
 $now = 1_800_000_000; $day = 86400;
-$run = function (array $q, string $who = 'minsu', array $hh = [], string $m = 'POST') use ($cfg, $http, &$now) { $now += 60; return (new Handle($cfg, $http))->handle($m, $hh + ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode($q), '10.0.0.1', $now); };
+$run = function (array $q, string $who = 'minsu', array $hh = [], string $m = 'POST') use ($cfg, $http, &$now) { $now += 60; return (new Handle(isset($q['known']) ? $cfg+['adminToken'=>str_repeat('x',16)] : $cfg, $http))->handle($m, $hh + ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode($q), '10.0.0.1', $now); };
 
 $check($run(['set' => 'starlight'], 'minsu', [], 'GET')[0] === 405, 'POST만');
 $check($run(['set' => 'starlight'], 'minsu', ['origin' => 'https://evil.test'])[0] === 403, '다른 Origin 거절');
@@ -70,7 +71,31 @@ $person('김민수', '010-1234-5678', 'minsu'); $run(['findable' => ['name' => '
 $check((array) Phonebook::find($dir, '@third:talk.test', [$H], $now) === [], '두 계정이 같은 번호를 켜면 아무도 찾아 주지 않음');
 $person('김민수', '010-9999-8888', 'minsu'); $check(Phonebook::find($dir, '@third:talk.test', [$H, $h2], $now) === [$H => '@kakao_123:talk.test', $h2 => '@minsu:talk.test'], '번호를 바꾸면 찾는 번호도 바뀜');
 foreach ([[], 'x', ['x'], [$H, 3], ['a' => $H], array_fill(0, 1001, $H)] as $b) $check($run(['known' => $b], 'minsu')[0] === 400, '틀린 찾기 요청');
-$check(Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 6001, $H), $now) === null && Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 6000, $H), $now) !== null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now) === null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now + 86400) !== null, '하루에 찾는 수를 막음');
+$check(Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 3001, $H), $now) === null && Phonebook::find($dir, '@greedy:talk.test', array_fill(0, 3000, $H), $now) !== null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now) === null && Phonebook::find($dir, '@greedy:talk.test', [$H], $now + 86400) !== null, '하루에 찾는 수를 막음');
+// 자동 비교는 한 분 안에 세 묶음이 와도 허용한다. 일일 합계는 회원별로 잠근다.
+$now += 86400;
+$batch = array_map(fn($i) => rtrim(strtr(base64_encode(hash('sha256', "addr-$i", true)), '+/', '-_'), '='), range(1,3000));
+$batch[0] = $H;
+$cfg['adminToken'] = str_repeat('x',16);
+$probe = function(array $list) use ($cfg,$http,&$now) {
+    return (new Handle($cfg,$http))->handle('POST',['origin'=>'https://talk.test','authorization'=>'Bearer token-of-minsu'],json_encode(['known'=>$list]),'10.0.0.4',$now);
+};
+foreach (array_chunk($batch,1000) as $list) $check($probe($list)[0]===200, '천 건씩 자동 동기화');
+$check($probe([$H])[0]===429,'하루 3000개 제한');
+$check(!str_contains(file_get_contents("$dir/phonebook.json"),$batch[123]),'요청값 미보관');
+$now += 86400;
+$ignore = ['@minsu:talk.test'=>[]];
+$check((array)$probe([$H])[1]['users'] === [],'상대가 차단');
+$ignore = null;
+$check((array)$probe([$H])[1]['users'] === [],'차단 확인 실패 시 비공개');
+$ignore = [];
+$check((array)$probe([$H])[1]['users'] === [$H=>'@kakao_123:talk.test'],'차단 해제');
+for ($i=0;$i<7;$i++) $limited=$probe([$H]);
+$check($limited[0]===429,'반복 조회 제한');
+$now += 61;
+for ($i=0;$i<6;$i++) $check($probe([$H])[0]===200,'하루 요청 수 안쪽');
+$check($probe([$H])[0]===429,'작은 목록 반복 한도');
+$check(Phonebook::visible([$H=>'@kakao_123:talk.test'],'@minsu:talk.test',[],$http)===[],'관리 권한이 없으면 공개하지 않음');
 $check($run(['findable' => false], 'minsu')[1] === ['on' => false] && Phonebook::find($dir, '@third:talk.test', [$h2], $now) === [], '끄면 바로 사라짐');
 $run(['drop' => true], 'kakao'); $check(Phonebook::find($dir, '@third:talk.test', [$H], $now) === [], '탈퇴하면 사라짐');
 file_put_contents("$dir/handles.json", '{broken'); $check($run(['set' => 'sunlight'])[0] === 503 && file_get_contents("$dir/handles.json") === '{broken', '파일이 손상되면 덮어쓰지 않음');

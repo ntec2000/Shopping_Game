@@ -47,7 +47,9 @@ final class Handle
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
             $me = $who['user_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !str_contains($me, ':')) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
-            if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', (in_array($do, ['find', 'names', 'can'], true) ? 'me:' : 'set:') . $me, in_array($do, ['find', 'names', 'can'], true) ? 60 : 10, $now)) return self::slow();
+            if ($do === 'known') {
+                if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'known:' . $me, 6, $now)) return self::slow();
+            } elseif (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', (in_array($do, ['find', 'names', 'can'], true) ? 'me:' : 'set:') . $me, in_array($do, ['find', 'names', 'can'], true) ? 60 : 10, $now)) return self::slow();
 
             [$own, $server] = explode(':', substr($me, 1), 2);
             if ($do !== 'drop') $this->keepOwn($own, $me);
@@ -82,7 +84,7 @@ final class Handle
             if ($do === 'known') {
                 if (!is_array($v) || !array_is_list($v) || $v === [] || count($v) > 1000 || array_filter($v, fn ($h) => !is_string($h) || preg_match('/^[\w-]{43}$/D', $h) !== 1)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
                 $got = Phonebook::find($this->cfg['dir'], $me, array_values(array_unique($v)), $now);
-                return $got === null ? [429, self::err('DAILY', '오늘 찾을 수 있는 연락처 수를 넘었어요. 내일 다시 해 주세요.')] : [200, ['users' => (object) $got]];
+                return $got === null ? [429, self::err('DAILY', '오늘 찾을 수 있는 연락처 수를 넘었어요. 내일 다시 해 주세요.')] : [200, ['users' => (object) Phonebook::visible($got, $me, $this->cfg, $this->http)]];
             }
             if ($do === 'drop') { Person::drop($this->cfg['dir'], $me); Phonebook::set($this->cfg['dir'], $me, null); }
             $pick = $do === 'set' || $do === 'can'; // can: 바꾸지 않고 쓸 수 있는지만 본다
