@@ -38,7 +38,7 @@ function lazy(title: string, load: () => Promise<Page>): Page {
     if (t && p.title && p.title !== title) t.textContent = tr(p.title);
   }).catch(() => el.replaceChildren(retryView(() => { el.replaceChildren(loading(2)); void run(); })));
   void run();
-  return { el, title, dispose: () => { gone = true; inner?.dispose?.(); } };
+  return { el, title, get tools() { return inner?.tools; }, get lead() { return inner?.lead; }, dispose: () => { gone = true; inner?.dispose?.(); } }; // 화면이 먼저 불려도 위쪽 줄이 화면의 단추(친구 추가 등)를 쓰게
 }
 const P = {
   gamePlay: (id: string) => lazy('경매 게임', () => import('./pages/game-play.ts').then((m) => m.gamePlayPage(id))),
