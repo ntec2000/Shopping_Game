@@ -76,7 +76,9 @@ export async function myAddLink(c: MatrixClient): Promise<{ id: string; link: st
 }
 /** 찾은 사람을 보여 주고 '이 사람을 추가할까요?' */
 async function askAdd(c: MatrixClient, id: string, done: () => void) {
-  const p = await c.profile(id).catch(() => ({ name: '까까바톡 회원', avatar: undefined as string | undefined })), name = p.name || '까까바톡 회원';
+  let p: { name: string; avatar?: string };
+  try { p = await c.profile(id); } catch (e) { if ((e as { status?: number }).status === 404) throw new Error('없는 아이디예요. 친구 아이디를 다시 확인해 주세요.'); p = { name: '' }; }
+  const name = p.name || tr('까까바톡 회원');
   if (friendsOf(c).friends[id]) { toast(tr('{0}님은 이미 친구예요.').replace('{0}', name)); return; }
   const m = openModal(h('div', { class: 'sheet talk-ask add-ask' }, h('div', { class: 'talk-face' }, avatar(name, p.avatar, id)), h('h2', {}, raw(name)), h('p', {}, '이 사람을 친구로 추가할까요?'),
     actBtn('친구 추가', 'btn--block', async () => { await befriend(c, id, name); m.close(); toast('친구로 추가했어요.'); done(); }),

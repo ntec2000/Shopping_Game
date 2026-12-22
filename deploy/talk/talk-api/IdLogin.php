@@ -13,11 +13,16 @@ final class IdLogin
 {
     /** @var callable(string $url, array $data, string $ip): array{0:int,1:?array} */
     private $http;
+    /** 실패 답은 모두 이 시간(ms)에 맞춘다: 있는 아이디(비밀번호 비교)와 없는 아이디가 시간으로 갈리지 않게 */
+    private const FLOOR_MS = 400;
+    /** @var callable(int $us): void */
+    private $sleep;
 
     /** @param array{synapse:string, serverName:string, origin:string, dir:string, rateDir:string} $cfg */
-    public function __construct(private readonly array $cfg, ?callable $http = null)
+    public function __construct(private readonly array $cfg, ?callable $http = null, ?callable $sleep = null)
     {
         $this->http = $http ?? [self::class, 'post'];
+        $this->sleep = $sleep ?? static fn (int $us) => usleep($us);
     }
 
     /** @return array{0:int,1:array} */
@@ -40,10 +45,13 @@ final class IdLogin
             $data = ['type' => 'm.login.password', 'identifier' => ['type' => 'm.id.user', 'user' => $user], 'password' => $pw, 'initial_device_display_name' => '까까바톡 웹'];
             $dev = is_array($q['device'] ?? null) ? $q['device'] : [];
             if (($dev['user'] ?? null) === $user && is_string($dev['id'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $dev['id']) === 1) $data['device_id'] = $dev['id']; // 이 기기에서 쓰던 같은 계정이면 암호 열쇠를 이어 쓴다
+            $t0 = hrtime(true);
             [$s, $r] = ($this->http)(rtrim($this->cfg['synapse'], '/') . '/_matrix/client/v3/login', $data, $ip);
             if ($s === 200 && is_string($r['user_id'] ?? null) && is_string($r['access_token'] ?? null)) return [200, array_intersect_key($r, ['user_id' => 1, 'access_token' => 1, 'device_id' => 1])];
             if ($s === 429) return self::slow(is_int($r['retry_after_ms'] ?? null) ? min(600_000, max(1000, $r['retry_after_ms'])) : 60_000);
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
+            $left = self::FLOOR_MS * 1000 - intdiv(hrtime(true) - $t0, 1000); // 횟수 제한을 지난 요청만 여기까지 와서 기다린다
+            if ($left > 0) ($this->sleep)($left);
             return self::no();
         } catch (\Throwable $t) {
             error_log('[talk-api] id-login 실패: ' . get_class($t)); // 비밀번호가 섞이지 않게 종류만

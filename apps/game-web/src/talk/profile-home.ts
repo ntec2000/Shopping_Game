@@ -120,8 +120,8 @@ const openStory = async (c: MatrixClient, user: string) => {
 const idOf = (c: MatrixClient, id: string) => { const n = nickOf(id); return n ? h('small', {}, `@${n}`) : /^@(kakao|naver|google)_/.test(id) ? null : h('small', {}, raw(shortId(id, c.session.userId))); };
 /** 친구가 아닌 사람: 함께 아는 친구와 같은 방 */
 const together = (c: MatrixClient, id: string) => { const why = maybeFriends(c, 100).find((x) => x.id === id)?.why; return why ? h('p', { class: 'muted' }, tr(why)) : null; };
-export async function openHome(c: MatrixClient, id: string, name: string, face: string | undefined, manage?: () => void) {
-  const mine = id === c.session.userId, s = stage(tr('{0} 프로필').replace('{0}', name)); let song = '', fxOff = () => {};
+export async function openHome(c: MatrixClient, id: string, name: string, face: string | undefined, manage?: () => void, onBack?: () => void) {
+  const mine = id === c.session.userId, s = stage(tr('{0} 프로필').replace('{0}', name)); /* 닫으면 연 창(추천 친구)으로 돌아간다 */ if (onBack) s.bye.push(() => setTimeout(onBack, 0)); let song = '', fxOff = () => {};
   let stillOff = () => {}, drawn = 0; s.bye.push(() => { drawn = -1; stillOff(); fxOff(); if (song && playing() === song) stop(); });
   const go = (fn: () => Promise<unknown>) => async () => { await fn(); s.close(); };
   const call = (video: boolean) => go(async () => {

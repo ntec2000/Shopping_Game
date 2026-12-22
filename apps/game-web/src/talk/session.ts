@@ -6,7 +6,7 @@ import '../talk.css';
 import '../frame.css';
 import '../guard.css';
 import '../invite.css';
-import { h, set, toast, withBusy, locale } from '../ui/dom.ts';
+import { h, set, toast, withBusy, locale, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { talkOnly } from '../ui/features.ts';
 import { heldInvite } from '../ui/access-gate.ts';
@@ -206,7 +206,7 @@ export const txnId = () => `kkb${Date.now()}.${Math.random().toString(36).slice(
 /** CSP(img-src 'self' data:)에 맞춰 blob: 대신 data:로 */
 export const dataUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 /** 우리 서버 아이디는 짧게: @minsu:kkakkabatalk.com → @minsu. 새로 정한 아이디가 있으면 그것을 */
-export const shortId = (id: string, me: string) => { if (!id.endsWith(me.slice(me.indexOf(':')))) return id; const n = nickOf(id); return n ? `@${n}` : id.slice(0, id.indexOf(':')); };
+export const shortId = (id: string, me: string) => { const n = nickOf(id); if (n) return `@${n}`; if (/^@(kakao|naver|google)_/.test(id)) return tr('아이디를 정하지 않은 회원'); /* 간편 로그인 번호는 어디에도 보이지 않게 */ return id.endsWith(me.slice(me.indexOf(':'))) ? id.slice(0, id.indexOf(':')) : id; };
 export const draftKeyOf = (me: string, room: string) => `kkb-draft:${encodeURIComponent(me)}:${encodeURIComponent(room)}`;
 export const roomHref = (id: string) => `#/talk/r/${encodeURIComponent(id)}`;
 /** data URL(줄인 JPEG) → 올릴 파일 */

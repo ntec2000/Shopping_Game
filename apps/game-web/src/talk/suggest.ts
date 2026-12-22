@@ -13,7 +13,7 @@ import { invited, syncInvites } from './invited.ts';
 import { openPerson } from './people.ts';
 
 /** 사진과 이름을 누르면 프로필(친구가 아니어도 누군지 보게) */
-const who = (c: MatrixClient, id: string, name: string, face: string | undefined, why: string) => h('button', { class: 'sg-who', type: 'button', 'aria-label': `${name} 프로필 보기`, onclick: () => openPerson(c, id, name, face) }, avatar(name, face, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, why)));
+const who = (c: MatrixClient, id: string, name: string, face: string | undefined, why: string) => h('button', { class: 'sg-who', type: 'button', 'aria-label': `${name} 프로필 보기`, onclick: (e: Event) => { const sheet = (e.currentTarget as HTMLElement).closest('.mdl'); if (!sheet) { openPerson(c, id, name, face); return; } const at = location.hash; (sheet.querySelector('.mdl__x') as HTMLButtonElement | null)?.click(); openPerson(c, id, name, face, () => { if (location.hash === at && !document.querySelector('.mdl:not(.is-out)')) openSuggest(c); }); } }, avatar(name, face, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, why)));
 
 /** 남이 '나를 추천에 보이기'를 끈 표시(공개 프로필). 없으면 보인다 */
 export const noSuggest = (extra: unknown) => !!extra && typeof extra === 'object' && (extra as { nosuggest?: unknown }).nosuggest === true;

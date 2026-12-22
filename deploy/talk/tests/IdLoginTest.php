@@ -14,8 +14,9 @@ $http = function (string $url, array $data, string $ip) use (&$sent) {
     $ok = ['@kakao_123:talk.test' => 'right-pass-1', '@minsu:talk.test' => 'minsu-pass-1'];
     return ($ok[$data['identifier']['user']] ?? null) === $data['password'] ? [200, ['user_id' => $data['identifier']['user'], 'access_token' => 'tok', 'device_id' => 'DEV1', 'well_known' => []]] : [403, ['errcode' => 'M_FORBIDDEN', 'error' => 'Invalid password']];
 };
+$slept = [];
 $h = ['origin' => 'https://talk.test', 'sec-fetch-site' => 'same-origin'];
-$n = 0; $run = function (array $q, array $hh = [], string $m = 'POST', string $ip = '', ?int $t = null) use ($cfg, $http, $h, &$n) { $n++; return (new IdLogin($cfg, $http))->handle($m, $hh + $h, json_encode($q), $ip ?: "10.0.0.$n", $t ?? 1_800_000_000 + $n * 120); };
+$n = 0; $run = function (array $q, array $hh = [], string $m = 'POST', string $ip = '', ?int $t = null) use ($cfg, $http, $h, &$n, &$slept) { $n++; return (new IdLogin($cfg, $http, function (int $us) use (&$slept) { $slept[] = $us; }))->handle($m, $hh + $h, json_encode($q), $ip ?: "10.0.0.$n", $t ?? 1_800_000_000 + $n * 120); };
 
 $check($run([], [], 'GET')[0] === 405, 'POST만');
 $check($run(['id' => 'starlight', 'password' => 'x'], ['origin' => 'https://evil.test'])[0] === 403 && $run(['id' => 'starlight', 'password' => 'x'], ['sec-fetch-site' => 'cross-site'])[0] === 403, '다른 사이트 요청 거절');
@@ -23,6 +24,7 @@ $check($run(['id' => 'starlight', 'password' => 'x'], ['origin' => 'https://evil
 $check($s === 200 && $r === ['user_id' => '@kakao_123:talk.test', 'access_token' => 'tok', 'device_id' => 'DEV1'], '정한 아이디와 맞는 비밀번호면 로그인');
 $wrong = $run(['id' => 'starlight', 'password' => 'nope']); $none = $run(['id' => 'nobody_here', 'password' => 'nope']);
 $check($wrong === $none && $wrong[0] === 403, '틀린 비밀번호와 없는 아이디는 같은 답');
+$check(count($slept) >= 2 && min(array_slice($slept, -2)) > 300_000 && max(array_slice($slept, -2)) <= 400_000, '실패 답은 400ms에 맞춰 기다림');
 $check(!str_contains(json_encode($wrong), 'kakao') && !str_contains(json_encode($none), 'kakao'), '실패한 답에 원래 아이디가 없음');
 $check(end($sent)[0] === '@nobody_here:talk.test', '없는 아이디도 톡 서버에 물어 시간을 맞춤'); $run(['id' => '한글 이름!', 'password' => 'x']); $check(str_starts_with(end($sent)[0], '@x'), '아이디 모양이 아니어도 톡 서버에 물음');
 $check($run(['id' => '@Minsu:talk.test', 'password' => 'minsu-pass-1'])[0] === 200, '원래 아이디로도 로그인');
