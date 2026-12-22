@@ -9006,4 +9006,8 @@ export const shopEn: Record<string, string> = {
   "다시": "Again",
   "{0}님에게 보내기": "Send to {0}",
   "좋아요·댓글": "Likes & comments",
+  "없는 아이디예요. 친구 아이디를 다시 확인해 주세요.": "There's no such ID. Please check your friend's ID.",
+  "내 아이디예요. 친구 아이디를 적어 주세요.": "That's your own ID. Please enter your friend's ID.",
+  "없는 아이디예요.": "There's no such ID.",
+  "아이디를 정하지 않은 회원": "Member without an ID",
 };

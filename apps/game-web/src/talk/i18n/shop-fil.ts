@@ -9842,4 +9842,8 @@ export const shopFil: Record<string, string> = {
   "다시": "Ulit",
   "{0}님에게 보내기": "Ipadala kay {0}",
   "좋아요·댓글": "Likes at komento",
+  "없는 아이디예요. 친구 아이디를 다시 확인해 주세요.": "Walang ganitong ID. Pakisuri ang ID ng kaibigan.",
+  "내 아이디예요. 친구 아이디를 적어 주세요.": "Sarili mong ID iyan. Ilagay ang ID ng kaibigan.",
+  "없는 아이디예요.": "Walang ganitong ID.",
+  "아이디를 정하지 않은 회원": "Miyembrong wala pang ID",
 };

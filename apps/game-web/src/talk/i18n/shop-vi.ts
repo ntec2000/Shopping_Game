@@ -9842,4 +9842,8 @@ export const shopVi: Record<string, string> = {
   "다시": "Lại",
   "{0}님에게 보내기": "Gửi cho {0}",
   "좋아요·댓글": "Thích · Bình luận",
+  "없는 아이디예요. 친구 아이디를 다시 확인해 주세요.": "ID này không tồn tại. Hãy kiểm tra lại ID của bạn bè.",
+  "내 아이디예요. 친구 아이디를 적어 주세요.": "Đây là ID của bạn. Hãy nhập ID của bạn bè.",
+  "없는 아이디예요.": "ID này không tồn tại.",
+  "아이디를 정하지 않은 회원": "Thành viên chưa đặt ID",
 };
