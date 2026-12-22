@@ -451,3 +451,7 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 /* 전달할 곳 고르기 */
 .talk-pick { list-style: none; padding: 0; margin: 8px 0; max-height: 50vh; overflow: auto; display: grid; gap: 2px; }
 .talk-pick .talk-row { cursor: pointer; } .talk-pick input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--ink); flex: none; }
+/* 그림 맞히기 */
+.dg-pad { width: 100%; max-width: 420px; aspect-ratio: 1; display: block; margin: 8px auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); touch-action: none; }
+.dg-view { width: 100%; max-width: 260px; aspect-ratio: 1; display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.dg-who { margin: 8px 0; font-weight: 600; }
