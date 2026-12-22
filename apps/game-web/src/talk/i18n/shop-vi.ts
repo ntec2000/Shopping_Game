@@ -9811,4 +9811,9 @@ export const shopVi: Record<string, string> = {
   "본인 확인을 시작하지 못했어요. 다시 해 주세요.": "Không bắt đầu xác nhận được. Hãy thử lại.",
   "또는 아이디로 로그인": "Hoặc đăng nhập bằng ID",
   "간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.": "Nếu bạn đăng ký bằng đăng nhập nhanh, hãy đặt mật khẩu ở Kiểm tra bảo mật để đăng nhập bằng ID.",
+  "아이디·비밀번호 정하기": "Đặt ID và mật khẩu",
+  "정하면 다음부터 내 아이디와 이 비밀번호로도 로그인할 수 있어요.": "Sau khi đặt, bạn có thể đăng nhập bằng ID của mình và mật khẩu này.",
+  "영어 소문자와 숫자를 넣어 열 글자 이상. 정하기 전에 가입했던 간편 로그인으로 본인인지 한 번 더 확인해요.": "Ít nhất 10 ký tự gồm chữ thường và số. Trước khi đặt, chúng tôi sẽ xác nhận lại bằng đăng nhập nhanh bạn đã dùng.",
+  "먼저 내가 쓸 아이디를 정해 주세요.": "Hãy chọn ID trước.",
+  "다 됐어요. 다음부터 아이디 {0}와 비밀번호로도 로그인할 수 있어요.": "Xong rồi. Từ giờ bạn có thể đăng nhập bằng ID {0} và mật khẩu.",
 };

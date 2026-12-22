@@ -1683,3 +1683,5 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 .date-pick .select { padding: 0 6px 0 12px; }
 .guide-btn { position: relative; font-weight: 800; font-size: 1.125rem; }
 .guide-btn.is-new::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger, #e5484d); }
+body:has(> .mdl:not(.mdl--hold):not(.is-out)) .tabbar { z-index: 90; } /* 닫을 수 있는 창 위로 아래 메뉴를 올린다 */
+body:has(.tabbar) > .mdl:not(.mdl--hold) { padding-bottom: calc(60px + env(safe-area-inset-bottom)); } /* 올린 아래 메뉴가 창 단추를 가리지 않게 */

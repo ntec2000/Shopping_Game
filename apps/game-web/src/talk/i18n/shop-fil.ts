@@ -9811,4 +9811,9 @@ export const shopFil: Record<string, string> = {
   "본인 확인을 시작하지 못했어요. 다시 해 주세요.": "Hindi masimulan ang pagkumpirma. Subukan ulit.",
   "또는 아이디로 로그인": "O mag-sign in gamit ang ID",
   "간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.": "Kung nag-sign up ka gamit ang quick sign-in, magtakda ng password sa Security check para makapag-sign in din gamit ang ID.",
+  "아이디·비밀번호 정하기": "Itakda ang ID at password",
+  "정하면 다음부터 내 아이디와 이 비밀번호로도 로그인할 수 있어요.": "Kapag naitakda, puwede ka ring mag-sign in gamit ang ID mo at ang password na ito.",
+  "영어 소문자와 숫자를 넣어 열 글자 이상. 정하기 전에 가입했던 간편 로그인으로 본인인지 한 번 더 확인해요.": "Hindi bababa sa 10 character na may maliliit na titik at numero. Bago itakda, kukumpirmahin namin na ikaw ito gamit ang quick sign-in na ginamit mo.",
+  "먼저 내가 쓸 아이디를 정해 주세요.": "Pumili muna ng ID.",
+  "다 됐어요. 다음부터 아이디 {0}와 비밀번호로도 로그인할 수 있어요.": "Tapos na. Puwede ka na ring mag-sign in gamit ang ID na {0} at ang password mo.",
 };

@@ -5,11 +5,11 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   const prev = document.activeElement as HTMLElement | null;
   const x = h('button', { class: 'mdl__x', type: 'button', 'aria-label': '닫기' }, '✕'); // 창 안 오른쪽 위에 둔다 (글과 겹치지 않게 제목 줄 높이만큼)
   const box = h('div', { class: 'mdl__box', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.label, tabindex: '-1' }, opts.closable === false ? null : x, content);
-  const root = h('div', { class: 'mdl' }, box);
+  const root = h('div', { class: opts.closable === false ? 'mdl mdl--hold' : 'mdl' }, box);
   let done = false;
   const close = () => {
     if (done) return; done = true;
-    root.classList.add('is-out'); document.removeEventListener('keydown', key); window.removeEventListener('hashchange', close);
+    root.classList.add('is-out'); document.removeEventListener('keydown', key); document.removeEventListener('click', nav, true); window.removeEventListener('hashchange', close);
     setTimeout(() => root.remove(), 180);
     document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'close' }));
     opts.onClose?.(); prev?.focus?.();
@@ -18,6 +18,9 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   x.addEventListener('click', close);
   root.addEventListener('click', (e) => { if (e.target === root && opts.closable !== false) close(); });
   document.addEventListener('keydown', key);
+  // 닫을 수 있는 창은 아래 메뉴를 가리지 않는다: 메뉴를 누르면 창을 닫고 그 화면으로 간다
+  const nav = (e: Event) => { if (opts.closable !== false && (e.target as Element | null)?.closest?.('.tabbar')) close(); };
+  document.addEventListener('click', nav, true);
   window.addEventListener('hashchange', close); // 다른 화면으로 가면 닫힘
   document.body.append(root);
   document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'open' }));

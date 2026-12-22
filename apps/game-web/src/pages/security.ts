@@ -14,6 +14,8 @@ import { checkLink } from '../talk/guard/link.ts';
 import { scanFile } from '../talk/guard/scan.ts';
 import { reportView, riskyOk, setRiskyOk } from '../talk/guard/ui.ts';
 import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
+import { askNicks, idField, myId, nickOf } from '../talk/nick.ts';
+import { social } from '../ui/access-gate.ts';
 
 function dropOthers(c: MatrixClient, done: () => void) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
@@ -22,9 +24,11 @@ function dropOthers(c: MatrixClient, done: () => void) {
 /** 간편 로그인 회원: 아이디와 새 비밀번호로도 로그인할 수 있게 비밀번호를 정한다 */
 function setPassword(c: MatrixClient, done: () => void) {
   const pw = (label: string) => h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', maxlength: 200, 'aria-label': label, placeholder: label });
-  const a = pw('새 비밀번호'), b = pw('새 비밀번호 한 번 더'), id = c.session.userId.slice(1).split(':')[0];
-  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '비밀번호 정하기'), h('p', {}, tr(`정하면 다음부터 아이디 ${id}와 이 비밀번호로도 로그인할 수 있어요. 영어 소문자와 숫자를 넣어 열 글자 이상으로 정해 주세요.`)), h('p', { class: 'muted' }, '정하기 전에 가입했던 간편 로그인으로 본인인지 한 번 더 확인해요.'), a, b, actBtn('본인 확인하고 정하기', 'btn--block', async () => {
-    const bad = passwordProblem('', a.value, b.value) || (a.value.toLowerCase().includes(id.toLowerCase()) ? '아이디가 들어가지 않게 정해 주세요.' : ''); if (bad) throw new KitError('invalid', bad);
+  const a = pw('새 비밀번호'), b = pw('새 비밀번호 한 번 더'), me = c.session.userId, field = idField(c);
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '아이디·비밀번호 정하기'), h('p', {}, '정하면 다음부터 내 아이디와 이 비밀번호로도 로그인할 수 있어요.'), field.el, a, b, h('p', { class: 'muted' }, '영어 소문자와 숫자를 넣어 열 글자 이상. 정하기 전에 가입했던 간편 로그인으로 본인인지 한 번 더 확인해요.'), actBtn('본인 확인하고 정하기', 'btn--block', async () => {
+    await field.save(); await askNicks([me]); const id = nickOf(me) ?? (social(me) ? null : me.slice(1, me.indexOf(':')));
+    if (!id) throw new KitError('invalid', '먼저 내가 쓸 아이디를 정해 주세요.');
+    const bad = passwordProblem('', a.value, b.value) || (a.value.toLowerCase().includes(id) ? '아이디가 들어가지 않게 정해 주세요.' : ''); if (bad) throw new KitError('invalid', bad);
     const w = window.open('', '_blank'); // 누른 순간에 열어야 막히지 않는다
     if (!w) throw new KitError('invalid', '확인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.');
     try {
@@ -35,8 +39,9 @@ function setPassword(c: MatrixClient, done: () => void) {
         addEventListener('message', got); const t = setInterval(() => { if (w.closed) end(); }, 500); // 창을 닫으면 서버에 확인 결과를 묻는다
       }));
     } catch (e) { if (!w.closed) w.close(); if (e instanceof MatrixError && e.status === 401) throw new KitError('invalid', '본인 확인이 끝나지 않았어요. 다시 눌러 주세요.'); throw e; }
-    a.value = b.value = ''; m.close(); toast('비밀번호를 정했어요. 다음부터 아이디로도 로그인할 수 있어요.'); done();
-  })), { label: '비밀번호 정하기' });
+    await myId(c, { pw: true }).catch(() => null); // 내 아이디로 로그인 칸에서 찾게 한다
+    a.value = b.value = ''; m.close(); toast(tr('다 됐어요. 다음부터 아이디 {0}와 비밀번호로도 로그인할 수 있어요.').replace('{0}', id)); done();
+  })), { label: '아이디·비밀번호 정하기' });
 }
 async function changePassword(c: MatrixClient, done: () => void) {
   if (await c.reauthKind().catch(() => null) === 'sso') { setPassword(c, done); return; }

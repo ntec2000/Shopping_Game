@@ -8975,4 +8975,9 @@ export const shopEn: Record<string, string> = {
   "본인 확인을 시작하지 못했어요. 다시 해 주세요.": "Couldn't start the identity check. Please try again.",
   "또는 아이디로 로그인": "Or sign in with ID",
   "간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.": "If you joined with quick sign-in, set a password in Security check to sign in with your ID too.",
+  "아이디·비밀번호 정하기": "Set ID and password",
+  "정하면 다음부터 내 아이디와 이 비밀번호로도 로그인할 수 있어요.": "Once set, you can also sign in with your ID and this password.",
+  "영어 소문자와 숫자를 넣어 열 글자 이상. 정하기 전에 가입했던 간편 로그인으로 본인인지 한 번 더 확인해요.": "At least 10 characters with lowercase letters and numbers. Before setting it, we'll confirm it's you with the quick sign-in you joined with.",
+  "먼저 내가 쓸 아이디를 정해 주세요.": "Choose your ID first.",
+  "다 됐어요. 다음부터 아이디 {0}와 비밀번호로도 로그인할 수 있어요.": "All set. You can now also sign in with the ID {0} and your password.",
 };

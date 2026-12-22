@@ -35,11 +35,12 @@ final class Handle
             $do = (string) array_key_first($q); $v = $q[$do];
             if ($do === 'login' || $do === 'free') { // 로그인 전: 비밀번호로 들어오는 계정의 원래 아이디, 가입할 때 겹치는지
                 if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'ip:' . $ip, 20, $now)) return self::slow();
-                $u = self::valid($v) ? $this->read()[$v]['u'] ?? null : null;
+                $row = self::valid($v) ? $this->read()[$v] ?? null : null; $u = $row['u'] ?? null;
                 if ($do === 'free') return [200, ['free' => !self::valid($v) || !isset($this->read()[$v])]];
-                return $u !== null && preg_match('/^@(kakao|naver|google)_/', $u) !== 1 ? [200, ['user' => $u]] : [404, self::err('NOT_FOUND', '없는 아이디예요')];
+                // 간편 로그인 계정은 비밀번호를 정했다고 알린(pw) 뒤에만 아이디로 찾는다: 원래 아이디(카카오 번호)를 함부로 알려 주지 않게
+                return $u !== null && (preg_match('/^@(kakao|naver|google)_/', $u) !== 1 || ($row['pw'] ?? false) === true) ? [200, ['user' => $u]] : [404, self::err('NOT_FOUND', '없는 아이디예요')];
             }
-            if (!in_array($do, ['find', 'names', 'set', 'can', 'person', 'drop', 'findable', 'known'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['find', 'names', 'set', 'can', 'person', 'drop', 'findable', 'known', 'pw'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'all:' . $ip, 120, $now)) return self::slow();
             $base = rtrim($this->cfg['synapse'], '/') . '/_matrix/client/v3';
@@ -86,6 +87,9 @@ final class Handle
                 $got = Phonebook::find($this->cfg['dir'], $me, array_values(array_unique($v)), $now);
                 return $got === null ? [429, self::err('DAILY', '오늘 찾을 수 있는 연락처 수를 넘었어요. 내일 다시 해 주세요.')] : [200, ['users' => (object) Phonebook::visible($got, $me, $this->cfg, $this->http)]];
             }
+            if ($do === 'pw') { // 내 계정에 비밀번호를 정했다: 내가 정한 아이디로도 로그인하게
+                return $this->write(function (array &$all) use ($me) { foreach ($all as $h => $x) if ($x['u'] === $me) { $all[$h]['pw'] = true; return [200, ['handle' => (string) $h]]; } return [404, self::err('NO_HANDLE', '먼저 내 아이디를 정해 주세요')]; });
+            }
             if ($do === 'drop') { Person::drop($this->cfg['dir'], $me); Phonebook::set($this->cfg['dir'], $me, null); }
             $pick = $do === 'set' || $do === 'can'; // can: 바꾸지 않고 쓸 수 있는지만 본다
             $back = $pick && $v === $own; // 원래 아이디를 적으면 처음으로 되돌린다
@@ -128,9 +132,10 @@ final class Handle
         if ($new === $old && !$leaving) return [200, ['handle' => $old]];
         if ($new !== null && isset($all[$new]) && $all[$new]['k'] !== $key) return self::taken();
         if ($old !== null && !$leaving && ($left = $all[$old]['at'] + self::WAIT - $now) > 0) return [429, self::err('WAIT', '아이디는 바꾼 뒤 7일이 지나야 다시 바꿀 수 있어요. ' . (int) ceil($left / 86400) . '일 남았어요.')];
-        if ($old !== null) $all[$old] = ['u' => null, 'k' => $key, 'at' => $now];
         if ($leaving && isset($all[$own]) && $all[$own]['k'] === $key) $all[$own]['at'] = $now;
-        if ($new !== null) $all[$new] = ['u' => $me, 'k' => $key, 'at' => $now];
+        $pw = $old !== null && ($all[$old]['pw'] ?? false) === true;
+        if ($old !== null) $all[$old] = ['u' => null, 'k' => $key, 'at' => $now];
+        if ($new !== null) $all[$new] = ['u' => $me, 'k' => $key, 'at' => $now] + ($pw ? ['pw' => true] : []);
         return [200, ['handle' => $new]];
     }
 
