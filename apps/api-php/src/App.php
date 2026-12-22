@@ -121,6 +121,7 @@ final class App
         $this->moderation = new Services\ReportSanctions($db);
         $this->orders = new Services\Orders($db, $cfg);
         $this->mall = new Services\Mall($db, $cfg, $this->stores);
+        $this->queue = new Services\MallQueue($db, $cfg);
         $this->goals = new Services\Goals($db, $cfg, new Ledger($db, $cfg));
         $this->auction2 = new Services\Auction2($db, $cfg, $ledger);
         $this->lotto = new LottoDraws($db);
@@ -153,6 +154,7 @@ final class App
     public Services\LiveFeed $liveFeed;
     private Services\Activity $activity;
     public Services\Mall $mall;
+    public Services\MallQueue $queue;
     public Pay\Gateway $gateway;
     public function payments(): Pay\Payments
     {
@@ -393,6 +395,11 @@ final class App
             ['POST', '#^/v1/mall/items/(\w{1,20})/review$#D', fn ($u, $k, $a) => $this->mall->review($u, $a, $body())],
             ['POST', '#^/v1/mall/asks/(\w{1,20})/answer$#D', fn ($u, $k, $a) => $this->mall->answer($u, $a, $body())],
             ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
+            ['GET', '#^/v1/mall/queue$#D', fn ($u) => $this->queue->list($u)],
+            ['POST', '#^/v1/mall/queue/item/([0-9]{1,18})$#D', fn ($u, $k, $a) => $this->queue->act($u, (int) $a, $body())],
+            ['POST', '#^/v1/mall/queue/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->queue->join($u, $a, $body())],
+            ['GET', '#^/v1/mall/queue/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->queue->mine($u, $a)],
+            ['POST', '#^/v1/mall/queue/(s[a-f0-9]{15})/leave$#D', fn ($u, $k, $a) => $this->queue->leave($u, $a)],
             ['POST', '#^/v1/mall/orders$#D', fn ($u) => $this->mall->order($u, $body())],
             ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel|ship|receive|exchange|return|approve|deny|reship)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
             ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db))->create($u,$body())],

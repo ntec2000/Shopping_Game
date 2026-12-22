@@ -236,6 +236,7 @@ final class Mall
         return $this->db->tx(function () use ($uid, $b, $s) {
             $old = $this->own($uid, true); $was = $old ? self::shopView($old) : null;
             $s['shipping'] = array_key_exists('shipping', $b) ? MallShipping::policy($b['shipping']) : ($was['shipping'] ?? null);
+            $s['queue'] = array_key_exists('queue', $b) ? $b['queue'] === true : ($was['queue'] ?? false);
             $s['partners'] = array_key_exists('partners', $b) ? (is_array($b['partners']) && count($b['partners']) <= 10 && array_filter($b['partners'], fn ($p) => !is_string($p) || !preg_match('/^s[a-f0-9]{15}$/D', $p)) === [] ? array_values(array_unique($b['partners'])) : throw ApiError::badRequest('BAD_SHOP', '제휴 가게는 10곳까지예요')) : ($was['partners'] ?? []);
             $s['tables'] = array_key_exists('tables', $b) ? (is_int($b['tables']) && $b['tables'] >= 0 && $b['tables'] <= 100 ? $b['tables'] : throw ApiError::badRequest('BAD_SHOP', '테이블 수는 0~100이에요.')) : (int) ($was['tables'] ?? 0);
             $s['coupons'] = MallRules::coupons($b['coupons'] ?? [], $was['coupons'] ?? [], $this->db->nowMs(), fn () => self::id('c', 20));
