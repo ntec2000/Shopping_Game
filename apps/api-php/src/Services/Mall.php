@@ -71,7 +71,7 @@ final class Mall
             }
             if (count($page)<500) break;
         }
-        return ['now' => $now, 'shops' => array_map(self::publicShop(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map(self::itemView(...), $items),
+        return ['now' => $now, 'shops' => array_map($this->customerShop(...), $this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED'")), 'products' => array_map($this->publicItem(...), $items),
             'coupons' => array_column($this->db->all('SELECT coupon_id FROM kg_mall_claims WHERE user_id = ? AND order_id IS NULL', [$uid]), 'coupon_id')];
     }
 
@@ -80,7 +80,7 @@ final class Mall
         $this->talkId($uid);
         [$row, $shop] = $this->seen($uid, $id); $owner = $shop['owner_id'] === $uid;
         $reviews = $this->db->all('SELECT r.*, w.nickname FROM kg_mall_reviews r LEFT JOIN kg_reward_wallets w ON w.user_id = r.user_id WHERE r.item_id = ? ORDER BY r.created_at DESC LIMIT 100', [$id]);
-        return ['product' => self::itemView($row), 'shop' => self::publicShop($shop),
+        return ['product' => $this->publicItem($row), 'shop' => $this->customerShop($shop),
             'reviews' => array_map(fn ($r) => ['id' => hash('crc32b', $r['order_id']), 'name' => $r['nickname'] ?? '손님', 'stars' => (int) $r['stars'], 'text' => $r['text'], 'photos' => json_decode($r['photos_json'] ?? '[]', true), 'option' => $r['opt'], 'at' => Db::dtToMs($r['created_at'])], $reviews),
             'asks' => $this->asks('a.item_id = ?', $id, $uid, $owner), 'canReview' => !$owner && $this->reviewable($uid, $id) !== null];
     }
@@ -128,10 +128,11 @@ final class Mall
     /** 매장에서 돈을 내는 주문. App의 지갑 잠금(멱등 트랜잭션) 안에서 부른다 */
     public function order(string $uid, array $b): array
     {
-        ContextCards::only($b, ['shopId', 'lines', 'couponId', 'expectTotal', 'pickupAt', 'memo', 'shipping', 'table', 'place']);
+        ContextCards::only($b, ['shopId', 'lines', 'couponId', 'expectTotal', 'pickupAt', 'memo', 'shipping', 'table', 'tableKey', 'place']);
         // 받을 매장(장소별 재고): 가서 받는 주문만. 그 장소 재고에서 뺀다
         $place = $b['place'] ?? null;
         if ($place !== null && (!$this->cfg->get('features.placestock') || !is_string($place) || mb_strlen($place) > 20 || trim($place) === '' || array_key_exists('shipping', $b))) throw ApiError::badRequest('BAD_PLACE', '받을 매장을 다시 골라 주세요');
+        $ps = (bool) $this->cfg->get('features.placestock');
         // 테이블 QR 주문: 매장 안에서 바로 먹는 주문. 결제는 매장에서, 픽업 시각·배송 없음
         $table = $b['table'] ?? null;
         if ($table !== null && (!$this->cfg->get('features.tableorder') || !is_string($table) || !preg_match('/^[0-9]{1,3}$/D', $table) || array_key_exists('shipping', $b) || isset($b['pickupAt']))) throw ApiError::badRequest('BAD_TABLE', '테이블 번호를 확인해 주세요.');
@@ -150,8 +151,8 @@ final class Mall
             $row = $this->db->one("SELECT * FROM kg_mall_items WHERE id = ? AND shop_id = ? AND status = 'open' FOR UPDATE", [(string) $id, $sid]) ?? throw ApiError::conflict('SOLD_OUT', '팔지 않게 된 상품이 있어요. 장바구니를 확인해 주세요.');
             $p = self::data($row); $n = 0; $prep = max($prep, $p['prep']);
             foreach ($keys as $key => $qty) {
-                $key = (string) $key; $at = $place !== null && !empty($p['places']) ? $place : null; $add = self::take($p, $key, $qty, $at) ?? throw ApiError::conflict('SOLD_OUT', '재고가 모자란 상품이 있어요.');
-                $unit = MallRules::price($p, $add, $now, $qty); $n += $qty; $total += $unit * $qty;
+                $key = (string) $key; $at = $place !== null && !empty($p['places']) ? $place : null; $add = self::take($p, $key, $qty, $at, $ps) ?? throw ApiError::conflict('SOLD_OUT', '재고가 모자란 상품이 있어요.');
+                $unit = MallRules::price($p, $add, $now, $this->cfg->get('features.bulkprice') ? $qty : 1); $n += $qty; $total += $unit * $qty;
                 $lines[] = ['itemId' => $row['id'], 'key' => $key, 'name' => $p['name'] . ($key === '' ? '' : " ($key)"), 'unit' => $unit, 'qty' => $qty, 'sum' => $unit * $qty] + ($at === null ? [] : ['place' => $at]);
             }
             $this->db->run('UPDATE kg_mall_items SET data = ?, sold = sold + ? WHERE id = ?', [self::json($p), $n, $row['id']]);
@@ -169,6 +170,8 @@ final class Mall
             $freeShip = $kind === 'shipping';
             if (!$freeShip && ($off = MallRules::couponOff($c,$total,$now)) < 1) throw $invalid;
         }
+        // 테이블 번호만 바꾼 주문은 막는다: QR에 든 열쇠가 맞아야 한다
+        if ($table !== null && (!is_string($b['tableKey'] ?? null) || !hash_equals(self::tableKey((string) ($s['tableSecret'] ?? ''), (int) $table), $b['tableKey']) || ($s['tableSecret'] ?? '') === '')) throw ApiError::conflict('TABLE_CLOSED', '테이블 QR을 다시 찍어 주세요.');
         if ($table !== null && ((int) $table < 1 || (int) $table > (int) ($s['tables'] ?? 0) || !MallRules::openAt($s, $now))) throw ApiError::conflict('TABLE_CLOSED', '지금은 이 테이블에서 주문할 수 없어요. 직원에게 말해 주세요.');
         $shipping = null;
         if (array_key_exists('shipping', $b)) {
@@ -250,6 +253,9 @@ final class Mall
             $s['queue'] = array_key_exists('queue', $b) ? $b['queue'] === true : ($was['queue'] ?? false);
             $s['partners'] = array_key_exists('partners', $b) ? (is_array($b['partners']) && count($b['partners']) <= 10 && array_filter($b['partners'], fn ($p) => !is_string($p) || !preg_match('/^s[a-f0-9]{15}$/D', $p)) === [] ? array_values(array_unique($b['partners'])) : throw ApiError::badRequest('BAD_SHOP', '제휴 가게는 10곳까지예요')) : ($was['partners'] ?? []);
             $s['tables'] = array_key_exists('tables', $b) ? (is_int($b['tables']) && $b['tables'] >= 0 && $b['tables'] <= 100 ? $b['tables'] : throw ApiError::badRequest('BAD_SHOP', '테이블 수는 0~100이에요.')) : (int) ($was['tables'] ?? 0);
+            // 테이블 QR 비밀값: 가게만 알고, QR마다 이 값으로 만든 열쇠가 들어간다. 새로 만들면 예전 QR은 못 쓴다
+            $oldKey = $old ? (string) (self::data($old)['tableSecret'] ?? '') : '';
+            $s['tableSecret'] = !empty($b['newTableKeys']) || !preg_match('/^[a-f0-9]{32}$/D', $oldKey) ? bin2hex(random_bytes(16)) : $oldKey;
             $s['coupons'] = MallRules::coupons($b['coupons'] ?? [], $was['coupons'] ?? [], $this->db->nowMs(), fn () => self::id('c', 20));
             if (!$old) {
                 try { $this->db->run('INSERT INTO kg_mall_shops (id, owner_id, data) VALUES (?, ?, ?)', [self::id('s', 16), $uid, self::json($s)]); }
@@ -269,6 +275,9 @@ final class Mall
     public function saveItem(string $uid, array $b): array
     {
         $this->talkId($uid);
+        // 스위치가 꺼진 기능의 칸은 받지 않는다(많이 살 때 할인, 장소별 재고)
+        if (!$this->cfg->get('features.bulkprice')) unset($b['bulk']);
+        if (!$this->cfg->get('features.placestock')) unset($b['places'], $b['hold']);
         $p = MallRules::product($b); $page = MallRules::page($b['page'] ?? []); $status = in_array($b['status'] ?? null, ['open', 'hidden'], true) ? $b['status'] : 'draft';
         if ($status === 'open') MallRules::checkOpen($p, $page);
         $save = function () use ($uid, $b, $p, $page, $status) {
@@ -598,7 +607,7 @@ final class Mall
         $row = $this->db->one('SELECT data,sold FROM kg_mall_items WHERE id=? AND shop_id=?'.$lock, [$item,$shop]) ?? throw $bad;
         $p = self::data($row);
         $stock = $p['variants'] ? (self::find($p['variants'], $key, 'key')['stock'] ?? null) : $p['stock'];
-        if ($stock === null || $stock+$qty > 99999 || (int)$row['sold'] < $qty || self::take($p,$key,-$qty,$placeBack) === null) throw $bad;
+        if ($stock === null || $stock+$qty > 99999 || (int)$row['sold'] < $qty || self::take($p,$key,-$qty,$placeBack,(bool) $this->cfg->get('features.placestock')) === null) throw $bad;
         if ($preview) return ['total'=>$total];
         $this->db->run('UPDATE kg_mall_items SET data=?, sold=sold-? WHERE id=?', [self::json($p),$qty,$item]);
         $log = json_decode($o['log_json'], true, 16, JSON_THROW_ON_ERROR);
@@ -782,11 +791,11 @@ final class Mall
 
     /** 재고를 뺀다 (음수면 돌려놓는다). 없는 옵션이거나 모자라면 null, 되면 옵션 추가 금액 */
     /** $place: 그 장소에서만 빼거나(주문) 그 장소로 돌려놓는다(취소). 없으면 앞 장소부터 빼고 첫 장소로 돌려놓는다 */
-    private static function take(array &$p, string $key, int $qty, ?string $place = null): ?int
+    private static function take(array &$p, string $key, int $qty, ?string $place = null, bool $places = true): ?int
     {
         if (!$p['variants']) {
-            if ($key !== '' || $p['stock'] - ($qty > 0 ? (int) ($p['hold'] ?? 0) : 0) < $qty) return null;
-            if (!empty($p['places'])) { // 판 것은 앞 장소부터 빼고, 돌려받은 것은 첫 장소에 넣는다(받을 매장을 고른 주문은 그 매장)
+            if ($key !== '' || $p['stock'] - ($qty > 0 && $places ? (int) ($p['hold'] ?? 0) : 0) < $qty) return null;
+            if ($places && !empty($p['places'])) { // 판 것은 앞 장소부터 빼고, 돌려받은 것은 첫 장소에 넣는다(받을 매장을 고른 주문은 그 매장)
                 $i = $place === null ? null : array_search($place, array_column($p['places'], 'name'), true);
                 if ($place !== null && $i === false) { if ($qty > 0) return null; $i = 0; }
                 if ($i !== null) { if ($qty > 0 && $p['places'][$i]['qty'] < $qty) return null; $p['places'][$i]['qty'] = min(99_999, $p['places'][$i]['qty'] - $qty); }
@@ -811,13 +820,29 @@ final class Mall
     private static function data(array $row): array { return json_decode($row['data'], true, 16, JSON_THROW_ON_ERROR); }
     private static function shopView(array $r): array
     {
-        $data=self::data($r)+['sellerType'=>'business'];
+        $data=self::data($r)+['sellerType'=>'business']; $secret=(string)($data['tableSecret']??''); unset($data['tableSecret']);
+        if ($secret!=='' && ($data['tables']??0)>0) $data['tableKeys']=array_map(fn($t)=>self::tableKey($secret,$t),range(1,(int)$data['tables']));
         return ['id'=>$r['id'],'status'=>$r['status'],'seller'=>$data['sellerType']] + $data;
     }
+    private static function tableKey(string $secret, int $table): string { return substr(hash_hmac('sha256', (string) $table, $secret), 0, 12); }
 
+    /** 손님에게 보이는 상품: 장소별 수량·묶어 둔 수는 빼고, 꺼진 기능의 칸도 뺀다 */
+    private function publicItem(array $row): array
+    {
+        $p = self::itemView($row); unset($p['places'], $p['hold']);
+        if (!$this->cfg->get('features.bulkprice')) unset($p['bulk']);
+        return $p;
+    }
+    /** 손님에게 보이는 가게: 직원 톡 아이디는 빼고, 업종·첫 화면 모양은 그 기능을 켰을 때만 */
+    private function customerShop(array $row): array
+    {
+        $shop = self::publicShop($row); unset($shop['staff']);
+        if (!$this->cfg->get('features.shoplayout')) unset($shop['biz'], $shop['layout']);
+        return $shop;
+    }
     private static function publicShop(array $row): array
     {
-        $shop = self::shopView($row);
+        $shop = self::shopView($row); unset($shop['tableKeys']);
         if ($shop['sellerType'] === 'personal') {
             foreach (['owner', 'address', 'phone', 'bizNo', 'mailOrderNo'] as $field) $shop[$field] = '';
         }

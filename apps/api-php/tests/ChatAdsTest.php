@@ -12,7 +12,7 @@ use Kkb\Services\Activity;
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
 $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
-(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1, 'chatads' => 1, 'adcpc' => 0]]));
+(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1, 'chatads' => 1, 'adcpc' => 0, 'actevents' => 1, 'talkpoints' => 1, 'adpoints' => 1]]));
 $act = new Activity($db, $cfg, new Ledger($db, $cfg));
 $pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
 $code = function (callable $f) { try { $f(); return 'OK'; } catch (ApiError $e) { return $e->codeName; } };

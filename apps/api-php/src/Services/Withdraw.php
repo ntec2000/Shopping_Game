@@ -27,7 +27,7 @@ final class Withdraw
         'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
         'kg_raffle_tickets' => 'user_id', 'kg_rate_limits' => 'user_id', 'kg_reports' => 'user_id', 'kg_reviews' => 'user_id', 'kg_reward_ledger' => 'user_id', 'kg_reward_wallets' => 'user_id', 'kg_stamps' => 'user_id',
         'kg_video_sessions' => 'user_id', 'kg_video_watch_intervals' => 'user_id', 'kg_wheel_entries' => 'user_id', 'kg_bid_proxy' => 'member_id', 'kg_bid_viewers' => 'member_id', 'kg_bid_watch' => 'member_id',
-        'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id',
+        'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id', 'kg_mall_queue' => 'user_id', 'kg_mall_jobs' => 'user_id',
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
@@ -45,7 +45,8 @@ final class Withdraw
         'kg_shop_orders.recipient_id' => '수령인 번호 제거',
         'kg_return_reviews.actor' => '처리 이력을 별도 무작위 번호로 분리',
         'kg_mall_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 가게 기록만 남긴다', 'kg_mall_photos.user_id' => '비운다. 쓰지 않는 사진은 다음 정리 때 파일까지 지운다',
-        'kg_goal_members.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸',
+        'kg_goal_members.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸', 'kg_mall_queue.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸',
+        'kg_mall_staff_log.user_id' => '새 무작위 번호로 바꿔 가게의 처리 기록만 남긴다',
         'kg_auction2_bids.member_id' => '번호를 비우고 다른 참가자의 가격 판정을 보존한다',
         'kg_auction2_rounds.winner_member_id' => '번호를 비우고 지난 낙찰가만 남긴다',
         'kg_store_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 매장 기록만 남긴다',
@@ -132,6 +133,9 @@ final class Withdraw
             $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
         }
         $this->db->run('DELETE c FROM kg_campaigns c JOIN kg_mall_shops s ON s.id=c.shop WHERE s.owner_id=?',[$u]);
+        // 가게가 지워지면 그 가게의 줄·직원 기록·일 줄·광고 자리·대행 신청도 지운다
+        foreach (['kg_mall_queue', 'kg_mall_staff_log', 'kg_mall_jobs', 'kg_ad_slots', 'kg_ad_agency'] as $t) $this->db->run("DELETE x FROM $t x JOIN kg_mall_shops s ON s.id = x.shop_id WHERE s.owner_id = ?", [$u]);
+        $this->db->run('UPDATE kg_mall_staff_log SET user_id = ? WHERE user_id = ?', [Game::uuid(), $u]);
         foreach (['kg_charged.uid','kg_pay_orders.uid','kg_stream_bids.bidder','kg_stream_sales.owner_id','kg_stream_sales.leader','kg_clicks.uid'] as $field) {
             [$table,$col]=explode('.',$field);
             $this->db->run("UPDATE $table SET $col=? WHERE $col=?",[$alias,$u]);

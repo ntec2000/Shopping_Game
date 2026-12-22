@@ -37,9 +37,9 @@ final class MallStaff
             fn ($s) => in_array($mx, json_decode($s['data'], true)['staff'] ?? [], true)));
         $out = [];
         foreach ($shops as $s) {
-            $rows = $this->db->all("SELECT id, status, lines_json, total, pickup_code, pickup_at, pricing_json, shipping_json FROM kg_mall_orders WHERE shop_id = ? AND status IN ('placed','accepted','ready','paid') ORDER BY created_at LIMIT 100", [$s['id']]);
+            $rows = $this->db->all("SELECT id, status, lines_json, total, memo, pickup_code, pickup_at, pricing_json, shipping_json FROM kg_mall_orders WHERE shop_id = ? AND status IN ('placed','accepted','ready','paid') ORDER BY created_at LIMIT 100", [$s['id']]);
             $out[] = ['shopId' => $s['id'], 'name' => json_decode($s['data'], true)['name'] ?? '', 'orders' => array_map(fn ($o) => ['id' => $o['id'], 'status' => $o['status'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'pickupCode' => $o['pickup_code'],
-                'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'table' => isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['table'] ?? null) : null, 'shipping' => isset($o['shipping_json'])], $rows)];
+                'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'table' => isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['table'] ?? null) : null, 'shipping' => isset($o['shipping_json']), 'memo' => (string) $o['memo']], $rows)];
         }
         return ['shops' => $out];
     }

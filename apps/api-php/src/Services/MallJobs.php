@@ -23,7 +23,7 @@ final class MallJobs
         $rows = $b['rows'] ?? null;
         if (!is_array($rows) || !array_is_list($rows) || !$rows || count($rows) > self::MAX) throw ApiError::badRequest('BAD_ROWS', '한 번에 1~2,000줄을 보내 주세요.');
         $json = json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        if (strlen($json) > 4_000_000) throw ApiError::badRequest('BAD_ROWS', '표가 너무 커요.');
+        if (strlen($json) > 850_000) throw ApiError::badRequest('TOO_BIG', '표가 너무 커요. 두 번에 나눠 올려 주세요.');
         if ($this->db->one("SELECT 1 FROM kg_mall_jobs WHERE shop_id = ? AND state = 'running' FOR UPDATE", [$shop])) throw ApiError::conflict('JOB_RUNNING', '하던 일이 끝난 뒤에 올려 주세요.');
         $id = bin2hex(random_bytes(16));
         $this->db->run("INSERT INTO kg_mall_jobs (id, shop_id, user_id, type, rows_json, total, failed_json, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '[]', 'running', NOW(3), NOW(3))", [$id, $shop, $uid, $type, $json, count($rows)]);

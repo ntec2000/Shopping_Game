@@ -36,7 +36,8 @@ final class Request
     public static function bodyLimit(string $path): int
     {
         return match (true) {
-            in_array(rtrim($path,'/'), ['/v1/mall/bulk/items','/v1/mall/bulk/shipments','/v1/mall/jobs'], true) => 5*1024*1024,
+            in_array(rtrim($path,'/'), ['/v1/mall/bulk/items','/v1/mall/bulk/shipments'], true) => 5*1024*1024,
+            rtrim($path,'/') === '/v1/mall/jobs' => 900_000, // 일 줄은 표를 한 칸에 통째로 저장한다: 운영 DB의 한 번 보내기 한도(1MB) 아래
             str_starts_with($path, '/v1/admin/'), rtrim($path, '/') === '/v1/mall/photos' => 5_000_000, rtrim($path, '/') === '/v1/mall/items' => 600_000, default => 65_536 };
     }
 

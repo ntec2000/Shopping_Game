@@ -61,7 +61,7 @@ final class Activity
             $source = "activity:$uid:$act:$ref";
         } else {
             // 자정을 넘어도 마지막 지급부터 60초를 센다.
-            $game = $act === 'game' && isset($body['game']) ? $body['game'] . ':' : '';
+            $game = $act === 'game' && isset($body['game']) && $this->cfg->get('features.todaygames') ? $body['game'] . ':' : ''; // 게임별 따로 세기는 오늘의 게임 스위치를 켰을 때만
             $source = "activity:repeat:$act:$game$now";
             if ($this->db->one(
                 "SELECT 1 FROM kg_reward_ledger WHERE user_id=? AND created_at > FROM_UNIXTIME(? / 1000)
@@ -84,6 +84,7 @@ final class Activity
     /** 톡 글 n개(기기가 1분 동안 모아 한 번에 보냄). 1분에 한 번, 사람이 칠 수 있는 20개까지만 센다. 글·방·상대는 받지 않는다 */
     public function talk(string $uid, array $body): array
     {
+        $this->on('talkpoints');
         ContextCards::only($body, ['n']);
         $n = $body['n'] ?? null;
         if (!is_int($n) || $n < 1 || $n > 1000) throw ApiError::badRequest('INVALID_REQUEST', '보낸 글 수를 확인하세요.');
@@ -96,8 +97,18 @@ final class Activity
     /** 한 사람이 1분에 받을 수 있는 수: 작은 활동은 10번, 10P짜리는 3번, 큰 것은 1번(사람이 하는 빠르기) */
     private static function perMinute(int $base): int { return $base <= 3 ? 10 : ($base <= 10 ? 3 : 1); }
     private const ONCE = ['profile'];
-    /** 참여 포인트: 서버가 확인할 수 없는 일(놀이·노래·걷기·잠)이라 하루 몇 번까지만, 두 배 대상도 아님 */
+    /** 서버가 직접 확인하지 못하는 큰 활동: 초대는 초대 코드로, 받은 좋아요 묶음은 셀 곳이 없어 여기서는 주지 않는다 */
+    private const UNVERIFIED = ['invite', 'likes10', 'likes50', 'likes100'];
+    /** 참여 포인트(놀이·노래·걷기·잠)는 두 배 대상이 아님(하루 횟수는 설정 eventDaily) */
     private const DAILY = ['play' => 5, 'sing' => 3, 'walk' => 4, 'sleep' => 1];
+    /** 켜는 스위치가 꺼져 있으면 없는 길처럼 */
+    private function on(string $f): void { if (!$this->cfg->get("features.$f")) throw ApiError::notFound(); }
+    /** 활동마다 하루 받을 수 있는 횟수(설정 eventDaily) */
+    private function daily(string $kind, int $base): int
+    {
+        $set = $this->cfg->get('eventDaily'); $n = (int) ($set[$kind] ?? 1);
+        return max(0, min(100, $n));
+    }
     /** 오늘 두 배인 활동: 날짜로 정해 누구에게나 같다 */
     private function hot(string $day): array
     {
@@ -108,6 +119,7 @@ final class Activity
     }
     public function events(string $uid): array
     {
+        $this->on('actevents');
         $this->linked($uid);
         $hot = $this->hot(Db::kstDay($this->db->nowMs())); $rows = [];
         foreach ($this->cfg->get('events') as $k => $v) if ($k !== 'hot') $rows[] = ['id' => $k, 'points' => (int) $v * (in_array($k, $hot, true) ? 2 : 1), 'hot' => in_array($k, $hot, true)];
@@ -116,6 +128,7 @@ final class Activity
     /** 활동 하나(좋아요, 댓글, 1촌 등). ref는 기기가 만든 그 일의 번호(같은 일은 한 번). 글·상대는 받지 않는다 */
     public function event(string $uid, array $body): array
     {
+        $this->on('actevents');
         ContextCards::only($body, ['kind', 'ref', 'short']);
         $table = $this->cfg->get('events'); $kind = $body['kind'] ?? null;
         if (!is_string($kind) || $kind === 'hot' || !isset($table[$kind])) throw ApiError::badRequest('INVALID_REQUEST', '없는 활동이에요');
@@ -127,16 +140,17 @@ final class Activity
         $points = ($body['short'] ?? false) ? min($base, 1) : $base * (in_array($kind, $this->hot(Db::kstDay($now)), true) ? 2 : 1);
         $recent = (int) $this->db->one('SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE ? AND created_at > FROM_UNIXTIME(? / 1000)', [$uid, "evt:$uid:$kind:%", $now - 60000])['n'];
         if ($recent >= self::perMinute($base)) $points = 0;
-        if (isset(self::DAILY[$kind])) {
-            $from = intdiv($now + 32400000, 86400000) * 86400000 - 32400000; // 한국 날짜 0시
-            $today = (int) $this->db->one('SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE ? AND created_at >= FROM_UNIXTIME(? / 1000)', [$uid, "evt:$uid:$kind:%", $from])['n'];
-            if ($today >= self::DAILY[$kind]) $points = 0;
-        }
+        $from = intdiv($now + 32400000, 86400000) * 86400000 - 32400000; // 한국 날짜 0시
+        $today = (int) $this->db->one('SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE ? AND created_at >= FROM_UNIXTIME(? / 1000)', [$uid, "evt:$uid:$kind:%", $from])['n'];
+        if ($today >= $this->daily($kind, $base) || in_array($kind, self::UNVERIFIED, true)) $points = 0;
+        // 프로필은 서버에 소개나 사진이 실제로 있을 때만
+        if ($kind === 'profile' && !$this->db->one('SELECT 1 FROM kg_profiles WHERE user_id = ? AND (COALESCE(bio, \'\') <> \'\' OR avatar IS NOT NULL)', [$uid])) $points = 0;
         return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', "evt:$uid:$kind:$ref", $now));
     }
 
     private function ad(array $body): string
     {
+        $this->on('adpoints');
         ContextCards::only($body, ['id']);
         $id = $body['id'] ?? null;
         foreach ((new ContextCards($this->db, $this->cfg))->items() as $e) if ($e['kind'] === 'ad' && $e['id'] === $id) return $id;

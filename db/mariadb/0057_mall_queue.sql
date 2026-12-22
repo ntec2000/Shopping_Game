@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS kg_mall_queue (
   status     ENUM('waiting','called','seated','left','skipped') NOT NULL DEFAULT 'waiting',
   created_at DATETIME(3) NOT NULL,
   called_at  DATETIME(3) NULL,
-  active_user CHAR(36) CHARACTER SET ascii COLLATE ascii_bin AS (IF(status IN ('waiting','called'), user_id, NULL)) PERSISTENT,
+  active_user CHAR(36) CHARACTER SET ascii COLLATE ascii_bin AS (IF(status IN ('waiting','called'), RTRIM(user_id), NULL)) PERSISTENT,
   UNIQUE KEY uq_no (shop_id, day, no),
   UNIQUE KEY uq_active (shop_id, active_user),
   KEY idx_shop (shop_id, day, status),

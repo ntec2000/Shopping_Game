@@ -51,7 +51,11 @@ $check($r('POST', '/v1/me/withdraw', [], ['confirm' => '탈퇴'])[0] === 401, '�
 $check($r('POST', '/v1/me/withdraw', $c + ['x-matrix-user' => '@other:talk.test'], ['confirm' => '탈퇴'])[0] === 401, '다른 톡 계정이면 거절');
 $ck = $r('POST', '/v1/me/withdraw', $c, ['confirm' => '탈퇴', 'check' => true]);
 $check($ck[0] === 200 && !isset($ck[2]['Set-Cookie']) && $count('kg_reward_wallets', 'user_id', $me) === 1, '확인만 하면 아무것도 지우지 않음');
+$db->run("INSERT INTO kg_mall_queue (shop_id, user_id, day, no, party, created_at) VALUES ('swd0000000000001', ?, CURDATE(), 1, 2, NOW(3))", [$me]);
+$db->run("INSERT INTO kg_mall_jobs (id, shop_id, user_id, type, rows_json, total, done, ok_count, failed_json, state, created_at, updated_at) VALUES (?, 'swd0000000000001', ?, 'items', '[]', 0, 0, 0, '[]', 'done', NOW(3), NOW(3))", [bin2hex(random_bytes(16)), $me]);
+$db->run("INSERT INTO kg_mall_staff_log (shop_id, user_id, order_id, action, created_at) VALUES ('swd0000000000001', ?, ?, 'accept', NOW(3))", [$me, bin2hex(random_bytes(16))]);
 $out = $r('POST', '/v1/me/withdraw', $c, ['confirm' => '탈퇴']);
+$check($count('kg_mall_staff_log', 'user_id', $me) === 0 && (int) $db->one("SELECT COUNT(*) n FROM kg_mall_staff_log WHERE shop_id = 'swd0000000000001'")['n'] === 1, '직원 기록은 무작위 번호로 남김');
 $check($out[0] === 200 && str_contains($out[2]['Set-Cookie'] ?? '', 'Max-Age=0'), '탈퇴하고 쿠키 지움');
 $left = [];
 foreach (Withdraw::WIPE as $t => $col) foreach ([$me, $old, $zero] as $u) if ($count($t, $col, $u)) $left[] = $t;
