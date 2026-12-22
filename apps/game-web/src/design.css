@@ -475,3 +475,8 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 @media (prefers-reduced-motion: no-preference) { .yt-stick.is-toss { animation: yt-toss .6s var(--ease) both; } }
 @keyframes yt-toss { 0% { transform: translateY(0) rotateX(0); } 45% { transform: translateY(-48px) rotateX(540deg); } 100% { transform: translateY(0) rotateX(1080deg); } }
 .yt-say { margin: 0; font-weight: 600; min-height: 1.4em; } .yt-pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+/* 노래 점수 */
+.sg-stage, .sg-done { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.sg-graph { width: 100%; max-width: 480px; aspect-ratio: 8 / 3; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.sg-now { font-size: 2rem; font-weight: 800; margin: 0; min-height: 2.4rem; } .sg-combo { margin: 0; font-weight: 700; min-height: 1.4em; }
+.sg-say { margin: 0; color: var(--ink-3); } .sg-score { font-size: 4rem; font-weight: 800; margin: 0; line-height: 1; }
