@@ -77,8 +77,10 @@ const slotBox = () => part('광고 자리 승인', async (box) => {
       actBtn('거절', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/reject`, {}); toast('거절했어요.'); await draw(); })))) : note('승인을 기다리는 자리가 없어요.')); };
   await draw();
 });
+/** 광고 대행 신청: 확인 → 진행 → 끝, 거절은 까닭과 함께 */
+const agencyBoxAdmin = () => part('광고 대행 신청', async (box) => { const { agencyReview } = await import('../mall/ad-slots.ts'); set(box, agencyReview()); });
 /** 정산 · 할인권 · 광고 메뉴가 나누어 쓴다 */
-export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), ...(featureOn('adslots') ? [slotBox()] : []), adSheetBox(), blockBox()];
+export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), ...(featureOn('adslots') ? [slotBox()] : []), ...(featureOn('adagency') ? [agencyBoxAdmin()] : []), adSheetBox(), blockBox()];
 
 /** 처리 중으로 표시한 반품. 옛 서버면 null */
 export const returnsSeen = async () => { try { return new Set((await get<{ rows: { source: string; id: string }[] }>('returns')).rows.map((r) => `${r.source}|${r.id}`)); } catch { return null; } };

@@ -21,7 +21,7 @@ import { openModal } from '../ui/modal.ts';
 import { qrImg } from '../ui/qr.ts';
 import { queueDesk } from '../mall/queue-ui.ts';
 import { staffLog } from '../mall/staff-ui.ts';
-import { slotBoard } from '../mall/ad-slots.ts';
+import { agencyBox, slotBoard } from '../mall/ad-slots.ts';
 
 /** 테이블마다 QR 한 장: 찍으면 이 가게 쇼핑몰이 테이블 번호와 함께 열린다. 인쇄해서 테이블에 붙인다 */
 function tableQrs(s: Shop) {
@@ -189,7 +189,7 @@ export function mallSellerPage(): Page {
       h('ul', { class: 'od-lines' }, ...o.lines.map((l) => h('li', {}, h('span', {}, raw(`${l.name} × ${l.qty}`)), h('b', { class: 'num' }, fmtWon(l.sum))))), o.memo ? h('p', { class: 'ml-say' }, raw(o.memo)) : null, h('b', { class: 'num' }, `받을 돈 ${fmtWon(o.total)}`),
       o.shipping ? shipView('shop', o, again) : h('div', { class: 'ml-qty' }, ...(NEXT[o.status] ?? []).map(([a, label], i) => btn(label, i ? 'btn--ghost' : '', async () => { if (i && !confirm(`${tr(label)}. ${tr('되돌릴 수 없어요.')}`)) return; await mall.move(o.id, a); again(); }))), alerts ? partialButton(o, s, again) : null)), d.orders.length ? null : h('p', { class: 'muted' }, '아직 주문이 없어요.')];
     const asks = () => [...d.asks.map((a) => { const t = area('답 쓰기', a.answer, 500, 2); return h('section', { class: 'sheet' }, h('b', {}, raw(d.products.find((p) => p.id === a.productId)?.name ?? '')), h('p', {}, raw(a.text)), t, btn('답 올리기', 'btn--ghost', async () => { if (!t.value.trim()) throw new Error('답을 적어 주세요.'); await mall.answer(a.id, t.value.trim()); again(); })); }), d.asks.length ? null : h('p', { class: 'muted' }, '들어온 문의가 없어요.')];
-    const body = tab === 'items' ? items() : tab === 'orders' ? orders() : tab === 'asks' ? asks() : tab === 'sales' && alerts ? [salesTab()] : tab === 'ads' ? [keywordAds(), featureOn('adslots') ? slotBoard() : null] : [discountRules(s, d.products), couponForm(s, !!alerts, again, shops), shopForm(s, can, again, {}, shops)];
+    const body = tab === 'items' ? items() : tab === 'orders' ? orders() : tab === 'asks' ? asks() : tab === 'sales' && alerts ? [salesTab()] : tab === 'ads' ? [keywordAds(), featureOn('adslots') ? slotBoard() : null, featureOn('adagency') ? agencyBox() : null] : [discountRules(s, d.products), couponForm(s, !!alerts, again, shops), shopForm(s, can, again, {}, shops)];
     set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 이 기기에만 저장돼요.') : null, s.status === 'APPROVED' ? null : h('p', { class: 'notice' }, s.status === 'PENDING' ? '관리자가 가게를 확인하고 있어요. 상품은 미리 만들어 둘 수 있어요.' : '가게를 열지 못했어요. 관리자에게 물어보세요.', s.note ? raw(` ${s.note}`) : null),
       h('div', { class: 'ml-h' }, h('h2', {}, raw(s.name)), h('a', { class: 'btn btn--ghost btn--sm', href: `#/mall?shop=${encodeURIComponent(s.id)}` }, '손님 화면')), alerts ? alertBox(alerts, d, (t) => { tab = t; again(); }) : null, h('div', { class: 'clk-tabs', role: 'tablist' }, ...tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; again(); } }, label))), ...body);
   }

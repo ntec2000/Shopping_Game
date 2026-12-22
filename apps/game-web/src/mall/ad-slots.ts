@@ -30,3 +30,32 @@ export function slotBoard(): HTMLElement {
   void load().then(() => set(box, h('h3', {}, '광고 자리 예약'), h('p', { class: 'muted' }, '날을 골라 신청하면 관리자가 확인한 뒤 그날 앱 맨 위 띠에 가게 광고가 보여요. 하루 3자리, 한 달 4번까지예요.'), day, left, title, body, send, mine), () => box.remove());
   return box;
 }
+
+interface Agency { id: string; goal: string; memo: string; state: string; note: string; at: string }
+const GOAL: Record<string, string> = { visit: '가게에 오는 손님 늘리기', order: '앱 주문 늘리기', new: '새로 연 가게 알리기', event: '행사 알리기' };
+const AG: Record<string, string> = { received: '접수됨', reviewing: '확인 중', working: '진행 중', done: '끝남', rejected: '거절됨', canceled: '취소함' };
+/** 판매자: 광고 대행 신청과 진행 상태. 돈은 받지 않는다 */
+export function agencyBox(): HTMLElement {
+  const box = h('section', { class: 'sheet' }, h('h3', {}, '광고 대행 신청'), h('p', { class: 'muted' }, '불러오는 중'));
+  const goal = h('select', { class: 'inp', 'aria-label': '바라는 것' }, ...Object.entries(GOAL).map(([k, v]) => h('option', { value: k }, v))) as HTMLSelectElement;
+  const memo = h('textarea', { class: 'inp', rows: 3, maxlength: 500, 'aria-label': '바라는 점', placeholder: '예: 평일 점심 손님을 늘리고 싶어요' }) as HTMLTextAreaElement;
+  const load = async () => {
+    const { requests } = await api.raw<{ requests: Agency[] }>('GET', '/v1/mall/ads/agency'), open = requests.find((r) => ['received', 'reviewing', 'working'].includes(r.state));
+    set(box, h('h3', {}, '광고 대행 신청'), h('p', { class: 'muted' }, '광고를 어떻게 할지 관리자와 함께 정해요. 신청하면 관리자가 확인하고 진행 상태를 알려 드려요. 돈은 받지 않아요.'),
+      open ? null : h('label', { class: 'field' }, '바라는 것', goal), open ? null : h('label', { class: 'field' }, '바라는 점 (선택)', memo),
+      open ? null : btn('신청하기', 'btn--block', async () => { if (risky(memo.value)) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.'); await api.raw('POST', '/v1/mall/ads/agency', { goal: goal.value, memo: memo.value }); memo.value = ''; toast('신청했어요. 관리자가 확인하면 상태가 바뀌어요.'); await load(); }),
+      requests.length ? h('ul', { class: 'ml-lines' }, ...requests.map((r) => h('li', {}, h('div', {}, h('b', {}, tr(GOAL[r.goal] ?? r.goal)), h('small', {}, tr(AG[r.state] ?? r.state), raw(` · ${r.at.slice(0, 10)}`), r.note ? raw(` · ${r.note}`) : null)),
+        ['received', 'reviewing'].includes(r.state) ? btn('취소', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/agency/${r.id}/cancel`, {}); toast('취소했어요.'); await load(); }) : null))) : null);
+  };
+  void load().catch(() => box.remove()); return box;
+}
+/** 관리자: 광고 대행 신청 확인 */
+export function agencyReview(): HTMLElement {
+  const box = h('div', {}); const NEXT: Record<string, [string, string][]> = { received: [['reviewing', '확인 시작']], reviewing: [['working', '진행 시작']], working: [['done', '끝냄']] };
+  const load = async () => { const { requests } = await api.raw<{ requests: (Agency & { shopName: string })[] }>('GET', '/v1/mall/review/ad-agency');
+    set(box, requests.length ? h('ul', { class: 'gd-devices' }, ...requests.map((r) => { const note = h('input', { class: 'inp', maxlength: 200, 'aria-label': '알릴 말', placeholder: '가게에 알릴 말 (거절할 때는 까닭)' }) as HTMLInputElement;
+      return h('li', { class: 'adm-row' }, h('b', {}, raw(`${r.shopName} · `), tr(GOAL[r.goal] ?? r.goal)), h('small', {}, tr(AG[r.state] ?? r.state), raw(r.memo ? ` · ${r.memo}` : '')), note,
+        ...(NEXT[r.state] ?? []).map(([to, label]) => btn(label, 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-agency/${r.id}`, { state: to, note: note.value }); toast('바꿨어요.'); await load(); })),
+        btn('거절', 'btn--ghost btn--sm', async () => { if (!note.value.trim()) throw new Error('거절하는 까닭을 적어 주세요.'); await api.raw('POST', `/v1/mall/review/ad-agency/${r.id}`, { state: 'rejected', note: note.value }); toast('거절했어요.'); await load(); })); })) : h('p', { class: 'muted' }, '확인할 광고 대행 신청이 없어요.')); };
+  void load().catch((e: Error) => set(box, h('p', { class: 'muted' }, raw(e.message)))); return box;
+}
