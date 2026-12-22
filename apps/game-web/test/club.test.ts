@@ -142,7 +142,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   class Element {
     tagName: string; attributes = new Map<string, string>(); children: (Element | string)[] = []; value = ''; checked = false;
     run?: () => Promise<unknown>;
-    classList = { add() {}, toggle() {} };
+    classList = { add() {}, toggle() {} }; style: Record<string, string> = {}; childNodes: never[] = [];
     constructor(tag: string) { this.tagName = tag; }
     setAttribute(key: string, value: string) { this.attributes.set(key, value); }
     append(...nodes: (Element | string)[]) { this.children.push(...nodes); }
@@ -157,7 +157,9 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   const globals = globalThis as unknown as Record<string, unknown>;
   const previous = new Map(['document', 'window', 'requestAnimationFrame', '__clubUiClient', '__clubShopReads'].map((key) => [key, globals[key]]));
   const body = new Element('body');
-  globals.document = { body, documentElement: { lang: '', classList: { toggle() {} } }, createElement: (name: string) => new Element(name), createTextNode: (s: string) => s, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, getElementById: () => null };
+  globals.document = { body, documentElement: { lang: '', classList: { toggle() {} } }, createElement: (name: string) => new Element(name), createElementNS: (_ns: string, name: string) => new Element(name), createTextNode: (s: string) => s, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, getElementById: () => null };
+  globals.innerHeight = 800;
+  globals.getComputedStyle = () => ({ color: 'rgb(0, 0, 0)', fontSize: '16px', backgroundColor: '', textAlign: 'start', fontWeight: '400', fontStyle: 'normal', textDecorationLine: 'none' }); // 글쓰기 창의 꾸민 글 읽기용
   globals.window = { addEventListener() {}, removeEventListener() {}, setTimeout: () => 0 };
   globals.requestAnimationFrame = (fn: () => void) => { fn(); return 0; };
   globals.__clubShopReads = 0;
@@ -231,9 +233,9 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
         await walk(page).find((x) => x.tagName === 'button' && x.textContent === '글 쓰기')!.run!();
         const modal = body.children.at(-1) as Element;
         const input = (label: string) => walk(modal).find((x) => x.attributes.get('aria-label') === label)!;
-        input('글 종류').value = 'review'; input('제목').value = '방문 후기'; input('내용').value = '맛있는 점심';
+        input('글 종류').value = 'review'; input('제목').value = '방문 후기'; Object.assign(input('내용'), { innerText: '맛있는 점심' }); // 꾸민 글 칸(글쓰기 창)
         input('후기에 연결할 매장 아이디 (선택)').value = 's1'; input('후기 별점').value = '5';
-        await walk(modal).find((x) => x.tagName === 'button' && x.textContent === '확인')!.run!();
+        await walk(modal).find((x) => x.tagName === 'button' && x.textContent === '올리기')!.run!();
         await until(() => b.rooms.get(boardId)!.msgs.length === 1);
         const received = b.rooms.get(boardId)!.msgs[0]!;
         assert.equal((received.content?.['com.kkakkabatalk.article'] as { review: { storeId: string } }).review.storeId, 's1');

@@ -16,7 +16,8 @@ import { shopNameOf } from '../talk/shop-list.ts';
 import { fileInput, toolPicker, uploadFiles } from './post-tools.ts';
 import { activeNotices, canNudge, FILES, NOTICE, NOTICE_OFF, NUDGE, readNotice, SEEN, seenBy, TOOL } from '../talk/app/club3.ts';
 import { flairOf } from './club-home.ts';
-import { record, str, strings, href, link, field, action, dialog, confirmAction, power, events, safeText, photoInput, uploadPhotos, inviteButton, clubGate, ownerOf } from './club.ts';
+import { richEditor, RICH, styled } from '../ui/rich.ts';
+import { record, str, strings, href, link, field, action, dialog, writer, confirmAction, power, events, safeText, photoInput, uploadPhotos, inviteButton, clubGate, ownerOf } from './club.ts';
 
 const names: Record<PostKind, string> = { free: '자유 글', question: '질문', review: '후기', photo: '사진', notice: '공지', info: '정보' };
 function level(r: Room, me: string) {
@@ -36,7 +37,7 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   const where = h('select', { 'aria-label': '올릴 게시판' }, ...boards.map((x) => h('option', { value: x.id }, own(str(x.title, 60))))); where.value = boards[0]!.id;
   const tool = toolPicker(c), files = fileInput(), later = h('input', { type: 'datetime-local', 'aria-label': '예약 발행 시각 (선택, 24시간 안)' });
   const top = boards.reduce((a, b) => power(b, me) > power(a, me) ? b : a), r0 = boards[0]!;
-  const title = field('제목', 80), body = field('내용', 20000, true), tag = field('꼬리표 (쉼표로 구분)', 100), file = photoInput(), store = field('후기에 연결할 매장 아이디 (선택)', 40);
+  const title = field('제목', 80), ed = richEditor({ label: '내용', media: { photo: () => file.click() } }), tag = field('꼬리표 (쉼표로 구분)', 100), file = photoInput(), store = field('후기에 연결할 매장 아이디 (선택)', 40);
   const rating = h('select', { 'aria-label': '후기 별점' }, ...[5, 4, 3, 2, 1].map((n) => h('option', { value: n }, `${n}점`)));
   const kind = h('select', { 'aria-label': '글 종류' }, ...rule(r0).kinds.filter((k) => k !== 'notice' || power(top, me) >= 50).map((k) => h('option', { value: k }, names[k])));
   const lv0 = level(r0, me), extra = h('details', { class: 'pc-more' }, h('summary', {}, '파일, 꼬리표, 후기, 예약'), h('label', {}, '파일', files), tag, store, rating,  h('p', {}, '매장 연결은 후기에서만 가능해요. 실제 서버의 내 방문 도장을 확인하며, 글 내용은 쇼핑 서버로 보내지 않아요.'), ...(canLater ? [later] : []));
@@ -50,11 +51,11 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   const people = Object.keys(r0.members).filter((u) => u !== me && r0.members[u]!.membership === 'join').slice(0, 300).map((u) => ({ u, el: h('input', { type: 'checkbox' }) }));
   const noticeBox = h('div', { class: 'bd-notice', hidden: true }, h('label', {}, must, '필독: 확인 단추를 눌러야 읽은 것으로 세기'), days, h('details', {}, h('summary', {}, '받을 사람 고르기 (안 고르면 모두)'), h('p', {}, '글은 게시판 회원 모두 볼 수 있고, 고른 사람만 읽었는지 세요.'), ...people.map((x) => h('label', {}, x.el, own(nameOf(r0, x.u))))));
   call.addEventListener('change', () => { noticeBox.hidden = !call.checked; });
-  dialog('글 쓰기', [...(boards.length > 1 ? [where] : []), kind, title, body, tagRow, ...(canDo(lv0.lv, 'photo') || power(r0, me) >= 50 ? [file] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra], async () => {
+  writer('글 쓰기', [...(boards.length > 1 ? [where] : []), kind, title, ed.el, tagRow, ...(canDo(lv0.lv, 'photo') || power(r0, me) >= 50 ? [file] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra], ed.bar, async () => {
     const r = c.rooms.get(boards.length > 1 ? where.value : r0.id); if (!r) throw new KitError('invalid', '게시판을 찾을 수 없어요.');
     const lv = level(r, me), extraTool = tool.read(), at = later.value ? Date.parse(later.value) : 0;
     if (r.encrypted || r.invite) throw new KitError('invalid', '이 방에는 글을 쓸 수 없어요.');
-    const t = safeText(r, c.session.userId, title.value), b = safeText(r, c.session.userId, body.value);
+    const t = safeText(r, c.session.userId, title.value), b = safeText(r, c.session.userId, ed.text()), rich = ed.read();
     const tags = [...picked, ...tag.value.split(',')].map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 5);
     let review: { storeId: string; rating: number } | undefined;
     if (store.value.trim()) {
@@ -72,7 +73,7 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
     const urls = await uploadPhotos(c, r, file), docs = await uploadFiles(c, files);
     const content = article(rule(r), { ...input, photos: urls }, lv.lv, power(r, c.session.userId));
     safeText(r, c.session.userId, content.body);
-    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}),
+    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}), ...(styled(rich) ? { [RICH]: rich } : {}),
       ...(call.checked && power(r, me) >= 50 ? { [NOTICE]: { must: must.checked, until: Number(days.value) ? (at || Date.now()) + Number(days.value) * 86_400_000 : 0, to: people.filter((x) => x.el.checked).map((x) => x.u), later: at > 0 } } : {}) };
     if (at) { await c.schedule(r.id, full, txnId(), at); toast('정한 시각에 올라가요.'); return; }
     const sent = await c.event(r.id, 'm.room.message', full, txnId());

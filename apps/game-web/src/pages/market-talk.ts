@@ -10,6 +10,9 @@ import { maskPii } from '../talk/app/safety.ts';
 import { bumpedAt, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { openMeet } from '../talk/meet.ts';
+import { readRich, renderRich, richEditor, RICH, styled } from '../ui/rich.ts';
+import { writer } from './club.ts';
+import { guardLink } from '../talk/guard/link-ui.ts';
 import { action, clubGate, confirmAction, dialog, events, field, inviteButton, isAdult, link, photoInput, photos, record, safeText, str, strings, uploadPhotos, userId } from './club.ts';
 
 const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status', BUMP = 'com.kkakkabatalk.bump', LIKES = 'com.kkakkabatalk.likes', DAY = 86_400_000;
@@ -54,21 +57,23 @@ function thumb(c: MatrixClient, url: string) {
 function writeForm(c: MatrixClient, rooms: Room[]) {
   const me = c.session.userId, where = h('select', { class: 'inp', 'aria-label': '올릴 장터' }, ...rooms.map((x, i) => h('option', { value: i }, raw((x.title || '장터').slice(0, 50))))); let r = rooms[0]!;
   where.addEventListener('change', () => { r = rooms[Number(where.value)] ?? r; });
-      const title = field('물건 이름', 40), body = field('물건 설명', 2000, true), price = field('가격 (나눔은 0)', 9), dong = field('거래할 동네', 40), file = photoInput();
+      const title = field('물건 이름', 40), ed = richEditor({ label: '물건 설명', media: { photo: () => file.click() } }), price = field('가격 (나눔은 0)', 9), dong = field('거래할 동네', 40), file = photoInput();
       price.setAttribute('inputmode', 'numeric');
       const category = h('select', { 'aria-label': '품목' }, ...CATEGORIES.map((x, i) => h('option', { value: x }, labels[i]!)));
-      dialog('판매 글 쓰기', [...(rooms.length > 1 ? [where] : []), title, body, price, dong, category, file], async () => {
+      writer('판매 글 쓰기', [...(rooms.length > 1 ? [where] : []), title, price, dong, category, ed.el, file], ed.bar, async () => {
         needAdult(c); if (!/^\d{1,9}$/.test(price.value)) throw new KitError('invalid', '가격은 숫자로 넣어 주세요.');
-        const input = { id: txnId(), seller: me, title: safeText(r, me, title.value), body: safeText(r, me, body.value), price: Number(price.value), category: category.value as Category, dong: maskPii(dong.value).text };
+        const input = { id: txnId(), seller: me, title: safeText(r, me, title.value), body: safeText(r, me, ed.text()), price: Number(price.value), category: category.value as Category, dong: maskPii(dong.value).text };
         newListing({ ...input, photos: ['mxc://validation/photo'] }, Date.now());
         const urls = await uploadPhotos(c, r, file), listing = newListing({ ...input, photos: urls }, Date.now());
-        await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `${listing.title}\n${listing.body}`, [LISTING]: listing }, txnId());
+        const rich = ed.read(); await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `${listing.title}\n${listing.body}`, [LISTING]: listing, ...(styled(rich) ? { [RICH]: rich } : {}) }, txnId());
       });
 }
+/** 꾸민 설명이 있으면 그대로(읽을 때 다시 거른다), 없으면 null */
+const richOf = (r: Room, id: string) => { const ps = readRich(events(r).find((e) => e.event_id === id)?.content[RICH]); return ps.length ? renderRich(ps, guardLink) : null; };
 function openItem(c: MatrixClient, item: Item) {
   const { room: r, event, listing: l, buyer } = item, me = c.session.userId, id = r.id, score = scoresOf(r).get(l.seller), close = () => m.close(), box = h('div', { class: 'club mk-view' });
   const now = () => { const x = itemsOf(r).find((y) => y.event === event); if (!x) throw new KitError('invalid', '물건을 찾을 수 없어요.'); return x; };
-  box.append(photos(c, l.photos), h('h2', {}, raw(l.title)), h('p', { class: 'mk-price' }, h('b', {}, priceLabel(l.price)), h('em', { 'data-s': l.status }, STATE[l.status])), h('p', { class: 'club-body' }, raw(l.body)), h('p', { class: 'muted' }, raw([l.dong, labels[CATEGORIES.indexOf(l.category)]].filter(Boolean).join(' · '))),
+  box.append(photos(c, l.photos), h('h2', {}, raw(l.title)), h('p', { class: 'mk-price' }, h('b', {}, priceLabel(l.price)), h('em', { 'data-s': l.status }, STATE[l.status])), richOf(r, event) ?? h('p', { class: 'club-body' }, raw(l.body)), h('p', { class: 'muted' }, raw([l.dong, labels[CATEGORIES.indexOf(l.category)]].filter(Boolean).join(' · '))),
     h('p', { class: 'mk-who' }, h('b', {}, raw(nameOf(r, l.seller))), h('small', {}, score ? `거래 후기 좋아요 ${score.good} · 아쉬워요 ${score.bad}` : '아직 거래 후기가 없어요')),
     score ? h('p', { class: 'muted' }, [...score.tags].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `${t} ${n}`).join(', ')) : '', h('details', { class: 'mk-tips' }, h('summary', {}, '안전하게 거래하기'), ...SAFE_TIPS.map((t) => h('p', {}, t))));
   const add = (label: string, fn: () => Promise<unknown>, look?: string) => box.append(action(label, fn, look));
