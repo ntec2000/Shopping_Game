@@ -36,7 +36,7 @@ final class Request
     public static function bodyLimit(string $path): int
     {
         return match (true) {
-            in_array(rtrim($path,'/'), ['/v1/mall/bulk/items','/v1/mall/bulk/shipments'], true) => 5*1024*1024,
+            in_array(rtrim($path,'/'), ['/v1/mall/bulk/items','/v1/mall/bulk/shipments','/v1/mall/jobs'], true) => 5*1024*1024,
             str_starts_with($path, '/v1/admin/'), rtrim($path, '/') === '/v1/mall/photos' => 5_000_000, rtrim($path, '/') === '/v1/mall/items' => 600_000, default => 65_536 };
     }
 
