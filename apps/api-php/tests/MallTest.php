@@ -367,6 +367,19 @@ $r($seller, 'POST', '/v1/mall/shop', ['staff' => []] + $shop + $S);
 $check($r($staffC, 'POST', "/v1/mall/orders/$sid/ready", [])[0] === 404, '직원에서 빼면 바로 못 함');
 $r($seller, 'POST', "/v1/mall/orders/$sid/cancel", []);
 
+// 장소별 재고와 묶어 둔 수
+$check($r($seller, 'POST', '/v1/mall/items', ['places' => [['name' => '매장', 'qty' => 1]]] + $item)[1]['code'] === 'BAD_PLACES', '옵션 있는 상품은 장소별 재고 거절');
+$check($r($seller, 'POST', '/v1/mall/items', ['options' => [], 'variants' => [], 'places' => [['name' => '매장', 'qty' => 1], ['name' => '매장', 'qty' => 2]]] + $item)[1]['code'] === 'BAD_PLACES', '같은 장소 이름 거절');
+[$pc, $P] = $r($seller, 'POST', '/v1/mall/items', ['options' => [], 'variants' => [], 'stock' => 50, 'hold' => 1, 'places' => [['name' => '매장', 'qty' => 1], ['name' => '창고', 'qty' => 2]]] + $item);
+$check($pc === 200 && $P['stock'] === 3 && $P['hold'] === 1, '재고는 장소 합 ' . $pc . json_encode($P['code'] ?? ''));
+$unit = ($P['sale'] ?? 0) ?: ($P['price'] ?? 0);
+[$oc, $O1] = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $P['id'] ?? '', 'key' => '', 'qty' => 2]], 'expectTotal' => 2 * $unit]));
+$it = fn () => json_decode((string) $db->one('SELECT data FROM kg_mall_items WHERE id = ?', [$P['id'] ?? ''])['data'], true);
+$check($oc === 200 && array_column($it()['places'], 'qty') === [0, 1], '앞 장소부터 뺌 ' . $oc . json_encode($O1['code'] ?? ''));
+$check($r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $P['id'] ?? '', 'key' => '', 'qty' => 1]], 'expectTotal' => $unit]))[1]['code'] === 'SOLD_OUT', '묶어 둔 1개는 팔지 않음');
+$r($buyer, 'POST', "/v1/mall/orders/{$O1['id']}/cancel", []);
+$check(array_column($it()['places'], 'qty') === [2, 1] && $it()['stock'] === 3, '취소하면 첫 장소로 돌아옴');
+$r($seller, 'POST', "/v1/mall/items/{$P['id']}/remove", []);
 // 업종과 첫 화면 모양
 $check($r($seller, 'POST', '/v1/mall/shop', ['layout' => 'wide'] + $shop + $S)[1]['code'] === 'BAD_SHOP', '없는 모양 거절');
 $lv = $r($seller, 'POST', '/v1/mall/shop', ['biz' => 'cafe', 'layout' => 'menu'] + $shop + $S)[1]; $check($lv['biz'] === 'cafe' && $lv['layout'] === 'menu', '업종·모양 저장');

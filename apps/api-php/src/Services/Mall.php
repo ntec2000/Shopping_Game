@@ -774,7 +774,15 @@ final class Mall
     /** 재고를 뺀다 (음수면 돌려놓는다). 없는 옵션이거나 모자라면 null, 되면 옵션 추가 금액 */
     private static function take(array &$p, string $key, int $qty): ?int
     {
-        if (!$p['variants']) { if ($key !== '' || $p['stock'] < $qty) return null; $p['stock'] = min(99_999, $p['stock'] - $qty); return 0; }
+        if (!$p['variants']) {
+            if ($key !== '' || $p['stock'] - ($qty > 0 ? (int) ($p['hold'] ?? 0) : 0) < $qty) return null;
+            $p['stock'] = min(99_999, $p['stock'] - $qty);
+            if (!empty($p['places'])) { // 판 것은 앞 장소부터 빼고, 돌려받은 것은 첫 장소에 넣는다
+                if ($qty < 0) $p['places'][0]['qty'] = min(99_999, $p['places'][0]['qty'] - $qty);
+                else { $left = $qty; foreach ($p['places'] as &$pl) { $d = min($pl['qty'], $left); $pl['qty'] -= $d; $left -= $d; } unset($pl); }
+            }
+            return 0;
+        }
         foreach ($p['variants'] as &$v) if ($v['key'] === $key) { if ($v['stock'] < $qty) return null; $v['stock'] = min(99_999, $v['stock'] - $qty); return $v['add']; }
         return null;
     }

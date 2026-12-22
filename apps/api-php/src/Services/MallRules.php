@@ -144,6 +144,14 @@ final class MallRules
         foreach (self::rows($b['variants'] ?? [], 400) as $x) if (is_array($x) && is_string($x['key'] ?? null)) $given[$x['key']] = $x;
         $u = is_array($b['unit'] ?? null) ? $b['unit'] : []; $amount = $u['amount'] ?? null; $deal = is_array($b['deal'] ?? null) ? $b['deal'] : [];
         $from = self::int($deal['from'] ?? null, 1, 10 ** 14, 0); $until = self::int($deal['until'] ?? null, 1, 10 ** 14, 0); $dealPrice = self::int($deal['price'] ?? null, 100, self::WON, 0);
+        // 장소별 재고(옵션 없는 상품만): 앞 장소부터 판다. 장소가 있으면 재고는 장소 수의 합. 묶어 둔 수(hold)는 팔지 않는다
+        $places = []; $named = [];
+        foreach (self::rows($b['places'] ?? [], 5) as $x) {
+            $nm = is_array($x) ? self::line($x['name'] ?? '', 20) : ''; $q = is_array($x) ? self::int($x['qty'] ?? null, 0, 99_999, -1) : -1;
+            if ($nm === '' || $q < 0 || isset($named[$nm])) throw ApiError::badRequest('BAD_PLACES', '장소 이름과 수량을 다시 확인해 주세요');
+            $named[$nm] = true; $places[] = ['name' => $nm, 'qty' => $q];
+        }
+        if ($places && $options) throw ApiError::badRequest('BAD_PLACES', '옵션이 있는 상품은 장소별 재고를 쓸 수 없어요');
         $bulk = [];
         foreach (self::rows($b['bulk'] ?? [], 3) as $x) {
             $f = is_array($x) ? self::int($x['from'] ?? null, 2, 99, 0) : 0; $o = is_array($x) ? self::int($x['off'] ?? null, 10, self::WON, 0) : 0;
@@ -156,7 +164,7 @@ final class MallRules
             'price' => self::int($b['price'] ?? null, 0, self::WON, 0), 'sale' => self::int($b['sale'] ?? null, 0, self::WON, 0),
             'photos' => array_values(array_filter(array_map(self::photo(...), self::rows($b['photos'] ?? [], 10)))), 'options' => $options,
             'variants' => array_map(fn ($k) => ['key' => $k, 'add' => self::int($given[$k]['add'] ?? null, -self::WON, self::WON, 0), 'stock' => self::int($given[$k]['stock'] ?? null, 0, 99_999, 0)], self::variantKeys($options)),
-            'stock' => self::int($b['stock'] ?? null, 0, 99_999, 0), 'keywords' => self::lines($b['keywords'] ?? [], 20, 20),
+            'stock' => $places ? min(99_999, array_sum(array_column($places, 'qty'))) : self::int($b['stock'] ?? null, 0, 99_999, 0), 'places' => $places, 'hold' => self::int($b['hold'] ?? null, 0, 99_999, 0), 'keywords' => self::lines($b['keywords'] ?? [], 20, 20),
             'unit' => (is_int($amount) || is_float($amount)) && $amount > 0 && $amount <= 1e6 && in_array($u['unit'] ?? null, ['g', 'ml', '개', '매', 'm'], true) ? ['amount' => $amount, 'unit' => $u['unit']] : null,
             'facts' => $facts, 'prep' => self::int($b['prep'] ?? null, 10, 10_080, 60), 'deal' => $dealPrice && $from && $until > $from ? ['price' => $dealPrice, 'from' => $from, 'until' => $until] : null, 'bulk' => $bulk];
     }
