@@ -92,3 +92,5 @@
 @media print { html.qd-printing body > *:not(.qd-print) { display: none !important; } html.qd-printing .qd-print { display: block; padding: 16mm; color: #000; } }
 .qd-card .qd p, .qd-card .qd-field { background: transparent; padding: 0; margin: 0; border-radius: 0; color: var(--ink); box-shadow: none; }
 .qd-card { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.sh-quiet { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: .9rem; }
+.sh-quiet.is-live { background: var(--lime); color: var(--on-lime); border-color: transparent; }

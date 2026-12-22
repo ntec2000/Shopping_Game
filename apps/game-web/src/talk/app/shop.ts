@@ -61,6 +61,15 @@ export interface Deal { id: string; title: string; was: number; now: number; unt
 export interface Step { goal: number; now: number }
 /** 푸드트럭이 오늘 서는 곳 */
 export interface Stop { place: string; from: number; until: number }
+/** 한가한 시간 할인: 정한 요일·시간에 방문·포장 손님에게 off% (계산은 매장에서) */
+export interface Quiet { from: string; to: string; off: number; days: number[] }
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function readQuiet(v: unknown): Quiet | null {
+  const q = obj(v), days = (Array.isArray(q.days) ? q.days : []).filter((d): d is number => int(d, 0, 6));
+  return typeof q.from === 'string' && typeof q.to === 'string' && HM.test(q.from) && HM.test(q.to) && q.from < q.to && int(q.off, 5, 50) && days.length ? { from: q.from, to: q.to, off: q.off, days: [...new Set(days)].sort() } : null;
+}
+/** 지금(KST) 할인 시간인지 */
+export function quietNow(q: Quiet | null | undefined, now: number) { if (!q) return false; const d = new Date(now + 9 * 3_600_000), hm = d.toISOString().slice(11, 16); return q.days.includes(d.getUTCDay()) && hm >= q.from && hm < q.to; }
 /** 전문가 소개. 사진은 가게가 올린 것이고 확인된 것이 아니다 */
 export interface Pro { years: number; works: string[]; certs: string[] }
 export type Rate = Pick<Goods, 'name' | 'price'>;
@@ -68,12 +77,12 @@ export type Way = 'pickup' | 'visit' | 'delivery';
 /** 배달·택배: 최소 주문 금액과 배달팁. 배달은 가게가 직접 한다 */
 export interface Dlv { min: number; tip: number }
 const readDlv = (v: unknown): Dlv | null => { const d = obj(v); return int(d.min, 0, MAX_WON) && int(d.tip, 0, 1_000_000) ? { min: d.min, tip: d.tip } : null; };
-export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true; /** 주문 서버의 가게 번호 */ sid?: string }
+export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; quiet?: Quiet; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true; /** 주문 서버의 가게 번호 */ sid?: string }
 
 const pics = (v: unknown, n: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, n);
-function readMore(s: Raw): Pick<Shop, 'auto' | 'stop' | 'pro' | 'rates' | 'autoq'> {
+function readMore(s: Raw): Pick<Shop, 'auto' | 'stop' | 'pro' | 'rates' | 'autoq' | 'quiet'> {
   const t = obj(s.stop), p = obj(s.pro), rates = (Array.isArray(s.rates) ? s.rates : []).slice(0, 30).map(obj).map((r) => ({ name: txt(r.name, 40), price: r.price as number })).filter((r) => r.name && int(r.price, 0, MAX_WON));
-  return { ...(s.auto === true && { auto: true as const }), ...(txt(t.place, 60) && int(t.from, 1, 8e15) && int(t.until, t.from, t.from + DAY) && { stop: { place: txt(t.place, 60), from: t.from, until: t.until } }), ...(int(p.years, 0, 70) && { pro: { years: p.years, works: pics(p.works, 8), certs: pics(p.certs, 3) } }), ...(rates.length && { rates }), ...(s.autoq === true && rates.length && { autoq: true as const }), ...(/^[a-f0-9-]{36}$/.test(txt(s.sid, 40)) && { sid: s.sid as string }) };
+  return { ...(s.auto === true && { auto: true as const }), ...(txt(t.place, 60) && int(t.from, 1, 8e15) && int(t.until, t.from, t.from + DAY) && { stop: { place: txt(t.place, 60), from: t.from, until: t.until } }), ...(int(p.years, 0, 70) && { pro: { years: p.years, works: pics(p.works, 8), certs: pics(p.certs, 3) } }), ...(rates.length && { rates }), ...(s.autoq === true && rates.length && { autoq: true as const }), ...(/^[a-f0-9-]{36}$/.test(txt(s.sid, 40)) && { sid: s.sid as string }), ...(readQuiet(s.quiet) && { quiet: readQuiet(s.quiet)! }) };
 }
 const readSteps = (d: Raw): Step[] => { const out: Step[] = []; let goal = Number(d.goal), now = Number(d.now); for (const s of (Array.isArray(d.steps) ? d.steps : []).slice(0, 2).map(obj)) { if (!goal || !int(s.goal, goal + 1, 500) || !int(s.now, 0, now - 1)) break; out.push({ goal: s.goal, now: s.now }); goal = s.goal; now = s.now; } return out; };
 /** 받은 가게 정보를 믿지 않고 다시 고른다 */

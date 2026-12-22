@@ -10612,4 +10612,13 @@ export const shopVi: Record<string, string> = {
   "빗소리": "Tiếng mưa",
   "파도": "Sóng biển",
   "모닥불": "Lửa trại",
+  "한가한 시간 할인": "Giảm giá giờ vắng",
+  "손님이 적은 시간에 방문·포장 손님에게 할인해 줘요. 가게 화면에 보이고, 계산은 매장에서 해요.": "Giảm giá cho khách đến quán và mang đi vào giờ vắng. Hiện trên trang cửa hàng, thanh toán tại quán.",
+  "할인 (%, 5~50)": "Giảm (%, 5–50)",
+  "할인 그만하기": "Dừng giảm giá",
+  "할인을 그만했어요.": "Đã dừng giảm giá.",
+  "시작이 끝보다 앞이어야 하고, 할인은 5~50%, 요일은 하루 이상 골라 주세요.": "Giờ bắt đầu phải trước giờ kết thúc, giảm 5–50%, chọn ít nhất một ngày.",
+  "지금 {0}% 할인 중": "Đang giảm {0}%",
+  "한가한 시간 {0}% 할인": "Giảm {0}% giờ vắng",
+  "방문·포장, 매장에서 계산": "Tại quán hoặc mang đi, trả tại quán",
 };

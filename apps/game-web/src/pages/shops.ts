@@ -25,7 +25,7 @@ import { reportClub } from './club-find.ts';
 import { dealTile, setTown, town } from '../ui/deal-tile.ts';
 import { pointPill } from '../ui/shell.ts';
 import { newSteps, nextStep, rangeFor, rateFor, unitAt } from '../talk/app/shop-plus.ts';
-import { dealFaces, dealRoom, liveAnswer, proBox, proForm, stopForm, stopLine } from '../talk/shop-plus.ts';
+import { dealFaces, dealRoom, liveAnswer, proBox, proForm, quietForm, quietLine, stopForm, stopLine } from '../talk/shop-plus.ts';
 import { dmRoom } from './market-talk.ts';
 
 export interface View { id: string; name: string; face: string; owner: string; shop: Shop; room?: Room }
@@ -311,7 +311,8 @@ export function shopsPage(id = '', asking = false) {
     if (s.biz) void biz().then((B) => set(trade, ...bizPath(B, s.biz).flatMap((t, i) => i ? [raw(' > '), h('span', {}, t)] : [h('span', {}, t)])), () => {});
     return h('div', { class: 'club sh' }, h('div', { class: 'talk-row' }, avatar(v.name, v.face || undefined, v.id), h('span', { class: 'talk-row__t' }, h('h2', {}, raw(v.name)), h('small', {}, CATS[s.cat], raw(` · ${s.area}`)))), s.about ? h('p', {}, raw(s.about)) : null, s.biz ? trade : null,
       s.time && open && !s.closed ? h('p', { class: 'sh-open', 'data-s': open }, h('b', {}, OPEN[open]), raw(` ${s.time.open} ~ ${s.time.shut}`), s.time.off.length ? h('span', {}, raw(' · '), h('span', {}, '쉬는 날'), raw(' '), ...s.time.off.map((d) => h('span', {}, WEEK[d]!, raw(' ')))) : null) : null, s.hours ? h('p', {}, '영업 안내 ', raw(s.hours)) : null, stopLine(s),
-      s.closed ? h('p', { role: 'status' }, '문을 닫은 가게예요.') : mine ? h('div', { class: 'sh-top' }, h('a', { class: 'btn', href: '#/shop-center' }, '판매자센터 열기'), action('오늘의 특가 보내기', async () => dealForm(c, v.id, false)), action('공동구매 열기', async () => dealForm(c, v.id, true)), action('예약 확인하기', async () => checkCode(c)), s.cat === 'truck' ? action('오늘 서는 곳 알리기', async () => stopForm(c, v.id)) : null, action('소개·단가표·자동 답', async () => proForm(c, v.id)), link('받은 예약과 견적', '#/bookings'), action('가게 정보 고치기', async () => shopForm(c, now(c, v.id))), action('가게 닫기', async () => closeShop(c, v.id)))
+      quietLine(s),
+      s.closed ? h('p', { role: 'status' }, '문을 닫은 가게예요.') : mine ? h('div', { class: 'sh-top' }, h('a', { class: 'btn', href: '#/shop-center' }, '판매자센터 열기'), action('오늘의 특가 보내기', async () => dealForm(c, v.id, false)), action('공동구매 열기', async () => dealForm(c, v.id, true)), action('한가한 시간 할인', async () => quietForm(c, v.id)), action('예약 확인하기', async () => checkCode(c)), s.cat === 'truck' ? action('오늘 서는 곳 알리기', async () => stopForm(c, v.id)) : null, action('소개·단가표·자동 답', async () => proForm(c, v.id)), link('받은 예약과 견적', '#/bookings'), action('가게 정보 고치기', async () => shopForm(c, now(c, v.id))), action('가게 닫기', async () => closeShop(c, v.id)))
         : h('div', { class: 'sh-top' }, action('사장님과 대화하기', async () => { location.hash = roomHref(await c.openDm(v.owner)); }, ''), action('문의하기', async () => inquiryForm(c, v)), s.quote ? action('견적 요청하기', async () => askForm(c, [v])) : null, r ? action('단골 그만두기', async () => confirmAction('단골을 그만둘까요? 특가 알림도 오지 않아요.', async () => { await c.leave(v.id); await c.call('POST', `${path(v.id)}/forget`, {}).catch(() => {}); /* 잊지 않으면 서버가 나갈 때의 옛 가게 정보를 계속 준다 */ toast('단골을 그만뒀어요.'); location.hash = '#/shops'; })) : action('단골 되기', async () => follow(c, v.id))),
       r && !mine ? action(c.muted.has(v.id) ? '특가 알림 켜기' : '특가 알림 끄기', async () => { await c.setMuted(v.id, !c.muted.has(v.id)); toast('알림 설정을 바꿨어요.'); }) : null,
       s.dlv && !mine && !s.closed && goods.some((g) => sellable(g) && (g.kind === 'delivery' || g.kind === 'parcel')) ? action(goods.every((g) => g.kind !== 'delivery') ? '택배로 주문하기' : '배달 주문하기', async () => deliveryForm(c, v), '') : null,

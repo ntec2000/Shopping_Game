@@ -9776,4 +9776,13 @@ export const shopEn: Record<string, string> = {
   "빗소리": "Rain",
   "파도": "Waves",
   "모닥불": "Campfire",
+  "한가한 시간 할인": "Quiet-hours discount",
+  "손님이 적은 시간에 방문·포장 손님에게 할인해 줘요. 가게 화면에 보이고, 계산은 매장에서 해요.": "Give a discount to dine-in and takeout guests during slow hours. It shows on your shop page; payment is at the store.",
+  "할인 (%, 5~50)": "Discount (%, 5–50)",
+  "할인 그만하기": "Stop the discount",
+  "할인을 그만했어요.": "Discount stopped.",
+  "시작이 끝보다 앞이어야 하고, 할인은 5~50%, 요일은 하루 이상 골라 주세요.": "Start must be before end, discount 5–50%, and pick at least one day.",
+  "지금 {0}% 할인 중": "{0}% off right now",
+  "한가한 시간 {0}% 할인": "{0}% off in quiet hours",
+  "방문·포장, 매장에서 계산": "Dine-in or takeout, pay at the store",
 };

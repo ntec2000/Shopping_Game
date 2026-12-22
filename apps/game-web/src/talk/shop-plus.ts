@@ -3,8 +3,8 @@ import '../club.css';
 import '../shops.css';
 import { fmtNum, fmtWon, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { dialog, field, ownerOf, photos, uploadPhotos } from '../pages/club.ts';
-import { digits, labeled, needAdult, now, type View } from '../pages/shops.ts';
-import { dayTime, parseGoods, SHOP, SHOP_DEAL, SHOP_IN, readShop, type Deal, type Shop } from './app/shop.ts';
+import { digits, labeled, needAdult, now, WEEK, type View } from '../pages/shops.ts';
+import { dayTime, parseGoods, quietNow, readQuiet, SHOP, SHOP_DEAL, SHOP_IN, readShop, type Deal, type Shop } from './app/shop.ts';
 import { AUTOQ_DAY, autoQuote, faqHit, newPro, newStop, stopNow } from './app/shop-plus.ts';
 import { kitError } from './kit/errors.ts';
 import { kindOf, sharedOf, stateOf, type MatrixClient, type Room } from './matrix.ts';
@@ -37,6 +37,26 @@ export function stopForm(c: MatrixClient, id: string) {
     if (!dayTime(t) || sent >= 3) { toast('가게 화면에 올렸어요. 알림은 보내지 않았어요.'); return; }
     await c.event(id, 'm.room.message', { msgtype: 'm.text', body: `(광고) ${x.name}\n📍 ${stop.place}\n${whenText(stop.from)} ~ ${whenText(stop.until)}`, [SHOP_DEAL]: { id: `stop${t}` } }, txnId()); toast('단골에게 알렸어요.');
   });
+}
+
+/* ── 한가한 시간 할인 ── */
+export function quietForm(c: MatrixClient, id: string) {
+  const q = now(c, id).shop.quiet, at = (v: string) => h('input', { class: 'inp', type: 'time', value: v }) as HTMLInputElement, from = at(q?.from ?? '14:00'), to = at(q?.to ?? '17:00');
+  const off = digits(2, String(q?.off ?? 10)), days = WEEK.map((_, i) => h('input', { type: 'checkbox', checked: q ? q.days.includes(i) : i >= 1 && i <= 5 }) as HTMLInputElement), stop = h('input', { type: 'checkbox' }) as HTMLInputElement;
+  dialog('한가한 시간 할인', [h('p', { class: 'muted' }, '손님이 적은 시간에 방문·포장 손님에게 할인해 줘요. 가게 화면에 보이고, 계산은 매장에서 해요.'), h('div', { class: 'sh-two' }, labeled('시작', from), labeled('끝', to)), labeled('할인 (%, 5~50)', off),
+    h('fieldset', { class: 'sh-set' }, h('legend', {}, '요일'), h('div', { class: 'sh-days' }, ...days.map((d, i) => h('label', {}, d, WEEK[i]!)))), ...(q ? [h('label', {}, stop, '할인 그만하기')] : [])], async () => {
+    needAdult(c, '가게는 19세 이상만 열 수 있어요.'); const x = now(c, id).shop;
+    if (stop.checked) { const { quiet: _, ...rest } = x; await c.setState(id, SHOP, rest); toast('할인을 그만했어요.'); return; }
+    const quiet = readQuiet({ from: from.value, to: to.value, off: numOf(off), days: days.flatMap((d, i) => d.checked ? [i] : []) });
+    if (!quiet) throw kitError('invalid', '시작이 끝보다 앞이어야 하고, 할인은 5~50%, 요일은 하루 이상 골라 주세요.');
+    await c.setState(id, SHOP, { ...x, quiet }); toast('저장했어요.');
+  }, '저장');
+}
+/** 가게 화면 줄: 지금 할인 중이면 앞에 표시 */
+export function quietLine(s: Pick<Shop, 'quiet' | 'closed'>) {
+  const q = s.quiet; if (!q || s.closed) return null; const live = quietNow(q, Date.now());
+  return h('p', { class: `sh-quiet${live ? ' is-live' : ''}` }, h('b', {}, live ? tr('지금 {0}% 할인 중').replace('{0}', String(q.off)) : tr('한가한 시간 {0}% 할인').replace('{0}', String(q.off))),
+    raw(` ${q.days.map((d) => tr(WEEK[d]!)).join('·')} ${q.from}~${q.to} · `), h('span', {}, '방문·포장, 매장에서 계산'));
 }
 
 /* ── 전문가 소개와 단가표 ── */

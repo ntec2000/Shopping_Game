@@ -10612,4 +10612,13 @@ export const shopFil: Record<string, string> = {
   "빗소리": "Ulan",
   "파도": "Alon",
   "모닥불": "Siga",
+  "한가한 시간 할인": "Diskwento sa tahimik na oras",
+  "손님이 적은 시간에 방문·포장 손님에게 할인해 줘요. 가게 화면에 보이고, 계산은 매장에서 해요.": "Bigyan ng diskwento ang dine-in at takeout sa tahimik na oras. Makikita sa page ng shop; sa tindahan ang bayad.",
+  "할인 (%, 5~50)": "Diskwento (%, 5–50)",
+  "할인 그만하기": "Ihinto ang diskwento",
+  "할인을 그만했어요.": "Itinigil ang diskwento.",
+  "시작이 끝보다 앞이어야 하고, 할인은 5~50%, 요일은 하루 이상 골라 주세요.": "Dapat mauna ang simula, 5–50% ang diskwento, at pumili ng kahit isang araw.",
+  "지금 {0}% 할인 중": "{0}% off ngayon",
+  "한가한 시간 {0}% 할인": "{0}% off sa tahimik na oras",
+  "방문·포장, 매장에서 계산": "Dine-in o takeout, bayad sa tindahan",
 };
