@@ -367,6 +367,17 @@ $r($seller, 'POST', '/v1/mall/shop', ['staff' => []] + $shop + $S);
 $check($r($staffC, 'POST', "/v1/mall/orders/$sid/ready", [])[0] === 404, '직원에서 빼면 바로 못 함');
 $r($seller, 'POST', "/v1/mall/orders/$sid/cancel", []);
 
+// 많이 사면 한 개에 덜 받기(도매가)
+$check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => [['from' => 3, 'off' => 500], ['from' => 2, 'off' => 900]]] + $item)[1]['code'] === 'BAD_BULK', '수량이 줄어드는 단계 거절');
+$check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => [['from' => 3, 'off' => 500]]] + $item)[0] === 200, '많이 살 때 할인 저장');
+$check($r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 3]], 'expectTotal' => 15000]))[1]['code'] === 'PRICE_CHANGED', '할인 전 값으로는 거절');
+[$bc, $bo] = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 3]], 'expectTotal' => 13500]));
+$check($bc === 200 && ($bo['lines'][0]['unit'] ?? 0) === 4500, '3개부터 한 개에 500원 덜 ' . $bc . json_encode($bo['code'] ?? ''));
+$r($buyer, 'POST', "/v1/mall/orders/{$bo['id']}/cancel", []);
+[$tc, $to] = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 2]], 'expectTotal' => 10000]));
+$check($tc === 200, '2개는 그대로 ' . $tc . json_encode($to['code'] ?? '')); if (isset($to['id'])) $r($buyer, 'POST', "/v1/mall/orders/{$to['id']}/cancel", []);
+$r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => []] + $item);
+
 // 마지막 하나를 두 사람이
 $last = fn ($who) => $r($who, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '큼', 'qty' => 1]], 'expectTotal' => 7000]));
 $a = $last($buyer); $b = $last($other); $check($a[0] === 200 && $b[1]['code'] === 'SOLD_OUT' && $stock()['큼'] === 0, '마지막 하나는 한 사람만');

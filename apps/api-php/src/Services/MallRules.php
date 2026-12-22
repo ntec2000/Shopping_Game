@@ -144,6 +144,12 @@ final class MallRules
         foreach (self::rows($b['variants'] ?? [], 400) as $x) if (is_array($x) && is_string($x['key'] ?? null)) $given[$x['key']] = $x;
         $u = is_array($b['unit'] ?? null) ? $b['unit'] : []; $amount = $u['amount'] ?? null; $deal = is_array($b['deal'] ?? null) ? $b['deal'] : [];
         $from = self::int($deal['from'] ?? null, 1, 10 ** 14, 0); $until = self::int($deal['until'] ?? null, 1, 10 ** 14, 0); $dealPrice = self::int($deal['price'] ?? null, 100, self::WON, 0);
+        $bulk = [];
+        foreach (self::rows($b['bulk'] ?? [], 3) as $x) {
+            $f = is_array($x) ? self::int($x['from'] ?? null, 2, 99, 0) : 0; $o = is_array($x) ? self::int($x['off'] ?? null, 10, self::WON, 0) : 0;
+            if (!$f || !$o || ($bulk && ($f <= end($bulk)['from'] || $o <= end($bulk)['off']))) throw ApiError::badRequest('BAD_BULK', '많이 살 때 할인은 수량과 할인이 점점 커지게 3단계까지 적어 주세요');
+            $bulk[] = ['from' => $f, 'off' => $o];
+        }
         $facts = [];
         foreach (self::rows($b['facts'] ?? [], 15) as $x) if (is_array($x) && self::line($x[0] ?? '', 30) !== '') $facts[] = [self::line($x[0], 30), self::line($x[1] ?? '', 200)];
         return ['name' => self::line($b['name'] ?? '', 200), 'category' => $path[0], 'categoryPath' => $path,
@@ -152,7 +158,7 @@ final class MallRules
             'variants' => array_map(fn ($k) => ['key' => $k, 'add' => self::int($given[$k]['add'] ?? null, -self::WON, self::WON, 0), 'stock' => self::int($given[$k]['stock'] ?? null, 0, 99_999, 0)], self::variantKeys($options)),
             'stock' => self::int($b['stock'] ?? null, 0, 99_999, 0), 'keywords' => self::lines($b['keywords'] ?? [], 20, 20),
             'unit' => (is_int($amount) || is_float($amount)) && $amount > 0 && $amount <= 1e6 && in_array($u['unit'] ?? null, ['g', 'ml', '개', '매', 'm'], true) ? ['amount' => $amount, 'unit' => $u['unit']] : null,
-            'facts' => $facts, 'prep' => self::int($b['prep'] ?? null, 10, 10_080, 60), 'deal' => $dealPrice && $from && $until > $from ? ['price' => $dealPrice, 'from' => $from, 'until' => $until] : null];
+            'facts' => $facts, 'prep' => self::int($b['prep'] ?? null, 10, 10_080, 60), 'deal' => $dealPrice && $from && $until > $from ? ['price' => $dealPrice, 'from' => $from, 'until' => $until] : null, 'bulk' => $bulk];
     }
 
     /** 판매를 시작하기 전 검사. 처음 걸린 것 하나를 알려 준다 */
@@ -253,10 +259,11 @@ final class MallRules
     }
 
     /** 지금 파는 값 (타임딜, 할인가, 옵션 추가 금액) */
-    public static function price(array $p, int $add, int $now): int
+    public static function price(array $p, int $add, int $now, int $qty = 1): int
     {
-        $d = $p['deal'];
-        return ($d && $d['from'] <= $now && $now < $d['until'] ? $d['price'] : ($p['sale'] ?: $p['price'])) + $add;
+        $d = $p['deal']; $off = 0; // 많이 사면 한 개에 덜 받기(도매가): 수량이 넘은 가장 높은 단계
+        foreach ($p['bulk'] ?? [] as $b) if ($qty >= $b['from']) $off = $b['off'];
+        return max(0, ($d && $d['from'] <= $now && $now < $d['until'] ? $d['price'] : ($p['sale'] ?: $p['price'])) - $off) + $add;
     }
     public static function couponOff(array $c, int $total, int $now): int
     {

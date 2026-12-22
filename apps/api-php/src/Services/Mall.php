@@ -148,7 +148,7 @@ final class Mall
             $p = self::data($row); $n = 0; $prep = max($prep, $p['prep']);
             foreach ($keys as $key => $qty) {
                 $key = (string) $key; $add = self::take($p, $key, $qty) ?? throw ApiError::conflict('SOLD_OUT', '재고가 모자란 상품이 있어요.');
-                $unit = MallRules::price($p, $add, $now); $n += $qty; $total += $unit * $qty;
+                $unit = MallRules::price($p, $add, $now, $qty); $n += $qty; $total += $unit * $qty;
                 $lines[] = ['itemId' => $row['id'], 'key' => $key, 'name' => $p['name'] . ($key === '' ? '' : " ($key)"), 'unit' => $unit, 'qty' => $qty, 'sum' => $unit * $qty];
             }
             $this->db->run('UPDATE kg_mall_items SET data = ?, sold = sold + ? WHERE id = ?', [self::json($p), $n, $row['id']]);
