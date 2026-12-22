@@ -9984,4 +9984,10 @@ export const shopFil: Record<string, string> = {
   "이전 글": "Nakaraang post",
   "다음 글": "Susunod na post",
   "♥ {0} · 댓글 {1}": "♥ {0} · {1} komento",
+  "이 글은 댓글을 받지 않아요.": "Naka-off ang komento sa post na ito.",
+  "{0}님에게 답글": "Sagot kay {0}",
+  "답글 쓰기": "Sumulat ng sagot",
+  "이 댓글을 지울까요?": "Burahin ang komentong ito?",
+  "댓글 다시 받기": "I-on muli ang komento",
+  "이 글 댓글 끄기": "I-off ang komento sa post na ito",
 };

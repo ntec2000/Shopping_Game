@@ -5,7 +5,7 @@ import { avatar, dataUrl, talkPage, time, txnId, paint } from '../talk/session.t
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, publicStoryRoom, storyAlias, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { bodyOf, type TEvent } from '../talk/kit/event.ts';
+import { type TEvent } from '../talk/kit/event.ts';
 import { GUIDES, guideSet } from '../talk/app/community2.ts';
 import { ARTICLE, article, boardRule, readingMinutes, claps, clapContent, CLAP, HIGHLIGHT, SUBSCRIBE, subscribeRecord, canRepost, quoteNote, FOLLOW_TAGS, followTag, taggedFeed, PIN_BOARD, pinTo, type PinBoard } from '../talk/app/blog.ts';
 import { closeFriends } from '../talk/people-more.ts';
@@ -15,7 +15,7 @@ import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
 import { richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
-import { commentsOf, nameOf, photoGrid, postCard, storyPhotos, who } from './post-card.ts';
+import { commentList, commentsOf, commentsOff, COMMENTS_OFF, nameOf, photoGrid, postCard, storyPhotos } from './post-card.ts';
 import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, writer, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
 const owner = ownerOf;
@@ -92,6 +92,7 @@ function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, 
     });
   });
   if (owner(r) === me) {
+    const off = strings(stateOf(r, COMMENTS_OFF).ids, 500); add(off.includes(e.event_id) ? '댓글 다시 받기' : '이 글 댓글 끄기', async () => { await c.setState(r.id, COMMENTS_OFF, { ids: off.includes(e.event_id) ? off.filter((x) => x !== e.event_id) : [...off, e.event_id].slice(-500) }); });
     const on = r.pinned.includes(e.event_id); add(on ? '대표 글에서 빼기' : '대표 글로 고정', async () => { await c.setPinned(r.id, { pinned: on ? [] : [e.event_id] }); });
     add('하이라이트에 넣기', async () => {
       const name = field('하이라이트 이름', 40), guides = guidesOf(stateOf(r, GUIDES)); name.value = guides[0]?.title ?? '';
@@ -175,7 +176,8 @@ export function storyPage(id?: string, eventId?: string) {
         card.append(original ? link('원글 보기', href(story(source!) ? 'story' : 'board', sourceRoom, story(source!) ? '' : sourceEvent)) : h('p', {}, '원글이 삭제됐거나 아직 확인할 수 없어요.'));
       }
       const replies = commentsOf(evs, it.id), list = full ? replies : replies.slice(-2);
-      if (list.length) card.append(h('ul', { class: 'pc-comments' }, ...list.map((x) => h('li', {}, who(r, x.sender, time(x.origin_server_ts)), h('p', {}, raw(bodyOf(x).slice(0, 1000))), x.sender === me || owner(r) === me ? action('댓글 삭제', async () => { confirmAction('이 댓글을 삭제할까요?', async () => { await c.remove(r.id, x.event_id, txnId()); }); }) : null))));
+      if (list.length) card.append(commentList(c, r, evs, it.id, list, owner(r)));
+      if (full && commentsOff(r, it.id)) card.append(h('p', { class: 'muted' }, '이 글은 댓글을 받지 않아요.'));
       if (list.length < replies.length) card.append(link(`댓글 ${replies.length}개 모두 보기`, href('story', r.id, it.id)));
       return card;
     };

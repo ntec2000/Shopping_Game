@@ -9984,4 +9984,10 @@ export const shopVi: Record<string, string> = {
   "이전 글": "Bài trước",
   "다음 글": "Bài sau",
   "♥ {0} · 댓글 {1}": "♥ {0} · {1} bình luận",
+  "이 글은 댓글을 받지 않아요.": "Bài viết này đã tắt bình luận.",
+  "{0}님에게 답글": "Trả lời {0}",
+  "답글 쓰기": "Viết trả lời",
+  "이 댓글을 지울까요?": "Xóa bình luận này?",
+  "댓글 다시 받기": "Bật lại bình luận",
+  "이 글 댓글 끄기": "Tắt bình luận bài này",
 };

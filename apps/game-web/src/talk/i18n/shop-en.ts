@@ -9148,4 +9148,10 @@ export const shopEn: Record<string, string> = {
   "이전 글": "Previous post",
   "다음 글": "Next post",
   "♥ {0} · 댓글 {1}": "♥ {0} · {1} comments",
+  "이 글은 댓글을 받지 않아요.": "Comments are off for this post.",
+  "{0}님에게 답글": "Reply to {0}",
+  "답글 쓰기": "Write a reply",
+  "이 댓글을 지울까요?": "Delete this comment?",
+  "댓글 다시 받기": "Turn comments back on",
+  "이 글 댓글 끄기": "Turn off comments on this post",
 };

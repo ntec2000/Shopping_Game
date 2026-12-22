@@ -386,3 +386,7 @@ html.kd .bl-item p { margin: 0; color: var(--ink-3); display: -webkit-box; -webk
 html.kd .bl-steps { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s4); }
 html.kd .bl-step { display: grid; gap: var(--s1); min-height: 64px; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: inherit; text-decoration: none; }
 html.kd .bl-step + .bl-step, html.kd span + .bl-step { text-align: end; } html.kd .bl-step b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html.kd .bl-step small { color: var(--ink-3); }
+/* 댓글: 답글 들여쓰기, 댓글마다 작은 단추 줄, 이모티콘 한 줄 */
+html.kd .pc-comments .cm-reply { margin-inline-start: var(--s6); padding-inline-start: var(--s3); border-inline-start: 2px solid var(--line); }
+html.kd .cm-acts { display: flex; flex-wrap: wrap; gap: var(--s1); } html.kd .cm-acts .btn { min-height: 36px; padding: 0 var(--s3); font-size: .875rem; }
+html.kd .cm-emo { display: flex; flex-wrap: wrap; gap: var(--s1); } html.kd .cm-emo button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); font-size: 1.25rem; cursor: pointer; }
