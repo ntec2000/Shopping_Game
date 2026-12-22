@@ -1,0 +1,238 @@
+[
+{
+"id": "talk",
+"name": "첫 대화 보내기"
+},
+{
+"id": "post",
+"name": "모임이나 스토리에 글쓰기"
+},
+{
+"id": "comment",
+"name": "댓글 남기기"
+},
+{
+"id": "answer",
+"name": "투표, 설문, 예약에 답하기"
+},
+{
+"id": "market",
+"name": "중고 물건 올리기"
+},
+{
+"id": "work",
+"name": "할 일 끝내기, 출퇴근 적기"
+},
+{
+"id": "news",
+"name": "카드 뉴스 끝까지 보기"
+},
+{
+"id": "ai",
+"name": "AI 비서에게 묻기"
+},
+{
+"id": "card",
+"name": "명함 담기"
+},
+{
+"id": "money",
+"name": "가계부 적기"
+},
+{
+"id": "pet",
+"name": "반려동물 기록하기"
+},
+{
+"id": "friend",
+"name": "새 친구 추가하기 (QR 포함)"
+},
+{
+"id": "game",
+"name": "미니 게임 한 판 끝내기"
+},
+{
+"id": "game:reaction",
+"name": "반응 속도"
+},
+{
+"id": "game:order",
+"name": "숫자 순서"
+},
+{
+"id": "game:stroop",
+"name": "색 이름"
+},
+{
+"id": "game:simon",
+"name": "기억 패턴"
+},
+{
+"id": "game:mole",
+"name": "두더지 잡기"
+},
+{
+"id": "game:calc",
+"name": "빠른 계산"
+},
+{
+"id": "game:slide",
+"name": "슬라이드 퍼즐"
+},
+{
+"id": "game:ttt",
+"name": "틱택토"
+},
+{
+"id": "game:stop5",
+"name": "정확히 5초"
+},
+{
+"id": "game:rps",
+"name": "가위바위보"
+},
+{
+"id": "game:cashier",
+"name": "꼬마 계산원"
+},
+{
+"id": "game:stack",
+"name": "상자 쌓기"
+},
+{
+"id": "game:merge",
+"name": "숫자 합치기"
+},
+{
+"id": "game:catch",
+"name": "장바구니 받기"
+},
+{
+"id": "game:maze",
+"name": "미로 탈출"
+},
+{
+"id": "game:race3d",
+"name": "네온 레이싱"
+},
+{
+"id": "game:maze3d",
+"name": "3D 미로 굴리기"
+},
+{
+"id": "game:bowling3d",
+"name": "3D 볼링"
+},
+{
+"id": "game:darts3d",
+"name": "3D 다트"
+},
+{
+"id": "game:golf3d",
+"name": "3D 미니 골프"
+},
+{
+"id": "game:blocks",
+"name": "블록 낙하"
+},
+{
+"id": "game:snake",
+"name": "꼬리 뱀"
+},
+{
+"id": "game:breakout",
+"name": "벽돌 깨기"
+},
+{
+"id": "game:mines",
+"name": "지뢰 찾기"
+},
+{
+"id": "game:sudoku",
+"name": "스도쿠"
+},
+{
+"id": "game:flyer",
+"name": "날갯짓 비행"
+},
+{
+"id": "game:shooter",
+"name": "우주 방어"
+},
+{
+"id": "game:gems",
+"name": "보석 맞추기"
+},
+{
+"id": "game:runner",
+"name": "점프 러너"
+},
+{
+"id": "game:flood",
+"name": "색 채우기"
+},
+{
+"id": "game:2048",
+"name": "2048"
+},
+{
+"id": "game:klondike",
+"name": "솔리테어"
+},
+{
+"id": "game:freecell",
+"name": "프리셀"
+},
+{
+"id": "game:yacht",
+"name": "요트 주사위"
+},
+{
+"id": "game:navy",
+"name": "해전"
+},
+{
+"id": "game:nonogram",
+"name": "네모 로직"
+},
+{
+"id": "game:gomoku",
+"name": "오목"
+},
+{
+"id": "game:reversi",
+"name": "리버시"
+},
+{
+"id": "game:four",
+"name": "사목 잇기"
+},
+{
+"id": "game:checkers",
+"name": "체커"
+},
+{
+"id": "game:dots",
+"name": "점 잇기"
+},
+{
+"id": "game:mancala",
+"name": "만칼라"
+},
+{
+"id": "game:go9",
+"name": "바둑 9줄"
+},
+{
+"id": "game:matgo",
+"name": "맞고"
+},
+{
+"id": "game:holdem",
+"name": "텍사스 홀덤"
+},
+{
+"id": "game:chess",
+"name": "체스"
+}
+]

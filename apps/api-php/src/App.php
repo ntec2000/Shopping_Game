@@ -175,6 +175,10 @@ final class App
             if ($req->method==='POST' && preg_match('#^/v1/pay/webhook/([a-z0-9-]+)$#D',$req->path,$matches)) {
                 return [200,$this->payments()->webhook($matches[1],$req->headers,$req->rawBody)];
             }
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/today-points') {
+                if ($req->query) throw ApiError::badRequest('INVALID_REQUEST', '오늘 값만 조회할 수 있어요.');
+                return [200, (new Services\TodayPoints($this->db, $this->cfg))->today(), ['Cache-Control'=>'no-store']];
+            }
             if ($this->requireTalkLogin) $this->requireTalkSession($req);
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
@@ -290,6 +294,7 @@ final class App
     private function features(): array
     {
         $f = $this->cfg->get('features');
+        $f['todaypoints'] = (new Services\TodayPoints($this->db, $this->cfg))->enabled() ? 1 : 0;
         return array_map(fn ($v) => (int) $v === 1, is_array($f) ? $f : []);
     }
 
