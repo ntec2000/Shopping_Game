@@ -467,6 +467,13 @@ $r($buyer,'POST','/v1/mall/photos',['image'=>$jpg]);
 $check(is_file("$dir/$minePhoto"),'후기 사진 보존');
 $check($r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 1, 'text' => '또'])[0] === 403, '주문마다 한 번');
 $d = $r($other, 'GET', "/v1/mall/items/$id")[1]; $check((float) $d['product']['stars'] === 4.0 && $d['reviews'][0]['option'] === '큼' && $d['reviews'][0]['photos'] === [$minePhoto], '별점과 옵션 및 사진');
+// 후기: 쓴 사람만 지우고, 관리자는 숨기고 다시 보이게 한다(숨기면 별점에서도 빠짐)
+$rv = $d['reviews'][0]; $check(!$rv['mine'] && $r($buyer, 'GET', "/v1/mall/items/$id")[1]['reviews'][0]['mine'] === true, '내 후기 표시');
+$x1 = $r($other, 'POST', "/v1/mall/items/$id/reviews/{$rv['id']}/remove", []); $x2 = $r($seller, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", []);
+$check($x1[0] === 404 && $x2[0] === 403, '남의 후기는 못 지우고, 관리자만 숨김 ' . json_encode([$x1, $x2, $rv['id']], JSON_UNESCAPED_UNICODE));
+$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", [])[0] === 200 && $r($other, 'GET', "/v1/mall/items/$id")[1]['reviews'] === [] && (int) $r($other, 'GET', "/v1/mall/items/$id")[1]['product']['reviews'] === 0
+    && count($r($boss, 'GET', '/v1/mall/review/reviews')[1]['rows']) === 1, '관리자가 숨기면 손님에게 안 보이고 숨긴 목록에 있음');
+$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/show", [])[0] === 200 && count($r($other, 'GET', "/v1/mall/items/$id")[1]['reviews']) === 1, '다시 보이기');
 
 // 문의
 $r($buyer, 'POST', "/v1/mall/items/$id/ask", ['text' => '비밀 질문', 'secret' => true]);

@@ -136,6 +136,15 @@ final class Withdraw
         // 가게가 지워지면 그 가게의 줄·직원 기록·일 줄·광고 자리·대행 신청도 지운다
         foreach (['kg_mall_queue', 'kg_mall_staff_log', 'kg_mall_jobs', 'kg_ad_slots', 'kg_ad_agency'] as $t) $this->db->run("DELETE x FROM $t x JOIN kg_mall_shops s ON s.id = x.shop_id WHERE s.owner_id = ?", [$u]);
         $this->db->run('UPDATE kg_mall_staff_log SET user_id = ? WHERE user_id = ?', [Game::uuid(), $u]);
+        // 다른 가게의 직원이었다면 그 가게 정보에서 내 톡 아이디를 뺀다
+        foreach ($this->db->all('SELECT matrix_user_id m FROM kg_matrix_accounts WHERE user_id = ?', [$u]) as $mx) {
+            $needle = '%' . addcslashes(json_encode($mx['m'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '%_\\') . '%';
+            foreach ($this->db->all('SELECT id, data FROM kg_mall_shops WHERE data LIKE ? FOR UPDATE', [$needle]) as $s) {
+                $d = json_decode($s['data'], true); if (!is_array($d) || !in_array($mx['m'], $d['staff'] ?? [], true)) continue;
+                $d['staff'] = array_values(array_filter($d['staff'], fn ($x) => $x !== $mx['m']));
+                $this->db->run('UPDATE kg_mall_shops SET data = ? WHERE id = ?', [json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $s['id']]);
+            }
+        }
         foreach (['kg_charged.uid','kg_pay_orders.uid','kg_stream_bids.bidder','kg_stream_sales.owner_id','kg_stream_sales.leader','kg_clicks.uid'] as $field) {
             [$table,$col]=explode('.',$field);
             $this->db->run("UPDATE $table SET $col=? WHERE $col=?",[$alias,$u]);

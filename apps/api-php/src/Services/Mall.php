@@ -17,7 +17,7 @@ final class Mall
     private const LEGAL = ['sellerType', 'name', 'owner', 'bizNo', 'mailOrderNo', 'address'];
     private const PHOTOS_A_DAY = 200;
     private const ITEMS = 200;
-    private const ITEM = 'SELECT i.*, (SELECT COUNT(*) FROM kg_mall_reviews WHERE item_id = i.id) reviews, (SELECT AVG(stars) FROM kg_mall_reviews WHERE item_id = i.id) stars FROM kg_mall_items i';
+    private const ITEM = 'SELECT i.*, (SELECT COUNT(*) FROM kg_mall_reviews WHERE item_id = i.id AND hidden = 0) reviews, (SELECT AVG(stars) FROM kg_mall_reviews WHERE item_id = i.id AND hidden = 0) stars FROM kg_mall_items i';
     /** 톡 앱의 관리자 목록 파일 (talk-handles/admins.json). 비우면 아무도 입점을 승인하지 못한다 */
     public string $adminsFile = '';
 
@@ -52,7 +52,7 @@ final class Mall
         }
         $option = self::searchText($query['option'] ?? '');
         $sql = "SELECT i.id, i.shop_id, i.status, i.data, '[]' page, i.sold, i.created_at, r.n reviews, r.s stars FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED'
-            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' $filter ORDER BY $order LIMIT 500";
+            LEFT JOIN (SELECT item_id, COUNT(*) n, AVG(stars) s FROM kg_mall_reviews WHERE hidden = 0 GROUP BY item_id) r ON r.item_id = i.id WHERE i.status = 'open' $filter ORDER BY $order LIMIT 500";
         $items = [];
         // MariaDB 10.4. Check option and stock on the same variant before limiting results.
         for ($offset=0; count($items)<500; $offset+=500) {
@@ -79,9 +79,9 @@ final class Mall
     {
         $this->talkId($uid);
         [$row, $shop] = $this->seen($uid, $id); $owner = $shop['owner_id'] === $uid;
-        $reviews = $this->db->all('SELECT r.*, w.nickname FROM kg_mall_reviews r LEFT JOIN kg_reward_wallets w ON w.user_id = r.user_id WHERE r.item_id = ? ORDER BY r.created_at DESC LIMIT 100', [$id]);
+        $reviews = $this->db->all('SELECT r.*, w.nickname FROM kg_mall_reviews r LEFT JOIN kg_reward_wallets w ON w.user_id = r.user_id WHERE r.item_id = ? AND r.hidden = 0 ORDER BY r.created_at DESC LIMIT 100', [$id]);
         return ['product' => $this->publicItem($row), 'shop' => $this->customerShop($shop),
-            'reviews' => array_map(fn ($r) => ['id' => hash('crc32b', $r['order_id']), 'name' => $r['nickname'] ?? '손님', 'stars' => (int) $r['stars'], 'text' => $r['text'], 'photos' => json_decode($r['photos_json'] ?? '[]', true), 'option' => $r['opt'], 'at' => Db::dtToMs($r['created_at'])], $reviews),
+            'reviews' => array_map(fn ($r) => ['id' => hash('crc32b', $r['order_id']), 'name' => $r['nickname'] ?? '손님', 'stars' => (int) $r['stars'], 'text' => $r['text'], 'photos' => json_decode($r['photos_json'] ?? '[]', true), 'option' => $r['opt'], 'at' => Db::dtToMs($r['created_at']), 'mine' => $r['user_id'] === $uid], $reviews),
             'asks' => $this->asks('a.item_id = ?', $id, $uid, $owner), 'canReview' => !$owner && $this->reviewable($uid, $id) !== null];
     }
 
@@ -123,6 +123,28 @@ final class Mall
         }
         $this->db->run('INSERT INTO kg_mall_reviews (order_id, item_id, user_id, stars, text, opt, photos_json) VALUES (?, ?, ?, ?, ?, ?, ?)', [$from[0], $id, $uid, $stars, $text, $from[1], self::json($photos)]);
         return ['ok' => true];
+    }
+
+    /** 내가 쓴 후기 지우기. id는 화면에 보인 후기 번호 */
+    public function removeReview(string $uid, string $item, string $rid): array
+    {
+        foreach ($this->db->all('SELECT order_id FROM kg_mall_reviews WHERE item_id = ? AND user_id = ?', [$item, $uid]) as $r)
+            if (hash('crc32b', $r['order_id']) === $rid) { $this->db->run('DELETE FROM kg_mall_reviews WHERE order_id = ? AND item_id = ? AND user_id = ?', [$r['order_id'], $item, $uid]); return ['ok' => true]; }
+        throw ApiError::notFound('후기를 찾지 못했어요');
+    }
+    /** 관리자: 후기 숨기기·다시 보이기(지우지 않는다). 숨긴 후기 목록도 본다 */
+    public function hideReview(string $uid, string $item, string $rid, bool $hide): array
+    {
+        $this->admin($uid);
+        foreach ($this->db->all('SELECT order_id FROM kg_mall_reviews WHERE item_id = ?', [$item]) as $r)
+            if (hash('crc32b', $r['order_id']) === $rid) { $this->db->run('UPDATE kg_mall_reviews SET hidden = ? WHERE order_id = ? AND item_id = ?', [(int) $hide, $r['order_id'], $item]); return ['ok' => true]; }
+        throw ApiError::notFound('후기를 찾지 못했어요');
+    }
+    public function hiddenReviews(string $uid): array
+    {
+        $this->admin($uid);
+        return ['rows' => array_map(fn ($r) => ['item' => $r['item_id'], 'id' => hash('crc32b', $r['order_id']), 'stars' => (int) $r['stars'], 'text' => $r['text'], 'at' => Db::dtToMs($r['created_at'])],
+            $this->db->all('SELECT item_id, order_id, stars, text, created_at FROM kg_mall_reviews WHERE hidden = 1 ORDER BY created_at DESC LIMIT 200'))];
     }
 
     /** 매장에서 돈을 내는 주문. App의 지갑 잠금(멱등 트랜잭션) 안에서 부른다 */
@@ -791,11 +813,12 @@ final class Mall
 
     /** 재고를 뺀다 (음수면 돌려놓는다). 없는 옵션이거나 모자라면 null, 되면 옵션 추가 금액 */
     /** $place: 그 장소에서만 빼거나(주문) 그 장소로 돌려놓는다(취소). 없으면 앞 장소부터 빼고 첫 장소로 돌려놓는다 */
-    private static function take(array &$p, string $key, int $qty, ?string $place = null, bool $places = true): ?int
+    /** $hold: 묶어 둔 수를 빼고 볼지(장소별 재고 스위치). 장소별 수는 스위치와 상관없이 늘 함께 빼고 더해 재고와 어긋나지 않는다 */
+    private static function take(array &$p, string $key, int $qty, ?string $place = null, bool $hold = true): ?int
     {
         if (!$p['variants']) {
-            if ($key !== '' || $p['stock'] - ($qty > 0 && $places ? (int) ($p['hold'] ?? 0) : 0) < $qty) return null;
-            if ($places && !empty($p['places'])) { // 판 것은 앞 장소부터 빼고, 돌려받은 것은 첫 장소에 넣는다(받을 매장을 고른 주문은 그 매장)
+            if ($key !== '' || $p['stock'] - ($qty > 0 && $hold ? (int) ($p['hold'] ?? 0) : 0) < $qty) return null;
+            if (!empty($p['places'])) { // 판 것은 앞 장소부터 빼고, 돌려받은 것은 첫 장소에 넣는다(받을 매장을 고른 주문은 그 매장)
                 $i = $place === null ? null : array_search($place, array_column($p['places'], 'name'), true);
                 if ($place !== null && $i === false) { if ($qty > 0) return null; $i = 0; }
                 if ($i !== null) { if ($qty > 0 && $p['places'][$i]['qty'] < $qty) return null; $p['places'][$i]['qty'] = min(99_999, $p['places'][$i]['qty'] - $qty); }

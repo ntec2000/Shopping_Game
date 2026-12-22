@@ -235,7 +235,7 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
@@ -408,6 +408,10 @@ final class App
             ['POST', '#^/v1/mall/items/(\w{1,20})/remove$#D', fn ($u, $k, $a) => $this->mall->removeItem($u, $a)],
             ['POST', '#^/v1/mall/items/(\w{1,20})/ask$#D', fn ($u, $k, $a) => $this->mall->ask($u, $a, $body())],
             ['POST', '#^/v1/mall/items/(\w{1,20})/review$#D', fn ($u, $k, $a) => $this->mall->review($u, $a, $body())],
+            ['POST', '#^/v1/mall/items/(\w{1,20})/reviews/([a-f0-9]{8})/remove$#D', fn ($u, $k, $a, $b) => $this->mall->removeReview($u, $a, $b)],
+            ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/hide$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, true)],
+            ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/show$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, false)],
+            ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
             ['POST', '#^/v1/mall/asks/(\w{1,20})/answer$#D', fn ($u, $k, $a) => $this->mall->answer($u, $a, $body())],
             ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
             ['GET', '#^/v1/mall/queue$#D', fn ($u) => $this->queue->list($u)],

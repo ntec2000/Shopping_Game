@@ -10,13 +10,13 @@ if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('�
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
 $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
-    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1,'adslots'=>1,'adagency'=>1]]));
+    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1,'adslots'=>1,'adagency'=>1,'activity'=>1,'actevents'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
     if ($worker==='pay') $app->gateway=TestGateway::select('dev','test',true,'',['HTTP_HOST'=>'localhost','REMOTE_ADDR'=>'127.0.0.1']);
     while(microtime(true)<(float)$start) usleep(1000);
-    [$status,$response]=$app->handle(new Request('POST','/v1/'.$route,['authorization'=>"Bearer dev-$who",'idempotency-key'=>bin2hex(random_bytes(12))],base64_decode($payload)));
+    [$status,$response]=$app->handle(new Request('POST','/v1/'.$route,['authorization'=>"Bearer dev-$who",'idempotency-key'=>bin2hex(random_bytes(12))],str_replace('"ref":"rand"','"ref":"'.bin2hex(random_bytes(16)).'"',base64_decode($payload))));
     echo json_encode([$status,$response]);exit;
 }
 function race(string $type,array $users,string $route,array $body):array {
@@ -156,6 +156,9 @@ $db->run('UPDATE kg_ad_slots SET day=? WHERE id=?',[$today,$sl['id']]);
 $top=array_values(array_filter(ask($u,'ads')['ads'],fn($a)=>str_starts_with($a['id'],'slot-'))); ok(count($top)===1&&$top[0]['title']==='골목 빵집'&&str_starts_with($top[0]['href'],'#/mall?shop='));
 ask($u,"mall/ads/slots/{$sl['id']}/cancel",[],404);
 $db->run("UPDATE kg_ad_slots SET state='canceled'");
+// 활동 포인트를 한꺼번에 보내도 1분 한도(10P짜리는 3번)를 넘지 않는다
+$paid=array_filter(race('evt',array_fill(0,8,$u),'activity/event',['kind'=>'media','ref'=>'rand']),fn($x)=>$x[0]===200&&$x[1]['credited']>0);
+ok(count($paid)===3);
 // 광고 대행 신청: 신청 → 관리자 확인 → 진행 → 끝, 돈 없음
 ask($u,'mall/ads/agency',['goal'=>'money'],422); ask($u,'mall/ads/agency',['goal'=>'visit','memo'=>'바카라 홍보'],422);
 $ag=ask($u,'mall/ads/agency',['goal'=>'visit','memo'=>' 점심 손님을 늘리고 싶어요 ']); ok($ag['state']==='received'&&$ag['memo']==='점심 손님을 늘리고 싶어요');
