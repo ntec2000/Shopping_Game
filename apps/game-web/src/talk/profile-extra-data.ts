@@ -29,6 +29,7 @@ export async function savePublicProfile(c: MatrixClient, content: Record<string,
   const src = obj(content.look ?? obj(c.me?.extra).look), at = src.at;
   if (Object.keys(src).length) Object.assign(value, { look: { ...readLook(src), ...(typeof at === 'number' && Number.isSafeInteger(at) && { at }) } });
   if ((content.nosuggest ?? obj(c.me?.extra).nosuggest) === true) Object.assign(value, { nosuggest: true }); // 추천 친구에 나를 보이지 않기
+  const all = content.suggestAll ?? obj(c.me?.extra).suggestAll; if (typeof all === 'boolean') Object.assign(value, { suggestAll: all }); // 가입한 모든 회원의 추천에 보이기(직접 고른 것만)
   await c.setProfileExtra(value);
   await c.setAccount(PUBLIC_PROFILE, value);
   await c.setStatus('');

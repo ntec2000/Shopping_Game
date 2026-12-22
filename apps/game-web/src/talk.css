@@ -295,3 +295,7 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .k-new { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--lime); color: var(--on-lime, #000); font-size: .75rem; vertical-align: 2px; }
 .k-book__go { min-height: 56px; font-size: 1.0625rem; }
 .talk-newbie { white-space: nowrap; margin-left: .3em; }
+/* 긴 방 이름은 이름만 줄이고 표시·인원·시간은 늘 보이게 */
+.talk-rooms .talk-row__t { grid-template-columns: minmax(0, 1fr); }
+.talk-rooms .talk-row__t b { min-width: 0; }
+.talk-rooms .talk-row__t b > :not(:first-child), .talk-rooms .talk-row__m { flex: none; white-space: nowrap; }

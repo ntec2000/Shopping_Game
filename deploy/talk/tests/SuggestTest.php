@@ -23,7 +23,7 @@ $http = function ($method, $url, $tok, $body) use (&$users, &$data, &$profiles, 
     }
     if (str_ends_with($path, '/accountdata')) {
         $id = rawurldecode(basename(dirname($path)));
-        return isset($data[$id]) ? [200, ['global' => $data[$id]]] : [404, null];
+        return isset($data[$id]) ? [200, ['account_data' => ['global' => $data[$id], 'rooms' => []]]] : [404, null];
     }
     $id = rawurldecode(basename($path));
     if (str_starts_with($path, '/_matrix/client/v3/profile/')) {
@@ -86,12 +86,32 @@ try {
         && count(array_filter($calls, fn ($p) => str_ends_with($p, '/accountdata'))) === 1001, '100명씩 10쪽·최대 1000명');
     foreach ($listed as $u) $data[$u['name']]['com.kkakkabatalk.friends']['friends'][$me] = [];
     $check($run('added') === [200, ['ids' => array_column(array_slice($listed, 0, 50), 'name')]], '반환 최대 50명');
-    foreach (['suggest' => 60, 'added' => 20] as $kind => $limit) {
+    // 가입 회원: 직접 켠 사람만(서버 파일), 친구·내가 차단·나를 차단·탈퇴·정지 제외, 20명씩, 사진·이름만
+    $reset(); $mem = fn ($from = '0') => $run('members', $from);
+    $on = fn ($who, $show) => (new Suggest($cfg, function ($m, $u, $t, $b) use ($http, $who) { $r = $http($m, $u, $t, $b); return str_ends_with((string) parse_url($u, PHP_URL_PATH), '/whoami') ? [200, ['user_id' => $who]] : $r; }))->handle('members', 'POST', $headers, json_encode(['show' => $show]), 10000);
+    $check($mem() === [200, ['people' => [], 'next' => null]], '아무도 켜지 않으면 비어 있음');
+    $check($on($a, true) === [200, ['show' => true]] && $on($b, true)[0] === 200 && $on($c, true)[0] === 200 && $on($me, true)[0] === 200, '켜기 저장');
+    $users[$a]['displayname'] = '가'; $users[$a]['avatar_url'] = 'mxc://example.test/abc'; $users[$b]['avatar_url'] = 'https://evil.test/x.png';
+    $check($mem() === [200, ['people' => [['id' => $a, 'name' => '가', 'avatar' => 'mxc://example.test/abc'], ['id' => $b, 'name' => '', 'avatar' => null], ['id' => $c, 'name' => '', 'avatar' => null]], 'next' => null]], '켠 회원만, 나는 빼기, 사진 주소 검사');
+    $on($b, false); $check(array_column($mem()[1]['people'], 'id') === [$a, $c], '끄면 빠짐');
+    $data[$me]['com.kkakkabatalk.friends']['friends'][$a] = []; $data[$c]['m.ignored_user_list']['ignored_users'][$me] = [];
+    $check($mem()[1]['people'] === [], '친구·나를 차단 제외');
+    unset($data[$me]['com.kkakkabatalk.friends'], $data[$c]['m.ignored_user_list']); $data[$me]['m.ignored_user_list']['ignored_users'][$a] = []; $users[$c]['suspended'] = true;
+    $check($mem()[1]['people'] === [], '내가 차단·정지 제외');
+    foreach (['-1', 'x', '01', '1234567', ''] as $bad) $check($mem($bad)[0] === 400, '잘못된 위치 400');
+    foreach (['', '{}', '{"show":1}', '{"show":true,"x":1}', '[true]'] as $bad) $check((new Suggest($cfg, $http))->handle('members', 'POST', $headers, $bad, 10000)[0] === 400, '잘못된 켜기 본문 400');
+    $check((new Suggest($cfg, $http))->handle('members', 'POST', ['origin' => 'other'] + $headers, '{"show":true}', 10000)[0] === 403, '켜기는 같은 출처만');
+    $reset(); foreach (glob($dir . '/*') ?: [] as $f) unlink($f);
+    for ($i = 0; $i < 30; $i++) { $id = '@m' . sprintf('%02d', $i) . ':example.test'; $users[$id] = ['name' => $id, 'deactivated' => false]; $data[$id] = []; $on($id, true); }
+    foreach (glob($dir . '/suggest-*') ?: [] as $f) if (!str_contains($f, 'suggest-all')) unlink($f);
+    $r1 = $mem(); $r2 = $mem((string) $r1[1]['next']);
+    $check(count($r1[1]['people']) === 20 && $r1[1]['next'] === 20 && count($r2[1]['people']) === 10 && $r2[1]['next'] === null, '20명씩, 다음 위치');
+    foreach (['suggest' => 60, 'added' => 20, 'members' => 20] as $kind => $limit) {
         $reset();
-        for ($i = 0; $i < $limit; $i++) $check($run($kind)[0] === 200, '시간 한도 안 허용');
-        $check($run($kind)[0] === 429, '시간 한도 초과 429');
-        $check($run($kind, null, null, 13599)[0] === 429, '정각 변경으로 한도 우회 불가');
-        $check($run($kind, null, null, 13600)[0] === 200, '3600초 뒤 다시 허용');
+        for ($i = 0; $i < $limit; $i++) $check($run($kind, $kind === 'members' ? '0' : null)[0] === 200, '시간 한도 안 허용');
+        $check($run($kind, $kind === 'members' ? '0' : null)[0] === 429, '시간 한도 초과 429');
+        $check($run($kind, $kind === 'members' ? '0' : null, null, 13599)[0] === 429, '정각 변경으로 한도 우회 불가');
+        $check($run($kind, $kind === 'members' ? '0' : null, null, 13600)[0] === 200, '3600초 뒤 다시 허용');
     }
 } finally {
     foreach (glob($dir . '/*') ?: [] as $f) unlink($f);

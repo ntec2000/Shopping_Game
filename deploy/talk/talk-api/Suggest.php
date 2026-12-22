@@ -20,7 +20,7 @@ final class Suggest
     public function handle(string $kind, string $method, array $headers, string $body, int $now): array
     {
         try {
-            if (!in_array($kind, ['suggest', 'added'], true) || $method !== ($kind === 'suggest' ? 'POST' : 'GET')) return self::error(405, 'METHOD_NOT_ALLOWED');
+            if (!in_array($kind, ['suggest', 'added', 'members'], true) || ($method !== ($kind === 'suggest' ? 'POST' : 'GET') && !($kind === 'members' && $method === 'POST'))) return self::error(405, 'METHOD_NOT_ALLOWED');
             // 같은 출처 GET은 Origin이 없을 수 있다. POST와 명시된 Origin은 기존 방식으로 검사한다.
             if (($method === 'POST' || isset($headers['origin'])) && ($headers['origin'] ?? '') !== ($this->cfg['origin'] ?? null)) return self::error(403, 'FORBIDDEN_ORIGIN');
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return self::error(401, 'UNAUTHORIZED');
@@ -41,6 +41,7 @@ final class Suggest
             }
             $mine = $this->account($me);
             if ($mine === null) throw new \RuntimeException('MATRIX');
+            if ($kind === 'members') return $this->members($me, $mine, $method, $body);
             $friends = self::friends($mine); $ids = []; $seen = [];
             // 전체 역색인이 없다. 회원을 100명씩 최대 1,000명만 보므로 이후 회원은 누락될 수 있다.
             for ($from = 0; $from < 1000; $from += 100) {
@@ -63,6 +64,38 @@ final class Suggest
         }
     }
 
+    /** '가입한 모든 회원 추천에 나를 보이기'를 직접 켠 사람 목록(서버 파일). POST로 켜고 끄고, GET은 40명씩 살펴 최대 20명.
+     *  사진·이름만 준다. 전화번호는 없다. 친구·서로 차단·탈퇴·정지는 뺀다 */
+    private function members(string $me, array $mine, string $method, string $body): array
+    {
+        if ($method === 'POST') {
+            $q = strlen($body) <= 200 ? json_decode($body) : null;
+            if (!$q instanceof \stdClass || count(get_object_vars($q)) !== 1 || !is_bool($q->show ?? null)) return self::error(400, 'BAD_REQUEST');
+            LocalHttp::store($this->cfg['rateDir'], 'suggest-all', [], function (array $all) use ($me, $q): array { if ($q->show) $all[$me] = 1; else unset($all[$me]); return $all; });
+            return [200, ['show' => $q->show]];
+        }
+        if (preg_match('/^(0|[1-9][0-9]{0,5})$/D', $body) !== 1) return self::error(400, 'BAD_REQUEST');
+        $all = array_keys(LocalHttp::store($this->cfg['rateDir'], 'suggest-all', [], fn (array $a): array => $a)); sort($all, SORT_STRING);
+        $ignored = $mine['m.ignored_user_list']['ignored_users'] ?? [];
+        $skip = self::friends($mine) + (is_array($ignored) ? $ignored : []);
+        $out = []; $at = (int) $body; $i = $at;
+        for (; $i < count($all) && $i < $at + 40 && count($out) < 20; $i++) {
+            $id = $all[$i];
+            if (!self::valid($id) || $id === $me || array_key_exists($id, $skip)) continue;
+            [$s, $u] = $this->get('/_synapse/admin/v2/users/' . rawurlencode($id));
+            if ($s === 404) continue;
+            if ($s !== 200 || ($u['name'] ?? null) !== $id) throw new \RuntimeException('MATRIX');
+            if (!in_array($u['deactivated'] ?? null, [false, 0], true) || !empty($u['locked']) || !empty($u['suspended'])) continue;
+            $data = $this->account($id);
+            $theirs = $data['m.ignored_user_list']['ignored_users'] ?? [];
+            if ($data === null || !is_array($theirs) || array_key_exists($me, $theirs)) continue;
+            $face = $u['avatar_url'] ?? null;
+            $out[] = ['id' => $id, 'name' => mb_substr(is_string($u['displayname'] ?? null) ? $u['displayname'] : '', 0, 40),
+                'avatar' => is_string($face) && preg_match('#^mxc://[A-Za-z0-9.\-:]+/[A-Za-z0-9_\-]+$#D', $face) === 1 ? $face : null];
+        }
+        return [200, ['people' => $out, 'next' => $i < count($all) ? $i : null]];
+    }
+
     private function eligible(string $id, string $me, string $token, ?array $data = null): bool
     {
         [$s, $u] = $this->get('/_synapse/admin/v2/users/' . rawurlencode($id));
@@ -75,7 +108,8 @@ final class Suggest
         if (!is_array($ignored)) throw new \RuntimeException('MATRIX');
         if (array_key_exists($me, $ignored)) return false;
         [$s, $p] = $this->get('/_matrix/client/v3/profile/' . rawurlencode($id), $token);
-        if ($s === 404 || $s === 403) return false;
+        if ($s === 404) return false;
+        if ($s === 403) return true; // 같은 방이 없어 프로필을 못 볼 때(서버 설정). 끈 표시를 알 수 없으니 막지 않는다
         if ($s !== 200 || !is_array($p)) throw new \RuntimeException('MATRIX');
         $public = $p['com.kkakkabatalk.profile_public'] ?? [];
         if (!is_array($public)) return false;
@@ -86,8 +120,9 @@ final class Suggest
     {
         [$s, $r] = $this->get('/_synapse/admin/v1/users/' . rawurlencode($id) . '/accountdata');
         if ($s === 404) return null;
-        if ($s !== 200 || !is_array($r['global'] ?? null)) throw new \RuntimeException('MATRIX');
-        return $r['global'];
+        $g = $r['account_data']['global'] ?? null; // Synapse 관리 API는 account_data 안에 global을 준다
+        if ($s !== 200 || !is_array($g)) throw new \RuntimeException('MATRIX');
+        return $g;
     }
 
     private static function friends(array $data): array
@@ -109,6 +144,7 @@ final class Suggest
         LocalHttp::store($this->cfg['rateDir'], 'suggest-' . hash('sha256', $kind . ':' . $me), [], function (array $times) use ($kind, $now, &$allowed): array {
             foreach ($times as $t) if (!is_int($t)) throw new \RuntimeException('STORAGE');
             $times = array_values(array_filter($times, fn ($t) => $t > $now - 3600));
+            // members도 시간당 20번: 한 번에 20명까지라 회원 전체를 한꺼번에 받지 못한다
             if (count($times) < ($kind === 'suggest' ? 60 : 20)) { $times[] = $now; $allowed = true; }
             return $times;
         });

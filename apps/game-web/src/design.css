@@ -23,7 +23,7 @@ html.kd {
 
 /* 톡 */
 .kd .k .talk-filter { min-height: 44px; background: #fff; } .kd .k .talk-filter[aria-pressed=true] { background: var(--deep); }
-.kd .talk-rooms { padding: 4px 12px; border-radius: 22px; background: #fff; } .kd .k .talk-list-entry > .icon-btn { background: #fff; }
+.kd ul.talk-list.talk-rooms { padding: 4px 12px; border-radius: 22px; background: #fff; } .kd .k .talk-list-entry > .icon-btn { background: #fff; }
 .kd .talk-kind { background: var(--surface-2); } .kd .talk-kind[data-k=one] { background: #fce4ee; color: #9d174d; } .kd .talk-kind[data-k=team] { background: #e5e9ff; color: #3730a3; }
 .kd .talk-kind[data-k=ask] { background: #e0f2fe; color: #075985; } .kd .talk-kind[data-k=deal] { background: var(--lime-wash); color: var(--deep); } .kd .talk-kind[data-k=truck] { background: var(--warm); color: var(--warm-ink); } .kd .talk-kind[data-k=group] { background: #e7f6ec; color: #166534; }
 .talk-noad { margin: 2px 2px 10px; color: var(--ink-2); font-size: .8125rem; line-height: 1.45; }
@@ -50,7 +50,7 @@ html.kd {
 /* 어두운 덩어리였던 아래 막대와 회사 정보는 흰 바탕이라 글자색을 되돌린다 */
 html.kd :is(.xf, .tabbar) { --ink: #101010; --ink-2: #4a4a50; --ink-3: #5c5c63; --lime-ink: #1b1b1e; --surface: #fff; --surface-2: #ececea; --line: #e2e2de; color: var(--ink); }
 html.kd .k[data-tab] { --bg: var(--theme-bg, #f4f4f1); --surface-2: #ececea; background: var(--bg); }
-.kd .talk-strip, .kd .xbar__tick-host { --kg-news-tag-fg: #fff; }
+.kd .talk-strip, .kd .xbar__tick-host { --kg-news-tag-fg: #101010; } /* 연두 위에는 검은 글자 */
 
 /* 홈 */
 .kd .k-shop > .d-town-w { margin: -14px -16px 14px; padding: 0 16px 12px; background: #fff; } .kd .d-town { margin: 0; background: var(--surface-2); }

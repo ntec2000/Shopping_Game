@@ -20,7 +20,8 @@ function suggestEndpoint(string $kind): void
     if (!isset($headers['authorization']) && function_exists('apache_request_headers')) {
         foreach (apache_request_headers() as $k => $v) if (strtolower($k) === 'authorization') $headers['authorization'] = (string) $v;
     }
-    $body = $kind === 'suggest' ? (string) file_get_contents('php://input', false, null, 0, 16001) : '';
+    $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+    $body = $kind === 'suggest' || ($kind === 'members' && $post) ? (string) file_get_contents('php://input', false, null, 0, 16001) : ($kind === 'members' ? substr((string) ($_GET['from'] ?? '0'), 0, 8) : '');
     [$status, $res] = (new Suggest($cfg))->handle($kind, $_SERVER['REQUEST_METHOD'] ?? 'GET', $headers, $body, time());
     http_response_code($status);
     echo json_encode($res, JSON_UNESCAPED_UNICODE);

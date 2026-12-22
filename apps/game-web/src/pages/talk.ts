@@ -157,7 +157,8 @@ export function friendsPage(): Page {
   const search = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디로 찾기', autocomplete: 'off' }), people = h('div', {});
   const lead = h('button', { class: 'k-me', type: 'button', title: '내 프로필', onclick: () => { if (client) openProfile(client); } }, '친구');
   const pickBook = async () => { const c = client; if (c) (await import('../talk/phonebook.ts')).openPhonebook(c, true); };
-  const book = h('div', {}); let bookFor = ''; // 내 연락처 목록은 한 번 만들어 두고 연락처를 다시 맞추면 스스로 고친다
+  const book = h('div', {}); let bookFor = '';
+  const top = h('div', {}); let topFor = ''; // 친구 탭 위쪽 추천 친구(한 번 만들어 두고 10분마다 새로) // 내 연락처 목록은 한 번 만들어 두고 연락처를 다시 맞추면 스스로 고친다
   const tools = [findTool(search, '친구 찾기', () => search.dispatchEvent(new Event('input'))), iconBtn(icUserPlus, '친구 추가', () => { if (client) openAddFriend(client); })], ad = adTop(0);
   const shut = new Set(['hidden', 'blocked']); // 접어 둔 묶음
   const part = (key: string, title: string, ...body: (HTMLElement | null)[]) => {
@@ -167,6 +168,7 @@ export function friendsPage(): Page {
   const page = talkPage('친구', (c) => {
     if (bookFor !== c.session.userId) { bookFor = c.session.userId; void import('../talk/phone-sync.ts').then((x) => set(book, x.bookSection(c, () => void pickBook()))); }
     if (preset) { openAddFriend(c, preset); preset = ''; }
+    if (topFor !== c.session.userId) { topFor = c.session.userId; void import('../talk/suggest.ts').then((x) => { void x.topSuggest(c, top); x.askShowAll(c); }); }
     const me = c.session.userId, friends = new Map<string, { name: string; avatar?: string }>();
     for (const r of c.rooms.values()) if (!r.invite) for (const id of others(r, me)) friends.set(id, r.members[id]!);
     set(lead, avatar(c.me.name, c.me.avatar, me), h('span', {}, raw(c.me.name)));
@@ -183,6 +185,7 @@ export function friendsPage(): Page {
       const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
       const favs = mine.filter((f) => f.fav), rest = sortBy(mine.filter((f) => !f.fav), data), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, peek(c, f.id).status || shortId(f.id, me)))), fresh = q ? [] : mine.filter((f) => peek(c, f.id).at);
       set(people, !q && routeOn('#/ai') ? h('ul', { class: 'talk-list' }, h('li', {}, h('a', { class: 'talk-row', href: '#/ai' }, h('span', { class: 'talk-short', 'aria-hidden': 'true' }, 'AI'), h('span', { class: 'talk-row__t' }, h('b', {}, '까까바 AI'), h('small', {}, 'AI가 답해요. 앱 쓰는 법, 포인트, 메뉴를 물어보세요'))))) : null, fresh.length ? part('news', `업데이트한 프로필 ${fresh.length}`, h('div', { class: 'k-news' }, ...fresh.map((f) => h('button', { type: 'button', onclick: () => openPerson(c, f.id, f.name, friends.get(f.id)?.avatar) }, avatar(f.name, friends.get(f.id)?.avatar, f.id), h('span', {}, raw(f.name)))))) : null, favs.length ? part('fav', `즐겨찾기 ${favs.length}`, rowsOf(favs)) : null, q ? null : news(), part('all', `친구 ${rest.length}`, rest.length > 1 && !q ? h('div', { class: 'k-sort', role: 'group', 'aria-label': '친구 순서' }, ...([['name', '가나다순'], ['added', '추가순']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((byAdded() ? 'added' : 'name') === k), onclick: () => { localStorage.setItem('kkb-fsort', k); drawList(); } }, n))) : null, rest.length ? rowsOf(rest) : q ? h('p', { class: 'muted' }, '찾는 친구가 없어요.') : h('div', { class: 'talk-hello' }, h('p', {}, favs.length ? '다른 친구도 불러 보세요.' : '친구를 추가하면 여기에 모여요.'), actBtn('아이디로 추가', 'btn--sm', async () => openAddFriend(c)), actBtn('내 QR 보여 주기', 'btn--sm btn--ghost', async () => openMyQr(me)))),
+        q ? null : top,
         !q ? h('ul', { class: 'talk-list' }, h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => void import('../talk/suggest.ts').then((x) => x.openSuggest(c)) }, h('span', { class: 'talk-short', 'aria-hidden': 'true' }, '+'), h('span', { class: 'talk-row__t' }, h('b', {}, maybe.length + bookN ? `추천 친구 ${maybe.length + bookN}` : '추천 친구'), h('small', {}, bookN ? tr('연락처에 있는 친구 {0}명').replace('{0}', String(bookN)) : maybe.length ? tr(maybe[0]!.why) : '숨기거나 지운 친구도 다시 추가할 수 있어요'))))) : null,
         met.length ? part('met', `대화한 사람 ${met.length}`, h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, shortId(id, me))))) : null,
         hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
