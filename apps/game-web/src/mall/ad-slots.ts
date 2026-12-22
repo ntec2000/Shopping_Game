@@ -44,7 +44,7 @@ export function agencyBox(): HTMLElement {
     set(box, h('h3', {}, '광고 대행 신청'), h('p', { class: 'muted' }, '광고를 어떻게 할지 관리자와 함께 정해요. 신청하면 관리자가 확인하고 진행 상태를 알려 드려요. 돈은 받지 않아요.'),
       open ? null : h('label', { class: 'field' }, '바라는 것', goal), open ? null : h('label', { class: 'field' }, '바라는 점 (선택)', memo),
       open ? null : btn('신청하기', 'btn--block', async () => { if (risky(memo.value)) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.'); await api.raw('POST', '/v1/mall/ads/agency', { goal: goal.value, memo: memo.value }); memo.value = ''; toast('신청했어요. 관리자가 확인하면 상태가 바뀌어요.'); await load(); }),
-      requests.length ? h('ul', { class: 'ml-lines' }, ...requests.map((r) => h('li', {}, h('div', {}, h('b', {}, tr(GOAL[r.goal] ?? r.goal)), h('small', {}, tr(AG[r.state] ?? r.state), raw(` · ${r.at.slice(0, 10)}`), r.note ? raw(` · ${r.note}`) : null)),
+      requests.length ? h('ul', { class: 'ml-lines' }, ...requests.map((r) => h('li', {}, h('div', {}, h('b', {}, tr(GOAL[r.goal] ?? r.goal)), h('small', {}, tr(AG[r.state] ?? r.state), raw(` · ${new Date(r.at.replace(' ', 'T') + 'Z').toLocaleDateString()}`), r.note ? raw(` · ${r.note}`) : null)),
         ['received', 'reviewing'].includes(r.state) ? btn('취소', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/agency/${r.id}/cancel`, {}); toast('취소했어요.'); await load(); }) : null))) : null);
   };
   void load().catch(() => box.remove()); return box;
