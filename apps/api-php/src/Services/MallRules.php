@@ -190,6 +190,8 @@ final class MallRules
         $t = $o['t'] ?? null; $s = fn (string $k, int $n) => self::text($o[$k] ?? '', $n); $align = self::pick($o['align'] ?? null, ['left', 'center']);
         $pairs = function (string $k, int $n, int $a, int $b) use ($o): array { $r = []; foreach (self::rows($o[$k] ?? [], $n) as $x) if (is_array($x)) $r[] = [self::text($x[0] ?? '', $a), self::text($x[1] ?? '', $b)]; return $r; };
         return match ($t) {
+            'rich' => ['t' => $t, 'paragraphs' => self::rich($o['paragraphs'] ?? [])],
+            'discount' => ['t' => $t, 'text' => $s('text', 200)],
             'head' => ['t' => $t, 'text' => $s('text', 80), 'align' => $align],
             'text' => ['t' => $t, 'text' => $s('text', 2000), 'align' => $align, 'size' => self::pick($o['size'] ?? null, ['m', 's', 'l']), 'bold' => ($o['bold'] ?? null) === true],
             'photo' => ['t' => $t, 'src' => self::photo($o['src'] ?? ''), 'alt' => $s('alt', 100), 'cap' => $s('cap', 100)],
@@ -213,6 +215,30 @@ final class MallRules
         if (!is_string($v) || strlen($v) > 500 || filter_var($v, FILTER_VALIDATE_URL) === false) return '';
         $u = parse_url($v);
         return ($u['scheme'] ?? '') === 'https' && !isset($u['user']) && !isset($u['pass']) ? $v : '';
+    }
+    /** 화면의 readRich와 같은 허용 목록. HTML과 임의 스타일은 저장하지 않는다. */
+    private static function rich(mixed $value): array
+    {
+        $out = []; $left = 20000;
+        foreach (self::rows($value, 100) as $p) {
+            if (!is_array($p)) continue;
+            $runs = [];
+            foreach (self::rows($p['runs'] ?? [], 200) as $r) {
+                if (!is_array($r)) continue;
+                $text = self::text($r['text'] ?? '', $left);
+                $left -= mb_strlen($text);
+                if ($text === '') continue;
+                $run = ['text' => $text];
+                foreach (['bold', 'italic', 'underline'] as $key) if (($r[$key] ?? null) === true) $run[$key] = true;
+                if (is_int($r['size'] ?? null) && $r['size'] >= 10 && $r['size'] <= 48) $run['size'] = $r['size'];
+                foreach (['color', 'highlight'] as $key) if (is_string($r[$key] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/D', $r[$key])) $run[$key] = $r[$key];
+                if (($link = self::video($r['link'] ?? null)) !== '') $run['link'] = $link;
+                $runs[] = $run;
+            }
+            if ($runs) $out[] = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
+                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol']), 'runs' => $runs];
+        }
+        return $out;
     }
     private static function go(array $o, callable $s): ?array
     {
