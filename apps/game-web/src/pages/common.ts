@@ -24,8 +24,8 @@ export function retryView(onRetry: () => void) {
     h('p', {}, '포인트와 할인권은 톡 계정에 모여요.'),
     h('a', { class: 'btn', href: '#/talk' }, '로그인하기'));
   if (TALK && shopGate.closed) return h('div', { class: 'empty' },
-    h('h2', {}, '쇼핑을 준비하고 있어요'),
-    h('p', {}, '쇼핑 서버를 연결하는 중이에요. 톡에서 여는 가게와 동네 장터는 지금도 쓸 수 있어요.'),
+    h('h2', {}, '업데이트 중이에요'),
+    h('p', {}, '조금 뒤에 다시 이용해 주세요. 톡에서 여는 가게와 동네 장터는 지금도 쓸 수 있어요.'),
     h('a', { class: 'btn', href: '#/shops' }, '가게 톡 열기'), ' ', h('a', { class: 'btn btn--ghost', href: '#/market-talk' }, '동네 장터 열기'));
   return h('div', { class: 'empty', role: 'alert' },
     h('h2', {}, '정보를 불러오지 못했어요'),

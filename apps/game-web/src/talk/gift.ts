@@ -19,7 +19,7 @@ export async function openGift(c: MatrixClient, room: Room) {
   const people = Object.entries(room.members).filter(([u, p]) => u !== c.session.userId && p.membership === 'join');
   if (!people.length) throw new Error('선물할 사람이 없어요.');
   const kinds: GiftKind[] = [...(direct ? ['points', 'coupon'] as const : []), ...(share && people.length > 1 ? ['envelope'] as const : [])];
-  if (!kinds.length) throw new Error('선물 기능을 준비하고 있어요.');
+  if (!kinds.length) throw new Error('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.');
   const [sum, wallet] = await Promise.all([api.summary(), direct ? api.raw<{ coupons: WalletCoupon[] }>('GET', '/v1/wallet').catch(() => ({ coupons: [] })) : { coupons: [] }]);
   let kind = kinds[0]!, amount = 500, code = '', made: GiftRef | null = null; const txn = txnId();
   const to = h('select', { class: 'inp', 'aria-label': '받는 사람' }, ...people.map(([u, p]) => h('option', { value: u }, raw(p.name)))), memo = h('input', { class: 'inp', maxlength: 30, 'aria-label': '함께 보낼 말 (선택)', placeholder: '함께 보낼 말 (선택)' });

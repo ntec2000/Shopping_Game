@@ -24,6 +24,6 @@ export function pointSendPage(): Page {
     set(el, h('section', { class: 'sheet xc__hero' }, h('p', { class: 'xc__pts num' }, h('span', {}, '내 포인트'), h('b', {}, `${fmtNum(x.points)}P`)), h('p', { class: 'muted' }, '여기서 모은 포인트를 까까바 앱으로 보내요. 쓰거나 바꾸는 것은 까까바 앱에서 해요.')), body,
       x.items.length ? h('section', { class: 'sheet' }, h('h2', {}, '보낸 기록'), h('ul', { class: 'cbox' }, ...x.items.map((i) => h('li', {}, h('b', { class: 'num' }, `${fmtNum(i.points)}P`), h('span', {}, raw(day.format(new Date(i.at)))), h('span', { class: `tag${i.status === 'pending' ? ' tag--pending' : ''}` }, STATUS[i.status]))))) : null);
   };
-  const load = async () => { try { await loadFeatures(); if (!featureOn('apppoints')) { set(el, h('p', { class: 'muted' }, '까까바 앱으로 포인트 보내기를 준비하고 있어요. 모은 포인트는 그대로 있어요.')); return; } draw(await api.raw<PointApp>('GET', '/v1/points/app')); } catch { set(el, retryView(load)); } };
+  const load = async () => { try { await loadFeatures(); if (!featureOn('apppoints')) { set(el, h('p', { class: 'muted' }, '업데이트 중이에요. 모은 포인트는 그대로 있어요.')); return; } draw(await api.raw<PointApp>('GET', '/v1/points/app')); } catch { set(el, retryView(load)); } };
   void load(); return { el, title: '까까바 앱으로 보내기', dispose: () => stop() };
 }

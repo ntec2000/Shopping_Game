@@ -39,6 +39,6 @@ export function dealsPage(): Page {
         await post('/v1/deals/ask', { what: what.value, budget: Number(n.value) }); toast('견적을 요청했어요.'); void load();
       });
     } }, '견적 요청하기')), ...data.asks.map(ask));
-  const load = async () => { try { await loadFeatures(); if (!featureOn('deals')) { set(body, auctionTabs('deals'), h('p', { class: 'muted' }, '가격 제안과 견적 받기를 준비하고 있어요.')); return; } data = await api.raw<Deals>('GET', '/v1/deals'); draw(); } catch { set(body, retryView(load)); } };
+  const load = async () => { try { await loadFeatures(); if (!featureOn('deals')) { set(body, auctionTabs('deals'), h('p', { class: 'muted' }, '업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.')); return; } data = await api.raw<Deals>('GET', '/v1/deals'); draw(); } catch { set(body, retryView(load)); } };
   void load(); return { el: body, title: '가격 제안과 견적' };
 }

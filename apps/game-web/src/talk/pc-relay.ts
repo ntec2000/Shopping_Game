@@ -4,7 +4,7 @@ import { MatrixError, type MatrixClient } from './matrix.ts';
 
 /** QR로 PC 로그인: 암호문만 중계함(talk-api/qr-login.php)을 거친다 */
 const box = (rid: string) => `/talk-api/qr-login.php?rid=${encodeURIComponent(rid)}`;
-const notReady = () => kitError('invalid', 'QR 로그인은 아직 준비 중이에요. 다른 방법으로 로그인해 주세요.');
+const notReady = () => kitError('invalid', 'QR 로그인은 업데이트 중이에요. 다른 방법으로 로그인해 주세요.');
 
 /** PC: 휴대폰 카메라로 바로 열리는 주소 */
 export async function offer(page: string) {

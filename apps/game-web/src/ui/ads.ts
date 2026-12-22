@@ -7,11 +7,13 @@ import { emoji3d } from './emoji3d.ts';
 /** 큰 배너 오른쪽 3D 그림: 광고가 가리키는 화면에 맞춰 고른다 */
 const AD_ART: Record<string, string> = { '#/lotto': '🍀', '#/ad-info': '📣', '#/exchange': '🎟️', '#/live': '🔨', '#/videos': '📺', '#/me': '💰', '#/': '📅', '#/play': '🎮', '#/prize': '🎁' };
 import { cardDeck } from './deck.ts';
+import { loadFeatures, routeOn } from './features.ts';
 import { kstClock, liveNow, mmss, nextAuctionMs } from './live-time.ts';
 
 /** 광고 목록은 한 번만 받아 둔다 (공개 목록, 실패하면 광고 자리를 비운다) */
 let cache: Promise<Ad[]> | null = null;
-export const loadAds = () => (cache ??= api.ads().catch(() => { cache = null; return []; }));
+// 꺼 둔 기능(예: 경매)으로 가는 광고는 보이지 않는다
+export const loadAds = () => (cache ??= api.ads().catch(() => { cache = null; return []; })).then(async (ads) => { await Promise.resolve().then(loadFeatures).catch(() => {}); return ads.filter((x) => !x.href?.startsWith('#/') || routeOn(x.href)); });
 
 const safeHref = (href?: string) => (href && /^(#\/|https:\/\/)/.test(href) ? href : undefined);
 

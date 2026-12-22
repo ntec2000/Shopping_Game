@@ -65,8 +65,8 @@ function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: (
   scrollTo(0, 0);
 }
 
-function shopForm(s: Shop | null, can: readonly string[], done: () => void) {
-  const v: Shop = s ?? { id: '', name: '', intro: '', logo: '', cover: '', address: '', phone: '', owner: '', bizNo: '', mailOrderNo: '', open: 600, close: 1260, offDays: [], status: 'PENDING', coupons: [], notice: '' };
+function shopForm(s: Shop | null, can: readonly string[], done: () => void, seed: Partial<Shop> = {}) {
+  const v: Shop = s ?? { id: '', name: '', intro: '', logo: '', cover: '', address: '', phone: '', owner: '', bizNo: '', mailOrderNo: '', open: 600, close: 1260, offDays: [], status: 'PENDING', coupons: [], notice: '', ...seed };
   const name = inp('가게 이름', v.name, { maxlength: 40 }), intro = inp('한 줄 소개', v.intro, { maxlength: 100 }), notice = area('알림 글 (선택)', v.notice, 200, 2), owner = inp('대표자 이름', v.owner, { maxlength: 30 }), biz = inp('사업자등록번호', v.bizNo, { maxlength: 12, inputmode: 'numeric' }), mail = inp('통신판매업 신고번호 (있으면)', v.mailOrderNo, { maxlength: 30 });
   const addr = inp('주소', v.address, { maxlength: 100 }), phone = inp('가게 전화', v.phone, { maxlength: 20, type: 'tel' }), open = inp('여는 시각', time(v.open), { type: 'time' }), close = inp('닫는 시각', time(v.close), { type: 'time' }), days = new Set(v.offDays);
   const type = pickOne('판매자 유형', [['business', '사업자'], ['personal', '개인']], v.sellerType ?? 'business'), personal = () => type.value === 'personal', bizRow = field('사업자등록번호', biz), mailRow = field('통신판매업 신고', mail), note = h('p', { class: 'muted' });
@@ -109,14 +109,32 @@ function couponForm(s: Shop, kinds: boolean, done: () => void) {
       await mall.saveShop({ ...s, coupons: [...s.coupons, c] }); done();
     }));
 }
+/** 처음 가게를 열 때: 업종을 고르면 소개·영업시간을 채워 주고, 이름을 정한 뒤 나머지 칸으로 간다 */
+const KINDS: [string, string, Partial<Shop>][] = [
+  ['☕', '카페', { intro: '직접 내린 커피와 차를 파는 동네 카페예요.', open: 480, close: 1320 }],
+  ['🥐', '빵집·디저트', { intro: '매일 아침 굽는 빵과 디저트를 팔아요.', open: 420, close: 1260 }],
+  ['🍲', '식당', { intro: '집밥처럼 든든한 한 끼를 차려요.', open: 660, close: 1260 }],
+  ['🥬', '마트·식품', { intro: '신선한 채소와 생활 식품을 팔아요.', open: 540, close: 1320 }],
+  ['💐', '꽃·선물', { intro: '꽃다발과 작은 선물을 준비해 드려요.', open: 600, close: 1200 }],
+  ['🛍️', '그 밖', {}],
+];
+function startShop(can: readonly string[], done: () => void): HTMLElement {
+  const box = h('div', {});
+  const one = () => set(box, h('section', { class: 'sheet' }, h('h2', {}, '어떤 가게인가요?'), h('p', { class: 'muted' }, '고르면 소개와 영업시간을 채워 드려요. 나중에 바꿀 수 있어요.'),
+    h('div', { class: 'ml-kinds', role: 'group', 'aria-label': '업종' }, ...KINDS.map(([icon, kind, seed]) => h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => two(seed) }, `${icon} ${tr(kind)}`)))));
+  const two = (seed: Partial<Shop>) => { const name = inp('가게 이름', '', { maxlength: 40, placeholder: '예: 골목 빵집' }); set(box, h('section', { class: 'sheet' }, h('h2', {}, '가게 이름을 정해 주세요'), field('가게 이름', name),
+    btn('다음', 'btn--block', () => { if (name.value.trim().length < 2) throw new Error('가게 이름을 두 글자 이상 적어 주세요.'); set(box, shopForm(null, can, done, { ...seed, name: name.value.trim() })); scrollTo(0, 0); }), btn('업종 다시 고르기', 'btn--ghost btn--block', one))); name.focus(); };
+  one(); return box;
+}
+
 const NEXT: Record<string, [string, string][]> = { placed: [['accept', '주문 받기'], ['cancel', '거절']], accepted: [['ready', '준비 끝'], ['cancel', '취소']], ready: [['picked', '손님이 받아 감'], ['noshow', '오지 않음']] };
 
 export function mallSellerPage(): Page {
   const el = h('div', { class: 'ml' }), page: Page = { el, title: '내 가게' }; let tab = 'items';
   async function load() {
     set(el, loading(4)); let d: Mine;
-    try { d = await mall.mine(); } catch (e) { set(el, e instanceof ApiFailure && [403, 404].includes(e.status) ? h('div', { class: 'empty' }, h('h2', {}, '쇼핑몰을 준비하고 있어요'), h('p', {}, '서버 준비가 끝나면 가게를 열 수 있어요.')) : retryView(() => void load())); return; }
-    const again = () => void load(), s = d.shop, can = d.can ?? []; if (!s) { set(el, shopForm(null, can, again)); return; }
+    try { d = await mall.mine(); } catch (e) { set(el, e instanceof ApiFailure && [403, 404].includes(e.status) ? h('div', { class: 'empty' }, h('h2', {}, '업데이트 중이에요'), h('p', {}, '조금 뒤에 다시 이용해 주세요.')) : retryView(() => void load())); return; }
+    const again = () => void load(), s = d.shop, can = d.can ?? []; if (!s) { set(el, startShop(can, again)); return; }
     const alerts: Alerts | null = await mall.alerts().catch(() => null); // 0040 서버부터. 없으면 매출, 표, 할인권 종류를 숨긴다
     try { if (alerts) localStorage.setItem(SELLER, ['-', ...alerts.orders.slice(-100)].join(',')); } catch { /* 알림만 못 한다 */ }
     const waiting = d.orders.filter((o) => o.shipping ? ['placed', 'accepted', 'returning', 'exchanging'].includes(o.status) : NEXT[o.status]).length, tabs: [string, string][] = [['items', `상품 ${d.products.length}`], ['orders', `주문 ${waiting}`], ['asks', `문의 ${d.asks.filter((a) => !a.answer).length}`], ...(alerts ? [['sales', '매출'] as [string, string]] : []), ['shop', '가게']];

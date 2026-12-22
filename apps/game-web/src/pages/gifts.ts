@@ -16,7 +16,7 @@ export function giftsPage(): Page {
       : h('p', { class: 'muted' }, tab === 'sent' ? '아직 보낸 선물이 없어요. 대화방의 더하기에서 선물을 보낼 수 있어요.' : '아직 선물이 없어요.'));
   };
   const fail = (e: unknown) => set(list, h('p', {}, e instanceof Error ? e.message : '선물함을 열지 못했어요.'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => void load().catch(fail) }, '다시 불러오기'));
-  const load = async () => { await loadFeatures(); if (!featureOn('talkgift')) { set(list, h('p', {}, '선물 기능을 준비하고 있어요.')); return; } rows = (await api.raw<{ rows: Gift[] }>('GET', '/v1/talk-gifts')).rows; draw(); };
+  const load = async () => { await loadFeatures(); if (!featureOn('talkgift')) { set(list, h('p', {}, '업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.')); return; } rows = (await api.raw<{ rows: Gift[] }>('GET', '/v1/talk-gifts')).rows; draw(); };
   void load().catch(fail);
   return { el: h('div', { class: 'gift-page' }, tabs, list), title: '선물함' };
 }

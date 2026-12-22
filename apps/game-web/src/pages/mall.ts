@@ -13,7 +13,7 @@ import { btn } from '../mall/ui.ts';
 import { pageView, photoSrc } from '../mall/view.ts';
 
 const empty = (title: string, text: string, ...more: HTMLElement[]) => h('div', { class: 'empty' }, h('h2', {}, title), h('p', {}, text), ...more);
-const off = () => empty('쇼핑몰을 준비하고 있어요', '서버 준비가 끝나면 열려요.', h('a', { class: 'btn', href: '#/stores' }, '동네 매장 보기'));
+const off = () => empty('업데이트 중이에요', '조금 뒤에 다시 이용해 주세요.', h('a', { class: 'btn', href: '#/stores' }, '동네 매장 보기'));
 const isOff = (e: unknown) => e instanceof ApiFailure && (e.status === 404 || e.status === 403);
 const stars = (n: number) => h('span', { class: 'ml-star', role: 'img', 'aria-label': tr(`별점 ${n.toFixed(1)}`) }, raw(`★ ${n.toFixed(1)}`));
 function price(p: Product, now: number, key = '') {
@@ -66,7 +66,7 @@ const shopHead = (s: Shop, mine: readonly string[]) => h('section', { class: 'ml
 export function mallItemPage(id: string): Page {
   const el = h('div', { class: 'ml' }), page: Page = { el, title: '상품' };
   async function load() {
-    set(el, loading(4)); let d: Detail, mine: string[]; try { const f = mall.front(); d = await mall.item(id); mine = (await f).coupons; } catch (e) { set(el, isOff(e) ? empty('없는 상품이에요', '팔지 않게 되었거나 주소가 달라요.', h('a', { class: 'btn', href: '#/mall' }, '쇼핑몰 보기')) : retryView(() => void load())); return; }
+    set(el, loading(4)); let d: Detail, mine: string[], f: Front; try { const fp = mall.front(); d = await mall.item(id); f = await fp; mine = f.coupons; } catch (e) { set(el, isOff(e) ? empty('없는 상품이에요', '팔지 않게 되었거나 주소가 달라요.', h('a', { class: 'btn', href: '#/mall' }, '쇼핑몰 보기')) : retryView(() => void load())); return; }
     const { product: p, shop } = d, now = Date.now(); sawItem(p.id); let key = p.variants.length === 1 ? p.variants[0]!.key : '', qty = 1;
     const buy = async (go: boolean) => { if (p.variants.length && !key) { selects[0]?.focus(); throw new Error('옵션을 먼저 골라 주세요.'); } if (stockOf(p, key) < qty) throw new Error('남은 수량보다 많아요.'); saveCart(putLine(readCart(), { id: p.id, key, qty })); if (go) location.hash = '#/mall/cart'; else toast('장바구니에 담았어요.'); };
     const ask = () => { const t = h('textarea', { class: 'inp', rows: 4, maxlength: 500, 'aria-label': '궁금한 점' }), secret = h('input', { type: 'checkbox' }); const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '상품 문의'), t, h('label', { class: 'ml-check' }, secret, '가게 주인만 보기'), btn('보내기', 'btn--block', async () => { if (!t.value.trim()) throw new Error('궁금한 점을 적어 주세요.'); await mall.ask(p.id, t.value.trim(), secret.checked); m.close(); toast('문의를 보냈어요.'); void load(); })), { label: '상품 문의' }); };
@@ -85,10 +85,18 @@ export function mallItemPage(id: string): Page {
       h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `후기 ${d.reviews.length}`), d.canReview ? review : null), d.reviews.length ? h('ul', { class: 'ml-says' }, ...d.reviews.map((r) => h('li', {}, h('p', {}, stars(r.stars), ' ', raw(r.name), ' ', h('small', {}, day(r.at))), h('p', {}, raw(r.text)), r.photos?.length ? h('div', { class: 'pe-thumbs' }, ...r.photos.map((s, i) => h('button', { type: 'button', 'aria-label': `후기 사진 ${i + 1} 크게 보기`, onclick: () => openModal(h('img', { class: 'ml-big', src: photoSrc(s), alt: '후기 사진' }), { label: '후기 사진' }) }, h('img', { src: photoSrc(s), alt: '', loading: 'lazy' })))) : null))) : h('p', { class: 'muted' }, '아직 후기가 없어요. 물건을 찾아간 사람만 쓸 수 있어요.')),
       h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `문의 ${d.asks.length}`), btn('문의하기', 'btn--ghost', ask)), h('ul', { class: 'ml-says' }, ...d.asks.map((a) => h('li', {}, h('p', {}, raw(a.name), ' ', h('small', {}, day(a.at))), h('p', {}, a.secret && !a.mine ? '가게 주인만 볼 수 있는 문의예요.' : raw(a.text)), a.answer && (!a.secret || a.mine) ? h('p', { class: 'ml-ans' }, raw(a.answer)) : null)))),
       h('section', {}, h('h2', {}, '파는 곳'), h('dl', { class: 'ml-law' }, ...law.filter(([k, v]) => v && (!personal || k === '상호' || k === '판매자')).flatMap(([a, v]) => [h('dt', {}, a), h('dd', {}, raw(v))])), h('p', { class: 'muted' }, '까까바톡은 거래 당사자가 아니에요. 상품과 환불은 가게가 책임져요.'), personal ? h('p', { class: 'muted' }, '개인 판매자에게는 사업자에게 적용되는 소비자 보호가 적용되지 않을 수 있어요.') : null),
+      ...related(p, f, now),
       h('div', { class: 'ml-act' }, share, btn('담기', 'btn--ghost', () => buy(false), { disabled: stockOf(p) < 1 }), btn(stockOf(p) < 1 ? '품절' : '바로 주문', '', () => buy(true), { disabled: stockOf(p) < 1 }))); draw();
     requestAnimationFrame(() => { if (body.scrollHeight <= 620) more.click(); });
   }
   void load(); return page;
+}
+
+/** 상품 상세 아래: 이 가게의 다른 상품, 다른 가게의 같은 분류 상품 (품절 빼고 6개씩) */
+function related(p: Product, f: Front, now: number) {
+  const names = new Map(f.shops.map((s) => [s.id, s.name])), ok = f.products.filter((x) => x.id !== p.id && stockOf(x) > 0);
+  const row = (title: string, xs: Product[]) => xs.length ? h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, title)), h('ul', { class: 'ml-grid is-row' }, ...xs.slice(0, 6).map((x) => card(x, names.get(x.shopId) ?? '', now)))) : null;
+  return [row('이 가게의 다른 상품', ok.filter((x) => x.shopId === p.shopId)), row('비슷한 상품', ok.filter((x) => x.shopId !== p.shopId && x.category === p.category))];
 }
 
 export function mallCartPage(): Page {

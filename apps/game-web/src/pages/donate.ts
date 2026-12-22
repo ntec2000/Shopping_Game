@@ -31,6 +31,6 @@ export function donatePage(): Page {
       put(await api.raw<Project>('POST', `/v1/donations/${p.id}`, { points: n })); data!.total += n; void refreshPoints(); m.close(); draw(); toast('마음을 보탰어요. 고마워요.');
     })), { label: '포인트 보태기' });
   }
-  const load = async () => { try { await loadFeatures(); if (!featureOn('donate')) { set(body, h('p', { class: 'muted' }, '포인트로 기부하기를 준비하고 있어요.'), links()); return; } data = await api.raw<Donations>('GET', '/v1/donations'); draw(); } catch { set(body, retryView(load)); } };
+  const load = async () => { try { await loadFeatures(); if (!featureOn('donate')) { set(body, h('p', { class: 'muted' }, '업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.'), links()); return; } data = await api.raw<Donations>('GET', '/v1/donations'); draw(); } catch { set(body, retryView(load)); } };
   void load(); return { el: h('div', { class: 'dn-page' }, body), title: '기부와 응원' };
 }
