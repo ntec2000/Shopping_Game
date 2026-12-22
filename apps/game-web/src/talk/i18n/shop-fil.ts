@@ -10854,4 +10854,6 @@ export const shopFil: Record<string, string> = {
   "내 메시지 {0}개 모두에게서 삭제": "Burahin para sa lahat ang {0} kong mensahe",
   "나에게만 지우기": "Burahin para sa akin",
   "모두의 화면에서 지울까요? 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Burahin sa screen ng lahat? Hindi na ito maibabalik. Mananatili sa iba ang mga file na na-save o natanggap na nila.",
+  "글자 방향을 뒤집는 숨은 글자로 이름을 속였어요.": "Itinago ng pangalan ang tunay na file gamit ang nakatagong karakter na bumabaligtad ng teksto.",
+  "친구가 아닌 사람이 보낸 실행 파일이에요. 모르는 사람이 보낸 앱·프로그램은 사기에 자주 쓰여요.": "Executable ito mula sa taong hindi mo kaibigan. Madalas gamitin sa scam ang app at program mula sa estranghero.",
 };

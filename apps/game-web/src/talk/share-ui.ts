@@ -47,7 +47,6 @@ function shareCard(c: MatrixClient, r: Room, m: Msg, info: FileInfo): HTMLElemen
   const draw = () => {
     say(got ? tr('받았어요') : tr('서버를 거치지 않는 파일'));
     set(act, got ? actBtn('저장하기', 'btn--sm', save) : actBtn('받기', 'btn--sm', async () => {
-      (await import('./guard/ui.ts')).stopByName(c, info.name, m.sender);
       const hub = await import('./rtc-hub.ts'); if (!await hub.allowLink(c)) return;
       bar.hidden = false; say(tr('연결 중'));
       try { got = await hub.fetchShare(c, r.id, m.sender, info, (n) => { bar.value = n * 100; say(`${Math.round(n * 100)}%`); }); say(tr('검사하고 있어요')); await save(); }

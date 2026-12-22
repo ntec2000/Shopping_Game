@@ -72,6 +72,7 @@ export async function scanFile(f: Blob, name: string): Promise<Report> {
   const warn = (t: string) => { if (!found.includes(t)) found.push(t); if (level === 'ok') level = 'warn'; }, block = (t: string) => { if (!found.includes(t)) found.unshift(t); level = 'block'; };
   const head = await bytes(f, 0, Math.min(f.size, LOOK)), is = sniff(head), text = latin(head);
   if (text.slice(0, 200).includes(EICAR)) block('바이러스 시험 표본이 들어 있어요.');
+  if (/[\u202a-\u202e\u2066-\u2069\u200e\u200f]/.test(name)) block('글자 방향을 뒤집는 숨은 글자로 이름을 속였어요.'); // 'photo\u202egpj.exe' 같은 이름
   if (RUNS.has(is)) { runs = true; kind = '실행 파일'; if (SAFE_LOOK.test(name)) block('이름은 문서나 사진인데 속은 실행 파일이에요.'); }
   if (/\.(jpe?g|png|gif|pdf|docx?|xlsx?|hwpx?|txt|mp4)\s*\.[a-z0-9]{2,5}$/i.test(name) && runsByName(name)) block('다른 파일처럼 보이게 이름을 두 겹으로 지었어요.');
   if (KIND[is] && !KIND[is].test(name) && SAFE_LOOK.test(name)) warn('이름과 속 내용이 달라요.');

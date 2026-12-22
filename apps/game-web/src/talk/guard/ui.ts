@@ -4,16 +4,14 @@ import { h, raw, toast } from '../../ui/dom.ts';
 import { openModal } from '../../ui/modal.ts';
 import { friendsOf } from '../friends.ts';
 import type { MatrixClient } from '../matrix.ts';
-import { runsByName, scanFile, type Report } from './scan.ts';
+import { scanFile, type Report } from './scan.ts';
 
 const RISKY = 'kkb-risky-ok';
 /** 모르는 사람이 보낸 실행 파일도 받을지 (기본은 막음) */
 export const riskyOk = () => { try { return localStorage.getItem(RISKY) === '1'; } catch { return false; } };
 export const setRiskyOk = (on: boolean) => { try { if (on) localStorage.setItem(RISKY, '1'); else localStorage.removeItem(RISKY); } catch { /* 이번만 */ } };
 const stranger = (c: MatrixClient, from?: string) => from !== c.session.userId && (!from || !friendsOf(c).friends[from]);
-const STOP = '친구가 아닌 사람이 보낸 실행 파일이라 막았어요. 꼭 필요하면 보안 점검에서 풀 수 있어요.';
-/** 내려받기 전에 이름만 보고 막을 파일 */
-export function stopByName(c: MatrixClient, name: string, from?: string) { if (runsByName(name) && stranger(c, from) && !riskyOk()) throw new Error(STOP); }
+const STRANGER = '친구가 아닌 사람이 보낸 실행 파일이에요. 모르는 사람이 보낸 앱·프로그램은 사기에 자주 쓰여요.';
 
 export function reportView(r: Report, name: string): HTMLElement {
   return h('div', { class: `gd-report is-${r.level}` }, h('b', {}, r.level === 'block' ? '위험해요' : r.level === 'warn' ? '조심하세요' : '위험한 점을 찾지 못했어요'), h('p', { class: 'gd-host' }, raw(name), ' · ', r.kind),
@@ -27,8 +25,9 @@ const ask = (title: string, r: Report, name: string, yes: string | null, no: str
 });
 /** 받은 파일을 검사한 뒤 저장한다. 브라우저가 열지 않고 저장만 하게 한다 */
 export async function saveChecked(c: MatrixClient, blob: Blob, name: string, from?: string): Promise<boolean> {
-  stopByName(c, name, from); const r = await scanFile(blob, name);
-  if (r.runs && stranger(c, from) && !riskyOk()) throw new Error(STOP);
+  // 종류만 보고 막지 않는다: 속인 파일·압축 폭탄은 막고(block), 실행 파일·매크로·암호 압축은 알린 뒤 '저장'을 눌러야 저장(자동으로 열지 않음)
+  const r = await scanFile(blob, name);
+  if (r.runs && stranger(c, from) && !riskyOk()) { r.found.unshift(STRANGER); if (r.level === 'ok') r.level = 'warn'; }
   if (r.level !== 'ok' && !await ask(r.level === 'block' ? '저장하지 않았어요' : '저장하기 전에 확인하세요', r, name, r.level === 'block' ? null : '확인했어요, 저장', r.level === 'block' ? '닫기' : '저장하지 않기')) return false;
   await saveFile(name, new Blob([blob], { type: 'application/octet-stream' }));
   if (r.level === 'ok') toast('검사하고 저장했어요. 위험한 점을 찾지 못했어요.'); return true;

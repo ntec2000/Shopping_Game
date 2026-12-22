@@ -10854,4 +10854,6 @@ export const shopVi: Record<string, string> = {
   "내 메시지 {0}개 모두에게서 삭제": "Xóa {0} tin nhắn của tôi với mọi người",
   "나에게만 지우기": "Xóa ở phía tôi",
   "모두의 화면에서 지울까요? 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Xóa khỏi màn hình của mọi người? Không thể hoàn tác. Tệp người khác đã lưu hoặc nhận vẫn còn.",
+  "글자 방향을 뒤집는 숨은 글자로 이름을 속였어요.": "Tên tệp dùng ký tự ẩn đảo chiều chữ để ngụy trang.",
+  "친구가 아닌 사람이 보낸 실행 파일이에요. 모르는 사람이 보낸 앱·프로그램은 사기에 자주 쓰여요.": "Đây là tệp thực thi từ người không phải bạn bè. Ứng dụng, chương trình từ người lạ thường dùng để lừa đảo.",
 };

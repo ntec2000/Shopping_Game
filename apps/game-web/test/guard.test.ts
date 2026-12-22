@@ -25,6 +25,7 @@ test('깨끗한 파일은 그대로, 실행 파일은 알리고 위장은 막는
   assert.equal((await scanFile(b('그냥 글'), '메모.txt')).level, 'ok');
   const exe = await scanFile(b('MZ......'), 'setup.exe'); assert.deepEqual([exe.level, exe.runs], ['warn', true]);
   assert.equal((await scanFile(b('MZ......'), '사진.jpg')).level, 'block'); assert.equal((await scanFile(b('MZ'), '영수증.pdf.exe')).level, 'block');
+  assert.equal((await scanFile(b('MZ'), '사진\u202egpj.exe')).level, 'block'); assert.equal((await scanFile(b('\x89PNG....'), '휴가\u200f.png')).level, 'block');
   assert.equal((await scanFile(b('%PDF-1.7'), '사진.jpg')).level, 'warn'); assert.ok(runsByName('a.APK ')); assert.ok(!runsByName('apk 목록.txt')); assert.equal(sniff(enc('GIF89a')), 'gif');
 });
 test('시험용 바이러스 표본, PDF·SVG·웹 문서 속 코드', async () => {

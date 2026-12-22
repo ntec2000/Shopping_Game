@@ -119,7 +119,8 @@ export function roomPage(id: string): Page {
     const list = files.slice(0, 20);
     void withBusy(clip, async () => {
       let n = 0;
-      try { for (; n < list.length; n++) { sending.hidden = false; sending.textContent = tr(`보내는 중 ${n + 1}/${list.length}`); await sendOne(c, list[n]!); } }
+      const { okToSend } = await import('../talk/guard/ui.ts');
+      try { for (; n < list.length; n++) { sending.hidden = false; sending.textContent = tr(`보내는 중 ${n + 1}/${list.length}`); if (await okToSend(list[n]!)) await sendOne(c, list[n]!); } } // 보내기 전에도 검사: 속인 파일은 막고 위험한 점은 알린다
       catch (e) { toast(n ? tr(`${n}개를 보낸 뒤 멈췄어요.`) : message(e), 'err'); }
       finally { sending.hidden = true; }
     });
@@ -201,7 +202,7 @@ export function roomPage(id: string): Page {
   };
   const fileBox = (c: MatrixClient, m: Msg) => {
     const b = actBtn('', '', async () => {
-      const g = await import('../talk/guard/ui.ts'); g.stopByName(c, m.body, m.sender); await g.saveChecked(c, await c.media(m.file!.mxc), m.body, m.sender);
+      const g = await import('../talk/guard/ui.ts'); await g.saveChecked(c, await c.media(m.file!.mxc), m.body, m.sender);
     });
     b.className = 'talk-file'; b.append(h('b', {}, raw(m.body)), h('small', {}, m.file!.size ? `${fileSize(m.file!.size)} · 내려받기` : '내려받기'));
     return b;
