@@ -18,6 +18,11 @@ const getFace = () => faceTool ??= tools().then(({ k, files }) => either((delega
 const getCut = () => cutTool ??= tools().then(({ k, files }) => either((delegate) => k.ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: `${HOME}selfie_segmenter.tflite`, delegate }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true }))).catch((e) => { cutTool = null; throw e; });
 
 let last = 0; // 얼굴 도구는 함께 쓰므로 시각도 함께 센다
+/** 영상 한 장면의 표정 값(웃음·눈 감기 등 0~1). 얼굴이 없으면 null. 표정 놀이방이 쓴다 */
+export async function faceScores(v: HTMLVideoElement): Promise<Record<string, number> | null> {
+  const f = await getFace(), t = Math.max(last + 1, performance.now()); last = t;
+  const c = f.detectForVideo(v, t).faceBlendshapes?.[0]?.categories; return c ? Object.fromEntries(c.map((x) => [x.categoryName, x.score])) : null;
+}
 
 const VS = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 // 눈은 조금 키우고 턱은 안으로 당긴 뒤, 피부색인 곳만 결을 고르게 하고 색을 맞춘다

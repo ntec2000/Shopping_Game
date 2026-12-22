@@ -77,7 +77,7 @@ export const MENU: MenuGroup[] = [
     { name: '무료 미니 게임', items: [
       I('#/arcade/reaction', '반응 속도', '⚡'), I('#/arcade/mole', '두더지 잡기', '🔨'), I('#/arcade/simon', '기억 패턴', '🧠'),
       I('#/arcade/stack', '상자 쌓기', '📦'), I('#/arcade/catch', '장바구니 받기', '🛒'), I('#/arcade/maze', '미로 탈출', '🧭'),
-      I('#/arcade', '무료 게임 전체', '🕹️', '15종'),
+      I('#/arcade', '무료 게임 전체', '🕹️', '15종'), I('#/face-play', '표정 놀이방', '😐', '웃음 참기 눈싸움 표정 따라 하기 카메라'),
     ] },
   ] },
   { id: 'quiz', name: '퀴즈', em: '❓', subs: [
