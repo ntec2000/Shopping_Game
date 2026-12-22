@@ -24,10 +24,10 @@ export const entered = (c: MatrixClient) => invite<{ in: boolean }>(c, { do: 'en
 export const joinedPeople = (c: MatrixClient) => invite<{ people?: unknown }>(c, { do: 'joined' }).then((x) => (Array.isArray(x.people) ? x.people : [])
   .filter((p): p is { id: string; at: number; how: 'mine' | 'by'; name?: string } => typeof p?.id === 'string' && typeof p.at === 'number' && (p.how === 'mine' || p.how === 'by')), (e: unknown) => { if (e instanceof InviteError && (e.status === 404 || e.status === 503 || e.status === 400)) return []; throw e; });
 const show = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
-/** 연락처 초대 한 번에 쓰는 가입 링크: 보낼 때마다 한 사람용 코드(7일)를 만든다. 코드는 # 뒤라 서버 기록에 남지 않는다. 못 만들면(옛 서버) 친구 링크 */
+/** 연락처 초대 한 번에 쓰는 가입 링크: 보낼 때마다 한 사람용 코드(7일)를 만든다. 코드는 # 뒤라 서버 기록에 남지 않는다. 못 만들면 앱 주소만 */
 export async function onceLink(c: MatrixClient): Promise<string> {
   try { const { code } = await invite<{ code: string }>(c, { do: 'make', room: null, max: 1, days: 7, once: true }); return inviteUrl(code); }
-  catch { return `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(c.session.userId)}`; }
+  catch { return `${location.origin}${location.pathname}`; } // 못 만들면 앱 주소만(회원 아이디는 글에 넣지 않는다)
 }
 export const inviteUrl = (code: string) => `${location.origin}${location.pathname}#/join?c=${code}`;
 

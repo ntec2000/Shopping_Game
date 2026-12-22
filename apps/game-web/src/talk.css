@@ -299,3 +299,16 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-rooms .talk-row__t { grid-template-columns: minmax(0, 1fr); }
 .talk-rooms .talk-row__t b { min-width: 0; }
 .talk-rooms .talk-row__t b > :not(:first-child), .talk-rooms .talk-row__m { flex: none; white-space: nowrap; }
+/* 광고 화면: 흰 바탕, 연두 원이 돌며 남은 초를 가운데에. 움직임 줄이기면 막대 */
+.adv { text-align: center; display: grid; gap: 10px; }
+.adv-tag { justify-self: center; padding: 2px 8px; border: 1px solid #101010; border-radius: 999px; font-size: .75rem; color: #101010; }
+.adv-timer { position: relative; width: 132px; height: 132px; margin: 6px auto; }
+.adv-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.adv-ring circle { fill: none; stroke-width: 10; }
+.adv-ring__bg { stroke: #ececec; }
+.adv-ring__on { stroke: #d8f34e; stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.adv-num { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.25rem; color: #101010; }
+.adv-bar { width: 100%; height: 12px; accent-color: #d8f34e; }
+.adv .btn:not(.btn--ghost):not(:disabled) { background: #d8f34e; color: #101010; }
+@media (prefers-reduced-motion: reduce) { .adv-ring__on { transition: none; } }
+.pb-sms { display: block; margin-top: 4px; text-align: center; color: var(--ink-3); font-size: .8125rem; }

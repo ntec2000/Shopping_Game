@@ -149,8 +149,12 @@ export function ctxCard(room: Room, m: Msg): HTMLElement | null {
   }
   const card = cards.get(id);
   if (!card) return null;
-  return h('div', { class: 'talk-ctx' },
-    h('a', { href: new URL(card.url).hash }, h('small', {}, cardBadge(card, t)), h('b', {}, `${card.emoji ?? ''} ${card.title}`), card.sub ? h('span', {}, card.sub) : null),
+  const link = h('a', { href: new URL(card.url).hash }, h('small', {}, cardBadge(card, t)), h('b', {}, `${card.emoji ?? ''} ${card.title}`), card.sub ? h('span', {}, card.sub) : null);
+  if (card.label === 'ad') { // 광고: 보이면 키워드 포인트, 누르면 앱 안 광고 화면(타이머 뒤 완료로 포인트)
+    void import('./talk-points.ts').then((x) => x.adShown(card.id));
+    link.addEventListener('click', (e) => { e.preventDefault(); void import('./talk-points.ts').then((x) => x.openAdView(card)); });
+  }
+  return h('div', { class: 'talk-ctx' }, link,
     h('button', { class: 'talk-dots', type: 'button', 'aria-label': t('ctx.mute'), onclick: () => savePrefs(muteTopic(ctxPrefs(), card.topic)) }, '✕'));
 }
 export function openCtxSetting(after: () => void = () => {}) {

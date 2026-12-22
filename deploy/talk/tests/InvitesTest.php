@@ -47,6 +47,10 @@ $check(($run('new4', ['do' => 'use', 'code' => $o1['code']])[1]['code'] ?? '') =
 $desk(['inviteOnly' => true, 'inviteSince' => $now - 100, 'friendJoin' => true]);
 $check($run('new4', ['do' => 'use', 'code' => $o1['code']])[1] === ['from' => $id('old'), 'room' => null, 'name' => '오래된 회원'] && $users['new4'][1] === false, '켜면 회원 코드로 가입되고 멈춤이 풀림, 초대한 분 이름도');
 $check($run('new5', ['do' => 'use', 'code' => $o1['code']])[0] === 404, '한 번 쓴 코드는 다시 못 씀');
+$users['new6'] = [$now, true]; $desk(['inviteOnly' => true, 'inviteSince' => $now - 100]);
+$ob = $run('boss', ['do' => 'make', 'once' => true, 'max' => 1, 'days' => 7])[1]['code'];
+$check(($run('new6', ['do' => 'use', 'code' => $ob])[1]['code'] ?? '') === 'NEED_ADMIN_CODE' && $users['new6'][1] === true, '관리자가 만든 연락처 초대도 스위치가 꺼져 있으면 가입 못 함(2단계 인증 없이 가입 코드를 못 만듦)');
+$desk(['inviteOnly' => true, 'inviteSince' => $now - 100, 'friendJoin' => true]);
 $jo = $run('new4', ['do' => 'joined'])[1]['people'] ?? []; $check(count($jo) === 1 && $jo[0]['id'] === $id('old') && $jo[0]['how'] === 'by' && $jo[0]['name'] === '오래된 회원', '누가 초대했는지 남아 서로 친구가 됨');
 $desk(['inviteOnly' => true, 'inviteSince' => $now - 100]);
 

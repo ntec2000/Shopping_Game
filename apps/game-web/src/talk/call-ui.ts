@@ -147,7 +147,7 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const wake = navigator.wakeLock?.request('screen').catch(() => null), timer = setInterval(tick, 1000);
   const draw = () => {
-    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); toast(call.why === 'failed' && noRelay() ? tr('연결하지 못했어요. 지금은 통화 중계 서버가 없어서 와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리는 이어지지 않을 수 있어요. 같은 와이파이에서 다시 걸어 보세요.') : END[call.why || 'me']); return; }
+    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); if (call.why === 'failed' && noRelay()) { const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '통화가 이어지지 않았어요'), h('p', {}, '서로 다른 인터넷에서는 아직 통화할 수 없어요. 지금은 통화를 이어 주는 서버가 없어서, 와이파이와 휴대폰 데이터처럼 다른 인터넷끼리는 소리가 오가지 않아요.'), h('p', { class: 'muted' }, '같은 와이파이에 있으면 통화할 수 있어요. 메시지는 그대로 쓸 수 있어요.'), h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, '확인')), { label: '통화가 이어지지 않았어요' }); } else toast(END[call.why || 'me']); return; } // 짧은 알림은 놓치기 쉬워 창으로 알린다
     if (call.state === 'talking') stop();
     const seats = [...call.seats.values()], here = new Set(seats.map((s) => s.user)), away = call.people.filter((u) => !here.has(u));
     const next = [...seats.map(tile), ...away.map(empty)];

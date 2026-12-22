@@ -62,7 +62,7 @@ final class Invites
         $this->edit(function (array $x) use ($code, $key, $in, $now, $me, &$got, &$why) {
             $c = $x['codes'][$code] ?? null; $got = null;
             if ($c === null || $c['until'] <= $now || (!isset($c['used'][$key]) && count($c['used']) >= $c['max'])) return $x;
-            if (!$in && !$this->isAdmin($c['by']) && !(($c['once'] ?? false) && Desk::read($this->cfg['dir'])['friendJoin'])) { $why = 'ADMIN'; return $x; } // 비공개 시험 중 회원의 초대는 운영자가 '친구 초대로 가입'을 켰을 때만 가입까지
+            if (!$in && (($c['once'] ?? false) ? !Desk::read($this->cfg['dir'])['friendJoin'] : !$this->isAdmin($c['by']))) { $why = 'ADMIN'; return $x; } // 연락처 초대(once)는 만든 사람이 관리자여도 회원 코드: '회원의 연락처 초대로도 가입'을 켰을 때만 가입까지
             if (!isset($c['used'][$key]) && $c['by'] !== $me) $x['joins'] = array_slice([...($x['joins'] ?? []), [$c['by'], $me, $now]], -5000); // 누가 누구를 초대했는지(서로 친구로 잇는 데만 쓴다)
             $got = $c; $x['codes'][$code]['used'][$key] = $now; return $x;
         });
@@ -99,7 +99,7 @@ final class Invites
     private function list(string $me, string $token, array $q, int $now): array
     {
         $all = $this->isAdmin($me) && $this->proved($me, $token, $now); $room = $q['room'] ?? null; $out = [];
-        foreach ($this->read()['codes'] as $k => $c) if ($c['until'] > $now && ($all || $c['by'] === $me) && ($room === null || $c['room'] === $room)) $out[] = ['code' => (string) $k, 'by' => $c['by'], 'room' => $c['room'], 'max' => $c['max'], 'used' => count($c['used']), 'until' => $c['until'], 'joins' => $this->isAdmin($c['by']) || ($c['once'] ?? false)];
+        foreach ($this->read()['codes'] as $k => $c) if ($c['until'] > $now && ($all || $c['by'] === $me) && ($room === null || $c['room'] === $room)) $out[] = ['code' => (string) $k, 'by' => $c['by'], 'room' => $c['room'], 'max' => $c['max'], 'used' => count($c['used']), 'until' => $c['until'], 'joins' => ($c['once'] ?? false) ? Desk::read($this->cfg['dir'])['friendJoin'] : $this->isAdmin($c['by'])];
         return [200, ['codes' => array_reverse($out)]];
     }
     /** 내 초대로 들어온 사람(mine)과 나를 초대한 사람(by). 기록이 없던 예전 가입은 코드에 남은 가입 표시(아이디 해시)로 찾는다 */

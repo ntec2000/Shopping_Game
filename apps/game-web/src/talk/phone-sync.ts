@@ -22,16 +22,32 @@ export async function inviteText(): Promise<string> {
   const code = await shopCode;
   return `${tr('까까바톡에서 친구해요!')}${code ? ` ${tr('쇼핑 초대 코드')}: ${code}` : ''}`;
 }
-/** 보낼 글 = 적은 글 + 이 사람에게만 쓰는 가입 링크 */
-export const withLink = async (c: MatrixClient, text: string) => `${text} ${await import('./invite.ts').then((x) => x.onceLink(c))}`;
-/** 한 사람에게 초대 보내기. 문자 앱이나 휴대폰 공유 창을 열 뿐이고, 마지막 '보내기'는 사람이 누른다 */
-export function sendInvite(who: string, phone: string, text: string, sent: () => void) {
-  const done = () => { sent(); m.close(); };
-  const sms = h('a', { class: 'btn btn--block', href: smsLink(phone, text) }, '문자로 보내기'); sms.addEventListener('click', done);
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, raw(tr('{0}님 초대').replace('{0}', who))),
-    h('p', { class: 'muted' }, raw(text)), h('p', { class: 'muted' }, '문자 앱이나 고른 앱에서 받는 사람과 글을 확인하고 직접 보내 주세요. 문자 요금이 나올 수 있어요.'), sms,
-    typeof navigator.share === 'function' ? actBtn('다른 앱으로 보내기', 'btn--ghost btn--block', async () => { try { await navigator.share({ text }); done(); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } }) : null,
-    actBtn('글 복사', 'btn--ghost btn--block', async () => { await navigator.clipboard.writeText(text); toast('초대 글을 복사했어요.'); })), { label: '초대' });
+/** 가입 링크는 한 개만 미리 만들어 둔다(누르자마자 공유 창이 열리게). 보내면 다음 것을 만들고, 안 보내면 다음 사람에게 그대로 쓴다: 안 쓴 코드가 쌓이지 않는다 */
+let ready: { me: string; link: string } | null = null, making: Promise<void> | null = null;
+export function prepInvite(c: MatrixClient): Promise<void> {
+  if (ready?.me === c.session.userId) return Promise.resolve();
+  return making ??= import('./invite.ts').then((x) => x.onceLink(c)).then((link) => { ready = { me: c.session.userId, link }; }).finally(() => { making = null; });
+}
+const usedLink = (c: MatrixClient) => { ready = null; void prepInvite(c); };
+const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+/** 한 사람에게 초대: 휴대폰 공유 창을 바로 열어 메신저·SNS를 고른다. 공유 창이 없거나 링크가 아직이면 작은 창(공유하기, 글 복사, 문자는 아래 작게). 마지막 '보내기'는 사람이 누른다 */
+export function sendInvite(c: MatrixClient, who: string, phone: string, text: string, sent: () => void) {
+  const full = () => `${text} ${ready!.link}`, ok = () => { sent(); usedLink(c); };
+  if (ready?.me === c.session.userId && typeof navigator.share === 'function') {
+    navigator.share({ text: full() }).then(ok, (e: unknown) => { if (!isAbort(e)) sheet(); }); return;
+  }
+  sheet();
+  function sheet() {
+    const share = actBtn('공유하기', 'btn--block', async () => { try { await navigator.share({ text: full() }); ok(); m.close(); } catch (e) { if (!isAbort(e)) throw e; } });
+    const copy = actBtn('글 복사', typeof navigator.share === 'function' ? 'btn--ghost btn--block' : 'btn--block', async () => { await navigator.clipboard.writeText(full()); toast('초대 글을 복사했어요.'); ok(); });
+    const sms = h('a', { class: 'pb-sms', href: '#' }, '문자로 보내기'); sms.addEventListener('click', (e) => { if (!ready) { e.preventDefault(); return; } sms.href = smsLink(phone, full()); ok(); m.close(); });
+    const wait = h('p', { class: 'muted', 'aria-live': 'polite' }, '초대 링크를 만들고 있어요.');
+    share.disabled = copy.disabled = true; if (typeof navigator.share !== 'function') share.hidden = true;
+    const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, raw(tr('{0}님 초대').replace('{0}', who))), wait, share, copy,
+      h('p', { class: 'muted' }, '고른 앱에서 받는 사람을 확인하고 직접 보내 주세요. 링크는 이 사람만 7일 동안 쓸 수 있어요.'), h('small', {}, sms)), { label: '초대' });
+    void prepInvite(c).then(() => { share.disabled = copy.disabled = false; wait.textContent = tr('준비됐어요. 보낼 앱을 골라 주세요.'); }, () => { wait.textContent = tr('잠시 후 다시 시도해 주세요.'); });
+  }
 }
 
 /** hits: 찾은 회원 → 연락처 이름. web: 웹에서 고른 연락처를 보관함에 두었다 */
@@ -108,17 +124,19 @@ const local = (p: string) => p.startsWith('82') ? `0${p.slice(2)}`.replace(/^(\d
 export function bookSection(c: MatrixClient, pick: () => void): HTMLElement {
   const box = h('div', { class: 'k-book' }), q = h('input', { class: 'inp', type: 'search', 'aria-label': '연락처에서 찾기', placeholder: '이름이나 번호로 찾기' });
   let rows: BookRow[] | null = null, text = ''; const sent = new Set<string>(); // 이번에 초대를 보낸 번호(차례로 보내기 쉽게)
-  void inviteText().then((t) => { text = t; });
+  void inviteText().then((t) => { text = t; }); void prepInvite(c).catch(() => {});
   const draw = () => {
     if (!rows?.length) { set(box, h('button', { class: 'btn btn--block k-book__go', type: 'button', onclick: pick }, '내 연락처에서 친구 찾기'), h('small', {}, '연락처의 번호는 알아볼 수 없게 바꿔 비교하고 서버에 남기지 않아요. 연락처는 이 기기에만 잠가 둬요.')); return; }
     const d = friendsOf(c), blocked = new Set(blockedOf(c)), v = q.value.trim(), digits = v.replace(/\D/g, '');
     const hit = (r: BookRow) => !v || r.n.includes(v) || !!digits && r.p.includes(digits.replace(/^0/, ''));
     const mates = rows.filter((r) => r.id && r.id !== c.session.userId && !d.friends[r.id] && !blocked.has(r.id) && hit(r)), rest = rows.filter((r) => !r.id && hit(r));
-    const line = (r: BookRow, act: HTMLElement) => h('li', { class: 'talk-row' }, avatar(r.n || local(r.p), undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(r.n || local(r.p))), h('small', {}, r.id ? '까까바톡 회원이에요' : raw(local(r.p)))), act);
+    const line = (r: BookRow, act: HTMLElement) => { const li = h('li', { class: 'talk-row' }, avatar(r.n || local(r.p), undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(r.n || local(r.p))), h('small', {}, r.id ? '까까바톡 회원이에요' : raw(local(r.p)))), act);
+      if (!r.id && act instanceof HTMLButtonElement) li.addEventListener('click', (e) => { if (e.target !== act) act.click(); }); // 이름을 눌러도 초대
+      return li; };
     set(box, h('details', { class: 'k-part', open: true }, h('summary', {}, tr('내 연락처 {0}명').replace('{0}', String(rows.length))), q,
       mates.length > 1 ? actBtn(tr('회원 {0}명 모두 친구로 추가').replace('{0}', String(mates.length)), 'btn--block', async () => { await addContacts(c, mates.map((r) => r.id!)); toast('친구로 추가했어요.'); draw(); }) : null,
       h('ul', { class: 'talk-list' }, ...mates.map((r) => line(r, actBtn('추가', 'btn--sm', async () => { await addContacts(c, [r.id!]); toast('친구로 추가했어요.'); draw(); }))),
-        ...rest.slice(0, 100).map((r) => line(r, sent.has(r.p) ? h('span', { class: 'muted' }, '보냈어요') : actBtn('초대', 'btn--ghost btn--sm', async () => sendInvite(r.n || local(r.p), r.p, await withLink(c, text || await inviteText()), () => { sent.add(r.p); draw(); }))))),
+        ...rest.slice(0, 100).map((r) => line(r, sent.has(r.p) ? h('span', { class: 'muted' }, '보냈어요') : h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => sendInvite(c, r.n || local(r.p), r.p, text || tr('까까바톡에서 친구해요!'), () => { sent.add(r.p); draw(); }) }, '초대')))),
       rest.length > 100 ? h('p', { class: 'muted' }, '초대할 사람은 100명까지 보여요. 이름으로 찾아 주세요.') : null,
       actBtn('연락처 다시 맞추기', 'btn--ghost btn--sm', async () => pick())));
   };

@@ -41,10 +41,10 @@ export function openPhonebook(c: MatrixClient, go = false, synced = () => {}) {
       .catch((e) => { on.checked = !want; toast(message(e), 'err'); }).finally(() => { on.disabled = false; }); });
 
   const show = (found: { id: string; name: string }[], rest: Entry[], already: number) => {
-    const text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '초대하는 글' }); const sync0 = import('./phone-sync.ts'); void sync0.then((x) => x.inviteText()).then((t) => { if (!text.value) text.value = text.defaultValue = t; }); const sentTo = new Set<string>();
+    const text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '초대하는 글' }); const sync0 = import('./phone-sync.ts'); void sync0.then((x) => { void x.prepInvite(c).catch(() => {}); return x.inviteText(); }).then((t) => { if (!text.value) text.value = text.defaultValue = t; }); const sentTo = new Set<string>();
     const list = h('ul', { class: 'talk-list talk-people' }), q = h('input', { class: 'inp', type: 'search', 'aria-label': '초대할 사람 찾기', placeholder: '이름이나 전화번호' });
     const draw = () => { const v = q.value.trim(), hit = rest.filter((e) => !v || e.name.includes(v) || local(e.phone).replace(/\D/g, '').includes(v.replace(/\D/g, '') || '-'));
-      set(list, ...hit.slice(0, 200).map((e) => { const a = sentTo.has(e.phone) ? h('span', { class: 'muted' }, '보냈어요') : actBtn('초대', 'btn--ghost btn--sm', async () => (await sync0).sendInvite(e.name || local(e.phone), e.phone, await (await sync0).withLink(c, text.value.trim()), () => { sentTo.add(e.phone); draw(); }));
+      set(list, ...hit.slice(0, 200).map((e) => { const a = sentTo.has(e.phone) ? h('span', { class: 'muted' }, '보냈어요') : actBtn('초대', 'btn--ghost btn--sm', async () => (await sync0).sendInvite(c, e.name || local(e.phone), e.phone, text.value.trim() || tr('까까바톡에서 친구해요!'), () => { sentTo.add(e.phone); draw(); }));
         return h('li', {}, h('div', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(e.name || local(e.phone))), h('small', {}, raw(local(e.phone)))), a)); }), hit.length > 200 ? h('li', { class: 'muted' }, '200명까지 보여요. 이름으로 찾아 주세요.') : null); };
     q.addEventListener('input', draw); draw();
     const sync = import('./phone-sync.ts'), again = () => void sync.then((x) => show(x.contactFriends(c), rest, already + 1));
@@ -52,7 +52,7 @@ export function openPhonebook(c: MatrixClient, go = false, synced = () => {}) {
       h('ul', { class: 'talk-list talk-people' }, ...found.map(({ id, name }) => h('li', {}, h('div', { class: 'talk-row' }, avatar(name || shortId(id, me), undefined, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name || shortId(id, me))), h('small', {}, raw(shortId(id, me)))), actBtn('추가', 'btn--sm', async () => { await (await sync).addContacts(c, [id]); toast('친구로 추가했어요.'); again(); }))))),
       h('p', { class: 'muted' }, '번호가 본인 것인지는 아직 문자로 확인하지 않아요. 돈이나 개인정보를 말하기 전에 본인인지 확인해 주세요.')) : h('p', {}, already ? '새로 추가할 친구가 없어요.' : '찾은 사람이 없어요. 번호로 찾기를 켠 사람만 보여요.'),
       already ? h('p', { class: 'muted' }, `이미 친구 ${already}명`) : null,
-      rest.length ? h('section', {}, h('h3', {}, `초대할 수 있는 사람 ${rest.length}명`), h('label', { class: 'field' }, '초대하는 글', text), h('p', { class: 'muted' }, '보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요. 문자는 내 휴대폰에서 보내고, 문자 요금이 나올 수 있어요.'), rest.length > 10 ? q : null, list) : null);
+      rest.length ? h('section', {}, h('h3', {}, `초대할 수 있는 사람 ${rest.length}명`), rest.length > 10 ? q : null, list, h('details', { class: 'k-part' }, h('summary', {}, '초대하는 글 고치기'), h('label', { class: 'field' }, '초대하는 글', text), h('p', { class: 'muted' }, '보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요.'))) : null);
     result.scrollIntoView({ block: 'nearest' });
   };
   const run = async (contacts: RawContact[]) => {
