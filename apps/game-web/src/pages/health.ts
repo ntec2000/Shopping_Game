@@ -4,7 +4,9 @@ import { fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { HEALTH_MIN, HEALTH_POINTS } from '../extras/extras.ts';
-import { HEALTH_QUIZ, clamp, clearHealth, empty, doneCount, loadHealth, setGoals, updateDay, week, type HealthDay } from '../health/health.ts';
+import { HEALTH_QUIZ, clamp, clearHealth, empty, doneCount, loadHealth, setGoals, updateDay, week, SLEEP_TAGS, sleepScore, stepCounter, tagCompare, type HealthDay } from '../health/health.ts';
+
+const BED = 'kkb-sleep-bed', noop = () => {};
 import { showError } from './common.ts';
 
 const TIMERS = [['stretch', '🧘 스트레칭', 3], ['meditate', '🌿 호흡·명상', 3]] as const;
@@ -12,7 +14,7 @@ const TIMERS = [['stretch', '🧘 스트레칭', 3], ['meditate', '🌿 호흡·
 /** 건강 체크: 걷기(직접 입력)·물·스트레칭·명상 타이머·수면 기록. 기록은 이 기기에만 저장. 참고용, 의학적 진단 아님 */
 export function healthPage(): Page {
   const el = h('div', {});
-  let timer = 0;
+  let timer = 0, walkOff = noop, napT = 0;
   const day = () => kstDay(Date.now());
   const save = (fn: (d: HealthDay) => HealthDay) => { updateDay(day(), fn); render(); };
 
@@ -37,6 +39,48 @@ export function healthPage(): Page {
       }, 500);
     });
     return h('div', { class: 'hl-timer' }, out, btn);
+  }
+
+  /** 걷기: 누른 동안만 휴대폰 흔들림으로 걸음을 어림한다(센서가 없으면 1분에 100보로 어림). 길·위치는 적지 않는다 */
+  function walkBox() {
+    const out = h('b', { class: 'num hl-clock', 'aria-live': 'polite' }, '0:00 · 0보'), btn = h('button', { type: 'button', class: 'btn btn--mint' }, '걷기 시작');
+    btn.addEventListener('click', async () => {
+      if (walkOff !== noop) { walkOff(); return; }
+      const D = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } }).DeviceMotionEvent;
+      if (D?.requestPermission && (await D.requestPermission().catch(() => 'denied')) !== 'granted') toast('움직임 허락이 없어 시간으로 어림해요.');
+      const c = stepCounter(), t0 = Date.now(); let sensed = false;
+      const on = (e: DeviceMotionEvent) => { const a = e.accelerationIncludingGravity; if (a?.x == null) return; sensed = true; c.push(Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0), e.timeStamp); };
+      addEventListener('devicemotion', on); btn.textContent = tr('걷기 끝');
+      const tick = window.setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), n = sensed ? c.count : Math.floor(s / 60 * 100); out.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${fmtNum(n)}${tr('보')}${sensed ? '' : ` (${tr('어림')})`}`; }, 1000);
+      walkOff = () => { removeEventListener('devicemotion', on); clearInterval(tick); walkOff = noop; const min = Math.round((Date.now() - t0) / 60_000), n = sensed ? c.count : min * 100; if (min >= 1 || n > 0) { save((d) => ({ ...d, steps: Math.min(100_000, d.steps + n), walkMin: (d.walkMin ?? 0) + min })); toast(tr('{0}분 걸었어요').replace('{0}', String(min))); } else render(); };
+    });
+    return h('div', { class: 'hl-timer' }, out, btn);
+  }
+
+  /** 수면: '잘게요'와 '일어났어요'로 시각을 적고, 점수·메모·주간 그래프를 보여 준다 */
+  function sleepBox(s: ReturnType<typeof loadHealth>, today: string, d: HealthDay) {
+    const bed = Number(localStorage.getItem(BED) ?? 0), wk = week(s, today);
+    const beds = wk.flatMap((x) => (x.d.bed ? [x.d.bed] : [])), score = sleepScore(d, beds);
+    const go = h('button', { type: 'button', class: 'btn btn--block' }, bed ? '일어났어요' : '잘게요');
+    go.addEventListener('click', () => {
+      if (!bed) { localStorage.setItem(BED, String(Date.now())); toast('잘 자요. 일어나면 눌러 주세요.'); render(); return; }
+      localStorage.removeItem(BED); const hrs = (Date.now() - bed) / 3_600_000;
+      if (hrs < 0.5 || hrs > 16) { toast('30분보다 짧거나 16시간보다 길어 적지 않았어요.', 'err'); render(); return; }
+      save((x) => ({ ...x, bed, wake: Date.now(), sleep: Math.round(hrs * 2) / 2 }));
+    });
+    const rate = h('div', { class: 'hl-quiz', role: 'group', 'aria-label': tr('잠 만족') }, ...[1, 2, 3, 4, 5].map((n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d.rate === n), 'aria-label': tr('별 {0}개').replace('{0}', String(n)), onclick: () => save((x) => ({ ...x, rate: n })) }, '★'.repeat(n))));
+    const tags = h('div', { class: 'hl-quiz' }, ...SLEEP_TAGS.map((t) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!d.tags?.includes(t)), onclick: () => save((x) => ({ ...x, tags: x.tags?.includes(t) ? x.tags.filter((y) => y !== t) : [...(x.tags ?? []), t] })) }, t)));
+    const maxH = Math.max(9, ...wk.map((x) => x.d.sleep ?? 0)), graph = h('div', { class: 'hl-week', role: 'img', 'aria-label': `${tr('최근 7일 잠')}: ${wk.map((x) => `${x.day.slice(5)} ${x.d.sleep ?? 0}${tr('시간')}`).join(', ')}` },
+      ...wk.map((x) => { const col = h('i', {}); col.style.height = `${Math.max(4, ((x.d.sleep ?? 0) / maxH) * 100)}%`; if ((x.d.sleep ?? 0) >= 7) col.className = 'is-goal'; return h('span', { 'aria-hidden': 'true' }, col, h('small', {}, x.day.slice(8))); }));
+    const cmp = tagCompare(wk.map((x) => ({ d: x.d, score: sleepScore(x.d, beds) })));
+    const nap = h('button', { type: 'button', class: 'btn btn--line btn--sm' }, napT ? '낮잠 그만' : '낮잠 20분');
+    nap.addEventListener('click', () => { if (napT) { clearTimeout(napT); napT = 0; render(); return; } napT = window.setTimeout(() => { napT = 0; play('win'); toast('20분 지났어요. 일어날 시간이에요.'); render(); }, 20 * 60_000); toast('20분 뒤에 알려 드릴게요(이 화면을 열어 두세요).'); render(); });
+    return h('section', { class: 'sheet', 'aria-labelledby': 'hl-s' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-s' }, '잠'), score === null ? null : h('span', { class: 'num hl-score' }, `${score}${tr('점')}`)),
+      bed ? h('p', { class: 'muted' }, `${tr('잠든 시각')} ${new Date(bed).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`) : null, go,
+      h('p', { class: 'muted' }, '잘 잤나요?'), rate, h('p', { class: 'muted' }, '어제 있었던 일'), tags, graph,
+      cmp.length ? h('ul', { class: 'hl-cmp' }, ...cmp.map((x) => h('li', {}, `${tr(x.tag)}: ${tr('있던 날')} ${x.on}${tr('점')} · ${tr('없던 날')} ${x.off}${tr('점')}`))) : null,
+      h('div', { class: 'club-row' }, nap, h('a', { class: 'btn btn--line btn--sm', href: '#/music' }, '잠들 때 음악')),
+      h('p', { class: 'muted' }, '점수는 잔 시간·잠든 시각이 고른지·만족으로 낸 참고 값이에요. 진단이 아니에요.'));
   }
 
   function quiz() {
@@ -79,7 +123,9 @@ export function healthPage(): Page {
           h('div', { class: 'hl-card' }, h('b', {}, `😴 수면 ${d.sleep ?? '-'}시간`), num('어젯밤 잠잔 시간', d.sleep ?? 0, 0.5, 16, '7시간 이상이면 달성', (v) => save((x) => ({ ...x, sleep: v })))),
           ...TIMERS.map(([k, label, min]) => h('div', { class: 'hl-card' }, h('b', {}, `${label} ${d[k]}회`), timerBox(k, label, min)))),
         claim),
-      h('section', { class: 'sheet', 'aria-labelledby': 'hl-w' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-w' }, '최근 7일 걸음')), chart),
+      h('section', { class: 'sheet', 'aria-labelledby': 'hl-w' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-w' }, '최근 7일 걸음')), chart, h('div', { class: 'hl-card' }, h('b', {}, `🚶 ${tr('걷기')} ${d.walkMin ?? 0}${tr('분')}`), walkBox()),
+        num('오늘 체중', d.weight ?? 0, 0.1, 300, 'kg (적고 싶을 때만)', (v) => save((x) => ({ ...x, weight: v || undefined })))),
+      sleepBox(s, today, d),
       quiz(),
       h('details', { class: 'sheet hl-goals' }, h('summary', {}, '목표 바꾸기'),
         num('하루 걸음 목표', g.steps, 500, 30000, '보', (v) => { setGoals({ ...g, steps: v }); render(); }),
@@ -87,5 +133,5 @@ export function healthPage(): Page {
       h('p', { class: 'notice' }, '걸음 수는 휴대폰 건강 앱에서 보고 직접 넣어 주세요(센서 연동은 다음 후보). 서버에는 "오늘 3개 이상 달성"만 보내고, 기록 자체는 보내지 않아요.', ' ', reset)));
   }
   render();
-  return { el, title: '건강 체크', dispose: () => clearInterval(timer) };
+  return { el, title: '건강 체크', dispose: () => { clearInterval(timer); walkOff(); clearTimeout(napT); } };
 }
