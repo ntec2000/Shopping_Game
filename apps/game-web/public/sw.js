@@ -22,7 +22,7 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
   const roomId = typeof d.r === 'string' ? d.r : '';
   if (self.navigator?.setAppBadge) await self.navigator.setAppBadge().catch(() => {}); // 몇 개인지는 서버가 보내지 않는다. 앱을 열면 숫자로 바뀐다
   let still = false; try { const q = await (await (await caches.open('kkb-set')).match('./quiet')).json(), t = new Date(), n = t.getHours() * 60 + t.getMinutes(); still = q.on === true && q.from !== q.to && (q.from < q.to ? n >= q.from && n < q.to : n >= q.from || n < q.to); } catch { /* 정하지 않음 */ }
-  await self.registration.showNotification('까까바톡', { silent: still, renotify: !still, body: typeof d.t === 'string' && d.t ? d.t : '새 메시지가 도착했어요.', tag: roomId || 'talk', icon: './icon-192.png', data: { roomId } });
+  await self.registration.showNotification('까까바톡', { silent: still, renotify: !still, vibrate: still ? undefined : [200, 100, 200], body: typeof d.t === 'string' && d.t ? d.t : '새 메시지가 도착했어요.', tag: roomId || 'talk', icon: './icon-192.png', data: { roomId } });
 })()));
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

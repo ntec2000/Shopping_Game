@@ -66,6 +66,7 @@ export function settingsPage() {
     const alarms = () => sheet('알림', inApp() ? null : flip('앱을 닫아도 알림 받기', '새 메시지를 휴대폰 알림으로 알려 드려요.', pushOn(), async (on) => { if (on !== pushOn()) await togglePush(c); if (on !== pushOn()) throw new Error('휴대폰의 알림 허용을 확인해 주세요.'); }),
       menuRow('방해 금지 시간', async () => (await import('../talk/own-room.ts')).openQuiet(c)), menuRow('키워드 알림', async () => (await import('../talk/room-more.ts')).openKeywords(c)),
       flip('까까바 음성 알림', '앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.', voiceOn(), (on) => { setVoice(on); if (on) void playVoice(true); }), flip('효과음', '단추와 게임의 소리예요.', sfxOn(), (on) => { setSfx(on); }),
+      menuRow('소리 시험과 소리가 안 날 때', async () => (await import('../talk/sound-check.ts')).openSoundCheck()),
       flip('경매 긴급 호출 알림', '친구가 경매로 부르면 알려 드려요. 꺼도 카드는 대화방에 남아요.', c.account.get(SUMMON)?.off !== true, (on) => c.setAccount(SUMMON, { ...c.account.get(SUMMON), off: !on })));
     const chats = () => sheet('채팅', note('대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.'), menuRow('답장 조언과 개인정보 동의', go('#/my-info')), menuRow('달력과 약속', go('#/calendar')));
     const look = () => sheet('화면', menuRow('쉬운 화면 (큰 글자)', go('#/simple')), menuRow('앱처럼 쓰기 (아이콘, 알림, 연락처)', async () => (await import('../talk/app-setup.ts')).openAppSetup(c)), menuRow('흐르는 소식 고르기', go('#/ticker')));

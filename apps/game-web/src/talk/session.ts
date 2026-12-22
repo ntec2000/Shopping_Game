@@ -1,5 +1,6 @@
 import { QUIET, quietNow, readQuiet as nightOf, shut, useMine, useTheme } from './own-data.ts';
 import { markedUnread, roomHidden } from './list-settings.ts';
+import { LOUD } from '../ui/tones.ts';
 import { playVoice } from './voice.ts';
 import '../talk.css';
 import '../frame.css';
@@ -71,7 +72,7 @@ function alertMsg(room: Room, m: Msg) {
   if (quietNow(nightOf(client.account.get(QUIET)))) return;
   if (!document.hidden) { void playVoice(); toast(shut(room.id) ? title : `${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body: '새 메시지가 도착했어요.', tag: room.id, icon: './kkakkaba-symbol.svg', data: { roomId: room.id, board: kindOf(room) === 'board' } };
+  const opts = { ...LOUD, body: '새 메시지가 도착했어요.', tag: room.id, icon: './kkakkaba-symbol.svg', data: { roomId: room.id, board: kindOf(room) === 'board' } };
   try { const n = new Notification('까까바톡', opts); n.onclick = () => { window.focus(); location.hash = kindOf(room) === 'board' ? `#/board/${encodeURIComponent(room.id)}` : roomHref(room.id); n.close(); }; }
   catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', opts)); } // 안드로이드 크롬은 이 방법만 된다
 }

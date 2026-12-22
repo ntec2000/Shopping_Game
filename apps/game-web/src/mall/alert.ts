@@ -1,5 +1,6 @@
 /** 내 가게의 새 주문을 앱이 열려 있을 때 알린다. shortcut: 앱을 닫으면 알리지 못한다, 쇼핑 서버가 푸시를 보내게 되면 옮긴다 */
 import { toast, tr } from '../ui/dom.ts';
+import { LOUD } from '../ui/tones.ts';
 import { mall } from './api.ts';
 import { fresh } from './table.ts';
 
@@ -15,5 +16,5 @@ export async function checkOrders(): Promise<void> {
 const LOW = 'kkb-mall-low';
 function say(text: string, tag: string) {
   toast(`🛍️ ${text}`);
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 쇼핑몰', { body: text, tag, icon: './icon-192.png' }));
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 쇼핑몰', { ...LOUD, body: text, tag, icon: './icon-192.png' }));
 }

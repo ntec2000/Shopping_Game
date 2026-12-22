@@ -1,6 +1,6 @@
 /** 알람·타이머·일정이 되면 소리로 알린다. shortcut: 앱이 열려 있을 때만 울린다, 안드로이드 앱이 나오면 기기 알람으로 바꾼다 */
 import { h, raw, tr } from '../ui/dom.ts';
-import { isTone, playTone, type ToneId } from '../ui/tones.ts';
+import { isTone, LOUD, playTone, type ToneId } from '../ui/tones.ts';
 import { ALARMS, dueAlarms, readAlarms, type Alarm } from './app/alarm.ts';
 import type { MatrixClient } from './matrix.ts';
 
@@ -16,7 +16,7 @@ export const alarmsOf = (c: MatrixClient) => readAlarms(c.account.get(ALARMS)?.i
 let open: { el: HTMLElement; stop: () => void; lines: HTMLElement } | null = null;
 /** 끌 때까지 울리는 창. 3분이 지나면 저절로 멈춘다 */
 export function ring(title: string, o: { tone: ToneId; volume?: number; gentle?: boolean; buzz?: boolean; snooze?: number }) {
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', { body: title, tag: 'kkb-alarm', icon: './kkakkaba-symbol.svg' })).catch(() => {});
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', { ...LOUD, requireInteraction: true, body: title, tag: 'kkb-alarm', icon: './kkakkaba-symbol.svg' })).catch(() => {});
   if (open) { open.lines.append(h('p', {}, raw(title))); return; } // 같은 때에 여러 개면 한 창에 모은다
   const stop = playTone(o.tone, { volume: o.volume, gentle: o.gentle, buzz: o.buzz !== false }), prev = document.activeElement as HTMLElement | null, lines = h('div', {}, h('p', {}, raw(title)));
   const close = () => { clearTimeout(timer); stop(); el.remove(); open = null; prev?.focus?.(); };

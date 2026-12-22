@@ -19,6 +19,10 @@ export const isTone = (v: unknown): v is ToneId => typeof v === 'string' && Obje
 
 let ctx: AudioContext | null = null;
 /** 브라우저는 화면을 한 번 누른 뒤에만 소리를 낸다 */
+/** 같은 tag로 다시 와도 소리·진동이 나게(같은 방에 두 번째 글이 오면 조용히 바뀌던 것). 브라우저마다 받는 값만 쓴다 */
+export const LOUD = { renotify: true, vibrate: [200, 100, 200] } as NotificationOptions;
+/** 첫 터치 때 소리 장치를 깨워 둔다(브라우저는 터치 전 소리를 막는다) */
+export const wake = () => void audio();
 function audio() { try { ctx ??= new AudioContext(); void ctx.resume().catch(() => {}); } catch { return null; } return ctx; }
 /** 멈출 때까지 되풀이한다. gentle이면 30초 동안 점점 커진다. 돌려준 것을 부르면 멈춘다 */
 export function playTone(id: ToneId, o: { volume?: number; gentle?: boolean; once?: boolean; buzz?: boolean } = {}): () => void {

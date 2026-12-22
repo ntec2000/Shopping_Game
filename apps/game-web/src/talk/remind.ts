@@ -1,5 +1,6 @@
 /** 달력 알림. shortcut: 앱이 열려 있을 때만 울린다, 푸시 서버가 생기면 서버가 보낸다 */
 import { toast } from '../ui/dom.ts';
+import { LOUD } from '../ui/tones.ts';
 import { CAL, dueReminders, ROOM_EVENT, validate, type CalEvent } from './app/calendar.ts';
 import { kindOf, sharedOf, stateOf, type MatrixClient } from './matrix.ts';
 import { readSet, W_BOT, W_SET } from './work-data.ts';
@@ -18,14 +19,14 @@ export function watchReminders(c: MatrixClient): () => void {
     for (const d of dueReminders([...myEvents(c), ...roomEvents(c)], last, now)) {
       const when = d.minutes ? d.minutes >= 1440 ? `${Math.round(d.minutes / 1440)}일 뒤` : d.minutes >= 60 ? `${Math.round(d.minutes / 60)}시간 뒤` : `${d.minutes}분 뒤` : '지금';
       void import('./ring.ts').then((x) => { const tone = x.eventTone(); if (tone) x.ring(`${when} · ${d.ev.title}`, { tone, snooze: 5 }); else toast(`⏰ ${when} · ${d.ev.title}`); });
-      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { ...LOUD, body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
     }
     last = now;
     if (n++ % 4 === 0) void import('../mall/alert.ts').then((x) => x.checkOrders()).catch(() => {}); // 2분마다. 가게를 연 사람이 아니면 묻지 않는다
     if ([...c.rooms.values()].some((r) => kindOf(r) === 'shop' && stateOf(r, 'com.kkakkabatalk.shop').autoq === true && r.state.get('m.room.create|')?.sender === c.session.userId)) void import('./shop-plus.ts').then((x) => x.runAutoQuotes(c)).catch(() => {});
     if ([...c.rooms.values()].some((r) => kindOf(r) === 'work' && r.state.has(`com.kkakkabatalk.workplan|${c.session.userId.slice(1)}`))) void import('./work-bot.ts').then((x) => x.remindClock(c, (text, room) => {
       toast(`⏰ ${text}`);
-      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 근무', { body: text, tag: `clock-${room}`, icon: './icon-192.png' }));
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 근무', { ...LOUD, body: text, tag: `clock-${room}`, icon: './icon-192.png' }));
     })).catch(() => {});
     if ([...c.rooms.values()].some((r) => { if (kindOf(r) !== 'work') return false; const s = readSet(stateOf(r, W_SET)); return s.keep > 0 || s.bot?.by === c.session.userId || !!r.mine.get(W_BOT)?.next; })) void import('./work-bot.ts').then((x) => x.runWork(c)).catch(() => {});
   }, 30_000);
