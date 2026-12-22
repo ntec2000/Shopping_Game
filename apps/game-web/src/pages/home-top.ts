@@ -121,7 +121,7 @@ function shopTop(): HTMLElement {
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
     picks([['#/live', '🔨', '실시간 경매', '15분마다 열려요'], ['#/game', '🛍️', '쇼핑게임', '흥정하고 깎아요'], ['#/auction2', '🎁', '이색 경매', '오늘의 경매품']]),
     h('div', { class: 'd-h' }, h('h2', {}, '쇼핑과 즐길거리'), h('a', { href: '#/menu' }, '전체 메뉴')), find, tiles(SHOP, '쇼핑 바로가기'),
-    picks([['#/club', '🤝', '모임', '동네·취미 커뮤니티'], ['#/nearby', '📍', '동네 매장', '가까운 가게'], ['#/roulette', '🎡', '원판 돌리기', '하루 한 번 무료']]),
+    picks([['#/club', '🤝', '모임', '동네·취미 커뮤니티'], ['#/flea', '🧺', '벼룩시장', '중고·나눔·구해요'], ['#/roulette', '🎡', '원판 돌리기', '하루 한 번 무료']]),
     routeOn('#/fortune') || routeOn('#/lotto') ? h('div', { class: 'x-duo' }, routeOn('#/fortune') ? fortuneCard() : null, routeOn('#/lotto') ? lastDrawCard() : null) : null,
     h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')), strip(),
     picks([['#/trivia', '❓', '상식 퀴즈', '풀고 포인트'], ['#/missions', '🎯', '오늘의 미션', '활동별 적립'], ['#/ai', '🧠', 'AI 비서', '무엇이든 물어보기']]),

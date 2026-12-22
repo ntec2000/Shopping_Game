@@ -9,18 +9,21 @@ import { BANNED_CATEGORIES, bannedWord, maskPii } from './safety.ts';
 export const CATEGORIES = ['digital', 'appliance', 'furniture', 'kids', 'clothes', 'beauty', 'sports', 'hobby', 'books', 'food-sealed', 'plants', 'etc'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Status = 'selling' | 'reserved' | 'sold';
-export interface Listing { id: string; seller: string; title: string; body: string; price: number; category: Category; photos: string[]; dong: string; status: Status; createdAt: number }
+export type Kind = 'sell' | 'want'; export type Way = 'meet' | 'ship' | 'both';
+export interface Listing { id: string; seller: string; title: string; body: string; price: number; category: Category; photos: string[]; dong: string; status: Status; createdAt: number; kind?: Kind; way?: Way }
+export const WAYS: Record<Way, string> = { meet: '만나서', ship: '택배', both: '만나서·택배' };
 export const MAX_PRICE = 100_000_000;
 
 export function newListing(x: Omit<Listing, 'status' | 'createdAt'>, now: number): Listing {
   if ((BANNED_CATEGORIES as readonly string[]).includes(x.category) || !(CATEGORIES as readonly string[]).includes(x.category)) throw kitError('invalid', '거래할 수 없는 품목이에요');
   if (!Number.isInteger(x.price) || x.price < 0 || x.price > MAX_PRICE) throw kitError('invalid', '가격이 맞지 않아요');
-  if (!x.photos.length || x.photos.length > 10 || x.photos.some((u) => !u.startsWith('mxc://'))) throw kitError('uploadOnly', '사진 1~10장을 올려 주세요');
+  const kind: Kind = x.kind === 'want' ? 'want' : 'sell', way: Way = x.way === 'ship' || x.way === 'both' ? x.way : 'meet';
+  if ((kind === 'sell' && !x.photos.length) || x.photos.length > 10 || x.photos.some((u) => !u.startsWith('mxc://'))) throw kitError('uploadOnly', kind === 'want' ? '사진은 10장까지예요' : '사진 1~10장을 올려 주세요'); // 구해요는 사진 없이도
   const title = x.title.replace(/\s+/g, ' ').trim().slice(0, 40), body = x.body.trim().slice(0, 2000);
   if (!title || !body) throw kitError('required', '제목과 내용을 넣어 주세요');
   const bad = bannedWord(`${title} ${body}`, true);
   if (bad) throw kitError('invalid', `거래할 수 없는 품목이에요: ${bad}`);
-  return { ...x, title: maskPii(title).text, body: maskPii(body).text, status: 'selling', createdAt: now };
+  return { ...x, kind, way, title: maskPii(title).text, body: maskPii(body).text, status: 'selling', createdAt: now };
 }
 export const priceLabel = (p: number) => (p === 0 ? '나눔' : `${p.toLocaleString('ko-KR')}원`);
 const NEXT: Record<Status, Status[]> = { selling: ['reserved', 'sold'], reserved: ['selling', 'sold'], sold: [] };
@@ -73,9 +76,9 @@ export function tradeScores(sold: readonly Sold[], reviews: readonly { sender: s
 export function bumpedAt(created: number, bumps: readonly number[]) {
   let at = created; for (const t of [...bumps].sort((a, b) => a - b)) if (t - at >= 86_400_000) at = t; return at;
 }
-export interface MarketQuery { text: string; category: string; sort: 'new' | 'low' | 'high'; open: boolean; free: boolean; liked: ReadonlySet<string> | null }
+export interface MarketQuery { text: string; category: string; sort: 'new' | 'low' | 'high'; open: boolean; free: boolean; liked: ReadonlySet<string> | null; want?: boolean }
 export function findListings<T extends { event: string; at: number; listing: Listing }>(list: readonly T[], q: MarketQuery): T[] {
   const t = q.text.trim().toLowerCase();
-  return list.filter(({ listing: l, event }) => (!q.open || l.status !== 'sold') && (!q.free || l.price === 0) && (!q.category || l.category === q.category) && (!q.liked || q.liked.has(event)) && (!t || `${l.title} ${l.body} ${l.dong}`.toLowerCase().includes(t)))
+  return list.filter(({ listing: l, event }) => (!q.open || l.status !== 'sold') && (!q.want || l.kind === 'want') && (!q.free || l.price === 0 && l.kind !== 'want') && (!q.category || l.category === q.category) && (!q.liked || q.liked.has(event)) && (!t || `${l.title} ${l.body} ${l.dong}`.toLowerCase().includes(t)))
     .sort((a, b) => q.sort === 'low' ? a.listing.price - b.listing.price : q.sort === 'high' ? b.listing.price - a.listing.price : b.at - a.at);
 }
