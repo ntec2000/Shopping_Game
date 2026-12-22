@@ -106,6 +106,7 @@ final class Members
 
     private function account(string $id): array
     {
+        if (str_starts_with($id, '@') && strlen($id) <= 255) $id = $this->db->one('SELECT user_id FROM kg_matrix_accounts WHERE matrix_user_id = ?', [$id])['user_id'] ?? throw ApiError::notFound('없는 회원이에요'); // 톡 아이디로 찾기
         if (!preg_match('/^[0-9a-f-]{36}$/', $id)) throw ApiError::badRequest('BAD_USER', '회원 번호를 확인해 주세요');
         $r = $this->db->one('SELECT a.user_id, a.kind, a.linked_member_id, a.created_at, a.last_seen_at, COALESCE(w.balance, 0) balance, COALESCE(w.nickname, \'\') name, p.avatar, p.bio, ' . self::MX . ' mx, ' . self::ACTIVE_BAN . " banned,
             EXISTS (SELECT 1 FROM kg_mall_shops s WHERE s.owner_id = a.user_id AND s.status = 'APPROVED') seller
@@ -117,7 +118,7 @@ final class Members
     public function detail(string $uid, string $id): array
     {
         [$me, $owner, $admins] = $this->who($uid);
-        $r = $this->account($id);
+        $r = $this->account($id); $id = $r['user_id'];
         $this->log($me, 'members.view', ['user' => $id]);
         return ['member' => $this->row($r, $admins) + ['bio' => $r['bio'] ?? ''],
             'points' => array_map(fn ($x) => ['amount' => (int) $x['amount'], 'reason' => $x['reason'], 'at' => Db::dtToMs($x['created_at'])], $this->db->all('SELECT amount, reason, created_at FROM kg_reward_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 30', [$id])),

@@ -39,6 +39,7 @@ try {
     $check($m->suspend($sub, [$a], true, '도배 신고', 3)['done'] === 1 && $m->list($sub, ['filter' => 'suspended'])['total'] === 1, '정지하면 정지 목록에');
     $check($m->suspend($sub, [$a], false, '오해 풀림', 0)['done'] === 1 && $m->list($sub, ['filter' => 'suspended'])['total'] === 0, '정지 풀기');
     $check($m->memo($sub, $a, ['memo' => '첫 주문 도움'])['ok'] && $m->detail($boss, $a)['memo'] === '첫 주문 도움', '관리자 메모');
+    $check($m->detail($sub, $mx($a))['member']['id'] === $a && $code(fn () => $m->detail($sub, '@nobody:test.invalid')) === 'NOT_FOUND', '톡 아이디로 한 명 보기');
     $check($code(fn () => $m->csv($sub, [])) === 'NOT_ADMIN' && str_contains($m->csv($boss, []), '김하나') && !str_contains($m->csv($boss, []), 'phone'), '표로 받기는 총괄만');
     $db->run('UPDATE kg_reward_wallets SET nickname = ? WHERE user_id = ?', ['=HYPERLINK("x")', $b]);
     $check(str_contains($m->csv($boss, []), "\"'=HYPERLINK"), '표 수식 막기');

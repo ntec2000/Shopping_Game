@@ -415,6 +415,7 @@ final class App
             ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
             ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
             ['GET', '#^/v1/mall/review/members/stats$#D', fn ($u) => $members()->stats($u)],
+            ['GET', '#^/v1/mall/review/members/by-talk$#D', fn ($u) => $members()->detail($u, (string) ($req->query['id'] ?? ''))],
             ['GET', '#^/v1/mall/review/members/csv$#D', fn ($u) => ['csv' => $members()->csv($u, $req->query)]],
             ['GET', '#^/v1/mall/review/members/([0-9a-f-]{36})$#D', fn ($u, $k, $a) => $members()->detail($u, $a)],
             ['POST', '#^/v1/mall/review/members/([0-9a-f-]{36})/memo$#D', fn ($u, $k, $a) => $members()->memo($u, $a, $body())],
