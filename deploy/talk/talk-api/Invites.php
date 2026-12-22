@@ -70,7 +70,8 @@ final class Invites
         if (!$in) $this->admit($me, $now);
         $room = $got['room'];
         if ($room !== null && $got['by'] !== $me && !$this->bring($got['by'], $me, $room, $now)) return [200, ['from' => $got['by'], 'room' => null, 'missed' => true]];
-        return [200, ['from' => $got['by'] === $me ? null : $got['by'], 'room' => $room]];
+        $from = $got['by'] === $me ? null : $got['by'];
+        return [200, ['from' => $from, 'room' => $room] + ($from !== null && ($n = $this->nameOf($from)) !== null ? ['name' => $n] : [])]; // 함께 있는 방이 없어도 초대한 분 이름이 친구 목록에 바로 보이게
     }
 
     private function make(string $me, string $token, array $q, int $now): array
@@ -122,7 +123,8 @@ final class Invites
             foreach ($r['users'] as $u) { $id = $u['name'] ?? null; if (is_string($id) && isset($hashes[$h($id)])) { $out[$id] = ['id' => $id, 'at' => $hashes[$h($id)], 'how' => 'mine']; unset($hashes[$h($id)]); } }
             if (count($r['users']) < 100) break;
         }
-        unset($out[$me]);
+        unset($out[$me]); usort($out, fn ($a, $b) => $b['at'] <=> $a['at']);
+        foreach (array_slice(array_keys($out), 0, 30) as $i) if (($n = $this->nameOf($out[$i]['id'])) !== null) $out[$i]['name'] = $n; // 초대로 이어진 두 사람에게만 서로의 표시 이름
         return [200, ['people' => array_values($out)]];
     }
 
@@ -169,6 +171,7 @@ final class Invites
     }
     private function read(): array { $f = $this->cfg['dir'] . '/invites.json'; return is_file($f) ? json_decode((string) file_get_contents($f), true, 8, JSON_THROW_ON_ERROR) : self::EMPTY; }
     private function edit(callable $f): array { return LocalHttp::store($this->cfg['dir'], 'invites', self::EMPTY, $f); }
+    private function nameOf(string $id): ?string { [$s, $u] = $this->admin('GET', '/v2/users/' . rawurlencode($id)); $n = $s === 200 ? ($u['displayname'] ?? null) : null; return is_string($n) && trim($n) !== '' ? mb_substr(trim($n), 0, 40) : null; }
     private function admin(string $method, string $path): array { return ($this->http)($method, $this->api() . '/_synapse/admin' . $path, $this->cfg['adminToken'], null); }
     private function api(): string { return rtrim($this->cfg['synapse'], '/'); }
     private function rate(string $who, int $max, int $now): bool { return LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'invite-' . $who, $max, $now); }

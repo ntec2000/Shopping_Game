@@ -9,7 +9,7 @@ import { asking, roomTitle, type MatrixClient, type Room } from './matrix.ts';
 import { actBtn, client, message, roomHref, shortId, talkPage } from './session.ts';
 
 interface Code { code: string; by: string; room: string | null; max: number; used: number; until: number; joins: boolean }
-interface Used { from: string | null; room: string | null; missed?: boolean }
+interface Used { from: string | null; room: string | null; missed?: boolean; name?: string }
 class InviteError extends KitError { readonly status: number; constructor(status: number, say: string) { super('invalid', say); this.status = status; } }
 
 async function invite<T = object>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
@@ -22,7 +22,7 @@ async function invite<T = object>(c: MatrixClient, q: Record<string, unknown>): 
 export const entered = (c: MatrixClient) => invite<{ in: boolean }>(c, { do: 'enter' }).then((x) => x.in, (e: unknown) => { if (e instanceof InviteError && (e.status === 404 || e.status === 503)) return true; throw e; });
 /** 내 초대로 들어온 사람(mine)과 나를 초대한 사람(by). 서버에 아직 없으면 빈 목록 */
 export const joinedPeople = (c: MatrixClient) => invite<{ people?: unknown }>(c, { do: 'joined' }).then((x) => (Array.isArray(x.people) ? x.people : [])
-  .filter((p): p is { id: string; at: number; how: 'mine' | 'by' } => typeof p?.id === 'string' && typeof p.at === 'number' && (p.how === 'mine' || p.how === 'by')), (e: unknown) => { if (e instanceof InviteError && (e.status === 404 || e.status === 503 || e.status === 400)) return []; throw e; });
+  .filter((p): p is { id: string; at: number; how: 'mine' | 'by'; name?: string } => typeof p?.id === 'string' && typeof p.at === 'number' && (p.how === 'mine' || p.how === 'by')), (e: unknown) => { if (e instanceof InviteError && (e.status === 404 || e.status === 503 || e.status === 400)) return []; throw e; });
 const show = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 /** 연락처 초대 한 번에 쓰는 가입 링크: 보낼 때마다 한 사람용 코드(7일)를 만든다. 코드는 # 뒤라 서버 기록에 남지 않는다. 못 만들면(옛 서버) 친구 링크 */
 export async function onceLink(c: MatrixClient): Promise<string> {
@@ -37,7 +37,7 @@ const codeInput = () => h('input', { class: 'inp inv-code', maxlength: 12, autoc
 
 /** 가입 첫 화면에서 코드를 받는다 */
 export function codeStep(c: MatrixClient, done: () => void, out: () => Promise<void>): HTMLElement[] {
-  const input = codeInput(), go = actBtn('다음', 'btn--block', async () => { if (!input.value.trim()) throw new KitError('invalid', '초대 코드를 적어 주세요.'); const x = await use(c, input.value); if (x.from) await befriend(c, x.from).catch(() => {}); done(); }); // 가입하자마자 초대한 사람과 친구
+  const input = codeInput(), go = actBtn('다음', 'btn--block', async () => { if (!input.value.trim()) throw new KitError('invalid', '초대 코드를 적어 주세요.'); const x = await use(c, input.value); if (x.from) await befriend(c, x.from, typeof x.name === 'string' ? x.name : undefined).catch(() => {}); done(); }); // 가입하자마자 초대한 사람과 친구
   input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) go.click(); };
   return [h('p', {}, '지금은 초대받은 분만 쓸 수 있어요. 받은 링크를 눌러 들어왔다면 코드가 이미 적혀 있어요.'), h('label', { class: 'field' }, '초대 코드', input), go,
     h('p', { class: 'muted' }, '코드가 없으면 초대해 준 분에게 링크나 코드를 받아 주세요.'), actBtn('로그아웃', 'btn--ghost btn--block', out)];
@@ -45,7 +45,7 @@ export function codeStep(c: MatrixClient, done: () => void, out: () => Promise<v
 /** 친구로 더하고 방에 들어간다 */
 async function follow(c: MatrixClient, code: string) {
   const x = await use(c, code);
-  if (x.from) await befriend(c, x.from);
+  if (x.from) await befriend(c, x.from, typeof x.name === 'string' ? x.name : undefined);
   if (x.room && c.rooms.get(x.room)?.members[c.session.userId]?.membership !== 'join') await c.join(x.room);
   holdInvite('');
   toast(x.missed ? '이 방에는 지금 들어갈 수 없어요. 초대해 준 분에게 알려 주세요.' : x.room ? '들어왔어요. 대화를 불러오고 있어요.' : '친구로 추가했어요', x.missed ? 'err' : undefined);

@@ -23,7 +23,7 @@ $http = function (string $m, string $url, string $tok, ?array $d) use (&$users, 
     if (str_ends_with($p, '/joined_rooms')) return [200, ['joined_rooms' => $member[$n] ?? []]];
     if (str_ends_with($p, '/login')) return [200, ['access_token' => "as-token-$n"]];
     if (str_contains($p, '/v2/users?')) return [200, ['users' => array_map(fn ($u) => ['name' => $id($u)], array_keys($users))]];
-    return [200, ['name' => $id($n), 'creation_ts' => $users[$n][0], 'suspended' => $users[$n][1]]];
+    return [200, ['name' => $id($n), 'creation_ts' => $users[$n][0], 'suspended' => $users[$n][1]] + ($n === 'old' ? ['displayname' => '오래된 회원'] : [])];
 };
 $t = $now;
 $run = function (string $u, array $q, array $h = [], array $c = []) use (&$t, $cfg, $http) { $t += 61; return (new Invites($c + $cfg, $http))->handle('POST', $h + ['origin' => 'https://talk.test', 'authorization' => "Bearer user-token-$u"], json_encode($q), '10.0.0.1', $t); };
@@ -45,9 +45,9 @@ foreach ([['max' => 2, 'days' => 7], ['max' => 1, 'days' => 8], ['max' => 1, 'da
 [$s1, $o1] = $run('old', ['do' => 'make', 'once' => true, 'max' => 1, 'days' => 7]); $check($s1 === 200 && strlen($o1['code']) === 8, '회원도 한 사람용 코드는 만듦');
 $check(($run('new4', ['do' => 'use', 'code' => $o1['code']])[1]['code'] ?? '') === 'NEED_ADMIN_CODE' && $users['new4'][1] === true, '켜기 전에는 회원 코드로 가입 못 함');
 $desk(['inviteOnly' => true, 'inviteSince' => $now - 100, 'friendJoin' => true]);
-$check($run('new4', ['do' => 'use', 'code' => $o1['code']])[1] === ['from' => $id('old'), 'room' => null] && $users['new4'][1] === false, '켜면 회원 코드로 가입되고 멈춤이 풀림');
+$check($run('new4', ['do' => 'use', 'code' => $o1['code']])[1] === ['from' => $id('old'), 'room' => null, 'name' => '오래된 회원'] && $users['new4'][1] === false, '켜면 회원 코드로 가입되고 멈춤이 풀림, 초대한 분 이름도');
 $check($run('new5', ['do' => 'use', 'code' => $o1['code']])[0] === 404, '한 번 쓴 코드는 다시 못 씀');
-$jo = $run('new4', ['do' => 'joined'])[1]['people'] ?? []; $check(count($jo) === 1 && $jo[0]['id'] === $id('old') && $jo[0]['how'] === 'by', '누가 초대했는지 남아 서로 친구가 됨');
+$jo = $run('new4', ['do' => 'joined'])[1]['people'] ?? []; $check(count($jo) === 1 && $jo[0]['id'] === $id('old') && $jo[0]['how'] === 'by' && $jo[0]['name'] === '오래된 회원', '누가 초대했는지 남아 서로 친구가 됨');
 $desk(['inviteOnly' => true, 'inviteSince' => $now - 100]);
 
 $check($run('new2', ['do' => 'make', 'max' => 5, 'days' => 7])[0] === 403 && $run('old', ['do' => 'make', 'max' => 5, 'days' => 7])[0] === 403, '가입용 코드는 관리자만');
@@ -78,7 +78,7 @@ $t += 61; $check(TwoStep::check($dir, $id('boss'), 'user-token-boss', TwoStep::c
 $users['late'] = [$now, true]; $t += 86400; $check($run('late', ['do' => 'use', 'code' => $c2])[0] === 404, '날짜가 지난 코드');
 // 누가 누구를 초대했는지: 초대한 사람에게는 mine, 들어온 사람에게는 by. 예전 가입은 코드의 해시로 찾는다
 $j = fn (string $u) => $run($u, ['do' => 'joined'])[1]['people'];
-$check(in_array(['id' => $id('new2'), 'at' => $j('boss')[0]['at'], 'how' => 'mine'], $j('boss'), true) && $j('new2')[0]['id'] === $id('boss') && $j('new2')[0]['how'] === 'by', '초대한 사람과 들어온 사람이 서로 보임');
+$check(count(array_filter($j('boss'), fn ($p) => $p['id'] === $id('new2') && $p['how'] === 'mine')) === 1 && $j('new2')[0]['id'] === $id('boss') && $j('new2')[0]['how'] === 'by', '초대한 사람과 들어온 사람이 서로 보임');
 $inv = json_decode(file_get_contents("$dir/invites.json"), true); $inv['joins'] = []; $inv['codes']['OLDX2345'] = ['by' => $id('boss'), 'room' => null, 'max' => 5, 'until' => $t + 99999, 'used' => [substr(hash('sha256', $id('chief')), 0, 16) => $now - 5000]]; file_put_contents("$dir/invites.json", json_encode($inv));
 $check(in_array($id('chief'), array_column($j('boss'), 'id'), true) && in_array($id('boss'), array_column($j('chief'), 'id'), true), '예전 가입도 코드에 남은 표시로 찾음');
 $check(!array_filter($j('boss'), fn ($x) => $x['id'] === $id('boss')) && $run('nobody2', ['do' => 'joined'])[0] === 401, '나는 빼고, 모르는 토큰은 거절');

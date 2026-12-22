@@ -18,7 +18,7 @@ export async function syncInvites(c: MatrixClient, force = false): Promise<boole
   const d = friendsOf(c), no = new Set(blockedOf(c)), added: string[] = [];
   for (const p of people) {
     if (d.friends[p.id] || no.has(p.id) || p.at < AUTO_SINCE || d.gone?.[p.id]) continue;
-    try { await befriend(c, p.id); added.push(p.id); } catch { /* 다음에 다시 */ }
+    try { await befriend(c, p.id, typeof p.name === 'string' ? p.name : undefined); added.push(p.id); } catch { /* 다음에 다시 */ }
   }
   invited = people.filter((p) => p.at < AUTO_SINCE).map((p) => ({ id: p.id, why: p.how === 'mine' ? '내 초대로 가입했어요' : '나를 초대한 분이에요' }));
   if (added.length) toast(tr('초대로 이어진 {0}명과 친구가 됐어요.').replace('{0}', String(added.length)));
