@@ -12,7 +12,7 @@
 | POST `/v1/activity` `{act, ref?, game?}` | 기존 활동 적립. `act`가 `game`이면 `game`에 게임 아이디(`race3d`)를 더한다 | `{credited, balance}` (기존과 같음) |
 | GET `/v1/activity` | 기존. `points`는 오늘 값으로 준다 | 기존과 같음 |
 
-- `id`는 활동 이름(`talk post comment answer market work news ai card money pet friend`) 또는 `game:게임아이디`. 게임 아이디 목록은 화면의 `src/ui/today-list.ts`가 기준이다(미니 게임 `#/arcade/<id>`, 게임 라운지 `#/g/<id>`, 카지노 모양 게임 제외).
+- `id`는 활동 이름(`talk post comment answer market work news ai card money pet friend`) 또는 `game:게임아이디`. 받을 수 있는 아이디와 이름 전체는 `docs/today-points-ids.json`(화면의 `src/ui/today-list.ts`에서 뽑음, 카지노 모양 제외)(미니 게임 `#/arcade/<id>`, 게임 라운지 `#/g/<id>`, 카지노 모양 게임 제외).
 - `resetAt`은 다음 한국 시각 0시. 오늘 값만 준다. 내일 값은 어떤 주소로도 미리 알 수 없게 한다.
 - `game`이 없거나 목록에 없는 게임이면 기존 `game` 활동 값으로 준다. 카지노 모양 게임 아이디는 0P.
 

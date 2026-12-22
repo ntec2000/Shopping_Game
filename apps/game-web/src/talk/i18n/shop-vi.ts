@@ -9420,4 +9420,9 @@ export const shopVi: Record<string, string> = {
   "오늘 {0}P": "Hôm nay {0}P",
   "까까바 AI": "KkaKkaBa AI",
   "AI가 답해요. 앱 쓰는 법, 포인트, 메뉴를 물어보세요": "AI trả lời. Hãy hỏi cách dùng ứng dụng, điểm và menu",
+  "얼굴 찾는 중…": "Đang tìm khuôn mặt…",
+  "장식을 누르면 얼굴에 맞춰 놓아요. 끌어서 고칠 수 있어요.": "Chạm vào trang trí để đặt vừa khuôn mặt. Kéo để chỉnh.",
+  "얼굴을 찾지 못했어요. 장식을 끌어 옮겨 주세요.": "Không tìm thấy khuôn mặt. Hãy kéo trang trí vào chỗ.",
+  "얼굴을 찾아 피부만 고치고, 눈과 턱선도 맞춰요.": "Đã tìm thấy khuôn mặt: chỉ làm mịn da, chỉnh mắt và đường hàm.",
+  "얼굴을 찾지 못해 색으로만 고쳐요.": "Không tìm thấy khuôn mặt nên chỉ chỉnh màu.",
 };

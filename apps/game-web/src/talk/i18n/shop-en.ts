@@ -8584,4 +8584,9 @@ export const shopEn: Record<string, string> = {
   "오늘 {0}P": "Today {0}P",
   "까까바 AI": "KkaKkaBa AI",
   "AI가 답해요. 앱 쓰는 법, 포인트, 메뉴를 물어보세요": "AI answers. Ask about using the app, points and menus",
+  "얼굴 찾는 중…": "Finding the face…",
+  "장식을 누르면 얼굴에 맞춰 놓아요. 끌어서 고칠 수 있어요.": "Tap a decoration to fit it to the face. Drag to adjust.",
+  "얼굴을 찾지 못했어요. 장식을 끌어 옮겨 주세요.": "Couldn't find a face. Drag decorations into place.",
+  "얼굴을 찾아 피부만 고치고, 눈과 턱선도 맞춰요.": "Face found: smoothing skin only and adjusting eyes and jawline.",
+  "얼굴을 찾지 못해 색으로만 고쳐요.": "Couldn't find a face, so only colors are adjusted.",
 };

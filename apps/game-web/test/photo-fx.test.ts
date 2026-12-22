@@ -18,3 +18,13 @@ test('얼굴 보정: 피부색 점은 주변과 섞여 매끈해지고, 피부�
   beautify(d, w, h, { smooth: 1, bright: 0, warm: 0, blush: 0 }); assert.ok(d[8]! < 230 && d[8]! > 200);
   const blue = new Uint8ClampedArray([20, 40, 200, 255, 20, 40, 100, 255]); beautify(blue, 2, 1, { smooth: 1, bright: 0, warm: 0, blush: 0 }); assert.equal(blue[2], 200);
 });
+import { decorSpots, faceWarp, FACE, type Pt } from '../src/ui/face-data.ts';
+test('얼굴 점: 안경은 두 눈 사이, 귀걸이는 양쪽 둘, 모르는 장식은 손으로', () => {
+  const p: Pt[] = Array.from({ length: 478 }, () => [50, 50] as Pt);
+  p[FACE.eyeOutR] = [30, 40]; p[FACE.eyeOutL] = [70, 40]; p[FACE.cheekR] = [20, 50]; p[FACE.cheekL] = [80, 50]; p[FACE.top] = [50, 10]; p[FACE.chin] = [50, 90];
+  const [g] = decorSpots('안경', '👓', p); assert.equal(g!.x, 50); assert.equal(g!.y, 40); assert.equal(g!.rot, 0); assert.ok(g!.size > 40);
+  const hat = decorSpots('모자', '🎩', p)[0]!; assert.ok(hat.y < 10);
+  assert.equal(decorSpots('귀걸이', '💎', p).length, 2); assert.equal(decorSpots('스티커', '❤️', p).length, 0);
+  const d = new Uint8ClampedArray(100 * 100 * 4).fill(128), before = d.slice(); faceWarp(d, 100, 100, p, 0, 0); assert.deepEqual(d, before); // 세기 0이면 그대로
+  faceWarp(d, 100, 100, p, 1, 1); assert.deepEqual(d, before); // 한 색 사진은 옮겨도 같은 색
+});

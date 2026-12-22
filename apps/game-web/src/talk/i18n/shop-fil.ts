@@ -9420,4 +9420,9 @@ export const shopFil: Record<string, string> = {
   "오늘 {0}P": "Ngayon {0}P",
   "까까바 AI": "KkaKkaBa AI",
   "AI가 답해요. 앱 쓰는 법, 포인트, 메뉴를 물어보세요": "AI ang sasagot. Magtanong tungkol sa paggamit ng app, puntos at menu",
+  "얼굴 찾는 중…": "Hinahanap ang mukha…",
+  "장식을 누르면 얼굴에 맞춰 놓아요. 끌어서 고칠 수 있어요.": "I-tap ang dekorasyon para ilagay sa mukha. I-drag para ayusin.",
+  "얼굴을 찾지 못했어요. 장식을 끌어 옮겨 주세요.": "Walang nakitang mukha. I-drag ang dekorasyon sa puwesto.",
+  "얼굴을 찾아 피부만 고치고, 눈과 턱선도 맞춰요.": "Nahanap ang mukha: balat lang ang pinapakinis, inaayos din ang mata at panga.",
+  "얼굴을 찾지 못해 색으로만 고쳐요.": "Walang nakitang mukha, kaya kulay lang ang inaayos.",
 };
