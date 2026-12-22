@@ -406,6 +406,7 @@ $check(($r($seller, 'POST', '/v1/mall/shop', array_diff_key($shop + $S, ['layout
 $r($seller, 'POST', '/v1/mall/shop', ['biz' => '', 'layout' => 'grid'] + $shop + $S);
 // 많이 사면 한 개에 덜 받기(도매가)
 $check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => [['from' => 3, 'off' => 500], ['from' => 2, 'off' => 900]]] + $item)[1]['code'] === 'BAD_BULK', '수량이 줄어드는 단계 거절');
+$check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => [['from' => 2, 'off' => 4950]]] + $item)[0] === 422, '할인을 겹쳐 100원 아래가 되면 판매 거절');
 $check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => [['from' => 3, 'off' => 500]]] + $item)[0] === 200, '많이 살 때 할인 저장');
 $check($r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 3]], 'expectTotal' => 15000]))[1]['code'] === 'PRICE_CHANGED', '할인 전 값으로는 거절');
 [$bc, $bo] = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 3]], 'expectTotal' => 13500]));

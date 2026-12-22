@@ -186,6 +186,7 @@ final class MallRules
             $p['deal'] && $p['deal']['until'] - $p['deal']['from'] > 7 * self::DAY => '타임딜은 7일까지예요.',
             count($p['variants']) > 100 => '옵션 조합은 100개까지예요.',
             $p['variants'] && min(array_column($p['variants'], 'add')) + min($now, $p['deal']['price'] ?? $now) < 100 => '옵션을 더한 값이 100원보다 적은 조합이 있어요.',
+            !empty($p['bulk']) && min([0, ...array_column($p['variants'], 'add')]) + min($now, $p['deal']['price'] ?? $now) - max(array_column($p['bulk'], 'off')) < 100 => '많이 살 때 할인을 빼도 100원은 남아야 해요.',
             ($p['variants'] ? array_sum(array_column($p['variants'], 'stock')) : $p['stock']) < 1 => '재고를 1개 이상 적어 주세요.',
             !$page => '상세 설명을 만들어 주세요. 틀을 고르면 바로 채워져요.',
             default => null,
@@ -271,7 +272,7 @@ final class MallRules
     {
         $d = $p['deal']; $off = 0; // 많이 사면 한 개에 덜 받기(도매가): 수량이 넘은 가장 높은 단계
         foreach ($p['bulk'] ?? [] as $b) if ($qty >= $b['from']) $off = $b['off'];
-        return max(0, ($d && $d['from'] <= $now && $now < $d['until'] ? $d['price'] : ($p['sale'] ?: $p['price'])) - $off) + $add;
+        return max(0, ($d && $d['from'] <= $now && $now < $d['until'] ? $d['price'] : ($p['sale'] ?: $p['price'])) - $off + $add); // 할인이 겹쳐도 0원 아래로 가지 않는다
     }
     public static function couponOff(array $c, int $total, int $now): int
     {
