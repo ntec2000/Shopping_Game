@@ -6,7 +6,7 @@
 .set-list { padding: 4px 0; } .set-list + .set-list { border-top: 1px solid var(--line); }
 .set-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 54px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .set-list .set-row + .set-row { border-top: 1px solid var(--line); } .set-row[hidden] { display: none; }
-.set-row svg { flex: none; width: 24px; height: 24px; } .set-row span { display: grid; min-width: 0; } .set-row b { font-weight: 500; } .set-row small { color: var(--ink-3); font-size: .8125rem; }
+.set-row svg { flex: none; width: 24px; height: 24px; } .set-row span { display: grid; min-width: 0; } .set-row b { font-weight: 600; } .set-row small { color: var(--ink-3); font-size: .8125rem; }
 .set-in h3 { margin: 18px 0 4px; color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
 .set-flip { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line); } .set-flip > span { display: grid; gap: 2px; min-width: 0; } .set-flip small { color: var(--ink-3); line-height: 1.45; } .set-flip > :not(span) { flex: none; }
 .set-flip input { appearance: none; position: relative; width: 48px; height: 28px; margin: 0; border-radius: 14px; background: #b3b3b8; cursor: pointer; transition: background .15s; }

@@ -2,6 +2,7 @@
  * 고급 게임 10종 — 오래 붙잡고 할 수 있는 게임(단계·기록·점점 빨라짐). 모두 직접 만든 코드.
  * 블록 낙하·꼬리 뱀·벽돌 깨기·지뢰 찾기·스도쿠·날갯짓 비행·우주 방어·보석 맞추기·점프 러너·색 채우기.
  */
+import { APP_FONT } from '../ui/font.ts';
 import { h, tr } from '../ui/dom.ts';
 import { btn, canvas, dirs, loop, loungeReward, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
 
@@ -57,7 +58,7 @@ const snake = G('snake', '꼬리 뱀', '먹이를 먹을수록 길어지고 빨�
     g.fillStyle = BG; g.fillRect(0, 0, N * S, N * S);
     g.fillStyle = '#ff5f55'; g.beginPath(); g.arc(food[0]! * S + S / 2, food[1]! * S + S / 2, S / 2.4, 0, 7); g.fill();
     body.forEach(([x, y], i) => { g.fillStyle = i ? '#a9c43a' : LIME; g.beginPath(); g.roundRect(x! * S + 1, y! * S + 1, S - 2, S - 2, 5); g.fill(); });
-    if (!go) { g.fillStyle = '#fff'; g.font = '800 16px sans-serif'; g.textAlign = 'center'; g.fillText('방향을 누르면 시작', N * S / 2, N * S / 2 + 50); }
+    if (!go) { g.fillStyle = '#fff'; g.font = `800 16px ${APP_FONT}`; g.textAlign = 'center'; g.fillText('방향을 누르면 시작', N * S / 2, N * S / 2 + 50); }
     hd.set(['먹이', score], ['길이', body.length]);
   });
   c.stage.replaceChildren(hd.el, cv, pad(turn));
@@ -148,7 +149,7 @@ const flyer = G('flyer', '날갯짓 비행', '눌러서 날아올라 기둥 사�
     while (pipes[0] && pipes[0].x < -60) pipes.shift();
     if (y > H - 42 || y < 0) over = true;
     g.save(); g.translate(70, y); g.rotate(Math.max(-.5, Math.min(1.2, v / 500))); g.fillStyle = '#f8c630'; g.beginPath(); g.ellipse(0, 0, 16, 12, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(6, -4, 4, 0, 7); g.fill(); g.fillStyle = '#ff9f43'; g.beginPath(); g.moveTo(14, 0); g.lineTo(24, 3); g.lineTo(14, 6); g.fill(); g.restore();
-    if (!started) { g.fillStyle = '#fff'; g.font = '800 18px sans-serif'; g.textAlign = 'center'; g.fillText('화면을 눌러 시작', W / 2, H / 2 + 60); }
+    if (!started) { g.fillStyle = '#fff'; g.font = `800 18px ${APP_FONT}`; g.textAlign = 'center'; g.fillText('화면을 눌러 시작', W / 2, H / 2 + 60); }
     hd.set(['점수', score]);
     if (over) { c.sfx('boom'); c.end(score); return false; }
   });
@@ -207,7 +208,7 @@ const runner = G('runner', '점프 러너', '눌러서 장애물을 뛰어넘어
   const jump = () => { go = true; if (y >= GY - 1) { v = -470; c.sfx('flip'); } };
   cv.addEventListener('pointerdown', jump); dirs(c, h('div'), (d) => { if (d === 'act' || d === 'up') jump(); });
   loop(c, (dt) => {
-    if (over) return false; if (!go) { g.fillStyle = '#121216'; g.fillRect(0, 0, W, H); g.fillStyle = LIME; g.beginPath(); g.roundRect(46, GY - 30, 28, 30, 8); g.fill(); g.fillStyle = '#fff'; g.font = '800 16px sans-serif'; g.textAlign = 'center'; g.fillText('점프를 누르면 시작', W / 2, H / 2); return; } speed += dt * 6; dist += speed * dt / 10; v += 1300 * dt; y = Math.min(GY, y + v * dt); t += dt;
+    if (over) return false; if (!go) { g.fillStyle = '#121216'; g.fillRect(0, 0, W, H); g.fillStyle = LIME; g.beginPath(); g.roundRect(46, GY - 30, 28, 30, 8); g.fill(); g.fillStyle = '#fff'; g.font = `800 16px ${APP_FONT}`; g.textAlign = 'center'; g.fillText('점프를 누르면 시작', W / 2, H / 2); return; } speed += dt * 6; dist += speed * dt / 10; v += 1300 * dt; y = Math.min(GY, y + v * dt); t += dt;
     if (t > .9 + Math.random() * .9) { t = 0; const fly = dist > 150 && !rand(4); obs.push({ x: W + 10, w: 16 + rand(18), h: fly ? 16 : 24 + rand(26), fly }); }
     g.fillStyle = '#121216'; g.fillRect(0, 0, W, H); g.fillStyle = '#2c2c31'; g.fillRect(0, GY, W, 2);
     for (let i = obs.length - 1; i >= 0; i--) { const o = obs[i]!; o.x -= speed * dt; const oy = o.fly ? GY - 62 : GY - o.h; g.fillStyle = o.fly ? '#ff9f43' : '#ff5f55'; g.fillRect(o.x, oy, o.w, o.h);

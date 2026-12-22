@@ -1,5 +1,6 @@
 import { companyFooter } from '../market/widgets.ts';
 import { watchScrollRows } from './scrollx.ts';
+import { burst } from './fx.ts';
 import { CO } from '../company.ts';
 import { sfxOn, setSfx } from './sfx.ts';
 import { promoBar } from './promo.ts';
@@ -26,7 +27,7 @@ export async function refreshPoints(points?: number) {
   if (v === undefined) { if (shown === null) pointNum.textContent = '-'; return; }
   const from = shown ?? v; shown = v;
   if (v <= from || prefersReducedMotion()) { pointNum.textContent = fmtNum(v); return; }
-  pointPill.classList.remove('is-up'); void pointPill.offsetWidth; pointPill.classList.add('is-up');
+  pointPill.classList.remove('is-up'); void pointPill.offsetWidth; pointPill.classList.add('is-up'); burst(pointPill, 8); // 포인트가 쌓이는 순간: 동전이 튀고 숫자가 올라간다
   const t0 = performance.now(), dur = 700;
   const step = (t: number) => { const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3;
     pointNum.textContent = fmtNum(Math.round(from + (v - from) * e)); if (k < 1 && shown === v) requestAnimationFrame(step); };

@@ -1,0 +1,26 @@
+// 앱 글꼴은 Pretendard 하나(ui/font.ts, styles.css --font). 다른 글꼴을 적으면 실패. 이모티콘 그림 글꼴만 예외
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const q = join(dir, f); return statSync(q).isDirectory() ? files(q) : [q]; });
+const OK_CSS = /^(var\(--(font|display)\)|inherit)$/;
+test('글꼴은 Pretendard 하나', () => {
+  const bad: string[] = [];
+  for (const f of files(fileURLToPath(new URL('../src', import.meta.url)))) {
+    const s = readFileSync(f, 'utf8');
+    if (f.endsWith('.css')) {
+      for (const m of s.matchAll(/(?<![-\w])font-family:\s*([^;}]+)/g)) if (!OK_CSS.test(m[1]!.trim())) bad.push(`${f}: ${m[0]}`);
+      for (const m of s.matchAll(/(?<![-\w])font:\s*([^;}]+)/g)) if (!/var\(--(font|display)\)|^inherit$/.test(m[1]!.trim())) bad.push(`${f}: ${m[0]}`);
+      if (/@font-face/.test(s)) bad.push(`${f}: @font-face`);
+      for (const m of s.matchAll(/font-weight:\s*(\d+)/g)) if (!['400', '600', '700', '800'].includes(m[1]!)) bad.push(`${f}: ${m[0]} (굵기는 400·600·700·800만)`);
+      for (const m of s.matchAll(/--(font|display):\s*([^;]+)/g)) if (!/^'Pretendard Variable'|^var\(--font\)/.test(m[2]!.trim())) bad.push(`${f}: ${m[0]}`);
+    } else if (f.endsWith('.ts') && !f.endsWith('font.ts')) {
+      for (const m of s.matchAll(/\.font\s*=\s*([^;]+)/g)) if (!/APP_FONT|\bFONT\b|Emoji/.test(m[1]!)) bad.push(`${f}: ${m[0].slice(0, 80)}`);
+      for (const m of s.matchAll(/font-?[fF]amily\s*[=:]\s*([^;,>]+)/g)) if (!/APP_FONT|var\(--font\)|inherit/.test(m[1]!)) bad.push(`${f}: ${m[0].slice(0, 80)}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});

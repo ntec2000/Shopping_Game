@@ -1,4 +1,5 @@
 /** 사람 아바타 만들기: 얼굴·머리·눈·입·옷·안경·바탕을 골라 캔버스에 직접 그린다. 남의 그림을 쓰지 않아 라이선스 걱정이 없다 */
+import { APP_FONT } from '../ui/font.ts';
 import { h, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { saveFile } from '../ui/app-shell.ts';
@@ -74,9 +75,9 @@ export function openPhotoDecor(done: (jpeg: Blob) => Promise<void>) {
   const keep = () => { undo.push(items.map((i) => ({ ...i }))); if (undo.length > 30) undo.shift(); };
   const draw = () => {
     x.fillStyle = '#eef0f3'; x.fillRect(0, 0, S, S);
-    if (photo) x.drawImage(photo, 0, 0, S, S); else { x.fillStyle = '#7a7a85'; x.font = '600 16px sans-serif'; x.textAlign = 'center'; x.fillText('먼저 내 사진을 골라 주세요', S / 2, S / 2); }
+    if (photo) x.drawImage(photo, 0, 0, S, S); else { x.fillStyle = '#7a7a85'; x.font = `600 16px ${APP_FONT}`; x.textAlign = 'center'; x.fillText('먼저 내 사진을 골라 주세요', S / 2, S / 2); }
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    items.forEach((it, i) => { x.save(); x.translate(it.x, it.y); x.rotate(it.rot); x.font = `${it.size}px sans-serif`; x.fillText(it.e, 0, 0); if (i === sel) { x.strokeStyle = '#7a4fd0'; x.setLineDash([4, 4]); x.strokeRect(-it.size * .6, -it.size * .6, it.size * 1.2, it.size * 1.2); } x.restore(); });
+    items.forEach((it, i) => { x.save(); x.translate(it.x, it.y); x.rotate(it.rot); x.font = `${it.size}px ${APP_FONT}`; x.fillText(it.e, 0, 0); if (i === sel) { x.strokeStyle = '#7a4fd0'; x.setLineDash([4, 4]); x.strokeRect(-it.size * .6, -it.size * .6, it.size * 1.2, it.size * 1.2); } x.restore(); });
     size.value = String(items[sel]?.size ?? 80); turn.value = String(Math.round((items[sel]?.rot ?? 0) * 180 / Math.PI));
   };
   const load = (f: File) => { const img = new Image(); img.onload = () => { const c = h('canvas', {}); const side = Math.min(img.naturalWidth, img.naturalHeight); const crop = h('canvas', { width: side, height: side }); crop.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * .15, side, side, 0, 0, side, side); const sq = new Image(); sq.onload = () => { drawFx(c, sq, fx, S); photo = c; base = sq; draw(); face = null; tip.textContent = '얼굴 찾는 중…'; void findFace(c).then((f) => { if (photo !== c) return; face = f && f.map(([px, py]) => [px * S / c.width, py * S / c.height] as Pt); tip.textContent = face ? '장식을 누르면 얼굴에 맞춰 놓아요. 끌어서 고칠 수 있어요.' : '얼굴을 찾지 못했어요. 장식을 끌어 옮겨 주세요.'; }); }; sq.src = crop.toDataURL('image/jpeg', .92); }; img.onerror = () => toast('이 사진은 열 수 없어요.', 'err'); readImg(f, img); };

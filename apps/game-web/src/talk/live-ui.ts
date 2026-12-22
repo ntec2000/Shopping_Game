@@ -1,4 +1,5 @@
 /** 라이브미팅·라이브 세미나·라이브 방송 화면 (연결과 권한은 p2p/live.ts) */
+import { APP_FONT } from '../ui/font.ts';
 import './call.css';
 import './live.css';
 import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
@@ -114,7 +115,7 @@ function show(c: MatrixClient, r: Room, lv: Live) {
       for (const p of lv.peers.values()) { const t = p.voice.getAudioTracks()[0]; if (t) hear(p.dev + t.id, t, lv.shown(p).mic); } if (lv.mine.voice) hear(lv.mine.voice.id, lv.mine.voice, lv.mic);
       g.fillStyle = '#17151f'; g.fillRect(0, 0, 1280, 720); const faces: [HTMLVideoElement, string][] = [...[...lv.peers.values()].filter((p) => lv.shown(p).cam).map((p): [HTMLVideoElement, string] => [made.get(p.dev)!.face, name(p.user)]), ...(lv.mine.face ? [[mineV, name(lv.me)] as [HTMLVideoElement, string]] : [])], main = !stage.hidden, W = main ? 1040 : 1280;
       if (main) { const hh = W * 9 / 16, y = (720 - hh) / 2; if (!big.hidden) fit(g, big, big.videoWidth, big.videoHeight, 0, y, W, hh); else { g.fillStyle = '#fff'; g.fillRect(0, y, W, hh); if (!sheet.hidden) fit(g, sheet, sheet.naturalWidth, sheet.naturalHeight, 0, y, W, hh); } g.save(); g.translate(0, y); strokes(g, lv.ink, W, hh); g.restore(); }
-      const n = faces.length, cols = main ? 1 : Math.ceil(Math.sqrt(n || 1)), rows = Math.max(1, Math.ceil(n / cols)), w = main ? 240 : 1280 / cols, hh = main ? Math.min(180, 720 / rows) : 720 / rows; g.font = '22px "Malgun Gothic", sans-serif';
+      const n = faces.length, cols = main ? 1 : Math.ceil(Math.sqrt(n || 1)), rows = Math.max(1, Math.ceil(n / cols)), w = main ? 240 : 1280 / cols, hh = main ? Math.min(180, 720 / rows) : 720 / rows; g.font = `22px ${APP_FONT}`;
       faces.forEach(([v, who], i) => { const x = (main ? 1040 : 0) + i % cols * w, y = Math.floor(i / cols) * hh; fit(g, v, v.videoWidth, v.videoHeight, x, y, w, hh); g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 6; g.fillText(who.slice(0, 12), x + 10, y + hh - 12); g.shadowBlur = 0; });
     };
     step(); const timer = setInterval(step, 66), mr = new MediaRecorder(new MediaStream([...cv.captureStream(15).getVideoTracks(), ...mix.stream.getAudioTracks()]), { mimeType: type, videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 64_000 }), parts: Blob[] = [];

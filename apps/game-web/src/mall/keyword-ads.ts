@@ -7,7 +7,10 @@ import { btn } from './ui.ts';
 interface Campaign { id: string; title: string; keywords: string[]; cpc: number; dailyLimit: number; state: string }
 const STATE: Record<string, string> = { pending: '승인 기다림', active: '광고 중', paused: '멈춤', rejected: '거절됨' };
 /** 화면에서 먼저 거르는 말(서버가 다시 막는다) */
-const SENSITIVE = /도박|카지노|바카라|토토|대출|사채|급전|성인|마약|대마|담배|주류|불법|환전|카드깡/;
+// 서버(Campaigns::sensitive)와 같은 규칙. 미리 알려 주는 것일 뿐, 최종 판단은 서버가 한다
+const SENSITIVE = /도박|카지노|바카라|토토|슬롯|배팅|베팅|대출|사채|급전|대부|성인|야동|마약|대마|담배|술|주류|불법|환전|카드깡|casino|gambl|betting|baccarat|slot|loan|porn|viagra|1[89]금|19세/;
+const ALLOW = /미술|기술|예술|수술|마술|학술|무술|술래|상술|대부분|대부도|성인병|성인반|성인영어|성인발레|성인수영/g;
+const risky = (t: string) => SENSITIVE.test(t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(ALLOW, ''));
 
 export function keywordAds(): HTMLElement {
   const box = h('div', {}, h('p', { class: 'muted' }, '불러오고 있어요.'));
@@ -20,7 +23,7 @@ export function keywordAds(): HTMLElement {
     const send = btn('신청하기', 'btn--block', async () => {
       const t = title.value.trim(), k = [...new Set(words.value.split(/[,，\n]/).map((x) => x.trim()).filter((x) => x.length >= 2 && x.length <= 20))];
       if (!t) throw new Error('광고 글을 적어 주세요.'); if (!k.length || k.length > 10) throw new Error('키워드는 2~20자로 1~10개 적어 주세요.');
-      if (SENSITIVE.test(`${t}${k.join('')}`.replace(/\s+/g, ''))) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
+      if (risky(`${t}${k.join('')}`)) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
       const c = Number(cpc.value), d = Number(limit.value); if (!Number.isInteger(c) || c < 1 || !Number.isInteger(d) || d < c) throw new Error('포인트 값을 다시 확인해 주세요.');
       await api.raw('POST', '/v1/mall/ads/campaigns', { title: t, url: '#/mall', keywords: k, cpc: c, dailyLimit: d }); title.value = words.value = ''; toast('신청했어요. 관리자가 확인하면 광고가 시작돼요.'); await load();
     });

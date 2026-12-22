@@ -1,9 +1,10 @@
 /** 고른 말풍선을 사진 한 장으로 그린다. 불러온 글과 사진만 쓰고 서버로 보내지 않는다 */
+import { APP_FONT } from '../ui/font.ts';
 import { tr } from '../ui/dom.ts';
 import { saveFile } from '../ui/app-shell.ts';
 
 export interface Shot { who: string; mine: boolean; text: string; img?: HTMLImageElement; time: string }
-const W = 720, PAD = 28, MAXW = 470, LINE = 34, FONT = '24px system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const W = 720, PAD = 28, MAXW = 470, LINE = 34, FONT = `24px ${APP_FONT}`;
 
 /** 줄바꿈: 글자 단위로 재서 MAXW를 넘기 전에 끊는다 (한글은 띄어쓰기가 적어 글자 단위) */
 export function wrap(text: string, fits: (s: string) => boolean): string[] {
@@ -19,18 +20,18 @@ export async function captureChat(title: string, list: Shot[]) {
     return { ...x, ok, iw, ih, lines, h: (x.mine ? 0 : 30) + (ok ? ih : lines.length * LINE + 24) + 18 }; });
   const H = Math.min(16000, 90 + rows.reduce((s, r) => s + r.h, 0) + 50), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d')!; g.fillStyle = '#f4f4f1'; g.fillRect(0, 0, W, H); g.fillStyle = '#1b1b1e'; g.fillRect(0, 0, W, 70);
-  g.fillStyle = '#fff'; g.font = 'bold 26px system-ui, sans-serif'; g.fillText(title.slice(0, 30), PAD, 45); g.font = FONT;
+  g.fillStyle = '#fff'; g.font = `bold 26px ${APP_FONT}`; g.fillText(title.slice(0, 30), PAD, 45); g.font = FONT;
   let y = 90;
   for (const r of rows) {
     if (y + r.h > H - 50) break;
-    if (!r.mine) { g.fillStyle = '#4b5563'; g.font = '20px system-ui, sans-serif'; g.fillText(r.who.slice(0, 30), PAD, y + 20); g.font = FONT; y += 30; }
+    if (!r.mine) { g.fillStyle = '#4b5563'; g.font = `20px ${APP_FONT}`; g.fillText(r.who.slice(0, 30), PAD, y + 20); g.font = FONT; y += 30; }
     const bw = r.ok ? r.iw : Math.max(...r.lines.map((l) => pen.measureText(l).width)) + 32, bh = r.ok ? r.ih : r.lines.length * LINE + 24, x = r.mine ? W - PAD - bw : PAD;
     if (r.ok) { g.save(); g.beginPath(); g.roundRect(x, y, bw, bh, 18); g.clip(); g.drawImage(r.img!, x, y, bw, bh); g.restore(); }
     else { g.fillStyle = r.mine ? '#d8f34e' : '#fff'; g.beginPath(); g.roundRect(x, y, bw, bh, 18); g.fill(); g.fillStyle = '#111827'; r.lines.forEach((l, i) => g.fillText(l, x + 16, y + 36 + i * LINE)); }
-    g.fillStyle = '#6b7280'; g.font = '16px system-ui, sans-serif'; const tw = g.measureText(r.time).width; g.fillText(r.time, r.mine ? x - tw - 8 : x + bw + 8, y + bh - 4); g.font = FONT;
+    g.fillStyle = '#6b7280'; g.font = `16px ${APP_FONT}`; const tw = g.measureText(r.time).width; g.fillText(r.time, r.mine ? x - tw - 8 : x + bw + 8, y + bh - 4); g.font = FONT;
     y += bh + 18;
   }
-  g.fillStyle = '#6b7280'; g.font = '18px system-ui, sans-serif'; g.fillText(tr('까까바톡에서 저장한 대화'), PAD, H - 20);
+  g.fillStyle = '#6b7280'; g.font = `18px ${APP_FONT}`; g.fillText(tr('까까바톡에서 저장한 대화'), PAD, H - 20);
   const blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/png'));
   if (!blob) throw new Error(tr('사진을 만들지 못했어요.'));
   await saveFile(`talk-${Date.now()}.png`, blob);

@@ -2,6 +2,7 @@
  * 카지노식 게임 10종 — 재미로만. 놀이용 '재미 칩'만 쓰고 포인트·현금·경품과 연결하지 않는다.
  * 룰렛·슬롯·블랙잭·바카라·비디오 포커·하이로우·주사위 대소·키노·플링코·선물 상자.
  */
+import { APP_FONT } from '../ui/font.ts';
 import { h, tr } from '../ui/dom.ts';
 import { dieEl, setDie } from './cards-art.ts';
 import { betBar, btn, canvas, cardEl, deck, loop, note, rand, shuffle, sleep, FUN_NOTE, type Card, type GameCtx, type GameDef } from './kit.ts';
@@ -21,9 +22,9 @@ const roulette = G('roulette', '룰렛', '빨강·검정·홀짝·숫자에 걸�
     WHEEL.forEach((v, i) => {
       g.fillStyle = v === 0 ? '#1f8f4a' : RED.has(v) ? '#c8322b' : '#161616';
       g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, ang + i * a, ang + (i + 1) * a); g.fill();
-      g.save(); g.translate(cx, cy); g.rotate(ang + (i + .5) * a); g.fillStyle = '#fff'; g.font = '700 11px sans-serif'; g.textAlign = 'center'; g.fillText(String(v), R - 14, 4); g.restore();
+      g.save(); g.translate(cx, cy); g.rotate(ang + (i + .5) * a); g.fillStyle = '#fff'; g.font = `700 11px ${APP_FONT}`; g.textAlign = 'center'; g.fillText(String(v), R - 14, 4); g.restore();
     });
-    g.fillStyle = '#d8f34e'; g.beginPath(); g.arc(cx, cy, 46, 0, 7); g.fill(); g.fillStyle = '#101010'; g.font = '900 22px sans-serif'; g.textAlign = 'center'; g.fillText(ball === undefined ? '?' : String(ball), cx, cy + 8);
+    g.fillStyle = '#d8f34e'; g.beginPath(); g.arc(cx, cy, 46, 0, 7); g.fill(); g.fillStyle = '#101010'; g.font = `800 22px ${APP_FONT}`; g.textAlign = 'center'; g.fillText(ball === undefined ? '?' : String(ball), cx, cy + 8);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - 9, 2); g.lineTo(cx + 9, 2); g.lineTo(cx, 22); g.fill();
   };
   const opts: [string, string][] = [['red', '빨강 ×2'], ['black', '검정 ×2'], ['odd', '홀 ×2'], ['even', '짝 ×2'], ['low', '1~18 ×2'], ['high', '19~36 ×2'], ['zero', '0 ×36'], ['n7', '7 ×36']];
@@ -205,7 +206,7 @@ const plinko = G('plinko', '플링코', '공이 핀을 튕기며 떨어져요', 
   const slotW = W / MULT.length;
   loop(c, (dt) => {
     g.clearRect(0, 0, W, H);
-    MULT.forEach((v, i) => { g.fillStyle = v >= 2 ? '#d8f34e' : v >= 1 ? '#4fa8f0' : '#3a3a40'; g.fillRect(i * slotW + 2, H - 34, slotW - 4, 30); g.fillStyle = v >= 2 ? '#101010' : '#fff'; g.font = '800 12px sans-serif'; g.textAlign = 'center'; g.fillText(`×${v}`, i * slotW + slotW / 2, H - 14); });
+    MULT.forEach((v, i) => { g.fillStyle = v >= 2 ? '#d8f34e' : v >= 1 ? '#4fa8f0' : '#3a3a40'; g.fillRect(i * slotW + 2, H - 34, slotW - 4, 30); g.fillStyle = v >= 2 ? '#101010' : '#fff'; g.font = `800 12px ${APP_FONT}`; g.textAlign = 'center'; g.fillText(`×${v}`, i * slotW + slotW / 2, H - 14); });
     g.fillStyle = '#cfcfd6'; for (const [x, y] of pins) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
     for (let k = balls.length - 1; k >= 0; k--) { const o = balls[k]!; o.vy += 600 * dt; o.x += o.vx * dt; o.y += o.vy * dt;
       for (const [x, y] of pins) { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d < 11 && d > 0) { o.x = x + dx / d * 11; o.y = y + dy / d * 11; const vn = o.vx * dx / d + o.vy * dy / d; if (vn < 0) { o.vx -= 1.5 * vn * dx / d + (Math.random() - .5) * 40; o.vy -= 1.5 * vn * dy / d; c.sfx('tick'); } } }

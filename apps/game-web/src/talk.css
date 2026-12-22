@@ -184,7 +184,7 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-rooms .talk-row { min-height: 64px; padding-inline-end: 4px; }
 .talk-rooms .talk-row__t b { display: flex; align-items: center; gap: 5px; overflow: visible; }
 .talk-rooms .talk-row__t b > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.talk-count { color: var(--ink-3); font-size: .875rem; font-weight: 500; }
+.talk-count { color: var(--ink-3); font-size: .875rem; font-weight: 600; }
 .talk-flag { flex: none; font-size: .75rem; }
 .talk-rooms .talk-row__m { align-self: start; padding-top: 12px; font-size: .8125rem; }
 .is-new .talk-row__t b { font-weight: 800; } .is-new .talk-row__t small { color: var(--ink); font-weight: 600; }
@@ -223,7 +223,7 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .is-cont.is-you .talk-line > p { border-radius: 18px; } .talk-log .is-me p { border-radius: 18px 4px 18px 18px; } .talk-log .is-me.is-cont p { border-radius: 18px; }
 .talk-log p.is-gone { border: 1px dashed var(--line); } .talk-log p.is-big, .talk-log .is-me p.is-big { padding: 2px 0; background: none; font-size: 2.75rem; line-height: 1.15; }
 .talk-log .talk-meta { flex: none; display: grid; grid-template-columns: auto; justify-items: start; gap: 0; line-height: 1.25; } .talk-log .is-me .talk-meta { justify-items: end; }
-.talk-log time { font-size: .75rem; font-weight: 500; white-space: nowrap; } .talk-meta i { font-size: .75rem; }
+.talk-log time { font-size: .75rem; font-weight: 600; white-space: nowrap; } .talk-meta i { font-size: .75rem; }
 .talk-log .talk-dots { position: absolute; inset-inline-start: 100%; bottom: 0; display: grid; place-items: center; width: 32px; min-width: 0; height: 100%; min-height: 0; max-height: 44px; margin: 0; padding: 0; opacity: 0; } .talk-log .is-me .talk-dots { inset-inline: auto 100%; } .talk-dots svg { width: 18px; height: 18px; }
 .talk-log li:hover .talk-dots, .talk-log .talk-dots:focus-visible { opacity: 1; } /* 손가락으로는 길게 누르기, 마우스·키보드로는 이 단추 */
 .talk-log .is-called p { box-shadow: inset 3px 0 var(--lime-ink); }

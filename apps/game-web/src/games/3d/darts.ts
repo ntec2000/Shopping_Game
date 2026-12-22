@@ -2,6 +2,7 @@
  * 3D 다트 (직접 만든 코드·모델). 조준점이 살짝 흔들리고, 눌렀다 떼면 다트가 날아가 꽂힌다.
  * 8라운드 × 3발, 점수를 더하는 '카운트 업' 방식. 판 점수는 표준 규격 비율(rules.ts dartScore).
  */
+import { APP_FONT } from '../../ui/font.ts';
 import { THREE, world, mat, box, canvasTex, drag } from './core.ts';
 import { dartScore, DART_ORDER } from './rules.ts';
 import type { GameCtx } from '../kit.ts';
@@ -20,7 +21,7 @@ export function run(c: GameCtx) {
     g.fillStyle = '#1e8a4c'; g.beginPath(); g.arc(cx, cx, rr(15.9), 0, 7); g.fill(); g.fillStyle = '#d22b2b'; g.beginPath(); g.arc(cx, cx, rr(6.35), 0, 7); g.fill();
     g.strokeStyle = '#b9b9b9'; g.lineWidth = 2; DART_ORDER.forEach((_, i) => { const a = (-90 - 9 + i * 18) * Math.PI / 180; g.beginPath(); g.moveTo(cx + Math.cos(a) * rr(15.9), cx + Math.sin(a) * rr(15.9)); g.lineTo(cx + Math.cos(a) * rr(170), cx + Math.sin(a) * rr(170)); g.stroke(); });
     [6.35, 15.9, 99, 107, 162, 170].forEach((v) => { g.beginPath(); g.arc(cx, cx, rr(v), 0, 7); g.stroke(); });
-    g.fillStyle = '#f2f2f2'; g.font = `bold ${S * .05}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#f2f2f2'; g.font = `bold ${S * .05}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     DART_ORDER.forEach((n, i) => { const a = (-90 + i * 18) * Math.PI / 180; g.fillText(String(n), cx + Math.cos(a) * rr(196), cx + Math.sin(a) * rr(196)); });
   });
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.center.set(.5, .5); tex.rotation = Math.PI / 2; // 원기둥 뚜껑 UV 방향 보정: 20이 위로

@@ -1,3 +1,4 @@
+import { APP_FONT } from '../ui/font.ts';
 /** 까까바 이모티콘: 직접 그린 캐릭터 여섯에 표정과 소품을 합쳐 만든다. 그림 파일도 남의 그림도 없다 */
 export const EMOTICON = 'com.kkakkabatalk.emoticon';
 export type Theme = 'day' | 'work' | 'love' | 'meal';
@@ -22,7 +23,7 @@ const eye = (x: number, y: number, kind: string): string => ({
   star: p(`M${x} ${y - 8}l2 6 6 2-6 2-2 6-2-6-6-2 6-2z`, '#ffc21a', `stroke="${INK}" stroke-width="2"`), cry: p(`M${x - 6} ${y}q6 5 12 0`) + p(`M${x} ${y + 6}v16`, 'none', 'stroke="#4aa8ff" stroke-width="6" stroke-linecap="round"'),
   angry: c(x, y + 1, 4.5, INK) + p(x < 60 ? `M${x - 7} ${y - 9}l12 5` : `M${x + 7} ${y - 9}l-12 5`) } as Record<string, string>)[kind] ?? '';
 const mouth = (y: number, kind: string): string => ({ smile: p(`M53 ${y}q7 7 14 0`), open: p(`M51 ${y - 1}h18q-2 13-9 13t-9-13z`, '#ff6b7d'), flat: p(`M54 ${y + 2}h12`), sad: p(`M53 ${y + 5}q7-7 14 0`), o: `<ellipse cx="60" cy="${y + 4}" rx="4" ry="5.5" fill="#ff6b7d" ${L}/>`, kiss: p(`M58 ${y - 1}q6 2 0 4 6 2 0 4`), eat: p(`M50 ${y}q10 12 20 0z`, '#ff6b7d') } as Record<string, string>)[kind] ?? '';
-const T = (x: number, y: number, size: number, text: string, fill = INK) => `<text x="${x}" y="${y}" font-family="sans-serif" font-weight="800" font-size="${size}" fill="${fill}" stroke="#fff" stroke-width="4" paint-order="stroke">${text}</text>`;
+const T = (x: number, y: number, size: number, text: string, fill = INK) => `<text x="${x}" y="${y}" font-family="${APP_FONT}" font-weight="800" font-size="${size}" fill="${fill}" stroke="#fff" stroke-width="4" paint-order="stroke">${text}</text>`;
 const heart = (x: number, y: number, s: number) => `<g transform="translate(${x} ${y}) scale(${s})">${p('M0 8c-16-10-9-21 0-13 9-8 16 3 0 13z', '#ff4d6d')}</g>`;
 const PROP: Record<string, string> = {
   '': '', hi: p('M98 46c-4-12 2-18 8-12s4 16-4 18z', '#ffe1c2') + p('M112 22l4-6m-12 2l0-7'), heart: heart(100, 24, 1), hearts: heart(100, 24, 1) + heart(20, 34, .7), zzz: T(88, 34, 16, 'z') + T(100, 20, 20, 'Z'), sweat: p('M98 24c8 11 8 18 0 18s-8-7 0-18z', '#7cc8ff'),

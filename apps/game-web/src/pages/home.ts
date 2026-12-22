@@ -3,7 +3,8 @@ import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { shouldShowDailyPopup } from '../ui/daily-popup.ts';
-import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set, tr } from '../ui/dom.ts';
+import { fmtClock, fmtNum, fmtPoint, fmtWon, h, prefersReducedMotion, toast, withBusy, set, tr } from '../ui/dom.ts';
+import { burst } from '../ui/fx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, exTag, loading, retryView, showError } from './common.ts';
 import { GAMES } from './games-list.ts';
@@ -117,7 +118,7 @@ export function homePage(): Page {
     card.querySelector('.u353-go')?.addEventListener('click', () => {
       const t = setInterval(() => {
         if (got === null) return; clearInterval(t);
-        amount.textContent = `+${fmtNum(got)}P`; amount.classList.add('is-on'); void refreshPoints(s!.points);
+        amount.textContent = `+${fmtNum(got)}P`; amount.classList.add('is-on'); if (!prefersReducedMotion()) burst(card, 18); void refreshPoints(s!.points);
         toast(s!.attendance.streak === 7 ? `7일 완성! ${fmtNum(s!.attendance.weekBonus)}P 보너스` : `출석 ${fmtNum(got)}P 받았어요`);
         setTimeout(m.close, 1900);
       }, 120);

@@ -3,6 +3,7 @@
  * 투명한 둥근 통 안에서 번호 공이 바람에 날려 계속 구르고, 하나씩 아래 관으로 빠져나온다.
  * 번호는 밖에서 정해 넘긴다(뽑기 규칙은 lotto.ts·stats.ts). 이 파일은 보여 주기만 한다.
  */
+import { APP_FONT } from '../ui/font.ts';
 import { play } from '../ui/sfx.ts';
 import { prefersReducedMotion } from '../ui/dom.ts';
 
@@ -21,7 +22,7 @@ function sprite(n: number, r: number, dpr: number) {
   grd.addColorStop(0, '#fff'); grd.addColorStop(.25, base); grd.addColorStop(1, shade(base, -.45));
   g.fillStyle = grd; g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.fill();
   g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.arc(r, r, r * .55, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#111'; g.font = `900 ${Math.round(r * .78)}px Pretendard Variable, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#111'; g.font = `800 ${Math.round(r * .78)}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(String(n), r, r + r * .05);
   sprites.set(key, c);
   return c;

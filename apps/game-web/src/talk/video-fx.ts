@@ -1,4 +1,5 @@
 /** 보내기 전에 내 영상을 꾸민다: 얼굴 보정, 색, 배경, 스티커, 글자, 캐릭터. 모두 이 기기 안에서 그리고, 그린 결과만 보낸다 */
+import { APP_FONT } from '../ui/font.ts';
 import { drawAvatar, drawScene, STILL, type Pose } from './avatar-art.ts';
 import { needsCamera, needsFace, strength, toneOf, type VideoLook } from './video-look.ts';
 
@@ -118,12 +119,12 @@ export async function openFx(first: VideoLook, o: { voice?: MediaStreamTrack | n
       if (face && look.sticker) {
         const p = (i: number) => ({ x: face![i]!.x * w, y: face![i]!.y * h }), l = p(234), r = p(454), wide = Math.hypot(r.x - l.x, r.y - l.y), top = p(10), a = p(33), b = p(263), eye = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         const [at, size, up, side] = look.sticker === '🕶️' ? [eye, .95, 0, 0] : look.sticker === '🌸' ? [top, .42, -.02, .32] : look.sticker === '💕' ? [top, .5, .2, .42] : [top, .8, .28, 0];
-        g.save(); g.translate(at.x, at.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x)); g.font = `${wide * size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(look.sticker, side * wide, -up * wide); g.restore();
+        g.save(); g.translate(at.x, at.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x)); g.font = `${wide * size}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(look.sticker, side * wide, -up * wide); g.restore();
       }
     }
     const { width: w, height: h } = cv, u = Math.min(w, h);
-    for (let i = flying.length; i--;) { const f = flying[i]!, t = (now - f.at) / 2600; if (t >= 1) { flying.splice(i, 1); continue; } g.save(); g.globalAlpha = 1 - t ** 3; g.font = `${u * (.1 + .05 * Math.sin(t * 9))}px sans-serif`; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(f.e, w * (f.x + .04 * Math.sin(t * 7 + f.x * 9)), h * (.95 - t * .8)); g.restore(); }
-    if (look.text) { const s = u * .055; g.font = `700 ${s}px "Malgun Gothic", "Noto Sans KR", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wide = Math.min(w * .92, g.measureText(look.text).width + s * 1.6); g.fillStyle = 'rgb(0 0 0 / .62)'; g.beginPath(); g.roundRect(w / 2 - wide / 2, h * .9 - s, wide, s * 2, s * .5); g.fill(); g.fillStyle = '#fff'; g.fillText(look.text, w / 2, h * .9, w * .86); }
+    for (let i = flying.length; i--;) { const f = flying[i]!, t = (now - f.at) / 2600; if (t >= 1) { flying.splice(i, 1); continue; } g.save(); g.globalAlpha = 1 - t ** 3; g.font = `${u * (.1 + .05 * Math.sin(t * 9))}px ${APP_FONT}`; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(f.e, w * (f.x + .04 * Math.sin(t * 7 + f.x * 9)), h * (.95 - t * .8)); g.restore(); }
+    if (look.text) { const s = u * .055; g.font = `700 ${s}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wide = Math.min(w * .92, g.measureText(look.text).width + s * 1.6); g.fillStyle = 'rgb(0 0 0 / .62)'; g.beginPath(); g.roundRect(w / 2 - wide / 2, h * .9 - s, wide, s * 2, s * .5); g.fill(); g.fillStyle = '#fff'; g.fillText(look.text, w / 2, h * .9, w * .86); }
   };
   let timer = 0;
   const loop = () => {

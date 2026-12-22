@@ -55,7 +55,7 @@
 .k .talk-rooms .talk-row { align-items: flex-start; padding-block: 9px; -webkit-touch-callout: none; }
 .k .talk-rooms .talk-row__t { padding-top: 3px; } .k .talk-rooms .talk-row__m { padding-top: 4px; gap: 6px; }
 .k .talk-rooms .talk-row__t small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
-.k .is-new .talk-row__t small { color: var(--ink-2); font-weight: 500; }
+.k .is-new .talk-row__t small { color: var(--ink-2); font-weight: 600; }
 .k .talk-list-entry { position: relative; }
 .k .talk-list-entry > .icon-btn { position: absolute; bottom: 4px; inset-inline-end: -6px; margin: 0; background: var(--bg); opacity: 0; pointer-events: none; } /* 손가락은 길게 누르기 */
 .k .talk-list-entry > .icon-btn:focus-visible { opacity: 1; }
@@ -78,7 +78,7 @@
 .k-pick__p { position: relative; display: block; aspect-ratio: 1; margin-bottom: 6px; overflow: hidden; border-radius: 12px; background: var(--surface-2); } .k-pick__p > .art { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
 .k-pick__p > i { position: absolute; top: 0; inset-inline-start: 0; padding: 4px 9px; border-end-end-radius: 10px; background: var(--deep); color: #fff; font-size: .8125rem; font-style: normal; font-weight: 800; }
 .k-pick__n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .9375rem; line-height: 1.4; } .k-pick b { font-size: 1.0625rem; } .k-pick small { color: var(--ink-3); font-size: .8125rem; }
-.k-pick .is-sale { color: #c4161c; } .k-pick s { display: block; color: var(--ink-3); font-size: .8125rem; font-weight: 500; }
+.k-pick .is-sale { color: #c4161c; } .k-pick s { display: block; color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
 .k-band { display: flex; align-items: center; justify-content: space-between; margin: 20px -16px; padding: 16px 20px; background: #f1f2ee; color: var(--ink); text-align: center; text-decoration: none; }
 .k-band span { display: grid; gap: 2px; } .k-band small { color: var(--ink-3); font-size: .875rem; } .k-band b { font-size: 1.1875rem; letter-spacing: -.03em; }
 .k-band .e3d { flex: none; }

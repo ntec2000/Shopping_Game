@@ -7,6 +7,7 @@
  *   가만히 있을 땐 30fps로 낮춤. 움직임 줄이기 설정이면 공을 흔들지 않는다.
  * 2D 추첨기(drum.ts)와 같은 Drum 모양이라 화면은 그대로 바꿔 끼운다. WebGL이 없으면 null.
  */
+import { APP_FONT } from '../ui/font.ts';
 import * as THREE from 'three';
 import { play } from '../ui/sfx.ts';
 import { prefersReducedMotion, tr } from '../ui/dom.ts';
@@ -25,7 +26,7 @@ function ballTexture(n: number) {
   g.fillStyle = TONE(n); g.fillRect(0, 0, 256, 128);
   for (const x of [64, 192]) {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 64, 30, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#111'; g.font = `900 ${n < 10 ? 40 : 34}px Pretendard Variable, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#111'; g.font = `800 ${n < 10 ? 40 : 34}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(String(n), x, 66);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2;

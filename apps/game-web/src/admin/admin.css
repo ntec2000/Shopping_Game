@@ -1,7 +1,7 @@
 /* 관리자 화면: 회원 화면과 같은 보라 계열, 정보 밀도 높은 업무 화면 */
 :root { --p: #7950ea; --p-ink: #4a2bb0; --p-wash: #f1ecfe; --mint-ink: #0b7c68; --ink: #1d1838; --ink-2: #5d5878; --ink-3: #8f8aa8; --line: #e3dff0; --bg: #f6f4fc; --red: #c62f45; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 'Pretendard Variable', sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); --font: 'Pretendard Variable', Pretendard, system-ui, sans-serif; font: 14px/1.5 var(--font); }
 button, input, select, textarea { font: inherit; color: inherit; }
 code, kbd, pre, samp { font-family: inherit; }
 :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
