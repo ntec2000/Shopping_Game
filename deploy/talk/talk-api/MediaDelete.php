@@ -32,7 +32,7 @@ final class MediaDelete
             $room = is_array($b) ? ($b['roomId'] ?? null) : null;
             $event = is_array($b) ? ($b['eventId'] ?? null) : null;
             if (!is_string($room) || !is_string($event) || strlen($room) > 255 || strlen($event) > 255
-                || preg_match('/^![\x21-\x39\x3b-\x7e]+:[A-Za-z0-9.:\[\]-]+$/', $room) !== 1 || preg_match('/^\$[A-Za-z0-9._~+\/=:-]+$/', $event) !== 1) {
+                || preg_match('/^![\x21-\x39\x3b-\x7e]+(:[A-Za-z0-9.:\[\]-]+)?$/', $room) !== 1 || preg_match('/^\$[A-Za-z0-9._~+\/=:-]+$/', $event) !== 1) {
                 return [422, self::err('INVALID_REQUEST', '요청 형식이 올바르지 않아요')];
             }
 

@@ -147,7 +147,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
         : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])), peek(c, id));
   };
   draw({ name, avatar: face, status: '' });
-  try { const p = await c.profile(id), dm = mine ? undefined : [...c.rooms.values()].find((r) => { const o = others(r, c.session.userId); return !r.invite && !r.title && o.length === 1 && o[0] === id; })?.members[id]; if (dm) { p.name = dm.name; p.avatar = dm.avatar; } /* 상대가 나에게만 보이는 프로필 */ if (s.el.isConnected) draw(p); } catch { if (s.el.isConnected) toast('프로필을 불러오지 못했어요.', 'err'); }
+  try { const p = await c.profile(id), dm = mine ? undefined : [...c.rooms.values()].find((r) => { const o = others(r, c.session.userId); return !r.invite && !r.title && o.length === 1 && o[0] === id; })?.members[id]; if (dm) { p.name = dm.name; p.avatar = dm.avatar; } /* 상대가 나에게만 보이는 프로필 */ if (s.el.isConnected) draw(p); } catch { if (s.el.isConnected && mine) toast('프로필을 불러오지 못했어요.', 'err'); } // 친구가 아닌 사람은 서버가 프로필을 안 보여 줄 수 있다: 이름·사진만 두고 조용히
 }
 function past(c: MatrixClient, mine: boolean, l: Look) {
   const list = h('div', { class: 'ph-photos' }), m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '지난 프로필 사진'), list, mine ? h('p', { class: 'muted' }, '사진을 지우면 다른 사람에게도 보이지 않아요.') : null), { label: '지난 프로필 사진' });

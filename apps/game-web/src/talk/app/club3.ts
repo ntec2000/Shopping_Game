@@ -123,7 +123,7 @@ export function missionState(evs: readonly TEvent[], post: string, m: Tool & { t
 export function gatherState(evs: readonly TEvent[], post: string, author: string, g: Tool & { t: 'gather' }, now: number) {
   const on = new Map<string, number>(); let closed = now > g.at, room = '';
   for (const a of answers(evs, post)) {
-    if (a.user === author) { if (a.v.close === true) closed = true; if (typeof a.v.room === 'string' && /^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(a.v.room)) room = a.v.room; continue; }
+    if (a.user === author) { if (a.v.close === true) closed = true; if (typeof a.v.room === 'string' && /^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(a.v.room)) room = a.v.room; continue; }
     if (a.v.join === true) { if (!on.has(a.user)) on.set(a.user, a.ts); } else if (a.v.join === false) on.delete(a.user);
   }
   const all = [author, ...[...on].sort((a, b) => a[1] - b[1]).map(([u]) => u)];

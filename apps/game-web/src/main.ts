@@ -72,7 +72,7 @@ function resolve(hash: string): [string, Page] {
       let id = '', event = '';
       try { id = decodeURIComponent(community[2] ?? ''); event = decodeURIComponent(community[3] ?? ''); } catch { return [route!, offPage()]; }
       const attend = community[1] === 'club' && /^att\.\d{4}\.[\w.-]{1,120}$/.test(event) ? event : ''; if (attend) event = ''; // 출석 QR
-      if ((id && !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(id)) || (event && !/^\$[^\s/#?]{1,511}$/.test(event))) return [route!, offPage()];
+      if ((id && !/^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(id)) || (event && !/^\$[^\s/#?]{1,511}$/.test(event))) return [route!, offPage()];
       if (community[1] === 'club' && !event) return [route!, lazy('커뮤니티', () => import('./pages/club.ts').then((x) => x.clubPage(id || undefined, attend || undefined)))];
       if (community[1] === 'board' && id) return [route!, lazy('게시판', () => import('./pages/board.ts').then((x) => x.boardPage(id, event || undefined)))];
       if (community[1] === 'story' && !event) return [route!, lazy('스토리', () => import('./pages/story.ts').then((x) => x.storyPage(id || undefined)))];
@@ -80,7 +80,7 @@ function resolve(hash: string): [string, Page] {
       return [route!, offPage()];
     }
     const sh = /^#\/shops(?:\/([\w%.~!'()*-]+))?$/.exec(route!);
-    if (sh) { let id = ''; try { id = decodeURIComponent(sh[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, id && !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(id) ? offPage() : lazy('가게 톡', () => import('./pages/shops.ts').then((x) => x.shopsPage(id, query === 'do=ask')))]; }
+    if (sh) { let id = ''; try { id = decodeURIComponent(sh[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, id && !/^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(id) ? offPage() : lazy('가게 톡', () => import('./pages/shops.ts').then((x) => x.shopsPage(id, query === 'do=ask')))]; }
     if (route === '#/parcels') return [route, lazy('택배 보관함', () => import('./pages/parcels.ts').then((x) => x.parcelsPage()))];
     if (route === '#/travel') return [route, lazy('여행 계획', () => import('./pages/travel.ts').then((x) => x.travelPage()))];
     if (route === '#/shop-center') return [route, lazy('판매자센터', () => import('./pages/shop-center.ts').then((x) => x.shopCenterPage()))];

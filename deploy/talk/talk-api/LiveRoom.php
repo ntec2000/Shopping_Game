@@ -51,7 +51,7 @@ final class Live
                 $id=$start ? bin2hex(random_bytes(16)) : ($q['live']??'');
                 $this->check(is_string($id) && ($start || isset($all[$id])),404);
                 $room=$start ? ($q['room']??'') : $all[$id]['room'];
-                $this->check(is_string($room) && preg_match('~^![^/\s]{1,250}:[^/\s]+$~D',$room)===1,400);
+                $this->check(is_string($room) && preg_match('~^![^/\s:]{1,250}(:[^/\s]+)?$~D',$room)===1,400);
                 [$status,$state]=($this->http)('GET',$api.'/rooms/'.rawurlencode($room).'/state',$m[1],null);
                 $this->check($status===200 && is_array($state));
                 $members=[]; $power=[]; $creator=null;

@@ -322,6 +322,6 @@ export const readReview = (v: unknown): Review | null => { const r = obj(v); ret
 /** send: 친구가 주소를 적으면 가게가 보낸다 */
 export interface ShopGift { code: string; title: string; shop: string; shopName: string; start: number; memo: string; qty: number; send: boolean }
 export function readShopGift(v: unknown): ShopGift | null {
-  const g = obj(v); if (!isCode(g.code) || !txt(g.title, 60) || typeof g.shop !== 'string' || !/^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(g.shop) || !int(g.start, 1, 8e15)) return null;
+  const g = obj(v); if (!isCode(g.code) || !txt(g.title, 60) || typeof g.shop !== 'string' || !/^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(g.shop) || !int(g.start, 1, 8e15)) return null;
   return { code: g.code, title: txt(g.title, 60), shop: g.shop, shopName: txt(g.shopName, 50), start: g.start, memo: txt(g.memo, 100), qty: int(g.qty, 1, 20) ? g.qty : 1, send: g.send === true };
 }

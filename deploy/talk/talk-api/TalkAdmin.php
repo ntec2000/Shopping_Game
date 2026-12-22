@@ -79,7 +79,7 @@ final class TalkAdmin
     {
         if (!is_string($id) || strlen($id) > 255) return false;
         return preg_match(match ($kind) {
-            'room' => '/^![A-Za-z0-9._~-]+:[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/D',
+            'room' => '/^![A-Za-z0-9._~-]+(?::[A-Za-z0-9.-]+(?::[0-9]{1,5})?)?$/D',
             'event' => '/^\$[A-Za-z0-9_+\/-]+(?::[A-Za-z0-9.-]+(?::[0-9]{1,5})?)?$/D',
             'user' => '/^@[a-z0-9._=\/-]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D',
         }, $id) === 1;

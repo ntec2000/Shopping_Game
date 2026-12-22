@@ -16,7 +16,7 @@ import { PROFILE2 } from '../talk/kit/profile2.ts';
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export const str = (v: unknown, max = 200) => typeof v === 'string' ? v.slice(0, max) : '';
 export const strings = (v: unknown, max = 20) => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 200).slice(0, max) : [];
-export const roomId = (v: string) => /^![^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(v);
+export const roomId = (v: string) => /^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(v);
 export const userId = (v: string) => /^@[^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(v);
 export const href = (kind: 'club' | 'board' | 'story', id = '', event = '') => `#/${kind}${id ? '/' + encodeURIComponent(id) : ''}${event ? '/' + encodeURIComponent(event) : ''}`;
 export const kindState = (kind: string) => ({ type: KIND, state_key: '', content: { kind } });
