@@ -9,7 +9,7 @@ $dir = sys_get_temp_dir() . '/talk-handle-' . bin2hex(random_bytes(4));
 $cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'dir' => $dir]; $profile = null;
 $asked = []; $ignore = [];
 $http = function (string $m, string $url, string $tok) use (&$profile, &$asked, &$ignore) {
-    if (str_ends_with($url, '/accountdata')) return $ignore === null ? [503,null] : [200,['global'=>['m.ignored_user_list'=>['ignored_users'=>$ignore]]]];
+    if (str_ends_with($url, '/accountdata')) return $ignore === null ? [503,null] : [200,['account_data'=>['global'=>['m.ignored_user_list'=>['ignored_users'=>$ignore]],'rooms'=>[]]]];
     if (str_ends_with($url, '/whoami')) return match ($tok) { 'token-of-minsu' => [200, ['user_id' => '@minsu:talk.test']], 'token-of-kakao' => [200, ['user_id' => '@kakao_123:talk.test']], default => [401, null] };
     if (str_contains($url, '/username_available')) { $asked[] = $tok; return str_ends_with($url, '=somebody') ? [400, ['errcode' => 'M_USER_IN_USE']] : [200, ['available' => true]]; }
     return [$profile ?? (str_ends_with($url, rawurlencode('@minsu:talk.test')) ? 200 : 403), []]; // 같은 방이 없는 사람의 프로필은 403

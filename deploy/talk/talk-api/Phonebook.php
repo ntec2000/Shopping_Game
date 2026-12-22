@@ -56,8 +56,8 @@ final class Phonebook
         foreach ($matches as $hash => $user) {
             [$status, $data] = $http('GET', $base . rawurlencode($user) . '/accountdata', $admin, null, 2);
             if ($status === 404) continue;
-            if ($status !== 200 || !is_array($data['global'] ?? null)) return [];
-            $global = $data['global'];
+            $global = $data['account_data']['global'] ?? null; // Synapse 관리 API는 account_data 안에 global을 준다
+            if ($status !== 200 || !is_array($global)) return [];
             if (array_key_exists('m.ignored_user_list', $global)) {
                 $ignored = $global['m.ignored_user_list']['ignored_users'] ?? null;
                 if (!is_array($ignored) || array_key_exists($me, $ignored)) continue;
