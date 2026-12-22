@@ -160,6 +160,8 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
   globals.document = { body, documentElement: { lang: '', classList: { toggle() {} } }, createElement: (name: string) => new Element(name), createElementNS: (_ns: string, name: string) => new Element(name), createTextNode: (s: string) => s, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, getElementById: () => null };
   globals.innerHeight = 800;
   globals.getComputedStyle = () => ({ color: 'rgb(0, 0, 0)', fontSize: '16px', backgroundColor: '', textAlign: 'start', fontWeight: '400', fontStyle: 'normal', textDecorationLine: 'none' }); // 글쓰기 창의 꾸민 글 읽기용
+  globals.IntersectionObserver = class { observe() {} disconnect() {} };
+  globals.addEventListener = () => {};
   globals.window = { addEventListener() {}, removeEventListener() {}, setTimeout: () => 0 };
   globals.requestAnimationFrame = (fn: () => void) => { fn(); return 0; };
   globals.__clubShopReads = 0;
