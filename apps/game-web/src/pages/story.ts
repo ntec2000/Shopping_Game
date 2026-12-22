@@ -13,6 +13,7 @@ import { friendsOf } from '../talk/friends.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
+import { richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
 import { commentsOf, nameOf, photoGrid, postCard, storyPhotos, who } from './post-card.ts';
 import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
@@ -25,9 +26,9 @@ function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
   if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
   const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
   const mode = h('select', { 'aria-label': '글 종류' }, h('option', { value: 'story' }, '스토리'), h('option', { value: 'short' }, '짧은 글 (500자)'), h('option', { value: 'blog' }, '블로그 긴 글'));
-  const title = field('긴 글 제목', 80), body = field('내용', 20000, true), file = photoInput();
-  dialog('내 글 쓰기', [scope, mode, title, body, file], async () => {
-    const text = safeText(r, c.session.userId, body.value);
+  const title = field('긴 글 제목', 80), body = richEditor({ label: '내용' }), file = photoInput();
+  dialog('내 글 쓰기', [scope, mode, title, body.el, file], async () => {
+    const text = safeText(r, c.session.userId, body.text()), rich = body.read();
     let content: Record<string, unknown>;
     if (mode.value === 'short') content = shortPost(text);
     else if (mode.value === 'blog') {
@@ -39,7 +40,7 @@ function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
       if (text.length > 2000) throw new KitError('tooLong', '스토리는 2,000자까지예요. 긴 글을 골라 주세요.');
       const urls = await uploadPhotos(c, r, file); content = storyPost(text, urls.map((url) => ({ url })));
     }
-    safeText(r, c.session.userId, str(content.body, 21000));
+    safeText(r, c.session.userId, str(content.body, 21000)); if (mode.value !== 'short' && styled(rich)) content = { ...content, [RICH]: rich };
     const post = (to: string) => c.event(to, 'm.room.message', { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }, txnId());
     if (scope.value !== 'secret' && isPublic(r)) await post(r.id); else if (sec) await post(sec.id); else makeSecret(c, post);
   });

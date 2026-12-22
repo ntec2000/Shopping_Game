@@ -18,7 +18,7 @@ import { streakRepair } from '../talk/people-more.ts';
 import { guessLang, type Lang, needsTranslate, TRANSLATE, summaryLines, summaryRequest } from '../talk/kit/together.ts';
 import { lang } from '../talk/i18n/index.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
-import { applyLook, bodyNodes, firstUnread, openLook, player } from '../talk/msg-view.ts';
+import { applyLook, bodyNodes, firstUnread, openLook, player, readTalkLook, talkStyle, TALK_COLORS, TALK_LOOK, type TalkLook } from '../talk/msg-view.ts';
 import { cheerCard } from '../talk/cheer.ts';
 import { giftCard } from '../talk/gift.ts';
 import { meetCard } from '../talk/meet.ts';
@@ -62,7 +62,18 @@ export function roomPage(id: string): Page {
   const clip = h('button', { class: 'btn btn--ghost talk-pic', type: 'button', 'aria-label': '사진·파일 보내기' }, '첨부');
   const smile = iconBtn(icSmile, '이모티콘', () => void plus?.stickers().catch((e) => toast(message(e), 'err')));
   smile.disabled = true;
-  const form = h('form', { class: 'talk-send' }, clip, pick, h('div', { class: 'talk-box' }, input, smile), btn);
+  // 글 꾸미기(가벼운 판): 고른 모양은 다음 한 번 보낼 때까지 입력 칸에 미리 보인다
+  let look: TalkLook = {};
+  const lookBtn = h('button', { type: 'button', class: 'icon-btn talk-look-btn', 'aria-label': '글 꾸미기', 'aria-pressed': 'false' }, '가');
+  const setLook = (l: TalkLook) => { look = l; input.setAttribute('style', talkStyle(l) ?? ''); lookBtn.setAttribute('aria-pressed', String(!!talkStyle(l))); };
+  lookBtn.onclick = () => {
+    const pick2 = (l: TalkLook) => { setLook(l); m2.close(); input.focus(); }, opt = (label: string, l: TalkLook, style?: string) => h('button', { type: 'button', class: 'btn btn--ghost', style, onclick: () => pick2(l) }, label);
+    const m2 = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '글 꾸미기'), h('p', { class: 'muted' }, '다음에 보내는 글 하나에 적용돼요.'),
+      h('div', { class: 'k-chips' }, opt('굵게', { ...look, b: look.b ? undefined : true }), opt('크게', { ...look, size: 'lg' }), opt('아주 크게', { ...look, size: 'xl' }), opt('보통 크기', { ...look, size: undefined })),
+      h('div', { class: 'k-chips' }, ...TALK_COLORS.map((c2) => h('button', { type: 'button', class: 'rich-tool is-color', style: `background:${c2}`, 'aria-label': `글자 색 ${c2}`, onclick: () => pick2({ ...look, color: c2 }) })), opt('기본 색', { ...look, color: undefined })),
+      opt('꾸밈 없애기', {})), { label: '글 꾸미기' });
+  };
+  const form = h('form', { class: 'talk-send' }, clip, pick, lookBtn, h('div', { class: 'talk-box' }, input, smile), btn);
   if (easyOn() && canListen()) { const mic = actBtn('🎤', 'btn--ghost talk-pic', async () => { const t = await listen(lang()); if (t) { input.value = `${input.value} ${t}`.trim().slice(0, 4000); input.dispatchEvent(new Event('input')); input.focus(); } }); mic.setAttribute('aria-label', tr('말하기')); form.insertBefore(mic, btn); }
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
   const secret = () => !!client?.rooms.get(id)?.encrypted;
@@ -229,7 +240,7 @@ export function roomPage(id: string): Page {
     const room = to?.room ?? target(c), key = messageAttemptKey(room, body, to?.msg.id);
     if (txn.key !== key) txn = { key, id: txnId() }; // 동일 요청만 거래 ID 재사용
     void withBusy(btn, async () => {
-      try { await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId))); txn = { key: '', id: '' }; if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); }
+      try { const lk = readTalkLook(look); await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId)), undefined, talkStyle(lk) ? { [TALK_LOOK]: lk } : {}); txn = { key: '', id: '' }; setLook({}); if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); }
       catch (e) { toast(message(e), 'err'); }
     });
   });
@@ -391,7 +402,7 @@ export function roomPage(id: string): Page {
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
       const ctx = ctxCard(room, m), special = contactBox(c, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? liveCard(c, room, m) ?? splitCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? shopGiftCard(m, me) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const bot = special ? null : autoAnswer(bots, m);
-      const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? h('div', { class: `talk-imgs${group.length > 2 ? ' is-3' : ''}` }, ...group.map((x) => picture(c, x))) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
+      const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? h('div', { class: `talk-imgs${group.length > 2 ? ' is-3' : ''}` }, ...group.map((x) => picture(c, x))) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, style: m.deleted ? undefined : talkStyle(readTalkLook(m.content?.[TALK_LOOK])), ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
         mine ? null : cont ? h('span', { class: 'talk-gap' }) : h('button', { class: 'talk-who1', type: 'button', disabled: picked ? true : undefined, 'aria-label': tr('{0} 프로필 보기').replace('{0}', name(m.sender)), onclick: () => openPerson(c, m.sender, r.members[m.sender]?.name ?? m.sender, r.members[m.sender]?.avatar) }, avatar(name(m.sender), r.members[m.sender]?.avatar, m.sender)),

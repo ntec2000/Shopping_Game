@@ -1,11 +1,12 @@
 /** 상세 페이지 블록. 글과 정해진 값만 담고 HTML은 받지 않는다 */
+import { readRich, type Para } from '../ui/rich.ts';
 export type Block =
   | { t: 'head'; text: string; align: Align } | { t: 'text'; text: string; align: Align; size: 's' | 'm' | 'l'; bold: boolean }
   | { t: 'photo'; src: string; alt: string; cap: string } | { t: 'gallery'; src: string[] }
   | { t: 'side'; src: string; title: string; text: string; flip: boolean }
   | { t: 'list'; items: string[] } | { t: 'table'; rows: [string, string][] } | { t: 'box'; text: string; tone: Tone }
   | { t: 'steps'; items: string[] } | { t: 'faq'; items: [string, string][] } | { t: 'quote'; text: string; by: string }
-  | { t: 'video'; url: string; title: string } | { t: 'button'; label: string; act: 'cart' | 'ask' | 'shop' | 'coupon' } | { t: 'go'; to: GoTo; id: string; title: string; text: string } | { t: 'line' } | { t: 'gap'; h: 's' | 'm' | 'l' };
+  | { t: 'video'; url: string; title: string } | { t: 'button'; label: string; act: 'cart' | 'ask' | 'shop' | 'coupon' } | { t: 'go'; to: GoTo; id: string; title: string; text: string } | { t: 'line' } | { t: 'gap'; h: 's' | 'm' | 'l' } | { t: 'rich'; paragraphs: Para[] } | { t: 'discount'; text: string };
 /** 바로 가기 카드: 정해진 화면으로만 보낸다. id가 필요한 곳은 무엇을 붙여 넣는지 함께 적는다 */
 export const GO = {
   live: ['실시간 경매', '🔨', '#/live', ''], deals: ['가격 제안·견적', '🤝', '#/deals', ''], event: ['공연·행사', '🎪', '#/events', ''], game: ['게임', '🎮', '#/play', ''], coupon: ['할인권', '🎟️', '#/exchange', ''], gift: ['선물하기', '🎁', '#/gifts', ''],
@@ -23,7 +24,7 @@ export const goHref = (b: { to: GoTo; id: string }) => GO[b.to][2] + encodeURICo
 export type Align = 'left' | 'center';
 export type Tone = 'plain' | 'lime' | 'warn';
 export type Kind = Block['t'];
-export const KINDS: Record<Kind, [string, string]> = { head: ['제목', '큰 글씨 한 줄'], text: ['글', '설명 문단'], photo: ['사진', '한 장 크게'], gallery: ['사진 모음', '2장부터 6장'], side: ['사진과 글', '나란히 놓기'], list: ['목록', '장점이나 구성품'], steps: ['순서', '사용법, 만드는 법'], table: ['표', '크기, 재료, 성분'], box: ['강조 상자', '꼭 알릴 내용'], quote: ['한마디', '만든 사람의 말'], faq: ['묻고 답하기', '눌러서 펼치기'], go: ['바로 가기', '경매, 행사, 게임, 모임, 다른 상품'], video: ['영상', '주소로 연결'], button: ['버튼', '담기, 문의, 할인권'], line: ['나눔선', ''], gap: ['빈칸', ''] };
+export const KINDS: Record<Kind, [string, string]> = { rich: ['꾸민 글', '굵게·크기·색·목록'], discount: ['할인 알림', '눈에 띄는 할인 문구'], head: ['제목', '큰 글씨 한 줄'], text: ['글', '설명 문단'], photo: ['사진', '한 장 크게'], gallery: ['사진 모음', '2장부터 6장'], side: ['사진과 글', '나란히 놓기'], list: ['목록', '장점이나 구성품'], steps: ['순서', '사용법, 만드는 법'], table: ['표', '크기, 재료, 성분'], box: ['강조 상자', '꼭 알릴 내용'], quote: ['한마디', '만든 사람의 말'], faq: ['묻고 답하기', '눌러서 펼치기'], go: ['바로 가기', '경매, 행사, 게임, 모임, 다른 상품'], video: ['영상', '주소로 연결'], button: ['버튼', '담기, 문의, 할인권'], line: ['나눔선', ''], gap: ['빈칸', ''] };
 export const PAGE_MAX = 60;
 const str = (v: unknown, n: number) => typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, '').slice(0, n) : '';
 const src = (v: unknown) => typeof v === 'string' && /^(uploads\/[\w.-]{1,100}|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+)$/.test(v) ? v : '';
@@ -48,6 +49,8 @@ export function cleanBlock(v: unknown): Block | null {
     case 'button': return { t: 'button', label: str(o.label, 20), act: pick(o.act, ['cart', 'ask', 'shop', 'coupon'] as const) };
     case 'go': { const to = pick(o.to, Object.keys(GO) as GoTo[]); return { t: 'go', to, id: goId(to, o.id), title: str(o.title, 40), text: str(o.text, 80) }; }
     case 'line': return { t: 'line' };
+    case 'rich': return { t: 'rich', paragraphs: readRich(o.paragraphs) };
+    case 'discount': return { t: 'discount', text: str(o.text, 200) };
     case 'gap': return { t: 'gap', h: pick(o.h, ['m', 's', 'l'] as const) };
     default: return null;
   }
@@ -56,7 +59,7 @@ export const cleanPage = (v: unknown): Block[] => list(v, PAGE_MAX).flatMap((b) 
 export const newBlock = (t: Kind): Block => cleanBlock({ t, items: t === 'faq' ? [['', '']] : ['', ''], rows: [['', ''], ['', '']], ...(t === 'button' ? { label: '장바구니에 담기' } : {}) })!;
 /** 아무 내용도 없는 블록은 손님에게 보이지 않는다 */
 export function blank(b: Block): boolean {
-  switch (b.t) { case 'go': return !!GO[b.to][3] && !b.id; case 'head': case 'text': case 'box': case 'quote': return !b.text.trim(); case 'photo': return !b.src; case 'gallery': return !b.src.length; case 'side': return !b.src && !b.title && !b.text; case 'list': case 'steps': return !b.items.some((x) => x.trim()); case 'table': return !b.rows.some(([a, c]) => a || c); case 'faq': return !b.items.some(([q]) => q.trim()); case 'video': return !b.url; case 'button': return !b.label.trim(); default: return false; }
+  switch (b.t) { case 'go': return !!GO[b.to][3] && !b.id; case 'head': case 'text': case 'box': case 'quote': case 'discount': return !b.text.trim(); case 'rich': return !b.paragraphs.length; case 'photo': return !b.src; case 'gallery': return !b.src.length; case 'side': return !b.src && !b.title && !b.text; case 'list': case 'steps': return !b.items.some((x) => x.trim()); case 'table': return !b.rows.some(([a, c]) => a || c); case 'faq': return !b.items.some(([q]) => q.trim()); case 'video': return !b.url; case 'button': return !b.label.trim(); default: return false; }
 }
 export function moveBlock(page: readonly Block[], from: number, to: number): Block[] { const out = [...page], [b] = out.splice(from, 1); if (b) out.splice(Math.max(0, Math.min(out.length, to)), 0, b); return out; }
 

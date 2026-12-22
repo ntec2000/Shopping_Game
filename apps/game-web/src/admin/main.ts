@@ -524,6 +524,19 @@ async function ads(box: HTMLElement) {
 }
 
 // ───────── 광고 영상 ─────────
+/** 휴대폰의 영상을 나눠 올린다(docs/API-VIDEO-UPLOAD.md). 끊기면 서버가 받은 곳부터 이어 보낸다 */
+const CHUNK = 700 * 1024; // base64로 늘어도 1MiB 아래
+const b64 = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+async function uploadVideo(file: File, step: (done: number) => void): Promise<string> {
+  if (!/^video\/(mp4|webm)$/.test(file.type)) throw new Error('MP4나 WEBM 영상만 올릴 수 있어요');
+  if (file.size > 100 * 1024 * 1024) throw new Error('영상은 100MB까지예요');
+  let st = await req<{ id: string; offset: number; size: number }>('POST', 'video-uploads', { size: file.size });
+  for (let tries = 0; st.offset < file.size;) {
+    try { st = { ...st, ...await req<{ offset: number }>('POST', `video-uploads/${encodeURIComponent(st.id)}`, { offset: st.offset, data: await b64(file.slice(st.offset, st.offset + CHUNK)) }) }; tries = 0; step(st.offset / file.size); }
+    catch (e) { if (++tries > 3) throw e; st = await req('GET', `video-uploads/${encodeURIComponent(st.id)}`); } // 어긋나거나 끊기면 서버가 받은 곳을 다시 묻는다
+  }
+  return (await req<{ file: string }>('POST', `video-uploads/${encodeURIComponent(st.id)}/finish`, {})).file;
+}
 async function videos(box: HTMLElement) {
   const r = await req('GET', 'videos');
   const files = r.files as string[];
@@ -543,6 +556,18 @@ async function videos(box: HTMLElement) {
     f.endsAt.value = v?.rights_expire_at ? new Date(+new Date(v.rights_expire_at.replace(' ', 'T') + 'Z') + 9 * 3600e3).toISOString().slice(0, 16) : '';
   });
   const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장하고 공개');
+  function upBox() {
+    const pick = h('input', { type: 'file', accept: 'video/mp4,video/webm', class: 'ad-input', 'aria-label': '올릴 영상' }), bar = h('progress', { max: 1, value: 0, hidden: true }), go = h('button', { class: 'ad-btn', type: 'button' }, '영상 올리기');
+    act(go, async () => {
+      const file = pick.files?.[0]; if (!file) throw new Error('올릴 영상을 골라 주세요');
+      bar.hidden = false; let name: string;
+      try { name = await uploadVideo(file, (x) => { bar.value = x; }); }
+      catch (e) { if (e instanceof HttpErr && (e.status === 404 || e.status === 405)) throw new Error('이 서버는 아직 바로 올리기를 지원하지 않아요. FTP로 올려 주세요'); throw e; }
+      toast('올렸어요. 아래에서 제목을 적고 저장해 주세요'); await reload(box, videos);
+      const sel = box.querySelector<HTMLSelectElement>('select.ad-input'); if (sel && [...sel.options].some((o) => o.value === name)) { sel.value = name; sel.dispatchEvent(new Event('change')); }
+    });
+    return h('div', { class: 'ad-grid' }, field('휴대폰 영상 바로 올리기 (MP4·WEBM, 100MB까지)', pick), bar, h('div', { class: 'ad-actions' }, go));
+  }
   act(save, async () => {
     if (f.file.value && !Number.isFinite(view.duration)) throw new Error('영상 길이를 아직 읽지 못했어요. 미리 보기가 나오는지 확인해 주세요');
     await req('POST', 'videos', { file: f.file.value, title: f.title.value, store: f.store.value, durationMs: Math.round(view.duration * 1000), ad: f.ad.checked, rights: f.rights.checked, endsAt: f.endsAt.value || null });
@@ -558,7 +583,8 @@ async function videos(box: HTMLElement) {
         !v.hls_url ? '파일 없음 (손님에게 안 보임)' : on ? '공개' : '숨김', b];
     }), '등록한 영상이 없어요.'),
     h('h3', { class: 'ad-h3' }, '영상 등록·고치기'),
-    h('p', { class: 'ad-sub' }, '먼저 FTP로 서버의 video_clips 폴더에 mp4 파일을 올려 주세요. 파일 이름은 영문, 숫자, -, _만 돼요.'),
+    upBox(),
+    h('p', { class: 'ad-sub' }, '휴대폰에서 바로 올리거나, FTP로 서버의 video_clips 폴더에 mp4 파일을 올려 주세요. 파일 이름은 영문, 숫자, -, _만 돼요.'),
     h('div', { class: 'ad-grid' }, field('파일', f.file), field('제목', f.title), field('매장·광고주', f.store), field('끝나는 때', f.endsAt, '비워 두면 계속 보여요'),
       h('label', { class: 'ad-check' }, f.ad, ' 광고 영상 (화면에 "광고" 표시)'), h('label', { class: 'ad-check' }, f.rights, ' 이 영상을 써도 되는 권리를 확인했어요')),
     view, h('div', { class: 'ad-actions' }, save));

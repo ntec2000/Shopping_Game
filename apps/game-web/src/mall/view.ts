@@ -2,6 +2,8 @@
 import { h, raw } from '../ui/dom.ts';
 import { TALK } from '../talk/flag.ts';
 import { blank, GO, goHref, type Block } from './blocks.ts';
+import { renderRich } from '../ui/rich.ts';
+import { guardLink } from '../talk/guard/link-ui.ts';
 
 export const photoSrc = (s: string) => s.startsWith('data:') ? s : `./${s}`;
 const img = (s: string, alt: string) => s ? h('img', { src: photoSrc(s), alt, loading: 'lazy', decoding: 'async' }) : null;
@@ -21,6 +23,8 @@ export function blockView(b: Block, act: (a: 'cart' | 'ask' | 'shop' | 'coupon')
     case 'button': return h('button', { type: 'button', class: 'btn btn--block', onclick: () => act(b.act) }, raw(b.label));
     case 'go': { const [name, icon] = GO[b.to], out = b.to === 'club' && !TALK; return h('a', { class: 'pb-go', href: (out ? 'https://kkakkabatalk.com/' : '') + goHref(b), ...(out ? { target: '_blank', rel: 'noopener' } : {}) }, h('span', { 'aria-hidden': 'true' }, icon), h('span', {}, h('b', {}, b.title ? raw(b.title) : name), b.text ? h('small', {}, raw(b.text)) : null)); }
     case 'line': return h('hr');
+    case 'rich': return renderRich(b.paragraphs, guardLink);
+    case 'discount': return h('p', { class: 'pb-discount' }, h('b', { 'aria-hidden': 'true' }, '%'), raw(b.text));
     case 'gap': return h('div', { class: `pb-gap pb-gap--${b.h}`, 'aria-hidden': 'true' });
   }
 }

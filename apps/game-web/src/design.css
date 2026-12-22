@@ -158,3 +158,12 @@ html.kd .k-reps a .e3d { width: 40px; height: 40px; border-radius: 12px; backgro
 .k-fav__go { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .k-fav__go > span:first-child { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: #d8f34e; color: #111; font-size: 1.25rem; } .k-fav__go > span:last-child { display: grid; } .k-fav small { color: var(--ink-3); }
 .k-fav__x { width: 44px; height: 44px; border: 0; background: none; color: var(--ink-3); font-size: 1.25rem; cursor: pointer; }
+/* 글 꾸미기 */
+.rich-box { display: grid; gap: 6px; } .rich-tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.rich-tool { min-width: 36px; height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: .8125rem; cursor: pointer; }
+.rich-tool.is-b { font-weight: 800; } .rich-tool.is-i { font-style: italic; } .rich-tool.is-u { text-decoration: underline; } .rich-tool.is-color { width: 28px; min-width: 28px; height: 28px; margin: 4px; border-radius: 50%; padding: 0; } .rich-tool.is-mark { font-size: .75rem; }
+.rich-ed { -webkit-user-select: text; user-select: text; cursor: text; min-height: 140px; max-height: 50dvh; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-field, 14px); background: var(--surface); color: var(--ink); line-height: 1.6; outline: none; } .rich-ed:focus { border-color: var(--ink); }
+.rich-ed:empty::before { content: attr(aria-label); color: var(--ink-3); }
+.rich p, .rich blockquote { margin: 0 0 .4em; overflow-wrap: anywhere; } .rich blockquote { padding-left: 12px; border-left: 3px solid #d8f34e; color: var(--ink-2); } .rich ul, .rich ol { margin: 0 0 .4em; padding-left: 1.4em; }
+.talk-look-btn { font-weight: 800; } .talk-look-btn[aria-pressed=true] { background: #d8f34e; color: #111; border-radius: 50%; }
+.pb-discount { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 14px 16px; border-radius: 16px; background: #111; color: #d8f34e; font-size: 1.125rem; font-weight: 800; } .pb-discount b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #d8f34e; color: #111; }

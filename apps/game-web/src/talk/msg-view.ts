@@ -3,6 +3,16 @@ import { h, raw } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { guardLink } from './guard/link-ui.ts';
 
+/** 톡 글 꾸미기(가벼운 판): 글 전체를 굵게·크게·색으로. 받은 값은 정해진 것만 쓴다 */
+export const TALK_LOOK = 'com.kkakkabatalk.look';
+export const TALK_COLORS = ['#e11d48', '#2563eb', '#16a34a', '#9333ea', '#ea580c'] as const;
+export interface TalkLook { b?: true; size?: 'lg' | 'xl'; color?: string }
+export function readTalkLook(v: unknown): TalkLook {
+  const x = v && typeof v === 'object' ? v as Record<string, unknown> : {};
+  return { ...(x.b === true && { b: true as const }), ...((x.size === 'lg' || x.size === 'xl') && { size: x.size }), ...(typeof x.color === 'string' && (TALK_COLORS as readonly string[]).includes(x.color) && { color: x.color }) };
+}
+export const talkStyle = (l: TalkLook) => [l.b ? 'font-weight:700' : '', l.size ? `font-size:${l.size === 'lg' ? 1.25 : 1.6}em` : '', l.color ? `color:${l.color}` : ''].filter(Boolean).join(';') || undefined;
+
 /** 글을 [글, 링크, 글…]로 나눈다. http·https만 링크로 본다 */
 export function splitLinks(body: string): { text: string; href?: string }[] {
   const out: { text: string; href?: string }[] = []; let at = 0;

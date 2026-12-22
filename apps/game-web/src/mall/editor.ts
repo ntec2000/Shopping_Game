@@ -1,9 +1,10 @@
 /** 상세 페이지 블록 편집기. 워드프레스처럼 블록을 골라 쌓고 끌어 옮긴다 */
+import { richEditor } from '../ui/rich.ts';
 import { h, raw, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { mall } from './api.ts';
-import { blank, cleanBlock, draftPage, GO, KINDS, moveBlock, newBlock, PAGE_MAX, TEMPLATES, type Block, type Kind, type Template } from './blocks.ts';
+import { blank, cleanBlock, cleanPage, draftPage, GO, KINDS, moveBlock, newBlock, PAGE_MAX, TEMPLATES, type Block, type Kind, type Template } from './blocks.ts';
 import type { Product } from './product.ts';
 import { blockView, pageView, photoSrc } from './view.ts';
 import { btn } from './ui.ts';
@@ -59,11 +60,13 @@ function blockForm(b: Block, change: (b: Block) => void, redraw: () => void): HT
     case 'go': { const ask = GO[b.to][3], to = pick('어디로', 'to', Object.entries(GO).map(([k, v]) => [k, v[0]]), b.to); to.addEventListener('change', redraw); return box(to, ask ? text(`${ask} 붙여 넣기`, 'id', b.id, 600) : null, text('카드 제목 (비우면 화면 이름)', 'title', b.title, 40), text('한 줄 설명 (선택)', 'text', b.text, 80)); }
     case 'gap': return box(pick('높이', 'h', [['s', '좁게'], ['m', '보통'], ['l', '넓게']], b.h));
     case 'line': return null;
+    case 'rich': { const ed = richEditor({ label: '꾸민 글', start: b.paragraphs }); ed.area.addEventListener('input', () => put({ paragraphs: ed.read() })); ed.el.addEventListener('click', () => queueMicrotask(() => put({ paragraphs: ed.read() }))); return box(ed.el); }
+    case 'discount': return box(text('할인 문구 (예: 오늘만 30% 할인)', 'text', b.text, 200));
   }
 }
 
-export function pageEditor(first: readonly Block[], change: (page: Block[]) => void, draft: () => { name: string; category: string; photos: string[]; options: Product['options'] }) {
-  let page = [...first], open = -1, preview = false, typing = -1;
+export function pageEditor(first: readonly Block[], change: (page: Block[]) => void, draft: () => { name: string; category: string; photos: string[]; options: Product['options'] }, id = '') {
+  let page = [...first], open = -1, preview = false, typing = -1, versions = !!id; // 저장한 상품만 판 기록이 있다. 서버가 모르면 단추를 숨긴다
   const past: Block[][] = [], el = h('div', { class: 'pe' });
   const keep = () => { past.push(page); if (past.length > 30) past.shift(); };
   const put = (next: Block[], save = true) => { if (save) keep(); typing = -1; page = next; change(page); draw(); };
@@ -103,9 +106,18 @@ export function pageEditor(first: readonly Block[], change: (page: Block[]) => v
     drag(handle, li, i); return li;
   }
   function draw() {
-    const bar = h('div', { class: 'pe-bar' }, btn('틀', 'btn--ghost btn--sm', start), btn('되돌리기', 'btn--ghost btn--sm', () => { const p = past.pop(); if (p) { open = -1; put(p, false); } }, { disabled: !past.length && typing < 0 }), btn(preview ? '고치기' : '미리 보기', 'btn--sm', () => { preview = !preview; draw(); }));
+    const bar = h('div', { class: 'pe-bar' }, btn('틀', 'btn--ghost btn--sm', start), btn('되돌리기', 'btn--ghost btn--sm', () => { const p = past.pop(); if (p) { open = -1; put(p, false); } }, { disabled: !past.length && typing < 0 }), btn(preview ? '고치기' : '미리 보기', 'btn--sm', () => { preview = !preview; draw(); }),
+      versions ? btn('임시 저장', 'btn--ghost btn--sm', async () => { try { await mall.saveDraft(id, page); toast('임시로 저장했어요. 손님에게는 아직 안 보여요.'); } catch { versions = false; draw(); toast('이 서버에서는 아직 임시 저장을 쓸 수 없어요.', 'err'); } }) : null,
+      versions ? btn('지난 판', 'btn--ghost btn--sm', () => void pastPages()) : null);
     if (preview) { set(el, bar, h('div', { class: 'pe-view' }, pageView(page, () => toast('손님 화면에서 눌려요.')))); return; }
     set(el, bar, page.length ? h('ol', { class: 'pe-list' }, ...page.map(item)) : h('div', { class: 'pe-empty' }, h('p', {}, '틀을 고르면 상세 페이지가 바로 채워져요. 빈 페이지에서 하나씩 쌓아도 돼요.'), btn('틀로 시작하기', 'btn--block', start), btn('블록 넣기', 'btn--ghost btn--block', () => add(0))));
+  }
+  async function pastPages() {
+    let got: Awaited<ReturnType<typeof mall.pages>>; try { got = await mall.pages(id); } catch { versions = false; draw(); toast('이 서버에서는 아직 지난 판을 볼 수 없어요.', 'err'); return; }
+    const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '지난 판'), h('p', { class: 'muted' }, '설명만 되돌려요. 값, 재고, 공개 여부는 그대로예요.'),
+      got.draft ? btn('임시 저장한 것 불러오기', 'btn--block', () => { m.close(); put(cleanPage(got.draft)); }) : null,
+      ...got.versions.slice(0, 20).map((v) => btn(new Date(v.created_at).toLocaleString('ko-KR'), 'btn--ghost btn--block', async () => { const r = await mall.restorePage(id, v.id); m.close(); put(cleanPage(r.page)); toast('그 판으로 되돌렸어요. 저장하면 손님에게 보여요.'); })),
+      got.versions.length || got.draft ? null : h('p', {}, '아직 저장한 판이 없어요.')), { label: '지난 판' });
   }
   draw(); return el;
 }

@@ -1,5 +1,7 @@
 /** 커뮤니티·피드에서 함께 쓰는 글 카드: 글쓴이, 사진 묶음, 공감, 투표, 댓글 수 */
 import { h, raw } from '../ui/dom.ts';
+import { readRich, renderRich, RICH } from '../ui/rich.ts';
+import { guardLink } from '../talk/guard/link-ui.ts';
 import { readNotice } from '../talk/app/club3.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, time, txnId, dataUrl } from '../talk/session.ts';
@@ -47,7 +49,8 @@ export interface CardOpts { href?: string; where?: string; title?: string; text:
 export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], o: CardOpts) {
   const me = c.session.userId, f = feels(evs, e.event_id, me), n = commentCount(evs, e.event_id), kind = record(e.content[POLL]), options = strings(kind.options, 6);
   const card = h('article', { class: 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
-  const text = [o.title ? h('h3', {}, raw(o.title)) : null, o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
+  const rich = o.href ? [] : readRich(e.content[RICH]); // 줄여 보이는 목록에서는 그냥 글로
+  const text = [o.title ? h('h3', {}, raw(o.title)) : null, rich.length ? renderRich(rich, guardLink) : o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
   card.append(...(o.href ? [h('a', { class: 'pc-body', href: o.href }, ...text)] : text.filter((x): x is NonNullable<typeof x> => !!x)));
   const grid = photoGrid(c, o.photos, o.href); if (grid) card.append(grid);
   if (options.length > 1) {

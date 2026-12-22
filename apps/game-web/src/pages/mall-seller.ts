@@ -44,7 +44,7 @@ function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: (
     return h('tr', {}, h('th', { scope: 'row' }, raw(x.key)), h('td', {}, add), h('td', {}, st));
   }))) : null);
   const facts = area('상품 정보 (한 줄에 하나, 예: 원산지: 국산)', p.facts.map(([a, b]) => `${a}: ${b}`).join('\n'), 2000, 4);
-  const editor = h('div', {}), drawPage = () => set(editor, pageEditor(p.page, (x) => { p.page = x; }, read));
+  const editor = h('div', {}), drawPage = () => set(editor, pageEditor(p.page, (x) => { p.page = x; }, read, p.id));
   facts.onchange = () => {
     const { facts: list, rest } = splitFacts(facts.value); p.facts = list; if (!rest) return;
     if (p.page.length >= PAGE_MAX) { toast('블록은 60개까지예요.', 'err'); return; }

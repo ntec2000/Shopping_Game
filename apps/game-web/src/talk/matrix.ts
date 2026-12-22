@@ -347,9 +347,9 @@ export class MatrixClient {
   }
 
   /** txn이 같으면 서버가 한 번만 저장한다 (다시 보내기 안전) */
-  send(roomId: string, body: string, txn: string, replyTo?: string, members: readonly Member[] = [], thread?: string) {
+  send(roomId: string, body: string, txn: string, replyTo?: string, members: readonly Member[] = [], thread?: string, extra: Record<string, unknown> = {}) {
     const c = toContent(body, members, this.session.userId);
-    return this.post(roomId, { ...(c['m.mentions'].user_ids.length ? c : { msgtype: 'm.text', body }), ...(replyTo ? { 'm.relates_to': { ...(thread && { rel_type: 'm.thread', event_id: thread, is_falling_back: true }), 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
+    return this.post(roomId, { ...(c['m.mentions'].user_ids.length ? c : { msgtype: 'm.text', body }), ...extra, ...(replyTo ? { 'm.relates_to': { ...(thread && { rel_type: 'm.thread', event_id: thread, is_falling_back: true }), 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
   }
   edit(roomId: string, original: Msg, body: string, txn: string) {
     if (original.sender !== this.session.userId || original.deleted || original.poll || original.image || original.file) throw new MatrixError(0, 'BAD_EDIT', '수정할 수 없는 메시지예요.');
