@@ -1,10 +1,12 @@
 import { emoji3d } from '../ui/emoji3d.ts';
 import { play } from '../ui/sfx.ts';
 /** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로 (모두 기기 안에서 계산, 재미로 보는 풀이) */
-import { h, tr } from '../ui/dom.ts';
+import { h, set, toast, tr } from '../ui/dom.ts';
+import { play as sfx } from '../ui/sfx.ts';
+import { adviceFor, GUA_EASY, GUA_TEXT, LINE_MEANING, lineName, TOPICS, trigrams, type Topic } from '../fortune/iching.ts';
 import type { Page } from '../ui/shell.ts';
-import { EL_INFO, fnv, kstYmd, starSign, CAREFUL, type El } from '../fortune/calc.ts';
-import { castGua, DAY_MASTER, EL_LESS, EL_MORE, fourPillars, gunghap, tojeong } from '../fortune/saju.ts';
+import { EL_INFO, fnv, kstYmd, starSign, CAREFUL, GUA, type El } from '../fortune/calc.ts';
+import { castGua, GUA_BITS, DAY_MASTER, EL_LESS, EL_MORE, fourPillars, gunghap, tojeong } from '../fortune/saju.ts';
 import { birthForm, birthText, KEY2, readProfile, saveProfile, toLunar, type Profile } from '../fortune/profile.ts';
 import { candidates, flow, soundEl, suri, yinYang } from '../fortune/name.ts';
 import { savedDay, shuffle, SPREADS, yesNo, type Pick } from '../fortune/cards.ts';
@@ -145,32 +147,47 @@ export function fortuneSubPage(kind: string): Page {
   }
 
   function iching(): Node {
-    const lines: number[] = [];
+    const lines: number[] = []; let topic: Topic = 'etc';
     const stage = h('div', { class: 'ic-stage' }, h('span', { class: 'ic-ready', 'aria-hidden': 'true' }, emoji3d('🪙', 44), emoji3d('🪙', 52), emoji3d('🪙', 44))); // 던지기 전: 빈 상자 대신 동전 세 개
     const coins = h('p', { class: 'ic-coins', 'aria-live': 'polite' });
-    const res = h('div', {});
+    const res = h('div', {}), book = h('div', {});
     const btn = h('button', { class: 'btn btn--block', type: 'button' }, '동전 세 개 던지기 (1/6)');
     const lineEl = (v: number) => h('li', { class: `ic-line ${v === 7 || v === 9 ? 'is-yang' : 'is-yin'}${v === 6 || v === 9 ? ' is-moving' : ''}` }, h('span', {}), h('span', {}));
+    const pills = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '무엇이 궁금한가요' });
+    const drawPills = () => set(pills, ...TOPICS.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(k === topic), onclick: () => { topic = k; drawPills(); } }, n)));
+    drawPills();
+    const guaPic = (no: number) => h('ol', { class: 'ic-gua ic-gua--sm', reversed: true, 'aria-hidden': 'true' }, ...[...GUA_BITS[no - 1]!].reverse().map((b) => lineEl(b === '1' ? 7 : 8)));
+    const guaHead = (no: number) => { const t = trigrams(no), [hz, text] = GUA_TEXT[no - 1]!; return [h('small', {}, `${no}번 괘 · ${t.upper[0]} 위 ${t.upper[2]}(${t.upper[1]}) · ${t.lower[0]} 아래 ${t.lower[2]}(${t.lower[1]})`), h('h3', {}, `${GUA[no - 1]![0]} `, h('span', { lang: 'zh-Hant' }, hz)), h('p', { class: 'ic-han', lang: 'zh-Hant' }, text), h('p', {}, tr(GUA_EASY[no - 1]!))]; };
+    const SAVE = 'kkb-iching';
+    const saved = (): { at: number; no: number; moving: number[]; topic: Topic }[] => { try { const v = JSON.parse(localStorage.getItem(SAVE) ?? '[]'); return Array.isArray(v) ? v.slice(0, 30) : []; } catch { return []; } };
     btn.addEventListener('click', () => {
       if (lines.length >= 6) { lines.length = 0; res.replaceChildren(); }
       const c = [rand(2), rand(2), rand(2)]; // 앞면=3, 뒷면=2
       const v = c.reduce((t, x) => t + (x ? 3 : 2), 0);
-      lines.push(v);
-      coins.textContent = tr(`${c.map((x) => (x ? '앞' : '뒤')).join(' · ')} → ${v === 9 ? '노양(변함)' : v === 7 ? '양' : v === 8 ? '음' : '노음(변함)'}`);
-      stage.replaceChildren(h('ol', { class: 'ic-gua', reversed: true }, ...[...lines].reverse().map(lineEl)));
+      lines.push(v); sfx('flip');
+      coins.replaceChildren(...c.map((x) => h('span', { class: 'ic-coin', 'aria-hidden': 'true' }, x ? '앞' : '뒤')), ' ', tr(`→ ${v === 9 ? '노양(변함)' : v === 7 ? '양' : v === 8 ? '음' : '노음(변함)'}`));
+      stage.replaceChildren(h('ol', { class: 'ic-gua', reversed: true }, ...[...lines].reverse().map(lineEl)), h('p', { class: 'muted ic-step' }, tr(`아래에서 ${lines.length}번째 효가 놓였어요`)));
       btn.textContent = tr(lines.length < 6 ? `동전 세 개 던지기 (${lines.length + 1}/6)` : '처음부터 다시 던지기');
       if (lines.length === 6) {
-        const g = castGua(lines);
-        res.replaceChildren(h('section', { class: `sheet ft-card${CAREFUL.has(g.no) ? ' is-careful' : ''}` },
-          h('small', {}, `${g.no}번 괘`), h('h3', {}, g.name), h('p', {}, g.theme),
-          g.moving.length ? h('p', { class: 'muted' }, `변하는 효: 아래에서 ${g.moving.join(', ')}번째`) : h('p', { class: 'muted' }, '변하는 효가 없어요. 지금 흐름이 그대로 이어져요.'),
-          g.changed ? h('p', {}, h('b', {}, `앞으로: ${g.changed.no}번 ${g.changed.name}`), ` — ${g.changed.theme}`) : null));
-        void claimFortune();
+        const g = castGua(lines), q = TOPICS.find((x) => x[0] === topic)![1];
+        const share = async () => { const text = `${tr('재미로 보는 주역')}: ${g.no}. ${GUA[g.no - 1]![0]}(${GUA_TEXT[g.no - 1]![0]}) — ${tr(GUA_EASY[g.no - 1]!)}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('풀이를 복사했어요.'); } } catch { /* 닫음 */ } };
+        res.replaceChildren(h('section', { class: `sheet ft-card ic-res${CAREFUL.has(g.no) ? ' is-careful' : ''}` }, guaPic(g.no), ...guaHead(g.no),
+          g.moving.length ? h('div', {}, h('h4', {}, '변하는 효'), ...g.moving.map((pos) => h('p', {}, h('b', { lang: 'zh-Hant' }, lineName(g.no, pos)), ` ${tr(`아래에서 ${pos}번째`)} · `, tr(LINE_MEANING[pos - 1]!)))) : h('p', { class: 'muted' }, '변하는 효가 없어요. 지금 흐름이 그대로 이어져요.'),
+          g.changed ? h('div', {}, h('h4', {}, '앞으로의 흐름 (변괘)'), h('p', {}, h('b', {}, `${g.changed.no}. ${g.changed.name} `), h('span', { lang: 'zh-Hant' }, GUA_TEXT[g.changed.no - 1]![0]), ` — ${tr(GUA_EASY[g.changed.no - 1]!)}`)) : null,
+          h('div', { class: 'ic-advice' }, h('h4', {}, tr(`${q}에 대한 조언`)), h('p', {}, tr(adviceFor(topic, g.no)))),
+          h('p', { class: 'muted' }, '재미로 보는 풀이예요. 중요한 결정은 스스로 판단하고, 건강은 전문가와 상의하세요.'),
+          h('div', { class: 'ml-qty' }, h('button', { type: 'button', class: 'btn btn--line btn--sm', onclick: () => { try { localStorage.setItem(SAVE, JSON.stringify([{ at: Date.now(), no: g.no, moving: g.moving, topic }, ...saved()].slice(0, 30))); toast('저장했어요.'); drawBook(); } catch { toast('저장하지 못했어요.', 'err'); } } }, '저장'),
+            h('button', { type: 'button', class: 'btn btn--line btn--sm', onclick: () => void share() }, '공유'))));
+        sfx('win'); void claimFortune();
       }
     });
+    const drawBook = () => { const mine = saved(); set(book,
+      mine.length ? h('details', { class: 'sheet' }, h('summary', {}, tr(`저장한 풀이 ${mine.length}개`)), h('ul', { class: 'talk-list' }, ...mine.map((x) => h('li', {}, `${new Date(x.at).toLocaleDateString()} · ${tr(TOPICS.find((t) => t[0] === x.topic)?.[1] ?? '')} · ${x.no}. ${GUA[x.no - 1]![0]}${x.moving.length ? ` (${x.moving.map((m) => lineName(x.no, m)).join(', ')})` : ''}`)))) : null,
+      h('details', { class: 'sheet' }, h('summary', {}, '64괘 사전'), h('ul', { class: 'ic-dict' }, ...GUA.map((_, i) => h('li', {}, h('details', {}, h('summary', {}, `${i + 1}. ${GUA[i]![0]} `, h('span', { lang: 'zh-Hant' }, GUA_TEXT[i]![0])), guaPic(i + 1), ...guaHead(i + 1))))))); };
+    drawBook();
     return h('section', { class: 'sheet ic' },
-      h('p', { class: 'muted' }, '궁금한 일을 하나 떠올리고 동전을 여섯 번 던지세요. 아래 효부터 쌓여요.'),
-      stage, coins, btn, res);
+      h('p', { class: 'muted' }, '무엇이 궁금한지 고르고, 그 일을 떠올리며 동전을 여섯 번 던지세요. 아래 효부터 쌓여요.'), pills,
+      stage, coins, btn, res, book);
   }
 
   function star(): Node {

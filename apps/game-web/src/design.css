@@ -438,3 +438,13 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .rk { display: flex; align-items: center; gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 8px; }
 .rk-mark { width: 72px; height: 29px; flex: none; fill: var(--warm-ink); stroke: var(--warm-ink); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-radius: 6px; padding: 2px; }
 .rk span { display: grid; } .rk b { font-size: 1.05rem; }
+/* 주역 풀이 */
+.ic-gua--sm { width: 64px; gap: 4px; margin: 0 0 8px; } .ic-gua--sm .ic-line { height: 6px; gap: 8px; }
+.ic-res .ic-gua--sm .ic-line span { background: var(--ink); }
+.ic-han { font-size: 1.05rem; letter-spacing: .02em; margin: 4px 0; }
+.ic-res h4 { margin: 12px 0 4px; font-size: .95rem; }
+.ic-advice { background: color-mix(in srgb, var(--lime) 30%, var(--surface)); border-radius: 12px; padding: 4px 12px; margin-top: 8px; color: var(--ink); }
+.ic-coin { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; margin-right: 4px; background: var(--warm); color: var(--warm-ink); font-weight: 700; font-size: .8rem; }
+@media (prefers-reduced-motion: no-preference) { .ic-coin { animation: ic-toss .5s var(--ease) both; } .ic-coin:nth-child(2) { animation-delay: .08s; } .ic-coin:nth-child(3) { animation-delay: .16s; } }
+@keyframes ic-toss { from { transform: translateY(-24px) rotateX(540deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.ic-dict { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; } .ic-dict summary { cursor: pointer; padding: 6px 0; }
