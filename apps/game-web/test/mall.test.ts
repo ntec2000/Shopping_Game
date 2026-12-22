@@ -60,3 +60,9 @@ test('많이 사면 한 개에 덜: 서버 MallRules::price와 같은 셈', () =
   assert.equal(t(2), 10000); assert.equal(t(3), 13500); assert.equal(t(10), 41000);
   assert.equal(cleanProduct({ ...p, bulk: [{ from: 1, off: 5 }] }).bulk?.length, 0);
 });
+
+test('묶어 둔 수는 팔 수 있는 재고에서 뺀다, 장소 값 거르기', () => {
+  const p = cleanProduct({ id: 'h1', name: '컵', price: 3000, stock: 3, hold: 1, status: 'open', variants: [], places: [{ name: ' 매장 ', qty: 1 }, { name: '', qty: 2 }, { name: '창고', qty: -1 }] });
+  assert.equal(stockOf(p), 2); assert.deepEqual(p.places, [{ name: '매장', qty: 1 }]);
+  assert.equal(cartTotals([{ id: 'h1', key: '', qty: 3 }], new Map([['h1', p]]), 0).rows[0]!.ok, false);
+});

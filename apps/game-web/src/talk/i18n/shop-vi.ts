@@ -10802,4 +10802,11 @@ export const shopVi: Record<string, string> = {
   "이 달을 마감했어요.": "Đã chốt tháng này.",
   "마감한 달이에요. 관리자에게 마감을 풀어 달라고 해 주세요.": "Tháng này đã chốt. Hãy nhờ quản trị viên mở lại.",
   "마감한 달이라 승인할 수 없어요. 마감을 푼 뒤 승인해 주세요.": "Tháng đã chốt nên không thể duyệt. Hãy mở lại tháng trước.",
+  "{0}번째 장소 이름": "Tên địa điểm {0}",
+  "예: 창고": "Ví dụ: kho",
+  "예: 매장": "Ví dụ: cửa hàng",
+  "{0}번째 장소 수량": "Số lượng địa điểm {0}",
+  "묶어 둘 수 (진열·예약분, 팔지 않아요)": "Số lượng giữ lại (trưng bày·đặt trước, không bán)",
+  "장소별 재고 (선택)": "Tồn kho theo địa điểm (tùy chọn)",
+  "옵션이 없는 상품만 쓸 수 있어요. 적으면 재고는 장소 수량의 합이 되고, 주문은 위 장소부터 빼요. 취소·반품은 첫 장소로 돌아와요.": "Chỉ dùng cho sản phẩm không có tùy chọn. Tồn kho là tổng các địa điểm, đơn hàng trừ từ địa điểm trên cùng trước. Hủy và trả hàng trở về địa điểm đầu tiên.",
 };

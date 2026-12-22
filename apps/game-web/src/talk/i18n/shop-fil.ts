@@ -10802,4 +10802,11 @@ export const shopFil: Record<string, string> = {
   "이 달을 마감했어요.": "Naisara na ang buwang ito.",
   "마감한 달이에요. 관리자에게 마감을 풀어 달라고 해 주세요.": "Sarado na ang buwang ito. Hilingin sa admin na buksan ito muli.",
   "마감한 달이라 승인할 수 없어요. 마감을 푼 뒤 승인해 주세요.": "Sarado na ang buwan kaya hindi maaaprubahan. Buksan muna ang buwan.",
+  "{0}번째 장소 이름": "Pangalan ng lugar {0}",
+  "예: 창고": "Hal.: bodega",
+  "예: 매장": "Hal.: tindahan",
+  "{0}번째 장소 수량": "Dami sa lugar {0}",
+  "묶어 둘 수 (진열·예약분, 팔지 않아요)": "Bilang na itatabi (display o reserved, hindi ibebenta)",
+  "장소별 재고 (선택)": "Stock ayon sa lugar (opsyonal)",
+  "옵션이 없는 상품만 쓸 수 있어요. 적으면 재고는 장소 수량의 합이 되고, 주문은 위 장소부터 빼요. 취소·반품은 첫 장소로 돌아와요.": "Para lang sa produktong walang opsyon. Ang stock ay kabuuan ng lahat ng lugar, at kinukuha muna ang order sa unang lugar sa itaas. Bumabalik sa unang lugar ang kanselasyon at return.",
 };
