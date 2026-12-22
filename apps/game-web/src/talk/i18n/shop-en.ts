@@ -9848,4 +9848,13 @@ export const shopEn: Record<string, string> = {
   "있던 날": "days with it",
   "없던 날": "days without",
   "별 {0}개": "{0} stars",
+  "피부 결": "Skin smoothing",
+  "밝기": "Brightness",
+  "따뜻한 색": "Warmth",
+  "볼 색": "Blush",
+  "턱선": "Jawline",
+  "항목별로 고치기": "Adjust each item",
+  "내 값으로 저장했어요.": "Saved as my settings.",
+  "내 값 저장": "Save my settings",
+  "저장한 값 쓰기": "Use saved settings",
 };

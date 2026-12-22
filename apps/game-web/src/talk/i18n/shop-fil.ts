@@ -10684,4 +10684,13 @@ export const shopFil: Record<string, string> = {
   "있던 날": "araw na mayroon",
   "없던 날": "araw na wala",
   "별 {0}개": "{0} bituin",
+  "피부 결": "Kinis ng balat",
+  "밝기": "Liwanag",
+  "따뜻한 색": "Init ng kulay",
+  "볼 색": "Blush",
+  "턱선": "Linya ng panga",
+  "항목별로 고치기": "Ayusin isa-isa",
+  "내 값으로 저장했어요.": "Na-save bilang sarili kong setting.",
+  "내 값 저장": "I-save ang setting ko",
+  "저장한 값 쓰기": "Gamitin ang na-save na setting",
 };

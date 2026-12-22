@@ -10684,4 +10684,13 @@ export const shopVi: Record<string, string> = {
   "있던 날": "ngày có",
   "없던 날": "ngày không",
   "별 {0}개": "{0} sao",
+  "피부 결": "Làm mịn da",
+  "밝기": "Độ sáng",
+  "따뜻한 색": "Tông ấm",
+  "볼 색": "Má hồng",
+  "턱선": "Đường hàm",
+  "항목별로 고치기": "Chỉnh từng mục",
+  "내 값으로 저장했어요.": "Đã lưu thành giá trị của tôi.",
+  "내 값 저장": "Lưu giá trị của tôi",
+  "저장한 값 쓰기": "Dùng giá trị đã lưu",
 };

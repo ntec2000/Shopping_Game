@@ -4,7 +4,7 @@ import { h, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { jpegBlob, message } from './session.ts';
-import { beautify, BEAUTY, drawFx, FX_LIST, scaleBeauty, type PhotoFx } from '../ui/photo-fx.ts';
+import { beautify, BEAUTY, drawFx, FX_LIST, scaleBeauty, type Beauty, type PhotoFx } from '../ui/photo-fx.ts';
 import { findFace, skinMask } from '../ui/face-mesh.ts';
 import { decorSpots, faceWarp, type Pt } from '../ui/face-data.ts';
 import { nearest, PLAIN, shapeOf, spots, type Rgb, type Shape } from './app/look-alike.ts';
@@ -136,17 +136,28 @@ export function openPhotoDecor(done: (jpeg: Blob) => Promise<void>) {
 }
 
 /** 얼굴 보정: 자연스럽게·젊게·예쁘게·환하게 중 고르고 세기를 맞춘다. 사진을 누르고 있으면 원본을 보여 준다 */
+/** 항목별 막대. 끝값은 본인으로 보이는 데까지만(과한 보정 막기) */
+const KNOBS: [keyof Beauty, string, number][] = [['smooth', '피부 결', .8], ['bright', '밝기', .6], ['warm', '따뜻한 색', .5], ['blush', '볼 색', .6], ['eyes', '눈 크기', .4], ['slim', '턱선', .4]];
+const MINE = 'kkb-beauty-mine';
 export function openBeauty(done: (jpeg: Blob) => Promise<void>) {
+  let custom: Beauty | null = null; const saved = (() => { try { const v = JSON.parse(localStorage.getItem(MINE) ?? 'null') as Beauty | null; return v && typeof v.smooth === 'number' ? v : null; } catch { return null; } })();
   const cv = h('canvas', { width: 360, height: 360, 'aria-label': '보정한 사진' }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', 'aria-label': '내 사진 고르기', 'data-kit': '1' });
   let orig: ImageData | null = null, pick = 0, k = .6, face: Pt[] | null = null, mask: Uint8ClampedArray | undefined; const tip = h('p', { class: 'muted', 'aria-live': 'polite' });
-  const render = (raw = false) => { if (!orig) return; const p = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height); if (!raw) { const b = scaleBeauty(BEAUTY[pick]![1], k); if (face) faceWarp(p.data, p.width, p.height, face, b.eyes ?? 0, b.slim ?? 0); beautify(p.data, p.width, p.height, b, mask); } cv.getContext('2d')!.putImageData(p, 0, 0); };
+  const render = (raw = false) => { if (!orig) return; const p = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height); if (!raw) { const b = custom ?? scaleBeauty(BEAUTY[pick]![1], k); if (face) faceWarp(p.data, p.width, p.height, face, b.eyes ?? 0, b.slim ?? 0); beautify(p.data, p.width, p.height, b, mask); } cv.getContext('2d')!.putImageData(p, 0, 0); };
   file.onchange = () => { const f = file.files?.[0]; if (!f) return; const img = new Image(); img.onload = () => { const s = Math.min(1, 720 / Math.max(img.naturalWidth, img.naturalHeight)); cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s); const x = cv.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0, cv.width, cv.height); orig = x.getImageData(0, 0, cv.width, cv.height); face = null; mask = undefined; render(); const mine = orig; tip.textContent = '얼굴 찾는 중…'; void findFace(cv).then((f) => { if (orig !== mine) return; face = f; mask = f ? skinMask(f, cv.width, cv.height) : undefined; render(); tip.textContent = f ? '얼굴을 찾아 피부만 고치고, 눈과 턱선도 맞춰요.' : '얼굴을 찾지 못해 색으로만 고쳐요.'; }); }; img.onerror = () => toast('이 사진은 열 수 없어요.', 'err'); readImg(f, img); };
   for (const [ev, raw] of [['pointerdown', true], ['pointerup', false], ['pointerleave', false]] as const) cv.addEventListener(ev, () => render(raw));
   const row = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '보정 종류' }, ...BEAUTY.map(([name], i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === 0), onclick: (e: Event) => { pick = i; row.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); render(); } }, name)));
-  const power = h('input', { type: 'range', min: 0, max: 100, value: 60, 'aria-label': '보정 세기', onchange: () => { k = Number(power.value) / 100; render(); } });
+  const power = h('input', { type: 'range', min: 0, max: 100, value: 60, 'aria-label': '보정 세기', onchange: () => { k = Number(power.value) / 100; custom = null; sync(); render(); } });
+  const knobs = KNOBS.map(([key, label, max]) => { const r = h('input', { type: 'range', min: 0, max: Math.round(max * 100), 'aria-label': label }) as HTMLInputElement; r.onchange = () => { custom = { ...(custom ?? scaleBeauty(BEAUTY[pick]![1], k)), [key]: Number(r.value) / 100 }; render(); }; return { key, max, r, el: h('label', {}, label, r) }; });
+  const sync = () => { const b = custom ?? scaleBeauty(BEAUTY[pick]![1], k); for (const x of knobs) x.r.value = String(Math.round(Math.min(x.max, b[x.key] ?? 0) * 100)); };
+  row.addEventListener('click', () => { custom = null; sync(); });
+  const more = h('details', { class: 'k-more' }, h('summary', {}, '항목별로 고치기'), ...knobs.map((x) => x.el), h('div', { class: 'club-row' },
+    h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { localStorage.setItem(MINE, JSON.stringify(custom ?? scaleBeauty(BEAUTY[pick]![1], k))); toast('내 값으로 저장했어요.'); } }, '내 값 저장'),
+    saved ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { custom = { ...saved }; sync(); render(); } }, '저장한 값 쓰기') : null));
+  sync();
   const jpeg = () => { render(); return jpegBlob(cv.toDataURL('image/jpeg', .92)); };
   const btn = (label: string, cls: string, run: () => Promise<unknown> | void) => h('button', { class: `btn ${cls}`, type: 'button', onclick: () => void Promise.resolve(run()).catch((err) => toast(message(err), 'err')) }, label);
   const m = openModal(h('div', { class: 'sheet talk-ask k-avatar' }, h('h2', {}, '얼굴 보정'), h('label', { class: 'btn btn--ghost' }, '내 사진 고르기', file), cv,
-    h('p', { class: 'muted' }, '사진을 누르고 있으면 원본을 보여 줘요. 사진은 휴대폰 안에서만 고쳐요.'), tip, row, h('label', {}, '세기', power),
+    h('p', { class: 'muted' }, '사진을 누르고 있으면 원본을 보여 줘요. 사진은 휴대폰 안에서만 고쳐요.'), tip, row, h('label', {}, '세기', power), more,
     h('div', { class: 'club-row' }, btn('기기에 저장', 'btn--ghost', () => saveFile('my-photo.jpg', jpeg())), btn('프로필 사진으로', 'btn--primary', async () => { if (!orig) throw new Error('먼저 내 사진을 골라 주세요.'); await done(jpeg()); m.close(); toast('프로필 사진을 바꿨어요.'); }))), { label: '얼굴 보정' });
 }
