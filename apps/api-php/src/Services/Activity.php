@@ -93,7 +93,7 @@ final class Activity
     {
         ContextCards::only($body, ['id']);
         $id = $body['id'] ?? null;
-        foreach ((new ContextCards($this->db))->items() as $e) if ($e['kind'] === 'ad' && $e['id'] === $id) return $id;
+        foreach ((new ContextCards($this->db, $this->cfg))->items() as $e) if ($e['kind'] === 'ad' && $e['id'] === $id) return $id;
         throw ApiError::badRequest('BAD_CARD', '지금 없는 광고예요');
     }
     private static function timerKey(string $uid, string $id): string { return 'av:' . substr(hash('sha256', "$uid|$id"), 0, 33); }

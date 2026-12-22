@@ -116,7 +116,7 @@ final class App
         $this->raffle = new Raffle($db, $ledger);
         $this->extras = new Extras($db, $ledger);
         $this->social = new Social($db, $ledger);
-        $this->contextCards = new Services\ContextCards($db);
+        $this->contextCards = new Services\ContextCards($db, $cfg);
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
         $this->moderation = new Services\ReportSanctions($db);
         $this->orders = new Services\Orders($db, $cfg);

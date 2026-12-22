@@ -12,7 +12,7 @@ use Kkb\Services\Activity;
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
 $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
-(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1]]));
+(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1, 'chatads' => 1, 'adcpc' => 0]]));
 $act = new Activity($db, $cfg, new Ledger($db, $cfg));
 $pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
 $code = function (callable $f) { try { $f(); return 'OK'; } catch (ApiError $e) { return $e->codeName; } };
@@ -45,11 +45,18 @@ try {
     $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES ('stestshop000001', ?, 'APPROVED', '{}')", [$a]);
     $db->run("INSERT INTO kg_campaigns (id, shop, title, url, keywords, cpc, daily_limit, state) VALUES (?, 'stestshop000001', '골목 돈가스', '#/mall', ?, 10, 100, 'pending'), (?, 'stestshop000001', '카지노 쿠폰', '#/mall', ?, 10, 100, 'active')",
         [str_repeat('a', 32), json_encode(['돈가스', '점심'], JSON_UNESCAPED_UNICODE), str_repeat('b', 32), json_encode(['쿠폰'], JSON_UNESCAPED_UNICODE)]);
-    $ids = fn () => array_column((new \Kkb\Services\ContextCards($db))->items(), 'route', 'id');
+    $ids = fn () => array_column((new \Kkb\Services\ContextCards($db, $cfg))->items(), 'route', 'id');
+    $check(!array_filter((new \Kkb\Services\ContextCards($db))->items(), fn ($e) => str_starts_with($e['id'], 'c-')), '스위치가 없으면 키워드 광고를 내지 않음');
+    $camp = (new ReflectionClass(\Kkb\Services\Campaigns::class))->newInstanceWithoutConstructor();
+    foreach (['db' => $db, 'cfg' => $cfg] as $k => $v) (new ReflectionProperty(\Kkb\Services\Campaigns::class, $k))->setValue($camp, $v);
+    $check($code(fn () => $camp->search('점심')) === 'NOT_FOUND' && $code(fn () => $camp->click($b, ['id' => str_repeat('a', 32)])) === 'NOT_FOUND', '키워드 광고만 켜면 검색 광고·클릭 과금은 닫혀 있음');
+    $ledger = fn () => (int) ($db->one("SELECT COUNT(*) n FROM kg_ad_ledger WHERE store_id = 'stestshop000001'")['n'] ?? 0);
+    $before = $ledger();
     $check(!isset($ids()['c-' . str_repeat('a', 30)]), '승인 전에는 대화 광고에 없음');
     $db->run("UPDATE kg_campaigns SET state = 'active' WHERE id = ?", [str_repeat('a', 32)]);
     $got = $ids(); $check(($got['c-' . str_repeat('a', 30)] ?? '') === '#/mall?shop=stestshop000001' && !isset($got['c-' . str_repeat('b', 30)]), '승인하면 가게 화면으로 가는 대화 광고, 민감한 광고는 빠짐');
     $check($act->adShown($b, ['id' => 'c-' . str_repeat('a', 30)])['credited'] === 10, '승인된 키워드 광고도 보이면 10P');
+    $check($ledger() === $before, '회원 포인트를 줘도 가게 광고비는 움직이지 않음');
     $sum = (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$a])['balance'];
     $check($sum === 115, '지갑 = 5 + 10 + 100');
 } finally {

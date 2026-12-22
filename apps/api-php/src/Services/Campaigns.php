@@ -34,13 +34,14 @@ final class Campaigns
         return compact('awarded','left');
     }
 
-    private function enabled(): void
+    /** adcpc: 검색 광고 클릭 과금·광고비. chatads: 돈이 오가지 않는 키워드 신청·승인·대화 광고만 (기본 꺼짐) */
+    private function enabled(bool $chat = false): void
     {
-        if (!$this->cfg->get('features.adcpc')) throw ApiError::notFound();
+        if (!$this->cfg->get('features.adcpc') && !($chat && $this->cfg->get('features.chatads'))) throw ApiError::notFound();
     }
     public function mine(string $uid,?array $body=null): array
     {
-        $this->enabled();
+        $this->enabled(true);
         $shop=$this->db->one("SELECT id FROM kg_mall_shops WHERE owner_id=? AND status='APPROVED'",[$uid])['id']??throw ApiError::notFound();
         return $this->save($shop,$body);
     }
@@ -104,13 +105,13 @@ final class Campaigns
     }
     public function review(string $uid,?string $id=null,bool $ok=true): array
     {
-        $this->enabled();$this->mall->admin($uid);
+        $this->enabled(true);$this->mall->admin($uid);
         if ($id && !$this->db->run('UPDATE kg_campaigns SET state=? WHERE id=? AND state=\'pending\'',[$ok?'active':'rejected',$id])->rowCount()) throw ApiError::notFound();
         return $this->listing(null);
     }
     public function pause(string $uid,string $id): array
     {
-        $this->enabled();
+        $this->enabled(true);
         if (!$this->db->run("UPDATE kg_campaigns c JOIN kg_mall_shops s ON s.id=c.shop SET c.state='paused' WHERE c.id=? AND s.owner_id=?",[$id,$uid])->rowCount()) throw ApiError::notFound();
         return ['state'=>'paused'];
     }
