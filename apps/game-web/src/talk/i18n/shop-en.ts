@@ -9425,4 +9425,10 @@ export const shopEn: Record<string, string> = {
   "품목 이름을 넣어 주세요.": "Enter item names.",
   "견적서 값을 다시 확인해 주세요.": "Check the quote values again.",
   "{0} {1} · {2}": "{0} {1} · {2}",
+  "언제인지 골라 주세요.": "Choose when.",
+  "{0}: {1}. {2}": "{0}: {1}. {2}",
+  "+ 날짜": "+ Date",
+  "날짜로 고르기": "Vote on dates",
+  "같은 시간에 일정이 있어요": "You have a plan at that time",
+  "그래도 저장할까요?": "Save anyway?",
 };

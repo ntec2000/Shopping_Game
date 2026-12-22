@@ -48,11 +48,16 @@ export function reactionPicker(c: MatrixClient, room: Room, m: Msg, sums: readon
 /* ── 투표 ── */
 export function openPoll(c: MatrixClient, roomId: string) {
   const q = h('input', { class: 'inp', maxlength: 100 }), a = h('textarea', { class: 'inp', rows: 4, maxlength: 600, placeholder: '돈가스\n냉면' });
-  const secret = h('input', { type: 'checkbox' }), txn = txnId();
-  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '투표 만들기'), h('label', { class: 'field' }, '질문', q), h('label', { class: 'field' }, '보기 (한 줄에 하나)', a),
+  const secret = h('input', { type: 'checkbox' }), txn = txnId(), byDate = h('input', { type: 'checkbox' }) as HTMLInputElement;
+  // 날짜로 고르기: 모일 날을 정할 때. 보기는 날짜·시각 글로 들어간다
+  const dates = h('div', { class: 'talk-dates', hidden: true }), addDate = () => { if (dates.children.length < 10) dates.append(h('input', { class: 'inp', type: 'datetime-local', 'aria-label': '날짜' })); };
+  addDate(); addDate(); const more = h('button', { type: 'button', class: 'btn btn--line btn--sm', hidden: true, onclick: addDate }, '+ 날짜');
+  byDate.addEventListener('change', () => { dates.hidden = more.hidden = !byDate.checked; (a.closest('label') as HTMLElement).hidden = byDate.checked; });
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '투표 만들기'), h('label', { class: 'field' }, '질문', q), h('label', { class: 'talk-check' }, byDate, '날짜로 고르기'), h('label', { class: 'field' }, '보기 (한 줄에 하나)', a), dates, more,
     h('label', { class: 'talk-check' }, secret, '끝날 때까지 결과 숨기기'),
     actBtn('투표 올리기', 'btn--block', async () => {
-      const list = [...new Set(a.value.split('\n').map((x) => x.trim()).filter(Boolean))];
+      const when = new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+      const list = byDate.checked ? [...new Set([...dates.querySelectorAll('input')].map((x) => (x as HTMLInputElement).value).filter(Boolean).sort().map((v) => when.format(new Date(v))))] : [...new Set(a.value.split('\n').map((x) => x.trim()).filter(Boolean))];
       if (!q.value.trim() || list.length < 2) { toast(t('err.poll'), 'err'); return; }
       await c.event(roomId, POLL_START, pollStart(q.value, list, { disclosed: !secret.checked }), txn); m.close();
     })), { label: '투표 만들기' });

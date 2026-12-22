@@ -10261,4 +10261,10 @@ export const shopFil: Record<string, string> = {
   "품목 이름을 넣어 주세요.": "Ilagay ang pangalan ng item.",
   "견적서 값을 다시 확인해 주세요.": "Suriin muli ang mga halaga ng quote.",
   "{0} {1} · {2}": "{0} {1} · {2}",
+  "언제인지 골라 주세요.": "Piliin kung kailan.",
+  "{0}: {1}. {2}": "{0}: {1}. {2}",
+  "+ 날짜": "+ Petsa",
+  "날짜로 고르기": "Bumoto sa petsa",
+  "같은 시간에 일정이 있어요": "May plano ka na sa oras na iyon",
+  "그래도 저장할까요?": "I-save pa rin?",
 };

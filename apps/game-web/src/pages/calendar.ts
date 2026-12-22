@@ -1,7 +1,7 @@
 /** 달력: 내 일정과 대화방에서 함께 쓰는 일정. 내 일정은 톡 계정에 저장돼 다른 기기에서도 보인다. */
 import { saveFile } from '../ui/app-shell.ts';
 import '../calendar.css';
-import { h, set, toast, raw, locale } from '../ui/dom.ts';
+import { h, set, toast, raw, locale, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
 import { actBtn, roomHref, talkPage } from '../talk/session.ts';
@@ -25,6 +25,10 @@ function edit(c: MatrixClient, day: number, old?: CalEvent) {
     h('p', { class: 'muted' }, '알림은 까까바톡이 열려 있을 때 울려요.'),
     actBtn('저장', 'btn--block', async () => {
       const e: CalEvent = { id: old?.id ?? crypto.randomUUID(), kind: 'personal', title: title.value, start: new Date(when.value).getTime(), place: place.value || undefined, repeat: repeat.value ? { freq: repeat.value as Freq } : undefined, remind: remind.value ? [Number(remind.value)] : [] };
+      if (!Number.isFinite(e.start)) throw new Error('언제인지 골라 주세요.');
+      // 같은 시간(앞뒤 1시간 안)에 다른 일정이 있으면 한 번 묻는다
+      const clash = expand([...myEvents(c), ...roomEvents(c)].filter((x) => x.id !== e.id), e.start - 3_600_000, e.start + 3_600_000).filter((o) => Math.abs(o.start - e.start) < 3_600_000);
+      if (clash.length && !confirm(`${tr('같은 시간에 일정이 있어요')}: ${clash.map((o) => o.ev.title).slice(0, 3).join(', ')}. ${tr('그래도 저장할까요?')}`)) return;
       await save(c, upsert(myEvents(c), e)); m.close(); toast('일정을 저장했어요');
     }),
     old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await save(c, myEvents(c).filter((x) => x.id !== old.id)); m.close(); toast('일정을 지웠어요'); }) : null), { label: '일정' });
