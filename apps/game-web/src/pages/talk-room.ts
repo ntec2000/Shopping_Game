@@ -39,6 +39,7 @@ import { easyOn } from '../ui/easy.ts';
 import { canListen, canSpeak, hush, listen, speak } from '../ui/voice.ts';
 import { cardOf } from '../talk/app/own.ts';
 import { contactOf, linkOpen } from '../talk/room-more-data.ts';
+import { docCard } from '../talk/quote-doc.ts';
 import { ctxCard, membersOf, heart, mentionBar, openCtxSetting, openDrawer, openForward, openPoll, openReport, pollBox, reactionPicker, reactionRow } from '../talk/room-tools.ts';
 
 const clock = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
@@ -410,7 +411,7 @@ export function roomPage(id: string): Page {
       const cont = near(msgs[at - 1]) && m.id !== newFrom && !newDay, tail = !near(msgs[last + 1]) || counts[last + 1] !== n;
       const role = room.encrypted ? '' : roles(room).users[m.sender] ?? '', can = !m.deleted && !picked && !plus?.isState(m);
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
-      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? liveCard(c, room, m) ?? splitCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? shopGiftCard(m, me) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
+      const ctx = ctxCard(room, m), special = contactBox(c, m) ?? docCard(c, room, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? liveCard(c, room, m) ?? splitCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? shopGiftCard(m, me) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const bot = special ? null : autoAnswer(bots, m);
       const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? h('div', { class: `talk-imgs${group.length > 2 ? ' is-3' : ''}` }, ...group.map((x) => picture(c, x))) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, style: m.deleted ? undefined : talkStyle(readTalkLook(m.content?.[TALK_LOOK])), ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
