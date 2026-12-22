@@ -10158,4 +10158,11 @@ export const shopVi: Record<string, string> = {
   "중장": "Trung tướng",
   "대장": "Đại tướng",
   "원수": "Thống chế",
+  "포함": "Bao gồm",
+  "추가 비용": "Chi phí thêm",
+  "견적 나란히 보기": "Xem báo giá cạnh nhau",
+  "달력으로 보기": "Xem dạng lịch",
+  "다음달": "Tháng sau",
+  "{0}월 {1}일 예약 {2}건": "{1}/{0}: {2} lịch hẹn",
+  "길 찾기": "Chỉ đường",
 };

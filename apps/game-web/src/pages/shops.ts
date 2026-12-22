@@ -345,13 +345,39 @@ const starsOf = async (c: MatrixClient, id: string) => (await factsOf(c, id)).st
 /** 동네 이름을 직접 적는다. 위치 정보는 쓰지 않고 이 기기에만 둔다 */
 export function townForm(done: () => void) { const t = field('', 20); t.value = town(); dialog('내 동네 정하기', [labeled('동네 이름 (예: 독산동)', t), h('p', { class: 'muted' }, '이 동네의 가게를 먼저 보여 드려요. 이 기기에만 저장하고 위치는 확인하지 않아요.')], async () => { setTown(clean(t.value, 20)); done(); }); }
 /** 견적·예약: 손님으로 보낸 것과 사장님으로 받은 것 */
+/** 받은 견적을 한 표에 나란히: 값·시작·포함·A/S·추가 비용·유효기간·별점 */
+function compareTable(quoted: Order[], stars: Map<string, number>) {
+  const q = (o: Order) => o.theirs as Quote, day = (t?: number) => t ? new Date(t).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : '-';
+  const low = Math.min(...quoted.map((o) => q(o).price));
+  const rows: [string, (o: Order) => Node | string][] = [['금액', (o) => h('b', { class: q(o).price === low ? 'sh-best num' : 'num' }, fmtWon(q(o).price))], ['시작', (o) => day(q(o).start)], ['포함', (o) => raw(q(o).lines || '-')], ['A/S', (o) => raw(q(o).as || '-')], ['추가 비용', (o) => raw(q(o).fee || '-')], ['유효기간', (o) => day(q(o).until)], ['별점', (o) => stars.has(o.mine.shop) ? `★ ${stars.get(o.mine.shop)!.toFixed(1)}` : '-']];
+  return h('div', { class: 'sh-cmp-wrap' }, h('table', { class: 'sh-cmp' }, h('caption', {}, '견적 나란히 보기'), h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, ''), ...quoted.map((o) => h('th', { scope: 'col' }, raw((o.mine as { shopName?: string }).shopName ?? '가게'))))),
+    h('tbody', {}, ...rows.map(([k, f]) => h('tr', {}, h('th', { scope: 'row' }, k), ...quoted.map((o) => h('td', {}, f(o))))))));
+}
+/** 길 찾기: 휴대폰의 지도 앱을 고르게 한다(안드로이드 geo:, 아이폰 지도), 컴퓨터는 오픈스트리트맵 */
+export const mapLink = (where: string) => /android/i.test(navigator.userAgent) ? `geo:0,0?q=${encodeURIComponent(where)}` : /iphone|ipad/i.test(navigator.userAgent) ? `https://maps.apple.com/?q=${encodeURIComponent(where)}` : `https://www.openstreetmap.org/search?query=${encodeURIComponent(where)}`;
+/** 예약 달력: 이번 달부터, 예약이 있는 날에 점. 날짜를 누르면 그날 예약을 보여 준다 */
+function bookCalendar(list: Order[]) {
+  let at = new Date(); at = new Date(at.getFullYear(), at.getMonth(), 1);
+  const box = h('details', { class: 'sh-cal' }, h('summary', {}, '달력으로 보기')), body = h('div', {}), out = h('ul', { class: 'sh-cal-day' }); box.append(body, out);
+  const key = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+  const byDay = new Map<string, Order[]>(); for (const o of list) if (o.mine.start) byDay.set(key(o.mine.start), [...byDay.get(key(o.mine.start)) ?? [], o]);
+  const draw = () => {
+    const y = at.getFullYear(), m = at.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+    const nav = (d: number, label: string) => h('button', { type: 'button', class: 'btn btn--line btn--sm', 'aria-label': label, onclick: () => { at = new Date(y, m + d, 1); draw(); } }, d < 0 ? '‹' : '›');
+    set(body, h('div', { class: 'sh-cal-head' }, nav(-1, '지난달'), h('b', {}, `${y}. ${m + 1}`), nav(1, '다음달')),
+      h('div', { class: 'sh-cal-grid', role: 'grid' }, ...['일', '월', '화', '수', '목', '금', '토'].map((w) => h('span', { class: 'sh-cal-w' }, w)), ...Array.from({ length: first }, () => h('span', {})),
+        ...Array.from({ length: days }, (_, i) => { const os = byDay.get(`${y}-${m}-${i + 1}`) ?? []; return h('button', { type: 'button', class: os.length ? 'sh-cal-d has' : 'sh-cal-d', 'aria-label': os.length ? tr('{0}월 {1}일 예약 {2}건').replace('{0}', String(m + 1)).replace('{1}', String(i + 1)).replace('{2}', String(os.length)) : tr('{0}월 {1}일').replace('{0}', String(m + 1)).replace('{1}', String(i + 1)), onclick: () => set(out, ...os.map((o) => h('li', {}, raw(`${new Date(o.mine.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ${o.mine.title}`)))) }, String(i + 1)); })));
+  };
+  draw(); return box;
+}
+
 export function bookingsPage() {
   let side: 'me' | 'shop' = 'me', cur: MatrixClient | null = null, sig = '', by: 'price' | 'date' | 'stars' = 'price', tab: '' | 'quote' | 'book' = ''; const stars = new Map<string, number>(), box = h('div', { class: 'club sh' });
   const draw = (force = false) => {
     const c = cur; if (!c) return; const me = c.session.userId, all = allOrders(c), shop = !!myShop(c) || all.some((o) => o.who !== me), list = all.filter((o) => (o.who === me) === (side === 'me'));
     const wait = [...c.rooms.values()].filter((r) => r.invite && !r.title).length, s = JSON.stringify([side, tab, shop, wait, all.map((o) => [o.id, o.state, o.theirs])]); if (!force && s === sig) return; sig = s;
     const asks = new Map<string, Order[]>(); for (const o of list) if (side === 'me' && o.mine.group) asks.set(o.mine.group, [...asks.get(o.mine.group) ?? [], o]);
-    const card = (o: Order) => h('div', {}, orderBox(c, o.r, o.id, o.who), link('대화 열기', roomHref(o.r.id))), rest = list.filter((o) => side === 'shop' || !o.mine.group);
+    const card = (o: Order) => { const v = o.mine.order === 'book' ? c.rooms.get(o.mine.shop) : undefined, where = v && viewOf(v)?.shop.area; return h('div', {}, orderBox(c, o.r, o.id, o.who), link('대화 열기', roomHref(o.r.id)), where ? h('a', { class: 'link', href: mapLink(where), target: '_blank', rel: 'noopener noreferrer' }, '길 찾기') : null); }, rest = list.filter((o) => side === 'shop' || !o.mine.group);
     const PAST = ['done', 'gone', 'past', 'no'], next = rest.filter((o) => !PAST.includes(o.state)), past = rest.filter((o) => PAST.includes(o.state));
     const view = side === 'shop' ? 'all' : tab || (next.length || !asks.size ? 'book' : 'quote'); // 처음엔 다가오는 예약이 있으면 예약, 없으면 견적
     // 견적 묶음의 단계: 요청 → 받음 → 선택 → 예약
@@ -364,9 +390,10 @@ export function bookingsPage() {
       side === 'shop' && wait ? link(`새 대화 신청 ${wait}개. 수락하면 주문이 보여요`, '#/talk') : null,
       ...[...asks].filter(() => view === 'quote').map(([group, os]) => { const quoted = compareQuotes(os.filter((o) => o.theirs?.order === 'quote' && o.mine.order === 'ask').map((o) => ({ o, q: o.theirs as Quote, stars: stars.get(o.mine.shop) })), by).map((x) => x.o), won = os.filter((o) => o.mine.order === 'book'); return h('section', { class: 'sh' }, h('h2', {}, raw(os[0]!.mine.title)), steps(os), os.length > 1 ? h('p', { class: 'muted' }, `${os.length}곳 가운데 ${os.filter((o) => o.theirs?.order === 'quote').length}곳이 견적을 보냈어요.`) : null,
         quoted.length > 1 ? h('div', { class: 'pc-pills', role: 'group', 'aria-label': '견적 순서' }, ...([['price', '싼 것부터'], ['date', '빠른 날짜부터'], ['stars', '별점 높은 것부터']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(by === k), onclick: async () => { by = k; if (k === 'stars') await Promise.all(quoted.map(async (o) => { if (!stars.has(o.mine.shop)) stars.set(o.mine.shop, await starsOf(c, o.mine.shop)); })); draw(true); } }, n))) : null,
+        quoted.length > 1 ? compareTable(quoted, stars) : null,
         ...won.map(card), ...quoted.map((o) => h('div', {}, stars.get(o.mine.shop) ? h('p', { class: 'muted' }, raw(`★ ${stars.get(o.mine.shop)!.toFixed(1)}`)) : null, card(o))), os.some((o) => o.mine.order === 'ask' && (o.state === 'asked' || won.length && o.state === 'quoted')) ? action('견적 그만 받기', async () => confirmAction('아직 고르지 않은 가게에 그만 받는다고 알릴까요?', async () => { await stopAsks(c, group); toast('견적을 그만 받아요.'); draw(true); })) : null, ...os.filter((o) => !won.includes(o) && !quoted.includes(o)).map(card)); }),
       view === 'quote' && !asks.size ? empty('📋', '아직 받은 견적이 없어요', '여러 가게에 한 번에 물어보고 값과 날짜를 나란히 비교해요.', '견적 요청하기', '#/shops?do=ask') : null,
-      ...(view === 'book' ? [h('div', { class: 'd-h' }, h('h2', {}, '다가오는 예약'), h('small', {}, next.length ? `${next.length}건` : '')), ...next.map((o) => h('div', { class: 'sh-next' }, card(o))),
+      ...(view === 'book' ? [h('div', { class: 'd-h' }, h('h2', {}, '다가오는 예약'), h('small', {}, next.length ? `${next.length}건` : '')), rest.length ? bookCalendar(rest) : null, ...next.map((o) => h('div', { class: 'sh-next' }, card(o))),
         next.length ? null : empty('🎟️', '다가오는 예약이 없어요', '톡에서 바로 예약하면 여기에 QR 카드가 생겨요.', '톡에서 예약하러 가기', '#/talk'),
         past.length ? h('details', { class: 'sh-past' }, h('summary', {}, `지난 예약 ${past.length}건`), ...past.map(card)) : null] : []),
       ...(side === 'shop' ? [h('div', { class: 'd-h' }, h('h2', {}, '받은 예약과 견적'), h('small', {}, rest.length ? `${rest.length}건` : '내역 없음')), ...rest.map(card), rest.length ? null : h('div', { class: 'd-sheet d-none' }, icQrCode(), h('b', {}, '아직 받은 예약이 없어요'), link('톡에서 예약하러 가기', '#/talk'))] : []),

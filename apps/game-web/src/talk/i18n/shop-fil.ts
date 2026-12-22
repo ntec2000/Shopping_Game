@@ -10158,4 +10158,11 @@ export const shopFil: Record<string, string> = {
   "중장": "Lieutenant General",
   "대장": "General",
   "원수": "General of the Army",
+  "포함": "Kasama",
+  "추가 비용": "Dagdag na bayad",
+  "견적 나란히 보기": "Magkatabing quote",
+  "달력으로 보기": "Tingnan bilang kalendaryo",
+  "다음달": "Susunod na buwan",
+  "{0}월 {1}일 예약 {2}건": "{0}/{1}: {2} booking",
+  "길 찾기": "Direksyon",
 };

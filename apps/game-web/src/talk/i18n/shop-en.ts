@@ -9322,4 +9322,11 @@ export const shopEn: Record<string, string> = {
   "중장": "Lieutenant General",
   "대장": "General",
   "원수": "General of the Army",
+  "포함": "Includes",
+  "추가 비용": "Extra cost",
+  "견적 나란히 보기": "Quotes side by side",
+  "달력으로 보기": "View as calendar",
+  "다음달": "Next month",
+  "{0}월 {1}일 예약 {2}건": "{0}/{1}: {2} bookings",
+  "길 찾기": "Directions",
 };
