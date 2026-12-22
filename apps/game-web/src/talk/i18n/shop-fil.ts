@@ -9418,4 +9418,6 @@ export const shopFil: Record<string, string> = {
   "끝까지 한 번 하면 받아요. 이기고 지는 것과는 상관없어요.": "Tapusin nang isang beses para makuha. Hindi mahalaga kung panalo o talo.",
   "오늘 높음 {0}P": "Mataas ngayon {0}P",
   "오늘 {0}P": "Ngayon {0}P",
+  "까까바 AI": "KkaKkaBa AI",
+  "AI가 답해요. 앱 쓰는 법, 포인트, 메뉴를 물어보세요": "AI ang sasagot. Magtanong tungkol sa paggamit ng app, puntos at menu",
 };

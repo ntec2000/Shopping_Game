@@ -8582,4 +8582,6 @@ export const shopEn: Record<string, string> = {
   "끝까지 한 번 하면 받아요. 이기고 지는 것과는 상관없어요.": "Finish once to earn them. Winning or losing doesn't matter.",
   "오늘 높음 {0}P": "Today's bonus {0}P",
   "오늘 {0}P": "Today {0}P",
+  "까까바 AI": "KkaKkaBa AI",
+  "AI가 답해요. 앱 쓰는 법, 포인트, 메뉴를 물어보세요": "AI answers. Ask about using the app, points and menus",
 };
