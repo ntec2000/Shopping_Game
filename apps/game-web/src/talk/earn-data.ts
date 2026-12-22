@@ -12,6 +12,19 @@ export const ACTS = {
 } as const;
 export type Act = keyof typeof ACTS;
 
+/** 활동 하나마다 주는 포인트의 종류(서버 Activity::event). 값은 서버 표가 정한다 */
+export type EventKind = 'like' | 'comment' | 'post' | 'media' | 'blog' | 'chonAsk' | 'friend' | 'share';
+/** 보낸 것이 활동 포인트 몇 번째 종류인지. 대화 글(talk)은 따로 1분씩 모아서 센다 */
+export function eventOf(type: string, content: object): { kind: EventKind; short?: boolean } | null {
+  const c = content as Record<string, unknown>, rel = c['m.relates_to'] as { rel_type?: string } | undefined;
+  if (type === 'm.reaction') return rel?.rel_type === 'm.annotation' ? { kind: 'like' } : null;
+  if (type !== 'm.room.message' || rel?.rel_type === 'm.replace') return null;
+  if (rel?.rel_type === 'm.thread') return { kind: 'comment' };
+  const art = c[ARTICLE] as { body?: unknown; photos?: unknown } | undefined;
+  if (!art && !c[STORY] && !c['com.kkakkabatalk.post']) return null;
+  const text = String(art?.body ?? c.body ?? ''), media = (Array.isArray(art?.photos) && art.photos.length > 0) || c.msgtype === 'm.image' || c.msgtype === 'm.video';
+  return text.length >= 300 ? { kind: 'blog' } : media ? { kind: 'media' } : { kind: 'post', short: text.trim().length < 20 };
+}
 /** 톡 서버로 보낸 것이 어떤 활동인지. 고친 글과 모르는 것은 세지 않는다 */
 export function actOf(type: string, content: object): Act | null {
   if (type === ANSWER || type === 'com.kkakkabatalk.quickvote') return 'answer';

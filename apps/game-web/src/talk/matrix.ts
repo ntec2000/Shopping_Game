@@ -260,7 +260,7 @@ export class MatrixClient {
   /** 방 기록에 남지 않는 신호 (통화·파일 연결) */
   onToDevice: (events: unknown[]) => void = () => {};
   /** 내가 글이나 공용 자료를 보낸 뒤 */
-  onSent: (type: string, content: object) => void = () => {};
+  onSent: (type: string, content: object, id?: string) => void = () => {};
   /** 알림을 끈 방 */
   muted = new Set<string>();
   /** 내 계정 설정 (친구·책갈피·일정 등) */
@@ -409,7 +409,7 @@ export class MatrixClient {
       if (typeof seconds === 'number' && SLOW_CHOICES.some((s) => s === seconds) && slowWait(seconds, last, power, Date.now())) throw new MatrixError(0, 'SLOW', '천천히 모드예요. 잠시 뒤에 보내 주세요.');
       this.sentAt.set(roomId, Date.now()); void this.typing(roomId, false).catch(() => {});
     }
-    try { const lock = r?.encrypted ? await this.crypt!.encrypt(r, type, content) : null, id = (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${lock ? 'm.room.encrypted' : type}/${encodeURIComponent(txn)}`, lock ?? content)).event_id; this.onSent(type, content); return id; }
+    try { const lock = r?.encrypted ? await this.crypt!.encrypt(r, type, content) : null, id = (await this.call<{ event_id: string }>('PUT', `/rooms/${encodeURIComponent(roomId)}/send/${lock ? 'm.room.encrypted' : type}/${encodeURIComponent(txn)}`, lock ?? content)).event_id; this.onSent(type, content, id); return id; }
     catch (e) { this.sentAt.set(roomId, before); throw e; }
   }
   async typing(roomId: string, on: boolean, now = Date.now()) {

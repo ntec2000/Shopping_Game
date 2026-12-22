@@ -11,7 +11,7 @@ export function coverView(c: MatrixClient, r: Room, own: boolean, name: string, 
   const cv = readCover(stateOf(r, COVER)), box = h('header', { class: `sc ${cv.img ? 'sc--img' : ''} sc--${cv.ink}` });
   if (cv.img) void c.image(cv.img).then(dataUrl).then((s) => { box.style.backgroundImage = `url("${s}")`; box.style.backgroundPosition = `center ${cv.pos}%`; }, () => {});
   const top = postStats(events(r)).sort((a, b) => b.likes + b.comments - a.likes - a.comments).filter((x) => x.likes + x.comments > 0).slice(0, 3);
-  const share = action('공유', async () => { const url = `${location.origin}${location.pathname}${href('story', r.id)}`; if (navigator.share) await navigator.share({ title: name, url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast('스토리 주소를 복사했어요.'); } });
+  const share = action('공유', async () => { void import('../talk/talk-points.ts').then((t) => t.evt('share', `${r.id}|${new Date().toDateString()}`)); const url = `${location.origin}${location.pathname}${href('story', r.id)}`; if (navigator.share) await navigator.share({ title: name, url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast('스토리 주소를 복사했어요.'); } });
   set(box, h('div', { class: 'sc__who' }, avatarEl, h('div', {}, h('h2', {}, raw(name)), h('small', {}, cv.field ? h('span', { class: 'sc__field' }, raw(cv.field)) : null, tr(`함께 보는 친구 ${Math.max(0, readers)}명`)))),
     cv.intro ? h('p', { class: 'sc__intro' }, raw(cv.intro)) : null,
     h('div', { class: 'sc__acts' }, share, own ? action('커버 꾸미기', async () => { editCover(c, r); }) : null, own ? action('통계', async () => { statsSheet(r); }) : null),

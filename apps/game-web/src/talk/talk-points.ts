@@ -24,6 +24,13 @@ async function flush() {
 }
 if (typeof document === 'object') document.addEventListener('visibilitychange', () => { if (document.hidden && sent) void flush(); });
 
+/** 활동 하나마다(좋아요·댓글·글·1촌 등). key는 그 일의 번호(이벤트 아이디 등): 기기에서 해시로 바꿔 보내 글·상대는 서버에 가지 않는다 */
+export async function evt(kind: string, key: string, short?: boolean) {
+  if (!key || !(await on().catch(() => false))) return;
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}|${key}`)), ref = [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+  try { paid(await api.raw<Paid>('POST', '/v1/activity/event', { kind, ref, ...(short === undefined ? {} : { short }) }), '활동 포인트'); } catch { /* 옛 서버(경로 없음)거나 잠시 안 됨: 활동은 그대로 */ }
+}
+
 /* 대화에 광고 키워드가 나와 광고가 보였다: 같은 광고는 하루 한 번(서버도 막는다) */
 const today = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 export function adShown(id: string) {

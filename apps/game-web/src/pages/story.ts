@@ -242,7 +242,7 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
   if (own) row.append(action('+ 사진·글', async () => { compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))); }), action('+ 영상', async () => { uploadVideo(c, () => toast('영상을 올렸어요.')); }));
   else row.append(action(on ? '✓ 1촌' : '1촌 신청', async () => {
     const go = async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; if (blogs[r.id]) delete blogs[r.id]; else blogs[r.id] = subscribeRecord(r.id, null); await c.setAccount(SUBSCRIBE, { blogs }); };
-    if (on) confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', go); else { await go(); toast('1촌이 됐어요. 새 글을 1촌 새 글에서 모아 볼 수 있어요.'); }
+    if (on) confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', go); else { await go(); toast('1촌이 됐어요. 새 글을 1촌 새 글에서 모아 볼 수 있어요.'); void import('../talk/talk-points.ts').then((t) => t.evt('chonAsk', r.id)); }
   }));
   if (roomId(guestId)) row.append(link('흔적 남기기', href('board', guestId)));
   if (own) {

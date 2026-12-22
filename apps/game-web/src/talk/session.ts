@@ -45,7 +45,7 @@ function begin(s: Session) {
   client.onLogout = () => { kicked = true; end(); };
   client.onMessage = alertMsg;
   client.onJoin = (r, m) => toast(`${roomTitle(r, s.userId)}: ${m.body}`); // 방장에게만 온다
-  client.onSent = (type, content) => void Promise.all([import('./earn-data.ts'), import('../ui/earn.ts'), import('./talk-points.ts')]).then(([d, e, t]) => { const act = d.actOf(type, content); if (act === 'talk') { if ((content as { msgtype?: string }).msgtype !== 'm.notice') t.countSent(); } else void e.earn(act); }).catch(() => {}); // 글은 1P씩 모아서, 자동 안내 글은 세지 않는다
+  client.onSent = (type, content, id) => void Promise.all([import('./earn-data.ts'), import('../ui/earn.ts'), import('./talk-points.ts')]).then(([d, e, t]) => { const act = d.actOf(type, content), ev = id ? d.eventOf(type, content) : null; if (ev) void t.evt(ev.kind, id!, ev.short); if (act === 'talk') { if ((content as { msgtype?: string }).msgtype !== 'm.notice') t.countSent(); } else if (act) void e.earn(act); }).catch(() => {}); // 글은 1P씩 모아서, 자동 안내 글은 세지 않는다
   const mine = client; mark = ours(s)?.mark ?? ''; mine.wantCrypt = !!mark;
   mine.openCrypt = async () => { const x = await (await import('./crypt.ts')).startCrypt({ session: s, call: (...a) => mine.call(...a), getAccount: (t) => mine.account.get(t), setAccount: (t, v) => mine.setAccount(t, v) }); mark = ours(s)?.mark ?? ''; return x; };
   mine.onToDevice = (evs) => void import('./rtc-hub.ts').then((x) => { if (client === mine) x.receive(mine, evs); }).catch(() => {});

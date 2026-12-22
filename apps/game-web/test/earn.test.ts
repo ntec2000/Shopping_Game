@@ -20,3 +20,15 @@ test('활동 포인트: 활동마다 하루 한 번이고 없는 활동은 거�
   const v = activityMock('GET', {}, o('2026-12-20')) as { rows: { id: string; done: boolean }[] };
   assert.equal(v.rows.length, Object.keys(ACTS).length); assert.deepEqual(v.rows.filter((x) => x.done).map((x) => x.id), ['talk', 'ai']);
 });
+test('활동 하나마다: 좋아요·댓글·글 종류를 가르고 고친 글과 대화는 빼기', async () => {
+  const { eventOf } = await import('../src/talk/earn-data.ts');
+  const A = 'com.kkakkabatalk.article';
+  assert.deepEqual(eventOf('m.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: '$x', key: '❤️' } }), { kind: 'like' });
+  assert.deepEqual(eventOf('m.room.message', { body: '좋아요', 'm.relates_to': { rel_type: 'm.thread', event_id: '$x' } }), { kind: 'comment' });
+  assert.equal(eventOf('m.room.message', { body: '고침', 'm.relates_to': { rel_type: 'm.replace', event_id: '$x' } }), null);
+  assert.equal(eventOf('m.room.message', { msgtype: 'm.text', body: '안녕' }), null);
+  assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '짧아' } }), { kind: 'post', short: true });
+  assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '오늘 동네 빵집에 다녀왔어요. 정말 맛있었어요' } }), { kind: 'post', short: false });
+  assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '사진', photos: ['mxc://a/b'] } }), { kind: 'media' });
+  assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '가'.repeat(300) } }), { kind: 'blog' });
+});
