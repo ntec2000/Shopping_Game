@@ -31,7 +31,7 @@ final class Db
                 return $st;
             } catch (\PDOException $e) {
                 // 트랜잭션 밖의 한 문장은 교착 때 서버가 되돌렸으니 다시 해도 두 번 들어가지 않는다. 트랜잭션 안이면 tx()가 통째로 다시 한다
-                if (!$this->pdo->inTransaction() && self::busy($e) && $attempt < 8) { self::pause($attempt); continue; }
+                if (self::busy($e) && $attempt < 8 && !$this->pdo->inTransaction()) { self::pause($attempt); continue; }
                 throw $e;
             }
         }

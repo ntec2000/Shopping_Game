@@ -96,12 +96,20 @@ final class Activity
         foreach ((new ContextCards($this->db, $this->cfg))->items() as $e) if ($e['kind'] === 'ad' && $e['id'] === $id) return $id;
         throw ApiError::badRequest('BAD_CARD', '지금 없는 광고예요');
     }
-    private static function timerKey(string $uid, string $id): string { return 'av:' . substr(hash('sha256', "$uid|$id"), 0, 33); }
+    /** 한 사람에 타이머 하나: 광고를 여러 개 열어도 마지막에 연 것만 센다. 어느 광고인지는 hits에 적는다 */
+    private static function timerKey(string $uid): string { return 'av:' . substr(hash('sha256', "$uid|ad"), 0, 33); }
+    private static function adTag(string $id): int { return crc32($id) & 0x7fffffff; }
+    /** 가게 주인은 자기 가게 광고로 포인트를 받지 않는다 */
+    private function ownAd(string $uid, string $id): bool
+    {
+        return str_starts_with($id, 'c-') && $this->db->one('SELECT 1 FROM kg_campaigns c JOIN kg_mall_shops s ON s.id = c.shop WHERE c.id LIKE ? AND s.owner_id = ? LIMIT 1', [substr($id, 2) . '%', $uid]) !== null;
+    }
 
     /** 대화에 광고 키워드가 나와 광고가 보였다. 같은 광고는 하루 한 번 */
     public function adShown(string $uid, array $body): array
     {
         $id = $this->ad($body); $this->linked($uid, true);
+        if ($this->ownAd($uid, $id)) return $this->paid($uid, 0);
         $day = Db::kstDay($this->db->nowMs()); $p = max(0, min(1000, (int) $this->cfg->get('ctxAd.showPoints')));
         return $this->paid($uid, $p === 0 ? 0 : $this->ledger->credit($uid, $p, '대화 속 광고', "ctxad:show:$uid:$id:$day"));
     }
@@ -110,9 +118,10 @@ final class Activity
     public function adStart(string $uid, array $body): array
     {
         $id = $this->ad($body); $this->linked($uid);
-        $k = self::timerKey($uid, $id);
+        if ($this->ownAd($uid, $id)) throw ApiError::badRequest('OWN_AD', '내 가게 광고로는 포인트를 받을 수 없어요');
+        $k = self::timerKey($uid);
         $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_TIMESTAMP(), 0)', [$k]);
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_TIMESTAMP(), ?)', [$k, self::adTag($id)]);
         return ['seconds' => max(3, min(60, (int) $this->cfg->get('ctxAd.viewSeconds')))];
     }
 
@@ -120,9 +129,9 @@ final class Activity
     public function adDone(string $uid, array $body): array
     {
         $id = $this->ad($body); $this->linked($uid, true);
-        $k = self::timerKey($uid, $id); $need = max(3, min(60, (int) $this->cfg->get('ctxAd.viewSeconds')));
-        $row = $this->db->one('SELECT TIMESTAMPDIFF(SECOND, window_start, UTC_TIMESTAMP()) s FROM kg_rate_limits WHERE user_id = ? ORDER BY window_start DESC LIMIT 1 FOR UPDATE', [$k]);
-        if ($row === null || (int) $row['s'] > 1800) throw ApiError::badRequest('AD_NOT_STARTED', '광고 화면을 다시 열어 주세요');
+        $k = self::timerKey($uid); $need = max(3, min(60, (int) $this->cfg->get('ctxAd.viewSeconds')));
+        $row = $this->db->one('SELECT TIMESTAMPDIFF(SECOND, window_start, UTC_TIMESTAMP()) s, hits FROM kg_rate_limits WHERE user_id = ? ORDER BY window_start DESC LIMIT 1 FOR UPDATE', [$k]);
+        if ($row === null || (int) $row['s'] > 1800 || (int) $row['hits'] !== self::adTag($id)) throw ApiError::badRequest('AD_NOT_STARTED', '광고 화면을 다시 열어 주세요');
         if ((int) $row['s'] < $need) throw ApiError::badRequest('AD_TOO_SOON', '광고를 끝까지 봐 주세요');
         $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
         $day = Db::kstDay($this->db->nowMs()); $p = max(0, min(10000, (int) $this->cfg->get('ctxAd.viewPoints')));
