@@ -147,8 +147,8 @@ export const canNudge = (evs: readonly TEvent[], post: string, now: number) => !
 
 /* ── 사진 앨범 · 파일 ── */
 export const CLUB_ALBUM = 'com.kkakkabatalk.clubalbum', FILES = 'com.kkakkabatalk.files';
-export interface ClubFile { url: string; name: string; size: number; type: string }
-export const readFiles = (v: unknown): ClubFile[] => (Array.isArray(v) ? v : []).slice(0, 10).map(obj).filter((f) => MXC.test(String(f.url)) && line(f.name, 120)).map((f) => ({ url: String(f.url), name: line(f.name, 120).replace(/[\\/:*?"<>|]/g, '_'), size: int(f.size, 0, 1e9), type: line(f.type, 80) }));
+export interface ClubFile { url: string; name: string; size: number; type: string; thumb?: string } // thumb: 영상 표지(mxc)
+export const readFiles = (v: unknown): ClubFile[] => (Array.isArray(v) ? v : []).slice(0, 10).map(obj).filter((f) => MXC.test(String(f.url)) && line(f.name, 120)).map((f) => ({ url: String(f.url), name: line(f.name, 120).replace(/[\\/:*?"<>|]/g, '_'), size: int(f.size, 0, 1e9), type: line(f.type, 80), ...(MXC.test(String(f.thumb)) && { thumb: String(f.thumb) }) }));
 export const albumPhotos = (evs: readonly TEvent[]) => evs.filter((e) => e.type === CLUB_ALBUM && !e.redacted).map((e) => { const a = obj(e.content[CLUB_ALBUM]); return { id: e.event_id, user: e.sender, ts: e.origin_server_ts, name: line(a.name, 30), photos: (Array.isArray(a.photos) ? a.photos : []).filter((x): x is string => typeof x === 'string' && MXC.test(x)).slice(0, 30) }; }).filter((a) => a.name && a.photos.length);
 
 /* ── 회원 정렬 ── */

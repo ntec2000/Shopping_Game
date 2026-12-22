@@ -545,6 +545,18 @@ export class MatrixClient {
     const mimetype = file.type || 'application/octet-stream';
     await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, ...await this.put(roomId, file, file.name), info: { mimetype, size: file.size } }, txn);
   }
+  /** 올리는 정도(0~1)를 알려 주는 올리기. 취소는 signal로 */
+  uploadProgress(data: Blob, name: string, on: (k: number) => void, signal?: AbortSignal): Promise<string> {
+    return new Promise((ok, no) => {
+      const x = new XMLHttpRequest(); x.open('POST', `${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`); x.timeout = 600_000;
+      x.setRequestHeader('Authorization', `Bearer ${this.session.token}`); x.setRequestHeader('Content-Type', data.type || 'application/octet-stream');
+      x.upload.onprogress = (e) => { if (e.lengthComputable) on(e.loaded / e.total); };
+      const fail = () => no(new MatrixError(0, 'BAD_MEDIA', '파일을 올리지 못했어요. 다시 시도해 주세요.'));
+      x.onerror = fail; x.ontimeout = fail; x.onabort = () => no(new DOMException('취소했어요.', 'AbortError'));
+      x.onload = () => { let uri: unknown; try { uri = (JSON.parse(x.responseText) as { content_uri?: unknown }).content_uri; } catch { /* 아래에서 실패로 */ } if (x.status >= 200 && x.status < 300 && MXC.test(str(uri))) ok(str(uri)); else fail(); };
+      signal?.addEventListener('abort', () => x.abort(), { once: true }); x.send(data);
+    });
+  }
   async upload(data: Blob, name: string): Promise<string> {
     const res = await fetch(`${this.base}/_matrix/media/v3/upload?filename=${encodeURIComponent(name)}`, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${this.session.token}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data, signal: AbortSignal.timeout(120_000) });
     const uri = (await readJson(res) as { content_uri?: unknown }).content_uri;
