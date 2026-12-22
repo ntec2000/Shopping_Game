@@ -10875,4 +10875,6 @@ export const shopFil: Record<string, string> = {
   "글자 꾸밈은 빠지고 글만 남아요.": "Mawawala ang istilo ng teksto, teksto lang ang matitira.",
   "댓글과 좋아요는 그대로 남고, 글 옆에 '수정됨'이 보여요.": "Mananatili ang mga komento at like, at lalabas ang \"Na-edit\" sa tabi ng post.",
   "고쳤어요.": "Na-edit na.",
+  "숨기는 까닭을 적어 주세요. 관리 기록에 남아요.": "Isulat kung bakit itatago. Mase-save ito sa admin log.",
+  "다시 보이게 하는 까닭을 적어 주세요. 관리 기록에 남아요.": "Isulat kung bakit ipapakita ulit. Mase-save ito sa admin log.",
 };

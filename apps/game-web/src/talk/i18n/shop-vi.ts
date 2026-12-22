@@ -10875,4 +10875,6 @@ export const shopVi: Record<string, string> = {
   "글자 꾸밈은 빠지고 글만 남아요.": "Định dạng chữ sẽ bị bỏ, chỉ giữ chữ.",
   "댓글과 좋아요는 그대로 남고, 글 옆에 '수정됨'이 보여요.": "Bình luận và lượt thích vẫn giữ, bên cạnh bài hiện \"Đã sửa\".",
   "고쳤어요.": "Đã sửa.",
+  "숨기는 까닭을 적어 주세요. 관리 기록에 남아요.": "Hãy ghi lý do ẩn. Lý do được lưu trong nhật ký quản trị.",
+  "다시 보이게 하는 까닭을 적어 주세요. 관리 기록에 남아요.": "Hãy ghi lý do hiện lại. Lý do được lưu trong nhật ký quản trị.",
 };

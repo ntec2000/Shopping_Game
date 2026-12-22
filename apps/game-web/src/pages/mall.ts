@@ -18,7 +18,8 @@ import { queueBox } from '../mall/queue-ui.ts';
 let admin: Promise<boolean> | null = null;
 function reviewTools(item: string, r: Review): HTMLElement {
   const box = h('div', { class: 'ml-rv-tools' }), go = (path: string, ask: string, done: string) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: async () => {
-    if (!confirm(tr(ask))) return; try { await api.raw('POST', path, {}); toast(done); box.closest('li')?.remove(); } catch (e) { toast((e as Error).message, 'err'); } } }, tr(r.mine ? '지우기' : '숨기기'));
+    if (!confirm(tr(ask))) return; const reason = r.mine ? '' : (prompt(tr('숨기는 까닭을 적어 주세요. 관리 기록에 남아요.')) ?? '').trim(); if (!r.mine && !reason) return;
+    try { await api.raw('POST', path, r.mine ? {} : { reason }); toast(done); box.closest('li')?.remove(); } catch (e) { toast((e as Error).message, 'err'); } } }, tr(r.mine ? '지우기' : '숨기기'));
   if (r.mine) box.append(go(`/v1/mall/items/${item}/reviews/${r.id}/remove`, '이 후기를 지울까요? 되돌릴 수 없어요.', '후기를 지웠어요.'));
   else void (admin ??= api.raw('GET', '/v1/mall/review/reviews').then(() => true, () => false)).then((ok) => { if (ok) box.append(go(`/v1/mall/review/reviews/${item}/${r.id}/hide`, '이 후기를 손님들에게서 숨길까요? 관리자 화면에서 다시 보이게 할 수 있어요.', '후기를 숨겼어요.')); });
   return box;

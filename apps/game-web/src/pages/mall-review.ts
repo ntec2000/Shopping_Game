@@ -84,7 +84,7 @@ const agencyBoxAdmin = () => part('광고 대행 신청', async (box) => { const
 const hiddenReviewBox = () => part('숨긴 후기', async (box) => {
   const load = async () => { const { rows } = await api.raw<{ rows: { item: string; id: string; stars: number; text: string; at: number }[] }>('GET', '/v1/mall/review/reviews');
     set(box, rows.length ? h('ul', { class: 'gd-devices' }, ...rows.map((r) => h('li', { class: 'adm-row' }, h('b', {}, raw(`${'★'.repeat(r.stars)} `), raw(r.text.slice(0, 80))), h('small', {}, new Date(r.at).toLocaleDateString(locale())),
-      h('button', { type: 'button', class: 'btn btn--sm', onclick: async () => { await api.raw('POST', `/v1/mall/review/reviews/${r.item}/${r.id}/show`, {}); toast(tr('다시 보이게 했어요.')); await load(); } }, tr('다시 보이기'))))) : h('p', { class: 'muted' }, tr('숨긴 후기가 없어요.'))); };
+      h('button', { type: 'button', class: 'btn btn--sm', onclick: async () => { const reason = (prompt(tr('다시 보이게 하는 까닭을 적어 주세요. 관리 기록에 남아요.')) ?? '').trim(); if (!reason) return; await api.raw('POST', `/v1/mall/review/reviews/${r.item}/${r.id}/show`, { reason }); toast(tr('다시 보이게 했어요.')); await load(); } }, tr('다시 보이기'))))) : h('p', { class: 'muted' }, tr('숨긴 후기가 없어요.'))); };
   await load();
 });
 export const moneyBoxes = () => [...(featureOn('pay') ? [payBox()] : []), cutBox()], couponBoxes = () => [couponBox()], blockBoxes = () => [campaignBox(), ...(featureOn('adslots') ? [slotBox()] : []), ...(featureOn('adagency') ? [agencyBoxAdmin()] : []), adSheetBox(), blockBox(), hiddenReviewBox()];
