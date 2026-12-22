@@ -48,7 +48,7 @@ test('상품 정보 칸에 쓴 설명 글은 버려지지 않는다', () => {
 });
 test('꾸민 글·할인 블록은 허용된 모양만 남긴다', () => {
   const r = cleanBlock({ t: 'rich', paragraphs: [{ runs: [{ text: '세일', color: 'red', b: true, link: 'javascript:alert(1)' }] }] });
-  assert.equal(r?.t, 'rich'); const run = (r as { paragraphs: { runs: Record<string, unknown>[] }[] }).paragraphs[0]!.runs[0]!;
+  assert.equal(r?.t, 'rich'); const run = (r as unknown as { paragraphs: { runs: Record<string, unknown>[] }[] }).paragraphs[0]!.runs[0]!;
   assert.equal(run.text, '세일'); assert.equal(run.color, undefined); assert.equal(run.link, undefined);
   assert.equal(blank(cleanBlock({ t: 'rich', paragraphs: 'x' })!), true);
   assert.equal((cleanBlock({ t: 'discount', text: 'a'.repeat(300) }) as { text: string }).text.length, 200);

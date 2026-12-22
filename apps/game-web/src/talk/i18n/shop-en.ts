@@ -8577,4 +8577,9 @@ export const shopEn: Record<string, string> = {
   "인용": "Quote",
   "https 주소를 넣어 주세요": "Enter an https address",
   "꾸밈 지우기": "Clear styling",
+  "바뀔 때까지 {0}시간 {1}분": "Changes in {0}h {1}m",
+  "오늘의 높은 포인트": "Today's bonus points",
+  "끝까지 한 번 하면 받아요. 이기고 지는 것과는 상관없어요.": "Finish once to earn them. Winning or losing doesn't matter.",
+  "오늘 높음 {0}P": "Today's bonus {0}P",
+  "오늘 {0}P": "Today {0}P",
 };

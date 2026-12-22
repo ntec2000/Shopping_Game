@@ -6,6 +6,7 @@ import { readGameNumber } from '../games/storage.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { TALK } from '../talk/flag.ts';
+import { todayBadge } from '../ui/today.ts';
 
 type Rec = { better: 'low' | 'high'; unit: string };
 interface Game { id: string; icon: string; name: string; desc: string; rec: Rec; run: (stage: HTMLElement, done: (score: number) => void) => () => void }
@@ -329,9 +330,9 @@ export function arcadePlayPage(id: string): Page {
     stop();
     const stage = h('div', { class: 'arc-stage' });
     set(el, h('section', { class: 'sheet arc-sheet' },
-      h('div', { class: 'sheet__head' }, h('h2', {}, `${g.icon} ${g.name}`), h('span', { class: 'muted num' }, best(g.id) ? `최고 ${best(g.id)}${g.rec.unit}` : g.desc)), stage));
+      h('div', { class: 'sheet__head' }, h('h2', {}, `${g.icon} ${g.name}`), h('span', { class: 'muted num' }, best(g.id) ? `최고 ${best(g.id)}${g.rec.unit}` : g.desc), todayBadge(`game:${g.id}`)), stage));
     stop = g.run(stage, (score) => {
-      stop(); const nb = saveBest(g, score); void import('../ui/earn.ts').then((e) => e.earn('game')).catch(() => {});
+      stop(); const nb = saveBest(g, score); void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {});
       if (nb) play('win');
       const again = btn('다시 하기', 'btn btn--mint btn--block'); again.addEventListener('click', start);
       stage.replaceChildren(h('div', { class: 'arc-done' }, h('p', { class: 'arc-word num' }, `${score}${g.rec.unit}`), h('p', { class: 'arc-sub' }, nb ? '새 최고 기록이에요!' : `최고 기록 ${best(g.id)}${g.rec.unit}`),

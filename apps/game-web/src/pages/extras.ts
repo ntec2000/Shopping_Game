@@ -1,4 +1,5 @@
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
+import { today } from '../ui/today.ts';
 import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
@@ -35,9 +36,19 @@ export function missionCard(m: MissionsView, reload: () => void) {
       const r = await api.missionsClaim(); play('coin'); toast(`미션 보너스 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
     }));
 }
+/** 오늘의 높은 포인트: 서버가 정한 것만. 다음 날 0시에 바뀐다 */
+async function todayHot() {
+  const t = await today(); if (!t) return '';
+  const hot = t.rows.filter((r) => r.hot), items = hot.length ? await (await import('../ui/today-list.ts')).todayItems() : [], rows = hot.flatMap((r) => { const it = items.find((x) => x.id === r.id); return it && routeOn(it.href) ? [[it, r] as const] : []; });
+  if (!rows.length) return '';
+  const left = h('span', { class: 'muted num' }), tick = () => { const m = Math.max(0, Math.ceil((t.resetAt - Date.now()) / 60_000)); left.textContent = `바뀔 때까지 ${Math.floor(m / 60)}시간 ${m % 60}분`; };
+  tick(); const timer = setInterval(() => { if (!left.isConnected) clearInterval(timer); else tick(); }, 30_000);
+  return sheet('today-h', '오늘의 높은 포인트', left, h('div', { class: 'k-hot' }, h('ol', {}, ...rows.map(([it, r]) => h('li', {}, h('a', { href: it.href }, h('span', {}, it.name), h('span', { class: 'num' }, `${fmtNum(r.points)}P`))))),
+    h('p', { class: 'muted' }, '끝까지 한 번 하면 받아요. 이기고 지는 것과는 상관없어요.')));
+}
 export const missionsPage = () => page('오늘의 미션', async (el, reload) => {
   const acts = featureOn('activity') ? await api.raw<{ rows: { id: string; points: number; done: boolean }[] }>('GET', '/v1/activity').catch(() => null) : null, names = acts && (await import('../talk/earn-data.ts')).ACTS;
-  el.replaceChildren(missionCard(await api.missions(), reload), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
+  el.replaceChildren(await todayHot(), missionCard(await api.missions(), reload), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
     h('ol', { class: 'ms-list' }, ...acts.rows.filter((x) => Object.hasOwn(names, x.id) && routeOn(names[x.id as Act][1])).map((x) => h('li', { class: x.done ? 'is-done' : undefined }, h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: names[x.id as Act][1] }, names[x.id as Act][0]), h('small', {}, x.done ? '완료' : `${fmtNum(x.points)}P`)))), h('p', { class: 'notice' }, '활동마다 하루에 한 번 받아요. 무엇을 썼는지는 쇼핑 서버로 보내지 않아요.')) : '', h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
 });
 

@@ -9413,4 +9413,9 @@ export const shopVi: Record<string, string> = {
   "인용": "Trích dẫn",
   "https 주소를 넣어 주세요": "Nhập địa chỉ https",
   "꾸밈 지우기": "Xóa trang trí",
+  "바뀔 때까지 {0}시간 {1}분": "Đổi sau {0} giờ {1} phút",
+  "오늘의 높은 포인트": "Điểm cao hôm nay",
+  "끝까지 한 번 하면 받아요. 이기고 지는 것과는 상관없어요.": "Hoàn thành một lần là nhận được. Thắng thua không quan trọng.",
+  "오늘 높음 {0}P": "Hôm nay cao {0}P",
+  "오늘 {0}P": "Hôm nay {0}P",
 };

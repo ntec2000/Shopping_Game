@@ -91,7 +91,7 @@ function showLogin(msg = '') {
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['week', '최근 7일', (b) => week(ctx())(b)], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
   ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
-  ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
+  ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
   ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
@@ -536,6 +536,29 @@ async function uploadVideo(file: File, step: (done: number) => void): Promise<st
     catch (e) { if (++tries > 3) throw e; st = await req('GET', `video-uploads/${encodeURIComponent(st.id)}`); } // 어긋나거나 끊기면 서버가 받은 곳을 다시 묻는다
   }
   return (await req<{ file: string }>('POST', `video-uploads/${encodeURIComponent(st.id)}/finish`, {})).file;
+}
+/** 오늘의 포인트(docs/API-TODAY-POINTS.md): 값은 서버가 날마다 뽑고, 여기서는 범위와 개수, 특정 날 값만 정한다 */
+async function todayPoints(box: HTMLElement) {
+  let r: J; try { r = await req('GET', 'today-points'); } catch (e) { if (e instanceof HttpErr && e.status === 404) { box.append(h('p', { class: 'ad-sub' }, '이 서버에는 아직 오늘의 포인트가 없어요. 서버를 올린 뒤에 다시 열어 주세요.')); return; } throw e; }
+  const items = r.items as { id: string; name: string; min: number; max: number }[]; // 목록과 이름은 서버 설정이 기준(관리자 화면이 앱 게임 코드를 싣지 않게)
+  const num = (v: unknown, min: number, max: number) => inp({ type: 'number', min, max, step: 1, value: Number(v) || min });
+  const f = { on: h('input', { type: 'checkbox', checked: r.on === true }), hotCount: num(r.hotCount, 0, 20), hotMin: num(r.hotMin, 1, 10), hotMax: num(r.hotMax, 1, 10) };
+  const rows = items.map((it) => ({ it, min: num(it.min, 0, 100000), max: num(it.max, 0, 100000) }));
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+  act(save, async () => {
+    await req('POST', 'today-points', { on: f.on.checked, hotCount: +f.hotCount.value, hotMin: +f.hotMin.value, hotMax: +f.hotMax.value, items: rows.map((x) => ({ id: x.it.id, min: +x.min.value, max: +x.max.value })) });
+    toast('저장했어요. 내일 0시 값부터 바뀌어요'); await reload(box, todayPoints);
+  });
+  const fix = { day: inp({ type: 'date' }), id: h('select', { class: 'ad-input' }, ...items.map((it) => h('option', { value: it.id }, it.name))), points: num(100, 0, 100000), hot: h('input', { type: 'checkbox' }) };
+  const put = h('button', { class: 'ad-btn', type: 'button' }, '그날 값 정하기');
+  act(put, async () => { await req('POST', 'today-points/fix', { day: fix.day.value, rows: [{ id: fix.id.value, points: +fix.points.value, hot: fix.hot.checked }] }); toast('정했어요'); await reload(box, todayPoints); });
+  box.append(
+    h('p', { class: 'ad-sub' }, '한국 시각 0시마다 서버가 범위 안에서 값을 뽑아 모든 회원에게 같은 값을 줘요. 높은 포인트는 전날 높았던 것을 빼고 고르고, 이기고 지는 것과 상관없이 끝까지 한 판에만 줘요. 내일 값은 미리 보이지 않아요.'),
+    h('div', { class: 'ad-grid' }, h('label', { class: 'ad-check' }, f.on, ' 오늘의 포인트 켜기'), field('높은 포인트 개수', f.hotCount), field('높은 포인트 배수 (최소)', f.hotMin), field('높은 포인트 배수 (최대)', f.hotMax)),
+    table(['게임·활동', '최소 P', '최대 P'], rows.map((x) => [x.it.name, x.min, x.max])), h('div', { class: 'ad-actions' }, save),
+    h('h3', { class: 'ad-h3' }, '특정 날 직접 정하기'),
+    h('div', { class: 'ad-grid' }, field('날짜', fix.day), field('게임·활동', fix.id), field('포인트', fix.points), h('label', { class: 'ad-check' }, fix.hot, ' 높은 포인트로 표시')), h('div', { class: 'ad-actions' }, put),
+    table(['날짜', '게임·활동', '포인트', '높음'], (r.fixed as J[] ?? []).map((x) => [x.day, items.find((it) => it.id === x.id)?.name ?? x.id, `${x.points}P`, x.hot ? '예' : ''])));
 }
 async function videos(box: HTMLElement) {
   const r = await req('GET', 'videos');

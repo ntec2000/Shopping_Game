@@ -17,6 +17,7 @@ import { addRecent, recentIds } from '../games/recent.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { findItem } from '../menu/catalog.ts';
 import { TALK } from '../talk/flag.ts';
+import { hotFirst, todayBadge } from '../ui/today.ts';
 /** 게임 그림: 전체 메뉴에 적힌 이모지의 3D 그림, 없으면 예전 선 그림 */
 const gameArt = (g: GameDef, size: number) => { const em = findItem(`#/g/${g.id}`)?.em; return em ? emoji3d(em, size) : art(g.art as ArtKey, size); };
 export const ALL: GameDef[] = [...G3D, ...ADV, ...WORLD, ...CASINO, ...BOARD];
@@ -35,8 +36,8 @@ function rememberGame(id: string) {
 
 function card(g: GameDef) {
   const b = best(g.id);
-  return h('a', { class: `gx-tile gx-tile--${g.cat}`, href: `#/g/${g.id}` },
-    h('span', { class: 'gx-tile__art' }, gameArt(g, 48)),
+  return h('a', { class: `gx-tile gx-tile--${g.cat}`, href: `#/g/${g.id}`, 'data-today': `game:${g.id}` },
+    h('span', { class: 'gx-tile__art' }, gameArt(g, 48)), g.cat === 'casino' ? null : todayBadge(`game:${g.id}`),
     h('b', {}, g.name), h('small', {}, g.desc),
     h('span', { class: 'gx-tile__meta num' }, g.cat === 'casino' ? '재미 칩' : b ? `최고 ${b}${g.unit}` : 'NEW'));
 }
@@ -56,7 +57,7 @@ function talkTop(recent: GameDef[]): HTMLElement[] {
 
 /** 쇼핑게임 화면 맨 위: 최근에 한 게임부터 모든 게임을 옆으로 넘겨 보고, 이름으로 찾는다 */
 export function gameShelf(): HTMLElement {
-  const recent = recentGames(), list = [...recent, ...ALL.filter((g) => !recent.includes(g))], row = h('div', { class: 'x-games' }, ...list.map(card));
+  const recent = recentGames(), list = [...recent, ...ALL.filter((g) => !recent.includes(g))], row = h('div', { class: 'x-games' }, ...list.map(card)); hotFirst(row);
   const q = h('input', { class: 'inp', type: 'search', 'aria-label': '게임 이름으로 찾기', placeholder: '게임 이름으로 찾기', autocomplete: 'off' });
   q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); [...row.children].forEach((el, i) => { (el as HTMLElement).hidden = !!t && !list[i]!.name.toLowerCase().includes(t); }); });
   return h('section', { class: 'sheet', 'aria-label': '모든 게임' }, h('div', { class: 'd-h' }, h('h2', {}, `모든 게임 ${ALL.length}종`), h('a', { href: '#/play' }, '종류별로 보기')), q, row);
@@ -117,11 +118,11 @@ export function gamePage(id: string): Page {
     stop();
     const stage = h('div', { class: 'gx-stage' });
     el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
-      g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
+      g.cat === 'casino' ? null : todayBadge(`game:${g.id}`), g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
     g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),
       end(score, text) {
-        if (g.cat !== 'casino') void import('../ui/earn.ts').then((e) => e.earn('game')).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임은 적립하지 않는다
+        if (g.cat !== 'casino') void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임은 적립하지 않는다
         const nb = g.cat !== 'board' && score > 0 && saveBest(g, score); if (nb) play('win');
         const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
         const over = h('div', { class: 'gx-over', role: 'dialog', 'aria-label': '게임 결과' },

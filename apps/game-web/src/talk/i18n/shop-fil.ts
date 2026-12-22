@@ -9413,4 +9413,9 @@ export const shopFil: Record<string, string> = {
   "인용": "Sipi",
   "https 주소를 넣어 주세요": "Ilagay ang https na address",
   "꾸밈 지우기": "Burahin ang ayos",
+  "바뀔 때까지 {0}시간 {1}분": "Magbabago sa loob ng {0}h {1}m",
+  "오늘의 높은 포인트": "Mataas na puntos ngayon",
+  "끝까지 한 번 하면 받아요. 이기고 지는 것과는 상관없어요.": "Tapusin nang isang beses para makuha. Hindi mahalaga kung panalo o talo.",
+  "오늘 높음 {0}P": "Mataas ngayon {0}P",
+  "오늘 {0}P": "Ngayon {0}P",
 };
