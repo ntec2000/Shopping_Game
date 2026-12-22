@@ -25,7 +25,7 @@ export function publicStoryRoom(me: string) {
   return { ...r, preset: 'public_chat', room_alias_name: storyAlias(me).slice(1).split(':')[0]!, initial_state: [...r.initial_state, { type: 'm.room.join_rules', state_key: '', content: { join_rule: 'public' } }] };
 }
 export function guestbookRoom(me: string, friends: readonly string[]) {
-  return { name: '방명록', preset: 'private_chat', visibility: 'private', invite: [...new Set(friends)].filter((f) => f !== me).slice(0, 300),
+  return { name: '흔적 남기기', preset: 'private_chat', visibility: 'private', invite: [...new Set(friends)].filter((f) => f !== me).slice(0, 300),
     creation_content: { [GUESTBOOK]: true }, power_level_content_override: { users: { [me]: 100 }, events_default: 0, invite: 100, redact: 100, state_default: 100 } };
 }
 

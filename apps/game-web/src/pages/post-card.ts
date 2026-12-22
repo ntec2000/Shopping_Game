@@ -49,7 +49,7 @@ export interface CardOpts { href?: string; where?: string; title?: string; text:
 /** href가 있으면 목록용(글을 짧게), 없으면 글 화면용 */
 export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], o: CardOpts) {
   const me = c.session.userId, f = feels(evs, e.event_id, me), n = commentCount(evs, e.event_id), kind = record(e.content[POLL]), options = strings(kind.options, 6);
-  const card = h('article', { class: 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
+  const paperOf = str(e.content[PAPER], 10), card = h('article', { class: PAPERS.some(([v]) => v === paperOf && v !== 'plain') ? `pc tr-paper--${paperOf}` : 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
   const rich = o.href ? [] : readRich(e.content[RICH]); // 줄여 보이는 목록에서는 그냥 글로
   const text = [o.title ? h('h3', {}, raw(o.title)) : null, rich.length ? renderRich(rich, guardLink) : o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
   card.append(...(o.href ? [h('a', { class: 'pc-body', href: o.href }, ...text)] : text.filter((x): x is NonNullable<typeof x> => !!x)));
@@ -72,6 +72,7 @@ export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEve
   card.append(h('footer', {}, pick, o.comment === false || commentsOff(r, e.event_id) ? null : action('댓글', async () => { writeComment(c, r, e.event_id); }), ...(o.more ?? [])));
   return card;
 }
+export const PAPER = 'com.kkakkabatalk.paper', PAPERS = [['plain', '흰 종이'], ['dot', '점 종이'], ['grid', '모눈 종이'], ['lined', '줄 종이'], ['kraft', '갈색 종이']] as const;
 export const REPLY_TO = 'com.kkakkabatalk.reply_to', COMMENT_PHOTO = 'com.kkakkabatalk.comment_photo', COMMENTS_OFF = 'com.kkakkabatalk.comments_off';
 /** 주인이 댓글을 끈 글 */
 export const commentsOff = (r: Room, id: string) => strings(stateOf(r, COMMENTS_OFF).ids, 500).includes(id);

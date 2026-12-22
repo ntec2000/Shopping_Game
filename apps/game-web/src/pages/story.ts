@@ -5,7 +5,7 @@ import { avatar, dataUrl, talkPage, time, txnId, paint } from '../talk/session.t
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, publicStoryRoom, storyAlias, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { type TEvent } from '../talk/kit/event.ts';
+import { bodyOf, relOf, type TEvent } from '../talk/kit/event.ts';
 import { GUIDES, guideSet } from '../talk/app/community2.ts';
 import { ARTICLE, article, boardRule, readingMinutes, claps, clapContent, CLAP, HIGHLIGHT, SUBSCRIBE, subscribeRecord, canRepost, quoteNote, FOLLOW_TAGS, followTag, taggedFeed, PIN_BOARD, pinTo, type PinBoard } from '../talk/app/blog.ts';
 import { closeFriends } from '../talk/people-more.ts';
@@ -199,7 +199,7 @@ export function storyPage(id?: string, eventId?: string) {
     if (list.length > limit) { const b = action('더 보기', async () => { limit += 20; paint(); }); more.disconnect(); more.observe(b); root.append(b); }
     else { const old = open.filter((r) => r.prev); if (old.length) root.append(action('지난 글 더 불러오기', async () => { await Promise.all(old.map((r) => c.older(r))); })); }
     // 방명록만 초대가 남아 있어도 수락할 수 있어야 한다.
-    for (const r of c.rooms.values()) if (r.invite && !r.encrypted && kindOf(r) === 'guestbook') root.append(panel(h('p', {}, '방명록 초대'), inviteButton(c, r)));
+    for (const r of c.rooms.values()) if (r.invite && !r.encrypted && kindOf(r) === 'guestbook') root.append(panel(h('p', {}, '흔적 남기기 초대'), inviteButton(c, r)));
     if (!restored && list.length) { restored = true; const y = scrollOf.get(key); if (y) for (const ms of [0, 150, 400]) setTimeout(() => { if (!disposed && scroller().scrollTop < 8) scroller().scrollTop = y; }, ms); } // 화면이 붙고 맨 위로 돌린 뒤에 맞춘다
     return [root];
   });
@@ -243,9 +243,9 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
     const go = async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; if (blogs[r.id]) delete blogs[r.id]; else blogs[r.id] = subscribeRecord(r.id, null); await c.setAccount(SUBSCRIBE, { blogs }); };
     if (on) confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', go); else { await go(); toast('1촌이 됐어요. 새 글을 1촌 새 글에서 모아 볼 수 있어요.'); }
   }));
-  if (roomId(guestId)) row.append(link('방명록', href('board', guestId)));
+  if (roomId(guestId)) row.append(link('흔적 남기기', href('board', guestId)));
   if (own) {
-    if (!guestId) row.append(action('방명록 만들기', async () => {
+    if (!guestId) row.append(action('흔적 남기기 열기', async () => {
       const peers = Object.keys(r.members).filter((u) => u !== me && /^(join|invite)$/.test(r.members[u]!.membership));
       const g = await c.create({ ...guestbookRoom(me, peers), initial_state: [kindState('guestbook')] }); await c.setState(r.id, 'com.kkakkabatalk.guestbook', { roomId: g });
     }));
@@ -255,5 +255,8 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
     }));
     if (needOf(r) > 0) row.append(action('친구 댓글 허용', async () => { const p = stateOf(r, 'm.room.power_levels'); await c.setState(r.id, 'm.room.power_levels', { ...p, events: { ...record(p.events), ...OPEN } }); }));
   }
-  return [h('header', { class: 'bd-cover' }, avatar(name, r.members[user]?.avatar, user), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `함께 보는 친구 ${Math.max(0, readers)}명`))), row];
+  row.classList.add('bd-acts');
+  const g = roomId(guestId) ? c.rooms.get(guestId) : undefined, traces = g && !g.invite ? events(g).filter((e) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type).slice(-3).reverse() : [];
+  const recent = traces.length ? h('section', { class: 'tr-recent', 'aria-label': '최근 흔적' }, h('div', { class: 'tr-h' }, h('h3', {}, '최근 흔적'), h('a', { href: href('board', guestId) }, '모두 보기')), h('ul', {}, ...traces.map((e) => h('li', {}, h('b', {}, raw(nameOf(g!, e.sender))), h('span', {}, raw(bodyOf(e).replace(/\s+/g, ' ').slice(0, 60))))))) : null;
+  return [h('header', { class: 'bd-cover' }, avatar(name, r.members[user]?.avatar, user), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `함께 보는 친구 ${Math.max(0, readers)}명`))), row, ...(recent ? [recent] : [])];
 }
