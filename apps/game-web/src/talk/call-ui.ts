@@ -7,7 +7,7 @@ import { playTone } from '../ui/tones.ts';
 import { icCall, icSmile } from './menu-ui.ts';
 import { actBtn, avatar, message } from './session.ts';
 import { others, roomTitle, type MatrixClient, type Room } from './matrix.ts';
-import { allowLink, beginCall, call as now, callMax, live, noRelay } from './rtc-hub.ts';
+import { allowLink, beginCall, call as now, callMax, live, noRelay, p2pOnly, setP2pOnly } from './rtc-hub.ts';
 import { recKind, REC_MAX, tape, type Tape } from './call-rec.ts';
 import { memo } from './memo-data.ts';
 import { saveFile } from '../ui/app-shell.ts';
@@ -149,7 +149,7 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const wake = navigator.wakeLock?.request('screen').catch(() => null), timer = setInterval(tick, 1000);
   const draw = () => {
-    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); if (call.why === 'failed' && noRelay()) { const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '통화가 이어지지 않았어요'), h('p', {}, '서로 다른 인터넷에서는 아직 통화할 수 없어요. 지금은 통화를 이어 주는 서버가 없어서, 와이파이와 휴대폰 데이터처럼 다른 인터넷끼리는 소리가 오가지 않아요.'), h('p', { class: 'muted' }, '같은 와이파이에 있으면 통화할 수 있어요. 메시지는 그대로 쓸 수 있어요.'), h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, '확인')), { label: '통화가 이어지지 않았어요' }); } else toast(END[call.why || 'me']); return; } // 짧은 알림은 놓치기 쉬워 창으로 알린다
+    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); if (call.why === 'failed') { const mine = p2pOnly(), none = noRelay(), m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '통화가 이어지지 않았어요'), h('p', {}, mine ? '기기끼리 바로 연결만 쓰도록 골라 두어서, 와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리는 소리가 오가지 않았어요.' : none ? '서로 다른 인터넷에서는 아직 통화할 수 없어요. 지금은 통화를 이어 주는 서버가 없어서, 와이파이와 휴대폰 데이터처럼 다른 인터넷끼리는 소리가 오가지 않아요.' : '통화 중계 서버로도 이어지지 않았어요. 인터넷이 약하거나, 회사·학교 와이파이가 통화를 막았을 수 있어요.'), h('p', { class: 'muted' }, mine || none ? '같은 와이파이에 있으면 통화할 수 있어요. 메시지는 그대로 쓸 수 있어요.' : '휴대폰 데이터로 바꾸거나 다른 와이파이에서 다시 걸어 보세요.'), mine ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { setP2pOnly(false); m.close(); toast('통화 중계 서버를 다시 써요.'); } }, '중계 서버 다시 쓰기') : null, h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, '확인')), { label: '통화가 이어지지 않았어요' }); } else toast(END[call.why || 'me']); return; } // 짧은 알림은 놓치기 쉬워 창으로 알린다
     if (call.state === 'talking') stop();
     const seats = [...call.seats.values()], here = new Set(seats.map((s) => s.user)), away = call.people.filter((u) => !here.has(u));
     const next = [...seats.map(tile), ...away.map(empty)];

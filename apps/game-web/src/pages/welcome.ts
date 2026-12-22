@@ -57,7 +57,7 @@ function profileForm(c: MatrixClient, label: string, done: () => void) {
     await id.save(); markNamed(c.session.userId); done();
   })];
 }
-const infoDone = (c: MatrixClient) => { const v = readInfo(c.account.get(INFO)); return c.account.get(INFO)?.agreed === TERMS_V && !!v.name && !!v.phone; };
+const infoDone = (c: MatrixClient) => { const v = readInfo(c.account.get(INFO)); return !!c.account.get(INFO)?.agreed && !!v.name && !!v.phone; }; // 약관 판이 바뀌어도 넣은 정보는 그대로 둔다
 /** 같은 이름과 전화번호로 만든 계정이 있을 때. 처음 가입하는 중이면 전에 만든 계정으로 돌아가게 한다 */
 function twice(c: MatrixClient) {
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '이미 가입했어요'), h('p', {}, '같은 이름과 전화번호로 가입한 계정이 이미 있어요.'),
@@ -117,7 +117,8 @@ export function welcomePage(): Page {
   const terms = () => {
     const all = check('전체 동의해요 (선택 항목 포함)'), need = [check('만 14세 이상이에요 (필수)'), check('이용약관에 동의해요 (필수)', 'terms'), check('개인정보 수집과 이용에 동의해요 (필수)', 'privacy')];
     const opt = optChecks(c, () => sync()), boxes = [...need.map((x) => x.box), ...opt.boxes];
-    const go = actBtn('동의하고 시작하기', 'btn--block', async () => { await c.setAccount(CONSENT, { v: TERMS_V, age14: true, at: Date.now(), ...opt.value() }); if (opt.boxes[2]!.checked) adResult(true); if (at < 2) profile(); });
+    const go = actBtn('동의하고 시작하기', 'btn--block', async () => { const back = c.account.get(CONSENT)?.done === true; // 약관 판만 바뀐 회원은 다시 동의만 하고 바로 돌아간다
+      await c.setAccount(CONSENT, { v: TERMS_V, age14: true, at: Date.now(), ...opt.value(), ...(back ? { done: true } : {}) }); if (opt.boxes[2]!.checked) adResult(true); if (!back && at < 2) profile(); }); // done이 있으면 문지기가 바로 앱으로 보낸다
     const sync = () => { all.box.checked = boxes.every((x) => x.checked); go.disabled = !need.every((x) => x.box.checked); };
     all.box.onchange = () => { boxes.forEach((x) => { x.checked = all.box.checked; }); sync(); }; need.forEach((x) => { x.box.onchange = sync; });
     all.row.classList.add('is-all'); sync();

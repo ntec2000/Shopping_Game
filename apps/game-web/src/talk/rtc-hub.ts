@@ -7,7 +7,7 @@ import { MatrixError, type MatrixClient } from './matrix.ts';
 import { Live, type LiveInfo } from './p2p/live.ts';
 import { Call, CALL_LOG, CALL_MAX, iceServers, Link, memorySink, MEMORY_MAX, newId, P2P_MAX, readSig, receiveBlob, RTC, rtcConfig, safeName, sendBlob, wrap, type Channel, type EndWhy, type FileInfo, type Net, type Sig, type Sink, type TurnInfo } from './p2p/index.ts';
 
-const dev = newId(), DIRECT = 'kkb-direct';
+const dev = newId(), DIRECT = 'kkb-direct', P2P = 'kkb-p2p-only';
 let turn: { at: number; c: MatrixClient; v: TurnInfo | null } | null = null;
 /** 톡 서버가 중계 회사에서 받아 주는 1시간 열쇠. 꺼져 있으면 null */
 async function relayKey(c: MatrixClient): Promise<TurnInfo | null> {
@@ -18,7 +18,11 @@ async function relayKey(c: MatrixClient): Promise<TurnInfo | null> {
     return one && Array.isArray(one.urls) ? { uris: one.urls.filter((u): u is string => typeof u === 'string'), username: one.username as string, password: one.credential as string, ttl: 3600 } : null;
   } catch { return null; }
 }
+/** 보안 점검에서 고른 '기기끼리 바로 연결만': 국외 통화 중계 서버를 거치지 않는다 */
+export const p2pOnly = () => { try { return localStorage.getItem(P2P) === '1'; } catch { return false; } };
+export const setP2pOnly = (on: boolean) => { try { if (on) localStorage.setItem(P2P, '1'); else localStorage.removeItem(P2P); } catch { /* 이번만 */ } turn = null; };
 async function turnOf(c: MatrixClient) {
+  if (p2pOnly()) { turn = { at: Date.now(), c, v: null }; return null; }
   if (turn?.c === c && Date.now() - turn.at < 30 * 60_000) return turn.v;
   let v: TurnInfo | null = await relayKey(c); if (!v) try { v = await c.turn(); } catch (e) { if (!(e instanceof MatrixError)) throw e; } // 중계를 켜지 않은 서버
   turn = { at: Date.now(), c, v: iceServers(v).length ? v : null }; return turn.v;
@@ -33,7 +37,7 @@ export async function allowLink(c: MatrixClient): Promise<boolean> {
   if (await turnOf(c) || directOn() || once) return true;
   return new Promise((ok) => {
     let yes = false;
-    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '직접 연결할까요?'), h('p', {}, '지금은 통화 중계 서버가 없어서 상대 기기와 바로 연결해요. 상대가 내 인터넷 주소(IP)를 알 수 있고, 같은 와이파이가 아니면 연결되지 않을 수 있어요.'),
+    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '직접 연결할까요?'), h('p', {}, p2pOnly() ? '기기끼리 바로 연결만 쓰도록 골랐어요. 상대가 내 인터넷 주소(IP)를 알 수 있고, 같은 와이파이가 아니면 연결되지 않을 수 있어요.' : '지금은 통화 중계 서버가 없어서 상대 기기와 바로 연결해요. 상대가 내 인터넷 주소(IP)를 알 수 있고, 같은 와이파이가 아니면 연결되지 않을 수 있어요.'),
       actBtn('이번만 연결', 'btn--block', async () => { yes = once = true; m.close(); }), actBtn('늘 허용', 'btn--ghost btn--block', async () => { yes = true; setDirect(true); m.close(); })), { label: '직접 연결할까요?', onClose: () => ok(yes) });
   });
 }

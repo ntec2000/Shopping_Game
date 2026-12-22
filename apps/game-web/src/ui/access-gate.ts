@@ -10,7 +10,7 @@ export const holdAdd = (hash: string) => { const id = /[?&]add=([^&]{3,255})/.ex
 export const takeAdd = (): string => { try { const [id, at] = JSON.parse(localStorage.getItem(ADD) ?? '[]') as [string?, number?]; localStorage.removeItem(ADD); return typeof id === 'string' && /^@[^:\s]+:[^\s]+$/.test(id) && Date.now() - Number(at) < 86_400_000 ? id : ''; } catch { return ''; } };
 export const heldInvite = (): string => { try { const [code, at] = JSON.parse(localStorage.getItem(INVITE) ?? '[]') as [string?, number?]; return typeof code === 'string' && Date.now() - Number(at) < 86_400_000 ? code : ''; } catch { return ''; } };
 /** 약관 동의 기록(내 계정 설정). 약관 글(talk/legal.ts)을 바꾸면 판을 올린다: 다음에 열 때 모두 다시 동의한다 */
-export const CONSENT = 'com.kkakkabatalk.consent', TERMS_V = 'v2-20261220';
+export const CONSENT = 'com.kkakkabatalk.consent', TERMS_V = 'v3-20261222'; // v3: 통화 중계 국외 이전. 올리면 회원은 약관만 다시 동의한다
 export const agreedTo = (raw: Record<string, unknown> | undefined) => raw?.v === TERMS_V && raw.age14 === true;
 /** 선택 동의. 동의한 시각을 적고, 동의하지 않으면 0: 위치 보내기, 마케팅 개인정보 이용, 광고 받기, 밤 광고 받기 */
 export type OptKey = 'loc' | 'mkt' | 'ads' | 'night';

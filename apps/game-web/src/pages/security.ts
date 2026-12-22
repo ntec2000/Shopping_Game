@@ -8,7 +8,7 @@ import { blockedOf } from '../talk/friends.ts';
 import { LOGINS, passwordProblem, readLogins, reviewDevices } from '../talk/kit/secure.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { readVault } from '../talk/pin.ts';
-import { directOn, setDirect } from '../talk/rtc-hub.ts';
+import { directOn, p2pOnly, setDirect, setP2pOnly } from '../talk/rtc-hub.ts';
 import { fileWay, setFileWay } from '../talk/share-ui.ts';
 import { checkLink } from '../talk/guard/link.ts';
 import { scanFile } from '../talk/guard/scan.ts';
@@ -66,6 +66,8 @@ export function securityPage(): Page {
         row(others === null ? null : others === 0, others === null ? '로그인한 기기를 확인하지 못했어요' : others ? `다른 기기 ${others}대에 로그인되어 있어요` : '이 기기에서만 로그인되어 있어요', '새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.', others ? actBtn('모두 로그아웃', 'btn--ghost btn--sm', async () => { const n = await onlyHere(c.session.token).catch(() => null); if (n === null) { dropOthers(c, () => void load()); return; } toast(tr(`${n}대를 로그아웃시켰어요.`)); void load(); }) : undefined),
         row(!loose, loose ? '모르는 사람의 실행 파일도 받아요' : '모르는 사람의 실행 파일을 막아요', 'APK, EXE처럼 기기에서 실행되는 파일이에요. 친구가 보낸 것도 검사하고 물어봐요.', actBtn(loose ? '막기' : '풀기', 'btn--ghost btn--sm', async () => { if (!loose && !confirm(tr('보이스피싱 앱이 들어올 수 있어요. 그래도 풀까요?'))) return; setRiskyOk(!loose); draw(); })),
         row(!direct, direct ? '중계 없이 바로 연결하고 있어요' : '바로 연결할 때마다 물어봐요', '바로 연결하면 상대가 내 인터넷 주소를 알 수 있어요.', direct ? actBtn('매번 묻기', 'btn--ghost btn--sm', async () => { setDirect(false); draw(); }) : undefined),
+        row(null, p2pOnly() ? '통화를 기기끼리 바로 연결만 해요' : '통화가 어려우면 중계 서버를 거쳐요', p2pOnly() ? '국외 통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.' : '와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리도 통화가 되게 해요. 중계 서버는 암호로 잠긴 소리와 화면만 전해서 내용을 볼 수 없어요.',
+          actBtn(p2pOnly() ? '중계 다시 쓰기' : '바로 연결만', 'btn--ghost btn--sm', async () => { setP2pOnly(!p2pOnly()); draw(); })),
         row(true, `차단한 사람 ${blockedOf(c).length}명`, '차단한 사람의 글, 전화, 파일은 오지 않아요.'), way ? row(null, way === 'direct' ? '파일을 늘 기기끼리 바로 보내요' : '파일을 늘 서버로 보내요', '보낼 때마다 고르게 되돌릴 수 있어요.', actBtn('매번 고르기', 'btn--ghost btn--sm', async () => { setFileWay(null); draw(); })) : null);
     };
     const load = async () => {
