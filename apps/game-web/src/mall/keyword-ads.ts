@@ -3,14 +3,12 @@ import { api, ApiFailure } from '../api/index.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { inp } from './editor.ts';
 import { btn } from './ui.ts';
+import { risky } from './ad-words.ts';
 
 interface Campaign { id: string; title: string; keywords: string[]; cpc: number; dailyLimit: number; state: string }
 const STATE: Record<string, string> = { pending: '승인 기다림', active: '광고 중', paused: '멈춤', rejected: '거절됨' };
 /** 화면에서 먼저 거르는 말(서버가 다시 막는다) */
 // 서버(Campaigns::sensitive)와 같은 규칙. 미리 알려 주는 것일 뿐, 최종 판단은 서버가 한다
-const SENSITIVE = /도박|카지노|바카라|토토|슬롯|배팅|베팅|대출|사채|급전|대부|성인|야동|마약|대마|담배|술|주류|불법|환전|카드깡|casino|gambl|betting|baccarat|slot|loan|porn|viagra|1[89]금|19세/;
-const ALLOW = /미술|기술|예술|수술|마술|학술|무술|술래|상술|대부분|대부도|성인병|성인반|성인영어|성인발레|성인수영/g;
-const risky = (t: string) => SENSITIVE.test(t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(ALLOW, ''));
 
 export function keywordAds(): HTMLElement {
   const box = h('div', {}, h('p', { class: 'muted' }, '불러오고 있어요.'));
