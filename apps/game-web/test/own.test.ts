@@ -13,7 +13,8 @@ test('명함 글자에서 칸 나누기', () => {
 test('QR 명함: 내보낸 것을 그대로 다시 읽고 줄바꿈으로 칸을 끼워 넣지 못함', () => {
   const c = cleanCard({ name: '홍;길,동\nTEL:999', company: '예시\\상사', title: '과장', phone: '010-0000-1234', tel: '02-000-5678', email: 'a@example.com', address: '서울, 보기로 1', web: 'https://example.com/a' }), v = toVcard(c);
   assert.equal(v.split('\r\n').filter((x) => x.startsWith('TEL')).length, 2);
-  const { id: _i, tags: _t, memo: _m, photo: _p, user: _u, at: _a, mine: _n, ...info } = c; assert.deepEqual(parseCard(v), info);
+  const { id: _i, tags: _t, memo: _m, photo: _p, user: _u, at: _a, mine: _n, sns: _s, ...info } = c; assert.deepEqual(parseCard(v), info);
+  assert.equal(parseCard(toVcard({ ...c, sns: 'https://example.com/me' })).sns, 'https://example.com/me');
   assert.deepEqual(parseCard('MECARD:N:김예시;TEL:01000001234;EMAIL:k@example.com;;'), { name: '김예시', phone: '01000001234', email: 'k@example.com' });
   assert.equal(cardOf({ [NAMECARD]: { name: '  ' } }), null); assert.equal(cardOf({ [NAMECARD]: [] }), null); assert.equal(cardOf({ [NAMECARD]: { name: '홍', photo: 'x' } })!.name, '홍');
   assert.equal(cleanCard({ photo: 'javascript:1', user: 'x' }).photo, '');

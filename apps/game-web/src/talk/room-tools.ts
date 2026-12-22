@@ -2,7 +2,7 @@
 import { h, set, toast, raw, tr, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { api } from '../api/index.ts';
-import { actBtn, client, message, paint, txnId } from './session.ts';
+import { actBtn, avatar, client, message, paint, txnId } from './session.ts';
 import { others, roomTitle, twins, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { savedName } from './friends.ts';
 import type { TEvent } from './kit/event.ts';
@@ -81,12 +81,24 @@ export function pollBox(c: MatrixClient, room: Room, m: Msg): HTMLElement {
 /* ── 전달 ── */
 export function openForward(c: MatrixClient, ...list: Msg[]) {
   const contents = list.map((m) => forwardContent(eventOf(m))), me = c.session.userId;
-  const rooms = [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && twins(c.rooms, r, me)[0] === r);
+  const rooms = [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && twins(c.rooms, r, me)[0] === r).sort((a, b) => (b.msgs.at(-1)?.ts ?? 0) - (a.msgs.at(-1)?.ts ?? 0));
+  const picked = new Set<string>(), find = h('input', { class: 'inp', type: 'search', placeholder: tr('이름으로 찾기'), 'aria-label': '대화 찾기', maxlength: 40 }) as HTMLInputElement, list2 = h('ul', { class: 'talk-pick' });
+  const go = actBtn('보내기', 'btn--block', async () => {
+    if (!picked.size) throw new Error(tr('보낼 곳을 골라 주세요.'));
+    for (const id of [...picked]) { const txns = contents.map(() => txnId()); for (let i = 0; i < contents.length; i++) await c.event(id, 'm.room.message', contents[i]!, txns[i]!); picked.delete(id); } // 보낸 곳은 빼서 다시 눌러도 두 번 가지 않는다
+    box.close(); toast('전달했어요');
+  });
+  const paintGo = () => { go.textContent = picked.size ? tr('{0}곳에 보내기').replace('{0}', String(picked.size)) : tr('보내기'); };
+  const draw = () => { const q = find.value.trim().toLowerCase(); set(list2, ...rooms.filter((r) => !q || roomTitle(r, me).toLowerCase().includes(q)).slice(0, 80).map((r) => {
+    const cb = h('input', { type: 'checkbox', checked: picked.has(r.id) }) as HTMLInputElement; cb.addEventListener('change', () => { if (cb.checked) { if (picked.size >= 10) { cb.checked = false; toast('한 번에 10곳까지 보낼 수 있어요.', 'err'); return; } picked.add(r.id); } else picked.delete(r.id); paintGo(); });
+    const who = others(r, me), one = who.length === 1 ? r.members[who[0]!] : undefined;
+    return h('li', {}, h('label', { class: 'talk-row' }, cb, avatar(roomTitle(r, me), one?.avatar, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(roomTitle(r, me))))));
+  })); };
+  find.addEventListener('input', draw); draw();
+  const text = list.map((m) => m.body).join('\n').slice(0, 2000);
+  const out = typeof navigator.share === 'function' ? actBtn('다른 앱·SNS로 보내기', 'btn--line btn--block', async () => { try { await navigator.share({ text }); box.close(); } catch { /* 닫음 */ } }) : null;
   const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '어디로 전달할까요?'), h('p', { class: 'talk-quote' }, list.length > 1 ? `메시지 ${list.length}개` : raw(list[0]!.body)),
-    h('div', { class: 'talk-people talk-ask__in' }, ...rooms.map((r) => {
-      const txns = contents.map(() => txnId()); let sent = 0; // 중간에 끊겨도 보낸 것은 다시 보내지 않는다
-      return actBtn(roomTitle(r, me), 'btn--ghost btn--block', async () => { for (; sent < contents.length; sent++) await c.event(r.id, 'm.room.message', contents[sent]!, txns[sent]!); box.close(); toast('전달했어요'); });
-    }))), { label: '전달' });
+    out, find, list2, go), { label: '전달' });
 }
 
 /* ── 신고: 톡 서버 관리자에게 간다 ── */

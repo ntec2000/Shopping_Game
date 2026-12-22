@@ -1,6 +1,7 @@
 /** 내 기록: 명함 보관함(#/namecards), 가계부(#/ledger), 반려동물(#/pets). 모두 이 기기에만 잠가 둔다 */
 import { datePick } from '../ui/date-pick.ts';
 import { saveFile } from '../ui/app-shell.ts';
+import { APP_FONT } from '../ui/font.ts';
 import { fullAddress, INFO, readInfo } from '../talk/terms.ts';
 import { earn } from '../ui/earn.ts';
 import '../club.css';
@@ -14,7 +15,7 @@ import { openForward } from '../talk/room-tools.ts';
 import { friendsOf } from '../talk/friends.ts';
 import type { MatrixClient, Msg } from '../talk/matrix.ts';
 import { backup, box, restore } from '../talk/vault.ts';
-import { BUDGET, CARD_FIELDS, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, parseReceipt, petDue, toVcard, type CardField, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
+import { BUDGET, CARD_FIELDS, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, pickCard, parseReceipt, petDue, toVcard, type CardField, type CardInfo, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
 import { action, confirmAction, field } from './club.ts';
 
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -62,6 +63,30 @@ function ownPage<T extends { id: string }>(title: string, name: 'card' | 'money'
 }
 
 /* ── 명함 ── */
+/** 명함 그림(QR 포함): 그림판에 직접 그린다. 글꼴은 앱과 같은 Pretendard */
+async function cardPng(x: CardInfo): Promise<Blob> {
+  const { default: qrcode } = await import('qrcode-generator'), q = qrcode(0, 'M'); q.addData(toVcard(x)); q.make();
+  const W = 1000, H = 560, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!, css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ink').trim() || 'black', paperC = css.getPropertyValue('--surface').trim() || 'white', lime = css.getPropertyValue('--lime').trim() || 'yellowgreen';
+  g.fillStyle = paperC; g.fillRect(0, 0, W, H); g.fillStyle = lime; g.fillRect(0, 0, 16, H);
+  const FONT = (w: number, s: number) => `${w} ${s}px ${APP_FONT}`; g.fillStyle = ink;
+  g.font = FONT(800, 56); g.fillText(x.name, 64, 120); g.font = FONT(400, 30); g.fillText([x.company, x.title].filter(Boolean).join(' · ').slice(0, 40), 64, 172);
+  let y = 270; g.font = FONT(400, 28); for (const v of [x.phone, x.tel, x.email, x.web, x.sns, x.address].filter(Boolean)) { g.fillText(v.slice(0, 34), 64, y); y += 46; }
+  const qr = new Image(); qr.src = q.createDataURL(6, 2); await qr.decode(); g.drawImage(qr, W - 64 - 240, H / 2 - 120, 240, 240);
+  return new Promise((ok, no) => cv.toBlob((b) => b ? ok(b) : no(new Error('그림을 만들지 못했어요.')), 'image/png'));
+}
+/** 휴대폰 공유 창으로 명함 그림과 연락처 파일을 보낸다. 보내기 전에 전화·이메일을 넣을지 고른다 */
+function shareCard(mine: CardInfo) {
+  const ph = h('input', { type: 'checkbox', checked: !!(mine.phone || mine.tel) }) as HTMLInputElement, em = h('input', { type: 'checkbox', checked: !!mine.email }) as HTMLInputElement;
+  const files = async () => { const x = pickCard(mine, { phone: ph.checked, email: em.checked }), name = (x.name || 'card').replace(/[\\/:*?"<>|]/g, ''); return { x, png: new File([await cardPng(x)], `${name}.png`, { type: 'image/png' }), vcf: new File([toVcard(x)], `${name}.vcf`, { type: 'text/vcard' }) }; };
+  const m = sheet('다른 앱·SNS로 보내기', h('label', { class: 'talk-check' }, ph, '전화번호 넣기'), h('label', { class: 'talk-check' }, em, '이메일 넣기'), h('p', { class: 'muted' }, '명함 그림(QR 포함)과 연락처 파일을 보내요.'),
+    h('div', { class: 'mr-acts' }, action('공유 창 열기', async () => {
+      const f = await files(), data = { files: [f.png, f.vcf], title: f.x.name, text: [f.x.name, f.x.company, f.x.sns || f.x.web].filter(Boolean).join(' · ') };
+      if (navigator.canShare?.(data)) { try { await navigator.share(data); m.close(); } catch { /* 닫음 */ } return; }
+      if (navigator.share) { try { await navigator.share({ title: data.title, text: data.text }); m.close(); } catch { /* 닫음 */ } return; }
+      await saveFile(f.png.name, f.png); toast('이 기기는 공유 창이 없어 그림으로 저장했어요.');
+    }, 'btn--primary'), action('그림 저장', async () => { const f = await files(); await saveFile(f.png.name, f.png); toast('명함 그림을 저장했어요.'); }), action('연락처 파일 저장', async () => { const f = await files(); await saveFile(f.vcf.name, f.vcf); })));
+}
 const face = (c: { name: string; photo?: string }) => c.photo ? h('img', { src: c.photo, alt: '' }) : h('span', { class: 'mr-face', 'aria-hidden': 'true' }, raw(c.name.slice(0, 1)));
 const plain = (c: NameCard) => Object.fromEntries((Object.keys(CARD_FIELDS) as CardField[]).filter((k) => c[k]).map((k) => [k, c[k]]));
 const paper = (c: Pick<NameCard, CardField>) => h('div', { class: 'mr-card' }, h('b', {}, raw(c.name)), h('small', {}, raw([c.company, c.title].filter(Boolean).join(' '))), h('p', {}, raw([c.phone, c.tel, c.email, c.address, c.web].filter(Boolean).join('\n'))));
@@ -86,7 +111,7 @@ export function namecardsPage() {
   return ownPage<NameCard>('명함', 'card', (c, rows, again) => {
     const mine = rows.find((x) => x.mine), nav = h('nav', { class: 'pc-pills', 'aria-label': '명함' }, ...[['box', `받은 명함 ${rows.filter((x) => !x.mine).length}`], ['me', '내 명함']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k!; void again(); } }, t)));
     if (tab === 'me') return [nav, ...(mine ? [paper(mine), h('div', { class: 'mr-qr' }, qrImg(toVcard(mine), '내 명함 QR 코드', 200), h('small', {}, '휴대폰 카메라로 찍으면 연락처에 저장돼요')),
-      h('div', { class: 'mr-acts' }, action('톡으로 보내기', async () => openForward(c, { id: '', sender: c.session.userId, ts: Date.now(), body: `${mine.name}님의 명함`, content: { msgtype: 'm.text', body: `📇 ${[mine.name, mine.company, mine.title, mine.phone, mine.email].filter(Boolean).join(' / ')}`, [NAMECARD]: plain(mine) } } as unknown as Msg), 'btn--primary'), action('고치기', async () => editCard(c, mine, again)))]
+      h('div', { class: 'mr-acts' }, action('톡으로 보내기', async () => openForward(c, { id: '', sender: c.session.userId, ts: Date.now(), body: `${mine.name}님의 명함`, content: { msgtype: 'm.text', body: `📇 ${[mine.name, mine.company, mine.title, mine.phone, mine.email].filter(Boolean).join(' / ')}`, [NAMECARD]: plain(mine) } } as unknown as Msg), 'btn--primary'), action('다른 앱·SNS로 보내기', async () => shareCard(mine)), action('고치기', async () => editCard(c, mine, again)))]
       : [h('p', { class: 'bd-empty' }, '내 명함을 만들어 두면 QR이나 톡으로 바로 건넬 수 있어요.'), action('내 명함 만들기', async () => { const my = readInfo(c.account.get(INFO)); editCard(c, { mine: true, name: my.name || c.me.name, phone: my.phone, address: fullAddress(my) }, again); }, 'btn--primary')])];
     const list = h('ul', { class: 'mr-list' }), find = field('이름, 회사, 전화로 찾기', 60), tags = [...new Set(rows.flatMap((x) => x.tags))].slice(0, 20); find.type = 'search'; find.value = q; if (!tags.includes(tag)) tag = '';
     const show = () => { const got = findCards(rows, q, tag); set(list, ...(got.length ? got.map((x) => h('li', {}, h('button', { class: 'mr-row', type: 'button', onclick: () => viewCard(c, x, again) }, face(x), h('span', {}, h('b', {}, raw(x.name)), h('small', {}, raw([x.company, x.title].filter(Boolean).join(' ') || x.phone)))))) : [h('li', { class: 'bd-empty' }, rows.some((x) => !x.mine) ? '찾는 명함이 없어요.' : '받은 명함을 찍어서 모아 보세요.')])); };

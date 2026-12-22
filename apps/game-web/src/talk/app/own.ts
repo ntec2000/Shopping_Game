@@ -6,7 +6,7 @@ export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{
 type Raw = Record<string, unknown>;
 
 /* ── 명함 ── */
-export const CARD_FIELDS = { name: '이름', company: '회사', title: '직함', phone: '휴대전화', tel: '회사 전화', email: '이메일', address: '주소', web: '누리집' } as const;
+export const CARD_FIELDS = { name: '이름', company: '회사', title: '직함', phone: '휴대전화', tel: '회사 전화', email: '이메일', address: '주소', web: '누리집', sns: 'SNS 주소' } as const;
 export type CardField = keyof typeof CARD_FIELDS;
 export type CardInfo = Record<CardField, string>;
 export interface NameCard extends CardInfo { id: string; tags: string[]; memo: string; photo: string; user: string; at: number; mine: boolean }
@@ -16,6 +16,8 @@ export const cleanCard = (v: Raw): NameCard => ({ ...cardInfo(v), id: id(v.id), 
 const TITLES = /(대표이사|대표|이사장|이사|사장|회장|부장|차장|과장|대리|주임|사원|팀장|실장|본부장|센터장|원장|점장|지점장|매니저|디자이너|개발자|연구원|교수|변호사|세무사|노무사|회계사|공인중개사|기자|CEO|CTO|CFO|Manager|Director|Engineer|Designer)/i;
 const COMPANY = /(주식회사|\(주\)|㈜|유한회사|회사|법인|재단|협회|연구소|병원|의원|약국|학교|대학|은행|상사|상회|물산|산업|전자|건설|기획|컴퍼니|스튜디오|\b(?:Inc|Corp|Co|Ltd|LLC|Company|Studio|Lab)\b)/i;
 const unesc = (s: string) => s.replace(/\\n/gi, ' ').replace(/\\([,;:\\])/g, '$1').trim();
+/** 다른 앱으로 보낼 명함: 전화·이메일은 고른 것만 넣는다 */
+export const pickCard = (c: CardInfo, keep: { phone: boolean; email: boolean }): CardInfo => ({ ...c, phone: keep.phone ? c.phone : '', tel: keep.phone ? c.tel : '', email: keep.email ? c.email : '' });
 /** 명함 글자(사진에서 읽은 글, QR의 vCard·MECARD)를 칸에 나눠 넣는다. 짐작이므로 화면에서 꼭 고칠 수 있게 펼친다 */
 export function parseCard(text: string): Partial<CardInfo> {
   const t = text.slice(0, 4000).trim(), out: Partial<CardInfo> = {}, me = /^MECARD:/i.test(t);
@@ -23,7 +25,7 @@ export function parseCard(text: string): Partial<CardInfo> {
     for (const r of me ? t.slice(7).split(/(?<!\\);/) : t.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
       const i = r.indexOf(':'); if (i < 1) continue;
       const k = r.slice(0, i).toUpperCase(), n = k.split(';')[0]!.replace(/^.*\./, ''), v = unesc(r.slice(i + 1).replace(/(?<!\\);+/g, ' ')); if (!v) continue;
-      if (n === 'FN' || (n === 'N' && !out.name)) out.name = v; else if (n === 'ORG') out.company = v; else if (n === 'TITLE') out.title = v; else if (n === 'EMAIL') out.email ??= v; else if (n === 'ADR') out.address = v.replace(/\s+/g, ' '); else if (n === 'URL') out.web = v;
+      if (n === 'FN' || (n === 'N' && !out.name)) out.name = v; else if (n === 'ORG') out.company = v; else if (n === 'TITLE') out.title = v; else if (n === 'EMAIL') out.email ??= v; else if (n === 'ADR') out.address = v.replace(/\s+/g, ' '); else if (n === 'URL') { if (out.web) out.sns ??= v; else out.web = v; }
       else if (n === 'TEL') { const p = /^(\+82[-\s]?1|01)\d/.test(v.replace(/[()]/g, '')) || k.includes('CELL') ? 'phone' : 'tel'; out[p] ??= v; }
     }
     return out;
@@ -51,7 +53,7 @@ export function parseCard(text: string): Partial<CardInfo> {
 const esc = (s: string) => s.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
 export function toVcard(c: CardInfo) {
   const row = (k: string, v: string) => v ? [`${k}:${esc(v)}`] : [];
-  return ['BEGIN:VCARD', 'VERSION:3.0', `N:${esc(c.name)};;;;`, `FN:${esc(c.name)}`, ...row('ORG', c.company), ...row('TITLE', c.title), ...row('TEL;TYPE=CELL', c.phone), ...row('TEL;TYPE=WORK', c.tel), ...row('EMAIL', c.email), ...(c.address ? [`ADR;TYPE=WORK:;;${esc(c.address)};;;;`] : []), ...row('URL', c.web), 'END:VCARD'].join('\r\n');
+  return ['BEGIN:VCARD', 'VERSION:3.0', `N:${esc(c.name)};;;;`, `FN:${esc(c.name)}`, ...row('ORG', c.company), ...row('TITLE', c.title), ...row('TEL;TYPE=CELL', c.phone), ...row('TEL;TYPE=WORK', c.tel), ...row('EMAIL', c.email), ...(c.address ? [`ADR;TYPE=WORK:;;${esc(c.address)};;;;`] : []), ...row('URL', c.web), ...row('URL', c.sns ?? ''), 'END:VCARD'].join('\r\n');
 }
 const flat = (s: string) => s.toLowerCase().replace(/[\s-]/g, '');
 export const findCards = (rows: readonly NameCard[], q: string, tag = '') => rows.filter((c) => !c.mine && (!tag || c.tags.includes(tag)) && [...F.map((k) => c[k]), c.memo, ...c.tags].some((v) => flat(v).includes(flat(q)))).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
