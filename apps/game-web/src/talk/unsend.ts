@@ -1,7 +1,7 @@
 /** 내 메시지 지우기: 사진·영상·파일이 붙었으면 서버의 원본부터 지우고(올린 본인만, 서버가 확인) 그다음 모두에게서 지운다.
  *  원본 지우기가 실패하면 메시지는 지우고, 원본은 다음에 다시 지운다(이 기기에 남겨 둔 목록). '나에게만 지우기'는 이 기기에서만 숨긴다 */
 import type { MatrixClient, Msg } from './matrix.ts';
-import { txnId } from './session.ts';
+const txnId = () => `kkb${Date.now()}.${Math.random().toString(36).slice(2)}`; // session.ts와 같은 모양(화면 파일을 끌어오지 않게)
 
 const RETRY = 'kkb-media-retry', HIDE = 'kkb-hidden-msgs';
 type Job = { roomId: string; eventId: string; media: string[] };
