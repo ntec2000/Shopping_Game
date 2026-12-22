@@ -31,3 +31,12 @@ test('Synapse oidc 접두사와 대소문자가 달라도 등록된 네 제공�
   }
   assert.equal(findSocialProvider([{ id: 'other', name: '다른 서비스' }], 'Google'), undefined);
 });
+test('앱 안 브라우저가 sessionStorage를 잃어도 10분 안의 기기 저장 값으로 확인한다', () => {
+  const g = globalThis as { localStorage?: Storage }, before = g.localStorage;
+  g.localStorage = store(null); g.localStorage.setItem('kkb-sso-state', JSON.stringify(['st9', Date.now()]));
+  try {
+    assert.equal(takeSocialToken(new URL('https://example.com/?kkb_sso=st9&loginToken=tok'), () => store(null), () => {}), 'tok');
+    g.localStorage.setItem('kkb-sso-state', JSON.stringify(['st9', Date.now() - 700_000]));
+    assert.throws(() => takeSocialToken(new URL('https://example.com/?kkb_sso=st9&loginToken=tok'), () => store(null), () => {}));
+  } finally { g.localStorage = before; }
+});

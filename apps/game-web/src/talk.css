@@ -313,3 +313,4 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .adv-ring__on { transition: none; } }
 .pb-sms { display: block; margin-top: 4px; text-align: center; color: var(--ink-3); font-size: .8125rem; }
 .call-hint { display: block; color: #d8f34e; font-size: .8125rem; } .call-unmute { margin: 8px 16px; background: #d8f34e; color: #101010; }
+@media (max-width: 480px) { main.gate:has(.talk-login) { background: #fff; min-height: 100dvh; } main.gate .talk-login { margin: 0 auto; border: 0; border-radius: 0; box-shadow: none; background: #fff; padding-inline: 4px; } } /* 휴대폰에서는 좌우 회색 띠 없이 한 장으로 */

@@ -9793,4 +9793,10 @@ export const shopVi: Record<string, string> = {
   "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요.": "Mỗi lần gửi sẽ thêm liên kết đăng ký chỉ dành cho người đó (7 ngày) vào cuối. Đăng ký bằng liên kết đó thì hai người thành bạn.",
   "지금은 두 사람이 같은 와이파이일 때만 이어져요.": "Hiện chỉ kết nối được khi cả hai dùng cùng một Wi-Fi.",
   "눌러서 소리 켜기": "Nhấn để bật âm thanh",
+  "수다만 떨어도 포인트가 톡톡! 친구랑 이야기할수록 차곡차곡 쌓여요.": "Chỉ cần trò chuyện là có điểm! Càng nói chuyện với bạn bè, điểm càng tăng.",
+  "이동하고 있어요…": "Đang chuyển…",
+  "기본 브라우저에서 이어서 구글로 로그인해 주세요.": "Hãy tiếp tục đăng nhập bằng Google trong trình duyệt mặc định.",
+  "구글은 앱 안에서 로그인을 막고 있어요. 다른 계정으로 로그인해 주세요.": "Google chặn đăng nhập trong ứng dụng khác. Hãy dùng tài khoản khác.",
+  "로그인 화면으로 이동하고 있어요.": "Đang chuyển đến trang đăng nhập.",
+  "로그인 화면으로 이동하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.": "Không mở được trang đăng nhập. Hãy kiểm tra mạng rồi nhấn lại.",
 };

@@ -9793,4 +9793,10 @@ export const shopFil: Record<string, string> = {
   "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요.": "Sa bawat pagpapadala, may idinadagdag na sign-up link para lang sa taong iyon (7 araw) sa dulo. Kapag nag-sign up gamit ito, magiging magkaibigan kayo.",
   "지금은 두 사람이 같은 와이파이일 때만 이어져요.": "Sa ngayon, kumokonekta lang kapag pareho kayo ng Wi-Fi.",
   "눌러서 소리 켜기": "I-tap para buksan ang tunog",
+  "수다만 떨어도 포인트가 톡톡! 친구랑 이야기할수록 차곡차곡 쌓여요.": "Kahit kuwentuhan lang, may puntos na! Habang mas nakikipag-usap ka sa kaibigan, mas dumarami ito.",
+  "이동하고 있어요…": "Binubuksan…",
+  "기본 브라우저에서 이어서 구글로 로그인해 주세요.": "Ituloy ang pag-sign in gamit ang Google sa default na browser.",
+  "구글은 앱 안에서 로그인을 막고 있어요. 다른 계정으로 로그인해 주세요.": "Hinaharang ng Google ang pag-sign in sa loob ng ibang app. Gumamit ng ibang account.",
+  "로그인 화면으로 이동하고 있어요.": "Papunta na sa sign-in page.",
+  "로그인 화면으로 이동하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.": "Hindi mabuksan ang sign-in page. Tingnan ang internet at i-tap ulit.",
 };

@@ -8957,4 +8957,10 @@ export const shopEn: Record<string, string> = {
   "보낼 때마다 그 사람만 쓰는 가입 링크(7일)를 글 끝에 붙여요. 그 링크로 가입하면 서로 친구가 돼요.": "Each time you send, a sign-up link just for that person (7 days) is added to the end. Signing up with it makes you friends.",
   "지금은 두 사람이 같은 와이파이일 때만 이어져요.": "For now, calls only connect when you're both on the same Wi-Fi.",
   "눌러서 소리 켜기": "Tap to turn on sound",
+  "수다만 떨어도 포인트가 톡톡! 친구랑 이야기할수록 차곡차곡 쌓여요.": "Just chatting earns points! The more you talk with friends, the more they stack up.",
+  "이동하고 있어요…": "Opening…",
+  "기본 브라우저에서 이어서 구글로 로그인해 주세요.": "Continue signing in with Google in your default browser.",
+  "구글은 앱 안에서 로그인을 막고 있어요. 다른 계정으로 로그인해 주세요.": "Google blocks sign-in inside other apps. Please use another account.",
+  "로그인 화면으로 이동하고 있어요.": "Taking you to the sign-in page.",
+  "로그인 화면으로 이동하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.": "Couldn't open the sign-in page. Check your connection and tap again.",
 };
