@@ -261,6 +261,10 @@ final class App
                 error_log('[kg-api] ctx impressions failed');
                 return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
             }
+            if (\Kkb\Db::busy($e)) { // 다시 해도 몰리면 500 대신 잠시 뒤 다시 하라고 알린다(아무것도 저장되지 않았다)
+                error_log('[kg-api] busy ' . $req->method . ' ' . substr($req->path, 0, 80));
+                return [503, ['code' => 'BUSY', 'message' => '잠시 후 다시 시도하세요', 'retryAfterMs' => 1000], ['Retry-After' => '1']];
+            }
             error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
             Perks::logError($this->db, get_class($e), $req->path, $e->getMessage());
             return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];

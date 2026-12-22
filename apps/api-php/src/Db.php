@@ -24,10 +24,22 @@ final class Db
     /** @param array<int|string,mixed> $params */
     public function run(string $sql, array $params = []): \PDOStatement
     {
-        $st = $this->pdo->prepare($sql);
-        $st->execute($params);
-        return $st;
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $st = $this->pdo->prepare($sql);
+                $st->execute($params);
+                return $st;
+            } catch (\PDOException $e) {
+                // 트랜잭션 밖의 한 문장은 교착 때 서버가 되돌렸으니 다시 해도 두 번 들어가지 않는다. 트랜잭션 안이면 tx()가 통째로 다시 한다
+                if (!$this->pdo->inTransaction() && self::busy($e) && $attempt < 8) { self::pause($attempt); continue; }
+                throw $e;
+            }
+        }
     }
+
+    /** 교착(1213)·잠금 대기 초과(1205) */
+    public static function busy(\Throwable $e): bool { return $e instanceof \PDOException && in_array((int) ($e->errorInfo[1] ?? 0), [1213, 1205], true); }
+    private static function pause(int $attempt): void { usleep(random_int(10_000, 40_000) * $attempt); } // 몰린 요청이 같은 때 다시 부딪치지 않게 흩는다
 
     public function one(string $sql, array $params = []): ?array
     {
@@ -38,7 +50,7 @@ final class Db
     public function all(string $sql, array $params = []): array { return $this->run($sql, $params)->fetchAll(); }
 
     /**
-     * 트랜잭션. 교착(1213)·잠금 대기 초과(1205)는 최대 3번 재시도.
+     * 트랜잭션. 교착(1213)·잠금 대기 초과(1205)는 거래 전체를 최대 8번까지 다시 한다(안의 포인트·할인도 함께 되돌려지므로 두 번 처리되지 않는다).
      * @template T
      * @param callable():T $fn
      * @return T
@@ -53,8 +65,7 @@ final class Db
                 return $result;
             } catch (\Throwable $e) {
                 if ($this->pdo->inTransaction()) $this->pdo->rollBack();
-                $errno = $e instanceof \PDOException ? (int) ($e->errorInfo[1] ?? 0) : 0;
-                if (in_array($errno, [1213, 1205], true) && $attempt < 3) { usleep(20000 * $attempt); continue; }
+                if (self::busy($e) && $attempt < 8) { self::pause($attempt); continue; }
                 throw $e;
             }
         }
