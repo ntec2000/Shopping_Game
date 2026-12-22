@@ -68,7 +68,64 @@ final class Activity
             )) $points = 0;
         }
         $got = $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', $source, $now);
+        return $this->paid($uid, $got);
+    }
+
+    private function paid(string $uid, int $got): array
+    {
         $wallet = $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid]);
         return ['credited' => $got, 'balance' => (int) ($wallet['balance'] ?? 0)];
+    }
+
+    /** 톡 글 n개(기기가 1분 동안 모아 한 번에 보냄). 1분에 한 번, 사람이 칠 수 있는 20개까지만 센다. 글·방·상대는 받지 않는다 */
+    public function talk(string $uid, array $body): array
+    {
+        ContextCards::only($body, ['n']);
+        $n = $body['n'] ?? null;
+        if (!is_int($n) || $n < 1 || $n > 1000) throw ApiError::badRequest('INVALID_REQUEST', '보낸 글 수를 확인하세요.');
+        $this->linked($uid, true);
+        $minute = intdiv($this->db->nowMs(), 60_000);
+        $points = min($n, 20) * max(0, min(100, (int) $this->cfg->get('talk.msgPoints')));
+        return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '톡 글 포인트', "talkmsg:$uid:$minute"));
+    }
+
+    private function ad(array $body): string
+    {
+        ContextCards::only($body, ['id']);
+        $id = $body['id'] ?? null;
+        foreach ((new ContextCards($this->db))->items() as $e) if ($e['kind'] === 'ad' && $e['id'] === $id) return $id;
+        throw ApiError::badRequest('BAD_CARD', '지금 없는 광고예요');
+    }
+    private static function timerKey(string $uid, string $id): string { return 'av:' . substr(hash('sha256', "$uid|$id"), 0, 33); }
+
+    /** 대화에 광고 키워드가 나와 광고가 보였다. 같은 광고는 하루 한 번 */
+    public function adShown(string $uid, array $body): array
+    {
+        $id = $this->ad($body); $this->linked($uid, true);
+        $day = Db::kstDay($this->db->nowMs()); $p = max(0, min(1000, (int) $this->cfg->get('ctxAd.showPoints')));
+        return $this->paid($uid, $p === 0 ? 0 : $this->ledger->credit($uid, $p, '대화 속 광고', "ctxad:show:$uid:$id:$day"));
+    }
+
+    /** 광고 화면을 열었다: 시작 시각은 서버가 적는다(기기 시계는 믿지 않음) */
+    public function adStart(string $uid, array $body): array
+    {
+        $id = $this->ad($body); $this->linked($uid);
+        $k = self::timerKey($uid, $id);
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_TIMESTAMP(), 0)', [$k]);
+        return ['seconds' => max(3, min(60, (int) $this->cfg->get('ctxAd.viewSeconds')))];
+    }
+
+    /** '완료': 서버가 적은 시작에서 정한 초가 지났고, 오늘 이 광고로 받지 않았으면 지급. 시작 표시는 한 번만 쓴다 */
+    public function adDone(string $uid, array $body): array
+    {
+        $id = $this->ad($body); $this->linked($uid, true);
+        $k = self::timerKey($uid, $id); $need = max(3, min(60, (int) $this->cfg->get('ctxAd.viewSeconds')));
+        $row = $this->db->one('SELECT TIMESTAMPDIFF(SECOND, window_start, UTC_TIMESTAMP()) s FROM kg_rate_limits WHERE user_id = ? ORDER BY window_start DESC LIMIT 1 FOR UPDATE', [$k]);
+        if ($row === null || (int) $row['s'] > 1800) throw ApiError::badRequest('AD_NOT_STARTED', '광고 화면을 다시 열어 주세요');
+        if ((int) $row['s'] < $need) throw ApiError::badRequest('AD_TOO_SOON', '광고를 끝까지 봐 주세요');
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
+        $day = Db::kstDay($this->db->nowMs()); $p = max(0, min(10000, (int) $this->cfg->get('ctxAd.viewPoints')));
+        return $this->paid($uid, $p === 0 ? 0 : $this->ledger->credit($uid, $p, '광고 보기', "ctxad:view:$uid:$id:$day"));
     }
 }

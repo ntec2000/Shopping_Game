@@ -30,7 +30,7 @@ final class Admin
 
     /** 관리자가 바꿀 수 있는 정책 값과 범위 */
     private const POLICY = [
-        'activity.points'=>[0,1000], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
+        'activity.points'=>[0,1000], 'talk.msgPoints'=>[0,100], 'ctxAd.showPoints'=>[0,1000], 'ctxAd.viewPoints'=>[0,10000], 'ctxAd.viewSeconds'=>[3,60], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
@@ -99,14 +99,16 @@ final class Admin
         if ($p === '/v1/admin/activity-policy') {
             if ($m === 'GET') {
                 $policy = Config::load($this->db);
-                return [200, ['points'=>$policy->get('activity.points'), 'dayCap'=>$policy->get('daily.caps.activity')]];
+                return [200, ['points'=>$policy->get('activity.points'), 'dayCap'=>$policy->get('daily.caps.activity'), 'msgPoints'=>$policy->get('talk.msgPoints'),
+                    'adShow'=>$policy->get('ctxAd.showPoints'), 'adView'=>$policy->get('ctxAd.viewPoints'), 'adSeconds'=>$policy->get('ctxAd.viewSeconds')]];
             }
             if ($m === 'POST') {
                 $body = $b();
-                ContextCards::only($body, ['points','dayCap']);
+                ContextCards::only($body, ['points','dayCap','msgPoints','adShow','adView','adSeconds']);
                 // 기존 정책 저장에서 범위 검사, 설정 잠금, 감사 기록을 함께 처리한다.
                 $this->savePolicy(['values'=>['activity.points'=>$body['points'] ?? null,
-                    'daily.caps.activity'=>$body['dayCap'] ?? null]]);
+                    'daily.caps.activity'=>$body['dayCap'] ?? null] + array_filter(['talk.msgPoints'=>$body['msgPoints'] ?? null, 'ctxAd.showPoints'=>$body['adShow'] ?? null,
+                    'ctxAd.viewPoints'=>$body['adView'] ?? null, 'ctxAd.viewSeconds'=>$body['adSeconds'] ?? null], fn ($v) => $v !== null)]);
                 return [200, $body];
             }
         }

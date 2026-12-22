@@ -14,6 +14,8 @@ final class Config
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
         'daily' => ['total' => 50000, 'caps' => ['activity'=>0, 'goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
         'activity' => ['points' => 30],
+        'talk' => ['msgPoints' => 1],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
+        'ctxAd' => ['showPoints' => 10, 'viewPoints' => 100, 'viewSeconds' => 10], // 대화 속 광고: 보임, 광고 화면을 끝까지 봄
         'attendanceWeekBonus' => 70000,
         'payoutEnabled' => false,
         'attendanceRewards' => [3000,3000,4000,4000,5000,5000,6000],
