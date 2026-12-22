@@ -61,7 +61,13 @@ final class Handle
             [$own, $server] = explode(':', substr($me, 1), 2);
             if ($do !== 'drop') $this->keepOwn($own, $me);
             if ($do === 'find') {
-                $u = self::valid($v) ? $this->read()[$v]['u'] ?? null : null;
+                $x = self::valid($v) ? $this->read()[$v] ?? null : null; $u = $x['u'] ?? null;
+                if ($u === null && $x !== null && $x['at'] === self::FOREVER) $u = "@$v:$server"; // 앱을 연 적 있는 회원의 원래 아이디
+                $admin = (string) ($this->cfg['adminToken'] ?? '');
+                if ($u === null && $x === null && self::valid($v) && preg_match('/^(kakao|naver|google)_/', $v) !== 1 && $admin !== '') { // 간편 로그인 번호는 찾아 주지 않는다
+                    [$s, $r] = ($this->http)('GET', rtrim($this->cfg['synapse'], '/') . "/_synapse/admin/v1/username_available?username=$v", $admin, null);
+                    if ($s === 400 && ($r['errcode'] ?? '') === 'M_USER_IN_USE') $u = "@$v:$server";
+                }
                 return $u === null ? [404, self::err('NOT_FOUND', '없는 아이디예요')] : [200, ['user' => $u]];
             }
             if ($do === 'names') {

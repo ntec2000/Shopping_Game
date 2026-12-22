@@ -14,7 +14,7 @@ const RULE = '영어 소문자로 시작하고, 영어 소문자·숫자·밑줄
 const nicks = new Map<string, string | null>(), want = new Set<string>(); let timer = 0; // null: 정한 아이디가 없다
 async function ask<T>(q: Record<string, unknown>, token = ''): Promise<T | null> {
   const r = await fetch('/talk-api/my-id.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(q), signal: AbortSignal.timeout(15000) });
-  if (r.status === 404) return null;
+  if (r.status === 404) { const x = await r.json().catch(() => null) as { code?: unknown } | null; if (x?.code === 'NOT_FOUND' && 'find' in q) throw Object.assign(new Error('없는 아이디예요.'), { status: 404 }); return null; } // 서버가 없는 아이디라고 답했다 / 아이디 서버가 아직 없다
   const v = await r.json().catch(() => null) as T & { message?: unknown; code?: unknown } | null;
   if (!r.ok || !v) throw Object.assign(new Error(typeof v?.message === 'string' ? tr(v.message.replace(/(\d+)(?=일 남았어요)/, '{0}')).replace('{0}', () => /(\d+)일 남았어요/.exec(String(v.message))?.[1] ?? '') : '아이디 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'), { code: v?.code });
   return v;
@@ -41,7 +41,9 @@ export const forgetNicks = () => { nicks.clear(); want.clear(); };
 const bare = (input: string) => { const v = input.trim().toLowerCase(); return v.includes(':') ? v : v.replace(/^@/, ''); };
 /** 사람이 적은 아이디 → 원래 아이디. 새 아이디를 먼저 찾고, 없으면 원래 아이디로 본다 */
 export async function findId(c: MatrixClient, input: string): Promise<string | null> {
-  const v = bare(input), hit = isNick(v) ? (await ask<{ user?: unknown }>({ find: v }, c.session.token).catch(() => null))?.user : null;
+  const v = bare(input); let gone = false;
+  const hit = isNick(v) ? (await ask<{ user?: unknown }>({ find: v }, c.session.token).catch((e: unknown) => { gone = (e as { status?: number })?.status === 404; return null; }))?.user : null;
+  if (gone || /^@?(kakao|naver|google)_/.test(v)) return null; // 서버가 없다고 했거나 간편 로그인 번호: 없는 아이디
   if (typeof hit !== 'string') return fullId(v, c.session.userId);
   nicks.set(hit, v); return hit;
 }

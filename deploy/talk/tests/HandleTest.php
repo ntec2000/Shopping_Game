@@ -48,7 +48,7 @@ $check($run(['set' => 'starlight'])[0] === 200, '30일 뒤에는 쓸 수 있음'
 $check($run(['login' => 'starlight'], 'x', ['authorization' => ''])[0] === 404 && Handle::userOf($dir, 'starlight') === '@minsu:talk.test', '로그인 전 묻기는 늘 404, 바꾸기는 서버 안에서');
 $now += 8 * $day;
 $check($run(['set' => 'minsu']) === [200, ['handle' => null]] && $run(['find' => 'starlight'])[0] === 404, '원래 아이디로 되돌리기');
-$check(($run(['find' => 'minsu'])[0] === 404) && $run(['free' => 'minsu'], 'x', ['authorization' => ''])[1] === ['free' => false], '앱을 연 사람의 원래 아이디는 맡아 둠');
+$check(($run(['find' => 'minsu'])[1] === ['user' => '@minsu:talk.test']) && $run(['free' => 'minsu'], 'x', ['authorization' => ''])[1] === ['free' => false], '앱을 연 사람의 원래 아이디는 맡아 둠');
 $check($run(['drop' => true], 'kakao')[0] === 200 && $run(['set' => 'moonlight'])[0] === 409 && $run(['set' => 'moonlight'], 'kakao')[0] === 200, '탈퇴하면 놓고, 비밀번호가 틀려 멈추면 되찾음');
 $person = fn (string $n, string $p, string $who = 'minsu') => $run(['person' => ['name' => $n, 'phone' => $p]], $who);
 $check($person('홍길동', '010-1234-5678')[0] === 200 && $person('홍길동', '010-1234-5678')[0] === 200, '이름·전화번호 적기, 내 것은 다시 적어도 됨');

@@ -108,7 +108,7 @@ function scanQr(found: (text: string) => void, photo: () => void) {
 export function openAddFriend(c: MatrixClient, preset = '') {
   const me = c.session.userId;
   const input = h('input', { class: 'inp', 'aria-label': '친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true, value: preset });
-  const lookUp = async (v: string) => { const id = await findId(c, v); if (!id || id === me) throw new Error('친구 아이디를 다시 확인해 주세요.'); await askAdd(c, id, () => m.close()); };
+  const lookUp = async (v: string) => { const id = await findId(c, v); if (!id) throw new Error('없는 아이디예요. 친구 아이디를 다시 확인해 주세요.'); if (id === me) throw new Error('내 아이디예요. 친구 아이디를 적어 주세요.'); await askAdd(c, id, () => m.close()); };
   const byId = h('div', { class: 'add-id', hidden: !preset }, input, actBtn('찾기', 'btn--block', () => lookUp(input.value)));
   const showId = () => { byId.hidden = false; input.focus(); };
   const got = (text: string) => { const v = addIdOf(text); if (!v) { toast('까까바톡 친구 QR이 아니에요. 다른 주소는 열지 않아요.', 'err'); return; } void lookUp(v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')); };
