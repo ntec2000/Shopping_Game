@@ -134,22 +134,31 @@ final class Mall
             // 관리자가 숨긴 후기는 줄과 숨김을 남기고 내용만 비운다(같은 주문으로 다시 써서 숨김을 푸는 것을 막는다)
             if ((int) $r['hidden']) $this->db->run("UPDATE kg_mall_reviews SET text = '', photos_json = '[]' WHERE order_id = ? AND item_id = ? AND user_id = ?", $k);
             else $this->db->run('DELETE FROM kg_mall_reviews WHERE order_id = ? AND item_id = ? AND user_id = ?', $k);
-            foreach (json_decode($r['photos_json'] ?? '[]', true) ?: [] as $f) if (is_string($f)) {
+            foreach (json_decode($r['photos_json'] ?? '[]', true) ?: [] as $f) if (is_string($f) && !$this->photoInUse(basename($f))) {
                 @unlink($this->stores->uploadDir . '/' . basename($f)); $this->db->run('DELETE FROM kg_mall_photos WHERE user_id = ? AND file = ?', [$uid, basename($f)]);
             }
             return ['ok' => true];
         }
         throw ApiError::notFound('후기를 찾지 못했어요');
     }
+    /** 이 사진 파일을 아직 쓰는 곳이 있는지(다른 후기, 상품 정보·상세·임시·옛 상세, 가게 로고·표지) */
+    private function photoInUse(string $file): bool
+    {
+        $like = '%' . addcslashes($file, '%_\\') . '%';
+        return (bool) $this->db->one('SELECT 1 FROM kg_mall_reviews WHERE photos_json LIKE ? UNION ALL SELECT 1 FROM kg_mall_items WHERE data LIKE ? OR page LIKE ? OR draft_page LIKE ?
+            UNION ALL SELECT 1 FROM kg_mall_pages WHERE page LIKE ? UNION ALL SELECT 1 FROM kg_mall_shops WHERE data LIKE ? LIMIT 1', array_fill(0, 6, $like));
+    }
+
     /** 관리자: 후기 숨기기·다시 보이기(지우지 않는다). 숨긴 후기 목록도 본다 */
     public function hideReview(string $uid, string $item, string $rid, bool $hide, array $b = []): array
     {
         $this->admin($uid);
         ContextCards::only($b, ['reason']);
-        $why = trim((string) ($b['reason'] ?? ''));
+        $why = is_string($b['reason'] ?? null) ? trim($b['reason']) : '';
         if ($why === '' || mb_strlen($why) > 200) throw ApiError::badRequest('BAD_REASON', '까닭을 200자 안으로 적어 주세요');
-        foreach ($this->db->all('SELECT order_id FROM kg_mall_reviews WHERE item_id = ?', [$item]) as $r)
+        foreach ($this->db->all('SELECT order_id, text FROM kg_mall_reviews WHERE item_id = ?', [$item]) as $r)
             if (hash('crc32b', $r['order_id']) === $rid) {
+                if (!$hide && $r['text'] === '') throw ApiError::conflict('REVIEW_EMPTIED', '쓴 사람이 지운 후기라 다시 보이게 할 수 없어요');
                 $this->db->run('UPDATE kg_mall_reviews SET hidden = ? WHERE order_id = ? AND item_id = ?', [(int) $hide, $r['order_id'], $item]);
                 // 누가 언제 왜 숨겼는지(되돌릴 수 없는 관리 기록)
                 $this->db->run("INSERT INTO kg_admin_audit (ip_hash, action, ok, detail) VALUES ('mall-review', ?, 1, ?)", [$hide ? 'review.hide' : 'review.show', json_encode(['by' => $uid, 'item' => $item, 'review' => $rid, 'reason' => $why], JSON_UNESCAPED_UNICODE)]);

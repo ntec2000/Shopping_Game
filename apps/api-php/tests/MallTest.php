@@ -475,11 +475,17 @@ $check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reaso
     && count($r($boss, 'GET', '/v1/mall/review/reviews')[1]['rows']) === 1, '관리자가 숨기면 손님에게 안 보이고 숨긴 목록에 있음');
 $check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/show", ['reason' => '오해'])[0] === 200 && count($r($other, 'GET', "/v1/mall/items/$id")[1]['reviews']) === 1, '다시 보이기');
 $check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reason' => ' '])[1]['code'] === 'BAD_REASON', '숨길 때 까닭 필요');
+$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reason' => ['a']])[0] === 422, '까닭은 글자만');
 $check((int) $db->one("SELECT COUNT(*) n FROM kg_admin_audit WHERE ip_hash = 'mall-review' AND action IN ('review.hide','review.show')")['n'] === 2, '숨기기 기록');
 // 숨긴 후기를 쓴 사람이 지워도 숨김은 남고 같은 주문으로 다시 못 쓴다. 사진도 지운다
 $r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/hide", ['reason' => '광고']);
 $check($r($buyer, 'POST', "/v1/mall/items/$id/reviews/{$rv['id']}/remove", [])[0] === 200 && (int) $db->one('SELECT hidden FROM kg_mall_reviews WHERE item_id = ?', [$id])['hidden'] === 1
     && $r($buyer, 'POST', "/v1/mall/items/$id/review", ['stars' => 5, 'text' => '다시'])[0] === 403 && !is_file("$dir/$minePhoto") && !$db->one('SELECT 1 FROM kg_mall_photos WHERE file = ?', [basename($minePhoto)]), '숨긴 후기 지우기: 숨김 유지·다시 못 씀·사진 지움');
+$check($r($boss, 'POST', "/v1/mall/review/reviews/$id/{$rv['id']}/show", ['reason' => '실수'])[1]['code'] === 'REVIEW_EMPTIED', '쓴 사람이 비운 후기는 다시 보이게 못 함');
+// 다른 곳(상품 상세)에서 쓰는 사진은 지우지 않는다
+$inUse = new ReflectionMethod($app->mall, 'photoInUse');
+$db->run('UPDATE kg_mall_items SET draft_page = ? WHERE id = ?', ['{"src":"uploads/shared-x.jpg"}', $id]);
+$check($inUse->invoke($app->mall, 'shared-x.jpg') && !$inUse->invoke($app->mall, 'nobody-uses.jpg'), '다른 곳에서 쓰는 사진은 남김');
 
 // 문의
 $r($buyer, 'POST', "/v1/mall/items/$id/ask", ['text' => '비밀 질문', 'secret' => true]);
