@@ -27,9 +27,10 @@ $boot = static function (string $code): never {
     echo json_encode(['code' => $code, 'message' => '서버 설정을 확인하세요'], JSON_UNESCAPED_UNICODE);
     exit;
 };
-$root = getenv('KG_ROOT') ?: (is_dir(__DIR__ . '/../src') ? dirname(__DIR__) : dirname(__DIR__, 2) . '/kg-api');
-if (!@is_file($root . '/src/autoload.php')) { error_log("[kg-api] 코드 폴더를 찾지 못함: $root (open_basedir·경로 확인)"); $boot('CODE_NOT_FOUND'); }
+$root = getenv('KG_ROOT') ?: (is_file(__DIR__ . '/../src/App.php') && is_file(__DIR__ . '/../src/autoload.php') ? dirname(__DIR__) : dirname(__DIR__, 2) . '/kg-api');
+if (!@is_readable($root . '/src/autoload.php') || !@is_readable($root . '/src/App.php')) { error_log("[kg-api] 코드 폴더를 찾지 못함: $root (open_basedir·경로 확인)"); $boot('CODE_NOT_FOUND'); }
 require $root . '/src/autoload.php';
+if (!class_exists(\Kkb\App::class)) $boot('CODE_NOT_FOUND');
 // 환경변수를 못 쓰는 호스팅이면 웹 루트 밖 config.php에서 읽는다 (저장소에 넣지 말 것). putenv가 막힌 호스팅도 있어 배열로 보관.
 $KG = @is_file($root . '/config.php') ? (array) require $root . '/config.php' : [];
 $conf = static fn (string $k, string $d = ''): string => getenv($k) !== false && getenv($k) !== '' ? (string) getenv($k) : (string) ($KG[$k] ?? $d);
