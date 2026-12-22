@@ -40,7 +40,7 @@ final class Admin
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
     public const FEATURES = [
-        'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
+        'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.tableorder'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
         'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1],
         'features.mehome'=>[0,1], 'features.designadmin'=>[0,1],
         'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
