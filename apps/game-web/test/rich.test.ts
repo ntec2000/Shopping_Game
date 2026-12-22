@@ -16,9 +16,36 @@ test('꾸민 글의 전화번호도 가린다: 한 조각, 여러 조각에 나�
   const split = maskRich(readRich([{ runs: [{ text: '번호 010' }, { text: '1234', color: '#e11d48' }, { text: '5678 끝' }] }]));
   assert.equal(richText(split), '번호 *********** 끝'); assert.equal(split[0]!.runs[1]!.color, '#e11d48'); assert.ok(!/\d{4}/.test(richText(split)));
   const mail = maskRich(readRich([{ runs: [{ text: 'a.b@ex' }, { text: 'ample.com' }] }]));
-  assert.ok(!richText(mail).includes('ample')); const plain = readRich([{ runs: [{ text: '그냥 글' }] }]); assert.equal(maskRich(plain)[0], plain[0]);
+  assert.ok(!richText(mail).includes('ample')); const plain = readRich([{ runs: [{ text: '그냥 글' }] }]); assert.deepEqual(maskRich(plain)[0], plain[0]);
 });
 test('옛 글의 흰 형광펜은 버린다', () => {
   assert.equal(readRich([{ runs: [{ text: 'a', highlight: '#FFFFFF' }] }])[0]!.runs[0]!.highlight, undefined);
   assert.equal(readRich([{ runs: [{ text: 'a', highlight: '#fef08a' }] }])[0]!.runs[0]!.highlight, '#fef08a');
+});
+
+/** 쓰는 칸을 흉내 낸 아주 작은 DOM: 글자 노드, span/b, div. 굵게(b)만 모양으로 읽는다 */
+type FNode = { nodeType: number; nodeName: string; tagName?: string; textContent?: string; parentElement?: FNode; childNodes: FNode[]; children?: FNode[]; closest: () => null; getAttribute: () => null };
+const txt = (t: string): FNode => ({ nodeType: 3, nodeName: '#text', textContent: t, childNodes: [], closest: () => null, getAttribute: () => null });
+const el = (tag: string, ...kids: FNode[]): FNode => { const e: FNode = { nodeType: 1, nodeName: tag, tagName: tag, childNodes: kids, children: kids.filter((k) => k.nodeType === 1), closest: () => null, getAttribute: () => null }; kids.forEach((k) => { k.parentElement = e; }); return e; };
+const fakeStyle = (e: FNode) => ({ color: 'rgb(0, 0, 0)', fontSize: '16px', backgroundColor: 'rgb(255, 255, 255)', textAlign: 'start', fontWeight: e.tagName === 'B' ? '700' : '400', fontStyle: 'normal', textDecorationLine: 'none' });
+const readFake = async (root: FNode) => { const g = globalThis as Record<string, unknown>; g.getComputedStyle = fakeStyle; try { const { readEditor } = await import('../src/ui/rich.ts'); return readEditor(root as unknown as HTMLElement); } finally { delete g.getComputedStyle; } };
+
+test('첫 줄에서 낱말 하나만 굵게 해도 한 문단으로, 보이지 않는 글자는 지운다', async () => {
+  const ps = await readFake(el('DIV', txt('오늘 '), el('B', txt('정말\u200b')), txt(' 맑은 날'), el('DIV', txt('둘째 줄'))));
+  assert.equal(ps.length, 2); assert.equal(richText(ps), '오늘 정말 맑은 날\n둘째 줄'); assert.equal(ps[0]!.runs[1]!.bold, true); assert.equal(ps[0]!.runs[0]!.highlight, undefined);
+});
+test('번호 일부만 굵게 해도 가린다(보낼 때, 예전처럼 문단이 나뉜 글을 보여 줄 때)', async () => {
+  const { maskRich, maskPii } = await import('../src/talk/app/safety.ts');
+  const ps = maskRich(await readFake(el('DIV', txt('연락 010-'), el('B', txt('1234')), txt('\u200b-5678'))));
+  assert.ok(!/\d{4}/.test(richText(ps)), richText(ps));
+  const old = maskRich(readRich([{ runs: [{ text: '연락 010-' }] }, { runs: [{ text: '1234', bold: true }] }, { runs: [{ text: '-5678' }] }]));
+  assert.ok(!/1234|5678/.test(richText(old)), richText(old));
+  assert.equal(maskPii('010-\u200b1234-5678').text, '010-****-****');
+});
+test('2026-12-23 같은 진짜 날짜는 그대로, 계좌·전화는 계속 가린다', async () => {
+  const { maskRich, maskPii } = await import('../src/talk/app/safety.ts');
+  assert.equal(maskPii('2026-12-23에 만나요').text, '2026-12-23에 만나요'); assert.equal(maskPii('1999-02-28').found, false);
+  assert.equal(maskPii('2026-02-30').found, true); assert.equal(maskPii('2026-13-01').found, true);
+  assert.equal(maskPii('110-123-456789').found, true); assert.equal(maskPii('3333-01-1234567').found, true); assert.equal(maskPii('010-1234-5678').found, true);
+  assert.equal(richText(maskRich(readRich([{ runs: [{ text: '날짜 2026-12-23 계좌 110-123-456789' }] }]))), '날짜 2026-12-23 계좌 ***-***-******');
 });

@@ -22,7 +22,7 @@ export function singPage(): Page {
     let got: MediaStream | null; try { got = await gate.open(() => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } })); } catch { toast('마이크를 켜지 못했어요. 브라우저에서 마이크를 허락해 주세요.', 'err'); return; }
     if (!got) return; const stream = got;
     const ac = new AudioContext(), src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = 2048; src.connect(an);
-    let stopped = false; const stop = () => { stopped = true; stream.getTracks().forEach((x) => x.stop()); void ac.close(); }; stopNow = stop;
+    let stopped = false; const stop = () => { if (stopped) return; stopped = true; stream.getTracks().forEach((x) => x.stop()); if (ac.state !== 'closed') void ac.close().catch(() => {}); }; stopNow = stop;
     const cv = h('canvas', { class: 'sg-graph', width: 640, height: 240, 'aria-hidden': 'true' }) as HTMLCanvasElement, g = cv.getContext('2d')!;
     const now = h('p', { class: 'sg-now', 'aria-live': 'off' }), say = h('p', { class: 'sg-say', 'aria-live': 'polite' }), combo = h('p', { class: 'sg-combo' });
     const stage = h('section', { class: 'sheet sg-stage' }, h('h2', {}, song ? song.title : tr('자유롭게 부르기')), cv, now, combo, say, h('button', { type: 'button', class: 'btn btn--line', onclick: () => { stop(); menu(); } }, '그만하기'));
