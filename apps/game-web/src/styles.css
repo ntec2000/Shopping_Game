@@ -1681,3 +1681,5 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 .date-pick__row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
 .date-pick .select, .date-pick .inp { min-height: 52px; font-size: 1.125rem; }
 .date-pick .select { padding: 0 6px 0 12px; }
+.guide-btn { position: relative; font-weight: 800; font-size: 1.125rem; }
+.guide-btn.is-new::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger, #e5484d); }

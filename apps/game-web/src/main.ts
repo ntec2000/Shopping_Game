@@ -108,6 +108,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/settings') return [route, lazy('설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
     if (TALK && route === '#/notices') return [route, lazy('공지사항', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];
+    if (route === '#/guide') { void import('./ui/guide.ts').then((x) => x.openAllGuides()); history.replaceState(null, '', '#/me'); return resolve('#/me'); }
     if (TALK && route === '#/help') return [route, lazy('도움 요청', () => import('./pages/help.ts').then((x) => x.helpPage()))];
     if (route === '#/my-info') return [route, lazy('개인정보와 약관', () => import('./pages/welcome.ts').then((x) => x.myInfoPage()))];
     if (TALK && route === '#/talk-admin') return [route, lazy('관리자', () => import('./pages/talk-admin.ts').then((x) => x.talkAdminPage()))];

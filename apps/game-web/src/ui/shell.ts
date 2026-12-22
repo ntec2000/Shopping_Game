@@ -94,8 +94,11 @@ export function fillHead(page: Page, route = '') {
   if (page.lead) lead.replaceChildren(page.lead);
   if (page.tools || route) tools.replaceChildren(
     ...(page.tools ?? (route === '#/' ? [pointPill, toolLink('#/inbox', '알림함', icBell)] : [toolLink('#/menu', '전체 메뉴에서 찾기', icSearch)])),
-    ...[fullBtn()].filter((x) => !!x), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
+    ...[fullBtn()].filter((x) => !!x), guideBtn(route), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
 }
+/** 오른쪽 위 이용 가이드. 처음 온 화면이면 점을 찍는다 (내용은 누를 때 받는다) */
+const guideBtn = (_route?: string) => { const route = location.hash.split('?')[0] || '#/'; let s: string[] = []; // 머리 줄을 다시 그릴 때 주소가 안 넘어오기도 해 지금 주소를 본다 try { s = JSON.parse(localStorage.getItem('kkb-guide-seen') ?? '[]'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  return h('button', { class: `icon-btn guide-btn${s.some((k) => k === '#/' ? route === k : route.startsWith(k)) ? '' : ' is-new'}`, type: 'button', 'aria-label': '이용 가이드', onclick: () => void import('./guide.ts').then((x) => x.openGuide(location.hash.split('?')[0] || '#/')) }, '?'); };
 /** 휴대폰 브라우저에서 주소창 없이 꽉 차게. 아이폰 사파리와 바탕화면 아이콘으로 연 앱에는 필요 없어 숨긴다 */
 const fullBtn = () => !installed() && document.fullscreenEnabled && matchMedia('(pointer: coarse)').matches ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': '전체 화면', onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => toast('이 브라우저는 전체 화면을 열 수 없어요. 바탕화면에 아이콘을 만들어 열어 주세요.', 'err')) }, raw('⛶')) : null;
 /** 시안의 제목 아래 한 줄 */
@@ -116,7 +119,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const tab = TALK && !!HEADS[route];
   const top = tab ? tabHead(page, route) : h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
-    title, h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
+    title, guideBtn(route), h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()), TALK ? null : langBtn, soundBtn, pointPill);
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }),
     ...(talkOnly() ? ONLY_TABS : TABS.filter(([href]) => routeOn(href))).map(([href, label, ic, re]) => {
