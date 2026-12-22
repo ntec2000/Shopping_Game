@@ -123,6 +123,17 @@ function shopForm(s: Shop | null, can: readonly string[], done: () => void, seed
       toast(r.status === 'APPROVED' ? '가게를 저장했어요.' : '신청했어요. 관리자가 확인하면 열려요.'); done();
     }));
 }
+/** 할인 규칙 한곳 보기: 지금 걸린 할인권·할인 값·타임딜·많이 살 때 할인을 한 표로. 고치기는 각 자리에서 */
+function discountRules(s: Shop, items: readonly Product[]): HTMLElement | null {
+  const now = Date.now(), day = (ms: number) => new Date(ms).toLocaleDateString(), rows: [string, string, string][] = [
+    ...s.coupons.filter((c) => c.until > now).map((c) => [tr('할인권'), c.title, `${c.pct ? `${c.pct}%` : fmtWon(c.off)}${c.min ? ` · ${fmtWon(c.min)}${tr('부터')}` : ''} · ~${day(c.until)}`] as [string, string, string]),
+    ...items.filter((p) => p.sale && p.sale < p.price).map((p) => [tr('할인 값'), p.name, `${fmtWon(p.price)} → ${fmtWon(p.sale)}`] as [string, string, string]),
+    ...items.filter((p) => p.deal && p.deal.until > now).map((p) => [tr('타임딜'), p.name, `${fmtWon(p.deal!.price)} · ~${new Date(p.deal!.until).toLocaleString()}`] as [string, string, string]),
+    ...items.flatMap((p) => (p.bulk ?? []).map((b) => [tr('많이 살 때'), p.name, tr('{0}개부터 한 개에 {1} 덜').replace('{0}', String(b.from)).replace('{1}', fmtWon(b.off))] as [string, string, string]))];
+  if (!rows.length) return null;
+  return h('section', { class: 'sheet' }, h('h3', {}, '지금 걸린 할인'), h('p', { class: 'muted' }, '할인이 겹치면 할인 값·타임딜·많이 살 때 할인이 먼저 붙고, 할인권은 주문 금액에서 한 장만 빼요.'),
+    h('table', { class: 'ka-rep' }, h('thead', {}, h('tr', {}, h('th', {}, '종류'), h('th', {}, '이름'), h('th', {}, '내용'))), h('tbody', {}, ...rows.map(([k, n, v]) => h('tr', {}, h('td', {}, k), h('td', {}, raw(n)), h('td', {}, raw(v)))))));
+}
 function couponForm(s: Shop, kinds: boolean, done: () => void, shops: readonly Shop[] = []) {
   const mates = featureOn('partnercoupon') ? shops.filter((o) => (s.partners ?? []).includes(o.id) && (o.partners ?? []).includes(s.id)) : [], partner = h('select', { class: 'inp' }, ...mates.map((o) => h('option', { value: o.id }, raw(o.name)))) as HTMLSelectElement, partnerRow = field('어느 제휴 가게 손님에게', partner);
   const title = inp('이름 (예: 첫 주문 할인)', '', { maxlength: 30 }), kind = pickOne('할인 방법', [['off', '원 할인'], ['pct', '% 할인']], 'off'), amount = inp('얼마나', '', { type: 'number', min: 1 }), min = inp('얼마부터 (원)', '', { type: 'number', min: 0 }), max = inp('최대 할인 (원)', '', { type: 'number', min: 0 }), days = inp('며칠 동안', 30, { type: 'number', min: 1, max: 365 });
@@ -178,7 +189,7 @@ export function mallSellerPage(): Page {
       h('ul', { class: 'od-lines' }, ...o.lines.map((l) => h('li', {}, h('span', {}, raw(`${l.name} × ${l.qty}`)), h('b', { class: 'num' }, fmtWon(l.sum))))), o.memo ? h('p', { class: 'ml-say' }, raw(o.memo)) : null, h('b', { class: 'num' }, `받을 돈 ${fmtWon(o.total)}`),
       o.shipping ? shipView('shop', o, again) : h('div', { class: 'ml-qty' }, ...(NEXT[o.status] ?? []).map(([a, label], i) => btn(label, i ? 'btn--ghost' : '', async () => { if (i && !confirm(`${tr(label)}. ${tr('되돌릴 수 없어요.')}`)) return; await mall.move(o.id, a); again(); }))), alerts ? partialButton(o, s, again) : null)), d.orders.length ? null : h('p', { class: 'muted' }, '아직 주문이 없어요.')];
     const asks = () => [...d.asks.map((a) => { const t = area('답 쓰기', a.answer, 500, 2); return h('section', { class: 'sheet' }, h('b', {}, raw(d.products.find((p) => p.id === a.productId)?.name ?? '')), h('p', {}, raw(a.text)), t, btn('답 올리기', 'btn--ghost', async () => { if (!t.value.trim()) throw new Error('답을 적어 주세요.'); await mall.answer(a.id, t.value.trim()); again(); })); }), d.asks.length ? null : h('p', { class: 'muted' }, '들어온 문의가 없어요.')];
-    const body = tab === 'items' ? items() : tab === 'orders' ? orders() : tab === 'asks' ? asks() : tab === 'sales' && alerts ? [salesTab()] : tab === 'ads' ? [keywordAds(), featureOn('adslots') ? slotBoard() : null] : [couponForm(s, !!alerts, again, shops), shopForm(s, can, again, {}, shops)];
+    const body = tab === 'items' ? items() : tab === 'orders' ? orders() : tab === 'asks' ? asks() : tab === 'sales' && alerts ? [salesTab()] : tab === 'ads' ? [keywordAds(), featureOn('adslots') ? slotBoard() : null] : [discountRules(s, d.products), couponForm(s, !!alerts, again, shops), shopForm(s, can, again, {}, shops)];
     set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 이 기기에만 저장돼요.') : null, s.status === 'APPROVED' ? null : h('p', { class: 'notice' }, s.status === 'PENDING' ? '관리자가 가게를 확인하고 있어요. 상품은 미리 만들어 둘 수 있어요.' : '가게를 열지 못했어요. 관리자에게 물어보세요.', s.note ? raw(` ${s.note}`) : null),
       h('div', { class: 'ml-h' }, h('h2', {}, raw(s.name)), h('a', { class: 'btn btn--ghost btn--sm', href: `#/mall?shop=${encodeURIComponent(s.id)}` }, '손님 화면')), alerts ? alertBox(alerts, d, (t) => { tab = t; again(); }) : null, h('div', { class: 'clk-tabs', role: 'tablist' }, ...tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; again(); } }, label))), ...body);
   }

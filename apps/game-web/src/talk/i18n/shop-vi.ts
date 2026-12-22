@@ -10809,4 +10809,9 @@ export const shopVi: Record<string, string> = {
   "묶어 둘 수 (진열·예약분, 팔지 않아요)": "Số lượng giữ lại (trưng bày·đặt trước, không bán)",
   "장소별 재고 (선택)": "Tồn kho theo địa điểm (tùy chọn)",
   "옵션이 없는 상품만 쓸 수 있어요. 적으면 재고는 장소 수량의 합이 되고, 주문은 위 장소부터 빼요. 취소·반품은 첫 장소로 돌아와요.": "Chỉ dùng cho sản phẩm không có tùy chọn. Tồn kho là tổng các địa điểm, đơn hàng trừ từ địa điểm trên cùng trước. Hủy và trả hàng trở về địa điểm đầu tiên.",
+  "부터": "trở lên",
+  "할인 값": "Giá giảm",
+  "많이 살 때": "Mua nhiều",
+  "지금 걸린 할인": "Giảm giá đang áp dụng",
+  "할인이 겹치면 할인 값·타임딜·많이 살 때 할인이 먼저 붙고, 할인권은 주문 금액에서 한 장만 빼요.": "Khi giảm giá trùng nhau, giá giảm, deal giờ vàng và giảm khi mua nhiều được áp trước, rồi trừ một phiếu giảm giá trên tổng đơn.",
 };

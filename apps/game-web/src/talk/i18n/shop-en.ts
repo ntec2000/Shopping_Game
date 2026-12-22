@@ -9973,4 +9973,9 @@ export const shopEn: Record<string, string> = {
   "묶어 둘 수 (진열·예약분, 팔지 않아요)": "Units to hold (display or reserved, not for sale)",
   "장소별 재고 (선택)": "Stock by place (optional)",
   "옵션이 없는 상품만 쓸 수 있어요. 적으면 재고는 장소 수량의 합이 되고, 주문은 위 장소부터 빼요. 취소·반품은 첫 장소로 돌아와요.": "Only for products without options. Stock becomes the total of all places, and orders take from the top place first. Cancellations and returns go back to the first place.",
+  "부터": "and up",
+  "할인 값": "Sale price",
+  "많이 살 때": "Quantity",
+  "지금 걸린 할인": "Active discounts",
+  "할인이 겹치면 할인 값·타임딜·많이 살 때 할인이 먼저 붙고, 할인권은 주문 금액에서 한 장만 빼요.": "When discounts overlap, the sale price, time deal and quantity discount apply first, then one coupon comes off the order total.",
 };

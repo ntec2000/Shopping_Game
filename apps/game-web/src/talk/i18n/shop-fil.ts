@@ -10809,4 +10809,9 @@ export const shopFil: Record<string, string> = {
   "묶어 둘 수 (진열·예약분, 팔지 않아요)": "Bilang na itatabi (display o reserved, hindi ibebenta)",
   "장소별 재고 (선택)": "Stock ayon sa lugar (opsyonal)",
   "옵션이 없는 상품만 쓸 수 있어요. 적으면 재고는 장소 수량의 합이 되고, 주문은 위 장소부터 빼요. 취소·반품은 첫 장소로 돌아와요.": "Para lang sa produktong walang opsyon. Ang stock ay kabuuan ng lahat ng lugar, at kinukuha muna ang order sa unang lugar sa itaas. Bumabalik sa unang lugar ang kanselasyon at return.",
+  "부터": "pataas",
+  "할인 값": "Presyong sale",
+  "많이 살 때": "Maramihan",
+  "지금 걸린 할인": "Mga aktibong diskwento",
+  "할인이 겹치면 할인 값·타임딜·많이 살 때 할인이 먼저 붙고, 할인권은 주문 금액에서 한 장만 빼요.": "Kapag nagsabay ang mga diskwento, nauuna ang sale price, time deal at diskwento sa maramihan, saka ibabawas ang isang kupon sa kabuuan ng order.",
 };
