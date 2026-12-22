@@ -1,3 +1,4 @@
+import { emoji3d } from '../ui/emoji3d.ts';
 import { play } from '../ui/sfx.ts';
 /** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로 (모두 기기 안에서 계산, 재미로 보는 풀이) */
 import { h, tr } from '../ui/dom.ts';
@@ -145,7 +146,7 @@ export function fortuneSubPage(kind: string): Page {
 
   function iching(): Node {
     const lines: number[] = [];
-    const stage = h('div', { class: 'ic-stage' });
+    const stage = h('div', { class: 'ic-stage' }, h('span', { class: 'ic-ready', 'aria-hidden': 'true' }, emoji3d('🪙', 44), emoji3d('🪙', 52), emoji3d('🪙', 44))); // 던지기 전: 빈 상자 대신 동전 세 개
     const coins = h('p', { class: 'ic-coins', 'aria-live': 'polite' });
     const res = h('div', {});
     const btn = h('button', { class: 'btn btn--block', type: 'button' }, '동전 세 개 던지기 (1/6)');

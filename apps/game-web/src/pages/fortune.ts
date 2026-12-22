@@ -9,7 +9,7 @@ import { loadStores } from './play.ts';
 const readBirth = (): Birth | null => readProfile();
 export const FORTUNE_MENU: [string, string, string, string][] = [ // 경로, 그림, 이름, 설명
   ['saju', '☯️', '사주·명리', '네 기둥과 오행'], ['tojeong', '📜', '토정비결', '올해 열두 달'], ['match', '💞', '궁합', '두 사람 비교'],
-  ['name', '🖋️', '성명학', '한자 획수 풀이'], ['iching', '䷀', '주역', '동전 던져 괘 뽑기'], ['star', '♌', '별자리', '오늘의 별자리'], ['tarot', '🃏', '타로', '카드 석 장'],
+  ['name', '🖋️', '성명학', '한자 획수 풀이'], ['iching', '🪙', '주역', '동전 던져 괘 뽑기'], ['star', '♌', '별자리', '오늘의 별자리'], ['tarot', '🃏', '타로', '카드 석 장'],
 ];
 export function fortuneMenu(active?: string) {
   return h('nav', { class: 'ft-menu', 'aria-label': '운세 메뉴' },
