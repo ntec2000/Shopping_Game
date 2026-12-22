@@ -10816,4 +10816,6 @@ export const shopVi: Record<string, string> = {
   "할인이 겹치면 할인 값·타임딜·많이 살 때 할인이 먼저 붙고, 할인권은 주문 금액에서 한 장만 빼요.": "Khi giảm giá trùng nhau, giá giảm, deal giờ vàng và giảm khi mua nhiều được áp trước, rồi trừ một phiếu giảm giá trên tổng đơn.",
   "받을 매장": "Cửa hàng nhận",
   "어디든 (가게가 정해요)": "Bất kỳ (cửa hàng quyết định)",
+  "{0}/{1}줄 처리했어요": "Đã xử lý {0}/{1} dòng",
+  "지난번에 하던 표를 마쳤어요. 이번 표를 다시 올려 주세요.": "Đã xử lý xong bảng lần trước. Vui lòng tải lại bảng lần này.",
 };

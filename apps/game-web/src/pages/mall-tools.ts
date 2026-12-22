@@ -1,4 +1,6 @@
 /** 내 가게의 살림: 알림, 매출, 표로 한꺼번에, 주문 일부 취소. 서버(0040)가 있을 때만 부른다 */
+import { api } from '../api/index.ts';
+import { featureOn } from '../ui/features.ts';
 import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { openModal } from '../ui/modal.ts';
@@ -36,7 +38,17 @@ export function salesTab(): HTMLElement {
 }
 
 /** 표를 골라 줄마다 살핀 뒤, 넣을 줄 수를 보여 주고 보낸다. 받지 않은 줄은 까닭을 남긴다 */
-function upload<T extends { row: number }>(title: string, note: string, read: (text: string) => { ok: T[]; bad: Bad[] }, send: (list: T[]) => Promise<BulkRow[]>, again: () => void) {
+/** 표 줄 보내기: 일 줄이 켜져 있으면 2,000줄까지 받아 두고 50줄씩 진행을 보여 주며 처리한다. 화면을 닫으면 멈추고, 다시 올리면 하던 일부터 마친다 */
+async function sendRows(type: 'items' | 'shipments', rows: object[], tick: (t: string) => void): Promise<BulkRow[]> {
+  if (!featureOn('malljobs')) return (await mall.bulk(type, rows)).rows;
+  type Job = { id: string; total: number; done: number; failed: { row: number; code: string }[]; state: string };
+  const { jobs } = await api.raw<{ jobs: Job[] }>('GET', '/v1/mall/jobs'); let j = jobs.find((x) => x.state === 'running');
+  const mine = !j; if (!j) j = await api.raw<Job>('POST', '/v1/mall/jobs', { type, rows });
+  while (j.state === 'running') { tick(tr('{0}/{1}줄 처리했어요').replace('{0}', String(j.done)).replace('{1}', String(j.total))); j = await api.raw<Job>('POST', `/v1/mall/jobs/${j.id}/step`, {}); }
+  if (!mine) { toast('지난번에 하던 표를 마쳤어요. 이번 표를 다시 올려 주세요.'); return []; }
+  const bad = new Map(j.failed.map((f) => [f.row, f.code])); return rows.map((_, i) => bad.has(i + 1) ? { row: i + 1, ok: false, code: bad.get(i + 1) } : { row: i + 1, ok: true });
+}
+function upload<T extends { row: number }>(title: string, note: string, read: (text: string) => { ok: T[]; bad: Bad[] }, send: (list: T[], tick: (t: string) => void) => Promise<BulkRow[]>, again: () => void) {
   const file = h('input', { type: 'file', accept: '.csv,text/csv', class: 'inp', 'aria-label': title }), out = h('div', { role: 'status' });
   const list = (bad: Bad[]) => bad.length ? h('ul', { class: 'pe-bad' }, ...bad.slice(0, 50).map((b) => h('li', {}, `${b.row}번째 줄: ${tr(b.why)}`))) : null;
   file.onchange = () => void (async () => {
@@ -44,7 +56,7 @@ function upload<T extends { row: number }>(title: string, note: string, read: (t
     try {
       const got = read(decodeCsv(await f.arrayBuffer()));
       set(out, list(got.bad), got.ok.length ? btn(`${got.ok.length}줄 넣기`, 'btn--block', async () => {
-        const res = await send(got.ok), bad = res.flatMap((r) => r.ok ? [] : [{ row: got.ok[r.row - 1]?.row ?? r.row, why: CODES[r.code ?? ''] ?? '서버가 받지 않았어요. 이 줄을 다시 확인해 주세요.' }]);
+        const res = await send(got.ok, (t) => set(out, h('p', { role: 'status' }, t))), bad = res.flatMap((r) => r.ok ? [] : [{ row: got.ok[r.row - 1]?.row ?? r.row, why: CODES[r.code ?? ''] ?? '서버가 받지 않았어요. 이 줄을 다시 확인해 주세요.' }]);
         file.value = ''; set(out, h('p', {}, `${res.length - bad.length}줄을 넣었어요.`), list(bad)); again();
       }) : h('p', { class: 'muted' }, '넣을 수 있는 줄이 없어요.'));
     } catch (e) { set(out, h('p', { class: 'ml-bad' }, raw(tr((e as Error).message)))); }
@@ -52,9 +64,9 @@ function upload<T extends { row: number }>(title: string, note: string, read: (t
   return openModal(h('div', { class: 'sheet' }, h('h2', {}, title), h('p', { class: 'muted' }, note), file, out), { label: title });
 }
 export const itemTools = (d: Mine, again: () => void) => h('div', { class: 'ml-qty' }, btn('상품 표 받기', 'btn--ghost btn--sm', () => down(tr('상품'), itemRows(d.products))),
-  btn('상품 표 올리기', 'btn--ghost btn--sm', () => { upload('상품 표 올리기', '상품 표를 받아 고친 뒤 올려 주세요. 번호가 있는 줄은 그 상품을 고치고, 번호를 비운 줄은 임시 저장 상품으로 만들어요. 옵션이 있는 상품의 재고는 상품 고치기에서 바꿔요.', (t) => readItems(t, d.products), async (l) => (await mall.bulk('items', l.map((x) => x.item))).rows, again); }));
+  btn('상품 표 올리기', 'btn--ghost btn--sm', () => { upload('상품 표 올리기', '상품 표를 받아 고친 뒤 올려 주세요. 번호가 있는 줄은 그 상품을 고치고, 번호를 비운 줄은 임시 저장 상품으로 만들어요. 옵션이 있는 상품의 재고는 상품 고치기에서 바꿔요.', (t) => readItems(t, d.products), async (l, tick) => sendRows('items', l.map((x) => x.item), tick), again); }));
 export const orderTools = (d: Mine, again: () => void, ships: boolean) => h('div', { class: 'ml-qty' }, btn('주문 표 받기', 'btn--ghost btn--sm', () => down(tr('주문'), heads(orderRows(d.orders, Object.fromEntries(Object.entries(ORDER_STATUS).map(([k, v]) => [k, tr(v)])))))),
-  ...(ships ? [btn('보낼 주문 표 받기', 'btn--ghost btn--sm', () => down(tr('송장'), shipRows(d.orders))), btn('송장 표 올리기', 'btn--ghost btn--sm', () => { upload('송장 표 올리기', '보낼 주문 표를 받아 택배사와 송장번호를 적어 올려 주세요. 엑셀에서는 송장번호 칸을 글자로 바꾼 뒤 적어 주세요.', (t) => readShips(t, d.orders), async (l) => (await mall.bulk('shipments', l.map(({ id, carrier, no }) => ({ id, carrier, no })))).rows, again); })] : []));
+  ...(ships ? [btn('보낼 주문 표 받기', 'btn--ghost btn--sm', () => down(tr('송장'), shipRows(d.orders))), btn('송장 표 올리기', 'btn--ghost btn--sm', () => { upload('송장 표 올리기', '보낼 주문 표를 받아 택배사와 송장번호를 적어 올려 주세요. 엑셀에서는 송장번호 칸을 글자로 바꾼 뒤 적어 주세요.', (t) => readShips(t, d.orders), async (l, tick) => sendRows('shipments', l.map(({ id, carrier, no }) => ({ id, carrier, no })), tick), again); })] : []));
 
 export function partialButton(o: MallOrder, shop: Shop, again: () => void): HTMLElement | null {
   if (!['placed', 'accepted'].includes(o.status) || o.lines.some((l) => typeof l.key !== 'string') || (o.lines.length === 1 && o.lines[0]!.qty < 2)) return null;

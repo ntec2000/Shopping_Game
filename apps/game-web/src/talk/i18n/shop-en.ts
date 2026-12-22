@@ -9980,4 +9980,6 @@ export const shopEn: Record<string, string> = {
   "할인이 겹치면 할인 값·타임딜·많이 살 때 할인이 먼저 붙고, 할인권은 주문 금액에서 한 장만 빼요.": "When discounts overlap, the sale price, time deal and quantity discount apply first, then one coupon comes off the order total.",
   "받을 매장": "Pickup store",
   "어디든 (가게가 정해요)": "Any (the shop decides)",
+  "{0}/{1}줄 처리했어요": "Processed {0}/{1} rows",
+  "지난번에 하던 표를 마쳤어요. 이번 표를 다시 올려 주세요.": "Finished the table from last time. Please upload this table again.",
 };
