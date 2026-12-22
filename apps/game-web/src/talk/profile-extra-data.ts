@@ -28,6 +28,7 @@ export async function savePublicProfile(c: MatrixClient, content: Record<string,
   // 꾸미기를 함께 주지 않은 저장(생일, 링크)은 꾸미기를 그대로 둔다
   const src = obj(content.look ?? obj(c.me?.extra).look), at = src.at;
   if (Object.keys(src).length) Object.assign(value, { look: { ...readLook(src), ...(typeof at === 'number' && Number.isSafeInteger(at) && { at }) } });
+  if ((content.nosuggest ?? obj(c.me?.extra).nosuggest) === true) Object.assign(value, { nosuggest: true }); // 추천 친구에 나를 보이지 않기
   await c.setProfileExtra(value);
   await c.setAccount(PUBLIC_PROFILE, value);
   await c.setStatus('');

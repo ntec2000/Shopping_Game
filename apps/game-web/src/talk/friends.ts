@@ -1,11 +1,12 @@
 /** 친구·차단 목록 읽고 쓰기 (내 계정 설정) */
-import { addFriend, block, FRIENDS, type FriendsData } from './kit/contacts.ts';
+import { addFriend, block, FRIENDS, isUserId, type FriendsData } from './kit/contacts.ts';
 import { others, roomTitle, type MatrixClient, type Room } from './matrix.ts';
 
 const IGNORED = 'm.ignored_user_list';
 export const friendsOf = (c: MatrixClient): FriendsData => {
-  const f = (c.account.get(FRIENDS) as { friends?: unknown } | undefined)?.friends;
-  return { friends: f && typeof f === 'object' ? f as FriendsData['friends'] : {} };
+  const v = c.account.get(FRIENDS) as { friends?: unknown; gone?: unknown; skip?: unknown } | undefined, f = v?.friends;
+  const gone = Object.fromEntries(Object.entries(v?.gone && typeof v.gone === 'object' ? v.gone : {}).filter(([id, t]) => isUserId(id) && typeof t === 'number'));
+  return { friends: f && typeof f === 'object' ? f as FriendsData['friends'] : {}, gone, skip: Array.isArray(v?.skip) ? v.skip.filter((x): x is string => typeof x === 'string' && isUserId(x)) : [] };
 };
 export const blockedOf = (c: MatrixClient) => Object.keys((c.account.get(IGNORED)?.ignored_users as object | undefined) ?? {});
 /** 내가 저장한 이름. 친구가 아니거나 정하지 않았으면 빈 글 */

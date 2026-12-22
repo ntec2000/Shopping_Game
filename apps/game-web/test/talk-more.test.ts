@@ -62,3 +62,11 @@ test('음성·위치·이모티콘', () => {
   assert.equal(stickerContent({ id: 'a', body: '하이', url: 'mxc://x/s', w: 128, h: 128 }).info.w, 128);
   assert.deepEqual(recentStickers(['a', 'b'], 'b'), ['b', 'a']);
 });
+import { removeFriend as rmF, skipSuggest as skipS, addFriend as addF } from '../src/talk/kit/contacts.ts';
+test('친구 지우기는 다시 추가 칸에 남고, 다시 추가하면 빠진다. 추천 숨기기는 겹치지 않는다', () => {
+  let d = addF(undefined, '@kim:talk.x', 1); d = rmF(d, '@kim:talk.x', 9);
+  assert.deepEqual(d.gone, { '@kim:talk.x': 9 }); assert.equal(d.friends['@kim:talk.x'], undefined);
+  d = addF(d, '@kim:talk.x', 10); assert.deepEqual(d.gone, {});
+  d = skipS(skipS(d, '@lee:talk.x'), '@lee:talk.x'); assert.deepEqual(d.skip, ['@lee:talk.x']);
+  assert.equal(rmF(d, '@nobody:talk.x', 11), d); // 친구가 아니면 그대로
+});

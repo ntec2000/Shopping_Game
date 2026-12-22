@@ -10,13 +10,13 @@ import { repairedDays, streak } from './world-wire.ts';
 import { actBtn } from './session.ts';
 
 /** 같은 방이나 모임에 함께 있는 사람 가운데 겹치는 곳이 많은 순서. 연락처는 쓰지 않는다 */
-export function maybeFriends(c: MatrixClient) {
-  const me = c.session.userId, friends = Object.keys(friendsOf(c).friends), seen = new Map<string, { friendsOf: Set<string>; spaces: string[] }>();
+export function maybeFriends(c: MatrixClient, n = 5) {
+  const me = c.session.userId, d = friendsOf(c), friends = Object.keys(d.friends), seen = new Map<string, { friendsOf: Set<string>; spaces: string[] }>();
   for (const r of c.rooms.values()) {
     const list = others(r, me); if (r.invite || list.length < 2 || list.length > 200) continue;
     for (const id of list) { const x = seen.get(id) ?? { friendsOf: new Set<string>(), spaces: [] }; x.spaces.push(r.id); for (const o of list) if (o !== id) x.friendsOf.add(o); seen.set(id, x); }
   }
-  return suggestFriends({ id: me, friends, spaces: [...c.rooms.keys()], blocked: blockedOf(c), dismissed: [] }, [...seen].map(([id, x]) => ({ id, friendsOf: [...x.friendsOf], spaces: x.spaces }))).slice(0, 5)
+  return suggestFriends({ id: me, friends, spaces: [...c.rooms.keys()], blocked: blockedOf(c), dismissed: [...(d.skip ?? []), ...Object.keys(d.gone ?? {})] }, [...seen].map(([id, x]) => ({ id, friendsOf: [...x.friendsOf], spaces: x.spaces }))).slice(0, n)
     .map((x) => ({ id: x.id, why: x.mutual ? `함께 아는 친구 ${x.mutual}명` : `함께 있는 모임 ${seen.get(x.id)!.spaces.length}곳` }));
 }
 

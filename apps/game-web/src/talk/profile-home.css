@@ -58,3 +58,10 @@ button.ph-stick { pointer-events: auto; touch-action: none; cursor: grab; }
 .ph-makes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .ph-make { display: grid; gap: 4px; padding: 0 0 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ph-make:disabled { cursor: default; opacity: .6; }
 .ph-make__art { display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: 16px; background: linear-gradient(160deg, #f3f9d2, #e8f3fb); font-size: 3rem; } .ph-make small { color: var(--ink-3); }
 .ph-bg::before { content: ''; position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / var(--dim, 0)); } .ph-bg { overflow: hidden; }
+/* 추천 친구 위 가게 톡 가로 줄 */
+.k-chan__head { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; }
+.k-chan__head a { color: inherit; font-size: .875rem; min-height: 44px; display: inline-flex; align-items: center; }
+.k-chan__row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+.k-chan__card { flex: none; width: 132px; scroll-snap-align: start; display: grid; justify-items: start; gap: 4px; padding: 12px; border: 1px solid #e5e5e5; border-radius: 14px; color: inherit; text-decoration: none; background: #fff; }
+.k-chan__card small { color: #555; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.k-chan__card .btn { margin-top: 4px; }

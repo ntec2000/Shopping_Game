@@ -55,7 +55,7 @@ export const WEEK = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const OPEN = { open: '영업 중', shut: '영업이 끝났어요', off: '오늘은 쉬는 날이에요' } as const;
 
 /** 아직 단골이 아닌 공개 가게. 서버가 준 값은 모양을 다시 확인한다 */
-async function findShops(c: MatrixClient, text: string, since: string): Promise<{ list: View[]; next: string }> {
+export async function findShops(c: MatrixClient, text: string, since: string): Promise<{ list: View[]; next: string }> {
   const r = record(await c.call('POST', '/publicRooms', { limit: 20, ...(since && { since }), filter: { room_types: [SHOP], ...(text && { generic_search_term: text }) } }));
   const rows = (Array.isArray(r.chunk) ? r.chunk : []).map(record).filter((x) => roomId(str(x.room_id, 401)));
   const list = await Promise.all(rows.map(async (x): Promise<View | null> => {
