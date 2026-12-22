@@ -55,18 +55,22 @@ final class Activity
         }
         $this->linked($uid, true);
         $now = null;
+        $game = '';
         $points = (new TodayPoints($this->db, $this->cfg))->amount($act, $body['game'] ?? null, $now);
         if ($ref !== null) {
             $source = "activity:$uid:$act:$ref";
         } else {
             // 자정을 넘어도 마지막 지급부터 60초를 센다.
-            $source = "activity:repeat:$act:$now";
+            $game = $act === 'game' && isset($body['game']) ? $body['game'] . ':' : '';
+            $source = "activity:repeat:$act:$game$now";
             if ($this->db->one(
                 "SELECT 1 FROM kg_reward_ledger WHERE user_id=? AND created_at > FROM_UNIXTIME(? / 1000)
                  AND (source_key LIKE ? OR source_key LIKE ?) LIMIT 1",
                 [$uid, $now - 60000, "activity:repeat:$act:%", "activity:____-__-__:$act"]
             )) $points = 0;
         }
+        // 게임은 같은 게임 하루 3판까지 그날 값, 그다음은 1P
+        if ($points > 1 && $ref === null && $game !== '' && (int) $this->db->one("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id=? AND source_key LIKE ? AND created_at >= DATE_SUB(?, INTERVAL 9 HOUR)", [$uid, "activity:repeat:game:$game%", Db::kstDay($now) . ' 00:00:00'])['n'] >= 3) $points = 1;
         $got = $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', $source, $now);
         return $this->paid($uid, $got);
     }

@@ -9,7 +9,9 @@ use Kkb\Http\ApiError;
 /** 회원과 승패에 관계없이 한국 날짜마다 한 번 확정한다. */
 final class TodayPoints
 {
-    public const CASINO = ['roulette', 'slot', 'blackjack', 'baccarat', 'vpoker', 'hilo', 'dice', 'keno', 'plinko', 'giftbox'];
+    public const CASINO = ['roulette', 'slot', 'blackjack', 'baccarat', 'vpoker', 'hilo', 'dice', 'keno', 'plinko', 'giftbox', 'holdem']; // 홀덤도 카지노 모양이라 포인트 없음
+    /** 오늘의 게임: 날마다 고른 게임 몇 개는 그 게임의 최대값(30P) */
+    public const TODAY_GAMES = 3;
 
     public function __construct(private readonly Db $db, private readonly Config $cfg) {}
 
@@ -37,7 +39,7 @@ final class TodayPoints
     private function defaults(): array
     {
         return ['hotCount'=>3, 'hotMin'=>2, 'hotMax'=>3,
-            'items'=>array_map(fn ($item) => $item + ['min'=>30, 'max'=>30], self::catalog())];
+            'items'=>array_map(fn ($item) => $item + (str_starts_with($item['id'], 'game:') ? ['min'=>3, 'max'=>30] : ['min'=>30, 'max'=>30]), self::catalog())];
     }
 
     private function rules(?string $day = null): array
@@ -77,7 +79,12 @@ final class TodayPoints
                 $previous = (new \DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
                 $oldHot = array_column($this->db->all('SELECT id FROM kg_today_points WHERE day=? AND hot=1', [$previous]), 'id');
                 $fixed = array_column(self::rows($this->db->all('SELECT id, points, hot FROM kg_today_points_fixed WHERE day=?', [$day])), null, 'id');
-                $candidates = array_values(array_filter(array_column($rules['items'], 'id'), fn ($id) => !in_array($id, $oldHot, true) && !isset($fixed[$id])));
+                // 게임은 두 배 대상이 아니다(오늘의 게임이 따로 있다)
+                $isGame = fn ($id) => str_starts_with($id, 'game:');
+                $candidates = array_values(array_filter(array_column($rules['items'], 'id'), fn ($id) => !$isGame($id) && !in_array($id, $oldHot, true) && !isset($fixed[$id])));
+                $games = array_values(array_filter(array_column($rules['items'], 'id'), fn ($id) => $isGame($id) && !in_array(substr($id, 5), self::CASINO, true) && !in_array($id, $oldHot, true) && !isset($fixed[$id])));
+                $todayGames = [];
+                while (count($todayGames) < self::TODAY_GAMES && $games) { $i = random_int(0, count($games) - 1); $todayGames[$games[$i]] = true; array_splice($games, $i, 1); }
                 $hot = [];
                 $count = max(0, $rules['hotCount'] - count(array_filter($fixed, fn ($r) => $r['hot'])));
                 while (count($hot) < $count && $candidates) {
@@ -87,8 +94,8 @@ final class TodayPoints
                 }
                 foreach ($rules['items'] as $item) {
                     $id = $item['id'];
-                    $isHot = $fixed[$id]['hot'] ?? isset($hot[$id]);
-                    $points = isset($fixed[$id]) ? $fixed[$id]['points'] : random_int($item['min'], $item['max']) * ($isHot ? random_int($rules['hotMin'], $rules['hotMax']) : 1);
+                    $isHot = $fixed[$id]['hot'] ?? (isset($hot[$id]) || isset($todayGames[$id]));
+                    $points = isset($fixed[$id]) ? $fixed[$id]['points'] : (isset($todayGames[$id]) ? $item['max'] : random_int($item['min'], $item['max']) * ($isHot ? random_int($rules['hotMin'], $rules['hotMax']) : 1));
                     $this->db->run('INSERT INTO kg_today_points (day,id,points,hot) VALUES (?,?,?,?)', [$day,$id,$points,(int)$isHot]);
                 }
                 $this->db->run('UPDATE kg_today_points_days SET generated=1 WHERE day=?', [$day]);

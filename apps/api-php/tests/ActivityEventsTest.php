@@ -39,5 +39,9 @@ $hot = array_values(array_filter($act->events($a)['rows'], fn ($x) => $x['hot'])
 $check(count($hot) === 3 && $hot[0]['points'] === 2 * Config::DEFAULTS['events'][$hot[0]['id']], '날마다 3가지는 두 배');
 $check($act->events($b)['rows'] === $act->events($a)['rows'], '두 배 활동은 누구에게나 같다');
 $check(($act->event($a, ['kind' => $hot[0]['id'] === 'profile' ? $hot[1]['id'] : $hot[0]['id'], 'ref' => $ref()])['credited'] ?? 0) > 0, '두 배 활동 받기');
+$g = $user(); $won = [];
+for ($i = 0; $i < 4; $i++) { $won[] = $act->claim($g, ['act' => 'game', 'game' => 'snake'])['credited']; $db->run('UPDATE kg_reward_ledger SET created_at = DATE_SUB(created_at, INTERVAL 2 MINUTE) WHERE user_id = ?', [$g]); }
+$check($won[0] > 1 && $won[0] === $won[2] && $won[3] === 1, '같은 게임은 하루 3판까지 그날 값, 그다음 1P ' . json_encode($won));
+$check($act->claim($g, ['act' => 'game', 'game' => 'holdem'])['credited'] === 0, '홀덤은 카지노 모양이라 0P');
 echo "activity events: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

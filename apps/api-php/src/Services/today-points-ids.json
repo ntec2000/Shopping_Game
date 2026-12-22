@@ -228,10 +228,6 @@
 "name": "맞고"
 },
 {
-"id": "game:holdem",
-"name": "텍사스 홀덤"
-},
-{
 "id": "game:chess",
 "name": "체스"
 }
