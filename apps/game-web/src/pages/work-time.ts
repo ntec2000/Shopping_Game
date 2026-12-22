@@ -15,6 +15,12 @@ export interface Ctx { c: MatrixClient; r: Room; me: string; boss: boolean; all:
 const fmt = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', ...o }).format(t);
 const dayName = (t: number) => fmt(t, { month: 'long', day: 'numeric', weekday: 'short' }), clock = (t: number) => fmt(t, { hour: 'numeric', minute: '2-digit' });
 const noon = (day: number) => day * 86_400_000 + 3 * 3_600_000, long = (ms: number) => `${Math.floor(ms / 3_600_000)}시간 ${Math.floor(ms / 60_000) % 60}분`;
+/** 근태 카드만 따로 담아 인쇄한다(위아래 메뉴·단추는 찍히지 않게). 인쇄 창이 닫히면 치운다 */
+function printCards() {
+  const box = h('div', { class: 'wk-print' }); for (const d of document.querySelectorAll<HTMLElement>('.wk-sum, .wk-card')) { const x = d.cloneNode(true) as HTMLElement; if (x instanceof HTMLDetailsElement) x.open = true; x.querySelectorAll('button, .btn, input, select').forEach((b) => b.remove()); box.append(x); }
+  document.body.append(box); document.documentElement.classList.add('wk-printing');
+  const done = () => { box.remove(); document.documentElement.classList.remove('wk-printing'); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); print(); setTimeout(done, 60_000);
+}
 const card = (title: string, ...kids: (Node | null)[]) => h('section', { class: 'wk-card' }, h('h3', {}, title), ...kids), note = (t: string) => h('p', { class: 'bd-note' }, t);
 const HOW = { am: '오전 반차', pm: '오후 반차', off: '휴가' }, NOW = { work: '일하는 중', away: '외근 중', absent: '아직 출근 전', leave: '휴가', soon: '근무 예정', done: '퇴근', none: '근무 없음' };
 const time = (label: string, value: string) => h('input', { type: 'time', class: 'inp', 'aria-label': label, value }), date = (label: string) => h('input', { type: 'date', class: 'inp', 'aria-label': label });
@@ -122,7 +128,7 @@ export function clockTab(x: Ctx, code: string, used: () => void): (Node | null)[
     }),
     note('야간은 밤 10시~아침 6시, 휴일은 일요일·공휴일, 연장은 하루 8시간을 넘긴 시간이에요. 급여 계산은 하지 않아요.'),
     note(rest ? '일한 시간은 4시간에 30분, 8시간에 1시간을 쉰 것으로 보고 뺐어요.' : '일한 시간에 쉬는 시간이 들어 있어요.'), note('출퇴근 시각은 서버가 적어요. 이 화면에서 다른 사람의 기록은 관리자에게만 보여요.'),
-    h('div', { class: 'club-row' }, x.r.prev ? action('지난 기록 더 불러오기', () => x.c.older(x.r)) : null, action('인쇄·PDF로 저장', async () => { for (const d of document.querySelectorAll<HTMLDetailsElement>('.wk-card')) d.open = true; print(); }), action('이 달 기록을 표로 저장', async () => {
+    h('div', { class: 'club-row' }, x.r.prev ? action('지난 기록 더 불러오기', () => x.c.older(x.r)) : null, action('인쇄·PDF로 저장', async () => { printCards(); }), action('이 달 기록을 표로 저장', async () => {
       if (!await loadSince(x.c, x.r, from)) throw new KitError('limit', '기록이 많아 다 불러오지 못했어요. 한 번 더 눌러 주세요.');
       const all = x.fresh(), mine = (u: string) => people.includes(u);
       await saveFile(`근무기록-${dateOf(dayOf(from)).slice(0, 7)}.csv`, new Blob([timeCsv(all.filter((y) => y.in >= from && y.in < to && mine(y.user)), { rest, name: x.name, late: (y) => lateOf(y, all, plan(x, y.user), x.leave), early: (y) => earlyOf(y, all, plan(x, y.user), x.leave), leave: x.leave.filter((y) => inMonth(y) && mine(y.by)), over: x.over.filter((y) => inMonth(y) && mine(y.by)) })], { type: 'text/csv' }));

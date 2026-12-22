@@ -18,3 +18,11 @@
 .wk-qr { display: grid; justify-items: center; gap: 12px; } .wk-qr img { width: min(70vw, 320px); height: auto; border-radius: 12px; background: #fff; image-rendering: pixelated; } .wk-qr b { font-size: 1.75rem; letter-spacing: .12em; }
 .wk-dows { grid-template-columns: repeat(4, 1fr); } .wk-dows legend { grid-column: 1 / -1; } .wk-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .wk-month .btn { flex: none; white-space: nowrap; }
+.wk-print { display: none; }
+@media print {
+  html.wk-printing body > *:not(.wk-print) { display: none !important; }
+  html.wk-printing .wk-print { display: grid; gap: 12px; padding: 12mm; }
+  .wk-print .wk-card { break-inside: avoid; border-radius: 8px; }
+  .wk-print .wk-card summary { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; }
+  .wk-print .wk-card summary > :first-child, .wk-print .wk-card summary { white-space: nowrap; }
+}

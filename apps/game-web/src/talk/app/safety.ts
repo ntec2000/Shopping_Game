@@ -56,21 +56,23 @@ const PII: [RegExp, string][] = [
   [/\b\d{2,6}-\d{2,6}-\d{2,8}(-\d{1,4})?\b/g, '***-***-****'],      // 계좌번호 모양
   [/[\w.+-]+@[\w-]+\.[\w.]+/g, '***@***'],                          // 이메일
 ];
+/** 2026-12-23처럼 실제로 있는 날짜(1900~2099년)는 계좌번호로 보지 않는다 */
+const isDate = (m: string) => { const x = /^(19|20)(\d{2})-(\d{2})-(\d{2})$/.exec(m); if (!x) return false; const y = Number(x[1]! + x[2]), mo = Number(x[3]), d = Number(x[4]); return mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate(); };
+const INVISIBLE = /[\u200b-\u200d\ufeff]/g;
 export function maskPii(text: string): { text: string; found: boolean } {
-  let found = false, t = text;
-  for (const [re, rep] of PII) t = t.replace(re, () => { found = true; return rep; });
+  let found = false, t = text.replace(INVISIBLE, '');
+  for (const [re, rep] of PII) t = t.replace(re, (m) => { if (isDate(m)) return m; found = true; return rep; });
   return { text: t, found };
 }
 
 /** 꾸민 글(문단·글 조각)도 가린다. 번호가 여러 조각에 나뉘어 있어도 문단을 이어 붙여 찾고,
  *  같은 길이의 *로 바꿔 조각마다 모양(굵게·색 등)은 그대로 둔다. 보낼 때와 보여 줄 때(이미 올라간 글) 모두 쓴다 */
 export function maskRich<P extends { runs: { text: string }[] }>(ps: readonly P[]): P[] {
-  return ps.map((p) => {
-    const whole = p.runs.map((r) => r.text).join(''); let t = whole;
-    for (const [re] of PII) t = t.replace(re, (m) => m.replace(/[^-@ .]/g, '*'));
-    if (t === whole) return p;
-    let at = 0; return { ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) };
-  });
+  // 문단을 넘어 이어 본다(예전 글은 굵게 한 낱말마다 문단이 나뉘어 있다). 보이지 않는 글자는 지운다
+  const clean = ps.map((p) => ({ ...p, runs: p.runs.map((r) => ({ ...r, text: r.text.replace(INVISIBLE, '') })).filter((r) => r.text) })), whole = clean.map((p) => p.runs.map((r) => r.text).join('')).join('');
+  let t = whole;
+  for (const [re] of PII) t = t.replace(re, (m) => isDate(m) ? m : m.replace(/[^-@ .]/g, '*'));
+  let at = 0; return clean.filter((p) => p.runs.length).map((p) => ({ ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) }));
 }
 
 /* ── 금지 품목·사행성 ── */
