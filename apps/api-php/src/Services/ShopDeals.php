@@ -113,7 +113,7 @@ final class ShopDeals
         return $this->detail($u,$id);
     }
     /** Called inside the locked order transition. Never release another reservation. */
-    public function releaseRejected(array $order):void
+    public function releaseReservation(array $order):void
     {
         $id=$order['deal_id'];
         $r=$this->row($id);

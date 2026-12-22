@@ -139,8 +139,8 @@ final class ShopOrders
                 $change['parcel']['no'] ?? $r['parcel_no'],$change['refunded'] ?? $r['refunded'],$id]);
         if(($r['slot_qty']??0)>0 && in_array($change['state'],['canceled','rejected'],true))
             (new ShopSlots($this->db))->release($r);
-        if($change['state']==='rejected' && ($r['deal_id']??null)!==null)
-            (new ShopDeals($this->db))->releaseRejected($r);
+        if(in_array($change['state'],['rejected','canceled'],true) && ($r['deal_id']??null)!==null)
+            (new ShopDeals($this->db))->releaseReservation($r);
         $this->record($id,$now,$role,$uid,$action,$change['reason'] ?? null);
         return $this->detail($uid,$id);
     }

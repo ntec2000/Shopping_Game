@@ -201,4 +201,24 @@ foreach(['sale'=>'visit','truck'=>'pickup','group'=>'pickup'] as $kind=>$channel
         ok(ask($a,$url)['mine']===2);
     }
 }
+foreach(['sale'=>'visit','truck'=>'pickup','group'=>'pickup'] as $kind=>$channel){
+    foreach([$a,$u] as $actor){
+        $spec=['kind'=>$kind,'stock'=>3,'perPerson'=>2,'title'=>'cancel-'.$kind,'until'=>$db->nowMs()+90000]+$deal;
+        $ref=ask($u,'shop-deals',$spec)['id'];
+        $url="shop-deals/$ref";
+        ask($a,$url.'/join',['qty'=>2]);
+        ask($b,$url.'/join',['qty'=>1]);
+        if($kind==='group')ask($u,$url.'/close',[]);
+        $order=ask($a,'shop-orders',['shop'=>$shop,'channel'=>$channel,'deal'=>$ref,'at'=>$db->nowMs()+600000,'total'=>1]);
+        $orderPath='shop-orders/'.$order['id'];
+        if($actor===$u)ask($u,$orderPath.'/accept',[]);
+        $key=bin2hex(random_bytes(12));
+        foreach([1,2] as $_)ok(ask($actor,$orderPath.'/cancel',[],200,[],$key)['state']==='canceled');
+        ask($actor,$orderPath.'/cancel',[],409);
+        $v=ask($a,$url);
+        ok($v['left']===2 && $v['mine']===0 && $v['joined']===1);
+        ok(ask($b,$url)['mine']===1);
+        if($kind==='group')ok($v['state']==='closed' && $v['now']===200);
+    }
+}
 echo "Design $n passed\n";
