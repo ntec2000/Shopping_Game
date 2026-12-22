@@ -4,6 +4,14 @@ import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
 import { pointChart } from '../ui/pointchart.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
+import { featureOn } from '../ui/features.ts';
+import { insignia, rankOf } from '../ui/rank.ts';
+
+/** 까까바톡 활동 계급(스위치 ranks가 켜졌을 때만) */
+function rankRow(earned: number) {
+  const r = rankOf(earned);
+  return h('div', { class: 'rk' }, insignia(r.i), h('span', {}, h('small', {}, '까까바톡 활동 계급'), h('b', {}, r.name), h('small', { class: 'num' }, r.left ? `다음 계급까지 ${fmtNum(r.left)}P` : '가장 높은 계급이에요')));
+}
 
 type Mode = 'earned' | 'spent' | 'balance';
 const MODE_LABEL: Record<Mode, string> = { earned: '모은 포인트', spent: '쓴 포인트', balance: '보유 포인트' };
@@ -47,7 +55,7 @@ export function pointsPage(): Page {
         row(`${s.range.days}일 동안 모은 포인트`, fmtPoint(s.periodEarned)),
         row('하루 평균', fmtPoint(s.avgEarned)),
         row('가장 많이 모은 날', s.best ? `${dot(s.best.date)} ${fmtNum(s.best.earned)}P` : '아직 없어요'),
-        row('지금까지 모은 포인트', fmtPoint(s.lifetimeEarned))),
+        row('지금까지 모은 포인트', fmtPoint(s.lifetimeEarned)), featureOn('ranks') ? rankRow(s.lifetimeEarned) : null),
       h('section', { class: 'sheet points__sum', 'aria-labelledby': 'pt-use' },
         h('h3', { id: 'pt-use', class: 'points__sub' }, `${s.range.days}일 동안 쓴 포인트`),
         row('쓴 포인트 합계', `-${fmtPoint(s.periodSpent)}`, true),

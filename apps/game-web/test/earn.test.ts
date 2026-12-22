@@ -32,3 +32,9 @@ test('활동 하나마다: 좋아요·댓글·글 종류를 가르고 고친 글
   assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '사진', photos: ['mxc://a/b'] } }), { kind: 'media' });
   assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '가'.repeat(300) } }), { kind: 'blog' });
 });
+test('활동 계급: 20단계, 경계값과 남은 포인트', async () => {
+  const { RANKS, rankOf } = await import('../src/ui/rank.ts');
+  assert.equal(RANKS.length, 20); assert.ok(RANKS.every(([, n], i) => i === 0 || n > RANKS[i - 1]![1]));
+  assert.deepEqual(rankOf(0), { i: 0, name: '이병', left: 100 }); assert.deepEqual(rankOf(99), { i: 0, name: '이병', left: 1 });
+  assert.deepEqual(rankOf(100), { i: 1, name: '일병', left: 200 }); assert.deepEqual(rankOf(80_000), { i: 19, name: '원수', left: 0 }); assert.equal(rankOf(-5).i, 0);
+});

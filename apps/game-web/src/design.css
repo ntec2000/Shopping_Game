@@ -434,3 +434,7 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .cl-steps li { flex: 1; text-align: center; padding: 6px 4px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink-3); }
 .cl-steps li[data-on="1"] { background: var(--lime); color: var(--on-lime); }
 .cl-late { color: var(--warm-ink); font-weight: 600; }
+/* 활동 계급 */
+.rk { display: flex; align-items: center; gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.rk-mark { width: 72px; height: 29px; flex: none; fill: var(--warm-ink); stroke: var(--warm-ink); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-radius: 6px; padding: 2px; }
+.rk span { display: grid; } .rk b { font-size: 1.05rem; }
