@@ -10,7 +10,7 @@ if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('�
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
 $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
-    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1,'adslots'=>1]]));
+    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1,'adslots'=>1,'adagency'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
@@ -156,6 +156,15 @@ $db->run('UPDATE kg_ad_slots SET day=? WHERE id=?',[$today,$sl['id']]);
 $top=array_values(array_filter(ask($u,'ads')['ads'],fn($a)=>str_starts_with($a['id'],'slot-'))); ok(count($top)===1&&$top[0]['title']==='골목 빵집'&&str_starts_with($top[0]['href'],'#/mall?shop='));
 ask($u,"mall/ads/slots/{$sl['id']}/cancel",[],404);
 $db->run("UPDATE kg_ad_slots SET state='canceled'");
+// 광고 대행 신청: 신청 → 관리자 확인 → 진행 → 끝, 돈 없음
+ask($u,'mall/ads/agency',['goal'=>'money'],422); ask($u,'mall/ads/agency',['goal'=>'visit','memo'=>'바카라 홍보'],422);
+$ag=ask($u,'mall/ads/agency',['goal'=>'visit','memo'=>' 점심 손님을 늘리고 싶어요 ']); ok($ag['state']==='received'&&$ag['memo']==='점심 손님을 늘리고 싶어요');
+ask($u,'mall/ads/agency',['goal'=>'order'],409); ask($u+1,"mall/ads/agency/{$ag['id']}/cancel",[],404);
+ask($u,'mall/review/ad-agency',null,403); ok(count(ask($admin,'mall/review/ad-agency')['requests'])===1);
+ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'done'],409); ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'reviewing']); ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'working','note'=>'다음 주 시작']);
+ask($u,"mall/ads/agency/{$ag['id']}/cancel",[],404); ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'rejected'],422);
+ok(ask($u,'mall/ads/agency')['requests'][0]['state']==='working'&&ask($u,'mall/ads/agency')['requests'][0]['note']==='다음 주 시작');
+ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'done']); ok(ask($admin,'mall/review/ad-agency')['requests']===[]);
 ask($u+1,"mall/ads/campaigns/$c/pause",[],404);
 ask($u,"mall/ads/campaigns/$c/pause",[]);
 $ad=['id'=>ask($u,'ads')['ads'][0]['id']];

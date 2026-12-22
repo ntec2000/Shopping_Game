@@ -235,7 +235,7 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
@@ -343,6 +343,11 @@ final class App
             ['GET','#^/v1/ads/search$#D',fn($u)=>$campaign()->search($req->query['q']??null)],
             ['POST','#^/v1/ads/click$#D',fn($u)=>$campaign()->click($u,$body())],
             ['GET','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u)],
+            ['GET','#^/v1/mall/ads/agency$#D',fn($u)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->mine($u)],
+            ['POST','#^/v1/mall/ads/agency$#D',fn($u)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->apply($u,$body())],
+            ['POST','#^/v1/mall/ads/agency/([a-f0-9]{32})/cancel$#D',fn($u,$k,$a)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->cancel($u,$a)],
+            ['GET','#^/v1/mall/review/ad-agency$#D',fn($u)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->open($u)],
+            ['POST','#^/v1/mall/review/ad-agency/([a-f0-9]{32})$#D',fn($u,$k,$a)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->move($u,$a,$body())],
             ['GET','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->board($u,$req->query['month']??null)],
             ['POST','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->book($u,$body())],
             ['POST','#^/v1/mall/ads/slots/([a-f0-9]{32})/cancel$#D',fn($u,$k,$a)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->cancel($u,$a)],
