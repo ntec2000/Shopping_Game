@@ -18,7 +18,8 @@ import { photoSrc } from '../mall/view.ts';
 const HOUR = 3_600_000;
 const field = (label: string, el: HTMLElement) => h('label', { class: 'field' }, label, el);
 const num = (e: HTMLInputElement) => { const n = Number(e.value); return Number.isFinite(n) ? Math.round(n) : 0; };
-const time = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, mins = (s: string) => { const [a = 0, b = 0] = s.split(':').map(Number); return a * 60 + b; };
+// 자정(1440분)은 시각 칸에 00:00으로 보이고, 닫는 시각 00:00은 자정으로 읽는다 (24시간 가게도 저장되게)
+const time = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, mins = (s: string) => { const [a = 0, b = 0] = s.split(':').map(Number); return a * 60 + b; }, closeMins = (s: string) => mins(s) || 1440;
 
 function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: () => void) {
   let p = old ?? cleanProduct({ shopId: shop.id, category: CATEGORIES[0], stock: 10 });
@@ -88,8 +89,8 @@ function shopForm(s: Shop | null, can: readonly string[], done: () => void, seed
       if (name.value.trim().length < 2) throw new Error('가게 이름을 두 글자 이상 적어 주세요.');
       if (!owner.value.trim() || !addr.value.trim() || !phone.value.trim()) throw new Error('대표자, 주소, 전화를 모두 적어 주세요.');
       if (!personal() && !bizNoOk(biz.value)) throw new Error('사업자등록번호를 다시 확인해 주세요.');
-      if (mins(close.value) <= mins(open.value)) throw new Error('닫는 시각을 여는 시각보다 뒤로 정해 주세요.');
-      const r = await mall.saveShop({ ...v, name: name.value.trim(), intro: intro.value.trim(), notice: notice.value.trim(), owner: owner.value.trim(), bizNo: personal() ? '' : biz.value.trim(), mailOrderNo: personal() ? '' : mail.value.trim(), ...(can.includes('personal') ? { sellerType: type.value as 'personal' | 'business' } : {}), ...(can.includes('shipping') ? { shipping: readShip() } : {}), address: addr.value.trim(), phone: phone.value.trim(), open: mins(open.value), close: mins(close.value), offDays: [...days] });
+      if (closeMins(close.value) <= mins(open.value)) throw new Error('닫는 시각을 여는 시각보다 뒤로 정해 주세요.');
+      const r = await mall.saveShop({ ...v, name: name.value.trim(), intro: intro.value.trim(), notice: notice.value.trim(), owner: owner.value.trim(), bizNo: personal() ? '' : biz.value.trim(), mailOrderNo: personal() ? '' : mail.value.trim(), ...(can.includes('personal') ? { sellerType: type.value as 'personal' | 'business' } : {}), ...(can.includes('shipping') ? { shipping: readShip() } : {}), address: addr.value.trim(), phone: phone.value.trim(), open: mins(open.value), close: closeMins(close.value), offDays: [...days] });
       toast(r.status === 'APPROVED' ? '가게를 저장했어요.' : '신청했어요. 관리자가 확인하면 열려요.'); done();
     }));
 }

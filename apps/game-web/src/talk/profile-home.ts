@@ -57,8 +57,8 @@ export function pickCharacter(done: (jpeg: Blob) => Promise<void>) {
     row('배경 색', Object.keys(SCENES) as SceneId[], (_, i) => `배경 색 ${i + 1}`, () => scene, (k) => { scene = k; }, swatch),
     actBtn('이 캐릭터로 정하기', 'btn--block', async () => { await done(jpegBlob(avatarJpeg(who, scene))); m.close(); })), { label: '캐릭터 고르기' }); draw();
 }
-const photoFile = (run: (url: string) => Promise<void>, max?: number) => {
-  const f = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
+const photoFile = (run: (url: string) => Promise<void>, max?: number, camera = false) => {
+  const f = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, ...(camera && { capture: 'user' }) }); // 폰에서는 앞 카메라가 바로 열린다
   f.onchange = () => { const x = f.files?.[0]; f.value = ''; if (x) void (max ? shrinkKeep(x, max) : shrink(x)).then((u) => run(u).catch((e) => toast(message(e), 'err')), () => toast('JPG·PNG·WEBP 사진만 15MB까지 쓸 수 있어요.', 'err')); }; return f;
 };
 
@@ -173,11 +173,11 @@ export async function editHome(c: MatrixClient, start?: 'bg') {
     b.onkeydown = (e) => { const d = ({ ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] } as Record<string, [number, number]>)[e.key]; if (d) { e.preventDefault(); move(st.x + d[0], st.y + d[1]); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); drop(); } };
     return b;
   }));
-  const album = photoFile(async (u) => { photo = jpegBlob(u); clip = null; shot = u; drawFace(); }), wall = photoFile(async (u) => { l.bg = await c.upload(jpegBlob(u), 'background.jpg'); drawBg(); }, 1600);
+  const usePhoto = async (u: string) => { photo = jpegBlob(u); clip = null; shot = u; drawFace(); }, album = photoFile(usePhoto), cam = photoFile(usePhoto, undefined, true), wall = photoFile(async (u) => { l.bg = await c.upload(jpegBlob(u), 'background.jpg'); drawBg(); }, 1600);
   const sheet = (title: string, ...body: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, title), ...body.filter((x) => x !== null)), { label: title });
   const row = (label: string, run: () => void, now = false) => h('button', { class: now ? 'btn btn--block' : 'btn btn--ghost btn--block', type: 'button', onclick: run }, label);
   const tools = h('nav', { 'aria-label': '꾸미기' },
-    act('📷', '사진', () => { const m = sheet('프로필 사진', row('앨범에서 고르기', () => { m.close(); album.click(); }), row('움직이는 사진 (5초 영상, GIF)', () => { m.close(); void import('./move-photo.ts').then((x) => x.pickMoving((v) => { photo = v.photo; clip = v.clip; void dataUrl(v.photo).then((u) => { shot = u; drawFace(); }); })); }), row('캐릭터 고르기', () => { m.close(); pickCharacter(async (b) => { photo = b; clip = null; shot = await dataUrl(b); drawFace(); }); })); }),
+    act('📷', '사진', () => { const m = sheet('프로필 사진', row('사진 찍기', () => { m.close(); cam.click(); }), row('앨범에서 고르기', () => { m.close(); album.click(); }), row('움직이는 사진 (5초 영상, GIF)', () => { m.close(); void import('./move-photo.ts').then((x) => x.pickMoving((v) => { photo = v.photo; clip = v.clip; void dataUrl(v.photo).then((u) => { shot = u; drawFace(); }); })); }), row('캐릭터 고르기', () => { m.close(); pickCharacter(async (b) => { photo = b; clip = null; shot = await dataUrl(b); drawFace(); }); })); }),
     act('🖼️', '배경', () => { const m = sheet('배경', row('사진으로 정하기', () => { m.close(); wall.click(); }), row('준비된 사진에서 고르기', () => { m.close(); void stockBg(async (b) => { l.bg = await c.upload(b, 'background.webp'); drawBg(); }); }), h('div', { class: 'ph-pick' }, ...(Object.keys(SCENES) as SceneId[]).map((k, i) => h('button', { type: 'button', 'aria-label': `배경 색 ${i + 1}`, 'aria-pressed': String(l.bg === k), onclick: () => { l.bg = k; drawBg(); m.close(); } }, swatch(k)))),
       h('label', { class: 'field' }, '어둡게', h('input', { type: 'range', min: 0, max: 60, value: l.dim ?? 0, oninput: (e: Event) => { l.dim = Number((e.target as HTMLInputElement).value) || undefined; drawBg(); } })),
       h('label', { class: 'field' }, '흐리게', h('input', { type: 'range', min: 0, max: 10, value: l.blur ?? 0, oninput: (e: Event) => { l.blur = Number((e.target as HTMLInputElement).value) || undefined; drawBg(); } })),
@@ -201,7 +201,7 @@ export async function editHome(c: MatrixClient, start?: 'bg') {
     s.close(); toast('프로필을 저장했어요'); paint(); void import('./multi.ts').then((x) => x.syncMulti(c)).catch(() => {});
   });
   set(s.view, bg, fx, pins, h('header', {}, iconBtn(icClose, '저장하지 않고 닫기', () => s.close()), h('b', {}, '프로필 편집'), save),
-    h('div', { class: 'ph-main' }, day, face, name, status, song, h('label', { class: 'ph-quiet' }, quiet, ' ', '조용히 바꾸기 (친구 목록에 알리지 않아요)'), h('button', { class: 'ph-past', type: 'button', onclick: () => { s.close(); void import('./profile-extra.ts').then((x) => x.editProfileExtra(c)).catch((e) => toast(message(e), 'err')); } }, '링크·생일·배지·상태 기간 정하기')), tools, album, wall);
+    h('div', { class: 'ph-main' }, day, face, name, status, song, h('label', { class: 'ph-quiet' }, quiet, ' ', '조용히 바꾸기 (친구 목록에 알리지 않아요)'), h('button', { class: 'ph-past', type: 'button', onclick: () => { s.close(); void import('./profile-extra.ts').then((x) => x.editProfileExtra(c)).catch((e) => toast(message(e), 'err')); } }, '링크·생일·배지·상태 기간 정하기')), tools, album, cam, wall);
   drawBg(); drawFace(); drawRest(); drawPins();
   if (start) [...tools.querySelectorAll('button')].find((b) => b.textContent?.includes('배경'))?.click(); // 프로필의 '배경 사진 추가'로 들어오면 배경 고르기를 바로 연다
 }

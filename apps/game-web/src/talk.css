@@ -270,6 +270,10 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-av--auto::before, .talk-av--auto::after { content: ''; position: absolute; left: 21%; right: 21%; top: 22%; bottom: -14%; border-radius: 46% 46% 40% 40%; }
 .talk-av--auto::before { background: var(--sk); box-shadow: inset 0 .5em 0 var(--hr); }
 .talk-av--auto::after { background: radial-gradient(circle at 34% 50%, #2a211c 0 5%, transparent 6%), radial-gradient(circle at 66% 50%, #2a211c 0 5%, transparent 6%), radial-gradient(ellipse 11% 5% at 50% 66%, #b5473a 0 95%, transparent 100%); }
+/* 머리 모양 세 가지(긴 머리, 짧은 머리, 기본)와 안경: 사진 없는 회원끼리 구별되게 */
+.talk-av--auto[data-h="1"]::before { box-shadow: inset 0 .7em 0 var(--hr), inset .22em 0 0 var(--hr), inset -.22em 0 0 var(--hr); }
+.talk-av--auto[data-h="2"]::before { box-shadow: inset 0 .28em 0 var(--hr); border-radius: 50%; }
+.talk-av--auto[data-g="1"]::after { background: radial-gradient(circle at 34% 50%, #2a211c 0 5%, transparent 6% 10%, #2a211c 11% 13%, transparent 14%), radial-gradient(circle at 66% 50%, #2a211c 0 5%, transparent 6% 10%, #2a211c 11% 13%, transparent 14%), linear-gradient(#2a211c, #2a211c) 50% 50% / 8% 2% no-repeat, radial-gradient(ellipse 11% 5% at 50% 66%, #b5473a 0 95%, transparent 100%); }
 .own-split { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .own-split > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .own-face { display: grid; place-items: center; } .own-face .talk-av { width: 96px; height: 96px; border-radius: 34px; }
 .own-photo { display: block; max-width: 100%; max-height: 52vh; margin: 0 auto; border-radius: 12px; touch-action: none; cursor: crosshair; }
@@ -290,3 +294,4 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .profile-ask small { color: var(--ink-2); }
 .k-new { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--lime); color: var(--on-lime, #000); font-size: .75rem; vertical-align: 2px; }
 .k-book__go { min-height: 56px; font-size: 1.0625rem; }
+.talk-newbie { white-space: nowrap; margin-left: .3em; }

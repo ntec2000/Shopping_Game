@@ -182,12 +182,13 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
 const faces = new Map<string, string | Promise<string>>();
 export function avatar(name: string, mxc?: string, key = name) {
   let n = 0; for (const x of key) n = (n * 31 + x.codePointAt(0)!) >>> 0; // 사람마다 늘 같은 색
-  const who = key.startsWith('@'), el = h('span', { class: who ? 'talk-av talk-av--auto' : 'talk-av', 'data-tone': n % 6, 'data-f': who ? (n >>> 3) % 4 : undefined, 'aria-hidden': 'true' }, who ? null : [...name][0]?.toUpperCase() ?? '?'); // 사진이 없는 회원은 아이디로 늘 같은 얼굴(talk.css가 그림, 기기 밖으로 나가는 것 없음), 방과 가게는 첫 글자
+  const who = key.startsWith('@'), el = h('span', { class: who ? 'talk-av talk-av--auto' : 'talk-av', 'data-tone': n % 6, 'data-f': who ? (n >>> 3) % 4 : undefined, 'data-h': who ? (n >>> 6) % 3 : undefined, 'data-g': who && (n >>> 9) % 3 === 0 ? 1 : undefined, 'aria-hidden': 'true' }, who ? null : [...name][0]?.toUpperCase() ?? '?'); // 사진이 없는 회원은 아이디로 늘 같은 얼굴(talk.css가 그림, 기기 밖으로 나가는 것 없음), 방과 가게는 첫 글자
   if (!mxc || !client) return el;
-  const put = (src: string) => el.replaceChildren(h('img', { src, alt: '' }));
+  const put = (src: string) => { const img = h('img', { src, alt: '' }); img.onerror = () => { img.remove(); el.classList.toggle('talk-av--auto', who); }; el.replaceChildren(img); };
   let f = faces.get(mxc);
   if (!f) { f = client.image(mxc).then(dataUrl); faces.set(mxc, f); const pending = f; f.then((v) => { if (faces.get(mxc) === pending) faces.set(mxc, v); }, () => { if (faces.get(mxc) === pending) faces.delete(mxc); }); } // 일시적인 실패는 다음 화면 표시에서 다시 시도한다
-  if (typeof f === 'string') put(f); else f.then(put, () => {});
+  // 사진을 기다리는 동안은 바탕색만, 사진을 못 불러오면 자동 얼굴
+  el.classList.remove('talk-av--auto'); if (typeof f === 'string') put(f); else f.then(put, () => el.classList.toggle('talk-av--auto', who));
   return el;
 }
 export const time = (ts: number) => ts ? new Intl.DateTimeFormat(locale(), new Date(ts).toDateString() === new Date().toDateString() ? { hour: 'numeric', minute: '2-digit' } : { month: 'numeric', day: 'numeric' }).format(ts) : '';
