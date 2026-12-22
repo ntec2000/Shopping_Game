@@ -4,6 +4,10 @@ export const gate = { locked: false };
 const INVITE = 'kkb-invite';
 export const inviteIn = (hash: string) => /^#\/join\?c=([A-Za-z0-9-]{8,12})$/.exec(hash)?.[1] ?? '';
 export const holdInvite = (code: string) => { try { if (code) localStorage.setItem(INVITE, JSON.stringify([code, Date.now()])); else localStorage.removeItem(INVITE); } catch { /* 코드를 직접 적으면 된다 */ } };
+/** 친구가 보낸 '친구해요' 링크(#/friends?add=아이디)로 와서 가입하면, 가입을 마친 뒤 그 친구를 추가한다. 하루만 */
+const ADD = 'kkb-add';
+export const holdAdd = (hash: string) => { const id = /[?&]add=([^&]{3,255})/.exec(hash)?.[1]; if (!id) return; try { localStorage.setItem(ADD, JSON.stringify([decodeURIComponent(id), Date.now()])); } catch { /* 링크를 다시 누르면 된다 */ } };
+export const takeAdd = (): string => { try { const [id, at] = JSON.parse(localStorage.getItem(ADD) ?? '[]') as [string?, number?]; localStorage.removeItem(ADD); return typeof id === 'string' && /^@[^:\s]+:[^\s]+$/.test(id) && Date.now() - Number(at) < 86_400_000 ? id : ''; } catch { return ''; } };
 export const heldInvite = (): string => { try { const [code, at] = JSON.parse(localStorage.getItem(INVITE) ?? '[]') as [string?, number?]; return typeof code === 'string' && Date.now() - Number(at) < 86_400_000 ? code : ''; } catch { return ''; } };
 /** 약관 동의 기록(내 계정 설정). 약관 글(talk/legal.ts)을 바꾸면 판을 올린다: 다음에 열 때 모두 다시 동의한다 */
 export const CONSENT = 'com.kkakkabatalk.consent', TERMS_V = 'v2-20261220';

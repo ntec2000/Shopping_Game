@@ -9765,4 +9765,11 @@ export const shopFil: Record<string, string> = {
   "소리 시험": "Pagsubok ng tunog",
   "소리가 안 날 때": "Kapag walang tunog",
   "앱을 닫았을 때는 휴대폰의 기본 알림 소리가 나요. 까까바 음성과 알람 소리는 앱이 열려 있을 때만 나요.": "Kapag sarado ang app, default na notification sound ng telepono ang tutunog. Ang boses ng Kkakkaba at alarma ay tumutunog lang habang bukas ang app.",
+  "링크를 보낸 친구를 친구로 추가했어요.": "Naidagdag na ang kaibigang nagpadala ng link.",
+  "문자로 보내기": "Ipadala sa text",
+  "{0}님 초대": "Imbitahan si {0}",
+  "문자 앱이나 고른 앱에서 받는 사람과 글을 확인하고 직접 보내 주세요. 문자 요금이 나올 수 있어요.": "Tingnan ang tatanggap at mensahe sa texting app o sa app na pinili mo, saka ikaw mismo ang magpadala. Maaaring may singil sa text.",
+  "다른 앱으로 보내기": "Ipadala gamit ang ibang app",
+  "글 복사": "Kopyahin ang mensahe",
+  "초대 글을 복사했어요.": "Nakopya na ang mensahe ng imbitasyon.",
 };

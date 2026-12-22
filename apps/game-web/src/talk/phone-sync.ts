@@ -15,6 +15,23 @@ import { findKnown, setFindable } from './phonebook.ts';
 import { namesOn, syncedNow } from './own-data.ts';
 import { actBtn, avatar, message, paint } from './session.ts';
 
+/** 초대 글: 내 친구 링크, 쇼핑을 연결했으면 포인트 초대 코드도 */
+let shopCode: Promise<string> | null = null;
+export async function inviteText(c: MatrixClient): Promise<string> {
+  shopCode ??= import('../api/index.ts').then((x) => x.api.invite()).then((v) => v.code, () => '');
+  const code = await shopCode, link = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(c.session.userId)}`;
+  return `${tr('까까바톡에서 친구해요!')} ${link}${code ? ` ${tr('초대 코드')}: ${code}` : ''}`;
+}
+/** 한 사람에게 초대 보내기. 문자 앱이나 휴대폰 공유 창을 열 뿐이고, 마지막 '보내기'는 사람이 누른다 */
+export function sendInvite(who: string, phone: string, text: string, sent: () => void) {
+  const done = () => { sent(); m.close(); };
+  const sms = h('a', { class: 'btn btn--block', href: smsLink(phone, text) }, '문자로 보내기'); sms.addEventListener('click', done);
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, raw(tr('{0}님 초대').replace('{0}', who))),
+    h('p', { class: 'muted' }, raw(text)), h('p', { class: 'muted' }, '문자 앱이나 고른 앱에서 받는 사람과 글을 확인하고 직접 보내 주세요. 문자 요금이 나올 수 있어요.'), sms,
+    typeof navigator.share === 'function' ? actBtn('다른 앱으로 보내기', 'btn--ghost btn--block', async () => { try { await navigator.share({ text }); done(); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } }) : null,
+    actBtn('글 복사', 'btn--ghost btn--block', async () => { await navigator.clipboard.writeText(text); toast('초대 글을 복사했어요.'); })), { label: '초대' });
+}
+
 /** hits: 찾은 회원 → 연락처 이름. web: 웹에서 고른 연락처를 보관함에 두었다 */
 type State = SyncState & { hits?: Record<string, string>; web?: boolean };
 /** 보관함의 연락처: 바꾼 값, 이름, 번호, 회원이면 아이디 */
@@ -88,18 +105,18 @@ const local = (p: string) => p.startsWith('82') ? `0${p.slice(2)}`.replace(/^(\d
 /** 친구 탭 안의 내 연락처: 맞추기 전에는 큰 단추 하나, 맞춘 뒤에는 회원은 '추가', 아닌 사람은 '초대'. 닫아도 남는다 */
 export function bookSection(c: MatrixClient, pick: () => void): HTMLElement {
   const box = h('div', { class: 'k-book' }), q = h('input', { class: 'inp', type: 'search', 'aria-label': '연락처에서 찾기', placeholder: '이름이나 번호로 찾기' });
-  let rows: BookRow[] | null = null;
+  let rows: BookRow[] | null = null, text = ''; const sent = new Set<string>(); // 이번에 초대를 보낸 번호(차례로 보내기 쉽게)
+  void inviteText(c).then((t) => { text = t; });
   const draw = () => {
     if (!rows?.length) { set(box, h('button', { class: 'btn btn--block k-book__go', type: 'button', onclick: pick }, '내 연락처에서 친구 찾기'), h('small', {}, '연락처의 번호는 알아볼 수 없게 바꿔 비교하고 서버에 남기지 않아요. 연락처는 이 기기에만 잠가 둬요.')); return; }
     const d = friendsOf(c), blocked = new Set(blockedOf(c)), v = q.value.trim(), digits = v.replace(/\D/g, '');
     const hit = (r: BookRow) => !v || r.n.includes(v) || !!digits && r.p.includes(digits.replace(/^0/, ''));
     const mates = rows.filter((r) => r.id && r.id !== c.session.userId && !d.friends[r.id] && !blocked.has(r.id) && hit(r)), rest = rows.filter((r) => !r.id && hit(r));
-    const text = `${tr('까까바톡에서 친구해요!')} ${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(c.session.userId)}`;
     const line = (r: BookRow, act: HTMLElement) => h('li', { class: 'talk-row' }, avatar(r.n || local(r.p), undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(r.n || local(r.p))), h('small', {}, r.id ? '까까바톡 회원이에요' : raw(local(r.p)))), act);
     set(box, h('details', { class: 'k-part', open: true }, h('summary', {}, tr('내 연락처 {0}명').replace('{0}', String(rows.length))), q,
       mates.length > 1 ? actBtn(tr('회원 {0}명 모두 친구로 추가').replace('{0}', String(mates.length)), 'btn--block', async () => { await addContacts(c, mates.map((r) => r.id!)); toast('친구로 추가했어요.'); draw(); }) : null,
       h('ul', { class: 'talk-list' }, ...mates.map((r) => line(r, actBtn('추가', 'btn--sm', async () => { await addContacts(c, [r.id!]); toast('친구로 추가했어요.'); draw(); }))),
-        ...rest.slice(0, 100).map((r) => line(r, h('a', { class: 'btn btn--ghost btn--sm', href: smsLink(r.p, text) }, '초대')))),
+        ...rest.slice(0, 100).map((r) => line(r, sent.has(r.p) ? h('span', { class: 'muted' }, '보냈어요') : actBtn('초대', 'btn--ghost btn--sm', async () => sendInvite(r.n || local(r.p), r.p, text || await inviteText(c), () => { sent.add(r.p); draw(); }))))),
       rest.length > 100 ? h('p', { class: 'muted' }, '초대할 사람은 100명까지 보여요. 이름으로 찾아 주세요.') : null,
       actBtn('연락처 다시 맞추기', 'btn--ghost btn--sm', async () => pick())));
   };

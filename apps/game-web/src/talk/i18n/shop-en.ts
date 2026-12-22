@@ -8929,4 +8929,11 @@ export const shopEn: Record<string, string> = {
   "소리 시험": "Sound test",
   "소리가 안 날 때": "When there's no sound",
   "앱을 닫았을 때는 휴대폰의 기본 알림 소리가 나요. 까까바 음성과 알람 소리는 앱이 열려 있을 때만 나요.": "When the app is closed, your phone's default notification sound plays. The Kkakkaba voice and alarm sounds play only while the app is open.",
+  "링크를 보낸 친구를 친구로 추가했어요.": "Added the friend who sent you the link.",
+  "문자로 보내기": "Send by text",
+  "{0}님 초대": "Invite {0}",
+  "문자 앱이나 고른 앱에서 받는 사람과 글을 확인하고 직접 보내 주세요. 문자 요금이 나올 수 있어요.": "Check the recipient and message in your texting app or the app you chose, then send it yourself. Text charges may apply.",
+  "다른 앱으로 보내기": "Send with another app",
+  "글 복사": "Copy message",
+  "초대 글을 복사했어요.": "Copied the invitation message.",
 };

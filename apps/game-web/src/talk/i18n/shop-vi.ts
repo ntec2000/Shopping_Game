@@ -9765,4 +9765,11 @@ export const shopVi: Record<string, string> = {
   "소리 시험": "Thử âm thanh",
   "소리가 안 날 때": "Khi không có tiếng",
   "앱을 닫았을 때는 휴대폰의 기본 알림 소리가 나요. 까까바 음성과 알람 소리는 앱이 열려 있을 때만 나요.": "Khi đóng ứng dụng, điện thoại phát âm báo mặc định. Giọng Kkakkaba và âm báo thức chỉ phát khi ứng dụng đang mở.",
+  "링크를 보낸 친구를 친구로 추가했어요.": "Đã thêm người bạn đã gửi liên kết cho bạn.",
+  "문자로 보내기": "Gửi bằng tin nhắn",
+  "{0}님 초대": "Mời {0}",
+  "문자 앱이나 고른 앱에서 받는 사람과 글을 확인하고 직접 보내 주세요. 문자 요금이 나올 수 있어요.": "Hãy kiểm tra người nhận và nội dung trong ứng dụng tin nhắn hoặc ứng dụng đã chọn rồi tự gửi. Có thể mất phí tin nhắn.",
+  "다른 앱으로 보내기": "Gửi bằng ứng dụng khác",
+  "글 복사": "Sao chép nội dung",
+  "초대 글을 복사했어요.": "Đã sao chép lời mời.",
 };

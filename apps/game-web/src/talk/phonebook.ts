@@ -5,7 +5,7 @@ import { askApp, inApp } from '../ui/app-shell.ts';
 import { copyHere, insideApp } from '../ui/install.ts';
 import { blockedOf, friendsOf } from './friends.ts';
 import type { RawContact } from './kit/contacts2.ts';
-import { entries, MAX, readCards, smsLink, type Entry } from './kit/phonebook.ts';
+import { entries, MAX, readCards, type Entry } from './kit/phonebook.ts';
 import type { MatrixClient } from './matrix.ts';
 import { askNicks, myId } from './nick.ts';
 import { actBtn, avatar, message, shortId } from './session.ts';
@@ -41,10 +41,10 @@ export function openPhonebook(c: MatrixClient, go = false, synced = () => {}) {
       .catch((e) => { on.checked = !want; toast(message(e), 'err'); }).finally(() => { on.disabled = false; }); });
 
   const show = (found: { id: string; name: string }[], rest: Entry[], already: number) => {
-    const text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '초대하는 글' }); text.value = text.defaultValue = `${tr('까까바톡에서 친구해요!')} ${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;
+    const text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '초대하는 글' }); const sync0 = import('./phone-sync.ts'); void sync0.then((x) => x.inviteText(c)).then((t) => { if (!text.value) text.value = text.defaultValue = t; }); const sentTo = new Set<string>();
     const list = h('ul', { class: 'talk-list talk-people' }), q = h('input', { class: 'inp', type: 'search', 'aria-label': '초대할 사람 찾기', placeholder: '이름이나 전화번호' });
     const draw = () => { const v = q.value.trim(), hit = rest.filter((e) => !v || e.name.includes(v) || local(e.phone).replace(/\D/g, '').includes(v.replace(/\D/g, '') || '-'));
-      set(list, ...hit.slice(0, 200).map((e) => { const a = h('a', { class: 'btn btn--ghost btn--sm', href: '#' }, '문자로 초대'); a.addEventListener('click', () => { a.href = smsLink(e.phone, text.value.trim()); });
+      set(list, ...hit.slice(0, 200).map((e) => { const a = sentTo.has(e.phone) ? h('span', { class: 'muted' }, '보냈어요') : actBtn('초대', 'btn--ghost btn--sm', async () => (await sync0).sendInvite(e.name || local(e.phone), e.phone, text.value.trim(), () => { sentTo.add(e.phone); draw(); }));
         return h('li', {}, h('div', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(e.name || local(e.phone))), h('small', {}, raw(local(e.phone)))), a)); }), hit.length > 200 ? h('li', { class: 'muted' }, '200명까지 보여요. 이름으로 찾아 주세요.') : null); };
     q.addEventListener('input', draw); draw();
     const sync = import('./phone-sync.ts'), again = () => void sync.then((x) => show(x.contactFriends(c), rest, already + 1));
