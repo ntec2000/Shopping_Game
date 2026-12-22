@@ -1,15 +1,15 @@
 import { h, toast, tr, locale } from '../ui/dom.ts';
 import { haptic } from '../bridge.ts';
 import type { Page } from '../ui/shell.ts';
-import { MAX, pickLine, rank } from '../lotto/lotto.ts';
+import { ballTone, MAX, pickLine, rank } from '../lotto/lotto.ts';
 import { MODES, balanced, stats, statLine, top, type DrawRow, type Mode, type Stats } from '../lotto/stats.ts';
 import { analyze, combos, companions, historyHits, numberInfo, tooConsecutive, parseHistoryLine, lineSummary, searchRounds } from '../lotto/analyze.ts';
 import { copyLine } from '../lotto/copy.ts';
-import { createDrum, type Drum } from '../lotto/drum.ts';
+import { createDrum, drumCalm, setDrumCalm, type Drum } from '../lotto/drum.ts';
 import { features, filterBy, groupBy, KEYS, type DrawFeat, type Key } from '../lotto/classify.ts';
 import { buildModel, GROUPS, recommend, STYLES, type Model, type Pick, type Style } from '../lotto/ai.ts';
 import { xball } from './home-top.ts';
-import { play } from '../ui/sfx.ts';
+import { play, setSfx, sfxOn } from '../ui/sfx.ts';
 import { api } from '../api/index.ts';
 import { parseSaved, type Saved } from '../lotto/saved.ts';
 
@@ -34,7 +34,12 @@ export function lottoPage(): Page {
     if (disposed || busy) return;
     const d3 = m.createDrum3d(); if (!d3) return;
     drum.dispose(); drum = d3.drum; cv.replaceWith(d3.el);
+    d3.el.addEventListener('webglcontextlost', () => { if (disposed) return; drum.dispose(); drum = createDrum(cv); d3.el.replaceWith(cv); }, { once: true }); // 그래픽이 멈추면 2D로
   }, () => { /* 2D 그대로 */ });
+  const toggle = (on: () => boolean, set: (v: boolean) => void, offLabel: string, onLabel: string) => {
+    const b = h('button', { class: 'lx-switch', type: 'button', 'aria-pressed': String(!on()) }, on() ? offLabel : onLabel);
+    b.addEventListener('click', () => { set(!on()); b.setAttribute('aria-pressed', String(!on())); b.textContent = tr(on() ? offLabel : onLabel); }); return b; };
+  const switches = h('div', { class: 'lx-switches' }, toggle(() => !drumCalm(), (v) => setDrumCalm(!v), '움직임 끄기', '움직임 켜기'), toggle(sfxOn, setSfx, '소리 끄기', '소리 켜기'));
   const tray = h('div', { class: 'lx-tray', 'aria-live': 'polite' }, h('span', { class: 'lx-fine' }, '행운 번호를 뽑으면 공이 하나씩 나와요'));
   const count = h('select', { class: 'lcount', 'aria-label': '줄 수' }, ...[1, 2, 3, 4, 5].map((n) => h('option', { value: n, selected: n === 5 }, `${n}줄`)));
   const optBal = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
@@ -62,9 +67,12 @@ export function lottoPage(): Page {
     const copy = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': `${tag}줄 번호 복사` }, '복사');
     copy.addEventListener('click', () => { void copyNumbers(l); });
     save.addEventListener('click', () => { const saved = readSaved(); if (saved === null || !writeSaved([{ at: new Date().toISOString(), nums: l }, ...saved])) { toast('저장된 번호를 읽을 수 없어 변경하지 않았어요.', 'err'); return; } toast('내 번호에 저장했어요'); paintSaved(); save.disabled = true; });
-    const li = h('li', {}, h('b', {}, tag), h('span', { class: 'lx-balls' }, ...l.map((n) => xball(n, 'sm'))), h('span', { class: 'lx-res' }, `합계 ${summary.sum} · 홀 ${summary.odd} / 짝 ${summary.even}`), copy, save);
-    if (note) li.append(h('p', { class: 'lx-why' }, h('b', {}, `패턴 일치 ${note.fit}점`), ' · ', note.reasons.join(' · ')));
-    return li;
+    // 한 줄 카드: 머리(줄 이름·합계·홀짝) → 공 6개 한 줄 → 복사·저장. 자세한 비율은 펼쳐서 본다
+    return h('li', { class: 'lx-line' },
+      h('div', { class: 'lx-line__head' }, h('b', {}, tag), h('span', { class: 'num' }, `합계 ${summary.sum} · 홀 ${summary.odd} : 짝 ${summary.even}`)),
+      h('span', { class: 'lx-balls lx-line__balls' }, ...l.map((n) => xball(n))),
+      h('div', { class: 'lx-line__act' }, copy, save),
+      note ? h('details', { class: 'lx-why' }, h('summary', {}, h('b', {}, `패턴 일치 ${note.fit}점`), ' 자세히'), h('p', {}, note.reasons.join(' · '))) : null);
   }
 
   async function run() {
@@ -79,7 +87,7 @@ export function lottoPage(): Page {
     try {
       await drum.draw(lines[0]!, (n) => { const b = xball(n, 'lg'); b.classList.add('is-pop'); tray.append(b); });
       if (disposed) return;
-      lines.forEach((l, i) => out.append(lineRow(l, 'ABCDE'[i]!, notes[i])));
+      lines.forEach((l, i) => out.append(lineRow(l, 'ABCDE'[i]!, notes[i]))); result.hidden = false;
       play('win'); goBtn.textContent = tr('번호 다시 뽑기');
     } catch { if (!disposed) toast('번호를 표시하지 못했어요. 다시 시도해 주세요.', 'err'); }
     finally { busy = false; goBtn.disabled = false; }
@@ -87,9 +95,10 @@ export function lottoPage(): Page {
   const goBtn = h('button', { class: 'btn btn--block btn--lg', type: 'button', onclick: () => void run() }, '행운 번호 뽑기');
   const copyBtn = h('button', { class: 'btn btn--line', type: 'button', onclick: async () => {
     if (!lines.length) return; try { await navigator.clipboard.writeText(lines.map((l, i) => `${'ABCDE'[i]} ${l.join(' ')}`).join('\n')); toast('번호를 복사했어요'); } catch { toast('복사할 수 없어요', 'err'); } } }, '번호 복사');
+  const result = h('section', { class: 'sheet', 'aria-label': '뽑은 번호', hidden: true }, out, h('div', { class: 'lx-ctl' }, copyBtn)); // 뽑기 전에는 빈 상자를 보이지 않는다
   const stage = h('section', { class: 'lx-stage', 'aria-labelledby': 'lx-h' },
     h('h2', { id: 'lx-h', class: 'x-hero__t' }, '로또 ', h('em', { style: 'display:inline' }, '행운 번호')),
-    cv, tray,
+    cv, switches, tray,
     h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '번호 만드는 방식' }, ...modeBtns),
     h('div', { class: 'lx-ctl' }, count, goBtn),
     h('div', { class: 'lx-opts' },
@@ -125,8 +134,9 @@ export function lottoPage(): Page {
       h('div', { class: 'lx-grid2' }, kpi('가장 많이 나온 번호', top(s.count, 3).join(' · ')), kpi('가장 오래 쉰 번호', top(s.gap, 3).join(' · ')),
         kpi('평균 합계', String(a.avgSum)), kpi('연속 번호 나온 회차', `${Math.round(a.consecutive * 100)}%`)),
       h('h3', { class: 'x-h' }, '번호별 출현 지도'),
+      h('p', { class: 'lx-fine' }, `${Math.min(...rows.map((r) => r[0]))}~${Math.max(...rows.map((r) => r[0]))}회 · ${s.total}회 자료 · 많이 나온 번호일수록 진해요`),
       h('div', { class: 'lx-heat', role: 'img', 'aria-label': `번호별 출현 횟수. 가장 많이 나온 번호 ${top(s.count, 3).join(', ')}` },
-        ...Array.from({ length: MAX }, (_, i) => { const n = i + 1, k = (s.count[n]! - min) / Math.max(1, max - min); const c = h('span', { title: `${n}번 ${s.count[n]}회` }, n); c.style.setProperty('--k', String(0.12 + k * 0.88)); if (k > 0.6) c.dataset.hi = ''; return c; })),
+        ...Array.from({ length: MAX }, (_, i) => { const n = i + 1, k = (s.count[n]! - min) / Math.max(1, max - min); const c = h('span', { class: `xb--${ballTone(n)}`, title: `${n}번 ${s.count[n]}회` }, h('b', {}, n), h('small', { class: 'num' }, s.count[n]!)); c.style.setProperty('--k', String(Math.round(18 + k * 82))); return c; })),
       h('h3', { class: 'x-h' }, '홀짝 비율'), bars(a.oddEven, a.total),
       h('h3', { class: 'x-h' }, '합계 구간'), bars(a.sums, a.total),
       h('h3', { class: 'x-h' }, '번호대(10단위)'), bars(a.sections.map((v, i) => [['1~10', '11~20', '21~30', '31~40', '41~45'][i]!, v]), a.total * 6),
@@ -251,7 +261,7 @@ export function lottoPage(): Page {
 
   const el = h('div', { class: 'lx' },
     stage,
-    h('section', { class: 'sheet', 'aria-label': '뽑은 번호' }, out, h('div', { class: 'lx-ctl' }, copyBtn)),
+    result,
     h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '로또 정보' }, ...tabBtns), panel,
     h('p', { class: 'notice' }, '재미로 보는 번호예요. 복권 판매·구매·당첨금과 관계없고 포인트도 걸지 않아요. 실제 로또는 공식 판매처에서만 살 수 있어요. 유료 "당첨 예측" 서비스에 주의하세요.'));
   return { title: '로또 행운 번호', el, dispose: () => { disposed = true; drum.dispose(); } };

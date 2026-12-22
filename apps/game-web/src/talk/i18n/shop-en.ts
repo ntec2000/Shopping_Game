@@ -9062,4 +9062,10 @@ export const shopEn: Record<string, string> = {
   "앱 설정 요약": "App settings summary",
   "마이페이지 설정": "My page settings",
   "공식 광장과 헷갈리는 이름은 쓸 수 없어요.": "You can't use a name that looks like the official square.",
+  "사업자 정보": "Business info",
+  "움직임 끄기": "Turn off motion",
+  "움직임 켜기": "Turn on motion",
+  "합계 {0} · 홀 {1} : 짝 {2}": "Sum {0} · Odd {1} : Even {2}",
+  "{0}~{1}회 · {2}회 자료 · 많이 나온 번호일수록 진해요": "Draws {0}–{1} · {2} draws · darker means drawn more often",
+  "아이디를 모르면 ‘회원’ 화면에서 이름으로 찾아 ‘관리자로 지정’을 눌러요.": "If you don't know the ID, find the member by name on the 'Members' screen and tap 'Make admin'.",
 };

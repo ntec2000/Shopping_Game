@@ -9898,4 +9898,10 @@ export const shopFil: Record<string, string> = {
   "앱 설정 요약": "Buod ng mga setting ng app",
   "마이페이지 설정": "Mga setting ng My page",
   "공식 광장과 헷갈리는 이름은 쓸 수 없어요.": "Hindi puwedeng gamitin ang pangalang kahawig ng opisyal na plaza.",
+  "사업자 정보": "Impormasyon ng negosyo",
+  "움직임 끄기": "I-off ang galaw",
+  "움직임 켜기": "I-on ang galaw",
+  "합계 {0} · 홀 {1} : 짝 {2}": "Kabuuan {0} · Odd {1} : Even {2}",
+  "{0}~{1}회 · {2}회 자료 · 많이 나온 번호일수록 진해요": "Draw {0}–{1} · {2} draw · mas madilim kung mas madalas lumabas",
+  "아이디를 모르면 ‘회원’ 화면에서 이름으로 찾아 ‘관리자로 지정’을 눌러요.": "Kung hindi mo alam ang ID, hanapin ang miyembro ayon sa pangalan sa 'Mga miyembro' at pindutin ang 'Gawing admin'.",
 };

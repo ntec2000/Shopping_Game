@@ -9898,4 +9898,10 @@ export const shopVi: Record<string, string> = {
   "앱 설정 요약": "Tóm tắt cài đặt ứng dụng",
   "마이페이지 설정": "Cài đặt trang của tôi",
   "공식 광장과 헷갈리는 이름은 쓸 수 없어요.": "Không thể dùng tên dễ nhầm với quảng trường chính thức.",
+  "사업자 정보": "Thông tin doanh nghiệp",
+  "움직임 끄기": "Tắt chuyển động",
+  "움직임 켜기": "Bật chuyển động",
+  "합계 {0} · 홀 {1} : 짝 {2}": "Tổng {0} · Lẻ {1} : Chẵn {2}",
+  "{0}~{1}회 · {2}회 자료 · 많이 나온 번호일수록 진해요": "Kỳ {0}–{1} · {2} kỳ · màu càng đậm càng xuất hiện nhiều",
+  "아이디를 모르면 ‘회원’ 화면에서 이름으로 찾아 ‘관리자로 지정’을 눌러요.": "Nếu không biết ID, hãy tìm theo tên ở màn hình 'Thành viên' rồi nhấn 'Đặt làm quản trị viên'.",
 };

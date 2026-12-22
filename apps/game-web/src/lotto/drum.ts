@@ -32,6 +32,11 @@ function shade(hex: string, k: number) {
   return `rgb(${f(v >> 16)},${f((v >> 8) & 255)},${f(v & 255)})`;
 }
 
+const CALM_KEY = 'kkb-lotto-calm';
+let calm = (() => { try { return localStorage.getItem(CALM_KEY) === '1'; } catch { return false; } })();
+/** '움직임 끄기'를 누른 기기에서만 공을 멈춘다. 기기의 '애니메이션 줄이기'는 멈추지 않고 천천히 돌린다(추첨은 사람이 누른 동작이라) */
+export const drumCalm = () => calm;
+export function setDrumCalm(on: boolean) { calm = on; try { if (on) localStorage.setItem(CALM_KEY, '1'); else localStorage.removeItem(CALM_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ } }
 export interface Drum { spin(on: boolean): void; draw(nums: number[], onEach?: (n: number, i: number) => void, gapMs?: number): Promise<void>; reset(): void; dispose(): void }
 
 /** mini: 홈 카드용 (공 18개, 소리 없음, 관 없음) */
@@ -41,7 +46,7 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
   canvas.width = W * dpr; canvas.height = H * dpr;
   const g = canvas.getContext('2d')!; g.scale(dpr, dpr);
   const cx = W / 2, cy = opt.mini ? 92 : 165, R = opt.mini ? 78 : 140, r = opt.mini ? 9 : 14;
-  const reduce = prefersReducedMotion();
+  const gentle = prefersReducedMotion();
   let balls: Ball[] = [], spinning = !!opt.mini, raf = 0, last = 0, visible = true, wind = 0, alive = true;
   let flying: Ball | null = null, flyT = 0, flyDone: (() => void) | null = null;
 
@@ -109,7 +114,7 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
     raf = 0;
     if (!alive) return;
     const dt = Math.min(0.033, last ? (t - last) / 1000 : 0.016); last = t;
-    if (!reduce) { step(dt / 2); step(dt / 2); }
+    if (!calm) { if (gentle) step(dt / 2); else { step(dt / 2); step(dt / 2); } }
     if (flying) { // 공이 관을 따라 내려간다
       flyT += dt / 0.7; const k = Math.min(1, flyT), e = k * k;
       flying.x = cx; flying.y = cy + R * .7 + e * (R * .3 + 42); flying.a += dt * 8;
@@ -131,7 +136,7 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
       spinning = true; kick();
       if (!opt.mini) play('whoosh');
       for (let i = 0; i < nums.length && alive; i++) {
-        await new Promise((res) => setTimeout(res, reduce ? 150 : gapMs));
+        await new Promise((res) => setTimeout(res, calm ? 150 : gapMs));
         const n = nums[i]!, idx = balls.findIndex((b) => b.n === n);
         const b = idx >= 0 ? balls.splice(idx, 1)[0]! : { n, x: cx, y: cy, vx: 0, vy: 0, a: 0 };
         flying = b; flyT = 0; kick();
@@ -140,7 +145,7 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
           const finish = () => { if (finished) return; finished = true; clearTimeout(fallback); flying = null; flyDone = null; res(); };
           const fallback = setTimeout(finish, 1200);
           flyDone = finish;
-          if (reduce || !alive) finish();
+          if (calm || !alive) finish();
         });
         if (!alive) break;
         play('popup'); onEach?.(n, i);

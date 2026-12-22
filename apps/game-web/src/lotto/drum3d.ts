@@ -11,7 +11,7 @@ import { APP_FONT } from '../ui/font.ts';
 import * as THREE from 'three';
 import { play } from '../ui/sfx.ts';
 import { prefersReducedMotion, tr } from '../ui/dom.ts';
-import type { Drum } from './drum.ts';
+import { drumCalm, type Drum } from './drum.ts';
 
 const TONE = (n: number) => n <= 10 ? '#fbc400' : n <= 20 ? '#4fa8f0' : n <= 30 ? '#ff5f55' : n <= 40 ? '#a9a9a9' : '#6fcf5f';
 const R = 1.6, r = 0.2, LIM = R - r, N = 45;
@@ -91,7 +91,7 @@ export function createDrum3d(): { drum: Drum; el: HTMLCanvasElement } | null {
   }
   fill();
 
-  const reduce = prefersReducedMotion();
+  const gentle = prefersReducedMotion();
   let spinning = false, boost = 0, t = 0, raf = 0, last = 0, visible = true, alive = true, idleAcc = 0;
   let flying: Ball | null = null, flyT = 0, flyDone: (() => void) | null = null;
   const tmp = new THREE.Vector3(), axis = new THREE.Vector3(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
@@ -147,8 +147,7 @@ export function createDrum3d(): { drum: Drum; el: HTMLCanvasElement } | null {
     if (!busy) { idleAcc += dt; if (idleAcc < 1 / 30) { raf = requestAnimationFrame(frame); return; } } // 가만히 있을 땐 30fps
     const fdt = busy ? dt : idleAcc; idleAcc = 0;
     boost *= Math.pow(0.35, fdt);
-    if (!reduce) { step(fdt / 3); step(fdt / 3); step(fdt / 3); }
-    cage.rotation.x += fdt * (spinning ? 3.2 + boost : 0.35 + boost);
+    if (!drumCalm()) { step(fdt / 3); if (!gentle) { step(fdt / 3); step(fdt / 3); } cage.rotation.x += fdt * (spinning ? (gentle ? 1.4 : 3.2) + boost : 0.35 + boost); }
     drumG.rotation.y = Math.sin(t * 0.4) * 0.12;
     if (flying) { // 공이 관을 지나 앞으로 굴러 나온다
       flyT += fdt / 0.75; const k = Math.min(1, flyT), e = k * k * (3 - 2 * k);
@@ -182,11 +181,11 @@ export function createDrum3d(): { drum: Drum; el: HTMLCanvasElement } | null {
     async draw(nums, onEach, gapMs = 1100) {
       spinning = true; play('whoosh'); kick();
       for (let i = 0; i < nums.length && alive; i++) {
-        await new Promise((res) => setTimeout(res, reduce ? 150 : gapMs));
+        await new Promise((res) => setTimeout(res, drumCalm() ? 150 : gapMs));
         const b = balls.find((x) => x.n === nums[i] && !x.out);
         if (b) {
           b.out = true; flying = b; flyT = 0; kick();
-          await new Promise<void>((res) => { flyDone = res; if (reduce) { b.mesh.visible = false; flying = null; flyDone = null; res(); } });
+          await new Promise<void>((res) => { flyDone = res; if (drumCalm()) { b.mesh.visible = false; flying = null; flyDone = null; res(); } });
         }
         play('popup'); onEach?.(nums[i]!, i);
       }

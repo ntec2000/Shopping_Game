@@ -278,3 +278,22 @@ html.kd .xf--slim summary b::after { content: ''; display: inline-block; width: 
 html.kd .xf--slim details[open] summary b::after { transform: translateY(1px) rotate(-135deg); }
 html.kd .xf--slim .xf__more { display: grid; gap: var(--s3); padding-top: var(--s2); font-size: .8125rem; }
 html.kd .xf--slim .xf__corp { margin: 0; }
+/* 로또 한 줄 카드: 머리 → 공 6개 한 줄 → 복사·저장 → (자세히) */
+html.kd .lx-list li.lx-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); padding: var(--s4); border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); }
+html.kd .lx-line__head { display: flex; align-items: center; gap: var(--s2); font-size: .8125rem; color: var(--ink-3); }
+html.kd .lx-line__head b { display: inline-grid; place-items: center; min-width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--lime); font-size: .8125rem; }
+html.kd .lx-line__balls { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: var(--s1); }
+html.kd .lx-line__balls .xb { width: clamp(30px, 11vw, 40px); height: clamp(30px, 11vw, 40px); font-size: clamp(.8125rem, 3.6vw, 1rem); }
+html.kd .lx-line__act { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+html.kd .lx-line__act .btn { min-height: 44px; }
+html.kd .lx-line .lx-why { margin: 0; font-size: .75rem; color: var(--ink-3); }
+html.kd .lx-line .lx-why summary { min-height: 32px; display: flex; align-items: center; gap: var(--s1); cursor: pointer; }
+html.kd .lx-line .lx-why p { margin: var(--s1) 0 0; line-height: 1.5; }
+/* 출현 지도: 공과 같은 번호대 색, 많이 나올수록 진하게, 횟수 표시 */
+html.kd .lx-heat { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--s1); }
+html.kd .lx-heat span { aspect-ratio: auto; min-height: 44px; display: grid; place-items: center; align-content: center; gap: 0; border-radius: 10px; color: var(--ink); background: color-mix(in srgb, var(--c) calc(var(--k) * 1%), var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+html.kd .lx-heat span b { font-size: .8125rem; line-height: 1.1; }
+html.kd .lx-heat span small { font-size: .625rem; line-height: 1.1; opacity: .75; }
+html.kd .lx-switches { display: flex; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
+html.kd .lx-switch { min-height: 36px; padding: 0 var(--s3); border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--surface) 22%, transparent); background: color-mix(in srgb, var(--surface) 6%, transparent); color: var(--surface); font: inherit; font-size: .8125rem; cursor: pointer; }
+html.kd .lx-switch[aria-pressed='true'] { background: var(--lime); color: var(--on-lime); border-color: transparent; }
