@@ -5,7 +5,7 @@ import { fmtNum, fmtWon, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { dialog, field, ownerOf, photos, uploadPhotos } from '../pages/club.ts';
 import { digits, labeled, needAdult, now, type View } from '../pages/shops.ts';
 import { dayTime, parseGoods, SHOP, SHOP_DEAL, SHOP_IN, readShop, type Deal, type Shop } from './app/shop.ts';
-import { autoQuote, faqHit, newPro, newStop, stopNow } from './app/shop-plus.ts';
+import { AUTOQ_DAY, autoQuote, faqHit, newPro, newStop, stopNow } from './app/shop-plus.ts';
 import { kitError } from './kit/errors.ts';
 import { kindOf, sharedOf, stateOf, type MatrixClient, type Room } from './matrix.ts';
 import { avatar, roomHref, txnId } from './session.ts';
@@ -20,6 +20,7 @@ export async function runAutoQuotes(c: MatrixClient): Promise<void> {
   for (const o of allOrders(c)) {
     const s = shops.get(o.mine.shop); if (!s || o.who === me || o.mine.order !== 'ask' || o.state !== 'asked' || o.theirs || tried.has(o.id)) continue; tried.add(o.id);
     const q = autoQuote(s, o.mine, Date.now()); if (!q) continue;
+    const day = `kkb-autoq-${new Date().toDateString()}`, n = Number(localStorage.getItem(day)) || 0; if (n >= AUTOQ_DAY) return; localStorage.setItem(day, String(n + 1));
     await putOrder(c, o.r, o.id, q); await sayOrder(c, o.r, `🧾 ${o.mine.title}\n${tr('견적')} ${fmtWon(q.price)}`, { id: o.id, who: o.who });
   }
 }

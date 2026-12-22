@@ -9431,4 +9431,9 @@ export const shopEn: Record<string, string> = {
   "날짜로 고르기": "Vote on dates",
   "같은 시간에 일정이 있어요": "You have a plan at that time",
   "그래도 저장할까요?": "Save anyway?",
+  "예상 금액: {0}~{1} (단가표를 올린 가게 {2}곳 기준, 실제 견적과 다를 수 있어요)": "Estimate: {0}~{1} (from {2} shops' price lists; actual quotes may differ)",
+  "후기 부탁하기": "Ask for a review",
+  "⭐ {0} · {1}": "⭐ {0} · {1}",
+  "후기를 부탁했어요.": "Review requested.",
+  "이용해 주셔서 고마워요. 괜찮으셨다면 후기를 남겨 주세요.": "Thanks for coming. If you liked it, please leave a review.",
 };

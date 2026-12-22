@@ -30,6 +30,13 @@ export function rateFor(rates: readonly Rate[] | undefined, text: string): Rate 
   const flat = (x: string) => x.toLowerCase().replace(/\s+/g, ''), t = flat(text);
   return [...rates ?? []].filter((r) => t.includes(flat(r.name))).sort((a, b) => b.name.length - a.name.length)[0] ?? null;
 }
+/** 여러 가게 단가표로 본 예상 금액. 맞는 가게가 3곳 미만이면 숨긴다(한두 곳 값은 시세가 아니다) */
+export function rangeFor(list: readonly (readonly Rate[] | undefined)[], text: string): { n: number; lo: number; mid: number; hi: number } | null {
+  const p = list.map((r) => rateFor(r, text)?.price ?? 0).filter((x) => x > 0).sort((a, b) => a - b);
+  return p.length < 3 ? null : { n: p.length, lo: p[0]!, mid: p[Math.floor(p.length / 2)]!, hi: p.at(-1)! };
+}
+/** 자동 견적은 하루에 이만큼까지(요청이 몰려도 사장님이 감당할 수 있게) */
+export const AUTOQ_DAY = 20;
 /** 사장님이 켠 자동 견적: 날짜가 있고 단가표에 맞는 요청에만. 나머지는 사장님이 직접 본다 */
 export function autoQuote(s: Shop, a: Ask, now: number): Quote | null {
   if (!s.autoq || s.closed || a.q || a.trip || a.start < now + HOUR || (a.until ?? 0) < now) return null;

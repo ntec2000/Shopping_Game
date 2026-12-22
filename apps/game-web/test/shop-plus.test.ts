@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { autoQuote, faqHit, newPro, newSteps, newStop, nextStep, rateFor, stopNow, unitAt } from '../src/talk/app/shop-plus.ts';
+import { autoQuote, rangeFor, faqHit, newPro, newSteps, newStop, nextStep, rateFor, stopNow, unitAt } from '../src/talk/app/shop-plus.ts';
 import { dueOf, newAsk, newDeal, newStay, oddBook, putGoods, readShop, type Goods } from '../src/talk/app/shop.ts';
 import { answerOf, ANSWER } from '../src/pages/post-count.ts';
 
@@ -39,4 +39,10 @@ test('부동산 매물: 꼭 적을 것이 있고, 보러 가는 약속은 0원',
 test('답 고르기: 질문한 사람이 마지막에 고른 것만', () => {
   const e = (sender: string, pick: string, ts: number) => ({ type: ANSWER, event_id: `${ts}`, sender, origin_server_ts: ts, content: { [ANSWER]: { post: 'p', pick } } }) as never;
   assert.equal(answerOf([e('a', 'x', 1), e('b', 'y', 3), e('a', 'z', 2)], 'p', 'a'), 'z'); assert.equal(answerOf([e('a', 'x', 1), e('a', '', 2)], 'p', 'a'), ''); assert.equal(answerOf([e('b', 'x', 1)], 'p', 'a'), '');
+});
+
+test('여러 가게 단가표로 본 예상 금액은 3곳부터', () => {
+  const a = [{ name: '에어컨 청소', price: 50_000 }], b = [{ name: '에어컨 청소', price: 70_000 }], c = [{ name: '에어컨 청소', price: 60_000 }], d = [{ name: '이사', price: 1 }];
+  assert.equal(rangeFor([a, b, d], '에어컨 청소 부탁'), null);
+  assert.deepEqual(rangeFor([a, b, c, d, undefined], '에어컨 청소 부탁'), { n: 3, lo: 50_000, mid: 60_000, hi: 70_000 });
 });

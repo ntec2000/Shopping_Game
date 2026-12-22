@@ -10267,4 +10267,9 @@ export const shopFil: Record<string, string> = {
   "날짜로 고르기": "Bumoto sa petsa",
   "같은 시간에 일정이 있어요": "May plano ka na sa oras na iyon",
   "그래도 저장할까요?": "I-save pa rin?",
+  "예상 금액: {0}~{1} (단가표를 올린 가게 {2}곳 기준, 실제 견적과 다를 수 있어요)": "Tantiya: {0}~{1} (batay sa price list ng {2} tindahan, maaaring iba ang aktwal na quote)",
+  "후기 부탁하기": "Humingi ng review",
+  "⭐ {0} · {1}": "⭐ {0} · {1}",
+  "후기를 부탁했어요.": "Humingi na ng review.",
+  "이용해 주셔서 고마워요. 괜찮으셨다면 후기를 남겨 주세요.": "Salamat sa pagtangkilik. Kung nagustuhan mo, mag-iwan ng review.",
 };

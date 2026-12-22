@@ -16,6 +16,7 @@ import { kitError } from './kit/errors.ts';
 import { isChat, others, sharedOf, stateOf, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { canMeet, staleMeets } from './meet-data.ts';
 import { actBtn, dataUrl, txnId } from './session.ts';
+const REVIEW_ASKED = 'com.kkakkabatalk.review-asked';
 
 const server = () => import('./shop-server.ts');
 const two = (n: number) => String(n).padStart(2, '0');
@@ -196,6 +197,9 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
   } else if (canMeet(c, r)) {
     if (inquiry) btns.push(actBtn(st === 'told' ? '답변 고치기' : '답변하기', 'btn--sm', async () => tellForm(c, still('asked', 'told'))));
     else if (st === 'asked' || st === 'quoted') btns.push(actBtn(st === 'asked' ? '견적 보내기' : '견적 고치기', 'btn--sm', async () => quoteForm(c, still('asked', 'quoted'))));
+    // 후기 부탁은 끝난 이용 하나에 한 번만(여러 번 조르지 않게). 어느 기기에서 눌렀든 계정에 남긴다
+    const asked = (c.account.get(REVIEW_ASKED)?.ids as string[] | undefined) ?? [];
+    if (st === 'done' && !b1?.gift && !asked.includes(id)) btns.push(actBtn('후기 부탁하기', 'btn--ghost btn--sm', async () => { await c.setAccount(REVIEW_ASKED, { ids: [...asked, id].slice(-500) }); await say(`⭐ ${x.title} · ${tr('이용해 주셔서 고마워요. 괜찮으셨다면 후기를 남겨 주세요.')}`); toast('후기를 부탁했어요.'); }));
     if (st === 'wait') btns.push(actBtn(drop ? '주문 받기' : gift ? '선물 주문 받기' : '예약 확정', 'btn--sm', async () => { still('wait'); const shop = ownShop(c, x.shop); if (shop && b1) moveStock(shop.s.goods, b1, -1); await reply('yes', ['wait']); if (b1) await stock(c, b1, -1).catch(() => toast('주문은 받았지만 재고를 줄이지 못했어요. 상품 관리에서 확인해 주세요.', 'err')); await say(drop || gift ? `✅ ${x.title} · ${tr('주문을 받았어요')}` : `✅ ${x.title} · ${whenText(x.start)} ${tr('예약을 확정했어요')}`); }));
     if (st === 'yes' && drop && !post) btns.push(actBtn('준비 시작', 'btn--sm', async () => { await reply('cook', ['yes']); await say(`👩‍🍳 ${x.title} · ${tr('준비를 시작했어요')}`); }));
     if (drop && (st === 'yes' || st === 'cook')) btns.push(actBtn(post ? '송장 넣고 보내기' : '배달 보내기', st === 'yes' && !post ? 'btn--ghost btn--sm' : 'btn--sm', async () => shipForm(post, (more) => reply('out', ['yes', 'cook'], more).then(() => say(`${post ? '📦' : '🛵'} ${x.title} · ${tr(post ? '택배를 보냈어요' : '배달을 보냈어요')}`)))));

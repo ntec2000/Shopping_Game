@@ -10267,4 +10267,9 @@ export const shopVi: Record<string, string> = {
   "날짜로 고르기": "Chọn theo ngày",
   "같은 시간에 일정이 있어요": "Đã có lịch vào giờ này",
   "그래도 저장할까요?": "Vẫn lưu chứ?",
+  "예상 금액: {0}~{1} (단가표를 올린 가게 {2}곳 기준, 실제 견적과 다를 수 있어요)": "Ước tính: {0}~{1} (theo bảng giá của {2} cửa hàng, báo giá thực tế có thể khác)",
+  "후기 부탁하기": "Nhờ đánh giá",
+  "⭐ {0} · {1}": "⭐ {0} · {1}",
+  "후기를 부탁했어요.": "Đã nhờ đánh giá.",
+  "이용해 주셔서 고마워요. 괜찮으셨다면 후기를 남겨 주세요.": "Cảm ơn bạn đã sử dụng. Nếu hài lòng, hãy để lại đánh giá nhé.",
 };

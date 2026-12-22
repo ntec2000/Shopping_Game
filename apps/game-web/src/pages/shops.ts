@@ -24,7 +24,7 @@ import { deskInfo, shopShown } from '../talk/desk.ts';
 import { reportClub } from './club-find.ts';
 import { dealTile, setTown, town } from '../ui/deal-tile.ts';
 import { pointPill } from '../ui/shell.ts';
-import { newSteps, nextStep, rateFor, unitAt } from '../talk/app/shop-plus.ts';
+import { newSteps, nextStep, rangeFor, rateFor, unitAt } from '../talk/app/shop-plus.ts';
 import { dealFaces, dealRoom, liveAnswer, proBox, proForm, stopForm, stopLine } from '../talk/shop-plus.ts';
 import { dmRoom } from './market-talk.ts';
 
@@ -242,7 +242,7 @@ function askForm(c: MatrixClient, shops: View[], first?: NonNullable<typeof wish
   let touched = false;
   const look = async () => { const my = ++turn; if (only) { drawShops(); return; } drawShops(true); const r = await findShops(c, CATS[cat.value as Cat], '').catch(() => null); if (my !== turn) return; if (r) { const ids = new Set(can.map((v) => v.id)); can = [...can, ...open(r.list).filter((v) => !ids.has(v.id))]; } drawShops(); };
   cat.onchange = () => { touched = false; picks = []; drawMore(); void look(); }; area.addEventListener('input', () => drawShops()); drawMore(); void look();
-  const guess = h('p', { role: 'status' }), estimate = () => { const r = only ? rateFor(shops[0]!.shop.rates, `${title.value} ${body.value}`) : null; set(guess, r ? raw(tr('이 가게의 기본 단가: {0} {1}').replace('{0}', () => r.name).replace('{1}', fmtWon(r.price))) : null); }; for (const el of [title, body]) el.addEventListener('input', estimate); estimate();
+  const guess = h('p', { role: 'status' }), estimate = () => { const t = `${title.value} ${body.value}`, r = only ? rateFor(shops[0]!.shop.rates, t) : null, g = only ? null : rangeFor(can.map((v) => v.shop.rates), t); set(guess, r ? raw(tr('이 가게의 기본 단가: {0} {1}').replace('{0}', () => r.name).replace('{1}', fmtWon(r.price))) : g ? raw(tr('예상 금액: {0}~{1} (단가표를 올린 가게 {2}곳 기준, 실제 견적과 다를 수 있어요)').replace('{0}', fmtWon(g.lo)).replace('{1}', fmtWon(g.hi)).replace('{2}', String(g.n))) : null); }; for (const el of [title, body]) el.addEventListener('input', estimate); estimate();
   dialog('견적 요청하기', [...(only ? [] : [labeled('종류', cat)]), labeled('필요한 일', title), guess, more, labeled('설명', body), labeled('동네', area), labeled('원하는 날짜 (선택)', at), labeled('사진 (선택)', file), where, h('p', { class: 'muted' }, '견적은 48시간 동안 받고 저절로 마감해요.')], async () => {
     const to = picks.filter((p) => p.el.checked).map((p) => p.v); if (!to.length || to.length > ASK_MAX) throw new KitError('invalid', '보낼 가게를 한 곳에서 열 곳까지 골라 주세요.');
     const group = txnId(), base = { group, title: title.value, body: [[...said].map(([q, a]) => `${tr(q)}: ${tr(a)}`).join(', '), body.value.trim()].filter(Boolean).join(' / '), area: area.value, photo: '', start: at.value ? new Date(at.value).getTime() : 0, ...(first?.start && { trip: true }) }; newAsk({ ...base, shop: to[0]!.id, shopName: to[0]!.name }, Date.now());
