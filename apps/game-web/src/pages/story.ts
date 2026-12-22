@@ -13,6 +13,7 @@ import { friendsOf } from '../talk/friends.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
+import { blogMenu, coverView } from './story-cover.ts';
 import { richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
 import { commentList, commentsOf, commentsOff, COMMENTS_OFF, nameOf, photoGrid, postCard, storyPhotos } from './post-card.ts';
@@ -258,5 +259,6 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
   row.classList.add('bd-acts');
   const g = roomId(guestId) ? c.rooms.get(guestId) : undefined, traces = g && !g.invite ? events(g).filter((e) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type).slice(-3).reverse() : [];
   const recent = traces.length ? h('section', { class: 'tr-recent', 'aria-label': '최근 흔적' }, h('div', { class: 'tr-h' }, h('h3', {}, '최근 흔적'), h('a', { href: href('board', guestId) }, '모두 보기')), h('ul', {}, ...traces.map((e) => h('li', {}, h('b', {}, raw(nameOf(g!, e.sender))), h('span', {}, raw(bodyOf(e).replace(/\s+/g, ' ').slice(0, 60))))))) : null;
-  return [h('header', { class: 'bd-cover' }, avatar(name, r.members[user]?.avatar, user), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `함께 보는 친구 ${Math.max(0, readers)}명`))), row, ...(recent ? [recent] : [])];
+  row.append(action('☰ 메뉴', async () => { blogMenu(c, r, own, { write: () => compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))), video: () => uploadVideo(c, () => toast('영상을 올렸어요.')), feed: () => { location.hash = '#/story'; }, chon: () => { feedView = 'list'; location.hash = '#/story'; } }); }));
+  return [coverView(c, r, own, name, avatar(name, r.members[user]?.avatar, user), readers), row, ...(recent ? [recent] : [])];
 }
