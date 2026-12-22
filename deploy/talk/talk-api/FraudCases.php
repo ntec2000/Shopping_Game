@@ -16,7 +16,7 @@ final class FraudCases
     public const KINDS = ['listing', 'user', 'chat', 'shop', 'quote'];
     private const KEEP = 365 * 86400;
 
-    /** 회원 요청(fraud.php): open·mine·against·appeal·hidden. 로그인은 톡 서버에 물어 확인한다 @return array{0:int,1:array} */
+    /** 회원 요청(fraud.php): open·mine·against·appeal·hidden. 본문은 64KB까지(증거 대화 20줄 × 300자 한글이 들어가게). 로그인은 톡 서버에 물어 확인한다 @return array{0:int,1:array} */
     public static function handle(array $cfg, string $method, array $headers, string $body, string $ip, int $now, ?callable $http = null): array
     {
         $http ??= [LocalHttp::class, 'request'];
@@ -24,7 +24,7 @@ final class FraudCases
             if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
             if (($headers['origin'] ?? '') !== $cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요')];
             if (!LocalHttp::localUrl($cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
-            $q = strlen($body) <= 16000 ? json_decode($body, true, 8) : null; $do = is_array($q) ? ($q['do'] ?? null) : null;
+            $q = strlen($body) <= 64000 ? json_decode($body, true, 8) : null; $do = is_array($q) ? ($q['do'] ?? null) : null;
             if (!in_array($do, ['open', 'mine', 'against', 'appeal', 'hidden'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($cfg['dir'] . '/rate', 'fraud:' . $ip, 60, $now)) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
@@ -106,11 +106,12 @@ final class FraudCases
         foreach (self::edit($dir, fn ($a) => $a, $now) as $c) if ($c['target']['event'] !== '' && !in_array($c['status'], ['closed', 'false'], true)) $who[$c['target']['event']][$c['by']] = true;
         return array_keys(array_filter($who, fn ($x) => count($x) >= 3));
     }
-    /** 관리자 목록: 열린 것 → 돈 피해 → 새것 순. 같은 사람이 몇 번 신고됐는지 함께 */
-    public static function adminList(string $dir, int $now): array
+    /** 관리자 목록: 열린 것 → 돈 피해 → 새것 순. 같은 사람이 몇 번 신고됐는지 함께. 나를 신고한 것은 보이지 않는다(다른 관리자가 처리) */
+    public static function adminList(string $dir, int $now, string $admin = ''): array
     {
         $all = self::edit($dir, fn ($a) => $a, $now); $count = [];
         foreach ($all as $c) $count[$c['target']['user']] = ($count[$c['target']['user']] ?? 0) + 1;
+        $all = array_values(array_filter($all, fn ($c) => $c['target']['user'] !== $admin));
         usort($all, fn ($a, $b) => [in_array($a['status'], ['closed', 'false'], true), !$a['money'], -$a['at']] <=> [in_array($b['status'], ['closed', 'false'], true), !$b['money'], -$b['at']]);
         return array_map(fn ($c) => $c + ['sameTarget' => $count[$c['target']['user']]], array_slice($all, 0, 300));
     }
@@ -120,6 +121,7 @@ final class FraudCases
         $out = [404, self::err('NOT_FOUND', '신고를 찾지 못했어요')];
         self::edit($dir, function (array $all) use ($admin, $no, $status, $note, $now, &$out) {
             foreach ($all as $i => $c) if ($c['no'] === $no) {
+                if ($c['target']['user'] === $admin) { $out = [403, self::err('OWN_CASE', '나를 신고한 건은 다른 관리자가 처리해요')]; return $all; }
                 $all[$i]['status'] = $status; $n = self::mask(LocalHttp::clean($note, 500));
                 if ($n !== '') $all[$i]['notes'] = array_slice([...$c['notes'], ['at' => $now, 'by' => $admin, 'text' => $n]], -10);
                 $out = [200, ['ok' => true]];

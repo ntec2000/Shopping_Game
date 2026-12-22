@@ -6,7 +6,7 @@ import type { Page } from '../ui/shell.ts';
 import { api } from '../api/index.ts';
 import type { Shop } from '../mall/product.ts';
 import { ORDER_STATUS } from './orders.ts';
-import { actBtn, shortId, talkPage } from '../talk/session.ts';
+import { actBtn, dataUrl, shortId, talkPage } from '../talk/session.ts';
 import { askNicks, findId } from '../talk/nick.ts';
 import { REASONS } from '../talk/room-tools.ts';
 import { deskInfo, FEES, readPolicy, WORDS, wordsOf, type Notice } from '../talk/desk.ts';
@@ -122,13 +122,17 @@ export function talkAdminPage(): Page {
       type Case = { no: string; at: number; by: string; target: { kind: string; user: string; title: string }; reason: string; money: boolean; amount: number; text: string; lines: { who: string; body: string }[]; photos: string[]; status: string; notes: { text: string }[]; appeal: { text: string } | null; sameTarget: number };
       const WHY: Record<string, string> = { nogoods: '돈을 보냈는데 물건이 안 옴', wrong: '설명과 다른 물건', fake: '가짜·짝퉁', offsite: '앱 밖 결제·링크 유도', privacy: '개인정보 요구', other: '그 밖의 사기 의심' };
       const ST: [string, string][] = [['received', '접수됨'], ['checking', '확인 중'], ['action', '조치함'], ['closed', '처리 끝'], ['false', '사실과 다름(거짓 신고)']];
+      /** 증거 사진: 펼칠 때 관리자 본인의 로그인으로 받아 이 화면에만 보인다(목록은 권한 있는 관리자에게만 온다) */
+      const evidence = (mxcs: string[]) => { const d = h('details', {}, h('summary', {}, `${tr('증거 사진')} ${mxcs.length}`)); let got = false;
+        d.addEventListener('toggle', () => { if (!d.open || got) return; got = true; for (const m of mxcs) { const img = h('img', { class: 'adm-proof', alt: tr('증거 사진'), loading: 'lazy' }) as HTMLImageElement; d.append(img); void c.image(m).then(dataUrl).then((u) => { img.src = u; }, () => { img.replaceWith(h('small', { class: 'muted' }, '사진을 불러오지 못했어요')); }); } });
+        return d; };
       const row = (x: Case) => {
         const st = h('select', { class: 'inp', 'aria-label': '상태' }, ...ST.map(([v, l]) => h('option', { value: v, selected: v === x.status }, l))) as HTMLSelectElement;
         const say = h('textarea', { class: 'inp', maxlength: 500, 'aria-label': '신고한 사람에게 보일 답' });
         return h('li', { class: 'adm-row' }, h('b', { class: 'num' }, raw(x.no)), x.money ? tag(`돈 피해 ${x.amount ? x.amount.toLocaleString() + '원' : ''}`, 'open') : null, x.sameTarget > 1 ? tag(`같은 사람 신고 ${x.sameTarget}건`, 'open') : null,
           h('small', {}, raw(`${tr('신고한 사람')} ${id(x.by)} → ${tr('신고된 사람')} ${id(x.target.user)} · `), helpWhen(x.at)), h('p', {}, raw(`[${WHY[x.reason] ?? x.reason}] ${x.target.title}`)), x.text ? h('p', {}, raw(x.text)) : null,
           x.lines.length ? h('details', {}, h('summary', {}, `${tr('증거 대화')} ${x.lines.length}`), ...x.lines.map((l) => h('p', { class: 'muted' }, raw(`${id(l.who)}: ${l.body}`)))) : null,
-          x.photos.length ? h('small', {}, `${tr('증거 사진')} ${x.photos.length}`) : null, x.appeal ? h('p', { class: 'muted' }, raw(`${tr('해명')}: ${x.appeal.text}`)) : null,
+          x.photos.length ? evidence(x.photos) : null, x.appeal ? h('p', { class: 'muted' }, raw(`${tr('해명')}: ${x.appeal.text}`)) : null,
           x.notes.length ? h('small', {}, raw(`${tr('마지막 답')}: ${x.notes[x.notes.length - 1]!.text}`)) : null, st, say,
           h('div', { class: 'adm-acts' }, actBtn('저장', 'btn--sm', async () => { await ask(c, { do: 'fraud-set', no: x.no, status: st.value, note: say.value.trim() }); toast('저장했어요.'); await again(); })));
       };

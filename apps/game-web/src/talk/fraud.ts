@@ -45,7 +45,7 @@ export function openFraud(c: MatrixClient, target: FraudTarget, lines: readonly 
       const photos: string[] = [];
       for (const f of [...(file.files ?? [])].slice(0, 5)) { if (f.size > 10_000_000) throw new Error(tr('사진은 한 장에 10MB까지예요.')); photos.push(await c.upload(f, 'evidence.jpg')); }
       const got = await call(c, { do: 'open', target: { kind: target.kind, user: target.user, room: target.room ?? '', event: target.event ?? '', title: target.title ?? '' }, reason: r, amount: won, money: won > 0, text: text.value.trim(),
-        lines: picks.filter((x) => x.el.checked).map((x) => ({ who: x.m.sender, body: x.m.body, ts: x.m.ts })), photos });
+        lines: picks.filter((x) => x.el.checked).slice(-20).map((x) => ({ who: x.m.sender, body: x.m.body.slice(0, 300), ts: x.m.ts })), photos });
       mineCache = null;
       set(box.box, h('div', { class: 'sheet fr' }, h('h2', {}, got.again ? '이미 접수한 신고예요' : '신고를 접수했어요'), h('p', {}, tr('접수 번호'), ' ', h('b', { class: 'num' }, raw(String(got.no)))),
         h('p', {}, '관리자가 확인한 뒤 결과를 알려 드려요. 진행 상태는 마이 → 내 신고에서 볼 수 있어요.'), h('p', { class: 'fr-help' }, HELP),

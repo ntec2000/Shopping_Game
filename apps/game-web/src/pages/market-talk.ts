@@ -6,7 +6,7 @@ import { openModal } from '../ui/modal.ts';
 import { dataUrl, roomHref, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { maskPii } from '../talk/app/safety.ts';
+import { maskPii, maskRich } from '../talk/app/safety.ts';
 import { bumpedAt, lowerPrice, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery, type Way, WAYS } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { fraudHidden, openFraud } from '../talk/fraud.ts';
@@ -70,11 +70,11 @@ function writeForm(c: MatrixClient, rooms: Room[]) {
         const input = { id: txnId(), seller: me, title: safeText(r, me, title.value), body: safeText(r, me, ed.text() || title.value), price: pick === 'free' ? 0 : Number(price.value), category: category.value as Category, dong: maskPii(dong.value).text, kind: pick === 'want' ? 'want' as const : 'sell' as const, way: way.value as Way };
         newListing({ ...input, photos: ['mxc://validation/photo'] }, Date.now());
         const urls = await uploadPhotos(c, r, file), listing = newListing({ ...input, photos: urls }, Date.now());
-        const rich = ed.read(); await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `${listing.title}\n${listing.body}`, [LISTING]: listing, ...(styled(rich) ? { [RICH]: rich } : {}) }, txnId());
+        const rich = ed.read(); await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `${listing.title}\n${listing.body}`, [LISTING]: listing, ...(styled(rich) ? { [RICH]: maskRich(rich) } : {}) }, txnId());
       });
 }
 /** 꾸민 설명이 있으면 그대로(읽을 때 다시 거른다), 없으면 null */
-const richOf = (r: Room, id: string) => { const ps = readRich(events(r).find((e) => e.event_id === id)?.content[RICH]); return ps.length ? renderRich(ps, guardLink) : null; };
+const richOf = (r: Room, id: string) => { const ps = maskRich(readRich(events(r).find((e) => e.event_id === id)?.content[RICH])); return ps.length ? renderRich(ps, guardLink) : null; };
 function openItem(c: MatrixClient, item: Item) {
   const { room: r, event, listing: l, buyer } = item, me = c.session.userId, id = r.id, score = scoresOf(r).get(l.seller), close = () => m.close(), box = h('div', { class: 'club mk-view' });
   const now = () => { const x = itemsOf(r).find((y) => y.event === event); if (!x) throw new KitError('invalid', '물건을 찾을 수 없어요.'); return x; };

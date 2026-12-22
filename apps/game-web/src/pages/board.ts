@@ -1,4 +1,5 @@
 import '../club.css';
+import { maskRich } from '../talk/app/safety.ts';
 import { h, set, toast, tr, raw as own } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { talkPage, txnId, time } from '../talk/session.ts';
@@ -76,7 +77,7 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
     const urls = await uploadPhotos(c, r, file), docs = await uploadFiles(c, files);
     const content = article(rule(r), { ...input, photos: urls }, lv.lv, power(r, c.session.userId));
     safeText(r, c.session.userId, content.body);
-    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}), ...(styled(rich) ? { [RICH]: rich } : {}), ...(guest ? { [PAPER]: (paper.querySelector('input:checked') as HTMLInputElement | null)?.value ?? 'plain' } : {}),
+    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}), ...(styled(rich) ? { [RICH]: maskRich(rich) } : {}), ...(guest ? { [PAPER]: (paper.querySelector('input:checked') as HTMLInputElement | null)?.value ?? 'plain' } : {}),
       ...(call.checked && power(r, me) >= 50 ? { [NOTICE]: { must: must.checked, until: Number(days.value) ? (at || Date.now()) + Number(days.value) * 86_400_000 : 0, to: people.filter((x) => x.el.checked).map((x) => x.u), later: at > 0 } } : {}) };
     if (at) { await c.schedule(r.id, full, txnId(), at); toast('정한 시각에 올라가요.'); return; }
     const sent = await c.event(r.id, 'm.room.message', full, txnId());

@@ -1,4 +1,5 @@
 /** 표정 놀이방: 웃음 참기, 눈싸움, 표정 따라 하기. 카메라는 한 판 동안만 켜고, 얼굴은 이 기기 안에서만 읽는다(저장·전송 없음) */
+import { mediaGate } from '../ui/media-gate.ts';
 import { h, set, toast, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
@@ -25,11 +26,12 @@ const BEST = 'kkb-face-best', wait = (ms: number) => new Promise((r) => setTimeo
 const best = (): S => { try { return JSON.parse(localStorage.getItem(BEST) ?? '{}') as S; } catch { return {}; } };
 
 export function facePlayPage(): Page {
-  const el = h('div', { class: 'fp' }); let stopNow = () => {};
+  const el = h('div', { class: 'fp' }); let stopNow = () => {}; const gate = mediaGate();
   const menu = () => set(el, h('section', { class: 'sheet' }, h('h2', {}, '표정 놀이방'), h('p', { class: 'muted' }, '카메라로 내 표정을 읽어요. 얼굴은 이 기기 안에서만 보고, 찍거나 보내지 않아요. 밝은 곳에서 얼굴 정면을 보여 주세요.'),
     ...MODES.map(([k, em, name, how]) => h('button', { type: 'button', class: 'talk-row fp-mode', onclick: () => void run(k) }, h('span', { class: 'fp-em', 'aria-hidden': 'true' }, em), h('span', { class: 'talk-row__t' }, h('b', {}, name), h('small', {}, `${tr(how)}${best()[k] ? ` · ${tr('최고')} ${best()[k]}` : ''}`))))));
   async function run(mode: Mode) {
-    let stream: MediaStream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false }); } catch { toast('카메라를 켜지 못했어요. 브라우저에서 카메라를 허락해 주세요.', 'err'); return; }
+    let got: MediaStream | null; try { got = await gate.open(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false })); } catch { toast('카메라를 켜지 못했어요. 브라우저에서 카메라를 허락해 주세요.', 'err'); return; }
+    if (!got) return; const stream = got;
     let stopped = false; const stop = () => { stopped = true; stream.getTracks().forEach((t) => t.stop()); }; stopNow = stop;
     const v = h('video', { class: 'fp-video', playsinline: true, muted: true, autoplay: true }) as HTMLVideoElement; v.srcObject = stream;
     const say = h('p', { class: 'fp-say', 'aria-live': 'polite' }, '평소 표정으로 2초만 있어 주세요'), big = h('p', { class: 'fp-big' });
@@ -64,5 +66,5 @@ export function facePlayPage(): Page {
       h('button', { type: 'button', class: 'btn btn--block', onclick: () => void run(mode) }, '다시 하기'), h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: menu }, '다른 놀이')));
   }
   menu();
-  return { el, title: '표정 놀이방', dispose: () => stopNow() };
+  return { el, title: '표정 놀이방', dispose: () => { gate.cancel(); stopNow(); } };
 }

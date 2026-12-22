@@ -12,7 +12,7 @@ const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quo
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const https = (v: unknown) => { if (typeof v !== 'string' || v.length > 500) return undefined; try { const u = new URL(v); return u.protocol === 'https:' ? u.href : undefined; } catch { return undefined; } };
 
-/** 받은 값을 계약에 맞는 것만 남긴다. 문단 100개, 조각 글자 합 2만 자까지 */
+/** 받은 값을 계약에 맞는 것만 남긴다. 문단 100개, 조각 글자 합 2만 자까지. 옛 글의 흰 '형광펜'은 버린다 */
 export function readRich(v: unknown): Para[] {
   let left = 20_000;
   return (Array.isArray(v) ? v : []).slice(0, 100).map(obj).map((p) => ({
@@ -22,7 +22,7 @@ export function readRich(v: unknown): Para[] {
       const text = (r.text as string).slice(0, Math.max(0, left)); left -= text.length; const link = https(r.link);
       return { text, ...(r.bold === true && { bold: true as const }), ...(r.italic === true && { italic: true as const }), ...(r.underline === true && { underline: true as const }),
         ...(Number.isInteger(r.size) && (r.size as number) >= 10 && (r.size as number) <= 48 && { size: r.size as number }), ...(typeof r.color === 'string' && HEX.test(r.color) && { color: r.color }),
-        ...(typeof r.highlight === 'string' && HEX.test(r.highlight) && { highlight: r.highlight }), ...(link && { link }) };
+        ...(typeof r.highlight === 'string' && HEX.test(r.highlight) && r.highlight.toLowerCase() !== '#ffffff' && { highlight: r.highlight }), ...(link && { link }) };
     }).filter((r) => r.text),
   })).filter((p) => p.runs.length);
 }
@@ -51,7 +51,7 @@ export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string
 const COLORS = ['#111111', '#e11d48', '#2563eb', '#16a34a', '#9333ea', '#ea580c'], MARKS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fbcfe8'], SIZES: [string, number][] = [['작게', 13], ['보통', 16], ['크게', 22], ['아주 크게', 30]];
 const hex = (c: string) => { const m = c.match(/\d+/g); return m && m.length >= 3 ? `#${m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, '0')).join('')}` : ''; };
 
-/** 쓰는 칸 안의 화면 요소를 꾸민 글로. 글자마다 계산된 모양을 읽는다 */
+/** 쓰는 칸 안의 화면 요소를 꾸민 글로. 글자마다 계산된 모양을 읽는다. 형광펜은 도구의 색만(쓰는 칸의 흰 바탕을 형광펜으로 읽지 않게) */
 export function readEditor(root: HTMLElement): Para[] {
   const out: Para[] = [], base = getComputedStyle(root), baseColor = hex(base.color), baseSize = Math.round(parseFloat(base.fontSize));
   const blocks = [...root.childNodes].length ? [...root.childNodes] : [];
@@ -59,7 +59,7 @@ export function readEditor(root: HTMLElement): Para[] {
     const runs: Run[] = [], walk = (n: Node) => {
       if (n.nodeType === 3) { const t = (n.textContent ?? '').replace(/\u200b/g, ''); if (!t) return; const el = n.parentElement!, s = getComputedStyle(el), a = el.closest('a');
         const size = Math.round(parseFloat(s.fontSize)), color = hex(s.color), bg = hex(s.backgroundColor), link = a?.getAttribute('href') ?? undefined;
-        runs.push(readRich([{ runs: [{ text: t, bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: s.textDecorationLine.includes('underline') || undefined, size: size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor ? color : undefined, highlight: bg && s.backgroundColor !== 'rgba(0, 0, 0, 0)' && bg !== '#000000' ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
+        runs.push(readRich([{ runs: [{ text: t, bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: s.textDecorationLine.includes('underline') || undefined, size: size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor ? color : undefined, highlight: MARKS.includes(bg) ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
       if (n.nodeName === 'BR') { runs.push({ text: '\n' }); return; } n.childNodes.forEach(walk);
     };
     walk(node); if (runs.length) out.push({ align, kind, runs });

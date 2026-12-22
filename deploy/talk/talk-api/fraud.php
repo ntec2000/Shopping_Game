@@ -15,6 +15,6 @@ foreach ($_SERVER as $k => $v) if (str_starts_with($k, 'HTTP_')) $headers[strtol
 if (!isset($headers['authorization']) && function_exists('apache_request_headers')) { // Apache가 Authorization을 넘기지 않는 경우
     foreach (apache_request_headers() as $k => $v) if (strtolower($k) === 'authorization') $headers['authorization'] = (string) $v;
 }
-[$status, $res] = FraudCases::handle($cfg, $_SERVER['REQUEST_METHOD'] ?? 'GET', $headers, (string) file_get_contents('php://input', false, null, 0, 16001), (string) ($_SERVER['REMOTE_ADDR'] ?? ''), time());
+[$status, $res] = FraudCases::handle($cfg, $_SERVER['REQUEST_METHOD'] ?? 'GET', $headers, (string) file_get_contents('php://input', false, null, 0, 64001), (string) ($_SERVER['REMOTE_ADDR'] ?? ''), time());
 http_response_code($status);
 echo json_encode($res, JSON_UNESCAPED_UNICODE);
