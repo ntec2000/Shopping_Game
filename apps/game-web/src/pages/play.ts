@@ -1,7 +1,7 @@
 import { icBasket, icEye, icPriceDown, icStore, icUpDown } from '../ui/icons.ts';
 import { storeExtras } from '../market/widgets.ts';
 import { storeInfoList } from '../ui/storecard.ts';
-import { api, type CardItem, type Store, type StoreCatalog, type StoreItem } from '../api/index.ts';
+import { api, type Store } from '../api/index.ts';
 import { fmtWon, h, set, tr } from '../ui/dom.ts';
 import { chipBar } from '../ui/chipbar.ts';
 import { photoFan } from '../ui/fan.ts';
@@ -13,17 +13,9 @@ import { stampBox } from './extras.ts';
 import { orderSection } from './orders.ts';
 import { TALK } from '../talk/flag.ts';
 
-let cache: Promise<StoreCatalog> | null = null;
-export const loadStores = () => (cache ??= api.stores().catch((e) => { cache = null; throw e; }));
-export const resetStores = () => { cache = null; };
+export { loadStores, resetStores, productArt } from '../ui/stores.ts';
+import { loadStores, productArt, resetStores } from '../ui/stores.ts';
 
-/** 상품 그림: AI 생성 사진이 있으면 사진, 없으면 매장 색으로 만든 일러스트 카드 */
-export function productArt(item: StoreItem | CardItem, hue: number, cls = 'art') {
-  if (item.img) return h('img', { class: cls, src: item.img.startsWith('data:image/') ? item.img : `./${item.img}`, alt: item.name, loading: 'lazy', decoding: 'async', draggable: 'false' });
-  const el = h('div', { class: `${cls} art--drawn`, role: 'img', 'aria-label': item.name }, item.emoji ? h('i', { 'aria-hidden': 'true' }, item.emoji) : null, h('span', {}, item.name));
-  el.style.setProperty('--hue', String(hue));
-  return el;
-}
 
 /** 1분 게임 아이콘: 글자 기호 대신 뜻이 보이는 선 아이콘 */
 const EASY_ICON: Record<string, () => SVGElement> = { hilo: icUpDown, cheapest: icPriceDown, whichstore: icStore, budget: icBasket, flash: icEye };

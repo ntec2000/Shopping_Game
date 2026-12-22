@@ -1,6 +1,6 @@
 import type { Store } from '../api/index.ts';
 import { fmtWon, h } from './dom.ts';
-import { productArt } from '../pages/play.ts';
+import { productArt } from './stores.ts';
 
 /** 매장 홍보 정보 묶음 (매장 상세·룰렛 당첨 팝업·광고 팝업에서 같이 씀) */
 export function storeInfoList(s: Store): HTMLElement | null {

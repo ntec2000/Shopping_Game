@@ -1,6 +1,6 @@
 import { gate } from './access-gate.ts';
 import { play } from './sfx.ts';
-import { loadStores } from '../pages/play.ts';
+import { loadStores } from './stores.ts';
 import { modalOpen, openModal } from './modal.ts';
 import { storePromoCard } from './storecard.ts';
 

@@ -8,7 +8,7 @@ import { dealTile, town } from '../ui/deal-tile.ts';
 import { adCarousel } from '../ui/ads.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import type { Sale } from '../market/types.ts';
-import { loadStores, productArt } from './play.ts';
+import { loadStores, productArt } from '../ui/stores.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { installed, openInstall } from '../ui/install.ts';
