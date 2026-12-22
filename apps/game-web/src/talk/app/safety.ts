@@ -68,11 +68,12 @@ export function maskPii(text: string): { text: string; found: boolean } {
 /** 꾸민 글(문단·글 조각)도 가린다. 번호가 여러 조각에 나뉘어 있어도 문단을 이어 붙여 찾고,
  *  같은 길이의 *로 바꿔 조각마다 모양(굵게·색 등)은 그대로 둔다. 보낼 때와 보여 줄 때(이미 올라간 글) 모두 쓴다 */
 export function maskRich<P extends { runs: { text: string }[] }>(ps: readonly P[]): P[] {
-  // 문단을 넘어 이어 본다(예전 글은 굵게 한 낱말마다 문단이 나뉘어 있다). 보이지 않는 글자는 지운다
-  const clean = ps.map((p) => ({ ...p, runs: p.runs.map((r) => ({ ...r, text: r.text.replace(INVISIBLE, '') })).filter((r) => r.text) })), whole = clean.map((p) => p.runs.map((r) => r.text).join('')).join('');
-  let t = whole;
-  for (const [re] of PII) t = t.replace(re, (m) => isDate(m) ? m : m.replace(/[^-@ .]/g, '*'));
-  let at = 0; return clean.filter((p) => p.runs.length).map((p) => ({ ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) }));
+  // 1) 문단마다 가린다(앞 문단 끝 글자 때문에 \b가 어긋나지 않게). 2) 이어 붙여 한 번 더 가린다(예전 글은 굵게 한 낱말마다 문단이 나뉘어 번호가 쪼개져 있다).
+  // 같은 길이의 *로 바꾸므로 조각 위치가 그대로다. 보이지 않는 글자는 지운다
+  const hide = (t: string) => { for (const [re] of PII) t = t.replace(re, (m) => isDate(m) ? m : m.replace(/[^-@ .]/g, '*')); return t; };
+  const clean = ps.map((p) => ({ ...p, runs: p.runs.map((r) => ({ ...r, text: r.text.replace(INVISIBLE, '') })).filter((r) => r.text) })).filter((p) => p.runs.length);
+  const t = hide(clean.map((p) => hide(p.runs.map((r) => r.text).join(''))).join(''));
+  let at = 0; return clean.map((p) => ({ ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) }));
 }
 
 /* ── 금지 품목·사행성 ── */

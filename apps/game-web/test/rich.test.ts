@@ -49,3 +49,13 @@ test('2026-12-23 같은 진짜 날짜는 그대로, 계좌·전화는 계속 가
   assert.equal(maskPii('110-123-456789').found, true); assert.equal(maskPii('3333-01-1234567').found, true); assert.equal(maskPii('010-1234-5678').found, true);
   assert.equal(richText(maskRich(readRich([{ runs: [{ text: '날짜 2026-12-23 계좌 110-123-456789' }] }]))), '날짜 2026-12-23 계좌 ***-***-******');
 });
+
+test('앞 문단이 숫자·영문으로 끝나도 다음 문단의 번호를 가리고, 날짜·가격은 그대로', async () => {
+  const { maskRich } = await import('../src/talk/app/safety.ts');
+  const go = (lines: string[]) => maskRich(readRich(lines.map((t) => ({ runs: [{ text: t, bold: true }] })))).map((p) => p.runs.map((r) => r.text).join(''));
+  assert.deepEqual(go(['가격 35000', '010-1234-5678', '3시 이후']), ['가격 35000', '***-****-****', '3시 이후']);
+  assert.deepEqual(go(['사이즈 L', '01012345678']), ['사이즈 L', '***********']);
+  assert.deepEqual(go(['2026-12-23', '3333-01-1234567', '2026-12-24']), ['2026-12-23', '****-**-*******', '2026-12-24']);
+  assert.ok(!/1234|5678/.test(go(['연락 010-', '1234', '-5678']).join('')));
+  assert.deepEqual(go(['가격 35000', '2026-12-23', '수량 12', '3개']), ['가격 35000', '2026-12-23', '수량 12', '3개']);
+});
