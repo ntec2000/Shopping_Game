@@ -15,7 +15,7 @@ export interface Product {
 export interface Coupon { id: string; title: string; off: number; pct: number; max: number; min: number; until: number; /** 없으면 regular. first 첫 주문, shipping 배송비 전부, tier 이 가게에서 산 금액이 spendFrom 이상 */ kind?: 'regular' | 'first' | 'shipping' | 'tier'; spendFrom?: number }
 /** 이 가게에서의 첫 주문인지, 지금까지 산 금액 */
 export interface Benefits { first: boolean; spent: number }
-export interface Shop { id: string; name: string; intro: string; logo: string; cover: string; address: string; phone: string; owner: string; bizNo: string; mailOrderNo: string; open: number; close: number; offDays: number[]; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note?: string; coupons: Coupon[]; notice: string; /** 없으면 사업자 */ sellerType?: 'personal' | 'business'; shipping?: Ship | null }
+export interface Shop { id: string; name: string; intro: string; logo: string; cover: string; address: string; phone: string; owner: string; bizNo: string; mailOrderNo: string; open: number; close: number; offDays: number[]; /** 테이블 QR 주문 테이블 수(0이면 끔) */ tables?: number; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note?: string; coupons: Coupon[]; notice: string; /** 없으면 사업자 */ sellerType?: 'personal' | 'business'; shipping?: Ship | null }
 /** 배송비 규칙. 무료 기준이 0이면 무료 배송이 없다 */
 export interface Ship { base: number; freeFrom: number; jeju: number; island: number; islandZips: string[] }
 

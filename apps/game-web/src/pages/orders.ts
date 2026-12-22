@@ -8,7 +8,7 @@ import { loading, retryView, showError } from './common.ts';
 import type { MallOrder } from '../mall/api.ts';
 import type { Shipping } from '../mall/ship.ts';
 
-export interface Order { id: string; /** 쇼핑몰 주문이면 가게 번호 */ shopId?: string; storeId: string; storeName: string; summary: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; pickupAt: string | null; pickupCode: string | null; status: string; createdAt: string; shipping?: Shipping | null }
+export interface Order { /** 테이블 QR 주문 */ table?: number | null; id: string; /** 쇼핑몰 주문이면 가게 번호 */ shopId?: string; storeId: string; storeName: string; summary: string; lines: { itemId: string; name: string; unit: number; qty: number; sum: number }[]; total: number; pickupAt: string | null; pickupCode: string | null; status: string; createdAt: string; shipping?: Shipping | null }
 export const ORDER_STATUS: Record<string, string> = { placed: '매장 확인 중', accepted: '매장이 받았어요', ready: '준비됐어요', picked: '받아 갔어요', canceled: '취소됨', noshow: '찾아가지 않음', shipped: '배송 중', delivered: '배송 끝', returning: '반품 요청', exchanging: '교환 요청', returned: '반품 끝' };
 const kst = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 export const pickupText = (iso: string | null) => iso ? kst.format(new Date(iso)) : '';
@@ -78,8 +78,8 @@ export function ordersPage(): Page {
           });
           return h('section', { class: 'sheet', 'aria-label': `${o.storeName} 주문` },
             h('div', { class: 'sheet__head' }, h('h2', {}, h('a', { href: o.shopId ? `#/mall?shop=${encodeURIComponent(o.shopId)}` : `#/store/${o.storeId}` }, o.storeName)), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)),
-            ship && o.shipping ? ship('user', o as unknown as MallOrder, () => void load()) : h('p', {}, `${pickupText(o.pickupAt)}에 찾으러 가기`),
-            open && !o.shipping ? h('p', { class: 'od-code' }, h('span', {}, '매장에 보여 줄 번호'), h('b', { class: 'num' }, o.pickupCode ?? '')) : null,
+            ship && o.shipping ? ship('user', o as unknown as MallOrder, () => void load()) : o.table ? h('p', {}, tr('테이블 {0}번 주문 · 결제는 매장에서').replace('{0}', String(o.table))) : h('p', {}, `${pickupText(o.pickupAt)}에 찾으러 가기`),
+            open && !o.shipping && !o.table ? h('p', { class: 'od-code' }, h('span', {}, '매장에 보여 줄 번호'), h('b', { class: 'num' }, o.pickupCode ?? '')) : null,
             orderLines(o), o.shipping ? null : o.status === 'placed' || o.status === 'accepted' ? cancel : null);
         }), featureOn('mall') || featureOn('shopmall') ? null : h('p', { class: 'notice' }, '지금은 새 주문을 받지 않아요. 이미 한 주문은 여기에서 볼 수 있어요.'));
     } catch { set(el, retryView(() => void load())); }
