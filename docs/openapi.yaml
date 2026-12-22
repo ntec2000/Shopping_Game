@@ -523,6 +523,166 @@ components:
       properties:
         itemId: { type: string, pattern: '^[A-Za-z0-9_-]{1,24}$' }
 paths:
+  /v1/admin/activity-policy:
+    get:
+      summary: 총관리자의 활동 지급 정책 조회
+      responses:
+        '200':
+          description: 현재 정책. dayCap 0은 활동 적립 한도 없음
+          content:
+            application/json:
+              schema: &activityPolicy
+                type: object
+                additionalProperties: false
+                required: [points, dayCap]
+                properties:
+                  points: { type: integer, minimum: 0, maximum: 1000, default: 30 }
+                  dayCap: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+        '401': { description: 관리자 로그인 필요 }
+    post:
+      summary: 총관리자의 활동 지급 정책 변경과 감사 기록
+      parameters:
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *activityPolicy
+      responses:
+        '200':
+          description: 저장한 정책
+          content:
+            application/json:
+              schema: *activityPolicy
+        '401': { description: 관리자 로그인 필요 }
+        '403': { description: 관리자 요청 헤더 필요 }
+        '422': { description: 정책 값 오류 }
+  /v1/today-points:
+    get:
+      summary: 오늘의 공통 활동·게임 포인트 (공개)
+      security: []
+      description: 날짜 조회 인자는 받지 않는다. 한국 자정마다 한 번 확정하며 미래 난수는 생성하지 않는다. 비활성일 때 rows는 빈 배열. features.todaypoints는 설정 on과 features.activity가 모두 켜진 경우에만 true.
+      responses:
+        '200':
+          description: 오늘 값 (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [day, resetAt, rows]
+                properties:
+                  day: { type: string, format: date }
+                  resetAt: { type: integer, format: int64, description: 다음 한국 자정 밀리초 }
+                  rows:
+                    type: array
+                    items: &todayPointRow
+                      type: object
+                      additionalProperties: false
+                      required: [id, points, hot]
+                      properties:
+                        id: { type: string, description: today-points-ids.json의 59개 아이디 }
+                        points: { type: integer, minimum: 0, maximum: 1000 }
+                        hot: { type: boolean }
+        '422': { description: 조회 인자 금지 }
+  /v1/admin/today-points:
+    get:
+      summary: 오늘의 포인트 설정과 직접 입력한 예약값
+      description: 관리자 세션 필수. fixed는 오늘 이후 직접 입력한 값만 포함하고 미래 난수는 공개하지 않는다.
+      responses:
+        '200':
+          description: 저장된 설정
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  on: { type: boolean }
+                  hotCount: { type: integer, minimum: 0, maximum: 59 }
+                  hotMin: { type: integer, minimum: 1, maximum: 1000 }
+                  hotMax: { type: integer, minimum: 1, maximum: 1000 }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        min: { type: integer, minimum: 0, maximum: 1000 }
+                        max: { type: integer, minimum: 0, maximum: 1000 }
+                  fixed:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day: { type: string, format: date }
+                        id: { type: string }
+                        points: { type: integer, minimum: 0, maximum: 1000 }
+                        hot: { type: boolean }
+        '401': { description: 관리자 로그인 필요 }
+    post:
+      summary: 오늘의 포인트 설정 저장
+      description: on은 즉시 적용. 범위와 배수는 다음 한국 날짜부터 적용. 59개 항목을 모두 보내며 이름은 서버 목록 사용. hotCount가 양수면 max 곱하기 hotMax가 1000 이하이어야 한다.
+      parameters:
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on, hotCount, hotMin, hotMax, items]
+              properties:
+                on: { type: boolean }
+                hotCount: { type: integer, minimum: 0, maximum: 59 }
+                hotMin: { type: integer, minimum: 1, maximum: 1000 }
+                hotMax: { type: integer, minimum: 1, maximum: 1000 }
+                items:
+                  type: array
+                  minItems: 59
+                  maxItems: 59
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, min, max]
+                    properties:
+                      id: { type: string }
+                      min: { type: integer, minimum: 0, maximum: 1000 }
+                      max: { type: integer, minimum: 0, maximum: 1000 }
+      responses:
+        '200': { description: GET과 같은 저장된 설정 }
+        '401': { description: 관리자 로그인 필요 }
+        '403': { description: 관리자 쓰기 헤더 필요 }
+        '409': { description: 멱등키 충돌 }
+        '422': { description: 범위·항목·멱등키 오류 }
+  /v1/admin/today-points/fix:
+    post:
+      summary: 미확정 날짜의 직접 지정 값 저장
+      description: 해당 날짜의 예약 전체를 대체한다. 빈 rows는 예약 취소. 확정된 날짜는 409, 지난 날짜는 422. 일부만 지정하면 나머지는 그날 설정으로 생성한다. 직접 지정한 hot은 전날 제외 규칙보다 우선하며 hotCount에 포함한다. 후보가 부족하면 가능한 수만 hot으로 지정한다.
+      parameters:
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [day, rows]
+              properties:
+                day: { type: string, format: date }
+                rows:
+                  type: array
+                  maxItems: 59
+                  items: *todayPointRow
+      responses:
+        '200': { description: 저장한 day와 rows }
+        '401': { description: 관리자 로그인 필요 }
+        '403': { description: 관리자 쓰기 헤더 필요 }
+        '409': { description: 이미 확정한 날짜 또는 멱등키 충돌 }
+        '422': { description: 지난 날짜·잘못된 입력 }
   /v1/activity:
     get:
       summary: 오늘의 활동 포인트 상태
@@ -542,14 +702,14 @@ paths:
                       type: object
                       required: [id, points, done]
                       properties:
-                        id: { type: string, enum: [talk, post, comment, answer, market, work, news, ai, card, money, pet] }
+                        id: { type: string, enum: [talk, post, comment, answer, market, work, news, ai, card, money, pet, friend, game] }
                         points: { type: integer, minimum: 0 }
                         done: { type: boolean }
         '401': { description: 로그인 또는 톡 계정 연결 필요 }
         '403': { description: 기능이 꺼짐 }
     post:
       summary: 활동 포인트 받기
-      description: 톡 계정에 연결된 회원만 사용. 한국 날짜 기준 활동마다 하루 한 번, 분류별·전체 하루 상한 적용.
+      description: 톡 계정에 연결된 회원만 사용. ref가 있으면 회원·활동·ref별 최초 1회, 없으면 같은 활동에 60초 간격. 한국 날짜 기준 활동 한도를 초과하면 지급액 0. 게임은 앱이 한 판을 마칠 때 보고한다.
       parameters:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
       requestBody:
@@ -561,7 +721,9 @@ paths:
               additionalProperties: false
               required: [act]
               properties:
-                act: { type: string, enum: [talk, post, comment, answer, market, work, news, ai, card, money, pet] }
+                act: { type: string, enum: [talk, post, comment, answer, market, work, news, ai, card, money, pet, friend, game] }
+                ref: { type: string, pattern: '^[a-z0-9]{16,64}$' }
+                game: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,39}$', description: act가 game일 때만 사용. 미지정·미등록은 일반 game 활동의 오늘 값. 카지노 게임 10종은 기능 on 여부와 무관하게 0P. }
       responses:
         '200':
           description: 지급액과 잔액. 이미 받은 활동은 새 요청에 0 지급.
@@ -1456,7 +1618,7 @@ paths:
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["itemId","key","qty","expectTotal"],"properties":{"itemId":{"type":"string"},"key":{"type":"string"},"qty":{"type":"integer","minimum":1},"expectTotal":{"type":"integer","minimum":0}},"additionalProperties":false}}}}
       responses: {"200":{"description":"재계산한 주문"},"default":{"$ref":"#/components/responses/Error"}}
   /v1/mall: { get: { summary: 쇼핑몰 첫 화면 (자세한 모양은 API-MALL.md), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
-  /v1/mall/items/{id}: { get: { summary: 상품 하나, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/items/{id}: { get: { summary: 상품 하나, description: 'page는 기존 블록과 rich(paragraphs), discount(text 최대 200자)를 지원한다. rich는 문단 100개, 문단당 runs 200개, 전체 글 20000자까지이며 허용 서식만 저장한다. 화면 계약은 src/ui/rich.ts와 같다.', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/review/gift-visibility:
     post:
       summary: 선물 상품 표시

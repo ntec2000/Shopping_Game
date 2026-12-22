@@ -30,7 +30,7 @@ final class Admin
 
     /** 관리자가 바꿀 수 있는 정책 값과 범위 */
     private const POLICY = [
-        'activity.points'=>[0,300], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
+        'activity.points'=>[0,1000], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
@@ -72,6 +72,44 @@ final class Admin
         if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
         $b = fn () => $req->json();
         $q = $req->query;
+        if (preg_match('#^/v1/admin/video-uploads(?:/([a-f0-9]{32})(/finish)?)?$#D',$p,$match)) {
+            $id=$match[1]??'';
+            $op=match(true) {
+                $m==='POST' && $id==='' => 'start',
+                $m==='POST' && isset($match[2]) => 'finish',
+                $m==='POST' => 'append',
+                $m==='GET' && $id!=='' && !isset($match[2]) => 'status',
+                default => throw ApiError::notFound()
+            };
+            $out=(new VideoUpload($this->vd()->dir))->handle($id,$op,$b());
+            if ($op==='finish') $this->audit('video.upload',true,$out);
+            return [200,$out];
+        }
+        if (in_array($p, ['/v1/admin/today-points', '/v1/admin/today-points/fix'], true)) {
+            $today = new TodayPoints($this->db, $this->cfg);
+            if ($q) throw ApiError::badRequest('INVALID_REQUEST', '날짜 조회는 지원하지 않아요.');
+            if ($m === 'GET' && $p === '/v1/admin/today-points') return [200, $today->admin(), ['Cache-Control'=>'no-store']];
+            if ($m === 'POST') {
+                if (!$req->header('idempotency-key')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', '요청 번호가 필요해요.');
+                return [200, $this->moderationWrite($req, $p === '/v1/admin/today-points' ? 'todaypoints.save' : 'todaypoints.fix',
+                    fn () => $p === '/v1/admin/today-points' ? $today->save($b()) : $today->fix($b())), ['Cache-Control'=>'no-store']];
+            }
+            throw ApiError::notFound();
+        }
+        if ($p === '/v1/admin/activity-policy') {
+            if ($m === 'GET') {
+                $policy = Config::load($this->db);
+                return [200, ['points'=>$policy->get('activity.points'), 'dayCap'=>$policy->get('daily.caps.activity')]];
+            }
+            if ($m === 'POST') {
+                $body = $b();
+                ContextCards::only($body, ['points','dayCap']);
+                // 기존 정책 저장에서 범위 검사, 설정 잠금, 감사 기록을 함께 처리한다.
+                $this->savePolicy(['values'=>['activity.points'=>$body['points'] ?? null,
+                    'daily.caps.activity'=>$body['dayCap'] ?? null]]);
+                return [200, $body];
+            }
+        }
         if(in_array($p,['/v1/admin/reward-policy','/v1/admin/home','/v1/admin/coupon-issues'],true)){
             if(!$this->cfg->get('features.designadmin')) throw ApiError::notFound();
             $reports=new DesignAdmin($this->db);

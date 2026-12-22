@@ -94,6 +94,18 @@ $item['categoryPath'] = ['식품','가공식품','잼'];
 $check(isset($r($buyer,'GET','/v1/mall/categories')[1]['tree']['식품']['가공식품']), '분류 조회');
 $check($r($seller,'POST','/v1/mall/items',['categoryPath'=>['식품','의류','상의']]+$item)[0] === 422, '다른 분류 거절');
 $I = $r($seller, 'POST', '/v1/mall/items', $item)[1]; $id = $I['id'];
+$pages="/v1/mall/items/$id/pages";
+$blocks=[['t'=>'discount','text'=>'할인 안내'],['t'=>'line']];
+$check($r($buyer,'GET',$pages)[0]===404,'다른 사람 임시 저장 조회 차단');
+$check($r($seller,'POST',$pages,['draft'=>$blocks])[1]['draft']===$blocks,'임시 저장과 순서');
+$check($r($seller,'GET',$pages)[1]['draft']===$blocks,'초안 재조회');
+$check($r($seller,'POST','/v1/mall/items',['id'=>$id,'sold'=>0,'page'=>$blocks]+$item)[0]===200,'판 저장');
+$versions=$r($seller,'GET',$pages)[1];
+$check($versions['draft']===null && count($versions['versions'])===1,'게시와 이력');
+$rev=['restore'=>(int)$versions['versions'][0]['id']];
+$check($r($buyer,'POST',$pages,$rev)[0]===404,'남의 상품 복원 거절');
+$check($r($seller,'POST',$pages,$rev)[1]['page']===\Kkb\Services\MallRules::page($item['page']??[]),'이전 판 복원');
+$check($r($buyer,'POST','/v1/favorites',['kind'=>'item','ref'=>$id])[0]===404,'승인 전 상품 찜 거절');
 $check($r($buyer, 'GET', '/v1/mall')[1]['products'] === [] || !in_array($id, array_column($r($buyer, 'GET', '/v1/mall')[1]['products'], 'id'), true), '승인 전 상품은 안 보임');
 $check($r($buyer, 'GET', "/v1/mall/items/$id")[0] === 404 && $r($seller, 'GET', "/v1/mall/items/$id")[0] === 200, '승인 전 상세는 주인만');
 
@@ -116,6 +128,9 @@ $check($getMall('/showcase')[1]===['banners'=>[],'events'=>[]],'숨긴 상품은
 $db->run("UPDATE kg_mall_items SET status='open' WHERE id=?",[$id]);
 $front = $r($buyer, 'GET', '/v1/mall')[1]; $mine = array_values(array_filter($front['products'], fn ($x) => $x['id'] === $id))[0] ?? null;
 $check($mine && $mine['page'] === [] && !str_contains(json_encode($front), $sellerId), '승인 뒤 보이고 회원 번호는 없음');
+$check($r($buyer,'POST','/v1/favorites',['kind'=>'item','ref'=>$id])[0]===200,'상품 찜');
+$check(in_array($id,$r($buyer,'GET','/v1/favorites')[1]['items'],true),'찜 목록');
+$r($buyer,'POST','/v1/favorites',['kind'=>'item','ref'=>$id,'on'=>false]);
 $check($r($seller, 'POST', '/v1/mall/shop', ['notice' => '안내'] + $shop + $S)[1]['status'] === 'APPROVED', '안내 글만 바꾸면 그대로 열림');
 $cid = $r($seller, 'GET', '/v1/mall/mine')[1]['shop']['coupons'][0]['id'];
 

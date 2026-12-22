@@ -175,6 +175,10 @@ final class App
             if ($req->method==='POST' && preg_match('#^/v1/pay/webhook/([a-z0-9-]+)$#D',$req->path,$matches)) {
                 return [200,$this->payments()->webhook($matches[1],$req->headers,$req->rawBody)];
             }
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/today-points') {
+                if ($req->query) throw ApiError::badRequest('INVALID_REQUEST', '오늘 값만 조회할 수 있어요.');
+                return [200, (new Services\TodayPoints($this->db, $this->cfg))->today(), ['Cache-Control'=>'no-store']];
+            }
             if ($this->requireTalkLogin) $this->requireTalkSession($req);
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
@@ -231,7 +235,8 @@ final class App
                 }
                 if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
-                    || preg_match('#^/v1/mall/items/\w+/review/?$#D', $req->path)
+                    || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
+                    || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
                     || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
                     try { return $this->atomicIdempotent($uid, $req, $name, fn () => $fn($uid, '')); }
                     catch (ApiError $e) {
@@ -290,6 +295,7 @@ final class App
     private function features(): array
     {
         $f = $this->cfg->get('features');
+        $f['todaypoints'] = (new Services\TodayPoints($this->db, $this->cfg))->enabled() ? 1 : 0;
         return array_map(fn ($v) => (int) $v === 1, is_array($f) ? $f : []);
     }
 
@@ -373,6 +379,8 @@ final class App
             ['POST', '#^/v1/mall/review/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->mall->decide($u, $a, $body())],
             ['GET', '#^/v1/mall/items/([\w-]{1,40})$#D', fn ($u, $k, $a) => $this->mall->item($u, $a)],
             ['POST', '#^/v1/mall/shop$#D', fn ($u) => $this->mall->saveShop($u, $body())],
+            ['GET','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,null)],
+            ['POST','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,$body())],
             ['POST', '#^/v1/mall/items$#D', fn ($u) => $this->mall->saveItem($u, $body())],
             ['POST', '#^/v1/mall/photos$#D', fn ($u) => $this->mall->photo($u, $body())],
             ['POST', '#^/v1/mall/items/(\w{1,20})/remove$#D', fn ($u, $k, $a) => $this->mall->removeItem($u, $a)],
@@ -382,6 +390,9 @@ final class App
             ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
             ['POST', '#^/v1/mall/orders$#D', fn ($u) => $this->mall->order($u, $body())],
             ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel|ship|receive|exchange|return|approve|deny|reship)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
+            ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db))->create($u,$body())],
+            ['GET','#^/v1/posts/([a-f0-9]{32})$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->read($id)],
+            ['POST','#^/v1/posts/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->remove($u,$id)],
             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
             ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
             ['GET', '#^/v1/goals/daily$#', fn ($u) => $this->goals->daily($u)],

@@ -256,15 +256,49 @@ final class Mall
                 $id = self::id('i', 20);
                 $this->db->run('INSERT INTO kg_mall_items (id, shop_id, status, data, page) VALUES (?, ?, ?, ?, ?)', [$id, $shop['id'], $status, self::json($p), self::json($page)]);
             } else {
-                $old = is_string($id) ? $this->db->one('SELECT sold FROM kg_mall_items WHERE id = ? AND shop_id = ? FOR UPDATE', [$id, $shop['id']]) : null;
+                $old = is_string($id) ? $this->db->one('SELECT sold,page FROM kg_mall_items WHERE id = ? AND shop_id = ? FOR UPDATE', [$id, $shop['id']]) : null;
                 if (!$old) throw ApiError::notFound('없는 상품이에요');
                 // 고치는 사이 주문이나 취소가 있었으면 화면의 재고가 옛 값이다. 덮어쓰면 없는 물건을 판다
                 if ((int) $old['sold'] !== ($b['sold'] ?? null)) throw ApiError::conflict('STOCK_CHANGED', '그사이 주문이 들어와 재고가 바뀌었어요. 화면을 다시 열고 고쳐 주세요.');
-                $this->db->run('UPDATE kg_mall_items SET status = ?, data = ?, page = ? WHERE id = ?', [$status, self::json($p), self::json($page), $id]);
+                if ($old['page']!==self::json($page)) $this->snapshotPage($id,$old['page']);
+                $this->db->run('UPDATE kg_mall_items SET status = ?, data = ?, page = ?, draft_page = IF(draft_page = ?, NULL, draft_page) WHERE id = ?', [$status, self::json($p), self::json($page), self::json($page), $id]);
             }
             return self::itemView($this->db->one(self::ITEM . ' WHERE i.id = ?', [$id]));
         };
         return $this->db->pdo->inTransaction() ? $save() : $this->db->tx($save);
+    }
+
+    private function snapshotPage(string $id,string $page):void
+    {
+        $this->db->run('INSERT INTO kg_mall_pages(item_id,page) VALUES(?,?)',[$id,$page]);
+        $cut=$this->db->one('SELECT id FROM kg_mall_pages WHERE item_id=? ORDER BY id DESC LIMIT 1 OFFSET 20',[$id]);
+        if ($cut) $this->db->run('DELETE FROM kg_mall_pages WHERE item_id=? AND id<=?',[$id,$cut['id']]);
+    }
+
+    public function pages(string $uid,string $id,?array $body):array
+    {
+        $this->talkId($uid);
+        $write=$body!==null;
+        $shop=$this->own($uid,$write)??throw ApiError::notFound();
+        $item=$this->db->one('SELECT status,data,page,draft_page FROM kg_mall_items WHERE id=? AND shop_id=?'.($write?' FOR UPDATE':''),
+            [$id,$shop['id']])??throw ApiError::notFound();
+        if (!$write) {
+            return ['versions'=>$this->db->all('SELECT id,created_at FROM kg_mall_pages WHERE item_id=? ORDER BY id DESC LIMIT 20',[$id]),
+                'draft'=>$item['draft_page']===null?null:json_decode($item['draft_page'],true)];
+        }
+        if (count($body)===1 && is_array($body['draft']??null) && array_is_list($body['draft'])) {
+            $draft=MallRules::page($body['draft']);
+            $this->db->run('UPDATE kg_mall_items SET draft_page=? WHERE id=?',[self::json($draft),$id]);
+            return compact('draft');
+        }
+        if (count($body)!==1 || !is_int($body['restore']??null) || $body['restore']<1)
+            throw ApiError::badRequest('PAGE_INPUT','판 번호나 임시 저장 내용을 확인하세요.');
+        $old=$this->db->one('SELECT page FROM kg_mall_pages WHERE item_id=? AND id=?',[$id,$body['restore']])??throw ApiError::notFound();
+        $page=MallRules::page(json_decode($old['page'],true));
+        if ($item['status']==='open') MallRules::checkOpen(json_decode($item['data'],true),$page);
+        $this->snapshotPage($id,$item['page']);
+        $this->db->run('UPDATE kg_mall_items SET page=? WHERE id=?',[self::json($page),$id]);
+        return compact('page');
     }
 
     public function removeItem(string $uid, string $id): array
@@ -378,10 +412,12 @@ final class Mall
         $this->talkId($uid);
         $q = self::searchText($query['q'] ?? '');
         if ($q === '') return ['rows'=>[]];
-        $rows = $this->db->all("SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name')) AS label
+        $prefix = strtr($q, ['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+        $rows = $this->db->all("SELECT DISTINCT i.suggest_name AS label
             FROM kg_mall_items i JOIN kg_mall_shops s ON s.id=i.shop_id
             WHERE s.status='APPROVED' AND i.status='open'
-            AND LOCATE(LOWER(?),LOWER(JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name'))))=1 ORDER BY label LIMIT 10",[$q]);
+            AND i.suggest_name LIKE ? ESCAPE '!' AND LOCATE(LOWER(?),LOWER(i.suggest_name))=1
+            ORDER BY label LIMIT 10",[$prefix,$q]);
         return ['rows'=>array_column($rows,'label')];
     }
 

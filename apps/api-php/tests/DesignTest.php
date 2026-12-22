@@ -159,4 +159,66 @@ $defaults=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,Con
 [, $features]=$defaults->handle(new Request('GET','/v1/features',[],''));
 foreach(['shopdeals','slots','shopqr','shopdashboard','shopreviews','mehome','designadmin'] as $flag)
     ok($features[$flag]===false && isset(Kkb\Services\Admin::FEATURES['features.'.$flag]));
+foreach(['sale'=>'visit','truck'=>'pickup','group'=>'pickup'] as $kind=>$channel){
+    $spec=['kind'=>$kind,'stock'=>3,'perPerson'=>2,'title'=>'reject-'.$kind,'until'=>$db->nowMs()+90000]+$deal;
+    $ref=ask($u,'shop-deals',$spec)['id'];
+    $url="shop-deals/$ref";
+    ask($a,$url.'/join',['qty'=>2]);
+    ask($b,$url.'/join',['qty'=>1]);
+    $request=['shop'=>$shop,'channel'=>$channel,'deal'=>$ref,'at'=>$db->nowMs()+600000,'total'=>1];
+    if($kind==='group'){
+        ask($a,'shop-orders',$request,409);
+        ask($u,$url.'/close',[]);
+    }
+    $order=ask($a,'shop-orders',$request);
+    ok($order['total']===400);
+    if($kind!=='group') ask($a,$url.'/leave',[],409);
+    $reject='shop-orders/'.$order['id'].'/reject';
+    ask($a,$reject,[],409);
+    ask($b,$reject,[],404);
+    ok(ask($a,$url)['left']===0);
+    if($kind==='sale'){
+        // A mismatched link must roll back the preceding order UPDATE too.
+        $db->run('UPDATE kg_deal_joins SET order_id=NULL WHERE order_id=?',[$order['id']]);
+        ask($u,$reject,[],409);
+        ok($db->one('SELECT state FROM kg_shop_orders WHERE id=?',[$order['id']])['state']==='placed');
+        ok(ask($a,$url)['mine']===2);
+        $db->run('UPDATE kg_deal_joins SET order_id=? WHERE deal=? AND uid=?',[$order['id'],$ref,Auth::uuidFor($a)]);
+    }
+    $key=bin2hex(random_bytes(12));
+    foreach([1,2] as $_) ok(ask($u,$reject,[],200,[],$key)['state']==='rejected');
+    ask($u,$reject,[],409);
+    $v=ask($a,$url);
+    ok($v['left']===2 && $v['mine']===0 && $v['joined']===1 && count($v['faces'])===1);
+    ok(ask($b,$url)['mine']===1);
+    if($kind==='group'){
+        ok($v['state']==='closed' && $v['now']===200);
+        ok(ask($b,'shop-orders',$request)['total']===200);
+    }else{
+        ok($v['now']===300);
+        ok(ask($a,$url.'/join',['qty'=>2])['left']===0);
+        ask($u,$reject,[],409);
+        ok(ask($a,$url)['mine']===2);
+    }
+}
+foreach(['sale'=>'visit','truck'=>'pickup','group'=>'pickup'] as $kind=>$channel){
+    foreach([$a,$u] as $actor){
+        $spec=['kind'=>$kind,'stock'=>3,'perPerson'=>2,'title'=>'cancel-'.$kind,'until'=>$db->nowMs()+90000]+$deal;
+        $ref=ask($u,'shop-deals',$spec)['id'];
+        $url="shop-deals/$ref";
+        ask($a,$url.'/join',['qty'=>2]);
+        ask($b,$url.'/join',['qty'=>1]);
+        if($kind==='group')ask($u,$url.'/close',[]);
+        $order=ask($a,'shop-orders',['shop'=>$shop,'channel'=>$channel,'deal'=>$ref,'at'=>$db->nowMs()+600000,'total'=>1]);
+        $orderPath='shop-orders/'.$order['id'];
+        if($actor===$u)ask($u,$orderPath.'/accept',[]);
+        $key=bin2hex(random_bytes(12));
+        foreach([1,2] as $_)ok(ask($actor,$orderPath.'/cancel',[],200,[],$key)['state']==='canceled');
+        ask($actor,$orderPath.'/cancel',[],409);
+        $v=ask($a,$url);
+        ok($v['left']===2 && $v['mine']===0 && $v['joined']===1);
+        ok(ask($b,$url)['mine']===1);
+        if($kind==='group')ok($v['state']==='closed' && $v['now']===200);
+    }
+}
 echo "Design $n passed\n";

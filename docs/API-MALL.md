@@ -145,3 +145,10 @@ PHP 8.5.14와 MariaDB 10.11.20 격리 DB에서 0042까지 적용하고 KG_MALL_L
 - 옵션별 재고가 양수일 때 일치한 상품만 최대 500개 반환한다.
 - 정산 rows의 shopName은 톡 가게의 현재 이름 또는 입점몰의 주문 시점 가게 이름이다.
 - 입점몰 주문 생성·취소·반품 요청을 저장한 뒤 가게 주인의 연결된 톡 계정으로 서명된 order-alert 요청을 한 번 시도한다. action, userId, kind(new/cancel/return)만 전송한다. 같은 키로 재전송하면 알리지 않는다. 연결이 꺼져 있거나 실패하면 주문만 유지한다. 별도 재발송은 없으며 실제 수신은 기기 구독에 달려 있다.
+
+## 상품 설명 판 관리
+기존 상품 저장 page의 순서와 head, text, rich, photo, gallery, video, button, line, gap, table, faq에 discount {text}를 추가한다. 분류, q, option, minStars, sort=new|sold는 기존 목록을 쓴다.
+- GET /v1/mall/items/{id}/pages → {versions:[{id,created_at}],draft:배열 또는 null}. 가게 주인에게만 최근 20개를 표시한다.
+- POST 같은 주소 {draft:블록 배열} → {draft}. 기존 상품 저장은 게시 전 설명을 보관한다.
+- POST 같은 주소 {restore:판 번호} → {page}. 설명만 복원한다. 가격, 재고, 공개 상태는 유지한다.
+- GET·POST /v1/favorites에서 kind=item과 ref=상품 번호를 지원한다. 쓰기는 on으로 지정한다.
