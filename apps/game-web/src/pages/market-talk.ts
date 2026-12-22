@@ -96,7 +96,7 @@ function openItem(c: MatrixClient, item: Item) {
       if (Date.now() - item.at >= DAY) add('끌어올리기 (하루 한 번)', async () => { if (Date.now() - now().at < DAY) throw new KitError('wait', '끌어올리기는 하루 한 번이에요.'); await c.event(id, BUMP, { event }, txnId()); close(); toast('목록 위로 올렸어요.'); });
       if (isAdult(c)) box.append(...offersTo(c, item, now));
     }
-    add('판매 글 삭제', async () => confirmAction('판매 글을 삭제할까요? 되돌릴 수 없어요.', async () => { await c.remove(id, event, txnId()); close(); }));
+    add('판매 글 삭제', async () => confirmAction('판매 글을 삭제할까요? 되돌릴 수 없어요.', async () => { await (await import('../talk/unsend.ts')).removePost(c, id, event, item); close(); }));
   } else {
     if (l.status === 'selling') add('판매자와 대화하기', async () => { const dm = await c.openDm(l.seller); close(); location.hash = roomHref(dm); }, '');
     if (isAdult(c) && l.status !== 'sold') add('거래 약속 잡기', async () => { needAdult(c); const room = await dmRoom(c, l.seller); openMeet(c, room, { first: { title: l.title }, trade: true, after: () => { close(); location.hash = roomHref(room.id); } }); });

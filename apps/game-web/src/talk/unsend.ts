@@ -1,0 +1,46 @@
+/** 내 메시지 지우기: 사진·영상·파일이 붙었으면 서버의 원본부터 지우고(올린 본인만, 서버가 확인) 그다음 모두에게서 지운다.
+ *  원본 지우기가 실패하면 메시지는 지우고, 원본은 다음에 다시 지운다(이 기기에 남겨 둔 목록). '나에게만 지우기'는 이 기기에서만 숨긴다 */
+import type { MatrixClient, Msg } from './matrix.ts';
+import { txnId } from './session.ts';
+
+const RETRY = 'kkb-media-retry', HIDE = 'kkb-hidden-msgs';
+type Job = { roomId: string; eventId: string; media: string[] };
+const read = <T>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T ?? d; } catch { return d; } };
+const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장 못 해도 지우기는 그대로 */ } };
+
+/** 원본 지우기: 1분에 10번 한도라 실패(한도·연결)는 목록에 남겨 다음에 다시 */
+async function dropMedia(c: MatrixClient, j: Job): Promise<boolean> {
+  const r = await fetch('/talk-api/media-delete.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.session.token}` }, body: JSON.stringify(j) }).catch(() => null);
+  return !!r && (r.ok || r.status === 404 || r.status === 403); // 404·403은 다시 해도 같다(이미 없음, 내 것 아님)
+}
+export async function retryMedia(c: MatrixClient) {
+  const left: Job[] = [];
+  for (const j of read<Job[]>(RETRY, []).slice(0, 50)) if (!(await dropMedia(c, j))) left.push(j);
+  write(RETRY, left);
+}
+export const mediaOf = (m: Msg) => [m.image?.mxc, m.file?.mxc].filter((x): x is string => typeof x === 'string' && x.startsWith('mxc://'));
+export async function unsend(c: MatrixClient, roomId: string, m: Msg) {
+  const media = mediaOf(m);
+  if (media.length) { const j = { roomId, eventId: m.id, media }; if (!(await dropMedia(c, j))) write(RETRY, [...read<Job[]>(RETRY, []), j].slice(-200)); }
+  await c.remove(roomId, m.id, txnId());
+  void retryMedia(c); // 전에 못 지운 원본도 이어서
+}
+
+/** 나에게만 지우기: 이 기기에서만 숨긴다(다른 사람 화면과 서버에는 그대로) */
+export const hiddenIds = () => new Set(read<string[]>(HIDE, []));
+export const hideForMe = (ids: string[]) => write(HIDE, [...new Set([...read<string[]>(HIDE, []), ...ids])].slice(-5000));
+
+/** 글(게시판·스토리·벼룩시장·댓글) 지우기: 내용 안의 우리 서버 파일(사진 묶음 등, 10개까지)도 함께 지운다 */
+export function mxcIn(v: unknown, out: string[] = []): string[] {
+  if (out.length >= 10) return out;
+  if (typeof v === 'string') { if (v.startsWith('mxc://') && !out.includes(v)) out.push(v); }
+  else if (Array.isArray(v)) v.forEach((x) => mxcIn(x, out));
+  else if (v && typeof v === 'object') Object.values(v).forEach((x) => mxcIn(x, out));
+  return out;
+}
+export async function removePost(c: MatrixClient, roomId: string, eventId: string, content: unknown) {
+  const media = mxcIn(content);
+  if (media.length) { const j = { roomId, eventId, media }; if (!(await dropMedia(c, j))) write(RETRY, [...read<Job[]>(RETRY, []), j].slice(-200)); }
+  await c.remove(roomId, eventId, txnId());
+  void retryMedia(c);
+}

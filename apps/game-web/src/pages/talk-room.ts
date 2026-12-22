@@ -8,6 +8,7 @@ import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, 
 import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, noteText, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
+import { hiddenIds } from '../talk/unsend.ts';
 import { canStartMessageSend, messageAttemptKey, shouldClearSentDraft } from '../talk/message-attempt.ts';
 
 import { aggregate, type ReactionSum } from '../talk/kit/reactions.ts';
@@ -181,8 +182,10 @@ export function roomPage(id: string): Page {
     actBtn('삭제', 'btn--sm btn--ghost', async () => {
       const c = client, all = sorted(), mine = all.filter((x) => x.m.sender === c?.session.userId); if (!c || !all.length) return;
       if (!mine.length) { toast('내가 보낸 메시지만 지울 수 있어요.'); return; }
-      const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, `내 메시지 ${mine.length}개를 지울까요?`), h('p', { class: 'muted' }, '모두의 화면에서 지워지고 되돌릴 수 없어요.'),
-        actBtn('모두에게서 삭제', 'btn--block', async () => { for (const x of mine) await c.remove(x.room.id, x.m.id, txnId()); m.close(); stopPick(); })), { label: '메시지 삭제' });
+      const { unsend, hideForMe } = await import('../talk/unsend.ts');
+      const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, tr('고른 메시지 {0}개를 지울까요?').replace('{0}', String(all.length))), h('p', { class: 'muted' }, tr('모두에게서 지우면 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.')),
+        actBtn(tr('내 메시지 {0}개 모두에게서 삭제').replace('{0}', String(mine.length)), 'btn--block', async () => { for (const x of mine) await unsend(c, x.room.id, x.m); m.close(); stopPick(); }),
+        actBtn('나에게만 지우기', 'btn--block btn--ghost', async () => { hideForMe(all.map((x) => x.m.id)); m.close(); stopPick(); paint(); })), { label: '메시지 삭제' });
     }), actBtn('취소', 'btn--sm btn--ghost', async () => stopPick()));
   const sorted = () => [...picked?.values() ?? []].sort((a, b) => a.m.ts - b.m.ts);
   const pickable = (room: Room, m: Msg) => !room.encrypted && !m.deleted && !m.poll && !isOnce(m);
@@ -231,7 +234,8 @@ export function roomPage(id: string): Page {
       }),
       canSpeak() && !m.image && !m.file && !m.poll && !isOnce(m) && !m.deleted ? menuRow('읽어 주기', async () => { speak(m.body, guessLang(m.body)); box.close(); }) : null,
       m.image || m.file || m.poll || isOnce(m) ? null : menuRow('복사', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
-      mine ? menuRow('모두에게서 삭제', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }, 'is-danger') : menuRow('신고하기', async () => { box.close(); openReport(c, room, m); }, 'is-danger'),
+      menuRow('나에게만 지우기', async () => { (await import('../talk/unsend.ts')).hideForMe([m.id]); box.close(); paint(); }),
+      mine ? menuRow('모두에게서 삭제', async () => { if (!confirm(tr('모두의 화면에서 지울까요? 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.'))) return; await (await import('../talk/unsend.ts')).unsend(c, room.id, m); box.close(); }, 'is-danger') : menuRow('신고하기', async () => { box.close(); openReport(c, room, m); }, 'is-danger'),
       mine ? null : menuRow('사기 신고', async () => { box.close(); const { openFraud } = await import('../talk/fraud.ts'); openFraud(c, { kind: 'chat', user: m.sender, room: room.id, event: m.id, title: roomTitle(room, c.session.userId) }, room.msgs); }, 'is-danger')), { label: '메시지 메뉴' });
   }
 
@@ -368,7 +372,7 @@ export function roomPage(id: string): Page {
     const every = all.flatMap((room) => [...room.msgs, ...(room.notes ?? []), ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(every.map(({ m }) => [m.id, m]));
     // 작은 대화에 쓴 글은 가장 새것 자리에 한 줄로만 보인다
     const sides = sideChats(every); sideOf = new Map([...sides].flatMap(([root, list]) => list.map((x) => [x.m.id, { root, room: x.room }])));
-    const msgs = every.filter(({ m }) => { const s = sideOf.get(m.id); return !s || sides.get(s.root)!.at(-1)!.m === m; });
+    const hid = hiddenIds(), msgs = every.filter(({ m }) => { const s = sideOf.get(m.id); return !hid.has(m.id) && (!s || sides.get(s.root)!.at(-1)!.m === m); });
     const sums = aggregate(all.flatMap((x) => x.extra), me), bots = routeOn('#/shops') ? autoShops(c, r) : [];
     if (msgs.length) lastList = msgs.map(({ m }) => m);
     if (!checked && msgs.length) { checked = true; newFrom = firstUnread(msgs.map(({ m, room }) => ({ id: m.id, sender: m.sender, ts: m.ts, read: room.reads[me] ?? 0 })), me); } // 들어온 순간의 자리. 나갈 때까지 그대로 둔다

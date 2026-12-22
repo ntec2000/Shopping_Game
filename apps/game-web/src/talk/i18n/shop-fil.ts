@@ -10849,4 +10849,9 @@ export const shopFil: Record<string, string> = {
   "새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?": "Kapag gumawa ng bago, hindi na gagana ang lahat ng nakadikit na QR. I-print at palitan. Gagawa ba?",
   "표가 너무 커요. 두 번에 나눠 올려 주세요.": "Masyadong malaki ang talahanayan. I-upload ito sa dalawang bahagi.",
   "AI가 지금 꺼져 있어요. 나중에 다시 해 주세요.": "Naka-off ang AI ngayon. Subukan ulit mamaya.",
+  "고른 메시지 {0}개를 지울까요?": "Burahin ang {0} napiling mensahe?",
+  "모두에게서 지우면 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Hindi na maibabalik ang pagbura para sa lahat. Mananatili sa iba ang mga file na na-save o natanggap na nila.",
+  "내 메시지 {0}개 모두에게서 삭제": "Burahin para sa lahat ang {0} kong mensahe",
+  "나에게만 지우기": "Burahin para sa akin",
+  "모두의 화면에서 지울까요? 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Burahin sa screen ng lahat? Hindi na ito maibabalik. Mananatili sa iba ang mga file na na-save o natanggap na nila.",
 };

@@ -96,6 +96,20 @@ foreach ($cases as $case) {
     $check($result[0] === $status && ($status !== 200 || $result[1] === ['deleted' => count($expected)]) && $deleted === $expected && $authorized && count($lookedUp) === count($subject->mediaIds($content)), $name);
 }
 
+// 암호화된 방: 서버는 내용을 못 읽으니 화면이 보낸 파일 주소를 쓰되, 올린 사람이 나인 것만 지운다
+array_map('unlink', glob("$rate/*") ?: []);
+$cipher = $events + ['$cipher' => ['room_id' => '!r1:talk.test', 'sender' => '@minsu:talk.test', 'content' => ['algorithm' => 'm.megolm.v1.aes-sha2', 'ciphertext' => 'xx']]];
+$encDels = [];
+$md3 = new MediaDelete($cfg, function (string $m, string $url, string $tok) use ($http, $cipher, &$encDels) {
+    if (preg_match('#/fetch_event/(.+)$#', $url, $x)) { $id = rawurldecode($x[1]); return isset($cipher[$id]) ? [200, ['event' => $cipher[$id]]] : [404, null]; }
+    if ($m === 'GET' && str_ends_with($url, '/Foreign2')) return [200, ['media_info' => ['user_id' => '@jiyu:talk.test']]];
+    if ($m === 'DELETE') $encDels[] = basename($url);
+    return $http($m, $url, $tok);
+});
+$send = fn (mixed $media) => $md3->handle('POST', $h, json_encode(['roomId' => '!r1:talk.test', 'eventId' => '$cipher', 'media' => $media]));
+$check($send(['mxc://talk.test/Mine1', 'mxc://talk.test/Foreign2', 'mxc://other.test/Z'])[1]['deleted'] === 1 && $encDels === ['Mine1'], '암호화 방: 보낸 주소 중 내가 올린 것만 지움');
+$check($send(array_fill(0, 11, 'mxc://talk.test/A'))[0] === 422 && $send('x')[0] === 422, '주소는 10개까지, 목록만');
+$check($md3->handle('POST', ['authorization' => 'Bearer user-token-minsu'] + $h, json_encode(['roomId' => '!r1:talk.test', 'eventId' => '$jiyu', 'media' => ['mxc://talk.test/Mine1']]))[0] === 403, '남의 메시지에 주소를 붙여도 403');
 array_map('unlink', glob("$rate/*") ?: []); @rmdir($rate);
 echo "media delete: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

@@ -10849,4 +10849,9 @@ export const shopVi: Record<string, string> = {
   "새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?": "Tạo mới thì mọi mã QR đã dán sẽ không dùng được. Hãy in và dán lại. Tạo mới chứ?",
   "표가 너무 커요. 두 번에 나눠 올려 주세요.": "Bảng quá lớn. Vui lòng tải lên thành hai lần.",
   "AI가 지금 꺼져 있어요. 나중에 다시 해 주세요.": "AI đang tắt. Vui lòng thử lại sau.",
+  "고른 메시지 {0}개를 지울까요?": "Xóa {0} tin nhắn đã chọn?",
+  "모두에게서 지우면 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Xóa với mọi người thì không hoàn tác được. Tệp người khác đã lưu hoặc nhận vẫn còn.",
+  "내 메시지 {0}개 모두에게서 삭제": "Xóa {0} tin nhắn của tôi với mọi người",
+  "나에게만 지우기": "Xóa ở phía tôi",
+  "모두의 화면에서 지울까요? 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Xóa khỏi màn hình của mọi người? Không thể hoàn tác. Tệp người khác đã lưu hoặc nhận vẫn còn.",
 };

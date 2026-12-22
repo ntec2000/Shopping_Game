@@ -117,7 +117,7 @@ function postMenu(c: MatrixClient, r: Room, e: TEvent, title: string) {
     });
   }
   if (m) add('신고', async () => { openReport(c, r, m); });
-  if (e.sender === me || can('redactOthers', power(r, me), 0, Number(stateOf(r, 'm.room.power_levels').redact) || 50)) add('삭제', async () => { confirmAction('이 글을 모두에게서 삭제할까요? 되돌릴 수 없어요.', async () => { await c.remove(id, e.event_id, txnId()); if (title) location.hash = href('board', id); }); });
+  if (e.sender === me || can('redactOthers', power(r, me), 0, Number(stateOf(r, 'm.room.power_levels').redact) || 50)) add('삭제', async () => { confirmAction('이 글을 모두에게서 삭제할까요? 되돌릴 수 없어요.', async () => { await (await import('../talk/unsend.ts')).removePost(c, id, e.event_id, e.content); if (title) location.hash = href('board', id); }); });
   const menu = openModal(h('div', { class: 'sheet pc-menu' }, ...list), { label: '글 메뉴' });
 }
 const ONBOARD_KIND: Record<string, string> = { notice: '공지', forum: '주제별', text: '자유' };

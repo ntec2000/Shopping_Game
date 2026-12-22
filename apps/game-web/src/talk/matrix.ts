@@ -467,7 +467,7 @@ export class MatrixClient {
   }
   setFav(roomId: string, on: boolean) { const { tag, content } = pinTag(); return this.call(on ? 'PUT' : 'DELETE', `/user/${encodeURIComponent(this.session.userId)}/rooms/${encodeURIComponent(roomId)}/tags/${tag}`, on ? content : undefined); }
   setMuted(roomId: string, on: boolean) { return this.call(on ? 'PUT' : 'DELETE', `/pushrules/global/override/${encodeURIComponent(roomId)}`, on ? muteRule(roomId) : undefined); }
-  /** 내 글을 모두에게서 지운다. shortcut: 올린 사진·파일 원본은 서버에 남는다, 공개 전 Synapse 보관 기간(media_retention)을 정한다 */
+  /** 내 글을 모두에게서 지운다. 사진·파일이 붙은 대화 글은 talk/unsend.ts가 원본부터 지운다 */
   remove(roomId: string, eventId: string, txn: string) { return this.call('PUT', `/rooms/${encodeURIComponent(roomId)}/redact/${encodeURIComponent(eventId)}/${encodeURIComponent(txn)}`, {}); }
   /** 앞의 대화 50개를 더 받는다 */
   async older(room: Room) {

@@ -31,6 +31,9 @@ final class MediaDelete
             $b = json_decode($body, true);
             $room = is_array($b) ? ($b['roomId'] ?? null) : null;
             $event = is_array($b) ? ($b['eventId'] ?? null) : null;
+            // 암호화된 방은 서버가 내용을 못 읽어 화면이 파일 주소를 알려 준다. 지우기 전에 올린 사람이 나인지 서버가 따로 확인한다
+            $given = is_array($b) ? ($b['media'] ?? []) : [];
+            if (!is_array($given) || !array_is_list($given) || count($given) > 10) return [422, self::err('INVALID_REQUEST', '요청 형식이 올바르지 않아요')];
             if (!is_string($room) || !is_string($event) || strlen($room) > 255 || strlen($event) > 255
                 || preg_match('/^![\x21-\x39\x3b-\x7e]+(:[A-Za-z0-9.:\[\]-]+)?$/', $room) !== 1 || preg_match('/^\$[A-Za-z0-9._~+\/=:-]+$/', $event) !== 1) {
                 return [422, self::err('INVALID_REQUEST', '요청 형식이 올바르지 않아요')];
@@ -53,7 +56,9 @@ final class MediaDelete
             if (($e['room_id'] ?? null) !== $room || ($e['sender'] ?? null) !== $me) return [403, self::err('NOT_YOURS', '내가 보낸 메시지의 사진만 지울 수 있어요')];
 
             $deleted = 0;
-            foreach ($this->mediaIds(is_array($e['content'] ?? null) ? $e['content'] : []) as $id) {
+            $ids = $this->mediaIds(is_array($e['content'] ?? null) ? $e['content'] : []);
+            foreach ($given as $u) foreach ($this->mediaIds(['url' => $u]) as $id) if (!in_array($id, $ids, true)) $ids[] = $id;
+            foreach ($ids as $id) {
                 $url = "$base/_synapse/admin/v1/media/" . rawurlencode($this->cfg['serverName']) . '/' . rawurlencode($id);
                 // 전달한 파일도 있으므로 원본과 미리보기의 업로더를 각각 확인한다.
                 [$s, $media] = ($this->http)('GET', $url, $this->cfg['adminToken']);

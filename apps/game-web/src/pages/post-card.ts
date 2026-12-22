@@ -97,7 +97,7 @@ export function commentList(c: MatrixClient, r: Room, evs: readonly TEvent[], po
     const f = feels(evs, x.event_id, me), name = nameOf(r, x.sender), pic = str(x.content[COMMENT_PHOTO], 300), msg = r.msgs.find((m) => m.id === x.event_id);
     return h('li', { class: child ? 'cm-reply' : '' }, who(r, x.sender, time(x.origin_server_ts)), h('p', {}, raw(bodyOf(x).slice(0, 1000))), /^mxc:\/\//.test(pic) ? photoGrid(c, [pic]) : null,
       h('div', { class: 'cm-acts' }, action(`♥ ${f.total}`, async () => { await feel(c, r, x.event_id, FEELS[0]![0], f.mine); }), child || commentsOff(r, postId) ? null : action('답글', async () => { writeComment(c, r, postId, { id: x.event_id, name }); }),
-        x.sender === me || host === me ? action('지우기', async () => { confirmAction('이 댓글을 지울까요?', async () => { await c.remove(r.id, x.event_id, txnId()); }); }) : msg ? action('신고', async () => { openReport(c, r, msg); }) : null));
+        x.sender === me || host === me ? action('지우기', async () => { confirmAction('이 댓글을 지울까요?', async () => { await (await import('../talk/unsend.ts')).removePost(c, r.id, x.event_id, x.content); }); }) : msg ? action('신고', async () => { openReport(c, r, msg); }) : null));
   };
   return h('ul', { class: 'pc-comments' }, ...list.filter((x) => !parent(x)).flatMap((x) => [one(x, false), ...list.filter((y) => parent(y) === x.event_id).map((y) => one(y, true))]));
 }

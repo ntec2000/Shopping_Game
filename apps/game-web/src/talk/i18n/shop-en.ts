@@ -10013,4 +10013,9 @@ export const shopEn: Record<string, string> = {
   "새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?": "New codes make every posted QR stop working. Print and replace them. Create new ones?",
   "표가 너무 커요. 두 번에 나눠 올려 주세요.": "The table is too large. Please upload it in two parts.",
   "AI가 지금 꺼져 있어요. 나중에 다시 해 주세요.": "AI is off right now. Please try again later.",
+  "고른 메시지 {0}개를 지울까요?": "Delete {0} selected messages?",
+  "모두에게서 지우면 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Deleting for everyone can't be undone. Files others already saved or received stay with them.",
+  "내 메시지 {0}개 모두에게서 삭제": "Delete my {0} messages for everyone",
+  "나에게만 지우기": "Delete for me",
+  "모두의 화면에서 지울까요? 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.": "Delete from everyone's screen? This can't be undone. Files others already saved or received stay with them.",
 };
