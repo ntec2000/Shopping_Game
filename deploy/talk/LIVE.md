@@ -1,19 +1,32 @@
-# Windows 내부 시험용 라이브
+# 까까바톡 1대1 음성·영상 통화 준비
 
-[공식 LiveKit v1.14.1 Windows amd64](https://github.com/livekit/livekit/releases/download/v1.14.1/livekit_1.14.1_windows_amd64.zip) 배포 목록의 SHA-256은 `e97e314cde8907ed0a99aebca43f569f9e1ddb0a04e995c37bd04c4acf202734`이다. Get-FileHash로 받은 파일과 대조한 뒤에만 사용한다.
+**운영 미적용 · 설치와 포트 개방은 별도 승인 후 진행**
 
-1. 웹 밖에 실행 파일과 livekit.example.yaml 사본을 놓는다. keys에 서버에서 생성한 임의 키와 32바이트 이상 비밀값을 넣고 서비스 계정만 읽게 한다. 톡 설정의 live 배열에 key, secret, url(wss + 같은 출처의 /live-ws), origin은 톡 설정 최상위에 둔다. 공개 주소와 비밀값은 커밋하지 않는다.
-2. 같은 PC에서 livekit-server.exe --config 설정파일경로 로 시험한다. 작업 스케줄러에서 부팅 시 같은 실행 파일과 인수로 실행하는 작업을 등록한다. 공유기와 외부 방화벽은 열지 않는다. TCP 7881, UDP 7882 외부 사용은 별도 승인 대상이다.
-3. Apache 설정을 백업하고 live-check.php를 웹 밖에 둔다. live-apache.example.conf의 경로를 맞추고 rewrite, proxy_http와 WebSocket 지원을 확인한다. 접근 기록은 %r와 %q 대신 %m %U %H를 써야 한다. 직접 포트 접근을 차단한다. httpd -t 후 내부 시험에서 입장권이 없거나 만료·추방된 연결이 거절되고 정상 연결만 101인지 확인하기 전 공개하지 않는다. 진행자는 list를 주기적으로 갱신해 방을 나간 계정을 끊는다. role/share 변경 후 join으로 다시 입장한다. 종료 시 반드시 end한다.
-4. 중지하려면 예약 작업을 사용 안 함으로 바꾸고 해당 작업만 종료한다. 되돌릴 때는 live 설정을 빼고 이전 Apache 설정과 웹 파일을 복구한다. 설정 검사 후 승인된 점검 시간에만 다시 시작한다.
+기존 앱이 Synapse의 /voip/turnServer를 사용하므로 Windows의 기존 WSL2 Docker에서 coturn 하나를 전용 컨테이너로 운영하는 방식을 권한다. [기존 LiveKit 방송 실험](LIVE-LAB.md)은 별도다.
 
-업로드 실측은 운영 장비 변경 금지로 미실시. 승인 후 외부 수신 시험 장비로 30초씩 세 번 재고 가장 낮은 Mbps의 70%를 사용한다. 영상 하나만 1Mbps일 때 예상 상한이며 여러 송출이 있으면 합산한다.
-
-|업로드 Mbps|예상 시청 인원 (진행자 제외)|
+| 읽기 전용 점검 | 결과 |
 |---|---|
-|10|7|
-|30|21|
-|50|35|
-|100|49|
+| turn_uris / TURN 비밀값 | 없음 / 없음 |
+| Windows·WSL 프로세스와 실행 컨테이너 | coturn 없음, LiveKit 없음 |
+| 아래 포트와 7880·7881 TCP, 7882 UDP | 점검 시 수신 점유 없음. 외부 연결·공유기 상태는 미확인 |
 
-[권한과 입장권](https://docs.livekit.io/frontends/reference/tokens-grants/) · [관리 API](https://docs.livekit.io/reference/server/server-apis/)
+### 승인 후 필요한 경로
+
+| 공유기와 Windows 방화벽 | 용도 |
+|---|---|
+| 3478 UDP와 TCP | 기본 연결과 UDP 제한망의 TCP 연결 |
+| 49160–49200 UDP | 41개 중계 포트. 공유기부터 컨테이너까지 번호 유지 |
+| 5349 TCP | 유효한 인증서를 설정한 경우에만 TURN TLS 사용 |
+
+1. 공인 IPv4와 이중 NAT, Windows 동적 포트 예약, WSL2 UDP 전달 여부를 먼저 확인한다. 공인 주소와 실제 중계 주소를 external-ip로 매핑한다. CGNAT이거나 UDP 전달을 검증하지 못하면 개방을 보류한다. LiveKit·관리 포트는 열지 않는다.
+2. Synapse와 coturn 설정을 각각 백업한다. 지원 중인 패치 버전을 고정하고 전용 최소권한 계정으로 실행한다. turnserver.example.conf를 그대로 배포하지 않는다. 인증서 경로는 읽기 전용 Linux 마운트로 바꾼다. 내부망·루프백·링크 로컬·CGNAT·멀티캐스트와 서버 자신의 공인 경로로의 중계를 차단한다. 사용하지 않는 IPv6 중계도 차단하고 호스트 송신 방화벽으로 재확인한다. no-cli, no-tcp-relay를 적용한다. 시험용 allowed-peer-ip 예외는 복사하지 않는다.
+3. 공유 비밀은 웹 밖 접근 제한 파일로 양쪽에 공급한다. Synapse에 turn_uris, turn_allow_guests=false, turn_user_lifetime=1h를 적용하고 coturn은 use-auth-secret을 사용한다. 익명 발급을 금지하고 가입 승인 전 계정에 Matrix 세션이 발급되는지 확인한다. 미승인 계정이 발급받을 수 있으면 공개하지 않는다. 임시 자격 유출과 트래픽 남용에 대비해 동시 할당·대역폭을 제한하고 시간을 동기화한다.
+4. 승인된 점검 시간에 Synapse 설정을 다시 읽힌다. Wi-Fi와 이동통신에서 강제 중계로 양방향 음성·영상과 장시간 갱신, 비회원 거절, 내부망 차단을 확인한다. **중지** 시 공유기와 방화벽의 추가 규칙을 닫고 coturn만 중지한다. Synapse 설정 백업을 복원해 점검 시간에 반영한다. 기존 중계 통화는 끊길 수 있다.
+
+### 용량과 검증
+
+두 단말이 각 1개씩 할당하면 41포트로 이론상 20통이다. 재연결과 추가 할당 여유를 두고 **초기 10통 이하**를 권한다. 업로드 10Mbps, 가용 70%, 양방향 각 0.08Mbps 음성 또는 1Mbps 영상 가정 시 음성 10통, 영상 3통 수준이다. 실제 회선과 CPU는 미측정이다.
+
+격리 Docker 2망에서 tests/turn_isolated.py로 임시 인증 후 UDP·TCP 각각 10/10 수신, 미허용 사설 목적지 403을 확인했다. 실제 단말 통화와 TLS는 미시험이다.
+
+[Synapse TURN 안내](https://element-hq.github.io/synapse/latest/turn-howto.html) · [coturn 설정](https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf)
