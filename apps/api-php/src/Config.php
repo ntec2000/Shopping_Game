@@ -16,7 +16,7 @@ final class Config
         'activity' => ['points' => 30],
         'talk' => ['msgPoints' => 1],
         // 활동 하나마다(좋아요·댓글·1촌 등). hot: 날마다 두 배가 되는 활동 수
-        'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'hot'=>3],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
+        'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'play'=>3,'sing'=>3,'walk'=>5,'sleep'=>5,'hot'=>3],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
         'ctxAd' => ['showPoints' => 10, 'viewPoints' => 100, 'viewSeconds' => 10], // 대화 속 광고: 보임, 광고 화면을 끝까지 봄
         'attendanceWeekBonus' => 70000,
         'payoutEnabled' => false,

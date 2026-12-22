@@ -96,10 +96,13 @@ final class Activity
     /** 한 사람이 1분에 받을 수 있는 수: 작은 활동은 10번, 10P짜리는 3번, 큰 것은 1번(사람이 하는 빠르기) */
     private static function perMinute(int $base): int { return $base <= 3 ? 10 : ($base <= 10 ? 3 : 1); }
     private const ONCE = ['profile'];
+    /** 참여 포인트: 서버가 확인할 수 없는 일(놀이·노래·걷기·잠)이라 하루 몇 번까지만, 두 배 대상도 아님 */
+    private const DAILY = ['play' => 5, 'sing' => 3, 'walk' => 4, 'sleep' => 1];
     /** 오늘 두 배인 활동: 날짜로 정해 누구에게나 같다 */
     private function hot(string $day): array
     {
         $kinds = array_values(array_filter(array_keys($this->cfg->get('events')), fn ($k) => $k !== 'hot'));
+        $kinds = array_values(array_filter($kinds, fn ($k) => !isset(self::DAILY[$k])));
         usort($kinds, fn ($a, $b) => crc32("$day:$a") <=> crc32("$day:$b"));
         return array_slice($kinds, 0, max(0, min(10, (int) $this->cfg->get('events.hot'))));
     }
@@ -124,6 +127,11 @@ final class Activity
         $points = ($body['short'] ?? false) ? min($base, 1) : $base * (in_array($kind, $this->hot(Db::kstDay($now)), true) ? 2 : 1);
         $recent = (int) $this->db->one('SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE ? AND created_at > FROM_UNIXTIME(? / 1000)', [$uid, "evt:$uid:$kind:%", $now - 60000])['n'];
         if ($recent >= self::perMinute($base)) $points = 0;
+        if (isset(self::DAILY[$kind])) {
+            $from = intdiv($now + 32400000, 86400000) * 86400000 - 32400000; // 한국 날짜 0시
+            $today = (int) $this->db->one('SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE ? AND created_at >= FROM_UNIXTIME(? / 1000)', [$uid, "evt:$uid:$kind:%", $from])['n'];
+            if ($today >= self::DAILY[$kind]) $points = 0;
+        }
         return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', "evt:$uid:$kind:$ref", $now));
     }
 

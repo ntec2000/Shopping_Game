@@ -31,7 +31,7 @@ $check($act->event($b, ['kind' => 'blog', 'ref' => $ref()])['credited'] === 30 &
 foreach ([['kind' => 'hot', 'ref' => $ref()], ['kind' => 'nope', 'ref' => $ref()], ['kind' => 'like'], ['kind' => 'like', 'ref' => 'SHORT'], ['kind' => 'like', 'ref' => $ref(), 'short' => true], ['kind' => 'like', 'ref' => $ref(), 'points' => 999]] as $bad)
     $check($code(fn () => $act->event($a, $bad)) !== 'OK', '틀린 요청 거절 ' . json_encode($bad));
 $rows = array_column($act->events($a)['rows'], null, 'id');
-$check(count($rows) === 19 && $rows['invite']['points'] === 100 && !$rows['like']['hot'], '활동 표 19개, 두 배 없음');
+$check(count($rows) === 23 && $rows['invite']['points'] === 100 && !$rows['like']['hot'], '활동 표 23개, 두 배 없음');
 $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1], 'events' => ['hot' => 3]]));
 $act = new Activity($db, $cfg, new Ledger($db, $cfg));
@@ -43,5 +43,10 @@ $g = $user(); $won = [];
 for ($i = 0; $i < 4; $i++) { $won[] = $act->claim($g, ['act' => 'game', 'game' => 'snake'])['credited']; $db->run('UPDATE kg_reward_ledger SET created_at = DATE_SUB(created_at, INTERVAL 2 MINUTE) WHERE user_id = ?', [$g]); }
 $check($won[0] > 1 && $won[0] === $won[2] && $won[3] === 1, '같은 게임은 하루 3판까지 그날 값, 그다음 1P ' . json_encode($won));
 $check($act->claim($g, ['act' => 'game', 'game' => 'holdem'])['credited'] === 0, '홀덤은 카지노 모양이라 0P');
+$p = $user(); $sang = [];
+for ($i = 0; $i < 4; $i++) { $sang[] = $act->event($p, ['kind' => 'sing', 'ref' => $ref()])['credited']; $db->run('UPDATE kg_reward_ledger SET created_at = DATE_SUB(created_at, INTERVAL 2 MINUTE) WHERE user_id = ?', [$p]); }
+$check($sang === [3, 3, 3, 0], '노래 참여는 하루 3번까지 ' . json_encode($sang));
+$check($act->event($p, ['kind' => 'sleep', 'ref' => $ref()])['credited'] === 5 && $act->event($p, ['kind' => 'sleep', 'ref' => $ref()])['credited'] === 0, '잠 기록은 하루 한 번');
+$check(!array_filter($act->events($a)['rows'], fn ($x) => $x['hot'] && in_array($x['id'], ['play', 'sing', 'walk', 'sleep'], true)), '참여 포인트는 두 배 대상이 아님');
 echo "activity events: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
