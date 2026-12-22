@@ -10695,4 +10695,9 @@ export const shopFil: Record<string, string> = {
   "저장한 값 쓰기": "Gamitin ang na-save na setting",
   "모은 곳": "Pinagmulan ng puntos",
   "최근 30일": "Nakaraang 30 araw",
+  "값 내리기": "Ibaba ang presyo",
+  "새 가격 (지금보다 낮게, 나눔은 0)": "Bagong presyo (mas mababa, 0 kung libre)",
+  "지금보다 낮은 값을 숫자로 넣어 주세요": "Maglagay ng numerong mas mababa sa kasalukuyang presyo",
+  "값을 내렸어요. 목록에 값 내림 표시가 붙어요.": "Naibaba ang presyo. May tatak na ngayon sa listahan.",
+  "값 내림": "Bumaba ang presyo",
 };

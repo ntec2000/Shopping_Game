@@ -10695,4 +10695,9 @@ export const shopVi: Record<string, string> = {
   "저장한 값 쓰기": "Dùng giá trị đã lưu",
   "모은 곳": "Nguồn điểm",
   "최근 30일": "30 ngày qua",
+  "값 내리기": "Giảm giá",
+  "새 가격 (지금보다 낮게, 나눔은 0)": "Giá mới (thấp hơn hiện tại, tặng miễn phí là 0)",
+  "지금보다 낮은 값을 숫자로 넣어 주세요": "Hãy nhập số thấp hơn giá hiện tại",
+  "값을 내렸어요. 목록에 값 내림 표시가 붙어요.": "Đã giảm giá. Danh sách sẽ hiện nhãn giảm giá.",
+  "값 내림": "Giảm giá",
 };

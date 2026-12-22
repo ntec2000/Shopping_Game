@@ -7,7 +7,7 @@ import { dataUrl, roomHref, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { maskPii } from '../talk/app/safety.ts';
-import { bumpedAt, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery, type Way, WAYS } from '../talk/app/market.ts';
+import { bumpedAt, lowerPrice, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery, type Way, WAYS } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { fraudHidden, openFraud } from '../talk/fraud.ts';
 import { openMeet } from '../talk/meet.ts';
@@ -16,7 +16,7 @@ import { writer } from './club.ts';
 import { guardLink } from '../talk/guard/link-ui.ts';
 import { action, clubGate, confirmAction, dialog, events, field, inviteButton, isAdult, link, photoInput, photos, record, safeText, str, strings, uploadPhotos, userId } from './club.ts';
 
-const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status', BUMP = 'com.kkakkabatalk.bump', LIKES = 'com.kkakkabatalk.likes', DAY = 86_400_000;
+const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status', PRICE = 'com.kkakkabatalk.listing_price', BUMP = 'com.kkakkabatalk.bump', LIKES = 'com.kkakkabatalk.likes', DAY = 86_400_000;
 const labels = ['디지털', '가전', '가구', '유아용품', '옷', '미용', '운동', '취미', '책', '밀봉 식품', '식물', '기타'], STATE = { selling: '판매중', reserved: '예약중', sold: '거래완료' };
 interface Item { room: Room; event: string; listing: Listing; buyer: string; at: number }
 function direct(r: Room, me: string, peer: string) {
@@ -42,6 +42,7 @@ export function itemsOf(r: Room): Item[] {
     try {
       let listing = newListing({ id: x.id, seller: e.sender, title: x.title, body: x.body, price: x.price, category: x.category as Category, photos: strings(x.photos, 10), dong: str(x.dong, 40), kind: x.kind as Listing['kind'], way: x.way as Listing['way'] }, e.origin_server_ts), buyer = '';
       for (const s of mine(STATUS)) if (String(s.content.status) in STATE) { try { listing = setStatus(listing, s.content.status as Listing['status'], s.sender); if (listing.status === 'sold' && userId(str(s.content.buyer, 401)) && s.content.buyer !== e.sender) buyer = s.content.buyer as string; } catch { /* 잘못된 상태 변경은 반영하지 않는다. */ } }
+      for (const s of mine(PRICE)) listing = lowerPrice(listing, s.content.price, s.sender);
       out.push({ room: r, event: e.event_id, listing, buyer, at: bumpedAt(e.origin_server_ts, mine(BUMP).map((s) => s.origin_server_ts)) });
     } catch { /* 금지 품목이나 깨진 글은 거래 화면에 올리지 않는다. */ }
   }
@@ -77,13 +78,17 @@ const richOf = (r: Room, id: string) => { const ps = readRich(events(r).find((e)
 function openItem(c: MatrixClient, item: Item) {
   const { room: r, event, listing: l, buyer } = item, me = c.session.userId, id = r.id, score = scoresOf(r).get(l.seller), close = () => m.close(), box = h('div', { class: 'club mk-view' });
   const now = () => { const x = itemsOf(r).find((y) => y.event === event); if (!x) throw new KitError('invalid', '물건을 찾을 수 없어요.'); return x; };
-  box.append(photos(c, l.photos), h('h2', {}, raw(l.title)), h('p', { class: 'mk-price' }, h('b', {}, priceLabel(l.price)), h('em', { 'data-s': l.status }, STATE[l.status])), richOf(r, event) ?? h('p', { class: 'club-body' }, raw(l.body)), h('p', { class: 'muted' }, raw([l.kind === 'want' ? tr('구해요') : '', l.way ? tr(WAYS[l.way]) : '', l.dong, labels[CATEGORIES.indexOf(l.category)]].filter(Boolean).join(' · '))),
+  box.append(photos(c, l.photos), h('h2', {}, raw(l.title)), h('p', { class: 'mk-price' }, l.was ? h('s', { class: 'muted' }, priceLabel(l.was)) : null, h('b', {}, priceLabel(l.price)), h('em', { 'data-s': l.status }, STATE[l.status])), richOf(r, event) ?? h('p', { class: 'club-body' }, raw(l.body)), h('p', { class: 'muted' }, raw([l.kind === 'want' ? tr('구해요') : '', l.way ? tr(WAYS[l.way]) : '', l.dong, labels[CATEGORIES.indexOf(l.category)]].filter(Boolean).join(' · '))),
     h('p', { class: 'mk-who' }, h('b', {}, raw(nameOf(r, l.seller))), h('small', {}, score ? `거래 후기 좋아요 ${score.good} · 아쉬워요 ${score.bad}` : '아직 거래 후기가 없어요')),
     score ? h('p', { class: 'muted' }, [...score.tags].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `${t} ${n}`).join(', ')) : '', h('details', { class: 'mk-tips' }, h('summary', {}, '안전하게 거래하기'), ...SAFE_TIPS.map((t) => h('p', {}, t))));
   const add = (label: string, fn: () => Promise<unknown>, look?: string) => box.append(action(label, fn, look));
   if (l.seller === me) {
     if (l.status !== 'sold') {
       add(l.status === 'selling' ? '예약중으로 바꾸기' : '다시 판매하기', async () => { await c.event(id, STATUS, { event, status: setStatus(now().listing, l.status === 'selling' ? 'reserved' : 'selling', me).status }, txnId()); close(); });
+      if (l.price > 0 && l.kind !== 'want') add('값 내리기', async () => {
+        const price = field('새 가격 (지금보다 낮게, 나눔은 0)', 9); price.setAttribute('inputmode', 'numeric');
+        dialog('값 내리기', [price], async () => { const v = Number(price.value); if (!/^\d{1,9}$/.test(price.value) || v >= now().listing.price) throw new KitError('invalid', '지금보다 낮은 값을 숫자로 넣어 주세요'); await c.event(id, PRICE, { event, price: v }, txnId()); close(); toast('값을 내렸어요. 목록에 값 내림 표시가 붙어요.'); }, '내리기');
+      });
       add('거래완료', async () => {
         const who = h('select', { class: 'inp', 'aria-label': '산 사람' }, h('option', { value: '' }, '고르지 않기'), ...Object.entries(r.members).filter(([u, p]) => u !== me && p.membership === 'join').map(([u]) => h('option', { value: u }, raw(nameOf(r, u)))));
         dialog('거래를 마칠까요?', [h('p', {}, '되돌릴 수 없어요. 산 사람을 고르면 서로 거래 후기를 남길 수 있어요.'), who], async () => { await c.event(id, STATUS, { event, status: setStatus(now().listing, 'sold', me).status, ...(who.value && { buyer: who.value }) }, txnId()); close(); });
@@ -147,7 +152,7 @@ export function marketTalkPage(id = '') {
     if (!hiddenAsked) { hiddenAsked = true; void fraudHidden(c).then((s) => { if (s.size) { hidden = s; draw(); } }); }
     const sig = JSON.stringify(got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)])); if (sig !== seen) { seen = sig;
       set(list, ...got.slice(0, 200).map((x) => { const l = x.listing, liked = likes.has(x.event);
-        return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.kind === 'want' ? h('em', { 'data-s': 'want' }, '구해요') : null, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), h('b', {}, l.kind === 'want' && !l.price ? tr('값 제안') : priceLabel(l.price))))),
+        return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.kind === 'want' ? h('em', { 'data-s': 'want' }, '구해요') : null, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), l.was && l.status !== 'sold' ? h('em', { 'data-s': 'down' }, '값 내림') : null, h('b', {}, l.kind === 'want' && !l.price ? tr('값 제안') : priceLabel(l.price))))),
           l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, liked ? '♥' : '♡')); }), got.length ? null : h('li', { class: 'empty' }, '조건에 맞는 물건이 없어요.')); }
     const older = rooms.filter((r) => r.prev); set(more, older.length ? action('지난 글 더 보기', async () => { await Promise.all(older.map((r) => c.older(r))); }) : null);
   };

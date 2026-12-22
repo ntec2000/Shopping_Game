@@ -10,7 +10,7 @@ export const CATEGORIES = ['digital', 'appliance', 'furniture', 'kids', 'clothes
 export type Category = (typeof CATEGORIES)[number];
 export type Status = 'selling' | 'reserved' | 'sold';
 export type Kind = 'sell' | 'want'; export type Way = 'meet' | 'ship' | 'both';
-export interface Listing { id: string; seller: string; title: string; body: string; price: number; category: Category; photos: string[]; dong: string; status: Status; createdAt: number; kind?: Kind; way?: Way }
+export interface Listing { id: string; seller: string; title: string; body: string; price: number; category: Category; photos: string[]; dong: string; status: Status; createdAt: number; kind?: Kind; way?: Way; was?: number }
 export const WAYS: Record<Way, string> = { meet: '만나서', ship: '택배', both: '만나서·택배' };
 export const MAX_PRICE = 100_000_000;
 
@@ -24,6 +24,11 @@ export function newListing(x: Omit<Listing, 'status' | 'createdAt'>, now: number
   const bad = bannedWord(`${title} ${body}`, true);
   if (bad) throw kitError('invalid', `거래할 수 없는 품목이에요: ${bad}`);
   return { ...x, kind, way, title: maskPii(title).text, body: maskPii(body).text, status: 'selling', createdAt: now };
+}
+/** 값 내림: 판매 중인 글만, 지금 값보다 낮게만. 올리기는 받지 않는다(낚시 방지) */
+export function lowerPrice(l: Listing, to: unknown, by: string): Listing {
+  if (by !== l.seller || l.status === 'sold' || typeof to !== 'number' || !Number.isInteger(to) || to < 0 || to >= l.price) return l;
+  return { ...l, was: l.was ?? l.price, price: to };
 }
 export const priceLabel = (p: number) => (p === 0 ? '나눔' : `${p.toLocaleString('ko-KR')}원`);
 const NEXT: Record<Status, Status[]> = { selling: ['reserved', 'sold'], reserved: ['selling', 'sold'], sold: [] };

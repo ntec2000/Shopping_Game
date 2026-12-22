@@ -9859,4 +9859,9 @@ export const shopEn: Record<string, string> = {
   "저장한 값 쓰기": "Use saved settings",
   "모은 곳": "Where points came from",
   "최근 30일": "Last 30 days",
+  "값 내리기": "Lower price",
+  "새 가격 (지금보다 낮게, 나눔은 0)": "New price (lower than now, 0 to give away)",
+  "지금보다 낮은 값을 숫자로 넣어 주세요": "Enter a number lower than the current price",
+  "값을 내렸어요. 목록에 값 내림 표시가 붙어요.": "Price lowered. The list now shows a price-drop tag.",
+  "값 내림": "Price drop",
 };
