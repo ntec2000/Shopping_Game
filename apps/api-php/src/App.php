@@ -324,6 +324,7 @@ final class App
         $orders = fn () => new Services\ShopOrders($this->db,$this->cfg);
         $deals = fn () => new Services\ShopDeals($this->db);
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
+        $members = fn () => new Services\Members($this->db, $this->mall, new Ledger($this->db, $this->cfg));
         $routes = [
             ['POST','#^/v1/mall/review/campaigns$#D',fn($u)=>$campaign()->manage($u,$body())],
             ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/(enable|disable)$#D',fn($u,$k,$id,$action)=>$campaign()->manage($u,null,$id,$action)],
@@ -412,6 +413,13 @@ final class App
             ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/hide$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, true, $body())],
             ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/show$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, false, $body())],
             ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
+            ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
+            ['GET', '#^/v1/mall/review/members/stats$#D', fn ($u) => $members()->stats($u)],
+            ['GET', '#^/v1/mall/review/members/csv$#D', fn ($u) => ['csv' => $members()->csv($u, $req->query)]],
+            ['GET', '#^/v1/mall/review/members/([0-9a-f-]{36})$#D', fn ($u, $k, $a) => $members()->detail($u, $a)],
+            ['POST', '#^/v1/mall/review/members/([0-9a-f-]{36})/memo$#D', fn ($u, $k, $a) => $members()->memo($u, $a, $body())],
+            ['POST', '#^/v1/mall/review/members/points$#D', fn ($u) => (function (array $b) use ($u, $members) { Services\ContextCards::only($b, ['ids', 'amount', 'reason']); return $members()->points($u, Services\Members::ids($b['ids'] ?? null), $b['amount'] ?? null, $b['reason'] ?? null); })($body())],
+            ['POST', '#^/v1/mall/review/members/suspend$#D', fn ($u) => (function (array $b) use ($u, $members) { Services\ContextCards::only($b, ['ids', 'on', 'reason', 'days']); return $members()->suspend($u, Services\Members::ids($b['ids'] ?? null), ($b['on'] ?? null) === true, $b['reason'] ?? null, $b['days'] ?? 0); })($body())],
             ['POST', '#^/v1/mall/asks/(\w{1,20})/answer$#D', fn ($u, $k, $a) => $this->mall->answer($u, $a, $body())],
             ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
             ['GET', '#^/v1/mall/queue$#D', fn ($u) => $this->queue->list($u)],

@@ -17,6 +17,7 @@ final class Withdraw
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
         'kg_rich_posts'=>'user_id',
+        'kg_member_notes'=>'user_id',
         'kg_deal_joins'=>'uid',
         'kg_ad_views'=>'uid','kg_members'=>'uid',
         'kg_goal_members' => 'user_id', 'kg_goal_claims' => 'user_id', 'kg_goal_clips' => 'user_id',
