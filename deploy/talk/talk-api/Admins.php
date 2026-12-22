@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
+require_once __DIR__ . '/FraudCases.php';
 require_once __DIR__ . '/TalkAdmin.php';
 require_once __DIR__ . '/Person.php';
 require_once __DIR__ . '/Desk.php';
@@ -32,7 +33,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -57,6 +58,10 @@ final class Admins
             if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok']];
             if ($do === 'status') return $this->status($now);
             if ($do === 'helps') return [200, ['helps' => Care::helps($this->cfg['dir'])]];
+            if ($do === 'fraud') return [200, ['cases' => FraudCases::adminList($this->cfg['dir'], $now)]];
+            if ($do === 'fraud-set') { if (!is_string($q['no'] ?? null) || !is_string($q['status'] ?? null)) return [422, self::err('INVALID_REQUEST', '요청을 읽지 못했어요')];
+                $r = FraudCases::set($this->cfg['dir'], $me, $q['no'], $q['status'], is_string($q['note'] ?? null) ? $q['note'] : '', $now);
+                if ($r[0] === 200) $this->edit(fn (array $x) => self::note($x, $now, $me, 'fraud', '', $q['no'] . ' ' . $q['status'])); return $r; }
             if ($do === 'sales') return [200, ['shops' => Care::sales($this->cfg['dir'])]];
             if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
 

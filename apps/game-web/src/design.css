@@ -421,3 +421,10 @@ html.kd .st-top { display: grid; gap: var(--s2); padding-inline-start: var(--s5,
 html.kd .bm-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: var(--s3); }
 html.kd .bm-round { display: grid; justify-items: center; gap: var(--s1); border: 0; background: none; font: inherit; font-size: .8125rem; cursor: pointer; } html.kd .bm-round span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface-2); font-size: 1.5rem; }
 html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s2); border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+/* 사기 신고 */
+.fr-reasons { display: grid; gap: 4px; margin: 8px 0 12px; }
+.fr-help { font-size: .82rem; color: var(--ink-3); background: color-mix(in srgb, var(--warm) 14%, var(--surface)); border-radius: 10px; padding: 10px 12px; }
+.fr-lines { margin: 8px 0; } .fr-lines .ml-check { font-size: .85rem; }
+.fr-list { list-style: none; padding: 0; display: grid; gap: 8px; } .fr-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.fr-st { font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+.fr-st[data-s="action"] { background: var(--lime); color: var(--on-lime); }

@@ -29,8 +29,8 @@ interface Sale { room: string; owner: string; name: string; wait: number; at: nu
 type Ask = Help & { user: string };
 interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
-type Tab = 'home' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'helps' | 'admins';
-const TABS: [Tab, string][] = [['home', '대시보드'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['helps', '도움 요청'], ['admins', '관리자']];
+type Tab = 'home' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'helps' | 'fraud' | 'admins';
+const TABS: [Tab, string][] = [['home', '대시보드'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
 const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
@@ -116,6 +116,24 @@ export function talkAdminPage(): Page {
       };
       void ask<{ helps: Ask[] }>(c, { do: 'helps' }).then(async (r) => { await askNicks(r.helps.map((x) => x.user)); if (t === turn) set(out, r.helps.length ? h('ul', { class: 'gd-devices' }, ...r.helps.map(row)) : note('들어온 도움 요청이 없어요.')); }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [sheet('도움 요청', note('주문 정보는 보낸 사람이 붙인 것이에요. 가게의 말도 들어 보고 답해 주세요. 돈은 가게가 직접 돌려줘요.'), out)];
+    };
+    const fraud = () => { // 사기·거짓 판매 신고: 돈 피해·열린 것 먼저. 정지는 회원 탭에서 사람이 정한다
+      const out = h('div', {}, note('불러오는 중')), t = turn;
+      type Case = { no: string; at: number; by: string; target: { kind: string; user: string; title: string }; reason: string; money: boolean; amount: number; text: string; lines: { who: string; body: string }[]; photos: string[]; status: string; notes: { text: string }[]; appeal: { text: string } | null; sameTarget: number };
+      const WHY: Record<string, string> = { nogoods: '돈을 보냈는데 물건이 안 옴', wrong: '설명과 다른 물건', fake: '가짜·짝퉁', offsite: '앱 밖 결제·링크 유도', privacy: '개인정보 요구', other: '그 밖의 사기 의심' };
+      const ST: [string, string][] = [['received', '접수됨'], ['checking', '확인 중'], ['action', '조치함'], ['closed', '처리 끝'], ['false', '사실과 다름(거짓 신고)']];
+      const row = (x: Case) => {
+        const st = h('select', { class: 'inp', 'aria-label': '상태' }, ...ST.map(([v, l]) => h('option', { value: v, selected: v === x.status }, l))) as HTMLSelectElement;
+        const say = h('textarea', { class: 'inp', maxlength: 500, 'aria-label': '신고한 사람에게 보일 답' });
+        return h('li', { class: 'adm-row' }, h('b', { class: 'num' }, raw(x.no)), x.money ? tag(`돈 피해 ${x.amount ? x.amount.toLocaleString() + '원' : ''}`, 'open') : null, x.sameTarget > 1 ? tag(`같은 사람 신고 ${x.sameTarget}건`, 'open') : null,
+          h('small', {}, raw(`${tr('신고한 사람')} ${id(x.by)} → ${tr('신고된 사람')} ${id(x.target.user)} · `), helpWhen(x.at)), h('p', {}, raw(`[${WHY[x.reason] ?? x.reason}] ${x.target.title}`)), x.text ? h('p', {}, raw(x.text)) : null,
+          x.lines.length ? h('details', {}, h('summary', {}, `${tr('증거 대화')} ${x.lines.length}`), ...x.lines.map((l) => h('p', { class: 'muted' }, raw(`${id(l.who)}: ${l.body}`)))) : null,
+          x.photos.length ? h('small', {}, `${tr('증거 사진')} ${x.photos.length}`) : null, x.appeal ? h('p', { class: 'muted' }, raw(`${tr('해명')}: ${x.appeal.text}`)) : null,
+          x.notes.length ? h('small', {}, raw(`${tr('마지막 답')}: ${x.notes[x.notes.length - 1]!.text}`)) : null, st, say,
+          h('div', { class: 'adm-acts' }, actBtn('저장', 'btn--sm', async () => { await ask(c, { do: 'fraud-set', no: x.no, status: st.value, note: say.value.trim() }); toast('저장했어요.'); await again(); })));
+      };
+      void ask<{ cases: Case[] }>(c, { do: 'fraud' }).then(async (r) => { await askNicks(r.cases.flatMap((x) => [x.by, x.target.user])); if (t === turn) set(out, r.cases.length ? h('ul', { class: 'gd-devices' }, ...r.cases.map(row)) : note('들어온 사기 신고가 없어요.')); }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
+      return [sheet('사기 신고', note('돈 피해가 있는 신고가 맨 위에 와요. 서로 다른 3명이 같은 판매 글을 신고하면 그 글은 장터 목록에서 잠시 가려져요. 이용 정지는 회원 탭에서 직접 정해요. 계좌번호 같은 긴 숫자는 저장할 때 가려져요.'), out)];
     };
     const sales = () => {
       const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn, rate = readPolicy(st.policy).fee, month = monthOf(Date.now());
@@ -222,7 +240,7 @@ export function talkAdminPage(): Page {
       return sheet('2단계 인증', box);
     };
     const codes = () => [sheet('초대 코드', note('링크를 받은 사람은 가입한 뒤 나와 친구가 되고, 고른 단톡방에 바로 들어가요. 받은 사람이 다른 곳에 퍼뜨리지 않게 사람 수와 날짜를 알맞게 정해 주세요.'), codeBox(c, [...c.rooms.values()].filter((r) => !r.invite && isChat(r) && !r.encrypted && !!r.title.trim() && Object.values(r.members).some((m) => m.membership === 'join')), true))];
-    const SHOW: Record<Tab, () => Child[]> = { home, helps, shops, admins, ads, coupons, gifts, ai: aiTrip,
+    const SHOW: Record<Tab, () => Child[]> = { home, helps, fraud, shops, admins, ads, coupons, gifts, ai: aiTrip,
       members: () => [...members(), sheet('공개 게시판', note('회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.'), actBtn('공개 게시판 만들기', 'btn--block', async () => { const sq = await import('./square.ts'), id = await sq.makeSquare(c); if (!id) return; await ask(c, { do: 'square', room: id }); toast('공개 게시판을 만들었어요.'); await sq.openSquare(c); })), roomsBox((r) => sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.'))), ...reports(), ...codes()],
       sales: () => [...sales(), reviewBox('moneyBoxes'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '수수료율 정하기')],
       policy: () => [...notices(), ...policy()] };

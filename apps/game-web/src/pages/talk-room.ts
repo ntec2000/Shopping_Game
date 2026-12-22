@@ -229,7 +229,8 @@ export function roomPage(id: string): Page {
       }),
       canSpeak() && !m.image && !m.file && !m.poll && !isOnce(m) && !m.deleted ? menuRow('읽어 주기', async () => { speak(m.body, guessLang(m.body)); box.close(); }) : null,
       m.image || m.file || m.poll || isOnce(m) ? null : menuRow('복사', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
-      mine ? menuRow('모두에게서 삭제', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }, 'is-danger') : menuRow('신고하기', async () => { box.close(); openReport(c, room, m); }, 'is-danger')), { label: '메시지 메뉴' });
+      mine ? menuRow('모두에게서 삭제', async () => { await c.remove(room.id, m.id, txnId()); box.close(); }, 'is-danger') : menuRow('신고하기', async () => { box.close(); openReport(c, room, m); }, 'is-danger'),
+      mine ? null : menuRow('사기 신고', async () => { box.close(); const { openFraud } = await import('../talk/fraud.ts'); openFraud(c, { kind: 'chat', user: m.sender, room: room.id, event: m.id, title: roomTitle(room, c.session.userId) }, room.msgs); }, 'is-danger')), { label: '메시지 메뉴' });
   }
 
   let txn = { key: '', id: '' };

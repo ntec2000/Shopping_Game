@@ -9,6 +9,7 @@ import { KitError } from '../talk/kit/errors.ts';
 import { maskPii } from '../talk/app/safety.ts';
 import { bumpedAt, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery, type Way, WAYS } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
+import { fraudHidden, openFraud } from '../talk/fraud.ts';
 import { openMeet } from '../talk/meet.ts';
 import { readRich, renderRich, richEditor, RICH, styled } from '../ui/rich.ts';
 import { writer } from './club.ts';
@@ -107,6 +108,7 @@ function openItem(c: MatrixClient, item: Item) {
         });
     });
     add('신고', async () => { const msg = r.msgs.find((x) => x.id === event); if (msg) openReport(c, r, msg); });
+    add('사기·거짓 판매 신고', async () => { close(); openFraud(c, { kind: 'listing', user: l.seller, room: r.id, event, title: l.title }, r.msgs.filter((x) => x.sender === l.seller)); });
   }
   if (l.status === 'sold' && buyer && (me === buyer || me === l.seller) && !reviewsOf(r).some((x) => x.event === event && x.sender === me)) add('거래 후기 남기기', async () => {
     const checks = MANNER_TAGS.map((t) => h('input', { type: 'checkbox', value: t }));
@@ -136,11 +138,13 @@ export function marketTalkPage(id = '') {
   const find = h('input', { class: 'inp', type: 'search', placeholder: '물건 이름, 동네', 'aria-label': '물건 찾기' }), cat = h('select', { class: 'inp', 'aria-label': '품목' }, h('option', { value: '' }, '모든 품목'), ...CATEGORIES.map((x, i) => h('option', { value: x }, labels[i]!)));
   const sort = h('select', { class: 'inp', 'aria-label': '순서' }, h('option', { value: 'new' }, '새로 올린 순'), h('option', { value: 'low' }, '낮은 가격순'), h('option', { value: 'high' }, '높은 가격순')), on = { open: true, want: false, free: false, like: false };
   const pills = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '보기' }), head = h('div', { class: 'mk-head' }), list = h('ul', { class: 'mk-list' }), more = h('div', {}), root = h('div', { class: 'club mk' }, head, find, h('div', { class: 'mk-sel' }, cat, sort), pills, list, more); let cur: MatrixClient | null = null, seen = '', top = '';
+  let hidden: ReadonlySet<string> = new Set(), hiddenAsked = false; // 여러 사람이 사기로 신고해 잠시 가린 글
   const draw = () => {
     const c = cur; if (!c) return; const me = c.session.userId, rooms = (id ? [c.rooms.get(id)] : [...c.rooms.values()]).filter((r): r is Room => !!r && !r.encrypted && !r.invite && kindOf(r) === 'market' && !clubGate(c, r)), adult = isAdult(c);
     const headSig = `${adult}|${rooms.map((r) => r.id)}`; if (headSig !== top) { top = headSig; set(head, adult ? rooms.length ? action('판매 글 쓰기', async () => writeForm(c, rooms), '') : null : h('p', {}, '나이를 알 수 없거나 19세 미만이면 판매·가격 제안을 할 수 없어요. 프로필 생년월일 기준이며 본인 인증은 아니에요.')); }
     set(pills, ...([['open', '거래할 수 있는 것만'], ['want', '구해요'], ['free', '나눔'], ['like', '찜한 물건']] as const).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(on[k]), onclick: () => { on[k] = !on[k]; draw(); } }, t)));
-    const likes = new Set(likesOf(c)), q: MarketQuery = { text: find.value, category: cat.value, sort: sort.value as MarketQuery['sort'], open: on.open, want: on.want, free: on.free, liked: on.like ? likes : null }, got = findListings(rooms.flatMap(itemsOf), q);
+    const likes = new Set(likesOf(c)), q: MarketQuery = { text: find.value, category: cat.value, sort: sort.value as MarketQuery['sort'], open: on.open, want: on.want, free: on.free, liked: on.like ? likes : null }, got = findListings(rooms.flatMap(itemsOf).filter((x) => !hidden.has(x.event)), q);
+    if (!hiddenAsked) { hiddenAsked = true; void fraudHidden(c).then((s) => { if (s.size) { hidden = s; draw(); } }); }
     const sig = JSON.stringify(got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)])); if (sig !== seen) { seen = sig;
       set(list, ...got.slice(0, 200).map((x) => { const l = x.listing, liked = likes.has(x.event);
         return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.kind === 'want' ? h('em', { 'data-s': 'want' }, '구해요') : null, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), h('b', {}, l.kind === 'want' && !l.price ? tr('값 제안') : priceLabel(l.price))))),
