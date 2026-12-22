@@ -109,3 +109,4 @@ php tests/Core2220Test.php
 php tests/DesignTest.php
 php tests/RichTest.php
 php tests/AccessTest.php
+php tests/ChatAdsTest.php

@@ -345,6 +345,7 @@ final class App
             ['POST','#^/v1/mall/ads/campaigns/([a-f0-9]{32})/pause$#D',fn($u,$k,$a)=>$campaign()->pause($u,$a)],
             ['GET','#^/v1/mall/review/campaigns$#D',fn($u)=>($req->query['all']??'')==='1'?$campaign()->manage($u):$campaign()->review($u)],
             ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/approve$#D',fn($u,$k,$a)=>$campaign()->review($u,$a)],
+            ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/reject$#D',fn($u,$k,$a)=>$campaign()->review($u,$a,false)],
             ['GET','#^/v1/membership$#D',fn($u)=>$this->payments()->membership($u)],
             ['POST','#^/v1/live-auctions$#D',fn($u)=>(new Services\StreamSale($this->db,$this->cfg))->create($u,$body())],
             ['GET','#^/v1/live-auctions/([a-f0-9]{32})$#D',fn($u,$k,$a)=>(new Services\StreamSale($this->db,$this->cfg))->handle($u,$a,'read',$req->query)],

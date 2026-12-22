@@ -10,7 +10,7 @@ use Kkb\Http\Request;
 final class ContextCards
 {
     public const ID = '/^[a-z0-9-]{1,40}$/D';
-    public const ROUTE = '~^\#/(live|bid|haggle|results|mybox|play|game|stores|events|nearby|perks|prize|videos|g/[a-z0-9-]{1,40}|store/[a-z0-9-]{1,40})(\?q=[^&\#]{1,90})?$~uD';
+    public const ROUTE = '~^\#/(live|bid|haggle|results|mybox|play|game|stores|events|nearby|perks|prize|videos|g/[a-z0-9-]{1,40}|store/[a-z0-9-]{1,40}|mall\?shop=[a-z0-9]{1,40})(\?q=[^&\#]{1,90})?$~uD';
 
     public function __construct(private readonly Db $db) {}
 
@@ -58,6 +58,8 @@ final class ContextCards
             $entry = self::entry(json_decode($row['entry'], true), $now);
             if ($entry !== null && $entry['id'] === $row['id']) $items[] = $entry;
         }
+        try { foreach (Campaigns::chatAds($this->db) as $e) if (($entry = self::entry($e, $now)) !== null) $items[] = $entry; } // 판매자가 신청하고 관리자가 승인한 키워드 광고
+        catch (\PDOException) { /* 광고 표가 아직 없는 서버 */ }
         return $items;
     }
 

@@ -124,7 +124,7 @@ try {
     $saved=$db->one("SELECT * FROM kg_app_config WHERE config_key='policy'");
     try {
         $limits=['points'=>20,'dayCap'=>50];
-        $check($policy('POST',$admin,$limits)[0]===200 && $policy('GET',$admin)[1]===$limits,'관리자 정책 저장과 조회');
+        $check($policy('POST',$admin,$limits)[0]===200 && array_intersect_key($policy('GET',$admin)[1],$limits)===$limits,'관리자 정책 저장과 조회'); // 톡 글·광고 값도 함께 돌려준다
         $check((bool)$db->one("SELECT 1 FROM kg_admin_audit WHERE action='policy' AND detail LIKE '%daily.caps.activity%'"),'정책 감사 기록');
         $limited=new Activity($db,Config::load($db),new Ledger($db,Config::load($db)));
         $claim=fn($body)=>$db->tx(fn()=>$limited->claim($users[1][0],$body))['credited'];

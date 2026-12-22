@@ -71,10 +71,30 @@ final class Campaigns
                 || !is_int($cpc)||$cpc<1||!is_int($limit)||$limit<$cpc||$limit>100000000)
                 throw ApiError::badRequest('CAMPAIGN','광고 정보를 확인하세요.');
             foreach ($words as $word) if (!is_string($word)||!trim($word)||mb_strlen($word)>30) throw ApiError::badRequest('KEYWORD','검색어를 확인하세요.');
+            if (self::sensitive($title.' '.implode(' ',$words))) throw ApiError::badRequest('SENSITIVE','광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
             $this->db->run('INSERT INTO kg_campaigns(id,shop,title,url,keywords,cpc,daily_limit) VALUES(?,?,?,?,?,?,?)',
                 [bin2hex(random_bytes(16)),$shop,$title,$url,json_encode(array_map('trim',$words),JSON_UNESCAPED_UNICODE),$cpc,$limit]);
         }
         return $this->listing($shop);
+    }
+    /** 광고로 쓸 수 없는 말(대화 속 광고와 검색 광고 모두). 띄어쓰기를 빼고 본다 */
+    private const SENSITIVE=['도박','카지노','바카라','토토','슬롯','배팅','베팅','대출','사채','급전','대부','코인리딩','리딩방','주식리딩','성인','야동','조건만남','마약','대마','필로폰','비아그라','시알리스','처방전없','담배','전자담배','술','주류','총기','불법','자살','다이어트약','환전','상품권매입','카드깡'];
+    public static function sensitive(string $text): bool
+    {
+        $t=mb_strtolower(preg_replace('/\s+/u','',$text)??'');
+        foreach (self::SENSITIVE as $w) if (str_contains($t,$w)) return true;
+        return false;
+    }
+    /** 승인된 광고를 대화 속 광고 목록에 넣는다: 가게 화면으로만 간다(밖으로 가는 주소는 쓰지 않음) */
+    public static function chatAds(Db $db): array
+    {
+        $out=[];
+        foreach ($db->all("SELECT c.id,c.shop,c.title,c.keywords FROM kg_campaigns c JOIN kg_mall_shops s ON s.id=c.shop WHERE c.state='active' AND s.status='APPROVED' ORDER BY c.id LIMIT 500") as $r) {
+            $words=json_decode($r['keywords'],true);
+            if (!is_array($words)||self::sensitive($r['title'].' '.implode(' ',array_filter($words,'is_string')))||!preg_match('/^[a-z0-9]{1,40}$/D',$r['shop'])) continue;
+            $out[]=['id'=>'c-'.substr($r['id'],0,30),'kind'=>'ad','topic'=>'shop','words'=>$words,'title'=>$r['title'],'route'=>'#/mall?shop='.$r['shop'],'weight'=>1];
+        }
+        return $out;
     }
     private function listing(?string $shop,bool $all=false): array
     {
@@ -82,10 +102,10 @@ final class Campaigns
         foreach ($rows as &$r) $r['keywords']=json_decode($r['keywords'],true);
         return ['campaigns'=>$rows];
     }
-    public function review(string $uid,?string $id=null): array
+    public function review(string $uid,?string $id=null,bool $ok=true): array
     {
         $this->enabled();$this->mall->admin($uid);
-        if ($id && !$this->db->run("UPDATE kg_campaigns SET state='active' WHERE id=? AND state='pending'",[$id])->rowCount()) throw ApiError::notFound();
+        if ($id && !$this->db->run('UPDATE kg_campaigns SET state=? WHERE id=? AND state=\'pending\'',[$ok?'active':'rejected',$id])->rowCount()) throw ApiError::notFound();
         return $this->listing(null);
     }
     public function pause(string $uid,string $id): array

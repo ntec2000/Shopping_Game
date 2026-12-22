@@ -40,10 +40,21 @@ try {
     $check($act->adDone($a, ['id' => $ad])['credited'] === 0, '같은 광고는 하루 한 번만 100P');
     $act->adStart($b, ['id' => $ad]); $db->run('UPDATE kg_rate_limits SET window_start = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 31 MINUTE) WHERE user_id = ?', ['av:' . substr(hash('sha256', "$b|$ad"), 0, 33)]);
     $check($code(fn () => $act->adDone($b, ['id' => $ad])) === 'AD_NOT_STARTED', '30분 넘게 지난 시작은 무효');
+    // 판매자가 신청하고 관리자가 승인한 키워드 광고가 대화 속 광고 목록에 들어간다
+    $check(\Kkb\Services\Campaigns::sensitive('급 전 대출') && \Kkb\Services\Campaigns::sensitive('카지노 쿠폰') && !\Kkb\Services\Campaigns::sensitive('수제 돈가스'), '민감한 말 막기(띄어써도)');
+    $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES ('stestshop000001', ?, 'APPROVED', '{}')", [$a]);
+    $db->run("INSERT INTO kg_campaigns (id, shop, title, url, keywords, cpc, daily_limit, state) VALUES (?, 'stestshop000001', '골목 돈가스', '#/mall', ?, 10, 100, 'pending'), (?, 'stestshop000001', '카지노 쿠폰', '#/mall', ?, 10, 100, 'active')",
+        [str_repeat('a', 32), json_encode(['돈가스', '점심'], JSON_UNESCAPED_UNICODE), str_repeat('b', 32), json_encode(['쿠폰'], JSON_UNESCAPED_UNICODE)]);
+    $ids = fn () => array_column((new \Kkb\Services\ContextCards($db))->items(), 'route', 'id');
+    $check(!isset($ids()['c-' . str_repeat('a', 30)]), '승인 전에는 대화 광고에 없음');
+    $db->run("UPDATE kg_campaigns SET state = 'active' WHERE id = ?", [str_repeat('a', 32)]);
+    $got = $ids(); $check(($got['c-' . str_repeat('a', 30)] ?? '') === '#/mall?shop=stestshop000001' && !isset($got['c-' . str_repeat('b', 30)]), '승인하면 가게 화면으로 가는 대화 광고, 민감한 광고는 빠짐');
+    $check($act->adShown($b, ['id' => 'c-' . str_repeat('a', 30)])['credited'] === 10, '승인된 키워드 광고도 보이면 10P');
     $sum = (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$a])['balance'];
     $check($sum === 115, '지갑 = 5 + 10 + 100');
 } finally {
     $db->run('DELETE FROM kg_ctx_catalog WHERE id IN (?, ?)', [$ad, $info]);
+    $db->run("DELETE FROM kg_campaigns WHERE shop = 'stestshop000001'"); $db->run("DELETE FROM kg_mall_shops WHERE id = 'stestshop000001'");
     foreach ($users as $uid) foreach (['kg_idempotency', 'kg_daily_reward_counters', 'kg_reward_ledger', 'kg_reward_wallets', 'kg_matrix_accounts', 'kg_accounts'] as $t) $db->run("DELETE FROM $t WHERE user_id = ?", [$uid]);
     foreach ($users as $uid) $db->run("DELETE FROM kg_rate_limits WHERE user_id = ?", ['av:' . substr(hash('sha256', "$uid|$ad"), 0, 33)]);
 }
