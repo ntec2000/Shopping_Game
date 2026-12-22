@@ -66,7 +66,7 @@ function makeSecret(c: MatrixClient, post: (roomId: string) => Promise<unknown>)
   const me = c.session.userId, close = new Set(closeFriends(c)), list = friends(c);
   if (!list.length) { dialog('비밀 글', [h('p', {}, '아직 친구가 없어요. 친구를 추가하면 비밀 글을 볼 친구를 고를 수 있어요.'), link('친구 추가하러 가기', '#/friends')], async () => {}); return; }
   const checks = list.map((user) => ({ user, input: h('input', { type: 'checkbox', 'aria-label': `${user} 초대`, checked: close.has(user) }) }));
-  dialog('비밀 글을 볼 친구', [h('p', {}, '고른 친구만 볼 수 있고, 다른 사람에게는 글이 있다는 것도 보이지 않아요.'), ...checks.map((x) => h('label', {}, x.input, raw(friendsOf(c).friends[x.user]?.name || x.user.slice(1).split(':')[0]!)))], async () => {
+  dialog('비밀 글을 볼 친구', [h('p', {}, '고른 친구만 볼 수 있고, 다른 사람에게는 글이 있다는 것도 보이지 않아요.'), h('p', { class: 'muted' }, '비밀 글은 대화처럼 끝에서 끝까지 잠그지는 않아요. 서버 관리자는 볼 수 있으니, 아주 민감한 내용은 1:1 비밀 대화로 보내 주세요.'), ...checks.map((x) => h('label', {}, x.input, raw(friendsOf(c).friends[x.user]?.name || x.user.slice(1).split(':')[0]!)))], async () => {
     const selected = checks.filter((x) => x.input.checked).map((x) => x.user);
     if (!selected.length) throw new KitError('required', '친구를 한 명 이상 골라 주세요.');
     const id = await make(c, { ...storyRoom(me, selected), name: '비밀 스토리' }); await post(id);

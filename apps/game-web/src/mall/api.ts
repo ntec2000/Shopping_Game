@@ -5,7 +5,7 @@ import type { Benefits, CartLine, Product, Shop, Tree } from './product.ts';
 import type { Sale } from './table.ts';
 
 export interface Front { now: number; shops: Shop[]; products: Product[]; coupons: string[] }
-export interface Review { id: string; name: string; stars: number; text: string; option: string; at: number; photos?: string[] }
+export interface Review { id: string; name: string; stars: number; text: string; option: string; at: number; photos?: string[]; /** 내가 쓴 후기 */ mine?: boolean }
 export interface Ask { id: string; productId: string; name: string; text: string; secret: boolean; mine: boolean; at: number; answer: string }
 export interface Detail { product: Product; shop: Shop; reviews: Review[]; asks: Ask[]; canReview: boolean }
 export interface MallOrder { /** 테이블 QR 주문이면 테이블 번호 */ table?: number | null; /** 받을 매장(장소별 재고) */ place?: string | null; id: string; shopId: string; storeName: string; lines: { itemId: string; /** 고른 옵션. 옛 서버에는 없다 */ key?: string; name: string; unit: number; qty: number; sum: number }[]; total: number; off: number; pickupAt: string | null; pickupCode: string | null; status: string; createdAt: string; memo: string; shipping?: Shipping | null; /** 상대의 톡 번호. 배송 주문에만 온다 */ talk?: string }

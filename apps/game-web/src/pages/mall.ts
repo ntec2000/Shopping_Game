@@ -7,13 +7,22 @@ import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 import { kstInput, pickupText } from './orders.ts';
-import { addFound, clearFound, found, liked, mall, readCart, saveCart, sawItem, seen, toggleLike, type Detail, type Front, type Showcase } from '../mall/api.ts';
+import { addFound, clearFound, found, liked, mall, readCart, saveCart, sawItem, seen, toggleLike, type Detail, type Front, type Review, type Showcase } from '../mall/api.ts';
 import { bestCoupon, cartTotals, CATEGORIES, couponCut, dealOn, findProducts, inStock, matches, MAX_QTY, nextSteps, percentOff, pickupFrom, priceOf, putLine, stockOf, unitPrice, type Benefits, type CartLine, type Product, type Query, type Shop } from '../mall/product.ts';
 import { isZip, shipFee } from '../mall/ship.ts';
 import { btn } from '../mall/ui.ts';
 import { featureOn } from '../ui/features.ts';
 import { queueBox } from '../mall/queue-ui.ts';
 
+/** 후기 지우기(쓴 사람)·숨기기(관리자). 관리자인지는 숨긴 후기 목록을 열 수 있는지로 한 번만 본다 */
+let admin: Promise<boolean> | null = null;
+function reviewTools(item: string, r: Review): HTMLElement {
+  const box = h('div', { class: 'ml-rv-tools' }), go = (path: string, ask: string, done: string) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: async () => {
+    if (!confirm(tr(ask))) return; try { await api.raw('POST', path, {}); toast(done); box.closest('li')?.remove(); } catch (e) { toast((e as Error).message, 'err'); } } }, tr(r.mine ? '지우기' : '숨기기'));
+  if (r.mine) box.append(go(`/v1/mall/items/${item}/reviews/${r.id}/remove`, '이 후기를 지울까요? 되돌릴 수 없어요.', '후기를 지웠어요.'));
+  else void (admin ??= api.raw('GET', '/v1/mall/review/reviews').then(() => true, () => false)).then((ok) => { if (ok) box.append(go(`/v1/mall/review/reviews/${item}/${r.id}/hide`, '이 후기를 손님들에게서 숨길까요? 관리자 화면에서 다시 보이게 할 수 있어요.', '후기를 숨겼어요.')); });
+  return box;
+}
 /** 테이블 QR로 들어온 손님: 그 가게 장바구니에서 '테이블에서 먹기'를 고를 수 있다(결제는 매장에서) */
 const TABLE = 'kkb-table';
 const seatOf = (shop: string): { table: string; key: string } => { try { const v = JSON.parse(sessionStorage.getItem(TABLE) ?? 'null') as { shop?: string; table?: string; key?: string } | null; return v?.shop === shop && /^[0-9]{1,3}$/.test(v.table ?? '') ? { table: v.table!, key: v.key ?? '' } : { table: '', key: '' }; } catch { return { table: '', key: '' }; } };
@@ -110,7 +119,7 @@ export function mallItemPage(id: string): Page {
       shop.coupons.length ? h('section', {}, h('h2', {}, '할인권'), couponList(shop, mine)) : null,
       h('section', { class: 'ml-buy' }, ...selects, h('div', { class: 'ml-qty' }, step(-1, '하나 빼기', '−'), n, step(1, '하나 더하기', '+'), left, sum)),
       h('section', {}, h('h2', {}, '상세 설명'), body, more), p.facts.length ? h('section', {}, h('h2', {}, '상품 정보'), h('table', { class: 'pb-table' }, h('tbody', {}, ...p.facts.map(([a, b]) => h('tr', {}, h('th', { scope: 'row' }, raw(a)), h('td', {}, raw(b))))))) : null,
-      h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `후기 ${d.reviews.length}`), d.canReview ? review : null), d.reviews.length ? h('ul', { class: 'ml-says' }, ...d.reviews.map((r) => h('li', {}, h('p', {}, stars(r.stars), ' ', raw(r.name), ' ', h('small', {}, day(r.at))), h('p', {}, raw(r.text)), r.photos?.length ? h('div', { class: 'pe-thumbs' }, ...r.photos.map((s, i) => h('button', { type: 'button', 'aria-label': `후기 사진 ${i + 1} 크게 보기`, onclick: () => openModal(h('img', { class: 'ml-big', src: photoSrc(s), alt: '후기 사진' }), { label: '후기 사진' }) }, h('img', { src: photoSrc(s), alt: '', loading: 'lazy' })))) : null))) : h('p', { class: 'muted' }, '아직 후기가 없어요. 물건을 찾아간 사람만 쓸 수 있어요.')),
+      h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `후기 ${d.reviews.length}`), d.canReview ? review : null), d.reviews.length ? h('ul', { class: 'ml-says' }, ...d.reviews.map((r) => h('li', {}, h('p', {}, stars(r.stars), ' ', raw(r.name), ' ', h('small', {}, day(r.at))), h('p', {}, raw(r.text)), reviewTools(p.id, r), r.photos?.length ? h('div', { class: 'pe-thumbs' }, ...r.photos.map((s, i) => h('button', { type: 'button', 'aria-label': `후기 사진 ${i + 1} 크게 보기`, onclick: () => openModal(h('img', { class: 'ml-big', src: photoSrc(s), alt: '후기 사진' }), { label: '후기 사진' }) }, h('img', { src: photoSrc(s), alt: '', loading: 'lazy' })))) : null))) : h('p', { class: 'muted' }, '아직 후기가 없어요. 물건을 찾아간 사람만 쓸 수 있어요.')),
       h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `문의 ${d.asks.length}`), btn('문의하기', 'btn--ghost', ask)), h('ul', { class: 'ml-says' }, ...d.asks.map((a) => h('li', {}, h('p', {}, raw(a.name), ' ', h('small', {}, day(a.at))), h('p', {}, a.secret && !a.mine ? '가게 주인만 볼 수 있는 문의예요.' : raw(a.text)), a.answer && (!a.secret || a.mine) ? h('p', { class: 'ml-ans' }, raw(a.answer)) : null)))),
       h('section', {}, h('h2', {}, '파는 곳'), h('dl', { class: 'ml-law' }, ...law.filter(([k, v]) => v && (!personal || k === '상호' || k === '판매자')).flatMap(([a, v]) => [h('dt', {}, a), h('dd', {}, raw(v))])), h('p', { class: 'muted' }, '까까바톡은 거래 당사자가 아니에요. 상품과 환불은 가게가 책임져요.'), personal ? h('p', { class: 'muted' }, '개인 판매자에게는 사업자에게 적용되는 소비자 보호가 적용되지 않을 수 있어요.') : null),
       ...related(p, f, now),

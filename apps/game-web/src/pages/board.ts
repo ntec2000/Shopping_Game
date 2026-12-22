@@ -136,7 +136,7 @@ const pill = (label: string, on: boolean, fn: () => void, user = false) => h('bu
 export function boardPage(id: string, eventId?: string) {
   const search = field('게시판 안에서 검색', 100), list = h('div', { class: 'pc-list' }), seen = new Set<string>(), told = new Set<string>();
   const reply = field('댓글을 남겨 보세요', 1000, true); reply.rows = 1;
-  let tag = '', kind = '', hot = false, claping = false;
+  let tag = '', kind = '', hot = false, claping = false, shown = 100; // 100개씩 더 보기
   return talkPage('게시판', (c) => {
     const r = c.rooms.get(id), root = h('div', { class: 'club bd' });
     if (!r || r.encrypted || !['board', 'market', 'guestbook'].includes(kindOf(r))) { root.append(h('p', {}, '열 수 없는 게시판이에요.'), link('커뮤니티', '#/club')); return [root]; }
@@ -164,10 +164,11 @@ export function boardPage(id: string, eventId?: string) {
         const urgent = new Map(neighborFeed(sorted.map((p) => ({ id: p.id, board: safety.has(p.id) ? 'safety' as const : 'free' as const, ts: p.ts })), Date.now()).map((p, i) => [p.id, i]));
         if (safety.size && !hot) sorted.sort((a, b) => urgent.get(a.id)! - urgent.get(b.id)!); // 안전 알림은 사흘 동안 맨 위
         const rank = (p: (typeof posts)[number]) => p.pinned ? readNotice(byId.get(p.id)!.content).must ? 2 : 1 : 0; sorted.sort((a, b) => rank(b) - rank(a)); // 필독, 공지, 나머지
-        set(list, ...(sorted.length ? sorted.slice(0, 100).map((p) => { const e = byId.get(p.id)!; return postCard(c, r, e, evs, { ...boardCard(e), href: href('board', id, p.id), pinned: p.pinned, flair: parent ? flairOf(parent, e.sender) : '', onTag: (t) => { tag = t; show(); } }); })
+        const more = sorted.length > shown ? h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { shown += 100; show(); } }, tr('더 보기 ({0}개 남음)').replace('{0}', String(sorted.length - shown))) : null;
+        set(list, ...(sorted.length ? [...sorted.slice(0, shown).map((p) => { const e = byId.get(p.id)!; return postCard(c, r, e, evs, { ...boardCard(e), href: href('board', id, p.id), pinned: p.pinned, flair: parent ? flairOf(parent, e.sender) : '', onTag: (t) => { tag = t; show(); } }); }), ...(more ? [more] : [])]
           : [h('p', { class: 'bd-empty' }, q || tag || kind ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
       };
-      search.oninput = show; show(); root.append(bar, list);
+      search.oninput = () => { shown = 100; show(); }; show(); root.append(bar, list);
       if (power(r, me) >= 50) root.append(action('회원 등급 지정', async () => {
         const who = h('select', { 'aria-label': '회원' }, ...Object.keys(r.members).filter((u) => r.members[u]?.membership === 'join').map((u) => h('option', { value: u }, own(nameOf(r, u))))), select = h('select', { 'aria-label': '등급' }, ...['새내기', '일반', '정회원', '우수회원'].map((name, i) => h('option', { value: i }, name)));
         dialog('회원 등급', [who, select], async () => {
