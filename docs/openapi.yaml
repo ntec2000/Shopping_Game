@@ -1456,7 +1456,7 @@ paths:
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["itemId","key","qty","expectTotal"],"properties":{"itemId":{"type":"string"},"key":{"type":"string"},"qty":{"type":"integer","minimum":1},"expectTotal":{"type":"integer","minimum":0}},"additionalProperties":false}}}}
       responses: {"200":{"description":"재계산한 주문"},"default":{"$ref":"#/components/responses/Error"}}
   /v1/mall: { get: { summary: 쇼핑몰 첫 화면 (자세한 모양은 API-MALL.md), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
-  /v1/mall/items/{id}: { get: { summary: 상품 하나, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/items/{id}: { get: { summary: 상품 하나, description: 'page는 기존 블록과 rich(paragraphs), discount(text 최대 200자)를 지원한다. rich는 문단 100개, 문단당 runs 200개, 전체 글 20000자까지이며 허용 서식만 저장한다. 화면 계약은 src/ui/rich.ts와 같다.', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/mall/review/gift-visibility:
     post:
       summary: 선물 상품 표시
