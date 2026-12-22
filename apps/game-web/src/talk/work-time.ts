@@ -1,6 +1,7 @@
 /** 매장 근태 규칙: 근무표, 쉬는 시간, 지각, 연차, 주 근무 시간, 매장 QR. 화면은 pages/work-time.ts */
 import { dayOf, type Doc, type Shift } from './work-data.ts';
 import { csv } from './app/own.ts';
+import { isHoliday } from './app/holidays.ts';
 
 /** 근무표는 관리자만 적는다(사람마다 한 칸, 이름표는 @를 뺀 아이디). 확인 글도 관리자의 것만 센다 */
 export const W_PLAN = 'com.kkakkabatalk.workplan', W_OK = 'com.kkakkabatalk.workok';
@@ -48,9 +49,9 @@ export function applyFix(all: readonly Shift[], fixes: readonly Pick<Doc, 'by' |
   return out.sort((a, b) => a.in - b.in);
 }
 
-/* 휴가: 반차는 0.5일. 근무표가 있으면 일하는 날만, 없으면 월~금만 뺀다. shortcut: 공휴일은 모른다, 달력 자료를 붙이면 뺀다 */
+/* 휴가: 반차는 0.5일. 근무표가 있으면 일하는 날만, 없으면 공휴일이 아닌 월~금만 뺀다 */
 export function leaveDays(docs: readonly Doc[], user: string, p: Plan, year: number): number {
-  const works = (d: number) => Object.values(p.days).length + p.week.filter(Boolean).length ? !!planOn(p, d) : dowOf(d) % 6 !== 0;
+  const works = (d: number) => Object.values(p.days).length + p.week.filter(Boolean).length ? !!planOn(p, d) : dowOf(d) % 6 !== 0 && !isHoliday(dateOf(d));
   let n = 0;
   for (const d of docs) {
     if (d.by !== user || d.how === 'off') continue;
@@ -65,6 +66,19 @@ export function lateOf(x: Shift, all: readonly Shift[], p: Plan, leave: readonly
   const at = planOn(p, x.day); if (!at || onLeave(leave, x.user, x.day) || all.some((y) => y.user === x.user && y.day === x.day && y.in < x.in)) return 0;
   return Math.max(0, Math.floor((x.in - at.from) / MIN));
 }
+/** 근무표보다 일찍 나간 분(그날 마지막 기록 기준, 10분까지는 봐준다). 휴가·반차 날은 0 */
+export function earlyOf(x: Shift, all: readonly Shift[], p: Plan, leave: readonly Doc[]): number {
+  const at = planOn(p, x.day); if (!at || !x.out || onLeave(leave, x.user, x.day) || all.some((y) => y.user === x.user && y.day === x.day && y.in > x.in)) return 0;
+  const m = Math.floor((at.to - x.out) / MIN); return m > 10 ? m : 0;
+}
+/** 결근: 근무표가 있던 날이 끝났는데 기록도 휴가도 없다 */
+export function absentDays(user: string, all: readonly Shift[], p: Plan, leave: readonly Doc[], from: number, to: number, now: number): number[] {
+  const out: number[] = [];
+  for (let d = dayOf(from); d <= dayOf(to - 1); d++) { const at = planOn(p, d); if (at && at.to < now && !onLeave(leave, user, d) && !all.some((y) => y.user === user && y.day === d)) out.push(d); }
+  return out;
+}
+/** 교대 틀: 근무표 짜기에서 시각을 한 번에 채운다 */
+export const SHIFTS: [string, string, string][] = [['주간', '09:00', '18:00'], ['오전조', '07:00', '15:00'], ['오후조', '15:00', '23:00'], ['야간조', '23:00', '07:00']];
 export type Now = 'leave' | 'away' | 'work' | 'absent' | 'soon' | 'done' | 'none';
 export function nowOf(user: string, all: readonly Shift[], p: Plan, leave: readonly Doc[], now: number): Now {
   const mine = all.filter((x) => x.user === user), last = mine.at(-1), day = dayOf(now), at = planOn(p, day), off = onLeave(leave, user, day);
@@ -94,9 +108,9 @@ export async function proofOf(code: string, user: string, room: string): Promise
 }
 
 /** 엑셀에서 열리는 한 달 기록 */
-export function timeCsv(list: readonly Fixed[], o: { rest: boolean; name: (u: string) => string; late: (x: Shift) => number; leave: readonly Doc[]; over: readonly Doc[] }): string {
+export function timeCsv(list: readonly Fixed[], o: { rest: boolean; name: (u: string) => string; late: (x: Shift) => number; early?: (x: Shift) => number; leave: readonly Doc[]; over: readonly Doc[] }): string {
   const hm = (t: number) => t ? new Date(t + KST).toISOString().slice(11, 16) : '', h = (ms: number) => (ms / H).toFixed(2), days = (d: Doc) => dayOf(d.from) === dayOf(d.to) ? '' : `${dateOf(dayOf(d.to))}까지`;
-  const rows = [...list.map((x) => ({ at: x.in, r: [o.name(x.user), dateOf(x.day), hm(x.in), hm(x.out), x.out && o.rest ? String(Math.round(restOf(x.out - x.in) / MIN)) : '0', x.out ? h(netOf(x, o.rest)) : '', [x.was ? '고침' : x.qr ? '매장 확인' : x.away ? '외근' : '', o.late(x) ? `지각 ${o.late(x)}분` : '', x.out ? '' : '퇴근 기록 없음'].filter(Boolean).join(', ')] })),
+  const rows = [...list.map((x) => ({ at: x.in, r: [o.name(x.user), dateOf(x.day), hm(x.in), hm(x.out), x.out && o.rest ? String(Math.round(restOf(x.out - x.in) / MIN)) : '0', x.out ? h(netOf(x, o.rest)) : '', [x.was ? '고침' : x.qr ? '매장 확인' : x.away ? '외근' : '', o.late(x) ? `지각 ${o.late(x)}분` : '', o.early?.(x) ? `조퇴 ${o.early(x)}분` : '', x.out ? '' : '퇴근 기록 없음'].filter(Boolean).join(', ')] })),
     ...o.leave.map((d) => ({ at: d.from, r: [o.name(d.by), dateOf(dayOf(d.from)), '', '', '', '', [d.how === 'am' ? '오전 반차' : d.how === 'pm' ? '오후 반차' : '휴가', days(d)].filter(Boolean).join(' ')] })),
     ...o.over.map((d) => ({ at: d.from, r: [o.name(d.by), dateOf(dayOf(d.from)), hm(d.from), hm(d.to), '', '', `추가 근무 승인 ${h(d.to - d.from)}시간`] }))];
   return csv([['이름', '날짜', '출근', '퇴근', '쉰 시간(분)', '일한 시간', '표시'], ...rows.sort((a, b) => a.r[0]!.localeCompare(b.r[0]!) || a.at - b.at).map((x) => x.r)]);

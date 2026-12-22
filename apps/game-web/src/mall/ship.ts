@@ -1,5 +1,6 @@
 /** 배송 주문: 단계, 배송비, 버튼. 값과 단계는 서버(MallShipping.php)가 다시 정한다. 서버에는 우편번호만 가고 자세한 주소는 가게와의 1:1 대화로 보낸다 */
 import { COURIERS, cleanNo, isCourier, isNo, REASONS, trackUrl } from '../talk/app/parcel.ts';
+import { isHoliday } from '../talk/app/holidays.ts';
 import type { Ship, Shop } from './product.ts';
 import type { MallOrder } from './api.ts';
 
@@ -9,10 +10,10 @@ export interface Claim { kind: string; want: string; detail: string; photos: str
 export const KINDS: [string, string][] = [['broken', '파손·고장'], ['wrong', '다른 상품이 왔어요'], ['size', '크기·색상이 설명과 달라요'], ['missing', '빠진 구성품이 있어요'], ['fake', '가짜 같아요'], ['mind', '마음이 바뀌었어요']];
 export const WANTS: Record<string, [string, string][]> = { return: [['refund', '환불'], ['partial', '부분 환불(가게와 합의)']], exchange: [['exchange', '교환'], ['repair', '수리']] };
 export const DEFECT_MS = 92 * 86_400_000;
-/** 가게 답 기한: 신청한 때부터 영업일 2일(토·일 뺌). shortcut: 공휴일은 세지 않는다, 공휴일 표를 붙이면 빼기 */
+/** 가게 답 기한: 신청한 때부터 영업일 2일(토·일·공휴일 뺌) */
 export function answerBy(at: number): number {
   const d = new Date(at + 9 * 3_600_000); let n = 0;
-  while (n < 2) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w !== 0 && w !== 6) n++; }
+  while (n < 2) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w !== 0 && w !== 6 && !isHoliday(d.toISOString().slice(0, 10))) n++; }
   return d.getTime() - 9 * 3_600_000;
 }
 export const BACK_MS = 7 * 86_400_000;

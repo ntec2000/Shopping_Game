@@ -20,12 +20,12 @@ test('분류: 있는 단계만 보이고, 대분류가 다르면 버린다', () 
   const q = { q: '', category: '식품', min: 0, max: 0, stock: false, off: false, sort: 'new' as const };
   assert.equal(findProducts(all, q, new Map(), 0).length, 2); assert.equal(findProducts(all, { ...q, sub: ['가공식품', '잼'] }, new Map(), 0).length, 1);
 });
-test('물건 문제: 하자는 3개월까지 버튼, 가게 답 기한은 토·일을 뺀 영업일 2일', async () => {
+test('물건 문제: 하자는 3개월까지 버튼, 가게 답 기한은 토·일·공휴일을 뺀 영업일 2일', async () => {
   const { answerBy, DEFECT_MS } = await import('../src/mall/ship.ts');
   const got = 1_000; const o = (now: number) => shipActions('user', { status: 'delivered', shipping: { zip: '08507', zone: 'basic', base: 0, surcharge: 0, total: 0, receivedAt: got } }, now);
   assert.deepEqual(o(got + 30 * 86_400_000), ['return', 'exchange']); assert.deepEqual(o(got + DEFECT_MS + 1), []);
   const kst = (s: string) => Date.parse(s + '+09:00'), day = (t: number) => new Date(t + 9 * 3_600_000).toISOString().slice(0, 10);
   assert.equal(day(answerBy(kst('2026-12-21T10:00:00'))), '2026-12-23'); // 월 → 수
-  assert.equal(day(answerBy(kst('2026-12-24T10:00:00'))), '2026-12-28'); // 목 → 다음 주 월
+  assert.equal(day(answerBy(kst('2026-12-24T10:00:00'))), '2026-12-29'); // 목 → 성탄절·주말 빼고 다음 주 화
   assert.equal(day(answerBy(kst('2026-12-26T10:00:00'))), '2026-12-29'); // 토 → 화
 });

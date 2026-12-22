@@ -32,7 +32,7 @@ test('주 근무 시간, 지각, 지금 상태, 잊었을 때', () => {
 });
 test('연차: 반차는 0.5일, 쉬는 날과 빼지 않는 휴가는 세지 않는다', () => {
   const docs = [doc({ from: T, to: T + 6 * 24 * H }), doc({ from: T, to: T, how: 'am' }), doc({ from: T, to: T + 48 * H, how: 'off' }), doc({ by: '@b', from: T, to: T })];
-  assert.equal(leaveDays(docs, '@a', none, 2026), 5.5);
+  assert.equal(leaveDays(docs, '@a', none, 2026), 4.5); // 12월 25일(성탄절)은 빼고 센다
   assert.equal(leaveDays(docs, '@a', setPlan(none, [6], [540, 1080], 0, 0, day), 2026), 1, '토요일에만 일하는 사람');
   assert.equal(leaveDays(docs, '@a', none, 2027), 0);
 });
@@ -56,4 +56,16 @@ test('반차는 봉인에 들어가고, 예전 문서의 봉인은 그대로다'
 test('표: 이름이 셈식으로 실행되지 않는다', () => {
   const t = timeCsv([s('@a', T, T + 9 * H)], { rest: true, name: () => '=1+1', late: () => 3, leave: [], over: [] });
   assert.match(t, /"'=1\+1","2026-12-21","09:00","18:00","60","8.00","지각 3분"/);
+});
+
+test('근태 1단계: 공휴일은 연차에서 빼고, 조퇴·결근을 센다', async () => {
+  const w = await import('../src/talk/work-time.ts'), { dayOf } = await import('../src/talk/work-data.ts'), { isHoliday } = await import('../src/talk/app/holidays.ts');
+  assert.equal(isHoliday('2027-09-15'), true); assert.equal(isHoliday('2027-09-17'), false);
+  const none = w.readPlan({}), at = (iso: string) => Date.parse(iso);
+  const doc = { by: '@a:x', from: at('2027-09-13T00:00:00Z'), to: at('2027-09-17T00:00:00Z') } as Parameters<typeof w.leaveDays>[0][number];
+  assert.equal(w.leaveDays([doc], '@a:x', none, 2027), 2); // 9/13 월, 9/17 금만 (9/14~16 추석)
+  const p = w.readPlan({ week: [null, [540, 1080], [540, 1080], null, null, null, null] }); // 월·화 9~18시
+  const mon = dayOf(at('2027-09-20T03:00:00Z')), shift = { user: '@a:x', day: mon, in: at('2027-09-20T00:00:00Z'), out: at('2027-09-20T07:30:00Z') }; // 9시~16:30 KST
+  assert.equal(w.earlyOf(shift, [shift], p, []), 90); assert.equal(w.earlyOf({ ...shift, out: at('2027-09-20T08:55:00Z') }, [shift], p, []), 0);
+  assert.deepEqual(w.absentDays('@a:x', [shift], p, [], at('2027-09-20T00:00:00Z') - 9 * 3_600_000, at('2027-09-22T15:00:00Z'), at('2027-09-23T00:00:00Z')), [mon + 1]);
 });
