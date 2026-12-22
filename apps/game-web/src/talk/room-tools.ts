@@ -124,7 +124,7 @@ let catalog = loadCatalog(CTX_SAMPLE, Date.now()).filter((e) => e.kind === 'info
 function loadCards() {
   if (asked || api.mode !== 'http') return;
   asked = true;
-  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = loadCatalog(r.items, Date.now()); if (!list.length) return; catalog = list; for (const [k, v] of cards) if (!v) cards.delete(k); paint(); }) // 받기 전에 정한 '카드 없음'은 다시 본다.catch(() => {});
+  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = loadCatalog(r.items, Date.now()); if (!list.length) return; catalog = list; for (const [k, v] of cards) if (!v) cards.delete(k); paint(); }).catch(() => {}); // 받기 전에 정한 '카드 없음'은 다시 본다
 }
 const key = () => `kkb-ctx:${client?.session.userId ?? ''}`;
 export function ctxPrefs(): CtxPrefs { try { return { ...CTX_DEFAULT, ...JSON.parse(localStorage.getItem(key()) ?? '{}') as Partial<CtxPrefs> }; } catch { return CTX_DEFAULT; } }

@@ -9,7 +9,7 @@ require_once __DIR__ . '/LocalHttp.php';
 final class Desk
 {
     public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
-    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
+    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'square' => '', 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
 
     public static function read(string $dir): array
     {
@@ -22,7 +22,7 @@ final class Desk
     public static function open(string $dir): array
     {
         $x = self::read($dir); $of = fn (string $s) => array_map('strval', array_keys($x['shops'], $s, true));
-        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse($x['notices']), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
+        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'square' => $x['square'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse($x['notices']), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
     }
 
     /** @return ?array 틀리면 null */

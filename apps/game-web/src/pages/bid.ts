@@ -18,7 +18,7 @@ const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 const hms = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 export function auctionTabs(active: 'live' | 'bid' | 'haggle' | 'deals' | 'solo' | 'results') {
-  return h('nav', { class: 'lx-tabs', 'aria-label': '경매 종류' },
+  return h('nav', { class: 'lx-tabs auc-tabs', 'aria-label': '경매 종류' },
     h('a', { href: '#/live', class: 'lx-tab', 'aria-current': active === 'live' ? 'page' : undefined }, '가격 내림 경매'),
     h('a', { href: '#/haggle', class: 'lx-tab', 'aria-current': active === 'haggle' ? 'page' : undefined }, '흥정 경매'),
     h('a', { href: '#/bid', class: 'lx-tab', 'aria-current': active === 'bid' ? 'page' : undefined }, '실시간 입찰'),

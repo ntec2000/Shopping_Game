@@ -4,7 +4,7 @@ export const FEES = { market: '택배·견적', offline: '픽업·예약·수강
 export type Fee = Record<keyof typeof FEES, number>;
 export const WORDS = { trip: '여행·숙소·렌터카', birthday: '생일·선물', quote: '이사·청소·견적' } as const;
 export type Words = Record<keyof typeof WORDS, string[]>;
-export interface Desk { /** 받은 시각. 받지 못했으면 0 */ at: number; ai: boolean; talkOnly: boolean; fee: Fee; words: Words; notices: Notice[]; review: boolean; hold: string[]; ok: string[] }
+export interface Desk { /** 받은 시각. 받지 못했으면 0 */ at: number; ai: boolean; talkOnly: boolean; fee: Fee; words: Words; notices: Notice[]; review: boolean; hold: string[]; ok: string[]; /** 관리자가 만든 공개 게시판 방. 없으면 '' */ square: string }
 
 const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
 const strs = (v: unknown, max: number, len: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && !!x && x.length <= len).slice(0, max);
@@ -15,7 +15,7 @@ export function readPolicy(v: unknown): Pick<Desk, 'ai' | 'talkOnly' | 'fee' | '
 }
 export function readDesk(v: unknown): Desk {
   const o = obj(v), s = obj(o.shops);
-  return { ...readPolicy(o), at: v ? Date.now() : 0, review: s.review === true, hold: strs(s.hold, 5000, 255), ok: strs(s.ok, 5000, 255), notices: (Array.isArray(o.notices) ? o.notices : []).map(obj).flatMap((n) => typeof n.id === 'number' && typeof n.title === 'string' && typeof n.body === 'string' && typeof n.at === 'number' && (n.to === 'all' || n.to === 'shop') ? [{ id: n.id, title: n.title.slice(0, 60), body: n.body.slice(0, 600), to: n.to, at: n.at * 1000 }] : []) };
+  return { ...readPolicy(o), square: typeof o.square === 'string' && /^![^\s]{1,330}$/.test(o.square) ? o.square : '', at: v ? Date.now() : 0, review: s.review === true, hold: strs(s.hold, 5000, 255), ok: strs(s.ok, 5000, 255), notices: (Array.isArray(o.notices) ? o.notices : []).map(obj).flatMap((n) => typeof n.id === 'number' && typeof n.title === 'string' && typeof n.body === 'string' && typeof n.at === 'number' && (n.to === 'all' || n.to === 'shop') ? [{ id: n.id, title: n.title.slice(0, 60), body: n.body.slice(0, 600), to: n.to, at: n.at * 1000 }] : []) };
 }
 /** 가게 찾기에 보여도 되는 가게인지 */
 export const shopShown = (d: Desk, id: string) => !d.hold.includes(id) && (!d.review || d.ok.includes(id));

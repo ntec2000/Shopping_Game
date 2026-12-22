@@ -123,7 +123,7 @@ export function matchText(text: string, catalog: readonly CtxEntry[], p: CtxPref
     for (const w of e.words) {
       if (!hasWord(t, w)) continue;
       const score = w.length + intent + (e.weight ?? 1);
-      if (!best || score > best.score || (score === best.score && e.kind === 'info' && best.entry.kind === 'ad')) best = { entry: e, word: w, score };
+      if (!best || score > best.score || (score === best.score && e.kind === 'ad' && best.entry.kind === 'info')) best = { entry: e, word: w, score }; // 같은 점수면 승인된 광고가 먼저(광고 표시는 늘 붙는다)
     }
   }
   return best;

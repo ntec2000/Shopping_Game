@@ -30,7 +30,7 @@ $ip = 0; $run = function (string $do, array $q = [], string $who = 'boss', array
 (new Admins($cfg, $http))->setOwner('boss', $now); $run('add', ['user' => $id('minsu')]);
 $plan = ['ai' => true, 'review' => false, 'fee' => [], 'words' => []];
 
-foreach (['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy'] as $d) $check($run($d, $plan, 'jiyu')[0] === 403, "보통 회원은 $d 못 함");
+foreach (['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square'] as $d) $check($run($d, $plan, 'jiyu')[0] === 403, "보통 회원은 $d 못 함");
 $r = $run('status', [], 'minsu')[1];
 $check($r['week'] === [0, 0, 0, 0, 0, 1, 1] && $r['today'] === 2 && $r['aiToday'] === 4, '최근 7일 가입, 오늘 쓴 사람, 오늘 AI 사용');
 $check($r['reports'][0]['state'] === 'open' && $run('report', ['key' => $r['reports'][0]['key'], 'state' => 'hold'], 'minsu')[0] === 200 && $run('status')[1]['reports'][0]['state'] === 'hold', '신고를 보류로 바꾸고 남김');
@@ -50,8 +50,10 @@ $check($run('notice', ['title' => '점검 안내', 'body' => "첫 줄\n둘째\x0
 foreach ([['title' => '', 'body' => 'x', 'to' => 'all'], ['title' => str_repeat('가', 61), 'body' => 'x', 'to' => 'all'], ['title' => 'x', 'body' => str_repeat('가', 601), 'to' => 'all'], ['title' => 'x', 'body' => 'x', 'to' => 'me'], ['title' => '  ', 'body' => 'x', 'to' => 'all']] as $q) $check($run('notice', $q)[0] === 422, '틀린 공지 거절');
 $check($run('notice', ['title' => str_repeat('가', 60), 'body' => str_repeat('가', 600), 'to' => 'all'])[0] === 200, '가장 긴 공지');
 $open = json_decode(json_encode(Desk::open($dir)), true);
-$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'talkOnly', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
+$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'talkOnly', 'square', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
 $check($run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 200 && $run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 404 && count(Desk::open($dir)['notices']) === 2, '공지 지우기');
+$check($run('square', ['room' => 'not a room'])[0] === 422 && Desk::open($dir)['square'] === '', '공개 게시판: 틀린 방 id는 받지 않음');
+$check($run('square', ['room' => '!abcDEF123:kkakkabatalk.com'])[0] === 200 && Desk::open($dir)['square'] === '!abcDEF123:kkakkabatalk.com', '공개 게시판: 관리자가 알린 방을 누구나 봄');
 
 $check($run('policy', $plan, 'minsu')[1]['code'] === 'OWNER_ONLY', '정책은 총관리자만');
 foreach ([['ai' => 1], ['fee' => ['market' => 30.1]], ['fee' => ['market' => -1]], ['fee' => ['gift' => 1.25]], ['fee' => ['gift' => '5']], ['words' => ['trip' => array_fill(0, 9, 'x')]], ['words' => ['trip' => [str_repeat('가', 13)]]], ['words' => ['trip' => ['']]]] as $q) $check($run('policy', $q + $plan)[0] === 422, '틀린 정책 거절');

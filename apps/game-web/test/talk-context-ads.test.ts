@@ -80,3 +80,7 @@ test('집계는 카드 번호·날짜·횟수만, 지난 날짜만 올림', () =
   assert.equal(impressionBatch(l, T0).length, 0);
   assert.deepEqual(Object.keys(impressionBatch(l, T0 + 86_400_000)[0]!).sort(), ['clicked', 'day', 'id', 'shown']);
 });
+test('같은 단어에 정보와 승인된 광고가 함께 걸리면 광고가 먼저', () => {
+  const both = loadCatalog([...CTX_SAMPLE, { id: 'c-1', kind: 'ad', topic: 'food', words: ['돈가스'], title: '광고 골목 수제 돈가스', sub: '오늘만', emoji: '🍽️', route: '#/stores?q=돈가스' }], T0);
+  assert.equal(matchText('오늘 돈가스 먹을래', both, on, 'adult', T0)?.entry.id, 'c-1');
+});

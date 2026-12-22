@@ -2,7 +2,8 @@
 import { toast } from '../ui/dom.ts';
 import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
 import { communitySpace } from '../talk/kit/community.ts';
-import { channelMeta, ONBOARD } from '../talk/app/community2.ts';
+import { channelMeta, MEMBER_CARD, ONBOARD } from '../talk/app/community2.ts';
+import { deskInfo } from '../talk/desk.ts';
 import { CLUB, readClub } from '../talk/app/club3.ts';
 import { addBoard, href } from './club.ts';
 
@@ -11,21 +12,22 @@ const alias = (c: MatrixClient) => `#square:${server(c)}`;
 const BOARDS: [string, Parameters<typeof channelMeta>[0], string[]?][] = [['자유 게시판', 'text'], ['질문과 답', 'forum', ['질문', '답']], ['정보·후기', 'forum', ['정보', '후기']], ['문의', 'text']];
 
 export async function openSquare(c: MatrixClient) {
-  let id: string;
-  try { id = (await c.call<{ room_id: string }>('GET', `/directory/room/${encodeURIComponent(alias(c))}`)).room_id; }
-  catch (e) { if (e instanceof MatrixError && e.code === 'M_NOT_FOUND') { toast('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.'); return; } throw e; }
+  const id = (await deskInfo(true)).square; // 주소(#square)는 누구나 먼저 만들 수 있어 믿지 않는다. 관리자가 서버에 알린 방만 연다
+  if (!id) { toast('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.'); return; }
   if (c.rooms.get(id)?.invite !== false) await c.join(id);
   if (c.rooms.get(id)?.mine.get(ONBOARD)?.agreed !== true) await c.setAccount(ONBOARD, { agreed: true }, id); // 가입 규칙이 없는 공개 게시판: 들어오면 바로 쓴다
   location.hash = href('club', id);
 }
 
-/** 관리자 화면에서 한 번만 누른다. 이미 있으면 그곳을 연다 */
-export async function makeSquare(c: MatrixClient) {
-  try { await c.call('GET', `/directory/room/${encodeURIComponent(alias(c))}`); toast('이미 있어요.'); return openSquare(c); }
+/** 관리자 화면에서 한 번만 누른다. 만든 방 id를 돌려주고, 부른 쪽이 서버(my-admin square)에 알린다 */
+export async function makeSquare(c: MatrixClient): Promise<string | null> {
+  if ((await deskInfo(true)).square) { toast('이미 있어요.'); await openSquare(c); return null; }
+  let taken = false;
+  try { await c.call('GET', `/directory/room/${encodeURIComponent(alias(c))}`); taken = true; }
   catch (e) { if (!(e instanceof MatrixError) || e.code !== 'M_NOT_FOUND') throw e; }
-  const me = c.session.userId, setup = communitySpace('까까바톡 광장', me, server(c));
+  const me = c.session.userId, setup = communitySpace('까까바톡 광장', me, server(c)), pl = setup.space.power_level_content_override;
   const state = setup.space.initial_state.map((x) => x.type === 'm.room.join_rules' ? { ...x, content: { join_rule: 'public' } } : x);
-  const space = await c.create({ ...setup.space, visibility: 'public', room_alias_name: 'square', initial_state: [...state, { type: CLUB, state_key: '', content: { ...readClub({}), intro: '회원 누구나 보고 쓰는 공개 게시판이에요.' } }] });
+  const space = await c.create({ ...setup.space, visibility: 'public', ...(taken ? {} : { room_alias_name: 'square' }), power_level_content_override: { ...pl, events: { [MEMBER_CARD]: 0, [ONBOARD]: 0 } }, initial_state: [...state, { type: CLUB, state_key: '', content: { ...readClub({}), intro: '회원 누구나 보고 쓰는 공개 게시판이에요.' } }] });
   for (const [name, kind, tags] of BOARDS) await addBoard(c, space, name, 'board', channelMeta(kind, 0, tags), true);
-  toast('공개 게시판을 만들었어요.'); location.hash = href('club', space);
+  return space;
 }

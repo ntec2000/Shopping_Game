@@ -190,3 +190,8 @@ html.kd :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 1023px) { html.kd .main > .promo { margin: var(--s2) 0 0; } }
 html.kd .main > .xbar__tick-host { margin: var(--s2) 0 var(--s4); }
 html.kd .sh > .pc-pills { margin-inline: 0; padding-inline: 0; } /* 예약 탭 줄: 제목과 같은 선에서 시작 */
+/* 경매 종류: 옆으로 숨기지 않고 같은 크기 칸으로 모두 보이게, 위아래 16px 띄움 */
+html.kd .lx-tabs.auc-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(104px, 30%), 1fr)); gap: var(--s2); overflow: visible; margin-block: var(--s4); padding: 0; mask-image: none; -webkit-mask-image: none; }
+html.kd .auc-tabs .lx-tab { display: grid; place-items: center; min-height: 44px; padding: var(--s2); text-align: center; white-space: normal; line-height: 1.25; font-size: .875rem; }
+/* 바탕을 늘 칠해 둔다: 일부 휴대폰은 화면 전환 때 빈 바탕을 검게 그린다 */
+html.kd, html.kd body, html.kd .main { background-color: var(--bg); }

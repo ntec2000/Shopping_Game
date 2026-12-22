@@ -32,7 +32,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -58,7 +58,7 @@ final class Admins
             if ($do === 'status') return $this->status($now);
             if ($do === 'helps') return [200, ['helps' => Care::helps($this->cfg['dir'])]];
             if ($do === 'sales') return [200, ['shops' => Care::sales($this->cfg['dir'])]];
-            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
+            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
 
             if ($do === 'release') { // 남이 먼저 적은 이름과 전화번호를 풀어 준다
                 $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
@@ -184,6 +184,11 @@ final class Admins
     {
         $dir = $this->cfg['dir']; $bad = [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
         $done = function (string $what = '') use ($do, $q, $me, $now) { $this->edit(fn (array $x) => self::note($x, $now, $me, $do . (isset($q['state']) ? '-' . $q['state'] : ''), '', $what)); return [200, (object) []]; };
+        if ($do === 'square') { // 공개 게시판 방은 관리자가 만든 것만 회원에게 알린다. 주소(#square)는 누구나 먼저 차지할 수 있다
+            if (!is_string($id = $q['room'] ?? null) || !preg_match('/^![A-Za-z0-9._=\-]{1,120}(:[A-Za-z0-9.\-]{1,200}(:\d{1,5})?)?$/', $id)) return $bad;
+            Desk::edit($dir, fn (array $x) => ['square' => $id] + $x);
+            return $done();
+        }
         if ($do === 'notice' || $do === 'notice-del') {
             $id = $q['id'] ?? null;
             if ($do === 'notice' && ($n = Desk::notice($q, $now)) === null || $do !== 'notice' && !is_int($id)) return $bad;
