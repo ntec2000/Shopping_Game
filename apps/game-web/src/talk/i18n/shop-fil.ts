@@ -10786,4 +10786,13 @@ export const shopFil: Record<string, string> = {
   "승인 {0}/3": "Aprubado {0}/3",
   "승인했어요.": "Naaprubahan.",
   "승인을 기다리는 자리가 없어요.": "Walang spot na naghihintay ng pag-apruba.",
+  "카페·빵집": "Café at panaderya",
+  "꾸밈·미용": "Kagandahan at estilo",
+  "생활·식품": "Gamit sa bahay at pagkain",
+  "바둑판 (사진 두 줄)": "Grid (dalawang hanay ng larawan)",
+  "메뉴판 (이름과 값 한 줄씩)": "Menu (pangalan at presyo bawat linya)",
+  "큰 사진 (한 줄에 하나)": "Malaking larawan (isa bawat hanay)",
+  "목록 (작은 사진과 설명)": "Listahan (maliit na larawan at detalye)",
+  "가게 첫 화면 모양": "Layout ng home ng tindahan",
+  "가게 첫 화면 모양 (업종을 고르면 알맞은 모양으로 바뀌어요)": "Layout ng home (napapalitan ayon sa uri ng negosyo)",
 };

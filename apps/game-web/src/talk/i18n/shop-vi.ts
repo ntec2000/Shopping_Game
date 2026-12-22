@@ -10786,4 +10786,13 @@ export const shopVi: Record<string, string> = {
   "승인 {0}/3": "Đã duyệt {0}/3",
   "승인했어요.": "Đã duyệt.",
   "승인을 기다리는 자리가 없어요.": "Không có chỗ nào chờ duyệt.",
+  "카페·빵집": "Quán cà phê·tiệm bánh",
+  "꾸밈·미용": "Làm đẹp",
+  "생활·식품": "Đồ gia dụng·thực phẩm",
+  "바둑판 (사진 두 줄)": "Lưới (hai cột ảnh)",
+  "메뉴판 (이름과 값 한 줄씩)": "Thực đơn (tên và giá mỗi dòng)",
+  "큰 사진 (한 줄에 하나)": "Ảnh lớn (mỗi dòng một ảnh)",
+  "목록 (작은 사진과 설명)": "Danh sách (ảnh nhỏ và mô tả)",
+  "가게 첫 화면 모양": "Bố cục trang chủ cửa hàng",
+  "가게 첫 화면 모양 (업종을 고르면 알맞은 모양으로 바뀌어요)": "Bố cục trang chủ (tự đổi theo ngành nghề bạn chọn)",
 };

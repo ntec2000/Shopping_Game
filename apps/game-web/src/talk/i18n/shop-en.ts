@@ -9950,4 +9950,13 @@ export const shopEn: Record<string, string> = {
   "승인 {0}/3": "Approved {0}/3",
   "승인했어요.": "Approved.",
   "승인을 기다리는 자리가 없어요.": "No spots awaiting approval.",
+  "카페·빵집": "Cafe & bakery",
+  "꾸밈·미용": "Beauty & styling",
+  "생활·식품": "Household & food",
+  "바둑판 (사진 두 줄)": "Grid (two rows of photos)",
+  "메뉴판 (이름과 값 한 줄씩)": "Menu (name and price per line)",
+  "큰 사진 (한 줄에 하나)": "Large photos (one per row)",
+  "목록 (작은 사진과 설명)": "List (small photo and details)",
+  "가게 첫 화면 모양": "Shop home layout",
+  "가게 첫 화면 모양 (업종을 고르면 알맞은 모양으로 바뀌어요)": "Shop home layout (changes to a fitting layout when you pick a business type)",
 };
