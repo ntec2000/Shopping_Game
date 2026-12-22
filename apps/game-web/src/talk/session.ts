@@ -18,7 +18,7 @@ import { isQuiet, readQuiet, readSet, W_QUIET, W_SET } from './work-data.ts';
 import { deviceLabel, LOGINS, readLogins } from './kit/secure.ts';
 import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
-import { askNicks, forgetNicks, keepPerson, loginId, nickOf } from './nick.ts';
+import { askNicks, forgetNicks, keepPerson, nickOf } from './nick.ts';
 import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
 import { socialLoginPreview, takeSocialToken } from './social-login.ts';
@@ -129,6 +129,15 @@ export const message = (e: unknown) => e instanceof KitError || (e instanceof Er
   : e.code === 'M_UNRECOGNIZED' || e.status === 501 ? '업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.' // 서버에 아직 없는 기능
   : e.status === 0 ? e.message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
+/** 아이디·비밀번호 로그인. 내가 정한 짧은 아이디는 서버가 안에서 바꿔 로그인한다(원래 아이디를 화면에 알려 주지 않게). 서버에 아직 없으면 적은 아이디 그대로 */
+async function idLogin(id: string, password: string): Promise<Session> {
+  const k = keptDevice();
+  const r = await fetch('/talk-api/id-login.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, password, ...(k ? { device: { user: k.user, id: k.id } } : {}) }), signal: AbortSignal.timeout(20_000) });
+  if (r.status === 404 || r.status === 405) return MatrixClient.login(id.trim(), password, '', deviceFor(id));
+  const v = await r.json().catch(() => ({})) as { user_id?: unknown; access_token?: unknown; device_id?: unknown; errcode?: unknown; error?: unknown };
+  if (!r.ok || typeof v.user_id !== 'string' || typeof v.access_token !== 'string') throw new MatrixError(r.status, typeof v.errcode === 'string' ? v.errcode : 'UNKNOWN', typeof v.error === 'string' ? v.error : '잠시 후 다시 시도해 주세요.');
+  return { userId: v.user_id, token: v.access_token, ...(typeof v.device_id === 'string' ? { deviceId: v.device_id } : {}) };
+}
 /** 로그인하기 전에도 약관을 읽을 수 있게 */
 function loginForm(): HTMLElement {
   const id = h('input', { class: 'inp', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
@@ -147,7 +156,7 @@ function loginForm(): HTMLElement {
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
     void withBusy(btn, async () => {
       try {
-        const who = await loginId(id.value), s = await MatrixClient.login(who, pw.value, '', deviceFor(who));
+        const s = await idLogin(id.value, pw.value);
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
         await dropped(c.dropOthers(pw.value));
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }

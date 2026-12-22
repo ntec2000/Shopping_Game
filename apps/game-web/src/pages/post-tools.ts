@@ -136,6 +136,7 @@ export async function attendeeRoom(c: MatrixClient, room: string, name: string, 
 
 const size = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1e3))}KB`;
 export function fileRow(c: MatrixClient, f: ClubFile) {
+  if (/^video\/(mp4|webm|quicktime)$/.test(f.type)) { const b = h('button', { class: 'pt-file pt-file--v', type: 'button', onclick: () => void import('../talk/video-view.ts').then((x) => x.playVideos(c, [{ url: f.url, type: f.type }])) }, h('b', {}, '▶ ', raw(f.name)), h('small', {}, '눌러서 크게 보기')); return b; } // 영상은 받지 않고 바로 전체 화면으로
   const b = action('', async () => { const g = await import('../talk/guard/ui.ts'); g.stopByName(c, f.name); await g.saveChecked(c, await c.media(f.url), f.name); });
   b.className = 'pt-file'; b.append(h('b', {}, raw(f.name)), h('small', {}, f.size ? `${size(f.size)} · ` : '', '내려받기')); return b;
 }

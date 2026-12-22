@@ -15,6 +15,8 @@ import { others, stateOf, type MatrixClient } from './matrix.ts';
 import { iconBtn, icMore } from './menu-ui.ts';
 import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
 import { actBtn, avatar, dataUrl, jpegBlob, message, paint, roomHref, shortId } from './session.ts';
+import { nickOf } from './nick.ts';
+import { maybeFriends } from './people-more.ts';
 
 const lookOf = (extra: unknown) => readLook((extra as { look?: unknown } | null | undefined)?.look);
 const swatch = (k: SceneId) => { const x = h('canvas', { width: 44, height: 44 }); drawScene(x.getContext('2d')!, k, 44, 44); return x; };
@@ -114,6 +116,10 @@ const openStory = async (c: MatrixClient, user: string) => {
   try { const r = await c.join(storyAlias(user)) as { room_id: string }; location.hash = `#/story/${encodeURIComponent(r.room_id)}`; }
   catch { if (user === c.session.userId) location.hash = '#/story'; else toast('아직 올린 전체 공개 스토리가 없어요.'); }
 };
+/** 남의 아이디: 정한 아이디만 보인다. 간편 로그인 원래 아이디(카카오 번호 등)는 보이지 않는다 */
+const idOf = (c: MatrixClient, id: string) => { const n = nickOf(id); return n ? h('small', {}, `@${n}`) : /^@(kakao|naver|google)_/.test(id) ? null : h('small', {}, raw(shortId(id, c.session.userId))); };
+/** 친구가 아닌 사람: 함께 아는 친구와 같은 방 */
+const together = (c: MatrixClient, id: string) => { const why = maybeFriends(c, 100).find((x) => x.id === id)?.why; return why ? h('p', { class: 'muted' }, tr(why)) : null; };
 export async function openHome(c: MatrixClient, id: string, name: string, face: string | undefined, manage?: () => void) {
   const mine = id === c.session.userId, s = stage(tr('{0} 프로필').replace('{0}', name)); let song = '', fxOff = () => {};
   let stillOff = () => {}, drawn = 0; s.bye.push(() => { drawn = -1; stillOff(); fxOff(); if (song && playing() === song) stop(); });
@@ -134,7 +140,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
     set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
       h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? iconBtn(icSpark, '프로필 꾸미기', () => makeSheet(c)) : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
       h('div', { class: 'ph-main' }, l.day ? h('p', { class: 'ph-day' }, h('span', {}, raw(l.day.t)), h('b', {}, dday(l.day.on))) : null, pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
-        mine ? null : h('small', {}, raw(shortId(id, c.session.userId))), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null,
+        mine ? null : idOf(c, id), mine || f ? null : together(c, id), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null,
         mine && !(l.bg && MXC.test(l.bg)) ? h('button', { class: 'ph-past', type: 'button', onclick: async () => { s.close(); await editHome(c, 'bg'); } }, '배경 사진 추가') : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
         ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '편집', async () => { s.close(); await editHome(c); }), act(icBook, '새 글 올리기', () => openStory(c, id))]

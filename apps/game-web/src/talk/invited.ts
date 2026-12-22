@@ -12,7 +12,7 @@ export let invited: { id: string; why: string }[] = [];
 export async function syncInvites(c: MatrixClient, force = false): Promise<boolean> {
   if (!force && me === c.session.userId && Date.now() - at < 300000) return false;
   at = Date.now(); me = c.session.userId;
-  const from = takeAdd(); // 친구가 보낸 링크로 가입했다: 그 친구를 추가한다(상대에게는 '나를 추가한 사람'에 보인다)
+  const link = takeAdd(), from = link ? await import('./nick.ts').then((x) => x.findId(c, link)).catch(() => null) : null; // 친구가 보낸 링크로 가입했다: 그 친구를 추가한다(링크에는 정한 아이디가 들어 있다)
   if (from && from !== me && !friendsOf(c).friends[from] && !blockedOf(c).includes(from)) await befriend(c, from).then(() => toast('링크를 보낸 친구를 친구로 추가했어요.'), () => {});
   const people = await import('./invite.ts').then((x) => x.joinedPeople(c)).catch(() => []);
   const d = friendsOf(c), no = new Set(blockedOf(c)), added: string[] = [];

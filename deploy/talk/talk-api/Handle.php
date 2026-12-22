@@ -21,6 +21,14 @@ final class Handle
     /** @param array{synapse:string, origin:string, dir:string, adminToken?:string} $cfg */
     public function __construct(private readonly array $cfg, ?callable $http = null) { $this->http = $http ?? [LocalHttp::class, 'request']; }
 
+    /** 정한 아이디의 원래 아이디(서버 안에서만 쓴다). 없거나 놓은 아이디면 null */
+    public static function userOf(string $dir, string $h): ?string
+    {
+        $f = $dir . '/handles.json'; if (!self::valid($h) || !is_file($f)) return null;
+        $l = fopen($dir . '/lock', 'c'); if ($l === false || !flock($l, LOCK_SH)) return null;
+        try { $x = json_decode((string) file_get_contents($f), true); } finally { flock($l, LOCK_UN); fclose($l); }
+        $u = is_array($x) ? $x[$h]['u'] ?? null : null; return is_string($u) ? $u : null;
+    }
     public static function valid(mixed $h): bool { return is_string($h) && preg_match('/^[a-z][a-z0-9_]{3,19}$/D', $h) === 1; }
 
     /** @return array{0:int,1:array} [HTTP 상태, 응답] */
@@ -33,12 +41,10 @@ final class Handle
             $q = strlen($body) <= 60_000 ? json_decode($body, true) : null;
             if (!is_array($q) || count($q) !== 1) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             $do = (string) array_key_first($q); $v = $q[$do];
-            if ($do === 'login' || $do === 'free') { // 로그인 전: 비밀번호로 들어오는 계정의 원래 아이디, 가입할 때 겹치는지
+            if ($do === 'login') return [404, self::err('NOT_FOUND', '없는 아이디예요')]; // 로그인은 id-login.php가 서버 안에서 바꿔 준다: 원래 아이디를 밖으로 알려 주지 않는다
+            if ($do === 'free') { // 가입할 때 겹치는지
                 if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'ip:' . $ip, 20, $now)) return self::slow();
-                $row = self::valid($v) ? $this->read()[$v] ?? null : null; $u = $row['u'] ?? null;
-                if ($do === 'free') return [200, ['free' => !self::valid($v) || !isset($this->read()[$v])]];
-                // 간편 로그인 계정은 비밀번호를 정했다고 알린(pw) 뒤에만 아이디로 찾는다: 원래 아이디(카카오 번호)를 함부로 알려 주지 않게
-                return $u !== null && (preg_match('/^@(kakao|naver|google)_/', $u) !== 1 || ($row['pw'] ?? false) === true) ? [200, ['user' => $u]] : [404, self::err('NOT_FOUND', '없는 아이디예요')];
+                return [200, ['free' => !self::valid($v) || !isset($this->read()[$v])]];
             }
             if (!in_array($do, ['find', 'names', 'set', 'can', 'person', 'drop', 'findable', 'known', 'pw'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];

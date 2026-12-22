@@ -45,11 +45,6 @@ export async function findId(c: MatrixClient, input: string): Promise<string | n
   if (typeof hit !== 'string') return fullId(v, c.session.userId);
   nicks.set(hit, v); return hit;
 }
-/** 로그인 칸에 적은 아이디 → 톡 서버에 보낼 아이디 */
-export async function loginId(input: string): Promise<string> {
-  const v = bare(input), hit = isNick(v) ? (await ask<{ user?: unknown }>({ login: v }).catch(() => null))?.user : null;
-  return typeof hit === 'string' ? hit : input.trim();
-}
 export async function setNick(c: MatrixClient, v: string): Promise<void> {
   const r = await ask<{ handle: string | null }>({ set: v }, c.session.token); if (!r) throw new Error('아직 아이디를 바꿀 수 없어요. 서버 준비가 끝나면 쓸 수 있어요.');
   nicks.set(c.session.userId, r.handle); paint();

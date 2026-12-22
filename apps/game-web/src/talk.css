@@ -314,3 +314,27 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .pb-sms { display: block; margin-top: 4px; text-align: center; color: var(--ink-3); font-size: .8125rem; }
 .call-hint { display: block; color: #d8f34e; font-size: .8125rem; } .call-unmute { margin: 8px 16px; background: #d8f34e; color: #101010; }
 @media (max-width: 480px) { main.gate:has(.talk-login) { background: #fff; min-height: 100dvh; } main.gate .talk-login { margin: 0 auto; border: 0; border-radius: 0; box-shadow: none; background: #fff; padding-inline: 4px; } } /* 휴대폰에서는 좌우 회색 띠 없이 한 장으로 */
+.sg-who { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; } .sg-who .talk-row__t { min-width: 0; }
+.add-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.add-tile { display: grid; justify-items: center; gap: 6px; min-height: 76px; padding: 10px 4px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer; }
+.add-tile__i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.add-tile:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.add-card { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 1.5px solid var(--line); border-radius: 18px; text-align: center; }
+.add-card img { width: 220px; max-width: 70vw; height: auto; }
+.add-id { display: grid; gap: 8px; }
+.qr-cam { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: #000; }
+@media (max-width: 340px) { .add-tiles { grid-template-columns: repeat(2, 1fr); } }
+.pb-sent { display: inline-flex; align-items: center; gap: 6px; } .pb-send { min-height: 56px; font-size: 1.0625rem; }
+.mdl--vv { padding: 0; background: #000; }
+.mdl--vv .mdl__box { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; background: #000; box-shadow: none; }
+.mdl--vv .mdl__x { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; float: none; margin: 0; background: rgb(255 255 255 / .18); color: #fff; }
+.vv { position: relative; display: grid; place-items: center; width: 100%; height: 100%; background: #000; color: #fff; touch-action: none; }
+.vv__v { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.vv__v.is-tall { object-fit: cover; }
+.vv__bar { position: absolute; inset: auto 0 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .6)); }
+.vv__b { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: rgb(255 255 255 / .18); color: #fff; font: inherit; cursor: pointer; }
+.vv__b[aria-pressed="true"] { background: var(--lime); color: #111; }
+.vv__n { font-size: .875rem; opacity: .85; }
+.vv__side { position: absolute; top: 50%; width: 44px; height: 64px; margin-top: -32px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .12); color: #fff; font-size: 2rem; cursor: pointer; }
+.vv__side--l { left: 6px; } .vv__side--r { right: 6px; }
+.vv__b:focus-visible, .vv__side:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }

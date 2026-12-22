@@ -240,7 +240,7 @@ if (TALK) window.addEventListener('kkb-talk', () => {
 }
 const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
 if (socialReturn) {
-  void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch(() => { location.hash = '#/talk'; toast('간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));
+  void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch((e: unknown) => { location.hash = '#/talk'; toast((e as { code?: unknown })?.code === 'M_LIMIT_EXCEEDED' ? '잠시 후 다시 시도해 주세요. 로그인 시도가 많아 5분쯤 기다려야 해요.' : '간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));
 } else {
   let want: string | null = null; try { want = localStorage.getItem('kkb-talk-lang'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   const chosen = !/^ko/i.test(want ?? navigator.language); // 고른 언어, 없으면 휴대폰 설정 언어

@@ -41,10 +41,10 @@ export function openPhonebook(c: MatrixClient, go = false, synced = () => {}) {
       .catch((e) => { on.checked = !want; toast(message(e), 'err'); }).finally(() => { on.disabled = false; }); });
 
   const show = (found: { id: string; name: string }[], rest: Entry[], already: number) => {
-    const text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '초대하는 글' }); const sync0 = import('./phone-sync.ts'); void sync0.then((x) => { void x.prepInvite(c).catch(() => {}); return x.inviteText(); }).then((t) => { if (!text.value) text.value = text.defaultValue = t; }); const sentTo = new Set<string>();
+    const text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '초대하는 글' }); const sync0 = import('./phone-sync.ts'); void sync0.then((x) => { void x.prepInvite(c).catch(() => {}); return x.inviteText(); }).then((t) => { if (!text.value) text.value = text.defaultValue = t; }); let sent: typeof import('./phone-sync.ts') | null = null; void sync0.then((x) => { sent = x; draw(); });
     const list = h('ul', { class: 'talk-list talk-people' }), q = h('input', { class: 'inp', type: 'search', 'aria-label': '초대할 사람 찾기', placeholder: '이름이나 전화번호' });
     const draw = () => { const v = q.value.trim(), hit = rest.filter((e) => !v || e.name.includes(v) || local(e.phone).replace(/\D/g, '').includes(v.replace(/\D/g, '') || '-'));
-      set(list, ...hit.slice(0, 200).map((e) => { const a = sentTo.has(e.phone) ? h('span', { class: 'muted' }, '보냈어요') : actBtn('초대', 'btn--ghost btn--sm', async () => (await sync0).sendInvite(c, e.name || local(e.phone), e.phone, text.value.trim() || tr('까까바톡에서 친구해요!'), () => { sentTo.add(e.phone); draw(); }));
+      set(list, ...hit.slice(0, 200).map((e) => { const send = async () => (await sync0).sendInvite(c, e.name || local(e.phone), e.phone, text.value.trim() || tr('까까바톡에서 친구해요!'), draw); const a = sent?.wasSent(c, e.phone) ? sent.sentMark(() => void send()) : actBtn('초대', 'btn--ghost btn--sm', send);
         return h('li', {}, h('div', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(e.name || local(e.phone))), h('small', {}, raw(local(e.phone)))), a)); }), hit.length > 200 ? h('li', { class: 'muted' }, '200명까지 보여요. 이름으로 찾아 주세요.') : null); };
     q.addEventListener('input', draw); draw();
     const sync = import('./phone-sync.ts'), again = () => void sync.then((x) => show(x.contactFriends(c), rest, already + 1));
@@ -60,6 +60,8 @@ export function openPhonebook(c: MatrixClient, go = false, synced = () => {}) {
     await askNicks(hits.map((x) => x.id));
     const x = await import('./phone-sync.ts'); await x.keepHits(c, hits, contacts.length === 1 ? undefined : [...known.hits.map((y) => y.e), ...known.rest]); // 고른 연락처는 이 기기 안에 잠가 두고 친구 탭에 남긴다
     synced(); show(x.contactFriends(c), known.rest, hits.filter((y) => mine[y.id]).length);
+    const only = contacts.length === 1 && !hits.length ? known.rest[0] : undefined; // 한 사람만 골랐고 회원이 아니면 바로 공유 창(브라우저가 막으면 그 사람 이름의 큰 보내기 단추)
+    if (only) { await x.prepInvite(c).catch(() => {}); x.sendInvite(c, only.name || local(only.phone), only.phone, (await x.inviteText()) || tr('까까바톡에서 친구해요!'), () => {}); }
     if (known.full) toast('연락처는 한 번에 3,000명까지 찾아요.');
   };
   const p = picker();

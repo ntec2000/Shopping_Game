@@ -5,7 +5,8 @@ import { friendList } from './kit/contacts.ts';
 import { befriend, blockedOf, friendsOf } from './friends.ts';
 import { actBtn, avatar, roomHref, shortId } from './session.ts';
 import { secretRoom } from './kit/secure.ts';
-import { findId, isNick } from './nick.ts';
+import { askNicks, findId, isNick, nickOf } from './nick.ts';
+import { social } from '../ui/access-gate.ts';
 import { fullId, others, type MatrixClient, type Room } from './matrix.ts';
 
 /** 내 친구와 같은 방에 있는 사람 (차단한 사람 빼고) */
@@ -61,32 +62,70 @@ export function openNewChat(c: MatrixClient, group = false, into?: Room) {
   draw(); update();
 }
 
-/** 아이디로 친구 추가 */
-/** QR이나 링크 속 친구 아이디 (#/friends?add=아이디) */
-export const addIdOf = (text: string): string => { const t = text.trim(); try { const u = new URL(t); return (new URLSearchParams(u.hash.split('?')[1] ?? '').get('add') ?? '').slice(0, 255); } catch { return t.slice(0, 255); } };
-/** 친구 추가 한 화면: 큰 단추 넷(QR 찍기, 연락처, 아이디, 초대 링크) 아래에 추천 친구 */
+/** QR이나 링크 속 친구 아이디 (#/friends?add=아이디). 우리 주소가 아니면 빈 글: 다른 주소는 열지 않는다 */
+export const addIdOf = (text: string): string => {
+  const t = text.trim();
+  try { const u = new URL(t); if (u.origin !== location.origin || !u.hash.startsWith('#/friends')) return ''; return (new URLSearchParams(u.hash.split('?')[1] ?? '').get('add') ?? '').slice(0, 255); }
+  catch { return /^@?[a-z0-9._=-]{3,64}(:[a-z0-9.-]+)?$/i.test(t) ? t.slice(0, 255) : ''; }
+};
+/** 내 친구 추가 주소. 내가 정한 아이디를 넣는다: 간편 로그인 원래 아이디(카카오 번호 등)는 넣지 않는다. 정한 아이디가 없으면 null */
+export async function myAddLink(c: MatrixClient): Promise<{ id: string; link: string } | null> {
+  const me = c.session.userId; await askNicks([me]);
+  const id = nickOf(me) ?? (social(me) ? null : me.slice(1, me.indexOf(':')));
+  return id ? { id, link: `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(id)}` } : null;
+}
+/** 찾은 사람을 보여 주고 '이 사람을 추가할까요?' */
+async function askAdd(c: MatrixClient, id: string, done: () => void) {
+  const p = await c.profile(id).catch(() => ({ name: '까까바톡 회원', avatar: undefined as string | undefined })), name = p.name || '까까바톡 회원';
+  if (friendsOf(c).friends[id]) { toast(tr('{0}님은 이미 친구예요.').replace('{0}', name)); return; }
+  const m = openModal(h('div', { class: 'sheet talk-ask add-ask' }, h('div', { class: 'talk-face' }, avatar(name, p.avatar, id)), h('h2', {}, raw(name)), h('p', {}, '이 사람을 친구로 추가할까요?'),
+    actBtn('친구 추가', 'btn--block', async () => { await befriend(c, id, name); m.close(); toast('친구로 추가했어요.'); done(); }),
+    actBtn('추가하고 바로 대화', 'btn--ghost btn--block', async () => { await befriend(c, id, name); m.close(); location.hash = roomHref(await c.openDm(id)); })), { label: '친구 추가' });
+}
+/** 카메라로 QR 찍기. 읽을 수 없는 기기면 사진에서 읽는다 */
+function scanQr(found: (text: string) => void, photo: () => void) {
+  type Det = { detect(x: CanvasImageSource): Promise<{ rawValue: string }[]> };
+  const K = (window as unknown as { BarcodeDetector?: new (o: object) => Det }).BarcodeDetector;
+  if (!K || !navigator.mediaDevices?.getUserMedia) { photo(); return; }
+  const video = h('video', { class: 'qr-cam', playsinline: true, muted: true, autoplay: true, 'aria-label': '카메라 화면' });
+  let stream: MediaStream | null = null, live = true;
+  const stop = () => { live = false; stream?.getTracks().forEach((t) => t.stop()); };
+  const m = openModal(h('div', { class: 'sheet talk-ask qr-scan' }, h('h2', {}, 'QR 스캔'), video, h('p', { class: 'muted' }, '친구의 까까바톡 QR을 네모 안에 비춰 주세요.'),
+    h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { m.close(); photo(); } }, '사진에서 QR 읽기')), { label: 'QR 스캔', onClose: stop });
+  const det = new K({ formats: ['qr_code'] });
+  void navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(async (s) => {
+    stream = s; if (!live) { stop(); return; } video.srcObject = s; await video.play().catch(() => {});
+    while (live) {
+      const got = await det.detect(video).catch(() => []);
+      if (got[0]?.rawValue) { m.close(); found(got[0].rawValue); return; }
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+  }, () => { m.close(); toast('카메라를 쓸 수 없어요. 사진에서 QR을 읽어 주세요.', 'err'); photo(); });
+}
+/** 친구 추가: 위에 QR 스캔·연락처·아이디·추천 친구, 가운데 내 QR과 공유 */
 export function openAddFriend(c: MatrixClient, preset = '') {
-  const me = c.session.userId, link = `${location.origin}${location.pathname}#/friends?add=${encodeURIComponent(me)}`;
+  const me = c.session.userId;
   const input = h('input', { class: 'inp', 'aria-label': '친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true, value: preset });
-  const find = async (then: (id: string) => Promise<unknown>) => {
-    const id = await findId(c, input.value);
-    if (!id || id === me) { toast('친구 아이디를 다시 확인해 주세요.', 'err'); return; }
-    await befriend(c, id); await then(id); m.close();
-  };
-  const add = actBtn('친구 추가', 'btn--block', () => find(async () => toast('친구로 추가했어요')));
-  const byId = h('div', { class: 'add-id', hidden: !preset }, input, add, actBtn('추가하고 바로 대화', 'btn--ghost btn--block', () => find(async (id) => { location.hash = roomHref(await c.openDm(id)); })));
-  const showId = (v = '') => { byId.hidden = false; if (v) input.value = v; input.focus(); };
-  const photo = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+  const lookUp = async (v: string) => { const id = await findId(c, v); if (!id || id === me) throw new Error('친구 아이디를 다시 확인해 주세요.'); await askAdd(c, id, () => m.close()); };
+  const byId = h('div', { class: 'add-id', hidden: !preset }, input, actBtn('찾기', 'btn--block', () => lookUp(input.value)));
+  const showId = () => { byId.hidden = false; input.focus(); };
+  const got = (text: string) => { const v = addIdOf(text); if (!v) { toast('까까바톡 친구 QR이 아니에요. 다른 주소는 열지 않아요.', 'err'); return; } void lookUp(v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')); };
+  const photo = h('input', { type: 'file', accept: 'image/*', hidden: true });
   photo.addEventListener('change', () => { const f = photo.files?.[0]; photo.value = ''; if (!f) return;
-    void import('../ui/qr.ts').then((x) => x.readQr(f)).then((t) => { const id = t && addIdOf(t); if (id) showId(id); else toast('QR을 읽지 못했어요. 휴대폰 카메라 앱으로 친구의 QR을 찍어도 돼요.', 'err'); }); });
-  const mine = h('div', { class: 'add-qr', hidden: true });
-  const big = (label: string, sub: string, run: () => unknown) => h('button', { class: 'add-big', type: 'button', onclick: () => void Promise.resolve(run()).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')) }, h('b', {}, label), h('small', {}, sub));
-  const grid = h('div', { class: 'add-grid' },
-    big('QR 찍기', '친구의 QR을 찍어요', () => { if (!('BarcodeDetector' in window)) { toast('이 휴대폰은 휴대폰 카메라 앱으로 친구의 QR을 찍어 주세요. 찍으면 친구 추가 화면이 열려요.'); return; } photo.click(); }),
-    big('연락처', '연락처에 있는 회원', async () => { const x = await import('./phonebook.ts'); m.close(); x.openPhonebook(c, true); }),
-    big('아이디', '아이디로 찾기', () => showId()),
-    big('초대 링크 보내기', '문자·다른 앱으로', async () => { const text = `${tr('까까바톡에서 친구해요!')} ${link}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('초대 링크를 복사했어요. 문자나 다른 앱에 붙여 넣어 주세요.'); } } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } }));
-  const qrBtn = h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { if (!mine.firstChild) void import('../ui/qr.ts').then((x) => mine.append(x.qrImg(link, '내 친구 추가 QR 코드', 200), h('p', { class: 'muted' }, '친구가 휴대폰 카메라로 찍으면 나를 친구로 추가할 수 있어요.'))); mine.hidden = !mine.hidden; } }, '내 QR 보여 주기');
+    void import('../ui/qr.ts').then((x) => x.readQr(f)).then((t) => { if (t) got(t); else toast('사진에서 QR을 읽지 못했어요. 이 기기에서는 휴대폰 카메라 앱으로 친구의 QR을 찍어 주세요.', 'err'); }); });
+  const tile = (icon: string, label: string, run: () => unknown) => h('button', { class: 'add-tile', type: 'button', onclick: () => void Promise.resolve(run()).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')) }, h('span', { class: 'add-tile__i', 'aria-hidden': 'true' }, icon), h('span', {}, label));
+  const tiles = h('div', { class: 'add-tiles' },
+    tile('⌗', 'QR 스캔', () => scanQr(got, () => photo.click())),
+    tile('☎', '연락처', async () => { const x = await import('./phonebook.ts'); m.close(); x.openPhonebook(c, true); }),
+    tile('ID', '아이디', () => showId()),
+    tile('+', '추천 친구', async () => { const x = await import('./suggest.ts'); m.close(); x.openSuggest(c); }));
+  const card = h('div', { class: 'add-card' }, h('p', { class: 'muted' }, '내 QR을 불러오고 있어요.'));
+  void myAddLink(c).then((mine) => {
+    const name = c.me?.name || '';
+    if (!mine) { set(card, h('b', {}, raw(name)), h('p', { class: 'muted' }, '내가 쓸 아이디를 정하면 친구 추가 QR이 생겨요.'), actBtn('내 아이디 정하기', 'btn--block', async () => { (await import('./nick.ts')).openMyId(c, () => { m.close(); openAddFriend(c); }); })); return; }
+    const share = actBtn('공유하기', 'btn--block', async () => { const text = `${tr('까까바톡에서 친구해요!')} ${mine.link}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('친구 추가 주소를 복사했어요. 문자나 다른 앱에 붙여 넣어 주세요.'); } } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } });
+    void import('../ui/qr.ts').then((x) => set(card, h('b', {}, raw(name)), h('small', {}, `@${mine.id}`), x.qrImg(mine.link, '내 친구 추가 QR 코드', 220), h('p', { class: 'muted' }, '친구가 까까바톡이나 휴대폰 카메라로 찍으면 나를 친구로 추가할 수 있어요.'), share));
+  }, () => set(card, h('p', { class: 'muted' }, '내 QR을 만들지 못했어요. 잠시 뒤에 다시 열어 주세요.')));
   const more = h('div', { class: 'add-more' });
   void Promise.all([import('./phone-sync.ts'), import('./people-more.ts')]).then(([ps, pm]) => {
     const draw = () => {
@@ -97,6 +136,7 @@ export function openAddFriend(c: MatrixClient, preset = '') {
     };
     draw();
   }, () => {});
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '친구 추가'), grid, photo, byId, qrBtn, mine, more), { label: '친구 추가' });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) add.click(); });
+  const m = openModal(h('section', { class: 'sheet talk-ask add-friend' }, h('h2', {}, '친구 추가'), tiles, photo, byId, card, more), { label: '친구 추가' });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) (byId.querySelector('button') as HTMLButtonElement | null)?.click(); });
+  if (preset) void lookUp(preset).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err'));
 }
