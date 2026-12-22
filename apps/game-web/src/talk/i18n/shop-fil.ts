@@ -10818,4 +10818,12 @@ export const shopFil: Record<string, string> = {
   "어디든 (가게가 정해요)": "Kahit saan (ang tindahan ang bahala)",
   "{0}/{1}줄 처리했어요": "Naproseso ang {0}/{1} hanay",
   "지난번에 하던 표를 마쳤어요. 이번 표를 다시 올려 주세요.": "Natapos na ang talahanayan noong nakaraan. Paki-upload muli ang talahanayang ito.",
+  "한 번에 1줄부터 2,000줄까지 올릴 수 있어요.": "1 hanggang 2,000 hanay ang maaaring i-upload nang sabay.",
+  "최근 표 올리기": "Mga kamakailang upload ng talahanayan",
+  "상품 표": "Talahanayan ng produkto",
+  "송장 표": "Talahanayan ng tracking",
+  "{0}/{1}줄 넣음": "Naidagdag ang {0}/{1} hanay",
+  "못 넣은 줄: {0}": "Hindi naidagdag na hanay: {0}",
+  "이어 하기": "Ituloy",
+  "표를 마쳤어요.": "Tapos na ang talahanayan.",
 };

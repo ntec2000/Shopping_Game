@@ -9982,4 +9982,12 @@ export const shopEn: Record<string, string> = {
   "어디든 (가게가 정해요)": "Any (the shop decides)",
   "{0}/{1}줄 처리했어요": "Processed {0}/{1} rows",
   "지난번에 하던 표를 마쳤어요. 이번 표를 다시 올려 주세요.": "Finished the table from last time. Please upload this table again.",
+  "한 번에 1줄부터 2,000줄까지 올릴 수 있어요.": "You can upload 1 to 2,000 rows at a time.",
+  "최근 표 올리기": "Recent table uploads",
+  "상품 표": "Product table",
+  "송장 표": "Tracking table",
+  "{0}/{1}줄 넣음": "{0}/{1} rows added",
+  "못 넣은 줄: {0}": "Rows not added: {0}",
+  "이어 하기": "Continue",
+  "표를 마쳤어요.": "Table finished.",
 };

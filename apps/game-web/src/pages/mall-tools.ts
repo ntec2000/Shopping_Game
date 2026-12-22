@@ -8,7 +8,7 @@ import { csv } from '../talk/app/own.ts';
 import { mall, type Alerts, type BulkRow, type MallOrder, type Mine } from '../mall/api.ts';
 import { type Shop } from '../mall/product.ts';
 import { afterPartial } from '../mall/ship.ts';
-import { CODES, decodeCsv, fillSales, itemRows, orderRows, readItems, readShips, shipRows, type Bad, type Sale } from '../mall/table.ts';
+import { CODES, ROWS, decodeCsv, fillSales, itemRows, orderRows, readItems, readShips, shipRows, type Bad, type Sale } from '../mall/table.ts';
 import { btn } from '../mall/ui.ts';
 import { ORDER_STATUS } from './orders.ts';
 
@@ -49,6 +49,7 @@ async function sendRows(type: 'items' | 'shipments', rows: object[], tick: (t: s
   const bad = new Map(j.failed.map((f) => [f.row, f.code])); return rows.map((_, i) => bad.has(i + 1) ? { row: i + 1, ok: false, code: bad.get(i + 1) } : { row: i + 1, ok: true });
 }
 function upload<T extends { row: number }>(title: string, note: string, read: (text: string) => { ok: T[]; bad: Bad[] }, send: (list: T[], tick: (t: string) => void) => Promise<BulkRow[]>, again: () => void) {
+  ROWS.max = featureOn('malljobs') ? 2000 : 200;
   const file = h('input', { type: 'file', accept: '.csv,text/csv', class: 'inp', 'aria-label': title }), out = h('div', { role: 'status' });
   const list = (bad: Bad[]) => bad.length ? h('ul', { class: 'pe-bad' }, ...bad.slice(0, 50).map((b) => h('li', {}, `${b.row}번째 줄: ${tr(b.why)}`))) : null;
   file.onchange = () => void (async () => {
@@ -63,7 +64,17 @@ function upload<T extends { row: number }>(title: string, note: string, read: (t
   })();
   return openModal(h('div', { class: 'sheet' }, h('h2', {}, title), h('p', { class: 'muted' }, note), file, out), { label: title });
 }
-export const itemTools = (d: Mine, again: () => void) => h('div', { class: 'ml-qty' }, btn('상품 표 받기', 'btn--ghost btn--sm', () => down(tr('상품'), itemRows(d.products))),
+/** 최근 표 올리기: 진행, 넣은 줄, 못 넣은 줄. 멈춘 일은 이어 하기 */
+function recentJobs(again: () => void): HTMLElement | null {
+  if (!featureOn('malljobs')) return null;
+  type Job = { id: string; type: string; total: number; done: number; ok: number; failed: { row: number; code: string }[]; state: string; at: string };
+  const box = h('div', { class: 'ml-jobs' }), load = () => void api.raw<{ jobs: Job[] }>('GET', '/v1/mall/jobs').then(({ jobs }) => set(box, ...(jobs.length ? [h('b', {}, '최근 표 올리기'), h('ul', { class: 'ml-lines' }, ...jobs.map((j) => h('li', {}, h('div', {},
+    h('span', {}, raw(`${j.at.slice(5, 16)} · `), tr(j.type === 'items' ? '상품 표' : '송장 표'), ' · ', tr('{0}/{1}줄 넣음').replace('{0}', String(j.ok)).replace('{1}', String(j.total))),
+    j.failed.length ? h('small', { class: 'ml-bad' }, tr('못 넣은 줄: {0}').replace('{0}', j.failed.slice(0, 20).map((f) => `${f.row}(${tr(CODES[f.code] ?? f.code)})`).join(', ') + (j.failed.length > 20 ? ' …' : ''))) : null),
+    j.state === 'running' ? btn('이어 하기', 'btn--sm', async () => { let x = j; while (x.state === 'running') x = await api.raw<Job>('POST', `/v1/mall/jobs/${x.id}/step`, {}); toast('표를 마쳤어요.'); load(); again(); }) : null)))] : [])), () => box.remove());
+  load(); return box;
+}
+export const itemTools = (d: Mine, again: () => void) => h('div', { class: 'ml-qty' }, recentJobs(again), btn('상품 표 받기', 'btn--ghost btn--sm', () => down(tr('상품'), itemRows(d.products))),
   btn('상품 표 올리기', 'btn--ghost btn--sm', () => { upload('상품 표 올리기', '상품 표를 받아 고친 뒤 올려 주세요. 번호가 있는 줄은 그 상품을 고치고, 번호를 비운 줄은 임시 저장 상품으로 만들어요. 옵션이 있는 상품의 재고는 상품 고치기에서 바꿔요.', (t) => readItems(t, d.products), async (l, tick) => sendRows('items', l.map((x) => x.item), tick), again); }));
 export const orderTools = (d: Mine, again: () => void, ships: boolean) => h('div', { class: 'ml-qty' }, btn('주문 표 받기', 'btn--ghost btn--sm', () => down(tr('주문'), heads(orderRows(d.orders, Object.fromEntries(Object.entries(ORDER_STATUS).map(([k, v]) => [k, tr(v)])))))),
   ...(ships ? [btn('보낼 주문 표 받기', 'btn--ghost btn--sm', () => down(tr('송장'), shipRows(d.orders))), btn('송장 표 올리기', 'btn--ghost btn--sm', () => { upload('송장 표 올리기', '보낼 주문 표를 받아 택배사와 송장번호를 적어 올려 주세요. 엑셀에서는 송장번호 칸을 글자로 바꾼 뒤 적어 주세요.', (t) => readShips(t, d.orders), async (l, tick) => sendRows('shipments', l.map(({ id, carrier, no }) => ({ id, carrier, no })), tick), again); })] : []));

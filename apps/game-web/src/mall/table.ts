@@ -3,7 +3,8 @@ import { COURIERS } from '../talk/app/parcel.ts';
 import { CATEGORIES, cleanProduct, type Product } from './product.ts';
 import type { MallOrder } from './api.ts';
 
-export const ROWS_MAX = 200;
+/** 한 번에 받는 줄 수. 일 줄(malljobs)이 켜지면 2,000줄 */
+export const ROWS = { max: 200 };
 export interface Bad { row: number; why: string }
 /** 엑셀이 만든 표를 읽는다. 따옴표 안의 쉼표와 줄바꿈도 한 칸으로 본다 */
 export function readCsv(text: string): string[][] {
@@ -21,7 +22,7 @@ export function decodeCsv(bytes: ArrayBuffer): string { try { return new TextDec
 const table = (text: string, need: readonly string[]) => {
   const [head = [], ...rows] = readCsv(text), miss = need.filter((n) => !head.includes(n));
   if (miss.length) throw new Error(`첫 줄에 ${miss.join(', ')} 칸이 있어야 해요. 받은 표를 고쳐서 올려 주세요.`);
-  if (!rows.length || rows.length > ROWS_MAX) throw new Error('한 번에 1줄부터 200줄까지 올릴 수 있어요.');
+  if (!rows.length || rows.length > ROWS.max) throw new Error(ROWS.max > 200 ? '한 번에 1줄부터 2,000줄까지 올릴 수 있어요.' : '한 번에 1줄부터 200줄까지 올릴 수 있어요.');
   return rows.map((r, i) => ({ row: i + 2, at: (n: string) => r[head.indexOf(n)] ?? '' }));
 };
 const won = (v: string) => v === '' ? 0 : /^\d{1,3}(,\d{3})+$|^\d+$/.test(v) ? Number(v.replaceAll(',', '')) : -1;

@@ -10818,4 +10818,12 @@ export const shopVi: Record<string, string> = {
   "어디든 (가게가 정해요)": "Bất kỳ (cửa hàng quyết định)",
   "{0}/{1}줄 처리했어요": "Đã xử lý {0}/{1} dòng",
   "지난번에 하던 표를 마쳤어요. 이번 표를 다시 올려 주세요.": "Đã xử lý xong bảng lần trước. Vui lòng tải lại bảng lần này.",
+  "한 번에 1줄부터 2,000줄까지 올릴 수 있어요.": "Mỗi lần có thể tải lên từ 1 đến 2.000 dòng.",
+  "최근 표 올리기": "Bảng tải lên gần đây",
+  "상품 표": "Bảng sản phẩm",
+  "송장 표": "Bảng mã vận đơn",
+  "{0}/{1}줄 넣음": "Đã thêm {0}/{1} dòng",
+  "못 넣은 줄: {0}": "Dòng chưa thêm: {0}",
+  "이어 하기": "Tiếp tục",
+  "표를 마쳤어요.": "Đã xử lý xong bảng.",
 };
