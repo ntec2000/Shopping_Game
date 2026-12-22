@@ -205,7 +205,8 @@ async function navigate() {
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
   const code = TALK ? inviteIn(location.hash) : ''; if (code) holdInvite(code);
   talk?.restore();
-  const next = stage(); if (TALK && next !== 'open') holdAdd(location.hash); // 로그인 전에 받은 친구 링크는 가입 뒤에 쓴다 gate.locked = next !== 'open';
+  const next = stage(); if (TALK && next !== 'open') holdAdd(location.hash); // 로그인 전에 받은 친구 링크는 가입 뒤에 쓴다
+  gate.locked = next !== 'open';
   if (gate.locked && next === at) return; // 주소만 바뀌면 적던 글이 지워지지 않게 그대로 둔다
   const opened = TALK && at !== 'open' && next === 'open';
   at = talk || !TALK ? next : null;
