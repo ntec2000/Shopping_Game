@@ -6,7 +6,7 @@ import { shouldShowDailyPopup } from '../ui/daily-popup.ts';
 import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, exTag, loading, retryView, showError } from './common.ts';
-import { GAMES } from './play.ts';
+import { GAMES } from './games-list.ts';
 import { stampBoard, stampDates } from '../ui/stamp.ts';
 import { modalOpen, openModal } from '../ui/modal.ts';
 import { adFeed, maybeShowNotices } from '../ui/ads.ts';

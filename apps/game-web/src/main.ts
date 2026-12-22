@@ -4,7 +4,6 @@ import './theme.css';
 import './v13.css';
 import { fillHead, relabel, renderShell, type Page } from './ui/shell.ts';
 import { homePage } from './pages/home.ts';
-import { videosPage } from './pages/videos.ts';
 import { loading, retryView } from './pages/common.ts';
 import { startLiveReminders } from './ui/live-remind.ts';
 import { startBidReminders } from './ui/bid-remind.ts';
@@ -166,7 +165,7 @@ function resolve(hash: string): [string, Page] {
     case '#/badges': return [route, lazy('배지', () => import('./pages/badges.ts').then((x) => x.badgesPage()))];
     case '#/arcade': return [route, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadeListPage()))];
     case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
-    case '#/videos': return [route, videosPage()];
+    case '#/videos': return [route, lazy('영상', () => import('./pages/videos.ts').then((x) => x.videosPage()))];
     case '#/results': return [route, lazy('경매 결과·시세', () => import('./pages/results.ts').then((x) => x.resultsPage()))];
     case '#/profile': return [route, lazy('내 프로필', () => import('./pages/profile.ts').then((x) => x.profilePage()))];
     case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];
