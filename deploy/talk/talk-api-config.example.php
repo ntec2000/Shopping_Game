@@ -11,7 +11,8 @@ return [
     'rendezvous' => ['dir' => 'C:/xampp/tmp/talk-rendezvous', 'origin' => 'https://kkakkabatalk.com', 'perMinute' => 30],
     'ai' => [
         'provider' => 'ollama',
-        'url' => 'http://127.0.0.1:11434/api/chat',
+        'url' => 'http://127.0.0.1:11434/api/chat', // AI를 다른 서버로 옮기면 https://그서버/api/chat 와 아래 key(32자 이상, 그 서버 앞 문지기와 같은 값)
+        // 'key' => '',
         'model' => 'qwen2.5:3b',
         'timeout' => 60, // 초, 1~300. 웹 서버/PHP 제한 시간도 이보다 길게 설정
         'dir' => 'C:/xampp/tmp/talk-ai', // 웹 루트 밖, PHP 실행 계정만 읽기·쓰기

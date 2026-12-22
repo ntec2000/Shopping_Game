@@ -24,7 +24,7 @@ final class Ai
         $lock = null;
         try {
             $a = $this->cfg['ai'] ?? [];
-            if (!is_array($a) || !LocalHttp::localUrl($a['url'] ?? null, true)
+            if (!is_array($a) || !LocalHttp::aiUrl($a['url'] ?? null, (string) ($a['key'] ?? ''))
                 || !LocalHttp::localUrl($this->cfg['synapse'] ?? null)
                 || !LocalHttp::text($a['model'] ?? null, 120)
                 || !is_string($a['dir'] ?? null) || $a['dir'] === ''
@@ -90,7 +90,7 @@ final class Ai
                 $text = $reply['choices'][0]['message']['content'] ?? null;
                 if ($s !== 200) error_log('[talk-api] ai: cloud ' . $s);
             } else {
-                [$s, $reply] = ($this->http)('POST', $a['url'], '', $payload, max(1, min(300, (int) ($a['timeout'] ?? 60))));
+                [$s, $reply] = ($this->http)('POST', $a['url'], (string) ($a['key'] ?? ''), $payload, max(1, min(300, (int) ($a['timeout'] ?? 60))));
                 $text = $reply['message']['content'] ?? null;
             }
             if ($s !== 200 || !is_string($text) || strlen($text) > 100_000 || preg_match('//u', $text) !== 1 || !trim($text)) return [503, ['code' => 'AI_UNAVAILABLE']];

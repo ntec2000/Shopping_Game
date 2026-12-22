@@ -24,6 +24,9 @@ $assistant = ['kind' => 'assistant', 'question' => '간식을 추천해줘', 'la
 $req = static fn (array $b, array $headers = []) => $ai->handle('POST', $headers + $h, json_encode($b, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 try {
     $check((new Ai([],$http))->handle('POST', $h, '{}') === [503, ['code' => 'DISABLED']], '설정 없음');
+    $check(LocalHttp::aiUrl('https://ai.example.com/api/chat', str_repeat('k', 32)), '다른 서버 AI는 열쇠와 https면 허용');
+    foreach ([['https://ai.example.com/api/chat', 'short'], ['http://ai.example.com/api/chat', str_repeat('k', 32)], ['https://ai.example.com/x', str_repeat('k', 32)], ['https://u@ai.example.com/api/chat', str_repeat('k', 32)]] as [$u, $k])
+        $check(!LocalHttp::aiUrl($u, $k), '다른 서버 AI 거절 ' . $u);
     foreach (['http://evil.test/api/chat', 'http://127.0.0.1.evil/api/chat', 'http://user@127.0.0.1/api/chat', 'http://127.0.0.1/api/chat?x=1', 'http://127.0.0.1/api/chat#x', 'https://localhost/api/chat', 'http://[::1]/api/chat'] as $url) {
         $bad = $cfg; $bad['ai']['url'] = $url;
         $check((new Ai($bad, $http))->handle('POST', $h, '{}')[0] === 503, 'Ollama 주소 거절 ' . $url);

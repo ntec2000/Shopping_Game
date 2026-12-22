@@ -15,6 +15,15 @@ final class LocalHttp
             && in_array($p['path'] ?? '', $ollama ? ['/api/chat'] : ['', '/'], true);
     }
 
+    /** AI 서버 주소. 이 PC의 Ollama, 또는 다른 서버로 옮겼을 때 열쇠(32자 이상)를 붙인 https 주소만 */
+    public static function aiUrl(mixed $url, string $key): bool
+    {
+        if (self::localUrl($url, true)) return true;
+        $p = is_string($url) ? parse_url($url) : false;
+        return strlen($key) >= 32 && is_array($p) && ($p['scheme'] ?? '') === 'https' && ($p['host'] ?? '') !== ''
+            && !isset($p['user']) && !isset($p['pass']) && !isset($p['query']) && !isset($p['fragment']) && ($p['path'] ?? '') === '/api/chat';
+    }
+
     /** @return array{0:int,1:?array} */
     public static function request(string $method, string $url, string $token, ?array $data = null, int $timeout = 10): array
     {
@@ -27,7 +36,7 @@ final class LocalHttp
         if ($token !== '') $headers[] = 'Authorization: Bearer ' . $token;
         curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROXY => '', CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_PROTOCOLS => str_starts_with($url, 'https://') ? CURLPROTO_HTTPS : CURLPROTO_HTTP, CURLOPT_HTTPHEADER => $headers,
             CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body): int {
                 if (strlen($body) + strlen($chunk) > 1_000_000) return 0;
                 $body .= $chunk;
