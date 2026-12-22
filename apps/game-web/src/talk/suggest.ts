@@ -1,4 +1,5 @@
 /** 추천 친구: 가게 톡 줄, 같은 모임·단톡 사람 추천(바로 추가, 추천에서 숨기기), 숨기거나 지운 친구 다시 추가, 나를 추천에 보이기 */
+import './settings.css';
 import { h, raw, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { setFlag, skipSuggest } from './kit/contacts.ts';
@@ -30,7 +31,7 @@ export function openSuggest(c: MatrixClient) {
   };
   // 추천을 끈 사람은 그 사람 공개 프로필을 보고 뺀다(한 번에 30명까지만 묻는다)
   const check = () => Promise.all(maybeFriends(c, 30).map((x) => c.profile(x.id).then((p) => { if (noSuggest(p.extra)) off.add(x.id); }, () => {}))).then(draw);
-  const toggle = h('input', { type: 'checkbox', checked: !noSuggest(c.me?.extra), 'aria-label': '나를 추천에 보이기' });
+  const toggle = h('input', { type: 'checkbox', role: 'switch', checked: !noSuggest(c.me?.extra) });
   toggle.onchange = () => void savePublicProfile(c, { ...(c.me?.extra as Record<string, unknown> | undefined), nosuggest: !toggle.checked })
     .then(() => toast(toggle.checked ? '같은 모임·단톡 사람에게 추천될 수 있어요.' : '이제 다른 사람의 추천 친구에 보이지 않아요.'), (e: unknown) => { toggle.checked = !toggle.checked; toast(message(e), 'err'); });
   void import('../pages/shops.ts').then((x) => x.findShops(c, '', '')).then((r) => {
@@ -41,5 +42,5 @@ export function openSuggest(c: MatrixClient) {
   draw(); void check();
   openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '추천 친구'), shops,
     h('p', { class: 'muted' }, '같은 모임이나 단톡에 함께 있는 사람이에요. 전화번호는 보여 주지 않아요.'), people, again,
-    h('label', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, '나를 추천에 보이기'), h('small', {}, '켜 두면 나와 같은 모임·단톡에 있는 사람에게만 추천돼요.')), toggle)), { label: '추천 친구' });
+    h('label', { class: 'set-flip' }, h('span', {}, h('b', {}, '나를 추천에 보이기'), h('small', {}, '켜 두면 나와 같은 모임·단톡에 있는 사람에게만 추천돼요.')), toggle)), { label: '추천 친구' });
 }
