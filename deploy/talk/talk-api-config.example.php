@@ -34,4 +34,6 @@ return [
     ],
     // 앱을 닫아도 오는 알림 (push.php). dir은 웹 루트 밖이어야 한다. 열쇠가 처음 한 번 저절로 생기고, 지우면 모두 알림을 다시 켜야 한다
     'push' => ['dir' => 'C:/xampp/talk-push', 'url' => 'https://kkakkabatalk.com/_matrix/push/v1/notify'],
+    // 통화 중계 (call-relay.php, Cloudflare Realtime TURN). 비워 두면 꺼짐. 값은 이 파일에만 두고 채팅·저장소에 붙이지 않는다
+    // 'turnKeyId' => '32자리 Key ID', 'turnApiToken' => 'API 토큰',
 ];

@@ -140,7 +140,7 @@ function loginForm(): HTMLElement {
     heldInvite() ? h('p', { class: 'talk-care' }, '초대를 받으셨어요. 로그인하면 이어서 안내해 드려요.') : null,
     kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '수다만 떨어도 포인트가 톡톡! 친구랑 이야기할수록 차곡차곡 쌓여요.'),
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
-    socialLoginPreview(insideApp(), heldInvite()), h('p', { class: 'talk-login__or' }, h('span', {}, '또는')),
+    socialLoginPreview(insideApp(), heldInvite()), h('p', { class: 'talk-login__or' }, h('span', {}, '또는 아이디로 로그인')), h('p', { class: 'muted' }, '간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.'),
     h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();

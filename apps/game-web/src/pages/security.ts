@@ -19,7 +19,27 @@ function dropOthers(c: MatrixClient, done: () => void) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '다른 기기 모두 로그아웃'), h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value).finally(() => { pw.value = ''; }); m.close(); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
 }
-function changePassword(c: MatrixClient, done: () => void) {
+/** 간편 로그인 회원: 아이디와 새 비밀번호로도 로그인할 수 있게 비밀번호를 정한다 */
+function setPassword(c: MatrixClient, done: () => void) {
+  const pw = (label: string) => h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', maxlength: 200, 'aria-label': label, placeholder: label });
+  const a = pw('새 비밀번호'), b = pw('새 비밀번호 한 번 더'), id = c.session.userId.slice(1).split(':')[0];
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '비밀번호 정하기'), h('p', {}, tr(`정하면 다음부터 아이디 ${id}와 이 비밀번호로도 로그인할 수 있어요. 영어 소문자와 숫자를 넣어 열 글자 이상으로 정해 주세요.`)), h('p', { class: 'muted' }, '정하기 전에 가입했던 간편 로그인으로 본인인지 한 번 더 확인해요.'), a, b, actBtn('본인 확인하고 정하기', 'btn--block', async () => {
+    const bad = passwordProblem('', a.value, b.value) || (a.value.toLowerCase().includes(id.toLowerCase()) ? '아이디가 들어가지 않게 정해 주세요.' : ''); if (bad) throw new KitError('invalid', bad);
+    const w = window.open('', '_blank'); // 누른 순간에 열어야 막히지 않는다
+    if (!w) throw new KitError('invalid', '확인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.');
+    try {
+      await c.setPassword(a.value, (url) => new Promise<void>((ok) => {
+        w.location.href = url;
+        const end = () => { clearInterval(t); removeEventListener('message', got); ok(); };
+        const got = (e: MessageEvent) => { if (e.source === w && e.data === 'authDone') { w.close(); end(); } };
+        addEventListener('message', got); const t = setInterval(() => { if (w.closed) end(); }, 500); // 창을 닫으면 서버에 확인 결과를 묻는다
+      }));
+    } catch (e) { if (!w.closed) w.close(); if (e instanceof MatrixError && e.status === 401) throw new KitError('invalid', '본인 확인이 끝나지 않았어요. 다시 눌러 주세요.'); throw e; }
+    a.value = b.value = ''; m.close(); toast('비밀번호를 정했어요. 다음부터 아이디로도 로그인할 수 있어요.'); done();
+  })), { label: '비밀번호 정하기' });
+}
+async function changePassword(c: MatrixClient, done: () => void) {
+  if (await c.reauthKind().catch(() => null) === 'sso') { setPassword(c, done); return; }
   const pw = (label: string, auto: 'current-password' | 'new-password') => h('input', { class: 'inp', type: 'password', autocomplete: auto, maxlength: 200, 'aria-label': label, placeholder: label });
   const old = pw('지금 비밀번호', 'current-password'), a = pw('새 비밀번호', 'new-password'), b = pw('새 비밀번호 한 번 더', 'new-password');
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '비밀번호 바꾸기'), h('p', {}, '영어 소문자와 숫자를 넣어 열 글자 이상으로 정해 주세요. 바꾸면 다른 기기는 모두 로그아웃돼요.'), old, a, b, actBtn('바꾸기', 'btn--block', async () => {
@@ -48,7 +68,7 @@ export function securityPage(): Page {
         set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : '')))));
         const seen = readLogins(c.account.get(LOGINS));
         devices.append(h('h3', {}, '최근 로그인'), seen.length ? h('ul', { class: 'gd-devices' }, ...seen.map((x) => h('li', {}, h('b', {}, raw(x.on)), h('small', {}, new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))))) : h('p', { class: 'muted' }, '아직 기록이 없어요. 다음 로그인부터 남아요.'),
-          h('p', { class: 'muted' }, '내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.'), actBtn('비밀번호 바꾸기', 'btn--ghost', async () => changePassword(c, () => void load()))); } catch { others = null; } draw();
+          h('p', { class: 'muted' }, '내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.'), actBtn('비밀번호 바꾸기·정하기', 'btn--ghost', async () => changePassword(c, () => void load()))); } catch { others = null; } draw();
     };
     const out = h('div', { role: 'status' }), file = h('input', { type: 'file', hidden: true }), url = h('input', { class: 'inp', type: 'url', 'aria-label': '검사할 주소', placeholder: 'https://' });
     file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (!f) return; out.textContent = tr('검사하고 있어요'); void scanFile(f, f.name).then((r) => set(out, reportView(r, f.name)), () => { out.textContent = tr('이 파일은 읽을 수 없어요.'); }); };

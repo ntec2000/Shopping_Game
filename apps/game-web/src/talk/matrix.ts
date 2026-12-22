@@ -604,6 +604,20 @@ export class MatrixClient {
     const body = { new_password: next, logout_devices: true };
     await this.confirmed('v3/account/password', body, old, '비밀번호가 있는 계정에서만 쓸 수 있어요. 간편 로그인은 그 서비스에서 비밀번호를 바꿔 주세요.', body);
   }
+  /** 이 계정의 본인 확인 방법: 비밀번호가 있으면 'password', 간편 로그인으로만 가입했으면 'sso' */
+  async reauthKind(): Promise<'password' | 'sso' | null> {
+    const r = await this.confirmPost('v3/account/password', {}), { flows } = await r.json().catch(() => ({})) as { flows?: { stages?: string[] }[] };
+    const one = (t: string) => flows?.some((f) => f.stages?.length === 1 && f.stages[0] === t);
+    return r.status !== 401 ? null : one('m.login.password') ? 'password' : one('m.login.sso') ? 'sso' : null;
+  }
+  /** 간편 로그인 회원이 비밀번호를 정한다. 간편 로그인으로 본인을 다시 확인한 뒤에만 서버가 받는다(open: 확인 창을 열고 끝날 때까지 기다림) */
+  async setPassword(next: string, open: (url: string) => Promise<void>) {
+    const body = { new_password: next, logout_devices: false }, r = await this.confirmPost('v3/account/password', body);
+    const { session, flows } = await r.json().catch(() => ({})) as { session?: unknown; flows?: { stages?: string[] }[] };
+    if (r.status !== 401 || typeof session !== 'string' || !flows?.some((f) => f.stages?.length === 1 && f.stages[0] === 'm.login.sso')) throw new MatrixError(r.status, 'UNKNOWN', '본인 확인을 시작하지 못했어요. 다시 해 주세요.');
+    await open(`${this.base}/_matrix/client/v3/auth/m.login.sso/fallback/web?session=${encodeURIComponent(session)}`);
+    await readJson(await this.confirmPost('v3/account/password', { ...body, auth: { session } }));
+  }
   /** 다른 기기에서 한 번만 쓰는 로그인 토큰 (QR로 PC 로그인) */
   async loginTokenFor(password: string): Promise<string> {
     return (await this.confirmed<{ login_token: string }>('v1/login/get_token', {}, password, '비밀번호가 있는 계정에서만 쓸 수 있어요. PC에서도 간편 로그인을 써 주세요.')).login_token;

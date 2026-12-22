@@ -9,9 +9,18 @@ import { Call, CALL_LOG, CALL_MAX, iceServers, Link, memorySink, MEMORY_MAX, new
 
 const dev = newId(), DIRECT = 'kkb-direct';
 let turn: { at: number; c: MatrixClient; v: TurnInfo | null } | null = null;
+/** 톡 서버가 중계 회사에서 받아 주는 1시간 열쇠. 꺼져 있으면 null */
+async function relayKey(c: MatrixClient): Promise<TurnInfo | null> {
+  try {
+    const r = await fetch('/talk-api/call-relay.php', { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${c.session.token}` }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const one = ((await r.json()) as { iceServers?: { urls?: unknown; username?: unknown; credential?: unknown }[] }).iceServers?.find((x) => typeof x.username === 'string' && typeof x.credential === 'string');
+    return one && Array.isArray(one.urls) ? { uris: one.urls.filter((u): u is string => typeof u === 'string'), username: one.username as string, password: one.credential as string, ttl: 3600 } : null;
+  } catch { return null; }
+}
 async function turnOf(c: MatrixClient) {
   if (turn?.c === c && Date.now() - turn.at < 30 * 60_000) return turn.v;
-  let v: TurnInfo | null = null; try { v = await c.turn(); } catch (e) { if (!(e instanceof MatrixError)) throw e; } // 중계를 켜지 않은 서버
+  let v: TurnInfo | null = await relayKey(c); if (!v) try { v = await c.turn(); } catch (e) { if (!(e instanceof MatrixError)) throw e; } // 중계를 켜지 않은 서버
   turn = { at: Date.now(), c, v: iceServers(v).length ? v : null }; return turn.v;
 }
 /** 마지막으로 본 서버에 통화 중계가 없었는지 (실패 안내에 까닭을 붙인다) */
