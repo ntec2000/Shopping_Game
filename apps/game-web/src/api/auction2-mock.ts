@@ -52,7 +52,7 @@ export class Auction2Mock {
   }
 
   private async handle(method: string, path: string, body: Record<string, unknown>, nick: string, enabled: boolean, now: number, user: string): Promise<Auction2Room | Auction2Rooms> {
-    if (!enabled) return no(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
+    if (!enabled) return no(403, 'FEATURE_OFF', '업데이트 중이에요');
     if (method === 'GET' && path === '/v1/auction2/rooms') {
       const rooms: Auction2Room[] = [], history = {} as Auction2Rooms['history'];
       for (const mode of modes) {

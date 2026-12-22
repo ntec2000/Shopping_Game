@@ -17,7 +17,7 @@ const time = (iso: string) => new Intl.DateTimeFormat(locale(), { timeZone: 'Asi
 
 export function auction2Page(): Page {
   const el = h('div', { class: 'a2' });
-  if (!featureOn('auction2')) return { el: h('p', {}, '지금은 쉬고 있는 기능이에요'), title: '이색 경매' };
+  if (!featureOn('auction2')) return { el: h('p', {}, '업데이트 중이에요'), title: '이색 경매' };
   const panel = h('section', { id: 'a2-panel', role: 'tabpanel', 'aria-labelledby': 'a2-tab-sealed' });
   const message = h('p', { role: 'status', 'aria-live': 'polite' });
   const refresh = h('button', { class: 'btn btn--ghost', type: 'button' }, '새로고침');

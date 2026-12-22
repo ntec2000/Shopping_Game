@@ -7,7 +7,7 @@ import { playTone } from '../ui/tones.ts';
 import { icCall, icSmile } from './menu-ui.ts';
 import { actBtn, avatar, message } from './session.ts';
 import { others, roomTitle, type MatrixClient, type Room } from './matrix.ts';
-import { allowLink, beginCall, call as now, callMax, live } from './rtc-hub.ts';
+import { allowLink, beginCall, call as now, callMax, live, noRelay } from './rtc-hub.ts';
 import { recKind, REC_MAX, tape, type Tape } from './call-rec.ts';
 import { memo } from './memo-data.ts';
 import { saveFile } from '../ui/app-shell.ts';
@@ -147,7 +147,7 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const wake = navigator.wakeLock?.request('screen').catch(() => null), timer = setInterval(tick, 1000);
   const draw = () => {
-    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); toast(END[call.why || 'me']); return; }
+    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); toast(call.why === 'failed' && noRelay() ? tr('연결하지 못했어요. 지금은 통화 중계 서버가 없어서 와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리는 이어지지 않을 수 있어요. 같은 와이파이에서 다시 걸어 보세요.') : END[call.why || 'me']); return; }
     if (call.state === 'talking') stop();
     const seats = [...call.seats.values()], here = new Set(seats.map((s) => s.user)), away = call.people.filter((u) => !here.has(u));
     const next = [...seats.map(tile), ...away.map(empty)];

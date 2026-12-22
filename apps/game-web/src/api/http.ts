@@ -53,7 +53,9 @@ export class HttpApi implements Api {
           attempt--; continue;
         }
         const err = await res.json().catch(() => ({}));
-        throw new ApiFailure({ code: err.code ?? 'HTTP_' + res.status, message: err.message ?? '요청을 처리하지 못했습니다', status: res.status, retryAfterMs: Number(res.headers.get('Retry-After') ?? 0) * 1000 || undefined });
+        const code = String(err.code ?? 'HTTP_' + res.status), off = [404, 501].includes(res.status) || /OFF|DISABLED|NOT_IMPL/.test(code); // 아직 만들고 있거나 꺼 둔 기능
+        if (off || !/[가-힣]/.test(err.message ?? '')) console.warn('api', res.status, code); // 숨긴 까닭은 개발용으로만 남긴다 (주소·내용은 남기지 않음)
+        throw new ApiFailure({ code, message: off ? '업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.' : /[가-힣]/.test(err.message ?? '') ? err.message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.', status: res.status, retryAfterMs: Number(res.headers.get('Retry-After') ?? 0) * 1000 || undefined });
       } catch (e) {
         if (e instanceof ApiFailure) throw e; // 서버가 답한 오류는 재시도하지 않음
         lastErr = e; // 네트워크 오류: 같은 멱등키로 재시도

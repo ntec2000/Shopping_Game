@@ -54,7 +54,7 @@ export function validPlus(e: TEvent): boolean {
   if (c.msgtype === 'm.location') return text(c.geo_uri, 150) && readLocation(c) !== null;
   if (c.msgtype === 'm.audio') { const info = obj(c.info); return mxc(c.url) && num(info.duration, 1, VOICE_MAX_MS) && integer(info.size, 1, 20_000_000) && text(info.mimetype, 80) && /^audio\/(ogg|webm|mp4|mpeg|wav)(?:;.*)?$/.test(info.mimetype); }
   if (c.msgtype === NOTE) return text(c.body, 2100) && text(obj(c[NOTE]).title, 50);
-  if (EMOJI_KEY in c) return EMOJI.some((x) => x === c.body) && c[EMOJI_KEY] === true;
+  if (EMOJI_KEY in c) return c[EMOJI_KEY] === true ? EMOJI.some((x) => x === c.body) : integer(c[EMOJI_KEY], 0, 99) && text(c.body, 12); // 숫자면 움직이는 이모지 번호
   return false;
 }
 export const roomEvents = (r: Room) => [...r.msgs.map(asEvent), ...r.extra].filter(validPlus).sort((a, b) => a.origin_server_ts - b.origin_server_ts || a.event_id.localeCompare(b.event_id));
@@ -224,7 +224,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const stickers = async () => {
     const { c } = current(), x = await import('./emoticon.ts'), d = await import('./emoticon-data.ts');
-    x.pickEmoticon(c, (s, n) => send(d.emoContent(s, n)), (close) => h('div', { class: 'room-plus-emoji' }, ...[...new Set([...recentEmoji(c), ...EMOJI])].map((emoji) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); close(); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); }))));
+    x.pickEmoticon(c, (s, n) => send(d.emoContent(s, n)), (close) => h('div', { class: 'room-plus-emoji' }, ...[...new Set([...recentEmoji(c), ...EMOJI])].map((emoji) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); close(); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); }))), (i, glyph) => send({ msgtype: 'm.text', body: glyph, [EMOJI_KEY]: i }));
   };
   const open = async () => {
     const { c, r } = current();
@@ -270,6 +270,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
     else if (SCORE in content && 'duel' in obj(content[SCORE])) return duelCard(c, r, e, evs);
     else if (SCORE in content) { const v = obj(content[SCORE]); box.append(h('p', {}, `${DUELS.find(([g]) => g === v.game)?.[2] ?? v.game} · ${v.score}점 (공유된 점수)`)); }
     else if (content[EMOJI_KEY] === true) box.append(h('p', { class: 'room-plus-big' }, raw(content.body as string)));
+    else if (typeof content[EMOJI_KEY] === 'number') { const i = content[EMOJI_KEY] as number; box.append(h('img', { class: 'room-plus-anim', src: `./emoji-anim/${String(i).padStart(2, '0')}.webp`, alt: content.body as string, width: 120, height: 120 })); }
     else if (TOGETHER in content) {
       const value = obj(content[TOGETHER]), state = togetherState(evs, value.roundId as number, Date.now());
       if (value.action !== 'start') return h('p', {}, value.action === 'join' ? '함께 깎기 참여' : '함께 깎기 취소');

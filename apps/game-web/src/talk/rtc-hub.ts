@@ -14,6 +14,8 @@ async function turnOf(c: MatrixClient) {
   let v: TurnInfo | null = null; try { v = await c.turn(); } catch (e) { if (!(e instanceof MatrixError)) throw e; } // 중계를 켜지 않은 서버
   turn = { at: Date.now(), c, v: iceServers(v).length ? v : null }; return turn.v;
 }
+/** 마지막으로 본 서버에 통화 중계가 없었는지 (실패 안내에 까닭을 붙인다) */
+export const noRelay = () => !!turn && !turn.v;
 export const directOn = () => { try { return localStorage.getItem(DIRECT) === '1'; } catch { return false; } };
 export const setDirect = (on: boolean) => { try { if (on) localStorage.setItem(DIRECT, '1'); else localStorage.removeItem(DIRECT); } catch { /* 이번만 */ } };
 let once = false;

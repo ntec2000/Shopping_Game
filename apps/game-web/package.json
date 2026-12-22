@@ -11,6 +11,12 @@
     "test": "node --test --test-reporter=dot test/*.test.ts"
   },
   "dependencies": {
+    "@dicebear/core": "^9.4.3",
+    "@dicebear/lorelei": "^9.4.3",
+    "@dicebear/notionists": "^9.4.3",
+    "@dicebear/open-peeps": "^9.4.3",
+    "@dicebear/pixel-art": "^9.4.3",
+    "@dicebear/thumbs": "^9.4.3",
     "@matrix-org/matrix-sdk-crypto-wasm": "19.3.1",
     "@shopping-game/engine": "workspace:*",
     "chess.js": "^1.4.0",

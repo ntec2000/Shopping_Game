@@ -18,7 +18,7 @@ export function clipButton(itemId: string, name: string) {
 export function goalsPage(): Page {
   const el = h('div', { class: 'goals' });
   if (!featureOn('goals')) {
-    set(el, h('p', { class: 'notice' }, '지금은 쉬고 있는 기능이에요.'));
+    set(el, h('p', { class: 'notice' }, '업데이트 중이에요.'));
     return { el, title: '목표 모으기' };
   }
   let tab = 'daily', gone = false, version = 0;

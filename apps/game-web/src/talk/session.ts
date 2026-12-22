@@ -125,6 +125,7 @@ export const message = (e: unknown) => e instanceof KitError || (e instanceof Er
   : e.code === 'M_USER_SUSPENDED' ? '가입 확인이 아직 끝나지 않았어요. 앱을 닫았다 다시 열어 주세요. 계속되면 초대 코드를 넣었는지 확인하거나 고객센터에 알려 주세요.'
   : e.code === 'M_LIMIT_EXCEEDED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.'
   : e.code === 'M_TOO_LARGE' ? '파일이 너무 커요.'
+  : e.code === 'M_UNRECOGNIZED' || e.status === 501 ? '업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.' // 서버에 아직 없는 기능
   : e.status === 0 ? e.message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 /** 로그인하기 전에도 약관을 읽을 수 있게 */
@@ -181,7 +182,7 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
 const faces = new Map<string, string | Promise<string>>();
 export function avatar(name: string, mxc?: string, key = name) {
   let n = 0; for (const x of key) n = (n * 31 + x.codePointAt(0)!) >>> 0; // 사람마다 늘 같은 색
-  const el = h('span', { class: 'talk-av', 'data-tone': n % 6, 'aria-hidden': 'true' }, key.startsWith('@') ? h('img', { class: 'talk-av__logo', src: './icon-192.png', alt: '' }) : [...name][0]?.toUpperCase() ?? '?'); // 사진이 없는 회원은 까까바 로고, 방과 가게는 첫 글자
+  const who = key.startsWith('@'), el = h('span', { class: who ? 'talk-av talk-av--auto' : 'talk-av', 'data-tone': n % 6, 'data-f': who ? (n >>> 3) % 4 : undefined, 'aria-hidden': 'true' }, who ? null : [...name][0]?.toUpperCase() ?? '?'); // 사진이 없는 회원은 아이디로 늘 같은 얼굴(talk.css가 그림, 기기 밖으로 나가는 것 없음), 방과 가게는 첫 글자
   if (!mxc || !client) return el;
   const put = (src: string) => el.replaceChildren(h('img', { src, alt: '' }));
   let f = faces.get(mxc);

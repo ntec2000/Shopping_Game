@@ -178,8 +178,8 @@ function resolve(hash: string): [string, Page] {
 }
 
 /** 관리자가 끈 기능에 들어왔을 때 */
-const offPage = (): Page => ({ title: '잠시 쉬는 중', el: h('section', { class: 'empty-state' },
-  h('p', { class: 'empty-state__title' }, '지금은 쉬고 있는 기능이에요'), h('p', {}, '다른 게임을 즐겨 보세요.'), h('a', { class: 'btn', href: '#/' }, '홈으로')) });
+const offPage = (): Page => ({ title: '업데이트 중', el: h('section', { class: 'empty-state' },
+  h('p', { class: 'empty-state__title' }, '업데이트 중이에요'), h('p', {}, '조금 뒤에 다시 이용해 주세요.'), h('a', { class: 'btn', href: '#/' }, '홈으로')) });
 
 let talk: typeof import('./talk/session.ts') | null = null, turn = 0;
 const JOINED = 'kkb-joined', joinedAs = () => `${talk?.client?.session.userId} ${TERMS_V}`;

@@ -23,7 +23,7 @@ export interface GoalsMockContext {
 }
 const no = (status: number, code: string, message: string): never => { throw Object.assign(new Error(message), { status, code }); };
 export function goalsMock(c: GoalsMockContext, method: string, path: string, body: Record<string, unknown> = {}): GoalsDaily | GoalsTeam | GoalsClips | { credited: number } | { ok: boolean } {
-  if (!c.enabled) return no(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
+  if (!c.enabled) return no(403, 'FEATURE_OFF', '업데이트 중이에요');
   const p = goalPeriod(c.now), s = c.state;
   const only = (keys: string[]) => { if (Object.keys(body).some((k) => !keys.includes(k))) no(422, 'UNKNOWN_FIELD', '입력 내용을 확인해 주세요'); };
   const daily = (): GoalsDaily => {

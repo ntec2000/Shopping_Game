@@ -1,0 +1,42 @@
+/** 프로필 음악 고르기: 분류, 찾기, 즐겨찾기, 미리 듣기. 곡마다 만든 사람과 라이선스를 보여 준다 */
+import './profile-home.css';
+import { h, set, toast } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { now, play, SONGS, stop, TRACKS } from '../ui/music.ts';
+
+const FAV = 'kkb-song-fav';
+const favs = (): string[] => { try { const v = JSON.parse(localStorage.getItem(FAV) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const LIC: Record<string, string> = { pd: '퍼블릭 도메인', cc0: 'CC0', by: 'CC BY' };
+
+export function pickSong(cur: string | undefined, done: (id: string | null) => void) {
+  const all = [...Object.entries(SONGS).map(([id, s]) => ({ id, n: s.n, cat: s.cat, sub: `${s.by} · ${LIC[s.lic] ?? s.lic}`, src: s.src })), ...Object.entries(TRACKS).map(([id, t]) => ({ id, n: t.name, cat: '앱이 만든 소리', sub: t.note, src: '' }))];
+  const cats = ['즐겨찾기', ...new Set(all.map((x) => x.cat))];
+  let cat = cats[1]!, fav = favs();
+  const q = h('input', { class: 'inp', type: 'search', placeholder: '곡 이름이나 만든 사람', 'aria-label': '음악 찾기' }), tabs = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '분류' }), list = h('ul', { class: 'song-list' });
+  const draw = () => {
+    const v = q.value.trim().toLowerCase();
+    set(tabs, ...cats.map((c) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(c === cat && !v), onclick: () => { cat = c; q.value = ''; draw(); } }, c)));
+    const rows = all.filter((x) => v ? (x.n + x.sub).toLowerCase().includes(v) : cat === '즐겨찾기' ? fav.includes(x.id) : x.cat === cat);
+    set(list, ...rows.map((x) => h('li', { class: x.id === cur ? 'is-now' : undefined },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': `${x.n} 미리 듣기`, 'aria-pressed': String(now() === x.id), onclick: () => { if (now() === x.id) stop(); else void play(x.id).catch(() => toast('이 브라우저에서는 소리를 낼 수 없어요.', 'err')); setTimeout(draw, 300); } }, now() === x.id ? '■' : '▶'),
+      h('span', { class: 'song-list__t' }, h('b', {}, x.n), h('small', {}, x.sub, ...(x.src ? [' · ', h('a', { href: x.src, target: '_blank', rel: 'noopener noreferrer' }, '출처')] : []))),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': `${x.n} 즐겨찾기`, 'aria-pressed': String(fav.includes(x.id)), onclick: () => { fav = fav.includes(x.id) ? fav.filter((y) => y !== x.id) : [...fav, x.id]; try { localStorage.setItem(FAV, JSON.stringify(fav)); } catch { /* 이번만 */ } draw(); } }, fav.includes(x.id) ? '★' : '☆'),
+      h('button', { class: 'btn btn--sm', type: 'button', onclick: () => { stop(); m.close(); done(x.id); } }, '고르기'))),
+      rows.length ? null : h('li', { class: 'muted' }, cat === '즐겨찾기' && !v ? '☆를 누르면 여기에 모여요.' : '찾는 곡이 없어요.'));
+  };
+  q.addEventListener('input', draw);
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '프로필 음악'), q, tabs, list, h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { stop(); m.close(); done(null); } }, '음악 없애기')), { label: '프로필 음악', onClose: () => { if (now()) stop(); } }); // 닫으면 미리 듣기를 멈춘다
+  draw();
+}
+
+/** 설정 > 앱 관리 > 그림·음악 출처: 가져다 쓴 그림과 음악의 만든 사람과 라이선스 */
+export async function openCredits() {
+  const link = (t: string, href: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, t);
+  const bg = await fetch('./bg-photos/credits.json').then((r) => r.json() as Promise<{ title: string; by: string; license: string; page: string }[]>).catch(() => []);
+  const sec = (title: string, ...rows: (string | Node)[][]) => h('section', {}, h('h3', {}, title), h('ul', { class: 'credit-list' }, ...rows.map((r) => h('li', {}, ...r))));
+  openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '그림·음악 출처'),
+    sec('움직이는 이모지', ['Microsoft Fluent Emoji Animated · MIT License · ', link('GitHub', 'https://github.com/microsoft/fluentui-emoji-animated')]),
+    sec('그림 스타일 아바타', ['DiceBear (코드 MIT) · ', link('dicebear.com', 'https://www.dicebear.com')], ['Notionists (Zoish), Lorelei (Lisa Wischofsky), Open Peeps (Pablo Stanley), Pixel Art·Thumbs (DiceBear) · CC0 1.0']),
+    sec('배경 사진', ...bg.map((x) => [`${x.title || '제목 없음'} · ${x.by || '작가 미상'} · ${x.license === 'pdm' ? '퍼블릭 도메인' : 'CC0'} · `, link('원본', x.page)])),
+    sec('프로필 음악', ...Object.values(SONGS).map((s) => [`${s.n} · ${s.by} · ${LIC[s.lic] ?? s.lic}${s.lic === 'by' ? ' 4.0' : ''} · `, link('출처', s.src)]))), { label: '그림·음악 출처' });
+}

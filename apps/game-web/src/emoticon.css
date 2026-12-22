@@ -14,3 +14,8 @@
   .emo--hop { animation: emo-hop .5s ease-in-out 3; } .emo--sway { animation: emo-sway .9s ease-in-out 2; } .emo--shake { animation: emo-shake .16s linear 7; } .emo--pop { animation: emo-pop .5s ease-out 2; }
   @keyframes emo-hop { 50% { transform: translateY(-10%) scale(.98, 1.04); } } @keyframes emo-sway { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } } @keyframes emo-shake { 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } } @keyframes emo-pop { 40% { transform: scale(1.14); } }
 }
+.emo-kao { display: grid; gap: 12px; }
+.emo-kao h3 { margin: 0 0 6px; font-size: .9375rem; color: var(--ink-2); }
+.emo-kao div { display: flex; flex-wrap: wrap; gap: 6px; }
+.emo-kao button { min-height: 44px; min-width: 44px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); font: inherit; cursor: pointer; }
+.emo-anim { width: 56px; height: 56px; }
