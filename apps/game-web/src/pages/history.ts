@@ -2,7 +2,7 @@ import { api } from '../api/index.ts';
 import { fmtNum, h, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
-import { monthlyTotals } from '../market/rules.ts';
+import { bySource, monthlyTotals } from '../market/rules.ts';
 
 const dt = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -21,6 +21,8 @@ export function historyPage(): Page {
             h('span', {}, h('b', {}, r.reason), h('br', {}), h('small', { class: 'num' }, dt.format(new Date(r.at)))),
             h('span', { class: `num ${r.amount >= 0 ? 'plus' : 'minus'}` }, `${r.amount >= 0 ? '+' : ''}${fmtNum(r.amount)}P`))))
             : h('div', { class: 'empty' }, h('h2', {}, '아직 적립 내역이 없어요'), h('p', {}, '오늘의 미션부터 시작해 보세요.'), h('a', { class: 'btn', href: '#/' }, '미션 보러 가기'))),
+        (() => { const src = bySource(rows, Date.now()); return src.total ? h('section', { class: 'sheet', 'aria-labelledby': 'src' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'src' }, '모은 곳'), h('span', { class: 'muted' }, '최근 30일')),
+          h('ul', { class: 'src-bars' }, ...src.list.map((x) => { const bar = h('i', {}); bar.style.width = `${Math.max(2, x.pct)}%`; return h('li', {}, h('span', {}, h('b', {}, x.name), h('small', { class: 'num' }, `${fmtNum(x.sum)}P · ${x.pct}%`)), h('span', { class: 'src-bar', 'aria-hidden': 'true' }, bar)); }))) : ''; })(),
         h('section', { class: 'sheet', 'aria-labelledby': 'terms' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'terms' }, '이용 조건')),
           h('ul', { class: 'how' },

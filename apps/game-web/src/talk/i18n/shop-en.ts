@@ -9857,4 +9857,6 @@ export const shopEn: Record<string, string> = {
   "내 값으로 저장했어요.": "Saved as my settings.",
   "내 값 저장": "Save my settings",
   "저장한 값 쓰기": "Use saved settings",
+  "모은 곳": "Where points came from",
+  "최근 30일": "Last 30 days",
 };

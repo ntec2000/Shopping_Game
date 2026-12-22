@@ -10693,4 +10693,6 @@ export const shopFil: Record<string, string> = {
   "내 값으로 저장했어요.": "Na-save bilang sarili kong setting.",
   "내 값 저장": "I-save ang setting ko",
   "저장한 값 쓰기": "Gamitin ang na-save na setting",
+  "모은 곳": "Pinagmulan ng puntos",
+  "최근 30일": "Nakaraang 30 araw",
 };

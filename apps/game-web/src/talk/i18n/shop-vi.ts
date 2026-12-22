@@ -10693,4 +10693,6 @@ export const shopVi: Record<string, string> = {
   "내 값으로 저장했어요.": "Đã lưu thành giá trị của tôi.",
   "내 값 저장": "Lưu giá trị của tôi",
   "저장한 값 쓰기": "Dùng giá trị đã lưu",
+  "모은 곳": "Nguồn điểm",
+  "최근 30일": "30 ngày qua",
 };

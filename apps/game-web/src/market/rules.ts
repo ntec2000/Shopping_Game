@@ -27,3 +27,10 @@ export function monthlyTotals(rows: { at: string; amount: number }[]) {
   }
   return [...m].map(([month, v]) => ({ month, ...v }));
 }
+/** 모은 곳: 최근 days일 동안 받은 포인트를 사유별로 묶는다(사유 뒤의 자세한 말은 뗀다). 큰 순서로 top개, 나머지는 '그 밖' */
+export function bySource(rows: readonly { at: string; amount: number; reason: string }[], now: number, days = 30, top = 5) {
+  const m = new Map<string, number>(), from = now - days * 86_400_000;
+  for (const r of rows) if (r.amount > 0 && Date.parse(r.at) >= from) { const k = r.reason.split(/\s*[·:(\[]/)[0]!.trim() || '기타'; m.set(k, (m.get(k) ?? 0) + r.amount); }
+  const all = [...m].sort((a, b) => b[1] - a[1]), total = all.reduce((a, x) => a + x[1], 0), rest = all.slice(top).reduce((a, x) => a + x[1], 0);
+  return { total, list: [...all.slice(0, top), ...(rest ? [['그 밖', rest] as [string, number]] : [])].map(([name, sum]) => ({ name, sum, pct: total ? Math.round(sum / total * 100) : 0 })) };
+}
