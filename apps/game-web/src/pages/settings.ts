@@ -15,7 +15,7 @@ import { pushOn, togglePush } from '../talk/push.ts';
 import { actBtn, avatar, end, message, paint, shortId, talkPage } from '../talk/session.ts';
 import { SUMMON } from '../talk/summon-data.ts';
 import { playVoice, setVoice, voiceOn } from '../talk/voice.ts';
-import { lastSync, MINE, mineColor, namesOn, readTheme, resetTheme, setMine, setNames, setTheme, THEMES } from '../talk/own-data.ts';
+import { lastSync, MINE, mineColor, namesOn, readTheme, resetTheme, setMine, setNames, setTheme, THEME_GROUPS, THEMES } from '../talk/own-data.ts';
 
 const icLock = icon('M6 11h12v9H6z', 'M9 11V8a3 3 0 0 1 6 0v3'), icCloud = icon('M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z'), icDisk = icon('M4 5h16v6H4z', 'M4 13h16v6H4z', 'M7 8h0', 'M7 16h0'),
   icSun = icon('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M12 3v2', 'M12 19v2', 'M3 12h2', 'M19 12h2', 'M5.5 5.5L7 7', 'M17 17l1.5 1.5', 'M18.5 5.5L17 7', 'M7 17l-1.5 1.5'), icBrush = icon('M6 11h12v9H6z', 'M10 11V5a2 2 0 0 1 4 0v6', 'M10 20v-3', 'M14 20v-3'),
@@ -70,13 +70,27 @@ export function settingsPage() {
       flip('경매 긴급 호출 알림', '친구가 경매로 부르면 알려 드려요. 꺼도 카드는 대화방에 남아요.', c.account.get(SUMMON)?.off !== true, (on) => c.setAccount(SUMMON, { ...c.account.get(SUMMON), off: !on })));
     const chats = () => sheet('채팅', note('대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.'), menuRow('답장 조언과 개인정보 동의', go('#/my-info')), menuRow('달력과 약속', go('#/calendar')));
     const look = () => sheet('화면', menuRow('쉬운 화면 (큰 글자)', go('#/simple')), menuRow('앱처럼 쓰기 (아이콘, 알림, 연락처)', async () => (await import('../talk/app-setup.ts')).openAppSetup(c)), menuRow('흐르는 소식 고르기', go('#/ticker')));
-    const theme = () => { const box = h('div', { class: 'set-colors', role: 'radiogroup', 'aria-label': '내 말풍선 색' }), show = h('p', { class: 'set-bubble' }, '안녕하세요! 이 색으로 보여요.');
-      const draw = () => set(box, ...Object.entries(MINE).map(([k, [name, bg]]) => { const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(mineColor() === k), 'aria-label': name, onclick: () => { setMine(k); draw(); } }); b.style.background = bg; return b; })); draw();
-      const [b0, a0] = readTheme(), bg = h('input', { type: 'color', value: b0 || THEMES.basic![1], 'aria-label': '바탕색' }), ac = h('input', { type: 'color', value: a0 || THEMES.basic![2], 'aria-label': '강조색' });
-      const pick = (b: string, a: string) => { try { setTheme(b, a); bg.value = b; ac.value = a; toast('색을 바꿨어요.'); } catch (e) { toast(message(e), 'err'); } };
-      const presets = h('div', { class: 'set-themes' }, ...Object.values(THEMES).map(([name, b, a]) => { const x = h('button', { type: 'button', 'aria-label': name, title: name, onclick: () => pick(b, a) }, h('span', {}), h('small', {}, name)); x.style.setProperty('--b', b); x.style.setProperty('--a', a); return x; }));
-      sheet('테마', head('앱 색 조합'), presets, h('div', { class: 'set-own' }, h('label', {}, bg, h('span', {}, '바탕색')), h('label', {}, ac, h('span', {}, '강조색 (단추)')), actBtn('이 색으로', 'btn--sm', async () => pick(bg.value, ac.value)), actBtn('기본으로', 'btn--sm btn--ghost', async () => { resetTheme(); bg.value = THEMES.basic![1]; ac.value = THEMES.basic![2]; toast('기본 색으로 돌렸어요.'); })),
-        note('글자색은 고른 색에 맞춰 검정이나 흰색으로 저절로 바뀌어요. 바탕은 밝은 색만 고를 수 있어요.'), head('내 말풍선 색'), show, box, note('이 기기에서만 바뀌어요. 다른 사람에게는 그대로 보여요.')); };
+    const theme = () => {
+      const [b0, a0] = readTheme(), mine0 = mineColor();
+      const color = (v: string, label: string) => h('input', { type: 'color', value: v, 'aria-label': label }) as HTMLInputElement;
+      const bg = color(b0 || THEMES.basic![1], '바탕색'), ac = color(a0 || THEMES.basic![2], '대표색'), bub = color(/^#/.test(mine0) ? mine0 : MINE[mine0]?.[1] ?? MINE.lime![1], '내 말풍선 색');
+      // 미리 보기: 지금 고른 색이 앱에 바로 칠해지고, 여기서도 한눈에 보인다
+      const preview = h('div', { class: 'set-preview', 'aria-hidden': 'true' }, h('div', { class: 'set-preview__bar' }, h('b', {}, '까까바톡'), h('span', { class: 'set-preview__pill' }, '417P')),
+        h('p', { class: 'set-preview__other' }, '오늘 저녁 뭐 먹을까?'), h('p', { class: 'set-preview__mine' }, '떡볶이 어때요'), h('span', { class: 'set-preview__btn' }, '보내기'));
+      const swatches: HTMLButtonElement[] = [];
+      const mark = () => { const [b, a] = readTheme(); swatches.forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.b === b && x.dataset.a === a) || (!b && x.dataset.k === 'basic')))); };
+      const apply = (b: string, a: string, quiet = false) => { try { const got = setTheme(b, a); bg.value = got; ac.value = a; mark(); if (got !== b.toLowerCase()) toast('바탕이 어두워 글자가 잘 보이게 조금 밝혔어요.'); else if (!quiet) toast('색을 바꿨어요.'); } catch (e) { toast(message(e), 'err'); } };
+      const groups = THEME_GROUPS.map(([g, keys]) => h('div', { class: 'set-tgroup' }, head(g), h('div', { class: 'set-themes' }, ...keys.map((k) => { const [name, b, a] = THEMES[k]!;
+        const x = h('button', { type: 'button', 'aria-label': name, 'aria-pressed': 'false', 'data-k': k, 'data-b': b, 'data-a': a, onclick: () => apply(b, a) }, h('span', {}), h('small', {}, name)) as HTMLButtonElement;
+        x.style.setProperty('--b', b); x.style.setProperty('--a', a); swatches.push(x); return x; }))));
+      let wait = 0; const live = () => { clearTimeout(wait); wait = window.setTimeout(() => apply(bg.value, ac.value, true), 120); };
+      bg.addEventListener('input', live); ac.addEventListener('input', live); bub.addEventListener('input', () => setMine(bub.value));
+      mark();
+      return sheet('테마', preview, ...groups, head('내 색 만들기'),
+        h('div', { class: 'set-own' }, h('label', {}, ac, h('span', {}, '대표색')), h('label', {}, bg, h('span', {}, '바탕')), h('label', {}, bub, h('span', {}, '내 말풍선'))),
+        note('고르는 대로 바로 바뀌어요. 글자색은 고른 색에 맞춰 검정이나 흰색으로 저절로 바뀌고, 너무 어두운 바탕은 글자가 보이게 조금 밝혀요.'),
+        actBtn('처음 색으로 되돌리기', 'btn--block btn--ghost', async () => { resetTheme(); setMine('lime'); bg.value = THEMES.basic![1]; ac.value = THEMES.basic![2]; bub.value = MINE.lime![1]; mark(); toast('처음 색으로 돌렸어요.'); }),
+        note('이 기기에서만 바뀌어요. 다른 사람에게는 그대로 보여요.')); };
     const data = async () => { const e = await navigator.storage?.estimate?.().catch(() => null), mb = (n = 0) => `${(n / 1_048_576).toFixed(1)}MB`, used = h('b', { class: 'num' }, raw(mb(e?.usage)));
       sheet('데이터와 저장 공간', h('p', {}, '이 기기에서 쓰는 공간 ', used), actBtn('임시 파일 지우기', 'btn--ghost btn--block', async () => { for (const k of await caches.keys()) if (k !== 'kkb-set') await caches.delete(k); const x = await navigator.storage?.estimate?.(); set(used, raw(mb(x?.usage))); toast('임시 파일을 지웠어요. 대화와 사진은 서버에 그대로 있어요.'); }), note('대화와 사진은 지워지지 않아요. 앱을 다시 열면 필요한 파일을 새로 받아요.')); };
     const backup = () => sheet('백업', menuRow('비밀 대화 열쇠 보관', async () => (await import('../talk/secret-ui.ts')).openKeybox(c)), menuRow('내 기록 백업 파일', go('#/namecards')), note('보통 대화는 서버에 남아 있어서 다시 로그인하면 그대로 보여요. 비밀 대화는 열쇠를 보관해야 다른 기기에서 볼 수 있어요. 대화 한 방을 글 파일로 받으려면 그 대화방의 메뉴에서 내보내기를 누르세요.'));

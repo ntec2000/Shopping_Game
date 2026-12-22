@@ -339,3 +339,13 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .vv__side { position: absolute; top: 50%; width: 44px; height: 64px; margin-top: -32px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .12); color: #fff; font-size: 2rem; cursor: pointer; }
 .vv__side--l { left: 6px; } .vv__side--r { right: 6px; }
 .vv__b:focus-visible, .vv__side:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+/* 테마 미리 보기: 지금 칠해진 변수로 그린 작은 앱 */
+.set-preview { display: grid; gap: 8px; padding: 12px; margin-bottom: 8px; border-radius: 18px; background: var(--theme-bg, var(--bg)); border: 1px solid var(--line); }
+.set-preview__bar { display: flex; align-items: center; justify-content: space-between; } .set-preview__bar b { font-weight: 800; }
+.set-preview__pill { padding: 2px 10px; border-radius: 999px; background: var(--lime-wash); color: var(--ink); font-size: .8125rem; font-weight: 700; }
+.set-preview p { margin: 0; max-width: 75%; padding: 8px 12px; border-radius: 16px; font-size: .875rem; }
+.set-preview__other { background: var(--surface); color: var(--ink); } .set-preview__mine { justify-self: end; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); }
+.set-preview__btn { justify-self: stretch; text-align: center; padding: 10px; border-radius: 14px; background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.set-themes button[aria-pressed='true'] span { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
+.set-tgroup + .set-tgroup { margin-top: 4px; }
+.set-tgroup .set-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 묶음마다 6개라 3칸 두 줄로 */

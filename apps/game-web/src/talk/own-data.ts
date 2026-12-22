@@ -30,12 +30,22 @@ export const lastSync = (user: string) => { try { return Number(localStorage.get
 export const namesOn = () => { try { return localStorage.getItem('kkb-names') !== '0'; } catch { return true; } }, setNames = (on: boolean) => localStorage.setItem('kkb-names', on ? '1' : '0');
 /** 내 말풍선 색: 이름, 바탕, 글자 */
 export const MINE: Record<string, [string, string, string]> = { lime: ['기본', '#d8f34e', '#101010'], bright: ['라임', '#d7ff3e', '#1c2400'], yellow: ['노랑', '#ffe45c', '#2b2300'], mint: ['민트', '#a8f0dc', '#06382c'], sky: ['하늘', '#bfe0ff', '#0b2c4a'], pink: ['분홍', '#ffd0df', '#4a1026'], purple: ['보라', '#6b45d6', '#ffffff'] };
-export const mineColor = () => { try { const k = localStorage.getItem('kkb-mine') ?? ''; return Object.hasOwn(MINE, k) ? k : 'lime'; } catch { return 'lime'; } };
-export function useMine() { const k = mineColor(), s = document.documentElement.style; if (k === 'lime') { s.removeProperty('--mine'); s.removeProperty('--mine-ink'); } else { s.setProperty('--mine', MINE[k]![1]); s.setProperty('--mine-ink', MINE[k]![2]); } }
-export const setMine = (k: string) => { localStorage.setItem('kkb-mine', k); useMine(); };
+/** 고른 말풍선: MINE의 이름이거나 내가 만든 색(#rrggbb) */
+export const mineColor = () => { try { const k = localStorage.getItem('kkb-mine') ?? ''; return Object.hasOwn(MINE, k) || HEX.test(k) ? k : 'lime'; } catch { return 'lime'; } };
+export function useMine() { const k = mineColor(), s = document.documentElement.style; if (k === 'lime') { s.removeProperty('--mine'); s.removeProperty('--mine-ink'); return; } const [bg, ink] = HEX.test(k) ? [k, inkOn(k)] : [MINE[k]![1], MINE[k]![2]]; s.setProperty('--mine', bg); s.setProperty('--mine-ink', ink); }
+export const setMine = (k: string) => { if (!Object.hasOwn(MINE, k) && !HEX.test(k)) return; localStorage.setItem('kkb-mine', k); useMine(); };
 
 /** 앱 색 테마: 바탕색과 강조색(단추, 연두 자리). 글자색은 바탕에 맞춰 검정이나 흰색으로 저절로 정한다 */
-export const THEMES: Record<string, [string, string, string]> = { basic: ['기본 (흰 바탕, 연두)', '#f4f4f1', '#d8f34e'], white: ['하양과 검정', '#ffffff', '#1b1b1e'], sky: ['하늘', '#eef6ff', '#7cc4ff'], peach: ['복숭아', '#fff4ee', '#ffb38a'], mint: ['민트', '#effbf6', '#6fe0b8'], grape: ['포도', '#f5f1ff', '#7c5ce6'], lemon: ['레몬', '#fffbe6', '#ffd43b'], rose: ['장미', '#fff1f4', '#f0547a'] };
+export const THEMES: Record<string, [string, string, string]> = {
+  basic: ['기본', '#f4f4f1', '#d8f34e'], white: ['하양과 검정', '#ffffff', '#1b1b1e'], lemon: ['레몬', '#fffbe6', '#ffd43b'], orange: ['오렌지', '#fff6ee', '#ff9f43'], rose: ['장미', '#fff1f4', '#f0547a'], sky: ['하늘', '#eef6ff', '#7cc4ff'],
+  ink: ['먹색', '#f4f4f1', '#101010'], forest: ['짙은 숲', '#f3f6f1', '#1f6f43'], wine: ['와인', '#fbf4f4', '#7a1f2b'], choco: ['초콜릿', '#f8f4f0', '#5a3a22'], teal: ['청록', '#f0f7f7', '#0f6e6e'], plum: ['자두', '#f7f2f7', '#6b2a5e'],
+  mint: ['민트', '#effbf6', '#6fe0b8'], peach: ['복숭아', '#fff4ee', '#ffb38a'], lilac: ['라벤더', '#f6f3ff', '#b9a6ff'], candy: ['솜사탕', '#fff3f8', '#ffb3d1'], baby: ['아기 하늘', '#f1f8ff', '#a7d3ff'], butter: ['버터', '#fffbea', '#ffe08a'],
+  spring: ['봄 벚꽃', '#fff5f7', '#ff8fab'], summer: ['여름 바다', '#effaff', '#25b4e8'], autumn: ['가을 단풍', '#fff6ef', '#e8742a'], winter: ['겨울 눈', '#f5f8fb', '#7a9cc6'], xmas: ['크리스마스', '#f7faf5', '#d63a3a'], newyear: ['설날', '#fdf8f1', '#c8102e'],
+  woods: ['숲속', '#f2f7f0', '#5bb36a'], sand: ['모래', '#faf6ef', '#d6a65c'], moss: ['이끼', '#f4f6ee', '#8aa83b'], ocean: ['바다', '#eef8fa', '#3aa6b9'], sunset: ['노을', '#fff4ee', '#ff7a59'], grape: ['포도', '#f5f1ff', '#7c5ce6'],
+};
+/** 테마 묶음(화면에서 이 순서로 보인다) */
+export const THEME_GROUPS: [string, string[]][] = [['밝은', ['basic', 'white', 'lemon', 'orange', 'rose', 'sky']], ['진한', ['ink', 'forest', 'wine', 'choco', 'teal', 'plum']], ['파스텔', ['mint', 'peach', 'lilac', 'candy', 'baby', 'butter']],
+  ['계절', ['spring', 'summer', 'autumn', 'winter', 'xmas', 'newyear']], ['자연', ['woods', 'sand', 'moss', 'ocean', 'sunset', 'grape']]];
 const HEX = /^#[0-9a-f]{6}$/i;
 /** 밝기 0~1 (WCAG 상대 휘도) */
 export const lum = (hex: string) => { const c = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!; };
@@ -51,5 +61,13 @@ export function useTheme() {
   s.setProperty('--lime-ink', readableOnWhite(ac) ? ac : '#101010'); s.setProperty('--lime-wash', `color-mix(in srgb, ${ac} 22%, #fff)`);
 }
 /** 바탕은 밝은 색만 (카드와 글자가 흰 바탕 기준이라 어두우면 안 보인다) */
-export const setTheme = (bg: string, ac: string) => { if (!HEX.test(bg) || !HEX.test(ac)) throw new Error('색을 다시 골라 주세요.'); if (lum(bg) < 0.6) throw new Error('바탕은 밝은 색만 고를 수 있어요. 글자가 안 보이게 돼요.'); localStorage.setItem('kkb-theme', JSON.stringify([bg, ac])); useTheme(); };
+/** 바탕이 어두우면 흰색을 섞어 밝게 한다(카드와 글자가 흰 바탕 기준이라). 바꿨으면 true */
+export function brighten(hex: string): [string, boolean] {
+  if (!HEX.test(hex) || lum(hex) >= 0.6) return [hex, false];
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  for (let k = 0.1; k <= 1; k += 0.05) { const m = '#' + c.map((v) => Math.round(v + (255 - v) * k).toString(16).padStart(2, '0')).join(''); if (lum(m) >= 0.6) return [m, true]; }
+  return ['#ffffff', true];
+}
+/** 저장하고 바로 칠한다. 어두운 바탕은 저절로 밝게 고쳐 저장하고, 고친 바탕을 돌려준다 */
+export const setTheme = (bg: string, ac: string): string => { if (!HEX.test(bg) || !HEX.test(ac)) throw new Error('색을 다시 골라 주세요.'); const [b] = brighten(bg); localStorage.setItem('kkb-theme', JSON.stringify([b, ac])); useTheme(); return b; };
 export const resetTheme = () => { localStorage.removeItem('kkb-theme'); useTheme(); };

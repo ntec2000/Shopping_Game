@@ -6,10 +6,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LIMIT = { css: 1099, ts: 390 };
+const LIMIT = { css: 1099, ts: 357 }; // own-data.ts(테마·말풍선 색 목록)는 색을 모아 두는 곳이라 세지 않는다
 function count(dir: string, ext: string, re: RegExp): number {
   let n = 0;
-  for (const f of readdirSync(dir)) { const q = join(dir, f); if (statSync(q).isDirectory()) n += count(q, ext, re); else if (q.endsWith(ext)) n += (readFileSync(q, 'utf8').match(re) ?? []).length; }
+  for (const f of readdirSync(dir)) { const q = join(dir, f); if (statSync(q).isDirectory()) n += count(q, ext, re); else if (q.endsWith(ext) && !q.endsWith('own-data.ts')) n += (readFileSync(q, 'utf8').match(re) ?? []).length; }
   return n;
 }
 test('직접 적은 색이 늘지 않는다', () => {
