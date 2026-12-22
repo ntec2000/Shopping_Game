@@ -131,6 +131,7 @@ function resolve(hash: string): [string, Page] {
     case '#/game': return [route, lazy('경매 게임', () => import('./pages/game-list.ts').then((x) => x.gameListPage()))];
     case '#/fraud': return [route, lazy('내 신고', () => import('./talk/fraud.ts').then((x) => x.fraudPage()))];
     case '#/quote-doc': return [route, lazy('견적서 만들기', () => import('./talk/quote-doc.ts').then((x) => x.quoteDocPage()))];
+    case '#/yut': return [route, lazy('윷놀이', () => import('./pages/yut.ts').then((x) => x.yutPage()))];
     case '#/face-play': return [route, lazy('표정 놀이방', () => import('./pages/face-play.ts').then((x) => x.facePlayPage()))];
     case '#/flea': return [route, lazy('벼룩시장', () => import('./pages/square.ts').then((x) => x.fleaPage()))];
     case '#/bid': return [route, lazy('실시간 입찰', () => import('./pages/bid.ts').then((x) => x.bidPage()))];

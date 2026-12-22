@@ -461,3 +461,17 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .fp-video { width: 100%; max-width: 360px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; transform: scaleX(-1); background: var(--ink); }
 .fp-big { font-size: 1.6rem; font-weight: 800; margin: 4px 0; min-height: 2rem; } .fp-done .fp-big { font-size: 3rem; }
 .fp-say { margin: 0; color: var(--ink-3); } .fp-done { text-align: center; display: grid; gap: 8px; }
+/* 윷놀이 */
+.yt-stage { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.yt-board { width: 100%; max-width: 340px; aspect-ratio: 1; }
+.yt-line { stroke: var(--line); stroke-width: 1.2; }
+.yt-node { fill: var(--surface); stroke: var(--ink-3); stroke-width: 1; } .yt-node.is-hint { fill: var(--lime); stroke: var(--ink); }
+.yt-pc { stroke: var(--ink); stroke-width: 1.2; } .yt-pc--0 { fill: var(--ink); } .yt-pc--1 { fill: var(--lime); }
+.yt-n { font-size: 6px; font-weight: 800; text-anchor: middle; fill: var(--surface); } .yt-pc--1 + .yt-n { fill: var(--ink); }
+.yt-tally { margin: 0; font-size: .85rem; color: var(--ink-3); white-space: pre-wrap; }
+.yt-sticks { display: flex; gap: 10px; height: 72px; align-items: center; perspective: 400px; }
+.yt-stick { width: 16px; height: 64px; border-radius: 8px; background: var(--warm); border: 2px solid var(--warm-ink); }
+.yt-stick.is-flat { background: var(--surface); }
+@media (prefers-reduced-motion: no-preference) { .yt-stick.is-toss { animation: yt-toss .6s var(--ease) both; } }
+@keyframes yt-toss { 0% { transform: translateY(0) rotateX(0); } 45% { transform: translateY(-48px) rotateX(540deg); } 100% { transform: translateY(0) rotateX(1080deg); } }
+.yt-say { margin: 0; font-weight: 600; min-height: 1.4em; } .yt-pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
