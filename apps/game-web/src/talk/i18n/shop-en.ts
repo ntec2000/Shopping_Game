@@ -9135,4 +9135,9 @@ export const shopEn: Record<string, string> = {
   "올리기 취소": "Cancel upload",
   "표지를 만들지 못했어요.": "Couldn't make the cover.",
   "영상을 읽지 못했어요.": "Couldn't read the video.",
+  "사진을 누르면 두 배로 커져요": "Tap the photo to zoom 2×",
+  "옵션 고르기": "Choose options",
+  "옵션을 모두 골라 주세요.": "Please choose all options.",
+  "{0}번째 사진 크게 보기": "View photo {0} larger",
+  "후기 {0}개": "{0} reviews",
 };

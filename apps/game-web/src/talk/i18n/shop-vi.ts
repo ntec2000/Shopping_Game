@@ -9971,4 +9971,9 @@ export const shopVi: Record<string, string> = {
   "올리기 취소": "Hủy tải lên",
   "표지를 만들지 못했어요.": "Không tạo được ảnh bìa.",
   "영상을 읽지 못했어요.": "Không đọc được video.",
+  "사진을 누르면 두 배로 커져요": "Chạm vào ảnh để phóng to 2 lần",
+  "옵션 고르기": "Chọn tùy chọn",
+  "옵션을 모두 골라 주세요.": "Hãy chọn đủ các tùy chọn.",
+  "{0}번째 사진 크게 보기": "Xem ảnh thứ {0} lớn hơn",
+  "후기 {0}개": "{0} đánh giá",
 };

@@ -9971,4 +9971,9 @@ export const shopFil: Record<string, string> = {
   "올리기 취소": "Kanselahin ang upload",
   "표지를 만들지 못했어요.": "Hindi nagawa ang cover.",
   "영상을 읽지 못했어요.": "Hindi mabasa ang video.",
+  "사진을 누르면 두 배로 커져요": "I-tap ang larawan para palakihin nang 2×",
+  "옵션 고르기": "Pumili ng opsyon",
+  "옵션을 모두 골라 주세요.": "Pakipili ang lahat ng opsyon.",
+  "{0}번째 사진 크게 보기": "Tingnan nang malaki ang larawan {0}",
+  "후기 {0}개": "{0} review",
 };
