@@ -9976,4 +9976,12 @@ export const shopVi: Record<string, string> = {
   "옵션을 모두 골라 주세요.": "Hãy chọn đủ các tùy chọn.",
   "{0}번째 사진 크게 보기": "Xem ảnh thứ {0} lớn hơn",
   "후기 {0}개": "{0} đánh giá",
+  "갤러리": "Thư viện",
+  "댓글 {0}개 모두 보기": "Xem tất cả {0} bình luận",
+  "← 글 목록": "← Danh sách bài",
+  "지워졌거나 아직 불러오지 않은 글이에요.": "Bài viết đã bị xóa hoặc chưa tải.",
+  "이전 글과 다음 글": "Bài trước và bài sau",
+  "이전 글": "Bài trước",
+  "다음 글": "Bài sau",
+  "♥ {0} · 댓글 {1}": "♥ {0} · {1} bình luận",
 };

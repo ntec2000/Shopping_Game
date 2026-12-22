@@ -1,7 +1,7 @@
 import '../club.css';
-import { h, raw, toast } from '../ui/dom.ts';
+import { h, raw, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { avatar, talkPage, time, txnId, paint } from '../talk/session.ts';
+import { avatar, dataUrl, talkPage, time, txnId, paint } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, publicStoryRoom, storyAlias, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -115,8 +115,11 @@ async function banBlocked(c: MatrixClient, r: Room) {
   const blocked = Object.keys(record(c.account.get('m.ignored_user_list')?.ignored_users));
   for (const u of blocked) if (/^(join|invite|knock)$/.test(r.members[u]?.membership ?? '')) await c.ban(r.id, u).catch(() => {});
 }
-export function storyPage(id?: string) {
-  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20, grid = true;
+const scroller = () => document.querySelector<HTMLElement>('main.main') ?? document.documentElement; // 앱은 창이 아니라 main이 스크롤된다
+const tabOf = new Map<string, 'all' | 'text' | 'gallery'>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
+export function storyPage(id?: string, eventId?: string) {
+  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20, tab = tabOf.get(id ?? '') ?? 'all', restored = !!eventId;
+  const key = id ?? '', more = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) (xs[0]!.target as HTMLButtonElement).click(); }, { rootMargin: '400px' }); // 끝까지 내리면 저절로 더
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
   const page = talkPage('스토리·블로그', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
@@ -151,16 +154,17 @@ export function storyPage(id?: string) {
     const tagged = tag ? new Set(taggedFeed(all.map((x) => x.e), [tag]).map((e) => e.event_id)) : null, shown = all.filter((x) => (!tagged || tagged.has(x.it.id)) && (!only || only.items.includes(x.it.id)));
     if (one) shown.sort((a, b) => Number(b.r.pinned.includes(b.it.id)) - Number(a.r.pinned.includes(a.it.id)));
     if (one && !tag && !only) {
-      root.append(h('div', { class: 'pc-pills' }, chip('모아 보기', grid, () => { grid = true; }), chip('글로 보기', !grid, () => { grid = false; })));
-      if (grid) {
-        root.append(storyGrid(c, shown.map((x) => ({ id: x.it.id, photos: x.it.photos.map((p) => p.url), e: x.e, pinned: x.r.pinned.includes(x.it.id) })), () => { grid = false; paint(); }));
+      const pick = (t: typeof tab) => () => { tab = t; tabOf.set(key, t); limit = 20; };
+      if (!eventId) root.append(h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '스토리 보기' }, chip('전체', tab === 'all', pick('all')), chip('글', tab === 'text', pick('text')), chip('갤러리', tab === 'gallery', pick('gallery'))));
+      if (tab === 'gallery' && !eventId) {
+        root.append(storyGrid(c, shown.map((x) => ({ id: x.it.id, photos: x.it.photos.map((p) => p.url), e: x.e, pinned: x.r.pinned.includes(x.it.id) })), (pid) => { location.hash = href('story', one.id, pid); }));
         if (one.prev) root.append(action('지난 글 더 불러오기', async () => { await c.older(one); }));
         return [root];
       }
     }
-    root.append(h('div', { class: 'pc-list' }, ...shown.slice(0, limit).map(({ r, evs, it, e }) => {
+    const cardOf = ({ r, evs, it, e }: typeof shown[number], full: boolean) => {
       const a = record(e.content[ARTICLE]), title = str(a.title, 100), text = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, applause = claps(evs, it.id), repost = record(a.repost), sourceRoom = str(repost.roomId, 401), sourceEvent = str(repost.eventId, 512), canReply = power(r, me) >= needOf(r);
-      const card = postCard(c, r, e, evs, { title, text, photos: it.photos.map((p) => p.url), tags: strings(a.tags, 5), onTag: (t) => { tag = t; only = undefined; paint(); }, pinned: !!one && r.pinned.includes(it.id), comment: canReply, more: [
+      const card = postCard(c, r, e, evs, { ...(one && !full ? { href: href('story', r.id, it.id) } : {}), title, text, photos: it.photos.map((p) => p.url), tags: strings(a.tags, 5), onTag: (t) => { tag = t; only = undefined; paint(); }, pinned: !!one && r.pinned.includes(it.id), comment: canReply, more: [
         action(`♥ ${applause.total}`, async () => { await c.event(r.id, CLAP, clapContent(it.id, claps(events(r), it.id).mine(me), 1), txnId()); }),
         action('더 보기', async () => { storyMenu(c, r, e, mine, title || it.text.slice(0, 60)); }),
       ] });
@@ -170,22 +174,41 @@ export function storyPage(id?: string) {
         const source = c.rooms.get(sourceRoom), original = source && !source.encrypted && !source.invite ? events(source).find((x) => x.event_id === sourceEvent && !x.redacted) : undefined;
         card.append(original ? link('원글 보기', href(story(source!) ? 'story' : 'board', sourceRoom, story(source!) ? '' : sourceEvent)) : h('p', {}, '원글이 삭제됐거나 아직 확인할 수 없어요.'));
       }
-      const replies = commentsOf(evs, it.id), list = one ? replies : replies.slice(-2);
+      const replies = commentsOf(evs, it.id), list = full ? replies : replies.slice(-2);
       if (list.length) card.append(h('ul', { class: 'pc-comments' }, ...list.map((x) => h('li', {}, who(r, x.sender, time(x.origin_server_ts)), h('p', {}, raw(bodyOf(x).slice(0, 1000))), x.sender === me || owner(r) === me ? action('댓글 삭제', async () => { confirmAction('이 댓글을 삭제할까요?', async () => { await c.remove(r.id, x.event_id, txnId()); }); }) : null))));
-      if (list.length < replies.length) card.append(link('댓글 모두 보기', href('story', r.id)));
+      if (list.length < replies.length) card.append(link(`댓글 ${replies.length}개 모두 보기`, href('story', r.id, it.id)));
       return card;
-    })));
-    if (!shown.length && open.length) root.append(h('p', { class: 'bd-empty' }, tag || only ? '여기에 맞는 글이 없어요.' : '아직 글이 없어요.'));
-    if (shown.length > limit) root.append(action('더 보기', async () => { limit += 20; paint(); }));
+    };
+    if (one && eventId) { // 글 하나: 본문 전체·댓글 모두, 아래에 이전·다음 글
+      const at = shown.findIndex((x) => x.it.id === eventId), x = shown[at];
+      root.append(link('← 글 목록', href('story', one.id)));
+      if (!x) { root.append(h('p', { class: 'bd-empty' }, '지워졌거나 아직 불러오지 않은 글이에요.')); if (one.prev) root.append(action('지난 글 더 불러오기', async () => { await c.older(one); })); return [root]; }
+      const step = (y: typeof x | undefined, label: string) => y ? h('a', { class: 'bl-step', href: href('story', one.id, y.it.id) }, h('small', {}, label), h('b', {}, raw(str(record(y.e.content[ARTICLE]).title, 100) || y.it.text.slice(0, 60) || tr('사진')))) : h('span', {});
+      root.append(cardOf(x, true), h('nav', { class: 'bl-steps', 'aria-label': '이전 글과 다음 글' }, step(shown[at + 1], '이전 글'), step(shown[at - 1], '다음 글')));
+      return [root];
+    }
+    const list = one && tab === 'text' ? shown.filter((x) => str(record(x.e.content[ARTICLE]).title, 100) || x.it.text.length >= 20) : shown;
+    root.append(h('div', { class: one && tab === 'text' ? 'bl-list' : 'pc-list' }, ...list.slice(0, limit).map((x) => one && tab === 'text' ? blogItem(c, x.r, x.e, x.evs, x.it) : cardOf(x, !one))));
+    if (!list.length && open.length) root.append(h('p', { class: 'bd-empty' }, tag || only ? '여기에 맞는 글이 없어요.' : '아직 글이 없어요.'));
+    if (list.length > limit) { const b = action('더 보기', async () => { limit += 20; paint(); }); more.disconnect(); more.observe(b); root.append(b); }
     else { const old = open.filter((r) => r.prev); if (old.length) root.append(action('지난 글 더 불러오기', async () => { await Promise.all(old.map((r) => c.older(r))); })); }
     // 방명록만 초대가 남아 있어도 수락할 수 있어야 한다.
     for (const r of c.rooms.values()) if (r.invite && !r.encrypted && kindOf(r) === 'guestbook') root.append(panel(h('p', {}, '방명록 초대'), inviteButton(c, r)));
+    if (!restored && list.length) { restored = true; const y = scrollOf.get(key); if (y) for (const ms of [0, 150, 400]) setTimeout(() => { if (!disposed && scroller().scrollTop < 8) scroller().scrollTop = y; }, ms); } // 화면이 붙고 맨 위로 돌린 뒤에 맞춘다
     return [root];
   });
+  const off = new AbortController(); if (!eventId) addEventListener('click', () => { scrollOf.set(key, scroller().scrollTop); }, { capture: true, signal: off.signal }); // 화면을 옮기기 직전 자리(옮긴 뒤엔 맨 위로 바뀐다)
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
-  return { ...page, dispose: () => { disposed = true; clearInterval(timer); page.dispose?.(); } };
+  return { ...page, dispose: () => { disposed = true; clearInterval(timer); more.disconnect(); off.abort(); page.dispose?.(); } };
 }
 
+/** 블로그 목록 한 줄: 날짜 → 둥근 대표 사진 → 제목 두 줄 → 회색 내용 두 줄 → 좋아요·댓글 */
+function blogItem(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], it: { id: string; text: string; ts: number; photos: readonly { url: string }[] }) {
+  const title = str(record(e.content[ARTICLE]).title, 100), body = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, img = h('img', { alt: '', loading: 'lazy' });
+  if (it.photos[0]) void c.image(it.photos[0].url).then(dataUrl).then((s) => { img.src = s; }, () => {});
+  return h('a', { class: 'bl-item', href: href('story', r.id, it.id) }, h('small', { class: 'bl-date' }, time(it.ts)), it.photos[0] ? h('span', { class: 'bl-cover' }, img) : null,
+    h('h3', {}, raw(title || body.slice(0, 60))), title ? h('p', {}, raw(body.slice(0, 300))) : null, h('small', { class: 'bl-count' }, `♥ ${claps(evs, it.id).total} · 댓글 ${commentsOf(evs, it.id).length}`));
+}
 /** 한 사람의 스토리 위쪽: 표지, 함께 보는 친구, 방명록·구독·초대 */
 function profile(c: MatrixClient, r: Room): HTMLElement[] {
   const me = c.session.userId, user = owner(r), own = user === me, name = nameOf(r, user), guestId = str(stateOf(r, 'com.kkakkabatalk.guestbook').roomId, 401);

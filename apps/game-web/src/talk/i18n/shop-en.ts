@@ -9140,4 +9140,12 @@ export const shopEn: Record<string, string> = {
   "옵션을 모두 골라 주세요.": "Please choose all options.",
   "{0}번째 사진 크게 보기": "View photo {0} larger",
   "후기 {0}개": "{0} reviews",
+  "갤러리": "Gallery",
+  "댓글 {0}개 모두 보기": "See all {0} comments",
+  "← 글 목록": "← Posts",
+  "지워졌거나 아직 불러오지 않은 글이에요.": "This post was deleted or hasn't loaded yet.",
+  "이전 글과 다음 글": "Previous and next posts",
+  "이전 글": "Previous post",
+  "다음 글": "Next post",
+  "♥ {0} · 댓글 {1}": "♥ {0} · {1} comments",
 };

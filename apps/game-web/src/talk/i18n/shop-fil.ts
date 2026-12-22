@@ -9976,4 +9976,12 @@ export const shopFil: Record<string, string> = {
   "옵션을 모두 골라 주세요.": "Pakipili ang lahat ng opsyon.",
   "{0}번째 사진 크게 보기": "Tingnan nang malaki ang larawan {0}",
   "후기 {0}개": "{0} review",
+  "갤러리": "Gallery",
+  "댓글 {0}개 모두 보기": "Tingnan ang lahat ng {0} komento",
+  "← 글 목록": "← Mga post",
+  "지워졌거나 아직 불러오지 않은 글이에요.": "Na-delete o hindi pa na-load ang post na ito.",
+  "이전 글과 다음 글": "Nakaraan at susunod na post",
+  "이전 글": "Nakaraang post",
+  "다음 글": "Susunod na post",
+  "♥ {0} · 댓글 {1}": "♥ {0} · {1} komento",
 };
