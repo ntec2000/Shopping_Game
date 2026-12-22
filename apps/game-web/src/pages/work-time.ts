@@ -7,7 +7,7 @@ import { txnId } from '../talk/session.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { dayOf, SHIFT_MAX, W_CLOCK, type Doc, type WorkSet } from '../talk/work-data.ts';
-import { CODE, dateOf, lateOf, leaveDays, mondayOf, netOf, newCode, nowOf, onLeave, planKey, planOn, proofOf, QR_KEEP, QR_MS, readPlan, setPlan, timeCsv, WARN, weekOf, W_OK, W_PLAN, type Fixed, type Range, absentDays, earlyOf, SHIFTS } from '../talk/work-time.ts';
+import { CODE, dateOf, lateOf, leaveDays, mondayOf, netOf, newCode, nowOf, onLeave, planKey, planOn, proofOf, QR_KEEP, QR_MS, readPlan, setPlan, timeCsv, extraOf, WARN, weekOf, W_OK, W_PLAN, type Fixed, type Range, absentDays, earlyOf, SHIFTS } from '../talk/work-time.ts';
 import { loaded, loadSince } from '../talk/work-bot.ts';
 import { action, dialog, events, field } from './club.ts';
 
@@ -114,12 +114,15 @@ export function clockTab(x: Ctx, code: string, used: () => void): (Node | null)[
     ...people.map((u) => {
       const s = x.shift.filter((y) => y.user === u && y.in >= from && y.in < to), off = x.leave.filter((y) => y.by === u && inMonth(y)), over = x.over.filter((y) => y.by === u && inMonth(y)), gone = absentDays(u, x.shift, of(u), x.leave, from, to, x.now);
       const marks = [s.filter((y) => late(y)).length ? tr('지각 {0}번').replace('{0}', String(s.filter((y) => late(y)).length)) : '', s.filter((y) => early(y)).length ? tr('조퇴 {0}번').replace('{0}', String(s.filter((y) => early(y)).length)) : '', gone.length ? tr('결근 {0}일').replace('{0}', String(gone.length)) : ''].filter(Boolean).join(' · ');
-      return h('details', { class: 'wk-card' }, h('summary', {}, raw(x.name(u)), h('small', {}, `${new Set(s.map((y) => y.day)).size}일 · ${long(s.reduce((n, y) => n + (y.out ? netOf(y, rest) : 0), 0))}`), marks ? h('small', { 'data-late': 'true' }, raw(marks)) : null),
+      const ex = s.reduce((a, y) => { const e = extraOf(y, rest); return { night: a.night + e.night, holiday: a.holiday + e.holiday, over: a.over + e.over }; }, { night: 0, holiday: 0, over: 0 });
+      const exLine = ([['night', '야간'], ['holiday', '휴일'], ['over', '연장']] as const).filter(([k]) => ex[k]).map(([k, n]) => `${tr(n)} ${long(ex[k])}`).join(' · ');
+      return h('details', { class: 'wk-card' }, h('summary', {}, raw(x.name(u)), h('small', {}, `${new Set(s.map((y) => y.day)).size}일 · ${long(s.reduce((n, y) => n + (y.out ? netOf(y, rest) : 0), 0))}`), exLine ? h('small', {}, exLine) : null, marks ? h('small', { 'data-late': 'true' }, raw(marks)) : null),
         ...s.map((y) => h('div', {}, h('p', {}, `${dayName(y.in)} ${clock(y.in)}부터 ${y.out ? `${clock(y.out)}까지` : '(퇴근 기록 없음)'}`), h('div', { class: 'wk-day' }, late(y) ? h('small', { 'data-late': 'true' }, `${late(y)}분 늦음`) : null, early(y) ? h('small', { 'data-late': 'true' }, tr('{0}분 일찍 나감').replace('{0}', String(early(y)))) : null, y.away ? h('small', {}, '외근') : x.set.qr && !y.was ? h('small', {}, y.qr ? '매장에서 확인됨' : '매장 확인 안 됨') : null, y.was ? h('small', {}, y.was.length ? raw(`${tr('고치기 전')}: ${y.was.map((z) => `${clock(z.in)}~${z.out ? clock(z.out) : ''}`).join(', ')}`) : '없던 기록을 더함') : null))),
         ...over.map((y) => h('p', {}, `추가 근무 승인 ${dayName(y.from)} ${clock(y.from)}부터 ${clock(y.to)}까지`)), ...gone.map((d) => h('p', { class: 'wk-warn' }, `${dayName(noon(d))} ${tr('결근 (기록·휴가 없음)')}`)), ...off.map((y) => h('p', {}, h('span', {}, HOW[y.how ?? 'off']), ' ', raw(dayOf(y.from) === dayOf(y.to) ? dayName(y.from) : `${dayName(y.from)} ~ ${dayName(y.to)}`))), s.length + off.length + over.length ? null : note('기록이 없어요.'));
     }),
+    note('야간은 밤 10시~아침 6시, 휴일은 일요일·공휴일, 연장은 하루 8시간을 넘긴 시간이에요. 급여 계산은 하지 않아요.'),
     note(rest ? '일한 시간은 4시간에 30분, 8시간에 1시간을 쉰 것으로 보고 뺐어요.' : '일한 시간에 쉬는 시간이 들어 있어요.'), note('출퇴근 시각은 서버가 적어요. 이 화면에서 다른 사람의 기록은 관리자에게만 보여요.'),
-    h('div', { class: 'club-row' }, x.r.prev ? action('지난 기록 더 불러오기', () => x.c.older(x.r)) : null, action('이 달 기록을 표로 저장', async () => {
+    h('div', { class: 'club-row' }, x.r.prev ? action('지난 기록 더 불러오기', () => x.c.older(x.r)) : null, action('인쇄·PDF로 저장', async () => { for (const d of document.querySelectorAll<HTMLDetailsElement>('.wk-card')) d.open = true; print(); }), action('이 달 기록을 표로 저장', async () => {
       if (!await loadSince(x.c, x.r, from)) throw new KitError('limit', '기록이 많아 다 불러오지 못했어요. 한 번 더 눌러 주세요.');
       const all = x.fresh(), mine = (u: string) => people.includes(u);
       await saveFile(`근무기록-${dateOf(dayOf(from)).slice(0, 7)}.csv`, new Blob([timeCsv(all.filter((y) => y.in >= from && y.in < to && mine(y.user)), { rest, name: x.name, late: (y) => lateOf(y, all, plan(x, y.user), x.leave), early: (y) => earlyOf(y, all, plan(x, y.user), x.leave), leave: x.leave.filter((y) => inMonth(y) && mine(y.by)), over: x.over.filter((y) => inMonth(y) && mine(y.by)) })], { type: 'text/csv' }));

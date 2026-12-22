@@ -55,7 +55,7 @@ test('반차는 봉인에 들어가고, 예전 문서의 봉인은 그대로다'
 });
 test('표: 이름이 셈식으로 실행되지 않는다', () => {
   const t = timeCsv([s('@a', T, T + 9 * H)], { rest: true, name: () => '=1+1', late: () => 3, leave: [], over: [] });
-  assert.match(t, /"'=1\+1","2026-12-21","09:00","18:00","60","8.00","지각 3분"/);
+  assert.match(t, /"'=1\+1","2026-12-21","09:00","18:00","60","8.00","","","","지각 3분"/);
 });
 
 test('근태 1단계: 공휴일은 연차에서 빼고, 조퇴·결근을 센다', async () => {
@@ -68,4 +68,14 @@ test('근태 1단계: 공휴일은 연차에서 빼고, 조퇴·결근을 센다
   const mon = dayOf(at('2027-09-20T03:00:00Z')), shift = { user: '@a:x', day: mon, in: at('2027-09-20T00:00:00Z'), out: at('2027-09-20T07:30:00Z') }; // 9시~16:30 KST
   assert.equal(w.earlyOf(shift, [shift], p, []), 90); assert.equal(w.earlyOf({ ...shift, out: at('2027-09-20T08:55:00Z') }, [shift], p, []), 0);
   assert.deepEqual(w.absentDays('@a:x', [shift], p, [], at('2027-09-20T00:00:00Z') - 9 * 3_600_000, at('2027-09-22T15:00:00Z'), at('2027-09-23T00:00:00Z')), [mon + 1]);
+});
+
+test('근태 2단계: 야간·휴일·연장 시간', async () => {
+  const { extraOf } = await import('../src/talk/work-time.ts');
+  const at = (iso: string) => Date.parse(iso);
+  const night = extraOf(s('@a', at('2026-12-21T12:00:00Z'), at('2026-12-21T23:00:00Z')), false); // 월요일 21시~다음 날 8시(한국)
+  assert.equal(night.night, 8 * H); assert.equal(night.over, 3 * H); assert.equal(night.holiday, 0);
+  const xmas = extraOf(s('@a', at('2026-12-25T00:00:00Z'), at('2026-12-25T04:00:00Z')), false); // 성탄절 9~13시
+  assert.deepEqual(xmas, { night: 0, holiday: 4 * H, over: 0 });
+  assert.deepEqual(extraOf(s('@a', at('2026-12-21T00:00:00Z'), 0), true), { night: 0, holiday: 0, over: 0 });
 });
