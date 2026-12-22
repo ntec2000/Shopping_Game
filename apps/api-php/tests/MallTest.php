@@ -33,7 +33,7 @@ MallRules::product(['options' => 'x', 'variants' => [1], 'unit' => 3, 'deal' => 
 // 2) DB
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('m', 40), $origin, '/api', true);
-$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
+$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
 $app = new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(1));
 $dir = sys_get_temp_dir() . '/kg-mall-' . getmypid(); $app->stores->uploadDir = "$dir/uploads"; $app->mall->adminsFile = "$dir/admins.json"; mkdir($dir);
 $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null, ?string $key = null) use ($origin, &$n) {
@@ -314,6 +314,24 @@ $check($r($buyer, 'POST', '/v1/mall/orders', $tab(['table' => '11']))[1]['code']
 $check($r($buyer, 'POST', '/v1/mall/orders', $tab(['pickupAt' => $soon()]))[1]['code'] === 'BAD_TABLE', '테이블 주문에 픽업 시각을 함께 보내면 거절');
 $check($r($buyer, 'POST', "/v1/orders/{$to['id']}/cancel", [])[0] === 200 && $stock()['작음'] === 3, '테이블 주문 취소하면 재고 복구');
 $r($seller, 'POST', '/v1/mall/shop', ['tables' => 0] + $shop + $S);
+
+// 제휴 할인권: 두 가게가 서로 제휴로 올려야 하고, 손님이 제휴 가게에서 받아 간 주문이 있어야 받고 쓴다
+$O = $r($other, 'POST', '/v1/mall/shop', ['name' => '이웃 가게', 'partners' => [$S['id']]] + $shop)[1]; $db->run("UPDATE kg_mall_shops SET status = 'APPROVED' WHERE id = ?", [$O['id']]);
+$check(($O['partners'] ?? null) === [$S['id']], '제휴 가게 목록 저장 ' . json_encode($O['partners'] ?? null));
+$check($r($other, 'POST', '/v1/mall/shop', ['partners' => ['bad']] + $O + $shop)[1]['code'] === 'BAD_SHOP', '틀린 제휴 가게 번호 거절');
+$pc = ['kind' => 'partner', 'partner' => $O['id'], 'title' => '이웃 손님 천 원', 'off' => 1000, 'pct' => 0, 'max' => 0, 'min' => 0, 'until' => (time() + 86400) * 1000];
+$check($r($seller, 'POST', '/v1/mall/shop', ['coupons' => [['partner' => ''] + $pc]] + $shop + $S)[1]['code'] === 'BAD_COUPON', '제휴 가게 없는 제휴 할인권 거절');
+$withP = $r($seller, 'POST', '/v1/mall/shop', ['coupons' => [...$S['coupons'], $pc]] + $shop + $S)[1]; $pid = end($withP['coupons'])['id'];
+$check($r($buyer, 'POST', "/v1/mall/coupons/$pid/claim", [])[1]['code'] === 'NOT_PARTNER_BUYER', '제휴 가게 손님이 아니면 못 받음');
+$db->run("INSERT INTO kg_mall_orders (id, user_id, shop_id, shop_name, lines_json, total, pickup_at, pickup_code, status, log_json, created_at) VALUES (?, ?, ?, '이웃 가게', '[]', 3000, NOW(3), 'P001', 'picked', '[]', NOW(3))", [bin2hex(random_bytes(16)), $buyerId, $O['id']]);
+$check($r($buyer, 'POST', "/v1/mall/coupons/$pid/claim", [])[0] === 200, '제휴 가게에서 받아 간 손님은 받음');
+$r($other, 'POST', '/v1/mall/shop', ['partners' => []] + $O + $shop);
+$check($r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 4000, 'couponId' => $pid]))[1]['code'] === 'COUPON_CHANGED', '상대 가게가 제휴를 끊으면 쓸 수 없음');
+$r($other, 'POST', '/v1/mall/shop', ['partners' => [$S['id']]] + $O + $shop);
+[$pcS, $pcO] = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 4000, 'couponId' => $pid]));
+$check($pcS === 200 && $pcO['off'] === 1000, '제휴 할인권으로 천 원 할인 ' . $pcS . json_encode($pcO['code'] ?? ''));
+if ($pcS === 200) $r($buyer, 'POST', "/v1/orders/{$pcO['id']}/cancel", []);
+$r($seller, 'POST', '/v1/mall/shop', ['coupons' => $S['coupons']] + $shop + $S);
 
 // 마지막 하나를 두 사람이
 $last = fn ($who) => $r($who, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '큼', 'qty' => 1]], 'expectTotal' => 7000]));

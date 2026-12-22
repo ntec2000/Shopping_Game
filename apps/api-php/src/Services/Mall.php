@@ -88,9 +88,10 @@ final class Mall
     public function claim(string $uid, string $id): array
     {
         $this->talkId($uid);
-        $s = $this->db->one("SELECT data FROM kg_mall_shops WHERE status = 'APPROVED' AND data LIKE ?", ['%"id":"' . $id . '"%']);
+        $s = $this->db->one("SELECT id, data FROM kg_mall_shops WHERE status = 'APPROVED' AND data LIKE ?", ['%"id":"' . $id . '"%']);
         $c = $s ? self::find(self::data($s)['coupons'], $id) : null;
         if (!$c || $c['until'] <= $this->db->nowMs()) throw ApiError::notFound('지금은 받을 수 없는 할인권이에요');
+        if (($c['kind'] ?? '') === 'partner' && !$this->partnerOk($uid, $c, (string) $s['id'])) throw ApiError::conflict('NOT_PARTNER_BUYER', '제휴 가게에서 산 적이 있어야 받을 수 있어요');
         if ($this->db->run('INSERT IGNORE INTO kg_mall_claims (coupon_id, user_id) VALUES (?, ?)', [$id, $uid])->rowCount() === 0
             && $this->db->one('SELECT 1 FROM kg_mall_claims WHERE coupon_id = ? AND user_id = ? AND order_id IS NOT NULL', [$id, $uid])) throw ApiError::conflict('COUPON_USED', '이미 쓴 할인권이에요');
         return ['ok' => true];
@@ -161,6 +162,7 @@ final class Mall
             $kind = $c['kind'] ?? 'regular';
             if ($kind === 'first' && !$this->benefits($uid,$sid)['first']) throw $invalid;
             if ($kind === 'tier' && $this->benefits($uid,$sid)['spent'] < $c['spendFrom']) throw $invalid;
+            if ($kind === 'partner' && !$this->partnerOk($uid, $c, $sid)) throw $invalid;
             $freeShip = $kind === 'shipping';
             if (!$freeShip && ($off = MallRules::couponOff($c,$total,$now)) < 1) throw $invalid;
         }
@@ -234,6 +236,7 @@ final class Mall
         return $this->db->tx(function () use ($uid, $b, $s) {
             $old = $this->own($uid, true); $was = $old ? self::shopView($old) : null;
             $s['shipping'] = array_key_exists('shipping', $b) ? MallShipping::policy($b['shipping']) : ($was['shipping'] ?? null);
+            $s['partners'] = array_key_exists('partners', $b) ? (is_array($b['partners']) && count($b['partners']) <= 10 && array_filter($b['partners'], fn ($p) => !is_string($p) || !preg_match('/^s[a-f0-9]{15}$/D', $p)) === [] ? array_values(array_unique($b['partners'])) : throw ApiError::badRequest('BAD_SHOP', '제휴 가게는 10곳까지예요')) : ($was['partners'] ?? []);
             $s['tables'] = array_key_exists('tables', $b) ? (is_int($b['tables']) && $b['tables'] >= 0 && $b['tables'] <= 100 ? $b['tables'] : throw ApiError::badRequest('BAD_SHOP', '테이블 수는 0~100이에요.')) : (int) ($was['tables'] ?? 0);
             $s['coupons'] = MallRules::coupons($b['coupons'] ?? [], $was['coupons'] ?? [], $this->db->nowMs(), fn () => self::id('c', 20));
             if (!$old) {
@@ -426,6 +429,15 @@ final class Mall
             AND i.suggest_name LIKE ? ESCAPE '!' AND LOCATE(LOWER(?),LOWER(i.suggest_name))=1
             ORDER BY label LIMIT 10",[$prefix,$q]);
         return ['rows'=>array_column($rows,'label')];
+    }
+
+    /** 제휴 할인권: 스위치가 켜져 있고, 상대 가게도 이 가게를 제휴로 올려 두었고(서로 동의), 손님이 상대 가게에서 받아 간 주문이 있어야 한다 */
+    private function partnerOk(string $uid, array $c, string $sid): bool
+    {
+        if (!$this->cfg->get('features.partnercoupon')) return false;
+        $p = $this->db->one("SELECT data FROM kg_mall_shops WHERE id = ? AND status = 'APPROVED'", [$c['partner'] ?? '']);
+        if (!$p || !in_array($sid, self::data($p)['partners'] ?? [], true)) return false;
+        return (bool) $this->db->one("SELECT 1 FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') LIMIT 1", [$uid, $c['partner']]);
     }
 
     public function benefits(string $uid, mixed $shop): array

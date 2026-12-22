@@ -104,8 +104,12 @@ final class MallRules
             $x = ['id' => $newId(), 'title' => self::line($c['title'] ?? '', 30), 'off' => self::int($c['off'] ?? null, 100, self::WON, 0), 'pct' => self::int($c['pct'] ?? null, 1, 90, 0),
                 'max' => self::int($c['max'] ?? null, 0, self::WON, 0), 'min' => self::int($c['min'] ?? null, 0, self::WON, 0), 'until' => self::int($c['until'] ?? null, $now, $now + 366 * self::DAY, 0)];
             $kind = $c['kind'] ?? 'regular';
-            if (!in_array($kind,['regular','first','tier','shipping'],true)) throw ApiError::badRequest('BAD_COUPON','할인 종류를 확인해 주세요');
+            if (!in_array($kind,['regular','first','tier','shipping','partner'],true)) throw ApiError::badRequest('BAD_COUPON','할인 종류를 확인해 주세요');
             $x['kind'] = $kind;
+            if ($kind === 'partner') {
+                $x['partner'] = is_string($c['partner'] ?? null) && preg_match('/^s[a-f0-9]{15}$/D', $c['partner']) ? $c['partner'] : '';
+                if ($x['partner'] === '') throw ApiError::badRequest('BAD_COUPON','제휴 가게를 골라 주세요');
+            }
             if ($kind === 'tier') {
                 $x['spendFrom'] = self::int($c['spendFrom'] ?? null,1,PHP_INT_MAX,0);
                 if (!$x['spendFrom']) throw ApiError::badRequest('BAD_COUPON','등급 기준을 확인해 주세요');
