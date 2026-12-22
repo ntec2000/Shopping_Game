@@ -255,3 +255,14 @@ html.kd .empty-state { gap: var(--s3); padding: var(--s8) var(--s5); }
 html.kd .empty-state__title { font-size: 1.125rem; font-weight: 800; }
 /* 상품 상세: 아래 단추 줄이 본문 마지막 줄을 가리지 않게 */
 html.kd .ml-act { margin-top: var(--s4); border-radius: var(--r-sheet); }
+/* 좁은 휴대폰: 탭 화면 제목('마이페이지 설정' 등)이 잘리지 않게 로고를 빼고 글자를 줄인다 */
+@media (max-width: 400px) {
+  html.kd .tabhead__in img { display: none; }
+  html.kd .tabhead__t { font-size: 1.125rem; }
+}
+/* 등급 딱지: 보라·무지개 바탕에 검은 글자는 읽기 어렵다 → 검정 바탕에 연두 글자(대비 약 15:1) */
+html.kd .lv__badge, html.kd .lv__badge:is(.lv--5, .lv--6, .lv--7, .lv--8, .lv--9, .lv--10) { background: var(--ink); color: var(--lime); }
+/* 머리줄 로고는 좁아져도 비율을 지킨 채 작아진다(찌그러지거나 몇 픽셀만 남지 않게). 좁은 폰에서는 포인트 칸의 동전을 빼 자리를 만든다 */
+html.kd .tabhead__logo { object-fit: contain; object-position: left center; min-width: 72px; }
+@media (max-width: 400px) { html.kd .tabhead__i > .pill .coin { display: none; } }
+html.kd .me__foot { display: flex; justify-content: center; gap: var(--s6); padding: var(--s4) 0 var(--s6); }

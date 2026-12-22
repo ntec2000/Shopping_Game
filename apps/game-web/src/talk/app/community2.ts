@@ -33,6 +33,12 @@ export const visibleChannels = <T extends { meta: ChannelMeta }>(list: readonly 
 
 /* ── Discord: 처음 들어올 때 규칙 동의·관심사 / Facebook: 가입 질문 ── */
 export const ONBOARD = 'com.kkakkabatalk.onboard'; // 스페이스 상태 { rules[], questions[], interests[] }
+/** 가입 답(메시지). 규칙(ONBOARD 상태)과 타입을 나눠야 회원이 답은 보내도 규칙은 못 바꾼다 */
+/** 공식 광장과 헷갈리는 이름(띄어쓰기·기호 무시). 회원이 만드는 모임에는 쓰지 못한다 */
+export const officialName = (t: string) => /까까바톡?(광장|공식|운영)|kkakkaba ?talk ?(square|official)/i.test(t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').replace(/\s+/g, ''));
+export const JOIN_ANSWER = 'com.kkakkabatalk.onboard.answer';
+/** events를 덮어쓰면 Synapse 기본값이 사라져 운영진(50)이 방을 닫거나(tombstone) 권한을 바꿀 수 있다. 늘 함께 넣는다 */
+export const SAFE_EVENTS = { 'm.room.power_levels': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100, 'm.room.history_visibility': 100, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50 } as const;
 export interface Onboard { rules: string[]; questions: string[]; interests: string[] }
 export function onboardSetup(rules: readonly string[], questions: readonly string[], interests: readonly string[]): Onboard {
   const r = rules.map((x) => clean(x, 200)).filter(Boolean), q = questions.map((x) => clean(x, 100)).filter(Boolean);

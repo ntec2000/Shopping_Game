@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const CODE = /(\.(catch|then|finally)\(|\)\s*;\s*$|\}\)\s*;?\s*$|=>\s*\{|\bawait\s)/;
+const CODE = /(\.(catch|then|finally)\(|\)\s*;\s*$|\}\)\s*;?\s*$|=>\s*\{|\bawait\s|\btry\s*\{|\bif\s*\(|\b(const|let)\s+\w+\s*=|\w\s*=\s*[\w.]+\(|\breturn\s+\w)/;
 function scan(dir: string, out: string[]) {
   for (const f of readdirSync(dir)) {
     const q = join(dir, f);

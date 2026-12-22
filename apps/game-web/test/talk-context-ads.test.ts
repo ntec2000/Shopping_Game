@@ -84,3 +84,8 @@ test('같은 단어에 정보와 승인된 광고가 함께 걸리면 광고가 
   const both = loadCatalog([...CTX_SAMPLE, { id: 'c-1', kind: 'ad', topic: 'food', words: ['돈가스'], title: '광고 골목 수제 돈가스', sub: '오늘만', emoji: '🍽️', route: '#/stores?q=돈가스' }], T0);
   assert.equal(matchText('오늘 돈가스 먹을래', both, on, 'adult', T0)?.entry.id, 'c-1');
 });
+import { officialName } from '../src/talk/app/community2.ts';
+test('공식 광장과 헷갈리는 모임 이름은 막는다', () => {
+  for (const n of ['까까바톡 광장', '까까바톡  광장!', '까까바 공식', 'KKAKKABA TALK square']) assert.ok(officialName(n), n);
+  for (const n of ['동네 광장', '까치 모임', '까까바 러닝']) assert.ok(!officialName(n), n);
+});

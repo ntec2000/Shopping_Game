@@ -9894,4 +9894,8 @@ export const shopVi: Record<string, string> = {
   "공개 게시판을 만들었어요.": "Đã tạo bảng tin công khai.",
   "회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.": "Tạo Quảng trường Kkakkabatalk, cộng đồng mà mọi thành viên đều xem và viết được. Kèm bảng tự do, hỏi đáp, thông tin & đánh giá, hỏi đáp hỗ trợ; thành viên vào qua [Bảng tin công khai] ở tab Cộng đồng. Chỉ cần nhấn một lần.",
   "공개 게시판 만들기": "Tạo bảng tin công khai",
+  "앱 설정": "Cài đặt ứng dụng",
+  "앱 설정 요약": "Tóm tắt cài đặt ứng dụng",
+  "마이페이지 설정": "Cài đặt trang của tôi",
+  "공식 광장과 헷갈리는 이름은 쓸 수 없어요.": "Không thể dùng tên dễ nhầm với quảng trường chính thức.",
 };

@@ -87,7 +87,7 @@ type Pill = [href: string, label: string];
 // 첫 화면 다섯은 시안처럼 둥근 탭 없이, 그 안쪽 화면에서만 보인다
 const HOME: Pill[] = [['#/', '홈'], ['#/shops', '가게'], ['#/videos', '영상']], CHAT: Pill[] = [['#/talk', '채팅'], ['#/friends', '친구'], ['#/story', '피드'], ['#/club', '커뮤니티']],
   GIFT: Pill[] = [['#/perks', '적립'], ['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑']], BOOK: Pill[] = [['#/bookings', '예약·견적'], ['#/orders', '배달·주문'], ['#/parcels', '택배'], ['#/travel', '여행']];
-const HEADS: Record<string, { title: string; pills?: Pill[] }> = { '#/me': { title: '마이' },
+const HEADS: Record<string, { title: string; pills?: Pill[] }> = { '#/me': { title: '마이페이지 설정' },
   ...Object.fromEntries(([['홈', HOME], ['톡', CHAT], ['리워드', GIFT], ['예약', BOOK]] as const).flatMap(([title, pills]) => pills.map(([href]) => [href, { title, pills }]))) };
 const lead = h('h1', { class: 'tabhead__t' }), tools = h('div', { class: 'tabhead__i' });
 const toolLink = (href: string, label: string, ic: () => SVGElement) => h('a', { class: 'icon-btn', href, 'aria-label': label }, ic());
@@ -96,10 +96,10 @@ export function fillHead(page: Page, route = '') {
   if (page.lead) lead.replaceChildren(page.lead);
   if (page.tools || route) tools.replaceChildren(
     ...(page.tools ?? (route === '#/' ? [pointPill, toolLink('#/inbox', '알림함', icBell)] : [toolLink('#/menu', '전체 메뉴에서 찾기', icSearch)])),
-    ...[fullBtn()].filter((x) => !!x), guideBtn(route), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
+    ...[fullBtn()].filter((x) => !!x), guideBtn(route), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '앱 설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
 }
 /** 오른쪽 위 이용 가이드. 처음 온 화면이면 점을 찍는다 (내용은 누를 때 받는다) */
-const guideBtn = (_route?: string) => { const route = location.hash.split('?')[0] || '#/'; let s: string[] = []; // 머리 줄을 다시 그릴 때 주소가 안 넘어오기도 해 지금 주소를 본다 try { s = JSON.parse(localStorage.getItem('kkb-guide-seen') ?? '[]'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+const guideBtn = (_route?: string) => { const route = location.hash.split('?')[0] || '#/'; let s: string[] = []; /* 머리 줄을 다시 그릴 때 주소가 안 넘어오기도 해 지금 주소를 본다 */ try { s = JSON.parse(localStorage.getItem('kkb-guide-seen') ?? '[]'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   return h('button', { class: `icon-btn guide-btn${s.some((k) => k === '#/' ? route === k : route.startsWith(k)) ? '' : ' is-new'}`, type: 'button', 'aria-label': '이용 가이드', onclick: () => void import('./guide.ts').then((x) => x.openGuide(location.hash.split('?')[0] || '#/')) }, '?'); };
 /** 휴대폰 브라우저에서 주소창 없이 꽉 차게. 아이폰 사파리와 바탕화면 아이콘으로 연 앱에는 필요 없어 숨긴다 */
 const fullBtn = () => !installed() && document.fullscreenEnabled && matchMedia('(pointer: coarse)').matches ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': '전체 화면', onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => toast('이 브라우저는 전체 화면을 열 수 없어요. 바탕화면에 아이콘을 만들어 열어 주세요.', 'err')) }, raw('⛶')) : null;

@@ -53,6 +53,7 @@ $open = json_decode(json_encode(Desk::open($dir)), true);
 $check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'talkOnly', 'square', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
 $check($run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 200 && $run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 404 && count(Desk::open($dir)['notices']) === 2, '공지 지우기');
 $check($run('square', ['room' => 'not a room'])[0] === 422 && Desk::open($dir)['square'] === '', '공개 게시판: 틀린 방 id는 받지 않음');
+$check($run('square', ['room' => "!abc:kkakkabatalk.com\n"])[0] === 422, '공개 게시판: 줄바꿈 붙은 방 id도 받지 않음');
 $check($run('square', ['room' => '!abcDEF123:kkakkabatalk.com'])[0] === 200 && Desk::open($dir)['square'] === '!abcDEF123:kkakkabatalk.com', '공개 게시판: 관리자가 알린 방을 누구나 봄');
 
 $check($run('policy', $plan, 'minsu')[1]['code'] === 'OWNER_ONLY', '정책은 총관리자만');

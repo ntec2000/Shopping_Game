@@ -185,9 +185,10 @@ final class Admins
         $dir = $this->cfg['dir']; $bad = [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
         $done = function (string $what = '') use ($do, $q, $me, $now) { $this->edit(fn (array $x) => self::note($x, $now, $me, $do . (isset($q['state']) ? '-' . $q['state'] : ''), '', $what)); return [200, (object) []]; };
         if ($do === 'square') { // 공개 게시판 방은 관리자가 만든 것만 회원에게 알린다. 주소(#square)는 누구나 먼저 차지할 수 있다
-            if (!is_string($id = $q['room'] ?? null) || !preg_match('/^![A-Za-z0-9._=\-]{1,120}(:[A-Za-z0-9.\-]{1,200}(:\d{1,5})?)?$/', $id)) return $bad;
+            if (!is_string($id = $q['room'] ?? null) || !preg_match('/^![A-Za-z0-9._=\-]{1,120}(:[A-Za-z0-9.\-]{1,200}(:\d{1,5})?)?$/D', $id)) return $bad;
+            $was = Desk::read($dir)['square'];
             Desk::edit($dir, fn (array $x) => ['square' => $id] + $x);
-            return $done();
+            return $done(($was === '' ? '' : "$was → ") . $id); // 어느 방으로 바꿨는지 관리 기록에 남긴다
         }
         if ($do === 'notice' || $do === 'notice-del') {
             $id = $q['id'] ?? null;

@@ -7,7 +7,7 @@ import { avatar, talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/sess
 import { SHARED, isSpace, isChat, KIND, kindOf, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { TEvent } from '../talk/kit/event.ts';
-import { ONBOARD, onboardSetup, joinAnswer, activityScore, autoMod, CHANNEL, channelMeta } from '../talk/app/community2.ts';
+import { JOIN_ANSWER, ONBOARD, onboardSetup, joinAnswer, activityScore, autoMod, CHANNEL, channelMeta } from '../talk/app/community2.ts';
 import { ageFits, CLUB, isFull, readClub } from '../talk/app/club3.ts';
 import { clubHome } from './club-home.ts';
 import { ageBand, ageOn, allowed, bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
@@ -74,7 +74,7 @@ export function clubGate(c: MatrixClient, r: Room): HTMLElement | null {
   const parent = statesOf(r, 'm.space.parent').find((e) => roomId(e.state_key) && e.content.canonical === true);
   if (!parent) return null;
   const space = c.rooms.get(parent.state_key), me = c.session.userId;
-  if (space && !space.invite && !space.encrypted && (power(space, me) >= 50 || space.mine.get(ONBOARD)?.agreed === true || events(space).some((e) => !e.redacted && e.type === ONBOARD && e.sender === me && typeof e.content.reason === 'string' && (() => { try { return record(JSON.parse(str(e.content.reason, 1500))).agreed === true; } catch { return false; } })()))) return null;
+  if (space && !space.invite && !space.encrypted && (power(space, me) >= 50 || space.mine.get(ONBOARD)?.agreed === true || events(space).some((e) => !e.redacted && (e.type === JOIN_ANSWER || e.type === ONBOARD) && e.sender === me && typeof e.content.reason === 'string' && (() => { try { return record(JSON.parse(str(e.content.reason, 1500))).agreed === true; } catch { return false; } })()))) return null;
   return panel(h('p', {}, '먼저 커뮤니티 초대를 수락하고 가입 규칙을 확인해 주세요.'), link('가입 규칙 확인', href('club', parent.state_key)));
 }
 /** 모임에서 정한 자동 관리 규칙 (게시판마다 같은 값을 둔다) */
@@ -132,7 +132,7 @@ export async function accept(c: MatrixClient, r: Room) {
   dialog('가입하기', [...o.rules.map((x) => h('p', {}, raw(x))), h('label', {}, yes, '규칙에 동의합니다'), ...answers, ...(picks.length ? [h('p', {}, '관심사를 골라 주세요 (선택)'), h('div', { class: 'bd-pick' }, ...picks.map((p) => h('label', {}, p.el, raw(p.x))))] : [])], async () => {
     const a = joinAnswer(o, yes.checked, answers.map((x) => x.value), picks.filter((p) => p.el.checked).map((p) => p.x));
     await c.join(r.id);
-    if (isSpace(r)) { await c.event(r.id, ONBOARD, a, txnId()); await c.setAccount(ONBOARD, { agreed: true }, r.id); }
+    if (isSpace(r)) { await c.event(r.id, JOIN_ANSWER, a, txnId()).catch((e: unknown) => { if (e instanceof MatrixError && e.code === 'M_FORBIDDEN') return c.event(r.id, ONBOARD, a, txnId()); throw e; }); await c.setAccount(ONBOARD, { agreed: true }, r.id); } // 예전 모임은 새 타입을 몰라 옛 타입으로
     toast('가입했어요.');
   });
 }

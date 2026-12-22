@@ -2,7 +2,7 @@
 import { toast } from '../ui/dom.ts';
 import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
 import { communitySpace } from '../talk/kit/community.ts';
-import { channelMeta, MEMBER_CARD, ONBOARD } from '../talk/app/community2.ts';
+import { channelMeta, MEMBER_CARD, ONBOARD, SAFE_EVENTS } from '../talk/app/community2.ts';
 import { deskInfo } from '../talk/desk.ts';
 import { CLUB, readClub } from '../talk/app/club3.ts';
 import { addBoard, href } from './club.ts';
@@ -21,13 +21,15 @@ export async function openSquare(c: MatrixClient) {
 
 /** 관리자 화면에서 한 번만 누른다. 만든 방 id를 돌려주고, 부른 쪽이 서버(my-admin square)에 알린다 */
 export async function makeSquare(c: MatrixClient): Promise<string | null> {
-  if ((await deskInfo(true)).square) { toast('이미 있어요.'); await openSquare(c); return null; }
+  const desk = await deskInfo(true);
+  if (!desk.at) { toast('잠시 후 다시 시도해 주세요.'); return null; } // 서버 답이 없으면 광장을 또 만들지 않는다
+  if (desk.square) { toast('이미 있어요.'); await openSquare(c); return null; }
   let taken = false;
   try { await c.call('GET', `/directory/room/${encodeURIComponent(alias(c))}`); taken = true; }
   catch (e) { if (!(e instanceof MatrixError) || e.code !== 'M_NOT_FOUND') throw e; }
   const me = c.session.userId, setup = communitySpace('까까바톡 광장', me, server(c)), pl = setup.space.power_level_content_override;
   const state = setup.space.initial_state.map((x) => x.type === 'm.room.join_rules' ? { ...x, content: { join_rule: 'public' } } : x);
-  const space = await c.create({ ...setup.space, visibility: 'public', ...(taken ? {} : { room_alias_name: 'square' }), power_level_content_override: { ...pl, events: { [MEMBER_CARD]: 0, [ONBOARD]: 0 } }, initial_state: [...state, { type: CLUB, state_key: '', content: { ...readClub({}), intro: '회원 누구나 보고 쓰는 공개 게시판이에요.' } }] });
+  const space = await c.create({ ...setup.space, visibility: 'public', ...(taken ? {} : { room_alias_name: 'square' }), power_level_content_override: { ...pl, events: { ...SAFE_EVENTS, [MEMBER_CARD]: 0 } }, initial_state: [...state, { type: CLUB, state_key: '', content: { ...readClub({}), intro: '회원 누구나 보고 쓰는 공개 게시판이에요.' } }] });
   for (const [name, kind, tags] of BOARDS) await addBoard(c, space, name, 'board', channelMeta(kind, 0, tags), true);
   return space;
 }

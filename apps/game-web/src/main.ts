@@ -104,7 +104,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
     if (TALK && route === '#/emoticons') return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage()))];
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
-    if (route === '#/settings') return [route, lazy('설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
+    if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
     if (TALK && route === '#/notices') return [route, lazy('공지사항', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];
     if (route === '#/guide') { void import('./ui/guide.ts').then((x) => x.openAllGuides()); history.replaceState(null, '', '#/me'); return resolve('#/me'); }

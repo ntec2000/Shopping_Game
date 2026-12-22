@@ -172,7 +172,7 @@ const FOOT_LINKS: [string, [string, string][]][] = TALK ? [
   ['톡', [['#/talk', '채팅'], ['#/friends', '친구'], ['#/club', '커뮤니티'], ['#/shops?do=ask', '견적 요청']]],
   ['동네 가게', [['#/shops', '가게 찾기'], ['#/mall', '쇼핑몰'], ['#/live', '실시간 경매'], ['#/shop-center', '판매자센터']]],
   ['리워드', [['#/perks', '포인트 모으기'], ['#/play', '게임'], ['#/exchange', '포인트 보내기'], ['#/history', '적립 내역']]],
-  ['고객 지원', [['#/notices', '공지사항'], ['#/help', '도움 요청'], ['#/settings', '설정'], ['#/ad-info', '매장 광고 안내']]],
+  ['고객 지원', [['#/notices', '공지사항'], ['#/help', '도움 요청'], ['#/settings', '앱 설정'], ['#/ad-info', '매장 광고 안내']]],
 ] : [
   ['즐길거리', [['#/lotto', '로또 행운 번호'], ['#/fortune', '오늘의 운세'], ['#/events', '공연·행사'], ['#/trivia', '상식 퀴즈']]],
   ['게임', [['#/play?tab=adv', '고급 게임'], ['#/play?tab=casino', '카지노 (재미)'], ['#/play?tab=board', '보드·카드'], ['#/play?tab=point', '포인트 게임']]],

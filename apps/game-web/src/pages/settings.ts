@@ -94,6 +94,6 @@ export function settingsPage() {
     find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const b of all.flat()) b.hidden = !!q && !b.dataset.t!.includes(q); };
     return h('div', { class: 'set' }, me, h('label', { class: 'set-find' }, icSearch(), find), admin, ...all.map((l) => h('div', { class: 'set-list' }, ...l)));
   };
-  return talkPage('설정', (c) => [root ??= build(c)]);
+  return talkPage('앱 설정', (c) => [root ??= build(c)]);
 }
 const build0 = () => /main-([\w-]+)\.js/.exec([...document.scripts].map((s) => s.src).join(' '))?.[1] ?? 'dev';

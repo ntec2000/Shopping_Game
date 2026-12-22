@@ -9058,4 +9058,8 @@ export const shopEn: Record<string, string> = {
   "공개 게시판을 만들었어요.": "Public board created.",
   "회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.": "Creates Kkakkabatalk Square, a community any member can read and post in. It comes with Free board, Q&A, Tips & reviews and Inquiries, and members enter through [Public board] on the Community tab. Press it only once.",
   "공개 게시판 만들기": "Create public board",
+  "앱 설정": "App settings",
+  "앱 설정 요약": "App settings summary",
+  "마이페이지 설정": "My page settings",
+  "공식 광장과 헷갈리는 이름은 쓸 수 없어요.": "You can't use a name that looks like the official square.",
 };

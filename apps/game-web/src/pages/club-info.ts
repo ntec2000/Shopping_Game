@@ -7,7 +7,7 @@ import { jpegBlob } from '../talk/session.ts';
 import { stateOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { communitySpace } from '../talk/kit/community.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { CHANNEL, channelMeta, MEMBER_CARD, ONBOARD, onboardSetup, type ChannelKind } from '../talk/app/community2.ts';
+import { CHANNEL, channelMeta, JOIN_ANSWER, MEMBER_CARD, officialName, ONBOARD, onboardSetup, SAFE_EVENTS, type ChannelKind } from '../talk/app/community2.ts';
 import { CLUB, clubInfo, listText, readClub, TOPICS, type ClubInfo } from '../talk/app/club3.ts';
 import { action, addBoard, dialog, field, href, myAge, safeText, strings } from './club.ts';
 
@@ -39,11 +39,11 @@ export async function makeClub(c: MatrixClient) {
   const form = infoFields(readClub({})), join = h('select', { 'aria-label': '가입 방식' }, h('option', { value: 'knock' }, '신청을 받고 운영진이 승인'), h('option', { value: 'invite' }, '초대받은 사람만'));
   const rules = field('규칙 (한 줄에 하나)', 2000, true), questions = field('가입 질문 (최대 3줄)', 300, true); rules.rows = 3; questions.rows = 2;
   dialog('모임 만들기', [name, ...form.list, h('label', {}, '게시판', shape), h('label', {}, '가입', join), h('details', { class: 'pc-more' }, h('summary', {}, '규칙과 가입 질문 (선택)'), rules, questions), h('p', { class: 'muted' }, '나이는 프로필에 적은 생년월일로 확인해요. 본인 인증은 아니에요.')], async () => {
-    const info = form.read(), age = myAge(c); for (const t of [name.value, rules.value, questions.value]) if (t.trim()) safeText(EMPTY, me, t);
+    const info = form.read(), age = myAge(c); for (const t of [name.value, rules.value, questions.value]) if (t.trim()) safeText(EMPTY, me, t); if (officialName(name.value)) throw new KitError('invalid', '공식 광장과 헷갈리는 이름은 쓸 수 없어요.');
     if (info.ageMin >= 19 && (age === null || age < 19)) throw new KitError('ownerOnly', '19세 이상 모임은 생년월일을 적은 19세 이상 회원만 만들 수 있어요.');
     const photo = await form.photo(), setup = communitySpace(name.value, me, me.split(':').slice(1).join(':')), onboarding = onboardSetup(rules.value.split('\n'), questions.value.split('\n'), []);
     const avatar = photo ? [{ type: 'm.room.avatar', state_key: '', content: { url: await c.upload(photo, 'club.jpg') } }] : [];
-    const request = { ...setup.space, initial_state: [...setup.space.initial_state, ...avatar, { type: ONBOARD, state_key: '', content: onboarding }, { type: CLUB, state_key: '', content: info }], power_level_content_override: { ...setup.space.power_level_content_override, events: { [MEMBER_CARD]: 0, [ONBOARD]: 0 } } };
+    const request = { ...setup.space, initial_state: [...setup.space.initial_state, ...avatar, { type: ONBOARD, state_key: '', content: onboarding }, { type: CLUB, state_key: '', content: info }], power_level_content_override: { ...setup.space.power_level_content_override, events: { ...SAFE_EVENTS, [MEMBER_CARD]: 0, [JOIN_ANSWER]: 0 } } };
     const invited = { ...request, initial_state: request.initial_state.map((x) => x.type === 'm.room.join_rules' ? { ...x, content: { join_rule: 'invite' } } : x) };
     let space: string;
     try { space = await c.create(join.value === 'invite' ? invited : request); }
@@ -61,7 +61,7 @@ export async function editClub(c: MatrixClient, r: Room) {
   const form = infoFields(readClub(stateOf(r, CLUB))), welcome = field('새 회원에게 보일 환영 인사 (선택)', 200), spots = field('자주 모이는 곳 (한 줄에 하나, 10곳까지)', 620, true), old = readClub(stateOf(r, CLUB)); welcome.value = old.welcome; spots.value = old.spots.join('\n'); spots.rows = 3;
   const name = field('모임 이름', 50); name.value = r.title;
   dialog('모임 정보', [name, ...form.list, welcome, spots], async () => {
-    const info = clubInfo({ ...form.read(), welcome: welcome.value, spots: spots.value.split('\n') }), title = safeText(r, c.session.userId, name.value).trim(); if (!title) throw new KitError('required', '이름을 넣어 주세요.');
+    const info = clubInfo({ ...form.read(), welcome: welcome.value, spots: spots.value.split('\n') }), title = safeText(r, c.session.userId, name.value).trim(); if (officialName(title) && !officialName(r.title)) throw new KitError('invalid', '공식 광장과 헷갈리는 이름은 쓸 수 없어요.'); if (!title) throw new KitError('required', '이름을 넣어 주세요.');
     const photo = await form.photo(); if (photo) await c.setState(r.id, 'm.room.avatar', { url: await c.upload(photo, 'club.jpg') });
     await c.setState(r.id, CLUB, info); if (stateOf(r, 'm.room.topic').topic) await c.setState(r.id, 'm.room.topic', { topic: listText(info) }); if (title !== r.title) await c.setState(r.id, 'm.room.name', { name: title }); toast('저장했어요.');
   });

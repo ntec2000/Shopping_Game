@@ -9894,4 +9894,8 @@ export const shopFil: Record<string, string> = {
   "공개 게시판을 만들었어요.": "Nagawa na ang pampublikong board.",
   "회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.": "Gagawa ng Kkakkabatalk Square, isang komunidad na mababasa at masusulatan ng sinumang miyembro. May kasamang Free board, Q&A, Tips & reviews at Inquiries, at papasok ang mga miyembro sa [Public board] sa Community tab. Isang beses lang pindutin.",
   "공개 게시판 만들기": "Gumawa ng pampublikong board",
+  "앱 설정": "Mga setting ng app",
+  "앱 설정 요약": "Buod ng mga setting ng app",
+  "마이페이지 설정": "Mga setting ng My page",
+  "공식 광장과 헷갈리는 이름은 쓸 수 없어요.": "Hindi puwedeng gamitin ang pangalang kahawig ng opisyal na plaza.",
 };
