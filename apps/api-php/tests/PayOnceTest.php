@@ -10,7 +10,7 @@ use Kkb\Pay\Gateway;
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
 $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
-(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['pay' => 1, 'membership' => 1, 'mall' => 1]]));
+(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['pay' => 1, 'membership' => 1, 'mall' => 1, 'shopmall' => 1]]));
 $pass = 0; $fail = 0; $check = function (bool $ok, string $what) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $what\n"; } };
 
 // 흉내 결제사: 승인·조회의 답을 시험이 정한다. 승인한 번호를 센다
@@ -202,11 +202,18 @@ $check($pg->out === 2000 && $refunded($id) === 2000, 'sweep이 같은 번호로 
 $id = $paid(); $pg->cancelThrow = true; $pg->stateUnknown = true; $refund($id, ['amount' => 1000, 'reason' => '확인 중'], 'idem-k'); $pg->cancelThrow = false; $pg->stateUnknown = false;
 try { $app()->payments()->create($uid, ['kind' => 'membership', 'ref' => '']); $check(false, '확인 중에는 새 이용권 결제 막음'); }
 catch (Kkb\Http\ApiError $e) { $check($e->codeName === 'REFUND_PENDING', '확인 중에는 새 이용권 결제 막음 ' . $e->codeName); }
-// 9. 총관리자가 결제사 화면을 확인하고 닫기: 이유와 누가 했는지 남김
-$ad3 = $app(); $ad3->mall->adminsFile = $admins;
-try { $ad3->payments()->resolveRefund($bossU, $id, ['result' => 'none']); $check(false, '이유 없이 닫기는 막음'); } catch (Kkb\Http\ApiError $e) { $check($e->status === 409, '이유 없이 닫기는 막음'); }
-$v = $ad3->payments()->resolveRefund($bossU, $id, ['result' => 'none', 'reason' => '결제사 화면에 환불 없음']);
-$check($refunded($id) === 0 && $db->one("SELECT 1 x FROM kg_pay_events WHERE order_id = ? AND what = 'refund_manual' AND reason LIKE '%결제사 화면%'", [$id]), '관리자가 안 돌려줌으로 닫으면 장부 되돌림·기록 남음');
+$pre = $order(); $c = $send($app(), $pre, 'pre'); $check($c[0] === 409 && str_contains(json_encode($c[1]), 'REFUND_PENDING') && $state($pre) === 'ready', '확인 중에는 미리 만든 이용권도 승인 안 함 ' . json_encode($c[1]));
+// 9. 총관리자가 결제사 화면을 확인하고 닫기: 실제 주소로(App 거래 밖), 이유와 누가 했는지 남김
+$resolve = function (string $id, array $b) use ($app, $admins, $boss) { $a = $app(); $a->mall->adminsFile = $admins;
+    return $a->handle(new Request('POST', "/v1/mall/review/payments/$id/refund-resolve", ['authorization' => "Bearer dev-$boss", 'idempotency-key' => 'rs' . bin2hex(random_bytes(8))], json_encode($b))); };
+$r = $resolve($id, ['result' => 'none']); $check($r[0] === 409, '이유 없이 닫기는 막음 ' . $r[0]);
+$r = $resolve($id, ['result' => 'none', 'reason' => '결제사 화면에 환불 없음']); $check($r[0] === 409 && str_contains(json_encode($r[1]), 'TOO_SOON'), "하루 전에는 '안 돌려줌'으로 못 닫음 " . $r[0]);
+$db->run("UPDATE kg_pay_events SET at_ms = at_ms - 2 * 86400000 WHERE order_id = ? AND what = 'refund_ask'", [$id]);
+$pg->done[$db->one("SELECT SUBSTRING_INDEX(reason, '|', 1) k FROM kg_pay_events WHERE order_id = ? AND what = 'refund_ask' ORDER BY id DESC LIMIT 1", [$id])['k']] = 1;
+$r = $resolve($id, ['result' => 'none', 'reason' => '결제사 화면에 환불 없음']); $check($r[0] === 409 && str_contains(json_encode($r[1]), 'PG_DONE'), "결제사가 돌려줬다면 '안 돌려줌' 막음 " . $r[0]);
+$pg->done = [];
+$r = $resolve($id, ['result' => 'none', 'reason' => '결제사 화면에 환불 없음']);
+$check($r[0] === 200 && $refunded($id) === 0 && $db->one("SELECT 1 x FROM kg_pay_events WHERE order_id = ? AND what = 'refund_manual' AND reason LIKE '%결제사 화면%'", [$id]), '주소로 닫으면 장부 되돌림·기록 남음 ' . $r[0] . json_encode($r[1]));
 // 10. 광고 충전 환불이 거절되어도 되돌림이 처음 충전과 겹치지 않음(ref UNIQUE)
 $shop = substr(bin2hex(random_bytes(8)), 0, 16);
 $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES (?, ?, 'APPROVED', '{}')", [$shop, $uid]);

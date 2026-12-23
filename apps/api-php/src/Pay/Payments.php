@@ -111,6 +111,12 @@ final class Payments
         }
     }
     /** 서버가 꺼지거나 답을 몰라 남은 돌려주기를 잇는다(조회 먼저) */
+    /** 이용권 환불을 확인하는 동안 새 이용권은 만들지도 승인하지도 않는다(기간이 겹치지 않게) */
+    private function membershipRefundOpen(string $uid): bool
+    {
+        foreach ($this->openAsks(500) as $oid) if ($this->db->one("SELECT 1 x FROM kg_pay_orders WHERE id=? AND uid=? AND kind='membership'",[$oid,$uid])) return true;
+        return false;
+    }
     /** 끝나지 않은 돌려주기(refund_ask에 같은 번호의 refund_done·refund_fail이 없는 것)가 있는 결제. 기한 없이 */
     private function openAsks(int $limit): array
     {
@@ -135,6 +141,10 @@ final class Payments
         return $n;
     }
     /** 총관리자가 결제사 화면을 확인한 뒤 끝나지 않은 돌려주기를 닫는다. 이유와 누가 했는지 남긴다 */
+    /** App이 거래 밖에서 resolveRefund를 먼저 부른 결과(주소의 답) */
+    private array $resolved = [];
+    public function resolved(string $id): array { return $this->resolved[$id] ?? throw new ApiError(409,'NOT_OPEN','끝나지 않은 돌려주기가 없어요'); }
+    /** 거래 밖에서 부른다(App 훅): 잠금 안에서 결제사 조회와 저장을 끝낸다 */
     public function resolveRefund(string $uid,string $id,array $b): array
     {
         $me=$this->mall->admin($uid,true);
@@ -142,7 +152,15 @@ final class Payments
         $this->require(in_array($done,['done','none'],true) && is_string($why) && trim($why)!=='' && mb_strlen($why)<=150);
         if ((int)($this->db->one('SELECT GET_LOCK(?,5) g',['kg-refund-'.$id])['g']??0)!==1) throw new ApiError(409,'BUSY','다른 요청이 확인하고 있어요. 잠시 뒤 다시 해 주세요');
         try {
-            return $this->db->tx(function()use($id,$done,$why,$me,$uid){
+            if ($done==='none') { // 결제사가 돌려줬다고 하면 '안 돌려줌'으로 닫지 않는다. 부탁한 지 하루가 지나야 닫는다
+                $open=$this->pendingRefund($id); if (!$open) throw new ApiError(409,'NOT_OPEN','끝나지 않은 돌려주기가 없어요');
+                $at=(int)($this->db->one("SELECT MAX(at_ms) t FROM kg_pay_events WHERE order_id=? AND what='refund_ask' AND reason LIKE ?",[$id,$open['key'].'|%'])['t']??0);
+                if ($at>$this->db->nowMs()-86_400_000) throw new ApiError(409,'TOO_SOON','부탁한 지 하루가 지나야 "안 돌려줌"으로 닫을 수 있어요');
+                $r0=$this->db->one('SELECT * FROM kg_pay_orders WHERE id=?',[$id]);
+                try { $st=$this->pg->refundState($r0,$open['key']); } catch (\RuntimeException) { $st=null; }
+                if ($st==='done') throw new ApiError(409,'PG_DONE','결제사는 돌려줬다고 해요. "돌려줌"으로 닫아 주세요');
+            }
+            return $this->resolved[$id]=$this->db->tx(function()use($id,$done,$why,$me,$uid){
                 $r=$this->row($id,null);
                 $open=$this->pendingRefund($id);
                 if (!$open) throw new ApiError(409,'NOT_OPEN','끝나지 않은 돌려주기가 없어요');
@@ -168,6 +186,7 @@ final class Payments
             if (!$r || $r['uid']!==$uid || $r['provider']!==$this->pg->name()) return null;
             if ($r['state']==='checking') return $r; // 다른 요청이 승인했다: 조회로 맞춘다
             if ($r['state']!=='ready' || $r['expires_ms']<=$this->db->nowMs()) return null;
+            if ($r['kind']==='membership' && $this->membershipRefundOpen($uid)) throw new ApiError(409,'REFUND_PENDING','이용권 환불을 확인하고 있어요. 끝난 뒤 다시 결제해 주세요');
             try { if ($this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])!==$r['amount']) return null; } catch (ApiError) { return null; }
             $this->state($r,'checking'); $this->mark($id); $claimed=true; return $r;
         });
@@ -286,9 +305,7 @@ final class Payments
         $amount=$this->amount($uid,$kind,$ref,$b['amount']??null);
         $this->require($amount>0);
         $now=$this->db->nowMs();
-        if ($kind==='membership') foreach ($this->openAsks(500) as $oid) { // 이용권 환불을 확인하는 동안 새 이용권은 막는다(기간이 겹치지 않게)
-            if ($this->db->one("SELECT 1 x FROM kg_pay_orders WHERE id=? AND uid=? AND kind='membership'",[$oid,$uid])) throw new ApiError(409,'REFUND_PENDING','이용권 환불을 확인하고 있어요. 끝난 뒤 다시 결제해 주세요');
-        }
+        if ($kind==='membership' && $this->membershipRefundOpen($uid)) throw new ApiError(409,'REFUND_PENDING','이용권 환불을 확인하고 있어요. 끝난 뒤 다시 결제해 주세요');
         if (!in_array($kind,['membership','adcharge'],true)) {
             $this->require(!$this->db->one("SELECT id FROM kg_pay_orders WHERE kind=? AND ref=? AND (state='checking' OR (state='ready' AND expires_ms>?))",[$kind,$ref,$now]));
         }
