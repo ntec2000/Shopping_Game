@@ -393,3 +393,4 @@ html.kd .talk-social .talk-social__stack { grid-template-columns: repeat(3, minm
 .talk-login > .talk-legal { margin-top: -8px; font-size: .8125rem; }
 .talk-login > .talk-legal { margin-top: -14px; } .talk-login > .talk-legal a, .talk-login > .talk-legal button { min-height: 40px; }
 .talk-login .talk-social h3 { margin: 2px 0 6px; } .talk-login .talk-social__note { margin-top: 6px; } .talk-login { padding-top: 4px; }
+html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

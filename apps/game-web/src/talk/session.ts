@@ -149,13 +149,30 @@ export const LOGIN_LINES = [
   '심심할 틈 없이 한 판, 포인트는 덤!',
   '자투리 시간 모아 모아, 포인트도 차곡차곡!',
   '놀았을 뿐인데, 포인트가 쌓였네?',
-  '톡하고, 놀고, 쇼핑하고. 심심할 틈이 없어요!',
+  '톡하고 놀고 쇼핑하고, 심심할 틈 없어요!',
+  '심심할 틈? 여긴 없어요!',
+  '톡 한 번에 포인트가 콕!',
+  '엘리베이터 기다리다 게임 한 판!',
+  '오늘의 게임, 오늘의 포인트!',
+  '커피 한 잔 식기 전에 한 판!',
+  '친구 부르면 포인트가 더 신나요!',
+  '우리 동네 가게가 톡 안에 쏙!',
+  '내 가게, 톡으로 알려요!',
+  '구경만 해도 재밌는 동네 가게!',
+  '점심 메뉴 고민은 톡에서 끝!',
+  '수다는 길게, 로그인은 짧게!',
+  '지하철 두 정거장이면 게임 한 판!',
+  '매일 들러도 매일 새로워요!',
+  '웃고 떠들다 보니 포인트 부자!',
+  '1촌 맺고 안부 톡톡!',
 ];
 /** 문구 자리 하나에서 번갈아 보인다. 시작 문구는 열 때마다 다르고, 높이는 고정이라 단추가 움직이지 않는다. 움직임 줄이기면 바뀌지 않는다. 화면 읽기는 첫 문구만 읽는다 */
 function loginLines(): HTMLElement {
-  const lines = LOGIN_LINES.map((x) => tr(x)); let i = Math.floor(Math.random() * lines.length);
+  const lines = LOGIN_LINES.map((x) => tr(x)).sort(() => Math.random() - .5); let i = 0; // 열 때마다 순서를 섞는다
   const p = h('p', { class: 'talk-login__more', 'aria-live': 'off' }, lines[i]!);
-  if (globalThis.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches && lines.length > 1) { const t = window.setInterval(() => { if (!p.isConnected) { clearInterval(t); return; } p.classList.add('is-out'); window.setTimeout(() => { i = (i + 1) % lines.length; p.textContent = lines[i]!; p.classList.remove('is-out'); }, 250); }, 4500); }
+  // 2.5초마다 바뀐다. 움직임 줄이기면 효과 없이 6초마다. 화면 읽기는 aria-live off라 매번 읽지 않는다
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, next = () => { i = (i + 1) % lines.length; p.textContent = lines[i]!; };
+  if (typeof matchMedia === 'function' && lines.length > 1) { const t = window.setInterval(() => { if (!p.isConnected) { clearInterval(t); return; } if (calm) return next(); p.classList.add('is-out'); window.setTimeout(() => { next(); p.classList.remove('is-out'); }, 250); }, calm ? 6000 : 2500); }
   return p;
 }
 /** 로그인이 안 될 때 한곳에서: 가입 방법 떠올리기, 다른 기기 로그아웃, 비밀번호, 탈퇴, 운영자 문의. 가입 여부는 화면에서 알려 주지 않는다 */
