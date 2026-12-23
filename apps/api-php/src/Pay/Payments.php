@@ -13,6 +13,59 @@ final class Payments
     private function on(): bool { return $this->cfg->get('features.pay') && $this->pg->name()!==''; }
     /** 이 요청에서 받은 결제사 답. 교착으로 거래를 다시 해도 결제사를 다시 부르지 않는다 */
     private array $replies = [];
+    /** 이 요청에서 결제사가 돌려주기를 받은 결제 */
+    private array $refundedNow = [];
+
+    /** 끝나지 않은 돌려주기(refund_ask 뒤에 refund_done·refund_fail이 없는 것). reason은 '키|사유' */
+    private function pendingRefund(string $id): ?array
+    {
+        $open=[];
+        foreach ($this->db->all("SELECT amount, reason, what FROM kg_pay_events WHERE order_id=? AND what IN ('refund_ask','refund_done','refund_fail') ORDER BY id",[$id]) as $e) {
+            $key=strtok((string)$e['reason'],'|');
+            if ($e['what']==='refund_ask') $open[$key]=['key'=>$key,'amount'=>(int)$e['amount'],'reason'=>substr((string)$e['reason'],strlen($key)+1)]; else unset($open[$key]);
+        }
+        return $open ? reset($open) : null;
+    }
+
+    /**
+     * 돌려주기(손님 취소·관리자 환불): 결제사 부르기는 DB 거래 밖에서 한 번.
+     * 1) 짧은 거래로 돌려줄 번호를 먼저 저장 2) 결제사에 그 번호로 부탁 3) 받았으면 짧은 거래로 장부 반영.
+     * 답을 모르면 번호가 남아 새 돌려주기를 막고, 관리자가 다시 누르면 같은 번호·금액으로 다시 부탁한다(두 번 나가지 않음)
+     */
+    public function refundFirst(string $uid,string $id,string $action,array $b): void
+    {
+        if (!$this->on()) return;
+        $admin=$action==='refund';
+        $p=$this->db->tx(function()use($uid,$id,$admin,$b){
+            if ($admin) $this->mall->admin($uid);
+            $r=$this->row($id,$admin?null:$uid);
+            if (!$admin && $r['state']==='ready') return null; // 결제 전 취소는 change가 한다
+            $reason=$b['reason']??'';
+            $this->require(is_string($reason) && trim($reason)!=='' && mb_strlen($reason)<=150);
+            if ($open=$this->pendingRefund($id)) { if (!$admin) return null; return ['r'=>$r]+$open; }
+            $this->require($admin || $this->can($r));
+            $amount=$admin?($b['amount']??null):$r['amount'];
+            $this->require($r['provider']===$this->pg->name() && in_array($r['state'],['paid','part'],true)
+                && is_int($amount) && $amount>0 && $amount<=$r['amount']-$r['refunded']);
+            $key=$id.'-r'.bin2hex(random_bytes(6));
+            $this->event($id,'refund_ask',$amount,$uid,$key.'|'.$reason);
+            return ['r'=>$r,'key'=>$key,'amount'=>$amount,'reason'=>$reason];
+        });
+        if (!$p) return;
+        try { $ok=$this->pg->cancel($p['r'],$p['amount'],$p['key']); } catch (\RuntimeException) { $ok=null; }
+        if ($ok===null) return; // 모름: 번호를 남겨 둔다
+        $this->db->tx(function()use($id,$p,$ok,$uid){
+            $r=$this->row($id,null);
+            if (($this->pendingRefund($id)['key']??'')!==$p['key']) return; // 다른 요청이 이미 끝냈다
+            if (!$ok) { $this->event($id,'refund_fail',0,$uid,$p['key']); return; }
+            $r['refunded']+=$p['amount'];
+            $this->state($r,$r['refunded']===$r['amount']?'refunded':'part',$p['amount'],$uid,$p['reason']);
+            $this->db->run('UPDATE kg_pay_orders SET refunded=? WHERE id=?',[$r['refunded'],$id]);
+            $this->effect($r,-$p['amount']);
+            $this->event($id,'refund_done',$p['amount'],$uid,$p['key']);
+        });
+        if ($ok) $this->refundedNow[$id]=true;
+    }
     private function ask(string $key, callable $call): mixed { return array_key_exists($key, $this->replies) ? $this->replies[$key] : ($this->replies[$key] = $call()); }
     private function look(array $r): array { return $this->ask('lookup|'.$r['id'],function()use($r){ try { return $this->pg->lookup($r) ?: []; } catch (\RuntimeException) { return []; } }); }
     /**
@@ -277,16 +330,11 @@ final class Payments
             $this->require(is_string($reason) && trim($reason)!=='' && mb_strlen($reason)<=200);
             if (!$admin && $r['state']==='ready') $this->state($r,'canceled',0,$uid,$reason);
             else {
-                $this->require($admin || $this->can($r));
-                $amount=$admin?($b['amount']??null):$r['amount'];
-                $this->require($r['provider']===$this->pg->name() && in_array($r['state'],['paid','part'],true)
-                    && is_int($amount) && $amount>0 && $amount<=$r['amount']-$r['refunded']);
-                $r['refunded']+=$amount;
-                $state=$r['refunded']===$r['amount']?'refunded':'part';
-                $this->state($r,$state,$amount,$uid,$reason);
-                $this->db->run('UPDATE kg_pay_orders SET refunded=? WHERE id=?',[$r['refunded'],$id]);
-                $this->effect($r,-$amount);
-                $this->require($this->ask('cancel|'.$id.'-'.$r['refunded'],fn()=>$this->pg->cancel($r,$amount,$id.'-'.$r['refunded'])));
+                // 돌려주기는 refundFirst가 거래 밖에서 먼저 끝냈다. 여기서는 결과만 알린다
+                if (!isset($this->refundedNow[$id])) {
+                    if ($this->pendingRefund($id)) throw new ApiError(409,'REFUND_PENDING','결제사에 돌려주기를 확인하고 있어요. 잠시 뒤 다시 확인해 주세요');
+                    throw new ApiError(502,'REFUND_FAILED','결제사가 돌려주기를 받지 않았어요. 다시 해 주세요');
+                }
             }
         }
         return $this->view($r);

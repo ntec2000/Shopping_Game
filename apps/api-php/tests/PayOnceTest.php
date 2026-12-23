@@ -10,7 +10,7 @@ use Kkb\Pay\Gateway;
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
 $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
-(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['pay' => 1, 'membership' => 1]]));
+(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['pay' => 1, 'membership' => 1, 'mall' => 1]]));
 $pass = 0; $fail = 0; $check = function (bool $ok, string $what) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $what\n"; } };
 
 // 흉내 결제사: 승인·조회의 답을 시험이 정한다. 승인한 번호를 센다
@@ -22,7 +22,7 @@ $pg = new class implements Gateway {
     public function approve(string $token, array $order): array { $this->approved[] = $order['id']; return $this->approve === 'paid' ? $this->paid($order) : ['state' => $this->approve]; }
     public array $canceledIds = [];
     public function lookup(array $order): array { if (in_array($order['id'], $this->canceledIds, true)) return ['state' => 'canceled']; return $this->lookup === 'paid' || in_array($order['id'], $this->paidIds, true) ? $this->paid($order) : ['state' => $this->lookup]; }
-    public function cancel(array $order, int $amount, string $key): bool { $this->cancels[] = $key; return $this->cancelOk; }
+    public bool $cancelThrow = false; public array $amounts = []; public function cancel(array $order, int $amount, string $key): bool { $this->cancels[] = $key; $this->amounts[] = $amount; if ($this->cancelThrow) throw new RuntimeException('timeout'); return $this->cancelOk; }
     public function webhook(array $headers, string $body): string { return (string) (json_decode($body, true)['id'] ?? ''); }
 };
 $n = random_int(100000000, 999999999); $uid = DevHeaderAuth::uuidFor($n);
@@ -147,5 +147,21 @@ $id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking'; $send($app(
 $pg->canceledIds[] = $id; $age($id); $app()->payments()->sweep();
 $check($state($id) === 'failed', "결제사에서 취소된 '확인 중'은 failed로 끝남");
 
+// 돌려주기: 번호를 먼저 저장하고, 답을 모르면 새 돌려주기를 막고, 다시 누르면 같은 번호·금액으로만 부탁
+$id = $order(); $pg->approve = 'paid'; $send($app(), $id); $pg->cancels = []; $pg->amounts = []; $pg->cancelOk = true;
+file_put_contents($admins, json_encode(['owner' => "@payboss$boss:test.invalid", 'admins' => []]));
+// App이 하는 순서 그대로: 거래 밖에서 refundFirst, 그다음 거래 안에서 change
+$refund = function (array $b) use ($admins, $app, $id, $boss, $db) { $a = $app(); $a->mall->adminsFile = $admins; $u = DevHeaderAuth::uuidFor($boss);
+    try { $a->payments()->refundFirst($u, $id, 'refund', $b); $v = $db->tx(fn () => $a->payments()->change($u, $id, 'refund', $b)); return [200, $v]; }
+    catch (Kkb\Http\ApiError $e) { return [$e->status, ['code' => $e->codeName]]; } };
+$pg->cancelThrow = true; $r = $refund(['amount' => 3000, 'reason' => '시험']); $pg->cancelThrow = false;
+$check($r[0] === 409 && ($r[1]['code'] ?? '') === 'REFUND_PENDING', '답을 모르면 돌려주기 확인 중 ' . json_encode($r));
+$r = $refund(['amount' => 5000, 'reason' => '다시']);
+$check($r[0] === 200 && count($pg->cancels) === 2 && $pg->cancels[0] === $pg->cancels[1] && $pg->amounts === [3000, 3000], '다시 눌러도 같은 번호·3,000원으로만 부탁(두 번 나가지 않음) ' . json_encode($pg->cancels));
+$check((int) $db->one('SELECT refunded FROM kg_pay_orders WHERE id = ?', [$id])['refunded'] === 3000, '돌려준 합계 3,000원');
+$pg->cancelOk = false; $r = $refund(['amount' => 1000, 'reason' => '거절']); $pg->cancelOk = true;
+$check($r[0] === 502 && (int) $db->one('SELECT refunded FROM kg_pay_orders WHERE id = ?', [$id])['refunded'] === 3000, '결제사가 거절하면 장부 그대로');
+$r = $refund(['amount' => 6900, 'reason' => '나머지']); $check($r[0] === 200 && $state($id) === 'refunded', '거절 뒤 새 돌려주기는 됨, 전액이면 refunded');
+@unlink($admins);
 echo "pay-once: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
