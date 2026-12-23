@@ -138,7 +138,7 @@ final class Extras
 
     public function invite(string $uid): array
     {
-        $n = (int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$uid])['n'] ?? 0);
+        $n = (int) ($this->db->one('SELECT COUNT(*) AS n FROM (SELECT invitee_id m FROM kg_invites WHERE inviter_id = ? UNION SELECT member_id FROM kg_referrals WHERE referrer_id = ?) x', [$uid, $uid])['n'] ?? 0); // 가입 초대와 코드 추천을 합쳐 한 사람으로
         $used = $this->db->one('SELECT 1 FROM kg_invites WHERE invitee_id = ?', [$uid]) ?? $this->db->one('SELECT 1 FROM kg_referrals WHERE member_id = ? AND slot = 1', [$uid]);
         return ['code' => $this->code($uid), 'invited' => $n, 'max' => $this->inviteMax(), 'points' => $this->invitePoints(), 'redeemed' => (bool) $used, 'open' => $this->canInvite($uid)];
     }
@@ -163,7 +163,7 @@ final class Extras
             // 추천인 1:2와 같은 규칙: 서로 추천(두 표 모두)과 나보다 늦게 가입한 추천인을 막고, 1번 자리가 이미 찼으면(코드로 먼저 붙였으면) 두 번 받지 않게
             Referrals::guard($this->db, $uid, $inviter);
             if ($this->db->one('SELECT 1 FROM kg_referrals WHERE member_id = ? AND slot = 1', [$uid])) throw ApiError::conflict('ALREADY_REDEEMED', '초대 코드는 한 번만 넣을 수 있어요');
-            if ((int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$inviter])['n'] ?? 0) >= $this->inviteMax()) throw ApiError::conflict('INVITE_FULL', '이 코드는 초대 인원이 다 찼어요');
+            Referrals::limits($this->db, $this->cfg, $inviter, $this->db->nowMs()); // 코드로 붙인 추천(link)과 같은 한도, 두 표를 합쳐 센다
             if ($this->db->run('INSERT IGNORE INTO kg_invites (invitee_id, inviter_id) VALUES (?, ?)', [$uid, $inviter])->rowCount() === 0) throw ApiError::conflict('ALREADY_REDEEMED', '초대 코드는 한 번만 넣을 수 있어요');
             Referrals::recordFirst($this->db, $uid, $inviter); // 스위치와 상관없이 1번 자리로 적는다
             $this->ledger->credit($inviter, $this->invitePoints(), '친구 초대 보상', "invite:$uid");

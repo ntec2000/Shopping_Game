@@ -27,6 +27,23 @@ final class Referrals
         if ($t['r'] === null || $t['m'] === null || $t['r'] >= $t['m']) throw ApiError::conflict('REFERRER_NEWER', '나보다 먼저 가입한 친구의 코드만 넣을 수 있어요');
     }
 
+    /**
+     * 추천인 한 명의 한도(가입 초대 redeem과 코드 link가 같이 쓴다). 두 표를 합쳐 사람 수로 센다(같은 회원은 한 번).
+     * perDay 기본 0은 제한 없음(시험 기간에는 넉넉하게). 두 지갑을 잠근 뒤에 부른다.
+     */
+    public static function limits(Db $db, ?Config $cfg, string $ref, int $now): void
+    {
+        $max = max(0, min(1000, (int) ($cfg?->get('invite.max') ?? 30))); // 한 사람 전체 인원은 기존 invite.max 설정 하나로
+        $perDay = max(0, min(100, (int) ($cfg?->get('referral.perDay') ?? 0)));
+        $total = (int) $db->one('SELECT COUNT(*) n FROM (SELECT member_id m FROM kg_referrals WHERE referrer_id = ? UNION SELECT invitee_id FROM kg_invites WHERE inviter_id = ?) x', [$ref, $ref])['n'];
+        if ($total >= $max) throw ApiError::conflict('INVITE_FULL', '이 코드는 초대 인원이 다 찼어요');
+        if ($perDay > 0) {
+            $day = 86_400_000; $start = intdiv($now + 9 * 3_600_000, $day) * $day - 9 * 3_600_000; // 오늘(한국 날짜) 0시
+            $today = (int) $db->one("SELECT COUNT(*) n FROM (SELECT member_id m FROM kg_referrals WHERE referrer_id = ? AND created_ms >= ? UNION SELECT invitee_id FROM kg_invites WHERE inviter_id = ? AND created_at >= FROM_UNIXTIME(0) + INTERVAL (? DIV 1000) SECOND) x", [$ref, $start, $ref, $start])['n'];
+            if ($today >= $perDay) throw ApiError::conflict('INVITE_FULL', '이 코드는 오늘 더 받을 수 없어요');
+        }
+    }
+
     /** Extras::redeem 안(같은 거래)에서 1번 자리를 적는다. 스위치와 상관없이 적고, 포인트는 redeem이 이미 줬다 */
     public static function recordFirst(Db $db, string $member, string $referrer): void
     {
@@ -59,20 +76,21 @@ final class Referrals
             self::guard($this->db, $uid, $ref);
             $now = $this->db->nowMs(); $day = 86_400_000;
             $have = array_column($this->db->all('SELECT slot, referrer_id FROM kg_referrals WHERE member_id = ? FOR UPDATE', [$uid]), 'referrer_id', 'slot');
+            // 가입 초대가 kg_invites에만 있어도(예: 0065를 되돌린 동안의 초대) 1번 자리는 찬 것으로 본다
+            if (!isset($have[1]) && ($inv = $this->db->one('SELECT inviter_id FROM kg_invites WHERE invitee_id = ?', [$uid]))) $have[1] = $inv['inviter_id'];
             if (in_array($ref, $have, true)) throw ApiError::conflict('ALREADY_LINKED', '이미 추천인으로 넣은 친구예요');
             $slot = !isset($have[1]) ? 1 : (!isset($have[2]) ? 2 : 0);
             if ($slot === 0 || $slot > $this->n('slots', 2, 0, 2)) throw ApiError::conflict('TWO_MAX', '추천인은 두 명까지예요');
             $joined = (int) ($this->db->one("SELECT TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00', created_at) DIV 1000 AS t FROM kg_accounts WHERE user_id = ?", [$uid])['t'] ?? $now);
             if (($min = $this->n('minDays', 0, 0, 365)) > 0 && $now - $joined < $min * $day) throw ApiError::conflict('TOO_SOON', "가입하고 {$min}일이 지나야 추천인을 넣을 수 있어요");
             if ($slot === 2 && ($win = $this->n('secondDays', 0, 0, 3650)) > 0 && $now - $joined > $win * $day) throw ApiError::conflict('TOO_LATE', "둘째 추천인은 가입하고 {$win}일 안에만 넣을 수 있어요");
-            $total = (int) $this->db->one('SELECT COUNT(*) n FROM kg_referrals WHERE referrer_id = ?', [$ref])['n'];
-            $today = (int) $this->db->one('SELECT COUNT(*) n FROM kg_referrals WHERE referrer_id = ? AND created_ms >= ?', [$ref, intdiv($now + 9 * 3_600_000, $day) * $day - 9 * 3_600_000 /* 오늘(한국 날짜) 0시 */])['n'];
-            if ($total >= $this->n('max', 30, 0, 1000) || $today >= $this->n('perDay', 10, 0, 100)) throw ApiError::conflict('INVITE_FULL', '이 코드는 지금 더 받을 수 없어요');
+            self::limits($this->db, $this->cfg, $ref, $now);
             $this->db->run('INSERT INTO kg_referrals (member_id, slot, referrer_id, created_ms) VALUES (?, ?, ?, ?)', [$uid, $slot, $ref, $now]);
             $p = $this->points();
-            $this->ledger->credit($ref, $p, '친구 추천 보상', "referral:$uid:$slot");
+            $sent = $this->ledger->credit($ref, $p, '친구 추천 보상', "referral:$uid:$slot");
             $got = $this->ledger->credit($uid, $p, '추천인 연결 보상', "referred:$slot");
-            $this->db->run('UPDATE kg_referrals SET credited_ms = ? WHERE member_id = ? AND slot = ? AND credited_ms IS NULL', [$now, $uid, $slot]);
+            // 실제로 들어갔을 때만 받은 것으로 적는다(하루 한도 등에 걸려 0이면 나중에 다시 줄 수 있게)
+            if ($p === 0 || ($sent > 0 && $got > 0)) $this->db->run('UPDATE kg_referrals SET credited_ms = ? WHERE member_id = ? AND slot = ? AND credited_ms IS NULL', [$now, $uid, $slot]);
             return ['ok' => true, 'slot' => $slot, 'credited' => $got];
         });
     }

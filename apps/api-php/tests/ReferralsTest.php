@@ -47,8 +47,16 @@ try {
     $ref->link($d, $codeOf($e2), true);
     $check($code(fn () => $ref->link($e2, $codeOf($d), true)) !== 'OK', '서로 추천 안 됨');
     // 한도: 추천인 a는 지금 2명(b, c). 최대 2로 두면 셋째 회원은 막힘
-    $tight = new Referrals($db, $ledger, $mk(['features' => ['referral2' => 1], 'referral' => ['max' => 2]]));
-    $check($code(fn () => $tight->link($f, $codeOf($a), true)) === 'INVITE_FULL', '추천인 한도');
+    $tight = new Referrals($db, $ledger, $mk(['features' => ['referral2' => 1], 'invite' => ['max' => 2]]));
+    $check($code(fn () => $tight->link($f, $codeOf($a), true)) === 'INVITE_FULL' && $ex->invite($a)['invited'] === 2, '추천인 한도(두 표를 합쳐 한 사람은 한 번)');
+    $check($code(fn () => (new Extras($db, $ledger, $mk(['features' => ['talkinvite' => 1], 'invite' => ['max' => 2]])))->redeem($f, $codeOf($a))) === 'INVITE_FULL', 'redeem도 같은 한도');
+    // 1번 자리가 kg_invites에만 있어도(0065를 되돌린 동안의 초대) 찬 것으로 본다
+    $g = $user(); $db->run('INSERT INTO kg_invites (invitee_id, inviter_id) VALUES (?, ?)', [$g, $a]);
+    $check($ref->link($g, $codeOf($d), true)['slot'] === 2, 'kg_invites에만 있는 가입 초대도 1번 자리로 봄');
+    // 하루 적립 한도와 상관없이 추천인은 모두 받는다(invite처럼): 열 명이 붙으면 5,000P, 열 줄 모두 받은 것으로
+    $hub = $user(); $hb = $bal($hub); $ms = []; for ($i = 0; $i < 10; $i++) $ms[] = $user();
+    foreach ($ms as $m) $ref->link($m, $codeOf($hub), true);
+    $check($bal($hub) === $hb + 5000 && (int) $db->one('SELECT COUNT(*) n FROM kg_referrals WHERE referrer_id = ? AND credited_ms IS NOT NULL', [$hub])['n'] === 10, '하루 한도에 잘리지 않음(10명 = 5,000P)');
     $daily = new Referrals($db, $ledger, $mk(['features' => ['referral2' => 1], 'referral' => ['perDay' => 2]]));
     $check($code(fn () => $daily->link($f, $codeOf($a), true)) === 'INVITE_FULL', '추천인 하루 한도');
     $slot1 = new Referrals($db, $ledger, $mk(['features' => ['referral2' => 1], 'referral' => ['slots' => 1]]));
@@ -65,8 +73,8 @@ try {
     // 탈퇴: 추천인 둘을 가진 b가 탈퇴해도 실패하지 않고, 두 줄 모두 서로 다른 새 번호·풀림. a의 추천 수는 그대로
     $before = (int) $db->one('SELECT COUNT(*) n FROM kg_referrals WHERE referrer_id = ?', [$a])['n'];
     (new Withdraw($db))->run($b, ['confirm' => '탈퇴']);
-    $gone = $db->all('SELECT member_id, released_ms FROM kg_referrals WHERE referrer_id IN (?, ?) AND member_id <> ?', [$a, $d, $c]);
-    $check(!$rows($b) && count(array_unique(array_column($gone, 'member_id'))) === count($gone) && !in_array(null, array_column($gone, 'released_ms'), true)
+    $gone = $db->all('SELECT member_id, released_ms FROM kg_referrals WHERE referrer_id IN (?, ?) AND member_id NOT IN (?, ?)', [$a, $d, $c, $g]);
+    $check(!$rows($b) && count(array_unique(array_column($gone, 'member_id'))) === count($gone) && !array_filter(array_column($gone, 'member_id'), fn ($x) => $x[14] === '1') && !in_array(null, array_column($gone, 'released_ms'), true)
         && (int) $db->one('SELECT COUNT(*) n FROM kg_referrals WHERE referrer_id = ?', [$a])['n'] === $before, '탈퇴: 줄 유지, 줄마다 새 번호, 한도 그대로');
     // 추천인이 탈퇴하면 그 쪽 번호도 바뀐다
     (new Withdraw($db))->run($e2, ['confirm' => '탈퇴']);

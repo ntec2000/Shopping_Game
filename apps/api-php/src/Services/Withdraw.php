@@ -184,8 +184,10 @@ final class Withdraw
         }
         // 추천 관계: 줄은 남기고(지우면 추천인 한도가 다시 빈다) 이 사람 쪽 번호만 줄마다 새 무작위 번호로, 풀림 표시
         $now = $this->db->nowMs();
-        $this->db->run('UPDATE kg_referrals SET member_id = UUID(), released_ms = COALESCE(released_ms, ?) WHERE member_id = ?', [$now, $u]);
-        $this->db->run('UPDATE kg_referrals SET referrer_id = UUID(), released_ms = COALESCE(released_ms, ?) WHERE referrer_id = ?', [$now, $u]);
+        foreach ($this->db->all('SELECT slot FROM kg_referrals WHERE member_id = ? FOR UPDATE', [$u]) as $r)
+            $this->db->run('UPDATE kg_referrals SET member_id = ?, released_ms = COALESCE(released_ms, ?) WHERE member_id = ? AND slot = ?', [Game::uuid(), $now, $u, $r['slot']]);
+        foreach ($this->db->all('SELECT member_id, slot FROM kg_referrals WHERE referrer_id = ? FOR UPDATE', [$u]) as $r)
+            $this->db->run('UPDATE kg_referrals SET referrer_id = ?, released_ms = COALESCE(released_ms, ?) WHERE member_id = ? AND slot = ?', [Game::uuid(), $now, $r['member_id'], $r['slot']]);
         $this->db->run("UPDATE kg_accounts SET token_version = 0, linked_member_id = NULL, kind = 'GUEST' WHERE user_id = ?", [$u]);
         foreach (self::WIPE as $table => $col) $this->db->run("DELETE FROM $table WHERE $col = ?", [$u]);
     }
