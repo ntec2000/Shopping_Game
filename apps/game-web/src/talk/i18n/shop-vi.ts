@@ -10967,4 +10967,13 @@ export const shopVi: Record<string, string> = {
   "영상 크게 보기 (소리 켜짐)": "Xem video toàn màn hình (có âm thanh)",
   "이 링크로 친구가 가입하면 둘 다 {0}P를 받아요.": "Nếu bạn bè tham gia qua liên kết này, cả hai đều nhận {0}P.",
   "링크를 복사했어요. 친구가 이 링크로 가입하면 둘 다 포인트를 받아요.": "Đã sao chép liên kết. Nếu bạn bè tham gia qua liên kết này, cả hai đều nhận điểm.",
+  "주인이 초대한 사람만 흔적을 남길 수 있어요.": "Chỉ người được chủ mời mới để lại lời nhắn được.",
+  "흔적 받기 설정": "Cài đặt sổ lưu bút",
+  "흔적 남길 수 있는 사람": "Ai có thể để lại lời nhắn",
+  "회원 누구나": "Mọi thành viên",
+  "초대한 친구만": "Chỉ bạn bè được mời",
+  "받지 않기": "Tắt",
+  "차단한 사람은 어느 설정이든 들어오지 못해요. 받은 흔적은 지우거나 신고할 수 있어요.": "Người bị chặn không thể vào dù cài đặt nào. Bạn có thể xóa hoặc báo cáo lời nhắn nhận được.",
+  "회원 누구나 댓글 허용": "Cho mọi thành viên bình luận",
+  "스토리·1촌": "Story & theo dõi",
 };

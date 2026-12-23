@@ -10131,4 +10131,13 @@ export const shopEn: Record<string, string> = {
   "영상 크게 보기 (소리 켜짐)": "View video full screen (with sound)",
   "이 링크로 친구가 가입하면 둘 다 {0}P를 받아요.": "If a friend joins with this link, you both get {0}P.",
   "링크를 복사했어요. 친구가 이 링크로 가입하면 둘 다 포인트를 받아요.": "Link copied. If a friend joins with it, you both get points.",
+  "주인이 초대한 사람만 흔적을 남길 수 있어요.": "Only people the owner invited can leave a note.",
+  "흔적 받기 설정": "Guestbook settings",
+  "흔적 남길 수 있는 사람": "Who can leave notes",
+  "회원 누구나": "Any member",
+  "초대한 친구만": "Invited friends only",
+  "받지 않기": "Off",
+  "차단한 사람은 어느 설정이든 들어오지 못해요. 받은 흔적은 지우거나 신고할 수 있어요.": "Blocked people can't get in under any setting. You can delete or report notes you receive.",
+  "회원 누구나 댓글 허용": "Let any member comment",
+  "스토리·1촌": "Story & follow",
 };

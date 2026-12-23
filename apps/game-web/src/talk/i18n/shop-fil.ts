@@ -10967,4 +10967,13 @@ export const shopFil: Record<string, string> = {
   "영상 크게 보기 (소리 켜짐)": "Tingnan ang video nang malaki (may tunog)",
   "이 링크로 친구가 가입하면 둘 다 {0}P를 받아요.": "Kapag sumali ang kaibigan gamit ang link na ito, pareho kayong makakakuha ng {0}P.",
   "링크를 복사했어요. 친구가 이 링크로 가입하면 둘 다 포인트를 받아요.": "Nakopya ang link. Kapag sumali ang kaibigan gamit ito, pareho kayong makakakuha ng points.",
+  "주인이 초대한 사람만 흔적을 남길 수 있어요.": "Ang mga inimbitahan lang ng may-ari ang makakapag-iwan ng mensahe.",
+  "흔적 받기 설정": "Mga setting ng guestbook",
+  "흔적 남길 수 있는 사람": "Sino ang makakapag-iwan ng mensahe",
+  "회원 누구나": "Sinumang miyembro",
+  "초대한 친구만": "Inimbitahang kaibigan lang",
+  "받지 않기": "Naka-off",
+  "차단한 사람은 어느 설정이든 들어오지 못해요. 받은 흔적은 지우거나 신고할 수 있어요.": "Hindi makakapasok ang mga naka-block anuman ang setting. Maaari mong burahin o i-report ang mga natanggap na mensahe.",
+  "회원 누구나 댓글 허용": "Payagan ang sinumang miyembro na mag-comment",
+  "스토리·1촌": "Story at follow",
 };
