@@ -26,7 +26,7 @@ final class Withdraw
         'kg_bonus_redeems' => 'user_id', 'kg_coupon_exchange_orders' => 'user_id', 'kg_coupon_holds' => 'user_id', 'kg_coupon_ledger' => 'user_id', 'kg_coupon_wallets' => 'user_id',
         'kg_ctx_sent' => 'user_id', 'kg_daily_reward_counters' => 'user_id', 'kg_envelope_opens' => 'user_id', 'kg_farm' => 'user_id', 'kg_favorites' => 'user_id', 'kg_fun_daily' => 'user_id',
         'kg_idempotency' => 'user_id', 'kg_invite_codes' => 'user_id', 'kg_link_codes' => 'user_id', 'kg_app_links' => 'user_id', 'kg_live_entries' => 'user_id', 'kg_minigame_sessions' => 'user_id', 'kg_mission_claims' => 'user_id',
-        'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
+        'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_emoticons' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
         'kg_raffle_tickets' => 'user_id', 'kg_rate_limits' => 'user_id', 'kg_reports' => 'user_id', 'kg_reviews' => 'user_id', 'kg_reward_ledger' => 'user_id', 'kg_reward_wallets' => 'user_id', 'kg_stamps' => 'user_id',
         'kg_video_sessions' => 'user_id', 'kg_video_watch_intervals' => 'user_id', 'kg_wheel_entries' => 'user_id', 'kg_bid_proxy' => 'member_id', 'kg_bid_viewers' => 'member_id', 'kg_bid_watch' => 'member_id',
         'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id', 'kg_mall_queue' => 'user_id', 'kg_mall_jobs' => 'user_id',
@@ -58,6 +58,7 @@ final class Withdraw
         'kg_accounts.linked_member_id' => '비운다', 'kg_referrals.member_id' => '줄마다 새 무작위 번호로 바꾸고 풀림(추천인 한도 유지)', 'kg_ref_cash.buyer_id' => '줄마다 새 무작위 번호로 바꾼다(소비 보상 합계만 남긴다)', 'kg_ref_cash.referrer_id' => '줄마다 새 무작위 번호로 바꾼다', 'kg_referrals.referrer_id' => '줄마다 새 무작위 번호로 바꾸고 풀림', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '1번 자리와 같은 새 번호로 바꿈(초대한 사람의 수는 그대로, 옛 번호는 남지 않음)',
         'kg_bid_rounds.winner_member_id' => '지난 경매 결과', 'kg_haggle.winner' => '번호를 새로 바꾼다',
         'kg_bids.member_id' => '다른 참가자의 경매 결과', 'kg_live_rounds.winner_user_id' => '비운다', 'kg_prize_claims.user_id' => '이미 쓴 쿠폰은 매장 기록, 안 쓴 것은 지운다',
+        'kg_emoticons.from_user' => '받은 사람의 이모티콘은 두고 보낸 번호만 비운다',
         'kg_gifts.from_user' => '받은 사람의 기록 (메모는 지운다)', 'kg_gifts.to_user' => '보낸 사람의 기록', 'kg_envelopes.from_user' => '받은 사람의 기록 (메모는 지운다)',
         'kg_app_sends.user_id' => '까까바로 보낸 기록: 새 무작위 번호로 바꾸고 가져가지 않은 것은 취소', 'kg_app_sends.member_id' => '끝난 줄은 비우고, 까까바가 가져간 줄만 발급을 끝내도록 남긴다(한 달 한도는 해시 member_key로만 센다)',
         'kg_app_links.member_id' => '연결 줄째 지운다',
@@ -176,6 +177,7 @@ final class Withdraw
         $this->db->run('UPDATE kg_mall_shops s JOIN kg_matrix_accounts a ON BINARY a.matrix_user_id=BINARY s.reviewed_by SET s.reviewed_by=NULL WHERE a.user_id=?',[$u]);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);
+        $this->db->run('UPDATE kg_emoticons SET from_user = NULL WHERE from_user = ?', [$u]);
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);
         $this->db->run("UPDATE kg_envelopes SET memo = '' WHERE from_user = ?", [$u]);
         $this->db->run('DELETE FROM kg_prize_claims WHERE user_id = ? AND used_at IS NULL', [$u]);
