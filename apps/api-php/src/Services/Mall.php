@@ -419,10 +419,16 @@ final class Mall
     }
     private function sweep(string $uid): void
     {
-        $old = $this->db->all("SELECT file FROM kg_mall_photos p WHERE NOT EXISTS (SELECT 1 FROM kg_mall_reviews r WHERE LOCATE(p.file, r.photos_json)>0) AND user_id IN (?, '') AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY", [$uid]);
+        // 후기 사진은 본인 것만 쓰므로 같은 회원의 후기만 본다(DB 점검: 663ms → 1ms 안팎)
+        $old = $this->db->all("SELECT file, user_id FROM kg_mall_photos p WHERE NOT EXISTS (SELECT 1 FROM kg_mall_reviews r WHERE r.user_id = p.user_id AND LOCATE(p.file, r.photos_json)>0) AND user_id IN (?, '') AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY LIMIT 50", [$uid]);
         if (!$old) return;
         $used = implode('', array_column($this->db->all('SELECT data x FROM kg_mall_shops WHERE owner_id = ? UNION ALL SELECT CONCAT(i.data, i.page) FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ?', [$uid, $uid]), 'x'));
-        foreach ($old as ['file' => $f]) if (!str_contains($used, $f)) { @unlink($this->stores->uploadDir . '/' . basename($f)); $this->db->run('DELETE FROM kg_mall_photos WHERE file = ?', [$f]); }
+        foreach ($old as ['file' => $f, 'user_id' => $who]) {
+            if (str_contains($used, $f)) continue;
+            // 주인이 비워진 사진(탈퇴 뒤 남은 것)은 다른 가게·상품·후기 어디에도 없을 때만 지운다
+            if ($who === '' && $this->db->one('SELECT 1 FROM kg_mall_shops WHERE LOCATE(?, data) > 0 UNION ALL SELECT 1 FROM kg_mall_items WHERE LOCATE(?, CONCAT(data, page)) > 0 UNION ALL SELECT 1 FROM kg_mall_reviews WHERE LOCATE(?, photos_json) > 0 LIMIT 1', [$f, $f, $f])) continue;
+            @unlink($this->stores->uploadDir . '/' . basename($f)); $this->db->run('DELETE FROM kg_mall_photos WHERE file = ?', [$f]);
+        }
     }
 
     /* ── 톡 관리자: 입점 승인 ── */

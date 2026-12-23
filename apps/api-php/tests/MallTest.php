@@ -522,6 +522,14 @@ $check($r($other, 'POST', "/v1/mall/items/$id/remove", [])[0] === 404, '남의 �
 // 쓰지 않는 사진 정리, 이름을 바꾸면 다시 심사, 탈퇴
 $junk = $r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']; $db->run('UPDATE kg_mall_photos SET created_at = created_at - INTERVAL 2 DAY WHERE user_id = ?', [$sellerId]); $r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg]);
 $check(!is_file("$dir/$junk") && is_file("$dir/$src"), '안 쓰는 사진만 지움');
+// 주인이 비워진 사진: 다른 가게에서 쓰고 있으면 남기고, 아무 데도 없으면 지운다
+$orphanUsed = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']); $orphanFree = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']);
+$db->run("UPDATE kg_mall_photos SET user_id = '', created_at = created_at - INTERVAL 2 DAY WHERE file IN (?, ?)", [$orphanUsed, $orphanFree]);
+$shopData = $db->one('SELECT id, data FROM kg_mall_shops WHERE owner_id = ? LIMIT 1', [$sellerId]);
+$db->run('UPDATE kg_mall_shops SET data = CONCAT(data, ?) WHERE id = ?', [' ' . $orphanUsed, $shopData['id']]); // 다른 회원(판매자)의 가게가 이 사진을 쓴다
+$r($buyer, 'POST', '/v1/mall/photos', ['image' => $jpg]);
+$db->run('UPDATE kg_mall_shops SET data = ? WHERE id = ?', [$shopData['data'], $shopData['id']]);
+$check(!is_file("$dir/uploads/$orphanFree") && is_file("$dir/uploads/$orphanUsed"), '주인 없는 사진은 다른 가게에서 쓰면 남기고, 안 쓰면 지움');
 $o = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000]))[1];
 $check($r($seller, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[1]['code'] === 'STORE_OWNER', '진행 중 주문이 있으면 가게 주인은 탈퇴 못 함');
 $talkShop=Kkb\Services\Game::uuid();
