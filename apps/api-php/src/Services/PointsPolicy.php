@@ -19,6 +19,7 @@ final class PointsPolicy
         'daily.caps.activity' => [1, 1_000_000, true], 'daily.total' => [1, 1_000_000, true], 'daily.caps.ctxad' => [0, 100_000, false],
         'welcome.points' => [0, 100_000, false], 'invite.points' => [0, 100_000, false], 'invite.max' => [0, 1000, false],
         'referral.points' => [0, 100_000, false], 'referral.slots' => [0, 2, false], 'referral.secondDays' => [0, 3650, false], 'referral.minDays' => [0, 365, false], 'referral.perDay' => [0, 100, false],
+        'referralcash.pct1' => [0, 30, false], 'referralcash.pct2' => [0, 30, false], 'referralcash.holdDays' => [0, 90, false], // 소비 % 보상: 두 비율의 합은 30% 이하
         'todayGames.min' => [1, 1000, false], 'todayGames.max' => [1, 1000, false], 'todayGames.count' => [0, 10, false],
     ];
 
@@ -51,6 +52,7 @@ final class PointsPolicy
         }
         $gMin = $store['todayGames.min'] ?? (int) $this->cfg->get('todayGames.min'); $gMax = $store['todayGames.max'] ?? (int) $this->cfg->get('todayGames.max');
         if ($gMin > $gMax) throw ApiError::badRequest('BAD_POLICY', '게임 포인트 최소가 최대보다 커요');
+        if (($store['referralcash.pct1'] ?? (int) ($this->cfg->get('referralcash.pct1') ?? 10)) + ($store['referralcash.pct2'] ?? (int) ($this->cfg->get('referralcash.pct2') ?? 10)) > 30) throw ApiError::badRequest('BAD_POLICY', '소비 보상 두 비율의 합은 30%를 넘을 수 없어요');
         return $this->db->tx(function () use ($store, $vals, $me) {
             $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy' FOR UPDATE");
             $cur = $row ? (json_decode((string) $row['config_value'], true) ?: []) : [];

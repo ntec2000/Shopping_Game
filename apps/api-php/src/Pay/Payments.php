@@ -130,6 +130,7 @@ final class Payments
         }
         $table=$r['kind']==='mall'?'kg_mall_orders':'kg_shop_orders';
         $this->db->run("UPDATE $table SET pay_state=? WHERE id=?",[$r['state'],$ref]);
+        if ($r['kind']==='mall') \Kkb\Services\ReferralCash::record($this->db,$this->cfg,$r,$delta); // 소비 % 보상 원장(기록만)
     }
     private function settle(array &$r,?string $token): void
     {

@@ -69,6 +69,7 @@ mariadb -uroot "$DB" < ../../db/mariadb/0062_mall_review_hidden.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0063_member_notes.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0064_shop_docs.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0065_referrals.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0066_ref_cash.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0067_ad_target.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0070_stats.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0071_membership_care.sql
@@ -130,3 +131,4 @@ php tests/PointsRulesTest.php
 php tests/ActivityEventsTest.php
 php tests/InsightTest.php
 php tests/AdTargetTest.php
+php tests/ReferralCashTest.php
