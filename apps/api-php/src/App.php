@@ -116,8 +116,9 @@ final class App
         $this->raffle = new Raffle($db, $ledger);
         $this->extras = new Extras($db, $ledger, $cfg, function (string $mx) use ($cfg): ?bool { // 같은 PC talk-api에 묻는다. 못 물으면 null
             $secret = (string) $cfg->get('talk.returnSecret'); if (strlen($secret) < 32 || !function_exists('curl_init')) return null;
-            $ch = curl_init((string) $cfg->get('talk.returnUrl'));
-            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode(['user' => $mx]), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false,
+            $url = (string) $cfg->get('talk.returnUrl'); $host = (string) parse_url($url, PHP_URL_HOST); $ip = (string) $cfg->get('talk.returnIp');
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, ...($ip !== '' && $host !== '' ? [CURLOPT_RESOLVE => ["$host:443:$ip"]] : []), CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode(['user' => $mx]), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Authorization: Bearer $secret"]]);
             $out = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
             $back = $code === 200 && is_string($out) ? (json_decode($out, true)['back'] ?? null) : null;

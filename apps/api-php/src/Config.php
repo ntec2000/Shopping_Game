@@ -20,7 +20,7 @@ final class Config
         // 게임 포인트: 날마다 게임마다 min~max 사이에서 새로 정하고, 오늘의 게임 count개는 max
         'todayGames' => ['min' => 3, 'max' => 30, 'count' => 3],
         // returnUrl·returnSecret: 같은 PC talk-api에 '다시 가입한 계정인지' 묻는다(features.returncheck). 비밀값은 서버 설정 파일에만
-        'talk' => ['msgPoints' => 1, 'returnUrl' => 'http://127.0.0.1/talk-api/returning.php', 'returnSecret' => ''],
+        'talk' => ['msgPoints' => 1, 'returnUrl' => 'https://kkakkabatalk.com/talk-api/returning.php', 'returnSecret' => '', 'returnIp' => '127.0.0.1'], // 주소는 https 그대로(인증서 확인), 연결만 같은 PC로
         // 활동 하나마다(좋아요·댓글·1촌 등). hot: 날마다 두 배가 되는 활동 수
         'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'play'=>3,'sing'=>3,'walk'=>5,'sleep'=>5,'hot'=>0],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
         // 활동마다 하루 받을 수 있는 횟수(관리자가 바꿈): 작은 활동 20번·10P 5번·큰 것 1번, 놀이 5·노래 3·걷기 4·잠 1
