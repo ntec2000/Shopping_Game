@@ -1447,7 +1447,7 @@ a.evcard:active { background: var(--surface-2); }
 .ib-go { color: var(--purple); font-size: 1.3rem; }
 
 /* ───── 건강 체크 ───── */
-.hl-note { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 196, 0, .12); color: #FFD873; border: 1px solid rgba(255, 196, 0, .3); font-size: .875rem; line-height: 1.5; }
+.hl-note { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 196, 0, .12); color: var(--ink); border: 1px solid rgba(255, 196, 0, .3); font-size: .875rem; line-height: 1.5; }
 .hl-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 12px; }
 .hl-card { padding: 12px; border-radius: 14px; border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
 .hl-field { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 4px 8px; }
@@ -1481,7 +1481,7 @@ a.evcard:active { background: var(--surface-2); }
 .lchart small { font-size: .6rem; text-align: center; color: var(--muted, #a9a3c4); }
 .lcheck { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .9rem; }
 .lcheck input { width: 20px; height: 20px; accent-color: var(--purple); }
-.lwarn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 196, 0, .12); color: #FFD873; border: 1px solid rgba(255, 196, 0, .3); font-size: .85rem; line-height: 1.5; }
+.lwarn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 196, 0, .12); color: var(--ink); border: 1px solid rgba(255, 196, 0, .3); font-size: .85rem; line-height: 1.5; }
 
 /* ───────── v10: 팝업 광고·매장 추가 정보·찜·후기·타임세일·레벨·사장님 ───────── */
 .inp { width: 100%; min-height: 48px; margin: 6px 0; padding: 10px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; }
