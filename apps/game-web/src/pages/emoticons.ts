@@ -7,21 +7,23 @@ import { loading } from './common.ts';
 import { actBtn, client, txnId } from '../talk/session.ts';
 import { contacts } from '../talk/new-chat.ts';
 import { emoImg, loadShop, type EmoShop } from '../talk/emoticon.ts';
-import { EACH, emoText, SETS, THEME, type EmoSet, type Theme } from '../talk/emoticon-data.ts';
+import { EACH, emoText, SETS, setOf, THEME, WHO, type EmoSet, type Theme } from '../talk/emoticon-data.ts';
 
 const TABS = { home: '홈', hot: '인기', fresh: '신규', free: '무료', mine: '내 이모티콘' } as const; type Tab = keyof typeof TABS;
 export function emoticonsPage(): Page {
   const tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '이모티콘 샵' }), body = h('div', { class: 'emo-shop__body' }, loading());
-  let shop: EmoShop = { on: false, owned: [], popular: [] }, tab: Tab = 'home', theme: Theme | '' = '';
+  let shop: EmoShop = { on: false, owned: [], popular: [] }, tab: Tab = 'home', theme: Theme | '' = '', who = '';
   const has = (s: EmoSet) => shop.owned.includes(s.id), cost = (s: EmoSet) => has(s) ? '가지고 있어요' : `${fmtNum(s.price)}P`;
   const tile = (s: EmoSet) => { const b = h('button', { type: 'button', class: 'emo-tile', onclick: () => detail(s) }, emoImg(s, 0), h('b', {}, s.name), h('small', {}, cost(s))); b.style.setProperty('--tone', s.tone); return b; };
   const list = (sets: readonly EmoSet[]) => h('ul', { class: 'emo-list' }, ...sets.map((s) => h('li', {}, h('button', { type: 'button', onclick: () => detail(s) }, h('span', { class: 'emo-list__t' }, h('b', {}, s.name), h('small', {}, `${THEME[s.theme]} · ${cost(s)}`)), emoImg(s, 0), emoImg(s, 1), emoImg(s, 4)))));
   const draw = () => {
     set(tabs, ...(Object.keys(TABS) as Tab[]).filter((t) => t !== 'hot' || shop.popular.length).map((t) => h('button', { type: 'button', 'aria-pressed': String(t === tab), onclick: () => { tab = t; draw(); } }, TABS[t])));
     const note = shop.on ? null : h('p', { class: 'muted' }, '지금은 무료 이모티콘만 쓸 수 있어요. 나머지는 업데이트 중이에요.');
-    if (tab !== 'home') { const sets = tab === 'hot' ? shop.popular.flatMap((id) => SETS.find((s) => s.id === id) ?? []) : tab === 'free' ? SETS.filter((s) => !s.price) : tab === 'mine' ? SETS.filter(has) : SETS.slice(0, 6); set(body, note, list(sets)); return; }
-    const top = SETS[0]!, shown = SETS.filter((s) => !theme || s.theme === theme), hero = h('button', { type: 'button', class: 'emo-hero', onclick: () => detail(top) }, h('span', {}, h('small', {}, '새로 나왔어요'), h('b', {}, top.name)), emoImg(top, 1, true)); hero.style.setProperty('--tone', top.tone);
+    if (tab !== 'home') { const sets = tab === 'hot' ? shop.popular.flatMap((id) => SETS.find((s) => s.id === id) ?? []) : tab === 'free' ? SETS.filter((s) => !s.price) : tab === 'mine' ? SETS.filter(has) : SETS.slice(0, 12); set(body, note, list(sets)); return; }
+    const top = SETS[0]!, picked = theme || who, all = SETS.filter((s) => (!theme || s.theme === theme) && (!who || s.who === who)), shown = picked ? all : all.slice(0, 30), hero = h('button', { type: 'button', class: 'emo-hero', onclick: () => detail(top) }, h('span', {}, h('small', {}, '새로 나왔어요'), h('b', {}, top.name)), emoImg(top, 1, true)); hero.style.setProperty('--tone', top.tone);
     set(body, hero, note, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '주제' }, ...(['', ...Object.keys(THEME)] as (Theme | '')[]).map((t) => h('button', { type: 'button', 'aria-pressed': String(t === theme), onclick: () => { theme = t; draw(); } }, t ? THEME[t] : '모두'))),
+      h('div', { class: 'emo-who', role: 'group', 'aria-label': '캐릭터' }, ...Object.keys(WHO).map((w) => h('button', { type: 'button', 'aria-label': WHO[w]!, 'aria-pressed': String(w === who), onclick: () => { who = w === who ? '' : w; draw(); } }, emoImg(setOf(`${w}-day`)!, 0)))),
+      picked ? null : h('p', { class: 'muted' }, '주제나 캐릭터를 고르면 더 많은 이모티콘을 볼 수 있어요.'),
       h('div', { class: 'emo-pager', tabindex: 0, role: 'region', 'aria-label': '이모티콘 세트' }, ...Array.from({ length: Math.ceil(shown.length / 6) }, (_, i) => h('div', {}, ...shown.slice(i * 6, i * 6 + 6).map(tile)))));
   };
   const buy = async (s: EmoSet, to?: string) => { await api.raw('POST', `/v1/emoticons/${s.id}/buy`, to ? { to } : {}); void refreshPoints(); };
