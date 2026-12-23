@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS kg_app_sends (
   pulled_ms  BIGINT NULL,               -- 까까바가 처음 가져간 때
   cancel_ms  BIGINT NULL,               -- 가져간 뒤 회원이 취소를 부탁한 때(까까바가 '발급 안 함'으로 답해야 돌려준다)
   done_ms    BIGINT NULL,
+  both_ms    BIGINT NULL,               -- 돌려준 뒤 까까바가 발급했다고 알린 때(둘 다 나감). 관리자가 까까바와 정리한다
   KEY ix_status (status, created_ms),
   KEY ix_user (user_id, created_ms),
   KEY ix_member (member_key, created_ms)

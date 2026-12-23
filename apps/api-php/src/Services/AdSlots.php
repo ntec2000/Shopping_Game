@@ -87,7 +87,7 @@ final class AdSlots
     /** 가게: 대상 어림 인원. 50명보다 적으면 숫자 없이 알려 준다. 회원당 하루 30번 */
     public function reach(string $uid, array $q): array
     {
-        $this->shop($uid); $t = $this->targetOn(['sex' => $q['sex'] ?? null, 'ages' => self::list($q['ages'] ?? ''), 'regions' => self::list($q['regions'] ?? '')]) ?? [];
+        $this->shop($uid); $t = $this->targetOn(['sex' => $q['sex'] ?? null, 'ages' => self::list($q['ages'] ?? ''), 'regions' => self::list($q['regions'] ?? ''), 'interests' => self::list($q['interests'] ?? '')]) ?? [];
         $this->ask($uid);
         $n = self::rough($this->reachOf($t)); return ['about' => $n, 'few' => $n === null];
     }
@@ -98,7 +98,7 @@ final class AdSlots
     {
         if (!$this->cfg->get('features.adslots') || !$this->cfg->get('features.adtarget')) return ['ads' => []];
         $year = (int) substr(Db::kstDay($this->db->nowMs()), 0, 4);
-        $p = $this->db->one('SELECT sex, born, region FROM kg_people WHERE uid = ? AND agreed_ms IS NOT NULL AND born IS NOT NULL AND born <= ?', [$uid, $year - 20]);
+        $p = $this->db->one('SELECT sex, born, region, interests FROM kg_people WHERE uid = ? AND agreed_ms IS NOT NULL AND born IS NOT NULL AND born <= ?', [$uid, $year - 20]);
         if (!$p) return ['ads' => []];
         $stats = new Stats($this->db, $this->cfg, $this->mall); $out = [];
         foreach ($this->db->all("SELECT * FROM kg_ad_slots WHERE day = ? AND state = 'targeted' AND target IS NOT NULL ORDER BY created_at", [Db::kstDay($this->db->nowMs())]) as $r) {
@@ -109,7 +109,7 @@ final class AdSlots
             try { $this->db->tx(function () use ($stats, $uid, $r, $t) {
                 if ($stats->firstToday($uid, 'slot-' . $r['id']) && !$this->db->run('UPDATE kg_ad_slots SET shown = shown + 1 WHERE id = ? AND shown < ?', [$r['id'], (int) ($t['cap'] ?? 4_000_000_000)])->rowCount()) throw new \OverflowException();
             }); } catch (\OverflowException) { continue; }
-            $out[] = ['id' => 'slot-' . $r['id'], 'slot' => 'top', 'label' => '광고', 'title' => $r['title'], 'body' => $r['body'], 'href' => '#/mall?shop=' . $r['shop_id'], 'cta' => '가게 보기', 'tone' => 'mint', 'why' => '내 정보에 맞춘 광고'];
+            $out[] = ['id' => 'slot-' . $r['id'], 'slot' => 'top', 'label' => '광고', 'title' => $r['title'], 'body' => $r['body'], 'href' => '#/mall?shop=' . $r['shop_id'], 'cta' => '가게 보기', 'tone' => 'mint', 'why' => isset($t['interests']) ? '내가 고른 관심사·나이대·지역에 맞춘 광고' : '내 정보에 맞춘 광고'];
         }
         return ['ads' => $out];
     }
@@ -120,10 +120,10 @@ final class AdSlots
         if ($t === null || $t === []) return null;
         if (!is_array($t)) throw ApiError::badRequest('BAD_TARGET', '대상을 다시 골라 주세요');
         if (!$this->cfg->get('features.adtarget')) throw ApiError::badRequest('BAD_TARGET', '대상 고르기는 아직 쓸 수 없어요');
-        $sex = $t['sex'] ?? null; $ages = $t['ages'] ?? []; $regions = $t['regions'] ?? []; $cap = $t['cap'] ?? null;
+        $sex = $t['sex'] ?? null; $ages = $t['ages'] ?? []; $regions = $t['regions'] ?? []; $interests = $t['interests'] ?? []; $cap = $t['cap'] ?? null;
         $set = fn ($v, array $ok) => is_array($v) && count($v) <= count($ok) && array_diff($v, $ok) === [] && count(array_unique($v)) === count($v);
-        if (!in_array($sex, [null, 'f', 'm'], true) || !$set($ages, self::AGES) || !$set($regions, Stats::REGIONS) || !($cap === null || is_int($cap) && $cap >= self::MIN_REACH && $cap <= 10_000_000)) throw ApiError::badRequest('BAD_TARGET', '대상을 다시 골라 주세요. 보여 줄 사람 수는 50명 이상이에요');
-        $out = array_filter(['sex' => $sex, 'ages' => array_values($ages), 'regions' => array_values($regions), 'cap' => $cap], fn ($v) => $v !== null && $v !== []);
+        if (!in_array($sex, [null, 'f', 'm'], true) || !$set($ages, self::AGES) || !$set($regions, Stats::REGIONS) || !$set($interests, Stats::INTERESTS) || !($cap === null || is_int($cap) && $cap >= self::MIN_REACH && $cap <= 10_000_000)) throw ApiError::badRequest('BAD_TARGET', '대상을 다시 골라 주세요. 보여 줄 사람 수는 50명 이상이에요');
+        $out = array_filter(['sex' => $sex, 'ages' => array_values($ages), 'regions' => array_values($regions), 'interests' => array_values($interests), 'cap' => $cap], fn ($v) => $v !== null && $v !== []);
         return $out ?: null;
     }
     private static function targetOf(array $r): ?array { $t = isset($r['target']) ? json_decode((string) $r['target'], true) : null; return is_array($t) && $t ? $t : null; }
@@ -133,13 +133,14 @@ final class AdSlots
     private static function fits(array $t, array $p, int $year): bool
     {
         return (!isset($t['sex']) || $p['sex'] === $t['sex']) && (!isset($t['regions']) || in_array($p['region'], $t['regions'], true))
-            && (!isset($t['ages']) || in_array(Stats::age($year - (int) $p['born']), $t['ages'], true));
+            && (!isset($t['ages']) || in_array(Stats::age($year - (int) $p['born']), $t['ages'], true))
+            && (!isset($t['interests']) || array_intersect($t['interests'], explode(',', (string) $p['interests'])) !== []); // 하나라도 맞으면
     }
     /** 대상에 드는 동의한 성인 수. 태어난 해만 알아서 올해 - 태어난 해 ≥ 20인 사람만(만 19세 미만이 섞이지 않게) */
     /** 대상 인원. 가게에 답할 때는 그날 처음 센 값을 쓴다(하루 사이 늘고 준 것을 견줘 한 사람을 알아내지 못하게). $fresh는 승인·내보내기용 */
     private function reachOf(array $t, bool $fresh = false): int
     {
-        $day = Db::kstDay($this->db->nowMs()); unset($t['cap']); foreach (['ages', 'regions'] as $f) if (isset($t[$f])) { $t[$f] = array_values(array_unique($t[$f])); sort($t[$f]); } ksort($t); $k = hash('sha256', json_encode($t)); // 순서만 바꾼 조건은 같은 값
+        $day = Db::kstDay($this->db->nowMs()); unset($t['cap']); foreach (['ages', 'regions', 'interests'] as $f) if (isset($t[$f])) { $t[$f] = array_values(array_unique($t[$f])); sort($t[$f]); } ksort($t); $k = hash('sha256', json_encode($t)); // 순서만 바꾼 조건은 같은 값
         if (!$fresh && ($n = $this->db->one('SELECT n FROM kg_ad_reach WHERE day = ? AND k = ?', [$day, $k]))) return (int) $n['n'];
         $n = $this->countReach($t);
         if (!$fresh) { $this->db->outside('DELETE FROM kg_ad_reach WHERE day < ?', [$day]); $this->db->outside('INSERT IGNORE INTO kg_ad_reach (day, k, n) VALUES (?, ?, ?)', [$day, $k, $n]); } // 거래 밖: 신청이 거절돼도 그날 값은 남는다
@@ -155,6 +156,7 @@ final class AdSlots
         $y = (int) substr(Db::kstDay($this->db->nowMs()), 0, 4); $w = ['agreed_ms IS NOT NULL', 'born IS NOT NULL', 'born <= ?']; $a = [$y - 20];
         if (isset($t['sex'])) { $w[] = 'sex = ?'; $a[] = $t['sex']; }
         if (isset($t['regions'])) { $w[] = 'region IN (' . implode(',', array_fill(0, count($t['regions']), '?')) . ')'; array_push($a, ...$t['regions']); }
+        if (isset($t['interests'])) { $w[] = '(' . implode(' OR ', array_fill(0, count($t['interests']), 'FIND_IN_SET(?, interests)')) . ')'; array_push($a, ...$t['interests']); }
         if (isset($t['ages'])) {
             $or = []; foreach ($t['ages'] as $g) { if ($g === '60+') { $or[] = 'born <= ?'; $a[] = $y - 60; } else { $or[] = 'born BETWEEN ? AND ?'; array_push($a, $y - (int) $g - 9, $y - (int) $g); } }
             $w[] = '(' . implode(' OR ', $or) . ')';

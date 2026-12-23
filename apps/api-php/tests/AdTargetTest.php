@@ -65,6 +65,20 @@ try {
     $check($code(fn () => $s->book($owner, ['day' => $tomorrow, 'title' => '', 'target' => ['sex' => 'm']])) === 'BAD_AD', '제목을 비우면 대상 인원보다 먼저 BAD_AD(인원을 알아내는 데 쓰지 못함)');
     $db->run('UPDATE kg_rate_limits SET hits = 30 WHERE user_id = ? AND window_start = UTC_DATE()', ['ar:' . substr(hash('sha256', $owner), 0, 33)]);
     $check($code(fn () => $s->book($owner, ['day' => $tomorrow, 'title' => '또', 'target' => ['sex' => 'm']])) === 'RATE_LIMITED', '대상 신청도 어림 인원 보기와 같은 하루 30번');
+    // 관심사: 동의한 회원만 직접 고르고, 동의를 거두면 함께 지워진다. 가게는 관심사로 고르고, 하나라도 맞으면 보인다
+    $st2 = new Stats($db, $cfg, $mall); $g = $people[40];
+    $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@adtg:test.invalid', $g]);
+    $check($code(fn () => $st2->about($g, ['interests' => ['health']])) === 'BAD_ABOUT' && $code(fn () => $st2->about($g, ['interests' => ['food', 'food']])) === 'BAD_ABOUT', '목록 밖·겹친 관심사 거절');
+    $st2->about($g, ['interests' => ['food', 'pets']]);
+    $check($st2->about($g)['interests'] === ['food', 'pets'], '관심사 저장');
+    $nobody = $id(); $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@adtn:test.invalid', $nobody]);
+    $check($code(fn () => $st2->about($nobody, ['interests' => ['food']])) === 'AGREE_FIRST', '맞춤 광고에 동의하지 않으면 관심사를 넣을 수 없음');
+    $db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', ['ar:' . substr(hash('sha256', $owner), 0, 33)]); // 위 시험이 하루 30번을 채웠다
+    foreach (array_slice($people, 0, 55) as $u) $db->run("UPDATE kg_people SET interests = 'food,travel' WHERE uid = ?", [$u]);
+    $check($s->reach($owner, ['interests' => 'food,tech'])['about'] === 50 && $s->reach($owner, ['interests' => 'tech'])['few'] === true, '관심사 도달 인원(하나라도 맞으면)');
+    $check($code(fn () => $s->reach($owner, ['interests' => 'religion'])) === 'BAD_TARGET', '목록 밖 관심사로 고를 수 없음');
+    $st2->about($g, ['agree' => false]);
+    $check($db->one('SELECT interests FROM kg_people WHERE uid = ?', [$g]) === null, '동의를 거두면 관심사도 지움');
     // App을 거쳐서: 신청이 FEW로 거절돼도 하루 30번에 세지고(거래 밖에서 센다) 그날 값도 남는다
     $devId = random_int(100000000, 999999999); $dev = Kkb\Auth\DevHeaderAuth::uuidFor($devId); $shop2 = 's' . bin2hex(random_bytes(7)) . 'b';
     $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES (?, ?, 'APPROVED', '{\"name\":\"앱 시험\"}')", [$shop2, $dev]);

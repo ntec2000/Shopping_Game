@@ -59,13 +59,15 @@ $r = $link($a, $n2, $mid);
 $check($r[0] === 409 && $bal($u2) === 7000, '이미 이어진 회원은 409, 합치지 않음');
 // 바꿀 수 있는 포인트: 게임·봉투·합치기로 받은 것은 뺀다
 $credit($u, 30000, "attendance:as$n"); $credit($u, 20000, "raffle:as$n"); $credit($u, 5000, "merge:as$n");
+$db->run("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, 700, '시험', ?, 'v', 0)", [$u, "activity:$u:game:x"]);
+$db->run('UPDATE kg_reward_wallets SET balance = balance + 700 WHERE user_id = ?', [$u]);
 $m = $me($a, $n)[1];
-$check($m['points'] === 55000 && $m['exchangeable'] === 30000, '잔액 55,000 중 바꿀 수 있는 것 30,000(추첨·합치기 뺌)');
+$check($m['points'] === 55700 && $m['exchangeable'] === 30000, '잔액 55,700 중 바꿀 수 있는 것 30,000(추첨·합치기·앱이 알린 활동 뺌)');
 $check(($me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 31])[1]['code'] ?? '') === 'NOT_EXCHANGEABLE', '게임 포인트로는 못 바꿈');
 // 보내기
 $key = bin2hex(random_bytes(12));
 $r1 = $me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 3], $key); $r2 = $me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 3], $key);
-$check($r1[0] === 200 && $r1[1]['items'][0]['points'] === 3000 && $r1[1]['items'][0]['expiresAt'] - $r1[1]['items'][0]['at'] === 7 * 86400000 && $bal($u) === 52000 && count($r1[1]['items']) === 1 && $r2[1] === $r1[1], '3장=3,000P, 기한 7일, 같은 키 두 번에도 한 번만');
+$check($r1[0] === 200 && $r1[1]['items'][0]['points'] === 3000 && $r1[1]['items'][0]['expiresAt'] - $r1[1]['items'][0]['at'] === 7 * 86400000 && $bal($u) === 52700 && count($r1[1]['items']) === 1 && $r2[1] === $r1[1], '3장=3,000P, 기한 7일, 같은 키 두 번에도 한 번만');
 $check($me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 0])[0] === 422 && $me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 1, 'memberId' => $member()])[0] !== 200, '장수·남의 회원 번호는 받지 않음');
 $small = $app(['features' => ['apppoints' => 1], 'kkbcoupon' => ['dayPoints' => 10000]]); $small->link->secret = $secret;
 $check($me($small, $n, 'POST', '/v1/points/app', ['vouchers' => 8])[0] === 422 && $me($small, $n, 'POST', '/v1/points/app', ['vouchers' => 7])[0] === 200 && $me($small, $n)[1]['dayLeft'] === 0, '하루 한도(10,000P 중 3,000P 씀): 8장 거절, 7장 됨');
@@ -103,14 +105,26 @@ $check($ret()[0] === 409, '기한+1일 전에는 관리자도 돌려줄 수 없�
 $db->run('UPDATE kg_app_sends SET created_ms = created_ms - 9 * 86400000, expires_ms = expires_ms - 9 * 86400000 WHERE id = ?', [$z]);
 $ad = $a->handle(new Request('GET', '/v1/admin/app-sends', ['cookie' => $adm, 'x-kg-admin' => '1'], ''));
 $check($ad[0] === 200 && $ad[1]['stale'] >= 1 && !isset($ad[1]['items'][0]['memberId']), '관리자 목록(회원 번호는 해시 앞자리만)');
+$db->run('UPDATE kg_app_sends SET pulled_ms = created_ms WHERE id = ?', [$z]);
 $check($ret()[1]['status'] === 'returned' && (bool) $db->one("SELECT 1 x FROM kg_admin_audit WHERE action = 'appsend.return' AND detail LIKE ?", ['%' . $z . '%']), '기한이 지난 것은 이유와 함께 돌려주고 기록');
+$late = $kkb($a, '/v1/link/points/ack', ['id' => $z, 'ok' => true, 'memberId' => $mid, 'vouchers' => 1]);
+$check($late[0] === 409 && $late[1]['code'] === 'ALREADY_RETURNED' && $db->one('SELECT both_ms FROM kg_app_sends WHERE id = ?', [$z])['both_ms'] !== null, '돌려준 뒤 발급했다고 하면 409, 둘 다 나감으로 남김');
+// 기한이 지나도록 가져가지 않은 것은 저절로 돌려줌
+$q = $me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 1])[1]['items'][0]['id']; $before = $bal($u);
+$db->run('UPDATE kg_app_sends SET expires_ms = 1 WHERE id = ?', [$q]); $kkb($a, '/v1/link/points/pull', ['limit' => 1]);
+$check($db->one('SELECT status FROM kg_app_sends WHERE id = ?', [$q])['status'] === 'returned' && $bal($u) === $before + 1000, '기한 지난 안 가져간 것은 저절로 돌려줌');
 $check($me($a, $n, 'POST', '/v1/link/unlink', [])[1]['linked'] === false, '끝난 뒤 연결 끊기');
 $check(($link($a, $n, $mid)[1]['code'] ?? '') === 'RELINK_WAIT', '끊은 뒤 7일 안에는 다시 잇지 않음');
 // 탈퇴: 가져가지 않은 것은 취소, 끝난 줄은 회원 번호를 비우고 한 달 한도는 해시로 남김
 [$n3, $u3] = $talk(); $m3 = $member(); $link($a, $n3, $m3); $me($a, $n3, 'POST', '/v1/points/app/confirm', ['yes' => true]); $credit($u3, 5000, "attendance:as$n3");
 $me($a, $n3, 'POST', '/v1/points/app', ['vouchers' => 2]);
-$db->tx(fn () => AppSend::forget($db, $u3, DevHeaderAuth::uuidFor(random_int(1, 99999))));
+$db->tx(fn () => AppSend::forget($db, $u3, DevHeaderAuth::uuidFor(random_int(1, 99999)))); $db->run('DELETE FROM kg_app_links WHERE user_id = ?', [$u3]); // 연결 줄은 Withdraw가 지운다
 $row = $db->one('SELECT * FROM kg_app_sends WHERE member_key = ?', [AppSend::key($m3)]);
 $check($row['status'] === 'returned' && $row['member_id'] === null && $row['user_id'] !== $u3, '탈퇴: 취소·회원 번호 비움·새 번호');
+[$n4] = $talk();
+$check(($link($a, $n4, $m3)[1]['code'] ?? '') === 'RELINK_WAIT', '탈퇴 뒤 새 계정도 7일 기다림');
+// 틀린 서명은 IP마다 30번, 맞은 요청 몫은 그대로
+for ($i = 0; $i < 30; $i++) $kkb($a, '/v1/link/points/pull', ['limit' => 1], null, null, str_repeat('y', 48));
+$last = $kkb($a, '/v1/link/points/pull', ['limit' => 1], null, null, str_repeat('y', 48)); $check($last[0] === 429, '틀린 서명 30번 뒤 그 IP는 429 ' . json_encode($last));
 echo "appsend: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

@@ -22,6 +22,8 @@ final class Stats
     private const SEEN = ['app' => ['view'], 'shop' => ['view', 'item', 'talk'], 'tshop' => ['view', 'item', 'talk'], 'ad' => ['show', 'click'], 'story' => ['view', 'read', 'share'], 'board' => ['view', 'read']];
     private const MAIN = ['app' => 'view', 'shop' => 'view', 'tshop' => 'view', 'ad' => 'show', 'story' => 'view', 'board' => 'view'];
     private const SRC = ['home', 'search', 'chat', 'feed', 'story', 'map', 'qr', 'share', 'ad', 'board', 'mall'];
+    /** 맞춤 광고 관심사(고정 목록). 민감한 정보는 넣지 않는다 */
+    public const INTERESTS = ['food', 'style', 'sports', 'travel', 'tech', 'home', 'pets', 'money'];
     public const REGIONS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주', '해외'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Mall $mall, private readonly ?TalkRelay $relay = null) {}
@@ -429,9 +431,10 @@ final class Stats
         if ($b === null) {
             $p = $this->db->one('SELECT * FROM kg_people WHERE uid = ?', [$uid]);
             return ['agreed' => isset($p['agreed_ms']), 'sex' => $p['sex'] ?? null, 'born' => $p['born'] ?? null, 'region' => $p['region'] ?? null, 'birthday' => $p['bday'] ?? null,
+                'interests' => isset($p['interests']) ? explode(',', $p['interests']) : [], 'interestList' => self::INTERESTS,
                 'birthdayFrom' => isset($p['bday_set_ms']) && $p['bday_set_ms'] + self::YEAR > $this->db->nowMs() ? $p['bday_set_ms'] + self::YEAR : null, 'regions' => self::REGIONS];
         }
-        ContextCards::only($b, ['agree', 'sex', 'born', 'region', 'birthday']);
+        ContextCards::only($b, ['agree', 'sex', 'born', 'region', 'birthday', 'interests']);
         $set = []; $now = $this->db->nowMs(); $year = (int) gmdate('Y', intdiv($now + 32_400_000, 1000));
         $bad = ApiError::badRequest('BAD_ABOUT', '넣은 정보를 확인해 주세요');
         if (array_key_exists('agree', $b)) {
@@ -442,6 +445,7 @@ final class Stats
             if (!$b['agree']) $sex = $born = $region = null; // 거두면 값을 바로 지운다
             $set = ['agreed_ms' => $sex === null && $born === null && $region === null ? null : $now];
             foreach (compact('sex', 'born', 'region') as $k => $v) $set += [$k => $v, "{$k}_ms" => $v === null ? null : $now];
+            if ($set['agreed_ms'] === null) $set += ['interests' => null, 'interests_ms' => null]; // 동의를 거두면 관심사도 지운다
         }
         if (array_key_exists('birthday', $b)) {
             $d = $b['birthday'];
@@ -453,6 +457,13 @@ final class Stats
                 if (isset($old['bday_set_ms']) && $old['bday_set_ms'] + self::YEAR > $now) throw ApiError::conflict('BIRTHDAY_LOCKED', '생일은 1년에 한 번만 바꿀 수 있어요');
                 $set += ['bday_set_ms' => $now];
             }
+        }
+        if (array_key_exists('interests', $b)) { // 맞춤 광고에 동의한 회원만, 고정 목록에서 직접 고른 것만
+            $i = $b['interests'];
+            if (!is_array($i) || !array_is_list($i) || count($i) > count(self::INTERESTS) || array_diff($i, self::INTERESTS) !== [] || count(array_unique($i)) !== count($i)) throw $bad;
+            $agreed = array_key_exists('agreed_ms', $set) ? $set['agreed_ms'] !== null : (bool) $this->db->one('SELECT 1 x FROM kg_people WHERE uid = ? AND agreed_ms IS NOT NULL', [$uid]);
+            if ($i && !$agreed) throw ApiError::badRequest('AGREE_FIRST', '맞춤 광고에 먼저 동의해 주세요');
+            if (!isset($set['interests_ms'])) $set += ['interests' => $i ? implode(',', $i) : null, 'interests_ms' => $i ? $now : null];
         }
         if (!$set) throw $bad;
         if (array_filter($set) && !$this->cfg->get('features.stats') && !$this->cfg->get('features.regulars')) throw new ApiError(403, 'FEATURE_OFF', '준비 중입니다.');
