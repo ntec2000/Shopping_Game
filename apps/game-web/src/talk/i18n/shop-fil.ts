@@ -11003,4 +11003,8 @@ export const shopFil: Record<string, string> = {
   "입체": "Nakaangat",
   "{0}명이 아직 안 읽음. 눌러서 읽은 사람 보기": "{0} ang hindi pa nakabasa. Pindutin para makita kung sino ang nakabasa",
   "읽음 확인": "Sino ang nakabasa",
+  "이미 까까바톡 아이디가 있어요": "May KkakkabaTalk ID na ako",
+  "까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.": "Hiwalay ito sa ID at password ng Kkakkaba shopping mall. Kung nag-sign up ka gamit ang quick login, magtakda ng password sa Security check para makapag-log in din gamit ang ID.",
+  "아이디나 비밀번호가 맞지 않아요. 까까바 쇼핑몰 계정과는 따로예요. 처음이면 위의 간편 로그인을 눌러 주세요.": "Mali ang ID o password. Hiwalay ito sa Kkakkaba shopping mall account. Kung bago ka, pindutin ang quick login sa itaas.",
+  "지금은 이 링크로 새로 가입할 수 없어요. 이미 까까바톡 회원인 친구만 들어올 수 있어요.": "Hindi pa puwedeng mag-sign up gamit ang link na ito. Mga kaibigang miyembro na ng KkakkabaTalk lang ang makakapasok.",
 };

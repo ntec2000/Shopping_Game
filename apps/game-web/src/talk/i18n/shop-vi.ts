@@ -11003,4 +11003,8 @@ export const shopVi: Record<string, string> = {
   "입체": "Nổi khối",
   "{0}명이 아직 안 읽음. 눌러서 읽은 사람 보기": "{0} người chưa đọc. Nhấn để xem ai đã đọc",
   "읽음 확인": "Xem ai đã đọc",
+  "이미 까까바톡 아이디가 있어요": "Tôi đã có ID KkakkabaTalk",
+  "까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.": "Tài khoản này khác với ID và mật khẩu của trung tâm mua sắm Kkakkaba. Nếu đăng ký bằng đăng nhập nhanh, hãy đặt mật khẩu trong Kiểm tra bảo mật để đăng nhập bằng ID.",
+  "아이디나 비밀번호가 맞지 않아요. 까까바 쇼핑몰 계정과는 따로예요. 처음이면 위의 간편 로그인을 눌러 주세요.": "ID hoặc mật khẩu không đúng. Tài khoản này khác với tài khoản mua sắm Kkakkaba. Nếu bạn mới, hãy nhấn đăng nhập nhanh ở trên.",
+  "지금은 이 링크로 새로 가입할 수 없어요. 이미 까까바톡 회원인 친구만 들어올 수 있어요.": "Hiện chưa thể đăng ký mới qua liên kết này. Chỉ bạn bè đã là thành viên KkakkabaTalk mới vào được.",
 };
