@@ -15,7 +15,7 @@ final class Config
         'daily' => ['total' => 50000, 'caps' => ['activity'=>10000, 'ctxad'=>1000, 'goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
         'activity' => ['points' => 30],
         // 가입 환영(한 사람 한 번)과 친구 초대(링크·코드로 가입하면 두 사람에게). 관리자 '포인트 설정'에서 바꾼다
-        'welcome' => ['points' => 1000],
+        'welcome' => ['points' => 1000, 'since' => ''], // since: 스위치를 켠 시각(UTC). 그 뒤에 가입한 회원만
         'invite' => ['points' => 500, 'max' => 30],
         // 게임 포인트: 날마다 게임마다 min~max 사이에서 새로 정하고, 오늘의 게임 count개는 max
         'todayGames' => ['min' => 3, 'max' => 30, 'count' => 3],
@@ -71,7 +71,7 @@ final class Config
         'rateLimitPerMinute' => 120,
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
         'bid' => ['winPoints'=>300],
-        'features' => ['welcome'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+        'features' => ['welcome'=>0,'talkinvite'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'shoporders' => 0, 'shopmall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
     ];

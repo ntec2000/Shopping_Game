@@ -11,7 +11,7 @@ use Kkb\Services\{Extras, Mall, PointsPolicy, Stores};
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
 $mk = function (array $over = []) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, $over)); return $c; };
-$cfg = $mk(); $ledger = new Ledger($db, $cfg); $ex = new Extras($db, $ledger, $cfg);
+$cfg = $mk(['welcome' => ['since' => gmdate('Y-m-d H:i:s', time() - 3600)], 'features' => ['talkinvite' => 1]]); $ledger = new Ledger($db, $cfg); $ex = new Extras($db, $ledger, $cfg);
 $pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
 $code = function (callable $f) { try { $f(); return 'OK'; } catch (ApiError $e) { return $e->codeName; } };
 $auth = new GuestCookieAuth($db, str_repeat('p', 40), 'https://talk.test', '/api', true);
@@ -28,12 +28,22 @@ try {
     $check($ex->welcome($a, true)['credited'] === 1000 && $ex->welcome($a, true)['credited'] === 0 && $ex->welcome($a, false)['got'] === true, '환영 포인트는 한 사람 한 번');
     $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) - INTERVAL 40 DAY WHERE user_id = ?', [$b]);
     $check($ex->welcome($b, true)['credited'] === 0, '오래된 회원에게는 저절로 주지 않음');
+    $late = $user(); $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) - INTERVAL 2 HOUR WHERE user_id = ?', [$late]);
+    $check($ex->welcome($late, true)['credited'] === 0 && (new Extras($db, $ledger, $mk()))->welcome($user(), true)['credited'] === 0, '스위치를 켜기 전 가입자와 켠 시각이 없을 때는 주지 않음');
+    $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) WHERE user_id = ?', [$b]);
     // 초대: 값과 인원을 설정에서
-    $ex2 = new Extras($db, $ledger, $mk(['invite' => ['points' => 700, 'max' => 1]]));
+    $off = new Extras($db, $ledger, $mk());
+    $check($code(fn () => $off->redeem($b, $off->invite($a)['code'])) === 'LINK_FIRST' && $off->invite($b)['open'] === false, '톡 회원 초대는 스위치를 켜야');
+    $ex2 = new Extras($db, $ledger, $mk(['invite' => ['points' => 700, 'max' => 1], 'features' => ['talkinvite' => 1]]));
     $c = $ex2->invite($a)['code'];
     $check($code(fn () => $ex2->redeem($a, $c)) === 'SELF_INVITE', '자기 코드는 못 넣음');
     $check($ex2->redeem($b, $c)['credited'] === 700 && $code(fn () => $ex2->redeem($b, $c)) !== 'OK', '초대 포인트는 설정값, 한 번만');
     $c3 = $user(); $check($code(fn () => $ex2->redeem($c3, $c)) === 'INVITE_FULL', '초대 인원 한도');
+    $check($code(fn () => $ex2->redeem($a, $ex2->invite($b)['code'])) === 'MUTUAL_INVITE', '내가 초대한 친구의 코드는 못 넣음');
+    $old = $user(); $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) - INTERVAL 31 DAY WHERE user_id = ?', [$old]);
+    $check($code(fn () => $ex2->redeem($old, $ex2->invite($c3)['code'])) === 'TOO_LATE', '가입 30일 뒤에는 못 넣음');
+    $capped = new Ledger($db, $mk(['daily' => ['caps' => ['invite' => 100], 'total' => 100]]));
+    $check($capped->credit($c3, 700, '초대', 'invite:t1') === 700, '초대 포인트는 하루 한도에 잘리지 않음');
     // 광고 포인트는 활동 한도와 따로
     $small = new Ledger($db, $mk(['daily' => ['caps' => ['activity' => 50, 'ctxad' => 100]]]));
     $check($small->credit($c3, 50, '활동', 'activity:t1') === 50 && $small->credit($c3, 10, '활동', 'activity:t2') === 0, '활동 하루 한도');

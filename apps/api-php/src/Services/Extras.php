@@ -103,11 +103,20 @@ final class Extras
     }
 
     /** 가입 환영 포인트: 톡 계정이 이어진 회원에게 한 번. 가입한 지 30일 안에만(옛 회원에게 저절로 주지 않는다) */
+    /** 초대 코드를 넣을 수 있는 회원: 까까바 앱 회원, 또는 talkinvite 스위치가 켜졌을 때 톡 계정으로 가입한 회원 */
+    private function canInvite(string $uid): bool
+    {
+        if (($this->db->one('SELECT kind FROM kg_accounts WHERE user_id = ?', [$uid])['kind'] ?? '') === 'KAKKABA') return true;
+        return (int) ($this->cfg?->get('features.talkinvite') ?? 0) === 1 && (bool) $this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
+    }
+
     public function welcome(string $uid, bool $take): array
     {
         $pts = max(0, min(100000, (int) ($this->cfg?->get('welcome.points') ?? 0)));
         $got = (bool) $this->db->one("SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = 'welcome:1'", [$uid]);
-        $new = (bool) $this->db->one('SELECT 1 FROM kg_accounts a WHERE a.user_id = ? AND a.created_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY AND EXISTS (SELECT 1 FROM kg_matrix_accounts m WHERE m.user_id = a.user_id)', [$uid]);
+        // 스위치를 켠 시각(welcome.since, UTC 'Y-m-d H:i:s') 뒤에 가입한 회원에게만. 비어 있으면 아무에게도 주지 않는다
+        $since = (string) ($this->cfg?->get('welcome.since') ?? '');
+        $new = preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $since) === 1 && (bool) $this->db->one('SELECT 1 FROM kg_accounts a WHERE a.user_id = ? AND a.created_at >= ? AND a.created_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY AND EXISTS (SELECT 1 FROM kg_matrix_accounts m WHERE m.user_id = a.user_id)', [$uid, $since]);
         if (!$take || $got || !$new || $pts === 0) return ['points' => $pts, 'got' => $got, 'credited' => 0];
         $c = $this->db->tx(fn () => $this->ledger->credit($uid, $pts, '가입 환영 포인트', 'welcome:1'));
         return ['points' => $pts, 'got' => true, 'credited' => $c];
@@ -117,7 +126,7 @@ final class Extras
     {
         $n = (int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$uid])['n'] ?? 0);
         $used = $this->db->one('SELECT 1 FROM kg_invites WHERE invitee_id = ?', [$uid]);
-        return ['code' => $this->code($uid), 'invited' => $n, 'max' => $this->inviteMax(), 'points' => $this->invitePoints(), 'redeemed' => (bool) $used];
+        return ['code' => $this->code($uid), 'invited' => $n, 'max' => $this->inviteMax(), 'points' => $this->invitePoints(), 'redeemed' => (bool) $used, 'open' => $this->canInvite($uid)];
     }
 
     public function redeem(string $uid, mixed $code): array
@@ -126,11 +135,14 @@ final class Extras
         if (!preg_match('/^[A-Z2-9]{8}$/', $code)) throw ApiError::badRequest('BAD_CODE', '초대 코드 8자리를 확인해 주세요');
         $acc = $this->db->one('SELECT kind FROM kg_accounts WHERE user_id = ?', [$uid]);
         // 까까바 앱 회원이거나 톡 계정으로 가입한 회원만(손님 쿠키만으로는 못 넣는다)
-        if (($acc['kind'] ?? '') !== 'KAKKABA' && !$this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ?', [$uid])) throw ApiError::conflict('LINK_FIRST', '톡에 가입한 뒤에 초대 코드를 넣을 수 있어요');
+        if (!$this->canInvite($uid)) throw ApiError::conflict('LINK_FIRST', '지금은 까까바 앱 회원만 초대 코드를 넣을 수 있어요');
+        // 가입한 지 30일 안에만(오래된 회원끼리 코드를 주고받지 못하게)
+        if (!$this->db->one('SELECT 1 FROM kg_accounts WHERE user_id = ? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY', [$uid])) throw ApiError::conflict('TOO_LATE', '초대 코드는 가입하고 30일 안에만 넣을 수 있어요');
         $from = $this->db->one('SELECT user_id FROM kg_invite_codes WHERE code = ?', [$code]);
         if (!$from) throw ApiError::notFound('없는 초대 코드예요');
         $inviter = $from['user_id'];
         if ($inviter === $uid) throw ApiError::badRequest('SELF_INVITE', '내 코드는 넣을 수 없어요');
+        if ($this->db->one('SELECT 1 FROM kg_invites WHERE inviter_id = ? AND invitee_id = ?', [$uid, $inviter])) throw ApiError::conflict('MUTUAL_INVITE', '내가 초대한 친구의 코드는 넣을 수 없어요');
         return $this->db->tx(function () use ($uid, $inviter) {
             $this->ledger->lockWallet($inviter);
             if ((int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$inviter])['n'] ?? 0) >= $this->inviteMax()) throw ApiError::conflict('INVITE_FULL', '이 코드는 초대 인원이 다 찼어요');

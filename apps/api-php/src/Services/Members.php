@@ -147,9 +147,13 @@ final class Members
     {
         [$me] = $this->who($uid, true); $why = self::reason($why);
         if (!is_int($amount) || $amount === 0 || abs($amount) > 100_000) throw ApiError::badRequest('BAD_AMOUNT', '포인트는 0이 아닌 정수(±100,000 이내)로 적어 주세요');
-        $done = 0;
-        foreach ($ids as $id) { $this->account($id); $done += $this->db->tx(fn () => $this->ledger->credit($id, $amount, "관리자: $why", 'admin:' . Game::uuid())) !== 0 ? 1 : 0; }
-        $this->log($me, 'members.points', ['users' => $ids, 'amount' => $amount, 'reason' => $why]);
+        foreach ($ids as $id) $this->account($id);
+        // 모두 되거나 하나도 안 된다. 기록도 같은 트랜잭션에 남긴다
+        $done = $this->db->tx(function () use ($ids, $amount, $why, $me) {
+            $n = 0; foreach ($ids as $id) $n += $this->ledger->credit($id, $amount, "관리자: $why", 'admin:' . Game::uuid()) !== 0 ? 1 : 0;
+            $this->log($me, 'members.points', ['users' => $ids, 'amount' => $amount, 'reason' => $why, 'done' => $n]);
+            return $n;
+        });
         return ['ok' => true, 'done' => $done];
     }
 
@@ -157,15 +161,21 @@ final class Members
     public function suspend(string $uid, array $ids, bool $on, mixed $why, mixed $days): array
     {
         [$me, $owner, , $ownerMx] = $this->who($uid); $why = self::reason($why);
-        $mod = new ReportSanctions($this->db); $done = 0;
-        foreach ($ids as $id) {
+        $mod = new ReportSanctions($this->db);
+        foreach ($ids as $id) { // 먼저 모두 확인하고, 바꾸기는 한 트랜잭션에서
             $r = $this->account($id);
             if ($r['mx'] === $me) throw ApiError::badRequest('SELF', '나를 정지할 수는 없어요');
             if (!$owner && $r['mx'] === $ownerMx) throw new ApiError(403, 'NOT_OWNER', '총괄 관리자는 부관리자가 바꿀 수 없어요');
-            if ($on) { $mod->sanction($id, ['kind' => 'suspend', 'days' => $days, 'reason' => $why]); $done++; }
-            else foreach ($this->db->all("SELECT id FROM kg_sanctions WHERE user_id = ? AND kind IN ('suspend','ban') AND lifted_at IS NULL", [$id]) as $s) { $mod->lift((int) $s['id'], []); $done++; }
         }
-        $this->log($me, $on ? 'members.suspend' : 'members.unsuspend', ['users' => $ids, 'reason' => $why, 'days' => $days]);
+        $done = $this->db->tx(function () use ($ids, $on, $why, $days, $mod, $me) {
+            $n = 0;
+            foreach ($ids as $id) {
+                if ($on) { $mod->sanction($id, ['kind' => 'suspend', 'days' => $days, 'reason' => $why]); $n++; }
+                else foreach ($this->db->all("SELECT id FROM kg_sanctions WHERE user_id = ? AND kind IN ('suspend','ban') AND lifted_at IS NULL", [$id]) as $s) { $mod->lift((int) $s['id'], []); $n++; }
+            }
+            $this->log($me, $on ? 'members.suspend' : 'members.unsuspend', ['users' => $ids, 'reason' => $why, 'days' => $days, 'done' => $n]);
+            return $n;
+        });
         return ['ok' => true, 'done' => $done];
     }
 

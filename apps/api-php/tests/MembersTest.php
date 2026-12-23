@@ -36,6 +36,7 @@ try {
     $check($m->points($boss, [$a, $b], 100, '이벤트 상')['done'] === 2 && $m->detail($sub, $a)['member']['points'] === 100, '총괄은 여러 명에게 포인트');
     $check($code(fn () => $m->points($boss, [$a], 100, '')) === 'BAD_REASON' && $code(fn () => $m->points($boss, [$a], 0, '이벤트')) === 'BAD_AMOUNT', '까닭과 금액 확인');
     $check($code(fn () => $m->suspend($sub, [$boss], true, '시험 정지', 1)) === 'NOT_OWNER', '부관리자는 총괄을 정지 못 함');
+    $check($code(fn () => $m->suspend($sub, [$a, $boss], true, '시험 정지', 1)) === 'NOT_OWNER' && $m->list($sub, ['filter' => 'suspended'])['total'] === 0, '여러 명 중 하나라도 안 되면 아무도 바뀌지 않음');
     $check($m->suspend($sub, [$a], true, '도배 신고', 3)['done'] === 1 && $m->list($sub, ['filter' => 'suspended'])['total'] === 1, '정지하면 정지 목록에');
     $check($m->suspend($sub, [$a], false, '오해 풀림', 0)['done'] === 1 && $m->list($sub, ['filter' => 'suspended'])['total'] === 0, '정지 풀기');
     $check($m->memo($sub, $a, ['memo' => '첫 주문 도움'])['ok'] && $m->detail($boss, $a)['memo'] === '첫 주문 도움', '관리자 메모');
