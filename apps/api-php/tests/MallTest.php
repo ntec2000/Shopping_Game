@@ -146,6 +146,8 @@ $ok = $ck($buyer, $sellerMx, $buyerMx, $tt['ticket']); $own = $ck($seller, $sell
 $check($ok[0] === 200 && $ok[1]['match'] === true && $ok[1]['on'] === true && $own[0] === 200, '손님과 판매자 모두 같은 표로 확인');
 $check($ck($other, $sellerMx, $buyerMx, $tt['ticket'])[0] === 404 && $ck($buyer, $sellerMx, $bossMx, $tt['ticket'])[0] === 404 && $ck($buyer, $bossMx, $buyerMx, $tt['ticket'])[0] === 404, '방 밖 사람·바꾼 아이디는 404');
 $check($idem() === $before, '확인 기록이 멱등 기록에 남지 않음');
+$lim = fn ($k) => (int) ($db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k . substr(hash('sha256', $buyerId), 0, 33)])['hits'] ?? 0);
+$check($lim('mt:') === 2 && $lim('mc:') === 1, '새 문의와 확인은 한도를 따로 센다');
 $db->run("INSERT INTO kg_sanctions (user_id, kind, reason) VALUES (?, 'suspend', '시험')", [$sellerId]);
 $ban = $ck($buyer, $sellerMx, $buyerMx, $tt['ticket']);
 $check($r($buyer, 'GET', $tk)[0] === 404 && $ban[1]['match'] === true && $ban[1]['on'] === false, '정지된 판매자: 새 문의 막고 하던 방은 문의 끔으로');

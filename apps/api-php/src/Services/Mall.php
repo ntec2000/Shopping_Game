@@ -838,7 +838,7 @@ final class Mall
         if (!is_string($mx) || !is_string($buyer) || !is_string($t) || strlen($mx) > 255 || strlen($buyer) > 255) throw ApiError::badRequest('BAD_TICKET', '확인 정보를 다시 받아 주세요');
         $me = $this->talkId($uid);
         if (strlen($this->secret) < 32 || !in_array($me, [$mx, $buyer], true) || !hash_equals($this->talkTicket($shop, $mx, $buyer), $t)) throw ApiError::notFound();
-        $x = $this->talkShop($uid, $shop);
+        $x = $this->talkShop($uid, $shop, 'mc:', 1000); // 확인은 방마다 묻으니 새 문의(하루 100번)와 한도를 따로 둔다
         if (!hash_equals($x['mx'], $mx)) throw ApiError::notFound(); // 가게 주인이 바뀌었거나 판매자가 탈퇴했다
         return ['match' => true, 'on' => $x['on'], 'name' => $x['name'], 'logo' => $x['logo']];
     }
@@ -849,10 +849,10 @@ final class Mall
         return rtrim(strtr(base64_encode(hash_hmac('sha256', "shoptalk|$shop|$mx|$buyer", $this->secret, true)), '+/', '-_'), '=');
     }
 
-    private function talkShop(string $uid, string $shop): array
+    private function talkShop(string $uid, string $shop, string $kind = 'mt:', int $max = 100): array
     {
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = 'mt:' . substr(hash('sha256', $uid), 0, 33)]); // 칸이 36자라 회원 번호를 줄여 넣는다
-        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > 100) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요', 3_600_000);
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = $kind . substr(hash('sha256', $uid), 0, 33)]); // 칸이 36자라 회원 번호를 줄여 넣는다
+        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > $max) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요', 3_600_000);
         $r = $this->db->one("SELECT s.data, s.status, m.matrix_user_id mx, EXISTS (SELECT 1 FROM kg_sanctions b WHERE b.user_id = s.owner_id AND b.kind IN ('suspend','ban') AND b.lifted_at IS NULL AND (b.until_at IS NULL OR b.until_at > UTC_TIMESTAMP(3))) banned FROM kg_mall_shops s LEFT JOIN kg_matrix_accounts m ON m.user_id = s.owner_id WHERE s.id = ?", [$shop]);
         if (!$r) throw ApiError::notFound();
         $d = self::data($r);
