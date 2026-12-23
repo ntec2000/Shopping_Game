@@ -42,7 +42,7 @@ html.kd .set-list > .set-row { border-bottom: 0; }
 /* 톡방: 받은 말풍선은 테두리 없는 흰 면, 내 말풍선은 연두(글자 검정). 이어진 말은 붙여서 묶고, 시간과 숫자는 작고 흐리게 */
 html.kd .talk-log { gap: 4px; padding: 12px 0 16px; }
 html.kd .talk-log p { padding: 9px 14px; border: 0; border-radius: 6px 20px 20px 20px; background: var(--surface); box-shadow: 0 1px 1px rgb(16 16 16 / .06); font-size: 1rem; line-height: 1.45; }
-html.kd .talk-log .is-me p { border-radius: 20px 6px 20px 20px; box-shadow: none; }
+html.kd .talk-log .is-me p { border-radius: 20px 6px 20px 20px; box-shadow: none; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); } /* 내 말은 늘 연두(또는 고른 내 색), 글자 검정 */
 html.kd .talk-log li + li:not(.talk-day) { margin-top: 2px; }
 html.kd .talk-log .talk-day { margin: 14px 0 6px; font-size: .75rem; }
 html.kd .talk-log .talk-meta time, html.kd .talk-log .talk-meta .talk-cnt { font-size: .6875rem; font-weight: 600; }
@@ -65,8 +65,10 @@ html.kd .d-kpi--4 b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } 
 html.kd .d-kpi--4 a:first-child b { color: var(--lime-ink); }
 /* 홈의 큰 자리: 오늘의 게임 한 장. 글자는 사진 아래쪽 어두운 곳 위에 흰색(연두 위 흰 글자 아님) */
 html.kd .d-hero { position: relative; display: block; margin: 4px 0 16px; aspect-ratio: 16 / 9; border-radius: var(--r-card, 20px); overflow: hidden; background: var(--surface-2); box-shadow: var(--shadow-1); color: var(--surface); text-decoration: none; }
-html.kd .d-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html.kd .d-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; }
+html.kd .d-hero__t { padding-top: 56px; } /* 글자 자리 위로 그림의 어두운 띠를 넓혀 사람·물체와 겹쳐도 읽히게 */
 html.kd .d-hero__t { position: absolute; inset: auto 0 0; display: grid; gap: 2px; padding: 40px 18px 16px; background: linear-gradient(transparent, rgb(0 0 0 / .62)); }
 html.kd .d-hero__t small { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: .6875rem; font-weight: 700; }
 html.kd .d-hero__t b { font-size: 1.375rem; letter-spacing: -.02em; } html.kd .d-hero__t span { font-size: .875rem; opacity: .9; }
 html.kd .d-hero:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+html.kd .set-find { min-height: 48px; background: var(--surface); box-shadow: var(--shadow-1); } html.kd .set-find .inp { background: none; box-shadow: none; border: 0; outline-offset: 2px; } /* 검색 칸을 한 겹으로 */
