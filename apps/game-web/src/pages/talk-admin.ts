@@ -166,16 +166,20 @@ export function talkAdminPage(): Page {
      */
     const docBox = () => {
       const box = h('div', { hidden: true }), shown = h('div', {}), day = (ms: number) => new Date(ms).toLocaleDateString();
+      // 보기·확인·지우기마다 톡 서버가 2단계 인증을 확인하고 그 일 하나에만 쓰는 60초 표를 준다
+      const tk = (doc: string, act: 'view' | 'check' | 'remove') => ask<{ ticket: string }>(c, { do: 'shopdoc-ticket', doc, act }).then((x) => x.ticket);
       const load = async () => {
         const r = await api.raw<{ items: { id: string; shop: string; createdMs: number; checked: boolean; expiresMs: number }[]; retention: { checkedDays: number; uncheckedDays: number } }>('GET', '/v1/mall/review/shop-docs');
         const see = (id: string, shop: string) => actBtn('보기', 'btn--ghost btn--sm', async () => {
-          try { const { ticket } = await ask<{ ticket: string }>(c, { do: 'shopdoc-ticket', doc: id }); const v = await api.raw<{ mime: string; data: string }>('POST', `/v1/mall/review/shop-docs/${id}/view`, { ticket });
+          try { const ticket = await tk(id, 'view'); const v = await api.raw<{ mime: string; data: string }>('POST', `/v1/mall/review/shop-docs/${id}/view`, { ticket });
             set(shown, h('figure', { class: 'adm-doc' }, h('img', { src: `data:${v.mime};base64,${v.data}`, alt: tr(`${shop} 사업자등록증`) }), actBtn('닫기', 'btn--ghost btn--sm', async () => { set(shown); })));
           } catch (e) { toast(e instanceof NeedCode ? tr('위에서 2단계 인증 숫자를 먼저 넣어 주세요.') : e instanceof Error ? e.message : String(e), 'err'); } });
-        const act = (id: string, path: 'check' | 'remove', label: string, msg: string) => actBtn(label, 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/review/shop-docs/${id}/${path}`, {}); toast(msg); set(shown); await load(); });
+        const act = (id: string, path: 'check' | 'remove', label: string, msg: string) => actBtn(label, 'btn--ghost btn--sm', async () => {
+          try { await api.raw('POST', `/v1/mall/review/shop-docs/${id}/${path}`, { ticket: await tk(id, path) }); toast(tr(msg)); set(shown); await load(); }
+          catch (e) { toast(e instanceof NeedCode ? tr('위에서 2단계 인증 숫자를 먼저 넣어 주세요.') : e instanceof Error ? e.message : String(e), 'err'); } });
         set(box, sheet('사업자등록증', note(tr('확인한 날부터 {0}일, 확인하지 않으면 올린 날부터 {1}일 뒤 저절로 지워져요. 볼 때마다 2단계 인증을 확인하고 기록에 남아요.').replace('{0}', String(r.retention.checkedDays)).replace('{1}', String(r.retention.uncheckedDays))),
           r.items.length ? h('ul', { class: 'gd-devices' }, ...r.items.map((x) => h('li', { class: 'adm-row' }, h('b', {}, raw(x.shop)), h('small', {}, `${x.checked ? tr('확인함') : tr('확인 기다림')} · ${tr('올린 날')} ${day(x.createdMs)} · ${tr('지울 날')} ${day(x.expiresMs)}`),
-            h('span', { class: 'adm-acts' }, see(x.id, x.shop), x.checked ? null : act(x.id, 'check', '확인함', tr('확인했어요.')), act(x.id, 'remove', '지우기', tr('지웠어요.')))))) : note('올라온 등록증이 없어요.'), shown));
+            h('span', { class: 'adm-acts' }, see(x.id, x.shop), x.checked ? null : act(x.id, 'check', '확인함', '확인했어요.'), act(x.id, 'remove', '지우기', '지웠어요.'))))) : note('올라온 등록증이 없어요.'), shown));
         box.hidden = false;
       };
       void load().catch(() => {}); return box;

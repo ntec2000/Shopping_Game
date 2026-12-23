@@ -82,8 +82,10 @@ $now += 901; $check($two('2fa', TwoStep::code($key, intdiv($now, 30)))[0] === 20
 $sec = str_repeat('t', 40); $tk = fn (string $who, array $q, array $c = ['talkAdmin' => ['secret' => 'x']]) => (new Admins($c + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => 'shopdoc-ticket'] + $q), '10.0.0.9', $now += 60);
 $doc = str_repeat('ab', 16); $ok = $tk('minsu', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]]);
 [$pl, $sg] = explode('.', (string) ($ok[1]['ticket'] ?? '.')); $t = json_decode((string) base64_decode(strtr($pl, '-_', '+/')), true);
-$check($ok[0] === 200 && hash_equals(hash_hmac('sha256', "shopdoc-ticket\n" . $pl, $sec), $sg) && $t['a'] === $id('minsu') && $t['d'] === $doc && $t['e'] === $now + 120 &&  strlen($t['n']) === 32, '서명표: 그 관리자·그 사진·60초');
+$check($ok[0] === 200 && hash_equals(hash_hmac('sha256', "shopdoc-ticket\n" . $pl, $sec), $sg) && $t['a'] === $id('minsu') && $t['d'] === $doc && $t['w'] === 'view' && $t['e'] === $now + 120 &&  strlen($t['n']) === 32, '서명표: 그 관리자·그 사진·60초');
 $check($tk('minsu', ['doc' => $doc])[0] === 503 && $tk('minsu', ['doc' => 'x'], ['talkAdmin' => ['secret' => $sec]])[0] === 422, '비밀값이 짧으면 꺼짐, 사진 번호 확인');
+$rm = $tk('minsu', ['doc' => $doc, 'act' => 'remove'], ['talkAdmin' => ['secret' => $sec]]); $t2 = json_decode((string) base64_decode(strtr(explode('.', $rm[1]['ticket'])[0], '-_', '+/')), true);
+$check($t2['w'] === 'remove' && $tk('minsu', ['doc' => $doc, 'act' => 'drop'], ['talkAdmin' => ['secret' => $sec]])[0] === 422, '할 일(보기·확인·지우기)이 표에 묶이고 다른 일은 거절');
 $check($tk('boss', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]])[1]['code'] === 'NEED_TWO_STEP' && $tk('jiyu', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]])[0] === 403, '2단계 인증이 없거나 관리자가 아니면 못 받음');
 $now += 60; $check($two('2fa-off', TwoStep::code($key, intdiv($now, 30)))[0] === 200 && $two('list')[1]['two'] === false && $two('list')[1]['log'][0]['do'] === '2fa-off', '숫자로 끄고 기록이 남음');
 $key = $two('2fa-start')[1]['key']; $two('2fa', TwoStep::code($key, intdiv($now, 30))); $now += 13 * 3600; (new Admins($cfg, $http))->dropTwoStep('minsu', $now); $check($two('list')[0] === 200, '서버 PC에서 끄기');
