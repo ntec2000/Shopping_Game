@@ -12,6 +12,8 @@ import { SUBSCRIBE, subscribeRecord } from './app/blog.ts';
 import { blockedOf } from './friends.ts';
 import { KitError } from './kit/errors.ts';
 
+/** 공개 스토리가 없는 1촌: 사람 번호 → { group } (프로필과 대화로 이어진다) */
+export const CHON_PEOPLE = 'com.kkakkabatalk.chon_people';
 export const CHON_SET = 'com.kkakkabatalk.chon_set', CHON_OPEN = 'com.kkakkabatalk.chon_open', MSG_MAX = 100;
 const rec = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export const isChonRoom = (r: Room) => kindOf(r) === 'chon';
@@ -40,7 +42,8 @@ async function storyOf(c: MatrixClient, user: string): Promise<string | null> {
   try { return (await c.call<{ room_id: string }>('GET', `/directory/room/${encodeURIComponent(storyAlias(user))}`)).room_id; } catch { return null; }
 }
 async function addChon(c: MatrixClient, user: string, group = '') {
-  const rid = await storyOf(c, user); if (!rid) return;
+  const rid = await storyOf(c, user);
+  if (!rid) { const people = { ...rec(c.account.get(CHON_PEOPLE)?.people) }; people[user] = { ...rec(people[user]), ...(group && { group: group.slice(0, 20) }) }; await c.setAccount(CHON_PEOPLE, { people }); return; }
   const blogs = { ...rec(c.account.get(SUBSCRIBE)?.blogs) }; blogs[rid] = { ...rec(blogs[rid]), ...subscribeRecord(rid, null), ...(group && { group: group.slice(0, 20) }) };
   await c.setAccount(SUBSCRIBE, { blogs });
   try { await c.join(rid); } catch { /* 비공개면 새 글은 1촌 목록에서 들어갈 때 본다 */ }
@@ -62,6 +65,8 @@ export async function accept(c: MatrixClient, rid: string, group = '') {
   await c.join(rid); await addChon(c, who, group);
 }
 export const decline = (c: MatrixClient, rid: string) => c.leave(rid);
+/** 신고: 톡 서버의 방 신고(운영자가 본다). 서버가 받지 못해도 차단은 이어서 한다 */
+export async function report(c: MatrixClient, rid: string, msg: string) { await c.call('POST', `/rooms/${encodeURIComponent(rid)}/report`, { reason: `1촌 신청 신고: ${msg.slice(0, 100)}` }).catch(() => {}); }
 
 /** 새 소식마다: 상대가 수락한 내 신청은 1촌에 넣고 방을 나간다. 신청한 사람이 나간 방은 나도 나간다. 신청받기를 껐으면 새 신청은 거절한다 */
 let busy = false;

@@ -1,7 +1,7 @@
 /** 커뮤니티·피드에서 함께 쓰는 글 카드: 글쓴이, 사진 묶음, 공감, 투표, 댓글 수 */
 import { maskRich } from '../talk/app/safety.ts';
 import { h, raw, toast, tr } from '../ui/dom.ts';
-import { readRich, renderRich, RICH } from '../ui/rich.ts';
+import { readRich, renderRich, richEditor, styled, RICH } from '../ui/rich.ts';
 import { guardLink } from '../talk/guard/link-ui.ts';
 import { readNotice } from '../talk/app/club3.ts';
 import { openModal } from '../ui/modal.ts';
@@ -17,7 +17,7 @@ import { ARTICLE, commentCount } from '../talk/app/blog.ts';
 import { fileRow, filesOf, toolBox } from './post-tools.ts';
 import { FEELS, feels, pollCount, POLL, VOTE } from './post-count.ts';
 import { editPost, editedMark } from './post-edit.ts';
-import { record, str, strings, action, dialog, field, safeText, photoInput, uploadPhotos, confirmAction } from './club.ts';
+import { record, str, strings, action, dialog, safeText, photoInput, uploadPhotos, confirmAction } from './club.ts';
 
 export async function feel(c: MatrixClient, r: Room, id: string, key: string, mine?: TEvent) {
   if (mine) await c.remove(r.id, mine.event_id, txnId());
@@ -86,21 +86,29 @@ const QUICK = ['😀', '😂', '😍', '👍', '👏', '🙏', '🎉', '😢', '
 /** 댓글·답글 쓰기: 이모티콘 한 줄, 사진 한 장 */
 export function writeComment(c: MatrixClient, r: Room, postId: string, replyTo?: { id: string; name: string }) {
   if (commentsOff(r, postId)) { toast('이 글은 댓글을 받지 않아요.'); return; }
-  const body = field(replyTo ? tr(`${replyTo.name}님에게 답글`) : '댓글', 1000, true), file = photoInput();
-  const emo = h('div', { class: 'cm-emo', role: 'group', 'aria-label': '이모티콘' }, ...QUICK.map((x) => h('button', { type: 'button', onclick: () => { body.setRangeText(x, body.selectionStart ?? body.value.length, body.selectionEnd ?? body.value.length, 'end'); body.focus(); } }, x)));
-  dialog(replyTo ? '답글 쓰기' : '댓글 쓰기', [body, emo, file], async () => {
-    const text = safeText(r, c.session.userId, body.value.trim()); if (!text && !file.files?.length) throw new KitError('required', '댓글을 넣어 주세요.');
+  // 짧은 글이라 꾸미기는 자주 쓰는 것만(light): 굵게·색·크기·이모티콘·사진. 링크·카드·표는 없다
+  const file = photoInput();
+  const ed = richEditor({ label: replyTo ? tr(`${replyTo.name}님에게 답글`) : '댓글', light: true, media: { photo: () => file.click() } });
+  const emo = h('div', { class: 'cm-emo', role: 'group', 'aria-label': '이모티콘' }, ...QUICK.map((x) => h('button', { type: 'button', onclick: () => { ed.area.focus(); document.execCommand('insertText', false, x); } }, x)));
+  dialog(replyTo ? '답글 쓰기' : '댓글 쓰기', [ed.el, emo, file], async () => {
+    const text = safeText(r, c.session.userId, ed.text().slice(0, 1000)), rich = ed.read(); if (!text && !file.files?.length) throw new KitError('required', '댓글을 넣어 주세요.');
     const [photo] = await uploadPhotos(c, r, file);
     const { commentContent } = await import('../talk/kit/community.ts');
-    await c.event(r.id, 'm.room.message', { ...commentContent(postId, text || tr('사진')), ...(replyTo ? { [REPLY_TO]: replyTo.id } : {}), ...(photo ? { [COMMENT_PHOTO]: photo } : {}) }, txnId());
+    await c.event(r.id, 'm.room.message', { ...commentContent(postId, text || tr('사진')), ...(replyTo ? { [REPLY_TO]: replyTo.id } : {}), ...(photo ? { [COMMENT_PHOTO]: photo } : {}), ...(text && styled(rich) ? { [RICH]: maskRich(rich) } : {}) }, txnId());
   });
+}
+/** 댓글 글: 꾸민 글이면 꾸민 대로(글자로만 그린다), 아니면 글자 그대로 */
+function commentBody(x: TEvent): HTMLElement {
+  const p = h('div', { class: 'cm-body' }, h('p', {}, raw(bodyOf(x).slice(0, 1000))));
+  const ps = x.content[RICH] ? readRich(x.content[RICH]) : []; if (ps.length) p.replaceChildren(renderRich(ps));
+  return p;
 }
 /** 댓글 목록: 답글은 바로 아래 들여서, 댓글마다 좋아요·답글·지우기(쓴 사람·주인)·신고 */
 export function commentList(c: MatrixClient, r: Room, evs: readonly TEvent[], postId: string, list: readonly TEvent[], host: string) {
   const me = c.session.userId, ids = new Set(list.map((x) => x.event_id)), parent = (x: TEvent) => { const p = str(x.content[REPLY_TO], 512); return ids.has(p) ? p : ''; };
   const one = (x: TEvent, child: boolean) => {
     const f = feels(evs, x.event_id, me), name = nameOf(r, x.sender), pic = str(x.content[COMMENT_PHOTO], 300), msg = r.msgs.find((m) => m.id === x.event_id);
-    return h('li', { class: child ? 'cm-reply' : '' }, who(r, x.sender, time(x.origin_server_ts), editedMark(x)), h('p', {}, raw(bodyOf(x).slice(0, 1000))), /^mxc:\/\//.test(pic) ? photoGrid(c, [pic]) : null,
+    return h('li', { class: child ? 'cm-reply' : '' }, who(r, x.sender, time(x.origin_server_ts), editedMark(x)), commentBody(x), /^mxc:\/\//.test(pic) ? photoGrid(c, [pic]) : null,
       h('div', { class: 'cm-acts' }, action(`♥ ${f.total}`, async () => { await feel(c, r, x.event_id, FEELS[0]![0], f.mine); }), child || commentsOff(r, postId) ? null : action('답글', async () => { writeComment(c, r, postId, { id: x.event_id, name }); }),
         x.sender === me ? action('고치기', async () => { editPost(c, r, x, evs); }) : null, x.sender === me || host === me ? action('지우기', async () => { confirmAction('이 댓글을 지울까요?', async () => { await (await import('../talk/unsend.ts')).removePost(c, r.id, x.event_id, x.content); }); }) : msg ? action('신고', async () => { openReport(c, r, msg); }) : null));
   };
