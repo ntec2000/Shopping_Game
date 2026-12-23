@@ -22,6 +22,12 @@ async function shrink(f: File): Promise<string> {
   return btoa(s);
 }
 
+/** 가게를 닫을 때 등록증도 지운다(쇼핑 서버에는 가게 닫기가 따로 없다). 꺼져 있거나 없으면 그냥 지나간다 */
+export async function dropDocs(sid: string | undefined) {
+  if (!sid) return; await loadFeatures(); if (!featureOn('shopdocs')) return;
+  try { const st = await api.raw<State>('GET', `/v1/shop-docs?shopId=${encodeURIComponent(sid)}`); if (st.doc) await api.raw('POST', `/v1/shop-docs/${st.doc.id}/remove`, {}); } catch { /* 기한이 되면 서버가 지운다 */ }
+}
+
 export async function docsSection(c: MatrixClient, room: string, name: string): Promise<HTMLElement | null> {
   await loadFeatures(); if (!featureOn('shopdocs')) return null;
   const box = h('section', { class: 'sc-card sd', 'aria-labelledby': 'sd-h' });

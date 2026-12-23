@@ -78,6 +78,13 @@ $check(TwoStep::state($dir, $id('minsu'), 'another-token', $now) === 'need' && $
 $now += 13 * 3600; $check($two('list')[1]['code'] === 'NEED_CODE' && $two('members')[0] === 403 && $two('policy')[0] === 403 && $two('me')[1] === ['role' => 'admin'] && $run('list')[0] === 200, '12시간 뒤에는 숫자가 있어야 하고, 켜지 않은 관리자는 그대로');
 for ($i = 0; $i < 5; $i++) $two('2fa', $bad()); $check($two('2fa', TwoStep::code($key, intdiv($now, 30)))[0] === 429, '다섯 번 틀리면 맞는 숫자도 쉼');
 $now += 901; $check($two('2fa', TwoStep::code($key, intdiv($now, 30)))[0] === 200 && $two('list')[0] === 200, '15분 뒤에 다시');
+// 사업자등록증 보기 서명표: 2단계 인증을 맞힌 관리자에게만, 그 사진 하나와 그 관리자, 60초
+$sec = str_repeat('t', 40); $tk = fn (string $who, array $q, array $c = ['talkAdmin' => ['secret' => 'x']]) => (new Admins($c + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => 'shopdoc-ticket'] + $q), '10.0.0.9', $now += 60);
+$doc = str_repeat('ab', 16); $ok = $tk('minsu', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]]);
+[$pl, $sg] = explode('.', (string) ($ok[1]['ticket'] ?? '.')); $t = json_decode((string) base64_decode(strtr($pl, '-_', '+/')), true);
+$check($ok[0] === 200 && hash_equals(hash_hmac('sha256', "shopdoc-ticket\n" . $pl, $sec), $sg) && $t['a'] === $id('minsu') && $t['d'] === $doc && $t['e'] === $now + 120 &&  strlen($t['n']) === 32, '서명표: 그 관리자·그 사진·60초');
+$check($tk('minsu', ['doc' => $doc])[0] === 503 && $tk('minsu', ['doc' => 'x'], ['talkAdmin' => ['secret' => $sec]])[0] === 422, '비밀값이 짧으면 꺼짐, 사진 번호 확인');
+$check($tk('boss', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]])[1]['code'] === 'NEED_TWO_STEP' && $tk('jiyu', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]])[0] === 403, '2단계 인증이 없거나 관리자가 아니면 못 받음');
 $now += 60; $check($two('2fa-off', TwoStep::code($key, intdiv($now, 30)))[0] === 200 && $two('list')[1]['two'] === false && $two('list')[1]['log'][0]['do'] === '2fa-off', '숫자로 끄고 기록이 남음');
 $key = $two('2fa-start')[1]['key']; $two('2fa', TwoStep::code($key, intdiv($now, 30))); $now += 13 * 3600; (new Admins($cfg, $http))->dropTwoStep('minsu', $now); $check($two('list')[0] === 200, '서버 PC에서 끄기');
 file_put_contents("$dir/admins.json", '{broken'); $check($run('me')[0] === 503, '파일이 손상되면 멈춤');

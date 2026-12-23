@@ -269,7 +269,7 @@ export function houseBox(g: Goods) {
 }
 /** 값과 할인 */
 export const priceOf = (g: Goods) => g.was ? h('span', { class: 'sh-price' }, h('em', {}, `${Math.round((1 - g.price / g.was) * 100)}%`), h('b', {}, fmtWon(g.price)), h('s', {}, fmtWon(g.was))) : h('b', {}, fmtWon(g.price));
-export const closeShop = (c: MatrixClient, id: string) => confirmAction('가게를 닫을까요? 목록에서 사라지고 특가도 내려가요. 받은 예약은 그대로 있어요.', async () => { await c.setState(id, SHOP, { ...now(c, id).shop, deals: [], closed: true }); await c.call('PUT', `/directory/list/room/${encodeURIComponent(id)}`, { visibility: 'private' }); toast('가게를 닫았어요.'); location.hash = '#/shops'; });
+export const closeShop = (c: MatrixClient, id: string) => confirmAction('가게를 닫을까요? 목록에서 사라지고 특가도 내려가요. 받은 예약은 그대로 있어요.', async () => { await c.setState(id, SHOP, { ...now(c, id).shop, deals: [], closed: true }); await (await import('./shop-docs.ts')).dropDocs(now(c, id).shop.sid); await c.call('PUT', `/directory/list/room/${encodeURIComponent(id)}`, { visibility: 'private' }); toast('가게를 닫았어요.'); location.hash = '#/shops'; });
 const follow = (c: MatrixClient, id: string) => confirmAction('단골이 될까요? 특가 알림(광고)을 받고, 이 가게의 다른 단골에게 내 이름과 공개 프로필이 보일 수 있어요. 언제든 그만둘 수 있어요.', async () => { await c.join(id); toast('단골이 됐어요.'); });
 
 function dealCard(c: MatrixClient, v: View, d: Deal, count: number, full: boolean) {
