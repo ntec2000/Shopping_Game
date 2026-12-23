@@ -233,6 +233,7 @@ final class App
             $route = $this->route($req);
             if ($route === null) throw ApiError::notFound('없는 경로예요');
             [$name, $fn] = $route;
+            if ($req->method === 'GET' && $this->cfg->get('features.shopdocs')) { try { (new Services\ShopDocs($this->db, $this->cfg))->sweep(); } catch (\Throwable $e) { error_log('[kg-api] shop-doc sweep ' . get_class($e)); } } // 한 시간에 한 번만 실제로 지운다
             $shopRoute = preg_match('#^/v1/(shop-orders|talk-shops|shop-deals|shop-slots)(/|$)#D', $req->path);
             if ($shopRoute && !$this->cfg->get('features.shoporders')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
             if ($shopRoute) (new Services\ShopOrders($this->db))->identity($uid);
@@ -307,7 +308,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -341,6 +342,7 @@ final class App
         $body = fn () => $req->json();
         $orders = fn () => new Services\ShopOrders($this->db,$this->cfg);
         $deals = fn () => new Services\ShopDeals($this->db);
+        $docs = fn () => new Services\ShopDocs($this->db, $this->cfg);
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
         $members = fn () => new Services\Members($this->db, $this->mall, new Ledger($this->db, $this->cfg));
         $routes = [
@@ -354,6 +356,9 @@ final class App
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/code$#D',fn($u,$k,$id)=>$orders()->issue($u,$id)],
             ['POST','#^/v1/shop-orders/check$#D',fn($u)=>$orders()->scan($u,$body())],
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/used$#D',fn($u,$k,$id)=>$orders()->scan($u,$body(),$id)],
+            ['GET','#^/v1/shop-docs$#D',fn($u)=>$docs()->mine($u,$req->query['shopId']??null)],
+            ['POST','#^/v1/shop-docs$#D',fn($u)=>$docs()->upload($u,$body())],
+            ['POST','#^/v1/shop-docs/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>$docs()->remove($u,$id)],
             ['POST','#^/v1/shop-deals$#D',fn($u)=>$deals()->create($u,$body())],
             ['GET','#^/v1/shop-deals$#D',fn($u)=>$deals()->listing($u,$req->query)],
             ['GET','#^/v1/shop-deals/([a-f0-9]{32})$#D',fn($u,$k,$id)=>$deals()->detail($u,$id)],

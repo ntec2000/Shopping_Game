@@ -42,7 +42,7 @@ final class Admin
     public const FEATURES = [
         'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
         'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1], 'features.welcome'=>[0,1], 'features.talkinvite'=>[0,1],
-        'features.mehome'=>[0,1], 'features.designadmin'=>[0,1],
+        'features.mehome'=>[0,1], 'features.designadmin'=>[0,1], 'features.shopdocs'=>[0,1],
         'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
     private const CAPS = ['activity','goals','lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
@@ -84,6 +84,23 @@ final class Admin
             $out=(new VideoUpload($this->vd()->dir))->handle($id,$op,$b());
             if ($op==='finish') $this->audit('video.upload',true,$out);
             return [200,$out];
+        }
+        if (str_starts_with($p, '/v1/admin/shop-docs')) {
+            // 등록증 사진: 볼 때마다 OTP를 한 번 더 받는다(로그인 세션만으로는 못 봄). 기록에는 누가·언제·어느 가게만
+            if (!$this->cfg->get('features.shopdocs')) throw ApiError::notFound();
+            $docs = new ShopDocs($this->db, $this->cfg);
+            if ($m === 'GET' && $p === '/v1/admin/shop-docs') return [200, $docs->adminList(), ['Cache-Control' => 'no-store']];
+            if ($m !== 'POST' || !preg_match('#^/v1/admin/shop-docs/([a-f0-9]{32})/(view|check|remove)$#D', $p, $dm)) throw ApiError::notFound();
+            if ($dm[2] === 'view') {
+                $otp = $b()['otp'] ?? null;
+                if (!is_string($otp) || !self::totpOk($this->totpSecret, $otp)) { $this->audit('shopdoc.view', false); throw new ApiError(403, 'OTP_REQUIRED', 'OTP 6자리를 다시 넣어 주세요'); }
+                $out = $docs->adminView($dm[1], $this->user);
+                $this->audit('shopdoc.view', true, ['shop' => $out['shopId']]);
+                return [200, $out, ['Cache-Control' => 'no-store']];
+            }
+            $out = $dm[2] === 'check' ? $docs->adminCheck($dm[1]) : $docs->adminRemove($dm[1]);
+            $this->audit('shopdoc.' . $dm[2], true, ['shop' => $out['shopId']]);
+            return [200, $out, ['Cache-Control' => 'no-store']];
         }
         if (in_array($p, ['/v1/admin/today-points', '/v1/admin/today-points/fix'], true)) {
             $today = new TodayPoints($this->db, $this->cfg);

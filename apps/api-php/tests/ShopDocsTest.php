@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+// 가게 등록증 사진: 주인만, 암호화, 기한, 지우기, 정리. kg_test_ 일회용 DB에서만.
+require __DIR__ . '/../src/autoload.php';
+
+use Kkb\{Config, Db};
+use Kkb\Http\ApiError;
+use Kkb\Services\ShopDocs;
+
+$db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
+$cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
+(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, Config::DEFAULTS);
+$pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+$code = function (callable $f) { try { $f(); return 'OK'; } catch (ApiError $e) { return $e->codeName; } };
+$tmp = sys_get_temp_dir() . '/kg-docs-' . getmypid(); @mkdir($tmp); @mkdir("$tmp/keys");
+ShopDocs::$dir = "$tmp"; ShopDocs::$keyFile = "$tmp/keys/shop-docs.key";
+$owner = 'aaaaaaaa-0000-4000-8000-00000000d0c1'; $other = 'bbbbbbbb-0000-4000-8000-00000000d0c2'; $shop = 'cccccccc-0000-4000-8000-00000000d0c3';
+$img = imagecreatetruecolor(240, 160); imagefill($img, 0, 0, imagecolorallocate($img, 200, 220, 80)); ob_start(); imagejpeg($img); $jpeg = base64_encode((string) ob_get_clean());
+$d = new ShopDocs($db, $cfg);
+try {
+    $db->run('INSERT INTO kg_talk_shops (id, room, owner_id, name, biz, created_ms) VALUES (?, ?, ?, ?, ?, ?)', [$shop, '!docs-test:test.invalid', $owner, '시험 가게', '음식', 1]);
+    $check($code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true])) === 'DOCS_UNAVAILABLE', '열쇠가 없으면 503, 새로 만들지 않음');
+    $check(!is_file(ShopDocs::$keyFile) && !$db->one('SELECT 1 FROM kg_shop_docs WHERE shop_id = ?', [$shop]), '열쇠 없을 때 줄도 파일도 없음');
+    file_put_contents(ShopDocs::$keyFile, base64_encode(str_repeat('k', 31)));
+    $check($code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true])) === 'DOCS_UNAVAILABLE', '열쇠 길이가 틀리면 503');
+    file_put_contents(ShopDocs::$keyFile, base64_encode(random_bytes(32)));
+    $db->run("DELETE FROM kg_rate_limits WHERE user_id LIKE 'sd:%'"); // 위 두 번은 열쇠 시험이라 횟수에서 뺀다
+    $check($code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg])) === 'CONSENT_REQUIRED', '동의가 없으면 못 올림');
+    $check($code(fn () => $d->upload($other, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true])) === 'NOT_FOUND' && $code(fn () => $d->mine($other, $shop)) === 'NOT_FOUND', '남의 가게는 없는 가게와 같음');
+    $check($code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => base64_encode('<?php echo 1; ?>' . str_repeat('x', 200)), 'consent' => true])) === 'BAD_PHOTO', '사진이 아니면 거절');
+    $check($code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true, 'x' => 1])) !== 'OK', '모르는 칸은 거절');
+    $up = $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true]);
+    $raw = (string) file_get_contents("$tmp/{$up['id']}.bin");
+    $check(!str_contains($raw, base64_decode($jpeg)) && !str_contains($raw, "\xFF\xD8\xFF"), '파일은 암호문');
+    $mine = $d->mine($owner, $shop);
+    $check($mine['doc']['id'] === $up['id'] && !$mine['doc']['checked'] && !isset($mine['doc']['data']) && $mine['retention'] === ['checkedDays' => 30, 'uncheckedDays' => 90], '내 상태에는 사진 없음, 보관 30/90일');
+    $check(abs($up['expiresMs'] - ($db->nowMs() + 90 * 86_400_000)) < 60_000, '확인 전에는 90일');
+    $v = $d->adminView($up['id'], 'admin');
+    $check($v['data'] === $jpeg && $v['mime'] === 'image/jpeg' && $v['shopId'] === $shop, '관리자는 풀어서 봄');
+    $copy = bin2hex(random_bytes(16)); copy("$tmp/{$up['id']}.bin", "$tmp/$copy.bin");
+    $db->run('UPDATE kg_shop_docs SET id = ?, file = ? WHERE id = ?', [$copy, "$copy.bin", $up['id']]);
+    $check($code(fn () => $d->adminView($copy, 'admin')) === 'NOT_FOUND', '파일을 다른 번호로 바꿔 끼우면 못 풂');
+    $db->run('UPDATE kg_shop_docs SET id = ?, file = ? WHERE id = ?', [$up['id'], "{$up['id']}.bin", $copy]); @unlink("$tmp/$copy.bin");
+    $c = $d->adminCheck($up['id']);
+    $check(abs($c['expiresMs'] - ($db->nowMs() + 30 * 86_400_000)) < 60_000 && $d->mine($owner, $shop)['doc']['checked'], '확인하면 30일');
+    $up2 = $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true]);
+    $check(!is_file("$tmp/{$up['id']}.bin") && is_file("$tmp/{$up2['id']}.bin") && (int) $db->one('SELECT COUNT(*) n FROM kg_shop_docs WHERE shop_id = ?', [$shop])['n'] === 1, '새로 올리면 옛 파일 지움, 한 장만');
+    $db->run('UPDATE kg_shop_docs SET expires_ms = ? WHERE id = ?', [$db->nowMs() - 1, $up2['id']]);
+    $check($d->mine($owner, $shop)['doc'] === null && $code(fn () => $d->adminView($up2['id'], 'admin')) === 'NOT_FOUND', '기한이 지나면 파일이 있어도 바로 없음');
+    $orphan = bin2hex(random_bytes(16)); file_put_contents("$tmp/$orphan.bin", 'x'); touch("$tmp/$orphan.bin", time() - 2 * 86_400);
+    $young = bin2hex(random_bytes(16)); file_put_contents("$tmp/$young.bin", 'x');
+    $check($d->sweep(true) >= 2 && !is_file("$tmp/{$up2['id']}.bin") && !$db->one('SELECT 1 FROM kg_shop_docs WHERE id = ?', [$up2['id']]) && !is_file("$tmp/$orphan.bin") && is_file("$tmp/$young.bin"), '정리: 지난 사진과 하루 지난 고아 파일만');
+    $check($d->sweep() === 0, '한 시간 안에는 다시 정리하지 않음');
+    $up3 = $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true]);
+    $check($code(fn () => $d->remove($other, $up3['id'])) === 'NOT_FOUND' && $d->remove($owner, $up3['id'])['ok'] && !is_file("$tmp/{$up3['id']}.bin"), '주인만 지우고, 지우면 파일도 없음');
+    $check($code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true])) === 'OK' && $code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true])) === 'RATE_LIMITED', '하루 5번까지 (잘못된 사진도 셈)');
+    $check(ShopDocs::open(str_repeat('a', 32), 'x', 'y', ShopDocs::seal(str_repeat('a', 32), 'x', 'z', 'hi')) === null && ShopDocs::open(str_repeat('a', 32), 'x', 'y', ShopDocs::seal(str_repeat('a', 32), 'x', 'y', 'hi')) === 'hi', '가게 번호가 다르면 못 풂');
+    $check(isset(\Kkb\Services\Withdraw::WIPE['kg_shop_docs']), '탈퇴하면 줄 지움');
+} finally {
+    $db->run('DELETE FROM kg_shop_docs WHERE shop_id = ?', [$shop]);
+    $db->run('DELETE FROM kg_talk_shops WHERE id = ?', [$shop]);
+    $db->run("DELETE FROM kg_rate_limits WHERE user_id LIKE 'sd:%' OR user_id LIKE 'sv:%'");
+    foreach (glob("$tmp/*.bin") ?: [] as $f) @unlink($f);
+    @unlink("$tmp/.sweep"); @unlink(ShopDocs::$keyFile); @rmdir("$tmp/keys"); @rmdir($tmp);
+}
+echo "shop-docs: $pass passed, $fail failed\n";
+exit($fail ? 1 : 0);

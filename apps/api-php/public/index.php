@@ -109,6 +109,9 @@ $app->mall->adminsFile = (string) $conf('KG_TALK_ADMINS', ''); // 톡 앱의 관
 $app->auctionMeta->uploadDir = $app->stores->uploadDir;
 $app->videos->dir = (string) $conf('KG_VIDEO_DIR', dirname($app->stores->uploadDir, 2) . '/video_clips'); // 기본: /www/video_clips
 $app->videos->needFile = $env === 'production';
+// 등록증 사진: 웹 폴더 밖. 기본은 kg-api 옆 폴더 (예: C:/xampp/kg-shop-docs, C:/xampp/kg-shop-keys/shop-docs.key)
+\Kkb\Services\ShopDocs::$dir = (string) $conf('KG_SHOP_DOC_DIR', dirname(__DIR__, 2) . '/kg-shop-docs');
+\Kkb\Services\ShopDocs::$keyFile = (string) $conf('KG_SHOP_DOC_KEY', dirname(__DIR__, 2) . '/kg-shop-keys/shop-docs.key');
 } catch (Throwable $e) {
     error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());
     $boot('BOOT_FAILED');

@@ -16,7 +16,7 @@ final class Withdraw
 {
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
-        'kg_rich_posts'=>'user_id',
+        'kg_rich_posts'=>'user_id', 'kg_shop_docs'=>'owner_id',
         'kg_member_notes'=>'user_id',
         'kg_deal_joins'=>'uid',
         'kg_ad_views'=>'uid','kg_members'=>'uid',
@@ -32,6 +32,7 @@ final class Withdraw
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
+        'kg_shop_docs.shop_id'=>'등록증 사진이 속한 가게 식별자. 회원 번호(owner_id) 기준으로 줄째 지운다',
         'kg_shop_slots.shop'=>'상품별 예약 정원에 연결한 가게 식별자. 탈퇴 시 가게와 회원 연결 해제',
         'kg_shop_deals.shop'=>'마감된 특가와 주문의 가게 식별자. 탈퇴 시 가게와 회원 연결 해제',
         'kg_clicks.uid'=>'광고비 집계용으로 무작위 치환',
@@ -91,8 +92,8 @@ final class Withdraw
     {
         if (($body['confirm'] ?? null) !== '탈퇴') throw ApiError::badRequest('CONFIRM_REQUIRED', '탈퇴 확인이 필요해요');
         $check = ($body['check'] ?? null) === true;
-        $files = [];
-        $this->db->tx(function () use ($uid, $check, &$files) {
+        $files = []; $docs = [];
+        $this->db->tx(function () use ($uid, $check, &$files, &$docs) {
             $this->lock($uid);
             if ($this->db->one('SELECT 1 FROM kg_stores WHERE owner_id = ? LIMIT 1', [$uid])) throw ApiError::conflict('STORE_OWNER', '운영 중인 매장이 있어요. 고객센터에서 매장을 먼저 정리해 주세요');
             if (Mall::busy($this->db, $uid)) throw ApiError::conflict('STORE_OWNER', '내 가게에 진행 중인 주문이 있어요. 주문을 끝낸 뒤 탈퇴해 주세요');
@@ -109,10 +110,12 @@ final class Withdraw
                 }
                 if ($u !== $uid) $this->checkShopOrders($u);
                 foreach ($this->db->all('SELECT file FROM kg_mall_photos WHERE user_id=? FOR UPDATE',[$u]) as $photo) $files[]=$photo['file'];
+                foreach ($this->db->all('SELECT file FROM kg_shop_docs WHERE owner_id=? FOR UPDATE',[$u]) as $doc) $docs[]=$doc['file'];
                 $this->wipe($u);
             }
         });
         $this->removePhotos($files);
+        ShopDocs::unlink($docs); // 등록증 사진 파일은 줄을 지우고 커밋한 뒤에
         return ['ok' => true];
     }
 
