@@ -208,6 +208,7 @@ export function roomPage(id: string): Page {
   const picture = (c: MatrixClient, m: Msg) => {
     const old = pics.get(m.id); if (old) return old;
     const st = isSticker(m), img = h('img', { alt: st ? '스티커' : '사진', width: m.image!.w, height: m.image!.h });
+    if (m.image!.w && m.image!.h) img.style.setProperty('--r', String(m.image!.w / m.image!.h));
     const b = h('button', { class: `talk-img${st ? ' is-sticker' : ''}`, type: 'button', 'aria-label': '사진 크게 보기' }, img);
     let ready = false;
     const retry = mediaRetry(async () => { b.textContent = tr('사진 불러오는 중'); const data = await dataUrl(await c.image(m.image!.mxc)), end = atEnd(); img.src = data; await img.decode(); b.replaceChildren(img); b.setAttribute('aria-label', tr('사진 크게 보기')); ready = true; if (end) toEnd(); }, () => { ready = false; b.textContent = tr('사진 다시 불러오기'); b.setAttribute('aria-label', tr('사진 다시 불러오기')); });
