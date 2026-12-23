@@ -51,9 +51,16 @@ const payBox = () => part('결제와 환불', async (box) => {
   const load = async (first: boolean) => { const my = ++asked, { orders } = await get<{ orders: PayOrder[] }>(`payments?state=${pick.value}${first ? '' : `&before=${last}`}`); if (my !== asked) return; if (first) list.replaceChildren(); list.append(...orders.map(row)); last = orders.at(-1)?.at ?? last; set(more, orders.length === 30 ? actBtn('더 보기', 'btn--ghost btn--sm', () => load(false)) : list.children.length ? null : note('이 상태의 결제가 없어요.')); };
   pick.onchange = () => void load(true).catch((e: Error) => toast(e.message, 'err')); await load(true);
   // 총관리자만: 하루 넘게 확인 중인 결제, 돌려주기가 끝나지 않은 결제(서버가 1분마다 다시 부탁한다)
-  const warn = h('div', {}); try { const p = await get<{ stuck: PayOrder[]; refunding: PayOrder[] }>('payments/problems');
+  /** 결제사 답을 못 받은 환불을 총관리자가 직접 닫는다. 결제사 기록과 다르면 서버가 한 번 더 묻게 한다 */
+  const ask = (o: PayOrder): HTMLElement => { const at = o.events.filter((e) => e.what === 'refund_ask').at(-1), li = h('li', { class: 'adm-row' }, h('b', {}, raw(o.title)), h('small', {}, raw(`${won(at?.amount ?? 0)} · ${when(at?.at ?? o.at)} · ${o.id.slice(0, 8)}`)));
+    const close = (result: 'done' | 'none') => async () => { const reason = prompt(tr('결제사 화면에서 확인한 내용을 적어 주세요. 관리 기록에 남아요.'))?.trim(); if (!reason) return;
+      const send = (sure: boolean) => api.raw('POST', `/v1/mall/review/payments/${encodeURIComponent(o.id)}/refund-resolve`, { result, reason: reason.slice(0, 150), sure });
+      try { await send(false); } catch (e) { const er = e as Error & { code?: string }; if (er.code !== 'PG_NONE' && er.code !== 'PG_UNKNOWN') throw e; if (!confirm(`${tr(er.message)}\n${tr('그래도 돌려준 것으로 닫을까요?')}`)) return; await send(true); }
+      li.remove(); toast('닫았어요.'); };
+    li.append(actBtn('돌려줬어요', 'btn--sm', close('done')), actBtn('안 돌려줬어요', 'btn--ghost btn--sm', close('none'))); return li; };
+  const warn = h('div', {}); try { const p = await get<{ stuck: PayOrder[]; refunding: PayOrder[]; refundAsking?: PayOrder[] }>('payments/problems');
     const list2 = (t: string, xs: PayOrder[]) => xs.length ? [h('h4', {}, `${tr(t)} ${xs.length}`), h('ul', { class: 'gd-devices' }, ...xs.map((o) => h('li', { class: 'adm-row' }, h('b', {}, raw(o.title)), h('small', {}, raw(`${won(o.amount)} · ${when(o.at)} · ${o.id.slice(0, 8)}`)))))] : [];
-    set(warn, ...list2('하루 넘게 확인 중', p.stuck), ...list2('돌려주는 중', p.refunding));
+    set(warn, ...list2('하루 넘게 확인 중', p.stuck), ...list2('돌려주는 중', p.refunding), ...(p.refundAsking?.length ? [h('h4', {}, `${tr('확인 필요한 환불')} ${p.refundAsking.length}`), note('결제사 화면에서 실제로 돌려줬는지 보고 닫아 주세요.'), h('ul', { class: 'gd-devices' }, ...p.refundAsking.map(ask))] : []));
   } catch { /* 총관리자가 아니면 보이지 않는다 */ }
   set(box, warn, pick, list, more);
 });
