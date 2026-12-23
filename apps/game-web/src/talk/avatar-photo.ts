@@ -17,7 +17,7 @@ export const SIZES = {
   nose: [['noseW', '코 너비'], ['noseL', '코 길이'], ['noseY', '코 자리']], mouth: [['mouthW', '입 너비'], ['mouthH', '입술 두께'], ['mouthY', '입 높이']],
 } as const;
 export type Size = (typeof SIZES)[keyof typeof SIZES][number][0];
-export const PIECES = [['face', '얼굴형'], ['brows', '눈썹'], ['eyes', '눈'], ['nose', '코'], ['mouth', '입']] as const;
+export const PIECES = [['face', '얼굴형'], ['brows', '눈썹'], ['eyes', '눈매'], ['nose', '코'], ['mouth', '입']] as const;
 /** -1이면 아직 고르지 않음(얼굴형은 언제나 있다) */
 export type Piece = (typeof PIECES)[number][0];
 export interface Mix extends Record<Piece, number> { man: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }

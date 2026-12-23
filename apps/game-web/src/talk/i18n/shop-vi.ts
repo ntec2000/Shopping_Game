@@ -8871,6 +8871,7 @@ export const shopVi: Record<string, string> = {
   "곱슬머리 친구": "Bạn tóc xoăn",
   "안경 쓴 친구": "Bạn đeo kính",
   "별 친구": "Bạn ngôi sao",
+  "눈매": "Mắt",
   "눈": "Tuyết",
   "꽃잎": "Cánh hoa",
   "반짝": "Lấp lánh",

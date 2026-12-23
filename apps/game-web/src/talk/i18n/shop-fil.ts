@@ -8871,6 +8871,7 @@ export const shopFil: Record<string, string> = {
   "곱슬머리 친구": "Kaibigang kulot",
   "안경 쓴 친구": "Kaibigang may salamin",
   "별 친구": "Kaibigang bituin",
+  "눈매": "Mata",
   "눈": "Niyebe",
   "꽃잎": "Talulot",
   "반짝": "Kislap",

@@ -39,7 +39,7 @@ test('실사 몽타주: 고를 수 있는 그림이 빠짐없이 있다', async 
 test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으로', async () => {
   const { blank, MIXES, safeMix } = await import('../src/talk/avatar-photo.ts');
   for (const m of MIXES) assert.deepEqual(safeMix(JSON.parse(JSON.stringify(m))), m);
-  const m = { ...MIXES[9]!, moles: [1, 4], freckle: true, size: { jaw: -.5, eyeS: 1 } }; assert.deepEqual(safe({ photo: true, mix: m }).mix, m); assert.equal(safe({ photo: true }).photo, true); assert.equal(safe({}).photo, false);
+  const m = { ...MIXES[9]!, moles: [1, 4], freckle: true, size: { jaw: -.5, eyeW: 1 } }; assert.deepEqual(safe({ photo: true, mix: m }).mix, m); assert.equal(safe({ photo: true }).photo, true); assert.equal(safe({}).photo, false);
   assert.deepEqual(safeMix({ man: true, face: 99, eyes: -2, nose: 'x', moles: [77, 'a'], size: { jaw: 9, no: 1 } }), MIXES[8]); assert.deepEqual(safeMix(null), MIXES[0]);
   for (const man of [true, false]) assert.deepEqual(safeMix(blank(man, 5)), blank(man, 5));
 });

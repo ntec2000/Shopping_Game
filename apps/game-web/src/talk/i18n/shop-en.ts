@@ -8035,6 +8035,7 @@ export const shopEn: Record<string, string> = {
   "곱슬머리 친구": "Friend with curly hair",
   "안경 쓴 친구": "Friend with glasses",
   "별 친구": "Star friend",
+  "눈매": "Eyes",
   "눈": "Snow",
   "꽃잎": "Petals",
   "반짝": "Sparkle",

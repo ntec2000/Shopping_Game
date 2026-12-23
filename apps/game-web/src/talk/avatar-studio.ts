@@ -15,12 +15,12 @@ import { blank, HAIR_TONES, LASHES, MIXES, MOLES, PHOTO_GLASSES, PHOTO_HAIR, PHO
 import type { MatrixClient } from './matrix.ts';
 import type { Shot, Stage } from './avatar3d/stage.ts';
 
-const TABS = ['인물', '얼굴', '머리', '옷', '소품', '표정', '몸짓', '바탕'] as const, STEPS = ['인물', '얼굴형', '머리', '눈썹', '눈', '속눈썹', '코', '입', '광대와 턱', '피부와 점', '안경', '옷', '모자', '바탕'] as const, FLAT: readonly Tab[] = ['인물', '얼굴', '머리', '옷', '소품', '바탕'];
+const TABS = ['인물', '얼굴', '머리', '옷', '소품', '표정', '몸짓', '바탕'] as const, STEPS = ['인물', '얼굴형', '머리', '눈썹', '눈매', '속눈썹', '코', '입', '광대와 턱', '피부와 점', '안경', '옷', '모자', '바탕'] as const, FLAT: readonly Tab[] = ['인물', '얼굴', '머리', '옷', '소품', '바탕'];
 type Kind = '3D' | '2D' | '실사';
 type Tab = (typeof TABS)[number] | (typeof STEPS)[number];
 const SHOT: Partial<Record<Tab, Shot>> = { 얼굴: 'face', 표정: 'face', 옷: 'act', 몸짓: 'act' };
 const BARS: readonly [string, readonly [Shape, string][]][] = [
-  ['얼굴형', [['faceW', '얼굴 너비'], ['jaw', '턱 너비'], ['chin', '턱 길이'], ['cheek', '볼살']]], ['눈', [['eyeW', '눈 너비'], ['eyeH', '눈 높이'], ['gap', '눈 사이'], ['tilt', '눈꼬리']]],
+  ['얼굴형', [['faceW', '얼굴 너비'], ['jaw', '턱 너비'], ['chin', '턱 길이'], ['cheek', '볼살']]], ['눈매', [['eyeW', '눈 너비'], ['eyeH', '눈 높이'], ['gap', '눈 사이'], ['tilt', '눈꼬리']]],
   ['눈썹', [['browY', '눈썹 높이'], ['browTilt', '눈썹 기울기']]], ['코와 입', [['noseW', '코 너비'], ['noseH', '코 길이'], ['mouthW', '입 너비'], ['mouthY', '입 높이']]],
 ];
 const WEAR_NAME = { round: '둥근 목 티', shirt: '셔츠', suit: '정장', hood: '후드', neck: '목폴라', vneck: '브이넥', dress: '민소매', stripe: '줄무늬' } as const, HAT2 = ['없음', '비니', '야구 모자', '헤드폰'];
@@ -33,7 +33,7 @@ type Done = (jpeg: Blob, virtual: boolean) => Promise<void>;
 export const openMyAvatar = async (c: MatrixClient, done: Done) => openAvatarStudio(done, ((await import('../pages/club.ts')).myAge(c) ?? 99) < 14);
 export function openAvatarStudio(done: Done, minor = false) {
   const first = loadMine(); let me: Mine = first ?? safe({ a: SAMPLES[Math.floor(Math.random() * SAMPLES.length)], p: PEOPLE2[Math.floor(Math.random() * PEOPLE2.length)] }), tab: Tab = '인물', motion: MotionKey = 'calm', past: string[] = [], held = '', st: Stage | null = null, alive = true, solid = true;
-  const still = prefersReducedMotion(), view = h('div', { class: 'av__see' }), flat = h('img', { class: 'av__flat', alt: '만든 아바타' }), photo = h('canvas', { class: 'av__flat', width: 600, height: 600, role: 'img', 'aria-label': '만든 아바타' }), wait = h('p', { class: 'av__wait', role: 'status' }, '아바타를 불러오고 있어요'), panel = h('div', { class: 'av__panel', role: 'tabpanel', tabindex: '0' }), marks: (() => void)[] = [];
+  const still = prefersReducedMotion(), view = h('div', { class: 'av__see' }), flat = h('img', { class: 'av__flat', alt: '만든 아바타' }), photo = h('canvas', { class: 'av__flat av__photo', width: 600, height: 600, role: 'img', 'aria-label': '만든 아바타' }), wait = h('p', { class: 'av__wait', role: 'status' }, '아바타를 불러오고 있어요'), panel = h('div', { class: 'av__panel', role: 'tabpanel', tabindex: '0' }), marks: (() => void)[] = [];
 
   /** 3D가 아닌 그림(2D, 실사)을 보고 있나 */
   const still2 = () => me.flat || me.photo, now = (): Kind => (me.photo ? '실사' : me.flat ? '2D' : '3D');
@@ -106,7 +106,7 @@ export function openAvatarStudio(done: Done, minor = false) {
   const faces = <K extends 'eyes' | 'brow' | 'mouth' | 'nose' | 'hair'>(k: K, label: string) => radios(PIC, label, uniq(me.p.man, k).map((v, i) => ({ v, name: `${tr(label)} ${i + 1}`, art: pic2({ ...me.p, [k]: v, ...(k === 'hair' ? { hat: 0, flower: false } : { glasses: 0 }) }) })), () => me.p[k], (v) => { me.p = { ...me.p, [k]: v }; });
   const flatPanel: Partial<Record<Tab, () => (Node | null | false)[]>> = {
     인물: () => [who(men2, (m) => { men2 = m; draw(); }), radios(PIC, '인물', PEOPLE2.map((v, i) => ({ v, name: `${tr(v.man ? '남자' : '여자')} ${i % 30 + 1}` })).filter((x) => x.v.man === men2).map((x) => ({ ...x, art: pic2(x.v) })), () => PEOPLE2.find((s) => JSON.stringify(safe({ p: s }).p) === JSON.stringify(safe({ p: me.p }).p)) ?? null, (v) => { me.p = { ...v }; })],
-    얼굴: () => [dyes('피부색', SKIN2, () => me.p.skin, (i) => { me.p = { ...me.p, skin: i }; }), part('눈', faces('eyes', '눈')), part('눈썹', faces('brow', '눈썹')), part('코', faces('nose', '코')), part('입', faces('mouth', '입'))],
+    얼굴: () => [dyes('피부색', SKIN2, () => me.p.skin, (i) => { me.p = { ...me.p, skin: i }; }), part('눈매', faces('eyes', '눈매')), part('눈썹', faces('brow', '눈썹')), part('코', faces('nose', '코')), part('입', faces('mouth', '입'))],
     머리: () => [faces('hair', '머리 모양'), dyes('머리 색', HAIR2.map((c) => c[0]), () => me.p.color, (i) => { me.p = { ...me.p, color: i }; })],
     옷: () => [radios(NAMED, '옷', WEAR2.map((v) => ({ v, name: WEAR_NAME[v], art: pic2({ ...me.p, wear: v }), text: true })), () => me.p.wear, (v) => { me.p = { ...me.p, wear: v }; }), dyes('옷 색', CLOTH2, () => me.p.cloth, (i) => { me.p = { ...me.p, cloth: i }; })],
     소품: () => [part('모자와 머리 장식', radios(NAMED, '모자와 머리 장식', HAT2.map((name, v) => ({ v, name, art: pic2({ ...me.p, hat: v, flower: false }), text: true })), () => me.p.hat, (v) => { me.p = { ...me.p, hat: v }; })), part('안경', radios(PIC, '안경', [0, 1, 2, 3, 4, 5].map((v) => ({ v, name: v ? `${tr('안경')} ${v}` : '없음', art: pic2({ ...me.p, glasses: v }) })), () => me.p.glasses, (v) => { me.p = { ...me.p, glasses: v }; })),
@@ -125,7 +125,7 @@ export function openAvatarStudio(done: Done, minor = false) {
     인물: () => [who(me.mix.man, (man) => { if (man === me.mix.man) return; change(() => { me.mix = { ...MIXES.find((x) => x.man === man)!, tone: me.mix.tone }; }); draw(); }), h('button', { class: 'btn btn--primary av__next', type: 'button', onclick: () => { change(() => { me.mix = { ...blank(me.mix.man, me.mix.face), tone: me.mix.tone, back: me.mix.back }; }); go('얼굴형'); } }, '얼굴형부터 하나씩 만들기'),
       part('비슷한 사람에서 시작하기', radios('av__pics av__pics--big', '비슷한 사람에서 시작하기', MIXES.filter((x) => x.man === me.mix.man).map((v, i) => ({ v, name: `${tr(v.man ? '남자' : '여자')} ${i + 1}`, art: mixCell(`${v.man ? 'm' : 'w'}-people`, i, 1) })), () => MIXES.find((x) => JSON.stringify(x) === JSON.stringify(me.mix)) ?? null, (v) => { me.mix = structuredClone(v); })), h('p', { class: 'av__note' }, '모두 그림 모델로 만든 가상 인물이에요. 프로필에 올리면 가상 인물이라고 표시돼요.')],
     얼굴형: () => [mixPics('얼굴형', 'face', null), sizes('face'), next()], 머리: () => [mixPics('머리 모양', 'hair', PHOTO_HAIR[me.mix.man ? 'm' : 'w']), dyes('머리 색', HAIR_TONES, () => me.mix.hairC, (i) => { me.mix = { ...me.mix, hairC: i }; }), next()],
-    눈썹: () => [mixPics('눈썹', 'brows', null), sizes('brows'), next()], 눈: () => [mixPics('눈', 'eyes', null), sizes('eyes'), next()], 속눈썹: () => [mixPics('속눈썹', 'lash', LASHES, 'lash'), me.mix.eyes < 0 && h('p', { class: 'av__note' }, '눈을 먼저 고르면 속눈썹이 보여요.'), next()],
+    눈썹: () => [mixPics('눈썹', 'brows', null), sizes('brows'), next()], 눈매: () => [mixPics('눈매', 'eyes', null), sizes('eyes'), next()], 속눈썹: () => [mixPics('속눈썹', 'lash', LASHES, 'lash'), me.mix.eyes < 0 && h('p', { class: 'av__note' }, '눈을 먼저 고르면 속눈썹이 보여요.'), next()],
     코: () => [mixPics('코', 'nose', null), sizes('nose'), next()], 입: () => [mixPics('입', 'mouth', null), sizes('mouth'), next()], '광대와 턱': () => [sizes('bone'), next()],
     '피부와 점': () => [dyes('피부색', TONES, () => me.mix.tone, (i) => { me.mix = { ...me.mix, tone: i }; }), part('점과 주근깨', h('div', { class: 'av__chips', role: 'group', 'aria-label': '점과 주근깨' }, ...MOLES.map(([name], i) => toggle(name, () => me.mix.moles.includes(i), (v) => { me.mix = { ...me.mix, moles: v ? [...me.mix.moles, i].sort() : me.mix.moles.filter((x) => x !== i) }; })), toggle('주근깨', () => me.mix.freckle, (v) => { me.mix = { ...me.mix, freckle: v }; }))), next()],
     안경: () => [mixPics('안경', 'glasses', PHOTO_GLASSES, 'glasses'), next()], 옷: () => [mixPics('옷', 'top', PHOTO_TOP), next()], 모자: () => [mixPics('모자', 'hat', PHOTO_HAT[me.mix.man ? 'm' : 'w']), next()],
@@ -148,7 +148,7 @@ export function openAvatarStudio(done: Done, minor = false) {
       const near = (c: Rgb, list: readonly string[]) => nearest(c, list.map((x) => (x.startsWith('#') ? x : `#${x}`)));
       const like = me.photo ? (await import('./face-mix.ts')).likely(got.shape, me.mix.man) : null; if (!alive) return;
       change(() => { me.a = { ...me.a, shape: { ...got.shape }, skin: near(got.skin, SKIN.map((s) => s[0])), hairC: near(got.hair, HAIR_C.map((c) => c[0])) }; me.p = { ...me.p, skin: near(got.skin, SKIN2), color: near(got.hair, HAIR2.map((c) => c[0])) }; if (like) me.mix = { ...me.mix, ...like, tone: near(got.skin, TONES), hairC: near(got.hair, HAIR_TONES), size: {} }; });
-      tab = me.photo ? '눈' : '머리'; show(); toast(me.photo ? '가장 비슷한 눈, 코, 입을 골랐어요. 하나씩 바꿔 더 닮게 해 보세요. 사진은 남기지 않았어요.' : me.flat ? '피부색과 머리 색을 맞췄어요. 머리 모양은 직접 골라 주세요. 사진은 남기지 않았어요.' : '얼굴 비율과 색을 맞췄어요. 머리 모양은 직접 골라 주세요. 사진은 남기지 않았어요.');
+      tab = me.photo ? '눈매' : '머리'; show(); toast(me.photo ? '가장 비슷한 눈, 코, 입을 골랐어요. 하나씩 바꿔 더 닮게 해 보세요. 사진은 남기지 않았어요.' : me.flat ? '피부색과 머리 색을 맞췄어요. 머리 모양은 직접 골라 주세요. 사진은 남기지 않았어요.' : '얼굴 비율과 색을 맞췄어요. 머리 모양은 직접 골라 주세요. 사진은 남기지 않았어요.');
     } catch { toast('사진을 읽지 못했어요. 다른 사진으로 해 주세요.', 'err'); } finally { selfie.disabled = false; }
   };
   const selfie = h('button', { class: 'av__selfie', type: 'button', onclick: () => { if (minor && !confirm(tr('14세 미만은 보호자가 함께 보고 동의해야 셀카를 쓸 수 있어요. 보호자가 동의했나요?'))) return; file.click(); } }, icSelfie(), h('span', {}, '셀카로 닮게'));
@@ -165,8 +165,8 @@ export function openAvatarStudio(done: Done, minor = false) {
     if (!me.flat) { if (!st?.avatar) throw new Error('아바타를 불러오고 있어요. 잠시 뒤에 눌러 주세요.'); st.renderer.setSize(720, 720, false); st.pose(poseAt(motion, .35, 1, false), motion === 'calm'); st.frame(motion === 'calm' ? 'bust' : 'act'); st.draw(); const u = st.renderer.domElement.toDataURL('image/jpeg', .92); px = 0; size(); paint(); return jpegBlob(u); }
     const img = new Image(); img.src = uri(me.p); await img.decode(); const cv = h('canvas', { width: 720, height: 720 }); cv.getContext('2d')!.drawImage(img, 0, 0, 720, 720); return jpegBlob(cv.toDataURL('image/jpeg', .92));
   };
-  view.append(flat, photo, wait, h('div', { class: 'av__tools' }, undo, dice));
-  const m = openModal(h('div', { class: 'av' }, h('header', { class: 'av__top' }, h('button', { class: 'av__ic', type: 'button', 'aria-label': '닫기', onclick: () => m.close() }, icClose()), h('div', { class: 'av__two', role: 'group', 'aria-label': '그림체' }, ...kinds), selfie, file), view, tabs, panel,
+  view.append(flat, photo, wait, selfie, h('div', { class: 'av__tools' }, undo, dice));
+  const m = openModal(h('div', { class: 'av' }, h('header', { class: 'av__top' }, h('button', { class: 'av__ic', type: 'button', 'aria-label': '닫기', onclick: () => m.close() }, icClose()), h('div', { class: 'av__two', role: 'group', 'aria-label': '그림체' }, ...kinds), file), view, tabs, panel,
     h('footer', { class: 'av__end' }, actBtn('기기에 저장', 'btn--ghost', async () => saveFile('avatar.jpg', await jpeg())), actBtn('프로필 사진으로', 'btn--primary', async () => { if (me.photo) { const miss = PIECES.find(([k]) => me.mix[k] < 0); if (miss) { go(miss[1]); throw new Error('아직 고르지 않은 곳이 있어요. 고른 다음 다시 눌러 주세요.'); } } saveMine(me); /* 고치지 않고 바로 써도 스티커가 생기게 */ await done(await jpeg(), me.photo); m.close(); toast('프로필 사진을 바꿨어요.'); }))), { label: '아바타 만들기', onClose: () => { alive = false; watch.disconnect(); st?.dispose(); st = null; } });
   const watch = new ResizeObserver(() => { size(); if (still) paint(); }); watch.observe(view); show();
 }

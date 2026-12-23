@@ -7,15 +7,17 @@ html.kd .av { display: grid; grid-template: auto 42dvh auto minmax(0, 1fr) auto 
 .av [hidden] { display: none !important; }
 .av button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .av button:focus-visible, .av__panel:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.av__top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 4px 8px; padding-top: max(4px, env(safe-area-inset-top)); }
+.av__top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 4px 8px; padding-top: max(4px, env(safe-area-inset-top)); }
 .av__ic { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); }
-.av__selfie { justify-self: end; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ink); font-size: .9375rem !important; font-weight: 700 !important; white-space: nowrap; }
+.av__selfie { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--surface); color: var(--ink); font-size: .9375rem !important; font-weight: 700 !important; white-space: nowrap; }
+.av__top .av__two { justify-self: center; }
 .av__two { display: flex; gap: 2px; padding: 3px; border-radius: 14px; background: var(--surface-2); }
 .av__two button { min-width: 60px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 11px; background: none; color: var(--ink-2); font-weight: 700; }
 .av__two button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
 .av__see { position: relative; display: grid; place-items: end center; overflow: hidden; touch-action: pan-y; transition: background-color .2s ease; }
 .av__3d, .av__flat { grid-area: 1 / 1; height: 42dvh; width: auto; aspect-ratio: 1; }
 .av__3d { cursor: grab; }
+.av__photo { width: 100%; object-fit: cover; object-position: top; } /* 낮은 화면에서도 옷이 옆에서 잘리지 않게 폭에 맞춘다 */
 .av__wait { grid-area: 1 / 1; place-self: center; margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--surface); font-size: .9375rem; }
 .av__tools { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 8px; }
 .av__tools .av__ic { background: var(--surface); }
