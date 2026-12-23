@@ -47,7 +47,7 @@ html.kd .talk-log li + li:not(.talk-day) { margin-top: 2px; }
 html.kd .talk-log .talk-day { margin: 14px 0 6px; font-size: .75rem; }
 html.kd .talk-log .talk-meta time, html.kd .talk-log .talk-meta .talk-cnt { font-size: .6875rem; font-weight: 600; }
 html.kd .talk-log .talk-img img, html.kd .talk-imgs { border-radius: 16px; }
-html.kd .talk-faceask { margin: 8px 0 0; padding: 4px 4px 4px 14px; box-shadow: var(--shadow-1); }
+html.kd .talk-faceask { margin: 0 -12px; padding: 2px 4px 2px 16px; border-radius: 0; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: none; font-size: .8125rem; } html.kd .talk-faceask .btn--sm { min-height: 36px; }
 html.kd .talk-send { background: var(--surface); border-top: 1px solid var(--line); }
 html.kd .talk-box { border-radius: 22px; background: var(--surface-2); }
 /* 형광펜은 화면마다 첫 구역 제목 한 곳만 */
