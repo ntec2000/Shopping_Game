@@ -10,10 +10,17 @@ final class TalkAccountGate
 {
     private array $allowed = [];
 
-    public function __construct(private readonly \Closure $lookup) {}
+    /** @param ?\Closure(string):int $changedAt 관리자 임시 번호로 톡 비밀번호가 바뀐 시각(톡 서버 talk-handles/temp-pass.json), 없으면 0 */
+    public function __construct(private readonly \Closure $lookup, private readonly ?\Closure $changedAt = null) {}
 
     public static function local(string $configPath): self
     {
+        $changed = static function (string $id) use ($configPath): int {
+            $cfg = is_readable($configPath) ? require $configPath : [];
+            $f = rtrim((string) ($cfg['handleDir'] ?? dirname($configPath) . '/talk-handles'), '/\\') . '/temp-pass.json';
+            $x = is_readable($f) ? json_decode((string) file_get_contents($f), true) : null;
+            return (int) ($x['changed'][$id] ?? 0);
+        };
         return new self(static function (string $id) use ($configPath): ?array {
             $cfg = is_readable($configPath) ? require $configPath : [];
             $base = rtrim((string) ($cfg['synapse'] ?? ''), '/');
@@ -30,11 +37,16 @@ final class TalkAccountGate
             if (!is_string($body) || curl_getinfo($ch, CURLINFO_RESPONSE_CODE) !== 200) return null;
             $data = json_decode($body, true);
             return is_array($data) ? $data : null;
-        });
+        }, $changed);
     }
 
-    public function check(string $id): void
+    /** @param ?int $issuedAt 쿠키를 만든 시각. 그 뒤에 관리자 도움으로 톡 비밀번호가 바뀌었으면 쿠키를 받지 않는다(톡에서 다시 로그인하면 새 쿠키) */
+    public function check(string $id, ?int $issuedAt = null): void
     {
+        if ($issuedAt !== null && $this->changedAt !== null) {
+            try { $at = ($this->changedAt)($id); } catch (\Throwable) { $at = 0; }
+            if ($at > $issuedAt) throw new ApiError(401, 'TALK_PASSWORD_CHANGED', '톡 비밀번호가 바뀌었어요. 톡에서 다시 로그인해 주세요');
+        }
         if (isset($this->allowed[$id])) return; // this instance lives for one HTTP request
         try { $user = ($this->lookup)($id); } catch (\Throwable) { $user = null; }
         if (($user['name'] ?? null) !== $id || !is_bool($user['suspended'] ?? null)) {
