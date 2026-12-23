@@ -22,6 +22,8 @@ export function watchReminders(c: MatrixClient): () => void {
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { ...LOUD, body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
     }
     last = now;
+    const pk = c.account.get('com.kkakkabatalk.passkey') as { at?: unknown; name?: unknown } | undefined; // 새 패스키 등록(talk-api가 남김): 다른 기기에서도 알린다
+    if (typeof pk?.at === 'number' && pk.at * 1000 > now - 2 * 86_400_000 && pk.at > Number(localStorage.getItem('kkb-pk-seen') ?? 0)) { localStorage.setItem('kkb-pk-seen', String(pk.at)); void import('./passkey-login.ts').then((x) => x.newPasskeyNotice(String(pk.name ?? '패스키'), pk.at as number)); }
     if (localStorage.getItem('kkb-dayclip-time')) void import('./day-clip.ts').then((x) => x.checkDayClips(c)).catch(() => {});
     if (n++ % 4 === 0) void import('../mall/alert.ts').then((x) => x.checkOrders()).catch(() => {}); // 2분마다. 가게를 연 사람이 아니면 묻지 않는다
     if ([...c.rooms.values()].some((r) => kindOf(r) === 'shop' && stateOf(r, 'com.kkakkabatalk.shop').autoq === true && r.state.get('m.room.create|')?.sender === c.session.userId)) void import('./shop-plus.ts').then((x) => x.runAutoQuotes(c)).catch(() => {});

@@ -82,7 +82,7 @@ final class Handle
             if ($do === 'person') {
                 $plain = is_array($v) ? Person::plain($v['name'] ?? null, $v['phone'] ?? null) : null;
                 if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
-                if (!Person::claim($this->cfg['dir'], $plain, $me, ($v['first'] ?? false) === true)) return [409, self::err('DUPLICATE', '같은 이름과 전화번호로 가입한 계정이 이미 있어요.')];
+                if (!Person::claim($this->cfg['dir'], $plain, $me, ($v['first'] ?? false) === true)) return [409, self::err('DUPLICATE', '이 이름과 전화번호로는 등록할 수 없어요. 내 번호가 맞다면 관리자에게 알려 주세요.')]; // '이미 있어요'라고 하면 남의 번호가 가입했는지 알 수 있다
                 if (Person::owns($this->cfg['dir'], $plain, $me) && Phonebook::isOn($this->cfg['dir'], $me)) Phonebook::set($this->cfg['dir'], $me, Phonebook::hash($plain)); // 번호를 바꾸면 찾는 번호도 바뀐다
                 return [200, ['ok' => true]];
             }

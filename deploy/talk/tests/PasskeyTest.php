@@ -20,6 +20,7 @@ $http = function (string $m, string $url, string $tok, ?array $d) use (&$tokens,
     if (preg_match('#/admin/v2/users/(.+)$#', $url, $x)) { $u = rawurldecode($x[1]); return isset($state[$u]['gone']) ? [404, null] : [200, ['name' => $u, 'admin' => $u === '@root:talk.test', 'deactivated' => isset($state[$u]['deact']), 'locked' => isset($state[$u]['locked'])]]; }
     if (str_contains($url, 'com.kkakkabatalk.keybox')) return ($tokens[$tok] ?? '') === '@norec:talk.test' ? [404, null] : [200, ['key' => 'k']];
     if (str_ends_with($url, '/logout')) { $loggedOut[] = $tok; return [200, []]; }
+    if (str_contains($url, 'account_data/com.kkakkabatalk.passkey') && $m === 'PUT') { $state['notice'][] = [$tokens[$tok] ?? '', $d]; return [200, []]; }
     return [500, null];
 };
 $raw2der = function (string $r) { $i = fn ($v) => (ord(($v = ltrim($v, "\0"))[0] ?? "\0") & 0x80 ? "\0" . $v : ($v === '' ? "\0" : $v)); $a = $i(substr($r, 0, 32)); $b = $i(substr($r, 32)); $body = "\x02" . chr(strlen($a)) . $a . "\x02" . chr(strlen($b)) . $b; return "\x30" . chr(strlen($body)) . $body; };
@@ -87,6 +88,9 @@ $check($run(['do' => 'register'] + $create($k1, $o['publicKey']['challenge']), '
 $check($s === 200 && $run(['do' => 'register'] + $create($k1, $o2['publicKey']['challenge']), 't-boss-00001')[0] === 403, '간편 로그인으로 다시 확인. 다른 사람 토큰으로는 그 도전값을 못 씀');
 [$s, $r] = $reg('t-minsu-0001', $k1);
 $check($s === 200 && count($r['items']) === 1 && str_contains($r['notice'], '24시간'), '등록하면 알림 문구와 함께 목록에 보임');
+$check(($state['notice'][0][0] ?? '') === '@minsu:talk.test' && ($state['notice'][0][1]['name'] ?? '') === '내 폰', '다른 기기가 알게 계정 자료에 남김');
+[$s, $o3] = $run(['do' => 'reg-options', 'password' => 'pw-ok-1234'], 't-minsu-0001'); [$s, $r] = $run(['do' => 'register'] + $create($k1, $o3['publicKey']['challenge']), 't-minsu-0001');
+$check($s === 403 && $r['code'] === 'BAD_PASSKEY', '이미 있는 패스키 번호로 다시 등록하면 403');
 $T = 1_000_000;
 $at = $T + 10; [$s, $r] = $run($get($k1, $opt()), null, $T + 10);
 $check($s === 403 && $r['code'] === 'PASSKEY_WAIT', '24시간 안에는 로그인에 못 씀');
@@ -99,7 +103,7 @@ $bad = $get($k1, $opt()); $bad['signature'] = $e(str_repeat('x', 70)); $unk = $n
 $rb = $run($bad, null, $T2); $ru = $run($u, null, $T2);
 $check($rb === $ru && $rb[0] === 403, '없는 패스키와 틀린 서명은 같은 답');
 $check($run($get($k1, $opt(), null, 'https://evil.talk.test'), null, $T2)[0] === 403, '로그인도 origin은 글자까지');
-$check($run($get($k1, $opt(), 1), null, $T2)[0] === 403 && ($at = $T2 + 60) && $run($get($k1, $opt()), null, $T2 + 60)[0] === 403, '기기에 묶인 패스키의 횟수가 줄면 거부하고 끔');
+$check($run($get($k1, $opt(), 1), null, $T2)[0] === 403 && ($at = $T2 + 60) && $run($get($k1, $opt()), null, $T2 + 60)[1]['code'] === 'PASSKEY_OFF', '기기에 묶인 패스키의 횟수가 줄면 거부하고 끔');
 $k2 = $newKey(true); $reg('t-minsu-0001', $k2);
 $k2['n'] = 0; $at = $T2 + 86_401; [$s] = $run($get($k2, $opt(), 0), null, $T2 + 86_401);
 $at = $T2 + 86_402; [$s2] = $run($get($k2, $opt(), 0), null, $T2 + 86_402);

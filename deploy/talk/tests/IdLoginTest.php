@@ -33,8 +33,12 @@ $run(['id' => 'starlight', 'password' => 'right-pass-1', 'device' => ['user' => 
 $run(['id' => 'starlight', 'password' => 'x'], ['x-forwarded-for' => '1.2.3.4'], 'POST', '203.0.113.9'); $check(end($sent)[1] === '203.0.113.9', '밖에서 보낸 주소 머리글은 쓰지 않고 실제 주소를 넘김');
 $last = 0; for ($i = 0; $i < 12; $i++) $last = $run(['id' => 'nobody' . $i, 'password' => 'x'], [], 'POST', '198.51.100.7', 1_900_000_000)[0];
 $check($last === 429, '한 주소에서 1분에 10번까지');
-$n = 100; $out = []; for ($i = 0; $i < 4; $i++) { $out[] = $run(['id' => 'starlight', 'password' => 'x'], [], 'POST', '', 1_950_000_000)[0]; $out[] = $run(['id' => 'ghost_user', 'password' => 'x'], [], 'POST', '', 1_950_000_000)[0]; }
+$n = 100; $out = []; for ($i = 0; $i < 4; $i++) { $out[] = $run(['id' => 'starlight', 'password' => 'x'], [], 'POST', '198.51.100.20', 1_950_000_000)[0]; $out[] = $run(['id' => 'ghost_user', 'password' => 'x'], [], 'POST', '198.51.100.21', 1_950_000_000)[0]; }
 $check($out === [403, 403, 403, 403, 403, 403, 429, 429], '있는 아이디와 없는 아이디 모두 4번째부터 429');
+$other = []; for ($i = 0; $i < 5; $i++) $other[] = $run(['id' => 'starlight', 'password' => 'x'], [], 'POST', '203.0.113.' . (50 + $i), 1_950_000_000)[0];
+$check($other === [403, 403, 403, 403, 403], '남이 다른 주소에서 내 아이디로 틀려도 아이디만으로는 20번까지 막지 않음');
+$many = []; for ($i = 0; $i < 20; $i++) $many[] = $run(['id' => 'starlight', 'password' => 'x'], [], 'POST', '192.0.2.' . $i, 1_950_000_000)[0];
+$check(in_array(429, $many, true), '아이디 하나에 1분 20번을 넘으면 막음');
 array_map('unlink', glob("$dir/rate/*") ?: []); @rmdir("$dir/rate"); array_map('unlink', glob("$dir/*") ?: []); @rmdir($dir);
 echo "id-login: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

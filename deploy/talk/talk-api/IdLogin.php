@@ -35,8 +35,10 @@ final class IdLogin
             $q = strlen($body) <= 4096 ? json_decode($body, true) : null;
             $id = is_array($q) && is_string($q['id'] ?? null) ? strtolower(trim($q['id'])) : ''; $pw = is_array($q) && is_string($q['password'] ?? null) ? $q['password'] : '';
             if ($id === '' || strlen($id) > 255 || $pw === '' || strlen($pw) > 512) return self::no();
-            // 아이디별 제한을 톡 서버(실패 3번)보다 먼저 같게 건다: 있는 아이디와 없는 아이디가 429로 갈리지 않게
-            if (!LocalHttp::perMinute($this->cfg['rateDir'], 'idl:' . $ip, 10, $now) || !LocalHttp::perMinute($this->cfg['rateDir'], 'idl:' . hash('sha256', $id), 3, $now)) return self::slow(60_000);
+            // 아이디와 접속 주소를 함께 세어 1분 3번(남이 내 아이디로 틀려도 나는 막히지 않게), 아이디만은 넉넉히 1분 20번.
+            // 있는 아이디와 없는 아이디가 429로 갈리지 않게 톡 서버보다 먼저 같은 규칙으로 건다
+            if (!LocalHttp::perMinute($this->cfg['rateDir'], 'idl:' . $ip, 10, $now) || !LocalHttp::perMinute($this->cfg['rateDir'], 'idl:' . hash('sha256', $id . "\n" . $ip), 3, $now)
+                || !LocalHttp::perMinute($this->cfg['rateDir'], 'idl:' . hash('sha256', $id), 20, $now)) return self::slow(60_000);
             $server = $this->cfg['serverName'];
             $local = preg_replace('/^@/', '', $id); $local = str_ends_with($local, ':' . $server) ? substr($local, 0, -strlen(':' . $server)) : $local;
             $user = Handle::valid($local) ? Handle::userOf($this->cfg['dir'], $local) : null;

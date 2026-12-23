@@ -101,7 +101,7 @@ export function openSuggest(c: MatrixClient) {
     const r = await api(c, 'suggest-ok.php', { ids: cand }).catch(() => null), ok = r?.ok ? ids(await r.json().catch(() => null), 'ok') : null;
     if (ok) { const keep = new Set(ok); for (const id of cand) if (!keep.has(id)) off.add(id); }
     else if (r && r.status !== 404 && r.status !== 503) wait = true; // 서버가 있는데 답이 틀리면 차단 여부를 모르니 보이지 않는다
-    else await Promise.all(cand.map((id) => c.profile(id).then((p) => { if (noSuggest(p.extra)) off.add(id); }, () => {})));
+    else await Promise.all(cand.map((id) => c.profile(id).then((p) => { if (noSuggest(p.extra)) off.add(id); }, () => { off.add(id); })));
     draw();
   };
   const added = async () => {

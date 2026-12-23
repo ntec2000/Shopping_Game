@@ -307,9 +307,26 @@ export function talkAdminPage(): Page {
         a.role === 'admin' && (owner() || a.user === me) ? actBtn(a.user === me ? '그만두기' : '해제', 'btn--ghost btn--sm', async () => { if (sure('{0}님을 관리자에서 해제할까요?', a.user!)) await change('remove', a.user!, '관리자에서 해제했어요.'); }) : null))),
         ...(owner() ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (sure('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), note('아이디를 모르면 ‘회원’ 화면에서 이름으로 찾아 ‘관리자로 지정’을 눌러요.'), note('관리자는 회원, 신고, 가게, 공지를 맡아요. 정책을 바꾸고 관리자를 지정하는 일은 총관리자만 할 수 있어요.')] : [])),
         view.two === undefined ? null : twoStep(),
+        owner() ? guard() : null,
         sheet('관리 기록', view.log.length ? h('ul', { class: 'gd-devices' }, ...view.log.map((x) => h('li', {}, h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)}${x.user ? ` → ${id(x.user)}` : ''}${x.what ? ` · ${x.what}` : ''} · ${when(x.at * 1000)}`))))) : note('아직 기록이 없어요.'))];
     };
     const digits = () => h('input', { class: 'inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': '인증 앱의 여섯 자리 숫자', placeholder: '000000' }), sendCode = (d: '2fa' | '2fa-off', i: HTMLInputElement) => { const code = i.value.replace(/\D/g, ''); if (code.length !== 6) throw new Error('숫자 여섯 자리를 적어 주세요.'); return ask(c, { do: d, code }); };
+    /** 서버 지킴이: 파일 바뀜과 통신량. 총관리자만, 읽기만 */
+    const guard = () => {
+      const box = h('div', {}, note('불러오는 중이에요.'));
+      type G = { off: boolean; stale?: boolean; broken?: boolean; message?: string; status?: { at?: number; alerts?: { level: string; text: string; at: number }[]; traffic?: { today?: { in: number; out: number; percent: number }; error?: string }; files?: { checkedAt?: number; count?: number; changedCount?: number; changed?: { set: string; path: string; what: string }[]; error?: string } } };
+      const mb = (n: number) => `${(n / 1_048_576).toFixed(1)}MB`, WHAT: Record<string, string> = { changed: '바뀜', added: '새로 생김', removed: '없어짐' }, LEVEL: Record<string, string> = { high: '높음', mid: '중간', low: '낮음' };
+      void ask<G>(c, { do: 'guard' }).then((g) => {
+        if (g.off || !g.status) { set(box, note(g.message ?? '아직 켜지 않았어요')); return; }
+        const s = g.status, al = s.alerts ?? [], t = s.traffic?.today, f = s.files;
+        set(box, g.stale ? h('p', { class: 'talk-care', role: 'alert' }, '지킴이가 멈췄어요. 마지막 확인이 30분 넘게 지났어요.') : null,
+          al.length ? h('ul', { class: 'gd-devices' }, ...al.map((x) => h('li', {}, h('b', {}, raw(x.text)), h('small', {}, `${LEVEL[x.level] ?? x.level} · ${new Date(x.at).toLocaleString()}`)))) : note('알림 없음. 정상이에요.'),
+          t ? note(`오늘 통신량: 받음 ${mb(t.in)} · 보냄 ${mb(t.out)} · 한도의 ${t.percent}%`) : note(s.traffic?.error ?? '통신량 기록이 없어요.'),
+          f ? note(f.error ?? `파일 ${f.count ?? 0}개 확인, 바뀐 것 ${f.changedCount ?? 0}개${f.checkedAt ? ` · ${new Date(f.checkedAt).toLocaleString()}` : ''}`) : null,
+          f?.changed?.length ? h('ul', { class: 'gd-devices' }, ...f.changed.slice(0, 200).map((x) => h('li', {}, h('b', {}, raw(x.path)), h('small', {}, raw(`${x.set} · ${WHAT[x.what] ?? x.what}`))))) : null);
+      }, (e) => set(box, note(e instanceof Error ? e.message : '불러오지 못했어요')));
+      return sheet('서버 지킴이', box);
+    };
     const twoStep = () => {
       const box = h('div', {}), i = digits();
       set(box, note(view.two ? '켜져 있어요. 로그인할 때마다, 그리고 12시간마다 인증 앱의 숫자를 물어요.' : '비밀번호를 빼앗겨도 관리자 화면은 열리지 않게 해요. 휴대폰에 인증 앱이 있어야 해요.'), view.two ? h('div', {}, i, actBtn('끄기', 'btn--ghost btn--block', async () => { await sendCode('2fa-off', i); toast('2단계 인증을 껐어요.'); await again(); })) : actBtn('2단계 인증 켜기', 'btn--block', async () => {

@@ -10,7 +10,6 @@ require_once __DIR__ . '/Invites.php';
 require_once __DIR__ . '/Phonebook.php';
 require_once __DIR__ . '/TwoStep.php';
 require_once __DIR__ . '/TempPass.php';
-require_once __DIR__ . '/Passkey.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -35,7 +34,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['shopdoc-ticket', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -60,6 +59,7 @@ final class Admins
             // 스위치(requireTwoStep)를 켜면 2단계 인증을 안 켠 관리자는 관리 화면(2단계 인증 켜기)만 본다. 지금 관리자가 갇히지 않게 처음에는 꺼 둔다
             if ($two === 'off' && ($this->cfg['requireTwoStep'] ?? false) === true && $do !== 'list') return [403, self::err('NEED_TWO_STEP', '먼저 2단계 인증을 켜 주세요. 관리자 화면 위에서 켤 수 있어요.')];
             if ($do === 'shopdoc-ticket') return $this->shopDocTicket($q, $me, $two, $now);
+            if ($do === 'guard') return $role === 'owner' ? self::guard((string) ($this->cfg['guardStatus'] ?? 'C:/xampp/kg-guard/state/status.json'), $now) : [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
             if ($do === 'tp-log') return $role === 'owner' ? [200, ['log' => TempPass::recent($this->cfg['dir'])]] : [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
             if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok']];
             if ($do === 'status') return $this->status($now);
@@ -105,7 +105,7 @@ final class Admins
             if ($user === $all['owner']) return [409, self::err('IS_OWNER', '총관리자는 여기서 바꿀 수 없어요')];
             if ($do === 'add' && !$this->exists($user, $m[1])) return [404, self::err('NOT_FOUND', '가입한 사람을 찾지 못했어요. 그 사람이 새 앱을 한 번 연 뒤 다시 해 주세요.')];
             if ($do === 'add' && TempPass::blockAdmin($this->cfg['dir'], $user, $now)) return [409, self::err('RECENT_RESET', '관리자 도움으로 비밀번호를 바꾼 지 7일이 지나지 않았어요. 그 뒤에 지정해 주세요.')];
-            if ($do === 'add') Passkey::forgetUser($this->cfg, $user); // 관리자는 패스키를 쓰지 않는다
+            if ($do === 'add') { require_once __DIR__ . '/Passkey.php'; Passkey::forgetUser($this->cfg, $user); } // 관리자는 패스키를 쓰지 않는다
             $out = $this->edit(function (array $x) use ($do, $user, $me, $now) {
                 if (self::role($x, $me) === null || isset($x['admins'][$user]) === ($do === 'add')) return $x; // 기다리는 사이 해제됐거나 이미 그대로
                 if ($do === 'add') $x['admins'][$user] = ['at' => $now, 'by' => $me]; else unset($x['admins'][$user]);
@@ -155,7 +155,7 @@ final class Admins
         $wait = false;
         if ($o['waitIfDevices']) { [$s, $d] = $this->admin('GET', '/v2/users/' . rawurlencode($user) . '/devices'); if ($s !== 200) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')]; $wait = TempPass::recentDevice($d, $now); }
         [$r, $code, $until] = TempPass::issue($dir, $user, $me, $how, $wait, $o, $now);
-        if ($r === 'code') Passkey::forgetUser($this->cfg, $user); // 임시 번호를 받으면 그 회원의 패스키를 모두 지운다
+        if ($r === 'code') { require_once __DIR__ . '/Passkey.php'; Passkey::forgetUser($this->cfg, $user); } // 쓸 때만 부른다: 패스키 파일이 빠져도 관리자 화면은 돈다 // 임시 번호를 받으면 그 회원의 패스키를 모두 지운다
         $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-' . $r, $user));
         return match ($r) {
             'code' => [200, ['code' => $code, 'expires' => $now + TempPass::TTL, 'left' => TempPass::left($dir, $o, $now)]],
@@ -361,6 +361,16 @@ final class Admins
     }
     private function api(): string { return rtrim($this->cfg['synapse'], '/'); }
 
+    /** 서버 지킴이(파일 바뀜·통신량)가 남긴 상태를 읽기만 한다. 회원별 값은 없다 */
+    public static function guard(string $file, int $now): array
+    {
+        if (!is_file($file)) return [200, ['off' => true, 'message' => '아직 켜지 않았어요']];
+        $raw = @file_get_contents($file, false, null, 0, 2_000_000);
+        $j = is_string($raw) ? json_decode($raw, true, 16) : null;
+        if (!is_array($j)) return [200, ['off' => false, 'broken' => true, 'message' => '지킴이 기록을 읽지 못했어요']];
+        $at = is_int($j['at'] ?? null) ? $j['at'] : 0;
+        return [200, ['off' => false, 'stale' => $at < ($now - 1800) * 1000, 'status' => array_intersect_key($j, ['at' => 1, 'alerts' => 1, 'traffic' => 1, 'files' => 1])]];
+    }
     private static function role(array $x, string $user): ?string { return $x['owner'] === $user ? 'owner' : (isset($x['admins'][$user]) ? 'admin' : null); }
     private static function view(array $x, ?string $role): array
     {

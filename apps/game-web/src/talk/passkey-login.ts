@@ -59,7 +59,8 @@ export function passkeySection(c: MatrixClient): HTMLElement {
         const cred = await navigator.credentials.create({ publicKey: { ...p, challenge: dec(p.challenge), user: { ...p.user, id: dec(p.user.id) }, excludeCredentials: ((p.excludeCredentials ?? []) as unknown as { id: string; type: 'public-key' }[]).map((x) => ({ ...x, id: dec(x.id) })) } as PublicKeyCredentialCreationOptions }).catch(() => null) as PublicKeyCredential | null;
         if (!cred) throw new Error('패스키 등록을 취소했어요.');
         const a = cred.response as AuthenticatorAttestationResponse;
-        const r = await call<{ items: PasskeyItem[]; notice: string }>({ do: 'register', name: /iPhone|iPad/.test(navigator.userAgent) ? '아이폰' : /Android/.test(navigator.userAgent) ? '안드로이드' : '이 컴퓨터', clientDataJSON: enc(a.clientDataJSON), attestationObject: enc(a.attestationObject) }, tok);
+        const r = await call<{ items: PasskeyItem[]; notice: string; at: number }>({ do: 'register', name: /iPhone|iPad/.test(navigator.userAgent) ? '아이폰' : /Android/.test(navigator.userAgent) ? '안드로이드' : '이 컴퓨터', clientDataJSON: enc(a.clientDataJSON), attestationObject: enc(a.attestationObject) }, tok);
+        try { localStorage.setItem('kkb-pk-seen', String(r.at)); } catch { /* 이 기기에도 한 번 더 알릴 뿐 */ }
         m.close(); draw(r.items, r.notice);
       } catch (e) { toast((e as Error).message, 'err'); } finally { go.removeAttribute('aria-busy'); pw.value = ''; }
     });
@@ -68,13 +69,28 @@ export function passkeySection(c: MatrixClient): HTMLElement {
   return box;
 }
 
+/** 다른 기기에서 새 패스키를 등록했을 때 이 기기에 알린다 */
+export function newPasskeyNotice(name: string, at: number) {
+  const go = h('a', { class: 'btn primary', href: '#/security' }, '보안 점검 열기');
+  const m = openModal(h('div', { class: 'sheet talk-ask', role: 'alertdialog' }, h('h2', {}, '새 패스키가 등록됐어요'), h('p', {}, `${name} · ${new Date(at * 1000).toLocaleString()}`), h('p', {}, '내가 등록하지 않았다면 바로 보안 점검에서 지우고 비밀번호를 바꿔 주세요. 새 패스키는 24시간 뒤부터 쓸 수 있어요.'), go), { label: '새 패스키 알림' });
+  go.addEventListener('click', () => m.close());
+}
+
 /** 탈퇴 직전: 이 회원의 패스키를 모두 지운다 */
 export const forgetAll = (c: MatrixClient) => call({ do: 'after-change', keep: [] }, c.session.token);
 
 /** 비밀번호를 바꾸거나 모든 기기에서 로그아웃한 뒤: 기본은 모두 지우고, 회원이 고른 것만 남긴다 */
 export async function afterChange(c: MatrixClient): Promise<void> {
   const tok = c.session.token;
-  const items = await call<{ items: PasskeyItem[] }>({ do: 'list' }, tok).then((r) => r.items, () => [] as PasskeyItem[]);
+  let items: PasskeyItem[];
+  try { items = (await call<{ items: PasskeyItem[] }>({ do: 'list' }, tok)).items; } catch (e) {
+    if ((e as Error).message.startsWith('업데이트 중')) return; // 패스키가 꺼져 있으면 남은 것도 없다
+    // 못 읽은 채 끝내면 훔친 사람의 패스키가 남을 수 있어 다시 하게 한다
+    const again = h('button', { type: 'button', class: 'btn primary' }, '다시 시도');
+    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '패스키를 정리하지 못했어요'), h('p', {}, '안전하게 하려면 패스키를 정리해야 해요. 다시 시도해 주세요. 계속 안 되면 보안 점검에서 패스키를 직접 지워 주세요.'), again), { label: '패스키 정리 실패' });
+    again.addEventListener('click', () => { m.close(); void afterChange(c); });
+    return;
+  }
   if (!items.length) return;
   const boxes = items.map((x) => ({ x, cb: h('input', { type: 'checkbox' }) as HTMLInputElement }));
   const done = h('button', { type: 'button', class: 'btn primary' }, '고른 것만 남기기');

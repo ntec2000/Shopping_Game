@@ -91,6 +91,7 @@ final class Passkey
         $user = (string) $row['user'];
         if ($uh !== null && !hash_equals((string) $row['handle'], self::enc($uh))) return $no();
         if (!LocalHttp::perMinute($this->cfg['rateDir'], 'pkf:' . $user, 5, $now)) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
+        if ((int) $row['usable'] === PHP_INT_MAX) return [403, self::err('PASSKEY_OFF', '꺼진 패스키예요. 다른 방법으로 로그인해 주세요.')];
         if ((int) $row['usable'] > $now) return [403, self::err('PASSKEY_WAIT', '새로 등록한 패스키는 등록하고 24시간 뒤부터 쓸 수 있어요.')];
         // 서명 횟수: 둘 다 0이면 통과. 늘지 않았으면 동기화 패스키는 기록·알림, 기기에 묶인 패스키는 거부하고 끈다
         $sc = (int) ($wa->getSignatureCounter() ?? 0); $prev = (int) $row['sign'];
@@ -160,9 +161,13 @@ final class Passkey
         if (!$okAlg) return [403, self::err('BAD_PASSKEY', '이 기기의 패스키 방식은 쓸 수 없어요.')];
         if (count($this->list($user)) >= self::MAX) return [409, self::err('TOO_MANY', '패스키는 5개까지 등록할 수 있어요.')];
         $name = is_string($q['name'] ?? null) ? LocalHttp::clean($q['name'], 30) : '';
-        $this->run('INSERT INTO creds (id, user, handle, pem, sign, be, created, usable, last, alert, name) VALUES (?,?,?,?,?,?,?,?,0,0,?)',
-            [self::enc($d->credentialId), $user, $this->handleOf($user), $d->credentialPublicKey, (int) ($d->signatureCounter ?? 0), $d->isBackupEligible ? 1 : 0, $now, $now + self::WAIT, $name === '' ? '패스키' : $name]);
-        return [200, ['items' => $this->list($user), 'notice' => '새 패스키를 등록했어요. 24시간 뒤부터 로그인에 쓸 수 있어요. 내가 등록하지 않았다면 바로 지우고 비밀번호를 바꿔 주세요.']];
+        try {
+            $this->run('INSERT INTO creds (id, user, handle, pem, sign, be, created, usable, last, alert, name) VALUES (?,?,?,?,?,?,?,?,0,0,?)',
+                [self::enc($d->credentialId), $user, $this->handleOf($user), $d->credentialPublicKey, (int) ($d->signatureCounter ?? 0), $d->isBackupEligible ? 1 : 0, $now, $now + self::WAIT, $name === '' ? '패스키' : $name]);
+        } catch (\PDOException) { return $bad; } // 이미 있는 패스키 번호(남의 것 포함)
+        // 이 회원의 다른 기기가 알 수 있게 계정 자료에 남긴다(앱이 열릴 때와 30초마다 확인해 알린다)
+        ($this->http)('PUT', $this->base() . '/_matrix/client/v3/user/' . rawurlencode($user) . '/account_data/com.kkakkabatalk.passkey', $m[1], ['at' => $now, 'name' => $name === '' ? '패스키' : $name]);
+        return [200, ['at' => $now, 'items' => $this->list($user), 'notice' => '새 패스키를 등록했어요. 24시간 뒤부터 로그인에 쓸 수 있어요. 내가 등록하지 않았다면 바로 지우고 비밀번호를 바꿔 주세요.']];
     }
 
     /** 등록 직전 다시 확인. 받은 토큰은 바로 로그아웃한다 */
@@ -223,12 +228,12 @@ final class Passkey
     private function takeChal(string $kind, ?string $chal, ?string $user, ?string $tok, int $now): ?string
     {
         if ($chal === null) return null;
-        $db = $this->pdo(); $db->beginTransaction();
+        $db = $this->pdo(); $db->exec('BEGIN IMMEDIATE'); // 동시에 와도 잠금을 기다린다(busy_timeout 3초). 그냥 BEGIN은 바로 SQLITE_BUSY
         try {
             $st = $db->prepare('SELECT * FROM chal WHERE id = ?'); $st->execute([self::enc($chal)]); $r = $st->fetch(PDO::FETCH_ASSOC);
             $db->prepare('DELETE FROM chal WHERE id = ?')->execute([self::enc($chal)]);
-            $db->commit();
-        } catch (\Throwable $t) { $db->rollBack(); throw $t; }
+            $db->exec('COMMIT');
+        } catch (\Throwable $t) { $db->exec('ROLLBACK'); throw $t; }
         if (!$r || $r['kind'] !== $kind || (int) $r['exp'] < $now || $r['user'] !== $user || ($tok !== null && !hash_equals((string) $r['tok'], $tok))) return null;
         return $chal;
     }

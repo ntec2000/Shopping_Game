@@ -33,7 +33,7 @@ final class FraudCases
             $me = $who['user_id'] ?? null; if ($s !== 200 || !self::uid($me)) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             $dir = $cfg['dir'];
             return match ($do) {
-                'open' => self::open($dir, $me, $q, $now),
+                'open' => self::open($dir, $me, $q, $now, self::fresh($cfg, $http, $me, $now)),
                 'mine' => [200, ['cases' => self::mine($dir, $me, $now)]],
                 'against' => [200, ['cases' => self::against($dir, $me, $now)]],
                 'appeal' => is_string($q['no'] ?? null) && is_string($q['text'] ?? null) ? self::appeal($dir, $me, $q['no'], $q['text'], $now) : [422, self::err('INVALID_REQUEST', '해명할 내용을 적어 주세요')],
@@ -46,7 +46,7 @@ final class FraudCases
     }
 
     /** 신고 받기 @return array{0:int,1:array} */
-    public static function open(string $dir, string $me, array $q, int $now): array
+    public static function open(string $dir, string $me, array $q, int $now, bool $fresh = false): array
     {
         $t = is_array($q['target'] ?? null) ? $q['target'] : [];
         $kind = $t['kind'] ?? null; $user = $t['user'] ?? null; $room = $t['room'] ?? ''; $event = $t['event'] ?? '';
@@ -58,7 +58,7 @@ final class FraudCases
         foreach (array_slice(is_array($q['lines'] ?? null) ? $q['lines'] : [], 0, 20) as $l) if (is_array($l) && self::uid($l['who'] ?? null) && is_string($l['body'] ?? null) && is_int($l['ts'] ?? null))
             $lines[] = ['who' => $l['who'], 'body' => self::mask(LocalHttp::clean($l['body'], 300)), 'ts' => $l['ts']];
         $photos = array_values(array_filter(array_slice(is_array($q['photos'] ?? null) ? $q['photos'] : [], 0, 5), fn ($p) => is_string($p) && preg_match('/^mxc:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/[A-Za-z0-9_-]{1,255}$/D', $p) === 1));
-        $row = ['no' => '', 'at' => $now, 'by' => $me, 'target' => ['kind' => $kind, 'user' => $user, 'room' => $room, 'event' => $event, 'title' => self::mask(LocalHttp::clean((string) ($t['title'] ?? ''), 60))],
+        $row = ['no' => '', 'at' => $now, 'by' => $me, 'fresh' => $fresh, 'target' => ['kind' => $kind, 'user' => $user, 'room' => $room, 'event' => $event, 'title' => self::mask(LocalHttp::clean((string) ($t['title'] ?? ''), 60))],
             'reason' => $q['reason'], 'money' => $amount > 0 || ($q['money'] ?? false) === true, 'amount' => $amount, 'text' => self::mask(LocalHttp::clean((string) ($q['text'] ?? ''), 1000)),
             'lines' => $lines, 'photos' => $photos, 'status' => 'received', 'notes' => [], 'appeal' => null];
         $out = [0, []];
@@ -99,11 +99,19 @@ final class FraudCases
         }, $now);
         return $out;
     }
-    /** 서로 다른 3명 이상이 신고해 잠시 가린 판매 글 */
+    /** 가입 7일이 안 된 계정인지. 확인하지 못하면 새 계정으로 본다(숨김 수에 넣지 않는 쪽이 안전) */
+    private static function fresh(array $cfg, callable $http, string $me, int $now): bool
+    {
+        if (strlen((string) ($cfg['adminToken'] ?? '')) < 10) return true;
+        [$s, $u] = $http('GET', rtrim($cfg['synapse'], '/') . '/_synapse/admin/v2/users/' . rawurlencode($me), $cfg['adminToken'], null);
+        $at = is_array($u) && is_int($u['creation_ts'] ?? null) ? $u['creation_ts'] : null; // Synapse는 밀리초
+        return $s !== 200 || $at === null || ($at > 10_000_000_000 ? intdiv($at, 1000) : $at) > $now - 7 * 86400;
+    }
+    /** 서로 다른 3명 이상이 신고해 잠시 가린 판매 글. 가입 7일이 안 된 계정의 신고는 세지 않는다 */
     public static function hidden(string $dir, int $now): array
     {
         $who = [];
-        foreach (self::edit($dir, fn ($a) => $a, $now) as $c) if ($c['target']['event'] !== '' && !in_array($c['status'], ['closed', 'false'], true)) $who[$c['target']['event']][$c['by']] = true;
+        foreach (self::edit($dir, fn ($a) => $a, $now) as $c) if ($c['target']['event'] !== '' && empty($c['fresh']) && !in_array($c['status'], ['closed', 'false'], true)) $who[$c['target']['event']][$c['by']] = true;
         return array_keys(array_filter($who, fn ($x) => count($x) >= 3));
     }
     /** 관리자 목록: 열린 것 → 돈 피해 → 새것 순. 같은 사람이 몇 번 신고됐는지 함께. 나를 신고한 것은 보이지 않는다(다른 관리자가 처리) */
