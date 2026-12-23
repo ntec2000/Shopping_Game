@@ -97,7 +97,7 @@ export function talkAdminPage(): Page {
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
       };
       let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
-      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), featureOn('referral2') ? refBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
+      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), featureOn('referral2') ? refBox() : null, featureOn('referralcash') ? cashBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
         actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
           if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
           if (!confirm(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
@@ -219,6 +219,15 @@ export function talkAdminPage(): Page {
     /** 서버가 답하면 채우는 칸 */
     const roomsBox = (fill: (r: Rooms) => HTMLElement) => { const box = h('div', {}); void ask<Rooms>(c, { do: 'rooms' }).then((r) => { box.replaceChildren(fill(r)); }, () => {}); return box; };
     /** 추천 관계(스위치 referral2): 톡 아이디로 찾아 그 회원의 추천인과 추천한 사람을 보고, 잘못 붙은 관계를 사유와 함께 푼다 */
+    /** 소비 % 보상 원장(스위치 referralcash): 추천인별 합계만. 지급 단추는 없다 */
+    const cashBox = () => {
+      const out = h('div', {}, note('불러오는 중'));
+      void api.raw<{ pcts: Record<string, number>; hold: number; due: number; people: { who: string; hold: number; due: number; rows: number }[] }>('GET', '/v1/mall/review/referrals/cash').then((r) => out.replaceChildren(
+        note(tr('비율 {0}% · {1}% · 확정 {2}원 · 확인 중 {3}원. 돈을 보내는 기능은 없어요.').replace('{0}', String(r.pcts[1] ?? 0)).replace('{1}', String(r.pcts[2] ?? 0)).replace('{2}', r.due.toLocaleString()).replace('{3}', r.hold.toLocaleString())),
+        r.people.length ? h('ul', { class: 'gd-devices' }, ...r.people.map((p) => h('li', { class: 'adm-row' }, h('b', {}, raw(p.who)), h('small', {}, tr('확정 {0}원 · 확인 중 {1}원 · {2}줄').replace('{0}', p.due.toLocaleString()).replace('{1}', p.hold.toLocaleString()).replace('{2}', String(p.rows)))))) : note('아직 기록이 없어요.')),
+        (e: Error) => out.replaceChildren(note(e.message)));
+      return sheet('친구 쇼핑 보상 원장', out);
+    };
     const refBox = () => {
       const who = h('input', { placeholder: '@아이디:kkakkabatalk.com', 'aria-label': tr('추천 관계를 볼 톡 아이디') }) as HTMLInputElement, out = h('div', {});
       const day = (ms: number) => new Date(ms).toLocaleDateString();

@@ -96,8 +96,21 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
     v.open === false ? h('p', { class: 'muted' }, '초대 포인트는 업데이트 중이에요. 링크를 보내 친구를 초대할 수는 있어요.') : sheet('iv-r', '친구 코드 넣기', null, input, go,
       h('p', { class: 'muted' }, '가입하고 30일 안에 한 번만 넣을 수 있어요. 나보다 먼저 가입한 친구의 코드만 쓸 수 있어요.')),
     featureOn('referral2') ? referralBox(reload) : '',
+    featureOn('referral2') && featureOn('referralcash') ? cashBox() : '',
     h('p', { class: 'notice' }, '함께 깎기(친구와 같이 할인)는 다음 업데이트 후보예요.'));
 });
+
+/** 친구 쇼핑 보상(스위치 referralcash): 기록만 보인다. 돈을 주는 길은 없다 */
+function cashBox(): HTMLElement {
+  const box = h('div', {});
+  void api.raw<{ hold: number; due: number; pcts: Record<string, number>; months: { month: string; amount: number }[] }>('GET', '/v1/referral/cash').then((r) => {
+    box.replaceChildren(sheet('rc-h', '친구 쇼핑 보상 (기록만)', null,
+      h('p', { class: 'muted' }, tr('내가 추천한 친구가 쇼핑몰에서 사면 결제액(배송비 뺌)의 {0}%(첫째 자리)·{1}%(둘째 자리)를 적어 둬요. 환불되면 그만큼 빠져요. 아직 돈으로 받는 기능은 없어요.').replace('{0}', String(r.pcts[1] ?? 0)).replace('{1}', String(r.pcts[2] ?? 0))),
+      h('p', {}, tr('확정 {0}원 · 확인 중 {1}원').replace('{0}', fmtNum(r.due)).replace('{1}', fmtNum(r.hold))),
+      r.months.length ? h('ul', { class: 'ml-lines' }, ...r.months.map((m) => h('li', {}, h('span', {}, m.month), h('b', { class: 'num' }, `${fmtNum(m.amount)}원`)))) : h('p', { class: 'muted' }, '아직 기록이 없어요.')));
+  }, () => box.remove());
+  return box;
+}
 
 /** 추천인 1:2 (스위치 referral2): 내 추천인 두 자리. 코드를 넣으면 별명을 먼저 보여 주고 확인을 받은 뒤 붙인다 */
 function referralBox(reload: () => void): HTMLElement {
