@@ -11241,4 +11241,6 @@ export const shopFil: Record<string, string> = {
   "얼굴 보정, 배경, 내 아바타": "Retouch, background, avatar ko",
   "표지 {n}": "Cover {n}",
   "올릴 구간 {a} ~ {b} (전체 {c})": "Bahaging ia-upload {a} ~ {b} (kabuuan {c})",
+  "내 아바타 (3D와 2D)": "Avatar ko (3D at 2D)",
+  "3D: VRoid Project 견본 모델 8개를 다듬어 씀": "3D: hango sa 8 sample model ng VRoid Project",
 };

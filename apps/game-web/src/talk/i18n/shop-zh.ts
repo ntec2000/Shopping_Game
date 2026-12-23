@@ -11241,4 +11241,6 @@ export const shopZh: Record<string, string> = {
   "얼굴 보정, 배경, 내 아바타": "美颜、背景、我的形象",
   "표지 {n}": "封面 {n}",
   "올릴 구간 {a} ~ {b} (전체 {c})": "上传片段 {a} ~ {b}（总长 {c}）",
+  "내 아바타 (3D와 2D)": "我的形象（3D和2D）",
+  "3D: VRoid Project 견본 모델 8개를 다듬어 씀": "3D：改编自8个VRoid Project示例模型",
 };

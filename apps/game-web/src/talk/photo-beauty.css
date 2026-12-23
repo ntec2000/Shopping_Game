@@ -9,7 +9,7 @@
 .bt-chips button { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); } .bt-chips button:active { transform: scale(.97); } .bt-chips button[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .bt-end { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* 꾸며서 찍기 */
-.vc { display: grid; gap: 12px; text-align: center; } .vc p { margin: 0; } .vc__see { display: grid; place-items: center; min-height: 300px; border-radius: 18px; overflow: hidden; background: #101010; color: #fff; } .vc__see .vl-view { height: min(56dvh, 520px); margin: 0; border-radius: 0; }
+.vc { display: grid; gap: 12px; text-align: center; } .vc p { margin: 0; } .vc__see { display: grid; place-items: center; min-height: 300px; border-radius: 18px; overflow: hidden; background: var(--deep); color: white; } .vc__see .vl-view { height: min(56dvh, 520px); margin: 0; border-radius: 0; }
 .vc__row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* 영상 올리기 창 위에 여는 창 */
 .mdl:has(.vu) ~ .mdl { z-index: 201; }

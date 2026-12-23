@@ -10405,4 +10405,6 @@ export const shopEn: Record<string, string> = {
   "얼굴 보정, 배경, 내 아바타": "Retouch, backgrounds, my avatar",
   "표지 {n}": "Cover {n}",
   "올릴 구간 {a} ~ {b} (전체 {c})": "Clip {a} ~ {b} (total {c})",
+  "내 아바타 (3D와 2D)": "My avatar (3D and 2D)",
+  "3D: VRoid Project 견본 모델 8개를 다듬어 씀": "3D: adapted from 8 VRoid Project sample models",
 };

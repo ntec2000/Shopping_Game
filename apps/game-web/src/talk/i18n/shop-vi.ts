@@ -11241,4 +11241,6 @@ export const shopVi: Record<string, string> = {
   "얼굴 보정, 배경, 내 아바타": "Chỉnh mặt, nền, ảnh đại diện",
   "표지 {n}": "Ảnh bìa {n}",
   "올릴 구간 {a} ~ {b} (전체 {c})": "Đoạn đăng {a} ~ {b} (tổng {c})",
+  "내 아바타 (3D와 2D)": "Ảnh đại diện (3D và 2D)",
+  "3D: VRoid Project 견본 모델 8개를 다듬어 씀": "3D: chỉnh sửa từ 8 mẫu của VRoid Project",
 };

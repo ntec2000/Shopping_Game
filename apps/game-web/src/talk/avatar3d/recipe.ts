@@ -34,7 +34,7 @@ export const HATS: readonly [HatKey, string][] = [['', '없음'], ['beanie', '�
 export const EARS: readonly [EarKey, string][] = [['', '없음'], ['stud', '작은 귀걸이'], ['ring', '링'], ['drop', '늘어지는 귀걸이']];
 /** 표정. 값은 모델의 표정 이름 */
 export const MOODS = {
-  soft: ['미소', { MTH_Fun: .5, BRW_Fun: .4 }], grin: ['활짝', { MTH_Joy: .7, BRW_Joy: .6, EYE_Joy_L: .12, EYE_Joy_R: .12 }], laugh: ['웃음', { MTH_Joy: 1, EYE_Joy_L: 1, EYE_Joy_R: 1, BRW_Joy: .8 }],
+  soft: ['미소', { MTH_Fun: .5, BRW_Fun: .4 }], grin: ['활짝', { MTH_Joy: .75, BRW_Joy: .6, EYE_Joy_L: .22, EYE_Joy_R: .22 }], laugh: ['웃음', { MTH_Joy: 1, EYE_Joy_L: 1, EYE_Joy_R: 1, BRW_Joy: .8 }],
   wink: ['윙크', { MTH_Joy: .55, EYE_Joy_L: 1, BRW_Fun: .6 }], wow: ['놀람', { MTH_O: .55, EYE_Surprised: .5, BRW_Surprised: .8 }], shy: ['수줍음', { MTH_Fun: .8, BRW_Sorrow: .45, EYE_Joy_L: .25, EYE_Joy_R: .25 }],
   cool: ['당당함', { MTH_Fun: .3, BRW_Angry: .3, EYE_Close_L: .14, EYE_Close_R: .14 }], pout: ['삐침', { MTH_U: .5, BRW_Angry: .45 }], plain: ['차분함', { MTH_Fun: .16 }],
 } as const satisfies Record<string, readonly [string, Record<string, number>]>;
