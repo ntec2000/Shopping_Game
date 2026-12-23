@@ -65,6 +65,7 @@ async function viteBuild(g, dir, entry) {
 function inline(g, base, file) {
   const dir = path.dirname(file); let html = fs.readFileSync(file, 'utf8');
   for (const [a, b] of g.replace || []) { if (!html.includes(a)) console.warn(`  바꿀 글이 없음: ${a.slice(0, 50)}`); html = html.replaceAll(a, () => b); }
+  for (const [a, z, t] of g.cut || []) { const i = html.indexOf(a), j = html.indexOf(z, i); if (i < 0 || j < 0) throw new Error(`바꿀 곳을 못 찾음: ${a}`); html = html.slice(0, i) + t + html.slice(j + z.length); }
   const loc = (u) => { u = decodeURI(u.replace(/[?#].*/, '')); return u.startsWith('/') ? inside(base, `.${u}`) || inside(dir, `.${u}`) : inside(base, path.relative(base, path.resolve(dir, u))); };
   const css = (t, from) => t.replace(/@import\s+(?:url\()?["']?https?:[^;]+;/g, '').replace(/url\(\s*"data:[^"]*"\s*\)|url\(\s*'data:[^']*'\s*\)|url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (m, q, u) => { if (!u) return m; if (/^(data:|#|%23|https?:)/.test(u)) return /^https?:/.test(u) ? 'none' : m; const f = inside(base, path.relative(base, path.resolve(from, u.replace(/[?#].*/, '')))); return f ? `url(${data(f)})` : 'none'; });
   html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<base\b[^>]*>/gi, '').replace(/<noscript>[\s\S]*?<\/noscript>/gi, '')
@@ -93,7 +94,7 @@ function inline(g, base, file) {
   const csp = `default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'${g.eval ? " 'unsafe-eval'" : ''} blob: data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src blob: data:; base-uri 'none'; form-action 'none'`;
   const js = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
   const lic = `<!-- ${g.name} · 원작 https://github.com/${g.repo} (${g.commit?.slice(0, 7) || ''}) · ${g.license}${g.copyright ? ` · ${g.copyright}` : ''} · 까까바톡에 맞게 묶음. 라이선스 전문: open-games/${g.id}.txt -->`;
-  const head = `${lic}<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">${/name=["']viewport/i.test(html) ? '' : '<meta name="viewport" content="width=device-width,initial-scale=1">'}<script>window.__KKB=${js(JSON.stringify(conf))};${js(fs.readFileSync(path.join(here, 'shim.js'), 'utf8'))}</script><style>html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}${g.css || ''}</style>`;
+  const head = `${lic}<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">${/name=["']viewport/i.test(html) ? '' : '<meta name="viewport" content="width=device-width,initial-scale=1">'}<script>window.__KKB=${js(JSON.stringify(conf))};${js(fs.readFileSync(path.join(here, 'shim.js'), 'utf8'))}</script><style>html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;word-break:keep-all}button{word-break:keep-all}${g.css || ''}</style>`;
   html = html.replace(/<meta[^>]+charset=[^>]*>/i, '');
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + head) : `<!DOCTYPE html><html><head>${head}</head>${html.replace(/<!doctype[^>]*>/i, '')}</html>`;
   if (!/^\s*<!doctype/i.test(html) && !g.quirks) html = `<!DOCTYPE html>${html}`;

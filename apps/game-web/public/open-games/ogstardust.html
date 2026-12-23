@@ -97,10 +97,11 @@
     Element.prototype.requestPointerLock = function () { lock.el = this; queueMicrotask(() => D.dispatchEvent(new Event('pointerlockchange'))); return Promise.resolve(); };
     D.exitPointerLock = () => { lock.el = null; queueMicrotask(() => D.dispatchEvent(new Event('pointerlockchange'))); };
   }
-  const mouse = (type, x, y, dx, dy, b = 0) => { const el = lock.el || D.elementFromPoint(x, y) || D.body, o = { clientX: x, clientY: y, movementX: dx, movementY: dy, button: b, buttons: type.endsWith('up') ? 0 : b === 2 ? 2 : 1, bubbles: true, cancelable: true }; el.dispatchEvent(new MouseEvent(type, o)); };
+  let padHost = null;
+  const mouse = (type, x, y, dx, dy, b = 0) => { const el = lock.el || D.elementsFromPoint(x, y).find((n) => n !== padHost) || D.body, o = { clientX: x, clientY: y, movementX: dx, movementY: dy, button: b, buttons: type.endsWith('up') ? 0 : b === 2 ? 2 : 1, bubbles: true, cancelable: true }; el.dispatchEvent(new MouseEvent(type, o)); };
   const P = C.pad;
   if (P && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)) addEventListener('DOMContentLoaded', () => {
-    const host = D.createElement('div'), root = host.attachShadow({ mode: 'closed' });
+    const host = D.createElement('div'), root = host.attachShadow({ mode: 'closed' }); padHost = host;
     host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;touch-action:none';
     const st = D.createElement('style'); st.textContent = '*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}div,button{pointer-events:auto;touch-action:none}.s{position:absolute;left:14px;bottom:18px;width:128px;height:128px;border-radius:50%;background:#0d0d0f55;border:2px solid #ffffff55}.k{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:#d8f34ecc;pointer-events:none}.b{position:absolute;right:12px;bottom:18px;display:grid;gap:10px;grid-template-columns:repeat(2,64px);direction:rtl;pointer-events:none}button{width:64px;height:64px;border-radius:50%;border:2px solid #ffffff66;background:#0d0d0f77;color:#fff;font:700 14px/1.15 Pretendard,system-ui,sans-serif;padding:2px;direction:ltr}button.on{background:#d8f34e;color:#0d0d0f}.l{position:absolute;right:0;top:0;width:58%;height:100%;z-index:-1}.d{position:absolute;left:14px;bottom:18px;display:grid;grid-template-columns:64px 64px;gap:12px}'; root.append(st);
     const mk = (c, t = 'div') => { const e = D.createElement(t); e.className = c; root.append(e); return e; };
@@ -116,6 +117,7 @@
     const btns = (list, box) => (list || []).forEach(([t, c]) => { const b = D.createElement('button'); b.type = 'button'; b.textContent = t; box.append(b); const m = c === 'Mouse0' ? 0 : c === 'Mouse2' ? 2 : -1, x = () => [innerWidth / 2, innerHeight / 2]; hold(b, () => { b.classList.add('on'); if (m < 0) press(c); else mouse('mousedown', ...x(), 0, 0, m); }, () => { b.classList.remove('on'); if (m < 0) lift(c); else mouse('mouseup', ...x(), 0, 0, m); }); });
     if (P.left) btns(P.left, mk('d')); if (P.btns) btns(P.btns, mk('b'));
     D.documentElement.append(host);
+    if (P.hide) { const f = () => { const v = [...D.querySelectorAll(P.hide)].some((n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true })); host.style.display = v ? 'none' : ''; if (v) [...held.keys()].forEach((c) => { held.delete(c); send('keyup', c); }); }; f(); setInterval(f, 250); } // 제목·끝 화면에서는 단추를 감춘다
   });
 
   addEventListener('message', (e) => { if (e.source !== W.parent || !e.data || e.data.kkb !== 1) return; if (e.data.t === 'mute') { mute = !!e.data.on; sound(); } });
@@ -123,7 +125,7 @@
   for (const n of ['log', 'debug', 'info']) if (!C.debug) console[n] = () => {};
   D.currentScript?.remove();
 })();
-</script><style>html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}</style>
+</script><style>html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;word-break:keep-all}button{word-break:keep-all}</style>
 
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#04060d" />
