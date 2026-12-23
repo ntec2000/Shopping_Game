@@ -89,3 +89,13 @@ test('새 꾸밈: 취소선·첨자·제목·줄 간격·첫 글자·모양·코
   assert.deepEqual(got[4]!.rows, [['가', '나'], ['1', '']]);
   assert.deepEqual(got[5], { align: 'left', kind: 'p', runs: [{ text: 'x' }] });
 });
+
+test('카드: 정해진 종류·아이디·이름만, 주소는 정해진 화면으로만', async () => {
+  const { cardHref } = await import('../src/ui/rich.ts');
+  const ok = readRich([{ kind: 'card', card: { t: 'shop', id: 'cafe-1', name: '골목 카페' }, runs: [{ text: '매장: 골목 카페' }] }]);
+  assert.deepEqual(ok[0]!.card, { t: 'shop', id: 'cafe-1', name: '골목 카페' });
+  assert.equal(cardHref(ok[0]!.card!), '#/store/cafe-1');
+  assert.equal(readRich([{ kind: 'card', card: { t: 'url', id: 'x', name: 'x' }, runs: [{ text: 'x' }] }]).length, 0);
+  assert.equal(readRich([{ kind: 'card', card: { t: 'item', id: '../../x', name: 'x' }, runs: [{ text: 'x' }] }]).length, 0);
+  assert.equal(readRich([{ kind: 'p', card: { t: 'shop', id: 'a', name: 'a' }, runs: [{ text: 'x' }] }])[0]!.card, undefined);
+});

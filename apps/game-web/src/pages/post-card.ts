@@ -115,3 +115,31 @@ export function boardCard(e: TEvent): Pick<CardOpts, 'title' | 'text' | 'photos'
   return { title, text: body.startsWith(`${title}\n`) ? body.slice(title.length).trim() : body, photos: strings(a.photos, 10), tags: strings(e.content[TAGS], 5) };
 }
 export const storyPhotos = (e: TEvent) => { const p = record(e.content[STORY]).photos; return Array.isArray(p) ? p.map((x) => str(record(x).url, 200)).filter(Boolean) : []; };
+
+const MXC = /^mxc:\/\/[\w.:-]+\/[\w-]+$/;
+/** 내 스토리·게시글에 올린 최근 사진 60장. 새 API 없이 받아 둔 글에서만 모은다. 비밀 톡방은 넣지 않는다(공개 글에 잘못 올리지 않게) */
+export function myPhotos(c: MatrixClient, me: string): string[] {
+  const seen = new Map<string, number>();
+  for (const r of c.rooms.values()) {
+    if (r.encrypted || r.invite) continue;
+    for (const m of r.msgs) {
+      if (m.sender !== me || m.deleted) continue;
+      const ct = record(m.content), st = record(ct[STORY]);
+      for (const u of [...strings(ct.photos, 10), ...(Array.isArray(st.photos) ? st.photos.slice(0, 10).map((p) => str(record(p).url)) : [])]) if (MXC.test(u) && (seen.get(u) ?? 0) < m.ts) seen.set(u, m.ts);
+    }
+  }
+  return [...seen].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([u]) => u);
+}
+/** 전에 올린 사진에서 10장까지 골라 다시 쓴다. 사진은 하나씩 차례로 불러온다 */
+export function pickMine(c: MatrixClient, me: string, onPick: (urls: string[]) => void) {
+  const urls = myPhotos(c, me); if (!urls.length) { toast(tr('전에 올린 사진이 없어요.')); return; }
+  const chosen = new Set<string>(), go = h('button', { class: 'btn btn--block', type: 'button', disabled: true }, '고른 사진 넣기') as HTMLButtonElement, imgs: [string, HTMLImageElement][] = [];
+  const grid = h('div', { class: 'my-photos' }, ...urls.map((u) => {
+    const img = h('img', { alt: '전에 올린 사진' }) as HTMLImageElement, b = h('button', { type: 'button', class: 'my-photo', 'aria-pressed': 'false', 'aria-label': '사진 고르기' }, img); imgs.push([u, img]);
+    b.addEventListener('click', () => { if (chosen.has(u)) chosen.delete(u); else if (chosen.size < 10) chosen.add(u); else toast(tr('사진은 10장까지예요.')); b.setAttribute('aria-pressed', String(chosen.has(u))); go.disabled = !chosen.size; });
+    return b;
+  }));
+  let open = true; const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '내 사진'), h('p', {}, '내 스토리와 게시글에 올린 최근 사진이에요. 비밀 톡방 사진은 보이지 않아요.'), grid, go), { label: '내 사진', onClose: () => { open = false; } });
+  go.addEventListener('click', () => { onPick([...chosen]); m.close(); });
+  void (async () => { for (const [u, img] of imgs) { if (!open) return; try { img.src = await c.image(u).then(dataUrl); } catch { img.alt = tr('사진을 불러오지 못했어요'); } } })();
+}

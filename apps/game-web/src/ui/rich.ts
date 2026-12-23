@@ -9,8 +9,13 @@ export const RICH = 'com.kkakkabatalk.rich';
 export const styled = (ps: readonly Para[]) => ps.some((p) => p.align !== 'left' || p.kind !== 'p' || p.lh || p.drop || p.runs.some((r) => Object.keys(r).length > 1));
 export interface Run { text: string; bold?: true; italic?: true; underline?: true; strike?: true; script?: 'sup' | 'sub'; size?: number; color?: string; highlight?: string; link?: string }
 /** h 제목, code 소스 코드(보여 주기만), hr 구분선, table 표(rows), math 수식(글자로). runs에는 늘 읽을 수 있는 글을 함께 둔다(옛 앱·다른 앱용) */
-export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math'; runs: Run[]; lh?: 1 | 2 | 3; deco?: 1 | 2 | 3; drop?: true; rows?: string[][] }
-const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math'] as const, HEX = /^#[0-9a-fA-F]{6}$/;
+export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math' | 'card'; runs: Run[]; lh?: 1 | 2 | 3; deco?: 1 | 2 | 3; drop?: true; rows?: string[][]; card?: CardRef }
+/** 우리 앱 카드: 매장·상품·행사·음악. 누르면 정해진 화면으로만 간다 */
+export interface CardRef { t: 'shop' | 'item' | 'event' | 'song'; id: string; name: string }
+const CARD_T = ['shop', 'item', 'event', 'song'] as const, CARD_NAME: Record<CardRef['t'], string> = { shop: '매장', item: '상품', event: '행사', song: '음악' };
+export const cardHref = (c: CardRef) => c.t === 'shop' ? `#/store/${encodeURIComponent(c.id)}` : c.t === 'item' ? `#/mall/i/${encodeURIComponent(c.id)}` : c.t === 'event' ? '#/events' : '#/music';
+const cardOf = (v: unknown): CardRef | undefined => { const o = obj(v); return (CARD_T as readonly unknown[]).includes(o.t) && typeof o.id === 'string' && /^[\w.:-]{1,80}$/.test(o.id) && typeof o.name === 'string' && o.name.trim() && o.name.length <= 60 ? { t: o.t as CardRef['t'], id: o.id, name: o.name } : undefined; };
+const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card'] as const, HEX = /^#[0-9a-fA-F]{6}$/;
 const LH = ['1.4', '1.7', '2.1'], ONE = (v: unknown): 1 | 2 | 3 | undefined => v === 1 || v === 2 || v === 3 ? v : undefined;
 const cells = (v: unknown): string[][] | undefined => { if (!Array.isArray(v)) return undefined; const rows = v.slice(0, 10).map((r) => (Array.isArray(r) ? r : []).slice(0, 6).map((c) => (typeof c === 'string' ? c : '').slice(0, 200))).filter((r) => r.length); return rows.length ? rows : undefined; };
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
@@ -22,7 +27,7 @@ export function readRich(v: unknown): Para[] {
   return (Array.isArray(v) ? v : []).slice(0, 100).map(obj).map((p) => ({
     align: (ALIGN as readonly unknown[]).includes(p.align) ? p.align as Para['align'] : 'left',
     kind: (KIND as readonly unknown[]).includes(p.kind) ? p.kind as Para['kind'] : 'p',
-    ...(ONE(p.lh) && { lh: ONE(p.lh) }), ...(ONE(p.deco) && { deco: ONE(p.deco) }), ...(p.drop === true && { drop: true as const }), ...(p.kind === 'table' && cells(p.rows) && { rows: cells(p.rows) }),
+    ...(ONE(p.lh) && { lh: ONE(p.lh) }), ...(ONE(p.deco) && { deco: ONE(p.deco) }), ...(p.drop === true && { drop: true as const }), ...(p.kind === 'table' && cells(p.rows) && { rows: cells(p.rows) }), ...(p.kind === 'card' && cardOf(p.card) && { card: cardOf(p.card) }),
     runs: (Array.isArray(p.runs) ? p.runs : []).slice(0, 200).map(obj).filter((r) => typeof r.text === 'string' && r.text).map((r) => {
       const text = (r.text as string).slice(0, Math.max(0, left)); left -= text.length; const link = https(r.link);
       return { text, ...(r.bold === true && { bold: true as const }), ...(r.italic === true && { italic: true as const }), ...(r.underline === true && { underline: true as const }),
@@ -30,7 +35,7 @@ export function readRich(v: unknown): Para[] {
         ...(Number.isInteger(r.size) && (r.size as number) >= 10 && (r.size as number) <= 48 && { size: r.size as number }), ...(typeof r.color === 'string' && HEX.test(r.color) && { color: r.color }),
         ...(typeof r.highlight === 'string' && HEX.test(r.highlight) && r.highlight.toLowerCase() !== '#ffffff' && { highlight: r.highlight }), ...(link && { link }) };
     }).filter((r) => r.text),
-  })).filter((p) => p.runs.length);
+  })).filter((p) => p.runs.length && (p.kind !== 'card' || p.card));
 }
 export const richText = (ps: readonly Para[]) => ps.map((p) => p.runs.map((r) => r.text).join('')).join('\n');
 export const plainRich = (text: string): Para[] => text.split('\n').map((t) => ({ align: 'left' as const, kind: 'p' as const, runs: t ? [{ text: t }] : [{ text: ' ' }] }));
@@ -43,6 +48,7 @@ const runNode = (r: Run, onLink?: (e: Event, href: string, shown: string) => voi
   if (r.size) s.fontSize = `${r.size}px`; if (r.color) s.color = r.color; if (r.highlight) s.backgroundColor = r.highlight;
   return el;
 };
+const cardNode = (c: CardRef) => h('a', { class: 'rich-card', href: cardHref(c), 'data-t': c.t, 'data-id': c.id, contenteditable: 'false' }, h('small', {}, CARD_NAME[c.t]), h('b', {}, c.name));
 /** 꾸민 글을 화면 요소로. 목록 문단이 이어지면 한 목록으로 묶는다 */
 export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string, shown: string) => void): HTMLElement {
   const box = h('div', { class: 'rich' }); let list: HTMLElement | null = null, listKind = '';
@@ -51,6 +57,7 @@ export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string
     if (p.kind === 'ul' || p.kind === 'ol') { if (!list || listKind !== p.kind) { list = h(p.kind, {}); listKind = p.kind; box.append(list); } const li = h('li', {}, ...inner); li.style.textAlign = p.align; list.append(li); continue; }
     list = null; let el: HTMLElement;
     if (p.kind === 'hr') el = h('hr', { class: `rich-hr rich-d${p.deco ?? 1}` });
+    else if (p.kind === 'card' && p.card) el = cardNode(p.card);
     else if (p.kind === 'code') el = h('pre', { class: 'rich-code' }, h('code', {}, p.runs.map((r) => r.text).join(''))); // 보여 주기만 한다(실행하지 않음)
     else if (p.kind === 'math') el = h('p', { class: 'rich-math', role: 'math' }, p.runs.map((r) => r.text).join(''));
     else if (p.kind === 'table' && p.rows) el = h('table', { class: 'rich-table' }, h('tbody', {}, ...p.rows.map((r, i) => h('tr', {}, ...r.map((c) => h(i === 0 ? 'th' : 'td', {}, c))))));
@@ -85,12 +92,13 @@ export function readEditor(root: HTMLElement): Para[] {
   const group = (nodes: readonly Node[]) => {
     let inline: Node[] = []; const flush = () => { if (inline.length) para(inline, 'p', 'left'); inline = []; };
     for (const n of nodes) {
-      if (!(n.nodeType === 1 && BLOCK.has((n as HTMLElement).tagName))) { inline.push(n); continue; } flush();
+      if (!(n.nodeType === 1 && (BLOCK.has((n as HTMLElement).tagName) || (n as HTMLElement).classList?.contains('rich-card')))) { inline.push(n); continue; } flush();
       const el = n as HTMLElement, align = (['left', 'right', 'center', 'justify'] as const).find((x) => getComputedStyle(el).textAlign === x) || 'left';
       if (el.tagName === 'UL' || el.tagName === 'OL') { for (const li of el.children) para(li, el.tagName === 'UL' ? 'ul' : 'ol', align); continue; }
       if (el.tagName === 'HR') { out.push({ align: 'center', kind: 'hr', runs: [{ text: '⸻' }], ...(deco(el) && { deco: deco(el) }) }); continue; }
       if (el.tagName === 'PRE') { const t = el.textContent ?? ''; if (t.trim()) out.push({ align: 'left', kind: 'code', runs: [{ text: t }] }); continue; }
       if (el.tagName === 'TABLE') { const rows = [...el.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => (c.textContent ?? '').trim())); if (rows.some((r) => r.some(Boolean))) out.push({ align: 'left', kind: 'table', rows, runs: [{ text: rows.map((r) => r.join(' | ')).join('\n') }] }); continue; }
+      if (el.classList?.contains('rich-card')) { const card = cardOf({ t: el.dataset.t, id: el.dataset.id, name: el.querySelector('b')?.textContent ?? '' }); if (card) out.push({ align: 'left', kind: 'card', card, runs: [{ text: `${CARD_NAME[card.t]}: ${card.name}` }] }); continue; }
       if (el.classList?.contains('rich-math')) { const t = (el.textContent ?? '').trim(); if (t) out.push({ align, kind: 'math', runs: [{ text: t }] }); continue; }
       // 목록만 쓴 글은 브라우저가 DIV 안에 UL·OL을 넣는다: 안에 문단 요소가 있으면 한 겹 더 들어가 읽는다
       if (el.tagName === 'DIV' && [...el.children].some((c) => BLOCK.has(c.tagName))) { group([...el.childNodes]); continue; }
@@ -120,14 +128,14 @@ const I: Record<string, string[]> = {
   drop: ['M4 4h7v9H4z', 'M14 6h6', 'M14 10h6', 'M4 17h16', 'M4 21h12'], code: ['M9 7l-5 5 5 5', 'M15 7l5 5-5 5'], table: ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14'],
   math: ['M4 13h3l3 6 4-14h6', 'M15 12l5 5', 'M20 12l-5 5'], char: ['M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z'],
   tr: ['M4 5h9', 'M8.5 3v2', 'M6 5c0 4 3 7 6 8', 'M11 5c0 4-3 7-6 8', 'M13 21l4-9 4 9', 'M14.5 18h5'], spell: ['M4 17L8 5l4 12', 'M5.5 13h5', 'M14 15l2.5 3L21 11'],
-  more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'], place: ['M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z', 'M12 10h.01'], cal: ['M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
-  file: ['M14 3H6v18h12V7z', 'M14 3v4h4'], review: ['M5 4h14v16l-7-4-7 4z', 'M9 10l2 2 4-4'], idea: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'],
+  card: ['M3 6h18v12H3z', 'M7 10h6', 'M7 14h10'], more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'], place: ['M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z', 'M12 10h.01'], cal: ['M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
+  file: ['M14 3H6v18h12V7z', 'M14 3v4h4'], mine: ['M7 7h13v13H7z', 'M4 17V4h13', 'M7 16l4-4 3 3 2-2 4 4'], review: ['M5 4h14v16l-7-4-7 4z', 'M9 10l2 2 4-4'], idea: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'],
 };
 const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, ...I[k]!.map((d) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
 const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
 
 /** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만. media를 주면 사진·동영상 단추가 생긴다 */
-export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; media?: { photo?: () => void; video?: () => void; file?: () => void; review?: () => void } } ) {
+export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; media?: { photo?: () => void; mine?: () => void; video?: () => void; file?: () => void; review?: () => void } } ) {
   const area = h('div', { class: 'rich rich-ed', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label });
   if (opts.start?.length) area.append(...renderRich(opts.start).childNodes); // 처음 내용도 textContent로 만든 요소로만 채운다
   area.addEventListener('paste', (e) => { e.preventDefault(); const t = e.clipboardData?.getData('text/plain') ?? ''; document.execCommand('insertText', false, t); }); // 남의 HTML은 받지 않는다
@@ -170,13 +178,13 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
   const ideas = IDEAS.map((q) => chip(q, q, () => put(h('h3', {}, tr(q)))));
   const x = (btn: HTMLElement) => { btn.classList.add('rich-extra'); return btn; }; // 휴대폰에서는 '더 보기'를 눌러야 보인다
   const insertRow = opts.light ? [] : [
-    ...(opts.media?.photo ? [b('photo', '사진', opts.media.photo)] : []), ...(opts.media?.video ? [b('video', '동영상', opts.media.video)] : []),
+    ...(opts.media?.photo ? [b('photo', '사진', opts.media.photo)] : []), ...(opts.media?.mine ? [x(b('mine', '내 사진 (전에 올린 것)', opts.media.mine))] : []), ...(opts.media?.video ? [b('video', '동영상', opts.media.video)] : []),
     b('emoji', '이모티콘', pane('emoji', emojis)), x(b('quote', '인용구', pane('quote', quotes))), x(b('hr', '구분선', pane('hr', rules))),
     b('link', '링크', () => { const u = prompt(tr('https 주소를 넣어 주세요')); if (u && /^https:\/\//.test(u)) cmd('createLink', u); }),
     x(b('code', '소스 코드', () => put(h('pre', { class: 'rich-code' }, '코드를 여기에 적어요')))), x(b('table', '표', pane('table', tables))),
     x(b('math', '수식', () => { const t = prompt(tr('수식을 글로 적어 주세요 (예: a² + b² = c²)')); if (t?.trim()) put(h('p', { class: 'rich-math', role: 'math' }, t.trim().slice(0, 500))); })),
     x(b('char', '특수 문자', pane('char', chars))), x(b('place', '장소', placeAt)), x(b('cal', '일정', pane('cal', [when, chip('넣기', '일정 넣기', putWhen)]))),
-    ...(opts.media?.file ? [x(b('file', '파일', opts.media.file))] : []), ...(opts.media?.review ? [x(b('review', '내돈내산 후기', opts.media.review))] : []), x(b('idea', '글감', pane('idea', ideas)))];
+    ...(opts.media?.file ? [x(b('file', '파일', opts.media.file))] : []), ...(opts.media?.review ? [x(b('review', '내돈내산 후기', opts.media.review))] : []), x(b('idea', '글감', pane('idea', ideas))), x(b('card', '카드 넣기 (매장·상품·행사·음악)', async () => { const card = await (await import('./card-pick.ts')).pickCard(); if (card) put(cardNode(card)); }))];
   const formatRow = [b('undo', '되돌리기', () => cmd('undo')), x(b('redo', '다시 하기', () => cmd('redo'))),
     ...(opts.light ? [] : [x(b('head', '본문·제목 바꾸기', block((el) => { cmd('formatBlock', /^H\d$/.test(el.tagName) ? 'div' : 'h3'); })))]),
     b('size', '글자 크기', pane('size', sizes)),

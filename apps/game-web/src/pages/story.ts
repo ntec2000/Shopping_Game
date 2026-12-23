@@ -17,7 +17,7 @@ import { storyGrid } from './story-grid.ts';
 import { blogMenu, coverView } from './story-cover.ts';
 import { richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
-import { commentList, commentsOf, commentsOff, COMMENTS_OFF, nameOf, photoGrid, postCard, storyPhotos } from './post-card.ts';
+import { commentList, commentsOf, commentsOff, COMMENTS_OFF, nameOf, photoGrid, pickMine, postCard, storyPhotos } from './post-card.ts';
 import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, writer, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
 const owner = ownerOf;
@@ -28,19 +28,19 @@ function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
   if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
   const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
   const mode = h('select', { 'aria-label': '글 종류' }, h('option', { value: 'story' }, '스토리'), h('option', { value: 'short' }, '짧은 글 (500자)'), h('option', { value: 'blog' }, '블로그 긴 글'));
-  const title = field('긴 글 제목', 80), file = photoInput(), body = richEditor({ label: '내용', media: { photo: () => file.click() } });
-  writer('내 글 쓰기', [scope, mode, title, body.el, file], body.bar, async () => {
+  const title = field('긴 글 제목', 80), file = photoInput(), reuse: string[] = [], reuseNote = h('small', { class: 'pc-reuse', 'aria-live': 'polite' }), body = richEditor({ label: '내용', media: { photo: () => file.click(), mine: () => pickMine(c, c.session.userId, (u) => { reuse.splice(0, reuse.length, ...u); reuseNote.textContent = tr(`전에 올린 사진 ${u.length}장을 함께 올려요.`); }) } });
+  writer('내 글 쓰기', [scope, mode, title, body.el, reuseNote, file], body.bar, async () => {
     const text = safeText(r, c.session.userId, body.text()), rich = body.read();
     let content: Record<string, unknown>;
     if (mode.value === 'short') content = shortPost(text);
     else if (mode.value === 'blog') {
       const t = safeText(r, c.session.userId, title.value);
       article(boardRule(['free'], [], 0), { kind: 'free', title: t, body: text }, 3, 100);
-      const urls = await uploadPhotos(c, r, file);
+      const urls = [...reuse, ...await uploadPhotos(c, r, file)].slice(0, 10);
       content = { ...article(boardRule(['free'], [], 0), { kind: 'free', title: t, body: text, photos: urls, membersOnly: true }, 3, 100), [STORY]: { photos: urls.map((url) => ({ url })) } };
     } else {
       if (text.length > 2000) throw new KitError('tooLong', '스토리는 2,000자까지예요. 긴 글을 골라 주세요.');
-      const urls = await uploadPhotos(c, r, file); content = storyPost(text, urls.map((url) => ({ url })));
+      const urls = [...reuse, ...await uploadPhotos(c, r, file)].slice(0, 10); content = storyPost(text, urls.map((url) => ({ url })));
     }
     safeText(r, c.session.userId, str(content.body, 21000)); if (mode.value !== 'short' && styled(rich)) content = { ...content, [RICH]: maskRich(rich) };
     const post = (to: string) => c.event(to, 'm.room.message', { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }, txnId());
