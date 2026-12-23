@@ -7,7 +7,7 @@ export const SKIN2 = ['fbe3d6', 'f6d3bd', 'eabf9f', 'c98f68', '8f5a3c'] as const
 export const HAIR2 = [['3b3338', '17141a'], ['5a4036', '2c1d19'], ['8a5c40', '4e3022'], ['b98253', '7a4c2c'], ['e3bd84', 'b0834c'], ['b5523f', '6e2a22'], ['8d8a96', '55525f'], ['d99aa5', 'a35d6d']] as const;
 export const BACK2 = ['e4f2a0', 'f8dfd3', 'dbe9f4', 'e9e2f5', 'fbeebf', 'd5ecdd', 'f7d9e1', 'eceae4'] as const;
 export const WEAR2 = ['round', 'shirt', 'suit', 'hood', 'neck', 'vneck', 'dress', 'stripe'] as const;
-const CLOTH = ['faf8f3', '23252b', '4d6b57', 'c9573f', 'e0ac3a', '7f9fc0', 'a78bbd', 'e08fa3', '8b6a4f', '35577d'] as const;
+export const CLOTH2 = ['faf8f3', '23252b', '4d6b57', 'c9573f', 'e0ac3a', '7f9fc0', 'a78bbd', 'e08fa3', '8b6a4f', '35577d'] as const;
 type Wear = typeof WEAR2[number];
 /** 머리, 눈, 눈썹, 입, 코, 얼굴, 살색, 머리색, 옷, 옷색, 바탕, 안경, 귀걸이, 꽃 */
 export interface Person2 { man: boolean; hair: number; eyes: number; brow: number; mouth: number; nose: number; head: number; skin: number; color: number; wear: Wear; cloth: number; back: number; glasses: number; ear: number; flower: boolean; /** 비니, 야구 모자, 헤드폰 */ hat: number }
@@ -30,7 +30,7 @@ const v = (n: number) => `variant${String(n).padStart(2, '0')}` as 'variant01';
 const L = 'stroke="#1c191f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"';
 /** 어깨에 걸치는 옷 (980칸 그림의 아래쪽) */
 function wear(p: Person2): string {
-  const c = '#' + CLOTH[p.cloth]!, path = (d: string, fill = 'none', line = L) => `<path d="${d}" fill="${fill}" ${line}/>`, body = (neck: string) => path(`M120 1000C130 905 190 868 292 838${neck}C800 868 868 905 880 1000z`, c), white = '#fbfaf6', dark = p.cloth === 1 ? '#4a4d57' : '#1c191f';
+  const c = '#' + CLOTH2[p.cloth]!, path = (d: string, fill = 'none', line = L) => `<path d="${d}" fill="${fill}" ${line}/>`, body = (neck: string) => path(`M120 1000C130 905 190 868 292 838${neck}C800 868 868 905 880 1000z`, c), white = '#fbfaf6', dark = p.cloth === 1 ? '#4a4d57' : '#1c191f';
   const fold = path('M232 1000c2-34 8-58 18-82M766 1000c-2-34-8-58-18-82', 'none', `stroke="${dark}" stroke-width="8" stroke-linecap="round" opacity=".45"`);
   if (p.wear === 'round') return body('C360 930 610 936 690 838') + path('M292 838C360 930 610 936 690 838l22 12C628 972 346 966 268 848z', c) + fold;
   if (p.wear === 'stripe') return body('C360 930 610 936 690 838') + ['M196 900c200 80 430 80 606 0', 'M150 950c220 80 500 80 700 0'].map((d) => path(d, 'none', 'stroke="#fbfaf6" stroke-width="16"')).join('');
@@ -43,17 +43,17 @@ function wear(p: Person2): string {
 }
 /** 머리에 쓰는 것 */
 function hat(p: Person2): string {
-  const c = '#' + CLOTH[(p.cloth + 3) % CLOTH.length]!, path = (d: string, fill = 'none', line = L) => `<path d="${d}" fill="${fill}" ${line}/>`;
+  const c = '#' + CLOTH2[(p.cloth + 3) % CLOTH2.length]!, path = (d: string, fill = 'none', line = L) => `<path d="${d}" fill="${fill}" ${line}/>`;
   if (p.hat === 1) return path('M206 338C196 120 330 40 480 40s290 80 280 298z', c) + path('M186 300c190-60 400-60 594 0l8 92c-200-56-412-56-610 0z', c) + path('M300 278l4 84M400 262l2 84M500 258v84M600 264l-2 84M690 280l-4 84', 'none', 'stroke="#1c191f" stroke-width="7" stroke-linecap="round" opacity=".35"');
   if (p.hat === 2) return path('M206 330C200 120 330 44 480 44s284 76 276 286c-180-46-370-46-550 0z', c) + path('M196 338c60-70 480-80 640 20 20 40-20 52-60 40-180-50-380-56-560 4-40 8-50-30-20-64z', c) + path('M480 44c-20 80-24 160-22 250', 'none', 'stroke="#1c191f" stroke-width="7" opacity=".35"');
   if (p.hat === 3) return path('M196 470C160 150 330 44 480 44s330 106 290 426', 'none', 'stroke="#1c191f" stroke-width="44" stroke-linecap="round"') + path('M196 470C160 150 330 44 480 44s330 106 290 426', 'none', `stroke="${c}" stroke-width="24" stroke-linecap="round"`) + [182, 784].map((x) => `<rect x="${x - 46}" y="424" width="92" height="170" rx="42" fill="${c}" ${L}/>`).join('');
   return '';
 }
-/** 인물 한 명의 SVG 글 */
-export function draw2(p: Person2): string {
+/** 인물 한 명의 SVG 글. lips를 주면 스티커용: 입 모양을 바꾸고 바탕을 비운다 */
+export function draw2(p: Person2, lips?: string): string {
   const [hi, lo] = HAIR2[p.color]!, HAIR = '010203', skin = SKIN2[p.skin]!, lip = p.skin > 2 ? '7c2f2c' : p.man ? '8c4a44' : 'c23f55';
-  let s = createAvatar(lorelei, { seed: 'k', hair: [v(p.hair)], eyes: [v(p.eyes)], eyebrows: [v(p.brow)], mouth: [`happy${String(p.mouth).padStart(2, '0')}` as 'happy01'], nose: [v(p.nose)], head: [v(p.head)], glasses: p.glasses ? [v(p.glasses)] : [], glassesProbability: p.glasses ? 100 : 0, earrings: p.ear ? [v(p.ear)] : [], earringsProbability: p.ear ? 100 : 0, hairAccessories: ['flowers'], hairAccessoriesProbability: p.flower ? 100 : 0, beardProbability: 0, frecklesProbability: 0,
+  let s = createAvatar(lorelei, { seed: 'k', hair: [v(p.hair)], eyes: [v(p.eyes)], eyebrows: [v(p.brow)], mouth: [(lips ?? `happy${String(p.mouth).padStart(2, '0')}`) as 'happy01'], nose: [v(p.nose)], head: [v(p.head)], glasses: p.glasses ? [v(p.glasses)] : [], glassesProbability: p.glasses ? 100 : 0, earrings: p.ear ? [v(p.ear)] : [], earringsProbability: p.ear ? 100 : 0, hairAccessories: ['flowers'], hairAccessoriesProbability: p.flower ? 100 : 0, beardProbability: 0, frecklesProbability: 0,
     skinColor: [skin], hairColor: [HAIR], eyebrowsColor: [lo], mouthColor: [lip], earringsColor: ['c79a3b'], hairAccessoriesColor: ['e0708a'], glassesColor: ['1c191f'], eyesColor: ['1c191f'], noseColor: ['5b2f2a'] }).toString();
   s = s.replaceAll('#' + HAIR, 'url(#kh)');
-  return s.replace(/<svg([^>]*)>/, `<svg$1><defs><linearGradient id="kh" gradientUnits="userSpaceOnUse" x1="250" y1="60" x2="620" y2="760"><stop offset="0" stop-color="#${hi}"/><stop offset=".3" stop-color="#${hi}"/><stop offset=".75" stop-color="#${lo}"/></linearGradient></defs><rect width="980" height="980" fill="#${BACK2[p.back]!}"/>`).replace(/<\/svg>\s*$/, `${wear(p)}${hat(p)}</svg>`);
+  return s.replace(/<svg([^>]*)>/, `<svg$1><defs><linearGradient id="kh" gradientUnits="userSpaceOnUse" x1="250" y1="60" x2="620" y2="760"><stop offset="0" stop-color="#${hi}"/><stop offset=".3" stop-color="#${hi}"/><stop offset=".75" stop-color="#${lo}"/></linearGradient></defs>${lips ? '' : `<rect width="980" height="980" fill="#${BACK2[p.back]!}"/>`}`).replace(/<\/svg>\s*$/, `${wear(p)}${hat(p)}</svg>`);
 }

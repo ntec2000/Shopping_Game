@@ -1,14 +1,19 @@
 /** 나를 닮은 아바타(화면 없음): 얼굴 점 478개에서 비율과 색만 뽑아 아바타 값으로 바꾼다. 사진과 잰 값은 남기지 않는다.
  *  성별·나이는 추측하지 않는다(머리 모양·수염·안경은 사람이 고른다) */
 export type Pt = readonly [number, number];
-export interface Shape { faceW: number; eye: number; gap: number; mouth: number }
-export const PLAIN: Shape = { faceW: 1, eye: 1, gap: 1, mouth: 1 };
 const d = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)) * 100) / 100;
-/** 보통 얼굴의 비율로 나눠 1 근처 값으로. 점 번호는 MediaPipe 얼굴 그물 */
-export function shapeOf(p: readonly Pt[]): Shape {
-  const w = d(p[234]!, p[454]!), h = d(p[10]!, p[152]!), eyeW = (d(p[33]!, p[133]!) + d(p[362]!, p[263]!)) / 2;
-  return { faceW: clamp(w / h / 0.8, .85, 1.15), eye: clamp(eyeW / w / 0.2, .7, 1.4), gap: clamp(d(p[133]!, p[362]!) / w / 0.27, .85, 1.15), mouth: clamp(d(p[61]!, p[291]!) / w / 0.38, .7, 1.3) };
+/** 얼굴에서 잰 비율. 눈 두 개를 잇는 선을 눕혀 놓고 재므로 고개를 기울여도 같다 */
+export function ratios(raw: readonly Pt[]) {
+  const [ax, ay] = raw[33]!, [bx, by] = raw[263]!, t = Math.atan2(by - ay, bx - ax), c = Math.cos(t), s = Math.sin(t), p = raw.map(([x, y]): Pt => [x * c + y * s, y * c - x * s]);
+  const w = d(p[234]!, p[454]!), tall = d(p[10]!, p[152]!), y = (...i: number[]) => i.reduce((n, k) => n + p[k]![1], 0) / i.length, eye = y(33, 133, 362, 263), mouth = y(61, 291), one = (y(133, 362) - y(33, 263));
+  return { faceW: w / tall, jaw: d(p[172]!, p[397]!) / w, chin: (p[152]![1] - mouth) / tall, eyeW: (d(p[33]!, p[133]!) + d(p[362]!, p[263]!)) / 2 / w, eyeH: (d(p[159]!, p[145]!) + d(p[386]!, p[374]!)) / (d(p[33]!, p[133]!) + d(p[362]!, p[263]!)), gap: d(p[133]!, p[362]!) / w, tilt: one / w, browY: (eye - y(105, 334)) / tall, noseW: d(p[129]!, p[358]!) / w, noseH: (y(2) - eye) / tall, mouthW: d(p[61]!, p[291]!) / w, mouthY: (mouth - y(2)) / tall };
+}
+export type Ratio = keyof ReturnType<typeof ratios>;
+/** [보통 얼굴의 값, 막대 끝까지 가는 차이]. 보통 값은 MediaPipe 기준 얼굴(canonical_face_model, Apache-2.0)에서 쟀다 */
+export const USUAL: Record<Ratio, readonly [number, number]> = { faceW: [0.868, 0.121], jaw: [0.775, 0.070], chin: [0.286, 0.046], eyeW: [0.169, 0.027], eyeH: [0.259, 0.091], gap: [0.242, 0.034], tilt: [0.005, 0.030], browY: [0.141, 0.035], noseW: [0.233, 0.042], noseH: [0.267, 0.043], mouthW: [0.320, 0.058], mouthY: [0.128, 0.032] };
+/** 셀카의 비율을 아바타 얼굴 막대(-1~1)로. 많이 달라도 끝에서 멈춘다 */
+export function shapeOf(p: readonly Pt[]): Record<Ratio, number> {
+  const r = ratios(p), o = {} as Record<Ratio, number>; for (const k of Object.keys(USUAL) as Ratio[]) { const [mid, far] = USUAL[k]; o[k] = Math.round(Math.min(1, Math.max(-1, (r[k] - mid) / far)) * 20) / 20 || 0; } return o;
 }
 export type Rgb = readonly [number, number, number];
 const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];

@@ -1,6 +1,8 @@
 /** 아바타 부품(공개 자료 VRoid 견본, CC0)을 읽고 얼굴 모양을 다듬는다. 단위는 미터, 앞은 +z, 왼쪽은 +x */
 import type { V3 } from './hair.ts';
 export const DIR = `${import.meta.env?.BASE_URL ?? '/'}avatar3d/`;
+/** 그림이나 모양 파일을 다시 만들면 올린다. 저장해 둔 옛 파일이 섞이지 않는다 */
+export const VER = '?v=1';
 type Sparse = readonly [number, number, number];
 interface Info { n: number; count: number; lo: V3; k: V3; p: number; nor: number; uv: number; j: number; w: number; i: number; groups: [string, number, number][]; morph?: Record<string, Sparse>; alt?: Sparse[] }
 interface Head { bones: string[]; rest: Record<string, V3[]>; morphs: string[]; meshes: Record<string, Info> }
@@ -9,7 +11,7 @@ export interface Model { bones: string[]; rest: Record<string, V3[]>; part(name:
 
 let loading: Promise<Model> | null = null;
 export const loadModel = () => loading ??= read().catch((e) => { loading = null; throw e; });
-const get = async (f: string) => { const r = await fetch(DIR + f); if (!r.ok) throw new Error('avatar3d ' + r.status); return r; };
+const get = async (f: string) => { const r = await fetch(DIR + f + VER); if (!r.ok) throw new Error('avatar3d ' + r.status); return r; };
 async function read(): Promise<Model> {
   const [h, b] = await Promise.all([get('parts.json').then((r) => r.json() as Promise<Head>), get('parts.bin').then((r) => r.arrayBuffer())]), had = new Map<string, Part>();
   const sparse = (n: number, [c, v, d]: Sparse) => { const o = new Float32Array(n * 3), at = new Uint16Array(b, v, c), x = new Int16Array(b, d, c * 3); for (let i = 0; i < c; i++) for (let k = 0; k < 3; k++) o[at[i]! * 3 + k] = x[i * 3 + k]! * 2e-6; return o; };

@@ -3,7 +3,7 @@
  * 주소는 항상 같은 출처의 /_matrix (개발 서버·프록시가 Synapse로 넘김) → CSP connect-src 'self' 그대로.
  * 비밀 대화방의 잠그고 여는 일은 crypt.ts가 한다. 준비되지 않았으면 그 방에는 아무것도 보내지 않는다.
  */
-import { isMedia, mediaName } from './media-name.ts';
+import { isMedia, mediaName, STICKER } from './media-name.ts';
 import { NO_NAME, noName } from '../ui/access-gate.ts';
 import { tr } from '../ui/dom.ts';
 import type { Device } from './kit/secure.ts';
@@ -92,7 +92,7 @@ function applyEvent(room: Room, e: Ev, opened = false) {
     const url = mediaUrl(c);
     if (c.msgtype === 'm.image' && url) {
       const i = (c.info ?? {}) as { w?: unknown; h?: unknown }, n = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.round(v) : undefined);
-      push(room, e, '사진', { image: { mxc: url, w: n(i.w), h: n(i.h) }, replyTo }); return;
+      push(room, e, STICKER in c ? '스티커' : '사진', { image: { mxc: url, w: n(i.w), h: n(i.h) }, replyTo }); return;
     }
     if (url) { // 재생할 수 없는 형식은 내려받기로 보여 준다
       const { size, mimetype } = (c.info ?? {}) as { size?: unknown; mimetype?: unknown }, play = mediaKind(str(mimetype)) ?? undefined;
@@ -535,12 +535,12 @@ export class MatrixClient {
     const x = this.crypt!.lock(new Uint8Array(await data.arrayBuffer()));
     return { file: { ...x.info, url: await this.upload(new Blob([x.data]), 'secret') } };
   }
-  /** JPEG 사진을 올리고 방에 보낸다 */
-  async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {
+  /** JPEG 사진(스티커는 PNG)을 올리고 방에 보낸다 */
+  async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string, extra: Record<string, unknown> = {}) {
     this.ensureWritable(roomId);
     if (jpeg.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
-    const name = mediaName('image/jpeg');
-    await this.post(roomId, { msgtype: 'm.image', body: name, ...await this.put(roomId, jpeg, name), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
+    const mimetype = jpeg.type || 'image/jpeg', name = mediaName(mimetype);
+    await this.post(roomId, { msgtype: 'm.image', body: name, ...await this.put(roomId, jpeg, name), info: { mimetype, size: jpeg.size, w, h }, ...extra }, txn);
   }
   async sendFile(roomId: string, file: File, txn: string, extra: Record<string, unknown> = {}) {
     this.ensureWritable(roomId);

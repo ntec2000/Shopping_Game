@@ -15,6 +15,7 @@ import { ROOM_EVENT, validate, type CalEvent } from './app/calendar.ts';
 import { maskPii, bannedWord, WAGER, spamCheck } from './app/safety.ts';
 import { withTtl, dueForRedaction, TTL } from './kit/secure.ts';
 import { can, roleOf, ROLE_NAME } from './kit/groups.ts';
+import { STICKER } from './media-name.ts';
 
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const text = (v: unknown, max = 2000): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -224,7 +225,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const stickers = async () => {
     const { c } = current(), x = await import('./emoticon.ts'), d = await import('./emoticon-data.ts');
-    x.pickEmoticon(c, (s, n) => send(d.emoContent(s, n)), (close) => h('div', { class: 'room-plus-emoji' }, ...[...new Set([...recentEmoji(c), ...EMOJI])].map((emoji) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); close(); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); }))), (i, glyph) => send({ msgtype: 'm.text', body: glyph, [EMOJI_KEY]: i }));
+    x.pickEmoticon(c, (s, n) => send(d.emoContent(s, n)), (close) => h('div', { class: 'room-plus-emoji' }, ...[...new Set([...recentEmoji(c), ...EMOJI])].map((emoji) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); close(); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); }))), (i, glyph) => send({ msgtype: 'm.text', body: glyph, [EMOJI_KEY]: i }), async (png, size, text) => { const { c: now, r } = current(); await now.sendImage(r.id, png, size, size, txnId(), { [STICKER]: { text: text.slice(0, 20) } }); });
   };
   const open = async () => {
     const { c, r } = current();

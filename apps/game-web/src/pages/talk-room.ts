@@ -30,6 +30,7 @@ import { emoCard } from '../talk/emoticon.ts';
 import { summonCard } from '../talk/summon.ts';
 import { friendsOf, savedName, titleFor } from '../talk/friends.ts';
 import { openPerson } from '../talk/people.ts';
+import { STICKER } from '../talk/media-name.ts';
 import { moneyCaution } from '../talk/app/safety.ts';
 import { impostor, scamWords } from '../talk/guard/link.ts';
 import { held as noType, hold as setNoType, isLocked, shut } from '../talk/own-data.ts';
@@ -190,10 +191,11 @@ export function roomPage(id: string): Page {
     }), actBtn('취소', 'btn--sm btn--ghost', async () => stopPick()));
   const sorted = () => [...picked?.values() ?? []].sort((a, b) => a.m.ts - b.m.ts);
   const pickable = (room: Room, m: Msg) => !room.encrypted && !m.deleted && !m.poll && !isOnce(m);
+  const isSticker = (m: Msg) => !!m.content && STICKER in m.content;
   const picture = (c: MatrixClient, m: Msg) => {
     const old = pics.get(m.id); if (old) return old;
-    const img = h('img', { alt: '사진', width: m.image!.w, height: m.image!.h });
-    const b = h('button', { class: 'talk-img', type: 'button', 'aria-label': '사진 크게 보기' }, img);
+    const st = isSticker(m), img = h('img', { alt: st ? '스티커' : '사진', width: m.image!.w, height: m.image!.h });
+    const b = h('button', { class: `talk-img${st ? ' is-sticker' : ''}`, type: 'button', 'aria-label': '사진 크게 보기' }, img);
     let ready = false;
     const retry = mediaRetry(async () => { b.textContent = tr('사진 불러오는 중'); const data = await dataUrl(await c.image(m.image!.mxc)), end = atEnd(); img.src = data; await img.decode(); b.replaceChildren(img); b.setAttribute('aria-label', tr('사진 크게 보기')); ready = true; if (end) toEnd(); }, () => { ready = false; b.textContent = tr('사진 다시 불러오기'); b.setAttribute('aria-label', tr('사진 다시 불러오기')); });
     b.addEventListener('click', () => { if (!ready) { retry(); return; } const l = [...c.rooms.values()].find((r) => r.msgs.some((x) => x.id === m.id))?.msgs.filter((x) => x.image && !x.deleted && !isOnce(x)) ?? [m]; void import('../talk/photo-view.ts').then((v) => v.openPhotos(c, l, m.id, jump), (e) => toast(message(e), 'err')); });
@@ -416,7 +418,7 @@ export function roomPage(id: string): Page {
         continue;
       }
       // 같은 사람이 같은 분에 이어 보낸 사진은 한 말풍선에 모은다
-      const pic = (x?: { m: Msg }) => !!x && !picked && !!x.m.image && !x.m.deleted && !isOnce(x.m) && !x.m.replyTo && !sums.get(x.m.id)?.length && !sideOf.has(x.m.id) && x.m.id !== newFrom && x.m.sender === m.sender && Math.floor(x.m.ts / 60_000) === Math.floor(m.ts / 60_000);
+      const pic = (x?: { m: Msg }) => !!x && !picked && !!x.m.image && !isSticker(x.m) && !x.m.deleted && !isOnce(x.m) && !x.m.replyTo && !sums.get(x.m.id)?.length && !sideOf.has(x.m.id) && x.m.id !== newFrom && x.m.sender === m.sender && Math.floor(x.m.ts / 60_000) === Math.floor(m.ts / 60_000);
       if (pic(msgs[at]) && pic(msgs[at - 1])) continue;
       let last = at; if (pic(msgs[at])) while (pic(msgs[last + 1])) last++;
       const group = msgs.slice(at, last + 1).map((x) => x.m);

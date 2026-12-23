@@ -1,12 +1,12 @@
 /** 그림 같은 부드러운 음영과, 옷 무늬를 그리는 붓 */
 import * as THREE from 'three';
-import { DIR } from './model.ts';
+import { DIR, VER } from './model.ts';
 
 const maps = new Map<string, THREE.Texture>();
 /** 한 번 받은 그림은 다시 받지 않는다 */
 export function texture(name: string): Promise<THREE.Texture> {
   const old = maps.get(name); if (old) return Promise.resolve(old);
-  return new THREE.TextureLoader().loadAsync(`${DIR}${name}.webp`).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; maps.set(name, t); return t; });
+  return new THREE.TextureLoader().loadAsync(`${DIR}${name}.webp${VER}`).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; maps.set(name, t); return t; });
 }
 export interface Look { map?: THREE.Texture | null; tint?: string; shade?: string; /** 흑백 그림을 두 색 사이로 물들인다 */ dark?: string; rim?: number; cut?: number; clear?: boolean; skin?: boolean; both?: boolean; gloss?: string; face?: { lip: string; lipAmount: number; blush: number; stubble?: number }; cloth?: THREE.Texture; metal?: number }
 const VERT = `#include <skinning_pars_vertex>
