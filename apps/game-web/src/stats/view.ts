@@ -127,7 +127,7 @@ export function statsBox(load: (days: number) => Promise<Stat>, o: StatOpts): HT
   const go = async () => {
     const t = ++turn; root.setAttribute('aria-busy', 'true'); if (!stat) set(body, h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
     try { const s = await load(days); if (t !== turn) return; stat = { ...s, top: knownTop(s.top, (id) => !!o.titleOf?.(id)) }; draw(); }
-    catch (e) { if (t !== turn) return; const gone = [403, 404].includes((e as { status?: number }).status ?? 0); stat = null; set(head); set(body, h('section', { class: 'sheet st-empty' }, h('b', {}, gone ? '통계를 볼 수 없어요' : '통계를 불러오지 못했어요'), h('p', {}, gone ? '주인만 볼 수 있어요. 가게를 닫았거나 주인이 바뀌면 보이지 않아요.' : '잠시 후 다시 시도해 주세요.'), gone ? null : h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => void go() }, '다시 시도'))); }
+    catch (e) { if (t !== turn) return; const off = (e as { code?: string }).code === 'FEATURE_OFF', gone = !off && [403, 404].includes((e as { status?: number }).status ?? 0); stat = null; set(head); set(body, h('section', { class: 'sheet st-empty' }, h('b', {}, off ? '업데이트 중이에요' : gone ? '통계를 볼 수 없어요' : '통계를 불러오지 못했어요'), h('p', {}, off ? '조금 뒤에 다시 이용해 주세요.' : gone ? '주인만 볼 수 있어요. 가게를 닫았거나 주인이 바뀌면 보이지 않아요.' : '잠시 후 다시 시도해 주세요.'), off || gone ? null : h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => void go() }, '다시 시도'))); }
     finally { if (t === turn) root.removeAttribute('aria-busy'); }
   };
   void go(); return root;
