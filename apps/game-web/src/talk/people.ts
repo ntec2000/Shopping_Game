@@ -11,7 +11,7 @@ import { storyOwner } from './moment-data.ts';
 
 /** 프로필 홈을 연다. 이름 바꾸기, 숨기기, 차단은 오른쪽 위 관리에 있다 */
 export const openPerson = (c: MatrixClient, id: string, name: string, face?: string, back?: () => void) => void import('./profile-home.ts').then((x) => x.openHome(c, id, name, face, () => manage(c, id, name, face, back), back)).catch(() => toast('프로필을 불러오지 못했어요.', 'err'));
-/** 차단 때문에 내보냈다는 표시. 풀 때 이 표시가 있는 방만 푼다(단톡방 등에서 다른 까닭으로 내보낸 것은 그대로) */
+/** 1120판이 차단으로 내보낼 때 남긴 표시. 같은 방 사람에게 보여서 이제는 남기지 않고, 옛 표시만 풀 때 알아본다 */
 export const BLOCK_REASON = 'kkb-block';
 /** 차단하면 내 스토리·흔적 남기기 방에서도 내보내고 다시 못 들어오게 한다(서버가 막는다). 못 한 방의 수를 돌려준다 */
 export async function banFromMine(c: MatrixClient, id: string, on = true): Promise<number> {
@@ -20,8 +20,8 @@ export async function banFromMine(c: MatrixClient, id: string, on = true): Promi
     if (r.invite || !['story', 'guestbook'].includes(kindOf(r)) || storyOwner(r) !== me) continue; // 방 만든 사람: 새 방에는 content.creator가 없어 보낸 사람으로 본다
     const st = r.members[id]?.membership;
     try {
-      if (on && st !== 'ban') await c.ban(r.id, id, BLOCK_REASON);
-      else if (!on && st === 'ban') { const m = await c.call<{ reason?: unknown }>('GET', `/rooms/${encodeURIComponent(r.id)}/state/m.room.member/${encodeURIComponent(id)}`); if (m.reason === BLOCK_REASON) await c.unban(r.id, id); }
+      if (on && st !== 'ban') await c.ban(r.id, id); /* 까닭은 비워 둔다: 내 스토리·흔적 방에서 까닭 없는 내보내기는 차단 때문이다 */
+      else if (!on && st === 'ban') { const m = await c.call<{ reason?: unknown }>('GET', `/rooms/${encodeURIComponent(r.id)}/state/m.room.member/${encodeURIComponent(id)}`); if (!m.reason || m.reason === BLOCK_REASON) await c.unban(r.id, id); /* 0521판이 까닭 없이 내보낸 것도 푼다 */ }
     } catch { failed++; } // 한 방이 안 돼도 나머지는 한다
   }
   return failed;
