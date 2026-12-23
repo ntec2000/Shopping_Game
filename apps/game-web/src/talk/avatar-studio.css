@@ -19,6 +19,9 @@ html.kd .av { display: grid; grid-template: auto 42dvh auto minmax(0, 1fr) auto 
 .av__3d { cursor: grab; }
 .av__photo { width: 100%; object-fit: cover; object-position: top; } /* 낮은 화면에서도 옷이 옆에서 잘리지 않게 폭에 맞춘다 */
 .av__photo.is-low { object-position: bottom; } /* 옷을 고를 때는 아래쪽을 보여 준다 */
+.av__photo.is-full { width: auto; object-fit: contain; aspect-ratio: 9 / 16; }
+.av__scope { position: absolute; left: 10px; top: 6px; background: var(--surface); }
+.av__scope button { min-width: 52px; min-height: 38px; padding: 0 12px; }
 .av__wait { grid-area: 1 / 1; place-self: center; margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--surface); font-size: .9375rem; }
 .av__tools { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 8px; }
 .av__tools .av__ic { background: var(--surface); }
@@ -67,5 +70,7 @@ html.kd .av { display: grid; grid-template: auto 42dvh auto minmax(0, 1fr) auto 
 .av__pics--big { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 .av__pics--brows, .av__pics--eyes, .av__pics--mouth { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 .av__pics--brows .av__pic, .av__pics--eyes .av__pic, .av__pics--mouth .av__pic { aspect-ratio: 2; }
+.av__pics--body { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.av__pics--body .av__pic { aspect-ratio: 9 / 16; }
 .av__next { justify-self: stretch; }
 .av__note { margin: 0; color: var(--ink-2); font-size: .875rem; line-height: 1.5; }

@@ -30,9 +30,9 @@ test('아바타 스티커: 여러 장을 묶어도 차례와 크기가 맞고, �
 });
 test('실사 몽타주: 고를 수 있는 그림이 빠짐없이 있다', async () => {
   const { existsSync } = await import('node:fs'), P = await import('../src/talk/avatar-photo.ts'), { FACES } = await import('../src/talk/face-mix-data.ts'), has = (n: string) => assert.ok(existsSync(new URL(`../public/avatar-mix/${n}.webp`, import.meta.url)), n);
-  has('pick-glasses'); has('pick-lash'); for (const g of ['w', 'm'] as const) {
-    for (const k of ['face', 'brows', 'eyes', 'nose', 'mouth', 'hair', 'top', 'hat', 'people']) has(`pick-${g}-${k}`);
-    assert.equal(FACES[g].length, P.FACE_N); for (let i = 1; i <= P.FACE_N; i++) { has(`${g}${i}`); has(`${g}${i}b`); } P.PHOTO_TOP.forEach((_, i) => has(`${g}c${i}`)); P.PHOTO_HAIR[g].forEach((_, i) => i && has(`${g}h${i}`)); P.PHOTO_HAT[g].forEach((_, i) => i && has(`${g}t${i}`));
+  has('pick-glasses'); has('pick-lash'); for (const k of ['lug', 'ring', 'neck']) has(`pick-${k}`); for (const g of ['w', 'm'] as const) {
+    for (const k of ['face', 'brows', 'eyes', 'nose', 'mouth', 'hair', 'top', 'hat', 'people', 'body']) has(`pick-${g}-${k}`);
+    assert.equal(FACES[g].length, P.FACE_N); for (let i = 1; i <= P.FACE_N; i++) { has(`${g}${i}`); has(`${g}${i}b`); } P.PHOTO_TOP.forEach((_, i) => { has(`${g}c${i}`); const b = P.bodyOf(i, g === 'm'); assert.ok(P.PHOTO_BODY[g][b], `${g} ${i}`); }); P.PHOTO_BODY[g].forEach((_, i) => { has(`${g}f${i + 1}`); has(`${g}f${i + 1}s`); }); P.PHOTO_HAIR[g].forEach((_, i) => i && has(`${g}h${i}`)); P.PHOTO_HAT[g].forEach((_, i) => i && has(`${g}t${i}`));
     assert.equal(P.MIXES.filter((m) => m.man === (g === 'm')).length, 8);
   }
 });
@@ -40,7 +40,9 @@ test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으�
   const { blank, MIXES, safeMix } = await import('../src/talk/avatar-photo.ts');
   for (const m of MIXES) assert.deepEqual(safeMix(JSON.parse(JSON.stringify(m))), m);
   const m = { ...MIXES[9]!, moles: [1, 4], freckle: true, size: { jaw: -.5, eyeW: 1 } }; assert.deepEqual(safe({ photo: true, mix: m }).mix, m); assert.equal(safe({ photo: true }).photo, true); assert.equal(safe({}).photo, false);
-  assert.deepEqual(safeMix({ man: true, face: 99, eyes: -2, nose: 'x', moles: [77, 'a'], size: { jaw: 9, no: 1 } }), MIXES[8]); assert.deepEqual(safeMix(null), MIXES[0]);
+  const old = structuredClone(MIXES[0]!) as Partial<typeof m>; delete old.lug; delete old.ring; delete old.neck; delete old.full; delete old.body; assert.deepEqual(safeMix(old), MIXES[0]); // 전신이 생기기 전에 저장한 값
+  const whole = { ...m, full: true, body: 13, lug: 3, ring: 8, neck: 7, size: { tall: 1, build: -.5, smile: .5 } }; assert.deepEqual(safeMix(JSON.parse(JSON.stringify(whole))), whole);
+  assert.deepEqual(safeMix({ man: true, face: 99, eyes: -2, nose: 'x', moles: [77, 'a'], size: { jaw: 9, no: 1 }, body: 99, lug: -1, ring: 'x', full: 'yes' }), MIXES[8]); assert.deepEqual(safeMix(null), MIXES[0]);
   for (const man of [true, false]) assert.deepEqual(safeMix(blank(man, 5)), blank(man, 5));
 });
 test('실사 몽타주: 셀카 비율과 같은 얼굴을 고른다', async () => {

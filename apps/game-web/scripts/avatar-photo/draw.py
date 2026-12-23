@@ -1,4 +1,4 @@
-"""몽타주 아바타의 그림을 공개 그림 모델로 그린다. 순서: draw.py -> marks.mjs -> cut.py -> data.mjs -> ../avatar-photo-pick.mjs
+"""몽타주 아바타의 그림을 공개 그림 모델로 그린다. 순서: draw.py -> marks.mjs -> cut.py -> data.mjs -> body.py(전신) -> ../avatar-photo-pick.mjs
 준비: pip install torch diffusers transformers accelerate pillow numpy opencv-python-headless scipy ai-edge-litert
       https://huggingface.co/black-forest-labs/FLUX.2-klein-4B 를 MODEL 폴더에 받기 (Apache-2.0)
 쓰기: python scripts/avatar-photo/draw.py MODEL WORK      (메모리 15GB, CPU 4개에서 한 장에 1~2분, 이미 있는 그림은 건너뛴다)
@@ -197,6 +197,48 @@ HX = {
     'm': ["a short wavy side-parted hairstyle of a middle-aged man", "a voluminous two-block cut with see-through bangs"],
 }
 T = ["a plain black baseball cap", "a beige cotton bucket hat", "a charcoal ribbed knit beanie", "a cream wool beret"]
+# 전신: 첫 그림을 보여 주며 옷차림만 바꿔 그려 자세와 크기를 맞춘다. 오려 내기는 body.py
+BODY = "Full-length catalog photo from head to shoes, the whole body including both shoes inside the frame with a little empty space above the head and below the shoes. Perfectly frontal, standing upright and straight, head level, arms relaxed at the sides with both hands visible, feet slightly apart. Camera at chest height, no perspective distortion. Large softbox directly behind the camera: flat, even lighting, almost no shadow. Plain light grey paper background. Sharp focus, natural fabric texture."
+WHO = {
+    'w': "a fictional Korean woman aged 30, slim natural build, hair slicked back flat and tied out of sight behind the head, neck fully visible",
+    'm': "a fictional Korean man aged 30, slim natural build, very short neat hair, neck fully visible",
+}
+WEAR = {
+    'w': [
+        "a plain white crew-neck t-shirt, straight mid-blue jeans and white sneakers",
+        "a cream crew-neck knit sweater, beige wide-leg slacks and beige loafers",
+        "a light blue cotton shirt with the top button open, tucked into a long navy A-line skirt below the knee, and navy flat shoes",
+        "a tailored black pantsuit with a single-button blazer over a white blouse, and black low-heel pumps",
+        "an elegant short-sleeved forest green midi dress reaching mid-calf with a round neckline and a thin belt, and nude low heels",
+        "a beige belted trench coat worn closed to below the knee over a white crew-neck top, slim black trousers, black ankle boots and a small brown leather crossbody bag",
+        "a traditional Korean hanbok: a pale pink jeogori jacket with a crossed white collar and a long tied ribbon, and a full floor-length soft purple chima skirt, white flower shoes just visible",
+        "a forest green and white zip-up track jacket, matching track pants and white running shoes",
+        "a light grey hoodie, black wide jogger pants and white chunky sneakers",
+        "an indigo denim jacket over a white t-shirt, off-white straight cotton trousers and white canvas sneakers",
+        "a cream hip-length puffer jacket zipped halfway over a grey knit, black slim trousers and brown winter boots",
+        "a soft lavender buttoned cardigan over a white round-neck top, a long ivory pleated skirt and white flats",
+        "an elegant floor-length burgundy evening gown with a modest round neckline and long sleeves, and silver shoes",
+        "a red hiking windbreaker jacket, black outdoor trousers and grey hiking boots",
+    ],
+    'm': [
+        "a plain white crew-neck t-shirt, straight dark-blue jeans and white sneakers",
+        "a navy crew-neck knit sweater, grey slacks and brown leather loafers",
+        "a light blue oxford shirt with the top button open, beige chino trousers and white sneakers",
+        "a tailored charcoal suit, white shirt, slim navy tie and black leather oxford shoes",
+        "a navy casual blazer over a white t-shirt, light grey slacks and white leather sneakers",
+        "a camel wool overcoat to the knee worn open over a black turtleneck, black trousers and black chelsea boots",
+        "a traditional Korean men's hanbok: a pale sky blue jeogori jacket with a crossed white collar and a tied ribbon, loose ivory baji trousers gathered at the ankle, and black traditional shoes",
+        "a black and white zip-up track jacket, matching track pants and white running shoes",
+        "a heather grey hoodie, black jogger pants and white chunky sneakers",
+        "an indigo denim jacket over a white t-shirt, black straight trousers and white canvas sneakers",
+        "a black hip-length puffer jacket zipped halfway over a grey hoodie, dark jeans and brown winter boots",
+        "a forest green short-sleeved polo shirt, beige knee-length shorts and white sneakers",
+        "an oatmeal buttoned cardigan over a white t-shirt, brown corduroy trousers, brown suede shoes and a canvas crossbody bag",
+        "a black tuxedo with a satin lapel, white dress shirt, black bow tie and black patent shoes",
+        "a blue hiking windbreaker jacket, black outdoor trousers and grey hiking boots",
+    ],
+}
+KB = "Keep exactly the same person, face, slicked hair, visible neck, standing pose, arm and hand position, body size, framing, camera, flat lighting and plain light grey background. The whole body including both shoes stays inside the frame. Change only the outfit: "
 jobs = []
 for x, rest in (('w', W), ('m', M)):
     she, ref = 'she' if x == 'w' else 'he', f'{x}1'
@@ -207,6 +249,7 @@ for x, rest in (('w', W), ('m', M)):
         (f'{x}t{i + 1}', K + f"Now {she} wears {v}, " + ("long straight black hair falls behind the shoulders." if x == 'w' else "short black hair."), 1300 + i, ref)
         for i, v in enumerate(T if x == 'w' else T[:3])
     ]
+    jobs += [(f'{x}b{i + 1}', KB + v + '.' if i else f'{WHO[x]}, wearing {v}. {BODY}', 2000 + i + (100 if x == 'm' else 0), f'{x}b1' if i else None) for i, v in enumerate(WEAR[x])]
 os.makedirs(WORK, exist_ok=True)
 path = lambda n: f'{WORK}/{n}.png'
 jobs = sorted((j for j in jobs if not os.path.exists(path(j[0]))), key=lambda j: j[3] is not None)
@@ -218,10 +261,11 @@ if jobs:
     gc.collect()  # 글 읽는 모델과 그리는 모델을 함께 올리면 메모리가 모자란다
     p = Flux2KleinPipeline.from_pretrained(MODEL, text_encoder=None, tokenizer=None, torch_dtype=torch.bfloat16)
     for (name, _, seed, ref), e in zip(jobs, said):
+        tall = name[1] == 'b'
         im = p(
-            image=Image.open(path(ref)).convert('RGB').resize((512, 512), Image.LANCZOS) if ref else None,
+            image=Image.open(path(ref)).convert('RGB').resize((400, 720) if tall else (512, 512), Image.LANCZOS) if ref else None,
             prompt_embeds=e,
-            height=N,
+            height=1152 if tall else N,
             width=N,
             num_inference_steps=4,
             guidance_scale=1.0,
