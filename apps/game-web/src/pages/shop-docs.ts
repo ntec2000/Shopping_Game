@@ -37,7 +37,7 @@ export async function docsSection(c: MatrixClient, room: string, name: string): 
     let st: State; try { st = await api.raw<State>('GET', `/v1/shop-docs?shopId=${encodeURIComponent(sid)}`); } catch { set(box, h('h2', { id: 'sd-h' }, '사업자등록증'), h('p', { class: 'muted' }, '지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.')); return; }
     const { checkedDays: cd, uncheckedDays: ud } = st.retention;
     const why = h('p', { class: 'muted' }, tr('가게 확인에만 써요. 암호화해 보관하고, 운영자가 확인한 날부터 {0}일, 확인하지 않으면 올린 날부터 {1}일 뒤 지워요. 언제든 직접 지울 수 있어요.').replace('{0}', String(cd)).replace('{1}', String(ud)));
-    const agree = h('input', { type: 'checkbox', id: 'sd-ok' }) as HTMLInputElement, file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'sr-only', id: 'sd-file' }) as HTMLInputElement;
+    const agree = h('input', { type: 'checkbox', id: 'sd-ok' }) as HTMLInputElement, file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, id: 'sd-file' }) as HTMLInputElement;
     file.onchange = async () => { const f = file.files?.[0]; file.value = ''; if (!f) return;
       if (!agree.checked) { toast('보관 기간과 쓰는 곳을 읽고 동의해 주세요.', 'err'); return; }
       try { const photo = await shrink(f); await api.raw('POST', '/v1/shop-docs', { shopId: sid, photo, consent: true }); toast('등록증을 올렸어요. 운영자가 확인하면 여기에 표시돼요.'); await draw(); }

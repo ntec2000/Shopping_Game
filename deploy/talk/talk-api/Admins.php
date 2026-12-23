@@ -167,7 +167,7 @@ final class Admins
 
     /** 현황: 톡 서버가 아는 숫자에 최근 7일 가입, 오늘 쓴 사람, AI 사용, 신고 처리 상태를 더한다 */
     /**
-     * 사업자등록증 보기 서명표: 이 관리자, 이 사진 하나, 60초. 쇼핑 서버가 같은 비밀값(talkAdmin.secret)으로 확인하고 한 번만 받는다.
+     * 사업자등록증 서명표: 이 관리자, 이 사진 하나, 할 일 하나(보기·확인·지우기), 60초. 쇼핑 서버가 같은 비밀값(talkAdmin.secret)으로 확인하고 한 번만 받는다.
      * 2단계 인증을 켜고 이번 로그인에서 숫자를 맞힌 관리자만 받는다.
      */
     private function shopDocTicket(array $q, string $me, string $two, int $now): array
@@ -177,7 +177,9 @@ final class Admins
         if (strlen($secret) < 32) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
         $doc = $q['doc'] ?? null;
         if (!is_string($doc) || preg_match('/^[a-f0-9]{32}$/D', $doc) !== 1) return [422, self::err('BAD_DOC', '등록증 번호를 확인해 주세요')];
-        $payload = rtrim(strtr(base64_encode((string) json_encode(['a' => $me, 'd' => $doc, 'e' => $now + 60, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '=');
+        $act = $q['act'] ?? 'view'; // 할 일까지 묶어 보기 표로 지우지 못하게
+        if (!in_array($act, ['view', 'check', 'remove'], true)) return [422, self::err('BAD_ACT', '할 일을 확인해 주세요')];
+        $payload = rtrim(strtr(base64_encode((string) json_encode(['a' => $me, 'd' => $doc, 'w' => $act, 'e' => $now + 60, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '=');
         return [200, ['ticket' => $payload . '.' . hash_hmac('sha256', "shopdoc-ticket\n" . $payload, $secret)]];
     }
 
