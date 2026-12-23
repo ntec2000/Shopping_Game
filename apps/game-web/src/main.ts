@@ -11,7 +11,7 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, prefersReducedMotion, toast, tr } from './ui/dom.ts';
-import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage, refIn, holdRef, heldRef } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { inApp } from './ui/app-shell.ts';
 import { offerSetup } from './ui/install.ts';
@@ -211,6 +211,7 @@ async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
   const code = TALK ? inviteIn(location.hash) : ''; if (code) holdInvite(code);
+  const ref = refIn(location.hash); if (ref) holdRef(ref);
   talk?.restore();
   const next = stage(); if (TALK && next !== 'open') holdAdd(location.hash); // 로그인 전에 받은 친구 링크는 가입 뒤에 쓴다
   gate.locked = next !== 'open';
@@ -225,6 +226,7 @@ async function navigate() {
     renderShell(root, { ...current, el: h('main', { class: 'gate' }, current.el), immersive: true }, '');
   } else {
     if (opened && !code && heldInvite()) history.replaceState(history.state, '', '#/join'); // 초대 링크로 와서 로그인이나 가입을 마쳤다
+    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) void x.claimRef(); }).catch(() => {}); // 환영 포인트, 추천 링크로 가입했으면 두 사람에게 초대 포인트
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
     const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;
@@ -242,6 +244,7 @@ if (TALK) window.addEventListener('kkb-talk', () => {
   if (at === 'login' && talk?.client) void Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]).then(go); else go();
 });
 { // 앱 안 브라우저에서 바깥 브라우저로 넘어오며 실어 온 초대 코드
+  const u0 = new URL(location.href), rf = refIn(u0.search); if (u0.searchParams.has('kkb_ref')) { if (rf) holdRef(rf); u0.searchParams.delete('kkb_ref'); history.replaceState(history.state, '', u0.pathname + u0.search + u0.hash); }
   const u = new URL(location.href), inv = u.searchParams.get('kkb_inv');
   if (inv !== null) { if (/^[A-Za-z0-9-]{8,12}$/.test(inv)) holdInvite(inv); u.searchParams.delete('kkb_inv'); history.replaceState(history.state, '', u.pathname + u.search + (u.hash || (inv ? '#/join' : ''))); }
 }

@@ -2,6 +2,7 @@
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { heldInvite, holdInvite } from '../ui/access-gate.ts';
+import { myRef, withRef } from '../ui/referral.ts';
 import { befriend } from './friends.ts';
 import { KitError } from './kit/errors.ts';
 import { openModal } from '../ui/modal.ts';
@@ -26,7 +27,7 @@ export const joinedPeople = (c: MatrixClient) => invite<{ people?: unknown }>(c,
 const show = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 /** 연락처 초대 한 번에 쓰는 가입 링크: 보낼 때마다 한 사람용 코드(7일)를 만든다. 코드는 # 뒤라 서버 기록에 남지 않는다. 못 만들면 앱 주소만 */
 export async function onceLink(c: MatrixClient): Promise<string> {
-  try { const { code } = await invite<{ code: string }>(c, { do: 'make', room: null, max: 1, days: 7, once: true }); return inviteUrl(code); }
+  try { const { code } = await invite<{ code: string }>(c, { do: 'make', room: null, max: 1, days: 7, once: true }); return withRef(inviteUrl(code), await myRef()); }
   catch { return `${location.origin}${location.pathname}`; } // 못 만들면 앱 주소만(회원 아이디는 글에 넣지 않는다)
 }
 export const inviteUrl = (code: string) => `${location.origin}${location.pathname}#/join?c=${code}`;
@@ -67,9 +68,9 @@ export function codeBox(c: MatrixClient, rooms: readonly Room[], admin: boolean)
   const room = h('select', { class: 'inp' }, opt('', '방 없이 가입만'), ...rooms.map((r) => opt(r.id, raw(roomTitle(r, me)))));
   const max = h('select', { class: 'inp' }, ...[1, 10, 50, 300, 1000, 2000].map((n) => opt(n, `${n}명`))), days = h('select', { class: 'inp' }, ...[1, 7, 30].map((n) => opt(n, `${n}일`)));
   max.value = '50'; days.value = '7'; if (admin && rooms[0]) room.value = rooms[0].id;
-  const list = h('ul', { class: 'gd-devices' }), box = h('div', { class: 'inv-box' });
+  const list = h('ul', { class: 'gd-devices' }), box = h('div', { class: 'inv-box' }); let ref = ''; void myRef().then((x) => { ref = x; void load(); });
   const row = (x: Code) => {
-    const url = inviteUrl(x.code), r = x.room ? c.rooms.get(x.room) : null;
+    const url = withRef(inviteUrl(x.code), ref), r = x.room ? c.rooms.get(x.room) : null;
     return h('li', { class: 'adm-row' }, h('b', { class: 'inv-code num' }, raw(show(x.code))),
       h('small', {}, raw([x.room ? r ? roomTitle(r, me) : tr('내가 없는 방') : tr('방 없이 가입만'), tr('{0}명 중 {1}명 들어옴').replace('{0}', String(x.max)).replace('{1}', String(x.used)), tr('{0}까지').replace('{0}', new Date(x.until * 1000).toLocaleDateString(locale()))].join(' · '))),
       x.joins ? null : h('small', {}, '이미 가입한 사람만 쓸 수 있어요'),
