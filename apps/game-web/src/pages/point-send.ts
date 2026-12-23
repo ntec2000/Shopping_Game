@@ -46,7 +46,7 @@ export function pointSendPage(): Page {
     set(el, h('section', { class: 'sheet xc__hero' },
       h('p', { class: 'xc__pts num' }, h('span', {}, '내 포인트'), h('b', {}, `${fmtNum(x.points)}P`)),
       h('p', { class: 'xc__pts num ps__ex' }, h('span', {}, '바꿀 수 있는 포인트'), h('b', {}, `${fmtNum(x.exchangeable)}P`)),
-      h('p', { class: 'muted' }, '게임 결과, 포인트 봉투, 다른 기기에서 합친 포인트는 할인권으로 바꿀 수 없어요.')), body,
+      h('p', { class: 'muted' }, '출석, 가입·친구 초대, 가게 스탬프, 광고 확인, 영상 끝까지 보기로 받은 포인트만 바꿀 수 있어요. 게임·미션·활동·봉투로 받은 포인트는 바꿀 수 없어요.')), body,
       x.items.length ? h('section', { class: 'sheet' }, h('h2', {}, '보낸 기록'), h('ul', { class: 'cbox ps__list' }, ...x.items.map(item))) : null);
   };
   const load = async () => { try { await loadFeatures(); if (!featureOn('apppoints')) { set(el, h('p', { class: 'muted' }, '업데이트 중이에요. 모은 포인트는 그대로 있어요.')); return; } draw(await api.raw<PointApp>('GET', '/v1/points/app')); } catch { set(el, retryView(load)); } };

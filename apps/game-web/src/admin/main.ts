@@ -720,9 +720,9 @@ async function appSends(box: HTMLElement) {
     act(b, async () => { if (!why.value.trim()) { toast('까까바와 확인한 내용을 적어 주세요', true); return; } await req('POST', `app-sends/${x.id}/return`, { reason: why.value.trim() }); toast('돌려줬어요'); box.replaceChildren(); await appSends(box); });
     return h('span', {}, why, b);
   };
-  box.append(h('p', { class: 'ad-sub' }, `오늘 ${won(r.today)}P를 보냈어요. 하루 넘게 받는 중: ${r.stale}건. 돌려주기는 기한(7일)에서 하루 더 지난 것만, 까까바와 확인한 뒤에 해요.`),
+  box.append(h('p', { class: 'ad-sub' }, `오늘 ${won(r.today)}P를 보냈어요. 하루 넘게 받는 중: ${r.stale}건. 둘 다 나감(돌려준 뒤 발급됨): ${r.both}건 — 까까바와 할인권 무효를 정리해 주세요. 돌려주기는 기한(7일)에서 하루 더 지난 것만, 까까바와 확인한 뒤에 해요.`),
     table(['보낸 시각', '장수', '포인트', '상태', '까까바가 가져감', '기한', '회원(해시)', ''], (r.items as J[]).map((x) => [at(x.at), `${x.vouchers}장`, won(x.points) + 'P',
-      SEND_ST[x.status] + (x.cancelling ? ' (취소 부탁)' : ''), x.pulled ? '예' : '아니요', at(x.expiresAt), h('code', {}, x.member), back(x)]), '보낸 기록이 없어요'));
+      SEND_ST[x.status] + (x.cancelling ? ' (취소 부탁)' : '') + (x.both ? ' · 둘 다 나감' : ''), x.pulled ? '예' : '아니요', at(x.expiresAt), h('code', {}, x.member), back(x)]), '보낸 기록이 없어요'));
 }
 
 // ───────── 변경 기록 ─────────
