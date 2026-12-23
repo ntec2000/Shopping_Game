@@ -244,7 +244,7 @@ export function roomPage(id: string): Page {
       }) : null,
       room.encrypted || m.poll || isOnce(m) ? null : menuRow('전달', async () => { box.close(); openForward(c, m); }),
       room.encrypted || isOnce(m) || !mayState(room, c.session.userId, 'm.room.pinned_events') ? null : menuRow(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', async () => { box.close(); if (room.pinned.includes(m.id)) await c.setPinned(room.id, unpin(room.pinned, m.id)); else plus?.pinDialog(c, room, m); }),
-      m.image || m.file || m.poll || isOnce(m) || m.body.length > 2000 || ['other', toLang()].includes(guessLang(m.body)) || !canTranslateHere() ? null : menuRow('번역', async () => {
+      m.image || m.file || m.poll || isOnce(m) || m.body.length > 2000 || ['other', toLang()].includes(guessLang(m.body)) ? null : !canTranslateHere() ? menuRow('번역', async () => { box.close(); toast('이 브라우저에는 기기 안 번역기가 없어 번역할 수 없어요. 최신 Chrome에서 쓸 수 있어요.'); }) : menuRow('번역', async () => {
         let told = false; const show = (text: string, note: string) => { box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, raw(m.body)), h('p', { class: 'talk-ai' }, raw(text)), h('p', { class: 'muted' }, note)), { label: '번역' }); };
         // 기기 안 번역을 먼저 쓴다: 대화 글이 이 기기 밖으로 나가지 않는다. 처음에는 브라우저가 언어 팩을 받는다
         const here = canTranslateHere() ? await translateHere(m.body, guessLang(m.body), toLang(), () => { if (!told) { told = true; toast('번역할 언어 팩을 받고 있어요. 잠시만 기다려 주세요.'); } }).catch(() => null) : null;
