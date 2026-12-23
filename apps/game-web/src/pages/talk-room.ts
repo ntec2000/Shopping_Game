@@ -145,8 +145,8 @@ export function roomPage(id: string): Page {
   // 방은 언제나 맨 아래(마지막 글)에서 연다. 안 읽은 글이 한 화면을 넘으면 위에 이 단추로 안 읽은 첫 글에 갈 수 있다
   const jumpNew = h('button', { class: 'talk-jump-new', type: 'button', hidden: true, onclick: () => { jumpNew.hidden = true; stick = false; log.querySelector('.talk-new')?.scrollIntoView({ block: 'start' }); } }, '안 읽은 글 보기');
   const keepEnd = () => { if (stick) toEnd(); };
-  let lastTop = 0; // 늦게 온 scroll 이벤트를 위로 올린 것으로 잘못 보지 않게: 맨 아래면 붙고, 앞보다 위로 갔을 때만 풀린다
-  log.addEventListener('scroll', () => { const t = log.scrollTop; if (atEnd()) stick = true; else if (t < lastTop - 2) stick = false; lastTop = t; if (!jumpNew.hidden && (log.querySelector('.talk-new')?.getBoundingClientRect().top ?? -1) >= log.getBoundingClientRect().top) jumpNew.hidden = true; }, { passive: true }); // 안 읽은 첫 글이 보이면 단추를 접는다
+  let lastTop = 0; // 늦게 온 scroll 이벤트를 위로 올린 것으로 잘못 보지 않게: 맨 아래면 붙고, 앞보다 조금이라도 위로 갔을 때 풀린다
+  log.addEventListener('scroll', () => { const t = log.scrollTop; if (atEnd()) stick = true; else if (t < lastTop) stick = false; lastTop = t; if (!jumpNew.hidden && (log.querySelector('.talk-new')?.getBoundingClientRect().top ?? -1) >= log.getBoundingClientRect().top) jumpNew.hidden = true; }, { passive: true }); // 안 읽은 첫 글이 보이면 단추를 접는다
   for (const t of ['load', 'loadedmetadata']) log.addEventListener(t, keepEnd, true);
   const sized = new ResizeObserver(keepEnd); sized.observe(log);
   // 위쪽 대화를 보고 있을 때 맨 아래로 가는 단추. 그 사이 온 글 수도 보여 준다

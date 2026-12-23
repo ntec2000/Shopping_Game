@@ -3,10 +3,10 @@ import { h, toast, tr } from '../ui/dom.ts';
 import { api } from '../api/index.ts';
 import { actBtn } from '../talk/session.ts';
 
-type Key = 'daily.caps.activity' | 'daily.total' | 'daily.caps.ctxad' | 'welcome.points' | 'invite.points' | 'invite.max' | 'referral.points' | 'referral.slots' | 'referral.secondDays' | 'referral.minDays' | 'referral.perDay' | 'todayGames.min' | 'todayGames.max' | 'todayGames.count';
-interface View { values: Record<Key, number | null>; keys: Record<Key, { min: number; max: number; none: boolean }> }
+type Key = 'daily.caps.activity' | 'daily.total' | 'daily.caps.ctxad' | 'welcome.points' | 'invite.points' | 'invite.max' | 'referral.points' | 'referral.slots' | 'referral.secondDays' | 'referral.minDays' | 'referral.perDay' | 'todayGames.min' | 'todayGames.max' | 'todayGames.count' | 'kkbcoupon.rate' | 'kkbcoupon.dayPoints' | 'kkbcoupon.monthPoints' | 'kkbcoupon.allDayPoints';
+interface View { values: Record<Key, number | null>; keys: Record<Key, { min: number; max: number; none: boolean; step?: number }> }
 const ROWS: [Key, string, string][] = [
-  ['daily.caps.activity', '활동 포인트 하루 한도', '톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트'],
+  ['daily.caps.activity', '활동 포인트 하루 한도', '톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요'],
   ['daily.total', '하루 전체 한도', '모든 포인트를 합친 하루 최대(환영·초대·출석은 따로)'],
   ['daily.caps.ctxad', '대화 속 광고 하루 한도', '광고를 보고 받는 포인트. 활동 한도와 따로 세요'],
   ['welcome.points', '가입 환영 포인트', '가입한 사람에게 한 번(스위치를 켜야 줘요)'],
@@ -20,6 +20,10 @@ const ROWS: [Key, string, string][] = [
   ['todayGames.min', '게임 포인트 최소', '날마다 게임마다 최소~최대 사이에서 새로 정해요'],
   ['todayGames.max', '게임 포인트 최대', '오늘의 게임은 최대 값을 받아요'],
   ['todayGames.count', '오늘의 게임 수', '날마다 최대 포인트를 받는 게임 수'],
+  ['kkbcoupon.rate', '1,000원 할인권 한 장의 포인트', '까까바 할인권으로 바꿀 때. 처음 값 1,000P'],
+  ['kkbcoupon.dayPoints', '할인권 교환 하루 한도(한 사람)', '한 사람이 하루에 할인권으로 바꿀 수 있는 포인트. 10,000P 단위로 골라요'],
+  ['kkbcoupon.monthPoints', '할인권 교환 한 달 한도(한 사람)', '한 사람이 한 달에 바꿀 수 있는 포인트. 0은 한 달 한도 없음'],
+  ['kkbcoupon.allDayPoints', '할인권 교환 하루 전체 한도', '모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음'],
 ];
 
 export function pointsSheet(owner: boolean): HTMLElement {
@@ -27,7 +31,9 @@ export function pointsSheet(owner: boolean): HTMLElement {
   void api.raw<View>('GET', '/v1/mall/review/points-policy').then((v) => {
     const inputs = ROWS.filter(([k]) => v.keys[k]).map(([k, name, help]) => {
       const spec = v.keys[k], cur = v.values[k];
-      const num = h('input', { class: 'inp num', type: 'number', inputmode: 'numeric', min: spec.min, max: spec.max, step: 1, value: cur === null ? '' : String(cur), disabled: !owner || cur === null, 'aria-label': name }) as HTMLInputElement;
+      const step = spec.step ?? 0, num = step // 1만 단위 한도는 고르기만(사용자 12-23: 10,000P~100,000P)
+        ? h('select', { class: 'inp', disabled: !owner, 'aria-label': name }, ...Array.from({ length: Math.floor((spec.max - spec.min) / step) + 1 }, (_, i) => spec.min + i * step).map((n) => h('option', { value: String(n), selected: n === cur }, `${n.toLocaleString('ko-KR')}P`))) as HTMLSelectElement
+        : h('input', { class: 'inp num', type: 'number', inputmode: 'numeric', min: spec.min, max: spec.max, step: 1, value: cur === null ? '' : String(cur), disabled: !owner || cur === null, 'aria-label': name }) as HTMLInputElement;
       const none = spec.none ? h('input', { type: 'checkbox', checked: cur === null, disabled: !owner }) as HTMLInputElement : null;
       none?.addEventListener('change', () => { num.disabled = none.checked; });
       return { k, name, num, none, row: h('div', { class: 'field' }, h('b', {}, name), h('small', { class: 'muted' }, help), h('div', { class: 'inv-two' }, num, none ? h('label', {}, none, ' 한도 없음') : null)) };
