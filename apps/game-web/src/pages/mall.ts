@@ -101,6 +101,15 @@ function couponList(s: Shop, mine: readonly string[]) {
 }
 export const shopHead = (s: Shop, mine: readonly string[]) => h('section', { class: 'ml-shop' }, s.cover ? h('img', { class: 'ml-cover', src: photoSrc(s.cover), alt: '' }) : null, h('div', { class: 'ml-who' }, s.logo ? h('img', { src: photoSrc(s.logo), alt: '' }) : null, h('div', {}, h('h2', {}, raw(s.name)), h('p', {}, raw(s.intro)))), s.notice ? h('p', { class: 'ml-say' }, raw(s.notice)) : null, h('small', {}, `${hm(s.open)}부터 ${hm(s.close)}까지`, s.offDays.length ? ` · ${s.offDays.map((d) => DAYS[d]).join(', ')}요일 쉼` : ''), couponList(s, mine));
 
+/** 매장 톡: '톡 문의 받기'를 켠 가게의 판매자와 가게 문의 방을 열고 상품 카드를 먼저 보낸다. 판매자 아이디는 서버가 준다 */
+async function talkShop(shop: Shop, p: Product) {
+  const x = await api.raw<{ mx: string; name: string; ticket: string }>('GET', `/v1/mall/shops/${encodeURIComponent(shop.id)}/talk`), t = await import('../talk/session.ts'), c = t.client;
+  if (!c) throw new Error(tr('톡에 로그인한 뒤 다시 눌러 주세요.'));
+  if (x.mx === c.session.userId) throw new Error(tr('내 가게예요.'));
+  const r = await (await import('./shops.ts')).shopRoom(c, { id: `mall:${shop.id}`, name: x.name, face: '', owner: x.mx, ticket: x.ticket }), price = p.sale || p.price;
+  await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `[${tr('구매 문의')}] ${p.name} ${fmtWon(price)}\n${x.name} ${location.origin}${location.pathname}#/mall/i/${encodeURIComponent(p.id)}`, 'com.kkakkabatalk.ask': { shop: `mall:${shop.id}`, item: p.id, price, kind: 'buy' } }, t.txnId());
+  location.hash = t.roomHref(r.id);
+}
 export function mallItemPage(id: string): Page {
   const el = h('div', { class: 'ml' }), page: Page = { el, title: '상품' };
   async function load() {
@@ -125,7 +134,7 @@ export function mallItemPage(id: string): Page {
       h('section', { class: 'ml-buy' }, ...selects, h('div', { class: 'ml-qty' }, step(-1, '하나 빼기', '−'), n, step(1, '하나 더하기', '+'), left, sum)),
       h('section', {}, h('h2', {}, '상세 설명'), body, more), p.facts.length ? h('section', {}, h('h2', {}, '상품 정보'), h('table', { class: 'pb-table' }, h('tbody', {}, ...p.facts.map(([a, b]) => h('tr', {}, h('th', { scope: 'row' }, raw(a)), h('td', {}, raw(b))))))) : null,
       h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `후기 ${d.reviews.length}`), d.canReview ? review : null), d.reviews.length ? h('ul', { class: 'ml-says' }, ...d.reviews.map((r) => h('li', {}, h('p', {}, stars(r.stars), ' ', raw(r.name), ' ', h('small', {}, day(r.at))), h('p', {}, raw(r.text)), reviewTools(p.id, r), r.photos?.length ? h('div', { class: 'pe-thumbs' }, ...r.photos.map((s, i) => h('button', { type: 'button', 'aria-label': `후기 사진 ${i + 1} 크게 보기`, onclick: () => openModal(h('img', { class: 'ml-big', src: photoSrc(s), alt: '후기 사진' }), { label: '후기 사진' }) }, h('img', { src: photoSrc(s), alt: '', loading: 'lazy' })))) : null))) : h('p', { class: 'muted' }, '아직 후기가 없어요. 물건을 찾아간 사람만 쓸 수 있어요.')),
-      h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `문의 ${d.asks.length}`), btn('문의하기', 'btn--ghost', ask)), h('ul', { class: 'ml-says' }, ...d.asks.map((a) => h('li', {}, h('p', {}, raw(a.name), ' ', h('small', {}, day(a.at))), h('p', {}, a.secret && !a.mine ? '가게 주인만 볼 수 있는 문의예요.' : raw(a.text)), a.answer && (!a.secret || a.mine) ? h('p', { class: 'ml-ans' }, raw(a.answer)) : null)))),
+      h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `문의 ${d.asks.length}`), featureOn('shoptalk') && shop.talkAsk ? btn('톡 문의', '', async () => { told('shop', shop.id, 'talk'); await talkShop(shop, p); }) : null, btn('문의하기', 'btn--ghost', ask)), h('ul', { class: 'ml-says' }, ...d.asks.map((a) => h('li', {}, h('p', {}, raw(a.name), ' ', h('small', {}, day(a.at))), h('p', {}, a.secret && !a.mine ? '가게 주인만 볼 수 있는 문의예요.' : raw(a.text)), a.answer && (!a.secret || a.mine) ? h('p', { class: 'ml-ans' }, raw(a.answer)) : null)))),
       h('section', {}, h('h2', {}, '파는 곳'), h('dl', { class: 'ml-law' }, ...law.filter(([k, v]) => v && (!personal || k === '상호' || k === '판매자')).flatMap(([a, v]) => [h('dt', {}, a), h('dd', {}, raw(v))])), h('p', { class: 'muted' }, '까까바톡은 거래 당사자가 아니에요. 상품과 환불은 가게가 책임져요.'), personal ? h('p', { class: 'muted' }, '개인 판매자에게는 사업자에게 적용되는 소비자 보호가 적용되지 않을 수 있어요.') : null),
       ...related(p, f, now),
       h('div', { class: 'ml-act' }, share, btn('담기', 'btn--ghost', () => buy(false), { disabled: stockOf(p) < 1 }), btn(stockOf(p) < 1 ? '품절' : '바로 주문', '', () => buy(true), { disabled: stockOf(p) < 1 }))); draw();

@@ -524,12 +524,13 @@ export class MatrixClient {
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: DM })).room_id;
   }
   /** 매장 톡: 가게(쇼핑몰 가게는 mall:아이디)마다 따로 여는 문의 방. 이름이 있어 개인 1:1 방과 섞이지 않고, 가게 표시는 shop-chat.ts가 주인을 확인한 뒤에만 한다 */
-  async openShopChat(shop: { id: string; name: string; face: string; owner: string }): Promise<string> {
+  async openShopChat(shop: { id: string; name: string; face: string; owner: string; ticket?: string }): Promise<string> {
     const me = this.session.userId, live = (r: Room, u: string) => r.members[u]?.membership === 'join' || r.members[u]?.membership === 'invite';
     const found = [...this.rooms.values()].find((r) => kindOf(r) === 'shopchat' && str(stateOf(r, SHOPCHAT).shop) === shop.id && r.members[me]?.membership === 'join' && live(r, shop.owner));
+    if (found && shop.ticket && str(stateOf(found, SHOPCHAT).ticket) !== shop.ticket) await this.setState(found.id, SHOPCHAT, { shop: shop.id, ticket: shop.ticket }); // 예전 방은 새 서명표로 바꿔 둔다
     if (found) return found.id;
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name: shop.name.slice(0, 40), invite: [shop.owner], creation_content: { [KIND]: 'shopchat' },
-      initial_state: [{ type: SHOPCHAT, state_key: '', content: { shop: shop.id } }, ...(shop.face ? [{ type: 'm.room.avatar', state_key: '', content: { url: shop.face } }] : [])], power_level_content_override: DM })).room_id;
+      initial_state: [{ type: SHOPCHAT, state_key: '', content: { shop: shop.id, ...(shop.ticket && { ticket: shop.ticket }) } }, ...(shop.face ? [{ type: 'm.room.avatar', state_key: '', content: { url: shop.face } }] : [])], power_level_content_override: DM })).room_id;
   }
   /** 방장이 받아 줘야 들어가는 방에 신청한다 */
   knock(id: string) { return this.call('POST', `/knock/${encodeURIComponent(id)}`, {}); }

@@ -171,7 +171,7 @@ export function checkCode(c: MatrixClient) {
 /* ── 손님 ── */
 /** 주문을 적고 카드를 보낸다. 글을 못 보내면 적은 것도 되돌린다 */
 /** 매장 톡: 가게마다 따로 여는 문의 방(사장님 개인 1:1 방이 아니라). 예약·견적·문의 카드도 여기에 붙는다 */
-export async function shopRoom(c: MatrixClient, v: Pick<View, 'id' | 'name' | 'face' | 'owner'>) {
+export async function shopRoom(c: MatrixClient, v: Pick<View, 'id' | 'name' | 'face' | 'owner'> & { ticket?: string }) {
   const id = await c.openShopChat(v);
   for (let i = 0; i < 80; i++) { const r = c.rooms.get(id); if (r && r.members[c.session.userId]?.membership === 'join') return r; await new Promise((ok) => setTimeout(ok, 100)); }
   throw new KitError('wait', '가게와의 대화방이 준비된 뒤 다시 시도해 주세요.');

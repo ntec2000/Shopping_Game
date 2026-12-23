@@ -4,42 +4,50 @@
  * 확인하지 못한 것(연결 끊김)과 맞지 않는 것(가짜)은 따로 보인다.
  */
 import { kindOf, SHOPCHAT, stateOf, type MatrixClient, type Room } from './matrix.ts';
-import { api } from '../api/index.ts';
+import { api, ApiFailure } from '../api/index.ts';
 import { tr } from '../ui/dom.ts';
 
 export type Verdict = 'ok' | 'fake' | 'check' | 'off';
-interface Seen { v: Verdict; name: string; face: string }
+/** mall: 운영자가 승인한 쇼핑몰 가게. 톡 가게는 누구나 아무 이름으로 열 수 있어 '연 사람이 맞다'까지만 말한다 */
+interface Seen { v: Verdict; name: string; face: string; mall: boolean }
 export const isShopChat = (r: Room) => kindOf(r) === 'shopchat';
-export const shopIdOf = (r: Room) => { const v = stateOf(r, SHOPCHAT).shop; return typeof v === 'string' ? v : ''; };
+const str = (v: unknown) => typeof v === 'string' ? v : '';
+export const shopIdOf = (r: Room) => str(stateOf(r, SHOPCHAT).shop);
 const live = (r: Room) => Object.entries(r.members).filter(([, m]) => m.membership === 'join' || m.membership === 'invite').map(([id]) => id);
 /** 문의 방은 손님이 만든다. 그러니 만든 사람이 아닌 쪽이 사장님이다 */
 export const ownerSide = (r: Room, me: string) => r.state.get('m.room.create|')?.sender !== me;
 
 async function judge(c: MatrixClient, r: Room): Promise<Seen> {
-  const maker = r.state.get('m.room.create|')?.sender ?? '', people = live(r), id = shopIdOf(r), no: Seen = { v: 'fake', name: '', face: '' };
+  const maker = r.state.get('m.room.create|')?.sender ?? '', people = live(r), id = shopIdOf(r), mall = id.startsWith('mall:'), no: Seen = { v: 'fake', name: '', face: '', mall };
   if (people.length !== 2 || !people.includes(maker) || !id) return no; // 셋째 사람이 들어온 방은 가게로 보이지 않는다
   const owner = people.find((u) => u !== maker)!;
-  if (id.startsWith('mall:')) {
-    // 판매자가 '톡 문의 받기'를 끈 뒤에도 하던 방의 상대가 맞는지는 확인한다(새 문의만 막힌다)
-    const x = await api.raw<{ match: boolean; on: boolean; name: string; logo: string }>('POST', `/v1/mall/shops/${encodeURIComponent(id.slice(5))}/talk/check`, { mx: owner });
-    return { v: !x.match ? 'fake' : x.on ? 'ok' : 'off', name: x.name, face: x.logo };
+  if (mall) {
+    // 서버가 방을 열 때 준 서명표가 있어야 확인해 준다. 문의를 끈 뒤에도 하던 방의 상대는 확인된다(새 문의만 막힌다)
+    const ticket = str(stateOf(r, SHOPCHAT).ticket); if (!ticket) return no;
+    try {
+      const x = await api.raw<{ match: boolean; on: boolean; name: string; logo: string }>('POST', `/v1/mall/shops/${encodeURIComponent(id.slice(5))}/talk/check`, { mx: owner, buyer: maker, ticket });
+      return { v: !x.match ? 'fake' : x.on ? 'ok' : 'off', name: x.name, face: x.logo, mall };
+    } catch (e) { if (e instanceof ApiFailure && e.status === 404) return no; throw e; } // 없는 가게·맞지 않는 표는 가짜로 기억한다
   }
   const shop = await (await import('../pages/shops.ts')).loadShop(c, id);
-  return shop && shop.view.owner === owner ? { v: 'ok', name: shop.view.name, face: shop.view.face } : no;
+  return shop && shop.view.owner === owner ? { v: 'ok', name: shop.view.name, face: shop.view.face, mall } : no;
 }
 
-const known = new Map<string, Seen>(), busy = new Set<string>();
-/** 방을 그릴 때 부른다. 아직 모르면 '확인하는 중'을 돌려주고, 알게 되면 again()으로 다시 그린다 */
+const known = new Map<string, Seen & { until?: number }>(), busy = new Set<string>(), RETRY_MS = 5 * 60_000;
+/** 방을 그릴 때 부른다. 아직 모르면 '확인하는 중'을 돌려주고, 알게 되면 again()으로 다시 그린다.
+ *  연결 끊김·한도 초과는 5분 뒤에만 다시 묻는다(다시 그릴 때마다 묻지 않게) */
 export function verdict(c: MatrixClient, r: Room, again: () => void): Seen {
   const k = `${r.id}|${live(r).sort().join(',')}`, had = known.get(k);
-  if (had && had.v !== 'check') return had;
+  if (had && (had.v !== 'check' || Date.now() < (had.until ?? 0))) return had;
   if (!busy.has(k)) {
     busy.add(k);
-    void judge(c, r).then((x) => { known.set(k, x); if (x.v === 'ok') void wearShop(c, r, x); again(); }, () => { known.set(k, { v: 'check', name: '', face: '' }); })
+    void judge(c, r).then((x) => { known.set(k, x); if (x.v === 'ok') void wearShop(c, r, x); again(); }, () => { known.set(k, { v: 'check', name: '', face: '', mall: false, until: Date.now() + RETRY_MS }); })
       .finally(() => busy.delete(k));
   }
-  return had ?? { v: 'check', name: '', face: '' };
+  return had ?? { v: 'check', name: '', face: '', mall: false };
 }
+/** 대화 목록의 '매장 톡' 표시는 확인된 방에만 */
+export const shopVerified = (c: MatrixClient, r: Room, again: () => void) => ['ok', 'off'].includes(verdict(c, r, again).v);
 
 /** 사장님 쪽: 이 방에서만 내 이름과 사진을 가게 것으로 둔다(다른 방의 내 이름은 그대로). 휴대폰 알림도 방 안 이름을 쓴다 */
 const worn = new Set<string>();
@@ -60,5 +68,5 @@ export function shopTitle(c: MatrixClient, r: Room): string {
 export function shopLine(c: MatrixClient, r: Room, again: () => void): string {
   const x = verdict(c, r, again), off = tr('지금은 톡 문의를 받지 않아요'), wait = tr('가게 확인하는 중');
   if (ownerSide(r, c.session.userId)) return x.v === 'ok' ? tr('{0}(가게)로 답하고 있어요 · 톡 아이디는 손님이 알 수도 있어요').replace('{0}', x.name) : x.v === 'check' ? wait : x.v === 'off' ? off : tr('가게 확인 안 됨');
-  return x.v === 'ok' ? tr('가게 확인됨') : x.v === 'check' ? wait : x.v === 'off' ? off : tr('가게 확인 안 됨: 가게인 척하는 사람일 수 있어요');
+  return x.v === 'ok' ? (x.mall ? tr('승인된 가게') : tr('이 가게를 연 사람이 맞아요')) : x.v === 'check' ? wait : x.v === 'off' ? off : tr('가게 확인 안 됨: 가게인 척하는 사람일 수 있어요');
 }
