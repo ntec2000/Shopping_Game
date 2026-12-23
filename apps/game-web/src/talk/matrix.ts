@@ -208,6 +208,7 @@ const maxOf = (type: string) => /\.work(done|sign)$/.test(type) ? 200 : SHARED_M
 export const isSpace = (r: Room) => stateOf(r, 'm.room.create').type === 'm.space';
 /** 채팅 목록에 나오는 방인지. 게시판·스토리 같은 공간은 만들 때 com.kkakkabatalk.kind로 표시해 자기 화면에서만 보여 준다 */
 export const KIND = 'com.kkakkabatalk.kind';
+export const SHOPCHAT = 'com.kkakkabatalk.shopchat';
 /** 방 종류. 초대장에는 서버가 기본 정보만 담아 주므로 만들 때 m.room.create에도 적어 둔다 */
 export const kindOf = (r: Room) => str(stateOf(r, KIND).kind) || str(stateOf(r, 'm.room.create')[KIND]);
 export const isChat = (r: Room) => !isSpace(r) && !kindOf(r);
@@ -521,6 +522,14 @@ export class MatrixClient {
     if (found?.invite) { await this.join(found.id); return found.id; }
     if (found) return twins(this.rooms, found, me)[0]!.id;
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', is_direct: true, invite: [peer], power_level_content_override: DM })).room_id;
+  }
+  /** 매장 톡: 가게(쇼핑몰 가게는 mall:아이디)마다 따로 여는 문의 방. 이름이 있어 개인 1:1 방과 섞이지 않고, 가게 표시는 shop-chat.ts가 주인을 확인한 뒤에만 한다 */
+  async openShopChat(shop: { id: string; name: string; face: string; owner: string }): Promise<string> {
+    const me = this.session.userId, live = (r: Room, u: string) => r.members[u]?.membership === 'join' || r.members[u]?.membership === 'invite';
+    const found = [...this.rooms.values()].find((r) => kindOf(r) === 'shopchat' && str(stateOf(r, SHOPCHAT).shop) === shop.id && r.members[me]?.membership === 'join' && live(r, shop.owner));
+    if (found) return found.id;
+    return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name: shop.name.slice(0, 40), invite: [shop.owner], creation_content: { [KIND]: 'shopchat' },
+      initial_state: [{ type: SHOPCHAT, state_key: '', content: { shop: shop.id } }, ...(shop.face ? [{ type: 'm.room.avatar', state_key: '', content: { url: shop.face } }] : [])], power_level_content_override: DM })).room_id;
   }
   /** 방장이 받아 줘야 들어가는 방에 신청한다 */
   knock(id: string) { return this.call('POST', `/knock/${encodeURIComponent(id)}`, {}); }

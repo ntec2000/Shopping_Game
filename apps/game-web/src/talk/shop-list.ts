@@ -38,16 +38,18 @@ function openFaq(r: Room, s: Shop) {
 }
 export interface Bar { key: string; el: HTMLElement | null }
 /** 입력 칸 위에 늘 보이는 한 줄: 지금 할 일 하나와 자주 묻는 질문. 할 일 단추는 예약 카드의 첫째 단추를 그대로 쓴다 */
-export function roomBar(c: MatrixClient, rooms: readonly Room[], peer: string, old: Bar | null): Bar {
+/** card: 매장 톡 방의 사장님에게 '예약 카드 보내기' */
+export function roomBar(c: MatrixClient, rooms: readonly Room[], peer: string, old: Bar | null, card?: () => void): Bar {
   const open = openOrders(c), o = rooms.map((r) => open.get(r.id)).filter((x) => x !== undefined).sort((a, b) => b.at - a.at)[0];
   const shop = [...myShopsIn(c)].map(([id, s]) => ({ r: c.rooms.get(id)!, s })).find((x) => ownerOf(x.r) === peer && x.s.faq.length);
-  const key = `${o ? `${o.id}|${o.state}|${o.at}|${JSON.stringify(o.theirs)}` : ''}|${shop ? shop.r.id + JSON.stringify(shop.s.faq) : ''}`;
+  const key = `${card ? 'card|' : ''}${o ? `${o.id}|${o.state}|${o.at}|${JSON.stringify(o.theirs)}` : ''}|${shop ? shop.r.id + JSON.stringify(shop.s.faq) : ''}`;
   if (old?.key === key) return old; // 같은 내용이면 누르던 단추를 그대로 둔다
-  if (!o && !shop) return { key, el: null };
+  if (!o && !shop && !card) return { key, el: null };
   const act = o && orderBox(c, o.r, o.id, o.who).querySelector<HTMLElement>('.btn:not(.btn--ghost)'); act?.classList.remove('btn--sm');
   const price = o && (o.theirs?.order === 'quote' ? o.theirs.price : o.mine.order === 'book' ? o.mine.price : 0);
   return { key, el: h('div', { class: 'sh-now' }, o ? h('span', { class: 'sh-now__t' }, h('b', {}, orderTag(o, c.session.userId)), h('small', {}, raw(`${o.mine.title}${price ? ` · ${fmtWon(price)}` : ''}`))) : null, act ?? null,
-      shop ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => openFaq(shop.r, shop.s) }, '자주 묻는 질문') : null) };
+      shop ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => openFaq(shop.r, shop.s) }, '자주 묻는 질문') : null,
+      card ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: card }, '예약 카드 보내기') : null) };
 }
 
 /* ── 자동으로 답하기 ── */

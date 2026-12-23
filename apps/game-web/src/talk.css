@@ -416,3 +416,4 @@ html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap;
 .set-sw { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; } .set-sw > span { flex: 1; display: grid; gap: 2px; } .set-sw small { color: var(--ink-2, var(--ink)); }
 .talk-log li.line-ad { align-self: flex-end; max-width: 100%; display: flex; }
 .talk-log li.line-ad.is-you { align-self: flex-start; justify-content: flex-start; margin-left: 44px; }
+.talk-kind[data-k=shop] { background: var(--lime-wash); color: var(--deep); }

@@ -13,7 +13,7 @@ import { onServer } from './app/shop-sync.ts';
 import { TRIP } from './app/trip.ts';
 import { helpFor } from './care.ts';
 import { kitError } from './kit/errors.ts';
-import { isChat, others, sharedOf, stateOf, type MatrixClient, type Msg, type Room } from './matrix.ts';
+import { isChat, kindOf, others, sharedOf, stateOf, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { canMeet, staleMeets } from './meet-data.ts';
 import { actBtn, dataUrl, txnId } from './session.ts';
 const REVIEW_ASKED = 'com.kkakkabatalk.review-asked';
@@ -32,7 +32,7 @@ export function orderOf(r: Room, id: string, who: string, now = Date.now()): Ord
   return mine && { r, id, who, mine, theirs, state: stateOfOrder(mine, theirs, now), at: (a ?? b)!.origin_server_ts };
 }
 /** 1:1 방마다 있는 모든 예약과 견적 */
-export const allOrders = (c: MatrixClient): Order[] => [...c.rooms.values()].filter((r) => !r.encrypted && !r.invite && !r.title).flatMap((r) => { const l = recs(r); return l.flatMap((e) => { if (readMine(e.content)) return orderOf(r, e.state_key, e.sender) ?? []; const t = readTheirs(e.content), who = others(r, e.sender)[0]; return who && t?.order === 'quote' && t.offer && !l.some((x) => x.state_key === e.state_key && x.sender === who) ? orderOf(r, e.state_key, who) ?? [] : []; }); }).sort((a, b) => b.at - a.at);
+export const allOrders = (c: MatrixClient): Order[] => [...c.rooms.values()].filter((r) => !r.encrypted && !r.invite && (!r.title || kindOf(r) === 'shopchat')).flatMap((r) => { const l = recs(r); return l.flatMap((e) => { if (readMine(e.content)) return orderOf(r, e.state_key, e.sender) ?? []; const t = readTheirs(e.content), who = others(r, e.sender)[0]; return who && t?.order === 'quote' && t.offer && !l.some((x) => x.state_key === e.state_key && x.sender === who) ? orderOf(r, e.state_key, who) ?? [] : []; }); }).sort((a, b) => b.at - a.at);
 
 export async function putOrder(c: MatrixClient, r: Room, id: string, v: object | null) {
   if (!canMeet(c, r)) throw kitError('invalid', '비밀 대화가 아닌 1:1 대화에서만 쓸 수 있어요.');
@@ -81,14 +81,15 @@ function codeSheet(title: string, code: string, shop: string, what: string, star
   const tick = () => { const s = Math.ceil((end - Date.now()) / 1000); if (!left.isConnected) { clearInterval(t); return; } if (s > 0) { left.textContent = tr(`${s}초 동안 쓸 수 있어요`); return; } clearInterval(t); left.replaceChildren(actBtn('새 QR 받기', 'btn--sm', async () => { m.close(); await once.again(); })); }, t = setInterval(tick, 1000); tick();
 }
 /** o가 없으면 손님이 묻지 않아도 대화 중인 손님에게 먼저 보내는 견적서 */
-export function quoteForm(c: MatrixClient, o: Order | null, shop?: { id: string; name: string }) {
-  const list = o ? [] : friendRooms(c); if (!o && !list.length) throw kitError('invalid', '견적서를 보낼 손님과의 1:1 대화가 아직 없어요.');
+/** into: 매장 톡 방 안에서 그 손님에게 바로 보내는 예약 카드(받는 손님을 고르지 않는다) */
+export function quoteForm(c: MatrixClient, o: Order | null, shop?: { id: string; name: string }, into?: Room) {
+  const list = o ? [] : into ? [{ r: into, who: others(into, c.session.userId)[0]! }] : friendRooms(c); if (!o && !list.length) throw kitError('invalid', '견적서를 보낼 손님과의 1:1 대화가 아직 없어요.');
   const to = pick(list.map((x) => [x.r.id, x.r.members[x.who]?.name ?? x.who])), what = h('input', { class: 'inp', maxlength: 60, placeholder: '예: 간식 반찬 주간 납품' });
   const price = h('input', { class: 'inp', inputmode: 'numeric', maxlength: 11, required: true }), at = h('input', { class: 'inp', type: 'datetime-local', min: forInput(Date.now()), value: forInput(o?.mine.start || new Date().setHours(34, 0, 0, 0)) });
   const lines = h('textarea', { class: 'inp', rows: 4, maxlength: 300, placeholder: '예: 벽걸이 1대 분해 청소, 배수 호스 점검' }), valid = pick([3, 7, 14, 30].map((d) => [String(d), `${d}일`])), as = h('input', { class: 'inp', maxlength: 30, placeholder: '예: 3개월' }), fee = h('input', { class: 'inp', maxlength: 30, placeholder: '예: 무료' });
   valid.value = '7'; const base0 = o?.mine.order === 'ask' && !o.theirs ? rateFor(ownShop(c, o.mine.shop)?.s.rates, `${o.mine.title} ${o.mine.body}`) : null; if (base0) { price.value = String(base0.price); lines.value = base0.name; } // 단가표에 맞으면 미리 채운다
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '견적 보내기'), o ? h('p', {}, raw(o.mine.title)) : h('div', { class: 'sh' }, row('받는 손님', to), row('견적 항목', what)), row('금액 (원)', price), row('방문 날짜와 시간', at), row('해 드리는 일', lines), row('AS 보증 (선택)', as), row('방문비 (선택)', fee), row('유효 기간', valid),
-    h('p', { class: 'muted' }, '손님이 이 견적을 고르면 예약이 바로 확정돼요.'),
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, into ? '예약 카드 보내기' : '견적 보내기'), o ? h('p', {}, raw(o.mine.title)) : h('div', { class: 'sh' }, into ? goodsPick(c, shop?.id ?? '', what, price, lines) : row('받는 손님', to), row(into ? '상품이나 서비스' : '견적 항목', what)), row('금액 (원)', price), row('방문 날짜와 시간', at), row('해 드리는 일', lines), row('AS 보증 (선택)', as), row('방문비 (선택)', fee), row('유효 기간', valid),
+    h('p', { class: 'muted' }, '손님이 이 견적을 고르면 예약이 바로 확정돼요.'), h('p', { class: 'muted' }, '앱에서는 아직 돈을 내지 않아요. 손님은 가게에서 확인하고 내요.'),
     actBtn('견적 보내기', 'btn--block', async () => {
       const until = Date.now() + Number(valid.value) * 86_400_000, base = { price: numOf(price), start: new Date(at.value).getTime(), lines: lines.value, as: as.value, fee: fee.value, until };
       if (!o) { const x = list.find((y) => y.r.id === to.value)!, id = txnId(), q = newQuote({ ...base, offer: { shop: shop!.id, shopName: shop!.name, title: what.value } }, Date.now()); await putOrder(c, x.r, id, q); await sayOrder(c, x.r, `🧾 ${q.offer!.title}\n${tr('견적')} ${fmtWon(q.price)}`, { id, who: x.who }); m.close(); toast('견적서를 보냈어요.'); return; }
@@ -158,6 +159,13 @@ export async function realReviews(list: { id: string; who: string; name: string;
 const origin = (c: MatrixClient, code: string) => allOrders(c).find((o) => o.who !== c.session.userId && o.mine.order === 'book' && o.mine.way === 'gift' && codeOf(o.id, o.who) === code);
 const odd = (c: MatrixClient, b: Book) => { if (b.gift) { const f = origin(c, b.gift); return oddTake(b, f?.state === 'yes' ? f.mine as Book : null, allOrders(c).filter((o) => o.mine.order === 'book' && o.mine.gift === b.gift).length); } const r = c.rooms.get(b.shop), mine = r?.state.get('m.room.create|')?.sender === c.session.userId; return oddBook(r && mine ? readShop(stateOf(r, SHOP)) : null, b, r ? joinedIn(r, b.deal) : 0); };
 /* ── 사장님의 장부와 재고 ── */
+/** 예약 카드: 내 가게 상품을 고르면 이름과 값을 채운다 */
+function goodsPick(c: MatrixClient, id: string, what: HTMLInputElement, price: HTMLInputElement, lines: HTMLTextAreaElement) {
+  const goods = ownShop(c, id)?.s.goods.filter((g) => g.st === 'on') ?? []; if (!goods.length) return null;
+  const sel = pick([['', tr('직접 적기')], ...goods.map((g, i) => [String(i), `${g.name} · ${fmtWon(g.price)}`] as [string, string])]);
+  sel.onchange = () => { const g = goods[Number(sel.value)]; if (sel.value && g) { what.value = g.name; price.value = String(g.price); if (!lines.value) lines.value = g.desc || g.name; } };
+  return row('내 상품에서 고르기', sel);
+}
 const ownShop = (c: MatrixClient, id: string) => { const r = c.rooms.get(id), s = r?.state.get('m.room.create|')?.sender === c.session.userId ? readShop(stateOf(r, SHOP)) : null; return s && { id, s }; };
 /** 이 달의 장부. 다른 곳에서 고친 것을 덮지 않게 서버에서 새로 읽는다 */
 export async function editSales(c: MatrixClient, month: string, edit: (m: Month) => Month) {
@@ -225,7 +233,7 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
     q?.order === 'told' ? h('p', { class: 'sh-say' }, raw(q.text)) : null, ans?.memo ? h('p', { class: 'sh-memo' }, h('b', {}, '일정 변경 메모'), raw(` ${ans.memo}`)) : null,
     b1?.back ? h('dl', { class: 'sh-dl' }, line(b1.back.swap ? '교환 요청' : '반품 요청', h('span', {}, REASONS[b1.back.why])), b1.back.more ? line('설명', b1.back.more) : null, line('결과', h('span', {}, ans?.back === 'ok' ? '승인했어요' : ans?.back === 'no' ? '반려했어요' : '검토하고 있어요'))) : null,
     !customer && st === 'wait' && x.order === 'book' && odd(c, x) ? h('p', { class: 'talk-care' }, b1?.gift ? '내가 받은 선물 주문과 맞지 않아요. 보내기 전에 보낸 사람에게 확인해 주세요.' : '가게에 올린 가격이나 조건과 달라요. 확정하기 전에 확인해 주세요.') : null,
-    h('small', {}, x.order === 'ask' && st === 'past' ? '마감한 견적 요청이에요' : inquiry ? st === 'told' ? '답변을 했어요' : '답변을 기다리고 있어요' : (post && st === 'out') ? '택배를 보냈어요' : gift && st === 'yes' ? '가게가 선물 주문을 받았어요. 친구에게 보내면 주소를 적을 수 있어요' : (drop && DROP[st]) || LABEL[st]), btns.length ? h('div', { class: 'meet-card__b' }, ...btns) : null);
+    h('small', {}, x.order === 'ask' && st === 'past' ? '마감한 견적 요청이에요' : inquiry ? st === 'told' ? '답변을 했어요' : '답변을 기다리고 있어요' : (post && st === 'out') ? '택배를 보냈어요' : gift && st === 'yes' ? '가게가 선물 주문을 받았어요. 친구에게 보내면 주소를 적을 수 있어요' : (drop && DROP[st]) || LABEL[st]), st === 'quoted' && !featureOn('pay') ? h('small', { class: 'muted' }, '앱에서는 아직 돈을 내지 않아요. 가게에서 확인하고 내세요.') : null, btns.length ? h('div', { class: 'meet-card__b' }, ...btns) : null);
 }
 /** 대화 속 카드. 글에 적힌 손님이 정말 이 방 사람이고, 글쓴이가 둘 중 하나일 때만 */
 export function orderCard(c: MatrixClient, r: Room, m: Msg): HTMLElement | null {

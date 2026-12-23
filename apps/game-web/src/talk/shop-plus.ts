@@ -16,7 +16,7 @@ import { allOrders, forInput, numOf, putOrder, sayOrder, whenText } from './shop
 const tried = new Set<string>();
 export async function runAutoQuotes(c: MatrixClient): Promise<void> {
   const me = c.session.userId, shops = new Map([...c.rooms.values()].flatMap((r) => { const s = !r.invite && kindOf(r) === 'shop' && ownerOf(r) === me ? readShop(stateOf(r, SHOP)) : null; return s?.autoq ? [[r.id, s] as const] : []; })); if (!shops.size) return;
-  for (const r of c.rooms.values()) if (r.invite && !r.title && !r.encrypted && !kindOf(r)) await c.join(r.id).catch(() => {}); // 처음 요청한 손님의 1:1 대화를 받아야 요청이 보인다. 사장님이 켤 때 알린다
+  for (const r of c.rooms.values()) if (r.invite && !r.encrypted && (!r.title && !kindOf(r) || kindOf(r) === 'shopchat')) await c.join(r.id).catch(() => {}); // 처음 요청한 손님의 1:1 대화를 받아야 요청이 보인다. 사장님이 켤 때 알린다
   for (const o of allOrders(c)) {
     const s = shops.get(o.mine.shop); if (!s || o.who === me || o.mine.order !== 'ask' || o.state !== 'asked' || o.theirs || tried.has(o.id)) continue; tried.add(o.id);
     const q = autoQuote(s, o.mine, Date.now()); if (!q) continue;

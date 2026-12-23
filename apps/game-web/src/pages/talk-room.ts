@@ -28,6 +28,7 @@ import { meetCard } from '../talk/meet.ts';
 import { adviceOn, openAdvice, switchAdvice } from '../talk/advice-ui.ts';
 import { orderCard, shopGiftCard } from '../talk/shop-order.ts';
 import { answerBox, autoAnswer, autoShops, roomBar, type Bar } from '../talk/shop-list.ts';
+import { isShopChat, ownerSide, shopIdOf, shopLine, shopTitle, verdict } from '../talk/shop-chat.ts';
 import { emoCard } from '../talk/emoticon.ts';
 import { summonCard } from '../talk/summon.ts';
 import { friendsOf, savedName, titleFor } from '../talk/friends.ts';
@@ -379,11 +380,12 @@ export function roomPage(id: string): Page {
     if (kindOf(r) === 'board') { location.replace(`#/board/${encodeURIComponent(id)}`); return []; } // 알림은 게시판인지 모르고 이 주소로 온다
     const key = draftKeyOf(me, id);
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } updateLengthHint(); }
-    const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = titleFor(c, r);
+    const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = isShopChat(r) ? shopTitle(c, r) : titleFor(c, r);
     title.textContent = label;
     const roomPic = stateOf(r, 'm.room.avatar').url, look = `${label}|${String(roomPic)}|${solo ? r.members[solo]!.avatar ?? '' : ''}`;
     if (pic.dataset.look !== look) { pic.dataset.look = look; set(pic, avatar(label, typeof roomPic === 'string' && roomPic ? roomPic : solo ? r.members[solo]!.avatar : undefined, solo || r.id)); set(who, pic, h('span', { class: 'talk-who__t' }, title, sub)); }
     sub.textContent = tr(solo ? shortId(solo, me) : `${peers.length + 1}명`);
+    if (isShopChat(r)) { sub.textContent = shopLine(c, r, () => paint()); sub.dataset.shop = '1'; }
     const flame = streak(r, me);
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
     if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
@@ -477,7 +479,8 @@ export function roomPage(id: string): Page {
     if (picked) return [top, log, down, pickBar];
     smile.hidden = r.encrypted; if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
-    bar = solo && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo, bar) : null;
+    const sc = isShopChat(r) && peers.length === 1, owner = sc && ownerSide(r, me) && verdict(c, r, () => paint()).v === 'ok';
+    bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined) : null;
     return [...(waiting ? [askBar] : []), top, ...(faceAsk && !c.me.avatar && c.me.name ? [faceBar] : []), log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
