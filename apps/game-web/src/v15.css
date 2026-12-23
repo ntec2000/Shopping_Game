@@ -72,3 +72,8 @@ html.kd .d-hero__t small { justify-self: start; padding: 2px 8px; border-radius:
 html.kd .d-hero__t b { font-size: 1.375rem; letter-spacing: -.02em; } html.kd .d-hero__t span { font-size: .875rem; opacity: .9; }
 html.kd .d-hero:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 html.kd .set-find { min-height: 48px; background: var(--surface); box-shadow: var(--shadow-1); } html.kd .set-find .inp { background: none; box-shadow: none; border: 0; outline-offset: 2px; } /* 검색 칸을 한 겹으로 */
+/* 로그인: 소개 글 아래 작은 아이콘 넷(톡·쇼핑·게임·예약). 낮게 두어 로그인 단추를 밀어내지 않는다 */
+html.kd .talk-login__four { display: flex; justify-content: center; gap: 18px; margin: 4px 0 12px; padding: 0; list-style: none; }
+html.kd .talk-login__four li { display: grid; justify-items: center; gap: 2px; color: var(--ink-2); font-size: .75rem; font-weight: 600; }
+html.kd .talk-login__four svg { width: 36px; height: 36px; padding: 8px; border-radius: 12px; background: var(--lime-wash); color: var(--ink); box-sizing: border-box; }
+html.kd .talk-login__more { margin: 2px 0 10px; min-height: 1.55em; overflow: hidden; color: var(--ink-2); font-size: .9375rem; font-weight: 600; line-height: 1.55; min-height: 3.1em; display: grid; place-items: center; text-wrap: balance; transition: opacity .25s ease, transform .25s ease; } html.kd .talk-login__more.is-out { opacity: 0; transform: translateY(-4px); }
