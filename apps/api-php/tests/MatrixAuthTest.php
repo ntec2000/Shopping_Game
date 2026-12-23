@@ -103,6 +103,8 @@ $check($r('GET', '/v1/rewards/summary', ['cookie' => $k1])[0] === 200 && $r('GET
 $cut = $r('POST', '/v1/auth/logout', ['origin' => $origin, 'cookie' => $k2, 'content-type' => 'application/json'], '{"all":true}');
 $check($cut[0] === 200 && ($cut[1]['cut'] ?? false) === true && $r('GET', '/v1/rewards/summary', ['cookie' => $k1])[0] === 401, '모두 로그아웃하면 다른 기기 쿠키도 끊김');
 $check($r('POST', '/v1/auth/logout', ['origin' => $origin, 'content-type' => 'application/json'], '{"all":true}')[0] === 409, '쿠키 없이 모두 로그아웃은 성공으로 답하지 않음');
+$k3 = explode(';', $login('tok-jiyu')[2]['Set-Cookie'] ?? '')[0];
+$check($r('POST', '/v1/auth/logout', ['origin' => $origin, 'cookie' => $k3, 'content-type' => 'application/json', 'x-matrix-user' => $tokens['tok-minsu']], '{"all":true}')[0] === 409 && $r('GET', '/v1/rewards/summary', ['cookie' => $k3])[0] === 200, '다른 톡 계정의 쿠키면 끊지 않고 409');
 $check($r('GET', '/v1/rewards/summary', ['cookie' => explode(';', $login('tok-jiyu')[2]['Set-Cookie'] ?? '')[0]])[0] === 200, '톡으로 다시 로그인하면 새 쿠키');
 
 // 분당 제한

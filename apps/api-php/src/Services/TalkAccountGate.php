@@ -18,11 +18,11 @@ final class TalkAccountGate
     {
         $changed = static function (string $id) use ($configPath): int {
             $cfg = is_readable($configPath) ? require $configPath : [];
-            $f = rtrim((string) ($cfg['handleDir'] ?? dirname($configPath) . '/talk-handles'), '/\\') . '/temp-pass.json';
-            if (!file_exists($f)) return 0;
-            $x = is_readable($f) ? json_decode((string) file_get_contents($f), true) : null;
-            if (!is_array($x)) throw new \RuntimeException('temp-pass'); // 깨졌거나 못 읽으면 옛 쿠키를 받아 주지 않는다
-            return (int) ($x['changed'][$id] ?? 0);
+            // 톡 서버 TempPass::changedMap과 같은 규칙: 본 파일, 깨지면 .bak, 둘 다 깨지면 막는다. 둘 다 없을 때만 0
+            $f = rtrim((string) ($cfg['handleDir'] ?? dirname($configPath) . '/talk-handles'), '/\\') . '/temp-pass-changed.json';
+            foreach ([$f, "$f.bak"] as $p) { if (!is_file($p)) continue; $x = json_decode((string) @file_get_contents($p), true); if (is_array($x)) return (int) ($x[$id] ?? 0); }
+            if (is_file($f) || is_file("$f.bak")) throw new \RuntimeException('temp-pass');
+            return 0;
         };
         return new self(static function (string $id) use ($configPath): ?array {
             $cfg = is_readable($configPath) ? require $configPath : [];
