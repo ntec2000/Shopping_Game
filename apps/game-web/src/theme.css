@@ -64,8 +64,8 @@ body { background: var(--bg); font-size: 1.0625rem; }
 .wallet .wallet__today, .wallet .wallet__mine { grid-column: auto; display: flex; flex-direction: column; min-width: 0; }
 .wallet__mine { padding-left: 12px; border-left: 1px solid var(--line); }
 .wallet__label { margin: 0; font-size: 1rem; color: var(--ink-2); opacity: 1; }
-.wallet__gain { margin: 2px 0 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: var(--ink); }
-.wallet__amount { margin: 2px 0 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: var(--mint-ink); }
+.wallet__gain { margin: 2px 0 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; color: var(--ink); }
+.wallet__amount { margin: 2px 0 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; color: var(--mint-ink); }
 .wallet__sub { margin: 4px 0 0; font-size: .875rem; color: var(--ink-2); opacity: 1; }
 .wallet__actions { display: flex; gap: 8px; }
 .wallet__actions .btn { flex: 1; min-width: 0; min-height: 44px; font-size: 1rem; }
@@ -144,7 +144,7 @@ body { background: var(--bg); font-size: 1.0625rem; }
 /* 맨 위 '바로 시작': 화면에서 가장 먼저 보이는 한 가지 */
 .quick { margin-top: 8px; padding: 20px; border-radius: var(--r-sheet); background: var(--surface); border: 1px solid var(--line); }
 .quick__kicker { margin: 0; font-size: 1rem; font-weight: 700; color: var(--mint-ink); }
-.quick__name { margin: 4px 0 2px; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+.quick__name { margin: 4px 0 2px; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
 .quick__desc { margin: 0; color: var(--ink-2); font-size: 1rem; }
 .quick__meta { margin: 10px 0 16px; color: var(--ink-2); font-size: 1rem; }
 .quick__meta b { color: var(--mint-ink); }
@@ -197,7 +197,7 @@ body { background: var(--bg); font-size: 1.0625rem; }
 .mybid p { margin: 0; }
 .mybid__kicker { font-size: 1rem; font-weight: 700; color: var(--mint-ink); }
 .mybid__label { margin-top: 10px !important; font-size: 1rem; color: var(--ink-2); }
-.mybid__now { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
+.mybid__now { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; }
 .mybid__meta { margin: 4px 0 16px !important; font-size: 1rem; color: var(--ink-2); }
 
 /* 상품 카드: 그라데이션 대신 단색 면, 금빛 뱃지 정리 */
@@ -278,7 +278,7 @@ body { background: var(--bg); font-size: 1.0625rem; }
 /* ───── 영상 화면 ───── */
 /* 맨 위 가운데: 남은 시청 시간(크게)과 받을 포인트 */
 .feed__goal { justify-self: center; display: grid; justify-items: center; gap: 4px; padding: 8px 16px 10px; border-radius: 16px; background: rgb(0 0 0 / .62); }
-.feed__remain { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: #fff; }
+.feed__remain { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: #fff; }
 .feed__goal .feed__status { padding: 0; background: none; font-size: 1rem; color: #d8f34e; }
 .coinring__coin { background: var(--purple); box-shadow: none; }
 .coinring__pts { font-size: .875rem; }

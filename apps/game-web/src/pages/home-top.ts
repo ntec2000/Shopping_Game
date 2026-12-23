@@ -110,13 +110,14 @@ function shopTop(): HTMLElement {
   const fill = async () => {
     const [near, items] = await Promise.all([Promise.all([import('./shops.ts'), import('../talk/session.ts')]).then(([s, t]) => t.client ? s.homeShops(t.client) : null).catch(() => null), goods]);
     if (near?.banners.length) set(ban, h('div', { class: 'd-ban', role: 'group', 'aria-label': '오늘의 동네 특가' }, ...near.banners));
-    const list = [...near?.cards ?? [], ...items].slice(0, 8); set(grid, ...(list.length ? list : [h('p', { class: 'muted' }, '아직 문을 연 가게가 없어요. 첫 가게를 열어 보세요.')]));
+    const list = [...near?.cards ?? [], ...items].slice(0, 8); set(grid, ...list); dealsHead.hidden = grid.hidden = !list.length; // 비어 있으면 제목째 숨긴다
   };
   void fill();
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
   find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
-  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), adVideoCard(), favCard(), ...hotGames(), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
-    h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more), grid,
+  const dealsHead = h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more); dealsHead.hidden = grid.hidden = true;
+  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), todayHero(), adVideoCard(), favCard(), ...hotGames(), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
+    dealsHead, grid,
     h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기'), h('a', { class: 'btn btn--ghost', href: '#/shop-center' }, '내 가게 알리기')),
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
     picks([['#/live', '🔨', '실시간 경매', '15분마다 열려요'], ['#/game', '🛍️', '쇼핑게임', '흥정하고 깎아요'], ['#/auction2', '🎁', '이색 경매', '오늘의 경매품']]),
@@ -147,6 +148,18 @@ export function adVideoCard(): HTMLElement {
   return card;
 }
 /** 바로 시작하는 게임 줄. 모두 보기는 게임 목록으로 */
+/** 홈 맨 위의 큰 자리: 오늘의 공개 게임 한 장. 목록은 나중에 받아 첫 화면을 늦추지 않는다 */
+const HERO = ['ogaurelia', 'ogstorm', 'ogsunny', 'ogneonroad', 'ogtinyplanet', 'ogskyline', 'ogsurf'];
+function todayHero(): HTMLElement {
+  const box = h('a', { class: 'd-hero', href: '#/play', 'aria-label': '오늘의 게임' });
+  if (!routeOn('#/play')) { box.hidden = true; return box; }
+  void import('../games/open-list.ts').then(({ LIST }) => {
+    const day = Math.floor((Date.now() + 9 * 3_600_000) / 86_400_000), g = LIST.find((x) => x.id === HERO[day % HERO.length]) ?? LIST[0]; if (!g) { box.hidden = true; return; }
+    box.href = `#/g/${g.id}`;
+    set(box, h('img', { src: `open-games/${g.id}.webp?v=${g.v}`, alt: '', width: 640, height: 360, decoding: 'async' }), h('span', { class: 'd-hero__t' }, h('small', {}, '오늘의 게임'), h('b', {}, g.name), h('span', {}, g.desc)));
+  }).catch(() => { box.hidden = true; });
+  return box;
+}
 const hotGames = () => routeOn('#/play') ? [h('div', { class: 'd-h' }, h('h2', {}, '바로 하는 게임'), h('a', { href: '#/play' }, '모두 보기')), hotFirst(h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}`, 'data-today': `game:${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48, 'is-now')), todayBadge(`game:${id}`), h('b', {}, name), h('small', {}, sub)))))] : [];
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],
   ['gomoku', '⚫', '오목', '컴퓨터와 대결', 'board'], ['2048', '🔟', '2048', '해외 인기', 'world'], ['chess', '♟️', '체스', '보드·카드', 'board']];

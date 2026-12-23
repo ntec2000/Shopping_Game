@@ -7,6 +7,7 @@ import '../frame.css';
 import '../guard.css';
 import '../invite.css';
 import { h, set, toast, withBusy, locale, tr } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
 import { talkOnly } from '../ui/features.ts';
 import { heldInvite } from '../ui/access-gate.ts';
@@ -21,7 +22,7 @@ import { KitError } from './kit/errors.ts';
 import { askNicks, forgetNicks, keepPerson, nickOf } from './nick.ts';
 import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
-import { socialLoginPreview, takeSocialToken } from './social-login.ts';
+import { lastLogin, markLogin, socialLoginPreview, takeSocialToken } from './social-login.ts';
 import { insideApp } from '../ui/install.ts';
 import { deviceFor, dropStore, forgetDevice, keepDevice, keptDevice } from './crypt-device.ts';
 import { dropSession, keepOn, putSession, savedSession, setKeep, watchSession } from './session-storage.ts';
@@ -138,6 +139,16 @@ async function idLogin(id: string, password: string): Promise<Session> {
   if (!r.ok || typeof v.user_id !== 'string' || typeof v.access_token !== 'string') throw new MatrixError(r.status, typeof v.errcode === 'string' ? v.errcode : 'UNKNOWN', typeof v.error === 'string' ? v.error : '잠시 후 다시 시도해 주세요.');
   return { userId: v.user_id, token: v.access_token, ...(typeof v.device_id === 'string' ? { deviceId: v.device_id } : {}) };
 }
+/** 로그인이 안 될 때 한곳에서: 가입 방법 떠올리기, 다른 기기 로그아웃, 비밀번호, 탈퇴, 운영자 문의. 가입 여부는 화면에서 알려 주지 않는다 */
+function loginHelp() {
+  const q = (t: string, ...p: string[]) => h('details', { class: 'talk-help' }, h('summary', {}, t), ...p.map((x) => h('p', {}, x)));
+  void import('./legal.ts').then(({ CO }) => openModal(h('div', { class: 'sheet' }, h('h2', {}, '로그인이 안 되나요?'),
+    q('어떤 방법으로 가입했는지 모르겠어요', '처음 가입할 때 누른 단추(카카오, 네이버, 구글, 이메일)로 다시 로그인해 주세요. 이 기기에서 마지막에 쓴 방법에는 ‘지난번에 쓴 방법’이 붙어 있어요.', '까까바 쇼핑몰 아이디·비밀번호와는 따로예요.'),
+    q('다른 폰에서 로그인했더니 이 폰이 로그아웃됐어요', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요. 이 기기에서 다시 로그인하면 이번에는 다른 기기가 로그아웃돼요.', 'PC는 휴대폰 앱의 QR 로그인으로 함께 쓸 수 있어요.'),
+    q('비밀번호를 잊었어요', '간편 로그인으로 가입했다면 그 단추로 로그인한 뒤 보안 점검에서 비밀번호를 새로 정할 수 있어요.', tr('간편 로그인도 안 되면 {0}로 알려 주세요. 본인인지 확인한 뒤 도와 드려요.').replace('{0}', CO.email)),
+    q('탈퇴하고 싶어요', '로그인한 뒤 마이 → 앱 설정 → 개인정보 → 개인정보와 약관에서 탈퇴할 수 있어요.', tr('로그인할 수 없으면 {0}로 요청해 주세요.').replace('{0}', CO.email)),
+    q('그래도 안 돼요', tr('{0}로 아이디나 가입할 때 쓴 방법, 겪은 일을 적어 보내 주세요. 비밀번호는 절대 적지 마세요.').replace('{0}', CO.email))), { label: '로그인이 안 되나요?' }));
+}
 /** 로그인하기 전에도 약관을 읽을 수 있게 */
 function loginForm(): HTMLElement {
   const id = h('input', { class: 'inp', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
@@ -151,7 +162,7 @@ function loginForm(): HTMLElement {
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
     socialLoginPreview(insideApp(), heldInvite()),
     // 처음 온 사람(초대 링크)은 간편 로그인으로 가입한다. 아이디 칸은 접어 두어 까까바 쇼핑몰 계정을 넣지 않게 한다
-    h('details', { class: 'talk-login__id', open: !heldInvite() }, h('summary', {}, heldInvite() ? '이미 까까바톡 아이디가 있어요' : '또는 아이디로 로그인'),
+    h('details', { class: 'talk-login__id', open: !heldInvite() || lastLogin() === 'id' }, h('summary', {}, heldInvite() ? '이미 까까바톡 아이디가 있어요' : '또는 아이디로 로그인'),
       h('p', { class: 'muted' }, '까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.'),
       h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn));
   form.addEventListener('submit', (ev) => {
@@ -159,7 +170,7 @@ function loginForm(): HTMLElement {
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
     void withBusy(btn, async () => {
       try {
-        const s = await idLogin(id.value, pw.value);
+        const s = await idLogin(id.value, pw.value); markLogin('id');
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
         await dropped(c.dropOthers(pw.value));
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호가 맞지 않아요. 까까바 쇼핑몰 계정과는 따로예요. 처음이면 위의 간편 로그인을 눌러 주세요.' : message(e), 'err'); }
@@ -167,7 +178,7 @@ function loginForm(): HTMLElement {
     });
   });
   const safely = (s: Session) => { if (safeTransport(location.protocol, location.hostname)) enter(s); };
-  form.append(actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })),
+  form.append(h('p', { class: 'muted' }, '한 계정은 한 기기에서만 써요. 여기서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: loginHelp }, '로그인이 안 되나요?'), actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })),
     actBtn('언어/Language', 'btn--ghost btn--block', async () => (await import('./lang-ui.ts')).openLang()), legalLinks());
   const box = h('div', {}, form);
   let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }

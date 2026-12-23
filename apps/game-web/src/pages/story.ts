@@ -135,7 +135,7 @@ export function storyPage(id?: string, eventId?: string) {
     if (one) root.append(...profile(c, one));
     else if (!id) {
       if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void banBlocked(c, mine); } }
-      else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c))));
+      else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--sm')));
       if (!joining) { joining = true; void joinFriends(c); }
       if (open.length) root.append(h('nav', { class: 'bd-people', 'aria-label': '친구 스토리' }, ...open.filter((r, i) => open.findIndex((x) => owner(x) === owner(r)) === i).map((r) => h('a', { href: href('story', r.id) }, avatar(nameOf(r, owner(r)), r.members[owner(r)]?.avatar, owner(r)), h('span', {}, r === mine ? '내 스토리' : raw(nameOf(r, owner(r))))))));
       if (moment) { const d = h('details', { class: 'bd-moment' }, h('summary', {}, '오늘의 순간'), moment.momentPanel(c)); d.open = momentOpen; d.addEventListener('toggle', () => { momentOpen = d.open; }); root.append(d); }

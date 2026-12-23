@@ -76,3 +76,5 @@ button.ph-stick { pointer-events: auto; touch-action: none; cursor: grab; }
 .song-list li.is-now b::after { content: ' · 지금 음악'; font-weight: 400; color: var(--ink-2); }
 .song-list__t { display: grid; min-width: 0; } .song-list__t small { color: var(--ink-2); overflow-wrap: anywhere; }
 .credit-list { margin: 0 0 12px; padding-left: 18px; font-size: .875rem; color: var(--ink-2); display: grid; gap: 4px; }
+.ph-days { display: grid; gap: 4px; } .ph-days__more summary { cursor: pointer; font-size: .8125rem; opacity: .85; list-style: none; } .ph-days__more summary::-webkit-details-marker { display: none; } .ph-days__more .ph-day b { font-size: 1.25rem; }
+.dd-list { display: grid; gap: 8px; } .dd-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); } .dd-row b { font-variant-numeric: tabular-nums; } .dd-row small { color: var(--ink-3); }

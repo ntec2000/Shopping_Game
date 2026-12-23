@@ -49,6 +49,10 @@ export function takeSocialToken(url: URL, storage: () => Storage, clearUrl: (pat
 
 const LOOK = { '카카오': ['kakao', '●'], '네이버': ['naver', 'N'], Google: ['google', 'G'], 이메일: ['email', '@'] } as const;
 /** inside: 다른 앱 안 브라우저인가, invite: 들고 있는 초대 코드 */
+/** 이 기기에서 마지막에 쓴 로그인 방법(기기 안에만 둔다). 다음에 같은 단추를 찾기 쉽게 표시한다 */
+const LAST = 'kkb-last-login';
+export const lastLogin = () => { try { return localStorage.getItem(LAST) ?? ''; } catch { return ''; } };
+export const markLogin = (how: string) => { try { localStorage.setItem(LAST, how); } catch { /* 표시만 못 한다 */ } };
 export function socialLoginPreview(inside = false, invite = ''): HTMLElement {
   const status = h('p', { class: 'muted', role: 'status' }, '간편 로그인 설정을 확인하고 있어요.');
   const stack = h('div', { class: 'talk-social__stack' });
@@ -57,13 +61,13 @@ export function socialLoginPreview(inside = false, invite = ''): HTMLElement {
     const supported = names.map((name) => findSocialProvider(providers, name));
     stack.replaceChildren(...names.map((name) => {
       const provider = findSocialProvider(providers, name);
-      const b = h('button', { class: `talk-social__button talk-social__button--${LOOK[name][0]}`, type: 'button', disabled: !provider }, h('span', { class: 'talk-social__icon', 'aria-hidden': 'true' }, LOOK[name][1]), h('span', {}, `${name} 로그인`, provider ? null : ' · 준비 중'));
+      const b = h('button', { class: `talk-social__button talk-social__button--${LOOK[name][0]}`, type: 'button', disabled: !provider }, h('span', { class: 'talk-social__icon', 'aria-hidden': 'true' }, LOOK[name][1]), h('span', {}, `${name} 로그인`, provider ? null : ' · 준비 중'), lastLogin() === name ? h('small', { class: 'talk-social__last' }, '지난번에 쓴 방법') : null);
       if (provider) b.addEventListener('click', () => {
         const label = b.lastElementChild!, was = label.textContent;
         const busy = (on: boolean) => { for (const x of stack.querySelectorAll('button')) x.disabled = on || !x.dataset.ok; label.textContent = on ? tr('이동하고 있어요…') : was; b.setAttribute('aria-busy', String(on)); };
         try {
           if (name === 'Google' && inside) { if (openOutside(invite)) { status.textContent = tr('기본 브라우저에서 이어서 구글로 로그인해 주세요.'); return; } status.textContent = tr('구글은 앱 안에서 로그인을 막고 있어요. 다른 계정으로 로그인해 주세요.'); return; }
-          busy(true); status.textContent = tr('로그인 화면으로 이동하고 있어요.'); startSocial(provider.id);
+          busy(true); status.textContent = tr('로그인 화면으로 이동하고 있어요.'); markLogin(name); startSocial(provider.id);
           // 이동하지 못하면 단추를 다시 살리고 까닭을 알린다
           setTimeout(() => { if (document.visibilityState === 'visible') { busy(false); status.textContent = tr('로그인 화면으로 이동하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); } }, 12000);
         } catch (error) { busy(false); status.textContent = tr(error instanceof Error ? error.message : '간편 로그인을 시작할 수 없어요.'); }

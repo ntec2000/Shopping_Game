@@ -20,6 +20,7 @@ import './ui/easy.ts';
 import { noteRecent } from './menu/recent.ts';
 import './menu.css';
 import './design.css';
+import './v15.css';
 import { fileKit } from './ui/filekit.ts';
 fileKit();
 
