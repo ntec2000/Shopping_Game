@@ -22,26 +22,65 @@ final class Payments
     public function claim(string $uid,string $id,array $b): void
     {
         $token=$b['token']??null; if (!$this->on() || !is_string($token) || $token==='' || strlen($token)>2048) return;
-        $r=$this->db->tx(function()use($uid,$id){
+        $claimed=false;
+        $r=$this->db->tx(function()use($uid,$id,&$claimed){
             $r=$this->db->one('SELECT * FROM kg_pay_orders WHERE id=? FOR UPDATE',[$id]);
-            if (!$r || $r['uid']!==$uid || $r['state']!=='ready' || $r['provider']!==$this->pg->name() || $r['expires_ms']<=$this->db->nowMs()) return null;
+            if (!$r || $r['uid']!==$uid || $r['provider']!==$this->pg->name()) return null;
+            if ($r['state']==='checking') return $r; // 다른 요청이 승인했다: 조회로 맞춘다
+            if ($r['state']!=='ready' || $r['expires_ms']<=$this->db->nowMs()) return null;
             try { if ($this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])!==$r['amount']) return null; } catch (ApiError) { return null; }
-            $this->state($r,'checking'); return $r;
+            $this->state($r,'checking'); $this->mark($id); $claimed=true; return $r;
         });
-        if ($r) $this->replies['approve|'.$id]=(function()use($token,$r){ try { return $this->pg->approve($token,$r); } catch (\RuntimeException) { return null; } })();
+        if (!$r) return;
+        if ($claimed) $this->replies['approve|'.$id]=(function()use($token,$r){ try { return $this->pg->approve($token,$r); } catch (\RuntimeException) { return null; } })();
+        $reply=$this->replies['approve|'.$id]??null;
+        if (!$reply || in_array($reply['state']??'',['checking','already'],true)) $this->look($r);
+        // 답을 멱등 기록을 보기 전에 짧은 거래로 바로 반영한다(같은 키로 겹친 요청이 '확인 중' 답을 먼저 남겨도 돈은 맞춰진다)
+        try { $this->db->tx(function()use($id){ $r=$this->row($id,null); $this->settle($r); }); }
+        catch (\Throwable $e) { error_log('[kg-api] pay claim '.$id.' '.get_class($e)); }
     }
-    /** 오래 확인 중인 결제(5분 넘게 아무 일 없음)를 결제사에 조회해 paid로 맞추거나, 맞지 않으면 돌려준다. 조회는 거래 밖. 한 번에 5건 */
-    public function sweep(): void
+    private function mark(string $id): void { $this->db->run('UPDATE kg_pay_orders SET checked_ms=? WHERE id=?',[$this->db->nowMs(),$id]); }
+    /** 돌려주기. 결제사에는 언제나 같은 키(mismatch-번호)로 부탁한다 */
+    private function reverse(array $r,array $reply): bool
     {
-        if (!$this->on()) return;
-        $old=$this->db->nowMs()-300_000;
-        $rows=$this->db->all("SELECT * FROM kg_pay_orders WHERE state='checking' AND provider=? ORDER BY created_ms LIMIT 20",[$this->pg->name()]);
-        $rows=array_slice(array_filter($rows,fn($x)=>(int)$this->db->one('SELECT MAX(at_ms) t FROM kg_pay_events WHERE order_id=?',[$x['id']])['t']<=$old),0,5);
-        foreach ($rows as $x) {
-            $this->look($x);
+        return $this->ask('reverse|'.$r['id'],function()use($reply,$r){ try { return $this->pg->cancel(['txn'=>$reply['txn']??null]+$r,(int)($reply['amount']??$r['amount']),'mismatch-'.$r['id']); } catch (\RuntimeException) { return false; } });
+    }
+    /** 돌려주기를 부탁했으나 끝나지 않은 결제(reversal_pending 뒤에 reversed가 없는 것) */
+    private function pending(): array
+    {
+        $ids=array_column($this->db->all("SELECT order_id, MAX(CASE WHEN what='reversed' THEN id END) done, MAX(CASE WHEN what='reversal_pending' THEN id END) pend FROM kg_pay_events WHERE what IN ('reversed','reversal_pending') GROUP BY order_id HAVING pend IS NOT NULL AND (done IS NULL OR done < pend)"),'order_id');
+        if (!$ids) return [];
+        return $this->db->all('SELECT * FROM kg_pay_orders WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).') ORDER BY checked_ms',$ids);
+    }
+    /**
+     * 서버 예약 작업(bin/pay-sweep.php)만 부른다. 화면 요청 안에서는 돌지 않는다.
+     * 1) 5분 넘게 조회하지 않은 확인 중 결제를 오래 안 본 것부터 $limit건 조회해 paid로 맞추거나 돌려준다(조회는 거래 밖)
+     * 2) 끝나지 않은 돌려주기를 같은 키로 다시 부탁한다
+     */
+    public function sweep(int $limit=20,float $until=INF): array
+    {
+        if (!$this->on()) return ['checked'=>0,'retried'=>0];
+        $old=$this->db->nowMs()-300_000; $n=0; $m=0;
+        foreach ($this->db->all("SELECT * FROM kg_pay_orders WHERE state='checking' AND provider=? AND COALESCE(checked_ms,0)<? ORDER BY checked_ms LIMIT ".max(1,min(100,$limit)),[$this->pg->name(),$old]) as $x) {
+            if (microtime(true)>$until) break; // 예약 작업의 시간 안에서만
+            $this->look($x); $this->mark($x['id']); $n++;
             try { $this->db->tx(function()use($x){ $r=$this->row($x['id'],null); $this->settle($r,true); }); }
             catch (\Throwable $e) { error_log('[kg-api] pay sweep '.$x['id'].' '.get_class($e)); }
         }
+        foreach ($this->pending() as $r) {
+            if (microtime(true)>$until) break;
+            if ($r['provider']!==$this->pg->name() || (int)$r['checked_ms']>=$old) continue;
+            $reply=$this->look($r); $this->mark($r['id']); $m++;
+            if (($reply['state']??'')==='paid' && $this->reverse($r,$reply)) $this->event($r['id'],'reversed',0);
+        }
+        return ['checked'=>$n,'retried'=>$m];
+    }
+    /** 총관리자 화면: 하루 넘게 확인 중인 결제, 돌려주기가 끝나지 않은 결제 */
+    public function problems(string $uid): array
+    {
+        $this->mall->admin($uid,true);
+        $stuck=$this->db->all("SELECT * FROM kg_pay_orders WHERE state='checking' AND created_ms<? ORDER BY created_ms LIMIT 100",[$this->db->nowMs()-86_400_000]);
+        return ['stuck'=>array_map($this->view(...),$stuck),'refunding'=>array_map($this->view(...),array_slice($this->pending(),0,100))];
     }
     private function enabled(): void { if (!$this->on()) OffGateway::stop(); }
     private function require(bool $ok): void
@@ -170,7 +209,7 @@ final class Payments
      */
     private function settle(array &$r,bool $final=false,bool $hook=false): void
     {
-        $late=in_array($r['state'],['expired','canceled'],true);
+        $late=in_array($r['state'],['expired','canceled','failed'],true); // failed 뒤에 돈이 확인되어도(알림) 돌려준다
         if (!in_array($r['state'],['ready','checking'],true) && !($hook && $late)) return;
         $this->require($r['provider']===$this->pg->name());
         $reply=$this->replies['approve|'.$r['id']]??null; // 이 요청이 claim으로 승인을 불렀을 때만 있다
@@ -184,8 +223,8 @@ final class Payments
         catch (ApiError) { $ok=false; }
         if (!$ok) {
             $this->state($r,'failed');
-            $done=$this->ask('reverse|'.$r['id'],function()use($reply,$r){ try { return $this->pg->cancel(['txn'=>$reply['txn']??null]+$r,(int)($reply['amount']??$r['amount']),'mismatch-'.$r['id']); } catch (\RuntimeException) { return false; } });
-            $this->event($r['id'],$done?'reversed':'reversal_pending',0);
+            if ($this->db->one("SELECT 1 x FROM kg_pay_events WHERE order_id=? AND what='reversed'",[$r['id']])) return; // 이미 돌려줬다
+            $this->event($r['id'],$this->reverse($r,$reply)?'reversed':'reversal_pending',0);
             return;
         }
         $r['paid_ms']=$this->db->nowMs();

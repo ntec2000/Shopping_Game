@@ -237,7 +237,6 @@ final class App
             if ($route === null) throw ApiError::notFound('없는 경로예요');
             [$name, $fn] = $route;
             try { Services\Stats::sweep($this->db); } catch (\Throwable $e) { error_log('[kg-api] stat sweep ' . get_class($e)); } // 스위치와 상관없이 하루 한 번
-            if ($req->method === 'GET' && $this->cfg->get('features.pay')) { try { if ($this->db->hit('paysweep', gmdate('Y-m-d H:i:00')) === 1) $this->payments()->sweep(); } catch (\Throwable $e) { error_log('[kg-api] pay sweep ' . get_class($e)); } } // 1분에 한 번
             if ($req->method === 'GET') { try { (new Services\ShopDocs($this->db, $this->cfg))->sweep(); } catch (\Throwable $e) { error_log('[kg-api] shop-doc sweep ' . get_class($e)); } } // 한 시간에 한 번만 실제로 지운다
             $shopRoute = preg_match('#^/v1/(shop-orders|talk-shops|shop-deals|shop-slots)(/|$)#D', $req->path);
             if ($shopRoute && !$this->cfg->get('features.shoporders')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
@@ -447,6 +446,7 @@ final class App
             ['GET','#^/v1/pay/orders/([a-f0-9]{32})$#D',fn($u,$k,$a)=>$this->payments()->detail($u,$a)],
             ['POST','#^/v1/pay/orders/([a-f0-9]{32})/(confirm|cancel)$#D',fn($u,$k,$a,$act)=>$this->payments()->change($u,$a,$act,$body())],
             ['GET','#^/v1/mall/review/payments$#D',fn($u)=>$this->payments()->listing($u,$req->query,true)],
+            ['GET','#^/v1/mall/review/payments/problems$#D',fn($u)=>$this->payments()->problems($u)],
             ['POST','#^/v1/mall/review/payments/([a-f0-9]{32})/refund$#D',fn($u,$k,$a)=>$this->payments()->change($u,$a,'refund',$body())],
             ['POST', '#^/v1/talk-shops$#D', fn ($u) => $orders()->register($u, $body(), $this->admin->talk ?? new Services\TalkRelay('', ''))],
             ['POST', '#^/v1/shop-orders$#D', fn ($u) => (function (array $o) use ($u, $did) { return $did($u, 'tshop', $o['shop'], in_array($o['channel'], ['visit', 'trip'], true) ? 'book' : 'order', $o); })($orders()->create($u, $body(), (bool)$this->cfg->get('features.pay')))],
@@ -673,6 +673,7 @@ final class App
             $result = $fn();
             // A duplicate issue must not recover a bearer code from storage.
             $ticket=preg_match('#^/v1/shop-orders/[0-9]+/code/?$#D',$req->path);
+            if (preg_match('#^/v1/pay/orders/[a-f0-9]{32}/confirm$#D', $req->path) && ($result['state'] ?? '') === 'checking') return [200, $result]; // 확인 중 답은 남기지 않는다(같은 키로 다시 오면 다시 본다)
             $stored=$ticket?['code'=>'REISSUE_REQUIRED','message'=>'새 요청으로 다시 발급하세요.']:($isPost?['id'=>$result['id']]:$result);
             if ($isPost) $this->db->run("DELETE FROM kg_idempotency WHERE user_id = ? AND route LIKE 'POST #^/v1/posts$%' AND created_at < NOW(3) - INTERVAL 3 DAY", [$uid]); // 며칠 지난 글 기록은 지운다
             $created = true;

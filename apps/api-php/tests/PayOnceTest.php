@@ -15,13 +15,13 @@ $pass = 0; $fail = 0; $check = function (bool $ok, string $what) use (&$pass, &$
 
 // 흉내 결제사: 승인·조회의 답을 시험이 정한다. 승인한 번호를 센다
 $pg = new class implements Gateway {
-    public array $approved = []; public string $approve = 'paid'; public string $lookup = 'checking'; public int $wrong = 0;
+    public array $approved = []; public string $approve = 'paid'; public string $lookup = 'checking'; public int $wrong = 0; public array $paidIds = []; public bool $cancelOk = true; public array $cancels = [];
     private function paid(array $o): array { return ['id' => $o['id'], 'amount' => $o['amount'] + $this->wrong, 'state' => 'paid', 'txn' => 'sim-' . $o['id'], 'method' => 'sim']; }
     public function name(): string { return 'test'; }
     public function client(array $order): array { return ['id' => $order['id']]; }
     public function approve(string $token, array $order): array { $this->approved[] = $order['id']; return $this->approve === 'paid' ? $this->paid($order) : ['state' => $this->approve]; }
-    public function lookup(array $order): array { return $this->lookup === 'paid' ? $this->paid($order) : ['state' => $this->lookup]; }
-    public function cancel(array $order, int $amount, string $key): bool { return true; }
+    public function lookup(array $order): array { return $this->lookup === 'paid' || in_array($order['id'], $this->paidIds, true) ? $this->paid($order) : ['state' => $this->lookup]; }
+    public function cancel(array $order, int $amount, string $key): bool { $this->cancels[] = $key; return $this->cancelOk; }
     public function webhook(array $headers, string $body): string { return (string) (json_decode($body, true)['id'] ?? ''); }
 };
 $n = random_int(100000000, 999999999); $uid = DevHeaderAuth::uuidFor($n);
@@ -35,7 +35,7 @@ $send = fn (App $a, string $id, ?string $key = 'k', ?int $who = null, string $ac
     array_filter(['authorization' => $who === 0 ? null : 'Bearer dev-' . ($who ?? $n), 'idempotency-key' => $key === null ? null : $key . bin2hex(random_bytes(8))]), json_encode($body)));
 $state = fn (string $id) => $db->one('SELECT state FROM kg_pay_orders WHERE id = ?', [$id])['state'];
 $count = fn (string $id) => count(array_keys($pg->approved, $id, true));
-$age = fn (string $id) => $db->run('UPDATE kg_pay_events SET at_ms = at_ms - 600000 WHERE order_id = ?', [$id]); // 5분 넘게 아무 일 없던 것으로
+$age = fn (string $id) => $db->run('UPDATE kg_pay_orders SET checked_ms = COALESCE(checked_ms, 0) - 600000 WHERE id = ?', [$id]); // 5분 넘게 조회하지 않은 것으로
 
 // 1. 보통 승인
 $id = $order(); $r = $send($app(), $id);
@@ -50,10 +50,10 @@ $check($count($id) === 1 && $state($id) === 'paid', '세 번 보내도 승인은
 
 // 3. 승인 뒤 서버가 꺼짐: checking으로 남고, 기한이 지나도 만료되지 않고, sweep이 조회로 paid로 맞춘다
 $id = $order(1000); $pg->approve = 'paid'; $pg->lookup = 'checking';
-$app()->payments()->claim($uid, $id, ['token' => 'tok']); // 승인까지만 하고 기록 전에 꺼진 것
+$db->run("UPDATE kg_pay_orders SET state = 'checking', checked_ms = ? WHERE id = ?", [$db->nowMs(), $id]); // checking으로 바꾸고 승인한 뒤, 답을 반영하기 전에 꺼진 것
 $db->run('UPDATE kg_pay_orders SET expires_ms = 1 WHERE id = ?', [$id]);
 $app()->handle(new Request('GET', "/v1/pay/orders/$id", ['authorization' => "Bearer dev-$n"], ''));
-$check($state($id) === 'checking' && $count($id) === 1, '꺼진 뒤 기한이 지나도 checking(만료 아님), 다시 승인하지 않음');
+$check($state($id) === 'checking' && $count($id) === 0, '꺼진 뒤 기한이 지나도 checking(만료 아님), 다시 승인하지 않음');
 $app()->payments()->sweep(); $check($state($id) === 'checking', '5분 안에는 sweep이 건드리지 않음');
 $age($id); $pg->lookup = 'paid'; $app()->payments()->sweep();
 $check($state($id) === 'paid', 'sweep이 조회해 paid로 맞춤');
@@ -89,6 +89,45 @@ $id = $order(); $pg->lookup = 'paid'; $hook($id); $check($state($id) === 'paid' 
 $id = $order(1000); $db->run('UPDATE kg_pay_orders SET expires_ms = 1 WHERE id = ?', [$id]); $hook($id);
 $ev = array_column($db->all('SELECT what FROM kg_pay_events WHERE order_id = ? ORDER BY id', [$id]), 'what');
 $check($state($id) === 'failed' && in_array('reversed', $ev, true), '만료된 주문에 들어온 돈은 돌려줌');
+
+// 8. 쓸기 순서: 계속 '확인 중'인 옛 결제가 뒤의 결제를 막지 않는다
+$pg->lookup = 'checking'; $stuck = [];
+for ($i = 0; $i < 6; $i++) { $stuck[] = $x = $order(); $db->run("UPDATE kg_pay_orders SET state = 'checking', checked_ms = ? WHERE id = ?", [1000 + $i, $x]); }
+$late = $order(); $db->run("UPDATE kg_pay_orders SET state = 'checking', checked_ms = 5000 WHERE id = ?", [$late]); $pg->paidIds[] = $late;
+$sw = $app()->payments()->sweep(5);
+$check($sw['checked'] === 5 && $state($late) === 'checking', '처음 쓸기는 가장 오래 안 본 5건');
+$app()->payments()->sweep(5);
+$check($state($late) === 'paid', '다음 쓸기에서 뒤의 결제도 풀림');
+foreach ($stuck as $x) $db->run("UPDATE kg_pay_orders SET state = 'failed' WHERE id = ?", [$x]);
+
+// 9. failed로 끝난 뒤 알림으로 돈이 확인되면 돌려준다. 이미 돌려준 것은 다시 돌려주지 않는다
+$id = $order(); $pg->approve = 'failed'; $send($app(), $id); $pg->cancels = [];
+$pg->lookup = 'paid'; $hook($id); $hook($id);
+$check($state($id) === 'failed' && $pg->cancels === ['mismatch-' . $id], 'failed 뒤 들어온 돈은 한 번만 돌려줌');
+
+// 10. 돌려주기가 실패하면 같은 키로 다시 부탁하고, 관리자 목록에 보인다
+$id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking'; $send($app(), $id);
+$pg->cancelOk = false; $pg->cancels = []; $age($id); $pg->lookup = 'paid'; $pg->wrong = 1; $app()->payments()->sweep(); $pg->wrong = 0;
+$check($state($id) === 'failed' && $pg->cancels === ['mismatch-' . $id], '돌려주기 실패는 reversal_pending');
+$boss = random_int(100000000, 999999999); $admins = sys_get_temp_dir() . '/kg-pay-' . getmypid() . '.json';
+file_put_contents($admins, json_encode(['owner' => "@payboss$boss:test.invalid", 'admins' => []]));
+$db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ["@payboss$boss:test.invalid", DevHeaderAuth::uuidFor($boss)]);
+$ad = $app(); $ad->mall->adminsFile = $admins; $pr = $ad->payments()->problems(DevHeaderAuth::uuidFor($boss));
+$check(in_array($id, array_column($pr['refunding'], 'id'), true), '관리자 목록에 돌려주기 중');
+$pg->cancelOk = true; $age($id); $app()->payments()->sweep();
+$ev = array_column($db->all('SELECT what FROM kg_pay_events WHERE order_id = ? ORDER BY id', [$id]), 'what');
+$check($pg->cancels === ['mismatch-' . $id, 'mismatch-' . $id] && end($ev) === 'reversed', '같은 키로 다시 부탁해 돌려줌');
+$check(!in_array($id, array_column($ad->payments()->problems(DevHeaderAuth::uuidFor($boss))['refunding'], 'id'), true), '돌려준 뒤 목록에서 빠짐');
+$old = $order(); $db->run("UPDATE kg_pay_orders SET state = 'checking', created_ms = created_ms - 90000000 WHERE id = ?", [$old]);
+$check(in_array($old, array_column($ad->payments()->problems(DevHeaderAuth::uuidFor($boss))['stuck'], 'id'), true), '하루 넘게 확인 중이면 관리자 목록');
+$db->run("UPDATE kg_pay_orders SET state = 'failed' WHERE id = ?", [$old]); @unlink($admins);
+
+// 11. 같은 요청 키로 겹쳐 보내도: '확인 중' 답은 멱등 기록에 남지 않고, 돈을 받은 결제는 paid가 된다
+$id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking'; $key = 'same' . bin2hex(random_bytes(8));
+$one = fn () => $app()->handle(new Request('POST', "/v1/pay/orders/$id/confirm", ['authorization' => "Bearer dev-$n", 'idempotency-key' => $key], json_encode(['token' => 'tok'])));
+$r1 = $one(); $kept = $db->one('SELECT 1 x FROM kg_idempotency WHERE idem_key = ?', [$key]);
+$pg->lookup = 'paid'; $r2 = $one(); $r3 = $one();
+$check(($r1[1]['state'] ?? '') === 'checking' && !$kept && ($r2[1]['state'] ?? '') === 'paid' && ($r3[1]['state'] ?? '') === 'paid' && $count($id) === 1, '같은 키 세 번: 승인 한 번, 확인 중 답은 남기지 않고 paid');
 
 echo "pay-once: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
