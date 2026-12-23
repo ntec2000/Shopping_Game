@@ -563,23 +563,21 @@ check(req('POST', '/v1/farm/harvest', 90)[1]['code'] === 'NOT_READY', '텃밭: �
 $codes = burst(6, '/v1/farm/daily', 91, fn ($i) => idk());
 check(count(array_filter($codes, fn ($x) => $x[0] === 200)) === 1, '텃밭: 동시 요청에도 하루 물방울 한 번');
 
-// ── 주간 경품 응모 ──
-check(\Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 11:59:00 UTC') * 1000)) === '2026-W50' && \Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 12:00:00 UTC') * 1000)) === '2026-W51', '응모: 일요일 21시에 다음 주로');
-check(gmdate('Y-m-d H:i', intdiv(\Kkb\Services\Raffle::drawAt('2026-W50'), 1000)) === '2026-12-13 12:00', '응모: 추첨 시각 일요일 21시(KST)');
-$pool = [['a', 1], ['b', 7], ['c', 3]];
-check(\Kkb\Services\Raffle::pick('s1', $pool) === \Kkb\Services\Raffle::pick('s1', $pool) && count(\Kkb\Services\Raffle::pick('s1', $pool)) === 3, '응모: 같은 시드 같은 결과, 한 사람 한 번');
+// ── 매일 포인트 (추첨 없음, 누구나 같은 값) ──
+check(\Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 11:59:00 UTC') * 1000)) === '2026-W50' && \Kkb\Services\Raffle::week((int) (strtotime('2026-12-13 12:00:00 UTC') * 1000)) === '2026-W51', '매일 포인트: 일요일 21시에 다음 주로');
 [$c, $rf] = req('GET', '/v1/raffle', 92);
-check($c === 200 && $rf['tickets'] === 0 && $rf['claimedToday'] === false && $rf['cap'] === 7, '응모: 처음 상태');
-check(req('POST', '/v1/raffle/claim', 92)[1]['tickets'] === 1, '응모: 응모권 1장');
-check(req('POST', '/v1/raffle/claim', 92)[1]['code'] === 'ALREADY_CLAIMED', '응모: 하루 한 장');
-// 지난주 응모권을 넣고 추첨 확인 (한 번만, 당첨 포인트 적립)
-for ($i = 93; $i <= 96; $i++) $pdo->exec("INSERT INTO kg_raffle_tickets (user_id, day, week) VALUES ('" . u($i) . "', '2020-01-0" . ($i - 90) . "', '2020-W01')");
-[$c, $r1] = req('GET', '/v1/raffle', 93);
-check($c === 200 && $r1['last']['week'] === '2020-W01' && $r1['last']['entrants'] === 4 && count($r1['last']['winners']) === 4 && $r1['last']['myRank'] !== null, '응모: 지난주 추첨 (참여 4명 모두 당첨)');
-$sum = (int) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger WHERE source_key LIKE 'raffle:2020-W01:%'")->fetchColumn();
-check($sum === 5000 + 1000 * 3, '응모: 당첨 포인트 적립 (5,000 + 1,000×3)');
-req('GET', '/v1/raffle', 94);
-check((int) $pdo->query("SELECT COUNT(*) FROM kg_raffle_draws WHERE week = '2020-W01'")->fetchColumn() === 1 && (int) $pdo->query("SELECT COUNT(*) FROM kg_reward_ledger WHERE source_key LIKE 'raffle:2020-W01:%'")->fetchColumn() === 4, '응모: 추첨은 한 번만');
+check($c === 200 && $rf['tickets'] === 0 && $rf['claimedToday'] === false && $rf['dayPoints'] === 100 && $rf['prizes'] === [] && $rf['last'] === null, '매일 포인트: 처음 상태, 등수 없음');
+$raf = fn (int $n): array => $pdo->query("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM kg_reward_ledger WHERE user_id = '" . u($n) . "' AND source_key LIKE 'raffle:%'")->fetch(PDO::FETCH_ASSOC);
+[$c, $rf] = req('POST', '/v1/raffle/claim', 92);
+check($c === 200 && $rf['tickets'] === 1 && $rf['claimedToday'] === true && $rf['credited'] === 100 && (int) $raf(92)['s'] === 100, '매일 포인트: 바로 100P');
+check(req('POST', '/v1/raffle/claim', 92)[1]['code'] === 'ALREADY_CLAIMED' && (int) $raf(92)['s'] === 100, '매일 포인트: 하루 한 번');
+// 추첨을 없애기 전에 받은 응모권: 추첨하지 않은 날만 100P씩, 이미 추첨한 주는 다시 주지 않는다
+$pdo->exec("INSERT INTO kg_raffle_tickets (user_id, day, week) VALUES ('" . u(93) . "', '2020-01-03', '2020-W01'), ('" . u(93) . "', '2020-01-04', '2020-W01'), ('" . u(93) . "', '2020-01-10', '2020-W02')");
+$pdo->exec("INSERT INTO kg_raffle_draws (week, seed, entrants, result_json) VALUES ('2020-W02', 'x', 1, '[]')");
+check(req('GET', '/v1/raffle', 93)[1]['last'] === null && (int) $raf(93)['n'] === 0, '매일 포인트: 보기만 하면 넣지 않음');
+check(req('POST', '/v1/raffle/claim', 93)[1]['credited'] === 300 && (int) $raf(93)['n'] === 3, '매일 포인트: 남은 응모권 2장과 오늘치');
+$codes = burst(6, '/v1/raffle/claim', 94, fn ($i) => idk());
+check(count(array_filter($codes, fn ($x) => $x[0] === 200)) === 1 && (int) $raf(94)['s'] === 100, '매일 포인트: 동시에 눌러도 한 번');
 
 // ── 경매 상품 상세 (관리자) ──
 [$c, $al] = req('GET', '/v1/auctions/p-fridge', 1);

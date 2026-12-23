@@ -93,7 +93,6 @@ $app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
 $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
 $app->videos->blockKey = $app->admin->secret;
-$app->raffle->secret = (string) $conf('KG_SECRET', '');
 $app->extras->secret = (string) $conf('KG_SECRET', '');
 $app->owner->secret = (string) $conf('KG_SECRET', '');
 $app->mall->secret = (string) $conf('KG_SECRET', '');
