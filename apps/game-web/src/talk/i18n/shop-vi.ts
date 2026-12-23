@@ -11612,6 +11612,8 @@ export const shopVi: Record<string, string> = {
   "https 주소 또는 #/ 주소": "địa chỉ https hoặc #/",
   "끝까지 본 사람: 오늘 {0}명 · 최근 7일 합계 {1}명": "Xem đến hết: hôm nay {0} người · 7 ngày qua {1} người",
   "회원이 보낸 글 아래에 작은 한 줄로 보여요. 누르면 10초 광고를 보고 포인트를 받아요(하루 한 번, 광고 포인트 한도 안에서). 7일 합계는 날마다 센 사람을 더한 수예요.": "Hiển thị thành một dòng nhỏ dưới tin nhắn thành viên gửi. Nhấn để xem quảng cáo 10 giây và nhận điểm (mỗi ngày một lần, trong giới hạn điểm quảng cáo). Tổng 7 ngày là cộng số người mỗi ngày.",
+  "예약 문의": "Hỏi về đặt chỗ",
+  "구매 문의": "Hỏi về mua hàng",
   "배경 색 {n}": "Màu nền {n}",
   "작가 미상": "Không rõ tác giả",
   "아직 올린 전체 공개 스토리가 없어요.": "Chưa có tin công khai nào.",

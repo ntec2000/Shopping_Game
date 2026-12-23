@@ -11612,6 +11612,8 @@ export const shopFil: Record<string, string> = {
   "https 주소 또는 #/ 주소": "https address o #/ address",
   "끝까지 본 사람: 오늘 {0}명 · 최근 7일 합계 {1}명": "Nanood hanggang dulo: {0} ngayon · {1} sa nakaraang 7 araw",
   "회원이 보낸 글 아래에 작은 한 줄로 보여요. 누르면 10초 광고를 보고 포인트를 받아요(하루 한 번, 광고 포인트 한도 안에서). 7일 합계는 날마다 센 사람을 더한 수예요.": "Lumalabas bilang maliit na linya sa ilalim ng mensahe ng miyembro. I-tap para manood ng 10-segundong ad at makakuha ng puntos (isang beses kada araw, sa loob ng limit). Ang 7-araw na kabuuan ay suma ng bawat araw.",
+  "예약 문의": "Magtanong tungkol sa booking",
+  "구매 문의": "Magtanong tungkol sa pagbili",
   "배경 색 {n}": "Kulay ng background {n}",
   "작가 미상": "Di-kilalang artist",
   "아직 올린 전체 공개 스토리가 없어요.": "Wala pang public story.",
