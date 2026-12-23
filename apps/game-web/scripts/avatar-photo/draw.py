@@ -1,0 +1,275 @@
+"""몽타주 아바타의 그림을 공개 그림 모델로 그린다. 순서: draw.py -> marks.mjs -> cut.py -> data.mjs -> body.py(전신) -> ../avatar-photo-pick.mjs
+준비: pip install torch diffusers transformers accelerate pillow numpy opencv-python-headless scipy ai-edge-litert
+      https://huggingface.co/black-forest-labs/FLUX.2-klein-4B 를 MODEL 폴더에 받기 (Apache-2.0)
+쓰기: python scripts/avatar-photo/draw.py MODEL WORK      (메모리 15GB, CPU 4개에서 한 장에 1~2분, 이미 있는 그림은 건너뛴다)
+새 얼굴, 머리, 옷은 목록의 끝에 더하고 src/talk/avatar-photo.ts에도 더한다. 나이는 언제나 20살이 넘게 적고, 실제로 있는 사람의 이름이나 사진은 쓰지 않는다.
+w1과 m1은 머리와 옷을 입혀 볼 본보기 얼굴이라 먼저 그리고 나머지는 그 그림을 보여 주며 그린다."""
+
+import gc, os, sys
+import torch
+from PIL import Image
+from diffusers import Flux2KleinPipeline
+
+MODEL, WORK = sys.argv[1:3]
+N = 640
+T = "ID-photo, perfectly frontal, head upright and centered, eyes at the upper third, relaxed face with a very faint closed-mouth smile, looking straight at the camera. Plain white crew-neck t-shirt. Large softbox directly behind the camera: completely flat, even, shadowless lighting, matte natural skin with real texture. Plain light grey paper background, 85mm lens, sharp focus."
+
+
+def P(x, age, shape, eyes, brow, nose, mouth, extra=''):
+    who = 'woman' if x == 'w' else 'man'
+    hair = (
+        "Hair slicked back flat and tied out of sight behind the head, whole forehead and both ears visible, nothing beside the neck."
+        if x == 'w'
+        else "Very short neat buzz cut, whole forehead and both ears visible, clean shaven."
+    )
+    return f"Unretouched documentary ID photo of an everyday Korean {who} aged {age}, a fictional person, not a model, with very distinctive facial features. FACE SHAPE: {shape}. EYES: {eyes}. EYEBROWS: {brow}. NOSE: {nose}. MOUTH: {mouth}. {extra} {hair} {T}"
+
+
+# 나이, 얼굴형, 눈, 눈썹, 코, 입
+FIRST = {
+    'w': (26, "soft oval", "almond double-lidded eyes", "natural softly arched", "medium straight nose", "medium lips"),
+    'm': (27, "soft oval with a defined jaw", "medium almond eyes", "straight thick", "straight nose", "medium lips"),
+}
+W = [
+    (
+        27,
+        "very round and wide, full chubby cheeks, short chin",
+        "small narrow single-eyelid monolid eyes, puffy lids",
+        "short thin straight",
+        "small flat button nose with a low bridge",
+        "tiny thin lips",
+    ),
+    (24, "very slim V-line with a small pointed chin", "very large round double-lidded eyes", "soft straight medium", "slim high-bridged nose", "small plump heart-shaped lips"),
+    (
+        33,
+        "square with a strong angular jaw",
+        "long narrow almond eyes with upturned outer corners",
+        "sharp high arched dark",
+        "defined straight nose with a pointed tip",
+        "wide full lips",
+    ),
+    (
+        38,
+        "diamond, very prominent wide cheekbones, narrow forehead and chin",
+        "deep-set eyes with a thin inner double eyelid",
+        "tapered angled",
+        "medium nose with a wide base",
+        "medium lips with a flat cupid's bow",
+    ),
+    (29, "long rectangular with a high forehead", "gentle downturned puppy-like eyes", "long straight thick", "long nose", "thin wide lips"),
+    (47, "soft oval with slightly full jowls", "hooded medium eyes with light under-eye lines", "neat arched thin", "rounded nose tip", "medium lips with faint smile lines"),
+    (
+        62,
+        "long, prominent cheekbones, softly sagging jawline",
+        "hooded eyes with drooping outer corners, crow's feet",
+        "sparse light",
+        "long nose with a wide tip",
+        "wide thin lips, smile lines",
+    ),
+    (22, "heart-shaped, wide forehead, tiny chin", "wide-set big round eyes", "light feathery short", "tiny upturned nose", "small rosebud lips"),
+    (
+        31,
+        "wide soft square with full cheeks",
+        "small round eyes with a slight inner fold",
+        "thick natural straight",
+        "broad low-bridged nose with rounded nostrils",
+        "very full thick lips",
+    ),
+    (35, "small egg-shaped", "close-set sharp monolid eyes", "thin rounded", "narrow aquiline nose with a slight bump", "thin upper lip and full lower lip"),
+    (42, "round with a soft double chin", "crescent smiling eyes with puffy under-eyes", "soft rounded medium", "short wide nose", "wide medium lips with upturned corners"),
+    (55, "square with softly sagging cheeks", "small hooded triangular eyes", "tattooed neat dark arched", "wide nose with a flat bridge", "full lips with fine lines"),
+    (68, "round, soft wrinkled cheeks", "small deeply hooded narrow eyes with wrinkles", "very sparse grey", "short rounded wide nose", "small thin lips with wrinkles around"),
+    (26, "long oval with a slightly long chin", "large almond eyes with heavy double lids", "straight thick dark", "straight medium nose", "wide thin smiling lips"),
+    (21, "peach-like, chubby lower cheeks and small chin", "round innocent monolid eyes", "faint straight short", "small round nose", "small full pouty lips"),
+    (36, "trapezoid, wide jaw and narrower forehead", "long thin eyes with straight lids", "flat straight dark", "large straight nose", "medium-wide full lips"),
+    (45, "thin gaunt with high cheekbones", "large tired eyes with deep double folds", "thin high arched", "long thin nose", "thin downturned lips"),
+    (58, "oval, gently aged", "medium double-lidded eyes with crow's feet", "medium soft brown", "medium nose with rounded tip", "medium lips"),
+    (28, "wide diamond with flat broad cheeks", "narrow fox-like strongly upturned eyes", "sleek angled long", "flat bridge with a small tip", "medium heart-shaped lips"),
+    (23, "short square baby-faced", "very wide-set sleepy half-lidded eyes", "thick bushy", "short nose with a round tip", "wide lips with a thick upper lip"),
+    (39, "long narrow with a pointed chin", "small close-set round eyes", "soft arched light", "very slim long nose with thin nostrils", "tiny full lips"),
+    (50, "wide round with strong cheekbones", "long monolid eyes with light wrinkles", "short thick", "wide strong nose", "wide thin lips"),
+    (65, "narrow long with hollow cheeks", "deep-set double-lidded aged eyes", "thin arched grey-brown", "high-bridged thin nose", "thin wide lips with fine lines"),
+]
+M = [
+    (
+        24,
+        "very narrow long V-shaped with a sharp pointed chin and hollow cheeks",
+        "very large round double-lidded eyes",
+        "thin arched",
+        "high slim bridge, narrow",
+        "small pouty full lips",
+    ),
+    (45, "broad square, heavy wide jaw", "deep-set hooded eyes with slight bags", "very thick bushy dark", "big wide nose with a rounded tip", "wide thick lips"),
+    (28, "round with full cheeks and a soft chin", "small friendly monolid eyes", "short soft rounded", "rounded broad nose", "medium full lips"),
+    (33, "diamond, strong wide cheekbones, narrow chin", "sharp narrow upturned eyes", "tapered angled dark", "aquiline high-bridged nose", "thin straight lips"),
+    (26, "soft oval", "large gentle downturned double-lidded eyes", "straight thick", "straight medium nose", "small full lips"),
+    (38, "long rectangular, long chin", "long monolid eyes", "flat straight medium", "long straight nose", "wide thin lips"),
+    (
+        63,
+        "long, sagging cheeks and high forehead",
+        "hooded drooping eyes with crow's feet and bags",
+        "bushy greying",
+        "long nose with a wide tip",
+        "thin wide lips with deep smile lines",
+    ),
+    (22, "small smooth egg-shaped", "wide-set clear round eyes", "light tidy thin", "short small nose", "soft bow-shaped lips"),
+    (35, "wide square with a cleft chin", "medium almond eyes with inner double eyelid", "very straight dark dense", "strong straight nose", "full lips"),
+    (30, "trapezoid, jaw wider than the forehead", "small triangular hooded eyes", "thick angular", "broad flat-bridged nose", "thick wide lips"),
+    (42, "oval with slightly full jowls", "tired medium eyes with under-eye lines", "natural medium", "medium nose with a round tip", "medium lips"),
+    (52, "round heavy with a double chin", "small puffy monolid eyes", "short thick", "short wide bulbous nose", "wide medium lips"),
+    (69, "wide square aged, deep wrinkles", "small deeply hooded eyes with wrinkles", "sparse grey", "large wide nose", "thin lips with wrinkles"),
+    (25, "heart-shaped, wide forehead, small chin", "big sparkling double-lidded eyes", "soft straight", "small upturned nose", "full heart-shaped lips"),
+    (29, "long narrow with flat cheeks", "close-set narrow eyes", "thin flat", "very long narrow nose", "thin small lips"),
+    (
+        37,
+        "strong angular with a protruding jawline",
+        "deep-set intense eyes with heavy brow ridge",
+        "thick arched",
+        "crooked strong nose with a bump",
+        "medium lips, thin upper lip",
+    ),
+    (48, "gaunt with hollow cheeks and high cheekbones", "deep-set double-lidded eyes with wrinkles", "thin angled", "thin high-bridged nose", "thin downturned lips"),
+    (57, "oval, gently aged", "medium monolid eyes with crow's feet", "medium greying", "medium straight nose", "medium lips with smile lines"),
+    (21, "baby-faced short round", "round puppy eyes with puffy under-eyes", "faint short straight", "small button nose", "small plump lips"),
+    (27, "wide flat broad cheeks, short chin", "long crescent smiling eyes", "long rounded", "wide nose with a low bridge", "wide upturned lips"),
+    (34, "slim square with a defined jaw", "fox-like strongly upturned long eyes", "sleek angled long", "sharp pointed nose", "medium flat lips"),
+    (40, "wide round forehead, tapering jaw", "large round heavy-lidded eyes", "very bushy", "large rounded nose", "thick lower lip"),
+    (66, "narrow long with hollow cheeks", "deep-set aged double-lidded eyes", "long bushy grey", "high thin nose", "thin wide lips with fine lines"),
+]
+K = "Keep the same person: identical face, identical head size and position, expression, framing, flat even lighting, white t-shirt and plain grey background. "
+C = "Keep the same person: identical face, identical head size and position, hair pulled back, expression, framing, flat even lighting and plain grey background. Change only the clothing: "
+HB = "traditional hanbok. The top is a silk jeogori jacket that wraps across the chest in a diagonal V-shaped neckline, the left panel overlapping, edged by a narrow plain white collar band, bare neck, no shirt collar, no buttons, fastened with a single-loop ribbon."
+H = {
+    'w': [
+        "long straight black hair with a center part, falling over the shoulders",
+        "long softly waved black hair parted on the side",
+        "long straight black hair with light see-through bangs over the forehead",
+        "a sleek black chin-length bob parted on the side",
+        "a shoulder-length layered black cut with ends flipped outward",
+        "a black C-curl medium hair with full curtain bangs",
+        "a sleek high ponytail, the thick long tail falling forward over one shoulder, no loose strands",
+        "a low bun with thick soft curtain bangs parted in the middle, no thin loose strands",
+        "a short black pixie cut with side-swept fringe",
+        "long voluminous curly black perm",
+    ],
+    'm': [
+        "a black dandy cut with a natural straight fringe covering the forehead",
+        "black medium hair with a soft center part (gareuma style) falling to the cheekbones",
+        "a two-block cut with the top swept up and to the side off the forehead",
+        "a thick side-parted fringe swept down over half of the forehead, all its tips curving inward",
+        "a short textured crop with a short choppy fringe",
+        "a soft black curly perm with fringe",
+        "a black wolf cut with longer hair at the nape",
+        "a glossy slicked-back undercut",
+        "a neat classic side part",
+        "shoulder-length black hair tucked behind the ears",
+    ],
+}
+L = {
+    'w': [
+        "an ivory cable knit sweater",
+        "a crisp white collared shirt with the top button open",
+        "a tailored black blazer over a white blouse",
+        "a mid-blue denim jacket over a white tee",
+        "a pale pink women's Korean " + HB,
+        "a forest green and white zip-up track jacket",
+        "a black turtleneck",
+        "a light grey hoodie",
+    ],
+    'm': [
+        "a cream crew-neck knit sweater",
+        "a light blue oxford shirt with the top button open",
+        "a black suit, white shirt and slim black tie",
+        "an indigo denim jacket over a white tee",
+        "a pale sky blue men's Korean " + HB,
+        "a black and white zip-up track jacket",
+        "a charcoal turtleneck",
+        "a heather grey hoodie",
+    ],
+}
+HX = {
+    'w': [
+        "short tight curly perm of a middle-aged woman, above the ears",
+        "jaw-length wavy black bob",
+        "long black hair half tied up, half down",
+        "a long black side braid over one shoulder",
+    ],
+    'm': ["a short wavy side-parted hairstyle of a middle-aged man", "a voluminous two-block cut with see-through bangs"],
+}
+T = ["a plain black baseball cap", "a beige cotton bucket hat", "a charcoal ribbed knit beanie", "a cream wool beret"]
+# 전신: 첫 그림을 보여 주며 옷차림만 바꿔 그려 자세와 크기를 맞춘다. 오려 내기는 body.py
+BODY = "Full-length catalog photo from head to shoes, the whole body including both shoes inside the frame with a little empty space above the head and below the shoes. Perfectly frontal, standing upright and straight, head level, arms relaxed at the sides with both hands visible, feet slightly apart. Camera at chest height, no perspective distortion. Large softbox directly behind the camera: flat, even lighting, almost no shadow. Plain light grey paper background. Sharp focus, natural fabric texture."
+WHO = {
+    'w': "a fictional Korean woman aged 30, slim natural build, hair slicked back flat and tied out of sight behind the head, neck fully visible",
+    'm': "a fictional Korean man aged 30, slim natural build, very short neat hair, neck fully visible",
+}
+WEAR = {
+    'w': [
+        "a plain white crew-neck t-shirt, straight mid-blue jeans and white sneakers",
+        "a cream crew-neck knit sweater, beige wide-leg slacks and beige loafers",
+        "a light blue cotton shirt with the top button open, tucked into a long navy A-line skirt below the knee, and navy flat shoes",
+        "a tailored black pantsuit with a single-button blazer over a white blouse, and black low-heel pumps",
+        "an elegant short-sleeved forest green midi dress reaching mid-calf with a round neckline and a thin belt, and nude low heels",
+        "a beige belted trench coat worn closed to below the knee over a white crew-neck top, slim black trousers, black ankle boots and a small brown leather crossbody bag",
+        "a traditional Korean hanbok: a pale pink jeogori jacket with a crossed white collar and a long tied ribbon, and a full floor-length soft purple chima skirt, white flower shoes just visible",
+        "a forest green and white zip-up track jacket, matching track pants and white running shoes",
+        "a light grey hoodie, black wide jogger pants and white chunky sneakers",
+        "an indigo denim jacket over a white t-shirt, off-white straight cotton trousers and white canvas sneakers",
+        "a cream hip-length puffer jacket zipped halfway over a grey knit, black slim trousers and brown winter boots",
+        "a soft lavender buttoned cardigan over a white round-neck top, a long ivory pleated skirt and white flats",
+        "an elegant floor-length burgundy evening gown with a modest round neckline and long sleeves, and silver shoes",
+        "a red hiking windbreaker jacket, black outdoor trousers and grey hiking boots",
+    ],
+    'm': [
+        "a plain white crew-neck t-shirt, straight dark-blue jeans and white sneakers",
+        "a navy crew-neck knit sweater, grey slacks and brown leather loafers",
+        "a light blue oxford shirt with the top button open, beige chino trousers and white sneakers",
+        "a tailored charcoal suit, white shirt, slim navy tie and black leather oxford shoes",
+        "a navy casual blazer over a white t-shirt, light grey slacks and white leather sneakers",
+        "a camel wool overcoat to the knee worn open over a black turtleneck, black trousers and black chelsea boots",
+        "a traditional Korean men's hanbok: a pale sky blue jeogori jacket with a crossed white collar and a tied ribbon, loose ivory baji trousers gathered at the ankle, and black traditional shoes",
+        "a black and white zip-up track jacket, matching track pants and white running shoes",
+        "a heather grey hoodie, black jogger pants and white chunky sneakers",
+        "an indigo denim jacket over a white t-shirt, black straight trousers and white canvas sneakers",
+        "a black hip-length puffer jacket zipped halfway over a grey hoodie, dark jeans and brown winter boots",
+        "a forest green short-sleeved polo shirt, beige knee-length shorts and white sneakers",
+        "an oatmeal buttoned cardigan over a white t-shirt, brown corduroy trousers, brown suede shoes and a canvas crossbody bag",
+        "a black tuxedo with a satin lapel, white dress shirt, black bow tie and black patent shoes",
+        "a blue hiking windbreaker jacket, black outdoor trousers and grey hiking boots",
+    ],
+}
+KB = "Keep exactly the same person, face, slicked hair, visible neck, standing pose, arm and hand position, body size, framing, camera, flat lighting and plain light grey background. The whole body including both shoes stays inside the frame. Change only the outfit: "
+jobs = []
+for x, rest in (('w', W), ('m', M)):
+    she, ref = 'she' if x == 'w' else 'he', f'{x}1'
+    jobs += [(f'{x}{i + 1}', P(x, *v), 700 + i + (100 if x == 'm' else 0), None) for i, v in enumerate([FIRST[x], *rest])]
+    jobs += [(f'{x}h{i + 1}', K + f"Change only the hairstyle: {she} now has {v}. Natural dark hair with fine visible strands.", 1000 + i, ref) for i, v in enumerate(H[x] + HX[x])]
+    jobs += [(f'{x}c{i + 1}', C + v + ('' if v.endswith('.') else '.'), 1100 + i, ref) for i, v in enumerate(L[x])]
+    jobs += [
+        (f'{x}t{i + 1}', K + f"Now {she} wears {v}, " + ("long straight black hair falls behind the shoulders." if x == 'w' else "short black hair."), 1300 + i, ref)
+        for i, v in enumerate(T if x == 'w' else T[:3])
+    ]
+    jobs += [(f'{x}b{i + 1}', KB + v + '.' if i else f'{WHO[x]}, wearing {v}. {BODY}', 2000 + i + (100 if x == 'm' else 0), f'{x}b1' if i else None) for i, v in enumerate(WEAR[x])]
+os.makedirs(WORK, exist_ok=True)
+path = lambda n: f'{WORK}/{n}.png'
+jobs = sorted((j for j in jobs if not os.path.exists(path(j[0]))), key=lambda j: j[3] is not None)
+if jobs:
+    p = Flux2KleinPipeline.from_pretrained(MODEL, transformer=None, vae=None, torch_dtype=torch.bfloat16)
+    with torch.no_grad():
+        said = [p.encode_prompt(prompt=j[1], device='cpu')[0] for j in jobs]
+    del p
+    gc.collect()  # 글 읽는 모델과 그리는 모델을 함께 올리면 메모리가 모자란다
+    p = Flux2KleinPipeline.from_pretrained(MODEL, text_encoder=None, tokenizer=None, torch_dtype=torch.bfloat16)
+    for (name, _, seed, ref), e in zip(jobs, said):
+        tall = name[1] == 'b'
+        im = p(
+            image=Image.open(path(ref)).convert('RGB').resize((400, 720) if tall else (512, 512), Image.LANCZOS) if ref else None,
+            prompt_embeds=e,
+            height=1152 if tall else N,
+            width=N,
+            num_inference_steps=4,
+            guidance_scale=1.0,
+            generator=torch.Generator().manual_seed(seed),
+        ).images[0]
+        im.save(path(name))
+        print(name, flush=True)
