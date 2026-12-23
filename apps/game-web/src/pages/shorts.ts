@@ -38,7 +38,7 @@ export function upload(c: MatrixClient, done: (id: string) => void) {
   });
 }
 export function shortsPage() {
-  const made = new Map<string, HTMLElement>(), urls = new Map<HTMLVideoElement, string>(), box = h('div', { class: 'sh', tabindex: 0, 'aria-label': '짧은 영상' }), from = new Map<HTMLVideoElement, ClubFile>(), foot = new Map<string, () => void>(); let mine = '', quiet = true, cl: MatrixClient | null = null;
+  const made = new Map<string, HTMLElement>(), urls = new Map<HTMLVideoElement, string>(), box = h('div', { class: 'sh-feed', tabindex: 0, 'aria-label': '짧은 영상' }), from = new Map<HTMLVideoElement, ClubFile>(), foot = new Map<string, () => void>(); let mine = '', quiet = true, cl: MatrixClient | null = null;
   const drop = (v: HTMLVideoElement) => { v.pause(); const u = urls.get(v); if (u) { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); urls.delete(v); } };
   // 보이는 영상만 내려받아 틀고, 지나간 것은 바로 비워 메모리와 데이터를 아낀다
   const eye = new IntersectionObserver((list) => { for (const x of list) {
