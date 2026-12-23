@@ -64,7 +64,7 @@ async function viteBuild(g, dir, entry) {
 }
 
 function inline(g, base, file) {
-  const dir = path.dirname(file); let html = fs.readFileSync(file, 'utf8');
+  const dir = path.dirname(file), done = new Set(); let html = fs.readFileSync(file, 'utf8');
   for (const [a, b] of g.replace || []) { if (!html.includes(a)) console.warn(`  바꿀 글이 없음: ${a.slice(0, 50)}`); html = html.replaceAll(a, () => b); }
   for (const [a, z, t] of g.cut || []) { const i = html.indexOf(a), j = html.indexOf(z, i); if (i < 0 || j < 0) throw new Error(`바꿀 곳을 못 찾음: ${a}`); html = html.slice(0, i) + t + html.slice(j + z.length); }
   const loc = (u) => { u = decodeURI(u.replace(/[?#].*/, '')); return u.startsWith('/') ? inside(base, `.${u}`) || inside(dir, `.${u}`) : inside(base, path.relative(base, path.resolve(dir, u))); };
@@ -78,7 +78,7 @@ function inline(g, base, file) {
     const u = /\bsrc=["']?([^"'\s>]+)/i.exec(a)?.[1]; if (!u) return t;
     if (/googletagmanager|analytics|umami|adsbygoogle|gstatic/.test(u)) return '';
     const c = cdn(u); if (c) libs.add(path.join(cache, `${c[0].replace('/', '+')}@${c[1]}`, 'node_modules', c[0])); const f = c ? pkg(c) : /^(https?:)?\/\//.test(u) ? null : loc(u); if (!f) { console.warn(`  빠진 스크립트: ${u}`); return ''; }
-    const js = fs.readFileSync(f, 'utf8').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--').replace(/\/\/# sourceMappingURL=.*/g, ''); used.push(js);
+    done.add(f); const js = fs.readFileSync(f, 'utf8').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--').replace(/\/\/# sourceMappingURL=.*/g, ''); used.push(js);
     const s = `<script${/type=["']?module/i.test(a) ? ' type="module"' : ''}>${js}\n</script>`;
     if (/\bdefer\b/i.test(a) && !/type=["']?module/i.test(a)) { late += s; return ''; } return s;
   });
@@ -88,7 +88,7 @@ function inline(g, base, file) {
   for (const f of walk(base)) {
     const e = ext(f), rel = path.relative(base, f).split(path.sep).join('/'), n = path.basename(f);
     if (!(MIME[e] || (e === 'js' && /worker/i.test(n))) || f === file || (g.assets ? !g.assets.some((r) => new RegExp(r).test(rel)) : !(text.includes(n) || text.includes(encodeURI(n)) || (n.length - e.length > 5 && text.includes(n.slice(0, -e.length - 1)))))) continue;
-    if (/^(package|tsconfig|manifest|vercel)/.test(n) || (g.skip || []).some((r) => new RegExp(r).test(rel))) continue;
+    if (done.has(f) || /^(package|tsconfig|manifest|vercel)/.test(n) || (g.skip || []).some((r) => new RegExp(r).test(rel))) continue;
     assets[path.relative(dir, f).split(path.sep).join('/').replace(/^(\.\.\/)+/, '')] = data(f);
   }
   const conf = { assets, dpr: g.dpr, pad: g.pad, look: !!(g.pad?.look || g.look), ko: g.ko, koRe: g.koRe, save: g.save, target: g.target, lang: g.lang, debug: process.env.OPEN_DEBUG ? 1 : undefined };
