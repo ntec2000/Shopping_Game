@@ -7,7 +7,7 @@ import { refreshPoints } from './shell.ts';
 
 let mine: Promise<string> | null = null;
 /** 내 초대 코드(링크에 붙인다). 못 받으면 '' */
-export const myRef = () => mine ??= api.invite().then((v) => v.code, () => { mine = null; return ''; });
+export const myRef = () => mine ??= api.invite().then((v) => v.open === false ? '' : v.code, () => { mine = null; return ''; }); // 초대 포인트를 못 쓰면 링크에 싣지 않는다
 /** 링크에 내 추천 코드를 붙인다 */
 export const withRef = (url: string, ref: string) => ref ? `${url}${url.includes('?') ? '&' : '?'}r=${ref}` : url;
 
@@ -23,6 +23,6 @@ let claiming = false;
 export async function claimRef() {
   const code = heldRef(); if (!code || claiming) return; claiming = true;
   try { const r = await api.inviteRedeem(code); holdRef(''); if (r.credited > 0) toast(`초대 보상 ${fmtNum(r.credited)}P`); }
-  catch (e) { const c = (e as { code?: string }).code ?? ''; if (/SELF_INVITE|ALREADY_REDEEMED|INVITE_FULL|NOT_FOUND|BAD_CODE|INVALID/.test(c)) holdRef(''); } // 다시 해도 안 되는 것은 지운다. 연결이 끊긴 것은 다음에 다시
+  catch (e) { const c = (e as { code?: string }).code ?? ''; if (/SELF_INVITE|ALREADY_REDEEMED|INVITE_FULL|MUTUAL_INVITE|TOO_LATE|NOT_FOUND|BAD_CODE|INVALID/.test(c)) holdRef(''); } // 다시 해도 안 되는 것은 지운다. 연결이 끊긴 것은 다음에 다시
   finally { claiming = false; }
 }

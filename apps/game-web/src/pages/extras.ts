@@ -83,7 +83,7 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
   copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v.code); toast('초대 코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
   const share = h('button', { type: 'button', class: 'btn' }, '공유하기');
   share.hidden = !('share' in navigator);
-  share.addEventListener('click', async () => { const s = await import('../talk/session.ts').catch(() => null), c = s?.client; const url = c ? await (await import('../talk/invite.ts')).onceLink(c) : `${location.origin}${location.pathname}?kkb_ref=${v.code}`; void navigator.share?.({ text: `까까바톡에서 같이 놀아요! 이 링크로 가입하면 둘 다 ${fmtNum(v.points)}P를 받아요.`, url }).catch(() => {}); });
+  share.addEventListener('click', async () => { const s = await import('../talk/session.ts').catch(() => null), c = s?.client; const url = c ? await (await import('../talk/invite.ts')).onceLink(c) : `${location.origin}${location.pathname}?kkb_ref=${v.code}`; void navigator.share?.({ text: v.open === false ? '까까바톡에서 같이 놀아요!' : `까까바톡에서 같이 놀아요! 이 링크로 가입하면 둘 다 ${fmtNum(v.points)}P를 받아요.`, url }).catch(() => {}); });
   const input = h('input', { class: 'input', inputmode: 'text', maxlength: '8', autocomplete: 'off', placeholder: '친구 코드 8자리', 'aria-label': '친구 초대 코드' }) as HTMLInputElement;
   const go = claimBtn(v.redeemed ? '이미 코드를 넣었어요' : '코드 넣고 받기', v.redeemed, async () => {
     const r = await api.inviteRedeem(input.value); play('coin'); toast(`초대 보상 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
@@ -92,9 +92,9 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
     sheet('iv-h', '내 초대 코드', h('span', { class: 'muted num' }, `${v.invited}/${v.max}명`),
       h('p', { class: 'iv-code num', 'aria-label': `초대 코드 ${v.code.split('').join(' ')}` }, v.code),
       h('div', { class: 'cta-row' }, copy, share),
-      h('p', { class: 'muted' }, `친구가 내 코드를 넣으면 나와 친구 모두 ${fmtNum(v.points)}P를 받아요.`)),
-    sheet('iv-r', '친구 코드 넣기', null, input, go,
-      h('p', { class: 'muted' }, '까까바 앱 회원으로 연결한 뒤 한 번만 넣을 수 있어요. 하루에 받는 초대 포인트에는 한도가 있어요.')),
+      v.open === false ? null : h('p', { class: 'muted' }, `친구가 내 코드를 넣으면 나와 친구 모두 ${fmtNum(v.points)}P를 받아요.`)),
+    v.open === false ? h('p', { class: 'muted' }, '초대 포인트는 아직 준비 중이에요. 링크를 보내 친구를 초대할 수는 있어요.') : sheet('iv-r', '친구 코드 넣기', null, input, go,
+      h('p', { class: 'muted' }, '가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.')),
     h('p', { class: 'notice' }, '함께 깎기(친구와 같이 할인)는 다음 업데이트 후보예요.'));
 });
 

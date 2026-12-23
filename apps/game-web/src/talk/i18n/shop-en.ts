@@ -10125,4 +10125,7 @@ export const shopEn: Record<string, string> = {
   "글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.": "Copied the post link. Only members of this board can open it.",
   "날짜별": "By date",
   "쓰던 글을 불러왔어요.": "Restored your unfinished post.",
+  "까까바톡에서 같이 놀아요!": "Join me on Kkakkaba Talk!",
+  "초대 포인트는 아직 준비 중이에요. 링크를 보내 친구를 초대할 수는 있어요.": "Invite points aren't ready yet. You can still invite friends by sending the link.",
+  "가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.": "You can enter one code within 30 days of joining. You can't enter the code of a friend you invited.",
 };

@@ -10961,4 +10961,7 @@ export const shopVi: Record<string, string> = {
   "글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.": "Đã sao chép liên kết. Chỉ thành viên bảng tin này mở được.",
   "날짜별": "Theo ngày",
   "쓰던 글을 불러왔어요.": "Đã khôi phục bài đang viết dở.",
+  "까까바톡에서 같이 놀아요!": "Cùng chơi Kkakkaba Talk nhé!",
+  "초대 포인트는 아직 준비 중이에요. 링크를 보내 친구를 초대할 수는 있어요.": "Điểm mời bạn chưa sẵn sàng. Bạn vẫn có thể gửi liên kết để mời bạn bè.",
+  "가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.": "Bạn có thể nhập một lần trong 30 ngày sau khi tham gia. Không thể nhập mã của bạn mà bạn đã mời.",
 };

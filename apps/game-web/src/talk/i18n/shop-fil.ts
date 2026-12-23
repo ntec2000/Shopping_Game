@@ -10961,4 +10961,7 @@ export const shopFil: Record<string, string> = {
   "글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.": "Nakopya ang link. Mga miyembro lang ng board na ito ang makakabukas.",
   "날짜별": "Ayon sa petsa",
   "쓰던 글을 불러왔어요.": "Naibalik ang hindi pa tapos mong post.",
+  "까까바톡에서 같이 놀아요!": "Sali ka sa Kkakkaba Talk!",
+  "초대 포인트는 아직 준비 중이에요. 링크를 보내 친구를 초대할 수는 있어요.": "Hindi pa handa ang invite points. Maaari ka pa ring mag-imbita gamit ang link.",
+  "가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.": "Isang beses lang sa loob ng 30 araw mula sa pagsali. Hindi mo maaaring ilagay ang code ng kaibigang inimbitahan mo.",
 };
