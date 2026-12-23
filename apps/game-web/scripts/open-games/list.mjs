@@ -12,7 +12,7 @@ const has = (g) => ['html', 'webp', 'txt'].every((e) => fs.existsSync(path.join(
 const by = (g) => g.by || g.repo.split('/')[0];
 const rows = games.filter(has).map((g) => {
   const b = fs.readFileSync(path.join(dir, `${g.id}.html`));
-  return { id: g.id, name: g.name, tag: g.tag, desc: g.desc, how: g.how, by: by(g), license: g.license, mb: Math.max(0.1, Math.round(b.length / 1e5) / 10), v: createHash('sha256').update(b).digest('hex').slice(0, 8), ...(g.land ? { land: true } : {}) };
+  return { id: g.id, name: g.name, tag: g.tag, desc: g.desc, how: g.how, by: by(g), license: g.license, mb: Math.max(0.1, Math.round(b.length / 1e5) / 10), v: createHash('sha256').update(b).update(fs.readFileSync(path.join(dir, `${g.id}.webp`))).digest('hex').slice(0, 8), ...(g.land ? { land: true } : {}) };
 });
 const q = (v) => JSON.stringify(v).replace(/"((?:[^"\\]|\\.)*)"/g, (_, s) => `'${s.replaceAll('\\"', '"').replaceAll("'", "\\'")}'`);
 fs.writeFileSync(path.join(app, 'src/games/open-list.ts'), `/** 자동으로 만든 파일: scripts/open-games/list.mjs. 직접 고치지 말고 games.json을 고친다. */

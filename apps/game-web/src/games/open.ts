@@ -13,12 +13,14 @@ import { cleanSave, parseSave } from './open-save.ts';
 const ONE_PLAY = 60_000;
 const key = (id: string) => `kkb-og-${id}`;
 const load = (id: string) => { try { return parseSave(localStorage.getItem(key(id))); } catch { return {}; } };
+/** 그림은 휴대폰에 오래 저장되니, 바뀌면 새로 받도록 판 번호(v)를 붙인다 */
+const pic = (g: OpenGame) => `open-games/${g.id}.webp?v=${g.v}`;
 const how = (g: OpenGame) => h('ul', { class: 'og-how' }, ...g.how.map((t) => h('li', {}, h('span', {}, t))));
 
 function openGame(g: OpenGame, c: GameCtx) {
   const src = `open-games/${g.id}.html?v=${g.v}`;
   const frame = h('iframe', { title: g.name, sandbox: 'allow-scripts', allow: 'autoplay; gyroscope; accelerometer; gamepad', name: JSON.stringify({ save: load(g.id) }), src });
-  const wait = h('p', { class: 'og-wait', role: 'status' }, h('img', { src: `open-games/${g.id}.webp`, alt: '' }), h('span', {}, `불러오는 중… (${g.mb}MB)`));
+  const wait = h('p', { class: 'og-wait', role: 'status' }, h('img', { src: pic(g), alt: '' }), h('span', {}, `불러오는 중… (${g.mb}MB)`));
   const help = h('div', { class: 'og-help', role: 'dialog', 'aria-label': '게임 방법', hidden: true }, h('h2', {}, g.name), how(g), h('button', { class: 'btn btn--block btn--lg', type: 'button', onclick: () => { help.hidden = true; frame.focus(); } }, '계속하기'));
   let mute = false, closed = false, timer = 0, on = 0, since = performance.now();
   const sound = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { mute = !mute; sound.textContent = mute ? '소리 켜기' : '소리 끄기'; sound.setAttribute('aria-pressed', String(mute)); frame.contentWindow?.postMessage({ kkb: 1, t: 'mute', on: mute }, '*'); } }, '소리 끄기');
@@ -47,9 +49,9 @@ function openGame(g: OpenGame, c: GameCtx) {
 }
 
 export const OPEN: GameDef[] = LIST.map((g) => ({
-  id: g.id, cat: 'open', name: g.name, desc: g.desc, art: 'game', unit: '점', better: 'high', tag: g.tag, thumb: `open-games/${g.id}.webp`,
+  id: g.id, cat: 'open', name: g.name, desc: g.desc, art: 'game', unit: '점', better: 'high', tag: g.tag, thumb: pic(g),
   credit: `${g.by} (${g.license}) · 라이선스 전문은 open-games/${g.id}.txt`,
-  run: (c) => { c.stage.append(h('div', { class: 'og-start' }, h('img', { class: 'og-start__pic', src: `open-games/${g.id}.webp`, alt: `${g.name} 게임 화면` }),
+  run: (c) => { c.stage.append(h('div', { class: 'og-start' }, h('img', { class: 'og-start__pic', src: pic(g), alt: `${g.name} 게임 화면` }),
     g.land ? h('p', { class: 'lx-fine' }, '가로로 하는 게임이에요. 휴대폰을 옆으로 돌려 주세요.') : null,
     h('button', { class: 'btn btn--block btn--lg', type: 'button', onclick: () => openGame(g, c) }, `게임 시작 (${g.mb}MB)`), how(g))); },
 }));
