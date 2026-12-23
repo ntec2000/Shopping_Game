@@ -60,7 +60,7 @@ const payBox = () => part('결제와 환불', async (box) => {
     li.append(actBtn('돌려줬어요', 'btn--sm', close('done')), actBtn('안 돌려줬어요', 'btn--ghost btn--sm', close('none'))); return li; };
   const warn = h('div', {}); try { const p = await get<{ stuck: PayOrder[]; refunding: PayOrder[]; refundAsking?: PayOrder[] }>('payments/problems');
     const list2 = (t: string, xs: PayOrder[]) => xs.length ? [h('h4', {}, `${tr(t)} ${xs.length}`), h('ul', { class: 'gd-devices' }, ...xs.map((o) => h('li', { class: 'adm-row' }, h('b', {}, raw(o.title)), h('small', {}, raw(`${won(o.amount)} · ${when(o.at)} · ${o.id.slice(0, 8)}`)))))] : [];
-    set(warn, ...list2('하루 넘게 확인 중', p.stuck), ...list2('돌려주는 중', p.refunding), ...(p.refundAsking?.length ? [h('h4', {}, `${tr('확인 필요한 환불')} ${p.refundAsking.length}`), note('결제사 화면에서 실제로 돌려줬는지 보고 닫아 주세요.'), h('ul', { class: 'gd-devices' }, ...p.refundAsking.map(ask))] : []));
+    set(warn, ...list2('하루 넘게 확인 중', p.stuck), ...(p.stuck.length ? [note('확인이 끝날 때까지 그 회원의 이용권 환불도 미뤄져요. 결제사 화면에서 결제가 됐는지 확인해 주세요.')] : []), ...list2('돌려주는 중', p.refunding), ...(p.refundAsking?.length ? [h('h4', {}, `${tr('확인 필요한 환불')} ${p.refundAsking.length}`), note('결제사 화면에서 실제로 돌려줬는지 보고 닫아 주세요.'), h('ul', { class: 'gd-devices' }, ...p.refundAsking.map(ask))] : []));
   } catch { /* 총관리자가 아니면 보이지 않는다 */ }
   set(box, warn, pick, list, more);
 });
