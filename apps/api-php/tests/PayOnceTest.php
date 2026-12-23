@@ -20,7 +20,8 @@ $pg = new class implements Gateway {
     public function name(): string { return 'test'; }
     public function client(array $order): array { return ['id' => $order['id']]; }
     public function approve(string $token, array $order): array { $this->approved[] = $order['id']; return $this->approve === 'paid' ? $this->paid($order) : ['state' => $this->approve]; }
-    public function lookup(array $order): array { return $this->lookup === 'paid' || in_array($order['id'], $this->paidIds, true) ? $this->paid($order) : ['state' => $this->lookup]; }
+    public array $canceledIds = [];
+    public function lookup(array $order): array { if (in_array($order['id'], $this->canceledIds, true)) return ['state' => 'canceled']; return $this->lookup === 'paid' || in_array($order['id'], $this->paidIds, true) ? $this->paid($order) : ['state' => $this->lookup]; }
     public function cancel(array $order, int $amount, string $key): bool { $this->cancels[] = $key; return $this->cancelOk; }
     public function webhook(array $headers, string $body): string { return (string) (json_decode($body, true)['id'] ?? ''); }
 };
@@ -128,6 +129,18 @@ $one = fn () => $app()->handle(new Request('POST', "/v1/pay/orders/$id/confirm",
 $r1 = $one(); $kept = $db->one('SELECT 1 x FROM kg_idempotency WHERE idem_key = ?', [$key]);
 $pg->lookup = 'paid'; $r2 = $one(); $r3 = $one();
 $check(($r1[1]['state'] ?? '') === 'checking' && !$kept && ($r2[1]['state'] ?? '') === 'paid' && ($r3[1]['state'] ?? '') === 'paid' && $count($id) === 1, '같은 키 세 번: 승인 한 번, 확인 중 답은 남기지 않고 paid');
+
+// 12. 돌려주기 답을 못 받았어도 결제사가 '취소됨'이라 하면 reversed로 적고 목록에서 빠진다. 알림으로 돌려준 뒤 쓸기는 다시 부탁하지 않는다
+$id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking'; $send($app(), $id);
+$pg->cancelOk = false; $age($id); $pg->lookup = 'paid'; $pg->wrong = 1; $app()->payments()->sweep(); $pg->wrong = 0; $pg->cancelOk = true;
+$pg->canceledIds[] = $id; $pg->cancels = []; $age($id); $app()->payments()->sweep();
+$ev = array_column($db->all('SELECT what FROM kg_pay_events WHERE order_id = ? ORDER BY id', [$id]), 'what');
+$check($pg->cancels === [] && end($ev) === 'reversed' && count(array_keys($ev, 'reversed', true)) === 1, "'취소됨' 조회는 다시 부탁하지 않고 reversed 한 번");
+$id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking'; $send($app(), $id);
+$pg->cancelOk = false; $age($id); $pg->lookup = 'paid'; $pg->wrong = 1; $app()->payments()->sweep(); $pg->cancelOk = true;
+$pg->cancels = []; $hook($id); $age($id); $app()->payments()->sweep(); $pg->wrong = 0;
+$ev = array_column($db->all('SELECT what FROM kg_pay_events WHERE order_id = ? ORDER BY id', [$id]), 'what');
+$check(count($pg->cancels) === 1 && count(array_keys($ev, 'reversed', true)) === 1, '알림으로 돌려준 뒤 쓸기는 다시 부탁하지 않음');
 
 echo "pay-once: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

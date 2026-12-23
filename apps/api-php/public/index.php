@@ -71,7 +71,7 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
 $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
-$app->gateway = Kkb\Pay\TestGateway::select($env,$conf('KG_PAY_PROVIDER'),$conf('KG_PAY_TEST')==='1',$conf('KG_PAY_TEST_SECRET'),$_SERVER);
+$app->gateway = Kkb\Pay\Pick::gateway($conf, $_SERVER);
 $app->requireTalkLogin = (string) $conf('KG_REQUIRE_TALK_LOGIN', '0') === '1';
 if ($app->matrix) { $app->matrix->url = trim((string) $conf('KG_MATRIX_URL', '')); $app->matrix->serverName = trim((string) $conf('KG_MATRIX_SERVER_NAME', '')); }
 if ($auth instanceof GuestCookieAuth && ($app->requireTalkLogin || $app->matrix?->url !== '')) {

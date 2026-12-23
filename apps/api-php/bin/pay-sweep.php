@@ -24,6 +24,6 @@ try {
 $cfg = Config::load($db);
 if (!$cfg->get('features.pay')) { echo "skip: pay off\n"; exit(0); }
 $app = new App($db, new KakkabaSessionAuth(), new KgCouponClient($db), false, $cfg);
-$app->gateway = Kkb\Pay\TestGateway::select($conf('KG_ENV', 'production'), $conf('KG_PAY_PROVIDER'), $conf('KG_PAY_TEST') === '1', $conf('KG_PAY_TEST_SECRET'), []);
+$app->gateway = Kkb\Pay\Pick::gateway($conf, []); // 화면과 같은 함수로 고른다
 $done = $app->payments()->sweep(20, $until);
 echo "checked {$done['checked']}, retried {$done['retried']}\n";

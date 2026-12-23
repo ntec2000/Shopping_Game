@@ -39,6 +39,12 @@ final class Payments
         try { $this->db->tx(function()use($id){ $r=$this->row($id,null); $this->settle($r); }); }
         catch (\Throwable $e) { error_log('[kg-api] pay claim '.$id.' '.get_class($e)); }
     }
+    /** 돌려준 기록이 있는지. $lock이면 주문을 잠그고 본다(쓸기와 알림이 겹쳐도 한 번만) */
+    private function reversed(string $id,bool $lock=false): bool
+    {
+        if ($lock) $this->db->one('SELECT id FROM kg_pay_orders WHERE id=? FOR UPDATE',[$id]);
+        return (bool)$this->db->one("SELECT 1 x FROM kg_pay_events WHERE order_id=? AND what='reversed'",[$id]);
+    }
     private function mark(string $id): void { $this->db->run('UPDATE kg_pay_orders SET checked_ms=? WHERE id=?',[$this->db->nowMs(),$id]); }
     /** 돌려주기. 결제사에는 언제나 같은 키(mismatch-번호)로 부탁한다 */
     private function reverse(array $r,array $reply): bool
@@ -70,8 +76,10 @@ final class Payments
         foreach ($this->pending() as $r) {
             if (microtime(true)>$until) break;
             if ($r['provider']!==$this->pg->name() || (int)$r['checked_ms']>=$old) continue;
+            if (!$this->db->tx(fn()=>!$this->reversed($r['id'],true))) continue; // 잠가 보고 이미 돌려줬으면 그만
             $reply=$this->look($r); $this->mark($r['id']); $m++;
-            if (($reply['state']??'')==='paid' && $this->reverse($r,$reply)) $this->event($r['id'],'reversed',0);
+            $back=($reply['state']??'')==='canceled' || (($reply['state']??'')==='paid' && $this->reverse($r,$reply)); // '취소됨'이면 돈은 이미 돌아갔다
+            if ($back) $this->db->tx(function()use($r){ if (!$this->reversed($r['id'],true)) $this->event($r['id'],'reversed',0); });
         }
         return ['checked'=>$n,'retried'=>$m];
     }
@@ -217,13 +225,14 @@ final class Payments
         $fromApprove=$reply && ($reply['state']??'')==='failed';
         if (!$reply || in_array($reply['state']??'',['checking','already'],true)) $reply=$this->look($r); // '이미 처리됨'은 실패가 아니다
         $status=$reply['state']??'checking';
+        if ($status==='canceled' && $r['state']==='failed' && !$this->reversed($r['id']) && $this->db->one("SELECT 1 x FROM kg_pay_events WHERE order_id=? AND what='reversal_pending'",[$r['id']])) { $this->event($r['id'],'reversed',0); return; } // 돌려주기 답을 못 받았어도 돈은 돌아갔다
         if ($status!=='paid') { if ($r['state']==='checking') $this->state($r,$status==='failed' && ($fromApprove || $final)?'failed':'checking'); return; }
         $ok=!$late && ($reply['id']??null)===$r['id'] && ($reply['amount']??null)===$r['amount'] && !empty($reply['txn']);
         try { $ok=$ok && $this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])===$r['amount']; }
         catch (ApiError) { $ok=false; }
         if (!$ok) {
             $this->state($r,'failed');
-            if ($this->db->one("SELECT 1 x FROM kg_pay_events WHERE order_id=? AND what='reversed'",[$r['id']])) return; // 이미 돌려줬다
+            if ($this->reversed($r['id'])) return; // 이미 돌려줬다(주문은 이 거래에서 잠겨 있다)
             $this->event($r['id'],$this->reverse($r,$reply)?'reversed':'reversal_pending',0);
             return;
         }

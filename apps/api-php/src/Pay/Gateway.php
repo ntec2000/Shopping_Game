@@ -11,6 +11,7 @@ interface Gateway
      * 돌려줌: state paid(id·amount·txn·method와 함께) | failed | checking | already
      */
     public function approve(string $token,array $order): array;
+    /** 조회. 돌려줌: approve와 같고, 결제가 취소되어 돈이 돌아갔으면 state 'canceled' */
     public function lookup(array $order): array;
     public function cancel(array $order,int $amount,string $key): bool;
     public function webhook(array $headers,string $body): string;
