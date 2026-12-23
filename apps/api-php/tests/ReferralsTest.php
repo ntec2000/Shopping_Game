@@ -76,6 +76,11 @@ try {
     $gone = $db->all('SELECT member_id, released_ms FROM kg_referrals WHERE referrer_id IN (?, ?) AND member_id NOT IN (?, ?)', [$a, $d, $c, $g]);
     $check(!$rows($b) && count(array_unique(array_column($gone, 'member_id'))) === count($gone) && !array_filter(array_column($gone, 'member_id'), fn ($x) => $x[14] === '1') && !in_array(null, array_column($gone, 'released_ms'), true)
         && (int) $db->one('SELECT COUNT(*) n FROM kg_referrals WHERE referrer_id = ?', [$a])['n'] === $before, '탈퇴: 줄 유지, 줄마다 새 번호, 한도 그대로');
+    // 초대로 붙은 회원(1번 자리, kg_invites에도 있음)이 탈퇴해도 초대한 사람의 수는 그대로, 두 표의 번호가 같다
+    $h2 = $user(); $ex->redeem($h2, $codeOf($hub)); $ref->link($h2, $codeOf($a), true); $cnt = $ex->invite($hub)['invited'];
+    (new Withdraw($db))->run($h2, ['confirm' => '탈퇴']);
+    $check($ex->invite($hub)['invited'] === $cnt && !$db->one('SELECT 1 FROM kg_invites WHERE invitee_id = ?', [$h2])
+        && $db->one('SELECT 1 FROM kg_invites i JOIN kg_referrals r ON r.member_id = i.invitee_id AND r.slot = 1 WHERE i.inviter_id = ? AND r.referrer_id = ?', [$hub, $hub]) !== null, '초대받은 사람이 탈퇴해도 한 명으로 셈(2번 자리도 있어도 실패 없음)');
     // 추천인이 탈퇴하면 그 쪽 번호도 바뀐다
     (new Withdraw($db))->run($e2, ['confirm' => '탈퇴']);
     $check(!$db->one('SELECT 1 FROM kg_referrals WHERE referrer_id = ? OR member_id = ?', [$e2, $e2]), '추천인 쪽 번호도 바뀜');

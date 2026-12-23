@@ -55,7 +55,7 @@ final class Withdraw
         'kg_auction2_rounds.winner_member_id' => '번호를 비우고 지난 낙찰가만 남긴다',
         'kg_store_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 매장 기록만 남긴다',
         'kg_accounts.user_id' => '빈 계정 표시 (token_version 0). 뒤늦은 적립을 막는다', 'kg_matrix_accounts.user_id' => '톡 아이디 변환값만 1년: 보상을 다시 받으려는 재연결 막기',
-        'kg_accounts.linked_member_id' => '비운다', 'kg_referrals.member_id' => '줄마다 새 무작위 번호로 바꾸고 풀림(추천인 한도 유지)', 'kg_referrals.referrer_id' => '줄마다 새 무작위 번호로 바꾸고 풀림', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '초대한 사람의 초대 횟수',
+        'kg_accounts.linked_member_id' => '비운다', 'kg_referrals.member_id' => '줄마다 새 무작위 번호로 바꾸고 풀림(추천인 한도 유지)', 'kg_referrals.referrer_id' => '줄마다 새 무작위 번호로 바꾸고 풀림', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '1번 자리와 같은 새 번호로 바꿈(초대한 사람의 수는 그대로, 옛 번호는 남지 않음)',
         'kg_bid_rounds.winner_member_id' => '지난 경매 결과', 'kg_haggle.winner' => '번호를 새로 바꾼다',
         'kg_bids.member_id' => '다른 참가자의 경매 결과', 'kg_live_rounds.winner_user_id' => '비운다', 'kg_prize_claims.user_id' => '이미 쓴 쿠폰은 매장 기록, 안 쓴 것은 지운다',
         'kg_gifts.from_user' => '받은 사람의 기록 (메모는 지운다)', 'kg_gifts.to_user' => '보낸 사람의 기록', 'kg_envelopes.from_user' => '받은 사람의 기록 (메모는 지운다)',
@@ -187,8 +187,12 @@ final class Withdraw
         }
         // 추천 관계: 줄은 남기고(지우면 추천인 한도가 다시 빈다) 이 사람 쪽 번호만 줄마다 새 무작위 번호로, 풀림 표시
         $now = $this->db->nowMs();
-        foreach ($this->db->all('SELECT slot FROM kg_referrals WHERE member_id = ? FOR UPDATE', [$u]) as $r)
-            $this->db->run('UPDATE kg_referrals SET member_id = ?, released_ms = COALESCE(released_ms, ?) WHERE member_id = ? AND slot = ?', [Game::uuid(), $now, $u, $r['slot']]);
+        $first = null; // 가입 초대(kg_invites)는 1번 자리와 같은 새 번호로 바꿔야 두 표를 합쳐 셀 때 한 사람으로 남는다
+        foreach ($this->db->all('SELECT slot FROM kg_referrals WHERE member_id = ? FOR UPDATE', [$u]) as $r) {
+            $id = Game::uuid(); if ((int) $r['slot'] === 1) $first = $id;
+            $this->db->run('UPDATE kg_referrals SET member_id = ?, released_ms = COALESCE(released_ms, ?) WHERE member_id = ? AND slot = ?', [$id, $now, $u, $r['slot']]);
+        }
+        $this->db->run('UPDATE kg_invites SET invitee_id = ? WHERE invitee_id = ?', [$first ?? Game::uuid(), $u]);
         foreach ($this->db->all('SELECT member_id, slot FROM kg_referrals WHERE referrer_id = ? FOR UPDATE', [$u]) as $r)
             $this->db->run('UPDATE kg_referrals SET referrer_id = ?, released_ms = COALESCE(released_ms, ?) WHERE member_id = ? AND slot = ?', [Game::uuid(), $now, $r['member_id'], $r['slot']]);
         $this->db->run("UPDATE kg_accounts SET token_version = 0, linked_member_id = NULL, kind = 'GUEST' WHERE user_id = ?", [$u]);
