@@ -135,7 +135,7 @@ export function roomPage(id: string): Page {
 
   // 사진은 한 번만 받고, 새 글이 와도 같은 요소를 다시 쓴다
   const pics = new Map<string, HTMLElement>();
-  const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80; let sentAt = 0;
   const toEnd = () => { log.scrollTop = log.scrollHeight; };
   // 위쪽 대화를 보고 있을 때 맨 아래로 가는 단추. 그 사이 온 글 수도 보여 준다
   let seenTs = 0, lastList: { sender: string; ts: number }[] = [];
@@ -264,7 +264,7 @@ export function roomPage(id: string): Page {
     const room = to?.room ?? target(c), key = messageAttemptKey(room, body, to?.msg.id);
     if (txn.key !== key) txn = { key, id: txnId() }; // 동일 요청만 거래 ID 재사용
     void withBusy(btn, async () => {
-      try { const lk = readTalkLook(look); await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId)), undefined, talkStyle(lk) ? { [TALK_LOOK]: lk } : {}); txn = { key: '', id: '' }; setLook({}); if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); }
+      try { const lk = readTalkLook(look); await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId)), undefined, talkStyle(lk) ? { [TALK_LOOK]: lk } : {}); txn = { key: '', id: '' }; setLook({}); if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); sentAt = Date.now(); requestAnimationFrame(toEnd); }
       catch (e) { toast(message(e), 'err'); }
     });
   });
@@ -458,7 +458,7 @@ export function roomPage(id: string): Page {
     if (auto) void translateNew(c, msgs.map((x) => x.m));
     if (grew) log.scrollTop = was + log.scrollHeight - tall; // 앞에 대화가 붙어도 보던 자리를 지킨다
     else if (!landed && msgs.length) { landed = true; requestAnimationFrame(() => { const from = log.querySelector('.talk-new'); toEnd(); if (from) { from.scrollIntoView({ block: 'center' }); } paintDown(); }); }
-    else if (end) requestAnimationFrame(toEnd);
+    else if (end || Date.now() - sentAt < 8000) requestAnimationFrame(toEnd); // 내가 보낸 글은 서버에서 돌아왔을 때도 맨 아래로
     paintDown(); paintPick();
     if (!document.hidden) for (const x of all) void c.read(x).catch(() => {});
     const newestPin = pins[0]; pins = all.flatMap((x) => notices(activePins(x), (q) => byId.get(q)?.deleted === true));
@@ -480,7 +480,10 @@ export function roomPage(id: string): Page {
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);
+  // 휴대폰 자판: 보이는 화면(visualViewport) 높이에 대화방을 맞춰 입력 칸과 마지막 글이 자판 위에 오게 한다(아이폰은 자판이 화면을 줄이지 않는다)
+  const vv = window.visualViewport, fit = () => { if (!vv) return; const kb = innerHeight - vv.height > 80, end = atEnd(); el.classList.toggle('is-kb', kb); el.style.height = kb ? `${Math.round(vv.height)}px` : ''; el.style.top = kb ? `${Math.round(vv.offsetTop)}px` : ''; if (kb && end) requestAnimationFrame(toEnd); };
+  vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
   const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
-  return { ...body, el, dispose: () => { disposed = true; reach.disconnect(); hush(); clearInterval(expiryTimer); plus?.dispose(); document.removeEventListener('visibilitychange', paint); for (const x of players.values()) { const src = x.querySelector<HTMLMediaElement>('video, audio')?.src; if (src?.startsWith('blob:')) URL.revokeObjectURL(src); } body.dispose?.(); } };
+  return { ...body, el, dispose: () => { disposed = true; vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); reach.disconnect(); hush(); clearInterval(expiryTimer); plus?.dispose(); document.removeEventListener('visibilitychange', paint); for (const x of players.values()) { const src = x.querySelector<HTMLMediaElement>('video, audio')?.src; if (src?.startsWith('blob:')) URL.revokeObjectURL(src); } body.dispose?.(); } };
 }

@@ -116,20 +116,41 @@ function shopTop(): HTMLElement {
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
   find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
   const dealsHead = h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more); dealsHead.hidden = grid.hidden = true;
-  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), todayHero(), adVideoCard(), favCard(), ...hotGames(), ban, h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
+  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), find, storeGallery(), mallGallery(), ban, adVideoCard(), favCard(), h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
     dealsHead, grid,
     h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기'), h('a', { class: 'btn btn--ghost', href: '#/shop-center' }, '내 가게 알리기')),
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
     picks([['#/live', '🔨', '실시간 경매', '15분마다 열려요'], ['#/game', '🛍️', '쇼핑게임', '흥정하고 깎아요'], ['#/auction2', '🎁', '이색 경매', '오늘의 경매품']]),
-    h('div', { class: 'd-h' }, h('h2', {}, '쇼핑과 즐길거리'), h('a', { href: '#/menu' }, '전체 메뉴')), find, tiles(SHOP, '쇼핑 바로가기'),
+    h('div', { class: 'd-h' }, h('h2', {}, '쇼핑과 즐길거리'), h('a', { href: '#/menu' }, '전체 메뉴')), tiles(SHOP, '쇼핑 바로가기'),
     picks([['#/club', '🤝', '모임', '동네·취미 커뮤니티'], ['#/flea', '🧺', '벼룩시장', '중고·나눔·구해요'], ['#/roulette', '🎡', '원판 돌리기', '하루 한 번 무료']]),
     routeOn('#/fortune') || routeOn('#/lotto') ? h('div', { class: 'x-duo' }, routeOn('#/fortune') ? fortuneCard() : null, routeOn('#/lotto') ? lastDrawCard() : null) : null,
     h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '1,000P마다 한 장씩 바꿀 수 있어요')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')), strip(),
     picks([['#/trivia', '❓', '상식 퀴즈', '풀고 포인트'], ['#/missions', '🎯', '오늘의 미션', '활동별 적립'], ['#/ai', '🧠', 'AI 비서', '무엇이든 물어보기']]),
     picks([['#/story', '📸', '피드', '친구 소식 보기'], ['#/arcade', '🎮', '미니 게임', '한 판에 포인트'], ['#/goals', '🐷', '목표 모으기', '포인트 저금통']]),
-    null);
+    todayHero(), ...hotGames()); // 게임 카드는 매장·쇼핑몰 아래로
 }
 
+/** 동네 매장을 갤러리 게시판 모양으로: 2칸 격자에 사진 한 장 크게, 그 아래 이름과 한 줄. 날마다 다른 매장부터 */
+function storeGallery(): HTMLElement {
+  const grid = h('div', { class: 'sg-grid' }), box = h('section', { class: 'sg', 'aria-labelledby': 'sg-store', hidden: true }, h('div', { class: 'd-h' }, h('h2', { id: 'sg-store' }, '동네 매장'), h('a', { href: '#/stores' }, '모두 보기')), grid);
+  void loadStores().then(({ stores }) => {
+    const day = stores.length ? Math.floor(Date.now() / 86_400_000) % stores.length : 0, list = [...stores.slice(day), ...stores.slice(0, day)].slice(0, 6);
+    set(grid, ...list.map((s) => { const it = s.items.find((i) => i.img) ?? s.items[0]; return h('a', { class: 'sg-card', href: `#/store/${encodeURIComponent(s.id)}` }, h('span', { class: 'sg-pic' }, it ? productArt(it, s.hue) : null), h('b', {}, raw(s.name)), h('small', {}, raw(s.slogan || s.type))); }));
+    box.hidden = !list.length;
+  }).catch(() => {});
+  return box;
+}
+/** 쇼핑몰 상품을 3칸 사진 격자로. 쇼핑몰이 꺼져 있거나 상품이 없으면 숨긴다. 첫 화면을 늦추지 않게 나중에 불러온다 */
+function mallGallery(): HTMLElement {
+  const grid = h('div', { class: 'sg-grid sg-grid--3' }), box = h('section', { class: 'sg', 'aria-labelledby': 'sg-mall', hidden: true }, h('div', { class: 'd-h' }, h('h2', { id: 'sg-mall' }, '쇼핑몰 새 상품'), h('a', { href: '#/mall' }, '쇼핑몰 가기')), grid);
+  if (!routeOn('#/mall')) return box;
+  void Promise.all([import('../mall/api.ts'), import('../mall/view.ts'), import('../mall/product.ts')]).then(async ([{ mall }, { photoSrc }, { priceOf }]) => {
+    const front = await mall.front(), list = front.products.filter((p) => p.photos[0]).slice(0, 9);
+    set(grid, ...list.map((p) => h('a', { class: 'sg-card', href: `#/mall/i/${encodeURIComponent(p.id)}` }, h('span', { class: 'sg-pic' }, h('img', { src: photoSrc(p.photos[0]!), alt: '', loading: 'lazy', decoding: 'async' })), h('b', {}, raw(p.name)), h('small', { class: 'num' }, `${priceOf(p, front.now).toLocaleString('ko-KR')}원`))));
+    box.hidden = !list.length;
+  }).catch(() => {});
+  return box;
+}
 /** 전체 메뉴의 분류마다 꺼낸 대표 메뉴 카드 한 줄. 꺼진 메뉴는 빼고, 하나도 없으면 줄도 없다 */
 const picks = (list: [string, string, string, string][]) => { const on = list.filter(([href]) => routeOn(href)); return on.length ? h('nav', { class: 'k-reps', 'aria-label': '대표 메뉴' }, ...on.map(([href, ic, n, w]) => h('a', { href }, emoji3d(ic, 40), h('b', {}, n), h('small', {}, w)))) : null; };
 const FAV = 'kkb-fav-later';

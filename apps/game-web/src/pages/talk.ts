@@ -88,7 +88,7 @@ export function talkListPage(): Page {
   const news = h('a', { class: 'talk-care', href: '#/help', hidden: true }, '운영자가 도움 요청에 답했어요. 눌러서 보기'); let checked = false;
   shutAll(); // 목록으로 나오면 잠근 방은 다시 잠긴다
   const page = talkPage('채팅', (c) => {
-    const fresh = bookCount(c); set(friendsTab, '친구', fresh ? h('b', { class: 'k-new num', 'aria-label': tr('연락처에서 찾은 새 친구 {0}명').replace('{0}', String(fresh)) }, String(fresh)) : null);
+    const fresh = bookCount(c), nFriends = Object.keys(friendsOf(c).friends).length; /* 친구 수는 대화방 수와 따로: 추천 친구에서 더하면 저장 즉시 다시 그려져 늘어난다 */ set(friendsTab, '친구', nFriends ? h('span', { class: 'num talk-many', 'aria-label': tr('친구 {0}명').replace('{0}', String(nFriends)) }, String(nFriends)) : null, fresh ? h('b', { class: 'k-new num', 'aria-label': tr('연락처에서 찾은 새 친구 {0}명').replace('{0}', String(fresh)) }, String(fresh)) : null);
     if (!checked) { checked = true; void import('../talk/care.ts').then((x) => x.helpNews(c)).then((n) => { news.hidden = !n; }, () => {}); }
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
     const trade = routeOn('#/shops'), shops = trade ? myShopsIn(c) : new Map<string, never>(), orders = trade ? openOrders(c) : new Map<string, never>();
@@ -99,7 +99,7 @@ export function talkListPage(): Page {
     if (selected.startsWith('f:') ? !folders.includes(selected.slice(2)) : selected === 'hidden' ? !hides : !trade && ['deal', 'ask', 'team'].includes(selected)) selected = 'all';
     const left = filters.scrollLeft, waiting = rooms.filter((r) => !roomHidden(c, r)).reduce((s, r) => s + all(r).reduce((n, x) => n + x.unread, 0), 0);
     const seen = rooms.filter((r) => !roomHidden(c, r)), people = seen.filter((r) => !shops.has(r.id)), many = people.filter((r) => r.id !== c.account.get('com.kkakkabatalk.self')?.room && (!!r.title || others(r, me).length > 1)).length, tab = (name: string, n: number, id: string) => filterButton(h('span', { class: 'k-pill' }, name, count(n)), id);
-    set(filters, tab('전체', seen.length, 'all'), tab('친구 1:1', people.length - many, 'one'), tab('단톡', many, 'groups'),
+    set(filters, tab('전체 대화', seen.length, 'all'), tab('친구 1:1', people.length - many, 'one'), tab('단톡', many, 'groups'),
       ...(trade ? [tab('단골특가', dealCount(shops, false), 'deal'), tab('1:1 견적·문의', orders.size, 'ask'), tab('공동구매', dealCount(shops, true), 'team')] : []), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
     filters.scrollLeft = left;
     const rows = rooms.map((r) => {
