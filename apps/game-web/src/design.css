@@ -489,7 +489,7 @@ html.kd .bm-links { display: grid; margin-top: var(--s4); } html.kd .bm-link { d
 .dc-time { display: grid; gap: 4px; font-size: .9rem; color: var(--ink-3); }
 /* 음악 */
 .mu-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .mu-now b { flex: 1 1 100%; } .mu-now select { flex: 1; }
-.mu-cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.mu-cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; } .mu-cats > * { flex: none; white-space: nowrap; }
 .mu-song { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px; }
 .mu-src { font-size: .8125rem; color: var(--ink-3); padding: 12px 4px; }
 .mu-dark { position: fixed; inset: 0; z-index: 90; border: 0; background: #000; color: var(--ink-3); display: grid; place-items: end center; padding-bottom: 48px; font: inherit; }
