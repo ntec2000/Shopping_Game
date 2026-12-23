@@ -1,10 +1,11 @@
 /** 나를 위한 정보(선택): 성별·태어난 해·지역은 통계와 맞춤 광고에, 생일은 생일 할인권에만. 따로 동의하고, 거두면 서버가 바로 지운다 */
 import { api } from '../api/index.ts';
-import { h, set, toast, tr } from '../ui/dom.ts';
+import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { say } from './view.ts';
 import { btn } from '../mall/ui.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 
-interface About { agreed: boolean; sex: 'f' | 'm' | null; born: number | null; region: string | null; birthday: string | null; regions: string[] }
+interface About { agreed: boolean; sex: 'f' | 'm' | null; born: number | null; region: string | null; birthday: string | null; birthdayFrom?: number | null; regions: string[] }
 export async function aboutSheet(): Promise<HTMLElement | null> {
   await loadFeatures(); if (!featureOn('stats') && !featureOn('regulars')) return null;
   const box = h('section', { class: 'sheet talk-ask' });
@@ -20,7 +21,7 @@ export async function aboutSheet(): Promise<HTMLElement | null> {
           if (ok1.checked && !sex.value && !born.value && !region.value) throw new Error(tr('하나 이상 넣어 주세요.')); if (!ok1.checked && !a.agreed) throw new Error(tr('동의에 표시해야 저장할 수 있어요.'));
           await api.raw('POST', '/v1/me/about', ok1.checked ? { agree: true, sex: sex.value || null, born: born.value ? Number(born.value) : null, region: region.value || null } : { agree: false }); toast(ok1.checked ? '저장했어요.' : '동의를 거두고 정보를 지웠어요.'); await load();
         })] : []),
-      ...(featureOn('regulars') ? [h('h3', {}, '생일 할인권'), h('div', { class: 'inv-two' }, mo, dd), h('label', { class: 'talk-check' }, ok2, '생일(달과 날)을 생일 할인권을 받는 데 쓰는 데 동의해요'), h('p', { class: 'muted' }, '생일이 든 달에, 가 본 가게의 생일 할인권을 알림함에 넣어 드려요. 가게에는 생일을 알리지 않아요.'),
+      ...(featureOn('regulars') ? [h('h3', {}, '생일 할인권'), h('div', { class: 'inv-two' }, mo, dd), h('label', { class: 'talk-check' }, ok2, '생일(달과 날)을 생일 할인권을 받는 데 쓰는 데 동의해요'), h('p', { class: 'muted' }, '생일이 든 달에, 가 본 가게의 생일 할인권을 알림함에 넣어 드려요. 가게에는 생일을 알리지 않아요.'), h('p', { class: 'muted' }, a.birthdayFrom ? raw(say('생일은 {0}부터 다시 바꿀 수 있어요.', new Date(a.birthdayFrom).toLocaleDateString(locale()))) : '생일은 1년에 한 번만 바꿀 수 있어요. 넣거나 바꾼 달과 다음 달에는 할인권이 오지 않아요.'),
         btn('생일 저장', 'btn--ghost btn--block', async () => {
           if (ok2.checked && (!mo.value || !dd.value)) throw new Error(tr('달과 날을 골라 주세요.')); if (!ok2.checked && !a.birthday) throw new Error(tr('동의에 표시해야 저장할 수 있어요.'));
           await api.raw('POST', '/v1/me/about', { birthday: ok2.checked ? `${mo.value}-${dd.value}` : null }); toast(ok2.checked ? '저장했어요.' : '생일을 지웠어요.'); await load();

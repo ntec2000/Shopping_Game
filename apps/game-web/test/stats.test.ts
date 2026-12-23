@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameFrom, change, csvCell, daysFrom, goodTimes, isEmpty, nameKey, pairOnly, pairSide, rate, roomStat, sheetRows, toCsv, type Stat } from '../src/stats/calc.ts';
+import { cameFrom, change, csvCell, daysFrom, goodTimes, isEmpty, nameKey, pairOnly, pairSide, rate, roomStat, sheetRows, toCsv, type Stat, knownTop } from '../src/stats/calc.ts';
 import { loadCatalog } from '../src/talk/app/context-ads.ts';
 
 const H = 3_600_000, D = 24 * H;
@@ -47,4 +47,10 @@ test('톡 가게 상품은 이름을 바꾼 값으로만 센다: 같은 이름�
 test('비교 중인 광고 표시는 모양이 맞을 때만 받는다', () => {
   const e = (id: string, pair: unknown) => ({ id, kind: 'ad', topic: 'cafe', words: ['커피'], title: id, route: '#/perks', pair }), ok = `${'a'.repeat(32)}:1`;
   assert.deepEqual(loadCatalog([e('a', ok), e('b', 'x:3'), e('c', 5)], 10).map((x) => x.pair), [ok, undefined, undefined]);
+});
+
+test('이름을 모르는 것은 순위에 올리지 않고 맨 아래에 합친다', () => {
+  const top = [{ id: '$fake', title: null, n: 9 }, { id: 'a', title: null, n: 5 }, { id: 'b', title: '빵', n: 3 }, { id: '$x', title: null, n: 1 }];
+  assert.deepEqual(knownTop(top, (id) => id === 'a').map((x) => [x.id, x.n]), [['a', 5], ['b', 3], ['', 10]]);
+  assert.deepEqual(knownTop([top[2]!], () => false), [top[2]]);
 });

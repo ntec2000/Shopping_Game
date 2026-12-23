@@ -18,7 +18,7 @@ if (typeof window === 'object') {
 }
 
 export function seen(k: Kind, s: string, w: string, t = '') {
-  if (api.mode !== 'http') return;
+  if (api.mode !== 'http' || typeof location !== 'object') return;
   const key = `${kstDay(Date.now())}|${k}|${s}|${w}|${t}`; if (sent.has(key)) return; // 다시 그릴 때마다 보내지 않는다. 진짜 중복 확인은 서버가 한다
   if (t && !/^[A-Za-z0-9$_:./+=-]{1,64}$/.test(t)) return;
   sent.add(key); if (w === 'click') adAt = Date.now();

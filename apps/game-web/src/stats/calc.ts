@@ -94,6 +94,12 @@ export function pairOnly<T extends { pair?: string }>(list: readonly T[], seed: 
   return list.filter((x) => { const m = /^([0-9a-f]{32}):([01])$/.exec(x.pair ?? ''); return !m || pairSide(m[1]!, seed) === Number(m[2]); });
 }
 
+/** 이름을 찾지 못한 것(지운 글, 없는 상품)은 순위에 올리지 않고 맨 아래 한 줄로 합친다 */
+export function knownTop(top: Stat['top'], known: (id: string) => boolean): Stat['top'] {
+  const ok = top.filter((x) => x.title !== null || known(x.id)), rest = top.filter((x) => !ok.includes(x)).reduce((n, x) => n + x.n, 0);
+  return rest ? [...ok, { id: '', title: null, n: rest }] : ok;
+}
+
 const FROM: [RegExp, string][] = [[/^#\/(talk|friends)\b/, 'chat'], [/^#\/story\/./, 'story'], [/^#\/story\b/, 'feed'], [/^#\/(club|board)\b/, 'board'], [/^#\/mall\b/, 'mall'], [/^#\/(nearby|stores)\b/, 'map'], [/^#\/menu\b/, 'search'], [/^#\/?$/, 'home']];
 /** 이 화면에 들어오기 전 화면. 처음 연 화면이면 주소에 붙은 표시(f=qr 등)나 초대 표시(ref)를 본다 */
 export const cameFrom = (before: string | null, now: string): string => {

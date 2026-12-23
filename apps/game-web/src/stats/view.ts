@@ -2,7 +2,7 @@
 import './stats.css';
 import { fmtNum, h, locale, raw, set, svg, toast, tr, type Child } from '../ui/dom.ts';
 import { niceMax } from '../ui/pointchart.ts';
-import { change, daysFrom, goodTimes, isEmpty, rate, sheetRows, toCsv, type Dim, type Stat } from './calc.ts';
+import { change, daysFrom, goodTimes, isEmpty, knownTop, rate, sheetRows, toCsv, type Dim, type Stat } from './calc.ts';
 
 export const NAMES: Record<string, string> = {
   view: '방문', item: '상품 보기', talk: '톡 문의', coupon: '쿠폰 받기', ask: '상품 문의', order: '주문', used: '쿠폰 사용', book: '예약', show: '노출', click: '누름', read: '글 읽기', share: '공유',
@@ -15,6 +15,7 @@ const week = (d: number, weekday: 'short' | 'long') => new Date(Date.UTC(2024, 0
 export const say = (t: string, ...v: (string | number)[]) => v.reduce<string>((s, x, i) => s.replace(`{${i}}`, String(x)), tr(t));
 const cellName = (d: Dim, c: string) => d === 'sex' ? tr(c === 'f' ? '여성' : '남성') : d === 'age' ? (c === '60+' ? tr('60대 이상') : locale().startsWith('ko') ? `${c}대` : `${c}–${Number(c) + 9}`) : tr(c);
 const short = (n: number) => new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const monthName = (m: string) => new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`));
 const dayName = (d: string) => new Intl.DateTimeFormat(locale(), { month: 'numeric', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 export const slot2 = (day: number, hour: number) => say('{0} {1}시~{2}시', week(day, 'long'), hour, hour + 2);
 
@@ -103,8 +104,8 @@ export function statsBox(load: (days: number) => Promise<Stat>, o: StatOpts): HT
     const good = goodTimes(s.busy), gs = Object.keys(s.people?.groups ?? {}), g = gs.includes(group) ? group : gs[0] ?? '', dims = s.people?.groups[g], any = dims && (['sex', 'age', 'region'] as const).some((d) => dims[d].cells.length);
     return [card('올리기 좋은 시간', good.length ? h('ol', { class: 'st-good' }, ...good.map((x) => h('li', {}, raw(slot2(x.day, x.hour))))) : null, note(good.length ? '최근에 사람들이 가장 많이 본 때예요. 조금 앞서 올리면 좋아요.' : '아직 알 수 없어요. 14일 넘게, 100번 넘게 모이면 알려 드려요.')),
       card('요일과 시간', s.busy.total ? heat(s) : note('아직 모인 자료가 없어요.')),
-      s.people ? card('보는 사람', gs.length > 1 ? pills('무엇을 한 사람', gs.map((x) => [x, NAMES[x]!]), g, (x) => { group = x; draw(); }) : null,
-        ...(any ? (['sex', 'age', 'region'] as const).flatMap((d) => dims[d].cells.length ? [h('h4', {}, DIM[d]), bars(dims[d].cells.map((c) => ({ name: cellName(d, c.cell), n: c.n, text: say('{0}명 이상', c.n) })))] : []) : [note('아직 보여 드릴 만큼 모이지 않았어요. 정보를 넣고 동의한 회원이 한 칸에 10명 넘게 모이면 보여요.')]),
+      s.people ? card('보는 사람', note(say('{0}까지 모인 정보예요. 이번 달 것은 달이 끝나면 보여요.', monthName(s.people.month))), gs.length > 1 ? pills('무엇을 한 사람', gs.map((x) => [x, NAMES[x]!]), g, (x) => { group = x; draw(); }) : null,
+        ...(any ? (['sex', 'age', 'region'] as const).flatMap((d) => dims[d].cells.length ? [h('h4', {}, DIM[d]), bars(dims[d].cells.map((c) => ({ name: cellName(d, c.cell), n: c.n, text: say('{0}명 이상', c.n) })))] : []) : [note('지난달에는 보여 드릴 만큼 모이지 않았어요. 정보를 넣고 동의한 회원이 한 칸에 10명 넘게 모이면 보여요.')]),
         note('동의한 회원의 정보만 합쳐서 보여요. 10명보다 적은 칸은 숨기고, 누가 봤는지는 알 수 없어요.')) : null];
   };
   const draw = () => {
@@ -125,7 +126,7 @@ export function statsBox(load: (days: number) => Promise<Stat>, o: StatOpts): HT
   };
   const go = async () => {
     const t = ++turn; root.setAttribute('aria-busy', 'true'); if (!stat) set(body, h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
-    try { const s = await load(days); if (t !== turn) return; stat = s; draw(); }
+    try { const s = await load(days); if (t !== turn) return; stat = { ...s, top: knownTop(s.top, (id) => !!o.titleOf?.(id)) }; draw(); }
     catch (e) { if (t !== turn) return; const gone = [403, 404].includes((e as { status?: number }).status ?? 0); stat = null; set(head); set(body, h('section', { class: 'sheet st-empty' }, h('b', {}, gone ? '통계를 볼 수 없어요' : '통계를 불러오지 못했어요'), h('p', {}, gone ? '주인만 볼 수 있어요. 가게를 닫았거나 주인이 바뀌면 보이지 않아요.' : '잠시 후 다시 시도해 주세요.'), gone ? null : h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => void go() }, '다시 시도'))); }
     finally { if (t === turn) root.removeAttribute('aria-busy'); }
   };

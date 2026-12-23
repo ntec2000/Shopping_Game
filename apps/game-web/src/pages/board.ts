@@ -158,7 +158,7 @@ export function boardPage(id: string, eventId?: string) {
     const me = c.session.userId, evs = boardEvents(r), byId = new Map(evs.map((e) => [e.event_id, e]));
     const parent = parentOf(c, r), meta = record(stateOf(r, CHANNEL)), preset = strings(meta.tags, 20);
     const locked = meta.kind === 'notice' && power(r, me) < 50;
-    if (kindOf(r) === 'board' && ownerOf(r) !== me) { count('board', id, 'view'); if (eventId && byId.has(eventId)) count('board', id, 'read', eventId); }
+    if (kindOf(r) === 'board' && power(r, me) < 100) { count('board', id, 'view'); if (eventId && byId.has(eventId)) count('board', id, 'read', eventId); }
     if (!eventId) {
       const posts = board(evs, noticesOf(r, evs)), lv = level(r, me), score = votes(evs);
       const guest = kindOf(r) === 'guestbook'; root.append(h('header', { class: 'bd-head' }, h('div', {}, h('h2', {}, guest ? tr('흔적 남기기') : own(str(r.title, 80))), h('small', {}, ...(ONBOARD_KIND[str(meta.kind)] ? [ONBOARD_KIND[str(meta.kind)]!, ' · '] : []), `글 ${posts.length}개 · 내 등급 ${lv.name}`)), parent ? link('모임 홈', href('club', parent.id)) : null));
@@ -190,7 +190,7 @@ export function boardPage(id: string, eventId?: string) {
           : [h('p', { class: 'bd-empty' }, q || tag || kind ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
       };
       search.oninput = () => { shown = 100; show(); }; show(); root.append(bar, list);
-      if (kindOf(r) === 'board' && ownerOf(r) === me && featureOn('stats')) root.append(link('게시판 통계', `#/insight?k=board&s=${encodeURIComponent(id)}`));
+      if (kindOf(r) === 'board' && power(r, me) >= 100 && featureOn('stats')) root.append(link('게시판 통계', `#/insight?k=board&s=${encodeURIComponent(id)}`));
       if (power(r, me) >= 50) root.append(action('회원 등급 지정', async () => {
         const who = h('select', { 'aria-label': '회원' }, ...Object.keys(r.members).filter((u) => r.members[u]?.membership === 'join').map((u) => h('option', { value: u }, own(nameOf(r, u))))), select = h('select', { 'aria-label': '등급' }, ...['새내기', '일반', '정회원', '우수회원'].map((name, i) => h('option', { value: i }, name)));
         dialog('회원 등급', [who, select], async () => {
