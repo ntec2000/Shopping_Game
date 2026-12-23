@@ -39,7 +39,7 @@ export const BASE: Avatar3 = {
   cute: false, gender: .5, age: 25, weight: .5, muscle: .5, mix: 0, face: 'oval', shape: {}, skin: 1, eye: 0, hair: 'short02', hairColor: 0, brow: 'eyebrow002', browY: .5, beard: '', stache: false, glasses: '', hat: '', hatColor: 1,
   top: 'crude_t_shirt_male', topColor: 0, bottom: 'wool_pants', bottomColor: 1, shoes: 'shoes05', shoesColor: 1, lip: 0, lipAmount: 0, blush: 0, shadow: 0, back: 0,
 };
-const RANGE = { gender: [0, 1], age: [11, 85], weight: [0, 1], muscle: [0, 1], browY: [-1, 2], lipAmount: [0, 1], blush: [0, 1], shadow: [0, 1] } as const;
+const RANGE = { gender: [0, 1], age: [20, 85], weight: [0, 1], muscle: [0, 1], browY: [-1, 2], lipAmount: [0, 1], blush: [0, 1], shadow: [0, 1] } as const;
 const COUNT = { mix: 3, skin: SKIN.length, eye: EYE.length, hairColor: HAIR_COLOR.length, hatColor: PAINT.length, topColor: PAINT.length, bottomColor: PAINT.length, shoesColor: PAINT.length, lip: LIP.length, back: BACK.length } as const;
 const ids = (l: readonly (readonly [string, ...unknown[]])[]) => l.map((x) => x[0]);
 const LIST = { face: ids(FACE), hair: ids(HAIR), brow: BROW, beard: ids(BEARD), glasses: ids(GLASSES), hat: ids(HAT), top: ids(TOP), bottom: ids(BOTTOM), shoes: ids(SHOES) } as const;
@@ -54,27 +54,68 @@ export function readAvatar(v: unknown): Avatar3 {
   for (const k of Object.keys(SHAPE) as ShapeKey[]) if (num(s[k])) o.shape[k] = Math.min(1, Math.max(-1, s[k]));
   return o;
 }
-/** 처음에 고르는 견본. 직업이나 성별을 단정하지 않고 모습만 말한다 */
+/** 처음에 고르는 인물 40명(20~30대 남 20, 여 20). 이름은 겉모습만 말한다 */
+const him = (o: Partial<Avatar3>): Partial<Avatar3> => ({ gender: 1, age: 27, brow: 'eyebrow001', weight: .36, muscle: .45, bottomColor: 1, ...o });
+const her = (o: Partial<Avatar3>): Partial<Avatar3> => ({ gender: 0, age: 25, brow: 'eyebrow008', weight: .28, muscle: .35, bottomColor: 13, lipAmount: .45, blush: .3, ...o });
 export const SAMPLES: readonly [string, Partial<Avatar3>][] = [
-  ['옆 가르마', { gender: .95, age: 27, hair: 'hair_05', hairColor: 1, top: 'fisherman_sweater', topColor: 4, bottomColor: 1, brow: 'eyebrow001', back: 5, face: 'oval', shape: { chinW: -.2, eyeS: .3, noseZ: .2 } }],
-  ['앞머리 단발', { gender: 0, age: 24, hair: 'curled_under_bob_with_bangs', hairColor: 1, top: 'basic_tucked_t_shirt', topColor: 0, bottomColor: 13, brow: 'eyebrow008', lipAmount: .45, blush: .35, back: 7, shape: { eyeS: .5, chinW: -.4, eyeH: .2, lips: .1 } }],
-  ['정장', { gender: 1, age: 46, weight: .55, hair: 'short02', hairColor: 0, glasses: 'glasses_frames_01', top: 'male_elegantsuit01', back: 0, face: 'square', brow: 'eyebrow001', shoes: 'shoes04', skin: 2, shape: { chinW: -.3 } }],
-  ['뽀글 파마', { gender: 0, age: 66, weight: .58, hair: 'afro01', hairColor: 7, top: 'fisherman_sweater', topColor: 15, face: 'round', brow: 'eyebrow010', lipAmount: .4, blush: .25, back: 3 }],
-  ['백발', { gender: 1, age: 74, hair: 'short01', hairColor: 8, beard: 'beard_short', stache: false, top: 'male_casualsuit05', back: 4, face: 'rect', skin: 2 }],
-  ['긴 생머리', { gender: 0, age: 33, hair: 'long01', hairColor: 2, top: 'shift_dress', topColor: 11, lip: 1, lipAmount: .5, shadow: .25, blush: .15, brow: 'eyebrow005', back: 2, face: 'heart', skin: 1, shape: { eyeS: .25, noseW: -.2 } }],
-  ['귀여운 단발', { cute: true, gender: 0, age: 22, hair: 'blunt_bob_with_bangs', hairColor: 3, top: 'male_worksuit01', brow: 'eyebrow009', back: 1, blush: .5, lipAmount: .3 }],
-  ['귀여운 곱슬', { cute: true, gender: 1, age: 24, mix: 2, skin: 6, hair: 'afro01', hairColor: 0, top: 'male_polo_shirt', topColor: 9, brow: 'eyebrow003', back: 6, blush: .2 }],
-  ['짧은 곱슬', { gender: .95, age: 28, mix: 2, skin: 6, hair: 'short_messy_hair', hairColor: 0, top: 'male_polo_shirt', topColor: 9, beard: 'stubble', brow: 'eyebrow003', back: 6 }],
-  ['귀여운 커트', { cute: true, gender: 1, age: 20, hair: 'hair_05', hairColor: 2, top: 'crude_t_shirt_male', topColor: 10, brow: 'eyebrow001', back: 3, blush: .3 }],
+  ['층 낸 커트, 니트', him({ gender: .95, hair: 'hair_05', hairColor: 1, top: 'fisherman_sweater', topColor: 4, back: 5, shape: { chinW: -.2, eyeS: .3, noseZ: .2 } })],
+  ['옆 가르마, 정장', him({ age: 32, hair: 'short02', top: 'male_elegantsuit01', shoes: 'shoes04', back: 0, face: 'square', shape: { chinW: -.3, noseZ: .3 } })],
+  ['앞머리, 라운드 티', him({ age: 22, gender: .9, hair: 'short01', hairColor: 2, top: 'basic_tucked_t_shirt', topColor: 0, back: 1, blush: .15, face: 'heart', brow: 'eyebrow002', shape: { eyeS: .5, eyeH: .3, chinW: -.4 } })],
+  ['부스스한 머리, 카라 티', him({ hair: 'short_messy_hair', hairColor: 0, top: 'male_polo_shirt', topColor: 10, back: 3, skin: 2, shape: { eyeH: -.2, tilt: .3, noseZ: .2 } })],
+  ['뿔테 안경, 데님 셔츠', him({ age: 29, hair: 'short02', hairColor: 1, glasses: 'glasses_frames_01', top: 'male_casualsuit01', back: 4, face: 'rect', brow: 'eyebrow003', shape: { chinW: -.2, lips: .2 } })],
+  ['넘긴 머리, 재킷', him({ age: 34, hair: 'short04', hairColor: 0, top: 'male_casualsuit05', beard: 'stubble', back: 2, face: 'square', skin: 2, brow: 'eyebrow003', shape: { bone: .3, tilt: .2, chinW: -.2 } })],
+  ['갈색 커트, 티셔츠', him({ age: 23, gender: .9, hair: 'hair_05', hairColor: 3, top: 'crude_t_shirt_male', topColor: 13, back: 7, skin: 0, brow: 'eyebrow002', shape: { eyeS: .4, noseS: -.2, chinW: -.5, corner: .3 } })],
+  ['뽀글 파마, 니트', him({ age: 26, hair: 'afro01', hairColor: 1, top: 'fisherman_sweater', topColor: 11, back: 3, face: 'round', shape: { eyeS: .2, chinW: -.2, corner: .3 } })],
+  ['짧은 곱슬, 카라 티', him({ age: 28, mix: 2, skin: 6, hair: 'short_messy_hair', top: 'male_polo_shirt', topColor: 9, beard: 'stubble', brow: 'eyebrow003', back: 6 })],
+  ['중절모, 줄무늬 셔츠', him({ age: 33, hair: 'short02', hairColor: 1, hat: 'fedora01', hatColor: 6, top: 'male_casualsuit03', back: 4, shape: { noseZ: .3, chinW: -.2 } })],
+  ['부스스한 앞머리, 니트', him({ age: 24, gender: .92, hair: 'short_messy_hair', hairColor: 0, top: 'fisherman_sweater', topColor: 13, glasses: 'glasses_02', back: 5, shape: { eyeH: -.1, epi: .3, fold: -.5, chinW: -.3 } })],
+  ['짧은 수염, 셔츠', him({ age: 36, mix: 1, skin: 1, hair: 'short04', hairColor: 3, beard: 'stubble', top: 'male_casualsuit01', back: 0, face: 'rect', eye: 4, shape: { noseZ: .4 } })],
+  ['밝은 커트, 재킷', him({ age: 25, mix: 1, skin: 0, hair: 'hair_05', hairColor: 5, top: 'male_casualsuit05', back: 1, eye: 4, brow: 'eyebrow002', shape: { chinW: -.3, eyeS: .3 } })],
+  ['멜빵바지', him({ age: 26, hair: 'short02', hairColor: 2, top: 'male_worksuit01', back: 1, skin: 2, face: 'round', shape: { fat: .2, corner: .4, eyeS: .2 } })],
+  ['뒤로 묶은 머리', him({ age: 30, hair: 'ponytail01', hairColor: 0, top: 'crude_t_shirt_male', topColor: 1, beard: 'stubble', back: 6, face: 'diamond', brow: 'eyebrow003', shape: { bone: .2, chinW: -.2 } })],
+  ['짧게 민 머리', him({ age: 31, mix: 2, skin: 5, hair: '', top: 'crude_t_shirt_male', topColor: 0, beard: 'paint', back: 8, brow: 'eyebrow003', shape: { chinW: -.1, lips: .2 } })],
+  ['은빛 머리, 정장', him({ age: 27, gender: .93, hair: 'hair_05', hairColor: 8, top: 'male_elegantsuit01', shoes: 'shoes04', back: 6, skin: 0, brow: 'eyebrow002', shape: { chinW: -.5, eyeS: .3, tilt: .3, noseZ: .2 } })],
+  ['벙거지, 라운드 티', him({ age: 23, hair: 'short01', hairColor: 1, hat: 'cloche_hat', hatColor: 1, top: 'basic_tucked_t_shirt', topColor: 9, back: 5, shape: { eyeS: .3, chinW: -.4, noseS: -.1 } })],
+  ['단단한 체격', him({ age: 29, muscle: .8, weight: .42, hair: 'short04', hairColor: 1, top: 'crude_t_shirt_male', topColor: 11, back: 2, skin: 3, face: 'square', brow: 'eyebrow003', shape: { corner: .2, noseZ: .2 } })],
+  ['반테 안경, 카라 티', him({ age: 35, hair: 'short02', hairColor: 2, glasses: 'glasses_03', top: 'male_polo_shirt', topColor: 15, back: 7, face: 'oval', shape: { chinW: -.3, corner: .3, eyeS: .2 } })],
+
+  ['앞머리 단발, 흰 티', her({ hair: 'curled_under_bob_with_bangs', hairColor: 1, top: 'basic_tucked_t_shirt', topColor: 0, back: 7, shape: { eyeS: .5, chinW: -.4, eyeH: .2, lips: .1 } })],
+  ['긴 생머리, 원피스', her({ age: 31, hair: 'long01', hairColor: 2, top: 'shift_dress', topColor: 11, lip: 1, lipAmount: .5, shadow: .25, blush: .15, brow: 'eyebrow005', back: 2, face: 'heart', shape: { eyeS: .25, noseW: -.2 } })],
+  ['긴 머리, 꽃무늬', her({ age: 26, hair: 'long01', hairColor: 3, top: 'camisole_dress_with_full_skirt', lip: 4, back: 3, shape: { eyeS: .5, chinW: -.4, corner: .3 } })],
+  ['칼단발, 정장 셔츠', her({ age: 33, hair: 'blunt_bob', hairColor: 0, top: 'female_elegantsuit01', shoes: 'shoes04', lip: 1, lipAmount: .6, shadow: .2, brow: 'eyebrow005', back: 0, face: 'oval', shape: { tilt: .3, eyeS: .2, noseZ: .2, chinW: -.3 } })],
+  ['묶은 머리, 니트', her({ age: 24, hair: 'ponytail01', hairColor: 1, top: 'fisherman_sweater', topColor: 15, back: 5, blush: .4, face: 'heart', shape: { eyeS: .5, eyeH: .3, chinW: -.3, corner: .3 } })],
+  ['땋은 머리, 멜빵바지', her({ age: 22, hair: 'braid01', hairColor: 3, top: 'male_worksuit01', back: 1, skin: 1, blush: .4, brow: 'eyebrow009', shape: { eyeS: .5, noseS: -.2, chinW: -.3 } })],
+  ['층 낸 생머리, 카라 티', her({ age: 27, hair: 'straight_bangs', hairColor: 2, top: 'male_polo_shirt', topColor: 14, back: 6, shape: { eyeS: .4, chinW: -.5, lips: .2 } })],
+  ['긴 레이어드, 데님', her({ age: 29, hair: 'shaggy_green_hair', hairColor: 1, top: 'male_casualsuit01', back: 4, skin: 2, brow: 'eyebrow005', face: 'diamond', shape: { eyeS: .3, tilt: .2, chinW: -.3, lips: .2 } })],
+  ['뽀글 머리, 노란 니트', her({ age: 26, mix: 2, skin: 6, hair: 'afro01', hairColor: 0, top: 'fisherman_sweater', topColor: 9, lip: 3, lipAmount: .4, blush: .15, back: 2, brow: 'eyebrow005', shape: { eyeS: .4, chinW: -.3 } })],
+  ['풀어 내린 머리, 티셔츠', her({ age: 23, hair: 'hair_1', hairColor: 4, top: 'basic_tucked_t_shirt', topColor: 12, back: 3, skin: 0, blush: .45, lip: 4, shape: { eyeS: .5, eyeH: .3, chinW: -.4, noseS: -.2 } })],
+  ['안경 낀 단발, 니트', her({ age: 28, hair: 'curled_under_bob', hairColor: 0, glasses: 'glasses_02', top: 'fisherman_sweater', topColor: 0, back: 5, shape: { eyeS: .3, chinW: -.3, noseW: -.2 } })],
+  ['붉은 단발, 원피스', her({ age: 27, mix: 1, skin: 0, hair: 'blunt_bob', hairColor: 6, eye: 3, top: 'shift_dress', topColor: 11, lip: 2, back: 4, shape: { eyeS: .4, chinW: -.4, noseZ: .1 } })],
+  ['긴 단발, 셔츠', her({ age: 34, hair: 'inverted_bob_with_bangs', hairColor: 2, top: 'male_casualsuit03', back: 7, lip: 0, face: 'oval', brow: 'eyebrow010', shape: { eyeS: .3, chinW: -.2, corner: .3 } })],
+  ['벙거지, 꽃무늬', her({ age: 25, hair: 'long01', hairColor: 3, hat: 'cloche_hat', hatColor: 4, top: 'camisole_dress_with_full_skirt', back: 1, blush: .4, shape: { eyeS: .4, chinW: -.4 } })],
+  ['밝은 긴 머리, 니트', her({ age: 26, mix: 1, skin: 0, hair: 'long01', hairColor: 5, eye: 4, top: 'fisherman_sweater', topColor: 12, lip: 4, back: 6, shape: { eyeS: .3, chinW: -.4, noseS: -.2 } })],
+  ['앞머리 칼단발, 검은 티', her({ age: 24, hair: 'blunt_bob_with_bangs', hairColor: 0, top: 'basic_tucked_t_shirt', topColor: 1, lip: 1, lipAmount: .65, back: 6, skin: 0, blush: .15, shape: { eyeS: .4, tilt: .4, chinW: -.4, lips: .2 } })],
+  ['짧은 커트, 재킷', her({ age: 30, hair: 'short01', hairColor: 1, top: 'male_casualsuit05', back: 0, brow: 'eyebrow005', face: 'heart', shape: { eyeS: .4, chinW: -.3, noseZ: .2 } })],
+  ['긴 땋은 머리, 초록 티', her({ age: 28, mix: 2, skin: 5, hair: 'braid01', hairColor: 0, top: 'basic_tucked_t_shirt', topColor: 10, lip: 3, back: 3, brow: 'eyebrow005', shape: { eyeS: .4, chinW: -.3 } })],
+  ['장밋빛 머리, 원피스', her({ age: 23, hair: 'hair_1', hairColor: 9, top: 'shift_dress', topColor: 0, lip: 4, lipAmount: .5, back: 7, skin: 0, blush: .5, shape: { eyeS: .6, eyeH: .2, chinW: -.5, noseS: -.2 } })],
+  ['단정하게 묶은 머리', her({ age: 36, hair: 'ponytail01', hairColor: 0, top: 'female_elegantsuit01', shoes: 'shoes04', lip: 0, back: 8, skin: 2, brow: 'eyebrow010', shape: { eyeS: .2, chinW: -.2, noseW: -.1, corner: .2 } })],
 ];
+/** 견본에서 이 번호부터 여자 */
+export const HER = 20;
 export const sample = (i: number) => readAvatar({ ...BASE, ...SAMPLES[i]![1] });
 export const oneSuit = (top: string) => TOP.find((x) => x[0] === top)?.[3] === 1;
-/** 무작위. 어울리지 않는 짝(어린이 수염 등)은 고르지 않는다 */
+/** 무작위. 20~30대 어른만, 어울리지 않는 짝은 고르지 않는다 */
 export function randomAvatar(rnd: () => number = Math.random): Avatar3 {
   const pick = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)]!, a = readAvatar(BASE), n = (m: number) => Math.floor(rnd() * m);
-  a.gender = rnd() < .5 ? rnd() * .15 : .85 + rnd() * .15; a.age = pick([13, 20, 25, 32, 45, 60, 72]); a.weight = .35 + rnd() * .35; a.mix = rnd() < .7 ? 0 : n(3); a.skin = a.mix === 2 ? 5 + n(3) : n(5);
+  a.gender = rnd() < .5 ? rnd() * .15 : .85 + rnd() * .15; a.age = pick([20, 23, 26, 29, 32, 35, 38]); a.weight = .35 + rnd() * .35; a.mix = rnd() < .7 ? 0 : n(3); a.skin = a.mix === 2 ? 5 + n(3) : n(5);
   for (const k of ['face', 'hair', 'brow', 'top', 'bottom', 'shoes'] as const) a[k] = pick(LIST[k].filter((x) => x)); for (const k of ['topColor', 'bottomColor', 'back'] as const) a[k] = n(COUNT[k]);
-  a.hairColor = a.age > 65 ? 7 + n(2) : rnd() < .8 ? n(4) : n(HAIR_COLOR.length); a.glasses = rnd() < .25 ? pick(LIST.glasses) : ''; a.beard = a.age > 24 && a.gender > .5 && rnd() < .3 ? pick(LIST.beard) : '';
+  a.hairColor = rnd() < .8 ? n(4) : n(HAIR_COLOR.length); a.glasses = rnd() < .25 ? pick(LIST.glasses) : ''; a.beard = a.age > 24 && a.gender > .5 && rnd() < .3 ? pick(LIST.beard) : '';
   for (const k of Object.keys(SHAPE) as ShapeKey[]) if (k !== 'laugh') a.shape[k] = Math.round((rnd() - .5) * 60) / 100;
   return a;
 }
+/** 고르기 그림(pick.webp)의 칸 순서. 바꾸면 scripts/avatar3d-pick.mjs로 다시 그린다 */
+export const PICKS: readonly (readonly [string, string])[] = [...SAMPLES.map((_, i) => ['sample', String(i)] as const), ...(['hair', 'brow', 'beard', 'glasses', 'hat', 'top', 'bottom', 'shoes', 'face'] as const).flatMap((k) => LIST[k].map((id) => [k, id] as const))];
+const KEY = 'kkb-avatar3';
+/** 만든 아바타는 이 기기에만 둔다 */
+export function savedAvatar(): Avatar3 | null { try { const v = localStorage.getItem(KEY); return v ? readAvatar(JSON.parse(v)) : null; } catch { return null; } }
+export function saveAvatar(a: Avatar3) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* 이번에만 쓴다 */ } }

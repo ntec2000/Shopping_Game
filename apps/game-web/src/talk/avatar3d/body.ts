@@ -16,7 +16,7 @@ export interface Skin { joints: Uint16Array; weights: Float32Array }
 /** 몸이나 옷 하나의 그물. source는 그리는 점 → 원래 점 */
 export interface Mesh { source: Uint32Array; uv: Float32Array; indices: Uint32Array }
 export interface Item extends Mesh { id: string; info: ItemInfo; refs: Uint32Array; w: Float32Array; off: Float32Array; hides: Uint32Array; skin: Skin }
-export interface Look { gender: number; age: number; muscle: number; weight: number; mix: readonly [number, number, number]; shape: Partial<Record<string, number>>; cute: boolean }
+export interface Look { gender: number; age: number; muscle: number; weight: number; mix: readonly [number, number, number]; shape: Partial<Record<string, number>>; /** 그림체: 0 실제 비율 ~ 1 인형 */ toy: number }
 
 export const DIR = `${import.meta.env?.BASE_URL ?? '/'}avatar3d/`;
 const TYPED = { f: Float32Array, I: Uint32Array, h: Int16Array, H: Uint16Array } as const;
@@ -82,26 +82,26 @@ export function morph(b: Base, look: Look): Float32Array {
   RACES.forEach((r, i) => { for (const [a, aw] of c.a) for (const [g, gw] of c.g) add(`${r}-${g}-${a}`, look.mix[i]! / sum * gw * aw); });
   for (const [g, gw] of c.g) for (const [a, aw] of c.a) for (const [m, mw] of c.m) for (const [w, ww] of c.w) add(`universal-${g}-${a}-${m}-${w}`, gw * aw * mw * ww);
   for (const [k, v] of Object.entries(look.shape)) if (v) add(k + (v < 0 ? '-' : '+'), Math.abs(v));
-  if (look.cute) enlargeHead(b, out);
+  if (look.toy) stylize(b, out, look.toy);
   return out;
 }
-/** 귀여운 그림체: 얼굴의 자잘한 굴곡을 펴서 인형처럼 매끈하게 하고, 눈을 키우고 코와 입을 모은 뒤, 머리는 크게 몸은 작게 */
-function enlargeHead(b: Base, p: Float32Array) {
-  const neck = cube(b, p, 'joint-neck'), el = cube(b, p, 'joint-l-eye'), er = cube(b, p, 'joint-r-eye'), mouth = mouthAt(b, p), HEAD = 1.62, BODY = .84, face = el[1] - mouth[1];
-  polish(b, p, [el, er, mouth], face);
+/** 그림체(k가 클수록 인형 쪽): 얼굴의 자잘한 굴곡을 펴서 인형처럼 매끈하게 하고, 눈을 키우고 코와 입을 모은 뒤, 머리는 크게 몸은 작게 */
+function stylize(b: Base, p: Float32Array, k: number) {
+  const neck = cube(b, p, 'joint-neck'), el = cube(b, p, 'joint-l-eye'), er = cube(b, p, 'joint-r-eye'), mouth = mouthAt(b, p), HEAD = 1 + .62 * k, BODY = 1 - .16 * k, face = el[1] - mouth[1];
+  polish(b, p, [el, er, mouth], face, Math.min(1, k * 1.5));
   const pull = (c: readonly number[], r: number, kx: number, ky: number, kz: number) => { for (let v = 0; v < b.n; v++) { if (b.headW[v]! < .5) continue; const i = v * 3, x = p[i]! - c[0]!, y = p[i + 1]! - c[1]!, z = p[i + 2]! - c[2]!, d = Math.hypot(x, y, z) / r; if (d >= 1) continue; const q = (1 - d * d) ** 2; p[i] = c[0]! + x * (1 + kx * q); p[i + 1] = c[1]! + y * (1 + ky * q); p[i + 2] = c[2]! + z * (1 + kz * q); } };
-  pull(mouth, face * 1.3, -.2, 0, 0); for (const e of [el, er]) pull(e, face * 1.2, .46, .52, .24);
+  pull(mouth, face * 1.3, -.2 * k, 0, 0); for (const e of [el, er]) pull(e, face * 1.2, .46 * k, .52 * k, .24 * k);
   for (let v = 0; v < b.n; v++) {
     const w = b.headW[v]!, e = w * w * (3 - 2 * w), i = v * 3, t = Math.max(0, (el[1] - p[i + 1]!) / face), down = Math.min(1.7, t * t / (t + .8)) * e;
-    p[i + 1]! += down * face * .22 - Math.max(0, (p[i + 1]! - el[1]) / face - 1) * face * .2 * e;
-    const s = BODY + (HEAD - BODY) * e, sx = s * (1 - .3 * (1 - e) * near(p[i + 1]! - .25, neck[1]));
-    p[i] = neck[0] + (p[i]! - neck[0]) * sx; p[i + 1] = neck[1] + (p[i + 1]! - neck[1]) * s - e * .46; p[i + 2] = neck[2] + (p[i + 2]! - neck[2]) * (s * .5 + sx * .5);
+    p[i + 1]! += (down * face * .22 - Math.max(0, (p[i + 1]! - el[1]) / face - 1) * face * .2 * e) * k;
+    const s = BODY + (HEAD - BODY) * e, sx = s * (1 - .3 * k * (1 - e) * near(p[i + 1]! - .25, neck[1]));
+    p[i] = neck[0] + (p[i]! - neck[0]) * sx; p[i + 1] = neck[1] + (p[i + 1]! - neck[1]) * s - e * .46 * k; p[i + 2] = neck[2] + (p[i + 2]! - neck[2]) * (s * .5 + sx * .5);
   }
 }
 /** 이웃 점의 가운데로 조금씩 옮겨 굴곡을 편다. 눈과 입술 둘레는 남긴다 */
-function polish(b: Base, p: Float32Array, keep: readonly (readonly number[])[], face: number) {
+function polish(b: Base, p: Float32Array, keep: readonly (readonly number[])[], face: number, amount: number) {
   const { source: s, indices: t } = b.body, k = new Float32Array(b.n);
-  for (let v = 0; v < b.n; v++) { if (b.headW[v]! < .6) continue; const far = Math.hypot(p[v * 3]! * .8, p[v * 3 + 1]! - keep[2]![1]! - face * .35, (p[v * 3 + 2]! - keep[2]![2]!) * .7) / face; let m = Math.min(1, Math.max(0, (1.45 - far) * 2.5)); keep.forEach((c, i) => { const d = Math.hypot(p[v * 3]! - c[0]!, p[v * 3 + 1]! - c[1]!, p[v * 3 + 2]! - c[2]!) / face; m *= Math.min(1, Math.max(i < 2 ? 0 : .12, (d - (i < 2 ? .42 : .3)) * 4)); }); k[v] = m * .6; }
+  for (let v = 0; v < b.n; v++) { if (b.headW[v]! < .6) continue; const far = Math.hypot(p[v * 3]! * .8, p[v * 3 + 1]! - keep[2]![1]! - face * .35, (p[v * 3 + 2]! - keep[2]![2]!) * .7) / face; let m = Math.min(1, Math.max(0, (1.45 - far) * 2.5)); keep.forEach((c, i) => { const d = Math.hypot(p[v * 3]! - c[0]!, p[v * 3 + 1]! - c[1]!, p[v * 3 + 2]! - c[2]!) / face; m *= Math.min(1, Math.max(i < 2 ? 0 : .12, (d - (i < 2 ? .42 : .3)) * 4)); }); k[v] = m * .6 * amount; }
   for (let r = 0; r < 14; r++) {
     const sum = new Float32Array(p.length), n = new Float32Array(b.n);
     for (let i = 0; i < t.length; i += 3) for (let e = 0; e < 3; e++) { const x = s[t[i + e]!]!, y = s[t[i + (e + 1) % 3]!]!; if (!k[x] && !k[y]) continue; n[x]!++; n[y]!++; for (let c = 0; c < 3; c++) { sum[x * 3 + c]! += p[y * 3 + c]!; sum[y * 3 + c]! += p[x * 3 + c]!; } }

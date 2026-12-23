@@ -42,15 +42,15 @@ export class Stage {
   }
   private build(a: Avatar3, list: { slot: string; item: Item; map: THREE.Texture | null }[]) {
     const b = this.base; this.clear();
-    const look: Look = { gender: a.cute ? .5 + (a.gender - .5) * .6 : a.gender, age: ageOf(a.cute ? 11 + (a.age - 11) * .3 : a.age), muscle: a.muscle, weight: a.weight, mix: MIX[a.mix]!, cute: a.cute, shape: shapeOf(a) }, p = morph(b, look), n = normals(p, b.body), rig = joints(b, p);
+    const toy = a.cute ? 1 : .4, look: Look = { gender: a.cute ? .5 + (a.gender - .5) * .6 : a.gender, age: ageOf(a.cute ? 15 + (a.age - 20) * .3 : a.age), muscle: a.muscle, weight: a.weight, mix: MIX[a.mix]!, toy, shape: shapeOf(a) }, p = morph(b, look), n = normals(p, b.body), rig = joints(b, p);
     // 뼈: 쉬는 자세에서 회전이 없는 뼈대. 회전은 세상 축으로 준다
     this.heads = rig.map((j) => new THREE.Vector3(...j.head)); rig.forEach((j, i) => this.index.set(j.name, i));
     this.bones = rig.map((j, i) => { const o = new THREE.Bone(); o.name = j.name; o.position.copy(this.heads[i]!); if (j.parent >= 0) o.position.sub(this.heads[j.parent]!); return o; });
     rig.forEach((j, i) => { if (j.parent >= 0) this.bones[j.parent]!.add(this.bones[i]!); else this.root.add(this.bones[i]!); });
     this.skeleton = new THREE.Skeleton(this.bones, this.heads.map((h) => new THREE.Matrix4().makeTranslation(-h.x, -h.y, -h.z)));
     if (!this.deltas.size) for (const k of b.faces.keys()) this.deltas.set(k, faceDelta(b, k));
-    const grow = a.cute ? 1.62 : 1, hides: Uint32Array[] = [], fitted = new Map<string, Float32Array>();
-    for (const x of list) { if (x.slot === 'beard' || x.slot === 'stache') x.item = { ...x.item, off: x.item.off.map((v) => v * .5) }; const f = fit(x.item, p); if (x.slot === 'brow') raise(x.item, f, n, a.browY * .1 * grow); const o = CLOTH_OFF[x.slot]; if (o) push(f, normals(f, x.item), o); fitted.set(x.slot, f); hides.push(x.item.hides); }
+    const grow = 1 + .62 * toy, hides: Uint32Array[] = [], fitted = new Map<string, Float32Array>();
+    for (const x of list) { if (x.slot === 'beard' || x.slot === 'stache') x.item = { ...x.item, off: x.item.off.map((v) => v * .5) }; const f = fit(x.item, p); if (x.slot === 'brow') raise(x.item, f, n, a.browY * .1 * grow, .075 * grow); const o = CLOTH_OFF[x.slot]; if (o) push(f, normals(f, x.item), o); fitted.set(x.slot, f); hides.push(x.item.hides.filter((v) => b.headW[v]! < .02)); }
     if (fitted.has('hair') && fitted.has('hat')) under(fitted.get('hair')!, fitted.get('hat')!);
     this.body = this.mesh({ ...b.body, indices: visible(b, hides) }, p, n, b.skin, [...this.deltas].map(([k, d]) => [k, d]), this.skin.m, grow); this.body.castShadow = this.body.receiveShadow = true;
     const eyeAt = cube(b, p, 'joint-l-eye'), eyeR = cube(b, p, 'joint-r-eye'), chin = mouthAt(b, p); let floor = Infinity, top = -Infinity; for (let i = 0; i < b.body.source.length; i++) { const y = p[b.body.source[i]! * 3 + 1]!; if (y < floor) floor = y; if (y > top) top = y; }
@@ -127,7 +127,7 @@ function blend(p: Float32Array, n: Float32Array, c: readonly number[]) {
 function shapeOf(a: Avatar3): Partial<Record<string, number>> {
   const s: Partial<Record<string, number>> = { [a.face]: .75, ...a.shape }, add = (k: string, v: number) => { s[k] = (s[k] ?? 0) + v; };
   if (a.age > 45) { const o = (a.age - 45) / 40; add('laugh', o * .9); add('bag', o * .5); add('double', o * .35); add('cheek', -o * .3); }
-  if (!a.cute) { add('eyeS', .4); add('eyeH', .08); add('noseS', -.3); add('noseW', -.25); }
+  if (!a.cute) { add('eyeS', .5); add('eyeH', .22); add('noseS', -.6); add('noseW', -.5); add('faceW', -.3); add('chinW', -.2); add('fat', -.15); add('laugh', -.5); add('corner', .2); add('lips', a.gender < .5 ? .1 : -.25); }
   if (a.cute) { add('eyeS', .8); add('eyeH', .45); add('fold', -.6); add('bag', -.8); add('laugh', -1); add('noseS', -1); add('noseW', -.8); add('noseZ', -.6); add('mouthW', -.6); add('round', .6); add('chinW', -.1); add('chinH', -.3); add('fat', .3); add('cheek', .3); add('neck', -.5); add('earS', -.3); add('gap', .2); }
   return s;
 }
@@ -137,9 +137,10 @@ async function meanTone(name: string) {
   const had = tones.get(name); if (had) return had; const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d')!; g.drawImage(await image(name), 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k]! += d[i + k]! / 256 / 255;
   const t = new THREE.Color().setRGB(s[0]!, s[1]!, s[2]!, THREE.SRGBColorSpace); tones.set(name, t); return t;
 }
-/** 눈썹은 살을 따라 위아래로 옮긴다 */
-function raise(it: Item, f: Float32Array, n: Float32Array, h: number) {
-  for (let v = 0; v < it.info.n; v++) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const w = it.w[v * 3 + k]!, r = it.refs[v * 3 + k]! * 3; x += w * n[r]!; y += w * n[r + 1]!; z += w * n[r + 2]!; } const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; const t = Math.hypot(y * x, 1 - y * y, y * z) || 1; f[v * 3]! += h * -y * x / t; f[v * 3 + 1]! += h * (1 - y * y) / t; f[v * 3 + 2]! += h * -y * z / t; }
+/** 눈썹은 살을 따라 위아래로 옮긴다. 안쪽을 조금 올려 순한 인상으로 */
+function raise(it: Item, f: Float32Array, n: Float32Array, up: number, soft: number) {
+  let far = 0; for (let v = 0; v < it.info.n; v++) far = Math.max(far, Math.abs(f[v * 3]!));
+  for (let v = 0; v < it.info.n; v++) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const w = it.w[v * 3 + k]!, r = it.refs[v * 3 + k]! * 3; x += w * n[r]!; y += w * n[r + 1]!; z += w * n[r + 2]!; } const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; const t = Math.hypot(y * x, 1 - y * y, y * z) || 1, h = up + soft * (.75 - 1.3 * Math.abs(f[v * 3]!) / far); f[v * 3]! += h * -y * x / t; f[v * 3 + 1]! += h * (1 - y * y) / t; f[v * 3 + 2]! += h * -y * z / t; }
 }
 /** 모자 밑의 머리카락을 모자 안쪽으로 누른다 */
 function under(hair: Float32Array, hat: Float32Array) {

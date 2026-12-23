@@ -34,7 +34,7 @@ float kLum = dot(kTex.rgb, vec3(.3, .59, .11)) / max(.02, dot(kSoft, vec3(.3, .5
 diffuseColor.rgb = mix(diffuseColor.rgb, uLip * (.55 + .45 * kLum) * (.7 + .5 * dot(uTone, vec3(.33))), kMask.g * uAmt.x);
 float kLine = texture2D(uAge, vMapUv).r * uOld; diffuseColor.rgb *= mix(vec3(1.), vec3(.66, .5, .45), kLine * .75); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * kLum, uOld * .8);
 float kCheek = max(smoothstep(.075, .0, distance(vMapUv, uCheek[0])), smoothstep(.075, .0, distance(vMapUv, uCheek[1])));
-kCheek = min(1., kCheek * (uAmt.y + .28) + .3 * smoothstep(.034, .004, distance(vMapUv, uNose)));
+kCheek = min(1., kCheek * (uAmt.y + .16) + .1 * smoothstep(.034, .004, distance(vMapUv, uNose)));
 diffuseColor.rgb *= mix(vec3(1.), vec3(1.03, .74, .70), kCheek);
 diffuseColor.rgb *= mix(vec3(1.), vec3(.72, .5, .46), kMask.b * uAmt.z);
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, uHair, .75), kMask.r * uAmt.w);`)
@@ -66,7 +66,7 @@ export function hairMaterial(pass: 'solid' | 'edge', gloss = 1, plain = false, g
   reflectedLight.directSpecular += .35 * uGloss * irradiance *`)).replace('#include <common>', '#include <common>\nuniform float uPlain, uGrain, uGloss; float diffuseShift = .5;')
       .replace('#include <map_fragment>', `vec4 kT = texture2D(map, vMapUv); vec3 W3 = vec3(.3, .59, .11); float kB = dot(texture2D(map, vMapUv, 5.).rgb, W3), kH = dot(kT.rgb, W3) / max(.06, kB);
 if (uPlain > .5) { float a = vMapUv.x * 260., f = fract(a), i = floor(a); kH = .8 + .4 * mix(fract(sin(i * 78.233) * 43758.5), fract(sin((i + 1.) * 78.233) * 43758.5), f * f * (3. - 2. * f)); }
-kH = clamp(kH, .35, 1.7); diffuseColor *= vec4(vec3(.4 * mix(1., kH, uGrain)), kT.a); diffuseShift = clamp((kH - .35) / 1.35, 0., 1.);`);
+kH = clamp(mix(.8, kH, smoothstep(.35, .95, kT.a)), .35, 1.7); diffuseColor *= vec4(vec3(.4 * mix(1., kH, uGrain)), kT.a); diffuseShift = clamp((kH - .35) / 1.35, 0., 1.);`);
   };
   return m;
 }
