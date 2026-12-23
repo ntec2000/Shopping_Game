@@ -11485,6 +11485,7 @@ export const shopVi: Record<string, string> = {
   "차단한 사람에게는 신청할 수 없어요.": "Không thể gửi lời mời cho người đã chặn.",
   "이미 신청했어요. 상대가 답하면 알려 드려요.": "Đã gửi rồi. Chúng tôi sẽ báo khi họ trả lời.",
   "지금은 1촌 신청을 받지 않는 분이에요.": "Người này hiện không nhận lời mời.",
+  "카드 넣기 (매장·상품)": "Thêm thẻ (cửa hàng, sản phẩm)",
   "배경 색 {n}": "Màu nền {n}",
   "작가 미상": "Không rõ tác giả",
   "아직 올린 전체 공개 스토리가 없어요.": "Chưa có tin công khai nào.",

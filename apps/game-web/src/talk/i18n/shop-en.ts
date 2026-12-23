@@ -10649,6 +10649,7 @@ export const shopEn: Record<string, string> = {
   "차단한 사람에게는 신청할 수 없어요.": "You can't send a request to someone you blocked.",
   "이미 신청했어요. 상대가 답하면 알려 드려요.": "Already sent. We'll let you know when they reply.",
   "지금은 1촌 신청을 받지 않는 분이에요.": "This person isn't accepting requests right now.",
+  "카드 넣기 (매장·상품)": "Add card (shop, product)",
   "배경 색 {n}": "Background color {n}",
   "작가 미상": "Unknown artist",
   "아직 올린 전체 공개 스토리가 없어요.": "No public stories yet.",

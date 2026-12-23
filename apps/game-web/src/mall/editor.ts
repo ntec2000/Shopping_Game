@@ -60,7 +60,7 @@ function blockForm(b: Block, change: (b: Block) => void, redraw: () => void): HT
     case 'go': { const ask = GO[b.to][3], to = pick('어디로', 'to', Object.entries(GO).map(([k, v]) => [k, v[0]]), b.to); to.addEventListener('change', redraw); return box(to, ask ? text(`${ask} 붙여 넣기`, 'id', b.id, 600) : null, text('카드 제목 (비우면 화면 이름)', 'title', b.title, 40), text('한 줄 설명 (선택)', 'text', b.text, 80)); }
     case 'gap': return box(pick('높이', 'h', [['s', '좁게'], ['m', '보통'], ['l', '넓게']], b.h));
     case 'line': return null;
-    case 'rich': { const ed = richEditor({ label: '꾸민 글', start: b.paragraphs }); ed.area.addEventListener('input', () => put({ paragraphs: ed.read() })); ed.el.addEventListener('click', () => queueMicrotask(() => put({ paragraphs: ed.read() }))); return box(ed.el); }
+    case 'rich': { const ed = richEditor({ label: '꾸민 글', start: b.paragraphs, cards: ['shop', 'item'] }); ed.area.addEventListener('input', () => put({ paragraphs: ed.read() })); ed.el.addEventListener('click', () => queueMicrotask(() => put({ paragraphs: ed.read() }))); return box(ed.el); }
     case 'discount': return box(text('할인 문구 (예: 오늘만 30% 할인)', 'text', b.text, 200));
   }
 }

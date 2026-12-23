@@ -11485,6 +11485,7 @@ export const shopFil: Record<string, string> = {
   "차단한 사람에게는 신청할 수 없어요.": "Hindi ka puwedeng mag-request sa na-block mo.",
   "이미 신청했어요. 상대가 답하면 알려 드려요.": "Naipadala mo na. Sasabihan ka namin kapag sumagot sila.",
   "지금은 1촌 신청을 받지 않는 분이에요.": "Hindi tumatanggap ng request ang taong ito ngayon.",
+  "카드 넣기 (매장·상품)": "Magdagdag ng card (tindahan, produkto)",
   "배경 색 {n}": "Kulay ng background {n}",
   "작가 미상": "Di-kilalang artist",
   "아직 올린 전체 공개 스토리가 없어요.": "Wala pang public story.",

@@ -135,7 +135,7 @@ const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height
 const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
 
 /** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만. media를 주면 사진·동영상 단추가 생긴다 */
-export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; media?: { photo?: () => void; mine?: () => void; video?: () => void; file?: () => void; review?: () => void } } ) {
+export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; /** 넣을 수 있는 카드 종류 */ cards?: readonly CardRef['t'][]; media?: { photo?: () => void; mine?: () => void; video?: () => void; file?: () => void; review?: () => void } } ) {
   const area = h('div', { class: 'rich rich-ed', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label });
   if (opts.start?.length) area.append(...renderRich(opts.start).childNodes); // 처음 내용도 textContent로 만든 요소로만 채운다
   area.addEventListener('paste', (e) => { e.preventDefault(); const t = e.clipboardData?.getData('text/plain') ?? ''; document.execCommand('insertText', false, t); }); // 남의 HTML은 받지 않는다
@@ -184,7 +184,7 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
     x(b('code', '소스 코드', () => put(h('pre', { class: 'rich-code' }, '코드를 여기에 적어요')))), x(b('table', '표', pane('table', tables))),
     x(b('math', '수식', () => { const t = prompt(tr('수식을 글로 적어 주세요 (예: a² + b² = c²)')); if (t?.trim()) put(h('p', { class: 'rich-math', role: 'math' }, t.trim().slice(0, 500))); })),
     x(b('char', '특수 문자', pane('char', chars))), x(b('place', '장소', placeAt)), x(b('cal', '일정', pane('cal', [when, chip('넣기', '일정 넣기', putWhen)]))),
-    ...(opts.media?.file ? [x(b('file', '파일', opts.media.file))] : []), ...(opts.media?.review ? [x(b('review', '내돈내산 후기', opts.media.review))] : []), x(b('idea', '글감', pane('idea', ideas))), x(b('card', '카드 넣기 (매장·상품·행사·음악)', async () => { const card = await (await import('./card-pick.ts')).pickCard(); if (card) put(cardNode(card)); }))];
+    ...(opts.media?.file ? [x(b('file', '파일', opts.media.file))] : []), ...(opts.media?.review ? [x(b('review', '내돈내산 후기', opts.media.review))] : []), x(b('idea', '글감', pane('idea', ideas))), x(b('card', opts.cards ? '카드 넣기 (매장·상품)' : '카드 넣기 (매장·상품·행사·음악)', async () => { const card = await (await import('./card-pick.ts')).pickCard(opts.cards); if (card) put(cardNode(card)); }))];
   const formatRow = [b('undo', '되돌리기', () => cmd('undo')), x(b('redo', '다시 하기', () => cmd('redo'))),
     ...(opts.light ? [] : [x(b('head', '본문·제목 바꾸기', block((el) => { cmd('formatBlock', /^H\d$/.test(el.tagName) ? 'div' : 'h3'); })))]),
     b('size', '글자 크기', pane('size', sizes)),
