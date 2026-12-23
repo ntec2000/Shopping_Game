@@ -49,7 +49,13 @@ const payBox = () => part('결제와 환불', async (box) => {
       li.replaceWith(row(await api.raw<PayOrder>('POST', `/v1/mall/review/payments/${encodeURIComponent(o.id)}/refund`, { amount, reason: reason.slice(0, 200) }))); toast('환불했어요.');
     }) : null); return li; };
   const load = async (first: boolean) => { const my = ++asked, { orders } = await get<{ orders: PayOrder[] }>(`payments?state=${pick.value}${first ? '' : `&before=${last}`}`); if (my !== asked) return; if (first) list.replaceChildren(); list.append(...orders.map(row)); last = orders.at(-1)?.at ?? last; set(more, orders.length === 30 ? actBtn('더 보기', 'btn--ghost btn--sm', () => load(false)) : list.children.length ? null : note('이 상태의 결제가 없어요.')); };
-  pick.onchange = () => void load(true).catch((e: Error) => toast(e.message, 'err')); await load(true); set(box, pick, list, more);
+  pick.onchange = () => void load(true).catch((e: Error) => toast(e.message, 'err')); await load(true);
+  // 총관리자만: 하루 넘게 확인 중인 결제, 돌려주기가 끝나지 않은 결제(서버가 1분마다 다시 부탁한다)
+  const warn = h('div', {}); try { const p = await get<{ stuck: PayOrder[]; refunding: PayOrder[] }>('payments/problems');
+    const list2 = (t: string, xs: PayOrder[]) => xs.length ? [h('h4', {}, `${tr(t)} ${xs.length}`), h('ul', { class: 'gd-devices' }, ...xs.map((o) => h('li', { class: 'adm-row' }, h('b', {}, raw(o.title)), h('small', {}, raw(`${won(o.amount)} · ${when(o.at)} · ${o.id.slice(0, 8)}`)))))] : [];
+    set(warn, ...list2('하루 넘게 확인 중', p.stuck), ...list2('돌려주는 중', p.refunding));
+  } catch { /* 총관리자가 아니면 보이지 않는다 */ }
+  set(box, warn, pick, list, more);
 });
 /** 판매자가 신청한 키워드 광고: 승인하면 대화 속 광고와 검색에 나온다 */
 interface Campaign { id: string; shop: string; title: string; keywords: string[]; cpc: number; dailyLimit: number; state: string }

@@ -10839,6 +10839,8 @@ export const shopEn: Record<string, string> = {
   "이번 달 기록은 다음 달에 보여요.": "This month's records appear next month.",
   "이 브라우저에는 기기 안 번역기가 없어 번역할 수 없어요. 최신 Chrome에서 쓸 수 있어요.": "This browser has no on-device translator, so it can't translate. It works in the latest Chrome.",
   "안 읽은 글 보기": "Jump to unread",
+  "하루 넘게 확인 중": "Checking for over a day",
+  "돌려주는 중": "Refunding",
   "눈매": "Eyes",
   "배경 색 {n}": "Background color {n}",
   "작가 미상": "Unknown artist",
