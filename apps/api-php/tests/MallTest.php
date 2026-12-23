@@ -527,7 +527,10 @@ $orphanUsed = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])
 $db->run("UPDATE kg_mall_photos SET user_id = '', created_at = created_at - INTERVAL 2 DAY WHERE file IN (?, ?)", [$orphanUsed, $orphanFree]);
 $shopData = $db->one('SELECT id, data FROM kg_mall_shops WHERE owner_id = ? LIMIT 1', [$sellerId]);
 $db->run('UPDATE kg_mall_shops SET data = CONCAT(data, ?) WHERE id = ?', [' ' . $orphanUsed, $shopData['id']]); // 다른 회원(판매자)의 가게가 이 사진을 쓴다
-$r($buyer, 'POST', '/v1/mall/photos', ['image' => $jpg]);
+$t0 = microtime(true); $r($buyer, 'POST', '/v1/mall/photos', ['image' => $jpg]); $upSec = microtime(true) - $t0;
+$check(is_file("$dir/uploads/$orphanFree"), '사진을 올릴 때는 주인이 비워진 사진을 건드리지 않음(새벽 작업이 정리)');
+$check($upSec < 1.0, '사진 올리기는 1초 안 ' . round($upSec, 3));
+\Kkb\Services\Mall::sweepOrphans($db, "$dir/uploads");
 $db->run('UPDATE kg_mall_shops SET data = ? WHERE id = ?', [$shopData['data'], $shopData['id']]);
 $check(!is_file("$dir/uploads/$orphanFree") && is_file("$dir/uploads/$orphanUsed"), '주인 없는 사진은 다른 가게에서 쓰면 남기고, 안 쓰면 지움');
 $draftOnly = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']);

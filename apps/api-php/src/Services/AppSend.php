@@ -34,6 +34,8 @@ final class AppSend
         if (!$this->guardOn()) return;
         $mx = $this->db->one('SELECT matrix_user_id, created_at FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
         if (!$mx) throw new ApiError(403, 'TALK_ONLY', '까까바톡 계정으로만 보낼 수 있어요');
+        // 스위치를 켜기 전에 확인 없이 이은 연결도 막는다(켜는 순서: couponguard를 apppoints보다 먼저)
+        if (($this->db->one('SELECT verified_ms FROM kg_app_links WHERE user_id = ?', [$uid])['verified_ms'] ?? null) === null) throw new ApiError(403, 'NOT_VERIFIED', '까까바 앱에서 휴대폰 본인 확인을 한 뒤 다시 이어 주세요');
         if (Db::dtToMs($mx['created_at']) > $this->db->nowMs() - 30 * 86_400_000) throw new ApiError(403, 'TOO_NEW', '가입하고 30일이 지나면 보낼 수 있어요');
         $back = $this->isBack ? ($this->isBack)((string) $mx['matrix_user_id']) : null;
         if ($back === null) throw new ApiError(503, 'TRY_LATER', '지금은 확인하지 못했어요. 잠시 뒤에 다시 해 주세요');
@@ -263,7 +265,7 @@ final class AppSend
      * 톡 계정 연결(Link::claim이 부른다, 거래 안). 끊은 지 7일 안이면 다시 잇지 않는다. 포인트는 합치지 않는다.
      * $hint는 까까바가 보낸 가린 이름(예: 김*수)만 받는다
      */
-    public function attach(string $uid, string $member, ?string $hint): array
+    public function attach(string $uid, string $member, ?string $hint, bool $verified = false): array
     {
         $this->db->one('SELECT user_id FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$uid]);
         if ($this->link($uid, true)) throw ApiError::conflict('ALREADY_LINKED', '이미 까까바 회원과 연결돼 있어요');
@@ -271,7 +273,8 @@ final class AppSend
         $since = $this->db->nowMs() - self::TTL;
         if ($this->db->one("SELECT 1 x FROM kg_app_link_log WHERE what = 'unlink' AND at_ms > ? AND (user_key = ? OR member_key = ?)", [$since, hash('sha256', 'kkb-user:' . $uid), self::key($member)]))
             throw ApiError::conflict('RELINK_WAIT', '연결을 끊은 뒤 7일이 지나야 다시 이을 수 있어요');
-        $this->db->run('INSERT INTO kg_app_links (user_id, member_id, name_hint, linked_ms) VALUES (?, ?, ?, ?)', [$uid, $member, $hint, $this->db->nowMs()]);
+        $now = $this->db->nowMs();
+        $this->db->run('INSERT INTO kg_app_links (user_id, member_id, name_hint, linked_ms, verified_ms) VALUES (?, ?, ?, ?, ?)', [$uid, $member, $hint, $now, $verified ? $now : null]);
         $this->log($uid, $member, 'link');
         return ['ok' => true, 'memberId' => $member, 'confirmed' => false];
     }

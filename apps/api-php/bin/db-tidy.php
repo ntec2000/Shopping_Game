@@ -25,3 +25,8 @@ foreach ($jobs as $name => $sql) {
     do { $k = $db->pdo->exec($sql); $n += (int) $k; } while ($k >= 5000 && microtime(true) < $until);
     echo "$name: $n\n";
 }
+// 주인이 비워진(탈퇴 뒤) 쇼핑몰 사진: 어디에도 쓰이지 않을 때만 지운다. 사진 올리기 안에서 하면 느려서 여기서 한다
+$dir = $conf('KG_UPLOAD_DIR');
+if ($dir !== '' && is_dir($dir)) {
+    echo 'orphan-photos: ' . Kkb\Services\Mall::sweepOrphans($db, $dir, $until) . "\n";
+}

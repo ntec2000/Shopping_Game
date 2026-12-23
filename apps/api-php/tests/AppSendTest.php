@@ -38,6 +38,10 @@ $r = $me($g, $gn, 'POST', '/v1/points/app', ['vouchers' => 1]); $check($r[0] ===
 $db->run('UPDATE kg_matrix_accounts SET created_at = NOW(3) - INTERVAL 31 DAY WHERE user_id = ?', [$gu]);
 $r = $me($g, $gn, 'POST', '/v1/points/app', ['vouchers' => 1]); $check($r[0] === 503, '다시 가입 여부를 묻지 못하면 보내지 않음 ' . json_encode($r));
 $check($bal($gu) === $gb, '막힌 동안 포인트는 그대로');
+$o = $app(); $o->link->secret = $secret; [$on, $ou] = $talk(); $oc = $me($o, $on, 'POST', '/v1/link/code', []);
+$check($kkb($o, '/v1/link/claim', ['code' => $oc[1]['code'], 'memberId' => $member()])[0] === 200, '스위치가 꺼져 있으면 확인 없이 이어짐');
+$db->run('UPDATE kg_app_links SET confirmed_ms = ? WHERE user_id = ?', [$db->nowMs(), $ou]); $db->run('UPDATE kg_matrix_accounts SET created_at = NOW(3) - INTERVAL 31 DAY WHERE user_id = ?', [$ou]); $credit($ou, 5000, 'test:guard2');
+$r = $me($g, $on, 'POST', '/v1/points/app', ['vouchers' => 1]); $check($r[0] === 403 && ($r[1]['code'] ?? '') === 'NOT_VERIFIED', '켜기 전에 확인 없이 이은 연결은 켠 뒤 보내지 못함 ' . json_encode($r));
 
 [$n, $u] = $talk(); $mid = $member(); $a = $app();
 $check($me($app(['features' => ['apppoints' => 0]]), $n, 'POST', '/v1/points/app', ['vouchers' => 1])[0] === 403, '스위치가 꺼지면 새 보내기는 403');

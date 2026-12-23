@@ -144,10 +144,25 @@ final class Mall
         throw ApiError::notFound('후기를 찾지 못했어요');
     }
     /** 이 사진 파일을 아직 쓰는 곳이 있는지(다른 후기, 상품 정보·상세·임시·옛 상세, 가게 로고·표지) */
-    private function photoInUse(string $file): bool
+    private function photoInUse(string $file): bool { return self::photoUsed($this->db, $file); }
+
+    /** 새벽 정리(bin/db-tidy.php): 주인이 비워진(탈퇴 뒤) 사진 중 어디에도 쓰이지 않는 것만 지운다. 지운 수를 돌려준다 */
+    public static function sweepOrphans(Db $db, string $dir, float $until = INF): int
+    {
+        $n = 0;
+        foreach ($db->all("SELECT file FROM kg_mall_photos WHERE user_id = '' AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY ORDER BY created_at LIMIT 2000") as ['file' => $f]) {
+            if (microtime(true) >= $until) break;
+            if (self::photoUsed($db, $f)) continue;
+            @unlink($dir . '/' . basename($f)); $db->run('DELETE FROM kg_mall_photos WHERE file = ?', [$f]); $n++;
+        }
+        return $n;
+    }
+
+    /** 새벽 정리(bin/db-tidy.php)도 같은 확인을 쓴다 */
+    public static function photoUsed(Db $db, string $file): bool
     {
         $like = '%' . addcslashes($file, '%_\\') . '%';
-        return (bool) $this->db->one('SELECT 1 FROM kg_mall_reviews WHERE photos_json LIKE ? UNION ALL SELECT 1 FROM kg_mall_items WHERE data LIKE ? OR page LIKE ? OR draft_page LIKE ?
+        return (bool) $db->one('SELECT 1 FROM kg_mall_reviews WHERE photos_json LIKE ? UNION ALL SELECT 1 FROM kg_mall_items WHERE data LIKE ? OR page LIKE ? OR draft_page LIKE ?
             UNION ALL SELECT 1 FROM kg_mall_pages WHERE page LIKE ? UNION ALL SELECT 1 FROM kg_mall_shops WHERE data LIKE ? LIMIT 1', array_fill(0, 6, $like));
     }
 
@@ -419,15 +434,19 @@ final class Mall
     }
     private function sweep(string $uid): void
     {
-        // 하루 지난 이 회원의(또는 주인이 비워진) 사진 이름을 읽어 PHP에서 거른다. LIMIT을 먼저 걸면 쓰는 사진이 많은 가게에서 안 쓰는 사진이 영영 남는다
-        $old = $this->db->all("SELECT file FROM kg_mall_photos WHERE user_id IN (?, '') AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY ORDER BY created_at LIMIT 2000", [$uid]);
+        // 올릴 때는 이 회원의 하루 지난 사진만 본다. 주인이 비워진 사진(탈퇴 뒤)은 새벽 작업(bin/db-tidy.php)이 정리한다
+        // 이름을 다 읽어 PHP에서 거른다. LIMIT을 먼저 걸면 쓰는 사진이 많은 가게에서 안 쓰는 사진이 영영 남는다
+        $old = $this->db->all('SELECT file FROM kg_mall_photos WHERE user_id = ? AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY ORDER BY created_at LIMIT 2000', [$uid]);
         if (!$old) return;
-        $used = implode('', array_column($this->db->all("SELECT data x FROM kg_mall_shops WHERE owner_id = ? UNION ALL SELECT CONCAT(i.data, i.page, COALESCE(i.draft_page, '')) FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ? UNION ALL SELECT photos_json FROM kg_mall_reviews WHERE user_id = ?", [$uid, $uid, $uid]), 'x'));
-        $gone = 0;
+        $used = implode('', array_column($this->db->all("SELECT data x FROM kg_mall_shops WHERE owner_id = ? UNION ALL SELECT CONCAT(i.data, i.page, COALESCE(i.draft_page, '')) FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ?
+            UNION ALL SELECT photos_json FROM kg_mall_reviews WHERE user_id = ?", [$uid, $uid, $uid]), 'x'))
+            . implode('', array_column($this->db->all('SELECT p.page x FROM kg_mall_pages p JOIN kg_mall_items i ON i.id = p.item_id JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ?', [$uid]), 'x')); // 옛 상세는 글자 규칙이 달라 따로 읽는다
+        $gone = 0; $looked = 0;
         foreach ($old as ['file' => $f]) {
-            if ($gone >= 50) break; // 한 번에 지우는 수만 막는다
-            // 빠른 거르기 뒤, 지우기 직전에 여섯 곳(후기·상품·상세·임시 저장·옛 상세·가게)을 모두 본다. 주인이 비워진 사진도 같다
-            if (str_contains($used, $f) || $this->photoInUse($f)) continue;
+            if ($gone >= 50 || $looked >= 60) break; // 지우는 수와 전체를 다시 찾는 수를 함께 막아 올리기가 느려지지 않게 한다
+            if (str_contains($used, $f)) continue;
+            // 지우기 직전에 여섯 곳(후기·상품·상세·임시 저장·옛 상세·가게)을 모두 본다(남의 가게에 붙인 경우)
+            $looked++; if ($this->photoInUse($f)) continue;
             @unlink($this->stores->uploadDir . '/' . basename($f)); $this->db->run('DELETE FROM kg_mall_photos WHERE file = ?', [$f]); $gone++;
         }
     }

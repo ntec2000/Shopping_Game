@@ -52,7 +52,8 @@ final class Link
         // 까까바 회원 하나당 틀린 코드는 1시간에 10번까지
         $fk = 'lf:' . substr(hash('sha256', $member), 0, 33); $fw = gmdate('Y-m-d H:00:00');
         if ((int) ($this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$fk, $fw])['hits'] ?? 0) >= 10) throw new ApiError(429, 'RATE_LIMITED', '잠시 뒤 다시 해 주세요');
-        return $this->db->tx(function () use ($code, $member, $hint, $send, $fk, $fw) {
+        $verified = ($b['phoneVerified'] ?? null) === true;
+        return $this->db->tx(function () use ($code, $member, $hint, $send, $fk, $fw, $verified) {
             $now = $this->db->nowMs();
             $lc = $this->db->one('SELECT * FROM kg_link_codes WHERE code = ? FOR UPDATE', [$code]);
             if (!$lc || $lc['used_at'] !== null || Db::dtToMs($lc['expires_at']) < $now) {
@@ -62,7 +63,7 @@ final class Link
             $uid = $lc['user_id'];
             $this->db->run('UPDATE kg_link_codes SET used_at = ?, member_id = ? WHERE code = ?', [Db::msToDt($now), $member, $code]);
             // 톡 계정은 따로 잇고 포인트를 합치지 않는다. 회원이 톡 화면에서 확인해야 보내기가 열린다
-            if ($this->db->one('SELECT 1 x FROM kg_matrix_accounts WHERE user_id = ?', [$uid])) return $send->attach($uid, $member, $hint);
+            if ($this->db->one('SELECT 1 x FROM kg_matrix_accounts WHERE user_id = ?', [$uid])) return $send->attach($uid, $member, $hint, $verified);
             $owner = $this->db->one('SELECT user_id FROM kg_accounts WHERE linked_member_id = ? FOR UPDATE', [$member]);
             $target = $uid; $merged = 0;
             if ($owner && $owner['user_id'] !== $uid) { // 이 회원에 이미 연결된 기기 계정이 있으면 그쪽으로 포인트를 옮긴다
