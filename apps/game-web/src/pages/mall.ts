@@ -13,6 +13,7 @@ import { isZip, shipFee } from '../mall/ship.ts';
 import { btn } from '../mall/ui.ts';
 import { featureOn } from '../ui/features.ts';
 import { queueBox } from '../mall/queue-ui.ts';
+import { skinClass, skinOf } from '../mall/skins.ts';
 
 /** 후기 지우기(쓴 사람)·숨기기(관리자). 관리자인지는 숨긴 후기 목록을 열 수 있는지로 한 번만 본다 */
 let admin: Promise<boolean> | null = null;
@@ -52,6 +53,7 @@ export function mallPage(): Page {
     set(el, loading(4)); let f: Front, show: Showcase; try { const s = mall.showcase().catch((): Showcase => ({ banners: [], events: [] })); f = await mall.front(); show = await s; } catch (e) { set(el, isOff(e) ? off() : retryView(() => void load())); return; }
     const shops = new Map(f.shops.map((s) => [s.id, s])), skew = f.now - Date.now(), now = () => Date.now() + skew, shop = shops.get(shopId), all = f.products.filter((p) => !shopId || p.shopId === shopId);
     const search = h('input', { class: 'inp', type: 'search', value: q.q, placeholder: '상품 찾기 (초성도 돼요: ㄸㄱㅈ)', 'aria-label': '상품 찾기' }), list = h('ul', { class: `ml-grid${shop?.layout && shop.layout !== 'grid' && featureOn('shoplayout') ? ` ml-lay-${shop.layout}` : ''}` }), count = h('p', { class: 'muted', role: 'status' });
+    el.className = `ml${shop && featureOn('shoplayout') ? skinClass(skinOf(shop)) : ''}`; // 매장 스킨
     const grid = (items: Product[], cls = '') => h('ul', { class: `ml-grid ${cls}` }, ...items.map((p) => card(p, shops.get(p.shopId)?.name ?? '', now())));
     const draw = () => { const rows = findProducts(only === 'like' ? all.filter((p) => liked().includes(p.id)) : all, q, shops, now()); count.textContent = tr(`상품 ${rows.length}개`); set(list, ...rows.slice(0, 200).map((p) => card(p, shops.get(p.shopId)?.name ?? '', now()))); if (!rows.length) list.append(h('li', { class: 'ml-none' }, only ? '찜한 상품이 없어요.' : !all.length ? '아직 파는 상품이 없어요. 가게가 문을 열면 여기에 나와요.' : '맞는 상품이 없어요. 찾는 말이나 조건을 바꿔 보세요.')); };
     const hints = h('div', { class: 'ml-hints', hidden: true }), use = (v: string) => { search.value = q.q = v; addFound(v); hints.hidden = true; special.hidden = true; draw(); };
@@ -95,7 +97,7 @@ const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${Stri
 function couponList(s: Shop, mine: readonly string[]) {
   const now = Date.now(); return h('ul', { class: 'ml-coupons' }, ...s.coupons.filter((c) => c.until > now).map((c) => { const b = btn(mine.includes(c.id) ? '받았어요' : '받기', 'btn--sm', async () => { await mall.claim(c.id); b.textContent = tr('받았어요'); b.disabled = true; toast('할인권을 받았어요. 주문할 때 자동으로 골라 드려요.'); }, { disabled: mine.includes(c.id) }); return h('li', {}, h('span', {}, h('b', {}, raw(c.title)), h('small', {}, c.min ? `${fmtNum(c.min)}원부터 쓸 수 있어요` : '금액 제한 없음', c.kind === 'first' ? h('span', {}, raw(' · '), '이 가게 첫 주문') : c.kind === 'shipping' ? h('span', {}, raw(' · '), '배송비 무료') : c.kind === 'tier' ? h('span', {}, raw(' · '), `${fmtWon(c.spendFrom ?? 0)} 넘게 산 손님`) : c.kind === 'partner' ? h('span', {}, raw(' · '), '제휴 가게에서 산 손님') : null)), b); }));
 }
-const shopHead = (s: Shop, mine: readonly string[]) => h('section', { class: 'ml-shop' }, s.cover ? h('img', { class: 'ml-cover', src: photoSrc(s.cover), alt: '' }) : null, h('div', { class: 'ml-who' }, s.logo ? h('img', { src: photoSrc(s.logo), alt: '' }) : null, h('div', {}, h('h2', {}, raw(s.name)), h('p', {}, raw(s.intro)))), s.notice ? h('p', { class: 'ml-say' }, raw(s.notice)) : null, h('small', {}, `${hm(s.open)}부터 ${hm(s.close)}까지`, s.offDays.length ? ` · ${s.offDays.map((d) => DAYS[d]).join(', ')}요일 쉼` : ''), couponList(s, mine));
+export const shopHead = (s: Shop, mine: readonly string[]) => h('section', { class: 'ml-shop' }, s.cover ? h('img', { class: 'ml-cover', src: photoSrc(s.cover), alt: '' }) : null, h('div', { class: 'ml-who' }, s.logo ? h('img', { src: photoSrc(s.logo), alt: '' }) : null, h('div', {}, h('h2', {}, raw(s.name)), h('p', {}, raw(s.intro)))), s.notice ? h('p', { class: 'ml-say' }, raw(s.notice)) : null, h('small', {}, `${hm(s.open)}부터 ${hm(s.close)}까지`, s.offDays.length ? ` · ${s.offDays.map((d) => DAYS[d]).join(', ')}요일 쉼` : ''), couponList(s, mine));
 
 export function mallItemPage(id: string): Page {
   const el = h('div', { class: 'ml' }), page: Page = { el, title: '상품' };

@@ -22,6 +22,35 @@ import { qrImg } from '../ui/qr.ts';
 import { queueDesk } from '../mall/queue-ui.ts';
 import { staffLog } from '../mall/staff-ui.ts';
 import { agencyBox, slotBoard } from '../mall/ad-slots.ts';
+import { SKINS, skinClass, skinLayout, skinName, skinOf, type SkinId } from '../mall/skins.ts';
+
+/** 스킨 견본에 쓰는 예시 상품: 앱에 든 공개 사진(public/stores/credits.json에 출처) */
+const SAMPLE: Record<SkinId, [string, string, number][]> = {
+  basic: [['s15-2', '만년필', 32000], ['s15-3', '색연필 24색', 12000], ['s15-4', '스케치북', 6500], ['s15-1', '줄 노트', 4000]],
+  food: [['s19-1', '짜장면', 7000], ['s19-2', '짬뽕', 8500], ['s19-3', '탕수육 (소)', 16000], ['s19-4', '군만두', 6000]],
+  cafe: [['s14-1', '딸기 생크림 케이크', 6500], ['s14-3', '티라미수', 6000], ['s20-1', '인절미', 4500], ['s20-4', '약식', 3500]],
+  fashion: [['s09-3', '수제 로퍼', 89000], ['s09-2', '러닝화', 119000], ['s16-3', '라탄 바구니', 24000], ['s16-2', '유리 캔들', 18000]],
+  beauty: [['s10-2', '립 틴트', 14000], ['s08-1', '장미 꽃다발', 39000], ['s08-2', '튤립 한 단', 22000], ['s08-4', '해바라기 꽃다발', 29000]],
+  market: [['s11-1', '딸기 500g', 9900], ['s11-2', '귤 3kg', 15000], ['s11-3', '사과 5개', 12000], ['s11-4', '샤인머스캣 1송이', 13000]],
+};
+/** 가게 화면 견본: 고른 스킨으로 실제 손님 화면과 같은 이름(class)을 써서 그린다 */
+function skinPreview(id: SkinId, v: Shop): HTMLElement {
+  const items = SAMPLE[id], cover = v.cover ? photoSrc(v.cover) : `./stores/${items[0]![0]}.webp`;
+  return h('div', { class: `ml${skinClass(id)}`, 'aria-hidden': 'true' },
+    h('section', { class: 'ml-shop' }, h('img', { class: 'ml-cover', src: cover, alt: '' }), h('div', { class: 'ml-who' }, v.logo ? h('img', { src: photoSrc(v.logo), alt: '' }) : null, h('div', {}, h('h2', {}, raw(v.name || tr('우리 가게'))), h('p', {}, raw(v.intro || tr('한 줄 소개가 여기에 보여요')))))),
+    h('ul', { class: `ml-grid${skinLayout(id) === 'grid' ? '' : ` ml-lay-${skinLayout(id)}`}` }, ...items.map(([pic, name, won]) => h('li', {}, h('a', {}, h('span', { class: 'ml-pic' }, h('img', { src: `./stores/${pic}.webp`, alt: '', loading: 'lazy' })), h('span', { class: 'ml-name' }, name), h('div', { class: 'ml-price' }, h('b', { class: 'num' }, fmtWon(won))), h('small', {}, raw(v.name || tr('우리 가게'))))))));
+}
+/** 판매자: 견본을 보고 스킨을 고른다. 고른 값은 '저장'을 눌러야 손님 화면에 반영된다 */
+function pickSkin(v: Shop, now: SkinId, done: (id: SkinId) => void) {
+  let at = now; const phone = h('div', { class: 'sk-phone' }), note = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const tabs = h('div', { class: 'ml-chips', role: 'group', 'aria-label': '스킨' }), draw = () => { set(phone, skinPreview(at, v)); note.textContent = tr(SKINS.find(([k]) => k === at)![3]); for (const b of tabs.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === at)); };
+  for (const [k, name] of SKINS) tabs.append(h('button', { type: 'button', 'data-k': k, onclick: () => { at = k; draw(); } }, name));
+  const m = openModal(h('div', { class: 'sheet sk-pick' }, h('h2', {}, '매장 스킨 고르기'), tabs, note, phone, h('p', { class: 'muted' }, '예시 상품으로 보여 드려요. 내 가게 이름·로고·대표 사진은 그대로 써요.'),
+    btn('이 스킨 쓰기', 'btn--block', () => { done(at); m.close(); toast('골랐어요. 아래 저장을 누르면 손님 화면에 바뀌어요.'); }),
+    btn('기본으로 되돌리기', 'btn--ghost btn--block', () => { done('basic'); m.close(); toast('기본으로 되돌렸어요. 저장을 누르면 반영돼요.'); }),
+    btn('취소', 'btn--ghost btn--block', () => m.close())), { label: '매장 스킨 고르기' });
+  draw();
+}
 
 /** 테이블마다 QR 한 장: 찍으면 이 가게 쇼핑몰이 테이블 번호와 함께 열린다. 인쇄해서 테이블에 붙인다 */
 function tableQrs(s: Shop) {
@@ -102,6 +131,8 @@ function shopForm(s: Shop | null, can: readonly string[], done: () => void, seed
   const LAY: [NonNullable<Shop['layout']>, string][] = [['grid', '바둑판 (사진 두 줄)'], ['menu', '메뉴판 (이름과 값 한 줄씩)'], ['gallery', '큰 사진 (한 줄에 하나)'], ['list', '목록 (작은 사진과 설명)']];
   const bizKind = pickOne('업종', BIZ.map(([k, n]) => [k, n] as const), v.biz ?? ''), lay = pickOne('가게 첫 화면 모양', LAY, v.layout ?? 'grid');
   bizKind.addEventListener('change', () => { const b = BIZ.find((x) => x[0] === bizKind.value); if (b) lay.value = b[2]; });
+  let skin = skinOf(v); const skinLabel = h('b', {}, skinName(skin));
+  const skinRow = h('div', { class: 'field' }, '매장 스킨', h('div', { class: 'ml-two' }, skinLabel, btn('견본 보고 고르기', 'btn--ghost btn--sm', () => pickSkin({ ...v, name: name.value.trim(), intro: intro.value.trim() }, skin, (k) => { skin = k; skinLabel.textContent = tr(skinName(k)); lay.value = skinLayout(k); }))));
   const lineUp = h('input', { type: 'checkbox', checked: !!v.queue }) as HTMLInputElement;
   const tables = inp('테이블 수', v.tables ?? 0, { type: 'number', min: 0, max: 100, inputmode: 'numeric' });
   const won = { type: 'number', min: 0, step: 100, inputmode: 'numeric' }, sh = v.shipping, ships = h('input', { type: 'checkbox', checked: !!sh }), base = inp('기본 배송비(원)', sh?.base ?? 3000, won), free = inp('얼마부터 무료 (0이면 없음)', sh?.freeFrom ?? 0, won), jeju = inp('제주에 더하는 값(원)', sh?.jeju ?? 0, won), island = inp('섬에 더하는 값(원)', sh?.island ?? 0, won), zips = area('섬 지역 우편번호 (쉼표로)', sh?.islandZips.join(', ') ?? '', 4000, 2);
@@ -116,13 +147,13 @@ function shopForm(s: Shop | null, can: readonly string[], done: () => void, seed
   const pic = (key: 'logo' | 'cover', label: string) => { const box = h('div', { class: 'pe-photo' }), draw = () => set(box, v[key] ? h('img', { src: photoSrc(v[key]), alt: label }) : null, btn(label, 'btn--ghost', () => choosePhotos(false, ([x]) => { v[key] = x!; draw(); }))); draw(); return box; };
   const off = h('div', { class: 'ml-chips', role: 'group', 'aria-label': '쉬는 요일' }, ...[...'일월화수목금토'].map((d, i) => { const b = h('button', { type: 'button', 'aria-pressed': String(days.has(i)) }, d); b.onclick = () => { if (!days.delete(i)) days.add(i); b.setAttribute('aria-pressed', String(days.has(i))); }; return b; }));
   return h('section', { class: 'sheet' }, h('h2', {}, s ? '가게 정보' : '가게 만들기'), s ? null : h('p', { class: 'muted' }, '관리자가 확인하면 가게가 열려요.'), pic('logo', '로고 고르기'), pic('cover', '대표 사진 고르기'),
-    field('가게 이름', name), field('한 줄 소개', intro), field('알림 글', notice), can.includes('personal') ? field('판매자 유형', type) : null, note, field('대표자', owner), bizRow, mailRow, field('주소', addr), findAddress((a) => { addr.value = `${a.road}${a.extra} `; addr.focus(); }), field('전화', phone), h('div', { class: 'ml-two' }, field('여는 시각', open), field('닫는 시각', close)), h('p', { class: 'muted' }, '쉬는 요일'), off, ...(can.includes('shipping') ? [h('label', { class: 'ml-check' }, ships, '택배로도 보내요'), shipBox] : []), ...(featureOn('shoplayout') ? [field('업종', bizKind), field('가게 첫 화면 모양 (업종을 고르면 알맞은 모양으로 바뀌어요)', lay)] : []), ...(s && featureOn('mallstaff') ? [field('직원 톡 아이디 (쉼표로, 10명까지. 주문 받기·준비·건넴만 할 수 있어요)', staffIds), staffLog()] : []), ...(s && featureOn('mallqueue') ? [h('label', { class: 'ml-check' }, lineUp, '줄서기 받기 (손님이 앱으로 줄을 서요)')] : []), ...(mateBox ? [h('p', { class: 'muted' }, '제휴 가게 (✓는 상대도 나를 고른 곳. 서로 골라야 제휴 할인권을 쓸 수 있어요)'), mateBox] : []), ...(featureOn('tableorder') ? [field('테이블 수 (가게 안 QR 주문, 0이면 끔)', tables), s && (s.tables ?? 0) > 0 ? btn('테이블 QR 인쇄', 'btn--ghost', () => tableQrs(s)) : null] : []),
+    field('가게 이름', name), field('한 줄 소개', intro), field('알림 글', notice), can.includes('personal') ? field('판매자 유형', type) : null, note, field('대표자', owner), bizRow, mailRow, field('주소', addr), findAddress((a) => { addr.value = `${a.road}${a.extra} `; addr.focus(); }), field('전화', phone), h('div', { class: 'ml-two' }, field('여는 시각', open), field('닫는 시각', close)), h('p', { class: 'muted' }, '쉬는 요일'), off, ...(can.includes('shipping') ? [h('label', { class: 'ml-check' }, ships, '택배로도 보내요'), shipBox] : []), ...(featureOn('shoplayout') ? [field('업종', bizKind), field('가게 첫 화면 모양 (업종을 고르면 알맞은 모양으로 바뀌어요)', lay), skinRow] : []), ...(s && featureOn('mallstaff') ? [field('직원 톡 아이디 (쉼표로, 10명까지. 주문 받기·준비·건넴만 할 수 있어요)', staffIds), staffLog()] : []), ...(s && featureOn('mallqueue') ? [h('label', { class: 'ml-check' }, lineUp, '줄서기 받기 (손님이 앱으로 줄을 서요)')] : []), ...(mateBox ? [h('p', { class: 'muted' }, '제휴 가게 (✓는 상대도 나를 고른 곳. 서로 골라야 제휴 할인권을 쓸 수 있어요)'), mateBox] : []), ...(featureOn('tableorder') ? [field('테이블 수 (가게 안 QR 주문, 0이면 끔)', tables), s && (s.tables ?? 0) > 0 ? btn('테이블 QR 인쇄', 'btn--ghost', () => tableQrs(s)) : null] : []),
     btn(s ? '저장' : '가게 열기 신청', 'btn--block', async () => {
       if (name.value.trim().length < 2) throw new Error('가게 이름을 두 글자 이상 적어 주세요.');
       if (!owner.value.trim() || !addr.value.trim() || !phone.value.trim()) throw new Error('대표자, 주소, 전화를 모두 적어 주세요.');
       if (!personal() && !bizNoOk(biz.value)) throw new Error('사업자등록번호를 다시 확인해 주세요.');
       if (closeMins(close.value) <= mins(open.value)) throw new Error('닫는 시각을 여는 시각보다 뒤로 정해 주세요.');
-      const r = await mall.saveShop({ ...v, name: name.value.trim(), intro: intro.value.trim(), notice: notice.value.trim(), owner: owner.value.trim(), bizNo: personal() ? '' : biz.value.trim(), mailOrderNo: personal() ? '' : mail.value.trim(), ...(can.includes('personal') ? { sellerType: type.value as 'personal' | 'business' } : {}), ...(can.includes('shipping') ? { shipping: readShip() } : {}), address: addr.value.trim(), phone: phone.value.trim(), open: mins(open.value), close: closeMins(close.value), offDays: [...days], ...(mateBox ? { partners: [...picked] } : {}), ...(featureOn('shoplayout') ? { biz: bizKind.value, layout: lay.value as NonNullable<Shop['layout']> } : {}), ...(s && featureOn('mallstaff') ? { staff: [...new Set(staffIds.value.split(/[\s,]+/).filter(Boolean))].slice(0, 10) } : {}), ...(s && featureOn('mallqueue') ? { queue: lineUp.checked } : {}), ...(featureOn('tableorder') ? { tables: Math.max(0, Math.min(100, Math.trunc(Number(tables.value)) || 0)) } : {}) });
+      const r = await mall.saveShop({ ...v, name: name.value.trim(), intro: intro.value.trim(), notice: notice.value.trim(), owner: owner.value.trim(), bizNo: personal() ? '' : biz.value.trim(), mailOrderNo: personal() ? '' : mail.value.trim(), ...(can.includes('personal') ? { sellerType: type.value as 'personal' | 'business' } : {}), ...(can.includes('shipping') ? { shipping: readShip() } : {}), address: addr.value.trim(), phone: phone.value.trim(), open: mins(open.value), close: closeMins(close.value), offDays: [...days], ...(mateBox ? { partners: [...picked] } : {}), ...(featureOn('shoplayout') ? { biz: bizKind.value, layout: lay.value as NonNullable<Shop['layout']>, skin } : {}), ...(s && featureOn('mallstaff') ? { staff: [...new Set(staffIds.value.split(/[\s,]+/).filter(Boolean))].slice(0, 10) } : {}), ...(s && featureOn('mallqueue') ? { queue: lineUp.checked } : {}), ...(featureOn('tableorder') ? { tables: Math.max(0, Math.min(100, Math.trunc(Number(tables.value)) || 0)) } : {}) });
       toast(r.status === 'APPROVED' ? '가게를 저장했어요.' : '신청했어요. 관리자가 확인하면 열려요.'); done();
     }));
 }

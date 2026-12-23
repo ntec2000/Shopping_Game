@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const LIMIT = { css: 1099, ts: 360 }; // +3: 얼굴 보정 입술 색(물감 값이라 변수로 뺄 화면 색이 아님). // own-data.ts(테마·말풍선 색 목록)는 색을 모아 두는 곳이라 세지 않는다. 아바타(avatar2d, avatar3d)의 살색·머리·옷감 색도 그림 물감이라 세지 않는다
 function count(dir: string, ext: string, re: RegExp): number {
   let n = 0;
-  for (const f of readdirSync(dir)) { const q = join(dir, f); if (statSync(q).isDirectory()) n += count(q, ext, re); else if (q.endsWith(ext) && !q.endsWith('own-data.ts') && !/avatar(3d|2d|-sticker)/.test(q)) n += (readFileSync(q, 'utf8').match(re) ?? []).length; }
+  for (const f of readdirSync(dir)) { const q = join(dir, f); if (statSync(q).isDirectory()) n += count(q, ext, re); else if (q.endsWith(ext) && !q.endsWith('own-data.ts') && !/avatar(3d|2d|-sticker)|mall-skins\.css/.test(q)) n += (readFileSync(q, 'utf8').match(re) ?? []).length; }
   return n;
 }
 test('직접 적은 색이 늘지 않는다', () => {

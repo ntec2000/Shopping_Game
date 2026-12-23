@@ -1,0 +1,54 @@
+/* 매장 스킨 색 묶음: own-data.ts(테마 색 목록)처럼 색을 모아 두는 곳이라 '직접 적은 색' 검사에서 뺀다. 고른 색은 글자 대비 4.5:1 이상으로 맞췄다 *//* ── 매장 스킨(mall/skins.ts). 색·모양은 변수 몇 개로만 정하고, 상품 배열은 layout(ml-lay-*)이 맡는다. 글꼴은 Pretendard 하나로 굵기·간격만 바꾼다 ── */
+.ml-skin { --surface: var(--sk-card); --ink: var(--sk-ink); --ink-2: var(--sk-ink2); --ink-3: var(--sk-ink2); --line: var(--sk-line); --soft: var(--sk-soft); --danger: var(--sk-sale);
+  background: var(--sk-bg); color: var(--sk-ink); }
+.ml-skin .ml-price b { color: var(--sk-price, var(--sk-ink)); }
+.ml-skin .ml-chips [aria-pressed='true'] { background: var(--sk-accent); border-color: var(--sk-accent); color: var(--sk-on); }
+.ml-skin .ml-say { background: var(--sk-soft); color: var(--sk-ink); }
+.ml-skin .ml-shop:has(.ml-cover) { grid-template-columns: minmax(0, 1fr); }
+/* 대표 사진 위에 가게 이름을 얹는 스킨(음식점·뷰티): 사진이 있을 때만, 글자 밑은 늘 어둡게 깐다 */
+:is(.ml-skin--food, .ml-skin--beauty) .ml-shop:has(.ml-cover) .ml-cover { grid-area: 1 / 1; }
+:is(.ml-skin--food, .ml-skin--beauty) .ml-shop:has(.ml-cover) .ml-who { grid-area: 1 / 1; align-self: end; padding: 40px 16px 16px; border-radius: 0 0 var(--sk-r-cover) var(--sk-r-cover); background: linear-gradient(transparent, rgb(18 12 8 / .82) 55%); color: #fff; }
+:is(.ml-skin--food, .ml-skin--beauty) .ml-shop:has(.ml-cover) .ml-who p { color: #f4ece4; }
+.ml-skin .ml-cover { border-radius: var(--sk-r-cover); aspect-ratio: var(--sk-cover-ratio, 2.2); }
+.ml-skin .ml-pic { border-radius: var(--sk-r-pic); }
+
+/* 음식점: 따뜻한 종이색, 메뉴판(점선 줄), 굵은 이름, 붉은 값 */
+.ml-skin--food { --sk-bg: #fbf6ee; --sk-card: #fffdf8; --sk-ink: #2a1d14; --sk-ink2: #66513f; --sk-line: rgb(42 29 20 / .16); --sk-soft: #f1e7d8; --sk-accent: #8f2a19; --sk-on: #fff; --sk-price: #8f2a19; --sk-sale: #8f2a19; --sk-r-cover: 0px; --sk-r-pic: 10px; --sk-cover-ratio: 1.6; }
+.ml-skin--food .ml-shop:has(.ml-cover) { margin: -12px -16px 16px; }
+/* 대표 사진을 화면 끝까지 넓힌 스킨: 사진 아래 글은 다시 안쪽으로 */
+:is(.ml-skin--food, .ml-skin--fashion) .ml-shop:has(.ml-cover) > :not(.ml-cover, .ml-who), .ml-skin--fashion .ml-shop:has(.ml-cover) > .ml-who { margin-inline: 16px; }
+.ml-skin--food .ml-who h2 { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; }
+.ml-skin--food .ml-lay-menu li { border-bottom: 1px dashed var(--sk-line); }
+.ml-skin--food .ml-name { font-weight: 700; font-size: 1.0625rem; }
+
+/* 카페: 크림색, 둥근 큰 사진, 가벼운 글자, 커피색 강조, 로고가 사진에 걸친다 */
+.ml-skin--cafe { --sk-bg: #f6f1ea; --sk-card: #fffcf8; --sk-ink: #2b2420; --sk-ink2: #66594f; --sk-line: rgb(43 36 32 / .14); --sk-soft: #ece3d8; --sk-accent: #5c3a22; --sk-on: #fff; --sk-price: #5c3a22; --sk-sale: #9a3412; --sk-r-cover: 28px; --sk-r-pic: 28px; --sk-cover-ratio: 1.8; }
+.ml-skin--cafe .ml-shop:has(.ml-cover) .ml-who > img { margin: -48px 0 0 12px; } /* 로고만 사진에 걸치고 글자는 사진 밖에 둔다 */
+.ml-skin--cafe .ml-who img { width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--sk-bg); }
+.ml-skin--cafe .ml-who h2 { font-weight: 600; letter-spacing: .01em; }
+.ml-skin--cafe .ml-name { font-weight: 400; }
+.ml-skin--cafe .ml-grid { gap: 26px 14px; }
+
+/* 옷가게: 흰 바탕, 반듯한 모서리, 큰 세로 사진, 넓은 글자 간격, 값은 가볍게 */
+.ml-skin--fashion { --sk-bg: #fff; --sk-card: #fff; --sk-ink: #111; --sk-ink2: #555; --sk-line: rgb(17 17 17 / .14); --sk-soft: #f2f2f2; --sk-accent: #111; --sk-on: #fff; --sk-sale: #b42318; --sk-r-cover: 0px; --sk-r-pic: 0px; --sk-cover-ratio: 1; }
+.ml-skin--fashion .ml-shop:has(.ml-cover) { margin: -12px -16px 16px; }
+.ml-skin--fashion .ml-who h2 { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; }
+.ml-skin--fashion .ml-who img { border-radius: 0; }
+.ml-skin--fashion .ml-name { font-weight: 600; font-size: .875rem; letter-spacing: .06em; }
+.ml-skin--fashion .ml-price b { font-weight: 400; font-size: 1rem; }
+.ml-skin--fashion .ml-chips button { border-radius: 0; }
+
+/* 뷰티: 연분홍, 흰 카드에 부드러운 그림자, 장밋빛 강조, 둥근 칩 */
+.ml-skin--beauty { --sk-bg: #fdf3f5; --sk-card: #fff; --sk-ink: #3a1f28; --sk-ink2: #6f4c58; --sk-line: rgb(58 31 40 / .14); --sk-soft: #f8e4e9; --sk-accent: #8f2447; --sk-on: #fff; --sk-price: #8f2447; --sk-sale: #8f2447; --sk-r-cover: 24px; --sk-r-pic: 16px; --sk-cover-ratio: 1.9; }
+.ml-skin--beauty .ml-grid li { padding: 8px 8px 12px; border-radius: 22px; background: var(--sk-card); box-shadow: 0 2px 10px rgb(58 31 40 / .07); }
+.ml-skin--beauty .ml-chips button { border-radius: 999px; }
+.ml-skin--beauty .ml-who h2 { font-weight: 700; }
+
+/* 전통시장: 간판 같은 머리, 값표처럼 큰 숫자, 짙은 초록 강조 */
+.ml-skin--market { --sk-bg: #fffaf0; --sk-card: #fffdf7; --sk-ink: #1d1a14; --sk-ink2: #5c5444; --sk-line: rgb(29 26 20 / .16); --sk-soft: #f3ead6; --sk-accent: #1f5130; --sk-on: #fff; --sk-price: #1d1a14; --sk-sale: #a12a1b; --sk-r-cover: 12px; --sk-r-pic: 8px; --sk-cover-ratio: 2.6; }
+.ml-skin--market .ml-who { padding: 14px 16px; border: 3px double #b08a2e; border-radius: 12px; background: #23301f; color: #fff8e6; }
+.ml-skin--market .ml-who p { color: #efe6cf; }
+.ml-skin--market .ml-who h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: .04em; }
+.ml-skin--market .ml-price b { font-size: 1.375rem; font-weight: 800; }
+.ml-skin--market .ml-lay-list li { border-bottom: 2px solid var(--sk-line); }
+

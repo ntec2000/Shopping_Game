@@ -1,3 +1,4 @@
+@import './mall-skins.css';
 /* 쇼핑몰 */
 .ml { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px 16px 40px; --soft: var(--surface-2, #ededea); }
 .ml section { min-width: 0; } .ml h2 { margin: 0; font-size: 1.1875rem; } .ml h3 { margin: 16px 0 8px; font-size: 1.0625rem; }
@@ -91,3 +92,8 @@
 .ml-lay-gallery { grid-template-columns: 1fr; gap: 28px; }
 .ml-lay-gallery .ml-pic { aspect-ratio: 4 / 5; }
 .ml-lay-menu .ml-like, .ml-lay-list .ml-like { top: 50%; transform: translateY(-50%); }
+
+/* 판매자 스킨 고르기: 휴대폰 모양 견본 */
+.sk-pick { display: grid; gap: 12px; }
+.sk-phone { height: 420px; overflow: hidden auto; border: 8px solid var(--deep); border-radius: 32px; background: var(--surface); }
+.sk-phone .ml { padding-top: 12px; pointer-events: none; }
