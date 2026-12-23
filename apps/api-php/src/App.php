@@ -194,7 +194,11 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
-            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/logout' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) return [200, ['ok' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/logout' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) {
+                // {all:true}: 톡에서 다른 기기를 모두 로그아웃하거나 비밀번호를 바꿨을 때, 다른 기기의 쇼핑 쿠키도 끊는다(이 기기는 톡 로그인으로 다시 받는다)
+                if (($req->json()['all'] ?? false) === true) { try { $u = $this->auth->userId($req); $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ? AND token_version > 0', [$u]); } catch (\Kkb\Http\ApiError) {} }
+                return [200, ['ok' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
+            }
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)

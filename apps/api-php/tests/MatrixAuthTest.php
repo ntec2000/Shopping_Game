@@ -97,6 +97,11 @@ $check($who($jc, '')[0] === 401, '빈 톡 아이디도 401');
 $out = $r('POST', '/v1/auth/logout', ['origin' => $origin, 'cookie' => $jc]);
 $check($out[0] === 200 && str_contains($out[2]['Set-Cookie'], 'kg_sid=; Path=/api; Max-Age=0'), '로그아웃하면 쿠키 지움');
 $check($r('POST', '/v1/auth/logout', ['cookie' => $jc])[0] === 403, '로그아웃도 Origin 확인');
+// 톡에서 다른 기기를 모두 로그아웃하면 다른 기기의 쇼핑 쿠키도 끊는다
+$k1 = $login('tok-jiyu')[2]['Set-Cookie'] ?? ''; $k1 = explode(';', $k1)[0]; $k2 = $login('tok-jiyu')[2]['Set-Cookie'] ?? ''; $k2 = explode(';', $k2)[0];
+$check($r('GET', '/v1/rewards/summary', ['cookie' => $k1])[0] === 200 && $r('GET', '/v1/rewards/summary', ['cookie' => $k2])[0] === 200, '두 기기 모두 쇼핑 로그인');
+$check($r('POST', '/v1/auth/logout', ['origin' => $origin, 'cookie' => $k2, 'content-type' => 'application/json'], '{"all":true}')[0] === 200 && $r('GET', '/v1/rewards/summary', ['cookie' => $k1])[0] === 401, '모두 로그아웃하면 다른 기기 쿠키도 끊김');
+$check($r('GET', '/v1/rewards/summary', ['cookie' => explode(';', $login('tok-jiyu')[2]['Set-Cookie'] ?? '')[0]])[0] === 200, '톡으로 다시 로그인하면 새 쿠키');
 
 // 분당 제한
 $codes = array_map(fn () => $login('tok-bad', null, ['x-test-ip' => 'mx-rate-' . $sfx])[0], range(1, 12));
