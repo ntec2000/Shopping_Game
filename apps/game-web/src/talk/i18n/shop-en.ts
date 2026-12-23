@@ -10774,6 +10774,8 @@ export const shopEn: Record<string, string> = {
   "2번 자리": "Slot 2",
   "가입하고 30일 안에 한 번만 넣을 수 있어요. 나보다 먼저 가입한 친구의 코드만 쓸 수 있어요.": "You can enter one code within 30 days of joining. Only codes from friends who joined before you work.",
   "https 주소 또는 #/ 주소": "https address or #/ address",
+  "끝까지 본 사람: 오늘 {0}명 · 최근 7일 합계 {1}명": "Watched to the end: {0} today · {1} over the last 7 days",
+  "회원이 보낸 글 아래에 작은 한 줄로 보여요. 누르면 10초 광고를 보고 포인트를 받아요(하루 한 번, 광고 포인트 한도 안에서). 7일 합계는 날마다 센 사람을 더한 수예요.": "Shown as a small line under messages members send. Tapping shows a 10-second ad and gives points (once a day, within the ad points limit). The 7-day total adds up each day's count.",
   "배경 색 {n}": "Background color {n}",
   "작가 미상": "Unknown artist",
   "아직 올린 전체 공개 스토리가 없어요.": "No public stories yet.",

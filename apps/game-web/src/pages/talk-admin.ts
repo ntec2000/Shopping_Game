@@ -4,7 +4,7 @@ import { membershipAdmin } from './membership.ts';
 import { pointsSheet } from './admin-points.ts';
 import '../shops.css';
 import '../guard.css';
-import { h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
+import { fmtNum, h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { api } from '../api/index.ts';
 import type { Shop } from '../mall/product.ts';
@@ -236,17 +236,17 @@ export function talkAdminPage(): Page {
     /** 메시지 아래 광고줄(스위치 lineads): 까까바가 내는 광고 둘의 문구·그림·링크. 꺼져 있으면 칸을 숨긴다 */
     const lineBox = () => {
       const box = h('div', { hidden: true });
-      void api.raw<{ ads: { id: string; on: boolean; title: string; body: string; img: string; href: string }[] }>('GET', '/v1/mall/review/lineads').then((r) => {
+      void api.raw<{ ads: { id: string; on: boolean; title: string; body: string; img: string; href: string; done?: { today: number; week: number } }[] }>('GET', '/v1/mall/review/lineads').then((r) => {
         const NAME: Record<string, string> = { 'line-talk': '까까바톡 소개', 'line-app': '까까바 앱 소개' };
         const forms = r.ads.map((a) => {
           const on = h('input', { type: 'checkbox', role: 'switch', class: 'k-switch', checked: a.on, 'aria-label': tr('{0} 켜기').replace('{0}', tr(NAME[a.id] ?? a.id)) }) as HTMLInputElement;
           const inp = (v: string, max: number, ph = '') => h('input', { value: v, maxlength: String(max), placeholder: ph }) as HTMLInputElement;
           const title = inp(a.title, 20), body = inp(a.body, 40), img = inp(a.img, 200, '/stores/cafe.webp'), href = inp(a.href, 300, 'https 주소 또는 #/ 주소');
-          return { el: h('fieldset', { class: 'adm-line' }, h('legend', {}, NAME[a.id] ?? a.id), h('label', { class: 'set-sw' }, h('span', {}, h('b', {}, '보이기')), on),
+          return { el: h('fieldset', { class: 'adm-line' }, h('legend', {}, NAME[a.id] ?? a.id), a.done ? h('p', { class: 'muted num' }, tr('끝까지 본 사람: 오늘 {0}명 · 최근 7일 합계 {1}명').replace('{0}', fmtNum(a.done.today)).replace('{1}', fmtNum(a.done.week))) : null, h('label', { class: 'set-sw' }, h('span', {}, h('b', {}, '보이기')), on),
             h('label', { class: 'field' }, '이름(20자)', title), h('label', { class: 'field' }, '문구(40자)', body), h('label', { class: 'field' }, '그림 주소(앱 안 그림)', img), h('label', { class: 'field' }, '링크(https 주소는 새 창)', href)),
             get: () => ({ id: a.id, on: on.checked, title: title.value, body: body.value, img: img.value, href: href.value }) };
         });
-        set(box, sheet('메시지 아래 광고줄', note('회원이 보낸 글 아래에 작은 한 줄로 보여요. 누르면 10초 광고를 보고 포인트를 받아요(하루 한 번, 광고 포인트 한도 안에서). 본 수와 누른 수는 통계에서 봐요.'),
+        set(box, sheet('메시지 아래 광고줄', note('회원이 보낸 글 아래에 작은 한 줄로 보여요. 누르면 10초 광고를 보고 포인트를 받아요(하루 한 번, 광고 포인트 한도 안에서). 7일 합계는 날마다 센 사람을 더한 수예요.'),
           ...forms.map((f) => f.el), actBtn('저장', 'btn--block', async () => {
           try { const { ticket } = await ask<{ ticket: string }>(c, { do: 'shopdoc-ticket', doc: 'lineads', act: 'save' }); await api.raw('POST', '/v1/mall/review/lineads', { ticket, ads: forms.map((f) => f.get()) }); toast(tr('저장했어요.')); }
           catch (e) { toast(e instanceof NeedCode ? tr('위에서 2단계 인증 숫자를 먼저 넣어 주세요.') : e instanceof Error ? e.message : String(e), 'err'); } })));
