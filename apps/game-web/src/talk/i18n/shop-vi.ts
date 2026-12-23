@@ -11378,6 +11378,7 @@ export const shopVi: Record<string, string> = {
   "전체 대화": "Tất cả trò chuyện",
   "쇼핑몰 새 상품": "Hàng mới ở chợ",
   "쇼핑몰 가기": "Đến chợ",
+  "아직 대화가 없어요. 눌러서 대화를 시작해요.": "Chưa có trò chuyện. Bấm để bắt đầu.",
   "배경 색 {n}": "Màu nền {n}",
   "작가 미상": "Không rõ tác giả",
   "아직 올린 전체 공개 스토리가 없어요.": "Chưa có tin công khai nào.",

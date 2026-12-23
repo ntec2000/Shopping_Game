@@ -10542,6 +10542,7 @@ export const shopEn: Record<string, string> = {
   "전체 대화": "All chats",
   "쇼핑몰 새 상품": "New in the mall",
   "쇼핑몰 가기": "Go to mall",
+  "아직 대화가 없어요. 눌러서 대화를 시작해요.": "No chats yet. Tap to start one.",
   "배경 색 {n}": "Background color {n}",
   "작가 미상": "Unknown artist",
   "아직 올린 전체 공개 스토리가 없어요.": "No public stories yet.",

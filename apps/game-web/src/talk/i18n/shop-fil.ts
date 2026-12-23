@@ -11378,6 +11378,7 @@ export const shopFil: Record<string, string> = {
   "전체 대화": "Lahat ng chat",
   "쇼핑몰 새 상품": "Bago sa mall",
   "쇼핑몰 가기": "Pumunta sa mall",
+  "아직 대화가 없어요. 눌러서 대화를 시작해요.": "Wala pang chat. Pindutin para magsimula.",
   "배경 색 {n}": "Kulay ng background {n}",
   "작가 미상": "Di-kilalang artist",
   "아직 올린 전체 공개 스토리가 없어요.": "Wala pang public story.",
