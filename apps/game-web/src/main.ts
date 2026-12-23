@@ -207,6 +207,7 @@ function askAds() {
 /** 안드로이드 앱: 연락처에 있는 회원을 친구로 */
 function syncPhone() { const c = talk?.client; if (at === 'open' && c?.ready) void import('./talk/invited.ts').then((x) => x.syncInvites(c)).catch(() => {}); // 초대로 이어진 사람을 서로 친구로
    if (at === 'open' && c?.ready && (inApp() || localStorage.getItem(`kkb-sync:${c.session.userId}`))) void import('./talk/phone-sync.ts').then((x) => x.startSync(c)).catch(() => {}); if (at === 'open' && c?.ready) void import('./talk/profile-nudge.ts').then((x) => x.nudgeProfile(c)).catch(() => {}); }
+let joinedNow = false;
 async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
@@ -217,6 +218,7 @@ async function navigate() {
   gate.locked = next !== 'open';
   if (gate.locked && next === at) return; // 주소만 바뀌면 적던 글이 지워지지 않게 그대로 둔다
   const opened = TALK && at !== 'open' && next === 'open';
+  if (next === 'welcome' || next === 'rename') joinedNow = true; // 이 기기에서 방금 가입하는 중
   at = talk || !TALK ? next : null;
   try { if (next === 'login') localStorage.removeItem(JOINED); else if (TALK && next === 'open') localStorage.setItem(JOINED, joinedAs()); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   current?.dispose?.();
@@ -226,7 +228,7 @@ async function navigate() {
     renderShell(root, { ...current, el: h('main', { class: 'gate' }, current.el), immersive: true }, '');
   } else {
     if (opened && !code && heldInvite()) history.replaceState(history.state, '', '#/join'); // 초대 링크로 와서 로그인이나 가입을 마쳤다
-    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) void x.claimRef(); }).catch(() => {}); // 환영 포인트, 추천 링크로 가입했으면 두 사람에게 초대 포인트
+    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) { if (joinedNow) void x.claimRef(); else holdRef(''); } }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
     const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;

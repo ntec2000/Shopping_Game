@@ -10964,4 +10964,7 @@ export const shopVi: Record<string, string> = {
   "까까바톡에서 같이 놀아요!": "Cùng chơi Kkakkaba Talk nhé!",
   "초대 포인트는 아직 준비 중이에요. 링크를 보내 친구를 초대할 수는 있어요.": "Điểm mời bạn chưa sẵn sàng. Bạn vẫn có thể gửi liên kết để mời bạn bè.",
   "가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.": "Bạn có thể nhập một lần trong 30 ngày sau khi tham gia. Không thể nhập mã của bạn mà bạn đã mời.",
+  "영상 크게 보기 (소리 켜짐)": "Xem video toàn màn hình (có âm thanh)",
+  "이 링크로 친구가 가입하면 둘 다 {0}P를 받아요.": "Nếu bạn bè tham gia qua liên kết này, cả hai đều nhận {0}P.",
+  "링크를 복사했어요. 친구가 이 링크로 가입하면 둘 다 포인트를 받아요.": "Đã sao chép liên kết. Nếu bạn bè tham gia qua liên kết này, cả hai đều nhận điểm.",
 };

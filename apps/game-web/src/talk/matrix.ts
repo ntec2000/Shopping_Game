@@ -3,6 +3,7 @@
  * 주소는 항상 같은 출처의 /_matrix (개발 서버·프록시가 Synapse로 넘김) → CSP connect-src 'self' 그대로.
  * 비밀 대화방의 잠그고 여는 일은 crypt.ts가 한다. 준비되지 않았으면 그 방에는 아무것도 보내지 않는다.
  */
+import { isMedia, mediaName } from './media-name.ts';
 import { NO_NAME, noName } from '../ui/access-gate.ts';
 import { tr } from '../ui/dom.ts';
 import type { Device } from './kit/secure.ts';
@@ -537,13 +538,15 @@ export class MatrixClient {
   async sendImage(roomId: string, jpeg: Blob, w: number, h: number, txn: string) {
     this.ensureWritable(roomId);
     if (jpeg.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
-    await this.post(roomId, { msgtype: 'm.image', body: '사진.jpg', ...await this.put(roomId, jpeg, 'photo.jpg'), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
+    const name = mediaName('image/jpeg');
+    await this.post(roomId, { msgtype: 'm.image', body: name, ...await this.put(roomId, jpeg, name), info: { mimetype: 'image/jpeg', size: jpeg.size, w, h } }, txn);
   }
   async sendFile(roomId: string, file: File, txn: string, extra: Record<string, unknown> = {}) {
     this.ensureWritable(roomId);
     if (file.size > MAX_FILE) throw new MatrixError(0, 'BAD_MEDIA', '파일은 20MB까지 보낼 수 있어요.');
     const mimetype = file.type || 'application/octet-stream';
-    await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: file.name, filename: file.name, ...await this.put(roomId, file, file.name), info: { mimetype, size: file.size }, ...extra }, txn);
+    const name = isMedia(mimetype) ? mediaName(mimetype) : file.name; // 사진·영상·음성은 규칙 이름, 문서는 원래 이름
+    await this.post(roomId, { msgtype: mediaKind(mimetype) === 'video' ? 'm.video' : 'm.file', body: name, filename: name, ...await this.put(roomId, file, name), info: { mimetype, size: file.size }, ...extra }, txn);
   }
   /** 올리는 정도(0~1)를 알려 주는 올리기. 취소는 signal로 */
   uploadProgress(data: Blob, name: string, on: (k: number) => void, signal?: AbortSignal): Promise<string> {

@@ -10964,4 +10964,7 @@ export const shopFil: Record<string, string> = {
   "까까바톡에서 같이 놀아요!": "Sali ka sa Kkakkaba Talk!",
   "초대 포인트는 아직 준비 중이에요. 링크를 보내 친구를 초대할 수는 있어요.": "Hindi pa handa ang invite points. Maaari ka pa ring mag-imbita gamit ang link.",
   "가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.": "Isang beses lang sa loob ng 30 araw mula sa pagsali. Hindi mo maaaring ilagay ang code ng kaibigang inimbitahan mo.",
+  "영상 크게 보기 (소리 켜짐)": "Tingnan ang video nang malaki (may tunog)",
+  "이 링크로 친구가 가입하면 둘 다 {0}P를 받아요.": "Kapag sumali ang kaibigan gamit ang link na ito, pareho kayong makakakuha ng {0}P.",
+  "링크를 복사했어요. 친구가 이 링크로 가입하면 둘 다 포인트를 받아요.": "Nakopya ang link. Kapag sumali ang kaibigan gamit ito, pareho kayong makakakuha ng points.",
 };

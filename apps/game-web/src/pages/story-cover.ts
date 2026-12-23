@@ -1,6 +1,6 @@
 /** 스토리 커버(큰 배경·소개·분야·인기글·공유)와 주인만 보는 통계, 블로그 메뉴.
  *  통계는 방에 있는 글·좋아요·댓글로만 센다. 방문자 수·들어온 길·성별·나이는 서버 몫이라 여기서는 세지 않는다 */
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { h, raw, set, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { dataUrl } from '../talk/session.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
@@ -11,7 +11,7 @@ export function coverView(c: MatrixClient, r: Room, own: boolean, name: string, 
   const cv = readCover(stateOf(r, COVER)), box = h('header', { class: `sc ${cv.img ? 'sc--img' : ''} sc--${cv.ink}` });
   if (cv.img) void c.image(cv.img).then(dataUrl).then((s) => { box.style.backgroundImage = `url("${s}")`; box.style.backgroundPosition = `center ${cv.pos}%`; }, () => {});
   const top = postStats(events(r)).sort((a, b) => b.likes + b.comments - a.likes - a.comments).filter((x) => x.likes + x.comments > 0).slice(0, 3);
-  const share = action('공유', async () => { void import('../talk/talk-points.ts').then((t) => t.evt('share', `${r.id}|${new Date().toDateString()}`)); const url = `${location.origin}${location.pathname}${href('story', r.id)}`; if (navigator.share) await navigator.share({ title: name, url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast('스토리 주소를 복사했어요.'); } });
+  const share = action('공유', async () => { void import('../talk/talk-points.ts').then((t) => t.evt('share', `${r.id}|${new Date().toDateString()}`)); await (await import('../ui/referral.ts')).shareWithRef(name, href('story', r.id)); }); // 친구 초대하기와 같은 코드가 실린다
   set(box, h('div', { class: 'sc__who' }, avatarEl, h('div', {}, h('h2', {}, raw(name)), h('small', {}, cv.field ? h('span', { class: 'sc__field' }, raw(cv.field)) : null, tr(`함께 보는 친구 ${Math.max(0, readers)}명`)))),
     cv.intro ? h('p', { class: 'sc__intro' }, raw(cv.intro)) : null,
     h('div', { class: 'sc__acts' }, share, own ? action('커버 꾸미기', async () => { editCover(c, r); }) : null, own ? action('통계', async () => { statsSheet(r); }) : null),

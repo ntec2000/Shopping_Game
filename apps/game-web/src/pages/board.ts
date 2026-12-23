@@ -118,9 +118,8 @@ function postMenu(c: MatrixClient, r: Room, e: TEvent, title: string) {
     });
   }
   if (title) add('공유', async () => { // 제목과 첫 줄, 글 주소를 휴대폰 공유 창(또는 복사)으로. 비공개 게시판 글은 회원만 열린다
-    const card = boardCard(e), url = `${location.origin}${location.pathname}${href('board', id, e.event_id)}`, text = `${title}\n${card.text.split('\n').find((x) => x.trim())?.slice(0, 80) ?? ''}`.trim();
-    if (navigator.share) { try { await navigator.share({ title, text, url }); } catch (x) { if (!(x instanceof DOMException && x.name === 'AbortError')) throw x; } return; }
-    await navigator.clipboard.writeText(`${text}\n${url}`); toast(stateOf(r, 'm.room.join_rules').join_rule === 'public' ? '글 주소를 복사했어요.' : '글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.');
+    const card = boardCard(e), text = `${title}\n${card.text.split('\n').find((x) => x.trim())?.slice(0, 80) ?? ''}`.trim();
+    await (await import('../ui/referral.ts')).shareWithRef(title, href('board', id, e.event_id), text); // 친구 초대하기와 같은 코드가 실린다. 비공개 게시판 글은 가입·초대된 회원만 열린다
   });
   if (m) add('신고', async () => { openReport(c, r, m); });
   if (e.sender === me) add('고치기', async () => { (await import('./post-edit.ts')).editPost(c, r, e, boardEvents(r)); });
