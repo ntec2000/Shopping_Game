@@ -1,8 +1,15 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { EACH, EMOTICON, emoContent, emoMotion, emoSvg, emoText, findEmo, readEmo, recentOf, SETS, setOf, usedEmo } from '../src/talk/emoticon-data.ts';
+import { allEmoji, EACH, EMOTICON, emoContent, emoMotion, emoSvg, emoText, findEmo, readEmo, PRICE, recentOf, SETS, setOf, THEME, usedEmo, WHO } from '../src/talk/emoticon-data.ts';
 test('이모티콘: 모든 세트의 그림이 빠짐없이 있고 바깥 파일이나 코드를 부르지 않는다', () => {
   assert.equal(new Set(SETS.map((s) => s.id)).size, SETS.length); assert.ok(SETS.some((s) => !s.price));
   for (const s of SETS) for (let n = 0; n < EACH; n++) { const svg = emoSvg(s, n); assert.ok(emoText(s, n)); assert.match(emoMotion(s, n), /^(hop|sway|shake|pop)$/); assert.doesNotMatch(svg, /undefined|NaN|href|script|url\(/); assert.equal(svg.split('<g').length, svg.split('</g>').length); }
+});
+test('이모티콘 샵: 캐릭터마다 모든 주제가 있고 가격은 주제로 정해진다 (서버 Emoticons.php와 같은 규칙)', () => {
+  assert.equal(SETS.length, Object.keys(WHO).length * Object.keys(THEME).length); assert.equal(SETS.filter((s) => !s.price).length, 30);
+  for (const s of SETS) { assert.match(s.id, /^[a-z]{1,16}-[a-z]{1,16}$/); assert.equal(s.price, PRICE[s.theme]); }
+});
+test('이모지 전체: 겹치지 않고 살색 고르기 글자는 넣지 않는다', () => {
+  const all = allEmoji().flatMap(([, x]) => x); assert.ok(all.length > 900); assert.equal(new Set(all).size, all.length); assert.ok(all.includes('😀') && all.includes('🍚') && !all.includes('🏻'));
 });
 test('이모티콘 글: 있는 세트와 번호만 읽는다', () => {
   const s = setOf('kabi-day')!; assert.equal(readEmo(emoContent(s, 3)[EMOTICON])?.n, 3);

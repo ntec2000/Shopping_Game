@@ -6,7 +6,7 @@ import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import type { MatrixClient, Msg } from './matrix.ts';
 import { message } from './session.ts';
-import { EACH, EMOTICON, emoMotion, emoSvg, emoText, findEmo, readEmo, recentOf, SETS, usedEmo, type EmoRef, type EmoSet } from './emoticon-data.ts';
+import { allEmoji, EACH, EMOTICON, emoMotion, emoSvg, emoText, findEmo, readEmo, recentOf, SETS, usedEmo, type EmoRef, type EmoSet } from './emoticon-data.ts';
 
 export interface EmoShop { on: boolean; owned: string[]; popular: string[] }
 /** 무료 세트는 서버 없이도 쓴다 */
@@ -107,7 +107,7 @@ const KAO: [string, string[]][] = [
   ['놀람', ['(⊙_⊙)', 'Σ(°ロ°)', '(゜o゜;)', '(°ー°〃)', '∑(O_O;)', '(O_O)']],
   ['기호', ['♡', '♥', '★', '☆', '✿', '❀', '♪', '♬', '☀', '☁', '☂', '❄', '✓', '✔', '→', '←', '↑', '↓', '※', '◎', '●', '○', '◆', '◇', '■', '□', '▲', '△', '▶', '◀', '☎', '✉', '♨', '∞', '±', '×', '÷', '≠', '≒', '°', '℃', '㎝', '㎏', '₩', '¥', '€', '…', '·', '「」', '『』', '【】', '《》']],
 ];
-const kaoTab = (close: () => void) => h('div', { class: 'emo-kao' }, ...KAO.map(([name, list]) => h('section', {}, h('h3', {}, name), h('div', {}, ...list.map((x) => h('button', { type: 'button', onclick: () => {
+const kaoTab = (close: () => void, groups = KAO, cls = 'emo-kao') => h('div', { class: cls }, ...groups.map(([name, list]) => h('section', {}, h('h3', {}, name), h('div', {}, ...list.map((x) => h('button', { type: 'button', onclick: () => {
   const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="메시지"]'); if (!box) return;
   const at = box.selectionStart ?? box.value.length; box.setRangeText(x, at, box.selectionEnd ?? at, 'end'); box.dispatchEvent(new Event('input', { bubbles: true })); close(); box.focus();
 } }, x))))));
@@ -127,8 +127,8 @@ export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Pr
     set(tabs, t('recent', '최근 사용', '🕘'), ...owned.map((s) => t(s.id, s.name, emoImg(s, 0))), sendMine ? t('mine', '내 아바타 스티커', '🧑') : null, sendAnim ? t('anim', '움직이는 이모지', animImg(0, '')) : null, t('basic', '이모지', '😊'), document.querySelector('textarea[aria-label="메시지"]') ? t('kao', '글자 이모티콘과 특수문자', '(^ᴗ^)') : null, h('a', { href: '#/emoticons', onclick: () => m.close() }, '샵'));
     if (find.value.trim()) { const hit = findEmo(find.value, owned, tr); set(body, hit.length ? h('div', { class: 'emo-grid' }, ...hit.map(cell)) : h('p', { class: 'muted' }, '가진 이모티콘에는 없어요. 샵에서 찾아보세요.')); body.scrollTop = 0; return; }
     const list = now ? Array.from({ length: EACH }, (_, n) => ({ set: now, n })) : recentOf(c.account.get(EMOTICON));
-    set(body, tab === 'mine' ? mine() : tab === 'basic' ? basic(() => m.close()) : tab === 'kao' ? kaoTab(() => m.close()) : tab === 'anim' ? h('div', { class: 'emo-grid' }, ...ANIM.map(([e, name], i) => h('button', { type: 'button', 'aria-label': name, onclick: () => { m.close(); void sendAnim?.(i, e); } }, animImg(i, name)))) : list.length ? h('div', { class: 'emo-grid' }, ...list.map(cell)) : h('p', { class: 'muted' }, '아직 보낸 이모티콘이 없어요.')); body.scrollTop = 0;
+    set(body, tab === 'mine' ? mine() : tab === 'basic' ? h('div', {}, basic(() => m.close()), document.querySelector('textarea[aria-label="메시지"]') ? kaoTab(() => m.close(), allEmoji(), 'emo-kao emo-all') : null) : tab === 'kao' ? kaoTab(() => m.close()) : tab === 'anim' ? h('div', { class: 'emo-grid' }, ...ANIM.map(([e, name], i) => h('button', { type: 'button', 'aria-label': name, onclick: () => { m.close(); void sendAnim?.(i, e); } }, animImg(i, name)))) : list.length ? h('div', { class: 'emo-grid' }, ...list.map(cell)) : h('p', { class: 'muted' }, '아직 보낸 이모티콘이 없어요.')); body.scrollTop = 0;
   };
   const m = openModal(h('section', { class: 'sheet talk-ask emo-pick' }, h('h2', {}, '이모티콘'), find, tabs, body), { label: '이모티콘', onClose: () => stopMine() }); draw();
-  void loadShop().then((x) => { owned = SETS.filter((s) => x.owned.includes(s.id)); draw(); }).catch(() => {}); // 샵 서버가 쉬어도 무료 세트는 보낼 수 있다
+  void loadShop().then((x) => { owned = SETS.filter((s) => x.owned.includes(s.id)).sort((a, b) => Number(!a.price) - Number(!b.price)); draw(); }).catch(() => {}); // 샵 서버가 쉬어도 무료 세트는 보낼 수 있다
 }
