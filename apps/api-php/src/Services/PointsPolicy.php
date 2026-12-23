@@ -1,0 +1,69 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb\Services;
+
+use Kkb\{Config, Db};
+use Kkb\Http\ApiError;
+
+/**
+ * 앱 관리자 화면의 '포인트 설정'. 보기는 관리자, 바꾸기는 총괄 관리자만. 바꾼 값은 kg_app_config 'policy'에 겹쳐 쓰고
+ * 누가 언제 무엇을 얼마로 바꿨는지 kg_admin_audit(ip_hash='points')에 남긴다.
+ * 한도 값의 null은 '한도 없음'이다(활동 한도는 0, 하루 전체 한도는 아주 큰 값으로 저장).
+ */
+final class PointsPolicy
+{
+    public const NONE_TOTAL = 1_000_000_000;
+    /** 키 => [최소, 최대, 한도 없음을 고를 수 있는지] */
+    public const KEYS = [
+        'daily.caps.activity' => [1, 1_000_000, true], 'daily.total' => [1, 1_000_000, true], 'daily.caps.ctxad' => [0, 100_000, false],
+        'welcome.points' => [0, 100_000, false], 'invite.points' => [0, 100_000, false], 'invite.max' => [0, 1000, false],
+        'todayGames.min' => [1, 1000, false], 'todayGames.max' => [1, 1000, false], 'todayGames.count' => [0, 10, false],
+    ];
+
+    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Mall $mall) {}
+
+    public function get(string $uid): array
+    {
+        $this->mall->admin($uid);
+        $out = [];
+        foreach (self::KEYS as $k => [$min, $max, $none]) {
+            $v = (int) $this->cfg->get($k);
+            $out[$k] = $none && ($k === 'daily.total' ? $v >= self::NONE_TOTAL : $v <= 0) ? null : $v;
+        }
+        return ['values' => $out, 'keys' => array_map(fn ($x) => ['min' => $x[0], 'max' => $x[1], 'none' => $x[2]], self::KEYS)];
+    }
+
+    public function save(string $uid, array $b): array
+    {
+        $me = $this->mall->admin($uid, true);
+        ContextCards::only($b, ['values']);
+        $vals = $b['values'] ?? null;
+        if (!is_array($vals) || !$vals || array_is_list($vals)) throw ApiError::badRequest('BAD_POLICY', '바꿀 값을 보내 주세요');
+        $store = [];
+        foreach ($vals as $k => $v) {
+            if (!isset(self::KEYS[$k])) throw ApiError::badRequest('BAD_POLICY', "바꿀 수 없는 값이에요: $k");
+            [$min, $max, $none] = self::KEYS[$k];
+            if ($v === null && $none) { $store[$k] = $k === 'daily.total' ? self::NONE_TOTAL : 0; continue; }
+            if (!is_int($v) || $v < $min || $v > $max) throw ApiError::badRequest('BAD_POLICY', "$k 는 {$min}~{$max} 사이 정수예요");
+            $store[$k] = $v;
+        }
+        $gMin = $store['todayGames.min'] ?? (int) $this->cfg->get('todayGames.min'); $gMax = $store['todayGames.max'] ?? (int) $this->cfg->get('todayGames.max');
+        if ($gMin > $gMax) throw ApiError::badRequest('BAD_POLICY', '게임 포인트 최소가 최대보다 커요');
+        return $this->db->tx(function () use ($store, $vals, $me) {
+            $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy' FOR UPDATE");
+            $cur = $row ? (json_decode((string) $row['config_value'], true) ?: []) : [];
+            $old = [];
+            foreach ($store as $k => $v) {
+                $old[$k] = $this->cfg->get($k);
+                $parts = explode('.', $k); $last = array_pop($parts); $ref = &$cur;
+                foreach ($parts as $part) { if (!isset($ref[$part]) || !is_array($ref[$part])) $ref[$part] = []; $ref = &$ref[$part]; }
+                $ref[$last] = $v; unset($ref);
+            }
+            $ver = 'points-' . gmdate('Ymd-His');
+            $this->db->run("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', ?, ?)", [json_encode($cur), $ver]);
+            $this->db->run("INSERT INTO kg_admin_audit (ip_hash, action, ok, detail) VALUES ('points', 'points.policy', 1, ?)", [json_encode(['by' => $me, 'from' => $old, 'to' => $vals], JSON_UNESCAPED_UNICODE)]);
+            return ['ok' => true, 'version' => $ver];
+        });
+    }
+}

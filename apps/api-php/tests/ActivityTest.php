@@ -28,7 +28,7 @@ $check = function (bool $ok, string $name) use (&$pass, &$fail): void {
 };
 $defaults = Config::defaults();
 $check($defaults->get('features.activity') === 0 && isset(Admin::FEATURES['features.activity']), '기본 비활성과 관리 스위치');
-$check($defaults->get('activity.points') === 30 && $defaults->get('daily.caps.activity') === 0, '개발용 지급액과 상한');
+$check($defaults->get('activity.points') === 30 && $defaults->get('daily.caps.activity') === 10000, '개발용 지급액과 상한(활동 하루 10,000P)');
 $fake = (new ReflectionClass(Db::class))->newInstanceWithoutConstructor();
 $service = new Activity($fake, $defaults, new Ledger($fake, $defaults));
 foreach ([[], ['act'=>'unknown'], ['act'=>'friend','ref'=>null], ['act'=>'friend','ref'=>[]],

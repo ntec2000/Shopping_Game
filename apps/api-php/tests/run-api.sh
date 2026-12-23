@@ -118,4 +118,5 @@ php tests/RichTest.php
 php tests/AccessTest.php
 php tests/ChatAdsTest.php
 php tests/MembersTest.php
+php tests/PointsRulesTest.php
 php tests/ActivityEventsTest.php

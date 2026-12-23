@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+// 포인트 규칙: 환영·초대 포인트, 광고는 활동 한도와 따로, 활동 하루 한도, 관리자 '포인트 설정'. kg_test_ 일회용 DB에서만.
+require __DIR__ . '/../src/autoload.php';
+
+use Kkb\{Config, Db, Ledger};
+use Kkb\Auth\GuestCookieAuth;
+use Kkb\Http\{ApiError, Request};
+use Kkb\Services\{Extras, Mall, PointsPolicy, Stores};
+
+$db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
+$mk = function (array $over = []) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, $over)); return $c; };
+$cfg = $mk(); $ledger = new Ledger($db, $cfg); $ex = new Extras($db, $ledger, $cfg);
+$pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+$code = function (callable $f) { try { $f(); return 'OK'; } catch (ApiError $e) { return $e->codeName; } };
+$auth = new GuestCookieAuth($db, str_repeat('p', 40), 'https://talk.test', '/api', true);
+$users = [];
+$user = function () use ($auth, $db, &$users) { [$uid] = $auth->issue(new Request('POST', '/v1/auth/guest', ['origin' => 'https://talk.test'], '')); $users[] = $uid; $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@pr-' . $uid . ':test.invalid', $uid]); return $uid; };
+$mx = fn ($u) => '@pr-' . $u . ':test.invalid';
+$file = sys_get_temp_dir() . '/kg-points-' . getmypid() . '.json';
+$saved = $db->one("SELECT config_value, policy_version FROM kg_app_config WHERE config_key = 'policy'");
+try {
+    $a = $user(); $b = $user();
+    // 기본값
+    $check((int) $cfg->get('daily.caps.activity') === 10000 && (int) $cfg->get('welcome.points') === 1000 && (int) $cfg->get('events.hot') === 0, '기본값: 활동 하루 10,000P, 환영 1,000P, 두 배 활동 없음');
+    // 환영 포인트: 한 번만, 하루 한도에 잘리지 않음
+    $check($ex->welcome($a, true)['credited'] === 1000 && $ex->welcome($a, true)['credited'] === 0 && $ex->welcome($a, false)['got'] === true, '환영 포인트는 한 사람 한 번');
+    $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) - INTERVAL 40 DAY WHERE user_id = ?', [$b]);
+    $check($ex->welcome($b, true)['credited'] === 0, '오래된 회원에게는 저절로 주지 않음');
+    // 초대: 값과 인원을 설정에서
+    $ex2 = new Extras($db, $ledger, $mk(['invite' => ['points' => 700, 'max' => 1]]));
+    $c = $ex2->invite($a)['code'];
+    $check($code(fn () => $ex2->redeem($a, $c)) === 'SELF_INVITE', '자기 코드는 못 넣음');
+    $check($ex2->redeem($b, $c)['credited'] === 700 && $code(fn () => $ex2->redeem($b, $c)) !== 'OK', '초대 포인트는 설정값, 한 번만');
+    $c3 = $user(); $check($code(fn () => $ex2->redeem($c3, $c)) === 'INVITE_FULL', '초대 인원 한도');
+    // 광고 포인트는 활동 한도와 따로
+    $small = new Ledger($db, $mk(['daily' => ['caps' => ['activity' => 50, 'ctxad' => 100]]]));
+    $check($small->credit($c3, 50, '활동', 'activity:t1') === 50 && $small->credit($c3, 10, '활동', 'activity:t2') === 0, '활동 하루 한도');
+    $check($small->credit($c3, 100, '광고', 'ctxad:t1') === 100 && $small->credit($c3, 100, '광고', 'ctxad:t2') === 0, '광고는 따로 세고 따로 한도');
+    // 포인트 설정
+    file_put_contents($file, json_encode(['owner' => $mx($a), 'admins' => [$mx($b) => ['at' => 1]]]));
+    $mall = new Mall($db, $cfg, new Stores($db, $cfg)); $mall->adminsFile = $file; $pp = new PointsPolicy($db, $cfg, $mall);
+    $check($pp->get($b)['values']['daily.caps.activity'] === 10000, '관리자는 볼 수 있음');
+    $check($code(fn () => $pp->save($b, ['values' => ['welcome.points' => 10]])) === 'NOT_ADMIN', '바꾸기는 총괄만');
+    $check($code(fn () => $pp->save($a, ['values' => ['daily.caps.mini' => 1]])) === 'BAD_POLICY' && $code(fn () => $pp->save($a, ['values' => ['welcome.points' => null]])) === 'BAD_POLICY'
+        && $code(fn () => $pp->save($a, ['values' => ['todayGames.min' => 50, 'todayGames.max' => 10]])) === 'BAD_POLICY', '바꿀 수 없는 값·범위 막기');
+    $pp->save($a, ['values' => ['daily.caps.activity' => null, 'daily.total' => null, 'welcome.points' => 2000]]);
+    $p = json_decode($db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'")['config_value'], true);
+    $check($p['daily']['caps']['activity'] === 0 && $p['daily']['total'] === PointsPolicy::NONE_TOTAL && $p['welcome']['points'] === 2000, '한도 없음은 따로 저장');
+    $check((bool) $db->one("SELECT 1 FROM kg_admin_audit WHERE ip_hash = 'points' AND action = 'points.policy'"), '바꾼 기록');
+} finally {
+    @unlink($file);
+    if ($saved) $db->run("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', ?, ?)", [$saved['config_value'], $saved['policy_version']]); else $db->run("DELETE FROM kg_app_config WHERE config_key = 'policy'");
+    $db->run("DELETE FROM kg_admin_audit WHERE ip_hash = 'points'");
+    foreach ($users as $uid) { $db->run('DELETE FROM kg_invites WHERE invitee_id = ? OR inviter_id = ?', [$uid, $uid]); $db->run('DELETE FROM kg_invite_codes WHERE user_id = ?', [$uid]);
+        foreach (['kg_idempotency', 'kg_daily_reward_counters', 'kg_reward_ledger', 'kg_reward_wallets', 'kg_matrix_accounts', 'kg_accounts'] as $t) $db->run("DELETE FROM $t WHERE user_id = ?", [$uid]); }
+}
+echo "points-rules: $pass passed, $fail failed\n";
+exit($fail ? 1 : 0);
