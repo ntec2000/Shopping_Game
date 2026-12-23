@@ -94,6 +94,8 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/interpret') return [route, lazy('통역 대화', () => import('./pages/interpret.ts').then((x) => x.interpretPage()))];
     if (route === '#/memo') return [route, lazy('회의·녹음 정리', () => import('./pages/memo.ts').then((x) => x.memoPage()))];
     if (route === '#/pay') { const q = new URLSearchParams(query); return [route, lazy('결제', () => import('./pages/pay.ts').then((x) => x.payPage(q.get('o') ?? '', q.get('t') ?? '')))]; }
+    if (route === '#/insight') { const q = new URLSearchParams(query); return [`${route}?${query}`, lazy('통계', () => import('./pages/insight.ts').then((x) => x.insightPage(q.get('k') ?? '', q.get('s') ?? '', q.get('t') ?? '')))]; }
+    if (route === '#/membership') return [route, lazy('월정액 회원', () => import('./pages/membership.ts').then((x) => x.membershipPage()))];
     if (route === '#/ai') return [route, lazy('AI 비서', () => import('./pages/ai.ts').then((x) => x.aiPage()))];
     const wk = /^#\/work(?:\/([\w%.~!'()*-]+)(?:\/in\/([A-HJ-NP-Z2-9]{8}))?)?$/.exec(route!);
     if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined, wk[2] || query === 'do=clock' ? 'clock' : '', wk[2])))]; }
@@ -230,6 +232,7 @@ async function navigate() {
   } else {
     if (opened && !code && heldInvite()) history.replaceState(history.state, '', '#/join'); // 초대 링크로 와서 로그인이나 가입을 마쳤다
     if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) { if (joinedNow) void x.claimRef(); else holdRef(''); } }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
+    if (TALK) void import('./stats/seen.ts').then((x) => x.seen('app', '', 'view')).catch(() => {});
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
     const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;

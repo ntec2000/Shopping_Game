@@ -173,6 +173,12 @@ export const inboxPage = () => page('알림함', async (el) => {
   if (featureOn('health') && (!hd || doneCount(hd, hs.goals) < 3)) items.push(['💧', '건강 체크 3개를 하면 보상을 받아요', '#/health']);
   if (featureOn('live')) items.push(['⏰', '실시간 경매는 15분마다 열려요', '#/live']);
   if (sum && featureOn('favorites')) for (const a of (await api.raw<Favorites>('GET', '/v1/favorites').catch(() => null))?.alerts.slice(0, 5) ?? []) items.push(['🔔', a.text, `#/store/${encodeURIComponent(a.ref)}`]);
+  if (featureOn('stats')) { const w = await api.raw<{ on: boolean; report: unknown }>('GET', '/v1/stats/weekly').catch(() => null); if (w?.on && w.report) items.unshift(['📊', '지난주 가게 성적표가 나왔어요', '#/insight?k=week']); }
+  if (featureOn('shopmall') && (featureOn('regulars') || featureOn('membership'))) { // 단골·생일·회원 할인권: 조건은 서버가 확인해 넣어 준다
+    const o = await api.raw<{ new: { title: string; shopId: string; shopName: string }[] }>('POST', '/v1/mall/offers', {}).catch(() => null);
+    for (const x of o?.new.slice(0, 10) ?? []) items.unshift(['🎟️', tr('{0}에서 할인권이 왔어요: {1}').replace('{0}', x.shopName).replace('{1}', x.title), `#/mall?shop=${encodeURIComponent(x.shopId)}`]);
+  }
+  if (featureOn('membership')) { const p = await api.raw<{ status: string; until: number | null }>('GET', '/v1/membership/perks').catch(() => null), left = p?.until ? Math.ceil((p.until - Date.now()) / 864e5) : 99; if (p?.status === 'active' && left <= 7) items.unshift(['💳', tr('월정액이 {0}일 뒤에 끝나요').replace('{0}', String(left)), '#/membership']); }
   const todo = sheet('ib-h', '오늘 할 일', h('span', { class: 'muted num' }, `${items.length}개`),
       h('ul', { class: 'ib-list' }, ...items.map(([i, t, href]) => h('li', {}, h('a', { href }, h('span', { 'aria-hidden': 'true' }, i), h('span', {}, t), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›'))))));
   const c = TALK ? (await import('../talk/session.ts').catch(() => null))?.client : null;

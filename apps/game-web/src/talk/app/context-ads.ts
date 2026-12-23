@@ -46,6 +46,7 @@ export interface CtxEntry {
   adultOnly?: boolean;
   until?: number;               // 광고 기간 끝 (ms)
   weight?: number;              // 1~3, 같은 점수일 때 우선
+  pair?: string;                // 광고 두 개 비교 중이면 "<비교 번호>:0|1". 기기마다 한쪽만 보인다
 }
 
 const ROUTE = /^#\/(live|bid|haggle|results|mybox|play|game|stores|events|nearby|perks|prize|videos|g\/[a-z0-9-]{1,40}|store\/[a-z0-9-]{1,40}|mall\?shop=[a-z0-9]{1,40})(\?q=[^&#]{1,90})?$/;
@@ -74,6 +75,7 @@ export function loadCatalog(raw: unknown, now: number): CtxEntry[] {
       emoji: typeof e.emoji === 'string' ? [...e.emoji].slice(0, 2).join('') : undefined,
       route: e.route, adultOnly: e.adultOnly === true,
       until: typeof e.until === 'number' ? e.until : undefined,
+      ...(typeof e.pair === 'string' && /^[0-9a-f]{32}:[01]$/.test(e.pair) && { pair: e.pair }),
       weight: typeof e.weight === 'number' ? Math.min(3, Math.max(1, Math.round(e.weight))) : 1,
     });
   }
