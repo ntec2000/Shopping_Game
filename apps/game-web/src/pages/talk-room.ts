@@ -242,14 +242,12 @@ export function roomPage(id: string): Page {
       }) : null,
       room.encrypted || m.poll || isOnce(m) ? null : menuRow('전달', async () => { box.close(); openForward(c, m); }),
       room.encrypted || isOnce(m) || !mayState(room, c.session.userId, 'm.room.pinned_events') ? null : menuRow(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', async () => { box.close(); if (room.pinned.includes(m.id)) await c.setPinned(room.id, unpin(room.pinned, m.id)); else plus?.pinDialog(c, room, m); }),
-      m.image || m.file || m.poll || isOnce(m) || m.body.length > 2000 || ['other', toLang()].includes(guessLang(m.body)) || !(canTranslateHere() || (!room.encrypted && featureOn('translate'))) ? null : menuRow('번역', async () => {
+      m.image || m.file || m.poll || isOnce(m) || m.body.length > 2000 || ['other', toLang()].includes(guessLang(m.body)) || !canTranslateHere() ? null : menuRow('번역', async () => {
         let told = false; const show = (text: string, note: string) => { box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, raw(m.body)), h('p', { class: 'talk-ai' }, raw(text)), h('p', { class: 'muted' }, note)), { label: '번역' }); };
         // 기기 안 번역을 먼저 쓴다: 대화 글이 이 기기 밖으로 나가지 않는다. 처음에는 브라우저가 언어 팩을 받는다
         const here = canTranslateHere() ? await translateHere(m.body, guessLang(m.body), toLang(), () => { if (!told) { told = true; toast('번역할 언어 팩을 받고 있어요. 잠시만 기다려 주세요.'); } }).catch(() => null) : null;
         if (here !== null) return show(here, '이 기기 안에서 번역했어요. 대화 글은 밖으로 보내지 않아요.');
-        if (room.encrypted || !featureOn('translate')) { toast('이 기기에서는 이 말을 번역할 수 없어요.', 'err'); return; }
-        const { text } = await askAi<{ text: string }>(c, { kind: 'translate', text: m.body, to: toLang() });
-        show(text, 'AI 번역이라 틀릴 수 있어요.');
+        toast('이 휴대폰에서는 아직 번역이 안 돼요.', 'err'); // 대화 글을 서버로 보내는 번역은 하지 않는다
       }),
       canSpeak() && !m.image && !m.file && !m.poll && !isOnce(m) && !m.deleted ? menuRow('읽어 주기', async () => { speak(m.body, guessLang(m.body)); box.close(); }) : null,
       m.image || m.file || m.poll || isOnce(m) ? null : menuRow('복사', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
@@ -303,7 +301,7 @@ export function roomPage(id: string): Page {
           })), { label: '대화 요약' });
         }), menuRow('대화 내보내기', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.exportChat(parts(c), me); })),
       menuGroup('함께 하기', r.encrypted ? null : menuRow('투표 만들기', async () => { m.close(); openPoll(c, target(c)); }), r.encrypted ? null : menuRow('그림 맞히기', async () => { m.close(); openDraw(c, target(c)); }), menuRow('하루 조각', async () => { const x = await import('../talk/day-clip.ts'); m.close(); x.openDayClip(c, target(c)); }), r.encrypted || !r.title ? null : menuRow('주제별 대화', async () => { const x = await import('./club-home.ts'); m.close(); x.openTopics(c, r); }), fix ? menuRow('끊긴 불꽃 되살리기', async () => { await fix(); m.close(); }) : null, r.encrypted || (!r.title && !linkOpen(r)) ? null : menuRow('사람 부르기 (초대 코드·링크)', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openInviteLink(c, r); })),
-      menuGroup('나에게만 적용', menuRow(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }), r.encrypted ? null : menuRow(adviceOn(c) ? '답장 조언 끄기' : '답장 조언 켜기', async () => { m.close(); switchAdvice(c); }), menuRow('키워드 알림', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }), menuRow(r.fav ? '목록 고정 풀기' : '목록 위에 고정', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }), r.encrypted || !featureOn('translate') ? null : menuRow(autoTr(r) ? '자동 번역 끄기' : '자동 번역 켜기', async () => { await c.setAccount(TRANSLATE, { on: !autoTr(r) }, r.id); trStop = false; m.close(); paint(); }), menuRow('배경·글자 크기', async () => { m.close(); openLook(el); }), menuRow(noType(id) ? '입력창 잠금 풀기' : '입력창 잠그기 (잘못 보내기 막기)', async () => { setNoType(id, !noType(id)); m.close(); paint(); }), menuRow(isLocked(id) ? '대화방 잠금 풀기' : '대화방 잠그기 (PIN)', async () => { m.close(); openLock(c, r, paint); }), r.title && !r.encrypted ? menuRow('이 방에서 쓸 프로필', async () => { m.close(); openRoomFace(c, r); }) : null, r.encrypted ? null : menuRow('추천 카드', async () => { m.close(); openCtxSetting(); })),
+      menuGroup('나에게만 적용', menuRow(c.muted.has(r.id) ? '알림 켜기' : '알림 끄기', async () => { const on = !c.muted.has(r.id); for (const x of parts(c)) if (c.muted.has(x.id) !== on) await c.setMuted(x.id, on); m.close(); }), r.encrypted ? null : menuRow(adviceOn(c) ? '답장 조언 끄기' : '답장 조언 켜기', async () => { m.close(); switchAdvice(c); }), menuRow('키워드 알림', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openKeywords(c); }), menuRow(r.fav ? '목록 고정 풀기' : '목록 위에 고정', async () => { const on = !r.fav; for (const x of parts(c)) await c.setFav(x.id, on); m.close(); }), !canTranslateHere() ? null : menuRow(autoTr(r) ? '자동 번역 끄기' : '자동 번역 켜기', async () => { const on = !autoTr(r); if (on && await translateHere('hello', toLang() === 'ko' ? 'en' : 'ko', toLang()).catch(() => null) === null) { toast('이 휴대폰에서는 아직 번역이 안 돼요.', 'err'); return; } await c.setAccount(TRANSLATE, { on }, r.id); trStop = false; m.close(); paint(); }), menuRow('배경·글자 크기', async () => { m.close(); openLook(el); }), menuRow(noType(id) ? '입력창 잠금 풀기' : '입력창 잠그기 (잘못 보내기 막기)', async () => { setNoType(id, !noType(id)); m.close(); paint(); }), menuRow(isLocked(id) ? '대화방 잠금 풀기' : '대화방 잠그기 (PIN)', async () => { m.close(); openLock(c, r, paint); }), r.title && !r.encrypted ? menuRow('이 방에서 쓸 프로필', async () => { m.close(); openRoomFace(c, r); }) : null, r.encrypted ? null : menuRow('추천 카드', async () => { m.close(); openCtxSetting(); })),
       menuGroup('방 관리', r.encrypted ? null : menuRow('방 설정', async () => { const x = await import('../talk/room-more.ts'); m.close(); x.openRoomSettings(c, r); }), r.encrypted ? null : menuRow('채널·참여자 관리', async () => { m.close(); await plus?.manage(c, r); }), leave)), { label: '대화방 정보' });
   });
 
@@ -362,13 +360,14 @@ export function roomPage(id: string): Page {
     catch (e) { if (!(e instanceof MatrixError && e.code === 'M_FORBIDDEN') || client?.rooms.get(id)?.invite) throw e; const { codeEntry } = await import('../talk/invite.ts'); set(entry, h('p', {}, '이 방은 초대 코드를 넣거나 방장이 받아 줘야 들어갈 수 있어요.'), ...codeEntry(c), actBtn('방장에게 들어가기 신청', 'btn--block', async () => { await c.knock(id); set(entry, h('p', { role: 'status' }, '신청을 보냈어요. 방장이 받아 주면 채팅 목록에 초대가 와요.')); })); }
   }), entry];
   let lines = new Map<string, { sig: string; li: HTMLElement }>(), trBusy = false, trStop = false;
-  const translated = new Map<string, string>(), autoTr = (r: Room) => !r.encrypted && featureOn('translate') && r.mine.get(TRANSLATE)?.on === true;
+  const translated = new Map<string, string>(), autoTr = (r: Room) => canTranslateHere() && r.mine.get(TRANSLATE)?.on === true; // 기기 안 번역만
   /** 켠 방에서만, 최근 남의 글 20개까지 하나씩 옮긴다. 실패하면 이 화면에서는 멈춘다 */
   const translateNew = async (c: MatrixClient, all: readonly Msg[]) => {
     if (trBusy || trStop || document.hidden) return;
     const m = all.slice(-20).reverse().find((x) => x.sender !== c.session.userId && !x.deleted && !x.image && !x.file && !x.poll && !isOnce(x) && !translated.has(x.id) && needsTranslate(x.body, toLang() as Lang, true)); if (!m) return;
     trBusy = true;
-    try { translated.set(m.id, (await askAi<{ text: string }>(c, { kind: 'translate', text: m.body, to: toLang() })).text); } catch (e) { trStop = true; toast(message(e), 'err'); }
+    const text = await translateHere(m.body, guessLang(m.body), toLang()).catch(() => null);
+    if (text === null) { trStop = true; toast('이 휴대폰에서는 아직 번역이 안 돼요.', 'err'); } else translated.set(m.id, text);
     trBusy = false; if (!disposed && !trStop) paint();
   };
   const body = talkPage('채팅', (c) => {

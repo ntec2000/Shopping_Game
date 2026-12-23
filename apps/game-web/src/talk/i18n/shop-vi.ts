@@ -11120,6 +11120,7 @@ export const shopVi: Record<string, string> = {
   "번역할 언어 팩을 받고 있어요. 잠시만 기다려 주세요.": "Đang tải gói ngôn ngữ để dịch. Vui lòng đợi một chút.",
   "이 기기 안에서 번역했어요. 대화 글은 밖으로 보내지 않아요.": "Đã dịch ngay trên thiết bị này. Tin nhắn không được gửi ra ngoài.",
   "이 기기에서는 이 말을 번역할 수 없어요.": "Không thể dịch tin nhắn này trên thiết bị này.",
+  "이 휴대폰에서는 아직 번역이 안 돼요.": "Điện thoại này chưa hỗ trợ dịch.",
   "인물": "Nhân vật",
   "소품": "Phụ kiện",
   "표정": "Biểu cảm",

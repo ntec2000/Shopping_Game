@@ -10284,6 +10284,7 @@ export const shopEn: Record<string, string> = {
   "번역할 언어 팩을 받고 있어요. 잠시만 기다려 주세요.": "Downloading the language pack for translation. Please wait a moment.",
   "이 기기 안에서 번역했어요. 대화 글은 밖으로 보내지 않아요.": "Translated on this device. Your messages are not sent anywhere.",
   "이 기기에서는 이 말을 번역할 수 없어요.": "This message can't be translated on this device.",
+  "이 휴대폰에서는 아직 번역이 안 돼요.": "Translation isn't available on this phone yet.",
   "인물": "People",
   "소품": "Accessories",
   "표정": "Expression",
