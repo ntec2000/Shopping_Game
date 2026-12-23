@@ -818,31 +818,45 @@ final class Mall
     /* ── 안쪽 ── */
 
     /** 톡 계정으로 로그인한 사람만. 게스트 쿠키로는 쓰지 못한다 */
-    /** 매장 톡(스위치 shoptalk): '톡 문의 받기'를 켠 승인된 가게의 톡 아이디를 톡으로 로그인한 회원에게만. 판매자 아이디는 입점 때 연결된 계정에서 찾는다 */
+    /** 매장 톡 서명 키(KG_SECRET). 32자보다 짧으면 매장 톡을 쓰지 않는다 */
+    public string $secret = '';
+
+    /** 매장 톡(스위치 shoptalk): '톡 문의 받기'를 켠 승인된 가게의 톡 아이디를 톡으로 로그인한 회원에게만.
+     *  판매자 아이디는 입점 때 연결된 계정에서 찾고, 가게·판매자·손님을 서명한 표를 함께 준다(방 상태에 넣어 두고 확인 때 쓴다) */
     public function talkTo(string $uid, string $shop): array
     {
-        $x = $this->talkShop($uid, $shop);
-        if (!$x['on']) throw ApiError::notFound();
-        return ['mx' => $x['mx'], 'name' => $x['name'], 'logo' => $x['logo']];
+        $me = $this->talkId($uid); $x = $this->talkShop($uid, $shop);
+        if (!$x['on'] || $x['mx'] === $me) throw ApiError::notFound();
+        return ['mx' => $x['mx'], 'name' => $x['name'], 'logo' => $x['logo'], 'ticket' => $this->talkTicket($shop, $x['mx'], $me)];
     }
 
-    /** 이미 연 문의 방의 상대가 그 가게 판매자인지(톡 문의를 끈 뒤에도). 아이디는 돌려주지 않고 맞는지만 */
-    public function talkCheck(string $uid, string $shop, mixed $mx): array
+    /** 이미 연 문의 방이 진짜인지: 서버가 준 표가 맞고, 묻는 사람이 그 방의 손님이나 판매자이고, 판매자가 아직 그 가게 주인일 때만 match.
+     *  표 없이 아이디만으로는 아무것도 알려 주지 않는다(판매자 맞혀 보기 막기). on은 지금 새 문의를 받는지 */
+    public function talkCheck(string $uid, string $shop, array $b): array
     {
-        if (!is_string($mx) || strlen($mx) > 255) throw ApiError::badRequest('BAD_MX', '톡 아이디를 확인해 주세요');
-        $x = $this->talkShop($uid, $shop); $match = $x['mx'] !== '' && hash_equals($x['mx'], $mx);
-        return ['match' => $match, 'on' => $match && $x['on'], 'name' => $match ? $x['name'] : '', 'logo' => $match ? $x['logo'] : ''];
+        [$mx, $buyer, $t] = [$b['mx'] ?? null, $b['buyer'] ?? null, $b['ticket'] ?? null];
+        if (!is_string($mx) || !is_string($buyer) || !is_string($t) || strlen($mx) > 255 || strlen($buyer) > 255) throw ApiError::badRequest('BAD_TICKET', '확인 정보를 다시 받아 주세요');
+        $me = $this->talkId($uid);
+        if (strlen($this->secret) < 32 || !in_array($me, [$mx, $buyer], true) || !hash_equals($this->talkTicket($shop, $mx, $buyer), $t)) throw ApiError::notFound();
+        $x = $this->talkShop($uid, $shop);
+        if (!hash_equals($x['mx'], $mx)) throw ApiError::notFound(); // 가게 주인이 바뀌었거나 판매자가 탈퇴했다
+        return ['match' => true, 'on' => $x['on'], 'name' => $x['name'], 'logo' => $x['logo']];
+    }
+
+    private function talkTicket(string $shop, string $mx, string $buyer): string
+    {
+        if (strlen($this->secret) < 32) throw ApiError::notFound();
+        return rtrim(strtr(base64_encode(hash_hmac('sha256', "shoptalk|$shop|$mx|$buyer", $this->secret, true)), '+/', '-_'), '=');
     }
 
     private function talkShop(string $uid, string $shop): array
     {
-        $this->talkId($uid); // 톡 계정으로 로그인한 회원만
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = 'st:' . substr(hash('sha256', $uid), 0, 33)]); // 칸이 36자라 회원 번호를 줄여 넣는다
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = 'mt:' . substr(hash('sha256', $uid), 0, 33)]); // 칸이 36자라 회원 번호를 줄여 넣는다
         if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > 100) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요', 3_600_000);
-        $r = $this->db->one('SELECT s.data, s.status, m.matrix_user_id mx FROM kg_mall_shops s LEFT JOIN kg_matrix_accounts m ON m.user_id = s.owner_id WHERE s.id = ?', [$shop]);
+        $r = $this->db->one("SELECT s.data, s.status, m.matrix_user_id mx, EXISTS (SELECT 1 FROM kg_sanctions b WHERE b.user_id = s.owner_id AND b.kind IN ('suspend','ban') AND b.lifted_at IS NULL AND (b.until_at IS NULL OR b.until_at > UTC_TIMESTAMP(3))) banned FROM kg_mall_shops s LEFT JOIN kg_matrix_accounts m ON m.user_id = s.owner_id WHERE s.id = ?", [$shop]);
         if (!$r) throw ApiError::notFound();
         $d = self::data($r);
-        return ['mx' => (string) ($r['mx'] ?? ''), 'on' => $r['status'] === 'APPROVED' && ($d['talkAsk'] ?? false) === true && ($r['mx'] ?? null) !== null, 'name' => (string) ($d['name'] ?? ''), 'logo' => (string) ($d['logo'] ?? '')];
+        return ['mx' => (string) ($r['mx'] ?? ''), 'on' => $r['status'] === 'APPROVED' && ($d['talkAsk'] ?? false) === true && ($r['mx'] ?? null) !== null && !(int) $r['banned'], 'name' => (string) ($d['name'] ?? ''), 'logo' => (string) ($d['logo'] ?? '')];
     }
 
     private function talkId(string $uid): string

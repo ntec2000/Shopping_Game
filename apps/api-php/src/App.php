@@ -255,6 +255,7 @@ final class App
                     $this->rateLimit('st:' . substr(hash('sha256', $uid), 0, 33), 20);
                     return [200, $fn($uid, '')];
                 }
+                if (preg_match('#^/v1/mall/shops/s[a-f0-9]{15}/talk/check$#D', rtrim($req->path, '/'))) return [200, $fn($uid, '')]; // 누가 어느 가게와 톡했는지 멱등 기록에 남기지 않는다. 읽기만 한다
                 if (rtrim($req->path, '/') === '/v1/me/about') return [200, $fn($uid, '')]; // 개인정보를 멱등 기록에 남기지 않는다. 다시 보내도 같다
                 if (rtrim($req->path, '/') === '/v1/ctx/impressions') {
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
@@ -467,7 +468,7 @@ final class App
             ['GET', '#^/v1/mall/items/([\w-]{1,40})$#D', fn ($u, $k, $a) => $this->mall->item($u, $a)],
             ['POST', '#^/v1/mall/shop$#D', fn ($u) => $this->mall->saveShop($u, $body())],
             ['GET', '#^/v1/mall/shops/(s[a-f0-9]{15})/talk$#D', fn ($u, $k, $a) => $this->mall->talkTo($u, $a)],
-            ['POST', '#^/v1/mall/shops/(s[a-f0-9]{15})/talk/check$#D', fn ($u, $k, $a) => $this->mall->talkCheck($u, $a, $body()['mx'] ?? null)],
+            ['POST', '#^/v1/mall/shops/(s[a-f0-9]{15})/talk/check$#D', fn ($u, $k, $a) => $this->mall->talkCheck($u, $a, $body())],
             ['GET','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,null)],
             ['POST','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,$body())],
             ['POST', '#^/v1/mall/items$#D', fn ($u) => $this->mall->saveItem($u, $body())],

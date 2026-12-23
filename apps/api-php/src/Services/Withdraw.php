@@ -135,7 +135,7 @@ final class Withdraw
     {
         $alias=Game::uuid();
         Stats::forget($this->db,$u); // 가게·광고·톡 아이디가 지워지기 전에
-        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id=?',['qr:'.substr(hash('sha256',$u),0,33)]);
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?)',['qr:'.substr(hash('sha256',$u),0,33),'mt:'.substr(hash('sha256',$u),0,33)]);
         foreach($this->db->all('SELECT deal FROM kg_deal_joins WHERE uid=? ORDER BY deal',[$u]) as $join){
             $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
         }
