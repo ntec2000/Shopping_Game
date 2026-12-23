@@ -10140,4 +10140,5 @@ export const shopEn: Record<string, string> = {
   "차단한 사람은 어느 설정이든 들어오지 못해요. 받은 흔적은 지우거나 신고할 수 있어요.": "Blocked people can't get in under any setting. You can delete or report notes you receive.",
   "회원 누구나 댓글 허용": "Let any member comment",
   "스토리·1촌": "Story & follow",
+  "사진 {0}장 모두 보기": "View all {0} photos",
 };

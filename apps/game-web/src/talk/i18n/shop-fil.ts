@@ -10976,4 +10976,5 @@ export const shopFil: Record<string, string> = {
   "차단한 사람은 어느 설정이든 들어오지 못해요. 받은 흔적은 지우거나 신고할 수 있어요.": "Hindi makakapasok ang mga naka-block anuman ang setting. Maaari mong burahin o i-report ang mga natanggap na mensahe.",
   "회원 누구나 댓글 허용": "Payagan ang sinumang miyembro na mag-comment",
   "스토리·1촌": "Story at follow",
+  "사진 {0}장 모두 보기": "Tingnan ang lahat ng {0} larawan",
 };

@@ -4,11 +4,12 @@ import { openModal } from '../ui/modal.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { action } from '../pages/club.ts';
 import type { MatrixClient, Msg } from './matrix.ts';
+import { mediaName } from './media-name.ts';
 import { dataUrl, message } from './session.ts';
 
-export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, jump: (id: string) => void) {
+export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, jump: (id: string) => void, startGrid = false) {
   const got = new Map<string, Promise<Blob>>(), load = (m: Msg) => { let p = got.get(m.id); if (!p) { got.set(m.id, p = c.image(m.image!.mxc)); p.catch(() => got.delete(m.id)); } return p; };
-  let at = Math.max(0, list.findIndex((m) => m.id === id)), grid = false, turn = 0;
+  let at = Math.max(0, list.findIndex((m) => m.id === id)), grid = startGrid, turn = 0;
   const body = h('div', { class: 'pv-view' }), count = h('span', { role: 'status' }), now = () => list[at]!;
   const go = (n: number) => { if (grid || !list[at + n]) return; at += n; draw(); };
   const fill = (m: Msg, img: HTMLImageElement) => load(m).then(dataUrl).then((s) => { img.src = s; });
@@ -28,7 +29,7 @@ export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, ju
   let x0 = 0, one = false; body.addEventListener('touchstart', (e) => { one = e.touches.length === 1; x0 = e.touches[0]!.clientX; }, { passive: true }); body.addEventListener('touchend', (e) => { const d = e.changedTouches[0]!.clientX - x0; if (one && Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
   const keys = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }; document.addEventListener('keydown', keys);
   const m = openModal(h('div', { class: 'pv' }, body, h('div', { class: 'pv-bar' }, prev, count, next), h('div', { class: 'club-row' }, all,
-    action('저장', async () => { const b = await load(now()); await saveFile(`photo-${now().ts}.${b.type.split('/')[1]!.replace('jpeg', 'jpg')}`, b); toast('사진을 저장했어요.'); }, 'btn--ghost btn--sm'),
+    action('저장', async () => { const b = await load(now()); await saveFile(mediaName(b.type || 'image/jpeg', now().ts), b); toast('사진을 저장했어요.'); }, 'btn--ghost btn--sm'),
     action('대화로 가기', async () => { m.close(); jump(now().id); }, 'btn--ghost btn--sm'))), { label: '사진', onClose: () => document.removeEventListener('keydown', keys) });
   draw();
 }

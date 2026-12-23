@@ -200,6 +200,13 @@ export function roomPage(id: string): Page {
     pics.set(m.id, b); retry();
     return b;
   };
+  /** 함께 보낸 사진: 두 장은 크게 나란히(둘 다 세로면 세로 칸), 세 장 이상은 큰 2×2, 다섯 장 이상은 네 칸과 '+남은 수'(누르면 이 묶음 모아 보기) */
+  const photoGroup = (c: MatrixClient, group: readonly Msg[]) => {
+    const tall = group.every((x) => (x.image?.h ?? 0) > (x.image?.w ?? 0)), shown = group.length > 4 ? group.slice(0, 4) : group;
+    const box = h('div', { class: `talk-imgs${group.length > 2 ? ' is-4' : ''}${tall ? ' is-tall' : ''}` }, ...shown.map((x) => picture(c, x)));
+    if (group.length > 4) box.append(h('button', { type: 'button', class: 'talk-imgs__more', 'aria-label': tr('사진 {0}장 모두 보기').replace('{0}', String(group.length)), onclick: () => void import('../talk/photo-view.ts').then((v) => v.openPhotos(c, group.filter((x) => !x.deleted && !isOnce(x)), group[0]!.id, jump, true), (e) => toast(message(e), 'err')) }, raw(`+${group.length - 3}`)));
+    return box;
+  };
   const fileBox = (c: MatrixClient, m: Msg) => {
     const b = actBtn('', '', async () => {
       const g = await import('../talk/guard/ui.ts'); await g.saveChecked(c, await c.media(m.file!.mxc), m.body, m.sender);
@@ -419,7 +426,7 @@ export function roomPage(id: string): Page {
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
       const ctx = ctxCard(room, m), special = contactBox(c, m) ?? docCard(c, room, m) ?? drawCard(c, room, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? liveCard(c, room, m) ?? splitCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? shopGiftCard(m, me) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const bot = special ? null : autoAnswer(bots, m);
-      const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? h('div', { class: `talk-imgs${group.length > 2 ? ' is-3' : ''}` }, ...group.map((x) => picture(c, x))) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, style: m.deleted ? undefined : talkStyle(readTalkLook(m.content?.[TALK_LOOK])), ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
+      const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? photoGroup(c, group) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, style: m.deleted ? undefined : talkStyle(readTalkLook(m.content?.[TALK_LOOK])), ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
         mine ? null : cont ? h('span', { class: 'talk-gap' }) : h('button', { class: 'talk-who1', type: 'button', disabled: picked ? true : undefined, 'aria-label': tr('{0} 프로필 보기').replace('{0}', name(m.sender)), onclick: () => openPerson(c, m.sender, r.members[m.sender]?.name ?? m.sender, r.members[m.sender]?.avatar) }, avatar(name(m.sender), r.members[m.sender]?.avatar, m.sender)),
