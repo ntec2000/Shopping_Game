@@ -50,10 +50,25 @@ try {
     $db->run('UPDATE kg_people SET agreed_ms = NULL WHERE uid IN (' . implode(',', array_fill(0, 20, '?')) . ')', array_slice($people, 2, 20));
     $check($s->mine($other)['ads'] === [], '내보내는 중에 50명 아래로 줄면 쉼');
     $check((new AdSlots($db, $noTarget, $mall))->mine($other)['ads'] === [], '스위치가 꺼지면 빈 목록');
+    $check($db->one('SELECT state FROM kg_ad_slots WHERE id = ?', [$a['id']])['state'] === 'targeted', '승인된 대상 광고는 approved가 아니라 targeted(옛 판에서 모두에게 보이지 않게)');
+    $db->run('UPDATE kg_people SET agreed_ms = 1 WHERE uid IN (' . implode(',', array_fill(0, 20, '?')) . ')', array_slice($people, 2, 20));
+    $db->run('UPDATE kg_ad_slots SET shown = 49 WHERE id = ?', [$a['id']]);
+    $two = [$s->mine($people[30])['ads'], $s->mine($people[31])['ads']];
+    $check(count($two[0]) === 1 && $two[1] === [] && (int) $db->one('SELECT shown FROM kg_ad_slots WHERE id = ?', [$a['id']])['shown'] === 50, '사람 수 한도는 조건부 UPDATE로: 49에서 두 사람이 와도 한 사람만');
+    $check(count($s->mine($people[30])['ads']) === 1, '오늘 이미 본 사람은 한도가 차도 다시 보인다(새로 세지 않음)');
+    $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@adtowner:test.invalid', $owner]);
+    $st = new Stats($db, $cfg, $mall); $mineAd = fn () => array_values(array_filter($st->report($owner, ['kind' => 'shop', 'days' => 7])['ads'], fn ($x) => $x['id'] === 'slot-' . $a['id']))[0] ?? null;
+    $r = $mineAd(); $check($r && $r['targeted'] && $r['show'] === null && $r['click'] === null && !$r['ended'], '대상 광고: 끝나기 전에는 노출·누름 수를 보이지 않음');
+    $check($code(fn () => $st->report($owner, ['kind' => 'ad', 'scope' => 'slot-' . $a['id'], 'days' => 7])) === 'NOT_FOUND', '대상 광고는 따로 된 통계(시간별·문의·주문)를 열지 않음');
+    $v = array_values(array_filter($s->board($owner, substr(Db::kstDay($db->nowMs()), 0, 7))['mine'], fn ($x) => $x['id'] === $a['id']))[0];
+    $check($v['shown'] === null, '내 신청 목록의 보인 수도 끝나기 전에는 없음');
+    $check($code(fn () => $s->book($owner, ['day' => $tomorrow, 'title' => '', 'target' => ['sex' => 'm']])) === 'BAD_AD', '제목을 비우면 대상 인원보다 먼저 BAD_AD(인원을 알아내는 데 쓰지 못함)');
+    $db->run('UPDATE kg_rate_limits SET hits = 30 WHERE user_id = ? AND window_start = UTC_DATE()', ['ar:' . substr(hash('sha256', $owner), 0, 33)]);
+    $check($code(fn () => $s->book($owner, ['day' => $tomorrow, 'title' => '또', 'target' => ['sex' => 'm']])) === 'RATE_LIMITED', '대상 신청도 어림 인원 보기와 같은 하루 30번');
 } finally {
     $db->run('DELETE FROM kg_ad_slots WHERE shop_id = ?', [$shop]); $db->run('DELETE FROM kg_mall_shops WHERE id = ?', [$shop]);
     if ($people) $db->run('DELETE FROM kg_people WHERE uid IN (' . implode(',', array_fill(0, count($people), '?')) . ')', $people);
-    $db->run("DELETE FROM kg_matrix_accounts WHERE matrix_user_id IN ('@adtboss:test.invalid', '@adtf:test.invalid')"); @unlink($admins);
+    $db->run("DELETE FROM kg_matrix_accounts WHERE matrix_user_id IN ('@adtboss:test.invalid', '@adtf:test.invalid', '@adtowner:test.invalid')"); @unlink($admins);
 }
 echo "adtarget: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

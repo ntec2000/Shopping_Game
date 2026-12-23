@@ -17,6 +17,8 @@ final class AdSlots
     public const AGES = ['20', '30', '40', '50', '60+'];
     /** 이보다 적은 대상은 신청·승인·내보내기를 하지 않는다(문의한 손님이 누구인지 좁혀지지 않게) */
     public const MIN_REACH = 50;
+    /** 승인된 자리. 대상을 고른 광고는 'targeted'로 둬서, 옛 판으로 되돌려도 모두에게 보이지 않는다 */
+    private const LIVE = "('approved','targeted')";
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Mall $mall) {}
 
@@ -24,7 +26,7 @@ final class AdSlots
     public function board(string $uid, mixed $month): array
     {
         $shop = $this->shop($uid); [$from, $to] = self::month($month);
-        $taken = []; foreach ($this->db->all("SELECT day, COUNT(*) n FROM kg_ad_slots WHERE state = 'approved' AND day >= ? AND day < ? GROUP BY day", [$from, $to]) as $r) $taken[$r['day']] = (int) $r['n'];
+        $taken = []; foreach ($this->db->all("SELECT day, COUNT(*) n FROM kg_ad_slots WHERE state IN " . self::LIVE . " AND day >= ? AND day < ? GROUP BY day", [$from, $to]) as $r) $taken[$r['day']] = (int) $r['n'];
         return ['month' => substr($from, 0, 7), 'perDay' => self::PER_DAY, 'taken' => $taken, 'mine' => array_map(self::view(...), $this->db->all('SELECT * FROM kg_ad_slots WHERE shop_id = ? AND day >= ? AND day < ? ORDER BY day', [$shop, $from, $to]))];
     }
     public function book(string $uid, array $b): array
@@ -33,15 +35,16 @@ final class AdSlots
         $day = is_string($b['day'] ?? null) && preg_match('/^20\d{2}-\d{2}-\d{2}$/D', $b['day']) && checkdate((int) substr($b['day'], 5, 2), (int) substr($b['day'], 8, 2), (int) substr($b['day'], 0, 4)) ? $b['day'] : throw ApiError::badRequest('BAD_DAY', '날짜를 골라 주세요');
         if ($day <= $today || $day > date('Y-m-d', strtotime("$today +60 days"))) throw ApiError::badRequest('BAD_DAY', '내일부터 60일 안의 날을 골라 주세요');
         $title = self::text($b['title'] ?? null, 40); $body = self::text($b['body'] ?? null, 80); $target = $this->targetOn($b['target'] ?? null);
-        if ($target && $this->reachOf($target) < self::MIN_REACH) throw ApiError::badRequest('FEW', '대상이 50명보다 적어요. 범위를 넓혀 주세요');
         if ($title === '') throw ApiError::badRequest('BAD_AD', '광고 제목을 적어 주세요');
         if (Campaigns::sensitive("$title $body")) throw ApiError::badRequest('SENSITIVE', '광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
         $this->db->one('SELECT id FROM kg_mall_shops WHERE id = ? FOR UPDATE', [$shop]);
-        $live = "state IN ('pending','approved')";
+        $live = "state IN ('pending','approved','targeted')";
         if ($this->db->one("SELECT 1 FROM kg_ad_slots WHERE shop_id = ? AND day = ? AND $live", [$shop, $day])) throw ApiError::conflict('SAME_DAY', '이 날에는 이미 신청했어요');
         $m = substr($day, 0, 7) . '-01';
         if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE shop_id = ? AND day >= ? AND day < ? AND $live", [$shop, $m, date('Y-m-d', strtotime("$m +1 month"))])['n'] >= 4) throw ApiError::conflict('MONTH_LIMIT', '한 달에 4번까지 신청할 수 있어요');
-        if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state = 'approved'", [$day])['n'] >= self::PER_DAY) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
+        if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state IN " . self::LIVE, [$day])['n'] >= self::PER_DAY) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
+        // 대상 인원은 맨 뒤에, 미리 보기와 같은 하루 30번 안에서만 답한다(다른 오류와 견줘 인원을 알아내지 못하게)
+        if ($target) { $this->ask($uid); if ($this->reachOf($target) < self::MIN_REACH) throw ApiError::badRequest('FEW', '대상이 50명보다 적어요. 범위를 넓혀 주세요'); }
         $id = bin2hex(random_bytes(16));
         $this->db->run("INSERT INTO kg_ad_slots (id, shop_id, day, title, body, state, created_at" . ($target ? ', target' : '') . ") VALUES (?, ?, ?, ?, ?, 'pending', NOW(3)" . ($target ? ', ?' : '') . ')', [$id, $shop, $day, $title, $body, ...($target ? [json_encode($target, JSON_UNESCAPED_UNICODE)] : [])]);
         return self::view($this->db->one('SELECT * FROM kg_ad_slots WHERE id = ?', [$id]));
@@ -50,7 +53,7 @@ final class AdSlots
     public function cancel(string $uid, string $id): array
     {
         $shop = $this->shop($uid);
-        if (!$this->db->run("UPDATE kg_ad_slots SET state = 'canceled' WHERE id = ? AND shop_id = ? AND state IN ('pending','approved') AND day > ?", [$id, $shop, Db::kstDay($this->db->nowMs())])->rowCount()) throw ApiError::notFound();
+        if (!$this->db->run("UPDATE kg_ad_slots SET state = 'canceled' WHERE id = ? AND shop_id = ? AND state IN ('pending','approved','targeted') AND day > ?", [$id, $shop, Db::kstDay($this->db->nowMs())])->rowCount()) throw ApiError::notFound();
         return ['ok' => true];
     }
     /** 관리자: 기다리는 신청 */
@@ -58,15 +61,16 @@ final class AdSlots
     {
         $this->on(); $this->mall->admin($uid);
         return ['slots' => array_map(fn ($r) => self::view($r) + ['shopName' => (string) $r['name'], 'taken' => (int) $r['taken']], $this->db->all("SELECT a.*, JSON_UNQUOTE(JSON_EXTRACT(s.data, '$.name')) name,
-            (SELECT COUNT(*) FROM kg_ad_slots b WHERE b.day = a.day AND b.state = 'approved') taken FROM kg_ad_slots a JOIN kg_mall_shops s ON s.id = a.shop_id WHERE a.state = 'pending' AND a.day > ? ORDER BY a.day, a.created_at LIMIT 100", [Db::kstDay($this->db->nowMs())]))];
+            (SELECT COUNT(*) FROM kg_ad_slots b WHERE b.day = a.day AND b.state IN " . self::LIVE . ") taken FROM kg_ad_slots a JOIN kg_mall_shops s ON s.id = a.shop_id WHERE a.state = 'pending' AND a.day > ? ORDER BY a.day, a.created_at LIMIT 100", [Db::kstDay($this->db->nowMs())]))];
     }
     public function decide(string $uid, string $id, bool $ok): array
     {
         $this->on(); $this->mall->admin($uid);
         $r = $this->db->one("SELECT * FROM kg_ad_slots WHERE id = ? AND state = 'pending' FOR UPDATE", [$id]) ?? throw ApiError::notFound();
-        if ($ok && ($t = self::targetOf($r)) && $this->reachOf($t) < self::MIN_REACH) throw ApiError::conflict('FEW', '대상이 50명보다 적어 승인할 수 없어요');
-        if ($ok && (int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state = 'approved' FOR UPDATE", [$r['day']])['n'] >= self::PER_DAY) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
-        $this->db->run('UPDATE kg_ad_slots SET state = ? WHERE id = ?', [$ok ? 'approved' : 'rejected', $id]);
+        $t = self::targetOf($r);
+        if ($ok && $t && $this->reachOf($t, true) < self::MIN_REACH) throw ApiError::conflict('FEW', '대상이 50명보다 적어 승인할 수 없어요');
+        if ($ok && (int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state IN " . self::LIVE . " FOR UPDATE", [$r['day']])['n'] >= self::PER_DAY) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
+        $this->db->run('UPDATE kg_ad_slots SET state = ? WHERE id = ?', [$ok ? ($t ? 'targeted' : 'approved') : 'rejected', $id]);
         return $this->pending($uid);
     }
     /** 오늘 보일 띠 광고(Ads::list가 맨 위 자리에 섞는다). 스위치가 꺼졌거나 표가 없으면 빈 목록 */
@@ -75,7 +79,8 @@ final class AdSlots
         if (!$cfg->get('features.adslots')) return [];
         // 대상을 고른 광고는 공개 목록(모두 같은 캐시)에 넣지 않는다. /v1/ads/mine에서 서버가 골라 준다
         $q = "SELECT id, shop_id, title, body FROM kg_ad_slots WHERE day = ? AND state = 'approved'%s ORDER BY created_at"; $d = [Db::kstDay($db->nowMs())];
-        try { $rows = $db->all(sprintf($q, ' AND target IS NULL'), $d); } catch (\PDOException) { try { $rows = $db->all(sprintf($q, ''), $d); } catch (\PDOException) { return []; } } // 0067 전이면 예전대로
+        try { $rows = $db->all(sprintf($q, ' AND target IS NULL'), $d); }
+        catch (\PDOException $e) { if (($e->errorInfo[0] ?? '') !== '42S22') return []; try { $rows = $db->all(sprintf($q, ''), $d); } catch (\PDOException) { return []; } } // 칸이 없을 때(0067 전)만 예전대로
         return array_map(fn ($r) => ['id' => 'slot-' . $r['id'], 'slot' => 'top', 'label' => '광고', 'title' => $r['title'], 'body' => $r['body'], 'href' => '#/mall?shop=' . $r['shop_id'], 'cta' => '가게 보기', 'tone' => 'mint'], $rows);
     }
 
@@ -83,8 +88,7 @@ final class AdSlots
     public function reach(string $uid, array $q): array
     {
         $this->shop($uid); $t = $this->targetOn(['sex' => $q['sex'] ?? null, 'ages' => self::list($q['ages'] ?? ''), 'regions' => self::list($q['regions'] ?? '')]) ?? [];
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = 'ar:' . substr(hash('sha256', $uid), 0, 33)]);
-        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > 30) throw new ApiError(429, 'RATE_LIMITED', '오늘은 더 볼 수 없어요. 내일 다시 봐 주세요', 3_600_000);
+        $this->ask($uid);
         $n = self::rough($this->reachOf($t)); return ['about' => $n, 'few' => $n === null];
     }
 
@@ -97,11 +101,14 @@ final class AdSlots
         $p = $this->db->one('SELECT sex, born, region FROM kg_people WHERE uid = ? AND agreed_ms IS NOT NULL AND born IS NOT NULL AND born <= ?', [$uid, $year - 20]);
         if (!$p) return ['ads' => []];
         $stats = new Stats($this->db, $this->cfg, $this->mall); $out = [];
-        foreach ($this->db->all("SELECT * FROM kg_ad_slots WHERE day = ? AND state = 'approved' AND target IS NOT NULL ORDER BY created_at", [Db::kstDay($this->db->nowMs())]) as $r) {
+        foreach ($this->db->all("SELECT * FROM kg_ad_slots WHERE day = ? AND state = 'targeted' AND target IS NOT NULL ORDER BY created_at", [Db::kstDay($this->db->nowMs())]) as $r) {
             $t = self::targetOf($r); if (!$t || !self::fits($t, $p, $year)) continue;
-            if (isset($t['cap']) && (int) $r['shown'] >= $t['cap']) continue;
-            if ($this->reachOf($t) < self::MIN_REACH) continue; // shortcut: 요청마다 센다(하루 3자리라 많지 않다). 회원이 많아지면 하루 한 번 센 값을 둔다
-            if ($stats->firstToday($uid, 'slot-' . $r['id'])) $this->db->run('UPDATE kg_ad_slots SET shown = shown + 1 WHERE id = ?', [$r['id']]);
+            if ($this->reachOf($t, true) < self::MIN_REACH) continue; // 내보낼 때는 지금 수로 확인하되 가게에는 알리지 않는다. shortcut: 요청마다 센다(하루 3자리라 많지 않다). 회원이 많아지면 하루 한 번 센 값을 둔다
+            // 오늘 처음 보는 사람만 센다. 한도는 UPDATE 조건으로 지켜 동시에 와도 넘지 않는다
+            if (!$stats->seenToday($uid, 'slot-' . $r['id'])) {
+                if (!$this->db->run('UPDATE kg_ad_slots SET shown = shown + 1 WHERE id = ? AND shown < ?', [$r['id'], (int) ($t['cap'] ?? 4_000_000_000)])->rowCount()) continue;
+                $stats->firstToday($uid, 'slot-' . $r['id']);
+            }
             $out[] = ['id' => 'slot-' . $r['id'], 'slot' => 'top', 'label' => '광고', 'title' => $r['title'], 'body' => $r['body'], 'href' => '#/mall?shop=' . $r['shop_id'], 'cta' => '가게 보기', 'tone' => 'mint', 'why' => '내 정보에 맞춘 광고'];
         }
         return ['ads' => $out];
@@ -129,7 +136,22 @@ final class AdSlots
             && (!isset($t['ages']) || in_array(Stats::age($year - (int) $p['born']), $t['ages'], true));
     }
     /** 대상에 드는 동의한 성인 수. 태어난 해만 알아서 올해 - 태어난 해 ≥ 20인 사람만(만 19세 미만이 섞이지 않게) */
-    private function reachOf(array $t): int
+    /** 대상 인원. 가게에 답할 때는 그날 처음 센 값을 쓴다(하루 사이 늘고 준 것을 견줘 한 사람을 알아내지 못하게). $fresh는 승인·내보내기용 */
+    private function reachOf(array $t, bool $fresh = false): int
+    {
+        $day = Db::kstDay($this->db->nowMs()); unset($t['cap']); ksort($t); $k = hash('sha256', json_encode($t));
+        if (!$fresh && ($n = $this->db->one('SELECT n FROM kg_ad_reach WHERE day = ? AND k = ?', [$day, $k]))) return (int) $n['n'];
+        $n = $this->countReach($t);
+        if (!$fresh) { $this->db->run('DELETE FROM kg_ad_reach WHERE day < ?', [$day]); $this->db->run('INSERT IGNORE INTO kg_ad_reach (day, k, n) VALUES (?, ?, ?)', [$day, $k, $n]); }
+        return $n;
+    }
+    /** 하루 30번: 어림 인원 보기와 대상 신청을 함께 센다 */
+    private function ask(string $uid): void
+    {
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = 'ar:' . substr(hash('sha256', $uid), 0, 33)]);
+        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > 30) throw new ApiError(429, 'RATE_LIMITED', '오늘은 더 볼 수 없어요. 내일 다시 봐 주세요', 3_600_000);
+    }
+    private function countReach(array $t): int
     {
         $y = (int) substr(Db::kstDay($this->db->nowMs()), 0, 4); $w = ['agreed_ms IS NOT NULL', 'born IS NOT NULL', 'born <= ?']; $a = [$y - 20];
         if (isset($t['sex'])) { $w[] = 'sex = ?'; $a[] = $t['sex']; }
@@ -149,5 +171,5 @@ final class AdSlots
         return ["$m-01", date('Y-m-d', strtotime("$m-01 +1 month"))];
     }
     private static function text(mixed $v, int $max): string { return is_string($v) ? mb_substr(trim(preg_replace('/\s+/u', ' ', $v) ?? ''), 0, $max) : ''; }
-    private static function view(array $r): array { $t = self::targetOf($r); return ['id' => $r['id'], 'day' => $r['day'], 'title' => $r['title'], 'body' => $r['body'], 'state' => $r['state'], 'target' => $t, 'shown' => $t ? self::rough((int) ($r['shown'] ?? 0)) : null]; }
+    private static function view(array $r): array { $t = self::targetOf($r); return ['id' => $r['id'], 'day' => $r['day'], 'title' => $r['title'], 'body' => $r['body'], 'state' => $r['state'], 'target' => $t, 'shown' => $t && $r['day'] < gmdate('Y-m-d', time() + 32400) ? self::rough((int) ($r['shown'] ?? 0)) : null, 'ended' => $r['day'] < gmdate('Y-m-d', time() + 32400)]; } // 대상 광고의 보인 수는 끝난 뒤 어림수로만(적으면 null = 적음)
 }

@@ -4,3 +4,10 @@
 ALTER TABLE kg_ad_slots
   ADD COLUMN IF NOT EXISTS target JSON NULL,
   ADD COLUMN IF NOT EXISTS shown INT UNSIGNED NOT NULL DEFAULT 0;
+-- 대상 인원은 하루 한 번 센 값을 가게에 보인다(하루 사이 1명 늘고 준 것을 견줘 한 사람을 알아내지 못하게). k는 대상 조건의 해시라 개인정보가 없다
+CREATE TABLE IF NOT EXISTS kg_ad_reach (
+  day DATE NOT NULL,
+  k   CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  n   INT UNSIGNED NOT NULL,
+  PRIMARY KEY (day, k)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

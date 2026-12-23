@@ -107,7 +107,10 @@ final class Stats
     public static function age(int $years): string { return $years >= 60 ? '60+' : ($years < 20 ? '10' : (string) (intdiv($years, 10) * 10)); }
 
     /** 오늘 처음이면 참(광고 대상 사람 수 세기). 날마다 바뀌는 소금 값만 남고 이틀 안에 지워진다 */
-    public function firstToday(string $uid, string $what): bool { return $this->first(Db::kstDay($this->db->nowMs()), $uid, substr(hash('sha256', "adt|$what", true), 0, 16)); }
+    public function firstToday(string $uid, string $what): bool { return $this->first(Db::kstDay($this->db->nowMs()), $uid, self::adt($what)); }
+    /** 오늘 이미 센 사람인지 보기만 한다(새로 적지 않는다) */
+    public function seenToday(string $uid, string $what): bool { $d = Db::kstDay($this->db->nowMs()); return (bool) $this->db->one('SELECT 1 FROM kg_stat_seen WHERE span = ? AND who = ? AND k = ?', [$d, $this->who($d, $uid), self::adt($what)]); }
+    private static function adt(string $what): string { return substr(hash('sha256', "adt|$what", true), 0, 16); }
     private function first(string $span, string $uid, string $key): bool
     {
         return $this->db->run('INSERT IGNORE INTO kg_stat_seen (span, who, k) VALUES (?, ?, ?)', [$span, $this->who($span, $uid), $key])->rowCount() === 1;
@@ -159,6 +162,7 @@ final class Stats
         if ($owner === null || $owner === $uid) return;
         $now = $this->db->nowMs(); $spans = array_filter([Db::kstDay($now), Db::kstDay($now - self::DAY)], fn ($s) => $this->salt($s) !== null);
         foreach ($this->ads($owner) as $ad) {
+            if ($ad['targeted']) continue; // 대상 광고는 문의·주문을 이어 세지 않는다(맞춰 보면 손님의 성별·나이대·지역이 드러난다)
             foreach ($spans as $s) {
                 if (!$this->db->one('SELECT 1 FROM kg_stat_seen WHERE span = ? AND who = ? AND k = ?', [$s, $this->who($s, $uid), self::key('ad', $ad['id'], 'click|')])) continue;
                 $this->hit($uid, 'ad', $ad['id'], $what);
@@ -175,15 +179,15 @@ final class Stats
         $shop = $this->db->one('SELECT id FROM kg_mall_shops WHERE owner_id = ?', [$owner])['id'] ?? null;
         if ($shop === null) return [];
         return [
-            ...array_map(fn ($r) => ['id' => 'c-' . substr($r['id'], 0, 30), 'title' => $r['title'], 'state' => $r['state']], $this->db->all("SELECT id, title, state FROM kg_campaigns WHERE shop = ? AND state IN ('active','paused') ORDER BY id LIMIT 100", [$shop])),
-            ...array_map(fn ($r) => ['id' => 'slot-' . $r['id'], 'title' => $r['title'], 'state' => $r['day']], $this->db->all("SELECT id, title, day FROM kg_ad_slots WHERE shop_id = ? AND state = 'approved' ORDER BY day DESC LIMIT 60", [$shop])),
+            ...array_map(fn ($r) => ['id' => 'c-' . substr($r['id'], 0, 30), 'title' => $r['title'], 'state' => $r['state'], 'targeted' => false], $this->db->all("SELECT id, title, state FROM kg_campaigns WHERE shop = ? AND state IN ('active','paused') ORDER BY id LIMIT 100", [$shop])),
+            ...array_map(fn ($r) => ['id' => 'slot-' . $r['id'], 'title' => $r['title'], 'state' => $r['day'], 'targeted' => $r['state'] === 'targeted'], $this->db->all("SELECT id, title, day, state FROM kg_ad_slots WHERE shop_id = ? AND state IN ('approved','targeted') ORDER BY day DESC LIMIT 60", [$shop])),
         ];
     }
     /** 광고 번호로 그 가게(owner_id, data). $live면 지금 나가는 광고만 */
     private function adShop(string $ad, bool $live = false): ?array
     {
         if (preg_match('/^c-([a-f0-9]{30})$/D', $ad, $m)) return $this->db->one("SELECT s.owner_id, s.data FROM kg_campaigns c JOIN kg_mall_shops s ON s.id = c.shop AND s.status = 'APPROVED' WHERE c.id LIKE ?" . ($live ? " AND c.state = 'active'" : '') . ' LIMIT 1', [$m[1] . '%']);
-        if (preg_match('/^slot-([a-f0-9]{32})$/D', $ad, $m)) return $this->db->one("SELECT s.owner_id, s.data FROM kg_ad_slots a JOIN kg_mall_shops s ON s.id = a.shop_id AND s.status = 'APPROVED' WHERE a.id = ? AND a.state = 'approved'" . ($live ? ' AND a.day = ?' : ''), $live ? [$m[1], Db::kstDay($this->db->nowMs())] : [$m[1]]);
+        if (preg_match('/^slot-([a-f0-9]{32})$/D', $ad, $m)) return $this->db->one("SELECT s.owner_id, s.data FROM kg_ad_slots a JOIN kg_mall_shops s ON s.id = a.shop_id AND s.status = 'APPROVED' WHERE a.id = ? AND a.state IN ('approved','targeted')" . ($live ? ' AND a.day = ?' : ''), $live ? [$m[1], Db::kstDay($this->db->nowMs())] : [$m[1]]);
         return null;
     }
 
@@ -227,7 +231,9 @@ final class Stats
             case 'story': return $me; // 언제나 내 스토리만
             case 'shop': return $this->db->one("SELECT id FROM kg_mall_shops WHERE owner_id = ? AND status <> 'REJECTED'", [$uid])['id'] ?? throw ApiError::notFound('내 가게가 아직 없어요');
             case 'tshop': if (!$this->db->one("SELECT 1 FROM kg_talk_shops WHERE id = ? AND owner_id = ? AND room <> CONCAT('closed-', id)", [$scope, $uid])) throw ApiError::notFound(); return $scope;
-            case 'ad': if (($this->adShop($scope)['owner_id'] ?? null) !== $uid) throw ApiError::notFound(); return $scope;
+            case 'ad': if (($this->adShop($scope)['owner_id'] ?? null) !== $uid) throw ApiError::notFound();
+                if (preg_match('/^slot-([a-f0-9]{32})$/D', $scope, $m) && $this->db->one("SELECT 1 FROM kg_ad_slots WHERE id = ? AND state = 'targeted'", [$m[1]])) throw ApiError::notFound('대상을 고른 광고는 끝난 뒤 내 광고 목록에서 어림수로 보여요');
+                return $scope;
             case 'board': $this->board($uid, $me, $scope); return $scope;
         }
         throw self::bad();
@@ -319,7 +325,9 @@ final class Stats
     {
         return array_map(function ($ad) use ($from, $to) {
             $n = array_column($this->db->all("SELECT what, SUM(n) n FROM kg_stat_n WHERE sc = ? AND what IN ('show','click') AND day >= ? AND day < ? GROUP BY what", [self::sc('ad', $ad['id']), $from, $to]), 'n', 'what');
-            return $ad + ['show' => (int) ($n['show'] ?? 0), 'click' => (int) ($n['click'] ?? 0)];
+            if (!$ad['targeted']) return $ad + ['show' => (int) ($n['show'] ?? 0), 'click' => (int) ($n['click'] ?? 0)];
+            $end = $ad['state'] < $to; // 대상 광고: 끝난 뒤 어림수로만, 50 아래는 null(적음)
+            return $ad + ['show' => $end ? AdSlots::rough((int) ($n['show'] ?? 0)) : null, 'click' => $end ? AdSlots::rough((int) ($n['click'] ?? 0)) : null, 'ended' => $end];
         }, $this->ads($uid));
     }
 
