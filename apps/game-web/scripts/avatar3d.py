@@ -1,95 +1,157 @@
-# 3D 아바타 자료 만들기: CC0 MakeHuman 몸·머리·옷 → public/avatar3d/
-# 쓰는 법: python3 scripts/avatar3d.py <vrm-avatar-maker 폴더> <makehuman 폴더>   (고를 것을 늘릴 때만 실행)
-# 몸·옷 자료: github.com/ffunch/vrm-avatar-maker 의 web/assets (모두 CC0), 얼굴 모양: MakeHuman targets (CC0)
-# .bin 은 gzip으로 묶은 숫자 자료다. 서버 설정이 필요 없게 이름만 .bin 으로 둔다.
-import gzip, io, json, os, re, struct, sys
+#!/usr/bin/env python3
+"""VRoid 공식 견본(CC0)에서 아바타 부품만 골라 public/avatar3d 로 줄인다.
+쓰는 법: python3 -I scripts/avatar3d.py <vrm 폴더> <살 그림 폴더(f.png, m.png)> <나갈 폴더>
+자료: github.com/madjin/vrm-samples 의 vroid/beta. 파일 안 이용 조건이 모두 CC0(누구나, 상업용 가능)."""
+import io, json, struct, sys
+from pathlib import Path
 import numpy as np
 from PIL import Image
-SRC, MH = os.path.join(sys.argv[1], 'web/assets'), os.path.join(sys.argv[2], 'makehuman/data/targets')
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'avatar3d')
-Q = 1 / 8000  # 얼굴 모양 숫자 한 칸 (데시미터)
-os.makedirs(OUT, exist_ok=True)
 
-# 고를 것. 뒤의 글자: t=색을 바꿀 수 있음(밝기만 남긴 그림), c=그림 그대로
-HAIR = ['short01', 'short02', 'short03', 'short04', 'culturalibre_hair_05', 'cortu_short_messy_hair', 'afro01', 'cortu_strawberry_cloud_hair', 'cortu_shaggy_green_hair', 'bob01', 'bob02', 'toigo_blunt_bob', 'toigo_blunt_bob_with_bangs', 'toigo_curled_under_bob', 'toigo_curled_under_bob_with_bangs', 'toigo_inverted_bob_with_bangs', 'cortu_straight_bangs', 'faydaen_hair_1', 'long01', 'ponytail01', 'braid01']
-TINT = HAIR + [f'eyebrow{i:03}' for i in range(1, 13)] + ['eyelashes01', 'beard_goatee', 'beard_short', 'rehmanpolanski_moustache_viking',
-  'fedora01', 'aethelraed_unraed_cloche_hat', 'elvs_crude_t-shirt_male', 'toigo_basic_tucked_t-shirt', 'namuhekam_male_polo_shirt', 'toigo_fisherman_sweater', 'toigo_shift_dress', 'toigo_wool_pants', 'cortu_cargo_pants', 'toigo_ankle_boots_male', 'toigo_mj_cloth_shoes']
-KEEP = ['low-poly', 'teeth_front', 'tongue01', 'spamrakuen_tbm_glasses_frames_01', 'spamrakuen_sagerfrogs_glasses_01', 'spamrakuen_sagerfrogs_glasses_02', 'spamrakuen_sagerfrogs_glasses_03', 'toigo_round_glasses_leopard', 'joepal_xmas_cap',
-  'male_casualsuit01', 'male_casualsuit03', 'male_casualsuit05', 'male_elegantsuit01', 'female_elegantsuit01', 'female_sportsuit01', 'male_worksuit01', 'cortu_jeans_shorts', 'toigo_long_full_skirt', 'toigo_camisole_dress_with_full_skirt', 'shoes01', 'shoes04', 'shoes05']
+SRC, SKIN, OUT = map(Path, sys.argv[1:4])
+B = {'Hips': 'pelvis', 'Spine': 'spine_01', 'Chest': 'spine_02', 'UpperChest': 'spine_03', 'Neck': 'neck_01', 'Head': 'head', 'Shoulder': 'clavicle', 'UpperArm': 'upperarm', 'LowerArm': 'lowerarm', 'Hand': 'hand',
+     'UpperLeg': 'thigh', 'LowerLeg': 'calf', 'Foot': 'foot', 'ToeBase': 'ball', 'FaceEye': 'eye', **{a + str(i): f'{b}_0{i}' for a, b in [('Thumb', 'thumb'), ('Index', 'index'), ('Middle', 'middle'), ('Ring', 'ring'), ('Little', 'pinky')] for i in (1, 2, 3)}}
+KEEP = ['MTH_Fun', 'MTH_Joy', 'MTH_Sorrow', 'MTH_Surprised', 'MTH_A', 'MTH_I', 'MTH_U', 'MTH_E', 'MTH_O', 'EYE_Close_R', 'EYE_Close_L', 'EYE_Joy_R', 'EYE_Joy_L', 'EYE_Fun', 'EYE_Surprised', 'BRW_Fun', 'BRW_Joy', 'BRW_Sorrow', 'BRW_Angry', 'BRW_Surprised']
 
-# 얼굴 막대: 이름 → (빼기 쪽, 더하기 쪽). 'L/' 은 왼쪽·오른쪽을 함께
-MOD = {
-  'round': ([], ['head/head-round']), 'oval': ([], ['head/head-oval']), 'square': ([], ['head/head-square']), 'rect': ([], ['head/head-rectangular']),
-  'tri': ([], ['head/head-triangular']), 'heart': ([], ['head/head-invertedtriangular']), 'diamond': ([], ['head/head-diamond']),
-  'faceW': (['head/head-scale-horiz-decr'], ['head/head-scale-horiz-incr']), 'faceH': (['head/head-scale-vert-decr'], ['head/head-scale-vert-incr']), 'fat': (['head/head-fat-decr'], ['head/head-fat-incr']),
-  'chinW': (['chin/chin-width-decr'], ['chin/chin-width-incr']), 'chinH': (['chin/chin-height-decr'], ['chin/chin-height-incr']), 'chinZ': (['chin/chin-prominent-decr'], ['chin/chin-prominent-incr']), 'chinV': ([], ['chin/chin-triangle']), 'jaw': (['chin/chin-bones-decr'], ['chin/chin-bones-incr']),
-  'bone': (['cheek/L-cheek-bones-decr'], ['cheek/L-cheek-bones-incr']), 'cheek': (['cheek/L-cheek-volume-decr'], ['cheek/L-cheek-volume-incr']), 'brow': (['forehead/forehead-scale-vert-decr'], ['forehead/forehead-scale-vert-incr']),
-  'eyeS': (['eyes/L-eye-scale-decr'], ['eyes/L-eye-scale-incr']), 'eyeH': (['eyes/L-eye-height1-decr', 'eyes/L-eye-height2-decr', 'eyes/L-eye-height3-decr'], ['eyes/L-eye-height1-incr', 'eyes/L-eye-height2-incr', 'eyes/L-eye-height3-incr']),
-  'gap': (['eyes/L-eye-trans-in'], ['eyes/L-eye-trans-out']), 'eyeY': (['eyes/L-eye-trans-down'], ['eyes/L-eye-trans-up']), 'tilt': (['eyes/L-eye-corner2-down'], ['eyes/L-eye-corner2-up']), 'inner': (['eyes/L-eye-corner1-down'], ['eyes/L-eye-corner1-up']),
-  'fold': (['eyes/L-eye-eyefold-down'], ['eyes/L-eye-eyefold-up']), 'mono': (['eyes/L-eye-eyefold-concave'], ['eyes/L-eye-eyefold-convex']), 'epi': (['eyes/L-eye-epicanthus-out'], ['eyes/L-eye-epicanthus-in']), 'bag': (['eyes/L-eye-bag-decr'], ['eyes/L-eye-bag-incr']),
-  'noseS': (['nose/nose-volume-decr'], ['nose/nose-volume-incr']), 'noseW': (['nose/nose-scale-horiz-decr'], ['nose/nose-scale-horiz-incr']), 'noseH': (['nose/nose-scale-vert-decr'], ['nose/nose-scale-vert-incr']), 'noseZ': (['nose/nose-scale-depth-decr'], ['nose/nose-scale-depth-incr']), 'hump': (['nose/nose-hump-decr'], ['nose/nose-hump-incr']), 'tip': (['nose/nose-point-down'], ['nose/nose-point-up']), 'tipW': (['nose/nose-point-width-decr'], ['nose/nose-point-width-incr']), 'wing': (['nose/nose-flaring-decr'], ['nose/nose-flaring-incr']), 'bridge': (['nose/nose-width1-decr', 'nose/nose-width2-decr'], ['nose/nose-width1-incr', 'nose/nose-width2-incr']),
-  'mouthW': (['mouth/mouth-scale-horiz-decr'], ['mouth/mouth-scale-horiz-incr']), 'mouthY': (['mouth/mouth-trans-down'], ['mouth/mouth-trans-up']), 'lips': (['mouth/mouth-upperlip-volume-decr', 'mouth/mouth-lowerlip-volume-decr', 'mouth/mouth-upperlip-height-decr', 'mouth/mouth-lowerlip-height-decr'], ['mouth/mouth-upperlip-volume-incr', 'mouth/mouth-lowerlip-volume-incr', 'mouth/mouth-upperlip-height-incr', 'mouth/mouth-lowerlip-height-incr']), 'corner': (['mouth/mouth-angles-down'], ['mouth/mouth-angles-up']), 'laugh': (['mouth/mouth-laugh-lines-out'], ['mouth/mouth-laugh-lines-in']),
-  'earS': (['ears/L-ear-scale-decr'], ['ears/L-ear-scale-incr']), 'earW': (['ears/L-ear-wing-decr'], ['ears/L-ear-wing-incr']), 'neck': (['neck/neck-scale-horiz-decr'], ['neck/neck-scale-horiz-incr']), 'double': (['neck/neck-double-decr'], ['neck/neck-double-incr']),
-}
 
-def pack(name, blob):
-  with open(os.path.join(OUT, name), 'wb') as raw, gzip.GzipFile(filename='', mode='wb', compresslevel=9, fileobj=raw, mtime=0) as h: h.write(blob)
-def read_target(p):
-  return [(int(a), float(x), float(y), float(z)) for a, x, y, z in (l.split() for l in open(p) if l.strip() and l[0] != '#')]
-def join(files):
-  acc = {}
-  for f in files:
-    for g in ([f.replace('L-', 'l-'), f.replace('L-', 'r-')] if '/L-' in f else [f]):
-      for v, *d in read_target(os.path.join(MH, g + '.target')): acc[v] = [a + b for a, b in zip(acc.get(v, [0, 0, 0]), d)]
-  return sorted((v, *d) for v, d in acc.items())
+class Vrm:
+    def __init__(s, name):
+        b = (SRC / f'{name}.vrm').read_bytes(); k = struct.unpack('<I', b[12:16])[0]; s.j = json.loads(b[20:20 + k]); s.b = b[28 + k:]
+        assert s.j['extensions']['VRM']['meta']['licenseName'] == 'CC0', name
+        n = s.j['nodes']; up = {c: i for i, x in enumerate(n) for c in x.get('children', [])}; s.at = np.zeros((len(n), 3)); s.bone = []
+        for i, x in enumerate(n):
+            p, k = np.zeros(3), i
+            while k is not None: p += n[k].get('translation', [0, 0, 0]); k = up.get(k)
+            s.at[i] = p * [-1, 1, -1]
+        s.name = [s.short(x['name']) for x in n]; s.up = up
+        for i in range(len(n)):
+            k = i
+            while k is not None and not s.name[k]: k = up.get(k)
+            s.bone.append(s.name[k] if k is not None else 'pelvis')
 
-J = lambda n: json.load(open(os.path.join(SRC, n)))
-info = {'q': Q}
-for n in ('base', 'macros', 'faces', 'rig'):
-  d = J(n + '.json')
-  if n == 'macros': info['macro'] = {'targets': list(d['targets']), 'layout': d['layout'], 'more': d['more']['layout'], 'parts': {k: v['parts'] for k, v in d['macro']['macrotargets'].items()}}
-  elif n == 'faces': info['faces'] = {'targets': list(d['targets']), 'layout': d['layout']}
-  elif n == 'rig': info['rig'] = {'bones': d['bones'], 'cubes': d['cubes'], 'layout': d['layout']}
-  else: info['base'] = {'n': d['vertexCount'], 'layout': d['layout']}
-for a, b in (('base', 'base'), ('macros', 'macros'), ('macros-more', 'more'), ('faces', 'faces'), ('skin', 'skin')):
-  with open(f'{SRC}/{a}.bin.gz', 'rb') as f, open(f'{OUT}/{b}.bin', 'wb') as o: o.write(f.read())
+    @staticmethod
+    def short(n):
+        p = n.split('_')
+        if n.startswith(('J_Bip_', 'J_Adj_')) and len(p) == 4 and p[3] in B: return B[p[3]] + ('' if p[2] == 'C' else '_' + p[2].lower())
 
-blob, layout = bytearray(), {}
-def chunk(name, kind, vals, flag):
-  blob.extend(b'\0' * (-len(blob) % 4)); layout[name] = [len(blob), len(vals), kind, flag]
-  d = struct.pack(f'<{len(vals)}{kind}', *vals); blob.extend(d[0::2] + d[1::2])
-for k, sides in MOD.items():
-  for s, files in zip('-+', sides):
-    rows = join(files)
-    if not rows: continue
-    chunk(k + s + ':g', 'H', [b - a for a, b in zip([-1] + [r[0] for r in rows], [r[0] for r in rows])], 'planes')
-    chunk(k + s + ':d', 'h', [max(-32767, min(32767, round(r[1 + c] / Q))) for c in range(3) for r in rows], 'xyz')
-pack('shape.bin', bytes(blob)); info['shape'] = {'keys': list(MOD), 'layout': layout}
+    def acc(s, i):
+        a = s.j['accessors'][i]; v = s.j['bufferViews'][a['bufferView']]; t = {5126: 'f4', 5123: 'u2', 5125: 'u4', 5121: 'u1'}[a['componentType']]; c = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        return np.frombuffer(s.b, t, a['count'] * c, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, c)
 
-def tex(src, dst, size, tint=False, q=82, skin=False, soft=1):
-  im = Image.open(src).convert('RGB') if skin else Image.open(src)
-  if skin:  # 옷에 늘 가려지는 몸통 그림은 단색에 가깝게 뭉갠다 (얼굴·손만 자세히)
-    n = im.width / 1000; box = tuple(round(v * n) for v in (0, 0, 625, 850)); im.paste(im.crop(box).resize((3, 3), Image.BOX).resize((box[2], box[3]), Image.BICUBIC), box)
-  alpha = im.mode in ('RGBA', 'LA', 'P') and im.convert('RGBA').getchannel('A').getextrema()[0] < 250
-  im = im.convert('RGBA' if alpha else 'RGB')
-  if max(im.size) > size: im = im.resize((size, round(im.height * size / im.width)), Image.LANCZOS)
-  if tint:  # 밝기만 남기고 평균을 0.4로 맞춘다. 화면에서 고른 색을 곱한다
-    a = np.asarray(im, dtype=np.float32) / 255; lin = a[..., :3] ** 2.2 @ np.array([.3, .59, .11], np.float32); m = a[..., 3] > .5 if alpha else np.ones(lin.shape, bool); lin = lin ** soft
-    l = np.clip(lin / max(1e-4, lin[m].mean()) * .4, .02, 1) ** (1 / 2.2)
-    g = Image.fromarray((l * 255).astype(np.uint8)); im = Image.merge('RGBA', (g, g, g, im.getchannel('A'))) if alpha else Image.merge('RGB', (g, g, g))
-  im.save(os.path.join(OUT, dst), quality=q, method=6, **({'alpha_quality': 90, 'exact': True} if alpha else {}))
-items = {}
-for n in TINT + KEEP:
-  d = J(f'items/{n}.json'); id = re.sub(r'^(toigo|cortu|culturalibre|elvs|joepal|namuhekam|aethelraed_unraed|rehmanpolanski|spamrakuen(_sagerfrogs|_tbm)?|faydaen)_', '', n).replace('-', '_').lower()
-  assert id not in items, id
-  with open(f'{SRC}/items/{n}.bin.gz', 'rb') as f, open(f'{OUT}/{id}.bin', 'wb') as o: o.write(f.read())
-  items[id] = {'n': d['vertexCount'], 'cut': d['cutout'], 'scale': d['scale'], 'layout': d['layout'], 'tint': n in TINT, 'tex': bool(d.get('texture'))}
-  if d.get('texture'): tex(f"{SRC}/textures/{d['texture']}", id + '.webp', 1024 if n in HAIR or n in KEEP[9:] else 512, n in TINT, soft=.6 if n in HAIR else 1)
-info['items'] = items
-for a in ('young', 'middleage', 'old'):
-  for r in ('caucasian', 'asian', 'african'):
-    for g in ('male', 'female'): tex(f'{SRC}/textures/skin_{a}_{r}_{g}.jpg', f'skin_{a}_{r}_{g}.webp', 2048 if a == 'young' and r == 'asian' else 1024, q=84, skin=True)
-tex(f'{SRC}/textures/eye_brownlight.jpg', 'eye.webp', 512, q=90)  # 눈동자 색은 화면에서 입힌다
-for m in ('beard', 'lips', 'eyeshadow'): Image.open(f'{SRC}/masks/mask_{m}.png').convert('L').resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/mask_{m}.webp', quality=80)
-json.dump(info, open(os.path.join(OUT, 'avatar.json'), 'w'), separators=(',', ':'))
-print(sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, 'KB', len(items), 'items')
+    def mesh(s, kind):
+        i = next(i for i, m in enumerate(s.j['meshes']) if m['name'].startswith(kind)); m = s.j['meshes'][i]; a = m['primitives'][0]['attributes']
+        sk = s.j['skins'][next(n['skin'] for n in s.j['nodes'] if n.get('mesh') == i)]['joints']
+        return dict(p=s.acc(a['POSITION']) * [-1, 1, -1], n=s.acc(a['NORMAL']) * [-1, 1, -1], uv=s.acc(a['TEXCOORD_0']), j=np.vectorize(lambda x: BONES.index(s.bone[sk[x]]))(s.acc(a['JOINTS_0'])), w=s.acc(a['WEIGHTS_0']),
+                    tri=[(s.j['materials'][p['material']]['name'], s.acc(p['indices']).reshape(-1, 3).astype(int)) for p in m['primitives']], prim=m['primitives'][0])
+
+    def tex(s, part):
+        m = next(m for m in s.j['materials'] if part in m['name']); im = s.j['images'][s.j['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; v = s.j['bufferViews'][im['bufferView']]
+        o = v.get('byteOffset', 0); return Image.open(io.BytesIO(s.b[o:o + v['byteLength']])).convert('RGBA')
+
+
+BONES = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'eye_l', 'eye_r'] + [f'{b}_{s}' for s in 'lr' for b in ['clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot', 'ball'] + [f'{f}_0{i}' for f in ['thumb', 'index', 'middle', 'ring', 'pinky'] for i in (1, 2, 3)]]
+buf, info = bytearray(), {'bones': BONES, 'rest': {}, 'meshes': {}, 'morphs': KEEP}
+
+
+def put(a, t):
+    while len(buf) % 4: buf.append(0)
+    o = len(buf); buf.extend(np.ascontiguousarray(a).astype(t).tobytes()); return o
+
+
+def save(name, m, groups, extra=None):
+    """쓰는 점만 남기고 줄여 적는다. groups: [(이름, 세모들)]"""
+    used, inv = np.unique(np.concatenate([g[1].ravel() for g in groups]), return_inverse=True); p = m['p'][used]; lo, hi = p.min(0), p.max(0); k = (hi - lo) / 65535; uv = m['uv'][used]
+    gs, o = [], 0
+    for g, t in groups: gs.append([g, o, t.size]); o += t.size
+    info['meshes'][name] = dict(n=len(used), lo=lo.round(6).tolist(), k=k.tolist(), p=put(np.round((p - lo) / k), '<u2'), nor=put(np.round(m['n'][used] * 127), 'i1'), uv=put(np.round(np.clip(uv, 0, 1) * 65535), '<u2'),
+                                j=put(m['j'][used], 'u1'), w=put(np.round(m['w'][used] * 255), 'u1'), i=put(inv, '<u2'), count=int(inv.size), groups=gs, **(extra(used) if extra else {}))
+
+
+def sparse(d, unit=2e-6):
+    """움직임이 있는 점만. unit 미터 단위"""
+    v = np.where(np.abs(d).max(1) > 2e-5)[0]; return [len(v), put(v, '<u2'), put(np.round(d[v] / unit), '<i2')]
+
+
+def face(v, alts=()):
+    m = v.mesh('Face'); names = m['prim']['extras']['targetNames']; part = {'FaceMouth': 'mouth', 'EyeWhite': 'white', 'Eyeline': 'line', 'Eyelash': 'lash', 'FaceBrow': 'brow', 'EyeIris': 'iris', 'EyeHighlight': 'light', '_Face_00_SKIN': 'skin'}
+    g = {}
+    for n, t in m['tri']:
+        k = next((b for a, b in part.items() if a in n), None)
+        if k: g[k] = np.concatenate([g[k], t]) if k in g else t
+    base = m['p']
+
+    def more(used):
+        morph = {}
+        for k in KEEP:
+            i = next((i for i, n in enumerate(names) if n.endswith('Fcl_' + k)), None)
+            if i is not None: morph[k] = sparse((v.acc(m['prim']['targets'][i]['POSITION']) * [-1, 1, -1])[used])
+        out = {'morph': morph, 'alt': []}
+        for a in alts:
+            q = Vrm(a).mesh('Face')['p']; q = q - q.mean(0) + base.mean(0); out['alt'].append(sparse((q - base)[used]))
+        return out
+    return m, list(g.items()), more
+
+
+def img(im, name, size, gray=False, alpha=True, q=82):
+    im = im.resize(size, Image.LANCZOS)
+    if gray:
+        a = im.getchannel('A'); im = im.convert('L').convert('RGB')
+        if alpha: im.putalpha(a)
+    elif not alpha: im = im.convert('RGB')
+    im.save(OUT / f'{name}.webp', quality=q, method=6)
+
+
+def fig(tag, name, alts=()):
+    v = Vrm(name); rest = {b: v.at[v.name.index(b)] for b in BONES}; info['rest'][tag] = [np.round(rest[b], 5).tolist() for b in BONES]
+    m, g, more = face(v, alts); save(f'{tag}_face', m, g, more)
+    b = v.mesh('Body'); y = rest['spine_02'][1] - .02; skin = np.concatenate([t for n, t in b['tri'] if 'SKIN' in n]); keep = (b['p'][skin][:, :, 1].min(1) > y)
+    top = next(t for n, t in b['tri'] if 'Tops' in n); u = b['uv'][top]; collar = (b['p'][top][:, :, 1].min(1) > rest['neck_01'][1] - .2)
+    save(f'{tag}_body', b, [('skin', skin[keep]), ('cap', next(t for n, t in b['tri'] if 'HairBack' in n))])
+    save(f'{tag}_vest', b, [('cloth', top)])
+    for part, k, s in [('FaceMouth', 'mouth', (128, 128)), ('EyeWhite', 'white', (256, 128)), ('Eyeline', 'line', (512, 128)), ('Eyelash', 'lash', (512, 128)), ('FaceBrow', 'brow', (512, 128)), ('EyeIris', 'iris', (512, 256)), ('EyeHighlight', 'light', (256, 128))]:
+        img(v.tex(part), f'{tag}_{k}', s, gray=k in ('line', 'lash', 'brow', 'iris', 'light'), alpha=k not in ('mouth', 'white'), q=88)
+    img(v.tex('_Face_00_SKIN'), f'{tag}_face', (1024, 1024), alpha=False, q=88); img(Image.open(SKIN / f'{tag}.png').convert('RGBA'), f'{tag}_body', (1024, 1024), alpha=False)
+    img(v.tex('HairBack'), f'{tag}_cap', (512, 512), gray=True); img(v.tex('Tops_01'), f'{tag}_vest', (1024, 1024), alpha=False)
+    if tag == 'm':
+        save('pants', b, [('cloth', next(t for n, t in b['tri'] if 'Bottoms' in n))]); save('shoes', b, [('cloth', next(t for n, t in b['tri'] if 'Shoes' in n))]); img(v.tex('Bottoms_01'), 'pants', (512, 512), gray=True, alpha=False); img(v.tex('Shoes_01'), 'shoes', (256, 256), gray=True, alpha=False)
+
+
+def plain(b, t, neck):
+    """후드 티에서 모자와 끈을 떼고, 벌어진 목둘레를 목까지 이어 붙여 둥근 깃 옷으로 만든다"""
+    up = {}
+    def top(x):
+        while up.setdefault(x, x) != x: x = up[x]
+        return x
+    for a, c, e in t: up[top(a)] = top(e); up[top(c)] = top(e)
+    isle = np.array([top(x[0]) for x in t]); h = np.zeros(len(t), bool)
+    for k in np.unique(isle):
+        q = b['uv'][t[isle == k].ravel()]; u, w = q.mean(0); size = np.ptp(q[:, 0])
+        h[isle == k] = .3 < u < .7 and (w < .425 or size < .05)
+    cloth = t[~h]; p = b['p'] - neck; key = [tuple(x) for x in np.round(b['p'] * 5000).astype(int)]; seen = {}
+    for a in cloth:
+        for x, y in ((a[0], a[1]), (a[1], a[2]), (a[2], a[0])): k = frozenset((key[x], key[y])); seen.setdefault(k, []).append((x, y))
+    edge = {}
+    for e in seen.values():
+        if len(e) == 1 and all(np.hypot(*p[x][[0, 2]]) < .15 and p[x][1] > -.08 for x in e[0]):
+            for x in e[0]: edge[key[x]] = x
+    ang = lambda x: np.arctan2(p[x][0], p[x][2]); loop = sorted(edge.values(), key=ang); L = len(loop); print('목둘레', L); R, n = 5, len(b['p']); add = []
+    for r in range(R):
+        f = (r + 1) / R
+        for x in loop:
+            a = ang(x); q = np.array([np.sin(a) * .05, .012 - .016 * max(0, np.cos(a)), np.cos(a) * .052 - .002]); g = p[x] * (1 - f) + q * f; g[1] += .006 * np.sin(f * np.pi) - .012 * f * (1 - f); add.append(g + neck)
+    add = np.array(add); src = np.tile(loop, R); nor = add - (neck - [0, .1, 0]); nor /= np.linalg.norm(nor, axis=1)[:, None]; tri = []; at = lambda r, i: loop[i % L] if r < 0 else n + r * L + i % L
+    for r in range(-1, R - 1):
+        for i in range(L): tri += [[at(r, i), at(r, i + 1), at(r + 1, i)], [at(r, i + 1), at(r + 1, i + 1), at(r + 1, i)]]
+    flat = np.tile([[.5, .62]], (len(add), 1)); o = dict(b, p=np.r_[b['p'], add], n=np.r_[b['n'], nor], uv=np.r_[b['uv'], flat], j=np.r_[b['j'], b['j'][src]], w=np.r_[b['w'], b['w'][src]])
+    return o, np.r_[cloth, tri], t[h]
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+fig('f', 'Sendagaya_Shino', ('Victoria_Rubin', 'Vita', 'Vivi', 'Sendagaya_Shibu')); fig('m', 'Sakurada_Fumiriya')
+for tag, name in [('hood', 'HairSample_Male'), ('neck', 'HairSample_Female')]:
+    v = Vrm(name); info['rest'][tag] = [np.round(v.at[v.name.index(b)], 5).tolist() for b in BONES]; b = v.mesh('Body'); t = next(t for n, t in b['tri'] if 'Tops' in n); u = b['uv'][t].mean(1)
+    if tag == 'hood': b, cloth, hood = plain(b, t, v.at[v.name.index('neck_01')]); save(tag, b, [('cloth', cloth), ('hood', hood)])
+    else: save(tag, b, [('cloth', t[b['p'][t][:, :, 1].min(1) > .93])])
+    img(v.tex('Tops_01'), tag, (1024, 1024), gray=True, alpha=False)
+h = Vrm('Sendagaya_Shino').tex('Hair_00_HAIR_01'); img(h, 'hair', (256, 512), gray=True, alpha=False)
+(OUT / 'parts.bin').write_bytes(buf); (OUT / 'parts.json').write_text(json.dumps(info, separators=(',', ':')))
+print(len(buf), {k: (v['n'], v['count'] // 3, [g[0] for g in v['groups']]) for k, v in info['meshes'].items()}); print({t: [k for k in KEEP if k not in info['meshes'][t + '_face']['morph']] for t in 'fm'})
