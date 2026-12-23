@@ -28,7 +28,7 @@ final class TempPass
         if (is_int($v) && $v > 1_600_000_000) return $v;
         if (!is_string($v) || !preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d$/', $v)) return null;
         $d = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $v, new DateTimeZone('Asia/Seoul'));
-        return $d === false ? null : $d->getTimestamp();
+        return $d === false || $d->format('Y-m-d H:i') !== $v ? null : $d->getTimestamp(); // '25:99'처럼 없는 시각은 넘어가지 않게 막는다
     }
 
     /** 새 비밀번호 규칙: 10자 이상, 숫자와 소문자를 함께. 톡 서버 규칙과 상관없이 여기서 직접 본다 */

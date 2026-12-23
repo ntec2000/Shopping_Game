@@ -74,7 +74,7 @@ export function readEditor(root: HTMLElement): Para[] {
         const size = Math.round(parseFloat(s.fontSize)), color = hex(s.color), bg = hex(s.backgroundColor), link = a?.getAttribute('href') ?? undefined;
         let deco = ''; for (let x: HTMLElement | null = el; x && x !== root; x = x.parentElement) deco += ` ${x.style?.textDecorationLine ?? ''} ${x.style?.textDecoration ?? ''}`; // 밑줄·취소선은 물려받지 않아 위로 올라가며 본다
         const script = s.verticalAlign === 'super' ? 'sup' : s.verticalAlign === 'sub' ? 'sub' : undefined;
-        runs.push(readRich([{ runs: [{ text: t, bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: s.textDecorationLine.includes('underline') || deco.includes('underline') || undefined, strike: s.textDecorationLine.includes('line-through') || deco.includes('line-through') || undefined, script, size: !script && size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor ? color : undefined, highlight: MARKS.includes(bg) ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
+        runs.push(readRich([{ runs: [{ text: t, bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: (!a && s.textDecorationLine.includes('underline')) || deco.includes('underline') || undefined, strike: s.textDecorationLine.includes('line-through') || deco.includes('line-through') || undefined, script, size: !script && !el.closest('h1,h2,h3,h4,h5,h6') && size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor && !a ? color : undefined, /* 링크의 기본 파란색·밑줄은 꾸밈이 아니다 */ highlight: MARKS.includes(bg) ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
       if (n.nodeName === 'BR') { runs.push({ text: '\n' }); return; } n.childNodes.forEach(walk);
     };
     (Array.isArray(nodes) ? nodes : [nodes]).forEach(walk); if (runs.length) out.push({ align, kind, runs, ...more });
@@ -120,13 +120,14 @@ const I: Record<string, string[]> = {
   drop: ['M4 4h7v9H4z', 'M14 6h6', 'M14 10h6', 'M4 17h16', 'M4 21h12'], code: ['M9 7l-5 5 5 5', 'M15 7l5 5-5 5'], table: ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14'],
   math: ['M4 13h3l3 6 4-14h6', 'M15 12l5 5', 'M20 12l-5 5'], char: ['M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z'],
   tr: ['M4 5h9', 'M8.5 3v2', 'M6 5c0 4 3 7 6 8', 'M11 5c0 4-3 7-6 8', 'M13 21l4-9 4 9', 'M14.5 18h5'], spell: ['M4 17L8 5l4 12', 'M5.5 13h5', 'M14 15l2.5 3L21 11'],
-  more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+  more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'], place: ['M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z', 'M12 10h.01'], cal: ['M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
+  file: ['M14 3H6v18h12V7z', 'M14 3v4h4'], review: ['M5 4h14v16l-7-4-7 4z', 'M9 10l2 2 4-4'], idea: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'],
 };
 const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, ...I[k]!.map((d) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
 const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
 
 /** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만. media를 주면 사진·동영상 단추가 생긴다 */
-export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; media?: { photo?: () => void; video?: () => void } } ) {
+export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; media?: { photo?: () => void; video?: () => void; file?: () => void; review?: () => void } } ) {
   const area = h('div', { class: 'rich rich-ed', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label });
   if (opts.start?.length) area.append(...renderRich(opts.start).childNodes); // 처음 내용도 textContent로 만든 요소로만 채운다
   area.addEventListener('paste', (e) => { e.preventDefault(); const t = e.clipboardData?.getData('text/plain') ?? ''; document.execCommand('insertText', false, t); }); // 남의 HTML은 받지 않는다
@@ -160,6 +161,13 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
   const CHARS = ['※', '★', '☆', '♥', '♡', '→', '←', '↑', '↓', '①', '②', '③', '℃', '㎡', '㎏', '·', '…', '「', '」', '『', '』', '±', '×', '÷'];
   const chars = CHARS.map((c) => chip(c, c, () => { area.focus(); document.execCommand('insertText', false, c); }));
   const selected = () => { const sel = getSelection(); return sel?.rangeCount && area.contains(sel.anchorNode) ? sel.toString() : ''; };
+  // 장소는 지도 검색 링크(https만), 일정은 날짜·시각을 굵은 한 줄로. 글감은 쓰기 시작할 물음
+  const placeAt = () => { const w = prompt(tr('장소 이름이나 주소를 적어 주세요'))?.trim().slice(0, 80); if (!w) return; const a = h('a', { href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(w)}` }, w);
+    const sel = getSelection(); if (sel?.rangeCount && area.contains(sel.anchorNode)) { const r = sel.getRangeAt(0); r.collapse(false); r.insertNode(a); r.setStartAfter(a); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); } else area.append(a); };
+  const when = h('input', { type: 'datetime-local', 'aria-label': '일정 날짜와 시각' }) as HTMLInputElement;
+  const putWhen = () => { const d = new Date(when.value); if (!when.value || Number.isNaN(d.getTime())) return; const t = new Intl.DateTimeFormat(document.documentElement.lang || 'ko', { dateStyle: 'full', timeStyle: 'short' }).format(d); put(h('p', {}, h('span', { style: 'font-weight:700' }, `${tr('일정')}: ${t}`))); sub.hidden = true; open = ''; };
+  const IDEAS = ['오늘 가장 좋았던 순간', '요즘 자주 가는 가게', '써 보고 좋았던 물건', '주말에 한 일', '추천하고 싶은 길', '처음 해 본 일', '다시 가고 싶은 곳', '요즘 빠진 음식'];
+  const ideas = IDEAS.map((q) => chip(q, q, () => put(h('h3', {}, tr(q)))));
   const x = (btn: HTMLElement) => { btn.classList.add('rich-extra'); return btn; }; // 휴대폰에서는 '더 보기'를 눌러야 보인다
   const insertRow = opts.light ? [] : [
     ...(opts.media?.photo ? [b('photo', '사진', opts.media.photo)] : []), ...(opts.media?.video ? [b('video', '동영상', opts.media.video)] : []),
@@ -167,7 +175,8 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
     b('link', '링크', () => { const u = prompt(tr('https 주소를 넣어 주세요')); if (u && /^https:\/\//.test(u)) cmd('createLink', u); }),
     x(b('code', '소스 코드', () => put(h('pre', { class: 'rich-code' }, '코드를 여기에 적어요')))), x(b('table', '표', pane('table', tables))),
     x(b('math', '수식', () => { const t = prompt(tr('수식을 글로 적어 주세요 (예: a² + b² = c²)')); if (t?.trim()) put(h('p', { class: 'rich-math', role: 'math' }, t.trim().slice(0, 500))); })),
-    x(b('char', '특수 문자', pane('char', chars)))];
+    x(b('char', '특수 문자', pane('char', chars))), x(b('place', '장소', placeAt)), x(b('cal', '일정', pane('cal', [when, chip('넣기', '일정 넣기', putWhen)]))),
+    ...(opts.media?.file ? [x(b('file', '파일', opts.media.file))] : []), ...(opts.media?.review ? [x(b('review', '내돈내산 후기', opts.media.review))] : []), x(b('idea', '글감', pane('idea', ideas)))];
   const formatRow = [b('undo', '되돌리기', () => cmd('undo')), x(b('redo', '다시 하기', () => cmd('redo'))),
     ...(opts.light ? [] : [x(b('head', '본문·제목 바꾸기', block((el) => { cmd('formatBlock', /^H\d$/.test(el.tagName) ? 'div' : 'h3'); })))]),
     b('size', '글자 크기', pane('size', sizes)),

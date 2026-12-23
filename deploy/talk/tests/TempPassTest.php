@@ -145,6 +145,7 @@ $check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::o
 $warm['tempPass']['since'] = ''; $check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::opts($warm), $now)[0] === 'nosince', '켠 시각이 없으면 막음');
 $warm['tempPass']['since'] = (new DateTimeImmutable('@' . ($now + 7200)))->setTimezone(new DateTimeZone('Asia/Seoul'))->format('Y-m-d H:i'); $check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::opts($warm), $now)[0] === 'nosince', '켠 시각이 앞날이면 막음');
 $check(TempPass::opts(['tempPass' => ['since' => '2026-12-24 09:00']])['since'] === 1798070400, '한국 시각 글로 적어도 읽음');
+$check(TempPass::opts(['tempPass' => ['since' => '2026-12-24 25:99']])['since'] === null && TempPass::opts(['tempPass' => ['since' => '2026-02-30 09:00']])['since'] === null, '없는 시각(25:99, 2월 30일)은 막음');
 
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? rmdir((string) $f) : unlink((string) $f);
 rmdir($dir);
