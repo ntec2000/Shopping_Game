@@ -46,10 +46,8 @@ final class Config
         // 실시간 경매: 15분마다(00·15·30·45분) 시작, 5분 전부터 사전 신청, 10분 동안 5초마다 가격이 내려간다. AI 참가자는 실제와 나눠 표시
         'live' => ['periodMin' => 15, 'preMin' => 5, 'durationSec' => 600, 'tickSec' => 5, 'floorPermille' => 300,
             'joinPoints' => 100, 'winPoints' => 1500, 'aiMin' => 10, 'aiMax' => 1000, 'aiWinFromPermille' => 330, 'aiWinToPermille' => 920],
-        // 하루 한 번 즐길거리: 룰렛 [포인트, 가중치], 선물 상자 [포인트, 가중치], 운세 확인
-        'fun' => ['roulette' => [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]],
-            'gift' => [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], 'fortune' => 100,
-            'jackpot' => ['dailySpins' => 5, 'three' => 300, 'two' => 30, 'none' => 5]],
+        // 하루 한 번 즐길거리: 무엇이 나오든 포인트는 정해져 있다(확률로 달라지는 보상 금지)
+        'fun' => ['rouletteSlots' => 6, 'roulettePoints' => 200, 'giftPoints' => 100, 'fortune' => 100, 'dailySpins' => 5, 'spinPoints' => 20],
         // 매장 광고 포인트 (회원 포인트와 따로, 현금으로 못 바꿈): 1P = 1원, 홍보 하루 값
         // v10: 팝업 광고 1주 금액(부가세 포함 표기)·주당 최대 수, 구인 최저 시급(2027 최저임금), 보증금 비율(‰), 구독 회비(0이면 '준비 중')
         'v10' => ['popupPrice' => 10000, 'popupWeekMax' => 10, 'reportHide' => 3],
@@ -57,7 +55,6 @@ final class Config
         // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
         'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10, 'autoHideReports' => 5, 'dailyReports' => 30],
         'exchange' => [
-            ['id' => 'cp-1000', 'title' => '까까바 1,000원 할인권', 'costPoints' => 1000, 'faceValueWon' => 1000, 'validDays' => 30],
             ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 2000, 'faceValueWon' => 0, 'validDays' => 30],
         ],
         'mini' => [

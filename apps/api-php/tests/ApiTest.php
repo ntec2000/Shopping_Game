@@ -171,11 +171,12 @@ $sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) V
 check($cr === 200, '분류 상한: 영상 8,000P 중 남은 200P');
 
 // ── 교환·원장 대사 ──
-[$c, $o] = req('POST', '/v1/rewards/exchanges', 3, ['itemId' => 'cp-1000']);
-check($c === 200 && $o['status'] === 'HELD' && preg_match('/^KKB-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/', (string) $o['couponCode']) === 1, '1,000P → 1,000원 할인권 (연결 전 보관)');
-check(req('POST', '/v1/rewards/exchanges', 399, ['itemId' => 'cp-1000'])[1]['code'] === 'INSUFFICIENT_POINTS', '잔액 부족');
+check(req('POST', '/v1/rewards/exchanges', 3, ['itemId' => 'cp-1000'])[1]['code'] === 'UNKNOWN_ITEM' && array_column(req('GET', '/v1/rewards/coupon-catalog', 3)[1], 'id') === ['item-coupon'], '원 금액 할인권으로는 바꿀 수 없다');
+$oldCoupon = fn (int $n, string $code) => $sql("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status, coupon_code, face_value_won) VALUES (?, ?, 'cp-1000', 1000, ?, 'HELD', ?, 1000)", [bin2hex(random_bytes(16)), u($n), idk(), $code]);
+$oldCoupon(3, $o['couponCode'] = 'KKB-2222-3333');
+check(req('POST', '/v1/rewards/exchanges', 399, ['itemId' => 'item-coupon'])[1]['code'] === 'INSUFFICIENT_POINTS', '잔액 부족');
 [, $cps] = req('GET', '/v1/rewards/coupons', 3);
-check(count($cps) === 1 && $cps[0]['code'] === $o['couponCode'] && $cps[0]['faceValueWon'] === 1000, '할인권 보관함');
+check(count($cps) === 1 && $cps[0]['code'] === $o['couponCode'] && $cps[0]['faceValueWon'] === 1000, '전에 받은 할인권은 보관함에 그대로');
 $res = burst(20, '/v1/rewards/exchanges', 12, fn () => idk(), ['itemId' => 'item-coupon']);
 $bal = (int) $sql("SELECT balance FROM kg_reward_wallets WHERE user_id = '00000000-0000-4000-8000-000000000012'")->fetchColumn();
 check($bal >= 0, '동시 교환에도 음수 잔액 없음');
@@ -420,22 +421,20 @@ $member = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 foreach ([60, 61] as $n) $sql("INSERT IGNORE INTO kg_accounts (user_id) VALUES (?)", [u($n)]);
 $sql("INSERT INTO kg_reward_wallets (user_id, balance) VALUES (?, 25000) ON DUPLICATE KEY UPDATE balance = 25000", [u(60)]);
 $sql("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, 25000, '테스트', 'admin:seed60', 't', 25000)", [u(60)]);
-[, $ex60] = req('POST', '/v1/rewards/exchanges', 60, ['itemId' => 'cp-1000']);
+$oldCoupon(60, $ex60['couponCode'] = 'KKB-4444-5555');
 [$c, $lc] = req('POST', '/v1/link/code', 60);
 check($c === 200 && preg_match('/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/', (string) $lc['code']) === 1, '연결 코드 발급');
 check($claim(['code' => $lc['code'], 'memberId' => $member], 'wrong-secret-wrong-secret-wrong-secret')[0] === 401, '서명 틀리면 401');
 check($claim(['code' => $lc['code'], 'memberId' => $member], null, time() - 900)[0] === 401, '오래된 서명 401');
 [$c, $cl] = $claim(['code' => $lc['code'], 'memberId' => $member]);
-check($c === 200 && $cl['points'] === 24000 && $cl['newlyIssued'] === 1 && $cl['coupons'][0]['code'] === $ex60['couponCode'], '연결: 보관 할인권이 회원에게 발급');
+check($c === 200 && $cl['points'] === 25000 && $cl['newlyIssued'] === 1 && $cl['coupons'][0]['code'] === $ex60['couponCode'], '연결: 보관 할인권이 회원에게 발급');
 check($claim(['code' => $lc['code'], 'memberId' => $member])[0] === 404, '쓴 코드 재사용 거부');
 check(req('GET', '/v1/rewards/summary', 60)[1]['linked'] === true && req('POST', '/v1/link/code', 60)[1]['linked'] === true, '연결 상태 표시');
-[, $ex60b] = req('POST', '/v1/rewards/exchanges', 60, ['itemId' => 'cp-1000']);
-check($ex60b['status'] === 'ISSUED', '연결 후 교환은 바로 발급');
 $sql("INSERT INTO kg_reward_wallets (user_id, balance) VALUES (?, 700) ON DUPLICATE KEY UPDATE balance = 700", [u(61)]);
 $sql("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, 700, '테스트', 'admin:seed61', 't', 700)", [u(61)]);
 [, $lc2] = req('POST', '/v1/link/code', 61);
 [$c, $cl2] = $claim(['code' => $lc2['code'], 'memberId' => strtoupper($member)]);
-check($c === 200 && $cl2['mergedPoints'] === 700 && $cl2['points'] === 23700, '두 번째 기기: 포인트를 회원 계정으로 합침');
+check($c === 200 && $cl2['mergedPoints'] === 700 && $cl2['points'] === 25700, '두 번째 기기: 포인트를 회원 계정으로 합침');
 check((int) $sql('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [u(61)])->fetchColumn() === 0, '합친 뒤 옛 기기 잔액 0');
 $mismatch = (int) $sql('SELECT COUNT(*) FROM kg_reward_wallets w WHERE w.balance <> (SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger l WHERE l.user_id = w.user_id)')->fetchColumn();
 check($mismatch === 0, '연결·합치기 후 원장 대사 차이 0');
@@ -475,12 +474,12 @@ unset($GLOBALS['testNow']);
 
 // ── 룰렛·선물·운세 (하루 1번) ──
 [$c, $fs] = req('GET', '/v1/fun', 80);
-check($c === 200 && $fs['roulette']['segments'] === [50, 100, 200, 300, 500, 1000] && !$fs['gift']['done'], '즐길거리: 룰렛 칸 공개');
+check($c === 200 && $fs['roulette']['segments'] === array_fill(0, 6, 200) && !$fs['gift']['done'], '즐길거리: 룰렛 칸 공개');
 [$c, $rl] = req('POST', '/v1/fun/roulette', 80);
-check($c === 200 && in_array($rl['prize'], [50, 100, 200, 300, 500, 1000], true) && $fs['roulette']['segments'][$rl['slot']] === $rl['prize'] && $rl['credited'] === $rl['prize'], '룰렛: 서버가 칸을 정함');
+check($c === 200 && $rl['prize'] === 200 && $rl['slot'] >= 0 && $rl['slot'] < 6 && $rl['credited'] === $rl['prize'], '룰렛: 어느 칸이든 200P');
 check(req('POST', '/v1/fun/roulette', 80)[1]['code'] === 'ALREADY_CLAIMED', '룰렛: 하루 1번');
 [$c, $gf] = req('POST', '/v1/fun/gift', 80);
-check($c === 200 && $gf['prize'] >= 10 && $gf['prize'] <= 1000, '선물 상자: 10~1,000P');
+check($c === 200 && $gf['prize'] === 100, '선물 상자: 늘 100P');
 [$c, $ft] = req('POST', '/v1/fun/fortune', 80);
 check($c === 200 && $ft['credited'] === 100, '운세 확인 100P');
 check(req('GET', '/v1/fun', 80)[1]['gift']['done'] === true, '즐길거리: 오늘 한 것 표시');
@@ -492,8 +491,7 @@ check(count($fs['roulette']['stores']) === 6 && $fs['jackpot']['dailySpins'] ===
 $jr = burst(8, '/v1/fun/jackpot', 84, fn ($i) => idk());
 $ok = array_values(array_filter($jr, fn ($r) => $r[0] === 200));
 check(count($ok) === 5, '잭팟: 동시에 8번 눌러도 하루 5번');
-$pay = ['3' => 300, '2' => 30, '1' => 5];
-check(!array_filter($ok, fn ($r) => $r[1]['prize'] !== $pay[(string) $r[1]['match']] || count($r[1]['reels']) !== 3), '잭팟: 맞춘 개수대로 지급');
+check(!array_filter($ok, fn ($r) => $r[1]['prize'] !== 20 || count($r[1]['reels']) !== 3), '상품 맞추기: 맞은 개수와 상관없이 20P');
 $sum = (int) $sql("SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger WHERE user_id = '" . u(84) . "' AND source_key LIKE 'jackpot:%'")->fetchColumn();
 check($sum === array_sum(array_map(fn ($r) => $r[1]['credited'], $ok)), '잭팟: 원장 합계 일치');
 

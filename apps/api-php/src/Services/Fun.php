@@ -9,9 +9,9 @@ use Kkb\Http\ApiError;
 use Kkb\Ledger;
 
 /**
- * 하루 한 번 즐길거리 (모두 무료, 포인트만, 판돈 없음).
- * - 룰렛: 칸 목록은 화면에 그대로 보여 주고 결과 칸은 서버가 정한다.
- * - 선물 상자: 10~1,000P 중 하나.
+ * 하루 한 번 즐길거리 (모두 무료, 포인트만, 판돈 없음). 결과가 무엇이든 받는 포인트는 같다.
+ * - 룰렛: 어느 매장 상품을 보여 줄지만 서버가 고른다.
+ * - 선물 상자: 정해진 포인트.
  * - 오늘의 운세: 운세 계산은 기기 안에서 하고(생년월일을 서버로 보내지 않음), 서버는 확인 포인트만 준다.
  */
 final class Fun
@@ -30,7 +30,7 @@ final class Fun
         $ids = $this->storeIds ? ($this->storeIds)() : [];
         $key = $day . ':' . intdiv($this->db->nowMs(), 600_000);
         usort($ids, fn ($a, $b) => crc32("$key:$a") <=> crc32("$key:$b") ?: strcmp($a, $b));
-        return array_slice($ids, 0, count($this->cfg->get('fun.roulette')));
+        return array_slice($ids, 0, (int) $this->cfg->get('fun.rouletteSlots'));
     }
 
     public function status(string $userId): array
@@ -40,43 +40,42 @@ final class Fun
         foreach ($this->db->all('SELECT kind, prize, slot, credited FROM kg_fun_daily WHERE user_id = ? AND day = ?', [$userId, $day]) as $r) $rows[$r['kind']] = $r;
         $one = fn (string $k) => isset($rows[$k]) ? ['done' => true, 'prize' => (int) $rows[$k]['prize'], 'credited' => (int) $rows[$k]['credited']] : ['done' => false, 'prize' => null, 'credited' => 0];
         return [
-            'roulette' => $one('roulette') + ['segments' => array_map(fn ($s) => (int) $s[0], $this->cfg->get('fun.roulette')), 'stores' => $this->rouletteStores(Db::kstDay($this->db->nowMs())), 'slot' => isset($rows['roulette']) ? (int) $rows['roulette']['slot'] : null],
+            'roulette' => $one('roulette') + ['segments' => array_fill(0, (int) $this->cfg->get('fun.rouletteSlots'), (int) $this->cfg->get('fun.roulettePoints')), 'stores' => $this->rouletteStores(Db::kstDay($this->db->nowMs())), 'slot' => isset($rows['roulette']) ? (int) $rows['roulette']['slot'] : null],
             'gift' => $one('gift'), 'fortune' => $one('fortune') + ['points' => (int) $this->cfg->get('fun.fortune')],
             'jackpot' => $this->jackpotView($userId, $day),
         ];
     }
 
-    // ───────── 잭팟: 오늘의 매장 상품 6개로 3줄 맞추기 (무료, 하루 횟수 제한, 포인트만) ─────────
+    // ───────── 상품 맞추기: 오늘의 매장 상품 6개로 3줄 (무료, 하루 횟수 제한, 맞은 개수와 상관없이 같은 포인트) ─────────
     private function jackpotSpins(string $userId, string $day): int
     {
         return (int) ($this->db->one("SELECT value FROM kg_daily_reward_counters WHERE user_id = ? AND kst_date = ? AND counter = 'jackpot_spins'", [$userId, $day])['value'] ?? 0);
     }
     private function jackpotView(string $userId, string $day): array
     {
-        $j = $this->cfg->get('fun.jackpot');
-        return ['spins' => $this->jackpotSpins($userId, $day), 'dailySpins' => (int) $j['dailySpins'], 'stores' => $this->rouletteStores($day),
-            'pays' => ['three' => (int) $j['three'], 'two' => (int) $j['two'], 'none' => (int) $j['none']]];
+        $p = (int) $this->cfg->get('fun.spinPoints');
+        return ['spins' => $this->jackpotSpins($userId, $day), 'dailySpins' => (int) $this->cfg->get('fun.dailySpins'), 'stores' => $this->rouletteStores($day),
+            'pays' => ['three' => $p, 'two' => $p, 'none' => $p]]; // 옛 앱이 읽는 모양
     }
     public function jackpot(string $userId): array
     {
         $day = Db::kstDay($this->db->nowMs());
-        $j = $this->cfg->get('fun.jackpot');
+        $max = (int) $this->cfg->get('fun.dailySpins'); $prize = (int) $this->cfg->get('fun.spinPoints');
         $n = count($this->rouletteStores($day));
-        if ($n < 3) throw ApiError::conflict('JACKPOT_CLOSED', '잭팟을 준비 중이에요');
-        $r = $this->db->tx(function () use ($userId, $day, $j, $n) {
+        if ($n < 3) throw ApiError::conflict('JACKPOT_CLOSED', '상품 맞추기를 준비 중이에요');
+        $r = $this->db->tx(function () use ($userId, $day, $max, $prize, $n) {
             $this->ledger->lockWallet($userId);
             $spin = $this->jackpotSpins($userId, $day) + 1;
-            if ($spin > (int) $j['dailySpins']) return null;
+            if ($spin > $max) return null;
             $this->db->run("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES (?, ?, 'jackpot_spins', 1) ON DUPLICATE KEY UPDATE value = value + 1", [$userId, $day]);
             $reels = [random_int(0, $n - 1), random_int(0, $n - 1), random_int(0, $n - 1)];
             $same = max(array_count_values($reels));
-            $prize = (int) ($same === 3 ? $j['three'] : ($same === 2 ? $j['two'] : $j['none']));
-            $got = $prize > 0 ? $this->ledger->credit($userId, $prize, $same === 3 ? '잭팟 777' : '잭팟', "jackpot:$day:$spin") : 0;
+            $got = $prize > 0 ? $this->ledger->credit($userId, $prize, '상품 맞추기', "jackpot:$day:$spin") : 0;
             return ['reels' => $reels, 'match' => $same, 'prize' => $prize, 'credited' => $got, 'spins' => $spin];
         });
-        if ($r === null) throw ApiError::conflict('ALREADY_CLAIMED', '오늘 잭팟은 다 돌렸어요. 내일 다시 할 수 있어요');
+        if ($r === null) throw ApiError::conflict('ALREADY_CLAIMED', '오늘 상품 맞추기는 다 했어요. 내일 다시 할 수 있어요');
         $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$userId])['balance'] ?? 0);
-        return $r + ['points' => $bal, 'limited' => $r['credited'] < $r['prize'], 'dailySpins' => (int) $j['dailySpins']];
+        return $r + ['points' => $bal, 'limited' => $r['credited'] < $r['prize'], 'dailySpins' => $max];
     }
 
     public function play(string $userId, string $kind): array
@@ -88,7 +87,8 @@ final class Fun
             if ($this->db->one('SELECT 1 FROM kg_fun_daily WHERE user_id = ? AND day = ? AND kind = ?', [$userId, $day, $kind])) return null;
             [$prize, $slot] = match ($kind) {
                 'fortune' => [(int) $this->cfg->get('fun.fortune'), null],
-                default => self::draw($this->cfg->get("fun.$kind")),
+                'roulette' => [(int) $this->cfg->get('fun.roulettePoints'), random_int(0, (int) $this->cfg->get('fun.rouletteSlots') - 1)],
+                'gift' => [(int) $this->cfg->get('fun.giftPoints'), null],
             };
             $got = $this->ledger->credit($userId, $prize, self::NAMES[$kind], "$kind:$day");
             $this->db->run('INSERT INTO kg_fun_daily (user_id, day, kind, prize, slot, credited) VALUES (?, ?, ?, ?, ?, ?)', [$userId, $day, $kind, $prize, $slot, $got]);
@@ -97,14 +97,5 @@ final class Fun
         if ($r === null) throw ApiError::conflict('ALREADY_CLAIMED', '오늘은 이미 했어요. 내일 다시 할 수 있어요');
         $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$userId])['balance'] ?? 0);
         return $r + ['points' => $bal, 'limited' => $r['credited'] < $r['prize']];
-    }
-
-    /** @param list<array{0:int,1:int}> $table [포인트, 가중치] @return array{0:int,1:int} [포인트, 칸 번호] */
-    private static function draw(array $table): array
-    {
-        $sum = array_sum(array_map(fn ($t) => (int) $t[1], $table));
-        $x = random_int(1, $sum);
-        foreach ($table as $i => [$p, $w]) { $x -= (int) $w; if ($x <= 0) return [(int) $p, $i]; }
-        return [(int) $table[0][0], 0];
     }
 }
