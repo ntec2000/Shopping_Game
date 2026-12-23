@@ -2,7 +2,12 @@
 export const gate = { locked: false };
 /** 누른 초대 링크의 코드. 간편 로그인으로 화면이 바뀌어도 남게 기기에 하루 적어 둔다 */
 const INVITE = 'kkb-invite';
-export const inviteIn = (hash: string) => /^#\/join\?c=([A-Za-z0-9-]{8,12})$/.exec(hash)?.[1] ?? '';
+export const inviteIn = (hash: string) => /^#\/join\?c=([A-Za-z0-9-]{8,12})(?:&r=[A-Z0-9]{8})?$/.exec(hash)?.[1] ?? '';
+/** 초대 링크에 실린 추천 코드(쇼핑 서버의 내 초대 코드, r=). 가입을 마치면 서버에 넣어 두 사람이 포인트를 받는다. 이레만 */
+const REF = 'kkb-ref';
+export const refIn = (s: string) => /[?&](?:r|kkb_ref)=([A-Z0-9]{8})(?:&|$)/.exec(s)?.[1] ?? '';
+export const holdRef = (code: string) => { try { if (code) localStorage.setItem(REF, JSON.stringify([code, Date.now()])); else localStorage.removeItem(REF); } catch { /* 코드를 직접 넣으면 된다 */ } };
+export const heldRef = (): string => { try { const [code, at] = JSON.parse(localStorage.getItem(REF) ?? '[]') as [string?, number?]; return typeof code === 'string' && Date.now() - Number(at) < 7 * 86_400_000 ? code : ''; } catch { return ''; } };
 export const holdInvite = (code: string) => { try { if (code) localStorage.setItem(INVITE, JSON.stringify([code, Date.now()])); else localStorage.removeItem(INVITE); } catch { /* 코드를 직접 적으면 된다 */ } };
 /** 친구가 보낸 '친구해요' 링크(#/friends?add=아이디)로 와서 가입하면, 가입을 마친 뒤 그 친구를 추가한다. 하루만 */
 const ADD = 'kkb-add';

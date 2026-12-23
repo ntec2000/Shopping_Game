@@ -9,11 +9,12 @@ export interface MenuItem { href: string; name: string; em: string; tags?: strin
 export interface MenuSub { name: string; items: MenuItem[] }
 export interface MenuGroup { id: string; name: string; em: string; subs: MenuSub[] }
 
+import { hiddenHref } from '../games/hidden.ts';
 const I = (href: string, name: string, em: string, tags?: string, badge?: string): MenuItem => ({ href, name, em, tags, badge });
 const g = (id: string) => `#/g/${id}`;
 const tv = (id: string) => `#/trivia/${id}`;
 
-export const MENU: MenuGroup[] = [
+const ALL_MENU: MenuGroup[] = [
   ...(import.meta.env?.VITE_TALK === '1' ? [{ id: 'community', name: '톡', em: '👥', subs: [
     { name: '대화', items: [I('#/friends', '친구', '🙂', '프로필 친구 추가 QR'), I('#/emoticons', '이모티콘 샵', '😊', '스티커 캐릭터 선물'), I('#/gifts', '선물함', '🎁', '받은 선물 포인트 할인권'), I('#/talk', '채팅', '💬', '메신저 대화방 단체'), I('#/calendar', '달력', '📅', '일정 약속'), I('#/clock', '시계·알람', '⏰', '타이머 스톱워치 알람 세계 시계'), I('#/anniv', '기념일·축하 카드', '🎉', '생일 결혼 연애 디데이')] },
     { name: '모임과 소식', items: [I('#/flea', '벼룩시장', '🧺', '중고 사고팔기 나눔 구해요'), I('#/club', '모임·게시판·장터', '👥', '밴드 카페 동네 중고 거래'), I('#/story', '스토리·블로그', '📖', '짧은 글 방명록'), I('#/shorts', '짧은 영상', '🎬', '숏폼 세로 영상 1분')] },
@@ -123,7 +124,7 @@ export const MENU: MenuGroup[] = [
     ] },
     { name: '키우기·응모', items: [
       I('#/farm', '텃밭', '🌱', '키우기 물주기'), I('#/raffle', '주간 응모', '🎫', '무료 응모'), I('#/prize', '경품 응모', '🎁', '돌림판 활쏘기'),
-      I('#/roulette', '매장 룰렛', '🎡', '무료'), I('#/jackpot', '잭팟', '🎰', '상품 맞추기'),
+      I('#/roulette', '매장 룰렛', '🎡', '무료'), I('#/jackpot', '상품 맞추기', '🎯', '오늘의 매장 상품 세 개 맞추기'),
     ] },
   ] },
   { id: 'my', name: '내 정보', em: '🙂', subs: [
@@ -131,6 +132,8 @@ export const MENU: MenuGroup[] = [
     { name: '생활', items: [I('#/interests', '관심사', '📰', '뉴스 맞춤'), I('#/health', '건강', '💪', '걸음 물')] },
   ] },
 ];
+/** 빼 둔 게임(games/hidden.ts)은 메뉴·검색에 보이지 않는다 */
+export const MENU: MenuGroup[] = ALL_MENU.map((gr) => ({ ...gr, subs: gr.subs.map((s) => ({ ...s, items: s.items.filter((i) => !hiddenHref(i.href)) })).filter((s) => s.items.length) }));
 
 /** 모든 메뉴 (같은 주소가 두 분류에 있으면 앞의 것 하나만) */
 export const ALL_ITEMS: MenuItem[] = [...new Map(MENU.flatMap((gr) => gr.subs.flatMap((s) => s.items)).map((i) => [i.href, i] as const)).values()];

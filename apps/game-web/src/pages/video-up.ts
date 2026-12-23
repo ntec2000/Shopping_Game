@@ -1,5 +1,6 @@
 /** 영상 올리기: ① 촬영/갤러리 → ② 큰 미리 보기·1분 구간·표지 장면 → ③ 한마디·올릴 곳 → 올리기(진행률·취소)
  *  표지와 구간 자르기는 모두 기기 안에서(canvas·MediaRecorder). 서버로 영상을 보내 고치지 않는다 */
+import { mediaName } from '../talk/media-name.ts';
 import { h, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { frameAt } from '../talk/video-cover.ts';
@@ -70,7 +71,7 @@ export function pickVideo(next: (p: Picked, body: HTMLElement, close: () => void
         }
         if (file.size > 20_000_000) throw new Error('영상은 20MB까지예요. 더 짧게 골라 주세요.');
         const cover = photo ?? await frameAt(f, start + at);
-        next({ file, name: f.name.replace(/\.[^.]+$/, '') + (file === f ? f.name.match(/\.[^.]+$/)?.[0] ?? '' : '.webm'), type: file === f ? f.type : file.type, cover, seconds }, body, close);
+        const type = file === f ? f.type : file.type; next({ file, name: mediaName(type), type, cover, seconds }, body, close); // 원래 이름은 쓰지 않는다
       } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message, 'err'); go.disabled = false; void step2(f); }
     };
     // ② 큰 미리 보기 · 구간 · 표지

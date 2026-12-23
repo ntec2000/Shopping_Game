@@ -103,7 +103,7 @@ final class Handle
             if ($do === 'pw') { // 내 계정에 비밀번호를 정했다: 내가 정한 아이디로도 로그인하게
                 return $this->write(function (array &$all) use ($me) { foreach ($all as $h => $x) if ($x['u'] === $me) { $all[$h]['pw'] = true; return [200, ['handle' => (string) $h]]; } return [404, self::err('NO_HANDLE', '먼저 내 아이디를 정해 주세요')]; });
             }
-            if ($do === 'drop') { Person::drop($this->cfg['dir'], $me); Phonebook::set($this->cfg['dir'], $me, null); }
+            if ($do === 'drop') { Person::drop($this->cfg['dir'], $me, ($this->cfg['returning']['on'] ?? false) === true ? (int) ($this->cfg['returning']['days'] ?? 0) : 0); Phonebook::set($this->cfg['dir'], $me, null); }
             $pick = $do === 'set' || $do === 'can'; // can: 바꾸지 않고 쓸 수 있는지만 본다
             $back = $pick && $v === $own; // 원래 아이디를 적으면 처음으로 되돌린다
             if ($pick && !$back) {

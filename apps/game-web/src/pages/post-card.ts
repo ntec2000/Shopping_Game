@@ -25,7 +25,11 @@ export async function feel(c: MatrixClient, r: Room, id: string, key: string, mi
 }
 
 export const nameOf = (r: Room, user: string) => str(r.members[user]?.name, 80) || user.slice(1).split(':')[0]!;
-export const who = (r: Room, user: string, ...sub: (Node | string | null)[]) => h('span', { class: 'pc-who' }, avatar(nameOf(r, user), r.members[user]?.avatar, user), h('span', {}, h('b', {}, raw(nameOf(r, user))), h('small', {}, ...sub)));
+export const who = (r: Room, user: string, ...sub: (Node | string | null)[]) => h('span', { class: 'pc-who' },
+  h('button', { type: 'button', class: 'pc-who__face', 'aria-label': tr('{0} 프로필 보기').replace('{0}', nameOf(r, user)), onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); openWho(r, user); } }, avatar(nameOf(r, user), r.members[user]?.avatar, user)),
+  h('span', {}, h('b', {}, raw(nameOf(r, user))), h('small', {}, ...sub)));
+/** 사진을 누르면 친구가 아니어도 그 회원의 프로필(1촌·흔적·스토리)이 열린다 */
+const openWho = (r: Room, user: string) => void Promise.all([import('../talk/people.ts'), import('../talk/session.ts')]).then(([p, s]) => { if (s.client) p.openPerson(s.client, user, nameOf(r, user), r.members[user]?.avatar); });
 
 const shots = new Map<string, Promise<string>>(); // 다시 그려도 사진이 깜빡이지 않게
 export function photoGrid(c: MatrixClient, urls: readonly string[], href?: string) {
@@ -64,7 +68,7 @@ export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEve
     }), h('small', {}, `${p.total}명 참여`)));
   }
   const tool = toolBox(c, r, e, evs); if (tool) card.append(tool);
-  const files = filesOf(e); if (files.length) card.append(h('div', { class: 'pt-files' }, ...files.map((f) => fileRow(c, f))));
+  const files = filesOf(e); if (files.length) card.append(h('div', { class: 'pt-files' }, ...files.map((f, i) => fileRow(c, f, e.origin_server_ts, files.slice(0, i + 1).filter((x) => /^(image|video|audio)\//.test(x.type)).length))));
   if (o.tags?.length) card.append(h('div', { class: 'pc-tags' }, ...o.tags.slice(0, 5).map((t) => { const b = action(`#${t}`, async () => { o.onTag?.(t); }); return b; })));
   const pick = action(f.mine ? `${relOf(f.mine).key} ${FEELS.find(([x]) => x === relOf(f.mine!).key)?.[1] ?? ''}` : '공감', async () => {
     const m = openModal(h('div', { class: 'sheet pc-feels' }, h('h2', {}, '공감'), ...FEELS.map(([x, label]) => { const b = action(`${x} ${label}`, async () => { await feel(c, r, e.event_id, x, f.mine); m.close(); }); b.setAttribute('aria-pressed', String(!!f.mine && relOf(f.mine).key === x)); return b; }), action('＋ 다른 공감과 누른 사람', async () => { m.close(); (await import('../talk/feel-pick.ts')).pickFeel(f.mine ? [relOf(f.mine).key!] : [], [...f.who].map(([key, ids]) => ({ key, names: ids.map((u) => nameOf(r, u)) })), (x) => feel(c, r, e.event_id, x, f.mine)); })), { label: '공감 고르기' });

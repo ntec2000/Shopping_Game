@@ -72,3 +72,4 @@
 .pt-slot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--line); } .pt-slot > span { display: grid; min-width: 0; overflow-wrap: anywhere; } .pt-slot small { color: var(--ink-3); } .pt-slot .btn { flex: none; } fieldset.pt-q { border: 1px solid var(--line); border-radius: 12px; }
 .pt-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; } .pt-line progress { grid-column: 1 / -1; width: 100%; }
 .pc-comments .is-best { border: 2px solid var(--purple); border-radius: 12px; padding: 10px; } .pc-best { display: block; }
+.pc-who__face { flex: none; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; } .pc-who__face:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }

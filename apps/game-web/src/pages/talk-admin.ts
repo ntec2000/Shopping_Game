@@ -1,4 +1,5 @@
 /** 총괄 관리자(talk-api/my-admin.php): 현황, 회원, 신고, 가게, 공지, 정책, 관리자. 총관리자는 서버 PC에서 정한다. 권한은 늘 서버가 확인한다 */
+import { pointsSheet } from './admin-points.ts';
 import '../shops.css';
 import '../guard.css';
 import { h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
@@ -19,6 +20,7 @@ import { WEEK } from './shops.ts';
 import { helpOrder, helpWhen } from './help.ts';
 import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
+import { memberSheets, openMember } from './admin-members.ts';
 
 type Role = 'owner' | 'admin' | null;
 interface View { role: Role; /** 2단계 인증을 켰는지. 옛 서버는 주지 않는다 */ two?: boolean; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
@@ -80,6 +82,7 @@ export function talkAdminPage(): Page {
     const members = () => {
       const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'wait' | 'stopped' = '', n = 0;
       const row = (u: Members['users'][number]) => h('li', { class: 'adm-row' }, h('b', {}, raw(u.name || id(u.user))), h('small', {}, raw(`${id(u.user)}${u.at ? ` · ${tr('가입')} ${when(u.at)}` : ''}${u.seen ? ` · ${tr('최근 사용')} ${when(u.seen)}` : ''}`)), u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : u.wait ? '가입 대기' : '정상', u.stopped ? 'stop' : u.wait ? 'wait' : 'ok'),
+        u.wait ? null : actBtn('자세히', 'btn--ghost btn--sm', () => openMember(u.user, () => void get())),
         u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!sure('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }),
         // 총관리자만: 이름으로 찾은 회원을 바로 관리자로 (같은 이름이 있을 수 있어 확인 창에 이름과 아이디를 함께 적는다. 서버도 총관리자인지 다시 본다)
@@ -91,7 +94,7 @@ export function talkAdminPage(): Page {
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
       };
       let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
-      return [sheet('회원', find, kinds, list), sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
+      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
         actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
           if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
           if (!confirm(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
@@ -216,7 +219,7 @@ export function talkAdminPage(): Page {
       const solo = flip(p.talkOnly, '톡만 열기', '켜면 모든 사람에게 톡, 친구, 마이만 보여요. 홈, 리워드, 예약은 숨겨요.'), closed = flip(p.inviteOnly, '초대받은 사람만 가입', '켜면 새로 가입하는 사람은 운영자의 초대 코드가 있어야 해요. 이미 가입한 사람은 그대로 써요.'), friendJoin = flip(p.friendJoin, '회원의 연락처 초대로도 가입', '위를 켰을 때, 회원이 연락처 초대로 보낸 링크로도 가입할 수 있어요. 링크 하나에 한 사람, 7일까지예요.');
       const words = (Object.entries(WORDS) as [keyof typeof WORDS, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', maxlength: 120, value: p.words[k].join(', '), disabled: lock }); return { k, n, el }; });
       const fees = (Object.entries(FEES) as [keyof typeof FEES, string][]).map(([k, n]) => { const el = h('input', { class: 'inp', type: 'number', min: 0, max: 30, step: 0.1, inputmode: 'decimal', value: String(p.fee[k]), disabled: lock }); return { k, n, el }; });
-      return [lock ? note('정책은 총관리자만 바꿀 수 있어요.') : null, sheet('비공개 시험', solo.row, closed.row, friendJoin.row), sheet('AI와 가게', ai.row, review.row), sheet('답장 조언 낱말', note('대화에 이 낱말이 나오면 알맞은 답장과 바로 가기를 보여 줘요. 기본 낱말에 더하는 것이고, 쉼표로 나눠 8개까지 적어요.'), ...words.map((w) => h('label', { class: 'field' }, w.n, w.el))),
+      return [lock ? note('정책은 총관리자만 바꿀 수 있어요.') : null, pointsSheet(owner()), sheet('비공개 시험', solo.row, closed.row, friendJoin.row), sheet('AI와 가게', ai.row, review.row), sheet('답장 조언 낱말', note('대화에 이 낱말이 나오면 알맞은 답장과 바로 가기를 보여 줘요. 기본 낱말에 더하는 것이고, 쉼표로 나눠 8개까지 적어요.'), ...words.map((w) => h('label', { class: 'field' }, w.n, w.el))),
         sheet('수수료율 (%)', note('0부터 30까지 적어요. 판매자센터의 매출 화면에서 셈해 보여 주기만 하고, 실제로 돈을 받거나 빼지 않아요.'), ...fees.map((f) => h('label', { class: 'adm-fee' }, h('span', {}, f.n), f.el))),
         sheet('늘 지키는 원칙', h('ul', {}, ...['전화번호는 프로필, 대화, 주문 어디에도 다른 사람에게 보이지 않아요.', '가게와의 대화와 주문 화면에는 광고를 넣지 않아요.', 'AI 조언은 동의한 사람에게만 나오고, 동의를 거두면 바로 멈춰요.', '포인트를 현금이나 가상자산으로 바꾸는 기능은 두지 않아요.'].map((x) => h('li', {}, x)))),
         lock ? null : actBtn('정책 저장', 'btn--block', async () => {

@@ -79,13 +79,21 @@ export function pollBox(c: MatrixClient, room: Room, m: Msg): HTMLElement {
 }
 
 /* ── 전달 ── */
+/** 전달할 사진·영상·파일을 새로 올린 주소로 바꾼다(작은 미리보기 그림도). 못 받으면 전달을 멈춘다 */
+async function reupload(c: MatrixClient, x: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const again = async (mxc: unknown) => typeof mxc === 'string' && mxc.startsWith('mxc://') ? c.upload(await c.media(mxc), typeof x.body === 'string' ? x.body.slice(0, 100) : 'file') : mxc;
+  const info = x.info && typeof x.info === 'object' ? { ...(x.info as Record<string, unknown>) } : null;
+  if (info?.thumbnail_url) info.thumbnail_url = await again(info.thumbnail_url);
+  return { ...x, ...(x.url ? { url: await again(x.url) } : {}), ...(info ? { info } : {}) };
+}
 export function openForward(c: MatrixClient, ...list: Msg[]) {
-  const contents = list.map((m) => forwardContent(eventOf(m))), me = c.session.userId;
+  const contents = list.map((m) => forwardContent(eventOf(m))), me = c.session.userId; let fresh: Record<string, unknown>[] | null = null;
   const rooms = [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && twins(c.rooms, r, me)[0] === r).sort((a, b) => (b.msgs.at(-1)?.ts ?? 0) - (a.msgs.at(-1)?.ts ?? 0));
   const picked = new Set<string>(), find = h('input', { class: 'inp', type: 'search', placeholder: tr('이름으로 찾기'), 'aria-label': '대화 찾기', maxlength: 40 }) as HTMLInputElement, list2 = h('ul', { class: 'talk-pick' });
   const go = actBtn('보내기', 'btn--block', async () => {
     if (!picked.size) throw new Error(tr('보낼 곳을 골라 주세요.'));
-    for (const id of [...picked]) { const txns = contents.map(() => txnId()); for (let i = 0; i < contents.length; i++) await c.event(id, 'm.room.message', contents[i]!, txns[i]!); picked.delete(id); } // 보낸 곳은 빼서 다시 눌러도 두 번 가지 않는다
+    if (!fresh) { go.textContent = tr('사진·파일 준비 중…'); fresh = await Promise.all(contents.map((x) => reupload(c, x))); } // 전달하는 사람 이름으로 새로 올려, 원래 사람이 지워도 사본은 남는다
+    for (const id of [...picked]) { const txns = fresh.map(() => txnId()); for (let i = 0; i < fresh.length; i++) await c.event(id, 'm.room.message', fresh[i]!, txns[i]!); picked.delete(id); } // 보낸 곳은 빼서 다시 눌러도 두 번 가지 않는다
     box.close(); toast('전달했어요');
   });
   const paintGo = () => { go.textContent = picked.size ? tr('{0}곳에 보내기').replace('{0}', String(picked.size)) : tr('보내기'); };

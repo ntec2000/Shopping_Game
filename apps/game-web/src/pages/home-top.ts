@@ -149,7 +149,7 @@ export function adVideoCard(): HTMLElement {
 /** 바로 시작하는 게임 줄. 모두 보기는 게임 목록으로 */
 const hotGames = () => routeOn('#/play') ? [h('div', { class: 'd-h' }, h('h2', {}, '바로 하는 게임'), h('a', { href: '#/play' }, '모두 보기')), hotFirst(h('div', { class: 'x-games' }, ...HOT.map(([id, ic, name, sub, cat]) => h('a', { class: `gx-tile gx-tile--${cat}`, href: `#/g/${id}`, 'data-today': `game:${id}` }, h('span', { class: 'gx-tile__art' }, emoji3d(ic, 48, 'is-now')), todayBadge(`game:${id}`), h('b', {}, name), h('small', {}, sub)))))] : [];
 const HOT: [string, string, string, string, string][] = [['race3d', '🏎️', '네온 레이싱', '3D', '3d'], ['blocks', '🧱', '블록 낙하', '고급', 'adv'], ['bowling3d', '🎳', '3D 볼링', '3D', '3d'],
-  ['gomoku', '⚫', '오목', '컴퓨터와 대결', 'board'], ['2048', '🔟', '2048', '해외 인기', 'world'], ['matgo', '🎴', '맞고', '보드·카드', 'board']];
+  ['gomoku', '⚫', '오목', '컴퓨터와 대결', 'board'], ['2048', '🔟', '2048', '해외 인기', 'world'], ['chess', '♟️', '체스', '보드·카드', 'board']];
 export function homeTop(): { el: HTMLElement; dispose: () => void } {
   if (TALK) return { el: shopTop(), dispose: () => {} };
   const hero = heroCard();

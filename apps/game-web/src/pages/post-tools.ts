@@ -1,4 +1,6 @@
 /** 글에 붙이는 도구 화면: 투표, 설문, 할 일, 나눠 내기, 미션, 같이해요, 파일 (세는 규칙은 club3.ts) */
+import { isMedia, mediaName, shownName } from '../talk/media-name.ts';
+import { inlineVideo } from '../ui/inline-video.ts';
 import { runsByName, scanFile } from '../talk/guard/scan.ts';
 import { h, raw, set, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
@@ -135,10 +137,11 @@ export async function attendeeRoom(c: MatrixClient, room: string, name: string, 
 }
 
 const size = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1e3))}KB`;
-export function fileRow(c: MatrixClient, f: ClubFile) {
-  if (/^video\/(mp4|webm|quicktime)$/.test(f.type)) { const b = h('button', { class: 'pt-file pt-file--v', type: 'button', onclick: () => void import('../talk/video-view.ts').then((x) => x.playVideos(c, [{ url: f.url, type: f.type }])) }, h('b', {}, '▶ ', raw(f.name)), h('small', {}, '눌러서 크게 보기')); return b; } // 영상은 받지 않고 바로 전체 화면으로
-  const b = action('', async () => { const g = await import('../talk/guard/ui.ts'); await g.saveChecked(c, await c.media(f.url), f.name); });
-  b.className = 'pt-file'; b.append(h('b', {}, raw(f.name)), h('small', {}, f.size ? `${size(f.size)} · ` : '', '내려받기')); return b;
+export function fileRow(c: MatrixClient, f: ClubFile, at?: number, n = 1) {
+  if (/^video\/(mp4|webm|quicktime)$/.test(f.type)) return inlineVideo(c, f, () => void import('../talk/video-view.ts').then((x) => x.playVideos(c, [{ url: f.url, type: f.type }]))); // 이름 대신 영상이 바로 보인다
+  const name = shownName(f, at, n); // 사진·영상·음성은 규칙 이름(이미 올라간 글도), 문서는 원래 이름
+  const b = action('', async () => { const g = await import('../talk/guard/ui.ts'); await g.saveChecked(c, await c.media(f.url), name); });
+  b.className = 'pt-file'; b.append(h('b', {}, raw(name)), h('small', {}, f.size ? `${size(f.size)} · ` : '', '내려받기')); return b;
 }
 export const filesOf = (e: TEvent) => isPost(e) ? readFiles(e.content[FILES]) : [];
 export const fileInput = () => h('input', { type: 'file', multiple: true, 'aria-label': '파일 첨부 (5개까지, 하나에 20MB)' });
@@ -146,6 +149,7 @@ export async function uploadFiles(c: MatrixClient, input: HTMLInputElement): Pro
   const list = [...(input.files ?? [])], out: ClubFile[] = [];
   if (list.length > 5) throw new KitError('limit', '파일은 5개까지예요.');
   for (const f of list) { if (runsByName(f.name) || (await scanFile(f, f.name)).level === 'block') throw new KitError('invalid', '실행 파일이나 위험한 파일은 올릴 수 없어요.'); if (f.size > 20_000_000) throw new KitError('limit', '파일은 하나에 20MB까지예요.'); }
-  for (const f of list) out.push({ url: await c.upload(new Blob([f], { type: 'application/octet-stream' }), f.name), name: f.name.slice(0, 120), size: f.size, type: f.type.slice(0, 80) });
+  const at = Date.now(); let n = 0; // 사진·영상·음성은 규칙 이름으로(원래 이름은 보내지 않는다), 문서는 원래 이름
+  for (const f of list) { const name = isMedia(f.type) ? mediaName(f.type, at, ++n) : f.name.slice(0, 120); out.push({ url: await c.upload(new Blob([f], { type: 'application/octet-stream' }), name), name, size: f.size, type: f.type.slice(0, 80) }); }
   return out;
 }

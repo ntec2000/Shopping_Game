@@ -11,7 +11,7 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, prefersReducedMotion, toast, tr } from './ui/dom.ts';
-import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage, refIn, holdRef, heldRef } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { inApp } from './ui/app-shell.ts';
 import { offerSetup } from './ui/install.ts';
@@ -145,7 +145,7 @@ function resolve(hash: string): [string, Page] {
     case '#/haggle': return [route, lazy('흥정 경매', () => import('./pages/haggle.ts').then((x) => x.hagglePage()))];
     case '#/prize': return [route, lazy('경품 응모', () => import('./pages/prize.ts').then((x) => x.prizePage()))];
     case '#/roulette': return [route, lazy('매장 룰렛', () => import('./pages/fun.ts').then((x) => x.funPage()))];
-    case '#/jackpot': return [route, lazy('잭팟', () => import('./pages/jackpot.ts').then((x) => x.jackpotPage()))];
+    case '#/jackpot': return [route, lazy('상품 맞추기', () => import('./pages/jackpot.ts').then((x) => x.jackpotPage()))];
     case '#/lotto': return [route, lazy('로또 행운 번호', () => import('./pages/lotto.ts').then((x) => x.lottoPage()))];
     case '#/farm': return [route, lazy('텃밭', () => import('./pages/farm.ts').then((x) => x.farmPage()))];
     case '#/raffle': return [route, lazy('주간 응모', () => import('./pages/raffle.ts').then((x) => x.rafflePage()))];
@@ -207,15 +207,18 @@ function askAds() {
 /** 안드로이드 앱: 연락처에 있는 회원을 친구로 */
 function syncPhone() { const c = talk?.client; if (at === 'open' && c?.ready) void import('./talk/invited.ts').then((x) => x.syncInvites(c)).catch(() => {}); // 초대로 이어진 사람을 서로 친구로
    if (at === 'open' && c?.ready && (inApp() || localStorage.getItem(`kkb-sync:${c.session.userId}`))) void import('./talk/phone-sync.ts').then((x) => x.startSync(c)).catch(() => {}); if (at === 'open' && c?.ready) void import('./talk/profile-nudge.ts').then((x) => x.nudgeProfile(c)).catch(() => {}); }
+let joinedNow = false;
 async function navigate() {
   const my = ++turn;
   if (TALK && !talk) { try { talk = await import('./talk/session.ts'); } catch { /* 아래에서 다시 시도 화면 */ } if (my !== turn) return; }
   const code = TALK ? inviteIn(location.hash) : ''; if (code) holdInvite(code);
+  const ref = refIn(location.hash); if (ref) holdRef(ref);
   talk?.restore();
   const next = stage(); if (TALK && next !== 'open') holdAdd(location.hash); // 로그인 전에 받은 친구 링크는 가입 뒤에 쓴다
   gate.locked = next !== 'open';
   if (gate.locked && next === at) return; // 주소만 바뀌면 적던 글이 지워지지 않게 그대로 둔다
   const opened = TALK && at !== 'open' && next === 'open';
+  if (next === 'welcome' || next === 'rename') joinedNow = true; // 이 기기에서 방금 가입하는 중
   at = talk || !TALK ? next : null;
   try { if (next === 'login') localStorage.removeItem(JOINED); else if (TALK && next === 'open') localStorage.setItem(JOINED, joinedAs()); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   current?.dispose?.();
@@ -225,6 +228,7 @@ async function navigate() {
     renderShell(root, { ...current, el: h('main', { class: 'gate' }, current.el), immersive: true }, '');
   } else {
     if (opened && !code && heldInvite()) history.replaceState(history.state, '', '#/join'); // 초대 링크로 와서 로그인이나 가입을 마쳤다
+    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) { if (joinedNow) void x.claimRef(); else holdRef(''); } }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
     const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;
@@ -242,6 +246,7 @@ if (TALK) window.addEventListener('kkb-talk', () => {
   if (at === 'login' && talk?.client) void Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]).then(go); else go();
 });
 { // 앱 안 브라우저에서 바깥 브라우저로 넘어오며 실어 온 초대 코드
+  const u0 = new URL(location.href), rf = refIn(u0.search); if (u0.searchParams.has('kkb_ref')) { if (rf) holdRef(rf); u0.searchParams.delete('kkb_ref'); history.replaceState(history.state, '', u0.pathname + u0.search + u0.hash); }
   const u = new URL(location.href), inv = u.searchParams.get('kkb_inv');
   if (inv !== null) { if (/^[A-Za-z0-9-]{8,12}$/.test(inv)) holdInvite(inv); u.searchParams.delete('kkb_inv'); history.replaceState(history.state, '', u.pathname + u.search + (u.hash || (inv ? '#/join' : ''))); }
 }

@@ -246,7 +246,11 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
     const go = async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; if (blogs[r.id]) delete blogs[r.id]; else blogs[r.id] = subscribeRecord(r.id, null); await c.setAccount(SUBSCRIBE, { blogs }); };
     if (on) confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', go); else { await go(); toast('1촌이 됐어요. 새 글을 1촌 새 글에서 모아 볼 수 있어요.'); void import('../talk/talk-points.ts').then((t) => t.evt('chonAsk', r.id)); }
   }));
-  if (roomId(guestId)) row.append(link('흔적 남기기', href('board', guestId)));
+  if (roomId(guestId)) row.append(own ? link('흔적 남기기', href('board', guestId)) : action('흔적 남기기', async () => { // 친구가 아니어도: 주인이 '전체'로 열어 두었으면 들어가서 남긴다
+    const g0 = c.rooms.get(guestId);
+    if (!g0 || g0.invite || g0.members[me]?.membership !== 'join') { try { await c.join(guestId); } catch { throw new KitError('ownerOnly', '주인이 초대한 사람만 흔적을 남길 수 있어요.'); } }
+    location.hash = href('board', guestId);
+  }));
   if (own) {
     if (!guestId) row.append(action('흔적 남기기 열기', async () => {
       const peers = Object.keys(r.members).filter((u) => u !== me && /^(join|invite)$/.test(r.members[u]!.membership));
@@ -256,7 +260,17 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
       const checks = friends(c).filter((u) => r.members[u]?.membership !== 'join').map((u) => ({ user: u, input: h('input', { type: 'checkbox', 'aria-label': `${u} 초대` }) }));
       dialog('친구 초대', checks.length ? checks.map((x) => h('label', {}, x.input, raw(x.user))) : [h('p', {}, '초대할 친구가 더 없어요.')], async () => { for (const x of checks.filter((x) => x.input.checked)) { await c.invite(r.id, x.user); if (roomId(guestId)) await c.invite(guestId, x.user); } });
     }));
-    if (needOf(r) > 0) row.append(action('친구 댓글 허용', async () => { const p = stateOf(r, 'm.room.power_levels'); await c.setState(r.id, 'm.room.power_levels', { ...p, events: { ...record(p.events), ...OPEN } }); }));
+    const gb = roomId(guestId) ? c.rooms.get(guestId) : undefined;
+    if (gb && !gb.invite) row.append(action('흔적 받기 설정', async () => { // 전체 / 초대한 친구만 / 끄기. 막는 것은 서버(방 규칙)가 한다
+      const rule = stateOf(gb, 'm.room.join_rules').join_rule === 'public' ? 'all' : 'invite', p = stateOf(gb, 'm.room.power_levels'), off = Number(p.events_default) >= 100;
+      const pick = h('select', { class: 'inp', 'aria-label': '흔적 남길 수 있는 사람' }, ...([['all', '회원 누구나'], ['invite', '초대한 친구만'], ['off', '받지 않기']] as const).map(([v, t]) => h('option', { value: v }, t))); pick.value = off ? 'off' : rule;
+      dialog('흔적 받기 설정', [h('label', { class: 'field' }, '흔적 남길 수 있는 사람', pick), h('p', {}, '차단한 사람은 어느 설정이든 들어오지 못해요. 받은 흔적은 지우거나 신고할 수 있어요.')], async () => {
+        await c.setState(gb.id, 'm.room.join_rules', { join_rule: pick.value === 'all' ? 'public' : 'invite' });
+        await c.setState(gb.id, 'm.room.power_levels', { ...p, events_default: pick.value === 'off' ? 100 : 0 });
+        toast('바꿨어요.');
+      });
+    }));
+    if (needOf(r) > 0) row.append(action('회원 누구나 댓글 허용', async () => { const p = stateOf(r, 'm.room.power_levels'); await c.setState(r.id, 'm.room.power_levels', { ...p, events: { ...record(p.events), ...OPEN } }); }));
   }
   row.classList.add('bd-acts');
   const g = roomId(guestId) ? c.rooms.get(guestId) : undefined, traces = g && !g.invite ? events(g).filter((e) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type).slice(-3).reverse() : [];

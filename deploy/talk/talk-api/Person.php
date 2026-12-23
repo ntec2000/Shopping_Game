@@ -27,7 +27,9 @@ final class Person
             $k = hash_hmac('sha256', $plain, $x['key']); $was = $x['who'][$k] ?? null;
             $mine = $was === null || ($was['u'] === null ? $was['not'] !== $me : $was['u'] === $me);
             if (!$mine) return $x;
-            $x['who'] = array_filter($x['who'], fn ($r) => $r['u'] !== $me); $x['who'][$k] = ['u' => $me];
+            $was = array_filter($x['who'], fn ($r) => $r['u'] === $me);
+            $back = ($x['gone'][$k] ?? 0) > time() || in_array(true, array_column($was, 'back'), true); // 탈퇴 기록이 남은 이름과 번호로 다시 가입했다(번호를 바꿔 적어도 표시는 이어진다)
+            $x['who'] = array_filter($x['who'], fn ($r) => $r['u'] !== $me); $x['who'][$k] = ['u' => $me] + ($back ? ['back' => true] : []);
             return $x;
         });
         return $mine;
@@ -38,10 +40,24 @@ final class Person
         $x = is_file("$dir/people.json") ? json_decode((string) file_get_contents("$dir/people.json"), true, 8, JSON_THROW_ON_ERROR) : null;
         return $x !== null && ($x['who'][hash_hmac('sha256', $plain, $x['key'])]['u'] ?? null) === $me;
     }
-    /** 탈퇴할 때 놓는다 */
-    public static function drop(string $dir, string $me): void
+    /**
+     * 탈퇴할 때 놓는다. $keepDays > 0이면 이름·번호의 HMAC(서버 비밀값 열쇠)만 그 기간 동안 '탈퇴 기록'으로 남긴다.
+     * 원문과 옛 계정 아이디는 남기지 않고, 쓰는 곳은 다시 가입했을 때 가입·초대 포인트를 또 받지 못하게 하는 것 하나다. 기간이 지나면 지운다
+     */
+    public static function drop(string $dir, string $me, int $keepDays = 0): void
     {
-        if (is_file("$dir/people.json")) self::edit($dir, fn (array $x) => ['who' => array_filter($x['who'], fn ($r) => $r['u'] !== $me)] + $x);
+        if (!is_file("$dir/people.json")) return;
+        self::edit($dir, function (array $x) use ($me, $keepDays) {
+            if ($keepDays > 0) foreach ($x['who'] as $k => $r) if ($r['u'] === $me) $x['gone'][$k] = time() + min($keepDays, 3650) * 86400;
+            return ['who' => array_filter($x['who'], fn ($r) => $r['u'] !== $me)] + $x;
+        });
+    }
+    /** 탈퇴 기록이 남은 이름과 번호로 다시 가입한 계정인지 */
+    public static function isBack(string $dir, string $me): bool
+    {
+        $x = is_file("$dir/people.json") ? json_decode((string) file_get_contents("$dir/people.json"), true, 8, JSON_THROW_ON_ERROR) : null;
+        foreach ($x['who'] ?? [] as $r) if (($r['u'] ?? null) === $me) return ($r['back'] ?? false) === true;
+        return false;
     }
     /** 관리자가 풀어 준다. 풀린 계정은 같은 이름과 번호를 다시 적지 못한다 @return ?string 쓰고 있던 계정 */
     public static function release(string $dir, string $plain): ?string
@@ -56,6 +72,10 @@ final class Person
     }
     private static function edit(string $dir, callable $f): void
     {
-        LocalHttp::store($dir, 'people', [], fn (array $x) => $f($x ?: ['key' => bin2hex(random_bytes(32)), 'who' => []]));
+        LocalHttp::store($dir, 'people', [], function (array $x) use ($f) {
+            $x = $f($x ?: ['key' => bin2hex(random_bytes(32)), 'who' => []]);
+            if (isset($x['gone'])) { $x['gone'] = array_filter($x['gone'], fn ($until) => $until > time()); if (!$x['gone']) unset($x['gone']); } // 기간이 지난 탈퇴 기록은 지운다
+            return $x;
+        });
     }
 }

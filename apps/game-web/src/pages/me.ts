@@ -21,7 +21,7 @@ import { mySummary, town } from '../talk/shop-list.ts';
 /** 적립 종류 이름 (서버 Ledger::CATEGORY 와 같은 키) */
 const CAT: Record<string, string> = {activity: '활동', 
   attendance: '출석', timer: '타이머', video: '영상', mini: '미니 게임', quiz: '퀴즈', auction: '경매',
-  gift: '선물 상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', goals: '목표 모으기', farm: '텃밭', mission: '미션', invite: '친구 초대',
+  gift: '선물 상자', roulette: '룰렛', fortune: '운세', jackpot: '상품 맞추기', goals: '목표 모으기', farm: '텃밭', mission: '미션', invite: '친구 초대',
   stamp: '스탬프', health: '건강', perk: '포인트 더 받기', code: '쿠폰 코드', cashback: '구매 적립', lounge: '게임 라운지', etc: '기타',
 };
 

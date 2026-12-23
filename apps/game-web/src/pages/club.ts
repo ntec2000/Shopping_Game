@@ -54,10 +54,33 @@ export function dialog(title: string, fields: HTMLElement[], run: () => Promise<
 /** 긴 글 쓰기: 전체 화면, 위에 취소·올리기, 꾸미기 막대는 키보드 바로 위(보이는 높이에 맞춘다) */
 export function writer(title: string, fields: HTMLElement[], bar: HTMLElement, run: () => Promise<unknown>, ok = '올리기') {
   const vv = window.visualViewport, box = h('div', { class: 'wr' }), fit = () => { box.style.height = `${Math.round(vv?.height ?? innerHeight)}px`; };
-  const post = action(ok, async () => { await run(); modal.close(); }, 'btn--primary btn--sm');
+  const draft = draftOf(`${title}:${(globalThis.location?.hash ?? "").split("?")[0]}`, box);
+  const post = action(ok, async () => { await run(); draft.clear(); modal.close(); }, 'btn--primary btn--sm');
   box.append(h('header', { class: 'wr__top' }, h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => modal.close() }, '취소'), h('h2', {}, title), post), h('div', { class: 'wr__body' }, ...fields.map(tidy)), bar);
-  const modal = openModal(box, { label: title, onClose: () => vv?.removeEventListener('resize', fit) });
-  fit(); vv?.addEventListener('resize', fit);
+  const modal = openModal(box, { label: title, onClose: () => { vv?.removeEventListener('resize', fit); draft.stop(); } });
+  fit(); vv?.addEventListener('resize', fit); draft.start();
+}
+/** 쓰던 글 임시 저장: 이 기기에만 7일. 글자만 남기고(꾸미기는 빠진다) 올리면 지운다. 사진·파일은 남기지 않는다 */
+function draftOf(id: string, box: HTMLElement) {
+  const key = `kkb-draft:${id}`, WEEK = 7 * 86_400_000;
+  const fields = () => [...box.querySelectorAll<HTMLElement>('.wr__body input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=datetime-local]), .wr__body textarea, .wr__body [contenteditable="true"]')];
+  const read = (el: HTMLElement) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.innerText;
+  let t = 0;
+  const save = () => { clearTimeout(t); t = window.setTimeout(() => { try { const v = fields().map(read); if (v.some((x) => x.trim())) localStorage.setItem(key, JSON.stringify({ at: Date.now(), v })); else localStorage.removeItem(key); } catch { /* 저장소가 차면 임시 저장만 쉰다 */ } }, 800); };
+  return {
+    start() {
+      try {
+        const d = JSON.parse(localStorage.getItem(key) ?? 'null') as { at?: number; v?: unknown } | null;
+        if (d && Array.isArray(d.v) && Date.now() - Number(d.at) < WEEK) {
+          fields().forEach((el, i) => { const v = (d.v as unknown[])[i]; if (typeof v !== 'string' || !v) return; if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = v; else el.innerText = v; });
+          toast('쓰던 글을 불러왔어요.');
+        } else if (d) localStorage.removeItem(key);
+      } catch { /* 못 읽으면 새로 쓴다 */ }
+      box.oninput = save;
+    },
+    stop() { box.oninput = null; },
+    clear() { clearTimeout(t); try { localStorage.removeItem(key); } catch { /* 없음 */ } },
+  };
 }
 export function confirmAction(text: string, run: () => Promise<unknown>) { dialog('다시 확인해 주세요', [h('p', {}, text)], run); }
 /** 프로필에 적은 생년월일로 센 나이. 없거나 틀리면 null (본인 인증은 아니다) */

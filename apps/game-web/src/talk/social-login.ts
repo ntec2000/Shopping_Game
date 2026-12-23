@@ -1,4 +1,5 @@
 // Lucian UX/UI Prompt #402 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#402
+import { heldRef } from '../ui/access-gate.ts';
 import { h, tr } from '../ui/dom.ts';
 import { safeTransport } from './matrix.ts';
 const KEY = 'kkb-sso-state';
@@ -27,7 +28,7 @@ export function startSocial(id: string): void {
 
 /** 앱 안 브라우저에서 구글을 누르면 기기의 기본 브라우저로 이 화면을 연다(구글이 앱 안 로그인을 막는다). 초대 코드는 주소에 실어 보낸다 */
 export function openOutside(invite: string, ua = navigator.userAgent): boolean {
-  const u = new URL(location.pathname, location.origin); if (invite) u.searchParams.set('kkb_inv', invite);
+  const u = new URL(location.pathname, location.origin); if (invite) u.searchParams.set('kkb_inv', invite); const ref = heldRef(); if (ref) u.searchParams.set('kkb_ref', ref);
   if (/Android/i.test(ua)) { location.href = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`; return true; }
   if (/iPhone|iPad|iPod/i.test(ua)) { location.href = u.href.replace(/^https:/, 'x-safari-https:'); return true; }
   return false;

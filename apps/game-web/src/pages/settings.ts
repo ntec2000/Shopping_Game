@@ -15,7 +15,7 @@ import { pushOn, togglePush } from '../talk/push.ts';
 import { actBtn, avatar, end, message, paint, shortId, talkPage } from '../talk/session.ts';
 import { SUMMON } from '../talk/summon-data.ts';
 import { playVoice, setVoice, voiceOn } from '../talk/voice.ts';
-import { lastSync, MINE, mineColor, namesOn, readTheme, resetTheme, setMine, setNames, setTheme, THEME_GROUPS, THEMES } from '../talk/own-data.ts';
+import { brighten, DEPTHS, inkOn, lastSync, MINE, mineColor, namesOn, paintSkin, paintTheme, readSkin, readTheme, resetTheme, setMine, setNames, setSkin, setTheme, SHAPES, THEME_GROUPS, THEME_SHAPE, THEMES } from '../talk/own-data.ts';
 
 const icLock = icon('M6 11h12v9H6z', 'M9 11V8a3 3 0 0 1 6 0v3'), icCloud = icon('M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z'), icDisk = icon('M4 5h16v6H4z', 'M4 13h16v6H4z', 'M7 8h0', 'M7 16h0'),
   icSun = icon('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M12 3v2', 'M12 19v2', 'M3 12h2', 'M19 12h2', 'M5.5 5.5L7 7', 'M17 17l1.5 1.5', 'M18.5 5.5L17 7', 'M7 17l-1.5 1.5'), icBrush = icon('M6 11h12v9H6z', 'M10 11V5a2 2 0 0 1 4 0v6', 'M10 20v-3', 'M14 20v-3'),
@@ -23,6 +23,20 @@ const icLock = icon('M6 11h12v9H6z', 'M9 11V8a3 3 0 0 1 6 0v3'), icCloud = icon(
   icHelp = icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7', 'M12 17h0'), icInfo = icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v5', 'M12 8h0'), icAi = icon('M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z');
 
 /** 스위치 한 줄. 바꾸지 못하면 되돌린다 */
+/** 테마 견본: 지어낸 글로 만든 작은 휴대폰 화면 셋(톡방·홈·쇼핑). 그림 파일 없이 색 변수로만 그린다 */
+function themeSample(): HTMLElement {
+  const bar = (t: string) => h('div', { class: 'ts-bar' }, h('b', {}, t), h('span', { class: 'ts-pill' }, '1,240P'));
+  const tabs = h('div', { class: 'ts-tabs' }, ...['홈', '톡', '쇼핑', '마이'].map((t, i) => h('span', { class: i === 1 ? 'is-on' : undefined }, t)));
+  const chat = h('section', { class: 'ts-screen' }, bar('하늘반 모임'), h('div', { class: 'ts-body' },
+    h('p', { class: 'ts-other' }, '내일 소풍 몇 시에 모여요?'), h('p', { class: 'ts-mine' }, '아홉 시에 정문 앞이에요'), h('p', { class: 'ts-other' }, '좋아요, 김밥 챙길게요'), h('div', { class: 'ts-input' }, h('span', {}, '메시지'), h('b', { class: 'ts-btn' }, '보내기'))), tabs.cloneNode(true) as HTMLElement);
+  const home = h('section', { class: 'ts-screen' }, bar('까까바톡'), h('div', { class: 'ts-body' },
+    h('div', { class: 'ts-card ts-card--hero' }, h('b', {}, '오늘의 출석'), h('small', {}, '3일째 모으는 중')), h('div', { class: 'ts-row' }, h('div', { class: 'ts-card' }, '친구 12'), h('div', { class: 'ts-card' }, '새 글 4')), h('b', { class: 'ts-btn ts-btn--wide' }, '출석하기')), tabs.cloneNode(true) as HTMLElement);
+  const shop = h('section', { class: 'ts-screen' }, bar('쇼핑'), h('div', { class: 'ts-body' },
+    h('div', { class: 'ts-row' }, h('div', { class: 'ts-card ts-item' }, h('i', { 'aria-hidden': 'true' }, '🍓'), h('small', {}, '딸기잼'), h('b', {}, '9,900원')), h('div', { class: 'ts-card ts-item' }, h('i', { 'aria-hidden': 'true' }, '☕'), h('small', {}, '머그컵'), h('b', {}, '15,000원'))),
+    h('span', { class: 'ts-chip' }, '오늘만 20%'), h('b', { class: 'ts-btn ts-btn--wide' }, '장바구니 담기')), tabs.cloneNode(true) as HTMLElement);
+  return h('div', { class: 'ts', role: 'img', 'aria-label': '고른 색으로 칠한 앱 견본 (톡방, 홈, 쇼핑)' }, h('div', { class: 'ts-track' }, chat, home, shop));
+}
+
 export function flip(title: string, say: string, on: boolean, change: (on: boolean) => Promise<unknown> | void, off = false) {
   const el = h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: off });
   el.onchange = () => { const want = el.checked; el.disabled = true; void Promise.resolve().then(() => change(want)).catch((e) => { el.checked = !want; toast(message(e), 'err'); }).finally(() => { el.disabled = false; }); };
@@ -74,22 +88,30 @@ export function settingsPage() {
       const [b0, a0] = readTheme(), mine0 = mineColor();
       const color = (v: string, label: string) => h('input', { type: 'color', value: v, 'aria-label': label }) as HTMLInputElement;
       const bg = color(b0 || THEMES.basic![1], '바탕색'), ac = color(a0 || THEMES.basic![2], '대표색'), bub = color(/^#/.test(mine0) ? mine0 : MINE[mine0]?.[1] ?? MINE.lime![1], '내 말풍선 색');
-      // 미리 보기: 지금 고른 색이 앱에 바로 칠해지고, 여기서도 한눈에 보인다
-      const preview = h('div', { class: 'set-preview', 'aria-hidden': 'true' }, h('div', { class: 'set-preview__bar' }, h('b', {}, '까까바톡'), h('span', { class: 'set-preview__pill' }, '417P')),
-        h('p', { class: 'set-preview__other' }, '오늘 저녁 뭐 먹을까?'), h('p', { class: 'set-preview__mine' }, '떡볶이 어때요'), h('span', { class: 'set-preview__btn' }, '보내기'));
+      // 견본: 고른 색을 이 휴대폰 모양 안에만 먼저 칠한다(톡방·홈·쇼핑을 옆으로 넘겨 본다). '이 테마 쓰기'를 눌러야 앱 전체가 바뀐다
+      const preview = themeSample();
+      let pick: [string, string] | null = null, pickMine = '', [shape, depth] = readSkin(), skinPicked = false;
+      const decide = h('div', { class: 'set-decide', hidden: true }, actBtn('이 테마 쓰기', 'btn--sm', async () => { if (pick) apply(pick[0], pick[1]); if (pickMine) setMine(pickMine); if (skinPicked) setSkin(shape, depth); reset(); }), actBtn('취소', 'btn--sm btn--ghost', async () => { reset(); const [b, a] = readTheme(); bg.value = b || THEMES.basic![1]; ac.value = a || THEMES.basic![2]; [shape, depth] = readSkin(); markSkin(); }));
+      const show = (b: string, a: string) => { pick = [brighten(b)[0], a]; paintTheme(preview, pick[0], a); decide.hidden = false; };
+      const skinBtns: HTMLButtonElement[] = [], markSkin = () => skinBtns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === (x.dataset.g === 's' ? shape : depth))));
+      const tryShape = (v: string) => { shape = v; skinPicked = true; paintSkin(preview, shape, depth); markSkin(); decide.hidden = false; };
+      const tryDepth = (v: string) => { depth = v; skinPicked = true; paintSkin(preview, shape, depth); markSkin(); decide.hidden = false; };
+      const pills = (g: 's' | 'd', list: Record<string, [string, unknown]>, on: (v: string) => void) => h('div', { class: 'set-skin' }, ...Object.entries(list).map(([v, [name]]) => { const b = h('button', { type: 'button', class: 'btn btn--sm btn--ghost', 'aria-pressed': 'false', 'data-g': g, 'data-v': v, onclick: () => on(v) }, name) as HTMLButtonElement; skinBtns.push(b); return b; }));
+      const skinRows = h('div', { class: 'set-skins' }, h('small', {}, '모양'), pills('s', SHAPES, tryShape), h('small', {}, '깊이감'), pills('d', DEPTHS, tryDepth)); markSkin();
+      const reset = () => { pick = null; pickMine = ''; skinPicked = false; paintSkin(preview, 'round', 'basic'); paintTheme(preview, '', ''); preview.style.removeProperty('--mine'); preview.style.removeProperty('--mine-ink'); decide.hidden = true; };
       const swatches: HTMLButtonElement[] = [];
       const mark = () => { const [b, a] = readTheme(); swatches.forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.b === b && x.dataset.a === a) || (!b && x.dataset.k === 'basic')))); };
       const apply = (b: string, a: string, quiet = false) => { try { const got = setTheme(b, a); bg.value = got; ac.value = a; mark(); if (got !== b.toLowerCase()) toast('바탕이 어두워 글자가 잘 보이게 조금 밝혔어요.'); else if (!quiet) toast('색을 바꿨어요.'); } catch (e) { toast(message(e), 'err'); } };
       const groups = THEME_GROUPS.map(([g, keys]) => h('div', { class: 'set-tgroup' }, head(g), h('div', { class: 'set-themes' }, ...keys.map((k) => { const [name, b, a] = THEMES[k]!;
-        const x = h('button', { type: 'button', 'aria-label': name, 'aria-pressed': 'false', 'data-k': k, 'data-b': b, 'data-a': a, onclick: () => apply(b, a) }, h('span', {}), h('small', {}, name)) as HTMLButtonElement;
+        const x = h('button', { type: 'button', 'aria-label': name, 'aria-pressed': 'false', 'data-k': k, 'data-b': b, 'data-a': a, onclick: () => { show(b, a); tryShape(THEME_SHAPE[k] ?? 'round'); } }, h('span', {}), h('small', {}, name)) as HTMLButtonElement;
         x.style.setProperty('--b', b); x.style.setProperty('--a', a); swatches.push(x); return x; }))));
-      let wait = 0; const live = () => { clearTimeout(wait); wait = window.setTimeout(() => apply(bg.value, ac.value, true), 120); };
-      bg.addEventListener('input', live); ac.addEventListener('input', live); bub.addEventListener('input', () => setMine(bub.value));
+      const live = () => show(bg.value, ac.value);
+      bg.addEventListener('input', live); ac.addEventListener('input', live); bub.addEventListener('input', () => { pickMine = bub.value; preview.style.setProperty('--mine', bub.value); preview.style.setProperty('--mine-ink', inkOn(bub.value)); decide.hidden = false; });
       mark();
-      return sheet('테마', preview, ...groups, head('내 색 만들기'),
+      return sheet('테마', preview, decide, skinRows, ...groups, head('내 색 만들기'),
         h('div', { class: 'set-own' }, h('label', {}, ac, h('span', {}, '대표색')), h('label', {}, bg, h('span', {}, '바탕')), h('label', {}, bub, h('span', {}, '내 말풍선'))),
-        note('고르는 대로 바로 바뀌어요. 글자색은 고른 색에 맞춰 검정이나 흰색으로 저절로 바뀌고, 너무 어두운 바탕은 글자가 보이게 조금 밝혀요.'),
-        actBtn('처음 색으로 되돌리기', 'btn--block btn--ghost', async () => { resetTheme(); setMine('lime'); bg.value = THEMES.basic![1]; ac.value = THEMES.basic![2]; bub.value = MINE.lime![1]; mark(); toast('처음 색으로 돌렸어요.'); }),
+        note("고르면 위 견본이 먼저 바뀌고, '이 테마 쓰기'를 누르면 앱 전체가 바뀌어요. 글자색은 고른 색에 맞춰 검정이나 흰색으로 저절로 바뀌고, 너무 어두운 바탕은 글자가 보이게 조금 밝혀요."),
+        actBtn('처음 색으로 되돌리기', 'btn--block btn--ghost', async () => { reset(); resetTheme(); [shape, depth] = readSkin(); markSkin(); setMine('lime'); bg.value = THEMES.basic![1]; ac.value = THEMES.basic![2]; bub.value = MINE.lime![1]; mark(); toast('처음 색으로 돌렸어요.'); }),
         note('이 기기에서만 바뀌어요. 다른 사람에게는 그대로 보여요.')); };
     const data = async () => { const e = await navigator.storage?.estimate?.().catch(() => null), mb = (n = 0) => `${(n / 1_048_576).toFixed(1)}MB`, used = h('b', { class: 'num' }, raw(mb(e?.usage)));
       sheet('데이터와 저장 공간', h('p', {}, '이 기기에서 쓰는 공간 ', used), actBtn('임시 파일 지우기', 'btn--ghost btn--block', async () => { for (const k of await caches.keys()) if (k !== 'kkb-set') await caches.delete(k); const x = await navigator.storage?.estimate?.(); set(used, raw(mb(x?.usage))); toast('임시 파일을 지웠어요. 대화와 사진은 서버에 그대로 있어요.'); }), note('대화와 사진은 지워지지 않아요. 앱을 다시 열면 필요한 파일을 새로 받아요.')); };
