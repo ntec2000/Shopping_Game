@@ -35,17 +35,20 @@ export function adSlot(slot: 'top' | 'bottom'): HTMLElement {
       h('span', { class: 'adban__label' }, ad.label ?? '광고'),
       h('span', { class: 'adban__text' }, h('b', {}, ad.title), ad.body ? h('small', {}, ad.body) : null),
       ad.cta ? h('span', { class: 'adban__cta' }, ad.cta) : null));
-    if (ad.why) box.append(h('a', { class: 'adban__why', href: '#/my-info' }, tr(ad.why), ' · ', tr('맞춤 광고 끄기'))); // 동의를 거두러 가는 길
+    const w = whyLink(ad); if (w) box.append(w);
     if (href === '#/live') box.append(liveClockLine(box)); // 경매 광고: 지금 시각 + 다음 경매까지
   });
   return box;
 }
 
+/** 맞춤 광고 아래 '왜 보이나요 · 끄기' 길. 광고 카드가 링크라 그 안에 넣지 않고 옆에 둔다 */
+const whyLink = (ad: Ad) => ad.why ? h('a', { class: 'adban__why', href: '#/my-info' }, tr(ad.why), ' · ', tr('맞춤 광고 끄기')) : null;
+
 /** 광고 한 장 (띠·슬라이드·목록 사이 광고가 함께 쓴다) */
 function adCard(ad: Ad, cls: string): HTMLElement {
   const href = safeHref(ad.href), ext = href?.startsWith('https://');
   const el = h(href ? 'a' : 'div', { class: `${cls} ${cls}--${ad.tone ?? 'purple'}`, href, target: ext ? '_blank' : undefined, rel: ext ? 'noopener noreferrer' : undefined },
-    h('span', { class: `${cls}__label` }, ad.label ?? '광고'),
+    h('span', { class: `${cls}__label` }, ad.why ? tr('맞춤 광고') : ad.label ?? '광고'),
     h('b', { class: `${cls}__t` }, ad.title), ad.body ? h('small', { class: `${cls}__s` }, ad.body) : null,
     ad.cta ? h('span', { class: `${cls}__cta` }, `${ad.cta} ›`) : null);
   if (ad.id.startsWith('slot-')) void import('../stats/seen.ts').then((x) => x.watchAd(el, ad.id, !!ad.why)).catch(() => {}); // 가게가 예약한 광고만 노출·누름을 센다
@@ -66,7 +69,7 @@ export function adCarousel(slot: 'top' | 'bottom' = 'top'): HTMLElement {
       const c = adCard(a, 'adsl'); c.append(emoji3d(AD_ART[a.href?.split('?')[0] ?? ''] ?? '🎁', 84, 'adsl__art')); c.setAttribute('aria-roledescription', 'slide'); c.setAttribute('aria-label', `${i + 1} / ${list.length}: ${tr(a.title)}`); return c; }));
     const count = h('span', { class: 'adswipe__count num', 'aria-hidden': 'true' }, `1 / ${list.length}`);
     const dots = h('div', { class: 'adswipe__dots', 'aria-hidden': 'true' }, ...list.map((_, i) => h('i', { class: i ? '' : 'on' })));
-    box.append(track);
+    box.append(track); const w = list.find((a) => a.why), wl = w && whyLink(w); if (wl) { if (box.parentNode) box.after(wl); else box.append(wl); } // 넘겨 보는 띠 밖 아래에 한 줄
     if (list.length < 2) return;
     box.append(count, dots);
     let idx = 0, hold = false;
@@ -90,7 +93,7 @@ export function adFeed(n = 0): HTMLElement {
     const list = ads.filter((a) => a.slot === 'bottom').concat(ads.filter((a) => a.slot === 'top'));
     const ad = list[n % (list.length || 1)];
     if (!ad) { box.remove(); return; }
-    box.append(adCard(ad, 'adf'));
+    box.append(adCard(ad, 'adf')); const w = whyLink(ad); if (w) box.append(w);
   });
   return box;
 }
@@ -101,7 +104,7 @@ export function adTop(n = 0): HTMLElement {
   void loadAds().then((ads) => {
     const list = ads.filter((a) => a.slot !== 'popup'), ad = list[n % (list.length || 1)];
     if (!ad) return;
-    const c = adCard(ad, 'k-adc'); c.append(emoji3d(AD_ART[ad.href?.split('?')[0] ?? ''] ?? '🎁', 64, 'k-adc__art')); box.append(c);
+    const c = adCard(ad, 'k-adc'); c.append(emoji3d(AD_ART[ad.href?.split('?')[0] ?? ''] ?? '🎁', 64, 'k-adc__art')); box.append(c); const w = whyLink(ad); if (w) box.append(w);
   });
   return box;
 }
