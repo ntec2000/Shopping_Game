@@ -31,3 +31,13 @@
 | 25 | `oglastspark` | 마지막 불씨 | 모험 | [alliterhorst/ember-game](https://github.com/alliterhorst/ember-game) | `006eab8` | MIT | 음악 Satie·Grieg 녹음 퍼블릭 도메인(Musopen), 3D 모델 Kenney Nature Kit CC0 (CREDITS.md) |
 | 26 | `ogpixelleap` | 픽셀 폴짝 | 액션 | [chenjunquan798/pixel-leap](https://github.com/chenjunquan798/pixel-leap) | `d824cb1` | MIT | 코드로 그림(자료 파일 없음) |
 | 27 | `ogstack` | 3D 층층 쌓기 | 퍼즐 | [KonradLinkowski/Stack](https://github.com/KonradLinkowski/Stack) | `4842925` | MIT | 코드로 그림(자료 파일 없음) |
+| 28 | `ogcozyroom` | 아늑한 방 숨은 친구 | 모험 | [kiuckhuang/cozy-room](https://github.com/kiuckhuang/cozy-room) | `92816c1` | MIT | 코드로 그림(자료 파일 없음) |
+| 29 | `ogblockychum` | 우주선에 꼭 맞게 넣기 | 퍼즐 | [MattiaFortunati/packabunchas](https://github.com/MattiaFortunati/packabunchas) | `fc4e633` | MIT | 코드로 그림(자료 파일 없음) |
+| 30 | `ogcolorshoot` | 구슬 색 맞추기 | 퍼즐 | [maryayi/color-shoot](https://github.com/maryayi/color-shoot) | `59bf5d6` | MIT | 코드로 그림(자료 파일 없음) |
+| 31 | `ogcrown` | 왕관 지키기 | 액션 | [IamFishR/crown-horde](https://github.com/IamFishR/crown-horde) | `a0834ef` | MIT | 코드로 그림(자료 파일 없음) |
+| 32 | `ogsurf` | 보석 바다 서핑 | 액션 | [anubhavmehandru/Surf-Lagoon](https://github.com/anubhavmehandru/Surf-Lagoon) | `1101e75` | MIT | 코드로 그림(자료 파일 없음) |
+| 33 | `ogcurverun` | 네온 기찻길 달리기 | 액션 | [yokki-vans/neon-curve-runner](https://github.com/yokki-vans/neon-curve-runner) | `ebe27b4` | MIT | 캐릭터 KayKit CC0, 열차 Kenney CC0, 질감 Poly Haven CC0 (THIRD_PARTY_LICENSES.md) |
+| 34 | `ogmoonbloom` | 달빛 정원 구슬 | 퍼즐 | [DuyLuong0406/moonbloom-endless](https://github.com/DuyLuong0406/moonbloom-endless) | `bcc4d68` | MIT | 그림은 이 게임을 위해 만든 것(ASSET-MANIFEST.md), 글꼴 Baloo 2·Nunito OFL 1.1 |
+| 35 | `ogsnakeroom` | 거실 뱀 대모험 | 액션 | [BluePod-CangXia/snake-3d](https://github.com/BluePod-CangXia/snake-3d) | `7586571` | MIT | 코드로 그림(자료 파일 없음) |
+| 36 | `ogsaltline` | 바닷가 자동차 경주 | 레이싱 | [mrigankad/saltline](https://github.com/mrigankad/saltline) | `1ec73a9` | MIT | 게임 안 그림·소리 모두 이 저장소의 원작(MIT) |
+| 37 | `oggridgarden` | 꽃밭 블록 채우기 | 퍼즐 | [Lanza00/gridlock-garden](https://github.com/Lanza00/gridlock-garden) | `7322752` | MIT | 코드로 그림(자료 파일 없음) |
