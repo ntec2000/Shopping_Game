@@ -1,0 +1,22 @@
+/* 공개 게임: 목록 그림, 시작 카드, 화면을 꽉 채우는 게임 창 */
+.og-thumb { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.gx-tile--open { padding: 0 0 12px; overflow: hidden; } .gx-tile--open > :not(.gx-tile__art) { margin-inline: 12px; }
+a.gx-tile--open > .gx-tile__art, .x-games a.gx-tile--open > .gx-tile__art { position: relative; width: 100%; height: auto; aspect-ratio: 1; border-radius: 0; overflow: hidden; background: var(--surface-2); }
+a.gx-tile--open > .gx-tile__art > .og-thumb { position: absolute; inset: 0; border-radius: 0; }
+.gx-tile__art.gx-tile--open { padding: 0; min-height: 0; border: 0; }
+.x-games a.gx-tile--open { min-height: 0; }
+.og-tags { margin: 0 0 12px; }
+.og-start { display: grid; gap: 14px; }
+.og-start__pic { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--surface-2); }
+.og-how { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; } .og-how li { display: flex; gap: 10px; line-height: 1.5; }
+.og-how li::before { content: ''; flex: none; width: 8px; height: 8px; margin-top: .5em; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 1px var(--line); }
+.og-play { position: fixed; inset: 0; z-index: 900; background: black; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.og-bar { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px 0 12px; background: var(--surface); color: var(--ink); }
+.og-bar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; }
+.og-bar button { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: .875rem; font-weight: 700; }
+.og-bar .og-bar__end { min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--lime); color: black; }
+.og-box { position: relative; min-height: 0; overflow: hidden; } .og-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: black; }
+.og-wait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 12px; margin: 0; background: black; color: white; text-align: center; } .og-wait img { width: 120px; height: 120px; border-radius: 28px; object-fit: cover; }
+.og-help { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: stretch; gap: 14px; padding: 24px; background: var(--surface); color: var(--ink); overflow: auto; } .og-help h2 { margin: 0; font-size: 1.25rem; }
+/* 가로로 하는 게임: 휴대폰을 세로로 들고 있으면 화면을 눕혀 보여 준다 */
+@media (orientation: portrait) { .og-play.is-land { inset: 0 auto auto 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); padding: env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top); } }
