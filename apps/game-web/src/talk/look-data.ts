@@ -1,6 +1,6 @@
 /** 프로필 꾸미기 자료: 배경, 스티커, 디데이, 음악, 효과, 지난 사진. 남이 쓴 값이므로 모양을 모두 확인하고 읽는다 */
 import { isScene, type SceneId } from './avatar-art.ts';
-import { SONGS, TRACKS } from '../ui/music.ts';
+import { SONGS } from '../ui/songs.ts';
 
 export const FX = { snow: ['눈', '❄️'], petal: ['꽃잎', '🌸'], heart: ['하트', '💕'], spark: ['반짝', '✨'] } as const;
 export type FxId = keyof typeof FX;
@@ -17,7 +17,7 @@ export function readLook(raw: unknown): Look {
   const mv = obj(v.move);
   return {
     ...(typeof mv.of === 'string' && typeof mv.url === 'string' && MXC.test(mv.of) && MXC.test(mv.url) && { move: { of: mv.of, url: mv.url } }),
-    ...(isBg(v.bg) && { bg: v.bg }), ...(Number.isInteger(v.dim) && (v.dim as number) > 0 && (v.dim as number) <= 60 && { dim: v.dim as number }), ...(Number.isInteger(v.blur) && (v.blur as number) > 0 && (v.blur as number) <= 10 && { blur: v.blur as number }), ...(t && isDay(d.on) && { day: { t, on: d.on } }), ...(typeof v.music === 'string' && (Object.hasOwn(TRACKS, v.music) || Object.hasOwn(SONGS, v.music)) && { music: v.music }), ...(typeof v.fx === 'string' && Object.hasOwn(FX, v.fx) && { fx: v.fx as FxId }),
+    ...(isBg(v.bg) && { bg: v.bg }), ...(Number.isInteger(v.dim) && (v.dim as number) > 0 && (v.dim as number) <= 60 && { dim: v.dim as number }), ...(Number.isInteger(v.blur) && (v.blur as number) > 0 && (v.blur as number) <= 10 && { blur: v.blur as number }), ...(t && isDay(d.on) && { day: { t, on: d.on } }), ...(typeof v.music === 'string' && Object.hasOwn(SONGS, v.music) && { music: v.music }), ...(typeof v.fx === 'string' && Object.hasOwn(FX, v.fx) && { fx: v.fx as FxId }),
     stickers: (Array.isArray(v.stickers) ? v.stickers : []).map(obj).filter((s) => (STICKERS as readonly unknown[]).includes(s.e) && at(s.x) && at(s.y)).slice(0, STICKER_MAX).map((s) => ({ e: s.e as string, x: Math.round(s.x as number), y: Math.round(s.y as number) })),
     photos: [...new Set((Array.isArray(v.photos) ? v.photos : []).filter((x): x is string => typeof x === 'string' && MXC.test(x)))].slice(0, PHOTOS),
   };

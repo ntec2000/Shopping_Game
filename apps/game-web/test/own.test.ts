@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUDGET, cardOf, cleanCard, cleanLog, cleanMoney, findCards, moneyCsv, monthOf, NAMECARD, parseCard, parseReceipt, petDue, toVcard, type PetLog } from '../src/talk/app/own.ts';
 import { pack, seal, unpack, unseal } from '../src/talk/vault.ts';
-import { hz, notesAt, TRACKS } from '../src/ui/music.ts';
 
 test('명함 글자에서 칸 나누기', () => {
   assert.deepEqual(parseCard('주식회사 예시상사\n홍 길 동 / 영업팀 과장\nM. 010-0000-1234\nTel 02.000.5678  Fax 02-000-9999\nhong@example.com\nwww.example.com\n서울시 예시구 보기로 12, 3층'),
@@ -40,7 +39,4 @@ test('잠금 저장소: 바뀐 내용과 틀린 비밀번호는 열리지 않음
   assert.deepEqual(await unseal(key, s), { a: '명함' }); s[20]! ^= 1; await assert.rejects(unseal(key, s));
   const f = await pack('비밀번호여덟글자', [1, 2]); assert.deepEqual(await unpack('비밀번호여덟글자', f), [1, 2]); await assert.rejects(unpack('다른비밀번호여덟', f), /비밀번호/);
   await assert.rejects(unpack('x', new Blob(['hello'])), /백업 파일/); await assert.rejects(pack('짧음', []), /여덟/);
-});
-test('음악: 모든 곡이 네 마디, 여덟 칸, 들을 수 있는 높이', () => {
-  for (const t of Object.values(TRACKS)) { assert.equal(t.chords.length, 4); assert.equal(t.arp.length, 8); for (let n = 0; n < 64; n++) { const x = notesAt(t, n); for (const k of [x.lead, x.bass, ...(x.pad ?? [])]) if (k !== null) assert.ok(hz(k) > 40 && hz(k) < 4000); } }
 });

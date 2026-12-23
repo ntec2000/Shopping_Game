@@ -2,14 +2,14 @@
 import './profile-home.css';
 import { h, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { now, play, SONGS, stop, TRACKS } from '../ui/music.ts';
+import { now, play, stop } from '../ui/music.ts';
+import { licName, licUrl, SONGS } from '../ui/songs.ts';
 
 const FAV = 'kkb-song-fav';
 const favs = (): string[] => { try { const v = JSON.parse(localStorage.getItem(FAV) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
-const LIC: Record<string, string> = { pd: '퍼블릭 도메인', cc0: 'CC0', by: 'CC BY' };
 
 export function pickSong(cur: string | undefined, done: (id: string | null) => void) {
-  const all = [...Object.entries(SONGS).map(([id, s]) => ({ id, n: s.n, cat: s.cat, sub: `${s.by} · ${LIC[s.lic] ?? s.lic}`, src: s.src })), ...Object.entries(TRACKS).map(([id, t]) => ({ id, n: t.name, cat: '앱이 만든 소리', sub: t.note, src: '' }))];
+  const all = Object.entries(SONGS).map(([id, s]) => ({ id, n: s.n, cat: s.cat, sub: `${s.by} · ${licName(s)}`, src: s.src }));
   const cats = ['즐겨찾기', ...new Set(all.map((x) => x.cat))];
   let cat = cats[1]!, fav = favs();
   const q = h('input', { class: 'inp', type: 'search', placeholder: '곡 이름이나 만든 사람', 'aria-label': '음악 찾기' }), tabs = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '분류' }), list = h('ul', { class: 'song-list' });
@@ -38,5 +38,5 @@ export async function openCredits() {
     sec('움직이는 이모지', ['Microsoft Fluent Emoji Animated · MIT License · ', link('GitHub', 'https://github.com/microsoft/fluentui-emoji-animated')]),
     sec('그림 스타일 아바타', ['DiceBear (코드 MIT) · ', link('dicebear.com', 'https://www.dicebear.com')], ['Notionists (Zoish), Lorelei (Lisa Wischofsky), Open Peeps (Pablo Stanley), Pixel Art·Thumbs (DiceBear) · CC0 1.0']),
     sec('배경 사진', ...bg.map((x) => [`${x.title || '제목 없음'} · ${x.by || '작가 미상'} · ${x.license === 'pdm' ? '퍼블릭 도메인' : 'CC0'} · `, link('원본', x.page)])),
-    sec('프로필 음악', ...Object.values(SONGS).map((s) => [`${s.n} · ${s.by} · ${LIC[s.lic] ?? s.lic}${s.lic === 'by' ? ' 4.0' : ''} · `, link('출처', s.src)]))), { label: '그림·음악 출처' });
+    sec('음악 (앞부분 90초 안팎으로 다듬고 소리 크기를 맞췄어요)', ...Object.values(SONGS).map((s) => [`${s.n} · ${s.by} · `, link(licName(s), licUrl(s)), ' · ', link('출처', s.src), ` · ${s.at} 받음`]))), { label: '그림·음악 출처' });
 }
