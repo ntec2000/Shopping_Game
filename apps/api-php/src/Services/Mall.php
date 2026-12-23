@@ -283,7 +283,7 @@ final class Mall
     public function move(string $uid, string $id, string $action, array $body = []): array
     {
         $o = $this->db->one('SELECT o.user_id, o.shop_id, s.owner_id FROM kg_mall_orders o LEFT JOIN kg_mall_shops s ON s.id = o.shop_id WHERE o.id = ?', [$id]);
-        $by = !$o ? null : ($o['owner_id'] === $uid ? 'shop' : ($o['user_id'] === $uid && in_array($action, ['cancel','receive','return','exchange'], true) ? 'user' : null));
+        $by = !$o ? null : ($o['owner_id'] === $uid ? 'shop' : ($o['user_id'] === $uid && in_array($action, ['cancel','receive','wait','return','exchange'], true) ? 'user' : null));
         $staff = null; // 가게 직원은 접수·준비·건넴·안 옴·발송만, 한 일은 기록에 남는다
         if ($by === null && $o && in_array($action, MallStaff::ACTIONS, true) && ($ms = new MallStaff($this->db, $this->cfg))->is($uid, $o['shop_id'])) { $by = 'shop'; $staff = $ms; }
         if ($by === null) throw ApiError::notFound('없는 주문이에요');
@@ -895,6 +895,18 @@ final class Mall
     {
         $o = $this->db->one("SELECT o.id, o.lines_json FROM kg_mall_orders o LEFT JOIN kg_mall_reviews r ON r.order_id = o.id AND r.item_id = ? WHERE o.user_id = ? AND o.status IN ('picked','delivered') AND o.lines_json LIKE ? AND r.order_id IS NULL ORDER BY o.created_at DESC LIMIT 1", [$item, $uid, '%"itemId":"' . $item . '"%']);
         return $o ? [$o['id'], self::find(json_decode($o['lines_json'], true), $item, 'itemId')['key'] ?? ''] : null;
+    }
+
+    /** 새벽 작업: 기한이 지나도 손님이 누르지 않은 택배를 받은 것으로 바꾼다. 기한(autoAt)이 적히지 않은 옛 주문은 두고 본다 @return int 바꾼 수 */
+    public static function autoReceive(Db $db, float $until = INF): int
+    {
+        $n = 0;
+        foreach ($db->all("SELECT id, shop_id FROM kg_mall_orders WHERE status = 'shipped' AND CAST(JSON_VALUE(shipping_json, '$.autoAt') AS UNSIGNED) BETWEEN 1 AND ? ORDER BY created_at LIMIT 2000", [$db->nowMs()]) as $o) {
+            if (microtime(true) >= $until) break;
+            try { $db->tx(fn () => self::step($db, $o['id'], $o['shop_id'], 'receive', 'system')); $n++; }
+            catch (ApiError) {} // 그 사이 손님이 눌렀거나 기한을 미뤘다
+        }
+        return $n;
     }
 
     /** 상태 바꾸기: 가게 행 → 주문 행 순서로 잠근다. 취소하면 재고와 할인권을 되돌린다. force: 탈퇴할 때는 준비된 주문도 취소 */

@@ -157,3 +157,8 @@ PHP 8.5.14와 MariaDB 10.11.20 격리 DB에서 0042까지 적용하고 KG_MALL_L
 - 가게 저장 `POST /v1/mall/shop`에 `tables`(0~100). 빼고 저장하면 그대로 둔다.
 - 주문 `POST /v1/mall/orders`에 `table`("1"~"100", 숫자 글자). 이때 `pickupAt`·`shipping`은 보내지 않는다. 가게가 연 시간이고 테이블 수 안이어야 한다(아니면 409 TABLE_CLOSED, 틀린 값은 400 BAD_TABLE).
 - 결제는 매장에서. 번호표(pickupCode) 없음. 주문 보기에 `table` 숫자. SQL 없음(pricing_json에 함께 저장).
+
+## 택배 자동 받음 (2026-12-24)
+- 가게가 송장을 넣으면 `shipping.autoAt`(14일 뒤)을 적는다. 그때까지 손님이 누르지 않으면 `bin/db-tidy.php`(새벽)가 `delivered`로 바꾸고 `log`에 `by: system`을 남긴다. 반품 7일은 바뀐 때부터 센다.
+- 손님은 `POST /v1/mall/orders/{id}/wait` `{}`로 그때부터 14일 뒤로 미룬다. 횟수 제한은 없다.
+- `autoAt`이 없는 옛 주문은 자동으로 바꾸지 않는다. 새 SQL은 없다.
