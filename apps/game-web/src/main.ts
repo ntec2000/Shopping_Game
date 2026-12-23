@@ -11,7 +11,7 @@ import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
 import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, prefersReducedMotion, toast, tr } from './ui/dom.ts';
-import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage, refIn, holdRef, heldRef } from './ui/access-gate.ts';
+import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage, refIn, holdRef, heldRef, joinRef, markJoinRef } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
 import { inApp } from './ui/app-shell.ts';
 import { offerSetup } from './ui/install.ts';
@@ -232,7 +232,8 @@ async function navigate() {
   } else {
     if (opened && !code && heldInvite()) history.replaceState(history.state, '', '#/join'); // 초대 링크로 와서 로그인이나 가입을 마쳤다
     const fresh = joinedNow; joinedNow = false; // 가입 직후 한 번만 추천 코드를 쓴다(그 뒤 대화 속 링크로 들어온 코드는 쓰지 않는다)
-    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) { if (fresh) void x.claimRef(); else holdRef(''); } }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
+    if (fresh && heldRef()) markJoinRef(heldRef()); holdRef(''); // 가입할 때 가진 코드만 표시해 두고, 링크로 들어온 코드는 버린다
+    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (joinRef()) void x.claimRef(); }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
     if (TALK) void import('./stats/seen.ts').then((x) => x.seen('app', '', 'view')).catch(() => {});
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
     const path = location.hash || '#/'; // 물음표 뒤까지 본다('#/insight?k=shop'은 통계 스위치를 따른다)

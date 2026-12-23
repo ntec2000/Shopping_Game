@@ -1,6 +1,6 @@
 /** 추천(초대) 포인트: 초대 링크에 내 초대 코드를 싣고, 그 링크로 가입한 사람은 가입을 마친 뒤 자동으로 넣는다. 확인은 쇼핑 서버가 한다(자기 코드·두 번·30명 넘음은 서버가 막는다) */
 import { api } from '../api/index.ts';
-import { heldRef, holdRef } from './access-gate.ts';
+import { joinRef, markJoinRef } from './access-gate.ts';
 import { toast, fmtNum, tr } from './dom.ts';
 import { featureOn, loadFeatures } from './features.ts';
 import { refreshPoints } from './shell.ts';
@@ -34,8 +34,8 @@ export async function claimWelcome() {
 
 let claiming = false;
 export async function claimRef() {
-  const code = heldRef(); if (!code || claiming) return; claiming = true;
-  try { const r = await api.inviteRedeem(code); holdRef(''); if (r.credited > 0) toast(`초대 보상 ${fmtNum(r.credited)}P`); }
-  catch (e) { const c = (e as { code?: string }).code ?? ''; if (/SELF_INVITE|ALREADY_REDEEMED|INVITE_FULL|MUTUAL_INVITE|TOO_LATE|RETURNING|NOT_FOUND|BAD_CODE|INVALID/.test(c)) holdRef(''); } // 다시 해도 안 되는 것은 지운다. 연결이 끊긴 것은 다음에 다시
+  const code = joinRef(); if (!code || claiming) return; claiming = true;
+  try { const r = await api.inviteRedeem(code); markJoinRef(''); if (r.credited > 0) toast(`초대 보상 ${fmtNum(r.credited)}P`); }
+  catch (e) { const c = (e as { code?: string }).code ?? ''; if (/SELF_INVITE|ALREADY_REDEEMED|INVITE_FULL|MUTUAL_INVITE|TOO_LATE|RETURNING|NOT_FOUND|BAD_CODE|INVALID/.test(c)) markJoinRef(''); } // 다시 해도 안 되는 것은 지운다. 연결이 끊긴 것은 다음에 다시
   finally { claiming = false; }
 }

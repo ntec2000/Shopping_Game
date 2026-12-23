@@ -73,14 +73,19 @@ export function watchShop(c: MatrixClient, r: Room, row: Element) {
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); verdict(c, r, () => c.onChange()); } }); io.observe(row);
 }
 
-/** 사장님 쪽: 이 방에서만 내 이름과 사진을 가게 것으로 둔다(다른 방의 내 이름은 그대로). 휴대폰 알림도 방 안 이름을 쓴다 */
-const worn = new Set<string>();
+/** 사장님 쪽: 이 방에서만 내 이름과 사진을 가게 것으로 둔다(다른 방의 내 이름은 그대로). 휴대폰 알림도 방 안 이름을 쓴다.
+ *  프로필을 바꾸면 톡 서버가 모든 방에 개인 이름을 다시 적으니, 다를 때마다 다시 맞춘다. 보내는 동안만 막고, 거절되면 5분 쉰다 */
+const wearing = new Set<string>(), restUntil = new Map<string, number>();
 async function wearShop(c: MatrixClient, r: Room, x: Seen) {
   const me = c.session.userId, m = r.members[me];
-  if (!ownerSide(r, me) || m?.membership !== 'join' || !x.name || worn.has(r.id) || (m.name === x.name && (m.avatar ?? '') === x.face)) return;
-  worn.add(r.id);
-  await c.setState(r.id, 'm.room.member', { membership: 'join', displayname: x.name, ...(x.face && { avatar_url: x.face }) }, me).catch(() => worn.delete(r.id));
+  if (!ownerSide(r, me) || m?.membership !== 'join' || !x.name || wearing.has(r.id) || Date.now() < (restUntil.get(r.id) ?? 0) || (m.name === x.name && (m.avatar ?? '') === x.face)) return;
+  wearing.add(r.id);
+  try { await c.setState(r.id, 'm.room.member', { membership: 'join', displayname: x.name, ...(x.face && { avatar_url: x.face }) }, me); }
+  catch { restUntil.set(r.id, Date.now() + 5 * 60_000); }
+  finally { wearing.delete(r.id); }
 }
+/** 프로필을 바꾼 뒤: 확인된 문의 방마다 가게 이름으로 다시 */
+export function rewearAll(c: MatrixClient) { for (const r of c.rooms.values()) if (isShopChat(r)) { const x = peek(c, r); if (x.v === 'ok') void wearShop(c, r, x); } }
 
 /** 사장님에게는 '손님 이름 · 가게 이름', 손님에게는 가게 이름 */
 export function shopTitle(c: MatrixClient, r: Room): string {

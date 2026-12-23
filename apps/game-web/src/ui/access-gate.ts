@@ -6,6 +6,10 @@ export const inviteIn = (hash: string) => /^#\/join\?c=([A-Za-z0-9-]{8,12})(?:&r
 /** 초대 링크에 실린 추천 코드(쇼핑 서버의 내 초대 코드, r=). 가입을 마치면 서버에 넣어 두 사람이 포인트를 받는다. 이레만 */
 const REF = 'kkb-ref';
 export const refIn = (s: string) => /[?&](?:r|kkb_ref)=([A-Z0-9]{8})(?:&|$)/.exec(s)?.[1] ?? '';
+/** 가입할 때 가지고 있던 추천 코드. 연결이 끊겨 실패하면 이 코드로만 다시 한다(그 뒤 링크로 들어온 코드는 쓰지 않는다) */
+const JOIN_REF = 'kkb-ref-join';
+export const markJoinRef = (code: string) => { try { if (code) localStorage.setItem(JOIN_REF, JSON.stringify([code, Date.now()])); else localStorage.removeItem(JOIN_REF); } catch { /* 코드를 직접 넣으면 된다 */ } };
+export const joinRef = (): string => { try { const [code, at] = JSON.parse(localStorage.getItem(JOIN_REF) ?? '[]') as [string?, number?]; return typeof code === 'string' && Date.now() - Number(at) < 7 * 86_400_000 ? code : ''; } catch { return ''; } };
 export const holdRef = (code: string) => { try { if (code) localStorage.setItem(REF, JSON.stringify([code, Date.now()])); else localStorage.removeItem(REF); } catch { /* 코드를 직접 넣으면 된다 */ } };
 export const heldRef = (): string => { try { const [code, at] = JSON.parse(localStorage.getItem(REF) ?? '[]') as [string?, number?]; return typeof code === 'string' && Date.now() - Number(at) < 7 * 86_400_000 ? code : ''; } catch { return ''; } };
 export const holdInvite = (code: string) => { try { if (code) localStorage.setItem(INVITE, JSON.stringify([code, Date.now()])); else localStorage.removeItem(INVITE); } catch { /* 코드를 직접 적으면 된다 */ } };

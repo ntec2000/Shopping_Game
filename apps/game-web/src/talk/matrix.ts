@@ -496,8 +496,10 @@ export class MatrixClient {
     const p = await this.profile(this.session.userId);
     this.me = { name: p.name || this.session.userId.slice(1).split(':')[0]!, avatar: p.avatar, status: p.status, extra: p.extra }; this.onChange();
   }
-  async setName(displayname: string) { if (noName(this.session.userId, displayname)) throw new Error('자동으로 붙은 이름이나 아이디는 이름으로 쓸 수 없어요. 친구가 알아볼 이름을 적어 주세요.'); await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); }
-  async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); }
+  async setName(displayname: string) { if (noName(this.session.userId, displayname)) throw new Error('자동으로 붙은 이름이나 아이디는 이름으로 쓸 수 없어요. 친구가 알아볼 이름을 적어 주세요.'); await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/displayname`, { displayname }); await this.loadMe(); this.rewear(); }
+  async setAvatar(jpeg: Blob) { await this.call('PUT', `/profile/${encodeURIComponent(this.session.userId)}/avatar_url`, { avatar_url: await this.upload(jpeg, 'profile.jpg') }); await this.loadMe(); this.rewear(); }
+  /** 톡 서버가 바꾼 프로필을 모든 방에 다시 적으므로, 문의 방은 잠시 뒤 가게 이름으로 다시 맞춘다 */
+  private rewear() { for (const ms of [5_000, 30_000]) setTimeout(() => void import('./shop-chat.ts').then((x) => x.rewearAll(this)).catch(() => {}), ms); }
   invite(roomId: string, user: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/invite`, { user_id: user }); }
   read(room: Room) {
     if (room.mine.get('m.marked_unread')?.unread === true) { room.mine.set('m.marked_unread', { unread: false }); void this.setAccount('m.marked_unread', { unread: false }, room.id).catch(() => {}); }

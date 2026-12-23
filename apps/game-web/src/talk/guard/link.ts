@@ -35,3 +35,13 @@ export function impostor(name: string, isFriend: boolean, friendNames: readonly 
 }
 /** 사기 글에 자주 나오는 부탁 */
 export const scamWords = (t: string) => /(인증\s*번호|비밀\s*번호|보안\s*카드|OTP).{0,20}(알려|보내|불러|찍어)|(엄마|아빠|딸|아들).{0,30}(폰|핸드폰|휴대폰).{0,20}(고장|깨|액정)|(원격|팀뷰어|애니데스크).{0,20}(깔|설치)|상품권.{0,20}(사|핀|번호)|(수익|원금).{0,6}보장/i.test(t);
+
+/** 이 앱 안의 화면 링크면 열 주소와 물어볼 말. 앱 링크가 아니면 null, 풀리지 않는 주소는 hash가 빈 값.
+ *  글자를 바꿔 적은 주소(%61tt)도 풀어서 보고, 추천 코드(r=, kkb_ref=, ?·&·&amp; 뒤)는 모두 뗀다 */
+export function appLink(href: string, here: string): { hash: string; ask: string } | null {
+  let u: URL; try { u = new URL(href, here); } catch { return null; }
+  const at = new URL(here); if (u.origin !== at.origin || u.pathname !== at.pathname || !u.hash.startsWith('#/') || u.search) return null;
+  let hash: string; try { hash = decodeURIComponent(u.hash); } catch { return { hash: '', ask: '' }; }
+  const parts = hash.replace(/&amp;/g, '&').replace('?', '&').split('&'), path = parts[0]!, rest = parts.slice(1).filter((x) => x && !/^(r|kkb_ref)=/.test(x)).join('&');
+  return { hash: rest ? `${path}?${rest}` : path, ask: /^#\/club\/[^/]+\/att\./.test(path) ? '출석할까요?' : /^#\/flea\b/.test(path) ? '광장에 들어갈까요?' : '' };
+}
