@@ -457,6 +457,7 @@ final class App
             ['GET','#^/v1/mall/review/payments$#D',fn($u)=>$this->payments()->listing($u,$req->query,true)],
             ['GET','#^/v1/mall/review/payments/problems$#D',fn($u)=>$this->payments()->problems($u)],
             ['POST','#^/v1/mall/review/payments/([a-f0-9]{32})/refund$#D',fn($u,$k,$a)=>$this->payments()->change($u,$a,'refund',$body())],
+            ['POST','#^/v1/mall/review/payments/([a-f0-9]{32})/refund-resolve$#D',fn($u,$k,$a)=>$this->payments()->resolveRefund($u,$a,$body())],
             ['POST', '#^/v1/talk-shops$#D', fn ($u) => $orders()->register($u, $body(), $this->admin->talk ?? new Services\TalkRelay('', ''))],
             ['POST', '#^/v1/shop-orders$#D', fn ($u) => (function (array $o) use ($u, $did) { return $did($u, 'tshop', $o['shop'], in_array($o['channel'], ['visit', 'trip'], true) ? 'book' : 'order', $o); })($orders()->create($u, $body(), (bool)$this->cfg->get('features.pay')))],
             ['GET', '#^/v1/shop-orders$#D', fn ($u) => $orders()->listing($u, $req->query)],

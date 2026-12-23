@@ -193,6 +193,28 @@ $check(in_array($id, array_column($ad2->payments()->problems($bossU)['refundAski
 $db->run("UPDATE kg_pay_events SET at_ms = at_ms - 120000 WHERE order_id = ? AND what = 'refund_ask'", [$id]);
 $app()->payments()->sweep();
 $check($pg->out === 1500 && $refunded($id) === 1500 && $db->one("SELECT 1 x FROM kg_pay_events WHERE order_id = ? AND what = 'refund_done'", [$id]), 'sweep이 조회 뒤 이어서 1,500원 돌려줌');
+// 7. 시간 초과 직후 조회가 '없음'이어도 닫지 않음(결제사가 아직 처리 중일 수 있음). 같은 번호로 이어서 한 번만
+$id = $paid(); $pg->out = 0; $pg->cancelThrow = true; $r = $refund($id, ['amount' => 2000, 'reason' => '늦은 답'], 'idem-j'); $pg->cancelThrow = false;
+$check($r[0] === 409 && $refunded($id) === 2000 && !$db->one("SELECT 1 x FROM kg_pay_events WHERE order_id = ? AND what = 'refund_fail'", [$id]), "시간 초과 뒤 '없음'은 열어 둠 " . json_encode([$r[0], $refunded($id)]));
+$db->run("UPDATE kg_pay_events SET at_ms = at_ms - 120000 WHERE order_id = ? AND what = 'refund_ask'", [$id]); $app()->payments()->sweep();
+$check($pg->out === 2000 && $refunded($id) === 2000, 'sweep이 같은 번호로 2,000원 한 번');
+// 8. 이용권 환불 확인 중에는 새 이용권 결제를 막음
+$id = $paid(); $pg->cancelThrow = true; $pg->stateUnknown = true; $refund($id, ['amount' => 1000, 'reason' => '확인 중'], 'idem-k'); $pg->cancelThrow = false; $pg->stateUnknown = false;
+try { $app()->payments()->create($uid, ['kind' => 'membership', 'ref' => '']); $check(false, '확인 중에는 새 이용권 결제 막음'); }
+catch (Kkb\Http\ApiError $e) { $check($e->codeName === 'REFUND_PENDING', '확인 중에는 새 이용권 결제 막음 ' . $e->codeName); }
+// 9. 총관리자가 결제사 화면을 확인하고 닫기: 이유와 누가 했는지 남김
+$ad3 = $app(); $ad3->mall->adminsFile = $admins;
+try { $ad3->payments()->resolveRefund($bossU, $id, ['result' => 'none']); $check(false, '이유 없이 닫기는 막음'); } catch (Kkb\Http\ApiError $e) { $check($e->status === 409, '이유 없이 닫기는 막음'); }
+$v = $ad3->payments()->resolveRefund($bossU, $id, ['result' => 'none', 'reason' => '결제사 화면에 환불 없음']);
+$check($refunded($id) === 0 && $db->one("SELECT 1 x FROM kg_pay_events WHERE order_id = ? AND what = 'refund_manual' AND reason LIKE '%결제사 화면%'", [$id]), '관리자가 안 돌려줌으로 닫으면 장부 되돌림·기록 남음');
+// 10. 광고 충전 환불이 거절되어도 되돌림이 처음 충전과 겹치지 않음(ref UNIQUE)
+$shop = substr(bin2hex(random_bytes(8)), 0, 16);
+$db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES (?, ?, 'APPROVED', '{}')", [$shop, $uid]);
+$aid = $app()->payments()->create($uid, ['kind' => 'adcharge', 'ref' => $shop, 'amount' => 5000])['id'];
+$pg->approve = 'paid'; $send($app(), $aid, 'ad-k');
+$bal = fn () => (int) $db->one('SELECT COALESCE(SUM(delta),0) n FROM kg_ad_ledger WHERE store_id = ?', [$shop])['n'];
+$b0 = $bal(); $pg->cancelOk = false; $r = $refund($aid, ['amount' => 5000, 'reason' => '거절'], 'idem-l'); $pg->cancelOk = true;
+$check($r[0] === 502 && $bal() === $b0 && $b0 === 5000, '광고 충전 환불 거절 뒤 충전금 그대로 ' . json_encode([$r[0], $b0, $bal()]));
 @unlink($admins);
 echo "pay-once: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
