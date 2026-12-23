@@ -44,6 +44,7 @@ try {
     $db->run('UPDATE kg_ad_views SET started = started - 5000 WHERE uid = ?', [$user]);
     [$s, $r] = $post('/v1/ads/confirm', ['id' => 'line-talk']); $check($s === 200 && $r['awarded'] > 0, '10초 뒤 적립');
     [$s, $r] = $post('/v1/ads/confirm', ['id' => 'line-talk']); $check($s === 200 && $r['awarded'] === 0, '같은 광고는 하루 한 번');
+    $g = array_column($l->adminGet($boss, $mall)['ads'], 'done', 'id'); $check($g['line-talk']['today'] >= 1 && $g['line-talk']['week'] >= $g['line-talk']['today'] && isset($g['line-app']), '관리자: 오늘 끝까지 본 사람과 7일 합계');
     $live = $l->live($user); $check($live['got'] === ['line-talk'] && $live['left'] === 9 && $live['points'] > 0, '오늘 받은 것과 남은 횟수');
 } finally {
     $db->run('DELETE FROM kg_ad_views WHERE uid = ?', [$user]);

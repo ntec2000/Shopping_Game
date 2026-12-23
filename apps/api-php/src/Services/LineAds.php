@@ -48,7 +48,18 @@ final class LineAds
         return $out;
     }
 
-    public function adminGet(string $uid, Mall $mall): array { $mall->admin($uid); return ['ads' => $this->all()]; }
+    /** 관리자 보기: 광고마다 오늘 끝까지 본 사람과 최근 7일 합계(날마다 센 사람을 더한 값). 누가 봤는지는 주지 않는다 */
+    public function adminGet(string $uid, Mall $mall): array
+    {
+        $mall->admin($uid);
+        $now = $this->db->nowMs(); $today = Db::kstDay($now); $from = Db::kstDay($now - 6 * 86_400_000);
+        $ads = $this->all(); $hash = array_combine(array_map(fn ($a) => hash('sha256', $a['id']), $ads), array_column($ads, 'id'));
+        $marks = implode(',', array_fill(0, count($hash), '?'));
+        $n = [];
+        foreach ($this->db->all("SELECT ad, SUM(day_kst = ?) today, COUNT(*) week FROM kg_ad_views WHERE ad IN ($marks) AND day_kst >= ? AND confirmed IS NOT NULL GROUP BY ad", [$today, ...array_keys($hash), $from]) as $r)
+            $n[$hash[$r['ad']]] = ['today' => (int) $r['today'], 'week' => (int) $r['week']];
+        return ['ads' => array_map(fn ($a) => $a + ['done' => $n[$a['id']] ?? ['today' => 0, 'week' => 0]], $ads)];
+    }
 
     /** 관리자 저장: 할 일별 서명표(톡 서버 2단계 인증) 필요. 보낸 광고만 바꾸고 빠진 광고는 지금 값 그대로. 그림은 앱 안 경로, 링크는 앱 안 주소(#/) 또는 https만 */
     public function adminSave(string $uid, Mall $mall, array $body): array
