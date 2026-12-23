@@ -46,7 +46,7 @@ function card(g: GameDef) {
 
 /** 톡 앱 더보기의 게임: 큰 그림 카드 하나, 미션 한 줄, 바로 하는 게임 다섯 개 */
 function talkTop(recent: GameDef[]): HTMLElement[] {
-  const hero = OPEN[0] ?? ADV[0]!, five = [...recent, ...[OPEN.slice(1), G3D, WORLD, BOARD, ADV].flatMap((l) => l.slice(0, 2))].filter((g, i, l) => g !== hero && l.indexOf(g) === i).slice(0, 5);
+  const hero = OPEN.find((g) => g.id === 'ogaurelia') ?? ADV[0]!, five = [...recent, ...[OPEN, G3D, WORLD, BOARD, ADV].flatMap((l) => l.slice(0, 2))].filter((g, i, l) => g !== hero && l.indexOf(g) === i).slice(0, 5);
   const name = (g: GameDef) => h('span', { class: 'k-game__t' }, h('b', {}, g.name), h('small', {}, g.desc)), go = () => h('span', { class: 'k-play' }, '플레이');
   return [
     h('a', { class: 'k-gamehero', href: `#/g/${hero.id}` }, h('span', { class: 'k-gamehero__art' }, gameArt(hero, 132)), h('span', { class: 'k-game' }, name(hero), go())),
