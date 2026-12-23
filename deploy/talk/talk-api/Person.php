@@ -27,7 +27,8 @@ final class Person
             $k = hash_hmac('sha256', $plain, $x['key']); $was = $x['who'][$k] ?? null;
             $mine = $was === null || ($was['u'] === null ? $was['not'] !== $me : $was['u'] === $me);
             if (!$mine) return $x;
-            $back = ($x['gone'][$k] ?? 0) > time(); // 탈퇴 기록이 남은 이름과 번호로 다시 가입했다
+            $was = array_filter($x['who'], fn ($r) => $r['u'] === $me);
+            $back = ($x['gone'][$k] ?? 0) > time() || in_array(true, array_column($was, 'back'), true); // 탈퇴 기록이 남은 이름과 번호로 다시 가입했다(번호를 바꿔 적어도 표시는 이어진다)
             $x['who'] = array_filter($x['who'], fn ($r) => $r['u'] !== $me); $x['who'][$k] = ['u' => $me] + ($back ? ['back' => true] : []);
             return $x;
         });
