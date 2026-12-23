@@ -10,7 +10,8 @@ import { AVATARS, avatarJpeg, drawScene, SCENES, type AvatarId, type SceneId } f
 import { friendsOf, saveFriends } from './friends.ts';
 import { addFriend, setFlag } from './kit/contacts.ts';
 import { statusNow } from './kit/profile2.ts';
-import { dday, FX, isBg, MXC, pastPhotos, readLook, sceneOf, STICKER_MAX, STICKERS, type FxId, type Look, type Sticker } from './look-data.ts';
+import { daysView, legacyDay, openDays, publicDays, type DDay } from './ddays.ts';
+import { FX, isBg, MXC, pastPhotos, readLook, sceneOf, STICKER_MAX, STICKERS, type FxId, type Look, type Sticker } from './look-data.ts';
 import { others, stateOf, type MatrixClient } from './matrix.ts';
 import { iconBtn, icMore } from './menu-ui.ts';
 import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
@@ -42,6 +43,13 @@ async function saveLook(c: MatrixClient, look: Look, quiet = true) {
   const now = await c.profile(c.session.userId), p = readProfileExtra(now.extra);
   await savePublicProfile(c, { links: p.links, status: p.status ?? (now.status ? { text: now.status } : undefined), birthday: p.birthday, showcase: p.showcase.map((x) => ({ id: x.id, lv: Number(x.value) })), look: { ...look, ...(!quiet && { at: Date.now() }) } });
 }
+/** D-Day만 바로 저장한다(편집 중인 다른 꾸미기는 건드리지 않는다). 공개본은 나만 보기를 빼고 태어난 해를 지운다 */
+export async function saveDays(c: MatrixClient, mine: DDay[]) {
+  const cur = lookOf((await c.profile(c.session.userId)).extra), days = publicDays(mine), day = legacyDay(mine);
+  const { day: _d, days: _ds, ...rest } = cur; void _d; void _ds;
+  await saveLook(c, { ...rest, ...(days.length && { days }), ...(day && { day }) });
+}
+const daysOf = (l: Look): DDay[] => l.days ?? (l.day ? [{ k: 'own', t: l.day.t, on: l.day.on, r: false }] : []);
 /** 사진을 바꾸고 앞의 사진은 지난 사진에 남긴다 */
 export async function changePhoto(c: MatrixClient, jpeg: Blob) {
   const old = c.me.avatar; await c.setAvatar(jpeg);
@@ -97,7 +105,7 @@ async function stockBg(pick: (b: Blob) => Promise<void>) {
 /** 점 세 개: 내 프로필에서 자주 하는 일 */
 function moreSheet(c: MatrixClient, close: () => void) {
   const row = (label: string, run: () => unknown) => h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { m.close(); close(); void run(); } }, label);
-  const m = openModal(h('div', { class: 'sheet' }, row('프로필 공유 (내 QR)', async () => (await import('../pages/talk.ts')).openMyCode()), row('디데이·배경 꾸미기', () => editHome(c)),
+  const m = openModal(h('div', { class: 'sheet' }, row('프로필 공유 (내 QR)', async () => (await import('../pages/talk.ts')).openMyCode()), row('D-Day·배경 꾸미기', () => editHome(c)),
     row('내 활동 모두 보기', () => openStory(c, c.session.userId)), row('설정', () => { location.hash = '#/settings'; })), { label: '더 보기' });
 }
 /** 아래에서 살짝 올라온 스토리 창: 첫 줄 사진을 보여 주고, 누르거나 위로 밀면 모아 보기로 */
@@ -139,7 +147,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
     fxOff(); const fx = fxLayer(l.fx); fxOff = fx.stop;
     set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
       h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? iconBtn(icSpark, '프로필 꾸미기', () => makeSheet(c)) : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
-      h('div', { class: 'ph-main' }, l.day ? h('p', { class: 'ph-day' }, h('span', {}, raw(l.day.t)), h('b', {}, dday(l.day.on))) : null, pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
+      h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
         mine ? null : idOf(c, id), mine || f ? null : together(c, id), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null,
         mine && !(l.bg && MXC.test(l.bg)) ? h('button', { class: 'ph-past', type: 'button', onclick: async () => { s.close(); await editHome(c, 'bg'); } }, '배경 사진 추가') : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
@@ -163,10 +171,10 @@ export async function editHome(c: MatrixClient, start?: 'bg') {
   const me = await c.profile(c.session.userId), extra = readProfileExtra(me.extra), l: Look = lookOf(me.extra), s = stage('프로필 편집'); let photo: Blob | null = null, clip: Blob | null = null, shot = '', fxOff = () => {};
   s.view.classList.add('is-edit'); s.bye.push(() => fxOff());
   const name = h('input', { class: 'ph-in', maxlength: 30, value: me.name, 'aria-label': '이름', placeholder: '이름' }), status = h('input', { class: 'ph-in', maxlength: 60, value: me.status, 'aria-label': '상태 메시지', placeholder: '상태 메시지' }), quiet = h('input', { type: 'checkbox' });
-  const bg = h('div', {}), pins = h('div', { class: 'ph-pins' }), face = h('span', { class: 'ph-face' }), day = h('p', { class: 'ph-day' }), fx = h('div', {}), song = h('p', { class: 'ph-song' });
+  const bg = h('div', {}), pins = h('div', { class: 'ph-pins' }), face = h('span', { class: 'ph-face' }), day = h('div', {}), fx = h('div', {}), song = h('p', { class: 'ph-song' });
   const drawBg = () => set(bg, back(c, l)), drawFace = () => set(face, shot ? h('span', { class: 'talk-av' }, h('img', { src: shot, alt: '' })) : avatar(me.name, me.avatar, c.session.userId));
   const drawRest = () => {
-    day.hidden = !l.day; if (l.day) set(day, h('span', {}, raw(l.day.t)), h('b', {}, dday(l.day.on)));
+    const dv = daysView(daysOf(l)); day.hidden = !dv; if (dv) set(day, dv);
     song.hidden = !l.music; if (l.music) set(song, '♪ ', h('span', {}, songName(l.music))); fxOff(); const x = fxLayer(l.fx); fxOff = x.stop; set(fx, x.el);
   };
   // 스티커: 끌어서 옮기고, 누르기만 하면 뗀다. 자판으로는 화살표와 Delete
@@ -192,10 +200,7 @@ export async function editHome(c: MatrixClient, start?: 'bg') {
       if (l.stickers.length >= STICKER_MAX) { toast(`스티커는 ${STICKER_MAX}개까지 붙일 수 있어요. 누르면 떼어져요.`, 'err'); return; }
       const m = sheet('스티커', h('div', { class: 'ph-pick' }, ...STICKERS.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => { l.stickers.push({ e, x: 20 + l.stickers.length * 9 % 60, y: 22 }); drawPins(); m.close(); toast('끌어서 옮기고, 누르면 떼어져요.'); } }, e))));
     }),
-    act('📅', '디데이', () => {
-      const t = h('input', { class: 'inp', maxlength: 20, value: l.day?.t ?? '', placeholder: '예: 우리 만난 날' }), on = h('input', { class: 'inp', type: 'date', value: l.day?.on ?? '' });
-      const m = sheet('디데이', h('label', { class: 'field' }, '제목', t), h('label', { class: 'field' }, '날짜', on), row('정하기', () => { const v = readLook({ day: { t: t.value, on: on.value } }).day; if (!v) { toast('제목과 날짜를 적어 주세요.', 'err'); return; } l.day = v; drawRest(); m.close(); }, true), l.day ? row('디데이 지우기', () => { delete l.day; drawRest(); m.close(); }) : null);
-    }),
+    act('📅', 'D-Day', () => openDays(c, async (mine) => { await saveDays(c, mine); const days = publicDays(mine), d = legacyDay(mine); if (days.length) l.days = days; else delete l.days; if (d) l.day = d; else delete l.day; drawRest(); }, l.day)),
     act('🎵', '음악', () => void import('./song-pick.ts').then((x) => x.pickSong(l.music, (k) => { if (k) l.music = k; else delete l.music; drawRest(); }))),
     act('✨', '효과', () => { const m = sheet('움직이는 효과', ...(Object.keys(FX) as FxId[]).map((k) => row(FX[k][0], () => { l.fx = k; drawRest(); m.close(); }, l.fx === k)), row('효과 없애기', () => { delete l.fx; drawRest(); m.close(); })); }));
   const save = actBtn('완료', 'btn--sm', async () => {
