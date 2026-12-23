@@ -41,3 +41,9 @@ export function leaveShop(): void {
   if (import.meta.env.VITE_API_MODE !== 'http') return;
   void fetch(`${import.meta.env.VITE_API_BASE.replace(/\/$/, '')}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' }).catch(() => {});
 }
+
+/** 톡에서 다른 기기를 모두 로그아웃하거나 비밀번호를 바꾸면 다른 기기의 쇼핑 로그인도 끊는다. 이 기기는 다음 쇼핑 요청 때 톡 로그인으로 저절로 다시 붙는다 */
+export async function dropShopOthers(): Promise<void> {
+  if (import.meta.env.VITE_API_MODE !== 'http') return;
+  await fetch(`${import.meta.env.VITE_API_BASE.replace(/\/$/, '')}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"all":true}' }).catch(() => {});
+}
