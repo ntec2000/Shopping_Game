@@ -54,7 +54,22 @@ export const inkOn = (hex: string) => ((lum(hex) + 0.05) / 0.05 >= 1.05 / (lum(h
 /** 흰 바탕 위 글자로 써도 되는지(대비 4.5 이상). 안 되면 강조색 글자 대신 검정을 쓴다 */
 export const readableOnWhite = (hex: string) => 1.05 / (lum(hex) + 0.05) >= 4.5;
 export const readTheme = (): [string, string] => { try { const v = JSON.parse(localStorage.getItem('kkb-theme') ?? 'null') as unknown; if (Array.isArray(v) && HEX.test(String(v[0])) && HEX.test(String(v[1])) && lum(String(v[0])) >= 0.6) return [String(v[0]), String(v[1])]; } catch { /* 기본 */ } return ['', '']; };
-export function useTheme() { const [bg, ac] = readTheme(); paintTheme(document.documentElement, bg, ac); }
+export function useTheme() { const [bg, ac] = readTheme(); paintTheme(document.documentElement, bg, ac); const [sh, dp] = readSkin(); paintSkin(document.documentElement, sh, dp); }
+/**
+ * 스킨: 색 말고 모양(모서리 둥글기)과 깊이감(그림자). daisyUI 테마의 색과 모양을 한 묶음으로 두는 방식만 빌렸다(코드·값은 옮기지 않음).
+ * 정해진 목록에서만 고른다. 기본(round, basic)은 아무것도 칠하지 않는다
+ */
+export const SHAPES: Record<string, [string, Record<string, string> | null]> = { round: ['둥근', null], square: ['반듯한', { '--r-ctl': '6px', '--r-card': '8px', '--r-sheet': '12px', '--r-field': '6px' }], soft: ['더 둥근', { '--r-ctl': '20px', '--r-card': '24px', '--r-sheet': '30px', '--r-field': '18px' }] };
+export const DEPTHS: Record<string, [string, string | null]> = { basic: ['기본', null], flat: ['평평한', 'none'], deep: ['입체', '0 2px 4px rgb(16 16 16 / .08), 0 14px 30px -10px rgb(16 16 16 / .3)'] };
+/** 테마마다 어울리는 모양(고른 뒤 바꿀 수 있다) */
+export const THEME_SHAPE: Record<string, string> = { white: 'square', ink: 'square', wine: 'square', choco: 'square', candy: 'soft', baby: 'soft', butter: 'soft', lilac: 'soft', peach: 'soft', mint: 'soft' };
+export const readSkin = (): [string, string] => { try { const v = JSON.parse(localStorage.getItem('kkb-skin') ?? 'null') as unknown; if (Array.isArray(v) && Object.hasOwn(SHAPES, String(v[0])) && Object.hasOwn(DEPTHS, String(v[1]))) return [String(v[0]), String(v[1])]; } catch { /* 기본 */ } return ['round', 'basic']; };
+export const setSkin = (shape: string, depth: string) => { if (!Object.hasOwn(SHAPES, shape) || !Object.hasOwn(DEPTHS, depth)) return; if (shape === 'round' && depth === 'basic') localStorage.removeItem('kkb-skin'); else localStorage.setItem('kkb-skin', JSON.stringify([shape, depth])); useTheme(); };
+export function paintSkin(el: HTMLElement, shape: string, depth: string) {
+  const s = el.style; for (const k of ['--r-ctl', '--r-card', '--r-sheet', '--r-field', '--shadow-1']) s.removeProperty(k);
+  for (const [k, v] of Object.entries(SHAPES[shape]?.[1] ?? {})) s.setProperty(k, v);
+  const d = DEPTHS[depth]?.[1]; if (d) s.setProperty('--shadow-1', d);
+}
 /** 한 요소에 테마 색을 칠한다. bg가 비면 기본색으로(칠한 것을 지운다). 견본 화면도 이것으로 칠해 앱 전체와 같게 보인다 */
 export function paintTheme(el: HTMLElement, bg: string, ac: string) {
   const s = el.style, keys = ['--theme-bg', '--lime', '--lime-press', '--on-lime', '--lime-ink', '--lime-wash'];
@@ -72,4 +87,4 @@ export function brighten(hex: string): [string, boolean] {
 }
 /** 저장하고 바로 칠한다. 어두운 바탕은 저절로 밝게 고쳐 저장하고, 고친 바탕을 돌려준다 */
 export const setTheme = (bg: string, ac: string): string => { if (!HEX.test(bg) || !HEX.test(ac)) throw new Error('색을 다시 골라 주세요.'); const [b] = brighten(bg); localStorage.setItem('kkb-theme', JSON.stringify([b, ac])); useTheme(); return b; };
-export const resetTheme = () => { localStorage.removeItem('kkb-theme'); useTheme(); };
+export const resetTheme = () => { localStorage.removeItem('kkb-theme'); localStorage.removeItem('kkb-skin'); useTheme(); };

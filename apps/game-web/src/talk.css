@@ -358,9 +358,10 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .ts-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-height: 0; }
 .ts-body p { margin: 0; max-width: 78%; padding: 6px 10px; border-radius: 14px; } .ts-other { background: var(--surface); } .ts-mine { align-self: flex-end; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); }
 .ts-input { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--surface); color: var(--ink-3); }
-.ts-btn { padding: 5px 12px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-weight: 700; text-align: center; } .ts-btn--wide { margin-top: auto; padding: 8px; border-radius: 12px; }
-.ts-card { padding: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); } .ts-card--hero { display: grid; gap: 2px; background: var(--lime-wash); border-color: transparent; }
+.ts-btn { padding: 5px 12px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-weight: 700; text-align: center; } .ts-btn--wide { margin-top: auto; padding: 8px; border-radius: var(--r-ctl, 12px); }
+.ts-card { padding: 10px; border-radius: var(--r-card, 12px); box-shadow: var(--shadow-1, none); background: var(--surface); border: 1px solid var(--line); } .ts-card--hero { display: grid; gap: 2px; background: var(--lime-wash); border-color: transparent; }
 .ts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ts-item { display: grid; gap: 2px; } .ts-item i { font-style: normal; font-size: 1.5rem; } .ts-item b { color: var(--lime-ink); }
 .ts-chip { align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: var(--lime); color: var(--on-lime); font-weight: 700; }
 .ts-tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 0; background: var(--surface); border-top: 1px solid var(--line); text-align: center; color: var(--ink-3); } .ts-tabs .is-on { color: var(--ink); font-weight: 800; }
 .set-decide { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.set-skins { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; } .set-skin { display: flex; flex-wrap: wrap; gap: 6px; } .set-skin [aria-pressed=true] { background: var(--lime); color: var(--on-lime); border-color: transparent; }

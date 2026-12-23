@@ -15,7 +15,7 @@ import { pushOn, togglePush } from '../talk/push.ts';
 import { actBtn, avatar, end, message, paint, shortId, talkPage } from '../talk/session.ts';
 import { SUMMON } from '../talk/summon-data.ts';
 import { playVoice, setVoice, voiceOn } from '../talk/voice.ts';
-import { brighten, inkOn, lastSync, MINE, mineColor, namesOn, paintTheme, readTheme, resetTheme, setMine, setNames, setTheme, THEME_GROUPS, THEMES } from '../talk/own-data.ts';
+import { brighten, DEPTHS, inkOn, lastSync, MINE, mineColor, namesOn, paintSkin, paintTheme, readSkin, readTheme, resetTheme, setMine, setNames, setSkin, setTheme, SHAPES, THEME_GROUPS, THEME_SHAPE, THEMES } from '../talk/own-data.ts';
 
 const icLock = icon('M6 11h12v9H6z', 'M9 11V8a3 3 0 0 1 6 0v3'), icCloud = icon('M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z'), icDisk = icon('M4 5h16v6H4z', 'M4 13h16v6H4z', 'M7 8h0', 'M7 16h0'),
   icSun = icon('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M12 3v2', 'M12 19v2', 'M3 12h2', 'M19 12h2', 'M5.5 5.5L7 7', 'M17 17l1.5 1.5', 'M18.5 5.5L17 7', 'M7 17l-1.5 1.5'), icBrush = icon('M6 11h12v9H6z', 'M10 11V5a2 2 0 0 1 4 0v6', 'M10 20v-3', 'M14 20v-3'),
@@ -90,23 +90,28 @@ export function settingsPage() {
       const bg = color(b0 || THEMES.basic![1], '바탕색'), ac = color(a0 || THEMES.basic![2], '대표색'), bub = color(/^#/.test(mine0) ? mine0 : MINE[mine0]?.[1] ?? MINE.lime![1], '내 말풍선 색');
       // 견본: 고른 색을 이 휴대폰 모양 안에만 먼저 칠한다(톡방·홈·쇼핑을 옆으로 넘겨 본다). '이 테마 쓰기'를 눌러야 앱 전체가 바뀐다
       const preview = themeSample();
-      let pick: [string, string] | null = null, pickMine = '';
-      const decide = h('div', { class: 'set-decide', hidden: true }, actBtn('이 테마 쓰기', 'btn--sm', async () => { if (pick) apply(pick[0], pick[1]); if (pickMine) setMine(pickMine); reset(); }), actBtn('취소', 'btn--sm btn--ghost', async () => { reset(); const [b, a] = readTheme(); bg.value = b || THEMES.basic![1]; ac.value = a || THEMES.basic![2]; }));
+      let pick: [string, string] | null = null, pickMine = '', [shape, depth] = readSkin(), skinPicked = false;
+      const decide = h('div', { class: 'set-decide', hidden: true }, actBtn('이 테마 쓰기', 'btn--sm', async () => { if (pick) apply(pick[0], pick[1]); if (pickMine) setMine(pickMine); if (skinPicked) setSkin(shape, depth); reset(); }), actBtn('취소', 'btn--sm btn--ghost', async () => { reset(); const [b, a] = readTheme(); bg.value = b || THEMES.basic![1]; ac.value = a || THEMES.basic![2]; [shape, depth] = readSkin(); markSkin(); }));
       const show = (b: string, a: string) => { pick = [brighten(b)[0], a]; paintTheme(preview, pick[0], a); decide.hidden = false; };
-      const reset = () => { pick = null; pickMine = ''; paintTheme(preview, '', ''); preview.style.removeProperty('--mine'); preview.style.removeProperty('--mine-ink'); decide.hidden = true; };
+      const skinBtns: HTMLButtonElement[] = [], markSkin = () => skinBtns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === (x.dataset.g === 's' ? shape : depth))));
+      const tryShape = (v: string) => { shape = v; skinPicked = true; paintSkin(preview, shape, depth); markSkin(); decide.hidden = false; };
+      const tryDepth = (v: string) => { depth = v; skinPicked = true; paintSkin(preview, shape, depth); markSkin(); decide.hidden = false; };
+      const pills = (g: 's' | 'd', list: Record<string, [string, unknown]>, on: (v: string) => void) => h('div', { class: 'set-skin' }, ...Object.entries(list).map(([v, [name]]) => { const b = h('button', { type: 'button', class: 'btn btn--sm btn--ghost', 'aria-pressed': 'false', 'data-g': g, 'data-v': v, onclick: () => on(v) }, name) as HTMLButtonElement; skinBtns.push(b); return b; }));
+      const skinRows = h('div', { class: 'set-skins' }, h('small', {}, '모양'), pills('s', SHAPES, tryShape), h('small', {}, '깊이감'), pills('d', DEPTHS, tryDepth)); markSkin();
+      const reset = () => { pick = null; pickMine = ''; skinPicked = false; paintSkin(preview, 'round', 'basic'); paintTheme(preview, '', ''); preview.style.removeProperty('--mine'); preview.style.removeProperty('--mine-ink'); decide.hidden = true; };
       const swatches: HTMLButtonElement[] = [];
       const mark = () => { const [b, a] = readTheme(); swatches.forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.b === b && x.dataset.a === a) || (!b && x.dataset.k === 'basic')))); };
       const apply = (b: string, a: string, quiet = false) => { try { const got = setTheme(b, a); bg.value = got; ac.value = a; mark(); if (got !== b.toLowerCase()) toast('바탕이 어두워 글자가 잘 보이게 조금 밝혔어요.'); else if (!quiet) toast('색을 바꿨어요.'); } catch (e) { toast(message(e), 'err'); } };
       const groups = THEME_GROUPS.map(([g, keys]) => h('div', { class: 'set-tgroup' }, head(g), h('div', { class: 'set-themes' }, ...keys.map((k) => { const [name, b, a] = THEMES[k]!;
-        const x = h('button', { type: 'button', 'aria-label': name, 'aria-pressed': 'false', 'data-k': k, 'data-b': b, 'data-a': a, onclick: () => show(b, a) }, h('span', {}), h('small', {}, name)) as HTMLButtonElement;
+        const x = h('button', { type: 'button', 'aria-label': name, 'aria-pressed': 'false', 'data-k': k, 'data-b': b, 'data-a': a, onclick: () => { show(b, a); tryShape(THEME_SHAPE[k] ?? 'round'); } }, h('span', {}), h('small', {}, name)) as HTMLButtonElement;
         x.style.setProperty('--b', b); x.style.setProperty('--a', a); swatches.push(x); return x; }))));
       const live = () => show(bg.value, ac.value);
       bg.addEventListener('input', live); ac.addEventListener('input', live); bub.addEventListener('input', () => { pickMine = bub.value; preview.style.setProperty('--mine', bub.value); preview.style.setProperty('--mine-ink', inkOn(bub.value)); decide.hidden = false; });
       mark();
-      return sheet('테마', preview, decide, ...groups, head('내 색 만들기'),
+      return sheet('테마', preview, decide, skinRows, ...groups, head('내 색 만들기'),
         h('div', { class: 'set-own' }, h('label', {}, ac, h('span', {}, '대표색')), h('label', {}, bg, h('span', {}, '바탕')), h('label', {}, bub, h('span', {}, '내 말풍선'))),
         note("고르면 위 견본이 먼저 바뀌고, '이 테마 쓰기'를 누르면 앱 전체가 바뀌어요. 글자색은 고른 색에 맞춰 검정이나 흰색으로 저절로 바뀌고, 너무 어두운 바탕은 글자가 보이게 조금 밝혀요."),
-        actBtn('처음 색으로 되돌리기', 'btn--block btn--ghost', async () => { reset(); resetTheme(); setMine('lime'); bg.value = THEMES.basic![1]; ac.value = THEMES.basic![2]; bub.value = MINE.lime![1]; mark(); toast('처음 색으로 돌렸어요.'); }),
+        actBtn('처음 색으로 되돌리기', 'btn--block btn--ghost', async () => { reset(); resetTheme(); [shape, depth] = readSkin(); markSkin(); setMine('lime'); bg.value = THEMES.basic![1]; ac.value = THEMES.basic![2]; bub.value = MINE.lime![1]; mark(); toast('처음 색으로 돌렸어요.'); }),
         note('이 기기에서만 바뀌어요. 다른 사람에게는 그대로 보여요.')); };
     const data = async () => { const e = await navigator.storage?.estimate?.().catch(() => null), mb = (n = 0) => `${(n / 1_048_576).toFixed(1)}MB`, used = h('b', { class: 'num' }, raw(mb(e?.usage)));
       sheet('데이터와 저장 공간', h('p', {}, '이 기기에서 쓰는 공간 ', used), actBtn('임시 파일 지우기', 'btn--ghost btn--block', async () => { for (const k of await caches.keys()) if (k !== 'kkb-set') await caches.delete(k); const x = await navigator.storage?.estimate?.(); set(used, raw(mb(x?.usage))); toast('임시 파일을 지웠어요. 대화와 사진은 서버에 그대로 있어요.'); }), note('대화와 사진은 지워지지 않아요. 앱을 다시 열면 필요한 파일을 새로 받아요.')); };

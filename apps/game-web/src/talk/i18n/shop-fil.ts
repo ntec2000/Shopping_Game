@@ -10994,4 +10994,11 @@ export const shopFil: Record<string, string> = {
   "고른 색으로 칠한 앱 견본 (톡방, 홈, 쇼핑)": "Halimbawa ng app sa napiling kulay (chat, home, shop)",
   "이 테마 쓰기": "Gamitin ang theme na ito",
   "고르면 위 견본이 먼저 바뀌고, '이 테마 쓰기'를 누르면 앱 전체가 바뀌어요. 글자색은 고른 색에 맞춰 검정이나 흰색으로 저절로 바뀌고, 너무 어두운 바탕은 글자가 보이게 조금 밝혀요.": "Unang magbabago ang halimbawa sa itaas; pindutin ang 'Gamitin ang theme na ito' para baguhin ang buong app. Kusang nagiging itim o puti ang teksto, at pinapaliwanag ang masyadong madilim na background para mabasa.",
+  "모양": "Hugis",
+  "깊이감": "Lalim",
+  "둥근": "Bilugan",
+  "반듯한": "Parisukat",
+  "더 둥근": "Mas bilugan",
+  "평평한": "Patag",
+  "입체": "Nakaangat",
 };

@@ -10994,4 +10994,11 @@ export const shopVi: Record<string, string> = {
   "고른 색으로 칠한 앱 견본 (톡방, 홈, 쇼핑)": "Mẫu ứng dụng theo màu đã chọn (trò chuyện, trang chủ, mua sắm)",
   "이 테마 쓰기": "Dùng chủ đề này",
   "고르면 위 견본이 먼저 바뀌고, '이 테마 쓰기'를 누르면 앱 전체가 바뀌어요. 글자색은 고른 색에 맞춰 검정이나 흰색으로 저절로 바뀌고, 너무 어두운 바탕은 글자가 보이게 조금 밝혀요.": "Mẫu phía trên đổi trước; nhấn 'Dùng chủ đề này' để đổi toàn bộ ứng dụng. Chữ tự đổi đen hoặc trắng cho hợp, nền quá tối sẽ được làm sáng để dễ đọc.",
+  "모양": "Hình dạng",
+  "깊이감": "Độ sâu",
+  "둥근": "Bo tròn",
+  "반듯한": "Vuông vức",
+  "더 둥근": "Tròn hơn",
+  "평평한": "Phẳng",
+  "입체": "Nổi khối",
 };
