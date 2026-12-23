@@ -231,12 +231,13 @@ async function navigate() {
     renderShell(root, { ...current, el: h('main', { class: 'gate' }, current.el), immersive: true }, '');
   } else {
     if (opened && !code && heldInvite()) history.replaceState(history.state, '', '#/join'); // 초대 링크로 와서 로그인이나 가입을 마쳤다
-    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) { if (joinedNow) void x.claimRef(); else holdRef(''); } }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
+    const fresh = joinedNow; joinedNow = false; // 가입 직후 한 번만 추천 코드를 쓴다(그 뒤 대화 속 링크로 들어온 코드는 쓰지 않는다)
+    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) { if (fresh) void x.claimRef(); else holdRef(''); } }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
     if (TALK) void import('./stats/seen.ts').then((x) => x.seen('app', '', 'view')).catch(() => {});
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
-    const path = (location.hash || '#/').split('?')[0]!;
+    const path = location.hash || '#/'; // 물음표 뒤까지 본다('#/insight?k=shop'은 통계 스위치를 따른다)
     // 로그인 전에 기능 목록을 못 받았으면(쇼핑 서버가 로그인을 요구) 꺼진 것으로 보인다. 막기 전에 한 번 더 받아 본다(받은 뒤면 바로 끝난다)
-    if (!routeOn(path)) { await Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]); if ((location.hash || '#/').split('?')[0] !== path) return; }
+    if (!routeOn(path)) { await Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]); if (my !== turn || (location.hash || '#/') !== path) return; }
     const [route, page] = routeOn(path) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;
     if (route !== '#/off') noteRecent(location.hash);

@@ -35,11 +35,13 @@ async function judge(c: MatrixClient, r: Room): Promise<Seen> {
 
 const busy = new Set<string>(), RETRY_MS = 5 * 60_000, KEEP_MS = 60 * 60_000;
 type Kept = Seen & { until: number };
-let kept: Record<string, Kept> | null = null;
+let kept: Record<string, Kept> | null = null, keptFor = '';
+if (typeof window !== 'undefined') window.addEventListener('kkb-talk', () => { kept = null; }); // 로그인·로그아웃 때 다시 읽는다
 /** 확인 결과는 기기에 1시간 둔다(승인이 거두어지면 1시간 안에 바뀐다). 로그아웃할 때 지운다 */
 const store = (c: MatrixClient) => `kkb-shopchk:${c.session.userId}`;
 function keptOf(c: MatrixClient): Record<string, Kept> {
-  if (kept) return kept;
+  if (kept && keptFor === c.session.userId) return kept;
+  keptFor = c.session.userId;
   try { kept = JSON.parse(localStorage.getItem(store(c)) ?? '{}') as Record<string, Kept>; } catch { kept = {}; }
   const now = Date.now(); for (const [k, v] of Object.entries(kept)) if (!(v.until > now)) delete kept[k];
   return kept;
@@ -55,7 +57,7 @@ export function peek(c: MatrixClient, r: Room): Seen { const x = keptOf(c)[keyOf
  *  연결 끊김·한도 초과는 5분 뒤에만 다시 묻는다(다시 그릴 때마다 묻지 않게) */
 export function verdict(c: MatrixClient, r: Room, again: () => void): Seen {
   const k = keyOf(r), had = keptOf(c)[k];
-  if (had && had.until > Date.now()) return had;
+  if (had && had.until > Date.now()) { if (had.v === 'ok') void wearShop(c, r, had); return had; } // 초대를 받기 전에 확인됐어도 들어간 뒤 가게 이름으로
   if (!busy.has(k)) {
     busy.add(k);
     void judge(c, r).then((x) => { keep(c, k, { ...x, until: Date.now() + KEEP_MS }); if (x.v === 'ok') void wearShop(c, r, x); again(); }, () => { keep(c, k, { ...unknown(), until: Date.now() + RETRY_MS }); })
