@@ -30,7 +30,7 @@ final class Ledger
         'bid' => 'auction', 'auction2' => 'auction', 'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm',
         'mission3' => 'mission', 'invite' => 'invite', 'invited' => 'invite', 'referral' => 'invite', 'referred' => 'invite', 'stamp' => 'stamp', 'health' => 'health', 'perk' => 'perk', 'bonuscode' => 'code', 'cashback' => 'cashback'];
     /** 하루 상한에서 빼는 적립 (출석 7일 보너스, 기기 합치기, 관리자 조정) */
-    private const EXEMPT = ['welcome', 'invite', 'invited', 'referral', 'referred', 'attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus', 'pgift']; // pgift: 포인트 선물(별도 한도)
+    private const EXEMPT = ['welcome', 'invite', 'invited', 'referral', 'referred', 'attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus', 'pgift', 'appret']; // appret: 까까바로 보내지 못해 돌려받은 포인트 // pgift: 포인트 선물(별도 한도)
 
     /**
      * 포인트 기록. 적립(+)은 분류별 하루 상한과 전체 하루 상한(daily.total, 기본 50,000P)으로 잘라서 넣는다.

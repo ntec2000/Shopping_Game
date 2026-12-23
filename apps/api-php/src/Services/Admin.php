@@ -168,6 +168,10 @@ final class Admin
             $m === 'POST' && preg_match('#^/v1/admin/sanctions/([1-9][0-9]{0,17})/lift$#D', $p, $mm) === 1 =>
                 $this->moderationWrite($req, 'sanction.lift', fn () => (new ReportSanctions($this->db))->lift((int) $mm[1], $b())),
             $m === 'POST' && $p === '/v1/admin/points' => $this->points($b()),
+            // 까까바로 보낸 포인트: 목록, 기한에서 하루 지난 것 돌려주기(이유·감사 기록·멱등을 한 거래로)
+            $m === 'GET' && $p === '/v1/admin/app-sends' => (new AppSend($this->db, $this->cfg, $this->ledger))->admin($q),
+            $m === 'POST' && preg_match('#^/v1/admin/app-sends/([a-f0-9]{32})/return$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'appsend.return', fn () => (new AppSend($this->db, $this->cfg, $this->ledger))->adminReturn($mm[1], $b())),
             $m === 'GET' && $p === '/v1/admin/policy' => $this->policy(),
             $m === 'POST' && $p === '/v1/admin/policy' => $this->savePolicy($b()),
             $m === 'GET' && $p === '/v1/admin/auctions' => $this->am()->adminList(),

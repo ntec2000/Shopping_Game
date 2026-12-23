@@ -1,0 +1,249 @@
+<?php
+declare(strict_types=1);
+
+namespace Kkb\Services;
+
+use Kkb\{Config, Db, Ledger};
+use Kkb\Http\{ApiError, Request};
+
+/**
+ * 까까바 앱으로 포인트 보내기(docs/까까바_포인트_연동.md, 스위치 apppoints).
+ * 회원이 '보내기'를 누르면 포인트를 빼고 pending으로 남긴다. 까까바 서버가 서명해서 가져가(pull) 할인권을 만든 뒤 장수만 알린다(ack).
+ * 우리 서버는 밖으로 요청하지 않는다. 포인트는 까까바 할인권으로만 바뀌고 현금으로는 바뀌지 않는다.
+ * 게임 결과·봉투·기기 합치기로 받은 포인트는 바꿀 수 없다(EARNED에 없는 출처는 모두 뺀다).
+ */
+final class AppSend
+{
+    public const FACE_WON = 1000;
+    private const DAY = 86_400_000;
+    private const TTL = 7 * self::DAY;
+    /** 바꿀 수 있는 포인트의 출처. 여기에 없는 적립(룰렛·경매·게임·퀴즈·봉투·합치기·관리자 등)은 빼고 센다 */
+    private const EARNED = ['activity', 'talkmsg', 'evt', 'ctxad', 'video', 'attendance', 'attendance-week', 'welcome', 'invite', 'invited', 'referral', 'referred', 'mission', 'mission3', 'stamp', 'health', 'appret'];
+
+    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
+
+    public static function key(string $id): string { return hash('sha256', 'kkb-member:' . $id); }
+
+    /**
+     * 까까바 서버 요청 확인. 서명할 글 = v1, 메서드, 경로, 시각, 번호, 본문 SHA-256(hex)을 줄바꿈으로 이은 것.
+     * 열쇠를 바꾸는 동안은 새 열쇠와 옛 열쇠를 함께 받는다. 번호는 15분 동안 한 번만 쓴다. 맞으면 본문을 돌려준다
+     */
+    public static function verify(Db $db, array $secrets, Request $req): array
+    {
+        $secrets = array_values(array_filter($secrets, fn ($s) => strlen($s) >= 32));
+        if (!$secrets) throw new ApiError(503, 'LINK_DISABLED', '연결 기능이 아직 설정되지 않았어요');
+        if (strlen($req->rawBody) > 8192) throw new ApiError(413, 'TOO_LARGE', '본문이 너무 커요');
+        if ($db->hit('linkapi', gmdate('Y-m-d H:i:00')) > 600) throw new ApiError(429, 'RATE_LIMITED', '잠시 뒤 다시 보내 주세요');
+        $ts = (string) $req->header('x-kg-timestamp'); $nonce = (string) $req->header('x-kg-nonce'); $sig = strtolower((string) $req->header('x-kg-signature'));
+        if (!ctype_digit($ts) || abs(time() - (int) $ts) > 300) throw new ApiError(401, 'BAD_SIGNATURE', '서명 시간이 맞지 않아요');
+        if (preg_match('/^[A-Za-z0-9_-]{16,64}$/D', $nonce) !== 1) throw new ApiError(401, 'BAD_SIGNATURE', '요청 번호가 없어요');
+        $msg = implode("\n", ['v1', $req->method, rtrim($req->path, '/'), $ts, $nonce, hash('sha256', $req->rawBody)]);
+        $ok = false; foreach ($secrets as $s) $ok = hash_equals(hash_hmac('sha256', $msg, $s), $sig) || $ok;
+        if (!$ok) throw new ApiError(401, 'BAD_SIGNATURE', '서명이 올바르지 않아요');
+        $now = $db->nowMs();
+        $db->run('DELETE FROM kg_link_nonces WHERE at_ms < ?', [$now - 900_000]);
+        if ($db->run('INSERT IGNORE INTO kg_link_nonces (nonce, at_ms) VALUES (?, ?)', [$nonce, $now])->rowCount() === 0) throw new ApiError(401, 'REPLAYED', '이미 쓴 요청이에요');
+        $b = json_decode($req->rawBody === '' ? '{}' : $req->rawBody, true);
+        if (!is_array($b) || array_is_list($b) && $b !== []) throw ApiError::badRequest('INVALID_REQUEST', '본문이 올바르지 않아요');
+        return $b;
+    }
+
+    private function on(): void { if ((int) $this->cfg->get('features.apppoints') !== 1) throw new ApiError(403, 'FEATURE_OFF', '준비 중입니다.'); }
+    private function rate(): int { return max(100, (int) ($this->cfg->get('kkbcoupon.rate') ?? 1000)); }
+    private function link(string $uid, bool $lock = false): ?array { return $this->db->one('SELECT * FROM kg_app_links WHERE user_id = ?' . ($lock ? ' FOR UPDATE' : ''), [$uid]); }
+    private function log(string $uid, string $member, string $what): void
+    {
+        $this->db->run('INSERT INTO kg_app_link_log (user_key, member_key, what, at_ms) VALUES (?, ?, ?, ?)', [hash('sha256', 'kkb-user:' . $uid), self::key($member), $what, $this->db->nowMs()]);
+    }
+    private static function view(array $r): array
+    {
+        return ['id' => $r['id'], 'points' => (int) $r['points'], 'vouchers' => (int) $r['vouchers'], 'faceValueWon' => (int) $r['face_won'], 'at' => (int) $r['created_ms'],
+            'expiresAt' => (int) $r['expires_ms'], 'status' => $r['status'], 'cancelling' => $r['cancel_ms'] !== null && $r['status'] === 'pending', 'doneAt' => $r['done_ms'] === null ? null : (int) $r['done_ms']];
+    }
+    /** 한국 시각 오늘 0시와 이번 달 1일 0시(ms), 오늘 날짜 */
+    private function windows(): array
+    {
+        $k = (new \DateTimeImmutable('@' . intdiv($this->db->nowMs(), 1000)))->setTimezone(new \DateTimeZone('Asia/Seoul'));
+        return [$k->setTime(0, 0)->getTimestamp() * 1000, $k->modify('first day of this month')->setTime(0, 0)->getTimestamp() * 1000, $k->format('Y-m-d')];
+    }
+    /** 보낸 양. 돌려받은 것은 세지 않는다(다시 보낼 수 있게) */
+    private function used(string $col, ?string $v, int $from): int
+    {
+        return (int) $this->db->one('SELECT COALESCE(SUM(points), 0) n FROM kg_app_sends WHERE ' . ($v === null ? '1' : "$col = ?") . " AND status <> 'returned' AND created_ms >= ?", $v === null ? [$from] : [$v, $from])['n'];
+    }
+    /** 톡 회원·까까바 회원 양쪽의 하루·한 달 한도와 전체 하루 한도 중 남은 양 */
+    private function left(string $uid, ?string $member): int
+    {
+        [$day, $month] = $this->windows();
+        $dc = (int) $this->cfg->get('kkbcoupon.dayPoints'); $mc = (int) $this->cfg->get('kkbcoupon.monthPoints'); $all = (int) $this->cfg->get('kkbcoupon.allDayPoints');
+        $left = $dc - $this->used('user_id', $uid, $day);
+        if ($mc > 0) $left = min($left, $mc - $this->used('user_id', $uid, $month));
+        if ($member !== null) {
+            $left = min($left, $dc - $this->used('member_key', self::key($member), $day));
+            if ($mc > 0) $left = min($left, $mc - $this->used('member_key', self::key($member), $month));
+        }
+        if ($all > 0) $left = min($left, $all - $this->used('', null, $day));
+        return max(0, $left);
+    }
+    /** 바꿀 수 있는 포인트 = 잔액 - 다른 출처로 받은 적립 전부(쓴 포인트는 바꿀 수 있는 쪽에서 먼저 나간 것으로 본다) */
+    public function exchangeable(string $uid): int
+    {
+        $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'] ?? 0);
+        $in = implode(',', array_fill(0, count(self::EARNED), '?'));
+        $other = (int) $this->db->one("SELECT COALESCE(SUM(amount), 0) n FROM kg_reward_ledger WHERE user_id = ? AND amount > 0 AND SUBSTRING_INDEX(source_key, ':', 1) NOT IN ($in)", [$uid, ...self::EARNED])['n'];
+        return max(0, $bal - $other);
+    }
+
+    public function mine(string $uid): array
+    {
+        $l = $this->link($uid);
+        $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'] ?? 0);
+        return ['linked' => $l !== null, 'confirmed' => $l !== null && $l['confirmed_ms'] !== null, 'nameHint' => $l['name_hint'] ?? null,
+            'points' => $bal, 'exchangeable' => $this->exchangeable($uid), 'rate' => $this->rate(), 'faceValueWon' => self::FACE_WON,
+            'dayLeft' => $this->left($uid, $l['member_id'] ?? null),
+            'items' => array_map(self::view(...), $this->db->all('SELECT * FROM kg_app_sends WHERE user_id = ? ORDER BY created_ms DESC LIMIT 50', [$uid]))];
+    }
+
+    /** 까까바 서버가 연결을 알린 뒤, 회원이 톡 화면에서 가린 이름을 보고 '맞아요'(yes) 또는 '아니에요'를 누른다 */
+    public function confirm(string $uid, array $b): array
+    {
+        ContextCards::only($b, ['yes']); $yes = $b['yes'] ?? null;
+        if (!is_bool($yes)) throw ApiError::badRequest('INVALID_REQUEST', 'yes를 확인해 주세요');
+        $this->db->tx(function () use ($uid, $yes) {
+            $l = $this->link($uid, true); if (!$l || $l['confirmed_ms'] !== null) throw ApiError::conflict('NOT_PENDING', '확인할 연결이 없어요');
+            if ($yes) $this->db->run('UPDATE kg_app_links SET confirmed_ms = ? WHERE user_id = ?', [$this->db->nowMs(), $uid]);
+            else $this->db->run('DELETE FROM kg_app_links WHERE user_id = ?', [$uid]);
+            $this->log($uid, $l['member_id'], $yes ? 'confirm' : 'reject');
+        });
+        return $this->mine($uid);
+    }
+
+    /** 멱등 거래 안에서 부른다(App: POST /v1/points/app). 받는 회원은 연결을 확인한 회원뿐이다 */
+    public function send(string $uid, array $b): array
+    {
+        $this->on(); ContextCards::only($b, ['vouchers']);
+        $n = $b['vouchers'] ?? null;
+        if (!is_int($n) || $n < 1 || $n > 100) throw new ApiError(422, 'BAD_AMOUNT', '할인권은 1~100장으로 골라 주세요');
+        $this->ledger->lockWallet($uid);
+        $l = $this->link($uid, true);
+        if (!$l || $l['confirmed_ms'] === null) throw new ApiError(409, 'LINK_FIRST', '먼저 까까바 앱과 연결하고 확인해 주세요');
+        [, , $day] = $this->windows();
+        $this->db->run('INSERT IGNORE INTO kg_app_send_days (day) VALUES (?)', [$day]);
+        $this->db->one('SELECT day FROM kg_app_send_days WHERE day = ? FOR UPDATE', [$day]); // 전체 하루 한도를 겹친 요청이 함께 넘지 않게
+        $points = $n * $this->rate();
+        if ($points > $this->exchangeable($uid)) throw new ApiError(422, 'NOT_EXCHANGEABLE', '바꿀 수 있는 포인트가 부족해요. 게임 결과로 받은 포인트는 바꿀 수 없어요');
+        if ($points > $this->left($uid, $l['member_id'])) throw new ApiError(422, 'BAD_AMOUNT', '오늘(또는 이번 달) 바꿀 수 있는 한도를 넘어요');
+        $id = bin2hex(random_bytes(16)); $now = $this->db->nowMs();
+        $this->ledger->credit($uid, -$points, "까까바 할인권 {$n}장으로 보냄", "app:$id");
+        $this->db->run("INSERT INTO kg_app_sends (id, user_id, member_id, member_key, points, vouchers, face_won, status, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
+            [$id, $uid, $l['member_id'], self::key($l['member_id']), $points, $n, self::FACE_WON, $now, $now + self::TTL]);
+        return $this->mine($uid);
+    }
+
+    /** 회원 취소: 까까바가 아직 가져가지 않았으면 바로 돌려주고, 가져갔으면 취소 요청만 남긴다(까까바가 '발급 안 함'으로 답할 때 돌려준다) */
+    public function cancel(string $uid, string $id): array
+    {
+        $this->db->tx(function () use ($uid, $id) {
+            $r = $this->db->one('SELECT * FROM kg_app_sends WHERE id = ? AND user_id = ? FOR UPDATE', [$id, $uid]) ?? throw ApiError::notFound('없는 보내기예요');
+            if ($r['status'] !== 'pending') throw ApiError::conflict('DONE', '이미 끝난 보내기예요');
+            if ($r['pulled_ms'] === null) $this->finish($r, false, '회원이 취소');
+            elseif ($r['cancel_ms'] === null) $this->db->run('UPDATE kg_app_sends SET cancel_ms = ? WHERE id = ?', [$this->db->nowMs(), $id]);
+        });
+        return $this->mine($uid);
+    }
+
+    /** 까까바 서버: 받을 것(기한 안, 오래된 것부터)과 취소 요청. 상태는 바꾸지 않고 처음 가져간 때만 적는다 */
+    public function pull(Request $req, array $secrets): array
+    {
+        $b = self::verify($this->db, $secrets, $req); ContextCards::only($b, ['limit']);
+        $lim = $b['limit'] ?? 50; if (!is_int($lim) || $lim < 1 || $lim > 100) throw ApiError::badRequest('INVALID_LIMIT', 'limit은 1~100이에요');
+        $now = $this->db->nowMs();
+        $rows = $this->db->all("SELECT * FROM kg_app_sends WHERE status = 'pending' AND cancel_ms IS NULL AND expires_ms > ? AND member_id IS NOT NULL ORDER BY created_ms LIMIT $lim", [$now]);
+        if ($rows) $this->db->run('UPDATE kg_app_sends SET pulled_ms = COALESCE(pulled_ms, ?) WHERE id IN (' . implode(',', array_fill(0, count($rows), '?')) . ')', [$now, ...array_column($rows, 'id')]);
+        $cancels = $this->db->all("SELECT id, member_id, vouchers FROM kg_app_sends WHERE status = 'pending' AND cancel_ms IS NOT NULL AND pulled_ms IS NOT NULL ORDER BY cancel_ms LIMIT 100");
+        $item = fn ($r) => ['id' => $r['id'], 'memberId' => $r['member_id'], 'vouchers' => (int) $r['vouchers']];
+        return ['items' => array_map(fn ($r) => $item($r) + ['points' => (int) $r['points'], 'faceValueWon' => (int) $r['face_won'], 'at' => (int) $r['created_ms'], 'expiresAt' => (int) $r['expires_ms']], $rows),
+            'cancels' => array_map($item, $cancels)];
+    }
+
+    /** 까까바 서버: 발급했으면 ok true, 발급하지 않았으면 false(포인트를 돌려준다). 회원·장수·가져간 것인지 맞춰 본다. 여러 번 와도 결과가 같다 */
+    public function ack(Request $req, array $secrets): array
+    {
+        $b = self::verify($this->db, $secrets, $req); ContextCards::only($b, ['id', 'ok', 'memberId', 'vouchers']);
+        $id = $b['id'] ?? null; $ok = $b['ok'] ?? null;
+        if (!is_string($id) || preg_match('/^[a-f0-9]{32}$/D', $id) !== 1 || !is_bool($ok) || !is_string($b['memberId'] ?? null) || !is_int($b['vouchers'] ?? null)) throw ApiError::badRequest('INVALID_REQUEST', 'id, ok, memberId, vouchers를 확인해 주세요');
+        return $this->db->tx(function () use ($id, $ok, $b) {
+            $r = $this->db->one('SELECT * FROM kg_app_sends WHERE id = ? FOR UPDATE', [$id]) ?? throw ApiError::notFound('없는 보내기예요');
+            if ($r['pulled_ms'] === null || $r['member_id'] !== strtolower($b['memberId']) || (int) $r['vouchers'] !== $b['vouchers']) throw ApiError::conflict('MISMATCH', '가져간 내용과 맞지 않아요');
+            if ($r['status'] === 'pending') $this->finish($r, $ok, $ok ? null : '까까바: 발급 안 함');
+            return ['id' => $id, 'status' => $r['status']];
+        });
+    }
+
+    private function finish(array &$r, bool $ok, ?string $reason): void
+    {
+        $r['status'] = $ok ? 'done' : 'returned';
+        $this->db->run('UPDATE kg_app_sends SET status = ?, done_ms = ?, reason = ? WHERE id = ?', [$r['status'], $this->db->nowMs(), $reason, $r['id']]);
+        // 탈퇴한 회원(무작위 번호로 바뀐 줄)에게는 돌려주지 않는다
+        if (!$ok && $this->db->one('SELECT 1 x FROM kg_accounts WHERE user_id = ? AND token_version > 0', [$r['user_id']])) $this->ledger->credit($r['user_id'], (int) $r['points'], '까까바로 보내지 못해 돌려받음', 'appret:' . $r['id']);
+    }
+
+    /** 관리자(2단계 인증 콘솔): 보낸 내역, 하루 넘게 확인 중인 수, 오늘 합계 */
+    public function admin(array $q): array
+    {
+        $st = $q['status'] ?? ''; if (!in_array($st, ['', 'pending', 'done', 'returned'], true)) throw ApiError::badRequest('INVALID_REQUEST', '상태를 확인해 주세요');
+        $rows = $this->db->all('SELECT * FROM kg_app_sends' . ($st === '' ? '' : ' WHERE status = ?') . ' ORDER BY created_ms DESC LIMIT 100', $st === '' ? [] : [$st]);
+        [$day] = $this->windows();
+        return ['items' => array_map(fn ($r) => self::view($r) + ['member' => substr($r['member_key'], 0, 8), 'pulled' => $r['pulled_ms'] !== null], $rows),
+            'stale' => (int) $this->db->one("SELECT COUNT(*) n FROM kg_app_sends WHERE status = 'pending' AND created_ms < ?", [$this->db->nowMs() - self::DAY])['n'],
+            'today' => $this->used('', null, $day)];
+    }
+
+    /** 관리자: 기한에서 하루 더 지난 보내기를 까까바와 확인한 뒤 돌려주기(이유 필수). 감사 기록은 관리자 콘솔이 같은 거래에서 남긴다 */
+    public function adminReturn(string $id, array $b): array
+    {
+        ContextCards::only($b, ['reason']);
+        $reason = trim((string) ($b['reason'] ?? '')); if ($reason === '' || mb_strlen($reason) > 200) throw ApiError::badRequest('BAD_REASON', '까까바와 확인한 내용을 적어 주세요');
+        $r = $this->db->one('SELECT * FROM kg_app_sends WHERE id = ? FOR UPDATE', [$id]) ?? throw ApiError::notFound();
+        if ($r['status'] !== 'pending' || (int) $r['expires_ms'] + self::DAY > $this->db->nowMs()) throw ApiError::conflict('NOT_STALE', '기한에서 하루 더 지난 것만 돌려줄 수 있어요');
+        $this->finish($r, false, '관리자: ' . $reason);
+        return ['id' => $id, 'status' => $r['status'], 'reason' => $reason];
+    }
+
+    /** 톡 계정의 연결 끊기. 확인 중인 보내기가 있으면 끊지 않는다 */
+    public function unlink(string $uid): array
+    {
+        $this->db->tx(function () use ($uid) {
+            $l = $this->link($uid, true); if (!$l) throw ApiError::conflict('NOT_LINKED', '연결된 까까바 회원이 없어요');
+            if ($this->db->one("SELECT 1 x FROM kg_app_sends WHERE user_id = ? AND status = 'pending'", [$uid])) throw ApiError::conflict('PENDING', '까까바로 보내는 중인 포인트가 있어요. 끝난 뒤에 끊을 수 있어요');
+            $this->db->run('DELETE FROM kg_app_links WHERE user_id = ?', [$uid]);
+            $this->log($uid, $l['member_id'], 'unlink');
+        });
+        return $this->mine($uid);
+    }
+
+    /**
+     * 톡 계정 연결(Link::claim이 부른다, 거래 안). 끊은 지 7일 안이면 다시 잇지 않는다. 포인트는 합치지 않는다.
+     * $hint는 까까바가 보낸 가린 이름(예: 김*수)만 받는다
+     */
+    public function attach(string $uid, string $member, ?string $hint): array
+    {
+        $this->db->one('SELECT user_id FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$uid]);
+        if ($this->link($uid, true)) throw ApiError::conflict('ALREADY_LINKED', '이미 까까바 회원과 연결돼 있어요');
+        if ($this->db->one('SELECT 1 x FROM kg_app_links WHERE member_id = ? FOR UPDATE', [$member])) throw ApiError::conflict('ALREADY_LINKED', '이 까까바 회원은 이미 다른 톡 계정과 연결돼 있어요');
+        $since = $this->db->nowMs() - self::TTL;
+        if ($this->db->one("SELECT 1 x FROM kg_app_link_log WHERE what = 'unlink' AND at_ms > ? AND (user_key = ? OR member_key = ?)", [$since, hash('sha256', 'kkb-user:' . $uid), self::key($member)]))
+            throw ApiError::conflict('RELINK_WAIT', '연결을 끊은 뒤 7일이 지나야 다시 이을 수 있어요');
+        $this->db->run('INSERT INTO kg_app_links (user_id, member_id, name_hint, linked_ms) VALUES (?, ?, ?, ?)', [$uid, $member, $hint, $this->db->nowMs()]);
+        $this->log($uid, $member, 'link');
+        return ['ok' => true, 'memberId' => $member, 'confirmed' => false];
+    }
+
+    /** 탈퇴(거래 안): 아직 가져가지 않은 보내기는 취소, 가져간 것은 까까바가 끝낼 수 있게 회원 번호를 남기고, 끝난 줄은 회원 번호를 비운다 */
+    public static function forget(Db $db, string $uid, string $alias): void
+    {
+        $db->run("UPDATE kg_app_sends SET status = 'returned', done_ms = ?, reason = '탈퇴' WHERE user_id = ? AND status = 'pending' AND pulled_ms IS NULL", [$db->nowMs(), $uid]);
+        $db->run("UPDATE kg_app_sends SET member_id = NULL WHERE user_id = ? AND status <> 'pending'", [$uid]);
+        $db->run('UPDATE kg_app_sends SET user_id = ? WHERE user_id = ?', [$alias, $uid]);
+    }
+}

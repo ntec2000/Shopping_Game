@@ -226,7 +226,7 @@ final class Payments
         if (!$reply || in_array($reply['state']??'',['checking','already'],true)) $reply=$this->look($r); // '이미 처리됨'은 실패가 아니다
         $status=$reply['state']??'checking';
         if ($status==='canceled' && $r['state']==='failed' && !$this->reversed($r['id']) && $this->db->one("SELECT 1 x FROM kg_pay_events WHERE order_id=? AND what='reversal_pending'",[$r['id']])) { $this->event($r['id'],'reversed',0); return; } // 돌려주기 답을 못 받았어도 돈은 돌아갔다
-        if ($status!=='paid') { if ($r['state']==='checking') $this->state($r,$status==='failed' && ($fromApprove || $final)?'failed':'checking'); return; }
+        if ($status!=='paid') { if ($r['state']==='checking') $this->state($r,$status==='canceled' || $status==='failed' && ($fromApprove || $final)?'failed':'checking'); return; } // 결제사에서 취소됐으면 끝내서 다시 결제할 수 있게
         $ok=!$late && ($reply['id']??null)===$r['id'] && ($reply['amount']??null)===$r['amount'] && !empty($reply['txn']);
         try { $ok=$ok && $this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])===$r['amount']; }
         catch (ApiError) { $ok=false; }

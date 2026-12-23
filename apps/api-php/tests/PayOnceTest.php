@@ -142,5 +142,10 @@ $pg->cancels = []; $hook($id); $age($id); $app()->payments()->sweep(); $pg->wron
 $ev = array_column($db->all('SELECT what FROM kg_pay_events WHERE order_id = ? ORDER BY id', [$id]), 'what');
 $check(count($pg->cancels) === 1 && count(array_keys($ev, 'reversed', true)) === 1, '알림으로 돌려준 뒤 쓸기는 다시 부탁하지 않음');
 
+// 13. 확인 중인 결제가 결제사에서 취소되면 failed로 끝나 같은 주문을 다시 결제할 수 있다
+$id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking'; $send($app(), $id);
+$pg->canceledIds[] = $id; $age($id); $app()->payments()->sweep();
+$check($state($id) === 'failed', "결제사에서 취소된 '확인 중'은 failed로 끝남");
+
 echo "pay-once: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

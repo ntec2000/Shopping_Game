@@ -19,6 +19,7 @@ final class Link
 {
     private const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
     public string $secret = '';
+    public string $secretOld = ''; // 열쇠를 바꾸는 동안만 옛 열쇠도 받는다
 
     public function __construct(private readonly Db $db, private readonly Ledger $ledger) {}
 
@@ -36,25 +37,30 @@ final class Link
     }
 
     /** 까까바 서버 전용 (사용자 인증 대신 서명 확인) */
-    public function claim(Request $req): array
+    public function claim(Request $req, AppSend $send): array
     {
-        if (strlen($this->secret) < 32) throw new ApiError(503, 'LINK_DISABLED', '연결 기능이 아직 설정되지 않았어요');
-        $ts = (string) $req->header('x-kg-timestamp');
-        $sig = (string) $req->header('x-kg-signature');
-        if (!ctype_digit($ts) || abs(time() - (int) $ts) > 300) throw new ApiError(401, 'BAD_SIGNATURE', '서명 시간이 맞지 않아요');
-        if (!hash_equals(hash_hmac('sha256', $ts . '.' . $req->rawBody, $this->secret), strtolower($sig))) throw new ApiError(401, 'BAD_SIGNATURE', '서명이 올바르지 않아요');
-        $b = $req->json();
+        $b = AppSend::verify($this->db, [$this->secret, $this->secretOld], $req); // 시각·한 번만 쓰는 번호·서명(v1)
         $code = strtoupper(str_replace('-', '', (string) ($b['code'] ?? '')));
         $member = (string) ($b['memberId'] ?? '');
         if (preg_match('/^[' . self::ABC . ']{8}$/', $code) !== 1) throw ApiError::badRequest('INVALID_CODE', '연결 코드 형식이 올바르지 않아요');
         if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $member) !== 1) throw ApiError::badRequest('INVALID_MEMBER', '회원 번호 형식이 올바르지 않아요');
         $member = strtolower($member);
-        return $this->db->tx(function () use ($code, $member) {
+        $hint = $b['nameHint'] ?? null; // 까까바가 가린 이름(예: 김*수)만 받는다
+        if ($hint !== null && (!is_string($hint) || mb_strlen($hint) > 20 || !str_contains($hint, '*'))) throw ApiError::badRequest('INVALID_NAME', 'nameHint는 가린 이름(20자까지, * 포함)이에요');
+        // 까까바 회원 하나당 틀린 코드는 1시간에 10번까지
+        $fk = 'lf:' . substr(hash('sha256', $member), 0, 33); $fw = gmdate('Y-m-d H:00:00');
+        if ((int) ($this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$fk, $fw])['hits'] ?? 0) >= 10) throw new ApiError(429, 'RATE_LIMITED', '잠시 뒤 다시 해 주세요');
+        return $this->db->tx(function () use ($code, $member, $hint, $send, $fk, $fw) {
             $now = $this->db->nowMs();
             $lc = $this->db->one('SELECT * FROM kg_link_codes WHERE code = ? FOR UPDATE', [$code]);
-            if (!$lc || $lc['used_at'] !== null || Db::dtToMs($lc['expires_at']) < $now) throw ApiError::notFound('코드가 없거나 만료됐어요. 게임앱에서 새 코드를 받아 주세요');
+            if (!$lc || $lc['used_at'] !== null || Db::dtToMs($lc['expires_at']) < $now) {
+                $this->db->hit($fk, $fw);
+                throw ApiError::notFound('코드가 없거나 만료됐어요. 게임앱에서 새 코드를 받아 주세요');
+            }
             $uid = $lc['user_id'];
             $this->db->run('UPDATE kg_link_codes SET used_at = ?, member_id = ? WHERE code = ?', [Db::msToDt($now), $member, $code]);
+            // 톡 계정은 따로 잇고 포인트를 합치지 않는다. 회원이 톡 화면에서 확인해야 보내기가 열린다
+            if ($this->db->one('SELECT 1 x FROM kg_matrix_accounts WHERE user_id = ?', [$uid])) return $send->attach($uid, $member, $hint);
             $owner = $this->db->one('SELECT user_id FROM kg_accounts WHERE linked_member_id = ? FOR UPDATE', [$member]);
             $target = $uid; $merged = 0;
             if ($owner && $owner['user_id'] !== $uid) { // 이 회원에 이미 연결된 기기 계정이 있으면 그쪽으로 포인트를 옮긴다

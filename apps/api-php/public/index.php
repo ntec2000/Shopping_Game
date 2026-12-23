@@ -14,6 +14,7 @@ declare(strict_types=1);
  *   KG_TALK_ADMIN_URL, KG_TALK_ADMIN_SECRET 관리자 화면의 톡 관리: 톡 서버 talk-admin.php 주소와 나눠 갖는 서명 키 (32자 이상). 비우면 꺼짐
  *   KG_TALK_ADMINS 톡 앱 관리자 목록 파일 (talk-handles/admins.json). 쇼핑몰 입점 승인에 쓴다. 톡 서버와 같은 PC일 때만, 비우면 승인 꺼짐
  *   KG_LINK_SECRET 까까바 앱 회원 연결 서명 키 (까까바 서버와 공유, 32자 이상)
+ *   KG_LINK_SECRET_OLD 열쇠를 바꾸는 동안만 함께 받는 옛 열쇠 (보통 비움)
  *   KG_SECRET   쿠키 서명 키 (32자 이상 무작위), KG_ALLOWED_ORIGIN 예) https://kkakkaba.com
  *   KG_COUPONS  kg(기본, 게임 할인권 자체 원장. 현금성 할인권 교환은 막힘) | mock(개발: 가짜 코드 발급)
  *   KG_BASE_PATH 예) /api
@@ -79,6 +80,7 @@ if ($auth instanceof GuestCookieAuth && ($app->requireTalkLogin || $app->matrix?
 }
 $app->admin->talk = new Kkb\Services\TalkRelay(trim((string) $conf('KG_TALK_ADMIN_URL', '')), (string) $conf('KG_TALK_ADMIN_SECRET', ''));
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
+$app->link->secretOld = (string) $conf('KG_LINK_SECRET_OLD', ''); // 열쇠를 바꾸는 동안만 옛 열쇠 (끝나면 비운다)
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
 $app->adPoints->bank = (string) $conf('KG_AD_BANK', '');       // 광고 포인트 입금 계좌 안내 (예: '○○은행 123-456 패스파인더랩스'), 비우면 "준비 중"
 $app->adPoints->contact = (string) $conf('KG_AD_CONTACT', '');   // 광고 문의 연락처

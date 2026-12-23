@@ -408,10 +408,11 @@ check($adm('POST', '/v1/admin/login', ['user' => 'admin', 'password' => 'admin-p
 // ── 까까바 앱 회원 연결 ──
 $claim = function (array $body, ?string $secret = null, ?int $ts = null) use ($base) {
     $raw = json_encode($body); $ts ??= time();
-    $sig = hash_hmac('sha256', $ts . '.' . $raw, $secret ?? 'test-link-secret-0123456789abcdef0123');
+    $nonce = bin2hex(random_bytes(12)); // v1 서명: 메서드·경로·시각·번호·본문 해시
+    $sig = hash_hmac('sha256', implode("\n", ['v1', 'POST', '/v1/link/claim', (string) $ts, $nonce, hash('sha256', $raw)]), $secret ?? 'test-link-secret-0123456789abcdef0123');
     $ch = curl_init("$base/v1/link/claim");
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_POSTFIELDS => $raw,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', "X-KG-Timestamp: $ts", "X-KG-Signature: $sig"]]);
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', "X-KG-Timestamp: $ts", "X-KG-Nonce: $nonce", "X-KG-Signature: $sig"]]);
     $r = json_decode((string) curl_exec($ch), true);
     return [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $r];
 };

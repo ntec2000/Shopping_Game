@@ -167,6 +167,7 @@ final class App
     public Pay\Gateway $gateway;
     private ?Pay\Payments $pay = null;
     /** 한 요청에 하나: 거래를 다시 할 때 결제사 답을 다시 받지 않게 */
+    public function appSend(): Services\AppSend { return new Services\AppSend($this->db, $this->cfg, new Ledger($this->db, $this->cfg)); }
     public function payments(): Pay\Payments
     {
         return $this->pay ??= new Pay\Payments($this->db,$this->cfg,$this->gateway ?? new Pay\OffGateway(),$this->mall);
@@ -207,7 +208,9 @@ final class App
                 }
                 return [200, ['ok' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
             }
-            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req, $this->appSend())]; // 까까바 서버 → 서명 확인
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/pull') return [200, $this->appSend()->pull($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 받을 포인트를 가져감
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/ack') return [200, $this->appSend()->ack($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 할인권을 만들었는지 알림
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/company') return [200, $this->market->company(), ['Cache-Control' => 'public, max-age=3600']]; // 공개: 운영사 정보
@@ -266,7 +269,7 @@ final class App
                 }
                 if (preg_match('#^/v1/pay/orders/([a-f0-9]{32})/confirm$#D', $req->path, $pm) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? ''))
                     $this->payments()->claim($uid, $pm[1], (array) (json_decode($req->rawBody, true) ?: [])); // 로그인·멱등 키를 확인한 뒤, 거래 밖에서 한 번만 승인
-                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
@@ -313,7 +316,7 @@ final class App
             throw new ApiError(401, 'TALK_LOGIN_REQUIRED', '톡 로그인이 필요해요');
         }
         // 로그인 부트스트랩과 각자 인증하는 관리자·매장·서버 간 요청은 해당 인증을 유지한다.
-        if (($req->method === 'POST' && in_array($path, ['/v1/auth/matrix', '/v1/auth/logout', '/v1/link/claim'], true))
+        if (($req->method === 'POST' && in_array($path, ['/v1/auth/matrix', '/v1/auth/logout', '/v1/link/claim', '/v1/link/points/pull', '/v1/link/points/ack'], true))
             || str_starts_with($path, '/v1/admin/') || $path === '/v1/owner' || str_starts_with($path, '/v1/owner/')) return;
         if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) {
             throw new ApiError(503, 'TALK_AUTH_UNAVAILABLE', '톡 로그인 연결을 확인해 주세요');
@@ -566,6 +569,11 @@ final class App
             ['POST', '#^/v1/rewards/reserve/claim$#', fn ($u) => $this->rewards->claimReserve($u)],
             ['GET', '#^/v1/rewards/coupons$#', fn ($u) => $this->rewards->coupons($u)],
             ['POST', '#^/v1/link/code$#', fn ($u) => $this->link->code($u)],
+            ['POST', '#^/v1/link/unlink$#', fn ($u) => $this->appSend()->unlink($u)],
+            ['GET', '#^/v1/points/app$#', fn ($u) => $this->appSend()->mine($u)],
+            ['POST', '#^/v1/points/app$#', fn ($u) => $this->appSend()->send($u, $body())],
+            ['POST', '#^/v1/points/app/confirm$#', fn ($u) => $this->appSend()->confirm($u, $body())],
+            ['POST', '#^/v1/points/app/([a-f0-9]{32})/cancel$#', fn ($u, $k, $a) => $this->appSend()->cancel($u, $a)],
             ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
             ['GET', '#^/v1/fun$#', fn ($u) => $this->fun->status($u)],
             ['POST', '#^/v1/fun/(roulette|gift|fortune)$#', fn ($u, $k, $a) => $this->fun->play($u, $a)],
