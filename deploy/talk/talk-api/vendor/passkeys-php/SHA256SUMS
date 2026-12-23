@@ -1,9 +1,9 @@
-# report-uri/passkeys-php v2.0.1 (commit f8cddbfe00f9ecff1eebeb6bcae18b111f6bc468), MIT
-5b1065fb1ed10abf51031ff74f53ea09d71a4e2edfe4572a802114c07f8ba484 *./LICENSE
-ddd193a0be18c0d1422a53ea5b48d71a5646037349010d68a0ead880ed9f9e16 *./NOTICE.md
-ac7921c83042f6d29b429f7b1a0196b92ea20e510a714dde4a82651a5827bb43 *./src/Attestation/AttestationObject.php
-69dc11588635175a10b9068aad350203ef3402c97296c08302574e34fe181f63 *./src/Attestation/AuthenticatorData.php
-7542a399fa30349397fb39502a420b202b4a3ee9411a8ff6f6c0481c7824c33b *./src/Binary/ByteBuffer.php
-19dc9467da016857253ed26d6d4d48b5374e2014c3a84bf70e6df55dcca05991 *./src/CBOR/CborDecoder.php
-ca97edee87ca1c04de603a6d7723b08483860ebe99dec262c8dedfc976da8a04 *./src/WebAuthn.php
-a906e309a2766a0c1417649de89d23f46a88b3e5489c33c9e14f69a34ab179b6 *./src/WebAuthnException.php
+# report-uri/passkeys-php v2.0.1 (commit f8cddbfe00f9ecff1eebeb6bcae18b111f6bc468), MIT. 줄 끝 LF 기준(저장소에 들어간 모양)
+09ca0951c42a90df77a5c5a1e5ad4d672223da3f6e8f4eca8c7f65d8b7241747  ./LICENSE
+6a1531ed9f6dff41351513bb663bc88a44176f17839cd7c98279d82d4a816303  ./NOTICE.md
+ea2ffd37f5fb1ca7e979758f5ff16d160f4bbde640d4b17bfce084fb109f2781  ./src/Attestation/AttestationObject.php
+7a8247cb3ce00425df7044e2b6440e984521bf624a68856e781ba78b2ed33263  ./src/Attestation/AuthenticatorData.php
+0ed3e628906103d01ef236055c3ac4d9b38d750475585f4b804187cee1935538  ./src/Binary/ByteBuffer.php
+38420a22ad68586e3447c9e8364e0ea5b468a5e613fe41897577f7a3e38c96e6  ./src/CBOR/CborDecoder.php
+e9345041e9cb37139f079efe993a12f932c4f05c3be09269bd905bf0e03fc26d  ./src/WebAuthn.php
+a0896861cd7673e93b22c3cd376c2ec60d5bee02a1f70758f8432e45380f03c1  ./src/WebAuthnException.php
