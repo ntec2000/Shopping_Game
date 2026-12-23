@@ -11001,4 +11001,6 @@ export const shopVi: Record<string, string> = {
   "더 둥근": "Tròn hơn",
   "평평한": "Phẳng",
   "입체": "Nổi khối",
+  "{0}명이 아직 안 읽음. 눌러서 읽은 사람 보기": "{0} người chưa đọc. Nhấn để xem ai đã đọc",
+  "읽음 확인": "Xem ai đã đọc",
 };

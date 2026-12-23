@@ -10165,4 +10165,6 @@ export const shopEn: Record<string, string> = {
   "더 둥근": "Extra round",
   "평평한": "Flat",
   "입체": "Raised",
+  "{0}명이 아직 안 읽음. 눌러서 읽은 사람 보기": "{0} haven't read. Tap to see who read",
+  "읽음 확인": "Read receipts",
 };

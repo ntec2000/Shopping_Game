@@ -5,7 +5,7 @@ import { openModal } from '../ui/modal.ts';
 import { icBack, icClose } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
-import { kindOf, MAX_FILE, others, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, noteText, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { kindOf, MAX_FILE, others, readers, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, noteText, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
 import { mediaRetry } from '../talk/media-retry.ts';
 import { hiddenIds } from '../talk/unsend.ts';
@@ -207,6 +207,9 @@ export function roomPage(id: string): Page {
     if (group.length > 4) box.append(h('button', { type: 'button', class: 'talk-imgs__more', 'aria-label': tr('사진 {0}장 모두 보기').replace('{0}', String(group.length)), onclick: () => void import('../talk/photo-view.ts').then((v) => v.openPhotos(c, group.filter((x) => !x.deleted && !isOnce(x)), group[0]!.id, jump, true), (e) => toast(message(e), 'err')) }, raw(`+${group.length - 3}`)));
     return box;
   };
+  /** 숫자를 누르면 이 글을 읽은 사람과 안 읽은 사람 */
+  const showReaders = (room: Room, m: Msg) => { const { read, not } = readers(room, m), who = (ids: string[]) => ids.length ? h('ul', { class: 'talk-readers' }, ...ids.map((id) => h('li', {}, room.members[id]?.name ?? id))) : h('p', { class: 'muted' }, '없어요');
+    openModal(h('div', { class: 'sheet' }, h('h2', {}, '읽음 확인'), h('h3', {}, tr('안 읽은 사람 {0}').replace('{0}', String(not.length))), who(not), h('h3', {}, tr('읽은 사람 {0}').replace('{0}', String(read.length))), who(read)), { label: '읽음 확인' }); };
   const fileBox = (c: MatrixClient, m: Msg) => {
     const b = actBtn('', '', async () => {
       const g = await import('../talk/guard/ui.ts'); await g.saveChecked(c, await c.media(m.file!.mxc), m.body, m.sender);
@@ -433,7 +436,7 @@ export function roomPage(id: string): Page {
         h('div', { class: 'talk-b' },
           mine ? (role && !cont ? h('small', {}, raw(role)) : null) : h('b', { class: cont ? 'sr-only' : undefined }, raw(name(m.sender)), role ? h('span', { class: 'talk-role' }, raw(role)) : null),
           m.replyTo ? h('button', { class: 'talk-quote', type: 'button', onclick: () => jump(m.replyTo!) }, src ? raw(`${name(src.sender)}: ${src.body}`) : '이전 메시지에 답장') : null,
-          h('div', { class: 'talk-line' }, content, h('span', { class: 'talk-meta' }, n ? h('i', { 'aria-label': `${n}명이 아직 안 읽음` }, n) : null, tail ? h('time', {}, clock.format(m.ts)) : null,
+          h('div', { class: 'talk-line' }, content, h('span', { class: 'talk-meta' }, n ? h('button', { type: 'button', class: 'talk-cnt', 'aria-label': tr('{0}명이 아직 안 읽음. 눌러서 읽은 사람 보기').replace('{0}', String(n)), onclick: () => showReaders(room, m) }, raw(String(n))) : null, tail ? h('time', {}, clock.format(m.ts)) : null,
             can && !mine && tail && !got?.length && !room.encrypted ? h('button', { class: 'talk-feel', type: 'button', 'aria-label': '공감하기', onclick: (e: Event) => { const li = (e.currentTarget as HTMLElement).closest('li')!, had = li.querySelector('.talk-feels'); if (had) had.remove(); else { const x = reactionPicker(c, room, m, got, () => x.remove()); x.classList.add('talk-feels'); li.querySelector('.talk-b')!.append(x); x.scrollIntoView({ block: 'nearest' }); } } }, icSmile()) : null,
             can ? h('button', { class: 'talk-dots', type: 'button', 'aria-label': '메시지 메뉴', onclick: () => openMenu(c, room, m, name(m.sender), got) }, icMore()) : null)),
           said ? h('p', { class: 'talk-tr' }, raw(said)) : null, bot ? answerBox(bot) : null, !mine && !m.deleted && !special && (scamWords(m.body) || moneyCaution(m.body)) ? h('p', { class: 'talk-care' }, '돈이나 인증 번호를 달라는 글이에요. 먼저 전화로 본인인지 확인하세요.', easyOn() ? actBtn('가족에게 물어보기', 'btn--block', async () => { const x = await import('./simple.ts'); if (!x.helpersOf(c).length) { location.hash = '#/simple'; toast('먼저 도와줄 가족을 정해 주세요.'); return; } if (confirm('이 글을 가족에게 보내 물어볼까요?')) { await x.askHelp(c, `이런 글을 받았어요. 사기인지 봐 주세요.\n“${m.body.slice(0, 500)}”`); toast('가족에게 물어봤어요.'); } }) : null) : null, reactionRow(c, room, m, got), ctx)); };

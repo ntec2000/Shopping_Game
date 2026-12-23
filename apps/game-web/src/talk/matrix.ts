@@ -215,8 +215,9 @@ export const isChat = (r: Room) => !isSpace(r) && !kindOf(r);
 /** 나 말고 방에 있는(또는 초대된) 사람 */
 export const others = (r: Room, me: string) => Object.keys(r.members).filter((id) => id !== me && /^(join|invite)$/.test(r.members[id]!.membership));
 export const roomTitle = (r: Room, me: string) => (r.encrypted && r.title === '비밀 대화' && others(r, me).length === 1 ? `🔒 ${r.members[others(r, me)[0]!]!.name}` : r.title) || others(r, me).map((id) => r.members[id]!.name).join(', ') || '대화 상대 없음';
-/** 이 글을 아직 읽지 않은 사람 수 (쓴 사람 빼고, 초대받고 안 들어온 사람 포함) */
-export const unreadBy = (r: Room, m: Msg) => others(r, m.sender).filter((id) => (r.reads[id] ?? 0) < m.ts).length;
+/** 이 글을 읽을 수 있는 사람(쓴 사람 빼고, 지금 방에 들어와 있고 글이 올라오기 전부터 있던 사람)을 읽은 사람과 안 읽은 사람으로 나눈다. 초대만 받은 사람은 읽을 수 없으니 세지 않는다 */
+export const readers = (r: Room, m: Msg) => { const ids = Object.keys(r.members).filter((id) => id !== m.sender && r.members[id]!.membership === 'join' && (r.members[id]!.since ?? 0) <= m.ts); return { read: ids.filter((id) => (r.reads[id] ?? 0) >= m.ts), not: ids.filter((id) => (r.reads[id] ?? 0) < m.ts) }; };
+export const unreadBy = (r: Room, m: Msg) => readers(r, m).not.length;
 /** 작은 대화에 쓴 글이면 그 대화가 달린 첫 글 */
 export const threadOf = (m: Msg): string | undefined => { const r = m.content?.['m.relates_to'] as { rel_type?: unknown; event_id?: unknown } | undefined; return r?.rel_type === 'm.thread' && typeof r.event_id === 'string' ? r.event_id : undefined; };
 /** 첫 글이 화면에 있는 작은 대화를 묶는다. 잠근 방은 그대로 둔다 */
@@ -501,7 +502,7 @@ export class MatrixClient {
     if (room.mine.get('m.marked_unread')?.unread === true) { room.mine.set('m.marked_unread', { unread: false }); void this.setAccount('m.marked_unread', { unread: false }, room.id).catch(() => {}); }
     const last = room.msgs.at(-1);
     if (!last || this.readSent.get(room.id) === last.id) return Promise.resolve();
-    this.readSent.set(room.id, last.id); // 같은 글에 두 번 보내지 않는다 (읽음 소식 → 다시 그리기 → 읽음 …이 돌지 않게)
+    this.readSent.set(room.id, last.id); room.reads[this.session.userId] = Math.max(room.reads[this.session.userId] ?? 0, last.ts); // 같은 글에 두 번 보내지 않는다 (읽음 소식 → 다시 그리기 → 읽음 …이 돌지 않게)
     return this.call('POST', `/rooms/${encodeURIComponent(room.id)}/receipt/m.read/${encodeURIComponent(last.id)}`, {}).catch((e: unknown) => { if (this.readSent.get(room.id) === last.id) this.readSent.delete(room.id); throw e; });
   }
   /** 사람들의 모든 기기에 신호를 보낸다 (방 기록에 남지 않는다) */
