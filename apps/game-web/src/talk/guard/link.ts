@@ -41,7 +41,9 @@ export const scamWords = (t: string) => /(인증\s*번호|비밀\s*번호|보안
 export function appLink(href: string, here: string): { hash: string; ask: string } | null {
   let u: URL; try { u = new URL(href, here); } catch { return null; }
   const at = new URL(here); if (u.origin !== at.origin || u.pathname !== at.pathname || !u.hash.startsWith('#/') || u.search) return null;
-  let hash: string; try { hash = decodeURIComponent(u.hash); } catch { return { hash: '', ask: '' }; }
-  const parts = hash.replace(/&amp;/g, '&').replace('?', '&').split('&'), path = parts[0]!, rest = parts.slice(1).filter((x) => x && !/^(r|kkb_ref)=/.test(x)).join('&');
-  return { hash: rest ? `${path}?${rest}` : path, ask: /^#\/club\/[^/]+\/att\./.test(path) ? '출석할까요?' : /^#\/flea\b/.test(path) ? '광장에 들어갈까요?' : '' };
+  // 검사는 한 번 푼 글자로, 여는 것은 원래 주소로(푼 주소를 열면 검색어 속 %26이 & 로 갈라진다)
+  const parts = u.hash.replace(/&amp;/g, '&').replace('?', '&').split('&'), raw = parts[0]!, dec = (x: string) => { try { return decodeURIComponent(x); } catch { return null; } };
+  const path = dec(raw); if (path === null || path.includes('%')) return { hash: '', ask: '' }; // 두 번 바꿔 적은 주소(%2561tt)는 열지 않는다
+  const rest = parts.slice(1).filter((x) => { const d = x && dec(x); return d !== null && !!d && !/^(r|kkb_ref)=/.test(d); }).join('&');
+  return { hash: rest ? `${raw}?${rest}` : raw, ask: /^#\/club\/[^/]+\/att\./.test(path) ? '출석할까요?' : /^#\/flea\b/.test(path) ? '광장에 들어갈까요?' : '' };
 }

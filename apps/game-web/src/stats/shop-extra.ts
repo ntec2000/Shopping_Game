@@ -2,7 +2,7 @@
 import { api } from '../api/index.ts';
 import { fmtNum, h, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import { btn } from '../mall/ui.ts';
-import { rate, type Stat } from './calc.ts';
+import { rate, type AdRow, type Stat } from './calc.ts';
 import { bars, delta, note, say } from './view.ts';
 
 export const adHref = (id: string) => `#/insight?k=ad&s=${encodeURIComponent(id)}`;
@@ -38,9 +38,15 @@ interface Pair { id: string; from: string; days: number; ended: boolean; a: Side
 interface Pairs { ads: { id: string; title: string; state: string; keywords: string[] }[]; pairs: Pair[] }
 const STATE: Record<string, string> = { active: '광고 중', paused: '멈춤' };
 
+/** 대상 광고: 문의·주문과 맞춰 보면 손님이 드러나 따로 된 통계가 없다. 끝난 뒤 어림수만 */
+function targetedRow(a: AdRow): HTMLElement {
+  const n = (x: number | null) => x === null ? tr('적음') : tr('약 {0}').replace('{0}', fmtNum(x));
+  return h('li', {}, h('div', {}, h('b', {}, raw(a.title)), h('small', {}, raw(`${a.state} · ${tr('대상 광고')} · ${a.ended ? say('노출 {0}, 누름 {1}', n(a.show), n(a.click)) : tr('끝난 뒤 어림수로 보여요')}`))));
+}
+
 export function adsPart(s: Stat): Child[] {
   const list = s.ads ?? [];
-  return [h('section', { class: 'sheet st-panel' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'st-ads' }, ...list.map((a) => { const p = rate(a.click, a.show); return h('li', {}, h('a', { href: adHref(a.id) }, h('b', {}, raw(a.title)), h('small', {}, STATE[a.state] ? h('span', {}, STATE[a.state]!) : raw(a.state), raw(` · ${say('노출 {0}, 누름 {1}', fmtNum(a.show), fmtNum(a.click))}${p === null ? '' : ` · ${p}%`}`))), h('span', { 'aria-hidden': 'true' }, raw('›'))); })) : note('아직 내보낸 광고가 없어요. 광고 메뉴에서 신청하면 결과가 여기에 보여요.')), pairBox()];
+  return [h('section', { class: 'sheet st-panel' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'st-ads' }, ...list.map((a) => { if (a.targeted) return targetedRow(a); const p = rate(a.click ?? 0, a.show ?? 0); return h('li', {}, h('a', { href: adHref(a.id) }, h('b', {}, raw(a.title)), h('small', {}, STATE[a.state] ? h('span', {}, STATE[a.state]!) : raw(a.state), raw(` · ${say('노출 {0}, 누름 {1}', fmtNum(a.show ?? 0), fmtNum(a.click ?? 0))}${p === null ? '' : ` · ${p}%`}`))), h('span', { 'aria-hidden': 'true' }, raw('›'))); })) : note('아직 내보낸 광고가 없어요. 광고 메뉴에서 신청하면 결과가 여기에 보여요.')), pairBox()];
 }
 
 const same = (a: string[], b: string[]) => a.length === b.length && [...a].map((x) => x.toLowerCase()).sort().join('\n') === [...b].map((x) => x.toLowerCase()).sort().join('\n');

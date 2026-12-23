@@ -5,7 +5,8 @@ export interface Busy { /** [요일(월=0)][시] */ grid: number[][]; days: numb
 export interface Cells { cells: { cell: string; n: number }[]; hidden: boolean }
 export type Dim = 'sex' | 'age' | 'region';
 export interface People { month: string; min: number; groups: Record<string, Record<Dim, Cells>> }
-export interface AdRow { id: string; title: string; state: string; show: number; click: number }
+/** 대상 광고(targeted)는 끝난 뒤 어림수만 온다. null은 아직이거나 적음 */
+export interface AdRow { id: string; title: string; state: string; show: number | null; click: number | null; targeted?: boolean; ended?: boolean }
 export interface Stat {
   kind: StatKind | 'room'; scope: string; days: number; from: string; to: string; now: number;
   metrics: Metric[]; hours: number[]; busy: Busy; src: { src: string; n: number }[]; top: { id: string; title: string | null; n: number }[];
@@ -55,7 +56,7 @@ export function sheetRows(s: Stat, names: { metric: (k: string) => string; src: 
   rows.push([t('날짜'), ...s.metrics.map((m) => names.metric(m.key))], ...daysFrom(s.from, s.days).map((d, i) => [d, ...s.metrics.map((m) => m.daily[i] ?? 0)]));
   if (s.src.length) rows.push([], [t('들어온 길'), t('본 수')], ...s.src.map((x) => [names.src(x.src), x.n]));
   if (s.top.length) rows.push([], [t('많이 본 것'), t('본 수')], ...s.top.map((x) => [names.top(x), x.n]));
-  if (s.ads?.length) rows.push([], [t('광고'), t('노출'), t('누름')], ...s.ads.map((a) => [a.title, a.show, a.click]));
+  if (s.ads?.length) rows.push([], [t('광고'), t('노출'), t('누름')], ...s.ads.map((a) => [a.title, a.show ?? t(a.ended ? '적음' : '끝난 뒤'), a.click ?? t(a.ended ? '적음' : '끝난 뒤')]));
   for (const [g, dims] of Object.entries(s.people?.groups ?? {})) for (const d of ['sex', 'age', 'region'] as const) if (dims[d]?.cells.length) rows.push([], [`${names.dim(d)} (${names.group(g)})`, t('본 수')], ...dims[d].cells.map((c) => [names.cell(d, c.cell), c.n]));
   return rows;
 }

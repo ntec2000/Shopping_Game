@@ -33,8 +33,8 @@ export async function claimWelcome() {
 }
 
 let claiming = false;
-export async function claimRef() {
-  const code = joinRef(); if (!code || claiming) return; claiming = true;
+export async function claimRef(me: string) {
+  const code = joinRef(me); if (!code || claiming) return; claiming = true;
   try { const r = await api.inviteRedeem(code); markJoinRef(''); if (r.credited > 0) toast(`초대 보상 ${fmtNum(r.credited)}P`); }
   catch (e) { const c = (e as { code?: string }).code ?? ''; if (/SELF_INVITE|ALREADY_REDEEMED|INVITE_FULL|MUTUAL_INVITE|TOO_LATE|RETURNING|NOT_FOUND|BAD_CODE|INVALID/.test(c)) markJoinRef(''); } // 다시 해도 안 되는 것은 지운다. 연결이 끊긴 것은 다음에 다시
   finally { claiming = false; }

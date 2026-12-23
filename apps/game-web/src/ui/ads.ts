@@ -48,7 +48,7 @@ function adCard(ad: Ad, cls: string): HTMLElement {
     h('span', { class: `${cls}__label` }, ad.label ?? '광고'),
     h('b', { class: `${cls}__t` }, ad.title), ad.body ? h('small', { class: `${cls}__s` }, ad.body) : null,
     ad.cta ? h('span', { class: `${cls}__cta` }, `${ad.cta} ›`) : null);
-  if (ad.id.startsWith('slot-')) void import('../stats/seen.ts').then((x) => x.watchAd(el, ad.id)).catch(() => {}); // 가게가 예약한 광고만 노출·누름을 센다
+  if (ad.id.startsWith('slot-')) void import('../stats/seen.ts').then((x) => x.watchAd(el, ad.id, !!ad.why)).catch(() => {}); // 가게가 예약한 광고만 노출·누름을 센다
   return el;
 }
 

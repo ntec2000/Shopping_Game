@@ -33,10 +33,10 @@ async function flush() {
   if (queue.length) timer ||= window.setTimeout(() => void flush(), 3000);
 }
 
-/** 광고가 절반 넘게 1초 동안 보이면 노출, 누르면 누름 */
-export function watchAd(el: HTMLElement, id: string) {
+/** 광고가 절반 넘게 1초 동안 보이면 노출, 누르면 누름. quiet(대상 광고)는 뒤이은 가게 방문을 '광고로 옴'으로 적지 않는다(맞춰 보면 손님이 드러난다) */
+export function watchAd(el: HTMLElement, id: string, quiet = false) {
   if (api.mode !== 'http' || !/^(c-[a-f0-9]{30}|slot-[a-f0-9]{32})$/.test(id)) return;
   let wait = 0;
   const io = new IntersectionObserver(([x]) => { clearTimeout(wait); if (x?.isIntersecting) wait = window.setTimeout(() => { io.disconnect(); seen('ad', id, 'show'); }, 1000); }, { threshold: .5 });
-  io.observe(el); el.addEventListener('click', () => { seen('ad', id, 'show'); seen('ad', id, 'click'); });
+  io.observe(el); el.addEventListener('click', () => { seen('ad', id, 'show'); seen('ad', id, 'click'); if (quiet) adAt = 0; });
 }

@@ -27,7 +27,7 @@ function targetPicker() {
   return { el: h('details', { class: 'ml-target' }, h('summary', {}, '보여 줄 사람 고르기 (선택)'), h('p', { class: 'muted' }, '정보를 넣고 동의한 성인 회원에게만 보여요. 가게에는 어림 인원만 보이고, 누가 봤는지는 알 수 없어요. 50명보다 적으면 신청할 수 없어요.'),
     h('label', { class: 'field' }, '성별', sex), ages.el, regions.el, h('label', { class: 'field' }, '보여 줄 사람 수 (선택, 50명 이상)', cap), check, about), value, clear: () => { sex.value = ''; cap.value = ''; about.textContent = ''; } };
 }
-const STATE: Record<string, string> = { pending: '승인 기다림', approved: '승인됨', rejected: '거절됨', canceled: '취소함' };
+const STATE: Record<string, string> = { pending: '승인 기다림', approved: '승인됨', targeted: '승인됨', rejected: '거절됨', canceled: '취소함' };
 const kstDay = (plus: number) => new Date(Date.now() + 9 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
 
 /** 판매자: 날 고르기, 남은 자리, 내 신청 */
@@ -40,7 +40,7 @@ export function slotBoard(): HTMLElement {
     const r = await api.raw<{ perDay: number; taken: Record<string, number>; mine: Slot[] }>('GET', `/v1/mall/ads/slots?month=${day.value.slice(0, 7)}`);
     left.textContent = tr('이 날 남은 자리 {0}개 (하루 {1}자리)').replace('{0}', String(r.perDay - (r.taken[day.value] ?? 0))).replace('{1}', String(r.perDay));
     set(mine, r.mine.length ? h('ul', { class: 'ml-lines' }, ...r.mine.map((s) => h('li', {}, h('div', {}, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, tr(STATE[s.state] ?? s.state), s.target ? raw(` · ${tr('대상 광고')}${s.shown ? tr(' · 약 {0}명에게 보임').replace('{0}', s.shown.toLocaleString()) : ''}`) : null)),
-      ['pending', 'approved'].includes(s.state) && s.day > kstDay(0) ? btn('취소', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/slots/${s.id}/cancel`, {}); toast('취소했어요.'); await load(); }) : null))) : h('p', { class: 'muted' }, '이 달에 신청한 자리가 없어요.'));
+      ['pending', 'approved', 'targeted'].includes(s.state) && s.day > kstDay(0) ? btn('취소', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/slots/${s.id}/cancel`, {}); toast('취소했어요.'); await load(); }) : null))) : h('p', { class: 'muted' }, '이 달에 신청한 자리가 없어요.'));
   };
   day.onchange = () => void load().catch(() => {});
   const send = btn('이 날 신청하기', 'btn--block', async () => {
