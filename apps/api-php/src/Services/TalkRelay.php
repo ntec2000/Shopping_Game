@@ -37,6 +37,17 @@ final class TalkRelay
         if ($roomInfo['creator'] !== $matrixUserId || $roomInfo['room_type'] !== 'com.kkakkabatalk.shop') throw ApiError::notFound();
     }
 
+    /** 이 방을 만든 톡 아이디(통계를 볼 게시판 주인 확인). 없는 방이면 null */
+    public function creator(string $room, string $matrixUserId): ?string
+    {
+        if (strlen($room) > 255 || !preg_match('/^![A-Za-z0-9._~-]+(:[A-Za-z0-9.-]+(:\d{1,5})?)?$/D', $room)) throw ApiError::badRequest('BAD_ROOM', '게시판 번호를 확인해 주세요');
+        if (!$this->on()) throw new ApiError(503, 'TALK_DISABLED', '게시판 확인 기능이 아직 설정되지 않았어요');
+        [$status, $info] = $this->signedRequest('shop-creator', ['roomId' => $room, 'userId' => $matrixUserId], 8);
+        if ($status === 403 || $status === 404) return null;
+        if ($status !== 200 || !is_string($info['creator'] ?? null) || ($info['roomId'] ?? null) !== $room) throw new ApiError(502, 'TALK_FAIL', '톡 서버에서 게시판 정보를 확인하지 못했어요');
+        return $info['creator'];
+    }
+
     public function call(string $action, array $body = []): array
     {
         if (!$this->on()) throw ApiError::notFound('톡 관리 연결이 아직 설정되지 않았어요');

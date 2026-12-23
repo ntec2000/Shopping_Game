@@ -94,13 +94,13 @@ final class Campaigns
         return false;
     }
     /** 승인된 광고를 대화 속 광고 목록에 넣는다: 가게 화면으로만 간다(밖으로 가는 주소는 쓰지 않음) */
-    public static function chatAds(Db $db): array
+    public static function chatAds(Db $db, array $pairs = []): array
     {
         $out=[];
         foreach ($db->all("SELECT c.id,c.shop,c.title,c.keywords FROM kg_campaigns c JOIN kg_mall_shops s ON s.id=c.shop WHERE c.state='active' AND s.status='APPROVED' ORDER BY c.id LIMIT 500") as $r) {
             $words=json_decode($r['keywords'],true);
             if (!is_array($words)||self::sensitive($r['title'].' '.implode(' ',array_filter($words,'is_string')))||!preg_match('/^[a-z0-9]{1,40}$/D',$r['shop'])) continue;
-            $out[]=['id'=>'c-'.substr($r['id'],0,30),'kind'=>'ad','topic'=>'shop','words'=>$words,'title'=>$r['title'],'route'=>'#/mall?shop='.$r['shop'],'weight'=>1];
+            $out[]=['id'=>'c-'.substr($r['id'],0,30),'kind'=>'ad','topic'=>'shop','words'=>$words,'title'=>$r['title'],'route'=>'#/mall?shop='.$r['shop'],'weight'=>1]+(isset($pairs[$r['id']])?['pair'=>$pairs[$r['id']][0].':'.$pairs[$r['id']][1]]:[]);
         }
         return $out;
     }

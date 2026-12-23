@@ -93,6 +93,7 @@ final class Mall
         $c = $s ? self::find(self::data($s)['coupons'], $id) : null;
         if (!$c || $c['until'] <= $this->db->nowMs()) throw ApiError::notFound('지금은 받을 수 없는 할인권이에요');
         if (($c['kind'] ?? '') === 'partner' && !$this->partnerOk($uid, $c, (string) $s['id'])) throw ApiError::conflict('NOT_PARTNER_BUYER', '제휴 가게에서 산 적이 있어야 받을 수 있어요');
+        if (!$this->entitled($uid, $c, (string) $s['id'])) throw ApiError::conflict('NOT_FOR_YOU', '이 할인권의 조건에 아직 맞지 않아요');
         if ($this->db->run('INSERT IGNORE INTO kg_mall_claims (coupon_id, user_id) VALUES (?, ?)', [$id, $uid])->rowCount() === 0
             && $this->db->one('SELECT 1 FROM kg_mall_claims WHERE coupon_id = ? AND user_id = ? AND order_id IS NOT NULL', [$id, $uid])) throw ApiError::conflict('COUPON_USED', '이미 쓴 할인권이에요');
         return ['ok' => true];
@@ -216,6 +217,7 @@ final class Mall
             if ($kind === 'first' && !$this->benefits($uid,$sid)['first']) throw $invalid;
             if ($kind === 'tier' && $this->benefits($uid,$sid)['spent'] < $c['spendFrom']) throw $invalid;
             if ($kind === 'partner' && !$this->partnerOk($uid, $c, $sid)) throw $invalid;
+            if ($kind === 'member' && !$this->entitled($uid, $c, $sid)) throw $invalid; // 받아 둔 뒤 기간이 끝났으면 못 쓴다
             $freeShip = $kind === 'shipping';
             if (!$freeShip && ($off = MallRules::couponOff($c,$total,$now)) < 1) throw $invalid;
         }
@@ -247,6 +249,7 @@ final class Mall
             [$oid, $uid, $sid, $s['name'], self::json($lines), $total - $off, $off, $at === null ? null : Db::msToDt($at), $code, MallRules::line($b['memo'] ?? '', 100), self::json([['by' => 'user', 'to' => 'placed', 'at' => $now]]), Db::msToDt($now), $shipping ? self::json($shipping) : null]);
         $pricing = ['coupon'=>$c,'at'=>$now,'base'=>$s['shipping']['base'] ?? 0,'freeFrom'=>$s['shipping']['freeFrom'] ?? 0] + ($table === null ? [] : ['table'=>(int) $table]) + ($place === null ? [] : ['place'=>$place]);
         $this->db->run('UPDATE kg_mall_orders SET pricing_json=? WHERE id=?', [self::json($pricing),$oid]);
+        if ($off && ($c['kind'] ?? '') === 'member') \Kkb\Pay\MemberCare::record($this->db, $uid, 'coupon', $oid, $s['name'] . ' 회원 전용 할인권', $off);
         if ($off) $this->db->run('UPDATE kg_mall_claims SET order_id = ? WHERE coupon_id = ? AND user_id = ?', [$oid, $cid, $uid]);
         return self::orderView($this->db->one('SELECT * FROM kg_mall_orders WHERE id = ?', [$oid]));
     }
@@ -510,6 +513,33 @@ final class Mall
         $p = $this->db->one("SELECT data FROM kg_mall_shops WHERE id = ? AND status = 'APPROVED'", [$c['partner'] ?? '']);
         if (!$p || !in_array($sid, self::data($p)['partners'] ?? [], true)) return false;
         return (bool) $this->db->one("SELECT 1 FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') LIMIT 1", [$uid, $c['partner']]);
+    }
+
+    /** 단골·생일·월정액 회원 할인권의 조건. 다른 종류는 늘 참 */
+    private function entitled(string $uid, array $c, string $sid): bool
+    {
+        $kind = $c['kind'] ?? 'regular';
+        if ($kind === 'member') return $this->cfg->get('features.membership') && \Kkb\Pay\Membership::active($this->db, $uid);
+        if (!in_array($kind, ['again', 'birthday'], true)) return true;
+        if (!$this->cfg->get('features.regulars')) return false;
+        // 생일이 든 달 내내 받을 수 있다: 할인권을 쓴 날로 가게가 생일을 짐작하지 못하게 날짜를 좁히지 않는다
+        if ($kind === 'birthday') return substr((string) ($this->db->one('SELECT bday FROM kg_people WHERE uid = ? AND bday_ms IS NOT NULL', [$uid])['bday'] ?? ''), 0, 2) === substr(Db::kstDay($this->db->nowMs()), 5, 2);
+        return (int) $this->db->one("SELECT COUNT(*) n FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') AND created_at >= ?", [$uid, $sid, Db::msToDt($this->db->nowMs() - 90 * 86_400_000)])['n'] >= $c['visits'];
+    }
+
+    /** 조건에 맞는 단골·생일·회원 할인권을 할인권함에 넣고, 이번에 새로 넣은 것을 알려 준다. 가게에는 누가 받았는지 알리지 않는다 */
+    public function offers(string $uid): array
+    {
+        $this->talkId($uid); $now = $this->db->nowMs(); $new = [];
+        foreach ($this->db->all("SELECT * FROM kg_mall_shops WHERE status = 'APPROVED' AND owner_id <> ? AND (data LIKE '%\"kind\":\"again\"%' OR data LIKE '%\"kind\":\"birthday\"%' OR data LIKE '%\"kind\":\"member\"%') ORDER BY id LIMIT 500", [$uid]) as $r) {
+            $s = self::data($r);
+            foreach ($s['coupons'] as $c) {
+                if (!in_array($c['kind'] ?? '', ['again', 'birthday', 'member'], true) || $c['until'] <= $now || !$this->entitled($uid, $c, $r['id'])) continue;
+                if ($c['kind'] === 'birthday' && !$this->db->one("SELECT 1 FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') LIMIT 1", [$uid, $r['id']])) continue; // 가 본 적 있는 가게 것만 저절로 넣는다
+                if ($this->db->run('INSERT IGNORE INTO kg_mall_claims (coupon_id, user_id) VALUES (?, ?)', [$c['id'], $uid])->rowCount()) $new[] = ['id' => $c['id'], 'kind' => $c['kind'], 'title' => $c['title'], 'shopId' => $r['id'], 'shopName' => $s['name'], 'until' => $c['until']];
+            }
+        }
+        return ['new' => $new];
     }
 
     public function benefits(string $uid, mixed $shop): array
@@ -836,6 +866,7 @@ final class Mall
                 $db->run('UPDATE kg_mall_items SET data = ?, sold = GREATEST(CAST(sold AS SIGNED) - ?, 0) WHERE id = ?', [self::json($p), $l['qty'], $l['itemId']]);
             }
             $db->run('UPDATE kg_mall_claims SET order_id = NULL WHERE order_id = ?', [$id]);
+            $db->run("DELETE FROM kg_member_perks WHERE kind = 'coupon' AND ref = ?", [$id]); // 취소한 주문의 혜택은 받은 것이 아니다
         }
         return ['status' => $to] + $o;
     }

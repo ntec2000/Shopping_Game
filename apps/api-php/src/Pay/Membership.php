@@ -25,15 +25,22 @@ final class Membership
             $end=$lot['starts']+intdiv(($lot['ends']-$lot['starts'])*($lot['remaining']+$delta),$lot['remaining']);
             $db->run('UPDATE kg_charged SET remaining=remaining+?,ends=? WHERE order_id=?',[$delta,$end,$id]);
         }
-        $db->run('UPDATE kg_members SET until_ms=? WHERE uid=?',[$end,$uid]);
+        $db->run('UPDATE kg_members SET until_ms=?'.($delta>0?',quit_ms=NULL':'').' WHERE uid=?',[$end,$uid]); // 다시 사면 해지도 풀린다
     }
 
-    public static function winRate(Db $db,string $uid): int
+    /** 지금 돈을 낸 기간 안인지. 회원 혜택은 모두 이것만 본다 */
+    public static function active(Db $db,string $uid): bool
+    {
+        $now=$db->nowMs();
+        return (bool)$db->one('SELECT 1 FROM kg_charged WHERE uid=? AND starts<=? AND ends>? AND remaining>0',[$uid,$now,$now]);
+    }
+
+    public static function winRate(Db $db,string $uid,int $member=10): int
     {
         $now=$db->nowMs();
         $lot=$db->one('SELECT order_id FROM kg_charged WHERE uid=? AND starts<=? AND ends>? AND remaining>0 FOR UPDATE',[$uid,$now,$now]);
         if (!$lot) return 100;
         $db->run('UPDATE kg_charged SET used_discount=1 WHERE order_id=?',[$lot['order_id']]);
-        return 10;
+        return min(100,$member);
     }
 }
