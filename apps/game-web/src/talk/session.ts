@@ -149,8 +149,11 @@ function loginForm(): HTMLElement {
     heldInvite() ? h('p', { class: 'talk-care' }, '초대를 받으셨어요. 로그인하면 이어서 안내해 드려요.') : null,
     kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '수다만 떨어도 포인트가 톡톡! 친구랑 이야기할수록 차곡차곡 쌓여요.'),
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
-    socialLoginPreview(insideApp(), heldInvite()), h('p', { class: 'talk-login__or' }, h('span', {}, '또는 아이디로 로그인')), h('p', { class: 'muted' }, '간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.'),
-    h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn);
+    socialLoginPreview(insideApp(), heldInvite()),
+    // 처음 온 사람(초대 링크)은 간편 로그인으로 가입한다. 아이디 칸은 접어 두어 까까바 쇼핑몰 계정을 넣지 않게 한다
+    h('details', { class: 'talk-login__id', open: !heldInvite() }, h('summary', {}, heldInvite() ? '이미 까까바톡 아이디가 있어요' : '또는 아이디로 로그인'),
+      h('p', { class: 'muted' }, '까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.'),
+      h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn));
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
@@ -159,7 +162,7 @@ function loginForm(): HTMLElement {
         const s = await idLogin(id.value, pw.value);
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
         await dropped(c.dropOthers(pw.value));
-      } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호를 확인해 주세요.' : message(e), 'err'); }
+      } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호가 맞지 않아요. 까까바 쇼핑몰 계정과는 따로예요. 처음이면 위의 간편 로그인을 눌러 주세요.' : message(e), 'err'); }
       finally { pw.value = ''; }
     });
   });

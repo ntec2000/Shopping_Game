@@ -92,7 +92,7 @@ final class Invites
             do { $code = ''; for ($i = 0; $i < 8; $i++) $code .= self::ABC[random_int(0, strlen(self::ABC) - 1)]; } while (isset($x['codes'][$code]));
             $x['codes'][$code] = ['by' => $me, 'room' => $room, 'max' => $max, 'until' => $until, 'used' => []] + ($once ? ['once' => true] : []); return $x;
         });
-        return $full ? [409, self::err('TOO_MANY', '코드가 너무 많아요. 안 쓰는 코드를 먼저 지워 주세요.')] : [200, ['code' => $code, 'until' => $until]];
+        return $full ? [409, self::err('TOO_MANY', '코드가 너무 많아요. 안 쓰는 코드를 먼저 지워 주세요.')] : [200, ['code' => $code, 'until' => $until] + ($once ? ['joins' => Desk::read($this->cfg['dir'])['friendJoin']] : [])]; // joins=false: 이 코드로는 새로 가입할 수 없다(보내는 사람에게 미리 알린다)
     }
 
     /** 내가 만든 코드. 관리자는 모두의 코드를 본다 */

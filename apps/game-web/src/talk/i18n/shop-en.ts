@@ -10167,4 +10167,8 @@ export const shopEn: Record<string, string> = {
   "입체": "Raised",
   "{0}명이 아직 안 읽음. 눌러서 읽은 사람 보기": "{0} haven't read. Tap to see who read",
   "읽음 확인": "Read receipts",
+  "이미 까까바톡 아이디가 있어요": "I already have a KkakkabaTalk ID",
+  "까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.": "This is separate from your Kkakkaba shopping mall ID and password. If you signed up with quick login, set a password in Security check to also log in with your ID.",
+  "아이디나 비밀번호가 맞지 않아요. 까까바 쇼핑몰 계정과는 따로예요. 처음이면 위의 간편 로그인을 눌러 주세요.": "ID or password is incorrect. This is separate from your Kkakkaba shopping mall account. If you're new, tap quick login above.",
+  "지금은 이 링크로 새로 가입할 수 없어요. 이미 까까바톡 회원인 친구만 들어올 수 있어요.": "New sign-ups aren't open through this link right now. Only friends already on KkakkabaTalk can join.",
 };
