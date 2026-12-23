@@ -25,7 +25,7 @@ export const GUIDES: Record<string, Guide> = {
     { t: '모임 찾기와 만들기', d: '[모임 찾기]에서 가입을 신청하거나, [모임 만들기]로 직접 열어요. 운영진이 받아 주면 들어가요.', at: '#/club', sel: 'main .club' },
   ] },
   '#/perks': { name: '리워드', go: '#/perks', steps: [
-    { t: '내 포인트', d: '맨 위에서 포인트, 할인권, 오늘 적립을 봐요. 포인트는 할인권으로 바꿔요. 현금으로는 바꿀 수 없어요.', at: '#/perks', sel: 'main section' },
+    { t: '내 포인트', d: '맨 위에서 포인트, 할인권, 오늘 적립을 봐요. 포인트는 현금으로 바꿀 수 없어요.', at: '#/perks', sel: 'main section' },
     { t: '데일리 미션', d: '출석, 원판, 미니 게임, 친구 추가처럼 하루에 할 일을 하면 포인트가 쌓여요. 오늘 높은 포인트 미션은 위쪽에 있어요.', at: '#/perks', sel: 'main section:nth-of-type(2)' },
   ] },
   '#/play': { name: '게임', go: '#/play', steps: [

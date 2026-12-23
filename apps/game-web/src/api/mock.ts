@@ -23,7 +23,6 @@ import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT
 import { comboOf } from './combo.ts';
 import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plant, water, type FarmState } from '../farm/farm.ts';
 import { ordersMock } from './orders-mock.ts';
-import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
 import { sampleRows } from '../lotto/stats.ts';
 import { liveFeedSample } from './live-feed-sample.ts';
 import { prizeMock } from './prize-mock.ts';
@@ -64,7 +63,7 @@ interface State {
   trivia?: { day: string; runs: number; stats: Record<string, { answered: number; correct: number; best: number }>; cur: { id: string; cat: string; ans: number[]; picks: (number | null)[]; earned: number } | null };
   reports?: string[];
   farm?: FarmState & { actDay?: string; actGiven?: number };
-  raffle?: { days: string[]; draws: Record<string, { seed: string; wins: { rank: number; points: number; id: string }[]; entrants: number }> };
+  raffle?: { days: string[] };
   extras?: { claims: string[]; invite?: string; invited?: number; stamps: Record<string, { stamps: number; rewards: number }> };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
@@ -420,35 +419,23 @@ export class MockApi implements Api {
     });
   }
 
-  // ───── 주간 경품 응모 (서버 Raffle.php와 같은 규칙, 다른 참가자는 가상) ─────
+  // ───── 매일 포인트 (서버 Raffle.php와 같은 규칙) ─────
   private static raffleWeek(ms: number) { // 일요일 21시 KST에 다음 주로
     const d = new Date(ms + 12 * 3600_000); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
     const y = d.getUTCFullYear(), w = 1 + Math.round((d.getTime() - Date.UTC(y, 0, 4)) / 86400_000 / 7 - 3 / 7 + ((new Date(Date.UTC(y, 0, 4)).getUTCDay() + 6) % 7) / 7);
     return `${y}-W${String(w).padStart(2, '0')}`;
   }
-  private static raffleDrawAt(ms: number) { const d = new Date(ms + 12 * 3600_000); const dow = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 6 - dow, 12); }
   private raffleView(): RaffleView {
-    const r = (this.s.raffle ??= { days: [], draws: {} }), now = this.now(), week = MockApi.raffleWeek(now), d = kstDay(now);
-    const byWeek: Record<string, number> = {};
-    for (const day of r.days) { const w = MockApi.raffleWeek(Date.parse(`${day}T03:00:00Z`)); byWeek[w] = (byWeek[w] ?? 0) + 1; }
-    for (const [w, n] of Object.entries(byWeek)) if (w < week && !r.draws[w]) {
-      const entries = [{ id: 'me', tickets: Math.min(WEEK_CAP, n) }, ...Array.from({ length: 40 }, (_, i) => ({ id: `v${i}`, tickets: 1 + (i % 7) }))];
-      const wins = drawWinners(w, entries, PRIZES).map((x) => ({ rank: x.rank, points: PRIZES.find((p) => p.rank === x.rank)!.points, id: x.id }));
-      for (const [i, x] of wins.entries()) if (x.id === 'me') this.credit(x.points, `주간 경품 ${x.rank}등`, `raffle:${w}:${x.rank}:${i}`);
-      r.draws[w] = { seed: w, wins, entrants: entries.length }; this.save();
-    }
-    const lastW = Object.keys(r.draws).sort().pop(), last = lastW ? r.draws[lastW]! : null, me = last?.wins.find((x) => x.id === 'me');
-    return { week, drawAt: new Date(MockApi.raffleDrawAt(now)).toISOString(), tickets: byWeek[week] ?? 0, cap: WEEK_CAP, claimedToday: r.days.includes(d),
-      prizes: PRIZES.map((p) => ({ rank: p.rank, points: p.points, count: p.count })),
-      last: last && lastW ? { week: lastW, seed: last.seed, entrants: last.entrants, winners: last.wins.slice(0, 6).map((x) => ({ rank: x.rank, points: x.points, name: x.id === 'me' ? '나' : `회원 ${x.id.toUpperCase()}` })), myRank: me?.rank ?? null, myPoints: me?.points ?? 0 } : null };
+    const r = (this.s.raffle ??= { days: [] }), now = this.now(), week = MockApi.raffleWeek(now);
+    return { tickets: r.days.filter((d) => MockApi.raffleWeek(Date.parse(`${d}T03:00:00Z`)) === week).length, cap: 7, dayPoints: 100, claimedToday: r.days.includes(kstDay(now)) };
   }
   async raffle() { await delay(); return this.raffleView(); }
   async raffleClaim() {
     await delay();
-    const v = this.raffleView();
-    if (v.claimedToday || v.tickets >= v.cap) fail(409, 'ALREADY_CLAIMED', '오늘 응모권은 이미 받았어요');
-    this.s.raffle!.days.push(kstDay(this.now())); this.save();
-    return this.raffleView();
+    const v = this.raffleView(), d = kstDay(this.now());
+    if (v.claimedToday) fail(409, 'ALREADY_CLAIMED', '오늘은 이미 받았어요');
+    this.s.raffle!.days.push(d); const credited = this.credit(v.dayPoints, '매일 포인트', `raffle:${d}`); this.save();
+    return { ...this.raffleView(), credited };
   }
 
   // ───── v9 작은 기능 (서버 Extras.php 와 같은 규칙, 랭킹 이웃은 가상) ─────

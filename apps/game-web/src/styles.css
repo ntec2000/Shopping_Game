@@ -1330,13 +1330,9 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 .farm-bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--mint, #30d1b4), #7950ea); transition: width .3s; }
 .farm-missions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .farm-missions li { display: flex; justify-content: space-between; padding: 8px 2px; border-bottom: 1px dashed rgb(127 127 127 / .25); }
-.rf-clock { font-size: 1.125rem; margin: 4px 0 10px; }
-.rf-tickets { display: flex; gap: 6px; font-size: 1.5rem; }
-.rf-t { opacity: .25; filter: grayscale(1); }
-.rf-t.is-on { opacity: 1; filter: none; }
-.rf-result { margin-top: 10px; }
-.rf-me { font-weight: 700; font-size: 1.125rem; color: var(--mint, #30d1b4); }
-.rf-wins { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.rf-tickets { display: flex; gap: 6px; }
+.rf-t { flex: 1; height: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+.rf-t.is-on { border-color: var(--ink); background: var(--lime); }
 .arc-bill { font-size: 1.25rem; font-weight: 700; margin: 6px 0; }
 
 /* 경매 상품 상세 (상태·정가·추이·검수·구성품) */
@@ -1376,7 +1372,6 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 /* 한 줄 공지 (모양은 src/news/ticker.ts 그림자 DOM 안, 여기선 자리와 색만) */
 .newsbar { margin: 6px 12px 0; --kg-news-bg: var(--surface); --kg-news-line: var(--line); --kg-news-tag-bg: var(--surface-2); --kg-news-tag-fg: var(--mint-ink); --kg-news-sub: var(--ink-3); --kg-news-urgent: var(--danger); }
 @media (min-width: 1024px) { .newsbar { margin: 6px 0 0; } }
-.rf-seed { font-size: .6875rem !important; word-break: break-all; }
 .adt-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin-top: 10px; padding-bottom: 4px; }
 .adt-gallery img { flex: 0 0 78%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; scroll-snap-align: start; background: #fff; }
 

@@ -79,7 +79,7 @@ function overviewCard(o: Overview, reload: () => void) {
         h('div', {}, h('dt', {}, '할인권'), h('dd', { class: 'num' }, `${o.coupons}장`)), h('div', {}, h('dt', {}, '스탬프'), h('dd', { class: 'num' }, `${o.stamps}개`))),
       o.expiring.length ? h('div', { class: 'ov-exp' }, h('b', {}, '30일 안에 끝나는 경품 쿠폰'),
         h('ul', {}, ...o.expiring.map((e) => h('li', {}, `${e.title}${e.storeName ? ` · ${e.storeName}` : ''} · ${e.validUntil}까지`)))) : null,
-      h('p', { class: 'muted' }, o.pointsExpire ? '포인트에는 사용 기한이 있어요.' : '지금 포인트에는 사라지는 기한이 없어요. 포인트는 현금으로 바꿀 수 없고 까까바 할인권으로만 써요.'),
+      h('p', { class: 'muted' }, o.pointsExpire ? '포인트에는 사용 기한이 있어요.' : '지금 포인트에는 사라지는 기한이 없어요. 포인트는 현금으로 바꿀 수 없어요.'),
       h('a', { class: 'btn btn--line btn--block', href: '#/history' }, '적립 내역 보기')),
     sheet('iq-h', '적립이 안 됐나요?', h('span', { class: 'muted' }, '관리자가 확인해요'), about, memo,
       act('누락 문의 남기기', false, async () => { await api.raw('POST', '/v1/perks/inquiries', { about: about.value, memo: memo.value }); toast('문의를 남겼어요'); reload(); }),
@@ -100,7 +100,7 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
   }).catch(() => set(ads, h('p', { class: 'muted' }, '광고를 불러오지 못했어요.')));
   void api.ledger().then((l) => { many.textContent = tr(`${l.length}건`); set(logs, ...(l.length ? l.slice(0, 5).map((x) => h('div', { class: 'd-row' }, h('span', {}, h('b', {}, x.reason), h('small', { class: 'num' }, raw(new Date(x.at).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })))), h('strong', { class: `num${x.amount > 0 ? ' is-plus' : ''}` }, `${x.amount > 0 ? '+' : ''}${fmtNum(x.amount)}P`))) : [h('p', { class: 'muted' }, '아직 적립 내역이 없어요.')])); }).catch(() => set(logs, h('p', { class: 'muted' }, '내역을 불러오지 못했어요.')));
   const head = (t: string, side: Node) => h('div', { class: 'd-h' }, h('h2', {}, t), side), stat = (k: string, dd: Node) => h('div', {}, h('dt', {}, k), dd);
-  return [h('section', { class: 'd-asset', 'aria-label': '내 리워드 자산' }, h('h2', {}, '내 리워드 자산'), h('dl', {}, stat('포인트', pts), stat('할인권', cps), stat('오늘 적립', day)), h('p', {}, '광고와 출석으로 포인트를 모아 할인권으로 바꿔요.'), h('ol', {}, h('li', {}, '광고 보기'), h('li', {}, '포인트 적립'), h('li', {}, '할인권 교환'))),
+  return [h('section', { class: 'd-asset', 'aria-label': '내 리워드 자산' }, h('h2', {}, '내 리워드 자산'), h('dl', {}, stat('포인트', pts), stat('할인권', cps), stat('오늘 적립', day)), h('p', {}, featureOn('exchange') ? '광고와 출석으로 포인트를 모아 할인권으로 바꿔요.' : '광고와 출석으로 포인트를 모아요.'), h('ol', {}, h('li', {}, '광고 보기'), h('li', {}, '포인트 적립'), featureOn('exchange') ? h('li', {}, '할인권 교환') : null)),
     head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
     h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), raw('›'))),
     h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기')),
