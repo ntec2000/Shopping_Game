@@ -35,7 +35,7 @@ final class ReferralCash
         catch (\Throwable $e) {
             if (Db::busy($e)) throw $e;
             if ($sp) try { $db->run('ROLLBACK TO SAVEPOINT refcash'); } catch (\Throwable) { /* 거래가 이미 끝났으면 되돌릴 것이 없다 */ }
-            error_log('[kg-api] refcash ' . get_class($e) . ' ' . ($e instanceof \PDOException ? ($e->errorInfo[0] ?? '') . ' ' . substr($e->getMessage(), 0, 160) : '') . ' pay=' . $pay['id']);
+            error_log('[kg-api] refcash ' . get_class($e) . ' ' . ($e instanceof \PDOException ? ($e->errorInfo[0] ?? '') . ' ' . substr($e->getMessage(), 0, 160) : '') . ' pay=' . $pay['id'] . ' delta=' . $delta . ' pct=' . implode(',', self::pcts($cfg))); // 다시 채울 때 쓸 결제 번호·그때 비율
         }
     }
     /** $replay: 다시 채우기. ['at' => 그 일의 시각, 'pcts' => 그때 비율]. 스위치 대신 받은 비율을 쓰고, 추천 관계는 그 시각에 이어져 있던 것만 */
@@ -85,7 +85,7 @@ final class ReferralCash
     }
 
     /**
-     * 총관리자: 오류로 빠진 결제만 다시 채운다. 오류 기록(error_log의 'refcash … pay=')에 남은 결제 번호와 그때의 비율을 받는다.
+     * 총관리자: 오류로 빠진 결제만 다시 채운다. 오류 기록(error_log의 'refcash … pay=… pct=1단,2단')에 남은 결제 번호와 그때의 비율을 받는다.
      * 그 결제 기록(kg_pay_events)을 차례로 다시 적되, 적은 때·확정 날은 결제·환불 시각, 추천 관계는 결제 시각에 이어져 있던 것만. 줄 번호가 정해져 있어 여러 번 해도 같다
      * @param array{pays?:mixed} $b pays: [{id, pct1, pct2}] 최대 200개
      */

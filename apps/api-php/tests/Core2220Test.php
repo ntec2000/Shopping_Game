@@ -122,7 +122,7 @@ $codes=array_column(race('bid',[$u+1,$u+2],'live-auctions/'.$s['id'].'/bids',['k
 sort($codes);ok($codes===[200,409]);
 $id=ask($u,'pay/orders',$buy)['id'];
 ok(array_column(race('pay',[$u,$u],"pay/orders/$id/confirm",['token'=>'test-ok']),0)===[200,200]);
-ok(count(ask($u,"pay/orders/$id")['events'])===2);
+ok(count(ask($u,"pay/orders/$id")['events'])===3); // ready, checking(승인 전), paid
 $id=ask($u,'pay/orders',['kind'=>'membership','amount'=>1])['id'];
 foreach ([1,2] as $_) ok(ask($u,"pay/orders/$id/confirm",['token'=>'test-ok'])['amount']===9900);
 ok(ask($u,'membership')['active'] && ask($u,'pay/info')['charged']===9900);

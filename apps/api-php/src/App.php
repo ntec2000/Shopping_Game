@@ -186,9 +186,6 @@ final class App
     private function handleRequest(Request $req): array
     {
         try {
-            if ($req->method==='POST' && preg_match('#^/v1/pay/orders/([a-f0-9]{32})/confirm$#D',$req->path,$matches)) { // 승인은 거래 밖에서 먼저 한 번
-                try { $this->payments()->prepare($this->auth->userId($req),$matches[1],(array)(json_decode($req->rawBody,true)?:[])); } catch (ApiError) { /* 아래 원래 길이 같은 오류를 낸다 */ }
-            }
             if ($req->method==='POST' && preg_match('#^/v1/pay/webhook/([a-z0-9-]+)$#D',$req->path,$matches)) {
                 return [200,$this->payments()->webhook($matches[1],$req->headers,$req->rawBody)];
             }
@@ -240,6 +237,7 @@ final class App
             if ($route === null) throw ApiError::notFound('없는 경로예요');
             [$name, $fn] = $route;
             try { Services\Stats::sweep($this->db); } catch (\Throwable $e) { error_log('[kg-api] stat sweep ' . get_class($e)); } // 스위치와 상관없이 하루 한 번
+            if ($req->method === 'GET' && $this->cfg->get('features.pay')) { try { if ($this->db->hit('paysweep', gmdate('Y-m-d H:i:00')) === 1) $this->payments()->sweep(); } catch (\Throwable $e) { error_log('[kg-api] pay sweep ' . get_class($e)); } } // 1분에 한 번
             if ($req->method === 'GET') { try { (new Services\ShopDocs($this->db, $this->cfg))->sweep(); } catch (\Throwable $e) { error_log('[kg-api] shop-doc sweep ' . get_class($e)); } } // 한 시간에 한 번만 실제로 지운다
             $shopRoute = preg_match('#^/v1/(shop-orders|talk-shops|shop-deals|shop-slots)(/|$)#D', $req->path);
             if ($shopRoute && !$this->cfg->get('features.shoporders')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
@@ -267,6 +265,8 @@ final class App
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
+                if (preg_match('#^/v1/pay/orders/([a-f0-9]{32})/confirm$#D', $req->path, $pm) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? ''))
+                    $this->payments()->claim($uid, $pm[1], (array) (json_decode($req->rawBody, true) ?: [])); // 로그인·멱등 키를 확인한 뒤, 거래 밖에서 한 번만 승인
                 if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
