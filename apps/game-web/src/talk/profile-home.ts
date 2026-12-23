@@ -51,9 +51,9 @@ export async function saveDays(c: MatrixClient, mine: DDay[]) {
 }
 const daysOf = (l: Look): DDay[] => l.days ?? (l.day ? [{ k: 'own', t: l.day.t, on: l.day.on, r: false }] : []);
 /** 사진을 바꾸고 앞의 사진은 지난 사진에 남긴다 */
-export async function changePhoto(c: MatrixClient, jpeg: Blob) {
+export async function changePhoto(c: MatrixClient, jpeg: Blob, virtual = false) {
   const old = c.me.avatar; await c.setAvatar(jpeg);
-  await saveLook(c, { ...lookOf(c.me.extra), photos: pastPhotos(lookOf(c.me.extra), old, c.me.avatar) }, false).catch(() => {}); // 지난 사진 기록은 실패해도 사진은 이미 바뀌었다
+  await saveLook(c, { ...lookOf(c.me.extra), photos: pastPhotos(lookOf(c.me.extra), old, c.me.avatar), virtual: virtual ? c.me.avatar : undefined }, false).catch(() => {}); // 지난 사진 기록은 실패해도 사진은 이미 바뀌었다
 }
 /** 캐릭터와 배경 색을 골라 프로필 사진으로 */
 export function pickCharacter(done: (jpeg: Blob) => Promise<void>) {
@@ -87,11 +87,11 @@ const act = (icon: string | (() => SVGElement), label: string, run: () => Promis
 /** 반짝이: 프로필 그림 만들기. 캐릭터는 기기 안에서 만들고, AI 그림·영상은 관리자가 켜기 전까지 준비 중 */
 const ART: Record<string, string> = { '얼굴 보정': '🪞', '내 사진 꾸미기': '🕶️', '아바타 만들기': '🧑', '그림 스타일 아바타': '🎨', '동물 캐릭터': '🐱' };
 /** 아바타 만들기 화면을 바로 연다(마이·프로필 단추) */
-export const openAvatar = (c: MatrixClient) => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, (jpeg) => changePhoto(c, jpeg)));
+export const openAvatar = (c: MatrixClient) => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, (jpeg, virtual) => changePhoto(c, jpeg, virtual)));
 export function makeSheet(c: MatrixClient) {
   const card = (title: string, sub: string, run?: () => void, art = run ? ART[title] ?? '🧸' : '✨') => h('button', { class: 'ph-make', type: 'button', onclick: () => { if (!run) return updating(); m.close(); run(); } }, h('span', { class: 'ph-make__art', 'aria-hidden': 'true' }, art), h('b', {}, title), h('small', {}, sub));
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '아바타 만들기·얼굴 보정'), h('p', { class: 'muted' }, '사진은 휴대폰 안에서만 다루고, 다 만든 그림만 프로필에 올라가요.'),
-    h('div', { class: 'ph-makes' }, card('얼굴 보정', '젊게·예쁘게·환하게', () => void import('./photo-beauty.ts').then((x) => x.openBeauty((jpeg) => changePhoto(c, jpeg)))), card('내 사진 꾸미기', '안경·모자·귀걸이·그림 효과', () => void import('./avatar-maker.ts').then((x) => x.openPhotoDecor((jpeg) => changePhoto(c, jpeg)))), card('아바타 만들기', '3D와 2D, 셀카로 닮게', () => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, (jpeg) => changePhoto(c, jpeg)))), card('그림 스타일 아바타', '다섯 가지 그림체에서 골라서', () => void import('./avatar-style.ts').then((x) => x.openStyleAvatar((jpeg) => changePhoto(c, jpeg)))), card('동물 캐릭터', '기기 안에서 바로', () => pickCharacter((jpeg) => changePhoto(c, jpeg))), card('AI 그림·영상', '업데이트 중이에요'))), { label: '프로필 꾸미기' });
+    h('div', { class: 'ph-makes' }, card('얼굴 보정', '젊게·예쁘게·환하게', () => void import('./photo-beauty.ts').then((x) => x.openBeauty((jpeg) => changePhoto(c, jpeg)))), card('내 사진 꾸미기', '안경·모자·귀걸이·그림 효과', () => void import('./avatar-maker.ts').then((x) => x.openPhotoDecor((jpeg) => changePhoto(c, jpeg)))), card('아바타 만들기', '3D, 2D, 사진 같은 가상 인물', () => openAvatar(c)), card('그림 스타일 아바타', '다섯 가지 그림체에서 골라서', () => void import('./avatar-style.ts').then((x) => x.openStyleAvatar((jpeg) => changePhoto(c, jpeg)))), card('동물 캐릭터', '기기 안에서 바로', () => pickCharacter((jpeg) => changePhoto(c, jpeg))), card('AI 그림·영상', '업데이트 중이에요'))), { label: '프로필 꾸미기' });
 }
 /** 준비된 배경 사진: CC0·퍼블릭 도메인만 (public/bg-photos/credits.json에 출처) */
 async function stockBg(pick: (b: Blob) => Promise<void>) {
@@ -148,7 +148,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
     fxOff(); const fx = fxLayer(l.fx); fxOff = fx.stop;
     set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
       h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? h('button', { class: 'ph-avatar-btn', type: 'button', onclick: () => makeSheet(c) }, icUser(), '아바타 만들기') : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
-      h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
+      h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), l.virtual && l.virtual === p.avatar ? h('p', { class: 'ph-virtual' }, '가상 인물 사진이에요') : null, h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
         mine ? null : idOf(c, id), mine || f ? null : together(c, id), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null,
         mine && !(l.bg && MXC.test(l.bg)) ? h('button', { class: 'ph-past', type: 'button', onclick: async () => { s.close(); await editHome(c, 'bg'); } }, '배경 사진 추가') : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
