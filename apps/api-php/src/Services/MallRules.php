@@ -248,14 +248,23 @@ final class MallRules
                 $left -= mb_strlen($text);
                 if ($text === '') continue;
                 $run = ['text' => $text];
-                foreach (['bold', 'italic', 'underline'] as $key) if (($r[$key] ?? null) === true) $run[$key] = true;
+                foreach (['bold', 'italic', 'underline', 'strike'] as $key) if (($r[$key] ?? null) === true) $run[$key] = true;
+                if (in_array($r['script'] ?? null, ['sup', 'sub'], true)) $run['script'] = $r['script'];
                 if (is_int($r['size'] ?? null) && $r['size'] >= 10 && $r['size'] <= 48) $run['size'] = $r['size'];
                 foreach (['color', 'highlight'] as $key) if (is_string($r[$key] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/D', $r[$key])) $run[$key] = $r[$key];
                 if (($link = self::video($r['link'] ?? null)) !== '') $run['link'] = $link;
                 $runs[] = $run;
             }
-            if ($runs) $out[] = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
-                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol']), 'runs' => $runs];
+            if (!$runs) continue;
+            $para = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
+                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math']), 'runs' => $runs];
+            foreach (['lh', 'deco'] as $k) if (in_array($p[$k] ?? null, [1, 2, 3], true)) $para[$k] = $p[$k];
+            if (($p['drop'] ?? null) === true) $para['drop'] = true;
+            if ($para['kind'] === 'table' && is_array($p['rows'] ?? null)) { // 표 칸: 10줄×6칸, 칸마다 200자, 글자로만
+                $rows = []; foreach (self::rows($p['rows'], 10) as $row) { $cells = []; $n = 0; foreach (self::rows(is_array($row) ? $row : [], 6) as $c) { $l = 200; $cells[] = self::text(is_string($c) ? $c : '', $l); $n++; } if ($n) $rows[] = $cells; }
+                if ($rows) $para['rows'] = $rows;
+            }
+            $out[] = $para;
         }
         return $out;
     }

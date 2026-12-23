@@ -13,6 +13,12 @@ $sample=$p(['bold'=>true,'size'=>24,'italic'=>true,'underline'=>true,'color'=>'#
 check9(MallRules::page([['t'=>'rich','paragraphs'=>$sample]])[0]['paragraphs']==$sample);
 foreach([['text'=>'<script>bad</script>'],['onclick'=>'bad'],['link'=>'javascript:bad'],['link'=>'data:text/html,bad'],['size'=>49],['color'=>'url(x)'],['style'=>'bad']] as $bad)
  bad9(422,fn()=>RichContent::clean($p($bad)));
+// 새 꾸밈: 취소선·첨자, 제목·코드·표 문단, 줄 간격·모양·첫 글자. 틀린 값과 표 아닌 칸·꺾쇠는 거절
+$more=[['kind'=>'h','align'=>'left','lh'=>2,'drop'=>true,'runs'=>[['text'=>'제목','strike'=>true,'script'=>'sup']]],['kind'=>'hr','align'=>'center','deco'=>3,'runs'=>[['text'=>'⸻']]],
+ ['kind'=>'table','align'=>'left','rows'=>[['가','나'],['1','2']],'runs'=>[['text'=>'가 | 나']]],['kind'=>'code','align'=>'left','runs'=>[['text'=>'a = 1']]]];
+check9(RichContent::clean($more)==$more); check9(MallRules::page([['t'=>'rich','paragraphs'=>$more]])[0]['paragraphs']==$more);
+foreach([['kind'=>'p','lh'=>4],['kind'=>'p','drop'=>1],['kind'=>'p','rows'=>[['x']]],['kind'=>'table','rows'=>[['<b>']]],['kind'=>'div']] as $bp) bad9(422,fn()=>RichContent::clean([$bp+['align'=>'left','runs'=>[['text'=>'x']]]]));
+bad9(422,fn()=>RichContent::clean($p(['script'=>'mid'])));
 $s=new RichContent($db);
 $o=$s->create('a',['paragraphs'=>$sample]);
 check9($s->read($o['id'])==$o);
