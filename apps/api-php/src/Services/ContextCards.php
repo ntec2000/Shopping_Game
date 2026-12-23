@@ -42,6 +42,7 @@ final class ContextCards
             'weight' => is_int($e['weight'] ?? null) || is_float($e['weight'] ?? null) ? max(1, min(3, (int) floor($e['weight'] + 0.5))) : 1];
         if (is_string($e['sub'] ?? null)) $out['sub'] = self::slice($e['sub'], 60);
         if (is_string($e['emoji'] ?? null)) $out['emoji'] = mb_substr($e['emoji'], 0, 2);
+        if (is_string($e['pair'] ?? null) && preg_match('/^[a-f0-9]{32}:[01]$/D', $e['pair'])) $out['pair'] = $e['pair']; // 광고 두 개 비교: 기기가 한쪽만 보인다
         if (is_int($until) || is_float($until)) $out['until'] = $until;
         return $out;
     }
@@ -58,7 +59,7 @@ final class ContextCards
             $entry = self::entry(json_decode($row['entry'], true), $now);
             if ($entry !== null && $entry['id'] === $row['id']) $items[] = $entry;
         }
-        if ($this->cfg && ($this->cfg->get('features.chatads') || $this->cfg->get('features.adcpc'))) try { foreach (Campaigns::chatAds($this->db) as $e) if (($entry = self::entry($e, $now)) !== null) $items[] = $entry; } // 판매자가 신청하고 관리자가 승인한 키워드 광고
+        if ($this->cfg && ($this->cfg->get('features.chatads') || $this->cfg->get('features.adcpc'))) try { foreach (Campaigns::chatAds($this->db, Stats::split($this->db, $this->cfg)) as $e) if (($entry = self::entry($e, $now)) !== null) $items[] = $entry; } // 판매자가 신청하고 관리자가 승인한 키워드 광고
         catch (\PDOException) { /* 광고 표가 아직 없는 서버 */ }
         return $items;
     }

@@ -7,7 +7,15 @@ $root = sys_get_temp_dir() . '/talk-admin-test-' . bin2hex(random_bytes(6)); mkd
 $cfg = ['synapse' => 'http://127.0.0.1:18008', 'serverName' => 'talk.test', 'adminToken' => 'admin-test-token', 'talkAdmin' => ['secret' => str_repeat('test', 8), 'dir' => $root . '/nonces']];
 $clock = 1800000000; $calls = []; $mode = ''; $counter = 0;
 $pushers = [];
-$http = static function (string $method, string $url, string $token, ?array $body = null, int $timeout = 10) use (&$pushers, &$calls, &$mode): array {
+$ev = static fn (string $type, array $content, string $key = '', string $by = '@old:talk.test') => ['type' => $type, 'state_key' => $key, 'sender' => $by, 'content' => $content];
+$in = static fn (string $u, string $m = 'join') => $ev('m.room.member', ['membership' => $m], $u);
+$states = [
+    'board' => [$ev('m.room.create', ['room_version' => '11']), $ev('com.kkakkabatalk.kind', ['kind' => 'board']), $ev('m.room.power_levels', ['users' => ['@new:talk.test' => 100, '@old:talk.test' => 100, '@sub:talk.test' => 50]]), $in('@old:talk.test', 'leave'), $in('@new:talk.test'), $in('@sub:talk.test')],
+    'old' => [$ev('m.room.create', ['room_version' => '11', 'com.kkakkabatalk.kind' => 'board']), $ev('m.room.power_levels', ['users' => ['@old:talk.test' => 0]]), $in('@old:talk.test')],
+    'v12' => [$ev('m.room.create', ['room_version' => '12', 'com.kkakkabatalk.kind' => 'board']), $ev('m.room.power_levels', ['users' => []]), $in('@old:talk.test'), $in('@new:talk.test')],
+    'direct' => [$ev('m.room.create', ['room_version' => '11']), $ev('m.room.power_levels', ['users' => ['@old:talk.test' => 100]]), $in('@old:talk.test')],
+];
+$http = static function (string $method, string $url, string $token, ?array $body = null, int $timeout = 10) use ($states, &$pushers, &$calls, &$mode): array {
     $calls[] = [$method, $url, $token, $body];
     if ($mode === 'offline') return [0, null];
     if ($mode === 'throw') throw new RuntimeException('비밀 내용을 기록하면 안 됨');
@@ -18,6 +26,7 @@ $http = static function (string $method, string $url, string $token, ?array $bod
     if (str_contains($url, '/statistics/users/media')) return [200, ['total' => $mode === 'partial-media' ? 101 : 1, 'users' => [['media_length' => 2097152]]]];
     if (str_contains($url, '/event_reports?')) return [200, ['event_reports' => [['received_ts' => 1800000000000, 'room_id' => '!room:talk.test', 'event_id' => '$event', 'user_id' => '@reporter:talk.test', 'sender' => '@bad:talk.test', 'reason' => "신고\x00"]]]];
     if (str_ends_with($url, '/v1/rooms/%21shop%3Atalk.test')) return [200, ['creator' => '@user:talk.test', 'room_type' => 'com.kkakkabatalk.shop', 'joined_members' => 9]];
+    if (preg_match('~/v1/rooms/%21(board|old|v12|direct)(%3Atalk\.test)?/state$~D', $url, $m)) return [200, ['state' => $states[$m[1]]]];
     if (str_ends_with($url, '/v1/users/%40user%3Atalk.test/pushers')) return [200, ['pushers' => $pushers]];
     if (str_ends_with($url, '/pushers')) return [404, null];
     if (str_ends_with($url, '/v1/rooms/%21none%3Atalk.test')) return [404, null];
@@ -90,6 +99,11 @@ try {
     $check($al(['userId' => '@user:talk.test', 'kind' => 'x'])[0] === 422 && $al(['userId' => '@a:evil.test', 'kind' => 'new'])[0] === 422 && $al(['userId' => '@user:talk.test', 'kind' => 'new', 'text' => '광고'])[0] === 422 && $al(['userId' => '@none:talk.test', 'kind' => 'new'])[0] === 404 && count($sent) === 1, '정한 말 말고는 보낼 수 없음');
     $check($req(['action' => 'shop-creator', 'roomId' => '!shop:talk.test']) === [200, ['roomId' => '!shop:talk.test', 'creator' => '@user:talk.test', 'room_type' => 'com.kkakkabatalk.shop']], '가게를 만든 사람만 알려 준다');
     $check($req(['action' => 'shop-creator', 'roomId' => '!none:talk.test'])[0] === 404 && $req(['action' => 'shop-creator', 'roomId' => 'bad'])[0] === 422, '없는 가게와 잘못된 번호');
+    $own = static fn (string $room, string $u) => $req(['action' => 'room-owner', 'roomId' => $room, 'userId' => $u]);
+    $check($own('!board:talk.test', '@new:talk.test') === [200, ['roomId' => '!board:talk.test', 'owner' => true, 'kind' => 'board']] && !$own('!board:talk.test', '@old:talk.test')[1]['owner'] && !$own('!board:talk.test', '@sub:talk.test')[1]['owner'], '지금 방장만: 넘기고 나간 사람과 부방장은 아님');
+    $check(!$own('!old:talk.test', '@old:talk.test')[1]['owner'] && $own('!old:talk.test', '@old:talk.test')[1]['kind'] === 'board', '만든 사람이라도 권한을 넘겼으면 아님');
+    $check($own('!v12', '@old:talk.test')[1] === ['roomId' => '!v12', 'owner' => true, 'kind' => 'board'] && !$own('!v12', '@new:talk.test')[1]['owner'], '12판 방: 서버 이름 없는 번호, 만든 사람이 방장');
+    $check($own('!direct:talk.test', '@old:talk.test')[1]['kind'] === '' && $own('!board:talk.test', 'bad')[0] === 422, '1:1 방은 게시판이 아님, 잘못된 아이디');
     $calls = []; $check($req(['action' => 'block-room', 'roomId' => '!r:talk.test'])[0] === 200 && $calls[0][0] === 'DELETE' && $calls[0][3] === ['block' => true, 'purge' => false], '방 차단·기록 보존');
     $mode = 'kick-failed'; $check($req(['action' => 'block-room', 'roomId' => '!r:talk.test'])[0] === 502, '퇴장 실패를 성공 처리하지 않음'); $mode = '';
     $calls = []; $check($req(['action' => 'sanction', 'userId' => '@admin:talk.test', 'kind' => 'mute'])[0] === 403 && count($calls) === 1, '관리자 자신 제재 거절');

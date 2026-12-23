@@ -3,7 +3,9 @@
 로그인과 기존 변경 요청 멱등 키가 필요하다. 결제사 웹훅만 별도 서명 검증을 거친다. 시각은 밀리초, 금액은 정수 원이다.
 
 **코덱스 3. 회원 월정액 (셈만, `features.membership` 기본 0)**
-- `GET /v1/membership` → `{"on":false,"price":9900,"points":9900,"active":false,"until":null,"payPermille":{"normal":100,"member":10}}`. `payPermille`은 낙찰했을 때 내는 비율(90% 할인은 100, 99% 할인은 10).
+- `GET /v1/membership` → `{"on":false,"price":9900,"points":9900,"active":false,"until":null,"status":"none","payPermille":{"normal":100,"member":10}}`. `status`는 none·active·ending(해지함, 기간 끝까지 씀)·ended. `payPermille`은 낙찰했을 때 내는 비율(90% 할인은 100, 99% 할인은 10).
+- `GET /v1/membership/perks` → 상태, 낸 기간, 받은 혜택. `POST /v1/membership/quit|resume` → 해지와 되돌리기. 저절로 다시 결제하지 않음.
+- `GET·POST /v1/mall/review/membership` → 관리자 현황, 회원 낙찰 비율(총괄 관리자만, 10~100).
 - 충전 포인트는 모은 포인트와 다른 장부. 경매 아이템, 뽑기, 게임, 다른 회원에게 보내기에 쓰지 못함. 실제 결제, 실제 낙찰 구매는 만들지 않음(결제 회사 계약과 법률 확인이 먼저).
 
 **코덱스 4. 가게 광고 (셈만, `features.adcpc` 기본 0)**
