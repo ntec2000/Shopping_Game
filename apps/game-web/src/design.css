@@ -579,3 +579,13 @@ html.kd .bd-moment summary { min-height: 44px; padding: 0 2px; border-radius: 0;
 .ph-avatar-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--lime); color: var(--ink); font: inherit; font-weight: 700; font-size: .875rem; cursor: pointer; }
 .ph-avatar-btn svg { width: 18px; height: 18px; } .ph-avatar-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .d-avatar { width: 100%; border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+/* 알림 센터 */
+.al { display: grid; gap: 12px; } .al-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.al-row { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.al-row > a { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; padding: 12px 14px; color: var(--ink); text-decoration: none; }
+.al-row > a > span:not(.al-kind) { grid-column: 1 / -1; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-row small { color: var(--ink-3); } .al-row.is-new { border-color: var(--ink); } .al-row.is-new b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--danger, var(--ink)); vertical-align: middle; }
+.al-kind { padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--ink); font-size: .75rem; font-weight: 700; }
+.al-row .icon-btn { min-width: 44px; min-height: 44px; } .al-ad:empty, .al-ad:has(> .k-ad:empty) { display: none; }
+.al-set { padding: 8px 0; } .al-set label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.al-adtag { display: block; margin: 0 0 4px 4px; color: var(--ink-3); font-size: .75rem; }
