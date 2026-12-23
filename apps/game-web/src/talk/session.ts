@@ -42,7 +42,8 @@ const ours = (s: Session) => { const k = keptDevice(); return k?.user === s.user
 function begin(s: Session) {
   rememberTalk(s);
   client = new MatrixClient(s);
-  client.onChange = paint;
+  const c0 = client; let chonAt = 0; // 1촌 신청 방이 있을 때만, 3초에 한 번 정리(수락 반영·거절·신청받기 끔)
+  client.onChange = () => { paint(); const now = Date.now(); if (now - chonAt < 3000 || !c0.ready) return; chonAt = now; for (const r of c0.rooms.values()) if (r.state.get('m.room.create|')?.content['com.kkakkabatalk.kind'] === 'chon') { void import('./chon.ts').then((x) => x.settleChon(c0)).catch(() => {}); break; } };
   client.onLogout = () => { kicked = true; end(); };
   client.onMessage = alertMsg;
   client.onJoin = (r, m) => toast(`${roomTitle(r, s.userId)}: ${m.body}`); // 방장에게만 온다
