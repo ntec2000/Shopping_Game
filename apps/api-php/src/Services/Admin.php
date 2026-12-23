@@ -394,12 +394,14 @@ final class Admin
         if (!is_array($vals) || !$vals) throw ApiError::badRequest('BAD_POLICY', '바꿀 값을 보내 주세요');
         $ranges = $this->policy()['ranges'];
         // 읽고-바꾸고-쓰기를 한 트랜잭션 + 행 잠금으로: 두 관리자 저장이 겹쳐도 서로의 변경을 덮지 않는다
+        PointsPolicy::raiseTotal($this->cfg, $vals);
         return $this->db->tx(function () use ($vals, $ranges) {
         $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy' FOR UPDATE");
         $cur = $row ? (json_decode((string) $row['config_value'], true) ?: []) : [];
         foreach ($vals as $k => $v) {
             if (!isset($ranges[$k])) throw ApiError::badRequest('BAD_POLICY', "바꿀 수 없는 값이에요: $k");
             if (!is_int($v) || $v < $ranges[$k][0] || $v > $ranges[$k][1]) throw ApiError::badRequest('BAD_POLICY', "$k 는 {$ranges[$k][0]}~{$ranges[$k][1]} 사이 정수예요");
+            PointsPolicy::step($k, $v);
             $parts = explode('.', $k); $last = array_pop($parts); $ref = &$cur;
             foreach ($parts as $part) { if (!isset($ref[$part]) || !is_array($ref[$part])) $ref[$part] = []; $ref = &$ref[$part]; }
             $ref[$last] = $v; unset($ref);

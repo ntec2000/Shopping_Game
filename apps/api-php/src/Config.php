@@ -12,7 +12,7 @@ final class Config
     public const DEFAULTS = [
         'version' => 'dev-2026-12-11',
         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
-        'daily' => ['total' => 50000, 'caps' => ['activity'=>10000, 'ctxad'=>1000, 'goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
+        'daily' => ['total' => 50000, 'caps' => ['activity'=>50000, 'ctxad'=>1000, 'goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
         'activity' => ['points' => 30],
         // 가입 환영(한 사람 한 번)과 친구 초대(링크·코드로 가입하면 두 사람에게). 관리자 '포인트 설정'에서 바꾼다
         'welcome' => ['points' => 1000, 'since' => ''], // since: 스위치를 켠 시각(UTC). 그 뒤에 가입한 회원만
@@ -73,6 +73,7 @@ final class Config
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
         'bid' => ['winPoints'=>300],
         'shopDocs' => ['checkedDays' => 30, 'uncheckedDays' => 90], // 등록증 사진 보관: 확인 뒤 30일, 확인 안 하면 90일
+        'kkbcoupon' => ['rate' => 1000, 'dayPoints' => 50000, 'monthPoints' => 1500000, 'allDayPoints' => 5000000], // 까까바 할인권 교환: 1,000원권 한 장에 드는 포인트, 회원 하루·한 달 한도, 전체 하루 한도(포인트)
         'referralcash' => ['pct1' => 10, 'pct2' => 10, 'holdDays' => 14], // 소비 % 보상 비율(합 20%, 최대 30%)과 보류 날수. 기록만 한다
         'referral' => ['points' => 500, 'slots' => 2, 'secondDays' => 0, 'minDays' => 0, 'perDay' => 0],
         'member' => ['winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)

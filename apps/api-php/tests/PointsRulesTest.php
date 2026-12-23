@@ -29,7 +29,7 @@ $saved = $db->one("SELECT config_value, policy_version FROM kg_app_config WHERE 
 try {
     $a = $user(); $b = $user();
     // 기본값
-    $check((int) $cfg->get('daily.caps.activity') === 10000 && (int) $cfg->get('welcome.points') === 1000 && (int) $cfg->get('events.hot') === 0, '기본값: 활동 하루 10,000P, 환영 1,000P, 두 배 활동 없음');
+    $check((int) $cfg->get('daily.caps.activity') === 50000 && (int) $cfg->get('kkbcoupon.dayPoints') === 50000 && (int) $cfg->get('kkbcoupon.rate') === 1000 && (int) $cfg->get('welcome.points') === 1000 && (int) $cfg->get('events.hot') === 0, '기본값: 활동 하루 50,000P(사용자 12-23), 할인권 교환 하루 50,000P·1,000P=1,000원권, 환영 1,000P, 두 배 활동 없음');
     // 환영 포인트: 한 번만, 하루 한도에 잘리지 않음
     $check($ex->welcome($a, true)['credited'] === 1000 && $ex->welcome($a, true)['credited'] === 0 && $ex->welcome($a, false)['got'] === true, '환영 포인트는 한 사람 한 번');
     $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) - INTERVAL 40 DAY WHERE user_id = ?', [$b]);
@@ -72,13 +72,19 @@ try {
     // 포인트 설정
     file_put_contents($file, json_encode(['owner' => $mx($a), 'admins' => [$mx($b) => ['at' => 1]]]));
     $mall = new Mall($db, $cfg, new Stores($db, $cfg)); $mall->adminsFile = $file; $pp = new PointsPolicy($db, $cfg, $mall);
-    $check($pp->get($b)['values']['daily.caps.activity'] === 10000, '관리자는 볼 수 있음');
+    $check($pp->get($b)['values']['daily.caps.activity'] === 50000 && ($pp->get($b)['keys']['daily.caps.activity']['step'] ?? 0) === 10000, '관리자는 볼 수 있음(1만 단위)');
     $check($code(fn () => $pp->save($b, ['values' => ['welcome.points' => 10]])) === 'NOT_ADMIN', '바꾸기는 총괄만');
     $check($code(fn () => $pp->save($a, ['values' => ['daily.caps.mini' => 1]])) === 'BAD_POLICY' && $code(fn () => $pp->save($a, ['values' => ['welcome.points' => null]])) === 'BAD_POLICY'
         && $code(fn () => $pp->save($a, ['values' => ['todayGames.min' => 50, 'todayGames.max' => 10]])) === 'BAD_POLICY', '바꿀 수 없는 값·범위 막기');
-    $pp->save($a, ['values' => ['daily.caps.activity' => null, 'daily.total' => null, 'welcome.points' => 2000]]);
+    foreach ([['daily.caps.activity', null], ['daily.caps.activity', 15000], ['daily.caps.activity', 5000], ['daily.caps.activity', 110000], ['kkbcoupon.dayPoints', 25000], ['kkbcoupon.dayPoints', 0]] as [$k, $v])
+        $check($code(fn () => $pp->save($a, ['values' => [$k => $v]])) === 'BAD_POLICY', "하루 한도는 1만~10만, 1만 단위만: $k=" . json_encode($v));
+    $pp->save($a, ['values' => ['daily.caps.activity' => 100000, 'daily.total' => null, 'welcome.points' => 2000, 'kkbcoupon.dayPoints' => 30000]]);
     $p = json_decode($db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'")['config_value'], true);
-    $check($p['daily']['caps']['activity'] === 0 && $p['daily']['total'] === PointsPolicy::NONE_TOTAL && $p['welcome']['points'] === 2000, '한도 없음은 따로 저장');
+    $check($p['daily']['caps']['activity'] === 100000 && $p['daily']['total'] === PointsPolicy::NONE_TOTAL && $p['welcome']['points'] === 2000 && $p['kkbcoupon']['dayPoints'] === 30000, '전체 한도 없음은 따로 저장, 1만 단위 저장');
+    $pp->save($a, ['values' => ['daily.total' => 60000]]);
+    $cfg2 = Kkb\Config::load($db); (new PointsPolicy($db, $cfg2, $mall))->save($a, ['values' => ['daily.caps.activity' => 80000]]);
+    $p = json_decode($db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy'")['config_value'], true);
+    $check($p['daily']['total'] === 80000, '활동 한도를 전체 한도보다 올리면 전체 한도도 함께 오름');
     $check((bool) $db->one("SELECT 1 FROM kg_admin_audit WHERE ip_hash = 'points' AND action = 'points.policy'"), '바꾼 기록');
 } finally {
     @unlink($file);
