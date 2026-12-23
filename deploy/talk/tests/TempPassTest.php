@@ -23,7 +23,7 @@ $now = 1_800_000_000; $key = '';
 $adm = function (array $q, string $who = 'boss', array $c = []) use ($cfg, $http, &$now) { $now += 1; return (new Admins($c + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode($q), '10.0.0.9', $now); };
 $use = function (array $q, string $ip = '10.0.0.7', array $c = []) use ($cfg, $http, &$now) { return TempPass::gate($c + $cfg, 'POST', ['origin' => 'https://talk.test'], json_encode(['do' => 'use'] + $q), $ip, $now, $http, static fn () => null); };
 $mine = function (string $do, string $who) use ($cfg, $http, &$now) { return TempPass::gate($cfg, 'POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => $do]), '10.0.0.8', $now, $http); };
-$issue = function (string $who) use ($adm, $id, &$key, &$now) { $now += 31; return $adm(['do' => 'tp-issue', 'user' => $id($who), 'how' => 'call', 'code' => TwoStep::code($key, intdiv($now + 1, 30))]); };
+$issue = function (string $who, bool $checked = true) use ($adm, $id, $dir, &$key, &$now) { $now += 31; if ($checked) TempPass::checked($dir, $id($who), $id('boss'), true, $now); return $adm(['do' => 'tp-issue', 'user' => $id($who), 'how' => 'call', 'code' => TwoStep::code($key, intdiv($now + 1, 30))]); };
 $good = 'newpass1234';
 
 // 1. 2단계 인증: 꺼짐, 켠 지 72시간 안, 새 숫자 없이 → 모두 안 됨
@@ -97,6 +97,29 @@ $check(!str_contains((string) file_get_contents("$dir/admins.json"), '2222'), '�
 // 2단계 인증 강제 스위치: 꺼진 관리자는 목록(켜는 화면)만
 $check($adm(['do' => 'members'], 'minjun', ['requireTwoStep' => true])[1]['code'] === 'NEED_TWO_STEP' && $adm(['do' => 'list'], 'minjun', ['requireTwoStep' => true])[0] === 200 && ($adm(['do' => 'members'], 'minjun')[1]['code'] ?? '') !== 'NEED_TWO_STEP', '2단계 인증 강제는 스위치로, 켜는 화면은 열림');
 $check($use(['id' => 'x', 'code' => '12345678', 'password' => $good], '10.9.9.9', ['tempPass' => ['on' => false]])[1]['code'] === 'DISABLED', '꺼지면 회원 쪽도 안 됨');
+$check(TempPass::gate(['tempPass' => ['on' => false]] + $cfg, 'POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer token-of-minsu'], '{"do":"notice"}', '10.0.0.8', $now, $http) === [200, ['notice' => null, 'off' => true]], '꺼져 있으면 알림 대신 꺼짐만 알려 앱이 묻기를 쉰다');
+
+// 점검에서 나온 고침
+$now += 3 * 86400;
+$users['q1'] = []; $seen['q1'] = 0;
+$check($issue('q1', false)[1]['code'] === 'NOT_CHECKED', '이름·번호를 맞춰 보지 않으면 발행 못 함');
+$adm(['do' => 'tp-person', 'user' => $id('jiyu'), 'name' => '김지유', 'phone' => '01099999999']);
+$check(!isset(json_decode((string) file_get_contents("$dir/temp-pass.json"), true)['checked'][$id('jiyu')]), '아님이 나오면 확인을 지움');
+$seen['minsu'] = $now; $check($issue('minsu')[0] === 202 && $mine('notice', 'minsu')[1]['notice']['kind'] === 'wait', '바뀐 지 7일 안이어도 새 요청을 먼저 보임');
+$now += 2 * 86400 + 60; $check($issue('minsu')[0] === 202, '기다림이 끝나고 24시간이 지나면 다시 기다림');
+$users['r1'] = []; $seen['r1'] = $now; $now += 3 * 86400; $seen['r1'] = $now;
+$issue('r1'); $now += 86400; $c1 = $issue('r1')[1]['code'] ?? '';
+$now += 601; $use(['id' => 'r1', 'code' => $c1, 'password' => $good], '10.4.0.1');
+$r = $issue('r1'); $check($c1 !== '' && $r[0] === 200 && isset($r[1]['code']), '시간을 놓치면 그날 한 번 더(다시 기다리지 않음)');
+$check($issue('r1')[1]['code'] === 'USER_LIMIT', '세 번째는 막힘');
+$check(TempPass::refuse(['name' => $id('rel')], $id('rel'), $id('boss'), ['released' => [$id('rel') => $now - 10], 'log' => []], [], TempPass::opts($cfg), $now) === 'RELEASED', '풀기 기록은 따로 둔 시각으로 막음');
+Person::claim($dir, Person::plain('박풀기', '010-5555-6666'), $id('rel'));
+$adm(['do' => 'release', 'name' => '박풀기', 'phone' => '01055556666']);
+$check(isset(json_decode((string) file_get_contents("$dir/admins.json"), true)['released'][$id('rel')]), '풀기 시각을 잘리지 않는 곳에 남김');
+$dir2 = $dir . '/other'; mkdir($dir2, 0700); file_put_contents("$dir2/handles.json", file_get_contents("$dir/handles.json"));
+(new Admins(['dir' => $dir2] + $cfg, $http))->setOwner('boss', $now);
+$r = (new Admins(['dir' => $dir2] + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer token-of-boss'], json_encode(['do' => 'tp-person', 'user' => $id('jiyu'), 'name' => '김지유', 'phone' => '01022223333']), '10.0.0.9', $now);
+$check(($r[1]['code'] ?? '') === 'NEED_TWO_STEP', '2단계 인증을 끈 총관리자는 이름·번호도 못 맞춰 봄');
 
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? rmdir((string) $f) : unlink((string) $f);
 rmdir($dir);

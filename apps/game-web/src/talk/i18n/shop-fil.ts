@@ -11121,6 +11121,7 @@ export const shopFil: Record<string, string> = {
   "이 기기 안에서 번역했어요. 대화 글은 밖으로 보내지 않아요.": "Isinalin sa device na ito. Hindi ipinapadala kahit saan ang mga mensahe.",
   "이 기기에서는 이 말을 번역할 수 없어요.": "Hindi maisasalin ang mensaheng ito sa device na ito.",
   "이 휴대폰에서는 아직 번역이 안 돼요.": "Hindi pa available ang pagsasalin sa phone na ito.",
+  "쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.": "Hindi makumpirma ang pag-sign out sa shop. Pakisubukan ulit mamaya.",
   "인물": "Mga tao",
   "소품": "Aksesorya",
   "표정": "Ekspresyon",

@@ -13,7 +13,7 @@ require_once __DIR__ . '/Desk.php';
  */
 final class TempPass
 {
-    public const TTL = 600, TRIES = 5, WAIT = 86400, RECENT = 30 * 86400, NOTICE = 7 * 86400, ADMIN_BLOCK = 7 * 86400, TWO_STEP_AGE = 72 * 3600, PER_USER_DAY = 1;
+    public const CHECKED = 1800, TTL = 600, TRIES = 5, WAIT = 86400, RECENT = 30 * 86400, NOTICE = 7 * 86400, ADMIN_BLOCK = 7 * 86400, TWO_STEP_AGE = 72 * 3600, PER_USER_DAY = 1;
     /** 실패 답은 모두 이 시간(ms)에 맞춘다: 없는 아이디, 번호 없음, 틀림, 지남이 시간으로 갈리지 않게 */
     private const FLOOR_MS = 400;
 
@@ -39,6 +39,7 @@ final class TempPass
         if ($user === $by || ($admins['owner'] ?? null) === $user || isset($admins['admins'][$user])) return 'IS_ADMIN';
         if (($u['admin'] ?? false) === true || ($u['user_type'] ?? null) !== null || ($u['is_guest'] ?? false) === true) return 'IS_ADMIN';
         if (($u['name'] ?? null) !== $user || ($u['deactivated'] ?? false) === true || ($u['locked'] ?? false) === true || ($u['suspended'] ?? false) === true || isset($desk['stopped'][$user])) return 'NOT_ACTIVE';
+        if (($admins['released'][$user] ?? 0) > $now - self::RECENT) return 'RELEASED'; // 잘리는 기록(log) 말고 따로 둔 시각을 본다
         foreach ($admins['log'] ?? [] as $l) if (($l['do'] ?? '') === 'release' && ($l['user'] ?? '') === $user && ($l['at'] ?? 0) > $now - self::RECENT) return 'RELEASED';
         if ($opts['social'] === 'refuse' && is_array($u['external_ids'] ?? null) && $u['external_ids'] !== []) return 'SOCIAL';
         return null;
@@ -61,16 +62,23 @@ final class TempPass
         self::edit($dir, function (array $x) use ($dir, $user, $by, $how, $needWait, $opts, $now, &$out) {
             $day = intdiv($now + 32400, 86400); // 한국 시간 하루
             $made = array_values(array_filter($x['made'], fn ($r) => $r['day'] === $day));
-            if (count($made) >= $opts['perDay']) return $x;
-            if (count(array_filter($made, fn ($r) => $r['user'] === $user)) >= self::PER_USER_DAY) { $out = ['user-limit', null, null]; return $x; }
+            $chk = $x['checked'][$user] ?? null; // 6: 같은 관리자가 30분 안에 이름·번호를 맞춰 본 결과가 '맞음'이어야 한다
+            if (($chk['by'] ?? '') !== $by || ($chk['at'] ?? 0) < $now - self::CHECKED) { $out = ['unchecked', null, null]; return $x; }
+            if (count($made) >= $opts['perDay']) return $x; // 2: 요청(기다림 시작)도 하루 수에 든다
+            $mine = array_values(array_filter($made, fn ($r) => $r['user'] === $user));
+            $okToday = ($x['changed'][$user] ?? 0) >= $day * 86400 - 32400;
+            if (count($mine) >= self::PER_USER_DAY + 1 || ($mine !== [] && $okToday)) { $out = ['user-limit', null, null]; return $x; } // 7: 실패했으면 그날 한 번 더
             $r = $x['users'][$user] ?? null; $st = $r['state'] ?? '';
             if ($st === 'cancelled' && $r['at'] > $now - self::WAIT) { $out = ['cancelled', null, null]; return $x; }
-            if ($needWait && !($st === 'wait' && $r['at'] + self::WAIT <= $now)) {
-                if ($st !== 'wait') { $x['users'][$user] = ['state' => 'wait', 'at' => $now, 'by' => $by, 'how' => $how]; self::log($dir, $now, 'request', $by, $user, $how); }
+            if ($st === 'wait' && $r['at'] + 2 * self::WAIT <= $now) { unset($x['users'][$user]); $st = ''; self::log($dir, $now, 'wait-expire', '', $user); } // 2: 기다림이 끝난 뒤 24시간만
+            $waited = $st === 'wait' && $r['at'] + self::WAIT <= $now ? $r['at'] : null;
+            if ($needWait && $waited === null) {
+                if ($st !== 'wait') { $x['users'][$user] = ['state' => 'wait', 'at' => $now, 'by' => $by, 'how' => $how]; $x['made'] = [...$made, ['day' => $day, 'user' => $user, 'kind' => 'request']]; self::log($dir, $now, 'request', $by, $user, $how); }
                 $out = ['wait', null, $x['users'][$user]['at'] + self::WAIT]; return $x;
             }
             $code = sprintf('%08d', random_int(0, 99_999_999));
-            $x['users'][$user] = ['state' => 'ready', 'at' => $now, 'by' => $by, 'how' => $how, 'exp' => $now + self::TTL, 'h' => self::mac($dir, $user, $code), 'bad' => 0]; // 회원당 하나: 앞 번호는 바로 못 쓴다
+            $x['users'][$user] = ['state' => 'ready', 'at' => $now, 'by' => $by, 'how' => $how, 'exp' => $now + self::TTL, 'h' => self::mac($dir, $user, $code), 'bad' => 0] + ($waited !== null ? ['w' => $waited] : []); // 회원당 하나: 앞 번호는 바로 못 쓴다
+            unset($x['checked'][$user]);
             $x['made'] = [...$made, ['day' => $day, 'user' => $user]];
             self::log($dir, $now, 'issue', $by, $user, $how);
             $out = ['code', $code, null]; return $x;
@@ -100,7 +108,7 @@ final class TempPass
         self::edit($dir, function (array $x) use ($dir, $user, $code, $now, &$ok) {
             $r = $x['users'][$user] ?? null;
             if (($r['state'] ?? '') !== 'ready') return $x;
-            if ($r['exp'] < $now) { unset($x['users'][$user]); self::log($dir, $now, 'expire', '', $user); return $x; }
+            if ($r['exp'] < $now) { $x['users'] = self::back($x['users'], $user, $r); self::log($dir, $now, 'expire', '', $user); return $x; }
             if (!hash_equals($r['h'], self::mac($dir, $user, $code))) {
                 if (++$r['bad'] >= self::TRIES) { unset($x['users'][$user]); self::log($dir, $now, 'bad-5', '', $user); } else { $x['users'][$user] = $r; self::log($dir, $now, 'bad', '', $user); }
                 return $x;
@@ -109,7 +117,7 @@ final class TempPass
         });
         if (!$ok) return $no();
         $why = $recheck($user); $done = $why === null && $reset($user, $pw);
-        self::edit($dir, function (array $x) use ($user, $now, $done) { unset($x['users'][$user]); if ($done) $x['changed'][$user] = $now; return $x; }); // 실패해도 번호는 없앤다(다시 쓰면 두 번 쓰일 수 있다)
+        self::edit($dir, function (array $x) use ($user, $now, $done) { if ($done) { unset($x['users'][$user]); $x['changed'][$user] = $now; } else $x['users'] = self::back($x['users'], $user, $x['users'][$user] ?? []); return $x; }); // 실패해도 번호는 없앤다(다시 쓰면 두 번 쓰일 수 있다)
         self::log($dir, $now, $done ? 'used' : ($why !== null ? 'refused-' . strtolower($why) : 'failed'), '', $user);
         if ($done) return [200, ['ok' => true]];
         return $why !== null ? $no() : [502, ['code' => 'MATRIX_ERROR', 'message' => '비밀번호를 바꾸지 못했어요. 관리자에게 새 번호를 받아 주세요.']];
@@ -140,6 +148,7 @@ final class TempPass
                 return self::useCode($cfg, $q['id'] ?? null, $q['code'] ?? null, $q['password'] ?? null, $ip, $now, $recheck, $reset, $sleep);
             }
             if ($do !== 'notice' && $do !== 'cancel') return [400, ['code' => 'BAD_REQUEST', 'message' => '요청을 읽지 못했어요']];
+            if (!self::opts($cfg)['on']) return [200, ['notice' => null, 'off' => true]]; // 꺼져 있으면 앱이 하루 동안 다시 묻지 않는다
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, ['code' => 'UNAUTHORIZED', 'message' => '다시 로그인해 주세요']];
             if (!LocalHttp::perMinute($cfg['rateDir'] ?? $cfg['dir'] . '/rate', 'tpn:' . $ip, 30, $now)) return [429, ['code' => 'RATE_LIMITED', 'message' => '잠시 후 다시 해 주세요.']];
             [$s, $who] = $http('GET', $api . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -157,10 +166,10 @@ final class TempPass
     public static function notice(string $dir, string $user, int $now): ?array
     {
         $x = self::edit($dir, fn (array $a) => $a);
-        if (($c = $x['changed'][$user] ?? 0) > $now - self::NOTICE) return ['kind' => 'changed', 'at' => $c];
-        $r = $x['users'][$user] ?? null;
-        if (($r['state'] ?? '') === 'wait') return ['kind' => 'wait', 'at' => $r['at'], 'until' => $r['at'] + self::WAIT];
+        $r = $x['users'][$user] ?? null; // 막을 수 있는 요청을 '바뀜'보다 먼저 보인다
+        if (($r['state'] ?? '') === 'wait' && $r['at'] + 2 * self::WAIT > $now) return ['kind' => 'wait', 'at' => $r['at'], 'until' => $r['at'] + self::WAIT];
         if (($r['state'] ?? '') === 'ready' && $r['exp'] >= $now) return ['kind' => 'ready', 'at' => $r['at']];
+        if (($c = $x['changed'][$user] ?? 0) > $now - self::NOTICE) return ['kind' => 'changed', 'at' => $c];
         return null;
     }
     /** 회원이 '내가 한 게 아니에요'를 누른다: 기다림이나 만든 번호를 없애고 24시간 다시 못 만든다 */
@@ -185,6 +194,17 @@ final class TempPass
         return array_reverse(array_values(array_filter(array_map(fn ($l) => json_decode($l, true), $lines), 'is_array')));
     }
 
+    /** 6: 총관리자가 이름·번호를 맞춰 본 결과. 맞음만 30분 남긴다 */
+    public static function checked(string $dir, string $user, string $by, bool $match, int $now): void
+    {
+        self::edit($dir, function (array $x) use ($user, $by, $match, $now) { if ($match) $x['checked'][$user] = ['by' => $by, 'at' => $now]; else unset($x['checked'][$user]); return $x; });
+    }
+    /** 번호를 못 쓰고 끝났을 때: 이미 마친 기다림이 아직 24시간 안이면 되살려 다시 기다리지 않게 한다 */
+    private static function back(array $users, string $user, array $r): array
+    {
+        if (isset($r['w'])) $users[$user] = ['state' => 'wait', 'at' => $r['w'], 'by' => $r['by'] ?? '', 'how' => $r['how'] ?? '']; else unset($users[$user]);
+        return $users;
+    }
     private static function log(string $dir, int $now, string $do, string $by, string $user, string $how = ''): void
     {
         $s = json_encode(['at' => $now, 'do' => $do, 'by' => $by, 'user' => $user] + ($how === '' ? [] : ['how' => $how]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) . "\n";
@@ -197,5 +217,5 @@ final class TempPass
         $k = trim((string) @file_get_contents($f)); if (strlen($k) < 64) throw new RuntimeException('STORAGE');
         return hash_hmac('sha256', $user . "\n" . $code, $k);
     }
-    private static function edit(string $dir, callable $f): array { return LocalHttp::store($dir, 'temp-pass', ['users' => [], 'made' => [], 'changed' => []], $f); }
+    private static function edit(string $dir, callable $f): array { return LocalHttp::store($dir, 'temp-pass', ['users' => [], 'made' => [], 'changed' => [], 'checked' => []], $f); }
 }

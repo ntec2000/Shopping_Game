@@ -19,7 +19,7 @@ import { social } from '../ui/access-gate.ts';
 
 function dropOthers(c: MatrixClient, done: () => void) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
-  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '다른 기기 모두 로그아웃'), h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value).finally(() => { pw.value = ''; }); await (await import('../api/talk-shop.ts')).dropShopOthers(); m.close(); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '다른 기기 모두 로그아웃'), h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value).finally(() => { pw.value = ''; }); const shop = await (await import('../api/talk-shop.ts')).dropShopOthers(c.session); m.close(); if (!shop) toast('쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', 'err'); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
 }
 /** 간편 로그인 회원: 아이디와 새 비밀번호로도 로그인할 수 있게 비밀번호를 정한다 */
 function setPassword(c: MatrixClient, done: () => void) {
@@ -50,7 +50,7 @@ async function changePassword(c: MatrixClient, done: () => void) {
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '비밀번호 바꾸기'), h('p', {}, '영어 소문자와 숫자를 넣어 열 글자 이상으로 정해 주세요. 바꾸면 다른 기기는 모두 로그아웃돼요.'), old, a, b, actBtn('바꾸기', 'btn--block', async () => {
     const bad = passwordProblem(old.value, a.value, b.value); if (bad) throw new KitError('invalid', bad);
     try { await c.changePassword(old.value, a.value); } catch (e) { if (e instanceof MatrixError && e.code === 'M_FORBIDDEN') throw new KitError('invalid', '지금 비밀번호가 맞지 않아요.'); throw e; }
-    await (await import('../api/talk-shop.ts')).dropShopOthers(); // 다른 기기의 쇼핑 로그인도 끊는다
+    if (!await (await import('../api/talk-shop.ts')).dropShopOthers(c.session)) toast('쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', 'err'); // 다른 기기의 쇼핑 로그인도 끊는다
     old.value = a.value = b.value = ''; m.close(); toast('비밀번호를 바꿨어요.'); done();
   })), { label: '비밀번호 바꾸기' });
 }

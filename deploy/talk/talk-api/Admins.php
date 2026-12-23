@@ -75,7 +75,7 @@ final class Admins
                 $old = Person::release($this->cfg['dir'], $plain);
                 if ($old === null) return [404, self::err('NOT_FOUND', '이 이름과 전화번호를 쓰는 계정이 없어요.')];
                 Phonebook::set($this->cfg['dir'], $old, null);
-                $this->edit(fn (array $x) => self::note($x, $now, $me, $do, $old));
+                $this->edit(function (array $x) use ($now, $me, $do, $old) { $x['released'][$old] = $now; return self::note($x, $now, $me, $do, $old); }); // 30일 막기는 잘리지 않는 released에서 본다
                 return [200, ['user' => $old]];
             }
             $user = $q['user'] ?? null;
@@ -125,15 +125,17 @@ final class Admins
         if (!$o['on']) return [503, self::err('DISABLED', '임시 번호는 아직 꺼져 있어요. 서버 PC에서 켜요.')];
         if ($role !== 'owner') return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
         if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 넣으면 쓸 수 있어요.')];
+        $since = TwoStep::since($dir, $me); // 이름·번호 맞춰 보기도 2단계 인증을 켠 총관리자만
+        if ($since === null) return [403, self::err('NEED_TWO_STEP', '먼저 2단계 인증을 켜 주세요.')];
+        if ($now - $since < TempPass::TWO_STEP_AGE) return [403, self::err('TWO_STEP_NEW', '2단계 인증을 켠 지 72시간이 지나야 쓸 수 있어요.')];
         if ($do === 'tp-person') {
             $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
             if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
+            $match = Person::owns($dir, $plain, $user);
+            TempPass::checked($dir, $user, $me, $match, $now); // 만들 때 서버가 이 결과를 본다
             $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-person', $user)); // 무엇을 넣었는지는 적지 않는다
-            return [200, ['match' => Person::owns($dir, $plain, $user)]];
+            return [200, ['match' => $match]];
         }
-        $since = TwoStep::since($dir, $me);
-        if ($since === null) return [403, self::err('NEED_TWO_STEP', '먼저 2단계 인증을 켜 주세요.')];
-        if ($now - $since < TempPass::TWO_STEP_AGE) return [403, self::err('TWO_STEP_NEW', '2단계 인증을 켠 지 72시간이 지나야 쓸 수 있어요.')];
         $c = TwoStep::check($dir, $me, $token, $q['code'] ?? null, $now);
         if ($c !== 'ok') return $c === 'wait' ? [429, self::err('TOO_MANY_CODES', '여러 번 틀려서 15분 동안 쉬어요.')] : [403, self::err('BAD_CODE', '인증 앱에 지금 보이는 여섯 자리를 새로 적어 주세요.')];
         $how = $q['how'] ?? null;
@@ -156,6 +158,7 @@ final class Admins
             'wait' => [202, ['waitUntil' => $until]],
             'cancelled' => [409, self::err('CANCELLED', '회원이 \'내가 한 게 아니에요\'를 눌렀어요. 24시간 동안 만들 수 없어요.')],
             'user-limit' => [429, self::err('USER_LIMIT', '이 회원에게는 오늘 이미 만들었어요.')],
+            'unchecked' => [409, self::err('NOT_CHECKED', '먼저 회원의 이름과 전화번호를 넣어 \'맞음\'을 확인해 주세요(30분 안).')],
             default => [429, self::err('DAY_LIMIT', '오늘 만들 수 있는 수를 다 썼어요. 늘리려면 서버 PC에서 바꿔요.')] };
     }
 

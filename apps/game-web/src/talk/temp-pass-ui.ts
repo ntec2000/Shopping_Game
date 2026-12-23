@@ -37,17 +37,29 @@ export function openUseCode() {
 }
 
 /** 로그인한 뒤 한 번: 관리자 도움 요청, 만든 번호, 바뀐 비밀번호를 본인에게 알린다. 내가 한 일이 아니면 취소 */
+const OFF = 'kkb-tp-off', DAY = 86_400_000;
+let lastAsk = 0, open = false;
+/** 앱을 열 때와 다시 볼 때(10분에 한 번까지) 묻는다. 서버 스위치가 꺼져 있으면 하루 동안 묻지 않는다 */
+export function watchNotice(c: MatrixClient) {
+  void checkNotice(c);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastAsk > 600_000) void checkNotice(c); });
+}
 export async function checkNotice(c: MatrixClient) {
-  const r = await post<{ notice: { kind: 'wait' | 'ready' | 'changed'; at: number } | null }>({ do: 'notice' }, c.session.token).catch(() => null);
+  if (open || Date.now() - Number(localStorage.getItem(OFF) ?? 0) < DAY) return;
+  lastAsk = Date.now();
+  const r = await post<{ notice: { kind: 'wait' | 'ready' | 'changed'; at: number } | null; off?: boolean }>({ do: 'notice' }, c.session.token).catch(() => null);
+  if (r?.off) { localStorage.setItem(OFF, String(Date.now())); return; }
   const n = r?.notice; if (!n) return;
-  const seen = `kkb-tp-${n.kind}-${n.at}`; if (localStorage.getItem(seen)) return; // 같은 알림은 한 번만 띄운다(서버에는 7일 남는다)
+  // 막을 수 있는 요청(wait·ready)은 '확인'을 눌러도 다음에 또 보여 취소할 수 있게 한다. '바뀜'만 한 번 보이면 그친다
+  const seen = `kkb-tp-${n.kind}-${n.at}`; if (n.kind === 'changed' && localStorage.getItem(seen)) return;
   const at = new Date(n.at * 1000).toLocaleString();
   const text = n.kind === 'changed' ? tr('{0}에 관리자 도움으로 비밀번호가 바뀌었어요. 내가 한 일이 아니면 바로 고객센터에 알려 주세요.').replace('{0}', at)
     : n.kind === 'wait' ? tr('{0}에 관리자에게 비밀번호를 새로 정할 수 있는 번호를 요청한 기록이 있어요. 24시간 뒤에 번호가 만들어져요.').replace('{0}', at)
       : tr('{0}에 관리자가 비밀번호를 새로 정할 수 있는 번호를 만들었어요.').replace('{0}', at);
   const box = h('div', {});
   const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '계정 알림'), h('p', {}, text), box,
-    actBtn('확인', 'btn--ghost btn--block', async () => { localStorage.setItem(seen, '1'); m.close(); })), { label: '계정 알림' });
+    actBtn('확인', 'btn--ghost btn--block', async () => { if (n.kind === 'changed') localStorage.setItem(seen, '1'); m.close(); })), { label: '계정 알림', onClose: () => { open = false; } });
+  open = true;
   if (n.kind !== 'changed') set(box, actBtn('내가 한 게 아니에요', 'btn--block', async () => {
     await post({ do: 'cancel' }, c.session.token); localStorage.setItem(seen, '1'); m.close(); toast('요청을 막았어요. 비밀번호도 바꿔 두면 더 안전해요.');
   }));
