@@ -17,6 +17,7 @@ import { activePins, isOnce, roles, streak, mayState } from '../talk/world-wire.
 import { askAi } from '../talk/ai.ts';
 import { streakRepair } from '../talk/people-more.ts';
 import { guessLang, type Lang, needsTranslate, TRANSLATE, summaryLines, summaryRequest } from '../talk/kit/together.ts';
+import { canTranslateHere, translateHere } from '../talk/device-translate.ts';
 import { lang } from '../talk/i18n/index.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import { applyLook, bodyNodes, firstUnread, openLook, player, readTalkLook, talkStyle, TALK_COLORS, TALK_LOOK, type TalkLook } from '../talk/msg-view.ts';
@@ -241,9 +242,14 @@ export function roomPage(id: string): Page {
       }) : null,
       room.encrypted || m.poll || isOnce(m) ? null : menuRow('전달', async () => { box.close(); openForward(c, m); }),
       room.encrypted || isOnce(m) || !mayState(room, c.session.userId, 'm.room.pinned_events') ? null : menuRow(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', async () => { box.close(); if (room.pinned.includes(m.id)) await c.setPinned(room.id, unpin(room.pinned, m.id)); else plus?.pinDialog(c, room, m); }),
-      room.encrypted || m.image || m.file || m.poll || m.body.length > 2000 || guessLang(m.body) === toLang() || !featureOn('translate') ? null : menuRow('번역', async () => {
+      m.image || m.file || m.poll || isOnce(m) || m.body.length > 2000 || ['other', toLang()].includes(guessLang(m.body)) || !(canTranslateHere() || (!room.encrypted && featureOn('translate'))) ? null : menuRow('번역', async () => {
+        let told = false; const show = (text: string, note: string) => { box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, raw(m.body)), h('p', { class: 'talk-ai' }, raw(text)), h('p', { class: 'muted' }, note)), { label: '번역' }); };
+        // 기기 안 번역을 먼저 쓴다: 대화 글이 이 기기 밖으로 나가지 않는다. 처음에는 브라우저가 언어 팩을 받는다
+        const here = canTranslateHere() ? await translateHere(m.body, guessLang(m.body), toLang(), () => { if (!told) { told = true; toast('번역할 언어 팩을 받고 있어요. 잠시만 기다려 주세요.'); } }).catch(() => null) : null;
+        if (here !== null) return show(here, '이 기기 안에서 번역했어요. 대화 글은 밖으로 보내지 않아요.');
+        if (room.encrypted || !featureOn('translate')) { toast('이 기기에서는 이 말을 번역할 수 없어요.', 'err'); return; }
         const { text } = await askAi<{ text: string }>(c, { kind: 'translate', text: m.body, to: toLang() });
-        box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, raw(m.body)), h('p', { class: 'talk-ai' }, raw(text)), h('p', { class: 'muted' }, 'AI 번역이라 틀릴 수 있어요.')), { label: '번역' });
+        show(text, 'AI 번역이라 틀릴 수 있어요.');
       }),
       canSpeak() && !m.image && !m.file && !m.poll && !isOnce(m) && !m.deleted ? menuRow('읽어 주기', async () => { speak(m.body, guessLang(m.body)); box.close(); }) : null,
       m.image || m.file || m.poll || isOnce(m) ? null : menuRow('복사', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),

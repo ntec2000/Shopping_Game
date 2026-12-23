@@ -14,7 +14,7 @@ export function readInfo(raw: unknown): MyInfo {
 export function checkInfo(raw: unknown): MyInfo {
   const v = readInfo(raw), n = v.phone.replace(/\D/g, '').length;
   if (v.phone && (!/^\+?[\d\s()-]+$/.test(v.phone) || n < 8 || n > 15)) throw new KitError('invalid', '전화번호를 확인해 주세요.');
-  if (v.zip && !/^\d{5}$/.test(v.zip)) throw new KitError('invalid', '우편번호는 숫자 다섯 자리예요.');
+  if (v.zip && !/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/.test(v.zip)) throw new KitError('invalid', '우편번호를 확인해 주세요.'); // 해외 회원도 넣을 수 있게 영문·숫자 10자까지
   return v;
 }
 export const fullAddress = (v: MyInfo) => [v.addr, v.addr2].filter(Boolean).join(' ');

@@ -76,7 +76,7 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
   const old = readInfo(c.account.get(INFO)), prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, b = prof.birthday;
   const was = b?.y ? `${b.y}-${String(b.m).padStart(2, '0')}-${String(b.d).padStart(2, '0')}` : '';
   const inp = (value: string, maxlength: number, autocomplete: string, more = {}) => h('input', { class: 'inp', value, maxlength, autocomplete, ...more });
-  const name = inp(old.name, 40, 'name'), phone = inp(old.phone, 20, 'tel', { type: 'tel' }), zip = inp(old.zip, 5, 'postal-code', { inputmode: 'numeric' }), addr = inp(old.addr, 120, 'street-address'), addr2 = inp(old.addr2, 80, 'off');
+  const name = inp(old.name, 40, 'name'), phone = inp(old.phone, 20, 'tel', { type: 'tel' }), zip = inp(old.zip, 10, 'postal-code'), addr = inp(old.addr, 120, 'street-address'), addr2 = inp(old.addr2, 80, 'off');
   const birth = datePick('생년월일', was), bday = () => birth.value();
   const shown = !!readProfileExtra(c.account.get(PUBLIC_PROFILE)).birthday, show = check('친구에게 내 생일을 알릴게요 (선택). 나와 같은 대화방에 있는 사람만 월과 일을 볼 수 있고, 태어난 해는 보이지 않아요.'); show.box.checked = shown;
   const all = label === '저장' ? null : check('가입한 회원의 추천 친구에 나를 보이기 (선택). 사진과 이름만 보이고 전화번호는 보이지 않아요. 언제든 끌 수 있어요.');

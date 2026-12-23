@@ -16,7 +16,8 @@ test('선택 동의: 지금 판에서 시각이 적힌 것만 켜진 것이다',
 test('연락처와 주소: 틀린 번호는 막고, 이상한 값은 빈칸으로', () => {
   assert.deepEqual(readInfo({ name: 3, phone: null, extra: 'x' }), { name: '', phone: '', zip: '', addr: '', addr2: '' });
   assert.equal(checkInfo({ phone: ' +82 10-0000-0000 ' }).phone, '+82 10-0000-0000'); assert.equal(fullAddress(readInfo({ addr: '가로 1', addr2: '2층' })), '가로 1 2층');
-  for (const bad of [{ phone: '전화' }, { phone: '123' }, { phone: '0'.repeat(16) }, { zip: '1234' }, { zip: 'abcde' }]) assert.throws(() => checkInfo(bad));
+  for (const bad of [{ phone: '전화' }, { phone: '123' }, { phone: '0'.repeat(16) }, { zip: '1' }, { zip: '-1234' }, { zip: '우편' }]) assert.throws(() => checkInfo(bad));
+  for (const ok of ['04524', 'SW1A 1AA', '10001-1234', 'M5V 3L9']) assert.equal(checkInfo({ zip: ok }).zip, ok); // 해외 우편번호
 });
 test('만 14세는 생일 당일부터', () => {
   const now = new Date(2026, 11, 20, 9);
