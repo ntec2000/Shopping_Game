@@ -54,8 +54,10 @@ export const inkOn = (hex: string) => ((lum(hex) + 0.05) / 0.05 >= 1.05 / (lum(h
 /** 흰 바탕 위 글자로 써도 되는지(대비 4.5 이상). 안 되면 강조색 글자 대신 검정을 쓴다 */
 export const readableOnWhite = (hex: string) => 1.05 / (lum(hex) + 0.05) >= 4.5;
 export const readTheme = (): [string, string] => { try { const v = JSON.parse(localStorage.getItem('kkb-theme') ?? 'null') as unknown; if (Array.isArray(v) && HEX.test(String(v[0])) && HEX.test(String(v[1])) && lum(String(v[0])) >= 0.6) return [String(v[0]), String(v[1])]; } catch { /* 기본 */ } return ['', '']; };
-export function useTheme() {
-  const [bg, ac] = readTheme(), s = document.documentElement.style, keys = ['--theme-bg', '--lime', '--lime-press', '--on-lime', '--lime-ink', '--lime-wash'];
+export function useTheme() { const [bg, ac] = readTheme(); paintTheme(document.documentElement, bg, ac); }
+/** 한 요소에 테마 색을 칠한다. bg가 비면 기본색으로(칠한 것을 지운다). 견본 화면도 이것으로 칠해 앱 전체와 같게 보인다 */
+export function paintTheme(el: HTMLElement, bg: string, ac: string) {
+  const s = el.style, keys = ['--theme-bg', '--lime', '--lime-press', '--on-lime', '--lime-ink', '--lime-wash'];
   if (!bg) { keys.forEach((k) => s.removeProperty(k)); return; }
   s.setProperty('--theme-bg', bg); s.setProperty('--lime', ac); s.setProperty('--lime-press', `color-mix(in srgb, ${ac} 85%, #000)`); s.setProperty('--on-lime', inkOn(ac));
   s.setProperty('--lime-ink', readableOnWhite(ac) ? ac : '#101010'); s.setProperty('--lime-wash', `color-mix(in srgb, ${ac} 22%, #fff)`);

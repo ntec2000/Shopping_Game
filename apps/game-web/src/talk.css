@@ -349,3 +349,18 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .set-themes button[aria-pressed='true'] span { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
 .set-tgroup + .set-tgroup { margin-top: 4px; }
 .set-tgroup .set-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 묶음마다 6개라 3칸 두 줄로 */
+/* 테마 견본: 휴대폰 모양 세 화면을 옆으로 넘긴다. 색은 견본에 칠한 변수만 쓴다 */
+.ts { width: min(260px, 100%); margin: 0 auto 8px; border: 6px solid var(--deep); border-radius: 28px; overflow: hidden; background: var(--theme-bg, var(--bg)); }
+.ts-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .ts-track::-webkit-scrollbar { display: none; }
+.ts-screen { flex: 0 0 100%; display: grid; grid-template-rows: auto 1fr auto; height: 340px; scroll-snap-align: start; color: var(--ink); font-size: .75rem; }
+.ts-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--surface); border-bottom: 1px solid var(--line); } .ts-bar b { font-weight: 800; }
+.ts-pill { padding: 2px 8px; border-radius: 999px; background: var(--lime-wash); font-weight: 700; }
+.ts-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-height: 0; }
+.ts-body p { margin: 0; max-width: 78%; padding: 6px 10px; border-radius: 14px; } .ts-other { background: var(--surface); } .ts-mine { align-self: flex-end; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); }
+.ts-input { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--surface); color: var(--ink-3); }
+.ts-btn { padding: 5px 12px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-weight: 700; text-align: center; } .ts-btn--wide { margin-top: auto; padding: 8px; border-radius: 12px; }
+.ts-card { padding: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); } .ts-card--hero { display: grid; gap: 2px; background: var(--lime-wash); border-color: transparent; }
+.ts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ts-item { display: grid; gap: 2px; } .ts-item i { font-style: normal; font-size: 1.5rem; } .ts-item b { color: var(--lime-ink); }
+.ts-chip { align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.ts-tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 0; background: var(--surface); border-top: 1px solid var(--line); text-align: center; color: var(--ink-3); } .ts-tabs .is-on { color: var(--ink); font-weight: 800; }
+.set-decide { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
