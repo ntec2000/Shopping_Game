@@ -11672,6 +11672,7 @@ export const shopVi: Record<string, string> = {
   "끝난 뒤": "Sau khi kết thúc",
   "약 {0}": "Khoảng {0}",
   "끝난 뒤 어림수로 보여요": "Hiển thị số ước tính sau khi kết thúc",
+  "이번 달 기록은 다음 달에 보여요.": "Ghi chép tháng này sẽ hiển thị vào tháng sau.",
   "눈매": "Mắt",
   "배경 색 {n}": "Màu nền {n}",
   "작가 미상": "Không rõ tác giả",

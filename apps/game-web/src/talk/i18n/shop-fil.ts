@@ -11672,6 +11672,7 @@ export const shopFil: Record<string, string> = {
   "끝난 뒤": "Pagkatapos",
   "약 {0}": "Mga {0}",
   "끝난 뒤 어림수로 보여요": "Ipapakita bilang tantiyang bilang pagkatapos",
+  "이번 달 기록은 다음 달에 보여요.": "Lalabas sa susunod na buwan ang mga tala ngayong buwan.",
   "눈매": "Mata",
   "배경 색 {n}": "Kulay ng background {n}",
   "작가 미상": "Di-kilalang artist",

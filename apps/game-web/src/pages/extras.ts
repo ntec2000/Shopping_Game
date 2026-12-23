@@ -103,9 +103,10 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
 /** 친구 쇼핑 보상(스위치 referralcash): 기록만 보인다. 돈을 주는 길은 없다 */
 function cashBox(): HTMLElement {
   const box = h('div', {});
-  void api.raw<{ hold: number; due: number; pcts: Record<string, number>; months: { month: string; amount: number }[] }>('GET', '/v1/referral/cash').then((r) => {
+  void api.raw<{ hold: number; due: number; pcts: Record<string, number>; months: { month: string; amount: number }[]; thisMonth?: string }>('GET', '/v1/referral/cash').then((r) => {
     box.replaceChildren(sheet('rc-h', '친구 쇼핑 보상 (기록만)', null,
       h('p', { class: 'muted' }, tr('내가 추천한 친구가 쇼핑몰에서 사면 결제액(배송비 뺌)의 {0}%(첫째 자리)·{1}%(둘째 자리)를 적어 둬요. 환불되면 그만큼 빠져요. 아직 돈으로 받는 기능은 없어요.').replace('{0}', String(r.pcts[1] ?? 0)).replace('{1}', String(r.pcts[2] ?? 0))),
+      h('p', { class: 'muted' }, tr('이번 달 기록은 다음 달에 보여요.')),
       h('p', {}, tr('확정 {0}원 · 확인 중 {1}원').replace('{0}', fmtNum(r.due)).replace('{1}', fmtNum(r.hold))),
       r.months.length ? h('ul', { class: 'ml-lines' }, ...r.months.map((m) => h('li', {}, h('span', {}, m.month), h('b', { class: 'num' }, `${fmtNum(m.amount)}원`)))) : h('p', { class: 'muted' }, '아직 기록이 없어요.')));
   }, () => box.remove());

@@ -10836,6 +10836,7 @@ export const shopEn: Record<string, string> = {
   "끝난 뒤": "After it ends",
   "약 {0}": "About {0}",
   "끝난 뒤 어림수로 보여요": "Shown as a rough number after it ends",
+  "이번 달 기록은 다음 달에 보여요.": "This month's records appear next month.",
   "눈매": "Eyes",
   "배경 색 {n}": "Background color {n}",
   "작가 미상": "Unknown artist",
