@@ -28,3 +28,30 @@ test('아바타 스티커: 여러 장을 묶어도 차례와 크기가 맞고, �
   assert.deepEqual(list.filter((c) => c[0] === 'fcTL' || c[0] === 'fdAT').map((c) => c[1][3]), [0, 1, 2, 3, 4]); assert.deepEqual([...out.slice(-4)], [0xae, 0x42, 0x60, 0x82]); // IEND의 정해진 검사값
   assert.throws(() => apng([png(4), png(5)], 100)); for (const s of STICKERS) assert.ok(MOTION_KEYS.includes(s.key) && framesOf(s) >= 4 && framesOf(s) <= 14);
 });
+test('실사 몽타주: 고를 수 있는 그림이 빠짐없이 있다', async () => {
+  const { existsSync } = await import('node:fs'), P = await import('../src/talk/avatar-photo.ts'), { FACES } = await import('../src/talk/face-mix-data.ts'), has = (n: string) => assert.ok(existsSync(new URL(`../public/avatar-mix/${n}.webp`, import.meta.url)), n);
+  has('pick-glasses'); has('pick-lash'); for (const g of ['w', 'm'] as const) {
+    for (const k of ['face', 'brows', 'eyes', 'nose', 'mouth', 'hair', 'top', 'hat', 'people']) has(`pick-${g}-${k}`);
+    assert.equal(FACES[g].length, P.FACE_N); for (let i = 1; i <= P.FACE_N; i++) { has(`${g}${i}`); has(`${g}${i}b`); } P.PHOTO_TOP.forEach((_, i) => has(`${g}c${i}`)); P.PHOTO_HAIR[g].forEach((_, i) => i && has(`${g}h${i}`)); P.PHOTO_HAT[g].forEach((_, i) => i && has(`${g}t${i}`));
+    assert.equal(P.MIXES.filter((m) => m.man === (g === 'm')).length, 8);
+  }
+});
+test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으로', async () => {
+  const { blank, MIXES, safeMix } = await import('../src/talk/avatar-photo.ts');
+  for (const m of MIXES) assert.deepEqual(safeMix(JSON.parse(JSON.stringify(m))), m);
+  const m = { ...MIXES[9]!, moles: [1, 4], freckle: true, size: { jaw: -.5, eyeW: 1 } }; assert.deepEqual(safe({ photo: true, mix: m }).mix, m); assert.equal(safe({ photo: true }).photo, true); assert.equal(safe({}).photo, false);
+  assert.deepEqual(safeMix({ man: true, face: 99, eyes: -2, nose: 'x', moles: [77, 'a'], size: { jaw: 9, no: 1 } }), MIXES[8]); assert.deepEqual(safeMix(null), MIXES[0]);
+  for (const man of [true, false]) assert.deepEqual(safeMix(blank(man, 5)), blank(man, 5));
+});
+test('실사 몽타주: 셀카 비율과 같은 얼굴을 고른다', async () => {
+  const { FACES } = await import('../src/talk/face-mix-data.ts'), { likely } = await import('../src/talk/face-mix.ts');
+  FACES.w.forEach((f) => { const got = likely(f.shape, false); for (const [k, r] of [['eyes', 'eyeW'], ['nose', 'noseW'], ['mouth', 'mouthW'], ['face', 'jaw']] as const) assert.equal(FACES.w[got[k]]!.shape[r], f.shape[r]); });
+});
+test('이어 붙이기: 밑얼굴과의 차이만 옮기고 가장자리는 그대로 둔다', async () => {
+  const { add } = await import('../src/talk/face-mix.ts'), im = (c: number) => new Uint8ClampedArray(40 * 40 * 4).fill(c), under = im(200); add(under, im(90), im(150), 40, 40);
+  assert.equal(under[(20 * 40 + 20) * 4], 120); assert.equal(under[0], 200); assert.equal(under[(20 * 40 + 20) * 4 + 3], 200);
+});
+test('가상 인물 표시: 사진 주소만 받고 나머지는 버린다', async () => {
+  const { readLook } = await import('../src/talk/look-data.ts');
+  assert.equal(readLook({ virtual: 'mxc://a.com/x1' }).virtual, 'mxc://a.com/x1'); for (const v of [true, 'https://a.com/x', { of: 1 }, '']) assert.equal(readLook({ virtual: v }).virtual, undefined);
+});

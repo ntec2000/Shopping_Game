@@ -1,0 +1,40 @@
+/** 사진 같은 몽타주 아바타에서 고를 수 있는 것. 그림은 모두 가상 인물이다(출처: docs/아바타_자료_출처.md). 이어 붙이기는 face-mix.ts
+ * 저장된 값이 번호라서 순서를 바꾸지 않는다. 새 그림은 끝에 더한다 */
+export const FACE_N = 24;
+export const PHOTO_HAIR = { w: ['묶음 머리', '긴 생머리', '긴 웨이브', '앞머리 있는 생머리', '단발', '레이어드', 'C컬', '높은 포니테일', '낮은 묶음', '숏컷', '굵은 펌', '짧은 파마', '단발 웨이브', '반 묶음', '땋은 머리'], m: ['아주 짧은 머리', '댄디컷', '가르마', '올린 머리', '옆으로 내린 앞머리', '크롭컷', '곱슬 펌', '울프컷', '슬릭백', '옆 가르마', '긴 머리', '짧은 웨이브', '시스루 앞머리'] } as const;
+export const PHOTO_TOP = ['티셔츠', '니트', '셔츠', '정장', '청재킷', '한복', '운동복', '목폴라', '후드'] as const;
+export const PHOTO_GLASSES = ['없음', '얇은 금테', '검은 사각테', '투명 테', '갈색 뿔테', '은색 반테', '선글라스', '둥근 검은 테', '캐츠아이', '보잉 선글라스', '무테', '갈색 선글라스'] as const;
+export const PHOTO_HAT = { w: ['없음', '야구 모자', '버킷 모자', '비니', '베레모'], m: ['없음', '야구 모자', '버킷 모자', '비니'] } as const;
+export const TONES = ['#f5dac6', '#efcdb3', '#e3b897', '#d2a07b', '#b07c56', '#946748'] as const;
+export const HAIR_TONES = ['#17120f', '#3a251b', '#5b3a26', '#85592f', '#b98a4e', '#6f2a22', '#8b8784', '#4a5568'] as const;
+/** 점 자리: [기준 부위, 옆, 아래] (얼굴 너비의 반이 1). 주근깨는 따로 그린다 */
+export const MOLES = [['눈 밑 왼쪽', 'eyeR', -.08, .24], ['눈 밑 오른쪽', 'eyeL', .08, .24], ['코 옆', 'nose', .34, .1], ['입가 왼쪽', 'mouth', -.46, -.1], ['입가 오른쪽', 'mouth', .46, .12], ['볼', 'nose', -.62, .12], ['턱', 'mouth', .16, .42]] as const;
+export const LASHES = ['그대로', '자연스럽게', '길게', '풍성하게', '끝을 올려서', '아래까지', '눈꼬리 선만'] as const;
+/** 미는 막대(-1~1). 단계마다 필요한 것만 보여 준다 */
+export const SIZES = {
+  face: [['faceW', '얼굴 너비'], ['chinL', '턱 길이']], bone: [['bone', '광대뼈'], ['cheek', '볼살'], ['jaw', '턱 너비'], ['ear', '귀 크기']],
+  brows: [['browY', '눈썹 높이'], ['browGap', '눈썹 사이'], ['browTilt', '눈썹 기울기'], ['browH', '눈썹 굵기']], eyes: [['eyeW', '눈 너비'], ['eyeH', '눈 높이'], ['gap', '눈 사이'], ['eyeY', '눈 자리'], ['tilt', '눈꼬리']],
+  nose: [['noseW', '코 너비'], ['noseL', '코 길이'], ['noseY', '코 자리']], mouth: [['mouthW', '입 너비'], ['mouthH', '입술 두께'], ['mouthY', '입 높이']],
+} as const;
+export type Size = (typeof SIZES)[keyof typeof SIZES][number][0];
+export const PIECES = [['face', '얼굴형'], ['brows', '눈썹'], ['eyes', '눈매'], ['nose', '코'], ['mouth', '입']] as const;
+/** -1이면 아직 고르지 않음(얼굴형은 언제나 있다) */
+export type Piece = (typeof PIECES)[number][0];
+export interface Mix extends Record<Piece, number> { man: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }
+
+const mix = (man: boolean, [n, hair, hairC, top, glasses, hat, lash, back]: readonly number[]): Mix => ({ man, face: n!, eyes: n!, brows: n!, nose: n!, mouth: n!, lash: lash!, hair: hair!, hairC: hairC!, top: top!, glasses: glasses!, hat: hat!, tone: 1, back: back!, size: {}, moles: [], freckle: false });
+/** 시작 인물: 얼굴, 머리, 머리 색, 옷, 안경, 모자, 속눈썹, 바탕 */
+export const MIXES: readonly Mix[] = [
+  ...[[0, 2, 1, 1, 0, 0, 1, 8], [2, 3, 1, 4, 0, 0, 1, 1], [3, 4, 0, 3, 0, 0, 0, 9], [1, 5, 2, 8, 1, 0, 0, 0], [8, 1, 0, 5, 0, 0, 0, 3], [4, 6, 2, 2, 0, 0, 0, 4], [6, 12, 1, 7, 3, 0, 0, 5], [7, 11, 0, 1, 0, 0, 0, 2]].map((v) => mix(false, v)),
+  ...[[0, 1, 0, 1, 0, 0, 0, 8], [1, 3, 0, 3, 0, 0, 0, 9], [3, 6, 1, 8, 3, 0, 0, 3], [5, 2, 1, 2, 0, 0, 0, 5], [4, 9, 0, 4, 0, 0, 0, 0], [8, 4, 0, 5, 0, 0, 0, 6], [2, 9, 0, 7, 5, 0, 0, 4], [7, 11, 6, 2, 0, 0, 0, 2]].map((v) => mix(true, v)),
+];
+/** 얼굴형만 있는 밑얼굴. 여기서부터 하나씩 더한다 */
+export const blank = (man: boolean, face = 0): Mix => ({ ...mix(man, [face, 0, 0, 0, 0, 0, 0, 8]), eyes: -1, brows: -1, nose: -1, mouth: -1 });
+const RANGE = (man: boolean): Partial<Record<keyof Mix, number>> => ({ face: FACE_N, eyes: FACE_N, brows: FACE_N, nose: FACE_N, mouth: FACE_N, lash: LASHES.length, hair: PHOTO_HAIR[man ? 'm' : 'w'].length, hairC: HAIR_TONES.length, top: PHOTO_TOP.length, glasses: PHOTO_GLASSES.length, hat: PHOTO_HAT[man ? 'm' : 'w'].length, tone: TONES.length, back: 10 });
+/** 저장된 값이 깨졌거나 옛것이어도 멈추지 않게 */
+export function safeMix(x: unknown): Mix {
+  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, man = r.man === true, out = structuredClone(MIXES[man ? 8 : 0]!) as Mix & Record<string, unknown>, z = (r.size && typeof r.size === 'object' ? r.size : {}) as Record<string, unknown>;
+  for (const [k, n] of Object.entries(RANGE(man))) { const v = r[k]; if (Number.isInteger(v) && (v as number) >= (k === 'eyes' || k === 'brows' || k === 'nose' || k === 'mouth' ? -1 : 0) && (v as number) < n) out[k] = v; }
+  for (const [k] of Object.values(SIZES).flat()) { const v = z[k]; if (typeof v === 'number' && v >= -1 && v <= 1 && v) out.size[k] = v; }
+  out.moles = Array.isArray(r.moles) ? MOLES.map((_, i) => i).filter((i) => (r.moles as unknown[]).includes(i)) : []; out.freckle = r.freckle === true; return out;
+}

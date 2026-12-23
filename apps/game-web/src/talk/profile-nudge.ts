@@ -15,7 +15,7 @@ const later = (c: MatrixClient) => { try { localStorage.setItem(key(c), String(D
 
 export function openProfileAsk(c: MatrixClient) {
   later(c);
-  const save = async (jpeg: Blob) => { await (await import('./profile-home.ts')).changePhoto(c, jpeg); m.close(); toast('프로필 사진을 넣었어요.'); dispatchEvent(new Event('kkb-talk')); };
+  const save = async (jpeg: Blob, virtual = false) => { await (await import('./profile-home.ts')).changePhoto(c, jpeg, virtual); m.close(); toast('프로필 사진을 넣었어요.'); dispatchEvent(new Event('kkb-talk')); };
   const file = (camera: boolean) => { const f = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, ...(camera && { capture: 'user' }) });
     f.onchange = () => { const x = f.files?.[0]; f.value = ''; if (x) void shrink(x).then((u) => save(jpegBlob(u))).catch((e: unknown) => toast(message(e), 'err')); }; return f; };
   const cam = file(true), album = file(false), btn = (label: string, cls: string, run: () => void) => h('button', { class: `btn btn--block ${cls}`, type: 'button', onclick: run }, label);
