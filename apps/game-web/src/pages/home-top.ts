@@ -110,14 +110,16 @@ function shopTop(): HTMLElement {
   const fill = async () => {
     const [near, items] = await Promise.all([Promise.all([import('./shops.ts'), import('../talk/session.ts')]).then(([s, t]) => t.client ? s.homeShops(t.client) : null).catch(() => null), goods]);
     if (near?.banners.length) set(ban, h('div', { class: 'd-ban', role: 'group', 'aria-label': '오늘의 동네 특가' }, ...near.banners));
-    const list = [...near?.cards ?? [], ...items].slice(0, 8); set(grid, ...list); dealsHead.hidden = grid.hidden = !list.length; // 비어 있으면 제목째 숨긴다
+    const list = [...near?.cards ?? [], ...items].slice(0, 8); set(grid, ...list); grid.classList.toggle('is-one', list.length === 1); dealsHead.hidden = grid.hidden = !list.length; // 비어 있으면 제목째 숨긴다
   };
   void fill();
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
   find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
   const dealsHead = h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more); dealsHead.hidden = grid.hidden = true;
+  // 가게가 아직 없으면 판매자센터 대신 쉬운 단계를 바로 연다
+  const openEasy = async (e: Event) => { e.preventDefault(); const c = (await import('../talk/session.ts').catch(() => null))?.client, { myShops } = await import('./shops.ts'); if (!c || myShops(c).length) { location.hash = '#/shop-center'; return; } try { await (await import('./shop-open.ts')).openShopEasy(c); } catch (err) { const { toast } = await import('../ui/dom.ts'); toast(err instanceof Error ? err.message : String(err), 'err'); location.hash = '#/shop-center'; } };
   // 순서: 내 가게 알리기(+게임 바로가기 하나) → 판매자 광고 → 인기 상품 → 동네 매장 → 쇼핑몰 → … → 게임은 맨 아래
-  const lead = h('div', { class: 'd-lead' }, h('a', { class: 'd-lead__main', href: '#/shop-center' }, icStore(), h('span', {}, h('b', {}, '내 가게 알리기'), h('small', {}, '사업자가 아니어도 누구나 무료로 올려요'))), routeOn('#/play') ? h('a', { class: 'd-lead__game', href: '#/play' }, icPlayBig(), h('b', {}, '게임')) : null);
+  const lead = h('div', { class: 'd-lead' }, h('a', { class: 'd-lead__main', href: '#/shop-center', onclick: (e: Event) => void openEasy(e) }, icStore(), h('span', {}, h('b', {}, '내 가게 알리기'), h('small', {}, '사업자가 아니어도 누구나 무료로 올려요'))), routeOn('#/play') ? h('a', { class: 'd-lead__game', href: '#/play' }, icPlayBig(), h('b', {}, '게임')) : null);
   return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), find, lead, ban, dealsHead, grid, storeGallery(), mallGallery(), adVideoCard(), favCard(), h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
     h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기')),
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
@@ -136,7 +138,7 @@ function storeGallery(): HTMLElement {
   const grid = h('div', { class: 'sg-grid' }), box = h('section', { class: 'sg', 'aria-labelledby': 'sg-store', hidden: true }, h('div', { class: 'd-h' }, h('h2', { id: 'sg-store' }, '동네 매장'), h('a', { href: '#/stores' }, '모두 보기')), grid);
   void loadStores().then(({ stores }) => {
     const day = stores.length ? Math.floor(Date.now() / 86_400_000) % stores.length : 0, list = [...stores.slice(day), ...stores.slice(0, day)].slice(0, 6);
-    set(grid, ...list.map((s) => { const it = s.items.find((i) => i.img) ?? s.items[0]; return h('a', { class: 'sg-card', href: `#/store/${encodeURIComponent(s.id)}` }, h('span', { class: 'sg-pic' }, it ? productArt(it, s.hue) : null), h('b', {}, raw(s.name)), h('small', {}, raw(s.slogan || s.type))); }));
+    grid.classList.toggle('is-one', list.length === 1); set(grid, ...list.map((s) => { const it = s.items.find((i) => i.img) ?? s.items[0]; return h('a', { class: 'sg-card', href: `#/store/${encodeURIComponent(s.id)}` }, h('span', { class: 'sg-pic' }, it ? productArt(it, s.hue) : null), h('b', {}, raw(s.name)), h('small', {}, raw(s.slogan || s.type))); }));
     box.hidden = !list.length;
   }).catch(() => {});
   return box;
@@ -147,7 +149,7 @@ function mallGallery(): HTMLElement {
   if (!routeOn('#/mall')) return box;
   void Promise.all([import('../mall/api.ts'), import('../mall/view.ts'), import('../mall/product.ts')]).then(async ([{ mall }, { photoSrc }, { priceOf }]) => {
     const front = await mall.front(), list = front.products.filter((p) => p.photos[0]).slice(0, 9);
-    set(grid, ...list.map((p) => h('a', { class: 'sg-card', href: `#/mall/i/${encodeURIComponent(p.id)}` }, h('span', { class: 'sg-pic' }, h('img', { src: photoSrc(p.photos[0]!), alt: '', loading: 'lazy', decoding: 'async' })), h('b', {}, raw(p.name)), h('small', { class: 'num' }, `${priceOf(p, front.now).toLocaleString('ko-KR')}원`))));
+    grid.classList.toggle('is-one', list.length === 1); set(grid, ...list.map((p) => h('a', { class: 'sg-card', href: `#/mall/i/${encodeURIComponent(p.id)}` }, h('span', { class: 'sg-pic' }, h('img', { src: photoSrc(p.photos[0]!), alt: '', loading: 'lazy', decoding: 'async' })), h('b', {}, raw(p.name)), h('small', { class: 'num' }, `${priceOf(p, front.now).toLocaleString('ko-KR')}원`))));
     box.hidden = !list.length;
   }).catch(() => {});
   return box;

@@ -11,6 +11,8 @@ import { spanOf } from './trip.ts';
 export const SHOP = 'com.kkakkabatalk.shop', SHOP_IN = 'com.kkakkabatalk.shop_in', SHOP_DEAL = 'com.kkakkabatalk.shop_deal', SHOP_REVIEW = 'com.kkakkabatalk.shop_review', SHOP_DONE = 'com.kkakkabatalk.shop_done', SHOP_GIFT = 'com.kkakkabatalk.shop_gift', ORDER = 'com.kkakkabatalk.order';
 export const CATS = { food: '음식', truck: '푸드트럭', market: '전통시장', move: '이사·인테리어', repair: '수리·청소', sport: '운동·수업', home: '부동산', beauty: '미용', car: '렌터카', stay: '숙소', etc: '그 밖' } as const;
 export type Cat = keyof typeof CATS;
+/** 재능 서비스(여러 개 고름). 사람을 뽑는 구인은 넣지 않는다 */
+export const SVC = ['심부름', '청소', '티켓 대행', '짐 옮기기', '설치·조립', '장보기 대행', '반려동물 돌봄', '과외·레슨', '줄 서기 대행', '집 수리', '사진 촬영', '통역·번역'] as const;
 const MIN = 60_000, DAY = 86_400_000, MAX_WON = 1_000_000_000;
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => v && typeof v === 'object' && !Array.isArray(v) ? v as Raw : {};
@@ -77,7 +79,7 @@ export type Way = 'pickup' | 'visit' | 'delivery';
 /** 배달·택배: 최소 주문 금액과 배달팁. 배달은 가게가 직접 한다 */
 export interface Dlv { min: number; tip: number }
 const readDlv = (v: unknown): Dlv | null => { const d = obj(v); return int(d.min, 0, MAX_WON) && int(d.tip, 0, 1_000_000) ? { min: d.min, tip: d.tip } : null; };
-export interface Shop { cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; quiet?: Quiet; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true; /** 주문 서버의 가게 번호 */ sid?: string }
+export interface Shop { /** 재능 서비스 */ svc?: string[]; /** 짧은 소개 영상 */ intro?: { url: string; thumb: string }; cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; quiet?: Quiet; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true; /** 주문 서버의 가게 번호 */ sid?: string }
 
 const pics = (v: unknown, n: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, n);
 function readMore(s: Raw): Pick<Shop, 'auto' | 'stop' | 'pro' | 'rates' | 'autoq' | 'quiet'> {
@@ -85,11 +87,16 @@ function readMore(s: Raw): Pick<Shop, 'auto' | 'stop' | 'pro' | 'rates' | 'autoq
   return { ...(s.auto === true && { auto: true as const }), ...(txt(t.place, 60) && int(t.from, 1, 8e15) && int(t.until, t.from, t.from + DAY) && { stop: { place: txt(t.place, 60), from: t.from, until: t.until } }), ...(int(p.years, 0, 70) && { pro: { years: p.years, works: pics(p.works, 8), certs: pics(p.certs, 3) } }), ...(rates.length && { rates }), ...(s.autoq === true && rates.length && { autoq: true as const }), ...(/^[a-f0-9-]{36}$/.test(txt(s.sid, 40)) && { sid: s.sid as string }), ...(readQuiet(s.quiet) && { quiet: readQuiet(s.quiet)! }) };
 }
 const readSteps = (d: Raw): Step[] => { const out: Step[] = []; let goal = Number(d.goal), now = Number(d.now); for (const s of (Array.isArray(d.steps) ? d.steps : []).slice(0, 2).map(obj)) { if (!goal || !int(s.goal, goal + 1, 500) || !int(s.now, 0, now - 1)) break; out.push({ goal: s.goal, now: s.now }); goal = s.goal; now = s.now; } return out; };
+const MXC = /^mxc:\/\/[\w.:-]+\/[\w-]+$/;
+function readEasy(s: Raw): Pick<Shop, 'svc' | 'intro'> {
+  const svc = (Array.isArray(s.svc) ? s.svc : []).filter((x): x is string => (SVC as readonly unknown[]).includes(x)).slice(0, SVC.length), v = obj(s.intro);
+  return { ...(svc.length && { svc: [...new Set(svc)] }), ...(typeof v.url === 'string' && MXC.test(v.url) && typeof v.thumb === 'string' && MXC.test(v.thumb) && { intro: { url: v.url, thumb: v.thumb } }) };
+}
 /** 받은 가게 정보를 믿지 않고 다시 고른다 */
 export function readShop(v: unknown): Shop | null {
   const s = obj(v); if (typeof s.cat !== 'string' || !Object.hasOwn(CATS, s.cat)) return null;
   const list = (x: unknown, n: number) => (Array.isArray(x) ? x : []).slice(0, n).map(obj);
-  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 2) ? s.biz : '', time: readHours(s.time), seller: readSeller(s.seller), ...readMore(s),
+  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 3) || isBiz(s.biz, 2) ? s.biz : '', ...readEasy(s), time: readHours(s.time), seller: readSeller(s.seller), ...readMore(s),
     goods: list(s.goods, MAX_GOODS).map((g): Goods => { const biz = isBiz(g.biz, 3) ? g.biz : '', only = shopOnly(biz); return { name: txt(g.name, 40), price: g.price as number, was: int(g.was, 1, MAX_WON) && g.was > Number(g.price) ? g.was : 0, left: int(g.left, 0, 99_999) ? g.left : -1, st: pick(SALE, g.st, 'on'), kind: only && g.kind === 'parcel' ? 'booking' : pick(KINDS, g.kind, 'delivery'), biz, desc: txt(g.desc, 70), gift: only || (g.gift !== 'parcel' && g.gift !== 'voucher') ? '' : g.gift, say: txt(g.say, 60), ...(canDep(String(g.kind)) && !g.house && int(g.dep, 100, Number(g.price)) && { dep: g.dep }), ...(g.kind === 'car' && readIns(g.ins).length && { ins: readIns(g.ins) }), ...(g.kind === 'booking' && s.cat === 'home' && readHouse(g.house) && { house: readHouse(g.house)! }) }; }).filter((g) => g.name && int(g.price, 0, MAX_WON)),
     faq: list(s.faq, 10).map((f) => ({ q: txt(f.q, 40), a: txt(f.a, 300) })).filter((f) => f.q && f.a),
     deals: list(s.deals, 10).filter((d) => okId(d.id) && txt(d.title, 40) && int(d.was, 1, MAX_WON) && int(d.now, 0, d.was as number) && int(d.until, 0, 8e15) && int(d.left, 0, 9999) && int(d.goal, 0, 500))

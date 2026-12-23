@@ -5,7 +5,7 @@ import { openModal } from './modal.ts';
 import type { CardRef } from './rich.ts';
 
 type Row = { id: string; name: string; sub?: string };
-const TABS: [CardRef['t'], string][] = [['shop', '매장'], ['item', '상품'], ['event', '행사'], ['song', '음악']];
+const ALL: [CardRef['t'], string][] = [['shop', '매장'], ['item', '상품'], ['event', '행사'], ['song', '음악']];
 
 async function rows(t: CardRef['t']): Promise<Row[]> {
   if (t === 'song') { const { SONGS } = await import('./songs.ts'); return Object.entries(SONGS).map(([id, s]) => ({ id, name: s.n, sub: s.by })); }
@@ -14,7 +14,9 @@ async function rows(t: CardRef['t']): Promise<Row[]> {
   const { api } = await import('../api/index.ts'); return (await api.events({})).items.map((e) => ({ id: e.id, name: e.title, sub: e.place }));
 }
 
-export function pickCard(): Promise<CardRef | null> {
+/** only: 고를 수 있는 종류(상품 설명은 매장·상품만, 서버가 그 밖은 뺀다) */
+export function pickCard(only: readonly CardRef['t'][] = ['shop', 'item', 'event', 'song']): Promise<CardRef | null> {
+  const TABS = ALL.filter(([t]) => only.includes(t));
   return new Promise((done) => {
     let tab: CardRef['t'] = 'shop', all: Row[] = [], picked: CardRef | null = null;
     const q = h('input', { type: 'search', 'aria-label': '이름으로 찾기', placeholder: '이름으로 찾기' }) as HTMLInputElement;

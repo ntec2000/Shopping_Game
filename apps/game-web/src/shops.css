@@ -94,3 +94,16 @@
 .qd-card { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
 .sh-quiet { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: .9rem; }
 .sh-quiet.is-live { background: var(--lime); color: var(--on-lime); border-color: transparent; }
+/* 가게 열기 쉬운 단계: 큰 글자, 한 화면에 하나 */
+.so .so-bar { width: 100%; height: 8px; accent-color: var(--ink); }
+.so-step { display: grid; gap: 12px; margin-top: 12px; } .so-q { margin: 4px 0 0; font-size: 1.375rem; font-weight: 700; line-height: 1.35; }
+.so-big { min-height: 56px; font-size: 1.125rem; }
+.so-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.so-pick { min-height: 56px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.so-pick.is-on { background: var(--lime); border-color: var(--ink); }
+.so-pick:focus-visible, .so-nav .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.so-photo { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 14px; background: var(--surface-2); color: var(--ink-3); overflow: hidden; } .so-photo img { width: 100%; height: 100%; object-fit: cover; }
+.so-nav { display: flex; gap: 8px; margin-top: 8px; } .so-nav .btn { flex: 1; min-height: 52px; font-size: 1.0625rem; }
+.sh-svc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; } .sh-svc li { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: .875rem; }
+.sd { display: grid; gap: 10px; margin: 12px 0; } .sd h2 { margin: 0; } .sd p { margin: 0; }
+.sd-agree { display: flex; align-items: center; gap: 10px; min-height: 44px; } .sd-agree input { width: 22px; height: 22px; accent-color: var(--ink); }

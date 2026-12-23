@@ -34,7 +34,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['shopdoc-ticket', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -58,6 +58,7 @@ final class Admins
             if ($two === 'need' && $do !== 'tp-issue') return [403, self::err('NEED_CODE', '인증 앱의 여섯 자리 숫자를 적어 주세요.')]; // 임시 번호는 어차피 새 숫자를 받는다
             // 스위치(requireTwoStep)를 켜면 2단계 인증을 안 켠 관리자는 관리 화면(2단계 인증 켜기)만 본다. 지금 관리자가 갇히지 않게 처음에는 꺼 둔다
             if ($two === 'off' && ($this->cfg['requireTwoStep'] ?? false) === true && $do !== 'list') return [403, self::err('NEED_TWO_STEP', '먼저 2단계 인증을 켜 주세요. 관리자 화면 위에서 켤 수 있어요.')];
+            if ($do === 'shopdoc-ticket') return $this->shopDocTicket($q, $me, $two, $now);
             if ($do === 'tp-log') return $role === 'owner' ? [200, ['log' => TempPass::recent($this->cfg['dir'])]] : [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
             if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok']];
             if ($do === 'status') return $this->status($now);
@@ -165,6 +166,23 @@ final class Admins
     }
 
     /** 현황: 톡 서버가 아는 숫자에 최근 7일 가입, 오늘 쓴 사람, AI 사용, 신고 처리 상태를 더한다 */
+    /**
+     * 사업자등록증 서명표: 이 관리자, 이 사진 하나, 할 일 하나(보기·확인·지우기), 60초. 쇼핑 서버가 같은 비밀값(talkAdmin.secret)으로 확인하고 한 번만 받는다.
+     * 2단계 인증을 켜고 이번 로그인에서 숫자를 맞힌 관리자만 받는다.
+     */
+    private function shopDocTicket(array $q, string $me, string $two, int $now): array
+    {
+        if ($two !== 'ok') return [403, self::err($two === 'off' ? 'NEED_TWO_STEP' : 'NEED_CODE', $two === 'off' ? '등록증을 보려면 먼저 2단계 인증을 켜 주세요.' : '인증 앱의 여섯 자리 숫자를 적어 주세요.')];
+        $secret = (string) ($this->cfg['talkAdmin']['secret'] ?? '');
+        if (strlen($secret) < 32) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
+        $doc = $q['doc'] ?? null;
+        if (!is_string($doc) || preg_match('/^[a-f0-9]{32}$/D', $doc) !== 1) return [422, self::err('BAD_DOC', '등록증 번호를 확인해 주세요')];
+        $act = $q['act'] ?? 'view'; // 할 일까지 묶어 보기 표로 지우지 못하게
+        if (!in_array($act, ['view', 'check', 'remove'], true)) return [422, self::err('BAD_ACT', '할 일을 확인해 주세요')];
+        $payload = rtrim(strtr(base64_encode((string) json_encode(['a' => $me, 'd' => $doc, 'w' => $act, 'e' => $now + 60, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '=');
+        return [200, ['ticket' => $payload . '.' . hash_hmac('sha256', "shopdoc-ticket\n" . $payload, $secret)]];
+    }
+
     private function status(int $now): array
     {
         $r = $this->talk(['action' => 'status']);

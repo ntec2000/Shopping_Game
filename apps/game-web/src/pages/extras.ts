@@ -4,7 +4,7 @@ import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
-import { fmtNum, h, toast, locale } from '../ui/dom.ts';
+import { fmtNum, h, toast, locale, tr } from '../ui/dom.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import type { Act } from '../talk/earn-data.ts';
 import { play } from '../ui/sfx.ts';
@@ -160,20 +160,29 @@ export const walletPage = () => page('쿠폰 지갑', async (el) => {
 export const inboxPage = () => page('알림함', async (el) => {
   const day = kstDay(Date.now());
   const opt = <T,>(on: boolean, p: () => Promise<T>) => (on ? p().catch(() => null) : Promise.resolve(null));
-  const [sum, ms, farm, raffle, st] = await Promise.all([api.summary(), opt(featureOn('missions'), () => api.missions()), opt(featureOn('fun'), () => api.farm()),
+  // 쇼핑 서버가 안 되어도 톡 알림은 보이게: 할 일만 비운다
+  const [sum, ms, farm, raffle, st] = await Promise.all([api.summary().catch(() => null), opt(featureOn('missions'), () => api.missions()), opt(featureOn('fun'), () => api.farm()),
     opt(featureOn('fun'), () => api.raffle()), opt(featureOn('stamps'), () => api.stamps())]);
   const hs = loadHealth(), hd = hs.days[day];
   const items: [string, string, string][] = [];
-  if (featureOn('attendance') && !sum.attendance.todayClaimed) items.push(['📅', '오늘 출석 체크를 아직 안 했어요', '#/']);
+  if (sum && featureOn('attendance') && !sum.attendance.todayClaimed) items.push(['📅', '오늘 출석 체크를 아직 안 했어요', '#/']);
   if (ms && !ms.claimed) items.push(['🎯', `오늘의 미션 ${ms.missions.filter((m) => m.done).length}/3 · 다 하면 +${ms.bonus}P`, '#/missions']);
   if (farm && (farm.lastDay !== day || farm.activityReady > 0)) items.push(['🌱', farm.lastDay !== day ? '텃밭 물방울을 받을 수 있어요' : `활동 물방울 ${farm.activityReady}개가 기다려요`, '#/farm']);
   if (raffle && !raffle.claimedToday && raffle.tickets < raffle.cap) items.push(['🎟️', '오늘 응모권을 받을 수 있어요', '#/raffle']);
   if (st && !st.stampedToday) items.push(['⭐', '오늘 단골 스탬프를 찍을 수 있어요', '#/stamps']);
   if (featureOn('health') && (!hd || doneCount(hd, hs.goals) < 3)) items.push(['💧', '건강 체크 3개를 하면 보상을 받아요', '#/health']);
   if (featureOn('live')) items.push(['⏰', '실시간 경매는 15분마다 열려요', '#/live']);
-  if (featureOn('favorites')) for (const a of (await api.raw<Favorites>('GET', '/v1/favorites').catch(() => null))?.alerts.slice(0, 5) ?? []) items.push(['🔔', a.text, `#/store/${encodeURIComponent(a.ref)}`]);
-  el.replaceChildren(
-    sheet('ib-h', '오늘 할 일', h('span', { class: 'muted num' }, `${items.length}개`),
-      h('ul', { class: 'ib-list' }, ...items.map(([i, t, href]) => h('li', {}, h('a', { href }, h('span', { 'aria-hidden': 'true' }, i), h('span', {}, t), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›')))))),
-    h('p', { class: 'notice' }, '알림함은 이 화면을 열 때 기기에서 바로 계산해요. 푸시 알림은 앱 연동 후 후보예요.'));
+  if (sum && featureOn('favorites')) for (const a of (await api.raw<Favorites>('GET', '/v1/favorites').catch(() => null))?.alerts.slice(0, 5) ?? []) items.push(['🔔', a.text, `#/store/${encodeURIComponent(a.ref)}`]);
+  const todo = sheet('ib-h', '오늘 할 일', h('span', { class: 'muted num' }, `${items.length}개`),
+      h('ul', { class: 'ib-list' }, ...items.map(([i, t, href]) => h('li', {}, h('a', { href }, h('span', { 'aria-hidden': 'true' }, i), h('span', {}, t), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›'))))));
+  const c = TALK ? (await import('../talk/session.ts').catch(() => null))?.client : null;
+  if (!c) { el.replaceChildren(todo); return; }
+  // 알림 센터: 알림(댓글·1촌 신청·방명록·문의·메시지) | 대화(안 읽은 대화) | 오늘 할 일. 모두 이 기기에서 만든다
+  const [{ alertsView, ago }, { adTop }, { roomHref, avatar }, { isChat }] = await Promise.all([import('../talk/alerts.ts'), import('../ui/ads.ts'), import('../talk/session.ts'), import('../talk/matrix.ts')]);
+  const body = h('div', {}); let tab = 'al';
+  const chats = () => { const me = c.session.userId, list = [...c.rooms.values()].filter((r) => !r.invite && isChat(r) && r.unread > 0).sort((a, b) => (b.msgs.at(-1)?.ts ?? 0) - (a.msgs.at(-1)?.ts ?? 0));
+    return list.length ? h('ul', { class: 'al-list' }, ...list.map((r) => { const last = r.msgs.at(-1), who = last && last.sender !== me ? r.members[last.sender]?.name ?? '' : ''; return h('li', { class: 'al-row is-new' }, h('a', { href: roomHref(r.id) }, h('span', { class: 'al-face', 'aria-hidden': 'true' }, avatar(r.title || who, undefined, last?.sender)), h('span', { class: 'al-main' }, h('span', { class: 'al-top' }, h('span', { class: 'al-kind' }, tr('{0}개').replace('{0}', String(r.unread))), h('b', {}, r.title || who), h('small', {}, last ? ago(last.ts) : '')), h('span', { class: 'al-text' }, who ? tr('{0}님의 새 메시지').replace('{0}', () => who) : '')))); })) : h('div', { class: 'al-empty' }, h('b', {}, '읽지 않은 대화가 없어요.'), h('p', {}, '새 메시지가 오면 여기에 보여요.')); };
+  const show = () => { body.replaceChildren(tab === 'al' ? alertsView(c, (n) => { const a = adTop(n); a.classList.add('al-adbox'); return a; }, (name, id) => avatar(name, undefined, id)) : tab === 'chat' ? chats() : todo); for (const b of tabs.children) (b as HTMLElement).dataset.t === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); };
+  const tabs = h('nav', { class: 'tabpills al-tabs', 'aria-label': '알림함' }, ...([['al', '알림'], ['chat', '대화'], ['todo', '오늘 할 일']] as const).map(([v, t]) => h('button', { type: 'button', 'data-t': v, onclick: () => { tab = v; show(); } }, t)));
+  el.replaceChildren(tabs, body); show();
 });

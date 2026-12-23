@@ -158,6 +158,30 @@ export function talkAdminPage(): Page {
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
     };
+    /**
+     * 사업자등록증(쇼핑 서버 스위치 shopdocs). 볼 때마다 톡 서버가 2단계 인증을 확인하고 60초 서명표를 주고, 쇼핑 서버가 그 표를 한 번만 받는다.
+     * 사진은 이 칸에만 잠깐 띄우고 닫으면 지운다. 꺼져 있거나 쇼핑 서버가 없으면 칸을 숨긴다
+     */
+    const docBox = () => {
+      const box = h('div', { hidden: true }), shown = h('div', {}), day = (ms: number) => new Date(ms).toLocaleDateString();
+      // 보기·확인·지우기마다 톡 서버가 2단계 인증을 확인하고 그 일 하나에만 쓰는 60초 표를 준다
+      const tk = (doc: string, act: 'view' | 'check' | 'remove') => ask<{ ticket: string }>(c, { do: 'shopdoc-ticket', doc, act }).then((x) => x.ticket);
+      const load = async () => {
+        const r = await api.raw<{ items: { id: string; shop: string; createdMs: number; checked: boolean; expiresMs: number }[]; retention: { checkedDays: number; uncheckedDays: number } }>('GET', '/v1/mall/review/shop-docs');
+        const see = (id: string, shop: string) => actBtn('보기', 'btn--ghost btn--sm', async () => {
+          try { const ticket = await tk(id, 'view'); const v = await api.raw<{ mime: string; data: string }>('POST', `/v1/mall/review/shop-docs/${id}/view`, { ticket });
+            set(shown, h('figure', { class: 'adm-doc' }, h('img', { src: `data:${v.mime};base64,${v.data}`, alt: tr(`${shop} 사업자등록증`) }), actBtn('닫기', 'btn--ghost btn--sm', async () => { set(shown); })));
+          } catch (e) { toast(e instanceof NeedCode ? tr('위에서 2단계 인증 숫자를 먼저 넣어 주세요.') : e instanceof Error ? e.message : String(e), 'err'); } });
+        const act = (id: string, path: 'check' | 'remove', label: string, msg: string) => actBtn(label, 'btn--ghost btn--sm', async () => {
+          try { await api.raw('POST', `/v1/mall/review/shop-docs/${id}/${path}`, { ticket: await tk(id, path) }); toast(tr(msg)); set(shown); await load(); }
+          catch (e) { toast(e instanceof NeedCode ? tr('위에서 2단계 인증 숫자를 먼저 넣어 주세요.') : e instanceof Error ? e.message : String(e), 'err'); } });
+        set(box, sheet('사업자등록증', note(tr('확인한 날부터 {0}일, 확인하지 않으면 올린 날부터 {1}일 뒤 저절로 지워져요. 볼 때마다 2단계 인증을 확인하고 기록에 남아요.').replace('{0}', String(r.retention.checkedDays)).replace('{1}', String(r.retention.uncheckedDays))),
+          r.items.length ? h('ul', { class: 'gd-devices' }, ...r.items.map((x) => h('li', { class: 'adm-row' }, h('b', {}, raw(x.shop)), h('small', {}, `${x.checked ? tr('확인함') : tr('확인 기다림')} · ${tr('올린 날')} ${day(x.createdMs)} · ${tr('지울 날')} ${day(x.expiresMs)}`),
+            h('span', { class: 'adm-acts' }, see(x.id, x.shop), x.checked ? null : act(x.id, 'check', '확인함', '확인했어요.'), act(x.id, 'remove', '지우기', '지웠어요.'))))) : note('올라온 등록증이 없어요.'), shown));
+        box.hidden = false;
+      };
+      void load().catch(() => {}); return box;
+    };
     /** 쇼핑몰 입점 심사. 쇼핑 서버가 아직 없으면 칸을 숨긴다. rev: 본 내용 그대로일 때만 승인된다 */
     const mallBox = () => {
       const box = h('div', { hidden: true }), order = { PENDING: 0, REJECTED: 1, APPROVED: 2 }, STATE = { PENDING: ['확인 대기', 'wait'], APPROVED: ['승인', 'ok'], REJECTED: ['보류', 'stop'] } as const;
@@ -201,7 +225,7 @@ export function talkAdminPage(): Page {
       void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
         await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const why = state === 'hold' ? prompt(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 되고, 단골과의 대화와 받은 주문은 그대로예요. 사장님에게 보여 줄 이유를 적어 주세요.')) : ''; if (why === null) return; await ask(c, { do: 'shop', room: s.room, state, why: why.slice(0, 200) }); toast('가게 상태를 바꿨어요.'); await again(); });
         set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null, featureOn('shoporders') ? actBtn('선물 상품', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.')),
-          mallBox(), orderBox());
+          mallBox(), docBox(), orderBox());
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
     };
