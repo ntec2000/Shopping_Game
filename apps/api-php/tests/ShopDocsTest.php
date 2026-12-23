@@ -21,7 +21,7 @@ $d = new ShopDocs($db, $cfg);
 $mall = new Mall($db, $cfg, new Stores($db, $cfg)); $boss = 'dddddddd-0000-4000-8000-00000000d0c4'; $bossMx = '@docboss:test.invalid';
 $admins = sys_get_temp_dir() . '/kg-docs-admins-' . getmypid() . '.json'; file_put_contents($admins, json_encode(['owner' => $bossMx, 'admins' => (object) []])); $mall->adminsFile = $admins;
 ShopDocs::$ticketSecret = str_repeat('s', 40);
-$ticket = function (string $doc, string $who = '@docboss:test.invalid', int $ttl = 60, ?string $secret = null) { $p = rtrim(strtr(base64_encode(json_encode(['a' => $who, 'd' => $doc, 'e' => time() + $ttl, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '=');
+$ticket = function (string $doc, string $who = '@docboss:test.invalid', int $ttl = 60, ?string $secret = null, string $w = 'view') { $p = rtrim(strtr(base64_encode(json_encode(['a' => $who, 'd' => $doc, 'w' => $w, 'e' => time() + $ttl, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '=');
     return $p . '.' . hash_hmac('sha256', "shopdoc-ticket\n" . $p, $secret ?? ShopDocs::$ticketSecret); };
 $view = fn (string $id, ?string $t = null) => $d->adminView($boss, $mall, $id, $t ?? $ticket($id));
 try {
@@ -55,10 +55,11 @@ try {
     $db->run('UPDATE kg_shop_docs SET id = ?, file = ? WHERE id = ?', [$copy, "$copy.bin", $up['id']]);
     $check($code(fn () => $view($copy)) === 'NOT_FOUND', '파일을 다른 번호로 바꿔 끼우면 못 풂');
     $db->run('UPDATE kg_shop_docs SET id = ?, file = ? WHERE id = ?', [$up['id'], "{$up['id']}.bin", $copy]); @unlink("$tmp/$copy.bin");
-    $c = $d->adminCheck($boss, $mall, $up['id']);
+    $check($code(fn () => $d->adminCheck($boss, $mall, $up['id'], null)) === 'TICKET_REQUIRED' && $code(fn () => $d->adminCheck($boss, $mall, $up['id'], $ticket($up['id']))) === 'TICKET_REQUIRED', '확인도 서명표가 있어야 하고, 보기 표로는 못 함');
+    $c = $d->adminCheck($boss, $mall, $up['id'], $ticket($up['id'], w: 'check'));
     $check(abs($c['expiresMs'] - ($db->nowMs() + 30 * 86_400_000)) < 60_000 && $d->mine($owner, $shop)['doc']['checked'], '확인하면 그날부터 30일');
     $db->run('UPDATE kg_shop_docs SET checked_ms = checked_ms - 86400000 * 5, expires_ms = expires_ms - 86400000 * 5 WHERE id = ?', [$up['id']]);
-    $check($d->adminCheck($boss, $mall, $up['id'])['expiresMs'] === $c['expiresMs'] - 5 * 86_400_000, '다시 눌러도 늘지 않음(처음 확인한 날 기준)');
+    $check($d->adminCheck($boss, $mall, $up['id'], $ticket($up['id'], w: 'check'))['expiresMs'] === $c['expiresMs'] - 5 * 86_400_000, '다시 눌러도 늘지 않음(처음 확인한 날 기준)');
     $up2 = $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true]);
     $check(!is_file("$tmp/{$up['id']}.bin") && is_file("$tmp/{$up2['id']}.bin") && (int) $db->one('SELECT COUNT(*) n FROM kg_shop_docs WHERE shop_id = ?', [$shop])['n'] === 1, '새로 올리면 옛 파일 지움, 한 장만');
     $db->run('UPDATE kg_shop_docs SET expires_ms = ? WHERE id = ?', [$db->nowMs() - 1, $up2['id']]);
@@ -73,6 +74,20 @@ try {
     $check($code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true])) === 'OK' && $code(fn () => $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true])) === 'RATE_LIMITED', '하루 5번까지 (잘못된 사진도 셈)');
     $check(ShopDocs::open(str_repeat('a', 32), 'x', 'y', ShopDocs::seal(str_repeat('a', 32), 'x', 'z', 'hi')) === null && ShopDocs::open(str_repeat('a', 32), 'x', 'y', ShopDocs::seal(str_repeat('a', 32), 'x', 'y', 'hi')) === 'hi', '가게 번호가 다르면 못 풂');
     $check(isset(\Kkb\Services\Withdraw::WIPE['kg_shop_docs']), '탈퇴하면 줄 지움');
+    $db->run("DELETE FROM kg_rate_limits WHERE user_id LIKE 'sd:%'"); // 하루 5번 한도를 다 쓴 뒤라 비운다
+    $up4 = $d->upload($owner, ['shopId' => $shop, 'photo' => $jpeg, 'consent' => true]);
+    $check($code(fn () => $d->adminRemove($boss, $mall, $up4['id'], $ticket($up4['id'], w: 'check'))) === 'TICKET_REQUIRED' && $d->adminRemove($boss, $mall, $up4['id'], $ticket($up4['id'], w: 'remove'))['ok'] && !is_file("$tmp/{$up4['id']}.bin"), '지우기는 지우기 표로만');
+    // 세로로 찍은 사진(방향 6): 400x300으로 저장돼 있어도 300x400으로 세워 저장
+    $tall = imagecreatetruecolor(400, 300); ob_start(); imagejpeg($tall); $plain = (string) ob_get_clean();
+    $tiff = "MM\0\x2A\0\0\0\x08\0\x01" . "\x01\x12\0\x03\0\0\0\x01\0\x06\0\0" . "\0\0\0\0";
+    $exif = "\xFF\xE1" . pack('n', strlen($tiff) + 8) . "Exif\0\0" . $tiff;
+    $rot = "\xFF\xD8" . $exif . substr($plain, 2);
+    $out = @getimagesizefromstring(ShopDocs::clean($rot));
+    $check(ShopDocs::orientation($rot) === 6 && ShopDocs::orientation($plain) === 1 && $out[0] === 300 && $out[1] === 400, '방향 정보대로 세워 저장');
+    $check($code(fn () => ShopDocs::image(base64_encode(substr($plain, 0, (int) (strlen($plain) * 0.7))))) === 'BAD_PHOTO' && $code(fn () => ShopDocs::image(base64_encode($plain))) === 'OK', '뒤가 잘린 사진은 다시 올려 달라고 함');
+    $db->run("INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES ('tk:old-ticket-row-for-test-00000000', FROM_UNIXTIME(UNIX_TIMESTAMP() - 3 * 86400), 1)");
+    @unlink("$tmp/.sweep"); $d->sweep(true);
+    $check(!$db->one("SELECT 1 FROM kg_rate_limits WHERE user_id = 'tk:old-ticket-row-for-test-00000000'"), '하루 지난 서명표 기록은 정리');
 } finally {
     $db->run('DELETE FROM kg_shop_docs WHERE shop_id = ?', [$shop]);
     $db->run('DELETE FROM kg_talk_shops WHERE id = ?', [$shop]);

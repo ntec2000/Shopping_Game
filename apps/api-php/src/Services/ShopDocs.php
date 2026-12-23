@@ -92,7 +92,7 @@ final class ShopDocs
     public function adminView(string $uid, Mall $mall, string $id, mixed $ticket): array
     {
         $me = $mall->admin($uid);
-        if (!$this->ticketOk($ticket, $me, $id)) { $this->audit($me, 'shopdoc.view', '', false); throw new ApiError(403, 'TICKET_REQUIRED', '2단계 인증을 다시 확인해 주세요'); }
+        if (!$this->ticketOk($ticket, $me, $id, 'view')) { $this->audit($me, 'shopdoc.view', '', false); throw new ApiError(403, 'TICKET_REQUIRED', '2단계 인증을 다시 확인해 주세요'); }
         $this->limit('sv:' . substr(hash('sha256', $me), 0, 33), self::DAY_VIEWS, '오늘 볼 수 있는 등록증 수(100)를 넘었어요');
         $row = $this->live('SELECT id, shop_id, file, expires_ms FROM kg_shop_docs WHERE id = ?', [$id]) ?? throw ApiError::notFound();
         $raw = @file_get_contents(self::folder() . '/' . $row['file']);
@@ -104,9 +104,10 @@ final class ShopDocs
     }
 
     /** 확인함: 처음 한 번만 그날부터 30일. 다시 눌러도 늘거나 줄지 않는다 */
-    public function adminCheck(string $uid, Mall $mall, string $id): array
+    public function adminCheck(string $uid, Mall $mall, string $id, mixed $ticket): array
     {
         $me = $mall->admin($uid);
+        if (!$this->ticketOk($ticket, $me, $id, 'check')) { $this->audit($me, 'shopdoc.check', '', false); throw new ApiError(403, 'TICKET_REQUIRED', '2단계 인증을 다시 확인해 주세요'); }
         $row = $this->live('SELECT id, shop_id, checked_ms, expires_ms FROM kg_shop_docs WHERE id = ?', [$id]) ?? throw ApiError::notFound();
         $exp = (int) $row['expires_ms'];
         if ($row['checked_ms'] === null) { $now = $this->db->nowMs(); $exp = $now + $this->days()['checkedDays'] * 86_400_000; $this->db->run('UPDATE kg_shop_docs SET checked_ms = ?, expires_ms = ? WHERE id = ? AND checked_ms IS NULL', [$now, $exp, $id]); }
@@ -114,9 +115,10 @@ final class ShopDocs
         return ['expiresMs' => $exp];
     }
 
-    public function adminRemove(string $uid, Mall $mall, string $id): array
+    public function adminRemove(string $uid, Mall $mall, string $id, mixed $ticket): array
     {
         $me = $mall->admin($uid);
+        if (!$this->ticketOk($ticket, $me, $id, 'remove')) { $this->audit($me, 'shopdoc.remove', '', false); throw new ApiError(403, 'TICKET_REQUIRED', '2단계 인증을 다시 확인해 주세요'); }
         $row = $this->db->one('SELECT shop_id, file FROM kg_shop_docs WHERE id = ?', [$id]) ?? throw ApiError::notFound();
         $this->db->run('DELETE FROM kg_shop_docs WHERE id = ?', [$id]);
         self::unlink([$row['file']]);
@@ -124,15 +126,15 @@ final class ShopDocs
         return ['ok' => true];
     }
 
-    /** 서명표: base64url(JSON{a,d,e,n}).hex(HMAC-SHA256("shopdoc-ticket\n"+앞부분, 톡 관리 비밀값)). 번호(n)는 한 번만 받는다 */
-    private function ticketOk(mixed $ticket, string $me, string $id): bool
+    /** 서명표: base64url(JSON{a,d,w(view|check|remove),e,n}).hex(HMAC-SHA256("shopdoc-ticket\n"+앞부분, 톡 관리 비밀값)). 번호(n)는 한 번만 받는다 */
+    private function ticketOk(mixed $ticket, string $me, string $id, string $act): bool
     {
         if (strlen(self::$ticketSecret) < 32 || !is_string($ticket) || strlen($ticket) > 1024 || preg_match('/^([A-Za-z0-9_-]+)\.([a-f0-9]{64})$/D', $ticket, $m) !== 1) return false;
         if (!hash_equals(hash_hmac('sha256', "shopdoc-ticket\n" . $m[1], self::$ticketSecret), $m[2])) return false;
         $t = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = intdiv($this->db->nowMs(), 1000);
-        if (!is_array($t) || ($t['a'] ?? null) !== $me || ($t['d'] ?? null) !== $id || !is_int($t['e'] ?? null) || $t['e'] < $now || $t['e'] > $now + 60 || !is_string($t['n'] ?? null) || preg_match('/^[a-f0-9]{32}$/D', $t['n']) !== 1) return false;
-        // 한 번만: 같은 번호는 같은 줄이라 두 번째는 들어가지 않는다
-        return $this->db->run("INSERT IGNORE INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, '2000-01-01 00:00:00', 1)", ['tk:' . substr(hash('sha256', $t['n']), 0, 33)])->rowCount() === 1;
+        if (!is_array($t) || ($t['a'] ?? null) !== $me || ($t['d'] ?? null) !== $id || ($t['w'] ?? null) !== $act || !is_int($t['e'] ?? null) || $t['e'] < $now || $t['e'] > $now + 60 || !is_string($t['n'] ?? null) || preg_match('/^[a-f0-9]{32}$/D', $t['n']) !== 1) return false;
+        // 한 번만: 같은 표는 번호와 끝 시각이 같아 같은 줄이 되므로 두 번째는 들어가지 않는다(시각은 하루 지난 줄을 지우는 데 쓴다)
+        return $this->db->run("INSERT IGNORE INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, FROM_UNIXTIME(?), 1)", ['tk:' . substr(hash('sha256', $t['n']), 0, 33), $t['e']])->rowCount() === 1;
     }
 
     /** 기록: 누가(톡 관리자 아이디), 언제, 어느 가게. 사진과 회원 정보는 남기지 않는다 */
@@ -157,6 +159,8 @@ final class ShopDocs
                 if (is_file($path) && !@unlink($path)) { error_log('[kg-api] shop-doc delete failed ' . $r['id']); continue; }
                 $this->db->run('DELETE FROM kg_shop_docs WHERE id = ?', [$r['id']]); $n++;
             }
+            // 받은 서명표 번호: 표는 60초면 끝나므로 하루 지난 줄은 지워도 다시 쓸 수 없다
+            $this->db->run("DELETE FROM kg_rate_limits WHERE user_id LIKE 'tk:%' AND window_start < FROM_UNIXTIME(UNIX_TIMESTAMP() - 86400) LIMIT 500");
             // 고아 파일과 쓰다 만 .tmp: 하루가 지난 것만, 지운 수로 20개까지 (정상 사진이 많아도 끝까지 본다)
             $keep = array_flip(array_column($this->db->all('SELECT file FROM kg_shop_docs'), 'file'));
             foreach (glob($dir . '/*.bin*') ?: [] as $path) {
@@ -204,7 +208,42 @@ final class ShopDocs
         $size = $kind !== '' ? @getimagesizefromstring($bytes) : false;
         if (!$size || $size[0] < 100 || $size[1] < 100) throw ApiError::badRequest('BAD_PHOTO', 'JPG, PNG, WEBP 사진만 올릴 수 있어요');
         if ($size[0] * $size[1] > self::MAX_PIXELS) throw ApiError::badRequest('BAD_PHOTO', '사진이 너무 커요. 줄여서 다시 올려 주세요');
+        if (!self::whole($bytes, $kind)) throw ApiError::badRequest('BAD_PHOTO', '사진이 덜 올라왔어요. 다시 올려 주세요');
         return [$bytes, $kind];
+    }
+
+    /** 끝까지 있는 파일인지: JPEG는 끝 표시(FFD9), PNG는 IEND, WEBP는 머리에 적힌 길이 */
+    private static function whole(string $b, string $kind): bool
+    {
+        return match ($kind) {
+            'jpeg' => str_ends_with(rtrim($b, "\0"), "\xFF\xD9"),
+            'png' => str_contains(substr($b, -12), 'IEND'),
+            'webp' => (unpack('V', substr($b, 4, 4))[1] ?? 0) + 8 === strlen($b),
+            default => false,
+        };
+    }
+
+    /** JPEG의 방향 값(1~8). EXIF 확장이 없는 서버도 있어 머리만 직접 읽는다. 없거나 이상하면 1 */
+    public static function orientation(string $b): int
+    {
+        $i = 2; $n = strlen($b);
+        while ($i + 4 <= $n && $b[$i] === "\xFF") {
+            $m = ord($b[$i + 1]); $len = unpack('n', substr($b, $i + 2, 2))[1];
+            if ($m === 0xDA || $len < 2) break;
+            if ($m === 0xE1 && substr($b, $i + 4, 6) === "Exif\0\0") {
+                $t = substr($b, $i + 10, $len - 8); $le = substr($t, 0, 2) === 'II'; $u16 = $le ? 'v' : 'n'; $u32 = $le ? 'V' : 'N';
+                if (strlen($t) < 8) return 1;
+                $ifd = unpack($u32, substr($t, 4, 4))[1]; if ($ifd + 2 > strlen($t)) return 1;
+                $cnt = unpack($u16, substr($t, $ifd, 2))[1];
+                for ($k = 0; $k < min($cnt, 64); $k++) {
+                    $e = $ifd + 2 + $k * 12; if ($e + 12 > strlen($t)) break;
+                    if (unpack($u16, substr($t, $e, 2))[1] === 0x0112) { $v = unpack($u16, substr($t, $e + 8, 2))[1]; return $v >= 1 && $v <= 8 ? $v : 1; }
+                }
+                return 1;
+            }
+            $i += 2 + $len;
+        }
+        return 1;
     }
 
     /** 그림만 남기고 부가 정보(EXIF·위치 등)를 떼려고 JPEG로 다시 저장한다. 픽셀 수는 image()가 먼저 막았다 */
@@ -212,6 +251,10 @@ final class ShopDocs
     {
         $im = @imagecreatefromstring($bytes);
         if (!$im) throw ApiError::badRequest('BAD_PHOTO', '사진을 다시 골라 주세요');
+        // 찍은 방향대로 세운다(다시 저장하면 방향 값이 사라지므로). 5·7은 대각선 뒤집기
+        $o = str_starts_with($bytes, "\xFF\xD8") ? self::orientation($bytes) : 1;
+        if (in_array($o, [5, 6], true)) $im = imagerotate($im, -90, 0); elseif (in_array($o, [7, 8], true)) $im = imagerotate($im, 90, 0); elseif ($o === 3) $im = imagerotate($im, 180, 0);
+        if (in_array($o, [2, 5, 7], true)) imageflip($im, IMG_FLIP_HORIZONTAL); elseif ($o === 4) imageflip($im, IMG_FLIP_VERTICAL);
         ob_start(); imagejpeg($im, null, 90); imagedestroy($im); $out = (string) ob_get_clean();
         if ($out === '' || strlen($out) > self::MAX_BYTES * 2) throw ApiError::badRequest('BAD_PHOTO', '사진이 너무 커요. 줄여서 다시 올려 주세요');
         return $out;
