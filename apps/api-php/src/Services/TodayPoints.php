@@ -112,7 +112,9 @@ final class TodayPoints
                 }
                 $this->db->run('UPDATE kg_today_points_days SET generated=1 WHERE day=?', [$day]);
             }
-            return ['day'=>$day, 'resetAt'=>$reset, 'rows'=>self::rows($this->db->all('SELECT id,points,hot FROM kg_today_points WHERE day=? ORDER BY id', [$day]))];
+            // 실제로 0P인 카지노형 게임(그리고 오늘의 게임을 켰을 때 홀덤)은 목록에 보이지 않게 뺀다
+            $zero = fn (array $r) => str_starts_with($r['id'], 'game:') && (in_array(substr($r['id'], 5), self::CASINO, true) || (substr($r['id'], 5) === 'holdem' && $this->games()));
+            return ['day'=>$day, 'resetAt'=>$reset, 'rows'=>array_values(array_filter(self::rows($this->db->all('SELECT id,points,hot FROM kg_today_points WHERE day=? ORDER BY id', [$day])), fn ($r) => !$zero($r)))];
         });
     }
 

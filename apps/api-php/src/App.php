@@ -601,14 +601,17 @@ final class App
             // 잠금을 기다리는 동안 합쳐진 옛 계정의 요청은 새 목표 기록을 남기지 못한다.
             if (str_starts_with($req->path, '/v1/goals/') || rtrim($req->path, '/') === '/v1/activity') $this->auth->userId($req);
             $row = $this->db->one('SELECT request_hash, status_code, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
+            $isPost = $req->method === 'POST' && rtrim($req->path, '/') === '/v1/posts'; // 글은 번호만 남기고, 같은 요청이 다시 오면 지금 글을 읽어 돌려준다(지운 글은 404)
             if ($row) {
                 if (!hash_equals($row['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+                if ($isPost) return [200, (new Services\RichContent($this->db))->read((string) (json_decode($row['response_json'], true)['id'] ?? ''))];
                 return [(int) $row['status_code'], json_decode($row['response_json'], true)];
             }
             $result = $fn();
             // A duplicate issue must not recover a bearer code from storage.
             $ticket=preg_match('#^/v1/shop-orders/[0-9]+/code/?$#D',$req->path);
-            $stored=$ticket?['code'=>'REISSUE_REQUIRED','message'=>'새 요청으로 다시 발급하세요.']:$result;
+            $stored=$ticket?['code'=>'REISSUE_REQUIRED','message'=>'새 요청으로 다시 발급하세요.']:($isPost?['id'=>$result['id']]:$result);
+            if ($isPost) $this->db->run("DELETE FROM kg_idempotency WHERE user_id = ? AND route LIKE 'POST #^/v1/posts$%' AND created_at < NOW(3) - INTERVAL 3 DAY", [$uid]); // 며칠 지난 글 기록은 지운다
             $created = true;
             $this->db->run('INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, ?, ?)',
                 [$uid, $key, substr($route, 0, 100), $hash, $ticket?409:200, json_encode($stored, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);

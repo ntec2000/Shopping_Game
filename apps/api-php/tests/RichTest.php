@@ -29,4 +29,15 @@ $o=$s->create('a',['paragraphs'=>$sample]);
 check9($s->read($o['id'])==$o);
 bad9(404,fn()=>$s->remove('b',$o['id']));
 $s->remove('a',$o['id']);bad9(404,fn()=>$s->read($o['id']));
+// 카드 이름은 서버가 정한다(보낸 이름 '삼성 공식몰'은 버림), 없는 매장은 거절, 안 보이는 글자·방향 글자는 거절
+$named=new RichContent($db,fn($id)=>$id==='s01'?'골목 카페':null);
+$o2=$named->create('c',['paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'shop','id'=>'s01','name'=>'삼성 공식몰'],'runs'=>[['text'=>'x']]]]]);
+check9($o2['paragraphs'][0]['card']['name']==='골목 카페' && $o2['paragraphs'][0]['runs'][0]['text']==='매장: 골목 카페');
+bad9(422,fn()=>$named->create('c',['paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'shop','id'=>'s99','name'=>'a'],'runs'=>[['text'=>'x']]]]]));
+foreach(["a\u{202E}b","a\u{200B}b"] as $nm) bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>['t'=>'event','id'=>'e1','name'=>$nm],'runs'=>[['text'=>'x']]]]));
+bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>['t'=>'song','id'=>'Q-01!','name'=>'a'],'runs'=>[['text'=>'x']]]]));
+// 하루 한도: 이름 잠금 안에서 세므로 넘지 않는다 (새로 만든 시험 DB라 이 회원 글은 처음엔 없다)
+$n=0;
+for($i=0;$i<RichContent::PER_DAY+3;$i++){ try{$s->create('lim',['paragraphs'=>$sample]);$n++;}catch(ApiError $e){check9($e->status===429);} }
+check9($n===RichContent::PER_DAY);
 echo "Rich OK\n";

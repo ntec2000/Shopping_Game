@@ -329,7 +329,7 @@ final class Mall
         // 스위치가 꺼진 기능의 칸은 받지 않는다(많이 살 때 할인, 장소별 재고)
         if (!$this->cfg->get('features.bulkprice')) unset($b['bulk']);
         if (!$this->cfg->get('features.placestock')) unset($b['places'], $b['hold']);
-        $p = MallRules::product($b); $page = MallRules::page($b['page'] ?? []); $status = in_array($b['status'] ?? null, ['open', 'hidden'], true) ? $b['status'] : 'draft';
+        $p = MallRules::product($b); $page = (new RichContent($this->db))->pageNames(MallRules::page($b['page'] ?? [])); $status = in_array($b['status'] ?? null, ['open', 'hidden'], true) ? $b['status'] : 'draft';
         if ($status === 'open') MallRules::checkOpen($p, $page);
         $save = function () use ($uid, $b, $p, $page, $status) {
             $shop = $this->own($uid, true) ?? throw ApiError::conflict('NO_SHOP', '가게를 먼저 만들어 주세요.'); $id = $b['id'] ?? '';
@@ -369,7 +369,7 @@ final class Mall
                 'draft'=>$item['draft_page']===null?null:json_decode($item['draft_page'],true)];
         }
         if (count($body)===1 && is_array($body['draft']??null) && array_is_list($body['draft'])) {
-            $draft=MallRules::page($body['draft']);
+            $draft=(new RichContent($this->db))->pageNames(MallRules::page($body['draft']));
             $this->db->run('UPDATE kg_mall_items SET draft_page=? WHERE id=?',[self::json($draft),$id]);
             return compact('draft');
         }
