@@ -7,7 +7,14 @@ import { canTranslateHere, translateHere } from '../talk/device-translate.ts';
 export const RICH = 'com.kkakkabatalk.rich';
 /** 꾸밈이 하나라도 있는지. 없으면 그냥 글로 보낸다 */
 export const styled = (ps: readonly Para[]) => ps.some((p) => p.align !== 'left' || p.kind !== 'p' || p.lh || p.drop || p.runs.some((r) => Object.keys(r).length > 1));
-export interface Run { text: string; bold?: true; italic?: true; underline?: true; strike?: true; script?: 'sup' | 'sub'; size?: number; color?: string; highlight?: string; link?: string }
+/** 글 꾸미기 글꼴 (글 안에서만. 파일은 public/post-fonts, 쓰는 글자만 받는다) */
+export const FONTS = [['gowun', '고운돋움'], ['myeongjo', '나눔명조'], ['jua', '주아'], ['pen', '나눔손글씨 펜']] as const;
+export type Font = typeof FONTS[number][0];
+const isFont = (v: unknown): v is Font => FONTS.some(([k]) => k === v);
+let fontCss: HTMLLinkElement | null = null;
+/** 글꼴을 쓰는 글이 보일 때 한 번만 글꼴 목록을 붙인다 */
+export const loadPostFonts = () => { if (fontCss || typeof document === 'undefined') return; fontCss = h('link', { rel: 'stylesheet', href: `${import.meta.env?.BASE_URL ?? '/'}post-fonts/fonts.css` }) as HTMLLinkElement; document.head.append(fontCss); };
+export interface Run { font?: Font; text: string; bold?: true; italic?: true; underline?: true; strike?: true; script?: 'sup' | 'sub'; size?: number; color?: string; highlight?: string; link?: string }
 /** h 제목, code 소스 코드(보여 주기만), hr 구분선, table 표(rows), math 수식(글자로). runs에는 늘 읽을 수 있는 글을 함께 둔다(옛 앱·다른 앱용) */
 export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math' | 'card'; runs: Run[]; lh?: 1 | 2 | 3; deco?: 1 | 2 | 3; drop?: true; rows?: string[][]; card?: CardRef }
 /** 우리 앱 카드: 매장·상품·행사·음악. 누르면 정해진 화면으로만 간다 */
@@ -32,7 +39,7 @@ export function readRich(v: unknown): Para[] {
       const text = (r.text as string).slice(0, Math.max(0, left)); left -= text.length; const link = https(r.link);
       return { text, ...(r.bold === true && { bold: true as const }), ...(r.italic === true && { italic: true as const }), ...(r.underline === true && { underline: true as const }),
         ...(r.strike === true && { strike: true as const }), ...((r.script === 'sup' || r.script === 'sub') && { script: r.script as 'sup' | 'sub' }),
-        ...(Number.isInteger(r.size) && (r.size as number) >= 10 && (r.size as number) <= 48 && { size: r.size as number }), ...(typeof r.color === 'string' && HEX.test(r.color) && { color: r.color }),
+        ...(Number.isInteger(r.size) && (r.size as number) >= 10 && (r.size as number) <= 48 && { size: r.size as number }), ...(isFont(r.font) && { font: r.font }), ...(typeof r.color === 'string' && HEX.test(r.color) && { color: r.color }),
         ...(typeof r.highlight === 'string' && HEX.test(r.highlight) && r.highlight.toLowerCase() !== '#ffffff' && { highlight: r.highlight }), ...(link && { link }) };
     }).filter((r) => r.text),
   })).filter((p) => p.runs.length && (p.kind !== 'card' || p.card));
@@ -45,6 +52,7 @@ const runNode = (r: Run, onLink?: (e: Event, href: string, shown: string) => voi
   el.textContent = r.text; const s = el.style;
   if (r.bold) s.fontWeight = '700'; if (r.italic) s.fontStyle = 'italic'; s.textDecorationLine = [r.underline && 'underline', r.strike && 'line-through'].filter(Boolean).join(' ');
   if (r.script) { s.verticalAlign = r.script === 'sup' ? 'super' : 'sub'; s.fontSize = '.75em'; }
+  if (r.font) { el.classList.add(`pf-${r.font}`); loadPostFonts(); }
   if (r.size) s.fontSize = `${r.size}px`; if (r.color) s.color = r.color; if (r.highlight) s.backgroundColor = r.highlight;
   return el;
 };
@@ -81,7 +89,8 @@ export function readEditor(root: HTMLElement): Para[] {
         const size = Math.round(parseFloat(s.fontSize)), color = hex(s.color), bg = hex(s.backgroundColor), link = a?.getAttribute('href') ?? undefined;
         let deco = ''; for (let x: HTMLElement | null = el; x && x !== root; x = x.parentElement) deco += ` ${x.style?.textDecorationLine ?? ''} ${x.style?.textDecoration ?? ''}`; // 밑줄·취소선은 물려받지 않아 위로 올라가며 본다
         const script = s.verticalAlign === 'super' ? 'sup' : s.verticalAlign === 'sub' ? 'sub' : undefined;
-        runs.push(readRich([{ runs: [{ text: t, bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: (!a && s.textDecorationLine.includes('underline')) || deco.includes('underline') || undefined, strike: s.textDecorationLine.includes('line-through') || deco.includes('line-through') || undefined, script, size: !script && !el.closest('h1,h2,h3,h4,h5,h6') && size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor && !a ? color : undefined, /* 링크의 기본 파란색·밑줄은 꾸밈이 아니다 */ highlight: MARKS.includes(bg) ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
+        const pf = /\bpf-(gowun|myeongjo|jua|pen|none)\b/.exec(String(el.closest('[class*="pf-"]')?.className ?? ''))?.[1];
+        runs.push(readRich([{ runs: [{ text: t, ...(pf && pf !== 'none' && { font: pf }), bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: (!a && s.textDecorationLine.includes('underline')) || deco.includes('underline') || undefined, strike: s.textDecorationLine.includes('line-through') || deco.includes('line-through') || undefined, script, size: !script && !el.closest('h1,h2,h3,h4,h5,h6') && size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor && !a ? color : undefined, /* 링크의 기본 파란색·밑줄은 꾸밈이 아니다 */ highlight: MARKS.includes(bg) ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
       if (n.nodeName === 'BR') { runs.push({ text: '\n' }); return; } n.childNodes.forEach(walk);
     };
     (Array.isArray(nodes) ? nodes : [nodes]).forEach(walk); if (runs.length) out.push({ align, kind, runs, ...more });
@@ -114,7 +123,7 @@ export function readEditor(root: HTMLElement): Para[] {
 /* 도구 막대 아이콘 (선 하나 두께로 통일) */
 const I: Record<string, string[]> = {
   undo: ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'], redo: ['M15 14l5-5-5-5', 'M20 9H10a6 6 0 0 0 0 12h3'],
-  size: ['M4 18L9 6l5 12', 'M6 14h6', 'M15 18l3-7 3 7', 'M16 16h4'], bold: ['M7 5h6a3.5 3.5 0 0 1 0 7H7z', 'M7 12h7a3.5 3.5 0 0 1 0 7H7z'],
+  font: ['M5 19h4', 'M7 19L12 5l5 14', 'M15 19h4', 'M9.5 13h5'], size: ['M4 18L9 6l5 12', 'M6 14h6', 'M15 18l3-7 3 7', 'M16 16h4'], bold: ['M7 5h6a3.5 3.5 0 0 1 0 7H7z', 'M7 12h7a3.5 3.5 0 0 1 0 7H7z'],
   italic: ['M10 5h8', 'M6 19h8', 'M14 5l-4 14'], underline: ['M7 4v7a5 5 0 0 0 10 0V4', 'M5 20h14'],
   color: ['M5 20L12 4l7 16', 'M8 14h8'], mark: ['M4 20h8', 'M14 4l6 6-8 8H8v-4z'],
   left: ['M4 6h16', 'M4 10h10', 'M4 14h16', 'M4 18h10'], center: ['M4 6h16', 'M7 10h10', 'M4 14h16', 'M7 18h10'], right: ['M4 6h16', 'M10 10h10', 'M4 14h16', 'M10 18h10'],
@@ -143,17 +152,18 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
   // 누르는 크기 44px, 아이콘만 있는 단추는 이름을 읽어 준다. 누를 때 쓰는 칸의 선택이 풀리지 않게 mousedown을 막는다
   const b = (ic: string, aria: string, run: () => void, cls = '') => h('button', { type: 'button', class: `rich-tool ${cls}`.trim(), 'aria-label': aria, title: aria, onmousedown: (e: Event) => e.preventDefault(), onclick: run }, icon(ic));
   // 글자 모양은 고른 부분을 span으로 감싸 직접 정한다(서식 명령은 브라우저마다 결과가 달라서). 커서만 있으면 이어 쓸 빈 칸을 만든다
-  const wrap = (set: (s: CSSStyleDeclaration, at: HTMLElement) => void) => {
+  const wrap = (set: (s: CSSStyleDeclaration, at: HTMLElement, span: HTMLElement) => void) => {
     const sel = getSelection(); if (!sel?.rangeCount || !area.contains(sel.anchorNode)) { area.focus(); return; }
     const range = sel.getRangeAt(0), at = (range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer as HTMLElement) ?? area, span = h('span', {});
     if (range.collapsed) span.textContent = '\u200b'; else span.append(range.extractContents());
-    set(span.style, at); range.insertNode(span); sel.removeAllRanges(); const r = document.createRange(); r.selectNodeContents(span); if (span.textContent === '\u200b') r.collapse(false); sel.addRange(r);
+    set(span.style, at, span); range.insertNode(span); sel.removeAllRanges(); const r = document.createRange(); r.selectNodeContents(span); if (span.textContent === '\u200b') r.collapse(false); sel.addRange(r);
   };
   // 색·크기·이모티콘은 막대 아래 한 줄을 열어 고른다
   const sub = h('div', { class: 'rich-sub', hidden: true }); let open = '';
   const pane = (key: string, items: HTMLElement[]) => () => { if (open === key) { sub.hidden = true; open = ''; return; } open = key; set(sub, ...items); sub.hidden = false; };
   const chip = (label: string, aria: string, run: () => void, bg = '') => { const x = h('button', { type: 'button', class: 'rich-chip', 'aria-label': aria, onmousedown: (e: Event) => e.preventDefault(), onclick: () => { run(); sub.hidden = true; open = ''; } }, label); if (bg) x.style.background = bg; return x; };
   const sizes = SIZES.map(([n, px]) => chip(n, `글자 ${n}`, () => wrap((st) => { st.fontSize = `${px}px`; })));
+  const fonts = [chip('기본', '기본 글꼴', () => wrap((_, __, sp) => { sp.className = 'pf-none'; })), ...FONTS.map(([k, n]) => { const x = chip(n, `글꼴 ${n}`, () => { loadPostFonts(); wrap((_, __, sp) => { sp.className = `pf-${k}`; }); }); x.classList.add(`pf-${k}`); return x; })];
   const colors = COLORS.map((c) => chip('', `글자 색 ${c}`, () => wrap((st) => { st.color = c; }), c)), marks = MARKS.map((c) => chip('', `형광펜 ${c}`, () => wrap((st) => { st.backgroundColor = c; }), c));
   const emojis = EMOJI.map((e) => chip(e, e, () => { area.focus(); document.execCommand('insertText', false, e); }));
   // 지금 커서가 있는 문단(쓰는 칸 바로 아래 요소). 글자만 있으면 문단으로 감싼다
@@ -187,7 +197,7 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
     ...(opts.media?.file ? [x(b('file', '파일', opts.media.file))] : []), ...(opts.media?.review ? [x(b('review', '내돈내산 후기', opts.media.review))] : []), x(b('idea', '글감', pane('idea', ideas))), x(b('card', opts.cards ? '카드 넣기 (매장·상품)' : '카드 넣기 (매장·상품·행사·음악)', async () => { const card = await (await import('./card-pick.ts')).pickCard(opts.cards); if (card) put(cardNode(card)); }))];
   const formatRow = [b('undo', '되돌리기', () => cmd('undo')), x(b('redo', '다시 하기', () => cmd('redo'))),
     ...(opts.light ? [] : [x(b('head', '본문·제목 바꾸기', block((el) => { cmd('formatBlock', /^H\d$/.test(el.tagName) ? 'div' : 'h3'); })))]),
-    b('size', '글자 크기', pane('size', sizes)),
+    b('size', '글자 크기', pane('size', sizes)), b('font', '글꼴', () => { loadPostFonts(); pane('font', fonts)(); }),
     b('bold', '굵게', () => wrap((st, at) => { st.fontWeight = Number(getComputedStyle(at).fontWeight) >= 600 ? '400' : '700'; })), x(b('italic', '기울임', () => wrap((st, at) => { st.fontStyle = getComputedStyle(at).fontStyle === 'italic' ? 'normal' : 'italic'; }))),
     x(b('underline', '밑줄', () => wrap((st) => { st.textDecoration = 'underline'; }))), ...(opts.light ? [] : [x(b('strike', '취소선', () => wrap((st) => { st.textDecoration = 'line-through'; })))]),
     b('color', '글자 색', pane('color', colors)),
