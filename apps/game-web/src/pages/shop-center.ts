@@ -1,4 +1,6 @@
 /** 판매자센터: 사장님이 할 일, 상품, 주문, 단골, 매출, 가게 설정을 한곳에서 본다. 셈은 talk/app/shop-center.ts */
+import { insight } from './insight.ts';
+import { nameKey } from '../stats/seen.ts';
 import '../club.css';
 import '../shops.css';
 import { fmtWon, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
@@ -18,8 +20,8 @@ import { canSlot, slotForm } from '../talk/shop-live.ts';
 import { proForm, stopForm } from '../talk/shop-plus.ts';
 import { biz, bizPath, bizPick, checkCode, closeShop, dealForm, digits, houseBox, labeled, myShops, needAdult, now, priceOf, select, shopForm, shopHref, WEEK, type View } from './shops.ts';
 
-type Page = 'home' | 'goods' | 'orders' | 'fans' | 'sales' | 'shop';
-const PAGES: [Page, string][] = [['home', '가게 대시보드'], ['goods', '상품 · 서비스 관리'], ['orders', '주문 · 배달 · 택배 · 예약'], ['fans', '단골 · 타임특가 · 문의'], ['sales', '정산 · 매출 내역'], ['shop', '가게 정보 · 영업 설정']];
+type Page = 'home' | 'stats' | 'goods' | 'orders' | 'fans' | 'sales' | 'shop';
+const PAGES: [Page, string][] = [['home', '가게 대시보드'], ['stats', '통계'], ['goods', '상품 · 서비스 관리'], ['orders', '주문 · 배달 · 택배 · 예약'], ['fans', '단골 · 타임특가 · 문의'], ['sales', '정산 · 매출 내역'], ['shop', '가게 정보 · 영업 설정']];
 type Tree = Awaited<ReturnType<typeof biz>>;
 
 const sellerNews = (d: Desk) => { const l = d.notices.filter((n) => n.to === 'shop').slice(0, 5); return l.length ? [h('h2', {}, '판매자 공지'), noticeList(l)] : []; };
@@ -89,6 +91,8 @@ export function shopCenterPage() {
     return [pills('주문 나누기', tabs.map(([k, t]) => [k, t, os.filter((o) => needs(o) && inTab(o, k) && (k === 'back' || !isBack(o))).length] as const), tab, (k) => { tab = k; }), h('div', { class: 'sh-top' }, action('예약 확인하기', async () => checkCode(c)), tab === 'quote' ? action('견적서 먼저 보내기', async () => quoteForm(c, null, { id: v.id, name: v.name })) : null),
       ...(list.length ? list.slice(0, 100).map((o) => cardOf(c, o)) : [h('p', { class: 'empty' }, '아직 받은 주문이 없어요.')]), h('p', { class: 'muted' }, '주문 카드는 한 달이 지나면 정리돼요. 매출은 계속 남아요.')];
   };
+  let stat: { id: string; el: HTMLElement } | null = null; // 새 소식이 와서 다시 그려도 보던 통계는 그대로 둔다
+  const statOf = (v: View) => { const id = v.shop.sid ?? '', names = new Map(v.shop.goods.map((g) => [nameKey(g.name), g.name])); return (stat = stat?.id === id ? stat : { id, el: insight('tshop', id, { titleOf: (x) => names.has(x) ? { title: names.get(x)! } : null }) }).el; };
   const fans = (c: MatrixClient, v: View, os: Order[]) => {
     const g = guests(months(c), v.id, Date.now()), asks = queue(os.filter((o) => inTab(o, 'ask'))), live = liveDeals(v.shop, Date.now()), past = v.room!.msgs.filter((m) => !m.deleted && m.content?.[SHOP_DEAL]).slice(-10).reverse(), stars = h('p', {});
     void realReviews(sharedOf(v.room!, SHOP_REVIEW).map((e) => ({ id: e.state_key, who: e.sender, name: '', at: e.origin_server_ts, v: e.content })), readKeys(stateOf(v.room!, SHOP_DONE))).then((l) => { if (l.length) set(stars, h('span', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), raw(' '), link('후기 보기', shopHref(v.id))); });
@@ -126,7 +130,7 @@ export function shopCenterPage() {
     if (!v) { set(box, h('p', { class: 'empty' }, '아직 연 가게가 없어요. 가게를 열면 여기서 상품과 주문을 관리해요.'), action('가게 열기 (쉬운 단계)', async () => (await import('./shop-open.ts')).openShopEasy(c), ''), action('자세히 적어 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); }), link('가게 톡', '#/shops')); sig = ''; return; }
     const os = ordersOf(c, v.id), s = JSON.stringify([page, list.map((x) => x.id), v.id, v.name, v.shop, fansOf(v), v.room!.msgs.length, !!B, [...c.rooms.values()].filter((r) => r.invite).length, os.map((o) => [o.id, o.state, o.mine, o.theirs]), [...c.account].filter(([k]) => k === CENTER || k.startsWith(SALES)), Math.floor(Date.now() / 60_000)]);
     if (!force && s === sig) return; sig = s; const typing = document.activeElement === find, spot = find.selectionStart;
-    set(box, pills('판매자센터 메뉴', PAGES.map(([k, t]) => [k, t, k === 'orders' ? os.filter((o) => needs(o) && tabOf(o) !== 'ask').length : k === 'fans' ? os.filter((o) => needs(o) && tabOf(o) === 'ask').length : 0] as const), page, (k) => { page = k; }), ...(page === 'home' ? [desk.hold.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 이 가게를 잠시 보류했어요. 가게 찾기에 나오지 않아요. 단골과 받은 주문은 그대로예요.', why[v.id] ? h('span', {}, raw(' '), h('b', {}, '이유'), raw(`: ${why[v.id]}`)) : null, h('div', {}, link('운영자에게 도움 요청', '#/help'))) : desk.review && !desk.ok.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 가게를 확인하고 있어요. 승인되면 가게 찾기에 나와요.') : null, ...home(c, v, os), ...(sellerNews(desk))] : page === 'goods' ? goods(c, v) : page === 'orders' ? orders(c, v, os) : page === 'fans' ? fans(c, v, os) : page === 'sales' ? sales(c, v) : setup(c, v, list)));
+    set(box, pills('판매자센터 메뉴', PAGES.filter(([k]) => k !== 'stats' || (featureOn('stats') && !!v.shop.sid)).map(([k, t]) => [k, t, k === 'orders' ? os.filter((o) => needs(o) && tabOf(o) !== 'ask').length : k === 'fans' ? os.filter((o) => needs(o) && tabOf(o) === 'ask').length : 0] as const), page, (k) => { page = k; }), ...(page === 'home' ? [desk.hold.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 이 가게를 잠시 보류했어요. 가게 찾기에 나오지 않아요. 단골과 받은 주문은 그대로예요.', why[v.id] ? h('span', {}, raw(' '), h('b', {}, '이유'), raw(`: ${why[v.id]}`)) : null, h('div', {}, link('운영자에게 도움 요청', '#/help'))) : desk.review && !desk.ok.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 가게를 확인하고 있어요. 승인되면 가게 찾기에 나와요.') : null, ...home(c, v, os), ...(sellerNews(desk))] : page === 'stats' ? [statOf(v)] : page === 'goods' ? goods(c, v) : page === 'orders' ? orders(c, v, os) : page === 'fans' ? fans(c, v, os) : page === 'sales' ? sales(c, v) : setup(c, v, list)));
     for (const b of box.querySelectorAll<HTMLElement>('.pc-pills > [aria-pressed=true]')) { const p = b.parentElement!, x = b.getBoundingClientRect(), y = p.getBoundingClientRect(); if (x.right > y.right || x.left < y.left) p.scrollLeft += x.left - y.left - 40; }
     if (typing) { find.focus(); find.setSelectionRange(spot, spot); }
   };

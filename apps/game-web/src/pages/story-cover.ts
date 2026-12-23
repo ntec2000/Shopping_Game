@@ -1,5 +1,6 @@
 /** 스토리 커버(큰 배경·소개·분야·인기글·공유)와 주인만 보는 통계, 블로그 메뉴.
  *  통계는 방에 있는 글·좋아요·댓글로만 센다. 방문자 수·들어온 길·성별·나이는 서버 몫이라 여기서는 세지 않는다 */
+import { featureOn } from '../ui/features.ts';
 import { h, raw, set, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { dataUrl } from '../talk/session.ts';
@@ -37,11 +38,11 @@ export function statsSheet(r: Room) {
   const box = h('div', {}), pick = (d: number) => set(box, chart(d));
   const tabs = h('div', { class: 'pc-pills' }, ...[7, 30].map((d) => { const b = h('button', { type: 'button', 'aria-pressed': String(d === 7) }, tr(`${d}일`)); b.addEventListener('click', () => { for (const x of tabs.children) x.setAttribute('aria-pressed', String(x === b)); pick(d); }); return b; }));
   pick(7);
-  openModal(h('div', { class: 'sheet' }, h('h2', {}, '내 스토리 통계'),
+  const visits = featureOn('stats'), m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '내 스토리 통계'),
     h('dl', { class: 'st-sum' }, h('div', {}, h('dt', {}, '글'), h('dd', { class: 'num' }, String(posts.length))), h('div', {}, h('dt', {}, '받은 좋아요'), h('dd', { class: 'num' }, String(likes))), h('div', {}, h('dt', {}, '받은 댓글'), h('dd', { class: 'num' }, String(comments)))),
     h('h3', {}, '날마다 받은 반응'), tabs, box,
     h('h3', {}, '반응이 많은 글'), h('ol', { class: 'st-top' }, ...posts.sort((a, b) => b.likes + b.comments - a.likes - a.comments).slice(0, 5).map((x) => h('li', {}, h('a', { href: href('story', r.id, x.id) }, raw(x.title || tr('사진'))), h('span', { class: 'num' }, ` ♥${x.likes} · 💬${x.comments}`)))),
-    h('p', { class: 'muted' }, '방문자 수와 들어온 길은 아직 세지 않아요.')), { label: '내 스토리 통계' });
+    visits ? h('a', { class: 'btn btn--primary', href: '#/insight?k=story', onclick: () => m.close() }, '방문과 들어온 길 보기') : h('p', { class: 'muted' }, '방문자 수와 들어온 길은 아직 세지 않아요.')), { label: '내 스토리 통계' });
 }
 
 /** 블로그 메뉴: 둥근 단추 다섯 개와 바로 가기 */

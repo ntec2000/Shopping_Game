@@ -4,6 +4,8 @@ import { fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { inp } from './editor.ts';
 import { btn } from './ui.ts';
 import { risky } from './ad-words.ts';
+import { featureOn } from '../ui/features.ts';
+import { adHref, pairBox } from '../stats/shop-extra.ts';
 
 interface Campaign { id: string; title: string; keywords: string[]; cpc: number; dailyLimit: number; state: string }
 const STATE: Record<string, string> = { pending: '승인 기다림', active: '광고 중', paused: '멈춤', rejected: '거절됨' };
@@ -38,7 +40,7 @@ export function keywordAds(): HTMLElement {
     });
     set(box, h('section', { class: 'sheet' }, h('h3', {}, '키워드 광고 신청'), h('p', { class: 'muted' }, '대화에 이 키워드가 나오면 가게 광고가 작게 보이고, 누르면 내 가게로 가요. 검색에서도 보여요. 관리자가 확인한 뒤 시작돼요.'), title, words, cpc, limit, send),
       h('section', { class: 'sheet' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'ml-lines' }, ...list.map((c) => h('li', {}, h('div', {}, h('b', {}, raw(c.title)), h('small', {}, tr(STATE[c.state] ?? c.state), raw(` · ${c.keywords.join(', ')}`))),
-        c.state === 'active' ? btn('멈추기', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/campaigns/${encodeURIComponent(c.id)}/pause`); toast('멈췄어요.'); await load(); }) : null))) : h('p', { class: 'muted' }, '아직 신청한 광고가 없어요.')), list.length ? report() : null);
+        c.state === 'active' ? btn('멈추기', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/campaigns/${encodeURIComponent(c.id)}/pause`); toast('멈췄어요.'); await load(); }) : null, featureOn('stats') && ['active', 'paused'].includes(c.state) ? h('a', { class: 'btn btn--ghost btn--sm', href: adHref(`c-${c.id.slice(0, 30)}`) }, '통계') : null))) : h('p', { class: 'muted' }, '아직 신청한 광고가 없어요.')), list.length ? report() : null, featureOn('stats') && list.length > 1 ? pairBox() : null);
   };
   void load(); return box;
 }

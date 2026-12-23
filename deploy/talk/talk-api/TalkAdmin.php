@@ -5,6 +5,7 @@ require_once __DIR__ . '/RoomReport.php';
 
 final class TalkAdmin
 {
+    private const KIND = 'com.kkakkabatalk.kind';
     private $http;
     public function __construct(private readonly array $cfg, ?callable $http = null, private readonly ?Closure $now = null, private readonly ?Closure $send = null)
     {
@@ -49,13 +50,20 @@ final class TalkAdmin
         if ($b['action'] === 'status') return [200, $this->status()];
         if ($b['action'] === 'sanction') return $this->sanction($b);
         if ($b['action'] === 'order-alert') return $this->orderAlert($b);
-        if (!in_array($b['action'], ['redact', 'block-room', 'shop-creator'], true) || !$this->id($b['roomId'] ?? null, 'room')) return [422, ['code' => 'INVALID_REQUEST']];
+        if (!in_array($b['action'], ['redact', 'block-room', 'shop-creator', 'room-owner'], true) || !$this->id($b['roomId'] ?? null, 'room')) return [422, ['code' => 'INVALID_REQUEST']];
         $room = rawurlencode($b['roomId']);
         if ($b['action'] === 'shop-creator') { // 쇼핑 서버가 톡 가게를 등록할 때: 방을 만든 사람과 방 종류만 알려 준다
             [$s, $r] = $this->call('GET', '/_synapse/admin/v1/rooms/' . $room);
             if ($s === 404) return [404, ['code' => 'NOT_FOUND']];
             if ($s !== 200 || !is_string($r['creator'] ?? null)) return [502, ['code' => 'MATRIX_ERROR']];
             return [200, ['roomId' => $b['roomId'], 'creator' => $r['creator'], 'room_type' => is_string($r['room_type'] ?? null) ? $r['room_type'] : '']];
+        }
+        if ($b['action'] === 'room-owner') { // 쇼핑 서버가 게시판 통계를 보여 주기 전에: 지금 방장인지와 방 종류만 알려 준다
+            if (!$this->id($b['userId'] ?? null, 'user')) return [422, ['code' => 'INVALID_REQUEST']];
+            [$s, $r] = $this->call('GET', '/_synapse/admin/v1/rooms/' . $room . '/state');
+            if ($s === 404) return [404, ['code' => 'NOT_FOUND']];
+            if ($s !== 200 || !is_array($r['state'] ?? null)) return [502, ['code' => 'MATRIX_ERROR']];
+            return [200, ['roomId' => $b['roomId']] + self::owner($r['state'], $b['userId'])];
         }
         if ($b['action'] === 'block-room') {
             // v1은 동기 종료 API. purge=false로 기록을 보존한다.
@@ -68,6 +76,26 @@ final class TalkAdmin
             if ($s !== 200) return [502, ['code' => 'MATRIX_ERROR']];
         }
         return [200, (object) []];
+    }
+
+    /** 방 상태에서 방장(힘 100, 12판부터는 만든 사람도)인지와 방 종류를 읽는다. 나간 사람은 방장이 아니다 */
+    private static function owner(array $state, string $user): array
+    {
+        $create = []; $sender = null; $power = null; $kind = ''; $in = false;
+        foreach ($state as $e) {
+            if (!is_array($e) || !is_array($e['content'] ?? null)) continue;
+            $c = $e['content']; $key = $e['state_key'] ?? null; $type = $e['type'] ?? '';
+            if ($type === 'm.room.member' && $key === $user) $in = ($c['membership'] ?? '') === 'join';
+            if ($key !== '') continue;
+            if ($type === 'm.room.create') { $create = $c; $sender = $e['sender'] ?? null; }
+            if ($type === 'm.room.power_levels') $power = $c;
+            if ($type === self::KIND && is_string($c['kind'] ?? null)) $kind = $c['kind'];
+        }
+        if ($kind === '' && is_string($create[self::KIND] ?? null)) $kind = $create[self::KIND];
+        $made = $sender === $user || in_array($user, (array) ($create['additional_creators'] ?? []), true);
+        $forever = is_numeric($create['room_version'] ?? null) && (int) $create['room_version'] >= 12; // 12판부터 만든 사람의 힘은 줄지 않는다
+        $level = $power === null ? ($made ? 100 : 0) : ($power['users'][$user] ?? $power['users_default'] ?? 0);
+        return ['owner' => $in && (($forever && $made) || (is_numeric($level) && $level >= 100)), 'kind' => $kind];
     }
 
     private function call(string $method, string $path, ?array $body = null): array
