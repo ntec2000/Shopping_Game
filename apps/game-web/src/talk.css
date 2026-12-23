@@ -394,3 +394,5 @@ html.kd .talk-social .talk-social__stack { grid-template-columns: repeat(3, minm
 .talk-login > .talk-legal { margin-top: -14px; } .talk-login > .talk-legal a, .talk-login > .talk-legal button { min-height: 40px; }
 .talk-login .talk-social h3 { margin: 2px 0 6px; } .talk-login .talk-social__note { margin-top: 6px; } .talk-login { padding-top: 4px; }
 html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talk-chon-ask { display: flex; align-items: center; gap: 8px; min-height: 52px; margin: 0 0 8px; padding: 0 16px; border-radius: 14px; background: var(--lime); color: var(--on-lime, var(--ink)); text-decoration: none; }
+.talk-chon-ask b { flex: 1; } .talk-chon-ask .talk-badge { min-width: 24px; padding: 2px 8px; border-radius: 12px; background: var(--ink); color: var(--lime); font-weight: 700; text-align: center; }

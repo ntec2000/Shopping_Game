@@ -116,6 +116,8 @@ async function joinFriends(c: MatrixClient) {
 }
 const scroller = () => document.querySelector<HTMLElement>('main.main') ?? document.documentElement; // 앱은 창이 아니라 main이 스크롤된다
 let feedView: 'all' | 'chon' | 'list' | 'ask' = 'all';
+/** 친구 탭의 '1촌 신청 N'에서: 피드를 받은 신청으로 연다 */
+export const showChonAsks = () => { feedView = 'ask'; };
 const tabOf = new Map<string, 'all' | 'text' | 'gallery'>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
 export function storyPage(id?: string, eventId?: string) {
   let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20, tab = tabOf.get(id ?? '') ?? 'all', restored = !!eventId;
@@ -228,7 +230,7 @@ function chonAsks(c: MatrixClient, chon: Record<string, unknown>) {
   void import('../talk/chon.ts').then((K) => {
     const draw = () => {
       const list = askTab === 'in' ? K.received(c) : K.sent(c), open = K.chonOpen(c);
-      const toggle = h('input', { type: 'checkbox', role: 'switch', checked: open, onchange: async () => { try { await K.setChonOpen(c, toggle.checked); toast(toggle.checked ? '1촌 신청을 받아요.' : '새 1촌 신청을 받지 않아요. 지금 1촌은 그대로예요.'); } catch (e) { toggle.checked = !toggle.checked; toast(e instanceof Error ? e.message : String(e), 'err'); } } }) as HTMLInputElement;
+      const toggle = h('input', { type: 'checkbox', role: 'switch', class: 'k-switch', checked: open, onchange: async () => { try { await K.setChonOpen(c, toggle.checked); toast(toggle.checked ? '1촌 신청을 받아요.' : '새 1촌 신청을 받지 않아요. 지금 1촌은 그대로예요.'); } catch (e) { toggle.checked = !toggle.checked; toast(e instanceof Error ? e.message : String(e), 'err'); } } }) as HTMLInputElement;
       const tab = (v: typeof askTab, t: string, n: number) => h('button', { type: 'button', 'aria-pressed': String(askTab === v), onclick: () => { askTab = v; picked.clear(); draw(); } }, `${tr(t)} ${n}`);
       const many = async (yes: boolean) => { const ids = [...picked]; if (!ids.length) return toast('먼저 신청을 골라 주세요.', 'err'); const go = async (g: string) => { for (const rid of ids) await (yes ? K.accept(c, rid, g) : K.decline(c, rid)); picked.clear(); toast(yes ? tr('{0}명과 1촌이 되었어요.').replace('{0}', String(ids.length)) : '거절했어요.'); draw(); }; if (yes) pickGroup(c, go); else await go(''); };
       const row = (x: { rid: string; who: string; name: string; avatar?: string; msg: string; ts: number }) => {

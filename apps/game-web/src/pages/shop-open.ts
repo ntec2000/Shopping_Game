@@ -23,7 +23,9 @@ export async function openShopEasy(c: MatrixClient) {
 
   const photo = () => {
     const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment', class: 'sr-only', id: 'so-photo' }) as HTMLInputElement, see = h('div', { class: 'so-photo' }, st.photo ? h('img', { src: URL.createObjectURL(st.photo), alt: '고른 가게 사진' }) : h('span', {}, '사진 없음'));
-    file.onchange = () => { const f = file.files?.[0]; if (!f) return; if (f.size > 10 * 1024 * 1024) return toast('사진은 10MB까지예요.', 'err'); st.photo = f; set(see, h('img', { src: URL.createObjectURL(f), alt: '고른 가게 사진' })); };
+    file.onchange = () => { const f = file.files?.[0]; if (!f) return; if (f.size > 10 * 1024 * 1024) return toast('사진은 10MB까지예요.', 'err'); st.photo = f; set(see, h('img', { src: URL.createObjectURL(f), alt: '고른 가게 사진' }));
+      // 열리지 않는 파일(깨진 사진)은 올리기 전에 막는다. 그사이 다른 사진을 골랐으면 그대로 둔다
+      void createImageBitmap(f).then((b) => b.close(), () => { if (st.photo !== f) return; st.photo = null; file.value = ''; set(see, h('span', {}, '사진 없음')); toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.', 'err'); }); };
     step(1, '가게 사진을 찍어 주세요', '간판이나 가게 안, 파는 물건 사진이면 좋아요.', see, h('label', { class: 'btn btn--line btn--block', for: 'so-photo' }, '사진 찍기·고르기'), file, nav(null, name, '다음', name));
   };
   const name = () => {

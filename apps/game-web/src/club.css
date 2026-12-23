@@ -80,4 +80,4 @@
 .ca-row input[type=checkbox] { width: 22px; height: 22px; margin-top: 10px; }
 .ca-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; } .ca-acts .btn { min-height: 44px; }
 .ca-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-.ca-set > span { display: grid; gap: 2px; } .ca-set small { color: var(--ink-3); } .ca-set input { width: 44px; height: 26px; accent-color: var(--ink); }
+.ca-set > span { display: grid; gap: 2px; } .ca-set small { color: var(--ink-3); }
