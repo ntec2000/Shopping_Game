@@ -316,7 +316,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -466,6 +466,8 @@ final class App
             ['POST', '#^/v1/mall/review/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->mall->decide($u, $a, $body())],
             ['GET', '#^/v1/mall/items/([\w-]{1,40})$#D', fn ($u, $k, $a) => $this->mall->item($u, $a)],
             ['POST', '#^/v1/mall/shop$#D', fn ($u) => $this->mall->saveShop($u, $body())],
+            ['GET', '#^/v1/mall/shops/(s[a-f0-9]{15})/talk$#D', fn ($u, $k, $a) => $this->mall->talkTo($u, $a)],
+            ['POST', '#^/v1/mall/shops/(s[a-f0-9]{15})/talk/check$#D', fn ($u, $k, $a) => $this->mall->talkCheck($u, $a, $body()['mx'] ?? null)],
             ['GET','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,null)],
             ['POST','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,$body())],
             ['POST', '#^/v1/mall/items$#D', fn ($u) => $this->mall->saveItem($u, $body())],

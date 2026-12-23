@@ -305,6 +305,7 @@ final class Mall
             // 매장 스킨: 정해진 이름만 받는다(판매자가 CSS·HTML을 넣는 길은 없다)
             $s['skin'] = array_key_exists('skin', $b) ? (in_array($b['skin'], self::SKINS, true) ? $b['skin'] : throw ApiError::badRequest('BAD_SHOP', '매장 스킨을 다시 골라 주세요.')) : ($was['skin'] ?? 'basic');
             $s['queue'] = array_key_exists('queue', $b) ? $b['queue'] === true : ($was['queue'] ?? false);
+            $s['talkAsk'] = array_key_exists('talkAsk', $b) ? $b['talkAsk'] === true : ($was['talkAsk'] ?? false); // 매장 톡: 상품 페이지에서 톡 문의 받기
             $s['partners'] = array_key_exists('partners', $b) ? (is_array($b['partners']) && count($b['partners']) <= 10 && array_filter($b['partners'], fn ($p) => !is_string($p) || !preg_match('/^s[a-f0-9]{15}$/D', $p)) === [] ? array_values(array_unique($b['partners'])) : throw ApiError::badRequest('BAD_SHOP', '제휴 가게는 10곳까지예요')) : ($was['partners'] ?? []);
             $s['tables'] = array_key_exists('tables', $b) ? (is_int($b['tables']) && $b['tables'] >= 0 && $b['tables'] <= 100 ? $b['tables'] : throw ApiError::badRequest('BAD_SHOP', '테이블 수는 0~100이에요.')) : (int) ($was['tables'] ?? 0);
             // 테이블 QR 비밀값: 가게만 알고, QR마다 이 값으로 만든 열쇠가 들어간다. 새로 만들면 예전 QR은 못 쓴다
@@ -817,6 +818,33 @@ final class Mall
     /* ── 안쪽 ── */
 
     /** 톡 계정으로 로그인한 사람만. 게스트 쿠키로는 쓰지 못한다 */
+    /** 매장 톡(스위치 shoptalk): '톡 문의 받기'를 켠 승인된 가게의 톡 아이디를 톡으로 로그인한 회원에게만. 판매자 아이디는 입점 때 연결된 계정에서 찾는다 */
+    public function talkTo(string $uid, string $shop): array
+    {
+        $x = $this->talkShop($uid, $shop);
+        if (!$x['on']) throw ApiError::notFound();
+        return ['mx' => $x['mx'], 'name' => $x['name'], 'logo' => $x['logo']];
+    }
+
+    /** 이미 연 문의 방의 상대가 그 가게 판매자인지(톡 문의를 끈 뒤에도). 아이디는 돌려주지 않고 맞는지만 */
+    public function talkCheck(string $uid, string $shop, mixed $mx): array
+    {
+        if (!is_string($mx) || strlen($mx) > 255) throw ApiError::badRequest('BAD_MX', '톡 아이디를 확인해 주세요');
+        $x = $this->talkShop($uid, $shop); $match = $x['mx'] !== '' && hash_equals($x['mx'], $mx);
+        return ['match' => $match, 'on' => $match && $x['on'], 'name' => $match ? $x['name'] : '', 'logo' => $match ? $x['logo'] : ''];
+    }
+
+    private function talkShop(string $uid, string $shop): array
+    {
+        $this->talkId($uid); // 톡 계정으로 로그인한 회원만
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = 'st:' . substr(hash('sha256', $uid), 0, 33)]); // 칸이 36자라 회원 번호를 줄여 넣는다
+        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > 100) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요', 3_600_000);
+        $r = $this->db->one('SELECT s.data, s.status, m.matrix_user_id mx FROM kg_mall_shops s LEFT JOIN kg_matrix_accounts m ON m.user_id = s.owner_id WHERE s.id = ?', [$shop]);
+        if (!$r) throw ApiError::notFound();
+        $d = self::data($r);
+        return ['mx' => (string) ($r['mx'] ?? ''), 'on' => $r['status'] === 'APPROVED' && ($d['talkAsk'] ?? false) === true && ($r['mx'] ?? null) !== null, 'name' => (string) ($d['name'] ?? ''), 'logo' => (string) ($d['logo'] ?? '')];
+    }
+
     private function talkId(string $uid): string
     {
         return $this->db->one('SELECT matrix_user_id m FROM kg_matrix_accounts WHERE user_id = ?', [$uid])['m'] ?? throw new ApiError(401, 'MATRIX_LINK_REQUIRED', '톡 계정으로 로그인해 주세요');

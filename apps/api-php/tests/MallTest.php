@@ -33,7 +33,7 @@ MallRules::product(['options' => 'x', 'variants' => [1], 'unit' => 3, 'deal' => 
 // 2) DB
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('m', 40), $origin, '/api', true);
-$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on, 'placestock' => $on, 'malljobs' => $on, 'bulkprice' => $on, 'shoplayout' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
+$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shoptalk' => $on, 'shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on, 'placestock' => $on, 'malljobs' => $on, 'bulkprice' => $on, 'shoplayout' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
 $app = new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(1));
 $dir = sys_get_temp_dir() . '/kg-mall-' . getmypid(); $app->stores->uploadDir = "$dir/uploads"; $app->mall->adminsFile = "$dir/admins.json"; mkdir($dir);
 $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null, ?string $key = null) use ($origin, &$n) {
@@ -132,6 +132,17 @@ $check($r($buyer,'POST','/v1/favorites',['kind'=>'item','ref'=>$id])[0]===200,'�
 $check(in_array($id,$r($buyer,'GET','/v1/favorites')[1]['items'],true),'찜 목록');
 $r($buyer,'POST','/v1/favorites',['kind'=>'item','ref'=>$id,'on'=>false]);
 $check($r($seller, 'POST', '/v1/mall/shop', ['notice' => '안내'] + $shop + $S)[1]['status'] === 'APPROVED', '안내 글만 바꾸면 그대로 열림');
+// 매장 톡: '톡 문의 받기'를 켠 가게만 톡 아이디를 주고, 끈 뒤에도 하던 방의 상대가 맞는지는 확인된다
+$tk = "/v1/mall/shops/{$S['id']}/talk";
+$check($r($buyer, 'GET', $tk)[0] === 404, '톡 문의를 켜지 않은 가게는 아이디를 주지 않음');
+$check($r($seller, 'POST', '/v1/mall/shop', ['talkAsk' => true] + $shop + $S)[1]['status'] === 'APPROVED', '톡 문의 켜기는 다시 확인 대기 아님');
+[$st, $tt] = $r($buyer, 'GET', $tk); $check($st === 200 && $tt['mx'] === $sellerMx && $tt['name'] === $shop['name'], '켠 가게는 판매자 톡 아이디');
+$check($r($guest, 'GET', $tk)[0] === 401, '톡 계정이 없으면 못 받음');
+$ok = $r($buyer, 'POST', "$tk/check", ['mx' => $sellerMx])[1]; $no = $r($buyer, 'POST', "$tk/check", ['mx' => $buyerMx])[1];
+$check($ok['match'] === true && $ok['on'] === true && $no['match'] === false && $no['name'] === '', '상대 확인: 맞을 때만 가게 이름');
+$r($seller, 'POST', '/v1/mall/shop', ['talkAsk' => false] + $shop + $S);
+$off = $r($buyer, 'POST', "$tk/check", ['mx' => $sellerMx])[1];
+$check($r($buyer, 'GET', $tk)[0] === 404 && $off['match'] === true && $off['on'] === false, '끈 뒤: 새 문의는 막고, 하던 방의 상대 확인은 됨');
 $cid = $r($seller, 'GET', '/v1/mall/mine')[1]['shop']['coupons'][0]['id'];
 
 // 주문
