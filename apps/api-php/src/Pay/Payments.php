@@ -167,11 +167,11 @@ final class Payments
             try { $st=$this->pg->refundState($r0,$open['key']); } catch (\RuntimeException) { $st=null; }
             if ($done==='none' && $st==='done') throw new ApiError(409,'PG_DONE','결제사는 돌려줬다고 해요. "돌려줌"으로 닫아 주세요');
             if ($done==='done' && $st!=='done' && ($b['sure']??false)!==true) throw new ApiError(409,$st==='none'?'PG_NONE':'PG_UNKNOWN',$st==='none'?'결제사에는 돌려준 기록이 없어요. 결제사 화면을 다시 확인해 주세요':'결제사가 답하지 않아 확인하지 못했어요. 결제사 화면을 다시 확인해 주세요');
-            return $this->resolved[$id]=$this->db->tx(function()use($id,$done,$why,$me,$uid){
+            return $this->resolved[$id]=$this->db->tx(function()use($id,$done,$why,$me,$uid,$st){
                 $r=$this->row($id,null);
                 $open=$this->pendingRefund($id);
                 if (!$open) throw new ApiError(409,'NOT_OPEN','끝나지 않은 돌려주기가 없어요');
-                $this->event($id,'refund_manual',0,$uid,mb_substr($open['key'].'|'.$done.'|'.$me.'|'.$why,0,200)); // reason은 200자까지
+                $this->event($id,'refund_manual',0,$uid,mb_substr($open['key'].'|'.$done.'|pg='.($st??'unknown').($done==='done' && $st!=='done'?',sure':'').'|'.$me.'|'.$why,0,200)); // 결제사 답과 다시 확인하고 닫았는지도 남긴다. reason은 200자까지
                 if ($done==='done') $this->event($id,'refund_done',$open['amount'],$uid,$open['key']);
                 else { $this->undo($r,$open); $this->event($id,'refund_fail',0,$uid,$open['key']); }
                 return $this->view($this->row($id,null));

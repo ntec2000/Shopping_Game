@@ -219,13 +219,16 @@ $id = $paid(); $pg->cancelThrow = true; $pg->stateUnknown = true; $refund($id, [
 $r = $resolve($id, ['result' => 'done', 'reason' => '화면 확인']); $check($r[0] === 409 && str_contains(json_encode($r[1]), 'PG_UNKNOWN'), '결제사가 모르면 한 번 더 물음 ' . $r[0]);
 $pg->cancelThrow = false; $pg->stateUnknown = false;
 $r = $resolve($id, ['result' => 'done', 'reason' => '화면 확인']); $check($r[0] === 409 && str_contains(json_encode($r[1]), 'PG_NONE') && $refunded($id) === 1000, '기록이 없으면 한 번 더 물음 ' . $r[0]);
-$r = $resolve($id, ['result' => 'done', 'reason' => '화면 확인', 'sure' => true]); $check($r[0] === 200 && $refunded($id) === 1000, '확인하면 돌려줌으로 닫음 ' . $r[0]);
+$r = $resolve($id, ['result' => 'done', 'reason' => '화면 확인', 'sure' => true]); $check($r[0] === 200 && $refunded($id) === 1000 && $db->one("SELECT 1 x FROM kg_pay_events WHERE order_id = ? AND what = 'refund_manual' AND reason LIKE '%|done|pg=none,sure|%화면 확인'", [$id]), '확인하면 돌려줌으로 닫고 결제사 답을 남김 ' . $r[0]);
 // 9-2. 같은 회원의 다른 이용권 결제를 확인하는 동안은 환불을 미룬다
 $id = $paid(); $pre = $order(); $db->run("UPDATE kg_pay_orders SET state = 'checking' WHERE id = ?", [$pre]);
 $out0 = $pg->out; $r = $refund($id, ['amount' => 1000, 'reason' => '겹침'], 'idem-n');
 $check($r[0] === 409 && str_contains(json_encode($r[1]), 'PAY_CHECKING') && $refunded($id) === 0 && $pg->out === $out0, '이용권 결제 확인 중에는 환불 미룸 ' . $r[0]);
 $db->run("UPDATE kg_pay_orders SET state = 'ready' WHERE id = ?", [$pre]);
 $r = $refund($id, ['amount' => 1000, 'reason' => '겹침'], 'idem-o'); $check($r[0] === 200 && $refunded($id) === 1000, '확인이 끝나면 환불됨 ' . $r[0]);
+// 9-3. 이어서 산 이용권은 나중에 산 것부터 환불한다
+$id = $paid(); $later = $paid(); $r = $refund($id, ['amount' => 1000, 'reason' => '순서'], 'idem-p');
+$check($r[0] === 409 && str_contains(json_encode($r[1], JSON_UNESCAPED_UNICODE), '나중에 산 것부터') && $refunded($id) === 0, '먼저 산 이용권 환불은 순서를 안내 ' . $r[0]);
 // 10. 광고 충전 환불이 거절되어도 되돌림이 처음 충전과 겹치지 않음(ref UNIQUE)
 $shop = substr(bin2hex(random_bytes(8)), 0, 16);
 $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES (?, ?, 'APPROVED', '{}')", [$shop, $uid]);
