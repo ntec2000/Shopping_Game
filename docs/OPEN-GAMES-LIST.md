@@ -50,3 +50,11 @@
 | 44 | `ogdrift` | 네온 굴 비행 | 레이싱 | [namdev-muse/neon-drift](https://github.com/namdev-muse/neon-drift) | `46c8b95` | MIT | 코드로 그림(자료 파일 없음) |
 | 45 | `ogorbe` | 마지막 빛 구슬 | 모험 | [Nain9Dev/Orbe3D](https://github.com/Nain9Dev/Orbe3D) | `8fa71cf` | MIT | 코드로 그림(자료 파일 없음) |
 | 46 | `ogsaltroad` | 사막의 소금 길 | 퍼즐 | [namdev-muse/salt-road](https://github.com/namdev-muse/salt-road) | `6ae6546` | MIT | 코드로 그림(자료 파일 없음) |
+| 47 | `oghilltop` | 언덕 마을 지키기 | 전략 | [TheBestFisch/hilltop-hold](https://github.com/TheBestFisch/hilltop-hold) | `ef343d6` | MIT | 코드로 그림(자료 파일 없음) |
+| 48 | `ogtank` | 사막 전차 출동 | 액션 | [rabit314/wars-of-steel](https://github.com/rabit314/wars-of-steel) | `ef254ca` | MIT | 코드로 그림(자료 파일 없음) |
+| 49 | `ognova` | 네온 별 싸움터 | 액션 | [namdev-muse/neon-nova](https://github.com/namdev-muse/neon-nova) | `a2c08d1` | MIT | 코드로 그림(자료 파일 없음) |
+| 50 | `ogglasshouse` | 온실에 내리는 비 | 퍼즐 | [namdev-muse/glasshouse-rain](https://github.com/namdev-muse/glasshouse-rain) | `cbfa9e6` | MIT | 코드로 그림(자료 파일 없음) |
+| 51 | `ogbakery` | 새벽 빵집 | 퍼즐 | [namdev-muse/dawn-bakery](https://github.com/namdev-muse/dawn-bakery) | `6aed110` | MIT | 코드로 그림(자료 파일 없음) |
+| 52 | `ogcurling` | 호수 위의 컬링 | 스포츠 | [namdev-muse/curling-house](https://github.com/namdev-muse/curling-house) | `5de71b9` | MIT | 코드로 그림(자료 파일 없음) |
+| 53 | `ogsheep` | 양치기의 휘파람 | 퍼즐 | [namdev-muse/shepherds-whistle](https://github.com/namdev-muse/shepherds-whistle) | `240149c` | MIT | 코드로 그림(자료 파일 없음) |
+| 54 | `ogaqueduct` | 목욕탕 물길 | 퍼즐 | [namdev-muse/bathkeepers-aqueduct](https://github.com/namdev-muse/bathkeepers-aqueduct) | `f71da9d` | MIT | 코드로 그림(자료 파일 없음) |
