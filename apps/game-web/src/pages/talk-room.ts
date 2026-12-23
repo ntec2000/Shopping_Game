@@ -119,6 +119,7 @@ export function roomPage(id: string): Page {
   /** 고른 순서대로 하나씩 보낸다 (한 번에 20개까지) */
   const sendFiles = (files: File[]) => {
     const c = client; if (!c || !files.length) return;
+    stick = true;
     if (files.length > 20) toast('한 번에 20개까지 보낼 수 있어요.');
     const list = files.slice(0, 20);
     void withBusy(clip, async () => {
@@ -137,8 +138,14 @@ export function roomPage(id: string): Page {
 
   // 사진은 한 번만 받고, 새 글이 와도 같은 요소를 다시 쓴다
   const pics = new Map<string, HTMLElement>();
-  const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80; let sentAt = 0;
+  const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   const toEnd = () => { log.scrollTop = log.scrollHeight; };
+  // 맨 아래에 붙어 있는지. 위로 올려 옛 글을 읽으면 풀리고, 맨 아래로 오거나 내가 보내면 다시 붙는다. 붙어 있으면 사진이 늦게 뜨거나 자판이 열려도 맨 아래를 지킨다
+  let stick = true, newestId = '';
+  const keepEnd = () => { if (stick) toEnd(); };
+  log.addEventListener('scroll', () => { stick = atEnd(); }, { passive: true });
+  for (const t of ['load', 'loadedmetadata']) log.addEventListener(t, keepEnd, true);
+  const sized = new ResizeObserver(keepEnd); sized.observe(log);
   // 위쪽 대화를 보고 있을 때 맨 아래로 가는 단추. 그 사이 온 글 수도 보여 준다
   let seenTs = 0, lastList: { sender: string; ts: number }[] = [];
   const downN = h('b', {}), down = h('button', { class: 'talk-down', type: 'button', 'aria-label': '맨 아래로', hidden: true, onclick: () => toEnd() }, '↓', downN);
@@ -263,10 +270,11 @@ export function roomPage(id: string): Page {
     ev.preventDefault();
     const c = client, submitted = input.value, body = submitted.trim(), to = reply;
     if (!c || noType(id) || !canStartMessageSend(btn.disabled, body)) return;
+    stick = true; toEnd();
     const room = to?.room ?? target(c), key = messageAttemptKey(room, body, to?.msg.id);
     if (txn.key !== key) txn = { key, id: txnId() }; // 동일 요청만 거래 ID 재사용
     void withBusy(btn, async () => {
-      try { const lk = readTalkLook(look); await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId)), undefined, talkStyle(lk) ? { [TALK_LOOK]: lk } : {}); txn = { key: '', id: '' }; setLook({}); if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); sentAt = Date.now(); requestAnimationFrame(toEnd); }
+      try { const lk = readTalkLook(look); await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId)), undefined, talkStyle(lk) ? { [TALK_LOOK]: lk } : {}); txn = { key: '', id: '' }; setLook({}); if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); stick = true; requestAnimationFrame(toEnd); }
       catch (e) { toast(message(e), 'err'); }
     });
   });
@@ -389,7 +397,7 @@ export function roomPage(id: string): Page {
     const flame = streak(r, me);
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
     if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
-    const all = parts(c), end = atEnd(), name = (x: string) => savedName(c, x) || (r.members[x]?.name ?? x);
+    const all = parts(c), name = (x: string) => savedName(c, x) || (r.members[x]?.name ?? x);
     const every = all.flatMap((room) => [...room.msgs, ...(room.notes ?? []), ...(plus?.extras(room) ?? []).filter((m) => !room.msgs.some((x) => x.id === m.id))].map((m) => ({ m, room }))).sort((a, b) => a.m.ts - b.m.ts), byId = new Map(every.map(({ m }) => [m.id, m]));
     // 작은 대화에 쓴 글은 가장 새것 자리에 한 줄로만 보인다
     const sides = sideChats(every); sideOf = new Map([...sides].flatMap(([root, list]) => list.map((x) => [x.m.id, { root, room: x.room }])));
@@ -455,14 +463,15 @@ export function roomPage(id: string): Page {
       if (!picked && !m.deleted && !special && msgs[last + 1]?.m.sender !== m.sender) { const ad = lineAdRow(m.id, mine); if (ad) rows.push(ad); } // 한 사람이 이어 보낸 글의 마지막 글 아래 광고줄. 본문에 넣지 않고 보는 기기마다 그린다
       } catch (e) { console.error(e); rows.push(h('li', { 'data-id': m.id }, h('p', { class: 'is-gone' }, '내용을 확인할 수 없는 메시지예요.'))); } // 글 하나가 잘못돼도 나머지는 보인다
     }
+    const last1 = msgs.at(-1)?.m; if (last1 && last1.id !== newestId) { if (newestId && last1.sender === c.session.userId) stick = true; newestId = last1.id; } // 다른 기기·이모티콘·사진으로 보낸 내 글도 맨 아래로
     const tall = log.scrollHeight, was = log.scrollTop, grew = first !== '' && first !== (msgs[0]?.m.id ?? '') && byId.has(first);
     first = msgs[0]?.m.id ?? '';
     lines = kept; const stay = new Set<Node>(rows); for (const x of [...log.childNodes]) if (!stay.has(x)) x.remove();
     let at: ChildNode | null = log.firstChild; for (const x of rows) if (x === at) at = at.nextSibling; else log.insertBefore(x, at);
     if (auto) void translateNew(c, msgs.map((x) => x.m));
     if (grew) log.scrollTop = was + log.scrollHeight - tall; // 앞에 대화가 붙어도 보던 자리를 지킨다
-    else if (!landed && msgs.length) { landed = true; requestAnimationFrame(() => { const from = log.querySelector('.talk-new'); toEnd(); if (from) { from.scrollIntoView({ block: 'center' }); } paintDown(); }); }
-    else if (end || Date.now() - sentAt < 8000) requestAnimationFrame(toEnd); // 내가 보낸 글은 서버에서 돌아왔을 때도 맨 아래로
+    else if (!landed && msgs.length) { landed = true; requestAnimationFrame(() => { const from = log.querySelector<HTMLElement>('.talk-new'); toEnd(); if (from && from.getBoundingClientRect().top < log.getBoundingClientRect().top) from.scrollIntoView({ block: 'start' }); stick = atEnd(); paintDown(); }); } // 맨 아래에서 시작. 안 읽은 글이 한 화면을 넘을 때만 안 읽은 첫 글부터
+    else if (stick) requestAnimationFrame(toEnd); // 맨 아래에 붙어 있을 때만(보내면 붙는다). 위로 올려 읽는 중이면 그대로
     paintDown(); paintPick();
     if (!document.hidden) for (const x of all) void c.read(x).catch(() => {});
     const newestPin = pins[0]; pins = all.flatMap((x) => notices(activePins(x), (q) => byId.get(q)?.deleted === true));
@@ -490,5 +499,5 @@ export function roomPage(id: string): Page {
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
   const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
-  return { ...body, el, dispose: () => { disposed = true; vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); reach.disconnect(); hush(); clearInterval(expiryTimer); plus?.dispose(); document.removeEventListener('visibilitychange', paint); for (const x of players.values()) { const src = x.querySelector<HTMLMediaElement>('video, audio')?.src; if (src?.startsWith('blob:')) URL.revokeObjectURL(src); } body.dispose?.(); } };
+  return { ...body, el, dispose: () => { disposed = true; vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); reach.disconnect(); sized.disconnect(); hush(); clearInterval(expiryTimer); plus?.dispose(); document.removeEventListener('visibilitychange', paint); for (const x of players.values()) { const src = x.querySelector<HTMLMediaElement>('video, audio')?.src; if (src?.startsWith('blob:')) URL.revokeObjectURL(src); } body.dispose?.(); } };
 }
