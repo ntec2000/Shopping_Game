@@ -66,11 +66,20 @@ try {
     $db->run('UPDATE kg_referrals SET released_ms = NULL WHERE member_id = ? AND slot = 2', [$c]); // D는 다시 살아 있는 둘째 추천인
     $p4 = bin2hex(random_bytes(16));
     $db->run("INSERT INTO kg_pay_orders (id, uid, kind, ref, amount, refunded, state, provider, created_ms, expires_ms) VALUES (?, ?, 'mall', ?, 33000, 11000, 'part', 'test', ?, ?)", [$p4, $c, $order, $now, $now]);
-    foreach ([['ready', 33000], ['paid', 33000], ['part', 11000]] as [$w, $n]) $db->run('INSERT INTO kg_pay_events (order_id, what, amount, at_ms) VALUES (?, ?, ?, ?)', [$p4, $w, $n, $now]);
+    foreach ([['ready', 33000, 0], ['paid', 33000, 1000], ['part', 11000, 2000]] as [$w, $n, $t]) $db->run('INSERT INTO kg_pay_events (order_id, what, amount, at_ms) VALUES (?, ?, ?, ?)', [$p4, $w, $n, $now + $t]);
+    $p5 = bin2hex(random_bytes(16)); // 추천 관계가 생기기 전의 결제
+    $db->run("INSERT INTO kg_pay_orders (id, uid, kind, ref, amount, refunded, state, provider, created_ms, expires_ms) VALUES (?, ?, 'mall', ?, 33000, 0, 'paid', 'test', ?, ?)", [$p5, $c, $order, $now - 864_000_000, $now]);
+    $db->run('INSERT INTO kg_pay_events (order_id, what, amount, at_ms) VALUES (?, ?, ?, ?)', [$p5, 'paid', 33000, $now - 864_000_000]);
     try { $rc->rebuild($sub, []); $subOk = false; } catch (Kkb\Http\ApiError $e) { $subOk = $e->status === 403; }
     $check($subOk, '다시 채우기는 총관리자만');
-    $r1 = $rc->rebuild($boss, ['days' => 1]); $got = (int) $db->one('SELECT COALESCE(SUM(amount), 0) n FROM kg_ref_cash WHERE pay_id = ? AND referrer_id = ?', [$p4, $d])['n'];
-    $r2 = $rc->rebuild($boss, ['days' => 1]);
+    $list = ['pays' => [['id' => $p4, 'pct1' => 10, 'pct2' => 10], ['id' => $p5, 'pct1' => 10, 'pct2' => 10]]];
+    $r1 = $rc->rebuild($boss, $list); $got = (int) $db->one('SELECT COALESCE(SUM(amount), 0) n FROM kg_ref_cash WHERE pay_id = ? AND referrer_id = ?', [$p4, $d])['n'];
+    $r2 = $rc->rebuild($boss, $list);
+    $times = array_map('intval', array_column($db->all('SELECT created_ms FROM kg_ref_cash WHERE pay_id = ? ORDER BY id', [$p4]), 'created_ms'));
+    $check($times === [$now + 1000, $now + 2000], '다시 채운 줄의 적은 때는 결제·환불 시각');
+    $check(!$db->one('SELECT 1 FROM kg_ref_cash WHERE pay_id = ?', [$p5]), '결제 뒤에 이어진 추천인에게는 다시 채우지 않음');
+    try { $rc->rebuild($boss, ['pays' => [['id' => $p4, 'pct1' => 20, 'pct2' => 20]]]); $bad = false; } catch (Kkb\Http\ApiError $e) { $bad = $e->codeName === 'BAD_PAYS'; }
+    $check($bad, '그때 비율의 합이 30%를 넘으면 받지 않음');
     $check($r1['added'] === 2 && $got === 1900 && $r2['added'] === 0, '결제 기록으로 결제 3,000·환불 -1,100을 채우고, 다시 해도 그대로(풀린 자리는 빠짐)');
     // 탈퇴와 겹칠 때: 결제가 추천 관계 줄을 잠그는 동안 다른 연결은 기다린다(옛 번호가 다시 들어가지 않게)
     $db2 = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS')); $db2->run('SET SESSION innodb_lock_wait_timeout = 1'); $waited = false;
@@ -79,7 +88,7 @@ try {
         try { $db2->all('SELECT slot FROM kg_referrals WHERE referrer_id = ? FOR UPDATE', [$d]); } /* 탈퇴가 추천인 줄을 잠그는 것과 같은 읽기 */ catch (PDOException $e) { $waited = (int) ($e->errorInfo[1] ?? 0) === 1205; }
     });
     $check($waited, '결제 중에는 추천 관계 줄이 잠겨 탈퇴가 기다림');
-    $db->run('DELETE FROM kg_pay_events WHERE order_id = ?', [$p4]); $db->run('DELETE FROM kg_pay_orders WHERE id = ?', [$p4]);
+    $db->run('DELETE FROM kg_pay_events WHERE order_id IN (?, ?)', [$p4, $p5]); $db->run('DELETE FROM kg_pay_orders WHERE id IN (?, ?)', [$p4, $p5]);
     $db->run("DELETE FROM kg_matrix_accounts WHERE matrix_user_id IN ('@rcboss:test.invalid', '@rcsub:test.invalid')"); @unlink($admins);
 } finally {
     $check(!$db->one('SELECT 1 FROM kg_ref_cash WHERE referrer_id = ? OR buyer_id = ?', [$b, $b]), '탈퇴하면 원장의 번호를 바꿈');
