@@ -70,12 +70,12 @@ export function passkeySection(c: MatrixClient): HTMLElement {
 }
 
 const seenKey = (c: MatrixClient) => `kkb-pk-seen:${c.session.userId}`;
-/** 서버 목록에서 이 기기가 아직 못 본 새 패스키(이틀 안)를 찾아 알린다. 꺼져 있거나 못 읽으면 조용히 다음에 다시 본다 */
+/** 서버 목록에서 이 기기가 아직 못 본 새 패스키(이틀 안)를 (30일 안) 찾아 알린다. 꺼져 있거나 못 읽으면 조용히 다음에 다시 본다 */
 export async function checkNewPasskeys(c: MatrixClient) {
   if (!passkeyReady()) return;
   const items = await call<{ items: PasskeyItem[] }>({ do: 'list' }, c.session.token).then((r) => r.items, () => null);
   if (!items) return;
-  const seen = Math.max(Number(localStorage.getItem(seenKey(c)) ?? 0), Date.now() / 1000 - 2 * 86_400), fresh = items.filter((x) => x.created > seen).sort((a, b) => b.created - a.created);
+  const seen = Math.max(Number(localStorage.getItem(seenKey(c)) ?? 0), Date.now() / 1000 - 30 * 86_400), fresh = items.filter((x) => x.created > seen).sort((a, b) => b.created - a.created);
   if (!fresh.length) return;
   localStorage.setItem(seenKey(c), String(fresh[0].created));
   newPasskeyNotice(fresh[0].name, fresh[0].created);
