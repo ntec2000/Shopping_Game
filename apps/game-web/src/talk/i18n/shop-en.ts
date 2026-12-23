@@ -10850,6 +10850,8 @@ export const shopEn: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Daily coupon exchange limit (all members)",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Daily exchange points for all members combined. 0 means no limit",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Max daily points from chats, likes, comments, games and more. Choose in 10,000P steps",
+  "마이 스토리": "My Story",
+  "마이 스토리 보기": "My Story view",
   "이용이 확인된 후기의 별점을 모두 평균 낸 값이에요. 가게 목록과 견적을 별점 순서로 볼 때 써요. 광고비를 냈다고 별점이 달라지지 않아요.": "It is the average of all reviews with confirmed use. It is used when you sort shops or quotes by stars. Paying for ads doesn't change it.",
   "포인트 교환": "Exchange points",
   "게임 아이템 받기": "Get game items",

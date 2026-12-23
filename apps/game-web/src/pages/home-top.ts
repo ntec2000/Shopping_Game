@@ -129,7 +129,7 @@ function shopTop(): HTMLElement {
     routeOn('#/fortune') || routeOn('#/lotto') ? h('div', { class: 'x-duo' }, routeOn('#/fortune') ? fortuneCard() : null, routeOn('#/lotto') ? lastDrawCard() : null) : null,
     h('a', { class: 'k-coupon', href: '#/exchange', 'data-feature': 'exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '출석·초대·광고로 받은 1,000P마다 한 장')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')), strip(),
     picks([['#/trivia', '❓', '상식 퀴즈', '풀고 포인트'], ['#/missions', '🎯', '오늘의 미션', '활동별 적립'], ['#/ai', '🧠', 'AI 비서', '무엇이든 물어보기']]),
-    picks([['#/story', '📸', '피드', '친구 소식 보기'], ['#/arcade', '🎮', '미니 게임', '한 판에 포인트'], ['#/goals', '🐷', '목표 모으기', '포인트 저금통']]),
+    picks([['#/story', '📸', '마이 스토리', '친구 소식 보기'], ['#/arcade', '🎮', '미니 게임', '한 판에 포인트'], ['#/goals', '🐷', '목표 모으기', '포인트 저금통']]),
     todayHero(), ...hotGames()); // 게임 카드는 매장·쇼핑몰 아래로
 }
 

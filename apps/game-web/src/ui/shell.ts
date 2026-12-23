@@ -86,7 +86,7 @@ function watchFeatures(root: HTMLElement) {
 /** 톡 앱 탭 화면의 큰 제목과 둥근 탭: 제목 왼쪽, 아이콘 오른쪽 */
 type Pill = [href: string, label: string];
 // 첫 화면 다섯은 시안처럼 둥근 탭 없이, 그 안쪽 화면에서만 보인다
-const HOME: Pill[] = [['#/', '홈'], ['#/shops', '가게'], ['#/videos', '영상']], CHAT: Pill[] = [['#/talk', '채팅'], ['#/friends', '친구'], ['#/story', '피드'], ['#/club', '커뮤니티']],
+const HOME: Pill[] = [['#/', '홈'], ['#/shops', '가게'], ['#/videos', '영상']], CHAT: Pill[] = [['#/talk', '채팅'], ['#/friends', '친구'], ['#/story', '마이 스토리'], ['#/club', '커뮤니티']],
   GIFT: Pill[] = [['#/perks', '적립'], ['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑']], BOOK: Pill[] = [['#/bookings', '예약·견적'], ['#/orders', '배달·주문'], ['#/parcels', '택배'], ['#/travel', '여행']];
 const HEADS: Record<string, { title: string; pills?: Pill[] }> = { '#/me': { title: '마이페이지 설정' },
   ...Object.fromEntries(([['홈', HOME], ['톡', CHAT], ['리워드', GIFT], ['예약', BOOK]] as const).flatMap(([title, pills]) => pills.map(([href]) => [href, { title, pills }]))) };

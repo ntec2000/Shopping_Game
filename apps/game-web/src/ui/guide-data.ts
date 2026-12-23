@@ -18,7 +18,7 @@ export const GUIDES: Record<string, Guide> = {
     { t: '단톡방 찾기', d: '새 대화 창 아래 [단톡방 찾기]에서 공개된 방을 찾아 참여를 신청해요. 방장이 받아 주면 바로 들어가요.', at: '#/talk', pre: '[aria-label="새 대화 (여럿 고르면 단톡)"]', sel: '[role=dialog] .btn--ghost:last-of-type' },
     { t: '대화 나눠 보기', d: '위쪽 칸을 눌러 1:1, 단톡, 안 읽음, 가게 대화만 골라 봐요.', at: '#/talk', sel: '.talk-filters' },
   ] },
-  '#/story': { name: '스토리', go: '#/story', steps: [
+  '#/story': { name: '마이 스토리', go: '#/story', steps: [
     { t: '글 올리기', d: '[+ 첫 글 올리기]로 사진, 글, 짧은 영상을 올려요. 비밀로 올리면 고른 친구만 봐요.', at: '#/story', sel: 'main .btn' },
   ] },
   '#/club': { name: '커뮤니티', go: '#/club', steps: [

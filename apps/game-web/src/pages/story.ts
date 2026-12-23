@@ -124,10 +124,10 @@ export function storyPage(id?: string, eventId?: string) {
   let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20, tab = tabOf.get(id ?? '') ?? 'all', restored = !!eventId;
   const key = id ?? '', more = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) (xs[0]!.target as HTMLButtonElement).click(); }, { rootMargin: '400px' }); // 끝까지 내리면 저절로 더
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
-  const page = talkPage('스토리·블로그', (c) => {
+  const page = talkPage('마이 스토리', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
     const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), current = id ? rooms.filter((r) => r.id === id) : rooms;
-    if (id && !current.length) { root.append(h('p', {}, '초대를 받지 않았거나 열 수 없는 스토리예요.'), link('피드', '#/story')); return [root]; }
+    if (id && !current.length) { root.append(h('p', {}, '초대를 받지 않았거나 열 수 없는 스토리예요.'), link('마이 스토리', '#/story')); return [root]; }
     for (const r of current) if (r.invite) root.append(panel(h('b', {}, raw(str(r.members[owner(r)]?.name, 80) || str(r.title, 80))), h('p', {}, '스토리에 초대했어요'), inviteButton(c, r)));
     const open = current.filter((r) => !r.invite), one = id ? open[0] : undefined;
     if (one) { root.append(...profile(c, one)); if (owner(one) !== me) { seen('story', owner(one), 'view'); if (eventId) seen('story', owner(one), 'read', eventId); } }
@@ -140,7 +140,7 @@ export function storyPage(id?: string, eventId?: string) {
     }
 
     const chon = record(c.account.get(SUBSCRIBE)?.blogs);
-    if (!id) root.append(h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '피드 보기' }, ...([['all', '모두'], ['chon', '1촌 새 글'], ['list', '1촌 목록'], ['ask', '1촌 신청']] as const).map(([v, t]) => { const b = h('button', { type: 'button', 'aria-pressed': String(feedView === v) }, t); b.addEventListener('click', () => { feedView = v; paint(); }); return b; })));
+    if (!id) root.append(h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '마이 스토리 보기' }, ...([['all', '모두'], ['chon', '1촌 새 글'], ['list', '1촌 목록'], ['ask', '1촌 신청']] as const).map(([v, t]) => { const b = h('button', { type: 'button', 'aria-pressed': String(feedView === v) }, t); b.addEventListener('click', () => { feedView = v; paint(); }); return b; })));
     if (!id && feedView === 'list') { root.append(chonList(c, chon)); return [root]; }
     if (!id && feedView === 'ask') { root.append(chonAsks(c, chon)); return [root]; }
     const all = open.filter((r) => id || feedView !== 'chon' || chon[r.id]).flatMap((r) => {

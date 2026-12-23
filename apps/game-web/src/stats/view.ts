@@ -8,7 +8,7 @@ export const NAMES: Record<string, string> = {
   view: '방문', item: '상품 보기', talk: '톡 문의', coupon: '쿠폰 받기', ask: '상품 문의', order: '주문', used: '쿠폰 사용', book: '예약', show: '노출', click: '누름', read: '글 읽기', share: '공유',
   join: '새 회원', active: '활동 회원', earned: '적립 포인트', spent: '쓴 포인트', member: '월정액 시작', msg: '쓴 글', talker: '말한 사람', joined: '들어온 사람',
 };
-const SRC: Record<string, string> = { '': '바로 들어옴', home: '홈', search: '검색', chat: '톡 대화', feed: '피드', story: '스토리', map: '지도', qr: 'QR', share: '공유 링크', ad: '광고', board: '게시판', mall: '쇼핑몰' };
+const SRC: Record<string, string> = { '': '바로 들어옴', home: '홈', search: '검색', chat: '톡 대화', feed: '마이 스토리', story: '스토리', map: '지도', qr: 'QR', share: '공유 링크', ad: '광고', board: '게시판', mall: '쇼핑몰' };
 const DIM: Record<Dim, string> = { sex: '남녀', age: '나이대', region: '지역' };
 const week = (d: number, weekday: 'short' | 'long') => new Date(Date.UTC(2024, 0, 1 + d)).toLocaleDateString(locale(), { weekday, timeZone: 'UTC' }); // 0 = 월요일
 /** 글 틀의 {0}, {1}을 채운다. 값은 번역하지 않는다 */

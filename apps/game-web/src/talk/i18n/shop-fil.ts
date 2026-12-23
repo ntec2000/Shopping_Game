@@ -11686,6 +11686,8 @@ export const shopFil: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Kabuuang araw-araw na limitasyon sa palitan",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Kabuuang puntos na palitan ng lahat bawat araw. 0 ay walang limitasyon",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Pinakamataas na puntos bawat araw mula sa chat, like, komento, laro. Pumili nang tig-10,000P",
+  "마이 스토리": "My Story",
+  "마이 스토리 보기": "Tingnan ang My Story",
   "이용이 확인된 후기의 별점을 모두 평균 낸 값이에요. 가게 목록과 견적을 별점 순서로 볼 때 써요. 광고비를 냈다고 별점이 달라지지 않아요.": "Ito ang average ng lahat ng review na kumpirmadong gumamit. Ginagamit ito sa pag-ayos ng mga tindahan at quote ayon sa star. Hindi ito nababago ng pagbabayad ng ad.",
   "포인트 교환": "Palitan ang points",
   "게임 아이템 받기": "Kumuha ng game item",
