@@ -6676,7 +6676,7 @@ export const shopFil: Record<string, string> = {
   "스키·보드": "Skiing at snowboarding",
   "취미와 만들기": "Libangan at crafts",
   "보드게임·퍼즐": "Board games at puzzle",
-  "사진 찍기": "Potograpiya",
+  "사진 찍기": "Kumuha ng litrato",
   "그림·색칠": "Pagguhit",
   "뜨개질·바느질": "Paggagantsilyo at pananahi",
   "블록·모형": "Blocks at modelo",
@@ -11081,4 +11081,5 @@ export const shopFil: Record<string, string> = {
   "록": "Rock",
   "세계 음악": "Musika ng mundo",
   "저작권이 끝났거나(퍼블릭 도메인·CC0) 출처를 밝히면 쓸 수 있는(CC BY) 곡만 담았어요. 누를 때만 받아요. 자연 소리는 데이터를 쓰지 않아요.": "Public domain, CC0, o CC BY na may credit lang ang musika. Naglo-load lang kapag pinindot. Walang data ang tunog ng kalikasan.",
+  "친구랑 이야기하고, 놀면서 포인트를 모아요.": "Makipag-chat sa mga kaibigan at mag-ipon ng puntos habang naglalaro.",
 };

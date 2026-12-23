@@ -11081,4 +11081,5 @@ export const shopVi: Record<string, string> = {
   "록": "Rock",
   "세계 음악": "Nhạc thế giới",
   "저작권이 끝났거나(퍼블릭 도메인·CC0) 출처를 밝히면 쓸 수 있는(CC BY) 곡만 담았어요. 누를 때만 받아요. 자연 소리는 데이터를 쓰지 않아요.": "Chỉ gồm nhạc hết bản quyền (công cộng, CC0) hoặc CC BY có ghi nguồn. Chỉ tải khi bấm. Âm thanh thiên nhiên không tốn dữ liệu.",
+  "친구랑 이야기하고, 놀면서 포인트를 모아요.": "Trò chuyện với bạn bè và tích điểm khi chơi.",
 };
