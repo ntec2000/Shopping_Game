@@ -10,13 +10,14 @@ use Kkb\Http\ApiError;
  * 통계(스위치 stats). 앱이 '봤음·눌렀음'을 알리면 하루에 한 사람 한 번만 세고 합계만 남긴다.
  * - 누가 봤는지는 저장하지 않는다. 중복 확인 값은 날(성별 등은 달)마다 바뀌는 소금으로 만들고, 소금과 함께 지운다.
  * - 주인과 직원이 본 것은 세지 않는다. 보기 권한은 언제나 여기서 확인한다.
- * - 성별·나이대·지역은 동의한 회원 것만, 10명 미만 칸은 빼기 계산으로도 알 수 없게 숨긴다.
+ * - 성별·나이대·지역은 동의한 회원 것만, 끝난 달만 보인다. 날마다 달라지는 수를 보이면 새로 온 한 사람의 정보가 드러난다. 10명 미만 칸은 숨긴다.
  * - 톡방 대화는 받지 않는다. 단톡방 통계는 방장 기기에서만 계산한다.
  */
 final class Stats
 {
     public const MIN = 10;
-    private const DAY = 86_400_000;
+    private const PER_DAY = 400, PER_SCOPE = 30; // 한 사람이 하루에 남길 수 있는 기록: 모두 합쳐, 한 가게(광고·스토리·게시판)에서
+    private const DAY = 86_400_000, YEAR = 365 * self::DAY;
     /** 앱이 보낼 수 있는 것: 종류 => 한 일 */
     private const SEEN = ['app' => ['view'], 'shop' => ['view', 'item', 'talk'], 'tshop' => ['view', 'item', 'talk'], 'ad' => ['show', 'click'], 'story' => ['view', 'read', 'share'], 'board' => ['view', 'read']];
     private const MAIN = ['app' => 'view', 'shop' => 'view', 'tshop' => 'view', 'ad' => 'show', 'story' => 'view', 'board' => 'view'];
@@ -41,15 +42,19 @@ final class Stats
             ContextCards::only($i, ['k', 's', 'w', 't', 'f']);
             $k = $i['k'] ?? null; $s = $i['s'] ?? null; $w = $i['w'] ?? null; $t = $i['t'] ?? ''; $f = $i['f'] ?? '';
             if (!is_string($k) || !isset(self::SEEN[$k]) || !in_array($w, self::SEEN[$k], true) || !is_string($s) || strlen($s) > 255 || ($k === 'app') !== ($s === '')
-                || !is_string($t) || !preg_match('~^[A-Za-z0-9$_:./+=-]{0,64}$~D', $t) || in_array($w, ['item', 'read'], true) !== ($t !== '') || !in_array($f, ['', ...self::SRC], true)) throw self::bad();
+                || !is_string($t) || !preg_match('~^[A-Za-z0-9$_:./+=-]{0,64}$~D', $t) || in_array($w, ['item', 'read'], true) !== ($t !== '') || ($w === 'read' && $t[0] !== '$') || !in_array($f, ['', ...self::SRC], true)) throw self::bad();
             $todo[] = [$k, $s, $w, $t, $f];
         }
         sort($todo); // 여러 기기가 같은 순서로 잠그게
         return $this->db->tx(function () use ($uid, $todo) {
             $day = Db::kstDay($this->db->nowMs());
-            if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_stat_seen WHERE span = ? AND who = ?', [$day, $this->who($day, $uid)])['n'] > 1500) return ['ok' => true]; // 부풀리기 막기
+            $who = $this->who($day, $uid);
             foreach ($todo as [$k, $s, $w, $t, $f]) {
                 if (!$this->countable($uid, $k, $s)) continue;
+                if ($k === 'shop' && $w === 'item' && !$this->db->one("SELECT 1 FROM kg_mall_items WHERE id = ? AND shop_id = ? AND status = 'open'", [$t, $s])) continue; // 없는 상품은 세지 않는다
+                // 부풀리기 막기: 톡 가게 상품과 글은 톡 서버에만 있어 여기서 확인할 수 없으므로 수로도 막는다
+                $n = $this->db->one('SELECT COUNT(*) n, COALESCE(SUM(LEFT(k, 8) = ?), 0) here FROM kg_stat_seen WHERE span = ? AND who = ?', [self::scopeKey($k, $s), $day, $who]);
+                if ((int) $n['n'] >= self::PER_DAY || (int) $n['here'] >= self::PER_SCOPE) continue;
                 if (in_array($w, ['item', 'read'], true)) $this->hit($uid, $k, $s, 'view', '', $f);
                 $this->hit($uid, $k, $s, $w, $t, $f);
                 if ($w === 'talk') $this->convert($uid, $k, $s, 'talk');
@@ -84,7 +89,7 @@ final class Stats
     private function hit(string $uid, string $kind, string $scope, string $what, string $target = '', string $src = ''): bool
     {
         $now = $this->db->nowMs(); $day = Db::kstDay($now); $sc = self::sc($kind, $scope);
-        if (!$this->first($day, $uid, "$kind|$scope|$what|$target")) return false;
+        if (!$this->first($day, $uid, self::key($kind, $scope, "$what|$target"))) return false;
         $this->db->run('INSERT INTO kg_stat_n (sc, what, day, hour, target, src, kind, n) VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE n = n + 1',
             [$sc, $what, $day, intdiv($now + 32_400_000, 3_600_000) % 24, $target, $src, $kind]);
         if ($target === '' && in_array($what, ['view', 'show', 'click'], true) && $kind !== 'app') $this->people($uid, $kind, $scope, $what, $day);
@@ -94,7 +99,7 @@ final class Stats
     private function people(string $uid, string $kind, string $scope, string $what, string $day): void
     {
         $p = $this->db->one('SELECT sex, born, region FROM kg_people WHERE uid = ? AND agreed_ms IS NOT NULL', [$uid]);
-        if (!$p || !$this->first(substr($day, 0, 7), $uid, "$kind|$scope|$what")) return;
+        if (!$p || !$this->first(substr($day, 0, 7), $uid, self::key($kind, $scope, $what))) return;
         foreach (['sex' => $p['sex'], 'age' => $p['born'] === null ? null : self::age((int) substr($day, 0, 4) - (int) $p['born']), 'region' => $p['region']] as $dim => $cell) {
             if ($cell !== null) $this->db->run('INSERT INTO kg_stat_who (sc, what, day, dim, cell, n) VALUES (?, ?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE n = n + 1', [self::sc($kind, $scope), $what, $day, $dim, $cell]);
         }
@@ -103,24 +108,33 @@ final class Stats
 
     private function first(string $span, string $uid, string $key): bool
     {
-        return $this->db->run('INSERT IGNORE INTO kg_stat_seen (span, who, k) VALUES (?, ?, ?)', [$span, $this->who($span, $uid), substr(hash('sha256', $key, true), 0, 16)])->rowCount() === 1;
+        return $this->db->run('INSERT IGNORE INTO kg_stat_seen (span, who, k) VALUES (?, ?, ?)', [$span, $this->who($span, $uid), $key])->rowCount() === 1;
     }
+    /** 앞 8바이트는 자리, 뒤 8바이트는 한 일. 한 자리에서 한 일의 수를 셀 수 있게 나눈다 */
+    private static function key(string $kind, string $scope, string $did): string { return self::scopeKey($kind, $scope) . substr(hash('sha256', "$kind|$scope|$did", true), 0, 8); }
+    private static function scopeKey(string $kind, string $scope): string { return substr(self::sc($kind, $scope), 0, 8); }
     private function who(string $span, string $uid): string { return substr(hash_hmac('sha256', $uid, $this->salt($span) ?? $this->newSalt($span), true), 0, 16); }
     /** @var array<string,string> */
     private array $salts = [];
     private function salt(string $span): ?string { return $this->salts[$span] ??= $this->db->one('SELECT salt FROM kg_stat_salt WHERE span = ?', [$span])['salt'] ?? null; }
     private function newSalt(string $span): string
     {
-        $new = $this->db->run('INSERT IGNORE INTO kg_stat_salt (span, salt) VALUES (?, ?)', [$span, random_bytes(32)])->rowCount() === 1;
-        if ($new) $this->sweep();
+        $this->db->run('INSERT IGNORE INTO kg_stat_salt (span, salt) VALUES (?, ?)', [$span, random_bytes(32)]);
         return $this->salts[$span] = $this->db->one('SELECT salt FROM kg_stat_salt WHERE span = ? LOCK IN SHARE MODE', [$span])['salt'];
     }
-    /** 새 날의 첫 기록 때 한 번: 어제보다 오래된 날 소금, 지난달 소금, 400일 넘은 합계를 지운다 */
-    private function sweep(): void
+    /** 하루 한 번, 스위치와 상관없이(App이 요청마다 부른다): 어제보다 오래된 날 소금과 확인 값, 지난달 것, 400일 넘은 합계, 1년 지난 생일 바꾼 때를 지운다 */
+    public static function sweep(Db $db): bool
     {
-        $now = $this->db->nowMs(); $month = substr(Db::kstDay($now), 0, 7); $yesterday = Db::kstDay($now - self::DAY);
-        foreach (['kg_stat_seen', 'kg_stat_salt'] as $t) $this->db->run("DELETE FROM $t WHERE (LENGTH(span) = 7 AND span < ?) OR (LENGTH(span) = 10 AND span < ?)", [$month, $yesterday]);
-        foreach (['kg_stat_n', 'kg_stat_who'] as $t) $this->db->run("DELETE FROM $t WHERE day < ?", [Db::kstDay($now - 400 * self::DAY)]);
+        $now = $db->nowMs(); $today = Db::kstDay($now);
+        if (($db->one('SELECT day FROM kg_stat_sweep WHERE id = 1')['day'] ?? $today) >= $today) return false;
+        return $db->tx(function () use ($db, $now, $today) {
+            if (!$db->run('UPDATE kg_stat_sweep SET day = ? WHERE id = 1 AND day < ?', [$today, $today])->rowCount()) return false; // 다른 요청이 먼저 했다
+            foreach (['kg_stat_seen', 'kg_stat_salt'] as $t) $db->run("DELETE FROM $t WHERE (LENGTH(span) = 7 AND span < ?) OR (LENGTH(span) = 10 AND span < ?)", [substr($today, 0, 7), Db::kstDay($now - self::DAY)]);
+            foreach (['kg_stat_n', 'kg_stat_who'] as $t) $db->run("DELETE FROM $t WHERE day < ?", [Db::kstDay($now - 400 * self::DAY)]);
+            $db->run('UPDATE kg_people SET bday_set_ms = NULL WHERE bday IS NULL AND bday_set_ms < ?', [$now - self::YEAR]);
+            $db->run('DELETE FROM kg_people WHERE agreed_ms IS NULL AND bday_ms IS NULL AND bday_set_ms IS NULL');
+            return true;
+        });
     }
 
     /** 서버가 확인한 문의·주문·할인권 받기. 통계 때문에 본래 일이 실패하지 않게 한다 */
@@ -144,7 +158,7 @@ final class Stats
         $now = $this->db->nowMs(); $spans = array_filter([Db::kstDay($now), Db::kstDay($now - self::DAY)], fn ($s) => $this->salt($s) !== null);
         foreach ($this->ads($owner) as $ad) {
             foreach ($spans as $s) {
-                if (!$this->db->one('SELECT 1 FROM kg_stat_seen WHERE span = ? AND who = ? AND k = ?', [$s, $this->who($s, $uid), substr(hash('sha256', "ad|{$ad['id']}|click|", true), 0, 16)])) continue;
+                if (!$this->db->one('SELECT 1 FROM kg_stat_seen WHERE span = ? AND who = ? AND k = ?', [$s, $this->who($s, $uid), self::key('ad', $ad['id'], 'click|')])) continue;
                 $this->hit($uid, 'ad', $ad['id'], $what);
                 break;
             }
@@ -217,14 +231,11 @@ final class Stats
         throw self::bad();
     }
 
-    /** 게시판 주인 확인. 처음 열 때 톡 서버에 방 만든 사람을 묻고, 그때부터 센다 */
+    /** 지금 방장인지 열 때마다 톡 서버에 묻는다(방장이 바뀔 수 있다). 처음 연 때부터 센다 */
     private function board(string $uid, string $me, string $room): void
     {
-        $owner = $this->db->one('SELECT owner_id FROM kg_stat_rooms WHERE room = ?', [$room])['owner_id'] ?? null;
-        if ($owner === $uid) return;
-        if ($owner !== null) throw ApiError::notFound();
-        if (($this->relay ?? new TalkRelay('', ''))->creator($room, $me) !== $me) throw ApiError::notFound();
-        $this->db->run('INSERT IGNORE INTO kg_stat_rooms (room, owner_id, since_ms) VALUES (?, ?, ?)', [$room, $uid, $this->db->nowMs()]);
+        if (!($this->relay ?? new TalkRelay('', ''))->boardOwner($room, $me)) throw ApiError::notFound();
+        $this->db->run('INSERT INTO kg_stat_rooms (room, owner_id, since_ms) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE owner_id = VALUES(owner_id)', [$room, $uid, $this->db->nowMs()]);
     }
 
     /** @return array<string,array<string,int>> 이름 => 날 => 수 */
@@ -280,18 +291,15 @@ final class Stats
         return ['grid' => $grid, 'days' => count($days), 'total' => array_sum(array_map('array_sum', $grid))];
     }
 
-    /** 이번 달(어제까지). 아직 보일 만큼 모이지 않았으면 지난달 */
+    /** 끝난 지난달만. 이번 달 수를 보이면 하루 사이 늘어난 칸을 견줘 새로 온 사람을 알아낼 수 있다 */
     private function demo(string $kind, string $scope, string $to): array
     {
-        $first = substr($to, 0, 7) . '-01'; $last = substr(self::back($first, 1), 0, 7) . '-01'; $what = $kind === 'ad' ? ['show', 'click'] : ['view'];
-        foreach ([[$first, $to], [$last, $first]] as [$a, $z]) {
-            $out = ['month' => substr($a, 0, 7), 'min' => self::MIN, 'groups' => []]; $any = false;
-            foreach ($what as $w) {
-                $n = ['sex' => [], 'age' => [], 'region' => []];
-                foreach ($this->db->all('SELECT dim, cell, SUM(n) n FROM kg_stat_who WHERE sc = ? AND what = ? AND day >= ? AND day < ? GROUP BY dim, cell ORDER BY dim, cell', [self::sc($kind, $scope), $w, $a, $z]) as $r) $n[$r['dim']][$r['cell']] = (int) $r['n'];
-                foreach ($n as $dim => $cells) { $out['groups'][$w][$dim] = self::hide($cells); $any = $any || $out['groups'][$w][$dim]['cells'] !== []; }
-            }
-            if ($any) return $out;
+        $first = substr($to, 0, 7) . '-01'; $last = substr(self::back($first, 1), 0, 7) . '-01';
+        $out = ['month' => substr($last, 0, 7), 'min' => self::MIN, 'groups' => []];
+        foreach ($kind === 'ad' ? ['show', 'click'] : ['view'] as $w) {
+            $n = ['sex' => [], 'age' => [], 'region' => []];
+            foreach ($this->db->all('SELECT dim, cell, SUM(n) n FROM kg_stat_who WHERE sc = ? AND what = ? AND day >= ? AND day < ? GROUP BY dim, cell ORDER BY dim, cell', [self::sc($kind, $scope), $w, $last, $first]) as $r) $n[$r['dim']][$r['cell']] = (int) $r['n'];
+            foreach ($n as $dim => $cells) $out['groups'][$w][$dim] = self::hide($cells);
         }
         return $out;
     }
@@ -412,7 +420,8 @@ final class Stats
         $this->mx($uid);
         if ($b === null) {
             $p = $this->db->one('SELECT * FROM kg_people WHERE uid = ?', [$uid]);
-            return ['agreed' => isset($p['agreed_ms']), 'sex' => $p['sex'] ?? null, 'born' => $p['born'] ?? null, 'region' => $p['region'] ?? null, 'birthday' => $p['bday'] ?? null, 'regions' => self::REGIONS];
+            return ['agreed' => isset($p['agreed_ms']), 'sex' => $p['sex'] ?? null, 'born' => $p['born'] ?? null, 'region' => $p['region'] ?? null, 'birthday' => $p['bday'] ?? null,
+                'birthdayFrom' => isset($p['bday_set_ms']) && $p['bday_set_ms'] + self::YEAR > $this->db->nowMs() ? $p['bday_set_ms'] + self::YEAR : null, 'regions' => self::REGIONS];
         }
         ContextCards::only($b, ['agree', 'sex', 'born', 'region', 'birthday']);
         $set = []; $now = $this->db->nowMs(); $year = (int) gmdate('Y', intdiv($now + 32_400_000, 1000));
@@ -430,12 +439,18 @@ final class Stats
             $d = $b['birthday'];
             if ($d !== null && (!is_string($d) || !preg_match('/^(\d\d)-(\d\d)$/D', $d, $m) || !checkdate((int) $m[1], (int) $m[2], 2024))) throw $bad;
             $set += ['bday' => $d, 'bday_ms' => $d === null ? null : $now];
+            $old = $this->db->one('SELECT bday, bday_set_ms FROM kg_people WHERE uid = ?', [$uid]);
+            if ($d !== null && $d !== ($old['bday'] ?? null)) {
+                // 거뒀다가 다시 넣어도 바꾼 것으로 본다. 그래서 바꾼 때만은 1년 동안 남긴다
+                if (isset($old['bday_set_ms']) && $old['bday_set_ms'] + self::YEAR > $now) throw ApiError::conflict('BIRTHDAY_LOCKED', '생일은 1년에 한 번만 바꿀 수 있어요');
+                $set += ['bday_set_ms' => $now];
+            }
         }
         if (!$set) throw $bad;
         if (array_filter($set) && !$this->cfg->get('features.stats') && !$this->cfg->get('features.regulars')) throw new ApiError(403, 'FEATURE_OFF', '준비 중입니다.');
         $c = array_keys($set);
         $this->db->run('INSERT INTO kg_people (uid, ' . implode(', ', $c) . ') VALUES (?' . str_repeat(', ?', count($c)) . ') ON DUPLICATE KEY UPDATE ' . implode(', ', array_map(fn ($k) => "$k = VALUES($k)", $c)), [$uid, ...array_values($set)]);
-        $this->db->run('DELETE FROM kg_people WHERE uid = ? AND agreed_ms IS NULL AND bday_ms IS NULL', [$uid]);
+        $this->db->run('DELETE FROM kg_people WHERE uid = ? AND agreed_ms IS NULL AND bday_ms IS NULL AND bday_set_ms IS NULL', [$uid]);
         return ['ok' => true];
     }
 

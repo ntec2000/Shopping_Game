@@ -22,8 +22,8 @@ $user = function (string $nick) use ($auth, $db, &$users) { [$uid] = $auth->issu
     $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@in-' . substr($uid, 0, 13) . ':test.invalid', $uid]);
     $db->run('INSERT INTO kg_reward_wallets (user_id, balance, nickname) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE nickname = VALUES(nickname)', [$uid, $nick]); return $uid; };
 $mx = fn ($u) => $db->one('SELECT matrix_user_id m FROM kg_matrix_accounts WHERE user_id = ?', [$u])['m'];
-$relay = new TalkRelay('https://talk.test/admin', str_repeat('k', 40)); $creator = '';
-$relay->fetch = function ($u, $h, $raw) use (&$creator) { $b = json_decode($raw, true); return $b['roomId'] === '!none:test.invalid' ? [404, null] : [200, ['roomId' => $b['roomId'], 'creator' => $creator, 'room_type' => '']]; };
+$relay = new TalkRelay('https://talk.test/admin', str_repeat('k', 40)); $creator = ''; $roomKind = 'board';
+$relay->fetch = function ($u, $h, $raw) use (&$creator, &$roomKind) { $b = json_decode($raw, true); return $b['roomId'] === '!none:test.invalid' ? [404, null] : [200, ['roomId' => $b['roomId'], 'owner' => $b['action'] === 'room-owner' && $creator === $b['userId'], 'kind' => $roomKind]]; };
 $new = fn (?Config $c = null) => new Stats($db, $c ?? $cfg, $mall, $relay);
 $file = sys_get_temp_dir() . '/kg-insight-' . getmypid() . '.json'; $mall->adminsFile = $file;
 $see = fn (string $u, string $k, string $s, string $w, string $t = '', string $f = '') => $new()->seen($u, ['items' => [['k' => $k, 's' => $s, 'w' => $w, 't' => $t, 'f' => $f]]]);
@@ -54,6 +54,17 @@ try {
     $check($n('shop', 's000000000000000', 'view') === 0 && $n('ad', 'c-' . str_repeat('0', 30), 'show') === 0 && $n('ad', 'c-' . substr($adOff, 0, 30), 'show') === 0, '없는 가게·없는 광고·멈춘 광고는 세지 않음');
     foreach ([['k' => 'shop', 's' => $shop, 'w' => 'order'], ['k' => 'room', 's' => 'x', 'w' => 'view'], ['k' => 'shop', 's' => $shop, 'w' => 'item'], ['k' => 'shop', 's' => $shop, 'w' => 'view', 'f' => 'evil'], ['k' => 'story', 's' => $mx($a), 'w' => 'read', 't' => "a' OR 1"], ['k' => 'shop', 's' => $shop, 'w' => 'view', 'text' => '안녕']] as $bad) $check(in_array($code(fn () => $new()->seen($a, ['items' => [$bad]])), ['BAD_STATS', 'UNKNOWN_FIELD'], true), '받지 않는 값: ' . json_encode($bad, JSON_UNESCAPED_UNICODE));
 
+    // 부풀리기: 없는 상품, 남의 가게 상품, 한 가게에서 너무 많이
+    $rowsOf = fn () => (int) $db->one('SELECT COUNT(*) n FROM kg_stat_seen')['n']; $was = $rowsOf(); $fake = $user('부풀림');
+    $see($fake, 'shop', $shop, 'item', 'i' . str_repeat('0', 19)); $see($fake, 'shop', $shop2, 'item', $item);
+    $check($rowsOf() === $was && $n('shop', $shop, 'item') === 1 && $n('shop', $shop2, 'item') === 0, '없는 상품과 남의 가게 상품은 세지 않음');
+    for ($i = 0; $i < 3; $i++) $new()->seen($fake, ['items' => array_map(fn ($j) => ['k' => 'story', 's' => $mx($a), 'w' => 'read', 't' => '$fake' . ($i * 30 + $j)], range(1, 30))]);
+    $check($n('story', $mx($a), 'read') <= 30 && $n('story', $mx($a), 'read') >= 25 && $n('story', $mx($a), 'view') === 1, '한 사람이 한 스토리에서 하루 30번까지만');
+    $many = $user('여러 곳'); $w = (new ReflectionMethod(Stats::class, 'who'))->invoke($new(), $today, $many);
+    for ($i = 0; $i < 400; $i++) $db->run('INSERT INTO kg_stat_seen (span, who, k) VALUES (?, ?, ?)', [$today, $w, random_bytes(16)]);
+    $see($many, 'shop', $shop2, 'view'); $check($n('shop', $shop2, 'view') === 0, '한 사람이 하루에 남길 수 있는 기록은 400개까지');
+    $db->run('DELETE FROM kg_stat_n WHERE sc = ?', [$sc('story', $mx($a))]);
+
     // 광고 결과 잇기
     $see($a, 'ad', $ad, 'show', '', 'chat'); $see($a, 'ad', $ad, 'click'); $see($b, 'ad', $ad, 'show');
     $new()->did($a, 'shop', $shop, 'ask'); $new()->did($a, 'shop', $shop, 'ask'); $new()->did($b, 'shop', $shop, 'ask'); $new()->did($a, 'shop', $shop, 'coupon'); $see($a, 'shop', $shop, 'talk');
@@ -67,8 +78,12 @@ try {
     $db->run('UPDATE kg_stat_seen SET span = ? WHERE span = ?', [$old, $today]); $db->run('UPDATE kg_stat_salt SET span = ? WHERE span = ?', [$old, $today]);
     $new()->did($a, 'shop', $shop, 'order');
     $check($n('ad', $ad, 'order') === 0, '이틀 전에 누른 광고는 결과로 잇지 않음');
-    $see($a, 'app', '', 'view');
-    $check(!$db->one('SELECT 1 FROM kg_stat_seen WHERE span = ?', [$old]) && !$db->one('SELECT 1 FROM kg_stat_salt WHERE span = ?', [$old]), '새 날 첫 기록 때 이틀 지난 소금과 확인 값(광고 누름 포함)이 지워짐');
+    $db->run('INSERT INTO kg_stat_salt (span, salt) VALUES (?, ?), (?, ?)', ['2025-01', random_bytes(32), Db::kstDay($now - 86400000), random_bytes(32)]);
+    $db->run("INSERT INTO kg_stat_n (sc, what, day, hour, kind, n) VALUES (?, 'view', ?, 1, 'app', 1)", [str_repeat('z', 16), Db::kstDay($now - 500 * 86400000)]);
+    $see($a, 'app', '', 'view'); $db->run("UPDATE kg_stat_sweep SET day = '2026-01-01'");
+    $check(Stats::sweep($db) && !Stats::sweep($db), '지우기는 하루에 한 번');
+    $check(!$db->one("SELECT 1 FROM kg_stat_salt WHERE span = '2025-01'") && $db->one('SELECT 1 FROM kg_stat_salt WHERE span = ?', [Db::kstDay($now - 86400000)]) && $db->one('SELECT 1 FROM kg_stat_salt WHERE span = ?', [substr($today, 0, 7)]) !== false && !$db->one('SELECT 1 FROM kg_stat_n WHERE sc = ?', [str_repeat('z', 16)]), '지난달 소금과 400일 지난 합계는 지우고 어제 소금은 남김');
+    $check(!$db->one('SELECT 1 FROM kg_stat_seen WHERE span = ?', [$old]) && !$db->one('SELECT 1 FROM kg_stat_salt WHERE span = ?', [$old]), '이틀 지난 소금과 확인 값(광고 누름 포함)이 지워짐');
 
     // 권한
     $r = fn (string $u, string $k, string $s = '', int $d = 7) => $new()->report($u, ['kind' => $k, 'scope' => $s, 'days' => (string) $d]);
@@ -93,11 +108,15 @@ try {
     $check($code(fn () => $r($b, 'board', $room)) === 'NOT_FOUND' && $code(fn () => $r($a, 'board', '!none:test.invalid')) === 'NOT_FOUND' && $code(fn () => $r($a, 'board', $room)) === 'OK' && $code(fn () => $r($b, 'board', $room)) === 'NOT_FOUND', '게시판은 만든 사람만');
     $see($b, 'board', $room, 'read', '$p1'); $see($a, 'board', $room, 'read', '$p1'); $check($n('board', $room, 'read') === 1, '게시판 글 보기');
 
+    $creator = $mx($b); $check($code(fn () => $r($a, 'board', $room)) === 'NOT_FOUND' && $code(fn () => $r($b, 'board', $room)) === 'OK', '방장이 바뀌면 옛 방장은 막히고 새 방장이 봄');
+    $creator = $mx($a); $check($code(fn () => $r($a, 'board', $room)) === 'OK', '다시 방장'); $roomKind = ''; $check($code(fn () => $r($a, 'board', '!direct:test.invalid')) === 'NOT_FOUND', '게시판이 아닌 방은 만든 사람도 못 봄'); $roomKind = 'board';
+
     // 10명 미만 숨기기
     $h = fn (array $c) => array_column(Stats::hide($c)['cells'], 'n', 'cell');
     $check($h(['f' => 9, 'm' => 40]) === [] && $h(['f' => 12, 'm' => 43]) === ['f' => 10, 'm' => 40] && $h(['a' => 3, 'b' => 4, 'c' => 11, 'd' => 50]) === ['d' => 50] && $h(['a' => 3, 'b' => 8, 'c' => 50]) === ['c' => 50] && $h([]) === [], '숨긴 칸을 빼기로 알 수 없음');
     for ($i = 0; $i < 22; $i++) { $u = $user("표본$i"); $new()->about($u, ['agree' => true, 'sex' => $i < 12 ? 'f' : 'm', 'born' => 1990, 'region' => $i < 9 ? '서울' : null]); $see($u, 'shop', $shop, 'view'); $see($u, 'shop', $shop, 'item', $item); }
-    $check($r($owner, 'shop')['people']['groups']['view']['sex']['cells'] === [], '오늘 본 사람 정보는 내일부터');
+    $check($r($owner, 'shop')['people']['groups']['view']['sex']['cells'] === [], '이번 달 사람 정보는 보이지 않음');
+    $db->run('UPDATE kg_stat_who SET day = ? WHERE sc = ?', [substr($today, 0, 7) . '-01', $sc('shop', $shop)]); $check($r($owner, 'shop')['people']['groups']['view']['sex']['cells'] === [] && $r($owner, 'shop')['people']['month'] < substr($today, 0, 7), '이번 달은 며칠이 지나도 보이지 않음');
     $db->run('UPDATE kg_stat_who SET day = ? WHERE sc = ?', [date('Y-m-d', strtotime(substr($today, 0, 7) . '-01 -1 day')), $sc('shop', $shop)]);
     $g = $r($owner, 'shop')['people']['groups']['view'];
     $check(array_column($g['sex']['cells'], 'n', 'cell') === ['f' => 10, 'm' => 10] && $g['region']['cells'] === [] && $g['region']['hidden'], '성별은 5명 단위, 9명인 지역은 숨김');
@@ -108,6 +127,9 @@ try {
     $check($p['sex_ms'] !== null && $p['born_ms'] !== null && $p['region_ms'] === null, '항목마다 동의 시각');
     $new()->about($a, ['birthday' => substr($today, 5, 2) . '-15']); $new()->about($a, ['agree' => false]); $p = $db->one('SELECT * FROM kg_people WHERE uid = ?', [$a]);
     $check($p['sex'] === null && $p['born'] === null && $p['sex_ms'] === null && $p['bday'] !== null, '동의를 거두면 값이 바로 지워지고 생일 동의는 따로');
+    $check($code(fn () => $new()->about($a, ['birthday' => '01-01'])) === 'BIRTHDAY_LOCKED' && $code(fn () => $new()->about($a, ['birthday' => substr($today, 5, 2) . '-15'])) === 'OK' && $new()->about($a)['birthdayFrom'] > $now, '생일은 1년에 한 번만 바꿈, 같은 값 저장은 됨');
+    $new()->about($a, ['birthday' => null]); $check($code(fn () => $new()->about($a, ['birthday' => '02-02'])) === 'BIRTHDAY_LOCKED' && $db->one('SELECT bday, bday_ms FROM kg_people WHERE uid = ?', [$a]) === ['bday' => null, 'bday_ms' => null], '지웠다 다시 넣어도 바꾼 것, 생일은 바로 지워짐');
+    $db->run('UPDATE kg_people SET bday_set_ms = ? WHERE uid = ?', [$now - 366 * 86400000, $a]); $check($code(fn () => $new()->about($a, ['birthday' => substr($today, 5, 2) . '-15'])) === 'OK', '1년이 지나면 바꿀 수 있음');
     $new()->about($b, ['agree' => true, 'born' => (int) substr($today, 0, 4) - 17]);
     $check(!$db->one('SELECT 1 FROM kg_people p WHERE p.uid = ? AND ' . Stats::targetable((int) substr($today, 0, 4)), [$b]) && (int) $db->one('SELECT COUNT(*) n FROM kg_people p WHERE ' . Stats::targetable((int) substr($today, 0, 4)))['n'] >= 22, '미성년자는 맞춤 광고 대상이 아님');
     $new()->about($b, ['agree' => false]); $check(!$db->one('SELECT 1 FROM kg_people WHERE uid = ?', [$b]), '둘 다 거두면 줄도 지움');
@@ -140,11 +162,26 @@ try {
     // 단골·생일·회원 할인권
     $order = fn (string $u) => $db->run("INSERT INTO kg_mall_orders (id, user_id, shop_id, shop_name, lines_json, total, status, log_json, created_at) VALUES (?, ?, ?, '시험', '[]', 1000, 'picked', '[]', UTC_TIMESTAMP(3))", [bin2hex(random_bytes(16)), $u, $shop]);
     $order($a); $check($code(fn () => $mall->claim($a, $again['id'])) === 'NOT_FOR_YOU', '한 번 온 손님은 단골이 아님');
+    $check($code(fn () => $mall->claim($a, $bday['id'])) === 'NOT_FOR_YOU', '생일을 바꾼 달에는 생일 할인권을 주지 않음');
+    $db->run('UPDATE kg_people SET bday_set_ms = ? WHERE uid = ?', [strtotime(substr($today, 0, 7) . '-01 00:00:00 +09:00 -1 day') * 1000, $a]); $check($code(fn () => $mall->claim($a, $bday['id'])) === 'NOT_FOR_YOU', '바꾼 다음 달에도 주지 않음');
+    $db->run('UPDATE kg_people SET bday_set_ms = ? WHERE uid = ?', [$now - 70 * 86400000, $a]);
     $order($a); $kinds = array_column($mall->offers($a)['new'], 'kind'); sort($kinds);
     $check($kinds === ['again', 'birthday', 'member'] && $mall->offers($a)['new'] === [], '조건이 맞으면 서버가 한 번만 넣어 줌');
     $new()->about($a, ['birthday' => null]); $check($code(fn () => $mall->claim($a, $bday['id'])) === 'NOT_FOR_YOU', '생일 동의를 거두면 생일 할인권도 없음');
     $order($b); $check(array_column($mall->offers($b)['new'], 'kind') === [], '조건이 안 맞으면 안 줌');
     $check($r($owner, 'shop')['regular'] === ['all' => 2, 'again' => 1], '다시 온 손님 수는 합계만');
+
+    // 회원 할인권을 쓰면 전액 환불이 막히고, 그 주문이 취소되면 다시 풀린다
+    $cfgT = $conf(['membership', 'tableorder', 'shopmall']); $mallT = new Mall($db, $cfgT, new Stores($db, $cfgT)); $f = $user('할인 쓴 회원'); $lot = bin2hex(random_bytes(16)); $pr = ['uid' => $f, 'id' => $lot, 'paid_ms' => $db->nowMs()];
+    Membership::apply($db, $pr, 9900); $mallT->claim($f, $memb['id']);
+    $sd = json_decode($db->one('SELECT data FROM kg_mall_shops WHERE id = ?', [$shop])['data'], true) + ['tables' => 3, 'tableSecret' => 'tk', 'offDays' => [], 'open' => 0, 'close' => 1440];
+    $db->run('UPDATE kg_mall_shops SET data = ? WHERE id = ?', [json_encode($sd, JSON_UNESCAPED_UNICODE), $shop]);
+    $db->run('UPDATE kg_mall_items SET data = ? WHERE id = ?', [json_encode(['name' => '소금빵', 'price' => 5000, 'stock' => 9, 'variants' => [], 'max' => 9, 'prep' => 0, 'deal' => null, 'sale' => 0], JSON_UNESCAPED_UNICODE), $item]);
+    $buy = fn () => $db->tx(fn () => $mallT->order($f, ['shopId' => $shop, 'lines' => [['id' => $item, 'key' => '', 'qty' => 1]], 'couponId' => $memb['id'], 'expectTotal' => 4000, 'table' => '1', 'tableKey' => (new ReflectionMethod(Mall::class, 'tableKey'))->invoke(null, 'tk', 1)]));
+    $refund = fn () => $code(fn () => $db->tx(fn () => Membership::apply($db, $pr, -9900)));
+    $oid = $buy()['id']; $check($refund() === 'USED' && $care->perks($f)['saved'] === 1000, '회원 할인권을 쓴 뒤에는 전액 환불이 안 됨');
+    $db->tx(fn () => $mallT->move($f, $oid, 'cancel')); $check($care->perks($f)['count'] === 0 && $refund() === 'OK' && !Membership::active($db, $f), '취소한 주문이면 표시가 풀려 환불됨');
+    $check($code($buy) === 'COUPON_CHANGED', '환불한 뒤에는 받아 둔 할인권도 못 씀');
 
     // 탈퇴
     $sid = $sc('shop', $shop); $sty = $sc('story', $mx($a));

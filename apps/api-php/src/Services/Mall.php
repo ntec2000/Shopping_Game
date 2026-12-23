@@ -217,7 +217,7 @@ final class Mall
             if ($kind === 'first' && !$this->benefits($uid,$sid)['first']) throw $invalid;
             if ($kind === 'tier' && $this->benefits($uid,$sid)['spent'] < $c['spendFrom']) throw $invalid;
             if ($kind === 'partner' && !$this->partnerOk($uid, $c, $sid)) throw $invalid;
-            if ($kind === 'member' && !$this->entitled($uid, $c, $sid)) throw $invalid; // 받아 둔 뒤 기간이 끝났으면 못 쓴다
+            if ($kind === 'member' && !($this->entitled($uid, $c, $sid) && \Kkb\Pay\Membership::use($this->db, $uid))) throw $invalid; // 받아 둔 뒤 기간이 끝났으면 못 쓴다
             $freeShip = $kind === 'shipping';
             if (!$freeShip && ($off = MallRules::couponOff($c,$total,$now)) < 1) throw $invalid;
         }
@@ -523,7 +523,13 @@ final class Mall
         if (!in_array($kind, ['again', 'birthday'], true)) return true;
         if (!$this->cfg->get('features.regulars')) return false;
         // 생일이 든 달 내내 받을 수 있다: 할인권을 쓴 날로 가게가 생일을 짐작하지 못하게 날짜를 좁히지 않는다
-        if ($kind === 'birthday') return substr((string) ($this->db->one('SELECT bday FROM kg_people WHERE uid = ? AND bday_ms IS NOT NULL', [$uid])['bday'] ?? ''), 0, 2) === substr(Db::kstDay($this->db->nowMs()), 5, 2);
+        if ($kind === 'birthday') {
+            $p = $this->db->one('SELECT bday, bday_set_ms FROM kg_people WHERE uid = ? AND bday_ms IS NOT NULL', [$uid]); $today = Db::kstDay($this->db->nowMs());
+            if (!$p || substr($p['bday'], 0, 2) !== substr($today, 5, 2)) return false;
+            // 할인권을 받으려고 생일을 이번 달로 바꾸지 못하게, 넣거나 바꾼 달과 다음 달에는 주지 않는다
+            $month = fn (string $d) => (int) substr($d, 0, 4) * 12 + (int) substr($d, 5, 2);
+            return $month($today) - $month(Db::kstDay((int) $p['bday_set_ms'])) > 1;
+        }
         return (int) $this->db->one("SELECT COUNT(*) n FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') AND created_at >= ?", [$uid, $sid, Db::msToDt($this->db->nowMs() - 90 * 86_400_000)])['n'] >= $c['visits'];
     }
 
@@ -866,7 +872,7 @@ final class Mall
                 $db->run('UPDATE kg_mall_items SET data = ?, sold = GREATEST(CAST(sold AS SIGNED) - ?, 0) WHERE id = ?', [self::json($p), $l['qty'], $l['itemId']]);
             }
             $db->run('UPDATE kg_mall_claims SET order_id = NULL WHERE order_id = ?', [$id]);
-            $db->run("DELETE FROM kg_member_perks WHERE kind = 'coupon' AND ref = ?", [$id]); // 취소한 주문의 혜택은 받은 것이 아니다
+            \Kkb\Pay\MemberCare::undo($db, $id); // 취소한 주문의 혜택은 받은 것이 아니다
         }
         return ['status' => $to] + $o;
     }

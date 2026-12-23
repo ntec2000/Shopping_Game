@@ -48,6 +48,16 @@ final class MemberCare
         if ($saved > 0) $db->run('INSERT IGNORE INTO kg_member_perks (uid, kind, ref, title, saved, at_ms) VALUES (?, ?, ?, ?, ?, ?)', [$uid, $kind, $ref, mb_substr($title, 0, 80), $saved, $db->nowMs()]);
     }
 
+    /** 회원 할인권을 쓴 주문이 취소됐을 때: 내역을 지우고, 그 이용권으로 받은 다른 혜택이 없으면 쓴 표시도 푼다 */
+    public static function undo(Db $db, string $order): void
+    {
+        $p = $db->one("SELECT uid, at_ms FROM kg_member_perks WHERE kind = 'coupon' AND ref = ?", [$order]);
+        if (!$p) return;
+        $lot = $db->one('SELECT order_id, starts, ends FROM kg_charged WHERE uid = ? AND starts <= ? AND ends > ? AND remaining > 0 FOR UPDATE', [$p['uid'], $p['at_ms'], $p['at_ms']]);
+        $db->run("DELETE FROM kg_member_perks WHERE kind = 'coupon' AND ref = ?", [$order]);
+        if ($lot && !$db->one('SELECT 1 FROM kg_member_perks WHERE uid = ? AND at_ms >= ? AND at_ms < ?', [$p['uid'], $lot['starts'], $lot['ends']])) $db->run('UPDATE kg_charged SET used_discount = 0 WHERE order_id = ?', [$lot['order_id']]);
+    }
+
     /* ── 관리자 ── */
 
     public function admin(string $uid): array

@@ -35,12 +35,15 @@ final class Membership
         return (bool)$db->one('SELECT 1 FROM kg_charged WHERE uid=? AND starts<=? AND ends>? AND remaining>0',[$uid,$now,$now]);
     }
 
-    public static function winRate(Db $db,string $uid,int $member=10): int
+    /** 회원 혜택을 쓴다: 지금 이용권에 쓴 표시를 남겨 전액 환불을 막는다. 환불과 겹치지 않게 줄을 잠그고, 회원이 아니면 false. 모든 회원 혜택은 이 길로만 준다 */
+    public static function use(Db $db,string $uid): bool
     {
         $now=$db->nowMs();
         $lot=$db->one('SELECT order_id FROM kg_charged WHERE uid=? AND starts<=? AND ends>? AND remaining>0 FOR UPDATE',[$uid,$now,$now]);
-        if (!$lot) return 100;
+        if (!$lot) return false;
         $db->run('UPDATE kg_charged SET used_discount=1 WHERE order_id=?',[$lot['order_id']]);
-        return min(100,$member);
+        return true;
     }
+
+    public static function winRate(Db $db,string $uid,int $member=10): int { return self::use($db,$uid) ? min(100,$member) : 100; }
 }

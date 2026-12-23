@@ -10,8 +10,13 @@ CREATE TABLE kg_people (
   region VARCHAR(10) NULL, region_ms BIGINT NULL,         -- 시·도까지만
   bday CHAR(5) CHARACTER SET ascii COLLATE ascii_bin NULL, -- MM-DD, 생일 쿠폰에 따로 동의한 회원만
   bday_ms BIGINT NULL,
+  bday_set_ms BIGINT NULL,               -- 생일을 넣거나 바꾼 때. 1년에 한 번만 바꾸게 하려고 생일을 지워도 1년은 남긴다
   KEY idx_bday (bday)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 지운 날. 하루 한 번만 지우려고 둔다
+CREATE TABLE kg_stat_sweep (id TINYINT UNSIGNED NOT NULL PRIMARY KEY, day DATE NOT NULL) ENGINE=InnoDB;
+INSERT INTO kg_stat_sweep VALUES (1, '2026-01-01');
 
 -- 같은 사람을 두 번 세지 않으려는 임시 표. 날(달)마다 바뀌는 소금으로 만든 값만 두고, 소금과 함께 지운다
 CREATE TABLE kg_stat_salt (
@@ -49,7 +54,7 @@ CREATE TABLE kg_stat_who (
   PRIMARY KEY (sc, what, day, dim, cell)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 주인이 통계를 연 게시판만 센다. 주인은 톡 서버가 방 만든 사람으로 확인한다
+-- 주인이 통계를 연 게시판만 센다. 열 때마다 톡 서버가 지금 방장인지 확인하고, 마지막에 연 방장을 적어 둔다
 CREATE TABLE kg_stat_rooms (
   room VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
   owner_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
