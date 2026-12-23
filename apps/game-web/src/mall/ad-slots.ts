@@ -4,8 +4,29 @@ import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { inp } from './editor.ts';
 import { btn } from './ui.ts';
 import { risky } from './ad-words.ts';
+import { featureOn } from '../ui/features.ts';
 
-interface Slot { id: string; day: string; title: string; body: string; state: string }
+interface Target { sex?: 'f' | 'm'; ages?: string[]; regions?: string[]; cap?: number }
+interface Slot { id: string; day: string; title: string; body: string; state: string; target?: Target | null; shown?: number | null }
+/** 서버 Stats::REGIONS와 같은 순서. 10대는 고를 수 없다(만 19세 미만 제외) */
+const REGIONS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주', '해외'], AGES: [string, string][] = [['20', '20대'], ['30', '30대'], ['40', '40대'], ['50', '50대'], ['60+', '60대 이상']];
+const checks = (label: string, list: [string, string][]) => { const boxes = list.map(([v, t]) => [v, h('input', { type: 'checkbox', value: v }) as HTMLInputElement] as const);
+  return { el: h('fieldset', { class: 'ml-check-row' }, h('legend', {}, label), ...boxes.map(([, b], i) => h('label', { class: 'ml-check' }, b, list[i]![1]))), picked: () => boxes.filter(([, b]) => b.checked).map(([v]) => v) }; };
+/** 대상 고르기(스위치 adtarget): 성별·나이대·지역·보여 줄 사람 수. 동의한 성인 회원에게만, 가게에는 어림수만 보인다 */
+function targetPicker() {
+  const sex = h('select', { class: 'inp', 'aria-label': '성별' }, h('option', { value: '' }, '모두'), h('option', { value: 'f' }, '여성'), h('option', { value: 'm' }, '남성')) as HTMLSelectElement;
+  const ages = checks('나이대 (고르지 않으면 모두)', AGES), regions = checks('지역 (고르지 않으면 모두)', REGIONS.map((r) => [r, r]));
+  const cap = h('input', { class: 'inp', type: 'number', min: 50, step: 50, inputmode: 'numeric', placeholder: '비우면 제한 없음', 'aria-label': '보여 줄 사람 수' }) as HTMLInputElement, about = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const value = (): Target | null => { const t: Target = {}; if (sex.value) t.sex = sex.value as 'f' | 'm'; if (ages.picked().length) t.ages = ages.picked(); if (regions.picked().length) t.regions = regions.picked();
+    if (cap.value) { const n = Math.floor(Number(cap.value)); if (!(n >= 50)) throw new Error('보여 줄 사람 수는 50명 이상이에요.'); t.cap = n; } return Object.keys(t).length ? t : null; };
+  const check = btn('대상 어림 인원 보기', 'btn--ghost btn--sm', async () => {
+    const t = value() ?? {}, q = new URLSearchParams({ sex: t.sex ?? '', ages: (t.ages ?? []).join(','), regions: (t.regions ?? []).join(',') });
+    const r = await api.raw<{ about: number | null; few: boolean }>('GET', `/v1/mall/ads/reach?${q}`);
+    about.textContent = r.few ? tr('50명보다 적어요. 범위를 넓혀 주세요.') : tr('약 {0}명').replace('{0}', (r.about ?? 0).toLocaleString());
+  });
+  return { el: h('details', { class: 'ml-target' }, h('summary', {}, '보여 줄 사람 고르기 (선택)'), h('p', { class: 'muted' }, '정보를 넣고 동의한 성인 회원에게만 보여요. 가게에는 어림 인원만 보이고, 누가 봤는지는 알 수 없어요. 50명보다 적으면 신청할 수 없어요.'),
+    h('label', { class: 'field' }, '성별', sex), ages.el, regions.el, h('label', { class: 'field' }, '보여 줄 사람 수 (선택, 50명 이상)', cap), check, about), value, clear: () => { sex.value = ''; cap.value = ''; about.textContent = ''; } };
+}
 const STATE: Record<string, string> = { pending: '승인 기다림', approved: '승인됨', rejected: '거절됨', canceled: '취소함' };
 const kstDay = (plus: number) => new Date(Date.now() + 9 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
 
@@ -14,20 +35,20 @@ export function slotBoard(): HTMLElement {
   const box = h('section', { class: 'sheet' }, h('h3', {}, '광고 자리 예약'), h('p', { class: 'muted' }, '불러오는 중'));
   const day = h('input', { class: 'inp', type: 'date', min: kstDay(1), max: kstDay(60), value: kstDay(1), 'aria-label': '광고할 날' }) as HTMLInputElement;
   const title = inp('띠 광고 제목', '', { maxlength: 40, placeholder: '예: 골목 빵집 갓 구운 소금빵' }), body = inp('한 줄 설명 (선택)', '', { maxlength: 80 });
-  const left = h('p', { class: 'muted', 'aria-live': 'polite' }), mine = h('div', {});
+  const left = h('p', { class: 'muted', 'aria-live': 'polite' }), mine = h('div', {}), pick = featureOn('adtarget') ? targetPicker() : null;
   const load = async () => {
     const r = await api.raw<{ perDay: number; taken: Record<string, number>; mine: Slot[] }>('GET', `/v1/mall/ads/slots?month=${day.value.slice(0, 7)}`);
     left.textContent = tr('이 날 남은 자리 {0}개 (하루 {1}자리)').replace('{0}', String(r.perDay - (r.taken[day.value] ?? 0))).replace('{1}', String(r.perDay));
-    set(mine, r.mine.length ? h('ul', { class: 'ml-lines' }, ...r.mine.map((s) => h('li', {}, h('div', {}, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, tr(STATE[s.state] ?? s.state))),
+    set(mine, r.mine.length ? h('ul', { class: 'ml-lines' }, ...r.mine.map((s) => h('li', {}, h('div', {}, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, tr(STATE[s.state] ?? s.state), s.target ? raw(` · ${tr('대상 광고')}${s.shown ? tr(' · 약 {0}명에게 보임').replace('{0}', s.shown.toLocaleString()) : ''}`) : null)),
       ['pending', 'approved'].includes(s.state) && s.day > kstDay(0) ? btn('취소', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/slots/${s.id}/cancel`, {}); toast('취소했어요.'); await load(); }) : null))) : h('p', { class: 'muted' }, '이 달에 신청한 자리가 없어요.'));
   };
   day.onchange = () => void load().catch(() => {});
   const send = btn('이 날 신청하기', 'btn--block', async () => {
     const t = title.value.trim(); if (!t) throw new Error('광고 제목을 적어 주세요.');
     if (risky(`${t}${body.value}`)) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
-    await api.raw('POST', '/v1/mall/ads/slots', { day: day.value, title: t, body: body.value }); title.value = body.value = ''; toast('신청했어요. 관리자가 승인하면 그날 맨 위에 보여요.'); await load();
+    const target = pick?.value() ?? null; await api.raw('POST', '/v1/mall/ads/slots', { day: day.value, title: t, body: body.value, ...(target && { target }) }); title.value = body.value = ''; pick?.clear(); toast('신청했어요. 관리자가 승인하면 그날 맨 위에 보여요.'); await load();
   });
-  void load().then(() => set(box, h('h3', {}, '광고 자리 예약'), h('p', { class: 'muted' }, '날을 골라 신청하면 관리자가 확인한 뒤 그날 앱 맨 위 띠에 가게 광고가 보여요. 하루 3자리, 한 달 4번까지예요.'), day, left, title, body, send, mine), () => box.remove());
+  void load().then(() => set(box, h('h3', {}, '광고 자리 예약'), h('p', { class: 'muted' }, '날을 골라 신청하면 관리자가 확인한 뒤 그날 앱 맨 위 띠에 가게 광고가 보여요. 하루 3자리, 한 달 4번까지예요.'), day, left, title, body, pick?.el ?? null, send, mine), () => box.remove());
   return box;
 }
 

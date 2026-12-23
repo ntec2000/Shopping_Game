@@ -1685,3 +1685,4 @@ textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inhe
 .guide-btn.is-new::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger, #e5484d); }
 body:has(> .mdl:not(.mdl--hold):not(.mdl--vv):not(.is-out)) .tabbar { z-index: 90; } /* 닫을 수 있는 창 위로 아래 메뉴를 올린다 */
 body:has(.tabbar) > .mdl:not(.mdl--hold):not(.mdl--vv) { padding-bottom: calc(60px + env(safe-area-inset-bottom)); } /* 올린 아래 메뉴가 창 단추를 가리지 않게 */
+.adban__why { display: flex; align-items: center; min-height: 44px; margin: 0 4px; font-size: .75rem; color: var(--ink-2); text-decoration: underline; }

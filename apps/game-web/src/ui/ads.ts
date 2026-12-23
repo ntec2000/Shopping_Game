@@ -7,13 +7,19 @@ import { emoji3d } from './emoji3d.ts';
 /** 큰 배너 오른쪽 3D 그림: 광고가 가리키는 화면에 맞춰 고른다 */
 const AD_ART: Record<string, string> = { '#/lotto': '🍀', '#/ad-info': '📣', '#/exchange': '🎟️', '#/live': '🔨', '#/videos': '📺', '#/me': '💰', '#/': '📅', '#/play': '🎮', '#/prize': '🎁' };
 import { cardDeck } from './deck.ts';
-import { loadFeatures, routeOn } from './features.ts';
+import { featureOn, loadFeatures, routeOn } from './features.ts';
 import { kstClock, liveNow, mmss, nextAuctionMs } from './live-time.ts';
 
 /** 광고 목록은 한 번만 받아 둔다 (공개 목록, 실패하면 광고 자리를 비운다) */
 let cache: Promise<Ad[]> | null = null;
 // 꺼 둔 기능(예: 경매)으로 가는 광고는 보이지 않는다
-export const loadAds = () => (cache ??= api.ads().catch(() => { cache = null; return []; })).then(async (ads) => { await Promise.resolve().then(loadFeatures).catch(() => {}); return ads.filter((x) => !x.href?.startsWith('#/') || routeOn(x.href)); });
+let mine: Promise<Ad[]> | null = null;
+if (typeof window !== 'undefined') window.addEventListener('kkb-talk', () => { mine = null; }); // 로그인·로그아웃하면 다시 받는다
+/** 내 정보에 맞춘 광고(스위치 adtarget): 로그인한 회원만, 서버가 골라 준다. 동의를 거두면 다음에 받을 때 빠진다 */
+const loadMine = () => featureOn('adtarget') ? (mine ??= api.raw<{ ads: Ad[] }>('GET', '/v1/ads/mine').then((r) => r.ads, () => { mine = null; return []; })) : Promise.resolve([] as Ad[]);
+export const loadAds = () => (cache ??= api.ads().catch(() => { cache = null; return []; })).then(async (ads) => { await Promise.resolve().then(loadFeatures).catch(() => {}); return [...await loadMine(), ...ads].filter((x) => !x.href?.startsWith('#/') || routeOn(x.href)); });
+/** 맞춤 광고를 다시 받게 한다(동의를 바꾼 뒤) */
+export const forgetMine = () => { mine = null; };
 
 const safeHref = (href?: string) => (href && /^(#\/|https:\/\/)/.test(href) ? href : undefined);
 
@@ -29,6 +35,7 @@ export function adSlot(slot: 'top' | 'bottom'): HTMLElement {
       h('span', { class: 'adban__label' }, ad.label ?? '광고'),
       h('span', { class: 'adban__text' }, h('b', {}, ad.title), ad.body ? h('small', {}, ad.body) : null),
       ad.cta ? h('span', { class: 'adban__cta' }, ad.cta) : null));
+    if (ad.why) box.append(h('a', { class: 'adban__why', href: '#/my-info' }, tr(ad.why), ' · ', tr('맞춤 광고 끄기'))); // 동의를 거두러 가는 길
     if (href === '#/live') box.append(liveClockLine(box)); // 경매 광고: 지금 시각 + 다음 경매까지
   });
   return box;

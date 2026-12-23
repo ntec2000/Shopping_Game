@@ -19,7 +19,8 @@ export async function aboutSheet(): Promise<HTMLElement | null> {
         h('label', { class: 'talk-check' }, ok1, '성별·태어난 해·지역을 합친 통계와 맞춤 광고에 쓰는 데 동의해요'), h('p', { class: 'muted' }, '통계에는 10명 넘게 모인 합계만 보여요. 미성년자에게는 맞춤 광고를 보이지 않아요. 동의를 거두거나 탈퇴하면 바로 지워요.'),
         btn('저장', 'btn--block', async () => {
           if (ok1.checked && !sex.value && !born.value && !region.value) throw new Error(tr('하나 이상 넣어 주세요.')); if (!ok1.checked && !a.agreed) throw new Error(tr('동의에 표시해야 저장할 수 있어요.'));
-          await api.raw('POST', '/v1/me/about', ok1.checked ? { agree: true, sex: sex.value || null, born: born.value ? Number(born.value) : null, region: region.value || null } : { agree: false }); toast(ok1.checked ? '저장했어요.' : '동의를 거두고 정보를 지웠어요.'); await load();
+          await api.raw('POST', '/v1/me/about', ok1.checked ? { agree: true, sex: sex.value || null, born: born.value ? Number(born.value) : null, region: region.value || null } : { agree: false }); void import('../ui/ads.ts').then((x) => x.forgetMine()) // 맞춤 광고를 바로 다시 고르게
+; toast(ok1.checked ? '저장했어요.' : '동의를 거두고 정보를 지웠어요.'); await load();
         })] : []),
       ...(featureOn('regulars') ? [h('h3', {}, '생일 할인권'), h('div', { class: 'inv-two' }, mo, dd), h('label', { class: 'talk-check' }, ok2, '생일(달과 날)을 생일 할인권을 받는 데 쓰는 데 동의해요'), h('p', { class: 'muted' }, '생일이 든 달에, 가 본 가게의 생일 할인권을 알림함에 넣어 드려요. 가게에는 생일을 알리지 않아요.'), h('p', { class: 'muted' }, a.birthdayFrom ? raw(say('생일은 {0}부터 다시 바꿀 수 있어요.', new Date(a.birthdayFrom).toLocaleDateString(locale()))) : '생일은 1년에 한 번만 바꿀 수 있어요. 넣거나 바꾼 달과 다음 달에는 할인권이 오지 않아요.'),
         btn('생일 저장', 'btn--ghost btn--block', async () => {

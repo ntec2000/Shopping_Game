@@ -71,8 +71,8 @@ const adSheetBox = () => part('광고 정산표', async (box) => {
 });
 /** 광고 자리 예약 승인: 하루 3자리 */
 const slotBox = () => part('광고 자리 승인', async (box) => {
-  const draw = async () => { const { slots } = await api.raw<{ slots: { id: string; day: string; title: string; body: string; shopName: string; taken: number }[] }>('GET', '/v1/mall/review/ad-slots');
-    set(box, slots.length ? h('ul', { class: 'gd-devices' }, ...slots.map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, raw(`${s.shopName} · ${s.body}`), ' · ', tr('승인 {0}/3').replace('{0}', String(s.taken))),
+  const draw = async () => { const { slots } = await api.raw<{ slots: { id: string; day: string; title: string; body: string; shopName: string; taken: number; target?: { sex?: string; ages?: string[]; regions?: string[]; cap?: number } | null }[] }>('GET', '/v1/mall/review/ad-slots');
+    set(box, slots.length ? h('ul', { class: 'gd-devices' }, ...slots.map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, raw(`${s.shopName} · ${s.body}`), ' · ', tr('승인 {0}/3').replace('{0}', String(s.taken)), s.target ? raw(` · ${tr('대상')}: ${[s.target.sex === 'f' ? tr('여성') : s.target.sex === 'm' ? tr('남성') : '', (s.target.ages ?? []).join('·'), (s.target.regions ?? []).join('·'), s.target.cap ? tr('{0}명까지').replace('{0}', String(s.target.cap)) : ''].filter(Boolean).join(', ')}`) : null),
       actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/approve`, {}); toast('승인했어요.'); await draw(); }),
       actBtn('거절', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/reject`, {}); toast('거절했어요.'); await draw(); })))) : note('승인을 기다리는 자리가 없어요.')); };
   await draw();
