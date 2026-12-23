@@ -1,5 +1,7 @@
 /** 설정: 내 프로필과 큰 메뉴 줄. 줄을 누르면 그 묶음이 열린다 */
 import '../talk/settings.css';
+import { lineAdsOff, setLineAdsOff } from '../talk/line-ad.ts';
+import { featureOn } from '../ui/features.ts';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { icBell, icGear, icGlobe, icon, icSearch, icUser } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
@@ -82,7 +84,7 @@ export function settingsPage() {
       flip('까까바 음성 알림', '앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.', voiceOn(), (on) => { setVoice(on); if (on) void playVoice(true); }), flip('효과음', '단추와 게임의 소리예요.', sfxOn(), (on) => { setSfx(on); }),
       menuRow('소리 시험과 소리가 안 날 때', async () => (await import('../talk/sound-check.ts')).openSoundCheck()),
       flip('경매 긴급 호출 알림', '친구가 경매로 부르면 알려 드려요. 꺼도 카드는 대화방에 남아요.', c.account.get(SUMMON)?.off !== true, (on) => c.setAccount(SUMMON, { ...c.account.get(SUMMON), off: !on })));
-    const chats = () => sheet('채팅', note('대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.'), menuRow('답장 조언과 개인정보 동의', go('#/my-info')), menuRow('달력과 약속', go('#/calendar')));
+    const chats = () => sheet('채팅', note('대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.'), menuRow('답장 조언과 개인정보 동의', go('#/my-info')), menuRow('달력과 약속', go('#/calendar')), featureOn('lineads') ? (() => { const sw = h('input', { type: 'checkbox', role: 'switch', class: 'k-switch', checked: !lineAdsOff(), 'aria-label': tr('내 메시지 아래 광고줄'), onchange: () => setLineAdsOff(!sw.checked) }) as HTMLInputElement; return h('label', { class: 'set-sw' }, h('span', {}, h('b', {}, '내 메시지 아래 광고줄'), h('small', {}, '광고를 보면 포인트가 쌓여요. 끄면 이 기기에서 보이지 않아요.')), sw); })() : null);
     const look = () => sheet('화면', menuRow('쉬운 화면 (큰 글자)', go('#/simple')), menuRow('앱처럼 쓰기 (아이콘, 알림, 연락처)', async () => (await import('../talk/app-setup.ts')).openAppSetup(c)), menuRow('흐르는 소식 고르기', go('#/ticker')));
     const theme = () => {
       const [b0, a0] = readTheme(), mine0 = mineColor();

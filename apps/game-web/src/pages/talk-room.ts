@@ -1,5 +1,6 @@
 import { h, set, toast, withBusy, raw, tr, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { lineAdRow } from '../talk/line-ad.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { icBack, icClose } from '../ui/icons.ts';
@@ -449,6 +450,7 @@ export function roomPage(id: string): Page {
           said ? h('p', { class: 'talk-tr' }, raw(said)) : null, bot ? answerBox(bot) : null, !mine && !m.deleted && !special && (scamWords(m.body) || moneyCaution(m.body)) ? h('p', { class: 'talk-care' }, '돈이나 인증 번호를 달라는 글이에요. 먼저 전화로 본인인지 확인하세요.', easyOn() ? actBtn('가족에게 물어보기', 'btn--block', async () => { const x = await import('./simple.ts'); if (!x.helpersOf(c).length) { location.hash = '#/simple'; toast('먼저 도와줄 가족을 정해 주세요.'); return; } if (confirm('이 글을 가족에게 보내 물어볼까요?')) { await x.askHelp(c, `이런 글을 받았어요. 사기인지 봐 주세요.\n“${m.body.slice(0, 500)}”`); toast('가족에게 물어봤어요.'); } }) : null) : null, reactionRow(c, room, m, got), ctx)); };
       if (picked || special || ctx || m.poll || isOnce(m)) rows.push(build());
       else keep(m.id, JSON.stringify([m.body, m.deleted, m.image?.mxc, m.file?.mxc, n, got?.map((x) => [x.key, x.count, x.mine]), src && [name(src.sender), src.body], m.replyTo, mine, name(m.sender), r.members[m.sender]?.avatar, role, cont, tail, can, m.id === fresh, m.mentions?.includes(me), room.pinned.includes(m.id), said, bot, group.map((x) => x.id).join()]), build);
+      if (mine && !picked && !m.deleted && msgs[last + 1]?.m.sender !== me) { const ad = lineAdRow(m.id); if (ad) rows.push(ad); } // 내가 이어 보낸 글의 마지막 글 아래 광고줄(내 기기에서만)
       } catch (e) { console.error(e); rows.push(h('li', { 'data-id': m.id }, h('p', { class: 'is-gone' }, '내용을 확인할 수 없는 메시지예요.'))); } // 글 하나가 잘못돼도 나머지는 보인다
     }
     const tall = log.scrollHeight, was = log.scrollTop, grew = first !== '' && first !== (msgs[0]?.m.id ?? '') && byId.has(first);

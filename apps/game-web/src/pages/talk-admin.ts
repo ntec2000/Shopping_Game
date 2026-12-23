@@ -216,7 +216,26 @@ export function talkAdminPage(): Page {
     const reviewBox = (k: 'moneyBoxes' | 'couponBoxes' | 'blockBoxes') => { const box = h('div', { class: 'gd-page adm', style: 'padding:0' }); void import('./mall-review.ts').then((x) => box.replaceChildren(...x[k]())).catch(() => {}); return box; };
     /** 서버가 답하면 채우는 칸 */
     const roomsBox = (fill: (r: Rooms) => HTMLElement) => { const box = h('div', {}); void ask<Rooms>(c, { do: 'rooms' }).then((r) => { box.replaceChildren(fill(r)); }, () => {}); return box; };
-    const ads = () => [sheet('광고 캠페인', note('매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 키워드가 대화에 나오면 작은 광고가 보여요(대화 글은 서버로 보내지 않아요).'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), showBox(), reviewBox('blockBoxes')];
+    /** 메시지 아래 광고줄(스위치 lineads): 까까바가 내는 광고 둘의 문구·그림·링크. 꺼져 있으면 칸을 숨긴다 */
+    const lineBox = () => {
+      const box = h('div', { hidden: true });
+      void api.raw<{ ads: { id: string; on: boolean; title: string; body: string; img: string; href: string }[] }>('GET', '/v1/mall/review/lineads').then((r) => {
+        const NAME: Record<string, string> = { 'line-talk': '까까바톡 소개', 'line-app': '까까바 앱 소개' };
+        const forms = r.ads.map((a) => {
+          const on = h('input', { type: 'checkbox', role: 'switch', class: 'k-switch', checked: a.on, 'aria-label': tr('{0} 켜기').replace('{0}', tr(NAME[a.id] ?? a.id)) }) as HTMLInputElement;
+          const inp = (v: string, max: number, ph = '') => h('input', { value: v, maxlength: String(max), placeholder: ph }) as HTMLInputElement;
+          const title = inp(a.title, 20), body = inp(a.body, 40), img = inp(a.img, 200, '/stores/cafe.webp'), href = inp(a.href, 300, 'https:// 또는 #/');
+          return { el: h('fieldset', { class: 'adm-line' }, h('legend', {}, NAME[a.id] ?? a.id), h('label', { class: 'set-sw' }, h('span', {}, h('b', {}, '보이기')), on),
+            h('label', { class: 'field' }, '이름(20자)', title), h('label', { class: 'field' }, '문구(40자)', body), h('label', { class: 'field' }, '그림 주소(앱 안 그림)', img), h('label', { class: 'field' }, '링크(https 주소는 새 창)', href)),
+            get: () => ({ id: a.id, on: on.checked, title: title.value, body: body.value, img: img.value, href: href.value }) };
+        });
+        set(box, sheet('메시지 아래 광고줄', note('회원이 보낸 글 아래에 작은 한 줄로 보여요. 누르면 10초 광고를 보고 포인트를 받아요(하루 한 번, 광고 포인트 한도 안에서). 본 수와 누른 수는 통계에서 봐요.'),
+          ...forms.map((f) => f.el), actBtn('저장', 'btn--block', async () => { await api.raw('POST', '/v1/mall/review/lineads', { ads: forms.map((f) => f.get()) }); toast(tr('저장했어요.')); })));
+        box.hidden = false;
+      }, () => {});
+      return box;
+    };
+    const ads = () => [sheet('광고 캠페인', note('매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 키워드가 대화에 나오면 작은 광고가 보여요(대화 글은 서버로 보내지 않아요).'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), lineBox(), showBox(), reviewBox('blockBoxes')];
     const coupons = () => [reviewBox('couponBoxes'), note('할인권을 가상자산으로 바꾸는 교환은 두지 않아요. 포인트는 까까바 앱으로만 보내요.')];
     const gifts = () => [roomsBox((r) => sheet('선물 상품', note('가게마다 선물할 수 있는 상품을 켜고 꺼요. 이미 받은 선물은 그대로예요.'), r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('div', { class: 'adm-acts' }, featureOn('shoporders') ? actBtn('노출 정하기', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.'))), orderBox('gift')];
     const aiTrip = () => [tips(), orderBox('trip'), sheet('AI 조언 정책', note('AI 기능을 켜고 끄는 일과 답장 조언 낱말은 공지 · 정책 설정에서 정해요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '공지 · 정책 설정 열기'))];

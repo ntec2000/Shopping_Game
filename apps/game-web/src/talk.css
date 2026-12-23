@@ -396,3 +396,22 @@ html.kd .talk-social .talk-social__stack { grid-template-columns: repeat(3, minm
 html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .talk-chon-ask { display: flex; align-items: center; gap: 8px; min-height: 52px; margin: 0 0 8px; padding: 0 16px; border-radius: 14px; background: var(--lime); color: var(--on-lime, var(--ink)); text-decoration: none; }
 .talk-chon-ask b { flex: 1; } .talk-chon-ask .talk-badge { min-width: 24px; padding: 2px 8px; border-radius: 12px; background: var(--ink); color: var(--lime); font-weight: 700; text-align: center; }
+/* 메시지 아래 광고줄: 내 말풍선 오른쪽 끝에 맞춘 작은 한 줄. 본문보다 작고 흐리게 */
+.line-ad { display: flex; justify-content: flex-end; margin: -2px 0 8px; list-style: none; }
+.line-ad__b { display: inline-flex; align-items: center; gap: 6px; max-width: min(320px, 86%); min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink-2, var(--ink)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.line-ad__b:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.line-ad__tag { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--line); color: var(--ink); font-size: 11px; font-weight: 600; }
+.line-ad__t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.line-ad__go { flex: none; font-weight: 700; color: var(--ink); }
+.line-ad__page { text-align: center; }
+.line-ad__page .line-ad__tag { display: inline-block; margin-bottom: 8px; }
+.line-ad__img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin: 8px 0; }
+.line-ad__timer { position: relative; width: 96px; height: 96px; margin: 16px auto 8px; }
+.line-ad__ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.line-ad__ring circle { fill: none; stroke-width: 6; }
+.line-ad__bg { stroke: var(--line); } .line-ad__fg { stroke: var(--ink); stroke-linecap: round; }
+.line-ad__sec { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.line-ad__st { min-height: 3em; }
+.line-ad__page .btn { margin-top: 8px; }
+.set-sw { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; } .set-sw > span { flex: 1; display: grid; gap: 2px; } .set-sw small { color: var(--ink-2, var(--ink)); }
+.talk-log li.line-ad { align-self: flex-end; max-width: 100%; display: flex; }
