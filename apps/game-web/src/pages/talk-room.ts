@@ -142,8 +142,10 @@ export function roomPage(id: string): Page {
   const toEnd = () => { log.scrollTop = log.scrollHeight; };
   // 맨 아래에 붙어 있는지. 위로 올려 옛 글을 읽으면 풀리고, 맨 아래로 오거나 내가 보내면 다시 붙는다. 붙어 있으면 사진이 늦게 뜨거나 자판이 열려도 맨 아래를 지킨다
   let stick = true, newestId = '';
+  // 방은 언제나 맨 아래(마지막 글)에서 연다. 안 읽은 글이 한 화면을 넘으면 위에 이 단추로 안 읽은 첫 글에 갈 수 있다
+  const jumpNew = h('button', { class: 'talk-jump-new', type: 'button', hidden: true, onclick: () => { jumpNew.hidden = true; log.querySelector('.talk-new')?.scrollIntoView({ block: 'start' }); } }, '안 읽은 글 보기');
   const keepEnd = () => { if (stick) toEnd(); };
-  log.addEventListener('scroll', () => { stick = atEnd(); }, { passive: true });
+  log.addEventListener('scroll', () => { stick = atEnd(); if (!jumpNew.hidden && (log.querySelector('.talk-new')?.getBoundingClientRect().top ?? -1) >= log.getBoundingClientRect().top) jumpNew.hidden = true; }, { passive: true }); // 안 읽은 첫 글이 보이면 단추를 접는다
   for (const t of ['load', 'loadedmetadata']) log.addEventListener(t, keepEnd, true);
   const sized = new ResizeObserver(keepEnd); sized.observe(log);
   // 위쪽 대화를 보고 있을 때 맨 아래로 가는 단추. 그 사이 온 글 수도 보여 준다
@@ -470,7 +472,7 @@ export function roomPage(id: string): Page {
     let at: ChildNode | null = log.firstChild; for (const x of rows) if (x === at) at = at.nextSibling; else log.insertBefore(x, at);
     if (auto) void translateNew(c, msgs.map((x) => x.m));
     if (grew) log.scrollTop = was + log.scrollHeight - tall; // 앞에 대화가 붙어도 보던 자리를 지킨다
-    else if (!landed && msgs.length) { landed = true; requestAnimationFrame(() => { const from = log.querySelector<HTMLElement>('.talk-new'); toEnd(); if (from && from.getBoundingClientRect().top < log.getBoundingClientRect().top) from.scrollIntoView({ block: 'start' }); stick = atEnd(); paintDown(); }); } // 맨 아래에서 시작. 안 읽은 글이 한 화면을 넘을 때만 안 읽은 첫 글부터
+    else if (!landed && msgs.length) { landed = true; requestAnimationFrame(() => { const from = log.querySelector<HTMLElement>('.talk-new'); toEnd(); jumpNew.hidden = !(from && from.getBoundingClientRect().top < log.getBoundingClientRect().top); stick = true; paintDown(); }); } // 언제나 맨 아래에서 시작
     else if (stick) requestAnimationFrame(toEnd); // 맨 아래에 붙어 있을 때만(보내면 붙는다). 위로 올려 읽는 중이면 그대로
     paintDown(); paintPick();
     if (!document.hidden) for (const x of all) void c.read(x).catch(() => {});
@@ -484,13 +486,13 @@ export function roomPage(id: string): Page {
       topNext.hidden = folded || pins.length < 2; topNext.textContent = `${i + 1}/${pins.length}`; topFold.hidden = folded; set(topFold, icClose()); topFold.setAttribute('aria-label', tr('공지 접기'));
     }
     plus?.refresh();
-    if (!r.encrypted && plus?.readOnly(r, me)) return [top, log, down, ...(picked ? [pickBar] : []), h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
-    if (picked) return [top, log, down, pickBar];
+    if (!r.encrypted && plus?.readOnly(r, me)) return [top, jumpNew, log, down, ...(picked ? [pickBar] : []), h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
+    if (picked) return [top, jumpNew, log, down, pickBar];
     smile.hidden = r.encrypted; if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
     const sc = isShopChat(r) && peers.length === 1, owner = sc && ownerSide(r, me) && verdict(c, r, () => paint()).v === 'ok';
     bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined) : null;
-    return [...(waiting ? [askBar] : []), top, ...(faceAsk && !c.me.avatar && c.me.name ? [faceBar] : []), log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
+    return [...(waiting ? [askBar] : []), top, ...(faceAsk && !c.me.avatar && c.me.name ? [faceBar] : []), jumpNew, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);

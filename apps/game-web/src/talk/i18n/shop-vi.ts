@@ -11674,6 +11674,7 @@ export const shopVi: Record<string, string> = {
   "끝난 뒤 어림수로 보여요": "Hiển thị số ước tính sau khi kết thúc",
   "이번 달 기록은 다음 달에 보여요.": "Ghi chép tháng này sẽ hiển thị vào tháng sau.",
   "이 브라우저에는 기기 안 번역기가 없어 번역할 수 없어요. 최신 Chrome에서 쓸 수 있어요.": "Trình duyệt này không có trình dịch trên máy nên không thể dịch. Dùng được trên Chrome mới nhất.",
+  "안 읽은 글 보기": "Xem tin chưa đọc",
   "눈매": "Mắt",
   "배경 색 {n}": "Màu nền {n}",
   "작가 미상": "Không rõ tác giả",

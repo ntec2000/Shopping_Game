@@ -11674,6 +11674,7 @@ export const shopFil: Record<string, string> = {
   "끝난 뒤 어림수로 보여요": "Ipapakita bilang tantiyang bilang pagkatapos",
   "이번 달 기록은 다음 달에 보여요.": "Lalabas sa susunod na buwan ang mga tala ngayong buwan.",
   "이 브라우저에는 기기 안 번역기가 없어 번역할 수 없어요. 최신 Chrome에서 쓸 수 있어요.": "Walang on-device na tagasalin ang browser na ito kaya hindi makapagsalin. Gumagana ito sa pinakabagong Chrome.",
+  "안 읽은 글 보기": "Tingnan ang hindi pa nabasa",
   "눈매": "Mata",
   "배경 색 {n}": "Kulay ng background {n}",
   "작가 미상": "Di-kilalang artist",

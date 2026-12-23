@@ -10838,6 +10838,7 @@ export const shopEn: Record<string, string> = {
   "끝난 뒤 어림수로 보여요": "Shown as a rough number after it ends",
   "이번 달 기록은 다음 달에 보여요.": "This month's records appear next month.",
   "이 브라우저에는 기기 안 번역기가 없어 번역할 수 없어요. 최신 Chrome에서 쓸 수 있어요.": "This browser has no on-device translator, so it can't translate. It works in the latest Chrome.",
+  "안 읽은 글 보기": "Jump to unread",
   "눈매": "Eyes",
   "배경 색 {n}": "Background color {n}",
   "작가 미상": "Unknown artist",
