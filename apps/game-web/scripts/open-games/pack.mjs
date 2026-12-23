@@ -23,6 +23,7 @@ function cdn(u) {
   let m = /^https?:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com|esm\.sh)\/((?:@[^/]+\/)?[^@/]+)@([^/]+)\/?(.*)$/.exec(u); if (m) return [m[1], m[2], m[3].replace(/[?#].*/, '')];
   m = /^https?:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/(?:r|0\.)(\d+)[^/]*\/(.*)$/.exec(u); if (m) return ['three', `0.${m[1]}`, `build/${m[2]}`];
   m = /^https?:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/gsap\/([^/]+)\/(.*)$/.exec(u); if (m) return ['gsap', m[1], `dist/${m[2]}`];
+  m = /^https?:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/cannon\.js\/([^/]+)\/(.*)$/.exec(u); if (m) return ['cannon', m[1], `build/${m[2]}`];
   return null;
 }
 const cache = path.join(root, '.cdn'); let libs = new Set();
@@ -107,7 +108,7 @@ function notice(g, dir) {
   const rows = [`${g.name} (${g.id})\n원작: https://github.com/${g.repo} (${g.commit})\n라이선스: ${g.license}\n까까바톡에 맞게 묶고 우리말 글과 화면 단추를 더했습니다.\n\n${licOf(dir)}`];
   if (g.credits) rows.push(g.credits);
   for (const o of fs.existsSync(path.join(dir, 'node_modules')) ? fs.readdirSync(path.join(dir, 'node_modules')).filter((n) => /^@fontsource/.test(n)) : []) for (const n of fs.readdirSync(path.join(dir, 'node_modules', o))) libs.add(path.join(dir, 'node_modules', o, n));
-  for (const l of [...libs].sort()) { const j = JSON.parse(fs.readFileSync(path.join(l, 'package.json'), 'utf8')), t = licOf(l); if (!/^\(?(MIT|Apache-2.0|BSD|ISC|CC0|OFL|0BSD|Unlicense|Zlib)/i.test(String(j.license))) throw new Error(`부품 라이선스 확인: ${j.name} ${j.license}`); rows.push(`${j.name} ${j.version} · ${j.license}\n\n${t || '(라이선스 파일 없음: 위 이름의 표준 라이선스)'}`); }
+  for (const l of [...libs].sort()) { const j = JSON.parse(fs.readFileSync(path.join(l, 'package.json'), 'utf8')), t = licOf(l); j.license ??= j.licenses?.[0]?.type; if (!/^\(?(MIT|Apache-2.0|BSD|ISC|CC0|OFL|0BSD|Unlicense|Zlib)/i.test(String(j.license))) throw new Error(`부품 라이선스 확인: ${j.name} ${j.license}`); rows.push(`${j.name} ${j.version} · ${j.license}\n\n${t || '(라이선스 파일 없음: 위 이름의 표준 라이선스)'}`); }
   return `${rows.join('\n\n' + '─'.repeat(40) + '\n\n')}\n`;
 }
 fs.mkdirSync(out, { recursive: true });
