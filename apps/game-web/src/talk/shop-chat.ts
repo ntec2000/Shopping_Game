@@ -33,21 +33,43 @@ async function judge(c: MatrixClient, r: Room): Promise<Seen> {
   return shop && shop.view.owner === owner ? { v: 'ok', name: shop.view.name, face: shop.view.face, mall } : no;
 }
 
-const known = new Map<string, Seen & { until?: number }>(), busy = new Set<string>(), RETRY_MS = 5 * 60_000;
+const busy = new Set<string>(), RETRY_MS = 5 * 60_000, KEEP_MS = 60 * 60_000;
+type Kept = Seen & { until: number };
+let kept: Record<string, Kept> | null = null;
+/** 확인 결과는 기기에 1시간 둔다(승인이 거두어지면 1시간 안에 바뀐다). 로그아웃할 때 지운다 */
+const store = (c: MatrixClient) => `kkb-shopchk:${c.session.userId}`;
+function keptOf(c: MatrixClient): Record<string, Kept> {
+  if (kept) return kept;
+  try { kept = JSON.parse(localStorage.getItem(store(c)) ?? '{}') as Record<string, Kept>; } catch { kept = {}; }
+  const now = Date.now(); for (const [k, v] of Object.entries(kept)) if (!(v.until > now)) delete kept[k];
+  return kept;
+}
+function keep(c: MatrixClient, k: string, v: Kept) { const all = keptOf(c); all[k] = v; try { localStorage.setItem(store(c), JSON.stringify(all)); } catch { /* 저장 못 하면 이번만 */ } }
+/** 방·사람·서명표가 같아야 같은 결과(표가 바뀌면 다시 묻는다) */
+const keyOf = (r: Room) => `${r.id}|${live(r).sort().join(',')}|${str(stateOf(r, SHOPCHAT).ticket)}`;
+const unknown = (): Seen => ({ v: 'check', name: '', face: '', mall: false });
+
+/** 아는 결과만(묻지 않는다) */
+export function peek(c: MatrixClient, r: Room): Seen { const x = keptOf(c)[keyOf(r)]; return x && x.until > Date.now() ? x : unknown(); }
 /** 방을 그릴 때 부른다. 아직 모르면 '확인하는 중'을 돌려주고, 알게 되면 again()으로 다시 그린다.
  *  연결 끊김·한도 초과는 5분 뒤에만 다시 묻는다(다시 그릴 때마다 묻지 않게) */
 export function verdict(c: MatrixClient, r: Room, again: () => void): Seen {
-  const k = `${r.id}|${live(r).sort().join(',')}`, had = known.get(k);
-  if (had && (had.v !== 'check' || Date.now() < (had.until ?? 0))) return had;
+  const k = keyOf(r), had = keptOf(c)[k];
+  if (had && had.until > Date.now()) return had;
   if (!busy.has(k)) {
     busy.add(k);
-    void judge(c, r).then((x) => { known.set(k, x); if (x.v === 'ok') void wearShop(c, r, x); again(); }, () => { known.set(k, { v: 'check', name: '', face: '', mall: false, until: Date.now() + RETRY_MS }); })
+    void judge(c, r).then((x) => { keep(c, k, { ...x, until: Date.now() + KEEP_MS }); if (x.v === 'ok') void wearShop(c, r, x); again(); }, () => { keep(c, k, { ...unknown(), until: Date.now() + RETRY_MS }); })
       .finally(() => busy.delete(k));
   }
-  return had ?? { v: 'check', name: '', face: '', mall: false };
+  return unknown();
 }
-/** 대화 목록의 '매장 톡' 표시는 확인된 방에만 */
-export const shopVerified = (c: MatrixClient, r: Room, again: () => void) => ['ok', 'off'].includes(verdict(c, r, again).v);
+/** 대화 목록: '매장 톡' 표시는 확인된 방에만(아는 결과로 정한다) */
+export const shopVerified = (c: MatrixClient, r: Room) => ['ok', 'off'].includes(peek(c, r).v);
+/** 줄이 화면에 보일 때만 묻는다(방이 많아도 한꺼번에 묻지 않게) */
+export function watchShop(c: MatrixClient, r: Room, row: Element) {
+  if (peek(c, r).v !== 'check' || typeof IntersectionObserver !== 'function') return;
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); verdict(c, r, () => c.onChange()); } }); io.observe(row);
+}
 
 /** 사장님 쪽: 이 방에서만 내 이름과 사진을 가게 것으로 둔다(다른 방의 내 이름은 그대로). 휴대폰 알림도 방 안 이름을 쓴다 */
 const worn = new Set<string>();

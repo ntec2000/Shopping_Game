@@ -526,7 +526,9 @@ export class MatrixClient {
   /** 매장 톡: 가게(쇼핑몰 가게는 mall:아이디)마다 따로 여는 문의 방. 이름이 있어 개인 1:1 방과 섞이지 않고, 가게 표시는 shop-chat.ts가 주인을 확인한 뒤에만 한다 */
   async openShopChat(shop: { id: string; name: string; face: string; owner: string; ticket?: string }): Promise<string> {
     const me = this.session.userId, live = (r: Room, u: string) => r.members[u]?.membership === 'join' || r.members[u]?.membership === 'invite';
-    const found = [...this.rooms.values()].find((r) => kindOf(r) === 'shopchat' && str(stateOf(r, SHOPCHAT).shop) === shop.id && r.members[me]?.membership === 'join' && live(r, shop.owner));
+    // 내가 만들었고 남은 사람이 나와 사장님 둘뿐인 방만 다시 쓴다(남이 사장님을 불러 만든 방으로 문의가 가지 않게)
+    const found = [...this.rooms.values()].find((r) => kindOf(r) === 'shopchat' && str(stateOf(r, SHOPCHAT).shop) === shop.id && r.state.get('m.room.create|')?.sender === me && r.members[me]?.membership === 'join' && live(r, shop.owner)
+      && Object.keys(r.members).filter((u) => live(r, u)).length === 2);
     if (found && shop.ticket && str(stateOf(found, SHOPCHAT).ticket) !== shop.ticket) await this.setState(found.id, SHOPCHAT, { shop: shop.id, ticket: shop.ticket }); // 예전 방은 새 서명표로 바꿔 둔다
     if (found) return found.id;
     return (await this.call<{ room_id: string }>('POST', '/createRoom', { room_version: ROOM, preset: 'private_chat', name: shop.name.slice(0, 40), invite: [shop.owner], creation_content: { [KIND]: 'shopchat' },

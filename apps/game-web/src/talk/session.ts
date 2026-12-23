@@ -82,7 +82,7 @@ function alertMsg(room: Room, m: Msg) {
 export function end() {
   if (client) try { dropSession(client.session.token); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   const prefix = client ? `kkb-draft:${encodeURIComponent(client.session.userId)}:` : '';
-  if (client) { try { localStorage.removeItem(`kkb-sync:${client.session.userId}`); } catch { /* 저장소를 쓸 수 없는 환경 */ } void import('./kit/vault.ts').then((x) => x.vaultClear()); } // 맞춘 연락처는 로그아웃하면 지운다
+  if (client) { try { localStorage.removeItem(`kkb-sync:${client.session.userId}`); localStorage.removeItem(`kkb-shopchk:${client.session.userId}`); } catch { /* 저장소를 쓸 수 없는 환경 */ } void import('./kit/vault.ts').then((x) => x.vaultClear()); } // 맞춘 연락처는 로그아웃하면 지운다
   dispatchEvent(new Event('kkb-talk-end')); quiet(); client?.stop(); const k = client && ours(client.session); if (k && k.mark === mark) { forgetDevice(); dropStore(k.user, k.id); } client = null; faces.clear(); forgetNicks(); leaveShop();
   try { if (prefix) for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); } localStorage.removeItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   paint();
