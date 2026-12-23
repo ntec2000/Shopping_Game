@@ -213,7 +213,7 @@ check($last['done'] === true && $last['reward'] === 200 && $last['matchedPairs']
 [, , $last] = $solve(40, 6); check($last['reward'] === 0 && $last['limitReached'] === true, '카드 뒤집기 하루 3회 한도');
 $st = req('GET', '/v1/minigames/status', 40)[1];
 check($st['memory']['rewardedToday'] === 3, '상태: 오늘 보상 3회');
-$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000, \"mini\": {\"shoot\": {\"durationMs\": 4000, \"lifeMs\": 3500, \"minHitGapMs\": 20}}}', 'test')");
+$pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', '{\"rateLimitPerMinute\": 100000, \"mini\": {\"memory\": {\"minMsPerPair\": 60000}, \"shoot\": {\"durationMs\": 4000, \"lifeMs\": 3500, \"minHitGapMs\": 20}}}', 'test')");
 [, , $last] = $solve(42, 6); check($last['done'] === true && $last['reward'] === 0, '너무 빠른 완료는 보상 없음');
 check(req('POST', "/v1/minigames/memory/{$s['id']}/flip", 40, ['index' => 1])[0] === 404, '남의 게임 접근 거부');
 

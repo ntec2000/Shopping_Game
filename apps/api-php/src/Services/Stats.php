@@ -45,7 +45,7 @@ final class Stats
                 || !is_string($t) || !preg_match('~^[A-Za-z0-9$_:./+=-]{0,64}$~D', $t) || in_array($w, ['item', 'read'], true) !== ($t !== '') || ($w === 'read' && $t[0] !== '$') || !in_array($f, ['', ...self::SRC], true)) throw self::bad();
             $todo[] = [$k, $s, $w, $t, $f];
         }
-        sort($todo); // 여러 기기가 같은 순서로 잠그게
+        usort($todo, fn ($a, $b) => [$a[0], $a[1], $a[2] !== 'view', $a[2], $a[3], $a[4]] <=> [$b[0], $b[1], $b[2] !== 'view', $b[2], $b[3], $b[4]]); // 여러 기기가 같은 순서로 잠그게. 같은 곳은 보기를 먼저 세야 '들어온 길'이 보기의 것으로 남는다
         return $this->db->tx(function () use ($uid, $todo) {
             $day = Db::kstDay($this->db->nowMs());
             $who = $this->who($day, $uid);
