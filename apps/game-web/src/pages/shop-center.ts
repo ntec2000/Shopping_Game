@@ -118,6 +118,7 @@ export function shopCenterPage() {
       h('h2', {}, '알림'), flip('order', PUSH.order, '손님이 주문하거나 예약하면 알려요.'), flip('ask', PUSH.ask, '손님이 묻거나 견적을 요청하면 알려요.'), flip('stock', '재고 알림', '재고가 3개 이하로 남으면 알려요.'),
       (() => { const el = h('input', { type: 'checkbox', role: 'switch', checked: x.share.includes(v.id) }); el.onchange = () => { el.disabled = true; void (async () => { if (el.checked) await share(c, v); else { told.delete(v.id); await care(c, { do: 'unshare', room: v.id }); } const rest = readCenter(c.account.get(CENTER)).share.filter((y) => y !== v.id); await save(c, { share: el.checked ? [...rest, v.id] : rest }); toast(el.checked ? '이번 달 실적을 운영자에게 보냈어요.' : '운영자에게 보낸 실적을 지웠어요.'); })().catch((e: Error) => { el.checked = !el.checked; toast(e.message, 'err'); }).finally(() => { el.disabled = false; }); };
         return h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, '운영자에게 실적 보내기'), h('small', {}, '이번 달 주문 수와 매출, 돌려준 돈, 처리할 주문 수만 보내요. 손님과 상품은 보내지 않아요. 판매자센터를 열 때 새로 보내고, 끄면 바로 지워요.')), el); })(),
+      (() => { const slot = h('div', {}); void import('./shop-docs.ts').then((x) => x.docsSection(c, v.id, v.name)).then((el) => { if (el) slot.replaceWith(el); }).catch(() => {}); return slot; })(),
       h('div', { class: 'sh-top' }, action('가게 하나 더 열기', async () => (await import('./shop-open.ts')).openShopEasy(c)), action('가게 닫기', async () => closeShop(c, v.id)))];
   };
   const draw = (force = false) => {

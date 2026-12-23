@@ -94,7 +94,7 @@ const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][
   ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
-  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
+  ['매장·광고', [['v10', '매장 신청 처리', v10], ['shopdocs', '사업자등록증', shopDocs], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
 const ctx = (): Ctx => ({ req, toast, act, table, inp: inp as Ctx['inp'], field, kst, isStatus: (e, s) => e instanceof HttpErr && e.status === s });
@@ -536,6 +536,23 @@ async function uploadVideo(file: File, step: (done: number) => void): Promise<st
     catch (e) { if (++tries > 3) throw e; st = await req('GET', `video-uploads/${encodeURIComponent(st.id)}`); } // 어긋나거나 끊기면 서버가 받은 곳을 다시 묻는다
   }
   return (await req<{ file: string }>('POST', `video-uploads/${encodeURIComponent(st.id)}/finish`, {})).file;
+}
+/** 사업자등록증: 볼 때마다 OTP를 한 번 더 넣는다. 사진은 이 화면에만 잠깐 띄우고 저장하지 않는다 */
+async function shopDocs(box: HTMLElement) {
+  let r: J; try { r = await req('GET', 'shop-docs'); } catch (e) { if (e instanceof HttpErr && e.status === 404) { box.append(h('p', { class: 'ad-sub' }, '꺼져 있어요. 기능 켜기·끄기에서 shopdocs를 켜면 보여요.')); return; } throw e; }
+  const items = r.items as { id: string; shop: string; createdMs: number; checked: boolean; expiresMs: number }[], ret = r.retention as { checkedDays: number; uncheckedDays: number };
+  const view = h('div', {}), day = (ms: number) => new Date(ms).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
+  const rows = items.map((x) => {
+    const otp = inp({ inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: 'OTP 6자리', 'aria-label': `${x.shop} 보기 OTP` }) as HTMLInputElement;
+    const see = h('button', { class: 'ad-btn', type: 'button' }, '보기'), ok = h('button', { class: 'ad-btn', type: 'button' }, '확인함'), del = h('button', { class: 'ad-btn', type: 'button' }, '지우기');
+    act(see, async () => { const v = await req<{ mime: string; data: string }>('POST', `shop-docs/${x.id}/view`, { otp: otp.value.trim() }); otp.value = '';
+      view.replaceChildren(h('h3', {}, x.shop), h('img', { src: `data:${v.mime};base64,${v.data}`, alt: `${x.shop} 사업자등록증`, style: 'max-width:100%;border:1px solid #ccc' }), (() => { const b = h('button', { class: 'ad-btn', type: 'button' }, '닫기'); b.onclick = () => view.replaceChildren(); return b; })()); });
+    act(ok, async () => { await req('POST', `shop-docs/${x.id}/check`, {}); toast(`확인했어요. ${ret.checkedDays}일 뒤 지워져요`); await reload(box, shopDocs); });
+    act(del, async () => { if (!confirm(`${x.shop} 등록증을 지울까요? 되돌릴 수 없어요`)) return; await req('POST', `shop-docs/${x.id}/remove`, {}); toast('지웠어요'); await reload(box, shopDocs); });
+    return [x.shop, day(x.createdMs), x.checked ? '확인함' : '기다림', day(x.expiresMs), h('span', {}, otp, see), x.checked ? '' : ok, del];
+  });
+  box.append(h('p', { class: 'ad-sub' }, `확인한 날부터 ${ret.checkedDays}일, 확인하지 않으면 올린 날부터 ${ret.uncheckedDays}일 뒤 저절로 지워져요. 볼 때마다 기록에 남아요(하루 100번까지).`),
+    table(['가게', '올린 날', '상태', '지울 날', '보기', '', ''], rows, '올라온 등록증이 없어요'), view);
 }
 /** 오늘의 포인트(docs/API-TODAY-POINTS.md): 값은 서버가 날마다 뽑고, 여기서는 범위와 개수, 특정 날 값만 정한다 */
 async function todayPoints(box: HTMLElement) {
