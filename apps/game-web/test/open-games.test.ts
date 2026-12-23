@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { LIST } from '../src/games/open-list.ts';
+import { gamesEn } from '../src/talk/i18n/games-en.ts';
+import { shopEn } from '../src/talk/i18n/shop-en.ts';
 import { cleanSave, parseSave, SAVE_MAX } from '../src/games/open-save.ts';
 
 const dir = new URL('../public/open-games/', import.meta.url), read = (f: string) => readFileSync(new URL(f, dir), 'utf8');
@@ -33,4 +35,8 @@ test('공개 게임 설치: 웹 서버가 막거나 실행하는 파일이 없�
 test('공개 게임 기록: 글자 값만, 정한 크기까지만 받는다', () => {
   assert.equal(cleanSave({ a: '1' }), '{"a":"1"}'); for (const bad of [null, [], 'x', { a: 1 }, { a: 'x'.repeat(SAVE_MAX) }]) assert.equal(cleanSave(bad), null);
   assert.deepEqual(parseSave('{"a":"1"}'), { a: '1' }); assert.deepEqual(parseSave('깨진 글'), {}); assert.deepEqual(parseSave(null), {});
+});
+test('공개 게임 번역: 이름·갈래·설명·방법이 모두 영어로 있고 한글이 남지 않는다', () => {
+  const en: Record<string, string> = { ...shopEn, ...gamesEn };
+  for (const g of LIST) for (const t of [g.name, g.tag, g.desc, ...g.how]) assert.ok(en[t] && !/[가-힣]/.test(en[t]!), `${g.id}: ${t}`);
 });

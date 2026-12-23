@@ -54,6 +54,10 @@
   const src = (P, f) => { const d = Object.getOwnPropertyDescriptor(P, 'src'); def(P, 'src', { get: d.get, set(v) { d.set.call(this, f(v)); } }); };
   src(HTMLImageElement.prototype, map); src(HTMLMediaElement.prototype, (u) => { const k = find(u); return k ? blobUrl(k) : u; }); src(HTMLSourceElement.prototype, map);
   const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { return sa.call(this, k, /^src$/i.test(k) && /^(IMG|AUDIO|VIDEO|SOURCE)$/.test(this.tagName) ? map(v) : v); };
+  // 글로 넣는 <img src>도 막히기 전에 안의 자료로 바꾼다
+  const tags = (h) => (typeof h === 'string' && h.includes('src=') ? h.replace(/(<(?:img|source|audio|video)\b[^>]*?\ssrc=)(["'])(.*?)\2/gi, (_, p, q, u) => `${p}${q}${map(u)}${q}`) : h);
+  const ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'); def(Element.prototype, 'innerHTML', { get: ih.get, set(v) { ih.set.call(this, tags(v)); } });
+  const ia = Element.prototype.insertAdjacentHTML; Element.prototype.insertAdjacentHTML = function (w, h) { ia.call(this, w, tags(h)); };
   addEventListener('error', (e) => { const t = e.target; if (t instanceof HTMLImageElement && !t.dataset.kkb) { const k = find(t.getAttribute('src')); if (k) { t.dataset.kkb = '1'; t.src = A[k]; } } }, true);
   if (W.FontFace) { const F = W.FontFace; W.FontFace = class extends F { constructor(n, s, d) { super(n, typeof s === 'string' ? s.replace(/url\((['"]?)(.*?)\1\)/g, (_, q, u) => `url(${map(u)})`) : s, d); } }; }
 
