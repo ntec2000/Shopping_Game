@@ -382,3 +382,14 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .talk-social__note { margin: 8px 0 0; color: var(--ink-3); font-size: .8125rem; } .talk-social [role=status]:empty { display: none; }
 @media (max-height: 700px) { .talk-login__logo { height: 52px; } .talk-login .k-lines, .talk-login .talk-line { margin-block: 2px; } }
 html.kd .talk-social .talk-social__stack { grid-template-columns: repeat(3, minmax(0, 1fr)); } html.kd .talk-social .talk-social__button { padding-inline: 6px; min-width: 0; }
+/* 로그인 한 화면 다듬기: 이름표는 칸 위에 작게, 아래 안내는 글자 링크 한 줄 */
+.talk-login__id { gap: 6px; } .talk-in { display: grid; gap: 2px; } .talk-in > span { font-size: .8125rem; font-weight: 600; color: var(--ink-2); } .talk-in .inp { min-height: 46px; }
+.talk-login .talk-keep { margin-top: 10px; gap: 8px; flex-wrap: nowrap; font-size: .9375rem; } .talk-login .talk-keep small { flex-basis: auto; font-size: .8125rem; }
+.talk-social .talk-social__icon { position: static; width: 18px; height: 18px; flex: none; }
+.talk-social .talk-social__button { animation: none; }
+.talk-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin-top: 4px; }
+.talk-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.talk-link:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.talk-login > .talk-legal { margin-top: -8px; font-size: .8125rem; }
+.talk-login > .talk-legal { margin-top: -14px; } .talk-login > .talk-legal a, .talk-login > .talk-legal button { min-height: 40px; }
+.talk-login .talk-social h3 { margin: 2px 0 6px; } .talk-login .talk-social__note { margin-top: 6px; } .talk-login { padding-top: 4px; }

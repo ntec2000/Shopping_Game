@@ -48,6 +48,13 @@ export function takeSocialToken(url: URL, storage: () => Storage, clearUrl: (pat
 }
 
 const LOOK = { '카카오': ['kakao', '●'], '네이버': ['naver', 'N'], Google: ['google', 'G'], 이메일: ['email', '@'] } as const;
+/** 각 회사 로그인 단추 규칙의 로고(카카오 말풍선, 네이버 N, 구글 네 색 G) */
+const MARK: Record<string, [string, [string, string][]]> = {
+  카카오: ['0 0 18 18', [['#000', 'M9 1.5C4.6 1.5 1 4.3 1 7.8c0 2.2 1.5 4.2 3.7 5.3l-.9 3.4c-.1.3.2.5.5.3l4-2.6.7.1c4.4 0 8-2.8 8-6.3S13.4 1.5 9 1.5z']]],
+  네이버: ['0 0 18 18', [['#fff', 'M11.4 9.6 6.4 2.5H2.5v13h4.1V8.4l5 7.1h3.9v-13h-4.1z']]],
+  Google: ['0 0 48 48', [['#EA4335', 'M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'], ['#4285F4', 'M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'], ['#FBBC05', 'M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'], ['#34A853', 'M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z']]],
+};
+const mark = (name: string) => { const [box, paths] = MARK[name]!, NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', box); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'talk-social__icon'); for (const [fill, d] of paths) { const p = document.createElementNS(NS, 'path'); p.setAttribute('fill', fill); p.setAttribute('d', d); svg.append(p); } return svg; };
 /** inside: 다른 앱 안 브라우저인가, invite: 들고 있는 초대 코드 */
 /** 이 기기에서 마지막에 쓴 로그인 방법(기기 안에만 둔다). 다음에 같은 단추를 찾기 쉽게 표시한다 */
 const LAST = 'kkb-last-login';
@@ -60,7 +67,7 @@ export function socialLoginPreview(inside = false, invite = ''): HTMLElement {
     const names = ['카카오', '네이버', 'Google'] as const; // 이메일 로그인은 준비되면 다시 넣는다(지금은 '준비 중' 단추가 자리만 차지)
     stack.replaceChildren(...names.map((name) => {
       const provider = findSocialProvider(providers, name);
-      const b = h('button', { class: `talk-social__button talk-social__button--${LOOK[name][0]}`, type: 'button', 'aria-label': `${name} 로그인` }, h('span', { class: 'talk-social__icon', 'aria-hidden': 'true' }, LOOK[name][1]), h('span', { class: 'talk-social__name' }, name), lastLogin() === name ? h('small', { class: 'talk-social__last' }, '지난번에 쓴 방법') : null);
+      const b = h('button', { class: `talk-social__button talk-social__button--${LOOK[name][0]}`, type: 'button', 'aria-label': `${name} 로그인` }, mark(name), h('span', { class: 'talk-social__name' }, name), lastLogin() === name ? h('small', { class: 'talk-social__last' }, '지난번에 쓴 방법') : null);
       if (provider) b.addEventListener('click', () => {
         const label = b.lastElementChild!, was = label.textContent;
         const busy = (on: boolean) => { for (const x of stack.querySelectorAll('button')) x.disabled = on; label.textContent = on ? tr('이동하고 있어요…') : was; b.setAttribute('aria-busy', String(on)); };
