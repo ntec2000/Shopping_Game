@@ -310,7 +310,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -331,7 +331,7 @@ final class App
     {
         if ($path === '/v1/auction2' || str_starts_with($path, '/v1/auction2/')) $this->auction2->enabled();
         foreach (self::FEATURE_PATHS as $pre => $name) {
-            if ($pre === '/v1/mall' && str_starts_with($path, '/v1/mall/review/shop-docs')) continue; // 등록증 관리는 쇼핑몰 스위치와 따로
+            if ($pre === '/v1/mall' && (str_starts_with($path, '/v1/mall/review/shop-docs') || str_starts_with($path, '/v1/mall/review/lineads'))) continue; // 등록증·광고줄 관리는 쇼핑몰 스위치와 따로
             if (str_starts_with($path, $pre) && (int) ($this->cfg->get("features.$name") ?? 1) !== 1) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
         }
     }
@@ -346,6 +346,7 @@ final class App
         $orders = fn () => new Services\ShopOrders($this->db,$this->cfg);
         $deals = fn () => new Services\ShopDeals($this->db);
         $docs = fn () => new Services\ShopDocs($this->db, $this->cfg);
+        $lineAds = fn () => new Services\LineAds($this->db, $this->cfg);
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
         $members = fn () => new Services\Members($this->db, $this->mall, new Ledger($this->db, $this->cfg));
         $routes = [
@@ -363,6 +364,9 @@ final class App
             ['POST','#^/v1/shop-docs$#D',fn($u)=>$docs()->upload($u,$body())],
             ['POST','#^/v1/shop-docs/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>$docs()->remove($u,$id)],
             ['GET','#^/v1/mall/review/shop-docs$#D',fn($u)=>$docs()->adminList($u,$this->mall)],
+            ['GET','#^/v1/lineads$#D',fn($u)=>$lineAds()->live($u)],
+            ['GET','#^/v1/mall/review/lineads$#D',fn($u)=>$lineAds()->adminGet($u,$this->mall)],
+            ['POST','#^/v1/mall/review/lineads$#D',fn($u)=>$lineAds()->adminSave($u,$this->mall,$body())],
             ['POST','#^/v1/mall/review/shop-docs/([a-f0-9]{32})/view$#D',fn($u,$k,$id)=>$docs()->adminView($u,$this->mall,$id,$body()['ticket']??null)],
             ['POST','#^/v1/mall/review/shop-docs/([a-f0-9]{32})/check$#D',fn($u,$k,$id)=>$docs()->adminCheck($u,$this->mall,$id,$body()['ticket']??null)],
             ['POST','#^/v1/mall/review/shop-docs/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>$docs()->adminRemove($u,$this->mall,$id,$body()['ticket']??null)],

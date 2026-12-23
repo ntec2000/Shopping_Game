@@ -120,5 +120,6 @@ php tests/AccessTest.php
 php tests/ChatAdsTest.php
 php tests/MembersTest.php
 php tests/ShopDocsTest.php
+php tests/LineAdsTest.php
 php tests/PointsRulesTest.php
 php tests/ActivityEventsTest.php

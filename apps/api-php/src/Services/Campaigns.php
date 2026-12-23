@@ -11,7 +11,8 @@ final class Campaigns
     public function reward(string $uid,array $body,bool $confirm): array
     {
         $id=$body['id']??null;
-        if (!is_string($id) || !in_array($id,array_column($this->ads->list()['ads'],'id'),true)) throw ApiError::notFound();
+        $line=is_string($id) && LineAds::isLine($id);
+        if (!is_string($id) || !in_array($id,$line?array_column((new LineAds($this->db,$this->cfg))->live()['ads'],'id'):array_column($this->ads->list()['ads'],'id'),true)) throw ApiError::notFound();
         $now=$this->db->nowMs(); $day=Db::kstDay($now);
         $args=[$uid,$day,hash('sha256',$id)];
         $view=$this->db->one('SELECT * FROM kg_ad_views WHERE uid=? AND day_kst=? AND ad=? FOR UPDATE',$args);
@@ -24,8 +25,9 @@ final class Campaigns
         $left=max(0,$policy['dailyLimit']-$row['n']);
         if(!$policy['points']) return ['awarded'=>0,'left'=>0];
         if (!$left || isset($view['confirmed'])) return ['awarded'=>0,'left'=>$left];
-        if (!$view || $now-$view['started']<5000 || $now-$row['recent']<5000)
-            throw new ApiError(429,'AD_WAIT','5초 이상 확인해 주세요.');
+        $wait=$line?LineAds::WAIT_MS:5000; // 메시지 아래 광고줄은 10초
+        if (!$view || $now-$view['started']<$wait || $now-$row['recent']<5000)
+            throw new ApiError(429,'AD_WAIT',$line?'10초 동안 광고를 봐 주세요.':'5초 이상 확인해 주세요.');
         $awarded=(new Ledger($this->db,$this->cfg))->credit($uid,$policy['points'],'광고 확인',"ad:$day:".$args[2],$now);
         if ($awarded>0) {
             $this->db->run('UPDATE kg_ad_views SET confirmed=?,awarded=? WHERE uid=? AND day_kst=? AND ad=?',[$now,$awarded,...$args]);
