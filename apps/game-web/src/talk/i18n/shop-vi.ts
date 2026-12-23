@@ -10957,4 +10957,8 @@ export const shopVi: Record<string, string> = {
   "3개 맞춤 {0}P": "Ghép đủ 3 {0}P",
   "오늘의 상품 맞추기": "Ghép sản phẩm hôm nay",
   "남은 횟수": "Lượt còn lại",
+  "글 주소를 복사했어요.": "Đã sao chép liên kết bài viết.",
+  "글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.": "Đã sao chép liên kết. Chỉ thành viên bảng tin này mở được.",
+  "날짜별": "Theo ngày",
+  "쓰던 글을 불러왔어요.": "Đã khôi phục bài đang viết dở.",
 };

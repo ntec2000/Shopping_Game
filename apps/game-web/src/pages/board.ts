@@ -1,6 +1,7 @@
 import '../club.css';
 import { maskRich } from '../talk/app/safety.ts';
-import { h, set, toast, tr, raw as own } from '../ui/dom.ts';
+import { h, locale, set, toast, tr, raw as own } from '../ui/dom.ts';
+import { storyGrid } from './story-grid.ts';
 import { openModal } from '../ui/modal.ts';
 import { talkPage, txnId, time } from '../talk/session.ts';
 import { kindOf, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
@@ -116,6 +117,11 @@ function postMenu(c: MatrixClient, r: Room, e: TEvent, title: string) {
       });
     });
   }
+  if (title) add('공유', async () => { // 제목과 첫 줄, 글 주소를 휴대폰 공유 창(또는 복사)으로. 비공개 게시판 글은 회원만 열린다
+    const card = boardCard(e), url = `${location.origin}${location.pathname}${href('board', id, e.event_id)}`, text = `${title}\n${card.text.split('\n').find((x) => x.trim())?.slice(0, 80) ?? ''}`.trim();
+    if (navigator.share) { try { await navigator.share({ title, text, url }); } catch (x) { if (!(x instanceof DOMException && x.name === 'AbortError')) throw x; } return; }
+    await navigator.clipboard.writeText(`${text}\n${url}`); toast(stateOf(r, 'm.room.join_rules').join_rule === 'public' ? '글 주소를 복사했어요.' : '글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.');
+  });
   if (m) add('신고', async () => { openReport(c, r, m); });
   if (e.sender === me) add('고치기', async () => { (await import('./post-edit.ts')).editPost(c, r, e, boardEvents(r)); });
   if (e.sender === me || can('redactOthers', power(r, me), 0, Number(stateOf(r, 'm.room.power_levels').redact) || 50)) add('삭제', async () => { confirmAction('이 글을 모두에게서 삭제할까요? 되돌릴 수 없어요.', async () => { await (await import('../talk/unsend.ts')).removePost(c, id, e.event_id, e.content); if (title) location.hash = href('board', id); }); });
@@ -134,10 +140,14 @@ export const boardEvents = (r: Room) => events(r).filter((e) => {
 export const noticesOf = (r: Room, evs: readonly TEvent[]) => activeNotices(evs, strings(r.pinned, 100), (u) => power(r, u) >= 50, Date.now());
 const pill = (label: string, on: boolean, fn: () => void, user = false) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: fn }, user ? own(label) : label);
 
+type View = 'list' | 'gallery' | 'days';
+const viewOf = (id: string): View => { try { const v = localStorage.getItem(`kkb-view:${id}`); return v === 'gallery' || v === 'days' ? v : 'list'; } catch { return 'list'; } };
+const keepView = (id: string, v: View) => { try { localStorage.setItem(`kkb-view:${id}`, v); } catch { /* 기억 못 해도 된다 */ } };
 export function boardPage(id: string, eventId?: string) {
   const search = field('게시판 안에서 검색', 100), list = h('div', { class: 'pc-list' }), seen = new Set<string>(), told = new Set<string>();
   const reply = field('댓글을 남겨 보세요', 1000, true); reply.rows = 1;
   let tag = '', kind = '', hot = false, claping = false, shown = 100; // 100개씩 더 보기
+  let view = viewOf(id); // 목록·사진·날짜별 (게시판마다 기기에 기억)
   return talkPage('게시판', (c) => {
     const r = c.rooms.get(id), root = h('div', { class: 'club bd' });
     if (!r || r.encrypted || !['board', 'market', 'guestbook'].includes(kindOf(r))) { root.append(h('p', {}, '열 수 없는 게시판이에요.'), link('커뮤니티', '#/club')); return [root]; }
@@ -155,7 +165,9 @@ export function boardPage(id: string, eventId?: string) {
       root.append(search);
       const tags = [...new Set([...preset, ...evs.flatMap((e) => e.redacted ? [] : strings(e.content[TAGS], 5))])].slice(0, 20), kinds = [...new Set(posts.map((p) => str(record(byId.get(p.id)!.content[ARTICLE]).kind)).filter((x): x is PostKind => x in names))];
       const bar = h('div', { class: 'pc-pills' }), show = () => {
-        set(bar, pill('최신순', !hot, () => { hot = false; show(); }), pill('인기순', hot, () => { hot = true; show(); }),
+        const pick = (v: View) => { view = v; keepView(id, v); show(); };
+        set(bar, pill('목록', view === 'list', () => pick('list')), pill('사진', view === 'gallery', () => pick('gallery')), pill('날짜별', view === 'days', () => pick('days')),
+          pill('최신순', !hot, () => { hot = false; show(); }), pill('인기순', hot, () => { hot = true; show(); }),
           ...(kinds.length > 1 ? kinds.map((k) => pill(names[k], kind === k, () => { kind = kind === k ? '' : k; show(); })) : []),
           ...tags.map((t) => pill(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; show(); }, true)));
         const q = search.value.trim().toLowerCase(), tagged = tag ? new Set(byTag(evs, tag).map((e) => e.event_id)) : null;
@@ -165,6 +177,12 @@ export function boardPage(id: string, eventId?: string) {
         const urgent = new Map(neighborFeed(sorted.map((p) => ({ id: p.id, board: safety.has(p.id) ? 'safety' as const : 'free' as const, ts: p.ts })), Date.now()).map((p, i) => [p.id, i]));
         if (safety.size && !hot) sorted.sort((a, b) => urgent.get(a.id)! - urgent.get(b.id)!); // 안전 알림은 사흘 동안 맨 위
         const rank = (p: (typeof posts)[number]) => p.pinned ? readNotice(byId.get(p.id)!.content).must ? 2 : 1 : 0; sorted.sort((a, b) => rank(b) - rank(a)); // 필독, 공지, 나머지
+        if (view === 'gallery') { set(list, storyGrid(c, sorted.map((p) => ({ id: p.id, photos: boardCard(byId.get(p.id)!).photos, e: byId.get(p.id)!, pinned: p.pinned })), (pid) => { location.hash = href('board', id, pid); })); return; }
+        if (view === 'days') {
+          const byDay = new Map<string, typeof sorted>(); for (const p of [...sorted].sort((a, b) => b.ts - a.ts)) { const d = new Date(p.ts).toLocaleDateString(locale(), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }); byDay.set(d, [...(byDay.get(d) ?? []), p]); }
+          set(list, ...(byDay.size ? [...byDay].map(([d, ps]) => h('section', { class: 'bd-day' }, h('h3', {}, own(d)), h('ul', {}, ...ps.map((p) => h('li', {}, h('a', { href: href('board', id, p.id) }, own(p.title || bodyOf(byId.get(p.id)!).slice(0, 60)))))))) : [h('p', { class: 'bd-empty' }, '찾는 글이 없어요.')]));
+          return;
+        }
         const more = sorted.length > shown ? h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { shown += 100; show(); } }, tr('더 보기 ({0}개 남음)').replace('{0}', String(sorted.length - shown))) : null;
         set(list, ...(sorted.length ? [...sorted.slice(0, shown).map((p) => { const e = byId.get(p.id)!; return postCard(c, r, e, evs, { ...boardCard(e), href: href('board', id, p.id), pinned: p.pinned, flair: parent ? flairOf(parent, e.sender) : '', onTag: (t) => { tag = t; show(); } }); }), ...(more ? [more] : [])]
           : [h('p', { class: 'bd-empty' }, q || tag || kind ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));

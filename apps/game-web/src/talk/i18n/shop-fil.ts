@@ -10957,4 +10957,8 @@ export const shopFil: Record<string, string> = {
   "3개 맞춤 {0}P": "Tatlong tugma {0}P",
   "오늘의 상품 맞추기": "Item match ngayon",
   "남은 횟수": "Natitirang subok",
+  "글 주소를 복사했어요.": "Nakopya ang link ng post.",
+  "글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.": "Nakopya ang link. Mga miyembro lang ng board na ito ang makakabukas.",
+  "날짜별": "Ayon sa petsa",
+  "쓰던 글을 불러왔어요.": "Naibalik ang hindi pa tapos mong post.",
 };

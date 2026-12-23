@@ -10121,4 +10121,8 @@ export const shopEn: Record<string, string> = {
   "3개 맞춤 {0}P": "Three matched {0}P",
   "오늘의 상품 맞추기": "Today's item match",
   "남은 횟수": "Tries left",
+  "글 주소를 복사했어요.": "Copied the post link.",
+  "글 주소를 복사했어요. 이 게시판 회원만 열 수 있어요.": "Copied the post link. Only members of this board can open it.",
+  "날짜별": "By date",
+  "쓰던 글을 불러왔어요.": "Restored your unfinished post.",
 };
