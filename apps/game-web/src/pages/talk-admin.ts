@@ -95,7 +95,7 @@ export function talkAdminPage(): Page {
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
       };
       let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
-      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
+      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), featureOn('referral2') ? refBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
         actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
           if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
           if (!confirm(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
@@ -216,6 +216,21 @@ export function talkAdminPage(): Page {
     const reviewBox = (k: 'moneyBoxes' | 'couponBoxes' | 'blockBoxes') => { const box = h('div', { class: 'gd-page adm', style: 'padding:0' }); void import('./mall-review.ts').then((x) => box.replaceChildren(...x[k]())).catch(() => {}); return box; };
     /** 서버가 답하면 채우는 칸 */
     const roomsBox = (fill: (r: Rooms) => HTMLElement) => { const box = h('div', {}); void ask<Rooms>(c, { do: 'rooms' }).then((r) => { box.replaceChildren(fill(r)); }, () => {}); return box; };
+    /** 추천 관계(스위치 referral2): 톡 아이디로 찾아 그 회원의 추천인과 추천한 사람을 보고, 잘못 붙은 관계를 사유와 함께 푼다 */
+    const refBox = () => {
+      const who = h('input', { placeholder: '@아이디:kkakkabatalk.com', 'aria-label': tr('추천 관계를 볼 톡 아이디') }) as HTMLInputElement, out = h('div', {});
+      const day = (ms: number) => new Date(ms).toLocaleDateString();
+      const show = async () => {
+        type Row = { slot: number; user: string; since: number; credited: boolean; released: boolean };
+        const r = await api.raw<{ referrers: Row[]; referred: Row[] }>('GET', `/v1/mall/review/referrals?user=${encodeURIComponent(who.value.trim())}`);
+        const line = (x: Row, mine: boolean) => h('li', { class: 'adm-row' }, h('b', {}, raw(x.user)), h('small', {}, `${tr(x.slot === 1 ? '1번 자리' : '2번 자리')} · ${day(x.since)}${x.released ? ' · ' + tr('풀림') : ''}`),
+          mine && !x.released ? actBtn('풀기', 'btn--ghost btn--sm', async () => { const why = prompt(tr('풀 사유를 적어 주세요(100자까지). 풀어도 포인트는 되돌리지 않고 자리는 다시 채우지 않아요.')); if (!why) return; await api.raw('POST', '/v1/mall/review/referrals/release', { user: who.value.trim(), slot: x.slot, reason: why }); toast(tr('풀었어요.')); await show(); }) : null);
+        set(out, h('h3', {}, '이 회원의 추천인'), r.referrers.length ? h('ul', { class: 'gd-devices' }, ...r.referrers.map((x) => line(x, true))) : note('없어요.'),
+          h('h3', {}, '이 회원이 추천한 사람'), r.referred.length ? h('ul', { class: 'gd-devices' }, ...r.referred.map((x) => line(x, false))) : note('없어요.'));
+      };
+      return sheet('추천 관계', note('추천인은 한 사람에 두 명까지예요. 푼 관계는 기록에 남아요.'), h('label', { class: 'field' }, '톡 아이디', who),
+        actBtn('찾기', 'btn--block', async () => { try { await show(); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }), out);
+    };
     /** 메시지 아래 광고줄(스위치 lineads): 까까바가 내는 광고 둘의 문구·그림·링크. 꺼져 있으면 칸을 숨긴다 */
     const lineBox = () => {
       const box = h('div', { hidden: true });

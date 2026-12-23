@@ -94,9 +94,32 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
       h('div', { class: 'cta-row' }, copy, share),
       v.open === false ? null : h('p', { class: 'muted' }, `친구가 내 코드를 넣으면 나와 친구 모두 ${fmtNum(v.points)}P를 받아요.`)),
     v.open === false ? h('p', { class: 'muted' }, '초대 포인트는 업데이트 중이에요. 링크를 보내 친구를 초대할 수는 있어요.') : sheet('iv-r', '친구 코드 넣기', null, input, go,
-      h('p', { class: 'muted' }, '가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.')),
+      h('p', { class: 'muted' }, '가입하고 30일 안에 한 번만 넣을 수 있어요. 나보다 먼저 가입한 친구의 코드만 쓸 수 있어요.')),
+    featureOn('referral2') ? referralBox(reload) : '',
     h('p', { class: 'notice' }, '함께 깎기(친구와 같이 할인)는 다음 업데이트 후보예요.'));
 });
+
+/** 추천인 1:2 (스위치 referral2): 내 추천인 두 자리. 코드를 넣으면 별명을 먼저 보여 주고 확인을 받은 뒤 붙인다 */
+function referralBox(reload: () => void): HTMLElement {
+  const box = h('div', {});
+  void api.raw<{ slots: number; points: number; mine: { slot: number; name: string; since: number; released: boolean }[] }>('GET', '/v1/referral').then((r) => {
+    const live = r.mine.filter((x) => !x.released), full = r.mine.length >= r.slots;
+    const input = h('input', { class: 'input', inputmode: 'text', maxlength: '8', autocomplete: 'off', placeholder: '추천 코드 8자리', 'aria-label': '추천인 코드' }) as HTMLInputElement;
+    const go = claimBtn(full ? '추천인 자리가 다 찼어요' : '추천인 넣기', full, async () => {
+      const { name } = await api.raw<{ name: string }>('POST', '/v1/referral/link', { code: input.value });
+      const { confirmAction } = await import('./club.ts');
+      await confirmAction(tr('{0}님을 추천인으로 할까요? 한 번 넣으면 바꿀 수 없어요.').replace('{0}', name), async () => {
+        const x = await api.raw<{ credited: number }>('POST', '/v1/referral/link', { code: input.value, confirm: true });
+        play('coin'); toast(tr('추천인 보상 {0}P').replace('{0}', fmtNum(x.credited))); void refreshPoints(); reload();
+      });
+    });
+    box.replaceChildren(sheet('iv-ref', '내 추천인', h('span', { class: 'muted num' }, `${live.length}/${r.slots}명`),
+      live.length ? h('ul', { class: 'iv-refs' }, ...live.map((x) => h('li', {}, h('b', {}, x.name), h('small', { class: 'muted' }, x.slot === 1 ? '가입할 때' : '가입한 뒤')))) : null,
+      full ? null : input, go,
+      h('p', { class: 'muted' }, tr('추천인은 두 명까지예요. 나보다 먼저 가입한 친구만 넣을 수 있고, 넣을 때마다 나와 친구 모두 {0}P를 받아요.').replace('{0}', fmtNum(r.points)))));
+  }, () => {});
+  return box;
+}
 
 /** 매장 단골 스탬프: 하루 1개, 10개 모으면 포인트 */
 export function stampBox(storeId: string, v: StampsView, reload: () => void) {
