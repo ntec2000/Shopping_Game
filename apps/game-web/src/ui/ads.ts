@@ -37,10 +37,12 @@ export function adSlot(slot: 'top' | 'bottom'): HTMLElement {
 /** 광고 한 장 (띠·슬라이드·목록 사이 광고가 함께 쓴다) */
 function adCard(ad: Ad, cls: string): HTMLElement {
   const href = safeHref(ad.href), ext = href?.startsWith('https://');
-  return h(href ? 'a' : 'div', { class: `${cls} ${cls}--${ad.tone ?? 'purple'}`, href, target: ext ? '_blank' : undefined, rel: ext ? 'noopener noreferrer' : undefined },
+  const el = h(href ? 'a' : 'div', { class: `${cls} ${cls}--${ad.tone ?? 'purple'}`, href, target: ext ? '_blank' : undefined, rel: ext ? 'noopener noreferrer' : undefined },
     h('span', { class: `${cls}__label` }, ad.label ?? '광고'),
     h('b', { class: `${cls}__t` }, ad.title), ad.body ? h('small', { class: `${cls}__s` }, ad.body) : null,
     ad.cta ? h('span', { class: `${cls}__cta` }, `${ad.cta} ›`) : null);
+  if (ad.id.startsWith('slot-')) void import('../stats/seen.ts').then((x) => x.watchAd(el, ad.id)).catch(() => {}); // 가게가 예약한 광고만 노출·누름을 센다
+  return el;
 }
 
 /**

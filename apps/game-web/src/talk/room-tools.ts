@@ -16,6 +16,8 @@ import { cardBadge, cardFor, CTX_CONSENT_TEXT, CTX_DEFAULT, CTX_SAMPLE, ctxActiv
 import { boost, forMe, learn, NO_LIKES, readLikes, type Likes } from './app/likes.ts';
 import { roomHidden } from './list-settings.ts';
 import { TTL } from './kit/secure.ts';
+import { pairOnly } from '../stats/calc.ts';
+import { watchAd } from '../stats/seen.ts';
 import { t } from './i18n/index.ts';
 
 const eventOf = (m: Msg): TEvent => ({ event_id: m.id, sender: m.sender, type: 'm.room.message', origin_server_ts: m.ts, content: m.content ?? {}, redacted: m.deleted });
@@ -145,11 +147,13 @@ export function mentionBar(input: HTMLTextAreaElement, members: () => Member[]):
 /* ── 대화 속 추천 카드: 처음엔 꺼짐. 글은 이 기기 안에서만 읽는다 ── */
 // 앱에 든 예시 광고는 연습용에서만 보인다. 진짜 광고는 총관리자가 서버에 올린 것만 내려온다
 let catalog = loadCatalog(CTX_SAMPLE, Date.now()).filter((e) => e.kind === 'info' || api.mode !== 'http'), asked = false;
+/** 광고 두 개를 비교할 때 이 기기에 어느 쪽을 보일지 정하는 값. 서버로 보내지 않는다 */
+function seed(): string { try { let s = localStorage.getItem('kkb-pair'); if (!s) localStorage.setItem('kkb-pair', s = crypto.randomUUID()); return s; } catch { return ''; } }
 /** 추천 카드를 켠 사람만 목록을 한 번 내려받는다. 서버가 없거나 비어 있으면 앱에 든 목록을 그대로 쓴다 */
 function loadCards() {
   if (asked || api.mode !== 'http') return;
   asked = true;
-  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = loadCatalog(r.items, Date.now()); if (!list.length) return; catalog = list; for (const [k, v] of cards) if (!v) cards.delete(k); paint(); }).catch(() => {}); // 받기 전에 정한 '카드 없음'은 다시 본다
+  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = pairOnly(loadCatalog(r.items, Date.now()), seed()); if (!list.length) return; catalog = list; for (const [k, v] of cards) if (!v) cards.delete(k); paint(); }).catch(() => {}); // 받기 전에 정한 '카드 없음'은 다시 본다
 }
 const key = () => `kkb-ctx:${client?.session.userId ?? ''}`;
 export function ctxPrefs(): CtxPrefs { try { return { ...CTX_DEFAULT, ...JSON.parse(localStorage.getItem(key()) ?? '{}') as Partial<CtxPrefs> }; } catch { return CTX_DEFAULT; } }
@@ -178,6 +182,7 @@ export function ctxCard(room: Room, m: Msg): HTMLElement | null {
   const link = h('a', { href: new URL(card.url).hash }, h('small', {}, cardBadge(card, t)), h('b', {}, `${card.emoji ?? ''} ${card.title}`), card.sub ? h('span', {}, card.sub) : null);
   if (card.label === 'ad') { // 광고: 보이면 키워드 포인트, 누르면 앱 안 광고 화면(타이머 뒤 완료로 포인트)
     void import('./talk-points.ts').then((x) => x.adShown(card.id));
+    watchAd(link, card.id);
     link.addEventListener('click', (e) => { e.preventDefault(); void import('./talk-points.ts').then((x) => x.openAdView(card)); });
   }
   return h('div', { class: 'talk-ctx' }, link,

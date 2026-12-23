@@ -5,7 +5,7 @@ import { deskInfo } from '../talk/desk.ts';
 
 /** 화면 경로 → 기능 (관리자가 끄면 메뉴를 숨기고 들어와도 안내만 보여 줌) */
 const ROUTES: [RegExp, Feature][] = [
-  [/^#\/pay\b/, 'pay'], [/^#\/goals\b/, 'goals'], [/^#\/mall\b/, 'shopmall'], [/^#\/gifts\b/, 'talkgift'],
+  [/^#\/pay\b/, 'pay'], [/^#\/membership\b/, 'membership'], [/^#\/insight\?(?!k=room)/, 'stats'], [/^#\/goals\b/, 'goals'], [/^#\/mall\b/, 'shopmall'], [/^#\/gifts\b/, 'talkgift'],
   [/^#\/auction2\b/, 'auction2'],
   [/^#\/live\b/, 'live'], [/^#\/game\b/, 'auction'], [/^#\/(memory|shoot|quiz|easy)\b/, 'mini'], [/^#\/trivia\b/, 'quiz'],
   [/^#\/videos\b/, 'video'], [/^#\/(roulette|jackpot|fortune|lotto|farm|raffle)\b/, 'fun'], [/^#\/arcade\b/, 'arcade'], [/^#\/badges\b/, 'badges'], [/^#\/events\b/, 'events'], [/^#\/(exchange|wallet)\b/, 'exchange'],
@@ -14,7 +14,7 @@ const ROUTES: [RegExp, Feature][] = [
   [/^#\/favorites\b/, 'favorites'], [/^#\/perks\b/, 'perks'],
 ];
 /** 총괄 관리자가 "톡만 열기"를 켰을 때. 메뉴를 숨기는 용도이고, 권한은 서버가 따로 확인한다 */
-const ONLY = 'kkb-only', TALK_ROUTE = /^#\/(talk|friends|join|me|menu|my-info|notices|help|talk-admin|pc-login|security|profile|interests|simple|calendar|clock|anniv|memo|travel|off)\b/, KEEP: readonly Feature[] = ['translate', 'aichat', 'aiSummary', 'emoticon'];
+const ONLY = 'kkb-only', TALK_ROUTE = /^#\/(talk|friends|join|me|menu|my-info|notices|help|talk-admin|pc-login|security|profile|interests|simple|calendar|clock|anniv|memo|travel|insight|off)\b/, KEEP: readonly Feature[] = ['translate', 'aichat', 'aiSummary', 'emoticon'];
 let only = false; try { only = TALK && localStorage.getItem(ONLY) === '1'; } catch { /* 저장소를 쓸 수 없는 환경 */ }
 export const talkOnly = () => only;
 export function setTalkOnly(on: boolean) { only = TALK && on; document.documentElement.classList.toggle('only-talk', only); try { localStorage.setItem(ONLY, on ? '1' : ''); } catch { /* 다음에 다시 받는다 */ } }
@@ -24,7 +24,7 @@ let loaded: Promise<void> | null = null;
 /** 한 번만 불러온다. 실패하면 모두 켜진 것으로 보고 다음에 다시 부른다 */
 export const loadFeatures = () => (loaded ??= Promise.all([api.features().then((f) => { flags = f ?? {}; }, () => { loaded = null; }), TALK ? Promise.race([deskInfo().then((d) => { if (d.at) setTalkOnly(d.talkOnly); }), new Promise((ok) => setTimeout(ok, 3000))]) : null]).then(() => {}));
 /** 서버가 켰다고 답할 때만 여는 기능 */
-const OPT_IN: readonly Feature[] = ['shopdocs', 'welcome', 'shopdeals', 'shopqr', 'slots', 'shopreviews', 'mehome', 'liveauction', 'pay', 'goals', 'auction2', 'shopmall', 'shoporders', 'talkgift', 'envelope', 'emoticon', 'donate', 'deals', 'activity', 'apppoints', 'todaypoints', 'ranks']; // ranks: 활동 계급(법 확인 전까지 꺼 둠)
+const OPT_IN: readonly Feature[] = ['stats', 'regulars', 'membership', 'shopdocs', 'welcome', 'shopdeals', 'shopqr', 'slots', 'shopreviews', 'mehome', 'liveauction', 'pay', 'goals', 'auction2', 'shopmall', 'shoporders', 'talkgift', 'envelope', 'emoticon', 'donate', 'deals', 'activity', 'apppoints', 'todaypoints', 'ranks']; // ranks: 활동 계급(법 확인 전까지 꺼 둠)
 export const featureOn = (f: Feature) => only && !KEEP.includes(f) ? false : OPT_IN.includes(f) ? flags[f] === true : flags[f] !== false;
 export const routeFeature = (route: string) => ROUTES.find(([re]) => re.test(route))?.[1];
 export const routeOn = (route: string) => { if (only && !TALK_ROUTE.test(route)) return false; const f = routeFeature(route); return !f || featureOn(f); };

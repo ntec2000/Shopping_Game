@@ -164,7 +164,8 @@ export function myInfoPage(): Page {
       save.disabled = true; set(choice, h('h2', {}, '선택 동의'), h('p', { class: 'muted' }, '동의하지 않아도 까까바톡을 그대로 쓸 수 있어요.'), ...opt.rows, save);
     };
     drawChoice();
-    return h('div', { class: 'wel-page' }, h('section', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), ...profileForm(c, '저장', () => toast('프로필을 저장했어요'))), form, choice,
+    const about = h('div', { hidden: true }); void import('../stats/about.ts').then((x) => x.aboutSheet()).then((el) => { if (el) about.replaceWith(el); }).catch(() => {});
+    return h('div', { class: 'wel-page' }, h('section', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), ...profileForm(c, '저장', () => toast('프로필을 저장했어요'))), form, choice, about,
       h('section', { class: 'sheet talk-ask' }, h('h2', {}, '약관과 개인정보처리방침'), at ? h('p', { class: 'muted' }, tr('{0}에 동의했어요.').replace('{0}', day(at))) : h('span', { hidden: true }),
         h('div', { class: 'wel-docs' }, ...(Object.keys(TITLES) as DocKind[]).map((k) => h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => openDoc(k) }, TITLES[k]))),
         h('p', { class: 'muted' }, '동의를 거두려면 탈퇴해 주세요. 탈퇴하면 계정과 정보가 지워지고 되돌릴 수 없어요.'), actBtn('탈퇴하기', 'btn--ghost btn--block', async () => (await import('../ui/withdraw.ts')).openWithdraw())));

@@ -1,4 +1,6 @@
 /** 총괄 관리자(talk-api/my-admin.php): 현황, 회원, 신고, 가게, 공지, 정책, 관리자. 총관리자는 서버 PC에서 정한다. 권한은 늘 서버가 확인한다 */
+import { insight } from './insight.ts';
+import { membershipAdmin } from './membership.ts';
 import { pointsSheet } from './admin-points.ts';
 import '../shops.css';
 import '../guard.css';
@@ -31,8 +33,8 @@ interface Sale { room: string; owner: string; name: string; wait: number; at: nu
 type Ask = Help & { user: string };
 interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
-type Tab = 'home' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'helps' | 'fraud' | 'admins';
-const TABS: [Tab, string][] = [['home', '대시보드'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
+type Tab = 'home' | 'stats' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'helps' | 'fraud' | 'admins';
+const TABS: [Tab, string][] = [['home', '대시보드'], ['stats', '통계 · 월정액'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
 const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
@@ -272,7 +274,8 @@ export function talkAdminPage(): Page {
       return sheet('2단계 인증', box);
     };
     const codes = () => [sheet('초대 코드', note('링크를 받은 사람은 가입한 뒤 나와 친구가 되고, 고른 단톡방에 바로 들어가요. 받은 사람이 다른 곳에 퍼뜨리지 않게 사람 수와 날짜를 알맞게 정해 주세요.'), codeBox(c, [...c.rooms.values()].filter((r) => !r.invite && isChat(r) && !r.encrypted && !!r.title.trim() && Object.values(r.members).some((m) => m.membership === 'join')), true))];
-    const SHOW: Record<Tab, () => Child[]> = { home, helps, fraud, shops, admins, ads, coupons, gifts, ai: aiTrip,
+    const stats = () => { let k = 'app'; const box = h('div', { class: 'st' }), draw = () => set(box, pills('통계 고르기', [['app', '앱 전체', 0], ['member', '월정액 회원', 0]] as const, k, (x) => { k = x; draw(); }), k === 'app' ? insight('admin') : membershipAdmin(owner(), (id) => void openMember(id).catch((e: Error) => toast(e.message, 'err')))); draw(); return [box]; };
+    const SHOW: Record<Tab, () => Child[]> = { home, stats, helps, fraud, shops, admins, ads, coupons, gifts, ai: aiTrip,
       members: () => [...members(), sheet('공개 게시판', note('회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.'), actBtn('공개 게시판 만들기', 'btn--block', async () => { const sq = await import('./square.ts'), id = await sq.makeSquare(c); if (!id) return; await ask(c, { do: 'square', room: id }); toast('공개 게시판을 만들었어요.'); await sq.openSquare(c); })), roomsBox((r) => sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.'))), ...reports(), ...codes()],
       sales: () => [...sales(), reviewBox('moneyBoxes'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '수수료율 정하기')],
       policy: () => [...notices(), ...policy()] };

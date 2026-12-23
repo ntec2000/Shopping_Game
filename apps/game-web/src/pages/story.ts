@@ -1,3 +1,4 @@
+import { seen } from '../stats/seen.ts';
 import '../club.css';
 import { maskRich } from '../talk/app/safety.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
@@ -129,7 +130,7 @@ export function storyPage(id?: string, eventId?: string) {
     if (id && !current.length) { root.append(h('p', {}, '초대를 받지 않았거나 열 수 없는 스토리예요.'), link('피드', '#/story')); return [root]; }
     for (const r of current) if (r.invite) root.append(panel(h('b', {}, raw(str(r.members[owner(r)]?.name, 80) || str(r.title, 80))), h('p', {}, '스토리에 초대했어요'), inviteButton(c, r)));
     const open = current.filter((r) => !r.invite), one = id ? open[0] : undefined;
-    if (one) root.append(...profile(c, one));
+    if (one) { root.append(...profile(c, one)); if (owner(one) !== me) { seen('story', owner(one), 'view'); if (eventId) seen('story', owner(one), 'read', eventId); } }
     else if (!id) {
       if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void import('../talk/people.ts').then((x) => x.sweepBlocked(c)); } }
       else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--sm')));
