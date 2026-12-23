@@ -204,16 +204,16 @@ final class Rewards
         });
     }
 
-    public function catalog(): array { return $this->cfg->get('exchange'); }
+    /** 원 금액이 있는 할인권은 여기서 바꾸지 않는다: 게임으로 받은 포인트가 섞이기 때문. 까까바 앱으로 보내기(AppSend)만 쓴다. 저장된 옛 정책에 cp-1000이 남아 있어도 뺀다 */
+    public function catalog(): array { return array_values(array_filter($this->cfg->get('exchange'), fn ($e) => (int) $e['faceValueWon'] === 0)); }
 
     /**
-     * 포인트 → 할인권. mock 모드: 같은 트랜잭션에서 차감·지급 (SETTLED).
-     * 운영 모드: hold → outbox → 까까바 발급 → settle/release 가 필요하며, 아직 구현하지 않아 지급 OFF면 거부한다.
+     * 포인트 → 게임 아이템 할인권. 같은 트랜잭션에서 차감·지급 (SETTLED).
      */
     public function exchange(string $userId, mixed $itemId, string $idemKey): array
     {
         $item = null;
-        foreach ($this->cfg->get('exchange') as $e) if ($e['id'] === $itemId) $item = $e;
+        foreach ($this->catalog() as $e) if ($e['id'] === $itemId) $item = $e;
         if (!$item) throw ApiError::badRequest('UNKNOWN_ITEM', '없는 교환 상품입니다');
         return $this->db->tx(function () use ($userId, $item, $idemKey) {
             $this->ledger->lockWallet($userId);
@@ -221,18 +221,9 @@ final class Rewards
             if ($done) return ['id' => $done['id'], 'itemId' => $done['item_id'], 'status' => $done['status'], 'couponCode' => $done['coupon_code']];
             $id = bin2hex(random_bytes(16));
             $this->ledger->credit($userId, -(int) $item['costPoints'], '교환: ' . $item['title'], "exchange:$id");
-            if ($item['faceValueWon'] <= 0) { // 게임 아이템 할인권: 바로 지급
-                $this->db->run("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status) VALUES (?, ?, ?, ?, ?, 'SETTLED')", [$id, $userId, $item['id'], $item['costPoints'], $idemKey]);
-                $this->coupons->grant($userId, 1, $idemKey);
-                return ['id' => $id, 'itemId' => $item['id'], 'status' => 'SETTLED', 'couponCode' => null];
-            }
-            // 까까바 할인권: 코드를 만들어 보관함에 둔다. 까까바 앱과 연결되면 그 회원에게 발급(ISSUED)된다.
-            $member = $this->db->one('SELECT linked_member_id FROM kg_accounts WHERE user_id = ?', [$userId])['linked_member_id'] ?? null;
-            $code = self::couponCode();
-            $status = $member ? 'ISSUED' : 'HELD';
-            $this->db->run('INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status, coupon_code, face_value_won, member_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$id, $userId, $item['id'], $item['costPoints'], $idemKey, $status, $code, $item['faceValueWon'], $member]);
-            return ['id' => $id, 'itemId' => $item['id'], 'status' => $status, 'couponCode' => $code];
+            $this->db->run("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status) VALUES (?, ?, ?, ?, ?, 'SETTLED')", [$id, $userId, $item['id'], $item['costPoints'], $idemKey]);
+            $this->coupons->grant($userId, 1, $idemKey);
+            return ['id' => $id, 'itemId' => $item['id'], 'status' => 'SETTLED', 'couponCode' => null];
         });
     }
 
@@ -244,11 +235,4 @@ final class Rewards
             $this->db->all("SELECT id, item_id, face_value_won, coupon_code, status, created_at FROM kg_coupon_exchange_orders WHERE user_id = ? AND coupon_code IS NOT NULL ORDER BY created_at DESC LIMIT 50", [$userId]));
     }
 
-    /** 헷갈리는 글자(0 O 1 I L)를 뺀 12자리 코드: KKB-XXXX-XXXX */
-    private static function couponCode(): string
-    {
-        $abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $c = '';
-        for ($i = 0; $i < 8; $i++) $c .= $abc[random_int(0, strlen($abc) - 1)];
-        return 'KKB-' . substr($c, 0, 4) . '-' . substr($c, 4);
-    }
 }

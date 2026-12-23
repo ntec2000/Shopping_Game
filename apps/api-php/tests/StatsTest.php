@@ -53,7 +53,8 @@ $check($s['periodSpent'] === 100 && $s['spentBy'] === ['coupon' => 0, 'item' => 
 // 할인권 교환·아이템 구매로 쓰면 차감되고, 종류별로 나뉜다
 $put(0, 5000, 'admin:s5'); // 하루 상한 밖
 $ex = function (string $item, string $k) use ($app, $ck, $origin) { $r = $app->handle(new Request('POST', '/v1/rewards/exchanges', $ck + ['origin' => $origin, 'idempotency-key' => $k], json_encode(['itemId' => $item]))); if ($r[0] !== 200) echo json_encode($r[1], JSON_UNESCAPED_UNICODE), "\n"; return $r[0]; };
-$check($ex('cp-1000', 'stats-ex-0001') === 200 && $ex('item-coupon', 'stats-ex-0002') === 200, '교환 성공');
+$put(0, -1000, 'exchange:old', '교환: 까까바 1,000원 할인권'); // 전에 바꾼 할인권
+$check($ex('item-coupon', 'stats-ex-0002') === 200, '교환 성공');
 [, $s] = $app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '7']));
 $check($s['spentBy'] === ['coupon' => 1000, 'item' => 2000, 'other' => 100] && $s['periodSpent'] === 3100, '할인권·아이템 차감 나눔');
 $check($s['balance'] === 920 + 5000 - 3000 && end($s['days'])['spent'] === 3000, '잔액·오늘 사용');
