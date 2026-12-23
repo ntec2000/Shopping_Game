@@ -68,7 +68,7 @@ final class AdSlots
         $this->on(); $this->mall->admin($uid);
         $r = $this->db->one("SELECT * FROM kg_ad_slots WHERE id = ? AND state = 'pending' FOR UPDATE", [$id]) ?? throw ApiError::notFound();
         $t = self::targetOf($r);
-        if ($ok && $t && $this->reachOf($t, true) < self::MIN_REACH) throw ApiError::conflict('FEW', '대상이 50명보다 적어 승인할 수 없어요');
+        if ($ok && $t && $this->reachOf($t, true) < self::MIN_REACH) throw ApiError::conflict('FEW', '대상이 50명보다 적어 승인할 수 없어요. 거절할 때 가게에는 인원을 알리지 마세요');
         if ($ok && (int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state IN " . self::LIVE . " FOR UPDATE", [$r['day']])['n'] >= self::PER_DAY) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
         $this->db->run('UPDATE kg_ad_slots SET state = ? WHERE id = ?', [$ok ? ($t ? 'targeted' : 'approved') : 'rejected', $id]);
         return $this->pending($uid);
@@ -105,10 +105,10 @@ final class AdSlots
             $t = self::targetOf($r); if (!$t || !self::fits($t, $p, $year)) continue;
             if ($this->reachOf($t, true) < self::MIN_REACH) continue; // 내보낼 때는 지금 수로 확인하되 가게에는 알리지 않는다. shortcut: 요청마다 센다(하루 3자리라 많지 않다). 회원이 많아지면 하루 한 번 센 값을 둔다
             // 오늘 처음 보는 사람만 센다. 한도는 UPDATE 조건으로 지켜 동시에 와도 넘지 않는다
-            if (!$stats->seenToday($uid, 'slot-' . $r['id'])) {
-                if (!$this->db->run('UPDATE kg_ad_slots SET shown = shown + 1 WHERE id = ? AND shown < ?', [$r['id'], (int) ($t['cap'] ?? 4_000_000_000)])->rowCount()) continue;
-                $stats->firstToday($uid, 'slot-' . $r['id']);
-            }
+            // 한 거래에서: 오늘 처음 적힌 사람만 shown을 올리고, 한도가 차서 못 올리면 적은 것도 되돌린다(동시에 여러 번 불러도 한 번)
+            try { $this->db->tx(function () use ($stats, $uid, $r, $t) {
+                if ($stats->firstToday($uid, 'slot-' . $r['id']) && !$this->db->run('UPDATE kg_ad_slots SET shown = shown + 1 WHERE id = ? AND shown < ?', [$r['id'], (int) ($t['cap'] ?? 4_000_000_000)])->rowCount()) throw new \OverflowException();
+            }); } catch (\OverflowException) { continue; }
             $out[] = ['id' => 'slot-' . $r['id'], 'slot' => 'top', 'label' => '광고', 'title' => $r['title'], 'body' => $r['body'], 'href' => '#/mall?shop=' . $r['shop_id'], 'cta' => '가게 보기', 'tone' => 'mint', 'why' => '내 정보에 맞춘 광고'];
         }
         return ['ads' => $out];
@@ -139,17 +139,16 @@ final class AdSlots
     /** 대상 인원. 가게에 답할 때는 그날 처음 센 값을 쓴다(하루 사이 늘고 준 것을 견줘 한 사람을 알아내지 못하게). $fresh는 승인·내보내기용 */
     private function reachOf(array $t, bool $fresh = false): int
     {
-        $day = Db::kstDay($this->db->nowMs()); unset($t['cap']); ksort($t); $k = hash('sha256', json_encode($t));
+        $day = Db::kstDay($this->db->nowMs()); unset($t['cap']); foreach (['ages', 'regions'] as $f) if (isset($t[$f])) { $t[$f] = array_values(array_unique($t[$f])); sort($t[$f]); } ksort($t); $k = hash('sha256', json_encode($t)); // 순서만 바꾼 조건은 같은 값
         if (!$fresh && ($n = $this->db->one('SELECT n FROM kg_ad_reach WHERE day = ? AND k = ?', [$day, $k]))) return (int) $n['n'];
         $n = $this->countReach($t);
-        if (!$fresh) { $this->db->run('DELETE FROM kg_ad_reach WHERE day < ?', [$day]); $this->db->run('INSERT IGNORE INTO kg_ad_reach (day, k, n) VALUES (?, ?, ?)', [$day, $k, $n]); }
+        if (!$fresh) { $this->db->outside('DELETE FROM kg_ad_reach WHERE day < ?', [$day]); $this->db->outside('INSERT IGNORE INTO kg_ad_reach (day, k, n) VALUES (?, ?, ?)', [$day, $k, $n]); } // 거래 밖: 신청이 거절돼도 그날 값은 남는다
         return $n;
     }
     /** 하루 30번: 어림 인원 보기와 대상 신청을 함께 센다 */
     private function ask(string $uid): void
     {
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = 'ar:' . substr(hash('sha256', $uid), 0, 33)]);
-        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > 30) throw new ApiError(429, 'RATE_LIMITED', '오늘은 더 볼 수 없어요. 내일 다시 봐 주세요', 3_600_000);
+        if ($this->db->hit('ar:' . substr(hash('sha256', $uid), 0, 33)) > 30) throw new ApiError(429, 'RATE_LIMITED', '오늘은 더 볼 수 없어요. 내일 다시 봐 주세요', 3_600_000);
     }
     private function countReach(array $t): int
     {

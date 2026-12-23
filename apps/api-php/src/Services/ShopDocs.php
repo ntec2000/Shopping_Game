@@ -197,8 +197,7 @@ final class ShopDocs
 
     private function limit(string $key, int $max, string $msg): void
     {
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$key]);
-        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$key])['hits'] > $max) throw new ApiError(429, 'RATE_LIMITED', $msg, 3_600_000);
+        if ($this->db->hit($key) > $max) throw new ApiError(429, 'RATE_LIMITED', $msg, 3_600_000);
     }
 
     /** base64 사진 → [바이트, 종류]. 픽셀 수는 그림을 풀기 전에 머리글로만 잰다 */

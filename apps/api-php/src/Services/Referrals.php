@@ -64,8 +64,7 @@ final class Referrals
     {
         $code = is_string($code) ? strtoupper(trim($code)) : '';
         if (!preg_match('/^[A-Z2-9]{8}$/D', $code)) throw ApiError::badRequest('BAD_CODE', '추천 코드 8자리를 확인해 주세요');
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$key = 'rf:' . substr(hash('sha256', $uid), 0, 33)]);
-        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$key])['hits'] > 20) throw new ApiError(429, 'RATE_LIMITED', '오늘은 더 찾을 수 없어요. 내일 다시 해 주세요', 3_600_000);
+        if ($this->db->hit('rf:' . substr(hash('sha256', $uid), 0, 33)) > 20) throw new ApiError(429, 'RATE_LIMITED', '오늘은 더 찾을 수 없어요. 내일 다시 해 주세요', 3_600_000);
         $ref = $this->db->one('SELECT user_id FROM kg_invite_codes WHERE code = ?', [$code])['user_id'] ?? throw ApiError::notFound('없는 코드예요');
         if (!$this->db->one("SELECT 1 FROM kg_accounts WHERE user_id = ? AND token_version > 0", [$ref])) throw ApiError::notFound('없는 코드예요');
         if (!$this->db->one("SELECT 1 FROM kg_accounts a WHERE a.user_id = ? AND (a.kind = 'KAKKABA' OR EXISTS (SELECT 1 FROM kg_matrix_accounts m WHERE m.user_id = a.user_id))", [$uid])) throw ApiError::conflict('LINK_FIRST', '까까바 회원만 추천인을 넣을 수 있어요');

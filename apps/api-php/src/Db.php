@@ -9,9 +9,13 @@ use PDO;
 final class Db
 {
     public readonly PDO $pdo;
+    private ?PDO $side = null;
+    /** @var array{string,string,string} */
+    private readonly array $conn;
 
     public function __construct(string $dsn, string $user, string $pass)
     {
+        $this->conn = [$dsn, $user, $pass];
         $this->pdo = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -48,6 +52,24 @@ final class Db
     }
 
     public function all(string $sql, array $params = []): array { return $this->run($sql, $params)->fetchAll(); }
+    public function inTx(): bool { return $this->pdo->inTransaction(); }
+    /**
+     * 한도 세기는 요청의 거래 밖(따로 연 연결, 자동 커밋)에서 한다. 거절로 거래가 되돌아가도 센 횟수는 남는다.
+     * $window가 null이면 오늘(UTC_DATE). 이번까지 센 수를 돌려준다
+     */
+    public function hit(string $key, ?string $window = null): int
+    {
+        $w = $window === null ? 'UTC_DATE()' : '?'; $a = $window === null ? [$key] : [$key, $window];
+        $this->outside("INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, $w, 1) ON DUPLICATE KEY UPDATE hits = hits + 1", $a);
+        $st = $this->side->prepare("SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = $w"); $st->execute($a);
+        return (int) $st->fetchColumn();
+    }
+    /** 거래가 되돌아가도 남아야 하는 한 줄(한도·그날 센 값)을 따로 연 연결로 적는다 */
+    public function outside(string $sql, array $params = []): void
+    {
+        $this->side ??= (function () { $p = new PDO(...[...$this->conn, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]]); $p->exec("SET time_zone = '+00:00', SESSION tx_isolation = 'READ-COMMITTED'"); return $p; })();
+        $this->side->prepare($sql)->execute($params);
+    }
 
     /**
      * 트랜잭션. 교착(1213)·잠금 대기 초과(1205)는 거래 전체를 최대 8번까지 다시 한다(안의 포인트·할인도 함께 되돌려지므로 두 번 처리되지 않는다).

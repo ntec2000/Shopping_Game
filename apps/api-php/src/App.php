@@ -395,6 +395,7 @@ final class App
             ['GET','#^/v1/referral$#D',fn($u)=>$refs()->mine($u)],
             ['GET','#^/v1/referral/cash$#D',fn($u)=>(new Services\ReferralCash($this->db,$this->cfg,$this->mall))->mine($u)],
             ['GET','#^/v1/mall/review/referrals/cash$#D',fn($u)=>(new Services\ReferralCash($this->db,$this->cfg,$this->mall))->admin($u)],
+            ['POST','#^/v1/mall/review/referrals/cash/rebuild$#D',fn($u)=>(new Services\ReferralCash($this->db,$this->cfg,$this->mall))->rebuild($u,$body())],
             ['POST','#^/v1/referral/link$#D',fn($u)=>$refs()->link($u,$body()['code']??null,($body()['confirm']??false)===true)],
             ['GET','#^/v1/mall/review/referrals$#D',fn($u)=>$refs()->adminList($u,$this->mall,$req->query['user']??null)],
             ['POST','#^/v1/mall/review/referrals/release$#D',fn($u)=>$refs()->adminRelease($u,$this->mall,$body())],
@@ -749,6 +750,7 @@ final class App
     private function rateLimit(string $uid, ?int $limit = null): void
     {
         $window = gmdate('Y-m-d H:i:00');
+        // 분당 한도는 거래 안의 같은 연결로 센다: 이 줄 잠금이 같은 요청을 줄 세운다(멱등 키 시험)
         $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$uid, $window]);
         $hits = (int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$uid, $window])['hits'];
         if ($hits > ($limit ?? (int) $this->cfg->get('rateLimitPerMinute'))) throw new ApiError(429, 'RATE_LIMITED', '요청이 너무 많아요. 잠시 후 다시 시도하세요', 60_000);

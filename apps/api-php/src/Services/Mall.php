@@ -851,8 +851,8 @@ final class Mall
 
     private function talkShop(string $uid, string $shop, string $kind = 'mt:', int $max = 100): array
     {
-        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_DATE(), 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$k = $kind . substr(hash('sha256', $uid), 0, 33)]); // 칸이 36자라 회원 번호를 줄여 넣는다
-        if ((int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = UTC_DATE()', [$k])['hits'] > $max) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요', 3_600_000);
+        // 칸이 36자라 회원 번호를 줄여 넣는다
+        if ($this->db->hit($kind . substr(hash('sha256', $uid), 0, 33)) > $max) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요', 3_600_000);
         $r = $this->db->one("SELECT s.data, s.status, m.matrix_user_id mx, EXISTS (SELECT 1 FROM kg_sanctions b WHERE b.user_id = s.owner_id AND b.kind IN ('suspend','ban') AND b.lifted_at IS NULL AND (b.until_at IS NULL OR b.until_at > UTC_TIMESTAMP(3))) banned FROM kg_mall_shops s LEFT JOIN kg_matrix_accounts m ON m.user_id = s.owner_id WHERE s.id = ?", [$shop]);
         if (!$r) throw ApiError::notFound();
         $d = self::data($r);

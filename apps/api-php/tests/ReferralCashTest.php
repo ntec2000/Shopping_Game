@@ -43,6 +43,44 @@ try {
     $check($m['payout'] === false && $m['hold'] === 0 && !str_contains(json_encode($m), $c), '내 보상 보기: 지급 없음, 산 사람은 안 보임');
     $db->run("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'GUEST')", [$b]);
     (new Kkb\Services\Withdraw($db))->run($b, ['confirm' => '탈퇴']);
+    // 회원 화면은 끝난 달만: 이번 달 줄은 다음 달에 보인다
+    $db->run('INSERT INTO kg_ref_cash (event_key, pay_id, buyer_id, referrer_id, slot, pct, base, amount, due_ms, created_ms) VALUES (?, ?, ?, ?, 2, 10, 5000, 500, 1, ?)', [hash('sha256', 'old' . $d), str_repeat('e', 32), $c, $d, $now - 40 * 86_400_000]);
+    $md = (new ReferralCash($db, $cfg, new Mall($db, $cfg, new Stores($db, $cfg))))->mine($d);
+    $check($md['due'] === 500 && $md['hold'] === 0 && count($md['months']) === 1 && $md['months'][0]['amount'] === 500, '회원 화면은 끝난 달의 합만(이번 달 줄은 빠짐)');
+    // 원장 오류가 결제를 멈추지 않는다: 표가 없어도 결제 효과는 그대로, 탈퇴도 넘어간다
+    (new ReflectionProperty(Payments::class, 'cfg'))->setValue($pay, $cfg);
+    $db->run('RENAME TABLE kg_ref_cash TO kg_ref_cash_off'); $paidOk = $wOk = false;
+    try {
+        $db->run("UPDATE kg_mall_orders SET pay_state = 'ready' WHERE id = ?", [$order]);
+        $db->tx(fn () => $effect->invoke($pay, ['id' => bin2hex(random_bytes(16)), 'uid' => $c, 'kind' => 'mall', 'ref' => $order, 'amount' => 33000, 'refunded' => 0, 'state' => 'paid'], 33000));
+        $paidOk = $db->one('SELECT pay_state FROM kg_mall_orders WHERE id = ?', [$order])['pay_state'] === 'paid';
+        $gone = $id(); $db->run("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'GUEST')", [$gone]); (new Kkb\Services\Withdraw($db))->run($gone, ['confirm' => '탈퇴']); $wOk = true;
+    } catch (Throwable $e) { echo get_class($e) . ' ' . $e->getMessage() . "\n"; } finally { $db->run('RENAME TABLE kg_ref_cash_off TO kg_ref_cash'); }
+    $check($paidOk, '원장 표가 없어도 결제는 paid로 끝남(저장점까지만 되돌림)');
+    $check($wOk, '원장 표가 없을 때만 탈퇴가 넘어감');
+    // 빠진 줄 다시 채우기: 총관리자만, 여러 번 해도 같다
+    $admins = sys_get_temp_dir() . '/kg-rc-' . getmypid() . '.json'; $boss = $id(); $sub = $id();
+    file_put_contents($admins, json_encode(['owner' => '@rcboss:test.invalid', 'admins' => ['@rcsub:test.invalid' => true]]));
+    $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?), (?, ?)', ['@rcboss:test.invalid', $boss, '@rcsub:test.invalid', $sub]);
+    $mall = new Mall($db, $cfg, new Stores($db, $cfg)); $mall->adminsFile = $admins; $rc = new ReferralCash($db, $cfg, $mall);
+    $db->run('UPDATE kg_referrals SET released_ms = NULL WHERE member_id = ? AND slot = 2', [$c]); // D는 다시 살아 있는 둘째 추천인
+    $p4 = bin2hex(random_bytes(16));
+    $db->run("INSERT INTO kg_pay_orders (id, uid, kind, ref, amount, refunded, state, provider, created_ms, expires_ms) VALUES (?, ?, 'mall', ?, 33000, 11000, 'part', 'test', ?, ?)", [$p4, $c, $order, $now, $now]);
+    foreach ([['ready', 33000], ['paid', 33000], ['part', 11000]] as [$w, $n]) $db->run('INSERT INTO kg_pay_events (order_id, what, amount, at_ms) VALUES (?, ?, ?, ?)', [$p4, $w, $n, $now]);
+    try { $rc->rebuild($sub, []); $subOk = false; } catch (Kkb\Http\ApiError $e) { $subOk = $e->status === 403; }
+    $check($subOk, '다시 채우기는 총관리자만');
+    $r1 = $rc->rebuild($boss, ['days' => 1]); $got = (int) $db->one('SELECT COALESCE(SUM(amount), 0) n FROM kg_ref_cash WHERE pay_id = ? AND referrer_id = ?', [$p4, $d])['n'];
+    $r2 = $rc->rebuild($boss, ['days' => 1]);
+    $check($r1['added'] === 2 && $got === 1900 && $r2['added'] === 0, '결제 기록으로 결제 3,000·환불 -1,100을 채우고, 다시 해도 그대로(풀린 자리는 빠짐)');
+    // 탈퇴와 겹칠 때: 결제가 추천 관계 줄을 잠그는 동안 다른 연결은 기다린다(옛 번호가 다시 들어가지 않게)
+    $db2 = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS')); $db2->run('SET SESSION innodb_lock_wait_timeout = 1'); $waited = false;
+    $db->tx(function () use ($db, $db2, $cfg, $c, $d, $order, &$waited) {
+        ReferralCash::record($db, $cfg, ['id' => bin2hex(random_bytes(16)), 'uid' => $c, 'kind' => 'mall', 'ref' => $order, 'amount' => 33000, 'refunded' => 0], 33000);
+        try { $db2->all('SELECT slot FROM kg_referrals WHERE referrer_id = ? FOR UPDATE', [$d]); } /* 탈퇴가 추천인 줄을 잠그는 것과 같은 읽기 */ catch (PDOException $e) { $waited = (int) ($e->errorInfo[1] ?? 0) === 1205; }
+    });
+    $check($waited, '결제 중에는 추천 관계 줄이 잠겨 탈퇴가 기다림');
+    $db->run('DELETE FROM kg_pay_events WHERE order_id = ?', [$p4]); $db->run('DELETE FROM kg_pay_orders WHERE id = ?', [$p4]);
+    $db->run("DELETE FROM kg_matrix_accounts WHERE matrix_user_id IN ('@rcboss:test.invalid', '@rcsub:test.invalid')"); @unlink($admins);
 } finally {
     $check(!$db->one('SELECT 1 FROM kg_ref_cash WHERE referrer_id = ? OR buyer_id = ?', [$b, $b]), '탈퇴하면 원장의 번호를 바꿈');
     $db->run('DELETE FROM kg_ref_cash WHERE pay_id IN (SELECT id FROM (SELECT DISTINCT pay_id id FROM kg_ref_cash WHERE buyer_id = ?) t)', [$c]);

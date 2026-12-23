@@ -65,6 +65,19 @@ try {
     $check($code(fn () => $s->book($owner, ['day' => $tomorrow, 'title' => '', 'target' => ['sex' => 'm']])) === 'BAD_AD', '제목을 비우면 대상 인원보다 먼저 BAD_AD(인원을 알아내는 데 쓰지 못함)');
     $db->run('UPDATE kg_rate_limits SET hits = 30 WHERE user_id = ? AND window_start = UTC_DATE()', ['ar:' . substr(hash('sha256', $owner), 0, 33)]);
     $check($code(fn () => $s->book($owner, ['day' => $tomorrow, 'title' => '또', 'target' => ['sex' => 'm']])) === 'RATE_LIMITED', '대상 신청도 어림 인원 보기와 같은 하루 30번');
+    // App을 거쳐서: 신청이 FEW로 거절돼도 하루 30번에 세지고(거래 밖에서 센다) 그날 값도 남는다
+    $devId = random_int(100000000, 999999999); $dev = Kkb\Auth\DevHeaderAuth::uuidFor($devId); $shop2 = 's' . bin2hex(random_bytes(7)) . 'b';
+    $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES (?, ?, 'APPROVED', '{\"name\":\"앱 시험\"}')", [$shop2, $dev]);
+    $app = new Kkb\App($db, new Kkb\Auth\DevHeaderAuth(), new Kkb\Coupons\KgCouponClient($db, 3), false, $mk(['adslots' => 1, 'adtarget' => 1, 'shopmall' => 1]));
+    $post = fn (array $b) => $app->handle(new Kkb\Http\Request('POST', '/v1/mall/ads/slots', ['authorization' => "Bearer dev-$devId", 'idempotency-key' => bin2hex(random_bytes(12))], json_encode($b, JSON_UNESCAPED_UNICODE)));
+    $codes = []; for ($i = 0; $i < 31; $i++) { $r = $post(['day' => $tomorrow, 'title' => '좁게', 'target' => ['sex' => 'm', 'regions' => ['부산']]]); $codes[] = $r[0] . ':' . ($r[1]['error']['code'] ?? $r[1]['code'] ?? ''); }
+    $check(count(array_filter(array_slice($codes, 0, 30), fn ($x) => $x === '422:FEW')) === 30 && $codes[30] === '429:RATE_LIMITED', 'App을 거쳐 FEW로 30번 거절되면 31번째는 RATE_LIMITED');
+    $check((int) $db->one("SELECT COUNT(*) n FROM kg_ad_reach WHERE day = ?", [Db::kstDay($db->nowMs())])['n'] >= 1, '거절돼도 그날 센 값은 남음');
+    // 순서만 바꾼 조건은 같은 그날 값
+    $n0 = (int) $db->one('SELECT COUNT(*) n FROM kg_ad_reach')['n']; $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES (?, ?, 'APPROVED', '{}')", [$shop3 = 's' . bin2hex(random_bytes(7)) . 'c', $boss2 = $id()]); $s->reach($boss2, ['ages' => '30,40', 'regions' => '서울,부산']);
+    $n1 = (int) $db->one('SELECT COUNT(*) n FROM kg_ad_reach')['n']; $s->reach($boss2, ['ages' => '40,30', 'regions' => '부산,서울']);
+    $check((int) $db->one('SELECT COUNT(*) n FROM kg_ad_reach')['n'] === $n1 && $n1 === $n0 + 1, '나이대·지역 순서만 바꾸면 새로 세지 않음');
+    $db->run('DELETE FROM kg_ad_slots WHERE shop_id = ?', [$shop2]); $db->run('DELETE FROM kg_mall_shops WHERE id IN (?, ?)', [$shop2, $shop3]);
 } finally {
     $db->run('DELETE FROM kg_ad_slots WHERE shop_id = ?', [$shop]); $db->run('DELETE FROM kg_mall_shops WHERE id = ?', [$shop]);
     if ($people) $db->run('DELETE FROM kg_people WHERE uid IN (' . implode(',', array_fill(0, count($people), '?')) . ')', $people);

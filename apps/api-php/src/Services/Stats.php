@@ -108,8 +108,6 @@ final class Stats
 
     /** 오늘 처음이면 참(광고 대상 사람 수 세기). 날마다 바뀌는 소금 값만 남고 이틀 안에 지워진다 */
     public function firstToday(string $uid, string $what): bool { return $this->first(Db::kstDay($this->db->nowMs()), $uid, self::adt($what)); }
-    /** 오늘 이미 센 사람인지 보기만 한다(새로 적지 않는다) */
-    public function seenToday(string $uid, string $what): bool { $d = Db::kstDay($this->db->nowMs()); return (bool) $this->db->one('SELECT 1 FROM kg_stat_seen WHERE span = ? AND who = ? AND k = ?', [$d, $this->who($d, $uid), self::adt($what)]); }
     private static function adt(string $what): string { return substr(hash('sha256', "adt|$what", true), 0, 16); }
     private function first(string $span, string $uid, string $key): bool
     {

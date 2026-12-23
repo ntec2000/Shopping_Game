@@ -195,7 +195,8 @@ final class Withdraw
         $this->db->run('UPDATE kg_invites SET invitee_id = ? WHERE invitee_id = ?', [$first ?? Game::uuid(), $u]);
         foreach ($this->db->all('SELECT member_id, slot FROM kg_referrals WHERE referrer_id = ? FOR UPDATE', [$u]) as $r)
             $this->db->run('UPDATE kg_referrals SET referrer_id = ?, released_ms = COALESCE(released_ms, ?) WHERE member_id = ? AND slot = ?', [Game::uuid(), $now, $r['member_id'], $r['slot']]);
-        foreach (['buyer_id', 'referrer_id'] as $col) foreach ($this->db->all("SELECT id FROM kg_ref_cash WHERE $col = ? FOR UPDATE", [$u]) as $r) $this->db->run("UPDATE kg_ref_cash SET $col = ? WHERE id = ?", [Game::uuid(), $r['id']]); // 소비 보상 원장: 합계만 남긴다
+        try { foreach (['buyer_id', 'referrer_id'] as $col) foreach ($this->db->all("SELECT id FROM kg_ref_cash WHERE $col = ? FOR UPDATE", [$u]) as $r) $this->db->run("UPDATE kg_ref_cash SET $col = ? WHERE id = ?", [Game::uuid(), $r['id']]); } // 소비 보상 원장
+        catch (\PDOException $e) { if (($e->errorInfo[0] ?? '') !== '42S02') throw $e; } // 표가 없을 때(0066 전)만 넘어간다. 다른 오류면 멈춰서 옛 번호가 조용히 남지 않게: 합계만 남긴다
         $this->db->run("UPDATE kg_accounts SET token_version = 0, linked_member_id = NULL, kind = 'GUEST' WHERE user_id = ?", [$u]);
         foreach (self::WIPE as $table => $col) $this->db->run("DELETE FROM $table WHERE $col = ?", [$u]);
     }
