@@ -13,7 +13,7 @@ export const roomEvents = (c: MatrixClient): CalEvent[] => [...c.rooms.values()]
   .flatMap((r) => sharedOf(r, ROOM_EVENT).filter((e) => settled(r, e)).flatMap((e) => clean({ ...e.content, id: e.state_key, route: undefined })).map((e) => ({ ...e, roomId: r.id })));
 
 export function watchReminders(c: MatrixClient): () => void {
-  let last = Date.now(), n = 0;
+  let last = Date.now(), n = 0, pkSig = 0;
   const t = setInterval(() => {
     const now = Date.now();
     for (const d of dueReminders([...myEvents(c), ...roomEvents(c)], last, now)) {
@@ -22,8 +22,9 @@ export function watchReminders(c: MatrixClient): () => void {
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡 일정', { ...LOUD, body: `${when} 일정이 있어요.`, tag: d.ev.id, icon: './kkakkaba-symbol.svg' }));
     }
     last = now;
-    const pk = c.account.get('com.kkakkabatalk.passkey') as { at?: unknown; name?: unknown } | undefined; // 새 패스키 등록(talk-api가 남김): 다른 기기에서도 알린다
-    if (typeof pk?.at === 'number' && pk.at * 1000 > now - 2 * 86_400_000 && pk.at > Number(localStorage.getItem('kkb-pk-seen') ?? 0)) { localStorage.setItem('kkb-pk-seen', String(pk.at)); void import('./passkey-login.ts').then((x) => x.newPasskeyNotice(String(pk.name ?? '패스키'), pk.at as number)); }
+    // 새 패스키: 앱을 열 때와 10분마다 서버 목록을 직접 본다. 계정 자료(talk-api가 남김)는 빨리 알리는 신호일 뿐이다(훔친 사람이 덮어쓸 수 있다)
+    const pk = c.account.get('com.kkakkabatalk.passkey') as { at?: unknown } | undefined, sig = typeof pk?.at === 'number' ? pk.at : 0;
+    if (n % 20 === 0 || sig !== pkSig) { pkSig = sig; void import('./passkey-login.ts').then((x) => x.checkNewPasskeys(c)).catch(() => {}); }
     if (localStorage.getItem('kkb-dayclip-time')) void import('./day-clip.ts').then((x) => x.checkDayClips(c)).catch(() => {});
     if (n++ % 4 === 0) void import('../mall/alert.ts').then((x) => x.checkOrders()).catch(() => {}); // 2분마다. 가게를 연 사람이 아니면 묻지 않는다
     if ([...c.rooms.values()].some((r) => kindOf(r) === 'shop' && stateOf(r, 'com.kkakkabatalk.shop').autoq === true && r.state.get('m.room.create|')?.sender === c.session.userId)) void import('./shop-plus.ts').then((x) => x.runAutoQuotes(c)).catch(() => {});

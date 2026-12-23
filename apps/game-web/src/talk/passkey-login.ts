@@ -60,13 +60,25 @@ export function passkeySection(c: MatrixClient): HTMLElement {
         if (!cred) throw new Error('패스키 등록을 취소했어요.');
         const a = cred.response as AuthenticatorAttestationResponse;
         const r = await call<{ items: PasskeyItem[]; notice: string; at: number }>({ do: 'register', name: /iPhone|iPad/.test(navigator.userAgent) ? '아이폰' : /Android/.test(navigator.userAgent) ? '안드로이드' : '이 컴퓨터', clientDataJSON: enc(a.clientDataJSON), attestationObject: enc(a.attestationObject) }, tok);
-        try { localStorage.setItem('kkb-pk-seen', String(r.at)); } catch { /* 이 기기에도 한 번 더 알릴 뿐 */ }
+        try { localStorage.setItem(seenKey(c), String(r.at)); } catch { /* 이 기기에도 한 번 더 알릴 뿐 */ }
         m.close(); draw(r.items, r.notice);
       } catch (e) { toast((e as Error).message, 'err'); } finally { go.removeAttribute('aria-busy'); pw.value = ''; }
     });
   };
   void call<{ items: PasskeyItem[] }>({ do: 'list' }, tok).then((r) => draw(r.items), () => set(box));
   return box;
+}
+
+const seenKey = (c: MatrixClient) => `kkb-pk-seen:${c.session.userId}`;
+/** 서버 목록에서 이 기기가 아직 못 본 새 패스키(이틀 안)를 찾아 알린다. 꺼져 있거나 못 읽으면 조용히 다음에 다시 본다 */
+export async function checkNewPasskeys(c: MatrixClient) {
+  if (!passkeyReady()) return;
+  const items = await call<{ items: PasskeyItem[] }>({ do: 'list' }, c.session.token).then((r) => r.items, () => null);
+  if (!items) return;
+  const seen = Math.max(Number(localStorage.getItem(seenKey(c)) ?? 0), Date.now() / 1000 - 2 * 86_400), fresh = items.filter((x) => x.created > seen).sort((a, b) => b.created - a.created);
+  if (!fresh.length) return;
+  localStorage.setItem(seenKey(c), String(fresh[0].created));
+  newPasskeyNotice(fresh[0].name, fresh[0].created);
 }
 
 /** 다른 기기에서 새 패스키를 등록했을 때 이 기기에 알린다 */
