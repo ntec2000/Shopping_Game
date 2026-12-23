@@ -5,6 +5,18 @@ export const PHOTO_HAIR = { w: ['묶음 머리', '긴 생머리', '긴 웨이브
 export const PHOTO_TOP = ['티셔츠', '니트', '셔츠', '정장', '청재킷', '한복', '운동복', '목폴라', '후드'] as const;
 export const PHOTO_GLASSES = ['없음', '얇은 금테', '검은 사각테', '투명 테', '갈색 뿔테', '은색 반테', '선글라스', '둥근 검은 테', '캐츠아이', '보잉 선글라스', '무테', '갈색 선글라스'] as const;
 export const PHOTO_HAT = { w: ['없음', '야구 모자', '버킷 모자', '비니', '베레모'], m: ['없음', '야구 모자', '버킷 모자', '비니'] } as const;
+/** 전신 옷차림. 옷과 신발을 함께 고른다 */
+export const PHOTO_BODY = {
+  w: ['티셔츠와 청바지', '니트와 슬랙스', '셔츠와 긴 치마', '정장', '원피스', '트렌치코트', '한복', '운동복', '후드와 조거', '청재킷과 면바지', '패딩', '가디건과 주름치마', '이브닝드레스', '등산복'],
+  m: ['티셔츠와 청바지', '니트와 슬랙스', '셔츠와 면바지', '정장', '캐주얼 재킷', '코트', '한복', '운동복', '후드와 조거', '청재킷', '패딩', '폴로 셔츠와 반바지', '가디건', '턱시도', '등산복'],
+} as const;
+/** 상체 옷마다 어울리는 전신 옷차림. 상체와 전신을 오가도 같은 옷으로 보인다(목폴라는 남녀가 다르다) */
+const OUTFIT = [0, 1, 2, 3, 9, 6, 7, -1, 8] as const;
+export const bodyOf = (top: number, man: boolean) => (OUTFIT[top] === -1 ? (man ? 5 : 1) : OUTFIT[top]!);
+export const topOf = (body: number) => { const i = OUTFIT.indexOf(body as 0); return i < 0 ? null : i; };
+export const EAR_SHAPES = ['그대로', '둥근 귀', '갸름한 귀', '위가 뾰족한 귀', '귓불이 큰 귀', '붙은 귀', '나온 귀'] as const;
+export const PHOTO_EAR = ['없음', '작은 금 귀걸이', '작은 은 귀걸이', '진주', '큐빅', '금 링', '은 링', '진주 드롭', '금 막대'] as const;
+export const PHOTO_NECK = ['없음', '얇은 금줄', '얇은 은줄', '진주 목걸이', '하트 목걸이', '큐빅 목걸이', '검은 줄', '긴 금 목걸이'] as const;
 export const TONES = ['#f5dac6', '#efcdb3', '#e3b897', '#d2a07b', '#b07c56', '#946748'] as const;
 export const HAIR_TONES = ['#17120f', '#3a251b', '#5b3a26', '#85592f', '#b98a4e', '#6f2a22', '#8b8784', '#4a5568'] as const;
 /** 점 자리: [기준 부위, 옆, 아래] (얼굴 너비의 반이 1). 주근깨는 따로 그린다 */
@@ -12,17 +24,17 @@ export const MOLES = [['눈 밑 왼쪽', 'eyeR', -.08, .24], ['눈 밑 오른쪽
 export const LASHES = ['그대로', '자연스럽게', '길게', '풍성하게', '끝을 올려서', '아래까지', '눈꼬리 선만'] as const;
 /** 미는 막대(-1~1). 단계마다 필요한 것만 보여 준다 */
 export const SIZES = {
-  face: [['faceW', '얼굴 너비'], ['chinL', '턱 길이']], bone: [['bone', '광대뼈'], ['cheek', '볼살'], ['jaw', '턱 너비'], ['ear', '귀 크기']],
+  face: [['faceW', '얼굴 너비'], ['chinL', '턱 길이']], bone: [['bone', '광대뼈'], ['cheek', '볼살'], ['jaw', '턱 너비']], ear: [['ear', '귀 크기']], body: [['tall', '키'], ['build', '체형']],
   brows: [['browY', '눈썹 높이'], ['browGap', '눈썹 사이'], ['browTilt', '눈썹 기울기'], ['browH', '눈썹 굵기']], eyes: [['eyeW', '눈 너비'], ['eyeH', '눈 높이'], ['gap', '눈 사이'], ['eyeY', '눈 자리'], ['tilt', '눈꼬리']],
-  nose: [['noseW', '코 너비'], ['noseL', '코 길이'], ['noseY', '코 자리']], mouth: [['mouthW', '입 너비'], ['mouthH', '입술 두께'], ['mouthY', '입 높이']],
+  nose: [['noseW', '코 너비'], ['noseL', '코 길이'], ['noseY', '코 자리']], mouth: [['mouthW', '입 너비'], ['mouthH', '입술 두께'], ['mouthY', '입 높이'], ['smile', '입꼬리']],
 } as const;
 export type Size = (typeof SIZES)[keyof typeof SIZES][number][0];
 export const PIECES = [['face', '얼굴형'], ['brows', '눈썹'], ['eyes', '눈매'], ['nose', '코'], ['mouth', '입']] as const;
 /** -1이면 아직 고르지 않음(얼굴형은 언제나 있다) */
 export type Piece = (typeof PIECES)[number][0];
-export interface Mix extends Record<Piece, number> { man: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }
+export interface Mix extends Record<Piece, number> { man: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; /** 귀 모양, 귀걸이, 목걸이 */ lug: number; ring: number; neck: number; /** 전신으로 보기와 전신 옷차림 */ full: boolean; body: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }
 
-const mix = (man: boolean, [n, hair, hairC, top, glasses, hat, lash, back]: readonly number[]): Mix => ({ man, face: n!, eyes: n!, brows: n!, nose: n!, mouth: n!, lash: lash!, hair: hair!, hairC: hairC!, top: top!, glasses: glasses!, hat: hat!, tone: 1, back: back!, size: {}, moles: [], freckle: false });
+const mix = (man: boolean, [n, hair, hairC, top, glasses, hat, lash, back]: readonly number[]): Mix => ({ man, face: n!, eyes: n!, brows: n!, nose: n!, mouth: n!, lash: lash!, hair: hair!, hairC: hairC!, top: top!, glasses: glasses!, hat: hat!, lug: 0, ring: 0, neck: 0, full: false, body: bodyOf(top!, man), tone: 1, back: back!, size: {}, moles: [], freckle: false });
 /** 시작 인물: 얼굴, 머리, 머리 색, 옷, 안경, 모자, 속눈썹, 바탕 */
 export const MIXES: readonly Mix[] = [
   ...[[0, 2, 1, 1, 0, 0, 1, 8], [2, 3, 1, 4, 0, 0, 1, 1], [3, 4, 0, 3, 0, 0, 0, 9], [1, 5, 2, 8, 1, 0, 0, 0], [8, 1, 0, 5, 0, 0, 0, 3], [4, 6, 2, 2, 0, 0, 0, 4], [6, 12, 1, 7, 3, 0, 0, 5], [7, 11, 0, 1, 0, 0, 0, 2]].map((v) => mix(false, v)),
@@ -30,11 +42,12 @@ export const MIXES: readonly Mix[] = [
 ];
 /** 얼굴형만 있는 밑얼굴. 여기서부터 하나씩 더한다 */
 export const blank = (man: boolean, face = 0): Mix => ({ ...mix(man, [face, 0, 0, 0, 0, 0, 0, 8]), eyes: -1, brows: -1, nose: -1, mouth: -1 });
-const RANGE = (man: boolean): Partial<Record<keyof Mix, number>> => ({ face: FACE_N, eyes: FACE_N, brows: FACE_N, nose: FACE_N, mouth: FACE_N, lash: LASHES.length, hair: PHOTO_HAIR[man ? 'm' : 'w'].length, hairC: HAIR_TONES.length, top: PHOTO_TOP.length, glasses: PHOTO_GLASSES.length, hat: PHOTO_HAT[man ? 'm' : 'w'].length, tone: TONES.length, back: 10 });
+const RANGE = (man: boolean): Partial<Record<keyof Mix, number>> => ({ face: FACE_N, eyes: FACE_N, brows: FACE_N, nose: FACE_N, mouth: FACE_N, lash: LASHES.length, hair: PHOTO_HAIR[man ? 'm' : 'w'].length, hairC: HAIR_TONES.length, top: PHOTO_TOP.length, glasses: PHOTO_GLASSES.length, hat: PHOTO_HAT[man ? 'm' : 'w'].length, lug: EAR_SHAPES.length, ring: PHOTO_EAR.length, neck: PHOTO_NECK.length, body: PHOTO_BODY[man ? 'm' : 'w'].length, tone: TONES.length, back: 10 });
 /** 저장된 값이 깨졌거나 옛것이어도 멈추지 않게 */
 export function safeMix(x: unknown): Mix {
   const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, man = r.man === true, out = structuredClone(MIXES[man ? 8 : 0]!) as Mix & Record<string, unknown>, z = (r.size && typeof r.size === 'object' ? r.size : {}) as Record<string, unknown>;
   for (const [k, n] of Object.entries(RANGE(man))) { const v = r[k]; if (Number.isInteger(v) && (v as number) >= (k === 'eyes' || k === 'brows' || k === 'nose' || k === 'mouth' ? -1 : 0) && (v as number) < n) out[k] = v; }
+  if (!Number.isInteger(r.body)) out.body = bodyOf(out.top, man); // 전신이 생기기 전에 저장한 값
   for (const [k] of Object.values(SIZES).flat()) { const v = z[k]; if (typeof v === 'number' && v >= -1 && v <= 1 && v) out.size[k] = v; }
-  out.moles = Array.isArray(r.moles) ? MOLES.map((_, i) => i).filter((i) => (r.moles as unknown[]).includes(i)) : []; out.freckle = r.freckle === true; return out;
+  out.moles = Array.isArray(r.moles) ? MOLES.map((_, i) => i).filter((i) => (r.moles as unknown[]).includes(i)) : []; out.freckle = r.freckle === true; out.full = r.full === true; return out;
 }
