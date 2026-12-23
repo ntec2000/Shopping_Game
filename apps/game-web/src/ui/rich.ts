@@ -140,7 +140,7 @@ const I: Record<string, string[]> = {
   card: ['M3 6h18v12H3z', 'M7 10h6', 'M7 14h10'], more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'], place: ['M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z', 'M12 10h.01'], cal: ['M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
   file: ['M14 3H6v18h12V7z', 'M14 3v4h4'], mine: ['M7 7h13v13H7z', 'M4 17V4h13', 'M7 16l4-4 3 3 2-2 4 4'], review: ['M5 4h14v16l-7-4-7 4z', 'M9 10l2 2 4-4'], idea: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'],
 };
-const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, ...I[k]!.map((d) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
+const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, ...I[k]!.map((d) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
 const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
 
 /** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만. media를 주면 사진·동영상 단추가 생긴다 */

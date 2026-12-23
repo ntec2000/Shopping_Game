@@ -604,3 +604,9 @@ html.kd .sg-grid.is-one { grid-template-columns: 1fr; } html.kd .sg-grid.is-one 
 /* 특가 카드의 가게 사진: 동그란 얼굴 틀 대신 칸을 꽉 채운다 */
 html.kd .d-card__p > .talk-av, html.kd .d-card__p > .talk-av > img { width: 100%; height: 100%; border-radius: 0; object-fit: cover; background: none; }
 .adm-doc { margin: 12px 0; } .adm-doc img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; } .adm-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+/* 공통 부품 상태 한 벌(shadcn 규칙만 옮김): 못 누름·기다리는 중·잘못 넣음·빈 화면 */
+html.kd :is(.btn, button):disabled, html.kd [aria-disabled='true'] { cursor: not-allowed; }
+html.kd [aria-busy='true'] { cursor: progress; }
+html.kd :is(.inp, select, textarea)[aria-invalid='true'] { border-color: var(--hot); outline-color: var(--hot); }
+html.kd .empty, html.kd .muted.empty { padding: 24px 16px; text-align: center; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { html.kd [aria-busy='true'] { animation: none; } }

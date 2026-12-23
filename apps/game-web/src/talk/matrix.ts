@@ -654,8 +654,8 @@ export class MatrixClient {
   }
   async devices() { return (await this.call<{ devices?: Device[] }>('GET', '/devices')).devices ?? []; }
   /** 이 기기만 남기고 모두 로그아웃시킨다. 로그아웃시킨 수를 돌려준다 */
-  async dropOthers(password: string): Promise<number> {
-    const mine = this.session.deviceId, ids = mine ? (await this.devices()).map((d) => d.device_id).filter((x) => x !== mine) : [];
+  async dropOthers(password: string, only?: string): Promise<number> {
+    const mine = this.session.deviceId, ids = mine ? (await this.devices()).map((d) => d.device_id).filter((x) => x !== mine && (!only || x === only)) : [];
     if (ids.length) await this.confirmed('v3/delete_devices', { devices: ids }, password, '비밀번호가 있는 계정에서만 쓸 수 있어요.', { devices: ids }); return ids.length;
   }
   private confirmPost(path: string, data: unknown) {

@@ -17,9 +17,9 @@ import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
 import { askNicks, idField, myId, nickOf } from '../talk/nick.ts';
 import { social } from '../ui/access-gate.ts';
 
-function dropOthers(c: MatrixClient, done: () => void) {
+function dropOthers(c: MatrixClient, done: () => void, only?: { id: string; name: string }) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
-  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '다른 기기 모두 로그아웃'), h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value).finally(() => { pw.value = ''; }); const shop = await (await import('../api/talk-shop.ts')).dropShopOthers(c.session); m.close(); if (shop === 'quiet') toast('쇼핑 로그인은 비밀번호를 바꾼 뒤라 이미 모두 끊겨 있어요.'); else if (!shop) toast('쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', 'err'); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, only ? '이 기기 로그아웃' : '다른 기기 모두 로그아웃'), only ? h('p', { class: 'muted' }, raw(only.name)) : null, h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value, only?.id).finally(() => { pw.value = ''; }); const shop = await (await import('../api/talk-shop.ts')).dropShopOthers(c.session); m.close(); if (shop === 'quiet') toast('쇼핑 로그인은 비밀번호를 바꾼 뒤라 이미 모두 끊겨 있어요.'); else if (!shop) toast('쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', 'err'); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
 }
 /** 간편 로그인 회원: 아이디와 새 비밀번호로도 로그인할 수 있게 비밀번호를 정한다 */
 function setPassword(c: MatrixClient, done: () => void) {
@@ -73,7 +73,7 @@ export function securityPage(): Page {
     };
     const load = async () => {
       try { const all = reviewDevices(await c.devices(), c.session.deviceId ?? '', Date.now()); others = all.filter((d) => !d.current).length;
-        set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : '')))));
+        set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : ''), d.current ? null : actBtn('로그아웃', 'btn--ghost btn--sm', async () => dropOthers(c, () => void load(), { id: d.device_id, name: d.display_name || tr('이름 없는 기기') }))))));
         const seen = readLogins(c.account.get(LOGINS));
         devices.append(h('h3', {}, '최근 로그인'), seen.length ? h('ul', { class: 'gd-devices' }, ...seen.map((x) => h('li', {}, h('b', {}, raw(x.on)), h('small', {}, new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))))) : h('p', { class: 'muted' }, '아직 기록이 없어요. 다음 로그인부터 남아요.'),
           h('p', { class: 'muted' }, '내가 하지 않은 로그인이 있으면 바로 비밀번호를 바꾸세요.'), actBtn('비밀번호 바꾸기·정하기', 'btn--ghost', async () => changePassword(c, () => void load()))); } catch { others = null; } draw();

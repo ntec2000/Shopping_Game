@@ -147,7 +147,7 @@ const keepView = (id: string, v: View) => { try { localStorage.setItem(`kkb-view
 export function boardPage(id: string, eventId?: string) {
   const search = field('게시판 안에서 검색', 100), list = h('div', { class: 'pc-list' }), seen = new Set<string>(), told = new Set<string>();
   const reply = field('댓글을 남겨 보세요', 1000, true); reply.rows = 1;
-  let tag = '', kind = '', hot = false, claping = false, shown = 100; // 100개씩 더 보기
+  let tag = '', kind = '', hot = false, talky = false, claping = false, shown = 100; // 100개씩 더 보기
   let view = viewOf(id); // 목록·사진·날짜별 (게시판마다 기기에 기억)
   return talkPage('게시판', (c) => {
     const r = c.rooms.get(id), root = h('div', { class: 'club bd' });
@@ -169,15 +169,15 @@ export function boardPage(id: string, eventId?: string) {
       const bar = h('div', { class: 'pc-pills' }), show = () => {
         const pick = (v: View) => { view = v; keepView(id, v); show(); };
         set(bar, pill('목록', view === 'list', () => pick('list')), pill('사진', view === 'gallery', () => pick('gallery')), pill('날짜별', view === 'days', () => pick('days')),
-          pill('최신순', !hot, () => { hot = false; show(); }), pill('인기순', hot, () => { hot = true; show(); }),
+          pill('최신순', !hot && !talky, () => { hot = talky = false; show(); }), pill('인기순', hot, () => { hot = true; talky = false; show(); }), pill('댓글 많은 순', talky, () => { talky = true; hot = false; show(); }),
           ...(kinds.length > 1 ? kinds.map((k) => pill(names[k], kind === k, () => { kind = kind === k ? '' : k; show(); })) : []),
           ...tags.map((t) => pill(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; show(); }, true)));
         const q = search.value.trim().toLowerCase(), tagged = tag ? new Set(byTag(evs, tag).map((e) => e.event_id)) : null;
         const found = posts.filter((p) => (!tagged || tagged.has(p.id)) && (!kind || record(byId.get(p.id)!.content[ARTICLE]).kind === kind) && (!q || `${p.title} ${bodyOf(byId.get(p.id)!)}`.toLowerCase().includes(q)));
         const safety = new Set(byTag(evs, '안전 알림').map((e) => e.event_id));
-        const sorted = hot ? sortHot(found, score) : [...found].sort((a, b) => b.ts - a.ts);
+        const sorted = hot ? sortHot(found, score) : talky ? [...found].sort((a, b) => b.comments - a.comments || b.ts - a.ts) : [...found].sort((a, b) => b.ts - a.ts);
         const urgent = new Map(neighborFeed(sorted.map((p) => ({ id: p.id, board: safety.has(p.id) ? 'safety' as const : 'free' as const, ts: p.ts })), Date.now()).map((p, i) => [p.id, i]));
-        if (safety.size && !hot) sorted.sort((a, b) => urgent.get(a.id)! - urgent.get(b.id)!); // 안전 알림은 사흘 동안 맨 위
+        if (safety.size && !hot && !talky) sorted.sort((a, b) => urgent.get(a.id)! - urgent.get(b.id)!); // 안전 알림은 사흘 동안 맨 위
         const rank = (p: (typeof posts)[number]) => p.pinned ? readNotice(byId.get(p.id)!.content).must ? 2 : 1 : 0; sorted.sort((a, b) => rank(b) - rank(a)); // 필독, 공지, 나머지
         if (view === 'gallery') { set(list, storyGrid(c, sorted.map((p) => ({ id: p.id, photos: boardCard(byId.get(p.id)!).photos, e: byId.get(p.id)!, pinned: p.pinned })), (pid) => { location.hash = href('board', id, pid); })); return; }
         if (view === 'days') {
