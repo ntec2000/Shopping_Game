@@ -71,6 +71,7 @@ button.ph-stick { pointer-events: auto; touch-action: none; cursor: grab; }
 .ph-stock button { padding: 0; border: 2px solid transparent; border-radius: 14px; overflow: hidden; background: none; cursor: pointer; display: block; flex: 0 0 calc((100% - 16px) / 3); aspect-ratio: 1 / 2; }
 .ph-stock button:focus-visible, .ph-stock button:active { border-color: var(--ink); }
 .ph-stock img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.song-cats { flex-wrap: nowrap; min-width: 0; overflow-x: auto; padding-bottom: 4px; } .song-cats button { flex: none; white-space: nowrap; }
 .song-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; }
 .song-list li { display: grid; grid-template-columns: 44px 1fr 44px auto; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .song-list li.is-now b::after { content: ' · 지금 음악'; font-weight: 400; color: var(--ink-2); }
