@@ -257,7 +257,10 @@ final class MallRules
             }
             if (!$runs) continue;
             $para = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
-                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math']), 'runs' => $runs];
+                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card']), 'runs' => $runs];
+            if ($para['kind'] === 'card') { $c = is_array($p['card'] ?? null) ? $p['card'] : []; $l = 60; $name = self::text($c['name'] ?? '', $l);
+                if (!in_array($c['t'] ?? null, ['shop', 'item', 'event', 'song'], true) || !is_string($c['id'] ?? null) || !preg_match('/^[\w.:-]{1,80}$/D', $c['id']) || trim($name) === '') continue; // 틀린 카드는 문단째 버린다
+                $para['card'] = ['t' => $c['t'], 'id' => $c['id'], 'name' => $name]; }
             foreach (['lh', 'deco'] as $k) if (in_array($p[$k] ?? null, [1, 2, 3], true)) $para[$k] = $p[$k];
             if (($p['drop'] ?? null) === true) $para['drop'] = true;
             if ($para['kind'] === 'table' && is_array($p['rows'] ?? null)) { // 표 칸: 10줄×6칸, 칸마다 200자, 글자로만

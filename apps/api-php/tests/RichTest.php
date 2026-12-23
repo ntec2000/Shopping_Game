@@ -19,6 +19,11 @@ $more=[['kind'=>'h','align'=>'left','lh'=>2,'drop'=>true,'runs'=>[['text'=>'제�
 check9(RichContent::clean($more)==$more); check9(MallRules::page([['t'=>'rich','paragraphs'=>$more]])[0]['paragraphs']==$more);
 foreach([['kind'=>'p','lh'=>4],['kind'=>'p','drop'=>1],['kind'=>'p','rows'=>[['x']]],['kind'=>'table','rows'=>[['<b>']]],['kind'=>'div']] as $bp) bad9(422,fn()=>RichContent::clean([$bp+['align'=>'left','runs'=>[['text'=>'x']]]]));
 bad9(422,fn()=>RichContent::clean($p(['script'=>'mid'])));
+$card=[['kind'=>'card','align'=>'left','card'=>['t'=>'shop','id'=>'cafe-1','name'=>'골목 카페'],'runs'=>[['text'=>'매장: 골목 카페']]]];
+check9(RichContent::clean($card)==$card); check9(MallRules::page([['t'=>'rich','paragraphs'=>$card]])[0]['paragraphs']==$card);
+foreach([['t'=>'url','id'=>'a','name'=>'a'],['t'=>'shop','id'=>'../x','name'=>'a'],['t'=>'shop','id'=>'a','name'=>'<b>'],['t'=>'shop','id'=>'a','name'=>'a','href'=>'javascript:x']] as $bc) bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>$bc,'runs'=>[['text'=>'x']]]]));
+bad9(422,fn()=>RichContent::clean([['kind'=>'p','align'=>'left','card'=>['t'=>'shop','id'=>'a','name'=>'a'],'runs'=>[['text'=>'x']]]]));
+check9(MallRules::page([['t'=>'rich','paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'url','id'=>'a','name'=>'a'],'runs'=>[['text'=>'x']]]]]])[0]['paragraphs']===[]);
 $s=new RichContent($db);
 $o=$s->create('a',['paragraphs'=>$sample]);
 check9($s->read($o['id'])==$o);

@@ -19,10 +19,13 @@ final class RichContent
         $out=[];
         foreach ($paragraphs as $p) {
             self::valid(is_array($p));
-            ContextCards::only($p,['align','kind','runs','lh','deco','drop','rows']);
+            ContextCards::only($p,['align','kind','runs','lh','deco','drop','rows','card']);
             $align=$p['align']??'left';
             $kind=$p['kind']??'p';
-            self::valid(in_array($align,['left','right','center','justify'],true) && in_array($kind,['p','quote','ul','ol','h','code','hr','table','math'],true));
+            self::valid(in_array($align,['left','right','center','justify'],true) && in_array($kind,['p','quote','ul','ol','h','code','hr','table','math','card'],true));
+            // 우리 앱 카드: 카드 문단에만, 종류·아이디·이름만
+            self::valid(($kind==='card')===array_key_exists('card',$p));
+            if ($kind==='card') { $c=$p['card']; self::valid(is_array($c) && count($c)===3 && in_array($c['t']??null,['shop','item','event','song'],true) && is_string($c['id']??null) && preg_match('/^[\w.:-]{1,80}$/D',$c['id'])===1 && is_string($c['name']??null) && trim($c['name'])!=='' && mb_strlen($c['name'])<=60 && !preg_match('/[<>\x00-\x1f]/u',$c['name'])); }
             // 줄 간격·모양은 1~3, 첫 글자 크게는 true, 표 칸은 표에만(10줄×6칸, 칸마다 200자, 꺾쇠 없음)
             foreach (['lh','deco'] as $k) self::valid(!array_key_exists($k,$p) || in_array($p[$k],[1,2,3],true));
             self::valid(!array_key_exists('drop',$p) || $p['drop']===true);
@@ -45,7 +48,7 @@ final class RichContent
                 });
                 $runs[]=$r;
             }
-            $out[]=compact('align','kind','runs')+array_intersect_key($p,array_flip(['lh','deco','drop','rows']));
+            $out[]=compact('align','kind','runs')+array_intersect_key($p,array_flip(['lh','deco','drop','rows','card']));
         }
         self::valid(strlen(json_encode($out,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))<=48000);
         return $out;
