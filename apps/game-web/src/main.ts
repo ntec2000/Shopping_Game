@@ -234,7 +234,10 @@ async function navigate() {
     if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (heldRef()) { if (joinedNow) void x.claimRef(); else holdRef(''); } }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
     if (TALK) void import('./stats/seen.ts').then((x) => x.seen('app', '', 'view')).catch(() => {});
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
-    const [route, page] = routeOn((location.hash || '#/').split('?')[0]!) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
+    const path = (location.hash || '#/').split('?')[0]!;
+    // 로그인 전에 기능 목록을 못 받았으면(쇼핑 서버가 로그인을 요구) 꺼진 것으로 보인다. 막기 전에 한 번 더 받아 본다(받은 뒤면 바로 끝난다)
+    if (!routeOn(path)) { await Promise.race([loadFeatures(), new Promise((ok) => setTimeout(ok, 3000))]); if ((location.hash || '#/').split('?')[0] !== path) return; }
+    const [route, page] = routeOn(path) ? resolve(location.hash) : ['#/off', offPage()] as [string, Page];
     current = page;
     if (route !== '#/off') noteRecent(location.hash);
     const draw = () => renderShell(root, page, route), vt = (document as { startViewTransition?: (f: () => void) => unknown }).startViewTransition;
