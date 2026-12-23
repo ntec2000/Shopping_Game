@@ -530,6 +530,13 @@ $db->run('UPDATE kg_mall_shops SET data = CONCAT(data, ?) WHERE id = ?', [' ' . 
 $r($buyer, 'POST', '/v1/mall/photos', ['image' => $jpg]);
 $db->run('UPDATE kg_mall_shops SET data = ? WHERE id = ?', [$shopData['data'], $shopData['id']]);
 $check(!is_file("$dir/uploads/$orphanFree") && is_file("$dir/uploads/$orphanUsed"), '주인 없는 사진은 다른 가게에서 쓰면 남기고, 안 쓰면 지움');
+$draftOnly = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']);
+$db->run('UPDATE kg_mall_photos SET created_at = created_at - INTERVAL 2 DAY WHERE file = ?', [$draftOnly]);
+$dItem = $db->one('SELECT i.id, i.draft_page FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ? LIMIT 1', [$sellerId]);
+$db->run('UPDATE kg_mall_items SET draft_page = ? WHERE id = ?', [json_encode(['src' => "uploads/$draftOnly"]), $dItem['id']]);
+$r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg]);
+$db->run('UPDATE kg_mall_items SET draft_page = ? WHERE id = ?', [$dItem['draft_page'], $dItem['id']]);
+$check(is_file("$dir/uploads/$draftOnly"), '임시 저장한 상세에만 있는 사진은 지우지 않음');
 $o = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000]))[1];
 $check($r($seller, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[1]['code'] === 'STORE_OWNER', '진행 중 주문이 있으면 가게 주인은 탈퇴 못 함');
 $talkShop=Kkb\Services\Game::uuid();

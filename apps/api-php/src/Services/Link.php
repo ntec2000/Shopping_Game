@@ -45,6 +45,8 @@ final class Link
         if (preg_match('/^[' . self::ABC . ']{8}$/', $code) !== 1) throw ApiError::badRequest('INVALID_CODE', '연결 코드 형식이 올바르지 않아요');
         if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $member) !== 1) throw ApiError::badRequest('INVALID_MEMBER', '회원 번호 형식이 올바르지 않아요');
         $member = strtolower($member);
+        // couponguard를 켜면 까까바에서 휴대폰 본인 확인을 마친 회원만 잇는다(까까바 서버가 phoneVerified: true를 서명해 보낸다)
+        if ($send->guardOn() && ($b['phoneVerified'] ?? null) !== true) throw new ApiError(403, 'NOT_VERIFIED', '까까바 앱에서 휴대폰 본인 확인을 먼저 해 주세요');
         $hint = $b['nameHint'] ?? null; // 까까바가 가린 이름(예: 김*수)만 받는다
         if ($hint !== null && (!is_string($hint) || mb_strlen($hint) > 20 || !str_contains($hint, '*'))) throw ApiError::badRequest('INVALID_NAME', 'nameHint는 가린 이름(20자까지, * 포함)이에요');
         // 까까바 회원 하나당 틀린 코드는 1시간에 10번까지

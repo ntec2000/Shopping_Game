@@ -24,7 +24,21 @@ final class AppSend
      */
     private const EARNED = ['attendance', 'attendance-week', 'welcome', 'invite', 'invited', 'referral', 'referred', 'stamp', 'ad', 'video', 'appret'];
 
-    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
+    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly ?\Closure $isBack = null) {}
+
+    /** 여러 계정으로 할인권을 모으는 것을 막는다(스위치 couponguard, 처음엔 꺼 둠): 다시 가입한 계정, 가입 30일 안 된 톡 계정은 보내지 못한다 */
+    public function guardOn(): bool { return (int) ($this->cfg->get('features.couponguard') ?? 0) === 1; }
+
+    private function guard(string $uid): void
+    {
+        if (!$this->guardOn()) return;
+        $mx = $this->db->one('SELECT matrix_user_id, created_at FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
+        if (!$mx) throw new ApiError(403, 'TALK_ONLY', '까까바톡 계정으로만 보낼 수 있어요');
+        if (Db::dtToMs($mx['created_at']) > $this->db->nowMs() - 30 * 86_400_000) throw new ApiError(403, 'TOO_NEW', '가입하고 30일이 지나면 보낼 수 있어요');
+        $back = $this->isBack ? ($this->isBack)((string) $mx['matrix_user_id']) : null;
+        if ($back === null) throw new ApiError(503, 'TRY_LATER', '지금은 확인하지 못했어요. 잠시 뒤에 다시 해 주세요');
+        if ($back) throw new ApiError(403, 'RETURNED', '탈퇴 뒤 다시 가입한 계정은 할인권으로 바꿀 수 없어요');
+    }
 
     public static function key(string $id): string { return hash('sha256', 'kkb-member:' . $id); }
 
@@ -129,7 +143,7 @@ final class AppSend
     /** 멱등 거래 안에서 부른다(App: POST /v1/points/app). 받는 회원은 연결을 확인한 회원뿐이다 */
     public function send(string $uid, array $b): array
     {
-        $this->on(); ContextCards::only($b, ['vouchers']);
+        $this->on(); ContextCards::only($b, ['vouchers']); $this->guard($uid);
         $n = $b['vouchers'] ?? null;
         if (!is_int($n) || $n < 1 || $n > 100) throw new ApiError(422, 'BAD_AMOUNT', '할인권은 1~100장으로 골라 주세요');
         $this->ledger->lockWallet($uid);

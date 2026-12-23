@@ -60,6 +60,8 @@ final class App
     public AuctionMeta $auctionMeta;
     public Raffle $raffle;
     public Extras $extras;
+    /** 톡 계정이 탈퇴 기록으로 다시 가입했는지(null = 지금 알 수 없음) */
+    private \Closure $isBack;
     public Social $social;
     public Services\ContextCards $contextCards;
     public Services\Envelopes $envelopes;
@@ -114,7 +116,7 @@ final class App
         $this->admin->news = $this->news;
         $this->farm = new Farm($db, $ledger);
         $this->raffle = new Raffle($db, $ledger);
-        $this->extras = new Extras($db, $ledger, $cfg, function (string $mx) use ($cfg): ?bool { // 같은 PC talk-api에 묻는다. 못 물으면 null
+        $this->isBack = function (string $mx) use ($cfg): ?bool { // 같은 PC talk-api에 묻는다. 못 물으면 null
             $secret = (string) $cfg->get('talk.returnSecret'); if (strlen($secret) < 32 || !function_exists('curl_init')) return null;
             $url = (string) $cfg->get('talk.returnUrl'); $host = (string) parse_url($url, PHP_URL_HOST); $ip = (string) $cfg->get('talk.returnIp');
             $ch = curl_init($url);
@@ -123,7 +125,8 @@ final class App
             $out = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
             $back = $code === 200 && is_string($out) ? (json_decode($out, true)['back'] ?? null) : null;
             return is_bool($back) ? $back : null;
-        });
+        };
+        $this->extras = new Extras($db, $ledger, $cfg, $this->isBack);
         $this->social = new Social($db, $ledger);
         $this->contextCards = new Services\ContextCards($db, $cfg);
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
@@ -167,7 +170,7 @@ final class App
     public Pay\Gateway $gateway;
     private ?Pay\Payments $pay = null;
     /** 한 요청에 하나: 거래를 다시 할 때 결제사 답을 다시 받지 않게 */
-    public function appSend(): Services\AppSend { return new Services\AppSend($this->db, $this->cfg, new Ledger($this->db, $this->cfg)); }
+    public function appSend(): Services\AppSend { return new Services\AppSend($this->db, $this->cfg, new Ledger($this->db, $this->cfg), $this->isBack); }
     public function payments(): Pay\Payments
     {
         return $this->pay ??= new Pay\Payments($this->db,$this->cfg,$this->gateway ?? new Pay\OffGateway(),$this->mall);

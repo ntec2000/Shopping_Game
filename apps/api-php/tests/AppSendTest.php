@@ -28,6 +28,17 @@ $link = function (App $a, int $n, string $mid) use ($me, $kkb) { $c = $me($a, $n
 $bal = fn ($x) => (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$x])['balance'];
 $credit = fn (string $u, int $p, string $src) => (new Ledger($db, $mk()))->credit($u, $p, '시험', $src);
 
+// 여러 계정 막기(couponguard): 본인 확인 안 한 까까바 회원은 잇지 못하고, 가입 30일 안 된 톡 계정과 다시 가입 여부를 모르는 계정은 보내지 못함
+$g = $app(['features' => ['apppoints' => 1, 'couponguard' => 1]]); $g->link->secret = $secret;
+[$gn, $gu] = $talk(); $gm = $member(); $gc = $me($g, $gn, 'POST', '/v1/link/code', []);
+$r = $kkb($g, '/v1/link/claim', ['code' => $gc[1]['code'], 'memberId' => $gm]); $check($r[0] === 403 && ($r[1]['code'] ?? '') === 'NOT_VERIFIED', '본인 확인 없는 회원은 잇지 못함 ' . json_encode($r));
+$r = $kkb($g, '/v1/link/claim', ['code' => $gc[1]['code'], 'memberId' => $gm, 'phoneVerified' => true]); $check($r[0] === 200, '본인 확인한 회원은 이음 ' . json_encode($r));
+$db->run('UPDATE kg_app_links SET confirmed_ms = ? WHERE user_id = ?', [$db->nowMs(), $gu]); $credit($gu, 5000, 'test:guard'); $gb = $bal($gu);
+$r = $me($g, $gn, 'POST', '/v1/points/app', ['vouchers' => 1]); $check($r[0] === 403 && ($r[1]['code'] ?? '') === 'TOO_NEW', '가입 30일 안 된 톡 계정은 못 보냄 ' . json_encode($r));
+$db->run('UPDATE kg_matrix_accounts SET created_at = NOW(3) - INTERVAL 31 DAY WHERE user_id = ?', [$gu]);
+$r = $me($g, $gn, 'POST', '/v1/points/app', ['vouchers' => 1]); $check($r[0] === 503, '다시 가입 여부를 묻지 못하면 보내지 않음 ' . json_encode($r));
+$check($bal($gu) === $gb, '막힌 동안 포인트는 그대로');
+
 [$n, $u] = $talk(); $mid = $member(); $a = $app();
 $check($me($app(['features' => ['apppoints' => 0]]), $n, 'POST', '/v1/points/app', ['vouchers' => 1])[0] === 403, '스위치가 꺼지면 새 보내기는 403');
 $check($me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 1])[0] === 409, '연결 전에는 보낼 수 없음(LINK_FIRST)');
@@ -126,5 +137,6 @@ $check(($link($a, $n4, $m3)[1]['code'] ?? '') === 'RELINK_WAIT', '탈퇴 뒤 새
 // 틀린 서명은 IP마다 30번, 맞은 요청 몫은 그대로
 for ($i = 0; $i < 30; $i++) $kkb($a, '/v1/link/points/pull', ['limit' => 1], null, null, str_repeat('y', 48));
 $last = $kkb($a, '/v1/link/points/pull', ['limit' => 1], null, null, str_repeat('y', 48)); $check($last[0] === 429, '틀린 서명 30번 뒤 그 IP는 429 ' . json_encode($last));
+
 echo "appsend: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
