@@ -1,8 +1,8 @@
 /** 프로필 홈: 배경, 사진, 이름, 상태, 디데이, 스티커, 음악, 효과를 한 화면에 보여 주고, 내 것이면 그 자리에서 꾸민다 */
 import './profile-home.css';
 import { fxLayer } from './fx-layer.ts';
-import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
-import { icChat, icClose, icon } from '../ui/icons.ts';
+import { h, raw, set, toast, tr, updating, withBusy } from '../ui/dom.ts';
+import { icChat, icClose, icon, icUser } from '../ui/icons.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { now as playing, play, songName, stop } from '../ui/music.ts';
@@ -84,13 +84,14 @@ const icPen = icon('M4 20h4L19 9l-4-4L4 16z', 'M14 6l4 4'), icBook = icon('M4 5h
 const act = (icon: string | (() => SVGElement), label: string, run: () => Promise<unknown> | void) => { const b = h('button', { type: 'button', onclick: () => void withBusy(b, async () => { try { await run(); } catch (e) { toast(message(e), 'err'); } }) }, h('span', { 'aria-hidden': 'true' }, typeof icon === 'string' ? icon : icon()), h('span', {}, label)); return b; };
 
 /** 그 사람의 전체 공개 스토리만 모아 본다. 들어가 있지 않으면 들어간다 */
-const icSpark = icon('M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z');
 /** 반짝이: 프로필 그림 만들기. 캐릭터는 기기 안에서 만들고, AI 그림·영상은 관리자가 켜기 전까지 준비 중 */
 const ART: Record<string, string> = { '얼굴 보정': '🪞', '내 사진 꾸미기': '🕶️', '아바타 만들기': '🧑', '그림 스타일 아바타': '🎨', '동물 캐릭터': '🐱' };
-function makeSheet(c: MatrixClient) {
-  const card = (title: string, sub: string, run?: () => void, art = run ? ART[title] ?? '🧸' : '✨') => h('button', { class: 'ph-make', type: 'button', disabled: !run, onclick: () => { m.close(); run?.(); } }, h('span', { class: 'ph-make__art', 'aria-hidden': 'true' }, art), h('b', {}, title), h('small', {}, sub));
+/** 아바타 만들기 화면을 바로 연다(마이·프로필 단추) */
+export const openAvatar = (c: MatrixClient) => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, (jpeg) => changePhoto(c, jpeg)));
+export function makeSheet(c: MatrixClient) {
+  const card = (title: string, sub: string, run?: () => void, art = run ? ART[title] ?? '🧸' : '✨') => h('button', { class: 'ph-make', type: 'button', onclick: () => { if (!run) return updating(); m.close(); run(); } }, h('span', { class: 'ph-make__art', 'aria-hidden': 'true' }, art), h('b', {}, title), h('small', {}, sub));
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '아바타 만들기·얼굴 보정'), h('p', { class: 'muted' }, '사진은 휴대폰 안에서만 다루고, 다 만든 그림만 프로필에 올라가요.'),
-    h('div', { class: 'ph-makes' }, card('얼굴 보정', '젊게·예쁘게·환하게', () => void import('./photo-beauty.ts').then((x) => x.openBeauty((jpeg) => changePhoto(c, jpeg)))), card('내 사진 꾸미기', '안경·모자·귀걸이·그림 효과', () => void import('./avatar-maker.ts').then((x) => x.openPhotoDecor((jpeg) => changePhoto(c, jpeg)))), card('아바타 만들기', '3D와 2D, 셀카로 닮게', () => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, (jpeg) => changePhoto(c, jpeg)))), card('그림 스타일 아바타', '다섯 가지 그림체에서 골라서', () => void import('./avatar-style.ts').then((x) => x.openStyleAvatar((jpeg) => changePhoto(c, jpeg)))), card('동물 캐릭터', '기기 안에서 바로', () => pickCharacter((jpeg) => changePhoto(c, jpeg))), card('AI 그림·영상', '준비 중이에요'))), { label: '프로필 꾸미기' });
+    h('div', { class: 'ph-makes' }, card('얼굴 보정', '젊게·예쁘게·환하게', () => void import('./photo-beauty.ts').then((x) => x.openBeauty((jpeg) => changePhoto(c, jpeg)))), card('내 사진 꾸미기', '안경·모자·귀걸이·그림 효과', () => void import('./avatar-maker.ts').then((x) => x.openPhotoDecor((jpeg) => changePhoto(c, jpeg)))), card('아바타 만들기', '3D와 2D, 셀카로 닮게', () => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, (jpeg) => changePhoto(c, jpeg)))), card('그림 스타일 아바타', '다섯 가지 그림체에서 골라서', () => void import('./avatar-style.ts').then((x) => x.openStyleAvatar((jpeg) => changePhoto(c, jpeg)))), card('동물 캐릭터', '기기 안에서 바로', () => pickCharacter((jpeg) => changePhoto(c, jpeg))), card('AI 그림·영상', '업데이트 중이에요'))), { label: '프로필 꾸미기' });
 }
 /** 준비된 배경 사진: CC0·퍼블릭 도메인만 (public/bg-photos/credits.json에 출처) */
 async function stockBg(pick: (b: Blob) => Promise<void>) {
@@ -146,12 +147,12 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
     if (star) star.onclick = () => { const on = star.getAttribute('aria-pressed') !== 'true'; void saveFriends(c, setFlag(friendsOf(c), id, 'fav', on)).then(() => { star.setAttribute('aria-pressed', String(on)); star.textContent = on ? '★' : '☆'; }, (e) => toast(message(e), 'err')); };
     fxOff(); const fx = fxLayer(l.fx); fxOff = fx.stop;
     set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
-      h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? iconBtn(icSpark, '프로필 꾸미기', () => makeSheet(c)) : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
+      h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? h('button', { class: 'ph-avatar-btn', type: 'button', onclick: () => makeSheet(c) }, icUser(), '아바타 만들기') : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
       h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
         mine ? null : idOf(c, id), mine || f ? null : together(c, id), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null,
         mine && !(l.bg && MXC.test(l.bg)) ? h('button', { class: 'ph-past', type: 'button', onclick: async () => { s.close(); await editHome(c, 'bg'); } }, '배경 사진 추가') : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
-        ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '편집', async () => { s.close(); await editHome(c); }), act(icBook, '새 글 올리기', () => openStory(c, id))]
+        ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '편집', async () => { s.close(); await editHome(c); }), act(icBook, '새 글 올리기', () => openStory(c, id)), act(icUser, '아바타 만들기', () => openAvatar(c))]
         : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), act(icBook, '스토리·1촌', go(() => openStory(c, id))), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])), peek(c, id));
   };
   draw({ name, avatar: face, status: '' });

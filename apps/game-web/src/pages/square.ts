@@ -19,7 +19,7 @@ export async function openFlea(c: MatrixClient) {
   const kids = [...(c.rooms.get(id)?.state.keys() ?? [])].filter((k) => k.startsWith('m.space.child|')).map((k) => k.slice(14));
   for (const k of kids) { const r = c.rooms.get(k); if (r && kindOf(r) === 'market') { if (r.invite !== false) await c.join(k).catch(() => {}); location.hash = `#/market-talk/${encodeURIComponent(k)}`; return; } }
   for (const k of kids) if (!c.rooms.get(k)) { await c.join(k).catch(() => {}); const r = c.rooms.get(k); if (r && kindOf(r) === 'market') { location.hash = `#/market-talk/${encodeURIComponent(k)}`; return; } }
-  toast('광장에 벼룩시장이 곧 열려요. 지금은 모임 장터를 이용해 주세요.'); location.hash = '#/market-talk';
+  toast('광장 벼룩시장은 업데이트 중이에요. 지금은 모임 장터를 이용해 주세요.'); location.hash = '#/market-talk';
 }
 export function fleaPage() {
   let started = false;

@@ -12,7 +12,7 @@ import type { Page } from '../ui/shell.ts';
 import { auctionTabs } from './bid.ts';
 import { showError } from './common.ts';
 
-const soon = () => h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '흥정 경매는 곧 열려요'), h('p', { class: 'muted' }, '서버 준비가 끝나면 여기서 바로 참가할 수 있어요.'));
+const soon = () => h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '흥정 경매는 업데이트 중이에요'), h('p', { class: 'muted' }, '서버 준비가 끝나면 여기서 바로 참가할 수 있어요.'));
 
 export function hagglePage(): Page {
   const body = h('div', {});

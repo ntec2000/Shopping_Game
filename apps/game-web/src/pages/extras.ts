@@ -93,7 +93,7 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
       h('p', { class: 'iv-code num', 'aria-label': `초대 코드 ${v.code.split('').join(' ')}` }, v.code),
       h('div', { class: 'cta-row' }, copy, share),
       v.open === false ? null : h('p', { class: 'muted' }, `친구가 내 코드를 넣으면 나와 친구 모두 ${fmtNum(v.points)}P를 받아요.`)),
-    v.open === false ? h('p', { class: 'muted' }, '초대 포인트는 아직 준비 중이에요. 링크를 보내 친구를 초대할 수는 있어요.') : sheet('iv-r', '친구 코드 넣기', null, input, go,
+    v.open === false ? h('p', { class: 'muted' }, '초대 포인트는 업데이트 중이에요. 링크를 보내 친구를 초대할 수는 있어요.') : sheet('iv-r', '친구 코드 넣기', null, input, go,
       h('p', { class: 'muted' }, '가입하고 30일 안에 한 번만 넣을 수 있어요. 내가 초대한 친구의 코드는 넣을 수 없어요.')),
     h('p', { class: 'notice' }, '함께 깎기(친구와 같이 할인)는 다음 업데이트 후보예요.'));
 });

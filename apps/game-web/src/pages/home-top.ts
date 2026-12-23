@@ -65,7 +65,7 @@ function lastDrawCard(): HTMLElement {
   const t = h('p', { class: 'x-card__t' }, '불러오는 중'), row = h('div', { class: 'x-row' }), k = h('p', { class: 'x-card__k' }, '지난 당첨번호');
   void api.lottoDraws().then((d) => {
     const r = [...d.draws].sort((a, b) => b[0] - a[0])[0];
-    if (!r) { t.textContent = tr('자료 준비 중'); return; }
+    if (!r) { t.textContent = tr('업데이트 중'); return; }
     k.textContent = tr(`지난 당첨번호 · ${r[0]}회${d.sample ? ' (예시)' : ''}`); t.textContent = tr(r[1] ? r[1] : '최근 회차');
     row.replaceChildren(...(r.slice(2, 8) as number[]).map((n) => xball(n, 'sm')), h('span', { class: 'lx-plus', 'aria-hidden': 'true' }, '+'), xball(r[8], 'sm'));
   }).catch(() => { t.textContent = tr('잠시 후 다시'); });
@@ -116,9 +116,10 @@ function shopTop(): HTMLElement {
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
   find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
   const dealsHead = h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more); dealsHead.hidden = grid.hidden = true;
-  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), find, storeGallery(), mallGallery(), ban, adVideoCard(), favCard(), h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
-    dealsHead, grid,
-    h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기'), h('a', { class: 'btn btn--ghost', href: '#/shop-center' }, '내 가게 알리기')),
+  // 순서: 내 가게 알리기(+게임 바로가기 하나) → 판매자 광고 → 인기 상품 → 동네 매장 → 쇼핑몰 → … → 게임은 맨 아래
+  const lead = h('div', { class: 'd-lead' }, h('a', { class: 'd-lead__main', href: '#/shop-center' }, icStore(), h('span', {}, h('b', {}, '내 가게 알리기'), h('small', {}, '사업자가 아니어도 누구나 무료로 올려요'))), routeOn('#/play') ? h('a', { class: 'd-lead__game', href: '#/play' }, icPlayBig(), h('b', {}, '게임')) : null);
+  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), find, lead, ban, dealsHead, grid, storeGallery(), mallGallery(), adVideoCard(), favCard(), h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
+    h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기')),
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
     picks([['#/live', '🔨', '실시간 경매', '15분마다 열려요'], ['#/game', '🛍️', '쇼핑게임', '흥정하고 깎아요'], ['#/auction2', '🎁', '이색 경매', '오늘의 경매품']]),
     h('div', { class: 'd-h' }, h('h2', {}, '쇼핑과 즐길거리'), h('a', { href: '#/menu' }, '전체 메뉴')), tiles(SHOP, '쇼핑 바로가기'),

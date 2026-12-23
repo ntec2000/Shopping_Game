@@ -52,6 +52,8 @@ export function fmtClock(ms: number): string {
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let toastTimer = 0;
+/** 아직 켜지지 않은 기능을 눌렀을 때: 막지 않고 한 가지 안내로 알린다 */
+export const updating = () => toast('업데이트 중이에요. 곧 쓸 수 있어요.');
 export function toast(message: string, tone: 'ok' | 'err' = 'ok') {
   let el = document.getElementById('toast');
   if (!el) {

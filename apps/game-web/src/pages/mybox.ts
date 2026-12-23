@@ -28,7 +28,7 @@ export function myboxPage(): Page {
   function bidSection(d: BidRooms | null) {
     const head = h('div', { class: 'sheet__head' }, h('h2', { id: 'mb-bid' }, '관심 경매'), h('a', { class: 'link', href: '#/bid' }, '입찰하러 가기'));
     const box = h('section', { class: 'sheet', 'aria-labelledby': 'mb-bid' }, head);
-    if (!d) { box.append(h('p', { class: 'muted' }, '실시간 입찰은 곧 열려요.')); return box; }
+    if (!d) { box.append(h('p', { class: 'muted' }, '실시간 입찰은 업데이트 중이에요.')); return box; }
     const mine = d.rooms.filter(isMine), now = Date.parse(d.now);
     if (!mine.length) { box.append(h('p', { class: 'muted' }, '입찰 화면에서 ♡를 누르면 여기에 모이고, 마감 1분 전과 내 1등이 밀렸을 때 알려 드려요.')); return box; }
     box.append(h('ul', { class: 'mybox__list' }, ...mine.map((r) => bidRow(r, now))));

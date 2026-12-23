@@ -18,7 +18,7 @@ export function emoticonsPage(): Page {
   const list = (sets: readonly EmoSet[]) => h('ul', { class: 'emo-list' }, ...sets.map((s) => h('li', {}, h('button', { type: 'button', onclick: () => detail(s) }, h('span', { class: 'emo-list__t' }, h('b', {}, s.name), h('small', {}, `${THEME[s.theme]} · ${cost(s)}`)), emoImg(s, 0), emoImg(s, 1), emoImg(s, 4)))));
   const draw = () => {
     set(tabs, ...(Object.keys(TABS) as Tab[]).filter((t) => t !== 'hot' || shop.popular.length).map((t) => h('button', { type: 'button', 'aria-pressed': String(t === tab), onclick: () => { tab = t; draw(); } }, TABS[t])));
-    const note = shop.on ? null : h('p', { class: 'muted' }, '지금은 무료 이모티콘만 쓸 수 있어요. 나머지는 준비하고 있어요.');
+    const note = shop.on ? null : h('p', { class: 'muted' }, '지금은 무료 이모티콘만 쓸 수 있어요. 나머지는 업데이트 중이에요.');
     if (tab !== 'home') { const sets = tab === 'hot' ? shop.popular.flatMap((id) => SETS.find((s) => s.id === id) ?? []) : tab === 'free' ? SETS.filter((s) => !s.price) : tab === 'mine' ? SETS.filter(has) : SETS.slice(0, 6); set(body, note, list(sets)); return; }
     const top = SETS[0]!, shown = SETS.filter((s) => !theme || s.theme === theme), hero = h('button', { type: 'button', class: 'emo-hero', onclick: () => detail(top) }, h('span', {}, h('small', {}, '새로 나왔어요'), h('b', {}, top.name)), emoImg(top, 1, true)); hero.style.setProperty('--tone', top.tone);
     set(body, hero, note, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '주제' }, ...(['', ...Object.keys(THEME)] as (Theme | '')[]).map((t) => h('button', { type: 'button', 'aria-pressed': String(t === theme), onclick: () => { theme = t; draw(); } }, t ? THEME[t] : '모두'))),

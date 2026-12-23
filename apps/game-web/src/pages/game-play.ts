@@ -155,7 +155,7 @@ export function gamePlayPage(auctionId: string): Page {
         // 서버가 같은 포인트 값을 알려 주지 않으면 구 서버라 할인권이 빠질 수 있어 막는다
         const stale = pts !== undefined && cfg.pointCost?.[k] !== pts;
         const b = h('button', { class: 'item', type: 'button', 'aria-pressed': String(used), disabled: used || stale },
-          h('b', {}, ITEM_LABEL[k][0]), h('small', {}, used ? state : stale ? '준비 중' : `${ITEM_LABEL[k][1]} · ${cost}`));
+          h('b', {}, ITEM_LABEL[k][0]), h('small', {}, used ? state : stale ? '업데이트 중' : `${ITEM_LABEL[k][1]} · ${cost}`));
         b.addEventListener('click', () => withBusy(b, async () => {
           if (stale) return;
           if (pts !== undefined && !confirm(`${ITEM_LABEL[k][0]}에 ${cost}를 써요. 계속할까요?`)) return;

@@ -42,7 +42,7 @@ export function prizePage(): Page {
     wheel?.dispose(); wheel = null;
     body.replaceChildren(loading(1));
     try { if (tab === 'wallet') await walletView(); else await wheelView(); }
-    catch (e) { const code = (e as { status?: number }).status; body.replaceChildren(code === 404 || code === 403 ? h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '경품 응모는 곧 열려요'), h('p', { class: 'muted' }, '매장 경품이 준비되면 여기서 무료로 응모할 수 있어요.')) : retryView(paint)); }
+    catch (e) { const code = (e as { status?: number }).status; body.replaceChildren(code === 404 || code === 403 ? h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '경품 응모는 업데이트 중이에요'), h('p', { class: 'muted' }, '매장 경품이 준비되면 여기서 무료로 응모할 수 있어요.')) : retryView(paint)); }
   }
 
   async function walletView() {

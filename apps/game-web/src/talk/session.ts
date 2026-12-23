@@ -8,7 +8,6 @@ import '../guard.css';
 import '../invite.css';
 import { h, set, toast, withBusy, locale, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { icBag, icChat, icGame, icSlip } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
 import { talkOnly } from '../ui/features.ts';
 import { heldInvite } from '../ui/access-gate.ts';
@@ -176,17 +175,16 @@ function loginForm(): HTMLElement {
   const btn = h('button', { class: 'btn btn--block', type: 'submit' }, '로그인');
   const keep = h('input', { type: 'checkbox', checked: keepOn(), onchange: () => setKeep(keep.checked) });
   const form = h('form', { class: 'sheet talk-login' },
-    h('img', { class: 'talk-login__logo', src: './kkakkaba-login-v2.svg', alt: '까까바톡' }), h('h2', {}, '까까바톡 로그인'),
+    // 한 화면에: 작은 로고 → 문구 한 줄 → 아이디·비밀번호·로그인 → 로그인 유지 → 간편 로그인(한 줄) → 도움말·약관은 그 아래
+    h('img', { class: 'talk-login__logo', src: './kkakkaba-login-v2.svg', alt: '까까바톡' }), h('h2', { class: 'sr-only' }, '까까바톡 로그인'),
     heldInvite() ? h('p', { class: 'talk-care' }, '초대를 받으셨어요. 로그인하면 이어서 안내해 드려요.') : null,
-    kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '친구랑 이야기하고, 놀면서 포인트를 모아요.'),
-    talkOnly() ? null : loginLines(),
-    talkOnly() ? null : h('ul', { class: 'talk-login__four', 'aria-hidden': 'true' }, ...([[icChat, '톡'], [icBag, '쇼핑'], [icGame, '게임'], [icSlip, '예약']] as const).map(([ic, t]) => h('li', {}, ic(), h('span', {}, t)))),
-    h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
+    kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : null,
+    kicked || talkOnly() ? null : loginLines(),
+    // 처음 온 사람(초대 링크)은 간편 로그인으로 가입한다: 그때만 아이디 칸을 간편 로그인 아래에 접어 두어 까까바 쇼핑몰 계정을 넣지 않게 한다
+    ...(heldInvite() ? [] : [h('div', { class: 'talk-login__id' }, h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn)]),
+    h('label', { class: 'talk-keep', title: tr('여럿이 쓰는 기기에서는 꺼 주세요.') }, keep, '로그인 유지', h('small', {}, '여럿이 쓰는 기기에서는 끄기')),
     socialLoginPreview(insideApp(), heldInvite()),
-    // 처음 온 사람(초대 링크)은 간편 로그인으로 가입한다. 아이디 칸은 접어 두어 까까바 쇼핑몰 계정을 넣지 않게 한다
-    h('details', { class: 'talk-login__id', open: !heldInvite() || lastLogin() === 'id' }, h('summary', {}, heldInvite() ? '이미 까까바톡 아이디가 있어요' : '또는 아이디로 로그인'),
-      h('p', { class: 'muted' }, '까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.'),
-      h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn));
+    heldInvite() ? h('details', { class: 'talk-login__id', open: lastLogin() === 'id' }, h('summary', {}, '이미 까까바톡 아이디가 있어요'), h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn) : null);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
@@ -200,7 +198,7 @@ function loginForm(): HTMLElement {
     });
   });
   const safely = (s: Session) => { if (safeTransport(location.protocol, location.hostname)) enter(s); };
-  form.append(h('p', { class: 'muted' }, '한 계정은 한 기기에서만 써요. 여기서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: loginHelp }, '로그인이 안 되나요?'), actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })),
+  form.append(h('p', { class: 'muted' }, '까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 한 계정은 한 기기에서만 써요. 여기서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: loginHelp }, '로그인이 안 되나요?'), actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })),
     actBtn('언어/Language', 'btn--ghost btn--block', async () => (await import('./lang-ui.ts')).openLang()), legalLinks());
   const box = h('div', {}, form);
   let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }

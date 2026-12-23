@@ -87,7 +87,7 @@ export function liveChips(): HTMLElement {
     if (!f || !f.weather) return;
     const w = f.weather;
     box.replaceChildren(
-      w ? chip(w.sky, `${w.city} · 지금`, `${Math.round(w.temp)}° ${w.text}`) : chip('sun', '날씨', '준비 중'),
+      w ? chip(w.sky, `${w.city} · 지금`, `${Math.round(w.temp)}° ${w.text}`) : chip('sun', '날씨', '업데이트 중'),
       w?.pm10 != null ? chip('air', '미세먼지', `${w.pm10Grade ?? ''} ${w.pm10}㎍`.trim()) : chip('air', '미세먼지', '-'),
       clockChip());
     box.hidden = false;

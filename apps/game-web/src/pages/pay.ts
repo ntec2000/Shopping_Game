@@ -20,7 +20,7 @@ async function open(o: PayOrder, info: PayInfo): Promise<PayOrder | null> {
 }
 /** 어디서나 부르는 결제. 금액과 이름은 서버가 정한 것을 보여 준다. 결제를 마치면 done */
 export async function payFor(kind: PayKind, ref = '', amount?: number, done: () => void = () => {}) {
-  const info = await payInfo(); if (!canPay(info)) throw new KitError('invalid', '앱 결제는 아직 준비하고 있어요.');
+  const info = await payInfo(); if (!canPay(info)) throw new KitError('invalid', '앱 결제는 업데이트 중이에요. 곧 쓸 수 있어요.');
   const o = await api.raw<PayOrder>('POST', '/v1/pay/orders', { kind, ref, ...(amount !== undefined && { amount }) }), ok = h('input', { type: 'checkbox' });
   const m = openModal(h('div', { class: 'club' }, h('h2', {}, '결제하기'), h('dl', { class: 'sh-dl' }, ...([['종류', PAY_KIND[o.kind]], ['내용', raw(o.title)], ['결제할 돈', h('b', {}, fmtWon(o.amount))]] as const).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
     h('p', { class: 'muted' }, kind === 'membership' ? '한 달 동안 쓰고 저절로 다시 결제되지 않아요. 충전 포인트를 쓰지 않은 만큼 돌려받을 수 있어요.' : kind === 'adcharge' ? '가게 광고에만 쓰는 돈이에요. 쓰지 않은 만큼 돌려받을 수 있어요.' : '이용하기 전에 취소하면 모두 돌려받아요. 물건을 파는 사람은 가게예요.'),
@@ -46,7 +46,7 @@ export function payPage(back = '', token = ''): Page {
     const i = await payInfo(), m = i.membership;
     set(top, h('section', { class: 'sh-deal' }, h('div', { class: 'sh-deal__h' }, h('h2', {}, '월정액 회원'), h('b', {}, `${fmtWon(m.price)} (부가세 포함)`)),
       h('ul', {}, h('li', {}, `${m.points.toLocaleString()}P를 충전해 드려요. 쇼핑에서만 쓰고, 경매나 게임에는 쓸 수 없어요.`), h('li', {}, `낙찰한 상품을 정가에서 ${offRate(m.payPermille.member)}% 깎아 드려요. 월정액이 아니면 ${offRate(m.payPermille.normal)}%예요.`)),
-      m.active && m.until ? h('p', {}, `${new Date(m.until).toLocaleDateString(locale())}까지 이용할 수 있어요.`) : canPay(i) ? action('월정액 시작하기', () => payFor('membership', '', undefined, () => void load().catch(() => {})), 'btn--primary') : h('p', { class: 'muted' }, '앱 결제는 아직 준비하고 있어요.'),
+      m.active && m.until ? h('p', {}, `${new Date(m.until).toLocaleDateString(locale())}까지 이용할 수 있어요.`) : canPay(i) ? action('월정액 시작하기', () => payFor('membership', '', undefined, () => void load().catch(() => {})), 'btn--primary') : h('p', { class: 'muted' }, '앱 결제는 업데이트 중이에요. 곧 쓸 수 있어요.'),
       i.charged ? h('p', {}, '남은 충전 포인트 ', h('b', {}, `${i.charged.toLocaleString()}P`)) : null));
     await page(true);
   };

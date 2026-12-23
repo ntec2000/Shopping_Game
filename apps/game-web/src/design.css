@@ -569,3 +569,13 @@ html.kd .bd-moment summary { min-height: 44px; padding: 0 2px; border-radius: 0;
 .sg-card b { font-size: .9375rem; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .sg-card small { color: var(--ink-3); font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sg-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 12px; }
 @media (min-width: 720px) { .sg-grid { grid-template-columns: repeat(3, 1fr); } .sg-grid--3 { grid-template-columns: repeat(4, 1fr); } }
+/* 홈 맨 위: 내 가게 알리기(넓게, 검정 바탕 연두 글자)와 게임 바로가기(작게) */
+.d-lead { display: flex; gap: 8px; margin: 8px 0 12px; }
+.d-lead a { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-radius: 14px; text-decoration: none; }
+.d-lead__main { flex: 1; background: var(--ink); color: var(--lime); } .d-lead__main span { display: flex; flex-direction: column; gap: 2px; } .d-lead__main b { font-size: 1.0625rem; font-weight: 700; } .d-lead__main small { color: var(--surface); font-size: .8125rem; }
+.d-lead__game { flex-direction: column; justify-content: center; gap: 2px; min-width: 64px; background: var(--surface-2); color: var(--ink); font-size: .8125rem; } .d-lead__game b { font-weight: 600; }
+.d-lead svg { width: 24px; height: 24px; flex: none; } .d-lead a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* 프로필 위 '아바타 만들기': 그림만으로는 뜻을 몰라 글자를 함께 */
+.ph-avatar-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--lime); color: var(--ink); font: inherit; font-weight: 700; font-size: .875rem; cursor: pointer; }
+.ph-avatar-btn svg { width: 18px; height: 18px; } .ph-avatar-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.d-avatar { width: 100%; border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; }

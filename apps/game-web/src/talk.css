@@ -371,3 +371,14 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .talk-social__last { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: .6875rem; font-weight: 700; }
 .talk-help { border-bottom: 1px solid var(--line); } .talk-help > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; } .talk-help p { margin: 0 0 10px; color: var(--ink-2); }
 .talk-room.is-kb { position: fixed; left: 0; right: 0; z-index: 40; width: 100%; } /* 자판이 떠 있는 동안 보이는 화면에만 맞춘다 */
+/* 로그인 한 화면: 로고 작게, 칸 사이 좁게, 간편 로그인 세 단추는 한 줄. 누르는 칸은 44px 이상 */
+.talk-login { padding-top: 12px; }
+.talk-login__logo { width: auto; max-width: 160px; height: clamp(56px, 11dvh, 96px); margin-bottom: 4px; }
+.talk-login__id { display: grid; gap: 8px; margin: 8px 0 0; text-align: start; } .talk-login__id .field { margin: 0; } .talk-login__id .btn { margin-top: 4px; min-height: 48px; }
+.talk-keep { min-height: 44px; font-weight: 600; flex-wrap: wrap; row-gap: 0; } .talk-keep small { flex-basis: 100%; color: var(--ink-3); font-weight: 400; font-size: .8125rem; }
+.talk-social { margin-top: 4px; } .talk-social h3 { margin: 4px 0 8px; font-size: .875rem; color: var(--ink-3); font-weight: 600; }
+.talk-social__stack { grid-template-columns: repeat(3, 1fr); gap: 8px; } .talk-social__button { min-height: 48px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.talk-social__button .talk-social__icon { position: static; } .talk-social__name { white-space: nowrap; }
+.talk-social__note { margin: 8px 0 0; color: var(--ink-3); font-size: .8125rem; } .talk-social [role=status]:empty { display: none; }
+@media (max-height: 700px) { .talk-login__logo { height: 52px; } .talk-login .k-lines, .talk-login .talk-line { margin-block: 2px; } }
+html.kd .talk-social .talk-social__stack { grid-template-columns: repeat(3, minmax(0, 1fr)); } html.kd .talk-social .talk-social__button { padding-inline: 6px; min-width: 0; }
