@@ -19,7 +19,8 @@ final class Config
         'invite' => ['points' => 500, 'max' => 30],
         // 게임 포인트: 날마다 게임마다 min~max 사이에서 새로 정하고, 오늘의 게임 count개는 max
         'todayGames' => ['min' => 3, 'max' => 30, 'count' => 3],
-        'talk' => ['msgPoints' => 1],
+        // returnUrl·returnSecret: 같은 PC talk-api에 '다시 가입한 계정인지' 묻는다(features.returncheck). 비밀값은 서버 설정 파일에만
+        'talk' => ['msgPoints' => 1, 'returnUrl' => 'http://127.0.0.1/talk-api/returning.php', 'returnSecret' => ''],
         // 활동 하나마다(좋아요·댓글·1촌 등). hot: 날마다 두 배가 되는 활동 수
         'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'play'=>3,'sing'=>3,'walk'=>5,'sleep'=>5,'hot'=>0],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
         // 활동마다 하루 받을 수 있는 횟수(관리자가 바꿈): 작은 활동 20번·10P 5번·큰 것 1번, 놀이 5·노래 3·걷기 4·잠 1
@@ -71,7 +72,7 @@ final class Config
         'rateLimitPerMinute' => 120,
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
         'bid' => ['winPoints'=>300],
-        'features' => ['welcome'=>0,'talkinvite'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+        'features' => ['welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'shoporders' => 0, 'shopmall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
     ];

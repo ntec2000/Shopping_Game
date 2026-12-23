@@ -25,7 +25,17 @@ final class Extras
     /** @var callable(string,mixed):bool 매장 QR 확인 (features.stampQr가 꺼져 있으면 늘 true) */
     public $stampQr;
 
-    public function __construct(private readonly Db $db, private readonly Ledger $ledger, private readonly ?Config $cfg = null) {}
+    /** @param ?\Closure(string): ?bool $isBack 톡 계정이 탈퇴 기록으로 다시 가입했는지(null = 지금 알 수 없음) */
+    public function __construct(private readonly Db $db, private readonly Ledger $ledger, private readonly ?Config $cfg = null, private readonly ?\Closure $isBack = null) {}
+
+    /** 다시 가입한 계정이면 true. returncheck가 꺼져 있거나 톡 계정이 아니면 false. 물어보지 못하면 나중에 다시 하게 막는다 */
+    private function returning(string $uid): bool
+    {
+        if ((int) ($this->cfg?->get('features.returncheck') ?? 0) !== 1 || !$this->isBack) return false;
+        $mx = $this->db->one('SELECT matrix_user_id FROM kg_matrix_accounts WHERE user_id = ?', [$uid])['matrix_user_id'] ?? null;
+        if ($mx === null) return false;
+        return ($this->isBack)((string) $mx) ?? throw new ApiError(503, 'TRY_LATER', '지금은 확인하지 못했어요. 잠시 뒤에 다시 받을 수 있어요');
+    }
     private function invitePoints(): int { return max(0, min(100000, (int) ($this->cfg?->get('invite.points') ?? self::INVITE_POINTS))); }
     private function inviteMax(): int { return max(0, min(1000, (int) ($this->cfg?->get('invite.max') ?? self::INVITE_MAX))); }
 
@@ -118,6 +128,7 @@ final class Extras
         $since = (string) ($this->cfg?->get('welcome.since') ?? '');
         $new = preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $since) === 1 && (bool) $this->db->one('SELECT 1 FROM kg_accounts a WHERE a.user_id = ? AND a.created_at >= ? AND a.created_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY AND EXISTS (SELECT 1 FROM kg_matrix_accounts m WHERE m.user_id = a.user_id)', [$uid, $since]);
         if (!$take || $got || !$new || $pts === 0) return ['points' => $pts, 'got' => $got, 'credited' => 0];
+        if ($this->returning($uid)) return ['points' => $pts, 'got' => false, 'credited' => 0, 'back' => true];
         $c = $this->db->tx(fn () => $this->ledger->credit($uid, $pts, '가입 환영 포인트', 'welcome:1'));
         return ['points' => $pts, 'got' => true, 'credited' => $c];
     }
@@ -142,9 +153,11 @@ final class Extras
         if (!$from) throw ApiError::notFound('없는 초대 코드예요');
         $inviter = $from['user_id'];
         if ($inviter === $uid) throw ApiError::badRequest('SELF_INVITE', '내 코드는 넣을 수 없어요');
-        if ($this->db->one('SELECT 1 FROM kg_invites WHERE inviter_id = ? AND invitee_id = ?', [$uid, $inviter])) throw ApiError::conflict('MUTUAL_INVITE', '내가 초대한 친구의 코드는 넣을 수 없어요');
+        if ($this->returning($uid)) throw ApiError::conflict('RETURNING', '다시 가입한 계정은 초대 포인트를 받을 수 없어요');
         return $this->db->tx(function () use ($uid, $inviter) {
-            $this->ledger->lockWallet($inviter);
+            // 두 지갑을 늘 같은 순서로 잠근다(서로 기다리다 막히지 않게). 잠근 뒤에 서로 초대를 확인해야 동시에 넣어도 한쪽만 된다
+            $pair = [$uid, $inviter]; sort($pair, SORT_STRING); foreach ($pair as $w) $this->ledger->lockWallet($w);
+            if ($this->db->one('SELECT 1 FROM kg_invites WHERE inviter_id = ? AND invitee_id = ?', [$uid, $inviter])) throw ApiError::conflict('MUTUAL_INVITE', '내가 초대한 친구의 코드는 넣을 수 없어요');
             if ((int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$inviter])['n'] ?? 0) >= $this->inviteMax()) throw ApiError::conflict('INVITE_FULL', '이 코드는 초대 인원이 다 찼어요');
             if ($this->db->run('INSERT IGNORE INTO kg_invites (invitee_id, inviter_id) VALUES (?, ?)', [$uid, $inviter])->rowCount() === 0) throw ApiError::conflict('ALREADY_REDEEMED', '초대 코드는 한 번만 넣을 수 있어요');
             $this->ledger->credit($inviter, $this->invitePoints(), '친구 초대 보상', "invite:$uid");

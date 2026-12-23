@@ -11,6 +11,12 @@ use Kkb\Services\{Extras, Mall, PointsPolicy, Stores};
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
 $mk = function (array $over = []) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, $over)); return $c; };
+if (($argv[1] ?? '') === '--race') { // 동시 시험: 한 사람이 코드 하나를 넣는다. 출발 시각을 맞춘다
+    $c = $mk(['features' => ['talkinvite' => 1]]); $e = new Extras($db, new Ledger($db, $c), $c);
+    while (microtime(true) < (float) $argv[4]) usleep(500);
+    try { $e->redeem($argv[2], $argv[3]); echo 'OK'; } catch (ApiError $x) { echo $x->codeName; }
+    exit(0);
+}
 $cfg = $mk(['welcome' => ['since' => gmdate('Y-m-d H:i:s', time() - 3600)], 'features' => ['talkinvite' => 1]]); $ledger = new Ledger($db, $cfg); $ex = new Extras($db, $ledger, $cfg);
 $pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
 $code = function (callable $f) { try { $f(); return 'OK'; } catch (ApiError $e) { return $e->codeName; } };
@@ -44,6 +50,21 @@ try {
     $check($code(fn () => $ex2->redeem($old, $ex2->invite($c3)['code'])) === 'TOO_LATE', '가입 30일 뒤에는 못 넣음');
     $capped = new Ledger($db, $mk(['daily' => ['caps' => ['invite' => 100], 'total' => 100]]));
     $check($capped->credit($c3, 700, '초대', 'invite:t1') === 700, '초대 포인트는 하루 한도에 잘리지 않음');
+    // 다시 가입한 계정(talk-api가 back이라고 답함)은 환영·초대 포인트 없음, 물어보지 못하면 나중에
+    $rc = $mk(['welcome' => ['since' => gmdate('Y-m-d H:i:s', time() - 3600)], 'features' => ['talkinvite' => 1, 'returncheck' => 1]]);
+    $backEx = new Extras($db, $ledger, $rc, fn (string $mx) => true); $downEx = new Extras($db, $ledger, $rc, fn (string $mx) => null);
+    $r1 = $user(); $r2 = $user(); $r3 = $user();
+    $check($backEx->welcome($r1, true)['credited'] === 0 && ($backEx->welcome($r1, false)['got'] === false), '다시 가입한 계정은 환영 포인트 없음');
+    $check($code(fn () => $backEx->redeem($r1, $backEx->invite($r2)['code'])) === 'RETURNING', '다시 가입한 계정은 초대 포인트 없음');
+    $check($code(fn () => $downEx->welcome($r3, true)) === 'TRY_LATER' && $ex->welcome($r3, false)['got'] === false, '물어보지 못하면 주지 않고 나중에 다시');
+    $check((new Extras($db, $ledger, $rc, fn (string $mx) => false))->welcome($r3, true)['credited'] === 1000, '처음 가입한 계정은 그대로 받음');
+    // 두 사람이 동시에 서로의 코드를 넣어도 한 쪽만 된다(8쌍)
+    $race = new Extras($db, $ledger, $mk(['features' => ['talkinvite' => 1]])); $pairs = []; $kids = []; $go = microtime(true) + 1.5;
+    for ($i = 0; $i < 8; $i++) { $x = $user(); $y = $user(); $pairs[] = [$x, $y];
+        foreach ([[$x, $race->invite($y)['code']], [$y, $race->invite($x)['code']]] as [$who, $cd]) { $pr = proc_open([PHP_BINARY, __FILE__, '--race', $who, $cd, (string) $go], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp); fclose($pp[0]); $kids[] = [$pr, $pp]; } }
+    foreach ($kids as [$pr, $pp]) { stream_get_contents($pp[1]); $err = stream_get_contents($pp[2]); fclose($pp[1]); fclose($pp[2]); proc_close($pr); if ($err !== '') echo $err; }
+    $both = 0; foreach ($pairs as [$x, $y]) $both += (int) $db->one('SELECT COUNT(*) n FROM kg_invites WHERE (invitee_id = ? AND inviter_id = ?) OR (invitee_id = ? AND inviter_id = ?)', [$x, $y, $y, $x])['n'] === 2 ? 1 : 0;
+    $check($both === 0, '동시에 서로 초대해도 한 쪽만 된다');
     // 광고 포인트는 활동 한도와 따로
     $small = new Ledger($db, $mk(['daily' => ['caps' => ['activity' => 50, 'ctxad' => 100]]]));
     $check($small->credit($c3, 50, '활동', 'activity:t1') === 50 && $small->credit($c3, 10, '활동', 'activity:t2') === 0, '활동 하루 한도');

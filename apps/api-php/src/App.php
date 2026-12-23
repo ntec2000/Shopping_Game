@@ -114,7 +114,15 @@ final class App
         $this->admin->news = $this->news;
         $this->farm = new Farm($db, $ledger);
         $this->raffle = new Raffle($db, $ledger);
-        $this->extras = new Extras($db, $ledger, $cfg);
+        $this->extras = new Extras($db, $ledger, $cfg, function (string $mx) use ($cfg): ?bool { // 같은 PC talk-api에 묻는다. 못 물으면 null
+            $secret = (string) $cfg->get('talk.returnSecret'); if (strlen($secret) < 32 || !function_exists('curl_init')) return null;
+            $ch = curl_init((string) $cfg->get('talk.returnUrl'));
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode(['user' => $mx]), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Authorization: Bearer $secret"]]);
+            $out = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+            $back = $code === 200 && is_string($out) ? (json_decode($out, true)['back'] ?? null) : null;
+            return is_bool($back) ? $back : null;
+        });
         $this->social = new Social($db, $ledger);
         $this->contextCards = new Services\ContextCards($db, $cfg);
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
