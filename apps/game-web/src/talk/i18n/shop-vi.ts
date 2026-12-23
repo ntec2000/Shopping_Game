@@ -11354,6 +11354,8 @@ export const shopVi: Record<string, string> = {
   "핑크": "Hồng",
   "말린 장미": "Hồng khô",
   "눈 밑 밝게": "Làm sáng bọng mắt",
+  "쇼핑 로그인은 비밀번호를 바꾼 뒤라 이미 모두 끊겨 있어요.": "Vì vừa đổi mật khẩu nên mọi đăng nhập mua sắm đã bị ngắt.",
+  "서버 설정에 켠 시각(tempPass.since, 예: '2026-12-24 09:00')이 없어요. 켠 시각을 적은 뒤 24시간이 지나야 만들 수 있어요.": "Cài đặt máy chủ chưa có giờ bật (tempPass.since, vd: '2026-12-24 09:00'). Có thể tạo sau 24 giờ kể từ giờ đó.",
   "배경 색 {n}": "Màu nền {n}",
   "작가 미상": "Không rõ tác giả",
   "아직 올린 전체 공개 스토리가 없어요.": "Chưa có tin công khai nào.",

@@ -8,7 +8,7 @@ $check = function (bool $ok, string $n) use (&$fail, &$pass) { if ($ok) $pass++;
 $dir = sys_get_temp_dir() . '/talk-tp-' . bin2hex(random_bytes(4)); mkdir($dir, 0700, true);
 $id = fn (string $n) => "@$n:talk.test";
 file_put_contents("$dir/handles.json", json_encode(['boss' => ['u' => null, 'k' => hash('sha256', $id('boss')), 'at' => 1]]));
-$cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'serverName' => 'talk.test', 'dir' => $dir, 'rateDir' => "$dir/rate", 'adminToken' => 'admin-token-xyz', 'tempPass' => ['on' => true, 'waitIfDevices' => true]];
+$cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'serverName' => 'talk.test', 'dir' => $dir, 'rateDir' => "$dir/rate", 'adminToken' => 'admin-token-xyz', 'tempPass' => ['on' => true, 'since' => time() - 90000, 'waitIfDevices' => true]]; // 켠 지 하루가 지난 서버
 $resets = []; $seen = ['minsu' => 0, 'jiyu' => 0]; $users = ['minsu' => [], 'jiyu' => [], 'kakao1' => ['external_ids' => [['auth_provider' => 'oidc-kakao', 'external_id' => '1']]], 'sys' => ['user_type' => 'support'], 'gone' => ['deactivated' => true], 'boss' => [], 'minjun' => []];
 $http = function (string $m, string $url, string $tok, ?array $d = null) use (&$resets, &$seen, &$users, $id) {
     if (str_ends_with($url, '/whoami')) return str_starts_with($tok, 'token-of-') ? [200, ['user_id' => $id(substr($tok, 9))]] : [401, null];
@@ -19,7 +19,7 @@ $http = function (string $m, string $url, string $tok, ?array $d = null) use (&$
     return [200, []];
 };
 $now = 1_800_000_000; $key = '';
-file_put_contents("$dir/temp-pass.json", json_encode(['users' => [], 'made' => [], 'changed' => [], 'checked' => [], 'onSince' => $now - 90000])); // 켠 지 하루가 지난 서버
+file_put_contents("$dir/temp-pass.json", json_encode(['users' => [], 'made' => [], 'changed' => [], 'checked' => []]));
 (new Admins($cfg, $http))->setOwner('boss', $now);
 $adm = function (array $q, string $who = 'boss', array $c = []) use ($cfg, $http, &$now) { $now += 1; return (new Admins($c + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode($q), '10.0.0.9', $now); };
 $use = function (array $q, string $ip = '10.0.0.7', array $c = []) use ($cfg, $http, &$now) { return TempPass::gate($c + $cfg, 'POST', ['origin' => 'https://talk.test'], json_encode(['do' => 'use'] + $q), $ip, $now, $http, static fn () => null); };
@@ -126,6 +126,7 @@ $check(($r[1]['code'] ?? '') === 'NEED_TWO_STEP', '2단계 인증을 끈 총관�
 // 재점검 고침
 $f = "$dir/temp-pass-changed.json";
 $check(is_file($f) && isset(TempPass::changedMap($dir)[$id('minsu')]), '바뀐 시각은 작은 파일에 따로');
+$check(file_get_contents($f) === file_get_contents("$f.bak"), '.bak은 본 파일과 늘 같은 내용(본 파일이 깨져도 마지막 회원이 빠지지 않음)');
 file_put_contents($f, '{broken'); $check(isset(TempPass::changedMap($dir)[$id('minsu')]), '본 파일이 깨지면 .bak을 읽음');
 file_put_contents("$f.bak", '{broken'); $thrown = false; try { TempPass::changedMap($dir); } catch (RuntimeException) { $thrown = true; } $check($thrown, '둘 다 깨지면 막음(지우기만 해서 옛 쿠키가 살아나지 않게)');
 file_put_contents($f, json_encode([$id('minsu') => 1])); file_put_contents("$f.bak", json_encode([$id('minsu') => 1]));
@@ -139,7 +140,11 @@ TempPass::gate($cfg, 'POST', ['origin' => 'https://talk.test'], json_encode(['do
 $check(!isset(TempPass::changedMap($dir)[$id('u2')]), '확실히 안 바뀌었으면 바뀐 시각을 지움');
 $users['u3'] = []; $seen['u3'] = $now; $now += 86400; $seen['u3'] = $now; $issue('u3'); $now += 86400; $issue('u3'); $now += 700;
 $r = $issue('u3'); $check($r[0] === 200 && isset($r[1]['code']), '번호를 안 넣고 10분이 지나도 다시 기다리지 않음');
-$dir3 = $dir . '/warm'; mkdir($dir3, 0700); $check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::opts($cfg), $now)[0] === 'warming', '켠 뒤 24시간은 만들지 않음');
+$dir3 = $dir . '/warm'; mkdir($dir3, 0700); $warm = $cfg; $warm['tempPass']['since'] = $now - 3600;
+$check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::opts($warm), $now)[0] === 'warming', '켠 시각부터 24시간은 만들지 않음(처음 누른 때가 아니라)');
+$warm['tempPass']['since'] = ''; $check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::opts($warm), $now)[0] === 'nosince', '켠 시각이 없으면 막음');
+$warm['tempPass']['since'] = (new DateTimeImmutable('@' . ($now + 7200)))->setTimezone(new DateTimeZone('Asia/Seoul'))->format('Y-m-d H:i'); $check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::opts($warm), $now)[0] === 'nosince', '켠 시각이 앞날이면 막음');
+$check(TempPass::opts(['tempPass' => ['since' => '2026-12-24 09:00']])['since'] === 1798070400, '한국 시각 글로 적어도 읽음');
 
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? rmdir((string) $f) : unlink((string) $f);
 rmdir($dir);

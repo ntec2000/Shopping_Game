@@ -41,7 +41,8 @@ return [
     'returning' => ['on' => false, 'days' => 365, 'secret' => ''],
     // 관리자 임시 번호 (temp-pass.php, 관리 화면). 처음에는 꺼 둔다. 켜기는 총관리자가 2단계 인증을 켜고 72시간 지난 뒤, 서버 PC에서만
     // waitIfDevices: 회원 기기가 최근 30일 안에 쓰였으면 24시간 기다린 뒤 만든다. social 'refuse': 간편 로그인 회원에게는 만들지 않고 그쪽으로 안내
-    'tempPass' => ['on' => false, 'waitIfDevices' => true, 'social' => 'refuse', 'perDay' => 5],
+    // since: on을 true로 바꾼 한국 시각('YYYY-MM-DD HH:MM'). 이 시각부터 24시간 뒤에 만들 수 있다. 껐다 켜면 since도 다시 적는다. 없으면 만들기를 막는다
+    'tempPass' => ['on' => false, 'since' => '', 'waitIfDevices' => true, 'social' => 'refuse', 'perDay' => 5],
     // true면 2단계 인증을 켜지 않은 관리자는 관리 화면(2단계 인증 켜기)만 본다. 모든 관리자가 켠 것을 확인한 뒤 켠다
     'requireTwoStep' => false,
 ];

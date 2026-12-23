@@ -11354,6 +11354,8 @@ export const shopFil: Record<string, string> = {
   "핑크": "Pink",
   "말린 장미": "Dried rose",
   "눈 밑 밝게": "Paliwanagin sa ilalim ng mata",
+  "쇼핑 로그인은 비밀번호를 바꾼 뒤라 이미 모두 끊겨 있어요.": "Dahil kapapalit lang ng password, naputol na lahat ng shopping sign-in.",
+  "서버 설정에 켠 시각(tempPass.since, 예: '2026-12-24 09:00')이 없어요. 켠 시각을 적은 뒤 24시간이 지나야 만들 수 있어요.": "Walang oras ng pag-on sa server settings (tempPass.since, hal. '2026-12-24 09:00'). Makakagawa 24 oras pagkatapos nito.",
   "배경 색 {n}": "Kulay ng background {n}",
   "작가 미상": "Di-kilalang artist",
   "아직 올린 전체 공개 스토리가 없어요.": "Wala pang public story.",

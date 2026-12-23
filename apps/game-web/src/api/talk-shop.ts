@@ -48,9 +48,10 @@ export function leaveShop(): void {
 
 /** 톡에서 다른 기기를 모두 로그아웃하거나 비밀번호를 바꾸면 다른 기기의 쇼핑 로그인도 끊는다. 이 기기는 다음 쇼핑 요청 때 톡 로그인으로 저절로 다시 붙는다 */
 /** 끊은 것을 쇼핑 서버가 확인해 줬을 때만 true. 이 기기가 쇼핑에 이어져 있지 않으면 톡 로그인으로 먼저 이은 뒤 끊는다 */
-export async function dropShopOthers(s: Session): Promise<boolean> {
+/** true 끊음, false 확인 못 함, 'quiet' 비밀번호를 바꾼 뒤 한 시간이라 쇼핑 로그인이 이미 모두 막혀 있음 */
+export async function dropShopOthers(s: Session): Promise<boolean | 'quiet'> {
   if (import.meta.env.VITE_API_MODE !== 'http' || shopGate.closed) return true; // 쇼핑 서버가 없으면 끊을 쿠키도 없다
   const base = import.meta.env.VITE_API_BASE.replace(/\/$/, '');
   const cut = async () => { const r = await fetch(`${base}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Matrix-User': s.userId }, body: '{"all":true}' }); /* 이 휴대폰에 남은 다른 톡 계정의 쇼핑 쿠키를 끊지 않게 */ return r.status === 409 ? null : r.ok && (await r.json()).cut === true; };
-  try { const first = await cut(); if (first !== null) return first; await connectShop(base, s); return (await cut()) === true; } catch { return false; }
+  try { const first = await cut(); if (first !== null) return first; await connectShop(base, s); return (await cut()) === true; } catch (e) { return e instanceof ApiFailure && e.code === 'TALK_PASSWORD_CHANGED' ? 'quiet' : false; }
 }

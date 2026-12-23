@@ -155,6 +155,7 @@ final class Admins
         $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-' . $r, $user));
         return match ($r) {
             'code' => [200, ['code' => $code, 'expires' => $now + TempPass::TTL, 'left' => TempPass::left($dir, $o, $now)]],
+            'nosince' => [409, self::err('NO_SINCE', "서버 설정에 켠 시각(tempPass.since, 예: '2026-12-24 09:00')이 없어요. 켠 시각을 적은 뒤 24시간이 지나야 만들 수 있어요.")],
             'warming' => [409, self::err('WARMING', '임시 번호를 켠 뒤 24시간이 지나야 만들 수 있어요. 그동안 회원 앱이 알림을 받을 준비를 해요.')],
             'wait' => [202, ['waitUntil' => $until]],
             'cancelled' => [409, self::err('CANCELLED', '회원이 \'내가 한 게 아니에요\'를 눌렀어요. 24시간 동안 만들 수 없어요.')],

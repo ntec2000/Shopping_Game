@@ -15,3 +15,11 @@ if (!$ok("$f.bak")) { fwrite(STDERR, "앞 판(.bak)도 읽을 수 없어요. 쇼
 if (is_file($f) && !rename($f, $f . '.broken-' . date('Ymd-His'))) { fwrite(STDERR, "깨진 파일을 옮기지 못했어요.\n"); exit(4); }
 if (!copy("$f.bak", $f)) { fwrite(STDERR, "되살리지 못했어요.\n"); exit(5); }
 echo "앞 판으로 되살렸어요. 깨진 파일은 .broken-날짜 이름으로 남겨 두었어요.\n";
+// temp-pass.log의 'used' 줄과 맞춰 본다: 바꾼 시각이 빠졌거나 더 이른 회원은 옛 쿠키가 다시 통한다
+$map = json_decode((string) file_get_contents($f), true); $miss = [];
+foreach (is_file("$dir/temp-pass.log") ? file("$dir/temp-pass.log", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [] as $l) {
+    $r = json_decode($l, true); if (($r['do'] ?? '') !== 'used' || !is_string($r['user'] ?? null)) continue;
+    if (($map[$r['user']] ?? 0) < (int) $r['at']) $miss[$r['user']] = (int) $r['at'];
+}
+if ($miss) { fwrite(STDERR, "기록과 맞지 않는 회원이 있어요. 아래 줄을 temp-pass-changed.json과 .bak에 같은 값으로 넣어 주세요(쇼핑이 그 시각 전 쿠키를 받지 않게):\n"); foreach ($miss as $u => $at) fwrite(STDERR, json_encode([$u => $at], JSON_UNESCAPED_UNICODE) . "\n"); exit(6); }
+echo "기록(temp-pass.log)의 'used' 회원이 모두 들어 있어요.\n";

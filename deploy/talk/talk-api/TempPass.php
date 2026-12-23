@@ -17,11 +17,18 @@ final class TempPass
     /** 실패 답은 모두 이 시간(ms)에 맞춘다: 없는 아이디, 번호 없음, 틀림, 지남이 시간으로 갈리지 않게 */
     private const FLOOR_MS = 400;
 
-    /** @return array{on:bool, waitIfDevices:bool, social:string, perDay:int} */
+    /** since: 켠 시각(유닉스 초 또는 'YYYY-MM-DD HH:MM' 한국 시간). 없으면 만들기를 막는다 @return array{on:bool, waitIfDevices:bool, social:string, perDay:int, since:?int} */
     public static function opts(array $cfg): array
     {
         $o = is_array($cfg['tempPass'] ?? null) ? $cfg['tempPass'] : [];
-        return ['on' => ($o['on'] ?? false) === true, 'waitIfDevices' => ($o['waitIfDevices'] ?? true) !== false, 'social' => ($o['social'] ?? 'refuse') === 'allow' ? 'allow' : 'refuse', 'perDay' => max(1, min(20, (int) ($o['perDay'] ?? 5)))];
+        return ['on' => ($o['on'] ?? false) === true, 'waitIfDevices' => ($o['waitIfDevices'] ?? true) !== false, 'social' => ($o['social'] ?? 'refuse') === 'allow' ? 'allow' : 'refuse', 'perDay' => max(1, min(20, (int) ($o['perDay'] ?? 5))), 'since' => self::since($o['since'] ?? null)];
+    }
+    private static function since(mixed $v): ?int
+    {
+        if (is_int($v) && $v > 1_600_000_000) return $v;
+        if (!is_string($v) || !preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d$/', $v)) return null;
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $v, new DateTimeZone('Asia/Seoul'));
+        return $d === false ? null : $d->getTimestamp();
     }
 
     /** 새 비밀번호 규칙: 10자 이상, 숫자와 소문자를 함께. 톡 서버 규칙과 상관없이 여기서 직접 본다 */
@@ -62,7 +69,9 @@ final class TempPass
         self::edit($dir, function (array $x) use ($dir, $user, $by, $how, $needWait, $opts, $now, &$out) {
             $day = intdiv($now + 32400, 86400); // 한국 시간 하루
             $made = array_values(array_filter($x['made'], fn ($r) => $r['day'] === $day));
-            $x['onSince'] ??= $now; if ($now - $x['onSince'] < self::WAIT) { $out = ['warming', null, $x['onSince'] + self::WAIT]; return $x; } // 켠 뒤 하루: 앱이 꺼짐을 하루 기억하므로 그동안은 알림을 못 볼 수 있다
+            // 켠 시각(설정의 tempPass.since)부터 하루: 앱이 꺼짐을 하루 기억하므로 그동안은 알림을 못 볼 수 있다. 시각이 없거나 앞날이면 막는다
+            $since = $opts['since'] ?? null; if ($since === null || $since > $now) { $out = ['nosince', null, null]; return $x; }
+            if ($now - $since < self::WAIT) { $out = ['warming', null, $since + self::WAIT]; return $x; } // 켠 뒤 하루: 앱이 꺼짐을 하루 기억하므로 그동안은 알림을 못 볼 수 있다
             $chk = $x['checked'][$user] ?? null; // 6: 같은 관리자가 30분 안에 이름·번호를 맞춰 본 결과가 '맞음'이어야 한다
             if (($chk['by'] ?? '') !== $by || ($chk['at'] ?? 0) < $now - self::CHECKED) { $out = ['unchecked', null, null]; return $x; }
             if (count($made) >= $opts['perDay']) return $x; // 2: 요청(기다림 시작)도 하루 수에 든다
@@ -209,7 +218,7 @@ final class TempPass
         $day = intdiv($now + 32400, 86400); $x = self::edit($dir, fn (array $a) => $a);
         return max(0, $opts['perDay'] - count(array_filter($x['made'], fn ($r) => $r['day'] === $day)));
     }
-    /** 쇼핑이 읽는 '바뀐 시각' 작은 파일. 쓸 때마다 앞 판을 .bak으로 남기고, 본 파일이 깨지면 .bak을 읽는다. 둘 다 깨지면 예외(쇼핑은 막는다) @return array<string,int> */
+    /** 쇼핑이 읽는 '바뀐 시각' 작은 파일. 쓸 때마다 같은 내용을 .bak에도 쓰고, 본 파일이 깨지면 .bak을 읽는다. 둘 다 깨지면 예외(쇼핑은 막는다) @return array<string,int> */
     public static function changedMap(string $dir): array
     {
         $f = "$dir/temp-pass-changed.json";
@@ -222,9 +231,9 @@ final class TempPass
         $f = "$dir/temp-pass-changed.json"; $lock = fopen("$f.lock", 'c'); if ($lock === false || !flock($lock, LOCK_EX)) throw new RuntimeException('STORAGE');
         try {
             $x = self::changedMap($dir); if ($at === null) unset($x[$user]); else $x[$user] = $at;
-            if (is_file($f) && is_array(json_decode((string) file_get_contents($f), true)) && !copy($f, "$f.bak")) throw new RuntimeException('STORAGE');
-            $tmp = "$f.tmp"; $s = json_encode($x, JSON_THROW_ON_ERROR);
-            if (file_put_contents($tmp, $s) !== strlen($s) || !rename($tmp, $f)) throw new RuntimeException('STORAGE');
+            // 본 파일과 .bak을 같은 내용으로 둘 다 새로 쓴다(.bak이 한 판 옛것이면 본 파일이 깨질 때 마지막 회원의 옛 쿠키가 되살아난다)
+            $s = json_encode($x, JSON_THROW_ON_ERROR);
+            foreach ([$f, "$f.bak"] as $p) { $tmp = "$p.tmp"; if (file_put_contents($tmp, $s) !== strlen($s) || !rename($tmp, $p)) throw new RuntimeException('STORAGE'); }
         } finally { flock($lock, LOCK_UN); fclose($lock); }
     }
     /** 6: 총관리자가 이름·번호를 맞춰 본 결과. 맞음만 30분 남긴다 */
