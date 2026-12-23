@@ -106,6 +106,8 @@ final class Stats
     }
     public static function age(int $years): string { return $years >= 60 ? '60+' : ($years < 20 ? '10' : (string) (intdiv($years, 10) * 10)); }
 
+    /** 오늘 처음이면 참(광고 대상 사람 수 세기). 날마다 바뀌는 소금 값만 남고 이틀 안에 지워진다 */
+    public function firstToday(string $uid, string $what): bool { return $this->first(Db::kstDay($this->db->nowMs()), $uid, substr(hash('sha256', "adt|$what", true), 0, 16)); }
     private function first(string $span, string $uid, string $key): bool
     {
         return $this->db->run('INSERT IGNORE INTO kg_stat_seen (span, who, k) VALUES (?, ?, ?)', [$span, $this->who($span, $uid), $key])->rowCount() === 1;

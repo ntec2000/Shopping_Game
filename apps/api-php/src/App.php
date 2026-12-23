@@ -317,7 +317,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/mall/ads/reach'=>'adtarget','/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -414,6 +414,8 @@ final class App
             ['POST','#^/v1/mall/ads/agency/([a-f0-9]{32})/cancel$#D',fn($u,$k,$a)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->cancel($u,$a)],
             ['GET','#^/v1/mall/review/ad-agency$#D',fn($u)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->open($u)],
             ['POST','#^/v1/mall/review/ad-agency/([a-f0-9]{32})$#D',fn($u,$k,$a)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->move($u,$a,$body())],
+            ['GET','#^/v1/mall/ads/reach$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->reach($u,$req->query)],
+            ['GET','#^/v1/ads/mine$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->mine($u)],
             ['GET','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->board($u,$req->query['month']??null)],
             ['POST','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->book($u,$body())],
             ['POST','#^/v1/mall/ads/slots/([a-f0-9]{32})/cancel$#D',fn($u,$k,$a)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->cancel($u,$a)],
