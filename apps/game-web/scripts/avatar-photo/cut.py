@@ -140,7 +140,44 @@ UR = [33, 246, 161, 160, 159, 158, 157, 173, 133]
 UL = [263, 466, 388, 387, 386, 385, 384, 398, 362]
 DR = [33, 7, 163, 144, 145, 153, 154, 155, 133]
 DL = [263, 249, 390, 373, 374, 380, 381, 382, 362]
-OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]
+OVAL = [
+    10,
+    338,
+    297,
+    332,
+    284,
+    251,
+    389,
+    356,
+    454,
+    323,
+    361,
+    288,
+    397,
+    365,
+    379,
+    378,
+    400,
+    377,
+    152,
+    148,
+    176,
+    149,
+    150,
+    136,
+    172,
+    58,
+    132,
+    93,
+    234,
+    127,
+    162,
+    21,
+    54,
+    103,
+    67,
+    109,
+]
 
 
 def under(rgb, a, jaw):
@@ -232,6 +269,28 @@ def layer(n, g):
     return warp(im, frame(LM[n])), r
 
 
+def solid(a, p):
+    """모자처럼 단단한 것: 매끈한 배경을 2차 면으로 맞춰 빼고 남은 가장 큰 덩어리"""
+    y, x = np.mgrid[:S, :S] / S - 0.5
+    A = np.stack([np.ones_like(x), x, y, x * x, y * y, x * y], -1)
+    w = (er((p[..., 0] > 0.9).astype(np.uint8), 12) > 0) & (y < 0.1)
+    f = a.astype(np.float32)
+    for _ in range(3):
+        bg = A @ np.linalg.lstsq(A[w], f[w], rcond=None)[0]
+        d = np.abs(f - bg).max(-1)
+        w &= d < 9
+    k = np.clip((cv2.GaussianBlur(d.astype(np.float32), (0, 0), 0.8) - 9) / 12, 0, 1)
+    n, c, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx((k > 0.4).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)))
+    big = (c == 1 + st[1:, 4].argmax()).astype(np.uint8)
+    full = np.zeros_like(big)
+    cv2.drawContours(full, cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, 1, -1)
+    # 배경과 색이 비슷해 이가 빠진 가장자리를 메운다
+    pad = cv2.copyMakeBorder(full, 60, 60, 60, 60, cv2.BORDER_CONSTANT)
+    full = er(dl(pad, 40), 40)[60:-60, 60:-60]
+    full = (cv2.GaussianBlur(full.astype(np.float32), (0, 0), 3) > 0.5).astype(np.uint8)
+    return np.maximum(k * dl(big, 2), er(full, 1)).astype(np.float32), bg
+
+
 for g in REF:
     for kind, cnt in (('h', 14), ('t', 4)):
         for i in range(1, cnt + 1):
@@ -251,10 +310,27 @@ for g in REF:
             al = np.clip((hi * 0.93 - L(a)) / np.maximum(hi * 0.93 - np.minimum(lo, 60), 25), 0, 1)
             s = np.clip((soft(a, h, 5) - 0.15) / 0.6, 0, 1)
             m = np.where(core > 0, 1, np.where(near > 0, np.minimum(1, np.maximum(s * (0.35 if kind == 'h' else 1), al * np.clip(s * 3 + 0.25, 0, 1))), 0)).astype(np.float32)
+            if kind == 't':
+                fg, bg = solid(a, p)
+                up = np.clip((r['f']['brow'] + 60 - y) / 30, 0, 1)  # 눈썹 위쪽은 모자, 아래는 머리카락
+                face = np.clip(soft(a, skin.astype(np.float32), 3) * 2 - 0.5, 0, 1)
+                ear = dl((face > 0.3).astype(np.uint8), 5) * (y > r['f']['brow'] - 14) * (np.abs(x - r['f']['mid']) > HALF - 4)
+                hat = fg * (1 - face) * (1 - cv2.GaussianBlur(ear.astype(np.float32), (0, 0), 1))
+                m = m * (1 - up) + hat * up
             m = cv2.GaussianBlur(m, (0, 0), 0.6)
             q = np.clip(m, 0.15, 1)[..., None]
-            B = cv2.dilate(a, np.ones((15, 15))).astype(np.float32)
+            B = cv2.dilate(a, np.ones((15, 15))).astype(np.float32) if kind == 'h' else np.where((y < r['f']['brow'] + 45)[..., None], bg, cv2.dilate(a, np.ones((15, 15))))
             col = np.where(m[..., None] > 0.97, a, np.clip((a - (1 - q) * B) / q, 0, 255))
+            if kind == 't':  # 모자 아래로 내려온 검은 머리 가장자리에 남은 밝은 배경
+                low = np.clip((y - r['f']['brow'] - 70) / 30, 0, 1)
+                m = m * (1 - low * np.clip((L(col) - 90) / 60, 0, 1)).astype(np.float32)
+            # 그림 위 끝에서 잘린 머리는 납작해 보이므로 둥글게 깎는다
+            row = np.nonzero((m > 0.5).any(1))[0][0]
+            on = np.nonzero(m[row + 2] > 0.5)[0]
+            wide = np.nonzero(m[row + 22] > 0.5)[0]
+            if on.size and on[-1] - on[0] > 60:
+                c, w = (wide[0] + wide[-1]) / 2, (wide[-1] - wide[0]) / 2 + 2
+                m = m * np.clip((y - row - 20 * np.minimum(1, ((x - c) / w) ** 2) + 0.5) / 1.5, 0, 1).astype(np.float32)
             save(f'{OUT}/{g}{kind}{i}.webp', col, m)
     for i in range(0, 9):
         if i and not ap(f'{g}c{i}'):
@@ -275,8 +351,18 @@ for g in REF:
         key *= cv2.GaussianBlur(dl(ok[cc].astype(np.uint8), 2).astype(np.float32), (0, 0), 1)
         s = np.maximum(np.clip((soft(a, 1 - p[..., 0], 5) - 0.25) / 0.5, 0, 1), key)
         al = np.maximum(
-            np.maximum(cl, key * (1 - np.clip(soft(a, (p[..., 1] * (y < CHIN + 4) + p[..., 2] + p[..., 3]).astype(np.float32), 4) * 3 - 1, 0, 1))) * (y > CHIN - 24), s * fade
+            np.maximum(cl, key * (1 - np.clip(soft(a, (p[..., 1] * (y < CHIN + 4) + p[..., 2] + p[..., 3]).astype(np.float32), 4) * 3 - 1, 0, 1)))
+            * np.where(y > CHIN - 24, 1, np.clip((y - (CHIN - 84)) / 14, 0, 1) * (cl > 0.05)),
+            s * fade,
         )
+        # 깃 바로 안쪽의 목 살을 조금 붙여 목이 가는 얼굴에서도 틈이 보이지 않게
+        inner = (
+            cv2.GaussianBlur(dl((cl > 0.5).astype(np.uint8), 10).astype(np.float32), (0, 0), 3)
+            * np.clip(soft(a, p[..., 2].astype(np.float32), 3) * 2 - 0.4, 0, 1)
+            * np.clip((y - (CHIN - 84)) / 14, 0, 1)
+        )
+        al = np.maximum(al, inner)
+        s = np.maximum(s, inner)
         sk = np.clip(1 - cl, 0, 1)[..., None]
         q = a[(p[..., 2] > 0.8) & (y > CHIN + 30) & (y < CHIN + 90)]
         gg = r['gn']

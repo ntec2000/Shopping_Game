@@ -156,7 +156,7 @@ export function openAvatarStudio(done: Done, minor = false) {
   // ── 틀
   const tabs = h('div', { class: 'av__tabs', role: 'tablist', 'aria-label': '바꿀 곳' }), kinds = (['3D', '2D', '실사'] as const).map((k) => h('button', { type: 'button', 'data-k': k, onclick: () => { if (now() === k) return; if (k === '3D' && !solid) return toast('이 기기에서는 3D가 열리지 않아 2D로 보여 드려요.', 'err'); me.photo = k === '실사'; if (k !== '실사') me.flat = k === '2D'; saveMine(me); show(); } }, k));
   const show = () => {
-    const list = me.photo ? STEPS : me.flat ? FLAT : TABS; if (!list.includes(tab)) tab = '인물'; if (still2()) motion = 'calm'; kinds.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === now()))); flat.hidden = !still2() || me.photo; photo.hidden = !me.photo; if (st) st.renderer.domElement.hidden = still2(); wait.hidden = still2() || !!st?.avatar;
+    const list = me.photo ? STEPS : me.flat ? FLAT : TABS; if (!list.includes(tab)) tab = '인물'; if (still2()) motion = 'calm'; kinds.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === now()))); photo.classList.toggle('is-low', tab === '옷'); flat.hidden = !still2() || me.photo; photo.hidden = !me.photo; if (st) st.renderer.domElement.hidden = still2(); wait.hidden = still2() || !!st?.avatar;
     set(tabs, ...list.map((t) => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === tab), onclick: () => { if (tab === t) return; tab = t; if (t !== '몸짓') motion = 'calm'; show(); panel.scrollTop = 0; } }, t); return b; }));
     tabs.querySelector<HTMLElement>('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); draw(); if (!still2()) void start();
   };

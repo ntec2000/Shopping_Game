@@ -18,6 +18,7 @@ html.kd .av { display: grid; grid-template: auto 42dvh auto minmax(0, 1fr) auto 
 .av__3d, .av__flat { grid-area: 1 / 1; height: 42dvh; width: auto; aspect-ratio: 1; }
 .av__3d { cursor: grab; }
 .av__photo { width: 100%; object-fit: cover; object-position: top; } /* 낮은 화면에서도 옷이 옆에서 잘리지 않게 폭에 맞춘다 */
+.av__photo.is-low { object-position: bottom; } /* 옷을 고를 때는 아래쪽을 보여 준다 */
 .av__wait { grid-area: 1 / 1; place-self: center; margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--surface); font-size: .9375rem; }
 .av__tools { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 8px; }
 .av__tools .av__ic { background: var(--surface); }
