@@ -12,7 +12,7 @@ export function pickSong(cur: string | undefined, done: (id: string | null) => v
   const all = Object.entries(SONGS).map(([id, s]) => ({ id, n: s.n, cat: s.cat, sub: `${s.by} · ${licName(s)}`, src: s.src }));
   const cats = ['즐겨찾기', ...new Set(all.map((x) => x.cat))];
   let cat = cats[1]!, fav = favs();
-  const q = h('input', { class: 'inp', type: 'search', placeholder: '곡 이름이나 만든 사람', 'aria-label': '음악 찾기' }), tabs = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '분류' }), list = h('ul', { class: 'song-list' });
+  const q = h('input', { class: 'inp', type: 'search', placeholder: '곡 이름이나 만든 사람', 'aria-label': '음악 찾기' }), tabs = h('div', { class: 'k-chips song-cats', role: 'radiogroup', 'aria-label': '분류' }), list = h('ul', { class: 'song-list' });
   const draw = () => {
     const v = q.value.trim().toLowerCase();
     set(tabs, ...cats.map((c) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(c === cat && !v), onclick: () => { cat = c; q.value = ''; draw(); } }, c)));

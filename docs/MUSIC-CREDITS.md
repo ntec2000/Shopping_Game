@@ -1,4 +1,4 @@
-# 음악 출처 (126곡)
+# 음악 출처 (154곡)
 
 - 앱에 넣은 음악은 퍼블릭 도메인·CC0·CC BY만입니다. 비상업(NC)·변경 금지(ND)·동일 조건(SA)·출처 불명·AI로 만든 곡 표시가 있는 것은 뺐습니다.
 - 모든 곡은 앞 90초 안팎으로 자르고 소리 크기를 맞추고 AAC로 바꿨습니다(CC BY의 '변경 표시').
@@ -6,7 +6,7 @@
 - 뺀 곳: Pixabay·Mixkit(음악만 따로 다시 나눠 주는 것 금지), 유튜브 오디오 보관함(유튜브 밖 조건 미확인), 공유마당 직접 내려받기(자동 접속 차단).
 - 옛 노래(1929~1938년)는 우리나라에서 노래와 녹음 권리가 끝난 것으로 공유마당·위키미디어에 올라온 녹음입니다. 해외에서는 녹음 권리가 남아 있을 수 있습니다.
 
-갈래: 팝송 8, 재즈 11, 라틴·보사노바 11, 댄스·전자음악 13, 힙합·펑크 12, 록 10, 세계 음악 13, 크리스마스 9, 클래식 13, 피아노 3, 잔잔한 음악 13, 신나는 음악 10
+갈래: 팝송 19, 가요·트로트 5, 국악 11, 재즈 11, 라틴·보사노바 11, 댄스·전자음악 13, 힙합·펑크 12, 록 10, 세계 음악 13, 크리스마스 9, 클래식 14, 피아노 3, 잔잔한 음악 13, 신나는 음악 10
 
 | 갈래 | 제목 | 만든 사람 | 라이선스 | 원본 | 받은 날 |
 |---|---|---|---|---|---|
@@ -18,6 +18,33 @@
 | 팝송 | Sense | SackJo22 feat. Ben Blohowiak, Haskel Joseph | CC BY 4.0 | [원본](https://ccmixter.org/files/SackJo22/69016) | 2026-12-23 |
 | 팝송 | It's Deep | SackJo22 feat. Ivan Chew | CC BY 3.0 | [원본](https://ccmixter.org/files/SackJo22/69490) | 2026-12-23 |
 | 팝송 | Simple Hello | Pitx feat. jennymayhem | CC BY 3.0 | [원본](https://ccmixter.org/files/Pitx/54129) | 2026-12-23 |
+| 팝송 | Orbit | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_25_-_Orbit.ogg) | 2026-12-23 |
+| 팝송 | Airplane Mode | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_21_-_Airplane_Mode.ogg) | 2026-12-23 |
+| 팝송 | California Lullabye | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_01_-_California_Lullabye.ogg) | 2026-12-23 |
+| 팝송 | Evolution | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_09_-_Evolution.ogg) | 2026-12-23 |
+| 팝송 | Knock | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_03_-_Knock.ogg) | 2026-12-23 |
+| 팝송 | Perfect | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_09_-_Perfect.ogg) | 2026-12-23 |
+| 팝송 | Bloom | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_17_-_Bloom.ogg) | 2026-12-23 |
+| 팝송 | Show Me | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_27_-_Show_Me.ogg) | 2026-12-23 |
+| 팝송 | The Nest | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_11_-_The_Nest.ogg) | 2026-12-23 |
+| 팝송 | She Lost Her Wings | Josh Woodward (joshwoodward.com) | CC BY 4.0 | [원본](https://www.joshwoodward.com/) · [파일](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_07_-_She_Lost_Her_Wings.ogg) | 2026-12-23 |
+| 팝송 | I Won't Fall In Love | Jens East feat. MaryLinn | CC BY 4.0 | [원본](https://commons.wikimedia.org/wiki/File:Jens_East_-_01_-_I_Wont_Fall_In_Love_feat_MaryLinn.ogg) | 2026-12-23 |
+| 가요·트로트 | 오빠는 풍각쟁이 (1938) | 박향림 (작사 박영호, 작곡 김송규) | 퍼블릭 도메인 | [원본](https://commons.wikimedia.org/wiki/File:Park_Hyang-rim_-_Oppaneun_punggakjaeng-i.ogg) | 2026-12-23 |
+| 가요·트로트 | 전화일기 (1938) | 박향림·김해송 (작사 박영호, 작곡 김송규) | 퍼블릭 도메인 | [원본](https://commons.wikimedia.org/wiki/File:Bak_Hyang_Rim_Kim_Hae_Song_jeonhwa_ilgi.ogg) | 2026-12-23 |
+| 가요·트로트 | 청춘계급 (1938) | 김해송 (작사 박영호, 작곡 김송규) | 퍼블릭 도메인 | [원본](https://commons.wikimedia.org/wiki/File:Kim_Hae-Song%2C_Cheong-chun-gye-geup.ogg) | 2026-12-23 |
+| 가요·트로트 | 세기말의 노래 (1932) | 이경설 (작사 박영호, 작곡 김탄포) | 퍼블릭 도메인 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=9017391) · [파일](https://commons.wikimedia.org/wiki/File:%EC%84%B8%EA%B8%B0%EB%A7%90%EC%9D%98_%EB%85%B8%EB%9E%98.ogg) | 2026-12-23 |
+| 가요·트로트 | 아리랑 응원가 | 윤도현 (한국저작권위원회) | CC BY 4.0 | [원본](https://commons.wikimedia.org/wiki/File:2021_%EC%95%84%EB%A6%AC%EB%9E%91_%EC%9D%91%EC%9B%90%EA%B0%80_%EC%9C%A4%EB%8F%84%ED%98%84_%EA%B0%80%EC%B0%BD_%EC%9D%8C%EC%9B%90.flac) | 2026-12-23 |
+| 국악 | 자진사랑가 (1929) | 이화중선 (판소리 춘향가) | 퍼블릭 도메인 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=9035308) · [파일](https://commons.wikimedia.org/wiki/File:%EC%9D%B4%ED%99%94%EC%A4%91%EC%84%A0_-_%EC%9E%90%EC%A7%84%EC%82%AC%EB%9E%91%EA%B0%80.ogg) | 2026-12-23 |
+| 국악 | 진국명산 (1934) | 송만갑 (단가) | 퍼블릭 도메인 | [원본](https://commons.wikimedia.org/wiki/File:Song_Mangab_-_Jingukmyeongsan.ogg) | 2026-12-23 |
+| 국악 | 군사설움타령 (1934) | 임방울 (판소리 적벽가) | 퍼블릭 도메인 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=9035572) · [파일](https://commons.wikimedia.org/wiki/File:%EC%9E%84%EB%B0%A9%EC%9A%B8_-_%EA%B5%B0%EC%82%AC%EC%84%A4%EC%9B%80%ED%83%80%EB%A0%B9.ogg) | 2026-12-23 |
+| 국악 | 진도아리랑 | 한국저작권위원회 (공유마당) | CC BY 4.0 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13263061) · [파일](https://commons.wikimedia.org/wiki/File:Jindo_Arirang.wav) | 2026-12-23 |
+| 국악 | 도라지타령 | 한국저작권위원회 (공유마당) | CC BY 4.0 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13263045) · [파일](https://commons.wikimedia.org/wiki/File:Doraji_Taryeong.wav) | 2026-12-23 |
+| 국악 | 구아리랑 | 한국저작권위원회 (공유마당) | CC BY 4.0 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13263031) · [파일](https://commons.wikimedia.org/wiki/File:Old_Arirang.wav) | 2026-12-23 |
+| 국악 | 강원도아리랑 | 한국저작권위원회 (공유마당) | CC BY 4.0 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13263024) · [파일](https://commons.wikimedia.org/wiki/File:Gangwondo_Arirang.wav) | 2026-12-23 |
+| 국악 | 군밤타령 | 한국저작권위원회 (공유마당) | CC BY 4.0 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13263034) · [파일](https://commons.wikimedia.org/wiki/File:Gunbam_Taryeong.wav) | 2026-12-23 |
+| 국악 | 강강술래 | 한국저작권위원회 (공유마당) | CC BY 4.0 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13263021) · [파일](https://commons.wikimedia.org/wiki/File:Ganggangsullae.wav) | 2026-12-23 |
+| 국악 | 동대문놀이 | 한국저작권위원회 (공유마당) | CC BY 4.0 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13262901) · [파일](https://commons.wikimedia.org/wiki/File:Dongdaemun_nori.wav) | 2026-12-23 |
+| 국악 | 창부타령 | 부른 사람 미상 | 퍼블릭 도메인 | [원본](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=9035190) · [파일](https://commons.wikimedia.org/wiki/File:Changbu_Taryeong.wav) | 2026-12-23 |
 | 재즈 | Vibing Over Venus | Kevin MacLeod (incompetech.com) | CC BY 4.0 | [원본](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300005) | 2026-12-23 |
 | 재즈 | Space Jazz | Kevin MacLeod (incompetech.com) | CC BY 4.0 | [원본](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100030) | 2026-12-23 |
 | 재즈 | Study And Relax | Kevin MacLeod (incompetech.com) | CC BY 4.0 | [원본](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900030) | 2026-12-23 |
@@ -110,6 +137,7 @@
 | 클래식 | 쇼팽 발라드 1번 | Musopen | CC0 | [원본](https://archive.org/details/musopen-chopin) | 2026-12-22 |
 | 클래식 | 쇼팽 영웅 폴로네즈 | Musopen | CC0 | [원본](https://archive.org/details/musopen-chopin) | 2026-12-22 |
 | 클래식 | 쇼팽 이별의 왈츠 | Luke Faulkner (Musopen) | 퍼블릭 도메인 | [원본](https://archive.org/details/MusopenChopinWaltzOp69no1) | 2026-12-22 |
+| 클래식 | 애수의 조선 (1931) | 홍난파 (작곡·바이올린) | 퍼블릭 도메인 | [원본](https://commons.wikimedia.org/wiki/File:The_Sorrow_of_Korea.ogg) | 2026-12-23 |
 | 피아노 | Gymnopedie No 1 | Kevin MacLeod (incompetech.com) | CC BY 4.0 | [원본](https://incompetech.com/music/royalty-free/music.html) | 2026-12-22 |
 | 피아노 | Meditation Impromptu 01 | Kevin MacLeod (incompetech.com) | CC BY 4.0 | [원본](https://incompetech.com/music/royalty-free/music.html) | 2026-12-22 |
 | 피아노 | Forest Dreams (Stjørdal Winter Mix) | Fex feat. Doxent Zsigmond | CC BY 3.0 | [원본](https://ccmixter.org/files/Fex/61925) | 2026-12-23 |
