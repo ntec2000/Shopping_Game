@@ -196,7 +196,12 @@ final class App
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/logout' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) {
                 // {all:true}: 톡에서 다른 기기를 모두 로그아웃하거나 비밀번호를 바꿨을 때, 다른 기기의 쇼핑 쿠키도 끊는다(이 기기는 톡 로그인으로 다시 받는다)
-                if (($req->json()['all'] ?? false) === true) { try { $u = $this->auth->userId($req); $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ? AND token_version > 0', [$u]); } catch (\Kkb\Http\ApiError) {} }
+                if (($req->json()['all'] ?? false) === true) {
+                    // 톡 계정에 이어진 쇼핑 계정을 알아야 끊을 수 있다. 손님 쿠키뿐이거나 못 찾으면 성공으로 답하지 않는다
+                    try { $u = $this->auth->linkedTalkUserId($req); } catch (\Kkb\Http\ApiError) { return [409, ['code' => 'NOT_LINKED', 'message' => '쇼핑 로그인을 확인하지 못했어요']]; }
+                    $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ? AND token_version > 0', [$u]);
+                    return [200, ['ok' => true, 'cut' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
+                }
                 return [200, ['ok' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
             }
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인

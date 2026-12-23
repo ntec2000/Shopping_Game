@@ -8,6 +8,7 @@ use Kkb\Http\ApiError;
 /** Only the local Synapse admin endpoint may receive the server credential. */
 final class TalkAccountGate
 {
+    private const QUIET = 3600;
     private array $allowed = [];
 
     /** @param ?\Closure(string):int $changedAt 관리자 임시 번호로 톡 비밀번호가 바뀐 시각(톡 서버 talk-handles/temp-pass.json), 없으면 0 */
@@ -18,7 +19,9 @@ final class TalkAccountGate
         $changed = static function (string $id) use ($configPath): int {
             $cfg = is_readable($configPath) ? require $configPath : [];
             $f = rtrim((string) ($cfg['handleDir'] ?? dirname($configPath) . '/talk-handles'), '/\\') . '/temp-pass.json';
+            if (!file_exists($f)) return 0;
             $x = is_readable($f) ? json_decode((string) file_get_contents($f), true) : null;
+            if (!is_array($x)) throw new \RuntimeException('temp-pass'); // 깨졌거나 못 읽으면 옛 쿠키를 받아 주지 않는다
             return (int) ($x['changed'][$id] ?? 0);
         };
         return new self(static function (string $id) use ($configPath): ?array {
@@ -41,11 +44,12 @@ final class TalkAccountGate
     }
 
     /** @param ?int $issuedAt 쿠키를 만든 시각. 그 뒤에 관리자 도움으로 톡 비밀번호가 바뀌었으면 쿠키를 받지 않는다(톡에서 다시 로그인하면 새 쿠키) */
-    public function check(string $id, ?int $issuedAt = null): void
+    public function check(string $id, ?int $issuedAt = null, ?int $now = null): void
     {
-        if ($issuedAt !== null && $this->changedAt !== null) {
-            try { $at = ($this->changedAt)($id); } catch (\Throwable) { $at = 0; }
-            if ($at > $issuedAt) throw new ApiError(401, 'TALK_PASSWORD_CHANGED', '톡 비밀번호가 바뀌었어요. 톡에서 다시 로그인해 주세요');
+        if ($this->changedAt !== null) {
+            try { $at = ($this->changedAt)($id); } catch (\Throwable) { throw new ApiError(503, 'TALK_STATE_UNAVAILABLE', '톡 계정 상태를 확인하지 못했어요'); }
+            // 바뀌기 전에 받아 둔 톡 증명(수명 1시간)으로 다시 들어오지 못하게, 바뀐 뒤 1시간은 새 쇼핑 로그인을 쉬고 그때까지 만든 쿠키도 받지 않는다
+            if ($at > 0 && ($issuedAt ?? ($now ?? time())) < $at + self::QUIET) throw new ApiError(401, 'TALK_PASSWORD_CHANGED', '톡 비밀번호가 바뀌었어요. 한 시간 뒤 톡에서 다시 로그인해 주세요');
         }
         if (isset($this->allowed[$id])) return; // this instance lives for one HTTP request
         try { $user = ($this->lookup)($id); } catch (\Throwable) { $user = null; }
