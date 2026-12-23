@@ -4,7 +4,7 @@ import { isHoliday } from '../talk/app/holidays.ts';
 import type { Ship, Shop } from './product.ts';
 import type { MallOrder } from './api.ts';
 
-export interface Shipping { zip: string; zone: 'basic' | 'jeju' | 'island'; base: number; surcharge: number; total: number; parcel?: { carrier: string; no: string }; receivedAt?: number; reason?: string; claim?: Claim }
+export interface Shipping { zip: string; zone: 'basic' | 'jeju' | 'island'; base: number; surcharge: number; total: number; parcel?: { carrier: string; no: string }; receivedAt?: number; /** 이때까지 누르지 않으면 받은 것으로 한다. 옛 주문과 옛 서버에는 없다 */ autoAt?: number; reason?: string; claim?: Claim }
 export interface Claim { kind: string; want: string; detail: string; photos: string[]; at: number; answeredAt?: number }
 /** 받은 날부터: 하자·설명과 다름은 3개월(전자상거래법 제17조 제3항), 단순 변심은 7일. 서버(MallShipping.php)도 같은 값 */
 export const KINDS: [string, string][] = [['broken', '파손·고장'], ['wrong', '다른 상품이 왔어요'], ['size', '크기·색상이 설명과 달라요'], ['missing', '빠진 구성품이 있어요'], ['fake', '가짜 같아요'], ['mind', '마음이 바뀌었어요']];
@@ -24,12 +24,12 @@ export function shipFee(s: Ship, zip: string, goods: number): Shipping {
   return { zip, zone, base, surcharge, total: base + surcharge };
 }
 const SHOP: Record<string, Record<string, string>> = { placed: { accept: 'accepted', cancel: 'canceled' }, accepted: { ship: 'shipped', cancel: 'canceled' }, returning: { approve: 'returned', deny: 'delivered' }, exchanging: { reship: 'shipped', deny: 'delivered' } };
-const USER: Record<string, Record<string, string>> = { placed: { cancel: 'canceled' }, accepted: { cancel: 'canceled' }, shipped: { receive: 'delivered' }, delivered: { return: 'returning', exchange: 'exchanging' } };
-export const LABEL: Record<string, string> = { accept: '주문 받기', cancel: '취소', ship: '송장 넣기', approve: '반품 받아 주기', deny: '거절', reship: '교환 상품 보내기', receive: '잘 받았어요', return: '반품 신청', exchange: '교환 신청' };
+const USER: Record<string, Record<string, string>> = { placed: { cancel: 'canceled' }, accepted: { cancel: 'canceled' }, shipped: { receive: 'delivered', wait: 'shipped' }, delivered: { return: 'returning', exchange: 'exchanging' } };
+export const LABEL: Record<string, string> = { accept: '주문 받기', cancel: '취소', ship: '송장 넣기', approve: '반품 받아 주기', deny: '거절', reship: '교환 상품 보내기', receive: '잘 받았어요', wait: '아직 못 받았어요', return: '반품 신청', exchange: '교환 신청' };
 export const nextOf = (by: 'shop' | 'user', status: string, action: string): string | undefined => (by === 'shop' ? SHOP : USER)[status]?.[action];
 export function shipActions(by: 'shop' | 'user', o: { status: string; shipping?: Shipping | null }, now: number): string[] {
   if (by === 'user' && o.status === 'delivered' && now - (o.shipping?.receivedAt ?? 0) > DEFECT_MS) return [];
-  return Object.keys((by === 'shop' ? SHOP : USER)[o.status] ?? {});
+  return Object.keys((by === 'shop' ? SHOP : USER)[o.status] ?? {}).filter((a) => a !== 'wait' || !!o.shipping?.autoAt);
 }
 /** 버튼마다 서버가 받는 칸 */
 export const needs = (action: string) => ['ship', 'reship'].includes(action) ? 'parcel' : ['return', 'exchange', 'deny'].includes(action) ? 'reason' : '';
