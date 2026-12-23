@@ -413,7 +413,9 @@ foreach ($db->all("SELECT id FROM kg_mall_items WHERE JSON_UNQUOTE(JSON_EXTRACT(
 $check($r($seller, 'POST', '/v1/mall/shop', ['layout' => 'wide'] + $shop + $S)[1]['code'] === 'BAD_SHOP', '없는 모양 거절');
 $lv = $r($seller, 'POST', '/v1/mall/shop', ['biz' => 'cafe', 'layout' => 'menu'] + $shop + $S)[1]; $check($lv['biz'] === 'cafe' && $lv['layout'] === 'menu', '업종·모양 저장');
 $check(($r($seller, 'POST', '/v1/mall/shop', array_diff_key($shop + $S, ['layout' => 1, 'biz' => 1]))[1]['layout'] ?? '') === 'menu', '보내지 않으면 그대로');
-$r($seller, 'POST', '/v1/mall/shop', ['biz' => '', 'layout' => 'grid'] + $shop + $S);
+$check($r($seller, 'POST', '/v1/mall/shop', ['skin' => '<style>'] + $shop + $S)[1]['code'] === 'BAD_SHOP' && $r($seller, 'POST', '/v1/mall/shop', ['skin' => 'neon'] + $shop + $S)[1]['code'] === 'BAD_SHOP', '정해진 스킨 이름만 받음');
+$check(($r($seller, 'POST', '/v1/mall/shop', ['skin' => 'market'] + $shop + $S)[1]['skin'] ?? '') === 'market' && ($r($seller, 'POST', '/v1/mall/shop', array_diff_key($shop + $S, ['skin' => 1]))[1]['skin'] ?? '') === 'market', '스킨 저장, 보내지 않으면 그대로');
+$r($seller, 'POST', '/v1/mall/shop', ['biz' => '', 'layout' => 'grid', 'skin' => 'basic'] + $shop + $S);
 // 많이 사면 한 개에 덜 받기(도매가)
 $check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => [['from' => 3, 'off' => 500], ['from' => 2, 'off' => 900]]] + $item)[1]['code'] === 'BAD_BULK', '수량이 줄어드는 단계 거절');
 $check($r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => [['from' => 2, 'off' => 4950]]] + $item)[0] === 422, '할인을 겹쳐 100원 아래가 되면 판매 거절');

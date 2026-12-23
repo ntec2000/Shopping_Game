@@ -12,6 +12,7 @@ use Kkb\Http\ApiError;
  */
 final class Mall
 {
+    public const SKINS = ['basic', 'food', 'cafe', 'fashion', 'beauty', 'market'];
     private const NEXT = ['placed' => ['accept' => 'accepted', 'cancel' => 'canceled'], 'accepted' => ['ready' => 'ready', 'cancel' => 'canceled'], 'ready' => ['picked' => 'picked', 'noshow' => 'noshow']];
     /** 바뀌면 관리자가 다시 확인하는 칸 */
     private const LEGAL = ['sellerType', 'name', 'owner', 'bizNo', 'mailOrderNo', 'address'];
@@ -298,6 +299,8 @@ final class Mall
             // 업종과 첫 화면 모양: 식당·카페는 메뉴판, 옷·꾸밈은 큰 사진, 생활·잡화는 목록, 그 밖은 바둑판
             $s['biz'] = array_key_exists('biz', $b) ? (in_array($b['biz'], ['', 'food', 'cafe', 'fashion', 'beauty', 'goods', 'etc'], true) ? $b['biz'] : throw ApiError::badRequest('BAD_SHOP', '업종을 다시 골라 주세요.')) : ($was['biz'] ?? '');
             $s['layout'] = array_key_exists('layout', $b) ? (in_array($b['layout'], ['grid', 'menu', 'gallery', 'list'], true) ? $b['layout'] : throw ApiError::badRequest('BAD_SHOP', '첫 화면 모양을 다시 골라 주세요.')) : ($was['layout'] ?? 'grid');
+            // 매장 스킨: 정해진 이름만 받는다(판매자가 CSS·HTML을 넣는 길은 없다)
+            $s['skin'] = array_key_exists('skin', $b) ? (in_array($b['skin'], self::SKINS, true) ? $b['skin'] : throw ApiError::badRequest('BAD_SHOP', '매장 스킨을 다시 골라 주세요.')) : ($was['skin'] ?? 'basic');
             $s['queue'] = array_key_exists('queue', $b) ? $b['queue'] === true : ($was['queue'] ?? false);
             $s['partners'] = array_key_exists('partners', $b) ? (is_array($b['partners']) && count($b['partners']) <= 10 && array_filter($b['partners'], fn ($p) => !is_string($p) || !preg_match('/^s[a-f0-9]{15}$/D', $p)) === [] ? array_values(array_unique($b['partners'])) : throw ApiError::badRequest('BAD_SHOP', '제휴 가게는 10곳까지예요')) : ($was['partners'] ?? []);
             $s['tables'] = array_key_exists('tables', $b) ? (is_int($b['tables']) && $b['tables'] >= 0 && $b['tables'] <= 100 ? $b['tables'] : throw ApiError::badRequest('BAD_SHOP', '테이블 수는 0~100이에요.')) : (int) ($was['tables'] ?? 0);
@@ -886,7 +889,7 @@ final class Mall
     private function customerShop(array $row): array
     {
         $shop = self::publicShop($row); unset($shop['staff']);
-        if (!$this->cfg->get('features.shoplayout')) unset($shop['biz'], $shop['layout']);
+        if (!$this->cfg->get('features.shoplayout')) unset($shop['biz'], $shop['layout'], $shop['skin']);
         return $shop;
     }
     private static function publicShop(array $row): array
