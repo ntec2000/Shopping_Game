@@ -19,6 +19,8 @@ final class ShopDocs
 {
     public static string $dir = '';
     public static string $keyFile = '';
+    /** 톡 서버와 함께 쓰는 비밀값(KG_TALK_ADMIN_SECRET). 관리자 보기 서명표 확인에만 쓴다 */
+    public static string $ticketSecret = '';
     private const MAX_BYTES = 3 * 1024 * 1024, MAX_PIXELS = 12_000_000, DAY_UPLOADS = 5, DAY_VIEWS = 100, SWEEP = 20;
     private const MIME = ['jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
 
@@ -46,6 +48,7 @@ final class ShopDocs
         $shop = $this->ownShop($uid, $body['shopId'] ?? null);
         $this->limit('sd:' . substr(hash('sha256', $uid), 0, 33), self::DAY_UPLOADS, '등록증은 하루 5번까지 올릴 수 있어요. 내일 다시 해 주세요');
         [$bytes, $kind] = self::image($body['photo'] ?? null);
+        [$bytes, $kind] = [self::clean($bytes), 'jpeg']; // 찍은 위치 같은 부가 정보는 다시 저장하며 뗀다
         $key = self::key(); $dir = self::folder();
         $id = bin2hex(random_bytes(16)); $file = $id . '.bin';
         $lock = 'kgdoc:' . $shop;
@@ -73,41 +76,69 @@ final class ShopDocs
         return ['ok' => true];
     }
 
-    /** 관리자 목록: 가게 이름과 날짜만 */
-    public function adminList(): array
+    /** 관리자 목록(톡 관리자): 가게 이름과 날짜만 */
+    public function adminList(string $uid, Mall $mall): array
     {
-        $now = $this->db->nowMs();
+        $mall->admin($uid); $now = $this->db->nowMs();
         return ['items' => array_map(fn ($r) => ['id' => $r['id'], 'shop' => $r['name'], 'createdMs' => (int) $r['created_ms'], 'checked' => $r['checked_ms'] !== null, 'expiresMs' => (int) $r['expires_ms']],
             $this->db->all('SELECT d.id, s.name, d.created_ms, d.checked_ms, d.expires_ms FROM kg_shop_docs d JOIN kg_talk_shops s ON s.id = d.shop_id WHERE d.expires_ms > ? ORDER BY d.checked_ms IS NOT NULL, d.created_ms DESC LIMIT 200', [$now])),
             'retention' => $this->days()];
     }
 
-    /** 관리자 보기: 하루 100번까지, 사진은 응답에만 담고 어디에도 남기지 않는다 */
-    public function adminView(string $id, string $admin): array
+    /**
+     * 관리자 보기: 톡 서버가 서명한 60초 표(이 관리자·이 사진·한 번)가 있어야 한다. 톡 서버는 2단계 인증을 맞힌 관리자에게만 표를 준다.
+     * 하루 100번까지. 사진은 응답에만 담고 남기지 않는다.
+     */
+    public function adminView(string $uid, Mall $mall, string $id, mixed $ticket): array
     {
-        $this->limit('sv:' . substr(hash('sha256', $admin), 0, 33), self::DAY_VIEWS, '오늘 볼 수 있는 등록증 수(100)를 넘었어요');
+        $me = $mall->admin($uid);
+        if (!$this->ticketOk($ticket, $me, $id)) { $this->audit($me, 'shopdoc.view', '', false); throw new ApiError(403, 'TICKET_REQUIRED', '2단계 인증을 다시 확인해 주세요'); }
+        $this->limit('sv:' . substr(hash('sha256', $me), 0, 33), self::DAY_VIEWS, '오늘 볼 수 있는 등록증 수(100)를 넘었어요');
         $row = $this->live('SELECT id, shop_id, file, expires_ms FROM kg_shop_docs WHERE id = ?', [$id]) ?? throw ApiError::notFound();
         $raw = @file_get_contents(self::folder() . '/' . $row['file']);
         $plain = is_string($raw) ? self::open(self::key(), $row['id'], $row['shop_id'], $raw) : null;
         if ($plain === null || !str_contains($plain, "\n")) { error_log('[kg-api] shop-doc unreadable ' . $row['id']); throw ApiError::notFound(); }
         [$kind, $bytes] = explode("\n", $plain, 2);
-        return ['shopId' => $row['shop_id'], 'mime' => self::MIME[$kind] ?? 'image/jpeg', 'data' => base64_encode($bytes)];
+        $this->audit($me, 'shopdoc.view', $row['shop_id'], true);
+        return ['mime' => self::MIME[$kind] ?? 'image/jpeg', 'data' => base64_encode($bytes)];
     }
 
-    public function adminCheck(string $id): array
+    /** 확인함: 처음 한 번만 그날부터 30일. 다시 눌러도 늘거나 줄지 않는다 */
+    public function adminCheck(string $uid, Mall $mall, string $id): array
     {
-        $row = $this->live('SELECT id, shop_id, expires_ms FROM kg_shop_docs WHERE id = ?', [$id]) ?? throw ApiError::notFound();
-        $now = $this->db->nowMs(); $exp = min((int) $row['expires_ms'], $now + $this->days()['checkedDays'] * 86_400_000);
-        $this->db->run('UPDATE kg_shop_docs SET checked_ms = ?, expires_ms = ? WHERE id = ?', [$now, $exp, $id]);
-        return ['shopId' => $row['shop_id'], 'expiresMs' => $exp];
+        $me = $mall->admin($uid);
+        $row = $this->live('SELECT id, shop_id, checked_ms, expires_ms FROM kg_shop_docs WHERE id = ?', [$id]) ?? throw ApiError::notFound();
+        $exp = (int) $row['expires_ms'];
+        if ($row['checked_ms'] === null) { $now = $this->db->nowMs(); $exp = $now + $this->days()['checkedDays'] * 86_400_000; $this->db->run('UPDATE kg_shop_docs SET checked_ms = ?, expires_ms = ? WHERE id = ? AND checked_ms IS NULL', [$now, $exp, $id]); }
+        $this->audit($me, 'shopdoc.check', $row['shop_id'], true);
+        return ['expiresMs' => $exp];
     }
 
-    public function adminRemove(string $id): array
+    public function adminRemove(string $uid, Mall $mall, string $id): array
     {
+        $me = $mall->admin($uid);
         $row = $this->db->one('SELECT shop_id, file FROM kg_shop_docs WHERE id = ?', [$id]) ?? throw ApiError::notFound();
         $this->db->run('DELETE FROM kg_shop_docs WHERE id = ?', [$id]);
         self::unlink([$row['file']]);
-        return ['shopId' => $row['shop_id']];
+        $this->audit($me, 'shopdoc.remove', $row['shop_id'], true);
+        return ['ok' => true];
+    }
+
+    /** 서명표: base64url(JSON{a,d,e,n}).hex(HMAC-SHA256("shopdoc-ticket\n"+앞부분, 톡 관리 비밀값)). 번호(n)는 한 번만 받는다 */
+    private function ticketOk(mixed $ticket, string $me, string $id): bool
+    {
+        if (strlen(self::$ticketSecret) < 32 || !is_string($ticket) || strlen($ticket) > 1024 || preg_match('/^([A-Za-z0-9_-]+)\.([a-f0-9]{64})$/D', $ticket, $m) !== 1) return false;
+        if (!hash_equals(hash_hmac('sha256', "shopdoc-ticket\n" . $m[1], self::$ticketSecret), $m[2])) return false;
+        $t = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = intdiv($this->db->nowMs(), 1000);
+        if (!is_array($t) || ($t['a'] ?? null) !== $me || ($t['d'] ?? null) !== $id || !is_int($t['e'] ?? null) || $t['e'] < $now || $t['e'] > $now + 60 || !is_string($t['n'] ?? null) || preg_match('/^[a-f0-9]{32}$/D', $t['n']) !== 1) return false;
+        // 한 번만: 같은 번호는 같은 줄이라 두 번째는 들어가지 않는다
+        return $this->db->run("INSERT IGNORE INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, '2000-01-01 00:00:00', 1)", ['tk:' . substr(hash('sha256', $t['n']), 0, 33)])->rowCount() === 1;
+    }
+
+    /** 기록: 누가(톡 관리자 아이디), 언제, 어느 가게. 사진과 회원 정보는 남기지 않는다 */
+    private function audit(string $me, string $action, string $shop, bool $ok): void
+    {
+        $this->db->run('INSERT INTO kg_admin_audit (ip_hash, action, ok, detail) VALUES (?, ?, ?, ?)', [substr(hash('sha256', 'talk:' . $me), 0, 16), $action, $ok ? 1 : 0, json_encode(['admin' => $me, 'shop' => $shop], JSON_UNESCAPED_UNICODE)]);
     }
 
     /**
@@ -126,12 +157,13 @@ final class ShopDocs
                 if (is_file($path) && !@unlink($path)) { error_log('[kg-api] shop-doc delete failed ' . $r['id']); continue; }
                 $this->db->run('DELETE FROM kg_shop_docs WHERE id = ?', [$r['id']]); $n++;
             }
-            $left = self::SWEEP;
-            foreach (glob($dir . '/*.bin') ?: [] as $path) {
-                if ($left-- <= 0) break;
+            // 고아 파일과 쓰다 만 .tmp: 하루가 지난 것만, 지운 수로 20개까지 (정상 사진이 많아도 끝까지 본다)
+            $keep = array_flip(array_column($this->db->all('SELECT file FROM kg_shop_docs'), 'file'));
+            foreach (glob($dir . '/*.bin*') ?: [] as $path) {
+                if ($n >= self::SWEEP * 2) break;
                 $f = basename($path);
-                if (!preg_match('/^[a-f0-9]{32}\.bin$/D', $f) || filemtime($path) > time() - 86_400) continue;
-                if (!$this->db->one('SELECT 1 FROM kg_shop_docs WHERE file = ?', [$f]) && @unlink($path)) $n++;
+                if (!preg_match('/^[a-f0-9]{32}\.bin(\.tmp)?$/D', $f) || isset($keep[$f]) || @filemtime($path) > time() - 86_400) continue;
+                if (@unlink($path)) $n++;
             }
             return $n;
         } finally { $this->db->one("SELECT RELEASE_LOCK('kgdoc-sweep') r"); }
@@ -173,6 +205,16 @@ final class ShopDocs
         if (!$size || $size[0] < 100 || $size[1] < 100) throw ApiError::badRequest('BAD_PHOTO', 'JPG, PNG, WEBP 사진만 올릴 수 있어요');
         if ($size[0] * $size[1] > self::MAX_PIXELS) throw ApiError::badRequest('BAD_PHOTO', '사진이 너무 커요. 줄여서 다시 올려 주세요');
         return [$bytes, $kind];
+    }
+
+    /** 그림만 남기고 부가 정보(EXIF·위치 등)를 떼려고 JPEG로 다시 저장한다. 픽셀 수는 image()가 먼저 막았다 */
+    public static function clean(string $bytes): string
+    {
+        $im = @imagecreatefromstring($bytes);
+        if (!$im) throw ApiError::badRequest('BAD_PHOTO', '사진을 다시 골라 주세요');
+        ob_start(); imagejpeg($im, null, 90); imagedestroy($im); $out = (string) ob_get_clean();
+        if ($out === '' || strlen($out) > self::MAX_BYTES * 2) throw ApiError::badRequest('BAD_PHOTO', '사진이 너무 커요. 줄여서 다시 올려 주세요');
+        return $out;
     }
 
     public static function key(): string

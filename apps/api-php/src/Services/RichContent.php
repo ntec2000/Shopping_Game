@@ -53,6 +53,7 @@ final class RichContent
                     'bold','italic','underline','strike'=>is_bool($v),
                     'script'=>$v==='sup'||$v==='sub',
                     'size'=>is_int($v)&&$v>=10&&$v<=48,
+                    'font'=>in_array($v,['gowun','myeongjo','jua','pen'],true), // 글 꾸미기 글꼴(앱 public/post-fonts)
                     'color','highlight'=>is_string($v)&&preg_match('/^#[a-fA-F0-9]{6}$/D',$v)===1,
                     'link'=>is_string($v)&&strlen($v)<=1024&&str_starts_with($v,'https://')
                         && !strpbrk($v,"\\<>\"'") && filter_var($v,FILTER_VALIDATE_URL)!==false && parse_url($v,PHP_URL_USER)===null,

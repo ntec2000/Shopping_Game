@@ -85,23 +85,6 @@ final class Admin
             if ($op==='finish') $this->audit('video.upload',true,$out);
             return [200,$out];
         }
-        if (str_starts_with($p, '/v1/admin/shop-docs')) {
-            // 등록증 사진: 볼 때마다 OTP를 한 번 더 받는다(로그인 세션만으로는 못 봄). 기록에는 누가·언제·어느 가게만
-            if (!$this->cfg->get('features.shopdocs')) throw ApiError::notFound();
-            $docs = new ShopDocs($this->db, $this->cfg);
-            if ($m === 'GET' && $p === '/v1/admin/shop-docs') return [200, $docs->adminList(), ['Cache-Control' => 'no-store']];
-            if ($m !== 'POST' || !preg_match('#^/v1/admin/shop-docs/([a-f0-9]{32})/(view|check|remove)$#D', $p, $dm)) throw ApiError::notFound();
-            if ($dm[2] === 'view') {
-                $otp = $b()['otp'] ?? null;
-                if (!is_string($otp) || !self::totpOk($this->totpSecret, $otp)) { $this->audit('shopdoc.view', false); throw new ApiError(403, 'OTP_REQUIRED', 'OTP 6자리를 다시 넣어 주세요'); }
-                $out = $docs->adminView($dm[1], $this->user);
-                $this->audit('shopdoc.view', true, ['shop' => $out['shopId']]);
-                return [200, $out, ['Cache-Control' => 'no-store']];
-            }
-            $out = $dm[2] === 'check' ? $docs->adminCheck($dm[1]) : $docs->adminRemove($dm[1]);
-            $this->audit('shopdoc.' . $dm[2], true, ['shop' => $out['shopId']]);
-            return [200, $out, ['Cache-Control' => 'no-store']];
-        }
         if (in_array($p, ['/v1/admin/today-points', '/v1/admin/today-points/fix'], true)) {
             $today = new TodayPoints($this->db, $this->cfg);
             if ($q) throw ApiError::badRequest('INVALID_REQUEST', '날짜 조회는 지원하지 않아요.');

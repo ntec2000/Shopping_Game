@@ -251,6 +251,7 @@ final class MallRules
                 foreach (['bold', 'italic', 'underline', 'strike'] as $key) if (($r[$key] ?? null) === true) $run[$key] = true;
                 if (in_array($r['script'] ?? null, ['sup', 'sub'], true)) $run['script'] = $r['script'];
                 if (is_int($r['size'] ?? null) && $r['size'] >= 10 && $r['size'] <= 48) $run['size'] = $r['size'];
+                if (in_array($r['font'] ?? null, ['gowun', 'myeongjo', 'jua', 'pen'], true)) $run['font'] = $r['font'];
                 foreach (['color', 'highlight'] as $key) if (is_string($r[$key] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/D', $r[$key])) $run[$key] = $r[$key];
                 if (($link = self::video($r['link'] ?? null)) !== '') $run['link'] = $link;
                 $runs[] = $run;
