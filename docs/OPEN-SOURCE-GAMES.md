@@ -35,3 +35,32 @@
 - 화투 그림(CC BY-SA 4.0): 맞고 화면 아래 출처 문구와 `public/hwatu/LICENSE.txt`를 지우지 않습니다. 그림을 고쳐 쓰면 고친 그림도 CC BY-SA 4.0으로 둡니다.
 - 새 게임·그림을 넣을 때는 이 표에 한 줄 추가하고, 코드·그림·소리 라이선스를 따로 확인합니다(HexGL처럼 README와 파일 표시가 다를 수 있음).
 - 라운지 게임은 포인트·할인권과 연결하지 않습니다(기록만 기기에 저장). 카지노식은 재미 칩만.
+
+## 공개 게임 묶음 (12-23부터)
+
+그래픽 좋은 공개 게임은 `public/open-games/<id>.html` 한 파일씩입니다. 출처 표는 [OPEN-GAMES-LIST.md](OPEN-GAMES-LIST.md), 라이선스 전문은 `<id>.txt`.
+
+- **안전**: 남이 만든 코드라 `sandbox="allow-scripts"` iframe에서만 돌립니다(`allow-same-origin`은 절대 넣지 않습니다). 앱의 저장소와 로그인에 닿지 못하고, 파일 안의 CSP가 바깥 연결을 모두 막습니다. 게임이 보내는 기록은 글자 값만 200KB까지 받습니다(`src/games/open-save.ts`).
+- **더하는 법**: `scripts/open-games/games.json`에 한 줄 → `node scripts/open-games/pack.mjs <저장소를 받은 폴더> <id>` → 목록 그림 `<id>.webp` → `node scripts/open-games/list.mjs` → `node --test test/open-games.test.ts`. 게임이 가진 빌드 설정과 설치 스크립트는 실행하지 않습니다.
+- **빼는 기준**: 상업 사용이 안 되는 라이선스나 출처 모르는 자료, 유명 게임의 이름·캐릭터, 광고·방문 추적, 돈이나 칩을 거는 모양.
+- **포인트**: 1분 넘게 놀고 닫으면 `earn('game', undefined, id)`를 한 번 부릅니다. 받는 점수와 한도는 서버가 정합니다.
+- **배포**: 폴더가 커서 앱 묶음과 따로 올리는 것을 권합니다. 파일 주소에 내용 번호(`?v=`)가 붙어, 바뀐 게임만 새로 받습니다.
+
+## 공개 게임 폴더(open-games) 보호 규칙 — 서버를 옮겨도 꼭 함께 (2026-12-23)
+- `web/open-games/` 안의 게임은 바깥에서 온 코드예요. 앱 안에서는 sandbox 칸(allow-scripts만, 같은 출처 아님)에서 돌아서 로그인 정보에 닿지 못해요.
+- 그런데 게임 주소를 브라우저에서 바로 열면 앱과 같은 사이트로 열려요. 그래서 `open-games/.htaccess`로 이 폴더의 응답을 바로 열어도 다른 출처로 다뤄지게 해야 해요(아래 .htaccess). 이 파일은 설치할 때 서버 쪽에서 넣고, 앱 묶음에는 들어 있지 않아요.
+- 새 서버(카페24 등)로 옮길 때 이 규칙이 빠지면 게임 코드가 톡 로그인 저장소에 닿을 수 있어요. Apache가 아니면 같은 머리글을 웹 서버 설정에 넣어 주세요.
+- 게임 파일을 바꿀 때는 `apps/game-web/src/games/open-list.ts`도 함께 새로 만들어요(판 번호 ?v=가 맞아야 해요). 서비스 워커는 이 폴더의 html을 미리 받지 않아요.
+
+### open-games/.htaccess 내용 (서버 쪽에서 넣음, 앱 묶음에는 없음)
+```apache
+<IfModule mod_headers.c>
+<FilesMatch "\.html$">
+Header always set Content-Security-Policy "sandbox allow-scripts; frame-ancestors 'self'"
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
+AddCharset utf-8 .txt
+```
+- 로그인 쿠키를 `SameSite=None`으로 만들면 이 보호를 지나갈 수 있으니 만들지 않아요.
+- mod_headers가 꺼진 서버에서는 이 규칙이 조용히 빠져요. 옮긴 뒤 `curl -I https://주소/open-games/아무게임.html`로 `Content-Security-Policy: sandbox allow-scripts…` 머리글이 실제로 오는지 꼭 확인해요.

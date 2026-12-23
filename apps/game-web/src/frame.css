@@ -5,7 +5,7 @@
 .k:is([data-tab=friends], [data-tab=talk], [data-tab=story], [data-tab=club], [data-tab=shop]) { --bg: var(--theme-bg, #fff); --surface-2: #f2f2ef; background: var(--bg); }
 .tabhead { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; background: var(--bg); }
 .tabhead__row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
-.tabhead__t { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; }
+.tabhead__t { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; }
 .tabhead__logo { display: block; height: 42px; width: auto; max-width: 100%; }
 .tabhead__i { flex: none; display: flex; margin-inline-end: -10px; }
 .tabhead__i .icon-btn { width: 44px; height: 44px; color: var(--ink); text-decoration: none; }
@@ -16,7 +16,7 @@
 .k:is([data-tab=perks], [data-tab=missions], [data-tab=wallet], [data-tab=play], [data-tab=bookings], [data-tab=orders], [data-tab=parcels], [data-tab=shops], [data-tab=videos]) .tabpills a { background: var(--surface); }
 .k .tabpills a[aria-current=page], .k .talk-filter[aria-pressed=true] { background: var(--deep); color: #fff; }
 .k-pill { display: inline-flex; align-items: center; gap: 6px; }
-.k-n, .k .talk-row__m .k-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: .75rem; font-style: normal; font-weight: 800; line-height: 1; }
+.k-n, .k .talk-row__m .k-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: .75rem; font-style: normal; font-weight: 700; line-height: 1; }
 .k .talk-row__m .k-n:empty { min-width: 10px; width: 10px; height: 10px; padding: 0; }
 
 /* 아래 막대: 둥근 알약 모양이지만 제자리를 따로 차지해 화면을 가리지 않는다 */
@@ -62,7 +62,7 @@
 @media (hover: hover) { .k .talk-list-entry > .icon-btn { pointer-events: auto; } .k .talk-list-entry:hover > .icon-btn { opacity: 1; } }
 
 /* 쇼핑 */
-.k-h { margin: 22px 0 12px; font-size: 1.25rem; font-weight: 800; letter-spacing: -.03em; }
+.k-h { margin: 22px 0 12px; font-size: 1.25rem; font-weight: 700; letter-spacing: -.03em; }
 .k-find { display: flex; align-items: center; gap: 10px; min-height: 52px; margin: 0 0 12px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 26px; }
 .k-find:focus-within { box-shadow: 0 0 0 3px var(--lime); } .k-find svg { flex: none; }
 .k-find input { flex: 1; min-width: 0; min-height: 48px; border: 0; background: none; color: var(--ink); font: inherit; outline: 0; } .k-find input::placeholder { color: var(--ink-3); }
@@ -71,12 +71,12 @@
 .k-shop .x-tile .x-tile__ic { aspect-ratio: auto; height: 50px; border: 0; background: none; color: var(--ink); }
 .k-coupon { display: flex; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; }
 .k-coupon > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 14px 16px; } .k-coupon b { font-size: 1.25rem; letter-spacing: -.03em; } .k-coupon small { color: var(--ink-3); font-size: .8125rem; }
-.k-coupon__go { position: relative; flex: none; display: grid; place-items: center; place-content: center; gap: 4px; width: 92px; background: var(--lime); color: var(--on-lime); font-size: .875rem; font-weight: 800; }
+.k-coupon__go { position: relative; flex: none; display: grid; place-items: center; place-content: center; gap: 4px; width: 92px; background: var(--lime); color: var(--on-lime); font-size: .875rem; font-weight: 700; }
 .k-coupon__go::after { content: ''; position: absolute; inset-inline-end: -9px; top: calc(50% - 9px); width: 18px; height: 18px; border-radius: 50%; background: var(--bg); }
 .k-picks { display: flex; gap: 12px; margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; } .k-picks::-webkit-scrollbar { display: none; }
 .k-pick { flex: 0 0 43%; max-width: 190px; display: grid; align-content: start; gap: 2px; scroll-snap-align: start; color: var(--ink); text-decoration: none; }
 .k-pick__p { position: relative; display: block; aspect-ratio: 1; margin-bottom: 6px; overflow: hidden; border-radius: 12px; background: var(--surface-2); } .k-pick__p > .art { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-.k-pick__p > i { position: absolute; top: 0; inset-inline-start: 0; padding: 4px 9px; border-end-end-radius: 10px; background: var(--deep); color: #fff; font-size: .8125rem; font-style: normal; font-weight: 800; }
+.k-pick__p > i { position: absolute; top: 0; inset-inline-start: 0; padding: 4px 9px; border-end-end-radius: 10px; background: var(--deep); color: #fff; font-size: .8125rem; font-style: normal; font-weight: 700; }
 .k-pick__n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .9375rem; line-height: 1.4; } .k-pick b { font-size: 1.0625rem; } .k-pick small { color: var(--ink-3); font-size: .8125rem; }
 .k-pick .is-sale { color: #c4161c; } .k-pick s { display: block; color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
 .k-band { display: flex; align-items: center; justify-content: space-between; margin: 20px -16px; padding: 16px 20px; background: #f1f2ee; color: var(--ink); text-align: center; text-decoration: none; }

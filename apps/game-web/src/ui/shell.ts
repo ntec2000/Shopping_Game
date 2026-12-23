@@ -17,14 +17,15 @@ import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean;
   /** 톡 앱 탭 화면: 제목 자리에 넣을 것과 오른쪽 위 아이콘 */ lead?: HTMLElement; tools?: HTMLElement[] }
 
-export const pointPill = h('a', { class: 'pill num', href: '#/history', 'aria-label': '내 포인트 내역 보기' });
+export const pointPill = h('a', { class: 'pill num', href: '#/history', 'aria-label': '내 포인트 내역 보기', hidden: true }); // 포인트를 받아 오기 전에는 빈 알약(-)을 보이지 않는다
 const pointNum = h('span', {}, '-');
 pointPill.append(h('span', { class: 'coin', 'aria-hidden': 'true' }, 'P'), pointNum);
 let shown: number | null = null;
 /** 포인트가 늘면 숫자가 올라가며 바뀐다 (줄인 움직임 설정이면 바로 바뀜) */
 export async function refreshPoints(points?: number) {
   const v = points ?? (await api.summary().catch(() => null))?.points;
-  if (v === undefined) { if (shown === null) pointNum.textContent = '-'; return; }
+  if (v === undefined) return;
+  pointPill.hidden = false;
   const from = shown ?? v; shown = v;
   if (v <= from || prefersReducedMotion()) { pointNum.textContent = fmtNum(v); return; }
   pointPill.classList.remove('is-up'); void pointPill.offsetWidth; pointPill.classList.add('is-up'); burst(pointPill, 8); // 포인트가 쌓이는 순간: 동전이 튀고 숫자가 올라간다

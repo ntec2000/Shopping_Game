@@ -4,7 +4,7 @@ import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-se
 import { fmtNum, h, set, toast, raw, tr } from '../ui/dom.ts';
 import { pointPill, type Page } from '../ui/shell.ts';
 import { friendList } from '../talk/kit/contacts.ts';
-import { blockedOf, friendsOf, setBlocked, titleFor } from '../talk/friends.ts';
+import { blockedOf, friendsOf, titleFor } from '../talk/friends.ts';
 import { openPerson } from '../talk/people.ts';
 import { peek } from '../talk/peek.ts';
 import '../talk/profile-home.css';
@@ -183,7 +183,7 @@ export function friendsPage(): Page {
         !q ? h('ul', { class: 'talk-list' }, h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => void import('../talk/suggest.ts').then((x) => x.openSuggest(c)) }, h('span', { class: 'talk-short', 'aria-hidden': 'true' }, '+'), h('span', { class: 'talk-row__t' }, h('b', {}, maybe.length + bookN ? tr('추천 친구 더 보기 ({0})').replace('{0}', String(maybe.length + bookN)) : '추천 친구 더 보기'), h('small', {}, bookN ? tr('연락처에 있는 친구 {0}명').replace('{0}', String(bookN)) : maybe.length ? tr(maybe[0]!.why) : '숨기거나 지운 친구도 다시 추가할 수 있어요'))))) : null,
         met.length ? part('met', `대화한 사람 ${met.length}`, h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, shortId(id, me))))) : null,
         hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
-        blocked.length ? part('blocked', `차단한 사람 ${blocked.length}`, h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { await setBlocked(c, id, false); toast('차단을 풀었어요'); }))))) : null);
+        blocked.length ? part('blocked', `차단한 사람 ${blocked.length}`, h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { if (await (await import('../talk/people.ts')).blockPerson(c, id, false)) toast('차단을 풀었어요'); }))))) : null);
     };
     const club = (r: Room) => /^(board|market)$/.test(kindOf(r)), work = (r: Room) => kindOf(r) === 'work';
     const invited = (f: (r: Room) => boolean) => [...c.rooms.values()].filter((r) => r.invite && f(r)).length;

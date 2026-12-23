@@ -6,20 +6,35 @@ import { friendExtras } from './people-more.ts';
 import { friendsOf, saveFriends, setBlocked } from './friends.ts';
 import { askNicks, nickOf } from './nick.ts';
 import { actBtn, avatar, roomHref, shortId } from './session.ts';
-import { kindOf, stateOf, type MatrixClient } from './matrix.ts';
-const str = (v: unknown) => typeof v === 'string' ? v : '';
+import { kindOf, type MatrixClient } from './matrix.ts';
+import { storyOwner } from './moment-data.ts';
 
 /** 프로필 홈을 연다. 이름 바꾸기, 숨기기, 차단은 오른쪽 위 관리에 있다 */
 export const openPerson = (c: MatrixClient, id: string, name: string, face?: string, back?: () => void) => void import('./profile-home.ts').then((x) => x.openHome(c, id, name, face, () => manage(c, id, name, face, back), back)).catch(() => toast('프로필을 불러오지 못했어요.', 'err'));
-/** 차단하면 내 스토리·흔적 남기기 방에서도 내보내고 다시 못 들어오게 한다(서버가 막는다). 풀기는 친구 화면에서 */
-export async function banFromMine(c: MatrixClient, id: string, on = true) {
-  const me = c.session.userId;
+/** 1120판이 차단으로 내보낼 때 남긴 표시. 같은 방 사람에게 보여서 이제는 남기지 않고, 옛 표시만 풀 때 알아본다 */
+export const BLOCK_REASON = 'kkb-block';
+/** 차단하면 내 스토리·흔적 남기기 방에서도 내보내고 다시 못 들어오게 한다(서버가 막는다). 못 한 방의 수를 돌려준다 */
+export async function banFromMine(c: MatrixClient, id: string, on = true): Promise<number> {
+  const me = c.session.userId; let failed = 0;
   for (const r of c.rooms.values()) {
-    if (r.invite || !['story', 'guestbook'].includes(kindOf(r)) || str(stateOf(r, 'm.room.create').creator) !== me) continue;
+    if (r.invite || !['story', 'guestbook'].includes(kindOf(r)) || storyOwner(r) !== me) continue; // 방 만든 사람: 새 방에는 content.creator가 없어 보낸 사람으로 본다
     const st = r.members[id]?.membership;
-    try { if (on && st !== 'ban') await c.ban(r.id, id); else if (!on && st === 'ban') await c.unban(r.id, id); } catch { /* 한 방이 안 돼도 나머지는 한다 */ }
+    try {
+      if (on && st !== 'ban') await c.ban(r.id, id); /* 까닭은 비워 둔다: 내 스토리·흔적 방에서 까닭 없는 내보내기는 차단 때문이다 */
+      else if (!on && st === 'ban') { const m = await c.call<{ reason?: unknown }>('GET', `/rooms/${encodeURIComponent(r.id)}/state/m.room.member/${encodeURIComponent(id)}`); if (!m.reason || m.reason === BLOCK_REASON) await c.unban(r.id, id); /* 0521판이 까닭 없이 내보낸 것도 푼다 */ }
+    } catch { failed++; } // 한 방이 안 돼도 나머지는 한다
   }
+  return failed;
 }
+/** 차단하고 내 방에서 내보낸다. 다 되지 않으면 그렇게 알리고 다시 해 볼 수 있게 한다 */
+export async function blockPerson(c: MatrixClient, id: string, on = true): Promise<boolean> {
+  await setBlocked(c, id, on);
+  const failed = await banFromMine(c, id, on);
+  if (failed) toast(tr(on ? '차단은 했지만 내 스토리·흔적 방 {0}곳에서 아직 내보내지 못했어요. 다시 해 주세요.' : '차단은 풀었지만 내 스토리·흔적 방 {0}곳은 아직 막혀 있어요. 다시 해 주세요.').replace('{0}', String(failed)), 'err');
+  return !failed;
+}
+/** 앱을 열면 한 번: 이미 차단해 둔 사람도 내 스토리·흔적 방에서 내보낸다 */
+export async function sweepBlocked(c: MatrixClient) { for (const id of Object.keys(c.account.get('m.ignored_user_list')?.ignored_users ?? {})) await banFromMine(c, id); }
 function manage(c: MatrixClient, id: string, name: string, face?: string, back?: () => void) {
   const d = friendsOf(c), f = d.friends[id], about = h('div', { class: 'talk-world' }, '');
   const idLine = h('p', { class: 'muted' }), drawId = () => set(idLine, raw(/^@(kakao|naver|google)_/.test(id) && !nickOf(id) ? '' : shortId(id, c.session.userId))); drawId(); void askNicks([id]).then(drawId); // 간편 로그인 원래 아이디는 보이지 않는다
@@ -31,7 +46,7 @@ function manage(c: MatrixClient, id: string, name: string, face?: string, back?:
     set(report, why, actBtn('신고하기', 'btn--block', async () => { await c.call('POST', `/users/${encodeURIComponent(id)}/report`, { reason: why.value.trim() || '사용자 신고' }); m.close(); toast('신고했어요. 운영자가 확인해요.'); }));
   }));
   const danger = h('div', {}, actBtn('차단', 'btn--ghost btn--block', async () => {
-    set(danger, h('p', {}, '이 사람의 메시지와 초대를 받지 않아요. 친구 화면 맨 아래에서 풀 수 있어요.'), actBtn('차단하기', 'btn--block', async () => { await setBlocked(c, id, true); await banFromMine(c, id); m.close(); toast('차단했어요'); }));
+    set(danger, h('p', {}, '이 사람의 메시지와 초대를 받지 않아요. 친구 화면 맨 아래에서 풀 수 있어요.'), actBtn('차단하기', 'btn--block', async () => { if (await blockPerson(c, id)) { m.close(); toast('차단했어요'); } }));
   }));
   const m = openModal(h('div', { class: 'sheet talk-ask' },
     h('div', { class: 'talk-face' }, avatar(name, face)), h('h2', {}, raw(f?.name ?? name)), idLine, ...friendExtras(c, id, (to) => { m.close(); location.hash = to; }), about,

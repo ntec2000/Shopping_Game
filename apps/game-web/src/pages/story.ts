@@ -114,11 +114,6 @@ async function joinFriends(c: MatrixClient) {
   const have = new Set([...c.rooms.values()].filter((r) => !r.invite && story(r) && isPublic(r)).map(owner));
   for (const f of friends(c).slice(0, 60)) { if (have.has(f) || tried.has(f)) continue; tried.add(f); await c.join(storyAlias(f)).catch(() => {}); }
 }
-/** 차단한 사람은 내 전체 공개 스토리에서 내보내고 다시 못 들어오게 한다 */
-async function banBlocked(c: MatrixClient, r: Room) {
-  const blocked = Object.keys(record(c.account.get('m.ignored_user_list')?.ignored_users));
-  for (const u of blocked) if (/^(join|invite|knock)$/.test(r.members[u]?.membership ?? '')) await c.ban(r.id, u).catch(() => {});
-}
 const scroller = () => document.querySelector<HTMLElement>('main.main') ?? document.documentElement; // 앱은 창이 아니라 main이 스크롤된다
 let feedView: 'all' | 'chon' | 'list' = 'all';
 const tabOf = new Map<string, 'all' | 'text' | 'gallery'>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
@@ -134,8 +129,8 @@ export function storyPage(id?: string, eventId?: string) {
     const open = current.filter((r) => !r.invite), one = id ? open[0] : undefined;
     if (one) root.append(...profile(c, one));
     else if (!id) {
-      if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void banBlocked(c, mine); } }
-      else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c))));
+      if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void import('../talk/people.ts').then((x) => x.sweepBlocked(c)); } }
+      else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--sm')));
       if (!joining) { joining = true; void joinFriends(c); }
       if (open.length) root.append(h('nav', { class: 'bd-people', 'aria-label': '친구 스토리' }, ...open.filter((r, i) => open.findIndex((x) => owner(x) === owner(r)) === i).map((r) => h('a', { href: href('story', r.id) }, avatar(nameOf(r, owner(r)), r.members[owner(r)]?.avatar, owner(r)), h('span', {}, r === mine ? '내 스토리' : raw(nameOf(r, owner(r))))))));
       if (moment) { const d = h('details', { class: 'bd-moment' }, h('summary', {}, '오늘의 순간'), moment.momentPanel(c)); d.open = momentOpen; d.addEventListener('toggle', () => { momentOpen = d.open; }); root.append(d); }

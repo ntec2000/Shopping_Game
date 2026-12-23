@@ -7,6 +7,8 @@ import '../frame.css';
 import '../guard.css';
 import '../invite.css';
 import { h, set, toast, withBusy, locale, tr } from '../ui/dom.ts';
+import { openModal } from '../ui/modal.ts';
+import { icBag, icChat, icGame, icSlip } from '../ui/icons.ts';
 import type { Page } from '../ui/shell.ts';
 import { talkOnly } from '../ui/features.ts';
 import { heldInvite } from '../ui/access-gate.ts';
@@ -21,7 +23,7 @@ import { KitError } from './kit/errors.ts';
 import { askNicks, forgetNicks, keepPerson, nickOf } from './nick.ts';
 import { SUMMON } from './summon-data.ts';
 import { keywordHit, savedKeywords } from './room-more-data.ts';
-import { socialLoginPreview, takeSocialToken } from './social-login.ts';
+import { lastLogin, markLogin, socialLoginPreview, takeSocialToken } from './social-login.ts';
 import { insideApp } from '../ui/install.ts';
 import { deviceFor, dropStore, forgetDevice, keepDevice, keptDevice } from './crypt-device.ts';
 import { dropSession, keepOn, putSession, savedSession, setKeep, watchSession } from './session-storage.ts';
@@ -54,7 +56,8 @@ function begin(s: Session) {
   void client.start();
   void import('./push.ts').then((x) => { if (client === mine) x.renewPush(mine); }).catch(() => {});
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
-  void Promise.all([import('./ring.ts'), import('./anniv-watch.ts')]).then(([r, a]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine)); }).catch(() => {}); // 첫 화면 크기를 지키려고 나중에 받는다
+  void Promise.all([import('./ring.ts'), import('./anniv-watch.ts')]).then(([r, a]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine)); }).catch(() => {});
+  { let n = 0; const t = window.setInterval(() => { if (client !== mine || ++n > 60) { clearInterval(t); return; } if (!mine.ready) return; clearInterval(t); void import('./people.ts').then((x) => x.sweepBlocked(mine)).catch(() => {}); }, 2000); } // 앱을 열면 한 번, 첫 동기화가 끝난 뒤: 이미 차단한 사람을 내 스토리·흔적 방에서 내보낸다 // 첫 화면 크기를 지키려고 나중에 받는다
 }
 /** 업무 공간에서 정한 쉬는 시간이면 그 공간과 묶은 대화방은 울리지 않는다 */
 function resting(c: MatrixClient, room: Room) {
@@ -138,6 +141,34 @@ async function idLogin(id: string, password: string): Promise<Session> {
   if (!r.ok || typeof v.user_id !== 'string' || typeof v.access_token !== 'string') throw new MatrixError(r.status, typeof v.errcode === 'string' ? v.errcode : 'UNKNOWN', typeof v.error === 'string' ? v.error : '잠시 후 다시 시도해 주세요.');
   return { userId: v.user_id, token: v.access_token, ...(typeof v.device_id === 'string' ? { deviceId: v.device_id } : {}) };
 }
+/** 로그인 화면의 재미난 문구. 더하고 빼려면 이 목록만 고친다 */
+export const LOGIN_LINES = [
+  '수다만 떨어도 포인트가 톡톡!',
+  '"밥 먹었어?" 한마디에도 포인트가 쏙!',
+  '말 많은 친구, 여기선 포인트 부자예요.',
+  '버스 기다리는 3분, 포인트가 쌓이는 3분!',
+  '심심할 틈 없이 한 판, 포인트는 덤!',
+  '자투리 시간 모아 모아, 포인트도 차곡차곡!',
+  '놀았을 뿐인데, 포인트가 쌓였네?',
+  '톡하고, 놀고, 쇼핑하고. 심심할 틈이 없어요!',
+];
+/** 문구 자리 하나에서 번갈아 보인다. 시작 문구는 열 때마다 다르고, 높이는 고정이라 단추가 움직이지 않는다. 움직임 줄이기면 바뀌지 않는다. 화면 읽기는 첫 문구만 읽는다 */
+function loginLines(): HTMLElement {
+  const lines = LOGIN_LINES.map((x) => tr(x)); let i = Math.floor(Math.random() * lines.length);
+  const p = h('p', { class: 'talk-login__more', 'aria-live': 'off' }, lines[i]!);
+  if (globalThis.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches && lines.length > 1) { const t = window.setInterval(() => { if (!p.isConnected) { clearInterval(t); return; } p.classList.add('is-out'); window.setTimeout(() => { i = (i + 1) % lines.length; p.textContent = lines[i]!; p.classList.remove('is-out'); }, 250); }, 4500); }
+  return p;
+}
+/** 로그인이 안 될 때 한곳에서: 가입 방법 떠올리기, 다른 기기 로그아웃, 비밀번호, 탈퇴, 운영자 문의. 가입 여부는 화면에서 알려 주지 않는다 */
+function loginHelp() {
+  const q = (t: string, ...p: string[]) => h('details', { class: 'talk-help' }, h('summary', {}, t), ...p.map((x) => h('p', {}, x)));
+  void import('./legal.ts').then(({ CO }) => openModal(h('div', { class: 'sheet' }, h('h2', {}, '로그인이 안 되나요?'),
+    q('어떤 방법으로 가입했는지 모르겠어요', '처음 가입할 때 누른 단추(카카오, 네이버, 구글, 이메일)로 다시 로그인해 주세요. 이 기기에서 마지막에 쓴 방법에는 ‘지난번에 쓴 방법’이 붙어 있어요.', '까까바 쇼핑몰 아이디·비밀번호와는 따로예요.'),
+    q('다른 폰에서 로그인했더니 이 폰이 로그아웃됐어요', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요. 이 기기에서 다시 로그인하면 이번에는 다른 기기가 로그아웃돼요.', 'PC는 휴대폰 앱의 QR 로그인으로 함께 쓸 수 있어요.'),
+    q('비밀번호를 잊었어요', '간편 로그인으로 가입했다면 그 단추로 로그인한 뒤 보안 점검에서 비밀번호를 새로 정할 수 있어요.', tr('간편 로그인도 안 되면 {0}로 알려 주세요. 본인인지 확인한 뒤 도와 드려요.').replace('{0}', CO.email)),
+    q('탈퇴하고 싶어요', '로그인한 뒤 마이 → 앱 설정 → 개인정보 → 개인정보와 약관에서 탈퇴할 수 있어요.', tr('로그인할 수 없으면 {0}로 요청해 주세요.').replace('{0}', CO.email)),
+    q('그래도 안 돼요', tr('{0}로 아이디나 가입할 때 쓴 방법, 겪은 일을 적어 보내 주세요. 비밀번호는 절대 적지 마세요.').replace('{0}', CO.email))), { label: '로그인이 안 되나요?' }));
+}
 /** 로그인하기 전에도 약관을 읽을 수 있게 */
 function loginForm(): HTMLElement {
   const id = h('input', { class: 'inp', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
@@ -147,11 +178,13 @@ function loginForm(): HTMLElement {
   const form = h('form', { class: 'sheet talk-login' },
     h('img', { class: 'talk-login__logo', src: './kkakkaba-login-v2.svg', alt: '까까바톡' }), h('h2', {}, '까까바톡 로그인'),
     heldInvite() ? h('p', { class: 'talk-care' }, '초대를 받으셨어요. 로그인하면 이어서 안내해 드려요.') : null,
-    kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '수다만 떨어도 포인트가 톡톡! 친구랑 이야기할수록 차곡차곡 쌓여요.'),
+    kicked ? h('p', { class: 'talk-care', role: 'alert' }, '이 기기에서 로그아웃됐어요. 다른 기기에서 로그인했거나 로그인 기간이 끝났어요. 내가 한 일이 아니면 다시 로그인한 뒤 비밀번호를 바꾸세요.') : h('p', { class: 'muted' }, talkOnly() ? '친구와 1:1로, 여럿이 단톡으로 이야기해요.' : '친구랑 이야기하고, 놀면서 포인트를 모아요.'),
+    talkOnly() ? null : loginLines(),
+    talkOnly() ? null : h('ul', { class: 'talk-login__four', 'aria-hidden': 'true' }, ...([[icChat, '톡'], [icBag, '쇼핑'], [icGame, '게임'], [icSlip, '예약']] as const).map(([ic, t]) => h('li', {}, ic(), h('span', {}, t)))),
     h('label', { class: 'talk-keep' }, keep, '로그인 유지'), h('p', { class: 'muted' }, '여럿이 쓰는 기기에서는 꺼 주세요.'),
     socialLoginPreview(insideApp(), heldInvite()),
     // 처음 온 사람(초대 링크)은 간편 로그인으로 가입한다. 아이디 칸은 접어 두어 까까바 쇼핑몰 계정을 넣지 않게 한다
-    h('details', { class: 'talk-login__id', open: !heldInvite() }, h('summary', {}, heldInvite() ? '이미 까까바톡 아이디가 있어요' : '또는 아이디로 로그인'),
+    h('details', { class: 'talk-login__id', open: !heldInvite() || lastLogin() === 'id' }, h('summary', {}, heldInvite() ? '이미 까까바톡 아이디가 있어요' : '또는 아이디로 로그인'),
       h('p', { class: 'muted' }, '까까바 쇼핑몰 아이디·비밀번호와는 따로예요. 간편 로그인으로 가입했다면 보안 점검에서 비밀번호를 정한 뒤 아이디로도 로그인할 수 있어요.'),
       h('label', { class: 'field' }, '아이디', id), h('label', { class: 'field' }, '비밀번호', pw), btn));
   form.addEventListener('submit', (ev) => {
@@ -159,7 +192,7 @@ function loginForm(): HTMLElement {
     if (!safeTransport(location.protocol, location.hostname)) { toast('안전하지 않은 연결이라 로그인할 수 없어요. https로 시작하는 주소로 열어 주세요.', 'err'); return; }
     void withBusy(btn, async () => {
       try {
-        const s = await idLogin(id.value, pw.value);
+        const s = await idLogin(id.value, pw.value); markLogin('id');
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
         await dropped(c.dropOthers(pw.value));
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호가 맞지 않아요. 까까바 쇼핑몰 계정과는 따로예요. 처음이면 위의 간편 로그인을 눌러 주세요.' : message(e), 'err'); }
@@ -167,7 +200,7 @@ function loginForm(): HTMLElement {
     });
   });
   const safely = (s: Session) => { if (safeTransport(location.protocol, location.hostname)) enter(s); };
-  form.append(actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })),
+  form.append(h('p', { class: 'muted' }, '한 계정은 한 기기에서만 써요. 여기서 로그인하면 전에 쓰던 기기는 로그아웃돼요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: loginHelp }, '로그인이 안 되나요?'), actBtn('휴대폰으로 QR 찍어 로그인', 'btn--ghost btn--block', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })),
     actBtn('언어/Language', 'btn--ghost btn--block', async () => (await import('./lang-ui.ts')).openLang()), legalLinks());
   const box = h('div', {}, form);
   let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }

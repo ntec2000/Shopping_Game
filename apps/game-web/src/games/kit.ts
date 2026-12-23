@@ -9,7 +9,7 @@ import { play, type Sfx } from '../ui/sfx.ts';
 import { isGameKeyboardTarget, normalizeGameKey } from './keyboard.ts';
 import { canStartSwipe, SwipeInput } from './swipe.ts';
 
-export type Cat = 'adv' | '3d' | 'world' | 'casino' | 'board';
+export type Cat = 'open' | 'adv' | '3d' | 'world' | 'casino' | 'board';
 export interface GameCtx {
   stage: HTMLElement;
   /** 한 판이 끝났을 때 (점수, 높을수록 좋은지) */
@@ -18,7 +18,7 @@ export interface GameCtx {
   /** 정리할 일 등록 (타이머·키 이벤트 등) */
   onDispose(f: () => void): void;
 }
-export interface GameDef { id: string; cat: Cat; name: string; desc: string; art: string; unit: string; better: 'high' | 'low'; credit?: string; run(c: GameCtx): void }
+export interface GameDef { id: string; cat: Cat; name: string; desc: string; art: string; unit: string; better: 'high' | 'low'; credit?: string; /** 목록에 보일 실제 게임 화면 */ thumb?: string; /** 공개 게임의 갈래 */ tag?: string; run(c: GameCtx): void }
 
 export const rand = (n: number) => Math.floor(Math.random() * n);
 export const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };

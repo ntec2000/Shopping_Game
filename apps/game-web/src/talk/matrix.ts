@@ -439,7 +439,7 @@ export class MatrixClient {
     await this.call('PUT', `/pushrules/global/override/${silentPushRule.rule_id}`, { actions: silentPushRule.actions, conditions: silentPushRule.conditions });
   }
   /** 내보내고 다시 못 들어오게 한다. 초대 링크·코드로도 못 들어온다 */
-  ban(roomId: string, user: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/ban`, { user_id: user }); }
+  ban(roomId: string, user: string, reason?: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/ban`, reason ? { user_id: user, reason } : { user_id: user }); }
   unban(roomId: string, user: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/unban`, { user_id: user }); }
   kick(roomId: string, user: string) { this.ensureWritable(roomId); return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/kick`, { user_id: user }); }
   /** 만들기 요청(kit/·app/ 부품이 준 모양)을 보내고 방 주소를 돌려준다 */

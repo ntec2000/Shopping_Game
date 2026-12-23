@@ -6,7 +6,7 @@ import { openModal } from '../ui/modal.ts';
 import { inApp } from '../ui/app-shell.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
-import { blockedOf, friendsOf, saveFriends, setBlocked } from '../talk/friends.ts';
+import { blockedOf, friendsOf, saveFriends } from '../talk/friends.ts';
 import { setFlag } from '../talk/kit/contacts.ts';
 import { icCall, icNewChat, icPeople, icSmile, menuRow } from '../talk/menu-ui.ts';
 import { askNicks, myId } from '../talk/nick.ts';
@@ -64,7 +64,7 @@ export function openFriendSettings(c: MatrixClient) {
     head('나를 추가하는 방법'), allow, head('친구 관리'),
     menuRow('목록 편집', async () => openEdit(c)), menuRow('친한 친구', async () => openClose(c)),
     list('숨긴 친구 관리', '숨긴 친구가 없어요.', () => Object.entries(friendsOf(c).friends).filter(([, f]) => f.hidden).map(([id]) => id), '다시 보이기', (id) => saveFriends(c, setFlag(friendsOf(c), id, 'hidden', false))),
-    list('차단한 사람 관리', '차단한 사람이 없어요.', () => blockedOf(c), '차단 풀기', (id) => setBlocked(c, id, false)));
+    list('차단한 사람 관리', '차단한 사람이 없어요.', () => blockedOf(c), '차단 풀기', async (id) => { if (await (await import('../talk/people.ts')).blockPerson(c, id, false)) toast('차단을 풀었어요'); }));
 }
 export const openEdit = (c: MatrixClient) => void import('../talk/friend-edit.ts').then((x) => x.openEdit(c));
 
@@ -121,7 +121,7 @@ export function settingsPage() {
     const safe = () => sheet('안전 가이드', h('ul', { class: 'set-ul' }, ...['가족이나 친구가 돈을 보내 달라고 하면 꼭 전화로 목소리를 확인하세요.', '모르는 사람이 보낸 주소와 파일은 누르지 마세요.', '인증번호와 비밀번호는 운영자도 묻지 않아요.', '불편한 사람은 프로필에서 차단하고, 메시지를 길게 눌러 신고하세요.', '중고 거래는 사람 많은 곳에서 만나거나 물건을 확인한 뒤에 돈을 보내세요.', '돈을 보냈다면 바로 은행과 경찰(112)에 알리세요.'].map((t) => h('li', {}, t))), menuRow('보안 점검', go('#/security')));
     const app = () => sheet('앱 관리', h('p', {}, '지금 쓰는 판 ', h('b', {}, raw(build0()))), actBtn('새 판 확인하고 다시 열기', 'btn--block', async () => { await (await navigator.serviceWorker?.getRegistration())?.update().catch(() => {}); location.reload(); }), menuRow('그림·음악 출처', () => import('../talk/song-pick.ts').then((x) => x.openCredits())), menuRow('바탕화면에 아이콘 만들기', async () => (await import('../ui/install.ts')).openInstall()));
     type Row = [ic: () => SVGElement, name: string, run: () => unknown, small?: string];
-    const rows: Row[][] = [[[icUser, '계정', account, '아이디, 멀티프로필, 로그아웃'], [icLock, '개인정보', () => sheet('개인정보', menuRow('개인정보와 약관', go('#/my-info')), menuRow('PIN 잠금', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)), menuRow('보안 점검', go('#/security')), menuRow('관심사와 맞춤 광고', go('#/interests')))], [icPeople, '친구', () => openFriendSettings(c), '연락처 동기화, 숨김과 차단'], [icBell, '알림', alarms], [icNewChat, '채팅', chats], [icCloud, '백업', backup], [icDisk, '데이터와 저장 공간', data], [icSun, '화면', look], [icBrush, '테마', theme], [icSmile, '이모티콘', go('#/emoticons')], [icCall, '통화', calls],
+    const rows: Row[][] = [[[icUser, '계정', account, '아이디, 멀티프로필, 로그아웃'], [icLock, '개인정보', () => sheet('개인정보', menuRow('개인정보와 약관', go('#/my-info')), menuRow('PIN 잠금', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)), menuRow('보안 점검', go('#/security')), menuRow('관심사와 맞춤 광고', go('#/interests')))], [icPeople, '친구', () => openFriendSettings(c), '연락처 동기화, 숨김과 차단'], [icBell, '알림', alarms], [icNewChat, '채팅', chats], [icCloud, '백업', backup], [icDisk, '데이터와 저장 공간', data], [icSun, '화면', look], [icBrush, '테마', theme], [icSun, 'D-Day', async () => { const ph = await import('../talk/profile-home.ts'), dd = await import('../talk/ddays.ts'), { readLook } = await import('../talk/look-data.ts'); dd.openDays(c, (m) => ph.saveDays(c, m), readLook((c.me.extra as { look?: unknown } | undefined)?.look).day); }, '생일, 결혼기념일, 직접 정한 날'], [icSmile, '이모티콘', go('#/emoticons')], [icCall, '통화', calls],
       [icGlobe, '언어', async () => (await import('../talk/lang-ui.ts')).openLang(), new Intl.DisplayNames([locale()], { type: 'language' }).of(locale().slice(0, 2))], [icAi, 'AI 비서', go('#/ai')], [icFlask, '실험실', lab]],
     [[icMega, '공지사항', go('#/notices')], [icHand, '안전 가이드', safe], [icHelp, '이용 가이드', () => void import('../ui/guide.ts').then((x) => x.openAllGuides())], [icHelp, '고객센터/운영정책', () => sheet('고객센터/운영정책', menuRow('운영자에게 도움 요청', go('#/help')), menuRow('이용약관과 개인정보 처리방침', go('#/my-info')))], [icInfo, '앱 관리', app, build0()]]];
     const make = ([ic, name, run, small]: Row) => { const b = h('button', { class: 'set-row', type: 'button', onclick: () => void Promise.resolve().then(run).catch((e) => toast(message(e), 'err')) }, ic(), h('span', {}, h('b', {}, name), small ? h('small', {}, small) : null)); b.dataset.t = `${name} ${tr(name)} ${small ?? ''}`.toLowerCase(); return b; };
