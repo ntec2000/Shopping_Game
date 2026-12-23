@@ -102,11 +102,13 @@ final class Events
     }
 
     /** @return array{t:int,sample:bool,items:list<array>,errors?:list<string>} */
-    /** 글 카드에 쓸 행사 이름. 지금 목록에 없는 행사면 null */
+    /** 글 카드에 쓸 행사 이름. 저장된 목록에 없는 행사면 null */
     public function title(string $id): ?string
     {
         if ((int) ($this->cfg->get('features')['events'] ?? 0) !== 1) return null;
-        foreach ($this->cache()['items'] as $e) if ($e['id'] === $id) return (string) $e['title'];
+        // 저장된 목록만 읽는다: 글 저장 잠금을 쥔 채 바깥 사이트를 기다리지 않게. 키가 없으면 예시 목록
+        $st = $this->settings(); $keys = ($st['kopis'] && $this->kopisKey !== '') || ($st['tour'] && $this->tourKey !== '');
+        foreach ($keys ? ($this->readCache()['items'] ?? []) : $this->sample() as $e) if (($e['id'] ?? null) === $id) return (string) $e['title'];
         return null;
     }
 
