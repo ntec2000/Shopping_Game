@@ -1,4 +1,5 @@
 /** 사진 그림 효과. 모두 기기 안에서 픽셀로 처리하고 사진을 밖으로 보내지 않는다 */
+import type { Beauty } from './beauty.ts';
 export const FX_LIST = [['comic', '만화'], ['pencil', '색연필'], ['water', '수채화'], ['mono', '흑백'], ['warm', '따뜻하게'], ['none', '원본']] as const;
 export type PhotoFx = typeof FX_LIST[number][0];
 const CSS: Partial<Record<PhotoFx, string>> = { water: 'saturate(1.35) blur(1.2px)', mono: 'grayscale(1) contrast(1.15)', warm: 'sepia(.35) saturate(1.2) brightness(1.04)' };
@@ -34,13 +35,10 @@ export function drawFx(cv: HTMLCanvasElement, img: HTMLImageElement, fx: PhotoFx
   if (fx === 'comic' || fx === 'pencil' || fx === 'water') { const p = x.getImageData(0, 0, w, h); pixelFx(p.data, w, h, fx, fx === 'water' ? 8 : 5); x.putImageData(p, 0, 0); }
 }
 
-export interface Beauty { smooth: number; bright: number; warm: number; blush: number; eyes?: number; slim?: number; lip?: number; lipColor?: string } // eyes·slim은 얼굴 점을 찾았을 때만 // 0~1. 기본은 약하게 해서 본인으로 보이게
-export const BEAUTY: [string, Beauty][] = [['자연스럽게', { smooth: .4, bright: .25, warm: .2, blush: .1 }], ['젊게', { smooth: .7, bright: .3, warm: .15, blush: .12, eyes: .15, slim: .15 }], ['예쁘게', { smooth: .55, bright: .3, warm: .2, blush: .35, eyes: .3, slim: .35 }], ['환하게', { smooth: .35, bright: .6, warm: .1, blush: .1 }]];
-export const scaleBeauty = (b: Beauty, k: number): Beauty => ({ smooth: b.smooth * k, bright: b.bright * k, warm: b.warm * k, blush: b.blush * k, eyes: (b.eyes ?? 0) * k, slim: (b.slim ?? 0) * k });
 /** 피부처럼 보이는 색(붉은 기 > 초록 > 파랑)인지. 얼굴 위치를 모르니 색으로만 고른다 */
 const skin = (r: number, g: number, b: number) => r > 80 && g > 40 && b > 20 && r > g && g > b && r - b > 15 && Math.abs(r - g) > 10;
 /** 얼굴 보정: 피부만(mask가 있으면 얼굴 점으로 만든 피부 자리만) 매끈하게(가로세로 평균 흐림을 섞음), 밝게, 따뜻하게, 볼 색. 원본 배열을 바꾼다 */
-export function beautify(d: Uint8ClampedArray, w: number, h: number, o: Beauty, mask?: Uint8ClampedArray): void {
+export function beautify(d: Uint8ClampedArray, w: number, h: number, o: Pick<Beauty, 'smooth' | 'bright' | 'warm' | 'blush'>, mask?: Uint8ClampedArray): void {
   const src = d.slice(), r = 2;
   const blur = (out: Float32Array, horiz: boolean, from: ArrayLike<number>) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const xx = horiz ? x + k : x, yy = horiz ? y : y + k; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; s += from[(yy * w + xx) * 4 + c]!; n++; } out[(y * w + x) * 4 + c] = s / n; } };
   const a = new Float32Array(src.length), b = new Float32Array(src.length); if (o.smooth > 0) { blur(a, true, src); blur(b, false, a); }

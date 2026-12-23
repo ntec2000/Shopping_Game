@@ -119,6 +119,8 @@ export class Stage {
     c.aspect = aspect; c.position.set(0, y + d * .015, d); c.lookAt(0, y, 0); c.near = d * .4; c.far = d * 2; c.updateProjectionMatrix();
   }
   draw() { this.renderer.render(this.scene, this.camera); }
+  /** 그리기가 정말 끝날 때까지 기다린다 */
+  settle() { const g = this.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); }
   private clear() { for (const o of this.kit) { o.removeFromParent(); o.traverse((x) => { const q = x as THREE.Mesh; q.geometry?.dispose(); (q.material as Mat | undefined)?.dispose(); }); } this.kit = []; this.faces = []; this.waste.forEach((x) => x.dispose()); this.waste = []; const r = this.bones[0]; if (r) this.root.remove(r); }
   dispose() { this.job++; this.clear(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
 }

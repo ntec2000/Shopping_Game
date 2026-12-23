@@ -41,7 +41,7 @@
 .vl-pick button { display: grid; gap: 4px; place-items: center; align-content: center; min-height: 48px; padding: 6px 4px; border: 2px solid transparent; border-radius: 14px; background: var(--surface-2, #ececea); color: inherit; font: inherit; font-size: .9375rem; line-height: 1.25; word-break: keep-all; }
 .vl-pick button[aria-pressed='true'] { border-color: #4f6b00; font-weight: 700; }
 .vl-pick canvas { width: 100%; max-width: 72px; aspect-ratio: 1; border-radius: 12px; }
-.vl input[type='range'] { width: 100%; min-height: 44px; }
+.vl input[type='range'] { width: 100%; min-height: 44px; accent-color: var(--ink); }
 .call-emotes { display: flex; justify-content: center; gap: 6px; }
 .call-emotes button { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #3a3647; font-size: 1.5rem; }
 .call .call-mask { color: #fff; background: #3a3647; }
