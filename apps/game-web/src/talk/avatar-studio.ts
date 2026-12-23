@@ -134,6 +134,6 @@ export function openAvatarStudio(done: (jpeg: Blob) => Promise<void>, minor = fa
   };
   view.append(flat, wait, h('div', { class: 'av__tools' }, undo, dice));
   const m = openModal(h('div', { class: 'av' }, h('header', { class: 'av__top' }, h('button', { class: 'av__ic', type: 'button', 'aria-label': '닫기', onclick: () => m.close() }, icClose()), h('div', { class: 'av__two', role: 'group', 'aria-label': '그림체' }, ...kind), selfie, file), view, tabs, panel,
-    h('footer', { class: 'av__end' }, actBtn('기기에 저장', 'btn--ghost', async () => saveFile('avatar.jpg', await jpeg())), actBtn('프로필 사진으로', 'btn--primary', async () => { await done(await jpeg()); m.close(); toast('프로필 사진을 바꿨어요.'); }))), { label: '아바타 만들기', onClose: () => { alive = false; watch.disconnect(); st?.dispose(); st = null; } });
+    h('footer', { class: 'av__end' }, actBtn('기기에 저장', 'btn--ghost', async () => saveFile('avatar.jpg', await jpeg())), actBtn('프로필 사진으로', 'btn--primary', async () => { saveMine(me); /* 고치지 않고 바로 써도 스티커가 생기게 */ await done(await jpeg()); m.close(); toast('프로필 사진을 바꿨어요.'); }))), { label: '아바타 만들기', onClose: () => { alive = false; watch.disconnect(); st?.dispose(); st = null; } });
   const watch = new ResizeObserver(() => { size(); if (still) paint(); }); watch.observe(view); show();
 }
