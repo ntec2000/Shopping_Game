@@ -4,17 +4,11 @@
  */
 import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
-import { kstDay } from './calc.ts';
+import { cameFrom, kstDay } from './calc.ts';
+export { nameKey } from './calc.ts';
 
 type Kind = 'app' | 'shop' | 'tshop' | 'ad' | 'story' | 'board';
 interface Item { k: Kind; s: string; w: string; t?: string; f?: string }
-const FROM: [RegExp, string][] = [[/^#\/(talk|friends)\b/, 'chat'], [/^#\/story\/./, 'story'], [/^#\/story\b/, 'feed'], [/^#\/(club|board)\b/, 'board'], [/^#\/mall\b/, 'mall'], [/^#\/(nearby|stores)\b/, 'map'], [/^#\/menu\b/, 'search'], [/^#\/?$/, 'home']];
-/** 이 화면에 들어오기 전 화면. 처음 연 화면이면 주소에 붙은 표시(f=qr 등)나 초대 표시(ref)를 본다 */
-export const cameFrom = (before: string | null, now: string): string => {
-  const f = /[?&]f=(qr|share|ad|map)\b/.exec(now)?.[1]; if (f) return f;
-  if (before === null) return /[?&](kkb_)?ref=/.test(now) ? 'share' : '';
-  return FROM.find(([re]) => re.test(before))?.[1] ?? '';
-};
 const hashOf = (u: string) => { const i = u.indexOf('#'); return i < 0 ? '#/' : u.slice(i); };
 let before: string | null = null, adAt = 0, queue: Item[] = [], timer = 0;
 const sent = new Set<string>();
@@ -46,5 +40,3 @@ export function watchAd(el: HTMLElement, id: string) {
   const io = new IntersectionObserver(([x]) => { clearTimeout(wait); if (x?.isIntersecting) wait = window.setTimeout(() => { io.disconnect(); seen('ad', id, 'show'); }, 1000); }, { threshold: .5 });
   io.observe(el); el.addEventListener('click', () => { seen('ad', id, 'show'); seen('ad', id, 'click'); });
 }
-/** 톡 가게 상품은 번호가 없어 이름을 짧은 값으로 바꿔 센다. 이름은 주인 화면에서 다시 맞춘다 */
-export function nameKey(name: string): string { let a = 2166136261, b = 5381; for (const ch of name) { const c = ch.codePointAt(0)!; a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; } return `g${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; }

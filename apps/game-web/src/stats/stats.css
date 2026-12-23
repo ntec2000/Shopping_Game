@@ -5,6 +5,8 @@
 .st[aria-busy] .st-body { opacity: .55; transition: opacity .16s ease; }
 .st-panel { display: grid; gap: 10px; min-width: 0; }
 .st-panel h3, .st-panel h4, .st-panel p { margin: 0; } .st-panel h4 { font-size: .9375rem; color: var(--ink-2); }
+html.kd .sheet.st-panel { padding-block: 18px; }
+.st-panel :is(input[type='checkbox']) { accent-color: var(--ink); width: 20px; height: 20px; }
 .st-main { gap: 4px; }
 .st-name { color: var(--ink-2); font-weight: 600; }
 .st-big { font-size: clamp(2.25rem, 12vw, 3rem); line-height: 1.05; letter-spacing: -.03em; color: var(--ink); }

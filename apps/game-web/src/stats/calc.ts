@@ -93,3 +93,13 @@ export function pairSide(pair: string, seed: string): 0 | 1 {
 export function pairOnly<T extends { pair?: string }>(list: readonly T[], seed: string): T[] {
   return list.filter((x) => { const m = /^([0-9a-f]{32}):([01])$/.exec(x.pair ?? ''); return !m || pairSide(m[1]!, seed) === Number(m[2]); });
 }
+
+const FROM: [RegExp, string][] = [[/^#\/(talk|friends)\b/, 'chat'], [/^#\/story\/./, 'story'], [/^#\/story\b/, 'feed'], [/^#\/(club|board)\b/, 'board'], [/^#\/mall\b/, 'mall'], [/^#\/(nearby|stores)\b/, 'map'], [/^#\/menu\b/, 'search'], [/^#\/?$/, 'home']];
+/** 이 화면에 들어오기 전 화면. 처음 연 화면이면 주소에 붙은 표시(f=qr 등)나 초대 표시(ref)를 본다 */
+export const cameFrom = (before: string | null, now: string): string => {
+  const f = /[?&]f=(qr|share|ad|map)\b/.exec(now)?.[1]; if (f) return f;
+  if (before === null) return /[?&](kkb_)?ref=/.test(now) ? 'share' : '';
+  return FROM.find(([re]) => re.test(before))?.[1] ?? '';
+};
+/** 톡 가게 상품은 번호가 없어 이름을 짧은 값으로 바꿔 센다. 이름은 주인 화면에서 다시 맞춘다 */
+export function nameKey(name: string): string { let a = 2166136261, b = 5381; for (const ch of name) { const c = ch.codePointAt(0)!; a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; } return `g${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; }

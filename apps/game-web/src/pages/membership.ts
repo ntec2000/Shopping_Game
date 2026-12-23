@@ -21,7 +21,7 @@ export function membershipPage(): Page {
     set(el, h('section', { class: 'sheet st-panel st-member', 'data-on': on ? '1' : undefined }, h('span', {}, '월정액 회원'), h('b', { class: 'st-mid' }, STATUS[p.status]),
       on && p.until ? h('p', {}, raw(say(p.status === 'ending' ? '{0}까지 혜택을 쓸 수 있어요. ({1}일 남음)' : '{0}까지예요. ({1}일 남음)', day(p.until), left))) : i ? h('p', {}, raw(say('한 달 {0}', fmtWon(i.membership.price)))) : null,
       on && total ? h('progress', { max: total.to - total.from, value: Date.now() - total.from, 'aria-label': '이번 달 지난 날' }) : null,
-      pay ? btn(on ? '한 달 더 이어서 쓰기' : '월정액 시작하기', 'btn--block', buy) : h('p', {}, '결제를 준비하고 있어요. 열리면 여기에서 시작할 수 있어요.')),
+      pay ? btn(on ? '한 달 더 이어서 쓰기' : '월정액 시작하기', 'btn--block', buy) : on ? null : h('p', {}, '결제를 준비하고 있어요. 열리면 여기에서 시작할 수 있어요.')),
     sheet('회원 혜택', h('ul', { class: 'st-perks' }, h('li', {}, h('b', {}, '낙찰받은 뒤 더 싸게'), h('span', {}, i ? raw(say('낙찰한 상품을 정가에서 {0}% 깎아 드려요. 회원이 아니면 {1}%예요.', offRate(i.membership.payPermille.member), offRate(i.membership.payPermille.normal))) : '낙찰한 상품을 한 번 더 깎아 드려요.')),
       h('li', {}, h('b', {}, '회원 전용 할인권'), h('span', {}, '가게가 회원에게만 주는 할인권이 저절로 들어와요.')), h('li', {}, h('b', {}, '입찰은 누구나 무료'), h('span', {}, '월정액이 아니어도 똑같이 입찰할 수 있어요.')))),
     sheet('받은 혜택', p.count ? h('div', { class: 'st-two' }, h('div', {}, h('span', {}, '아낀 돈'), h('b', { class: 'num' }, fmtWon(p.saved))), h('div', {}, h('span', {}, '받은 횟수'), h('b', { class: 'num' }, raw(say('{0}번', fmtNum(p.count)))))) : null,

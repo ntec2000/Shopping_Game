@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { change, csvCell, daysFrom, goodTimes, isEmpty, pairOnly, pairSide, rate, roomStat, sheetRows, toCsv, type Stat } from '../src/stats/calc.ts';
+import { cameFrom, change, csvCell, daysFrom, goodTimes, isEmpty, nameKey, pairOnly, pairSide, rate, roomStat, sheetRows, toCsv, type Stat } from '../src/stats/calc.ts';
+import { loadCatalog } from '../src/talk/app/context-ads.ts';
 
 const H = 3_600_000, D = 24 * H;
 test('지난 기간 비교: 0이거나 모르면 %를 말하지 않는다', () => {
@@ -35,4 +36,15 @@ test('광고 비교: 한 기기에는 늘 한쪽만, 여러 기기에는 반씩'
   const p = 'a'.repeat(32), list = [{ id: 1, pair: `${p}:0` }, { id: 2, pair: `${p}:1` }, { id: 3 }];
   const one = pairOnly(list, 'seed'); assert.equal(one.length, 2); assert.deepEqual(pairOnly(list, 'seed'), one);
   let n = 0; for (let i = 0; i < 4000; i++) n += pairSide(p, `device-${i}`); assert.ok(n > 1850 && n < 2150, String(n));
+});
+test('들어온 길: 앞 화면이나 주소의 표시로만 정하고, 모르면 비워 둔다', () => {
+  assert.deepEqual([[null, '#/shops?f=qr'], [null, '#/shops'], ['#/talk', '#/shops'], ['#/', '#/mall?shop=a'], ['#/work', '#/shops']].map(([a, b]) => cameFrom(a, b!)), ['qr', '', 'chat', 'home', '']);
+});
+test('톡 가게 상품은 이름을 바꾼 값으로만 센다: 같은 이름은 같고, 다른 이름은 다르며, 서버가 받는 글자만', () => {
+  assert.equal(nameKey('호두파이'), nameKey('호두파이')); assert.notEqual(nameKey('호두파이'), nameKey('호두과자'));
+  assert.match(nameKey('겨울 케이크 🎂'), /^[A-Za-z0-9]{1,64}$/);
+});
+test('비교 중인 광고 표시는 모양이 맞을 때만 받는다', () => {
+  const e = (id: string, pair: unknown) => ({ id, kind: 'ad', topic: 'cafe', words: ['커피'], title: id, route: '#/perks', pair }), ok = `${'a'.repeat(32)}:1`;
+  assert.deepEqual(loadCatalog([e('a', ok), e('b', 'x:3'), e('c', 5)], 10).map((x) => x.pair), [ok, undefined, undefined]);
 });
