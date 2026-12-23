@@ -181,7 +181,7 @@ function resolve(hash: string): [string, Page] {
     case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];
     case '#/points': return [route, lazy('포인트 현황', () => import('./pages/points.ts').then((x) => x.pointsPage()))];
     case '#/history': return [route, lazy('포인트 내역', () => import('./pages/history.ts').then((x) => x.historyPage()))];
-    case '#/exchange': if (TALK) return [route, lazy('까까바 앱으로 보내기', () => import('./pages/point-send.ts').then((x) => x.pointSendPage()))]; return [route, lazy('할인권 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
+    case '#/exchange': if (TALK) return [route, lazy('까까바 앱으로 보내기', () => import('./pages/point-send.ts').then((x) => x.pointSendPage()))]; return [route, lazy('포인트 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
     default: return ['#/', homePage()];
   }
 }

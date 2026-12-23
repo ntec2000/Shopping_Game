@@ -23,6 +23,7 @@ import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, ph
 import { INFO, readInfo } from '../talk/terms.ts';
 import { deskInfo, shopShown } from '../talk/desk.ts';
 import { reportClub } from './club-find.ts';
+import { reviewRule } from '../ui/review-rule.ts';
 import { dealTile, setTown, town } from '../ui/deal-tile.ts';
 import { pointPill } from '../ui/shell.ts';
 import { newSteps, nextStep, rangeFor, rateFor, unitAt } from '../talk/app/shop-plus.ts';
@@ -326,10 +327,12 @@ export function shopsPage(id = '', asking = false) {
       next && !state ? action('가게 더 보기', () => load(true)) : null);
   };
   const detail = (c: MatrixClient, v: View, count: (deal: string) => number, said: Said, keys: string[]) => {
-    const stars = h('div', { class: 'sh' }); void realReviews(said, keys).then((l) => { if (l.length) set(stars, h('h2', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), h('ul', { class: 'sh-list' }, ...l.slice(0, 30).map((x) => h('li', { class: 'sh-rev' }, h('b', {}, raw(x.name || '손님')), h('span', { 'aria-label': tr(`${x.stars}점`) }, '★'.repeat(x.stars)), x.text ? h('p', {}, raw(x.text)) : null, x.photos ? shots(c, x.photos) : null)))); });
+    // shortcut: 서버에 따로 남는 별점(shopreviews, 기본 꺼짐)은 지우지 않는다. 그 기능을 켜기 전에 서버에도 지우기를 더한다
+    const stars = h('div', { class: 'sh' }); const drawStars = (said: Said) => void realReviews(said, keys).then((l) => { set(stars, ...(l.length ? [h('h2', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), h('ul', { class: 'sh-list' }, ...l.slice(0, 30).map((x) => h('li', { class: 'sh-rev' }, h('b', {}, raw(x.name || '손님')), h('span', { 'aria-label': tr(`${x.stars}점`) }, '★'.repeat(x.stars)), x.text ? h('p', {}, raw(x.text)) : null, x.photos ? shots(c, x.photos) : null,
+      x.who === me && c.rooms.get(v.id) ? action('지우기', async () => confirmAction('이 후기를 지울까요? 되돌릴 수 없어요.', async () => { await c.setShared(c.rooms.get(v.id)!, SHOP_REVIEW, x.id, null); toast('후기를 지웠어요.'); drawStars(said.filter((y) => y.id !== x.id || y.who !== me)); })) : null)))] : []), reviewRule('talk')); });
     const s = v.shop, me = c.session.userId, mine = v.owner === me, r = v.room, answer = h('div', { role: 'status' }), goods = s.goods.filter((g) => g.st !== 'hidden'), open = openNow(s.time, Date.now()), trade = h('p', { class: 'muted' }), deals = [...liveDeals(s, Date.now()), ...(mine || s.closed ? [] : ended(s, Date.now()))];
     if (s.biz) void biz().then((B) => set(trade, ...bizPath(B, s.biz).flatMap((t, i) => i ? [raw(' > '), h('span', {}, t)] : [h('span', {}, t)])), () => {});
-    const told = (w: string, t = '') => { if (s.sid && !mine) seen('tshop', s.sid, w, t); }; told('view');
+    drawStars(said); const told = (w: string, t = '') => { if (s.sid && !mine) seen('tshop', s.sid, w, t); }; told('view');
     return h('div', { class: 'club sh' }, h('div', { class: 'talk-row' }, avatar(v.name, v.face || undefined, v.id), h('span', { class: 'talk-row__t' }, h('h2', {}, raw(v.name)), h('small', {}, CATS[s.cat], raw(` · ${s.area}`)))), s.about ? h('p', {}, raw(s.about)) : null, s.svc?.length ? h('ul', { class: 'sh-svc', 'aria-label': '해 드리는 일' }, ...s.svc.map((x) => h('li', {}, x))) : null, s.intro ? introVideo(c, s.intro.url) : null, s.biz ? trade : null,
       s.time && open && !s.closed ? h('p', { class: 'sh-open', 'data-s': open }, h('b', {}, OPEN[open]), raw(` ${s.time.open} ~ ${s.time.shut}`), s.time.off.length ? h('span', {}, raw(' · '), h('span', {}, '쉬는 날'), raw(' '), ...s.time.off.map((d) => h('span', {}, WEEK[d]!, raw(' ')))) : null) : null, s.hours ? h('p', {}, '영업 안내 ', raw(s.hours)) : null, stopLine(s),
       quietLine(s),

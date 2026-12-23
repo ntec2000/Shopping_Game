@@ -62,7 +62,7 @@ export function pointsPage(): Page {
         row('할인권 교환', `-${fmtPoint(s.spentBy.coupon)}`),
         row('아이템 구매', `-${fmtPoint(s.spentBy.item)}`),
         ...(s.spentBy.other ? [row('그 밖', `-${fmtPoint(s.spentBy.other)}`)] : []),
-        h('a', { class: 'link points__go', href: '#/exchange' }, '포인트로 할인권·아이템 교환하기')));
+        h('a', { class: 'link points__go', href: '#/exchange' }, '포인트 쓰러 가기')));
   }
 
   function row(k: string, v: string, big = false) {

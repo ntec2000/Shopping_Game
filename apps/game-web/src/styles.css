@@ -1534,6 +1534,7 @@ textarea.inp { resize: vertical; }
 .rv-kw li { padding: 6px 12px; border-radius: 999px; background: var(--purple-wash); color: var(--purple-ink); font-size: .8125rem; }
 .rv-form .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .rv-reply { color: var(--mint-ink); font-size: .875rem; }
+.rv-rule summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-2); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .rv-rule dl { margin: 0 0 12px; font-size: .875rem; line-height: 1.6; } .rv-rule dt { font-weight: 700; margin-top: 10px; } .rv-rule dd { margin: 2px 0 0; color: var(--ink-2); overflow-wrap: anywhere; } .rv-rule .link { display: flex; align-items: center; min-height: 44px; }
 .seller { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 8px; font-size: .875rem; }
 .seller dt { color: var(--ink-3); }
 .seller dd { margin: 0; }

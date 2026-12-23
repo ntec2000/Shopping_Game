@@ -90,18 +90,17 @@ function overviewCard(o: Overview, reload: () => void) {
 
 /** 시안의 리워드 첫 화면: 내 자산, 바로 체험하기(광고 영상), 할인권 교환소, 최근 내역 */
 function rewardTop(got: Promise<Overview>): HTMLElement[] {
-  const ads = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), left = h('small', {}), logs = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), many = h('small', {}), box = h('div', {}, h('p', { class: 'muted' }, '불러오는 중')), have = h('small', { class: 'num' }), pts = h('dd', { class: 'num' }, '-'), cps = h('dd', { class: 'num' }, '-'), day = h('dd', { class: 'num' }, '-');
-  void Promise.all([got, api.exchangeCatalog()]).then(([o, items]) => {
+  const ads = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), left = h('small', {}), logs = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), many = h('small', {}), box = h('div', {}, h('a', { class: 'd-row', href: '#/exchange' }, h('span', {}, h('b', {}, '까까바 할인권으로 보내기'), h('small', {}, '출석·초대·광고로 받은 포인트만 바꿀 수 있어요')), raw('›'))), have = h('small', { class: 'num' }), pts = h('dd', { class: 'num' }, '-'), cps = h('dd', { class: 'num' }, '-'), day = h('dd', { class: 'num' }, '-');
+  void got.then((o) => {
     pts.textContent = `${fmtNum(o.balance)}P`; set(cps, `${o.coupons}장`); day.textContent = `${fmtNum(o.today.earned)}P`; set(have, `보유 ${fmtNum(o.balance)}P`);
-    set(box, ...items.filter((x) => x.faceValueWon > 0).sort((a, b) => a.costPoints - b.costPoints).slice(0, 3).map((x) => { const enough = o.balance >= x.costPoints; return h('div', { class: 'd-row' }, h('span', {}, h('b', { class: 'num' }, `${fmtNum(x.costPoints)}P › ${fmtNum(x.faceValueWon)}원 할인권`), h('small', {}, `까까바 제휴 매장에서 써요 · ${x.validDays}일 동안`)), enough ? h('a', { class: 'btn btn--sm', href: '#/exchange' }, '교환') : h('span', { class: 'd-short' }, '포인트 부족')); }));
-  }).catch(() => set(box, h('p', { class: 'muted' }, '교환소를 불러오지 못했어요.')));
+  }).catch(() => {});
   void Promise.all([api.videoFeed(), api.summary()]).then(([list, s]) => {
     left.textContent = tr(`오늘 본 영상 ${s.video.todayVideos}/${s.video.dailyLimit}`); const rows = [...list].sort((a, b) => Number(!!b.ad) - Number(!!a.ad)).slice(0, 4);
     set(ads, ...(rows.length ? rows.map((v) => h('a', { class: 'd-row d-ad', href: '#/videos' }, icPlay(), h('span', {}, h('small', {}, v.ad ? h('b', {}, '광고') : null, raw(v.store)), h('b', {}, raw(v.title))), v.rewarded ? h('small', {}, '받았어요') : h('i', { class: 'd-plus num' }, `+${fmtNum(v.ad ? s.video.adPoints : s.video.points)}P`))) : [h('p', { class: 'muted' }, '지금 볼 수 있는 광고가 없어요.')]));
   }).catch(() => set(ads, h('p', { class: 'muted' }, '광고를 불러오지 못했어요.')));
   void api.ledger().then((l) => { many.textContent = tr(`${l.length}건`); set(logs, ...(l.length ? l.slice(0, 5).map((x) => h('div', { class: 'd-row' }, h('span', {}, h('b', {}, x.reason), h('small', { class: 'num' }, raw(new Date(x.at).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })))), h('strong', { class: `num${x.amount > 0 ? ' is-plus' : ''}` }, `${x.amount > 0 ? '+' : ''}${fmtNum(x.amount)}P`))) : [h('p', { class: 'muted' }, '아직 적립 내역이 없어요.')])); }).catch(() => set(logs, h('p', { class: 'muted' }, '내역을 불러오지 못했어요.')));
   const head = (t: string, side: Node) => h('div', { class: 'd-h' }, h('h2', {}, t), side), stat = (k: string, dd: Node) => h('div', {}, h('dt', {}, k), dd);
-  return [h('section', { class: 'd-asset', 'aria-label': '내 리워드 자산' }, h('h2', {}, '내 리워드 자산'), h('dl', {}, stat('포인트', pts), stat('할인권', cps), stat('오늘 적립', day)), h('p', {}, '광고와 미션으로 포인트를 모아 할인권으로 바꿔요.'), h('ol', {}, h('li', {}, '광고 보기'), h('li', {}, '포인트 적립'), h('li', {}, '할인권 교환'))),
+  return [h('section', { class: 'd-asset', 'aria-label': '내 리워드 자산' }, h('h2', {}, '내 리워드 자산'), h('dl', {}, stat('포인트', pts), stat('할인권', cps), stat('오늘 적립', day)), h('p', {}, '광고와 출석으로 포인트를 모아 할인권으로 바꿔요.'), h('ol', {}, h('li', {}, '광고 보기'), h('li', {}, '포인트 적립'), h('li', {}, '할인권 교환'))),
     head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
     h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), raw('›'))),
     h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기')),
@@ -125,7 +124,7 @@ export function perksPage(): Page {
       .then(([pl, z, st, ov]) => {
         const [balance, inquiry] = overviewCard(ov, load);
         el.replaceChildren(...[...(TALK ? top : [balance, dm]), todayLeft(ov), pollCard(pl?.poll ?? null, load), puzzleCard(z, load), stepsCard(st, load), featureOn('codes') ? codeCard() : null, inquiry,
-          h('p', { class: 'notice' }, '모든 보상은 무료 참여 포인트예요. 뽑기·확률형 보상은 없고, 포인트는 현금으로 바꿀 수 없어요.')].filter((x): x is HTMLElement => !!x));
+          h('p', { class: 'notice' }, '모든 보상은 무료 참여 포인트예요. 포인트는 현금으로 바꿀 수 없어요.')].filter((x): x is HTMLElement => !!x));
       })
       .catch(() => el.replaceChildren(...top, retryView(load)));
   };

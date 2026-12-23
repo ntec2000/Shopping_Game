@@ -312,22 +312,15 @@ export class MockApi implements Api {
 
   async exchangeCatalog() { await delay(); return C.exchange.map((e) => ({ ...e })); }
 
-  /** 까까바 할인권은 코드를 만들어 보관함에 둔다 (앱 연결 전 HELD). 게임 아이템 할인권은 바로 지급. */
+  /** 게임 아이템 할인권만 바꾼다 */
   async exchange(itemId: string) {
     await delay();
     const item = C.exchange.find((e) => e.id === itemId) ?? fail(422, 'UNKNOWN_ITEM', '없는 교환 상품입니다');
     if (this.s.points < item.costPoints) fail(422, 'INSUFFICIENT_POINTS', '포인트가 부족해요');
     const id = rid();
     this.credit(-item.costPoints, `교환: ${item.title}`, `exchange:${id}`);
-    let order: ExchangeOrder;
-    if (item.faceValueWon <= 0) { this.s.coupons += 1; order = { id, itemId, status: 'SETTLED', couponCode: null }; }
-    else {
-      const abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', b = new Uint32Array(8); crypto.getRandomValues(b);
-      const c = [...b].map((x) => abc[x % abc.length]).join('');
-      const code = `KKB-${c.slice(0, 4)}-${c.slice(4)}`;
-      (this.s.coupons2 ??= []).unshift({ id, title: item.title, faceValueWon: item.faceValueWon, code, status: 'HELD', at: new Date().toISOString() });
-      order = { id, itemId, status: 'HELD', couponCode: code };
-    }
+    this.s.coupons += 1;
+    const order: ExchangeOrder = { id, itemId, status: 'SETTLED', couponCode: null };
     this.s.orders.unshift(order);
     this.save();
     return order;
@@ -388,11 +381,11 @@ export class MockApi implements Api {
   async fun() {
     await delay();
     const f = this.funToday(), one = (k: FunKind) => ({ done: !!f.done[k], prize: f.done[k]?.prize ?? null, credited: f.done[k]?.credited ?? 0 });
-    const ids = this.todayStores(), J = C.fun.jackpot;
-    return { roulette: { ...one('roulette'), segments: C.fun.roulette.map((x) => x[0]!), stores: ids, slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune },
-      jackpot: { spins: f.spins ?? 0, dailySpins: J.dailySpins, stores: ids, pays: { three: J.three, two: J.two, none: J.none } } };
+    const ids = this.todayStores(), p = C.fun.spin;
+    return { roulette: { ...one('roulette'), segments: Array.from({ length: C.fun.rouletteSlots }, () => C.fun.roulette), stores: ids, slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune },
+      jackpot: { spins: f.spins ?? 0, dailySpins: C.fun.dailySpins, stores: ids, pays: { three: p, two: p, none: p } } };
   }
-  private todayStores() { const day = `${kstDay(this.now())}:${Math.floor(this.now() / 600_000)}`; return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.roulette.length); }
+  private todayStores() { const day = `${kstDay(this.now())}:${Math.floor(this.now() / 600_000)}`; return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.rouletteSlots); }
   // ───── 까까 텃밭 (서버 Farm.php와 같은 규칙) ─────
   private farmState() { return (this.s.farm ??= { ...newFarm() }); }
   private farmView(extra: Partial<FarmView> = {}): FarmView {
@@ -518,26 +511,21 @@ export class MockApi implements Api {
 
   async jackpot(): Promise<JackpotResult> {
     await delay();
-    const f = this.funToday(), J = C.fun.jackpot, n = this.todayStores().length;
+    const f = this.funToday(), prize = C.fun.spin, dailySpins = C.fun.dailySpins, n = this.todayStores().length;
     const spin = (f.spins ?? 0) + 1;
-    if (spin > J.dailySpins) fail(409, 'ALREADY_CLAIMED', '오늘 잭팟은 다 돌렸어요. 내일 다시 할 수 있어요');
+    if (spin > dailySpins) fail(409, 'ALREADY_CLAIMED', '오늘 상품 맞추기는 다 했어요. 내일 다시 할 수 있어요');
     f.spins = spin;
     const reels = [0, 1, 2].map(() => Math.floor(Math.random() * n));
     const cnt: Record<number, number> = {}; for (const r of reels) cnt[r] = (cnt[r] ?? 0) + 1;
-    const match = Math.max(...Object.values(cnt)), prize = match === 3 ? J.three : match === 2 ? J.two : J.none;
-    const credited = this.credit(prize, match === 3 ? '잭팟 777' : '잭팟', `jackpot:${f.day}:${spin}`); this.save();
-    return { reels, match, prize, credited, spins: spin, dailySpins: J.dailySpins, points: this.s.points, limited: credited < prize };
+    const match = Math.max(...Object.values(cnt));
+    const credited = this.credit(prize, '상품 맞추기', `jackpot:${f.day}:${spin}`); this.save();
+    return { reels, match, prize, credited, spins: spin, dailySpins, points: this.s.points, limited: credited < prize };
   }
   async funPlay(kind: FunKind) {
     await delay();
     const f = this.funToday();
     if (f.done[kind]) fail(409, 'ALREADY_CLAIMED', '오늘은 이미 했어요. 내일 다시 할 수 있어요');
-    let prize: number = C.fun.fortune, slot: number | null = null;
-    if (kind !== 'fortune') {
-      const t = C.fun[kind], sum = t.reduce((a, x) => a + x[1]!, 0);
-      let x = 1 + Math.floor(Math.random() * sum);
-      for (let i = 0; i < t.length; i++) { x -= t[i]![1]!; if (x <= 0) { prize = t[i]![0]!; slot = i; break; } }
-    }
+    const prize = C.fun[kind], slot = kind === 'roulette' ? Math.floor(Math.random() * C.fun.rouletteSlots) : null;
     const names = { roulette: '오늘의 룰렛', gift: '깜짝 선물 상자', fortune: '오늘의 운세 확인' };
     const credited = this.credit(prize, names[kind], `${kind}:${f.day}`);
     f.done[kind] = { prize, slot, credited }; this.save();

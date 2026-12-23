@@ -52,3 +52,9 @@ test('답장 조언: 가장 최근 이야기를 고른다', () => {
 test('까까바 앱으로 보낼 포인트', () => {
   const x = { exchangeable: 5000, dayLeft: 3000, rate: 1000 }; assert.equal(sendWrong(3, x), ''); assert.equal(maxVouchers(x), 3); assert.equal(maxVouchers({ ...x, exchangeable: 999 }), 0); for (const n of [0, 4, 6, 101, -1, 1.5, NaN, 1e20]) assert.notEqual(sendWrong(n, x), '', String(n));
 });
+
+test('룰렛·선물 상자·상품 맞추기는 결과와 상관없이 같은 포인트이고, 원 금액 할인권으로 바꿀 수 없다', async () => {
+  const { DEV_POLICY } = await import('../src/config.ts');
+  for (const k of ['roulette', 'gift', 'fortune', 'spin'] as const) assert.equal(typeof DEV_POLICY.fun[k], 'number');
+  assert.deepEqual(DEV_POLICY.exchange.filter((x) => x.faceValueWon > 0), []);
+});
