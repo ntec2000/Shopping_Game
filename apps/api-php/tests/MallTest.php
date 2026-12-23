@@ -521,7 +521,9 @@ $check($r($other, 'POST', "/v1/mall/items/$id/remove", [])[0] === 404, '남의 �
 
 // 쓰지 않는 사진 정리, 이름을 바꾸면 다시 심사, 탈퇴
 $junk = $r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']; $db->run('UPDATE kg_mall_photos SET created_at = created_at - INTERVAL 2 DAY WHERE user_id = ?', [$sellerId]); $r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg]);
-$check(!is_file("$dir/$junk") && is_file("$dir/$src"), '안 쓰는 사진만 지움');
+$check(is_file("$dir/$junk"), '사진 올리기는 정리하지 않음(새벽 작업만)');
+\Kkb\Services\Mall::sweepOrphans($db, "$dir/uploads");
+$check(!is_file("$dir/$junk") && is_file("$dir/$src"), '새벽 정리는 안 쓰는 사진만 지움');
 // 주인이 비워진 사진: 다른 가게에서 쓰고 있으면 남기고, 아무 데도 없으면 지운다
 $orphanUsed = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']); $orphanFree = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[1]['src']);
 $db->run("UPDATE kg_mall_photos SET user_id = '', created_at = created_at - INTERVAL 2 DAY WHERE file IN (?, ?)", [$orphanUsed, $orphanFree]);
@@ -537,7 +539,7 @@ $draftOnly = basename($r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg])[
 $db->run('UPDATE kg_mall_photos SET created_at = created_at - INTERVAL 2 DAY WHERE file = ?', [$draftOnly]);
 $dItem = $db->one('SELECT i.id, i.draft_page FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id WHERE s.owner_id = ? LIMIT 1', [$sellerId]);
 $db->run('UPDATE kg_mall_items SET draft_page = ? WHERE id = ?', [json_encode(['src' => "uploads/$draftOnly"]), $dItem['id']]);
-$r($seller, 'POST', '/v1/mall/photos', ['image' => $jpg]);
+\Kkb\Services\Mall::sweepOrphans($db, "$dir/uploads");
 $db->run('UPDATE kg_mall_items SET draft_page = ? WHERE id = ?', [$dItem['draft_page'], $dItem['id']]);
 $check(is_file("$dir/uploads/$draftOnly"), '임시 저장한 상세에만 있는 사진은 지우지 않음');
 $o = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000]))[1];

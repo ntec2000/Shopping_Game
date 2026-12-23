@@ -14,5 +14,7 @@ interface Gateway
     /** 조회. 돌려줌: approve와 같고, 결제가 취소되어 돈이 돌아갔으면 state 'canceled' */
     public function lookup(array $order): array;
     public function cancel(array $order,int $amount,string $key): bool;
+    /** 그 번호($key)의 돌려주기를 결제사에서 조회. 'done' 돌려줌 | 'none' 돌려주지 않음(다시 부탁해도 됨) | null 모름 */
+    public function refundState(array $order,string $key): ?string;
     public function webhook(array $headers,string $body): string;
 }

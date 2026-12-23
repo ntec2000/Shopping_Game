@@ -73,6 +73,7 @@ $app->gateway=new class implements Gateway {
     public function approve(string $token,array $order):array{throw new RuntimeException();}
     public function lookup(array $order):array{return ['id'=>$order['id'],'amount'=>$order['amount']+(int)$this->bad,'txn'=>$order['id'],'state'=>'paid'];}
     public function cancel(array $order,int $amount,string $key):bool{return $this->cancelled=true;}
+    public function refundState(array $order,string $key):?string{return 'done';}
     public function webhook(array $headers,string $body):string{return json_decode($body,true)['id'];}
 };
 $id=ask($u,'pay/orders',$buy)['id'];

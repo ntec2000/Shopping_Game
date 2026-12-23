@@ -22,7 +22,14 @@ $pg = new class implements Gateway {
     public function approve(string $token, array $order): array { $this->approved[] = $order['id']; return $this->approve === 'paid' ? $this->paid($order) : ['state' => $this->approve]; }
     public array $canceledIds = [];
     public function lookup(array $order): array { if (in_array($order['id'], $this->canceledIds, true)) return ['state' => 'canceled']; return $this->lookup === 'paid' || in_array($order['id'], $this->paidIds, true) ? $this->paid($order) : ['state' => $this->lookup]; }
-    public bool $cancelThrow = false; public array $amounts = []; public function cancel(array $order, int $amount, string $key): bool { $this->cancels[] = $key; $this->amounts[] = $amount; if ($this->cancelThrow) throw new RuntimeException('timeout'); return $this->cancelOk; }
+    public bool $cancelThrow = false; public bool $outThenThrow = false; public bool $stateUnknown = false; public array $amounts = []; public array $done = []; public int $out = 0;
+    // 흉내 결제사: 같은 번호는 한 번만 돌려준다(멱등). outThenThrow는 돌려준 뒤 답을 잃는 경우
+    public function cancel(array $order, int $amount, string $key): bool { $this->cancels[] = $key; $this->amounts[] = $amount;
+        if (isset($this->done[$key])) return true;
+        if ($this->cancelThrow) throw new RuntimeException('timeout');
+        if (!$this->cancelOk) return false;
+        $this->done[$key] = $amount; $this->out += $amount; if ($this->outThenThrow) throw new RuntimeException('lost'); return true; }
+    public function refundState(array $order, string $key): ?string { return $this->stateUnknown ? null : (isset($this->done[$key]) ? 'done' : 'none'); }
     public function webhook(array $headers, string $body): string { return (string) (json_decode($body, true)['id'] ?? ''); }
 };
 $n = random_int(100000000, 999999999); $uid = DevHeaderAuth::uuidFor($n);
@@ -147,21 +154,45 @@ $id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking'; $send($app(
 $pg->canceledIds[] = $id; $age($id); $app()->payments()->sweep();
 $check($state($id) === 'failed', "결제사에서 취소된 '확인 중'은 failed로 끝남");
 
-// 돌려주기: 번호를 먼저 저장하고, 답을 모르면 새 돌려주기를 막고, 다시 누르면 같은 번호·금액으로만 부탁
-$id = $order(); $pg->approve = 'paid'; $send($app(), $id); $pg->cancels = []; $pg->amounts = []; $pg->cancelOk = true;
+// 돌려주기: 흉내 결제사로 두 번 환불·겹친 요청·이미 쓴 이용권·서버 정지 뒤 잇기
 file_put_contents($admins, json_encode(['owner' => "@payboss$boss:test.invalid", 'admins' => []]));
-// App이 하는 순서 그대로: 거래 밖에서 refundFirst, 그다음 거래 안에서 change
-$refund = function (array $b) use ($admins, $app, $id, $boss, $db) { $a = $app(); $a->mall->adminsFile = $admins; $u = DevHeaderAuth::uuidFor($boss);
-    try { $a->payments()->refundFirst($u, $id, 'refund', $b); $v = $db->tx(fn () => $a->payments()->change($u, $id, 'refund', $b)); return [200, $v]; }
-    catch (Kkb\Http\ApiError $e) { return [$e->status, ['code' => $e->codeName]]; } };
-$pg->cancelThrow = true; $r = $refund(['amount' => 3000, 'reason' => '시험']); $pg->cancelThrow = false;
-$check($r[0] === 409 && ($r[1]['code'] ?? '') === 'REFUND_PENDING', '답을 모르면 돌려주기 확인 중 ' . json_encode($r));
-$r = $refund(['amount' => 5000, 'reason' => '다시']);
-$check($r[0] === 200 && count($pg->cancels) === 2 && $pg->cancels[0] === $pg->cancels[1] && $pg->amounts === [3000, 3000], '다시 눌러도 같은 번호·3,000원으로만 부탁(두 번 나가지 않음) ' . json_encode($pg->cancels));
-$check((int) $db->one('SELECT refunded FROM kg_pay_orders WHERE id = ?', [$id])['refunded'] === 3000, '돌려준 합계 3,000원');
-$pg->cancelOk = false; $r = $refund(['amount' => 1000, 'reason' => '거절']); $pg->cancelOk = true;
-$check($r[0] === 502 && (int) $db->one('SELECT refunded FROM kg_pay_orders WHERE id = ?', [$id])['refunded'] === 3000, '결제사가 거절하면 장부 그대로');
-$r = $refund(['amount' => 6900, 'reason' => '나머지']); $check($r[0] === 200 && $state($id) === 'refunded', '거절 뒤 새 돌려주기는 됨, 전액이면 refunded');
+$bossU = DevHeaderAuth::uuidFor($boss);
+// App이 하는 순서 그대로: 거래 밖에서 refundFirst, 그다음 거래 안에서 change. $idem은 요청 키
+$refund = function (string $id, array $b, string $idem) use ($admins, $app, $bossU, $db) { $a = $app(); $a->mall->adminsFile = $admins;
+    try { $a->payments()->refundFirst($bossU, $id, 'refund', $b, $idem); $v = $db->tx(fn () => $a->payments()->change($bossU, $id, 'refund', $b)); return [200, $v]; }
+    catch (Kkb\Http\ApiError $e) { return [$e->status, ['code' => $e->codeName, 'msg' => $e->getMessage()]]; } };
+$refunded = fn (string $id) => (int) $db->one('SELECT refunded FROM kg_pay_orders WHERE id = ?', [$id])['refunded'];
+$paid = function () use ($order, $send, $app, $pg) { $id = $order(); $pg->approve = 'paid'; $send($app(), $id); return $id; };
+
+// 1. 결제사가 돌려준 직후 답을 잃고(서버가 꺼진 것처럼) 같은 요청이 같은 키로 다시 옴 → 돈은 한 번만
+$id = $paid(); $pg->out = 0; $pg->outThenThrow = true; $pg->stateUnknown = true;
+$r = $refund($id, ['amount' => 3000, 'reason' => '시험'], 'idem-a'); $pg->outThenThrow = false; $pg->stateUnknown = false;
+$check($r[0] === 409 && $refunded($id) === 3000, '답을 잃으면 확인 중, 장부는 먼저 3,000원 ' . json_encode($r));
+$r = $refund($id, ['amount' => 3000, 'reason' => '시험'], 'idem-a');
+$check($r[0] === 200 && $pg->out === 3000 && $refunded($id) === 3000, '같은 키로 다시 와도 결제사는 3,000원 한 번 ' . json_encode([$r[0], $pg->out]));
+// 2. 끝나지 않은 돌려주기가 있는데 관리자가 다른 금액(5,000원)으로 다시 누름 → 앞의 3,000원을 마치고 실제 금액을 알림
+$id = $paid(); $pg->out = 0; $pg->cancelThrow = true; $pg->stateUnknown = true; $refund($id, ['amount' => 3000, 'reason' => '시험'], 'idem-b'); $pg->cancelThrow = false; $pg->stateUnknown = false;
+$r = $refund($id, ['amount' => 5000, 'reason' => '다시'], 'idem-c');
+$check($r[0] === 200 && ($r[1]['refundedNow'] ?? 0) === 3000 && $pg->out === 3000 && $refunded($id) === 3000, '다시 누르면 같은 번호로 앞의 3,000원만, 화면에 실제 금액 ' . json_encode([$r[0], $r[1]['refundedNow'] ?? null, $pg->out]));
+// 3. 결제사가 '처리 중'이라 거절(조회로는 이미 돌려줌) → 닫지 않고 돌려줌으로 마침
+$id = $paid(); $pg->out = 0; $pg->outThenThrow = true; $pg->stateUnknown = true; $refund($id, ['amount' => 2000, 'reason' => '시험'], 'idem-d'); $pg->outThenThrow = false; $pg->stateUnknown = false;
+$pg->cancelOk = false; $r = $refund($id, ['amount' => 2000, 'reason' => '시험'], 'idem-e'); $pg->cancelOk = true;
+$check($r[0] === 200 && $pg->out === 2000 && $refunded($id) === 2000, "거절도 조회로 확인: 이미 돌려줬으면 돌려줌으로 닫음 " . json_encode([$r[0], $pg->out, $refunded($id)]));
+// 4. 결제사가 정말 받지 않음(조회도 없음) → 장부를 되돌리고 502, 그 뒤 새 돌려주기는 됨
+$pg->cancelOk = false; $r = $refund($id, ['amount' => 1000, 'reason' => '거절'], 'idem-f'); $pg->cancelOk = true;
+$check($r[0] === 502 && $refunded($id) === 2000, '결제사가 받지 않으면 장부를 되돌림 ' . json_encode([$r[0], $refunded($id)]));
+$r = $refund($id, ['amount' => 7900, 'reason' => '나머지'], 'idem-g'); $check($r[0] === 200 && $state($id) === 'refunded', '그 뒤 나머지 전액은 refunded');
+// 5. 이미 쓴 이용권: 결제사를 부르지 않고 409, 장부도 그대로
+$id = $paid(); $pg->out = 0; $db->run('UPDATE kg_charged SET used_discount = 1 WHERE order_id = ?', [$id]);
+$r = $refund($id, ['amount' => 9900, 'reason' => '시험'], 'idem-h');
+$check($r[0] === 409 && $pg->out === 0 && $refunded($id) === 0, '이미 쓴 이용권은 결제사를 부르기 전에 막음 ' . json_encode($r));
+// 6. 서버가 꺼져 번호만 남음 → 관리자 목록에 보이고, sweep이 조회한 뒤 이어서 돌려줌
+$id = $paid(); $pg->out = 0; $pg->cancelThrow = true; $pg->stateUnknown = true; $refund($id, ['amount' => 1500, 'reason' => '시험'], 'idem-i'); $pg->cancelThrow = false; $pg->stateUnknown = false;
+$ad2 = $app(); $ad2->mall->adminsFile = $admins;
+$check(in_array($id, array_column($ad2->payments()->problems($bossU)['refundAsking'], 'id'), true), '끝나지 않은 돌려주기는 관리자 목록에');
+$db->run("UPDATE kg_pay_events SET at_ms = at_ms - 120000 WHERE order_id = ? AND what = 'refund_ask'", [$id]);
+$app()->payments()->sweep();
+$check($pg->out === 1500 && $refunded($id) === 1500 && $db->one("SELECT 1 x FROM kg_pay_events WHERE order_id = ? AND what = 'refund_done'", [$id]), 'sweep이 조회 뒤 이어서 1,500원 돌려줌');
 @unlink($admins);
 echo "pay-once: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
