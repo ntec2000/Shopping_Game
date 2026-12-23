@@ -17,6 +17,8 @@ $cfg = $mk(1); $off = $mk(0);
 $mall = new Mall($db, $cfg, new Stores($db, $cfg)); $boss = 'eeeeeeee-0000-4000-8000-0000000001a0'; $bossMx = '@lineboss:test.invalid';
 $admins = sys_get_temp_dir() . '/kg-lineads-' . getmypid() . '.json'; file_put_contents($admins, json_encode(['owner' => $bossMx, 'admins' => (object) []])); $mall->adminsFile = $admins;
 $devN = 771001; $user = Auth::uuidFor($devN);
+Kkb\Services\ShopDocs::$ticketSecret = str_repeat('s', 40);
+$tk = function (string $w = 'save', string $d = 'lineads') use ($bossMx) { $p = rtrim(strtr(base64_encode(json_encode(['a' => $bossMx, 'd' => $d, 'w' => $w, 'e' => time() + 60, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '='); return $p . '.' . hash_hmac('sha256', "shopdoc-ticket\n" . $p, Kkb\Services\ShopDocs::$ticketSecret); };
 $app = new App($db, new Auth(), new Kkb\Coupons\KgCouponClient($db, 3), false, $cfg);
 $post = fn (string $path, array $b) => $app->handle(new Request('POST', $path, ['authorization' => "Bearer dev-$devN", 'idempotency-key' => bin2hex(random_bytes(12))], json_encode($b)));
 try {
@@ -25,10 +27,13 @@ try {
     $check((new LineAds($db, $off))->live($user) === ['ads' => []], '꺼지면 빈 목록');
     $check(array_column($l->live()['ads'], 'id') === ['line-talk', 'line-app'] && $l->live()['waitMs'] === 10_000 && !isset($l->live()['ads'][0]['on']), '기본 광고 둘, 10초');
     $check($code(fn () => $l->adminSave($user, $mall, ['ads' => []])) !== 'OK', '관리자가 아니면 못 바꿈');
-    foreach ([['href' => 'javascript:alert(1)'], ['href' => 'http://a.test'], ['img' => 'https://x.test/a.png'], ['title' => ''], ['title' => str_repeat('가', 21)], ['id' => 'line-x']] as $bad)
-        $check($code(fn () => $l->adminSave($boss, $mall, ['ads' => [$bad + ['id' => 'line-app', 'title' => '앱', 'on' => true]]])) === 'BAD_ADS', '나쁜 값 거절 ' . json_encode($bad));
-    $saved = $l->adminSave($boss, $mall, ['ads' => [['id' => 'line-app', 'on' => false, 'title' => '까까바 앱', 'body' => '할인', 'img' => '/brand/app.webp', 'href' => 'https://kkakkaba.test/app']]]);
+    $check($code(fn () => $l->adminSave($boss, $mall, ['ads' => [['id' => 'line-app', 'title' => '앱', 'on' => true]]])) === 'TICKET_REQUIRED' && $code(fn () => $l->adminSave($boss, $mall, ['ticket' => $tk('view'), 'ads' => []])) === 'TICKET_REQUIRED', '저장은 저장 서명표가 있어야 함');
+    foreach ([['href' => 'javascript:alert(1)'], ['href' => 'http://a.test'], ['img' => 'https://x.test/a.png'], ['img' => '//evil.test/x.png'], ['img' => '/a/../../x.png'], ['on' => 'false'], ['title' => ''], ['title' => str_repeat('가', 21)], ['id' => 'line-x']] as $bad)
+        $check($code(fn () => $l->adminSave($boss, $mall, ['ticket' => $tk(), 'ads' => [$bad + ['id' => 'line-app', 'title' => '앱', 'on' => true]]])) === 'BAD_ADS', '나쁜 값 거절 ' . json_encode($bad));
+    $saved = $l->adminSave($boss, $mall, ['ticket' => $tk(), 'ads' => [['id' => 'line-app', 'on' => false, 'title' => '까까바 앱', 'body' => '할인', 'img' => '/brand/app.webp', 'href' => 'https://kkakkaba.test/app']]]);
     $check($saved['ads'][1]['href'] === 'https://kkakkaba.test/app' && array_column($l->live()['ads'], 'id') === ['line-talk'], '저장하면 끈 광고는 회원에게 안 보임');
+    $l->adminSave($boss, $mall, ['ticket' => $tk(), 'ads' => [['id' => 'line-talk', 'on' => true, 'title' => '<b>까까바톡</b>', 'body' => '']]]);
+    $check($l->all()[1]['on'] === false && $l->all()[1]['href'] === 'https://kkakkaba.test/app' && $l->all()[0]['title'] === '<b>까까바톡</b>', '빠진 광고는 그대로, 글자는 그대로 저장(앱이 글자로 그림)');
     $check($db->one("SELECT 1 FROM kg_admin_audit WHERE action = 'lineads.save' AND detail LIKE '%lineboss%'") !== null, '저장 기록');
     // 포인트: 보기 시작 → 10초 전 확인은 거절 → 10초 뒤 한 번만
     [$s, $r0] = $post("/v1/ads/view", ["id" => "line-talk"]); $check($s === 200, "보기 시작 " . json_encode($r0, JSON_UNESCAPED_UNICODE));

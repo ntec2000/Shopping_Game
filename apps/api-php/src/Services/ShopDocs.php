@@ -127,14 +127,17 @@ final class ShopDocs
     }
 
     /** 서명표: base64url(JSON{a,d,w(view|check|remove),e,n}).hex(HMAC-SHA256("shopdoc-ticket\n"+앞부분, 톡 관리 비밀값)). 번호(n)는 한 번만 받는다 */
-    private function ticketOk(mixed $ticket, string $me, string $id, string $act): bool
+    private function ticketOk(mixed $ticket, string $me, string $id, string $act): bool { return self::ticket($this->db, $ticket, $me, $id, $act); }
+
+    /** 톡 관리 서명표 확인(등록증 보기·확인·지우기, 광고줄 저장이 같이 쓴다). d는 대상, w는 할 일 */
+    public static function ticket(Db $db, mixed $ticket, string $me, string $id, string $act): bool
     {
         if (strlen(self::$ticketSecret) < 32 || !is_string($ticket) || strlen($ticket) > 1024 || preg_match('/^([A-Za-z0-9_-]+)\.([a-f0-9]{64})$/D', $ticket, $m) !== 1) return false;
         if (!hash_equals(hash_hmac('sha256', "shopdoc-ticket\n" . $m[1], self::$ticketSecret), $m[2])) return false;
-        $t = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = intdiv($this->db->nowMs(), 1000);
+        $t = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = intdiv($db->nowMs(), 1000);
         if (!is_array($t) || ($t['a'] ?? null) !== $me || ($t['d'] ?? null) !== $id || ($t['w'] ?? null) !== $act || !is_int($t['e'] ?? null) || $t['e'] < $now || $t['e'] > $now + 60 || !is_string($t['n'] ?? null) || preg_match('/^[a-f0-9]{32}$/D', $t['n']) !== 1) return false;
         // 한 번만: 같은 표는 번호와 끝 시각이 같아 같은 줄이 되므로 두 번째는 들어가지 않는다(시각은 하루 지난 줄을 지우는 데 쓴다)
-        return $this->db->run("INSERT IGNORE INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, FROM_UNIXTIME(?), 1)", ['tk:' . substr(hash('sha256', $t['n']), 0, 33), $t['e']])->rowCount() === 1;
+        return $db->run("INSERT IGNORE INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, FROM_UNIXTIME(?), 1)", ['tk:' . substr(hash('sha256', $t['n']), 0, 33), $t['e']])->rowCount() === 1;
     }
 
     /** 기록: 누가(톡 관리자 아이디), 언제, 어느 가게. 사진과 회원 정보는 남기지 않는다 */

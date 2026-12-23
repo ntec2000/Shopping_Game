@@ -50,22 +50,28 @@ final class LineAds
 
     public function adminGet(string $uid, Mall $mall): array { $mall->admin($uid); return ['ads' => $this->all()]; }
 
-    /** 관리자 저장: 문구 길이, 그림은 앱 안 경로, 링크는 앱 안 주소(#/) 또는 https만 */
+    /** 관리자 저장: 할 일별 서명표(톡 서버 2단계 인증) 필요. 보낸 광고만 바꾸고 빠진 광고는 지금 값 그대로. 그림은 앱 안 경로, 링크는 앱 안 주소(#/) 또는 https만 */
     public function adminSave(string $uid, Mall $mall, array $body): array
     {
         $me = $mall->admin($uid);
+        if (!ShopDocs::ticket($this->db, $body['ticket'] ?? null, $me, 'lineads', 'save')) throw new ApiError(403, 'TICKET_REQUIRED', '2단계 인증을 다시 확인해 주세요');
         $in = $body['ads'] ?? null;
         if (!is_array($in) || count($in) > count(self::IDS)) throw ApiError::badRequest('BAD_ADS', '광고 목록을 확인해 주세요');
         $out = [];
+        foreach ($this->all() as $cur) $out[$cur['id']] = $cur;
+        $seen = [];
         foreach ($in as $a) {
             $id = is_array($a) ? ($a['id'] ?? null) : null;
-            if (!is_string($id) || !self::isLine($id) || isset($out[$id])) throw ApiError::badRequest('BAD_ADS', '광고 번호를 확인해 주세요');
+            if (!is_string($id) || !self::isLine($id) || isset($seen[$id])) throw ApiError::badRequest('BAD_ADS', '광고 번호를 확인해 주세요');
+            $seen[$id] = true;
+            if (!is_bool($a['on'] ?? null)) throw ApiError::badRequest('BAD_ADS', '켜기 값을 확인해 주세요');
             $s = fn (string $k, int $max) => is_string($a[$k] ?? '') && mb_strlen(trim($a[$k] ?? '')) <= $max ? trim($a[$k] ?? '') : throw ApiError::badRequest('BAD_ADS', '글이 너무 길어요');
             $title = $s('title', 20); $text = $s('body', 40); $img = $s('img', 200); $href = $s('href', 300);
             if ($title === '') throw ApiError::badRequest('BAD_ADS', '광고 이름을 적어 주세요');
-            if ($img !== '' && preg_match('#^/[A-Za-z0-9._/-]+\.(webp|png|jpe?g|svg)$#D', $img) !== 1) throw ApiError::badRequest('BAD_ADS', '그림은 앱 안 그림 주소만 쓸 수 있어요');
+            // 그림은 이 앱 안 파일만: //다른주소(바깥 사이트로 접속 주소가 넘어감)와 ..(폴더 벗어나기)를 막는다
+            if ($img !== '' && (preg_match('#^/[A-Za-z0-9._/-]+\.(webp|png|jpe?g|svg)$#D', $img) !== 1 || str_starts_with($img, '//') || str_contains($img, '..'))) throw ApiError::badRequest('BAD_ADS', '그림은 앱 안 그림 주소만 쓸 수 있어요');
             if ($href !== '' && preg_match('#^(\#/[A-Za-z0-9/_?=&-]*|https://[A-Za-z0-9.-]+(/[^\s<>"\']*)?)$#D', $href) !== 1) throw ApiError::badRequest('BAD_ADS', '링크는 앱 안 주소나 https 주소만 쓸 수 있어요');
-            $out[$id] = ['id' => $id, 'on' => !empty($a['on']), 'title' => $title, 'body' => $text, 'img' => $img, 'href' => $href];
+            $out[$id] = ['id' => $id, 'on' => $a['on'], 'title' => $title, 'body' => $text, 'img' => $img, 'href' => $href];
         }
         $this->db->run("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('lineads', ?, 'lineads')", [json_encode(array_values($out), JSON_UNESCAPED_UNICODE)]);
         $this->db->run('INSERT INTO kg_admin_audit (ip_hash, action, ok, detail) VALUES (?, ?, 1, ?)', [substr(hash('sha256', 'talk:' . $me), 0, 16), 'lineads.save', json_encode(['admin' => $me], JSON_UNESCAPED_UNICODE)]);
