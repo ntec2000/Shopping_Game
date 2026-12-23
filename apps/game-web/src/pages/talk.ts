@@ -76,7 +76,7 @@ export function talkListPage(): Page {
   find.addEventListener('input', paint);
   const trade0 = routeOn('#/shops'), tools = [...(trade0 ? [pointPill] : [])] /* 새 대화는 아래 단추 하나: 친구를 여럿 고르면 단톡 */, ad = adTop(1);
   const friendsTab = h('a', { href: '#/friends' }, '친구');
-  const box = h('div', {}), start = h('nav', { class: 'talk-start--top', 'aria-label': '톡 메뉴' }, h('a', { href: '#/talk', 'aria-current': 'page' }, '채팅'), friendsTab, h('a', { href: '#/story' }, '피드'), h('a', { href: '#/club' }, '커뮤니티'), findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화 (여럿 고르면 단톡)', () => { if (client) openNewChat(client); }));
+  const box = h('div', {}), start = h('nav', { class: 'talk-start--top', 'aria-label': '톡 메뉴' }, h('a', { href: '#/talk', 'aria-current': 'page' }, '채팅'), friendsTab, h('a', { href: '#/story' }, '마이 스토리'), h('a', { href: '#/club' }, '커뮤니티'), findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화 (여럿 고르면 단톡)', () => { if (client) openNewChat(client); }));
   let selected = 'all'; // all·unread·one·groups·deal·ask·team·hidden 또는 'f:폴더 이름'
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
   const filterButton = (label: string | Node, filter: string) => {

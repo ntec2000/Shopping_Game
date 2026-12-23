@@ -51,5 +51,5 @@ export function blogMenu(c: MatrixClient, r: Room, own: boolean, acts: { write: 
   const go = (label: string, to: string) => h('a', { class: 'bm-link', href: to, onclick: () => m.close() }, label);
   const m = openModal(h('div', { class: 'sheet bm' }, h('h2', {}, '블로그 메뉴'),
     h('div', { class: 'bm-rounds' }, round('📰', '내 소식', acts.feed), round('🤝', '1촌', acts.chon), ...(own ? [round('📊', '통계', () => statsSheet(r)), round('🎬', '짧은 영상', acts.video), round('✏️', '글쓰기', acts.write)] : [])),
-    h('nav', { class: 'bm-links' }, go('짧은 영상 보기', '#/shorts'), go('스토리 피드', '#/story'), ...(own ? [h('button', { type: 'button', class: 'bm-link', onclick: () => { m.close(); editCover(c, r); } }, '커버·소개 꾸미기')] : []))), { label: '블로그 메뉴' });
+    h('nav', { class: 'bm-links' }, go('짧은 영상 보기', '#/shorts'), go('마이 스토리', '#/story'), ...(own ? [h('button', { type: 'button', class: 'bm-link', onclick: () => { m.close(); editCover(c, r); } }, '커버·소개 꾸미기')] : []))), { label: '블로그 메뉴' });
 }
