@@ -35,3 +35,13 @@
 - 화투 그림(CC BY-SA 4.0): 맞고 화면 아래 출처 문구와 `public/hwatu/LICENSE.txt`를 지우지 않습니다. 그림을 고쳐 쓰면 고친 그림도 CC BY-SA 4.0으로 둡니다.
 - 새 게임·그림을 넣을 때는 이 표에 한 줄 추가하고, 코드·그림·소리 라이선스를 따로 확인합니다(HexGL처럼 README와 파일 표시가 다를 수 있음).
 - 라운지 게임은 포인트·할인권과 연결하지 않습니다(기록만 기기에 저장). 카지노식은 재미 칩만.
+
+## 공개 게임 묶음 (12-23부터)
+
+그래픽 좋은 공개 게임은 `public/open-games/<id>.html` 한 파일씩입니다. 출처 표는 [OPEN-GAMES-LIST.md](OPEN-GAMES-LIST.md), 라이선스 전문은 `<id>.txt`.
+
+- **안전**: 남이 만든 코드라 `sandbox="allow-scripts"` iframe에서만 돌립니다(`allow-same-origin`은 절대 넣지 않습니다). 앱의 저장소와 로그인에 닿지 못하고, 파일 안의 CSP가 바깥 연결을 모두 막습니다. 게임이 보내는 기록은 글자 값만 200KB까지 받습니다(`src/games/open-save.ts`).
+- **더하는 법**: `scripts/open-games/games.json`에 한 줄 → `node scripts/open-games/pack.mjs <저장소를 받은 폴더> <id>` → 목록 그림 `<id>.webp` → `node scripts/open-games/list.mjs` → `node --test test/open-games.test.ts`. 게임이 가진 빌드 설정과 설치 스크립트는 실행하지 않습니다.
+- **빼는 기준**: 상업 사용이 안 되는 라이선스나 출처 모르는 자료, 유명 게임의 이름·캐릭터, 광고·방문 추적, 돈이나 칩을 거는 모양.
+- **포인트**: 1분 넘게 놀고 닫으면 `earn('game', undefined, id)`를 한 번 부릅니다. 받는 점수와 한도는 서버가 정합니다.
+- **배포**: 폴더가 커서 앱 묶음과 따로 올리는 것을 권합니다. 파일 주소에 내용 번호(`?v=`)가 붙어, 바뀐 게임만 새로 받습니다.
