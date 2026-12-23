@@ -30,12 +30,11 @@ export const DEV_POLICY = {
     shoot: { durationMs: 30_000, targets: 40, lifeMs: 4200, minHitGapMs: 90, tiers: [[30, 400], [20, 300], [10, 200]] as [number, number][], comboGapMs: 700, comboPoints: { 2: 10, 3: 20, 4: 40, 5: 60 } as Record<number, number>, comboMax: 300 },
   },
   game2: { dailyAuctions: 6 },
-  fun: { roulette: [[50, 28], [100, 30], [200, 20], [300, 12], [500, 7], [1000, 3]], gift: [[10, 18], [30, 20], [50, 18], [100, 16], [200, 12], [300, 8], [500, 6], [1000, 2]], fortune: 100, jackpot: { dailySpins: 5, three: 300, two: 30, none: 5 } },
+  fun: { rouletteSlots: 6, roulette: 200, gift: 100, fortune: 100, dailySpins: 5, spin: 20 },
   quizBank: { questions: 10, pointsPerCorrect: 20, dailyRuns: 10 },
   live: { periodMin: 15, preMin: 5, durationSec: 600, tickSec: 5, floorPermille: 300, joinPoints: 100, winPoints: 1500, aiMin: 10, aiMax: 1000, aiWinFromPermille: 330, aiWinToPermille: 920 },
   stores: { maxPerUser: 3, maxItems: 12, minItemsForGames: 4 },
   exchange: [
-    { id: 'cp-1000', title: '까까바 1,000원 할인권', costPoints: 1_000, faceValueWon: 1000, validDays: 30 }, // 5만P = 1,000원 할인권 50장 (v14 사용자 요청)
     { id: 'item-coupon', title: '게임 아이템 할인권 1장', costPoints: 2000, faceValueWon: 0, validDays: 30 },
   ],
 } as const;

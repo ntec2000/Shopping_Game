@@ -2,12 +2,11 @@ import { TALK } from '../talk/flag.ts';
 import { api, type Coupon, type ExchangeItem, type LinkCode, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtClock, fmtNum, h, set, toast, withBusy, tr } from '../ui/dom.ts';
-import { tearCoupon } from '../ui/coupon.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
 
 import { qrImg } from '../ui/qr.ts';
-/** 포인트 → 할인권 교환 + 보관함 + 까까바 앱 연결 코드 */
+/** 포인트 → 게임 아이템 + 전에 받은 할인권 보관함 + 까까바 앱 연결 코드 */
 export function exchangePage(): Page {
   const el = h('div', { class: 'xc' });
   let stop = () => {};
@@ -21,18 +20,7 @@ export function exchangePage(): Page {
   }
 
   function render(items: ExchangeItem[], sum: RewardSummary, coupons: Coupon[]) {
-    const main = items.find((i) => i.faceValueWon > 0)!;
-    const lack = Math.max(0, main.costPoints - sum.points);
-    const fresh = tearCoupon({
-      faceValueWon: main.faceValueWon, sub: `${fmtNum(main.costPoints)}P로 교환 · 유효기간 ${main.validDays}일`,
-      note: lack ? `${fmtNum(lack)}P 더 모으면 받을 수 있어요` : sum.linked ? '받으면 까까바 앱 쿠폰함에 바로 들어가요' : '받은 할인권은 보관함에 있다가, 까까바 앱과 연결하면 쿠폰함으로 옮겨져요',
-      disabled: lack > 0, disabledLabel: '부족', getLabel: `${fmtNum(main.costPoints)}포인트로 할인권 받기`,
-      onGet: async () => {
-        try { const o = await api.exchange(main.id); haptic('success'); void refreshPoints(); setTimeout(() => void load(), 1600); return o.couponCode ?? null; }
-        catch (e) { showError(e); return null; }
-      },
-    });
-    const others = items.filter((i) => i.faceValueWon <= 0).map((it) => {
+    const others = items.map((it) => {
       const btn = h('button', { class: 'btn', type: 'button', disabled: sum.points < it.costPoints }, sum.points < it.costPoints ? '포인트 부족' : '교환');
       btn.addEventListener('click', () => withBusy(btn, async () => {
         try { await api.exchange(it.id); haptic('success'); toast(`${it.title}을 받았어요`); void refreshPoints(); void load(); } catch (e) { showError(e); }
@@ -41,8 +29,7 @@ export function exchangePage(): Page {
     });
     set(el,
       h('section', { class: 'sheet xc__hero' },
-        h('p', { class: 'xc__pts num' }, h('span', {}, '내 포인트'), h('b', {}, `${fmtNum(sum.points)}P`)),
-        fresh),
+        h('p', { class: 'xc__pts num' }, h('span', {}, '내 포인트'), h('b', {}, `${fmtNum(sum.points)}P`))),
       coupons.length ? h('section', { class: 'sheet', 'aria-labelledby': 'cb' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'cb' }, '내 할인권'), h('span', { class: 'muted num' }, `${coupons.length}장`)),
         h('ul', { class: 'cbox' }, ...coupons.map((c) => h('li', {},
@@ -51,7 +38,7 @@ export function exchangePage(): Page {
           h('span', { class: `tag${c.status === 'HELD' ? ' tag--pending' : ''}` }, c.status === 'HELD' ? '보관 중' : '앱에 발급됨'))))) : null,
       linkSection(sum),
       others.length ? h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '게임 아이템')), ...others) : null,
-      h('p', { class: 'notice' }, '할인권은 까까바 앱에서 사용할 수 있어요. 포인트는 현금으로 바꿀 수 없어요.'));
+      h('p', { class: 'notice' }, '전에 받은 할인권은 까까바 앱에서 쓸 수 있어요. 포인트는 현금으로 바꿀 수 없어요.'));
   }
 
   function linkSection(sum: RewardSummary) {
@@ -60,7 +47,7 @@ export function exchangePage(): Page {
   }
 
   void load();
-  return { el, title: '할인권 교환', dispose: () => stop() };
+  return { el, title: '포인트 교환', dispose: () => stop() };
 }
 
 /** 까까바 앱과 연결하는 코드 상자. 포인트 보내기 화면도 쓴다 */

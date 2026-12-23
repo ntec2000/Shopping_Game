@@ -153,7 +153,7 @@ function backForm(c: MatrixClient, o: Order) {
 }
 /** 확인된 후기만. 쓴 사람마다 가게가 남긴 확인 값과 맞춰 본다 */
 export async function realReviews(list: { id: string; who: string; name: string; at: number; v: unknown }[], keys: readonly string[]) {
-  const ok = new Set(keys), out = await Promise.all(list.map(async (x) => { const v = readReview(x.v); return v && ok.has(await doneKey(x.id, x.who)) ? { ...v, name: x.name, at: x.at } : null; }));
+  const ok = new Set(keys), out = await Promise.all(list.map(async (x) => { const v = readReview(x.v); return v && ok.has(await doneKey(x.id, x.who)) ? { ...v, id: x.id, who: x.who, name: x.name, at: x.at } : null; }));
   return out.filter((x) => x !== null).sort((a, b) => b.at - a.at);
 }
 const origin = (c: MatrixClient, code: string) => allOrders(c).find((o) => o.who !== c.session.userId && o.mine.order === 'book' && o.mine.way === 'gift' && codeOf(o.id, o.who) === code);

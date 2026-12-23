@@ -4,7 +4,6 @@ import { loadInterests, rankByInterest, type Interest } from '../interests/inter
 
 export const PROMO_LINES: { icon: string; text: string; href: string; tags?: Interest[] }[] = [
   { icon: '🔨', text: '15분마다 실시간 경매가 열려요', href: '#/live' },
-  { icon: '🎟️', text: '1,000P마다 까까바 1,000원 할인권 (5만P면 50장)', href: '#/exchange', tags: ['money'] },
   { icon: '📅', text: '7일 연속 출석하면 70,000P 보너스', href: '#/', tags: ['money'] },
   { icon: '🧠', text: '상식 퀴즈 7만 문제, 맞히면 포인트', href: '#/trivia', tags: ['tech'] },
   { icon: '🎬', text: '영상 끝까지 보면 400P', href: '#/videos', tags: ['leisure'] },

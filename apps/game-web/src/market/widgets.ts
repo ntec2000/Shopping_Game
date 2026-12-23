@@ -1,4 +1,5 @@
 /** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 레벨 배지, 운영사 정보 */
+import { reviewRule } from '../ui/review-rule.ts';
 import { api } from '../api/index.ts';
 import { fmtWon, h, raw, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
@@ -145,7 +146,7 @@ function reviewBlock(storeId: string, x: StoreExtras, reload: () => void) {
     form,
     r.list.length ? h('ul', { class: 'rv-list' }, ...r.list.slice(0, 10).map((v) => h('li', {}, h('p', {}, h('b', {}, v.name), ' ', v.keywords.join(' · ')), v.body ? h('p', {}, v.body) : null,
       v.reply ? h('p', { class: 'rv-reply' }, '사장님: ', v.reply) : null, v.mine ? null : reportButton('review', v.id)))) : null,
-    h('p', { class: 'muted small' }, '후기는 이 매장 경품을 매장에서 쓴 사람만 1번 쓸 수 있어요. 나쁜 말 대신 칭찬 키워드로만 남겨요.'));
+    reviewRule('store'));
 }
 
 /** 내 정보 화면 레벨 배지 (꾸미기만, 혜택 없음) */
