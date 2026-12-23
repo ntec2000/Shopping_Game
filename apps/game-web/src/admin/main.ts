@@ -122,7 +122,7 @@ async function showApp() {
 }
 
 // ───────── 대시보드 ─────────
-const CAT: Record<string, string> = { activity: '활동', attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
+const CAT: Record<string, string> = { activity: '활동', attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '상품 맞추기', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
 async function dash(box: HTMLElement) {
   const d = await req('GET', 'dashboard');
   const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));

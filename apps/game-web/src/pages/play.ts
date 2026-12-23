@@ -67,7 +67,7 @@ export function playHubPage(): Page {
           h('div', { class: 'funrow' },
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎡'), h('b', {}, '매장 룰렛'), h('small', {}, '최대 1,000P')),
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, '선물 상자'), h('small', {}, '10~1,000P')),
-            h('a', { class: 'funrow__tile', href: '#/jackpot' }, h('span', { 'aria-hidden': 'true' }, '🎰'), h('b', {}, '매장 잭팟'), h('small', {}, '하루 5번')),
+            h('a', { class: 'funrow__tile', href: '#/jackpot' }, h('span', { 'aria-hidden': 'true' }, '🎯'), h('b', {}, '상품 맞추기'), h('small', {}, '하루 5번')),
             h('a', { class: 'funrow__tile', href: '#/fortune' }, h('span', { 'aria-hidden': 'true' }, '🔮'), h('b', {}, '오늘의 운세'), h('small', {}, '음식 추천 +100P'))),
           h('div', { class: 'funrow' },
             h('a', { class: 'funrow__tile', href: '#/trivia/ent' }, h('span', { 'aria-hidden': 'true' }, '🎬'), h('b', {}, '연예 상식'), h('small', {}, '영화·드라마·K팝')),

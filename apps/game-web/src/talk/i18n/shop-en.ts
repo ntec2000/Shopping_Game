@@ -10113,4 +10113,12 @@ export const shopEn: Record<string, string> = {
   "이 게임은 이제 없어요. 다른 게임을 골라 주세요.": "This game is no longer available. Please pick another game.",
   "오늘 이 활동으로 받을 포인트는 다 받았어요. 내일 다시 받을 수 있어요.": "You've reached today's points for this activity. You can earn more tomorrow.",
   "가입을 환영해요. {0}P를 드렸어요.": "Welcome aboard. You got {0}P.",
+  "오늘의 매장 상품 세 개 맞추기": "Match three of today's shop items",
+  "같은 상품 3개가 한 줄이면 성공": "Three of the same item in a row wins",
+  "상품 맞추기 돌리기": "Spin the item match",
+  "오늘 상품 맞추기는 다 했어요. 내일 다시 와요": "You've used today's item matches. Come back tomorrow",
+  "🎉 3개 맞춤! {0}P": "🎉 Three matched! {0}P",
+  "3개 맞춤 {0}P": "Three matched {0}P",
+  "오늘의 상품 맞추기": "Today's item match",
+  "남은 횟수": "Tries left",
 };

@@ -10949,4 +10949,12 @@ export const shopVi: Record<string, string> = {
   "이 게임은 이제 없어요. 다른 게임을 골라 주세요.": "Trò chơi này không còn nữa. Hãy chọn trò khác.",
   "오늘 이 활동으로 받을 포인트는 다 받았어요. 내일 다시 받을 수 있어요.": "Hôm nay bạn đã nhận đủ điểm cho hoạt động này. Ngày mai có thể nhận tiếp.",
   "가입을 환영해요. {0}P를 드렸어요.": "Chào mừng bạn. Bạn đã nhận {0}P.",
+  "오늘의 매장 상품 세 개 맞추기": "Ghép ba sản phẩm cửa hàng hôm nay",
+  "같은 상품 3개가 한 줄이면 성공": "Ba sản phẩm giống nhau trên một hàng là thắng",
+  "상품 맞추기 돌리기": "Quay ghép sản phẩm",
+  "오늘 상품 맞추기는 다 했어요. 내일 다시 와요": "Hôm nay bạn đã chơi hết lượt ghép sản phẩm. Mai quay lại nhé",
+  "🎉 3개 맞춤! {0}P": "🎉 Ghép đủ 3! {0}P",
+  "3개 맞춤 {0}P": "Ghép đủ 3 {0}P",
+  "오늘의 상품 맞추기": "Ghép sản phẩm hôm nay",
+  "남은 횟수": "Lượt còn lại",
 };

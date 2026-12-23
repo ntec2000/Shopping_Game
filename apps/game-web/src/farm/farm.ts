@@ -18,7 +18,7 @@ export const STREAK_BONUS = 5;
 /** 오늘 한 활동으로 받는 물방울 (적립 기록 앞부분 → [이름, 1번당, 하루 최대]) */
 export const MISSION_DROPS: Record<string, [string, number, number]> = {
   attendance: ['출석', 5, 5], video: ['영상 보기', 3, 9], quiz: ['상식 퀴즈 정답', 1, 10], game: ['경매 참여', 2, 4], live: ['실시간 경매', 2, 4],
-  mini: ['미니게임', 1, 3], roulette: ['룰렛', 1, 1], gift: ['선물 상자', 1, 1], jackpot: ['잭팟', 1, 3], fortune: ['운세', 1, 1],
+  mini: ['미니게임', 1, 3], roulette: ['룰렛', 1, 1], gift: ['선물 상자', 1, 1], jackpot: ['상품 맞추기', 1, 3], fortune: ['운세', 1, 1],
 };
 /** 활동 기록(적립 source_key 앞부분 목록)으로 오늘 받을 물방울 합계 */
 export function activityDrops(prefixes: string[]): number {

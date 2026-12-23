@@ -10949,4 +10949,12 @@ export const shopFil: Record<string, string> = {
   "이 게임은 이제 없어요. 다른 게임을 골라 주세요.": "Wala na ang larong ito. Pumili ng ibang laro.",
   "오늘 이 활동으로 받을 포인트는 다 받았어요. 내일 다시 받을 수 있어요.": "Naabot mo na ang points ngayon para sa aktibidad na ito. Makakakuha ulit bukas.",
   "가입을 환영해요. {0}P를 드렸어요.": "Maligayang pagdating. Nakakuha ka ng {0}P.",
+  "오늘의 매장 상품 세 개 맞추기": "Pagtugmain ang tatlong produkto ng tindahan ngayon",
+  "같은 상품 3개가 한 줄이면 성공": "Panalo kapag tatlong magkaparehong produkto sa isang hanay",
+  "상품 맞추기 돌리기": "Paikutin ang item match",
+  "오늘 상품 맞추기는 다 했어요. 내일 다시 와요": "Naubos mo na ang item match ngayon. Bumalik bukas",
+  "🎉 3개 맞춤! {0}P": "🎉 Tatlong tugma! {0}P",
+  "3개 맞춤 {0}P": "Tatlong tugma {0}P",
+  "오늘의 상품 맞추기": "Item match ngayon",
+  "남은 횟수": "Natitirang subok",
 };
