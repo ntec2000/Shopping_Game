@@ -1,5 +1,5 @@
 /**
- * 메시지 아래 광고줄(스위치 lineads). 내가 이어 보낸 글의 마지막 글 아래에 작은 한 줄을 내 기기에서만 그린다.
+ * 메시지 아래 광고줄(스위치 lineads). 한 사람이 이어 보낸 글의 마지막 글 아래(보낸 사람·받은 사람 모두)에 작은 한 줄을 각자 기기에서 그린다.
  * 대화 내용은 어디에도 보내지 않는다. 누르면 광고 페이지에서 10초를 보고 서버가 확인하면 포인트를 준다.
  * 설정 › 채팅에서 끌 수 있다(이 기기에만 저장).
  */
@@ -24,14 +24,14 @@ async function refresh() {
 }
 
 /** 한 줄. 아직 못 불러왔으면 부르고 이번에는 비워 둔다(다음에 그릴 때 나온다) */
-export function lineAdRow(msgId: string): HTMLElement | null {
+export function lineAdRow(msgId: string, mine = true): HTMLElement | null {
   if (lineAdsOff()) return null;
   if (!live) { if (!asked) { asked = true; void refresh(); } return null; }
   if (!live.ads.length) return null;
   const had = rows.get(msgId); if (had) return had;
   let n = 0; for (const ch of msgId) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
   const ad = live.ads[n % live.ads.length]!, got = live.got?.includes(ad.id), full = live.left === 0;
-  const el = h('li', { class: 'line-ad', 'data-ad': ad.id },
+  const el = h('li', { class: mine ? 'line-ad' : 'line-ad is-you', 'data-ad': ad.id },
     h('button', { type: 'button', class: 'line-ad__b', onclick: () => openLineAd(ad) },
       h('small', { class: 'line-ad__tag' }, '광고'), h('span', { class: 'line-ad__t' }, ad.title, ad.body ? ` · ${ad.body}` : ''),
       h('b', { class: 'line-ad__go' }, got ? tr('오늘 받았어요') : full ? tr('오늘 횟수를 다 썼어요') : tr('보고 포인트 받기'))));
