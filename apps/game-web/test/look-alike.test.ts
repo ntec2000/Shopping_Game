@@ -1,14 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nearest, shapeOf, type Pt } from '../src/talk/app/look-alike.ts';
+import { nearest, ratios, shapeOf, USUAL, type Pt } from '../src/talk/app/look-alike.ts';
 
-test('나를 닮은 아바타: 비율은 1 근처로 묶고, 색은 가장 가까운 것', () => {
-  const p: Pt[] = Array.from({ length: 478 }, () => [0, 0] as Pt);
-  const set = (i: number, x: number, y: number) => { p[i] = [x, y]; };
-  set(234, 0, 50); set(454, 80, 50); set(10, 40, 0); set(152, 40, 100); // 너비 80, 높이 100
-  set(33, 10, 40); set(133, 26, 40); set(362, 54, 40); set(263, 70, 40); // 눈 너비 16, 사이 28
-  set(61, 25, 75); set(291, 55, 75); // 입 30
-  const s = shapeOf(p); assert.equal(s.faceW, 1); assert.equal(s.eye, 1); assert.equal(s.gap, 1.15); assert.equal(s.mouth, 0.99);
-  set(454, 300, 50); assert.equal(shapeOf(p).faceW, 1.15); // 이상한 값은 끝에서 멈춘다
+/** 반듯한 얼굴 하나. 눈·코·입의 자리는 손으로 정했다 */
+const face = (): Pt[] => {
+  const p: Pt[] = Array.from({ length: 478 }, () => [0, 0] as Pt), at: Record<number, Pt> = { 234: [0, 50], 454: [80, 50], 10: [40, 0], 152: [40, 92], 33: [11, 42], 133: [25, 42], 362: [55, 42], 263: [69, 42], 159: [18, 40], 145: [18, 44], 386: [62, 40], 374: [62, 44], 172: [9, 74], 397: [71, 74], 105: [16, 29], 334: [64, 29], 129: [31, 58], 358: [49, 58], 2: [40, 66], 61: [27, 77], 291: [53, 77] };
+  for (const [i, v] of Object.entries(at)) p[Number(i)] = v; return p;
+};
+test('나를 닮은 아바타: 막대는 늘 -1~1이고 이상한 값은 끝에서 멈춘다', () => {
+  const p = face(); for (const v of Object.values(shapeOf(p))) assert.ok(v >= -1 && v <= 1);
+  p[454] = [400, 50]; assert.equal(shapeOf(p).faceW, 1); // 너비가 터무니없이 넓을 때
+  const wide = face(); wide[61] = [18, 77]; wide[291] = [62, 77]; assert.ok(shapeOf(wide).mouthW > shapeOf(face()).mouthW);
+});
+test('나를 닮은 아바타: 고개를 기울여도 비율이 같다', () => {
+  const a = ratios(face()), c = Math.cos(.3), s = Math.sin(.3), b = ratios(face().map(([x, y]): Pt => [x * c - y * s, x * s + y * c]));
+  for (const k of Object.keys(USUAL) as (keyof typeof a)[]) assert.ok(Math.abs(a[k] - b[k]) < 1e-9, k);
+});
+test('나를 닮은 아바타: 색은 가장 가까운 것', () => {
   assert.equal(nearest([240, 200, 170], ['#f9dcc4', '#8d5524']), 0); assert.equal(nearest([30, 30, 30], ['#d8b04a', '#2b2b2b']), 1);
 });

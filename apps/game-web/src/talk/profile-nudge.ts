@@ -22,7 +22,7 @@ export function openProfileAsk(c: MatrixClient) {
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '프로필 사진을 넣어 주세요'),
     h('p', {}, '사진이 있으면 친구가 나를 쉽게 알아보고 추가해요.'), h('p', { class: 'muted' }, left(c)),
     btn('카메라로 찍기', '', () => cam.click()), btn('앨범에서 고르기', 'btn--ghost', () => album.click()),
-    btn('아바타 만들기', 'btn--ghost', () => void import('./avatar-maker.ts').then((x) => x.openAvatarMaker(save))),
+    btn('아바타 만들기', 'btn--ghost', () => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, save))),
     btn('나중에', 'btn--ghost', () => m.close()), cam, album), { label: '프로필 사진을 넣어 주세요' });
 }
 /** 앱을 열 때 부른다. 사진이 없고 하루가 지났으면 묻는다 */

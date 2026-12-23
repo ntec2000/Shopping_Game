@@ -111,21 +111,24 @@ const kaoTab = (close: () => void) => h('div', { class: 'emo-kao' }, ...KAO.map(
   const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="메시지"]'); if (!box) return;
   const at = box.selectionStart ?? box.value.length; box.setRangeText(x, at, box.selectionEnd ?? at, 'end'); box.dispatchEvent(new Event('input', { bubbles: true })); close(); box.focus();
 } }, x))))));
-export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Promise<unknown>, basic: (close: () => void) => HTMLElement, sendAnim?: (i: number, glyph: string) => Promise<unknown>) {
-  const tabs = h('div', { class: 'emo-tabs', role: 'group', 'aria-label': '이모티콘 묶음' }), body = h('div', { class: 'emo-body' }); let tab = recentOf(c.account.get(EMOTICON)).length ? 'recent' : '', owned = SETS.filter((s) => !s.price), busy = false;
+export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Promise<unknown>, basic: (close: () => void) => HTMLElement, sendAnim?: (i: number, glyph: string) => Promise<unknown>, sendMine?: (png: Blob, size: number, text: string) => Promise<unknown>) {
+  const tabs = h('div', { class: 'emo-tabs', role: 'group', 'aria-label': '이모티콘 묶음' }), body = h('div', { class: 'emo-body' }); let tab = recentOf(c.account.get(EMOTICON)).length ? 'recent' : '', owned = SETS.filter((s) => !s.price), busy = false, stopMine = () => {};
   const cell = ({ set: s, n }: EmoRef) => h('button', { type: 'button', onclick: async () => {
     if (busy) return; busy = true;
     try { await send(s, n); m.close(); void c.setAccount(EMOTICON, usedEmo(c.account.get(EMOTICON), s, n)).catch(() => {}); } catch (e) { toast(message(e), 'err'); } finally { busy = false; }
   } }, emoImg(s, n), h('small', { 'aria-hidden': 'true' }, emoText(s, n)));
   const find = h('input', { class: 'inp', type: 'search', maxlength: 20, placeholder: '이모티콘 찾기', 'aria-label': '이모티콘 찾기', oninput: () => draw() });
-  const draw = () => {
+  /** 내 아바타 칸: 누를 때만 3D를 받는다 */
+  const mine = () => { const box = h('div', {}, h('p', { class: 'muted' }, '스티커를 그리고 있어요')); let off = false; stopMine = () => { off = true; };
+    void import('./avatar-sticker.ts').then((x) => { if (off) return; const t = x.stickerTab(async (png, size, text) => { await sendMine!(png, size, text); m.close(); }, () => { m.close(); void import('./avatar-studio.ts').then(async (y) => y.openMyAvatar(c, async (jpeg) => { await (await import('./profile-home.ts')).changePhoto(c, jpeg); })); }); stopMine = t.stop; box.replaceChildren(t.el); }).catch((e: unknown) => toast(message(e), 'err')); return box; };
+  const draw = () => { stopMine(); stopMine = () => {};
     if (!tab) tab = owned[0]!.id; const now = owned.find((s) => s.id === tab);
     const t = (id: string, label: string, face: Node | string) => h('button', { type: 'button', 'aria-label': label, 'aria-pressed': String(id === tab), onclick: () => { tab = id; find.value = ''; draw(); } }, face);
-    set(tabs, t('recent', '최근 사용', '🕘'), ...owned.map((s) => t(s.id, s.name, emoImg(s, 0))), sendAnim ? t('anim', '움직이는 이모지', animImg(0, '')) : null, t('basic', '이모지', '😊'), document.querySelector('textarea[aria-label="메시지"]') ? t('kao', '글자 이모티콘과 특수문자', '(^ᴗ^)') : null, h('a', { href: '#/emoticons', onclick: () => m.close() }, '샵'));
+    set(tabs, t('recent', '최근 사용', '🕘'), ...owned.map((s) => t(s.id, s.name, emoImg(s, 0))), sendMine ? t('mine', '내 아바타 스티커', '🧑') : null, sendAnim ? t('anim', '움직이는 이모지', animImg(0, '')) : null, t('basic', '이모지', '😊'), document.querySelector('textarea[aria-label="메시지"]') ? t('kao', '글자 이모티콘과 특수문자', '(^ᴗ^)') : null, h('a', { href: '#/emoticons', onclick: () => m.close() }, '샵'));
     if (find.value.trim()) { const hit = findEmo(find.value, owned, tr); set(body, hit.length ? h('div', { class: 'emo-grid' }, ...hit.map(cell)) : h('p', { class: 'muted' }, '가진 이모티콘에는 없어요. 샵에서 찾아보세요.')); body.scrollTop = 0; return; }
     const list = now ? Array.from({ length: EACH }, (_, n) => ({ set: now, n })) : recentOf(c.account.get(EMOTICON));
-    set(body, tab === 'basic' ? basic(() => m.close()) : tab === 'kao' ? kaoTab(() => m.close()) : tab === 'anim' ? h('div', { class: 'emo-grid' }, ...ANIM.map(([e, name], i) => h('button', { type: 'button', 'aria-label': name, onclick: () => { m.close(); void sendAnim?.(i, e); } }, animImg(i, name)))) : list.length ? h('div', { class: 'emo-grid' }, ...list.map(cell)) : h('p', { class: 'muted' }, '아직 보낸 이모티콘이 없어요.')); body.scrollTop = 0;
+    set(body, tab === 'mine' ? mine() : tab === 'basic' ? basic(() => m.close()) : tab === 'kao' ? kaoTab(() => m.close()) : tab === 'anim' ? h('div', { class: 'emo-grid' }, ...ANIM.map(([e, name], i) => h('button', { type: 'button', 'aria-label': name, onclick: () => { m.close(); void sendAnim?.(i, e); } }, animImg(i, name)))) : list.length ? h('div', { class: 'emo-grid' }, ...list.map(cell)) : h('p', { class: 'muted' }, '아직 보낸 이모티콘이 없어요.')); body.scrollTop = 0;
   };
-  const m = openModal(h('section', { class: 'sheet talk-ask emo-pick' }, h('h2', {}, '이모티콘'), find, tabs, body), { label: '이모티콘' }); draw();
+  const m = openModal(h('section', { class: 'sheet talk-ask emo-pick' }, h('h2', {}, '이모티콘'), find, tabs, body), { label: '이모티콘', onClose: () => stopMine() }); draw();
   void loadShop().then((x) => { owned = SETS.filter((s) => x.owned.includes(s.id)); draw(); }).catch(() => {}); // 샵 서버가 쉬어도 무료 세트는 보낼 수 있다
 }

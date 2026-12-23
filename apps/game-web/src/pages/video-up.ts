@@ -40,13 +40,14 @@ export function pickVideo(next: (p: Picked, body: HTMLElement, close: () => void
   // ① 촬영 / 갤러리
   set(body, h('div', { class: 'vu__start' },
     h('button', { type: 'button', class: 'vu__tile', onclick: () => cam.click() }, h('b', {}, '촬영하기'), h('small', {}, '1분까지 찍어요')),
+    h('button', { type: 'button', class: 'vu__tile', onclick: () => { void import('./video-cam.ts').then((x) => x.openCamera(TYPES, MAX_SEC, (f, s) => void step2(f, s))).catch((e: Error) => toast(e.message, 'err')); } }, h('b', {}, '꾸며서 찍기'), h('small', {}, '얼굴 보정, 배경, 내 아바타')),
     h('button', { type: 'button', class: 'vu__tile', onclick: () => gal.click() }, h('b', {}, '갤러리에서 고르기'), h('small', {}, '길면 1분 구간을 골라요')), cam, gal),
     h('p', { class: 'bd-note' }, '내가 찍은 영상만 올려 주세요. 20MB까지예요.'));
 
-  async function step2(f: File) {
+  async function step2(f: File, known = 0) { // 앱에서 찍은 영상은 파일에 길이가 없어 따로 받는다
     const src = URL.createObjectURL(f), v = h('video', { class: 'vu__see', src, playsinline: true, muted: true, preload: 'auto' }) as HTMLVideoElement; v.muted = true;
     await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('이 영상은 열 수 없어요. MP4나 WEBM을 골라 주세요.')); }).catch((e: Error) => { toast(e.message, 'err'); throw e; });
-    const dur = v.duration || 0, long = dur > MAX_SEC + 0.5; let start = 0, at = Math.min(1, dur / 3), photo: Blob | null = null;
+    const dur = Number.isFinite(v.duration) ? v.duration || 0 : known, long = dur > MAX_SEC + 0.5; let start = 0, at = Math.min(1, dur / 3), photo: Blob | null = null;
     const show = (t: number) => { v.currentTime = Math.max(0, Math.min(dur - 0.05, t)); };
     const scene = h('input', { type: 'range', min: 0, max: Math.max(0.1, long ? MAX_SEC : dur), step: 0.1, value: at, 'aria-label': '표지 장면' }) as HTMLInputElement;
     const label = h('small', { class: 'num' }), paint = () => { label.textContent = tr(`표지 ${mmss(start + at)}`); };
@@ -72,7 +73,7 @@ export function pickVideo(next: (p: Picked, body: HTMLElement, close: () => void
         if (file.size > 20_000_000) throw new Error('영상은 20MB까지예요. 더 짧게 골라 주세요.');
         const cover = photo ?? await frameAt(f, start + at);
         const type = file === f ? f.type : file.type; next({ file, name: mediaName(type), type, cover, seconds }, body, close); // 원래 이름은 쓰지 않는다
-      } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message, 'err'); go.disabled = false; void step2(f); }
+      } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message, 'err'); go.disabled = false; void step2(f, known); }
     };
     // ② 큰 미리 보기 · 구간 · 표지
     title.textContent = tr('표지와 구간 고르기');
