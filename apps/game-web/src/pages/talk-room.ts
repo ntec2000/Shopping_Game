@@ -495,7 +495,7 @@ export function roomPage(id: string): Page {
     plus?.refresh();
     if (!r.encrypted && plus?.readOnly(r, me)) return [top, jumpNew, log, down, ...(picked ? [pickBar] : []), h('p', { class: 'talk-off' }, '이 채널은 운영자만 글을 보낼 수 있어요.')];
     if (picked) return [top, jumpNew, log, down, pickBar];
-    smile.hidden = r.encrypted; if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
+    if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
     const sc = isShopChat(r) && peers.length === 1, owner = sc && ownerSide(r, me) && verdict(c, r, () => paint()).v === 'ok';
     bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined) : null;

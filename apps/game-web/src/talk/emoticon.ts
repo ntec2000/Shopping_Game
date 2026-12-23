@@ -111,11 +111,11 @@ const kaoTab = (close: () => void, groups = KAO, cls = 'emo-kao') => h('div', { 
   const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="메시지"]'); if (!box) return;
   const at = box.selectionStart ?? box.value.length; box.setRangeText(x, at, box.selectionEnd ?? at, 'end'); box.dispatchEvent(new Event('input', { bubbles: true })); close(); box.focus();
 } }, x))))));
-export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Promise<unknown>, basic: (close: () => void) => HTMLElement, sendAnim?: (i: number, glyph: string) => Promise<unknown>, sendMine?: (png: Blob, size: number, text: string) => Promise<unknown>) {
+export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Promise<unknown>, basic: (close: () => void) => HTMLElement, sendAnim?: (i: number, glyph: string) => Promise<unknown>, sendMine?: (png: Blob, size: number, text: string) => Promise<unknown>, secret = false) {
   const tabs = h('div', { class: 'emo-tabs', role: 'group', 'aria-label': '이모티콘 묶음' }), body = h('div', { class: 'emo-body' }); let tab = recentOf(c.account.get(EMOTICON)).length ? 'recent' : '', owned = SETS.filter((s) => !s.price), busy = false, stopMine = () => {};
   const cell = ({ set: s, n }: EmoRef) => h('button', { type: 'button', onclick: async () => {
     if (busy) return; busy = true;
-    try { await send(s, n); m.close(); void c.setAccount(EMOTICON, usedEmo(c.account.get(EMOTICON), s, n)).catch(() => {}); } catch (e) { toast(message(e), 'err'); } finally { busy = false; }
+    try { await send(s, n); m.close(); if (!secret) void c.setAccount(EMOTICON, usedEmo(c.account.get(EMOTICON), s, n)).catch(() => {}); } catch (e) { toast(message(e), 'err'); } finally { busy = false; }
   } }, emoImg(s, n), h('small', { 'aria-hidden': 'true' }, emoText(s, n)));
   const find = h('input', { class: 'inp', type: 'search', maxlength: 20, placeholder: '이모티콘 찾기', 'aria-label': '이모티콘 찾기', oninput: () => draw() });
   /** 내 아바타 칸: 누를 때만 그림을 받는다 */
