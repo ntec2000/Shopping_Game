@@ -253,11 +253,8 @@ export interface FarmView {
   crop: 'tomato' | 'berry' | 'potato' | 'apple' | null; grow: number; drops: number; lastDay: string; streak: number; harvests: number;
   activityReady: number; activityToday: number; got?: number; used?: number; points?: number; credited?: number; balance?: number;
 }
-/** 주간 경품 응모 (응모권은 하루 1장, 포인트로 살 수 없음) */
-export interface RaffleView {
-  week: string; drawAt: string; tickets: number; cap: number; claimedToday: boolean; prizes: { rank: number; points: number; count: number }[];
-  last: { week: string; seed: string; entrants: number; winners: { rank: number; points: number; name: string }[]; myRank: number | null; myPoints: number } | null;
-}
+/** 매일 포인트: 하루 한 번, 누구나 같은 값. tickets는 이번 주에 받은 날 수 */
+export interface RaffleView { tickets: number; cap: number; dayPoints: number; claimedToday: boolean; credited?: number }
 
 export const newIdempotencyKey = () => crypto.randomUUID();
 

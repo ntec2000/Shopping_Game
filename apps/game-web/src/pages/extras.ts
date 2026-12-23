@@ -205,7 +205,7 @@ export const inboxPage = () => page('알림함', async (el) => {
   if (sum && featureOn('attendance') && !sum.attendance.todayClaimed) items.push(['📅', '오늘 출석 체크를 아직 안 했어요', '#/']);
   if (ms && !ms.claimed) items.push(['🎯', `오늘의 미션 ${ms.missions.filter((m) => m.done).length}/3 · 다 하면 +${ms.bonus}P`, '#/missions']);
   if (farm && (farm.lastDay !== day || farm.activityReady > 0)) items.push(['🌱', farm.lastDay !== day ? '텃밭 물방울을 받을 수 있어요' : `활동 물방울 ${farm.activityReady}개가 기다려요`, '#/farm']);
-  if (raffle && !raffle.claimedToday && raffle.tickets < raffle.cap) items.push(['🎟️', '오늘 응모권을 받을 수 있어요', '#/raffle']);
+  if (raffle && !raffle.claimedToday) items.push(['🎟️', '매일 포인트를 받을 수 있어요', '#/raffle']);
   if (st && !st.stampedToday) items.push(['⭐', '오늘 단골 스탬프를 찍을 수 있어요', '#/stamps']);
   if (featureOn('health') && (!hd || doneCount(hd, hs.goals) < 3)) items.push(['💧', '건강 체크 3개를 하면 보상을 받아요', '#/health']);
   if (featureOn('live')) items.push(['⏰', '실시간 경매는 15분마다 열려요', '#/live']);

@@ -151,7 +151,7 @@ function resolve(hash: string): [string, Page] {
     case '#/jackpot': return [route, lazy('상품 맞추기', () => import('./pages/jackpot.ts').then((x) => x.jackpotPage()))];
     case '#/lotto': return [route, lazy('로또 행운 번호', () => import('./pages/lotto.ts').then((x) => x.lottoPage()))];
     case '#/farm': return [route, lazy('텃밭', () => import('./pages/farm.ts').then((x) => x.farmPage()))];
-    case '#/raffle': return [route, lazy('주간 응모', () => import('./pages/raffle.ts').then((x) => x.rafflePage()))];
+    case '#/raffle': return [route, lazy('매일 포인트', () => import('./pages/raffle.ts').then((x) => x.rafflePage()))];
     case '#/interests': return [route, lazy('관심사', () => import('./pages/interests.ts').then((x) => x.interestsPage()))];
     case '#/events': return [route, lazy('공연·행사', () => import('./pages/events.ts').then((x) => x.eventsPage()))];
     case '#/missions': return [route, lazy('오늘의 미션', () => import('./pages/extras.ts').then((x) => x.missionsPage()))];

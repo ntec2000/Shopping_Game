@@ -77,7 +77,7 @@ export function playHubPage(): Page {
           h('div', { class: 'funrow' },
             h('a', { class: 'funrow__tile', href: '#/lotto' }, h('span', { 'aria-hidden': 'true' }, '🍀'), h('b', {}, '행운 번호'), h('small', {}, '재미용 6/45')),
             h('a', { class: 'funrow__tile', href: '#/farm' }, h('span', { 'aria-hidden': 'true' }, '🌱'), h('b', {}, '까까 텃밭'), h('small', {}, '키우면 할인권')),
-            h('a', { class: 'funrow__tile', href: '#/raffle' }, h('span', { 'aria-hidden': 'true' }, '🎟️'), h('b', {}, '주간 응모'), h('small', {}, '일요일 추첨')),
+            h('a', { class: 'funrow__tile', href: '#/raffle' }, h('span', { 'aria-hidden': 'true' }, '🎟️'), h('b', {}, '매일 포인트'), h('small', {}, '하루 한 번 100P')),
             h('a', { class: 'funrow__tile', href: '#/interests' }, h('span', { 'aria-hidden': 'true' }, '🎯'), h('b', {}, '내 관심사'), h('small', {}, '맞춤 추천')),
             h('a', { class: 'funrow__tile', href: '#/events' }, h('span', { 'aria-hidden': 'true' }, '🎭'), h('b', {}, '공연·행사'), h('small', {}, '전국 이번 주')),
             h('a', { class: 'funrow__tile', href: '#/missions' }, h('span', { 'aria-hidden': 'true' }, '✅'), h('b', {}, '오늘의 미션'), h('small', {}, '3개 하면 +300P')),
