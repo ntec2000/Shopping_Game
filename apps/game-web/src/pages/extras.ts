@@ -121,7 +121,7 @@ function referralBox(reload: () => void): HTMLElement {
     const go = claimBtn(full ? '추천인 자리가 다 찼어요' : '추천인 넣기', full, async () => {
       const { name } = await api.raw<{ name: string }>('POST', '/v1/referral/link', { code: input.value });
       const { confirmAction } = await import('./club.ts');
-      await confirmAction(tr('{0}님을 추천인으로 할까요? 한 번 넣으면 바꿀 수 없어요.').replace('{0}', name), async () => {
+      await confirmAction(tr('{0}님을 추천인으로 할까요? 한 번 넣으면 바꿀 수 없어요.').replace('{0}', name) + (featureOn('referralcash') ? ' ' + tr('내가 산 금액에 따른 보상 합계가 추천인에게 보여요.') : ''), async () => {
         const x = await api.raw<{ credited: number }>('POST', '/v1/referral/link', { code: input.value, confirm: true });
         play('coin'); toast(tr('추천인 보상 {0}P').replace('{0}', fmtNum(x.credited))); void refreshPoints(); reload();
       });

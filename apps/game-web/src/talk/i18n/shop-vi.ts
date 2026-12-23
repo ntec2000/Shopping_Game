@@ -11667,6 +11667,7 @@ export const shopVi: Record<string, string> = {
   "친구 쇼핑 보상 원장": "Sổ thưởng mua sắm bạn bè",
   "비율 {0}% · {1}% · 확정 {2}원 · 확인 중 {3}원. 돈을 보내는 기능은 없어요.": "Tỷ lệ {0}% · {1}% · đã xác nhận {2}₩ · đang chờ {3}₩. Không có chức năng gửi tiền.",
   "확정 {0}원 · 확인 중 {1}원 · {2}줄": "Đã xác nhận {0}₩ · đang chờ {1}₩ · {2} dòng",
+  "내가 산 금액에 따른 보상 합계가 추천인에게 보여요.": "Người giới thiệu sẽ thấy tổng thưởng dựa trên số tiền bạn mua.",
   "눈매": "Mắt",
   "배경 색 {n}": "Màu nền {n}",
   "작가 미상": "Không rõ tác giả",

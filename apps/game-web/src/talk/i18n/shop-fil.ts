@@ -11667,6 +11667,7 @@ export const shopFil: Record<string, string> = {
   "친구 쇼핑 보상 원장": "Ledger ng gantimpala sa pamimili",
   "비율 {0}% · {1}% · 확정 {2}원 · 확인 중 {3}원. 돈을 보내는 기능은 없어요.": "Rate {0}% · {1}% · kumpirmado ₩{2} · nakabinbin ₩{3}. Walang paraan para magpadala ng pera.",
   "확정 {0}원 · 확인 중 {1}원 · {2}줄": "Kumpirmado ₩{0} · nakabinbin ₩{1} · {2} hanay",
+  "내가 산 금액에 따른 보상 합계가 추천인에게 보여요.": "Makikita ng nag-refer sa iyo ang kabuuang gantimpala batay sa binili mo.",
   "눈매": "Mata",
   "배경 색 {n}": "Kulay ng background {n}",
   "작가 미상": "Di-kilalang artist",

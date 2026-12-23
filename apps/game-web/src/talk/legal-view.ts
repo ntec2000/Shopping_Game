@@ -3,10 +3,14 @@ import '../welcome.css';
 import { h, raw } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { DOCS, TITLES, type DocKind } from './legal.ts';
+import { featureOn } from '../ui/features.ts';
+import type { Feature } from '../api/index.ts';
 
 export function openDoc(kind: DocKind) {
   const body = h('div', { class: 'wel-doc', lang: 'ko' }); let list: HTMLElement | null = null;
-  for (const s of DOCS[kind].split('\n')) {
+  for (const line of DOCS[kind].split('\n')) {
+    const f = /^- \[f:(\w+)\] /.exec(line); if (f && !featureOn(f[1] as Feature)) continue; // 켜진 기능에만 해당하는 줄
+    const s = f ? '- ' + line.slice(f[0].length) : line;
     if (s.startsWith('- ')) { if (!list) body.append(list = h('ul', {})); list.append(h('li', {}, raw(s.slice(2)))); continue; }
     list = null; body.append(s.startsWith('# ') ? h('h3', {}, raw(s.slice(2))) : h('p', {}, raw(s)));
   }
