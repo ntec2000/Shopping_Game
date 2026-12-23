@@ -12,6 +12,7 @@ rm -rf "$OUT/web/admin" "$OUT"/web/assets/admin-* # 쇼핑 관리자는 kkakkaba
 cp deploy/talk/talk-web.htaccess "$OUT/web/.htaccess"
 mkdir -p "$OUT/web/.well-known/matrix" && cp deploy/talk/well-known-client.json "$OUT/web/.well-known/matrix/client"
 mkdir -p "$OUT/web/talk-api" && cp deploy/talk/talk-api/*.php "$OUT/web/talk-api/" # 설정 파일이 없으면 모두 거절한다
+cp -r deploy/talk/talk-api/vendor "$OUT/web/talk-api/" # 패스키 서명 확인(passkeys-php, MIT). 웹에서는 .htaccess가 막는다
 cp -r deploy/talk/synapse-templates deploy/talk/synapse-modules "$OUT/" # 톡 서버(Synapse)가 쓰는 로그인 화면과 모듈. 웹 폴더에는 넣지 않는다
 cp deploy/talk/talk-api-config.example.php deploy/talk/apache-kkakkabatalk-matrix.example.conf deploy/talk/homeserver-public.example.yaml deploy/talk/SERVER-TODO.md deploy/RELEASE.md "$OUT/"
 # 쇼핑몰 서버: C:\xampp\kg-api 로 복사한다 (웹 폴더 밖). config.php는 setup.php가 서버에서 만든다

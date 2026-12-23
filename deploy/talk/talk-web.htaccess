@@ -1,5 +1,7 @@
 # kkakkabatalk.com 첫 화면 (까까바톡 앱). deploy/reward.htaccess와 같고, 예전에 올라간 관리자 화면만 막는다.
 RedirectMatch 404 ^/admin(/|$)
+# 패스키 라이브러리는 PHP가 읽기만 한다(웹에서 열지 않음)
+RedirectMatch 404 ^/talk-api/vendor(/|$)
 Options -Indexes
 DirectoryIndex index.html
 # 숨김 파일·백업·설정 파일은 웹에서 못 열게
