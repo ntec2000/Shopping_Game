@@ -6,7 +6,7 @@ import { openModal } from '../ui/modal.ts';
 import { inApp } from '../ui/app-shell.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
-import { blockedOf, friendsOf, saveFriends, setBlocked } from '../talk/friends.ts';
+import { blockedOf, friendsOf, saveFriends } from '../talk/friends.ts';
 import { setFlag } from '../talk/kit/contacts.ts';
 import { icCall, icNewChat, icPeople, icSmile, menuRow } from '../talk/menu-ui.ts';
 import { askNicks, myId } from '../talk/nick.ts';
@@ -64,7 +64,7 @@ export function openFriendSettings(c: MatrixClient) {
     head('나를 추가하는 방법'), allow, head('친구 관리'),
     menuRow('목록 편집', async () => openEdit(c)), menuRow('친한 친구', async () => openClose(c)),
     list('숨긴 친구 관리', '숨긴 친구가 없어요.', () => Object.entries(friendsOf(c).friends).filter(([, f]) => f.hidden).map(([id]) => id), '다시 보이기', (id) => saveFriends(c, setFlag(friendsOf(c), id, 'hidden', false))),
-    list('차단한 사람 관리', '차단한 사람이 없어요.', () => blockedOf(c), '차단 풀기', (id) => setBlocked(c, id, false)));
+    list('차단한 사람 관리', '차단한 사람이 없어요.', () => blockedOf(c), '차단 풀기', async (id) => { if (await (await import('../talk/people.ts')).blockPerson(c, id, false)) toast('차단을 풀었어요'); }));
 }
 export const openEdit = (c: MatrixClient) => void import('../talk/friend-edit.ts').then((x) => x.openEdit(c));
 
