@@ -4,7 +4,7 @@ import { doneKey, newDelivery, newReview, oddBook, readKeys, readMine, readRevie
 import { addParcel, readParcels, trackUrl, type Parcel } from '../src/talk/app/parcel.ts';
 import { costOf, newTrip, readTrips, spanOf, type Trip } from '../src/talk/app/trip.ts';
 import { adviceOf, repliesOf } from '../src/talk/app/advice.ts';
-import { sendWrong } from '../src/market/point-send.ts';
+import { maxVouchers, sendWrong } from '../src/market/point-send.ts';
 
 const T = new Date(2026, 11, 21, 12).getTime(), H = 3_600_000, D = 24 * H;
 const shop = readShop({ cat: 'food', goods: [{ name: '반찬', price: 6000 }, { name: '찌개', price: 5500 }], dlv: { min: 10_000, tip: 3000 } })!;
@@ -50,5 +50,5 @@ test('답장 조언: 가장 최근 이야기를 고른다', () => {
   assert.deepEqual(repliesOf('1. 좋아!\n- "나도 갈래"\n\n좋아!\n세 번째\n네 번째'), ['좋아!', '나도 갈래', '세 번째']);
 });
 test('까까바 앱으로 보낼 포인트', () => {
-  const x = { points: 5000, dayLeft: 3000 }; assert.equal(sendWrong(3000, x), ''); for (const n of [0, 50, 150, -100, 3100, 6000, NaN, 1e20]) assert.notEqual(sendWrong(n, x), '', String(n));
+  const x = { exchangeable: 5000, dayLeft: 3000, rate: 1000 }; assert.equal(sendWrong(3, x), ''); assert.equal(maxVouchers(x), 3); assert.equal(maxVouchers({ ...x, exchangeable: 999 }), 0); for (const n of [0, 4, 6, 101, -1, 1.5, NaN, 1e20]) assert.notEqual(sendWrong(n, x), '', String(n));
 });

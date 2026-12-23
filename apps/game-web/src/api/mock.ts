@@ -148,8 +148,8 @@ export class MockApi implements Api {
       try { return dealMock(method, p, (body ?? {}) as Record<string, unknown>, this.now()) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
     if (p.startsWith('/v1/donations')) { await delay(); const { donateMock } = await import('./donate-mock.ts');
       try { return donateMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
-    if (p === '/v1/points/app') { await delay(); const { pointSendMock } = await import('./point-send-mock.ts'), { linked } = await this.summary();
-      try { return pointSendMock(method, (body ?? {}) as Record<string, unknown>, { now: this.now(), linked, points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p.startsWith('/v1/points/app') || p === '/v1/link/unlink') { await delay(); const { pointSendMock } = await import('./point-send-mock.ts');
+      try { return pointSendMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), coded: !!this.s.link, points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
     if (p === '/v1/activity') { await delay(); const { activityMock } = await import('./activity-mock.ts');
       try { return activityMock(method, (body ?? {}) as Record<string, unknown>, { day: kstDay(this.now()), points: () => this.s.points, has: (k) => this.s.ledger.some((e) => e.id === k), credit: (a, r, k) => { const n = this.credit(a, r, k); this.save(); return n; } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
     if (p.startsWith('/v1/emoticons')) { await delay(); const { emoticonMock } = await import('./emoticon-mock.ts');

@@ -91,7 +91,7 @@ function showLogin(msg = '') {
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
   ['운영', [['dash', '대시보드', dash], ['week', '최근 7일', (b) => week(ctx())(b)], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
   ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
-  ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons]]],
+  ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons], ['appsends', '까까바로 보낸 포인트', appSends]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
   ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
@@ -710,8 +710,23 @@ async function coupons(box: HTMLElement) {
     table(['연결 시각', '회원', '까까바 회원'], (r.links as J[]).map((l) => [kst(l.used_at), h('code', {}, String(l.user_id).slice(0, 8)), l.member_id ?? '-']), '연결한 회원이 없어요'));
 }
 
+// ───────── 까까바로 보낸 포인트 ─────────
+const SEND_ST: Record<string, string> = { pending: '받는 중', done: '할인권 발급', returned: '돌려줌' };
+async function appSends(box: HTMLElement) {
+  const r = await req('GET', 'app-sends'), at = (ms: number) => new Date(ms).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
+  const back = (x: J) => {
+    if (x.status !== 'pending' || x.expiresAt + 86_400_000 > Date.now()) return null;
+    const why = inp({ placeholder: '까까바 담당과 확인한 내용', maxlength: 200, 'aria-label': '돌려주는 이유' }), b = h('button', { class: 'ad-btn', type: 'button' }, '돌려주기');
+    act(b, async () => { if (!why.value.trim()) { toast('까까바와 확인한 내용을 적어 주세요', true); return; } await req('POST', `app-sends/${x.id}/return`, { reason: why.value.trim() }); toast('돌려줬어요'); box.replaceChildren(); await appSends(box); });
+    return h('span', {}, why, b);
+  };
+  box.append(h('p', { class: 'ad-sub' }, `오늘 ${won(r.today)}P를 보냈어요. 하루 넘게 받는 중: ${r.stale}건. 돌려주기는 기한(7일)에서 하루 더 지난 것만, 까까바와 확인한 뒤에 해요.`),
+    table(['보낸 시각', '장수', '포인트', '상태', '까까바가 가져감', '기한', '회원(해시)', ''], (r.items as J[]).map((x) => [at(x.at), `${x.vouchers}장`, won(x.points) + 'P',
+      SEND_ST[x.status] + (x.cancelling ? ' (취소 부탁)' : ''), x.pulled ? '예' : '아니요', at(x.expiresAt), h('code', {}, x.member), back(x)]), '보낸 기록이 없어요'));
+}
+
 // ───────── 변경 기록 ─────────
-const ACTION: Record<string, string> = { login: '로그인', logout: '로그아웃', points: '포인트', policy: '정책', 'store.create': '매장 만들기', 'store.item': '상품 추가', 'store.item.delete': '상품 삭제', 'store.status': '매장 상태', 'ad.save': '광고 저장', 'ad.delete': '광고 삭제', 'quiz.save': '퀴즈 추가', 'quiz.toggle': '퀴즈 켜기·끄기', 'quiz.import': '퀴즈 CSV', 'quiz.reports.clear': '퀴즈 신고 비우기' };
+const ACTION: Record<string, string> = { login: '로그인', logout: '로그아웃', points: '포인트', policy: '정책', 'store.create': '매장 만들기', 'store.item': '상품 추가', 'appsend.return': '까까바 보내기 돌려줌', 'store.item.delete': '상품 삭제', 'store.status': '매장 상태', 'ad.save': '광고 저장', 'ad.delete': '광고 삭제', 'quiz.save': '퀴즈 추가', 'quiz.toggle': '퀴즈 켜기·끄기', 'quiz.import': '퀴즈 CSV', 'quiz.reports.clear': '퀴즈 신고 비우기' };
 async function audit(box: HTMLElement) {
   const r = await req('GET', 'audit');
   box.append(h('p', { class: 'ad-sub' }, '최근 200건. IP는 그대로 남기지 않고 줄인 값(해시)만 남겨요.'),

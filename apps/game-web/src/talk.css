@@ -420,3 +420,12 @@ html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap;
 .talk-log li.line-ad { align-self: flex-end; max-width: 100%; display: flex; }
 .talk-log li.line-ad.is-you { align-self: flex-start; justify-content: flex-start; margin-left: 44px; }
 .talk-kind[data-k=shop] { background: var(--lime-wash); color: var(--deep); }
+/* 까까바 할인권으로 보내기 */
+.ps__name { font-size: 1.375rem; font-weight: 600; margin: 8px 0; }
+.ps__row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ps__pick { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 12px 0 4px; }
+.ps__pick b { font-size: 1.5rem; min-width: 4ch; text-align: center; }
+.ps__step { min-width: 44px; min-height: 44px; font-size: 1.25rem; }
+.ps__ex b { color: var(--ink); }
+.ps__unlink { margin-top: 12px; min-height: 44px; }
+.ps__list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
