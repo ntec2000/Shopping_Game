@@ -36,4 +36,7 @@ return [
     'push' => ['dir' => 'C:/xampp/talk-push', 'url' => 'https://kkakkabatalk.com/_matrix/push/v1/notify'],
     // 통화 중계 (call-relay.php, Cloudflare Realtime TURN). 비워 두면 꺼짐. 값은 이 파일에만 두고 채팅·저장소에 붙이지 않는다
     // 'turnKeyId' => '32자리 Key ID', 'turnApiToken' => 'API 토큰',
+    // 다시 가입한 계정의 가입·초대 포인트 막기 (returning.php). 끄면(on false) 탈퇴 기록을 남기지 않는다. 켜는 것과 기간은 운영자 승인 뒤
+    // secret은 설치할 때 서버에서 만든다: php -r "echo bin2hex(random_bytes(32));"  같은 값을 쇼핑 서버 설정 talk.returnSecret에도 넣는다
+    'returning' => ['on' => false, 'days' => 365, 'secret' => ''],
 ];

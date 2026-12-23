@@ -23,6 +23,6 @@ let claiming = false;
 export async function claimRef() {
   const code = heldRef(); if (!code || claiming) return; claiming = true;
   try { const r = await api.inviteRedeem(code); holdRef(''); if (r.credited > 0) toast(`초대 보상 ${fmtNum(r.credited)}P`); }
-  catch (e) { const c = (e as { code?: string }).code ?? ''; if (/SELF_INVITE|ALREADY_REDEEMED|INVITE_FULL|MUTUAL_INVITE|TOO_LATE|NOT_FOUND|BAD_CODE|INVALID/.test(c)) holdRef(''); } // 다시 해도 안 되는 것은 지운다. 연결이 끊긴 것은 다음에 다시
+  catch (e) { const c = (e as { code?: string }).code ?? ''; if (/SELF_INVITE|ALREADY_REDEEMED|INVITE_FULL|MUTUAL_INVITE|TOO_LATE|RETURNING|NOT_FOUND|BAD_CODE|INVALID/.test(c)) holdRef(''); } // 다시 해도 안 되는 것은 지운다. 연결이 끊긴 것은 다음에 다시
   finally { claiming = false; }
 }
