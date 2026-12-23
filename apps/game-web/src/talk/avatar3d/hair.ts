@@ -88,11 +88,11 @@ export function grow(locks: readonly Lock[], head: Ball, body: readonly Ball[] =
 }
 
 /** 고르게 늘어놓은 가닥 한 층. a~b는 방향(도), th는 정수리에서 벌어진 각도 */
-interface Row extends Partial<Omit<Lock, 'at' | 'to'>> { n: number; a: number; b: number; th: number; w: number; to?: (a: number) => number; ragged?: number }
+interface Row extends Partial<Omit<Lock, 'at' | 'to'>> { n: number; a: number; b: number; th: number; w: number; to?: (a: number) => number; ragged?: number; /** 굵기의 들쭉날쭉함 */ vary?: number }
 const row = ({ n, a, b, th, to, ragged = .1, ...rest }: Row): Lock[] => Array.from({ length: n }, (_, i) => {
   const t = n > 1 ? i / (n - 1) : .5, h = Math.sin(i * 12.9 + n * 7.7 + th) * 43758.5, j = h - Math.floor(h) - .5, x = a + (b - a) * t;
   const g = Math.sin(i * 45.3 + n + th) * 9731.7, q = g - Math.floor(g) - .5;
-  return { ...rest, w: rest.w * (1 + q * .55), at: [th + j * 5, x] as const, to: to ? to(x) : x, seed: i * 3.7 + n + th, ...(rest.end !== undefined ? { end: rest.end + j * ragged * 2 } : { len: (rest.len ?? 1) * (1 + j * ragged) }) };
+  return { ...rest, w: rest.w * (1 + q * (rest.vary ?? .55)), at: [th + j * 5, x] as const, to: to ? to(x) : x, seed: i * 3.7 + n + th, ...(rest.end !== undefined ? { end: rest.end + j * ragged * 2 } : { len: (rest.len ?? 1) * (1 + j * ragged) }) };
 });
 const both = (l: Lock[]): Lock[] => [...l, ...l.map((x) => ({ ...x, at: [x.at[0], -x.at[1]] as const, to: -x.to, seed: (x.seed ?? 0) + 50 }))];
 /** 가르마에서 양옆으로 넘긴 앞머리. x는 가르마 자리(도) */
@@ -107,7 +107,7 @@ const long = (end: number, o: Partial<Row> = {}): Lock[] => [...row({ n: 44, a: 
 /** 모두 뒤의 한 점으로 빗어 넘긴 머리 */
 const tied = (th: number): Lock[] => Array.from({ length: 60 }, (_, i) => ({ at: [59 - i % 2, i * 6] as const, to: 0, w: .24, pull: [th, 180] as const, lift: .035, len: 3, seed: i * 3.1 }));
 /** 이마를 덮는 앞머리 */
-const bangs = (end: number, o: Partial<Row> = {}): Lock[] => [...row({ n: 17, a: -58, b: 58, th: 9, w: .24, lift: .1, hold: .05, curl: .12, tip: .5, ragged: .09, ...o, end }), ...row({ n: 13, a: -60, b: 60, th: 12, w: .26, end: end + .16, lift: .07, hold: .05, tip: 0, ragged: .03, ...(o.to && { to: o.to }) })];
+const bangs = (end: number, o: Partial<Row> = {}): Lock[] => [...row({ n: 17, a: -58, b: 58, th: 9, w: .24, lift: .1, hold: .05, curl: .12, tip: .5, ragged: .15, vary: 1.3, ...o, end }), ...row({ n: 13, a: -60, b: 60, th: 12, w: .26, end: end + .16, lift: .07, hold: .05, tip: .35, ragged: .12, vary: 1.1, ...(o.to && { to: o.to }) })];
 
 export const HAIR = {
   /** 댄디컷 */
@@ -115,7 +115,7 @@ export const HAIR = {
   /** 가르마 */
   part: () => [...nape(-.75, -1.35), ...swept(10, 14, -.4, .25, { lift: .16, open: .72, hold: .1 })],
   /** 앞머리를 올린 짧은 머리 */
-  up: () => [...nape(-.55, -1.2, { lift: .04 }), ...row({ n: 15, a: -64, b: 64, th: 62, w: .25, len: 1.5, to: (a) => 180 + a * .5 + 16, lift: .16, fall: 0, hold: -9 }), ...row({ n: 11, a: -50, b: 50, th: 54, w: .22, len: 1.35, to: (a) => 180 + a * .5 + 24, lift: .22, fall: 0, hold: -9 })],
+  up: () => [...nape(-.55, -1.2, { lift: .04 }), ...row({ n: 19, a: -72, b: 72, th: 69, w: .27, len: 1.6, to: (a) => 180 + a * .5 + 16, lift: .16, fall: 0, hold: -9 }), ...row({ n: 13, a: -58, b: 58, th: 61, w: .22, len: 1.35, to: (a) => 180 + a * .5 + 24, lift: .22, fall: 0, hold: -9 })],
   /** 긴 생머리와 가벼운 앞머리 */
   straight: () => [...long(-3.3), ...bangs(-.14), ...bangs(-.2, { n: 9, w: .1, a: -40, b: 44, th: 15, lift: .13, to: (a) => a + 3, ragged: .2 }), ...both(row({ n: 4, a: 52, b: 66, th: 12, w: .17, end: -1.3, lift: .11, open: .92 }))],
   /** 가운데 가르마 긴 웨이브 */
@@ -125,7 +125,7 @@ export const HAIR = {
   /** 웨이브 단발 */
   cbob: () => [...long(-1.7, { wave: .1, waves: 3.2, lift: .15 }), ...swept(11, -12, -1.5, .23, { lift: .18, wave: .08, waves: 3.2, open: .9 })],
   /** 눈썹에서 자른 일자 앞머리와 긴 머리 */
-  hime: () => [...long(-3.2), ...bangs(-.2, { n: 19, w: .19, ragged: .02, tip: 0 }), ...both(row({ n: 4, a: 54, b: 70, th: 12, w: .19, end: -1.45, lift: .12, open: .9, tip: 0, ragged: .02 }))],
+  hime: () => [...long(-3.2), ...bangs(-.2, { n: 19, w: .21, ragged: .03, vary: .8, tip: .1 }), ...both(row({ n: 4, a: 54, b: 70, th: 12, w: .19, end: -1.45, lift: .12, open: .9, tip: 0, ragged: .02 }))],
   /** 굵은 펌 */
   curl: () => [...long(-2.7, { wave: .2, waves: 2.2, lift: .17 }), ...swept(10, -16, -2.2, .26, { lift: .2, wave: .17, waves: 2.2, open: .94 })],
   /** 어깨에 닿는 중단발과 비치는 앞머리 */
@@ -139,12 +139,12 @@ export const HAIR = {
   pixie: () => [...nape(-.85, -1.45, { w: .22, ragged: .16 }), ...bangs(-.2, { n: 14, w: .22, to: (a) => a + 26, ragged: .2 }), ...both(row({ n: 6, a: 44, b: 76, th: 12, w: .2, end: -.8, lift: .1, open: .84 }))],
   center: () => [...nape(-.75, -1.35), ...swept(10, 0, -.45, .24, { lift: .2, open: .66, hold: .15, curl: .15 })],
   /** 이마가 조금 보이는 짧은 앞머리 */
-  crop: () => [...nape(-.5, -1.15, { lift: .03, w: .22 }), ...bangs(.18, { n: 17, w: .2, lift: .07, ragged: .1 }), ...bangs(.26, { n: 11, w: .16, th: 18, lift: .11, to: (a) => a - 8, ragged: .2 })],
+  crop: () => [...nape(-.5, -1.15, { lift: .03, w: .22 }), ...bangs(.12, { n: 17, w: .22, lift: .07, ragged: .18 }), ...bangs(.26, { n: 11, w: .16, th: 18, lift: .11, to: (a) => a - 8, ragged: .2 })],
   /** 볼륨 펌 */
   perm: () => { const o = { wave: .085, waves: 5.2, hold: -9, tip: .4 }; return [...nape(-.72, -1.3, { lift: .14, wave: .05, waves: 5, w: .24 }), ...row({ n: 22, a: 70, b: 290, th: 8, w: .3, end: -.3, lift: .2, ragged: .2, ...o }), ...bangs(-.1, { n: 13, w: .27, lift: .19, ragged: .14, to: (a) => a + 16, ...o }), ...row({ n: 12, a: -76, b: 76, th: 14, w: .24, end: .12, lift: .25, ragged: .16, to: (a) => a - 18, ...o })]; },
   /** 한쪽으로 넘긴 머리 */
-  side: () => [...nape(-.6, -1.25, { lift: .04 }), ...row({ n: 15, a: -40, b: 66, th: 56, w: .27, len: 1.8, to: () => -96, lift: .17, fall: 0, hold: -9 }), ...row({ n: 9, a: -20, b: 56, th: 44, w: .2, len: 1.6, to: () => -104, lift: .22, fall: 0, hold: -9 })],
-  wolf: () => [...nape(-.9, -1.4, { lift: .1, ragged: .16 }), ...row({ n: 26, a: 96, b: 264, th: 30, w: .27, end: -2, lift: .06, curl: -.2, ragged: .1 }), ...bangs(-.18, { n: 14, w: .22, to: (a) => a + 10, ragged: .2 }), ...both(row({ n: 3, a: 56, b: 70, th: 12, w: .17, end: -1, lift: .11, open: .86 }))],
+  side: () => [...nape(-.6, -1.25, { lift: .04 }), ...row({ n: 19, a: -56, b: 72, th: 68, w: .28, len: 1.9, to: () => -96, lift: .17, fall: 0, hold: -9 }), ...row({ n: 13, a: -40, b: 62, th: 57, w: .2, len: 1.6, to: () => -104, lift: .22, fall: 0, hold: -9 })],
+  wolf: () => [...nape(-.9, -1.4, { lift: .1, ragged: .16 }), ...row({ n: 20, a: 128, b: 232, th: 30, w: .25, end: -1.75, lift: .05, curl: -.22, ragged: .16 }), ...bangs(-.18, { n: 14, w: .22, to: (a) => a + 10, ragged: .2 }), ...both(row({ n: 3, a: 56, b: 70, th: 12, w: .17, end: -1, lift: .11, open: .86 }))],
 };
 export type HairKey = keyof typeof HAIR;
 /** 묶은 꼬리: 묶은 자리(공 기준 각도)와 길이. 0이면 동그랗게 만다 */

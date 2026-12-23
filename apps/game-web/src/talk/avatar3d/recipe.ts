@@ -59,7 +59,7 @@ export const SAMPLES: readonly Avatar3[] = [
   w({ base: 2, hair: 'bun', hairC: 1, top: 'stripe', topA: 0, topB: 14, ear: 'stud', mood: 'wow', back: 1, blush: .7 }),
   w({ base: 4, shape: { eyeW: .4, noseW: -.5 }, hair: 'curl', hairC: 3, top: 'knit', topA: 16, hat: 'beret', hatC: 17, mood: 'soft', back: 3 }),
   w({ shape: { gap: -.3, jaw: -.6, chin: .4 }, hair: 'straight', hairC: 6, top: 'jacket', topA: 7, topB: 6, inner: 'tee', innerC: 6, glasses: 'sun', mood: 'cool', lip: 5, lipAmount: 1, back: 9 }),
-  w({ base: 3, shape: { cheek: .6, chin: -.4 }, hair: 'twin', hairC: 2, top: 'sweat', topA: 18, mood: 'laugh', back: 7, blush: .8 }),
+  w({ base: 3, shape: { faceW: .4, eyeW: -.5, mouthW: .8, chin: .3 }, hair: 'mid', hairC: 2, top: 'sweat', topA: 18, hat: 'band', hatC: 1, mood: 'laugh', back: 7 }),
   w({ base: 1, shape: { tilt: -.4, eyeH: .3 }, hair: 'pixie', hairC: 1, top: 'shirt', topA: 0, topB: 8, ear: 'ring', mood: 'grin', back: 2 }),
   w({ base: 2, shape: { faceW: .4, mouthW: .5 }, hair: 'mid', hairC: 0, top: 'tee', topA: 12, hat: 'cap', hatC: 14, mood: 'wink', back: 8 }),
   w({ base: 4, shape: { jaw: -.3 }, hair: 'wave', hairC: 0, top: 'vest', topA: 10, inner: 'shirt', innerC: 0, mood: 'shy', glasses: 'thin', back: 0 }),
@@ -89,3 +89,8 @@ export const SAMPLES: readonly Avatar3[] = [
   n({ shape: { noseH: .8, jaw: .6 }, hair: 'side', hairC: 5, eye: 5, skin: 0, top: 'jacket', topA: 13, topB: 5, inner: 'shirt', mood: 'grin', back: 3 }),
   n({ shape: { eyeW: .3 }, hair: 'part', hairC: 0, skin: 4, eye: 1, top: 'denim', topA: 6, topB: 8, inner: 'tee', glasses: 'sun', mood: 'soft', back: 1, stubble: .7 }),
 ];
+
+/** 얼굴 바탕: [남자인가, 번호] */
+export const BASES: readonly (readonly [boolean, number])[] = [[false, 0], [false, 1], [false, 2], [false, 3], [false, 4], [true, 0]];
+/** 고르기 그림(public/avatar3d/pick.webp)에서 묶음마다 시작하는 칸. 그림은 scripts/avatar3d-pick.mjs 가 이 순서대로 그린다 */
+export const PICK = { people: 0, base: 40, hair: 46, top: 66, glasses: 79, hat: 85, ear: 93, mood: 97, motion: 106, cols: 11, rows: 12 } as const;

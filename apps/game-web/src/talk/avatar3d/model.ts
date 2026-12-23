@@ -40,11 +40,11 @@ export function reshape(pos: Float32Array, at: Marks, s: Partial<Record<Shape, n
   for (let i = 0; i < o.length; i += 3) {
     const x = pos[i]!, y = pos[i + 1]!, z = pos[i + 2]!, side = x >= 0 ? 1 : -1, dx = x - side * eye[0], dy = y - eye[1], e = g(dx, .034) * g(dy, .03), low = Math.min(1, Math.max(0, (eye[1] - y) / (tall + .025))), front = Math.min(1, Math.max(0, (z - eye[2] + .07) / .05));
     let nx = x, ny = y;
-    nx += dx * v('eyeW') * .16 * e + side * v('gap') * .0045 * e; ny += dy * v('eyeH') * .2 * e + dx * side * v('tilt') * .16 * e;
-    const nose = g(x, .012) * g(y - (eye[1] - tall * .55), .016) * front; nx += x * v('noseW') * .35 * nose; ny += v('noseH') * .004 * nose;
-    const m = g(x, .03) * g(y - mouth[1], .013) * front; nx += x * v('mouthW') * .22 * m; ny += v('mouthY') * .005 * m;
-    nx *= 1 + v('faceW') * .045 * (1 - low * .3) + v('jaw') * .11 * low * low + v('cheek') * .06 * g(y - (eye[1] - tall * .75), .024); ny -= v('chin') * .011 * Math.max(0, low - .55) * 2.2;
-    if (brow.has(i / 3)) { ny += v('browY') * .005; ny += (Math.abs(x) - eye[0]) * v('browTilt') * .16; }
+    nx += dx * v('eyeW') * .2 * e + side * v('gap') * .006 * e; ny += dy * v('eyeH') * .25 * e + dx * side * v('tilt') * .2 * e;
+    const nose = g(x, .012) * g(y - (eye[1] - tall * .55), .016) * front; nx += x * v('noseW') * .45 * nose; ny += v('noseH') * .004 * nose;
+    const m = g(x, .03) * g(y - mouth[1], .013) * front; nx += x * v('mouthW') * .3 * m; ny += v('mouthY') * .005 * m;
+    nx *= 1 + v('faceW') * .06 * (1 - low * .3) + v('jaw') * .15 * low * low + v('cheek') * .08 * g(y - (eye[1] - tall * .75), .024); ny -= v('chin') * .014 * Math.max(0, low - .55) * 2.2;
+    if (brow.has(i / 3)) { ny += v('browY') * .006; ny += (Math.abs(x) - eye[0]) * v('browTilt') * .16; }
     o[i] = nx; o[i + 1] = ny;
   }
   return o;

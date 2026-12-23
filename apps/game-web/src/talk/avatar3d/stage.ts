@@ -4,6 +4,7 @@ import { center, loadModel, points, reshape, type Model, type Part } from './mod
 import { clothMap, material, shirtMap, texture, type DesignKey } from './paint.ts';
 import { HAIR, grow, tail, type Ball, type Strands, type V3 } from './hair.ts';
 import { UNDER, gear } from './gear.ts';
+import { COLLAR, band, edgeMap } from './collar.ts';
 import { poseAt, type Arm, type Face, type Pose } from './motion.ts';
 import { BACK, DYE, EYE, HAIR_C, LIP, MOODS, OPEN, SKIN, type Avatar3 } from './recipe.ts';
 
@@ -17,6 +18,8 @@ export function toMorph(f: Face): Record<string, number> {
   o.EYE_Surprised = two('eyeWideLeft', 'eyeWideRight') * .7; o.BRW_Fun = c(g('browInnerUp') * .8) * c(smile * 2); o.BRW_Sorrow = c(g('browInnerUp')) * (1 - c(smile * 2)); o.BRW_Surprised = two('browOuterUpLeft', 'browOuterUpRight'); o.BRW_Angry = two('browDownLeft', 'browDownRight');
   return o;
 }
+/** 어깨를 자연스럽게 내린 각도 */
+const SLOPE = .16;
 export class Stage {
   readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(18, 1, .1, 20);
   private model!: Model; private root = new THREE.Group(); private bones: THREE.Bone[] = []; private rest: V3[] = []; private kit: THREE.Object3D[] = []; private waste: { dispose(): void }[] = []; private faces: THREE.Mesh[] = []; private job = 0; private at = { eye: 1.48, top: 1.63, R: .1, floor: 0 };
@@ -26,7 +29,7 @@ export class Stage {
   }
   /** 고른 모습으로 바꾼다. 받는 동안 또 바뀌면 나중 것만 남는다 */
   async set(a: Avatar3): Promise<boolean> {
-    const job = ++this.job, m = this.model ??= await loadModel(), s = a.man ? 'm' : 'f', names = [...['face', 'body', 'cap', 'mouth', 'white', 'line', 'lash', 'brow', 'iris', 'light', 'vest'].map((x) => `${s}_${x}`), 'hair', 'hood', 'neck', 'pants', 'shoes'], t = new Map(await Promise.all(names.map(async (n) => [n, await texture(n)] as const)));
+    const job = ++this.job, m = this.model ??= await loadModel(), s = a.man ? 'm' : 'f', names = [...['face', 'body', 'cap', 'mouth', 'white', 'line', 'lash', 'brow', 'iris', 'light', 'vest'].map((x) => `${s}_${x}`), 'm_vest', 'hair', 'hood', 'neck', 'pants', 'shoes'], t = new Map(await Promise.all(names.map(async (n) => [n, await texture(n)] as const)));
     if (job !== this.job) return false; this.avatar = a; this.build(m, a, (n) => t.get(n)!); if (this.scene.background instanceof THREE.Color) this.scene.background.set(BACK[a.back]!); return true;
   }
   private build(m: Model, a: Avatar3, map: (n: string) => THREE.Texture) {
@@ -37,7 +40,8 @@ export class Stage {
     const skel = new Map<string, THREE.Skeleton>(), skeleton = (r: string) => { let k = skel.get(r); if (!k) { k = new THREE.Skeleton(this.bones, m.rest[r]!.map((h) => new THREE.Matrix4().makeTranslation(-h[0], -h[1], -h[2]))); skel.set(r, k); this.waste.push(k); } return k; };
     // 얼굴: 바탕을 섞고 막대로 다듬는다
     const eye0 = center(face, 'iris', true), mouth = center(face, 'mouth'); let pos = face.pos; const alt = a.man ? undefined : m.alts(face)[a.base - 1]; if (alt) { pos = pos.slice(); for (let i = 0; i < pos.length; i++) pos[i]! += alt[i]!; }
-    pos = reshape(pos, { eye: eye0, mouth }, a.man ? { ...a.shape, browTilt: (a.shape.browTilt ?? 0) - .9, browY: (a.shape.browY ?? 0) + .3 } : a.shape, points(face, 'brow')); const shaped = { ...face, pos }, eye = center(shaped, 'iris', true);
+    pos = reshape(pos, { eye: eye0, mouth }, a.man ? { ...a.shape, browTilt: (a.shape.browTilt ?? 0) - .9, browY: (a.shape.browY ?? 0) + .3 } : { ...a.shape, chin: (a.shape.chin ?? 0) + .7, eyeH: (a.shape.eyeH ?? 0) - .35, cheek: (a.shape.cheek ?? 0) - .35, noseH: (a.shape.noseH ?? 0) - .3 }, // 어른 얼굴로: 턱은 길게, 눈과 볼은 작게
+       points(face, 'brow')); const shaped = { ...face, pos }, eye = center(shaped, 'iris', true);
     const [tint, shade] = SKIN[a.skin]!, [hair, hairS, gloss] = HAIR_C[a.hairC]!, [eyeA, eyeB] = EYE[a.eye]!, line = a.hairC > 3 ? '#4a2c22' : '#2a1916', T = (n: string) => map(`${s}_${n}`);
     const mats: Record<string, () => Mat> = {
       skin: () => material({ map: T('face'), tint, shade, both: true, rim: .1, face: { lip: LIP[a.lip]!, lipAmount: a.lipAmount, blush: a.blush, stubble: a.stubble } }), mouth: () => material({ map: T('mouth'), shade: '#d8bcb8', both: true }), white: () => material({ map: T('white'), shade: '#d6cdd8' }),
@@ -59,7 +63,7 @@ export class Stage {
     this.dress(m, a, map, skeleton);
     // 머리카락
     const shoulder: Ball[] = [{ c: [0, neck[1] - .115, neck[2]], r: [arm[0] * 1.12, .105, .092] }, { c: [0, neck[1] + .01, neck[2]], r: [.056, .09, .058] }], hm = material({ map: map('hair'), tint: hair, shade: hairS, gloss, both: true, rim: .12 }), under = UNDER[a.hat];
-    for (const st of [scalp(head, a.man), grow(HAIR[a.hair](), head, shoulder), tail(a.hair, head, shoulder)]) if (st) { if (under !== undefined) press(st, head, under); this.hair(st, hm, m, skeleton(s), head, chest); }
+    for (const st of [scalp(head, a.hair === 'up' || a.hair === 'side' ? 18 : a.man ? 26 : 30), grow(HAIR[a.hair](), head, shoulder), tail(a.hair, head, shoulder)]) if (st) { if (under !== undefined) press(st, head, under); this.hair(st, hm, m, skeleton(s), head, chest); }
     // 안경, 모자, 귀걸이
     let front = -9; for (let i = 0; i < pos.length; i += 3) if (Math.abs(Math.abs(pos[i]!) - eye[0]) < .02 && Math.abs(pos[i + 1]! - eye[1]) < .012) front = Math.max(front, pos[i + 2]!);
     const ears = [1, -1].map((k): V3 => { let b: V3 = [0, 9, 0]; for (const i of points(face, 'skin')) { const x = pos[i * 3]!, y = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!; if (x * k > R * .74 && y < b[1] && y > mouth[1]) b = [x, y, z]; } return b[1] === 9 ? [k * R * .8, mouth[1] + .02, 0] : b; }), g = gear(a, head, eye, front, ears), hb = at('head');
@@ -71,9 +75,10 @@ export class Stage {
     const shade = '#b9b0c4', painted = (k: DesignKey, x = c1, y = c2) => material({ map: map('hood'), cloth: own(clothMap(k, x, y)), shade, both: true, rim: .06 });
     wear('pants', 'm', material({ map: map('pants'), tint: DYE[a.pants]!, shade: '#8f8799', both: true })); wear('shoes', 'm', material({ map: map('shoes'), tint: DYE[a.shoes]!, shade: '#a79fae', both: true }));
     const inner = a.inner || (OPEN.has(a.top) ? a.top === 'shirt' ? 'shirt' : 'tee' : ''), vest = a.top === 'vest';
-    if (vest || inner === 'shirt') wear(`${s}_vest`, s, material({ map: own(shirtMap(map(`${s}_vest`), vest ? inC : a.top === 'shirt' ? c1 : inC, vest ? c1 : a.top === 'shirt' ? c1 : inC)), shade, both: true }), undefined, vest ? undefined : (x, v) => x < .1 && v < .35);
-    else if (inner === 'turtle') wear('neck', 'neck', material({ map: map('neck'), tint: inC, shade, both: true }), undefined, (x) => x < .1), a.man && shrink(this.kit.at(-1) as THREE.SkinnedMesh, -.011); if (inner === 'tee' || (inner === 'shirt' && a.top !== 'shirt')) { wear('hood', 'hood', painted(inner === 'tee' ? 'sweat' : 'shirt', inC, inC), ['cloth']); shrink(this.kit.at(-1) as THREE.SkinnedMesh, inner === 'tee' ? .006 : .001); }
+    if (vest || inner === 'shirt') wear(vest ? `${s}_vest` : 'm_vest', vest ? s : 'm', material({ map: own(shirtMap(map(vest ? `${s}_vest` : 'm_vest'), vest ? inC : a.top === 'shirt' ? c1 : inC, vest ? c1 : a.top === 'shirt' ? c1 : inC)), shade, both: true }), undefined, vest ? undefined : (x, v) => x < .1 && v < .35);
+    else if (inner === 'turtle') wear('neck', 'neck', material({ map: map('neck'), tint: inC, shade, both: true }), undefined, (x) => x < .1), a.man && shrink(this.kit.at(-1) as THREE.SkinnedMesh, -.011); if (inner === 'tee' || inner === 'turtle' || (inner === 'shirt' && a.top !== 'shirt')) { wear('hood', 'hood', painted(inner === 'turtle' ? 'high' : inner === 'shirt' ? 'shirt' : 'sweat', inC, inC), ['cloth']); shrink(this.kit.at(-1) as THREE.SkinnedMesh, inner === 'shirt' ? .001 : .006); }
     if (a.top !== 'vest') wear('hood', 'hood', a.top === 'hoodie' ? material({ map: map('hood'), tint: c1, shade, both: true, rim: .06 }) : painted(a.top), a.top === 'hoodie' ? undefined : ['cloth']);
+    if (a.top in COLLAR) { const p = m.part('hood'), neck = m.rest.hood![m.bones.indexOf('neck_01')]!, c = a.top === 'hanbok' ? c2 : c1, tone = (k: number) => `#${new THREE.Color(c).lerp(new THREE.Color(a.top !== 'hanbok' && new THREE.Color(c).getHSL({ h: 0, s: 0, l: 0 }).l > .5 ? '#6d6470' : '#ffffff'), k).getHexString()}`; for (const b of COLLAR[a.top as keyof typeof COLLAR](tone)) this.skin(band(b, p, neck, [m.bones.indexOf('neck_01'), m.bones.indexOf('spine_03')]), material({ map: edgeMap(), tint: b.tint, shade, both: true }), skeleton('hood')); }
   }
   private geometry(p: Part) {
     const g = new THREE.BufferGeometry(), n = p.pos.length / 3, neck = this.model.rest[p === this.model.part('hood') ? 'hood' : 'f']![4]!, rest = new Float32Array(p.pos.length); for (let i = 0; i < n; i++) { rest[i * 3] = p.pos[i * 3]!; rest[i * 3 + 1] = p.pos[i * 3 + 1]! - neck[1]; rest[i * 3 + 2] = p.pos[i * 3 + 2]!; }
@@ -90,7 +95,7 @@ export class Stage {
   pose(p: Pose, mood = true) {
     const f = toMorph(p.face); if (mood && this.avatar) { const b = MOODS[this.avatar.mood][1] as Record<string, number>, blink = Math.max(f.EYE_Close_L ?? 0, f.EYE_Joy_L ?? 0) > .3 ? Math.max(f.EYE_Close_L ?? 0, f.EYE_Joy_L ?? 0) : 0; for (const k of Object.keys(f)) f[k] = 0; for (const [k, v] of Object.entries(b)) f[k] = v; if (this.avatar.man) { f.BRW_Fun = Math.max(f.BRW_Fun ?? 0, f.BRW_Joy ?? 0); f.BRW_Joy = 0; } if (blink) for (const s of ['L', 'R']) f[`EYE_Close_${s}`] = Math.max(f[`EYE_Close_${s}`] ?? 0, blink * (1 - (f[`EYE_Joy_${s}`] ?? 0))); }
     for (const o of this.faces) { const d = o.morphTargetDictionary!, x = o.morphTargetInfluences!; for (const [k, i] of Object.entries(d)) x[i] = f[k] ?? 0; }
-    for (const o of this.bones) { const r = p.bones[o.name as keyof Pose['bones']]; o.rotation.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0, 'ZYX'); }
+    for (const o of this.bones) { const r = p.bones[o.name as keyof Pose['bones']]; const drop = o.name === 'clavicle_l' ? -SLOPE : o.name === 'clavicle_r' ? SLOPE : 0; o.rotation.set(r?.[0] ?? 0, r?.[1] ?? 0, (r?.[2] ?? 0) + drop, 'ZYX'); }
     for (const k of ['l', 'r'] as const) { const x = p[k]; if (x) this.arm(k, x); } this.root.rotation.y = this.turn; this.root.position.y = (p.lift ?? 0) * .1;
   }
   /** 손목을 원하는 자리로: 어깨와 팔꿈치 각도를 셈하고 손바닥과 손가락 방향을 맞춘다 */
@@ -104,7 +109,7 @@ export class Stage {
     const qh = new Q().setFromRotationMatrix(basis(v(a.fingers), v(a.palm)).multiply(basis(f0, n0).transpose()));
     // 손목의 비틀림 절반은 아래팔이 나눠 가진다
     const rel = qh.clone().multiply(ql.clone().invert()), pr = low.dot(new THREE.Vector3(rel.x, rel.y, rel.z)), tw = 2 * Math.atan2(pr, rel.w), t2 = ((tw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; ql.premultiply(new Q().setFromAxisAngle(low, t2 * .5));
-    bone('upperarm').quaternion.copy(qu); bone('lowerarm').quaternion.copy(qu.clone().invert().multiply(ql)); bone('hand').quaternion.copy(ql.clone().invert().multiply(qh));
+    bone('upperarm').quaternion.copy(new Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg * SLOPE).multiply(qu)); /* 내린 어깨만큼 되돌린다 */ bone('lowerarm').quaternion.copy(qu.clone().invert().multiply(ql)); bone('hand').quaternion.copy(ql.clone().invert().multiply(qh));
     const curl = typeof a.curl === 'number' || a.curl === undefined ? Array<number>(5).fill(a.curl ?? .2) : a.curl;
     ['thumb', 'index', 'middle', 'ring', 'pinky'].forEach((name, i) => { for (const k of [1, 2, 3]) { const o = bone(`${name}_0${k}`), p0 = at(`${name}_01`), dirF = at(`${name}_03`).clone().sub(p0).normalize(), axis = dirF.cross(n0).normalize(); o.quaternion.setFromAxisAngle(axis, curl[i]! * (i ? [1.35, 1.6, 1.1][k - 1]! : [.35, .7, .8][k - 1]!)); } });
   }
@@ -118,9 +123,9 @@ export class Stage {
   dispose() { this.job++; this.clear(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
 }
 /** 머리카락 사이로 보이는 머리 바탕. 이마선은 앞이 높고 귀 앞으로 내려온다 */
-function scalp(b: Ball, man: boolean): Strands {
+function scalp(b: Ball, open: number): Strands {
   const N = 72, M = 14, pos = new Float32Array((N + 1) * (M + 1) * 3), nor = new Float32Array(pos.length), uv = new Float32Array((N + 1) * (M + 1) * 2), idx = new Uint32Array(N * M * 6); let f = 0;
-  for (let i = 0; i <= N; i++) { const ph = i / N * Math.PI * 2, c = Math.cos(ph), end = (c > 0 ? 88 - c ** .7 * (man ? 26 : 30) : 88 - c * 30) * Math.PI / 180; for (let j = 0; j <= M; j++) { const t = j / M * end, v = i * (M + 1) + j, d = [Math.sin(t) * Math.sin(ph), Math.cos(t), Math.sin(t) * c], k = 1.045 - (j / M) ** 8 * .012; for (let q = 0; q < 3; q++) { pos[v * 3 + q] = b.c[q]! + d[q]! * b.r[q]! * k; nor[v * 3 + q] = d[q]!; } uv[v * 2] = i / N * 5; uv[v * 2 + 1] = 1 - j / M * .5; if (i < N && j < M) { idx.set([v, v + 1, v + M + 1, v + 1, v + M + 2, v + M + 1], f); f += 6; } } }
+  for (let i = 0; i <= N; i++) { const ph = i / N * Math.PI * 2, c = Math.cos(ph), end = (c > 0 ? 88 - c ** .7 * open : 88 - c * 30) * Math.PI / 180; for (let j = 0; j <= M; j++) { const t = j / M * end, v = i * (M + 1) + j, d = [Math.sin(t) * Math.sin(ph), Math.cos(t), Math.sin(t) * c], k = 1.045 - (j / M) ** 8 * .012; for (let q = 0; q < 3; q++) { pos[v * 3 + q] = b.c[q]! + d[q]! * b.r[q]! * k; nor[v * 3 + q] = d[q]!; } uv[v * 2] = i / N * 5; uv[v * 2 + 1] = 1 - j / M * .5; if (i < N && j < M) { idx.set([v, v + 1, v + M + 1, v + 1, v + M + 2, v + M + 1], f); f += 6; } } }
   return { pos, nor, uv, idx };
 }
 /** 안에 입은 옷은 살짝 안쪽으로 */

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """VRoid 공식 견본(CC0)에서 아바타 부품만 골라 public/avatar3d 로 줄인다.
-쓰는 법: python3 -I scripts/avatar3d.py <vrm 폴더> <살 그림 폴더(f.png, m.png)> <나갈 폴더>
+쓰는 법: python3 -I scripts/avatar3d.py <vrm 폴더> <나갈 폴더>
 자료: github.com/madjin/vrm-samples 의 vroid/beta. 파일 안 이용 조건이 모두 CC0(누구나, 상업용 가능)."""
 import io, json, struct, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
 
-SRC, SKIN, OUT = map(Path, sys.argv[1:4])
+SRC, OUT = map(Path, sys.argv[1:3])
 B = {'Hips': 'pelvis', 'Spine': 'spine_01', 'Chest': 'spine_02', 'UpperChest': 'spine_03', 'Neck': 'neck_01', 'Head': 'head', 'Shoulder': 'clavicle', 'UpperArm': 'upperarm', 'LowerArm': 'lowerarm', 'Hand': 'hand',
      'UpperLeg': 'thigh', 'LowerLeg': 'calf', 'Foot': 'foot', 'ToeBase': 'ball', 'FaceEye': 'eye', **{a + str(i): f'{b}_0{i}' for a, b in [('Thumb', 'thumb'), ('Index', 'index'), ('Middle', 'middle'), ('Ring', 'ring'), ('Little', 'pinky')] for i in (1, 2, 3)}}
 KEEP = ['MTH_Fun', 'MTH_Joy', 'MTH_Sorrow', 'MTH_Surprised', 'MTH_A', 'MTH_I', 'MTH_U', 'MTH_E', 'MTH_O', 'EYE_Close_R', 'EYE_Close_L', 'EYE_Joy_R', 'EYE_Joy_L', 'EYE_Fun', 'EYE_Surprised', 'BRW_Fun', 'BRW_Joy', 'BRW_Sorrow', 'BRW_Angry', 'BRW_Surprised']
@@ -109,7 +109,7 @@ def fig(tag, name, alts=()):
     save(f'{tag}_vest', b, [('cloth', top)])
     for part, k, s in [('FaceMouth', 'mouth', (128, 128)), ('EyeWhite', 'white', (256, 128)), ('Eyeline', 'line', (512, 128)), ('Eyelash', 'lash', (512, 128)), ('FaceBrow', 'brow', (512, 128)), ('EyeIris', 'iris', (512, 256)), ('EyeHighlight', 'light', (256, 128))]:
         img(v.tex(part), f'{tag}_{k}', s, gray=k in ('line', 'lash', 'brow', 'iris', 'light'), alpha=k not in ('mouth', 'white'), q=88)
-    img(v.tex('_Face_00_SKIN'), f'{tag}_face', (1024, 1024), alpha=False, q=88); img(Image.open(SKIN / f'{tag}.png').convert('RGBA'), f'{tag}_body', (1024, 1024), alpha=False)
+    img(v.tex('_Face_00_SKIN'), f'{tag}_face', (1024, 1024), alpha=False, q=88); img(Image.new('RGBA', (8, 8), (251, 226, 206, 255)), f'{tag}_body', (8, 8), alpha=False)  # 몸은 단색(맨몸 그림을 넣지 않는다)
     img(v.tex('HairBack'), f'{tag}_cap', (512, 512), gray=True); img(v.tex('Tops_01'), f'{tag}_vest', (1024, 1024), alpha=False)
     if tag == 'm':
         save('pants', b, [('cloth', next(t for n, t in b['tri'] if 'Bottoms' in n))]); save('shoes', b, [('cloth', next(t for n, t in b['tri'] if 'Shoes' in n))]); img(v.tex('Bottoms_01'), 'pants', (512, 512), gray=True, alpha=False); img(v.tex('Shoes_01'), 'shoes', (256, 256), gray=True, alpha=False)
@@ -117,6 +117,8 @@ def fig(tag, name, alts=()):
 
 def plain(b, t, neck):
     """후드 티에서 모자와 끈을 떼고, 벌어진 목둘레를 목까지 이어 붙여 둥근 깃 옷으로 만든다"""
+    b = dict(b, p=b['p'].copy()); q = b['p'] - neck; d = np.hypot(q[:, 0], q[:, 2]); near = np.isin(np.arange(len(q)), t) & (d < .16) & (q[:, 1] > -.1); lim = np.maximum(-.006, .012 - np.maximum(0, d - .05) * .3)
+    b['p'][near, 1] = np.minimum(q[near, 1], lim[near]) + neck[1]  # 모자가 얹혀 솟은 어깨를 낮춘다
     up = {}
     def top(x):
         while up.setdefault(x, x) != x: x = up[x]
@@ -151,7 +153,9 @@ for tag, name in [('hood', 'HairSample_Male'), ('neck', 'HairSample_Female')]:
     v = Vrm(name); info['rest'][tag] = [np.round(v.at[v.name.index(b)], 5).tolist() for b in BONES]; b = v.mesh('Body'); t = next(t for n, t in b['tri'] if 'Tops' in n); u = b['uv'][t].mean(1)
     if tag == 'hood': b, cloth, hood = plain(b, t, v.at[v.name.index('neck_01')]); save(tag, b, [('cloth', cloth), ('hood', hood)])
     else: save(tag, b, [('cloth', t[b['p'][t][:, :, 1].min(1) > .93])])
-    img(v.tex('Tops_01'), tag, (1024, 1024), gray=True, alpha=False)
+    im = v.tex('Tops_01')
+    if tag == 'hood': w = im.width; im.paste(im.getpixel((w // 2, int(w * .6))), (int(w * .415), int(w * .455), int(w * .585), int(w * .565)))  # 모자 이음선을 지운다
+    img(im, tag, (1024, 1024), gray=True, alpha=False)
 h = Vrm('Sendagaya_Shino').tex('Hair_00_HAIR_01'); img(h, 'hair', (256, 512), gray=True, alpha=False)
 (OUT / 'parts.bin').write_bytes(buf); (OUT / 'parts.json').write_text(json.dumps(info, separators=(',', ':')))
 print(len(buf), {k: (v['n'], v['count'] // 3, [g[0] for g in v['groups']]) for k, v in info['meshes'].items()}); print({t: [k for k in KEEP if k not in info['meshes'][t + '_face']['morph']] for t in 'fm'})
