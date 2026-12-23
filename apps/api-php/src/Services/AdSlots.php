@@ -109,7 +109,7 @@ final class AdSlots
             try { $this->db->tx(function () use ($stats, $uid, $r, $t) {
                 if ($stats->firstToday($uid, 'slot-' . $r['id']) && !$this->db->run('UPDATE kg_ad_slots SET shown = shown + 1 WHERE id = ? AND shown < ?', [$r['id'], (int) ($t['cap'] ?? 4_000_000_000)])->rowCount()) throw new \OverflowException();
             }); } catch (\OverflowException) { continue; }
-            $out[] = ['id' => 'slot-' . $r['id'], 'slot' => 'top', 'label' => '광고', 'title' => $r['title'], 'body' => $r['body'], 'href' => '#/mall?shop=' . $r['shop_id'], 'cta' => '가게 보기', 'tone' => 'mint', 'why' => isset($t['interests']) ? '내가 고른 관심사·나이대·지역에 맞춘 광고' : '내 정보에 맞춘 광고'];
+            $out[] = ['id' => 'slot-' . $r['id'], 'slot' => 'top', 'label' => '광고', 'title' => $r['title'], 'body' => $r['body'], 'href' => '#/mall?shop=' . $r['shop_id'], 'cta' => '가게 보기', 'tone' => 'mint', 'why' => isset($t['interests']) ? '내가 고른 관심사·나이대·지역에 맞춘 광고. 이 광고로 문의하면 가게가 내 관심사를 짐작할 수 있어요' : '내 정보에 맞춘 광고'];
         }
         return ['ads' => $out];
     }
@@ -122,7 +122,7 @@ final class AdSlots
         if (!$this->cfg->get('features.adtarget')) throw ApiError::badRequest('BAD_TARGET', '대상 고르기는 아직 쓸 수 없어요');
         $sex = $t['sex'] ?? null; $ages = $t['ages'] ?? []; $regions = $t['regions'] ?? []; $interests = $t['interests'] ?? []; $cap = $t['cap'] ?? null;
         $set = fn ($v, array $ok) => is_array($v) && count($v) <= count($ok) && array_diff($v, $ok) === [] && count(array_unique($v)) === count($v);
-        if (!in_array($sex, [null, 'f', 'm'], true) || !$set($ages, self::AGES) || !$set($regions, Stats::REGIONS) || !$set($interests, Stats::INTERESTS) || !($cap === null || is_int($cap) && $cap >= self::MIN_REACH && $cap <= 10_000_000)) throw ApiError::badRequest('BAD_TARGET', '대상을 다시 골라 주세요. 보여 줄 사람 수는 50명 이상이에요');
+        if (!in_array($sex, [null, 'f', 'm'], true) || !$set($ages, self::AGES) || !$set($regions, Stats::REGIONS) || !$set($interests, Stats::INTERESTS) || count($interests) === 1 || !($cap === null || is_int($cap) && $cap >= self::MIN_REACH && $cap <= 10_000_000)) throw ApiError::badRequest('BAD_TARGET', '대상을 다시 골라 주세요. 보여 줄 사람 수는 50명 이상이에요');
         $out = array_filter(['sex' => $sex, 'ages' => array_values($ages), 'regions' => array_values($regions), 'interests' => array_values($interests), 'cap' => $cap], fn ($v) => $v !== null && $v !== []);
         return $out ?: null;
     }
@@ -161,7 +161,11 @@ final class AdSlots
             $or = []; foreach ($t['ages'] as $g) { if ($g === '60+') { $or[] = 'born <= ?'; $a[] = $y - 60; } else { $or[] = 'born BETWEEN ? AND ?'; array_push($a, $y - (int) $g - 9, $y - (int) $g); } }
             $w[] = '(' . implode(' OR ', $or) . ')';
         }
-        return (int) $this->db->one('SELECT COUNT(*) n FROM kg_people WHERE ' . implode(' AND ', $w), $a)['n'];
+        $n = (int) $this->db->one('SELECT COUNT(*) n FROM kg_people WHERE ' . implode(' AND ', $w), $a)['n'];
+        // 비밀 흔들림 ±3명: 그날의 소금과 대상 조건으로 정해진다(같은 날 같은 대상은 같은 값). 조건을 바꿔 빼 보며 한 사람을 알아내지 못하게
+        $day = Db::kstDay($this->db->nowMs()); $this->db->run('INSERT IGNORE INTO kg_stat_salt (span, salt) VALUES (?, ?)', [$day, random_bytes(32)]);
+        $salt = $this->db->one('SELECT salt FROM kg_stat_salt WHERE span = ?', [$day])['salt'];
+        ksort($t); return max(0, $n + hexdec(substr(hash_hmac('sha256', 'reach:' . json_encode($t), $salt), 0, 4)) % 7 - 3);
     }
 
     private function on(): void { if (!$this->cfg->get('features.adslots')) throw ApiError::notFound(); }

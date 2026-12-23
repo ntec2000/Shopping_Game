@@ -434,7 +434,7 @@ final class Stats
                 'interests' => isset($p['interests']) ? explode(',', $p['interests']) : [], 'interestList' => self::INTERESTS,
                 'birthdayFrom' => isset($p['bday_set_ms']) && $p['bday_set_ms'] + self::YEAR > $this->db->nowMs() ? $p['bday_set_ms'] + self::YEAR : null, 'regions' => self::REGIONS];
         }
-        ContextCards::only($b, ['agree', 'sex', 'born', 'region', 'birthday', 'interests']);
+        ContextCards::only($b, ['agree', 'sex', 'born', 'region', 'birthday', 'interests', 'interestsAgree']);
         $set = []; $now = $this->db->nowMs(); $year = (int) gmdate('Y', intdiv($now + 32_400_000, 1000));
         $bad = ApiError::badRequest('BAD_ABOUT', '넣은 정보를 확인해 주세요');
         if (array_key_exists('agree', $b)) {
@@ -463,6 +463,7 @@ final class Stats
             if (!is_array($i) || !array_is_list($i) || count($i) > count(self::INTERESTS) || array_diff($i, self::INTERESTS) !== [] || count(array_unique($i)) !== count($i)) throw $bad;
             $agreed = array_key_exists('agreed_ms', $set) ? $set['agreed_ms'] !== null : (bool) $this->db->one('SELECT 1 x FROM kg_people WHERE uid = ? AND agreed_ms IS NOT NULL', [$uid]);
             if ($i && !$agreed) throw ApiError::badRequest('AGREE_FIRST', '맞춤 광고에 먼저 동의해 주세요');
+            if ($i && ($b['interestsAgree'] ?? null) !== true) throw ApiError::badRequest('AGREE_INTERESTS', '관심사를 광고에 쓰는 데 따로 동의해 주세요'); // 관심사 동의는 따로 받는다(interests_ms가 그 시각)
             if (!isset($set['interests_ms'])) $set += ['interests' => $i ? implode(',', $i) : null, 'interests_ms' => $i ? $now : null];
         }
         if (!$set) throw $bad;

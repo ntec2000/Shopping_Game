@@ -69,13 +69,15 @@ try {
     $st2 = new Stats($db, $cfg, $mall); $g = $people[40];
     $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@adtg:test.invalid', $g]);
     $check($code(fn () => $st2->about($g, ['interests' => ['health']])) === 'BAD_ABOUT' && $code(fn () => $st2->about($g, ['interests' => ['food', 'food']])) === 'BAD_ABOUT', '목록 밖·겹친 관심사 거절');
-    $st2->about($g, ['interests' => ['food', 'pets']]);
+    $check($code(fn () => $st2->about($g, ['interests' => ['food', 'pets']])) === 'AGREE_INTERESTS', '관심사 동의 칸이 따로 있어야 함');
+    $st2->about($g, ['interests' => ['food', 'pets'], 'interestsAgree' => true]);
     $check($st2->about($g)['interests'] === ['food', 'pets'], '관심사 저장');
     $nobody = $id(); $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@adtn:test.invalid', $nobody]);
-    $check($code(fn () => $st2->about($nobody, ['interests' => ['food']])) === 'AGREE_FIRST', '맞춤 광고에 동의하지 않으면 관심사를 넣을 수 없음');
+    $check($code(fn () => $st2->about($nobody, ['interests' => ['food'], 'interestsAgree' => true])) === 'AGREE_FIRST', '맞춤 광고에 동의하지 않으면 관심사를 넣을 수 없음');
     $db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', ['ar:' . substr(hash('sha256', $owner), 0, 33)]); // 위 시험이 하루 30번을 채웠다
     foreach (array_slice($people, 0, 55) as $u) $db->run("UPDATE kg_people SET interests = 'food,travel' WHERE uid = ?", [$u]);
-    $check($s->reach($owner, ['interests' => 'food,tech'])['about'] === 50 && $s->reach($owner, ['interests' => 'tech'])['few'] === true, '관심사 도달 인원(하나라도 맞으면)');
+    $check($s->reach($owner, ['interests' => 'food,tech'])['about'] === 50 && $s->reach($owner, ['interests' => 'tech,home'])['few'] === true, '관심사 도달 인원(하나라도 맞으면)');
+    $check($code(fn () => $s->reach($owner, ['interests' => 'food'])) === 'BAD_TARGET', '관심사는 2개 이상 골라야 함');
     $check($code(fn () => $s->reach($owner, ['interests' => 'religion'])) === 'BAD_TARGET', '목록 밖 관심사로 고를 수 없음');
     $st2->about($g, ['agree' => false]);
     $check($db->one('SELECT interests FROM kg_people WHERE uid = ?', [$g]) === null, '동의를 거두면 관심사도 지움');
