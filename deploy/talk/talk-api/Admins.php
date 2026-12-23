@@ -10,6 +10,7 @@ require_once __DIR__ . '/Invites.php';
 require_once __DIR__ . '/Phonebook.php';
 require_once __DIR__ . '/TwoStep.php';
 require_once __DIR__ . '/TempPass.php';
+require_once __DIR__ . '/Passkey.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -104,6 +105,7 @@ final class Admins
             if ($user === $all['owner']) return [409, self::err('IS_OWNER', '총관리자는 여기서 바꿀 수 없어요')];
             if ($do === 'add' && !$this->exists($user, $m[1])) return [404, self::err('NOT_FOUND', '가입한 사람을 찾지 못했어요. 그 사람이 새 앱을 한 번 연 뒤 다시 해 주세요.')];
             if ($do === 'add' && TempPass::blockAdmin($this->cfg['dir'], $user, $now)) return [409, self::err('RECENT_RESET', '관리자 도움으로 비밀번호를 바꾼 지 7일이 지나지 않았어요. 그 뒤에 지정해 주세요.')];
+            if ($do === 'add') Passkey::forgetUser($this->cfg, $user); // 관리자는 패스키를 쓰지 않는다
             $out = $this->edit(function (array $x) use ($do, $user, $me, $now) {
                 if (self::role($x, $me) === null || isset($x['admins'][$user]) === ($do === 'add')) return $x; // 기다리는 사이 해제됐거나 이미 그대로
                 if ($do === 'add') $x['admins'][$user] = ['at' => $now, 'by' => $me]; else unset($x['admins'][$user]);
@@ -153,6 +155,7 @@ final class Admins
         $wait = false;
         if ($o['waitIfDevices']) { [$s, $d] = $this->admin('GET', '/v2/users/' . rawurlencode($user) . '/devices'); if ($s !== 200) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')]; $wait = TempPass::recentDevice($d, $now); }
         [$r, $code, $until] = TempPass::issue($dir, $user, $me, $how, $wait, $o, $now);
+        if ($r === 'code') Passkey::forgetUser($this->cfg, $user); // 임시 번호를 받으면 그 회원의 패스키를 모두 지운다
         $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-' . $r, $user));
         return match ($r) {
             'code' => [200, ['code' => $code, 'expires' => $now + TempPass::TTL, 'left' => TempPass::left($dir, $o, $now)]],

@@ -218,7 +218,7 @@ function loginForm(): HTMLElement {
   const safely = (s: Session) => { if (safeTransport(location.protocol, location.hostname)) enter(s); };
   // 아래 안내는 글자 링크 한 줄로(한 계정 한 기기·쇼핑몰 계정과 따로라는 설명은 '로그인이 안 되나요?' 안에 있다)
   const link = (t: string, run: () => unknown) => h('button', { type: 'button', class: 'talk-link', onclick: run }, t);
-  form.append(h('div', { class: 'talk-links' }, link('로그인이 안 되나요?', loginHelp), link('QR로 로그인', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })), link('언어/Language', async () => (await import('./lang-ui.ts')).openLang())), legalLinks());
+  form.append(h('div', { class: 'talk-links' }, link('로그인이 안 되나요?', loginHelp), 'PublicKeyCredential' in window ? link('패스키로 로그인', async () => { try { const s = await (await import('./passkey-login.ts')).passkeyLogin(); markLogin('passkey'); safely(s); void dropped(onlyHere(s.token)); if (client) void import('./secret-ui.ts').then((x) => x.openKeybox(client!)); } catch (e) { toast(message(e), 'err'); } }) : null, link('QR로 로그인', async () => void (await import('./pc-login.ts')).openQrLogin((s) => { safely(s); void dropped(onlyHere(s.token)); })), link('언어/Language', async () => (await import('./lang-ui.ts')).openLang())), legalLinks());
   const box = h('div', {}, form);
   let saved = false; try { saved = !!localStorage.getItem(PIN_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   if (saved) void import('./pin.ts').then((p) => { const f = p.pinForm(safely); if (f) box.prepend(f); });

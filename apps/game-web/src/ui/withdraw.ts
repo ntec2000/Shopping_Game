@@ -46,6 +46,7 @@ export async function openWithdraw() {
           await api.raw('POST', '/v1/me/withdraw', { confirm: '탈퇴', check: true }).then(() => { shop = true; }, (e) => { if (!TALK || !shopGate.closed) throw e; shop = false; }); // 쇼핑 탈퇴가 되는지 먼저 확인한다: 톡 계정이 없어지면 새로 연결할 수 없다
           c.onLogout = () => {};
           const ids = await import('../talk/nick.ts'), nick = await ids.dropNick(c).catch(() => null); // 놓지 못해도 탈퇴는 된다
+          await import('../talk/passkey-login.ts').then((m) => m.forgetAll(c)).catch(() => {}); // 패스키부터 지운다(서버도 탈퇴한 계정을 보면 지운다)
           try { await c.deactivate(sso ? { session: sso.session } : { password: pw.value }); unsure = false; }
           catch (e) {
             if (!(unsure && (e as { code?: string }).code === 'M_UNKNOWN_TOKEN')) { unsure ||= !(e instanceof MatrixError) || e.status >= 500; if (nick && !unsure) await ids.setNick(c, nick).catch(() => {}); throw e; }

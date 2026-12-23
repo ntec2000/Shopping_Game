@@ -33,6 +33,16 @@ if (!$works((string) $cfg['adminToken'])) {
     echo "서버 관리 계정을 만들었습니다: $user\n";
 }
 if (strlen((string) $cfg['talkAdmin']['secret']) < 32) $cfg['talkAdmin']['secret'] = bin2hex(random_bytes(32));
+// 패스키 로그인용 JWT 열쇠(ES256): 개인키는 passkey.dir에만 두고, 공개키만 homeserver.yaml jwt_config에 넣는다. 켜는 것(passkey.on)은 운영자가 따로 한다
+$pkDir = (string) $cfg['passkey']['dir']; $pkKey = (string) $cfg['passkey']['jwtKey'];
+if (!is_file($pkKey)) {
+    LocalHttp::directory(dirname($pkKey)); LocalHttp::directory($pkDir); $conf = "$pkDir/openssl.cnf"; if (!is_file($conf)) file_put_contents($conf, "[req]\ndistinguished_name=dn\n[dn]\n");
+    $k = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1', 'private_key_bits' => 2048, 'config' => $conf]) ?: stop('패스키 열쇠를 만들지 못했습니다.');
+    openssl_pkey_export($k, $pem, null, ['config' => $conf]) && file_put_contents($pkKey, $pem) || stop('패스키 열쇠를 저장하지 못했습니다.');
+    echo "패스키 로그인 열쇠를 만들었습니다: $pkKey (서버 계정과 관리자만 읽게 권한을 줄이세요)\n";
+}
+$pub = openssl_pkey_get_details(openssl_pkey_get_private((string) file_get_contents($pkKey)))['key'];
+echo "homeserver.yaml에 넣을 jwt_config(공개키, 비밀 아님):\njwt_config:\n  enabled: true\n  algorithm: ES256\n  issuer: kkb-passkey\n  audiences: [synapse]\n  secret: |\n    ", str_replace("\n", "\n    ", trim($pub)), "\n";
 // 알림 길(Apache Alias)이 아직 없는데 켜면 알림이 오지 않으므로, 길이 열렸을 때만 켠다
 if (isset($argv[2])) $cfg['push']['url'] = $argv[2];
 // 이 PC의 Apache에 바로 묻는다. 공유기가 안에서 밖 주소로 돌아오는 길을 막아도 확인할 수 있다 (인증서 이름은 그대로 확인)

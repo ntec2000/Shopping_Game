@@ -33,6 +33,9 @@ return [
         'dir' => 'C:/xampp/tmp/talk-admin', // 웹 루트 밖, nonce 재사용 방지
     ],
     // 앱을 닫아도 오는 알림 (push.php). dir은 웹 루트 밖이어야 한다. 열쇠가 처음 한 번 저절로 생기고, 지우면 모두 알림을 다시 켜야 한다
+    // 패스키 로그인 (passkey-api.php). 기본 꺼짐. dir은 웹 루트 밖. jwtKey는 setup-config.php가 만들고, 공개키를 homeserver.yaml jwt_config에 넣는다.
+    // Synapse에 authlib가 있어야 한다(pip install "matrix-synapse[jwt]"). 켜기 전에 서버 담당 점검을 받는다
+    'passkey' => ['on' => false, 'dir' => 'C:/xampp/talk-passkey', 'jwtKey' => 'C:/xampp/kg-talk-keys/passkey.key', 'issuer' => 'kkb-passkey', 'audience' => 'synapse'],
     'push' => ['dir' => 'C:/xampp/talk-push', 'url' => 'https://kkakkabatalk.com/_matrix/push/v1/notify'],
     // 통화 중계 (call-relay.php, Cloudflare Realtime TURN). 비워 두면 꺼짐. 값은 이 파일에만 두고 채팅·저장소에 붙이지 않는다
     // 'turnKeyId' => '32자리 Key ID', 'turnApiToken' => 'API 토큰',

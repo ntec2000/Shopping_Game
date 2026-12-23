@@ -19,7 +19,7 @@ import { social } from '../ui/access-gate.ts';
 
 function dropOthers(c: MatrixClient, done: () => void, only?: { id: string; name: string }) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
-  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, only ? '이 기기 로그아웃' : '다른 기기 모두 로그아웃'), only ? h('p', { class: 'muted' }, raw(only.name)) : null, h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value, only?.id).finally(() => { pw.value = ''; }); const shop = await (await import('../api/talk-shop.ts')).dropShopOthers(c.session); m.close(); if (shop === 'quiet') toast('쇼핑 로그인은 비밀번호를 바꾼 뒤라 이미 모두 끊겨 있어요.'); else if (!shop) toast('쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', 'err'); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); })), { label: '다른 기기 모두 로그아웃' });
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, only ? '이 기기 로그아웃' : '다른 기기 모두 로그아웃'), only ? h('p', { class: 'muted' }, raw(only.name)) : null, h('p', {}, '본인 확인을 위해 비밀번호를 넣어 주세요.'), pw, actBtn('로그아웃시키기', 'btn--block', async () => { const n = await c.dropOthers(pw.value, only?.id).finally(() => { pw.value = ''; }); const shop = await (await import('../api/talk-shop.ts')).dropShopOthers(c.session); m.close(); if (shop === 'quiet') toast('쇼핑 로그인은 비밀번호를 바꾼 뒤라 이미 모두 끊겨 있어요.'); else if (!shop) toast('쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', 'err'); toast(tr(`${n}대를 로그아웃시켰어요.`)); done(); if (!only) void import('../talk/passkey-login.ts').then((x) => x.afterChange(c)); })), { label: '다른 기기 모두 로그아웃' });
 }
 /** 간편 로그인 회원: 아이디와 새 비밀번호로도 로그인할 수 있게 비밀번호를 정한다 */
 function setPassword(c: MatrixClient, done: () => void) {
@@ -51,13 +51,13 @@ async function changePassword(c: MatrixClient, done: () => void) {
     const bad = passwordProblem(old.value, a.value, b.value); if (bad) throw new KitError('invalid', bad);
     try { await c.changePassword(old.value, a.value); } catch (e) { if (e instanceof MatrixError && e.code === 'M_FORBIDDEN') throw new KitError('invalid', '지금 비밀번호가 맞지 않아요.'); throw e; }
     const shop = await (await import('../api/talk-shop.ts')).dropShopOthers(c.session); if (shop === 'quiet') toast('쇼핑 로그인은 비밀번호를 바꾼 뒤라 이미 모두 끊겨 있어요.'); else if (!shop) toast('쇼핑 로그인은 끊었는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', 'err'); // 다른 기기의 쇼핑 로그인도 끊는다
-    old.value = a.value = b.value = ''; m.close(); toast('비밀번호를 바꿨어요.'); done();
+    old.value = a.value = b.value = ''; m.close(); toast('비밀번호를 바꿨어요.'); done(); void import('../talk/passkey-login.ts').then((x) => x.afterChange(c));
   })), { label: '비밀번호 바꾸기' });
 }
 export function securityPage(): Page {
   let box: HTMLElement | null = null;
   const build = (c: MatrixClient) => {
-    const list = h('ul', { class: 'gd-list' }), score = h('p', { class: 'gd-score', role: 'status' }), devices = h('div'); let others: number | null = null;
+    const list = h('ul', { class: 'gd-list' }), score = h('p', { class: 'gd-score', role: 'status' }), devices = h('div'), pk = h('div'); let others: number | null = null;
     const row = (good: boolean | null, title: string, note: string, act?: HTMLElement) => h('li', { class: good === null ? '' : good ? 'is-good' : 'is-bad' }, h('i', { 'aria-hidden': 'true' }, raw(good === null ? '?' : good ? '✓' : '!')), h('div', {}, h('b', {}, title), h('small', {}, note)), act ?? null);
     const draw = () => {
       const pin = !!readVault(), safe = isSecureContext, framed = top !== self, loose = riskyOk(), direct = directOn(), way = fileWay();
@@ -71,6 +71,7 @@ export function securityPage(): Page {
           actBtn(p2pOnly() ? '중계 다시 쓰기' : '바로 연결만', 'btn--ghost btn--sm', async () => { setP2pOnly(!p2pOnly()); draw(); })),
         row(true, `차단한 사람 ${blockedOf(c).length}명`, '차단한 사람의 글, 전화, 파일은 오지 않아요.'), way ? row(null, way === 'direct' ? '파일을 늘 기기끼리 바로 보내요' : '파일을 늘 서버로 보내요', '보낼 때마다 고르게 되돌릴 수 있어요.', actBtn('매번 고르기', 'btn--ghost btn--sm', async () => { setFileWay(null); draw(); })) : null);
     };
+    void import('../talk/passkey-login.ts').then((x) => pk.replaceChildren(x.passkeySection(c))).catch(() => {});
     const load = async () => {
       try { const all = reviewDevices(await c.devices(), c.session.deviceId ?? '', Date.now()); others = all.filter((d) => !d.current).length;
         set(devices, h('h3', {}, '로그인한 기기'), h('ul', { class: 'gd-devices' }, ...all.map((d) => h('li', {}, h('b', {}, d.current ? '이 기기' : raw(d.display_name || '이름 없는 기기')), h('small', {}, d.last_seen_ts ? time(d.last_seen_ts) : '', d.ip ? raw(` · ${d.ip}`) : ''), d.current ? null : actBtn('로그아웃', 'btn--ghost btn--sm', async () => dropOthers(c, () => void load(), { id: d.device_id, name: d.display_name || tr('이름 없는 기기') }))))));
@@ -82,7 +83,7 @@ export function securityPage(): Page {
     file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (!f) return; out.textContent = tr('검사하고 있어요'); void scanFile(f, f.name).then((r) => set(out, reportView(r, f.name)), () => { out.textContent = tr('이 파일은 읽을 수 없어요.'); }); };
     draw(); void load();
     return h('div', { class: 'gd-page' }, h('section', { class: 'sheet gd-top' }, h('h2', {}, '보안 점검'), score, list), h('section', { class: 'sheet' }, h('h2', {}, '파일과 주소 검사'), h('p', { class: 'muted' }, '파일은 이 기기 안에서만 검사해요. 어디로도 보내지 않아요.'), file, actBtn('파일 검사하기', 'btn--block', async () => file.click()), h('div', { class: 'gd-url' }, url, actBtn('주소 검사', 'btn--ghost', async () => { const v = url.value.trim(); if (!v) return; const r = checkLink(/^[a-z]+:/i.test(v) ? v : `https://${v}`); set(out, h('div', { class: `gd-report is-${r.level}` }, h('b', {}, r.level === 'block' ? '위험해요' : r.level === 'warn' ? '조심하세요' : '위험한 점을 찾지 못했어요'), h('p', { class: 'gd-host' }, raw(r.host)), h('ul', {}, ...r.why.map((x) => h('li', {}, x))))); })), out),
-      h('section', { class: 'sheet' }, devices, h('h3', {}, '무엇이 보호되나요'), h('ul', {}, h('li', {}, '통화와 기기끼리 바로 보내는 파일은 두 기기만 열 수 있는 암호로 보호돼요.'), h('li', {}, '비밀 대화의 글, 사진, 파일은 참여한 사람의 기기에서만 열려요. 서버도 볼 수 없어요. 새 대화에서 비밀 대화를 고르면 돼요.'), h('li', {}, '보통 대화는 서버까지 가는 길이 암호로 보호돼요.'), h('li', {}, '까까바톡은 대화로 비밀번호나 인증 번호를 묻지 않아요.')), actBtn('비밀 대화 열쇠 보관', 'btn--ghost btn--block', async () => void (await import('../talk/secret-ui.ts')).openKeybox(c))));
+      h('section', { class: 'sheet' }, devices, pk, h('h3', {}, '무엇이 보호되나요'), h('ul', {}, h('li', {}, '통화와 기기끼리 바로 보내는 파일은 두 기기만 열 수 있는 암호로 보호돼요.'), h('li', {}, '비밀 대화의 글, 사진, 파일은 참여한 사람의 기기에서만 열려요. 서버도 볼 수 없어요. 새 대화에서 비밀 대화를 고르면 돼요.'), h('li', {}, '보통 대화는 서버까지 가는 길이 암호로 보호돼요.'), h('li', {}, '까까바톡은 대화로 비밀번호나 인증 번호를 묻지 않아요.')), actBtn('비밀 대화 열쇠 보관', 'btn--ghost btn--block', async () => void (await import('../talk/secret-ui.ts')).openKeybox(c))));
   };
   return talkPage('보안 점검', (c) => [box ??= build(c)]);
 }
