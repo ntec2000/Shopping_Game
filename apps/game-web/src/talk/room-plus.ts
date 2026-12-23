@@ -224,7 +224,9 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
       }));
   };
   const stickers = async () => {
-    const { c } = current(), x = await import('./emoticon.ts'), d = await import('./emoticon-data.ts');
+    const x = await import('./emoticon.ts'), d = await import('./emoticon-data.ts'), at = opts.get();
+    if (!disposed && at?.r.encrypted) { x.pickEmoticon(at.c, (s, n) => at.c.event(at.r.id, 'm.room.message', d.emoContent(s, n), txnId()), () => h('div'), undefined, undefined, true); return; } // 비밀 대화: 잠가서 보내고, 무엇을 썼는지 계정에 남기지 않는다
+    const { c } = current();
     x.pickEmoticon(c, (s, n) => send(d.emoContent(s, n)), (close) => h('div', { class: 'room-plus-emoji' }, ...[...new Set([...recentEmoji(c), ...EMOJI])].map((emoji) => button(emoji, async () => { await send({ msgtype: 'm.text', body: emoji, [EMOJI_KEY]: true }); close(); await c.setAccount(RECENT_EMOJI, { items: recentStickers(recentEmoji(c), emoji) }); }))), (i, glyph) => send({ msgtype: 'm.text', body: glyph, [EMOJI_KEY]: i }), async (png, size, text) => { const { c: now, r } = current(); await now.sendImage(r.id, png, size, size, txnId(), { [STICKER]: { text: text.slice(0, 20) } }); });
   };
   const open = async () => {
