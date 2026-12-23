@@ -176,9 +176,10 @@ final class Admins
         $secret = (string) ($this->cfg['talkAdmin']['secret'] ?? '');
         if (strlen($secret) < 32) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
         $doc = $q['doc'] ?? null;
-        if (!is_string($doc) || preg_match('/^[a-f0-9]{32}$/D', $doc) !== 1) return [422, self::err('BAD_DOC', '등록증 번호를 확인해 주세요')];
         $act = $q['act'] ?? 'view'; // 할 일까지 묶어 보기 표로 지우지 못하게
-        if (!in_array($act, ['view', 'check', 'remove'], true)) return [422, self::err('BAD_ACT', '할 일을 확인해 주세요')];
+        // 대상: 등록증 번호(보기·확인·지우기) 또는 'lineads'(광고줄 저장: 모든 회원에게 보이는 링크라서)
+        $ok = $doc === 'lineads' ? $act === 'save' : is_string($doc) && preg_match('/^[a-f0-9]{32}$/D', $doc) === 1 && in_array($act, ['view', 'check', 'remove'], true);
+        if (!$ok) return [422, self::err('BAD_DOC', '대상과 할 일을 확인해 주세요')];
         $payload = rtrim(strtr(base64_encode((string) json_encode(['a' => $me, 'd' => $doc, 'w' => $act, 'e' => $now + 60, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '=');
         return [200, ['ticket' => $payload . '.' . hash_hmac('sha256', "shopdoc-ticket\n" . $payload, $secret)]];
     }

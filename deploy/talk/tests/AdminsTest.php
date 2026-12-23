@@ -86,6 +86,8 @@ $check($ok[0] === 200 && hash_equals(hash_hmac('sha256', "shopdoc-ticket\n" . $p
 $check($tk('minsu', ['doc' => $doc])[0] === 503 && $tk('minsu', ['doc' => 'x'], ['talkAdmin' => ['secret' => $sec]])[0] === 422, '비밀값이 짧으면 꺼짐, 사진 번호 확인');
 $rm = $tk('minsu', ['doc' => $doc, 'act' => 'remove'], ['talkAdmin' => ['secret' => $sec]]); $t2 = json_decode((string) base64_decode(strtr(explode('.', $rm[1]['ticket'])[0], '-_', '+/')), true);
 $check($t2['w'] === 'remove' && $tk('minsu', ['doc' => $doc, 'act' => 'drop'], ['talkAdmin' => ['secret' => $sec]])[0] === 422, '할 일(보기·확인·지우기)이 표에 묶이고 다른 일은 거절');
+$la = $tk('minsu', ['doc' => 'lineads', 'act' => 'save'], ['talkAdmin' => ['secret' => $sec]]); $t3 = json_decode((string) base64_decode(strtr(explode('.', $la[1]['ticket'] ?? '.')[0], '-_', '+/')), true);
+$check(($t3['d'] ?? '') === 'lineads' && $t3['w'] === 'save' && $tk('minsu', ['doc' => 'lineads', 'act' => 'remove'], ['talkAdmin' => ['secret' => $sec]])[0] === 422 && $tk('minsu', ['doc' => $doc, 'act' => 'save'], ['talkAdmin' => ['secret' => $sec]])[0] === 422, '광고줄 저장 표는 저장에만');
 $check($tk('boss', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]])[1]['code'] === 'NEED_TWO_STEP' && $tk('jiyu', ['doc' => $doc], ['talkAdmin' => ['secret' => $sec]])[0] === 403, '2단계 인증이 없거나 관리자가 아니면 못 받음');
 $now += 60; $check($two('2fa-off', TwoStep::code($key, intdiv($now, 30)))[0] === 200 && $two('list')[1]['two'] === false && $two('list')[1]['log'][0]['do'] === '2fa-off', '숫자로 끄고 기록이 남음');
 $key = $two('2fa-start')[1]['key']; $two('2fa', TwoStep::code($key, intdiv($now, 30))); $now += 13 * 3600; (new Admins($cfg, $http))->dropTwoStep('minsu', $now); $check($two('list')[0] === 200, '서버 PC에서 끄기');

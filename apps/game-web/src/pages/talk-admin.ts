@@ -230,7 +230,9 @@ export function talkAdminPage(): Page {
             get: () => ({ id: a.id, on: on.checked, title: title.value, body: body.value, img: img.value, href: href.value }) };
         });
         set(box, sheet('메시지 아래 광고줄', note('회원이 보낸 글 아래에 작은 한 줄로 보여요. 누르면 10초 광고를 보고 포인트를 받아요(하루 한 번, 광고 포인트 한도 안에서). 본 수와 누른 수는 통계에서 봐요.'),
-          ...forms.map((f) => f.el), actBtn('저장', 'btn--block', async () => { await api.raw('POST', '/v1/mall/review/lineads', { ads: forms.map((f) => f.get()) }); toast(tr('저장했어요.')); })));
+          ...forms.map((f) => f.el), actBtn('저장', 'btn--block', async () => {
+          try { const { ticket } = await ask<{ ticket: string }>(c, { do: 'shopdoc-ticket', doc: 'lineads', act: 'save' }); await api.raw('POST', '/v1/mall/review/lineads', { ticket, ads: forms.map((f) => f.get()) }); toast(tr('저장했어요.')); }
+          catch (e) { toast(e instanceof NeedCode ? tr('위에서 2단계 인증 숫자를 먼저 넣어 주세요.') : e instanceof Error ? e.message : String(e), 'err'); } })));
         box.hidden = false;
       }, () => {});
       return box;
