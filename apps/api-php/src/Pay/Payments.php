@@ -11,6 +11,18 @@ final class Payments
     public function __construct(private Db $db,private Config $cfg,private Gateway $pg,private Mall $mall) {}
 
     private function on(): bool { return $this->cfg->get('features.pay') && $this->pg->name()!==''; }
+    /** 이 요청에서 받은 결제사 답. 교착으로 거래를 다시 해도 결제사를 다시 부르지 않는다 */
+    private array $replies = [];
+    private function ask(string $key, callable $call): mixed { return array_key_exists($key, $this->replies) ? $this->replies[$key] : ($this->replies[$key] = $call()); }
+    /** 결제 승인은 요청의 거래 밖에서 한 번만 부른다(App이 거래 전에 부름). 거래 안의 settle은 이 답을 쓴다 */
+    public function prepare(string $uid, string $id, array $b): void
+    {
+        $token = $b['token'] ?? null; if (!$this->on() || !is_string($token) || strlen($token) > 2048) return;
+        $r = $this->db->one('SELECT * FROM kg_pay_orders WHERE id=?', [$id]);
+        if (!$r || $r['uid'] !== $uid || $r['state'] !== 'ready' || $r['provider'] !== $this->pg->name() || $r['expires_ms'] <= $this->db->nowMs()) return;
+        try { if ($this->amount($r['uid'], $r['kind'], $r['ref'], $r['amount']) !== (int) $r['amount']) return; } catch (ApiError) { return; }
+        $this->ask("approve|$id|" . hash('sha256', $token), function () use ($token, $r) { try { return $this->pg->approve($token, $r); } catch (\RuntimeException) { return null; } });
+    }
     private function enabled(): void { if (!$this->on()) OffGateway::stop(); }
     private function require(bool $ok): void
     {
@@ -139,10 +151,10 @@ final class Payments
         $reply=null;
         if ($token!==null && $r['state']==='ready') {
             $this->require($this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])===$r['amount']);
-            try { $reply=$this->pg->approve($token,$r); } catch (\RuntimeException) {}
+            $reply=$this->ask('approve|'.$r['id'].'|'.hash('sha256',$token),function()use($token,$r){ try { return $this->pg->approve($token,$r); } catch (\RuntimeException) { return null; } });
         }
         if (!$reply || ($reply['state']??'')==='checking') {
-            try { $reply=$this->pg->lookup($r); } catch (\RuntimeException) { $reply=[]; }
+            $reply=$this->ask('lookup|'.$r['id'],function()use($r){ try { return $this->pg->lookup($r); } catch (\RuntimeException) { return []; } });
         }
         $status=$reply['state']??'checking';
         if ($status!=='paid') { $this->state($r,$status==='failed'?'failed':'checking');return; }
@@ -204,7 +216,7 @@ final class Payments
                 $this->state($r,$state,$amount,$uid,$reason);
                 $this->db->run('UPDATE kg_pay_orders SET refunded=? WHERE id=?',[$r['refunded'],$id]);
                 $this->effect($r,-$amount);
-                $this->require($this->pg->cancel($r,$amount,$id.'-'.$r['refunded']));
+                $this->require($this->ask('cancel|'.$id.'-'.$r['refunded'],fn()=>$this->pg->cancel($r,$amount,$id.'-'.$r['refunded'])));
             }
         }
         return $this->view($r);

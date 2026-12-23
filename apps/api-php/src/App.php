@@ -165,9 +165,11 @@ final class App
     public Services\Mall $mall;
     public Services\MallQueue $queue;
     public Pay\Gateway $gateway;
+    private ?Pay\Payments $pay = null;
+    /** 한 요청에 하나: 거래를 다시 할 때 결제사 답을 다시 받지 않게 */
     public function payments(): Pay\Payments
     {
-        return new Pay\Payments($this->db,$this->cfg,$this->gateway ?? new Pay\OffGateway(),$this->mall);
+        return $this->pay ??= new Pay\Payments($this->db,$this->cfg,$this->gateway ?? new Pay\OffGateway(),$this->mall);
     }
 
     public function game(): Game { return $this->game; }
@@ -175,6 +177,7 @@ final class App
     /** @return array{0:int,1:mixed,2?:array<string,string>} */
     public function handle(Request $req): array
     {
+        $this->pay = null; // 결제사 답은 이 요청 안에서만 다시 쓴다
         $response = $this->handleRequest($req);
         if ($this->requireTalkLogin) $response[2]['Cache-Control'] = 'private, no-store';
         return $response;
@@ -183,6 +186,9 @@ final class App
     private function handleRequest(Request $req): array
     {
         try {
+            if ($req->method==='POST' && preg_match('#^/v1/pay/orders/([a-f0-9]{32})/confirm$#D',$req->path,$matches)) { // 승인은 거래 밖에서 먼저 한 번
+                try { $this->payments()->prepare($this->auth->userId($req),$matches[1],(array)(json_decode($req->rawBody,true)?:[])); } catch (ApiError) { /* 아래 원래 길이 같은 오류를 낸다 */ }
+            }
             if ($req->method==='POST' && preg_match('#^/v1/pay/webhook/([a-z0-9-]+)$#D',$req->path,$matches)) {
                 return [200,$this->payments()->webhook($matches[1],$req->headers,$req->rawBody)];
             }

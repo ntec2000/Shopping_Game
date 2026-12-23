@@ -132,3 +132,4 @@ php tests/ActivityEventsTest.php
 php tests/InsightTest.php
 php tests/AdTargetTest.php
 php tests/ReferralCashTest.php
+php tests/PayOnceTest.php
