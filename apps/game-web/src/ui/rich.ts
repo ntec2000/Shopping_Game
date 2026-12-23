@@ -1,14 +1,18 @@
 /** 꾸민 글: 문단과 글 조각(굵게·기울임·밑줄·크기·색·형광펜·링크). 서버 계약 docs/API-RICH-CONTENT.md와 같은 모양.
  *  HTML을 저장하지 않고, 그릴 때도 textContent와 style만 쓴다 */
-import { h, set, svg } from './dom.ts';
+import { h, set, svg, tr } from './dom.ts';
+import { canTranslateHere, translateHere } from '../talk/device-translate.ts';
 
 /** 톡 글에 꾸민 글을 함께 담는 이벤트 키. body에는 같은 글이 그대로 있어 다른 앱에서도 읽힌다 */
 export const RICH = 'com.kkakkabatalk.rich';
 /** 꾸밈이 하나라도 있는지. 없으면 그냥 글로 보낸다 */
-export const styled = (ps: readonly Para[]) => ps.some((p) => p.align !== 'left' || p.kind !== 'p' || p.runs.some((r) => Object.keys(r).length > 1));
-export interface Run { text: string; bold?: true; italic?: true; underline?: true; size?: number; color?: string; highlight?: string; link?: string }
-export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol'; runs: Run[] }
-const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol'] as const, HEX = /^#[0-9a-fA-F]{6}$/;
+export const styled = (ps: readonly Para[]) => ps.some((p) => p.align !== 'left' || p.kind !== 'p' || p.lh || p.drop || p.runs.some((r) => Object.keys(r).length > 1));
+export interface Run { text: string; bold?: true; italic?: true; underline?: true; strike?: true; script?: 'sup' | 'sub'; size?: number; color?: string; highlight?: string; link?: string }
+/** h 제목, code 소스 코드(보여 주기만), hr 구분선, table 표(rows), math 수식(글자로). runs에는 늘 읽을 수 있는 글을 함께 둔다(옛 앱·다른 앱용) */
+export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math'; runs: Run[]; lh?: 1 | 2 | 3; deco?: 1 | 2 | 3; drop?: true; rows?: string[][] }
+const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math'] as const, HEX = /^#[0-9a-fA-F]{6}$/;
+const LH = ['1.4', '1.7', '2.1'], ONE = (v: unknown): 1 | 2 | 3 | undefined => v === 1 || v === 2 || v === 3 ? v : undefined;
+const cells = (v: unknown): string[][] | undefined => { if (!Array.isArray(v)) return undefined; const rows = v.slice(0, 10).map((r) => (Array.isArray(r) ? r : []).slice(0, 6).map((c) => (typeof c === 'string' ? c : '').slice(0, 200))).filter((r) => r.length); return rows.length ? rows : undefined; };
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const https = (v: unknown) => { if (typeof v !== 'string' || v.length > 500) return undefined; try { const u = new URL(v); return u.protocol === 'https:' ? u.href : undefined; } catch { return undefined; } };
 
@@ -18,9 +22,11 @@ export function readRich(v: unknown): Para[] {
   return (Array.isArray(v) ? v : []).slice(0, 100).map(obj).map((p) => ({
     align: (ALIGN as readonly unknown[]).includes(p.align) ? p.align as Para['align'] : 'left',
     kind: (KIND as readonly unknown[]).includes(p.kind) ? p.kind as Para['kind'] : 'p',
+    ...(ONE(p.lh) && { lh: ONE(p.lh) }), ...(ONE(p.deco) && { deco: ONE(p.deco) }), ...(p.drop === true && { drop: true as const }), ...(p.kind === 'table' && cells(p.rows) && { rows: cells(p.rows) }),
     runs: (Array.isArray(p.runs) ? p.runs : []).slice(0, 200).map(obj).filter((r) => typeof r.text === 'string' && r.text).map((r) => {
       const text = (r.text as string).slice(0, Math.max(0, left)); left -= text.length; const link = https(r.link);
       return { text, ...(r.bold === true && { bold: true as const }), ...(r.italic === true && { italic: true as const }), ...(r.underline === true && { underline: true as const }),
+        ...(r.strike === true && { strike: true as const }), ...((r.script === 'sup' || r.script === 'sub') && { script: r.script as 'sup' | 'sub' }),
         ...(Number.isInteger(r.size) && (r.size as number) >= 10 && (r.size as number) <= 48 && { size: r.size as number }), ...(typeof r.color === 'string' && HEX.test(r.color) && { color: r.color }),
         ...(typeof r.highlight === 'string' && HEX.test(r.highlight) && r.highlight.toLowerCase() !== '#ffffff' && { highlight: r.highlight }), ...(link && { link }) };
     }).filter((r) => r.text),
@@ -32,7 +38,8 @@ export const plainRich = (text: string): Para[] => text.split('\n').map((t) => (
 const runNode = (r: Run, onLink?: (e: Event, href: string, shown: string) => void) => {
   const el = r.link ? h('a', { href: r.link, target: '_blank', rel: 'noopener noreferrer nofollow', onclick: onLink ? (e: Event) => onLink(e, r.link!, r.text) : undefined }) : h('span', {});
   el.textContent = r.text; const s = el.style;
-  if (r.bold) s.fontWeight = '700'; if (r.italic) s.fontStyle = 'italic'; if (r.underline) s.textDecoration = 'underline';
+  if (r.bold) s.fontWeight = '700'; if (r.italic) s.fontStyle = 'italic'; s.textDecorationLine = [r.underline && 'underline', r.strike && 'line-through'].filter(Boolean).join(' ');
+  if (r.script) { s.verticalAlign = r.script === 'sup' ? 'super' : 'sub'; s.fontSize = '.75em'; }
   if (r.size) s.fontSize = `${r.size}px`; if (r.color) s.color = r.color; if (r.highlight) s.backgroundColor = r.highlight;
   return el;
 };
@@ -42,7 +49,13 @@ export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string
   for (const p of ps) {
     const inner = p.runs.map((r) => runNode(r, onLink));
     if (p.kind === 'ul' || p.kind === 'ol') { if (!list || listKind !== p.kind) { list = h(p.kind, {}); listKind = p.kind; box.append(list); } const li = h('li', {}, ...inner); li.style.textAlign = p.align; list.append(li); continue; }
-    list = null; const el = h(p.kind === 'quote' ? 'blockquote' : 'p', {}, ...inner); el.style.textAlign = p.align; box.append(el);
+    list = null; let el: HTMLElement;
+    if (p.kind === 'hr') el = h('hr', { class: `rich-hr rich-d${p.deco ?? 1}` });
+    else if (p.kind === 'code') el = h('pre', { class: 'rich-code' }, h('code', {}, p.runs.map((r) => r.text).join(''))); // 보여 주기만 한다(실행하지 않음)
+    else if (p.kind === 'math') el = h('p', { class: 'rich-math', role: 'math' }, p.runs.map((r) => r.text).join(''));
+    else if (p.kind === 'table' && p.rows) el = h('table', { class: 'rich-table' }, h('tbody', {}, ...p.rows.map((r, i) => h('tr', {}, ...r.map((c) => h(i === 0 ? 'th' : 'td', {}, c))))));
+    else el = h(p.kind === 'quote' ? 'blockquote' : p.kind === 'h' ? 'h3' : 'p', { class: [p.kind === 'quote' ? `rich-d${p.deco ?? 1}` : '', p.drop ? 'rich-drop' : ''].filter(Boolean).join(' ') || undefined }, ...inner);
+    el.style.textAlign = p.align; if (p.lh) el.style.lineHeight = LH[p.lh - 1]!; box.append(el);
   }
   return box;
 }
@@ -55,26 +68,34 @@ const hex = (c: string) => { const m = c.match(/\d+/g); return m && m.length >= 
 export function readEditor(root: HTMLElement): Para[] {
   const out: Para[] = [], base = getComputedStyle(root), baseColor = hex(base.color), baseSize = Math.round(parseFloat(base.fontSize));
   const blocks = [...root.childNodes].length ? [...root.childNodes] : [];
-  const para = (nodes: Node | readonly Node[], kind: Para['kind'], align: Para['align']) => {
+  const para = (nodes: Node | readonly Node[], kind: Para['kind'], align: Para['align'], more: Partial<Para> = {}) => {
     const runs: Run[] = [], walk = (n: Node) => {
       if (n.nodeType === 3) { const t = (n.textContent ?? '').replace(/\u200b/g, ''); if (!t) return; const el = n.parentElement!, s = getComputedStyle(el), a = el.closest('a');
         const size = Math.round(parseFloat(s.fontSize)), color = hex(s.color), bg = hex(s.backgroundColor), link = a?.getAttribute('href') ?? undefined;
-        runs.push(readRich([{ runs: [{ text: t, bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: s.textDecorationLine.includes('underline') || undefined, size: size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor ? color : undefined, highlight: MARKS.includes(bg) ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
+        let deco = ''; for (let x: HTMLElement | null = el; x && x !== root; x = x.parentElement) deco += ` ${x.style?.textDecorationLine ?? ''} ${x.style?.textDecoration ?? ''}`; // 밑줄·취소선은 물려받지 않아 위로 올라가며 본다
+        const script = s.verticalAlign === 'super' ? 'sup' : s.verticalAlign === 'sub' ? 'sub' : undefined;
+        runs.push(readRich([{ runs: [{ text: t, bold: Number(s.fontWeight) >= 600 || undefined, italic: s.fontStyle === 'italic' || undefined, underline: s.textDecorationLine.includes('underline') || deco.includes('underline') || undefined, strike: s.textDecorationLine.includes('line-through') || deco.includes('line-through') || undefined, script, size: !script && size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor ? color : undefined, highlight: MARKS.includes(bg) ? bg : undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
       if (n.nodeName === 'BR') { runs.push({ text: '\n' }); return; } n.childNodes.forEach(walk);
     };
-    (Array.isArray(nodes) ? nodes : [nodes]).forEach(walk); if (runs.length) out.push({ align, kind, runs });
+    (Array.isArray(nodes) ? nodes : [nodes]).forEach(walk); if (runs.length) out.push({ align, kind, runs, ...more });
   };
   // 문단 요소 밖에 이어진 글자·span·b 등은 한 문단으로 묶는다(굵게 한 낱말마다 줄이 나뉘지 않게)
-  const BLOCK = new Set(['DIV', 'P', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE']);
+  const BLOCK = new Set(['DIV', 'P', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'HR', 'TABLE']);
+  const deco = (el: Element) => ONE(Number(/rich-d([123])/.exec(String(el.className ?? ''))?.[1])), lh = (el: HTMLElement) => ONE(LH.indexOf(el.style?.lineHeight ?? '') + 1);
   const group = (nodes: readonly Node[]) => {
     let inline: Node[] = []; const flush = () => { if (inline.length) para(inline, 'p', 'left'); inline = []; };
     for (const n of nodes) {
       if (!(n.nodeType === 1 && BLOCK.has((n as HTMLElement).tagName))) { inline.push(n); continue; } flush();
       const el = n as HTMLElement, align = (['left', 'right', 'center', 'justify'] as const).find((x) => getComputedStyle(el).textAlign === x) || 'left';
       if (el.tagName === 'UL' || el.tagName === 'OL') { for (const li of el.children) para(li, el.tagName === 'UL' ? 'ul' : 'ol', align); continue; }
+      if (el.tagName === 'HR') { out.push({ align: 'center', kind: 'hr', runs: [{ text: '⸻' }], ...(deco(el) && { deco: deco(el) }) }); continue; }
+      if (el.tagName === 'PRE') { const t = el.textContent ?? ''; if (t.trim()) out.push({ align: 'left', kind: 'code', runs: [{ text: t }] }); continue; }
+      if (el.tagName === 'TABLE') { const rows = [...el.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => (c.textContent ?? '').trim())); if (rows.some((r) => r.some(Boolean))) out.push({ align: 'left', kind: 'table', rows, runs: [{ text: rows.map((r) => r.join(' | ')).join('\n') }] }); continue; }
+      if (el.classList?.contains('rich-math')) { const t = (el.textContent ?? '').trim(); if (t) out.push({ align, kind: 'math', runs: [{ text: t }] }); continue; }
       // 목록만 쓴 글은 브라우저가 DIV 안에 UL·OL을 넣는다: 안에 문단 요소가 있으면 한 겹 더 들어가 읽는다
       if (el.tagName === 'DIV' && [...el.children].some((c) => BLOCK.has(c.tagName))) { group([...el.childNodes]); continue; }
-      para(n, el.tagName === 'BLOCKQUOTE' ? 'quote' : 'p', align);
+      const more: Partial<Para> = { ...(lh(el) && { lh: lh(el) }), ...(el.classList?.contains('rich-drop') && { drop: true as const }), ...(el.tagName === 'BLOCKQUOTE' && deco(el) && { deco: deco(el) }) };
+      para(n, el.tagName === 'BLOCKQUOTE' ? 'quote' : /^H[1-6]$/.test(el.tagName) ? 'h' : 'p', align, more);
     }
     flush();
   };
@@ -94,6 +115,12 @@ const I: Record<string, string[]> = {
   link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
   photo: ['M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01'], video: ['M4 6h11v12H4z', 'M15 10l5-3v10l-5-3'],
   emoji: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M8.5 14a4 4 0 0 0 7 0', 'M9 9.5h.01', 'M15 9.5h.01'], clear: ['M6 6l12 12', 'M5 19h7', 'M9 5h10', 'M14 5l-3 9'],
+  strike: ['M4 12h16', 'M16 7a4 3 0 0 0-8 0c0 2 2 3 4 3', 'M8 17a4 3 0 0 0 8 0'], sup: ['M4 8l8 10', 'M12 8l-8 10', 'M16 7a2 2 0 0 1 4 0c0 2-4 3-4 5h4'], sub: ['M4 6l8 10', 'M12 6l-8 10', 'M16 15a2 2 0 0 1 4 0c0 2-4 3-4 5h4'],
+  head: ['M5 5v14', 'M13 5v14', 'M5 12h8', 'M17 9l2-1v11'], lh: ['M11 6h9', 'M11 12h9', 'M11 18h9', 'M6 4v16', 'M4 6l2-2 2 2', 'M4 18l2 2 2-2'],
+  drop: ['M4 4h7v9H4z', 'M14 6h6', 'M14 10h6', 'M4 17h16', 'M4 21h12'], code: ['M9 7l-5 5 5 5', 'M15 7l5 5-5 5'], table: ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14'],
+  math: ['M4 13h3l3 6 4-14h6', 'M15 12l5 5', 'M20 12l-5 5'], char: ['M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z'],
+  tr: ['M4 5h9', 'M8.5 3v2', 'M6 5c0 4 3 7 6 8', 'M11 5c0 4-3 7-6 8', 'M13 21l4-9 4 9', 'M14.5 18h5'], spell: ['M4 17L8 5l4 12', 'M5.5 13h5', 'M14 15l2.5 3L21 11'],
+  more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
 };
 const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, ...I[k]!.map((d) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
 const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
@@ -120,18 +147,45 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
   const sizes = SIZES.map(([n, px]) => chip(n, `글자 ${n}`, () => wrap((st) => { st.fontSize = `${px}px`; })));
   const colors = COLORS.map((c) => chip('', `글자 색 ${c}`, () => wrap((st) => { st.color = c; }), c)), marks = MARKS.map((c) => chip('', `형광펜 ${c}`, () => wrap((st) => { st.backgroundColor = c; }), c));
   const emojis = EMOJI.map((e) => chip(e, e, () => { area.focus(); document.execCommand('insertText', false, e); }));
-  const tools = [b('undo', '되돌리기', () => cmd('undo')), b('redo', '다시 하기', () => cmd('redo')), b('size', '글자 크기', pane('size', sizes)),
-    b('bold', '굵게', () => wrap((st, at) => { st.fontWeight = Number(getComputedStyle(at).fontWeight) >= 600 ? '400' : '700'; })), b('italic', '기울임', () => wrap((st, at) => { st.fontStyle = getComputedStyle(at).fontStyle === 'italic' ? 'normal' : 'italic'; })),
-    b('underline', '밑줄', () => wrap((st) => { st.textDecoration = 'underline'; })), b('color', '글자 색', pane('color', colors)),
-    ...(opts.light ? [] : [b('mark', '형광펜', pane('mark', marks)), b('left', '왼쪽 정렬', () => cmd('justifyLeft')), b('center', '가운데 정렬', () => cmd('justifyCenter')), b('right', '오른쪽 정렬', () => cmd('justifyRight')),
-      b('ul', '점 목록', () => cmd('insertUnorderedList')), b('ol', '번호 목록', () => cmd('insertOrderedList')), b('quote', '인용', () => cmd('formatBlock', 'blockquote')),
-      // shortcut: 구분선은 가운데 정렬한 '⸻' 문단으로 넣는다(꾸민 글 계약·쇼핑 서버 검사에 새 종류를 늘리지 않으려고). 진짜 선이 필요하면 계약에 'hr'을 더한다
-      b('hr', '구분선', () => { area.focus(); document.execCommand('insertParagraph'); document.execCommand('insertText', false, '⸻'); cmd('justifyCenter'); document.execCommand('insertParagraph'); cmd('justifyLeft'); }),
-      b('link', '링크', () => { const u = prompt('https 주소를 넣어 주세요'); if (u && /^https:\/\//.test(u)) cmd('createLink', u); }),
-      ...(opts.media?.photo ? [b('photo', '사진', opts.media.photo)] : []), ...(opts.media?.video ? [b('video', '동영상', opts.media.video)] : []),
-      b('emoji', '이모티콘', pane('emoji', emojis))]),
-    b('clear', '꾸밈 지우기', () => { const sel = getSelection(); if (!sel?.rangeCount || !area.contains(sel.anchorNode)) return; const r = sel.getRangeAt(0), t = document.createTextNode(r.toString()); r.deleteContents(); r.insertNode(t); })];
-  const bar = h('div', { class: 'rich-bar' }, sub, h('div', { class: 'rich-tools', role: 'toolbar', 'aria-label': '글 꾸미기' }, ...tools));
+  // 지금 커서가 있는 문단(쓰는 칸 바로 아래 요소). 글자만 있으면 문단으로 감싼다
+  const blockOf = (): HTMLElement | null => { area.focus(); let n: Node | null = getSelection()?.anchorNode ?? null; if (!n || !area.contains(n)) return null; if (n === area) return null; while (n.parentNode && n.parentNode !== area) n = n.parentNode; if (n.nodeType === 3) { document.execCommand('formatBlock', false, 'div'); return blockOf(); } return n as HTMLElement; };
+  /** 커서 문단 뒤에 덩어리(표·코드·구분선·수식)를 넣고, 그 뒤에 이어 쓸 빈 줄을 둔다 */
+  const put = (node: HTMLElement) => { let at: ChildNode | null = blockOf(); while (at && !/^(DIV|P|H\d|BLOCKQUOTE|UL|OL|PRE|TABLE|HR)$/.test(at.nodeName) && at.nextSibling && !/^(DIV|P|H\d|BLOCKQUOTE|UL|OL|PRE|TABLE|HR)$/.test(at.nextSibling.nodeName)) at = at.nextSibling; /* 줄 가운데가 아니라 그 줄 끝에 넣는다 */ const next = h('div', {}, h('br')); if (at) at.after(node, next); else area.append(node, next); const r = document.createRange(); r.setStart(next, 0); r.collapse(true); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); };
+  const fmt = (label: string, aria: string, run: () => void) => chip(label, aria, run);
+  const block = (f: (el: HTMLElement) => void) => () => { const el = blockOf(); if (el) f(el); };
+  const lines = (['좁게', '보통', '넓게'] as const).map((n, i) => fmt(n, `줄 간격 ${n}`, block((el) => { el.style.lineHeight = LH[i]!; })));
+  const quotes = [1, 2, 3].map((d) => fmt(['세로줄', '큰따옴표', '상자'][d - 1]!, `인용구 ${d}`, () => { cmd('formatBlock', 'blockquote'); const q = blockOf(); if (q?.tagName === 'BLOCKQUOTE') q.className = `rich-d${d}`; }));
+  const rules = [1, 2, 3].map((d) => fmt(['가는 선', '점선', '세 점'][d - 1]!, `구분선 ${d}`, () => put(h('hr', { class: `rich-hr rich-d${d}` }))));
+  const tables = [[2, 2], [3, 3], [4, 3], [5, 4]].map(([r, c]) => fmt(`${r}×${c}`, `표 ${r}줄 ${c}칸`, () => put(h('table', { class: 'rich-table' }, h('tbody', {}, ...Array.from({ length: r! }, (_, i) => h('tr', {}, ...Array.from({ length: c! }, () => h(i ? 'td' : 'th', {}, h('br'))))))))));
+  const CHARS = ['※', '★', '☆', '♥', '♡', '→', '←', '↑', '↓', '①', '②', '③', '℃', '㎡', '㎏', '·', '…', '「', '」', '『', '』', '±', '×', '÷'];
+  const chars = CHARS.map((c) => chip(c, c, () => { area.focus(); document.execCommand('insertText', false, c); }));
+  const selected = () => { const sel = getSelection(); return sel?.rangeCount && area.contains(sel.anchorNode) ? sel.toString() : ''; };
+  const x = (btn: HTMLElement) => { btn.classList.add('rich-extra'); return btn; }; // 휴대폰에서는 '더 보기'를 눌러야 보인다
+  const insertRow = opts.light ? [] : [
+    ...(opts.media?.photo ? [b('photo', '사진', opts.media.photo)] : []), ...(opts.media?.video ? [b('video', '동영상', opts.media.video)] : []),
+    b('emoji', '이모티콘', pane('emoji', emojis)), x(b('quote', '인용구', pane('quote', quotes))), x(b('hr', '구분선', pane('hr', rules))),
+    b('link', '링크', () => { const u = prompt(tr('https 주소를 넣어 주세요')); if (u && /^https:\/\//.test(u)) cmd('createLink', u); }),
+    x(b('code', '소스 코드', () => put(h('pre', { class: 'rich-code' }, '코드를 여기에 적어요')))), x(b('table', '표', pane('table', tables))),
+    x(b('math', '수식', () => { const t = prompt(tr('수식을 글로 적어 주세요 (예: a² + b² = c²)')); if (t?.trim()) put(h('p', { class: 'rich-math', role: 'math' }, t.trim().slice(0, 500))); })),
+    x(b('char', '특수 문자', pane('char', chars)))];
+  const formatRow = [b('undo', '되돌리기', () => cmd('undo')), x(b('redo', '다시 하기', () => cmd('redo'))),
+    ...(opts.light ? [] : [x(b('head', '본문·제목 바꾸기', block((el) => { cmd('formatBlock', /^H\d$/.test(el.tagName) ? 'div' : 'h3'); })))]),
+    b('size', '글자 크기', pane('size', sizes)),
+    b('bold', '굵게', () => wrap((st, at) => { st.fontWeight = Number(getComputedStyle(at).fontWeight) >= 600 ? '400' : '700'; })), x(b('italic', '기울임', () => wrap((st, at) => { st.fontStyle = getComputedStyle(at).fontStyle === 'italic' ? 'normal' : 'italic'; }))),
+    x(b('underline', '밑줄', () => wrap((st) => { st.textDecoration = 'underline'; }))), ...(opts.light ? [] : [x(b('strike', '취소선', () => wrap((st) => { st.textDecoration = 'line-through'; })))]),
+    b('color', '글자 색', pane('color', colors)),
+    ...(opts.light ? [] : [x(b('mark', '글자 배경색', pane('mark', marks))), b('left', '왼쪽 정렬', () => cmd('justifyLeft')), b('center', '가운데 정렬', () => cmd('justifyCenter')), x(b('right', '오른쪽 정렬', () => cmd('justifyRight'))),
+      x(b('lh', '줄 간격', pane('lh', lines))), b('ul', '점 목록', () => cmd('insertUnorderedList')), x(b('ol', '번호 목록', () => cmd('insertOrderedList'))),
+      x(b('drop', '첫 글자 크게', block((el) => { el.classList.toggle('rich-drop'); }))), x(b('sup', '위 첨자', () => wrap((st) => { st.verticalAlign = 'super'; st.fontSize = '.75em'; }))), x(b('sub', '아래 첨자', () => wrap((st) => { st.verticalAlign = 'sub'; st.fontSize = '.75em'; }))),
+      // 번역은 기기 안 번역기가 있을 때만(글을 밖으로 보내지 않는다). 맞춤법은 브라우저의 밑줄을 켜고 끈다(휴대폰은 자판이 맡는다)
+      ...(canTranslateHere() ? [x(b('tr', '고른 글 번역(기기 안)', async () => { const t = selected().trim(); if (!t) { alert(tr('번역할 글을 먼저 골라 주세요.')); return; } const ko = /[가-힣]/.test(t); const out = await translateHere(t, ko ? 'ko' : 'en', ko ? 'en' : 'ko').catch(() => null); if (out === null) { alert(tr('이 기기에서는 번역할 수 없어요.')); return; } area.focus(); document.execCommand('insertText', false, out); }))] : []),
+      ...(typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? [x((() => { const t = b('spell', '맞춤법 밑줄 켜고 끄기', () => { area.spellcheck = !area.spellcheck; t.setAttribute('aria-pressed', String(area.spellcheck)); }); t.setAttribute('aria-pressed', 'true'); return t; })())] : [])]),
+    x(b('clear', '꾸밈 지우기', () => { const sel = getSelection(); if (!sel?.rangeCount || !area.contains(sel.anchorNode)) return; const r = sel.getRangeAt(0), t = document.createTextNode(r.toString()); r.deleteContents(); r.insertNode(t); }))];
+  const bar = h('div', { class: 'rich-bar' }, sub);
+  const more = h('button', { type: 'button', class: 'rich-tool rich-more', 'aria-label': '도구 더 보기', 'aria-expanded': 'false', onmousedown: (e: Event) => e.preventDefault(), onclick: () => { more.setAttribute('aria-expanded', String(bar.classList.toggle('is-more'))); } }, icon('more'));
+  // 넓은 화면은 넣기·꾸미기 두 줄, 휴대폰은 한 줄과 '더 보기'
+  bar.append(...(insertRow.length ? [h('div', { class: 'rich-tools rich-tools--ins', role: 'toolbar', 'aria-label': '넣기' }, ...insertRow)] : []), h('div', { class: 'rich-tools', role: 'toolbar', 'aria-label': '글 꾸미기' }, ...formatRow, opts.light ? null : more));
+  area.spellcheck = true;
   const el = h('div', { class: 'rich-box' }, bar, area);
   return { el, area, bar, read: () => readEditor(area), text: () => area.innerText.replace(/[\u200b-\u200d\ufeff]/g, '').trim(), clear: () => area.replaceChildren() };
 }

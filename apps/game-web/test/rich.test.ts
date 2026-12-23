@@ -74,3 +74,18 @@ test('줄 넘는 날짜·시각·큰 수는 그대로, 잘게 나뉜 옛 번호�
   assert.ok(!/1234|5678/.test(go(['010', '1234', '5678']).join('')));
   assert.ok(!/1234567/.test(go(['계좌', '3333-01-', '1234567']).join('')));
 });
+
+test('새 꾸밈: 취소선·첨자·제목·줄 간격·첫 글자·모양·코드·표·수식은 받고, 틀린 값은 버린다', () => {
+  const got = readRich([
+    { kind: 'h', align: 'left', lh: 2, drop: true, runs: [{ text: '제목', strike: true, script: 'sup' }] },
+    { kind: 'quote', deco: 3, runs: [{ text: '인용' }] }, { kind: 'hr', deco: 2, runs: [{ text: '⸻' }] },
+    { kind: 'code', runs: [{ text: '<script>alert(1)</script>' }] },
+    { kind: 'table', rows: [['가', '나'], ['1', 2]], runs: [{ text: '가 | 나' }] },
+    { kind: 'p', lh: 9, deco: 0, drop: 'yes', rows: [['x']], runs: [{ text: 'x', script: 'mid', strike: 'yes', font: 'comic' }] },
+  ]);
+  assert.deepEqual(got[0], { align: 'left', kind: 'h', lh: 2, drop: true, runs: [{ text: '제목', strike: true, script: 'sup' }] });
+  assert.equal(got[1]!.deco, 3); assert.equal(got[2]!.kind, 'hr');
+  assert.equal(got[3]!.runs[0]!.text, '<script>alert(1)</script>'); // 글자로만 보관(그릴 때 textContent)
+  assert.deepEqual(got[4]!.rows, [['가', '나'], ['1', '']]);
+  assert.deepEqual(got[5], { align: 'left', kind: 'p', runs: [{ text: 'x' }] });
+});

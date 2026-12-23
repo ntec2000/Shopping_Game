@@ -164,6 +164,25 @@ html.kd .k-reps a .e3d { width: 40px; height: 40px; border-radius: 12px; backgro
 .rich-tool.is-b { font-weight: 700; } .rich-tool.is-i { font-style: italic; } .rich-tool.is-u { text-decoration: underline; } .rich-tool.is-color { width: 28px; min-width: 28px; height: 28px; margin: 4px; border-radius: 50%; padding: 0; } .rich-tool.is-mark { font-size: .75rem; }
 .rich-ed { -webkit-user-select: text; user-select: text; cursor: text; min-height: 140px; max-height: 50dvh; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-field, 14px); background: var(--surface); color: var(--ink); line-height: 1.6; outline: none; } .rich-ed:focus { border-color: var(--ink); }
 .rich-ed:empty::before { content: attr(aria-label); color: var(--ink-3); }
+/* 글쓰기 도구 두 줄(넣기·꾸미기). 휴대폰은 꾸미기 한 줄만 옆으로 넘기고 나머지는 '더 보기' */
+.rich-bar { display: grid; gap: 4px; } .rich-tools--ins .rich-tool { min-width: 40px; }
+.rich-more { display: none; }
+@media (max-width: 599px) {
+  .rich-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .rich-tool { min-width: 44px; height: 44px; flex: none; }
+  .rich-bar:not(.is-more) .rich-extra { display: none; } .rich-bar.is-more .rich-tools { flex-wrap: wrap; }
+  .rich-more { display: inline-grid; place-items: center; position: sticky; right: -6px; box-shadow: -10px 0 8px var(--surface-2), 6px 0 0 var(--surface-2); } /* 옆으로 넘긴 단추 위에 겹쳐도 읽히게 */ .rich-bar.is-more .rich-more { position: static; }
+}
+/* 새 꾸밈: 제목, 첫 글자 크게, 인용구·구분선 모양, 소스 코드(보여 주기만), 표, 수식 */
+.rich h3 { margin: .6em 0 .3em; font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+.rich .rich-drop { display: flow-root; } /* 큰 첫 글자가 다음 문단으로 넘치지 않게 */ .rich .rich-drop::first-letter { float: left; margin: .05em .12em 0 0; font-size: 2.6em; font-weight: 800; line-height: .9; }
+.rich blockquote.rich-d2 { padding: 8px 4px 8px 36px; border-left: 0; position: relative; color: var(--ink); } .rich blockquote.rich-d2::before { content: '“'; position: absolute; left: 4px; top: -6px; font-size: 2.4rem; line-height: 1; color: var(--ink-3); }
+.rich blockquote.rich-d3 { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); }
+.rich-hr { margin: 1em auto; border: 0; border-top: 1px solid var(--line); width: 100%; } .rich-hr.rich-d2 { border-top: 2px dotted var(--ink-3); width: 60%; }
+.rich-hr.rich-d3 { border: 0; text-align: center; } .rich-hr.rich-d3::after { content: '· · ·'; color: var(--ink-3); letter-spacing: .4em; }
+.rich-code { margin: 0 0 .6em; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: .875rem; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.rich-table { width: 100%; margin: 0 0 .6em; border-collapse: collapse; font-size: .9375rem; } .rich-table :is(th, td) { min-width: 3em; padding: 6px 8px; border: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; } .rich-table th { background: var(--surface-2); font-weight: 600; }
+.rich-math { margin: 0 0 .6em; padding: 6px 10px; border-left: 3px solid var(--line); font-style: italic; letter-spacing: .02em; }
+
 .rich p, .rich blockquote { margin: 0 0 .4em; overflow-wrap: anywhere; } .rich blockquote { padding-left: 12px; border-left: 3px solid #d8f34e; color: var(--ink-2); } .rich ul, .rich ol { margin: 0 0 .4em; padding-left: 1.4em; }
 .talk-look-btn { font-weight: 700; } .talk-look-btn[aria-pressed=true] { background: #d8f34e; color: #111; border-radius: 50%; }
 .pb-discount { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 14px 16px; border-radius: 16px; background: #111; color: #d8f34e; font-size: 1.125rem; font-weight: 700; } .pb-discount b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #d8f34e; color: #111; }
