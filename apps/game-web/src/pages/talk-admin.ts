@@ -85,6 +85,7 @@ export function talkAdminPage(): Page {
         u.wait ? null : actBtn('자세히', 'btn--ghost btn--sm', () => openMember(u.user, () => void get())),
         u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!sure('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }),
+        owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('임시 번호', 'btn--ghost btn--sm', async () => { (await import('../talk/temp-pass-ui.ts')).adminTempPass((q) => ask(c, q), u.user, u.name || id(u.user)); }) : null, // 서버 스위치가 꺼져 있으면 만들 때 '꺼져 있어요'가 나온다
         // 총관리자만: 이름으로 찾은 회원을 바로 관리자로 (같은 이름이 있을 수 있어 확인 창에 이름과 아이디를 함께 적는다. 서버도 총관리자인지 다시 본다)
         owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!confirm(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => `${u.name ? `${u.name} (${id(u.user)})` : id(u.user)}${u.at ? `, ${tr('가입')} ${when(u.at)}` : ''}`))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null);
       const get = async (from = 0) => {

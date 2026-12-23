@@ -57,7 +57,7 @@ function begin(s: Session) {
   void import('./push.ts').then((x) => { if (client === mine) x.renewPush(mine); }).catch(() => {});
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
   void Promise.all([import('./ring.ts'), import('./anniv-watch.ts')]).then(([r, a]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine)); }).catch(() => {});
-  { let n = 0; const t = window.setInterval(() => { if (client !== mine || ++n > 60) { clearInterval(t); return; } if (!mine.ready) return; clearInterval(t); void import('./people.ts').then((x) => x.sweepBlocked(mine)).catch(() => {}); }, 2000); } // 앱을 열면 한 번, 첫 동기화가 끝난 뒤: 이미 차단한 사람을 내 스토리·흔적 방에서 내보낸다 // 첫 화면 크기를 지키려고 나중에 받는다
+  { let n = 0; const t = window.setInterval(() => { if (client !== mine || ++n > 60) { clearInterval(t); return; } if (!mine.ready) return; clearInterval(t); void import('./people.ts').then((x) => x.sweepBlocked(mine)).catch(() => {}); void import('./temp-pass-ui.ts').then((x) => x.checkNotice(mine)).catch(() => {}); }, 2000); } // 앱을 열면 한 번, 첫 동기화가 끝난 뒤: 이미 차단한 사람을 내 스토리·흔적 방에서 내보낸다 // 첫 화면 크기를 지키려고 나중에 받는다
 }
 /** 업무 공간에서 정한 쉬는 시간이면 그 공간과 묶은 대화방은 울리지 않는다 */
 function resting(c: MatrixClient, room: Room) {
@@ -161,11 +161,11 @@ function loginLines(): HTMLElement {
 }
 /** 로그인이 안 될 때 한곳에서: 가입 방법 떠올리기, 다른 기기 로그아웃, 비밀번호, 탈퇴, 운영자 문의. 가입 여부는 화면에서 알려 주지 않는다 */
 function loginHelp() {
-  const q = (t: string, ...p: string[]) => h('details', { class: 'talk-help' }, h('summary', {}, t), ...p.map((x) => h('p', {}, x)));
+  const q = (t: string, ...p: (string | HTMLElement)[]) => h('details', { class: 'talk-help' }, h('summary', {}, t), ...p.map((x) => typeof x === 'string' ? h('p', {}, x) : x));
   void import('./legal.ts').then(({ CO }) => openModal(h('div', { class: 'sheet' }, h('h2', {}, '로그인이 안 되나요?'),
     q('어떤 방법으로 가입했는지 모르겠어요', '처음 가입할 때 누른 단추(카카오, 네이버, 구글, 이메일)로 다시 로그인해 주세요. 이 기기에서 마지막에 쓴 방법에는 ‘지난번에 쓴 방법’이 붙어 있어요.', '까까바 쇼핑몰 아이디·비밀번호와는 따로예요.'),
     q('다른 폰에서 로그인했더니 이 폰이 로그아웃됐어요', '한 계정은 한 기기에서만 써요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요. 이 기기에서 다시 로그인하면 이번에는 다른 기기가 로그아웃돼요.', 'PC는 휴대폰 앱의 QR 로그인으로 함께 쓸 수 있어요.'),
-    q('비밀번호를 잊었어요', '간편 로그인으로 가입했다면 그 단추로 로그인한 뒤 보안 점검에서 비밀번호를 새로 정할 수 있어요.', tr('간편 로그인도 안 되면 {0}로 알려 주세요. 본인인지 확인한 뒤 도와 드려요.').replace('{0}', CO.email)),
+    q('비밀번호를 잊었어요', '간편 로그인으로 가입했다면 그 단추로 로그인한 뒤 보안 점검에서 비밀번호를 새로 정할 수 있어요.', tr('간편 로그인도 안 되면 {0}로 알려 주세요. 본인인지 확인한 뒤 도와 드려요.').replace('{0}', CO.email), h('p', {}, h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => void import('./temp-pass-ui.ts').then((x) => x.openUseCode()) }, '관리자에게 임시 번호를 받았어요'))),
     q('탈퇴하고 싶어요', '로그인한 뒤 마이 → 앱 설정 → 개인정보 → 개인정보와 약관에서 탈퇴할 수 있어요.', tr('로그인할 수 없으면 {0}로 요청해 주세요.').replace('{0}', CO.email)),
     q('그래도 안 돼요', tr('{0}로 아이디나 가입할 때 쓴 방법, 겪은 일을 적어 보내 주세요. 비밀번호는 절대 적지 마세요.').replace('{0}', CO.email))), { label: '로그인이 안 되나요?' }));
 }

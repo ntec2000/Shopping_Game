@@ -9,6 +9,7 @@ require_once __DIR__ . '/Care.php';
 require_once __DIR__ . '/Invites.php';
 require_once __DIR__ . '/Phonebook.php';
 require_once __DIR__ . '/TwoStep.php';
+require_once __DIR__ . '/TempPass.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -33,7 +34,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -54,7 +55,10 @@ final class Admins
                 if ($do === '2fa-off' || $two === 'off') $this->edit(fn (array $x) => self::note($x, $now, $me, $do === '2fa-off' ? '2fa-off' : '2fa-on', $me));
                 return [200, (object) []];
             }
-            if ($two === 'need') return [403, self::err('NEED_CODE', '인증 앱의 여섯 자리 숫자를 적어 주세요.')];
+            if ($two === 'need' && $do !== 'tp-issue') return [403, self::err('NEED_CODE', '인증 앱의 여섯 자리 숫자를 적어 주세요.')]; // 임시 번호는 어차피 새 숫자를 받는다
+            // 스위치(requireTwoStep)를 켜면 2단계 인증을 안 켠 관리자는 관리 화면(2단계 인증 켜기)만 본다. 지금 관리자가 갇히지 않게 처음에는 꺼 둔다
+            if ($two === 'off' && ($this->cfg['requireTwoStep'] ?? false) === true && $do !== 'list') return [403, self::err('NEED_TWO_STEP', '먼저 2단계 인증을 켜 주세요. 관리자 화면 위에서 켤 수 있어요.')];
+            if ($do === 'tp-log') return $role === 'owner' ? [200, ['log' => TempPass::recent($this->cfg['dir'])]] : [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
             if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok']];
             if ($do === 'status') return $this->status($now);
             if ($do === 'helps') return [200, ['helps' => Care::helps($this->cfg['dir'])]];
@@ -76,6 +80,7 @@ final class Admins
             }
             $user = $q['user'] ?? null;
             if (!is_string($user) || strlen($user) > 255 || preg_match('/^@[a-z0-9._=\/+-]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $user) !== 1) return [422, self::err('BAD_USER', '아이디를 다시 확인해 주세요')];
+            if ($do === 'tp-person' || $do === 'tp-issue') return $this->tempPass($do, $q, $me, $role, $user, $all, $m[1], $now);
             if ($do === 'admit') { // 초대 코드 없이 가입한 사람을 들여보낸다
                 if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 적으면 볼 수 있어요.')];
                 [$s, $u] = $this->admin('GET', '/v2/users/' . rawurlencode($user)); $inv = new Invites($this->cfg, $this->http);
@@ -97,6 +102,7 @@ final class Admins
             if ($role !== 'owner' && !($do === 'remove' && $user === $me)) return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
             if ($user === $all['owner']) return [409, self::err('IS_OWNER', '총관리자는 여기서 바꿀 수 없어요')];
             if ($do === 'add' && !$this->exists($user, $m[1])) return [404, self::err('NOT_FOUND', '가입한 사람을 찾지 못했어요. 그 사람이 새 앱을 한 번 연 뒤 다시 해 주세요.')];
+            if ($do === 'add' && TempPass::blockAdmin($this->cfg['dir'], $user, $now)) return [409, self::err('RECENT_RESET', '관리자 도움으로 비밀번호를 바꾼 지 7일이 지나지 않았어요. 그 뒤에 지정해 주세요.')];
             $out = $this->edit(function (array $x) use ($do, $user, $me, $now) {
                 if (self::role($x, $me) === null || isset($x['admins'][$user]) === ($do === 'add')) return $x; // 기다리는 사이 해제됐거나 이미 그대로
                 if ($do === 'add') $x['admins'][$user] = ['at' => $now, 'by' => $me]; else unset($x['admins'][$user]);
@@ -107,6 +113,50 @@ final class Admins
             error_log('[talk-api] admin 실패: ' . get_class($t));
             return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
         }
+    }
+
+    /**
+     * 임시 번호. 총관리자만, 스위치가 켜졌을 때만, 2단계 인증을 켠 지 72시간이 지난 뒤, 발행할 때마다 인증 앱 숫자를 새로 맞혀야 한다.
+     * tp-person: 회원이 알려 준 이름·전화번호가 그 계정에 적힌 것인지 맞음/아님만 답한다(전화는 이 번호로 관리자가 직접 건다)
+     */
+    private function tempPass(string $do, array $q, string $me, string $role, string $user, array $all, string $token, int $now): array
+    {
+        $dir = $this->cfg['dir']; $o = TempPass::opts($this->cfg);
+        if (!$o['on']) return [503, self::err('DISABLED', '임시 번호는 아직 꺼져 있어요. 서버 PC에서 켜요.')];
+        if ($role !== 'owner') return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
+        if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 넣으면 쓸 수 있어요.')];
+        if ($do === 'tp-person') {
+            $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
+            if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
+            $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-person', $user)); // 무엇을 넣었는지는 적지 않는다
+            return [200, ['match' => Person::owns($dir, $plain, $user)]];
+        }
+        $since = TwoStep::since($dir, $me);
+        if ($since === null) return [403, self::err('NEED_TWO_STEP', '먼저 2단계 인증을 켜 주세요.')];
+        if ($now - $since < TempPass::TWO_STEP_AGE) return [403, self::err('TWO_STEP_NEW', '2단계 인증을 켠 지 72시간이 지나야 쓸 수 있어요.')];
+        $c = TwoStep::check($dir, $me, $token, $q['code'] ?? null, $now);
+        if ($c !== 'ok') return $c === 'wait' ? [429, self::err('TOO_MANY_CODES', '여러 번 틀려서 15분 동안 쉬어요.')] : [403, self::err('BAD_CODE', '인증 앱에 지금 보이는 여섯 자리를 새로 적어 주세요.')];
+        $how = $q['how'] ?? null;
+        if (!in_array($how, ['call', 'other'], true)) return [422, self::err('BAD_HOW', '어떻게 본인을 확인했는지 골라 주세요.')];
+        [$s, $u] = $this->admin('GET', '/v2/users/' . rawurlencode($user));
+        if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+        if ($s !== 200 || !is_array($u)) return [404, self::err('NOT_FOUND', '없는 아이디예요')];
+        $why = TempPass::refuse($u, $user, $me, $all, Desk::read($dir), $o, $now);
+        if ($why !== null) return [409, self::err($why, match ($why) {
+            'IS_ADMIN' => '관리자·시스템 계정과 나 자신에게는 만들 수 없어요. 관리자는 서버 PC에서 되찾아요.',
+            'NOT_ACTIVE' => '탈퇴했거나 이용이 멈춘 계정이에요.',
+            'RELEASED' => '이름·전화번호를 푼 지 30일이 지나지 않은 계정이에요.',
+            default => '간편 로그인(카카오·네이버·구글)을 쓰는 회원이에요. 그 서비스에서 계정을 되찾도록 안내해 주세요.' })];
+        $wait = false;
+        if ($o['waitIfDevices']) { [$s, $d] = $this->admin('GET', '/v2/users/' . rawurlencode($user) . '/devices'); if ($s !== 200) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')]; $wait = TempPass::recentDevice($d, $now); }
+        [$r, $code, $until] = TempPass::issue($dir, $user, $me, $how, $wait, $o, $now);
+        $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-' . $r, $user));
+        return match ($r) {
+            'code' => [200, ['code' => $code, 'expires' => $now + TempPass::TTL]],
+            'wait' => [202, ['waitUntil' => $until]],
+            'cancelled' => [409, self::err('CANCELLED', '회원이 \'내가 한 게 아니에요\'를 눌렀어요. 24시간 동안 만들 수 없어요.')],
+            'user-limit' => [429, self::err('USER_LIMIT', '이 회원에게는 오늘 이미 만들었어요.')],
+            default => [429, self::err('DAY_LIMIT', '오늘 만들 수 있는 수를 다 썼어요. 늘리려면 서버 PC에서 바꿔요.')] };
     }
 
     /** 현황: 톡 서버가 아는 숫자에 최근 7일 가입, 오늘 쓴 사람, AI 사용, 신고 처리 상태를 더한다 */

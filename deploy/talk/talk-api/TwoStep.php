@@ -46,6 +46,8 @@ final class TwoStep
         });
         return $r;
     }
+    /** 2단계 인증을 처음 켠(숫자를 처음 맞힌) 시각. 꺼져 있으면 null */
+    public static function since(string $dir, string $user): ?int { $x = self::edit($dir, fn (array $a) => $a)[$user] ?? null; return is_int($x['on'] ?? null) ? $x['on'] : null; }
     public static function off(string $dir, string $user): void { self::edit($dir, function (array $a) use ($user) { unset($a[$user]); return $a; }); }
     private static function edit(string $dir, callable $f): array { return LocalHttp::store($dir, 'admin-2fa', [], $f); }
 }

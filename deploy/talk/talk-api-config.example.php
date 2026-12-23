@@ -39,4 +39,9 @@ return [
     // 다시 가입한 계정의 가입·초대 포인트 막기 (returning.php). 끄면(on false) 탈퇴 기록을 남기지 않는다. 켜는 것과 기간은 운영자 승인 뒤
     // secret은 설치할 때 서버에서 만든다: php -r "echo bin2hex(random_bytes(32));"  같은 값을 쇼핑 서버 설정 talk.returnSecret에도 넣는다
     'returning' => ['on' => false, 'days' => 365, 'secret' => ''],
+    // 관리자 임시 번호 (temp-pass.php, 관리 화면). 처음에는 꺼 둔다. 켜기는 총관리자가 2단계 인증을 켜고 72시간 지난 뒤, 서버 PC에서만
+    // waitIfDevices: 회원 기기가 최근 30일 안에 쓰였으면 24시간 기다린 뒤 만든다. social 'refuse': 간편 로그인 회원에게는 만들지 않고 그쪽으로 안내
+    'tempPass' => ['on' => false, 'waitIfDevices' => true, 'social' => 'refuse', 'perDay' => 5],
+    // true면 2단계 인증을 켜지 않은 관리자는 관리 화면(2단계 인증 켜기)만 본다. 모든 관리자가 켠 것을 확인한 뒤 켠다
+    'requireTwoStep' => false,
 ];
