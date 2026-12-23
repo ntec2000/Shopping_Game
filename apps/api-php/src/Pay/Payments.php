@@ -24,8 +24,8 @@ final class Payments
     public function membership(string $uid): array
     {
         $on=(bool)$this->cfg->get('features.membership');
-        $until=$on?($this->db->one('SELECT until_ms FROM kg_members WHERE uid=?',[$uid])['until_ms']??null):null;
-        return ['on'=>$on,'price'=>9900,'points'=>9900,'active'=>$until>$this->db->nowMs(),'until'=>$until,'payPermille'=>['normal'=>100,'member'=>10]];
+        $row=$on?$this->db->one('SELECT until_ms,quit_ms FROM kg_members WHERE uid=?',[$uid]):null; $until=$row['until_ms']??null;
+        return ['on'=>$on,'price'=>9900,'points'=>9900,'active'=>$until>$this->db->nowMs(),'until'=>$until,'status'=>MemberCare::status($row,$this->db->nowMs()),'payPermille'=>['normal'=>100,'member'=>(int)$this->cfg->get('member.winPermille')]];
     }
     private function event(string $id,string $what,int $amount,string $actor='',string $reason=''): void
     {

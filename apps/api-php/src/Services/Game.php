@@ -237,8 +237,9 @@ final class Game
         }
         if ($r['status'] === 'WON') {
             if ($this->cfg->get('features.membership') && !isset($r['member_rate'])) {
-                $rate=\Kkb\Pay\Membership::winRate($this->db,$r['user_id']);
+                $rate=\Kkb\Pay\Membership::winRate($this->db,$r['user_id'],(int)$this->cfg->get('member.winPermille'));
                 $this->db->run('UPDATE kg_rounds SET member_rate=? WHERE id=?',[$rate,$r['id']]);
+                if ($rate<100) \Kkb\Pay\MemberCare::record($this->db,(string)$r['user_id'],'win',(string)$r['id'],'경매 낙찰 추가 할인',Engine::permilleOf((int)$r['start_price'],100)-Engine::permilleOf((int)$r['start_price'],$rate));
             }
             $day = Db::kstDay($this->db->nowMs());
             $this->ledger->lockWallet((string) $r['user_id']);
