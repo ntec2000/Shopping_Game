@@ -28,6 +28,9 @@ final class Extras
     /** @param ?\Closure(string): ?bool $isBack 톡 계정이 탈퇴 기록으로 다시 가입했는지(null = 지금 알 수 없음) */
     public function __construct(private readonly Db $db, private readonly Ledger $ledger, private readonly ?Config $cfg = null, private readonly ?\Closure $isBack = null) {}
 
+    /** 추천인 1:2에서도 같은 재가입 확인을 쓴다 */
+    public function returningCheck(): \Closure { return fn (string $uid): bool => $this->returning($uid); }
+
     /** 다시 가입한 계정이면 true. returncheck가 꺼져 있거나 톡 계정이 아니면 false. 물어보지 못하면 나중에 다시 하게 막는다 */
     private function returning(string $uid): bool
     {
@@ -136,7 +139,7 @@ final class Extras
     public function invite(string $uid): array
     {
         $n = (int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$uid])['n'] ?? 0);
-        $used = $this->db->one('SELECT 1 FROM kg_invites WHERE invitee_id = ?', [$uid]);
+        $used = $this->db->one('SELECT 1 FROM kg_invites WHERE invitee_id = ?', [$uid]) ?? $this->db->one('SELECT 1 FROM kg_referrals WHERE member_id = ? AND slot = 1', [$uid]);
         return ['code' => $this->code($uid), 'invited' => $n, 'max' => $this->inviteMax(), 'points' => $this->invitePoints(), 'redeemed' => (bool) $used, 'open' => $this->canInvite($uid)];
     }
 
@@ -157,9 +160,12 @@ final class Extras
         return $this->db->tx(function () use ($uid, $inviter) {
             // 두 지갑을 늘 같은 순서로 잠근다(서로 기다리다 막히지 않게). 잠근 뒤에 서로 초대를 확인해야 동시에 넣어도 한쪽만 된다
             $pair = [$uid, $inviter]; sort($pair, SORT_STRING); foreach ($pair as $w) $this->ledger->lockWallet($w);
-            if ($this->db->one('SELECT 1 FROM kg_invites WHERE inviter_id = ? AND invitee_id = ?', [$uid, $inviter])) throw ApiError::conflict('MUTUAL_INVITE', '내가 초대한 친구의 코드는 넣을 수 없어요');
+            // 추천인 1:2와 같은 규칙: 서로 추천(두 표 모두)과 나보다 늦게 가입한 추천인을 막고, 1번 자리가 이미 찼으면(코드로 먼저 붙였으면) 두 번 받지 않게
+            Referrals::guard($this->db, $uid, $inviter);
+            if ($this->db->one('SELECT 1 FROM kg_referrals WHERE member_id = ? AND slot = 1', [$uid])) throw ApiError::conflict('ALREADY_REDEEMED', '초대 코드는 한 번만 넣을 수 있어요');
             if ((int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$inviter])['n'] ?? 0) >= $this->inviteMax()) throw ApiError::conflict('INVITE_FULL', '이 코드는 초대 인원이 다 찼어요');
             if ($this->db->run('INSERT IGNORE INTO kg_invites (invitee_id, inviter_id) VALUES (?, ?)', [$uid, $inviter])->rowCount() === 0) throw ApiError::conflict('ALREADY_REDEEMED', '초대 코드는 한 번만 넣을 수 있어요');
+            Referrals::recordFirst($this->db, $uid, $inviter); // 스위치와 상관없이 1번 자리로 적는다
             $this->ledger->credit($inviter, $this->invitePoints(), '친구 초대 보상', "invite:$uid");
             $got = $this->ledger->credit($uid, $this->invitePoints(), '초대받은 친구 보상', 'invited:1');
             return ['ok' => true, 'credited' => $got, 'balance' => $this->balance($uid)];

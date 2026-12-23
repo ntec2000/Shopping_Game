@@ -18,6 +18,7 @@ final class PointsPolicy
     public const KEYS = [
         'daily.caps.activity' => [1, 1_000_000, true], 'daily.total' => [1, 1_000_000, true], 'daily.caps.ctxad' => [0, 100_000, false],
         'welcome.points' => [0, 100_000, false], 'invite.points' => [0, 100_000, false], 'invite.max' => [0, 1000, false],
+        'referral.points' => [0, 100_000, false], 'referral.slots' => [0, 2, false], 'referral.secondDays' => [0, 3650, false], 'referral.minDays' => [0, 365, false], 'referral.perDay' => [0, 100, false], 'referral.max' => [0, 1000, false],
         'todayGames.min' => [1, 1000, false], 'todayGames.max' => [1, 1000, false], 'todayGames.count' => [0, 10, false],
     ];
 

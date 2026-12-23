@@ -616,8 +616,9 @@ check($c === 200 && count($rk['top']) <= 10 && $rk['me']['points'] >= 300 && is_
 [$c, $iv] = req('GET', '/v1/invite', 95);
 check($c === 200 && preg_match('/^[A-Z2-9]{8}$/', $iv['code']) === 1 && req('GET', '/v1/invite', 95)[1]['code'] === $iv['code'], '초대: 코드 8자리, 늘 같음');
 check(req('POST', '/v1/invite/redeem', 96, ['code' => $iv['code']])[1]['code'] === 'LINK_FIRST', '초대: 까까바 연결 전엔 못 넣음');
+// 초대한 사람(95)이 먼저 가입한 것으로 만든다: 추천인은 나보다 먼저 가입한 사람만 될 수 있다
+$sql("INSERT INTO kg_accounts (user_id, kind, created_at) VALUES (?, 'KAKKABA', UTC_TIMESTAMP(3) - INTERVAL 1 MINUTE) ON DUPLICATE KEY UPDATE kind = 'KAKKABA'", [u(95)]);
 $sql("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'KAKKABA') ON DUPLICATE KEY UPDATE kind = 'KAKKABA'", [u(96)]);
-$sql("INSERT INTO kg_accounts (user_id, kind) VALUES (?, 'KAKKABA') ON DUPLICATE KEY UPDATE kind = 'KAKKABA'", [u(95)]);
 check(req('POST', '/v1/invite/redeem', 95, ['code' => $iv['code']])[1]['code'] === 'SELF_INVITE', '초대: 내 코드 불가');
 check(req('POST', '/v1/invite/redeem', 96, ['code' => 'ZZZZZZZZ'])[0] === 404, '초대: 없는 코드');
 [$c, $rd] = req('POST', '/v1/invite/redeem', 96, ['code' => strtolower($iv['code'])]);

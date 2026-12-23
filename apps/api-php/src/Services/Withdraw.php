@@ -53,7 +53,7 @@ final class Withdraw
         'kg_auction2_rounds.winner_member_id' => '번호를 비우고 지난 낙찰가만 남긴다',
         'kg_store_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 매장 기록만 남긴다',
         'kg_accounts.user_id' => '빈 계정 표시 (token_version 0). 뒤늦은 적립을 막는다', 'kg_matrix_accounts.user_id' => '톡 아이디 변환값만 1년: 보상을 다시 받으려는 재연결 막기',
-        'kg_accounts.linked_member_id' => '비운다', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '초대한 사람의 초대 횟수',
+        'kg_accounts.linked_member_id' => '비운다', 'kg_referrals.member_id' => '줄마다 새 무작위 번호로 바꾸고 풀림(추천인 한도 유지)', 'kg_referrals.referrer_id' => '줄마다 새 무작위 번호로 바꾸고 풀림', 'kg_invites.inviter_id' => '초대받은 사람이 초대 보상을 또 받지 못하게', 'kg_invites.invitee_id' => '초대한 사람의 초대 횟수',
         'kg_bid_rounds.winner_member_id' => '지난 경매 결과', 'kg_haggle.winner' => '번호를 새로 바꾼다',
         'kg_bids.member_id' => '다른 참가자의 경매 결과', 'kg_live_rounds.winner_user_id' => '비운다', 'kg_prize_claims.user_id' => '이미 쓴 쿠폰은 매장 기록, 안 쓴 것은 지운다',
         'kg_gifts.from_user' => '받은 사람의 기록 (메모는 지운다)', 'kg_gifts.to_user' => '보낸 사람의 기록', 'kg_envelopes.from_user' => '받은 사람의 기록 (메모는 지운다)',
@@ -182,6 +182,10 @@ final class Withdraw
         if ($mx = $this->db->one('SELECT matrix_user_id m FROM kg_matrix_accounts WHERE user_id = ?', [$u])) {
             $this->db->run('UPDATE kg_matrix_accounts SET matrix_user_id = ?, user_id = ?, created_at = UTC_TIMESTAMP(3) WHERE user_id = ?', [self::leftKey($mx['m']), Game::uuid(), $u]);
         }
+        // 추천 관계: 줄은 남기고(지우면 추천인 한도가 다시 빈다) 이 사람 쪽 번호만 줄마다 새 무작위 번호로, 풀림 표시
+        $now = $this->db->nowMs();
+        $this->db->run('UPDATE kg_referrals SET member_id = UUID(), released_ms = COALESCE(released_ms, ?) WHERE member_id = ?', [$now, $u]);
+        $this->db->run('UPDATE kg_referrals SET referrer_id = UUID(), released_ms = COALESCE(released_ms, ?) WHERE referrer_id = ?', [$now, $u]);
         $this->db->run("UPDATE kg_accounts SET token_version = 0, linked_member_id = NULL, kind = 'GUEST' WHERE user_id = ?", [$u]);
         foreach (self::WIPE as $table => $col) $this->db->run("DELETE FROM $table WHERE $col = ?", [$u]);
     }
