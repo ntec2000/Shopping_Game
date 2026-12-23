@@ -35,3 +35,38 @@ html.kd .talk-rooms .talk-row__t b { font-size: 1rem; font-weight: 600; }
 html.kd .btn--ghost { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 /* 빈 화면 설명은 읽기 좋은 폭으로 */
 html.kd :is(.empty, .sh-empty p, .d-sheet > p) { max-width: 34ch; margin-inline: auto; text-align: center; }
+/* 앱 설정: 묶음마다 흰 카드, 줄 사이는 얇은 선 */
+html.kd .set-list { margin: 12px 0; padding: 0 16px; border-radius: var(--r-card, 20px); background: var(--surface); box-shadow: var(--shadow-1); }
+html.kd .set-list > .set-row + .set-row { border-top: 1px solid var(--line); }
+html.kd .set-list > .set-row { border-bottom: 0; }
+/* 톡방: 받은 말풍선은 테두리 없는 흰 면, 내 말풍선은 연두(글자 검정). 이어진 말은 붙여서 묶고, 시간과 숫자는 작고 흐리게 */
+html.kd .talk-log { gap: 4px; padding: 12px 0 16px; }
+html.kd .talk-log p { padding: 9px 14px; border: 0; border-radius: 6px 20px 20px 20px; background: var(--surface); box-shadow: 0 1px 1px rgb(16 16 16 / .06); font-size: 1rem; line-height: 1.45; }
+html.kd .talk-log .is-me p { border-radius: 20px 6px 20px 20px; box-shadow: none; }
+html.kd .talk-log li + li:not(.talk-day) { margin-top: 2px; }
+html.kd .talk-log .talk-day { margin: 14px 0 6px; font-size: .75rem; }
+html.kd .talk-log .talk-meta time, html.kd .talk-log .talk-meta .talk-cnt { font-size: .6875rem; font-weight: 600; }
+html.kd .talk-log .talk-img img, html.kd .talk-imgs { border-radius: 16px; }
+html.kd .talk-faceask { margin: 8px 0 0; padding: 4px 4px 4px 14px; box-shadow: var(--shadow-1); }
+html.kd .talk-send { background: var(--surface); border-top: 1px solid var(--line); }
+html.kd .talk-box { border-radius: 22px; background: var(--surface-2); }
+/* 형광펜은 화면마다 첫 구역 제목 한 곳만 */
+html.kd :is(.k-shop, .me) .d-h ~ .d-h h2, html.kd .me > section ~ section > h2 { background: none; }
+/* 톡 목록: 그림자 카드 대신 얇은 줄로 나눈 목록. 얼굴과 이름 사이를 띄운다 */
+html.kd ul.talk-list.talk-rooms { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html.kd .talk-rooms .talk-row { gap: 14px; padding-inline: 2px; }
+/* 스토리 첫 글 단추: 누르는 높이 44px */
+html.kd .club-panel .btn--sm { min-height: 44px; padding-inline: 18px; }
+/* 마이: 프로필 다음에 자주 보는 숫자(포인트·쿠폰·단골·절약)를 크게, 설정 줄은 뒤로 */
+html.kd .me { display: flex; flex-direction: column; }
+html.kd .me > .d-me { order: -2; } html.kd .me > .d-kpi { order: -1; }
+html.kd .d-kpi.d-kpi--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); box-shadow: var(--shadow-1); }
+html.kd .d-kpi--4 b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } html.kd .d-kpi--4 span { font-size: .75rem; color: var(--ink-3); }
+html.kd .d-kpi--4 a:first-child b { color: var(--lime-ink); }
+/* 홈의 큰 자리: 오늘의 게임 한 장. 글자는 사진 아래쪽 어두운 곳 위에 흰색(연두 위 흰 글자 아님) */
+html.kd .d-hero { position: relative; display: block; margin: 4px 0 16px; aspect-ratio: 16 / 9; border-radius: var(--r-card, 20px); overflow: hidden; background: var(--surface-2); box-shadow: var(--shadow-1); color: var(--surface); text-decoration: none; }
+html.kd .d-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html.kd .d-hero__t { position: absolute; inset: auto 0 0; display: grid; gap: 2px; padding: 40px 18px 16px; background: linear-gradient(transparent, rgb(0 0 0 / .62)); }
+html.kd .d-hero__t small { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: .6875rem; font-weight: 700; }
+html.kd .d-hero__t b { font-size: 1.375rem; letter-spacing: -.02em; } html.kd .d-hero__t span { font-size: .875rem; opacity: .9; }
+html.kd .d-hero:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
