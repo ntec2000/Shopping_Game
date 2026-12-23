@@ -259,7 +259,7 @@ final class MallRules
             $para = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
                 'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card']), 'runs' => $runs];
             if ($para['kind'] === 'card') { $c = is_array($p['card'] ?? null) ? $p['card'] : []; $l = 60; $name = self::text($c['name'] ?? '', $l);
-                if (!in_array($c['t'] ?? null, ['shop', 'item', 'event', 'song'], true) || !is_string($c['id'] ?? null) || !preg_match(['shop' => '/^[a-z0-9_-]{1,16}$/D', 'item' => '/^[A-Za-z0-9]{1,20}$/D', 'event' => '/^[\w.:-]{1,80}$/D', 'song' => '/^[a-z0-9]{1,8}$/D'][$c['t']], $c['id']) || ($name = RichContent::plain($name)) === '') continue; // 틀린 카드는 문단째 버린다
+                if (!in_array($c['t'] ?? null, ['shop', 'item'], true) || !is_string($c['id'] ?? null) || !preg_match(RichContent::ID[$c['t']], $c['id']) || ($name = RichContent::plain($name)) === '' || preg_match('/[<>]/', $name)) continue; // 틀린 카드는 문단째 버린다
                 $para['card'] = ['t' => $c['t'], 'id' => $c['id'], 'name' => $name]; }
             foreach (['lh', 'deco'] as $k) if (in_array($p[$k] ?? null, [1, 2, 3], true)) $para[$k] = $p[$k];
             if (($p['drop'] ?? null) === true) $para['drop'] = true;

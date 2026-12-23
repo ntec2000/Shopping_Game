@@ -36,6 +36,14 @@ check9($o2['paragraphs'][0]['card']['name']==='골목 카페' && $o2['paragraphs
 bad9(422,fn()=>$named->create('c',['paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'shop','id'=>'s99','name'=>'a'],'runs'=>[['text'=>'x']]]]]));
 foreach(["a\u{202E}b","a\u{200B}b"] as $nm) bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>['t'=>'event','id'=>'e1','name'=>$nm],'runs'=>[['text'=>'x']]]]));
 bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>['t'=>'song','id'=>'Q-01!','name'=>'a'],'runs'=>[['text'=>'x']]]]));
+// 행사·음악 카드: 번호 모양을 막고 이름은 서버가 아는 이름으로, 모르면 어느 카드인지 알려 거절
+foreach(['..','javascript:x','kopis:../a','e1'] as $eid) bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>['t'=>'event','id'=>$eid,'name'=>'a'],'runs'=>[['text'=>'x']]]]));
+$ev=new RichContent($db,null,fn($id)=>$id==='kopis:PF1'?'봄 음악회':null);
+$o3=$ev->create('c',['paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'event','id'=>'kopis:PF1','name'=>'가짜'],'runs'=>[['text'=>'x']]],['kind'=>'card','align'=>'left','card'=>['t'=>'song','id'=>array_key_first(\Kkb\Services\Songs::NAMES),'name'=>'가짜'],'runs'=>[['text'=>'x']]]]]);
+check9($o3['paragraphs'][0]['card']['name']==='봄 음악회' && $o3['paragraphs'][1]['card']['name']===\Kkb\Services\Songs::NAMES[array_key_first(\Kkb\Services\Songs::NAMES)]);
+try { $ev->create('c',['paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'event','id'=>'kopis:PF2','name'=>'끝난 공연'],'runs'=>[['text'=>'x']]]]]); check9(false); } catch (ApiError $e) { check9($e->status===422 && str_contains($e->getMessage(),'끝난 공연')); }
+foreach(["\u{3164}","a\u{2800}","\u{115F}b"] as $nm) bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>['t'=>'shop','id'=>'a','name'=>$nm],'runs'=>[['text'=>'x']]]]));
+check9(MallRules::page([['t'=>'rich','paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'song','id'=>'q01','name'=>'a'],'runs'=>[['text'=>'x']]]]]])[0]['paragraphs']===[]);
 // 하루 한도: 이름 잠금 안에서 세므로 넘지 않는다 (새로 만든 시험 DB라 이 회원 글은 처음엔 없다)
 $n=0;
 for($i=0;$i<RichContent::PER_DAY+3;$i++){ try{$s->create('lim',['paragraphs'=>$sample]);$n++;}catch(ApiError $e){check9($e->status===429);} }

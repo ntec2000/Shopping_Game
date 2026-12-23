@@ -452,7 +452,7 @@ final class App
             ['POST', '#^/v1/mall/queue/(s[a-f0-9]{15})/leave$#D', fn ($u, $k, $a) => $this->queue->leave($u, $a)],
             ['POST', '#^/v1/mall/orders$#D', fn ($u) => $this->mall->order($u, $body())],
             ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel|ship|receive|exchange|return|approve|deny|reship)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
-            ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db))->create($u,$body())],
+            ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db,null,fn(string $id)=>$this->events->title($id)))->create($u,$body())],
             ['GET','#^/v1/posts/([a-f0-9]{32})$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->read($id)],
             ['POST','#^/v1/posts/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->remove($u,$id)],
             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
@@ -596,6 +596,9 @@ final class App
         if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
         $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
         $created = false;
+        $posting = $req->method === 'POST' && rtrim($req->path, '/') === '/v1/posts';
+        if ($posting) Services\RichContent::lock($this->db); // 글 한도는 거래가 확정된 뒤에 잠금을 푼다
+        try {
         $response = $this->db->tx(function () use ($uid, $key, $hash, $route, $fn, $req, &$created) {
             (new Ledger($this->db, $this->cfg))->lockWallet($uid);
             // 잠금을 기다리는 동안 합쳐진 옛 계정의 요청은 새 목표 기록을 남기지 못한다.
@@ -617,6 +620,7 @@ final class App
                 [$uid, $key, substr($route, 0, 100), $hash, $ticket?409:200, json_encode($stored, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             return [200, $result];
         });
+        } finally { if ($posting) Services\RichContent::unlock($this->db); }
         if ($created && !$this->db->pdo->inTransaction() && $this->admin->talk?->on()) {
             $path = rtrim($req->path, '/');
             if ($path === '/v1/mall/orders') {

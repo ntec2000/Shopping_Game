@@ -7,7 +7,8 @@ use Kkb\Http\ApiError;
 final class RichContent
 {
     /** @param ?callable(string):?string $storeName 동네 매장 이름(catalog.json과 등록 매장). 없으면 매장 카드는 거절 */
-    public function __construct(private Db $db, private $storeName = null) { $this->storeName ??= fn (string $id): ?string => self::storeName($db, $id); }
+    /** @param ?callable(string):?string $eventName 행사 이름(Events::title). 없으면 행사 카드는 거절 */
+    public function __construct(private Db $db, private $storeName = null, private $eventName = null) { $this->storeName ??= fn (string $id): ?string => self::storeName($db, $id); }
     /** 승인된 등록 매장, 없으면 동네 매장 목록(catalog.json)에서 이름을 찾는다 */
     public static function storeName(Db $db, string $id): ?string
     {
@@ -67,38 +68,47 @@ final class RichContent
 
     /** 한도: 회원 하루 30개·회원 전체 1,000개·모두 합쳐 50,000개. 동시에 보내도 넘지 않게 이름 잠금 안에서 세고 넣는다 */
     /** 카드 번호 모양: 매장 16자, 상품 20자, 행사·음악은 영문·숫자·기호 몇 가지 */
-    private const ID=['shop'=>'/^[a-z0-9_-]{1,16}$/D','item'=>'/^[A-Za-z0-9]{1,20}$/D','event'=>'/^[\w.:-]{1,80}$/D','song'=>'/^[a-z0-9]{1,8}$/D'];
+    public const ID=['shop'=>'/^[a-z0-9_-]{1,16}$/D','item'=>'/^[A-Za-z0-9]{1,20}$/D','event'=>'/^(?:sample:\d{1,4}|kopis:[A-Za-z0-9]{1,20}|tour:\d{1,20})$/D','song'=>'/^[a-z0-9]{1,8}$/D'];
     public const PER_DAY=30, PER_USER=1000, TOTAL=50000;
     public function create(string $uid,array $b):array
     {
         ContextCards::only($b,['paragraphs']);
         $paragraphs=$this->names(self::clean($b['paragraphs']??null));
         $id=bin2hex(random_bytes(16));
-        if ((int)($this->db->one("SELECT GET_LOCK('kg_rich_posts',5) AS ok")['ok']??0)!==1) throw ApiError::conflict('BUSY','잠시 뒤 다시 올려 주세요.');
+        // 거래 안에서 부르면 부른 쪽(App)이 확정한 뒤에 잠금을 푼다: 동시에 보내도 한도를 넘지 않게
+        $own=!$this->db->pdo->inTransaction(); if ($own) self::lock($this->db);
         try {
             $mine=$this->db->one('SELECT COUNT(*) AS n, SUM(created_at>=NOW(3)-INTERVAL 1 DAY) AS d FROM kg_rich_posts WHERE user_id=?',[$uid]);
             if ((int)($mine['d']??0)>=self::PER_DAY) throw new ApiError(429,'POST_LIMIT','글은 하루 '.self::PER_DAY.'개까지 올릴 수 있어요.');
             if ((int)($mine['n']??0)>=self::PER_USER) throw new ApiError(429,'POST_LIMIT','글이 너무 많아요. 지난 글을 지운 뒤 올려 주세요.');
             if ((int)($this->db->one('SELECT COUNT(*) AS n FROM kg_rich_posts')['n']??0)>=self::TOTAL) throw new ApiError(503,'POST_FULL','지금은 글을 더 받을 수 없어요.');
             $this->db->run('INSERT INTO kg_rich_posts(id,user_id,body) VALUES(?,?,?)',[$id,$uid,json_encode($paragraphs,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
-        } finally { $this->db->one("SELECT RELEASE_LOCK('kg_rich_posts') AS r"); }
+        } finally { if ($own) self::unlock($this->db); }
         return compact('id','paragraphs');
     }
+    public static function lock(Db $db):void { if ((int)($db->one("SELECT GET_LOCK('kg_rich_posts',5) AS ok")['ok']??0)!==1) throw ApiError::conflict('BUSY','잠시 뒤 다시 올려 주세요.'); }
+    public static function unlock(Db $db):void { $db->one("SELECT RELEASE_LOCK('kg_rich_posts') AS r"); }
     /** 카드 이름은 보낸 글이 아니라 서버의 실제 가게·상품 이름으로 바꾼다. 없는 가게·상품이면 거절 */
     public function names(array $ps):array
     {
         foreach ($ps as &$p) {
-            if ($p['kind']!=='card' || !in_array($p['card']['t'],['shop','item'],true)) continue;
-            $name=$p['card']['t']==='item'
-                ? ($this->db->one("SELECT JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name')) AS name FROM kg_mall_items i JOIN kg_mall_shops s ON s.id=i.shop_id AND s.status='APPROVED' WHERE i.id=? AND i.status='open'",[$p['card']['id']])['name']??null)
-                : ($this->storeName ? ($this->storeName)($p['card']['id']) : null);
-            self::valid(is_string($name) && self::plain($name)!=='');
-            $p['card']['name']=mb_substr(self::plain($name),0,60); $p['runs']=[['text'=>($p['card']['t']==='item'?'상품: ':'매장: ').$p['card']['name']]];
+            if ($p['kind']!=='card') continue;
+            [$t,$id]=[$p['card']['t'],$p['card']['id']];
+            $name=match($t){
+                'item'=>$this->db->one("SELECT JSON_UNQUOTE(JSON_EXTRACT(i.data,'$.name')) AS name FROM kg_mall_items i JOIN kg_mall_shops s ON s.id=i.shop_id AND s.status='APPROVED' WHERE i.id=? AND i.status='open'",[$id])['name']??null,
+                'shop'=>$this->storeName ? ($this->storeName)($id) : null,
+                'event'=>$this->eventName ? ($this->eventName)($id) : null,
+                default=>Songs::NAMES[$id]??null,
+            };
+            $kind=['shop'=>'매장','item'=>'상품','event'=>'행사','song'=>'음악'][$t];
+            // 닫히거나 없어진 카드: 어느 카드인지 알려 주어 지우고 다시 저장하게 한다
+            if (!is_string($name) || self::plain($name)==='') throw new ApiError(422,'CARD_GONE',"'".mb_substr(self::plain((string)$p['card']['name']),0,60)."' {$kind} 카드는 지금 열 수 없어요. 그 카드를 지우고 다시 저장해 주세요.");
+            $p['card']['name']=mb_substr(self::plain($name),0,60); $p['runs']=[['text'=>"{$kind}: ".$p['card']['name']]];
         }
         return $ps;
     }
     /** 안 보이는 글자·방향을 뒤집는 글자를 뺀다 */
-    public static function plain(string $s):string { return trim((string)preg_replace('/[\x{00AD}\x{061C}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{FEFF}\x{FFF9}-\x{FFFB}]/u','',$s)); }
+    public static function plain(string $s):string { return trim((string)preg_replace('/[\x{00AD}\x{034F}\x{061C}\x{115F}\x{1160}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{2800}\x{3164}\x{FEFF}\x{FFA0}\x{FFF9}-\x{FFFB}]/u','',$s)); }
 
     public function read(string $id):array
     {
