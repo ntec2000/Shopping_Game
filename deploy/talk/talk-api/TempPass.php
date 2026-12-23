@@ -62,6 +62,7 @@ final class TempPass
         self::edit($dir, function (array $x) use ($dir, $user, $by, $how, $needWait, $opts, $now, &$out) {
             $day = intdiv($now + 32400, 86400); // 한국 시간 하루
             $made = array_values(array_filter($x['made'], fn ($r) => $r['day'] === $day));
+            $x['onSince'] ??= $now; if ($now - $x['onSince'] < self::WAIT) { $out = ['warming', null, $x['onSince'] + self::WAIT]; return $x; } // 켠 뒤 하루: 앱이 꺼짐을 하루 기억하므로 그동안은 알림을 못 볼 수 있다
             $chk = $x['checked'][$user] ?? null; // 6: 같은 관리자가 30분 안에 이름·번호를 맞춰 본 결과가 '맞음'이어야 한다
             if (($chk['by'] ?? '') !== $by || ($chk['at'] ?? 0) < $now - self::CHECKED) { $out = ['unchecked', null, null]; return $x; }
             if (count($made) >= $opts['perDay']) return $x; // 2: 요청(기다림 시작)도 하루 수에 든다
@@ -69,6 +70,7 @@ final class TempPass
             $okToday = ($x['changed'][$user] ?? 0) >= $day * 86400 - 32400;
             if (count($mine) >= self::PER_USER_DAY + 1 || ($mine !== [] && $okToday)) { $out = ['user-limit', null, null]; return $x; } // 7: 실패했으면 그날 한 번 더
             $r = $x['users'][$user] ?? null; $st = $r['state'] ?? '';
+            if ($st === 'ready' && $r['exp'] < $now) { $x['users'] = self::back($x['users'], $user, $r); $r = $x['users'][$user] ?? null; $st = $r['state'] ?? ''; } // 번호를 한 번도 안 넣고 10분이 지났어도 마친 기다림은 살린다
             if ($st === 'cancelled' && $r['at'] > $now - self::WAIT) { $out = ['cancelled', null, null]; return $x; }
             if ($st === 'wait' && $r['at'] + 2 * self::WAIT <= $now) { unset($x['users'][$user]); $st = ''; self::log($dir, $now, 'wait-expire', '', $user); } // 2: 기다림이 끝난 뒤 24시간만
             $waited = $st === 'wait' && $r['at'] + self::WAIT <= $now ? $r['at'] : null;
@@ -88,7 +90,7 @@ final class TempPass
 
     /**
      * 회원이 번호로 새 비밀번호를 정한다. 잠근 채 확인하고 '쓰는 중'으로 바꾼 뒤에만 톡 서버를 부른다. 자동으로 로그인시키지 않는다.
-     * @param callable(string $user): ?string $recheck 쓸 때 다시 막는 까닭 @param callable(string $user, string $pw): bool $reset
+     * @param callable(string $user): ?string $recheck 쓸 때 다시 막는 까닭 @param callable(string $user, string $pw): string $reset 'ok'|'fail'|'unknown'
      * @return array{0:int,1:array}
      */
     public static function useCode(array $cfg, mixed $id, mixed $code, mixed $pw, string $ip, int $now, callable $recheck, callable $reset, ?callable $sleep = null): array
@@ -116,7 +118,14 @@ final class TempPass
             $x['users'][$user] = ['state' => 'using'] + $r; $ok = true; return $x; // 같은 번호로 두 번 와도 하나만 여기까지 온다
         });
         if (!$ok) return $no();
-        $why = $recheck($user); $done = $why === null && $reset($user, $pw);
+        $why = $recheck($user); $res = 'fail';
+        if ($why === null) {
+            $before = self::changedMap($dir)[$user] ?? null;
+            self::setChanged($dir, $user, $now); // 바꾸기 전에 먼저 적는다: 마지막 저장이 실패해도 옛 쇼핑 로그인은 끊긴다
+            $res = $reset($user, $pw); // 'ok' | 'fail'(확실히 안 바뀜) | 'unknown'
+            if ($res === 'fail') self::setChanged($dir, $user, $before); // 확실히 안 바뀐 때만 되돌린다
+        }
+        $done = $res === 'ok';
         self::edit($dir, function (array $x) use ($user, $now, $done) { if ($done) { unset($x['users'][$user]); $x['changed'][$user] = $now; } else $x['users'] = self::back($x['users'], $user, $x['users'][$user] ?? []); return $x; }); // 실패해도 번호는 없앤다(다시 쓰면 두 번 쓰일 수 있다)
         self::log($dir, $now, $done ? 'used' : ($why !== null ? 'refused-' . strtolower($why) : 'failed'), '', $user);
         if ($done) return [200, ['ok' => true]];
@@ -144,7 +153,7 @@ final class TempPass
                     $admins = LocalHttp::store($cfg['dir'], 'admins', ['owner' => null, 'admins' => [], 'log' => []], fn (array $x) => $x);
                     return self::refuse($u, $user, '', $admins, Desk::read($cfg['dir']), self::opts($cfg), $now);
                 };
-                $reset = fn (string $user, string $pw) => $http('POST', $api . '/_synapse/admin/v1/reset_password/' . rawurlencode($user), $adm, ['new_password' => $pw, 'logout_devices' => true])[0] === 200;
+                $reset = function (string $user, string $pw) use ($http, $api, $adm): string { $s = $http('POST', $api . '/_synapse/admin/v1/reset_password/' . rawurlencode($user), $adm, ['new_password' => $pw, 'logout_devices' => true])[0]; return $s === 200 ? 'ok' : ($s === 0 || $s >= 500 ? 'unknown' : 'fail'); };
                 return self::useCode($cfg, $q['id'] ?? null, $q['code'] ?? null, $q['password'] ?? null, $ip, $now, $recheck, $reset, $sleep);
             }
             if ($do !== 'notice' && $do !== 'cancel') return [400, ['code' => 'BAD_REQUEST', 'message' => '요청을 읽지 못했어요']];
@@ -194,6 +203,30 @@ final class TempPass
         return array_reverse(array_values(array_filter(array_map(fn ($l) => json_decode($l, true), $lines), 'is_array')));
     }
 
+    /** 오늘 더 만들 수 있는 수(관리자 화면) */
+    public static function left(string $dir, array $opts, int $now): int
+    {
+        $day = intdiv($now + 32400, 86400); $x = self::edit($dir, fn (array $a) => $a);
+        return max(0, $opts['perDay'] - count(array_filter($x['made'], fn ($r) => $r['day'] === $day)));
+    }
+    /** 쇼핑이 읽는 '바뀐 시각' 작은 파일. 쓸 때마다 앞 판을 .bak으로 남기고, 본 파일이 깨지면 .bak을 읽는다. 둘 다 깨지면 예외(쇼핑은 막는다) @return array<string,int> */
+    public static function changedMap(string $dir): array
+    {
+        $f = "$dir/temp-pass-changed.json";
+        foreach ([$f, "$f.bak"] as $p) { if (!is_file($p)) continue; $x = json_decode((string) @file_get_contents($p), true); if (is_array($x)) return $x; }
+        if (is_file($f) || is_file("$f.bak")) throw new RuntimeException('STORAGE');
+        return [];
+    }
+    private static function setChanged(string $dir, string $user, ?int $at): void
+    {
+        $f = "$dir/temp-pass-changed.json"; $lock = fopen("$f.lock", 'c'); if ($lock === false || !flock($lock, LOCK_EX)) throw new RuntimeException('STORAGE');
+        try {
+            $x = self::changedMap($dir); if ($at === null) unset($x[$user]); else $x[$user] = $at;
+            if (is_file($f) && is_array(json_decode((string) file_get_contents($f), true)) && !copy($f, "$f.bak")) throw new RuntimeException('STORAGE');
+            $tmp = "$f.tmp"; $s = json_encode($x, JSON_THROW_ON_ERROR);
+            if (file_put_contents($tmp, $s) !== strlen($s) || !rename($tmp, $f)) throw new RuntimeException('STORAGE');
+        } finally { flock($lock, LOCK_UN); fclose($lock); }
+    }
     /** 6: 총관리자가 이름·번호를 맞춰 본 결과. 맞음만 30분 남긴다 */
     public static function checked(string $dir, string $user, string $by, bool $match, int $now): void
     {

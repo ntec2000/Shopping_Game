@@ -1,4 +1,5 @@
 import type { Session } from '../talk/matrix.ts';
+import { ApiFailure } from './types.ts';
 
 /** 로그인하지 않아도 보이는 쇼핑 정보 (서버 App::handle의 공개 경로와 같게) */
 export const isPublicRead = (method: string, path: string) =>
@@ -32,7 +33,10 @@ export async function connectShop(base: string, s: Session): Promise<void> {
   const proof = await new MatrixClient(s).openId();
   const res = await fetch(`${base}/v1/auth/matrix`, { method: 'POST', redirect: 'error', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: proof.access_token }) });
-  if (!res.ok || (await res.json()).matrixUserId !== s.userId) throw new Error('shop link failed');
+  const j = await res.json().catch(() => ({})) as { matrixUserId?: string; code?: string; message?: string };
+  // 비밀번호가 바뀐 직후 1시간 쉬는 안내는 그대로 보인다
+  if (j.code === 'TALK_PASSWORD_CHANGED') throw new ApiFailure({ code: j.code, message: j.message ?? '톡 비밀번호가 바뀌었어요. 한 시간 뒤 톡에서 다시 로그인해 주세요', status: 401 });
+  if (!res.ok || j.matrixUserId !== s.userId) throw new Error('shop link failed');
 }
 
 /** 톡에서 나가면 쇼핑 쿠키도 지운다. 실패해도 서버가 아이디를 확인하므로 다음 사람이 이전 포인트를 쓸 수는 없다 */
@@ -47,6 +51,6 @@ export function leaveShop(): void {
 export async function dropShopOthers(s: Session): Promise<boolean> {
   if (import.meta.env.VITE_API_MODE !== 'http' || shopGate.closed) return true; // 쇼핑 서버가 없으면 끊을 쿠키도 없다
   const base = import.meta.env.VITE_API_BASE.replace(/\/$/, '');
-  const cut = async () => { const r = await fetch(`${base}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"all":true}' }); return r.status === 409 ? null : r.ok && (await r.json()).cut === true; };
+  const cut = async () => { const r = await fetch(`${base}/v1/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Matrix-User': s.userId }, body: '{"all":true}' }); /* 이 휴대폰에 남은 다른 톡 계정의 쇼핑 쿠키를 끊지 않게 */ return r.status === 409 ? null : r.ok && (await r.json()).cut === true; };
   try { const first = await cut(); if (first !== null) return first; await connectShop(base, s); return (await cut()) === true; } catch { return false; }
 }

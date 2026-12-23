@@ -32,7 +32,7 @@ export function openUseCode() {
       if (!strong(pw.value)) throw new Error('새 비밀번호는 10자 이상, 숫자와 영어 소문자를 함께 넣어 주세요.');
       if (pw.value !== pw2.value) throw new Error('두 비밀번호가 달라요.');
       await post({ do: 'use', id: id.value.trim(), code: code.value.trim(), password: pw.value });
-      pw.value = pw2.value = code.value = ''; m.close(); toast('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.');
+      pw.value = pw2.value = code.value = ''; m.close(); toast('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요. 안전을 위해 쇼핑은 1시간 뒤부터 쓸 수 있어요.');
     })), { label: '임시 번호로 새 비밀번호 정하기' });
 }
 
@@ -76,7 +76,7 @@ export function adminTempPass(ask: <T>(q: Record<string, unknown>) => Promise<T>
   openModal(h('div', { class: 'sheet' }, h('h2', {}, tr('{0}님 임시 번호').replace('{0}', label)),
     h('p', { class: 'muted' }, '1. 회원이 이메일로 보낸 이름과 전화번호를 넣어 이 계정 것인지 확인해요. 2. 맞으면 그 번호로 직접 전화를 걸어요(걸려 온 전화로는 하지 않아요). 3. 통화하면서 번호를 만들어 불러 주고, 끊기 전에 비밀번호를 바꾸게 해요. 카톡·문자·이메일로 번호를 보내지 않아요.'),
     h('label', { class: 'field' }, '이름', name), h('label', { class: 'field' }, '전화번호', phone),
-    actBtn('이 계정 것인지 확인', 'btn--ghost btn--block', async () => { const r = await ask<{ match: boolean }>({ do: 'tp-person', user, name: name.value, phone: phone.value }); res.textContent = tr(r.match ? '맞아요. 이 번호로 직접 전화해 주세요.' : '이 계정에 적힌 이름·번호가 아니에요. 만들지 마세요.'); }), res,
+    actBtn('이 계정 것인지 확인', 'btn--ghost btn--block', async () => { const r = await ask<{ match: boolean; left?: number }>({ do: 'tp-person', user, name: name.value, phone: phone.value }); res.textContent = tr(r.match ? '맞아요. 이 번호로 직접 전화해 주세요.' : '이 계정에 적힌 이름·번호가 아니에요. 만들지 마세요.') + (typeof r.left === 'number' ? ` ${tr('오늘 더 만들 수 있는 수: {0}').replace('{0}', String(r.left))}` : ''); }), res,
     h('label', { class: 'field' }, '어떻게 확인했나요', how), h('label', { class: 'field' }, '인증 앱 여섯 자리(만들 때마다 새로)', code),
     actBtn('임시 번호 만들기', 'btn--block', async () => {
       const r = await ask<{ code?: string; waitUntil?: number }>({ do: 'tp-issue', user, how: how.value, code: code.value.trim() }); code.value = '';

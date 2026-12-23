@@ -44,7 +44,7 @@ export class HttpApi implements Api {
         if (res.ok) return (await res.json()) as T;
         if (res.status === 401 && talk && !linked) { // 쇼핑 쿠키가 없거나 다른 계정 것: 한 번 연결하고 같은 멱등키로 재시도
           linked = true;
-          try { await this.linkTalk(talk); } catch { throw new ApiFailure({ code: 'MATRIX_LINK_FAILED', message: '톡 계정과 쇼핑을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', status: 503 }); }
+          try { await this.linkTalk(talk); } catch (e) { if (e instanceof ApiFailure) throw e; throw new ApiFailure({ code: 'MATRIX_LINK_FAILED', message: '톡 계정과 쇼핑을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', status: 503 }); }
           attempt--; continue;
         }
         if (res.status === 401 && !TALK && !guested && !noGuest) { // 자체 로그인: 게스트 계정 쿠키 발급 후 한 번 재시도 (결정 D-2)

@@ -134,7 +134,7 @@ final class Admins
             $match = Person::owns($dir, $plain, $user);
             TempPass::checked($dir, $user, $me, $match, $now); // 만들 때 서버가 이 결과를 본다
             $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-person', $user)); // 무엇을 넣었는지는 적지 않는다
-            return [200, ['match' => $match]];
+            return [200, ['match' => $match, 'left' => TempPass::left($dir, $o, $now)]];
         }
         $c = TwoStep::check($dir, $me, $token, $q['code'] ?? null, $now);
         if ($c !== 'ok') return $c === 'wait' ? [429, self::err('TOO_MANY_CODES', '여러 번 틀려서 15분 동안 쉬어요.')] : [403, self::err('BAD_CODE', '인증 앱에 지금 보이는 여섯 자리를 새로 적어 주세요.')];
@@ -154,7 +154,8 @@ final class Admins
         [$r, $code, $until] = TempPass::issue($dir, $user, $me, $how, $wait, $o, $now);
         $this->edit(fn (array $x) => self::note($x, $now, $me, 'tp-' . $r, $user));
         return match ($r) {
-            'code' => [200, ['code' => $code, 'expires' => $now + TempPass::TTL]],
+            'code' => [200, ['code' => $code, 'expires' => $now + TempPass::TTL, 'left' => TempPass::left($dir, $o, $now)]],
+            'warming' => [409, self::err('WARMING', '임시 번호를 켠 뒤 24시간이 지나야 만들 수 있어요. 그동안 회원 앱이 알림을 받을 준비를 해요.')],
             'wait' => [202, ['waitUntil' => $until]],
             'cancelled' => [409, self::err('CANCELLED', '회원이 \'내가 한 게 아니에요\'를 눌렀어요. 24시간 동안 만들 수 없어요.')],
             'user-limit' => [429, self::err('USER_LIMIT', '이 회원에게는 오늘 이미 만들었어요.')],

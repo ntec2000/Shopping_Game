@@ -11139,6 +11139,8 @@ export const shopFil: Record<string, string> = {
   "기본으로 되돌렸어요. 저장을 누르면 반영돼요.": "Naibalik sa basic. Pindutin ang I-save para mailapat.",
   "매장 스킨": "Skin ng tindahan",
   "견본 보고 고르기": "Tingnan ang sample at pumili",
+  "오늘 더 만들 수 있는 수: {0}": "Natitira ngayong araw: {0}",
+  "비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요. 안전을 위해 쇼핑은 1시간 뒤부터 쓸 수 있어요.": "Napalitan na ang password. Mag-sign in gamit ang bagong password. Para sa kaligtasan, magagamit ang shopping makalipas ang 1 oras.",
   "인물": "Mga tao",
   "소품": "Aksesorya",
   "표정": "Ekspresyon",

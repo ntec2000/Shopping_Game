@@ -19,6 +19,7 @@ $http = function (string $m, string $url, string $tok, ?array $d = null) use (&$
     return [200, []];
 };
 $now = 1_800_000_000; $key = '';
+file_put_contents("$dir/temp-pass.json", json_encode(['users' => [], 'made' => [], 'changed' => [], 'checked' => [], 'onSince' => $now - 90000])); // 켠 지 하루가 지난 서버
 (new Admins($cfg, $http))->setOwner('boss', $now);
 $adm = function (array $q, string $who = 'boss', array $c = []) use ($cfg, $http, &$now) { $now += 1; return (new Admins($c + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode($q), '10.0.0.9', $now); };
 $use = function (array $q, string $ip = '10.0.0.7', array $c = []) use ($cfg, $http, &$now) { return TempPass::gate($c + $cfg, 'POST', ['origin' => 'https://talk.test'], json_encode(['do' => 'use'] + $q), $ip, $now, $http, static fn () => null); };
@@ -92,7 +93,8 @@ $check(is_file("$dir/temp-pass.key") && !str_contains((string) file_get_contents
 $check(count($adm(['do' => 'tp-log'])[1]['log']) > 5 && $adm(['do' => 'tp-log'], 'minjun')[0] === 403, '총관리자만 기록을 봄');
 // 이름·전화번호 맞춰 보기: 맞음/아님만
 Person::claim($dir, Person::plain('김지유', '010-2222-3333'), $id('jiyu'));
-$check($adm(['do' => 'tp-person', 'user' => $id('jiyu'), 'name' => '김지유', 'phone' => '01022223333'])[1] === ['match' => true] && $adm(['do' => 'tp-person', 'user' => $id('jiyu'), 'name' => '김지유', 'phone' => '01099999999'])[1] === ['match' => false], '이름·번호는 맞음/아님만');
+$t1 = $adm(['do' => 'tp-person', 'user' => $id('jiyu'), 'name' => '김지유', 'phone' => '01022223333'])[1]; $t2 = $adm(['do' => 'tp-person', 'user' => $id('jiyu'), 'name' => '김지유', 'phone' => '01099999999'])[1];
+$check($t1['match'] === true && $t2['match'] === false && array_keys($t1) === ['match', 'left'] && is_int($t1['left']), '이름·번호는 맞음/아님만(오늘 남은 수와 함께)');
 $check(!str_contains((string) file_get_contents("$dir/admins.json"), '2222'), '맞춰 본 번호는 적지 않음');
 // 2단계 인증 강제 스위치: 꺼진 관리자는 목록(켜는 화면)만
 $check($adm(['do' => 'members'], 'minjun', ['requireTwoStep' => true])[1]['code'] === 'NEED_TWO_STEP' && $adm(['do' => 'list'], 'minjun', ['requireTwoStep' => true])[0] === 200 && ($adm(['do' => 'members'], 'minjun')[1]['code'] ?? '') !== 'NEED_TWO_STEP', '2단계 인증 강제는 스위치로, 켜는 화면은 열림');
@@ -120,6 +122,24 @@ $dir2 = $dir . '/other'; mkdir($dir2, 0700); file_put_contents("$dir2/handles.js
 (new Admins(['dir' => $dir2] + $cfg, $http))->setOwner('boss', $now);
 $r = (new Admins(['dir' => $dir2] + $cfg, $http))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => 'Bearer token-of-boss'], json_encode(['do' => 'tp-person', 'user' => $id('jiyu'), 'name' => '김지유', 'phone' => '01022223333']), '10.0.0.9', $now);
 $check(($r[1]['code'] ?? '') === 'NEED_TWO_STEP', '2단계 인증을 끈 총관리자는 이름·번호도 못 맞춰 봄');
+
+// 재점검 고침
+$f = "$dir/temp-pass-changed.json";
+$check(is_file($f) && isset(TempPass::changedMap($dir)[$id('minsu')]), '바뀐 시각은 작은 파일에 따로');
+file_put_contents($f, '{broken'); $check(isset(TempPass::changedMap($dir)[$id('minsu')]), '본 파일이 깨지면 .bak을 읽음');
+file_put_contents("$f.bak", '{broken'); $thrown = false; try { TempPass::changedMap($dir); } catch (RuntimeException) { $thrown = true; } $check($thrown, '둘 다 깨지면 막음(지우기만 해서 옛 쿠키가 살아나지 않게)');
+file_put_contents($f, json_encode([$id('minsu') => 1])); file_put_contents("$f.bak", json_encode([$id('minsu') => 1]));
+$now += 3 * 86400; $users['u1'] = []; $seen['u1'] = 0; $cu = $issue('u1')[1]['code'] ?? '';
+$http2 = function (string $m, string $url, string $tok, ?array $d = null) use ($http) { return str_contains($url, '/reset_password/') ? [0, null] : $http($m, $url, $tok, $d); };
+TempPass::gate($cfg, 'POST', ['origin' => 'https://talk.test'], json_encode(['do' => 'use', 'id' => 'u1', 'code' => $cu, 'password' => $good]), '10.5.0.1', $now, $http2, static fn () => null);
+$check(isset(TempPass::changedMap($dir)[$id('u1')]), '바꾸기 결과를 모르면 바뀐 시각을 남김(쇼핑은 끊김)');
+$now += 86400; $users['u2'] = []; $seen['u2'] = 0; $cu2 = $issue('u2')[1]['code'] ?? '';
+$http3 = function (string $m, string $url, string $tok, ?array $d = null) use ($http) { return str_contains($url, '/reset_password/') ? [400, []] : $http($m, $url, $tok, $d); };
+TempPass::gate($cfg, 'POST', ['origin' => 'https://talk.test'], json_encode(['do' => 'use', 'id' => 'u2', 'code' => $cu2, 'password' => $good]), '10.5.0.2', $now, $http3, static fn () => null);
+$check(!isset(TempPass::changedMap($dir)[$id('u2')]), '확실히 안 바뀌었으면 바뀐 시각을 지움');
+$users['u3'] = []; $seen['u3'] = $now; $now += 86400; $seen['u3'] = $now; $issue('u3'); $now += 86400; $issue('u3'); $now += 700;
+$r = $issue('u3'); $check($r[0] === 200 && isset($r[1]['code']), '번호를 안 넣고 10분이 지나도 다시 기다리지 않음');
+$dir3 = $dir . '/warm'; mkdir($dir3, 0700); $check(TempPass::issue($dir3, $id('u3'), $id('boss'), 'call', false, TempPass::opts($cfg), $now)[0] === 'warming', '켠 뒤 24시간은 만들지 않음');
 
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? rmdir((string) $f) : unlink((string) $f);
 rmdir($dir);

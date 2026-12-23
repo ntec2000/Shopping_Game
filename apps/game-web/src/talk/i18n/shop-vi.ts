@@ -11139,6 +11139,8 @@ export const shopVi: Record<string, string> = {
   "기본으로 되돌렸어요. 저장을 누르면 반영돼요.": "Đã trở về cơ bản. Nhấn Lưu để áp dụng.",
   "매장 스킨": "Giao diện cửa hàng",
   "견본 보고 고르기": "Xem mẫu và chọn",
+  "오늘 더 만들 수 있는 수: {0}": "Còn có thể tạo hôm nay: {0}",
+  "비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요. 안전을 위해 쇼핑은 1시간 뒤부터 쓸 수 있어요.": "Đã đổi mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới. Vì an toàn, bạn có thể mua sắm sau 1 giờ.",
   "인물": "Nhân vật",
   "소품": "Phụ kiện",
   "표정": "Biểu cảm",
