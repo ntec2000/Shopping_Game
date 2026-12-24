@@ -31,6 +31,7 @@ export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, ju
   let x0 = 0, one = false; body.addEventListener('touchstart', (e) => { one = e.touches.length === 1; x0 = e.touches[0]!.clientX; }, { passive: true }); body.addEventListener('touchend', (e) => { const d = e.changedTouches[0]!.clientX - x0; if (one && Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
   const keys = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }; document.addEventListener('keydown', keys);
   const m = openModal(h('div', { class: 'pv' }, body, h('div', { class: 'pv-bar' }, prev, count, next), h('div', { class: 'club-row' }, all,
+    action('꾸미기', async () => { const f = await (await import('../ui/photo-edit.ts')).openEdit(await load(now()), '저장'); if (f) { await saveFile(mediaName('image/jpeg'), f); toast('꾸민 사진을 기기에 저장했어요.'); } }, 'btn--ghost btn--sm'),
     action('저장', async () => { const b = await load(now()); await saveFile(mediaName(b.type || 'image/jpeg', now().ts), b); toast('사진을 저장했어요.'); }, 'btn--ghost btn--sm'),
     jump ? action('대화로 가기', async () => { m.close(); jump(now().id); }, 'btn--ghost btn--sm') : null, side)), { label: '사진', onClose: () => document.removeEventListener('keydown', keys) });
   draw();
