@@ -3,7 +3,7 @@
 import { FACES, HAIR_AT, SIZE, type Box, type Face, type Part } from './face-mix-data.ts';
 import { TOON_FACES, TOON_HAIR_AT } from './face-toon-data.ts';
 import type { Ratio } from './app/look-alike.ts';
-import { HAIR_TONES, MOLES, SIZES, TONES, type Mix, type Piece, type Size } from './avatar-photo.ts';
+import { ART, HAIR_TONES, MOLES, SIZES, TONES, type Mix, type Piece, type Size } from './avatar-photo.ts';
 import { h, tr } from '../ui/dom.ts';
 import { APP_FONT } from '../ui/font.ts';
 
@@ -11,7 +11,7 @@ const FOLDER = (m: Mix) => (m.toon ? 'avatar-toon/' : 'avatar-mix/'), facesOf = 
 /** 고른 그림만 받는다. 많이 바꿔 봐도 메모리가 넘치지 않게 가장 오래된 것부터 버린다 */
 function load(name: string): Promise<ImageBitmap> {
   let p = got.get(name); if (p) { got.delete(name); got.set(name, p); return p; }
-  p = fetch(`./${name}.webp`).then((r) => { if (!r.ok) throw new Error(`avatar-mix ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b)); p.catch(() => got.delete(name)); got.set(name, p);
+  p = fetch(`./${name}.webp${ART}`).then((r) => { if (!r.ok) throw new Error(`avatar-mix ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b)); p.catch(() => got.delete(name)); got.set(name, p);
   if (got.size > 40) { const [old, img] = got.entries().next().value!; got.delete(old); void img.then((b) => b.close(), () => {}); } return p;
 }
 const board = (w: number, t: number) => { const c = h('canvas', { width: w, height: t }), g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; return g; };
