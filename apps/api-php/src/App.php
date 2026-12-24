@@ -398,6 +398,7 @@ final class App
             ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/(enable|disable)$#D',fn($u,$k,$id,$action)=>$campaign()->manage($u,null,$id,$action)],
             ['GET','#^/v1/me/home$#D',fn($u)=>$orders()->home($u)],
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/review$#D',fn($u,$k,$id)=>$orders()->review($u,$id,$body())],
+            ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/review/remove$#D',fn($u,$k,$id)=>$orders()->removeReview($u,$id)],
             ['GET','#^/v1/talk-shops$#D',fn()=>$orders()->ratings($req->query['ids']??null)],
             ['POST','#^/v1/shop-slots$#D',fn($u)=>(new Services\ShopSlots($this->db))->put($u,$body())],
             ['GET','#^/v1/shop-slots$#D',fn()=>(new Services\ShopSlots($this->db))->listing($req->query)],
