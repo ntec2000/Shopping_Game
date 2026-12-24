@@ -1,4 +1,5 @@
 /** 총괄 관리자(talk-api/my-admin.php): 현황, 회원, 신고, 가게, 공지, 정책, 관리자. 총관리자는 서버 PC에서 정한다. 권한은 늘 서버가 확인한다 */
+import { bcell, bfacts, brow, btable } from '../ui/board-row.ts';
 import { insight } from './insight.ts';
 import { membershipAdmin } from './membership.ts';
 import { pointsSheet } from './admin-points.ts';
@@ -85,17 +86,20 @@ export function talkAdminPage(): Page {
     };
     const members = () => {
       const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'wait' | 'stopped' = '', n = 0;
-      const row = (u: Members['users'][number]) => h('li', { class: 'adm-row' }, h('b', {}, raw(u.name || id(u.user))), h('small', {}, raw(`${id(u.user)}${u.at ? ` · ${tr('가입')} ${when(u.at)}` : ''}${u.seen ? ` · ${tr('최근 사용')} ${when(u.seen)}` : ''}`)), u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : u.wait ? '가입 대기' : '정상', u.stopped ? 'stop' : u.wait ? 'wait' : 'ok'),
+      /** 오늘이면 시각, 아니면 날짜만 */
+      const short = (at?: number | null) => { if (!at) return '-'; const d = new Date(at); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : d.toLocaleDateString(locale(), { month: '2-digit', day: '2-digit', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: '2-digit' }) }); };
+      const state = (u: Members['users'][number]) => u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : u.wait ? '가입 대기' : '정상', u.stopped ? 'stop' : u.wait ? 'wait' : 'ok');
+      const row = (u: Members['users'][number], no: number) => ({ cells: [bcell(raw(num(no))), bcell(h('b', {}, raw(u.name || id(u.user)))), bcell(raw(id(u.user)), true), bcell(raw(short(u.at)), true), bcell(raw(short(u.seen))), state(u)], more: [bfacts([['이름', raw(u.name || '-')], ['아이디', raw(id(u.user))], ['가입', raw(u.at ? when(u.at) : '-')], ['최근 사용', raw(u.seen ? when(u.seen) : '-')]]),
         acts(u.wait ? null : actBtn('자세히', 'btn--ghost btn--sm', () => openMember(u.user, () => void get())),
         u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!sure('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }),
         owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('임시 번호', 'btn--ghost btn--sm', async () => { (await import('../talk/temp-pass-ui.ts')).adminTempPass((q) => ask(c, q), u.user, u.name || id(u.user)); }) : null, // 서버 스위치가 꺼져 있으면 만들 때 '꺼져 있어요'가 나온다
         // 총관리자만: 이름으로 찾은 회원을 바로 관리자로 (같은 이름이 있을 수 있어 확인 창에 이름과 아이디를 함께 적는다. 서버도 총관리자인지 다시 본다)
-        owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!confirm(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => `${u.name ? `${u.name} (${id(u.user)})` : id(u.user)}${u.at ? `, ${tr('가입')} ${when(u.at)}` : ''}`))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null));
+        owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!confirm(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => `${u.name ? `${u.name} (${id(u.user)})` : id(u.user)}${u.at ? `, ${tr('가입')} ${when(u.at)}` : ''}`))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null)] });
       const get = async (from = 0) => {
         const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['wait', '가입 대기'], ['stopped', '이용 정지']], only, (k) => { only = k; void get(); }));
         try { const r = await ask<Members>(c, { do: 'members', q: find.value, only, from }); await askNicks(r.users.map((u) => u.user)); if (t !== n) return;
-          set(list, h('p', { class: 'muted', role: 'status' }, `${num(r.total)}명`), h('ul', { class: 'gd-devices' }, ...r.users.map(row)), r.users.length ? null : note('찾는 회원이 없어요.'), h('div', { class: 'adm-acts' }, from ? actBtn('이전', 'btn--ghost btn--sm', () => get(from - 20)) : null, r.next !== null ? actBtn('다음', 'btn--ghost btn--sm', () => get(r.next!)) : null));
+          set(list, h('p', { class: 'muted', role: 'status' }, `${num(r.total)}명`), r.users.length ? btable('is-talk', [['번호'], ['이름'], ['아이디', true], ['가입', true], ['최근 사용'], ['상태']], r.users.map((u, i) => row(u, r.total - from - i))) : null, r.users.length ? null : note('찾는 회원이 없어요.'), h('div', { class: 'adm-acts' }, from ? actBtn('이전', 'btn--ghost btn--sm', () => get(from - 20)) : null, r.next !== null ? actBtn('다음', 'btn--ghost btn--sm', () => get(r.next!)) : null));
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
       };
       let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
@@ -110,7 +114,7 @@ export function talkAdminPage(): Page {
     const reports = () => {
       const all = st.reports, list = (all ?? []).filter((r) => r.state === show), move = (r: Report, state: State) => actBtn(state === 'open' ? '대기로 되돌리기' : state === 'hold' ? '보류하기' : '처리 완료로', 'btn--ghost btn--sm', async () => { await ask(c, { do: 'report', key: r.key, state }); await again(); });
       return [sheet('신고', pills('신고 상태', (Object.entries(REPORT) as [State, string][]).map(([k, t]) => [k, t, (all ?? []).filter((r) => r.state === k).length] as const), show, (k) => { show = k; void draw(); }),
-        all === null ? note('신고를 불러오지 못했어요.') : list.length ? h('ul', { class: 'gd-devices' }, ...list.map((r) => h('li', { class: 'adm-row' }, h('b', {}, raw(why(r.reason))), h('small', {}, raw(`${r.sender ? `${tr('신고된 사람')} ${id(r.sender)} · ` : ''}${tr('신고한 사람')} ${id(r.reporter)}${r.at ? ` · ${when(r.at)}` : ''}`)),
+        all === null ? note('신고를 불러오지 못했어요.') : list.length ? h('ul', { class: 'gd-devices' }, ...list.map((r) => brow(h('b', {}, raw(why(r.reason))), h('small', {}, raw(`${r.sender ? `${tr('신고된 사람')} ${id(r.sender)} · ` : ''}${tr('신고한 사람')} ${id(r.reporter)}${r.at ? ` · ${when(r.at)}` : ''}`)),
           h('div', { class: 'adm-acts' }, ...(['done', 'hold', 'open'] as const).filter((s) => s !== r.state).map((s) => s === 'open' || r.state === 'open' ? move(r, s) : null), r.sender && r.sender !== me ? actBtn('이용 정지', 'btn--ghost btn--sm', async () => { if (await limit('suspend', r.sender!) && r.state === 'open') { await ask(c, { do: 'report', key: r.key, state: 'done' }); await again(); } }) : null)))) : note('들어온 신고가 없어요.'),
         note('이용 정지를 누르면 그 신고는 처리 완료가 돼요. 정지는 회원 화면에서 풀 수 있어요.'))];
     };
@@ -119,7 +123,7 @@ export function talkAdminPage(): Page {
       const row = (x: Ask) => {
         const say = h('textarea', { class: 'inp', maxlength: 500, 'aria-label': '답할 내용' }); say.value = x.say;
         const send = (state: 'open' | 'done', label: string, cls: string) => actBtn(label, cls, async () => { if (state === 'done' && !say.value.trim()) throw new Error('답할 내용을 적어 주세요.'); await ask(c, { do: 'help', id: x.id, state, say: say.value.trim() }); toast(state === 'done' ? '답을 보냈어요.' : '대기로 되돌렸어요.'); await again(); });
-        return h('li', { class: 'adm-row' }, h('b', {}, KINDS[x.kind] ?? KINDS.other), h('small', {}, raw(`${tr('보낸 사람')} ${id(x.user)} · `), helpWhen(x.at)), h('p', {}, raw(x.text)), x.order ? helpOrder(x.order) : null, tag(x.state === 'open' ? '처리 대기' : '처리 완료', x.state === 'open' ? 'open' : 'ok'), say,
+        return brow(h('b', {}, KINDS[x.kind] ?? KINDS.other), h('small', {}, raw(`${tr('보낸 사람')} ${id(x.user)} · `), helpWhen(x.at)), h('p', {}, raw(x.text)), x.order ? helpOrder(x.order) : null, tag(x.state === 'open' ? '처리 대기' : '처리 완료', x.state === 'open' ? 'open' : 'ok'), say,
           h('div', { class: 'adm-acts' }, send('done', x.state === 'open' ? '답 보내기' : '답 고치기', 'btn--sm'), x.state === 'done' ? send('open', '대기로 되돌리기', 'btn--ghost btn--sm') : null));
       };
       void ask<{ helps: Ask[] }>(c, { do: 'helps' }).then(async (r) => { await askNicks(r.helps.map((x) => x.user)); if (t === turn) set(out, r.helps.length ? h('ul', { class: 'gd-devices' }, ...r.helps.map(row)) : note('들어온 도움 요청이 없어요.')); }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
@@ -137,7 +141,7 @@ export function talkAdminPage(): Page {
       const row = (x: Case) => {
         const st = h('select', { class: 'inp', 'aria-label': '상태' }, ...ST.map(([v, l]) => h('option', { value: v, selected: v === x.status }, l))) as HTMLSelectElement;
         const say = h('textarea', { class: 'inp', maxlength: 500, 'aria-label': '신고한 사람에게 보일 답' });
-        return h('li', { class: 'adm-row' }, h('b', { class: 'num' }, raw(x.no)), x.money ? tag(`돈 피해 ${x.amount ? x.amount.toLocaleString() + '원' : ''}`, 'open') : null, x.sameTarget > 1 ? tag(`같은 사람 신고 ${x.sameTarget}건`, 'open') : null,
+        return brow(h('b', { class: 'num' }, raw(x.no)), x.money ? tag(`돈 피해 ${x.amount ? x.amount.toLocaleString() + '원' : ''}`, 'open') : null, x.sameTarget > 1 ? tag(`같은 사람 신고 ${x.sameTarget}건`, 'open') : null,
           h('small', {}, raw(`${tr('신고한 사람')} ${id(x.by)} → ${tr('신고된 사람')} ${id(x.target.user)} · `), helpWhen(x.at)), h('p', {}, raw(`[${WHY[x.reason] ?? x.reason}] ${x.target.title}`)), x.text ? h('p', {}, raw(x.text)) : null,
           x.lines.length ? h('details', {}, h('summary', {}, `${tr('증거 대화')} ${x.lines.length}`), ...x.lines.map((l) => h('p', { class: 'muted' }, raw(`${id(l.who)}: ${l.body}`)))) : null,
           x.photos.length ? evidence(x.photos) : null, x.appeal ? h('p', { class: 'muted' }, raw(`${tr('해명')}: ${x.appeal.text}`)) : null,
@@ -157,7 +161,7 @@ export function talkAdminPage(): Page {
         const all = l.flatMap((s) => lines(s.months[month])), n = add(all, 'n'), by = (Object.keys(CHANNELS) as Channel[]).map((k) => ({ k, n: add(all.filter((r) => r.k === k), 'n') })).filter((r) => r.n).sort((a, b) => b.n - a.n);
         set(out, sheet('이번 달 가게 실적', note('실적 보내기를 켠 가게가 스스로 보낸 숫자예요. 이용을 마친 주문만 세고, 손님과 상품은 보이지 않아요.'), h('div', { class: 'sc-kpis' }, ...([['보낸 가게', raw(num(l.length))], ['주문', raw(num(n))], ['매출', won(add(all, 'net'))], ['셈한 수수료', won(add(all, 'fee'))]] as const).map(([k, v]) => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, v))))),
           by.length ? sheet('어떤 주문이 많은가요?', h('ul', { class: 'adm-share' }, ...by.map((r) => h('li', {}, h('span', {}, CHANNELS[r.k]), h('i', { 'aria-hidden': 'true', style: `width:${Math.max(2, r.n / n * 100)}%` }), h('b', {}, raw(`${Math.round(r.n / n * 100)}% · ${num(r.n)}`)))))) : null,
-          sheet('가게마다', l.length ? h('ul', { class: 'gd-devices' }, ...l.map((s) => { const r = lines(s.months[month]); return h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · ${when(s.at * 1000)}`)), s.wait ? tag(`처리할 주문 ${s.wait}건`, 'wait') : null,
+          sheet('가게마다', l.length ? h('ul', { class: 'gd-devices' }, ...l.map((s) => { const r = lines(s.months[month]); return brow(h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · ${when(s.at * 1000)}`)), s.wait ? tag(`처리할 주문 ${s.wait}건`, 'wait') : null,
             r.length ? h('dl', { class: 'sh-dl' }, ...r.map((x) => h('div', {}, h('dt', {}, CHANNELS[x.k]), h('dd', {}, h('span', {}, `주문 ${x.n}건`), raw(' · '), h('span', {}, won(x.net)))))) : note('이번 달 실적이 아직 없어요.'), h('small', {}, h('span', {}, '셈한 수수료'), raw(' '), h('span', {}, won(add(r, 'fee'))))); })) : note('아직 실적을 보낸 가게가 없어요. 사장님이 판매자센터의 가게 설정에서 켜면 보여요.')));
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
@@ -180,7 +184,7 @@ export function talkAdminPage(): Page {
           try { await api.raw('POST', `/v1/mall/review/shop-docs/${id}/${path}`, { ticket: await tk(id, path) }); toast(tr(msg)); set(shown); await load(); }
           catch (e) { toast(e instanceof NeedCode ? tr('위에서 2단계 인증 숫자를 먼저 넣어 주세요.') : e instanceof Error ? e.message : String(e), 'err'); } });
         set(box, sheet('사업자등록증', note(tr('확인한 날부터 {0}일, 확인하지 않으면 올린 날부터 {1}일 뒤 저절로 지워져요. 볼 때마다 2단계 인증을 확인하고 기록에 남아요.').replace('{0}', String(r.retention.checkedDays)).replace('{1}', String(r.retention.uncheckedDays))),
-          r.items.length ? h('ul', { class: 'gd-devices' }, ...r.items.map((x) => h('li', { class: 'adm-row' }, h('b', {}, raw(x.shop)), h('small', {}, `${x.checked ? tr('확인함') : tr('확인 기다림')} · ${tr('올린 날')} ${day(x.createdMs)} · ${tr('지울 날')} ${day(x.expiresMs)}`),
+          r.items.length ? h('ul', { class: 'gd-devices' }, ...r.items.map((x) => brow(h('b', {}, raw(x.shop)), h('small', {}, `${x.checked ? tr('확인함') : tr('확인 기다림')} · ${tr('올린 날')} ${day(x.createdMs)} · ${tr('지울 날')} ${day(x.expiresMs)}`),
             h('span', { class: 'adm-acts' }, see(x.id, x.shop), x.checked ? null : act(x.id, 'check', '확인함', '확인했어요.'), act(x.id, 'remove', '지우기', '지웠어요.'))))) : note('올라온 등록증이 없어요.'), shown));
         box.hidden = false;
       };
@@ -192,7 +196,7 @@ export function talkAdminPage(): Page {
       const load = async () => {
         const { shops: l } = await api.raw<{ shops: (Shop & { rev: number })[] }>('GET', '/v1/mall/review');
         const put = (s: Shop & { rev: number }, ok: boolean, label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const note = ok ? '' : prompt(tr('사장님에게 보여 줄 이유를 적어 주세요. 상품은 쇼핑몰에서 보이지 않게 돼요.')); if (note === null) return; try { await api.raw('POST', `/v1/mall/review/${s.id}`, { ok, note: note.slice(0, 200), rev: s.rev }); toast('가게 상태를 바꿨어요.'); } finally { await load(); } });
-        set(box, sheet('쇼핑몰 입점', l.length ? h('ul', { class: 'gd-devices' }, ...l.sort((a, b) => order[a.status] - order[b.status]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name)), h('small', {}, raw([s.owner, s.bizNo, s.address, s.phone, s.mailOrderNo].filter(Boolean).join(' · '))), tag(STATE[s.status][0], STATE[s.status][1]), h('div', { class: 'adm-acts' }, s.status !== 'APPROVED' ? put(s, true, '승인하기') : null, s.status !== 'REJECTED' ? put(s, false, '보류하기') : null)))) : note('아직 입점을 신청한 가게가 없어요.')));
+        set(box, sheet('쇼핑몰 입점', l.length ? h('ul', { class: 'gd-devices' }, ...l.sort((a, b) => order[a.status] - order[b.status]).map((s) => brow(h('b', {}, raw(s.name)), h('small', {}, raw([s.owner, s.bizNo, s.address, s.phone, s.mailOrderNo].filter(Boolean).join(' · '))), tag(STATE[s.status][0], STATE[s.status][1]), h('div', { class: 'adm-acts' }, s.status !== 'APPROVED' ? put(s, true, '승인하기') : null, s.status !== 'REJECTED' ? put(s, false, '보류하기') : null)))) : note('아직 입점을 신청한 가게가 없어요.')));
         box.hidden = false;
       };
       void load().catch(() => {}); return box;
@@ -210,7 +214,7 @@ export function talkAdminPage(): Page {
         const my = ++asked, q = new URLSearchParams({ limit: '50', offset: String(offset) }); if (source.value) q.set('source', source.value); if (state.value) q.set('state', state.value);
         const r = await api.raw<{ rows: Row[]; next: number | null }>('GET', `/v1/mall/review/orders?${q}`); if (my !== asked) return;
         const seen = r.rows.some((o) => o.state === 'returning') ? await (await import('./mall-review.ts')).returnsSeen() : null; if (my !== asked) return;
-        const rows = r.rows.filter((o) => !only || o.channel === only).map((o) => h('li', { class: 'adm-row' }, h('b', {}, raw(o.shop || '-')), h('small', {}, h('span', {}, FROM[o.source] ?? o.source), raw(' · '), h('span', {}, WAY[o.channel] ?? o.channel), raw(` · ${when(o.created)}`)), h('b', {}, money(o.total)), tag(STATES[o.state] ?? o.state, ['returning', 'exchanging', 'placed'].includes(o.state) ? 'wait' : o.state === 'canceled' ? 'stop' : 'ok'), !seen || o.state !== 'returning' ? null : seen.has(`${o.source}|${o.id}`) ? tag('처리 중', 'open') : o.source === 'store' ? null : h('div', { class: 'adm-acts' }, actBtn('반품 살펴보기', 'btn--ghost btn--sm', async () => { if (await (await import('./mall-review.ts')).takeReturn(o.source, o.id)) await load(0); }))));
+        const rows = r.rows.filter((o) => !only || o.channel === only).map((o) => brow(h('b', {}, raw(o.shop || '-')), h('small', {}, h('span', {}, FROM[o.source] ?? o.source), raw(' · '), h('span', {}, WAY[o.channel] ?? o.channel), raw(` · ${when(o.created)}`)), h('b', {}, money(o.total)), tag(STATES[o.state] ?? o.state, ['returning', 'exchanging', 'placed'].includes(o.state) ? 'wait' : o.state === 'canceled' ? 'stop' : 'ok'), !seen || o.state !== 'returning' ? null : seen.has(`${o.source}|${o.id}`) ? tag('처리 중', 'open') : o.source === 'store' ? null : h('div', { class: 'adm-acts' }, actBtn('반품 살펴보기', 'btn--ghost btn--sm', async () => { if (await (await import('./mall-review.ts')).takeReturn(o.source, o.id)) await load(0); }))));
         if (offset) list.append(...rows); else set(list, ...(rows.length ? rows : [note('맞는 주문이 없어요.')]));
         set(more, r.next === null ? null : actBtn('더 보기', 'btn--ghost btn--sm', () => load(r.next!))); box.hidden = false;
       };
@@ -226,7 +230,7 @@ export function talkAdminPage(): Page {
       const out = h('div', {}, note('불러오는 중'));
       void api.raw<{ pcts: Record<string, number>; hold: number; due: number; people: { who: string; hold: number; due: number; rows: number }[] }>('GET', '/v1/mall/review/referrals/cash').then((r) => out.replaceChildren(
         note(tr('비율 {0}% · {1}% · 확정 {2}원 · 확인 중 {3}원. 돈을 보내는 기능은 없어요.').replace('{0}', String(r.pcts[1] ?? 0)).replace('{1}', String(r.pcts[2] ?? 0)).replace('{2}', r.due.toLocaleString()).replace('{3}', r.hold.toLocaleString())),
-        r.people.length ? h('ul', { class: 'gd-devices' }, ...r.people.map((p) => h('li', { class: 'adm-row' }, h('b', {}, raw(p.who)), h('small', {}, tr('확정 {0}원 · 확인 중 {1}원 · {2}줄').replace('{0}', p.due.toLocaleString()).replace('{1}', p.hold.toLocaleString()).replace('{2}', String(p.rows)))))) : note('아직 기록이 없어요.')),
+        r.people.length ? h('ul', { class: 'gd-devices' }, ...r.people.map((p) => brow(h('b', {}, raw(p.who)), h('small', {}, tr('확정 {0}원 · 확인 중 {1}원 · {2}줄').replace('{0}', p.due.toLocaleString()).replace('{1}', p.hold.toLocaleString()).replace('{2}', String(p.rows)))))) : note('아직 기록이 없어요.')),
         (e: Error) => out.replaceChildren(note(e.message)));
       return sheet('친구 쇼핑 보상 원장', out);
     };
@@ -236,7 +240,7 @@ export function talkAdminPage(): Page {
       const show = async () => {
         type Row = { slot: number; user: string; since: number; credited: boolean; released: boolean };
         const r = await api.raw<{ referrers: Row[]; referred: Row[] }>('GET', `/v1/mall/review/referrals?user=${encodeURIComponent(who.value.trim())}`);
-        const line = (x: Row, mine: boolean) => h('li', { class: 'adm-row' }, h('b', {}, raw(x.user)), h('small', {}, `${tr(x.slot === 1 ? '1번 자리' : '2번 자리')} · ${day(x.since)}${x.released ? ' · ' + tr('풀림') : ''}`),
+        const line = (x: Row, mine: boolean) => brow(h('b', {}, raw(x.user)), h('small', {}, `${tr(x.slot === 1 ? '1번 자리' : '2번 자리')} · ${day(x.since)}${x.released ? ' · ' + tr('풀림') : ''}`),
           mine && !x.released ? actBtn('풀기', 'btn--ghost btn--sm', async () => { const why = prompt(tr('풀 사유를 적어 주세요(100자까지). 풀어도 포인트는 되돌리지 않고 자리는 다시 채우지 않아요.')); if (!why) return; await api.raw('POST', '/v1/mall/review/referrals/release', { user: who.value.trim(), slot: x.slot, reason: why }); toast(tr('풀었어요.')); await show(); }) : null);
         set(out, h('h3', {}, '이 회원의 추천인'), r.referrers.length ? h('ul', { class: 'gd-devices' }, ...r.referrers.map((x) => line(x, true))) : note('없어요.'),
           h('h3', {}, '이 회원이 추천한 사람'), r.referred.length ? h('ul', { class: 'gd-devices' }, ...r.referred.map((x) => line(x, false))) : note('없어요.'));
@@ -267,13 +271,13 @@ export function talkAdminPage(): Page {
     };
     const ads = () => [sheet('광고 캠페인', note('매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 키워드가 대화에 나오면 작은 광고가 보여요(대화 글은 서버로 보내지 않아요).'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), lineBox(), showBox(), reviewBox('blockBoxes')];
     const coupons = () => [reviewBox('couponBoxes'), note('할인권을 가상자산으로 바꾸는 교환은 두지 않아요. 포인트는 까까바 앱으로만 보내요.')];
-    const gifts = () => [roomsBox((r) => sheet('선물 상품', note('가게마다 선물할 수 있는 상품을 켜고 꺼요. 이미 받은 선물은 그대로예요.'), r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('div', { class: 'adm-acts' }, featureOn('shoporders') ? actBtn('노출 정하기', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.'))), orderBox('gift')];
+    const gifts = () => [roomsBox((r) => sheet('선물 상품', note('가게마다 선물할 수 있는 상품을 켜고 꺼요. 이미 받은 선물은 그대로예요.'), r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.map((s) => brow(h('b', {}, raw(s.name || '-')), h('div', { class: 'adm-acts' }, featureOn('shoporders') ? actBtn('노출 정하기', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.'))), orderBox('gift')];
     const aiTrip = () => [tips(), orderBox('trip'), sheet('AI 조언 정책', note('AI 기능을 켜고 끄는 일과 답장 조언 낱말은 공지 · 정책 설정에서 정해요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '공지 · 정책 설정 열기'))];
     const shops = () => {
       const out = h('div', { class: 'gd-page adm', style: 'padding:0' }, note('불러오는 중')), t = turn;
       void ask<Rooms>(c, { do: 'rooms' }).then(async (r) => {
         await askNicks(r.shops.flatMap((s) => s.owner ?? [])); if (t !== turn) return; const order = { wait: 0, hold: 1, ok: 2 }, put = (s: Rooms['shops'][number], state: 'ok' | 'hold', label: string) => actBtn(label, 'btn--ghost btn--sm', async () => { const why = state === 'hold' ? prompt(tr('이 가게를 보류할까요? 가게 찾기에서 보이지 않게 되고, 단골과의 대화와 받은 주문은 그대로예요. 사장님에게 보여 줄 이유를 적어 주세요.')) : ''; if (why === null) return; await ask(c, { do: 'shop', room: s.room, state, why: why.slice(0, 200) }); toast('가게 상태를 바꿨어요.'); await again(); });
-        set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null, featureOn('shoporders') ? actBtn('선물 상품', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.')),
+        set(out, sheet('가게', r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.sort((a, b) => order[a.state] - order[b.state]).map((s) => brow(h('b', {}, raw(s.name || '-')), h('small', {}, raw(`${tr('사장님')} ${id(s.owner)} · `), h('span', {}, `단골 ${s.fans}명`)), tag(SHOPS[s.state], s.state === 'hold' ? 'stop' : s.state), h('div', { class: 'adm-acts' }, s.state !== 'ok' ? put(s, 'ok', s.state === 'wait' ? '승인하기' : '보류 풀기') : null, s.state !== 'hold' ? put(s, 'hold', '보류하기') : null, featureOn('shoporders') ? actBtn('선물 상품', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.')),
           mallBox(), docBox(), orderBox());
       }, (e: Error) => { if (t === turn) set(out, h('p', { role: 'alert' }, e.message)); });
       return [out];
@@ -323,7 +327,7 @@ export function talkAdminPage(): Page {
         ...(owner() ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (sure('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), note('아이디를 모르면 ‘회원’ 화면에서 이름으로 찾아 ‘관리자로 지정’을 눌러요.'), note('관리자는 회원, 신고, 가게, 공지를 맡아요. 정책을 바꾸고 관리자를 지정하는 일은 총관리자만 할 수 있어요.')] : [])),
         view.two === undefined ? null : twoStep(),
         owner() ? guard() : null,
-        sheet('관리 기록', view.log.length ? h('ul', { class: 'gd-devices' }, ...view.log.map((x) => h('li', {}, h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)}${x.user ? ` → ${id(x.user)}` : ''}${x.what ? ` · ${x.what}` : ''} · ${when(x.at * 1000)}`))))) : note('아직 기록이 없어요.'))];
+        sheet('관리 기록', view.log.length ? h('ul', { class: 'gd-devices' }, ...view.log.map((x) => brow(h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)}${x.user ? ` → ${id(x.user)}` : ''}${x.what ? ` · ${x.what}` : ''} · ${when(x.at * 1000)}`))))) : note('아직 기록이 없어요.'))];
     };
     const digits = () => h('input', { class: 'inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': '인증 앱의 여섯 자리 숫자', placeholder: '000000' }), sendCode = (d: '2fa' | '2fa-off', i: HTMLInputElement) => { const code = i.value.replace(/\D/g, ''); if (code.length !== 6) throw new Error('숫자 여섯 자리를 적어 주세요.'); return ask(c, { do: d, code }); };
     /** 서버 지킴이: 파일 바뀜과 통신량. 총관리자만, 읽기만 */
@@ -335,10 +339,10 @@ export function talkAdminPage(): Page {
         if (g.off || !g.status) { set(box, note(g.message ?? '아직 켜지 않았어요')); return; }
         const s = g.status, al = s.alerts ?? [], t = s.traffic?.today, f = s.files;
         set(box, g.stale ? h('p', { class: 'talk-care', role: 'alert' }, '지킴이가 멈췄어요. 마지막 확인이 30분 넘게 지났어요.') : null,
-          al.length ? h('ul', { class: 'gd-devices' }, ...al.map((x) => h('li', {}, h('b', {}, raw(x.text)), h('small', {}, `${LEVEL[x.level] ?? x.level} · ${new Date(x.at).toLocaleString()}`)))) : note('알림 없음. 정상이에요.'),
+          al.length ? h('ul', { class: 'gd-devices' }, ...al.map((x) => brow(h('b', {}, raw(x.text)), h('small', {}, `${LEVEL[x.level] ?? x.level} · ${new Date(x.at).toLocaleString()}`)))) : note('알림 없음. 정상이에요.'),
           t ? note(`오늘 통신량: 받음 ${mb(t.in)} · 보냄 ${mb(t.out)} · 한도의 ${t.percent}%`) : note(s.traffic?.error ?? '통신량 기록이 없어요.'),
           f ? note(f.error ?? `파일 ${f.count ?? 0}개 확인, 바뀐 것 ${f.changedCount ?? 0}개${f.checkedAt ? ` · ${new Date(f.checkedAt).toLocaleString()}` : ''}`) : null,
-          f?.changed?.length ? h('ul', { class: 'gd-devices' }, ...f.changed.slice(0, 200).map((x) => h('li', {}, h('b', {}, raw(x.path)), h('small', {}, raw(`${x.set} · ${WHAT[x.what] ?? x.what}`))))) : null);
+          f?.changed?.length ? h('ul', { class: 'gd-devices' }, ...f.changed.slice(0, 200).map((x) => brow(h('b', {}, raw(x.path)), h('small', {}, raw(`${x.set} · ${WHAT[x.what] ?? x.what}`))))) : null);
       }, (e) => set(box, note(e instanceof Error ? e.message : '불러오지 못했어요')));
       return sheet('서버 지킴이', box);
     };

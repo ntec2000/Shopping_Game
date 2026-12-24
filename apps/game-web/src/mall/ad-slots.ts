@@ -1,4 +1,5 @@
 /** 광고 자리 예약판(스위치 adslots): 가게는 날을 골라 맨 위 띠 광고를 신청하고, 관리자가 승인하면 그날 보인다. 하루 3자리, 돈·포인트는 받지 않는다 */
+import { brow } from '../ui/board-row.ts';
 import { api } from '../api/index.ts';
 import { acts, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { inp } from './editor.ts';
@@ -78,7 +79,7 @@ export function agencyReview(): HTMLElement {
   const box = h('div', {}); const NEXT: Record<string, [string, string][]> = { received: [['reviewing', '확인 시작']], reviewing: [['working', '진행 시작']], working: [['done', '끝냄']] };
   const load = async () => { const { requests } = await api.raw<{ requests: (Agency & { shopName: string })[] }>('GET', '/v1/mall/review/ad-agency');
     set(box, requests.length ? h('ul', { class: 'gd-devices' }, ...requests.map((r) => { const note = h('input', { class: 'inp', maxlength: 200, 'aria-label': '알릴 말', placeholder: '가게에 알릴 말 (거절할 때는 까닭)' }) as HTMLInputElement;
-      return h('li', { class: 'adm-row' }, h('b', {}, raw(`${r.shopName} · `), tr(GOAL[r.goal] ?? r.goal)), h('small', {}, tr(AG[r.state] ?? r.state), raw(r.memo ? ` · ${r.memo}` : '')), note,
+      return brow(h('b', {}, raw(`${r.shopName} · `), tr(GOAL[r.goal] ?? r.goal)), h('small', {}, tr(AG[r.state] ?? r.state), raw(r.memo ? ` · ${r.memo}` : '')), note,
         acts(...(NEXT[r.state] ?? []).map(([to, label]) => btn(label, 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-agency/${r.id}`, { state: to, note: note.value }); toast('바꿨어요.'); await load(); })),
         btn('거절', 'btn--ghost btn--sm', async () => { if (!note.value.trim()) throw new Error('거절하는 까닭을 적어 주세요.'); await api.raw('POST', `/v1/mall/review/ad-agency/${r.id}`, { state: 'rejected', note: note.value }); toast('거절했어요.'); await load(); }))); })) : h('p', { class: 'muted' }, '확인할 광고 대행 신청이 없어요.')); };
   void load().catch((e: Error) => set(box, h('p', { class: 'muted' }, raw(e.message)))); return box;

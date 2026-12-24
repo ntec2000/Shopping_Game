@@ -2,6 +2,7 @@
 import '../clock.css';
 import { acts, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { clockFace, FACES, type Face } from '../ui/clock-face.ts';
 import type { City } from '../talk/cities.ts';
 import { icClose } from '../ui/icons.ts';
 import { icPlus, iconBtn } from '../talk/menu-ui.ts';
@@ -81,16 +82,19 @@ export function clockPage(start: Tab = 'alarm'): Page {
     lap.onclick = () => { if (watch.from) watch.laps = [ms(), ...watch.laps].slice(0, 100); else watch = { from: 0, kept: 0, laps: [] }; show(); };
     tick = () => { face.textContent = text(ms()); }; show(); return [face, h('div', { class: 'clk-ready' }, go, lap), laps];
   };
-  /** 고른 도시는 이 기기에만 적는다(kkb-cities). 도시표는 이 탭을 열 때만 받는다 */
+  /** 도시마다 바늘 시계 그림과 현재 시각을 카드로. 고른 도시와 시계 모양은 이 기기에만 적는다(kkb-cities). 도시표는 이 탭을 열 때만 받는다 */
   const worldTab = () => {
-    const now = h('b', { class: 'clk-big' }), day = h('p', { class: 'clk-next' }), list = h('ul', { class: 'clk-list' }), pick = h('section', { class: 'clk-world' }), today: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', weekday: 'short' }, mine = new Intl.DateTimeFormat(locale(), today), cells: (() => void)[] = [];
+    const now = h('b', { class: 'clk-big' }), day = h('p', { class: 'clk-next' }), list = h('ul', { class: 'clk-faces' }), looks = h('div', { class: 'clk-ready', role: 'group', 'aria-label': '시계 모양' }), pick = h('section', { class: 'clk-world' }), today: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', weekday: 'short' }, mine = new Intl.DateTimeFormat(locale(), today), cells: (() => void)[] = [];
     tick = () => { const t = new Date(); now.textContent = `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}`; day.textContent = mine.format(t); for (const f of cells) f(); };
     void import('../talk/cities.ts').then(({ WORLD, cityOf, findCities, clockOf }) => {
       const lang = locale(), ko = lang.startsWith('ko'), names = new Intl.DisplayNames([lang], { type: 'region' }), country = (cc: string) => names.of(cc) ?? cc, name = (x: City) => ko ? x.ko : x.en;
       let picked = [...new Set((store.get('kkb-cities') || 'KR:Seoul,JP:Tokyo,CN:Beijing,US:New York').split(',').map(cityOf).filter((x) => x !== undefined))];
       const save = () => { store.set('kkb-cities', picked.map((x) => x.id).join(',')); rows(); };
-      const rows = () => { cells.length = 0; set(list, ...picked.map((x) => { const t = h('b'), d = h('small'), hm = clockOf(x.tz, lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), md = clockOf(x.tz, lang, today); cells.push(() => { const at = Date.now(), v = hm(at); if (t.textContent !== v) { t.textContent = v; d.textContent = `${country(x.cc)} · ${md(at)}`; } });
-        return h('li', {}, h('div', {}, t, h('span', {}, raw(name(x)), d)), h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('{0} 빼기').replace('{0}', name(x)), onclick: () => { picked = picked.filter((y) => y !== x); save(); draw2(); } }, icClose())); })); tick(); };
+      const look = () => { const v = FACES.find(([k]) => k === store.get('kkb-clock-face'))?.[0] ?? 'steel'; list.className = `clk-faces cf-${v}`; set(looks, ...FACES.map(([k, label]) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'aria-pressed': String(k === v), onclick: () => { store.set('kkb-clock-face', k satisfies Face); look(); } }, label))); };
+      /** 내 시각과 몇 시간 다른지. 날짜까지 견주고, 30분·45분씩 어긋나는 나라는 소수로 */
+      const gap = (there: string, at: number) => { const d = Math.round((Date.parse(there) - at) / 60_000), text = String(Math.abs(d) / 60); return d ? tr(d > 0 ? '{0}시간 빨라요' : '{0}시간 느려요').replace('{0}', text) : tr('같은 시간'); };
+      const rows = () => { cells.length = 0; set(list, ...picked.map((x) => { const t = h('b'), d = h('small'), far = h('small'), face = clockFace(), card = h('li'), hm = clockOf(x.tz, lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), md = clockOf(x.tz, lang, today), full = clockOf(x.tz, 'en-US', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }); cells.push(() => { const at = Date.now(), v = hm(at), [hh = 0, mm = 0] = v.split(':').map(Number); face.turn(hh, mm, new Date(at).getSeconds()); if (t.textContent !== v) { t.textContent = v; d.textContent = `${country(x.cc)}, ${md(at)}`; far.textContent = gap(full(at), at); card.classList.toggle('is-night', hh < 6 || hh >= 18); } });
+        card.append(h('strong', {}, raw(name(x))), face.el, t, d, far, h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('{0} 빼기').replace('{0}', name(x)), onclick: () => { picked = picked.filter((y) => y !== x); save(); draw2(); } }, icClose())); return card; })); tick(); };
       const check = (x: City, where = false) => { const b = h('input', { type: 'checkbox', checked: picked.includes(x) }); b.onchange = () => { picked = b.checked ? [...picked, x] : picked.filter((y) => y !== x); save(); }; return h('label', { class: 'clk-check' }, b, h('span', {}, raw(name(x)), where ? h('small', {}, raw(country(x.cc))) : null)); };
       const group = [...new Set(WORLD.map((x) => x.cc))].map((cc): [string, City[]] => [cc, WORLD.filter((x) => x.cc === cc)]).sort(([a], [b]) => Number(b === 'KR') - Number(a === 'KR') || country(a).localeCompare(country(b), lang));
       const q = h('input', { class: 'inp', type: 'search', placeholder: tr('나라나 도시 이름'), 'aria-label': tr('도시 찾기'), maxlength: 40 }), found = h('div', { class: 'clk-found' });
@@ -98,9 +102,9 @@ export function clockPage(start: Tab = 'alarm'): Page {
         : group.map(([cc, all]) => { const box = h('div'), one = h('details', { class: 'pc-more' }, h('summary', {}, raw(country(cc)), h('small', {}, raw(String(all.length)))), box); one.ontoggle = () => { set(box, ...(one.open ? all.map((x) => check(x)) : [])); }; return one; }))); };
       q.oninput = draw2;
       const more = h('details', { class: 'pc-more' }, h('summary', {}, '도시 추가'), q, found); more.ontoggle = () => { if (more.open) draw2(); else found.replaceChildren(); };
-      set(pick, more); rows();
+      set(pick, more); look(); rows();
     }).catch(() => toast('도시 목록을 불러오지 못했어요. 인터넷을 확인해 주세요.', 'err'));
-    return [now, day, list, pick];
+    return [now, day, list, looks, pick];
   };
   let gone = new AbortController();
   const draw = (c: MatrixClient) => {

@@ -32,7 +32,7 @@ html.kd .ac-acts { display: flex; gap: var(--s2); } html.kd .ac-acts > .btn { fl
 html.kd .ac-acts.is-other { display: grid; grid-template-columns: 1fr 1fr; }
 html.kd .ac-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
 html.kd .ac-tabs button { display: grid; place-items: center; min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-3); cursor: pointer; } html.kd .ac-tabs button[aria-pressed=true] { border-bottom-color: var(--ink); color: var(--ink); }
-html.kd .ac-tabs + .bd-grid { gap: 2px; margin-top: 0; } html.kd .ac-tabs + .bd-grid button { border-radius: 0; }
+html.kd .ac-tabs + .bd-grid { margin-top: 0; }
 html.kd .ac-none { justify-content: center; justify-items: center; text-align: center; }
 html.kd .ac-none > .talk-av { flex: 0 0 auto; inline-size: 72px; block-size: 72px; margin-inline: auto; font-size: 1.75rem; }
 html.kd .bd-people [aria-current] > span:last-child { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }

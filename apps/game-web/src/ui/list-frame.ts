@@ -1,9 +1,10 @@
 /**
  * 관리자 화면의 공통 목록 틀(게시판 모양): 찾기, 거르기, 정렬, 쪽 넘기기, 여러 개 고르기, 누르면 자세히.
- * 회원 관리에 먼저 쓰고, 신고·가게·주문 관리도 이 틀로 옮긴다. 좁은 화면에서는 줄이 카드처럼 쌓인다(.lf-row).
+ * 회원 관리에 먼저 쓰고, 신고·가게·주문 관리도 이 틀로 옮긴다. 한 줄에 한 개씩, 머리줄과 칸을 맞춘다.
  */
 import { h, set, toast, tr, type Child } from './dom.ts';
 import { actBtn } from '../talk/session.ts';
+import { bcell } from './board-row.ts';
 
 export interface Query { q: string; filter: string; sort: string; page: number }
 export interface Loaded<T> { rows: T[]; total: number; pageSize: number }
@@ -11,7 +12,7 @@ export interface Bulk<T> { label: string; run: (picked: T[]) => Promise<unknown>
 
 export function listFrame<T>(o: {
   label: string; filters: readonly (readonly [string, string])[]; sorts: readonly (readonly [string, string])[];
-  load: (q: Query) => Promise<Loaded<T>>; key: (row: T) => string; cells: (row: T) => Child[]; open: (row: T) => void; bulk?: Bulk<T>[];
+  load: (q: Query) => Promise<Loaded<T>>; key: (row: T) => string; heads: readonly [string, boolean?][]; cells: (row: T) => Child[]; open: (row: T) => void; bulk?: Bulk<T>[];
 }) {
   const q: Query = { q: '', filter: '', sort: o.sorts[0]?.[0] ?? '', page: 1 }, picked = new Map<string, T>(); let turn = 0, wait = 0;
   const find = h('input', { class: 'inp', type: 'search', maxlength: 40, placeholder: tr('이름이나 아이디'), 'aria-label': tr(`${o.label} 찾기`), autocomplete: 'off' });
@@ -25,6 +26,7 @@ export function listFrame<T>(o: {
       const r = await o.load(q); if (t !== turn) return;
       const pages = Math.max(1, Math.ceil(r.total / r.pageSize));
       set(list, h('p', { class: 'muted', role: 'status' }, tr('{0}개 · {1}/{2}쪽').replace('{0}', r.total.toLocaleString()).replace('{1}', String(q.page)).replace('{2}', String(pages))),
+        r.rows.length ? h('div', { class: 'brd-head', 'aria-hidden': 'true' }, ...o.heads.map(([t, wide]) => bcell(tr(t), wide))) : null,
         r.rows.length ? h('ul', { class: 'gd-devices lf-rows' }, ...r.rows.map((row) => {
           const k = o.key(row), box = o.bulk ? h('input', { type: 'checkbox', 'aria-label': tr('고르기'), checked: picked.has(k), onchange: () => { if (box!.checked) picked.set(k, row); else picked.delete(k); drawBar(); } }) as HTMLInputElement : null;
           return h('li', { class: 'lf-row' }, box, h('button', { type: 'button', class: 'lf-open', onclick: () => o.open(row) }, ...o.cells(row)));

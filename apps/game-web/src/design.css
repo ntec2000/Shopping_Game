@@ -147,9 +147,9 @@ html.kd .k-shop .x-games { margin-inline: 0; padding-inline: 0; }
 html.kd .x-games .gx-tile__art { background: var(--surface-2); } html.kd .x-games .gx-tile--3d .gx-tile__art { background: #eef2ff; } html.kd .x-games .gx-tile--adv .gx-tile__art { background: #f3f9d2; } html.kd .x-games .gx-tile--board .gx-tile__art { background: #e8f3fb; } html.kd .x-games .gx-tile--world .gx-tile__art { background: #fff4e5; } html.kd .x-games .gx-tile--casino .gx-tile__art { background: #fdecec; }
 html.kd .k-reps a .e3d { width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); }
 /* 한 사람 스토리 모아 보기: 세로로 긴 둥근 칸 세 줄 */
-.bd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; } .bd-grid button { position: relative; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--surface-2); cursor: pointer; }
+.bd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 12px; } .bd-grid button { position: relative; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: var(--surface-2); cursor: pointer; }
 .bd-grid img { width: 100%; height: 100%; object-fit: cover; display: block; } .bd-grid__v { position: absolute; inset: 0; background: linear-gradient(160deg, #2a2a2a, #111); }
-.bd-grid__tag, .bd-grid__pin { position: absolute; top: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; font-size: .75rem; } .bd-grid__tag { right: 6px; } .bd-grid__pin { left: 6px; background: rgb(255 255 255 / .85); }
+.bd-grid__tag { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 4px; color: white; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .55)); } .bd-grid__tag svg { display: block; width: 22px; height: 22px; } .bd-grid__tag i { display: block; } .bd-grid__tag small { padding: 1px 7px; border-radius: 10px; background: rgb(0 0 0 / .6); font-size: .75rem; font-weight: 600; } .bd-grid__t { position: absolute; inset: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; margin: 38px 10px 12px; color: var(--ink); font-size: .875rem; font-weight: 600; line-height: 1.4; text-align: start; overflow-wrap: anywhere; } .bd-grid button:has(.bd-grid__t) { background: var(--lime-wash); } .bd-grid button:has(.bd-grid__t) .bd-grid__tag { color: var(--ink); filter: none; } .bd-grid button:active { transform: scale(.98); }
 /* 아바타 만들기·내 사진 꾸미기 */
 .k-avatar { display: grid; gap: 12px; } .k-avatar canvas { justify-self: center; width: min(100%, 320px); height: auto; aspect-ratio: 1; border-radius: 24px; touch-action: none; background: var(--surface-2); }
 .k-avatar .k-field { display: grid; gap: 6px; } .k-avatar .k-field > b { font-size: .8125rem; color: var(--ink-2); } .k-avatar .k-chips button { font-size: 1.25rem; } .k-avatar input[type=range] { width: 100%; }
@@ -375,7 +375,7 @@ html.kd .rich-ed { min-height: 160px; padding: var(--s3); border: 1px solid var(
 html.kd .rich-ed:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
 html.kd .wr .rich-ed { border: 0; border-radius: 0; padding: 0; }
 html.kd .wr .rich-box { display: block; }
-html.kd .mdl:has(.wr) { z-index: 200; }
+html.kd .mdl:has(.wr) { z-index: 200; } html.kd .mdl:has(.gl) ~ .mdl { z-index: 210; }
 html.kd .mdl:has(.wr) .mdl__box::before { content: none; }
 html.kd body:has(.wr) .tabbar { display: none; }
 html.kd .wr { width: 100vw; grid-template-columns: minmax(0, 1fr); }
@@ -527,7 +527,7 @@ html.kd .st-top { display: grid; gap: var(--s2); padding-inline-start: var(--s5,
 .lf-open small { grid-column: 2 / -1; color: var(--ink-3); }
 .lf-bulk:empty { display: none; }
 .lf-bars { display: flex; align-items: flex-end; gap: 2px; height: 80px; }
-.lf-bars i { flex: 1; background: var(--ink); border-radius: 2px 2px 0 0; min-height: 2px; }
+.lf-bars i { flex: 1; max-width: 14px; background: var(--ink); border-radius: 2px 2px 0 0; min-height: 2px; }
 .lf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
 .lf-stats div { display: grid; gap: 2px; } .lf-stats b { font-size: 16px; font-variant-numeric: tabular-nums; }
 /* 글 안의 영상: 자리를 먼저 잡고(16:9), 세로 영상은 양옆을 비운다 */
