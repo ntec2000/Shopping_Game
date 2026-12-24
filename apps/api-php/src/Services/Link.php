@@ -91,10 +91,14 @@ final class Link
         $this->db->one('SELECT 1 FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$from]);
         $this->ledger->lockWallet($from); $this->ledger->lockWallet($target);
         $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$from])['balance'] ?? 0);
+        // 진급 축하 포인트는 계급마다 한 번: 두 계정이 모두 받은 계급은 한 번만 옮기고, 옛 기기에서만 받은 계급은 받았다는 표시를 남긴다
+        $promo = fn (string $u) => array_column($this->db->all("SELECT source_key k, amount a FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'promo:%'", [$u]), 'a', 'k');
+        $here = $promo($from); $there = $promo($target); $twice = max(0, min($bal, array_sum(array_intersect_key($here, $there))));
+        foreach (array_keys(array_diff_key($here, $there)) as $k) $this->ledger->credit($target, 0, '진급 축하 포인트 합침', (string) $k);
         if ($bal > 0) {
             $n = bin2hex(random_bytes(6)); // 같은 계정을 나중에 또 합쳐도 앞의 기록과 겹쳐 포인트가 사라지지 않게
             $this->ledger->credit($from, -$bal, $outLabel, "merge:out:$from:$n");
-            $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$from:$n");
+            $merged = $this->ledger->credit($target, $bal - $twice, '다른 기기 포인트 합침', "merge:$from:$n");
         } else {
             $this->ledger->credit($target, 0, '다른 기기 합침', "merge:$from"); // 탈퇴할 때 옛 기기 기록까지 찾아 지우는 표시
         }

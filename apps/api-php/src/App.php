@@ -158,12 +158,14 @@ final class App
         $this->admin->events = $this->events;
         $this->bidding = new Services\Bidding($db,$cfg,$ledger,$this->auctionMeta);
         $this->liveFeed = new Services\LiveFeed($db,$this->events);
+        $this->karaoke = new Services\Karaoke($db);
     }
 
     private Services\Plans $plans;
     private Services\Haggle $haggle;
     public Services\Bidding $bidding;
     public Services\LiveFeed $liveFeed;
+    public Services\Karaoke $karaoke;
     private Services\Activity $activity;
     public Services\Mall $mall;
     public Services\MallQueue $queue;
@@ -229,6 +231,9 @@ final class App
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $this->moderation->assertAllowed($uid);
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/karaoke/search') return [200, $this->karaoke->search($uid, (string) ($req->query['q'] ?? ''))]; // 노래방 반주 찾기
+            if (rtrim($req->path, '/') === '/v1/karaoke/book') { if ($req->method === 'GET') return [200, $this->karaoke->book()]; if ($req->method === 'POST') return [200, $this->karaoke->grow(($b = $req->json())['list'] ?? null, $b['ids'] ?? null, ($b['last'] ?? false) === true)]; } // 노래방 곡 목록
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/karaoke/video') return [200, $this->karaoke->video((string) ($req->query['id'] ?? ''))];
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/me/withdraw' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) { // 멱등 기록도 남기지 않게 따로 처리
                 $this->rateLimit($uid);
                 $body = $req->json(); $done = (new Services\Withdraw($this->db, $this->stores->uploadDir))->run($uid, $body);
