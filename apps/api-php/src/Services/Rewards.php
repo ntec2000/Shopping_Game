@@ -102,6 +102,34 @@ final class Rewards
             'periodSpent' => array_sum($spentBy), 'spentBy' => $spentBy];
     }
 
+    /** 활동 묶음: 원장 열쇠의 앞부분(활동은 종류) → 그래프에서 한 색으로 보일 이름. 없는 것은 etc */
+    private const EARN_GROUP = [
+        'talk' => ['talkmsg', 'friend', 'chon', 'chonAsk', 'visit', 'invite', 'invited', 'referral', 'referred', 'talk', 'card', 'ai'],
+        'post' => ['like', 'comment', 'share', 'post', 'blog', 'media', 'browse', 'profile', 'gotLike', 'gotComment', 'gotShare', 'likes10', 'likes50', 'likes100', 'answer', 'market', 'work', 'news'],
+        'game' => ['game', 'mini', 'live', 'bid', 'auction2', 'haggle', 'jackpot', 'roulette', 'lounge', 'quiz', 'farm', 'play', 'pet', 'perk', 'rankbonus'],
+        'video' => ['video', 'ad', 'ctxad'],
+        'daily' => ['gift', 'fortune', 'attendance', 'attendance-week', 'timer', 'mission3', 'goals', 'reserve', 'raffle', 'health', 'walk', 'sleep', 'sing', 'welcome', 'money'],
+    ];
+
+    /** GET /v1/rewards/earned 내가 활동해서 받은 포인트(본인 것만): 이번 달과 앞선 다섯 달을 날짜·묶음별로 합친다. 합치기, 주고받은 선물, 돌려받은 포인트, 관리자 조정은 활동이 아니라서 뺀다 */
+    public function earned(string $userId): array
+    {
+        $today = Db::kstDay($this->db->nowMs()); $from = gmdate('Y-m-d', strtotime(substr($today, 0, 7) . '-01 -5 month'));
+        $since = Db::msToDt(strtotime("$from 00:00:00 UTC") * 1000 - 9 * 3_600_000);
+        $rows = $this->db->all("SELECT DATE(created_at + INTERVAL 9 HOUR) d, SUBSTRING_INDEX(source_key, ':', 1) p, IF(source_key LIKE 'evt:%' OR source_key LIKE 'activity:%', SUBSTRING_INDEX(SUBSTRING_INDEX(source_key, ':', 3), ':', -1), '') k, SUM(amount) s
+            FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 GROUP BY d, p, k", [$userId, $since]);
+        $of = []; foreach (self::EARN_GROUP as $g => $names) foreach ($names as $n) $of[$n] = $g;
+        $sum = [];
+        foreach ($rows as $r) {
+            if (in_array($r['p'], ['merge', 'pgift', 'appret', 'admin'], true)) continue;
+            $g = $of[$r['k'] !== '' ? $r['k'] : $r['p']] ?? 'etc'; $sum[$r['d']][$g] = ($sum[$r['d']][$g] ?? 0) + (int) $r['s'];
+        }
+        ksort($sum); $out = [];
+        foreach ($sum as $d => $by) foreach ($by as $g => $n) $out[] = ['date' => (string) $d, 'group' => $g, 'points' => $n];
+        $months = $this->db->all("SELECT DATE_FORMAT(created_at + INTERVAL 9 HOUR, '%Y-%m') m, SUM(GREATEST(amount, 0)) plus, SUM(LEAST(amount, 0)) minus FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount <> 0 GROUP BY m ORDER BY m DESC", [$userId, $since]);
+        return ['today' => $today, 'from' => $from, 'rows' => $out, 'months' => array_map(fn ($r) => ['month' => $r['m'], 'plus' => (int) $r['plus'], 'minus' => (int) $r['minus']], $months)];
+    }
+
     public function ledgerList(string $userId): array
     {
         $rows = $this->db->all('SELECT id, amount, reason, balance_after, created_at FROM kg_reward_ledger WHERE user_id = ? AND amount <> 0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 90 DAY ORDER BY id DESC LIMIT 500', [$userId]);

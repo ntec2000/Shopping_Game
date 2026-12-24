@@ -91,6 +91,23 @@ $check($me($all, $n, 'POST', '/v1/points/app', ['vouchers' => 1])[0] === 422, '�
 // 가져가기 전 취소는 바로 돌려줌
 $x = $me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 1])[1]['items'][0]['id']; $before = $bal($u);
 $check($me($a, $n, 'POST', "/v1/points/app/$x/cancel", [])[1]['items'][0]['status'] === 'returned' && $bal($u) === $before + 1000, '가져가기 전 취소는 바로 돌려줌');
+// 교환 코드: 까까바 앱에 넣은 코드로도 받는다. 같은 회원만, 한 번만
+$ci = $me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 2])[1]['items'][0]; $cd = $ci['code'];
+$check(preg_match('/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/D', (string) $cd) === 1, '보내면 12자 교환 코드가 나옴');
+$other = $member();
+$check($kkb($a, '/v1/link/points/code', ['code' => $cd, 'memberId' => $other])[0] === 404, '다른 회원은 그 코드를 쓸 수 없음');
+$check($kkb($a, '/v1/link/points/code', ['code' => $cd, 'memberId' => $mid], null, null, str_repeat('x', 48))[0] === 401, '교환 코드도 서명이 있어야 함');
+$c1 = $kkb($a, '/v1/link/points/code', ['code' => strtolower($cd), 'memberId' => $mid]); $c2 = $kkb($a, '/v1/link/points/code', ['code' => $cd, 'memberId' => $mid]);
+$check($c1[0] === 200 && $c1[1]['id'] === $ci['id'] && $c1[1]['vouchers'] === 2 && $c2[1] === $c1[1], '맞는 회원은 장수를 받고, 알리기 전에는 같은 id로 다시 답함 ' . json_encode($c1));
+$check($kkb($a, '/v1/link/points/ack', ['id' => $ci['id'], 'ok' => true, 'memberId' => $mid, 'vouchers' => 2])[1]['status'] === 'done', '코드로 받은 것도 ack로 끝냄');
+$c3 = $kkb($a, '/v1/link/points/code', ['code' => $cd, 'memberId' => $mid]);
+$check($c3[0] === 409 && $c3[1]['code'] === 'CODE_USED' && $me($a, $n)[1]['items'][0]['code'] === null, '한 번 쓴 코드는 409, 화면에서도 사라짐');
+$cx = $me($a, $n, 'POST', '/v1/points/app', ['vouchers' => 1])[1]['items'][0]; $me($a, $n, 'POST', "/v1/points/app/{$cx['id']}/cancel", []);
+$check($kkb($a, '/v1/link/points/code', ['code' => $cx['code'], 'memberId' => $mid])[0] === 409, '취소한 코드는 쓸 수 없음');
+for ($i = 0; $i < 10; $i++) $kkb($a, '/v1/link/points/code', ['code' => 'AAAA-BBBB-CCCC', 'memberId' => $other]);
+$check($kkb($a, '/v1/link/points/code', ['code' => 'AAAA-BBBB-CCCC', 'memberId' => $other])[0] === 429, '틀린 교환 코드 10번 뒤 429');
+$ov = $me($a, $n, 'GET', '/v1/perks/overview')[1];
+$check($ov['vouchers'] === intdiv($bal($u), 1000) && $ov['vouchersNow'] <= $ov['vouchers'] && $ov['appName'] === '김*수', '리워드 카드: 1,000P에 1장, 이어진 회원의 가린 이름');
 // 가져가기·알리기 (스위치를 꺼도 받는다)
 $offA = $app(['features' => ['apppoints' => 0]]);
 $p = $kkb($offA, '/v1/link/points/pull', ['limit' => 100]);

@@ -79,9 +79,12 @@ final class AppSend
     {
         $this->db->run('INSERT INTO kg_app_link_log (user_key, member_key, what, at_ms) VALUES (?, ?, ?, ?)', [hash('sha256', 'kkb-user:' . $uid), self::key($member), $what, $this->db->nowMs()]);
     }
-    private static function view(array $r): array
+    /** 교환 코드: 까까바 앱에 직접 넣는 12자(보내기 번호의 앞부분). 받는 회원이 맞을 때만, 끝나기 전까지만 쓸 수 있다 */
+    private static function code(array $r): string { return implode('-', str_split(strtoupper(substr($r['id'], 0, 12)), 4)); }
+    private function view(array $r): array
     {
-        return ['id' => $r['id'], 'points' => (int) $r['points'], 'vouchers' => (int) $r['vouchers'], 'faceValueWon' => (int) $r['face_won'], 'at' => (int) $r['created_ms'],
+        $open = $r['status'] === 'pending' && $r['cancel_ms'] === null && (int) $r['expires_ms'] > $this->db->nowMs();
+        return ['code' => $open ? self::code($r) : null, 'id' => $r['id'], 'points' => (int) $r['points'], 'vouchers' => (int) $r['vouchers'], 'faceValueWon' => (int) $r['face_won'], 'at' => (int) $r['created_ms'],
             'expiresAt' => (int) $r['expires_ms'], 'status' => $r['status'], 'cancelling' => $r['cancel_ms'] !== null && $r['status'] === 'pending', 'doneAt' => $r['done_ms'] === null ? null : (int) $r['done_ms']];
     }
     /** 한국 시각 오늘 0시와 이번 달 1일 0시(ms), 오늘 날짜 */
@@ -125,7 +128,7 @@ final class AppSend
         return ['linked' => $l !== null, 'confirmed' => $l !== null && $l['confirmed_ms'] !== null, 'nameHint' => $l['name_hint'] ?? null,
             'points' => $bal, 'exchangeable' => $this->exchangeable($uid), 'rate' => $this->rate(), 'faceValueWon' => self::FACE_WON,
             'dayLeft' => $this->left($uid, $l['member_id'] ?? null),
-            'items' => array_map(self::view(...), $this->db->all('SELECT * FROM kg_app_sends WHERE user_id = ? ORDER BY created_ms DESC LIMIT 50', [$uid]))];
+            'items' => array_map($this->view(...), $this->db->all('SELECT * FROM kg_app_sends WHERE user_id = ? ORDER BY created_ms DESC LIMIT 50', [$uid]))];
     }
 
     /** 까까바 서버가 연결을 알린 뒤, 회원이 톡 화면에서 가린 이름을 보고 '맞아요'(yes) 또는 '아니에요'를 누른다 */
@@ -194,6 +197,39 @@ final class AppSend
         $item = fn ($r) => ['id' => $r['id'], 'memberId' => $r['member_id'], 'vouchers' => (int) $r['vouchers']];
         return ['items' => array_map(fn ($r) => $item($r) + ['points' => (int) $r['points'], 'faceValueWon' => (int) $r['face_won'], 'at' => (int) $r['created_ms'], 'expiresAt' => (int) $r['expires_ms']], $rows),
             'cancels' => array_map($item, $cancels)];
+    }
+
+    /**
+     * 까까바 서버: 회원이 까까바 앱에 넣은(또는 QR로 읽은) 교환 코드 확인. pull과 같은 줄을 돌려주고, 발급한 뒤 ack로 끝낸다.
+     * 끝난 코드는 409. ack 전에는 같은 id를 다시 돌려준다(답을 못 받았을 때). 까까바는 id로 중복 발급을 막는다
+     */
+    public function redeem(Request $req, array $secrets): array
+    {
+        $b = self::verify($this->db, $secrets, $req); ContextCards::only($b, ['code', 'memberId']);
+        $code = strtolower(str_replace('-', '', is_string($b['code'] ?? null) ? $b['code'] : '')); $member = strtolower(is_string($b['memberId'] ?? null) ? $b['memberId'] : '');
+        if (preg_match('/^[a-f0-9]{12}$/D', $code) !== 1 || $member === '') throw ApiError::badRequest('INVALID_CODE', '교환 코드 형식이 올바르지 않아요');
+        $fk = 'lc:' . substr(self::key($member), 0, 33); $fw = gmdate('Y-m-d H:00:00'); // 회원마다 틀린 코드는 1시간에 10번까지
+        if ((int) ($this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$fk, $fw])['hits'] ?? 0) >= 10) throw new ApiError(429, 'RATE_LIMITED', '잠시 뒤 다시 해 주세요');
+        $r = $this->db->tx(function () use ($code, $member) {
+            $now = $this->db->nowMs();
+            $r = $this->db->one('SELECT * FROM kg_app_sends WHERE id LIKE ? AND member_key = ? FOR UPDATE', [$code . '%', self::key($member)]);
+            if (!$r) return null;
+            if ($r['status'] !== 'pending' || $r['cancel_ms'] !== null) throw ApiError::conflict('CODE_USED', '이미 쓰거나 취소한 코드예요');
+            if ((int) $r['expires_ms'] <= $now) throw ApiError::conflict('CODE_EXPIRED', '기한이 지난 코드예요');
+            $this->db->run('UPDATE kg_app_sends SET pulled_ms = COALESCE(pulled_ms, ?) WHERE id = ?', [$now, $r['id']]);
+            return $r;
+        });
+        // 남의 코드와 없는 코드를 구별해 알려 주지 않는다
+        if (!$r) { $this->db->hit($fk, $fw); throw ApiError::notFound('이 회원이 쓸 수 있는 코드가 아니에요'); }
+        return ['id' => $r['id'], 'memberId' => $r['member_id'], 'vouchers' => (int) $r['vouchers'], 'points' => (int) $r['points'], 'faceValueWon' => (int) $r['face_won'], 'expiresAt' => (int) $r['expires_ms']];
+    }
+
+    /** 리워드 카드: 내 포인트로 몇 장인지(1,000P에 1장), 그중 지금 바꿀 수 있는 장수, 이어진 까까바 회원의 가린 이름 */
+    public function card(string $uid, int $balance): array
+    {
+        $l = $this->link($uid);
+        return ['vouchers' => intdiv(max(0, $balance), $this->rate()), 'vouchersNow' => intdiv($this->exchangeable($uid), $this->rate()), 'voucherRate' => $this->rate(),
+            'appName' => $l && $l['confirmed_ms'] !== null ? $l['name_hint'] : null];
     }
 
     /** 까까바 서버: 발급했으면 ok true, 발급하지 않았으면 false(포인트를 돌려준다). 회원·장수·가져간 것인지 맞춰 본다. 여러 번 와도 결과가 같다 */
