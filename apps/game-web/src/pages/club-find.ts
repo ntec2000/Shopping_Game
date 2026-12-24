@@ -8,7 +8,7 @@ import { REASONS } from '../talk/room-tools.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { action, confirmAction, dialog, field, href, knock, link, record, roomId, str } from './club.ts';
 
-export function openFind(c: MatrixClient, rooms = false) {
+export function openFind(c: MatrixClient, rooms = false, first = '') {
   const w = rooms ? '단톡방' : '모임', input = field(rooms ? '단톡방 이름이나 주제' : '모임 이름이나 동네', 50), out = h('div', { class: 'club', role: 'status' }); let turn = 0;
   const load = async (since = '') => {
     const mine = ++turn, r = record(await c.call('POST', '/publicRooms', { limit: 20, ...(since && { since }), filter: { room_types: [rooms ? null : 'm.space'], ...(input.value.trim() && { generic_search_term: input.value.trim() }) } }));
@@ -27,7 +27,7 @@ export function openFind(c: MatrixClient, rooms = false) {
   input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) go.click(); };
   const m = openModal(h('div', { class: 'club' }, h('h2', {}, `${w} 찾기`), input, go, out), { label: `${w} 찾기` });
   out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) m.close(); });
-  go.click();
+  input.value = first; go.click();
 }
 export function reportClub(c: MatrixClient, id: string, name: string, person = false) {
   const why = h('select', { 'aria-label': '이유' }, ...REASONS.map(([v, label]) => h('option', { value: v }, label)));
