@@ -22,7 +22,7 @@ SHOP_TMP=""
 if [ -n "${SHOP_REPO:-}" ] && [ -n "${SHOP_COMMIT:-}" ]; then
   SHOP_TMP=$(mktemp -d); git -C "$SHOP_REPO" archive "$SHOP_COMMIT" apps/api-php/public/index.php apps/api-php/src apps/api-php/bin db/mariadb data | tar -x -C "$SHOP_TMP"
   mkdir -p "$OUT/kg-api"/{public,data,sql} && cp "$SHOP_TMP/apps/api-php/public/index.php" "$OUT/kg-api/public/" && cp -r "$SHOP_TMP/apps/api-php/src" "$SHOP_TMP/apps/api-php/bin" "$OUT/kg-api/"
-  for f in catalog.json auctions.json ads.json quiz-sample.json events-sample.json; do cp "$SHOP_TMP/data/$f" "$OUT/kg-api/data/"; done
+  for f in catalog.json auctions.json ads.json quiz-sample.json events-sample.json lotto.json; do cp "$SHOP_TMP/data/$f" "$OUT/kg-api/data/"; done
   cp "$SHOP_TMP"/db/mariadb/[0-9]*.sql "$OUT/kg-api/sql/" && rm "$OUT/kg-api/sql/0002_seed_dev.sql" # 개발용 예시 자료
   git -C "$SHOP_REPO" rev-parse "$SHOP_COMMIT" > "$OUT/kg-api/SHOP_COMMIT.txt"
 else
