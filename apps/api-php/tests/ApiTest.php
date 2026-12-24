@@ -641,9 +641,9 @@ $pdo->exec("REPLACE INTO kg_app_config (config_key, config_value, policy_version
 [$c, $lp] = $adm('POST', '/v1/admin/lotto/paste', ['text' => "1 10 23 29 33 37 40 16 2002-12-07\n2 9 13 21 25 32 42 2"]);
 check($c === 200 && $lp['added'] === 2, '로또: 관리자 붙여 넣기');
 [$c, $ldw] = req('GET', '/v1/lotto/draws', 95);
-check($c === 200 && $ldw['count'] === 2 && $ldw['draws'][1] === [2, '', 9, 13, 21, 25, 32, 42, 2], '로또: 역대 번호 목록');
+check($c === 200 && $ldw['count'] >= 1255 && $ldw['draws'][1] === [2, '', 9, 13, 21, 25, 32, 42, 2] && end($ldw['draws'])[0] >= 1255, '로또: 역대 번호 목록');
 check(req('GET', '/v1/lotto/draws', 0)[0] === 401, '로또: 로그인 필요');
-check($adm('GET', '/v1/admin/lotto')[1]['count'] === 2, '로또: 관리자 현황');
+check($adm('GET', '/v1/admin/lotto')[1]['count'] >= 1255, '로또: 관리자 현황');
 $pdo->exec('DELETE FROM kg_lotto_draws');
 
 // ── v10: 사장님 매장 코드·팝업 광고·경품·최저가 흥정·보증금·구독·후기·신고·커뮤니티 ──

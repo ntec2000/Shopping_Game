@@ -1541,6 +1541,7 @@ paths:
       responses:
         '200': { description: 'updatedAt, news, currents, weather, shows (unavailable sections are null)' }
   /v1/rewards/summary: { get: { summary: 리워드 홈 요약, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RewardSummary' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/earned: { get: { summary: '내 활동 포인트: 이번 달과 앞선 다섯 달의 날짜·묶음(talk·post·game·video·daily·etc)별 합계와 달 합계(본인 것만)', responses: { '200': { description: OK } } } }
   /v1/rewards/stats: { get: { summary: '포인트 현황 (KST 날짜별 earned·spent·balance, 합계·평균·최고·누적). days=7|30|90, 그 밖은 7', parameters: [{ name: days, in: query, schema: { type: integer, enum: [7, 30, 90] } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/attendance/claim: { post: { summary: 출석 (KST 하루 1회), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }

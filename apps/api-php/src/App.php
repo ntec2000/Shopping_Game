@@ -137,7 +137,7 @@ final class App
         $this->goals = new Services\Goals($db, $cfg, new Ledger($db, $cfg));
         $this->auction2 = new Services\Auction2($db, $cfg, $ledger);
         $this->lotto = new LottoDraws($db);
-        $this->admin->lotto = $this->lotto;
+        $this->admin->lotto = $this->lotto; $this->lotto->seed = "$data/lotto.json";
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
         $this->haggle = new Services\Haggle($db,$cfg,$ledger);
         $this->market = new Market($db, $cfg);
@@ -214,6 +214,7 @@ final class App
             }
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req, $this->appSend())]; // 까까바 서버 → 서명 확인
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/pull') return [200, $this->appSend()->pull($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 받을 포인트를 가져감
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/code') return [200, $this->appSend()->redeem($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 회원이 넣은 교환 코드를 확인
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/ack') return [200, $this->appSend()->ack($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 할인권을 만들었는지 알림
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
@@ -326,7 +327,7 @@ final class App
             throw new ApiError(401, 'TALK_LOGIN_REQUIRED', '톡 로그인이 필요해요');
         }
         // 로그인 부트스트랩과 각자 인증하는 관리자·매장·서버 간 요청은 해당 인증을 유지한다.
-        if (($req->method === 'POST' && in_array($path, ['/v1/auth/matrix', '/v1/auth/logout', '/v1/link/claim', '/v1/link/points/pull', '/v1/link/points/ack'], true))
+        if (($req->method === 'POST' && in_array($path, ['/v1/auth/matrix', '/v1/auth/logout', '/v1/link/claim', '/v1/link/points/pull', '/v1/link/points/code', '/v1/link/points/ack'], true))
             || str_starts_with($path, '/v1/admin/') || $path === '/v1/owner' || str_starts_with($path, '/v1/owner/')) return;
         if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) {
             throw new ApiError(503, 'TALK_AUTH_UNAVAILABLE', '톡 로그인 연결을 확인해 주세요');
@@ -579,6 +580,7 @@ final class App
             ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
             ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
             ['POST', '#^/v1/rewards/timer/start$#', fn ($u) => $this->rewards->startTimer($u)],
+            ['GET', '#^/v1/rewards/earned$#D', fn ($u) => $this->rewards->earned($u)],
             ['POST', '#^/v1/rewards/timer/claim$#', fn ($u) => $this->rewards->claimTimer($u)],
             ['POST', '#^/v1/rewards/reserve$#', fn ($u) => $this->rewards->reserveTomorrow($u)],
             ['POST', '#^/v1/rewards/reserve/claim$#', fn ($u) => $this->rewards->claimReserve($u)],
@@ -624,7 +626,7 @@ final class App
             ['GET', '#^/v1/perks/puzzle$#', fn ($u) => $this->perks->puzzle($u)],
             ['POST', '#^/v1/perks/puzzle$#', fn ($u) => $this->perks->takePiece($u)],
             ['POST', '#^/v1/perks/code$#', fn ($u) => $this->perks->redeemCode($u, $body()['code'] ?? null)],
-            ['GET', '#^/v1/perks/overview$#', fn ($u) => $this->perks->overview($u)],
+            ['GET', '#^/v1/perks/overview$#', fn ($u) => ($o = $this->perks->overview($u)) + $this->appSend()->card($u, $o['balance'])],
             ['POST', '#^/v1/perks/inquiries$#', fn ($u) => $this->perks->inquire($u, $body())],
             ['GET', '#^/v1/invite$#', fn ($u) => $this->extras->invite($u)],
             ['GET', '#^/v1/welcome$#D', fn ($u) => $this->extras->welcome($u, false)],
