@@ -17,6 +17,8 @@
 .vd-none { display: grid; place-content: center; justify-items: center; gap: 16px; height: 100dvh; padding: 24px; text-align: center; } .vd-none h2 { margin: 0; font-size: 1.25rem; }
 .vd-wrap :is(button, a):focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
 .va-grid.is-sns { margin-top: 12px; } .va-grid.is-lead > :first-child { grid-column: 1 / -1; } .va-grid.is-lead > :first-child b { font-size: 1.0625rem; }
+.va-ad { display: grid; gap: 16px; } .va-ad p { margin: 0; } .va-ad__top { display: flex; align-items: center; gap: 16px; padding-right: 44px; } .va-ad__top h2 { margin: 4px 0 0; font-size: 1.125rem; line-height: 1.4; word-break: keep-all; } .va-ad__top small { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); font-size: .75rem; font-weight: 700; }
+.va-copy { padding: 20px; border-radius: 16px; background: var(--surface-2); color: var(--ink); font-size: 1.1875rem; font-weight: 700; line-height: 1.55; word-break: keep-all; } .va-now { font-weight: 600; }
 .va-ch { display: flex; flex-wrap: wrap; gap: 8px; } .va-ch a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
 /* 영상 광고 보기: 오늘 받은 만큼, 볼 영상, 공식 채널 영상 */
 .va { display: grid; gap: 24px; } .va h2 { margin: 0 0 12px; font-size: 1.125rem; font-weight: 700; } .va p { margin: 0; }

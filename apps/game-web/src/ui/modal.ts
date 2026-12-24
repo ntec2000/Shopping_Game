@@ -14,7 +14,7 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
     document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'close' }));
     opts.onClose?.(); prev?.focus?.();
   };
-  const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && opts.closable !== false) close(); };
+  const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && opts.closable !== false && [...document.querySelectorAll('.mdl:not(.is-out)')].at(-1) === root) close(); }; // 창이 겹치면 맨 위 것만
   x.addEventListener('click', close);
   root.addEventListener('click', (e) => { if (e.target === root && opts.closable !== false) close(); });
   document.addEventListener('keydown', key);
