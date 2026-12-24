@@ -1,7 +1,8 @@
 /** 통계 화면 한 벌: 광고주·매장·관리자·게시판·스토리·단톡방이 같이 쓴다. 큰 숫자와 지난 기간 비교, 선 그래프, 48시간 막대, 순위, 들어온 길, 보는 사람 */
 import './stats.css';
 import { fmtNum, h, locale, raw, set, svg, toast, tr, type Child } from '../ui/dom.ts';
-import { niceMax } from '../ui/pointchart.ts';
+import { APP_FONT } from '../ui/font.ts';
+import { axis, chart, tip } from './echart.ts';
 import { change, daysFrom, goodTimes, isEmpty, knownTop, rate, sheetRows, toCsv, type Dim, type Stat } from './calc.ts';
 
 export const NAMES: Record<string, string> = {
@@ -14,9 +15,9 @@ const week = (d: number, weekday: 'short' | 'long') => new Date(Date.UTC(2024, 0
 /** 글 틀의 {0}, {1}을 채운다. 값은 번역하지 않는다 */
 export const say = (t: string, ...v: (string | number)[]) => v.reduce<string>((s, x, i) => s.replace(`{${i}}`, String(x)), tr(t));
 const cellName = (d: Dim, c: string) => d === 'sex' ? tr(c === 'f' ? '여성' : '남성') : d === 'age' ? (c === '60+' ? tr('60대 이상') : locale().startsWith('ko') ? `${c}대` : `${c}–${Number(c) + 9}`) : tr(c);
-const short = (n: number) => new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+export const short = (n: number) => new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 const monthName = (m: string) => new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`));
-const dayName = (d: string) => new Intl.DateTimeFormat(locale(), { month: 'numeric', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+export const dayName = (d: string) => new Intl.DateTimeFormat(locale(), { month: 'numeric', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 export const slot2 = (day: number, hour: number) => say('{0} {1}시~{2}시', week(day, 'long'), hour, hour + 2);
 
 /** 지난 기간과 비교한 딱지. 화살표와 글로도 알 수 있게 */
@@ -26,31 +27,18 @@ export function delta(total: number, before: number | null): HTMLElement {
   return h('small', { class: `st-delta is-${c.dir}` }, raw(c.dir === 'same' ? tr('지난 기간과 같아요') : say(c.dir === 'up' ? '▲ {0}% 늘었어요' : '▼ {0}% 줄었어요', c.pct)));
 }
 
-/** 선(날짜) 또는 막대(시간) 그래프 하나. 손가락·마우스·화살표 키로 값 하나씩 본다 */
+/** 선(날짜) 또는 막대(시간) 그래프 하나. 누르거나 화살표 키로 값 하나씩 본다 */
 export function plot(kind: 'line' | 'bar', values: number[], labels: string[], name: string): HTMLElement {
-  const W = 340, H = kind === 'line' ? 184 : 120, L = 6, R = 34, T = 12, B = 24, n = values.length, max = Math.max(4, niceMax(Math.max(0, ...values)));
-  const step = (W - L - R) / (kind === 'line' ? Math.max(1, n - 1) : n), x = (i: number) => L + (kind === 'line' ? i : i + .5) * step, y = (v: number) => T + (1 - v / max) * (H - T - B), kids: SVGElement[] = [];
-  const word = (s: string, a: Record<string, string | number>) => { const t = svg('text', { class: 'st-tick', ...a }); t.textContent = s; kids.push(t); };
-  for (const v of [0, max / 2, max]) { kids.push(svg('line', { class: 'st-grid', x1: L, x2: W - R, y1: y(v), y2: y(v) })); if (v || kind === 'line') word(short(v), { x: W - R + 6, y: y(v) + 4 }); }
-  const marks: SVGElement[] = [], path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-  if (kind === 'line') kids.push(svg('path', { class: 'st-area', d: `${path}L${x(n - 1).toFixed(1)} ${y(0)}L${x(0)} ${y(0)}Z` }), svg('path', { class: 'st-line', d: path }));
-  else values.forEach((v, i) => { const w = Math.max(2, step - 2), top = y(v), r = Math.min(3, w / 2, Math.max(0, y(0) - top)), l = x(i) - w / 2; const m = svg('path', { class: 'st-bar', d: v ? `M${l} ${y(0)}V${top + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${y(0)}Z` : `M${l} ${y(0)}h${w}v-1h${-w}Z` }); marks.push(m); kids.push(m); });
-  const ticks = kind === 'line' ? [0, Math.round((n - 1) / 3), Math.round((n - 1) * 2 / 3), n - 1] : [0, 24, 47];
-  for (const i of ticks) word(labels[i] ?? '', { x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' });
-  const line = svg('line', { class: 'st-cross', y1: T, y2: H - B }), dot = svg('circle', { class: 'st-dot', r: 4.5 }), tip = h('div', { class: 'st-tip num', role: 'status' });
-  if (kind === 'line') kids.push(line, dot);
-  const top = values.reduce((a, v, i) => v > values[a]! ? i : a, 0), el = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: 0, 'aria-label': `${name}. ${say('가장 많은 때 {0}, {1}', labels[top] ?? '', fmtNum(values[top] ?? 0))}` }, ...kids);
-  const box = h('div', { class: `st-plot st-plot--${kind}` }, el as unknown as Node, tip); let at = n - 1;
-  const show = (i: number, on = true) => {
-    at = Math.min(n - 1, Math.max(0, i)); box.classList.toggle('is-on', on);
-    for (const [k, v] of [['x1', x(at)], ['x2', x(at)]] as const) line.setAttribute(k, String(v)); dot.setAttribute('cx', String(x(at))); dot.setAttribute('cy', String(y(values[at]!)));
-    marks.forEach((m, j) => m.classList.toggle('is-off', on && j !== at));
-    if (on) { tip.replaceChildren(raw(`${labels[at]}  `), h('b', {}, raw(fmtNum(values[at]!)))); tip.style.left = `${Math.min(82, Math.max(18, x(at) / W * 100))}%`; }
-  };
-  const pick = (e: PointerEvent) => { const r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W; show(kind === 'line' ? Math.round((px - L) / step) : Math.floor((px - L) / step)); };
-  el.addEventListener('pointerdown', pick as EventListener); el.addEventListener('pointermove', pick as EventListener); el.addEventListener('pointerleave', () => show(n - 1, false)); el.addEventListener('blur', () => show(n - 1, false));
-  el.addEventListener('keydown', ((e: KeyboardEvent) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); show(box.classList.contains('is-on') ? at + d : at); } }) as EventListener);
-  show(n - 1, false); return box;
+  const top = values.reduce((a, v, i) => v > values[a]! ? i : a, 0);
+  return chart(`st-chart--${kind}`, `${name}. ${say('가장 많은 때 {0}, {1}', labels[top] ?? '', fmtNum(values[top] ?? 0))}`, values.length, (l) => ({
+    grid: { left: 6, right: 6, top: 14, bottom: 4, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+    tooltip: { trigger: 'axis', ...tip(l), axisPointer: { type: kind === 'line' ? 'line' : 'shadow', lineStyle: { color: l.soft } }, formatter: (p: unknown) => { const x = (p as { dataIndex: number }[])[0]!.dataIndex; return `${labels[x]}  ${fmtNum(values[x]!)}`; } },
+    xAxis: { type: 'category', data: labels, boundaryGap: kind === 'bar', ...axis(l), splitLine: { show: false } },
+    yAxis: { type: 'value', position: 'right', minInterval: 1, splitNumber: 3, ...axis(l), axisLabel: { color: l.soft, fontFamily: APP_FONT, fontSize: 11, formatter: short } },
+    series: [kind === 'line'
+      ? { type: 'line', data: values, symbol: 'circle', symbolSize: 9, showSymbol: values.length < 10, lineStyle: { color: l.ink, width: 2.5, join: 'round' }, itemStyle: { color: l.ink, borderColor: l.paper, borderWidth: 2 }, areaStyle: { color: l.fill, opacity: .5 } }
+      : { type: 'bar', data: values, barCategoryGap: '20%', itemStyle: { color: l.ink, borderRadius: [3, 3, 0, 0] }, emphasis: { itemStyle: { color: l.colors[0] } } }],
+  })).el;
 }
 
 /** 가로 막대 목록. 길이는 가장 큰 값에 맞추고 숫자는 글자색으로 적는다. full을 주면 그 값이 끝까지다 */

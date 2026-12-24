@@ -1,4 +1,4 @@
-import { h, toast, tr, locale } from '../ui/dom.ts';
+import { h, raw, toast, tr, locale } from '../ui/dom.ts';
 import { haptic } from '../bridge.ts';
 import type { Page } from '../ui/shell.ts';
 import { ballTone, MAX, pickLine, rank } from '../lotto/lotto.ts';
@@ -24,7 +24,7 @@ export function lottoPage(): Page {
   type Mark = 0 | 1 | 2;
   const marks = new Array<Mark>(MAX + 1).fill(0);
   const fixed = () => marks.flatMap((m, n) => m === 1 ? [n] : []), excl = () => marks.flatMap((m, n) => m === 2 ? [n] : []);
-  let rows: DrawRow[] = [], st: Stats | null = null, model: Model | null = null, feats: DrawFeat[] = [], sample = false, mode: GenMode = 'random', busy = false, disposed = false, lines: number[][] = [], notes: (Pick | null)[] = [];
+  let rows: DrawRow[] = [], st: Stats | null = null, model: Model | null = null, feats: DrawFeat[] = [], sample = false, checked = '', mode: GenMode = 'random', busy = false, disposed = false, lines: number[][] = [], notes: (Pick | null)[] = [];
 
   // ───── 추첨기 ─────
   const cv = h('canvas', { role: 'img', 'aria-label': '번호 공이 구르는 추첨기' });
@@ -166,8 +166,8 @@ export function lottoPage(): Page {
     });
     return h('div', { class: 'sheet' },
       h('h3', { class: 'x-h' }, '내 번호 역대 당첨 확인'), h('div', { class: 'lx-search' }, mine, check), res,
-      h('h3', { class: 'x-h' }, '회차별 당첨번호'), h('div', { class: 'lx-search' }, q), list,
-      h('p', { class: 'lx-fine' }, sample ? '지금은 개발용 예시 번호예요. 서버를 연결하면 동행복권 공개 당첨번호로 바뀌어요.' : '출처: 동행복권 공개 당첨번호 (서버가 매주 모아 둠). 정확한 결과는 동행복권에서 확인하세요.'));
+      h('h3', { class: 'x-h' }, '회차별 당첨번호'), checked ? h('p', { class: 'lx-fine' }, raw(tr('최근 갱신: {0}').replace('{0}', new Date(checked).toLocaleString(locale(), { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })))) : null, h('div', { class: 'lx-search' }, q), list,
+      h('p', { class: 'lx-fine' }, sample ? '지금은 개발용 예시 번호예요. 서버를 연결하면 동행복권 공개 당첨번호로 바뀌어요.' : '출처: 동행복권 공개 당첨번호 (추첨이 끝나면 저절로 새 회차를 받아요). 정확한 결과는 동행복권에서 확인하세요.'));
   }
 
   // ───── AI 추천: 번호 3묶음 + 패턴에 맞춘 추천 줄 ─────
@@ -255,7 +255,7 @@ export function lottoPage(): Page {
 
   function paint() { panel.replaceChildren(tab === 'ai' ? aiView() : tab === 'classify' ? classifyView() : tab === 'stats' ? statsView() : tab === 'history' ? historyView() : tab === 'mine' ? mineView() : pickView()); }
 
-  void api.lottoDraws().then((d) => { rows = d.draws; sample = !!d.sample; st = rows.length ? stats(rows) : null; feats = features(rows); model = rows.length ? buildModel(rows) : null;
+  void api.lottoDraws().then((d) => { rows = d.draws; sample = !!d.sample; checked = d.checkedAt ?? ''; st = rows.length ? stats(rows) : null; feats = features(rows); model = rows.length ? buildModel(rows) : null;
     if (model && mode === 'random') { mode = 'ai'; modeBtns.forEach((x, i) => x.setAttribute('aria-selected', String(GEN[i]![0] === 'ai'))); } paint(); }, () => panel.replaceChildren(h('p', { class: 'muted' }, '당첨 기록을 불러오지 못했어요. 무작위 번호 뽑기는 그대로 쓸 수 있어요.')));
   paint();
 

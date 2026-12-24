@@ -16,7 +16,7 @@ export interface Poll { id: number; question: string; options: string[]; points:
 export interface PuzzleView { pieces: number; size: number; completed: number; points: number; today: boolean; attendedToday: boolean }
 export interface Overview {
   balance: number; today: { earned: number; cap: number; byCategory: Record<string, { earned: number; cap: number }> };
-  coupons: number; stamps: number; expiring: { title: string; storeName: string | null; validUntil: string }[]; pointsExpire: boolean;
+  vouchers: number; vouchersNow: number; voucherRate: number; appName: string | null; coupons: number; stamps: number; expiring: { title: string; storeName: string | null; validUntil: string }[]; pointsExpire: boolean;
   inquiries: { id: number; about: string; status: 'OPEN' | 'DONE'; answer: string | null; at: string }[];
 }
 export type Period = 'day' | 'week' | 'month';

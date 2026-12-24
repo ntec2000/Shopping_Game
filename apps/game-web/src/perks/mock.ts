@@ -53,7 +53,7 @@ export function perksMock(c: PerkCtx, m: string, p: string, b: any): unknown {
     c.st.codes.push(code); return pt(c.credit(CODES[code]!, '보너스 코드', `bonuscode:${code}`));
   }
   const inq = (c.st.inquiries ??= []);
-  if (p === '/v1/perks/overview') return { balance: c.points(), today: c.today(), coupons: 0, stamps: 0, expiring: [], pointsExpire: false, inquiries: inq } satisfies Overview;
+  if (p === '/v1/perks/overview') return { balance: c.points(), today: c.today(), vouchers: Math.floor(c.points() / 1000), vouchersNow: Math.floor(c.points() / 1000), voucherRate: 1000, appName: null, coupons: 0, stamps: 0, expiring: [], pointsExpire: false, inquiries: inq } satisfies Overview;
   if (p === '/v1/perks/inquiries') {
     const about = String(b.about ?? '').trim(); if (!about) fail(422, 'BAD_INPUT', '어떤 적립인지 써 주세요');
     if (inq.filter((q) => q.status === 'OPEN').length >= 3) fail(409, 'TOO_MANY', '답변을 기다리는 문의가 3개 있어요');

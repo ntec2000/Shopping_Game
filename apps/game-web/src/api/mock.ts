@@ -10,7 +10,7 @@ import {
   type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
-import { pointStats } from './point-stats.ts';
+import { earnedOf, pointStats } from './point-stats.ts';
 import { socialMock, type SocialStore } from './social-mock.ts';
 import { MarketMock } from '../market/mock.ts';
 import catalog from '../../../../data/catalog.json';
@@ -145,6 +145,7 @@ export class MockApi implements Api {
     if (p.startsWith('/v1/orders')) { await delay(); try { return ordersMock(method, p, (body ?? {}) as Record<string, unknown>, (await this.stores()).stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
     if (p.startsWith('/v1/deals')) { await delay(); const { dealMock } = await import('./deal-mock.ts');
       try { return dealMock(method, p, (body ?? {}) as Record<string, unknown>, this.now()) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p === '/v1/rewards/earned') { await delay(); return earnedOf(this.s.ledger, this.now()) as T; }
     if (p.startsWith('/v1/donations')) { await delay(); const { donateMock } = await import('./donate-mock.ts');
       try { return donateMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
     if (p.startsWith('/v1/points/app') || p === '/v1/link/unlink') { await delay(); const { pointSendMock } = await import('./point-send-mock.ts');

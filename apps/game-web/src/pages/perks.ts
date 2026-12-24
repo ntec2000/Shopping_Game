@@ -1,7 +1,7 @@
 // v11 적립 편의 화면 (#/perks): 오늘의 질문·조각 모으기·게임 단계 보상·보너스 코드·내 포인트 한눈에·누락 문의
 import { api } from '../api/index.ts';
 import { fmtNum, h, locale, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
-import { icPlay } from '../ui/icons.ts';
+import { icPlay, icQrCode } from '../ui/icons.ts';
 import { TALK } from '../talk/flag.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import { play } from '../ui/sfx.ts';
@@ -90,9 +90,14 @@ function overviewCard(o: Overview, reload: () => void) {
 
 /** 시안의 리워드 첫 화면: 내 자산, 바로 체험하기(광고 영상), 할인권 교환소, 최근 내역 */
 function rewardTop(got: Promise<Overview>): HTMLElement[] {
-  const ads = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), left = h('small', {}), logs = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), many = h('small', {}), box = h('div', {}, h('a', { class: 'd-row', href: '#/exchange' }, h('span', {}, h('b', {}, '까까바 할인권으로 보내기'), h('small', {}, '출석·초대·광고로 받은 포인트만 바꿀 수 있어요')), raw('›'))), have = h('small', { class: 'num' }), pts = h('dd', { class: 'num' }, '-'), cps = h('dd', { class: 'num' }, '-'), day = h('dd', { class: 'num' }, '-');
+  const ads = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), left = h('small', {}), logs = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), many = h('small', {}), box = h('div', {}, h('a', { class: 'd-row', href: '#/exchange' }, h('span', {}, h('b', {}, '까까바 할인권으로 보내기'), h('small', {}, '출석·초대·광고로 받은 포인트만 바꿀 수 있어요')), raw('›'))), have = h('small', { class: 'num' }), pts = h('b', {}, '-'), cps = h('dd', { class: 'num' }, '-'), day = h('dd', { class: 'num' }, '-'), who = h('p', { class: 'pcard__who' }), note = h('p', { class: 'pcard-note' }, '1,000P가 1,000원 할인권 1장이에요.');
+  const qr = h('button', { class: 'pcard__qr', type: 'button', 'aria-label': '내 QR 크게 보기', onclick: () => void import('./talk.ts').then((x) => x.openMyCode()).catch(() => toast('QR을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icQrCode());
+  if (TALK) void Promise.all([import('../talk/session.ts'), import('../talk/new-chat.ts'), import('../ui/qr.ts')]).then(async ([s, n, q]) => {
+    const c = s.client; if (!c) return; who.prepend(h('span', {}, raw(c.me?.name || '')));
+    const mine = await n.myAddLink(c); if (mine) { who.append(h('span', {}, raw(`@${mine.id}`))); qr.replaceChildren(q.qrImg(mine.link, '', 112)); }
+  }).catch(() => {});
   void got.then((o) => {
-    pts.textContent = `${fmtNum(o.balance)}P`; set(cps, `${o.coupons}장`); day.textContent = `${fmtNum(o.today.earned)}P`; set(have, `보유 ${fmtNum(o.balance)}P`);
+    pts.textContent = `${fmtNum(o.balance)}P`; set(cps, `${fmtNum(o.vouchers)}장`); if (o.appName) who.append(h('span', {}, `까까바 ${o.appName}`)); if (o.vouchersNow < o.vouchers) set(note, `1,000P가 1,000원 할인권 1장이에요. 지금 바꿀 수 있는 것은 ${fmtNum(o.vouchersNow)}장이고, 게임이나 선물로 받은 포인트는 빼고 세요.`); day.textContent = `${fmtNum(o.today.earned)}P`; set(have, `보유 ${fmtNum(o.balance)}P`);
   }).catch(() => {});
   void Promise.all([api.videoFeed(), api.summary()]).then(([list, s]) => {
     left.textContent = tr(`오늘 본 영상 ${s.video.todayVideos}/${s.video.dailyLimit}`); const rows = [...list].sort((a, b) => Number(!!b.ad) - Number(!!a.ad)).slice(0, 4);
@@ -100,7 +105,9 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
   }).catch(() => set(ads, h('p', { class: 'muted' }, '광고를 불러오지 못했어요.')));
   void api.ledger().then((l) => { many.textContent = tr(`${l.length}건`); set(logs, ...(l.length ? l.slice(0, 5).map((x) => h('div', { class: 'd-row' }, h('span', {}, h('b', {}, x.reason), h('small', { class: 'num' }, raw(new Date(x.at).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })))), h('strong', { class: `num${x.amount > 0 ? ' is-plus' : ''}` }, `${x.amount > 0 ? '+' : ''}${fmtNum(x.amount)}P`))) : [h('p', { class: 'muted' }, '아직 적립 내역이 없어요.')])); }).catch(() => set(logs, h('p', { class: 'muted' }, '내역을 불러오지 못했어요.')));
   const head = (t: string, side: Node) => h('div', { class: 'd-h' }, h('h2', {}, t), side), stat = (k: string, dd: Node) => h('div', {}, h('dt', {}, k), dd);
-  return [h('section', { class: 'd-asset', 'aria-label': '내 리워드 자산' }, h('h2', {}, '내 리워드 자산'), h('dl', {}, stat('포인트', pts), stat('할인권', cps), stat('오늘 적립', day)), h('p', {}, featureOn('exchange') ? '광고와 출석으로 포인트를 모아 할인권으로 바꿔요.' : '광고와 출석으로 포인트를 모아요.'), h('ol', {}, h('li', {}, '광고 보기'), h('li', {}, '포인트 적립'), featureOn('exchange') ? h('li', {}, '할인권 교환') : null)),
+  return [h('div', {}, h('section', { class: 'pcard', 'aria-label': '내 포인트 지갑' }, h('div', { class: 'pcard__top' }, h('div', {}, h('h2', {}, '까까바톡 포인트'), h('i', { class: 'pcard__chip', 'aria-hidden': 'true' })), qr),
+      h('p', { class: 'pcard__pts num' }, pts), who, h('dl', {}, stat('할인권', cps), stat('오늘 적립', day))),
+    h('div', { class: 'pcard-acts' }, h('a', { class: 'btn', href: '#/video-ads' }, '광고 보기'), h('a', { class: 'btn btn--ghost', href: '#/history' }, '내 리워드 보기')), note),
     head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
     h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), raw('›'))),
     h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기')),

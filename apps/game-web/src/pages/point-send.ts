@@ -4,6 +4,7 @@ import { maxVouchers, sendWrong, type PointApp, type PointSend } from '../market
 import { acts, fmtNum, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { openModal } from '../ui/modal.ts';
+import { qrImg } from '../ui/qr.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { claimBtn, loading, retryView } from './common.ts';
 import { linkBox } from './exchange.ts';
@@ -42,7 +43,9 @@ export function pointSendPage(): Page {
     }
     const item = (i: PointSend) => h('li', {}, h('b', { class: 'num' }, `${i.vouchers}장`), h('span', { class: 'num' }, `${fmtNum(i.points)}P`), h('span', {}, raw(day.format(new Date(i.at)))),
       h('span', { class: `tag${i.status === 'pending' ? ' tag--pending' : ''}` }, status(i)),
-      i.status === 'pending' && !i.cancelling ? claimBtn('취소', false, async () => { await post(`/v1/points/app/${i.id}/cancel`); toast('취소했어요. 까까바 앱이 이미 받았으면 그쪽 답을 기다려요.'); }) : null);
+      i.status === 'pending' && !i.cancelling ? claimBtn('취소', false, async () => { await post(`/v1/points/app/${i.id}/cancel`); toast('취소했어요. 까까바 앱이 이미 받았으면 그쪽 답을 기다려요.'); }) : null,
+      i.code ? h('div', { class: 'ps__code' }, qrImg(i.code, '할인권 교환 코드 QR', 192), h('div', {}, h('small', { class: 'muted' }, '까까바 앱에 넣는 교환 코드'), h('b', {}, i.code),
+        h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => void navigator.clipboard.writeText(i.code!).then(() => toast('교환 코드를 복사했어요'), () => toast('복사하지 못했어요. 코드를 직접 적어 주세요.', 'err')) }, '코드 복사'))) : null);
     set(el, h('section', { class: 'sheet xc__hero' },
       h('p', { class: 'xc__pts num' }, h('span', {}, '내 포인트'), h('b', {}, `${fmtNum(x.points)}P`)),
       h('p', { class: 'xc__pts num ps__ex' }, h('span', {}, '바꿀 수 있는 포인트'), h('b', {}, `${fmtNum(x.exchangeable)}P`)),
