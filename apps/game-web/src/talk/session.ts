@@ -246,6 +246,8 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
   return { el, title, dispose: () => { views.delete(render); } };
 }
 
+/** 톡 화면이 아닌 곳에서 새 소식 듣기. 돌려준 함수로 그만 듣는다 */
+export const onTalk = (f: () => void) => { restore(); views.add(f); f(); return () => { views.delete(f); }; };
 /** 받은 프로필 사진 (주소 → data URL). 로그아웃하면 비운다 */
 const faces = new Map<string, string | Promise<string>>();
 export function avatar(name: string, mxc?: string, key = name) {

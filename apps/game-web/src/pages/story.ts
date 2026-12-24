@@ -154,7 +154,7 @@ function storyRow(c: MatrixClient, open: Room[], write: () => void, here = '') {
 let momentOpen = false;
 const tried = new Set<string>();
 /** 친구의 전체 공개 스토리에 들어가 피드에 이어 보이게 한다. 한 번 해 본 친구는 이 창을 닫을 때까지 다시 묻지 않는다 */
-async function joinFriends(c: MatrixClient) {
+export async function joinFriends(c: MatrixClient) {
   const have = new Set([...c.rooms.values()].filter((r) => !r.invite && story(r) && isPublic(r)).map(owner));
   for (const f of friends(c).slice(0, 60)) { if (have.has(f) || tried.has(f)) continue; tried.add(f); await c.join(storyAlias(f)).catch(() => {}); }
 }
