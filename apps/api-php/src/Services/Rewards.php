@@ -108,7 +108,7 @@ final class Rewards
         'post' => ['like', 'comment', 'share', 'post', 'blog', 'media', 'browse', 'profile', 'gotLike', 'gotComment', 'gotShare', 'likes10', 'likes50', 'likes100', 'answer', 'market', 'work', 'news'],
         'game' => ['game', 'mini', 'live', 'bid', 'auction2', 'haggle', 'jackpot', 'roulette', 'lounge', 'quiz', 'farm', 'play', 'pet', 'perk', 'rankbonus'],
         'video' => ['video', 'ad', 'ctxad'],
-        'daily' => ['gift', 'fortune', 'attendance', 'attendance-week', 'timer', 'mission3', 'goals', 'reserve', 'raffle', 'health', 'walk', 'sleep', 'sing', 'welcome', 'money'],
+        'daily' => ['gift', 'fortune', 'attendance', 'attendance-week', 'timer', 'mission3', 'goals', 'reserve', 'raffle', 'health', 'walk', 'sleep', 'sing', 'welcome', 'money', 'promo'],
     ];
 
     /** GET /v1/rewards/earned 내가 활동해서 받은 포인트(본인 것만): 이번 달과 앞선 다섯 달을 날짜·묶음별로 합친다. 합치기, 주고받은 선물, 돌려받은 포인트, 관리자 조정은 활동이 아니라서 뺀다 */
