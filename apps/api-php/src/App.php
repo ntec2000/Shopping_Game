@@ -183,7 +183,7 @@ final class App
     {
         $this->pay = null; // 결제사 답은 이 요청 안에서만 다시 쓴다
         $response = $this->handleRequest($req);
-        if ($this->requireTalkLogin) $response[2]['Cache-Control'] = 'private, no-store';
+        if ($this->requireTalkLogin && !$response[1] instanceof \Closure) $response[2]['Cache-Control'] = 'private, no-store';
         return $response;
     }
 
@@ -197,6 +197,7 @@ final class App
                 if ($req->query) throw ApiError::badRequest('INVALID_REQUEST', '오늘 값만 조회할 수 있어요.');
                 return [200, (new Services\TodayPoints($this->db, $this->cfg))->today(), ['Cache-Control'=>'no-store']];
             }
+            if ($req->method === 'GET' && preg_match('#^/v1/videos/file/([A-Za-z0-9_-]{1,80}\.(?:mp4|webm))$#D', $req->path, $m)) return $this->videos->file($m[1], $req->header('Range'));
             if ($this->requireTalkLogin) $this->requireTalkSession($req);
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
@@ -505,6 +506,8 @@ final class App
             ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/hide$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, true, $body())],
             ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/show$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, false, $body())],
             ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
+            ['GET', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall)],
+            ['POST', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall, $body())],
             ['GET', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->get($u)],
             ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->save($u, $body())],
             ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
@@ -647,6 +650,7 @@ final class App
             ['POST', "#^/v1/rounds/$id/discount$#", fn ($u, $k, $a) => $this->game->discount($u, $a, $k)],
             ['POST', "#^/v1/rounds/$id/boost$#", fn ($u, $k, $a) => $this->game->boost($u, $a, $body()['item'] ?? null, $k, $body()['expectedPoints'] ?? null)],
             ['GET', '#^/v1/videos/feed$#', fn ($u) => $this->videos->feed($u)],
+            ['GET', '#^/v1/videos/sns$#D', fn ($u) => ['list' => (new Services\VideoAds($this->db))->sns()]],
             ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],
             ['GET', '#^/v1/stores$#', fn () => $this->mini->stores()],

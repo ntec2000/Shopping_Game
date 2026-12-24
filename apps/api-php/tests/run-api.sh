@@ -134,6 +134,7 @@ php tests/ShopDocsTest.php
 php tests/LineAdsTest.php
 php tests/ReferralsTest.php
 php tests/PointsRulesTest.php
+php tests/VideoManageTest.php
 php tests/ActivityEventsTest.php
 php tests/InsightTest.php
 php tests/AdTargetTest.php

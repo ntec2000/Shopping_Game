@@ -38,7 +38,7 @@ final class Request
         return match (true) {
             in_array(rtrim($path,'/'), ['/v1/mall/bulk/items','/v1/mall/bulk/shipments'], true) => 5*1024*1024,
             rtrim($path,'/') === '/v1/mall/jobs' => 900_000, // 일 줄은 표를 한 칸에 통째로 저장한다: 운영 DB의 한 번 보내기 한도(1MB) 아래
-            str_starts_with($path, '/v1/admin/'), rtrim($path, '/') === '/v1/mall/photos', rtrim($path, '/') === '/v1/shop-docs' => 5_000_000, rtrim($path, '/') === '/v1/mall/items' => 600_000, default => 65_536 };
+            str_starts_with($path, '/v1/admin/'), rtrim($path, '/') === '/v1/mall/photos', rtrim($path, '/') === '/v1/shop-docs' => 5_000_000, rtrim($path, '/') === '/v1/mall/items' => 600_000, rtrim($path, '/') === '/v1/mall/review/videos' => 1_500_000 /* 영상 1MB 조각 */, default => 65_536 };
     }
 
     public function header(string $name): ?string { return $this->headers[strtolower($name)] ?? null; }
