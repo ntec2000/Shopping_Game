@@ -24,7 +24,12 @@ final class MallRules
         '문구·취미'=>['문구'=>['필기구','노트']],
         '꽃·선물'=>['꽃'=>['꽃다발','화분']],
         '서비스·이용권'=>['이용권'=>['체험','공연']],
+        self::GOODS=>['앨범'=>[],'포토카드'=>[],'응원봉'=>[],'의류·잡화'=>[],'인형'=>[],'문구'=>[],'기타'=>[]],
     ];
+    /** 연예인 굿즈. features.goodsshop이 켜졌을 때만 팔고 보인다 */
+    public const GOODS = '굿즈';
+    /** 굿즈에서 팔 수 없는 것: 표와 응모권(암표·부정 양도), 확률형 상자 */
+    private const GOODS_BAN = '/콘서트\s*(표|티켓)|공연\s*(표|티켓)|입장권|티켓\s*(양도|판매|팝|팔)|응모권|(팬\s*사인회|팬\s*미팅|영상\s*통화|팬싸)\s*(당첨|응모|참가|참여|입장)|당첨권|랜덤\s*(박스|상자|뽑기)|럭키\s*(박스|백)|미개봉\s*럭키|이미테이션|짭(?!짤)/u';
 
     public static function path(mixed $v): array
     {
@@ -170,7 +175,8 @@ final class MallRules
             'variants' => array_map(fn ($k) => ['key' => $k, 'add' => self::int($given[$k]['add'] ?? null, -self::WON, self::WON, 0), 'stock' => self::int($given[$k]['stock'] ?? null, 0, 99_999, 0)], self::variantKeys($options)),
             'stock' => $places ? min(99_999, array_sum(array_column($places, 'qty'))) : self::int($b['stock'] ?? null, 0, 99_999, 0), 'places' => $places, 'hold' => self::int($b['hold'] ?? null, 0, 99_999, 0), 'keywords' => self::lines($b['keywords'] ?? [], 20, 20),
             'unit' => (is_int($amount) || is_float($amount)) && $amount > 0 && $amount <= 1e6 && in_array($u['unit'] ?? null, ['g', 'ml', '개', '매', 'm'], true) ? ['amount' => $amount, 'unit' => $u['unit']] : null,
-            'facts' => $facts, 'prep' => self::int($b['prep'] ?? null, 10, 10_080, 60), 'deal' => $dealPrice && $from && $until > $from ? ['price' => $dealPrice, 'from' => $from, 'until' => $until] : null, 'bulk' => $bulk];
+            'facts' => $facts, 'prep' => self::int($b['prep'] ?? null, 10, 10_080, 60), 'deal' => $dealPrice && $from && $until > $from ? ['price' => $dealPrice, 'from' => $from, 'until' => $until] : null, 'bulk' => $bulk]
+            + ($path[0] === self::GOODS ? ['goods' => ['ok' => ($b['goods']['ok'] ?? null) === true, 'used' => ($b['goods']['used'] ?? null) === true, 'proof' => self::line($b['goods']['proof'] ?? '', 200)]] : []);
     }
 
     /** 판매를 시작하기 전 검사. 처음 걸린 것 하나를 알려 준다 */
@@ -183,6 +189,9 @@ final class MallRules
             $len < 2 || $len > 120 => '상품 이름은 2자부터 120자까지예요.',
             preg_match(self::HYPE, $p['name']) === 1 => '상품 이름에는 홍보 문구(최저가, 할인, 무료배송 등)를 넣을 수 없어요.',
             preg_match(self::ILLEGAL, $words) === 1 => '팔 수 없는 물건(술, 담배, 의약품, 상품권 등)이 들어 있어요.',
+            $p['category'] === self::GOODS && preg_match(self::GOODS_BAN, $words . ' ' . ($p['goods']['proof'] ?? '')) === 1 => '굿즈 샵에서는 공연 표, 응모권, 당첨권, 랜덤 박스, 가짜를 팔 수 없어요.',
+            $p['category'] === self::GOODS && count($p['categoryPath'] ?? []) < 2 => '굿즈 종류(앨범, 포토카드 등)를 골라 주세요.',
+            $p['category'] === self::GOODS && ($p['goods']['ok'] ?? false) !== true => '굿즈는 확인 항목에 동의해야 팔 수 있어요.',
             !$p['photos'] => '대표 사진을 한 장 이상 올려 주세요.',
             $p['price'] < 100 || $p['price'] % 10 !== 0 => '가격은 100원부터, 10원 단위로 적어 주세요.',
             $p['sale'] && ($p['sale'] >= $p['price'] || $p['sale'] < 100) => '할인가는 정상가보다 낮아야 해요.',

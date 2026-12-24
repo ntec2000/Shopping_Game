@@ -471,7 +471,7 @@ final class App
             ['GET', '#^/v1/shop-orders/([1-9][0-9]{0,18})$#D', fn ($u,$k,$a) => $orders()->detail($u, $a)],
             ['POST', '#^/v1/shop-orders/([1-9][0-9]{0,18})/([a-z]+)$#D', fn ($u,$k,$a,$action) => $orders()->move($u, $a, $action, $body())],
             ['GET', '#^/v1/mall$#D', fn ($u) => $this->mall->front($u, $req->query)],
-            ['GET', '#^/v1/mall/categories$#D', fn ($u) => ['tree'=>Services\MallRules::TREE]],
+            ['GET', '#^/v1/mall/categories$#D', fn ($u) => ['tree'=>$this->cfg->get('features.goodsshop') ? Services\MallRules::TREE : array_diff_key(Services\MallRules::TREE, [Services\MallRules::GOODS => 1])]],
             ['GET', '#^/v1/mall/mine$#D', fn ($u) => $this->mall->mine($u)],
             ['GET', '#^/v1/mall/suggest$#D', fn ($u) => $this->mall->suggest($u,$req->query)],
             ['GET', '#^/v1/mall/showcase$#D', fn ($u) => $this->mall->showcase($u,false)],
