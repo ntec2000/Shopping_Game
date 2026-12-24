@@ -11686,6 +11686,7 @@ export const shopFil: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Kabuuang araw-araw na limitasyon sa palitan",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Kabuuang puntos na palitan ng lahat bawat araw. 0 ay walang limitasyon",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Pinakamataas na puntos bawat araw mula sa chat, like, komento, laro. Pumili nang tig-10,000P",
+  "앱에 문제가 생겨 하던 일을 마치지 못했어요. 앱을 새로 열고 다시 해 주세요.": "Nagkaproblema ang app kaya hindi ito natapos. Buksan muli ang app at subukan ulit.",
   "코걸이": "Hikaw sa ilong",
   "큐빅 코걸이": "Kristal na hikaw sa ilong",
   "금 코걸이": "Gintong hikaw sa ilong",
