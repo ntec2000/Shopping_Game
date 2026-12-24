@@ -3,6 +3,7 @@ import './call.css';
 import { acts, h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
+import { holdBack } from '../ui/back.ts';
 import { playTone } from '../ui/tones.ts';
 import { icCall, icSmile } from './menu-ui.ts';
 import { actBtn, avatar, message } from './session.ts';
@@ -129,7 +130,8 @@ function showCall(c: MatrixClient, call: Call) {
   const again = actBtn('다시 부르기', 'btn--ghost', async () => call.ring()), hang = ctl(icHang, '통화 끝내기', () => call.hangup()); hang.className = 'call-no';
   const shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿');
   const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info, hint), faces), unmute, tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, h('div', { class: 'call-bar' }, again, refuse, mic, cam, flip, looks, feel, screen, rec, hang));
-  const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : hang).focus(); };
+  let off = () => {}; // 뒤로 가기는 끊지 않고 작게 줄인다
+  const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { off(); off = s ? () => {} : holdBack(() => size(true)); small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : hang).focus(); };
   shrink.onclick = () => size(true); bar.onclick = () => size(false);
   const made = new Map<string, { el: HTMLElement; note: HTMLElement; video?: HTMLVideoElement }>();
   unmute.addEventListener('click', () => { unmute.hidden = true; for (const t of made.values()) void t.video?.play().catch(() => { unmute.hidden = false; }); });
@@ -149,7 +151,7 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const wake = navigator.wakeLock?.request('screen').catch(() => null), timer = setInterval(tick, 1000);
   const draw = () => {
-    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); if (call.why === 'failed') { const mine = p2pOnly(), none = noRelay(), m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '통화가 이어지지 않았어요'), h('p', {}, mine ? '기기끼리 바로 연결만 쓰도록 골라 두어서, 와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리는 소리가 오가지 않았어요.' : none ? '서로 다른 인터넷에서는 아직 통화할 수 없어요. 지금은 통화를 이어 주는 서버가 없어서, 와이파이와 휴대폰 데이터처럼 다른 인터넷끼리는 소리가 오가지 않아요.' : '통화 중계 서버로도 이어지지 않았어요. 인터넷이 약하거나, 회사·학교 와이파이가 통화를 막았을 수 있어요.'), h('p', { class: 'muted' }, mine || none ? '같은 와이파이에 있으면 통화할 수 있어요. 메시지는 그대로 쓸 수 있어요.' : '휴대폰 데이터로 바꾸거나 다른 와이파이에서 다시 걸어 보세요.'), acts(mine ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { setP2pOnly(false); m.close(); toast('통화 중계 서버를 다시 써요.'); } }, '중계 서버 다시 쓰기') : null, h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, '확인'))), { label: '통화가 이어지지 않았어요' }); } else toast(END[call.why || 'me']); return; } // 짧은 알림은 놓치기 쉬워 창으로 알린다
+    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); off(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); if (call.why === 'failed') { const mine = p2pOnly(), none = noRelay(), m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '통화가 이어지지 않았어요'), h('p', {}, mine ? '기기끼리 바로 연결만 쓰도록 골라 두어서, 와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리는 소리가 오가지 않았어요.' : none ? '서로 다른 인터넷에서는 아직 통화할 수 없어요. 지금은 통화를 이어 주는 서버가 없어서, 와이파이와 휴대폰 데이터처럼 다른 인터넷끼리는 소리가 오가지 않아요.' : '통화 중계 서버로도 이어지지 않았어요. 인터넷이 약하거나, 회사·학교 와이파이가 통화를 막았을 수 있어요.'), h('p', { class: 'muted' }, mine || none ? '같은 와이파이에 있으면 통화할 수 있어요. 메시지는 그대로 쓸 수 있어요.' : '휴대폰 데이터로 바꾸거나 다른 와이파이에서 다시 걸어 보세요.'), acts(mine ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { setP2pOnly(false); m.close(); toast('통화 중계 서버를 다시 써요.'); } }, '중계 서버 다시 쓰기') : null, h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, '확인'))), { label: '통화가 이어지지 않았어요' }); } else toast(END[call.why || 'me']); return; } // 짧은 알림은 놓치기 쉬워 창으로 알린다
     if (call.state === 'talking') stop();
     const seats = [...call.seats.values()], here = new Set(seats.map((s) => s.user)), away = call.people.filter((u) => !here.has(u));
     const next = [...seats.map(tile), ...away.map(empty)];
@@ -161,5 +163,5 @@ function showCall(c: MatrixClient, call: Call) {
     if (seats.length === 1 && call.people.length === 1 && seats[0]!.state === 'connected' && !faces.textContent) void safetyFaces(seats[0]!.pc).then((x) => { faces.textContent = x; faces.title = tr('두 사람 화면의 그림이 같으면 안전한 통화예요'); });
     tick();
   };
-  call.onChange = draw; document.body.append(el, bar); draw(); hang.focus();
+  call.onChange = draw; document.body.append(el, bar); off = holdBack(() => size(true)); draw(); hang.focus();
 }

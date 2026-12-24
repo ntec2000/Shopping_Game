@@ -5,6 +5,7 @@ import { h, raw, set, toast, tr, updating, withBusy } from '../ui/dom.ts';
 import { icChat, icClose, icon, icUser } from '../ui/icons.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
+import { holdBack } from '../ui/back.ts';
 import { now as playing, play, songName, stop } from '../ui/music.ts';
 import { AVATARS, avatarJpeg, drawScene, SCENES, type AvatarId, type SceneId } from './avatar-art.ts';
 import { friendsOf, saveFriends } from './friends.ts';
@@ -75,9 +76,9 @@ const photoFile = (run: (url: string) => Promise<void>, max?: number, camera = f
 /** 전체 화면. 다른 화면으로 가거나 X, Esc로 닫는다 */
 function stage(label: string) {
   const prev = document.activeElement as HTMLElement | null, view = h('div', { class: 'ph-view' }), el = h('section', { class: 'ph', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' }, view), bye: (() => void)[] = [];
-  const close = () => { if (!el.isConnected) return; removeEventListener('hashchange', close); document.removeEventListener('keydown', key); el.remove(); bye.forEach((f) => f()); prev?.focus?.(); };
+  const close = () => { if (!el.isConnected) return; off(); removeEventListener('hashchange', close); document.removeEventListener('keydown', key); el.remove(); bye.forEach((f) => f()); prev?.focus?.(); };
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.mdl:not(.is-out)')) close(); };
-  addEventListener('hashchange', close); document.addEventListener('keydown', key); document.body.append(el); el.focus(); return { el, view, close, bye };
+  addEventListener('hashchange', close); document.addEventListener('keydown', key); document.body.append(el); const off = holdBack(close); el.focus(); return { el, view, close, bye };
 }
 // 프로필 아래 단추는 같은 크기의 선 그림으로 맞춘다
 const icPen = icon('M4 20h4L19 9l-4-4L4 16z', 'M14 6l4 4'), icBook = icon('M4 5h7v14H4z', 'M13 5h7v14h-7z'), icPhone = icon('M6 3h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z'), icVideo = icon('M3 7h12v10H3z', 'M15 10l6-3v10l-6-3z'), icPlus = icon('M12 5v14', 'M5 12h14');

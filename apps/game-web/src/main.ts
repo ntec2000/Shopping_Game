@@ -13,6 +13,7 @@ import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, prefersReducedMotion, toast, tr } from './ui/dom.ts';
 import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage, refIn, holdRef, heldRef, joinRef, markJoinRef } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
+import { startBack } from './ui/back.ts';
 import { inApp } from './ui/app-shell.ts';
 import { offerSetup } from './ui/install.ts';
 import { TALK } from './talk/flag.ts';
@@ -261,10 +262,12 @@ if (TALK) window.addEventListener('kkb-talk', () => {
   const u = new URL(location.href), inv = u.searchParams.get('kkb_inv');
   if (inv !== null) { if (/^[A-Za-z0-9-]{8,12}$/.test(inv)) holdInvite(inv); u.searchParams.delete('kkb_inv'); history.replaceState(history.state, '', u.pathname + u.search + (u.hash || (inv ? '#/join' : ''))); }
 }
+const phoneBack = () => { if (TALK && matchMedia('(pointer: coarse)').matches) startBack(() => toast('한 번 더 누르면 앱이 닫혀요')); };
 const socialReturn = TALK && (new URL(location.href).searchParams.has('loginToken') || new URL(location.href).searchParams.has('kkb_sso'));
 if (socialReturn) {
-  void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { location.hash = '#/talk'; }).catch((e: unknown) => { location.hash = '#/talk'; toast((e as { code?: unknown })?.code === 'M_LIMIT_EXCEEDED' ? '잠시 후 다시 시도해 주세요. 로그인 시도가 많아 5분쯤 기다려야 해요.' : '간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));
+  void import('./talk/session.ts').then((x) => x.finishSocialLogin()).then(() => { phoneBack(); location.hash = '#/talk'; }).catch((e: unknown) => { location.hash = '#/talk'; toast((e as { code?: unknown })?.code === 'M_LIMIT_EXCEEDED' ? '잠시 후 다시 시도해 주세요. 로그인 시도가 많아 5분쯤 기다려야 해요.' : '간편 로그인을 완료하지 못했어요. 다시 시도해 주세요.', 'err'); }).finally(() => void loadFeatures().finally(navigate));
 } else {
+  phoneBack();
   let want: string | null = null; try { want = localStorage.getItem('kkb-talk-lang'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   const chosen = !/^ko/i.test(want ?? navigator.language); // 고른 언어, 없으면 휴대폰 설정 언어
   const ready = chosen ? import('./talk/i18n/index.ts').then((x) => x.setLang(x.savedLang())).then(relabel).catch(() => {}) : null; // 번역을 못 받으면 한국어로 연다

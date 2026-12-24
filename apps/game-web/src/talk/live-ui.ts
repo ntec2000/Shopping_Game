@@ -6,6 +6,7 @@ import { acts, h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
+import { holdBack } from '../ui/back.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { dress } from './call-ui.ts';
 import { icPeople, icSmile } from './menu-ui.ts';
@@ -141,7 +142,8 @@ function show(c: MatrixClient, r: Room, lv: Live) {
   const info = h('p', { class: 'call-info', role: 'status' }), shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿'), note = h('p', { class: 'live-note', role: 'status', hidden: true }), sky = h('div', { class: 'live-sky', 'aria-hidden': 'true' });
   const el = h('section', { class: 'call live', 'data-kind': lv.info.kind, 'aria-label': tr(kind) }, h('header', {}, shrink, h('div', {}, h('b', {}, lv.info.title ? raw(lv.info.title) : kind), info)), h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹화하고 있어요'), note,
     h('div', { class: 'live-main' }, h('div', { class: 'live-see' }, stage, h('div', { class: 'live-turn club-row', hidden: true }, back, pageN, next), tools, grid, bid?.el ?? null, sky), chat), emotes, h('div', { class: 'call-bar' }, mic, cam, look, screen, page, paper, hand, feel, talk, people, rec, sale, out), files, sound);
-  const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : out).focus(); }; shrink.onclick = () => size(true); bar.onclick = () => size(false);
+  let off = () => {}; // 뒤로 가기는 끊지 않고 작게 줄인다
+  const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { off(); off = s ? () => {} : holdBack(() => size(true)); small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : out).focus(); }; shrink.onclick = () => size(true); bar.onclick = () => size(false);
   const seesAll = () => lv.info.kind === 'meeting' || lv.can().host; // 세미나와 방송은 진행자하고만 이어져 있어 몇 명인지 모른다
   const tick = () => { const s = Math.floor((Date.now() - lv.startedAt) / 1000), t = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; info.textContent = seesAll() ? `${t} · ${tr(`${lv.peers.size + 1}명`)}` : t; if (small) bar.textContent = `${tr(kind)} ${t}`; };
   const draw = () => {
@@ -162,6 +164,6 @@ function show(c: MatrixClient, r: Room, lv: Live) {
   let asked = 0; lv.onChange = () => { if (lv.waiting.size > asked && lv.can().host) toast('들어오고 싶어 하는 사람이 있어요. 참여자를 눌러 주세요.'); asked = lv.waiting.size; draw(); };
   lv.onInk = drawInk; lv.onEmote = (e) => { if (sky.childElementCount > 30) return; const s = h('span', {}, raw(e)); s.style.left = `${15 + Math.random() * 70}%`; s.onanimationend = () => s.remove(); sky.append(s); };
   lv.onTold = (w) => toast({ mute: '진행자가 마이크를 껐어요.', camoff: '진행자가 카메라를 껐어요.', talk: '이제 말할 수 있어요. 마이크를 켜 주세요.', rec: '진행자가 녹화를 시작했어요. 원하지 않으면 나갈 수 있어요.' }[w]);
-  lv.onEnd = (why) => { closeLive(lv); clearInterval(timer); bid?.stop(); removeEventListener('kkb-talk', said); void wake?.then((w) => w?.release()); void stopRec().catch((e) => toast(message(e), 'err')); el.remove(); bar.remove(); toast(ENDS[why]); };
-  document.body.append(el, bar); draw(); drawInk(); out.focus();
+  lv.onEnd = (why) => { closeLive(lv); clearInterval(timer); bid?.stop(); removeEventListener('kkb-talk', said); void wake?.then((w) => w?.release()); void stopRec().catch((e) => toast(message(e), 'err')); off(); el.remove(); bar.remove(); toast(ENDS[why]); };
+  document.body.append(el, bar); off = holdBack(() => size(true)); draw(); drawInk(); out.focus();
 }

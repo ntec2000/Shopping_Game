@@ -1,4 +1,5 @@
 import { h } from './dom.ts';
+import { holdBack } from './back.ts';
 
 /** 공용 팝업: 뒤 화면 가림, Esc·바깥·아래 X로 닫기. 열려 있는 동안 document에 'kkb-modal' 이벤트(open/close)를 보낸다 (게임 일시정지용) */
 export function openModal(content: HTMLElement, opts: { label: string; onClose?: () => void; closable?: boolean } ): { close: () => void; box: HTMLElement } {
@@ -8,7 +9,7 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   const root = h('div', { class: opts.closable === false ? 'mdl mdl--hold' : 'mdl' }, box);
   let done = false;
   const close = () => {
-    if (done) return; done = true;
+    if (done) return; done = true; off();
     root.classList.add('is-out'); document.removeEventListener('keydown', key); document.removeEventListener('click', nav, true); window.removeEventListener('hashchange', close);
     setTimeout(() => root.remove(), 180);
     document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'close' }));
@@ -22,7 +23,7 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   const nav = (e: Event) => { if (opts.closable !== false && (e.target as Element | null)?.closest?.('.tabbar')) close(); };
   document.addEventListener('click', nav, true);
   window.addEventListener('hashchange', close); // 다른 화면으로 가면 닫힘
-  document.body.append(root);
+  document.body.append(root); const off = holdBack(close, opts.closable !== false);
   document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'open' }));
   requestAnimationFrame(() => box.focus());
   return { close, box };

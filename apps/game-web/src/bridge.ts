@@ -31,5 +31,6 @@ export const haptic = (kind: 'light' | 'success' | 'error', sound = true) => {
 };
 export function closeOrBack() {
   if (history.length > 1 && location.hash && location.hash !== '#/') history.back();
-  else window.KakkabaBridge?.close?.();
+  else if (window.KakkabaBridge?.close) window.KakkabaBridge.close();
+  else location.hash = '#/';
 }

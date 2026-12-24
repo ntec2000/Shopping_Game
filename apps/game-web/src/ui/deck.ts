@@ -2,6 +2,7 @@
 // 카드 더미: 공지·광고 카드가 겹쳐 쌓여 있고, 맨 위 카드를 옆으로 밀거나 버튼으로 넘기면 다음 카드가 올라온다.
 import { h, prefersReducedMotion, tr } from './dom.ts';
 import { icClose } from './icons.ts';
+import { holdBack } from './back.ts';
 
 export interface DeckCard { label: string; title: string; body: string; href?: string; cta?: string }
 
@@ -14,6 +15,7 @@ export function cardDeck(cards: DeckCard[], opts: { onClose?: (hideToday: boolea
   const prev = h('button', { class: 'btn btn--line', type: 'button', onclick: () => go(-1) }, '이전');
   const next = h('button', { class: 'btn', type: 'button', onclick: () => go(1) }, '다음');
   const close = () => {
+    off();
     document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close);
     dlg.classList.add('is-out');
     setTimeout(() => dlg.remove(), prefersReducedMotion() ? 0 : 220);
@@ -79,7 +81,7 @@ export function cardDeck(cards: DeckCard[], opts: { onClose?: (hideToday: boolea
   stack.addEventListener('pointercancel', end);
 
   document.addEventListener('keydown', onKey); window.addEventListener('hashchange', close); // 다른 화면으로 가면 함께 닫는다
-  document.body.append(dlg);
+  document.body.append(dlg); const off = holdBack(close);
   paint();
   next.focus();
 }

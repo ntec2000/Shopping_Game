@@ -627,3 +627,18 @@ html.kd .club, html.kd .club-panel { display: flex; flex-flow: row wrap; gap: 14
 /* 연두 단추 말고 파란 밑줄 글자로 보이던 가게 이름과 칩 */
 html.kd main :is(h2, h3, b, p) > a:not([class]) { color: inherit; } html.kd a.chip { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; }
 html.kd .mk-find { display: flex; gap: 8px; } html.kd .mk-find > :first-child { flex: 1; min-width: 0; } html.kd .mk-find .btn { flex: none; padding-inline: 14px; } html.kd main .sheet > input.input { width: 100%; }
+/* 흐르는 소식: 모든 화면에서 머리줄 바로 아래에 붙어 있고, 본문만 그 밑으로 움직인다 */
+html.kd .newsline { flex: none; box-sizing: border-box; width: calc(100% - 32px); margin: 4px 16px 8px; --kg-news-h: 36px; }
+.kd .newsline + .main { padding-top: 8px; }
+.tabhead__b { flex: none; width: 44px; height: 44px; margin-inline: -12px -4px; color: var(--ink); }
+@media (min-width: 1024px) {
+  .kd .app { grid-template-rows: auto auto 1fr; } .kd .app > .tabbar { grid-row: 1 / span 3; } .kd .app > .main { grid-row: 3; }
+  html.kd .newsline { grid-column: 2; grid-row: 2; width: 100%; max-width: 1000px; margin-inline: 0; } .tabhead__b { margin-inline-start: 0; }
+}
+/* 까까바 앱 받기 한 줄 */
+.kkapp { display: flex; align-items: center; gap: 12px; min-height: 64px; margin: 16px 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.kkapp img { flex: none; width: 36px; height: 36px; object-fit: contain; } .kkapp span { flex: 1; min-width: 0; display: grid; gap: 2px; } .kkapp b { font-size: 1rem; font-weight: 700; } .kkapp small { color: var(--ink-3); font-size: .8125rem; line-height: 1.4; } .kkapp i { color: var(--ink-3); font-style: normal; font-size: 1.25rem; }
+/* 알림 띠(새 버전, 앱처럼 쓰기)는 머리줄의 뒤로 단추와 뉴스 줄을 가리지 않게 휴대폰에서는 아래 메뉴 위에 둔다 */
+@media (max-width: 1023px) { html.kd .offline.newver { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); } }
+html.kd .newsline { --kg-news-sub: var(--ink-3); }
+body:has(> .offline.newver:not([hidden])) .toast { translate: 0 -72px; }
