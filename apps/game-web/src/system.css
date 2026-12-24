@@ -34,7 +34,7 @@ html.kd .k :is(.talk-filter, .pc-pills > *, .lx-tabs > *)[aria-pressed=true] :is
 /* 적는 칸과 찾는 칸: 흰 바탕, 얇은 선, 48px */
 html.kd .k .main :is(.inp, .input, .select, select.inp):not(.gate *) { border: 0; background-color: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
 html.kd .k .main :is(.inp, .input, .select):focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
-html.kd .k .main :is(.k-find, .mn-search, .set-find) { border: 0; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); } html.kd .k .main :is(.k-find, .mn-search, .set-find) input { border: 0; background: none; box-shadow: none; }
+html.kd .k .main :is(.k-find, .mn-search, .set-find) { border: 0; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); } html.kd .k .main :is(.k-find, .mn-search, .set-find) :is(input, input.inp) { border: 0; background: none; box-shadow: none; }
 html.kd .k .main .talk-search input.inp.talk-find { border: 0; background: none; box-shadow: none; }
 html.kd .k .main input.mn-search__in { border: 0; box-shadow: inset 0 0 0 1px var(--line); }
 
@@ -57,7 +57,7 @@ html.kd .k .main :is(.empty, .bd-empty, .empty-state) { display: grid; justify-i
 @media (min-width: 1024px) { html.kd .k .topbar { background: none; } }
 
 /* 글 화면: 제목이 가장 크고, 글쓴이와 계급은 한 줄 */
-html.kd .k .main .pc > h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.4; color: var(--ink); } .pc-who b.fd-name { display: flex; align-items: center; gap: 6px; min-width: 0; } .pc-who .mks { gap: 4px; }
+html.kd .k .main .pc > h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.4; color: var(--ink); } .pc-who b.fd-name { display: flex; align-items: center; gap: 6px; min-width: 0; } .pc-who .nmks { gap: 4px; }
 .k .fm-up2 { display: inline-flex; align-items: center; gap: 2px; justify-self: start; min-height: 44px; margin-inline-start: -4px; color: var(--ink-2); font-size: .9375rem; font-weight: 600; text-decoration: none; } .fm-up2 svg { width: 20px; height: 20px; }
 
 /* 관리자: 묶음 목록에서 골라 들어가고, 안에서는 지금 화면 이름을 눌러 옮긴다 */
@@ -66,5 +66,6 @@ html.kd .k .main .pc > h3 { font-size: 1.25rem; font-weight: 700; line-height: 1
 .am-head { display: flex; align-items: center; gap: 8px; } .am-head[hidden] { display: none; } .k .am-head button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; padding: 0; } .am-head svg { width: 20px; height: 20px; } .k .am-head .am-pick { margin-inline-start: auto; min-width: 0; padding: 0 12px 0 16px; border-radius: 22px; background: var(--ink); color: var(--surface); }
 .am-all { display: grid; gap: 12px; }
 .k .bd > .fm-write { flex: none; width: auto; margin-inline-start: auto; }
-html.kd .k .main input.k-switch { min-height: 32px; } .gd-page.adm, .adm > .gd-page { padding-inline: 0; } .k .adm fieldset { min-width: 0; margin: 12px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); } .k .adm legend { float: left; width: 100%; padding: 0; font-weight: 700; } .k .adm legend + * { clear: both; }
+html.kd .k .main input.k-switch { min-height: 32px; } html.kd .k .main .gd-page { padding-inline: 0; } .k .adm fieldset { min-width: 0; margin: 12px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); } .k .adm legend { float: left; width: 100%; padding: 0; font-weight: 700; } .k .adm legend + * { clear: both; }
 .bd-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .bd-bar .fm-tabs { margin: 0; }
+html.kd .k .main .ann { padding-inline: 0; }

@@ -39,7 +39,7 @@ export function insignia(i: number, small = false): SVGElement {
   else if (i < 12) { const n = i === 8 ? 1 : i - 8, w = [0, 9, 7.200, 5.300][n]!; for (let k = 0; k < n; k++) art.push(...gem(24 + (k - (n - 1) / 2) * (w * 2 + .8), 28, w, [0, 15, 14, 13.500][n]!, t)); }
   else if (i < 15) { const n = i - 11; for (const [x, y] of spots(n)) art.push(...flower(x, y, [0, 15, 9, 8][n]!, t)); }
   else { const n = i - 14; for (const [x, y] of spots(n)) art.push(...star(x, n === 1 ? 29 : y + .8, [0, 15, 9.400, 8.600, 8.600][n]!, t)); }
-  return svg('svg', { viewBox: small ? '4 10 40 37' : '0 0 48 48', class: small ? 'mk-rank' : 'rk-mark', 'aria-hidden': 'true' },
+  return svg('svg', { viewBox: small ? '4 10 40 37' : '0 0 48 48', class: small ? 'nmk-rank' : 'rk-mark', 'aria-hidden': 'true' },
     ...(small ? [] : [svg('path', { d: 'M16 13V9.500a8 8 0 0 1 16 0V13', fill: 'none', stroke: side, 'stroke-width': 3, 'stroke-linecap': 'round' })]),
     svg('rect', { x: 4, y: 11, width: 40, height: 36, rx: 9, fill: side }), svg('rect', { x: 4, y: 10, width: 40, height: 35, rx: 9, fill: bag }), ...(g === 4 ? [svg('rect', { x: 5, y: 11, width: 38, height: 33, rx: 8, fill: 'none', stroke: c, 'stroke-width': 1.6 })] : []), ...art);
 }

@@ -8,6 +8,8 @@ import { fmtNum, fmtPoint, h, toast, locale } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
+import { TALK } from '../talk/flag.ts';
+import { rankCard } from '../ui/promotion.ts';
 
 const THEME_NAME: Record<string, string> = { plain: '기본', mint: '민트', sky: '하늘', peach: '복숭아', night: '밤하늘', forest: '숲' };
 const md = new Intl.DateTimeFormat(locale(), { month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul' });
@@ -16,7 +18,7 @@ function card(p: Profile, extra?: HTMLElement): HTMLElement {
   return h('section', { class: `pf pf--${p.theme}`, 'aria-label': `${p.nickname ?? '회원'} 프로필` },
     h('div', { class: 'pf__avatar', 'aria-hidden': 'true' }, p.avatar),
     h('h2', { class: 'pf__nick' }, p.nickname ?? '닉네임 없음'),
-    gradeTag(p.grade),
+    TALK ? null : gradeTag(p.grade), // 톡 앱은 계급 하나만 쓴다
     h('p', { class: 'pf__bio' }, p.bio ?? '아직 소개가 없어요'),
     p.shown.length ? h('ul', { class: 'pf__room', 'aria-label': '꾸미기' }, ...p.shown.map((d) => h('li', { title: d.name }, h('span', { 'aria-hidden': 'true' }, d.emoji), h('small', {}, d.name)))) : null,
     p.since ? h('p', { class: 'pf__since' }, `${p.since.replace('-', '.')}부터 함께해요`) : null,
@@ -47,7 +49,7 @@ export function profilePage(): Page {
     const bio = h('input', { class: 'input', maxlength: '60', value: p.bio ?? '', placeholder: '한 줄 소개 (링크는 못 넣어요)', 'aria-label': '한 줄 소개' }) as HTMLInputElement;
     el.replaceChildren(
       card(p),
-      h('section', { class: 'sheet', 'aria-labelledby': 'pf-grade' },
+      TALK ? rankCard() : h('section', { class: 'sheet', 'aria-labelledby': 'pf-grade' },
         h('h2', { id: 'pf-grade' }, '내 등급'),
         h('p', {}, gradeTag(g), g.next ? ` · 다음 등급 ${g.next.emoji} ${g.next.name}까지 ${fmtNum(g.next.at - (g.earned ?? 0))}P` : ' · 가장 높은 등급이에요'),
         h('span', { class: 'results__track', 'aria-hidden': 'true' }, fill),

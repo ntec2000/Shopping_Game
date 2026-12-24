@@ -12,7 +12,7 @@ import './widgets.css';
 const KEY = 'kkb-widgets', MEMO = 'kkb-widget-memo';
 const get = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } }, put = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* 이번만 */ } };
 const mine = (): Plan | null => { try { return readPlan(JSON.parse(get(KEY) || 'null')); } catch { return null; } };
-const big = (v: Child, cls = '') => h('b', { class: `wg-v num ${cls}` }, v), sub = (...v: Child[]) => h('small', {}, ...v);
+const big = (v: Child, cls = '') => h('b', { class: `wgt-v num ${cls}` }, v), sub = (...v: Child[]) => h('small', {}, ...v);
 const day = (ms: number, o: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', weekday: 'short' }) => new Intl.DateTimeFormat(locale(), o).format(ms), hm = (ms: number) => day(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 /** 화면에 있는 동안만 1초마다 */
 const every = (el: HTMLElement, f: () => void) => { f(); let on = false; const t = setInterval(() => { if (el.isConnected) { on = true; if (!document.hidden) f(); } else if (on) clearInterval(t); }, 1000); };
@@ -24,23 +24,23 @@ const FILL: Record<string, (box: HTMLElement) => Promise<Child[]>> = {
   async clock(box) {
     const [{ clockFace }, { cityOf, clockOf }] = await Promise.all([import('./clock-face.ts'), import('../talk/cities.ts')]), lang = locale(), list = (get('kkb-cities') || 'KR:Seoul,JP:Tokyo,CN:Beijing,US:New York').split(',').map(cityOf).filter((x) => x !== undefined).slice(0, 4);
     box.classList.add(`cf-${get('kkb-clock-face') || 'steel'}`);
-    const cells = list.map((x) => { const f = clockFace(), t = h('small', { class: 'num' }), at = clockOf(x.tz, lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), el = h('span', { class: 'wg-city' }, f.el, h('b', {}, raw(lang.startsWith('ko') ? x.ko : x.en)), t); return { el, run: () => { const v = at(Date.now()), [a = 0, b = 0] = v.split(':').map(Number); f.turn(a, b, new Date().getSeconds()); t.textContent = v; el.classList.toggle('is-night', a < 6 || a >= 18); } }; });
-    every(box, () => cells.forEach((c) => c.run())); return [h('span', { class: 'wg-row' }, ...cells.map((c) => c.el))];
+    const cells = list.map((x) => { const f = clockFace(), t = h('small', { class: 'num' }), at = clockOf(x.tz, lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), el = h('span', { class: 'wgt-city' }, f.el, h('b', {}, raw(lang.startsWith('ko') ? x.ko : x.en)), t); return { el, run: () => { const v = at(Date.now()), [a = 0, b = 0] = v.split(':').map(Number); f.turn(a, b, new Date().getSeconds()); t.textContent = v; el.classList.toggle('is-night', a < 6 || a >= 18); } }; });
+    every(box, () => cells.forEach((c) => c.run())); return [h('span', { class: 'wgt-row' }, ...cells.map((c) => c.el))];
   },
-  async now(box) { const { clockFace } = await import('./clock-face.ts'), f = clockFace(), t = h('b', { class: 'num' }), d = h('small'); box.classList.add(`cf-${get('kkb-clock-face') || 'steel'}`); every(box, () => { const n = new Date(); f.turn(n.getHours(), n.getMinutes(), n.getSeconds()); t.textContent = hm(+n); d.textContent = day(+n); }); return [h('span', { class: 'wg-face' }, f.el), t, d]; },
+  async now(box) { const { clockFace } = await import('./clock-face.ts'), f = clockFace(), t = h('b', { class: 'num' }), d = h('small'); box.classList.add(`cf-${get('kkb-clock-face') || 'steel'}`); every(box, () => { const n = new Date(); f.turn(n.getHours(), n.getMinutes(), n.getSeconds()); t.textContent = hm(+n); d.textContent = day(+n); }); return [h('span', { class: 'wgt-face' }, f.el), t, d]; },
   async dday() { const c = need(), [a, d] = await Promise.all([import('../talk/app/anniv.ts'), import('../talk/ddays.ts')]), own = d.mineFrom(c.account.get(d.DDAY_KEY)), top = d.sortDays(own).find((x) => d.daysTo(x) >= 0) ?? d.sortDays(own)[0], near = a.upcoming(a.readAnnivs(c.account.get(a.ANNIV)?.items), Date.now())[0]; if (top && (top.top || !near || d.daysTo(top) <= near.left)) return [big(d.ddayText(top)), sub(raw(top.t))]; return near ? [big(near.left ? `D-${near.left}` : 'D-Day'), sub(raw(near.a.title))] : []; },
-  async birthday() { const c = need(), [a, w] = await Promise.all([import('../talk/app/anniv.ts'), import('../talk/anniv-watch.ts')]); await w.loadFriends(c); return a.upcoming(w.friendDays(c).filter((x) => x.kind === 'birthday'), Date.now()).slice(0, 3).map((x) => h('span', { class: 'wg-line' }, h('b', {}, raw(x.a.title)), sub(`${x.a.m}. ${x.a.d}.`), h('i', { class: 'num' }, x.left ? `D-${x.left}` : 'D-Day'))); },
+  async birthday() { const c = need(), [a, w] = await Promise.all([import('../talk/app/anniv.ts'), import('../talk/anniv-watch.ts')]); await w.loadFriends(c); return a.upcoming(w.friendDays(c).filter((x) => x.kind === 'birthday'), Date.now()).slice(0, 3).map((x) => h('span', { class: 'wgt-line' }, h('b', {}, raw(x.a.title)), sub(`${x.a.m}. ${x.a.d}.`), h('i', { class: 'num' }, x.left ? `D-${x.left}` : 'D-Day'))); },
   async plan() { const c = need(), [k, r] = await Promise.all([import('../talk/app/calendar.ts'), import('../talk/remind.ts')]), now = Date.now(), l = k.expand([...r.myEvents(c), ...r.roomEvents(c)], now, now + 30 * 86_400_000, 50).sort((a, b) => a.start - b.start), x = l[0]; return x ? [big(new Date(x.start).toDateString() === new Date().toDateString() ? hm(x.start) : day(x.start, { month: 'numeric', day: 'numeric' })), sub(raw(x.ev.title)), l[1] ? sub(tr('다음'), ' ', raw(l[1].ev.title)) : null] : []; },
   async todo() { const c = need(), l = (await import('../talk/room-plus.ts')).savedTodos(c).filter((x) => !x.done); return l.length ? [big(String(l.length)), ...l.slice(0, 2).map((x) => sub(raw(x.text.slice(0, 40))))] : []; },
-  async memo() { const v = get(MEMO); return v ? [h('span', { class: 'wg-memo' }, raw(v))] : [sub('눌러서 쪽지를 남겨요')]; },
+  async memo() { const v = get(MEMO); return v ? [h('span', { class: 'wgt-memo' }, raw(v))] : [sub('눌러서 쪽지를 남겨요')]; },
   async alarm() { const c = need(), [a, r] = await Promise.all([import('../talk/app/alarm.ts'), import('../talk/ring.ts')]), l = r.alarmsOf(c).map((x) => ({ x, at: a.nextRing(x, Date.now()) })).filter((y) => y.at !== null).sort((p, q) => p.at! - q.at!)[0]; return l ? [big(hm(l.at!)), sub(day(l.at!)), l.x.label ? sub(raw(l.x.label)) : null] : []; },
   async unread() { const c = need(), n = [...c.rooms.values()].filter((r) => !r.invite).reduce((s, r) => s + r.unread, 0); return [big(String(n)), sub(n ? '읽지 않은 메시지' : '모두 읽었어요')]; },
   async wallet() { const s = await (await import('../api/index.ts')).api.summary(); return [big(`${s.points.toLocaleString()}P`), sub(tr('할인권 {0}장').replace('{0}', String(s.coupons)))]; },
   async attend() { const a = (await (await import('../api/index.ts')).api.summary()).attendance; return [a.streak ? big(tr('{0}일째').replace('{0}', String(a.streak))) : null, sub(a.todayClaimed ? '오늘 출석했어요' : '오늘 도장을 찍어 주세요')]; },
-  async lotto() { const m = await import('../pages/home-top.ts'); return [h('span', { class: 'wg-balls' }, ...m.todayLucky().map((n) => m.xball(n)))]; },
+  async lotto() { const m = await import('../pages/home-top.ts'); return [h('span', { class: 'wgt-balls' }, ...m.todayLucky().map((n) => m.xball(n)))]; },
   async fortune() { const [{ personal, todayCommon }, { readProfile }] = await Promise.all([import('../fortune/calc.ts'), import('../fortune/profile.ts')]), b = readProfile(), now = new Date(); if (!b) return [big(`${todayCommon(now).pillar}일`), sub('생일을 넣으면 내 운세가 나와요')]; const p = personal(b, now); return [big(`${p.zodiac.animal}띠`), sub(p.relation.title), sub(tr('행운의 숫자 {0}').replace('{0}', String(p.lucky.number)))]; },
-  async news() { const f = await (await import('./livebar.ts')).liveFeed(); return [...(f?.news ?? []), ...(f?.open ?? [])].slice(0, 3).map((n) => h('a', { class: 'wg-line', href: n.url, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, raw(n.title)))); },
-  async games() { return [h('span', { class: 'wg-row' }, ...([['#/arcade', '🎯', '미니 게임'], ['#/trivia', '❓', '퀴즈'], ['#/play?tab=3d', '🏎️', '3D 게임'], ['#/play?tab=board', '🎲', '보드']] as const).map(([to, e, name]) => h('a', { href: to }, emoji3d(e, 40), h('small', {}, name))))]; },
+  async news() { const f = await (await import('./livebar.ts')).liveFeed(); return [...(f?.news ?? []), ...(f?.open ?? [])].slice(0, 3).map((n) => h('a', { class: 'wgt-line', href: n.url, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, raw(n.title)))); },
+  async games() { return [h('span', { class: 'wgt-row' }, ...([['#/arcade', '🎯', '미니 게임'], ['#/trivia', '❓', '퀴즈'], ['#/play?tab=3d', '🏎️', '3D 게임'], ['#/play?tab=board', '🎲', '보드']] as const).map(([to, e, name]) => h('a', { href: to }, emoji3d(e, 40), h('small', {}, name))))]; },
   async ad() { return [(await import('./ads.ts')).adCarousel('bottom')]; },
 };
 /** 아직 넣은 것이 없을 때 할 일을 알린다 */
@@ -49,7 +49,7 @@ const EMPTY: Record<string, string> = { dday: '기념일을 넣어 보세요', b
 const OPEN = ['news', 'games', 'ad', 'memo'];
 
 function card(id: string, again: () => void): HTMLElement {
-  const w = WIDGETS[id]!, box = h('span', { class: 'wg-b' }, h('small', {}, '불러오는 중')), cls = `wg wg-${id}${w.wide ? ' is-wide' : ''}`, head = h('span', { class: 'wg-h' }, emoji3d(w.e, 22), h('span', {}, w.name));
+  const w = WIDGETS[id]!, box = h('span', { class: 'wgt-b' }, h('small', {}, '불러오는 중')), cls = `wgt wgt-${id}${w.wide ? ' is-wide' : ''}`, head = h('span', { class: 'wgt-h' }, emoji3d(w.e, 22), h('span', {}, w.name));
   void FILL[id]!(box).then((c) => set(box, ...(c.some(Boolean) ? c : [h('small', {}, EMPTY[id] ?? '아직 없어요')])), () => set(box, h('small', {}, client ? '잠시 뒤에 다시 보여 드릴게요' : '로그인하면 보여요')));
   if (id === 'memo') return h('button', { type: 'button', class: cls, onclick: () => editMemo(again) }, head, box);
   return OPEN.includes(id) || !w.to ? h('div', { class: cls }, head, box) : h('a', { class: cls, href: w.to }, head, box);
@@ -61,7 +61,7 @@ function editMemo(done: () => void) {
 
 /** 위젯 고르기 표: 체크하면 놓이고, 위아래 단추로 차례를 바꾼다. 관리자 화면과 회원 화면이 함께 쓴다 */
 export function widgetPicker(on: readonly string[], all: readonly string[]): { el: HTMLElement; get: () => string[] } {
-  let rows = [...on.filter((x) => all.includes(x)), ...all.filter((x) => !on.includes(x))]; const pick = new Set(on), el = h('ul', { class: 'wg-pick' });
+  let rows = [...on.filter((x) => all.includes(x)), ...all.filter((x) => !on.includes(x))]; const pick = new Set(on), el = h('ul', { class: 'wgt-pick' });
   const move = (id: string, by: number) => { const i = rows.indexOf(id), j = i + by; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j]!, rows[i]!]; draw(); el.querySelector<HTMLElement>(`[data-k="${id}${by}"]`)?.focus(); };
   const draw = () => set(el, ...rows.map((id, i) => { const w = WIDGETS[id]!, b = h('input', { type: 'checkbox', checked: pick.has(id), onchange: () => { if (b.checked) pick.add(id); else pick.delete(id); } });
     const go = (by: number, name: string, off: boolean) => h('button', { type: 'button', class: 'icon-btn', 'data-k': `${id}${by}`, disabled: off, 'aria-label': `${tr(w.name)} ${tr(name)}`, onclick: () => move(id, by) }, lucide(by < 0 ? 'chevron-up' : 'chevron-down'));
