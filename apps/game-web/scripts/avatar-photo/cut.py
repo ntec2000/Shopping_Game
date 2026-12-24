@@ -232,6 +232,23 @@ for g in 'wm':
         Lc = np.where(lg > 208, 208 + (lg - 208) * 0.75, lg)[..., None]
         W2 = G * (1 - hot) + TONE / (TONE @ np.array([0.3, 0.59, 0.11])) * Lc * hot
         G = G * (1 - sk) + W2 * sk  # 번들거리는 곳도 살빛을 띠게 해야 피부색을 바꿀 때 얼룩지지 않는다
+        # 그을린 얼굴을 기준 피부색으로 밝히면 그늘과 입술에 보랏빛이 돌아, 더 밝힌 만큼 파란 기를 누른다
+        if i >= FROM > 0:
+            tan = np.clip((gn[2] / gn[0] - 1.08) / 0.25, 0, 1) * 0.85
+            top = G[..., 1] * 0.93
+            G[..., 2] -= np.maximum(G[..., 2] - top, 0) * tan * np.clip((lg - 50) / 50, 0, 1)
+        # 남자 코밑의 거뭇한 수염 자국: 결은 두고 넓은 그늘만 볼 살빛 쪽으로 올린다
+        if g == 'm' and i >= FROM > 0:
+            lip = np.zeros((S, S), np.uint8)
+            cv2.fillConvexPoly(lip, cv2.convexHull(l[[98, 2, 327, 410, 291, 0, 61, 186]].astype(np.int32)), 1)
+            lips = np.zeros((S, S), np.uint8)
+            cv2.fillConvexPoly(lips, cv2.convexHull(l[LP].astype(np.int32)), 1)
+            nose = np.clip((y - l[2][1] - 2) / 6, 0, 1)
+            z = (dl(lip, 4) * (1 - dl(lips, 1))).astype(np.float32)
+            wide = cv2.GaussianBlur(G * z[..., None], (0, 0), 3.5) / np.maximum(cv2.GaussianBlur(z, (0, 0), 3.5), 0.02)[..., None]
+            cheek = np.median(G[int(l[2][1]) - 12:int(l[2][1]) + 12, np.r_[int(l[205][0]) - 12:int(l[205][0]) + 12, int(l[425][0]) - 12:int(l[425][0]) + 12]].reshape(-1, 3), 0)
+            k2 = np.clip(cheek * 0.97 / np.maximum(wide, 1), 1, 1.35)
+            G = G * (1 + (k2 - 1) * 0.95 * (cv2.GaussianBlur(z, (0, 0), 2.5) * nose)[..., None])
         # 귀 아래부터는 얼굴 안쪽만 이 사람이고, 목은 모두 첫 얼굴의 것을 쓴다(목 너비가 달라 옷과 어긋나지 않게)
         jaw = np.zeros((S, S), np.uint8)
         cv2.fillPoly(jaw, [l[OVAL].astype(np.int32)], 1)
