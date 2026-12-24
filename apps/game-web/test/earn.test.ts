@@ -30,6 +30,7 @@ test('활동 하나마다: 좋아요·댓글·글 종류를 가르고 고친 글
   assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '짧아' } }), { kind: 'post', short: true });
   assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '오늘 동네 빵집에 다녀왔어요. 정말 맛있었어요' } }), { kind: 'post', short: false });
   assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '사진', photos: ['mxc://a/b'] } }), { kind: 'media' });
+  assert.deepEqual(eventOf('m.room.message', { body: '사진 1장', 'com.kkakkabatalk.story': { photos: [{ url: 'mxc://a/b' }] }, [A]: { tags: [] } }), { kind: 'media' });
   assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '가'.repeat(300) } }), { kind: 'blog' });
 });
 test('활동 계급: 20단계, 경계값과 남은 포인트', async () => {

@@ -22,7 +22,7 @@ export function eventOf(type: string, content: object): { kind: EventKind; short
   if (rel?.rel_type === 'm.thread') return { kind: 'comment' };
   const art = c[ARTICLE] as { body?: unknown; photos?: unknown } | undefined;
   if (!art && !c[STORY] && !c['com.kkakkabatalk.post']) return null;
-  const text = String(art?.body ?? c.body ?? ''), media = (Array.isArray(art?.photos) && art.photos.length > 0) || c.msgtype === 'm.image' || c.msgtype === 'm.video';
+  const text = String(art?.body ?? c.body ?? ''), media = (Array.isArray(art?.photos) && art.photos.length > 0) || !!(c[STORY] as { photos?: unknown[] } | undefined)?.photos?.length || c.msgtype === 'm.image' || c.msgtype === 'm.video';
   return text.length >= 300 ? { kind: 'blog' } : media ? { kind: 'media' } : { kind: 'post', short: text.trim().length < 20 };
 }
 /** 톡 서버로 보낸 것이 어떤 활동인지. 고친 글과 모르는 것은 세지 않는다 */

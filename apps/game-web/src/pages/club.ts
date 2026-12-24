@@ -121,9 +121,9 @@ export function safeText(r: Room, me: string, text: string) {
   return clean;
 }
 export function photoInput() { return h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', 'aria-label': '사진 첨부 (최대 10장)', multiple: true }); }
-export async function uploadPhotos(c: MatrixClient, r: Room, input: HTMLInputElement) {
+export async function uploadPhotos(c: MatrixClient, r: Room, input: { files: ArrayLike<File> | null }) {
   if (r.encrypted || r.invite) throw new KitError('invalid', '이 방에는 사진을 올릴 수 없어요.');
-  const files = [...(input.files ?? [])]; if (files.length > 10) throw new KitError('limit', '사진은 10장까지예요.');
+  const files = Array.from(input.files ?? []); if (files.length > 10) throw new KitError('limit', '사진은 10장까지예요.');
   const blobs: Blob[] = [];
   for (const f of files) { try { blobs.push(jpegBlob(await shrinkKeep(f))); } catch { throw new KitError('invalid', '15MB 이하 JPG·PNG·WEBP 사진을 골라 주세요.'); } }
   const out: string[] = []; for (const b of blobs) out.push(await c.upload(b, 'photo.jpg')); return out;

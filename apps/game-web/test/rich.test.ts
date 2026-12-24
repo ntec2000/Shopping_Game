@@ -99,3 +99,11 @@ test('카드: 정해진 종류·아이디·이름만, 주소는 정해진 화면
   assert.equal(readRich([{ kind: 'card', card: { t: 'item', id: '../../x', name: 'x' }, runs: [{ text: 'x' }] }]).length, 0);
   assert.equal(readRich([{ kind: 'p', card: { t: 'shop', id: 'a', name: 'a' }, runs: [{ text: 'x' }] }])[0]!.card, undefined);
 });
+
+test('글 사이 사진: 올린 주소만 남기고, 설명도 개인정보를 가리고, 올리지 못한 자리는 뺀다', async () => {
+  const { maskRich } = await import('../src/talk/app/safety.ts'), { swapPhotos, photoUrls, NO_CAP, styled } = await import('../src/ui/rich.ts');
+  const ps = readRich([{ kind: 'p', runs: [{ text: '앞' }] }, { kind: 'photo', photo: 'local:1', runs: [{ text: '바다 010-1234-5678' }] }, { kind: 'photo', photo: 'local:2', runs: [{ text: NO_CAP }] }, { kind: 'photo', photo: 'https://evil.example/x.png', runs: [{ text: 'x' }] }, { kind: 'photo', photo: 'mxc://a.b/c1', runs: [{ text: NO_CAP }] }]);
+  assert.deepEqual(photoUrls(ps), ['local:1', 'local:2', 'mxc://a.b/c1']); assert.ok(styled(ps));
+  const out = maskRich(swapPhotos(ps, new Map([['local:1', 'mxc://a.b/new']])));
+  assert.deepEqual(photoUrls(out), ['mxc://a.b/new', 'mxc://a.b/c1']); assert.ok(!richText(out).includes('1234'));
+});

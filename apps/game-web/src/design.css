@@ -98,7 +98,7 @@ html.kd .talk-start--top { gap: 2px; margin: 0 -4px; border-bottom: 1px solid va
 html.kd .k .talk-filters { padding-block: 10px 6px; } html.kd .k .talk-filter { min-height: 36px; padding: 0 14px; font-size: .875rem; box-shadow: none; } html.kd .k .talk-filter::after { inset: -4px 0; }
 /* 화면 위 나누기 메뉴는 앱 어디서나 같은 밑줄 탭 */
 html.kd .k .tabpills { gap: 2px; padding-top: 2px; border-bottom: 1px solid var(--line); } html.kd .k .tabpills :is(a, button) { min-height: 44px; border: 0; font: inherit; padding: 0 10px; border-radius: 0; background: none; color: var(--ink-3); } html.kd .k .tabpills :is(a, button)[aria-current=page] { background: none; color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
-.bd-secret { display: inline-block; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: var(--deep); color: #fff; font-size: .75rem; font-weight: 700; }
+.bd-secret { display: inline-block; justify-self: start; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: var(--deep); color: #fff; font-size: .75rem; font-weight: 700; }
 /* 광고 영상 카드: 앞에 크게, 검정 바탕에 연두 재생 단추 */
 .k-adv { position: relative; display: flex; align-items: center; gap: 14px; margin: 12px 0; padding: 16px; border-radius: 20px; background: var(--deep); color: #fff; text-decoration: none; box-shadow: 0 10px 24px -10px rgb(16 16 16 / .45); } .k-adv[hidden] { display: none; }
 .k-adv__play { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--lime); color: var(--on-lime); } .k-adv__play svg { width: 26px; height: 26px; fill: currentColor; }
@@ -309,6 +309,10 @@ html.kd .lx-line .lx-why { margin: 0; font-size: .75rem; color: var(--ink-3); }
 html.kd .lx-line .lx-why summary { min-height: 32px; display: flex; align-items: center; gap: var(--s1); cursor: pointer; }
 html.kd .lx-line .lx-why p { margin: var(--s1) 0 0; line-height: 1.5; }
 /* 출현 지도: 공과 같은 번호대 색, 많이 나올수록 진하게, 횟수 표시 */
+/* 회차·저장한 번호: 위에 회차와 날짜, 아래에 공을 한 줄로(좁은 휴대폰에서도 꺾이지 않게) */
+html.kd .lx-list li:not(.lx-line):has(> .lx-balls) { display: flex; flex-wrap: wrap; gap: var(--s2); } html.kd .lx-list li:not(.lx-line) > .lx-balls { order: 9; flex: 1 0 100%; flex-wrap: nowrap; justify-content: space-between; gap: 2px; } html.kd .lx-list li:not(.lx-line) > .lx-balls .xb { width: clamp(28px, 9.5vw, 36px); height: clamp(28px, 9.5vw, 36px); font-size: .875rem; }
+html.kd .lx-list li:not(.lx-line) > b { display: flex; gap: var(--s2); align-items: baseline; } html.kd .lx-list li:not(.lx-line) > .btn { min-height: 44px; }
+html.kd .lx-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); } html.kd .lx .x-h:has(> select) { display: grid; gap: var(--s2); }
 html.kd .lx-heat { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--s1); }
 html.kd .lx-heat span { aspect-ratio: auto; min-height: 44px; display: grid; place-items: center; align-content: center; gap: 0; border-radius: 10px; color: var(--ink); background: color-mix(in srgb, var(--c) calc(var(--k) * 1%), var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
 html.kd .lx-heat span b { font-size: .8125rem; line-height: 1.1; }
@@ -423,7 +427,8 @@ html.kd .tr-papers { display: flex; flex-wrap: wrap; gap: var(--s2); } html.kd .
 html.kd .tr-paper--dot { background-image: radial-gradient(color-mix(in srgb, var(--ink) 18%, transparent) 1px, transparent 1.5px); background-size: 14px 14px; }
 html.kd .tr-paper--grid { background-image: linear-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1px); background-size: 16px 16px; }
 html.kd .tr-paper--lined { background-image: repeating-linear-gradient(transparent 0 27px, color-mix(in srgb, var(--ink) 10%, transparent) 27px 28px); }
-html.kd .tr-paper--kraft { background-color: color-mix(in srgb, var(--warm) 70%, var(--warm-ink) 8%); }
+html.kd .tr-paper--kraft { background-color: #efe3cf; color: #1b1b1b; }
+html.kd .tr-paper input { position: absolute; opacity: 0; } html.kd .tr-paper { position: relative; } html.kd .tr-paper:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; } html.kd .tr-paper:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 html.kd .tr-h { display: flex; justify-content: space-between; align-items: center; min-height: 44px; } html.kd .tr-h a { color: var(--ink-3); padding: var(--s2) 0; }
 /* 스토리 커버: 큰 배경 사진 위에 이름·소개·인기 글 */
 /* 통계 */
@@ -548,6 +553,12 @@ html.kd .bd-moment summary { min-height: 44px; padding: 0 2px; border-radius: 0;
 .my-photo { aspect-ratio: 1; padding: 0; border: 3px solid transparent; border-radius: 8px; background: var(--surface-2); overflow: hidden; cursor: pointer; } .my-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .my-photo[aria-pressed=true] { border-color: var(--lime); outline: 2px solid var(--ink); outline-offset: -5px; }
 /* 글 안의 우리 앱 카드와 고르기 창 */
+/* 글 사이 사진: 화면 폭에 꽉 차게, 설명은 가운데 작은 글씨 */
+.rich-photo { position: relative; margin: 1em 0; text-align: center; } .rich-photo img { display: block; width: 100%; max-height: 80vh; object-fit: contain; border-radius: 12px; background: var(--surface-2); }
+.rich-photo figcaption { padding: 6px 8px 0; color: var(--ink-2); font-size: .8125rem; line-height: 1.5; } .rich-photo__b { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; } .rich-photo__b:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.rich-ed .rich-photo img { max-height: 46vh; } .rich-ed .rich-photo figcaption { min-height: 44px; outline: none; } .rich-ed .rich-photo figcaption:empty::before { content: attr(data-hint); color: var(--ink-3); }
+.rich-photo__x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--deep); color: var(--lime); font-size: 1.25rem; cursor: pointer; } .rich-photo__x::before { content: '×'; }
+html.kd .wr .rich-ed[class*="tr-paper--"] { padding: var(--s4); border-radius: var(--r-ctl); }
 .rich-card { display: flex; flex-direction: column; gap: 2px; margin: 0 0 .6em; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; min-height: 44px; }
 .rich-card small { color: var(--ink-3); font-size: .75rem; } .rich-card b { font-weight: 700; } .rich-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .cardpick-tabs { display: flex; gap: 4px; margin-bottom: 8px; } .cardpick-tabs button { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; } .cardpick-tabs button[aria-selected=true] { background: var(--ink); color: var(--surface); }
