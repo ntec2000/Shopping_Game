@@ -269,7 +269,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .store-chip small { color: var(--ink-3); font-size: .75rem; }
 .store-chip__art { width: 100%; aspect-ratio: 1; border-radius: 20px; object-fit: cover; margin-bottom: 4px; }
 .store-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; padding: 8px 0 18px; }
-.notice { color: var(--ink-3); font-size: .75rem; text-align: center; margin: 16px 8px 24px; }
+.notice { color: var(--ink-3); font-size: .75rem; margin: 16px 4px 24px; }
 .tag { font-size: .75rem; font-weight: 700; color: var(--mint-ink); background: var(--mint-wash); padding: 4px 10px; border-radius: 999px; }
 .thumb--art { padding: 0; object-fit: cover; overflow: hidden; }
 .art--drawn { --hue: 260; display: grid; place-items: center; text-align: center; padding: 8px; color: #fff; font-weight: 700; line-height: 1.25; letter-spacing: -0.03em;
@@ -1573,7 +1573,7 @@ textarea.inp { resize: vertical; }
 .ov-exp ul { margin: 6px 0 0; padding-left: 18px; }
 .iq { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
 .iq li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--purple-wash); }
-textarea.input { resize: vertical; min-height: 64px; margin-top: 8px; font: inherit; }
+textarea.input { width: 100%; padding-block: 12px; resize: vertical; min-height: 80px; margin-top: 8px; font: inherit; } .iv-put { display: grid; gap: 8px; }
 /* 접근성: 누르는 곳 최소 44px, 마우스 올림 표시 */
 .chip, .btn--sm { min-height: 44px; }
 @media (hover: hover) and (pointer: fine) {

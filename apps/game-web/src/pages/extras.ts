@@ -4,7 +4,7 @@ import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
-import { fmtNum, h, toast, locale, tr } from '../ui/dom.ts';
+import { raw, fmtNum, h, toast, locale, tr } from '../ui/dom.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import type { Act } from '../talk/earn-data.ts';
 import { play } from '../ui/sfx.ts';
@@ -97,8 +97,7 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
     v.open === false ? h('p', { class: 'muted' }, '초대 포인트는 업데이트 중이에요. 링크를 보내 친구를 초대할 수는 있어요.') : sheet('iv-r', '친구 코드 넣기', null, input, go,
       h('p', { class: 'muted' }, '가입하고 30일 안에 한 번만 넣을 수 있어요. 나보다 먼저 가입한 친구의 코드만 쓸 수 있어요.')),
     featureOn('referral2') ? referralBox(reload) : '',
-    featureOn('referral2') && featureOn('referralcash') ? cashBox() : '',
-    h('p', { class: 'notice' }, '함께 깎기(친구와 같이 할인)는 다음 업데이트 후보예요.'));
+    featureOn('referral2') && featureOn('referralcash') ? cashBox() : '');
 });
 
 /** 친구 쇼핑 보상(스위치 referralcash): 기록만 보인다. 돈을 주는 길은 없다 */
@@ -129,8 +128,8 @@ function referralBox(reload: () => void): HTMLElement {
       });
     });
     box.replaceChildren(sheet('iv-ref', '내 추천인', h('span', { class: 'muted num' }, `${live.length}/${r.slots}명`),
-      live.length ? h('ul', { class: 'iv-refs' }, ...live.map((x) => h('li', {}, h('b', {}, x.name), h('small', { class: 'muted' }, x.slot === 1 ? '가입할 때' : '가입한 뒤')))) : null,
-      full ? null : input, go,
+      live.length ? h('ul', { class: 'ms-each' }, ...live.map((x) => h('li', {}, h('span', {}, raw(x.name)), h('small', { class: 'muted' }, x.slot === 1 ? '가입할 때' : '가입한 뒤')))) : null,
+      h('div', { class: 'iv-put' }, full ? null : input, go),
       h('p', { class: 'muted' }, tr('추천인은 두 명까지예요. 나보다 먼저 가입한 친구만 넣을 수 있고, 넣을 때마다 나와 친구 모두 {0}P를 받아요.').replace('{0}', fmtNum(r.points)))));
   }, () => {});
   return box;

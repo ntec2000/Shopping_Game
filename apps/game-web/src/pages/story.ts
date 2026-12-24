@@ -198,7 +198,7 @@ export function storyPage(where?: string, eventId?: string) {
     }
 
     const chon = record(c.account.get(SUBSCRIBE)?.blogs);
-    if (!id) root.append(h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '마이 스토리 보기' }, ...([['all', '모두'], ['chon', '1촌 새 글'], ['list', '1촌 목록'], ['ask', '1촌 신청']] as const).map(([v, t]) => { const b = h('button', { type: 'button', 'aria-pressed': String(feedView === v) }, t); b.addEventListener('click', () => { feedView = v; paint(); }); return b; })));
+    const bar = id ? null : h('div', { class: 'pc-pills', role: 'group', 'aria-label': '마이 스토리 보기' }, ...([['all', '모두'], ['chon', '1촌 새 글'], ['list', '1촌 목록'], ['ask', '1촌 신청']] as const).map(([v, t]) => { const b = h('button', { type: 'button', 'aria-pressed': String(feedView === v && (v !== 'all' || !(tag || only || showPins || showSaved))) }, t); b.addEventListener('click', () => { feedView = v; tag = ''; only = undefined; showPins = showSaved = false; paint(); }); return b; })); if (bar) root.append(bar);
     if (!id && feedView === 'list') { root.append(chonList(c, chon)); return [root]; }
     if (!id && feedView === 'ask') { root.append(chonAsks(c, chon)); return [root]; }
     const postsOf = (list: readonly Room[]) => list.flatMap((r) => {
@@ -211,7 +211,7 @@ export function storyPage(where?: string, eventId?: string) {
       ...[...new Set([...follow, ...(tag ? [tag] : [])])].map((t) => chip(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; showPins = false; }, true)),
       ...(!id && pins.length ? [chip('사진 보드', showPins, () => { showPins = !showPins; showSaved = false; tag = ''; })] : []),
       ...(!id && (kept.length || showSaved) ? [chip('저장한 글', showSaved, () => { showSaved = !showSaved; showPins = false; tag = ''; })] : [])];
-    if (chips.length) root.append(h('div', { class: 'pc-pills' }, chip('모두', !tag && !only && !showPins && !showSaved, () => { tag = ''; only = undefined; showPins = showSaved = false; }), ...chips));
+    if (bar) bar.append(...chips); else if (chips.length) root.append(h('div', { class: 'pc-pills' }, chip('모두', !tag && !only && !showPins && !showSaved, () => { tag = ''; only = undefined; showPins = showSaved = false; }), ...chips));
     if (tag) root.append(action(follow.includes(tag) ? '이 꼬리표 그만 따라가기' : '이 꼬리표 따라가기', async () => { await c.setAccount(FOLLOW_TAGS, { tags: followTag(follow, tag) }); }));
     if (showPins) {
       if (!pins.length) root.append(h('p', { class: 'bd-empty' }, '사진 보드가 없어요. 글의 더 보기에서 사진을 담아 보세요.'));
