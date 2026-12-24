@@ -11686,6 +11686,8 @@ export const shopFil: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Kabuuang araw-araw na limitasyon sa palitan",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Kabuuang puntos na palitan ng lahat bawat araw. 0 ay walang limitasyon",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Pinakamataas na puntos bawat araw mula sa chat, like, komento, laro. Pumili nang tig-10,000P",
+  "예전 3D": "Lumang 3D",
+  "모두 그림 모델로 만든 가상 인물이에요.": "Lahat ay kathang-isip na tao na gawa ng image model.",
   "올린 영상을 끝까지 보거나 링크 광고 문구를 10초 봤을 때, 한 사람에 한 번씩": "Kapag natapos ang video o nabasa ang link ad nang 10 segundo, isang beses bawat tao",
   "영상을 삭제할까요?": "Burahin ang video?",
   "서버의 영상 파일도 지워져서 되돌릴 수 없어요. 회원이 이미 받은 포인트는 그대로예요. 잠깐 내리려면 숨기기를 쓰세요.": "Mabubura rin ang file sa server at hindi na maibabalik. Mananatili ang puntos ng mga miyembro. Gamitin ang Itago kung pansamantala lang.",

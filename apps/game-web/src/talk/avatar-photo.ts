@@ -1,6 +1,7 @@
-/** 사진 같은 몽타주 아바타에서 고를 수 있는 것. 그림은 모두 가상 인물이다(출처: docs/아바타_자료_출처.md). 이어 붙이기는 face-mix.ts
+/** 몽타주 아바타(실사와 3D 카툰)에서 고를 수 있는 것. 머리·옷·모자의 차례는 두 화풍이 같고 얼굴 수와 전신만 다르다. 그림은 모두 가상 인물이다(출처: docs/아바타_자료_출처.md). 이어 붙이기는 face-mix.ts
  * 저장된 값이 번호라서 순서를 바꾸지 않는다. 새 그림은 끝에 더한다 */
-export const FACE_N = 24;
+export const FACE_N = 24, TOON_N = 20;
+export const faceN = (toon: boolean) => (toon ? TOON_N : FACE_N);
 export const PHOTO_HAIR = { w: ['묶음 머리', '긴 생머리', '긴 웨이브', '앞머리 있는 생머리', '단발', '레이어드', 'C컬', '높은 포니테일', '낮은 묶음', '숏컷', '굵은 펌', '짧은 파마', '단발 웨이브', '반 묶음', '땋은 머리'], m: ['아주 짧은 머리', '댄디컷', '가르마', '올린 머리', '옆으로 내린 앞머리', '크롭컷', '곱슬 펌', '울프컷', '슬릭백', '옆 가르마', '긴 머리', '짧은 웨이브', '시스루 앞머리', '뒤로 묶은 머리', '긴 앞머리 웨이브'] } as const;
 export const PHOTO_TOP = ['티셔츠', '니트', '셔츠', '정장', '청재킷', '한복', '운동복', '목폴라', '후드'] as const;
 export const PHOTO_GLASSES = ['없음', '얇은 금테', '검은 사각테', '투명 테', '갈색 뿔테', '은색 반테', '선글라스', '둥근 검은 테', '캐츠아이', '보잉 선글라스', '무테', '갈색 선글라스'] as const;
@@ -33,22 +34,29 @@ export type Size = (typeof SIZES)[keyof typeof SIZES][number][0];
 export const PIECES = [['face', '얼굴형'], ['brows', '눈썹'], ['eyes', '눈매'], ['nose', '코'], ['mouth', '입']] as const;
 /** -1이면 아직 고르지 않음(얼굴형은 언제나 있다) */
 export type Piece = (typeof PIECES)[number][0];
-export interface Mix extends Record<Piece, number> { man: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; /** 귀 모양, 귀걸이, 목걸이, 코걸이 */ lug: number; ring: number; neck: number; stud: number; /** 전신으로 보기와 전신 옷차림 */ full: boolean; body: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }
+export interface Mix extends Record<Piece, number> { man: boolean; /** 화풍: 3D 카툰이면 참, 실사면 거짓. 카툰에는 전신 그림이 없다 */ toon: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; /** 귀 모양, 귀걸이, 목걸이, 코걸이 */ lug: number; ring: number; neck: number; stud: number; /** 전신으로 보기와 전신 옷차림 */ full: boolean; body: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }
 
-const mix = (man: boolean, [n, hair, hairC, top, glasses, hat, lash, back]: readonly number[]): Mix => ({ man, face: n!, eyes: n!, brows: n!, nose: n!, mouth: n!, lash: lash!, hair: hair!, hairC: hairC!, top: top!, glasses: glasses!, hat: hat!, lug: 0, ring: 0, neck: 0, stud: 0, full: false, body: bodyOf(top!, man), tone: 1, back: back!, size: {}, moles: [], freckle: false });
+const mix = (man: boolean, [n, hair, hairC, top, glasses, hat, lash, back]: readonly number[], toon = false): Mix => ({ man, toon, face: n!, eyes: n!, brows: n!, nose: n!, mouth: n!, lash: lash!, hair: hair!, hairC: hairC!, top: top!, glasses: glasses!, hat: hat!, lug: 0, ring: 0, neck: 0, stud: 0, full: false, body: bodyOf(top!, man), tone: 1, back: back!, size: {}, moles: [], freckle: false });
 /** 시작 인물: 얼굴, 머리, 머리 색, 옷, 안경, 모자, 속눈썹, 바탕 */
 export const MIXES: readonly Mix[] = [
   ...[[0, 2, 1, 1, 0, 0, 1, 8], [2, 3, 1, 4, 0, 0, 1, 1], [3, 4, 0, 3, 0, 0, 0, 9], [1, 5, 2, 8, 1, 0, 0, 0], [8, 1, 0, 5, 0, 0, 0, 3], [4, 6, 2, 2, 0, 0, 0, 4], [6, 12, 1, 7, 3, 0, 0, 5], [7, 11, 0, 1, 0, 0, 0, 2]].map((v) => mix(false, v)),
   ...[[0, 1, 0, 1, 0, 0, 0, 8], [1, 3, 0, 3, 0, 0, 0, 9], [3, 6, 1, 8, 3, 0, 0, 3], [5, 2, 1, 2, 0, 0, 0, 5], [4, 9, 0, 4, 0, 0, 0, 0], [8, 4, 0, 5, 0, 0, 0, 6], [2, 9, 0, 7, 5, 0, 0, 4], [7, 11, 6, 2, 0, 0, 0, 2]].map((v) => mix(true, v)),
 ];
+/** 3D 카툰의 시작 인물: 얼굴마다 하나. 머리, 머리 색, 옷, 안경, 모자, 속눈썹, 바탕 */
+export const TOONS: readonly Mix[] = [
+  ...[[2, 1, 1, 0, 0, 1, 8], [4, 2, 8, 0, 0, 1, 1], [1, 0, 3, 0, 0, 0, 9], [5, 1, 4, 0, 0, 0, 0], [6, 3, 7, 0, 0, 1, 3], [12, 1, 2, 3, 0, 0, 4], [3, 0, 1, 7, 0, 0, 5], [13, 2, 6, 0, 0, 0, 2], [10, 5, 4, 0, 0, 1, 6], [7, 0, 3, 0, 0, 2, 7], [8, 1, 2, 1, 0, 0, 8], [9, 3, 8, 0, 0, 0, 1], [14, 1, 1, 0, 0, 1, 4], [4, 0, 5, 0, 0, 0, 9], [11, 2, 0, 0, 0, 0, 3], [1, 4, 7, 0, 4, 1, 0], [6, 1, 3, 4, 0, 0, 5], [2, 5, 0, 0, 1, 1, 2], [8, 0, 5, 0, 0, 0, 6], [13, 3, 4, 0, 3, 1, 8]].map((v, i) => mix(false, [i, ...v], true)),
+  ...[[1, 0, 1, 0, 0, 0, 8], [6, 1, 8, 0, 0, 0, 1], [2, 1, 2, 1, 0, 0, 9], [3, 0, 3, 0, 0, 0, 0], [12, 2, 0, 0, 0, 0, 3], [4, 0, 4, 0, 0, 0, 4], [5, 1, 6, 6, 0, 0, 5], [9, 0, 3, 5, 0, 0, 2], [8, 0, 7, 0, 0, 0, 6], [0, 2, 1, 0, 0, 0, 7], [10, 0, 2, 0, 0, 0, 8], [4, 1, 4, 0, 0, 0, 1], [7, 1, 8, 0, 0, 0, 4], [5, 0, 5, 0, 0, 0, 9], [14, 0, 7, 0, 0, 0, 3], [1, 3, 0, 0, 1, 0, 0], [10, 0, 5, 3, 0, 0, 5], [11, 0, 1, 0, 0, 0, 2], [9, 1, 6, 0, 0, 0, 6], [1, 6, 8, 0, 3, 0, 8]].map((v, i) => mix(true, [i, ...v], true)),
+];
+/** 같은 화풍, 같은 성별의 시작 인물 */
+export const people = (toon: boolean, man: boolean) => (toon ? TOONS : MIXES).filter((x) => x.man === man);
 /** 얼굴형만 있는 밑얼굴. 여기서부터 하나씩 더한다 */
-export const blank = (man: boolean, face = 0): Mix => ({ ...mix(man, [face, 0, 0, 0, 0, 0, 0, 8]), eyes: -1, brows: -1, nose: -1, mouth: -1 });
-const RANGE = (man: boolean): Partial<Record<keyof Mix, number>> => ({ face: FACE_N, eyes: FACE_N, brows: FACE_N, nose: FACE_N, mouth: FACE_N, lash: LASHES.length, hair: PHOTO_HAIR[man ? 'm' : 'w'].length, hairC: HAIR_TONES.length, top: PHOTO_TOP.length, glasses: PHOTO_GLASSES.length, hat: PHOTO_HAT[man ? 'm' : 'w'].length, lug: EAR_SHAPES.length, ring: PHOTO_EAR.length, neck: PHOTO_NECK.length, stud: PHOTO_NOSE.length, body: PHOTO_BODY[man ? 'm' : 'w'].length, tone: TONES.length, back: 10 });
+export const blank = (man: boolean, face = 0, toon = false): Mix => ({ ...mix(man, [face, 0, 0, 0, 0, 0, 0, 8], toon), eyes: -1, brows: -1, nose: -1, mouth: -1 });
+const RANGE = (man: boolean, n: number): Partial<Record<keyof Mix, number>> => ({ face: n, eyes: n, brows: n, nose: n, mouth: n, lash: LASHES.length, hair: PHOTO_HAIR[man ? 'm' : 'w'].length, hairC: HAIR_TONES.length, top: PHOTO_TOP.length, glasses: PHOTO_GLASSES.length, hat: PHOTO_HAT[man ? 'm' : 'w'].length, lug: EAR_SHAPES.length, ring: PHOTO_EAR.length, neck: PHOTO_NECK.length, stud: PHOTO_NOSE.length, body: PHOTO_BODY[man ? 'm' : 'w'].length, tone: TONES.length, back: 10 });
 /** 저장된 값이 깨졌거나 옛것이어도 멈추지 않게 */
 export function safeMix(x: unknown): Mix {
-  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, man = r.man === true, out = structuredClone(MIXES[man ? 8 : 0]!) as Mix & Record<string, unknown>, z = (r.size && typeof r.size === 'object' ? r.size : {}) as Record<string, unknown>;
-  for (const [k, n] of Object.entries(RANGE(man))) { const v = r[k]; if (Number.isInteger(v) && (v as number) >= (k === 'eyes' || k === 'brows' || k === 'nose' || k === 'mouth' ? -1 : 0) && (v as number) < n) out[k] = v; }
+  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, man = r.man === true, toon = r.toon === true, out = structuredClone(people(toon, man)[0]!) as Mix & Record<string, unknown>, z = (r.size && typeof r.size === 'object' ? r.size : {}) as Record<string, unknown>;
+  for (const [k, n] of Object.entries(RANGE(man, faceN(toon)))) { const v = r[k]; if (Number.isInteger(v) && (v as number) >= (k === 'eyes' || k === 'brows' || k === 'nose' || k === 'mouth' ? -1 : 0) && (v as number) < n) out[k] = v; }
   if (!Number.isInteger(r.body)) out.body = bodyOf(out.top, man); // 전신이 생기기 전에 저장한 값
   for (const [k] of Object.values(SIZES).flat()) { const v = z[k]; if (typeof v === 'number' && v >= -1 && v <= 1 && v) out.size[k] = v; }
-  out.moles = Array.isArray(r.moles) ? MOLES.map((_, i) => i).filter((i) => (r.moles as unknown[]).includes(i)) : []; out.freckle = r.freckle === true; out.full = r.full === true; return out;
+  out.moles = Array.isArray(r.moles) ? MOLES.map((_, i) => i).filter((i) => (r.moles as unknown[]).includes(i)) : []; out.freckle = r.freckle === true; out.full = r.full === true && !toon; return out;
 }

@@ -36,6 +36,18 @@ test('실사 몽타주: 고를 수 있는 그림이 빠짐없이 있다', async 
     assert.equal(P.MIXES.filter((m) => m.man === (g === 'm')).length, 8);
   }
 });
+test('3D 카툰: 고를 수 있는 그림이 빠짐없이 있고 실사와 따로 저장된다', async () => {
+  const { existsSync } = await import('node:fs'), P = await import('../src/talk/avatar-photo.ts'), { TOON_FACES } = await import('../src/talk/face-toon-data.ts'), { likely } = await import('../src/talk/face-mix.ts'), has = (n: string) => assert.ok(existsSync(new URL(`../public/avatar-toon/${n}.webp`, import.meta.url)), n);
+  for (const k of ['glasses', 'lash', 'lug', 'ring', 'neck']) has(`pick-${k}`);
+  for (const g of ['w', 'm'] as const) {
+    for (const k of ['face', 'brows', 'eyes', 'nose', 'mouth', 'hair', 'top', 'hat', 'people']) has(`pick-${g}-${k}`);
+    assert.equal(TOON_FACES[g].length, P.TOON_N); for (let i = 1; i <= P.TOON_N; i++) { has(`${g}${i}`); has(`${g}${i}b`); } P.PHOTO_TOP.forEach((_, i) => has(`${g}c${i}`)); P.PHOTO_HAIR[g].forEach((_, i) => i && has(`${g}h${i}`)); P.PHOTO_HAT[g].forEach((_, i) => i && has(`${g}t${i}`));
+    const list = P.people(true, g === 'm'); assert.equal(list.length, P.TOON_N); for (const m of list) assert.deepEqual(P.safeMix(JSON.parse(JSON.stringify(m))), m); // 목록 밖의 번호가 있으면 여기서 걸린다
+  }
+  assert.equal(P.safeMix({ ...P.TOONS[0], face: 23, full: true }).face, 0); assert.equal(P.safeMix({ ...P.TOONS[0], full: true }).full, false); assert.equal(P.safeMix({ ...P.MIXES[0], face: 23 }).face, 23);
+  assert.ok(likely(TOON_FACES.w[19]!.shape, false, true).eyes < P.TOON_N);
+  const two = safe({ photo: true, mix: P.TOONS[3], spare: P.MIXES[2] }); assert.equal(two.mix.toon, true); assert.deepEqual(two.spare, P.MIXES[2]); assert.equal('spare' in safe({}), false);
+});
 test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으로', async () => {
   const { blank, MIXES, safeMix } = await import('../src/talk/avatar-photo.ts');
   for (const m of MIXES) assert.deepEqual(safeMix(JSON.parse(JSON.stringify(m))), m);
