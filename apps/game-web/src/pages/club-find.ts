@@ -29,12 +29,13 @@ export function openFind(c: MatrixClient, rooms = false, first = '') {
   out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) m.close(); });
   input.value = first; go.click();
 }
-export function reportClub(c: MatrixClient, id: string, name: string, person = false) {
+export function reportClub(c: MatrixClient, id: string, name: string, what: 'person' | 'live' | '' = '') {
+  const person = what === 'person', air = what === 'live';
   const why = h('select', { 'aria-label': '이유' }, ...REASONS.map(([v, label]) => h('option', { value: v }, label)));
-  dialog(person ? '사람 찾기 신고' : '모임 신고', [h('p', {}, raw(name)), h('label', {}, '이유', why), h('p', {}, person ? '서로 다른 세 사람이 신고하면 사람 찾기에서 먼저 내려가고, 관리자가 확인해요.' : '서로 다른 세 사람이 신고하면 모임 찾기에서 먼저 내려가고, 관리자가 확인해요.')], async () => {
+  dialog(person ? '사람 찾기 신고' : air ? '방송 신고' : '모임 신고', [h('p', {}, raw(name)), h('label', {}, '이유', why), h('p', {}, person ? '서로 다른 세 사람이 신고하면 사람 찾기에서 먼저 내려가고, 관리자가 확인해요.' : air ? '서로 다른 세 사람이 신고하면 라이브 목록에서 먼저 내려가고, 관리자가 확인해요.' : '서로 다른 세 사람이 신고하면 모임 찾기에서 먼저 내려가고, 관리자가 확인해요.')], async () => {
     const r = await fetch('/talk-api/room-report.php', { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${c.session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId: id, reason: why.value }), signal: AbortSignal.timeout(15000) });
     const { code } = record(await r.json().catch(() => ({})));
-    if (!r.ok) throw new KitError('invalid', code === 'NOT_LISTED' ? person ? '이제 사람 찾기에 없는 분이에요.' : '이제 모임 찾기에 없는 모임이에요.' : code === 'RATE_LIMITED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.' : r.status === 404 || r.status === 503 ? '톡 서버에서 모임 신고를 아직 열지 않았어요.' : '신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
+    if (!r.ok) throw new KitError('invalid', code === 'NOT_LISTED' ? person ? '이제 사람 찾기에 없는 분이에요.' : air ? '이미 끝난 방송이에요.' : '이제 모임 찾기에 없는 모임이에요.' : code === 'RATE_LIMITED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.' : r.status === 404 || r.status === 503 ? '톡 서버에서 모임 신고를 아직 열지 않았어요.' : '신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
     toast('신고했어요');
   });
 }

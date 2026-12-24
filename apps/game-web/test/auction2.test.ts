@@ -30,7 +30,7 @@ test('봉인 한 번 · 남의 금액과 순위 숨김 · 두 번째 금액', as
   for (const key of privateFields) assert.ok(!(key in other), key);
   const read = (await rooms(start, 'you')).rooms[0]!;
   assert.deepEqual(read, other);
-  const past = (await rooms(start + 300000)).history.sealed[0]!;
+  const past = (await rooms(start + 300000)).history.sealed![0]!;
   assert.equal(past.price, 5000); assert.equal(past.winnerMe, true); assert.equal(past.awardedPoints, 0);
   await rejects(bid(r.id, 10000, start + 300000, 'you'), 'BID_ENDED');
 });
@@ -38,10 +38,10 @@ test('봉인 한 번 · 남의 금액과 순위 숨김 · 두 번째 금액', as
 test('봉인 동률은 접수 순서, 혼자면 시작가, 빈 회차는 낙찰자 없음', async () => {
   const { rooms, bid } = fixture(); let d = await rooms();
   await bid(d.rooms[0]!.id, 5000, start, 'you'); await bid(d.rooms[0]!.id, 5000, start, 'me');
-  d = await rooms(start + 300000); assert.equal(d.history.sealed[0]!.winner, 'you');
+  d = await rooms(start + 300000); assert.equal(d.history.sealed![0]!.winner, 'you');
   await bid(d.rooms[0]!.id, 5000, start + 300000);
-  d = await rooms(start + 600000); assert.equal(d.history.sealed[0]!.price, 1000);
-  d = await rooms(start + 900000); assert.equal(d.history.sealed[0]!.winner, null);
+  d = await rooms(start + 600000); assert.equal(d.history.sealed![0]!.price, 1000);
+  d = await rooms(start + 900000); assert.equal(d.history.sealed![0]!.winner, null);
 });
 
 test('유일가 10원 · 자기 중복 차단 · 겹침 힌트 없음 · 최저 유일가', async () => {
@@ -51,7 +51,7 @@ test('유일가 10원 · 자기 중복 차단 · 겹침 힌트 없음 · 최저 
   await bid(r.id, 10, start, 'you'); const mine = await bid(r.id, 20);
   for (const key of privateFields) assert.ok(!(key in mine), key);
   assert.deepEqual(mine.myAmounts, [10, 20]);
-  const past = (await rooms(start + 300000)).history.unique[0]!;
+  const past = (await rooms(start + 300000)).history.unique![0]!;
   assert.equal(past.price, 20); assert.equal(past.winnerMe, true);
 });
 
@@ -66,10 +66,10 @@ test('유일가 다섯 번 및 세 방 합친 초당 두 번', async () => {
 test('겹친 금액만 있으면 낙찰자 없음, 최근 다섯 회차', async () => {
   const { rooms, bid } = fixture(); const r = (await rooms()).rooms[1]!;
   await bid(r.id, 10); await bid(r.id, 10, start, 'you');
-  let d = await rooms(start + 300000); assert.equal(d.history.unique[0]!.winner, null);
+  let d = await rooms(start + 300000); assert.equal(d.history.unique![0]!.winner, null);
   for (let i = 2; i <= 7; i++) d = await rooms(start + i * 300000);
-  assert.equal(d.history.unique.length, 5);
-  assert.ok(d.history.unique[0]!.endsAt! > d.history.unique[1]!.endsAt!);
+  assert.equal(d.history.unique!.length, 5);
+  assert.ok(d.history.unique![0]!.endsAt! > d.history.unique![1]!.endsAt!);
 });
 
 test('깜짝 마감은 최고가 공개 · 선두 연속 입찰 차단 · 원문은 마감 뒤만', async () => {
@@ -79,7 +79,7 @@ test('깜짝 마감은 최고가 공개 · 선두 연속 입찰 차단 · 원문
   await bid(r.id, 1000); await rejects(bid(r.id, 1100), 'BID_LEADING');
   await rejects(bid(r.id, 1000, start, 'you'), 'BAD_AMOUNT');
   const high = await bid(r.id, 1100, start, 'you'); assert.equal(high.top, 1100); assert.equal(high.leaderMe, true);
-  const past = (await rooms(start + 300000, 'you')).history.candy[0]!;
+  const past = (await rooms(start + 300000, 'you')).history.candy![0]!;
   assert.equal(past.commitment, r.commitment); assert.equal(past.price, 1100); assert.equal(await verifyCandy(past), true);
   assert.equal(await verifyCandy({ ...past, commitment: '0'.repeat(64) }), false);
   assert.equal(await verifyCandy({ ...past, endsAt: past.latestAt }), false);

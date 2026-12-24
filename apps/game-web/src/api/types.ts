@@ -280,7 +280,7 @@ export interface StampResult extends PointsResult { storeId: string; stamps: num
 /** 로또 역대 당첨 번호: [회차, 날짜, n1..n6, 보너스]. sample=true면 개발용 예시 */
 export interface LottoDraws { source: string; count: number; draws: [number, string, number, number, number, number, number, number, number][]; sample?: boolean; /** 공식 자료를 마지막으로 잘 받은 때 */ checkedAt?: string | null }
 /** 이색 경매: 마감 전에는 결과·공개 원문이 없고, 공개 최고가는 candy에만 있다. */
-export type Auction2Mode = 'sealed' | 'unique' | 'candy';
+export type Auction2Mode = 'sealed' | 'unique' | 'candy' | 'reverse' | 'japan';
 export interface Auction2Room {
   id: string; mode: Auction2Mode; item: { name: string; emoji: string }; status: 'live' | 'ended';
   startPrice: number; step: number; maxAmount: number; winPoints: number;
@@ -288,5 +288,7 @@ export interface Auction2Room {
   commitment?: string; top?: number | null; leader?: string | null; leaderMe?: boolean;
   endsAt?: string; winner?: string | null; winnerMe?: boolean; price?: number | null; awardedPoints?: number;
   reveal?: { endMs: number; nonce: string };
+  /** 역경매: 한 번에 내릴 수 있는 폭. 버티기: 지금 단계와 그 값, 단계가 끝나는 시각, 남은 사람 수, 내가 남아 있는지와 이 단계를 눌렀는지 */
+  drop?: number; stage?: number; stages?: number; stagePrice?: number; stageEndsAt?: string; alive?: number; meIn?: boolean; pressed?: boolean;
 }
-export interface Auction2Rooms { now: string; nickname: string | null; rooms: Auction2Room[]; history: Record<Auction2Mode, Auction2Room[]> }
+export interface Auction2Rooms { now: string; nickname: string | null; rooms: Auction2Room[]; history: Partial<Record<Auction2Mode, Auction2Room[]>> }

@@ -40,9 +40,10 @@ export function startLive(c: MatrixClient, r: Room, first: LiveKind = 'meeting')
       await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `${KINDS[info.kind]}${info.title ? `: ${info.title}` : ''}`, [LIVE]: info }, txnId()); m.close(); await enterLive(c, r, info, c.session.userId, { wait: wait.checked });
     })), { label: '라이브 열기' });
 }
-export async function enterLive(c: MatrixClient, r: Room, info: LiveInfo, by: string, rule: Partial<Rule> = {}) {
-  if (call || busy) throw new Error('이미 통화하고 있어요.'); if (!await allowLink(c)) return; if (busy) return;
-  const lv = openLive(c, r.id, info, (u) => u === by || powerOf(c.rooms.get(r.id) ?? r, u) >= 50); if (Object.values(rule).some(Boolean)) lv.set(rule); show(c, r, lv); await lv.enter();
+/** auto: 들어가자마자 마이크와 카메라를 켠다. gone: 라이브 화면이 닫힌 뒤 할 일. 들어가지 못했으면 false */
+export async function enterLive(c: MatrixClient, r: Room, info: LiveInfo, by: string, rule: Partial<Rule> = {}, more: { auto?: boolean; gone?: () => void; invite?: string } = {}): Promise<boolean> {
+  if (call || busy) throw new Error('이미 통화하고 있어요.'); if (!await allowLink(c)) return false; if (busy) return false;
+  const lv = openLive(c, r.id, info, (u) => u === by || powerOf(c.rooms.get(r.id) ?? r, u) >= 50); if (Object.values(rule).some(Boolean)) lv.set(rule); show(c, r, lv, more); await lv.enter(); return true;
 }
 
 function strokes(g: CanvasRenderingContext2D, list: readonly Ink[], w: number, hh: number) {
@@ -51,9 +52,9 @@ function strokes(g: CanvasRenderingContext2D, list: readonly Ink[], w: number, h
 /** 비율을 지켜 칸 안에 그린다 */
 function fit(g: CanvasRenderingContext2D, v: CanvasImageSource, vw: number, vh: number, x: number, y: number, w: number, hh: number) { if (!vw || !vh) return; const k = Math.min(w / vw, hh / vh); g.drawImage(v, x + (w - vw * k) / 2, y + (hh - vh * k) / 2, vw * k, vh * k); }
 
-function show(c: MatrixClient, r: Room, lv: Live) {
+function show(c: MatrixClient, r: Room, lv: Live, more: { auto?: boolean; gone?: () => void; invite?: string }) {
   const name = (u: string) => (c.rooms.get(r.id) ?? r).members[u]?.name ?? u, pic = (u: string) => avatar(name(u), r.members[u]?.avatar, u), kind = KINDS[lv.info.kind];
-  let board = false, small = false, chatOn = false, facing: 'user' | 'environment' = 'user', fx: Awaited<ReturnType<typeof dress>> | null = null, pen = 0, penW = 2, drawing: number[] | null = null, pages: string[] = [], tape: { stop(): Promise<File> } | null = null, joinedAt = Date.now();
+  let board = false, small = false, chatOn = !!more.gone, facing: 'user' | 'environment' = 'user', fx: Awaited<ReturnType<typeof dress>> | null = null, pen = 0, penW = 2, drawing: number[] | null = null, pages: string[] = [], tape: { stop(): Promise<File> } | null = null, joinedAt = Date.now();
   const btn = (i: () => SVGElement, label: string, fn: () => Promise<unknown> | void) => { const b = h('button', { type: 'button', 'aria-label': label, title: tr(label) }, i()); b.onclick = () => void withBusy(b, async () => { try { await fn(); } catch (e) { if (!(e instanceof DOMException && e.name === 'NotAllowedError' && /화면/.test(label))) toast(e instanceof DOMException && e.name === 'NotAllowedError' ? '주소창 옆 설정에서 마이크와 카메라를 허용해 주세요.' : message(e), 'err'); } }); return b; };
 
   /* 내 소리, 얼굴, 화면 */
@@ -130,7 +131,7 @@ function show(c: MatrixClient, r: Room, lv: Live) {
   const drawPeople = () => {
     if (!list?.isConnected) return; const host = lv.can().host, rule = lv.rule, sw = (label: string, key: 'lock' | 'wait' | 'talk' | 'share' | 'draw') => { const b = h('input', { type: 'checkbox', checked: rule[key] }); b.onchange = () => lv.set({ [key]: b.checked }); return h('label', { class: 'talk-check' }, b, h('span', {}, label)); };
     const all = [...lv.peers.values()].sort((a, b) => Number(!!b.hand) - Number(!!a.hand) || a.hand - b.hand), sm = (label: string, fn: () => void) => actBtn(label, 'btn--ghost btn--sm', async () => fn());
-    set(list, h('h2', {}, tr(`참여자 ${all.length + 1}명`)),
+    set(list, h('h2', {}, tr(`참여자 ${all.length + 1}명`)), more.invite ? actBtn('방송 주소 복사', 'btn--ghost btn--block', async () => { await navigator.clipboard.writeText(more.invite!); toast('주소를 복사했어요.'); }) : null,
       ...[...lv.waiting.keys()].map((u) => h('div', { class: 'live-man' }, pic(u), h('b', {}, raw(name(u))), h('small', {}, '들어오고 싶어 해요'), h('div', { class: 'club-row' }, actBtn('들어오게 하기', 'btn--sm', async () => lv.admit(u, true)), sm('거절', () => lv.admit(u, false))))),
       ...all.map((p) => { const can = lv.can(p.user), s = lv.shown(p); return h('div', { class: 'live-man' }, pic(p.user), h('b', {}, raw(`${p.hand ? '✋ ' : ''}${name(p.user)}`)), h('small', {}, can.host ? '진행자' : can.talk ? '말할 수 있어요' : '보고 있어요'),
         host && !can.host ? h('div', { class: 'club-row' }, lv.rule.speakers.includes(p.user) ? sm('발표 거두기', () => lv.speaker(p.user, false)) : sm('발표하게 하기', () => lv.speaker(p.user, true)), s.mic ? sm('마이크 끄기', () => lv.hush(p.dev)) : null, s.cam ? sm('카메라 끄기', () => lv.dark(p.dev)) : null, sm('내보내기', () => { if (confirm(tr(`${name(p.user)}님을 내보낼까요? 이 라이브에 다시 들어올 수 없어요.`))) lv.kick(p.user); })) : null); }),
@@ -157,13 +158,13 @@ function show(c: MatrixClient, r: Room, lv: Live) {
     const turnBar = el.querySelector<HTMLElement>('.live-turn')!; turnBar.hidden = !lv.page || pages.length < 2; pageN.textContent = lv.page ? `${lv.page.n} / ${lv.page.of}` : ''; back.disabled = lv.page?.n === 1; next.disabled = lv.page?.n === lv.page?.of; tools.hidden = !board || !can.draw; ink.classList.toggle('is-on', board && can.draw);
     const on = (b: HTMLElement, v: boolean, ok = true) => { b.setAttribute('aria-pressed', String(v)); b.hidden = !ok; }; on(mic, lv.mic, can.talk); on(cam, !!f, can.talk); on(look, !!fx && !!f, can.talk); on(screen, !!own, can.share && 'getDisplayMedia' in navigator.mediaDevices); on(page, !!lv.page && !!pages.length, can.share); on(paper, board, can.draw); on(hand, lv.hand, !can.host); on(talk, chatOn); on(rec, !!tape, can.host); on(sale, false, can.host && !!bid); on(people, false, seesAll()); on(feel, !emotes.hidden); peopleN.textContent = String(lv.waiting.size || lv.peers.size + 1); peopleN.classList.toggle('is-wait', can.host && !!lv.waiting.size);
     chat.hidden = !chatOn; el.classList.toggle('has-chat', chatOn); el.querySelector<HTMLElement>('.call-rec')!.hidden = !lv.rule.rec;
-    const wait = !lv.peers.size && !can.host; note.hidden = !wait && !(can.host && !lv.peers.size); note.textContent = wait ? tr('진행자가 받아 주기를 기다리고 있어요.') : tr('다른 사람이 들어오기를 기다리고 있어요. 대화방의 카드를 누르면 들어올 수 있어요.');
+    const wait = !lv.peers.size && !can.host; note.hidden = !wait && !(can.host && !lv.peers.size); note.textContent = wait ? tr('진행자가 받아 주기를 기다리고 있어요.') : tr(more.invite ? '보는 사람을 기다리고 있어요. 라이브 목록이나 방송 주소로 들어와요.' : '다른 사람이 들어오기를 기다리고 있어요. 대화방의 카드를 누르면 들어올 수 있어요.');
     drawPeople(); tick();
   };
   const timer = setInterval(tick, 1000), wake = navigator.wakeLock?.request('screen').catch(() => null); addEventListener('kkb-talk', said);
   let asked = 0; lv.onChange = () => { if (lv.waiting.size > asked && lv.can().host) toast('들어오고 싶어 하는 사람이 있어요. 참여자를 눌러 주세요.'); asked = lv.waiting.size; draw(); };
   lv.onInk = drawInk; lv.onEmote = (e) => { if (sky.childElementCount > 30) return; const s = h('span', {}, raw(e)); s.style.left = `${15 + Math.random() * 70}%`; s.onanimationend = () => s.remove(); sky.append(s); };
   lv.onTold = (w) => toast({ mute: '진행자가 마이크를 껐어요.', camoff: '진행자가 카메라를 껐어요.', talk: '이제 말할 수 있어요. 마이크를 켜 주세요.', rec: '진행자가 녹화를 시작했어요. 원하지 않으면 나갈 수 있어요.' }[w]);
-  lv.onEnd = (why) => { closeLive(lv); clearInterval(timer); bid?.stop(); removeEventListener('kkb-talk', said); void wake?.then((w) => w?.release()); void stopRec().catch((e) => toast(message(e), 'err')); off(); el.remove(); bar.remove(); toast(ENDS[why]); };
-  document.body.append(el, bar); off = holdBack(() => size(true)); draw(); drawInk(); out.focus();
+  lv.onEnd = (why) => { closeLive(lv); clearInterval(timer); bid?.stop(); removeEventListener('kkb-talk', said); void wake?.then((w) => w?.release()); void stopRec().catch((e) => toast(message(e), 'err')); off(); el.remove(); bar.remove(); toast(ENDS[why]); more.gone?.(); };
+  document.body.append(el, bar); off = holdBack(() => size(true)); draw(); drawInk(); said(); out.focus(); if (more.auto) { mic.click(); cam.click(); }
 }

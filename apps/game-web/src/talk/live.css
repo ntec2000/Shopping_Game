@@ -1,4 +1,5 @@
-/* 라이브미팅·세미나·방송 */
+/* 라이브미팅·세미나·방송. .live는 실시간 경매 화면도 쓰는 이름이라 넓은 화면에서 틀을 다시 정한다 */
+.call.live:not([hidden]) { display: flex; align-items: stretch; }
 .live-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-see { overflow-y: auto; position: relative; flex: 1 1 60%; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-stage { position: relative; flex: none; width: 100%; aspect-ratio: 16/9; max-height: 62vh; margin: 0 auto; border-radius: 16px; overflow: hidden; background: #000; }
@@ -42,3 +43,4 @@
 .live-bid strong { font-size: 1.5rem; } .live-bid p { margin: 0; text-align: right; } .live-bid .is-hot { color: #c81e3a; font-weight: 800; }
 .live-bid__do { margin-top: 8px; } .live-bid__do:empty { display: none; }
 .live-bid__pic { width: 100%; max-height: 180px; object-fit: contain; border-radius: 12px; }
+@media (max-width: 719px) { .live[data-kind='broadcast']:not(.has-stage) .live-grid[data-n='1'] video { object-fit: cover; } }
