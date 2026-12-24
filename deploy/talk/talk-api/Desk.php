@@ -9,7 +9,7 @@ require_once __DIR__ . '/LocalHttp.php';
 final class Desk
 {
     public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
-    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'square' => '', 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
+    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'square' => '', 'widgets' => [], 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
 
     public static function read(string $dir): array
     {
@@ -22,7 +22,7 @@ final class Desk
     public static function open(string $dir): array
     {
         $x = self::read($dir); $of = fn (string $s) => array_map('strval', array_keys($x['shops'], $s, true));
-        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'square' => $x['square'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse(array_map(fn (array $n) => array_diff_key($n, ['pushed' => 1]), $x['notices'])), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
+        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'square' => $x['square'], 'widgets' => (object) $x['widgets'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse(array_map(fn (array $n) => array_diff_key($n, ['pushed' => 1]), $x['notices'])), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
     }
 
     /** @return ?array 틀리면 null */
@@ -43,6 +43,19 @@ final class Desk
         }
         $on = array_filter(array_intersect_key($q, ['talkOnly' => 1, 'inviteOnly' => 1, 'friendJoin' => 1]), 'is_bool'); // 전에 받아 둔 앱은 보내지 않는다. 그때는 지금 값을 지킨다
         return $on + ['ai' => $q['ai'], 'review' => $q['review'], 'fee' => $fee, 'words' => $words];
+    }
+    /** 화면마다 놓을 위젯 차례와 끈 위젯(off). 이름 글자만 살피고, 모르는 위젯은 앱이 건너뛴다 @return ?array 틀리면 null */
+    public static function widgets(mixed $q): ?array
+    {
+        if (!is_array($q)) return null;
+        $out = [];
+        foreach (['home', 'friends', 'me', 'off'] as $k) {
+            $l = $q[$k] ?? [];
+            if (!is_array($l) || !array_is_list($l) || count($l) > 40) return null;
+            foreach ($l as $w) if (!is_string($w) || !preg_match('/^[a-z]{2,16}$/D', $w)) return null;
+            $out[$k] = array_values(array_unique($l));
+        }
+        return $out;
     }
     /** 소식 하나. kind: news 업데이트, notice 공지, ad 광고(제목 앞에 '(광고)'를 서버가 붙인다). img는 우리 톡 서버에 올린 그림, link는 앱 안 화면이나 https 주소 @return ?array 틀리면 null */
     public static function notice(array $q, int $now): ?array

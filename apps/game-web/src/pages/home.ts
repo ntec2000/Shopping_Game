@@ -20,7 +20,7 @@ import { TALK } from '../talk/flag.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
-  const faceSlot = h('div', {});
+  const faceSlot = h('div', {}), widgets = h('div', {}); if (TALK) void import('../ui/widgets.ts').then((m) => { widgets.append(m.widgetBoard('home')); top.el.querySelector('.d-lead')?.after(widgets); }, () => {}); // 첫 화면 무게를 늘리지 않게 나중에
   let stopTick = () => {};
   let s: RewardSummary | null = null;
 

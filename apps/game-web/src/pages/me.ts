@@ -37,13 +37,13 @@ function leaveBtn() {
 /** 서버가 셈한 요약 (docs/API-DESIGN.md) */
 interface Home { savedMonth: number; openOrders: number; giftsWaiting: number }
 export function mePage(): Page {
-  const el = h('div', { class: 'me' });
+  const el = h('div', { class: 'me' }), widgets = h('div', {}); if (TALK) void import('../ui/widgets.ts').then((m) => widgets.append(m.widgetBoard('me')), () => {});
   async function load() {
     if (talkOnly()) { el.replaceChildren(quick(), grid(), links(), openOnPhone(), leaveBtn()); return; } // 쇼핑 서버의 포인트를 기다리지 않는다
     const c = TALK && client; el.replaceChildren(...(c ? mine(null, []) : [loading(3)]));
     try {
       const [sum, coupons, home] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[]), TALK ? loadFeatures().then(() => featureOn('mehome') ? api.raw<Home>('GET', '/v1/me/home') : null).catch(() => null) : null]);
-      el.replaceChildren(...(TALK ? [...mine(sum, coupons, home), quick(), band(sum), grid(), liveChips(), adTop(2), strip(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
+      el.replaceChildren(...(TALK ? [...mine(sum, coupons, home).flatMap((x, i) => i ? [x] : [x, widgets]), quick(), band(sum), grid(), liveChips(), adTop(2), strip(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
         links(), byCategory(sum), TALK && client && routeOn('#/shops') ? '' : couponBox(sum, coupons),
         openOnPhone(), leaveBtn());
     } catch { el.replaceChildren(...(c ? [...mine(null, []), quick(), grid(), links(), retryView(load), openOnPhone(), leaveBtn()] : [retryView(load)])); }

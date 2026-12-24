@@ -3,6 +3,7 @@ import { featureOn } from '../ui/features.ts';
 import '../club.css';
 import { maskRich } from '../talk/app/safety.ts';
 import { h, locale, set, toast, tr, raw as own } from '../ui/dom.ts';
+import { icBack, icon } from '../ui/icons.ts';
 import { storyGrid } from './story-grid.ts';
 import { openModal } from '../ui/modal.ts';
 import { paint, talkPage, txnId, time } from '../talk/session.ts';
@@ -29,6 +30,7 @@ import { photoUrls, richEditor, RICH, styled } from '../ui/rich.ts';
 import { PAPER, paperPick } from './post-card.ts';
 import { inlinePhotos } from './inline-photo.ts';
 import { record, str, strings, href, link, field, action, dialog, writer, confirmAction, power, events, safeText, inviteButton, clubGate } from './club.ts';
+const icWrite = icon('M4 20l1-4L16 5l3 3L8 19z');
 
 const names: Record<PostKind, string> = { free: '자유 글', question: '질문', review: '후기', photo: '사진', notice: '공지', info: '정보' };
 function level(r: Room, me: string) {
@@ -175,15 +177,13 @@ export function boardPage(id: string, eventId?: string) {
         root.append(rows(c, [r], parent, near, id)); root.classList.add('is-forum'); admin(); return [root];
       }
       if (locked) root.append(h('p', { class: 'bd-note' }, '운영진만 글을 쓰는 게시판이에요. 댓글과 공감은 누구나 남길 수 있어요.'));
-      else { const b = action(guest ? '흔적 남기기' : '글 쓰기', async () => { await write(c, [r]); }); b.classList.add('bd-go'); root.append(b); }
-      root.append(search);
+      let go: HTMLElement | null = null; if (!locked) { const b = action(guest ? '흔적 남기기' : '글 쓰기', async () => { await write(c, [r]); }); if (guest) { b.classList.add('bd-go'); root.append(b); } else { b.className = 'fm-write'; b.prepend(icWrite()); go = b; } }
       const tags = [...new Set([...preset, ...evs.flatMap((e) => e.redacted ? [] : strings(e.content[TAGS], 5))])].slice(0, 20), kinds = [...new Set(posts.map((p) => str(record(byId.get(p.id)!.content[ARTICLE]).kind)).filter((x): x is PostKind => x in names))];
-      const bar = h('div', { class: 'pc-pills' }), show = () => {
+      const bar = h('div', { class: 'bd-bar' }), show = () => {
         const pick = (v: View) => { view = v; keepView(id, v); show(); };
-        set(bar, pill('목록', view === 'list', () => pick('list')), pill('사진', view === 'gallery', () => pick('gallery')), pill('날짜별', view === 'days', () => pick('days')),
-          pill('최신순', !hot && !talky, () => { hot = talky = false; show(); }), pill('인기순', hot, () => { hot = true; talky = false; show(); }), pill('댓글 많은 순', talky, () => { talky = true; hot = false; show(); }),
+        set(bar, h('div', { class: 'fm-tabs', role: 'group', 'aria-label': '보기' }, ...([['list', '목록'], ['gallery', '사진'], ['days', '날짜별']] as const).map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => pick(v) }, t))), h('div', { class: 'pc-pills' }, pill('최신순', !hot && !talky, () => { hot = talky = false; show(); }), pill('인기순', hot, () => { hot = true; talky = false; show(); }), pill('댓글 많은 순', talky, () => { talky = true; hot = false; show(); }),
           ...(kinds.length > 1 ? kinds.map((k) => pill(names[k], kind === k, () => { kind = kind === k ? '' : k; show(); })) : []),
-          ...tags.map((t) => pill(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; show(); }, true)));
+          ...tags.map((t) => pill(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; show(); }, true))));
         const q = search.value.trim().toLowerCase(), tagged = tag ? new Set(byTag(evs, tag).map((e) => e.event_id)) : null;
         const found = posts.filter((p) => (!tagged || tagged.has(p.id)) && (!kind || record(byId.get(p.id)!.content[ARTICLE]).kind === kind) && (!q || `${p.title} ${bodyOf(byId.get(p.id)!)}`.toLowerCase().includes(q)));
         const safety = new Set(byTag(evs, '안전 알림').map((e) => e.event_id));
@@ -201,8 +201,8 @@ export function boardPage(id: string, eventId?: string) {
         set(list, ...(sorted.length ? [...sorted.slice(0, shown).map((p) => { const e = byId.get(p.id)!; return postCard(c, r, e, evs, { ...boardCard(e), href: href('board', id, p.id), pinned: p.pinned, flair: parent ? flairOf(parent, e.sender) : '', onTag: (t) => { tag = t; show(); } }); }), ...(more ? [more] : [])]
           : [h('p', { class: 'bd-empty' }, q || tag || kind ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
       };
-      search.oninput = () => { shown = 100; show(); }; show(); root.append(bar, list);
-      admin();
+      search.oninput = () => { shown = 100; show(); }; show(); root.append(bar, search, list);
+      admin(); if (go) root.append(go);
     } else {
       const e = byId.get(eventId);
       if (!e || e.redacted || !record(e.content[POST]).title) root.append(h('p', {}, '글이 삭제됐거나 아직 불러오지 못했어요.'), link('글 목록', href('board', id)));
@@ -210,7 +210,7 @@ export function boardPage(id: string, eventId?: string) {
         const a = record(e.content[ARTICLE]), card = boardCard(e), score = tally(evs, me);
         const onNotice = noticesOf(r, evs).includes(eventId), nt = readNotice(e.content);
         const best = topHighlight(evs.filter((x) => x.type === HIGHLIGHT && !x.redacted).map((x) => record(x.content[HIGHLIGHT])).filter((x) => x.post === eventId && typeof x.quote === 'string' && Number.isInteger(x.start)).map((x) => ({ start: x.start as number, end: x.end as number, quote: str(x.quote, 500) })));
-        root.append(link(str(r.title, 80) || '글 목록', href('board', id)), postCard(c, r, e, evs, { ...card, pinned: onNotice, flair: parent ? flairOf(parent, e.sender) : '', comment: false, more: [
+        root.append(h('a', { class: 'fm-up2', href: href('board', id) }, icBack(), own(str(r.title, 80) || tr('글 목록'))), postCard(c, r, e, evs, { ...card, pinned: onNotice, flair: parent ? flairOf(parent, e.sender) : '', comment: false, more: [
           action('더 보기', async () => { postMenu(c, r, e, card.title!); }),
         ] }), h('div', { class: 'fm-vote' }, ...voteButtons(c, r, eventId, score(eventId), likePoint())), h('small', { class: 'bd-read' }, `읽는 시간 약 ${readingMinutes(card.text ?? '', card.photos.length)}분`));
         if (onNotice) { // 공지만 누가 읽었는지 남긴다

@@ -209,7 +209,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
     const walk = (node: Element): Element[] => [node, ...node.children.flatMap((x) => typeof x === 'string' ? [] : walk(x))];
     for (const screen of screens) for (const el of walk(screen.el as unknown as Element)) {
       if (['input', 'textarea', 'select'].includes(el.tagName)) assert.ok(el.attributes.get('aria-label'));
-      if (el.tagName === 'button') assert.ok(el.textContent);
+      if (el.tagName === 'button') assert.ok(el.textContent || el.attributes.get('aria-label'));
       if (el.tagName === 'a') assert.ok(el.attributes.get('href')?.startsWith('#/'));
     }
     assert.doesNotMatch((screens[2]!.el as unknown as Element).textContent, /onerror/);

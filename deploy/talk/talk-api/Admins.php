@@ -35,7 +35,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'square', 'widgets', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -70,7 +70,7 @@ final class Admins
                 $r = FraudCases::set($this->cfg['dir'], $me, $q['no'], $q['status'], is_string($q['note'] ?? null) ? $q['note'] : '', $now);
                 if ($r[0] === 200) $this->edit(fn (array $x) => self::note($x, $now, $me, 'fraud', '', $q['no'] . ' ' . $q['status'])); return $r; }
             if ($do === 'sales') return [200, ['shops' => Care::sales($this->cfg['dir'])]];
-            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'square', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
+            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'square', 'widgets', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
 
             if ($do === 'release') { // 남이 먼저 적은 이름과 전화번호를 풀어 준다
                 $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
@@ -272,6 +272,11 @@ final class Admins
             $was = Desk::read($dir)['square'];
             Desk::edit($dir, fn (array $x) => ['square' => $id] + $x);
             return $done(($was === '' ? '' : "$was → ") . $id); // 어느 방으로 바꿨는지 관리 기록에 남긴다
+        }
+        if ($do === 'widgets') { // 앱 화면에 놓을 위젯
+            if (($w = Desk::widgets($q['plan'] ?? null)) === null) return $bad;
+            Desk::edit($dir, fn (array $x) => ['widgets' => $w] + $x);
+            return $done('');
         }
         if ($do === 'notice' || $do === 'notice-del') {
             $id = $q['id'] ?? null;

@@ -1,0 +1,14 @@
+/* 친구 이름 옆 디데이. 멀면 회색, 일주일 안이면 테두리, 오늘이면 검정 */
+.fd { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); font-size: .75rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.fd svg { flex: none; width: 13px; height: 13px; }
+.fd.is-soon { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); }
+.fd.is-today { background: var(--ink); color: var(--surface); }
+.talk-row__t b.fd-name { display: flex; align-items: center; gap: 6px; } .fd-name > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 계급과 직책: 글자 크기에 맞춘 작은 그림 */
+.mks { display: inline-flex; flex: none; align-items: center; gap: 4px; } .mks.is-words { flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mk { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 4px; border-radius: 6px; background: var(--surface-2); color: var(--ink); font-size: .75rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.mk svg { flex: none; width: 14px; height: 14px; } .mk .mk-rank { width: 24px; height: 22px; }
+.mk.mk-r { min-width: 0; padding: 0; background: none; } .is-words .mk.mk-r { padding: 0 10px 0 6px; background: var(--surface); } .mk.mk-agent { padding: 0 7px 0 5px; background: var(--ink); color: var(--surface); }
+.is-words .mk { height: 28px; padding: 0 10px; border-radius: 14px; font-size: .8125rem; text-shadow: none; }
+.mk-help summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; } .mk-help ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; } .mk-help li { display: flex; align-items: center; gap: 8px; font-size: .875rem; } .mk-help li:nth-child(-n+5) { grid-column: 1 / -1; }
+.mk-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; border-bottom: 1px solid var(--line); cursor: pointer; } .mk-row > span { display: grid; gap: 2px; min-width: 0; } .mk-row b { font-weight: 600; } .mk-row small { color: var(--ink-2); font-size: .8125rem; line-height: 1.45; }

@@ -30,7 +30,7 @@ $ip = 0; $run = function (string $do, array $q = [], string $who = 'boss', array
 (new Admins($cfg, $http))->setOwner('boss', $now); $run('add', ['user' => $id('minsu')]);
 $plan = ['ai' => true, 'review' => false, 'fee' => [], 'words' => []];
 
-foreach (['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square'] as $d) $check($run($d, $plan, 'jiyu')[0] === 403, "보통 회원은 $d 못 함");
+foreach (['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'widgets'] as $d) $check($run($d, $plan, 'jiyu')[0] === 403, "보통 회원은 $d 못 함");
 $r = $run('status', [], 'minsu')[1];
 $check($r['week'] === [0, 0, 0, 0, 0, 1, 1] && $r['today'] === 2 && $r['aiToday'] === 4, '최근 7일 가입, 오늘 쓴 사람, 오늘 AI 사용');
 $check($r['reports'][0]['state'] === 'open' && $run('report', ['key' => $r['reports'][0]['key'], 'state' => 'hold'], 'minsu')[0] === 200 && $run('status')[1]['reports'][0]['state'] === 'hold', '신고를 보류로 바꾸고 남김');
@@ -50,7 +50,7 @@ $check($run('notice', ['title' => '점검 안내', 'body' => "첫 줄\n둘째\x0
 foreach ([['title' => '', 'body' => 'x', 'to' => 'all'], ['title' => str_repeat('가', 61), 'body' => 'x', 'to' => 'all'], ['title' => 'x', 'body' => str_repeat('가', 601), 'to' => 'all'], ['title' => 'x', 'body' => 'x', 'to' => 'me'], ['title' => '  ', 'body' => 'x', 'to' => 'all']] as $q) $check($run('notice', $q)[0] === 422, '틀린 공지 거절');
 $check($run('notice', ['title' => str_repeat('가', 60), 'body' => str_repeat('가', 600), 'to' => 'all'])[0] === 200, '가장 긴 공지');
 $open = json_decode(json_encode(Desk::open($dir)), true);
-$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'talkOnly', 'square', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
+$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'talkOnly', 'square', 'widgets', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
 $news = $run('notice', ['title' => '새 기능', 'body' => '본문', 'to' => 'all', 'kind' => 'news', 'img' => 'mxc://talk.test/abc_1', 'link' => '#/me']); $first = Desk::open($dir)['notices'][0];
 $check($news === [200, ['id' => $first['id']]] && $first['img'] === 'mxc://talk.test/abc_1' && $first['link'] === '#/me' && $first['kind'] === 'news', '업데이트 소식: 그림과 이어질 곳');
 foreach ([['img' => 'https://evil.test/a.png'], ['link' => 'javascript:alert(1)'], ['link' => 'http://a.test/'], ['link' => 'https://a.test@evil/'], ['kind' => 'x'], ['kind' => 'ad', 'to' => 'shop']] as $q) $check($run('notice', $q + ['title' => 'x', 'body' => 'x', 'to' => 'all'])[0] === 422, '틀린 소식 거절');
@@ -69,6 +69,8 @@ $told = []; $check($push($ad, $now + 10 * 3600)[1]['code'] === 'NIGHT' && $told 
 $check(!str_contains(json_encode(Desk::open($dir)), 'pushed'), '보낸 기록은 밖에 보이지 않음');
 $run('notice-del', ['id' => $ad]); $run('notice-del', ['id' => $news[1]['id']]);
 $check($run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 200 && $run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 404 && count(Desk::open($dir)['notices']) === 2, '공지 지우기');
+$check($run('widgets', ['plan' => ['home' => ['clock', 'weather', 'clock'], 'off' => ['ad']]])[0] === 200 && (array) Desk::open($dir)['widgets'] === ['home' => ['clock', 'weather'], 'friends' => [], 'me' => [], 'off' => ['ad']], '위젯: 관리자가 정한 차례를 누구나 봄');
+foreach ([null, ['home' => 'clock'], ['home' => ['<b>']], ['home' => array_fill(0, 41, 'clock')], ['home' => ['x' => 'clock']]] as $w) $check($run('widgets', ['plan' => $w])[0] === 422, '위젯: 틀린 값 거절');
 $check($run('square', ['room' => 'not a room'])[0] === 422 && Desk::open($dir)['square'] === '', '공개 게시판: 틀린 방 id는 받지 않음');
 $check($run('square', ['room' => "!abc:kkakkabatalk.com\n"])[0] === 422, '공개 게시판: 줄바꿈 붙은 방 id도 받지 않음');
 $check($run('square', ['room' => '!abcDEF123:kkakkabatalk.com'])[0] === 200 && Desk::open($dir)['square'] === '!abcDEF123:kkakkabatalk.com', '공개 게시판: 관리자가 알린 방을 누구나 봄');

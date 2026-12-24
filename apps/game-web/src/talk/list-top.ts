@@ -3,6 +3,7 @@ import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { friendsOf } from './friends.ts';
 import { toggleBookmark, BOOKMARKS } from './kit/extras.ts';
+import { openMarks as openNameMarks } from './marks.ts';
 import { markedUnread } from './list-settings.ts';
 import { isChat, type MatrixClient } from './matrix.ts';
 import { menuRow } from './menu-ui.ts';
@@ -15,7 +16,7 @@ const MAX = 20; // 한 번에 보낼 수 있는 친구 수: 광고 뿌리기를 
 export function openTop(c: MatrixClient) {
   const go = (to: string) => async () => { m.close(); location.hash = to; }, then = (f: () => void) => async () => { m.close(); f(); };
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '채팅 메뉴'), menuRow('새 단톡방', then(() => openNewChat(c, true))), menuRow('여러 명에게 보내기', then(() => openMany(c))), menuRow('책갈피한 메시지', then(() => openMarks(c))),
-    menuRow('모두 읽음', async () => { await readAll(c); m.close(); }), menuRow('일정', go('#/calendar')), menuRow('로그인한 기기', go('#/security')), menuRow('설정', go('#/settings'))), { label: '채팅 메뉴' });
+    menuRow('모두 읽음', async () => { await readAll(c); m.close(); }), menuRow('일정', go('#/calendar')), menuRow('기념일', go('#/anniv')), menuRow('이름 옆 표시', then(() => openNameMarks(c))), menuRow('로그인한 기기', go('#/security')), menuRow('설정', go('#/settings'))), { label: '채팅 메뉴' });
 }
 export async function readAll(c: MatrixClient) {
   const list = [...c.rooms.values()].filter((x) => isChat(x) && !x.invite && (x.unread || markedUnread(x))), done = await Promise.allSettled(list.map((x) => c.read(x, !!strangerOf(c, x))));

@@ -6,7 +6,8 @@ import { readRich, renderRich, RICH } from '../ui/rich.ts';
 import { guardLink } from '../talk/guard/link-ui.ts';
 import { readNotice } from '../talk/app/club3.ts';
 import { openModal } from '../ui/modal.ts';
-import { avatar, time, txnId, dataUrl } from '../talk/session.ts';
+import { avatar, client, time, txnId, dataUrl } from '../talk/session.ts';
+import { markRow } from '../talk/marks.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { relOf, bodyOf, type TEvent } from '../talk/kit/event.ts';
@@ -28,7 +29,7 @@ export async function feel(c: MatrixClient, r: Room, id: string, key: string, mi
 export const nameOf = (r: Room, user: string) => str(r.members[user]?.name, 80) || user.slice(1).split(':')[0]!;
 export const who = (r: Room, user: string, ...sub: (Node | string | null)[]) => h('span', { class: 'pc-who' },
   h('button', { type: 'button', class: 'pc-who__face', 'aria-label': tr('{0} 프로필 보기').replace('{0}', nameOf(r, user)), onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); openWho(r, user); } }, avatar(nameOf(r, user), r.members[user]?.avatar, user)),
-  h('span', {}, h('b', {}, raw(nameOf(r, user))), h('small', {}, ...sub)));
+  h('span', {}, h('b', { class: 'fd-name' }, h('span', {}, raw(nameOf(r, user))), client && markRow(client, user)), h('small', {}, ...sub)));
 /** 사진을 누르면 친구가 아니어도 그 회원의 프로필(1촌·흔적·스토리)이 열린다 */
 const openWho = (r: Room, user: string) => void Promise.all([import('../talk/people.ts'), import('../talk/session.ts')]).then(([p, s]) => { if (s.client) p.openPerson(s.client, user, nameOf(r, user), r.members[user]?.avatar); });
 

@@ -107,38 +107,22 @@ export function storesPage(): Page {
     set(el, loading(4));
     try {
       const cat = await loadStores();
-      const types = [...new Set(cat.stores.map((s) => s.type))];
-      const secId = (t: string) => `type-${types.indexOf(t)}`;
-      const bar = chipBar(types.map((t) => ({ id: secId(t), label: t, count: cat.stores.filter((s) => s.type === t).length })), '업종 바로 가기');
-      const search = h('input', { class: 'inp store-search', type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off' });
+      const types = [...new Set(cat.stores.map((s) => s.type))]; let type = '';
+      const bar = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '업종 고르기' }), search = h('input', { class: 'inp store-search', type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off' });
       const status = h('p', { class: 'muted', role: 'status', hidden: true });
-      const sections = types.map((t) => {
-        const matches = cat.stores.filter((s) => s.type === t).map((s) => ({ store: s, link: h('a', { class: 'lot', href: `#/store/${s.id}` },
-          productArt(s.items[0]!, s.hue, 'thumb thumb--art'),
-          h('div', {}, h('p', { class: 'lot__name' }, s.name), h('p', { class: 'lot__price' }, `메뉴 ${s.items.length}개`)),
-          h('span', { class: 'btn btn--ghost', 'aria-hidden': 'true' }, '보기')) }));
-        return { matches, section: h('section', { class: 'sheet', id: secId(t), 'aria-label': t }, h('div', { class: 'sheet__head' }, h('h2', {}, t)), ...matches.map((m) => m.link)) };
-      });
-      search.addEventListener('input', () => {
+      const cards = cat.stores.map((s) => ({ s, el: h('a', { class: 'shop-tile', href: `#/store/${s.id}` }, productArt(s.items[0]!, s.hue, 'thumb thumb--art'), h('b', {}, s.name), h('small', {}, s.type, ' · ', `메뉴 ${s.items.length}개`)) }));
+      const sift = () => {
         const q = search.value.trim().toLocaleLowerCase('ko'); let count = 0;
-        for (const group of sections) {
-          let groupCount = 0;
-          for (const { store, link } of group.matches) {
-            const found = !q || [store.name, store.type, ...store.items.map((item) => item.name)].some((v) => v.toLocaleLowerCase('ko').includes(q));
-            link.hidden = !found; if (found) { groupCount++; count++; }
-          }
-          group.section.hidden = groupCount === 0;
-        }
-        bar.el.hidden = !!q; status.hidden = !q; status.textContent = tr(count ? `매장 ${count}곳을 찾았어요.` : '찾는 매장이 없어요.');
-      });
+        for (const { s, el: x } of cards) { x.hidden = !((!type || s.type === type) && (!q || [s.name, s.type, ...s.items.map((item) => item.name)].some((v) => v.toLocaleLowerCase('ko').includes(q)))); if (!x.hidden) count++; }
+        status.hidden = !q && !!count; status.textContent = tr(count ? `매장 ${count}곳을 찾았어요.` : '찾는 매장이 없어요.');
+      };
+      const pills = () => set(bar, ...['', ...types].map((t) => h('button', { type: 'button', 'aria-pressed': String(t === type), onclick: () => { type = t; pills(); sift(); } }, t || '전체'))); pills();
+      search.addEventListener('input', sift);
       const asked = (new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '').slice(0, 40); // 쇼핑 첫 화면 찾기 칸에서 온 말
       if (asked) { search.value = asked; search.dispatchEvent(new Event('input')); }
       const ai = h('div', {});
       if (TALK && featureOn('assistant')) void import('../talk/finder.ts').then((x) => { const f = x.finder(cat.stores); if (f) ai.append(f); });
-      set(el, ai, search, status, bar.el,
-        ...sections.map((group) => group.section),
-        h('p', { class: 'notice' }, cat.notice));
-      bar.watch(); page.dispose = bar.dispose;
+      set(el, ai, search, bar, status, h('div', { class: 'shop-tiles' }, ...cards.map((x) => x.el)), h('p', { class: 'notice' }, cat.notice));
     } catch { set(el, retryView(load)); }
   }
   void load();

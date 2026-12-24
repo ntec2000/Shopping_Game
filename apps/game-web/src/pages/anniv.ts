@@ -9,15 +9,18 @@ import type { MatrixClient } from '../talk/matrix.ts';
 import { ANNIV, dayCount, KINDS, putAnniv, readAnnivs, upcoming, type Anniv, type AnnivKind, type Design } from '../talk/app/anniv.ts';
 import { friendDays, loadFriends } from '../talk/anniv-watch.ts';
 import { celebrate, writeCard } from '../talk/cheer.ts';
+import { friendsOf } from '../talk/friends.ts';
 
 const ART: Record<AnnivKind, Design> = { couple: 'heart', wedding: 'ring', baby: 'baby', birthday: 'cake', join: 'trophy', club: 'balloon', home: 'clover', friend: 'flower', memorial: 'candle', etc: 'star' };
 const two = (n: number) => String(n).padStart(2, '0');
 function edit(c: MatrixClient, old?: Anniv) {
   const title = h('input', { class: 'inp', maxlength: 40, value: old?.title ?? '', placeholder: '이름 (예: 우리 처음 만난 날)', 'aria-label': '이름' }), pick = datePick('날짜', old ? `${old.y}-${two(old.m)}-${two(old.d)}` : '', '1900-01-01', '2200-12-31'), date = pick.el;
   const kind = h('select', { class: 'inp', 'aria-label': '종류' }, ...Object.entries(KINDS).map(([k, v]) => h('option', { value: k }, v))); kind.value = old?.kind ?? 'couple';
+  const people = Object.entries(friendsOf(c).friends).filter(([, f]) => !f.hidden).map(([id, f]) => [id, f.name || [...c.rooms.values()].find((r) => r.members[id])?.members[id]?.name || id.slice(1).split(':')[0]!] as const).sort((a, b) => a[1].localeCompare(b[1], 'ko'));
+  const who = h('select', { class: 'inp', 'aria-label': '누구의 날인가요?' }, h('option', { value: '' }, '친구 고르기 (선택)'), ...people.map(([id, n]) => h('option', { value: id }, raw(n)))); who.value = people.some(([id]) => id === old?.who) ? old!.who! : '';
   const mine = () => readAnnivs(c.account.get(ANNIV)?.items);
-  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, old ? '기념일 고치기' : '기념일 만들기'), kind, title, date, h('p', { class: 'muted' }, '나만 볼 수 있어요. 일주일 전, 하루 전, 그날 알려 드려요.'),
-    acts(actBtn('저장', 'btn--block', async () => { if (!pick.value()) throw new Error('날짜를 골라 주세요.'); const [y, mo, d] = pick.value().split('-').map(Number); await c.setAccount(ANNIV, { items: putAnniv(mine(), { id: old?.id ?? crypto.randomUUID(), title: title.value, kind: kind.value, y, m: mo, d }) }); m.close(); toast('기념일을 저장했어요.'); }),
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, old ? '기념일 고치기' : '기념일 만들기'), kind, title, date, people.length ? who : null, h('p', { class: 'muted' }, '나만 볼 수 있어요. 일주일 전, 하루 전, 그날 알려 드려요. 친구를 고르면 친구 이름 옆에 디데이가 보여요.'),
+    acts(actBtn('저장', 'btn--block', async () => { if (!pick.value()) throw new Error('날짜를 골라 주세요.'); const [y, mo, d] = pick.value().split('-').map(Number); await c.setAccount(ANNIV, { items: putAnniv(mine(), { id: old?.id ?? crypto.randomUUID(), title: title.value, kind: kind.value, y, m: mo, d, ...(who.value && { who: who.value }) }) }); m.close(); toast('기념일을 저장했어요.'); }),
     old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ANNIV, { items: mine().filter((x) => x.id !== old.id) }); m.close(); }) : null)), { label: '기념일' });
 }
 export function annivPage(): Page {
