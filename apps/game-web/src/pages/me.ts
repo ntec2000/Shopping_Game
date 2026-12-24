@@ -7,7 +7,7 @@ import { featureOn, loadFeatures, routeOn, talkOnly } from '../ui/features.ts';
 import { installed, openInstall } from '../ui/install.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
-import { icBag, icBell, icGift, icPlay, icQrCode, icSearch, icSlip, icStore, icUser } from '../ui/icons.ts';
+import { icBag, icBell, icGear, icGift, icPlay, icQrCode, icSearch, icSlip, icStore, icUser } from '../ui/icons.ts';
 import '../talk/settings.css';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
@@ -57,7 +57,7 @@ export function mePage(): Page {
       h('div', { class: 'd-sheet d-rows' }, h('a', { class: 'd-row', href: '#/perks' }, icGift(), h('span', {}, h('b', {}, '리워드·교환'), h('small', { class: 'num' }, sum ? sum.coupons ? `포인트 ${fmtPoint(sum.points)} · 게임 아이템 할인권 ${fmtNum(sum.coupons)}장` : `내 포인트 ${fmtPoint(sum.points)}` : '포인트 모으고 보내기')), raw('›')), h('a', { class: 'd-row', href: '#/gifts' }, icBag(), h('span', {}, h('b', {}, '보낸·받은 선물함'), h('small', {}, home?.giftsWaiting ? `기다리는 선물이 ${home.giftsWaiting}개 있어요` : '친구가 보낸 선물과 내가 보낸 선물')), raw('›'))),
       h('label', { class: 'd-sheet set-flip' }, h('span', {}, h('b', {}, '사장님(제휴점) 모드'), h('small', {}, x.owner ? '켜면 판매자센터가 열려요. 오늘의 타임특가를 직접 톡으로 보내요.' : '켜면 내 가게를 열고 오늘의 타임특가를 직접 톡으로 보낼 수 있어요.')), owner),
       h('nav', { class: 'd-kpi d-kpi--4', 'aria-label': '내 요약' }, go('#/history', sum ? fmtNum(sum.points) : '…', '포인트'), go('#/wallet', sum ? fmtNum(coupons.length) : '…', '보유 쿠폰'), go('#/shops', fmtNum(x.fans), '단골가게'), go('#/bookings', fmtNum(Math.max(x.saved, home?.savedMonth ?? 0)), '이번 달 절약')), ...(sum ? [couponBox(sum, coupons)] : []),
-      h('section', { class: 'd-sheet d-rows' }, h('h2', {}, '앱 설정 요약'), row('#/settings', icBell, '알림', '새 메시지, 특가, 주문 알림', 'Notification' in window && Notification.permission === 'granted' ? '받는 중' : '꺼짐'), row('#/my-info', icUser, '전화번호 보호', '가게와 다른 회원에게 보이지 않아요', '켜짐'), row('#/fraud', icUser, '내 신고', '사기 신고 진행 상태와 해명', ''), row('#/shops', icStore, '위치', '동네 특가 기준', town() ? raw(town()) : '고르기'), row('#/pay', icSlip, '결제수단', '결제사와 계약한 뒤 열려요', '준비 중'), row('#/interests', icPlay, '맞춤 광고', '관심사와 광고 받기', '고르기'))];
+      h('section', { class: 'd-sheet d-rows' }, h('h2', {}, '앱 설정 요약'), row('#/theme', icGear, '테마와 색', '어두운 화면, 색과 모양 바꾸기', '고르기'), row('#/settings', icBell, '알림', '새 메시지, 특가, 주문 알림', 'Notification' in window && Notification.permission === 'granted' ? '받는 중' : '꺼짐'), row('#/my-info', icUser, '전화번호 보호', '가게와 다른 회원에게 보이지 않아요', '켜짐'), row('#/fraud', icUser, '내 신고', '사기 신고 진행 상태와 해명', ''), row('#/shops', icStore, '위치', '동네 특가 기준', town() ? raw(town()) : '고르기'), row('#/pay', icSlip, '결제수단', '결제사와 계약한 뒤 열려요', '준비 중'), row('#/interests', icPlay, '맞춤 광고', '관심사와 광고 받기', '고르기'))];
   };
   const quick = () => h('section', { class: 'sheet inv-quick' }, acts(installed() ? null : h('button', { class: 'btn btn--block', type: 'button', onclick: () => void openInstall() }, '바탕화면에 아이콘 만들기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/join' }, '초대 코드 넣기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/help' }, '불편한 점 알리기')));
   /** 톡 앱: 포인트 띠와 아이콘 10개 */

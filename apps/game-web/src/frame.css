@@ -2,7 +2,7 @@
    탭 화면은 큰 제목 + 오른쪽 아이콘 + 둥근 탭. 선택된 것은 검정, 라임은 눌러야 할 곳과 포인트 띠에만 쓴다. */
 .k { --red: #d42a2e; }
 .k .main > *, .k .main > * > *, .k .main > * > * > section { animation: none; } /* 새 소식이 올 때마다 화면이 흐려졌다 나타나지 않게 */
-.k:is([data-tab=friends], [data-tab=talk], [data-tab=story], [data-tab=club], [data-tab=shop]) { --bg: var(--theme-bg, #fff); --surface-2: #f2f2ef; background: var(--bg); }
+.k:is([data-tab=friends], [data-tab=talk], [data-tab=story], [data-tab=club], [data-tab=shop]) { --bg: var(--theme-bg, #fff); --surface-2: var(--t-surface-2, #f2f2ef); background: var(--bg); }
 .tabhead { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; background: var(--bg); }
 .tabhead__row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .tabhead__t { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; }
@@ -21,7 +21,7 @@
 
 /* 아래 막대: 둥근 알약 모양이지만 제자리를 따로 차지해 화면을 가리지 않는다 */
 @media (max-width: 1023px) {
-  .k .tabbar { width: auto; align-self: stretch; margin: 4px 10px max(8px, env(safe-area-inset-bottom)); padding: 4px; border: 1px solid #e2e2de; border-radius: 32px; background: #fff; box-shadow: 0 2px 12px rgb(0 0 0 / .07); }
+  .k .tabbar { width: auto; align-self: stretch; margin: 4px 10px max(8px, env(safe-area-inset-bottom)); padding: 4px; border: 1px solid #e2e2de; border-radius: 32px; background: var(--surface); box-shadow: 0 2px 12px rgb(0 0 0 / .07); }
   .k .tabbar a { min-height: 50px; gap: 1px; border-radius: 28px; color: #6b6b73; font-size: .6875rem; font-weight: 700; }
   .k .tabbar a[aria-current=page] { background: #efefec; color: #121214; }
   .k .tabbar a[aria-current=page]::before { content: none; }
@@ -30,7 +30,7 @@
 
 /* 광고 한 장 */
 .k-ad { margin: 6px 0 10px; } .k-ad:empty { display: none; }
-.k-adc { position: relative; display: grid; gap: 2px; min-height: 92px; align-content: center; padding: 14px 100px 14px 18px; border-radius: 16px; background: #f1f2ee; color: var(--ink); text-decoration: none; }
+.k-adc { position: relative; display: grid; gap: 2px; min-height: 92px; align-content: center; padding: 14px 100px 14px 18px; border-radius: 16px; background: var(--t-surface-2, #f1f2ee); color: var(--ink); text-decoration: none; }
 .k[data-tab=me] .k-adc { background: var(--surface); }
 .k-adc__label { position: absolute; z-index: 1; top: 8px; inset-inline-end: 10px; padding: 1px 5px; border-radius: 5px; background: var(--surface); color: var(--ink-3); font-size: .6875rem; font-weight: 700; }
 .k-adc__t { font-size: 1rem; line-height: 1.35; } .k-adc__s { color: var(--ink-3); font-size: .8125rem; } .k-adc__cta { display: none; }

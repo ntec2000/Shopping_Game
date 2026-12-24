@@ -402,7 +402,7 @@ body { background: var(--bg); color: var(--ink); }
 .wallet .btn--line, .wallet__actions .btn--line { color: var(--on-lime) !important; border-color: var(--on-lime); background: transparent; }
 .ft-fun { background: var(--surface-2); color: var(--ink); }
 .adclock { margin: 6px 4px 0; font-size: .875rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px; }
-.adclock b { color: var(--ink); font-weight: 700; } .adclock.is-live b:last-child { color: #e5352b; }
+.adclock b { color: var(--ink); font-weight: 700; } .adclock.is-live b:last-child { color: var(--live, #d02a21); }
 .gx-reel__p { display: grid; justify-items: center; gap: 2px; width: 100%; }
 .gx-reel__p img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
 .gx-reel__p small { font-size: .6875rem; font-weight: 700; color: #111; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

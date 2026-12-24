@@ -18,7 +18,7 @@
 .room-plus-group h3 { margin: 12px 0 4px; color: var(--ink-3); font-size: .8125rem; font-weight: 700; }
 .room-plus-group > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .room-plus .room-plus-group .btn.btn { display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 80px; padding: 8px 2px; border: 0; background: none; color: var(--ink); font-size: .8125rem; font-weight: 600; line-height: 1.25; }
-.room-plus-group .btn > span { font-size: 1.75rem; line-height: 1; }
+.room-plus-group .btn > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--surface-2); color: var(--ink); }
 @media (max-width: 340px) { .room-plus-group > div { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .talk-room li .room-plus-card { max-width: 100%; background: var(--surface); }
 .talk-room li .room-plus-card p { margin: 4px 0; padding: 0; border: 0; background: none; color: inherit; }
