@@ -1,0 +1,7 @@
+/* 관리자: 영상 광고와 포인트 기록 */
+.av-list { display: grid; margin: 0; padding: 0; list-style: none; } .av-list > li { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); } .av-row b, .av-row small { display: block; } .av-row b { font-size: 1rem; overflow-wrap: anywhere; }
+.av-two { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .av-two .btn { flex: 0 1 auto; margin: 0; }
+.av-check { display: flex; align-items: center; gap: 8px; min-height: 44px; } .av-check input { flex: none; width: 20px; height: 20px; }
+.av-edit { display: grid; gap: 16px; } .av-edit h2 { margin: 0; } .av-edit .btn { margin: 0; } .av-see { width: 100%; max-height: 40dvh; border-radius: 12px; background: black; } .av-see[hidden], .av-edit progress[hidden] { display: none; } .av-edit progress { width: 100%; accent-color: var(--ink); }
+.av-more > summary, .ap-log > summary { display: flex; align-items: center; min-height: 48px; border-top: 1px solid var(--line); font-weight: 700; cursor: pointer; }
+.ap-log ul { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; } .ap-log li { line-height: 1.6; overflow-wrap: anywhere; }

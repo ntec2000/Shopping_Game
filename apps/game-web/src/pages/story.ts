@@ -3,7 +3,7 @@ import '../club.css';
 import { maskRich } from '../talk/app/safety.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { avatar, dataUrl, message, talkPage, time, txnId, paint } from '../talk/session.ts';
+import { avatar, dataUrl, message, roomHref, talkPage, time, txnId, paint } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, publicStoryRoom, storyAlias, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -11,14 +11,16 @@ import { bodyOf, relOf, type TEvent } from '../talk/kit/event.ts';
 import { GUIDES, guideSet } from '../talk/app/community2.ts';
 import { ARTICLE, article, boardRule, readingMinutes, claps, clapContent, CLAP, HIGHLIGHT, SUBSCRIBE, canRepost, quoteNote, FOLLOW_TAGS, followTag, taggedFeed, PIN_BOARD, pinTo, type PinBoard } from '../talk/app/blog.ts';
 import { closeFriends } from '../talk/people-more.ts';
-import { blockedOf, friendsOf } from '../talk/friends.ts';
-import { readSeen, rings, SEEN, type Ring } from '../talk/story-ring.ts';
+import { addFriend } from '../talk/kit/contacts.ts';
+import { known, openFull } from '../talk/people.ts';
+import { blockedOf, friendsOf, saveFriends } from '../talk/friends.ts';
+import { pastRing, readSeen, rings, SEEN, type Ring } from '../talk/story-ring.ts';
 import { FEELS, feels } from './post-count.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
 import { filesOf } from './post-tools.ts';
-import { accountHead, type HeadHooks } from './story-head.ts';
+import { accountHead, personHead, type HeadHooks } from './story-head.ts';
 import { hitWord, OPTS, readOpts, readSaved, readWords, SAVED, toggleSaved, WORDS } from '../talk/app/story-opts.ts';
 import { icChat, icFriends, icGear, icList, icon } from '../ui/icons.ts';
 import { richEditor, RICH, styled } from '../ui/rich.ts';
@@ -122,11 +124,12 @@ function viewStories(c: MatrixClient, rs: Ring[], i: number, write: () => void) 
     like: async (id, post) => { const r = c.rooms.get(id)!, f = feels(events(r), post, me); if (!f.mine) await feel(c, r, post, FEELS[0]![0]); } }), (e: unknown) => toast(message(e), 'err'));
 }
 /** 맨 위 스토리 줄: 내 스토리, 새 글이 있는 친구(연두 테), 다 본 친구(회색 테), 오늘 글이 없는 친구(테 없음, 프로필로) */
-function storyRow(c: MatrixClient, open: Room[], write: () => void) {
+function storyRow(c: MatrixClient, open: Room[], write: () => void, here = '') {
   const me = c.session.userId, off = new Set(blockedOf(c)), home = new Map<string, Room>(); for (const r of open) if (!off.has(owner(r)) && !home.has(owner(r))) home.set(owner(r), r);
   const now = Date.now(), all = rings(open.filter((r) => home.has(owner(r))).map((r) => ({ roomId: r.id, owner: owner(r), events: events(r) })), readSeen(c.account.get(SEEN), now), now), own = all.find((x) => x.owner === me), list = all.filter((x) => x.owner !== me);
+  for (const [u, r] of home) if (u !== me && !list.some((x) => x.owner === u)) { const p = pastRing({ roomId: r.id, owner: u, events: events(r) }); if (p) list.push(p); } // 오늘 글이 없는 친구는 지난 사진과 영상
   const name = (u: string) => u === me ? tr('내 스토리') : friendsOf(c).friends[u]?.name || nameOf(home.get(u)!, u), face = (u: string) => u === me ? c.me.avatar : home.get(u)?.members[u]?.avatar;
-  const one = (r: Ring, i: number) => h('button', { type: 'button', class: r.fresh ? 'is-new' : 'is-seen', 'aria-label': tr(r.fresh ? '{0}, 새 스토리 {1}개' : '{0}, 다 본 스토리').replace('{0}', name(r.owner)).replace('{1}', String(r.fresh)), onclick: () => viewStories(c, list, i, write) }, avatar(name(r.owner), face(r.owner), r.owner), h('span', {}, raw(name(r.owner))));
+  const one = (r: Ring, i: number) => h('button', { type: 'button', class: r.fresh ? 'is-new' : 'is-seen', 'aria-current': r.owner === here ? 'true' : undefined, 'aria-label': tr(r.fresh ? '{0}, 새 스토리 {1}개' : '{0}, 다 본 스토리').replace('{0}', name(r.owner)).replace('{1}', String(r.fresh)), onclick: () => viewStories(c, list, i, write) }, avatar(name(r.owner), face(r.owner), r.owner), h('span', {}, raw(name(r.owner))));
   return h('nav', { class: 'bd-people', 'aria-label': '친구 스토리' },
     h('button', { type: 'button', class: own ? 'is-seen' : 'is-add', 'aria-label': own ? '내 스토리 보기' : '내 스토리에 올리기', onclick: () => { if (own) viewStories(c, [own], 0, write); else write(); } }, avatar(c.me.name, c.me.avatar, me), own ? null : h('i', { 'aria-hidden': 'true' }, '+'), h('span', {}, '내 스토리')),
     ...list.map(one), ...[...home].filter(([u]) => u !== me && !list.some((x) => x.owner === u)).map(([u, r]) => h('a', { href: href('story', r.id) }, avatar(name(u), face(u), u), h('span', {}, raw(name(u))))));
@@ -152,16 +155,22 @@ export function storyPage(where?: string, eventId?: string) {
   shelf = '';
   const key = where ?? '', more = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) (xs[0]!.target as HTMLButtonElement).click(); }, { rootMargin: '400px' }); // 끝까지 내리면 저절로 더
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
-  const page = talkPage('마이 스토리', (c) => {
+  const page = talkPage(where?.startsWith('@') ? '프로필' : '마이 스토리', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
-    const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), id = where === 'me' ? mine?.id : where, current = id ? rooms.filter((r) => r.id === id) : rooms;
+    const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), who = where?.startsWith('@') ? where : '', id = where === 'me' ? mine?.id : who ? (rooms.find((r) => !r.invite && owner(r) === who && isPublic(r)) ?? rooms.find((r) => !r.invite && owner(r) === who))?.id : where, current = id ? rooms.filter((r) => r.id === id) : rooms;
+    const add = () => { if (mine) compose(c, mine, sec); else void startStory(c).catch((e: unknown) => toast(message(e), 'err')); }, lane = (here = '') => storyRow(c, rooms.filter((r) => !r.invite), add, here);
+    if (who && !id) { // 스토리를 아직 안 읽어 온 사람은 들어가 보고, 없으면 같은 모양의 프로필만
+      if (!tried.has(who)) { tried.add(who); void c.join(storyAlias(who)).then(() => paint(), () => {}); }
+      const p = whoIs(c, who); root.append(lane(who), personHead(c, { user: who, ...p }, otherActs(c, who, p.name, '', undefined))); return [root];
+    }
+    if ((id || where === 'me') && !eventId) { if (!joining) { joining = true; void joinFriends(c); } root.append(lane(current[0] ? owner(current[0]) : me)); }
     if (where === 'me' && !mine) { root.append(h('section', { class: 'club-panel ac-none' }, avatar(c.me.name, c.me.avatar, me), h('h2', {}, raw(c.me.name)), h('p', {}, '사진과 글을 올리면 여기에 내 화면이 만들어져요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--primary'), action('프로필 편집', async () => (await import('../talk/profile-home.ts')).editHome(c)))); return [root]; }
     if (id && !current.length) { root.append(h('p', {}, '초대를 받지 않았거나 열 수 없는 스토리예요.'), link('마이 스토리', '#/story')); return [root]; }
     for (const r of current) if (r.invite) root.append(panel(h('b', {}, raw(str(r.members[owner(r)]?.name, 80) || str(r.title, 80))), h('p', {}, '스토리에 초대했어요'), inviteButton(c, r)));
     const open = current.filter((r) => !r.invite), one = id ? open[0] : undefined;
     if (one) { root.append(...profile(c, one)); if (owner(one) !== me) { seen('story', owner(one), 'view'); if (eventId) seen('story', owner(one), 'read', eventId); } }
     else if (!id) {
-      if (open.length || friends(c).length) root.append(storyRow(c, open, () => { if (mine) compose(c, mine, sec); else void startStory(c).catch((e: unknown) => toast(message(e), 'err')); }));
+      if (open.length || friends(c).length) root.append(storyRow(c, open, add));
       if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void import('../talk/people.ts').then((x) => x.sweepBlocked(c)); } }
       else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--sm')));
       if (!joining) { joining = true; void joinFriends(c); }
@@ -324,24 +333,42 @@ function blogItem(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], i
   return h('a', { class: 'bl-item', href: href('story', r.id, it.id) }, h('small', { class: 'bl-date' }, time(it.ts)), it.photos[0] ? h('span', { class: 'bl-cover' }, img) : null,
     h('h3', {}, raw(title || body.slice(0, 60))), title ? h('p', {}, raw(body.slice(0, 300))) : null, h('small', { class: 'bl-count' }, owner(r) !== c.session.userId && readOpts(stateOf(r, OPTS)).hideLikes ? `댓글 ${commentsOf(evs, it.id).length}` : `♥ ${claps(evs, it.id).total} · 댓글 ${commentsOf(evs, it.id).length}`));
 }
+/** 방명록으로 간다. 친구가 아니어도 주인이 '회원 누구나'로 열어 두었으면 들어가서 남긴다 */
+async function leaveTrace(c: MatrixClient, guestId: string) {
+  if (!roomId(guestId)) throw new KitError('ownerOnly', '아직 방명록을 열지 않은 회원이에요. 1:1 채팅으로 인사해 보세요.');
+  const g = c.rooms.get(guestId);
+  if (!g || g.invite || g.members[c.session.userId]?.membership !== 'join') { try { await c.join(guestId); } catch { throw new KitError('ownerOnly', '주인이 초대한 사람만 방명록을 남길 수 있어요.'); } }
+  location.hash = href('board', guestId);
+}
+let opening = false;
+async function openGuestbook(c: MatrixClient, r: Room) {
+  const ask = guestbookRoom(c.session.userId, []), id = await c.create({ ...ask, initial_state: [...ask.initial_state, kindState('guestbook')] }); await c.setState(r.id, 'com.kkakkabatalk.guestbook', { roomId: id });
+}
+/** 아는 이름과 사진: 친구에 적은 이름, 같은 방에서 본 것, 사진을 누른 자리에서 알던 것 */
+function whoIs(c: MatrixClient, id: string): { name: string; face?: string } {
+  const m = [...c.rooms.values()].map((r) => r.members[id]).find((x) => x?.name), k = known.get(id);
+  return { name: friendsOf(c).friends[id]?.name || k?.name || m?.name || id.slice(1).split(':')[0]!, face: k?.face ?? m?.avatar };
+}
+/** 남의 화면 단추 넷 */
+function otherActs(c: MatrixClient, user: string, name: string, guestId: string, chon: HTMLElement | undefined): HTMLElement[] {
+  const near = !!record(c.account.get('com.kkakkabatalk.chon_people')?.people)[user];
+  return [chon ?? (near ? h('a', { class: 'btn btn--ghost', href: '#/story', onclick: () => { feedView = 'list'; } }, '✓ 1촌') : action('1촌 신청', async () => askSheet(c, user, name), 'btn--primary')), action('방명록 남기기', () => leaveTrace(c, guestId)),
+    action('1:1 채팅', async () => { location.hash = roomHref(await c.openDm(user)); }),
+    friendsOf(c).friends[user] ? action('꾸민 프로필', async () => openFull(c, user, name, whoIs(c, user).face)) : action('친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), user, Date.now())); toast('친구로 추가했어요'); })];
+}
 /** 한 사람의 스토리 위쪽: 표지, 함께 보는 친구, 방명록·구독·초대 */
 function profile(c: MatrixClient, r: Room): HTMLElement[] {
   const me = c.session.userId, user = owner(r), own = user === me, name = nameOf(r, user), guestId = str(stateOf(r, 'com.kkakkabatalk.guestbook').roomId, 401);
   const on = !!record(c.account.get(SUBSCRIBE)?.blogs)[r.id], readers = Object.values(r.members).filter((m) => m.membership === 'join').length - 1, extra: HTMLElement[] = [], more: HeadHooks['more'][number][] = [];
   const secret = () => [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x));
-  const trace = async () => { // 친구가 아니어도: 주인이 '전체'로 열어 두었으면 들어가서 남긴다
-    const g0 = c.rooms.get(guestId);
-    if (!g0 || g0.invite || g0.members[me]?.membership !== 'join') { try { await c.join(guestId); } catch { throw new KitError('ownerOnly', '주인이 초대한 사람만 흔적을 남길 수 있어요.'); } }
-    location.hash = href('board', guestId);
-  };
+  const trace = () => leaveTrace(c, guestId);
   if (!own) {
-    extra.push(on ? action('✓ 1촌', async () => confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; delete blogs[r.id]; await c.setAccount(SUBSCRIBE, { blogs }); })) : action('1촌 신청', async () => askSheet(c, user, name), 'btn--primary'));
-    if (roomId(guestId)) extra.push(action('흔적 남기기', trace));
+    extra.push(...otherActs(c, user, name, guestId, on ? action('✓ 1촌', async () => confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; delete blogs[r.id]; await c.setAccount(SUBSCRIBE, { blogs }); })) : action('1촌 신청', async () => askSheet(c, user, name), 'btn--primary')));
   } else {
+    if (!roomId(guestId) && isPublic(r) && !opening) { opening = true; void openGuestbook(c, r).catch(() => {}); } // 방명록은 처음부터 열어 둔다. 주인이 '흔적 받기 설정'에서 바꾸거나 끈다
     if (roomId(guestId)) more.push(['받은 흔적 보기', trace, icChat]);
     else more.push(['흔적 남기기 열기', async () => {
-      const peers = Object.keys(r.members).filter((u) => u !== me && /^(join|invite)$/.test(r.members[u]!.membership));
-      const g = await c.create({ ...guestbookRoom(me, peers), initial_state: [kindState('guestbook')] }); await c.setState(r.id, 'com.kkakkabatalk.guestbook', { roomId: g }); toast('바꿨어요.');
+      await openGuestbook(c, r); toast('바꿨어요.');
     }, icChat]);
     more.push(['친구 초대', () => {
       const checks = friends(c).filter((u) => r.members[u]?.membership !== 'join').map((u) => ({ user: u, input: h('input', { type: 'checkbox', 'aria-label': `${u} 초대` }) }));
@@ -361,8 +388,8 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
   }
   const g = roomId(guestId) ? c.rooms.get(guestId) : undefined, traces = g && !g.invite ? events(g).filter((e) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type).slice(-3).reverse() : [];
   const recent = traces.length ? h('section', { class: 'tr-recent', 'aria-label': '최근 흔적' }, h('div', { class: 'tr-h' }, h('h3', {}, '최근 흔적'), h('a', { href: href('board', guestId) }, '모두 보기')), h('ul', {}, ...traces.map((e) => h('li', {}, h('b', {}, raw(nameOf(g!, e.sender))), h('span', {}, raw(bodyOf(e).replace(/\s+/g, ' ').slice(0, 60))))))) : null;
-  const now = Date.now(), ring = rings([{ roomId: r.id, owner: user, events: events(r) }], readSeen(c.account.get(SEEN), now), now)[0];
-  const write = () => compose(c, r, secret()), face = () => { if (ring) viewStories(c, [ring], 0, write); else if (own) void import('./talk.ts').then((x) => x.openProfile(c)); else void import('../talk/people.ts').then((x) => x.openPerson(c, user, name, r.members[user]?.avatar)); };
+  const now = Date.now(), mineAll = { roomId: r.id, owner: user, events: events(r) }, ring = rings([mineAll], readSeen(c.account.get(SEEN), now), now)[0], past = ring ?? pastRing(mineAll);
+  const write = () => compose(c, r, secret()), face = () => { if (past) viewStories(c, [past], 0, write); else if (own) void import('./talk.ts').then((x) => x.openProfile(c)); else void import('../talk/people.ts').then((x) => x.openFull(c, user, name, r.members[user]?.avatar)); };
   const shelfGo = (x: typeof shelf) => () => { shelf = x; feedView = 'all'; location.hash = '#/story'; };
   return [accountHead(c, r, { user, own, name, face: own ? c.me.avatar : r.members[user]?.avatar, readers, fresh: !!ring?.fresh, today: !!ring }, { write, video: () => uploadVideo(c, () => toast('영상을 올렸어요.')), face, extra, more, chon: () => { feedView = 'list'; location.hash = '#/story'; }, saved: shelfGo('saved'), boards: shelfGo('pins') }), ...(recent ? [recent] : [])];
 }

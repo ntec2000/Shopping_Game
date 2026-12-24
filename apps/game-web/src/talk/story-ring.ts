@@ -24,5 +24,10 @@ export function rings(rooms: readonly { roomId: string; owner: string; events: r
   return [...by].map(([owner, items]) => ({ owner, slides: items.flatMap((item) => slidesOf(item, raw.get(item.id))), fresh: items.filter((x) => x.ts > (seen[owner] ?? 0)).length }))
     .sort((a, b) => Number(b.fresh > 0) - Number(a.fresh > 0) || b.slides.at(-1)!.item.ts - a.slides.at(-1)!.item.ts);
 }
+/** 오늘 글이 없는 사람: 지난 사진과 영상을 새것부터 열 장. 다 본 것으로 친다 */
+export function pastRing(room: { roomId: string; owner: string; events: readonly TEvent[] }): Ring | null {
+  const raw = new Map(room.events.map((e) => [e.event_id, e.content] as const)), slides = feed([room], 60).filter((x) => x.sender === room.owner).sort((a, b) => b.ts - a.ts).flatMap((item) => slidesOf(item, raw.get(item.id))).filter((s) => s.photo || s.video).slice(0, 10);
+  return slides.length ? { owner: room.owner, slides, fresh: 0 } : null;
+}
 /** 안 본 첫 글의 자리. 다 봤으면 처음부터 */
 export const startAt = (r: Ring, seen: Record<string, number>) => Math.max(0, r.slides.findIndex((s) => s.item.ts > (seen[r.owner] ?? 0)));

@@ -8,7 +8,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-row__t small, .talk-row__m { color: var(--ink-3); font-size: .875rem; }
 .talk-row__m { display: grid; justify-items: end; gap: 4px; }
 .talk-row__m i { min-width: 22px; padding: 2px 6px; border-radius: 11px; background: var(--lime); color: var(--on-lime); font-style: normal; font-weight: 700; text-align: center; }
-.talk-av { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 18px; background: var(--lime-wash); color: var(--lime-ink); font-weight: 700; font-size: 1.125rem; }
+.talk-av { flex: none; display: grid; grid-template: 100% / 100%; place-items: center; overflow: hidden; width: 48px; height: 48px; border-radius: 18px; background: var(--lime-wash); color: var(--lime-ink); font-weight: 700; font-size: 1.125rem; }
 .talk-add { display: flex; gap: 8px; align-items: center; padding-bottom: 12px; }
 .talk-add .inp { flex: 1; min-width: 0; }
 .talk-add .btn, .talk-send .btn { flex: none; }

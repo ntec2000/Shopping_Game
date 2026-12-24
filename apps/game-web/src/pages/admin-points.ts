@@ -1,11 +1,17 @@
 /** 관리자 '포인트 설정'(쇼핑 서버). 보기는 관리자, 바꾸기는 총관리자만이고 서버가 다시 확인하고 기록을 남긴다 */
-import { h, toast, tr } from '../ui/dom.ts';
+import { h, locale, raw, toast, tr } from '../ui/dom.ts';
 import { api } from '../api/index.ts';
 import { actBtn } from '../talk/session.ts';
 
-type Key = 'daily.caps.activity' | 'daily.total' | 'daily.caps.ctxad' | 'welcome.points' | 'invite.points' | 'invite.max' | 'referral.points' | 'referral.slots' | 'referral.secondDays' | 'referral.minDays' | 'referral.perDay' | 'todayGames.min' | 'todayGames.max' | 'todayGames.count' | 'kkbcoupon.rate' | 'kkbcoupon.dayPoints' | 'kkbcoupon.monthPoints' | 'kkbcoupon.allDayPoints';
-interface View { values: Record<Key, number | null>; keys: Record<Key, { min: number; max: number; none: boolean; step?: number }> }
+type Key = 'talk.msgPoints' | 'video.adPoints' | 'video.points' | 'video.dailyLimit' | 'daily.caps.video' | 'ctxAd.viewPoints' | 'daily.caps.activity' | 'daily.total' | 'daily.caps.ctxad' | 'welcome.points' | 'invite.points' | 'invite.max' | 'referral.points' | 'referral.slots' | 'referral.secondDays' | 'referral.minDays' | 'referral.perDay' | 'todayGames.min' | 'todayGames.max' | 'todayGames.count' | 'kkbcoupon.rate' | 'kkbcoupon.dayPoints' | 'kkbcoupon.monthPoints' | 'kkbcoupon.allDayPoints';
+interface View { values: Record<Key, number | null>; keys: Record<Key, { min: number; max: number; none: boolean; step?: number }>; log?: { by: string; at: number; diff: { key: Key; from: number | null; to: number | null }[] }[] }
 const ROWS: [Key, string, string][] = [
+  ['talk.msgPoints', '메시지 보내기 포인트', '메시지 한 번에. 활동 하루 한도 안에서 쌓여요'],
+  ['video.adPoints', '영상 광고 포인트', '영상 광고 한 편을 끝까지 봤을 때. 톡 팝업 광고 속 영상도 같아요'],
+  ['video.points', '일반 영상 포인트', '광고가 아닌 영상 한 편을 끝까지 봤을 때'],
+  ['video.dailyLimit', '하루에 포인트를 받는 영상 수', '한 사람이 하루에 포인트를 받을 수 있는 영상 편수'],
+  ['daily.caps.video', '영상 포인트 하루 한도', '영상으로 하루에 받는 최대 포인트'],
+  ['ctxAd.viewPoints', '대화 속 광고 포인트', '대화 속 광고를 10초 보고 받는 포인트'],
   ['daily.caps.activity', '활동 포인트 하루 한도', '톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요'],
   ['daily.total', '하루 전체 한도', '모든 포인트를 합친 하루 최대(환영·초대·출석은 따로)'],
   ['daily.caps.ctxad', '대화 속 광고 하루 한도', '광고를 보고 받는 포인트. 활동 한도와 따로 세요'],
@@ -26,9 +32,14 @@ const ROWS: [Key, string, string][] = [
   ['kkbcoupon.allDayPoints', '할인권 교환 하루 전체 한도', '모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음'],
 ];
 
+const say = (v: number | null) => v === null ? tr('한도 없음') : v.toLocaleString('ko-KR');
+/** 누가 언제 무엇을 얼마로 바꿨는지. 서버가 남긴 기록이고 지울 수 없다 */
+const history = (log: NonNullable<View['log']>) => h('details', { class: 'ap-log' }, h('summary', {}, '바꾼 기록'), log.length ? h('ul', {}, ...log.map((x) => h('li', {}, h('b', {}, raw(x.by)), ' ', h('small', { class: 'muted num' }, raw(new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))),
+  ...x.diff.map((d) => h('div', { class: 'num' }, tr(ROWS.find(([k]) => k === d.key)?.[1] ?? d.key), ': ', raw(`${say(d.from)} → ${say(d.to)}`)))))) : h('p', { class: 'muted' }, '아직 바꾼 기록이 없어요.'));
+
 export function pointsSheet(owner: boolean): HTMLElement {
   const box = h('section', { class: 'sheet' }, h('h2', {}, '포인트 설정'), h('p', { class: 'muted' }, '불러오는 중'));
-  void api.raw<View>('GET', '/v1/mall/review/points-policy').then((v) => {
+  const load = () => void api.raw<View>('GET', '/v1/mall/review/points-policy').then((v) => {
     const inputs = ROWS.filter(([k]) => v.keys[k]).map(([k, name, help]) => {
       const spec = v.keys[k], cur = v.values[k];
       const step = spec.step ?? 0, num = step // 1만 단위 한도는 고르기만(사용자 12-23: 10,000P~100,000P)
@@ -46,9 +57,9 @@ export function pointsSheet(owner: boolean): HTMLElement {
         if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', tr(x.name)));
         values[x.k] = n;
       }
-      await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.'));
+      await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
     }) : h('p', { class: 'muted' }, '포인트 설정은 총관리자만 바꿀 수 있어요.');
-    box.replaceChildren(h('h2', {}, '포인트 설정'), ...inputs.map((x) => x.row), save);
+    box.replaceChildren(h('h2', {}, '포인트 설정'), ...inputs.map((x) => x.row), save, ...(v.log ? [history(v.log)] : []));
   }, () => { box.replaceChildren(h('h2', {}, '포인트 설정'), h('p', { class: 'muted' }, '쇼핑 서버에 아직 포인트 설정이 없어요. 서버를 올린 뒤에 보여요.')); });
-  return box;
+  load(); return box;
 }

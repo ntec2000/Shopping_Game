@@ -114,7 +114,7 @@ export interface RoundView {
 
 export interface GameConfig { cooldownSec: number; timeCutCooldownSec: number; extendPermille: number; itemCost: Record<ItemKind, number>; capPermille: number; minBidPermille: number; pointCost?: Partial<Record<ItemKind | 'restart', number>> }
 
-export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null; ad?: boolean; rewarded?: boolean }
+export interface VideoItem { id: string; title: string; store: string; durationMs: number; hue: number; tag: string; src?: string | null; ad?: boolean; rewarded?: boolean; href?: string; spot?: string }
 export interface VideoSession { id: string; videoId: string; token: string; creditedMs: number }
 export interface HeartbeatInput { seq: number; state: 'playing' | 'paused' | 'buffering' | 'ended' | 'seek' | 'hidden'; positionMs: number }
 export interface HeartbeatResult { credited: number; summary: RewardSummary['video']; points: number; limitReached: boolean; rewarded?: boolean }

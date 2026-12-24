@@ -38,7 +38,7 @@ const span = (x: Item) => { const d = (v: string) => v.replace('-', '. '); retur
 /** 내 계정 화면에 보이는 경력과 기술. 적은 것이 없으면 내 화면에만 적기 단추가 나온다 */
 export function careerView(c: MatrixClient, r: Room, own: boolean): HTMLElement | null {
   const v = readCareer(stateOf(r, CAREER)), parts = (Object.keys(PARTS) as Part[]).filter((k) => v.items.some((x) => x.k === k));
-  if (!parts.length && !v.skills.length) return own ? h('button', { type: 'button', class: 'ac-add', onclick: () => editCareer(c, r) }, '경력과 기술 적기') : null;
+  if (!parts.length && !v.skills.length) return own ? h('button', { type: 'button', class: 'ac-add ac-add--l', onclick: () => editCareer(c, r) }, '경력과 기술 적기') : null;
   return h('details', { class: 'cr' }, h('summary', {}, '경력과 기술', h('small', { class: 'num' }, String(v.items.length + v.skills.length))),
     ...parts.map((k) => h('section', {}, h('h3', {}, PARTS[k]), h('ul', {}, ...v.items.filter((x) => x.k === k).map((x) => h('li', {}, h('b', {}, raw(x.title || x.org)), x.title && x.org ? h('span', {}, raw(x.org)) : null, x.from || x.to ? h('small', { class: 'num' }, raw(span(x))) : null))))),
     v.skills.length ? h('section', {}, h('h3', {}, '보유 기술'), h('div', { class: 'cr-skills' }, ...v.skills.map((s) => h('button', { type: 'button', 'aria-label': tr('{0} 기술이 있는 사람 찾기').replace('{0}', () => s), onclick: () => findPeople(c, s) }, raw(s))))) : null,

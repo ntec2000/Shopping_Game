@@ -73,7 +73,7 @@ function resolve(hash: string): [string, Page] {
       let id = '', event = '';
       try { id = decodeURIComponent(community[2] ?? ''); event = decodeURIComponent(community[3] ?? ''); } catch { return [route!, offPage()]; }
       const attend = community[1] === 'club' && /^att\.\d{4}\.[\w.-]{1,120}$/.test(event) ? event : ''; if (attend) event = ''; // 출석 QR
-      if ((id && !(community[1] === 'story' && id === 'me') && !/^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(id)) || (event && !/^\$[^\s/#?]{1,511}$/.test(event))) return [route!, offPage()];
+      if ((id && !(community[1] === 'story' && /^(me|@[^\s/#?:]{1,200}:[^\s/#?]{1,200})$/.test(id)) && !/^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(id)) || (event && !/^\$[^\s/#?]{1,511}$/.test(event))) return [route!, offPage()];
       if (community[1] === 'club' && !event) return [route!, lazy('커뮤니티', () => import('./pages/club.ts').then((x) => x.clubPage(id || undefined, attend || undefined)))];
       if (community[1] === 'board' && id) return [route!, lazy('게시판', () => import('./pages/board.ts').then((x) => x.boardPage(id, event || undefined)))];
       if (community[1] === 'story' && (!event || id)) return [route!, lazy('마이 스토리', () => import('./pages/story.ts').then((x) => x.storyPage(id || undefined, event || undefined)))];
@@ -175,7 +175,8 @@ function resolve(hash: string): [string, Page] {
     case '#/badges': return [route, lazy('배지', () => import('./pages/badges.ts').then((x) => x.badgesPage()))];
     case '#/arcade': return [route, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadeListPage()))];
     case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
-    case '#/videos': return [route, lazy('영상', () => import('./pages/videos.ts').then((x) => x.videosPage()))];
+    case '#/videos': { const q = new URLSearchParams(query); return [route, { ...lazy('영상', () => import('./pages/videos.ts').then((x) => x.videosPage(q.get('v') ?? '', q.get('k') === 'ad'))), immersive: true }]; }
+    case '#/video-ads': return [route, lazy('영상 광고 보기', () => import('./pages/video-ads.ts').then((x) => x.videoAdsPage()))];
     case '#/results': return [route, lazy('경매 결과·시세', () => import('./pages/results.ts').then((x) => x.resultsPage()))];
     case '#/profile': return [route, lazy('내 프로필', () => import('./pages/profile.ts').then((x) => x.profilePage()))];
     case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];

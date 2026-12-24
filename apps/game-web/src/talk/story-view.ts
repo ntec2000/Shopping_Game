@@ -31,6 +31,8 @@ export function openStories(c: MatrixClient, list: readonly Ring[], first: numbe
     else if (at >= list[who]!.slides.length) { if (++who >= list.length) { m.close(); return; } at = startAt(list[who]!, seen); }
     show();
   }
+  /** 옆으로 밀기: 다음·이전 친구 */
+  function person(step: 1 | -1) { const n = who + step; if (n < 0) return; if (n >= list.length) { m.close(); return; } who = n; at = startAt(list[n]!, seen); show(); }
   function show() {
     const r = list[who]!, s = r.slides[at]!, mine = r.owner === me, name = o.name(r.owner), n = ++turn; ready = false; left = long = STAY; dropClip();
     bars.replaceChildren(...r.slides.map((_, i) => h('i', { class: i < at ? 'is-done' : '' })));
@@ -47,7 +49,7 @@ export function openStories(c: MatrixClient, list: readonly Ring[], first: numbe
         .catch(() => { if (n === turn) { stage.replaceChildren(h('p', { class: 'sv-wait' }, '사진을 불러오지 못했어요')); ready = true; } });
       const next = r.slides[at + 1]?.photo ?? list[who + 1]?.slides[0]?.photo; if (next) void pic(next).catch(() => {});
     } else { stage.className = 'sv-stage is-text'; stage.replaceChildren(h('p', {}, raw(text || ' '))); ready = true; }
-    foot.replaceChildren(h('a', { href: o.href(s.item.roomId, s.item.id) }, mine ? '댓글과 공감 보기' : '글과 댓글 보기'), mine ? btn('새 글 올리기', '', () => { m.close(); o.write(); }, '새 글 올리기')
+    foot.replaceChildren(h('a', { href: o.href(s.item.roomId, s.item.id), onclick: () => m.close() /* 이미 그 글에 있으면 주소가 그대로라 저절로 닫히지 않는다 */ }, mine ? '댓글과 공감 보기' : '글과 댓글 보기'), mine ? btn('새 글 올리기', '', () => { m.close(); o.write(); }, '새 글 올리기')
       : btn('좋아요', 'sv-like', () => { const b = foot.querySelector<HTMLButtonElement>('.sv-like')!; b.disabled = true; void o.like(s.item.roomId, s.item.id).then(() => { b.textContent = tr('좋아요 보냄'); }, (e: unknown) => { b.disabled = false; toast(message(e), 'err'); }); }, '좋아요'));
     if (!mine) count('story', r.owner, 'read', s.item.id);
     if (s.item.ts > (seen[r.owner] ?? 0)) { seen[r.owner] = s.item.ts; changed = true; }
@@ -58,10 +60,11 @@ export function openStories(c: MatrixClient, list: readonly Ring[], first: numbe
     (bars.children[at] as HTMLElement | undefined)?.style.setProperty('--p', String(paused ? 1 : 1 - Math.max(0, left) / long));
     if (left <= 0) go(1);
   };
-  let downAt = 0;
-  root.addEventListener('pointerdown', () => { hold = true; downAt = Date.now(); });
+  let downAt = 0, x0 = 0, y0 = 0, slid = false;
+  root.addEventListener('pointerdown', (e) => { hold = true; downAt = Date.now(); x0 = e.clientX; y0 = e.clientY; slid = false; });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) root.addEventListener(t, () => { hold = false; });
-  root.addEventListener('click', (e) => { if (Date.now() - downAt > 400 && downAt && (e.target as Element).closest('.sv-side')) { e.stopPropagation(); e.preventDefault(); } downAt = 0; }, true); // 길게 눌러 멈춘 것은 넘기기가 아니다
+  root.addEventListener('pointerup', (e) => { const dx = e.clientX - x0, dy = e.clientY - y0; if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) { slid = true; person(dx < 0 ? 1 : -1); } else if (dy > 96 && dy > Math.abs(dx) * 1.5) { slid = true; m.close(); } }); // 옆으로 밀면 다음 친구, 아래로 밀면 닫기
+  root.addEventListener('click', (e) => { if (slid || Date.now() - downAt > 400 && downAt && (e.target as Element).closest('.sv-side')) { e.stopPropagation(); e.preventDefault(); } downAt = 0; slid = false; }, true); // 길게 눌러 멈춘 것은 넘기기가 아니다
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   const key = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); };
   document.addEventListener('keydown', key);
