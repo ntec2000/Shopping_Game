@@ -557,7 +557,7 @@ html.kd .bd-moment summary { min-height: 44px; padding: 0 2px; border-radius: 0;
 .rich-photo { position: relative; margin: 1em 0; text-align: center; } .rich-photo img { display: block; width: 100%; max-height: 80vh; object-fit: contain; border-radius: 12px; background: var(--surface-2); }
 .rich-photo figcaption { padding: 6px 8px 0; color: var(--ink-2); font-size: .8125rem; line-height: 1.5; } .rich-photo__b { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; } .rich-photo__b:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .rich-ed .rich-photo img { max-height: 46vh; } .rich-ed .rich-photo figcaption { min-height: 44px; outline: none; } .rich-ed .rich-photo figcaption:empty::before { content: attr(data-hint); color: var(--ink-3); }
-.rich-photo__x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--deep); color: var(--lime); font-size: 1.25rem; cursor: pointer; } .rich-photo__x::before { content: '×'; }
+.rich-photo__x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--deep); color: var(--lime); font-size: 1.25rem; cursor: pointer; } .rich-photo__x::before { content: '×'; } .rich-photo__d { position: absolute; top: 6px; left: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--deep); color: var(--lime); font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; }
 html.kd .wr .rich-ed[class*="tr-paper--"] { padding: var(--s4); border-radius: var(--r-ctl); }
 .rich-card { display: flex; flex-direction: column; gap: 2px; margin: 0 0 .6em; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; min-height: 44px; }
 .rich-card small { color: var(--ink-3); font-size: .75rem; } .rich-card b { font-weight: 700; } .rich-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -640,5 +640,7 @@ html.kd .newsline { flex: none; box-sizing: border-box; width: calc(100% - 32px)
 .kkapp img { flex: none; width: 36px; height: 36px; object-fit: contain; } .kkapp span { flex: 1; min-width: 0; display: grid; gap: 2px; } .kkapp b { font-size: 1rem; font-weight: 700; } .kkapp small { color: var(--ink-3); font-size: .8125rem; line-height: 1.4; } .kkapp i { color: var(--ink-3); font-style: normal; font-size: 1.25rem; }
 /* 알림 띠(새 버전, 앱처럼 쓰기)는 머리줄의 뒤로 단추와 뉴스 줄을 가리지 않게 휴대폰에서는 아래 메뉴 위에 둔다 */
 @media (max-width: 1023px) { html.kd .offline.newver { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); } }
+/* 대화방의 글 칸과 화면을 가득 채운 창은 가리지 않는다. 나가면 다시 보인다 */
+html.kd body:has(:is(.talk-send, .wr, .vu, .av, .sv, .pen)) > .offline.newver { display: none; }
 html.kd .newsline { --kg-news-sub: var(--ink-3); }
 body:has(> .offline.newver:not([hidden])) .toast { translate: 0 -72px; }

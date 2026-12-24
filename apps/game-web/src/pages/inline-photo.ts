@@ -21,7 +21,7 @@ export function inlinePhotos(c: MatrixClient, getEd: () => { read: () => Para[];
   });
   return {
     input,
-    media: { photo: () => input.click(), mine: () => pickMine(c, c.session.userId, (urls) => { for (const u of urls.slice(0, Math.max(0, room()))) getEd().putPhoto(u, serverImg(c, u)); }) },
+    media: { photo: () => input.click(), draw: (key: string, img: HTMLElement) => { const f = files.get(key); if (f) void import('../ui/pen.ts').then((x) => x.openPen(f)).then(async (out) => { if (out) { files.set(key, out); (img as HTMLImageElement).src = await dataUrl(out); } }).catch(() => toast('이 사진은 쓸 수 없어요.', 'err')); }, mine: () => pickMine(c, c.session.userId, (urls) => { for (const u of urls.slice(0, Math.max(0, room()))) getEd().putPhoto(u, serverImg(c, u)); }) },
     /** 글에 남아 있는 사진만 올리고, 주소를 바꾼 글을 돌려준다 */
     async send(r: Room, ps: readonly Para[]) {
       const keys = photoUrls(ps).filter((k) => files.has(k)); if (photoUrls(ps).length > MAX_PHOTOS) throw new KitError('limit', '사진은 10장까지예요.');

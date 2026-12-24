@@ -113,7 +113,7 @@ export function myActivity(events: readonly TEvent[], me: string, since = 0, lim
   for (const e of events) {
     if (e.sender === me || e.redacted || e.origin_server_ts < since) continue;
     const r = relOf(e);
-    if (e.type === 'm.reaction' && r.rel_type === 'm.annotation' && r.event_id && mine.has(r.event_id)) out.push({ kind: 'reaction', from: e.sender, eventId: e.event_id, target: r.event_id, at: e.origin_server_ts, key: r.key });
+    if (e.type === 'm.reaction' && r.rel_type === 'm.annotation' && r.key !== 'repost' && r.event_id && mine.has(r.event_id)) out.push({ kind: 'reaction', from: e.sender, eventId: e.event_id, target: r.event_id, at: e.origin_server_ts, key: r.key });
     else if (e.type === 'm.room.message') {
       const reply = (e.content['m.relates_to'] as { 'm.in_reply_to'?: { event_id?: string } } | undefined)?.['m.in_reply_to']?.event_id;
       if (reply && mine.has(reply)) out.push({ kind: 'reply', from: e.sender, eventId: e.event_id, target: reply, at: e.origin_server_ts });

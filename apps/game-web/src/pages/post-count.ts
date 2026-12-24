@@ -3,7 +3,7 @@ import { KitError } from '../talk/kit/errors.ts';
 import { relOf, type TEvent } from '../talk/kit/event.ts';
 const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 
-export const FEELS = [['👍', '좋아요'], ['❤️', '최고예요'], ['😆', '웃겨요'], ['😮', '놀라워요'], ['😢', '슬퍼요'], ['💪', '힘내요']] as const;
+export const FEELS = [['👍', '좋아요'], ['❤️', '최고예요'], ['👏', '박수'], ['😆', '웃겨요'], ['😮', '놀라워요'], ['😢', '슬퍼요'], ['💪', '힘내요']] as const;
 /** 한 사람이 글 하나에 공감 하나. 마지막에 고른 것만 센다 */
 export function feels(evs: readonly TEvent[], id: string, me: string) {
   const last = new Map<string, TEvent>(), count = new Map<string, number>();

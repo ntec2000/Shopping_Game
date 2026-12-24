@@ -4,7 +4,7 @@ import { cleanMail, cleanPhone, hitWord, months, readOpts, readSaved, readWords,
 
 test('내 계정 화면: 연락처는 모양이 맞을 때만, 켠 것만 남는다', () => {
   assert.equal(cleanPhone('02-1234-5678'), '0212345678'); assert.equal(cleanPhone('javascript:1'), ''); assert.equal(cleanMail('a@b.kr'), 'a@b.kr'); assert.equal(cleanMail('a@b'), '');
-  assert.deepEqual(readOpts({ hideLikes: 'yes', phone: 'x' }), { hideLikes: false, phone: '', mail: '' });
+  assert.deepEqual(readOpts({ hideLikes: 'yes', phone: 'x' }), { hideLikes: false, noRepost: false, phone: '', mail: '' });
 });
 test('저장한 글: 넣고 빼고, 이상한 값은 버린다', () => {
   const x = { r: '!a:b', e: '$1' }; assert.deepEqual(toggleSaved([], x), [x]); assert.deepEqual(toggleSaved([x], x), []); assert.deepEqual(readSaved({ list: [x, { r: 'bad', e: '$2' }, null] }), [x]);

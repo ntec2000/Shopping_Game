@@ -16,15 +16,21 @@ export type Act = keyof typeof ACTS;
 export type EventKind = 'like' | 'comment' | 'post' | 'media' | 'blog' | 'chonAsk' | 'friend' | 'share';
 /** 보낸 것이 활동 포인트 몇 번째 종류인지. 대화 글(talk)은 따로 1분씩 모아서 센다 */
 export function eventOf(type: string, content: object): { kind: EventKind; short?: boolean } | null {
-  const c = content as Record<string, unknown>, rel = c['m.relates_to'] as { rel_type?: string } | undefined;
-  if (type === 'm.reaction') return rel?.rel_type === 'm.annotation' ? { kind: 'like' } : null;
+  const c = content as Record<string, unknown>, rel = c['m.relates_to'] as { rel_type?: string; key?: string } | undefined;
+  if (type === 'm.reaction') return rel?.rel_type === 'm.annotation' && rel.key !== 'repost' ? { kind: 'like' } : null;
   if (type !== 'm.room.message' || rel?.rel_type === 'm.replace') return null;
   if (rel?.rel_type === 'm.thread') return { kind: 'comment' };
-  const art = c[ARTICLE] as { body?: unknown; photos?: unknown } | undefined;
+  const art = c[ARTICLE] as { body?: unknown; photos?: unknown; repost?: unknown } | undefined;
+  if (art?.repost) return { kind: 'share' }; // 남의 글을 옮긴 것은 글쓰기가 아니라 나눔으로 센다
   if (!art && !c[STORY] && !c['com.kkakkabatalk.post']) return null;
   const text = String(art?.body ?? c.body ?? ''), media = (Array.isArray(art?.photos) && art.photos.length > 0) || !!(c[STORY] as { photos?: unknown[] } | undefined)?.photos?.length || c.msgtype === 'm.image' || c.msgtype === 'm.video';
   return text.length >= 300 ? { kind: 'blog' } : media ? { kind: 'media' } : { kind: 'post', short: text.trim().length < 20 };
 }
+/** 반응이나 리포스트가 향한 글. 포인트는 이 글마다 한 번이라 껐다 켜도 늘지 않는다 */
+export const targetOf = (type: string, content: object): string => {
+  const c = content as Record<string, unknown>, v = type === 'm.reaction' ? (c['m.relates_to'] as { event_id?: unknown } | undefined)?.event_id : (c[ARTICLE] as { repost?: { eventId?: unknown } } | undefined)?.repost?.eventId;
+  return typeof v === 'string' ? v : '';
+};
 /** 톡 서버로 보낸 것이 어떤 활동인지. 고친 글과 모르는 것은 세지 않는다 */
 export function actOf(type: string, content: object): Act | null {
   if (type === ANSWER || type === 'com.kkakkabatalk.quickvote') return 'answer';
@@ -32,6 +38,7 @@ export function actOf(type: string, content: object): Act | null {
   if (type !== 'm.room.message') return null;
   const c = content as Record<string, unknown>, rel = (c['m.relates_to'] as { rel_type?: string } | undefined)?.rel_type;
   if (rel === 'm.replace') return null;
+  if ((c[ARTICLE] as { repost?: unknown } | undefined)?.repost) return null;
   if (c['com.kkakkabatalk.listing']) return 'market';
   if (rel === 'm.thread') return 'comment';
   return c[ARTICLE] || c[STORY] || c['com.kkakkabatalk.post'] ? 'post' : 'talk';

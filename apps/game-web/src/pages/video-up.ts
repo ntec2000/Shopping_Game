@@ -14,20 +14,20 @@ export const TYPES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'
 /** start초부터 len초를 다시 녹화해 자른다(실제 시간만큼 걸린다). 못 하는 브라우저는 null */
 async function cut(src: string, start: number, len: number, on: (k: number) => void, signal: AbortSignal): Promise<Blob | null> {
   const v = document.createElement('video') as HTMLVideoElement & { captureStream?: () => MediaStream };
-  const type = typeof MediaRecorder === 'undefined' ? '' : TYPES.find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
+  const type = typeof MediaRecorder === 'undefined' ? '' : ['video/mp4;codecs=avc1.64003E,mp4a.40.2', ...TYPES].find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
   if (!type || !v.captureStream) return null;
   v.src = src; v.playsInline = true; v.muted = true; v.preload = 'auto'; // 음소거여도 크롬은 소리 트랙을 함께 담는다
   await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = no; });
   v.currentTime = start; await new Promise((ok) => { v.onseeked = ok; });
-  const rec = new MediaRecorder(v.captureStream(), { mimeType: type }), parts: Blob[] = [];
+  const rec = new MediaRecorder(v.captureStream(), { mimeType: type, videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 /* 1분에 16MB쯤: 20MB를 넘지 않게 */ }), parts: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-  const done = new Promise<void>((ok) => { rec.onstop = () => ok(); });
+  const done = new Promise<void>((ok) => { rec.onstop = () => ok(); rec.onerror = () => { clearInterval(tick); v.pause(); parts.length = 0; ok(); }; });
   const tick = setInterval(() => { on(Math.min(1, (v.currentTime - start) / len)); if (v.currentTime - start >= len || v.ended) stop(); }, 200);
   const stop = () => { clearInterval(tick); if (rec.state !== 'inactive') rec.stop(); v.pause(); };
   signal.addEventListener('abort', stop, { once: true });
   rec.start(1000); try { await v.play(); } catch { stop(); return null; } await done;
   if (signal.aborted) throw new DOMException('취소했어요.', 'AbortError');
-  return new Blob(parts, { type: type.split(';')[0] });
+  return !parts.length ? null : new Blob(parts, { type: type.split(';')[0] });
 }
 
 /** 영상을 고르고 다듬는 전체 화면. 다 고르면 next(picked, close) */
@@ -42,12 +42,12 @@ export function pickVideo(next: (p: Picked, body: HTMLElement, close: () => void
     h('button', { type: 'button', class: 'vu__tile', onclick: () => cam.click() }, h('b', {}, '촬영하기'), h('small', {}, '1분까지 찍어요')),
     h('button', { type: 'button', class: 'vu__tile', onclick: () => { void import('./video-cam.ts').then((x) => x.openCamera(TYPES, MAX_SEC, (f, s) => void step2(f, s))).catch((e: Error) => toast(e.message, 'err')); } }, h('b', {}, '꾸며서 찍기'), h('small', {}, '얼굴 보정, 배경, 내 아바타')),
     h('button', { type: 'button', class: 'vu__tile', onclick: () => gal.click() }, h('b', {}, '갤러리에서 고르기'), h('small', {}, '길면 1분 구간을 골라요')), cam, gal),
-    h('p', { class: 'bd-note' }, '내가 찍은 영상만 올려 주세요. 20MB까지예요.'));
+    h('p', { class: 'bd-note' }, '내가 찍은 영상만 올려 주세요. MP4, WEBM, MOV를 쓸 수 있고, 1분이 넘으면 쓸 1분을 골라요. 큰 영상은 용량을 줄여 올려요.'));
 
   async function step2(f: File, known = 0) { // 앱에서 찍은 영상은 파일에 길이가 없어 따로 받는다
     const src = URL.createObjectURL(f), v = h('video', { class: 'vu__see', src, playsinline: true, muted: true, preload: 'auto' }) as HTMLVideoElement; v.muted = true;
     await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('이 영상은 열 수 없어요. MP4나 WEBM을 골라 주세요.')); }).catch((e: Error) => { toast(e.message, 'err'); throw e; });
-    const dur = Number.isFinite(v.duration) ? v.duration || 0 : known, long = dur > MAX_SEC + 0.5; let start = 0, at = Math.min(1, dur / 3), photo: Blob | null = null;
+    const dur = Number.isFinite(v.duration) ? v.duration || 0 : known, long = dur > MAX_SEC + 0.5, big = f.size > 20_000_000; let start = 0, at = Math.min(1, dur / 3), photo: Blob | null = null;
     const show = (t: number) => { v.currentTime = Math.max(0, Math.min(dur - 0.05, t)); };
     const scene = h('input', { type: 'range', min: 0, max: Math.max(0.1, long ? MAX_SEC : dur), step: 0.1, value: at, 'aria-label': '표지 장면' }) as HTMLInputElement;
     const label = h('small', { class: 'num' }), paint = () => { label.textContent = tr(`표지 ${mmss(start + at)}`); };
@@ -63,12 +63,12 @@ export function pickVideo(next: (p: Picked, body: HTMLElement, close: () => void
       go.disabled = true;
       try {
         let file: Blob = f, seconds = Math.min(dur, MAX_SEC);
-        if (long) {
+        if (long || big) {
           const ac = new AbortController(), bar = h('progress', { max: 1, value: 0 }) as HTMLProgressElement, stop = h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => ac.abort() }, '자르기 취소');
-          set(body, h('div', { class: 'vu__wait' }, h('b', {}, '1분 구간을 자르는 중이에요'), bar, h('p', { class: 'bd-note' }, '고른 구간만큼 시간이 걸려요. 화면을 켜 두세요.'), stop));
-          const out = await cut(src, start, MAX_SEC, (k) => { bar.value = k; }, ac.signal);
+          set(body, h('div', { class: 'vu__wait' }, h('b', {}, long ? '1분 구간을 자르는 중이에요' : '영상 용량을 줄이는 중이에요'), bar, h('p', { class: 'bd-note' }, '고른 구간만큼 시간이 걸려요. 화면을 켜 두세요.'), stop));
+          const out = await cut(src, start, seconds, (k) => { bar.value = k; }, ac.signal);
           if (!out) throw new Error('이 브라우저에서는 영상을 자를 수 없어요. 1분 이하 영상을 골라 주세요.');
-          file = out; seconds = MAX_SEC;
+          file = out;
         }
         if (file.size > 20_000_000) throw new Error('영상은 20MB까지예요. 더 짧게 골라 주세요.');
         const cover = photo ?? await frameAt(f, start + at);

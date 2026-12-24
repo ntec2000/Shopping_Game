@@ -156,10 +156,10 @@ const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height
 const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
 
 /** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만. media를 주면 사진·동영상 단추가 생긴다 */
-export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; /** 넣을 수 있는 카드 종류 */ cards?: readonly CardRef['t'][]; media?: { photo?: () => void; mine?: () => void; video?: () => void; /** 이미 있는 글 사이 사진 그리기(고칠 때) */ show?: (url: string) => HTMLElement; file?: () => void; review?: () => void } } ) {
+export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; /** 넣을 수 있는 카드 종류 */ cards?: readonly CardRef['t'][]; media?: { photo?: () => void; /** 넣은 사진에 색연필로 그리기 */ draw?: (key: string, img: HTMLElement) => void; mine?: () => void; video?: () => void; /** 이미 있는 글 사이 사진 그리기(고칠 때) */ show?: (url: string) => HTMLElement; file?: () => void; review?: () => void } } ) {
   const area = h('div', { class: 'rich rich-ed', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label });
   // 글 사이 사진 한 장: 통째로 하나처럼 다루고, 설명 칸과 빼기 단추가 있다
-  const figure = (key: string, img: HTMLElement, cap = '') => { const f = h('figure', { class: 'rich-photo', contenteditable: 'false', 'data-photo': key }, img, h('button', { type: 'button', class: 'rich-photo__x', 'aria-label': '사진 빼기', onclick: () => { f.remove(); area.dispatchEvent(new Event('input', { bubbles: true })); } }), h('figcaption', { contenteditable: 'plaintext-only', 'data-hint': tr('사진 설명 (선택)') }, raw(cap))); return f; };
+  const figure = (key: string, img: HTMLElement, cap = '') => { const f = h('figure', { class: 'rich-photo', contenteditable: 'false', 'data-photo': key }, img, h('button', { type: 'button', class: 'rich-photo__x', 'aria-label': '사진 빼기', onclick: () => { f.remove(); area.dispatchEvent(new Event('input', { bubbles: true })); } }), opts.media?.draw && key.startsWith('local:') ? h('button', { type: 'button', class: 'rich-photo__d', onclick: () => opts.media!.draw!(key, img) }, '그리기') : null, h('figcaption', { contenteditable: 'plaintext-only', 'data-hint': tr('사진 설명 (선택)') }, raw(cap))); return f; };
   if (opts.start?.length) { // 처음 내용도 textContent로 만든 요소로만 채운다
     const show = opts.media?.show, shots = opts.start.filter((p) => p.kind === 'photo' && p.photo); let i = 0;
     area.append(...renderRich(opts.start, undefined, show).childNodes);

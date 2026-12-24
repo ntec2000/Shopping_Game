@@ -9,13 +9,13 @@ import { storyRoom, publicStoryRoom, storyAlias, guestbookRoom, storyPost, feed,
 import { KitError } from '../talk/kit/errors.ts';
 import { bodyOf, relOf, type TEvent } from '../talk/kit/event.ts';
 import { GUIDES, guideSet } from '../talk/app/community2.ts';
-import { ARTICLE, article, boardRule, readingMinutes, claps, clapContent, CLAP, HIGHLIGHT, SUBSCRIBE, canRepost, quoteNote, FOLLOW_TAGS, followTag, taggedFeed, PIN_BOARD, pinTo, type PinBoard } from '../talk/app/blog.ts';
+import { ARTICLE, article, boardRule, readingMinutes, claps, CLAP, HIGHLIGHT, SUBSCRIBE, repostNote, repostOf, FOLLOW_TAGS, followTag, taggedFeed, PIN_BOARD, pinTo, type PinBoard } from '../talk/app/blog.ts';
 import { closeFriends } from '../talk/people-more.ts';
 import { addFriend } from '../talk/kit/contacts.ts';
 import { known, openFull } from '../talk/people.ts';
 import { blockedOf, friendsOf, saveFriends } from '../talk/friends.ts';
-import { pastRing, readSeen, rings, SEEN, type Ring } from '../talk/story-ring.ts';
-import { FEELS, feels } from './post-count.ts';
+import { pastRing, readSeen, rings, SEEN, slidesOf, type Ring, type Slide } from '../talk/story-ring.ts';
+import { feels } from './post-count.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
@@ -23,10 +23,14 @@ import { filesOf } from './post-tools.ts';
 import { accountHead, personHead, type HeadHooks } from './story-head.ts';
 import { hitWord, OPTS, readOpts, readSaved, readWords, SAVED, toggleSaved, WORDS } from '../talk/app/story-opts.ts';
 import { icChat, icFriends, icGear, icList, icon } from '../ui/icons.ts';
-import { photoUrls, richEditor, RICH, styled } from '../ui/rich.ts';
+import { photoUrls, readRich, richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
 import { commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, PAPER, paperPick, photoGrid, postCard, storyPhotos } from './post-card.ts';
+import { openComments, originOf } from './post-bar.ts';
+import { icMore } from '../talk/menu-ui.ts';
 import { inlinePhotos } from './inline-photo.ts';
+import { clipSlot } from './post-clip.ts';
+import { FILES } from '../talk/app/club3.ts';
 import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, writer, confirmAction, events, safeText, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
 const owner = ownerOf;
@@ -37,23 +41,34 @@ function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
   if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
   const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
   // 종류는 고르지 않는다: 제목이 있거나 2,000자가 넘으면 블로그 글, 아니면 스토리
-  const title = field('제목 (안 써도 돼요)', 80), pics = inlinePhotos(c, () => body), body = richEditor({ label: '오늘의 이야기를 적어 보세요', media: pics.media }), paper = paperPick(body.area);
+  const title = field('제목 (안 써도 돼요)', 80), pics = inlinePhotos(c, () => body), clip = clipSlot(c), body = richEditor({ label: '오늘의 이야기를 적어 보세요', media: { ...pics.media, video: clip.pick } }), paper = paperPick(body.area);
   const add = h('button', { type: 'button', class: 'btn btn--line', onclick: pics.media.photo }, icon('M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01')(), '글 사이에 사진 넣기');
-  writer('내 글 쓰기', [scope, title, body.el, add, paper.el, pics.input], body.bar, async () => {
+  writer('내 글 쓰기', [scope, title, body.el, add, clip.el, paper.el, pics.input], body.bar, async () => {
     const me = c.session.userId, text = safeText(r, me, body.text()), head = title.value.trim() ? safeText(r, me, title.value.trim()) : '', first = body.read();
-    if (!text && !head && !photoUrls(first).length) throw new KitError('required', '글이나 사진을 넣어 주세요');
-    const long = !!head || text.length > 2000, name = head || text.split('\n').find((x) => x.trim())?.trim().slice(0, 40) || '', body2 = text || tr('사진');
+    if (!text && !head && !photoUrls(first).length && !clip.has()) throw new KitError('required', '글이나 사진, 영상을 넣어 주세요');
+    const long = !!head || text.length > 2000, name = head || text.split('\n').find((x) => x.trim())?.trim().slice(0, 40) || '', body2 = text || tr(photoUrls(first).length || !clip.has() ? '사진' : '영상');
     if (long) article(boardRule(['free'], [], 0), { kind: 'free', title: name, body: body2 }, 3, 100); // 사진을 올리기 전에 글부터 확인
-    const { rich, urls } = await pics.send(r, first), photos = urls.map((url) => ({ url }));
-    let content: Record<string, unknown> = long ? { ...article(boardRule(['free'], [], 0), { kind: 'free', title: name, body: body2, photos: urls, membersOnly: true }, 3, 100), [STORY]: { photos } } : storyPost(text, photos);
+    const { rich, urls } = await pics.send(r, first), photos = urls.map((url) => ({ url })), clips = await clip.send();
+    let content: Record<string, unknown> = long ? { ...article(boardRule(['free'], [], 0), { kind: 'free', title: name, body: body2, photos: urls, membersOnly: true }, 3, 100), [STORY]: { photos } } : storyPost(text || (photos.length ? '' : body2), photos);
     safeText(r, me, str(content.body, 21000)); if (styled(rich)) content = { ...content, [RICH]: maskRich(rich) }; if (paper.value() !== 'plain') content = { ...content, [PAPER]: paper.value() };
+    if (clips.length) content = { ...content, [FILES]: clips };
     const post = (to: string) => c.event(to, 'm.room.message', { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }, txnId());
     if (scope.value !== 'secret' && isPublic(r)) await post(r.id); else if (sec) await post(sec.id); else makeSecret(c, post);
   });
 }
 /** 글 속 #꼬리표 */
+const icSave = icon('M6 4h12v16l-6-4-6 4z');
 const tagsIn = (text: string) => [...new Set([...text.matchAll(/#([\p{L}\p{N}_]{1,16})/gu)].map((x) => x[1]!))].slice(0, 5);
-const OPEN = { 'm.reaction': 0, 'm.room.message': 0, [CLAP]: 0, [HIGHLIGHT]: 0 };
+const OPEN = { 'm.reaction': 0, 'm.room.message': 0, 'm.room.redaction': 0 /* 자기 반응을 취소하고 자기 댓글을 지운다. 남의 것은 redact(주인만)가 막는다 */, [CLAP]: 0, [HIGHLIGHT]: 0 };
+let levelled = false;
+/** 예전에 만든 내 스토리 방도 지금 규칙(댓글, 반응 취소)으로 맞춘다. 주인만 바꿀 수 있어 주인이 앱을 열 때 한 번 한다 */
+export function fixLevels(c: MatrixClient) {
+  if (levelled) return; levelled = true;
+  for (const r of c.rooms.values()) {
+    if (r.invite || r.encrypted || !story(r) || owner(r) !== c.session.userId) continue; const now = stateOf(r, 'm.room.power_levels'), had = record(now.events); if (!now.users || Object.keys(OPEN).every((k) => had[k] === 0)) continue;
+    void c.setState(r.id, 'm.room.power_levels', { ...now, events: { ...had, ...OPEN } }).catch(() => { levelled = false; });
+  }
+}
 const boardsOf = (c: MatrixClient): PinBoard[] => {
   const v = c.account.get(PIN_BOARD)?.boards;
   return (Array.isArray(v) ? v : []).slice(0, 30).map(record).map((b) => ({ name: str(b.name, 30), secret: true, editors: [], pins: (Array.isArray(b.pins) ? b.pins : []).slice(0, 500).map(record).map((p) => ({ url: str(p.url, 200), from: str(p.from, 900), note: str(p.note, 100) })).filter((p) => p.url) })).filter((b) => b.name);
@@ -61,8 +76,10 @@ const boardsOf = (c: MatrixClient): PinBoard[] => {
 
 const make = (c: MatrixClient, request: ReturnType<typeof storyRoom>) => c.create({ ...request, initial_state: [...request.initial_state, kindState('story')], power_level_content_override: { ...request.power_level_content_override, events: { ...request.power_level_content_override.events, ...OPEN } } });
 /** 전체 공개 스토리를 바로 만든다. 친구를 고를 필요가 없다 */
+/** 내 전체 공개 스토리 방을 만들고(있으면 그 방) 번호를 돌려준다 */
+export async function makeStory(c: MatrixClient): Promise<string> { const me = c.session.userId; return make(c, publicStoryRoom(me)).catch(async () => (await c.join(storyAlias(me)) as { room_id: string }).room_id); } // 이미 만든 적이 있으면 그 방
 async function startStory(c: MatrixClient) {
-  const me = c.session.userId, id = await make(c, publicStoryRoom(me)).catch(async () => (await c.join(storyAlias(me)) as { room_id: string }).room_id); // 이미 만든 적이 있으면 그 방
+  const id = await makeStory(c);
   toast('내 스토리를 만들었어요. 이제 글을 올려 보세요.'); location.hash = href('story', id);
 }
 /** 비밀 글을 볼 친구를 골라 초대 방을 만들고 첫 글을 올린다. 초대받지 않은 사람은 글이 있는 것도 모른다 */
@@ -78,8 +95,8 @@ function makeSecret(c: MatrixClient, post: (roomId: string) => Promise<unknown>)
   });
 }
 
-function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, title: string) {
-  const me = c.session.userId, a = record(e.content[ARTICLE]), list: HTMLElement[] = [], add = (label: string, fn: () => Promise<unknown>) => list.push(action(label, async () => { menu.close(); await fn(); }));
+function storyMenu(c: MatrixClient, r: Room, e: TEvent) {
+  const me = c.session.userId, list: HTMLElement[] = [], add = (label: string, fn: () => Promise<unknown>) => list.push(action(label, async () => { menu.close(); await fn(); }));
   const pics = storyPhotos(e), msg = r.msgs.find((m) => m.id === e.event_id);
   const kept = readSaved(c.account.get(SAVED)), had = kept.some((x) => x.e === e.event_id);
   add(had ? '저장한 글에서 빼기' : '저장하기', async () => { await c.setAccount(SAVED, { list: toggleSaved(readSaved(c.account.get(SAVED)), { r: r.id, e: e.event_id }) }); toast(had ? '저장한 글에서 뺐어요.' : '저장했어요. 마이 스토리의 저장한 글에서 볼 수 있어요.'); });
@@ -90,13 +107,6 @@ function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, 
       let b = boards.find((x) => x.name === n) ?? { name: n, pins: [], editors: [], secret: true };
       for (const url of pics) if (!b.pins.some((p) => p.url === url)) b = pinTo(b, me, me, url, `${r.id}|${e.event_id}`);
       await c.setAccount(PIN_BOARD, { boards: [b, ...boards.filter((x) => x.name !== n)].slice(0, 30) }); toast('담았어요.');
-    });
-  });
-  if (mine && mine.id !== r.id && stateOf(r, 'm.room.join_rules').join_rule === 'public' && canRepost(e) && a.membersOnly !== true) add('내 스토리에 인용', async () => {
-    const note = field('덧붙일 말', 500);
-    dialog('인용하기', [note], async () => {
-      const fresh = events(r).find((x) => x.event_id === e.event_id); if (!fresh || !canRepost(fresh)) throw new KitError('noForward', '퍼 올 수 없는 글이에요.');
-      await c.event(mine.id, 'm.room.message', { ...quoteNote(safeText(mine, me, note.value), { roomId: r.id, eventId: e.event_id, title }), [STORY]: { short: true } }, txnId());
     });
   });
   if (owner(r) === me) {
@@ -113,11 +123,21 @@ function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, 
   const menu = openModal(h('div', { class: 'sheet pc-menu' }, ...list), { label: '글 메뉴' });
 }
 
+/** 리포스트한 글은 원글의 사진과 영상을 그대로 넘겨 본다. 원글이 지워졌으면 그렇게 알린다 */
+function repostSlides(c: MatrixClient, s: Slide): Slide[] {
+  const here = c.rooms.get(s.item.roomId), e = here && events(here).find((x) => x.event_id === s.item.id), ref = e && repostOf(e); if (!ref) return [s];
+  const o = originOf(c, ref), note = repostNote(s.item.text), text = (t: string) => ({ ...s.item, text: [note, t].filter(Boolean).join('\n\n') });
+  if (!o.e || !o.room || blockedOf(c).includes(o.e.sender)) return [{ item: text(tr('리포스트한 글이에요. 아래에서 원래 글을 볼 수 있어요.')) }];
+  const from = tr('{0}님의 글을 리포스트했어요').replace('{0}', nameOf(o.room, o.e.sender));
+  return slidesOf({ ...s.item, photos: storyPhotos(o.e).map((url) => ({ url })) }, o.e.content).map((x) => ({ ...x, item: text(`${from}\n${bodyOf(o.e!)}`) }));
+}
 /** 24시간 스토리를 화면 가득 연다 */
 function viewStories(c: MatrixClient, rs: Ring[], i: number, write: () => void) {
   const me = c.session.userId, home = (u: string) => c.rooms.get(rs.find((x) => x.owner === u)!.slides[0]!.item.roomId)!;
+  rs = rs.map((x) => ({ ...x, slides: x.slides.flatMap((s) => repostSlides(c, s)) }));
   void import('../talk/story-view.ts').then((v) => v.openStories(c, rs, i, { name: (u) => u === me ? tr('내 스토리') : friendsOf(c).friends[u]?.name || nameOf(home(u), u), face: (u) => u === me ? c.me.avatar : home(u).members[u]?.avatar, write, href: (r, id) => href('story', r, id), closed: (r) => !isPublic(c.rooms.get(r)!), done: paint,
-    like: async (id, post) => { const r = c.rooms.get(id)!, f = feels(events(r), post, me); if (!f.mine) await feel(c, r, post, FEELS[0]![0]); } }), (e: unknown) => toast(message(e), 'err'));
+    mine: (id, post) => { const r = c.rooms.get(id), f = r && feels(events(r), post, me).mine; return f ? relOf(f).key! : ''; }, react: async (id, post, key) => { const r = c.rooms.get(id)!; await feel(c, r, post, key, feels(events(r), post, me).mine); },
+    comments: (id, post, closed) => openComments(c, c.rooms.get(id)!, post, closed) }), (e: unknown) => toast(message(e), 'err'));
 }
 /** 맨 위 스토리 줄: 내 스토리, 새 글이 있는 친구(연두 테), 다 본 친구(회색 테), 오늘 글이 없는 친구(테 없음, 프로필로) */
 function storyRow(c: MatrixClient, open: Room[], write: () => void, here = '') {
@@ -199,27 +219,24 @@ export function storyPage(where?: string, eventId?: string) {
     if (one && !tag && !only) {
       const pick = (t: typeof tab) => () => { tab = t; tabOf.set(key, t); limit = 20; };
       tab ??= shown.some((x) => x.it.photos.length || filesOf(x.e).some((f) => f.type.startsWith('video/'))) ? 'gallery' : 'all'; // 사진이 있으면 세 칸 격자부터
+      const photosOf = (c2: MatrixClient, own0: readonly { url: string }[], e: TEvent) => { const ref = repostOf(e), o = ref && originOf(c2, ref); return o?.e ? storyPhotos(o.e) : own0.map((p) => p.url); }; // 리포스트는 원글의 사진으로
       const face = (label: string, ic: () => SVGElement, t: typeof tab) => h('button', { type: 'button', 'aria-pressed': String(tab === t), 'aria-label': label, onclick: () => { pick(t)(); paint(); } }, ic());
       if (!eventId) root.append(h('div', { class: 'ac-tabs', role: 'group', 'aria-label': '스토리 보기' }, face('사진과 영상', icGrid, 'gallery'), face('모든 글', icCards, 'all'), face('글만', icList, 'text')));
       if (tab === 'gallery' && !eventId) {
-        root.append(storyGrid(c, shown.map((x) => ({ id: x.it.id, photos: x.it.photos.map((p) => p.url), e: x.e, pinned: x.r.pinned.includes(x.it.id) })), (pid) => { location.hash = href('story', one.id, pid); }));
+        root.append(storyGrid(c, shown.map((x) => ({ id: x.it.id, photos: photosOf(c, x.it.photos, x.e), e: x.e, pinned: x.r.pinned.includes(x.it.id) })), (pid) => { location.hash = href('story', one.id, pid); }));
         if (one.prev) root.append(action('지난 글 더 불러오기', async () => { await c.older(one); }));
         return [root];
       }
     }
     const cardOf = ({ r, evs, it, e }: typeof shown[number], whole: boolean) => {
       const full = whole && (!!eventId || (!str(record(e.content[ARTICLE]).title, 100) && it.text.length <= 500)); // 모아 보기에서 제목 있는 글·긴 글은 줄여 보이고 눌러서 읽는다
-      const a = record(e.content[ARTICLE]), title = str(a.title, 100), text = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, applause = claps(evs, it.id), repost = record(a.repost), sourceRoom = str(repost.roomId, 401), sourceEvent = str(repost.eventId, 512), canReply = power(r, me) >= needOf(r);
-      const card = postCard(c, r, e, evs, { ...(!full ? { href: href('story', r.id, it.id) } : {}), title, text, photos: it.photos.map((p) => p.url), tags: strings(a.tags, 5), onTag: (t) => { tag = t; only = undefined; paint(); }, pinned: !!one && r.pinned.includes(it.id), comment: canReply, more: [
-        action(owner(r) !== me && readOpts(stateOf(r, OPTS)).hideLikes ? '♥' : `♥ ${applause.total}`, async () => { await c.event(r.id, CLAP, clapContent(it.id, claps(events(r), it.id).mine(me), 1), txnId()); }),
-        action('더 보기', async () => { storyMenu(c, r, e, mine, title || it.text.slice(0, 60)); }),
+      const a = record(e.content[ARTICLE]), title = str(a.title, 100), text = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, ref = repostOf(e), kept0 = readSaved(c.account.get(SAVED)).some((x) => x.e === it.id), plain = !readRich(e.content[RICH]).length, canReply = power(r, me) >= needOf(r);
+      const card = postCard(c, r, e, evs, { ...(!full ? { href: href('story', r.id, it.id) } : {}), title, text: ref ? repostNote(it.text) : text, ...(ref ? { origin: ref } : {}), caption: !title && !ref && plain && it.photos.length > 0 && text.length <= 500, photos: it.photos.map((p) => p.url), tags: strings(a.tags, 5), onTag: (t) => { tag = t; only = undefined; paint(); }, pinned: !!one && r.pinned.includes(it.id), comment: canReply, more: [
+        h('button', { type: 'button', class: 'pc-act is-save', 'aria-pressed': String(kept0), 'aria-label': kept0 ? '저장한 글에서 빼기' : '저장하기', onclick: () => { void c.setAccount(SAVED, { list: toggleSaved(readSaved(c.account.get(SAVED)), { r: r.id, e: it.id }) }).then(() => toast(kept0 ? '저장한 글에서 뺐어요.' : '저장했어요. 마이 스토리의 저장한 글에서 볼 수 있어요.'), (x: unknown) => toast(message(x), 'err')); } }, icSave()),
+        h('button', { type: 'button', class: 'pc-act', 'aria-label': '더 보기', onclick: () => storyMenu(c, r, e) }, icMore()),
       ] });
       if (!isPublic(r)) card.prepend(h('small', { class: 'bd-secret' }, '비밀 글 · 초대한 친구만'));
       if (title) card.append(h('small', { class: 'bd-read' }, `읽는 시간 약 ${readingMinutes(it.text)}분`));
-      if (roomId(sourceRoom) && /^\$[^\s/#?]{1,511}$/.test(sourceEvent)) {
-        const source = c.rooms.get(sourceRoom), original = source && !source.encrypted && !source.invite ? events(source).find((x) => x.event_id === sourceEvent && !x.redacted) : undefined;
-        card.append(original ? link('원글 보기', href(story(source!) ? 'story' : 'board', sourceRoom, story(source!) ? '' : sourceEvent)) : h('p', {}, '원글이 삭제됐거나 아직 확인할 수 없어요.'));
-      }
       const replies = commentsOf(evs, it.id).filter((x) => x.sender === me || !hide.length || !hitWord(hide, bodyOf(x))), list = full ? replies : replies.slice(-2);
       if (list.length) card.append(commentList(c, r, evs, it.id, list, owner(r)));
       if (full && commentsOff(r, it.id)) card.append(h('p', { class: 'muted' }, '이 글은 댓글을 받지 않아요.'));

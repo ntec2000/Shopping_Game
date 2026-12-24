@@ -4,21 +4,22 @@ import { openModal } from '../ui/modal.ts';
 import { seen as count } from '../stats/seen.ts';
 import { avatar, dataUrl, message, time } from './session.ts';
 import type { MatrixClient } from './matrix.ts';
+import { FEELS } from '../pages/post-count.ts';
 import { readSeen, SEEN, startAt, type Ring } from './story-ring.ts';
 import './story-view.css';
 
 const STAY = 5000;
-export interface ViewHooks { name: (user: string) => string; face: (user: string) => string | undefined; href: (roomId: string, id: string) => string; closed: (roomId: string) => boolean; like: (roomId: string, id: string) => Promise<void>; write: () => void; done: () => void }
+export interface ViewHooks { name: (user: string) => string; face: (user: string) => string | undefined; href: (roomId: string, id: string) => string; closed: (roomId: string) => boolean; /** 내가 누른 반응 */ mine: (roomId: string, id: string) => string; react: (roomId: string, id: string, key: string) => Promise<void>; comments: (roomId: string, id: string, closed: () => void) => void; write: () => void; done: () => void }
 
 /** 스토리를 화면 가득 한 장씩 보여 준다. 끝나면 다음 친구로 넘어가고, 누르고 있으면 멈춘다 */
 export function openStories(c: MatrixClient, list: readonly Ring[], first: number, o: ViewHooks) {
   const me = c.session.userId, seen = readSeen(c.account.get(SEEN), Date.now()), pics = new Map<string, Promise<string>>();
-  let who = first, at = startAt(list[first]!, seen), hold = false, ready = false, left = STAY, tick = 0, long = STAY, changed = false, turn = 0;
+  let wait = false, who = first, at = startAt(list[first]!, seen), hold = false, ready = false, left = STAY, tick = 0, long = STAY, changed = false, turn = 0;
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches; // 움직임을 줄인 사람에게는 저절로 넘기지 않는다
   const bars = h('div', { class: 'sv-bars', 'aria-hidden': 'true' }), head = h('div', { class: 'sv-who' }), stage = h('div', { class: 'sv-stage', 'aria-live': 'polite' }), foot = h('div', { class: 'sv-foot' });
   const btn = (label: string, cls: string, run: () => void, ...kids: (Node | string)[]) => h('button', { type: 'button', class: cls, 'aria-label': label, onclick: run }, ...kids);
   let clip: HTMLVideoElement | null = null, clipUrl = '';
-  const play = () => { if (!clip) return; if (paused || hold || document.hidden) clip.pause(); else if (clip.paused) void clip.play().catch(() => { clip!.muted = true; void clip!.play().catch(() => {}); }); };
+  const play = () => { if (!clip) return; if (paused || hold || wait || document.hidden) clip.pause(); else if (clip.paused) void clip.play().catch(() => { clip!.muted = true; void clip!.play().catch(() => {}); }); };
   const dropClip = () => { clip?.pause(); clip = null; if (clipUrl) URL.revokeObjectURL(clipUrl); clipUrl = ''; };
   const stop = btn('멈추기', 'sv-btn', () => { paused = !paused; sync(); });
   const sync = () => { stop.replaceChildren(paused ? icPlay() : icPause()); stop.setAttribute('aria-label', tr(paused ? '이어 보기' : '멈추기')); play(); };
@@ -50,13 +51,18 @@ export function openStories(c: MatrixClient, list: readonly Ring[], first: numbe
       const next = r.slides[at + 1]?.photo ?? list[who + 1]?.slides[0]?.photo; if (next) void pic(next).catch(() => {});
     } else { stage.className = 'sv-stage is-text'; stage.replaceChildren(h('p', {}, raw(text || ' '))); ready = true; }
     foot.replaceChildren(h('a', { href: o.href(s.item.roomId, s.item.id), onclick: () => m.close() /* 이미 그 글에 있으면 주소가 그대로라 저절로 닫히지 않는다 */ }, mine ? '댓글과 공감 보기' : '글과 댓글 보기'), mine ? btn('새 글 올리기', '', () => { m.close(); o.write(); }, '새 글 올리기')
-      : btn('좋아요', 'sv-like', () => { const b = foot.querySelector<HTMLButtonElement>('.sv-like')!; b.disabled = true; void o.like(s.item.roomId, s.item.id).then(() => { b.textContent = tr('좋아요 보냄'); }, (e: unknown) => { b.disabled = false; toast(message(e), 'err'); }); }, '좋아요'));
+      : btn('댓글', '', () => { wait = true; o.comments(s.item.roomId, s.item.id, () => { wait = false; tick = performance.now(); }); }, '댓글 달기'), mine ? '' : feels(s.item.roomId, s.item.id));
     if (!mine) count('story', r.owner, 'read', s.item.id);
     if (s.item.ts > (seen[r.owner] ?? 0)) { seen[r.owner] = s.item.ts; changed = true; }
   }
+  /** 반응 한 줄: 누르면 보내고, 같은 것을 다시 누르면 거둔다 */
+  function feels(room: string, id: string) {
+    let now = o.mine(room, id), busy = false; const row = h('div', { class: 'sv-feels', role: 'group', 'aria-label': '반응' }), mark = () => { for (const b of row.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === now)); };
+    row.append(...FEELS.map(([k, name]) => h('button', { type: 'button', 'data-k': k, 'aria-label': name, onclick: () => { if (busy) return; busy = true; const old = now; now = now === k ? '' : k; mark(); void o.react(room, id, k).catch((e: unknown) => { now = old; mark(); toast(message(e), 'err'); }).finally(() => { busy = false; }); } }, k))); mark(); return row;
+  }
   const run = () => {
     const now = performance.now(), gone = Math.min(now - tick, 250); tick = now; if (clip && ready) play();
-    if (ready && !paused && !hold && !document.hidden) left -= gone;
+    if (ready && !paused && !hold && !wait && !document.hidden) left -= gone;
     (bars.children[at] as HTMLElement | undefined)?.style.setProperty('--p', String(paused ? 1 : 1 - Math.max(0, left) / long));
     if (left <= 0) go(1);
   };
