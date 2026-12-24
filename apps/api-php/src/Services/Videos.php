@@ -70,7 +70,54 @@ final class Videos
             ON DUPLICATE KEY UPDATE title = VALUES(title), store_name = VALUES(store_name), duration_ms = VALUES(duration_ms), hls_url = VALUES(hls_url), campaign_id = VALUES(campaign_id), status = 'PUBLISHED', rights_expire_at = VALUES(rights_expire_at)",
             ['vc-' . substr($hash, 0, 16), trim($title), trim($store), $ms, "/video_clips/$file", $hash, ($b['ad'] ?? null) === true ? 'ad' : null, $endsAtUtc]);
         $this->db->run("UPDATE kg_video_assets SET status = 'BLOCKED' WHERE hls_url = ? AND content_hash <> ?", ["/video_clips/$file", $hash]); // 같은 이름으로 파일을 바꾸면 예전 영상은 내린다
-        return ['ok' => true, 'file' => $file, 'title' => trim($title), 'ad' => ($b['ad'] ?? null) === true];
+        return ['ok' => true, 'id' => 'vc-' . substr($hash, 0, 16), 'file' => $file, 'title' => trim($title), 'ad' => ($b['ad'] ?? null) === true];
+    }
+
+    /**
+     * 공개 중인 영상 파일을 2MB씩 보낸다(브라우저가 이어서 다시 부른다). 톡 서버에는 /video_clips 웹 폴더가 없어 여기서 내보낸다.
+     * 등록하고 공개한 파일만: 폴더에 있어도 내린 영상은 404
+     */
+    public function file(string $name, ?string $range): array
+    {
+        $path = "$this->dir/$name";
+        if (!$this->db->one("SELECT 1 FROM kg_video_assets v WHERE v.hls_url = ? AND {$this->open()} LIMIT 1", ["/video_clips/$name"]) || !is_file($path)) throw ApiError::notFound('없는 영상이에요');
+        $size = (int) filesize($path); $from = 0; $to = $size - 1;
+        $head = ['Content-Type' => str_ends_with($name, '.webm') ? 'video/webm' : 'video/mp4', 'Accept-Ranges' => 'bytes', 'Cache-Control' => 'public, max-age=86400'];
+        if ($range !== null && $range !== '') {
+            if (preg_match('/^bytes=(\d{0,12})-(\d{0,12})$/D', trim($range), $m) !== 1 || $m[1] . $m[2] === '') return [416, ['code' => 'RANGE', 'message' => '영상 구간을 확인해 주세요'], ['Content-Range' => "bytes */$size"]];
+            if ($m[1] === '') $from = max(0, $size - (int) $m[2]); else { $from = (int) $m[1]; if ($m[2] !== '') $to = min($to, (int) $m[2]); }
+            if ($from > $to) return [416, ['code' => 'RANGE', 'message' => '영상 구간을 확인해 주세요'], ['Content-Range' => "bytes */$size"]];
+            $to = min($to, $from + 2097151); $head['Content-Range'] = "bytes $from-$to/$size";
+        }
+        $head['Content-Length'] = (string) ($to - $from + 1);
+        return [isset($head['Content-Range']) ? 206 : 200, static function () use ($path, $from, $to) {
+            $f = fopen($path, 'rb'); if (!$f) return; fseek($f, $from);
+            for ($left = $to - $from + 1; $left > 0 && !feof($f) && !connection_aborted(); $left -= 65536) { echo fread($f, min(65536, $left)); flush(); }
+            fclose($f);
+        }, $head];
+    }
+
+    /** 앱 안 관리자 화면: 영상 목록·올리기·공개·SNS 링크. 보기는 관리자, 바꾸기는 총관리자만 */
+    public function manage(string $uid, Mall $mall, ?array $b = null): array
+    {
+        $me = $mall->admin($uid, $b !== null); $ads = new VideoAds($this->db);
+        if ($b !== null) switch ($b['do'] ?? null) {
+            case 'upload':
+                $op = $b['op'] ?? null; $id = $b['id'] ?? '';
+                if (!in_array($op, ['start', 'append', 'status', 'finish'], true) || !is_string($id)) throw ApiError::badRequest('BAD_VIDEO', '올리기 요청을 확인해 주세요');
+                $out = (new VideoUpload($this->dir))->handle($id, $op, $b);
+                if ($op === 'finish') VideoAds::log($this->db, $me, 'video.upload', $out);
+                return $out;
+            case 'save':
+                $link = VideoAds::checkLink($b['href'] ?? '', $b['spot'] ?? '');
+                $out = $this->adminSave(['ad' => true] + $b, null); $ads->setLink($me, $out['id'], $link);
+                break;
+            case 'toggle': $id = (string) ($b['id'] ?? ''); $this->adminToggle($id, $b['on'] ?? null); VideoAds::log($this->db, $me, 'video.toggle', ['id' => $id, 'on' => $b['on']]); break;
+            case 'sns': $ads->setSns($me, $b['list'] ?? null); break;
+            default: throw ApiError::badRequest('INVALID_REQUEST', '할 일을 확인해 주세요');
+        }
+        $links = $ads->links(); $x = $this->adminList();
+        return ['videos' => array_map(fn ($v) => $v + ($links[$v['id']] ?? ['href' => '', 'spot' => '']), $x['videos']), 'files' => $x['files'], 'sns' => $ads->sns(true)];
     }
 
     public function adminToggle(string $id, mixed $on): array
@@ -92,7 +139,9 @@ final class Videos
             [$userId, crc32($userId . Db::kstDay($this->db->nowMs()))], // 사용자·날짜별 셔플, 미시청·광고 우선
         );
         $done = array_flip(array_column($this->db->all("SELECT source_key FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'video:done:%'", [$userId]), 'source_key'));
+        $links = (new VideoAds($this->db))->links();
         return array_map(fn ($r) => [
+            'href' => $links[$r['id']]['href'] ?? '', 'spot' => $links[$r['id']]['spot'] ?? '',
             'id' => $r['id'], 'title' => $r['title'], 'store' => $r['store_name'], 'durationMs' => (int) $r['duration_ms'],
             'hue' => crc32($r['id']) % 360, 'tag' => $r['campaign_id'] !== null ? '광고' : '영상', 'src' => $r['hls_url'],
             'ad' => $r['campaign_id'] !== null, 'rewarded' => isset($done["video:done:{$r['id']}"]),
@@ -145,7 +194,8 @@ final class Videos
                 elseif ($dPos > 0 && $elapsed > 0) $gained = $this->addInterval($userId, $s['video_id'], $lastPos, min($pos, $lastPos+$elapsed));
             }
             $this->db->run('UPDATE kg_video_sessions SET ended = ?, last_seq = ?, last_state = ?, last_position_ms = ?, last_seen_at = ? WHERE id = ?', [(int)($state === 'ended'), $seq, $state, $pos, Db::msToDt($now), $sessionId]);
-            $credited = $gained > 0 ? $this->complete($userId, $s, Db::kstDay($now)) : 0;
+            // 광고는 끝까지 재생한 순간에만 준다. 90% 기준은 버퍼링으로 끊긴 몇 초를 봐주는 여유다
+            $credited = ($s['campaign_id'] !== null ? $state === 'ended' && $pos * 1000 >= (int) $s['duration_ms'] * (int) $this->cfg->get('video.completePermille') : $gained > 0) ? $this->complete($userId, $s, Db::kstDay($now)) : 0;
             return $this->result($userId, $credited, $s['video_id']);
         });
     }

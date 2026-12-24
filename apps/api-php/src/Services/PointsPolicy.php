@@ -16,6 +16,7 @@ final class PointsPolicy
     public const NONE_TOTAL = 1_000_000_000;
     /** 키 => [최소, 최대, 한도 없음을 고를 수 있는지] */
     public const KEYS = [
+        'talk.msgPoints' => [0, 100, false], 'video.adPoints' => [0, 5000, false], 'video.points' => [0, 5000, false], 'video.dailyLimit' => [0, 100, false], 'daily.caps.video' => [0, 100_000, false], 'ctxAd.viewPoints' => [0, 1000, false],
         'daily.caps.activity' => [10_000, 100_000, false], 'daily.total' => [1, 1_000_000, true], 'daily.caps.ctxad' => [0, 100_000, false],
         'welcome.points' => [0, 100_000, false], 'invite.points' => [0, 100_000, false], 'invite.max' => [0, 1000, false],
         'referral.points' => [0, 100_000, false], 'referral.slots' => [0, 2, false], 'referral.secondDays' => [0, 3650, false], 'referral.minDays' => [0, 365, false], 'referral.perDay' => [0, 100, false],
@@ -52,7 +53,20 @@ final class PointsPolicy
             $out[$k] = $none && ($k === 'daily.total' ? $v >= self::NONE_TOTAL : $v <= 0) ? null : $v;
         }
         $keys = []; foreach (self::KEYS as $k => $x) $keys[$k] = ['min' => $x[0], 'max' => $x[1], 'none' => $x[2]] + (isset(self::STEPS[$k]) ? ['step' => self::STEPS[$k]] : []);
-        return ['values' => $out, 'keys' => $keys];
+        return ['values' => $out, 'keys' => $keys, 'log' => $this->log()];
+    }
+
+    /** 최근 바꾼 기록 20개: 누가 언제 무엇을 얼마에서 얼마로 */
+    private function log(): array
+    {
+        $out = [];
+        foreach ($this->db->all("SELECT detail, at FROM kg_admin_audit WHERE ip_hash = 'points' AND action = 'points.policy' ORDER BY id DESC LIMIT 20") as $r) {
+            $d = json_decode((string) $r['detail'], true); if (!is_array($d)) continue;
+            $diff = [];
+            foreach ((array) ($d['to'] ?? []) as $k => $v) if (isset(self::KEYS[$k]) && ($d['from'][$k] ?? null) !== $v) $diff[] = ['key' => $k, 'from' => $d['from'][$k] ?? null, 'to' => $v];
+            if ($diff) $out[] = ['by' => (string) ($d['by'] ?? ''), 'at' => Db::dtToMs($r['at']), 'diff' => $diff];
+        }
+        return $out;
     }
 
     public function save(string $uid, array $b): array

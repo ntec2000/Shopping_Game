@@ -25,7 +25,7 @@ final class Config
         'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'play'=>3,'sing'=>3,'walk'=>5,'sleep'=>5,'hot'=>0],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
         // 활동마다 하루 받을 수 있는 횟수(관리자가 바꿈): 작은 활동 20번·10P 5번·큰 것 1번, 놀이 5·노래 3·걷기 4·잠 1
         'eventDaily' => ['like'=>20,'chonAsk'=>20,'visit'=>20,'comment'=>20,'share'=>20,'browse'=>20,'media'=>5,'post'=>5,'chon'=>5,'friend'=>5,'blog'=>1,'profile'=>1,'invite'=>1,'gotLike'=>20,'gotComment'=>20,'gotShare'=>5,'likes10'=>1,'likes50'=>1,'likes100'=>1,'play'=>5,'sing'=>3,'walk'=>4,'sleep'=>1],
-        'ctxAd' => ['showPoints' => 10, 'viewPoints' => 100, 'viewSeconds' => 10], // 대화 속 광고: 보임, 광고 화면을 끝까지 봄
+        'ctxAd' => ['showPoints' => 10, 'viewPoints' => 50, 'viewSeconds' => 10], // 대화 속 광고: 보임, 광고 화면을 끝까지 봄
         'attendanceWeekBonus' => 70000,
         'payoutEnabled' => false,
         'attendanceRewards' => [3000,3000,4000,4000,5000,5000,6000],
@@ -34,7 +34,7 @@ final class Config
         'plan' => ['price'=>50000],
         'timer' => ['intervalSec' => 1200, 'reward' => 100, 'dailyLimit' => 10],
         // 영상: 끝까지(90%) 본 영상마다 한 번만 적립 (평생 1회), 하루 10편
-        'video' => ['completePermille' => 900, 'points' => 400, 'adPoints' => 600, 'dailyLimit' => 10, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
+        'video' => ['completePermille' => 900, 'points' => 400, 'adPoints' => 50, 'dailyLimit' => 10, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
         'reserveReward' => 100,
         'game' => [
             'cooldownSec' => 15, 'timeCutCooldownSec' => 5, 'extendPermille' => 2,

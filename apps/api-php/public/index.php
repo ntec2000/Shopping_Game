@@ -138,4 +138,5 @@ $res = $app->handle($req);
 http_response_code($res[0]);
 foreach ($res[2] ?? [] as $k => $v) header("$k: $v");
 if ($res[0] === 304) exit;
+if ($res[1] instanceof Closure) { ($res[1])(); exit; } // 영상 파일은 JSON이 아니라 조각 그대로 보낸다
 echo json_encode($res[1], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
