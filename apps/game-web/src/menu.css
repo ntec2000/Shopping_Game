@@ -127,3 +127,11 @@ html:not([lang^='ko']) .adf__cta { white-space: normal; max-width: 110px; text-a
 .mn-open { position: sticky; top: calc(env(safe-area-inset-top) + 120px); z-index: 2; grid-column: 1; grid-row: 1; justify-self: start; align-self: start; width: 28px; height: 56px; margin-left: -1px; border: 1px solid var(--line); border-left: 0; border-radius: 0 14px 14px 0; background: var(--surface); color: var(--ink-2); font-size: 1.25rem; box-shadow: 0 3px 8px -3px rgb(0 0 0 / .25); }
 .mn-browse.is-folded .mn-pane { grid-column: 1; grid-row: 1; padding-left: 30px; } .mn-open[hidden] { display: none; }
 html.kd .mn-side { padding-top: 8px; top: calc(env(safe-area-inset-top) + 72px); }
+
+/* 앱 전체 찾기 */
+.mn-past, .mn-like { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; } :is(.mn-past, .mn-like)[hidden] { display: none; } .mn-past > span, .mn-like > span { color: var(--ink-3); font-size: .8125rem; } .mn-past .mn-chip, .mn-like .mn-chip { min-height: 44px; padding-inline: 14px; font: inherit; font-size: .875rem; cursor: pointer; }
+.mn-more { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.mn-hits { margin: 0; padding: 0; list-style: none; }
+.mn-hit { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.mn-hit__p { flex: none; display: grid; place-items: center; width: 44px; height: 44px; } .mn-hit__p .talk-av { width: 44px; height: 44px; } .mn-hit__p img { max-width: 44px; max-height: 44px; border-radius: 12px; object-fit: cover; }
+.mn-hit__t { flex: 1; min-width: 0; display: grid; gap: 2px; } .mn-hit__t :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mn-hit__t b { font-size: .9375rem; font-weight: 600; } .mn-hit__t small { color: var(--ink-3); font-size: .8125rem; }

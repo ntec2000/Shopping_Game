@@ -9,7 +9,10 @@ import { emoji3d } from '../ui/emoji3d.ts';
 import { adCarousel, adFeed } from '../ui/ads.ts';
 import { routeOn } from '../ui/features.ts';
 import { play, setSfx, sfxOn } from '../ui/sfx.ts';
-import { h, tr } from '../ui/dom.ts';
+import { h, raw, tr } from '../ui/dom.ts';
+import { TALK } from '../talk/flag.ts';
+import { finder } from '../menu/find.ts';
+import type { Hit } from '../menu/find-all.ts';
 import type { Page } from '../ui/shell.ts';
 
 const tile = (i: MenuItem, withPath = false) => {
@@ -25,19 +28,32 @@ export function menuPage(): Page {
   let cur = new URLSearchParams(location.hash.split('?')[1] ?? '').get('c') ?? '';
   if (!groups.some((g) => g.id === cur)) cur = groups[0]?.id ?? '';
 
-  // 검색: 입력하면 분류 화면 대신 결과 격자
-  const input = h('input', { class: 'mn-search__in', type: 'search', placeholder: '메뉴·게임·퀴즈 찾기 (예: 볼링, ㄹㄸ)', 'aria-label': '메뉴 찾기', autocomplete: 'off', enterkeyhint: 'search' });
+  // 찾기: 메뉴와 게임, 친구, 대화, 모임, 글, 가게, 상품을 한 번에. 찾은 말은 이 기기에만 남는다
+  const input = h('input', { class: 'mn-search__in', type: 'search', placeholder: TALK ? '무엇이든 찾아보세요 (예: 고스톱, 김밥, ㄹㄸ)' : '메뉴·게임·퀴즈 찾기 (예: 볼링, ㄹㄸ)', 'aria-label': TALK ? '앱 전체에서 찾기' : '메뉴 찾기', autocomplete: 'off', enterkeyhint: 'search', maxlength: 60 });
   const results = h('section', { class: 'mn-results', 'aria-live': 'polite', hidden: true });
-  const browse = h('div', { class: 'mn-browse' });
-  input.addEventListener('input', () => {
-    const q = input.value.trim();
-    browse.hidden = !!q; results.hidden = !q;
+  const browse = h('div', { class: 'mn-browse' }), past = h('div', { class: 'mn-past', hidden: true });
+  let kit: { x: typeof import('../menu/find-all.ts'); shelf: Awaited<ReturnType<typeof import('../menu/find-all.ts').loadShelf>> | null } | undefined, asked = false, timer = 0;
+  const load = () => { if (!TALK || asked) return; asked = true; void import('../menu/find-all.ts').then(async (x) => { kit = { x, shelf: null }; search(); kit.shelf = await x.loadShelf(); search(); }).catch(() => { asked = false; search(); }); };
+  const group = (name: string, all: Hit[]) => { let n = 5; const list = h('ul', { class: 'mn-hits' }), more = h('button', { class: 'mn-more', type: 'button' }, '더 보기');
+    const draw = () => { list.replaceChildren(...all.slice(0, n).map((x) => { const kids = [h('span', { class: 'mn-hit__p' }, x.pic()), h('span', { class: 'mn-hit__t' }, h('b', {}, raw(x.title)), x.sub ? h('small', {}, raw(x.sub)) : null)];
+      return h('li', {}, typeof x.to === 'string' ? h('a', { class: 'mn-hit', href: x.to }, ...kids) : h('button', { class: 'mn-hit', type: 'button', onclick: x.to }, ...kids)); })); more.hidden = all.length <= n; };
+    more.onclick = () => { n += 20; draw(); }; draw(); return h('section', {}, h('h2', { class: 'mn-h' }, name, h('small', { class: 'num' }, String(all.length))), list, more); };
+  function search() {
+    const q = input.value.trim(); browse.hidden = !!q; results.hidden = !q; past.hidden = !!q || !past.childElementCount;
     if (!q) return;
-    const found = searchMenu(q, ALL_ITEMS.filter(on));
-    results.replaceChildren(found.length
-      ? h('div', {}, h('p', { class: 'mn-results__n num' }, `${found.length}개 찾았어요`), h('div', { class: 'mn-grid' }, ...found.slice(0, 40).map((i) => tile(i, true))))
-      : h('p', { class: 'mn-empty' }, `"${q}"에 맞는 메뉴가 없어요`));
-  });
+    const f = finder(q), pool = ALL_ITEMS.filter(on), found = [...new Set([...searchMenu(q, pool), ...f.like.flatMap((w) => searchMenu(w, pool))])], groups = kit ? kit.x.findAll(f, q, kit.shelf) : [], wait = TALK && !kit?.shelf && asked;
+    const n = found.length + groups.reduce((a, g) => a + g.hits.length, 0);
+    results.replaceChildren(h('p', { class: 'mn-results__n num' }, n ? tr('{0}개 찾았어요').replace('{0}', String(n)) : wait ? tr('찾고 있어요') : raw(tr('"{0}"에 맞는 것이 없어요').replace('{0}', q)).textContent!),
+      ...(TALK && f.like.length ? [h('div', { class: 'mn-like' }, h('span', {}, '비슷한 말'), ...f.like.map((w) => h('button', { class: 'mn-chip', type: 'button', onclick: () => { input.value = w; search(); } }, raw(w))))] : []),
+      ...(found.length ? [h('section', {}, h('h2', { class: 'mn-h' }, '메뉴', h('small', { class: 'num' }, String(found.length))), h('div', { class: 'mn-grid' }, ...found.slice(0, 12).map((i) => tile(i, true))))] : []), ...groups.map((g) => group(g.name, g.hits)),
+      ...(n && wait ? [h('p', { class: 'mn-empty' }, '가게와 모임을 더 찾고 있어요')] : []));
+  }
+  const PAST = 'kkb-find', seenBefore = () => { try { const v = JSON.parse(localStorage.getItem(PAST) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 8) : []; } catch { return []; } };
+  const keep = (list: string[]) => { try { localStorage.setItem(PAST, JSON.stringify(list.slice(0, 8))); } catch { /* 저장소를 쓸 수 없는 환경 */ } drawPast(); };
+  function drawPast() { const list = seenBefore(); past.replaceChildren(...(list.length ? [h('span', {}, '최근 찾은 말'), ...list.map((w) => h('button', { class: 'mn-chip', type: 'button', onclick: () => { input.value = w; load(); search(); } }, raw(w))), h('button', { class: 'mn-more', type: 'button', onclick: () => keep([]) }, '모두 지우기')] : [])); past.hidden = !list.length || !!input.value.trim(); }
+  const remember = () => { const q = input.value.trim(); if (q) keep([q, ...seenBefore().filter((x) => x !== q)]); };
+  input.addEventListener('focus', load); input.addEventListener('input', () => { load(); clearTimeout(timer); timer = window.setTimeout(search, 150); });
+  results.addEventListener('click', (e) => { if ((e.target as Element).closest('a, .mn-hit')) remember(); }); drawPast();
 
   // 최근 쓴 메뉴
   const recent = readRecent().map(findItem).filter((i): i is MenuItem => !!i && on(i)).slice(0, 8);
@@ -87,8 +103,8 @@ export function menuPage(): Page {
   const sound = h('button', { class: 'btn btn--line btn--block mn-sound', type: 'button' }, sfxOn() ? '효과음 끄기' : '효과음 켜기');
   sound.addEventListener('click', () => { setSfx(!sfxOn()); sound.textContent = tr(sfxOn() ? '효과음 끄기' : '효과음 켜기'); });
   const el = h('div', { class: 'mn' },
-    h('form', { class: 'mn-search', role: 'search', onsubmit: (e: Event) => { e.preventDefault(); results.querySelector('a')?.click(); } }, input),
-    recentRow, adCarousel('top'), results, browse, sound,
+    h('form', { class: 'mn-search', role: 'search', onsubmit: (e: Event) => { e.preventDefault(); clearTimeout(timer); search(); remember(); input.blur(); } }, input),
+    past, results, recentRow, adCarousel('top'), browse, sound,
     h('p', { class: 'mn-foot' }, '"광고" 표시는 매장·까까바 광고예요. 포인트는 현금으로 바꿀 수 없어요. 3D 그림: Microsoft Fluent Emoji (MIT)'));
   return { el, title: '전체 메뉴' };
 }
