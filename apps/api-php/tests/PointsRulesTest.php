@@ -31,7 +31,8 @@ try {
     // 기본값
     $check((int) $cfg->get('daily.caps.activity') === 50000 && (int) $cfg->get('kkbcoupon.dayPoints') === 50000 && (int) $cfg->get('kkbcoupon.rate') === 1000 && (int) $cfg->get('welcome.points') === 1000 && (int) $cfg->get('events.hot') === 0, '기본값: 활동 하루 50,000P(사용자 12-23), 할인권 교환 하루 50,000P·1,000P=1,000원권, 환영 1,000P, 두 배 활동 없음');
     // 환영 포인트: 한 번만, 하루 한도에 잘리지 않음
-    $check($ex->welcome($a, true)['credited'] === 1000 && $ex->welcome($a, true)['credited'] === 0 && $ex->welcome($a, false)['got'] === true, '환영 포인트는 한 사람 한 번');
+    $check($ex->welcome($a, false)['open'] === true, '받기 전에는 웰컴 게임을 보여 줌');
+    $check($ex->welcome($a, true)['credited'] === 1000 && $ex->welcome($a, true)['credited'] === 0 && $ex->welcome($a, false)['got'] === true && $ex->welcome($a, false)['open'] === false, '환영 포인트는 한 사람 한 번');
     $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) - INTERVAL 40 DAY WHERE user_id = ?', [$b]);
     $check($ex->welcome($b, true)['credited'] === 0, '오래된 회원에게는 저절로 주지 않음');
     $late = $user(); $db->run('UPDATE kg_accounts SET created_at = UTC_TIMESTAMP(3) - INTERVAL 2 HOUR WHERE user_id = ?', [$late]);
@@ -54,7 +55,7 @@ try {
     $rc = $mk(['welcome' => ['since' => gmdate('Y-m-d H:i:s', time() - 3600)], 'features' => ['talkinvite' => 1, 'returncheck' => 1]]);
     $backEx = new Extras($db, $ledger, $rc, fn (string $mx) => true); $downEx = new Extras($db, $ledger, $rc, fn (string $mx) => null);
     $r1 = $user(); $r2 = $user(); $r3 = $user();
-    $check($backEx->welcome($r1, true)['credited'] === 0 && ($backEx->welcome($r1, false)['got'] === false), '다시 가입한 계정은 환영 포인트 없음');
+    $check($backEx->welcome($r1, true)['credited'] === 0 && $backEx->welcome($r1, false)['open'] === false, '다시 가입한 계정은 환영 포인트 없음');
     $check($code(fn () => $backEx->redeem($r1, $backEx->invite($r2)['code'])) === 'RETURNING', '다시 가입한 계정은 초대 포인트 없음');
     $check($code(fn () => $downEx->welcome($r3, true)) === 'TRY_LATER' && $ex->welcome($r3, false)['got'] === false, '물어보지 못하면 주지 않고 나중에 다시');
     $check((new Extras($db, $ledger, $rc, fn (string $mx) => false))->welcome($r3, true)['credited'] === 1000, '처음 가입한 계정은 그대로 받음');

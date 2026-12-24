@@ -130,7 +130,11 @@ final class Extras
         // 스위치를 켠 시각(welcome.since, UTC 'Y-m-d H:i:s') 뒤에 가입한 회원에게만. 비어 있으면 아무에게도 주지 않는다
         $since = (string) ($this->cfg?->get('welcome.since') ?? '');
         $new = preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $since) === 1 && (bool) $this->db->one('SELECT 1 FROM kg_accounts a WHERE a.user_id = ? AND a.created_at >= ? AND a.created_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY AND EXISTS (SELECT 1 FROM kg_matrix_accounts m WHERE m.user_id = a.user_id)', [$uid, $since]);
-        if (!$take || $got || !$new || $pts === 0) return ['points' => $pts, 'got' => $got, 'credited' => 0];
+        if (!$take) { // open: 지금 받을 수 있는 회원인지(앱이 웰컴 게임을 보여 줄지 정한다)
+            try { $open = !$got && $new && $pts > 0 && !$this->returning($uid); } catch (ApiError) { $open = false; }
+            return ['points' => $pts, 'got' => $got, 'credited' => 0, 'open' => $open];
+        }
+        if ($got || !$new || $pts === 0) return ['points' => $pts, 'got' => $got, 'credited' => 0];
         if ($this->returning($uid)) return ['points' => $pts, 'got' => false, 'credited' => 0, 'back' => true];
         $c = $this->db->tx(fn () => $this->ledger->credit($uid, $pts, '가입 환영 포인트', 'welcome:1'));
         return ['points' => $pts, 'got' => true, 'credited' => $c];
