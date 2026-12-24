@@ -31,6 +31,8 @@ $check($run(['id' => '@Minsu:talk.test', 'password' => 'minsu-pass-1'])[0] === 2
 $run(['id' => 'starlight', 'password' => 'right-pass-1', 'device' => ['user' => '@kakao_123:talk.test', 'id' => 'OLDDEV']]); $check(end($sent)[2] === 'OLDDEV', '같은 계정이면 쓰던 기기를 이어 씀');
 $run(['id' => 'starlight', 'password' => 'right-pass-1', 'device' => ['user' => '@someone:talk.test', 'id' => 'OLDDEV']]); $check(end($sent)[2] === null, '다른 계정의 기기는 넘기지 않음');
 $run(['id' => 'starlight', 'password' => 'x'], ['x-forwarded-for' => '1.2.3.4'], 'POST', '203.0.113.9'); $check(end($sent)[1] === '203.0.113.9', '밖에서 보낸 주소 머리글은 쓰지 않고 실제 주소를 넘김');
+$was = LocalHttp::loginFails("$dir/rate", '@minsu:talk.test', time())[0]; $run(['id' => 'minsu', 'password' => 'nope-1']); $run(['id' => 'minsu', 'password' => 'minsu-pass-1']);
+$check(LocalHttp::loginFails("$dir/rate", '@minsu:talk.test', time())[0] === $was + 1, '틀린 비밀번호만 셈');
 $last = 0; for ($i = 0; $i < 12; $i++) $last = $run(['id' => 'nobody' . $i, 'password' => 'x'], [], 'POST', '198.51.100.7', 1_900_000_000)[0];
 $check($last === 429, '한 주소에서 1분에 10번까지');
 $n = 100; $out = []; for ($i = 0; $i < 4; $i++) { $out[] = $run(['id' => 'starlight', 'password' => 'x'], [], 'POST', '198.51.100.20', 1_950_000_000)[0]; $out[] = $run(['id' => 'ghost_user', 'password' => 'x'], [], 'POST', '198.51.100.21', 1_950_000_000)[0]; }

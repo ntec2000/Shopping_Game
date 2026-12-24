@@ -57,7 +57,7 @@ function begin(s: Session) {
   void import('./push.ts').then((x) => { if (client === mine) x.renewPush(mine); }).catch(() => {});
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
   void Promise.all([import('./ring.ts'), import('./anniv-watch.ts')]).then(([r, a]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine)); }).catch(() => {});
-  { let n = 0; const t = window.setInterval(() => { if (client !== mine || ++n > 60) { clearInterval(t); return; } if (!mine.ready) return; clearInterval(t); void import('./people.ts').then((x) => x.sweepBlocked(mine)).catch(() => {}); void import('./temp-pass-ui.ts').then((x) => x.watchNotice(mine)).catch(() => {}); }, 2000); } // 앱을 열면 한 번, 첫 동기화가 끝난 뒤: 이미 차단한 사람을 내 스토리·흔적 방에서 내보낸다 // 첫 화면 크기를 지키려고 나중에 받는다
+  { let n = 0; const t = window.setInterval(() => { if (client !== mine || ++n > 60) { clearInterval(t); return; } if (!mine.ready) return; clearInterval(t); void import('./people.ts').then((x) => x.sweepBlocked(mine)).catch(() => {}); void import('./temp-pass-ui.ts').then((x) => x.watchNotice(mine)).catch(() => {}); void import('./login-alert.ts').then((x) => x.checkLogins(mine)).catch(() => {}); }, 2000); } // 앱을 열면 한 번, 첫 동기화가 끝난 뒤: 이미 차단한 사람을 내 스토리·흔적 방에서 내보낸다 // 첫 화면 크기를 지키려고 나중에 받는다
 }
 /** 업무 공간에서 정한 쉬는 시간이면 그 공간과 묶은 대화방은 울리지 않는다 */
 function resting(c: MatrixClient, room: Room) {
@@ -210,7 +210,7 @@ function loginForm(): HTMLElement {
       try {
         const s = await idLogin(id.value, pw.value); markLogin('id');
         enter(s); const c = client!; // 한 계정은 한 기기에서만: 전에 쓰던 기기를 로그아웃시킨다
-        await dropped(c.dropOthers(pw.value));
+        await dropped(onlyHere(s.token).catch(() => null).then((n) => n ?? c.dropOthers(pw.value))); // 서버가 하면 로그아웃된 기기에 알림도 간다
       } catch (e) { toast(e instanceof MatrixError && e.code === 'M_FORBIDDEN' ? '아이디나 비밀번호가 맞지 않아요. 까까바 쇼핑몰 계정과는 따로예요. 처음이면 위의 간편 로그인을 눌러 주세요.' : message(e), 'err'); }
       finally { pw.value = ''; }
     });

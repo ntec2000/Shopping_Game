@@ -23,7 +23,7 @@ async function register(c: MatrixClient): Promise<boolean> {
   const { mac } = await ok.json() as { mac: string };
   // append를 켜지 않아 이 휴대폰에서 먼저 로그인했던 사람의 알림은 오지 않는다
   await c.call('POST', '/pushers/set', { kind: 'http', app_id: APP, pushkey: keys.p256dh, app_display_name: '까까바톡', device_display_name: '까까바톡 웹', lang: document.documentElement.lang || 'ko', append: false,
-    data: { url, format: 'event_id_only', endpoint, auth: keys.auth, mac, text: tr('새 메시지가 도착했어요.') } });
+    data: { url, format: 'event_id_only', endpoint, auth: keys.auth, mac, text: tr('새 메시지가 도착했어요.'), login: tr('다른 기기에서 로그인했어요. 내가 아니면 비밀번호를 바꿔 주세요.') } });
   return true;
 }
 /** 앱을 열 때마다 조용히 다시 맞춘다(로그인이 바뀌면 서버가 예전 등록을 지운다) */

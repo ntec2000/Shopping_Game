@@ -45,3 +45,9 @@ test('최근 로그인 기록은 열 개까지만 읽고, 새 비밀번호는 �
   for (const bad of ['short1a', 'abcdefghijk', 'ABCDEFGHI123']) assert.notEqual(passwordProblem('old', bad, bad), '');
   assert.notEqual(passwordProblem('old', 'goodpass1234', 'goodpass1235'), ''); assert.notEqual(passwordProblem('goodpass1234', 'goodpass1234', 'goodpass1234'), ''); assert.equal(passwordProblem('old', 'goodpass1234', 'goodpass1234'), '');
 });
+
+test('처음 보는 기기의 로그인만 물어본다', async () => {
+  const { readSeen, strangeLogins } = await import('../src/talk/kit/secure.ts'), list = [{ at: 40, on: 'Windows, Edge' }, { at: 30, on: 'Android, Chrome' }, { at: 20, on: 'iPhone, Safari' }, { at: 5, on: 'Mac, Safari' }];
+  assert.deepEqual(strangeLogins(list, { at: 10, on: ['iPhone, Safari'], fail: 0 }, 'Android, Chrome').map((x) => x.at), [40]);
+  assert.equal(readSeen(null), null); assert.equal(readSeen('{"at":1}'), null); assert.deepEqual(readSeen('{"at":1,"fail":2,"on":["a",3]}'), { at: 1, fail: 2, on: ['a'] });
+});
