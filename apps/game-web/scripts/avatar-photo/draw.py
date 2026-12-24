@@ -150,10 +150,11 @@ M += [
 ]
 
 def Q(x, age, build, face, skin):
-    """특징을 항목으로 나눠 적으면 모두 한 사람처럼 닮게 나와서, 체형과 인상을 앞세운 문장으로 적는다(w27, m27부터)"""
+    """특징을 항목으로 나눠 적으면 모두 한 사람처럼 닮게 나와서, 체형과 인상을 앞세운 문장으로 적는다(w27, m27부터).
+    웃는 얼굴로 적어도 서로 닮아지므로 다문 입으로 먼저 그리고(w27n), 그 그림을 보여 주며 옅은 미소만 더한다(w27)"""
     who, she = ('woman', 'She') if x == 'w' else ('man', 'He')
     hair = "Hair slicked back flat and tied out of sight behind the head" if x == 'w' else "Very short neat buzz cut, smooth hairless upper lip and chin"
-    return f"Unretouched ID photo of a {build} Korean {who} aged {age}, a fictional ordinary person, not a model. {she} has {face}, and healthy {skin} skin. These features are strong and obvious. {hair}, whole forehead and both ears visible, nothing beside the neck. {T.replace('relaxed face with a very faint closed-mouth smile', 'closed mouth, soft friendly expression')}"
+    return f"Unretouched ID photo of a {build} Korean {who} aged {age}, a fictional ordinary person, not a model. {she} has {face}, and healthy {skin} skin. These features are strong and obvious. {hair}, whole forehead and both ears visible, nothing beside the neck. {T.replace('relaxed face with a very faint closed-mouth smile', 'calm neutral face, lips closed')}"
 
 
 # 나이, 체형과 인상, 얼굴, 피부
@@ -163,32 +164,32 @@ NEW = {
         (24, "very slender", "a long narrow face with sharp cheekbones, huge round double-lid eyes, a long high-bridged nose and a wide thin mouth", "fair"),
         (26, "athletic", "a broad square face with an angular jaw, long narrow fox eyes lifted at the outer corners, a wide strong nose and thick full lips", "tanned"),
         (21, "petite baby-faced", "a short face with a wide forehead and a tiny pointed chin, big droopy puppy eyes set far apart, a tiny upturned nose and small pouty lips", "fair"),
-        (28, "sturdy cheerful", "a wide pear-shaped face with full lower cheeks, crescent smiling eyes, a broad rounded nose and a wide smiling mouth", "medium beige"),
+        (28, "youthful sturdy", "a wide pear-shaped young face with full smooth lower cheeks, crescent-shaped eyes, a broad rounded nose and a wide mouth", "medium beige"),
         (23, "slim sharp-looking", "a V-line face with a sharp chin, long thin monolid eyes, high thin angled eyebrows, a sharp pointed nose and thin lips", "fair"),
-        (27, "elegant tall", "a long oval face with a high forehead, large deep double-lid eyes, a high straight nose and a medium mouth with a peaked cupid's bow", "medium beige"),
+        (27, "tall", "a long oval face with a high forehead, large deep double-lid eyes, a high straight nose and a medium mouth with a peaked cupid's bow", "medium beige"),
         (29, "down-to-earth", "a flat wide face with broad cheekbones, small round bead-like eyes, faint short eyebrows, a low short nose and a straight flat mouth", "tanned"),
-        (25, "glamorous", "a heart-shaped face with high cheekbones, large cat eyes with thick lashes, dark arched eyebrows, a slim nose and very full lips", "tanned"),
+        (25, "striking", "a heart-shaped face with high cheekbones, large cat eyes with thick lashes, dark arched eyebrows, a slim nose and very full lips", "tanned"),
         (24, "quiet bookish", "a small egg-shaped face with a soft chin, calm half-lidded monolid eyes, straight low eyebrows, a long slightly drooping nose and a tiny mouth", "fair"),
         (28, "sporty short-faced", "a short square face with a cleft chin, round lively double-lid eyes, thick bushy eyebrows, a short fleshy nose and a wide thin mouth", "tanned"),
         (31, "slim stern", "a diamond face with very wide cheekbones and a narrow chin, sharp deep-set hooded eyes, thick low straight eyebrows, an aquiline nose with a bump and flat thin lips", "medium beige"),
         (34, "plump gentle", "a round face with a soft double chin, long gently drooping eyes, soft round eyebrows, a small rounded nose and small full lips", "fair"),
         (36, "refined", "a long rectangular face with a firm chin, narrow almond eyes, sleek long eyebrows, a long narrow nose and medium lips", "fair"),
         (32, "bright freckled", "a wide heart-shaped face with a small chin and light freckles, wide-set round eyes, light feathery eyebrows, a short upturned nose and a wide full mouth", "medium beige"),
-        (38, "thin tired-looking but kind", "a thin oval face with hollow cheeks, large deep-set eyes with folds, thin arched eyebrows, a narrow bony nose and a thin upper lip with a full lower lip", "fair"),
+        (38, "thin gentle youthful", "a thin oval face with slightly hollow cheeks, large deep-set double-lid eyes, thin arched eyebrows, a narrow bony nose and a thin upper lip with a full lower lip", "fair"),
         (35, "robust", "a trapezoid face with a very wide jaw, small triangular hooded eyes, dense straight eyebrows, a wide nose with wide nostrils and thick lips", "tanned"),
         (46, "plump motherly", "a wide round face with full cheeks and smile lines, small crescent eyes, soft short eyebrows, a wide rounded nose and a wide mouth", "medium beige"),
         (48, "slim professional", "a long face with high cheekbones and fine lines, sharp long eyes, neat dark arched eyebrows, a high straight nose and thin lips", "fair"),
-        (53, "sturdy", "a square face with sagging cheeks and crow's feet, hooded medium eyes, dark tattooed eyebrows, a broad nose and full lips with fine lines", "tanned"),
+        (53, "sturdy", "a square face with sagging cheeks and crow's feet, hooded medium eyes, neat dark arched eyebrows, a broad nose and full lips with fine lines", "tanned"),
         (57, "slender graceful", "a small oval face with crow's feet and smile lines, large aged double-lid eyes, thin arched eyebrows, a slim nose and small lips", "fair"),
-        (63, "round kind", "a round wrinkled face with soft sagging cheeks and slightly greying hair, tiny smiling hooded eyes, sparse eyebrows, a short wide nose and thin lips", "medium beige"),
+        (63, "round kind", "a round wrinkled face with soft sagging cheeks and slightly greying hair, tiny hooded eyes, sparse eyebrows, a short wide nose and thin lips", "medium beige"),
         (69, "thin dignified", "a long bony face with deep wrinkles and grey hair, deep-set aged eyes, thin grey eyebrows, a long high nose and a thin wide mouth", "fair"),
     ],
     'm': [
         (22, "baby-faced", "a short round face with full cheeks and a tiny chin, big round puppy eyes, soft bushy eyebrows, a small button nose and small full lips", "fair"),
         (24, "very slender", "a long narrow face with a sharp chin and hollow cheeks, long thin monolid eyes, thin straight eyebrows, a long high nose and thin lips", "fair"),
         (27, "muscular", "a wide square face with a heavy angular jaw, small calm eyes, thick black straight eyebrows, a broad strong nose and thick lips", "tanned"),
-        (23, "delicate handsome", "a small V-line face, large clear double-lid eyes, soft straight eyebrows, a slim pointed nose and heart-shaped lips", "fair"),
-        (28, "stocky friendly", "a wide round face with a soft double chin, small crescent smiling eyes, short thick eyebrows, a wide fleshy nose and a wide smiling mouth", "medium beige"),
+        (23, "delicate", "a small V-line face, large clear double-lid eyes, soft straight eyebrows, a slim pointed nose and heart-shaped lips", "fair"),
+        (28, "stocky", "a wide round face with a soft double chin, small crescent-shaped puffy eyes, short thick eyebrows, a wide fleshy nose and a wide mouth", "medium beige"),
         (26, "sharp-looking", "a diamond face with prominent cheekbones, strongly upturned fox eyes, angled eyebrows, an aquiline nose with a bump and thin flat lips", "medium beige"),
         (21, "boyish", "a small egg-shaped face, wide-set sleepy monolid eyes, faint short eyebrows, a tiny upturned nose and small pouty lips", "fair"),
         (29, "tall and rugged", "a long rectangular face with a strong chin, deep-set double-lid eyes, heavy low eyebrows, a big straight nose and a wide mouth", "tanned"),
@@ -200,15 +201,16 @@ NEW = {
         (35, "lean stern", "a bony face with sharp cheekbones, triangular hooded eyes, dense low eyebrows, a high bony nose and a flat thin mouth", "tanned"),
         (38, "solid", "a short square face with a cleft chin, medium inner-fold eyes, thick arched eyebrows, a wide straight nose and a thick lower lip", "medium beige"),
         (32, "refined", "a slim long face with a pointed chin, large elegant eyes, sleek long eyebrows, a sharp high nose and small full lips", "fair"),
-        (42, "plump cheerful", "a round face with smile lines, tiny crescent eyes, short eyebrows, a bulbous nose and a wide mouth", "medium beige"),
+        (42, "plump", "a round face with smile lines, tiny crescent eyes, short eyebrows, a bulbous nose and a wide mouth", "medium beige"),
         (45, "broad-shouldered", "a wide square face with light forehead lines, hooded eyes, very thick eyebrows, a big wide nose and thick lips", "tanned"),
         (48, "slim intellectual", "a long narrow face with fine lines and hollow cheeks, deep-set tired eyes, thin eyebrows, a long narrow nose and thin lips", "fair"),
         (52, "heavy-set", "a wide round face with a double chin and crow's feet, small puffy eyes, greying short eyebrows, a short wide nose and medium lips", "medium beige"),
         (56, "sturdy weathered", "a square face with sagging cheeks and forehead lines, medium double-lid eyes with crow's feet, greying thick eyebrows, a strong nose and a wide mouth", "tanned"),
-        (62, "gentle", "an oval wrinkled face with grey hair, drooping smiling eyes, long grey eyebrows, a long nose with a round tip and thin lips", "medium beige"),
+        (62, "gentle", "an oval wrinkled face with grey hair, drooping hooded eyes, long grey eyebrows, a long nose with a round tip and thin lips", "medium beige"),
         (68, "thin dignified", "a long bony face with deep wrinkles and white-grey hair, deep-set eyes, bushy grey eyebrows, a high thin nose and a thin wide mouth", "fair"),
     ],
 }
+SMILE = "Keep the same person: identical face shape, eyes, nose, skin, age, hair, head size and position, framing, flat even lighting, white t-shirt and plain grey background. Change only the expression: relaxed forehead, kind eyes and a very faint pleasant smile with the lips closed and the mouth corners slightly raised."
 K = "Keep the same person: identical face, identical head size and position, expression, framing, flat even lighting, white t-shirt and plain grey background. "
 C = "Keep the same person: identical face, identical head size and position, hair pulled back, expression, framing, flat even lighting and plain grey background. Change only the clothing: "
 HB = "traditional hanbok. The top is a silk jeogori jacket that wraps across the chest in a diagonal V-shaped neckline, the left panel overlapping, edged by a narrow plain white collar band, bare neck, no shirt collar, no buttons, fastened with a single-loop ribbon."
@@ -350,7 +352,8 @@ jobs = []
 for x, rest in (('w', W), ('m', M)):
     she, ref = 'she' if x == 'w' else 'he', f'{x}1'
     jobs += [(f'{x}{i + 1}', P(x, *v), 700 + i + (100 if x == 'm' else 0), None) for i, v in enumerate([FIRST[x], *rest])]
-    jobs += [(f'{x}{i + 27}', Q(x, *v), 9000 + i * 37 + (5000 if x == 'm' else 0), None) for i, v in enumerate(NEW[x])]
+    jobs += [(f'{x}{i + 27}n', Q(x, *v), 9000 + i * 37 + (5000 if x == 'm' else 0), None) for i, v in enumerate(NEW[x])]
+    jobs += [(f'{x}{i + 27}', SMILE, 12000 + i, f'{x}{i + 27}n') for i in range(len(NEW[x]))]
     jobs += [(f'{x}h{i + 1}', K + f"Change only the hairstyle: {she} now has {v}. Natural dark hair with fine visible strands.", 1000 + i, ref) for i, v in enumerate(H[x] + HX[x])]
     jobs += [(f'{x}c{i + 1}', C + v + ('' if v.endswith('.') else '.'), 1100 + i, ref) for i, v in enumerate(L[x])]
     jobs += [
