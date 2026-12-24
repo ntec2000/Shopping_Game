@@ -3,7 +3,7 @@
 .a2-tabs { display: flex; gap: 8px; margin: 12px 0; overflow-x: auto; scrollbar-width: none; } .a2-tabs button { flex: none; } .a2 [hidden] { display: none; }
 .a2 button, .a2 input, .a2 summary { min-height: 44px; min-width: 44px; max-width: 100%; }
 .a2-tabs button { margin: 0; padding: 8px 16px; border-radius: 22px; white-space: nowrap; }
-.a2-tabs [aria-selected="true"] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+.a2 .a2-tabs button[aria-selected="true"] { color: var(--bg); background: var(--ink); border-color: var(--ink); }
 .a2 :focus-visible { outline: 2px solid var(--mint-ink); outline-offset: 2px; }
 .a2-form { display: grid; gap: 10px; min-width: 0; }
 .a2-form input { width: 100%; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 10px; border-radius: 8px; }
