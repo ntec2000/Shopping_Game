@@ -1,218 +1,67 @@
-import { api, ApiFailure, type HeartbeatInput, type VideoItem, type VideoSession } from '../api/index.ts';
+/** 영상: 위로 밀어 넘기는 세로 화면. 끝까지 보면 포인트(판정은 서버). 반복해서 틀지 않고 끝에서 받은 포인트와 다음 할 일을 보여 준다 */
+import { api, type VideoItem } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
-import { fmtClock, fmtNum, h, svg, toast, tr } from '../ui/dom.ts';
-import { icBack, icCC, icDown, icFlag, icMute, icPause, icPlay, icSound, icUp } from '../ui/icons.ts';
+import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { icBack, icDown, icMute, icon, icPlay, icSound, icUp } from '../ui/icons.ts';
+import { goLink, srcOf, watch, type Watch } from '../ui/ad-watch.ts';
 import type { Page } from '../ui/shell.ts';
-import { TALK } from '../talk/flag.ts';
-import { exTag, loading, retryView } from './common.ts';
+import { loading, retryView } from './common.ts';
+import './videos.css';
 
-/**
- * 9:16 세로 영상 피드. 까까바 영상 서버가 아직 없어 재생은 시뮬레이션이다 (mock 영상).
- * 적립은 서버가 heartbeat로 판정한다: 5초 간격 + 상태 변경 시 전송, 화면 숨김·정지·탐색은 구간을 끊는다.
- */
-const HEARTBEAT_MS = 5000;
+const icShare = icon('M4 12v7h16v-7', 'M12 3v12', 'M8 7l4-4 4 4');
 
-export function videosPage(): Page {
-  const el = h('div', {});
-  let disposed = false;
-  let list: VideoItem[] = [];
-  let idx = 0, playing = true, muted = true, captions = false;
-  let session: VideoSession | null = null, seq = 0, pos = 0, lastFrame = 0, lastBeat = 0, raf = 0;
-  let seen = 0, limitReached = false, rewarded = false; // seen: 이 영상에서 본 위치(화면 표시용). 적립 판정은 서버만
-  const reels: { root: HTMLElement; bar: HTMLElement; play: HTMLButtonElement; cc: HTMLElement; video: HTMLVideoElement | null }[] = [];
-  const cur = () => reels[idx]?.video ?? null;
+/** first: 이 영상부터(영상 광고 보기에서 고른 영상) */
+export function videosPage(first = '', onlyAds = false): Page {
+  const el = h('div', {}), feed = h('div', { class: 'vd', tabindex: '-1' });
+  let all: VideoItem[] = [], ads = onlyAds, muted = true, now = -1, live: Watch | null = null, io: IntersectionObserver | null = null, gone = false, pay = { points: 0, adPoints: 0 };
+  let reels: { v: VideoItem; root: HTMLElement; video: HTMLVideoElement; slot: HTMLElement; end: HTMLElement; bar: HTMLElement; play: HTMLElement }[] = [];
 
-  // 포인트 코인 배지: 영상을 90%까지 보면 한 바퀴가 차고 적립된다. 아래 알약에 내 포인트
-  const C_LEN = 163.4; // 2πr, r=26
-  const ringFg = svg('circle', { cx: 32, cy: 32, r: 26, fill: 'none', stroke: '#30D1B4', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': String(C_LEN), 'stroke-dashoffset': String(C_LEN) });
-  const ringText = h('span', { class: 'coinring__pts num' }, '-');
-  const coin = h('span', { class: 'coinring__coin', 'aria-hidden': 'true' }, 'P');
-  const ring = h('div', { class: 'coinring', role: 'progressbar', 'aria-label': '이 영상 적립까지 진행', 'aria-valuemin': 0, 'aria-valuemax': 100 },
-    svg('svg', { viewBox: '0 0 64 64', width: 64, height: 64 }, svg('circle', { cx: 32, cy: 32, r: 26, fill: 'rgba(0,0,0,.45)', stroke: 'rgba(255,255,255,.22)', 'stroke-width': 5 }), ringFg), coin, ringText);
-  let shownPoints = -1;
-  const status = h('p', { class: 'feed__status', 'aria-live': 'polite' }, '불러오는 중');
-  const feed = h('div', { class: 'feed', tabindex: '-1' });
-  // 화면 맨 위 한가운데: 적립까지 남은 시청 시간(크게) + 받을 포인트
-  const remainEl = h('p', { class: 'feed__remain num', 'aria-hidden': 'true' }, '');
-  const hud = h('div', { class: 'feed__hud' },
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '영상 닫기', onclick: () => closeOrBack() }, icBack()), h('div', { class: 'feed__goal' }, remainEl, status, exTag('예시 포인트')), ring);
-
-  /** 이 영상을 본 정도(90%가 한 바퀴). 이미 적립한 영상은 꽉 찬 상태로 둔다. */
-  function paintRing(_extraMs = 0) {
-    const v = list[idx];
-    const k = rewarded || !v ? 1 : Math.min(1, Math.max(seen, pos) / (v.durationMs * 0.9));
-    ringFg.setAttribute('stroke-dashoffset', String(C_LEN * (1 - k)));
-    ring.classList.toggle('is-done', rewarded);
-    ring.setAttribute('aria-valuenow', String(Math.round(k * 100)));
-    const left = rewarded || !v ? 0 : Math.max(0, v.durationMs * 0.9 - Math.max(seen, pos));
-    const txt = tr(rewarded ? '적립 완료' : v ? `${fmtClock(left)} 남음` : '');
-    if (remainEl.textContent !== txt) remainEl.textContent = txt;
+  const step = (d: number) => reels[now + d]?.root.scrollIntoView({ behavior: 'smooth' });
+  function start(i: number) {
+    if (i === now || gone) return; live?.stop(); reels[now]?.video.pause(); now = i; const r = reels[i]!; r.end.hidden = true;
+    for (const n of [r, reels[i + 1]]) if (n && !n.video.src) n.video.src = srcOf(n.v); // 지금 것과 다음 것만 받는다
+    r.video.currentTime = 0; r.video.muted = muted;
+    live = watch(r.v, r.video, r.v.ad ? pay.adPoints : pay.points, { end: (say) => finish(r, i, say) }); r.slot.replaceChildren(live.ring);
+    void r.video.play().catch(() => { r.play.hidden = false; }); // 자동 재생을 막는 기기에서는 재생 단추를 보인다
   }
-  function showPoints(p: number, gained: number) {
-    if (shownPoints >= 0 && gained > 0) {
-      ring.classList.remove('is-gain'); void ring.offsetWidth; ring.classList.add('is-gain');
-      const pop = h('span', { class: 'coinring__pop num', 'aria-hidden': 'true' }, `+${gained}`);
-      ring.append(pop); setTimeout(() => pop.remove(), 1200);
-    }
-    shownPoints = p; ringText.textContent = fmtNum(p);
+  function finish(r: typeof reels[number], i: number, say: string) {
+    const again = h('button', { type: 'button', class: 'btn btn--ghost' }, '다시 보기'), next = reels[i + 1] ? h('button', { type: 'button', class: 'btn btn--ghost' }, '다음 영상') : h('a', { class: 'btn btn--ghost', href: '#/video-ads' }, '영상 목록');
+    again.onclick = () => { now = -1; start(i); }; next.addEventListener('click', () => step(1));
+    set(r.end, h('b', { role: 'status' }, say), goLink(r.v.href ?? ''), h('div', { class: 'vd-two' }, again, next)); r.end.hidden = false;
   }
-
-  async function beat(state: HeartbeatInput['state']) {
-    if (!session) return;
-    lastBeat = performance.now();
-    try {
-      const r = await api.heartbeat(session.id, { seq: ++seq, state, positionMs: Math.floor(pos) });
-      limitReached = r.limitReached; rewarded = !!r.rewarded; seen = Math.max(seen, pos);
-      const gained = r.credited;
-      if (gained > 0) { toast(`영상 시청 ${gained}포인트 적립`); if (list[idx]) list[idx]!.rewarded = true; }
-      showPoints(r.points, gained);
-      status.textContent = tr(rewarded ? '적립 완료 · 다음 영상으로 넘겨 보세요' : limitReached ? '오늘 영상 적립(10편)을 다 받았어요' : `끝까지 보면 ${list[idx]?.ad ? r.summary.adPoints : r.summary.points}P`);
-      paintRing();
-    } catch (e) {
-      if (e instanceof ApiFailure && e.code === 'SESSION_ENDED') { status.textContent = tr('다른 기기에서 재생 중이라 적립이 멈췄어요'); session = null; }
-      else status.textContent = tr('연결이 끊겨 이 구간은 적립되지 않아요');
-    }
+  function reel(v: VideoItem, i: number, n: number) {
+    const video = h('video', { playsinline: true, preload: 'auto' }), bar = h('i', {}), slot = h('div', { class: 'vd-ring' }), end = h('div', { class: 'vd-end', hidden: true }), play = h('button', { type: 'button', class: 'vd-play', 'aria-label': '재생', hidden: true }, icPlay());
+    video.muted = true; const flip = () => { if (video.ended) return; if (video.paused) void video.play().catch(() => {}); else video.pause(); };
+    video.addEventListener('timeupdate', () => { bar.style.transform = `scaleX(${video.duration ? video.currentTime / video.duration : 0})`; }); video.addEventListener('play', () => { play.hidden = true; end.hidden = true; }); video.addEventListener('pause', () => { play.hidden = video.ended; });
+    video.addEventListener('error', () => { if (video.src) { set(end, h('b', { role: 'status' }, '영상을 불러오지 못했어요.')); end.hidden = false; } });
+    video.onclick = flip; play.onclick = flip;
+    const sound = h('button', { type: 'button', class: 'vd-sound' }), paintSound = () => { sound.replaceChildren(muted ? icMute() : icSound(), h('span', {}, muted ? '소리 켜기' : '소리 끄기')); };
+    sound.onclick = () => { muted = !muted; for (const r of reels) r.video.muted = muted; feed.dispatchEvent(new Event('vd-sound')); }; paintSound(); feed.addEventListener('vd-sound', paintSound);
+    const share = h('button', { type: 'button' }, icShare(), h('span', {}, '공유')); share.onclick = async () => {
+      const url = `${location.origin}${location.pathname}#/videos?v=${encodeURIComponent(v.id)}`; try { if (navigator.share) await navigator.share({ title: v.title, url }); else { await navigator.clipboard.writeText(url); toast(tr('주소를 복사했어요.')); } } catch { /* 그만둠 */ } };
+    const root = h('section', { class: 'vd-one', 'data-i': i, 'aria-label': `${i + 1}/${n} ${v.title}` }, video, slot, play, h('div', { class: 'vd-rail' }, sound, share),
+      h('div', { class: 'vd-say' }, v.ad ? h('small', {}, '광고') : null, h('b', {}, raw(v.store)), h('p', {}, raw(v.title)), goLink(v.href ?? '')), end, h('div', { class: 'vd-bar', 'aria-hidden': 'true' }, bar));
+    return { v, root, video, slot, end, bar, play };
   }
-
-  async function startCurrent() {
-    const v = list[idx]!;
-    if (session) await api.endVideo(session.id, pos).catch(() => {});
-    reels.forEach((r, i) => { if (r.video && i !== idx) r.video.pause(); });
-    const vid = cur();
-    if (vid) { vid.currentTime = 0; if (playing) void vid.play().catch(() => setPlaying(false)); }
-    pos = 0; seq = 0; session = null;
-    try {
-      rewarded = !!v.rewarded; seen = 0;
-      session = await api.startVideo(v.id);
-      seen = session.creditedMs;
-      await beat(playing ? 'playing' : 'paused');
-    } catch { status.textContent = tr('영상 정보를 불러오지 못했어요'); }
-    lastFrame = performance.now();
+  function build(from = '') {
+    live?.stop(); live = null; io?.disconnect(); now = -1; const list = ads ? all.filter((v) => v.ad) : all;
+    for (const b of tabs.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === (ads ? 'ad' : 'all')));
+    reels = list.map((v, i) => reel(v, i, list.length));
+    feed.replaceChildren(...(reels.length ? reels.map((r) => r.root) : [h('section', { class: 'vd-none' }, h('h2', {}, '지금 볼 수 있는 영상이 없어요'), h('a', { class: 'btn', href: '#/video-ads' }, '까까바 공식 영상 보기'))]));
+    if (!reels.length) return; const i = Math.max(0, list.findIndex((v) => v.id === from)); if (i) reels[i]!.root.scrollIntoView();
+    io = new IntersectionObserver((xs) => { for (const x of xs) if (x.isIntersecting) start(Number((x.target as HTMLElement).dataset.i)); }, { root: feed, threshold: 0.6 }); for (const r of reels) io.observe(r.root);
   }
-
-  function frame(t: number) {
-    if (disposed) return;
-    const dt = t - lastFrame; lastFrame = t;
-    const v = list[idx];
-    const vid = cur();
-    if (v && vid) {
-      const p = vid.currentTime * 1000;
-      if (p + 1000 < pos) { void beat('ended'); pos = p; void beat('seek'); } // 반복 재생: 적립 없음
-      else pos = p;
-      const r = reels[idx];
-      if (r && v.durationMs) r.bar.style.width = `${(pos / v.durationMs) * 100}%`;
-      if (playing && !vid.paused && t - lastBeat >= HEARTBEAT_MS) void beat('playing');
-      if (session) paintRing(playing && !vid.paused ? t - lastBeat : 0);
-    } else if (v && playing && !document.hidden) {
-      pos += Math.min(dt, 250); // 영상 파일이 없으면 재생 시뮬레이션
-      if (pos >= v.durationMs) {
-        void beat('ended');
-        pos = 0; // 자동 반복: 서버가 이미 인정한 구간이므로 적립 없음
-        void beat('seek');
-      }
-      const r = reels[idx];
-      if (r) r.bar.style.width = `${(pos / v.durationMs) * 100}%`;
-      if (t - lastBeat >= HEARTBEAT_MS) void beat('playing');
-      if (session) paintRing(t - lastBeat);
-    }
-    raf = requestAnimationFrame(frame);
-  }
-
-  function setPlaying(p: boolean) {
-    playing = p;
-    const vid = cur();
-    if (vid) { if (p) void vid.play().catch(() => {}); else vid.pause(); }
-    reels.forEach((r) => { r.play.replaceChildren(playing ? icPause() : icPlay()); r.play.setAttribute('aria-label', tr(playing ? '일시정지' : '재생')); r.play.style.opacity = playing ? '0' : '1'; });
-    void beat(playing ? 'playing' : 'paused');
-  }
-
-  function build() {
-    reels.length = 0;
-    feed.replaceChildren(...list.map((v, i) => {
-      const frameEl = h('div', { class: 'reel__frame', 'aria-hidden': 'true' });
-      let video: HTMLVideoElement | null = null;
-      if (v.src) {
-        video = h('video', { class: 'reel__video', src: TALK && v.src.startsWith('/') ? `https://kkakkaba.com${v.src}` : v.src, playsinline: true, loop: true, preload: i === 0 ? 'auto' : 'metadata' });
-        video.muted = muted;
-        // 버퍼링·탐색은 서버에 알려 그 구간을 끊는다
-        video.addEventListener('waiting', () => { if (i === idx) void beat('buffering'); });
-        video.addEventListener('playing', () => { if (i === idx) void beat('playing'); });
-        video.addEventListener('seeking', () => { if (i === idx) void beat('seek'); });
-        frameEl.append(video);
-      }
-      frameEl.style.background = `radial-gradient(120% 80% at 30% 20%, hsl(${v.hue} 75% 62%), hsl(${(v.hue + 50) % 360} 60% 22%))`;
-      const play = h('button', { class: 'reel__play', type: 'button', 'aria-label': '일시정지' }, icPause());
-      play.style.opacity = '0';
-      play.addEventListener('click', () => setPlaying(!playing));
-      frameEl.addEventListener('click', () => setPlaying(!playing));
-      const bar = h('i', {});
-      const cc = h('p', { class: 'reel__cc' }, `[자막] ${v.title}`);
-      cc.hidden = !captions;
-      const mute = h('button', { class: 'icon-btn', type: 'button', 'aria-label': muted ? '소리 켜기' : '소리 끄기' }, muted ? icMute() : icSound());
-      mute.addEventListener('click', () => { muted = !muted; reels.forEach((r) => { if (r.video) r.video.muted = muted; }); mute.replaceChildren(muted ? icMute() : icSound()); mute.setAttribute('aria-label', tr(muted ? '소리 켜기' : '소리 끄기')); });
-      const ccBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '자막 켜고 끄기', 'aria-pressed': String(captions) }, icCC());
-      ccBtn.addEventListener('click', () => { captions = !captions; reels.forEach((r) => (r.cc.hidden = !captions)); ccBtn.setAttribute('aria-pressed', String(captions)); });
-      const report = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '영상 신고' }, icFlag());
-      report.addEventListener('click', () => toast('신고가 접수됐어요. 검토 후 조치할게요'));
-      const root = h('section', { class: 'reel', 'data-i': i, 'aria-roledescription': '영상', 'aria-label': `${i + 1}/${list.length} ${v.title}` },
-        frameEl, play, cc,
-        h('div', { class: 'reel__meta' }, h('p', {}, v.store), h('h2', {}, v.title), h('span', { class: 'reel__tag' }, `${v.tag} · ${fmtClock(v.durationMs)}${v.src ? '' : ' · 예시 화면'}`)),
-        h('div', { class: 'reel__side' }, mute, ccBtn, report),
-        h('div', { class: 'reel__progress', 'aria-hidden': 'true' }, bar));
-      reels.push({ root, bar, play, cc, video });
-      return root;
-    }));
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting && e.intersectionRatio > 0.6) {
-        const i = Number((e.target as HTMLElement).dataset.i);
-        if (i !== idx) { idx = i; void startCurrent(); } // 스와이프 시 다음 영상 즉시 재생
-      }
-    }, { root: feed, threshold: [0.6] });
-    reels.forEach((r) => io.observe(r.root));
-    cleanup.push(() => io.disconnect());
-  }
-
-  const onVis = () => { void beat(document.hidden ? 'hidden' : playing ? 'playing' : 'paused'); };
-  const step = (d: number) => reels[Math.max(0, Math.min(reels.length - 1, idx + d))]?.root.scrollIntoView({ behavior: 'smooth' });
-  // PC: 위·아래 버튼으로 이전·다음 영상 (모바일은 위로 밀어 넘김)
-  const nav = h('div', { class: 'feed__nav' },
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '이전 영상', onclick: () => step(-1) }, icUp()),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '다음 영상', onclick: () => step(1) }, icDown()));
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowDown') step(1);
-    if (e.key === 'ArrowUp') step(-1);
-    if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
-  };
-  const cleanup: (() => void)[] = [];
-
+  const tab = (k: string, t: string) => h('button', { type: 'button', 'data-k': k, onclick: () => { if (ads === (k === 'ad')) return; ads = k === 'ad'; build(); } }, t);
+  const tabs = h('div', { class: 'vd-tabs', role: 'group', 'aria-label': '영상 종류' }, tab('all', '추천'), tab('ad', '광고'));
+  const back = h('button', { type: 'button', class: 'vd-back', 'aria-label': '영상 닫기', onclick: () => closeOrBack() }, icBack());
+  const nav = h('div', { class: 'vd-nav' }, h('button', { type: 'button', 'aria-label': '이전 영상', onclick: () => step(-1) }, icUp()), h('button', { type: 'button', 'aria-label': '다음 영상', onclick: () => step(1) }, icDown()));
+  const key = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest?.('button, a')) return; if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } if (e.key === ' ') { e.preventDefault(); reels[now]?.video.click(); } };
+  document.addEventListener('keydown', key);
   async function load() {
-    void api.summary().then((x) => showPoints(x.points, 0)).catch(() => {});
     el.replaceChildren(loading(2));
-    try {
-      const sum = await api.summary();
-      limitReached = sum.video.todayVideos >= sum.video.dailyLimit;
-      list = await api.videoFeed();
-      if (!list.length) { el.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, '지금 볼 수 있는 영상이 없어요'), h('a', { class: 'btn', href: '#/' }, '리워드로 돌아가기'))); return; }
-      build();
-      el.replaceChildren(feed, hud, nav);
-      paintRing();
-      feed.focus();
-      await startCurrent();
-      raf = requestAnimationFrame(frame);
-    } catch { el.replaceChildren(retryView(load)); }
+    try { const [sum, list] = await Promise.all([api.summary(), api.videoFeed()]); if (gone) return; pay = sum.video; all = list.filter((v) => v.src); el.replaceChildren(h('div', { class: 'vd-wrap' }, feed, back, tabs, nav)); build(first); feed.focus(); }
+    catch { if (!gone) el.replaceChildren(retryView(load)); }
   }
-
-  document.addEventListener('visibilitychange', onVis);
-  document.addEventListener('keydown', onKey);
   void load();
-  return {
-    el, immersive: true,
-    dispose: () => {
-      disposed = true; cancelAnimationFrame(raf); reels.forEach((r) => r.video?.pause()); // 뒤로 가면 영상 중지
-      if (session) void api.endVideo(session.id, pos).catch(() => {});
-      document.removeEventListener('visibilitychange', onVis);
-      document.removeEventListener('keydown', onKey);
-      cleanup.forEach((f) => f());
-    },
-  };
+  return { el, immersive: true, dispose: () => { gone = true; live?.stop(); io?.disconnect(); for (const r of reels) { r.video.pause(); r.video.removeAttribute('src'); } document.removeEventListener('keydown', key); } };
 }

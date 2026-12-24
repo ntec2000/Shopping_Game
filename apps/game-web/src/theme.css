@@ -277,19 +277,6 @@ body { background: var(--bg); font-size: 1.0625rem; }
 
 /* ───── 영상 화면 ───── */
 /* 맨 위 가운데: 남은 시청 시간(크게)과 받을 포인트 */
-.feed__goal { justify-self: center; display: grid; justify-items: center; gap: 4px; padding: 8px 16px 10px; border-radius: 16px; background: rgb(0 0 0 / .62); }
-.feed__remain { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: #fff; }
-.feed__goal .feed__status { padding: 0; background: none; font-size: 1rem; color: #d8f34e; }
-.coinring__coin { background: var(--purple); box-shadow: none; }
-.coinring__pts { font-size: .875rem; }
-.coinring.is-done svg circle:last-child { stroke: var(--mint); }
-.coinring__pop { animation-duration: .6s; }
-.coinring.is-gain .coinring__coin { animation: v12-gain .3s var(--ease-out); }
-.reel__meta p { font-size: 1rem; }
-.reel__tag { font-size: .875rem; background: rgb(0 0 0 / .5); }
-.reel__side .icon-btn { background: rgb(0 0 0 / .45); }
-.feed__goal .feed__status { margin: 0; }
-.feed__goal { padding: 10px 18px; }
 
 /* ───── 검수 반영 (A·H·G·E·V) ───── */
 /* 공통: 누르는 곳 44px 이상, 글자 키우기 */
@@ -354,9 +341,6 @@ a, button, summary, [role='button'] { touch-action: manipulation; }
 .lv-log time, .lv__counts, .lv__real, .lv__view { font-size: 1rem; }
 
 /* 영상 */
-.coinring__pts { background: var(--mint); color: #0f1a17; font-size: 1rem; }
-.reel__tag { font-size: 1rem; }
-.feed__goal .v-tag { margin: 2px 0 0; background: rgb(255 255 255 / .16); color: #fff; }
 /* 본문·설명 글자는 모두 16px 이상 (꼬리표·배지·탭 글자만 13~15px) */
 .how li, .lv__tag, .lot__price, .lot__name, .hero__sub, .mock-note, .link, .promo__text, .ts__t small, .ts__p s, .auc__cat, .lv-next__in, .u353-n { font-size: 1rem; }
 .wallet__label, .wallet__sub, .today__hint, .today__row, .lv-log li span, .lv-log time, .people, .quick__kicker { font-size: 1rem; }

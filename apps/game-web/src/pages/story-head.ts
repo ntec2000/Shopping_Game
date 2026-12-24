@@ -36,6 +36,17 @@ const pageLink = (r: Room) => `${location.origin}${location.pathname}${href('sto
 const share = async (r: Room, name: string) => { void import('../talk/talk-points.ts').then((t) => t.evt('share', `${r.id}|${new Date().toDateString()}`)); await (await import('../ui/referral.ts')).shareWithRef(name, href('story', r.id)); }; // 친구 초대하기와 같은 코드가 실린다
 
 export interface HeadHooks { write: () => void; video: () => void; face: () => void; extra: HTMLElement[]; more: readonly (Row | null)[]; chon: () => void; saved: () => void; boards: () => void }
+/** 1촌 신청, 방명록, 대화, 친구 추가·공유: 남의 화면에서는 두 줄로 */
+const acts = (own: boolean, ...list: HTMLElement[]) => h('div', { class: own ? 'ac-acts' : 'ac-acts is-other' }, ...list);
+/** 스토리를 올린 적 없는 회원도 같은 모양으로 */
+export function personHead(c: MatrixClient, o: { user: string; name: string; face?: string }, extra: HTMLElement[]): HTMLElement {
+  const mood = h('p', { class: 'ac-mood', hidden: true }), nick = nickOf(o.user), full = async () => (await import('../talk/people.ts')).openFull(c, o.user, o.name, o.face);
+  void person(c, o.user).then((p) => { const t = (statusNow(readProfileExtra(p.extra), Date.now()) || p.status).trim(); if (t) { mood.hidden = false; mood.textContent = t; } }, () => {});
+  return h('header', { class: 'ac' }, h('div', { class: 'ac-top' }, h('span', {}), h('strong', {}, nick ? raw(`@${nick}`) : ''), h('button', { type: 'button', class: 'icon-btn', 'aria-label': '메뉴', onclick: () => rowsSheet('프로필 더 보기', [['', personRows(c, o)]]) }, icMenu())),
+    h('div', { class: 'ac-who' }, h('div', { class: 'ac-pic' }, mood, h('button', { type: 'button', class: 'ac-face', 'aria-label': '프로필 보기', onclick: () => void full() }, avatar(o.name, o.face, o.user))), h('div', {}, h('h2', {}, raw(o.name)), h('p', { class: 'muted' }, '아직 올린 스토리가 없어요.'))),
+    acts(false, ...extra));
+}
+const personRows = (c: MatrixClient, o: { user: string; name: string; face?: string }): Row[] => [['꾸민 프로필과 통화', async () => (await import('../talk/people.ts')).openFull(c, o.user, o.name, o.face), icUser], ['친구 관리와 차단', async () => (await import('../talk/people.ts')).manage(c, o.user, o.name, o.face), icFriends]];
 export function accountHead(c: MatrixClient, r: Room, o: { user: string; own: boolean; name: string; face?: string; readers: number; fresh: boolean; today: boolean }, k: HeadHooks): HTMLElement {
   const cv = readCover(stateOf(r, COVER)), op = readOpts(stateOf(r, OPTS)), head = readCareer(stateOf(r, CAREER)).head, stats = postStats(events(r)), likes = stats.reduce((s, x) => s + x.likes, 0), nick = nickOf(o.user);
   const banner = cv.img ? h('div', { class: 'ac-cover', 'aria-hidden': 'true' }) : null; if (banner) void c.image(cv.img).then(dataUrl).then((s) => { banner.style.backgroundImage = `url("${s}")`; banner.style.backgroundPosition = `center ${cv.pos}%`; }, () => {});
@@ -53,7 +64,7 @@ export function accountHead(c: MatrixClient, r: Room, o: { user: string; own: bo
     h('div', { class: 'ac-bio' }, head ? h('p', { class: 'ac-head' }, raw(head)) : null, cv.field ? h('span', { class: 'ac-field' }, raw(cv.field)) : null, cv.intro ? longText(cv.intro) : o.own ? h('button', { type: 'button', class: 'ac-add', onclick: () => editAccount(c, r) }, '소개를 적어 주세요') : null, h('div', { class: 'ac-links' }, links, op.phone ? h('a', { href: `tel:${op.phone}` }, icPhone(), '전화하기') : null, op.mail ? h('a', { href: `mailto:${op.mail}` }, icMail(), '이메일 보내기') : null)),
     careerView(c, r, o.own),
     o.own ? h('button', { type: 'button', class: 'ac-dash', onclick: () => statsSheet(r) }, icBars(), h('span', {}, h('b', {}, '내 스토리 통계'), h('small', {}, tr('최근 30일 동안 좋아요와 댓글 {0}개를 받았어요').replace('{0}', String(month))))) : null,
-    h('div', { class: 'ac-acts' }, ...(o.own ? [action('프로필 편집', async () => { await editAccount(c, r); }), action('프로필 공유', async () => { shareSheet(r, o.name, cv.intro, true); })] : [...k.extra, action('공유', async () => { shareSheet(r, o.name, cv.intro, false); })])));
+    acts(o.own, ...(o.own ? [action('프로필 편집', async () => { await editAccount(c, r); }), action('프로필 공유', async () => { shareSheet(r, o.name, cv.intro, true); })] : k.extra)));
 }
 /** 긴 소개는 네 줄만 보이고 눌러서 펼친다 */
 function longText(text: string) {
@@ -71,8 +82,8 @@ function others(c: MatrixClient, r: Room, o: { user: string; name: string; face?
   rowsSheet('프로필 더 보기', [['', [
     o.face ? ['프로필 사진 보기', async () => { openModal(h('img', { class: 'talk-full', src: await pic(), alt: tr('프로필 사진') }), { label: '프로필 사진' }); }, icUser] : null,
     o.face ? ['프로필 사진 저장', async () => { h('a', { href: await pic(), download: 'profile.jpg' }).click(); }] : null,
-    ['프로필 링크 복사', () => copy(pageLink(r), tr('프로필 링크를 복사했어요.')), icGlobe], ['이름 복사', () => copy(o.name, tr('이름을 복사했어요.'))], intro ? ['소개 복사', () => copy(intro, tr('소개를 복사했어요.'))] : null,
-    ['친구 관리와 차단', async () => (await import('../talk/people.ts')).openPerson(c, o.user, o.name, o.face), icFriends]]]]);
+    ['친구에게 보내기', () => share(r, o.name), icShare], ['프로필 링크 복사', () => copy(pageLink(r), tr('프로필 링크를 복사했어요.')), icGlobe], ['이름 복사', () => copy(o.name, tr('이름을 복사했어요.'))], intro ? ['소개 복사', () => copy(intro, tr('소개를 복사했어요.'))] : null,
+    ...personRows(c, o)]]]);
 }
 /** 내 글을 달마다 묶어 몇 개 올리고 얼마나 반응을 받았는지 */
 function monthSheet(c: MatrixClient, r: Room) {

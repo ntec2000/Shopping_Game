@@ -27,11 +27,13 @@ import { asking, canAnswer, isChat, isSpace, kindOf, lastTs, others, roomTitle, 
 /** 방 사진. 없으면 1:1 대화 상대의 프로필 사진 */
 function face(r: Room, me: string) { const own = stateOf(r, 'm.room.avatar').url; if (typeof own === 'string' && own) return own; const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
 
+/** 줄 안의 사진: 사진을 누르면 그 사람의 스토리 화면, 줄의 나머지를 누르면 대화 */
+const facePress = (id: string, name: string, pic: string | undefined, el: HTMLElement) => h('span', { class: 'talk-whole', onclick: (e: Event) => { if (!client) return; e.preventDefault(); e.stopPropagation(); openPerson(client, id, name, pic); } }, el);
 /** 방 얼굴: 사진이 없는 단체방은 사람 얼굴을 모아 보여 준다 */
 function roomFace(r: Room, me: string) {
   const name = roomTitle(r, me), own = face(r, me), o = others(r, me);
   const pic = !own && o.length > 1 ? h('span', { class: 'talk-faces', 'data-n': Math.min(o.length, 4), 'aria-hidden': 'true' }, ...o.slice(0, 4).map((id) => avatar(r.members[id]!.name, r.members[id]!.avatar, id))) : avatar(name, own, !r.title && o[0] ? o[0] : r.id);
-  return h('span', { class: 'talk-whole' }, pic);
+  const solo = !r.title && o.length === 1 && !isShopChat(r) ? o[0]! : ''; return solo ? facePress(solo, r.members[solo]!.name, r.members[solo]!.avatar, pic) : h('span', { class: 'talk-whole' }, pic);
 }
 const unreadMark = (n: number) => n > 0 ? h('i', { class: 'k-n num', 'aria-label': `안 읽은 메시지 ${n}개` }, n > 99 ? '99+' : fmtNum(n)) : h('i', { class: 'k-n', role: 'img', 'aria-label': '안 읽음으로 표시됨' });
 const count = (n: number) => n ? h('span', { class: 'num talk-many' }, n) : null;
@@ -136,7 +138,7 @@ export function talkListPage(): Page {
     if (selected === 'all' || selected === 'one') for (const [id, f] of noRoom) {
       const name = f.name || id.slice(1).split(':')[0]!; if (q && !name.toLowerCase().includes(q)) continue;
       rows.push(h('li', { class: 'talk-list-entry' }, h('button', { class: 'talk-row', type: 'button', onclick: async (e: Event) => { const b = e.currentTarget as HTMLButtonElement; b.disabled = true; try { location.hash = roomHref(await c.openDm(id)); } catch (err) { toast(message(err), 'err'); b.disabled = false; } } },
-        h('span', { class: 'talk-whole' }, avatar(name, undefined, id)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), h('span', { class: 'talk-kind', 'data-k': 'one' }, '친구')), h('small', { class: 'muted' }, '아직 대화가 없어요. 눌러서 대화를 시작해요.')))));
+        facePress(id, name, undefined, avatar(name, undefined, id)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), h('span', { class: 'talk-kind', 'data-k': 'one' }, '친구')), h('small', { class: 'muted' }, '아직 대화가 없어요. 눌러서 대화를 시작해요.')))));
     }
     const nw = selected === 'all' || selected === 'unread' ? newsRow(c, q, selected === 'unread', time) : null; if (nw) rows.unshift(nw);
     set(box, none && !noRoom.length ? nw ? h('div', {}, h('ul', { class: 'talk-list talk-rooms' }, nw), none) : none : (rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'fav' && !q ? '즐겨찾기한 대화가 없어요. 대화를 길게 눌러 즐겨찾기를 고르면 여기에 모여요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'shopchat' && !q ? '아직 매장 톡이 없어요. 가게 화면에서 문의하면 여기에 모여요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.')),

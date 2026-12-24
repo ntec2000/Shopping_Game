@@ -290,7 +290,7 @@ export function roomPage(id: string): Page {
 
   const locked = h('p', { class: 'talk-off', role: 'status' });
   const back = h('a', { class: 'icon-btn', href: '#/talk', 'aria-label': '채팅 목록으로' }, icBack());
-  const info = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '대화방 정보' }, icMore()), who = h('button', { class: 'talk-who', type: 'button', onclick: () => info.click() }, title), pic = h('span', { class: 'talk-who__pic' });
+  const info = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '대화방 정보' }, icMore()), who = h('button', { class: 'talk-who', type: 'button', onclick: () => info.click() }, title), pic = h('span', { class: 'talk-who__pic', onclick: (e: Event) => { const r = client?.rooms.get(id), o = r ? others(r, client!.session.userId) : []; if (!r || r.title || o.length !== 1 || isShopChat(r)) return; e.stopPropagation(); const p = r.members[o[0]!]!; openPerson(client!, o[0]!, p.name, p.avatar); } });
   const seek = iconBtn(icSearch, '대화 검색', () => { const c = client; if (c && c.rooms.get(id)) void import('../talk/room-more.ts').then((x) => x.openRoomSearch(c, parts(c), jump)).catch((e) => toast(message(e), 'err')); });
   const phone = iconBtn(icCall, '전화 걸기', () => {
     const c = client, r = c?.rooms.get(target(c)); if (!c || !r || r.invite) return;

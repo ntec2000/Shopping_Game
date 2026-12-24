@@ -5,11 +5,12 @@
  */
 import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
+import type { VideoItem } from '../api/types.ts';
 import { h, set, toast, tr } from '../ui/dom.ts';
 import { promoOf, type LineAd } from './app/promo.ts';
 import { openModal } from '../ui/modal.ts';
 
-interface Live { ads: LineAd[]; waitMs?: number; got?: string[]; left?: number; points?: number }
+interface Live { ads: LineAd[]; waitMs?: number; got?: string[]; left?: number; points?: number; clips?: VideoItem[]; clipPoints?: number }
 
 const OFF = 'kkb-lineads-off';
 let live: Live | null = null, asked = false;
@@ -21,6 +22,8 @@ export function setLineAdsOff(off: boolean) { try { if (off) localStorage.setIte
 async function refresh() {
   await loadFeatures(); if (!featureOn('lineads')) { live = { ads: [] }; return; }
   live = await api.raw<Live>('GET', '/v1/lineads').catch(() => ({ ads: [] }));
+  // 팝업 자리에 올린 영상이 있으면 사진 대신 영상을 튼다. 못 불러오면 사진 광고 그대로
+  if (live.ads.length && featureOn('video')) void Promise.all([api.videoFeed(), api.summary()]).then(([list, s]) => { if (live && s.video.todayVideos < s.video.dailyLimit) { live.clips = list.filter((v) => v.spot && v.src); live.clipPoints = s.video.adPoints; rows.clear(); } }).catch(() => {});
 }
 
 /** 한 줄. 아직 못 불러왔으면 부르고 이번에는 비워 둔다(다음에 그릴 때 나온다) */
@@ -30,17 +33,30 @@ export function lineAdRow(msgId: string, mine = true): HTMLElement | null {
   if (!live.ads.length) return null;
   const had = rows.get(msgId); if (had) return had;
   let n = 0; for (const ch of msgId) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
-  const ad = live.ads[n % live.ads.length]!, got = live.got?.includes(ad.id), full = live.left === 0, promo = promoOf(ad, n >>> 8);
+  const ad = live.ads[n % live.ads.length]!, got = live.got?.includes(ad.id), full = live.left === 0, promo = promoOf(ad, n >>> 8), clip = !!promo && !!live.clips?.some((v) => v.spot === promo[0] && !v.rewarded); // 영상이 남아 있으면 아직 받을 수 있다
   const el = h('li', { class: mine ? 'line-ad' : 'line-ad is-you', 'data-ad': ad.id },
     h('button', { type: 'button', class: 'line-ad__b', onclick: () => void openLineAd(ad, promo?.[0]) },
       h('small', { class: 'line-ad__tag' }, '광고'), h('span', { class: 'line-ad__t' }, ...(promo ? [promo[1], ' · ', h('span', {}, promo[2])] : [ad.title, ad.body ? ` · ${ad.body}` : ''])),
-      h('b', { class: 'line-ad__go' }, got ? tr('오늘 받았어요') : full ? tr('오늘 횟수를 다 썼어요') : tr('보고 포인트 받기'))));
+      h('b', { class: 'line-ad__go' }, clip ? tr('보고 포인트 받기') : got ? tr('오늘 받았어요') : full ? tr('오늘 횟수를 다 썼어요') : tr('보고 포인트 받기'))));
   rows.set(msgId, el); return el;
+}
+
+/** 영상이 든 팝업: 같은 타이머가 영상 길이만큼 돌고, 끝까지 보면 영상 광고 포인트를 받는다 */
+async function openClip(adView: typeof import('./ad-pages.ts').adView, page: import('./ad-pages.ts').AdPage, v: VideoItem, points: number) {
+  const { srcOf, watch } = await import('../ui/ad-watch.ts');
+  const video = h('video', { src: srcOf(v), playsinline: true, preload: 'auto' }), status = h('p', { class: 'adp-now', role: 'status' }, tr('영상을 끝까지 보면 {0}P가 쌓여요.').replace('{0}', String(points))); video.muted = true;
+  const sound = h('button', { type: 'button', class: 'adp-sound' }, '소리 켜기'); sound.onclick = () => { video.muted = !video.muted; set(sound, video.muted ? '소리 켜기' : '소리 끄기'); };
+  video.onclick = () => { if (video.paused) void video.play().catch(() => {}); else video.pause(); };
+  const w = watch(v, video, points, { end: (say) => { set(status, say); if (v.rewarded) rows.clear(); } });
+  openModal(adView(page, w.ring, status, true, [video, sound]), { label: tr('광고'), onClose: () => w.stop() });
+  void video.play().catch(() => set(status, '영상을 누르면 시작해요.'));
 }
 
 /** 광고 페이지: 왼쪽 위 작은 10초 타이머(화면을 벗어나면 멈춤) → 서버 확인 → 받았을 때만 '포인트가 적립됐어요' */
 export async function openLineAd(ad: LineAd, promo?: 'guest' | 'owner' | 'partner') {
   const { adView, PAGES } = await import('./ad-pages.ts');
+  const clip = promo && live?.clips?.find((v) => v.spot === promo && !v.rewarded);
+  if (clip) return openClip(adView, PAGES[promo], clip, live?.clipPoints ?? 0);
   const wait = live?.waitMs ?? 10_000, got = live?.got?.includes(ad.id), full = live?.left === 0;
   const R = 18, L = 2 * Math.PI * R, NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('aria-hidden', 'true');

@@ -96,7 +96,7 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
   }).catch(() => {});
   void Promise.all([api.videoFeed(), api.summary()]).then(([list, s]) => {
     left.textContent = tr(`오늘 본 영상 ${s.video.todayVideos}/${s.video.dailyLimit}`); const rows = [...list].sort((a, b) => Number(!!b.ad) - Number(!!a.ad)).slice(0, 4);
-    set(ads, ...(rows.length ? rows.map((v) => h('a', { class: 'd-row d-ad', href: '#/videos' }, icPlay(), h('span', {}, h('small', {}, v.ad ? h('b', {}, '광고') : null, raw(v.store)), h('b', {}, raw(v.title))), v.rewarded ? h('small', {}, '받았어요') : h('i', { class: 'd-plus num' }, `+${fmtNum(v.ad ? s.video.adPoints : s.video.points)}P`))) : [h('p', { class: 'muted' }, '지금 볼 수 있는 광고가 없어요.')]));
+    set(ads, ...(rows.length ? rows.map((v) => h('a', { class: 'd-row d-ad', href: `#/videos?v=${encodeURIComponent(v.id)}` }, icPlay(), h('span', {}, h('small', {}, v.ad ? h('b', {}, '광고') : null, raw(v.store)), h('b', {}, raw(v.title))), v.rewarded ? h('small', {}, '받았어요') : h('i', { class: 'd-plus num' }, `+${fmtNum(v.ad ? s.video.adPoints : s.video.points)}P`))) : [h('p', { class: 'muted' }, '지금 볼 수 있는 광고가 없어요.')]));
   }).catch(() => set(ads, h('p', { class: 'muted' }, '광고를 불러오지 못했어요.')));
   void api.ledger().then((l) => { many.textContent = tr(`${l.length}건`); set(logs, ...(l.length ? l.slice(0, 5).map((x) => h('div', { class: 'd-row' }, h('span', {}, h('b', {}, x.reason), h('small', { class: 'num' }, raw(new Date(x.at).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })))), h('strong', { class: `num${x.amount > 0 ? ' is-plus' : ''}` }, `${x.amount > 0 ? '+' : ''}${fmtNum(x.amount)}P`))) : [h('p', { class: 'muted' }, '아직 적립 내역이 없어요.')])); }).catch(() => set(logs, h('p', { class: 'muted' }, '내역을 불러오지 못했어요.')));
   const head = (t: string, side: Node) => h('div', { class: 'd-h' }, h('h2', {}, t), side), stat = (k: string, dd: Node) => h('div', {}, h('dt', {}, k), dd);
@@ -104,7 +104,7 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
     head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
     h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), raw('›'))),
     h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기')),
-    h('nav', { class: 'd-kinds', 'aria-label': '리워드 메뉴' }, ...([['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑'], ['#/invite', '친구 초대'], ['#/lotto', '행운 번호'], ['#/fortune', '운세']] as const).map(([href, n]) => h('a', { href }, n)))];
+    h('nav', { class: 'd-kinds', 'aria-label': '리워드 메뉴' }, ...([['#/video-ads', '영상 광고'], ['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑'], ['#/invite', '친구 초대'], ['#/lotto', '행운 번호'], ['#/fortune', '운세']] as const).map(([href, n]) => h('a', { href }, n)))];
 }
 
 /** 웰컴 게임을 나중에 하기로 한 회원에게만 보인다 */
@@ -120,7 +120,7 @@ export function perksPage(): Page {
   const M: [string, string, string, string, string][] = [
     ['📅', '출석 체크', '7일 이어서 오면 더 받아요', '#/', '출석'], ['🎡', '원판 돌리기', '하루 한 번 무료로 돌려요', '#/roulette', '돌리기'], ['🎮', '미니 게임 한 판', '이기고 지는 것과 상관없이 끝까지 하면', '#/arcade', '하기'],
     ['🛍️', '쇼핑 게임', '흥정하고 경매에 참여해요', '#/game', '하기'], ['🐷', '목표 모으기', '돼지 저금통처럼 모아 두기', '#/goals', '열기'], ['🤝', '친구 추가', '새 친구를 더하거나 QR로 추가하면', '#/friends', '추가'],
-    ['💌', '친구 초대', '초대한 친구가 가입하면', '#/invite', '초대'], ['📺', '광고 영상 보기', '끝까지 보면 바로 적립', '#/videos', '보기'], ['📰', '카드 뉴스 끝까지 보기', '오늘의 소식', '#/cards', '보기'],
+    ['💌', '친구 초대', '초대한 친구가 가입하면', '#/invite', '초대'], ['📺', '영상 광고 보기', '끝까지 보면 바로 적립', '#/video-ads', '보기'], ['📰', '카드 뉴스 끝까지 보기', '오늘의 소식', '#/cards', '보기'],
     ['🤖', 'AI 비서에게 묻기', '궁금한 것을 물어보세요', '#/ai', '묻기'], ['✅', '오늘의 미션 모두 보기', '활동별 진행 상황', '#/missions', '보기']];
   const ways = () => h('section', { class: 'sheet dm', 'aria-label': '데일리 미션' }, h('div', { class: 'd-h' }, h('h2', {}, '데일리 미션'), h('small', {}, '할수록 포인트가 쌓여요')),
     h('ul', { class: 'dm-list' }, ...M.filter(([, , , href]) => routeOn(href.split('?')[0]!)).map(([ic, t, d, href, go]) => h('li', {}, h('span', { class: 'dm-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'dm-t' }, h('b', {}, t), h('small', {}, d)), h('a', { class: 'btn btn--sm', href }, go)))));

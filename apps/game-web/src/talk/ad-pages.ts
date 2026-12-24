@@ -1,5 +1,5 @@
 /**
- * 까까바 홍보 광고 페이지. 줄을 누르면 뜨는 창의 사진·문구·영상·링크를 한 묶음(AdPage)으로 둔다.
+ * 까까바 홍보 광고 페이지. 줄을 누르면 뜨는 창의 사진·문구·영상·링크를 한 묶음(AdPage)으로 둔다. clip이 있으면 사진 대신 우리 서버에 올린 영상을 맨 위에 튼다.
  * 문구와 조건은 공식 사이트(kkakkaba.com)에 적힌 것만 쓴다. 수익과 매출은 약속하지 않는다.
  * 매장 광고를 받을 때는 같은 묶음에 매장의 사진·문구·링크를 넣으면 된다.
  */
@@ -42,10 +42,11 @@ const LINKS: [string, string][] = [['까까바', `${SITE}/`], ['까까바톡', '
 const out = (href: string, cls: string, ...kids: (Node | string)[]) => h('a', { class: cls, href, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer' }, ...kids);
 
 /** 창 안 모습. timer는 왼쪽 위, status는 사진 바로 아래 한 줄 */
-export function adView(p: AdPage, timer: Element, status: HTMLElement, own = true): HTMLElement {
+export function adView(p: AdPage, timer: Element, status: HTMLElement, own = true, clip?: HTMLElement[]): HTMLElement {
+  const title = h('h2', {}, ...p.head.map((x) => h('span', {}, own ? x : raw(x)))), top = h('div', { class: 'adp-top' }, timer as HTMLElement, h('small', {}, '광고'));
   return h('section', { class: 'adp' },
-    h('header', { class: p.img ? 'adp-hero' : 'adp-hero is-bare' }, p.img ? h('img', { src: p.img, alt: '' }) : null, h('div', { class: 'adp-top' }, timer as HTMLElement, h('small', {}, '광고')), h('h2', {}, ...p.head.map((x) => h('span', {}, own ? x : raw(x))))),
-    h('div', { class: 'adp-body' }, status, p.lead ? h('p', { class: 'adp-lead' }, own ? p.lead : raw(p.lead)) : null, p.cta[1] ? (p.cta[1].startsWith('https://') ? out(p.cta[1], 'btn btn--block', p.cta[0]) : h('a', { class: 'btn btn--block', href: p.cta[1] }, p.cta[0])) : null,
+    clip ? h('header', { class: 'adp-clip' }, ...clip, top) : h('header', { class: p.img ? 'adp-hero' : 'adp-hero is-bare' }, p.img ? h('img', { src: p.img, alt: '' }) : null, top, title),
+    h('div', { class: 'adp-body' }, status, clip ? title : null, p.lead ? h('p', { class: 'adp-lead' }, own ? p.lead : raw(p.lead)) : null, p.cta[1] ? (p.cta[1].startsWith('https://') ? out(p.cta[1], 'btn btn--block', p.cta[0]) : h('a', { class: 'btn btn--block', href: p.cta[1] }, p.cta[0])) : null,
       p.part?.() ?? null, p.video ? out(p.video[2], 'adp-video', h('img', { src: p.video[0], alt: '', loading: 'lazy' }), h('span', {}, h('b', {}, p.video[1]), h('small', {}, '유튜브에서 보기'))) : null, p.fine ? h('p', { class: 'adp-fine' }, p.fine) : null),
     h('footer', { class: 'adp-foot' }, h('h3', {}, '까까바 공식 사이트와 채널'), h('nav', { 'aria-label': '까까바 공식 사이트와 채널' }, ...LINKS.map(([t, u]) => out(u, '', t))), h('p', {}, '광고주 (주)패스파인더랩스')));
 }

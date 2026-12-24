@@ -9,8 +9,15 @@ import { actBtn, avatar, roomHref, shortId } from './session.ts';
 import { kindOf, type MatrixClient } from './matrix.ts';
 import { storyOwner } from './moment-data.ts';
 
-/** 프로필 홈을 연다. 이름 바꾸기, 숨기기, 차단은 오른쪽 위 관리에 있다 */
-export const openPerson = (c: MatrixClient, id: string, name: string, face?: string, back?: () => void) => void import('./profile-home.ts').then((x) => x.openHome(c, id, name, face, () => manage(c, id, name, face, back), back)).catch(() => toast('프로필을 불러오지 못했어요.', 'err'));
+/** 스토리가 없거나 같은 방이 아닌 사람도 이름과 사진을 바로 그리게, 누른 자리에서 알던 것을 적어 둔다 */
+export const known = new Map<string, { name: string; face?: string }>();
+/** 프로필 사진을 누르면 그 사람의 스토리 화면으로 간다. 연 창으로 돌아가야 하면(back) 창으로 연다 */
+export function openPerson(c: MatrixClient, id: string, name: string, face?: string, back?: () => void) {
+  if (back) return openFull(c, id, name, face, back);
+  known.set(id, { name, face }); location.hash = `#/story/${id === c.session.userId ? 'me' : encodeURIComponent(id)}`;
+}
+/** 꾸민 프로필(배경, 음악, D-Day, 통화). 이름 바꾸기, 숨기기, 차단은 오른쪽 위 관리에 있다 */
+export const openFull = (c: MatrixClient, id: string, name: string, face?: string, back?: () => void) => void import('./profile-home.ts').then((x) => x.openHome(c, id, name, face, () => manage(c, id, name, face, back), back)).catch(() => toast('프로필을 불러오지 못했어요.', 'err'));
 /** 1120판이 차단으로 내보낼 때 남긴 표시. 같은 방 사람에게 보여서 이제는 남기지 않고, 옛 표시만 풀 때 알아본다 */
 export const BLOCK_REASON = 'kkb-block';
 /** 차단하면 내 스토리·흔적 남기기 방에서도 내보내고 다시 못 들어오게 한다(서버가 막는다). 못 한 방의 수를 돌려준다 */
@@ -35,7 +42,7 @@ export async function blockPerson(c: MatrixClient, id: string, on = true): Promi
 }
 /** 앱을 열면 한 번: 이미 차단해 둔 사람도 내 스토리·흔적 방에서 내보낸다 */
 export async function sweepBlocked(c: MatrixClient) { for (const id of Object.keys(c.account.get('m.ignored_user_list')?.ignored_users ?? {})) await banFromMine(c, id); }
-function manage(c: MatrixClient, id: string, name: string, face?: string, back?: () => void) {
+export function manage(c: MatrixClient, id: string, name: string, face?: string, back?: () => void) {
   const d = friendsOf(c), f = d.friends[id], about = h('div', { class: 'talk-world' }, '');
   const idLine = h('p', { class: 'muted' }), drawId = () => set(idLine, raw(/^@(kakao|naver|google)_/.test(id) && !nickOf(id) ? '' : shortId(id, c.session.userId))); drawId(); void askNicks([id]).then(drawId); // 간편 로그인 원래 아이디는 보이지 않는다
   let closed = false, cleanup = () => {};
