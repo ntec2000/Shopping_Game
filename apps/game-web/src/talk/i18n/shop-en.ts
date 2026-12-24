@@ -10850,6 +10850,7 @@ export const shopEn: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Daily coupon exchange limit (all members)",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Daily exchange points for all members combined. 0 means no limit",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Max daily points from chats, likes, comments, games and more. Choose in 10,000P steps",
+  "앱에 문제가 생겨 하던 일을 마치지 못했어요. 앱을 새로 열고 다시 해 주세요.": "Something went wrong in the app, so this didn't finish. Reopen the app and try again.",
   "코걸이": "Nose jewelry",
   "큐빅 코걸이": "Crystal nose stud",
   "금 코걸이": "Gold nose stud",

@@ -1,3 +1,4 @@
+import { isAppFault } from './app/app-fault.ts';
 import { QUIET, quietNow, readQuiet as nightOf, shut, useMine, useTheme } from './own-data.ts';
 import { markedUnread, roomHidden } from './list-settings.ts';
 import { LOUD } from '../ui/tones.ts';
@@ -124,7 +125,8 @@ export async function finishSocialLogin(): Promise<boolean> {
 }
 
 export const message = (e: unknown) => e instanceof KitError || (e instanceof Error && !(e instanceof MatrixError) && /[가-힣]/.test(e.message)) ? e.message : // 우리가 쓴 안내는 그대로 보여 준다
-   !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
+   isAppFault(e) ? (console.error(e), '앱에 문제가 생겨 하던 일을 마치지 못했어요. 앱을 새로 열고 다시 해 주세요.')
+  : !(e instanceof MatrixError) ? '톡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
   : e.code === 'M_FORBIDDEN' ? '할 수 없는 일이에요. 방에서 나왔거나 권한이 없을 수 있어요.'
   : e.code === 'M_USER_SUSPENDED' ? '가입 확인이 아직 끝나지 않았어요. 앱을 닫았다 다시 열어 주세요. 계속되면 초대 코드를 넣었는지 확인하거나 고객센터에 알려 주세요.'
   : e.code === 'M_LIMIT_EXCEEDED' ? '너무 자주 시도했어요. 잠시 뒤에 다시 해 주세요.'

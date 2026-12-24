@@ -11686,6 +11686,7 @@ export const shopVi: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Hạn mức đổi phiếu mỗi ngày (toàn bộ)",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Tổng điểm đổi mỗi ngày của mọi thành viên. 0 là không giới hạn",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Điểm tối đa mỗi ngày từ chat, thích, bình luận, trò chơi. Chọn theo bước 10.000P",
+  "앱에 문제가 생겨 하던 일을 마치지 못했어요. 앱을 새로 열고 다시 해 주세요.": "Ứng dụng gặp lỗi nên chưa hoàn tất. Hãy mở lại ứng dụng rồi thử lại.",
   "코걸이": "Khuyên mũi",
   "큐빅 코걸이": "Khuyên mũi đính đá",
   "금 코걸이": "Khuyên mũi vàng",
