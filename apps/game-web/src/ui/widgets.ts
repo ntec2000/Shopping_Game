@@ -40,13 +40,21 @@ const FILL: Record<string, (box: HTMLElement) => Promise<Child[]>> = {
   async lotto() { const m = await import('../pages/home-top.ts'); return [h('span', { class: 'wgt-balls' }, ...m.todayLucky().map((n) => m.xball(n)))]; },
   async fortune() { const [{ personal, todayCommon }, { readProfile }] = await Promise.all([import('../fortune/calc.ts'), import('../fortune/profile.ts')]), b = readProfile(), now = new Date(); if (!b) return [big(`${todayCommon(now).pillar}일`), sub('생일을 넣으면 내 운세가 나와요')]; const p = personal(b, now); return [big(`${p.zodiac.animal}띠`), sub(p.relation.title), sub(tr('행운의 숫자 {0}').replace('{0}', String(p.lucky.number)))]; },
   async news() { const f = await (await import('./livebar.ts')).liveFeed(); return [...(f?.news ?? []), ...(f?.open ?? [])].slice(0, 3).map((n) => h('a', { class: 'wgt-line', href: n.url, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, raw(n.title)))); },
+  async steps() { const { loadHealth, empty } = await import('../health/health.ts'), s = loadHealth(), d = s.days[(await import('../config.ts')).kstDay(Date.now())] ?? empty(); return [big(d.steps.toLocaleString()), sub(tr('목표 {0}보').replace('{0}', s.goals.steps.toLocaleString())), h('progress', { max: s.goals.steps, value: Math.min(d.steps, s.goals.steps), 'aria-hidden': 'true' })]; },
+  async rank() { const [{ api }, { insignia, RANKS }] = await Promise.all([import('../api/index.ts'), import('./rank.ts')]), v = await api.raw<{ rank: number; earned: number; at: number[] }>('GET', '/v1/ranks'), next = v.at[v.rank + 1]; return [insignia(v.rank), h('b', {}, RANKS[v.rank]![0]), sub(next === undefined ? '가장 높은 계급이에요' : tr('다음까지 {0}P').replace('{0}', Math.max(0, next - v.earned).toLocaleString()))]; },
+  async mission() { const v = await (await import('../api/index.ts')).api.missions(), left = v.missions.find((x) => !x.done); return [big(`${v.missions.filter((x) => x.done).length}/${v.missions.length}`), sub(left ? left.name : '모두 끝냈어요')]; },
+  async type16() { const c = need(), { readResult, TYPES } = await import('../talk/app/type16.ts'), r = readResult(JSON.parse(get(`kkb-type16:${c.session.userId}`) || 'null')); return r ? [h('img', { src: `./type16/${r.t}.svg`, alt: '', loading: 'lazy' }), big(r.t), sub(TYPES[r.t][0])] : []; },
+  async board() { const c = need(), f = await import('../pages/forum.ts'); return (await f.latest(c, 3)).map((x) => h('a', { class: 'wgt-line', href: x.href }, h('b', {}, raw(x.title)))); },
+  async photo() { const c = need(), [{ memory }, { photoGrid }] = await Promise.all([import('../pages/photos.ts'), import('../pages/post-card.ts')]), m = memory(c); return m ? [photoGrid(c, [m.url]), h('span', { class: 'wgt-cap' }, m.years ? tr('{0}년 전 오늘').replace('{0}', String(m.years)) : tr('최근 사진'))] : []; },
+  async parcel() { const c = need(), p = await import('../talk/app/parcel.ts'), l = p.readParcels(c.account.get(p.PARCELS)).filter((x) => !x.got); return l.length ? [big(String(l.length)), sub(l[0]!.name ? raw(l[0]!.name) : p.COURIERS[l[0]!.courier][0])] : []; },
+  async auction(box) { const t = await import('./live-time.ts'), v = big(''), s = sub(''); every(box, () => { const on = t.liveNow(); v.textContent = on ? tr('진행 중') : t.mmss(t.nextAuctionMs()); s.textContent = tr(on ? '지금 들어갈 수 있어요' : '뒤에 시작해요'); }); return [v, s]; },
   async games() { return [h('span', { class: 'wgt-row' }, ...([['#/arcade', '🎯', '미니 게임'], ['#/trivia', '❓', '퀴즈'], ['#/play?tab=3d', '🏎️', '3D 게임'], ['#/play?tab=board', '🎲', '보드']] as const).map(([to, e, name]) => h('a', { href: to }, emoji3d(e, 40), h('small', {}, name))))]; },
   async ad() { return [(await import('./ads.ts')).adCarousel('bottom')]; },
 };
 /** 아직 넣은 것이 없을 때 할 일을 알린다 */
-const EMPTY: Record<string, string> = { dday: '기념일을 넣어 보세요', birthday: '친구가 생일을 공개하면 여기에 보여요', plan: '다가오는 일정이 없어요', todo: '남은 할 일이 없어요', alarm: '알람을 맞춰 보세요' };
+const EMPTY: Record<string, string> = { dday: '기념일을 넣어 보세요', birthday: '친구가 생일을 공개하면 여기에 보여요', plan: '다가오는 일정이 없어요', todo: '남은 할 일이 없어요', alarm: '알람을 맞춰 보세요', type16: '테스트를 해 보세요', board: '아직 새 글이 없어요', photo: '사진첩에 사진을 넣어 보세요', parcel: '기다리는 택배가 없어요' };
 /** 안에 단추나 링크가 따로 있어 칸 전체를 링크로 만들지 않는 위젯 */
-const OPEN = ['news', 'games', 'ad', 'memo'];
+const OPEN = ['board', 'news', 'games', 'ad', 'memo'];
 
 function card(id: string, again: () => void): HTMLElement {
   const w = WIDGETS[id]!, box = h('span', { class: 'wgt-b' }, h('small', {}, '불러오는 중')), cls = `wgt wgt-${id}${w.wide ? ' is-wide' : ''}`, head = h('span', { class: 'wgt-h' }, emoji3d(w.e, 22), h('span', {}, w.name));
