@@ -6,7 +6,7 @@ export const PROMO_LINES: { icon: string; text: string; href: string; tags?: Int
   { icon: '🔨', text: '15분마다 실시간 경매가 열려요', href: '#/live' },
   { icon: '📅', text: '7일 연속 출석하면 70,000P 보너스', href: '#/', tags: ['money'] },
   { icon: '🧠', text: '상식 퀴즈 7만 문제, 맞히면 포인트', href: '#/trivia', tags: ['tech'] },
-  { icon: '🎬', text: '영상 광고 끝까지 보면 포인트', href: '#/video-ads', tags: ['leisure'] },
+  { icon: '🎬', text: '까까바 공식 영상 보기', href: '#/video-ads', tags: ['leisure'] },
   { icon: '🏪', text: '동네 매장 할인 소식은 까까바에서', href: '#/play' },
   { icon: '🔮', text: '오늘의 운세, 사주·타로도 무료로', href: '#/fortune', tags: ['leisure'] },
   { icon: '🎮', text: '무료 게임 15종, 포인트 없이 마음껏', href: '#/arcade', tags: ['leisure'] },

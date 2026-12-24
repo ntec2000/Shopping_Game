@@ -59,7 +59,7 @@ export function videosPage(first = '', onlyAds = false): Page {
   document.addEventListener('keydown', key);
   async function load() {
     el.replaceChildren(loading(2));
-    try { const [sum, list] = await Promise.all([api.summary(), api.videoFeed()]); if (gone) return; pay = sum.video; all = list.filter((v) => v.src); el.replaceChildren(h('div', { class: 'vd-wrap' }, feed, back, tabs, nav)); build(first); feed.focus(); }
+    try { const [sum, list] = await Promise.all([api.summary(), api.videoFeed()]); if (gone) return; pay = sum.video; all = list.filter((v) => v.src); if (!all.length) { location.replace('#/video-ads'); return; } /* 올린 영상이 없으면 공식 SNS 영상으로 */ el.replaceChildren(h('div', { class: 'vd-wrap' }, feed, back, tabs, nav)); build(first); feed.focus(); }
     catch { if (!gone) el.replaceChildren(retryView(load)); }
   }
   void load();
