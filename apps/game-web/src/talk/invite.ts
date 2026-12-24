@@ -1,5 +1,5 @@
 /** 초대 코드(talk-api/invite.php): 코드 하나로 가입 허락, 초대한 사람과 친구, 단톡방 들어가기까지 잇는다 */
-import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { heldInvite, holdInvite } from '../ui/access-gate.ts';
 import { myRef, withRef } from '../ui/referral.ts';
@@ -55,8 +55,8 @@ async function follow(c: MatrixClient, code: string) {
 /** 초대 링크로 왔을 때 (#/join?c=코드). 모르는 사이 친구나 방이 늘지 않게 한 번 눌러야 들어간다 */
 export function joinPage(): Page {
   const input = codeInput(), body = [h('section', { class: 'sheet inv-join' }, h('h1', {}, '초대받으셨어요'), h('p', {}, '들어가면 초대한 분과 친구가 되고, 함께 쓰는 단톡방이 바로 열려요.'), h('label', { class: 'field' }, '초대 코드', input),
-    actBtn('들어가기', 'btn--block', async () => { if (!input.value.trim()) throw new KitError('invalid', '초대 코드를 적어 주세요.'); await follow(client!, input.value); }),
-    actBtn('나중에', 'btn--ghost btn--block', async () => { holdInvite(''); location.hash = '#/talk'; }))];
+    acts(actBtn('들어가기', 'btn--block', async () => { if (!input.value.trim()) throw new KitError('invalid', '초대 코드를 적어 주세요.'); await follow(client!, input.value); }),
+    actBtn('나중에', 'btn--ghost btn--block', async () => { holdInvite(''); location.hash = '#/talk'; })))];
   return talkPage('초대', () => body);
 }
 /** 아직 들어가지 않은 방에서: 코드로 들어가기 */

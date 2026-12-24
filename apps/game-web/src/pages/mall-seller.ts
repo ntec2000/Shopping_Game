@@ -3,7 +3,7 @@ import { insight } from './insight.ts';
 import '../mall.css';
 import { findAddress } from '../ui/address.ts';
 import { api, ApiFailure } from '../api/index.ts';
-import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { ORDER_STATUS, pickupText } from './orders.ts';
@@ -114,7 +114,7 @@ function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: (
     h('section', { class: 'sheet' }, h('h3', {}, '사진'), photos, h('h3', {}, '기본 정보'), field('상품 이름', name), field('분류', cat), subs, h('div', { class: 'ml-two' }, field('정상가', price), field('할인가', sale)), field('재고 (옵션이 있으면 조합마다 적어요)', stock), field('찾는 말', words), h('div', { class: 'ml-two' }, field('양 (단위 가격 계산)', amount), field('단위', unit)), field('준비 시간(분)', prep)),
     h('section', { class: 'sheet' }, h('h3', {}, '옵션'), opts), h('section', { class: 'sheet' }, h('h3', {}, '타임딜 (선택)'), h('div', { class: 'ml-two' }, dealPrice, dealHours)), featureOn('placestock') ? h('section', { class: 'sheet' }, h('h3', {}, '장소별 재고 (선택)'), h('p', { class: 'muted' }, '옵션이 없는 상품만 쓸 수 있어요. 적으면 재고는 장소 수량의 합이 되고, 주문은 위 장소부터 빼요. 취소·반품은 첫 장소로 돌아와요.'), ...spots.map(([n, q]) => h('div', { class: 'ml-two' }, n, q)), hold) : null, featureOn('bulkprice') ? h('section', { class: 'sheet' }, h('h3', {}, '많이 살 때 할인 (선택)'), h('p', { class: 'muted' }, '정한 개수 이상 담으면 한 개 값에서 빼 줘요. 예: 10개부터 한 개에 300원'), h('div', { class: 'ml-two' }, bulkFrom, bulkOff)) : null,
     h('section', { class: 'sheet' }, h('h3', {}, '상세 페이지'), editor), h('section', { class: 'sheet' }, h('h3', {}, '상품 정보'), facts), errors,
-    btn('판매 시작', 'btn--block btn--lg', () => save('open')), btn('임시 저장', 'btn--ghost btn--block', () => save('draft')), old?.id ? btn('상품 지우기', 'btn--ghost btn--block', async () => { if (!confirm(tr('이 상품을 지울까요? 되돌릴 수 없어요.'))) return; await mall.removeItem(p.id); back(); }) : null);
+    acts(btn('판매 시작', 'btn--block btn--lg', () => save('open')), btn('임시 저장', 'btn--ghost btn--block', () => save('draft')), old?.id ? btn('상품 지우기', 'btn--ghost btn--block', async () => { if (!confirm(tr('이 상품을 지울까요? 되돌릴 수 없어요.'))) return; await mall.removeItem(p.id); back(); }) : null));
   scrollTo(0, 0);
 }
 
@@ -201,7 +201,7 @@ function startShop(can: readonly string[], done: () => void): HTMLElement {
   const one = () => set(box, h('section', { class: 'sheet' }, h('h2', {}, '어떤 가게인가요?'), h('p', { class: 'muted' }, '고르면 소개와 영업시간을 채워 드려요. 나중에 바꿀 수 있어요.'),
     h('div', { class: 'ml-kinds', role: 'group', 'aria-label': '업종' }, ...KINDS.map(([icon, kind, seed]) => h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => two(seed) }, `${icon} ${tr(kind)}`)))));
   const two = (seed: Partial<Shop>) => { const name = inp('가게 이름', '', { maxlength: 40, placeholder: '예: 골목 빵집' }); set(box, h('section', { class: 'sheet' }, h('h2', {}, '가게 이름을 정해 주세요'), field('가게 이름', name),
-    btn('다음', 'btn--block', () => { if (name.value.trim().length < 2) throw new Error('가게 이름을 두 글자 이상 적어 주세요.'); set(box, shopForm(null, can, done, { ...seed, name: name.value.trim() })); scrollTo(0, 0); }), btn('업종 다시 고르기', 'btn--ghost btn--block', one))); name.focus(); };
+    acts(btn('다음', 'btn--block', () => { if (name.value.trim().length < 2) throw new Error('가게 이름을 두 글자 이상 적어 주세요.'); set(box, shopForm(null, can, done, { ...seed, name: name.value.trim() })); scrollTo(0, 0); }), btn('업종 다시 고르기', 'btn--ghost btn--block', one)))); name.focus(); };
   one(); return box;
 }
 

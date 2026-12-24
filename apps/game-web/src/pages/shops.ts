@@ -8,7 +8,7 @@ import { findAddress } from '../ui/address.ts';
 import { readQr } from '../ui/qr.ts';
 import '../club.css';
 import '../shops.css';
-import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, roomHref, talkPage, txnId } from '../talk/session.ts';
@@ -412,8 +412,8 @@ export function bookingsPage() {
     set(box, shop ? h('div', { class: 'pc-pills', role: 'group', 'aria-label': '보기' }, ...([['me', '내가 보낸 것'], ['shop', '가게로 온 것']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(side === k), onclick: () => { side = k; draw(); } }, n))) : null,
       side === 'me' ? h('nav', { class: 'pc-pills', 'aria-label': '예약과 배송' }, h('a', { href: '#/bookings', 'aria-current': 'page' }, '예약·견적'), h('a', { href: '#/orders' }, '배달'), h('a', { href: '#/parcels' }, '택배'), h('a', { href: '#/gifts' }, '선물')) : null,
       side === 'me' ? h('div', { class: 'sh-tabs', role: 'tablist', 'aria-label': '견적과 예약' }, ...([['quote', '견적', asks.size], ['book', '예약', next.length]] as const).map(([k, n, cnt]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(view === k), onclick: () => { tab = k; draw(); } }, n, cnt ? h('small', { class: 'num' }, cnt) : null))) : action('예약 확인하기', async () => checkCode(c), ''),
-      side === 'shop' && wait ? link(`새 대화 신청 ${wait}개. 수락하면 주문이 보여요`, '#/talk') : null,
-      side === 'shop' ? link('정식 견적서 만들기', '#/quote-doc') : null,
+      acts(side === 'shop' && wait ? link(`새 대화 신청 ${wait}개. 수락하면 주문이 보여요`, '#/talk') : null,
+      side === 'shop' ? link('정식 견적서 만들기', '#/quote-doc') : null),
       ...[...asks].filter(() => view === 'quote').map(([group, os]) => { const quoted = compareQuotes(os.filter((o) => o.theirs?.order === 'quote' && o.mine.order === 'ask').map((o) => ({ o, q: o.theirs as Quote, stars: stars.get(o.mine.shop) })), by).map((x) => x.o), won = os.filter((o) => o.mine.order === 'book'); return h('section', { class: 'sh' }, h('h2', {}, raw(os[0]!.mine.title)), steps(os), os.length > 1 ? h('p', { class: 'muted' }, `${os.length}곳 가운데 ${os.filter((o) => o.theirs?.order === 'quote').length}곳이 견적을 보냈어요.`) : null,
         quoted.length > 1 ? h('div', { class: 'pc-pills', role: 'group', 'aria-label': '견적 순서' }, ...([['price', '싼 것부터'], ['date', '빠른 날짜부터'], ['stars', '별점 높은 것부터']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(by === k), onclick: async () => { by = k; if (k === 'stars') await Promise.all(quoted.map(async (o) => { if (!stars.has(o.mine.shop)) stars.set(o.mine.shop, await starsOf(c, o.mine.shop)); })); draw(true); } }, n))) : null,
         quoted.length > 1 ? compareTable(quoted, stars) : null,

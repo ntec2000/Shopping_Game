@@ -1,5 +1,5 @@
 /** 정식 견적서 화면: 양식 고르기 → 품목·조건·칸 고치기 → 인쇄(PDF로 저장)·톡으로 보내기. 대화 속 카드는 docCard */
-import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { actBtn, dataUrl, roomHref, talkPage, txnId } from './session.ts';
 import { roomTitle, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { newNo, QDOC, QDOC_ANS, QFORMS, readDoc, statusOf, TEMPLATES, totals, type Act, type Field, type FieldKind, type QuoteDoc } from './app/quote-doc.ts';
@@ -90,10 +90,10 @@ export function quoteDocPage() {
       h('section', { class: 'sheet' }, h('h2', {}, '조건'), area('결제 조건', x.pay, (s) => { x.pay = s; }), area('납품 조건', x.deliver, (s) => { x.deliver = s; }), area('A/S', x.as, (s) => { x.as = s; })),
       h('section', { class: 'sheet' }, h('h2', {}, '칸'), h('p', { class: 'muted' }, '칸을 더하거나 숨기고 순서를 바꿔요. 합계와 부가세 식은 바꿀 수 없어요.'), fields),
       sum,
-      h('section', { class: 'sheet qd-acts' }, actBtn('내 양식으로 저장', 'btn--line', async () => {
+      h('section', { class: 'sheet qd-acts' }, acts(actBtn('내 양식으로 저장', 'btn--line', async () => {
         const name = prompt(tr('양식 이름'), x.title)?.trim(); if (!name) return;
         await c.setAccount(QFORMS, { forms: [...formsOf(c).filter((f) => f.name !== name), { name: name.slice(0, 30), doc: { ...x, fields: x.fields.map((f) => ({ ...f, value: f.customer ? '' : f.value })) } }].slice(-30) }); toast('내 양식으로 저장했어요.'); draw(c);
-      }), actBtn('인쇄·PDF', 'btn--line', async () => printDoc(c, x)), room, actBtn('톡으로 보내기', 'btn--block', async () => {
+      }), actBtn('인쇄·PDF', 'btn--line', async () => printDoc(c, x))), room, actBtn('톡으로 보내기', 'btn--block', async () => {
         if (!to) throw new Error(tr('보낼 대화를 골라 주세요.')); if (!x.items.length || x.items.some((i) => !i.name.trim())) throw new Error(tr('품목 이름을 넣어 주세요.'));
         const send = { ...x, at: Date.now() }; if (!readDoc(send)) throw new Error(tr('견적서 값을 다시 확인해 주세요.'));
         await c.event(to, 'm.room.message', { msgtype: 'm.text', body: `${tr('견적서')} ${send.no} · ${fmtWon(totals(send).total)}`, [QDOC]: send }, txnId());

@@ -1,5 +1,5 @@
 /** 프로필 완성 알림: 사진·이름·상태 메시지. 사진이 없을 때만, 앱을 열면 하루 한 번 창, 친구 탭과 홈에 작은 띠. 쓰는 것은 막지 않는다 */
-import { h, toast, tr } from '../ui/dom.ts';
+import { acts, h, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { noName } from '../ui/access-gate.ts';
 import { shrink } from '../ui/image.ts';
@@ -21,9 +21,9 @@ export function openProfileAsk(c: MatrixClient) {
   const cam = file(true), album = file(false), btn = (label: string, cls: string, run: () => void) => h('button', { class: `btn btn--block ${cls}`, type: 'button', onclick: run }, label);
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '프로필 사진을 넣어 주세요'),
     h('p', {}, '사진이 있으면 친구가 나를 쉽게 알아보고 추가해요.'), h('p', { class: 'muted' }, left(c)),
-    btn('카메라로 찍기', '', () => cam.click()), btn('앨범에서 고르기', 'btn--ghost', () => album.click()),
+    acts(btn('카메라로 찍기', '', () => cam.click()), btn('앨범에서 고르기', 'btn--ghost', () => album.click()),
     btn('아바타 만들기', 'btn--ghost', () => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, save))),
-    btn('나중에', 'btn--ghost', () => m.close()), cam, album), { label: '프로필 사진을 넣어 주세요' });
+    btn('나중에', 'btn--ghost', () => m.close())), cam, album), { label: '프로필 사진을 넣어 주세요' });
 }
 /** 앱을 열 때 부른다. 사진이 없고 하루가 지났으면 묻는다 */
 export function nudgeProfile(c: MatrixClient) {

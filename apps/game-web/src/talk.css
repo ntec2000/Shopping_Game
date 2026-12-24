@@ -237,9 +237,10 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 @keyframes talk-pop { from { transform: scale(.9); opacity: 0; } }
 .talk-send { gap: 4px; align-items: flex-end; margin-inline: -12px; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
 .talk-send .talk-pic, .talk-send .icon-btn { flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; background: none; }
-.talk-box { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 22px; background: var(--surface-2); }
-.talk-box:focus-within { outline: 2px solid var(--ink); } .talk-send .talk-box .inp { min-height: 44px; border: 0; background: none; outline: 0; padding-inline-end: 0; }
-.talk-send .talk-go.btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--ink-3); transition: background .15s; } .talk-room .talk-send .talk-box + .talk-go.btn:not(.is-ready):not(:disabled) { background: var(--surface-2); color: var(--ink-3); }
+.talk-send { flex-wrap: wrap; } html.kd .talk-send:focus-within { border-top-color: var(--ink); }
+/* 글 칸은 아래를 가로로 꽉 채우고 글만큼 위로 자란다. 화면의 40%를 넘으면 그 안에서 밀어 읽고, 스크롤바는 그리지 않는다 */
+html.kd .talk-send .inp { flex: 1 1 100%; min-height: 44px; max-height: 40dvh; padding: 10px 8px; border: 0; border-radius: 0; background: none; outline: 0; scrollbar-width: none; } .talk-send .inp::-webkit-scrollbar { display: none; }
+.talk-send .talk-go.btn { margin-inline-start: auto; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--ink-3); transition: background .15s; } .talk-room .talk-send .talk-go.btn:not(.is-ready):not(:disabled) { background: var(--surface-2); color: var(--ink-3); }
 .talk-notice { margin-top: 8px; background: var(--surface); } .talk-reply { margin-top: 6px; }
 .talk-room:is([data-bg=sky], [data-bg=mint], [data-bg=sunset], [data-bg=violet], [data-bg=sand]) .talk-dots { color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { .talk-log .is-fresh .talk-line { animation: none; } .talk-log li[data-id], .talk-send .talk-go.btn { transition: none; } }

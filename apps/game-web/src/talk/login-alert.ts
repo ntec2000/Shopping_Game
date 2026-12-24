@@ -1,4 +1,4 @@
-import { h, locale, raw, tr } from '../ui/dom.ts';
+import { acts, h, locale, raw, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { browserId, deviceLabel, loginKey, LOGINS, readLogins, readSeen, strangeLogins, type SeenLogins } from './kit/secure.ts';
 import type { MatrixClient } from './matrix.ts';
@@ -27,6 +27,6 @@ export async function checkLogins(c: MatrixClient) {
     odd.length ? h('ul', { class: 'gd-devices' }, ...odd.map((x) => h('li', {}, h('b', {}, raw(x.on)), h('small', {}, raw(time(x.at)))))) : null,
     many ? h('p', {}, raw(tr('비밀번호가 {0}번 틀렸어요. 마지막은 {1}이에요.').replace('{0}', String(bad.n)).replace('{1}', time(bad.at)))) : null,
     h('p', { class: 'muted' }, '내가 아니면 비밀번호를 바로 바꾸세요. 까까바톡은 비밀번호나 인증 번호를 묻지 않아요.'),
-    h('button', { class: 'btn btn--primary btn--block', type: 'button', onclick: () => { done(false); location.hash = '#/security'; } }, '내가 아니에요. 비밀번호 바꾸기'),
-    h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => done(true) }, '내가 했어요')), { label: '로그인 확인' });
+    acts(h('button', { class: 'btn btn--primary btn--block', type: 'button', onclick: () => { done(false); location.hash = '#/security'; } }, '내가 아니에요. 비밀번호 바꾸기'),
+    h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => done(true) }, '내가 했어요'))), { label: '로그인 확인' });
 }

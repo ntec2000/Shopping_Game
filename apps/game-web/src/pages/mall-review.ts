@@ -1,5 +1,5 @@
 /** 총괄 관리자: 월별 셈, 할인권 집계, 적립 차단 기록, 반품 처리, 선물 숨기기 (docs/API-MALL.md의 B). 서버에 없으면 칸마다 숨는다 */
-import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { api } from '../api/index.ts';
 import { CHANNELS } from '../talk/app/shop-center.ts';
@@ -69,8 +69,8 @@ interface Campaign { id: string; shop: string; title: string; keywords: string[]
 const campaignBox = () => part('키워드 광고 승인', async (box) => {
   const draw = async () => { const { campaigns } = await api.raw<{ campaigns: Campaign[] }>('GET', '/v1/mall/review/campaigns');
     set(box, campaigns.length ? h('ul', { class: 'gd-devices' }, ...campaigns.map((c) => h('li', { class: 'adm-row' }, h('b', {}, raw(c.title)), h('small', {}, raw(`${c.keywords.join(', ')} · ${c.shop.slice(0, 8)}`)),
-      actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/approve`); toast('승인했어요. 하루 안에 대화 광고에 나와요.'); await draw(); }),
-      actBtn('거절', 'btn--ghost btn--sm', async () => { if (!confirm(tr('이 광고를 거절할까요?'))) return; await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/reject`); toast('거절했어요.'); await draw(); })))) : note('승인을 기다리는 광고가 없어요.'), note('광고는 가게 화면으로만 가요. 도박, 대출, 성인, 약물 같은 말은 서버가 막아요.')); };
+      acts(actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/approve`); toast('승인했어요. 하루 안에 대화 광고에 나와요.'); await draw(); }),
+      actBtn('거절', 'btn--ghost btn--sm', async () => { if (!confirm(tr('이 광고를 거절할까요?'))) return; await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/reject`); toast('거절했어요.'); await draw(); }))))) : note('승인을 기다리는 광고가 없어요.'), note('광고는 가게 화면으로만 가요. 도박, 대출, 성인, 약물 같은 말은 서버가 막아요.')); };
   await draw();
 });
 /** 광고 정산표: 한 달 동안 가게별 클릭·쓴 광고비·충전. 셈만(청구·지급 없음) */
@@ -86,8 +86,8 @@ const adSheetBox = () => part('광고 정산표', async (box) => {
 const slotBox = () => part('광고 자리 승인', async (box) => {
   const draw = async () => { const { slots } = await api.raw<{ slots: { id: string; day: string; title: string; body: string; shopName: string; taken: number; target?: { sex?: string; ages?: string[]; regions?: string[]; cap?: number } | null }[] }>('GET', '/v1/mall/review/ad-slots');
     set(box, slots.length ? h('ul', { class: 'gd-devices' }, ...slots.map((s) => h('li', { class: 'adm-row' }, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, raw(`${s.shopName} · ${s.body}`), ' · ', tr('승인 {0}/3').replace('{0}', String(s.taken)), s.target ? raw(` · ${tr('대상')}: ${[s.target.sex === 'f' ? tr('여성') : s.target.sex === 'm' ? tr('남성') : '', (s.target.ages ?? []).join('·'), (s.target.regions ?? []).join('·'), s.target.cap ? tr('{0}명까지').replace('{0}', String(s.target.cap)) : ''].filter(Boolean).join(', ')}`) : null),
-      actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/approve`, {}); toast('승인했어요.'); await draw(); }),
-      actBtn('거절', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/reject`, {}); toast('거절했어요.'); await draw(); })))) : note('승인을 기다리는 자리가 없어요.')); };
+      acts(actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/approve`, {}); toast('승인했어요.'); await draw(); }),
+      actBtn('거절', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/review/ad-slots/${s.id}/reject`, {}); toast('거절했어요.'); await draw(); }))))) : note('승인을 기다리는 자리가 없어요.')); };
   await draw();
 });
 /** 광고 대행 신청: 확인 → 진행 → 끝, 거절은 까닭과 함께 */

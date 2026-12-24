@@ -35,7 +35,7 @@ export function action(label: string, fn: () => Promise<unknown>, look = 'btn--g
 function tidy(el: HTMLElement): HTMLElement {
   const tag = el.tagName; // 시험용 가짜 DOM에는 HTML…Element 클래스가 없어 이름으로 본다
   if (tag === 'SELECT' && (el as HTMLSelectElement).options.length <= 16) return chips(el as HTMLSelectElement);
-  if (tag === 'LABEL') { const s = el.querySelector('select'); if (s && s.options.length <= 16) s.replaceWith(chips(s)); return el; }
+  if (tag === 'LABEL') { const s = el.querySelector('select'); if (s && s.options.length <= 16) { const p = s.parentNode!, next = s.nextSibling; p.insertBefore(chips(s), next); } return el; } // chips가 s를 품으므로 replaceWith는 오류가 난다
   if ((tag === 'INPUT' && !/^(checkbox|radio|file|hidden)$/.test((el as HTMLInputElement).type) || tag === 'TEXTAREA') && el.getAttribute('aria-label')) {
     const name = el.getAttribute('aria-label')!.split(' (')[0]!; el.removeAttribute('aria-label'); return h('label', {}, name, el);
   }

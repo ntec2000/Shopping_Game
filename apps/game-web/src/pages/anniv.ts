@@ -1,6 +1,6 @@
 /** 기념일: 내가 적은 날, 생일을 공개한 친구, 내가 가입한 모임의 창립일. 축하 카드도 여기서 쓴다 */
 import { datePick } from '../ui/date-pick.ts';
-import { h, locale, raw, toast, tr } from '../ui/dom.ts';
+import { acts, h, locale, raw, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { icPlus, iconBtn } from '../talk/menu-ui.ts';
 import type { Page } from '../ui/shell.ts';
@@ -17,8 +17,8 @@ function edit(c: MatrixClient, old?: Anniv) {
   const kind = h('select', { class: 'inp', 'aria-label': '종류' }, ...Object.entries(KINDS).map(([k, v]) => h('option', { value: k }, v))); kind.value = old?.kind ?? 'couple';
   const mine = () => readAnnivs(c.account.get(ANNIV)?.items);
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, old ? '기념일 고치기' : '기념일 만들기'), kind, title, date, h('p', { class: 'muted' }, '나만 볼 수 있어요. 일주일 전, 하루 전, 그날 알려 드려요.'),
-    actBtn('저장', 'btn--block', async () => { if (!pick.value()) throw new Error('날짜를 골라 주세요.'); const [y, mo, d] = pick.value().split('-').map(Number); await c.setAccount(ANNIV, { items: putAnniv(mine(), { id: old?.id ?? crypto.randomUUID(), title: title.value, kind: kind.value, y, m: mo, d }) }); m.close(); toast('기념일을 저장했어요.'); }),
-    old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ANNIV, { items: mine().filter((x) => x.id !== old.id) }); m.close(); }) : null), { label: '기념일' });
+    acts(actBtn('저장', 'btn--block', async () => { if (!pick.value()) throw new Error('날짜를 골라 주세요.'); const [y, mo, d] = pick.value().split('-').map(Number); await c.setAccount(ANNIV, { items: putAnniv(mine(), { id: old?.id ?? crypto.randomUUID(), title: title.value, kind: kind.value, y, m: mo, d }) }); m.close(); toast('기념일을 저장했어요.'); }),
+    old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ANNIV, { items: mine().filter((x) => x.id !== old.id) }); m.close(); }) : null)), { label: '기념일' });
 }
 export function annivPage(): Page {
   const page = talkPage('기념일', (c) => {
@@ -31,7 +31,7 @@ export function annivPage(): Page {
       return h('li', {}, own ? h('button', { type: 'button', onclick: () => edit(c, x.a) }, ...body) : h('div', { class: 'talk-row__t' }, ...body), h('span', { class: `ann-d${x.left ? '' : ' ann-today'}` }, x.left ? raw(`D-${x.left}`) : '오늘'), x.left === 0 || user ? h('button', { type: 'button', class: 'btn btn--sm', onclick: cheer }, user ? '카드 쓰기' : '축하하기') : null);
     };
     return [h('div', { class: 'ann' }, h('button', { type: 'button', class: 'btn btn--block', onclick: () => writeCard(c) }, '축하 카드 보내기'),
-      list.length ? h('ul', { class: 'ann-list' }, ...list.map(row)) : h('div', { class: 'talk-hello' }, h('p', {}, '소중한 날을 적어 두면 미리 알려 드려요.'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => edit(c) }, '기념일 만들기')),
+      list.length ? h('ul', { class: 'ann-list' }, ...list.map(row)) : h('div', { class: 'talk-hello' }, h('p', {}, '소중한 날을 적어 두면 미리 알려 드려요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => edit(c) }, '기념일 만들기')),
       h('p', { class: 'muted' }, '친구 생일은 본인이 공개한 것만 보여요.'))];
   });
   return { ...page, tools: [iconBtn(icPlus, '기념일 만들기', () => { if (client) edit(client); })] };

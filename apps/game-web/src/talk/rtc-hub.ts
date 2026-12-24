@@ -1,6 +1,6 @@
 /** 통화와 파일 직접 전송을 톡 계정에 잇는 곳. 신호가 오거나 통화를 시작할 때만 불러온다 */
 import { openModal } from '../ui/modal.ts';
-import { h, tr } from '../ui/dom.ts';
+import { acts, h, tr } from '../ui/dom.ts';
 import { actBtn, txnId } from './session.ts';
 import { blockedOf } from './friends.ts';
 import { MatrixError, type MatrixClient } from './matrix.ts';
@@ -38,7 +38,7 @@ export async function allowLink(c: MatrixClient): Promise<boolean> {
   return new Promise((ok) => {
     let yes = false;
     const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '직접 연결할까요?'), h('p', {}, p2pOnly() ? '기기끼리 바로 연결만 쓰도록 골랐어요. 상대가 내 인터넷 주소(IP)를 알 수 있고, 같은 와이파이가 아니면 연결되지 않을 수 있어요.' : '지금은 통화 중계 서버가 없어서 상대 기기와 바로 연결해요. 상대가 내 인터넷 주소(IP)를 알 수 있고, 같은 와이파이가 아니면 연결되지 않을 수 있어요.'),
-      actBtn('이번만 연결', 'btn--block', async () => { yes = once = true; m.close(); }), actBtn('늘 허용', 'btn--ghost btn--block', async () => { yes = true; setDirect(true); m.close(); })), { label: '직접 연결할까요?', onClose: () => ok(yes) });
+      acts(actBtn('이번만 연결', 'btn--block', async () => { yes = once = true; m.close(); }), actBtn('늘 허용', 'btn--ghost btn--block', async () => { yes = true; setDirect(true); m.close(); }))), { label: '직접 연결할까요?', onClose: () => ok(yes) });
   });
 }
 const joined = (c: MatrixClient) => (room: string, user: string) => c.rooms.get(room)?.members[user]?.membership === 'join';

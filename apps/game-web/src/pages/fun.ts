@@ -4,7 +4,7 @@ import { openModal } from '../ui/modal.ts';
 import { storePromoCard } from '../ui/storecard.ts';
 import { loadStores } from './play.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
+import { acts, fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
 import { giftBox } from '../ui/giftbox.ts';
 import { prizeWheel } from '../ui/prizewheel.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
@@ -42,8 +42,8 @@ export function funPage(): Page {
     return h('section', { class: 'sheet fun', 'aria-labelledby': 'fun-r' },
       h('div', { class: 'sheet__head' }, h('h2', { id: 'fun-r' }, '상품 룰렛'), h('span', { class: 'muted num' }, `매장은 10분마다 바뀌어요 · ${fmtNum(r.segments[0] ?? 0)}P`)),
       h('p', { class: 'muted' }, '어느 상품이 나와도 같은 포인트를 받고, 그 상품과 매장 소개를 볼 수 있어요.'),
-      wheel.el, msg, btn,
-      r.done && r.slot !== null && stores[r.slot] ? h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => showStore(r.slot!) }, `오늘 나온 상품: ${picks[r.slot]?.it?.name ?? stores[r.slot]!.name}`) : null);
+      wheel.el, msg, acts(btn,
+      r.done && r.slot !== null && stores[r.slot] ? h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => showStore(r.slot!) }, `오늘 나온 상품: ${picks[r.slot]?.it?.name ?? stores[r.slot]!.name}`) : null));
   }
 
   function gift(st: FunStatus, cat: Store[]) {

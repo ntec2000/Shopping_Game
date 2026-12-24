@@ -186,9 +186,9 @@ html.kd .k-reps a .e3d { width: 40px; height: 40px; border-radius: 12px; backgro
 .rich p, .rich blockquote { margin: 0 0 .4em; overflow-wrap: anywhere; } .rich blockquote { padding-left: 12px; border-left: 3px solid #d8f34e; color: var(--ink-2); } .rich ul, .rich ol { margin: 0 0 .4em; padding-left: 1.4em; }
 .talk-look-btn { font-weight: 700; } .talk-look-btn[aria-pressed=true] { background: #d8f34e; color: #111; border-radius: 50%; }
 .pb-discount { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 14px 16px; border-radius: 16px; background: #111; color: #d8f34e; font-size: 1.125rem; font-weight: 700; } .pb-discount b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #d8f34e; color: #111; }
-html.kd .talk-box .inp:focus-visible { outline: 0; } /* 바깥 둥근 칸만 테두리를 그린다 */
+html.kd .talk-send .inp:focus-visible { outline: 0; } /* 초점은 입력 상자의 위쪽 검은 선으로 보여 준다 */
 .k-today { display: inline-block; justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, #f2f2f2); color: #111; font-size: .75rem; font-weight: 700; } .k-today.is-hot { background: #d8f34e; color: #111; }
-.k-hot { display: grid; gap: 8px; } .k-hot ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .k-hot li a { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 8px 12px; border-radius: 14px; background: #d8f34e; color: #111; font-weight: 700; text-decoration: none; }
+.k-hot { display: grid; gap: 8px; } .k-hot ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .k-hot li a { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 8px 12px; border-radius: 14px; background: var(--surface-2); color: var(--ink); font-weight: 700; text-decoration: none; } .k-hot .num { color: var(--purple-ink); }
 
 /* ── 디자인 규칙 v15 (docs/디자인규칙.md). 색·간격·모서리·움직임은 이 변수만 쓴다 ── */
 html.kd {
@@ -601,3 +601,18 @@ html.kd [aria-busy='true'] { cursor: progress; }
 html.kd :is(.inp, select, textarea)[aria-invalid='true'] { border-color: var(--hot); outline-color: var(--hot); }
 html.kd .empty, html.kd .muted.empty { padding: 24px 16px; text-align: center; color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { html.kd [aria-busy='true'] { animation: none; } }
+/* ── 단추 배치 ──
+   나란히 놓인 단추는 모두 이 규칙을 따른다. 두 개씩 한 줄, 글자가 길면 혼자 한 줄, 세 개일 때 연두 단추가 있으면 그것이 위 한 줄. 높이는 큰 단추 48px, 작은 단추 44px. 묶음은 dom.ts의 acts(), 옛 화면은 아래에 적은 이름 */
+html.kd :is(.k-acts, .adm-acts, .mr-acts, .ca-acts, .cm-acts, .cta-row, .clk-ready, .wel-docs, .club-row, .goal-actions, .cr-do, .meet-card__b) { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+html.kd :is(.k-acts, .adm-acts, .mr-acts, .ca-acts, .cm-acts, .cta-row, .clk-ready, .wel-docs, .club-row, .goal-actions, .cr-do, .meet-card__b, .club, .club-panel) > .btn { flex: 1 1 calc(50% - 8px); width: auto; min-width: fit-content; min-height: var(--h-btn); margin: 0; padding-inline: 10px; font-size: .9375rem; }
+html.kd :is(.k-acts, .adm-acts, .mr-acts, .ca-acts, .cm-acts, .cta-row, .clk-ready, .wel-docs, .club-row, .goal-actions, .cr-do, .meet-card__b) > .btn:first-child:nth-last-child(3), html.kd :is(.k-acts, .adm-acts, .mr-acts, .ca-acts, .cm-acts, .cta-row, .clk-ready, .wel-docs, .club-row, .goal-actions, .cr-do, .meet-card__b) > .btn:first-child:nth-last-child(3) ~ .btn { flex-basis: calc(33.3% - 8px); }
+html.kd .k-acts > .btn:not(.btn--ghost, .btn--line, .btn--sm):first-child:nth-last-child(3) { flex-basis: 100%; } html.kd .k-acts > .btn:not(.btn--ghost, .btn--line, .btn--sm):first-child:nth-last-child(3) ~ .btn { flex-basis: calc(50% - 8px); }
+html.kd :is(.k-acts, .adm-acts, .ca-acts, .meet-card__b) > .btn--sm:only-child { flex: 0 1 calc(50% - 4px); }
+.k-acts:empty { display: none; } html.kd .strip:has(> .chip) { grid-auto-columns: max-content; } html.kd .strip > .chip { white-space: nowrap; }
+html.kd .btn--sm, html.kd :is(.k-acts, .adm-acts, .mr-acts, .ca-acts, .cm-acts, .club-row, .goal-actions, .cr-do, .meet-card__b, .club, .club-panel) > .btn--sm { min-height: 44px; min-width: fit-content; padding-inline: 12px; border-radius: 12px; font-size: .9375rem; }
+html.kd .club, html.kd .club-panel { display: flex; flex-flow: row wrap; gap: 14px 8px; } html.kd :is(.club, .club-panel) > :not(.btn) { flex: 1 1 100%; min-width: 0; }
+/* 넓은 화면에서는 단추가 끝없이 늘어나지 않게 */
+@media (min-width: 720px) { html.kd :is(.k-acts, .adm-acts, .mr-acts, .ca-acts, .cta-row, .clk-ready, .wel-docs, .club-row, .goal-actions, .cr-do, .meet-card__b) { max-width: 560px; } html.kd :is(.club, .club-panel) > .btn { max-width: 560px; } }
+/* 연두 단추 말고 파란 밑줄 글자로 보이던 가게 이름과 칩 */
+html.kd main :is(h2, h3, b, p) > a:not([class]) { color: inherit; } html.kd a.chip { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; }
+html.kd .mk-find { display: flex; gap: 8px; } html.kd .mk-find > :first-child { flex: 1; min-width: 0; } html.kd .mk-find .btn { flex: none; padding-inline: 14px; } html.kd main .sheet > input.input { width: 100%; }

@@ -1,7 +1,7 @@
 import { play as sfx } from '../ui/sfx.ts';
 import { api, type CardItem, type MemoryGame, type MiniStatus } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtWon, h, prefersReducedMotion, set, withBusy, tr } from '../ui/dom.ts';
+import { acts, fmtClock, fmtWon, h, prefersReducedMotion, set, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, loading, retryView, showError } from './common.ts';
 import { loadStores, productArt } from './play.ts';
@@ -92,8 +92,8 @@ export function memoryPage(storeParam: string | null): Page {
       el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rt' },
         h('div', { class: 'result__card' },
           h('p', { class: 'result__big num', id: 'rt' }, msg), h('p', { class: 'muted' }, sub),
-          h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void setup() }, '한 판 더'),
-          h('a', { class: 'btn btn--line btn--block', href: '#/play', role: 'button' }, '게임 목록'))));
+          acts(h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void setup() }, '한 판 더'),
+          h('a', { class: 'btn btn--line btn--block', href: '#/play', role: 'button' }, '게임 목록')))));
       (el.querySelector('.result .btn') as HTMLButtonElement | null)?.focus();
     }
 

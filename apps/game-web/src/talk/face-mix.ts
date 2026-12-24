@@ -128,6 +128,13 @@ function rings(g: CanvasRenderingContext2D, f: Face, kind: number, k: number) {
   }
   g.restore();
 }
+/** 코걸이. 그림에서 왼쪽 콧방울에 단다 */
+function stud(g: CanvasRenderingContext2D, f: Face, kind: number, z: (s: Size) => number, k: number) {
+  const [cx, cy, w, t] = f.nose, x = cx - w * (.6 + z('noseW') * .12), y = cy + t * (.6 + z('noseL') * .1) + z('noseY') * 8, c = METAL[(['stone', 'gold', 'silver', 'gold', 'silver'] as const)[kind - 1]!];
+  g.save(); g.scale(k, k); g.shadowColor = 'rgb(60 30 18 / .5)'; g.shadowBlur = 2 * k; g.shadowOffsetY = 1.2 * k;
+  if (kind < 4) bead(g, x, y, 2.9, c); else { g.lineCap = 'round'; g.strokeStyle = c[1]; g.lineWidth = 2; g.beginPath(); g.ellipse(x - 1, y + 4, 4.6, 5.6, 0, -.6, 4.2); g.stroke(); g.strokeStyle = c[2]; g.lineWidth = .8; g.beginPath(); g.ellipse(x - 1, y + 4, 4.6, 5.6, 0, 1.4, 2.8); g.stroke(); }
+  g.restore();
+}
 /** 목걸이. 살에 닿는 짧은 것은 옷깃에 가려지고, 긴 것(7)만 옷 위에 그린다 */
 function chain(g: CanvasRenderingContext2D, f: Face, kind: number, k: number) {
   const long = kind === 7, half = long ? 104 : 116, y0 = f.chin + (long ? 14 : 2), low = long ? 178 : [0, 82, 82, 76, 78, 80, 60][kind]!, P = (t: number) => { const u = t * 2 - 1; return [f.mid + u * half, y0 + low * (1 - Math.abs(u) ** (long ? 1.6 : 2.2))] as const; };
@@ -170,6 +177,7 @@ async function headOf(m: Mix, n: number, body = false) {
   const dot = (x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r * k, 0, 7); g.fill(); };
   if (m.freckle) for (let i = 0; i < 46; i++) { const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 12543.123, u = a - Math.floor(a), v = b - Math.floor(b); dot(f.nose[0] + (u * 2 - 1) * f.half * .72, f.nose[1] + (v - .45) * f.half * .34 + Math.abs(u * 2 - 1) * 3, .7 + v * .7, `rgb(150 88 58 / ${(.18 + u * .22).toFixed(2)})`); }
   for (const i of m.moles) { const [, at, x, y] = MOLES[i]!, b = f[at]; dot(b[0] + x * f.half, b[1] + y * f.half, 2.4, 'rgb(62 36 28 / .85)'); }
+  if (m.stud && m.nose >= 0) stud(g, f, m.stud, z, k);
   if (m.ring) rings(g, f, m.ring, k);
   if (m.glasses) specs(g, f, m.glasses - 1, k); // 머리보다 먼저 그려 안경다리가 머리 밑으로 들어간다
   let lift = 40, front: HTMLCanvasElement | null = null; const over = hat ?? hair, at = HAIR_AT[m.man ? 'm' : 'w'];

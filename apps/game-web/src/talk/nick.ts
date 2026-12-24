@@ -2,7 +2,7 @@
  * 내가 정한 아이디(talk-api/my-id.php). 톡 서버의 원래 아이디는 바꿀 수 없어, 보이는 이름만 새 아이디로 바꾸고 안에서는 원래 아이디를 쓴다.
  * 서버에 아직 없거나 받지 못하면 원래 아이디를 그대로 보여 준다.
  */
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { autoName, social } from '../ui/access-gate.ts';
 import { fullId, type MatrixClient } from './matrix.ts';
@@ -99,6 +99,6 @@ export function openMyId(c: MatrixClient, done: () => void = () => {}) {
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '아이디 바꾸기'), h('label', { class: 'field' }, '새 아이디', input), same,
     h('p', { class: 'muted' }, '영어 소문자로 시작하고, 영어 소문자·숫자·밑줄(_)로 4~20자를 적어 주세요.'),
     h('p', { class: 'muted' }, '대화, 친구, 포인트는 그대로예요. 한 번 바꾸면 7일 뒤에 다시 바꿀 수 있고, 전에 쓰던 아이디는 30일 동안 다른 사람이 쓸 수 없어요.'),
-    save, nicks.get(me) && !social(me) ? actBtn('처음 아이디로 되돌리기', 'btn--ghost btn--block', () => put(own)) : null), { label: '아이디 바꾸기' });
+    acts(save, nicks.get(me) && !social(me) ? actBtn('처음 아이디로 되돌리기', 'btn--ghost btn--block', () => put(own)) : null)), { label: '아이디 바꾸기' });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) save.click(); });
 }

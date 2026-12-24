@@ -3,7 +3,7 @@ import { isShopChat, shopTitle, shopVerified, watchShop } from '../talk/shop-cha
 import '../talk/list-menu.css';
 import { shut, shutAll } from '../talk/own-data.ts';
 import { markedUnread, roomFolders, roomHidden, roomTags } from '../talk/list-settings.ts';
-import { fmtNum, h, set, toast, raw, tr } from '../ui/dom.ts';
+import { acts, fmtNum, h, set, toast, raw, tr } from '../ui/dom.ts';
 import { pointPill, type Page } from '../ui/shell.ts';
 import { friendList } from '../talk/kit/contacts.ts';
 import { blockedOf, friendsOf, titleFor } from '../talk/friends.ts';
@@ -96,7 +96,7 @@ export function talkListPage(): Page {
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
     const trade = routeOn('#/shops'), shops = trade ? myShopsIn(c) : new Map<string, never>(), orders = trade ? openOrders(c) : new Map<string, never>();
     const rooms = [...c.rooms.values()].filter((r) => shops.has(r.id) || (isChat(r) || isShopChat(r)) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
-    const none = rooms.length ? null : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), actBtn('새 대화 시작', '', async () => openNewChat(c)), actBtn('단톡방 만들기', 'btn--ghost', async () => openNewChat(c, true)));
+    const none = rooms.length ? null : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), acts(actBtn('새 대화 시작', '', async () => openNewChat(c)), actBtn('단톡방 만들기', 'btn--ghost', async () => openNewChat(c, true))));
     const q = find.value.trim().toLowerCase();
     if (!newsAsked) { newsAsked = true; void loadNews().then((y) => { if (y) paint(); }); }
     const folders = roomFolders([...c.rooms.values()].filter((r) => isChat(r) && !r.encrypted && !roomHidden(c, r))), hides = rooms.some((r) => roomHidden(c, r));

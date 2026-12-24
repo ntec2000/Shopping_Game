@@ -1,5 +1,5 @@
 /** 새 대화: 친구를 골라 1:1 또는 단체방을 만든다 */
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { friendList } from './kit/contacts.ts';
 import { befriend, blockedOf, friendsOf } from './friends.ts';
@@ -81,8 +81,8 @@ async function askAdd(c: MatrixClient, id: string, done: () => void) {
   const name = p.name || tr('까까바톡 회원');
   if (friendsOf(c).friends[id]) { toast(tr('{0}님은 이미 친구예요.').replace('{0}', name)); return; }
   const m = openModal(h('div', { class: 'sheet talk-ask add-ask' }, h('div', { class: 'talk-face' }, avatar(name, p.avatar, id)), h('h2', {}, raw(name)), h('p', {}, '이 사람을 친구로 추가할까요?'),
-    actBtn('친구 추가', 'btn--block', async () => { await befriend(c, id, name); m.close(); toast('친구로 추가했어요.'); done(); }),
-    actBtn('추가하고 바로 대화', 'btn--ghost btn--block', async () => { await befriend(c, id, name); m.close(); location.hash = roomHref(await c.openDm(id)); })), { label: '친구 추가' });
+    acts(actBtn('친구 추가', 'btn--block', async () => { await befriend(c, id, name); m.close(); toast('친구로 추가했어요.'); done(); }),
+    actBtn('추가하고 바로 대화', 'btn--ghost btn--block', async () => { await befriend(c, id, name); m.close(); location.hash = roomHref(await c.openDm(id)); }))), { label: '친구 추가' });
 }
 /** 카메라로 QR 찍기. 읽을 수 없는 기기면 사진에서 읽는다 */
 function scanQr(found: (text: string) => void, photo: () => void) {

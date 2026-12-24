@@ -1,6 +1,6 @@
 /** 시계: 알람, 맞춤 알람, 타이머, 스톱워치, 세계 시계 */
 import '../clock.css';
-import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { icPlus, iconBtn } from '../talk/menu-ui.ts';
 import type { Page } from '../ui/shell.ts';
@@ -34,11 +34,11 @@ function editAlarm(c: MatrixClient, old: Partial<Alarm>) {
   const snooze = h('select', { class: 'inp', 'aria-label': '다시 알림' }, ...[0, 5, 10, 15].map((n) => h('option', { value: n }, n ? `${n}분 뒤에 다시` : '다시 알리지 않음'))); snooze.value = String(old.snooze ?? 5);
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, old.id ? '알람 고치기' : '알람 만들기'), at, label, pick, h('p', { class: 'muted' }, '요일을 고르지 않으면 한 번만 울려요.'), h('label', { class: 'clk-check' }, many, '정한 시간 동안 되풀이하기'), more, tone.el,
     h('label', { class: 'field' }, '크기', volume), h('label', { class: 'clk-check' }, gentle, '점점 크게'), h('label', { class: 'clk-check' }, buzz, '진동도 함께'), snooze,
-    actBtn('저장', 'btn--block', async () => {
+    acts(actBtn('저장', 'btn--block', async () => {
       const [hh = NaN, mm = NaN] = at.value.split(':').map(Number);
       const list = setAlarm(alarmsOf(c), { id: old.id ?? crypto.randomUUID(), label: label.value, on: true, h: hh, m: mm, days: [...days], every: many.checked ? Number(every.value) : 0, until: minOf(until.value), tone: tone.value, volume: Number(volume.value) / 100, gentle: gentle.checked, buzz: buzz.checked, snooze: Number(snooze.value) }, Date.now());
       await c.setAccount(ALARMS, { items: list }); m.close(); toast('알람을 저장했어요.');
-    }), old.id ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ALARMS, { items: alarmsOf(c).filter((x) => x.id !== old.id) }); m.close(); }) : null), { label: '알람', onClose: () => tone.stop() });
+    }), old.id ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ALARMS, { items: alarmsOf(c).filter((x) => x.id !== old.id) }); m.close(); }) : null)), { label: '알람', onClose: () => tone.stop() });
 }
 const daysText = (a: Alarm) => a.days.length === 7 ? tr('매일') : a.days.join() === '1,2,3,4,5' ? tr('평일') : a.days.join() === '0,6' ? tr('주말') : a.days.length ? a.days.map((d) => tr(DAYS[d]!)).join(' ') : a.every ? tr('매일') : tr('한 번');
 

@@ -1,6 +1,6 @@
 /** 표정 놀이방: 웃음 참기, 눈싸움, 표정 따라 하기. 카메라는 한 판 동안만 켜고, 얼굴은 이 기기 안에서만 읽는다(저장·전송 없음) */
 import { mediaGate } from '../ui/media-gate.ts';
-import { h, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, set, toast, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 
@@ -63,7 +63,7 @@ export function facePlayPage(): Page {
     const b = best(), top = score > (b[mode] ?? 0); if (top) localStorage.setItem(BEST, JSON.stringify({ ...b, [mode]: score })); play(top ? 'win' : 'lose');
     set(el, h('section', { class: 'sheet fp-done' }, h('p', { class: 'fp-big' }, lost ? (mode === 'smile' ? '😆' : '😵') : '🎉'),
       h('h2', {}, mode === 'copy' ? tr('{0}개 성공 (8개 중)').replace('{0}', String(score)) : tr('{0}초').replace('{0}', String(score))), top ? h('p', {}, '내 최고 기록이에요!') : null,
-      h('button', { type: 'button', class: 'btn btn--block', onclick: () => void run(mode) }, '다시 하기'), h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: menu }, '다른 놀이')));
+      acts(h('button', { type: 'button', class: 'btn btn--block', onclick: () => void run(mode) }, '다시 하기'), h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: menu }, '다른 놀이'))));
   }
   menu();
   return { el, title: '표정 놀이방', dispose: () => { gate.cancel(); stopNow(); } };

@@ -78,3 +78,5 @@ export async function withBusy(btn: HTMLButtonElement, fn: () => Promise<void>) 
 export function set(el: Element, ...children: Child[]) {
   el.replaceChildren(...children.filter((c): c is Node | string | number => c !== null && c !== undefined && c !== false).map((c) => (typeof c === 'object' ? c : tr(String(c)))));
 }
+/** 단추 묶음: 두 개씩 한 줄, 홀수면 첫 단추가 한 줄을 다 쓴다. 모양은 design.css의 '단추 배치' */
+export const acts = (...b: Parameters<typeof h>[2][]) => h('div', { class: 'k-acts' }, ...b);

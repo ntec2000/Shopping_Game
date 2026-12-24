@@ -46,7 +46,7 @@ export const nearbyPage = () => page('동네 매장', async (el) => {
   const { stores } = await loadStores();
   let area = (() => { try { return savedArea(localStorage.getItem('kkb-area'), AREAS); } catch { return ''; } })();
   const search = h('input', { class: 'inp', type: 'search', placeholder: '매장명, 업종 또는 주소 검색', 'aria-label': '매장 검색' });
-  const clearSearch = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '매장 검색어 지우기' }, '검색어 지우기');
+  const clearSearch = h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '매장 검색어 지우기' }, '지우기');
   const list = h('ul', { class: 'ib-list' });
   const count = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
   const draw = () => {
@@ -61,6 +61,6 @@ export const nearbyPage = () => page('동네 매장', async (el) => {
   search.addEventListener('input', draw);
   clearSearch.addEventListener('click', () => { search.value = ''; draw(); search.focus(); });
   draw();
-  set(el, sheet('지역', null, sel, h('p', { class: 'muted small' }, '내 위치(GPS)는 쓰지 않아요. 고른 지역은 이 기기에만 저장돼요.')), sheet('매장', null, search, clearSearch, count, list));
+  set(el, sheet('지역', null, sel, h('p', { class: 'muted small' }, '내 위치(GPS)는 쓰지 않아요. 고른 지역은 이 기기에만 저장돼요.')), sheet('매장', null, h('div', { class: 'mk-find' }, search, clearSearch), count, list));
 });
 

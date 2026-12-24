@@ -1,6 +1,6 @@
 /** 노래 점수: 마이크로 내 음 높이를 이 기기 안에서 재서 점수를 낸다(재미용). 소리는 녹음·저장·전송하지 않는다 */
 import { mediaGate } from '../ui/media-gate.ts';
-import { h, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, set, toast, tr } from '../ui/dom.ts';
 import { burst } from '../ui/fx.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
@@ -59,7 +59,7 @@ export function singPage(): Page {
     const key = song?.id ?? 'free', b = best(), top = score > (b[key] ?? 0); if (top) localStorage.setItem(BEST, JSON.stringify({ ...b, [key]: score }));
     const big = h('p', { class: 'sg-score num' }, String(score)); play(score >= 70 ? 'win' : 'lose');
     set(el, h('section', { class: 'sheet sg-done' }, big, h('h2', {}, titleOf(score)), top ? h('p', {}, '내 최고 기록이에요!') : null, h('p', { class: 'muted' }, '재미로 보는 점수예요.'),
-      h('button', { type: 'button', class: 'btn btn--block', onclick: () => void run(song) }, '다시 부르기'), h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: menu }, '다른 노래')));
+      acts(h('button', { type: 'button', class: 'btn btn--block', onclick: () => void run(song) }, '다시 부르기'), h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: menu }, '다른 노래'))));
     if (score >= 80) burst(big, 16);
   }
   menu();

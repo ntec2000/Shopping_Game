@@ -1,7 +1,7 @@
 /** 내 포인트를 까까바 앱으로 보내 1,000원 할인권으로 바꾸기. 할인권은 까까바 앱에서 쓰고, 현금으로는 바뀌지 않는다 */
 import { api } from '../api/index.ts';
 import { maxVouchers, sendWrong, type PointApp, type PointSend } from '../market/point-send.ts';
-import { fmtNum, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, fmtNum, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { openModal } from '../ui/modal.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
@@ -37,8 +37,8 @@ export function pointSendPage(): Page {
       body = h('section', { class: 'sheet' }, h('h2', {}, '할인권으로 바꾸기'),
         h('p', { class: 'muted' }, `${fmtNum(x.rate)}P가 ${fmtNum(x.faceValueWon)}원 할인권 1장이에요. 오늘 ${fmtNum(x.dayLeft)}P까지 바꿀 수 있어요.`),
         max >= 1 ? h('div', { class: 'ps__pick' }, minus, count, plus) : h('p', { class: 'muted' }, `바꿀 수 있는 포인트가 ${fmtNum(x.rate)}P보다 적거나 오늘 한도를 다 썼어요.`),
-        max >= 1 ? cost : null, send,
-        h('button', { class: 'btn btn--ghost ps__unlink', type: 'button', onclick: () => { void post('/v1/link/unlink').then(() => toast('연결을 끊었어요. 다시 이으려면 7일 뒤에 할 수 있어요.'), (e: Error) => toast(e.message, 'err')); } }, '까까바 연결 끊기'));
+        max >= 1 ? cost : null, acts(send,
+        h('button', { class: 'btn btn--ghost ps__unlink', type: 'button', onclick: () => { void post('/v1/link/unlink').then(() => toast('연결을 끊었어요. 다시 이으려면 7일 뒤에 할 수 있어요.'), (e: Error) => toast(e.message, 'err')); } }, '까까바 연결 끊기')));
     }
     const item = (i: PointSend) => h('li', {}, h('b', { class: 'num' }, `${i.vouchers}장`), h('span', { class: 'num' }, `${fmtNum(i.points)}P`), h('span', {}, raw(day.format(new Date(i.at)))),
       h('span', { class: `tag${i.status === 'pending' ? ' tag--pending' : ''}` }, status(i)),
