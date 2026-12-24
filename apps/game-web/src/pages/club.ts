@@ -1,5 +1,5 @@
 import '../club.css';
-import { h, toast, raw } from '../ui/dom.ts';
+import { h, toast, raw, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { adTop } from '../ui/ads.ts';
@@ -10,6 +10,8 @@ import type { TEvent } from '../talk/kit/event.ts';
 import { JOIN_ANSWER, ONBOARD, onboardSetup, joinAnswer, activityScore, autoMod, CHANNEL, channelMeta } from '../talk/app/community2.ts';
 import { ageFits, CLUB, isFull, readClub } from '../talk/app/club3.ts';
 import { clubHome } from './club-home.ts';
+import { isSquare, newest } from './forum.ts';
+import { lucide, type LucideName } from '../ui/lucide.ts';
 import { ageBand, ageOn, allowed, bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
 import { PROFILE2 } from '../talk/kit/profile2.ts';
 
@@ -182,18 +184,25 @@ export function clubPage(id?: string, attend?: string) {
     const root = h('div', { class: 'club' });
     if (!id) {
       const mine = [...c.rooms.values()].filter((r) => isSpace(r) && !r.encrypted), joined = (r: Room) => Object.values(r.members).filter((m) => m.membership === 'join').length;
-      root.append(ad, action('공개 게시판', async () => { await (await import('./square.ts')).openSquare(c); }, 'btn--block'), mine.length ? h('ul', { class: 'talk-list' }, ...mine.map((r) => {
+      const sq = mine.find((r) => !r.invite && isSquare(r.id)), openSq = async () => { await (await import('./square.ts')).openSquare(c); };
+      const boards = sq ? statesOf(sq, 'm.space.child').map((x) => c.rooms.get(x.state_key)).filter((x): x is Room => !!x && !x.invite && !x.encrypted && kindOf(x) === 'board') : [], posts = boards.length ? newest(c, boards, 6) : null;
+      root.append(h('section', { class: 'sheet cx' }, h('div', { class: 'd-h' }, h('h2', {}, '공개 게시판'), sq ? h('a', { href: href('club', sq.id) }, '모두 보기') : null),
+        posts?.childElementCount ? posts : h('p', { class: 'bd-empty' }, '회원 누구나 읽고 쓰는 게시판이에요.'), sq && posts?.childElementCount ? null : action('공개 게시판 열기', openSq, 'btn--block')));
+      const rest = mine.filter((r) => r !== sq);
+      root.append(h('div', { class: 'd-h' }, h('h2', {}, '내 모임'), h('small', {}, rest.length ? tr('{0}곳').replace('{0}', String(rest.length)) : null)), rest.length ? h('ul', { class: 'talk-list cx-links' }, ...rest.map((r) => {
         const name = str(r.title, 50) || '커뮤니티', top = [avatar(name, undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, r.invite ? '초대를 받았어요' : `회원 ${joined(r)}명`))];
         return h('li', {}, r.invite ? h('div', { class: 'talk-row' }, ...top, inviteButton(c, r)) : h('a', { class: 'talk-row', href: href('club', r.id) }, ...top));
-      })) : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 들어간 커뮤니티가 없어요'), h('p', {}, '모임 찾기에서 신청하거나, 초대를 받거나, 전달받은 커뮤니티 아이디로 들어가요.')));
-      if ([...c.rooms.values()].some((r) => !r.invite && kindOf(r) === 'market')) root.append(link('동네 장터 모아 보기', '#/market-talk'));
-      root.append(action('모임 찾기', async () => { (await import('./club-find.ts')).openFind(c); }, ''), action('모임 만들기', async () => { await (await import('./club-info.ts')).makeClub(c); }), action('받은 아이디로 들어가기', async () => {
-        const input = field('커뮤니티 아이디 (!로 시작)', 401);
-        dialog('받은 커뮤니티', [input, h('p', {}, '가입한 곳은 바로 열고, 아직 초대받지 않은 곳은 가입 신청을 보낼 수 있어요.')], async () => {
-          if (!roomId(input.value.trim())) throw new KitError('address', '커뮤니티 아이디를 확인해 주세요.');
-          location.hash = href('club', input.value.trim());
-        });
-      }));
+      })) : h('section', { class: 'empty-state sheet' }, h('p', { class: 'empty-state__title' }, '아직 들어간 모임이 없어요'), action('모임 찾기', async () => { (await import('./club-find.ts')).openFind(c); }, '')));
+      const line = (ic: LucideName, label: string, run: () => unknown) => h('li', {}, h('button', { type: 'button', onclick: () => void Promise.resolve(run()).catch((e: unknown) => toast(e instanceof Error ? e.message : '열지 못했어요', 'err')) }, lucide(ic), h('span', {}, label)));
+      root.append(h('ul', { class: 'cx-links' }, line('map-pin', '모임 찾기', async () => { (await import('./club-find.ts')).openFind(c); }), line('user-plus', '모임 만들기', async () => { await (await import('./club-info.ts')).makeClub(c); }),
+        [...c.rooms.values()].some((r) => !r.invite && kindOf(r) === 'market') ? line('shopping-cart', '동네 장터 모아 보기', () => { location.hash = '#/market-talk'; }) : null,
+        line('at-sign', '받은 아이디로 들어가기', () => {
+          const input = field('커뮤니티 아이디 (!로 시작)', 401);
+          dialog('받은 커뮤니티', [input, h('p', {}, '가입한 곳은 바로 열고, 아직 초대받지 않은 곳은 가입 신청을 보낼 수 있어요.')], async () => {
+            if (!roomId(input.value.trim())) throw new KitError('address', '커뮤니티 아이디를 확인해 주세요.');
+            location.hash = href('club', input.value.trim());
+          });
+        })), ad);
       return [root];
     }
     const r = c.rooms.get(id);

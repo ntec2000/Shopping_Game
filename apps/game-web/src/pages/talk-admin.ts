@@ -8,6 +8,8 @@ import '../shops.css';
 import '../guard.css';
 import { acts, fmtNum, h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { openModal } from '../ui/modal.ts';
+import { icBack, icon } from '../ui/icons.ts';
 import { api } from '../api/index.ts';
 import type { Shop } from '../mall/product.ts';
 import { ORDER_STATUS } from './orders.ts';
@@ -27,6 +29,7 @@ import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
 import { memberSheets, openMember } from './admin-members.ts';
 
+const icNext = icon('M9 5l7 7-7 7'), icDown = icon('M6 9l6 6 6-6');
 type Role = 'owner' | 'admin' | null;
 interface View { role: Role; /** 2단계 인증을 켰는지. 옛 서버는 주지 않는다 */ two?: boolean; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
 type State = 'open' | 'hold' | 'done';
@@ -36,10 +39,13 @@ interface Sale { room: string; owner: string; name: string; wait: number; at: nu
 type Ask = Help & { user: string };
 interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
-type Tab = 'home' | 'stats' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'helps' | 'fraud' | 'admins';
-const TABS: [Tab, string][] = [['home', '대시보드'], ['stats', '통계 · 월정액'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
+type Tab = 'home' | 'stats' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'widgets' | 'helps' | 'fraud' | 'admins';
+const TABS: [Tab, string][] = [['home', '대시보드'], ['stats', '통계 · 월정액'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['widgets', '화면 위젯'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
-const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', widgets: '화면 위젯 바꿈', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
+
+/** 관리 메뉴 묶음. 첫 화면과 '관리 메뉴' 창에서 같은 목록을 쓴다 */
+const GROUPS: [string, Tab[]][] = [['회원과 안전', ['members', 'helps', 'fraud', 'admins']], ['포인트와 통계', ['ads', 'coupons', 'stats']], ['가게와 거래', ['shops', 'gifts', 'sales']], ['화면과 알림', ['policy', 'widgets', 'ai']]];
 
 class NeedCode extends Error {}
 async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
@@ -57,7 +63,7 @@ export function talkAdminPage(): Page {
   let box: HTMLElement | null = null;
   const build = (c: MatrixClient) => {
     const me = c.session.userId, id = (u: string | null) => u ? shortId(u, me) : '-', when = (at: number | string) => new Date(at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }), num = (v: number | null) => v === null ? '-' : v.toLocaleString(locale());
-    const root = h('div', { class: 'gd-page club adm' }), head = h('div', {}), body = h('div', { class: 'gd-page adm', style: 'padding:0' });
+    const root = h('div', { class: 'gd-page club adm' }), head = h('div', { class: 'am-head' }), body = h('div', { class: 'gd-page adm', style: 'padding:0' });
     let view: View, st: Status, tab: Tab = 'home', turn = 0, show: State = 'open';
     const sheet = (title: string, ...x: Child[]) => h('section', { class: 'sheet' }, h('h2', {}, title), ...x), note = (t: string) => h('p', { class: 'muted' }, t);
     const pills = <K extends string>(label: string, list: readonly (readonly [K, string, number?])[], now: K, pick: (k: K) => void) => h('div', { class: 'pc-pills', role: 'group', 'aria-label': label }, ...list.map(([k, t, n]) => h('button', { type: 'button', 'aria-pressed': String(k === now), onclick: () => pick(k) }, h('span', {}, t), n ? raw(` ${n}`) : null)));
@@ -76,12 +82,15 @@ export function talkAdminPage(): Page {
 
     const tile = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
     const tips = () => sheet('답장 조언 (최근 7일)', h('div', { class: 'sc-kpis' }, tile('보여 준 횟수', st.tips.show), tile('문구를 고른 횟수', st.tips.pick), tile('AI에게 부탁한 횟수', st.tips.ai), tile('바로 가기를 누른 횟수', st.tips.link)), note('누가 썼는지는 남기지 않고 횟수만 세요.'));
+    const waits = (k: Tab) => k === 'members' ? open() : k === 'helps' ? st.helpsWaiting : k === 'shops' ? st.shopsWaiting : 0;
+    const menu = (picked?: () => void) => GROUPS.map(([t, ks]) => h('section', { class: 'sheet am' }, h('h2', {}, t), h('ul', { class: 'am-list' }, ...ks.map((k) => h('li', {}, h('button', { type: 'button', ...(k === tab ? { 'aria-current': 'page' } : {}), onclick: () => { picked?.(); to(k)(); } }, h('span', {}, TABS.find(([x]) => x === k)![1]), waits(k) ? h('b', { class: 'am-n' }, raw(num(waits(k)))) : null, icNext()))))));
     const home = () => {
       const p = readPolicy(st.policy), week = st.week, top = Math.max(1, ...(week ?? [])), today = new Date(Date.now() + 9 * 3_600_000).getUTCDay(), kpi = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
       const todo = ([['처리할 신고', open(), 'members'], ['답할 도움 요청', st.helpsWaiting, 'helps'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
-      return [sheet('처리할 일', ...(todo.length ? todo.map(([t, n, k]) => h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to(k) }, h('span', {}, h('span', {}, t), raw(` ${n}`)))) : [note('지금 처리할 일이 없어요.')])),
+      return [sheet('처리할 일', ...(todo.length ? [h('ul', { class: 'am-list' }, ...todo.map(([t, n, k]) => h('li', {}, h('button', { type: 'button', onclick: to(k) }, h('span', {}, t), h('b', { class: 'am-n' }, raw(num(n))), icNext()))))] : [note('지금 처리할 일이 없어요.')])),
         h('div', { class: 'sc-kpis' }, kpi('전체 회원', st.server.users), kpi('오늘 쓴 사람', st.today), kpi('대화방', st.server.rooms), kpi('오늘 AI 사용', p.ai ? st.aiToday : 0), kpi('올린 파일', st.server.mediaMb, 'MB'), kpi('들어온 신고', st.reports?.length ?? null)),
         sheet('최근 7일 새 회원', week ? h('ol', { class: 'sc-bars' }, ...week.map((n, i) => h('li', { 'data-now': i === 6 ? '1' : undefined }, h('small', {}, raw(num(n))), h('i', { 'aria-hidden': 'true', style: `height:${Math.max(2, n / top * 96)}px` }), h('span', {}, i === 6 ? '오늘' : WEEK[(today + 1 + i) % 7]!)))) : note('숫자를 불러오지 못했어요.')),
+        ...menu(),
         note('주문, 배달, 선물, 예약은 손님과 가게의 대화 안에만 있어서 관리자도 볼 수 없어요. 문제가 생긴 주문은 도움 요청으로 들어와요.')];
     };
     const members = () => {
@@ -359,13 +368,11 @@ export function talkAdminPage(): Page {
     const SHOW: Record<Tab, () => Child[]> = { home, stats, helps, fraud, shops, admins, ads, coupons, gifts, ai: aiTrip,
       members: () => [...members(), sheet('공개 게시판', note('회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.'), actBtn('공개 게시판 만들기', 'btn--block', async () => { const sq = await import('./square.ts'), id = await sq.makeSquare(c); if (!id) return; await ask(c, { do: 'square', room: id }); toast('공개 게시판을 만들었어요.'); await sq.openSquare(c); })), roomsBox((r) => sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.'))), ...reports(), ...codes()],
       sales: () => [...sales(), reviewBox('moneyBoxes'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '수수료율 정하기')],
-      policy: () => [...notices(), ...policy()] };
+      policy: () => [...notices(), ...policy()], widgets: () => { const box = h('div', {}); void import('../ui/widgets.ts').then((m) => set(box, m.widgetAdmin(async (plan) => { await ask(c, { do: 'widgets', plan }); await deskInfo(true); })), (e: Error) => toast(e.message, 'err')); return [sheet('화면 위젯', note('홈, 친구, 마이 화면에 놓을 위젯과 차례를 정해요. 회원이 직접 바꾼 화면은 그대로 두어요.'), box)]; } };
     const draw = async () => {
       turn++;
       if (!view.role) { set(root, sheet('관리자', h('p', {}, '관리자만 볼 수 있는 화면이에요.'))); return; }
-      const left = head.firstElementChild?.scrollLeft ?? 0;
-      set(head, pills('관리자 메뉴', TABS.map(([k, t]) => [k, t, k === 'members' ? open() : k === 'helps' ? st.helpsWaiting : k === 'shops' ? st.shopsWaiting : 0] as const), tab, (k) => to(k)())); set(body, ...SHOW[tab]()); head.firstElementChild!.scrollLeft = left;
-      head.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      set(head, ...(tab === 'home' ? [] : [h('button', { type: 'button', class: 'am-back', onclick: to('home') }, icBack(), h('span', {}, '대시보드')), h('button', { type: 'button', class: 'am-pick', 'aria-haspopup': 'dialog', onclick: () => { const m = openModal(h('div', { class: 'am-all' }, ...menu(() => { m.close(); })), { label: '관리 메뉴' }); } }, h('span', {}, TABS.find(([k]) => k === tab)![1]), icDown())])); head.hidden = tab === 'home'; set(body, ...SHOW[tab]());
     };
     set(root, note('불러오는 중'));
     const start = (): Promise<void> => load().then(() => { set(root, head, body); return draw(); }).catch((e: Error) => {

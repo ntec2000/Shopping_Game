@@ -14,6 +14,7 @@ import { addFriend, setFlag } from './kit/contacts.ts';
 import { statusNow } from './kit/profile2.ts';
 import { daysView, legacyDay, openDays, publicDays, type DDay } from './ddays.ts';
 import { FX, isBg, MXC, pastPhotos, readLook, sceneOf, STICKER_MAX, STICKERS, type FxId, type Look, type Sticker } from './look-data.ts';
+import { markRow } from './marks.ts';
 import { others, stateOf, type MatrixClient } from './matrix.ts';
 import { iconBtn, icMore } from './menu-ui.ts';
 import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
@@ -155,7 +156,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
     fxOff(); const fx = fxLayer(l.fx); fxOff = fx.stop;
     set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
       h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? h('button', { class: 'ph-avatar-btn', type: 'button', onclick: () => makeSheet(c) }, icUser(), '아바타 만들기') : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
-      h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), l.virtual && l.virtual === p.avatar ? h('p', { class: 'ph-virtual' }, '가상 인물 사진이에요') : null, h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
+      h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), markRow(c, id, true), l.virtual && l.virtual === p.avatar ? h('p', { class: 'ph-virtual' }, '가상 인물 사진이에요') : null, h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
         mine ? null : idOf(c, id), mine || f ? null : together(c, id), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null,
         mine && !(l.bg && MXC.test(l.bg)) ? h('button', { class: 'ph-past', type: 'button', onclick: async () => { s.close(); await editHome(c, 'bg'); } }, '배경 사진 추가') : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine

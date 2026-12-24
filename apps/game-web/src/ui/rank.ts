@@ -1,28 +1,45 @@
-/** 까까바톡 활동 계급: 지금까지 모은 포인트로 20단계. 스위치 'ranks'(처음엔 꺼짐)가 켜져야 보인다.
- *  계급장은 실제 군 계급장을 본뜨지 않은 단순한 도형(줄·꺾쇠·마름모·동그라미·별)으로 직접 그린다 */
+/** 까까바톡 활동 계급: 이등병~대장 19단계. 기준은 서버(Config rank)가 정하고 관리자가 바꿀 수 있다. 아래 숫자는 처음 값.
+ *  계급장은 직접 그린다: 까까바 쇼핑백 모양 메달 위에 줄(병), 꺾쇠(부사관), 깎은 보석(준사관·위관), 여덟 잎 꽃(영관), 깎은 별(장군). 묶음마다 백 색이 다르다 */
+import { svg } from './dom.ts';
+
 export const RANKS: readonly [name: string, from: number][] = [
-  ['이병', 0], ['일병', 100], ['상병', 300], ['병장', 600], ['하사', 1_000], ['중사', 1_500], ['상사', 2_200], ['원사', 3_000], ['준위', 4_000], ['소위', 5_500],
-  ['중위', 7_500], ['대위', 10_000], ['소령', 13_000], ['중령', 17_000], ['대령', 22_000], ['준장', 28_000], ['소장', 35_000], ['중장', 45_000], ['대장', 60_000], ['원수', 80_000],
+  ['이등병', 0], ['일등병', 50], ['상등병', 150], ['병장', 300], ['하사', 500], ['중사', 800], ['상사', 1_200], ['원사', 1_700], ['준위', 2_500],
+  ['소위', 4_000], ['중위', 6_000], ['대위', 8_500], ['소령', 12_000], ['중령', 16_000], ['대령', 21_000], ['준장', 27_000], ['소장', 35_000], ['중장', 45_000], ['대장', 60_000],
 ];
 
-/** 몇 번째 계급인지(0부터)와 다음 계급까지 남은 포인트(마지막이면 0) */
-export function rankOf(points: number): { i: number; name: string; left: number } {
-  let i = 0; while (i + 1 < RANKS.length && points >= RANKS[i + 1]![1]) i++;
-  return { i, name: RANKS[i]![0], left: i + 1 < RANKS.length ? RANKS[i + 1]![1] - Math.max(0, points) : 0 };
-}
+type Tone = readonly [bag: string, side: string, light: string, mid: string, dark: string];
+const GOLD = ['rgb(255 236 170)', 'rgb(250 200 82)', 'rgb(214 148 34)'] as const, SILVER = ['rgb(255 255 255)', 'rgb(214 222 226)', 'rgb(158 172 180)'] as const;
+const TONES: readonly Tone[] = [
+  ['rgb(92 107 58)', 'rgb(70 83 42)', 'rgb(250 246 226)', 'rgb(236 229 196)', 'rgb(206 197 154)'], // 병: 올리브
+  ['rgb(122 66 28)', 'rgb(94 48 18)', ...GOLD], // 부사관·준사관: 밤색에 금
+  ['rgb(20 104 96)', 'rgb(12 78 72)', ...SILVER], // 위관: 청록에 은
+  ['rgb(104 60 160)', 'rgb(80 42 128)', ...SILVER], // 영관: 보라에 은
+  ['rgb(34 34 38)', 'rgb(14 14 16)', ...GOLD], // 장군: 검정에 금
+];
+const p = (d: string, fill: string) => svg('path', { d, fill }), f = (n: number) => n.toFixed(2);
+/** 가운데에서 위 꼭짓점으로 갈라 밝은 면과 어두운 면을 번갈아: 깎은 별 */
+const star = (x: number, y: number, r: number, [, , a, b, c]: Tone) => {
+  const at = (k: number) => { const q = k % 2 ? r * .46 : r, t = Math.PI / 5 * k - Math.PI / 2; return `${f(x + q * Math.cos(t))} ${f(y + q * Math.sin(t))}`; };
+  return Array.from({ length: 10 }, (_, k) => p(`M${f(x)} ${f(y)}L${at(k)}L${at(k + 1)}Z`, k === 9 ? a : k % 2 ? b : k === 4 ? b : c));
+};
+const gem = (x: number, y: number, w: number, hh: number, [, , a, b, c]: Tone) => [p(`M${x} ${y - hh}L${x} ${y}L${x - w} ${y}Z`, a), p(`M${x} ${y - hh}L${x} ${y}L${x + w} ${y}Z`, b), p(`M${x} ${y + hh}L${x} ${y}L${x - w} ${y}Z`, b), p(`M${x} ${y + hh}L${x} ${y}L${x + w} ${y}Z`, c)];
+const flower = (x: number, y: number, r: number, [bag, , a, b, c]: Tone) => [...Array.from({ length: 8 }, (_, k) => svg('ellipse', { cx: x, cy: f(y - r * .6), rx: f(r * .23), ry: f(r * .42), fill: k % 2 ? b : a, transform: `rotate(${k * 45} ${x} ${y})` })), svg('circle', { cx: x, cy: y, r: f(r * .24), fill: c }), svg('circle', { cx: x, cy: y, r: f(r * .1), fill: bag })];
+/** 하나는 가운데, 둘은 나란히, 셋은 위 하나 아래 둘, 넷은 두 줄 */
+const spots = (n: number): readonly [number, number][] => n === 1 ? [[24, 28]] : n === 2 ? [[15.200, 28], [32.800, 28]] : n === 3 ? [[24, 20.500], [15.200, 35], [32.800, 35]] : [[15, 20], [33, 20], [15, 36], [33, 36]];
 
-/** 계급 모양: 병(줄 1~4), 부사관(꺾쇠 1~4), 준위(빈 마름모), 위관(마름모 1~3), 영관(동그라미 1~3), 장성(별 1~5) */
-export function insignia(i: number): SVGSVGElement {
-  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 100 40'); svg.setAttribute('class', 'rk-mark'); svg.setAttribute('aria-hidden', 'true');
-  const shape = (tag: string, attrs: Record<string, string>) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); svg.append(el); };
-  const row = (n: number, draw: (x: number) => void) => { for (let k = 0; k < n; k++) draw(50 + (k - (n - 1) / 2) * 20); };
-  const star = (x: number) => shape('polygon', { points: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => { const r = k % 2 ? 4 : 9, a = Math.PI / 5 * k - Math.PI / 2; return `${(x + r * Math.cos(a)).toFixed(1)},${(20 + r * Math.sin(a)).toFixed(1)}`; }).join(' ') });
-  if (i < 4) row(i + 1, (x) => shape('rect', { x: String(x - 3), y: '8', width: '6', height: '24', rx: '1' }));
-  else if (i < 8) row(i - 3, (x) => shape('polyline', { points: `${x - 7},12 ${x},26 ${x + 7},12`, fill: 'none', 'stroke-width': '4' }));
-  else if (i === 8) shape('polygon', { points: '50,9 60,20 50,31 40,20', fill: 'none', 'stroke-width': '3' });
-  else if (i < 12) row(i - 8, (x) => shape('polygon', { points: `${x},9 ${x + 9},20 ${x},31 ${x - 9},20` }));
-  else if (i < 15) row(i - 11, (x) => shape('circle', { cx: String(x), cy: '20', r: '8' }));
-  else row(i - 14, star);
-  return svg;
+/** small: 이름 옆 작은 그림(손잡이 없이 백만). 아니면 진급 축하와 계급 카드의 큰 그림 */
+export function insignia(i: number, small = false): SVGElement {
+  const g = i < 4 ? 0 : i < 9 ? 1 : i < 12 ? 2 : i < 15 ? 3 : 4, t = TONES[g]!, [bag, side, a, b, c] = t, art: SVGElement[] = [];
+  if (i < 4) for (let k = 0; k <= i; k++) { const y = 28 - (i * 7.2) / 2 + k * 7.2; art.push(svg('rect', { x: 11, y: f(y - 2.4), width: 26, height: 4.8, rx: 1.4, fill: a }), svg('rect', { x: 11, y: f(y + .6), width: 26, height: 1.8, rx: .9, fill: c })); }
+  else if (i < 8) {
+    const n = Math.min(3, i - 3), top = i === 7 ? 24.5 : 28 - (n - 1) * 3.8 - 3.5;
+    for (let k = 0; k < n; k++) { const y = top + k * (i === 7 ? 6.6 : 7.6); art.push(p(`M10 ${f(y - 2.5)}L24 ${f(y + 5)}L24 ${f(y + 10)}L10 ${f(y + 2.5)}Z`, a), p(`M38 ${f(y - 2.5)}L24 ${f(y + 5)}L24 ${f(y + 10)}L38 ${f(y + 2.5)}Z`, b)); }
+    if (i === 7) { const all = art.splice(0); all.push(...star(24, 19, 6.8, t)); art.push(svg('g', { transform: 'translate(3.600 2.600) scale(.85)' }, ...all)); }
+  }
+  else if (i < 12) { const n = i === 8 ? 1 : i - 8, w = [0, 9, 7.200, 5.300][n]!; for (let k = 0; k < n; k++) art.push(...gem(24 + (k - (n - 1) / 2) * (w * 2 + .8), 28, w, [0, 15, 14, 13.500][n]!, t)); }
+  else if (i < 15) { const n = i - 11; for (const [x, y] of spots(n)) art.push(...flower(x, y, [0, 15, 9, 8][n]!, t)); }
+  else { const n = i - 14; for (const [x, y] of spots(n)) art.push(...star(x, n === 1 ? 29 : y + .8, [0, 15, 9.400, 8.600, 8.600][n]!, t)); }
+  return svg('svg', { viewBox: small ? '4 10 40 37' : '0 0 48 48', class: small ? 'mk-rank' : 'rk-mark', 'aria-hidden': 'true' },
+    ...(small ? [] : [svg('path', { d: 'M16 13V9.500a8 8 0 0 1 16 0V13', fill: 'none', stroke: side, 'stroke-width': 3, 'stroke-linecap': 'round' })]),
+    svg('rect', { x: 4, y: 11, width: 40, height: 36, rx: 9, fill: side }), svg('rect', { x: 4, y: 10, width: 40, height: 35, rx: 9, fill: bag }), ...(g === 4 ? [svg('rect', { x: 5, y: 11, width: 38, height: 33, rx: 8, fill: 'none', stroke: c, 'stroke-width': 1.6 })] : []), ...art);
 }

@@ -2,6 +2,8 @@
 import { h, locale, raw, toast, tr } from '../ui/dom.ts';
 import { api } from '../api/index.ts';
 import { actBtn } from '../talk/session.ts';
+import { insignia, RANKS } from '../ui/rank.ts';
+import '../ui/promotion.css';
 
 type Key = 'talk.msgPoints' | 'video.adPoints' | 'video.points' | 'video.dailyLimit' | 'daily.caps.video' | 'ctxAd.viewPoints' | 'daily.caps.activity' | 'daily.total' | 'daily.caps.ctxad' | 'welcome.points' | 'invite.points' | 'invite.max' | 'referral.points' | 'referral.slots' | 'referral.secondDays' | 'referral.minDays' | 'referral.perDay' | 'todayGames.min' | 'todayGames.max' | 'todayGames.count' | 'kkbcoupon.rate' | 'kkbcoupon.dayPoints' | 'kkbcoupon.monthPoints' | 'kkbcoupon.allDayPoints';
 interface View { values: Record<Key, number | null>; keys: Record<Key, { min: number; max: number; none: boolean; step?: number }>; log?: { by: string; at: number; diff: { key: Key; from: number | null; to: number | null }[] }[] }
@@ -32,10 +34,19 @@ const ROWS: [Key, string, string][] = [
   ['kkbcoupon.allDayPoints', '할인권 교환 하루 전체 한도', '모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음'],
 ];
 
+const rankKey = (k: string) => { const m = /^rank\.(at|bonus)\.(\d+)$/.exec(k); return m ? `${tr(RANKS[Number(m[2])]?.[0] ?? k)} ${tr(m[1] === 'at' ? '진급 기준' : '축하 포인트')}` : null; };
+/** 계급별 진급 기준과 축하 포인트 표 */
+function rankFields(v: View, owner: boolean) {
+  const keys = v.keys as Record<string, { min: number; max: number }>, vals = v.values as Record<string, number | null>, cells: { k: string; num: HTMLInputElement }[] = [];
+  if (!keys['rank.at.1']) return null;
+  const cell = (k: string) => { const num = h('input', { class: 'inp num', type: 'number', inputmode: 'numeric', min: keys[k]!.min, max: keys[k]!.max, step: 1, value: String(vals[k] ?? 0), disabled: !owner, 'aria-label': rankKey(k)! }) as HTMLInputElement; cells.push({ k, num }); return h('td', {}, num); };
+  return { cells, row: h('div', { class: 'field' }, h('b', {}, '계급별 진급 기준과 축하 포인트'), h('small', { class: 'muted' }, '활동으로 모은 포인트가 진급 기준에 닿으면 올라가고, 축하 포인트는 계급마다 한 번 줘요. 진급 기준은 아래로 갈수록 커야 해요.'),
+    h('table', { class: 'ap-rank' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '계급'), h('th', { scope: 'col' }, '진급 기준'), h('th', { scope: 'col' }, '축하 포인트'))), h('tbody', {}, ...RANKS.map(([n], i) => i ? h('tr', {}, h('th', { scope: 'row' }, insignia(i, true), h('span', {}, n)), cell(`rank.at.${i}`), cell(`rank.bonus.${i}`)) : null)))) };
+}
 const say = (v: number | null) => v === null ? tr('한도 없음') : v.toLocaleString('ko-KR');
 /** 누가 언제 무엇을 얼마로 바꿨는지. 서버가 남긴 기록이고 지울 수 없다 */
 const history = (log: NonNullable<View['log']>) => h('details', { class: 'ap-log' }, h('summary', {}, '바꾼 기록'), log.length ? h('ul', {}, ...log.map((x) => h('li', {}, h('b', {}, raw(x.by)), ' ', h('small', { class: 'muted num' }, raw(new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))),
-  ...x.diff.map((d) => h('div', { class: 'num' }, tr(ROWS.find(([k]) => k === d.key)?.[1] ?? d.key), ': ', raw(`${say(d.from)} → ${say(d.to)}`)))))) : h('p', { class: 'muted' }, '아직 바꾼 기록이 없어요.'));
+  ...x.diff.map((d) => h('div', { class: 'num' }, rankKey(d.key) ?? tr(ROWS.find(([k]) => k === d.key)?.[1] ?? d.key), ': ', raw(`${say(d.from)} → ${say(d.to)}`)))))) : h('p', { class: 'muted' }, '아직 바꾼 기록이 없어요.'));
 
 export function pointsSheet(owner: boolean): HTMLElement {
   const box = h('section', { class: 'sheet' }, h('h2', {}, '포인트 설정'), h('p', { class: 'muted' }, '불러오는 중'));
@@ -49,6 +60,7 @@ export function pointsSheet(owner: boolean): HTMLElement {
       none?.addEventListener('change', () => { num.disabled = none.checked; });
       return { k, name, num, none, row: h('div', { class: 'field' }, h('b', {}, name), h('small', { class: 'muted' }, help), h('div', { class: 'inv-two' }, num, none ? h('label', {}, none, ' 한도 없음') : null)) };
     });
+    const ranks = rankFields(v, owner);
     const save = owner ? actBtn('저장', 'btn--block', async () => {
       const values: Record<string, number | null> = {};
       for (const x of inputs) {
@@ -57,9 +69,10 @@ export function pointsSheet(owner: boolean): HTMLElement {
         if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', tr(x.name)));
         values[x.k] = n;
       }
+      for (const x of ranks?.cells ?? []) { const n = Number(x.num.value); if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', rankKey(x.k)!)); values[x.k] = n; }
       await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
     }) : h('p', { class: 'muted' }, '포인트 설정은 총관리자만 바꿀 수 있어요.');
-    box.replaceChildren(h('h2', {}, '포인트 설정'), ...inputs.map((x) => x.row), save, ...(v.log ? [history(v.log)] : []));
+    box.replaceChildren(h('h2', {}, '포인트 설정'), ...inputs.map((x) => x.row), ...(ranks ? [ranks.row] : []), save, ...(v.log ? [history(v.log)] : []));
   }, () => { box.replaceChildren(h('h2', {}, '포인트 설정'), h('p', { class: 'muted' }, '쇼핑 서버에 아직 포인트 설정이 없어요. 서버를 올린 뒤에 보여요.')); });
   load(); return box;
 }

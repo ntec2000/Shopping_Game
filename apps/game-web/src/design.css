@@ -451,7 +451,7 @@ html.kd .st-top { display: grid; gap: var(--s2); padding-inline-start: var(--s5,
 .cl-late { color: var(--warm-ink); font-weight: 600; }
 /* 활동 계급 */
 .rk { display: flex; align-items: center; gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 8px; }
-.rk-mark { width: 72px; height: 29px; flex: none; fill: var(--warm-ink); stroke: var(--warm-ink); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-radius: 6px; padding: 2px; }
+.rk-mark { flex: none; width: 64px; height: 64px; }
 .rk span { display: grid; } .rk b { font-size: 1.05rem; }
 /* 주역 풀이 */
 .ic-gua--sm { width: 64px; gap: 4px; margin: 0 0 8px; } .ic-gua--sm .ic-line { height: 6px; gap: 8px; }

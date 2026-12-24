@@ -10,6 +10,8 @@ import { friendList } from '../talk/kit/contacts.ts';
 import { blockedOf, friendsOf, titleFor } from '../talk/friends.ts';
 import { openPerson } from '../talk/people.ts';
 import { peek } from '../talk/peek.ts';
+import { dayChip } from '../talk/friend-day.ts';
+import { markRow, openMarks } from '../talk/marks.ts';
 import '../talk/profile-home.css';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar, client, draftKeyOf, message, paint, roomHref, shortId, talkPage, time } from '../talk/session.ts';
@@ -74,6 +76,8 @@ function onHold(el: HTMLElement, fn: () => void) {
   el.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); } }, true);
 }
 
+/** 이름 옆: 디데이, 계급과 직책. 친구에게만 */
+const sideOf = (c: MatrixClient, id: string | undefined) => id && friendsOf(c).friends[id] ? [dayChip(c, id), markRow(c, id)] : [];
 export function talkListPage(): Page {
   // shortcut: 불러온 글에서만 찾는다(방마다 최근 50개 + 더 본 대화). 오래된 글까지 찾아야 하면 서버 검색(/search)을 붙인다
   const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화 찾기', autocomplete: 'off' });
@@ -130,7 +134,7 @@ export function talkListPage(): Page {
       const last = hit ?? msgs.at(-1), count = others(r, me).length + 1;
       const menu = async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); };
       const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me),
-        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), solo || sc && !order && !shopVerified(c, r) ? null : h('span', { class: 'talk-kind', 'data-k': order ? 'ask' : sc ? 'shop' : group ? 'team' : 'one' }, order ? '1:1 견적·문의' : sc ? '매장 톡' : group ? '단톡' : '친구'), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), locked ? h('small', {}, '🔒 잠긴 대화방') : hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last, unread ? undefined : order)),
+        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), ...(!group && !solo && !sc ? sideOf(c, others(r, me)[0]) : []), solo || sc && !order && !shopVerified(c, r) ? null : h('span', { class: 'talk-kind', 'data-k': order ? 'ask' : sc ? 'shop' : group ? 'team' : 'one' }, order ? '1:1 견적·문의' : sc ? '매장 톡' : group ? '단톡' : '친구'), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), locked ? h('small', {}, '🔒 잠긴 대화방') : hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last, unread ? undefined : order)),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread || marked ? unreadMark(unread) : null)),
         !r.encrypted ? iconBtn(icMore, tr('{0} 정리').replace('{0}', () => name), menu) : null);
       if (!r.encrypted) onHold(row, () => void menu());
@@ -140,7 +144,7 @@ export function talkListPage(): Page {
     if (selected === 'all' || selected === 'one') for (const [id, f] of noRoom) {
       const name = f.name || id.slice(1).split(':')[0]!; if (q && !name.toLowerCase().includes(q)) continue;
       rows.push(h('li', { class: 'talk-list-entry' }, h('button', { class: 'talk-row', type: 'button', onclick: async (e: Event) => { const b = e.currentTarget as HTMLButtonElement; b.disabled = true; try { location.hash = roomHref(await c.openDm(id)); } catch (err) { toast(message(err), 'err'); b.disabled = false; } } },
-        facePress(id, name, undefined, avatar(name, undefined, id)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), h('span', { class: 'talk-kind', 'data-k': 'one' }, '친구')), h('small', { class: 'muted' }, '아직 대화가 없어요. 눌러서 대화를 시작해요.')))));
+        facePress(id, name, undefined, avatar(name, undefined, id)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), ...sideOf(c, id), h('span', { class: 'talk-kind', 'data-k': 'one' }, '친구')), h('small', { class: 'muted' }, '아직 대화가 없어요. 눌러서 대화를 시작해요.')))));
     }
     const nw = selected === 'all' || selected === 'unread' ? newsRow(c, q, selected === 'unread', time) : null; if (nw) rows.unshift(nw);
     set(box, none && !noRoom.length ? nw ? h('div', {}, h('ul', { class: 'talk-list talk-rooms' }, nw), none) : none : (rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'fav' && !q ? '즐겨찾기한 대화가 없어요. 대화를 길게 눌러 즐겨찾기를 고르면 여기에 모여요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'shopchat' && !q ? '아직 매장 톡이 없어요. 가게 화면에서 문의하면 여기에 모여요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.')),
@@ -158,7 +162,7 @@ import { received } from '../talk/chon.ts';
 export const openMySettings = () => {
   if (!client) return; const c = client; if (!location.hash.startsWith('#/friends')) { location.hash = '#/settings'; return; }
   const go = (fn: () => Promise<unknown>) => async () => { m.close(); await fn(); }; // 친구 탭의 톱니바퀴는 짧은 메뉴 먼저
-  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '친구 메뉴'), menuRow('멀티프로필', go(async () => (await import('../talk/multi.ts')).openMulti(c))), menuRow('목록 편집', go(async () => (await import('../talk/friend-edit.ts')).openEdit(c))),
+  const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '친구 메뉴'), menuRow('멀티프로필', go(async () => (await import('../talk/multi.ts')).openMulti(c))), menuRow('목록 편집', go(async () => (await import('../talk/friend-edit.ts')).openEdit(c))), menuRow('기념일', go(async () => { location.hash = '#/anniv'; })), menuRow('이름 옆 표시', go(async () => openMarks(c))),
     menuRow('친구 관리', go(async () => { (await import('./settings.ts')).openFriendSettings(c); })), menuRow('전체 설정', go(async () => { location.hash = '#/settings'; }))), { label: '친구 메뉴' });
 };
 export const openMyCode = () => { const c = client; if (c) void import('../talk/new-chat.ts').then((x) => x.openAddFriend(c)); }; // 내 QR은 친구 추가 화면 가운데에
@@ -172,7 +176,7 @@ export function friendsPage(): Page {
   const search = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '친구 찾기', placeholder: '이름이나 아이디로 찾기', autocomplete: 'off' }), people = h('div', {});
   const lead = h('button', { class: 'k-me', type: 'button', title: '내 프로필', onclick: () => { if (client) openProfile(client); } }, '친구');
   const pickBook = async () => { const c = client; if (c) (await import('../talk/phonebook.ts')).openPhonebook(c, true); };
-  const book = h('div', {}); let bookFor = '';
+  const book = h('div', {}), widgets = h('div', {}); let bookFor = ''; void import('../ui/widgets.ts').then((m) => widgets.append(m.widgetBoard('friends')), () => {});
   const top = h('div', {}); let topFor = ''; // 친구 탭 위쪽 추천 친구(한 번 만들어 두고 10분마다 새로) // 내 연락처 목록은 한 번 만들어 두고 연락처를 다시 맞추면 스스로 고친다
   const tools = [findTool(search, '친구 찾기', () => search.dispatchEvent(new Event('input'))), iconBtn(icUserPlus, '친구 추가', () => { if (client) openAddFriend(client); })], ad = adTop(0);
   const shut = new Set(['hidden', 'blocked']); // 접어 둔 묶음
@@ -186,10 +190,10 @@ export function friendsPage(): Page {
     if (topFor !== c.session.userId) { topFor = c.session.userId; void import('../talk/suggest.ts').then((x) => { void x.topSuggest(c, top); x.askShowAll(c); }); }
     const me = c.session.userId, friends = new Map<string, { name: string; avatar?: string }>();
     for (const r of c.rooms.values()) if (!r.invite) for (const id of others(r, me)) friends.set(id, r.members[id]!);
-    set(lead, avatar(c.me.name, c.me.avatar, me), h('span', {}, raw(c.me.name)));
+    set(lead, avatar(c.me.name, c.me.avatar, me), h('span', {}, raw(c.me.name)), markRow(c, me));
     const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
     const row = (id: string, name: string, small: string) => {
-      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar, id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, raw(small))), data.friends[id] && peek(c, id).birthday ? h('span', { role: 'img', 'aria-label': '오늘 생일' }, '🎂') : null);
+      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar, id), h('span', { class: 'talk-row__t' }, h('b', { class: 'fd-name' }, h('span', {}, raw(name)), ...sideOf(c, id)), h('small', {}, raw(small))));
       b.className = 'talk-row'; return h('li', {}, b);
     };
     const drawList = () => {
@@ -218,7 +222,7 @@ export function friendsPage(): Page {
     }
     search.oninput = drawList; drawList();
     const hello = h('div', {}); void import('../talk/likes-ui.ts').then((x) => { const a = x.askLikes(); if (a) hello.append(a); }).catch(() => {});
-    return [profileBanner(c), search, book, ad, people, hello].filter((x): x is HTMLElement => !!x);
+    return [profileBanner(c), search, book, ad, widgets, people, hello].filter((x): x is HTMLElement => !!x);
   });
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
   return { ...page, lead, tools, dispose: () => { clearInterval(timer); page.dispose?.(); } };

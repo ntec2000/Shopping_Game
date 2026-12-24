@@ -4,7 +4,7 @@ import { kitError } from '../kit/errors.ts';
 export const ANNIV = 'com.kkakkabatalk.anniv', CARD = 'com.kkakkabatalk.card', WISH = 'com.kkakkabatalk.wish';
 export const KINDS = { couple: '연애', wedding: '결혼', baby: '아기', birthday: '생일', join: '입사·입학', club: '모임 창립', home: '이사·개업', friend: '우정', memorial: '추모', etc: '그 밖의 날' } as const;
 export type AnnivKind = keyof typeof KINDS;
-export interface Anniv { id: string; title: string; kind: AnnivKind; y: number; m: number; d: number }
+export interface Anniv { id: string; title: string; kind: AnnivKind; y: number; m: number; d: number; /** 누구의 날인지(친구 아이디). 그 친구 이름 옆에 디데이로 보인다 */ who?: string }
 /** 처음 날을 1일로 세는 날들 */
 const HUNDREDS: Partial<Record<AnnivKind, readonly number[]>> = { couple: [22, 50, 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000, 10000], baby: [100, 200, 500, 1000], wedding: [100, 1000, 5000, 10000], friend: [100, 1000], join: [100, 1000], club: [100, 1000], home: [100, 1000] };
 const WEDDING: Record<number, string> = { 1: '지혼식', 5: '목혼식', 10: '석혼식', 15: '동혼식', 20: '도혼식', 25: '은혼식', 30: '진주혼식', 40: '녹옥혼식', 50: '금혼식', 60: '회혼식' };
@@ -12,7 +12,7 @@ const real = (y: number, m: number, d: number) => { const x = new Date(y, m - 1,
 export function cleanAnniv(v: unknown): Anniv | null {
   const o = v as Record<string, unknown> | null; if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !o.id || o.id.length > 80 || typeof o.title !== 'string') return null;
   const title = o.title.replace(/[\r\n]+/g, ' ').trim().slice(0, 40), [y, m, d] = [o.y, o.m, o.d] as number[];
-  return title && [y, m, d].every(Number.isInteger) && y! >= 1900 && y! <= 2200 && real(y!, m!, d!) ? { id: o.id, title, kind: Object.hasOwn(KINDS, String(o.kind)) ? o.kind as AnnivKind : 'etc', y: y!, m: m!, d: d! } : null;
+  return title && [y, m, d].every(Number.isInteger) && y! >= 1900 && y! <= 2200 && real(y!, m!, d!) ? { id: o.id, title, kind: Object.hasOwn(KINDS, String(o.kind)) ? o.kind as AnnivKind : 'etc', y: y!, m: m!, d: d!, ...(typeof o.who === 'string' && /^@[^\s:]{1,200}:[^\s]{1,200}$/.test(o.who) && { who: o.who }) } : null;
 }
 export const readAnnivs = (v: unknown): Anniv[] => Array.isArray(v) ? v.slice(0, 100).flatMap((x) => cleanAnniv(x) ?? []) : [];
 export function putAnniv(list: readonly Anniv[], v: unknown): Anniv[] {
