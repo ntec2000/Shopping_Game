@@ -1,16 +1,17 @@
-/** 사진 같은 몽타주 얼굴. 얼굴형 그림 위에 눈·눈썹·코·입 그림을 이어 붙이고 옷·머리·안경을 겹친다.
- * 그림은 모두 그림 모델로 만든 가상 인물이고(docs/아바타_자료_출처.md) 같은 틀(턱 끝과 얼굴 너비)에 맞춰 두었다. 만드는 법: scripts/avatar-photo/ */
+/** 몽타주 얼굴(실사와 3D 카툰). 얼굴형 그림 위에 눈·눈썹·코·입 그림을 이어 붙이고 옷·머리·안경을 겹친다.
+ * 그림은 모두 그림 모델로 만든 가상 인물이고(docs/아바타_자료_출처.md) 같은 틀(턱 끝과 얼굴 너비)에 맞춰 두었다. 만드는 법: scripts/avatar-photo/, scripts/avatar-toon/ */
 import { FACES, HAIR_AT, SIZE, type Box, type Face, type Part } from './face-mix-data.ts';
+import { TOON_FACES, TOON_HAIR_AT } from './face-toon-data.ts';
 import type { Ratio } from './app/look-alike.ts';
 import { HAIR_TONES, MOLES, SIZES, TONES, type Mix, type Piece, type Size } from './avatar-photo.ts';
 import { h, tr } from '../ui/dom.ts';
 import { APP_FONT } from '../ui/font.ts';
 
-const DIR = './avatar-mix/', got = new Map<string, Promise<ImageBitmap>>();
+const FOLDER = (m: Mix) => (m.toon ? 'avatar-toon/' : 'avatar-mix/'), facesOf = (toon: boolean, man: boolean) => (toon ? TOON_FACES : FACES)[man ? 'm' : 'w'], got = new Map<string, Promise<ImageBitmap>>();
 /** 고른 그림만 받는다. 많이 바꿔 봐도 메모리가 넘치지 않게 가장 오래된 것부터 버린다 */
 function load(name: string): Promise<ImageBitmap> {
   let p = got.get(name); if (p) { got.delete(name); got.set(name, p); return p; }
-  p = fetch(`${DIR}${name}.webp`).then((r) => { if (!r.ok) throw new Error(`avatar-mix ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b)); p.catch(() => got.delete(name)); got.set(name, p);
+  p = fetch(`./${name}.webp`).then((r) => { if (!r.ok) throw new Error(`avatar-mix ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b)); p.catch(() => got.delete(name)); got.set(name, p);
   if (got.size > 40) { const [old, img] = got.entries().next().value!; got.delete(old); void img.then((b) => b.close(), () => {}); } return p;
 }
 const board = (w: number, t: number) => { const c = h('canvas', { width: w, height: t }), g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; return g; };
@@ -56,8 +57,9 @@ function mold(g: CanvasRenderingContext2D, f: Face, z: (s: Size) => number, k: n
 }
 /** 속눈썹. 눈꺼풀 선(바깥에서 안쪽으로 9점)을 따라 한 올씩 그린다. 길이, 올 수, 굵기, 눈꼬리 선, 아래 속눈썹 */
 const LASH = [null, [7, 24, .9, 0, 0], [10, 30, 1, 0, 0], [9, 46, 1.25, 0, 0], [12, 30, 1.1, 9, 0], [9, 28, 1, 0, 1], [0, 0, 0, 11, 0]] as const;
-function lashes(g: CanvasRenderingContext2D, up: readonly number[], low: readonly number[], side: number, kind: number, k: number) {
-  const L = LASH[kind]; if (!L) return; const [len, count, thick, wing, under] = L, P = (a: readonly number[], t: number) => { const i = Math.min(7, Math.floor(t * 8)), q = t * 8 - i; return [a[i * 2]! * (1 - q) + a[i * 2 + 2]! * q, a[i * 2 + 1]! * (1 - q) + a[i * 2 + 3]! * q] as const; };
+function lashes(g: CanvasRenderingContext2D, up: readonly number[], low: readonly number[], side: number, kind: number, k: number, bold: number) {
+  const L = LASH[kind]; if (!L) return; const [len, count, thick, wing, under] = [L[0] * bold, Math.round(L[1] / bold), L[2] * bold, L[3] * bold, L[4]], // 카툰은 눈꺼풀 선이 굵어서 길고 굵게
+    P = (a: readonly number[], t: number) => { const i = Math.min(7, Math.floor(t * 8)), q = t * 8 - i; return [a[i * 2]! * (1 - q) + a[i * 2 + 2]! * q, a[i * 2 + 1]! * (1 - q) + a[i * 2 + 3]! * q] as const; };
   g.save(); g.scale(k, k); g.lineCap = 'round'; g.strokeStyle = 'rgb(24 17 15 / .82)';
   const row = (a: readonly number[], n: number, long: number, dir: number, w: number) => { for (let i = 0; i < n; i++) { const t = (i + .5) / n * .92, [x, y] = P(a, t), out = 1 - t, r = long * (.55 + .45 * out) * (.85 + .3 * Math.abs(Math.sin(i * 7.3))), dx = side * (out * 1.05 - .28) * r, dy = dir * r * (.78 + .1 * Math.sin(i * 3.1)); g.lineWidth = w * .62; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dx * .35, y + dy * .75, x + dx, y + dy); g.stroke(); } };
   if (count) row(up, count, len, -1, thick); if (under) row(low, 14, 5, 1, .8);
@@ -99,11 +101,11 @@ function specs(g: CanvasRenderingContext2D, f: Face, i: number, k: number) {
 }
 /** 그림이 시작되는 높이 */
 const peak = (cv: HTMLCanvasElement) => { const s = board(8, cv.height); s.drawImage(cv, 0, 0, 8, cv.height); const a = s.getImageData(0, 0, 8, cv.height).data; for (let i = 3; i < a.length; i += 4) if (a[i]! > 60) return i >> 5; return cv.height; };
-const id = (man: boolean, k: string, n: number) => `${man ? 'm' : 'w'}${k}${n}`;
+const id = (m: Mix, k: string, n: number) => `${FOLDER(m)}${m.man ? 'm' : 'w'}${k}${n}`;
 
 /** 그림은 얼굴 너비를 맞춰 두었으니, 원래 갸름하거나 넓적했던 만큼 되돌리고 조금 더 뚜렷하게 한다 */
-const lean = (man: boolean, f: Face): Partial<Record<Size, number>> => {
-  const list = FACES[man ? 'm' : 'w'], off = (r: Ratio, k: number) => Math.max(-.8, Math.min(.8, (f.shape[r] - list.reduce((n, x) => n + x.shape[r], 0) / list.length) * k));
+const lean = (m: Mix, f: Face): Partial<Record<Size, number>> => {
+  const list = facesOf(m.toon, m.man), off = (r: Ratio, k: number) => Math.max(-.8, Math.min(.8, (f.shape[r] - list.reduce((n, x) => n + x.shape[r], 0) / list.length) * k));
   return { faceW: off('faceW', 3), jaw: off('jaw', 2) };
 };
 const METAL = { gold: ['#8a6420', '#e9c670', '#fff3cf'], silver: ['#767b83', '#d3d7dc', '#ffffff'], pearl: ['#b9ab9b', '#f3ece2', '#ffffff'], stone: ['#8d99a6', '#eef6fb', '#ffffff'] } as const;
@@ -151,8 +153,8 @@ function chain(g: CanvasRenderingContext2D, f: Face, kind: number, k: number) {
 const VIEW = 672;
 /** 얼굴(안경과 귀걸이까지)과 그 앞의 머리를 n×n 그림 두 장으로 만든다. 옷은 그 사이에 들어간다 */
 async function headOf(m: Mix, n: number, body = false) {
-  const list = FACES[m.man ? 'm' : 'w'], f = list[m.face]!, k = n / SIZE, born = lean(m.man, f), z = (s: Size) => Math.max(-1.6, Math.min(1.6, (m.size[s] ?? 0) + (born[s] ?? 0))), name = (i: number) => id(m.man, '', i + 1), part = (i: number) => (i < 0 ? null : Promise.all([load(name(i)), load(`${name(i)}b`)] as const));
-  const [whole, bare, eyes, brows, nose, mouth, hair, hat] = await Promise.all([load(name(m.face)), load(`${name(m.face)}b`), part(m.eyes), part(m.brows), part(m.nose), part(m.mouth), m.hat ? null : m.hair ? load(id(m.man, 'h', m.hair)) : null, m.hat ? load(id(m.man, 't', m.hat)) : null]);
+  const list = facesOf(m.toon, m.man), f = list[m.face]!, k = n / SIZE, born = lean(m, f), z = (s: Size) => Math.max(-1.6, Math.min(1.6, (m.size[s] ?? 0) + (born[s] ?? 0))), name = (i: number) => id(m, '', i + 1), part = (i: number) => (i < 0 ? null : Promise.all([load(name(i)), load(`${name(i)}b`)] as const));
+  const [whole, bare, eyes, brows, nose, mouth, hair, hat] = await Promise.all([load(name(m.face)), load(`${name(m.face)}b`), part(m.eyes), part(m.brows), part(m.nose), part(m.mouth), m.hat ? null : m.hair ? load(id(m, 'h', m.hair)) : null, m.hat ? load(id(m, 't', m.hat)) : null]);
   const g = board(n, n), of = (i: number, p: Part) => list[i]![p], both = (p: 'eye' | 'brow') => [[`${p}R`, -1], [`${p}L`, 1]] as const;
   // 손대지 않은 얼굴은 원래 그림 그대로, 하나라도 바꾸면 밑얼굴을 물들인 다음 모두 다시 얹는다
   const own = m.tone === 1 && !m.hairC && !(['eyes', 'brows', 'nose', 'mouth'] as const).some((p) => m[p] !== m.face || SIZES[p].some(([s]) => z(s))); g.drawImage(own ? whole : bare, 0, 0, n, n);
@@ -166,7 +168,7 @@ async function headOf(m: Mix, n: number, body = false) {
   if (eyes) for (const [p, s] of both('eye')) {
     const to = shift(f[p], s * z('gap') * 9, -z('eyeY') * 8), from = of(m.eyes, p), mv = { sx: 1 + z('eyeW') * .18, sy: 1 + z('eyeH') * .3, turn: -s * z('tilt') * .13 }; if (!own) put(g, eyes, to, from, mv, p, k);
     const c = Math.cos(mv.turn), q = Math.sin(mv.turn), lid = (a: readonly number[]) => a.map((_, i) => { const o = i - i % 2, X = (a[o]! - from[0]) * mv.sx, Y = (a[o + 1]! - from[1]) * mv.sy; return i % 2 ? to[1] + X * q + Y * c : to[0] + X * c - Y * q; }), who = list[m.eyes]!;
-    lashes(g, lid(s < 0 ? who.upR : who.upL), lid(s < 0 ? who.lowR : who.lowL), s, m.lash, k);
+    lashes(g, lid(s < 0 ? who.upR : who.upL), lid(s < 0 ? who.lowR : who.lowL), s, m.lash, k, m.toon ? 1.9 : 1);
   }
   mold(g, f, z, k, m.lug);
   if (body) { // 전신에서는 어깨살과 목 아래를 지워 몸 그림의 맨살에 이어지게 한다
@@ -180,7 +182,7 @@ async function headOf(m: Mix, n: number, body = false) {
   if (m.stud && m.nose >= 0) stud(g, f, m.stud, z, k);
   if (m.ring) rings(g, f, m.ring, k);
   if (m.glasses) specs(g, f, m.glasses - 1, k); // 머리보다 먼저 그려 안경다리가 머리 밑으로 들어간다
-  let lift = 40, front: HTMLCanvasElement | null = null; const over = hat ?? hair, at = HAIR_AT[m.man ? 'm' : 'w'];
+  let lift = 40, front: HTMLCanvasElement | null = null; const over = hat ?? hair, at = (m.toon ? TOON_HAIR_AT : HAIR_AT)[m.man ? 'm' : 'w'];
   if (over) { // 이마 높이가 얼굴마다 달라 이마와 정수리만 세로로 늘이고 줄인다
     const s = board(n, n), H = over.height / SIZE, W = over.width, crown = Math.min(1, f.top / at.top), rows = [[0, at.top, f.top - at.top * crown, f.top], [at.top, at.brow, f.top, f.brow], [at.brow, SIZE, f.brow, SIZE]] as const;
     for (const [y0, y1, t0, t1] of rows) s.drawImage(over, 0, y0 * H, W, (y1 - y0) * H, 0, Math.round(t0 * k), n, Math.round(t1 * k) - Math.round(t0 * k)); if (!hat && m.hairC) each(s, dye(m.hairC, false));
@@ -192,7 +194,7 @@ async function headOf(m: Mix, n: number, body = false) {
 }
 /** 고른 대로 size×size 상체 그림을 만든다 */
 export async function drawMix(m: Mix, size: number, back: string): Promise<HTMLCanvasElement> {
-  const n = Math.round(size * SIZE / VIEW), k = n / SIZE, [{ face, front, lift, f }, top] = await Promise.all([headOf(m, n), load(id(m.man, 'c', m.top))]), g = board(n, n);
+  const n = Math.round(size * SIZE / VIEW), k = n / SIZE, [{ face, front, lift, f }, top] = await Promise.all([headOf(m, n), load(id(m, 'c', m.top))]), g = board(n, n);
   g.drawImage(face, 0, 0); const c = board(n, n), at = m.neck ? board(n, n) : null; c.drawImage(top, 0, 0, n, n); if (at) { chain(at, f, m.neck, k); if (m.neck !== 7) { const q = board(n, n); q.drawImage(top, 0, 0, n, n); each(q, (a, e) => { a[e + 3]! *= 1 - flesh(a, e); }); at.globalCompositeOperation = 'destination-out'; at.drawImage(q.canvas, 0, 0); } }
   if (m.tone !== 1) each(c, skin(m.tone, true)); g.drawImage(c.canvas, 0, 0); if (at) { at.globalCompositeOperation = 'destination-in'; at.drawImage(g.canvas, 0, 0); g.drawImage(at.canvas, 0, 0); } if (front) g.drawImage(front, 0, 0);
   const out = board(size, size); out.fillStyle = back; out.fillRect(0, 0, size, size); out.drawImage(g.canvas, (size - n) / 2, Math.max(-8, 14 - lift) * k); return out.canvas;
@@ -201,7 +203,7 @@ export async function drawMix(m: Mix, size: number, back: string): Promise<HTMLC
 export const BODY = { w: 720, h: 1280, x: 360, chin: 232, half: 50, foot: 1236 } as const;
 /** 전신. 몸 그림 위에 만든 얼굴을 맞춰 얹는다. 키와 체형은 목 아래만 늘이고 줄인다 */
 export async function drawFull(m: Mix, w: number, back: string): Promise<HTMLCanvasElement> {
-  const u = w / BODY.w, t = Math.round(BODY.h * u), n = Math.round(Math.min(SIZE, SIZE * BODY.half / 138 * u * 2)), file = id(m.man, 'f', m.body + 1), [{ face, front, f }, wear, bare] = await Promise.all([headOf(m, n, true), load(file), load(`${file}s`)]);
+  const u = w / BODY.w, t = Math.round(BODY.h * u), n = Math.round(Math.min(SIZE, SIZE * BODY.half / 138 * u * 2)), file = id(m, 'f', m.body + 1), [{ face, front, f }, wear, bare] = await Promise.all([headOf(m, n, true), load(file), load(`${file}s`)]);
   const out = board(w, t), wide = 1 + (m.size.build ?? 0) * .09, long = 1 + (m.size.tall ?? 0) * .045, top = BODY.foot - (BODY.foot - BODY.chin) * long, s = BODY.half / f.half, X = BODY.x - f.mid * s, Y = top - f.chin * s; out.scale(u, u); out.fillStyle = back; out.fillRect(0, 0, BODY.w, BODY.h);
   const body = (o: CanvasRenderingContext2D, img: CanvasImageSource) => { o.save(); o.translate(BODY.x, top); o.scale(wide, long); o.drawImage(img, -BODY.x, -BODY.chin, BODY.w, BODY.h); o.restore(); }, head = (o: CanvasRenderingContext2D, img: HTMLCanvasElement) => o.drawImage(img, X, Y, SIZE * s, SIZE * s);
   // 발밑 그림자
@@ -220,7 +222,8 @@ export async function drawNear(m: Mix, size: number, back: string): Promise<HTML
   const side = 400, cv = await drawFull(m, Math.round(size * BODY.w / side), back), g = board(size, size), q = cv.width / BODY.w; g.drawImage(cv, (BODY.x - side / 2) * q, 36 * q, side * q, side * q, 0, 0, size, size); return g.canvas;
 }
 /** 그림 안에 '가상 인물' 표시를 새긴다. 둥글게 잘려도 남도록 아래 가운데에 둔다 */
-function sign(cv: HTMLCanvasElement): string {
+function sign(cv: HTMLCanvasElement, toon = false): string {
+  if (toon) return cv.toDataURL('image/jpeg', .92); // 만화 그림은 실제 사람으로 오해할 일이 없다
   const g = cv.getContext('2d')!, n = cv.width, text = tr('가상 인물'); g.setTransform(1, 0, 0, 1, 0, 0);
   g.font = `700 34px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = g.measureText(text).width + 44, y = cv.height - (cv.height > n ? 38 : 62); g.fillStyle = 'rgb(0 0 0 / .72)'; g.beginPath(); g.roundRect((n - w) / 2, y - 28, w, 56, 28); g.fill(); g.fillStyle = '#fff'; g.fillText(text, n / 2, y + 2);
@@ -228,14 +231,14 @@ function sign(cv: HTMLCanvasElement): string {
 }
 /** 프로필 사진(정사각형). 전신으로 만들었으면 가슴께까지 보이게 자른다 */
 export async function mixJpeg(m: Mix, back: string): Promise<string> {
-  if (!m.full) return sign(await drawMix(m, 720, back));
+  if (!m.full) return sign(await drawMix(m, 720, back), m.toon);
   return sign(await drawNear(m, 720, back));
 }
 /** 전신 사진(9:16) */
 export const fullJpeg = async (m: Mix, back: string): Promise<string> => sign(await drawFull(m, 1080, back));
 const LOOK: Record<Piece, readonly Ratio[]> = { face: ['faceW', 'jaw', 'chin'], eyes: ['eyeW', 'eyeH', 'tilt'], brows: ['browY'], nose: ['noseW', 'noseH'], mouth: ['mouthW'] };
 /** 셀카에서 잰 비율과 가장 비슷한 부위. 잰 값은 남기지 않는다 */
-export function likely(shape: Record<Ratio, number>, man: boolean): Record<Piece, number> {
-  const list = FACES[man ? 'm' : 'w'], best = (k: Piece) => list.map((f, i) => [LOOK[k].reduce((n, r) => n + (f.shape[r]! - shape[r]) ** 2, 0), i] as const).sort((a, b) => a[0] - b[0])[0]![1];
+export function likely(shape: Record<Ratio, number>, man: boolean, toon = false): Record<Piece, number> {
+  const list = facesOf(toon, man), best = (k: Piece) => list.map((f, i) => [LOOK[k].reduce((n, r) => n + (f.shape[r]! - shape[r]) ** 2, 0), i] as const).sort((a, b) => a[0] - b[0])[0]![1];
   return { face: best('face'), eyes: best('eyes'), brows: best('brows'), nose: best('nose'), mouth: best('mouth') };
 }

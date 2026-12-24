@@ -11686,6 +11686,8 @@ export const shopVi: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Hạn mức đổi phiếu mỗi ngày (toàn bộ)",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Tổng điểm đổi mỗi ngày của mọi thành viên. 0 là không giới hạn",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Điểm tối đa mỗi ngày từ chat, thích, bình luận, trò chơi. Chọn theo bước 10.000P",
+  "예전 3D": "3D cũ",
+  "모두 그림 모델로 만든 가상 인물이에요.": "Tất cả là nhân vật hư cấu do mô hình hình ảnh tạo ra.",
   "올린 영상을 끝까지 보거나 링크 광고 문구를 10초 봤을 때, 한 사람에 한 번씩": "Khi xem hết video đã tải lên hoặc đọc quảng cáo liên kết 10 giây, mỗi người một lần",
   "영상을 삭제할까요?": "Xóa video này?",
   "서버의 영상 파일도 지워져서 되돌릴 수 없어요. 회원이 이미 받은 포인트는 그대로예요. 잠깐 내리려면 숨기기를 쓰세요.": "Tệp video trên máy chủ cũng bị xóa và không thể khôi phục. Điểm đã nhận vẫn giữ nguyên. Muốn tạm gỡ thì dùng Ẩn.",
