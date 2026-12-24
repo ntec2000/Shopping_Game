@@ -295,7 +295,7 @@ final class Payments
         if ($kind==='mall') {
             $r=$this->db->one("SELECT * FROM kg_mall_orders WHERE id=? AND user_id=? FOR UPDATE",[$ref,$uid]);
             if (!$r) throw ApiError::notFound();
-            $this->require(in_array($r['status'],['placed','accepted','ready'],true) && !$r['pay_state']);
+            $this->require(in_array($r['status'],['placed','accepted','ready'],true) && !$r['pay_state'] && !isset($r['gift_id'])); // 선물은 받는 사람이 내지 않는다
             return (int)$r['total'];
         }
         $this->require(in_array($kind,['ticket','deposit'],true) && preg_match('/^[1-9][0-9]{0,17}$/D',$ref)===1);

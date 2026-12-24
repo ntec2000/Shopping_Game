@@ -27,6 +27,8 @@ foreach ($jobs as $name => $sql) {
 }
 // 보낸 뒤 기한이 지난 택배 주문은 받은 것으로 바꾼다
 echo 'auto-received: ' . Kkb\Services\Mall::autoReceive($db, $until) . "\n";
+// 14일 동안 받지 않은 선물은 끝내고 재고를 되돌린다
+try { echo 'expired-gifts: ' . Kkb\Services\MallGifts::expire($db, $until) . "\n"; } catch (PDOException) { echo "expired-gifts: 0\n"; } // 0080 전 DB
 // 쇼핑몰 사진: 하루 지난 것 가운데 어디에도 쓰이지 않는 것만 지운다. 사진 올리기 안에서 하면 느려서 여기서만 한다
 $dir = $conf('KG_UPLOAD_DIR');
 if ($dir !== '' && is_dir($dir)) {

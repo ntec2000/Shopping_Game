@@ -29,7 +29,7 @@ final class Withdraw
         'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_emoticons' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
         'kg_raffle_tickets' => 'user_id', 'kg_rate_limits' => 'user_id', 'kg_reports' => 'user_id', 'kg_reviews' => 'user_id', 'kg_reward_ledger' => 'user_id', 'kg_reward_wallets' => 'user_id', 'kg_stamps' => 'user_id',
         'kg_video_sessions' => 'user_id', 'kg_video_watch_intervals' => 'user_id', 'kg_wheel_entries' => 'user_id', 'kg_bid_proxy' => 'member_id', 'kg_bid_viewers' => 'member_id', 'kg_bid_watch' => 'member_id',
-        'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id', 'kg_mall_queue' => 'user_id', 'kg_mall_jobs' => 'user_id',
+        'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id', 'kg_mall_queue' => 'user_id', 'kg_mall_jobs' => 'user_id', 'kg_mall_gift_off' => 'user_id',
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
@@ -48,6 +48,7 @@ final class Withdraw
         'kg_shop_orders.buyer_id' => '새 무작위 번호로 바꾸고 운송 정보 제거',
         'kg_shop_orders.recipient_id' => '수령인 번호 제거',
         'kg_return_reviews.actor' => '처리 이력을 별도 무작위 번호로 분리',
+        'kg_mall_gifts.sender' => '기다리는 선물은 끝내고 새 무작위 번호로 바꾼다', 'kg_mall_gifts.recipient' => '기다리는 선물은 끝내고 새 무작위 번호로 바꾼다',
         'kg_mall_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 가게 기록만 남긴다', 'kg_mall_photos.user_id' => '비운다. 쓰지 않는 사진은 다음 정리 때 파일까지 지운다',
         'kg_goal_members.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸', 'kg_mall_queue.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸',
         'kg_mall_staff_log.user_id' => '새 무작위 번호로 바꿔 가게의 처리 기록만 남긴다',
@@ -168,6 +169,7 @@ final class Withdraw
         $this->db->run('UPDATE kg_auction2_bids SET member_id=NULL WHERE member_id=?', [$u]);
         $this->db->run('UPDATE kg_auction2_rounds SET winner_member_id=NULL WHERE winner_member_id=?', [$u]);
         $this->db->run("UPDATE kg_store_orders SET status = IF(status IN ('placed','accepted','ready'), 'canceled', status), user_id = ? WHERE user_id = ?", [Game::uuid(), $u]);
+        MallGifts::leave($this->db, $u);
         Mall::leave($this->db, $u);
         $this->db->run('UPDATE kg_return_reviews SET actor=? WHERE actor=?',[Game::uuid(),$u]);
         $anon = Game::uuid();
