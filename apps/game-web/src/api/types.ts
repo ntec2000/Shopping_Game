@@ -278,7 +278,7 @@ export interface InviteView { code: string; invited: number; max: number; points
 export interface StampsView { goal: number; points: number; stampedToday: boolean; qr?: boolean; stores: { storeId: string; stamps: number; rewards: number }[] }
 export interface StampResult extends PointsResult { storeId: string; stamps: number; rewards: number }
 /** 로또 역대 당첨 번호: [회차, 날짜, n1..n6, 보너스]. sample=true면 개발용 예시 */
-export interface LottoDraws { source: string; count: number; draws: [number, string, number, number, number, number, number, number, number][]; sample?: boolean }
+export interface LottoDraws { source: string; count: number; draws: [number, string, number, number, number, number, number, number, number][]; sample?: boolean; /** 공식 자료를 마지막으로 잘 받은 때 */ checkedAt?: string | null }
 /** 이색 경매: 마감 전에는 결과·공개 원문이 없고, 공개 최고가는 candy에만 있다. */
 export type Auction2Mode = 'sealed' | 'unique' | 'candy';
 export interface Auction2Room {

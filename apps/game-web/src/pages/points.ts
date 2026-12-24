@@ -1,7 +1,9 @@
 /** 포인트 현황: 날짜별 모은 포인트·잔액 그래프와 요약 (#/points). 포인트만 보여 주고 현금 표시는 하지 않는다. */
 import { api, type PointStats } from '../api/index.ts';
-import { fmtNum, fmtPoint, h } from '../ui/dom.ts';
-import { pointChart } from '../ui/pointchart.ts';
+import { fmtNum, fmtPoint, h, tr } from '../ui/dom.ts';
+import { plot } from '../stats/view.ts';
+import { dayName } from '../stats/view.ts';
+import { earnedBox } from '../stats/earned-box.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { featureOn } from '../ui/features.ts';
@@ -20,10 +22,10 @@ const dot = (d: string) => `${d.slice(0, 4)}.${d.slice(5, 7)}.${d.slice(8, 10)}.
 
 export function pointsPage(): Page {
   let days: number = 7, mode: Mode = 'earned', data: PointStats | null = null;
-  const body = h('div', {});
+  const body = h('div', {}), mine = earnedBox();
   const tabs = h('nav', { class: 'lx-tabs', 'aria-label': '기간' }, ...RANGES.map((d) =>
     h('button', { type: 'button', 'aria-selected': String(d === days), onclick: () => { days = d; sync(); void load(); } }, `${d}일`)));
-  const el = h('div', { class: 'points' }, tabs, body);
+  const el = h('div', { class: 'points' }, mine, tabs, body);
 
   function sync() { [...tabs.children].forEach((b, i) => b.setAttribute('aria-selected', String(RANGES[i] === days))); }
 
@@ -47,7 +49,7 @@ export function pointsPage(): Page {
         h('div', { class: 'sheet__head' }, h('h2', { id: 'pt-h' }, '포인트 현황'), h('a', { class: 'link', href: '#/history' }, '내역 보기')),
         h('p', { class: 'muted points__range' }, `${dot(s.range.from)}~${dot(s.range.to)}`),
         modeBar,
-        pointChart(series, `${s.range.days}일 동안 날짜별 ${MODE_LABEL[mode]} 그래프`),
+        plot('line', series.map((d) => d.value), series.map((d) => dayName(d.date)), tr(MODE_LABEL[mode])),
         table),
       h('section', { class: 'sheet points__sum', 'aria-label': '포인트 요약' },
         row('보유 포인트', fmtPoint(s.balance), true),

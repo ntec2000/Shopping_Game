@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pointStats } from '../src/api/point-stats.ts';
-import { niceMax, ticks } from '../src/ui/pointchart.ts';
 
 const now = Date.UTC(2026, 11, 18, 13, 0); // KST 12-18 22:00
 const at = (daysAgo: number, h = 3) => new Date(Date.UTC(2026, 11, 18 - daysAgo, h)).toISOString(); // UTC 3시 = KST 12시
@@ -27,13 +26,6 @@ test('날짜별 모은·쓴 포인트와 그날 끝 잔액 (KST)', () => {
   assert.equal(pointStats([], 0, now, 30).days.length, 30);
 });
 
-test('그래프 위쪽 눈금', () => {
-  assert.equal(niceMax(4965), 6000);
-  assert.equal(niceMax(1026), 2000);
-  assert.equal(niceMax(0), 100);
-  assert.equal(niceMax(48000), 60000);
-  assert.equal(ticks(6000), 3); assert.equal(ticks(10000), 4); assert.equal(ticks(8000), 4); assert.equal(ticks(100), 4);
-});
 
 test('할인권 교환·아이템 구매는 차감되고 종류별로 나뉜다', () => {
   const x = (id: string, a: number, d: number, reason: string) => ({ ...e(id, a, d), reason });

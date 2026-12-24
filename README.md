@@ -32,7 +32,7 @@
 | 게임 엔진 | `packages/engine` 순수 함수(bigint 정수, 암호학적 난수 주입) + 같은 규칙의 PHP 이식, 시뮬레이터 |
 | 보안 | 서버 판정·서버 적립, 모든 POST에 Idempotency-Key, 분당 요청 제한, 관리자 TOTP·HttpOnly 쿠키·CSRF 헤더, 사장님 코드는 해시만 저장, `innerHTML` 없음, 보안 헤더(HSTS·nosniff·frame-ancestors·Permissions-Policy·CORP), phpMyAdmin 잠금 안내, DB 최소 권한 계정 안내 |
 | 테스트 | `node:test`(화면 규칙 42개), PHP 엔진 309개, API 통합·동시성 331개, GitHub Actions 자동 검사(첫 화면 JS 크기 예산), 로그인·뉴스·행사·로또 테스트, Playwright 스크린샷 |
-| 오픈소스 | pretendard(OFL), korean-lunar-calendar·qrcode-generator·flag-icons(MIT), 사진은 위키미디어 자유 라이선스만(출처 표시) |
+| 오픈소스 | pretendard(OFL), korean-lunar-calendar·qrcode-generator·flag-icons(MIT), 통계 그래프 Apache ECharts 6.1(Apache-2.0, 원문 `apps/game-web/public/licenses/echarts.txt`), 사진은 위키미디어 자유 라이선스만(출처 표시) |
 
 ## 구조
 ```

@@ -68,6 +68,7 @@ export class HttpApi implements Api {
 
   raw = <T>(method: 'GET' | 'POST', path: string, body?: unknown) => {
     // 목표 API도 공통 인증·멱등 키·같은 키 재시도를 그대로 사용한다.
+    path = path.replace(/[!'()]/g, (x) => `%${x.charCodeAt(0).toString(16)}`); // encodeURIComponent가 남기는 글자(방 번호는 !로 시작한다)
     if (!/^\/v1\/[\w\/?=&%.+*-]*$/.test(path)) throw new Error('잘못된 API 경로');
     return this.call<T>(method, path, method === 'POST' ? (body ?? {}) : undefined);
   };
