@@ -34,6 +34,8 @@ import { summonCard } from '../talk/summon.ts';
 import { friendsOf, savedName, titleFor } from '../talk/friends.ts';
 import { openPerson } from '../talk/people.ts';
 import { STICKER } from '../talk/media-name.ts';
+import { strangerCard, strangerOf } from '../talk/stranger.ts';
+import '../talk/list-menu.css';
 import { moneyCaution } from '../talk/app/safety.ts';
 import { impostor, scamWords } from '../talk/guard/link.ts';
 import { held as noType, hold as setNoType, isLocked, shut } from '../talk/own-data.ts';
@@ -340,6 +342,7 @@ export function roomPage(id: string): Page {
   const faceLater = () => { faceAsk = false; try { localStorage.setItem(FACE_ASK, String(Date.now())); } catch { /* 이번만 */ } paint(); };
   const faceBar = h('div', { class: 'talk-faceask' }, h('span', {}, '프로필 사진을 넣으면 친구들에게 내 사진이 보여요.'), h('button', { class: 'btn btn--sm', type: 'button', onclick: () => { const c = client; faceLater(); if (c) void import('./talk.ts').then((x) => x.openProfile(c)).catch((e) => toast(message(e), 'err')); } }, '사진 넣기'), h('button', { class: 'talk-notice__x', type: 'button', 'aria-label': '다시 보지 않기', onclick: () => { faceAsk = false; try { localStorage.setItem(FACE_ASK, 'off'); } catch { /* 이번만 */ } paint(); } }, icClose())); // 닫으면 다시 묻지 않는다
    let bar: Bar | null = null;
+  let strange: HTMLElement | undefined;
   let first = '', checked = false, newFrom = '', landed = false, lastSeen = '';
   let index = new Map<string, { m: Msg; room: Room }>();
   // 길게 누르면(컴퓨터는 오른쪽 단추) 메뉴, 왼쪽으로 밀면 답장. 같은 일을 하는 메뉴 단추가 글마다 따로 있다
@@ -478,7 +481,7 @@ export function roomPage(id: string): Page {
     else if (!landed && msgs.length) { landed = true; requestAnimationFrame(() => { const from = log.querySelector<HTMLElement>('.talk-new'); toEnd(); jumpNew.hidden = !(from && from.getBoundingClientRect().top < log.getBoundingClientRect().top); stick = true; paintDown(); }); } // 언제나 맨 아래에서 시작
     else if (stick) requestAnimationFrame(toEnd); // 맨 아래에 붙어 있을 때만(보내면 붙는다). 위로 올려 읽는 중이면 그대로
     paintDown(); paintPick();
-    if (!document.hidden) for (const x of all) void c.read(x).catch(() => {});
+    if (!document.hidden) for (const x of all) void c.read(x, !!strangerOf(c, x)).catch(() => {});
     const newestPin = pins[0]; pins = all.flatMap((x) => notices(activePins(x), (q) => byId.get(q)?.deleted === true));
     if (pins[0] !== newestPin) pinAt = 0; // 새 공지부터 보인다
     top.hidden = !pins.length;
@@ -495,7 +498,8 @@ export function roomPage(id: string): Page {
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
     const sc = isShopChat(r) && peers.length === 1, owner = sc && ownerSide(r, me) && verdict(c, r, () => paint()).v === 'ok';
     bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined) : null;
-    return [...(waiting ? [askBar] : []), top, ...(faceAsk && !c.me.avatar && c.me.name ? [faceBar] : []), jumpNew, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, form];
+    const who1 = strangerOf(c, r); if (who1) strange ??= strangerCard(c, r, who1);
+    return [...(waiting ? [askBar] : []), top, ...(faceAsk && !c.me.avatar && c.me.name ? [faceBar] : []), jumpNew, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, ...(who1 ? [strange!] : []), form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);

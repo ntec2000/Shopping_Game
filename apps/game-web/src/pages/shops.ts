@@ -16,7 +16,7 @@ import { KIND, kindOf, MatrixError, SHARED, sharedOf, stateOf, type MatrixClient
 import { KitError } from '../talk/kit/errors.ts';
 import { ASK_MAX, ASK_MORE, DEALS, dueOf, matchShops, putSeller, CATS, clean, codeOf, compareQuotes, dayTime, GIFTS, isTrip, liveDeals, newAsk, newBook, newDeal, newDelivery, newGift, newInquiry, newStay, newTake, offOf, openNow, parseFaq, parseGoods, readKeys, readShop, sellable, SHOP, SHOP_DONE, SHOP_REVIEW, SHOP_DEAL, SHOP_IN, typedCode, unitsOf, type Book, type Ask, type Cat, type Deal, type Goods, type Hours, type Quote, type Shop, type ShopGift, type Stay, type Way } from '../talk/app/shop.ts';
 import type { BIZ as BizTree } from '../talk/app/biz.ts';
-import { checkQr, dealAct, hiddenGifts, putDeal } from '../talk/shop-server.ts';
+import { checkQr, dealAct, hiddenGifts, putDeal, unrate } from '../talk/shop-server.ts';
 import { ended, live as onLive, liveDeal, slotNote } from '../talk/shop-live.ts';
 import { stopAsks, take, again, allOrders, catchUp, forInput, joinedIn, numOf, orderBox, orderOf, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
 import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, photos, record, roomId, str, uploadPhotos } from './club.ts';
@@ -327,9 +327,8 @@ export function shopsPage(id = '', asking = false) {
       next && !state ? action('가게 더 보기', () => load(true)) : null);
   };
   const detail = (c: MatrixClient, v: View, count: (deal: string) => number, said: Said, keys: string[]) => {
-    // shortcut: 서버에 따로 남는 별점(shopreviews, 기본 꺼짐)은 지우지 않는다. 그 기능을 켜기 전에 서버에도 지우기를 더한다
     const stars = h('div', { class: 'sh' }); const drawStars = (said: Said) => void realReviews(said, keys).then((l) => { set(stars, ...(l.length ? [h('h2', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), h('ul', { class: 'sh-list' }, ...l.slice(0, 30).map((x) => h('li', { class: 'sh-rev' }, h('b', {}, raw(x.name || '손님')), h('span', { 'aria-label': tr(`${x.stars}점`) }, '★'.repeat(x.stars)), x.text ? h('p', {}, raw(x.text)) : null, x.photos ? shots(c, x.photos) : null,
-      x.who === me && c.rooms.get(v.id) ? action('지우기', async () => confirmAction('이 후기를 지울까요? 되돌릴 수 없어요.', async () => { await c.setShared(c.rooms.get(v.id)!, SHOP_REVIEW, x.id, null); toast('후기를 지웠어요.'); drawStars(said.filter((y) => y.id !== x.id || y.who !== me)); })) : null)))] : []), reviewRule('talk')); });
+      x.who === me && c.rooms.get(v.id) ? action('지우기', async () => confirmAction('이 후기를 지울까요? 되돌릴 수 없어요.', async () => { const o = allOrders(c).find((y) => y.id === x.id && y.who === me)?.mine; if (o?.order === 'book') await unrate(o.oid); await c.setShared(c.rooms.get(v.id)!, SHOP_REVIEW, x.id, null); toast('후기를 지웠어요.'); drawStars(said.filter((y) => y.id !== x.id || y.who !== me)); })) : null)))] : []), reviewRule('talk')); });
     const s = v.shop, me = c.session.userId, mine = v.owner === me, r = v.room, answer = h('div', { role: 'status' }), goods = s.goods.filter((g) => g.st !== 'hidden'), open = openNow(s.time, Date.now()), trade = h('p', { class: 'muted' }), deals = [...liveDeals(s, Date.now()), ...(mine || s.closed ? [] : ended(s, Date.now()))];
     if (s.biz) void biz().then((B) => set(trade, ...bizPath(B, s.biz).flatMap((t, i) => i ? [raw(' > '), h('span', {}, t)] : [h('span', {}, t)])), () => {});
     drawStars(said); const told = (w: string, t = '') => { if (s.sid && !mine) seen('tshop', s.sid, w, t); }; told('view');

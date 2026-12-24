@@ -72,12 +72,13 @@ function onHold(el: HTMLElement, fn: () => void) {
 
 export function talkListPage(): Page {
   // shortcut: 불러온 글에서만 찾는다(방마다 최근 50개 + 더 본 대화). 오래된 글까지 찾아야 하면 서버 검색(/search)을 붙인다
-  const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화방 이름·최근 대화 찾기', autocomplete: 'off' });
+  const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화 찾기', autocomplete: 'off' });
   find.addEventListener('input', paint);
   const trade0 = routeOn('#/shops'), tools = [...(trade0 ? [pointPill] : [])] /* 새 대화는 아래 단추 하나: 친구를 여럿 고르면 단톡 */, ad = adTop(1);
   const friendsTab = h('a', { href: '#/friends' }, '친구');
-  const box = h('div', {}), start = h('nav', { class: 'talk-start--top', 'aria-label': '톡 메뉴' }, h('a', { href: '#/talk', 'aria-current': 'page' }, '채팅'), friendsTab, h('a', { href: '#/story' }, '마이 스토리'), h('a', { href: '#/club' }, '커뮤니티'), findTool(find, '대화 찾기', paint), iconBtn(icNewChat, '새 대화 (여럿 고르면 단톡)', () => { if (client) openNewChat(client); }));
-  let selected = 'all'; // all·unread·one·groups·deal·ask·team·hidden 또는 'f:폴더 이름'
+  const box = h('div', {}), start = h('nav', { class: 'talk-start--top', 'aria-label': '톡 메뉴' }, h('a', { href: '#/talk', 'aria-current': 'page' }, '채팅'), friendsTab, h('a', { href: '#/story' }, '마이 스토리'), h('a', { href: '#/club' }, '커뮤니티'), iconBtn(icMore, '채팅 메뉴', () => { const c = client; if (c) void import('../talk/list-top.ts').then((x) => x.openTop(c)).catch((e) => toast(message(e), 'err')); }));
+  const search = h('label', { class: 'talk-search' }, icSearch(), find), plus = h('button', { class: 'talk-new-btn', type: 'button', 'aria-label': '새 대화 (여럿 고르면 단톡)', onclick: () => { if (client) openNewChat(client); } }, icNewChat());
+  let selected = 'all'; // all·unread·fav·one·groups·deal·ask·team·hidden 또는 'f:폴더 이름'
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
   const filterButton = (label: string | Node, filter: string) => {
     const button = h('button', { type: 'button', class: 'talk-filter', 'aria-pressed': String(selected === filter) }, label);
@@ -103,13 +104,14 @@ export function talkListPage(): Page {
     // 추천 친구 등에서 더했지만 아직 대화방이 없는 친구도 '전체'와 '친구 1:1'에 보이고 센다. 누르면 그때 1:1 대화를 연다
     const withRoom = new Set(people.flatMap((r) => { const o = others(r, me); return !r.title && o.length === 1 ? [o[0]!] : []; })), blocked = new Set(blockedOf(c));
     const noRoom = Object.entries(friendsOf(c).friends).filter(([id]) => id !== me && !withRoom.has(id) && !blocked.has(id));
-    set(filters, tab('전체', seen.length + noRoom.length, 'all'), tab('친구 1:1', people.length - many + noRoom.length, 'one'), tab('단톡', many, 'groups'),
-      ...(trade ? [tab('매장 톡', seen.filter(isShopChat).length, 'shopchat'), tab('단골특가', dealCount(shops, false), 'deal'), tab('1:1 견적·문의', orders.size, 'ask'), tab('공동구매', dealCount(shops, true), 'team')] : []), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
+    set(filters, tab('전체', seen.length + noRoom.length, 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), tab('즐겨찾기', seen.filter((r) => r.fav).length, 'fav'), tab('친구 1:1', people.length - many + noRoom.length, 'one'), tab('단톡', many, 'groups'),
+      ...(trade ? [tab('매장 톡', seen.filter(isShopChat).length, 'shopchat'), tab('단골특가', dealCount(shops, false), 'deal'), tab('1:1 견적·문의', orders.size, 'ask'), tab('공동구매', dealCount(shops, true), 'team')] : []), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
     filters.scrollLeft = left;
     const rows = rooms.map((r) => {
       const unread = all(r).reduce((s, x) => s + x.unread, 0), marked = all(r).some(markedUnread);
       if (roomHidden(c, r) !== (selected === 'hidden')) return null;
       if (selected.startsWith('f:') && !all(r).some((x) => roomTags(x)['u.' + selected.slice(2)])) return null;
+      if (selected === 'fav' && !r.fav) return null;
       if (selected === 'unread' && !r.invite && !unread && !marked) return null;
       const shop = shops.get(r.id), solo = r.id === c.account.get('com.kkakkabatalk.self')?.room, group = !solo && (!!r.title || others(r, me).length > 1), order = all(r).map((x) => orders.get(x.id)).find((x) => x);
       const sc = isShopChat(r); if (sc ? ['one', 'groups', 'deal', 'team'].includes(selected) || selected === 'ask' && !order : selected === 'shopchat') return null;
@@ -134,9 +136,9 @@ export function talkListPage(): Page {
       rows.push(h('li', { class: 'talk-list-entry' }, h('button', { class: 'talk-row', type: 'button', onclick: async (e: Event) => { const b = e.currentTarget as HTMLButtonElement; b.disabled = true; try { location.hash = roomHref(await c.openDm(id)); } catch (err) { toast(message(err), 'err'); b.disabled = false; } } },
         h('span', { class: 'talk-whole' }, avatar(name, undefined, id)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), h('span', { class: 'talk-kind', 'data-k': 'one' }, '친구')), h('small', { class: 'muted' }, '아직 대화가 없어요. 눌러서 대화를 시작해요.')))));
     }
-    set(box, none && !noRoom.length ? none : (rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'shopchat' && !q ? '아직 매장 톡이 없어요. 가게 화면에서 문의하면 여기에 모여요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.')),
+    set(box, none && !noRoom.length ? none : (rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : h('p', { class: 'empty', role: 'status' }, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'fav' && !q ? '즐겨찾기한 대화가 없어요. 대화를 길게 눌러 즐겨찾기를 고르면 여기에 모여요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'shopchat' && !q ? '아직 매장 톡이 없어요. 가게 화면에서 문의하면 여기에 모여요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.')),
       ['deal', 'ask', 'team'].includes(selected) ? h('div', { class: 'talk-start' }, h('a', { class: 'btn btn--sm', href: '#/shops' }, selected === 'ask' ? '견적 요청하기' : '가게 찾기'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/bookings' }, '견적·예약 보기')) : null);
-    return [start, news, filters, find, ...(trade ? [talkStrip(c, shops)].filter((x) => x !== null) : []), box, ad];
+    return [start, search, news, filters, ...(trade ? [talkStrip(c, shops)].filter((x) => x !== null) : []), box, ad, plus];
   });
   return { ...page, tools };
 }

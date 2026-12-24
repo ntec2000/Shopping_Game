@@ -185,7 +185,7 @@ export function companyFooter(): HTMLElement {
   const links = h('p', { class: 'xf__legal' }, ...legal());
   const more = h('div', { class: 'xf__more' });
   const fill = (c: Company | null) => { links.replaceChildren(...legal(c?.company)); more.replaceChildren(corp(), h('p', { class: 'xf__fine' }, c?.notParty ?? NOT_PARTY),
-    h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
+    h('p', { class: 'xf__fine' }, '포인트는 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
     h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.')); };
   fill(null); void company().then((c) => { if (c) fill(c); });
   return h('footer', { class: 'xf xf--slim', 'aria-label': '사이트 정보' }, links,

@@ -175,8 +175,8 @@ export function applySync(rooms: Rooms, res: SyncRes) {
       if (e.type === 'm.typing') r.mine.set('m.typing', { user_ids: Array.isArray(e.content.user_ids) ? e.content.user_ids.filter((u): u is string => typeof u === 'string' && u.length <= 255 && r.members[u]?.membership === 'join').slice(0, 300) : [], at: Date.now() });
       if (e.type === 'm.receipt') for (const x of Object.values(e.content)) {
         if (!x || typeof x !== 'object') continue;
-        const read = (x as { 'm.read'?: Record<string, { ts?: number }> })['m.read'];
-        for (const [user, v] of Object.entries(read ?? {})) if (typeof v?.ts === 'number' && Number.isFinite(v.ts)) sawUntil(r, user, v.ts);
+        const read = x as Partial<Record<'m.read' | 'm.read.private', Record<string, { ts?: number }>>>;
+        for (const [user, v] of [...Object.entries(read['m.read'] ?? {}), ...Object.entries(read['m.read.private'] ?? {})]) if (typeof v?.ts === 'number' && Number.isFinite(v.ts)) sawUntil(r, user, v.ts);
       }
     }
     r.unread = j.unread_notifications?.notification_count ?? r.unread;
@@ -501,12 +501,14 @@ export class MatrixClient {
   /** 톡 서버가 바꾼 프로필을 모든 방에 다시 적으므로, 문의 방은 잠시 뒤 가게 이름으로 다시 맞춘다 */
   private rewear() { for (const ms of [5_000, 30_000]) setTimeout(() => void import('./shop-chat.ts').then((x) => x.rewearAll(this)).catch(() => {}), ms); }
   invite(roomId: string, user: string) { return this.call('POST', `/rooms/${encodeURIComponent(roomId)}/invite`, { user_id: user }); }
-  read(room: Room) {
+  /** quiet: 읽었다는 것을 상대에게 알리지 않고 내 쪽만 읽음으로 둔다(친구가 아닌 사람의 첫 대화) */
+  read(room: Room, quiet = false) {
     if (room.mine.get('m.marked_unread')?.unread === true) { room.mine.set('m.marked_unread', { unread: false }); void this.setAccount('m.marked_unread', { unread: false }, room.id).catch(() => {}); }
     const last = room.msgs.at(-1);
-    if (!last || this.readSent.get(room.id) === last.id) return Promise.resolve();
-    this.readSent.set(room.id, last.id); room.reads[this.session.userId] = Math.max(room.reads[this.session.userId] ?? 0, last.ts); // 같은 글에 두 번 보내지 않는다 (읽음 소식 → 다시 그리기 → 읽음 …이 돌지 않게)
-    return this.call('POST', `/rooms/${encodeURIComponent(room.id)}/receipt/m.read/${encodeURIComponent(last.id)}`, {}).catch((e: unknown) => { if (this.readSent.get(room.id) === last.id) this.readSent.delete(room.id); throw e; });
+    const key = (last?.id ?? '') + (quiet ? '~' : '');
+    if (!last || this.readSent.get(room.id) === key) return Promise.resolve();
+    this.readSent.set(room.id, key); room.reads[this.session.userId] = Math.max(room.reads[this.session.userId] ?? 0, last.ts); // 같은 글에 두 번 보내지 않는다 (읽음 소식 → 다시 그리기 → 읽음 …이 돌지 않게)
+    return this.call('POST', `/rooms/${encodeURIComponent(room.id)}/receipt/${quiet ? 'm.read.private' : 'm.read'}/${encodeURIComponent(last.id)}`, {}).catch((e: unknown) => { if (this.readSent.get(room.id) === key) this.readSent.delete(room.id); throw e; });
   }
   /** 사람들의 모든 기기에 신호를 보낸다 (방 기록에 남지 않는다) */
   toDevice(type: string, users: readonly string[], content: object) {
