@@ -75,7 +75,9 @@ export function adCarousel(slot: 'top' | 'bottom' = 'top'): HTMLElement {
     let idx = 0, hold = false;
     const paint = () => { count.textContent = `${idx + 1} / ${list.length}`; [...dots.children].forEach((d, i) => d.classList.toggle('on', i === idx)); };
     track.addEventListener('scroll', () => { const w = track.clientWidth || 1; const n = Math.round(track.scrollLeft / w); if (n !== idx) { idx = n; paint(); } }, { passive: true });
-    for (const [ev, v] of [['pointerdown', true], ['pointerup', false], ['focusin', true], ['focusout', false], ['mouseenter', true], ['mouseleave', false]] as const) box.addEventListener(ev, () => { hold = v; });
+    // 손가락으로 넘기면 pointerup 대신 pointercancel이 온다. 터치 뒤에 남는 포커스나 가짜 마우스로는 멈춰 있지 않는다
+    for (const [ev, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['focusout', false], ['pointerleave', false]] as const) box.addEventListener(ev, () => { hold = v; });
+    box.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hold = true; }); box.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) hold = true; });
     if (prefersReducedMotion()) return;
     const t = setInterval(() => {
       if (!box.isConnected) { clearInterval(t); return; }
