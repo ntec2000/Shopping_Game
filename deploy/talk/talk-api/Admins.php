@@ -338,7 +338,8 @@ final class Admins
         if ($from < 0) return [200, ['done' => true, 'sent' => 0]];
         [$s, $r] = $this->admin('GET', '/v2/users?deactivated=false&guests=false&order_by=creation_ts&from=' . $from . '&limit=' . self::PUSH_STEP);
         if ($s !== 200 || !is_array($r['users'] ?? null) || !is_int($r['total'] ?? null)) { $this->pushedAt($id, $from); return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')]; }
-        $text = mb_substr('까까바톡 소식: ' . $n['title'], 0, 100); $sent = 0;
+        // 광고 알림은 맨 앞에 (광고), 그다음 보낸 곳, 끝에 그만 받는 방법을 적는다(정보통신망법 제50조제4항)
+        $sent = 0; $text = ($n['kind'] ?? '') === 'ad' ? '(광고) 까까바톡: ' . mb_substr(mb_substr($n['title'], 5), 0, 50) . ' / 수신거부: 소식 > 광고 그만 받기' : mb_substr('까까바톡 소식: ' . $n['title'], 0, 100);
         foreach ($r['users'] as $u) if (is_string($name = $u['name'] ?? null)) {
             $user = '/v1/users/' . rawurlencode($name); [$s, $p] = $this->admin('GET', "$user/pushers"); $to = [];
             foreach (array_slice($s === 200 && is_array($p['pushers'] ?? null) ? $p['pushers'] : [], 0, 5) as $d) if (is_array($d['data'] ?? null)) $to[] = ['app_id' => $d['app_id'] ?? '', 'pushkey' => $d['pushkey'] ?? null, 'data' => ['text' => $text] + $d['data']];

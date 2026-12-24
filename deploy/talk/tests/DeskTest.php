@@ -65,7 +65,7 @@ $push = fn (int $id, int $at, string $who = 'boss', array $more = ['push' => ['d
 $check($push($news[1]['id'], $now, 'jiyu')[0] === 403 && $push($news[1]['id'], $now, 'boss', [])[0] === 503 && $told === [], '소식 알림은 관리자만, 알림 설정이 있어야');
 $check($push($news[1]['id'], $now)[1] === ['done' => true, 'sent' => 2, 'at' => 3, 'total' => 3] && $told === ['jiyu 까까바톡 소식: 새 기능', 'minsu 까까바톡 소식: 새 기능'], '소식 알림을 끈 회원은 빼고 보냄');
 $check($push($news[1]['id'], $now)[1] === ['done' => true, 'sent' => 0] && count($told) === 2, '두 번 눌러도 다시 보내지 않음');
-$told = []; $check($push($ad, $now + 10 * 3600)[1]['code'] === 'NIGHT' && $told === [] && $push($ad, $now)[1]['sent'] === 1 && str_starts_with($told[0], 'jiyu '), '광고는 밤에 보내지 않고 동의한 회원에게만');
+$told = []; $check($push($ad, $now + 10 * 3600)[1]['code'] === 'NIGHT' && $told === [] && $push($ad, $now)[1]['sent'] === 1 && $told[0] === 'jiyu (광고) 까까바톡: 할인 / 수신거부: 소식 > 광고 그만 받기', '광고는 밤에 보내지 않고 동의한 회원에게만');
 $check(!str_contains(json_encode(Desk::open($dir)), 'pushed'), '보낸 기록은 밖에 보이지 않음');
 $run('notice-del', ['id' => $ad]); $run('notice-del', ['id' => $news[1]['id']]);
 $check($run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 200 && $run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 404 && count(Desk::open($dir)['notices']) === 2, '공지 지우기');
