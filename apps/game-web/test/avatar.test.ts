@@ -38,7 +38,7 @@ test('실사 몽타주: 고를 수 있는 그림이 빠짐없이 있다', async 
 });
 test('몽타주 그림을 바꾸면 주소도 바뀐다: 휴대폰에 옛 그림이 남지 않게', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), { createHash } = await import('node:crypto'), { ART } = await import('../src/talk/avatar-photo.ts'), sum = createHash('sha256');
-  for (const d of ['avatar-mix', 'avatar-toon']) { const at = new URL(`../public/${d}/`, import.meta.url); for (const f of readdirSync(at).filter((x) => x.endsWith('.webp')).sort()) sum.update(`${d}/${f}`).update(readFileSync(new URL(f, at))); }
+  for (const d of ['avatar-mix', 'avatar-toon', 'avatar-flat']) { const at = new URL(`../public/${d}/`, import.meta.url); for (const f of readdirSync(at).filter((x) => x.endsWith('.webp')).sort()) sum.update(`${d}/${f}`).update(readFileSync(new URL(f, at))); }
   assert.equal(ART, `?v=${sum.digest('hex').slice(0, 8)}`);
 });
 test('3D 카툰: 고를 수 있는 그림이 빠짐없이 있고 실사와 따로 저장된다', async () => {
@@ -52,6 +52,13 @@ test('3D 카툰: 고를 수 있는 그림이 빠짐없이 있고 실사와 따�
   assert.equal(P.safeMix({ ...P.TOONS[0], face: 23, full: true }).face, 0); assert.equal(P.safeMix({ ...P.TOONS[0], full: true }).full, false); assert.equal(P.safeMix({ ...P.MIXES[0], face: 23 }).face, 23);
   assert.ok(likely(TOON_FACES.w[19]!.shape, false, true).eyes < P.TOON_N);
   const two = safe({ photo: true, mix: P.TOONS[3], spare: P.MIXES[2] }); assert.equal(two.mix.toon, true); assert.deepEqual(two.spare, P.MIXES[2]); assert.equal('spare' in safe({}), false);
+});
+test('2D: 남녀 30명씩 그림과 자리 값이 있고, 옛 2D로 만든 값도 그대로 읽는다', async () => {
+  const { existsSync } = await import('node:fs'), P = await import('../src/talk/avatar-photo.ts'), { FLAT, FLAT_BG } = await import('../src/talk/avatar-flat-data.ts'), { likelyLine } = await import('../src/talk/face-mix.ts');
+  for (const g of ['w', 'm'] as const) { assert.equal(FLAT[g].length, P.LINE_N); for (const n of ['pick-' + g + '-people', ...FLAT[g].map((_, i) => g + (i + 1))]) assert.ok(existsSync(new URL(`../public/avatar-flat/${n}.webp`, import.meta.url)), n); FLAT[g].forEach((f, i) => { assert.equal(f.bg, P.line(g === 'm', i).back); assert.equal(FLAT[g][likelyLine(f.shape, g === 'm')]!.shape.eyeW, f.shape.eyeW); }); }
+  assert.deepEqual(P.LINE_BACK.slice(0, 3), [...FLAT_BG]);
+  const l = { man: true, who: 4, glasses: 3, back: 7 }; assert.deepEqual(safe({ flat: true, line: l }).line, l); assert.equal(P.safeLine({ man: false, who: 11, glasses: 3 }).glasses, 0); assert.deepEqual(P.safeLine({ who: 30, back: 'x' }), { man: false, who: 0, glasses: 0, back: 0 });
+  assert.equal('line' in safe({ flat: true, p: PEOPLE2[3] }), false);
 });
 test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으로', async () => {
   const { blank, MIXES, safeMix } = await import('../src/talk/avatar-photo.ts');

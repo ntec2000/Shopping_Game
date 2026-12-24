@@ -1,7 +1,7 @@
 /** 몽타주 아바타(실사와 3D 카툰)에서 고를 수 있는 것. 머리·옷·모자의 차례는 두 화풍이 같고 얼굴 수와 전신만 다르다. 그림은 모두 가상 인물이다(출처: docs/아바타_자료_출처.md). 이어 붙이기는 face-mix.ts
  * 저장된 값이 번호라서 순서를 바꾸지 않는다. 새 그림은 끝에 더한다 */
-/** 그림 폴더 두 곳(avatar-mix, avatar-toon)의 내용에서 뽑은 값. 이름이 같은 그림을 고쳐도 휴대폰에 저장된 옛 그림 대신 새것을 받게 주소 뒤에 붙인다. 그림을 바꾸면 test/avatar.test.ts가 새 값을 알려 준다 */
-export const ART = '?v=762899d9';
+/** 그림 폴더 세 곳(avatar-mix, avatar-toon, avatar-flat)의 내용에서 뽑은 값. 이름이 같은 그림을 고쳐도 휴대폰에 저장된 옛 그림 대신 새것을 받게 주소 뒤에 붙인다. 그림을 바꾸면 test/avatar.test.ts가 새 값을 알려 준다 */
+export const ART = '?v=d55dd19d';
 export const FACE_N = 24, TOON_N = 20;
 export const faceN = (toon: boolean) => (toon ? TOON_N : FACE_N);
 export const PHOTO_HAIR = { w: ['묶음 머리', '긴 생머리', '긴 웨이브', '앞머리 있는 생머리', '단발', '레이어드', 'C컬', '높은 포니테일', '낮은 묶음', '숏컷', '굵은 펌', '짧은 파마', '단발 웨이브', '반 묶음', '땋은 머리'], m: ['아주 짧은 머리', '댄디컷', '가르마', '올린 머리', '옆으로 내린 앞머리', '크롭컷', '곱슬 펌', '울프컷', '슬릭백', '옆 가르마', '긴 머리', '짧은 웨이브', '시스루 앞머리', '뒤로 묶은 머리', '긴 앞머리 웨이브'] } as const;
@@ -33,6 +33,19 @@ export const SIZES = {
   nose: [['noseW', '코 너비'], ['noseL', '코 길이'], ['noseY', '코 자리']], mouth: [['mouthW', '입 너비'], ['mouthH', '입술 두께'], ['mouthY', '입 높이'], ['smile', '입꼬리']],
 } as const;
 export type Size = (typeof SIZES)[keyof typeof SIZES][number][0];
+/** 2D 평면 그림의 사람. 완성된 그림을 고르고 안경과 바탕만 바꾼다. back은 LINE_BACK의 차례 */
+export interface Line { man: boolean; who: number; glasses: number; back: number }
+export const LINE_N = 30;
+/** 앞의 세 색은 그림에 맞춰 고른 바탕(FLAT_BG와 같다) */
+export const LINE_BACK = ['#5fa4a0', '#e8d6b8', '#b2cd78', '#f1f1ee', '#cfe3f5', '#f6cfd3', '#d9d2ee', '#ffe08a', '#f3b48f', '#3f4a5a'] as const;
+/** 안경을 쓴 채로 그린 사람. 안경을 덧씌우지 않는다 */
+const WORN = { w: [11, 22, 26], m: [6, 18, 24] } as const;
+export const worn = (l: Line) => (WORN[l.man ? 'm' : 'w'] as readonly number[]).includes(l.who);
+export const line = (man: boolean, who: number): Line => ({ man, who, glasses: 0, back: (who + (man ? 2 : 0)) % 3 });
+export function safeLine(x: unknown): Line {
+  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, int = (k: string, n: number) => (Number.isInteger(r[k]) && (r[k] as number) >= 0 && (r[k] as number) < n ? r[k] as number : 0), l: Line = { man: r.man === true, who: int('who', LINE_N), glasses: int('glasses', PHOTO_GLASSES.length), back: int('back', LINE_BACK.length) };
+  if (worn(l)) l.glasses = 0; return l;
+}
 export const PIECES = [['face', '얼굴형'], ['brows', '눈썹'], ['eyes', '눈매'], ['nose', '코'], ['mouth', '입']] as const;
 /** -1이면 아직 고르지 않음(얼굴형은 언제나 있다) */
 export type Piece = (typeof PIECES)[number][0];

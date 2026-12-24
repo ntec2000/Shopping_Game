@@ -2,8 +2,9 @@
  * 그림은 모두 그림 모델로 만든 가상 인물이고(docs/아바타_자료_출처.md) 같은 틀(턱 끝과 얼굴 너비)에 맞춰 두었다. 만드는 법: scripts/avatar-photo/, scripts/avatar-toon/ */
 import { FACES, HAIR_AT, SIZE, type Box, type Face, type Part } from './face-mix-data.ts';
 import { TOON_FACES, TOON_HAIR_AT } from './face-toon-data.ts';
+import { FLAT } from './avatar-flat-data.ts';
 import type { Ratio } from './app/look-alike.ts';
-import { ART, HAIR_TONES, MOLES, SIZES, TONES, type Mix, type Piece, type Size } from './avatar-photo.ts';
+import { ART, HAIR_TONES, MOLES, SIZES, TONES, type Line, type Mix, type Piece, type Size } from './avatar-photo.ts';
 import { h, tr } from '../ui/dom.ts';
 import { APP_FONT } from '../ui/font.ts';
 
@@ -199,6 +200,10 @@ export async function drawMix(m: Mix, size: number, back: string): Promise<HTMLC
   if (m.tone !== 1) each(c, skin(m.tone, true)); g.drawImage(c.canvas, 0, 0); if (at) { at.globalCompositeOperation = 'destination-in'; at.drawImage(g.canvas, 0, 0); g.drawImage(at.canvas, 0, 0); } if (front) g.drawImage(front, 0, 0);
   const out = board(size, size); out.fillStyle = back; out.fillRect(0, 0, size, size); out.drawImage(g.canvas, (size - n) / 2, Math.max(-8, 14 - lift) * k); return out.canvas;
 }
+/** 2D 평면 그림. 완성된 사람 위에 안경만 그린다 */
+export async function drawLine(l: Line, size: number, back: string): Promise<HTMLCanvasElement> {
+  const g = board(size, size), s = l.man ? 'm' : 'w', img = await load(`avatar-flat/${s}${l.who + 1}`); g.fillStyle = back; g.fillRect(0, 0, size, size); g.drawImage(img, 0, 0, size, size); if (l.glasses) specs(g, FLAT[s][l.who]!, l.glasses - 1, size / SIZE); return g.canvas;
+}
 /** 전신 그림의 틀: 너비, 높이, 얼굴 가운데, 턱 끝, 얼굴 너비의 반, 발끝. scripts/avatar-photo/body.py와 같은 값 */
 export const BODY = { w: 720, h: 1280, x: 360, chin: 232, half: 50, foot: 1236 } as const;
 /** 전신. 몸 그림 위에 만든 얼굴을 맞춰 얹는다. 키와 체형은 목 아래만 늘이고 줄인다 */
@@ -242,3 +247,5 @@ export function likely(shape: Record<Ratio, number>, man: boolean, toon = false)
   const list = facesOf(toon, man), best = (k: Piece) => list.map((f, i) => [LOOK[k].reduce((n, r) => n + (f.shape[r]! - shape[r]) ** 2, 0), i] as const).sort((a, b) => a[0] - b[0])[0]![1];
   return { face: best('face'), eyes: best('eyes'), brows: best('brows'), nose: best('nose'), mouth: best('mouth') };
 }
+/** 셀카의 비율과 가장 비슷한 2D 사람 */
+export const likelyLine = (shape: Record<Ratio, number>, man: boolean): number => FLAT[man ? 'm' : 'w'].map((f, i) => [(Object.keys(f.shape) as Ratio[]).reduce((n, r) => n + (f.shape[r] - shape[r]) ** 2, 0), i] as const).sort((a, b) => a[0] - b[0])[0]![1];
