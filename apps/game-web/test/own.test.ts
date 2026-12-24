@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUDGET, cardOf, cleanCard, cleanLog, cleanMoney, findCards, moneyCsv, monthOf, NAMECARD, parseCard, parseReceipt, petDue, toVcard, type PetLog } from '../src/talk/app/own.ts';
+import { BUDGET, cardOf, cleanCard, cleanLog, cleanMoney, findCards, careOf, lastMet, moneyCsv, monthOf, NAMECARD, parseCard, parseReceipt, petDue, toVcard, type PetLog } from '../src/talk/app/own.ts';
 import { pack, seal, unpack, unseal } from '../src/talk/vault.ts';
 
 test('명함 글자에서 칸 나누기', () => {
@@ -12,7 +12,7 @@ test('명함 글자에서 칸 나누기', () => {
 test('QR 명함: 내보낸 것을 그대로 다시 읽고 줄바꿈으로 칸을 끼워 넣지 못함', () => {
   const c = cleanCard({ name: '홍;길,동\nTEL:999', company: '예시\\상사', title: '과장', phone: '010-0000-1234', tel: '02-000-5678', email: 'a@example.com', address: '서울, 보기로 1', web: 'https://example.com/a' }), v = toVcard(c);
   assert.equal(v.split('\r\n').filter((x) => x.startsWith('TEL')).length, 2);
-  const { id: _i, tags: _t, memo: _m, photo: _p, user: _u, at: _a, mine: _n, sns: _s, ...info } = c; assert.deepEqual(parseCard(v), info);
+  const { id: _i, tags: _t, memo: _m, photo: _p, user: _u, at: _a, mine: _n, sns: _s, birth: _b, every: _e, met: _g, ...info } = c; assert.deepEqual(parseCard(v), info);
   assert.equal(parseCard(toVcard({ ...c, sns: 'https://example.com/me' })).sns, 'https://example.com/me');
   assert.deepEqual(parseCard('MECARD:N:김예시;TEL:01000001234;EMAIL:k@example.com;;'), { name: '김예시', phone: '01000001234', email: 'k@example.com' });
   assert.equal(cardOf({ [NAMECARD]: { name: '  ' } }), null); assert.equal(cardOf({ [NAMECARD]: [] }), null); assert.equal(cardOf({ [NAMECARD]: { name: '홍', photo: 'x' } })!.name, '홍');
@@ -39,4 +39,15 @@ test('잠금 저장소: 바뀐 내용과 틀린 비밀번호는 열리지 않음
   assert.deepEqual(await unseal(key, s), { a: '명함' }); s[20]! ^= 1; await assert.rejects(unseal(key, s));
   const f = await pack('비밀번호여덟글자', [1, 2]); assert.deepEqual(await unpack('비밀번호여덟글자', f), [1, 2]); await assert.rejects(unpack('다른비밀번호여덟', f), /비밀번호/);
   await assert.rejects(unpack('x', new Blob(['hello'])), /백업 파일/); await assert.rejects(pack('짧음', []), /여덟/);
+});
+
+test('인맥: 생일과 안부 챙기기, 만난 기록', () => {
+  const c = cleanCard({ name: '김예시', at: Date.parse('2026-01-31T01:00:00Z'), every: 1, birth: '02-29', met: [{ d: '2026-01-10', place: '예시 전시장' }, { d: '엉터리' }, { d: '2026-01-31', place: '카페', note: '견적 이야기' }] });
+  assert.deepEqual(c.met.map((x) => x.d), ['2026-01-31', '2026-01-10']); assert.equal(lastMet(c), '2026-01-31');
+  assert.deepEqual(careOf([c], '2026-02-20'), []);
+  assert.deepEqual(careOf([c], '2026-02-28').map((x) => [x.kind, x.left]), [['birthday', 0], ['hello', 0]]);
+  assert.deepEqual(careOf([c], '2028-02-27').map((x) => [x.kind, x.left])[0], ['birthday', 2]);
+  assert.deepEqual(careOf([cleanCard({ ...c, mine: true })], '2026-02-28'), []);
+  assert.equal(findCards([c], '전시장').length, 1); const bad = cleanCard({ birth: '02-30', every: 5 }); assert.equal(bad.birth, ''); assert.equal(bad.every, 0);
+  assert.equal(lastMet(cleanCard({ at: Date.parse('2026-05-01T20:00:00Z') })), '2026-05-02');
 });

@@ -30,6 +30,10 @@ export function watchAnniv(c: MatrixClient): () => void {
     const key = `kkb-anniv-day:${c.session.userId}`; try { if (localStorage.getItem(key) === String(day)) return; localStorage.setItem(key, String(day)); } catch { /* 이번만 */ }
     const mine = readAnnivs(c.account.get(ANNIV)?.items), due = dueMoments([...mine, ...friendDays(c)], Date.now()), own = due.find((x) => x.left === 0 && mine.includes(x.a));
     for (const x of due.filter((x) => x !== own).slice(0, 3)) toast(`${x.left ? `${x.left}일 뒤` : '오늘'} · ${x.a.title} ${tr(x.label)}`);
+    if (localStorage.getItem(`kkb-care:${c.session.userId}`)) try { // 명함에 적은 생일과 안부. 기록은 이 기기에만 있다
+      const [{ box }, { careOf }] = await Promise.all([import('./vault.ts'), import('./app/own.ts')]), t = new Date(), rows = (await box<import('./app/own.ts').NameCard>(c.session.userId, 'card').all()).rows;
+      for (const k of careOf(rows, `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`).filter((k) => k.kind === 'hello' || k.left < 2).slice(0, 2)) toast(tr(k.kind === 'hello' ? '명함: {0}님에게 안부 전할 때가 됐어요' : k.left ? '명함: 내일은 {0}님 생일이에요' : '명함: 오늘은 {0}님 생일이에요').replace('{0}', () => k.card.name));
+    } catch { /* 이 기기에서 기록을 열 수 없으면 넘어간다 */ }
     if (own) { const { celebrate } = await import('./cheer.ts'); celebrate(own.a.kind === 'memorial' ? 'candle' : own.a.kind === 'birthday' ? 'cake' : own.a.kind === 'wedding' ? 'ring' : 'heart', own.a.title, tr(own.label)); }
   };
   const first = setTimeout(() => void check(), 6000), t = setInterval(() => void check(), 60_000);

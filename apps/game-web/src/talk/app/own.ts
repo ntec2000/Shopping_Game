@@ -9,10 +9,16 @@ type Raw = Record<string, unknown>;
 export const CARD_FIELDS = { name: '이름', company: '회사', title: '직함', phone: '휴대전화', tel: '회사 전화', email: '이메일', address: '주소', web: '누리집', sns: 'SNS 주소' } as const;
 export type CardField = keyof typeof CARD_FIELDS;
 export type CardInfo = Record<CardField, string>;
-export interface NameCard extends CardInfo { id: string; tags: string[]; memo: string; photo: string; user: string; at: number; mine: boolean }
+/** 만나거나 연락한 기록 */
+export interface Met { d: string; place: string; note: string }
+/** birth: 생일 'MM-DD', every: 안부를 전할 간격(달, 0이면 알리지 않음) */
+export interface NameCard extends CardInfo { id: string; tags: string[]; memo: string; photo: string; user: string; at: number; mine: boolean; birth: string; every: number; met: Met[] }
+export const EVERY = { 0: '알리지 않음', 1: '한 달마다', 3: '석 달마다', 6: '여섯 달마다', 12: '한 해마다' } as const;
+const birth = (v: unknown) => typeof v === 'string' && /^\d\d-\d\d$/.test(v) && isDay(`2000-${v}`) ? v : '';
+const metOf = (v: unknown): Met[] => (Array.isArray(v) ? v as Raw[] : []).flatMap((x) => x && isDay(x.d) ? [{ d: x.d, place: str(x.place, 60).replace(/\n/g, ' '), note: str(x.note, 200) }] : []).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 50);
 const F = Object.keys(CARD_FIELDS) as CardField[];
 export const cardInfo = (v: Raw): CardInfo => Object.fromEntries(F.map((k) => [k, str(v[k], k === 'address' ? 120 : 80).replace(/\n/g, ' ')])) as CardInfo;
-export const cleanCard = (v: Raw): NameCard => ({ ...cardInfo(v), id: id(v.id), tags: [...new Set((Array.isArray(v.tags) ? v.tags : []).map((t) => str(t, 16)).filter(Boolean))].slice(0, 10), memo: str(v.memo, 500), photo: photo(v.photo), user: /^@[^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(String(v.user)) ? String(v.user) : '', at: Number(v.at) || Date.now(), mine: v.mine === true });
+export const cleanCard = (v: Raw): NameCard => ({ ...cardInfo(v), id: id(v.id), tags: [...new Set((Array.isArray(v.tags) ? v.tags : []).map((t) => str(t, 16)).filter(Boolean))].slice(0, 10), memo: str(v.memo, 500), photo: photo(v.photo), user: /^@[^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(String(v.user)) ? String(v.user) : '', at: Number(v.at) || Date.now(), mine: v.mine === true, birth: birth(v.birth), every: Object.hasOwn(EVERY, String(v.every)) ? Number(v.every) : 0, met: metOf(v.met) });
 const TITLES = /(대표이사|대표|이사장|이사|사장|회장|부장|차장|과장|대리|주임|사원|팀장|실장|본부장|센터장|원장|점장|지점장|매니저|디자이너|개발자|연구원|교수|변호사|세무사|노무사|회계사|공인중개사|기자|CEO|CTO|CFO|Manager|Director|Engineer|Designer)/i;
 const COMPANY = /(주식회사|\(주\)|㈜|유한회사|회사|법인|재단|협회|연구소|병원|의원|약국|학교|대학|은행|상사|상회|물산|산업|전자|건설|기획|컴퍼니|스튜디오|\b(?:Inc|Corp|Co|Ltd|LLC|Company|Studio|Lab)\b)/i;
 const unesc = (s: string) => s.replace(/\\n/gi, ' ').replace(/\\([,;:\\])/g, '$1').trim();
@@ -55,8 +61,21 @@ export function toVcard(c: CardInfo) {
   const row = (k: string, v: string) => v ? [`${k}:${esc(v)}`] : [];
   return ['BEGIN:VCARD', 'VERSION:3.0', `N:${esc(c.name)};;;;`, `FN:${esc(c.name)}`, ...row('ORG', c.company), ...row('TITLE', c.title), ...row('TEL;TYPE=CELL', c.phone), ...row('TEL;TYPE=WORK', c.tel), ...row('EMAIL', c.email), ...(c.address ? [`ADR;TYPE=WORK:;;${esc(c.address)};;;;`] : []), ...row('URL', c.web), ...row('URL', c.sns ?? ''), 'END:VCARD'].join('\r\n');
 }
+/** 마지막으로 만나거나 연락한 날. 기록이 없으면 명함을 넣은 날 */
+export const lastMet = (c: NameCard) => c.met?.[0]?.d ?? new Date(c.at + 9 * 3_600_000).toISOString().slice(0, 10);
+export interface Care { card: NameCard; kind: 'birthday' | 'hello'; left: number }
+/** 챙길 사람: 이레 안에 생일인 사람과 안부 전할 날이 된 사람. today는 'YYYY-MM-DD' */
+export function careOf(rows: readonly NameCard[], today: string): Care[] {
+  const n = (d: string) => Date.parse(d) / 86_400_000, now = n(today), y = Number(today.slice(0, 4)), out: Care[] = [];
+  for (const card of rows) {
+    if (card.mine) continue;
+    if (card.birth) { const on = (yy: number) => n(isDay(`${yy}-${card.birth}`) ? `${yy}-${card.birth}` : `${yy}-02-28`), left = (on(y) >= now ? on(y) : on(y + 1)) - now; if (left <= 7) out.push({ card, kind: 'birthday', left }); }
+    if (card.every) { const at = new Date(`${lastMet(card)}T00:00:00Z`), d = at.getUTCDate(); at.setUTCDate(1); at.setUTCMonth(at.getUTCMonth() + card.every); at.setUTCDate(Math.min(d, new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate())); const left = at.getTime() / 86_400_000 - now; if (left <= 0) out.push({ card, kind: 'hello', left }); }
+  }
+  return out.sort((a, b) => Number(a.kind === 'hello') - Number(b.kind === 'hello') || a.left - b.left);
+}
 const flat = (s: string) => s.toLowerCase().replace(/[\s-]/g, '');
-export const findCards = (rows: readonly NameCard[], q: string, tag = '') => rows.filter((c) => !c.mine && (!tag || c.tags.includes(tag)) && [...F.map((k) => c[k]), c.memo, ...c.tags].some((v) => flat(v).includes(flat(q)))).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+export const findCards = (rows: readonly NameCard[], q: string, tag = '') => rows.filter((c) => !c.mine && (!tag || c.tags.includes(tag)) && [...F.map((k) => c[k]), c.memo, ...c.tags, ...(c.met ?? []).flatMap((x) => [x.place, x.note])].some((v) => flat(v).includes(flat(q)))).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 export const NAMECARD = 'com.kkakkabatalk.namecard';
 export function cardOf(content: unknown): CardInfo | null { const v = (content as Raw | null)?.[NAMECARD]; if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const c = cardInfo(v as Raw); return c.name ? c : null; }
 

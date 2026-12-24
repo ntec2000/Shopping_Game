@@ -6,7 +6,7 @@ import { fullAddress, INFO, readInfo } from '../talk/terms.ts';
 import { earn } from '../ui/earn.ts';
 import '../club.css';
 import '../own.css';
-import { h, locale, raw, set, toast } from '../ui/dom.ts';
+import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { qrImg } from '../ui/qr.ts';
@@ -15,7 +15,7 @@ import { openForward } from '../talk/room-tools.ts';
 import { friendsOf } from '../talk/friends.ts';
 import type { MatrixClient, Msg } from '../talk/matrix.ts';
 import { backup, box, restore } from '../talk/vault.ts';
-import { BUDGET, CARD_FIELDS, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, pickCard, parseReceipt, petDue, toVcard, type CardField, type CardInfo, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
+import { BUDGET, CARD_FIELDS, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, careOf, EVERY, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, pickCard, parseReceipt, petDue, toVcard, type Met, type CardField, type CardInfo, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
 import { action, confirmAction, field } from './club.ts';
 
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -26,8 +26,8 @@ const save = (name: string, blob: Blob) => void saveFile(name, blob).catch((e: E
 const sheet = (title: string, ...nodes: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet club mr-form' }, h('h2', {}, title), ...nodes), { label: title });
 
 /** 사진 한 장을 고르고, 글자를 읽을 수 있는 기기면 읽어서 넘긴다. 사진은 기기 밖으로 나가지 않는다 */
-function photoBox(label: string, src: string, read?: (text: string) => void) {
-  let now = src; const img = h('img', { alt: label, hidden: !src, ...(src ? { src } : {}) }), input = h('input', { type: 'file', accept: 'image/*', hidden: true });
+function photoBox(label: string, src: string, read?: (text: string) => void, english = false) {
+  const say = h('p', { class: 'bd-note', role: 'status', hidden: true }, '이 기기에서 글자를 읽고 있어요. 처음에는 몇 초 걸려요.'); let now = src; const img = h('img', { alt: label, hidden: !src, ...(src ? { src } : {}) }), input = h('input', { type: 'file', accept: 'image/*', hidden: true });
   type Eye = { detect(x: ImageBitmap): Promise<{ rawValue: string }[]> };
   const w = window as unknown as { BarcodeDetector?: new (o?: object) => Eye; TextDetector?: new () => Eye };
   input.addEventListener('change', () => void (async () => {
@@ -35,10 +35,11 @@ function photoBox(label: string, src: string, read?: (text: string) => void) {
     try { now = await shrinkKeep(f); } catch { toast('15MB 이하 사진을 골라 주세요.', 'err'); return; }
     img.src = now; img.hidden = false; if (!read) return;
     const pic = await createImageBitmap(f).catch(() => null), see = async (K?: new (o?: object) => Eye, o?: object) => { try { return K && pic ? (await new K(o).detect(pic)).map((x) => x.rawValue).join('\n') : ''; } catch { return ''; } };
-    const text = await see(w.BarcodeDetector, { formats: ['qr_code'] }) || await see(w.TextDetector); pic?.close();
-    if (text) { read(text); toast('사진에서 읽은 글을 채웠어요. 틀린 곳이 없는지 봐 주세요.'); } else toast('이 휴대폰은 사진 속 글자를 바로 읽지 못해요. 아래에 글자를 붙여 넣어 주세요.');
+    const scan = async () => { if (!pic) return ''; say.hidden = false; try { return await (await import('../ui/ocr.ts')).readText(pic, english); } catch { return ''; } finally { say.hidden = true; } };
+    const text = await see(w.BarcodeDetector, { formats: ['qr_code'] }) || await see(w.TextDetector) || await scan(); pic?.close();
+    if (text.trim()) { read(text); toast('사진에서 읽은 글을 채웠어요. 틀린 곳이 없는지 봐 주세요.'); } else toast('사진에서 글자를 읽지 못했어요. 밝은 곳에서 가까이 찍거나 아래에 글자를 붙여 넣어 주세요.');
   })());
-  const el = h('div', {}, img, h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => input.click() }, label), input);
+  const el = h('div', {}, img, h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => input.click() }, label), say, input);
   const paste = read ? (() => { const t = field('사진에서 복사한 글자', 8000, true); return h('details', {}, h('summary', {}, '글자를 붙여 넣어 채우기'), h('p', { class: 'bd-note' }, '휴대폰 사진첩에서 사진을 열고 글자를 길게 누르면 복사할 수 있어요.'), t, action('칸에 나눠 넣기', async () => { read(t.value); })); })() : null;
   return { el: h('div', {}, el, paste), value: () => now };
 }
@@ -93,16 +94,24 @@ const paper = (c: Pick<NameCard, CardField>) => h('div', { class: 'mr-card' }, h
 function editCard(c: MatrixClient, old: Partial<NameCard>, again: () => Promise<void>) {
   const f = Object.fromEntries((Object.keys(CARD_FIELDS) as CardField[]).map((k) => { const el = h('input', { class: 'inp', 'aria-label': CARD_FIELDS[k], maxlength: 120, value: old[k] ?? '', ...(k === 'phone' || k === 'tel' ? { type: 'tel' } : {}) }); return [k, el]; })) as Record<CardField, HTMLInputElement>;
   const tags = field('꼬리표 (쉼표로 나눠 적기)', 160), memo = field('메모', 500, true), friends = Object.keys(friendsOf(c).friends), user = pick('톡 친구와 잇기', { '': '잇지 않음', ...Object.fromEntries(friends.map((u) => [u, u.slice(1).split(':')[0]!])) }, friends.includes(old.user ?? '') ? old.user! : ''); tags.value = (old.tags ?? []).join(', '); memo.value = old.memo ?? ''; memo.rows = 2;
-  const pic = photoBox(old.mine ? '내 사진 고르기' : '명함 찍기·고르기', old.photo ?? '', old.mine ? undefined : (t) => { for (const [k, v] of Object.entries(parseCard(t))) if (v) f[k as CardField].value = v; });
-  const m = sheet(old.mine ? '내 명함' : old.id ? '명함 고치기' : '명함 넣기', pic.el, ...(Object.keys(CARD_FIELDS) as CardField[]).map((k) => h('label', {}, CARD_FIELDS[k], f[k])), old.mine ? null : tags, old.mine || !friends.length ? null : h('label', {}, '톡 친구와 잇기', user), old.mine ? null : memo,
+  const pic = photoBox(old.mine ? '내 사진 고르기' : '명함 찍기·고르기', old.photo ?? '', old.mine ? undefined : (t) => { for (const [k, v] of Object.entries(parseCard(t))) if (v) f[k as CardField].value = v; }, true);
+  const [bm, bd] = (old.birth ?? '').split('-'), nums = (n: number, t: string) => Object.fromEntries([['', t], ...Array.from({ length: n }, (_, i) => [String(i + 1).padStart(2, '0'), `${i + 1}${t}`])]), month = pick('생일 달', nums(12, '월'), bm ?? ''), date = pick('생일 날', nums(31, '일'), bd ?? ''), every = pick('안부 알림', Object.fromEntries(Object.entries(EVERY).map(([k, v]) => [k, v])), String(old.every ?? 0)), metOn = dated('만난 날', day()), metAt = field('만난 곳', 60);
+  const m = sheet(old.mine ? '내 명함' : old.id ? '명함 고치기' : '명함 넣기', pic.el, ...(Object.keys(CARD_FIELDS) as CardField[]).map((k) => h('label', {}, CARD_FIELDS[k], f[k])), old.mine ? null : tags, old.mine || !friends.length ? null : h('label', {}, '톡 친구와 잇기', user), old.mine ? null : memo, old.mine ? null : h('div', { class: 'mr-two' }, h('label', {}, '생일', h('span', {}, month, date)), h('label', {}, '안부 알림', every)), old.mine || old.id ? null : h('div', { class: 'mr-two' }, metOn.row, metAt),
     action('저장', async () => {
-      const row = cleanCard({ ...old, ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), tags: tags.value.split(','), memo: memo.value, photo: pic.value(), user: user.value }); if (!row.name) throw new Error('이름을 적어 주세요.');
-      await box<NameCard>(c.session.userId, 'card').put(row); m.close(); toast('저장했어요.'); void earn('card'); await again();
+      const row = cleanCard({ ...old, ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), tags: tags.value.split(','), memo: memo.value, photo: pic.value(), user: user.value, birth: month.value && date.value ? `${month.value}-${date.value}` : '', every: every.value, met: old.id || old.mine ? old.met : metAt.value.trim() ? [{ d: metOn.el.value, place: metAt.value }] : [] }); if (!row.name) throw new Error('이름을 적어 주세요.');
+      await box<NameCard>(c.session.userId, 'card').put(row); m.close(); toast('저장했어요.'); void earn('card'); if (row.birth || row.every) try { localStorage.setItem(`kkb-care:${c.session.userId}`, '1'); } catch { /* 알림만 못 한다 */ } await again();
     }, 'btn--primary'));
 }
+/** 만나거나 연락한 기록 더하기 */
+async function addMet(c: MatrixClient, x: NameCard, met: Met) { await box<NameCard>(c.session.userId, 'card').put(cleanCard({ ...x, met: [met, ...x.met] } as unknown as Record<string, unknown>)); }
+function metForm(c: MatrixClient, x: NameCard, again: () => Promise<void>) {
+  const on = dated('날짜', day()), at = field('만난 곳', 60), note = field('나눈 이야기', 200, true); note.rows = 2;
+  const m = sheet('만난 기록 적기', on.row, at, note, action('저장', async () => { if (!at.value.trim() && !note.value.trim()) throw new Error('만난 곳이나 나눈 이야기를 적어 주세요.'); await addMet(c, x, { d: on.el.value || day(), place: at.value, note: note.value }); m.close(); toast('저장했어요.'); await again(); }, 'btn--primary'));
+}
 function viewCard(c: MatrixClient, x: NameCard, again: () => Promise<void>) {
-  const call = (n: string) => h('a', { class: 'btn', href: `tel:${n.replace(/[^\d+]/g, '')}` }, '전화'), m = sheet('명함', paper(x), x.photo ? h('img', { src: x.photo, alt: '명함 사진' }) : null, x.tags.length ? h('p', {}, raw(x.tags.map((t) => `#${t}`).join(' '))) : null, x.memo ? h('p', {}, raw(x.memo)) : null,
-    h('div', { class: 'mr-acts' }, x.phone || x.tel ? call(x.phone || x.tel) : null, x.phone ? h('a', { class: 'btn btn--ghost', href: `sms:${x.phone.replace(/[^\d+]/g, '')}` }, '문자') : null, x.email ? h('a', { class: 'btn btn--ghost', href: `mailto:${encodeURIComponent(x.email)}` }, '이메일') : null,
+  const call = (n: string) => h('a', { class: 'btn', href: `tel:${n.replace(/[^\d+]/g, '')}` }, '전화'), m = sheet('명함', paper(x), x.photo ? h('img', { src: x.photo, alt: '명함 사진' }) : null, x.tags.length ? h('p', {}, raw(x.tags.map((t) => `#${t}`).join(' '))) : null, x.memo ? h('p', {}, raw(x.memo)) : null, x.birth || x.every ? h('p', { class: 'bd-note' }, ...(x.birth ? [h('span', {}, '생일 '), raw(new Date(`2000-${x.birth}T00:00`).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })), raw(x.every ? ' · ' : '')] : []), x.every ? h('span', {}, `안부 ${EVERY[x.every as 1]}`) : null) : null,
+    h('section', { class: 'mr-met' }, h('h3', {}, '만난 기록'), x.met?.length ? h('ul', {}, ...x.met.map((e) => h('li', {}, h('time', {}, raw(new Date(`${e.d}T00:00`).toLocaleDateString(locale()))), h('b', {}, raw(e.place)), e.note ? h('p', {}, raw(e.note)) : null))) : h('p', { class: 'bd-note' }, '언제 어디서 만났는지 적어 두면 다음에 떠올리기 쉬워요.'), action('만난 기록 적기', async () => { m.close(); metForm(c, cleanCard(x as unknown as Record<string, unknown>), again); }))
+    ,    h('div', { class: 'mr-acts' }, x.phone || x.tel ? call(x.phone || x.tel) : null, x.phone ? h('a', { class: 'btn btn--ghost', href: `sms:${x.phone.replace(/[^\d+]/g, '')}` }, '문자') : null, x.email ? h('a', { class: 'btn btn--ghost', href: `mailto:${encodeURIComponent(x.email)}` }, '이메일') : null,
       x.user ? action('톡 보내기', async () => { const id = await c.openDm(x.user); m.close(); location.hash = `#/talk/r/${encodeURIComponent(id)}`; }) : null, action('휴대폰 연락처로', async () => { save('명함.vcf', new Blob([toVcard(x)], { type: 'text/vcard' })); }),
       action('고치기', async () => { m.close(); editCard(c, x, again); }), action('지우기', async () => confirmAction('이 명함을 지울까요? 되돌릴 수 없어요.', async () => { await box<NameCard>(c.session.userId, 'card').del(x.id); m.close(); await again(); }))));
 }
@@ -116,7 +125,8 @@ export function namecardsPage() {
     const list = h('ul', { class: 'mr-list' }), find = field('이름, 회사, 전화로 찾기', 60), tags = [...new Set(rows.flatMap((x) => x.tags))].slice(0, 20); find.type = 'search'; find.value = q; if (!tags.includes(tag)) tag = '';
     const show = () => { const got = findCards(rows, q, tag); set(list, ...(got.length ? got.map((x) => h('li', {}, h('button', { class: 'mr-row', type: 'button', onclick: () => viewCard(c, x, again) }, face(x), h('span', {}, h('b', {}, raw(x.name)), h('small', {}, raw([x.company, x.title].filter(Boolean).join(' ') || x.phone)))))) : [h('li', { class: 'bd-empty' }, rows.some((x) => !x.mine) ? '찾는 명함이 없어요.' : '받은 명함을 찍어서 모아 보세요.')])); };
     find.oninput = () => { q = find.value; show(); }; show();
-    return [nav, action('명함 넣기', async () => editCard(c, {}, again), 'btn--primary'), find, tags.length ? h('div', { class: 'pc-pills' }, ...tags.map((t) => h('button', { type: 'button', 'aria-pressed': String(tag === t), onclick: () => { tag = tag === t ? '' : t; void again(); } }, raw(`#${t}`)))) : null, list];
+    const care = careOf(rows, day()).slice(0, 5);
+    return [nav, action('명함 넣기', async () => editCard(c, {}, again), 'btn--primary'), care.length ? h('section', { class: 'mr-care' }, h('h2', {}, '챙길 사람'), h('ul', { class: 'mr-list' }, ...care.map((k) => h('li', {}, h('button', { class: 'mr-row', type: 'button', onclick: () => viewCard(c, k.card, again) }, face(k.card), h('span', {}, h('b', {}, raw(k.card.name)), h('small', {}, k.kind === 'birthday' ? (k.left ? `생일 ${k.left}일 전` : '오늘 생일이에요') : '안부 전할 때가 됐어요'))), k.kind === 'hello' ? action('연락했어요', async () => { await addMet(c, cleanCard(k.card as unknown as Record<string, unknown>), { d: day(), place: tr('안부 연락'), note: '' }); await again(); }, 'btn--sm') : null)))) : null, find, tags.length ? h('div', { class: 'pc-pills' }, ...tags.map((t) => h('button', { type: 'button', 'aria-pressed': String(tag === t), onclick: () => { tag = tag === t ? '' : t; void again(); } }, raw(`#${t}`)))) : null, list];
   });
 }
 /** 대화방에 온 명함 카드 */
