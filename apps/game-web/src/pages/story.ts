@@ -158,12 +158,12 @@ export async function joinFriends(c: MatrixClient) {
   const have = new Set([...c.rooms.values()].filter((r) => !r.invite && story(r) && isPublic(r)).map(owner));
   for (const f of friends(c).slice(0, 60)) { if (have.has(f) || tried.has(f)) continue; tried.add(f); await c.join(storyAlias(f)).catch(() => {}); }
 }
-const icGrid = icon('M4 4h16v16H4z', 'M4 9.3h16', 'M4 14.7h16', 'M9.3 4v16', 'M14.7 4v16'), icCards = icon('M5 4h14v7H5z', 'M5 14h14v6H5z');
+const icGrid = icon('M4 4h16v16H4z', 'M4 9.3h16', 'M4 14.7h16', 'M9.3 4v16', 'M14.7 4v16'), icCards = icon('M5 4h14v7H5z', 'M5 14h14v6H5z'), icRepost = icon('M4 11V9a3 3 0 0 1 3-3h12', 'M16 3l3 3-3 3', 'M20 13v2a3 3 0 0 1-3 3H5', 'M8 21l-3-3 3-3'), icBookmark = icon('M6 4h12v16l-6-4-6 4z'), icHeart = icon('M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z');
 const scroller = () => document.querySelector<HTMLElement>('main.main') ?? document.documentElement; // 앱은 창이 아니라 main이 스크롤된다
 let feedView: 'all' | 'chon' | 'list' | 'ask' = 'all';
 /** 친구 탭의 '1촌 신청 N'에서: 피드를 받은 신청으로 연다 */
 export const showChonAsks = () => { feedView = 'ask'; };
-const tabOf = new Map<string, 'all' | 'text' | 'gallery' | undefined>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
+const tabOf = new Map<string, 'all' | 'text' | 'gallery' | 'repost' | 'saved' | 'liked' | undefined>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
 let shelf: '' | 'pins' | 'saved' = ''; // 내 계정 화면의 '저장한 글', '사진 보드'에서 이어 연다
 /** where 'me'는 내 계정 화면: 내 전체 공개 스토리를 찾아 연다 */
 export function storyPage(where?: string, eventId?: string) {
@@ -197,10 +197,10 @@ export function storyPage(where?: string, eventId?: string) {
     if (!id) root.append(h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '마이 스토리 보기' }, ...([['all', '모두'], ['chon', '1촌 새 글'], ['list', '1촌 목록'], ['ask', '1촌 신청']] as const).map(([v, t]) => { const b = h('button', { type: 'button', 'aria-pressed': String(feedView === v) }, t); b.addEventListener('click', () => { feedView = v; paint(); }); return b; })));
     if (!id && feedView === 'list') { root.append(chonList(c, chon)); return [root]; }
     if (!id && feedView === 'ask') { root.append(chonAsks(c, chon)); return [root]; }
-    const all = open.filter((r) => id || feedView !== 'chon' || chon[r.id]).flatMap((r) => {
+    const postsOf = (list: readonly Room[]) => list.flatMap((r) => {
       const evs = events(r).filter((e) => typeof e.content.body !== 'string' || e.content.body.length <= 21000);
       return feed([{ roomId: r.id, owner: owner(r), events: evs }], 500).map((it) => ({ r, evs, it, e: evs.find((e) => e.event_id === it.id)! }));
-    }).sort((a, b) => b.it.ts - a.it.ts);
+    }).sort((a, b) => b.it.ts - a.it.ts), all = postsOf(open.filter((r) => id || feedView !== 'chon' || chon[r.id]));
     const follow = strings(c.account.get(FOLLOW_TAGS)?.tags, 30), guides = one ? guidesOf(stateOf(one, GUIDES)) : [], pins = boardsOf(c), kept = readSaved(c.account.get(SAVED)), hide = readWords(c.account.get(WORDS));
     const chip = (label: string, on: boolean, fn: () => void, user = false) => { const b = h('button', { type: 'button', 'aria-pressed': String(on) }, user ? raw(label) : label); b.addEventListener('click', () => { fn(); paint(); }); return b; };
     const chips = [...guides.map((g) => chip(g.title, only?.title === g.title, () => { only = only?.title === g.title ? undefined : g; showPins = false; }, true)),
@@ -221,7 +221,12 @@ export function storyPage(where?: string, eventId?: string) {
       tab ??= shown.some((x) => x.it.photos.length || filesOf(x.e).some((f) => f.type.startsWith('video/'))) ? 'gallery' : 'all'; // 사진이 있으면 세 칸 격자부터
       const photosOf = (c2: MatrixClient, own0: readonly { url: string }[], e: TEvent) => { const ref = repostOf(e), o = ref && originOf(c2, ref); return o?.e ? storyPhotos(o.e) : own0.map((p) => p.url); }; // 리포스트는 원글의 사진으로
       const face = (label: string, ic: () => SVGElement, t: typeof tab) => h('button', { type: 'button', 'aria-pressed': String(tab === t), 'aria-label': label, onclick: () => { pick(t)(); paint(); } }, ic());
-      if (!eventId) root.append(h('div', { class: 'ac-tabs', role: 'group', 'aria-label': '스토리 보기' }, face('사진과 영상', icGrid, 'gallery'), face('모든 글', icCards, 'all'), face('글만', icList, 'text')));
+      if (!eventId) root.append(h('div', { class: 'ac-tabs', role: 'group', 'aria-label': '스토리 보기' }, face('사진과 영상', icGrid, 'gallery'), face('모든 글', icCards, 'all'), face('글만', icList, 'text'), face('리포스트', icRepost, 'repost'), ...(owner(one) === me ? [face('저장한 글', icBookmark, 'saved'), face('좋아요한 글', icHeart, 'liked')] : [])));
+      if (!eventId && (tab === 'repost' || (owner(one) === me && (tab === 'saved' || tab === 'liked')))) { // 리포스트는 이 사람의 것, 저장과 좋아요는 내가 볼 수 있는 모든 스토리에서
+        const off = new Set(blockedOf(c)), list = tab === 'repost' ? shown.filter((x) => repostOf(x.e)) : postsOf(rooms.filter((r) => !r.invite && !off.has(owner(r)))).filter((x) => tab === 'saved' ? kept.some((k) => k.e === x.it.id) : !!feels(x.evs, x.it.id, me).mine);
+        root.append(list.length ? storyGrid(c, list.slice(0, 120).map((x) => ({ id: x.it.id, photos: photosOf(c, x.it.photos, x.e), e: x.e, pinned: false })), (pid) => { const x = list.find((y) => y.it.id === pid); if (x) location.hash = href('story', x.r.id, pid); }, true) : h('p', { class: 'bd-empty' }, tab === 'repost' ? '아직 리포스트한 글이 없어요.' : tab === 'saved' ? '아직 저장한 글이 없어요.' : '아직 좋아요를 누른 글이 없어요.'));
+        return [root];
+      }
       if (tab === 'gallery' && !eventId) {
         root.append(storyGrid(c, shown.map((x) => ({ id: x.it.id, photos: photosOf(c, x.it.photos, x.e), e: x.e, pinned: x.r.pinned.includes(x.it.id) })), (pid) => { location.hash = href('story', one.id, pid); }));
         if (one.prev) root.append(action('지난 글 더 불러오기', async () => { await c.older(one); }));
