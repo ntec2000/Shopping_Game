@@ -7,7 +7,7 @@ import type { MatrixClient, Msg } from './matrix.ts';
 import { mediaName } from './media-name.ts';
 import { dataUrl, message } from './session.ts';
 
-export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, jump: (id: string) => void, startGrid = false) {
+export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, jump: ((id: string) => void) | null, startGrid = false, extra?: (m: Msg) => HTMLElement[]) {
   const got = new Map<string, Promise<Blob>>(), load = (m: Msg) => { let p = got.get(m.id); if (!p) { got.set(m.id, p = c.image(m.image!.mxc)); p.catch(() => got.delete(m.id)); } return p; };
   let at = Math.max(0, list.findIndex((m) => m.id === id)), grid = startGrid, turn = 0;
   const body = h('div', { class: 'pv-view' }), count = h('span', { role: 'status' }), now = () => list[at]!;
@@ -15,7 +15,9 @@ export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, ju
   const fill = (m: Msg, img: HTMLImageElement) => load(m).then(dataUrl).then((s) => { img.src = s; });
   const prev = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '이전 사진', onclick: () => go(-1) }, raw('‹')), next = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '다음 사진', onclick: () => go(1) }, raw('›'));
   const all = action('모아 보기', async () => { grid = !grid; draw(); }, 'btn--ghost btn--sm');
+  const side = h('span', { class: 'club-row' });
   function draw() {
+    if (extra) set(side, ...grid ? [] : extra(now()));
     const mine = ++turn; prev.disabled = grid || !at; next.disabled = grid || at === list.length - 1; count.textContent = grid ? String(list.length) : `${at + 1} / ${list.length}`; all.setAttribute('aria-pressed', String(grid));
     if (!grid) {
       const img = h('img', { class: 'talk-full', alt: '사진' }); set(body, img); void fill(now(), img).catch((e) => { if (mine === turn) set(body, h('p', { role: 'alert' }, message(e))); });
@@ -30,6 +32,6 @@ export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, ju
   const keys = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }; document.addEventListener('keydown', keys);
   const m = openModal(h('div', { class: 'pv' }, body, h('div', { class: 'pv-bar' }, prev, count, next), h('div', { class: 'club-row' }, all,
     action('저장', async () => { const b = await load(now()); await saveFile(mediaName(b.type || 'image/jpeg', now().ts), b); toast('사진을 저장했어요.'); }, 'btn--ghost btn--sm'),
-    action('대화로 가기', async () => { m.close(); jump(now().id); }, 'btn--ghost btn--sm'))), { label: '사진', onClose: () => document.removeEventListener('keydown', keys) });
+    jump ? action('대화로 가기', async () => { m.close(); jump(now().id); }, 'btn--ghost btn--sm') : null, side)), { label: '사진', onClose: () => document.removeEventListener('keydown', keys) });
   draw();
 }

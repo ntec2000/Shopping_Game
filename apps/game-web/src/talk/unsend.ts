@@ -14,9 +14,9 @@ async function dropMedia(c: MatrixClient, j: Job): Promise<boolean> {
   return !!r && (r.ok || r.status === 404 || r.status === 403); // 404·403은 다시 해도 같다(이미 없음, 내 것 아님)
 }
 export async function retryMedia(c: MatrixClient) {
-  const left: Job[] = [];
-  for (const j of read<Job[]>(RETRY, []).slice(0, 50)) if (!(await dropMedia(c, j))) left.push(j);
-  write(RETRY, left);
+  const jobs = read<Job[]>(RETRY, []).slice(0, 50), done: string[] = [], id = (j: Job) => `${j.eventId} ${j.media.join()}`;
+  for (const j of jobs) if (await dropMedia(c, j)) done.push(id(j));
+  write(RETRY, read<Job[]>(RETRY, []).filter((j) => !done.includes(id(j)))); // 기다리는 사이 더해진 것과 51번째부터도 남긴다
 }
 export const mediaOf = (m: Msg) => [m.image?.mxc, m.file?.mxc].filter((x): x is string => typeof x === 'string' && x.startsWith('mxc://'));
 export async function unsend(c: MatrixClient, roomId: string, m: Msg) {
@@ -24,6 +24,12 @@ export async function unsend(c: MatrixClient, roomId: string, m: Msg) {
   if (media.length) { const j = { roomId, eventId: m.id, media }; if (!(await dropMedia(c, j))) write(RETRY, [...read<Job[]>(RETRY, []), j].slice(-200)); }
   await c.remove(roomId, m.id, txnId());
   void retryMedia(c); // 전에 못 지운 원본도 이어서
+}
+
+/** 글은 두고 그 안의 원본 몇 개만 지운다(사진첩). 못 지운 것은 다음에 다시 */
+export async function dropLater(c: MatrixClient, roomId: string, list: readonly { eventId: string; url: string }[]) {
+  const by = new Map<string, string[]>(); for (const x of list) by.set(x.eventId, [...by.get(x.eventId) ?? [], x.url]);
+  if (by.size) { write(RETRY, [...read<Job[]>(RETRY, []), ...[...by].map(([eventId, media]) => ({ roomId, eventId, media }))].slice(-200)); await retryMedia(c); }
 }
 
 /** 나에게만 지우기: 이 기기에서만 숨긴다(다른 사람 화면과 서버에는 그대로) */
