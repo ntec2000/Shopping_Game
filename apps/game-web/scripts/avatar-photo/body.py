@@ -11,6 +11,9 @@ import numpy as np
 from PIL import Image
 
 STEP, WORK = sys.argv[1:3]
+TOPLESS = ('mb26', 'mb27', 'mb28')  # 웃옷 없는 수영복
+TAN = {'wb18': 640}  # 살빛 긴소매: 손이 시작하는 높이
+SCARF = ('mb19',)  # 턱 옆까지 올라오는 목도리
 HEAD = (170, 30, 300)  # 머리 부분의 왼쪽, 위, 한 변
 names = sorted((os.path.basename(p)[:-4] for p in glob.glob(f'{WORK}/[wm]b*.png')), key=lambda n: (n[0], int(n[2:])))
 if STEP == 'heads':
@@ -90,16 +93,23 @@ for n in names:
     # 머리와 목은 만든 얼굴이 대신한다
     red = np.clip((f[..., 0] - f[..., 2] - 20) / 14, 0, 1)
     flesh = np.clip((soft(im, P[..., 2] + P[..., 3], 4) - 0.35) / 0.3, 0, 1) * red
+    if n in TOPLESS:  # 웃옷이 없으면 가슴을 옷으로 잘못 알아보므로, 바지 허리 위는 모두 살로 본다
+        ratio = np.median(f[:, X - 40 : X + 40, 0] / np.maximum(f[:, X - 40 : X + 40, 1], 1), 1)
+        waist = CHIN + 150 + np.argmax([np.all(ratio[k : k + 40] < 1.1) for k in range(CHIN + 150, LONG - 40)])
+        rosy = np.clip((f[..., 0] / np.maximum(f[..., 1], 1) - 1.06) / 0.05, 0, 1)
+        flesh = np.where(y < waist - 14, 1, np.where(y < waist + 14, np.maximum(flesh, rosy), flesh)).astype(np.float32)
+    if n in TAN:  # 살빛과 비슷한 니트는 손목 위까지 살이 없다
+        flesh = flesh * np.clip((y - TAN[n]) / 6, 0, 1)
     cloth = al * (1 - flesh)
-    cloth *= np.clip((y - (CHIN - 4)) / 6, 0, 1) * (1 - np.clip(soft(im, P[..., 1], 4) * 3 - 0.5, 0, 1) * (y < CHIN + 130))
+    cloth *= np.clip((y - (CHIN - (34 if n in SCARF else 4))) / 6, 0, 1) * (1 - np.clip(soft(im, P[..., 1], 4) * 3 - 0.5, 0, 1) * (y < CHIN + 130))
     # 살과 바탕 사이에 실처럼 남은 옷 부스러기를 지운다
-    cloth *= blur(cv2.dilate(cv2.morphologyEx((cloth > 0.5).astype(np.uint8), cv2.MORPH_OPEN, ell(2)), ell(3)), 0.8)
+    cloth *= blur(cv2.dilate(cv2.morphologyEx((cloth > 0.5).astype(np.uint8), cv2.MORPH_OPEN, ell(7 if n in TOPLESS else 2)), ell(3)), 0.8)
     near = cv2.dilate((flesh > 0.5).astype(np.uint8), ell(4))
     skin = al * np.maximum(flesh, blur(near, 1.5)) * np.clip((y - (CHIN + 14)) / 10, 0, 1)
     # 만든 목 옆으로 원래 몸의 어깨살이 불룩 나오지 않게, 목에서 옷깃까지 비스듬히 깎는다
     for side in (-1, 1):
         d, x0, y0 = (x - X) * side, 37 if n[0] == 'm' else 31, CHIN + 20
-        for yc in range(CHIN + 14, CHIN + 90):
+        for yc in range(CHIN + 14, CHIN + (50 if n in TOPLESS else 90)):
             xc = d[yc][al[yc] > 0.5].max()
             if cloth[yc, int(X + side * (xc - 2))] > 0.5:
                 break
@@ -113,6 +123,8 @@ for n in names:
     face = np.clip(np.concatenate([f[int(at2[1]) - 3 : int(at2[1]) + 4, int(at2[0]) - 3 : int(at2[0]) + 4].reshape(-1, 3) for at2 in (M[:, :2] @ at(i) + M[:, 2] for i in (50, 280, 205, 425, 151))]), 1, 255)
     q = np.clip(al, 0.2, 1)[..., None]
     col = np.where(al[..., None] > 0.97, f, np.clip((f - (1 - q) * bg) / q, 0, 255))
+    if n in TOPLESS:  # 가슴은 얼굴보다 밝게 찍혀, 가슴을 기준으로 맞춰야 목과 이어진다
+        face = f[CHIN + 60 : CHIN + 160, X - 90 : X + 90].reshape(-1, 3) * 1.07
     # 맨살 그림에는 옷 색이 섞이지 않게 살만 번지게 한다
     g = flesh * al
     fill = blur(f * g[..., None], 5) / np.maximum(blur(g, 5), 1e-3)[..., None]
