@@ -17,3 +17,10 @@ export function safe(x: unknown): Mine {
 }
 export function loadMine(): Mine | null { try { const s = localStorage.getItem(KEY); return s ? safe(JSON.parse(s)) : null; } catch { return null; } }
 export function saveMine(m: Mine) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* 저장 공간이 없으면 이번만 */ } }
+
+/** 옷장: 넣어 둔 모습들. 그림은 이 기기에서 만든 작은 사진뿐이다 */
+export interface Look { look: Mine; pic: string }
+export const CLOSET = 12;
+const ROOM = 'kkb-avatar-closet';
+export function readCloset(): Look[] { try { const l: unknown = JSON.parse(localStorage.getItem(ROOM) ?? '[]'); return (Array.isArray(l) ? l : []).filter((x): x is Look => !!x && typeof x.pic === 'string' && x.pic.startsWith('data:image/jpeg;base64,')).slice(0, CLOSET).map((x) => ({ look: safe(x.look), pic: x.pic })); } catch { return []; } }
+export function writeCloset(l: readonly Look[]): boolean { try { localStorage.setItem(ROOM, JSON.stringify(l)); return true; } catch { return false; } }

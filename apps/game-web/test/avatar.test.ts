@@ -57,3 +57,13 @@ test('가상 인물 표시: 사진 주소만 받고 나머지는 버린다', asy
   const { readLook } = await import('../src/talk/look-data.ts');
   assert.equal(readLook({ virtual: 'mxc://a.com/x1' }).virtual, 'mxc://a.com/x1'); for (const v of [true, 'https://a.com/x', { of: 1 }, '']) assert.equal(readLook({ virtual: v }).virtual, undefined);
 });
+
+test('옷장은 깨진 값을 거르고 12개까지만 읽는다', async () => {
+  const { readCloset, writeCloset, CLOSET, safe } = await import('../src/talk/avatar-mine.ts'), box = new Map<string, string>(), was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v); } } });
+  try {
+    const one = { look: safe({}), pic: 'data:image/jpeg;base64,AA' };
+    assert.equal(writeCloset(Array(15).fill(one)), true); assert.equal(readCloset().length, CLOSET); assert.deepEqual(readCloset()[0], one);
+    box.set('kkb-avatar-closet', JSON.stringify([null, { pic: 'https://x' }, one])); assert.equal(readCloset().length, 1); box.set('kkb-avatar-closet', '{'); assert.deepEqual(readCloset(), []);
+  } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete (globalThis as { localStorage?: unknown }).localStorage; }
+});
