@@ -14,7 +14,7 @@ export interface ScheduleRequest { method: 'PUT'; path: string; body: Record<str
 export function scheduleRequest(roomId: string, txnId: string, content: Record<string, unknown>, at: number, now: number, max = MAX_DELAY_MS): ScheduleRequest | { error: string } {
   const delay = Math.round(at - now);
   if (!(delay >= MIN_DELAY_MS)) return { error: '1분 뒤부터 예약할 수 있어요' };
-  if (delay > max) return { error: `${Math.round(max / 3600_000)}시간 안으로만 예약할 수 있어요` };
+  if (delay > max) return { error: `${Math.floor(max / 3600_000)}시간 안으로만 예약할 수 있어요` };
   if (!roomId.startsWith('!') || !/^[A-Za-z0-9._~-]{1,64}$/.test(txnId)) return { error: '잘못된 방이에요' };
   return { method: 'PUT', path: `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/send/m.room.message/${txnId}?org.matrix.msc4140.delay=${delay}`, body: content };
 }

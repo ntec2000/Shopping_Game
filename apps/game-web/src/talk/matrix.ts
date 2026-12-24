@@ -425,11 +425,16 @@ export class MatrixClient {
     return this.scheduledSupport ??= fetch(`${this.base}/_matrix/client/versions`, { signal: AbortSignal.timeout(15000) })
       .then(readJson).then((v) => (v as { unstable_features?: Record<string, unknown> }).unstable_features?.['org.matrix.msc4140'] === true).catch(() => false);
   }
+  private delayMax?: Promise<number>;
+  /** 서버가 예약을 맡아 주는 가장 긴 시간(ms). 알려 주지 않는 서버는 24시간 */
+  scheduleLimit() {
+    return this.delayMax ??= this.call<{ capabilities?: Record<string, { max_delay_ms?: unknown } | undefined> }>('GET', '/capabilities').then((v) => { const n = v.capabilities?.['org.matrix.msc4140.delayed_events']?.max_delay_ms; return typeof n === 'number' && n >= 60_000 ? n : 86_400_000; }).catch(() => { this.delayMax = undefined; return 86_400_000; });
+  }
   async schedule(roomId: string, content: Record<string, unknown>, txn: string, at: number) {
     if (this.rooms.get(roomId)?.encrypted) throw new MatrixError(0, 'ENCRYPTED', '암호화된 방에서는 예약할 수 없어요.'); // 서버가 글을 맡아 두어야 하는 기능
     if (!await this.supportsSchedule()) throw new MatrixError(0, 'UNSUPPORTED', '이 서버는 예약 전송을 지원하지 않아요.');
     const { scheduleRequest } = await import('./kit/schedule.ts');
-    const req = scheduleRequest(roomId, txn, content, at, Date.now());
+    const req = scheduleRequest(roomId, txn, content, at, Date.now(), await this.scheduleLimit());
     if ('error' in req) throw new MatrixError(0, 'BAD_SCHEDULE', req.error);
     const result = await this.call<{ delay_id?: unknown }>(req.method, req.path.slice('/_matrix/client/v3'.length), req.body);
     if (typeof result.delay_id !== 'string') throw new MatrixError(0, 'BAD_SCHEDULE', '예약 접수를 확인하지 못했어요. 중복 예약 전에 서버를 확인해 주세요.');

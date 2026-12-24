@@ -29,6 +29,8 @@ import { commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, PAPER
 import { openComments, originOf } from './post-bar.ts';
 import { icMore } from '../talk/menu-ui.ts';
 import { inlinePhotos } from './inline-photo.ts';
+import { whenPick } from '../ui/when-pick.ts';
+import { book } from '../talk/later.ts';
 import { clipSlot } from './post-clip.ts';
 import { FILES } from '../talk/app/club3.ts';
 import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, writer, confirmAction, events, safeText, friends, inviteButton, roomId, ownerOf } from './club.ts';
@@ -43,8 +45,10 @@ export function compose(c: MatrixClient, r: Room, sec?: Room) {
   // 종류는 고르지 않는다: 제목이 있거나 2,000자가 넘으면 블로그 글, 아니면 스토리
   const title = field('제목 (안 써도 돼요)', 80), pics = inlinePhotos(c, () => body), clip = clipSlot(c), body = richEditor({ label: '오늘의 이야기를 적어 보세요', media: { ...pics.media, video: clip.pick } }), paper = paperPick(body.area);
   const add = h('button', { type: 'button', class: 'btn btn--line', onclick: pics.media.photo }, icon('M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01')(), '글 사이에 사진 넣기');
-  writer('내 글 쓰기', [scope, title, body.el, add, clip.el, paper.el, pics.input], body.bar, async () => {
-    const me = c.session.userId, text = safeText(r, me, body.text()), head = title.value.trim() ? safeText(r, me, title.value.trim()) : '', first = body.read();
+  let when: ReturnType<typeof whenPick> | null = null; const later = h('section', { class: 'when-box', hidden: true }, h('h3', {}, '올릴 때'));
+  void c.supportsSchedule().then(async (yes) => { if (yes) { when = whenPick(await c.scheduleLimit()); later.append(when.el); later.hidden = false; } }).catch(() => {});
+  writer('내 글 쓰기', [scope, title, body.el, add, clip.el, paper.el, pics.input, later], body.bar, async () => {
+    const me = c.session.userId, at = when?.value() ?? 0, text = safeText(r, me, body.text()), head = title.value.trim() ? safeText(r, me, title.value.trim()) : '', first = body.read();
     if (!text && !head && !photoUrls(first).length && !clip.has()) throw new KitError('required', '글이나 사진, 영상을 넣어 주세요');
     const long = !!head || text.length > 2000, name = head || text.split('\n').find((x) => x.trim())?.trim().slice(0, 40) || '', body2 = text || tr(photoUrls(first).length || !clip.has() ? '사진' : '영상');
     if (long) article(boardRule(['free'], [], 0), { kind: 'free', title: name, body: body2 }, 3, 100); // 사진을 올리기 전에 글부터 확인
@@ -52,7 +56,7 @@ export function compose(c: MatrixClient, r: Room, sec?: Room) {
     let content: Record<string, unknown> = long ? { ...article(boardRule(['free'], [], 0), { kind: 'free', title: name, body: body2, photos: urls, membersOnly: true }, 3, 100), [STORY]: { photos } } : storyPost(text || (photos.length ? '' : body2), photos);
     safeText(r, me, str(content.body, 21000)); if (styled(rich)) content = { ...content, [RICH]: maskRich(rich) }; if (paper.value() !== 'plain') content = { ...content, [PAPER]: paper.value() };
     if (clips.length) content = { ...content, [FILES]: clips };
-    const post = (to: string) => c.event(to, 'm.room.message', { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }, txnId());
+    const post = async (to: string) => { const full = { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }; if (at) { await book(c, to, full, at); toast('정한 시각에 올라가요. 메뉴의 예약함에서 볼 수 있어요.'); } else await c.event(to, 'm.room.message', full, txnId()); };
     if (scope.value !== 'secret' && isPublic(r)) await post(r.id); else if (sec) await post(sec.id); else makeSecret(c, post);
   });
 }

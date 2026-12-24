@@ -1,5 +1,6 @@
 /** 기념일과 축하 카드 규칙. 날짜는 기기 시간대의 달력 날짜로 센다 */
 import { kitError } from '../kit/errors.ts';
+import { quiet, readLook, readTpl, type Look, type Tpl } from './greet.ts';
 
 export const ANNIV = 'com.kkakkabatalk.anniv', CARD = 'com.kkakkabatalk.card', WISH = 'com.kkakkabatalk.wish';
 export const KINDS = { couple: '연애', wedding: '결혼', baby: '아기', birthday: '생일', join: '입사·입학', club: '모임 창립', home: '이사·개업', friend: '우정', memorial: '추모', etc: '그 밖의 날' } as const;
@@ -41,11 +42,12 @@ export const dueMoments = (list: readonly Anniv[], now: number) => upcoming(list
 /* ── 축하 카드 ── */
 export const DESIGNS = { cake: ['생일 케이크', '🎂'], balloon: ['풍선', '🎈'], flower: ['꽃다발', '💐'], star: ['별밤', '🌟'], heart: ['하트', '💖'], ring: ['결혼', '💍'], baby: ['아기', '🍼'], trophy: ['트로피', '🏆'], clover: ['행운', '🍀'], candle: ['추모', '🕯️'] } as const;
 export type Design = keyof typeof DESIGNS;
-export interface Card { id: string; design: Design; to: string; text: string; open: boolean }
+export interface Card { id: string; design: Design; to: string; text: string; open: boolean; tpl: Tpl; st: Look; /** 별을 눌러야 열리는 깜짝 카드 */ gift: boolean }
 const line = (v: unknown, n: number) => typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim().slice(0, n) : '';
 export function readCard(v: unknown): Card | null {
   const o = v as Record<string, unknown> | null; if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !/^[\w.-]{6,64}$/.test(o.id)) return null;
-  const text = line(o.text, 300); return text ? { id: o.id, design: Object.hasOwn(DESIGNS, String(o.design)) ? o.design as Design : 'balloon', to: line(o.to, 30), text, open: o.open === true } : null;
+  const text = line(o.text, 300), design = Object.hasOwn(DESIGNS, String(o.design)) ? o.design as Design : 'balloon', tpl = readTpl(o.tpl, design);
+  return text ? { id: o.id, design, to: line(o.to, 30), text, open: o.open === true, tpl, st: readLook(o.st, tpl), gift: o.gift === true && !quiet(tpl) } : null;
 }
 /** 여럿이 함께 쓴 한마디. 한 사람당 마지막 것 하나 */
 export function wishesOf(events: readonly { type: string; sender: string; origin_server_ts: number; redacted?: boolean; content: Record<string, unknown> }[], card: string) {
