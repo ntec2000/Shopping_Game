@@ -3,7 +3,7 @@ import '../club.css';
 import { maskRich } from '../talk/app/safety.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { avatar, dataUrl, talkPage, time, txnId, paint } from '../talk/session.ts';
+import { avatar, dataUrl, message, talkPage, time, txnId, paint } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { storyRoom, publicStoryRoom, storyAlias, guestbookRoom, storyPost, shortPost, feed, STORY } from '../talk/kit/feed.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -11,14 +11,16 @@ import { bodyOf, relOf, type TEvent } from '../talk/kit/event.ts';
 import { GUIDES, guideSet } from '../talk/app/community2.ts';
 import { ARTICLE, article, boardRule, readingMinutes, claps, clapContent, CLAP, HIGHLIGHT, SUBSCRIBE, canRepost, quoteNote, FOLLOW_TAGS, followTag, taggedFeed, PIN_BOARD, pinTo, type PinBoard } from '../talk/app/blog.ts';
 import { closeFriends } from '../talk/people-more.ts';
-import { friendsOf } from '../talk/friends.ts';
+import { blockedOf, friendsOf } from '../talk/friends.ts';
+import { readSeen, rings, SEEN, type Ring } from '../talk/story-ring.ts';
+import { FEELS, feels } from './post-count.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
 import { blogMenu, coverView } from './story-cover.ts';
 import { richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
-import { commentList, commentsOf, commentsOff, COMMENTS_OFF, nameOf, photoGrid, pickMine, postCard, storyPhotos } from './post-card.ts';
+import { commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, photoGrid, pickMine, postCard, storyPhotos } from './post-card.ts';
 import { kindState, needOf, record, str, strings, href, link, field, panel, power, action, dialog, writer, confirmAction, events, safeText, photoInput, uploadPhotos, friends, inviteButton, roomId, ownerOf } from './club.ts';
 
 const owner = ownerOf;
@@ -108,6 +110,19 @@ function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, 
   const menu = openModal(h('div', { class: 'sheet pc-menu' }, ...list), { label: '글 메뉴' });
 }
 
+/** 맨 위 스토리 줄: 내 스토리, 새 글이 있는 친구(연두 테), 다 본 친구(회색 테), 오늘 글이 없는 친구(테 없음, 프로필로) */
+function storyRow(c: MatrixClient, open: Room[], write: () => void) {
+  const me = c.session.userId, off = new Set(blockedOf(c)), home = new Map<string, Room>(); for (const r of open) if (!off.has(owner(r)) && !home.has(owner(r))) home.set(owner(r), r);
+  const now = Date.now(), all = rings(open.filter((r) => home.has(owner(r))).map((r) => ({ roomId: r.id, owner: owner(r), events: events(r) })), readSeen(c.account.get(SEEN), now), now), own = all.find((x) => x.owner === me), list = all.filter((x) => x.owner !== me);
+  const name = (u: string) => u === me ? tr('내 스토리') : friendsOf(c).friends[u]?.name || nameOf(home.get(u)!, u), face = (u: string) => u === me ? c.me.avatar : home.get(u)?.members[u]?.avatar;
+  const view = (rs: Ring[], i: number) => void import('../talk/story-view.ts').then((v) => v.openStories(c, rs, i, { name, face, write, href: (r, id) => href('story', r, id), closed: (r) => !isPublic(c.rooms.get(r)!), done: paint,
+    like: async (id, post) => { const r = c.rooms.get(id)!, f = feels(events(r), post, me); if (!f.mine) await feel(c, r, post, FEELS[0]![0]); } }), (e: unknown) => toast(message(e), 'err'));
+  const one = (r: Ring, i: number) => h('button', { type: 'button', class: r.fresh ? 'is-new' : 'is-seen', 'aria-label': tr(r.fresh ? '{0}, 새 스토리 {1}개' : '{0}, 다 본 스토리').replace('{0}', name(r.owner)).replace('{1}', String(r.fresh)), onclick: () => view(list, i) }, avatar(name(r.owner), face(r.owner), r.owner), h('span', {}, raw(name(r.owner))));
+  return h('nav', { class: 'bd-people', 'aria-label': '친구 스토리' },
+    h('button', { type: 'button', class: own ? 'is-seen' : 'is-add', 'aria-label': own ? '내 스토리 보기' : '내 스토리에 올리기', onclick: () => { if (own) view([own], 0); else write(); } }, avatar(c.me.name, c.me.avatar, me), own ? null : h('i', { 'aria-hidden': 'true' }, '+'), h('span', {}, '내 스토리')),
+    ...list.map(one), ...[...home].filter(([u]) => u !== me && !list.some((x) => x.owner === u)).map(([u, r]) => h('a', { href: href('story', r.id) }, avatar(name(u), face(u), u), h('span', {}, raw(name(u))))));
+}
+
 let momentOpen = false;
 const tried = new Set<string>();
 /** 친구의 전체 공개 스토리에 들어가 피드에 이어 보이게 한다. 한 번 해 본 친구는 이 창을 닫을 때까지 다시 묻지 않는다 */
@@ -132,10 +147,10 @@ export function storyPage(id?: string, eventId?: string) {
     const open = current.filter((r) => !r.invite), one = id ? open[0] : undefined;
     if (one) { root.append(...profile(c, one)); if (owner(one) !== me) { seen('story', owner(one), 'view'); if (eventId) seen('story', owner(one), 'read', eventId); } }
     else if (!id) {
+      if (open.length || friends(c).length) root.append(storyRow(c, open, () => { if (mine) compose(c, mine, sec); else void startStory(c).catch((e: unknown) => toast(message(e), 'err')); }));
       if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void import('../talk/people.ts').then((x) => x.sweepBlocked(c)); } }
       else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--sm')));
       if (!joining) { joining = true; void joinFriends(c); }
-      if (open.length) root.append(h('nav', { class: 'bd-people', 'aria-label': '친구 스토리' }, ...open.filter((r, i) => open.findIndex((x) => owner(x) === owner(r)) === i).map((r) => h('a', { href: href('story', r.id) }, avatar(nameOf(r, owner(r)), r.members[owner(r)]?.avatar, owner(r)), h('span', {}, r === mine ? '내 스토리' : raw(nameOf(r, owner(r))))))));
       if (moment) { const d = h('details', { class: 'bd-moment' }, h('summary', {}, '오늘의 순간'), moment.momentPanel(c)); d.open = momentOpen; d.addEventListener('toggle', () => { momentOpen = d.open; }); root.append(d); }
     }
 

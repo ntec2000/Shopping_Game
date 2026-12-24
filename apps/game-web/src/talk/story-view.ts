@@ -1,0 +1,66 @@
+import { h, raw, toast, tr } from '../ui/dom.ts';
+import { icClose, icPause, icPlay } from '../ui/icons.ts';
+import { openModal } from '../ui/modal.ts';
+import { seen as count } from '../stats/seen.ts';
+import { avatar, dataUrl, message, time } from './session.ts';
+import type { MatrixClient } from './matrix.ts';
+import { readSeen, SEEN, startAt, type Ring } from './story-ring.ts';
+import './story-view.css';
+
+const STAY = 5000;
+export interface ViewHooks { name: (user: string) => string; face: (user: string) => string | undefined; href: (roomId: string, id: string) => string; closed: (roomId: string) => boolean; like: (roomId: string, id: string) => Promise<void>; write: () => void; done: () => void }
+
+/** 스토리를 화면 가득 한 장씩 보여 준다. 끝나면 다음 친구로 넘어가고, 누르고 있으면 멈춘다 */
+export function openStories(c: MatrixClient, list: readonly Ring[], first: number, o: ViewHooks) {
+  const me = c.session.userId, seen = readSeen(c.account.get(SEEN), Date.now()), pics = new Map<string, Promise<string>>();
+  let who = first, at = startAt(list[first]!, seen), hold = false, ready = false, left = STAY, tick = 0, changed = false, turn = 0;
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches; // 움직임을 줄인 사람에게는 저절로 넘기지 않는다
+  const bars = h('div', { class: 'sv-bars', 'aria-hidden': 'true' }), head = h('div', { class: 'sv-who' }), stage = h('div', { class: 'sv-stage', 'aria-live': 'polite' }), foot = h('div', { class: 'sv-foot' });
+  const btn = (label: string, cls: string, run: () => void, ...kids: (Node | string)[]) => h('button', { type: 'button', class: cls, 'aria-label': label, onclick: run }, ...kids);
+  const stop = btn('멈추기', 'sv-btn', () => { paused = !paused; sync(); });
+  const sync = () => { stop.replaceChildren(paused ? icPlay() : icPause()); stop.setAttribute('aria-label', tr(paused ? '이어 보기' : '멈추기')); };
+  const root = h('div', { class: 'sv' }, stage, btn('이전', 'sv-side sv-side--l', () => go(-1)), btn('다음', 'sv-side sv-side--r', () => go(1)), h('header', {}, bars, h('div', { class: 'sv-top' }, head, stop, btn('닫기', 'sv-btn', () => m.close(), icClose()))), foot);
+  const pic = (url: string) => { let p = pics.get(url); if (!p) { p = c.image(url).then(dataUrl); pics.set(url, p); p.catch(() => pics.delete(url)); } return p; };
+
+  function go(step: 1 | -1) {
+    at += step;
+    if (at < 0) { if (who === 0) at = 0; else { who--; at = list[who]!.slides.length - 1; } }
+    else if (at >= list[who]!.slides.length) { if (++who >= list.length) { m.close(); return; } at = startAt(list[who]!, seen); }
+    show();
+  }
+  function show() {
+    const r = list[who]!, s = r.slides[at]!, mine = r.owner === me, name = o.name(r.owner), n = ++turn; ready = false; left = STAY;
+    bars.replaceChildren(...r.slides.map((_, i) => h('i', { class: i < at ? 'is-done' : '' })));
+    head.replaceChildren(avatar(name, o.face(r.owner), r.owner), h('b', {}, raw(name)), h('small', {}, time(s.item.ts)), o.closed(s.item.roomId) ? h('small', { class: 'sv-lock' }, '비밀') : '');
+    const text = [...s.item.text].slice(0, s.photo ? 160 : 400).join('') + ([...s.item.text].length > (s.photo ? 160 : 400) ? '…' : '');
+    if (s.photo) {
+      const img = h('img', { alt: tr('{0}님의 스토리 사진').replace('{0}', name) }); stage.className = 'sv-stage'; stage.replaceChildren(h('p', { class: 'sv-wait' }, '사진 불러오는 중'));
+      void pic(s.photo).then(async (src) => { img.src = src; await img.decode(); if (n === turn) { stage.replaceChildren(img, text ? h('p', { class: 'sv-cap' }, raw(text)) : ''); ready = true; } })
+        .catch(() => { if (n === turn) { stage.replaceChildren(h('p', { class: 'sv-wait' }, '사진을 불러오지 못했어요')); ready = true; } });
+      const next = r.slides[at + 1]?.photo ?? list[who + 1]?.slides[0]?.photo; if (next) void pic(next).catch(() => {});
+    } else { stage.className = 'sv-stage is-text'; stage.replaceChildren(h('p', {}, raw(text || ' '))); ready = true; }
+    foot.replaceChildren(h('a', { href: o.href(s.item.roomId, s.item.id) }, mine ? '댓글과 공감 보기' : '글과 댓글 보기'), mine ? btn('새 글 올리기', '', () => { m.close(); o.write(); }, '새 글 올리기')
+      : btn('좋아요', 'sv-like', () => { const b = foot.querySelector<HTMLButtonElement>('.sv-like')!; b.disabled = true; void o.like(s.item.roomId, s.item.id).then(() => { b.textContent = tr('좋아요 보냄'); }, (e: unknown) => { b.disabled = false; toast(message(e), 'err'); }); }, '좋아요'));
+    if (!mine) count('story', r.owner, 'read', s.item.id);
+    if (s.item.ts > (seen[r.owner] ?? 0)) { seen[r.owner] = s.item.ts; changed = true; }
+  }
+  const run = () => {
+    const now = performance.now(), gone = Math.min(now - tick, 250); tick = now;
+    if (ready && !paused && !hold && !document.hidden) left -= gone;
+    (bars.children[at] as HTMLElement | undefined)?.style.setProperty('--p', String(paused ? 1 : 1 - Math.max(0, left) / STAY));
+    if (left <= 0) go(1);
+  };
+  let downAt = 0;
+  root.addEventListener('pointerdown', () => { hold = true; downAt = Date.now(); });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) root.addEventListener(t, () => { hold = false; });
+  root.addEventListener('click', (e) => { if (Date.now() - downAt > 400 && downAt && (e.target as Element).closest('.sv-side')) { e.stopPropagation(); e.preventDefault(); } downAt = 0; }, true); // 길게 눌러 멈춘 것은 넘기기가 아니다
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
+  const key = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); };
+  document.addEventListener('keydown', key);
+  const m = openModal(root, { label: '스토리', onClose: () => {
+    clearInterval(timer); document.removeEventListener('keydown', key); turn++;
+    if (changed) void c.setAccount(SEEN, { at: seen }).catch(() => {}).then(o.done); // 저장하지 못하면 다음에 새 글로 다시 보일 뿐이다
+  } });
+  m.box.parentElement!.classList.add('mdl--story', 'mdl--vv');
+  sync(); show(); tick = performance.now(); const timer = window.setInterval(run, 50);
+}
