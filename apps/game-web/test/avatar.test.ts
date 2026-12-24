@@ -33,7 +33,7 @@ test('실사 몽타주: 고를 수 있는 그림이 빠짐없이 있다', async 
   has('pick-glasses'); has('pick-lash'); for (const k of ['lug', 'ring', 'neck']) has(`pick-${k}`); for (const g of ['w', 'm'] as const) {
     for (const k of ['face', 'brows', 'eyes', 'nose', 'mouth', 'hair', 'top', 'hat', 'people', 'body']) has(`pick-${g}-${k}`);
     assert.equal(FACES[g].length, P.FACE_N); for (let i = 1; i <= P.FACE_N; i++) { has(`${g}${i}`); has(`${g}${i}b`); } P.PHOTO_TOP.forEach((_, i) => { has(`${g}c${i}`); const b = P.bodyOf(i, g === 'm'); assert.ok(P.PHOTO_BODY[g][b], `${g} ${i}`); }); P.PHOTO_BODY[g].forEach((_, i) => { has(`${g}f${i + 1}`); has(`${g}f${i + 1}s`); }); P.PHOTO_HAIR[g].forEach((_, i) => i && has(`${g}h${i}`)); P.PHOTO_HAT[g].forEach((_, i) => i && has(`${g}t${i}`));
-    assert.equal(P.MIXES.filter((m) => m.man === (g === 'm')).length, 8);
+    assert.equal(P.MIXES.filter((m) => m.man === (g === 'm')).length, 33);
   }
 });
 test('몽타주 그림을 바꾸면 주소도 바뀐다: 휴대폰에 옛 그림이 남지 않게', async () => {
@@ -66,12 +66,14 @@ test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으�
   const m = { ...MIXES[9]!, moles: [1, 4], freckle: true, size: { jaw: -.5, eyeW: 1 } }; assert.deepEqual(safe({ photo: true, mix: m }).mix, m); assert.equal(safe({ photo: true }).photo, true); assert.equal(safe({}).photo, false);
   const old = structuredClone(MIXES[0]!) as Partial<typeof m>; delete old.lug; delete old.ring; delete old.neck; delete (old as { stud?: number }).stud; delete old.full; delete old.body; assert.deepEqual(safeMix(old), MIXES[0]); // 전신이 생기기 전에 저장한 값
   const whole = { ...m, full: true, body: 13, lug: 3, ring: 8, neck: 7, stud: 5, size: { tall: 1, build: -.5, smile: .5 } }; assert.deepEqual(safeMix(JSON.parse(JSON.stringify(whole))), whole);
-  assert.deepEqual(safeMix({ man: true, face: 99, eyes: -2, nose: 'x', moles: [77, 'a'], size: { jaw: 9, no: 1 }, body: 99, lug: -1, ring: 'x', full: 'yes' }), MIXES[8]); assert.deepEqual(safeMix(null), MIXES[0]);
+  assert.deepEqual(safeMix({ man: true, face: 99, eyes: -2, nose: 'x', moles: [77, 'a'], size: { jaw: 9, no: 1 }, body: 99, lug: -1, ring: 'x', full: 'yes' }), MIXES.find((x) => x.man)); assert.deepEqual(safeMix(null), MIXES[0]);
   for (const man of [true, false]) assert.deepEqual(safeMix(blank(man, 5)), blank(man, 5));
 });
 test('실사 몽타주: 셀카 비율과 같은 얼굴을 고른다', async () => {
   const { FACES } = await import('../src/talk/face-mix-data.ts'), { likely } = await import('../src/talk/face-mix.ts');
   FACES.w.forEach((f) => { const got = likely(f.shape, false); for (const [k, r] of [['eyes', 'eyeW'], ['nose', 'noseW'], ['mouth', 'mouthW'], ['face', 'jaw']] as const) assert.equal(FACES.w[got[k]]!.shape[r], f.shape[r]); });
+  const { blank, safeMix } = await import('../src/talk/avatar-photo.ts');
+  for (const man of [false, true]) FACES[man ? 'm' : 'w'].forEach((f) => { const m = { ...blank(man), ...likely(f.shape, man) }; assert.deepEqual(safeMix(JSON.parse(JSON.stringify(m))), m); }); // 뒤 번호 얼굴도 저장한 뒤 그대로
 });
 test('이어 붙이기: 밑얼굴과의 차이만 옮기고 가장자리는 그대로 둔다', async () => {
   const { add } = await import('../src/talk/face-mix.ts'), im = (c: number) => new Uint8ClampedArray(40 * 40 * 4).fill(c), under = im(200); add(under, im(90), im(150), 40, 40);
@@ -95,4 +97,8 @@ test('옷장은 깨진 값을 거르고 12개까지만 읽는다', async () => {
 test('체형: 가운데는 그대로, 끝까지 밀어도 뒤집히지 않는다', async () => {
   const { FIGURES, stretch } = await import('../src/talk/avatar3d/model.ts');
   for (const n of ['pelvis', 'spine_01', 'spine_03', 'clavicle_l', 'upperarm_r', 'thigh_l', 'calf_r', 'head', 'hand_l']) { assert.deepEqual(stretch(n, {}), [1, 1, 1]); for (const v of [-1, 1]) for (const x of stretch(n, Object.fromEntries(FIGURES.map((k) => [k, v])))) assert.ok(x > .5 && x < 1.8, `${n} ${x}`); }
+});
+test('수영복은 19세 이상에게만: 목록 뒤쪽에만 있고 상체 옷과 이어지지 않는다', async () => {
+  const { bodiesOf, bodyOf, PHOTO_BODY, PHOTO_TOP, WATER } = await import('../src/talk/avatar-photo.ts');
+  for (const man of [false, true]) { const g = man ? 'm' : 'w', wet = /수영복|래시가드/; assert.ok(!bodiesOf(man, false).some((x) => wet.test(x))); assert.ok(PHOTO_BODY[g].slice(WATER[g]).every((x) => wet.test(x))); assert.equal(bodiesOf(man, true).length, PHOTO_BODY[g].length); PHOTO_TOP.forEach((_, i) => assert.ok(bodyOf(i, man) < WATER[g])); }
 });

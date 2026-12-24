@@ -1,7 +1,7 @@
 """몽타주 아바타의 그림을 공개 그림 모델로 그린다. 순서: draw.py -> marks.mjs -> cut.py -> data.mjs -> body.py(전신) -> ../avatar-photo-pick.mjs
 준비: pip install torch diffusers transformers accelerate pillow numpy opencv-python-headless scipy ai-edge-litert
       https://huggingface.co/black-forest-labs/FLUX.2-klein-4B 를 MODEL 폴더에 받기 (Apache-2.0)
-쓰기: python scripts/avatar-photo/draw.py MODEL WORK      (메모리 15GB, CPU 4개에서 한 장에 1~2분, 이미 있는 그림은 건너뛴다)
+쓰기: python scripts/avatar-photo/draw.py MODEL WORK [이름,이름...]      (이름을 적으면 그것만 그린다. 메모리 15GB, CPU 4개에서 한 장에 1~2분, 이미 있는 그림은 건너뛴다)
 새 얼굴, 머리, 옷은 목록의 끝에 더하고 src/talk/avatar-photo.ts에도 더한다. 나이는 언제나 20살이 넘게 적고, 실제로 있는 사람의 이름이나 사진은 쓰지 않는다.
 w1과 m1은 머리와 옷을 입혀 볼 본보기 얼굴이라 먼저 그리고 나머지는 그 그림을 보여 주며 그린다."""
 
@@ -11,6 +11,7 @@ from PIL import Image
 from diffusers import Flux2KleinPipeline
 
 MODEL, WORK = sys.argv[1:3]
+ONLY = set(sys.argv[3].split(',')) if len(sys.argv) > 3 else None
 N = 640
 T = "ID-photo, perfectly frontal, head upright and centered, eyes at the upper third, relaxed face with a very faint closed-mouth smile, looking straight at the camera. Plain white crew-neck t-shirt. Large softbox directly behind the camera: completely flat, even, shadowless lighting, matte natural skin with real texture. Plain light grey paper background, 85mm lens, sharp focus."
 
@@ -136,6 +137,80 @@ M = [
     (40, "wide round forehead, tapering jaw", "large round heavy-lidded eyes", "very bushy", "large rounded nose", "thick lower lip"),
     (66, "narrow long with hollow cheeks", "deep-set aged double-lidded eyes", "long bushy grey", "high thin nose", "thin wide lips with fine lines"),
 ]
+# 새 얼굴(2026-12-24)은 옛 번호 뒤에 더한다: w25, m25부터. 끝 칸은 피부와 인상
+CLEAR = "Healthy clear skin, neatly groomed."
+SHAVEN = CLEAR + " Smooth hairless upper lip and chin, the same even skin color as the forehead."
+W += [
+    (25, "soft oval with a gently tapered jaw", "clear almond eyes with a soft inner double eyelid", "natural straight, softly filled", "slim straight nose with a rounded tip", "medium lips with a defined cupid's bow", f"Fair skin. {CLEAR}"),
+    (43, "slightly long oval with smooth cheekbones", "calm long monolid eyes with faint smile lines", "neat gently arched", "straight medium nose", "medium full lips", f"Medium beige skin. {CLEAR}"),
+]
+M += [
+    (25, "slim oval with a clean jawline", "long clear monolid eyes", "straight dark tidy", "high straight nose", "medium lips", f"Fair skin. {SHAVEN}"),
+    (36, "soft square with a firm jaw", "warm almond eyes with a thin inner double eyelid", "thick natural straight", "strong straight nose with a rounded tip", "medium full lips", f"Lightly tanned skin. {SHAVEN}"),
+]
+
+def Q(x, age, build, face, skin):
+    """특징을 항목으로 나눠 적으면 모두 한 사람처럼 닮게 나와서, 체형과 인상을 앞세운 문장으로 적는다(w27, m27부터).
+    웃는 얼굴로 적어도 서로 닮아지므로 다문 입으로 먼저 그리고(w27n), 그 그림을 보여 주며 옅은 미소만 더한다(w27)"""
+    who, she = ('woman', 'She') if x == 'w' else ('man', 'He')
+    hair = "Hair slicked back flat and tied out of sight behind the head" if x == 'w' else "Very short neat buzz cut, smooth hairless upper lip and chin"
+    return f"Unretouched ID photo of a {build} Korean {who} aged {age}, a fictional ordinary person, not a model. {she} has {face}, and healthy {skin} skin. These features are strong and obvious. {hair}, whole forehead and both ears visible, nothing beside the neck. {T.replace('relaxed face with a very faint closed-mouth smile', 'calm neutral face, lips closed')}"
+
+
+# 나이, 체형과 인상, 얼굴, 피부
+NEW = {
+    'w': [
+        (22, "soft round-faced", "a very round moon face with full cheeks and a tiny short chin, small narrow single-lid eyes, a small flat button nose and tiny lips", "fair"),
+        (24, "very slender", "a long narrow face with sharp cheekbones, huge round double-lid eyes, a long high-bridged nose and a wide thin mouth", "fair"),
+        (26, "athletic", "a broad square face with an angular jaw, long narrow fox eyes lifted at the outer corners, a wide strong nose and thick full lips", "tanned"),
+        (21, "petite baby-faced", "a short face with a wide forehead and a tiny pointed chin, big droopy puppy eyes set far apart, a tiny upturned nose and small pouty lips", "fair"),
+        (28, "youthful sturdy", "a wide pear-shaped young face with full smooth lower cheeks, crescent-shaped eyes, a broad rounded nose and a wide mouth", "medium beige"),
+        (23, "slim sharp-looking", "a V-line face with a sharp chin, long thin monolid eyes, high thin angled eyebrows, a sharp pointed nose and thin lips", "fair"),
+        (27, "tall", "a long oval face with a high forehead, large deep double-lid eyes, a high straight nose and a medium mouth with a peaked cupid's bow", "medium beige"),
+        (29, "down-to-earth", "a flat wide face with broad cheekbones, small round bead-like eyes, faint short eyebrows, a low short nose and a straight flat mouth", "tanned"),
+        (25, "striking", "a heart-shaped face with high cheekbones, large cat eyes with thick lashes, dark arched eyebrows, a slim nose and very full lips", "tanned"),
+        (24, "quiet bookish", "a small egg-shaped face with a soft chin, calm half-lidded monolid eyes, straight low eyebrows, a long slightly drooping nose and a tiny mouth", "fair"),
+        (28, "sporty short-faced", "a short square face with a cleft chin, round lively double-lid eyes, thick bushy eyebrows, a short fleshy nose and a wide thin mouth", "tanned"),
+        (31, "slim stern", "a diamond face with very wide cheekbones and a narrow chin, sharp deep-set hooded eyes, thick low straight eyebrows, an aquiline nose with a bump and flat thin lips", "medium beige"),
+        (34, "plump gentle", "a round face with a soft double chin, long gently drooping eyes, soft round eyebrows, a small rounded nose and small full lips", "fair"),
+        (36, "refined", "a long rectangular face with a firm chin, narrow almond eyes, sleek long eyebrows, a long narrow nose and medium lips", "fair"),
+        (32, "bright freckled", "a wide heart-shaped face with a small chin and light freckles, wide-set round eyes, light feathery eyebrows, a short upturned nose and a wide full mouth", "medium beige"),
+        (38, "thin gentle youthful", "a thin oval face with slightly hollow cheeks, large deep-set double-lid eyes, thin arched eyebrows, a narrow bony nose and a thin upper lip with a full lower lip", "fair"),
+        (35, "robust", "a trapezoid face with a very wide jaw, small triangular hooded eyes, dense straight eyebrows, a wide nose with wide nostrils and thick lips", "tanned"),
+        (46, "plump motherly", "a wide round face with full cheeks and smile lines, small crescent eyes, soft short eyebrows, a wide rounded nose and a wide mouth", "medium beige"),
+        (48, "slim professional", "a long face with high cheekbones and fine lines, sharp long eyes, neat dark arched eyebrows, a high straight nose and thin lips", "fair"),
+        (53, "sturdy", "a square face with sagging cheeks and crow's feet, hooded medium eyes, neat dark arched eyebrows, a broad nose and full lips with fine lines", "tanned"),
+        (57, "slender graceful", "a small oval face with crow's feet and smile lines, large aged double-lid eyes, thin arched eyebrows, a slim nose and small lips", "fair"),
+        (63, "round kind", "a round wrinkled face with soft sagging cheeks and slightly greying hair, tiny hooded eyes, sparse eyebrows, a short wide nose and thin lips", "medium beige"),
+        (69, "thin dignified", "a long bony face with deep wrinkles and grey hair, deep-set aged eyes, thin grey eyebrows, a long high nose and a thin wide mouth", "fair"),
+    ],
+    'm': [
+        (22, "baby-faced", "a short round face with full cheeks and a tiny chin, big round puppy eyes, soft bushy eyebrows, a small button nose and small full lips", "fair"),
+        (24, "very slender", "a long narrow face with a sharp chin and hollow cheeks, long thin monolid eyes, thin straight eyebrows, a long high nose and thin lips", "fair"),
+        (27, "muscular", "a wide square face with a heavy angular jaw, small calm eyes, thick black straight eyebrows, a broad strong nose and thick lips", "tanned"),
+        (23, "delicate", "a small V-line face, large clear double-lid eyes, soft straight eyebrows, a slim pointed nose and heart-shaped lips", "fair"),
+        (28, "stocky", "a wide round face with a soft double chin, small crescent-shaped puffy eyes, short thick eyebrows, a wide fleshy nose and a wide mouth", "medium beige"),
+        (26, "sharp-looking", "a diamond face with prominent cheekbones, strongly upturned fox eyes, angled eyebrows, an aquiline nose with a bump and thin flat lips", "medium beige"),
+        (21, "boyish", "a small egg-shaped face, wide-set sleepy monolid eyes, faint short eyebrows, a tiny upturned nose and small pouty lips", "fair"),
+        (29, "tall and rugged", "a long rectangular face with a strong chin, deep-set double-lid eyes, heavy low eyebrows, a big straight nose and a wide mouth", "tanned"),
+        (25, "down-to-earth", "a flat wide face with broad cheeks, small round bead-like eyes, sparse eyebrows, a low flat nose and medium thick lips", "tanned"),
+        (24, "artistic slim", "a heart-shaped face with a wide forehead, big droopy eyes, long arched eyebrows, a narrow long nose and a peaked cupid's bow", "fair"),
+        (28, "sporty", "a trapezoid face with a wide jaw, lively round eyes, bushy eyebrows, a short rounded nose and a wide full mouth", "tanned"),
+        (31, "neat office-worker", "a long oval face, narrow almond eyes, tidy straight eyebrows, a straight medium nose and thin lips", "medium beige"),
+        (33, "heavy-set warm", "a big round face with full lower cheeks, gently drooping eyes, soft thick eyebrows, a round-tipped nose and full lips", "fair"),
+        (35, "lean stern", "a bony face with sharp cheekbones, triangular hooded eyes, dense low eyebrows, a high bony nose and a flat thin mouth", "tanned"),
+        (38, "solid", "a short square face with a cleft chin, medium inner-fold eyes, thick arched eyebrows, a wide straight nose and a thick lower lip", "medium beige"),
+        (32, "refined", "a slim long face with a pointed chin, large elegant eyes, sleek long eyebrows, a sharp high nose and small full lips", "fair"),
+        (42, "plump", "a round face with smile lines, tiny crescent eyes, short eyebrows, a bulbous nose and a wide mouth", "medium beige"),
+        (45, "broad-shouldered", "a wide square face with light forehead lines, hooded eyes, very thick eyebrows, a big wide nose and thick lips", "tanned"),
+        (48, "slim intellectual", "a long narrow face with fine lines and hollow cheeks, deep-set tired eyes, thin eyebrows, a long narrow nose and thin lips", "fair"),
+        (52, "heavy-set", "a wide round face with a double chin and crow's feet, small puffy eyes, greying short eyebrows, a short wide nose and medium lips", "medium beige"),
+        (56, "sturdy weathered", "a square face with sagging cheeks and forehead lines, medium double-lid eyes with crow's feet, greying thick eyebrows, a strong nose and a wide mouth", "tanned"),
+        (62, "gentle", "an oval wrinkled face with grey hair, drooping hooded eyes, long grey eyebrows, a long nose with a round tip and thin lips", "medium beige"),
+        (68, "thin dignified", "a long bony face with deep wrinkles and white-grey hair, deep-set eyes, bushy grey eyebrows, a high thin nose and a thin wide mouth", "fair"),
+    ],
+}
+SMILE = "Keep the same person: identical face shape, eyes, nose, skin, age, hair, head size and position, framing, flat even lighting, white t-shirt and plain grey background. Change only the expression: relaxed forehead, kind eyes and a very faint pleasant smile with the lips closed and the mouth corners slightly raised."
 K = "Keep the same person: identical face, identical head size and position, expression, framing, flat even lighting, white t-shirt and plain grey background. "
 C = "Keep the same person: identical face, identical head size and position, hair pulled back, expression, framing, flat even lighting and plain grey background. Change only the clothing: "
 HB = "traditional hanbok. The top is a silk jeogori jacket that wraps across the chest in a diagonal V-shaped neckline, the left panel overlapping, edged by a narrow plain white collar band, bare neck, no shirt collar, no buttons, fastened with a single-loop ribbon."
@@ -196,7 +271,7 @@ HX = {
     ],
     'm': ["a short wavy side-parted hairstyle of a middle-aged man", "a voluminous two-block cut with see-through bangs"],
 }
-T = ["a plain black baseball cap", "a beige cotton bucket hat", "a charcoal ribbed knit beanie", "a cream wool beret"]
+HATS = ["a plain black baseball cap", "a beige cotton bucket hat", "a charcoal ribbed knit beanie", "a cream wool beret"]
 # 전신: 첫 그림을 보여 주며 옷차림만 바꿔 그려 자세와 크기를 맞춘다. 오려 내기는 body.py
 BODY = "Full-length catalog photo from head to shoes, the whole body including both shoes inside the frame with a little empty space above the head and below the shoes. Perfectly frontal, standing upright and straight, head level, arms relaxed at the sides with both hands visible, feet slightly apart. Camera at chest height, no perspective distortion. Large softbox directly behind the camera: flat, even lighting, almost no shadow. Plain light grey paper background. Sharp focus, natural fabric texture."
 WHO = {
@@ -238,21 +313,57 @@ WEAR = {
         "a blue hiking windbreaker jacket, black outdoor trousers and grey hiking boots",
     ],
 }
+# 새 옷차림(2026-12-24)도 옛 번호 뒤에: wb15, mb16부터. 상표, 로고, 특정 회사의 무늬는 적지 않는다
+PLAIN = ", all fabrics plain with no logo, no lettering and no brand pattern"
+WEAR['w'] += [
+    "an elegant floor-length champagne satin evening gown with a high boat neckline that covers the whole chest, short cap sleeves, a softly draped waist and a flowing A-line skirt whose hem reaches the shoes, and champagne heels" + PLAIN,
+    "a spring midi dress in light cotton with a small scattered flower print on ivory, round neckline, short puff sleeves, and beige flats" + PLAIN,
+    "a sleeveless summer linen midi dress in pale sage with a round neckline and wide shoulders, and tan leather sandals" + PLAIN,
+    "an autumn ribbed knit midi dress in warm caramel with a high round neckline and long sleeves, a slim brown leather belt, and brown knee-high boots" + PLAIN,
+    "a winter velvet midi dress in deep emerald with a round neckline and long sleeves, opaque black tights and black pumps" + PLAIN,
+    "a floor-length mermaid evening gown in midnight navy covered with fine tiny beads, high round neckline and long sheer-free sleeves, softly flared at the hem, and silver shoes" + PLAIN,
+    "a grand ball gown in dusty rose with a satin bodice, a high round neckline, short sleeves and a very full layered tulle skirt to the floor" + PLAIN,
+    "an elegant ivory and black tweed two-piece: a collarless cropped jacket with plain buttons and a matching knee-length skirt, and black low-heel pumps" + PLAIN,
+    "an ivory silk blouse with a plain burgundy silk scarf tied at the neck, high-waisted camel wide-leg slacks and black pointed flats" + PLAIN,
+    "a camel cashmere cape coat to the knee over a cream turtleneck, slim ivory trousers and brown leather boots" + PLAIN,
+    "a plain navy classic triangle two-piece swimsuit with full-coverage bottoms, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "a plain forest green two-piece swimsuit with a wide-strap top and high-waisted full-coverage bottoms, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "a plain black sports two-piece swimsuit with a racerback crop top and boy-short bottoms, barefoot, like a neutral sportswear catalog photo" + PLAIN,
+    "a navy and white long-sleeved zip-up rash guard and matching knee-length swim leggings, barefoot, like a neutral sportswear catalog photo" + PLAIN,
+]
+WEAR['m'] += [
+    "a classic beige double-breasted trench coat to the knee worn open over a cream fine knit and white shirt collar, charcoal wool trousers and dark brown leather derby shoes" + PLAIN,
+    "a spring pastel mint casual blazer over a white crew-neck t-shirt, ivory chino trousers and white leather sneakers" + PLAIN,
+    "a summer white linen shirt with rolled sleeves and the top button open, beige linen knee-length shorts and tan leather loafers" + PLAIN,
+    "a long charcoal wool winter overcoat to below the knee worn open over a grey knit, a thick plain navy scarf around the neck, black trousers and black leather boots" + PLAIN,
+    "a deep burgundy velvet tuxedo jacket with a black satin lapel, white dress shirt, black bow tie, black trousers and black patent shoes" + PLAIN,
+    "an ivory dinner jacket with a satin shawl lapel, white dress shirt, black bow tie, black trousers and black patent shoes" + PLAIN,
+    "a navy three-piece suit with a matching buttoned waistcoat, white shirt, plain silver-grey tie and black leather oxford shoes" + PLAIN,
+    "a long black cashmere coat to the knee worn open over a cream turtleneck, light grey wool slacks and black leather shoes" + PLAIN,
+    "a navy double-breasted blazer with plain dark buttons over a light blue shirt, cream trousers and brown suede loafers" + PLAIN,
+    "a smooth black leather jacket over a charcoal fine knit, dark grey tailored slacks and black leather shoes" + PLAIN,
+    "plain navy square-cut swim trunks, bare chest, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "knee-length teal board shorts, bare chest, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "plain olive mid-thigh swim shorts, bare chest, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "a black and grey long-sleeved rash guard and knee-length black swim shorts, barefoot, like a neutral sportswear catalog photo" + PLAIN,
+]
 KB = "Keep exactly the same person, face, slicked hair, visible neck, standing pose, arm and hand position, body size, framing, camera, flat lighting and plain light grey background. The whole body including both shoes stays inside the frame. Change only the outfit: "
 jobs = []
 for x, rest in (('w', W), ('m', M)):
     she, ref = 'she' if x == 'w' else 'he', f'{x}1'
     jobs += [(f'{x}{i + 1}', P(x, *v), 700 + i + (100 if x == 'm' else 0), None) for i, v in enumerate([FIRST[x], *rest])]
+    jobs += [(f'{x}{i + 27}n', Q(x, *v), 9000 + i * 37 + (5000 if x == 'm' else 0), None) for i, v in enumerate(NEW[x])]
+    jobs += [(f'{x}{i + 27}', SMILE, 12000 + i, f'{x}{i + 27}n') for i in range(len(NEW[x]))]
     jobs += [(f'{x}h{i + 1}', K + f"Change only the hairstyle: {she} now has {v}. Natural dark hair with fine visible strands.", 1000 + i, ref) for i, v in enumerate(H[x] + HX[x])]
     jobs += [(f'{x}c{i + 1}', C + v + ('' if v.endswith('.') else '.'), 1100 + i, ref) for i, v in enumerate(L[x])]
     jobs += [
         (f'{x}t{i + 1}', K + f"Now {she} wears {v}, " + ("long straight black hair falls behind the shoulders." if x == 'w' else "short black hair."), 1300 + i, ref)
-        for i, v in enumerate(T if x == 'w' else T[:3])
+        for i, v in enumerate(HATS if x == 'w' else HATS[:3])
     ]
     jobs += [(f'{x}b{i + 1}', KB + v + '.' if i else f'{WHO[x]}, wearing {v}. {BODY}', 2000 + i + (100 if x == 'm' else 0), f'{x}b1' if i else None) for i, v in enumerate(WEAR[x])]
 os.makedirs(WORK, exist_ok=True)
 path = lambda n: f'{WORK}/{n}.png'
-jobs = sorted((j for j in jobs if not os.path.exists(path(j[0]))), key=lambda j: j[3] is not None)
+jobs = sorted((j for j in jobs if (not ONLY or j[0] in ONLY) and not os.path.exists(path(j[0]))), key=lambda j: j[3] is not None)
 if jobs:
     p = Flux2KleinPipeline.from_pretrained(MODEL, transformer=None, vae=None, torch_dtype=torch.bfloat16)
     with torch.no_grad():

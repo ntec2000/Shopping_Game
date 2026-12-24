@@ -1,5 +1,6 @@
 """그림을 같은 틀(720x720, 턱 끝과 얼굴 너비를 맞춤)에 놓고 얼굴, 밑얼굴, 머리, 모자, 옷으로 오려 OUT에 넣는다.
-쓰기: python scripts/avatar-photo/cut.py selfie_multiclass_256x256.tflite WORK public/avatar-mix
+쓰기: python scripts/avatar-photo/cut.py selfie_multiclass_256x256.tflite WORK public/avatar-mix [시작 번호]
+      시작 번호를 적으면 그 번호부터의 얼굴만 더하고 옛 그림은 건드리지 않는다(w1과 m1은 목의 본보기라 WORK에 있어야 한다)
 오려 내는 모델: https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite (Apache-2.0, 앱에는 넣지 않는다)"""
 
 import json, os, sys
@@ -11,6 +12,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
 SEG, WORK, OUT = sys.argv[1:4]
+FROM = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 LM = json.load(open(f'{WORK}/marks.json'))
 S = 720
 HALF = 138
@@ -198,7 +200,7 @@ dl = lambda m, r: cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 
 er = lambda m, r: cv2.erode(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2))
 L = lambda a: a.astype(np.float32) @ np.array([0.3, 0.59, 0.11], np.float32)
 for g in 'wm':
-    for i in range(1, 25):
+    for i in range(1, 50):
         k = f'{g}{i}'
         if k not in LM:
             continue
@@ -230,6 +232,29 @@ for g in 'wm':
         Lc = np.where(lg > 208, 208 + (lg - 208) * 0.75, lg)[..., None]
         W2 = G * (1 - hot) + TONE / (TONE @ np.array([0.3, 0.59, 0.11])) * Lc * hot
         G = G * (1 - sk) + W2 * sk  # 번들거리는 곳도 살빛을 띠게 해야 피부색을 바꿀 때 얼룩지지 않는다
+        # 그을린 얼굴을 기준 피부색으로 밝히면 그늘과 입술에 보랏빛이 돌아, 더 밝힌 만큼 파란 기를 누른다
+        if i >= FROM > 0:
+            tan = np.clip((gn[2] / gn[0] - 1.08) / 0.25, 0, 1) * 0.85
+            top = G[..., 1] * 0.93
+            G[..., 2] -= np.maximum(G[..., 2] - top, 0) * tan * np.clip((lg - 50) / 50, 0, 1)
+        # 볼만 붉은 사람은 볼에 맞추면 나머지가 누렇거나 잿빛이 되므로, 넓은 살빛의 색만 기준 쪽으로 당긴다(밝기는 그대로)
+        if i >= FROM > 0:
+            z = sk + 1e-3
+            wide = cv2.GaussianBlur(G * z, (0, 0), 14) / cv2.GaussianBlur(z, (0, 0), 14)[..., None]
+            k2 = (TONE / L(TONE)) / np.maximum(wide / np.maximum(L(wide), 1)[..., None], 0.05)
+            G = G * (1 + (np.clip(k2, 0.8, 1.25) - 1) * 0.7 * sk)
+        # 남자 코밑의 거뭇한 수염 자국: 결은 두고 넓은 그늘만 볼 살빛 쪽으로 올린다
+        if g == 'm' and i >= FROM > 0:
+            lip = np.zeros((S, S), np.uint8)
+            cv2.fillConvexPoly(lip, cv2.convexHull(l[[98, 2, 327, 410, 291, 0, 61, 186]].astype(np.int32)), 1)
+            lips = np.zeros((S, S), np.uint8)
+            cv2.fillConvexPoly(lips, cv2.convexHull(l[LP].astype(np.int32)), 1)
+            nose = np.clip((y - l[2][1] - 2) / 6, 0, 1)
+            z = (dl(lip, 4) * (1 - dl(lips, 1))).astype(np.float32)
+            wide = cv2.GaussianBlur(G * z[..., None], (0, 0), 3.5) / np.maximum(cv2.GaussianBlur(z, (0, 0), 3.5), 0.02)[..., None]
+            cheek = np.median(G[int(l[2][1]) - 12:int(l[2][1]) + 12, np.r_[int(l[205][0]) - 12:int(l[205][0]) + 12, int(l[425][0]) - 12:int(l[425][0]) + 12]].reshape(-1, 3), 0)
+            k2 = np.clip(cheek * 0.97 / np.maximum(wide, 1), 1, 1.35)
+            G = G * (1 + (k2 - 1) * 0.95 * (cv2.GaussianBlur(z, (0, 0), 2.5) * nose)[..., None])
         # 귀 아래부터는 얼굴 안쪽만 이 사람이고, 목은 모두 첫 얼굴의 것을 쓴다(목 너비가 달라 옷과 어긋나지 않게)
         jaw = np.zeros((S, S), np.uint8)
         cv2.fillPoly(jaw, [l[OVAL].astype(np.int32)], 1)
@@ -240,9 +265,11 @@ for g in 'wm':
         nk = NECK[1] * (1 - head) * np.clip((y - lobe + 14) / 14, 0, 1)
         person = head + nk
         G = (G * head[..., None] + NECK[0] * nk[..., None]) / np.maximum(person, 1e-3)[..., None]
-        save(f'{OUT}/{k}.webp', G, person)
-        save(f'{OUT}/{k}b.webp', blank(G, l, [(BL, (20, 20)), (BR, (20, 20)), (EL, (27, 24)), (ER, (27, 24)), (NO, (24, 16)), (LP, (32, 24))], p[..., 1]), person)
+        if i >= FROM:
+            save(f'{OUT}/{k}.webp', G, person)
+            save(f'{OUT}/{k}b.webp', blank(G, l, [(BL, (20, 20)), (BR, (20, 20)), (EL, (27, 24)), (ER, (27, 24)), (NO, (24, 16)), (LP, (32, 24))], p[..., 1]), person)
         f = dict(
+            n=i,
             mid=round(float((l[234][0] + l[454][0]) / 2), 1),
             chin=CHIN,
             half=HALF,
@@ -256,10 +283,13 @@ for g in 'wm':
             mouth=box(l, LP),
             **{n: [round(float(v), 1) for v in l[ids].ravel()] for n, ids in (('upR', UR), ('upL', UL), ('lowR', DR), ('lowL', DL))},
         )
-        F[g].append(f)
+        if i >= FROM:
+            F[g].append(f)
         if i == 1:
             REF[g] = dict(im=im, M=M, gn=gn, a=a, l=l, f=f, bg=bg)
 json.dump(dict(F=F, HAIR_AT={g: dict(top=REF[g]['f']['top'], brow=REF[g]['f']['brow']) for g in REF}), open(f'{WORK}/faces.json', 'w'))
+if FROM:
+    sys.exit()
 ap = lambda n: n in LM
 
 
