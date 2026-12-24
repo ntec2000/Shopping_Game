@@ -14,9 +14,9 @@ test('아바타 고르기 그림: 칸 차례가 목록과 맞다', () => {
   let at = 0; for (const [k, n] of list) { assert.equal(PICK[k], at, k); at += n; } assert.ok(at <= PICK.cols * PICK.rows);
 });
 test('아바타 저장값: 준비된 인물은 그대로, 깨진 값은 안전한 값으로', () => {
-  for (const a of SAMPLES) { const b = safe({ a }).a; for (const k of Object.keys(a) as (keyof typeof a)[]) if (k !== 'shape') assert.equal(b[k], a[k], k); for (const [k, v] of Object.entries(a.shape)) assert.equal(b.shape[k as 'jaw'], v); }
+  for (const a of SAMPLES) { const b = safe({ a }).a; for (const k of Object.keys(a) as (keyof typeof a)[]) if (k !== 'shape' && k !== 'body') assert.equal(b[k], a[k], k); for (const [k, v] of Object.entries(a.shape)) assert.equal(b.shape[k as 'jaw'], v); }
   for (const p of PEOPLE2) assert.deepEqual(safe({ p }).p, p);
-  for (const bad of [null, 3, 'x', [], { a: { hair: '__proto__', mood: 'toString', skin: 99, shape: { jaw: 50, eyeW: 'x' } }, p: { hair: -1, wear: {} } }]) { const m = safe(bad); assert.ok(HAIRS.some((h) => h[0] === m.a.hair)); assert.ok(Object.hasOwn(MOODS, m.a.mood)); assert.ok(m.a.skin < 7); assert.equal(m.a.shape.jaw, 0); assert.ok(m.p.hair >= 1); }
+  for (const bad of [null, 3, 'x', [], { a: { hair: '__proto__', mood: 'toString', skin: 99, shape: { jaw: 50, eyeW: 'x' }, body: { build: 9 } }, p: { hair: -1, wear: {} } }]) { const m = safe(bad); assert.ok(HAIRS.some((h) => h[0] === m.a.hair)); assert.ok(Object.hasOwn(MOODS, m.a.mood)); assert.ok(m.a.skin < 7); assert.equal(m.a.shape.jaw, 0); assert.equal(m.a.body.build, 0); assert.ok(m.p.hair >= 1); }
 });
 test('아바타 몸짓: 언제나 셀 수 있는 값이다', () => {
   for (const k of MOTION_KEYS) for (const t of [0, .4, 1.7]) { const p = poseAt(k, t); for (const v of [...Object.values(p.face), ...Object.values(p.bones).flat(), ...p.l!.to, ...p.r!.to]) assert.ok(Number.isFinite(v), k); }
@@ -66,4 +66,9 @@ test('옷장은 깨진 값을 거르고 12개까지만 읽는다', async () => {
     assert.equal(writeCloset(Array(15).fill(one)), true); assert.equal(readCloset().length, CLOSET); assert.deepEqual(readCloset()[0], one);
     box.set('kkb-avatar-closet', JSON.stringify([null, { pic: 'https://x' }, one])); assert.equal(readCloset().length, 1); box.set('kkb-avatar-closet', '{'); assert.deepEqual(readCloset(), []);
   } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete (globalThis as { localStorage?: unknown }).localStorage; }
+});
+
+test('체형: 가운데는 그대로, 끝까지 밀어도 뒤집히지 않는다', async () => {
+  const { FIGURES, stretch } = await import('../src/talk/avatar3d/model.ts');
+  for (const n of ['pelvis', 'spine_01', 'spine_03', 'clavicle_l', 'upperarm_r', 'thigh_l', 'calf_r', 'head', 'hand_l']) { assert.deepEqual(stretch(n, {}), [1, 1, 1]); for (const v of [-1, 1]) for (const x of stretch(n, Object.fromEntries(FIGURES.map((k) => [k, v])))) assert.ok(x > .5 && x < 1.8, `${n} ${x}`); }
 });

@@ -1,6 +1,6 @@
 /** 3D 아바타 무대: 고른 모습을 그물로 짜 맞추고 표정과 몸짓을 입혀 그린다. 아바타를 열 때만 받는 파일이다 */
 import * as THREE from 'three';
-import { center, loadModel, points, reshape, type Model, type Part } from './model.ts';
+import { center, loadModel, points, reshape, stretch, type Model, type Part } from './model.ts';
 import { clothMap, material, shirtMap, texture, type DesignKey } from './paint.ts';
 import { HAIR, grow, tail, type Ball, type Strands, type V3 } from './hair.ts';
 import { UNDER, gear } from './gear.ts';
@@ -22,7 +22,7 @@ export function toMorph(f: Face): Record<string, number> {
 const SLOPE = .16;
 export class Stage {
   readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(18, 1, .1, 20);
-  private model!: Model; private root = new THREE.Group(); private bones: THREE.Bone[] = []; private rest: V3[] = []; private kit: THREE.Object3D[] = []; private waste: { dispose(): void }[] = []; private faces: THREE.Mesh[] = []; private job = 0; private at = { eye: 1.48, top: 1.63, R: .1, floor: 0 };
+  private model!: Model; private root = new THREE.Group(); private bones: THREE.Bone[] = []; private rest: V3[] = []; private kit: THREE.Object3D[] = []; private waste: { dispose(): void }[] = []; private faces: THREE.Mesh[] = []; private job = 0; private at = { eye: 1.48, top: 1.63, R: .1, lift: 0 };
   avatar: Avatar3 | null = null; turn = 0;
   constructor(size: number, transparent = false) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); this.renderer.setSize(size, size, false); if (!transparent) this.scene.background = new THREE.Color(BACK[0]); this.scene.add(this.root);
@@ -33,14 +33,18 @@ export class Stage {
     if (job !== this.job) return false; this.avatar = a; this.build(m, a, (n) => t.get(n)!); if (this.scene.background instanceof THREE.Color) this.scene.background.set(BACK[a.back]!); return true;
   }
   private build(m: Model, a: Avatar3, map: (n: string) => THREE.Texture) {
-    this.clear(); const s = a.man ? 'm' : 'f', face = m.part(`${s}_face`), body = m.part(`${s}_body`), rest = this.rest = m.rest[s]!, at = (n: string) => rest[m.bones.indexOf(n)]!;
+    this.clear(); const s = a.man ? 'm' : 'f', face = m.part(`${s}_face`), body = m.part(`${s}_body`), rest = m.rest[s]!, at = (n: string) => rest[m.bones.indexOf(n)]!;
     const parent = (n: string) => n === 'pelvis' ? '' : n === 'spine_01' || n.startsWith('thigh') ? 'pelvis' : n === 'spine_02' ? 'spine_01' : n === 'spine_03' ? 'spine_02' : n === 'neck_01' || n.startsWith('clavicle') ? 'spine_03' : n === 'head' ? 'neck_01' : n.startsWith('eye') ? 'head' : n.replace(/^upperarm/, 'clavicle').replace(/^lowerarm/, 'upperarm').replace(/^hand/, 'lowerarm').replace(/^calf/, 'thigh').replace(/^foot/, 'calf').replace(/^ball/, 'foot').replace(/^\w+_01(?=_)/, 'hand').replace('_02_', '_01_').replace('_03_', '_02_');
     const up = (n: string) => { const p = parent(n); return p === n ? '' : p; };
-    this.bones = m.bones.map((n) => { const o = new THREE.Bone(); o.name = n; return o; }); m.bones.forEach((n, i) => { const p = up(n), o = this.bones[i]!, h = rest[i]!; if (p) { const q = at(p); o.position.set(h[0] - q[0], h[1] - q[1], h[2] - q[2]); this.bones[m.bones.indexOf(p)]!.add(o); } else { o.position.set(...h); this.root.add(o); } });
-    const skel = new Map<string, THREE.Skeleton>(), skeleton = (r: string) => { let k = skel.get(r); if (!k) { k = new THREE.Skeleton(this.bones, m.rest[r]!.map((h) => new THREE.Matrix4().makeTranslation(-h[0], -h[1], -h[2]))); skel.set(r, k); this.waste.push(k); } return k; };
+    this.bones = m.bones.map((n) => { const o = new THREE.Bone(); o.name = n; return o; }); 
+    // 체형: 뼈마다 늘리고, 이어진 뼈는 그만큼 옮긴다. 옷과 몸이 같은 뼈를 써서 함께 바뀐다
+    const grown = m.bones.map((n) => stretch(n, a.body)), sole = ['thigh_l', 'calf_l'].reduce((d, n) => d + (at(n)[1] - at(n === 'thigh_l' ? 'calf_l' : 'foot_l')[1]) * (grown[m.bones.indexOf(n)]![1] - 1), (at('pelvis')[1] - at('thigh_l')[1]) * (grown[0]![1] - 1)), moved: V3[] = this.rest = [];
+    m.bones.forEach((n, i) => { const p = up(n), o = this.bones[i]!, h = rest[i]!; if (p) { const j = m.bones.indexOf(p), q = rest[j]!, g = grown[j]!, d: V3 = [(h[0] - q[0]) * g[0], (h[1] - q[1]) * g[1], (h[2] - q[2]) * g[2]], b = moved[j]!; o.position.set(...d); moved[i] = [b[0] + d[0], b[1] + d[1], b[2] + d[2]]; this.bones[j]!.add(o); } else { moved[i] = [h[0], h[1] + sole, h[2]]; o.position.set(...moved[i]!); this.root.add(o); } });
+    const skel = new Map<string, THREE.Skeleton>(), skeleton = (r: string) => { let k = skel.get(r); if (!k) { k = new THREE.Skeleton(this.bones, m.rest[r]!.map((h, i) => new THREE.Matrix4().makeScale(...grown[i]!).multiply(new THREE.Matrix4().makeTranslation(-h[0], -h[1], -h[2])))); skel.set(r, k); this.waste.push(k); } return k; };
     // 얼굴: 바탕을 섞고 막대로 다듬는다
     const eye0 = center(face, 'iris', true), mouth = center(face, 'mouth'); let pos = face.pos; const alt = a.man ? undefined : m.alts(face)[a.base - 1]; if (alt) { pos = pos.slice(); for (let i = 0; i < pos.length; i++) pos[i]! += alt[i]!; }
-    pos = reshape(pos, { eye: eye0, mouth }, a.man ? { ...a.shape, browTilt: (a.shape.browTilt ?? 0) - .9, browY: (a.shape.browY ?? 0) + .3 } : { ...a.shape, chin: (a.shape.chin ?? 0) + .7, eyeH: (a.shape.eyeH ?? 0) - .35, cheek: (a.shape.cheek ?? 0) - .35, noseH: (a.shape.noseH ?? 0) - .3 }, // 어른 얼굴로: 턱은 길게, 눈과 볼은 작게
+    const plump = { cheek: (a.shape.cheek ?? 0) + (a.body.build ?? 0) * .6, faceW: (a.shape.faceW ?? 0) + (a.body.build ?? 0) * .4 }; // 몸집에 얼굴 살도 맞춘다
+    pos = reshape(pos, { eye: eye0, mouth }, a.man ? { ...a.shape, ...plump, browTilt: (a.shape.browTilt ?? 0) - .9, browY: (a.shape.browY ?? 0) + .3 } : { ...a.shape, ...plump, chin: (a.shape.chin ?? 0) + .7, eyeH: (a.shape.eyeH ?? 0) - .35, cheek: plump.cheek - .35, noseH: (a.shape.noseH ?? 0) - .3 }, // 어른 얼굴로: 턱은 길게, 눈과 볼은 작게
        points(face, 'brow')); const shaped = { ...face, pos }, eye = center(shaped, 'iris', true);
     const [tint, shade] = SKIN[a.skin]!, [hair, hairS, gloss] = HAIR_C[a.hairC]!, [eyeA, eyeB] = EYE[a.eye]!, line = a.hairC > 3 ? '#4a2c22' : '#2a1916', T = (n: string) => map(`${s}_${n}`);
     const mats: Record<string, () => Mat> = {
@@ -56,10 +60,10 @@ export class Stage {
       const q = [0, 1, 2].map((k) => (pos[i * 3 + k]! - head.c[k]!) / head.r[k]!), l = Math.hypot(...q), lim = q[2]! < 0 ? 1.25 : .92; if (l > .97 && Math.acos(q[1]! / l) < lim) for (let k = 0; k < 3; k++) pos[i * 3 + k] = head.c[k]! + q[k]! / l * .97 * head.r[k]!;
     }
     for (const g of face.groups) { if (g[0] === 'lash' && a.man) continue; const o = this.skin(this.slice(flat, face, g), mats[g[0]]!(), skeleton(s)); o.renderOrder = order[g[0]] ?? 0; this.faces.push(o); }
-    this.at = { eye: eye[1], top: box.max.y, R, floor: 0 };
+    const lift = moved[m.bones.indexOf('head')]![1] - at('head')[1]; this.at = { eye: eye[1] + lift, top: box.max.y + lift, R, lift };
     // 몸: 긴 옷에 가리는 팔은 그리지 않는다
     const tee = a.top === 'tee' || a.top === 'vest' || a.top === 'half', bi = m.bones.map((n) => (/^upperarm/.test(n) ? 1 : /^lowerarm/.test(n) ? 2 : /^(spine|clavicle|pelvis|thigh)/.test(n) ? 3 : 0)), kind = (i: number) => { let k = 0; for (let q = 1; q < 4; q++) if (body.weights[i * 4 + q]! > body.weights[i * 4 + k]!) k = q; return bi[body.joints[i * 4 + k]!]!; }, bg = this.geometry(body);
-    for (const g of body.groups) { const cap = g[0] === 'cap', o = this.slice(bg, body, g); if (cap) o.setIndex([...o.index!.array].filter((_, i, all) => { const t = i - i % 3; return [0, 1, 2].every((q) => body.pos[all[t + q]! * 3 + 2]! < head.c[2] + R * .1); })); else { const src = o.index!.array, keep: number[] = [], under: number[] = [], turtle = a.inner === 'turtle' && (OPEN.has(a.top) || a.top === 'vest'); for (let i = 0; i < src.length; i += 3) { const t = [kind(src[i]!), kind(src[i + 1]!), kind(src[i + 2]!)], arm = t.every((x) => x === 1 || x === 2), hid = t.every((x) => x === 3 || x === 1) && (turtle || [0, 1, 2].every((q) => Math.abs(body.pos[src[i + q]! * 3]!) > .058)) && !(tee && t.every((x) => x === 1)); if (turtle && !arm && [0, 1, 2].every((q) => body.pos[src[i + q]! * 3 + 1]! < neck[1] + .04 && body.pos[src[i + q]! * 3 + 1]! > neck[1] - .3)) under.push(src[i]!, src[i + 1]!, src[i + 2]!); else if (!(arm && !tee) && !hid) keep.push(src[i]!, src[i + 1]!, src[i + 2]!); } o.setIndex(keep); if (under.length) { const u = this.slice(bg, body, g); u.setIndex(under); this.skin(u, material({ tint: DYE[a.innerC]!, shade: '#b9b0c4', both: true }), skeleton(s)); } } this.skin(o, cap ? material({ map: T('cap'), tint: hair, shade: hairS, cut: .5, both: true }) : material({ map: T('body'), skin: true, tint, shade, both: true, rim: .1 }), skeleton(s)); }
+    for (const g of body.groups) { const cap = g[0] === 'cap', o = this.slice(bg, body, g); if (cap) o.setIndex([...o.index!.array].filter((_, i, all) => { const t = i - i % 3; return [0, 1, 2].every((q) => body.pos[all[t + q]! * 3 + 2]! < head.c[2] + R * .1); })); else { const src = o.index!.array, keep: number[] = [], under: number[] = [], turtle = a.inner === 'turtle' && (OPEN.has(a.top) || a.top === 'vest'); for (let i = 0; i < src.length; i += 3) { const t = [kind(src[i]!), kind(src[i + 1]!), kind(src[i + 2]!)], arm = t.every((x) => x === 1 || x === 2), hid = t.every((x) => x === 3 || x === 1) && (turtle || [0, 1, 2].every((q) => Math.abs(body.pos[src[i + q]! * 3]!) > .058 || body.pos[src[i + q]! * 3 + 1]! < neck[1] - .11)) && !(tee && t.every((x) => x === 1)); if (turtle && !arm && [0, 1, 2].every((q) => body.pos[src[i + q]! * 3 + 1]! < neck[1] + .04 && body.pos[src[i + q]! * 3 + 1]! > neck[1] - .3)) under.push(src[i]!, src[i + 1]!, src[i + 2]!); else if (!(arm && !tee) && !hid) keep.push(src[i]!, src[i + 1]!, src[i + 2]!); } o.setIndex(keep); if (under.length) { const u = this.slice(bg, body, g); u.setIndex(under); this.skin(u, material({ tint: DYE[a.innerC]!, shade: '#b9b0c4', both: true }), skeleton(s)); } } this.skin(o, cap ? material({ map: T('cap'), tint: hair, shade: hairS, cut: .5, both: true }) : material({ map: T('body'), skin: true, tint, shade, both: true, rim: .1 }), skeleton(s)); }
     this.dress(m, a, map, skeleton);
     // 머리카락
     const shoulder: Ball[] = [{ c: [0, neck[1] - .115, neck[2]], r: [arm[0] * 1.12, .105, .092] }, { c: [0, neck[1] + .01, neck[2]], r: [.056, .09, .058] }], hm = material({ map: map('hair'), tint: hair, shade: hairS, gloss, both: true, rim: .12 }), under = UNDER[a.hat];
@@ -115,7 +119,7 @@ export class Stage {
   }
   /** 카메라: 인물 사진처럼 멀리서 좁게 */
   frame(shot: Shot, aspect = 1) {
-    const { eye, top, R } = this.at, hi = top + R * (this.avatar?.hat || this.avatar?.hair === 'bun' ? .62 : .4), low = shot === 'full' ? -.03 : eye - R * { face: 1.75, bust: 2.35, act: 4.6 }[shot], tall = hi - low, y = (hi + low) / 2, c = this.camera, d = tall / 2 / Math.tan(THREE.MathUtils.degToRad(9)) / Math.min(1, aspect);
+    const { eye, top, R, lift } = this.at, hi = (shot === 'full' ? top + Math.max(0, .06 - lift) : top) + R * (this.avatar?.hat || this.avatar?.hair === 'bun' ? .62 : .4), /* 온몸은 같은 거리에서 봐야 키가 보인다 */ low = shot === 'full' ? -.03 : eye - R * { face: 1.75, bust: 2.35, act: 4.6 }[shot], tall = hi - low, y = (hi + low) / 2, c = this.camera, d = tall / 2 / Math.tan(THREE.MathUtils.degToRad(9)) / Math.min(1, aspect);
     c.aspect = aspect; c.position.set(0, y + d * .015, d); c.lookAt(0, y, 0); c.near = d * .4; c.far = d * 2; c.updateProjectionMatrix();
   }
   draw() { this.renderer.render(this.scene, this.camera); }

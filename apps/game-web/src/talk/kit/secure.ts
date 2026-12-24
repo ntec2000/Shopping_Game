@@ -71,14 +71,20 @@ export async function checkLock(rec: LockRecord, pin: string, now: number): Prom
 /* ── 로그인된 기기 점검 (GET /_matrix/client/v3/devices) ── */
 /** 최근 로그인 기록(내 계정 데이터). 인터넷 주소는 남기지 않는다 */
 export const LOGINS = 'com.kkakkabatalk.logins';
-export interface Login { at: number; on: string }
+/** by: 이 브라우저에 만들어 둔 무작위 번호. 같은 종류의 다른 기기를 가려낸다 */
+export interface Login { at: number; on: string; by?: string }
 export const readLogins = (v: unknown): Login[] => (Array.isArray((v as { list?: unknown } | undefined)?.list) ? (v as { list: unknown[] }).list : [])
-  .filter((x): x is Login => Number.isSafeInteger((x as Login | null)?.at) && typeof (x as Login).on === 'string').map((x) => ({ at: x.at, on: x.on.slice(0, 40) })).slice(0, 10);
+  .filter((x): x is Login => Number.isSafeInteger((x as Login | null)?.at) && typeof (x as Login).on === 'string').map((x) => ({ at: x.at, on: x.on.slice(0, 40), ...(typeof x.by === 'string' && /^[a-z0-9]{8}$/.test(x.by) && { by: x.by }) })).slice(0, 10);
 /** 이 기기에서 확인해 준 로그인: at까지 보았고, on은 내 기기라고 답한 것, fail은 본 틀린 비밀번호의 시각 */
 export interface SeenLogins { at: number; on: string[]; fail: number }
 export const readSeen = (s: string | null): SeenLogins | null => { try { const v = JSON.parse(s ?? '') as Partial<SeenLogins> | null; return v && Number.isSafeInteger(v.at) && Number.isSafeInteger(v.fail) && Array.isArray(v.on) ? { at: v.at!, fail: v.fail!, on: v.on.filter((x) => typeof x === 'string').slice(0, 20) } : null; } catch { return null; } };
 /** 내가 마지막으로 확인한 뒤, 내 기기라고 답한 적 없는 기기의 로그인 */
-export const strangeLogins = (list: readonly Login[], seen: SeenLogins, mine: string) => list.filter((x) => x.at > seen.at && x.on !== mine && !seen.on.includes(x.on));
+export const loginKey = (x: Pick<Login, 'on' | 'by'>) => x.by ? `${x.on}#${x.by}` : x.on;
+export const strangeLogins = (list: readonly Login[], seen: SeenLogins, mine: Pick<Login, 'on' | 'by'>) => list.filter((x) => x.at > seen.at && loginKey(x) !== (x.by ? loginKey(mine) : mine.on) && !seen.on.includes(loginKey(x)));
+/** 이 브라우저의 번호. 저장하지 못하면 없이 적는다 */
+export function browserId(): string | undefined {
+  try { let v = localStorage.getItem('kkb-browser'); if (!v || !/^[a-z0-9]{8}$/.test(v)) localStorage.setItem('kkb-browser', v = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => (n % 36).toString(36)).join('')); return v; } catch { return undefined; }
+}
 export function deviceLabel(ua: string) {
   const os = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
   const app = /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Whale/.test(ua) ? 'Whale' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';

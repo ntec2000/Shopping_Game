@@ -138,7 +138,7 @@ export function openAddFriend(c: MatrixClient, preset = '') {
     };
     draw();
   }, () => {});
-  const m = openModal(h('section', { class: 'sheet talk-ask add-friend' }, h('h2', {}, '친구 추가'), tiles, photo, byId, card, more), { label: '친구 추가' });
+  const m = openModal(h('section', { class: 'sheet talk-ask add-friend' }, h('h2', {}, '친구 추가'), tiles, photo, byId, card, actBtn('직함과 기술로 사람 찾기', 'btn--ghost btn--block', async () => { const x = await import('../pages/career.ts'); m.close(); x.findPeople(c); }), more), { label: '친구 추가' });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) (byId.querySelector('button') as HTMLButtonElement | null)?.click(); });
   if (preset) void lookUp(preset).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err'));
 }

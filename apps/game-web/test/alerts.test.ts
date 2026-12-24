@@ -23,3 +23,10 @@ test('알림: 내 스토리 댓글, 1촌 신청, 안 읽은 대화만 모으고 
   const got = collect(c, NOW).map((a) => `${a.kind}:${a.text}`).sort();
   assert.deepEqual(got, ['chon:1촌 해요', 'comment:멋져요', 'msg:새 메시지 2개']);
 });
+
+test('알림: 내 글의 좋아요는 글마다 한 사람에 한 줄, 내가 누른 것과 없는 글은 뺀다', () => {
+  const rooms: Rooms = new Map(), post = { ...msg(ME, '오늘 구운 빵'), event_id: '$post' }, clap = (who: string, id: string, at: number) => ({ ...ev('com.kkakkabatalk.clap', who, { 'com.kkakkabatalk.clap': { post: id, n: 1 } }), origin_server_ts: NOW - at });
+  applySync(rooms, { next_batch: 's', rooms: { join: { '!story:t': { timeline: { events: [create(ME, { 'com.kkakkabatalk.kind': 'story' }), member(ME), member(A), post, clap(A, '$post', 500), clap(A, '$post', 300), clap(ME, '$post', 200), clap(A, '$gone', 100)] } } } } } as unknown as SyncRes);
+  const got = collect({ session: { userId: ME }, rooms } as unknown as MatrixClient, NOW);
+  assert.deepEqual(got.map((a) => [a.kind, a.text, a.ts, a.href]), [['like', '오늘 구운 빵', NOW - 300, '#/story/!story%3At/%24post']]);
+});

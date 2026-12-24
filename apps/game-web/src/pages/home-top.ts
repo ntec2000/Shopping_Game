@@ -80,7 +80,7 @@ export const ENJOY: [string, string, string, string][] = [ // 주소, 3D 그림(
 ];
 /** 톡 앱의 쇼핑 탭에서는 쇼핑 먼저. 게임·운세는 다른 탭에 있다 */
 const SHOP: typeof ENJOY = [
-  ['#/stores', '🏪', '매장', '둘러보기'], ['#/nearby', '📍', '동네', '가까운 곳'], ['#/live', '🔨', '경매', '실시간'], ['#/haggle', '💬', '흥정', '가격 깎기'], ['#/exchange', '🎟️', '할인권', '포인트로'],
+  ['#/stores', '🏪', '매장', '둘러보기'], ['#/nearby', '📍', '동네', '가까운 곳'], ['#/live', '🔨', '경매', '실시간'], ['#/haggle', '💬', '흥정', '가격 깎기'], ['#/exchange', '🎟️', '포인트', '앱으로 보내기'],
   ['#/orders', '🧾', '내 주문', '픽업 예약'], ['#/favorites', '❤️', '찜', '단골 소식'], ['#/wallet', '👛', '쿠폰 지갑', 'QR'], ['#/prize', '🎁', '경품 응모', '매장 룰렛'], ['#/menu', 'all', '전체', '메뉴 전체'],
 ];
 function tiles(list = ENJOY, label = '오늘의 즐길거리'): HTMLElement {

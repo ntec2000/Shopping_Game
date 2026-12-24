@@ -4,18 +4,18 @@ import { featureOn } from '../ui/features.ts';
 import { h, raw, set, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
-import { COVER, daily, postStats, readCover } from '../talk/app/cover.ts';
+import { COVER, INTRO_MAX, daily, postStats, readCover } from '../talk/app/cover.ts';
 import { dialog, events, field, href, photoInput, uploadPhotos } from './club.ts';
 
 export function editCover(c: MatrixClient, r: Room) {
   const cv = readCover(stateOf(r, COVER)), file = photoInput(); file.multiple = false;
   const pos = h('input', { type: 'range', min: 0, max: 100, value: cv.pos, 'aria-label': '사진 위치 (위·아래)' }) as HTMLInputElement;
   const ink = h('select', { class: 'inp', 'aria-label': '글자 색' }, h('option', { value: 'dark' }, '검은 글자'), h('option', { value: 'light' }, '흰 글자 (어두운 사진에)')); ink.value = cv.ink;
-  const intro = field('소개 (200자)', 200, true), fieldIn = field('분야 (예: 요리, 여행)', 20), clear = h('input', { type: 'checkbox' });
+  const intro = field('소개 (2,000자)', INTRO_MAX, true), fieldIn = field('분야 (예: 요리, 여행)', 20), clear = h('input', { type: 'checkbox' });
   intro.value = cv.intro; fieldIn.value = cv.field;
   dialog('커버 꾸미기', [h('label', {}, '배경 사진', file), cv.img ? h('label', { class: 'ml-check' }, clear, '배경 사진 빼기') : h('span', {}), h('label', {}, '사진 위치', pos), ink, intro, fieldIn], async () => {
     const [img] = file.files?.length ? await uploadPhotos(c, r, file) : [clear.checked ? '' : cv.img];
-    await c.setState(r.id, COVER, { img: img ?? '', pos: Number(pos.value), ink: ink.value, intro: intro.value.trim().slice(0, 200), field: fieldIn.value.trim().slice(0, 20) });
+    await c.setState(r.id, COVER, { img: img ?? '', pos: Number(pos.value), ink: ink.value, intro: intro.value.trim().slice(0, INTRO_MAX), field: fieldIn.value.trim().slice(0, 20) });
   }, '저장');
 }
 

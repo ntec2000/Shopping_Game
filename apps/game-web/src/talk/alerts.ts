@@ -1,12 +1,13 @@
 /**
- * 알림 센터: 댓글·1촌 신청·방명록·문의·메시지를 기기에서 모은다(서버에 보내거나 모으지 않는다).
+ * 알림 센터: 댓글·좋아요·1촌 신청·방명록·문의·메시지를 기기에서 모은다(서버에 보내거나 모으지 않는다).
  * 읽은 시각, 지운 알림, 끈 종류는 이 기기에만 둔다(localStorage kkb-alerts).
  */
 import { h, raw, set, tr, locale } from '../ui/dom.ts';
+import { CLAP } from './app/blog.ts';
 import { kindOf, stateOf, isChat, type MatrixClient, type Room } from './matrix.ts';
 const roomHref = (id: string) => `#/talk/r/${encodeURIComponent(id)}`; // session.ts와 같은 주소(시험에서 화면 꾸밈을 불러오지 않게 따로 둔다)
 
-export const KINDS = { comment: '댓글', chon: '1촌 신청', guest: '방명록', ask: '문의', msg: '메시지' } as const;
+export const KINDS = { comment: '댓글', like: '좋아요', chon: '1촌 신청', guest: '방명록', ask: '문의', msg: '메시지' } as const;
 export type Kind = keyof typeof KINDS;
 export interface Alert { id: string; kind: Kind; who: string; text: string; ts: number; href: string; uid?: string }
 interface Kept { seen: number; gone: string[]; off: Kind[] }
@@ -26,6 +27,12 @@ export function collect(c: MatrixClient, now = Date.now()): Alert[] {
     const kind: Kind | null = guestRooms.has(r.id) ? 'guest' : story(r) && owner(r) === me ? 'comment' : kindOf(r) === 'shop' && owner(r) === me ? 'ask' : isChat(r) && r.unread > 0 ? 'msg' : null;
     if (!kind) continue;
     if (kind === 'msg') { const last = r.msgs.at(-1); if (last && last.sender !== me) out.push({ id: `msg:${r.id}:${last.id}`, kind, who: nameIn(r, last.sender), uid: last.sender, text: tr('새 메시지 {0}개').replace('{0}', String(r.unread)), ts: last.ts, href: roomHref(r.id) }); continue; }
+    if (kind === 'comment') { // 좋아요는 여러 번 누를 수 있어 글마다 한 사람에 한 줄, 마지막 것만
+      const last = new Map<string, Alert>();
+      for (const e of r.extra) { const post = (e.content[CLAP] as { post?: unknown } | undefined)?.post; if (typeof post !== 'string' || e.redacted || e.sender === me || e.origin_server_ts < since) continue;
+        const m = r.msgs.find((x) => x.id === post); if (m && !m.deleted) last.set(`${post}|${e.sender}`, { id: `like:${e.event_id}`, kind: 'like', who: nameIn(r, e.sender), uid: e.sender, text: m.body.slice(0, 80) || tr('내 글'), ts: e.origin_server_ts, href: `#/story/${encodeURIComponent(r.id)}/${encodeURIComponent(post)}` }); }
+      out.push(...last.values());
+    }
     for (const m of r.msgs) if (m.sender !== me && m.ts >= since && !m.deleted) out.push({ id: `${kind}:${r.id}:${m.id}`, kind, who: nameIn(r, m.sender), uid: m.sender, text: m.body.slice(0, 80), ts: m.ts, href: kind === 'ask' ? roomHref(r.id) : kind === 'guest' ? `#/board/${encodeURIComponent(r.id)}` : `#/story/${encodeURIComponent(r.id)}` });
   }
   return out.filter((a) => !kept.gone.includes(a.id) && !kept.off.includes(a.kind)).sort((a, b) => b.ts - a.ts).slice(0, 200);
@@ -51,7 +58,7 @@ export function alertsView(c: MatrixClient, ad: (n: number) => HTMLElement, face
     });
     const offs = h('details', { class: 'al-set' }, h('summary', {}, '종류별 알림 설정'), ...(Object.keys(KINDS) as Kind[]).map((k) => { const cb = h('input', { type: 'checkbox', checked: !kept.off.includes(k), onchange: () => { const x = load(); x.off = cb.checked ? x.off.filter((y) => y !== k) : [...x.off, k]; save(x); draw(); } }) as HTMLInputElement; return h('label', {}, cb, KINDS[k]); }));
     set(box, h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '알림 종류' }, chip('', '모두'), ...(Object.keys(KINDS) as Kind[]).map((k) => chip(k, KINDS[k]))),
-      rows.length ? h('ul', { class: 'al-list' }, ...rows) : h('div', { class: 'al-empty' }, h('b', {}, '새 알림이 없어요.'), h('p', {}, pick ? tr('다른 종류를 눌러 보세요.') : tr('댓글, 1촌 신청, 방명록, 문의, 메시지가 오면 여기에 모여요.'))), offs);
+      rows.length ? h('ul', { class: 'al-list' }, ...rows) : h('div', { class: 'al-empty' }, h('b', {}, '새 알림이 없어요.'), h('p', {}, pick ? tr('다른 종류를 눌러 보세요.') : tr('댓글, 좋아요, 1촌 신청, 방명록, 문의, 메시지가 오면 여기에 모여요.'))), offs);
     const k = load(); k.seen = Math.max(k.seen, ...all.map((a) => a.ts), 0); save(k); // 본 것으로
   };
   draw(); return box;

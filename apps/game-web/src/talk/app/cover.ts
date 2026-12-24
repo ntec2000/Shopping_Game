@@ -5,11 +5,11 @@ import { ARTICLE, CLAP, claps } from './blog.ts';
 const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const str = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : '';
 const commentsOf = (evs: readonly TEvent[], id: string) => evs.filter((x) => !x.redacted && x.type === 'm.room.message' && relOf(x).rel_type === 'm.thread' && relOf(x).event_id === id && typeof x.content.body === 'string');
-export const COVER = 'com.kkakkabatalk.cover';
+export const COVER = 'com.kkakkabatalk.cover', INTRO_MAX = 2000;
 export interface Cover { img: string; pos: number; ink: 'dark' | 'light'; intro: string; field: string }
 export function readCover(v: unknown): Cover {
   const o = record(v), img = str(o.img, 300), pos = Number(o.pos);
-  return { img: /^mxc:\/\/[\w.-]+\/[\w-]+$/.test(img) ? img : '', pos: Number.isFinite(pos) ? Math.min(100, Math.max(0, Math.round(pos))) : 50, ink: o.ink === 'light' ? 'light' : 'dark', intro: str(o.intro, 200), field: str(o.field, 20) };
+  return { img: /^mxc:\/\/[\w.-]+\/[\w-]+$/.test(img) ? img : '', pos: Number.isFinite(pos) ? Math.min(100, Math.max(0, Math.round(pos))) : 50, ink: o.ink === 'light' ? 'light' : 'dark', intro: str(o.intro, INTRO_MAX), field: str(o.field, 20) };
 }
 /** 글마다 받은 좋아요·댓글. 댓글 달린 글(답글)은 빼고 글만 */
 export function postStats(evs: readonly TEvent[]) {

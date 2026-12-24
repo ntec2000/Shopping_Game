@@ -18,7 +18,7 @@ import type { Shot, Stage } from './avatar3d/stage.ts';
 const STEPS = ['인물', '얼굴형', '머리', '눈썹', '눈매', '속눈썹', '코', '입', '광대와 턱', '귀', '피부와 점', '안경', '장신구', '옷', '모자', '바탕'] as const;
 /** 위 탭과 그 아래 세부 메뉴 */
 const GROUPS: Record<'3D' | '2D' | '실사', readonly (readonly [string, readonly string[]])[]> = {
-  '3D': [['스타일', ['인물', '옷', '바지와 신발', '모자', '안경', '귀걸이', '바탕']], ['머리', ['머리']], ['화장', ['입술', '볼', '수염']], ['얼굴', ['바탕 얼굴', '피부색', '얼굴형', '눈', '눈썹', '코와 입']], ['몸', ['표정', '몸짓']], ['옷장', ['옷장']]],
+  '3D': [['스타일', ['인물', '옷', '바지와 신발', '모자', '안경', '귀걸이', '바탕']], ['머리', ['머리']], ['화장', ['입술', '볼', '수염']], ['얼굴', ['바탕 얼굴', '피부색', '얼굴형', '눈', '눈썹', '코와 입']], ['몸', ['체형', '표정', '몸짓']], ['옷장', ['옷장']]],
   '2D': [['스타일', ['인물', '옷', '모자', '안경', '귀걸이', '바탕']], ['머리', ['머리']], ['얼굴', ['피부색', '눈매', '눈썹', '코', '입']], ['옷장', ['옷장']]],
   실사: [['스타일', ['인물', '옷', '모자', '안경', '장신구', '바탕']], ['머리', ['머리']], ['화장', ['속눈썹']], ['얼굴', ['얼굴형', '피부와 점', '눈썹', '눈매', '코', '입', '광대와 턱', '귀']], ['옷장', ['옷장']]],
 };
@@ -28,7 +28,7 @@ type Kind = '3D' | '2D' | '실사';
 type Tab = string;
 /** 전신일 때 온몸을 보여 주는 단계. 나머지는 고르는 곳이 잘 보이게 얼굴 쪽을 크게 */
 const WHOLE: readonly Tab[] = ['인물', '옷', '바지와 신발', '몸짓', '바탕', '옷장'];
-const SHOT: Partial<Record<Tab, Shot>> = { ...Object.fromEntries(['표정', '안경', '귀걸이', '입술', '볼', '수염', '바탕 얼굴', '피부색', '얼굴형', '눈', '눈썹', '코와 입'].map((k) => [k, 'face' as const])), 옷: 'act', 몸짓: 'act' };
+const SHOT: Partial<Record<Tab, Shot>> = { ...Object.fromEntries(['표정', '안경', '귀걸이', '입술', '볼', '수염', '바탕 얼굴', '피부색', '얼굴형', '눈', '눈썹', '코와 입'].map((k) => [k, 'face' as const])), 옷: 'act', 몸짓: 'act', 체형: 'full' };
 const BARS: readonly [string, readonly [Shape, string][]][] = [
   ['얼굴형', [['faceW', '얼굴 너비'], ['jaw', '턱 너비'], ['chin', '턱 길이'], ['cheek', '볼살']]], ['눈', [['eyeW', '눈 너비'], ['eyeH', '눈 높이'], ['gap', '눈 사이'], ['tilt', '눈꼬리']]],
   ['눈썹', [['browY', '눈썹 높이'], ['browTilt', '눈썹 기울기']]], ['코와 입', [['noseW', '코 너비'], ['noseH', '코 길이'], ['mouthW', '입 너비'], ['mouthY', '입 높이']]],
@@ -80,7 +80,7 @@ export function openAvatarStudio(done: Done, minor = false) {
   const dice = h('button', { class: 'av__ic', type: 'button', 'aria-label': '무작위로 섞기', onclick: () => { change(() => {
     if (me.photo) { const same = MIXES.filter((x) => x.man === me.mix.man), x = { ...rnd(same), size: {}, moles: [], freckle: false }; for (const [k] of PIECES) x[k] = rnd(same)[k]; for (const k of ['hair', 'hairC', 'top', 'glasses', 'back'] as const) x[k] = rnd(same)[k]; const { tone, full, size: { tall, build } } = me.mix; me.mix = { ...x, tone, full, hat: 0, body: full ? Math.floor(Math.random() * PHOTO_BODY[x.man ? 'm' : 'w'].length) : bodyOf(x.top, x.man), ring: x.man ? 0 : Math.floor(Math.random() * PHOTO_EAR.length), size: { ...(tall && { tall }), ...(build && { build }) } }; if (full) me.mix.top = topOf(me.mix.body) ?? x.top; }
     else if (me.flat) { const a = rnd(PEOPLE2.filter((p) => p.man === me.p.man)), b = rnd(PEOPLE2.filter((p) => p.man === me.p.man)); me.p = { ...a, hair: b.hair, color: b.color, back: b.back, wear: rnd(WEAR2), cloth: b.cloth }; }
-    else { const same = SAMPLES.filter((s) => s.man === me.a.man), a = rnd(same), b = rnd(same), c = rnd(same); me.a = { ...a, hair: b.hair, hairC: b.hairC, top: c.top, topA: c.topA, topB: c.topB, inner: c.inner, innerC: c.innerC, glasses: b.glasses, hat: c.hat, hatC: c.hatC, mood: b.mood, back: c.back }; }
+    else { const same = SAMPLES.filter((s) => s.man === me.a.man), a = rnd(same), b = rnd(same), c = rnd(same); me.a = { ...a, hair: b.hair, hairC: b.hairC, top: c.top, topA: c.topA, topB: c.topB, inner: c.inner, innerC: c.innerC, glasses: b.glasses, hat: c.hat, hatC: c.hatC, mood: b.mood, back: c.back, body: me.a.body }; }
   }); draw(); } }, icDice());
 
   // ── 고르기 칸
@@ -115,6 +115,7 @@ export function openAvatarStudio(done: Done, minor = false) {
     '바탕 얼굴': () => [radios(PIC, '바탕 얼굴', BASES.map(([man, base], i) => ({ v: i, name: `${tr('바탕 얼굴')} ${i + 1}`, art: cell(PICK.base + i) })), () => BASES.findIndex(([man, base]) => man === me.a.man && (man || base === me.a.base)), (i) => { const [man, base] = BASES[i]!; men = man; me.a = { ...me.a, man, base, ...(man !== me.a.man && { hair: man ? 'dandy' : 'straight', lipAmount: man ? .2 : .6, blush: man ? .2 : .45, stubble: 0 }) }; })],
     피부색: () => [guide === 0 && who(me.a.man, (man) => { if (man === me.a.man) return; men = man; change(() => { me.a = { ...safe({ a: SAMPLES.find((s) => s.man === man)! }).a, skin: me.a.skin }; }); draw(); }), dyes('피부색', SKIN.map((s) => s[0]), () => me.a.skin, (i) => { me.a.skin = i; }, 'av__dyes av__dyes--all')],
     얼굴형: () => bars('얼굴형'), 눈: () => [dyes('눈동자', EYE.map((e) => e[0]), () => me.a.eye, (i) => { me.a.eye = i; }), ...bars('눈')], 눈썹: () => bars('눈썹'), '코와 입': () => bars('코와 입'),
+    체형: () => ([['tall', '키'], ['leg', '다리 길이'], ['build', '몸집'], ['wide', '어깨 너비'], ['waist', '허리 너비']] as const).map(([k, label]) => bar(label, -1, 1, () => me.a.body[k] ?? 0, (v) => { me.a.body = { ...me.a.body, [k]: v }; })),
     표정: () => [radios(NAMED, '표정', (Object.keys(MOODS) as MoodKey[]).map((v, i) => ({ v, name: MOODS[v][0], art: cell(PICK.mood + i), text: true })), () => me.a.mood, (v) => { me.a.mood = v; motion = 'calm'; })],
     몸짓: () => [radios(NAMED, '몸짓', MOTION_KEYS.map((v, i) => ({ v, name: MOTIONS[v][0], art: cell(PICK.motion + i), text: true })), () => motion, (v) => { motion = v; t0 = performance.now(); })],
     옷장: () => closet(),
@@ -177,7 +178,7 @@ export function openAvatarStudio(done: Done, minor = false) {
   const open = (t: Tab) => { if (tab === t) return; tab = t; if (t !== '몸짓') motion = 'calm'; if (t === '바지와 신발') full3 = true; show(); panel.scrollTop = 0; };
   const show = () => {
     if (me.photo) guide = -1; const groups = GROUPS[now()], steps = me.flat ? GUIDE['2D'] : GUIDE['3D']; if (guide >= 0) tab = steps[guide]!; else if (!groups.some((g) => g[1].includes(tab))) tab = '인물';
-    if (still2()) motion = 'calm'; kinds.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === now()))); scope.hidden = me.flat && !me.photo; [...scope.children].forEach((b, i) => b.setAttribute('aria-pressed', String(full() === !!i))); photo.classList.toggle('is-low', tab === '옷' && !full()); flat.hidden = !still2() || me.photo; photo.hidden = !me.photo; if (st) st.renderer.domElement.hidden = still2(); wait.hidden = still2() || !!st?.avatar;
+    if (still2()) motion = 'calm'; kinds.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === now()))); scope.hidden = tab === '체형' || me.flat && !me.photo; [...scope.children].forEach((b, i) => b.setAttribute('aria-pressed', String(full() === !!i))); photo.classList.toggle('is-low', tab === '옷' && !full()); flat.hidden = !still2() || me.photo; photo.hidden = !me.photo; if (st) st.renderer.domElement.hidden = still2(); wait.hidden = still2() || !!st?.avatar;
     const mine = groups.find((g) => g[1].includes(tab))!, guiding = guide >= 0; tabs.hidden = guiding; subs.hidden = guiding || mine[1].length < 2; foot.hidden = !guiding; save.hidden = guiding;
     set(tabs, ...groups.map((g) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(g === mine), onclick: () => { if (g !== mine) open(g[1][0]!); } }, g[0]))); set(subs, ...mine[1].map((t) => h('button', { type: 'button', 'aria-pressed': String(t === tab), onclick: () => open(t) }, t)));
     set(intro, ...(guiding ? [h('h2', {}, tab === '머리' ? '머리 모양' : tab), guide ? null : h('p', {}, '몇 가지만 먼저 골라요. 나중에 모두 바꿀 수 있어요.')] : [])); intro.hidden = !guiding;

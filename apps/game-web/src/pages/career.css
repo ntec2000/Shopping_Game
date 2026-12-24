@@ -1,0 +1,14 @@
+html.kd .cr { border-block: 1px solid var(--line); }
+html.kd .cr > summary { display: flex; align-items: center; gap: var(--s2); min-height: 48px; font-weight: 700; cursor: pointer; list-style: none; } html.kd .cr > summary::-webkit-details-marker { display: none; }
+html.kd .cr > summary small { color: var(--ink-2); font-weight: 400; } html.kd .cr > summary::after { content: ''; width: 8px; height: 8px; margin: -4px 6px 0 auto; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg); } html.kd .cr[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+html.kd .cr section { padding-block: var(--s2) var(--s4); } html.kd .cr h3 { margin: 0 0 var(--s2); color: var(--ink-2); font-size: .875rem; } html.kd .cr ul { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+html.kd .cr li { display: grid; gap: 2px; overflow-wrap: anywhere; } html.kd .cr li small { color: var(--ink-2); }
+html.kd .cr-skills { display: flex; flex-wrap: wrap; gap: var(--s2); } html.kd .cr-skills button { min-height: 44px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+html.kd .cr > .btn { margin-bottom: var(--s4); }
+html.kd .ac-head { margin: 0; font-weight: 600; } html.kd .ac-long { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.cr-part, .cr-rows { display: grid; gap: 12px; } .cr-part h3 { margin: 8px 0 0; } .cr-row { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; } .cr-row .btn { justify-self: end; }
+.cr-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .cr-when label { min-width: 0; }
+html.kd .cr-found article { display: grid; gap: var(--s2); padding-block: var(--s4); border-top: 1px solid var(--line); }
+html.kd .cr-who { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; } html.kd .cr-who > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; } html.kd .cr-who small { color: var(--ink-2); }
+html.kd .cr-who i { margin-inline-start: 6px; padding: 1px 8px; border-radius: 10px; background: var(--surface-2); font-size: .75rem; font-style: normal; font-weight: 600; }
+html.kd .cr-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; } html.kd .cr-tags span { padding: 4px 10px; border-radius: 14px; background: var(--surface-2); font-size: .875rem; } html.kd .cr-do { display: flex; gap: var(--s2); }

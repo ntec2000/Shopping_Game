@@ -87,5 +87,5 @@ export async function checkQr(sids: readonly string[], code: string): Promise<st
 }
 /** 별점을 서버에도 남긴다. 한 주문에 한 번이고, 못 남겨도 가게 화면의 후기는 그대로다 */
 export async function rate(oid: string | undefined, stars: number, text: string) { if (oid && await on() && featureOn('shopreviews')) await api.raw('POST', url(oid, 'review'), { stars, text }).catch(() => {}); }
-/** 손님이 지운 후기의 별점을 서버에서도 지운다. 못 지우면 알려서 다시 누르게 한다 */
-export async function unrate(oid: string | undefined) { if (oid && await on() && featureOn('shopreviews')) await api.raw('POST', url(oid, 'review/remove'), {}).catch((e) => { if (!(e instanceof ApiFailure) || e.status !== 404) throw e; }); }
+/** 손님이 지운 후기의 별점을 서버에서도 지운다. 못 지우면 알려서 다시 누르게 한다. 404는 내 주문이 아니라는 뜻(쇼핑에 로그인하지 않았을 때) */
+export async function unrate(oid: string | undefined) { if (oid && await on() && featureOn('shopreviews')) await api.raw('POST', url(oid, 'review/remove'), {}).catch((e) => { throw e instanceof ApiFailure && (e.status === 404 || e.status === 401) ? kitError('wait', '쇼핑에 로그인한 뒤 다시 지워 주세요. 그래야 별점도 함께 지워져요.') : e; }); }

@@ -16,7 +16,7 @@ import { legalLinks } from '../market/widgets.ts';
 import { watchReminders } from './remind.ts';
 import { leaveShop, rememberTalk } from '../api/talk-shop.ts';
 import { isQuiet, readQuiet, readSet, W_QUIET, W_SET } from './work-data.ts';
-import { deviceLabel, LOGINS, readLogins } from './kit/secure.ts';
+import { browserId, deviceLabel, LOGINS, readLogins } from './kit/secure.ts';
 import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { askNicks, forgetNicks, keepPerson, nickOf } from './nick.ts';
@@ -102,8 +102,8 @@ function enter(s: Session) {
   kicked = false; begin(s); paint(); void noteLogin(client!).catch(() => {}); // 기록은 못 남겨도 로그인은 된다
 }
 async function noteLogin(c: MatrixClient) {
-  const old = await c.call<Record<string, unknown>>('GET', `/user/${encodeURIComponent(c.session.userId)}/account_data/${LOGINS}`).catch((e: unknown) => { if (e instanceof MatrixError && e.status === 404) return {}; throw e; });
-  await c.setAccount(LOGINS, { list: [{ at: Date.now(), on: deviceLabel(navigator.userAgent) }, ...readLogins(old)].slice(0, 10) });
+  const by = browserId(), old = await c.call<Record<string, unknown>>('GET', `/user/${encodeURIComponent(c.session.userId)}/account_data/${LOGINS}`).catch((e: unknown) => { if (e instanceof MatrixError && e.status === 404) return {}; throw e; });
+  await c.setAccount(LOGINS, { list: [{ at: Date.now(), on: deviceLabel(navigator.userAgent), ...(by && { by }) }, ...readLogins(old)].slice(0, 10) });
 }
 
 /** 비밀번호 없이 로그인한 뒤 다른 기기를 로그아웃시킨다(talk-api/one-device.php). 서버에 아직 없으면 null */
@@ -268,7 +268,7 @@ export const roomHref = (id: string) => `#/talk/r/${encodeURIComponent(id)}`;
 /** data URL(줄인 JPEG) → 올릴 파일 */
 export const jpegBlob = (url: string) => new Blob([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (x) => x.charCodeAt(0))], { type: 'image/jpeg' });
 /** 누르면 잠깐 잠기고, 실패하면 이유를 알려 주는 버튼 */
-export function actBtn(label: string, cls: string, fn: () => Promise<unknown>) {
+export function actBtn(label: string | Node, cls: string, fn: () => Promise<unknown>) {
   const b = h('button', { class: `btn ${cls}`, type: 'button' }, label);
   b.addEventListener('click', () => void withBusy(b, async () => { try { await fn(); } catch (e) { toast(message(e), 'err'); } }));
   return b;

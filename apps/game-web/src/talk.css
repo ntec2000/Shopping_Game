@@ -135,7 +135,8 @@ audio.talk-media { width: 260px; background: none; }
 .talk-down b { color: var(--lime-ink); }
 .talk-down b:empty { display: none; }
 .talk-pickbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0 max(10px, env(safe-area-inset-bottom)); }
-.talk-pickbar b { flex: 1 1 100%; }
+.talk-pickbar b { flex: 1 1 100%; } .talk-pickbar.is-del { flex-wrap: nowrap; } .talk-pickbar.is-del b { flex: 1; min-width: 0; } .talk-pickbar.is-del .btn { flex: none; min-width: 88px; } .talk-pickbar.is-del .btn:not(.talk-pickdel, :last-child) { display: none; } .talk-pickbar.is-del .talk-pickdel { border: 0; background: var(--lime); color: var(--on-lime); }
+.talk-item > span:has(> small) { display: grid; gap: 2px; text-align: start; } .talk-item > span > small { color: var(--ink-2); font-weight: 400; }
 .talk-pickbar .btn { flex: 1; min-width: 0; min-height: 44px; }
 .talk-pickone { display: grid; place-items: center; width: 44px; height: 32px; cursor: pointer; }
 .talk-pickone input { width: 22px; height: 22px; accent-color: var(--lime-ink); }
@@ -406,16 +407,6 @@ html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap;
 .line-ad__tag { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--line); color: var(--ink); font-size: 11px; font-weight: 600; }
 .line-ad__t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .line-ad__go { flex: none; font-weight: 700; color: var(--ink); }
-.line-ad__page { text-align: center; }
-.line-ad__page .line-ad__tag { display: inline-block; margin-bottom: 8px; }
-.line-ad__img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin: 8px 0; }
-.line-ad__timer { position: relative; width: 96px; height: 96px; margin: 16px auto 8px; }
-.line-ad__ring { width: 100%; height: 100%; transform: rotate(-90deg); }
-.line-ad__ring circle { fill: none; stroke-width: 6; }
-.line-ad__bg { stroke: var(--line); } .line-ad__fg { stroke: var(--ink); stroke-linecap: round; }
-.line-ad__sec { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.line-ad__st { min-height: 3em; }
-.line-ad__page .btn { margin-top: 8px; }
 .set-sw { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; } .set-sw > span { flex: 1; display: grid; gap: 2px; } .set-sw small { color: var(--ink-2, var(--ink)); }
 .talk-log li.line-ad { align-self: flex-end; max-width: 100%; display: flex; }
 .talk-log li.line-ad.is-you { align-self: flex-start; justify-content: flex-start; margin-left: 44px; }

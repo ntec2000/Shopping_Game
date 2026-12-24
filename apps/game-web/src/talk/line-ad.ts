@@ -6,9 +6,9 @@
 import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { h, set, toast, tr } from '../ui/dom.ts';
+import { promoOf, type LineAd } from './app/promo.ts';
 import { openModal } from '../ui/modal.ts';
 
-interface LineAd { id: string; title: string; body: string; img: string; href: string }
 interface Live { ads: LineAd[]; waitMs?: number; got?: string[]; left?: number; points?: number }
 
 const OFF = 'kkb-lineads-off';
@@ -30,31 +30,27 @@ export function lineAdRow(msgId: string, mine = true): HTMLElement | null {
   if (!live.ads.length) return null;
   const had = rows.get(msgId); if (had) return had;
   let n = 0; for (const ch of msgId) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
-  const ad = live.ads[n % live.ads.length]!, got = live.got?.includes(ad.id), full = live.left === 0;
+  const ad = live.ads[n % live.ads.length]!, got = live.got?.includes(ad.id), full = live.left === 0, promo = promoOf(ad, n >>> 8);
   const el = h('li', { class: mine ? 'line-ad' : 'line-ad is-you', 'data-ad': ad.id },
-    h('button', { type: 'button', class: 'line-ad__b', onclick: () => openLineAd(ad) },
-      h('small', { class: 'line-ad__tag' }, '광고'), h('span', { class: 'line-ad__t' }, ad.title, ad.body ? ` · ${ad.body}` : ''),
+    h('button', { type: 'button', class: 'line-ad__b', onclick: () => void openLineAd(ad, promo?.[0]) },
+      h('small', { class: 'line-ad__tag' }, '광고'), h('span', { class: 'line-ad__t' }, ...(promo ? [promo[1], ' · ', h('span', {}, promo[2])] : [ad.title, ad.body ? ` · ${ad.body}` : ''])),
       h('b', { class: 'line-ad__go' }, got ? tr('오늘 받았어요') : full ? tr('오늘 횟수를 다 썼어요') : tr('보고 포인트 받기'))));
   rows.set(msgId, el); return el;
 }
 
-/** 광고 페이지: 10초 원형 타이머(화면을 벗어나면 멈춤) → 서버 확인 → 받았을 때만 '포인트가 적립됐어요' */
-export function openLineAd(ad: LineAd) {
+/** 광고 페이지: 왼쪽 위 작은 10초 타이머(화면을 벗어나면 멈춤) → 서버 확인 → 받았을 때만 '포인트가 적립됐어요' */
+export async function openLineAd(ad: LineAd, promo?: 'guest' | 'owner' | 'partner') {
+  const { adView, PAGES } = await import('./ad-pages.ts');
   const wait = live?.waitMs ?? 10_000, got = live?.got?.includes(ad.id), full = live?.left === 0;
-  const R = 26, L = 2 * Math.PI * R, NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 64 64'); svg.setAttribute('class', 'line-ad__ring'); svg.setAttribute('aria-hidden', 'true');
-  const ring = (cls: string) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '32'); c.setAttribute('cy', '32'); c.setAttribute('r', String(R)); c.setAttribute('class', cls); svg.append(c); return c; };
-  ring('line-ad__bg'); const bar = ring('line-ad__fg'); bar.style.strokeDasharray = String(L); bar.style.strokeDashoffset = String(L);
-  const sec = h('b', { class: 'line-ad__sec' }, String(Math.ceil(wait / 1000))), status = h('p', { class: 'line-ad__st', role: 'status' }, got ? tr('오늘은 이 광고 포인트를 이미 받았어요.') : full ? tr('오늘 받을 수 있는 광고 포인트를 다 받았어요.') : tr('{0}초 동안 보면 포인트가 쌓여요.').replace('{0}', String(Math.ceil(wait / 1000))));
-  const link = ad.href ? (ad.href.startsWith('https://')
-    ? h('a', { class: 'btn btn--line btn--block', href: ad.href, target: '_blank', rel: 'noopener noreferrer' }, tr('자세히 보기'))
-    : h('a', { class: 'btn btn--line btn--block', href: ad.href, onclick: () => m.close() }, tr('자세히 보기'))) : null;
-  const close = h('button', { type: 'button', class: 'btn btn--block', onclick: () => m.close() }, '닫기');
-  const body = h('section', { class: 'sheet line-ad__page' }, h('small', { class: 'line-ad__tag' }, '광고'), h('h2', {}, ad.title),
-    ad.img ? h('img', { class: 'line-ad__img', src: ad.img, alt: '' }) : null, ad.body ? h('p', {}, ad.body) : null,
-    h('div', { class: 'line-ad__timer' }, svg, sec), status, link, close);
+  const R = 18, L = 2 * Math.PI * R, NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('aria-hidden', 'true');
+  const ring = () => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '20'); c.setAttribute('cy', '20'); c.setAttribute('r', String(R)); svg.append(c); return c; };
+  ring(); const bar = ring(); bar.style.strokeDasharray = String(L); bar.style.strokeDashoffset = String(L);
+  const sec = h('span', {}, String(Math.ceil(wait / 1000))), status = h('p', { class: 'adp-now', role: 'status' }, got ? tr('오늘은 이 광고 포인트를 이미 받았어요.') : full ? tr('오늘 받을 수 있는 광고 포인트를 다 받았어요.') : tr('{0}초 동안 보면 포인트가 쌓여요.').replace('{0}', String(Math.ceil(wait / 1000))));
+  const timer = h('div', { class: 'adp-timer', role: 'timer', 'aria-label': tr('남은 시간') }, sec); timer.prepend(svg);
+  const page = promo ? PAGES[promo] : { img: ad.img, head: [ad.title], lead: ad.body, cta: ['자세히 보기', ad.href] as [string, string], fine: '' };
   let spent = 0, last = performance.now(), raf = 0, done = got || full;
-  const m = openModal(body, { label: tr('광고'), onClose: () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); } });
+  openModal(adView(page, timer, status, !!promo), { label: tr('광고'), onClose: () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); } });
   const vis = () => { last = performance.now(); }; // 다른 화면에 있던 시간은 세지 않는다
   document.addEventListener('visibilitychange', vis);
   const finish = async () => {
@@ -68,9 +64,9 @@ export function openLineAd(ad: LineAd) {
   const tick = (t: number) => {
     if (!document.hidden) spent += Math.min(t - last, 250); last = t;
     const p = Math.min(1, spent / wait); bar.style.strokeDashoffset = String(L * (1 - p)); sec.textContent = String(Math.max(0, Math.ceil((wait - spent) / 1000)));
-    if (p < 1) raf = requestAnimationFrame(tick); else void finish();
+    if (p < 1) raf = requestAnimationFrame(tick); else { sec.textContent = '✓'; void finish(); }
   };
-  if (done) { bar.style.strokeDashoffset = '0'; sec.textContent = '0'; return; }
+  if (done) { bar.style.strokeDashoffset = '0'; sec.textContent = '✓'; return; }
   void api.raw('POST', '/v1/ads/view', { id: ad.id }).then(() => { last = performance.now(); raf = requestAnimationFrame(tick); },
     (e) => set(status, e instanceof Error ? e.message : tr('지금은 광고를 열지 못했어요.')));
 }
