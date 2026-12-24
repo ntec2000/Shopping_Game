@@ -13,12 +13,15 @@ export interface ViewHooks { name: (user: string) => string; face: (user: string
 /** 스토리를 화면 가득 한 장씩 보여 준다. 끝나면 다음 친구로 넘어가고, 누르고 있으면 멈춘다 */
 export function openStories(c: MatrixClient, list: readonly Ring[], first: number, o: ViewHooks) {
   const me = c.session.userId, seen = readSeen(c.account.get(SEEN), Date.now()), pics = new Map<string, Promise<string>>();
-  let who = first, at = startAt(list[first]!, seen), hold = false, ready = false, left = STAY, tick = 0, changed = false, turn = 0;
+  let who = first, at = startAt(list[first]!, seen), hold = false, ready = false, left = STAY, tick = 0, long = STAY, changed = false, turn = 0;
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches; // 움직임을 줄인 사람에게는 저절로 넘기지 않는다
   const bars = h('div', { class: 'sv-bars', 'aria-hidden': 'true' }), head = h('div', { class: 'sv-who' }), stage = h('div', { class: 'sv-stage', 'aria-live': 'polite' }), foot = h('div', { class: 'sv-foot' });
   const btn = (label: string, cls: string, run: () => void, ...kids: (Node | string)[]) => h('button', { type: 'button', class: cls, 'aria-label': label, onclick: run }, ...kids);
+  let clip: HTMLVideoElement | null = null, clipUrl = '';
+  const play = () => { if (!clip) return; if (paused || hold || document.hidden) clip.pause(); else if (clip.paused) void clip.play().catch(() => { clip!.muted = true; void clip!.play().catch(() => {}); }); };
+  const dropClip = () => { clip?.pause(); clip = null; if (clipUrl) URL.revokeObjectURL(clipUrl); clipUrl = ''; };
   const stop = btn('멈추기', 'sv-btn', () => { paused = !paused; sync(); });
-  const sync = () => { stop.replaceChildren(paused ? icPlay() : icPause()); stop.setAttribute('aria-label', tr(paused ? '이어 보기' : '멈추기')); };
+  const sync = () => { stop.replaceChildren(paused ? icPlay() : icPause()); stop.setAttribute('aria-label', tr(paused ? '이어 보기' : '멈추기')); play(); };
   const root = h('div', { class: 'sv' }, stage, btn('이전', 'sv-side sv-side--l', () => go(-1)), btn('다음', 'sv-side sv-side--r', () => go(1)), h('header', {}, bars, h('div', { class: 'sv-top' }, head, stop, btn('닫기', 'sv-btn', () => m.close(), icClose()))), foot);
   const pic = (url: string) => { let p = pics.get(url); if (!p) { p = c.image(url).then(dataUrl); pics.set(url, p); p.catch(() => pics.delete(url)); } return p; };
 
@@ -31,11 +34,16 @@ export function openStories(c: MatrixClient, list: readonly Ring[], first: numbe
   /** 옆으로 밀기: 다음·이전 친구 */
   function person(step: 1 | -1) { const n = who + step; if (n < 0) return; if (n >= list.length) { m.close(); return; } who = n; at = startAt(list[n]!, seen); show(); }
   function show() {
-    const r = list[who]!, s = r.slides[at]!, mine = r.owner === me, name = o.name(r.owner), n = ++turn; ready = false; left = STAY;
+    const r = list[who]!, s = r.slides[at]!, mine = r.owner === me, name = o.name(r.owner), n = ++turn; ready = false; left = long = STAY; dropClip();
     bars.replaceChildren(...r.slides.map((_, i) => h('i', { class: i < at ? 'is-done' : '' })));
     head.replaceChildren(avatar(name, o.face(r.owner), r.owner), h('b', {}, raw(name)), h('small', {}, time(s.item.ts)), o.closed(s.item.roomId) ? h('small', { class: 'sv-lock' }, '비밀') : '');
-    const text = [...s.item.text].slice(0, s.photo ? 160 : 400).join('') + ([...s.item.text].length > (s.photo ? 160 : 400) ? '…' : '');
-    if (s.photo) {
+    const media = s.photo ?? s.video, text = [...s.item.text].slice(0, media ? 160 : 400).join('') + ([...s.item.text].length > (media ? 160 : 400) ? '…' : '');
+    if (s.video) {
+      const f = s.video, v = h('video', { playsinline: true, 'aria-label': tr('{0}님의 스토리 영상').replace('{0}', name) }) as HTMLVideoElement; stage.className = 'sv-stage'; stage.replaceChildren(h('p', { class: 'sv-wait' }, '영상 불러오는 중'));
+      const fail = () => { if (n === turn) { stage.replaceChildren(h('p', { class: 'sv-wait' }, '영상을 불러오지 못했어요')); ready = true; } };
+      v.onloadeddata = () => { if (n !== turn) return; if (Number.isFinite(v.duration)) left = long = Math.min(60_000, Math.max(1000, v.duration * 1000)); stage.replaceChildren(v, text ? h('p', { class: 'sv-cap' }, raw(text)) : ''); ready = true; play(); };
+      v.onerror = fail; void c.media(f.url).then((b) => { if (n !== turn) return; clipUrl = URL.createObjectURL(new Blob([b], { type: f.type })); clip = v; v.src = clipUrl; }).catch(fail);
+    } else if (s.photo) {
       const img = h('img', { alt: tr('{0}님의 스토리 사진').replace('{0}', name) }); stage.className = 'sv-stage'; stage.replaceChildren(h('p', { class: 'sv-wait' }, '사진 불러오는 중'));
       void pic(s.photo).then(async (src) => { img.src = src; await img.decode(); if (n === turn) { stage.replaceChildren(img, text ? h('p', { class: 'sv-cap' }, raw(text)) : ''); ready = true; } })
         .catch(() => { if (n === turn) { stage.replaceChildren(h('p', { class: 'sv-wait' }, '사진을 불러오지 못했어요')); ready = true; } });
@@ -47,9 +55,9 @@ export function openStories(c: MatrixClient, list: readonly Ring[], first: numbe
     if (s.item.ts > (seen[r.owner] ?? 0)) { seen[r.owner] = s.item.ts; changed = true; }
   }
   const run = () => {
-    const now = performance.now(), gone = Math.min(now - tick, 250); tick = now;
+    const now = performance.now(), gone = Math.min(now - tick, 250); tick = now; if (clip && ready) play();
     if (ready && !paused && !hold && !document.hidden) left -= gone;
-    (bars.children[at] as HTMLElement | undefined)?.style.setProperty('--p', String(paused ? 1 : 1 - Math.max(0, left) / STAY));
+    (bars.children[at] as HTMLElement | undefined)?.style.setProperty('--p', String(paused ? 1 : 1 - Math.max(0, left) / long));
     if (left <= 0) go(1);
   };
   let downAt = 0, x0 = 0, y0 = 0, slid = false;
@@ -61,7 +69,7 @@ export function openStories(c: MatrixClient, list: readonly Ring[], first: numbe
   const key = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); };
   document.addEventListener('keydown', key);
   const m = openModal(root, { label: '스토리', onClose: () => {
-    clearInterval(timer); document.removeEventListener('keydown', key); turn++;
+    clearInterval(timer); document.removeEventListener('keydown', key); turn++; dropClip();
     if (changed) void c.setAccount(SEEN, { at: seen }).catch(() => {}).then(o.done); // 저장하지 못하면 다음에 새 글로 다시 보일 뿐이다
   } });
   m.box.parentElement!.classList.add('mdl--story', 'mdl--vv');

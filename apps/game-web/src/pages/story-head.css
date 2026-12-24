@@ -11,12 +11,12 @@ html.kd .ac-face { padding: 0; border: 0; border-radius: 50%; background: none; 
 html.kd .ac-face .talk-av { width: 88px; height: 88px; border-radius: 50%; font-size: 1.75rem; }
 html.kd .ac-face.is-new { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--lime), 0 0 0 7px var(--ink); }
 html.kd .ac-face.is-seen { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--ink) 22%, var(--surface)); }
-html.kd .ac-mood { position: relative; z-index: 1; max-width: 104px; margin: 0 0 -10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font-size: .8125rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+html.kd .ac-mood { position: relative; z-index: 1; max-width: 104px; margin: 0 0 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font-size: .8125rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 html.kd button.ac-mood { min-height: 44px; color: var(--ink-2); font-family: inherit; cursor: pointer; }
 html.kd .ac-mood[hidden] { display: none; }
 html.kd .ac-plus { position: absolute; right: -4px; bottom: -10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 html.kd .ac-plus svg { box-sizing: border-box; width: 28px; height: 28px; padding: 4px; border: 2px solid var(--surface); border-radius: 50%; background: var(--ink); color: var(--surface); }
-html.kd .ac-nums { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; gap: var(--s2); }
+html.kd .ac-nums { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; gap: var(--s2); max-width: 420px; }
 html.kd .ac-nums > * { display: grid; align-content: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; }
 html.kd .ac-nums b { font-size: 1.125rem; line-height: 1.2; } html.kd .ac-nums span { color: var(--ink-2); font-size: .8125rem; }
 html.kd .ac-nums button { cursor: pointer; }
