@@ -1,0 +1,44 @@
+/* 내 계정 화면의 머리 */
+html.kd .ac { display: grid; gap: var(--s3); padding: 0 0 var(--s2); }
+html.kd .ac-cover { height: 132px; border-radius: var(--r-sheet); background: var(--surface-2) center / cover no-repeat; }
+html.kd .ac-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; min-height: 48px; }
+html.kd .ac-top strong { font-size: 1.125rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.kd .ac-top .icon-btn { width: 44px; height: 44px; }
+html.kd .ac-who { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: end; gap: var(--s4); }
+html.kd .ac-who h2 { margin: 0 0 var(--s2); font-size: 1.0625rem; overflow-wrap: anywhere; }
+html.kd .ac-pic { position: relative; display: grid; justify-items: center; }
+html.kd .ac-face { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+html.kd .ac-face .talk-av { width: 88px; height: 88px; border-radius: 50%; font-size: 1.75rem; }
+html.kd .ac-face.is-new { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--lime), 0 0 0 7px var(--ink); }
+html.kd .ac-face.is-seen { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--ink) 22%, var(--surface)); }
+html.kd .ac-mood { position: relative; z-index: 1; max-width: 104px; margin: 0 0 -10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font-size: .8125rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+html.kd button.ac-mood { min-height: 44px; color: var(--ink-2); font-family: inherit; cursor: pointer; }
+html.kd .ac-mood[hidden] { display: none; }
+html.kd .ac-plus { position: absolute; right: -4px; bottom: -10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+html.kd .ac-plus svg { box-sizing: border-box; width: 28px; height: 28px; padding: 4px; border: 2px solid var(--surface); border-radius: 50%; background: var(--ink); color: var(--surface); }
+html.kd .ac-nums { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; gap: var(--s2); }
+html.kd .ac-nums > * { display: grid; align-content: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; }
+html.kd .ac-nums b { font-size: 1.125rem; line-height: 1.2; } html.kd .ac-nums span { color: var(--ink-2); font-size: .8125rem; }
+html.kd .ac-nums button { cursor: pointer; }
+html.kd .ac-bio { display: grid; justify-items: start; gap: var(--s1); }
+html.kd .ac-bio p { margin: 0; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; } html.kd .ac-field { color: var(--ink-2); font-size: .875rem; }
+html.kd .ac-add { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
+html.kd .ac-links { display: flex; flex-wrap: wrap; gap: 0 var(--s4); } html.kd .ac-links > span { display: contents; }
+html.kd .ac-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; } html.kd .ac-links svg { flex: none; width: 18px; height: 18px; }
+html.kd .ac-dash { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 60px; padding: var(--s2) var(--s4); border: 0; border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+html.kd .ac-dash span { display: grid; } html.kd .ac-dash small { color: var(--ink-2); } html.kd .ac-dash svg { flex: none; }
+html.kd .ac-acts { display: flex; gap: var(--s2); } html.kd .ac-acts > .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--s2); white-space: nowrap; }
+html.kd .ac-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+html.kd .ac-tabs button { display: grid; place-items: center; min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-3); cursor: pointer; } html.kd .ac-tabs button[aria-pressed=true] { border-bottom-color: var(--ink); color: var(--ink); }
+html.kd .ac-tabs + .bd-grid { gap: 2px; margin-top: 0; } html.kd .ac-tabs + .bd-grid button { border-radius: 0; }
+html.kd .ac-none { justify-items: center; text-align: center; }
+/* 묶음 목록 창 */
+html.kd .ac-menu section { display: grid; padding-bottom: var(--s2); } html.kd .ac-menu section + section { padding-top: var(--s3); border-top: 1px solid var(--line); } html.kd .ac-menu h3 { margin: 0; color: var(--ink-2); font-size: .875rem; }
+html.kd .ac-row { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; } html.kd button.ac-row { cursor: pointer; }
+html.kd .ac-row svg { flex: none; width: 22px; height: 22px; } html.kd .ac-row > span { flex: 1; } html.kd .ac-row > span:first-child { padding-inline-start: calc(22px + var(--s3)); }
+html.kd .ac-month { min-height: 84px; } html.kd .ac-month span { display: grid; } html.kd .ac-month small { color: var(--ink-2); } html.kd .ac-month :is(img, i) { flex: none; width: 68px; height: 68px; border-radius: 12px; object-fit: cover; background: var(--surface-2); }
+/* 프로필 편집 창 */
+.ac-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ac-pair button { display: grid; justify-items: center; gap: 8px; min-height: 104px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; } .ac-pair__ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--surface-2); }
+.ac-linkset, .ac-two { display: grid; gap: 8px; } .ac-two[hidden] { display: none; } .ac-linkset .ac-two { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.club .ac-flip { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; } .ac-flip span { display: grid; } .ac-flip small { color: var(--ink-2); } .ac-flip input { flex: none; }
+@media (max-width: 374px) { html.kd .ac-who { grid-template-columns: 96px minmax(0, 1fr); gap: var(--s3); } html.kd .ac-nums span { font-size: .75rem; } }

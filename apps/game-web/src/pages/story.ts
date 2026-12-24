@@ -17,7 +17,10 @@ import { FEELS, feels } from './post-count.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
-import { blogMenu, coverView } from './story-cover.ts';
+import { filesOf } from './post-tools.ts';
+import { accountHead, type HeadHooks } from './story-head.ts';
+import { hitWord, OPTS, readOpts, readSaved, readWords, SAVED, toggleSaved, WORDS } from '../talk/app/story-opts.ts';
+import { icChat, icFriends, icGear, icList, icon } from '../ui/icons.ts';
 import { richEditor, RICH, styled } from '../ui/rich.ts';
 import { upload as uploadVideo } from './shorts.ts';
 import { commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, photoGrid, pickMine, postCard, storyPhotos } from './post-card.ts';
@@ -80,6 +83,8 @@ function makeSecret(c: MatrixClient, post: (roomId: string) => Promise<unknown>)
 function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, title: string) {
   const me = c.session.userId, a = record(e.content[ARTICLE]), list: HTMLElement[] = [], add = (label: string, fn: () => Promise<unknown>) => list.push(action(label, async () => { menu.close(); await fn(); }));
   const pics = storyPhotos(e), msg = r.msgs.find((m) => m.id === e.event_id);
+  const kept = readSaved(c.account.get(SAVED)), had = kept.some((x) => x.e === e.event_id);
+  add(had ? '저장한 글에서 빼기' : '저장하기', async () => { await c.setAccount(SAVED, { list: toggleSaved(readSaved(c.account.get(SAVED)), { r: r.id, e: e.event_id }) }); toast(had ? '저장한 글에서 뺐어요.' : '저장했어요. 마이 스토리의 저장한 글에서 볼 수 있어요.'); });
   if (pics.length) add('사진 보드에 담기', async () => {
     const boards = boardsOf(c), name = field('보드 이름', 30); name.value = boards[0]?.name ?? '';
     dialog('사진 보드에 담기', [name, h('p', {}, '나만 보는 사진 모음이에요.')], async () => {
@@ -110,16 +115,20 @@ function storyMenu(c: MatrixClient, r: Room, e: TEvent, mine: Room | undefined, 
   const menu = openModal(h('div', { class: 'sheet pc-menu' }, ...list), { label: '글 메뉴' });
 }
 
+/** 24시간 스토리를 화면 가득 연다 */
+function viewStories(c: MatrixClient, rs: Ring[], i: number, write: () => void) {
+  const me = c.session.userId, home = (u: string) => c.rooms.get(rs.find((x) => x.owner === u)!.slides[0]!.item.roomId)!;
+  void import('../talk/story-view.ts').then((v) => v.openStories(c, rs, i, { name: (u) => u === me ? tr('내 스토리') : friendsOf(c).friends[u]?.name || nameOf(home(u), u), face: (u) => u === me ? c.me.avatar : home(u).members[u]?.avatar, write, href: (r, id) => href('story', r, id), closed: (r) => !isPublic(c.rooms.get(r)!), done: paint,
+    like: async (id, post) => { const r = c.rooms.get(id)!, f = feels(events(r), post, me); if (!f.mine) await feel(c, r, post, FEELS[0]![0]); } }), (e: unknown) => toast(message(e), 'err'));
+}
 /** 맨 위 스토리 줄: 내 스토리, 새 글이 있는 친구(연두 테), 다 본 친구(회색 테), 오늘 글이 없는 친구(테 없음, 프로필로) */
 function storyRow(c: MatrixClient, open: Room[], write: () => void) {
   const me = c.session.userId, off = new Set(blockedOf(c)), home = new Map<string, Room>(); for (const r of open) if (!off.has(owner(r)) && !home.has(owner(r))) home.set(owner(r), r);
   const now = Date.now(), all = rings(open.filter((r) => home.has(owner(r))).map((r) => ({ roomId: r.id, owner: owner(r), events: events(r) })), readSeen(c.account.get(SEEN), now), now), own = all.find((x) => x.owner === me), list = all.filter((x) => x.owner !== me);
   const name = (u: string) => u === me ? tr('내 스토리') : friendsOf(c).friends[u]?.name || nameOf(home.get(u)!, u), face = (u: string) => u === me ? c.me.avatar : home.get(u)?.members[u]?.avatar;
-  const view = (rs: Ring[], i: number) => void import('../talk/story-view.ts').then((v) => v.openStories(c, rs, i, { name, face, write, href: (r, id) => href('story', r, id), closed: (r) => !isPublic(c.rooms.get(r)!), done: paint,
-    like: async (id, post) => { const r = c.rooms.get(id)!, f = feels(events(r), post, me); if (!f.mine) await feel(c, r, post, FEELS[0]![0]); } }), (e: unknown) => toast(message(e), 'err'));
-  const one = (r: Ring, i: number) => h('button', { type: 'button', class: r.fresh ? 'is-new' : 'is-seen', 'aria-label': tr(r.fresh ? '{0}, 새 스토리 {1}개' : '{0}, 다 본 스토리').replace('{0}', name(r.owner)).replace('{1}', String(r.fresh)), onclick: () => view(list, i) }, avatar(name(r.owner), face(r.owner), r.owner), h('span', {}, raw(name(r.owner))));
+  const one = (r: Ring, i: number) => h('button', { type: 'button', class: r.fresh ? 'is-new' : 'is-seen', 'aria-label': tr(r.fresh ? '{0}, 새 스토리 {1}개' : '{0}, 다 본 스토리').replace('{0}', name(r.owner)).replace('{1}', String(r.fresh)), onclick: () => viewStories(c, list, i, write) }, avatar(name(r.owner), face(r.owner), r.owner), h('span', {}, raw(name(r.owner))));
   return h('nav', { class: 'bd-people', 'aria-label': '친구 스토리' },
-    h('button', { type: 'button', class: own ? 'is-seen' : 'is-add', 'aria-label': own ? '내 스토리 보기' : '내 스토리에 올리기', onclick: () => { if (own) view([own], 0); else write(); } }, avatar(c.me.name, c.me.avatar, me), own ? null : h('i', { 'aria-hidden': 'true' }, '+'), h('span', {}, '내 스토리')),
+    h('button', { type: 'button', class: own ? 'is-seen' : 'is-add', 'aria-label': own ? '내 스토리 보기' : '내 스토리에 올리기', onclick: () => { if (own) viewStories(c, [own], 0, write); else write(); } }, avatar(c.me.name, c.me.avatar, me), own ? null : h('i', { 'aria-hidden': 'true' }, '+'), h('span', {}, '내 스토리')),
     ...list.map(one), ...[...home].filter(([u]) => u !== me && !list.some((x) => x.owner === u)).map(([u, r]) => h('a', { href: href('story', r.id) }, avatar(name(u), face(u), u), h('span', {}, raw(name(u))))));
 }
 
@@ -130,18 +139,23 @@ async function joinFriends(c: MatrixClient) {
   const have = new Set([...c.rooms.values()].filter((r) => !r.invite && story(r) && isPublic(r)).map(owner));
   for (const f of friends(c).slice(0, 60)) { if (have.has(f) || tried.has(f)) continue; tried.add(f); await c.join(storyAlias(f)).catch(() => {}); }
 }
+const icGrid = icon('M4 4h16v16H4z', 'M4 9.3h16', 'M4 14.7h16', 'M9.3 4v16', 'M14.7 4v16'), icCards = icon('M5 4h14v7H5z', 'M5 14h14v6H5z');
 const scroller = () => document.querySelector<HTMLElement>('main.main') ?? document.documentElement; // 앱은 창이 아니라 main이 스크롤된다
 let feedView: 'all' | 'chon' | 'list' | 'ask' = 'all';
 /** 친구 탭의 '1촌 신청 N'에서: 피드를 받은 신청으로 연다 */
 export const showChonAsks = () => { feedView = 'ask'; };
-const tabOf = new Map<string, 'all' | 'text' | 'gallery'>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
-export function storyPage(id?: string, eventId?: string) {
-  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = false, limit = 20, tab = tabOf.get(id ?? '') ?? 'all', restored = !!eventId;
-  const key = id ?? '', more = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) (xs[0]!.target as HTMLButtonElement).click(); }, { rootMargin: '400px' }); // 끝까지 내리면 저절로 더
+const tabOf = new Map<string, 'all' | 'text' | 'gallery' | undefined>(), scrollOf = new Map<string, number>(); // 상세에서 뒤로 오면 보던 탭과 자리 그대로
+let shelf: '' | 'pins' | 'saved' = ''; // 내 계정 화면의 '저장한 글', '사진 보드'에서 이어 연다
+/** where 'me'는 내 계정 화면: 내 전체 공개 스토리를 찾아 연다 */
+export function storyPage(where?: string, eventId?: string) {
+  let moment: typeof import('../talk/moment-ui.ts') | undefined, disposed = false, banned = false, joining = false, tag = '', only: { title: string; items: string[] } | undefined, showPins = shelf === 'pins', showSaved = shelf === 'saved', limit = 20, tab = tabOf.get(where ?? ''), restored = !!eventId;
+  shelf = '';
+  const key = where ?? '', more = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) (xs[0]!.target as HTMLButtonElement).click(); }, { rootMargin: '400px' }); // 끝까지 내리면 저절로 더
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
   const page = talkPage('마이 스토리', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
-    const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), current = id ? rooms.filter((r) => r.id === id) : rooms;
+    const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), id = where === 'me' ? mine?.id : where, current = id ? rooms.filter((r) => r.id === id) : rooms;
+    if (where === 'me' && !mine) { root.append(h('section', { class: 'club-panel ac-none' }, avatar(c.me.name, c.me.avatar, me), h('h2', {}, raw(c.me.name)), h('p', {}, '사진과 글을 올리면 여기에 내 화면이 만들어져요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--primary'), action('프로필 편집', async () => (await import('../talk/profile-home.ts')).editHome(c)))); return [root]; }
     if (id && !current.length) { root.append(h('p', {}, '초대를 받지 않았거나 열 수 없는 스토리예요.'), link('마이 스토리', '#/story')); return [root]; }
     for (const r of current) if (r.invite) root.append(panel(h('b', {}, raw(str(r.members[owner(r)]?.name, 80) || str(r.title, 80))), h('p', {}, '스토리에 초대했어요'), inviteButton(c, r)));
     const open = current.filter((r) => !r.invite), one = id ? open[0] : undefined;
@@ -162,22 +176,26 @@ export function storyPage(id?: string, eventId?: string) {
       const evs = events(r).filter((e) => typeof e.content.body !== 'string' || e.content.body.length <= 21000);
       return feed([{ roomId: r.id, owner: owner(r), events: evs }], 500).map((it) => ({ r, evs, it, e: evs.find((e) => e.event_id === it.id)! }));
     }).sort((a, b) => b.it.ts - a.it.ts);
-    const follow = strings(c.account.get(FOLLOW_TAGS)?.tags, 30), guides = one ? guidesOf(stateOf(one, GUIDES)) : [], pins = boardsOf(c);
+    const follow = strings(c.account.get(FOLLOW_TAGS)?.tags, 30), guides = one ? guidesOf(stateOf(one, GUIDES)) : [], pins = boardsOf(c), kept = readSaved(c.account.get(SAVED)), hide = readWords(c.account.get(WORDS));
     const chip = (label: string, on: boolean, fn: () => void, user = false) => { const b = h('button', { type: 'button', 'aria-pressed': String(on) }, user ? raw(label) : label); b.addEventListener('click', () => { fn(); paint(); }); return b; };
     const chips = [...guides.map((g) => chip(g.title, only?.title === g.title, () => { only = only?.title === g.title ? undefined : g; showPins = false; }, true)),
       ...[...new Set([...follow, ...(tag ? [tag] : [])])].map((t) => chip(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; showPins = false; }, true)),
-      ...(!id && pins.length ? [chip('사진 보드', showPins, () => { showPins = !showPins; tag = ''; })] : [])];
-    if (chips.length) root.append(h('div', { class: 'pc-pills' }, chip('모두', !tag && !only && !showPins, () => { tag = ''; only = undefined; showPins = false; }), ...chips));
+      ...(!id && pins.length ? [chip('사진 보드', showPins, () => { showPins = !showPins; showSaved = false; tag = ''; })] : []),
+      ...(!id && (kept.length || showSaved) ? [chip('저장한 글', showSaved, () => { showSaved = !showSaved; showPins = false; tag = ''; })] : [])];
+    if (chips.length) root.append(h('div', { class: 'pc-pills' }, chip('모두', !tag && !only && !showPins && !showSaved, () => { tag = ''; only = undefined; showPins = showSaved = false; }), ...chips));
     if (tag) root.append(action(follow.includes(tag) ? '이 꼬리표 그만 따라가기' : '이 꼬리표 따라가기', async () => { await c.setAccount(FOLLOW_TAGS, { tags: followTag(follow, tag) }); }));
     if (showPins) {
+      if (!pins.length) root.append(h('p', { class: 'bd-empty' }, '사진 보드가 없어요. 글의 더 보기에서 사진을 담아 보세요.'));
       for (const b of pins) root.append(h('h3', {}, raw(`${b.name} ${b.pins.length}`)), h('div', { class: 'bd-photos' }, ...b.pins.map((p) => photoGrid(c, [p.url], p.from ? href('story', p.from.split('|')[0]!) : undefined)).filter((x) => !!x)), action('보드 지우기', async () => confirmAction('이 사진 보드를 지울까요? 원래 글은 그대로 있어요.', async () => { await c.setAccount(PIN_BOARD, { boards: boardsOf(c).filter((x) => x.name !== b.name) }); })));
       return [root];
     }
-    const tagged = tag ? new Set(taggedFeed(all.map((x) => x.e), [tag]).map((e) => e.event_id)) : null, shown = all.filter((x) => (!tagged || tagged.has(x.it.id)) && (!only || only.items.includes(x.it.id)));
+    const tagged = tag ? new Set(taggedFeed(all.map((x) => x.e), [tag]).map((e) => e.event_id)) : null, shown = all.filter((x) => (!tagged || tagged.has(x.it.id)) && (!only || only.items.includes(x.it.id)) && (!showSaved || id || kept.some((k) => k.e === x.it.id)));
     if (one) shown.sort((a, b) => Number(b.r.pinned.includes(b.it.id)) - Number(a.r.pinned.includes(a.it.id)));
     if (one && !tag && !only) {
       const pick = (t: typeof tab) => () => { tab = t; tabOf.set(key, t); limit = 20; };
-      if (!eventId) root.append(h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '스토리 보기' }, chip('전체', tab === 'all', pick('all')), chip('글', tab === 'text', pick('text')), chip('갤러리', tab === 'gallery', pick('gallery'))));
+      tab ??= shown.some((x) => x.it.photos.length || filesOf(x.e).some((f) => f.type.startsWith('video/'))) ? 'gallery' : 'all'; // 사진이 있으면 세 칸 격자부터
+      const face = (label: string, ic: () => SVGElement, t: typeof tab) => h('button', { type: 'button', 'aria-pressed': String(tab === t), 'aria-label': label, onclick: () => { pick(t)(); paint(); } }, ic());
+      if (!eventId) root.append(h('div', { class: 'ac-tabs', role: 'group', 'aria-label': '스토리 보기' }, face('사진과 영상', icGrid, 'gallery'), face('모든 글', icCards, 'all'), face('글만', icList, 'text')));
       if (tab === 'gallery' && !eventId) {
         root.append(storyGrid(c, shown.map((x) => ({ id: x.it.id, photos: x.it.photos.map((p) => p.url), e: x.e, pinned: x.r.pinned.includes(x.it.id) })), (pid) => { location.hash = href('story', one.id, pid); }));
         if (one.prev) root.append(action('지난 글 더 불러오기', async () => { await c.older(one); }));
@@ -187,7 +205,7 @@ export function storyPage(id?: string, eventId?: string) {
     const cardOf = ({ r, evs, it, e }: typeof shown[number], full: boolean) => {
       const a = record(e.content[ARTICLE]), title = str(a.title, 100), text = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, applause = claps(evs, it.id), repost = record(a.repost), sourceRoom = str(repost.roomId, 401), sourceEvent = str(repost.eventId, 512), canReply = power(r, me) >= needOf(r);
       const card = postCard(c, r, e, evs, { ...(one && !full ? { href: href('story', r.id, it.id) } : {}), title, text, photos: it.photos.map((p) => p.url), tags: strings(a.tags, 5), onTag: (t) => { tag = t; only = undefined; paint(); }, pinned: !!one && r.pinned.includes(it.id), comment: canReply, more: [
-        action(`♥ ${applause.total}`, async () => { await c.event(r.id, CLAP, clapContent(it.id, claps(events(r), it.id).mine(me), 1), txnId()); }),
+        action(owner(r) !== me && readOpts(stateOf(r, OPTS)).hideLikes ? '♥' : `♥ ${applause.total}`, async () => { await c.event(r.id, CLAP, clapContent(it.id, claps(events(r), it.id).mine(me), 1), txnId()); }),
         action('더 보기', async () => { storyMenu(c, r, e, mine, title || it.text.slice(0, 60)); }),
       ] });
       if (!isPublic(r)) card.prepend(h('small', { class: 'bd-secret' }, '비밀 글 · 초대한 친구만'));
@@ -196,7 +214,7 @@ export function storyPage(id?: string, eventId?: string) {
         const source = c.rooms.get(sourceRoom), original = source && !source.encrypted && !source.invite ? events(source).find((x) => x.event_id === sourceEvent && !x.redacted) : undefined;
         card.append(original ? link('원글 보기', href(story(source!) ? 'story' : 'board', sourceRoom, story(source!) ? '' : sourceEvent)) : h('p', {}, '원글이 삭제됐거나 아직 확인할 수 없어요.'));
       }
-      const replies = commentsOf(evs, it.id), list = full ? replies : replies.slice(-2);
+      const replies = commentsOf(evs, it.id).filter((x) => x.sender === me || !hide.length || !hitWord(hide, bodyOf(x))), list = full ? replies : replies.slice(-2);
       if (list.length) card.append(commentList(c, r, evs, it.id, list, owner(r)));
       if (full && commentsOff(r, it.id)) card.append(h('p', { class: 'muted' }, '이 글은 댓글을 받지 않아요.'));
       if (list.length < replies.length) card.append(link(`댓글 ${replies.length}개 모두 보기`, href('story', r.id, it.id)));
@@ -212,7 +230,8 @@ export function storyPage(id?: string, eventId?: string) {
     }
     const list = one && tab === 'text' ? shown.filter((x) => str(record(x.e.content[ARTICLE]).title, 100) || x.it.text.length >= 20) : shown;
     root.append(h('div', { class: one && tab === 'text' ? 'bl-list' : 'pc-list' }, ...list.slice(0, limit).map((x) => one && tab === 'text' ? blogItem(c, x.r, x.e, x.evs, x.it) : cardOf(x, !one))));
-    if (!list.length && open.length) root.append(h('p', { class: 'bd-empty' }, tag || only ? '여기에 맞는 글이 없어요.' : '아직 글이 없어요.'));
+    if (showSaved && !id && kept.length > list.length) root.append(h('p', { class: 'muted' }, '지워졌거나 아직 불러오지 않은 글은 보이지 않아요.'));
+    if (!list.length && open.length) root.append(h('p', { class: 'bd-empty' }, tag || only || showSaved ? '여기에 맞는 글이 없어요.' : '아직 글이 없어요.'));
     if (list.length > limit) { const b = action('더 보기', async () => { limit += 20; paint(); }); more.disconnect(); more.observe(b); root.append(b); }
     else { const old = open.filter((r) => r.prev); if (old.length) root.append(action('지난 글 더 불러오기', async () => { await Promise.all(old.map((r) => c.older(r))); })); }
     // 방명록만 초대가 남아 있어도 수락할 수 있어야 한다.
@@ -303,30 +322,33 @@ function blogItem(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], i
   const title = str(record(e.content[ARTICLE]).title, 100), body = title && it.text.startsWith(title) ? it.text.slice(title.length).trim() : it.text, img = h('img', { alt: '', loading: 'lazy' });
   if (it.photos[0]) void c.image(it.photos[0].url).then(dataUrl).then((s) => { img.src = s; }, () => {});
   return h('a', { class: 'bl-item', href: href('story', r.id, it.id) }, h('small', { class: 'bl-date' }, time(it.ts)), it.photos[0] ? h('span', { class: 'bl-cover' }, img) : null,
-    h('h3', {}, raw(title || body.slice(0, 60))), title ? h('p', {}, raw(body.slice(0, 300))) : null, h('small', { class: 'bl-count' }, `♥ ${claps(evs, it.id).total} · 댓글 ${commentsOf(evs, it.id).length}`));
+    h('h3', {}, raw(title || body.slice(0, 60))), title ? h('p', {}, raw(body.slice(0, 300))) : null, h('small', { class: 'bl-count' }, owner(r) !== c.session.userId && readOpts(stateOf(r, OPTS)).hideLikes ? `댓글 ${commentsOf(evs, it.id).length}` : `♥ ${claps(evs, it.id).total} · 댓글 ${commentsOf(evs, it.id).length}`));
 }
 /** 한 사람의 스토리 위쪽: 표지, 함께 보는 친구, 방명록·구독·초대 */
 function profile(c: MatrixClient, r: Room): HTMLElement[] {
   const me = c.session.userId, user = owner(r), own = user === me, name = nameOf(r, user), guestId = str(stateOf(r, 'com.kkakkabatalk.guestbook').roomId, 401);
-  const on = !!record(c.account.get(SUBSCRIBE)?.blogs)[r.id], readers = Object.values(r.members).filter((m) => m.membership === 'join').length - 1, row = h('div', { class: 'club-row' });
-  if (own) row.append(action('+ 사진·글', async () => { compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))); }), action('+ 영상', async () => { uploadVideo(c, () => toast('영상을 올렸어요.')); }));
-  else row.append(on ? action('✓ 1촌', async () => confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; delete blogs[r.id]; await c.setAccount(SUBSCRIBE, { blogs }); })) : action('1촌 신청', async () => askSheet(c, user, name)));
-  if (roomId(guestId)) row.append(own ? link('흔적 남기기', href('board', guestId)) : action('흔적 남기기', async () => { // 친구가 아니어도: 주인이 '전체'로 열어 두었으면 들어가서 남긴다
+  const on = !!record(c.account.get(SUBSCRIBE)?.blogs)[r.id], readers = Object.values(r.members).filter((m) => m.membership === 'join').length - 1, extra: HTMLElement[] = [], more: HeadHooks['more'][number][] = [];
+  const secret = () => [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x));
+  const trace = async () => { // 친구가 아니어도: 주인이 '전체'로 열어 두었으면 들어가서 남긴다
     const g0 = c.rooms.get(guestId);
     if (!g0 || g0.invite || g0.members[me]?.membership !== 'join') { try { await c.join(guestId); } catch { throw new KitError('ownerOnly', '주인이 초대한 사람만 흔적을 남길 수 있어요.'); } }
     location.hash = href('board', guestId);
-  }));
-  if (own) {
-    if (!guestId) row.append(action('흔적 남기기 열기', async () => {
+  };
+  if (!own) {
+    extra.push(on ? action('✓ 1촌', async () => confirmAction('1촌을 끊을까요? 이 스토리의 새 글을 모아 보지 않게 돼요.', async () => { const blogs = { ...record(c.account.get(SUBSCRIBE)?.blogs) }; delete blogs[r.id]; await c.setAccount(SUBSCRIBE, { blogs }); })) : action('1촌 신청', async () => askSheet(c, user, name), 'btn--primary'));
+    if (roomId(guestId)) extra.push(action('흔적 남기기', trace));
+  } else {
+    if (roomId(guestId)) more.push(['받은 흔적 보기', trace, icChat]);
+    else more.push(['흔적 남기기 열기', async () => {
       const peers = Object.keys(r.members).filter((u) => u !== me && /^(join|invite)$/.test(r.members[u]!.membership));
-      const g = await c.create({ ...guestbookRoom(me, peers), initial_state: [kindState('guestbook')] }); await c.setState(r.id, 'com.kkakkabatalk.guestbook', { roomId: g });
-    }));
-    row.append(action('친구 초대', async () => {
+      const g = await c.create({ ...guestbookRoom(me, peers), initial_state: [kindState('guestbook')] }); await c.setState(r.id, 'com.kkakkabatalk.guestbook', { roomId: g }); toast('바꿨어요.');
+    }, icChat]);
+    more.push(['친구 초대', () => {
       const checks = friends(c).filter((u) => r.members[u]?.membership !== 'join').map((u) => ({ user: u, input: h('input', { type: 'checkbox', 'aria-label': `${u} 초대` }) }));
       dialog('친구 초대', checks.length ? checks.map((x) => h('label', {}, x.input, raw(x.user))) : [h('p', {}, '초대할 친구가 더 없어요.')], async () => { for (const x of checks.filter((x) => x.input.checked)) { await c.invite(r.id, x.user); if (roomId(guestId)) await c.invite(guestId, x.user); } });
-    }));
+    }, icFriends]);
     const gb = roomId(guestId) ? c.rooms.get(guestId) : undefined;
-    if (gb && !gb.invite) row.append(action('흔적 받기 설정', async () => { // 전체 / 초대한 친구만 / 끄기. 막는 것은 서버(방 규칙)가 한다
+    if (gb && !gb.invite) more.push(['흔적 받기 설정', () => { // 전체 / 초대한 친구만 / 끄기. 막는 것은 서버(방 규칙)가 한다
       const rule = stateOf(gb, 'm.room.join_rules').join_rule === 'public' ? 'all' : 'invite', p = stateOf(gb, 'm.room.power_levels'), off = Number(p.events_default) >= 100;
       const pick = h('select', { class: 'inp', 'aria-label': '흔적 남길 수 있는 사람' }, ...([['all', '회원 누구나'], ['invite', '초대한 친구만'], ['off', '받지 않기']] as const).map(([v, t]) => h('option', { value: v }, t))); pick.value = off ? 'off' : rule;
       dialog('흔적 받기 설정', [h('label', { class: 'field' }, '흔적 남길 수 있는 사람', pick), h('p', {}, '차단한 사람은 어느 설정이든 들어오지 못해요. 받은 흔적은 지우거나 신고할 수 있어요.')], async () => {
@@ -334,12 +356,13 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
         await c.setState(gb.id, 'm.room.power_levels', { ...p, events_default: pick.value === 'off' ? 100 : 0 });
         toast('바꿨어요.');
       });
-    }));
-    if (needOf(r) > 0) row.append(action('회원 누구나 댓글 허용', async () => { const p = stateOf(r, 'm.room.power_levels'); await c.setState(r.id, 'm.room.power_levels', { ...p, events: { ...record(p.events), ...OPEN } }); }));
+    }, icGear]);
+    if (needOf(r) > 0) more.push(['회원 누구나 댓글 허용', async () => { const p = stateOf(r, 'm.room.power_levels'); await c.setState(r.id, 'm.room.power_levels', { ...p, events: { ...record(p.events), ...OPEN } }); }, icChat]);
   }
-  row.classList.add('bd-acts');
   const g = roomId(guestId) ? c.rooms.get(guestId) : undefined, traces = g && !g.invite ? events(g).filter((e) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type).slice(-3).reverse() : [];
   const recent = traces.length ? h('section', { class: 'tr-recent', 'aria-label': '최근 흔적' }, h('div', { class: 'tr-h' }, h('h3', {}, '최근 흔적'), h('a', { href: href('board', guestId) }, '모두 보기')), h('ul', {}, ...traces.map((e) => h('li', {}, h('b', {}, raw(nameOf(g!, e.sender))), h('span', {}, raw(bodyOf(e).replace(/\s+/g, ' ').slice(0, 60))))))) : null;
-  row.append(action('☰ 메뉴', async () => { blogMenu(c, r, own, { write: () => compose(c, r, [...c.rooms.values()].find((x) => !x.invite && story(x) && owner(x) === me && !isPublic(x))), video: () => uploadVideo(c, () => toast('영상을 올렸어요.')), feed: () => { location.hash = '#/story'; }, chon: () => { feedView = 'list'; location.hash = '#/story'; } }); }));
-  return [coverView(c, r, own, name, avatar(name, r.members[user]?.avatar, user), readers), row, ...(recent ? [recent] : [])];
+  const now = Date.now(), ring = rings([{ roomId: r.id, owner: user, events: events(r) }], readSeen(c.account.get(SEEN), now), now)[0];
+  const write = () => compose(c, r, secret()), face = () => { if (ring) viewStories(c, [ring], 0, write); else if (own) void import('./talk.ts').then((x) => x.openProfile(c)); else void import('../talk/people.ts').then((x) => x.openPerson(c, user, name, r.members[user]?.avatar)); };
+  const shelfGo = (x: typeof shelf) => () => { shelf = x; feedView = 'all'; location.hash = '#/story'; };
+  return [accountHead(c, r, { user, own, name, face: own ? c.me.avatar : r.members[user]?.avatar, readers, fresh: !!ring?.fresh, today: !!ring }, { write, video: () => uploadVideo(c, () => toast('영상을 올렸어요.')), face, extra, more, chon: () => { feedView = 'list'; location.hash = '#/story'; }, saved: shelfGo('saved'), boards: shelfGo('pins') }), ...(recent ? [recent] : [])];
 }
