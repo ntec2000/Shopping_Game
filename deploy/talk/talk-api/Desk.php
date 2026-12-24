@@ -22,7 +22,7 @@ final class Desk
     public static function open(string $dir): array
     {
         $x = self::read($dir); $of = fn (string $s) => array_map('strval', array_keys($x['shops'], $s, true));
-        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'square' => $x['square'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse($x['notices']), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
+        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'square' => $x['square'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse(array_map(fn (array $n) => array_diff_key($n, ['pushed' => 1]), $x['notices'])), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
     }
 
     /** @return ?array 틀리면 null */
@@ -44,12 +44,16 @@ final class Desk
         $on = array_filter(array_intersect_key($q, ['talkOnly' => 1, 'inviteOnly' => 1, 'friendJoin' => 1]), 'is_bool'); // 전에 받아 둔 앱은 보내지 않는다. 그때는 지금 값을 지킨다
         return $on + ['ai' => $q['ai'], 'review' => $q['review'], 'fee' => $fee, 'words' => $words];
     }
-    /** @return ?array 틀리면 null */
+    /** 소식 하나. kind: news 업데이트, notice 공지, ad 광고(제목 앞에 '(광고)'를 서버가 붙인다). img는 우리 톡 서버에 올린 그림, link는 앱 안 화면이나 https 주소 @return ?array 틀리면 null */
     public static function notice(array $q, int $now): ?array
     {
         if (!LocalHttp::text($q['title'] ?? null, 60) || !LocalHttp::text($q['body'] ?? null, 600) || !in_array($q['to'] ?? null, ['all', 'shop'], true)) return null;
         $title = trim(LocalHttp::clean($q['title'], 60)); $body = trim(implode("\n", array_map(fn ($l) => LocalHttp::clean($l, 600), preg_split('/\R/u', $q['body']))));
-        return $title === '' || $body === '' ? null : ['title' => $title, 'body' => $body, 'to' => $q['to'], 'at' => $now];
+        $kind = $q['kind'] ?? 'notice'; $img = $q['img'] ?? ''; $link = $q['link'] ?? '';
+        if ($title === '' || $body === '' || !in_array($kind, ['news', 'notice', 'ad'], true) || $kind === 'ad' && $q['to'] !== 'all' || !is_string($img) || !is_string($link)) return null;
+        if ($img !== '' && !preg_match('#^mxc://[A-Za-z0-9.:\-]{1,255}/[A-Za-z0-9_\-]{1,255}$#D', $img)) return null;
+        if ($link !== '' && !preg_match('~^(?:#/[A-Za-z0-9/_?=&%.\-]{0,200}|https://[A-Za-z0-9.\-]{3,255}(?:[/?#][\x21-\x7e]{0,400})?)$~D', $link)) return null;
+        return ['title' => ($kind === 'ad' ? '(광고) ' : '') . $title, 'body' => $body, 'to' => $q['to'], 'at' => $now, 'kind' => $kind] + array_filter(['img' => $img, 'link' => $link]);
     }
     public static function reportKey(array $r): string { return substr(hash('sha256', json_encode([$r['at'] ?? null, $r['roomId'] ?? null, $r['eventId'] ?? null, $r['reporter'] ?? null], JSON_THROW_ON_ERROR)), 0, 16); }
 }

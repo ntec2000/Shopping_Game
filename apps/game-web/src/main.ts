@@ -109,7 +109,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
-    if (TALK && route === '#/notices') return [route, lazy('공지사항', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];
+    if (TALK && route === '#/notices') return [route, lazy('소식', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];
     if (route === '#/guide') { void import('./ui/guide.ts').then((x) => x.openAllGuides()); history.replaceState(null, '', '#/me'); return resolve('#/me'); }
     if (TALK && route === '#/help') return [route, lazy('도움 요청', () => import('./pages/help.ts').then((x) => x.helpPage()))];
     if (route === '#/my-info') return [route, lazy('개인정보와 약관', () => import('./pages/welcome.ts').then((x) => x.myInfoPage()))];
@@ -234,7 +234,7 @@ async function navigate() {
     const fresh = joinedNow; joinedNow = false; // 가입 직후 한 번만 추천 코드를 쓴다(그 뒤 대화 속 링크로 들어온 코드는 쓰지 않는다)
     const me = talk?.client?.session.userId ?? '';
     if (fresh && heldRef()) markJoinRef(heldRef(), me); holdRef(''); // 가입할 때 가진 코드만 표시해 두고, 링크로 들어온 코드는 버린다
-    if (TALK) void import('./ui/referral.ts').then((x) => { void x.claimWelcome(); if (joinRef(me)) void x.claimRef(me); }).catch(() => {}); // 환영 포인트. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
+    if (TALK) void import('./ui/referral.ts').then((x) => { void x.offerWelcome(me); if (joinRef(me)) void x.claimRef(me); }).catch(() => {}); // 웰컴 게임. 초대 링크로 와서 방금 가입했을 때만 초대 포인트(이미 회원이면 화면만 열린다)
     if (TALK) void import('./stats/seen.ts').then((x) => x.seen('app', '', 'view')).catch(() => {});
     if (talkOnly() && /^(#\/?)?$/.test(location.hash)) history.replaceState(history.state, '', '#/talk');
     const path = location.hash || '#/'; // 물음표 뒤까지 본다('#/insight?k=shop'은 통계 스위치를 따른다)

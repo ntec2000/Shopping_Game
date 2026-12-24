@@ -51,6 +51,23 @@ foreach ([['title' => '', 'body' => 'x', 'to' => 'all'], ['title' => str_repeat(
 $check($run('notice', ['title' => str_repeat('가', 60), 'body' => str_repeat('가', 600), 'to' => 'all'])[0] === 200, '가장 긴 공지');
 $open = json_decode(json_encode(Desk::open($dir)), true);
 $check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'talkOnly', 'square', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
+$news = $run('notice', ['title' => '새 기능', 'body' => '본문', 'to' => 'all', 'kind' => 'news', 'img' => 'mxc://talk.test/abc_1', 'link' => '#/me']); $first = Desk::open($dir)['notices'][0];
+$check($news === [200, ['id' => $first['id']]] && $first['img'] === 'mxc://talk.test/abc_1' && $first['link'] === '#/me' && $first['kind'] === 'news', '업데이트 소식: 그림과 이어질 곳');
+foreach ([['img' => 'https://evil.test/a.png'], ['link' => 'javascript:alert(1)'], ['link' => 'http://a.test/'], ['link' => 'https://a.test@evil/'], ['kind' => 'x'], ['kind' => 'ad', 'to' => 'shop']] as $q) $check($run('notice', $q + ['title' => 'x', 'body' => 'x', 'to' => 'all'])[0] === 422, '틀린 소식 거절');
+$ad = $run('notice', ['title' => '할인', 'body' => '본문', 'to' => 'all', 'kind' => 'ad'])[1]['id']; $check(Desk::open($dir)['notices'][0]['title'] === '(광고) 할인', '광고는 제목에 표시');
+$told = []; $data = ['jiyu' => ['com.kkakkabatalk.consent' => ['age14' => true, 'ads' => 5]], 'minsu' => ['com.kkakkabatalk.consent' => ['age14' => true, 'ads' => 0]], 'boss' => ['com.kkakkabatalk.news' => ['mute' => true], 'com.kkakkabatalk.consent' => ['age14' => true, 'ads' => 5]]];
+$http2 = function (string $m, string $url, string $tok, ?array $b = null) use ($http, $data) {
+    if (preg_match('#/v1/users/([^/]+)/(pushers|accountdata)$#', $url, $u)) { $n = substr(rawurldecode($u[1]), 1, -10); return $u[2] === 'pushers' ? [200, ['pushers' => [['app_id' => Push::APP, 'pushkey' => $n, 'data' => ['endpoint' => 'x', 'text' => 'old']]]]] : [200, ['account_data' => ['global' => $data[$n]]]]; }
+    return $http($m, $url, $tok, $b);
+};
+$tell = function (array $l) use (&$told) { $told[] = $l[0]['pushkey'] . ' ' . $l[0]['data']['text']; };
+$push = fn (int $id, int $at, string $who = 'boss', array $more = ['push' => ['dir' => 'x', 'url' => 'y']]) => (new Admins($more + $cfg, $http2, $tell))->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => 'notice-push', 'id' => $id]), '10.0.0.7', $at);
+$check($push($news[1]['id'], $now, 'jiyu')[0] === 403 && $push($news[1]['id'], $now, 'boss', [])[0] === 503 && $told === [], '소식 알림은 관리자만, 알림 설정이 있어야');
+$check($push($news[1]['id'], $now)[1] === ['done' => true, 'sent' => 2, 'at' => 3, 'total' => 3] && $told === ['jiyu 까까바톡 소식: 새 기능', 'minsu 까까바톡 소식: 새 기능'], '소식 알림을 끈 회원은 빼고 보냄');
+$check($push($news[1]['id'], $now)[1] === ['done' => true, 'sent' => 0] && count($told) === 2, '두 번 눌러도 다시 보내지 않음');
+$told = []; $check($push($ad, $now + 10 * 3600)[1]['code'] === 'NIGHT' && $told === [] && $push($ad, $now)[1]['sent'] === 1 && str_starts_with($told[0], 'jiyu '), '광고는 밤에 보내지 않고 동의한 회원에게만');
+$check(!str_contains(json_encode(Desk::open($dir)), 'pushed'), '보낸 기록은 밖에 보이지 않음');
+$run('notice-del', ['id' => $ad]); $run('notice-del', ['id' => $news[1]['id']]);
 $check($run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 200 && $run('notice-del', ['id' => $open['notices'][0]['id']])[0] === 404 && count(Desk::open($dir)['notices']) === 2, '공지 지우기');
 $check($run('square', ['room' => 'not a room'])[0] === 422 && Desk::open($dir)['square'] === '', '공개 게시판: 틀린 방 id는 받지 않음');
 $check($run('square', ['room' => "!abc:kkakkabatalk.com\n"])[0] === 422, '공개 게시판: 줄바꿈 붙은 방 id도 받지 않음');

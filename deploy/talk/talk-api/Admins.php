@@ -10,6 +10,7 @@ require_once __DIR__ . '/Invites.php';
 require_once __DIR__ . '/Phonebook.php';
 require_once __DIR__ . '/TwoStep.php';
 require_once __DIR__ . '/TempPass.php';
+require_once __DIR__ . '/PushGate.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -23,7 +24,7 @@ final class Admins
     private $http;
 
     /** @param array{synapse:string, origin:string, dir:string, serverName:string, adminToken?:string} $cfg */
-    public function __construct(private readonly array $cfg, ?callable $http = null) { $this->http = $http ?? [LocalHttp::class, 'request']; }
+    public function __construct(private readonly array $cfg, ?callable $http = null, private readonly ?\Closure $push = null) { $this->http = $http ?? [LocalHttp::class, 'request']; }
 
     /** @return array{0:int,1:array} [HTTP 상태, 응답] */
     public function handle(string $method, array $headers, string $body, string $ip, int $now): array
@@ -34,7 +35,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'square', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -69,7 +70,7 @@ final class Admins
                 $r = FraudCases::set($this->cfg['dir'], $me, $q['no'], $q['status'], is_string($q['note'] ?? null) ? $q['note'] : '', $now);
                 if ($r[0] === 200) $this->edit(fn (array $x) => self::note($x, $now, $me, 'fraud', '', $q['no'] . ' ' . $q['status'])); return $r; }
             if ($do === 'sales') return [200, ['shops' => Care::sales($this->cfg['dir'])]];
-            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'policy', 'square', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
+            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'square', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
 
             if ($do === 'release') { // 남이 먼저 적은 이름과 전화번호를 풀어 준다
                 $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
@@ -275,12 +276,14 @@ final class Admins
         if ($do === 'notice' || $do === 'notice-del') {
             $id = $q['id'] ?? null;
             if ($do === 'notice' && ($n = Desk::notice($q, $now)) === null || $do !== 'notice' && !is_int($id)) return $bad;
-            Desk::edit($dir, function (array $x) use ($do, $id, &$n) {
+            Desk::edit($dir, function (array $x) use ($do, &$id, &$n) {
                 if ($do !== 'notice') { $n = null; foreach ($x['notices'] as $o) if ($o['id'] === $id) $n = $o; $x['notices'] = array_values(array_filter($x['notices'], fn ($o) => $o['id'] !== $id)); return $x; }
-                $x['notices'] = array_slice([...$x['notices'], ['id' => ++$x['seq']] + $n], -50); return $x;
+                $x['notices'] = array_slice([...$x['notices'], ['id' => $id = ++$x['seq']] + $n], -50); return $x;
             });
-            return $n === null ? [404, self::err('NOT_FOUND', '이미 지운 공지예요.')] : $done($n['title']);
+            if ($n === null) return [404, self::err('NOT_FOUND', '이미 지운 공지예요.')];
+            $r = $done($n['title']); return $do === 'notice' ? [200, ['id' => $id]] : $r;
         }
+        if ($do === 'notice-push') return $this->noticePush($q, $now);
         if ($do === 'help') return ($r = Care::answer($dir, $q, $now)) === null ? $bad : ($r ? $done('#' . $q['id']) : [404, self::err('NOT_FOUND', '이미 지워진 요청이에요.')]);
         if ($do === 'report') {
             if (!is_string($q['key'] ?? null) || !preg_match('/^[0-9a-f]{16}$/D', $q['key']) || !in_array($q['state'] ?? null, ['open', 'hold', 'done'], true)) return $bad;
@@ -312,6 +315,46 @@ final class Admins
         if ($do === 'members') return $this->members($q, $all);
         $r = $this->rooms();
         return $r === null ? [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')] : [200, $r];
+    }
+    private const PUSH_STEP = 10;
+    /**
+     * 소식 알림을 회원 10명씩 보낸다. 화면이 끝날 때까지 다시 부른다(서버 하나가 오래 멈추지 않게).
+     * 어디까지 보냈는지 먼저 적고 보내서, 두 번 눌러도 같은 사람에게 두 번 가지 않는다. 광고는 광고 받기에 동의한 사람에게만, 밤 9시부터 아침 8시까지는 보내지 않는다.
+     */
+    private function noticePush(array $q, int $now): array
+    {
+        if (!is_int($id = $q['id'] ?? null)) return [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
+        if (empty($this->cfg['push']['dir'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
+        $hour = (int) gmdate('G', $now + 9 * 3600); $n = null; $from = -1; $night = false;
+        Desk::edit($this->cfg['dir'], function (array $x) use ($id, $hour, &$n, &$from, &$night) {
+            foreach ($x['notices'] as &$o) if ($o['id'] === $id && $o['to'] === 'all') {
+                $n = $o; $from = $o['pushed'] ?? 0; $night = ($o['kind'] ?? '') === 'ad' && ($hour >= 21 || $hour < 8);
+                if (!$night && $from >= 0) $o['pushed'] = $from + self::PUSH_STEP;
+            }
+            unset($o); return $x;
+        });
+        if ($n === null) return [404, self::err('NOT_FOUND', '이미 지운 공지예요.')];
+        if ($night) return [422, self::err('NIGHT', '광고 알림은 밤 9시부터 아침 8시까지 보낼 수 없어요.')];
+        if ($from < 0) return [200, ['done' => true, 'sent' => 0]];
+        [$s, $r] = $this->admin('GET', '/v2/users?deactivated=false&guests=false&order_by=creation_ts&from=' . $from . '&limit=' . self::PUSH_STEP);
+        if ($s !== 200 || !is_array($r['users'] ?? null) || !is_int($r['total'] ?? null)) { $this->pushedAt($id, $from); return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')]; }
+        $text = mb_substr('까까바톡 소식: ' . $n['title'], 0, 100); $sent = 0;
+        foreach ($r['users'] as $u) if (is_string($name = $u['name'] ?? null)) {
+            $user = '/v1/users/' . rawurlencode($name); [$s, $p] = $this->admin('GET', "$user/pushers"); $to = [];
+            foreach (array_slice($s === 200 && is_array($p['pushers'] ?? null) ? $p['pushers'] : [], 0, 5) as $d) if (is_array($d['data'] ?? null)) $to[] = ['app_id' => $d['app_id'] ?? '', 'pushkey' => $d['pushkey'] ?? null, 'data' => ['text' => $text] + $d['data']];
+            if ($to === [] || !$this->wants($user, $n['kind'] ?? 'notice')) continue;
+            try { ($this->push ?? fn (array $l) => (new Push($this->cfg))->notify('POST', json_encode(['notification' => ['event_id' => '$news', 'room_id' => 'news', 'devices' => $l]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)))($to); $sent++; } catch (\Throwable $t) { error_log('[talk-api] 소식 알림 실패: ' . get_class($t)); }
+        }
+        $done = $from + self::PUSH_STEP >= $r['total']; if ($done) $this->pushedAt($id, -1);
+        return [200, ['done' => $done, 'sent' => $sent, 'at' => min($from + self::PUSH_STEP, $r['total']), 'total' => $r['total']]];
+    }
+    private function pushedAt(int $id, int $at): void { Desk::edit($this->cfg['dir'], function (array $x) use ($id, $at) { foreach ($x['notices'] as &$o) if ($o['id'] === $id) $o['pushed'] = $at; unset($o); return $x; }); }
+    /** 소식 알림을 끄지 않았고, 광고면 광고 받기에 동의했는지. 확인하지 못하면 보내지 않는다 */
+    private function wants(string $user, string $kind): bool
+    {
+        [$s, $r] = $this->admin('GET', "$user/accountdata"); $g = $r['account_data']['global'] ?? null; if ($s !== 200 || !is_array($g)) return false;
+        $c = $g['com.kkakkabatalk.consent'] ?? [];
+        return ($g['com.kkakkabatalk.news']['mute'] ?? false) !== true && ($kind !== 'ad' || ($c['age14'] ?? false) === true && ($c['ads'] ?? 0) > 0);
     }
     private function admin(string $method, string $path): array { return ($this->http)($method, $this->api() . '/_synapse/admin' . $path, (string) ($this->cfg['adminToken'] ?? ''), null); }
 

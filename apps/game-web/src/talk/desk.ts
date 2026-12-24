@@ -1,5 +1,5 @@
 /** 총괄 관리자가 정한 공지와 정책(talk-api/app-info.php). 서버에 아직 없거나 받지 못하면 아무 제한도 공지도 없는 것으로 본다 */
-export interface Notice { id: number; title: string; body: string; to: 'all' | 'shop'; at: number }
+export interface Notice { id: number; title: string; body: string; to: 'all' | 'shop'; at: number; /** news 업데이트, notice 공지, ad 광고 */ kind: 'news' | 'notice' | 'ad'; img?: string; link?: string }
 export const FEES = { market: '택배·견적', offline: '픽업·예약·수강권', delivery: '배달', gift: '선물하기', travel: '여행·맛집' } as const;
 export type Fee = Record<keyof typeof FEES, number>;
 export const WORDS = { trip: '여행·숙소·렌터카', birthday: '생일·선물', quote: '이사·청소·견적' } as const;
@@ -15,7 +15,7 @@ export function readPolicy(v: unknown): Pick<Desk, 'ai' | 'talkOnly' | 'fee' | '
 }
 export function readDesk(v: unknown): Desk {
   const o = obj(v), s = obj(o.shops);
-  return { ...readPolicy(o), square: typeof o.square === 'string' && /^![^\s]{1,330}$/.test(o.square) ? o.square : '', at: v ? Date.now() : 0, review: s.review === true, hold: strs(s.hold, 5000, 255), ok: strs(s.ok, 5000, 255), notices: (Array.isArray(o.notices) ? o.notices : []).map(obj).flatMap((n) => typeof n.id === 'number' && typeof n.title === 'string' && typeof n.body === 'string' && typeof n.at === 'number' && (n.to === 'all' || n.to === 'shop') ? [{ id: n.id, title: n.title.slice(0, 60), body: n.body.slice(0, 600), to: n.to, at: n.at * 1000 }] : []) };
+  return { ...readPolicy(o), square: typeof o.square === 'string' && /^![^\s]{1,330}$/.test(o.square) ? o.square : '', at: v ? Date.now() : 0, review: s.review === true, hold: strs(s.hold, 5000, 255), ok: strs(s.ok, 5000, 255), notices: (Array.isArray(o.notices) ? o.notices : []).map(obj).flatMap((n) => typeof n.id === 'number' && typeof n.title === 'string' && typeof n.body === 'string' && typeof n.at === 'number' && (n.to === 'all' || n.to === 'shop') ? [{ id: n.id, title: n.title.slice(0, 66), body: n.body.slice(0, 600), to: n.to, at: n.at * 1000, kind: n.kind === 'news' || n.kind === 'ad' ? n.kind : 'notice', ...(typeof n.img === 'string' && /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(n.img) && { img: n.img }), ...(typeof n.link === 'string' && /^(#\/|https:\/\/)[\x21-\x7e]{0,500}$/.test(n.link) && { link: n.link }) }] : []) };
 }
 /** 가게 찾기에 보여도 되는 가게인지 */
 export const shopShown = (d: Desk, id: string) => !d.hold.includes(id) && (!d.review || d.ok.includes(id));
