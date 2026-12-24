@@ -73,7 +73,7 @@ function resolve(hash: string): [string, Page] {
       let id = '', event = '';
       try { id = decodeURIComponent(community[2] ?? ''); event = decodeURIComponent(community[3] ?? ''); } catch { return [route!, offPage()]; }
       const attend = community[1] === 'club' && /^att\.\d{4}\.[\w.-]{1,120}$/.test(event) ? event : ''; if (attend) event = ''; // 출석 QR
-      if ((id && !/^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(id)) || (event && !/^\$[^\s/#?]{1,511}$/.test(event))) return [route!, offPage()];
+      if ((id && !(community[1] === 'story' && id === 'me') && !/^![^\s/#?:]{1,200}(:[^\s/#?]{1,200})?$/.test(id)) || (event && !/^\$[^\s/#?]{1,511}$/.test(event))) return [route!, offPage()];
       if (community[1] === 'club' && !event) return [route!, lazy('커뮤니티', () => import('./pages/club.ts').then((x) => x.clubPage(id || undefined, attend || undefined)))];
       if (community[1] === 'board' && id) return [route!, lazy('게시판', () => import('./pages/board.ts').then((x) => x.boardPage(id, event || undefined)))];
       if (community[1] === 'story' && (!event || id)) return [route!, lazy('마이 스토리', () => import('./pages/story.ts').then((x) => x.storyPage(id || undefined, event || undefined)))];

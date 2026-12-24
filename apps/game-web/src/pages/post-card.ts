@@ -1,4 +1,5 @@
 /** 커뮤니티·피드에서 함께 쓰는 글 카드: 글쓴이, 사진 묶음, 공감, 투표, 댓글 수 */
+import { OPTS, readOpts } from '../talk/app/story-opts.ts';
 import { maskRich } from '../talk/app/safety.ts';
 import { h, raw, toast, tr } from '../ui/dom.ts';
 import { readRich, renderRich, richEditor, styled, RICH } from '../ui/rich.ts';
@@ -17,7 +18,7 @@ import { ARTICLE, commentCount } from '../talk/app/blog.ts';
 import { fileRow, filesOf, toolBox } from './post-tools.ts';
 import { FEELS, feels, pollCount, POLL, VOTE } from './post-count.ts';
 import { editPost, editedMark } from './post-edit.ts';
-import { record, str, strings, action, dialog, safeText, photoInput, uploadPhotos, confirmAction } from './club.ts';
+import { ownerOf, record, str, strings, action, dialog, safeText, photoInput, uploadPhotos, confirmAction } from './club.ts';
 
 export async function feel(c: MatrixClient, r: Room, id: string, key: string, mine?: TEvent) {
   if (mine) await c.remove(r.id, mine.event_id, txnId());
@@ -74,7 +75,8 @@ export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEve
     const m = openModal(h('div', { class: 'sheet pc-feels' }, h('h2', {}, '공감'), ...FEELS.map(([x, label]) => { const b = action(`${x} ${label}`, async () => { await feel(c, r, e.event_id, x, f.mine); m.close(); }); b.setAttribute('aria-pressed', String(!!f.mine && relOf(f.mine).key === x)); return b; }), action('＋ 다른 공감과 누른 사람', async () => { m.close(); (await import('../talk/feel-pick.ts')).pickFeel(f.mine ? [relOf(f.mine).key!] : [], [...f.who].map(([key, ids]) => ({ key, names: ids.map((u) => nameOf(r, u)) })), (x) => feel(c, r, e.event_id, x, f.mine)); })), { label: '공감 고르기' });
   });
   pick.setAttribute('aria-pressed', String(!!f.mine));
-  if (f.total || n) card.append(h('p', { class: 'pc-sum' }, f.total ? h('span', {}, `${f.top.join('')} ${f.total}`) : h('span', {}), n ? h('span', {}, `댓글 ${n}`) : null));
+  const quiet = ownerOf(r) !== me && readOpts(stateOf(r, OPTS)).hideLikes; // 주인이 좋아요 수를 숨겼다
+  if (f.total || n) card.append(h('p', { class: 'pc-sum' }, f.total ? h('span', {}, `${f.top.join('')}${quiet ? '' : ` ${f.total}`}`) : h('span', {}), n ? h('span', {}, `댓글 ${n}`) : null));
   card.append(h('footer', {}, pick, o.comment === false || commentsOff(r, e.event_id) ? null : action('댓글', async () => { writeComment(c, r, e.event_id); }), ...(o.more ?? [])));
   return card;
 }

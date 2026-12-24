@@ -179,6 +179,7 @@ test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이
       export const dataUrl = async () => ''; export const message = (e) => String(e);
       export const roomHref = id => '#/talk/r/' + encodeURIComponent(id);
       export const avatar = () => h('span', {});
+      export const client = null, shortId = (x) => x;
       export const time = (ts) => String(ts);
     ` };
     return next(url, context);
