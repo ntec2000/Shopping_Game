@@ -188,7 +188,8 @@ export function roomPage(id: string): Page {
   // 여러 개 고르기: 전달·복사·삭제
   let picked: Map<string, { m: Msg; room: Room }> | null = null;
   const pickedN = h('b', { role: 'status' });
-  const stopPick = () => { picked = null; paint(); };
+  let deleting = false; // 메뉴의 '삭제'로 들어오면 아래 줄에 삭제와 취소만 둔다
+  const stopPick = () => { picked = null; deleting = false; paint(); };
   const pickBar = h('div', { class: 'talk-pickbar' }, pickedN,
     actBtn('전달', 'btn--sm', async () => { const c = client, list = sorted(); if (!c || !list.length) return; openForward(c, ...list.map((x) => x.m)); stopPick(); }),
     actBtn('복사', 'btn--sm btn--ghost', async () => { const list = sorted(); if (!list.length) return; try { await navigator.clipboard.writeText(list.map((x) => x.m.body).join('\n')); toast('복사했어요'); stopPick(); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } }),
@@ -196,14 +197,14 @@ export function roomPage(id: string): Page {
       const c = client, list = sorted(), r = c?.rooms.get(id); if (!c || !r || !list.length) return; const me = c.session.userId, t = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
       await (await import('../talk/capture.ts')).captureChat(roomTitle(r, me), list.map(({ m, room }) => ({ who: savedName(c, m.sender) || (room.members[m.sender]?.name ?? m.sender), mine: m.sender === me, text: m.body, img: m.image ? pics.get(m.id)?.querySelector('img') ?? undefined : undefined, time: t.format(m.ts) }))); toast('사진으로 저장했어요.'); stopPick();
     }),
-    actBtn('삭제', 'btn--sm btn--ghost', async () => {
-      const c = client, all = sorted(), mine = all.filter((x) => x.m.sender === c?.session.userId); if (!c || !all.length) return;
-      if (!mine.length) { toast('내가 보낸 메시지만 지울 수 있어요.'); return; }
-      const { unsend, hideForMe } = await import('../talk/unsend.ts');
-      const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, tr('고른 메시지 {0}개를 지울까요?').replace('{0}', String(all.length))), h('p', { class: 'muted' }, tr('모두에게서 지우면 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.')),
-        actBtn(tr('내 메시지 {0}개 모두에게서 삭제').replace('{0}', String(mine.length)), 'btn--block', async () => { for (const x of mine) await unsend(c, x.room.id, x.m); m.close(); stopPick(); }),
-        actBtn('나에게만 지우기', 'btn--block btn--ghost', async () => { hideForMe(all.map((x) => x.m.id)); m.close(); stopPick(); paint(); })), { label: '메시지 삭제' });
-    }), actBtn('취소', 'btn--sm btn--ghost', async () => stopPick()));
+    actBtn('삭제', 'btn--sm btn--ghost talk-pickdel', async () => { const c = client, all = sorted(); if (c && all.length) deleteAsk(c, all); }), actBtn('취소', 'btn--sm btn--ghost', async () => stopPick()));
+  /** 나에게서만(이 기기에서 숨김) 또는 모두에게서(내가 보낸 것만) */
+  const deleteAsk = (c: MatrixClient, all: { m: Msg; room: Room }[]) => {
+    const mine = all.filter((x) => x.m.sender === c.session.userId && !x.m.deleted);
+    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, tr('고른 메시지 {0}개를 지울까요?').replace('{0}', String(all.length))),
+      menuRow(h('span', {}, h('b', {}, '나에게서만 삭제'), h('small', {}, '이 기기에서만 안 보여요. 상대에게는 그대로 남아요.')), async () => { (await import('../talk/unsend.ts')).hideForMe(all.map((x) => x.m.id)); m.close(); stopPick(); toast('이 기기에서 지웠어요.'); }),
+      mine.length ? menuRow(h('span', {}, h('b', {}, '모두에게서 삭제'), h('small', {}, mine.length < all.length ? tr('내가 보낸 {0}개만 모두의 화면에서 지워요. 되돌릴 수 없어요.').replace('{0}', String(mine.length)) : '모두의 화면에서 지워요. 되돌릴 수 없고, 상대가 이미 저장한 것은 남아요.')), async () => { const { unsend } = await import('../talk/unsend.ts'); for (const x of mine) await unsend(c, x.room.id, x.m); m.close(); stopPick(); }, 'is-danger') : null), { label: '메시지 삭제' });
+  };
   const sorted = () => [...picked?.values() ?? []].sort((a, b) => a.m.ts - b.m.ts);
   const pickable = (room: Room, m: Msg) => !room.encrypted && !m.deleted && !m.poll && !isOnce(m);
   const isSticker = (m: Msg) => !!m.content && STICKER in m.content;
@@ -266,8 +267,8 @@ export function roomPage(id: string): Page {
       }),
       canSpeak() && !m.image && !m.file && !m.poll && !isOnce(m) && !m.deleted ? menuRow('읽어 주기', async () => { speak(m.body, guessLang(m.body)); box.close(); }) : null,
       m.image || m.file || m.poll || isOnce(m) ? null : menuRow('복사', async () => { try { await navigator.clipboard.writeText(m.body); toast('복사했어요'); } catch { toast('이 연결에서는 복사할 수 없어요.', 'err'); } box.close(); }),
-      menuRow('나에게만 지우기', async () => { (await import('../talk/unsend.ts')).hideForMe([m.id]); box.close(); paint(); }),
-      mine ? menuRow('모두에게서 삭제', async () => { if (!confirm(tr('모두의 화면에서 지울까요? 되돌릴 수 없어요. 이미 저장했거나 받은 파일은 상대에게 남아요.'))) return; await (await import('../talk/unsend.ts')).unsend(c, room.id, m); box.close(); }, 'is-danger') : menuRow('신고하기', async () => { box.close(); openReport(c, room, m); }, 'is-danger'),
+      menuRow('삭제', async () => { box.close(); if (!pickable(room, m)) { deleteAsk(c, [{ m, room }]); return; } picked = new Map([[m.id, { m, room }]]); deleting = true; paint(); }, 'is-danger'),
+      mine ? null : menuRow('신고하기', async () => { box.close(); openReport(c, room, m); }, 'is-danger'),
       mine ? null : menuRow('사기 신고', async () => { box.close(); const { openFraud } = await import('../talk/fraud.ts'); openFraud(c, { kind: 'chat', user: m.sender, room: room.id, event: m.id, title: roomTitle(room, c.session.userId) }, room.msgs); }, 'is-danger')), { label: '메시지 메뉴' });
   }
 
@@ -333,7 +334,7 @@ export function roomPage(id: string): Page {
     box.addEventListener('change', () => { if (!picked) return; if (box.checked) { if (picked.size >= 30) { box.checked = false; toast('한 번에 30개까지 고를 수 있어요.'); return; } picked.set(m.id, { m, room }); } else picked.delete(m.id); paintPick(); });
     return h('label', { class: 'talk-pickone' }, box, h('span', { class: 'sr-only' }, '이 메시지 고르기'));
   };
-  const paintPick = () => { pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
+  const paintPick = () => { pickBar.classList.toggle('is-del', deleting); pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
   const askBar = h('button', { class: 'talk-care inv-bar', type: 'button', onclick: () => void import('../talk/invite.ts').then((x) => { const c = client, r = c?.rooms.get(id); if (c && r) x.openAsking(c, r); }) });
   const topText = h('button', { class: 'talk-notice__t', type: 'button' }), topNext = h('button', { class: 'talk-notice__n num', type: 'button', 'aria-label': '다음 공지', onclick: () => { pinAt++; paint(); } });
   const topFold = h('button', { class: 'talk-notice__x', type: 'button', onclick: () => { let old: string[] = []; try { old = JSON.parse(localStorage.getItem(FOLDED) ?? '[]') as string[]; } catch { /* 처음 */ } const on = pins.every((x) => old.includes(x)); old = old.filter((x) => !pins.includes(x)); try { localStorage.setItem(FOLDED, JSON.stringify((on ? old : [...pins, ...old]).slice(0, 200))); } catch { toast('이 기기에 저장하지 못했어요.', 'err'); } paint(); } });

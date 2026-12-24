@@ -139,7 +139,8 @@ function reviewForm(c: MatrixClient, o: Order) {
     for (let i = 0; i < 80 && (!c.rooms.get(o.mine.shop) || c.rooms.get(o.mine.shop)!.invite); i++) await new Promise((ok) => setTimeout(ok, 100));
     const r = c.rooms.get(o.mine.shop); if (!r) throw kitError('wait', '가게 정보를 받고 있어요. 잠시 뒤에 다시 눌러 주세요.');
     const pics = file.files?.length ? await (await import('../pages/club.ts')).uploadPhotos(c, r, file) : [];
-    const said = newReview(stars, text.value, pics); await c.setShared(r, SHOP_REVIEW, o.id, said); void server().then((x) => x.rate((o.mine as Book).oid, said.stars, said.text)).catch(() => {}); m.close(); toast('후기를 남겼어요.');
+    const said = newReview(stars, text.value, pics); await c.setShared(r, SHOP_REVIEW, o.id, { ...said, ...((o.mine as Book).oid && { oid: (o.mine as Book).oid }) }); // 대화방을 나가도 별점을 지울 수 있게 주문 번호를 함께 둔다
+    void server().then((x) => x.rate((o.mine as Book).oid, said.stars, said.text)).catch(() => {}); m.close(); toast('후기를 남겼어요.');
   }));
 }
 function backForm(c: MatrixClient, o: Order) {

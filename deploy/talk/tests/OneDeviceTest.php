@@ -19,7 +19,7 @@ $h = ['origin' => 'https://talk.test', 'authorization' => 'Bearer user-token-min
 $push = function (array $d) use (&$told) { $told[] = $d; if (count($told) > 1) throw new RuntimeException('push'); };
 $run = fn (array $hh = [], string $m = 'POST', array $c = []) => (new OneDevice($c + $cfg, $http, $push))->handle($m, $hh + $h, '10.0.0.1');
 
-$check($run([], 'GET')[0] === 405, 'POST만');
+$check($run([], 'PUT')[0] === 405, 'POST와 GET만'); $check($run([], 'GET') === [200, ['fails' => 0, 'failAt' => 0]] && $sent === [], 'GET은 보기만'); $check($run(['origin' => 'https://evil.test'], 'GET')[0] === 403, 'GET도 다른 Origin 거절');
 $check($run(['origin' => 'https://evil.test'])[0] === 403, '다른 Origin 거절');
 $check($run(['authorization' => ''])[0] === 401, '토큰 없으면 401');
 $check($run(['authorization' => 'Bearer wrong-token-123'])[0] === 401, 'Synapse가 거절한 토큰 401');

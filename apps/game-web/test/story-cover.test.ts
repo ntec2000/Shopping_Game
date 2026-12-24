@@ -6,7 +6,7 @@ const DAY = 86_400_000, now = Date.UTC(2026, 11, 23, 3); // 한국 12시
 const ev = (id: string, ts: number, content: Record<string, unknown>) => ({ event_id: id, type: 'm.room.message', sender: '@a:x', origin_server_ts: ts, content }) as never;
 
 test('커버: 우리 사진 주소만, 위치는 0~100, 글자는 정해진 값만', () => {
-  assert.deepEqual(readCover({ img: 'https://evil/x.png', pos: 140, ink: 'red', intro: 'a'.repeat(300) }), { img: '', pos: 100, ink: 'dark', intro: 'a'.repeat(200), field: '' });
+  assert.deepEqual(readCover({ img: 'https://evil/x.png', pos: 140, ink: 'red', intro: 'a'.repeat(3000) }), { img: '', pos: 100, ink: 'dark', intro: 'a'.repeat(2000), field: '' });
   assert.equal(readCover({ img: 'mxc://kkakkabatalk.test/AbC-1' }).img, 'mxc://kkakkabatalk.test/AbC-1');
 });
 

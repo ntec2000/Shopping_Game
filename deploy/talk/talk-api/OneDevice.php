@@ -6,7 +6,7 @@ require_once __DIR__ . '/PushGate.php';
 /**
  * 한 계정은 기기 하나에서만 (서버 PC 전용).
  * 간편 로그인과 QR 로그인은 비밀번호가 없어 화면이 다른 기기를 지울 수 없다. 방금 로그인한 기기만 남기고 관리자 API로 지운다.
- * 로그아웃된 기기에는 앱을 닫아 두었어도 알림을 보낸다(알림을 켠 기기만). X-Look: 1이면 아무것도 지우지 않고 비밀번호가 틀린 횟수만 알려 준다.
+ * 로그아웃된 기기에는 앱을 닫아 두었어도 알림을 보낸다(알림을 켠 기기만). GET(또는 예전 앱의 X-Look: 1)이면 아무것도 지우지 않고 비밀번호가 틀린 횟수만 알려 준다.
  * 누구의 기기를 지울지는 화면이 보낸 값이 아니라 로그인 토큰으로만 정한다. 토큰은 기록하지 않는다.
  */
 final class OneDevice
@@ -27,8 +27,8 @@ final class OneDevice
     public function handle(string $method, array $headers, string $ip = ''): array
     {
         try {
-            if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
-            if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요')];
+            if ($method !== 'POST' && $method !== 'GET') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
+            if (($headers['origin'] ?? ($method === 'GET' ? $this->cfg['origin'] : '')) !== $this->cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN', '허용되지 않은 요청이에요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             if (!LocalHttp::perMinute($this->cfg['rateDir'], 'one:' . $ip, 30, time())) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
@@ -38,7 +38,7 @@ final class OneDevice
             $me = $who['user_id'] ?? null;
             $mine = $who['device_id'] ?? null;
             if ($s !== 200 || !is_string($me) || !is_string($mine) || $mine === '') return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
-            $look = ($headers['x-look'] ?? '') === '1';
+            $look = $method === 'GET' || ($headers['x-look'] ?? '') === '1';
             if (!LocalHttp::perMinute($this->cfg['rateDir'], ($look ? 'look:' : 'one:') . $me, 5, time())) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
 
             if ($look) { [$n, $at] = LocalHttp::loginFails($this->cfg['rateDir'], $me, time()); return [200, ['fails' => $n, 'failAt' => $at * 1000]]; }

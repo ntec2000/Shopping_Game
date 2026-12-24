@@ -51,3 +51,19 @@ export function reshape(pos: Float32Array, at: Marks, s: Partial<Record<Shape, n
   }
   return o;
 }
+
+/** 몸 막대. 모두 -1~1, 0이 기본 */
+export const FIGURES = ['tall', 'leg', 'build', 'wide', 'waist'] as const;
+export type Figure = (typeof FIGURES)[number];
+/** 뼈마다 늘리는 배율. 쉬는 자세에서 몸통과 다리는 y, 팔은 x를 따라 뻗어 있어 옷도 같은 배율로 함께 늘어난다 */
+export function stretch(bone: string, f: Partial<Record<Figure, number>>): V3 {
+  const v = (k: Figure) => f[k] ?? 0, b = v('build') * (v('build') < 0 ? .5 : 1), t = 1 + v('tall') * .07, leg = t + v('leg') * .09, n = bone.replace(/_[lr]$/, ''); // 마른 쪽은 덜 줄인다. 뼈만 남아 보이지 않게
+  if (n === 'pelvis') return [1 + b * .3, t, 1 + b * .4];
+  if (n === 'spine_01' || n === 'spine_02') return [1 + b * .32 + v('waist') * .2, t, 1 + b * .6 + v('waist') * .16];
+  if (n === 'spine_03') return [1 + b * .22 + v('wide') * .08, t, 1 + b * .36];
+  if (n === 'clavicle') return [1 + v('wide') * .28 + b * .1, 1 + b * .16, 1 + b * .2];
+  if (n === 'neck_01') return [1 + b * .2, 1, 1 + b * .2];
+  if (n === 'upperarm') return [t, 1 + b * .4, 1 + b * .4]; if (n === 'lowerarm') return [t, 1 + b * .26, 1 + b * .26];
+  if (n === 'thigh') return [1 + b * .34, leg, 1 + b * .34]; if (n === 'calf') return [1 + b * .26, leg, 1 + b * .26];
+  return [1, 1, 1];
+}

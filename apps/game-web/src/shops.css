@@ -107,3 +107,5 @@
 .sh-svc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; } .sh-svc li { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: .875rem; }
 .sd { display: grid; gap: 10px; margin: 12px 0; } .sd h2 { margin: 0; } .sd p { margin: 0; }
 .sd-agree { display: flex; align-items: center; gap: 10px; min-height: 44px; } .sd-agree input { width: 22px; height: 22px; accent-color: var(--ink); }
+.so-grid--3 { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .so-grid[hidden] { display: none; } .so-pick { word-break: keep-all; overflow-wrap: anywhere; } .so-grid--3 .so-pick { font-size: .9375rem; }
+.so-path { margin: 0; color: var(--ink-2); } .so-hits { display: grid; } .so-hits:empty { display: none; } .so-hit { display: grid; gap: 2px; min-height: 56px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; } .so-hit small { color: var(--ink-2); }

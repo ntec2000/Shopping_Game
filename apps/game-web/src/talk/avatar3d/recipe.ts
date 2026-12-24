@@ -1,7 +1,7 @@
 /** 3D 아바타 한 명의 고른 값과 고를 수 있는 것들. 색은 모두 여기에만 적는다 */
 import type { DesignKey } from './paint.ts';
 import type { HairKey } from './hair.ts';
-import type { Shape } from './model.ts';
+import type { Figure, Shape } from './model.ts';
 
 export type TopKey = DesignKey | 'hoodie' | 'vest';
 export type InnerKey = '' | 'shirt' | 'turtle' | 'tee';
@@ -10,7 +10,7 @@ export type HatKey = '' | 'beanie' | 'cap' | 'bucket' | 'beret' | 'phones' | 'ba
 export type EarKey = '' | 'stud' | 'ring' | 'drop';
 export type MoodKey = keyof typeof MOODS;
 export interface Avatar3 {
-  man: boolean; /** 얼굴 바탕 0~4 */ base: number; shape: Partial<Record<Shape, number>>;
+  man: boolean; /** 얼굴 바탕 0~4 */ base: number; shape: Partial<Record<Shape, number>>; body: Partial<Record<Figure, number>>;
   skin: number; hair: HairKey; hairC: number; eye: number; lip: number; lipAmount: number; blush: number; stubble: number;
   top: TopKey; topA: number; topB: number; inner: InnerKey; innerC: number; pants: number; shoes: number;
   glasses: GlassKey; hat: HatKey; hatC: number; ear: EarKey; mood: MoodKey; back: number;
@@ -42,8 +42,8 @@ export const HAIRS: readonly [HairKey, string, 'f' | 'm' | 'a'][] = [
   ['straight', '긴 생머리', 'f'], ['wave', '긴 웨이브', 'f'], ['hime', '일자 앞머리', 'f'], ['curl', '굵은 펌', 'f'], ['mid', '중단발', 'f'], ['bob', '턱선 단발', 'f'], ['cbob', '웨이브 단발', 'f'], ['pony', '높은 묶음', 'f'], ['low', '낮은 묶음', 'f'], ['bun', '똥머리', 'f'], ['twin', '양 갈래', 'f'], ['pixie', '숏컷', 'a'],
   ['dandy', '댄디컷', 'm'], ['part', '가르마', 'm'], ['center', '가운데 가르마', 'm'], ['up', '올린 머리', 'm'], ['crop', '짧은 앞머리', 'm'], ['perm', '볼륨 펌', 'm'], ['side', '옆으로 넘긴 머리', 'm'], ['wolf', '긴 뒷머리', 'a'],
 ];
-export const PLAIN: Avatar3 = { man: false, base: 0, shape: {}, skin: 1, hair: 'straight', hairC: 0, eye: 0, lip: 0, lipAmount: .6, blush: .45, stubble: 0, top: 'knit', topA: 1, topB: 6, inner: '', innerC: 0, pants: 7, shoes: 0, glasses: '', hat: '', hatC: 6, ear: '', mood: 'soft', back: 0 };
-export const make = (o: Partial<Avatar3>): Avatar3 => ({ ...PLAIN, ...(o.man && { hair: 'dandy' as const, lipAmount: .2, lip: 4, blush: .2 }), ...o, shape: { ...o.shape } });
+export const PLAIN: Avatar3 = { man: false, base: 0, shape: {}, body: {}, skin: 1, hair: 'straight', hairC: 0, eye: 0, lip: 0, lipAmount: .6, blush: .45, stubble: 0, top: 'knit', topA: 1, topB: 6, inner: '', innerC: 0, pants: 7, shoes: 0, glasses: '', hat: '', hatC: 6, ear: '', mood: 'soft', back: 0 };
+export const make = (o: Partial<Avatar3>): Avatar3 => ({ ...PLAIN, ...(o.man && { hair: 'dandy' as const, lipAmount: .2, lip: 4, blush: .2 }), ...o, shape: { ...o.shape }, body: { ...o.body } });
 
 /** 바로 고르는 20~30대 인물. 한국인 위주로 여자 20명, 남자 20명 */
 const w = (o: Partial<Avatar3>) => make(o), n = (o: Partial<Avatar3>) => make({ man: true, ...o });

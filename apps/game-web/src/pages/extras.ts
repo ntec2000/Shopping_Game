@@ -188,7 +188,7 @@ export const walletPage = () => page('쿠폰 지갑', async (el) => {
           h('div', {}, h('b', {}, c.title), h('p', { class: 'num muted' }, c.code), h('small', { class: 'muted' }, new Date(c.at).toLocaleDateString(locale()))),
           h('div', { class: 'wl-side' }, h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'), b));
       })) : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요.'),
-      h('a', { class: 'btn btn--block', href: '#/exchange' }, TALK ? '포인트로 할인권 바꾸기' : '포인트 쓰기')),
+      h('a', { class: 'btn btn--block', href: '#/exchange' }, TALK ? '까까바 앱으로 보내기' : '포인트 쓰기')),
     myPrizesSheet(),
     h('p', { class: 'notice' }, '"연결 대기" 할인권은 까까바 앱과 연결하면 앱으로 보내져요. 현금으로 바꿀 수 없어요.'));
 });

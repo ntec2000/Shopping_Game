@@ -16,7 +16,7 @@ export const icStory = icon('M5 4h14v16l-7-4-7 4z', 'M9 9h6');
 export const icCalendar = icon('M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4');
 
 /** 왼쪽 글, 오른쪽 작은 설명이 있는 한 줄 메뉴 */
-export const menuRow = (label: string, fn: () => Promise<unknown>, cls = '') => { const b = actBtn(label, '', fn); b.className = `talk-item ${cls}`.trim(); return b; };
+export const menuRow = (label: string | Node, fn: () => Promise<unknown>, cls = '') => { const b = actBtn(label, '', fn); b.className = `talk-item ${cls}`.trim(); return b; };
 /** 제목 아래 메뉴 줄 묶음. 줄이 하나도 없으면 묶음도 그리지 않는다 */
 export function menuGroup(title: string, ...rows: (HTMLElement | null)[]) {
   const list = rows.filter((x) => x !== null);
