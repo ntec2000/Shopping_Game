@@ -87,3 +87,5 @@ export async function checkQr(sids: readonly string[], code: string): Promise<st
 }
 /** 별점을 서버에도 남긴다. 한 주문에 한 번이고, 못 남겨도 가게 화면의 후기는 그대로다 */
 export async function rate(oid: string | undefined, stars: number, text: string) { if (oid && await on() && featureOn('shopreviews')) await api.raw('POST', url(oid, 'review'), { stars, text }).catch(() => {}); }
+/** 손님이 지운 후기의 별점을 서버에서도 지운다. 못 지우면 알려서 다시 누르게 한다 */
+export async function unrate(oid: string | undefined) { if (oid && await on() && featureOn('shopreviews')) await api.raw('POST', url(oid, 'review/remove'), {}).catch((e) => { if (!(e instanceof ApiFailure) || e.status !== 404) throw e; }); }

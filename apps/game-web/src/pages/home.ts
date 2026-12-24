@@ -218,7 +218,7 @@ export function homePage(): Page {
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
         attendanceRow(s), TALK ? null : auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
-      h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 50,000P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
+      h('p', { class: 'foot' }, '포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 50,000P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }
 

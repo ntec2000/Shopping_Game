@@ -75,7 +75,7 @@ export function checkProduct(p: Product): string[] {
 export const stockOf = (p: Product, key = '') => p.variants.length ? key ? p.variants.find((v) => v.key === key)?.stock ?? 0 : p.variants.reduce((n, v) => n + v.stock, 0) : Math.max(0, p.stock - (p.hold ?? 0));
 export const dealOn = (p: Product, now: number) => !!p.deal && p.deal.from <= now && now < p.deal.until;
 export const priceOf = (p: Product, now: number, key = '', qty = 1) => Math.max(0, (dealOn(p, now) ? p.deal!.price : p.sale || p.price) - ([...(p.bulk ?? [])].reverse().find((b) => qty >= b.from)?.off ?? 0) + (p.variants.find((v) => v.key === key)?.add ?? 0));
-export const percentOff = (p: Product, now: number) => { const v = priceOf(p, now); return v < p.price ? Math.floor((1 - v / p.price) * 100) : 0; };
+export const percentOff = (p: Product, now: number) => { const v = priceOf(p, now); return v < p.price ? Math.floor((p.price - v) * 100 / p.price) : 0; };
 /** 단위 가격: g·ml은 100마다, 나머지는 하나마다 */
 export function unitPrice(p: Product, now: number): string { if (!p.unit) return ''; const per = p.unit.unit === 'g' || p.unit.unit === 'ml' ? 100 : 1; return `${per === 1 ? '1' : per}${p.unit.unit}당 ${Math.round(priceOf(p, now) / p.unit.amount * per).toLocaleString('ko-KR')}원`; }
 

@@ -66,3 +66,5 @@ test('묶어 둔 수는 팔 수 있는 재고에서 뺀다, 장소 값 거르기
   assert.equal(stockOf(p), 2); assert.deepEqual(p.places, [{ name: '매장', qty: 1 }]);
   assert.equal(cartTotals([{ id: 'h1', key: '', qty: 3 }], new Map([['h1', p]]), 0).rows[0]!.ok, false);
 });
+
+test('20% 할인이 19%로 보이지 않는다', () => { const p = cleanProduct({ id: 'a', name: '가', price: 4500, sale: 3600, stock: 1 }); assert.equal(percentOff(p, 0), 20); });

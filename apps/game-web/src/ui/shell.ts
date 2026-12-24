@@ -105,7 +105,7 @@ const guideBtn = (_route?: string) => { const route = location.hash.split('?')[0
 /** 휴대폰 브라우저에서 주소창 없이 꽉 차게. 아이폰 사파리와 바탕화면 아이콘으로 연 앱에는 필요 없어 숨긴다 */
 const fullBtn = () => !installed() && document.fullscreenEnabled && matchMedia('(pointer: coarse)').matches ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': '전체 화면', onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => toast('이 브라우저는 전체 화면을 열 수 없어요. 바탕화면에 아이콘을 만들어 열어 주세요.', 'err')) }, raw('⛶')) : null;
 /** 시안의 제목 아래 한 줄 */
-const SUB: Record<string, string> = { '#/perks': '광고 보고 포인트, 모아서 할인권', '#/bookings': '받은 견적과 예약 QR', '#/me': '내 정보와 사장님 모드' };
+const SUB: Record<string, string> = { '#/perks': '광고와 출석으로 포인트 모으기', '#/bookings': '받은 견적과 예약 QR', '#/me': '내 정보와 사장님 모드' };
 function tabHead(page: Page, route: string) {
   const { title, pills } = HEADS[route]!, sub = SUB[route];
   lead.replaceChildren(...(sub ? [h('span', { class: 'tabhead__in' }, h('img', { src: './kkakkaba-app.svg', alt: '까까바톡' }), h('span', {}, route === '#/bookings' ? '견적·예약' : title, h('small', {}, sub)))]
