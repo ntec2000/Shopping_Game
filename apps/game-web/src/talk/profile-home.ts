@@ -2,6 +2,7 @@
 import './profile-home.css';
 import { lucide } from '../ui/lucide.ts';
 import { fxLayer } from './fx-layer.ts';
+import { typeOf } from './app/type16.ts';
 import { h, raw, set, toast, tr, updating, withBusy } from '../ui/dom.ts';
 import { icChat, icClose, icon, icUser } from '../ui/icons.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
@@ -156,7 +157,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
     fxOff(); const fx = fxLayer(l.fx); fxOff = fx.stop;
     set(s.view, back(c, l), fx.el, h('div', { class: 'ph-pins', 'aria-hidden': 'true' }, ...l.stickers.map((x) => put(h('span', { class: 'ph-stick' }, x.e), x))),
       h('header', {}, iconBtn(icClose, '닫기', () => s.close()), h('span', {}), star, mine ? h('button', { class: 'ph-avatar-btn', type: 'button', onclick: () => makeSheet(c) }, icUser(), '아바타 만들기') : null, mine ? iconBtn(icMore, '더 보기', () => moreSheet(c, s.close)) : null, manage ? iconBtn(icMore, '친구 관리', () => { s.close(); manage(); }) : null),
-      h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), markRow(c, id, true), l.virtual && l.virtual === p.avatar ? h('p', { class: 'ph-virtual' }, '가상 인물 사진이에요') : null, h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
+      h('div', { class: 'ph-main' }, daysView(daysOf(l)), pic, h('h2', {}, raw(shown)), markRow(c, id, true), typeOf(p.extra) ? h('a', { class: 'ph-type', href: `#/type16/${typeOf(p.extra)}` }, typeOf(p.extra)) : null, l.virtual && l.virtual === p.avatar ? h('p', { class: 'ph-virtual' }, '가상 인물 사진이에요') : null, h('p', { class: 'ph-status' }, raw(statusNow(extra, Date.now()) || p.status)),
         mine ? null : idOf(c, id), mine || f ? null : together(c, id), music, l.photos.length ? h('button', { class: 'ph-past', type: 'button', onclick: () => past(c, mine, l) }, `지난 사진 ${l.photos.length}장`) : null,
         mine && !(l.bg && MXC.test(l.bg)) ? h('button', { class: 'ph-past', type: 'button', onclick: async () => { s.close(); await editHome(c, 'bg'); } }, '배경 사진 추가') : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine

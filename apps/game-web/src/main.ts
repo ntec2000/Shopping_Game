@@ -64,6 +64,8 @@ function resolve(hash: string): [string, Page] {
   const cn = /^#\/cards\/([a-z]{1,20})$/.exec(route!);
   if (cn) return [route!, lazy('카드 뉴스', () => import('./pages/cards.ts').then((x) => x.cardsPage(cn[1])))];
   const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
+  const ty = /^#\/type16\/([EI][SN][TF][JP])$/.exec(route!);
+  if (ty) return [route!, lazy('16가지 성격 유형', () => import('./pages/type16.ts').then((x) => x.type16Page(ty[1]!)))];
   if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];
   const gx = /^#\/g\/([a-z0-9]+)$/.exec(route!);
   if (gx) return [route!, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.gamePage(gx[1]!)))];
@@ -151,6 +153,7 @@ function resolve(hash: string): [string, Page] {
     case '#/auction2': return [route, lazy('이색 경매', () => import('./pages/auction2.ts').then((x) => x.auction2Page()))];
     case '#/live': return [route, lazy('실시간 경매', () => import('./pages/live.ts').then((x) => x.livePage()))];
     case '#/me': return [route, lazy('내 정보', () => import('./pages/me.ts').then((x) => x.mePage()))];
+    case '#/type16': return [route, lazy('16가지 성격 유형', () => import('./pages/type16.ts').then((x) => x.type16Page()))];
     case '#/cards': return [route, lazy('카드 뉴스', () => import('./pages/cards.ts').then((x) => x.cardsPage()))];
     case '#/deals': return [route, lazy('가격 제안과 견적', () => import('./pages/deals.ts').then((x) => x.dealsPage()))];
     case '#/haggle': return [route, lazy('흥정 경매', () => import('./pages/haggle.ts').then((x) => x.hagglePage()))];

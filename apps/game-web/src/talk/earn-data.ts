@@ -1,5 +1,8 @@
 /** 활동 포인트 규칙. 얼마를 주고 하루 한도를 둘지는 서버(관리자 설정)가 정한다. 후기와 게임 결과(이기고 짐)에는 주지 않고, 끝까지 한 것에만 준다 */
 import { ARTICLE } from './app/blog.ts';
+import { PHOTO } from './app/album.ts';
+import { CARD } from './app/anniv.ts';
+import { CALL_LOG } from './p2p/signal.ts';
 import { ANSWER } from './app/club3.ts';
 import { STORY } from './kit/feed.ts';
 import { W, W_CLOCK } from './work-data.ts';
@@ -13,12 +16,20 @@ export const ACTS = {
 export type Act = keyof typeof ACTS;
 
 /** 활동 하나마다 주는 포인트의 종류(서버 Activity::event). 값은 서버 표가 정한다 */
-export type EventKind = 'like' | 'comment' | 'post' | 'media' | 'blog' | 'chonAsk' | 'friend' | 'share';
+export const EVENTS = {
+  like: '좋아요 누르기', comment: '댓글 쓰기', post: '짧은 글 쓰기', media: '사진·영상 글 올리기', blog: '긴 글 쓰기', share: '공유와 리포스트', browse: '남의 글 끝까지 읽기',
+  friend: '새 친구 추가하기', chonAsk: '1촌 신청하기', chon: '1촌 맺기', join: '모임에 들어가기', call: '1분 넘게 통화하기', greet: '축하 카드 보내기', photo: '사진첩에 사진 담기', air: '방송 5분 넘게 하기',
+  plan: '일정과 예약 적기', test: '성격 유형 테스트', sing: '노래방에서 노래하기', play: '얼굴 놀이와 윷놀이', walk: '걷기 기록', sleep: '잠 기록',
+} as const;
+export type EventKind = keyof typeof EVENTS;
 /** 보낸 것이 활동 포인트 몇 번째 종류인지. 대화 글(talk)은 따로 1분씩 모아서 센다 */
 export function eventOf(type: string, content: object): { kind: EventKind; short?: boolean } | null {
   const c = content as Record<string, unknown>, rel = c['m.relates_to'] as { rel_type?: string; key?: string } | undefined;
   if (type === 'm.reaction') return rel?.rel_type === 'm.annotation' && rel.key !== 'repost' && rel.key !== '▼' ? { kind: 'like' } : null;
+  if (type === PHOTO) return Array.isArray(c.items) && c.items.length ? { kind: 'photo' } : null;
   if (type !== 'm.room.message' || rel?.rel_type === 'm.replace') return null;
+  if (c[CARD]) return { kind: 'greet' };
+  if (c[CALL_LOG]) return Number((c[CALL_LOG] as { sec?: unknown }).sec) >= 60 ? { kind: 'call' } : null;
   if (rel?.rel_type === 'm.thread') return { kind: 'comment' };
   const art = c[ARTICLE] as { body?: unknown; photos?: unknown; repost?: unknown } | undefined;
   if (art?.repost) return { kind: 'share' }; // 남의 글을 옮긴 것은 글쓰기가 아니라 나눔으로 센다

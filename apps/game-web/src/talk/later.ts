@@ -12,6 +12,7 @@ export interface Queued { id: string; room: string; at: number; content: Record<
 export async function book(c: MatrixClient, room: string, content: Record<string, unknown>, at: number, id = txnId()): Promise<Queued['by']> {
   const left = at - Date.now(); if (!(left >= SOON)) throw new Error('1분 뒤부터 예약할 수 있어요'); if (left > FAR) throw new Error('1년 안으로만 예약할 수 있어요');
   if (c.rooms.get(room)?.encrypted) throw new Error('암호화된 방에서는 예약할 수 없어요.');
+  void import('./talk-points.ts').then((m) => m.evt('plan', id)).catch(() => {});
   if (left <= await c.scheduleLimit()) { await c.schedule(room, content, id, at); return 'server'; }
   await keep(c, addPlan(plans(c), { id, room, at, content })); return 'plan';
 }

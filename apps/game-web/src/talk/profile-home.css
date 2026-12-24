@@ -80,3 +80,4 @@ button.ph-stick { pointer-events: auto; touch-action: none; cursor: grab; }
 .credit-list { margin: 0 0 12px; padding-left: 18px; font-size: .875rem; color: var(--ink-2); display: grid; gap: 4px; }
 .ph-days { display: grid; gap: 4px; } .ph-days__more summary { cursor: pointer; font-size: .8125rem; opacity: .85; list-style: none; } .ph-days__more summary::-webkit-details-marker { display: none; } .ph-days__more .ph-day b { font-size: 1.25rem; }
 .dd-list { display: grid; gap: 8px; } .dd-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); } .dd-row b { font-variant-numeric: tabular-nums; } .dd-row small { color: var(--ink-3); }
+.ph-type { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 22px; background: rgb(0 0 0 / .55); color: white; font-weight: 700; text-decoration: none; }

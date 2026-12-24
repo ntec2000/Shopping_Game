@@ -146,7 +146,7 @@ function show(c: MatrixClient, r: Room, lv: Live, more: { auto?: boolean; gone?:
   let off = () => {}; // 뒤로 가기는 끊지 않고 작게 줄인다
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { off(); off = s ? () => {} : holdBack(() => size(true)); small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : out).focus(); }; shrink.onclick = () => size(true); bar.onclick = () => size(false);
   const seesAll = () => lv.info.kind === 'meeting' || lv.can().host; // 세미나와 방송은 진행자하고만 이어져 있어 몇 명인지 모른다
-  const tick = () => { const s = Math.floor((Date.now() - lv.startedAt) / 1000), t = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; info.textContent = seesAll() ? `${t} · ${tr(`${lv.peers.size + 1}명`)}` : t; if (small) bar.textContent = `${tr(kind)} ${t}`; };
+  const tick = () => { const s = Math.floor((Date.now() - lv.startedAt) / 1000); if (s === 300 && lv.info.kind !== 'meeting' && lv.can().host) void import('./talk-points.ts').then((m) => m.evt('air', `${r.id}|${lv.startedAt}`)).catch(() => {}); const t = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; info.textContent = seesAll() ? `${t} · ${tr(`${lv.peers.size + 1}명`)}` : t; if (small) bar.textContent = `${tr(kind)} ${t}`; };
   const draw = () => {
     if (lv.ended) return; const can = lv.can(), sharer = [...lv.peers.values()].find((p) => lv.shown(p).share), own = lv.mine.screen;
     for (const [d, t] of made) if (!lv.peers.has(d)) { t.voice.remove(); t.screen.remove(); made.delete(d); }

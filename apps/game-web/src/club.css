@@ -96,3 +96,4 @@ html.kd .mdl > .mdl__box--cs { overflow: hidden; } .cs { display: flex; flex-dir
 
 .pc-clip { display: grid; gap: 8px; } .pc-clip video { width: 100%; max-height: 46vh; border-radius: 16px; background: #000; } .pc-clip > .btn { justify-self: stretch; } .pc-clip__b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .wr .btn--line:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.bd-type { flex: none; width: auto !important; min-height: 44px; padding: 0 10px !important; border-radius: 22px !important; font-weight: 600; }
