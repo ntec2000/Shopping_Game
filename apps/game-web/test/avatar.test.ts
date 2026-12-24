@@ -48,6 +48,8 @@ test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으�
 test('실사 몽타주: 셀카 비율과 같은 얼굴을 고른다', async () => {
   const { FACES } = await import('../src/talk/face-mix-data.ts'), { likely } = await import('../src/talk/face-mix.ts');
   FACES.w.forEach((f) => { const got = likely(f.shape, false); for (const [k, r] of [['eyes', 'eyeW'], ['nose', 'noseW'], ['mouth', 'mouthW'], ['face', 'jaw']] as const) assert.equal(FACES.w[got[k]]!.shape[r], f.shape[r]); });
+  const { blank, safeMix } = await import('../src/talk/avatar-photo.ts');
+  for (const man of [false, true]) FACES[man ? 'm' : 'w'].forEach((f) => { const m = { ...blank(man), ...likely(f.shape, man) }; assert.deepEqual(safeMix(JSON.parse(JSON.stringify(m))), m); }); // 뒤 번호 얼굴도 저장한 뒤 그대로
 });
 test('이어 붙이기: 밑얼굴과의 차이만 옮기고 가장자리는 그대로 둔다', async () => {
   const { add } = await import('../src/talk/face-mix.ts'), im = (c: number) => new Uint8ClampedArray(40 * 40 * 4).fill(c), under = im(200); add(under, im(90), im(150), 40, 40);
