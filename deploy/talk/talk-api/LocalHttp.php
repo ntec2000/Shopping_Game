@@ -100,6 +100,20 @@ final class LocalHttp
         } finally { flock($l, LOCK_UN); fclose($l); }
     }
 
+    /** 아이디별로 틀린 비밀번호 수와 마지막 시각. 아이디는 알아볼 수 없게 바꿔 두고, 7일이 지나면 지운다. $add면 하나 더한다 @return array{0:int,1:int} */
+    public static function loginFails(string $dir, string $user, int $now, bool $add = false): array
+    {
+        $k = hash('sha256', 'fail:' . $user);
+        $all = self::store($dir, 'login-fails', [], static function (array $was) use ($k, $now, $add): array {
+            $was = array_filter($was, static fn ($x) => is_array($x) && ($x[1] ?? 0) > $now - 7 * 86400);
+            if (!$add) return $was;
+            $n = ($was[$k][1] ?? 0) > $now - 86400 ? (int) $was[$k][0] : 0; // 하루 동안 조용했으면 새로 센다
+            unset($was[$k]); $was[$k] = [$n + 1, $now];
+            return array_slice($was, -5000, null, true); // shortcut: 5,000명까지 기억한다. 넘치면 오래된 것부터 잊는다
+        });
+        return $all[$k] ?? [0, 0];
+    }
+
     public static function directory(string $dir): void
     {
         if ($dir === '' || (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir))) throw new RuntimeException('STORAGE');

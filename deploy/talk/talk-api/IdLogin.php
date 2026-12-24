@@ -52,6 +52,7 @@ final class IdLogin
             if ($s === 200 && is_string($r['user_id'] ?? null) && is_string($r['access_token'] ?? null)) return [200, array_intersect_key($r, ['user_id' => 1, 'access_token' => 1, 'device_id' => 1])];
             if ($s === 429) return self::slow(is_int($r['retry_after_ms'] ?? null) ? min(600_000, max(1000, $r['retry_after_ms'])) : 60_000);
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
+            try { LocalHttp::loginFails($this->cfg['rateDir'], $user, $now, true); } catch (\Throwable) { error_log('[talk-api] login-fails 저장 실패'); } // 세지 못해도 로그인 답은 그대로
             $left = self::FLOOR_MS * 1000 - intdiv(hrtime(true) - $t0, 1000); // 횟수 제한을 지난 요청만 여기까지 와서 기다린다
             if ($left > 0) ($this->sleep)($left);
             return self::no();

@@ -74,6 +74,11 @@ export const LOGINS = 'com.kkakkabatalk.logins';
 export interface Login { at: number; on: string }
 export const readLogins = (v: unknown): Login[] => (Array.isArray((v as { list?: unknown } | undefined)?.list) ? (v as { list: unknown[] }).list : [])
   .filter((x): x is Login => Number.isSafeInteger((x as Login | null)?.at) && typeof (x as Login).on === 'string').map((x) => ({ at: x.at, on: x.on.slice(0, 40) })).slice(0, 10);
+/** 이 기기에서 확인해 준 로그인: at까지 보았고, on은 내 기기라고 답한 것, fail은 본 틀린 비밀번호의 시각 */
+export interface SeenLogins { at: number; on: string[]; fail: number }
+export const readSeen = (s: string | null): SeenLogins | null => { try { const v = JSON.parse(s ?? '') as Partial<SeenLogins> | null; return v && Number.isSafeInteger(v.at) && Number.isSafeInteger(v.fail) && Array.isArray(v.on) ? { at: v.at!, fail: v.fail!, on: v.on.filter((x) => typeof x === 'string').slice(0, 20) } : null; } catch { return null; } };
+/** 내가 마지막으로 확인한 뒤, 내 기기라고 답한 적 없는 기기의 로그인 */
+export const strangeLogins = (list: readonly Login[], seen: SeenLogins, mine: string) => list.filter((x) => x.at > seen.at && x.on !== mine && !seen.on.includes(x.on));
 export function deviceLabel(ua: string) {
   const os = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
   const app = /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Whale/.test(ua) ? 'Whale' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
