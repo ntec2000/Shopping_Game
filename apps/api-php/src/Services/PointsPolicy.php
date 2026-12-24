@@ -22,6 +22,9 @@ final class PointsPolicy
         'referral.points' => [0, 100_000, false], 'referral.slots' => [0, 2, false], 'referral.secondDays' => [0, 3650, false], 'referral.minDays' => [0, 365, false], 'referral.perDay' => [0, 100, false],
         'referralcash.pct1' => [0, 30, false], 'referralcash.pct2' => [0, 30, false], 'referralcash.holdDays' => [0, 90, false], // 소비 % 보상: 두 비율의 합은 30% 이하
         'kkbcoupon.rate' => [100, 100_000, false], 'kkbcoupon.dayPoints' => [10_000, 100_000, false], 'kkbcoupon.monthPoints' => [0, 3_000_000, false], 'kkbcoupon.allDayPoints' => [0, 100_000_000, false],
+        // 계급별 진급 기준(누적 포인트)과 진급 축하 포인트
+        'rank.at.1' => [1, 10_000_000, false], 'rank.at.2' => [1, 10_000_000, false], 'rank.at.3' => [1, 10_000_000, false], 'rank.at.4' => [1, 10_000_000, false], 'rank.at.5' => [1, 10_000_000, false], 'rank.at.6' => [1, 10_000_000, false], 'rank.at.7' => [1, 10_000_000, false], 'rank.at.8' => [1, 10_000_000, false], 'rank.at.9' => [1, 10_000_000, false], 'rank.at.10' => [1, 10_000_000, false], 'rank.at.11' => [1, 10_000_000, false], 'rank.at.12' => [1, 10_000_000, false], 'rank.at.13' => [1, 10_000_000, false], 'rank.at.14' => [1, 10_000_000, false], 'rank.at.15' => [1, 10_000_000, false], 'rank.at.16' => [1, 10_000_000, false], 'rank.at.17' => [1, 10_000_000, false], 'rank.at.18' => [1, 10_000_000, false],
+        'rank.bonus.1' => [0, 100_000, false], 'rank.bonus.2' => [0, 100_000, false], 'rank.bonus.3' => [0, 100_000, false], 'rank.bonus.4' => [0, 100_000, false], 'rank.bonus.5' => [0, 100_000, false], 'rank.bonus.6' => [0, 100_000, false], 'rank.bonus.7' => [0, 100_000, false], 'rank.bonus.8' => [0, 100_000, false], 'rank.bonus.9' => [0, 100_000, false], 'rank.bonus.10' => [0, 100_000, false], 'rank.bonus.11' => [0, 100_000, false], 'rank.bonus.12' => [0, 100_000, false], 'rank.bonus.13' => [0, 100_000, false], 'rank.bonus.14' => [0, 100_000, false], 'rank.bonus.15' => [0, 100_000, false], 'rank.bonus.16' => [0, 100_000, false], 'rank.bonus.17' => [0, 100_000, false], 'rank.bonus.18' => [0, 100_000, false],
         'todayGames.min' => [1, 1000, false], 'todayGames.max' => [1, 1000, false], 'todayGames.count' => [0, 10, false],
     ];
 
@@ -86,6 +89,7 @@ final class PointsPolicy
         }
         $had = array_key_exists('daily.total', $store); self::raiseTotal($this->cfg, $store); if (!$had && isset($store['daily.total'])) $vals['daily.total'] = $store['daily.total'];
         $gMin = $store['todayGames.min'] ?? (int) $this->cfg->get('todayGames.min'); $gMax = $store['todayGames.max'] ?? (int) $this->cfg->get('todayGames.max');
+        for ($i = 1, $last = 0; $i <= Ranks::TOP; $i++, $last = $n) if (($n = $store["rank.at.$i"] ?? (int) $this->cfg->get("rank.at.$i")) <= $last) throw ApiError::badRequest('BAD_POLICY', '진급 기준은 계급이 오를수록 커야 해요');
         if ($gMin > $gMax) throw ApiError::badRequest('BAD_POLICY', '게임 포인트 최소가 최대보다 커요');
         if (($store['referralcash.pct1'] ?? (int) ($this->cfg->get('referralcash.pct1') ?? 10)) + ($store['referralcash.pct2'] ?? (int) ($this->cfg->get('referralcash.pct2') ?? 10)) > 30) throw ApiError::badRequest('BAD_POLICY', '소비 보상 두 비율의 합은 30%를 넘을 수 없어요');
         return $this->db->tx(function () use ($store, $vals, $me) {

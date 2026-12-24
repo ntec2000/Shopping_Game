@@ -139,5 +139,6 @@ php tests/ActivityEventsTest.php
 php tests/InsightTest.php
 php tests/AdTargetTest.php
 php tests/ReferralCashTest.php
+php tests/BadgeMarksTest.php
 php tests/PayOnceTest.php
 php tests/AppSendTest.php

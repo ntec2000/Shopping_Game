@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace Kkb\Services;
 
-use Kkb\Db;
+use Kkb\{Config, Db};
+use Kkb\Http\ApiError;
 
 /**
  * 수집 배지용 내 기록 숫자. 포인트는 주지 않고 화면에 보여 주기만 한다.
@@ -11,7 +12,43 @@ use Kkb\Db;
  */
 final class Badges
 {
-    public function __construct(private readonly Db $db) {}
+    private const HIDE = 'hide-marks', ASK = 60;
+
+    public function __construct(private readonly Db $db, private readonly ?Config $cfg = null, private readonly string $adminsFile = '') {}
+
+    /** 이름 옆 표시: 계급 번호, 관리자, 가게 주인·직원. 포인트 숫자는 주지 않고, 숨긴 회원과 모르는 아이디는 빼고 돌려준다 */
+    public function marks(string $u, array $b): array
+    {
+        $ids = $b['ids'] ?? null;
+        if (!is_array($ids) || !array_is_list($ids) || count($ids) > self::ASK || array_filter($ids, fn ($x) => !is_string($x) || preg_match('/^@[\x21-\x7e]{1,254}$/D', $x) !== 1)) throw ApiError::badRequest('BAD_IDS', '회원 목록이 올바르지 않아요');
+        $hidden = $this->db->one('SELECT 1 FROM kg_profile_items WHERE user_id = ? AND item_id = ?', [$u, self::HIDE]) !== null;
+        if (!$ids) return ['rows' => (object) [], 'hidden' => $hidden];
+        $in = implode(',', array_fill(0, count($ids), '?')); $rows = [];
+        $who = $this->db->all("SELECT m.matrix_user_id mx, m.user_id u, (SELECT 1 FROM kg_profile_items p WHERE p.user_id = m.user_id AND p.item_id = ?) hide,
+                (SELECT 1 FROM kg_mall_shops s WHERE s.owner_id = m.user_id AND s.status = 'APPROVED') own,
+                (SELECT COALESCE(SUM(l.amount),0) FROM kg_reward_ledger l WHERE l.user_id = m.user_id AND " . Ranks::counted('l') . ") earned,
+                (SELECT MAX(CAST(SUBSTRING(l.source_key, 7) AS UNSIGNED)) FROM kg_reward_ledger l WHERE l.user_id = m.user_id AND l.source_key LIKE 'promo:%') kept
+            FROM kg_matrix_accounts m WHERE m.matrix_user_id IN ($in)", [self::HIDE, ...$ids]);
+        $x = $this->adminsFile !== '' && is_file($this->adminsFile) ? json_decode((string) file_get_contents($this->adminsFile), true) : null;
+        $staff = [];
+        if ((int) ($this->cfg?->get('features.mallstaff') ?? 0) === 1) foreach ($this->db->all("SELECT JSON_EXTRACT(data, '$.staff') s FROM kg_mall_shops WHERE status = 'APPROVED' AND JSON_LENGTH(data, '$.staff') > 0") as $s) foreach (json_decode((string) $s['s'], true) ?: [] as $id) $staff[$id] = 1;
+        $ranks = new Ranks($this->db, $this->cfg);
+        foreach ($who as $r) {
+            if ($r['hide'] && $r['u'] !== $u) continue;
+            $id = $r['mx']; $admin = is_array($x) && (($x['owner'] ?? null) === $id || isset($x['admins'][$id]));
+            $rows[$id] = ['rank' => $ranks->of((int) $r['earned'], (int) $r['kept'])] + ($admin ? ['admin' => true] : []) + ($r['own'] ? ['shop' => 'owner'] : (isset($staff[$id]) ? ['shop' => 'staff'] : []));
+        }
+        return ['rows' => (object) $rows, 'hidden' => $hidden];
+    }
+
+    /** 내 계급과 직책을 다른 회원에게 보일지. 고른 것은 서버에 두어 다른 회원의 화면에도 가지 않는다 */
+    public function show(string $u, array $b): array
+    {
+        if (!is_bool($b['on'] ?? null)) throw ApiError::badRequest('BAD_REQUEST', '요청이 올바르지 않아요');
+        if ($b['on']) $this->db->run('DELETE FROM kg_profile_items WHERE user_id = ? AND item_id = ?', [$u, self::HIDE]);
+        else $this->db->run('INSERT IGNORE INTO kg_profile_items (user_id, item_id, points) VALUES (?, ?, 0)', [$u, self::HIDE]);
+        return ['hidden' => !$b['on']];
+    }
 
     public function stats(string $u): array
     {
