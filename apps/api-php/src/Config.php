@@ -22,9 +22,9 @@ final class Config
         // returnUrl·returnSecret: 같은 PC talk-api에 '다시 가입한 계정인지' 묻는다(features.returncheck). 비밀값은 서버 설정 파일에만
         'talk' => ['msgPoints' => 1, 'returnUrl' => 'https://kkakkabatalk.com/talk-api/returning.php', 'returnSecret' => '', 'returnIp' => '127.0.0.1'], // 주소는 https 그대로(인증서 확인), 연결만 같은 PC로
         // 활동 하나마다(좋아요·댓글·1촌 등). hot: 날마다 두 배가 되는 활동 수
-        'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'play'=>3,'sing'=>3,'walk'=>5,'sleep'=>5,'hot'=>0],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
+        'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'play'=>3,'sing'=>3,'walk'=>5,'sleep'=>5,'call'=>5,'photo'=>5,'greet'=>5,'plan'=>3,'join'=>5,'test'=>3,'air'=>10,'hot'=>0],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
         // 활동마다 하루 받을 수 있는 횟수(관리자가 바꿈): 작은 활동 20번·10P 5번·큰 것 1번, 놀이 5·노래 3·걷기 4·잠 1
-        'eventDaily' => ['like'=>20,'chonAsk'=>20,'visit'=>20,'comment'=>20,'share'=>20,'browse'=>20,'media'=>5,'post'=>5,'chon'=>5,'friend'=>5,'blog'=>1,'profile'=>1,'invite'=>1,'gotLike'=>20,'gotComment'=>20,'gotShare'=>5,'likes10'=>1,'likes50'=>1,'likes100'=>1,'play'=>5,'sing'=>3,'walk'=>4,'sleep'=>1],
+        'eventDaily' => ['like'=>20,'chonAsk'=>20,'visit'=>20,'comment'=>20,'share'=>20,'browse'=>20,'media'=>5,'post'=>5,'chon'=>5,'friend'=>5,'blog'=>1,'profile'=>1,'invite'=>1,'gotLike'=>20,'gotComment'=>20,'gotShare'=>5,'likes10'=>1,'likes50'=>1,'likes100'=>1,'play'=>5,'sing'=>3,'walk'=>4,'sleep'=>1,'call'=>3,'photo'=>3,'greet'=>3,'plan'=>3,'join'=>3,'test'=>1,'air'=>1],
         'ctxAd' => ['showPoints' => 10, 'viewPoints' => 50, 'viewSeconds' => 10], // 대화 속 광고: 보임, 광고 화면을 끝까지 봄
         'attendanceWeekBonus' => 70000,
         'payoutEnabled' => false,

@@ -35,7 +35,7 @@ $check($act->event($b, ['kind' => 'blog', 'ref' => $ref()])['credited'] === 30 &
 foreach ([['kind' => 'hot', 'ref' => $ref()], ['kind' => 'nope', 'ref' => $ref()], ['kind' => 'like'], ['kind' => 'like', 'ref' => 'SHORT'], ['kind' => 'like', 'ref' => $ref(), 'short' => true], ['kind' => 'like', 'ref' => $ref(), 'points' => 999]] as $bad)
     $check($code(fn () => $act->event($a, $bad)) !== 'OK', '틀린 요청 거절 ' . json_encode($bad));
 $rows = array_column($act->events($a)['rows'], null, 'id');
-$check(count($rows) === 23 && $rows['invite']['points'] === 100 && !$rows['like']['hot'], '활동 표 23개, 두 배 없음');
+$check(count($rows) === 30 && $rows['invite']['points'] === 100 && !$rows['like']['hot'], '활동 표 30개, 두 배 없음');
 $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1, 'actevents' => 1, 'talkpoints' => 1, 'adpoints' => 1, 'todaygames' => 1], 'events' => ['hot' => 3]]));
 $act = new Activity($db, $cfg, new Ledger($db, $cfg));
@@ -51,6 +51,7 @@ $p = $user(); $sang = [];
 for ($i = 0; $i < 4; $i++) { $sang[] = $act->event($p, ['kind' => 'sing', 'ref' => $ref()])['credited']; $db->run('UPDATE kg_reward_ledger SET created_at = DATE_SUB(created_at, INTERVAL 2 MINUTE) WHERE user_id = ?', [$p]); }
 $check($sang === [3, 3, 3, 0], '노래 참여는 하루 3번까지 ' . json_encode($sang));
 $check($act->event($p, ['kind' => 'sleep', 'ref' => $ref()])['credited'] === 5 && $act->event($p, ['kind' => 'sleep', 'ref' => $ref()])['credited'] === 0, '잠 기록은 하루 한 번');
-$check(!array_filter($act->events($a)['rows'], fn ($x) => $x['hot'] && in_array($x['id'], ['play', 'sing', 'walk', 'sleep'], true)), '참여 포인트는 두 배 대상이 아님');
+$check(!array_filter($act->events($a)['rows'], fn ($x) => $x['hot'] && in_array($x['id'], ['play', 'sing', 'walk', 'sleep', 'call', 'photo', 'greet', 'plan', 'join', 'test', 'air'], true)), '참여 포인트는 두 배 대상이 아님');
+$n = $user(); $check($act->event($n, ['kind' => 'call', 'ref' => $ref()])['credited'] === 5 && $act->event($n, ['kind' => 'test', 'ref' => $ref()])['credited'] === 3 && $act->event($n, ['kind' => 'test', 'ref' => $ref()])['credited'] === 0, '통화 5P, 성격 테스트는 하루 한 번');
 echo "activity events: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
