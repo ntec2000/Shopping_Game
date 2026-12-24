@@ -39,7 +39,7 @@ export const GUIDES: Record<string, Guide> = {
     { t: '받은 견적 비교', d: '여러 가게의 견적을 나란히 보고 골라요.', at: '#/bookings', sel: 'text=견적 요청하기' },
     { t: '예약·픽업 QR', d: '톡에서 예약하면 여기에 QR 카드가 생겨요. 가게에서 보여 주면 돼요.', at: '#/bookings', sel: 'text=톡에서 예약하러 가기' },
   ] },
-  '#/me': { name: '마이페이지 설정', go: '#/me', steps: [
+  '#/me': { name: '마이페이지', go: '#/me', steps: [
     { t: '내 정보와 설정', d: '리워드, 선물함, 알림, 위치를 여기서 봐요. 오른쪽 위 QR로 친구가 나를 추가해요.', at: '#/me', sel: '[aria-label="내 친구 추가 QR"]' },
     { t: '사장님 모드', d: '켜면 내 가게를 열고 오늘의 특가를 톡으로 보낼 수 있어요.', at: '#/me', sel: 'text=사장님(제휴점) 모드' },
   ] },

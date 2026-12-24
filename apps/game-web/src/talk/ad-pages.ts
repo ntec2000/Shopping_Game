@@ -5,9 +5,10 @@
  */
 import { h, raw, set, tr } from '../ui/dom.ts';
 import './ad-pages.css';
+import { appLink, STORE } from '../ui/kkakkaba-app.ts';
 
 export interface AdPage { img: string; head: string[]; lead: string; cta: [label: string, href: string]; part?: () => HTMLElement; video?: [img: string, title: string, href: string]; fine: string }
-const SITE = 'https://www.kkakkaba.com', APP = 'https://play.google.com/store/apps/details?id=com.pathfinder.kkakkaba';
+const SITE = 'https://www.kkakkaba.com';
 
 /** 카드 한 장 골라 보기: 맛보기라 아무것도 쌓이지 않는다 */
 function cards(): HTMLElement {
@@ -22,7 +23,7 @@ const facts = (title: string, ...rows: [string, string][]) => () => h('section',
 const steps = (title: string, ...rows: string[]) => () => h('section', {}, h('h3', {}, title), h('ol', { class: 'adp-steps' }, ...rows.map((t) => h('li', {}, t))));
 
 export const PAGES: Record<'guest' | 'owner' | 'partner', AdPage> = {
-  guest: { img: '/promo/guest.webp', head: ['계산은 끝났는데,', '재미는 이제 시작'], lead: '까까바 제휴점에서 1만 원 이상 결제하면 할인 카드를 한 장 골라요. 고른 할인권은 다음에 쓸 수 있어요.', cta: ['까까바 앱 받기', APP], part: cards,
+  guest: { img: '/promo/guest.webp', head: ['계산은 끝났는데,', '재미는 이제 시작'], lead: '까까바 제휴점에서 1만 원 이상 결제하면 할인 카드를 한 장 골라요. 고른 할인권은 다음에 쓸 수 있어요.', cta: ['까까바 앱 받기', STORE], part: cards,
     video: ['/promo/v-guest.webp', '32초로 보는 까까바 할인권', 'https://www.youtube.com/watch?v=I7fpN-Fjt7E'],
     fine: '할인권은 10~100% 가운데 무작위로 나오고 90일 동안 쓸 수 있어요. 100%는 할인권의 가장 높은 값이고, 가게와 상품마다 할인 한도가 달라요. 이번에 결제한 돈을 돌려주는 것은 아니에요.' },
   owner: { img: '/promo/owner.webp', head: ['손님도 없는데', '광고비부터 내셨죠?'], lead: '까까바는 가게를 먼저 알리고, 매출이 생긴 뒤에 정산해요. 쓰던 결제 단말기도 그대로 쓰세요.', cta: ['입점 안내 보기', `${SITE}/affiliate-intro`], part: facts('시작할 때 드는 돈', ['0원', '가입비'], ['0원', '월 고정회비'], ['100만 ADP', '가입하면 받는 광고포인트']),
@@ -46,7 +47,7 @@ export function adView(p: AdPage, timer: Element, status: HTMLElement, own = tru
   const title = h('h2', {}, ...p.head.map((x) => h('span', {}, own ? x : raw(x)))), top = h('div', { class: 'adp-top' }, timer as HTMLElement, h('small', {}, '광고'));
   return h('section', { class: 'adp' },
     clip ? h('header', { class: 'adp-clip' }, ...clip, top) : h('header', { class: p.img ? 'adp-hero' : 'adp-hero is-bare' }, p.img ? h('img', { src: p.img, alt: '' }) : null, top, title),
-    h('div', { class: 'adp-body' }, status, clip ? title : null, p.lead ? h('p', { class: 'adp-lead' }, own ? p.lead : raw(p.lead)) : null, p.cta[1] ? (p.cta[1].startsWith('https://') ? out(p.cta[1], 'btn btn--block', p.cta[0]) : h('a', { class: 'btn btn--block', href: p.cta[1] }, p.cta[0])) : null,
+    h('div', { class: 'adp-body' }, status, clip ? title : null, p.lead ? h('p', { class: 'adp-lead' }, own ? p.lead : raw(p.lead)) : null, p.cta[1] ? (p.cta[1] === STORE ? appLink('btn btn--block', p.cta[0]) : p.cta[1].startsWith('https://') ? out(p.cta[1], 'btn btn--block', p.cta[0]) : h('a', { class: 'btn btn--block', href: p.cta[1] }, p.cta[0])) : null,
       p.part?.() ?? null, p.video ? out(p.video[2], 'adp-video', h('img', { src: p.video[0], alt: '', loading: 'lazy' }), h('span', {}, h('b', {}, p.video[1]), h('small', {}, '유튜브에서 보기'))) : null, p.fine ? h('p', { class: 'adp-fine' }, p.fine) : null),
     h('footer', { class: 'adp-foot' }, h('h3', {}, '까까바 공식 사이트와 채널'), h('nav', { 'aria-label': '까까바 공식 사이트와 채널' }, ...LINKS.map(([t, u]) => out(u, '', t))), h('p', {}, '광고주 (주)패스파인더랩스')));
 }

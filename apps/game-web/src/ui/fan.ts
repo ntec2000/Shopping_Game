@@ -2,6 +2,7 @@
 // 사진 부채: 상품 사진이 부채처럼 겹쳐 펼쳐지고, 누르면 크게 열려 좌우로 넘겨 본다.
 import { h } from './dom.ts';
 import { icClose } from './icons.ts';
+import { holdBack } from './back.ts';
 
 export interface FanPhoto { art: () => HTMLElement; caption: string; sub?: string }
 
@@ -24,7 +25,7 @@ export function photoFan(photos: FanPhoto[], label = '상품 사진') {
     const cap = h('p', { class: 'lightbox__cap' });
     const prev = h('button', { class: 'btn btn--line', type: 'button', onclick: () => go(-1) }, '이전');
     const next = h('button', { class: 'btn btn--line', type: 'button', onclick: () => go(1) }, '다음');
-    const close = () => { document.removeEventListener('keydown', onKey); box.remove(); prevFocus?.focus(); };
+    const close = () => { off(); document.removeEventListener('keydown', onKey); box.remove(); prevFocus?.focus(); };
     const box = h('div', { class: 'lightbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': label },
       h('div', { class: 'lightbox__scrim', onclick: close }),
       h('figure', { class: 'lightbox__fig' },
@@ -41,7 +42,7 @@ export function photoFan(photos: FanPhoto[], label = '상품 사진') {
     stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
     stage.addEventListener('pointerup', (e) => { const d = e.clientX - x0; if (Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
     document.addEventListener('keydown', onKey);
-    document.body.append(box); paint(); next.focus();
+    document.body.append(box); const off = holdBack(close); paint(); next.focus();
   }
   return el;
 }

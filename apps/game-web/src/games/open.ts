@@ -5,6 +5,7 @@
  */
 import '../open-games.css';
 import { h, toast } from '../ui/dom.ts';
+import { holdBack } from '../ui/back.ts';
 import type { GameCtx, GameDef } from './kit.ts';
 import { LIST, type OpenGame } from './open-list.ts';
 import { cleanSave, parseSave } from './open-save.ts';
@@ -38,13 +39,13 @@ function openGame(g: OpenGame, c: GameCtx) {
   const vis = () => { if (document.hidden) { on += performance.now() - since; since = Infinity; } else since = performance.now(); };
   const close = () => {
     if (closed) return; closed = true; clearTimeout(timer);
-    window.removeEventListener('message', msg); window.removeEventListener('popstate', close); document.removeEventListener('visibilitychange', vis);
+    window.removeEventListener('message', msg); off(); document.removeEventListener('visibilitychange', vis);
     box.remove(); document.documentElement.style.overflow = '';
     if (since !== Infinity) on += performance.now() - since;
     if (on >= ONE_PLAY) void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {});
   };
   window.addEventListener('message', msg); document.addEventListener('visibilitychange', vis);
-  history.pushState({ og: g.id }, ''); window.addEventListener('popstate', close); // 휴대폰의 뒤로 가기로도 닫힌다
+  const off = holdBack(close); // 휴대폰의 뒤로 가기로도 닫힌다
   document.documentElement.style.overflow = 'hidden'; document.body.append(box); c.onDispose(close);
 }
 

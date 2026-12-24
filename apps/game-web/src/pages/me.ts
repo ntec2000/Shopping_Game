@@ -117,6 +117,6 @@ export function mePage(): Page {
   void load();
   if (!TALK) return { el, title: '내 정보' };
   const code = () => void import('./talk.ts').then((x) => x.openMyCode()).catch(() => toast('QR을 열지 못했어요. 다시 눌러 주세요.', 'err'));
-  return { el, title: '마이페이지 설정', tools: [ // 포인트는 이 화면의 '리워드·교환' 줄에 있어 머리줄에서는 뺀다(좁은 휴대폰에서 제목이 사라지지 않게)
+  return { el, title: '마이페이지', tools: [ // 포인트는 이 화면의 '리워드·교환' 줄에 있어 머리줄에서는 뺀다(좁은 휴대폰에서 제목이 사라지지 않게)
     h('a', { class: 'icon-btn', href: '#/menu', 'aria-label': '전체 메뉴에서 찾기' }, icSearch()), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '내 친구 추가 QR', onclick: code }, icQrCode())] };
 }
