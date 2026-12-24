@@ -4,6 +4,7 @@ import { seen as count } from '../stats/seen.ts';
 import { featureOn } from '../ui/features.ts';
 import '../club.css';
 import { maskRich } from '../talk/app/safety.ts';
+import { isT16, TYPE_MARK, typeOf, type T16 } from '../talk/app/type16.ts';
 import { h, locale, set, toast, tr, raw as own } from '../ui/dom.ts';
 import { icBack, icon } from '../ui/icons.ts';
 import { storyGrid } from './story-grid.ts';
@@ -90,7 +91,7 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
     const { rich, urls } = await pics.send(r, first), docs = [...await clip.send(), ...await uploadFiles(c, files)];
     const content = article(rule(r), { ...input, photos: urls }, lv.lv, power(r, c.session.userId));
     safeText(r, c.session.userId, content.body);
-    const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}), ...(styled(rich) ? { [RICH]: maskRich(rich) } : {}), ...(guest || paper.value() !== 'plain' ? { [PAPER]: paper.value() } : {}),
+    const mine16 = typeOf(c.me.extra), full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(mine16 && !guest ? { [TYPE_MARK]: mine16 } : {}), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}), ...(styled(rich) ? { [RICH]: maskRich(rich) } : {}), ...(guest || paper.value() !== 'plain' ? { [PAPER]: paper.value() } : {}),
       ...(call.checked && power(r, me) >= 50 ? { [NOTICE]: { must: must.checked, until: Number(days.value) ? (at || Date.now()) + Number(days.value) * 86_400_000 : 0, to: people.filter((x) => x.el.checked).map((x) => x.u), later: at > 0 } } : {}) };
     if (at) { await book(c, r.id, full, at); toast('정한 시각에 올라가요. 메뉴의 예약함에서 볼 수 있어요.'); return; }
     const sent = await c.event(r.id, 'm.room.message', full, txnId());
@@ -181,13 +182,15 @@ export function boardPage(id: string, eventId?: string) {
       if (locked) root.append(h('p', { class: 'bd-note' }, '운영진만 글을 쓰는 게시판이에요. 댓글과 공감은 누구나 남길 수 있어요.'));
       let go: HTMLElement | null = null; if (!locked) { const b = action(guest ? '흔적 남기기' : '글 쓰기', async () => { await write(c, [r]); }); if (guest) { b.classList.add('bd-go'); root.append(b); } else { b.className = 'fm-write'; b.prepend(icWrite()); go = b; } }
       const tags = [...new Set([...preset, ...evs.flatMap((e) => e.redacted ? [] : strings(e.content[TAGS], 5))])].slice(0, 20), kinds = [...new Set(posts.map((p) => str(record(byId.get(p.id)!.content[ARTICLE]).kind)).filter((x): x is PostKind => x in names))];
+      const kinds16 = [...new Set(posts.map((p) => byId.get(p.id)!.content[TYPE_MARK]).filter(isT16))].sort(), my16 = typeOf(c.me.extra); let only16: T16 | '' = '';
+      const typePick = h('select', { class: 'bd-type', 'aria-label': '성격 유형으로 보기', onchange: () => { only16 = typePick.value as T16 | ''; show(); } }, h('option', { value: '' }, '성격 유형'), ...kinds16.map((t) => h('option', { value: t }, t === my16 ? tr('{0} (나와 같음)').replace('{0}', t) : t)));
       const bar = h('div', { class: 'bd-bar' }), show = () => {
         const pick = (v: View) => { view = v; keepView(id, v); show(); };
         set(bar, h('div', { class: 'fm-tabs', role: 'group', 'aria-label': '보기' }, ...([['list', '목록'], ['gallery', '사진'], ['days', '날짜별']] as const).map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => pick(v) }, t))), h('div', { class: 'pc-pills' }, pill('최신순', !hot && !talky, () => { hot = talky = false; show(); }), pill('인기순', hot, () => { hot = true; talky = false; show(); }), pill('댓글 많은 순', talky, () => { talky = true; hot = false; show(); }),
           ...(kinds.length > 1 ? kinds.map((k) => pill(names[k], kind === k, () => { kind = kind === k ? '' : k; show(); })) : []),
-          ...tags.map((t) => pill(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; show(); }, true))));
+          ...(kinds16.length ? [typePick] : []), ...tags.map((t) => pill(`#${t}`, tag === t, () => { tag = tag === t ? '' : t; show(); }, true))));
         const q = search.value.trim().toLowerCase(), tagged = tag ? new Set(byTag(evs, tag).map((e) => e.event_id)) : null;
-        const found = posts.filter((p) => (!tagged || tagged.has(p.id)) && (!kind || record(byId.get(p.id)!.content[ARTICLE]).kind === kind) && (!q || `${p.title} ${bodyOf(byId.get(p.id)!)}`.toLowerCase().includes(q)));
+        const found = posts.filter((p) => (!tagged || tagged.has(p.id)) && (!kind || record(byId.get(p.id)!.content[ARTICLE]).kind === kind) && (!only16 || byId.get(p.id)!.content[TYPE_MARK] === only16) && (!q || `${p.title} ${bodyOf(byId.get(p.id)!)}`.toLowerCase().includes(q)));
         const safety = new Set(byTag(evs, '안전 알림').map((e) => e.event_id));
         const sorted = hot ? sortHot(found, score) : talky ? [...found].sort((a, b) => b.comments - a.comments || b.ts - a.ts) : [...found].sort((a, b) => b.ts - a.ts);
         const urgent = new Map(neighborFeed(sorted.map((p) => ({ id: p.id, board: safety.has(p.id) ? 'safety' as const : 'free' as const, ts: p.ts })), Date.now()).map((p, i) => [p.id, i]));
@@ -201,7 +204,7 @@ export function boardPage(id: string, eventId?: string) {
         }
         const more = sorted.length > shown ? h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { shown += 100; show(); } }, tr('더 보기 ({0}개 남음)').replace('{0}', String(sorted.length - shown))) : null;
         set(list, ...(sorted.length ? [...sorted.slice(0, shown).map((p) => { const e = byId.get(p.id)!; return postCard(c, r, e, evs, { ...boardCard(e), href: href('board', id, p.id), pinned: p.pinned, flair: parent ? flairOf(parent, e.sender) : '', onTag: (t) => { tag = t; show(); } }); }), ...(more ? [more] : [])]
-          : [h('p', { class: 'bd-empty' }, q || tag || kind ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
+          : [h('p', { class: 'bd-empty' }, q || tag || kind || only16 ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
       };
       search.oninput = () => { shown = 100; show(); }; show(); root.append(bar, search, list);
       admin(); if (go) root.append(go);
@@ -239,7 +242,7 @@ export function boardPage(id: string, eventId?: string) {
           h('div', { class: 'fm-cm__a' }, asked && e.sender === me && x.sender !== me ? action(x.event_id === chosen ? '고른 답 거두기' : '이 답 고르기', async () => { await c.event(id, ANSWER, { [ANSWER]: { post: eventId, pick: x.event_id === chosen ? '' : x.event_id } }, txnId()); }) : null, ...voteButtons(c, r, x.event_id, score(x.event_id)), re ? null : h('button', { type: 'button', class: 'fm-re', onclick: () => form.reply(x.event_id, nameOf(r, x.sender)) }, '답글 쓰기'))); };
         root.append(h('div', { class: 'fm-chead' }, h('h3', {}, '댓글 ', h('b', { class: 'num' }, String(comments.length))), h('button', { type: 'button', class: 'fm-re', onclick: form.focus }, '댓글 쓰기')),
           h('ul', { class: 'fm-cm' }, ...comments.filter((x) => !up(x)).flatMap((x) => [one(x, false), ...comments.filter((y) => up(y) === x.event_id).map((y) => one(y, true))])), h('section', { class: 'fm-box', 'aria-label': '댓글 쓰기' }, ...form.parts), ad, link('글 목록', href('board', id)));
-        if (!seen.has(eventId)) { seen.add(eventId); const ids = [...new Set([...strings(r.mine.get(READ)?.ids, 1000), eventId])].slice(-1000); void c.setAccount(READ, { ids }, id).catch(() => { seen.delete(eventId); }); }
+        if (!seen.has(eventId)) { seen.add(eventId); if (e.sender !== me) { const at = location.hash; window.setTimeout(() => { if (location.hash === at && !document.hidden) void import('../talk/talk-points.ts').then((m) => m.evt('browse', eventId)).catch(() => {}); }, 10_000); } const ids = [...new Set([...strings(r.mine.get(READ)?.ids, 1000), eventId])].slice(-1000); void c.setAccount(READ, { ids }, id).catch(() => { seen.delete(eventId); }); }
       }
     }
     if (r.prev) root.append(action('지난 글 더 불러오기', async () => { await c.older(r); }));

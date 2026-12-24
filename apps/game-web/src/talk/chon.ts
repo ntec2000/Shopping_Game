@@ -57,12 +57,12 @@ export async function ask(c: MatrixClient, peer: string, msg: string) {
   const story = await storyOf(c, peer);
   if (story) { try { const s = await c.call<{ on?: boolean }>('GET', `/rooms/${encodeURIComponent(story)}/state/${CHON_OPEN}/`); if (s.on === false) throw new KitError('invalid', '지금은 1촌 신청을 받지 않는 분이에요.'); } catch (e) { if (e instanceof KitError) throw e; } }
   const text = msg.replace(/\s+/g, ' ').trim().slice(0, MSG_MAX);
-  await c.create({ preset: 'private_chat', name: '1촌 신청', ...(text && { topic: text }), invite: [peer], initial_state: [{ type: KIND, state_key: '', content: { kind: 'chon' } }] });
+  await c.create({ preset: 'private_chat', name: '1촌 신청', ...(text && { topic: text }), invite: [peer], initial_state: [{ type: KIND, state_key: '', content: { kind: 'chon' } }] }); void import('./talk-points.ts').then((m) => m.evt('chonAsk', peer)).catch(() => {});
 }
 /** 수락: 상대 스토리를 그룹과 함께 내 1촌에 넣는다 */
 export async function accept(c: MatrixClient, rid: string, group = '') {
   const r = c.rooms.get(rid); if (!r) return; const who = asker(r);
-  await c.join(rid); await addChon(c, who, group);
+  await c.join(rid); await addChon(c, who, group); void import('./talk-points.ts').then((m) => m.evt('chon', who)).catch(() => {});
 }
 export const decline = (c: MatrixClient, rid: string) => c.leave(rid);
 /** 신고: 톡 서버의 방 신고(운영자가 본다). 서버가 받지 못해도 차단은 이어서 한다 */
@@ -78,7 +78,7 @@ export async function settleChon(c: MatrixClient) {
       const from = asker(r);
       if (r.invite) { if (!open || blocked.has(from)) await c.leave(r.id).catch(() => {}); continue; }
       const other = Object.entries(r.members).find(([id]) => id !== me);
-      if (from === me && other?.[1].membership === 'join') { await addChon(c, other[0]); await c.leave(r.id).catch(() => {}); }
+      if (from === me && other?.[1].membership === 'join') { await addChon(c, other[0]); void import('./talk-points.ts').then((m) => m.evt('chon', other[0])).catch(() => {}); await c.leave(r.id).catch(() => {}); }
       else if (from === me && other && other[1].membership === 'leave') await c.leave(r.id).catch(() => {}); // 거절
       else if (from !== me && r.members[from]?.membership === 'leave') await c.leave(r.id).catch(() => {});
     }

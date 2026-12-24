@@ -116,6 +116,7 @@ const ALL_MENU: MenuGroup[] = [
   ] },
   { id: 'fun', name: '재미·운세', em: '🔮', subs: [
     { name: '읽을거리', items: [I('#/cards', '카드 뉴스', '📰', '절약 안전 건강 생활', 'NEW')] },
+    { name: '성격', items: [I('#/type16', '16가지 성격 유형', '🧩', 'MBTI 엠비티아이 성격 테스트 인지기능', 'NEW')] },
     { name: '로또', items: [I('#/lotto', '로또 행운 번호', '🍀', '추첨기 당첨번호', 'HOT')] },
     { name: '운세', items: [
       I('#/fortune', '오늘의 운세', '🔮', '띠 오늘'), I('#/fortune/saju', '사주·명리', '☯️'), I('#/fortune/tojeong', '토정비결', '📜'),

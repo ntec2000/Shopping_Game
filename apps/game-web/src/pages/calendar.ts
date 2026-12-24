@@ -13,7 +13,7 @@ const DAY = 86_400_000, two = (n: number) => String(n).padStart(2, '0');
 const localInput = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
 const clock = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }), dayText = new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', weekday: 'long' });
 const select = (opts: [string, string][], value: string) => { const s = h('select', { class: 'inp' }, ...opts.map(([v, t]) => h('option', { value: v }, t))); s.value = value; return s; };
-const save = (c: MatrixClient, events: CalEvent[]) => c.setAccount(CAL, { events });
+const save = async (c: MatrixClient, events: CalEvent[]) => { const was = c.account.get(CAL)?.events, more = events.length > (Array.isArray(was) ? was.length : 0); await c.setAccount(CAL, { events }); if (more) void import('../talk/talk-points.ts').then((m) => m.evt('plan', `cal${Date.now()}`)).catch(() => {}); };
 
 function edit(c: MatrixClient, day: number, old?: CalEvent) {
   const now = new Date(), start = old?.start ?? new Date(day).setHours(now.getHours() + 1, 0, 0, 0);

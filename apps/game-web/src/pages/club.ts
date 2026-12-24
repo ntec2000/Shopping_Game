@@ -153,7 +153,7 @@ export async function knock(c: MatrixClient, id: string, note: string) {
 
 export async function accept(c: MatrixClient, r: Room) {
   if (r.invite && !r.state.has(`${ONBOARD}|`)) { // 초대장에는 규칙이 없다. 들어간 뒤 규칙 확인을 받아야 게시판이 열린다
-    await c.join(r.id); toast(isSpace(r) ? '들어왔어요. 가입 규칙을 확인해 주세요.' : '초대를 받았어요.'); return;
+    await c.join(r.id); void import('../talk/talk-points.ts').then((m) => m.evt('join', r.id)).catch(() => {}); toast(isSpace(r) ? '들어왔어요. 가입 규칙을 확인해 주세요.' : '초대를 받았어요.'); return;
   }
   const info = stateOf(r, ONBOARD), o = onboardSetup(strings(info.rules, 10), strings(info.questions, 3), strings(info.interests, 30));
   const club = readClub(stateOf(r, CLUB)), age = myAge(c);
@@ -164,7 +164,7 @@ export async function accept(c: MatrixClient, r: Room) {
   const picks = o.interests.map((x) => ({ x, el: h('input', { type: 'checkbox', 'aria-label': x }) }));
   dialog('가입하기', [...o.rules.map((x) => h('p', {}, raw(x))), h('label', {}, yes, '규칙에 동의합니다'), ...answers, ...(picks.length ? [h('p', {}, '관심사를 골라 주세요 (선택)'), h('div', { class: 'bd-pick' }, ...picks.map((p) => h('label', {}, p.el, raw(p.x))))] : [])], async () => {
     const a = joinAnswer(o, yes.checked, answers.map((x) => x.value), picks.filter((p) => p.el.checked).map((p) => p.x));
-    await c.join(r.id);
+    await c.join(r.id); void import('../talk/talk-points.ts').then((m) => m.evt('join', r.id)).catch(() => {});
     if (isSpace(r)) { await c.event(r.id, JOIN_ANSWER, a, txnId()).catch((e: unknown) => { if (e instanceof MatrixError && e.code === 'M_FORBIDDEN') return c.event(r.id, ONBOARD, a, txnId()); throw e; }); await c.setAccount(ONBOARD, { agreed: true }, r.id); } // 예전 모임은 새 타입을 몰라 옛 타입으로
     toast('가입했어요.');
   });

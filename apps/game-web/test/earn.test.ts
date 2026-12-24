@@ -39,3 +39,10 @@ test('활동 계급: 이등병부터 대장까지 19단계, 부사관까지는 �
   assert.ok(RANKS[7]![1] < 2_000); for (let i = 10; i < 19; i++) assert.ok(RANKS[i]![1] - RANKS[i - 1]![1] >= RANKS[8]![1] - RANKS[7]![1], RANKS[i]![0]);
 
 });
+test('통화, 사진첩, 축하 카드도 활동으로 센다', async () => {
+  const { eventOf, EVENTS } = await import('../src/talk/earn-data.ts');
+  const { CALL_LOG } = await import('../src/talk/p2p/signal.ts'), log = (sec: number) => eventOf('m.room.message', { body: '통화', [CALL_LOG]: { sec } });
+  assert.deepEqual([log(60), log(59), log(NaN)], [{ kind: 'call' }, null, null]);
+  assert.deepEqual(eventOf('com.kkakkabatalk.photo', { items: [{ u: 'mxc://a/b' }] }), { kind: 'photo' }); assert.equal(eventOf('com.kkakkabatalk.photo', { del: ['mxc://a/b'] }), null);
+  assert.deepEqual(eventOf('m.room.message', { body: '축하해요', 'com.kkakkabatalk.card': { design: 'cake' } }), { kind: 'greet' }); assert.ok(Object.keys(EVENTS).length >= 20);
+});

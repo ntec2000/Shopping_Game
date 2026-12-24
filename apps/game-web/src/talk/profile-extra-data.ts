@@ -1,5 +1,6 @@
 import { emptyProfile, setLinks, setBirthday, birthdaysToday, statusNow, type Profile2 } from './kit/profile2.ts';
 import { readLook } from './look-data.ts';
+import { isT16 } from './app/type16.ts';
 import type { MatrixClient } from './matrix.ts';
 
 export const PUBLIC_PROFILE = 'com.kkakkabatalk.profile_public';
@@ -30,6 +31,7 @@ export async function savePublicProfile(c: MatrixClient, content: Record<string,
   if (Object.keys(src).length) Object.assign(value, { look: { ...readLook(src), ...(typeof at === 'number' && Number.isSafeInteger(at) && { at }) } });
   if ((content.nosuggest ?? obj(c.me?.extra).nosuggest) === true) Object.assign(value, { nosuggest: true }); // 추천 친구에 나를 보이지 않기
   const all = content.suggestAll ?? obj(c.me?.extra).suggestAll; if (typeof all === 'boolean') Object.assign(value, { suggestAll: all }); // 가입한 모든 회원의 추천에 보이기(직접 고른 것만)
+  const t16 = content.t16 ?? obj(c.me?.extra).t16; if (isT16(t16)) Object.assign(value, { t16 }); // 성격 유형 네 글자(직접 켠 사람만). ''를 주면 내린다
   await c.setProfileExtra(value);
   await c.setAccount(PUBLIC_PROFILE, value);
   await c.setStatus('');

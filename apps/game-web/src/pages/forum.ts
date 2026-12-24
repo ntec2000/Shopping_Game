@@ -21,6 +21,7 @@ import { coverOf } from '../talk/video-cover.ts';
 import { action, href, power, record, str, strings } from './club.ts';
 import { boardCard, nameOf } from './post-card.ts';
 import { markRow } from '../talk/marks.ts';
+import { isT16, TYPE_MARK, typeOf } from '../talk/app/type16.ts';
 import { filesOf } from './post-tools.ts';
 import { boardEvents, noticesOf, READ, write } from './board.ts';
 
@@ -74,14 +75,14 @@ function rowsOf(c: MatrixClient, boards: readonly Room[], many: boolean): Row[] 
     const evs = boardEvents(room), byId = new Map(evs.map((e) => [e.event_id, e])), t = tally(evs, me), done = new Set(strings(room.mine.get(READ)?.ids, 1000)), views = viewsOf(room.id, power(room, me) >= 100);
     return board(evs, noticesOf(room, evs)).filter((p) => !off.has(p.sender)).map((p): Row => {
       const e = byId.get(p.id)!, card = boardCard(e), tags = card.tags ?? [], clip = filesOf(e).find((f) => /^video\/(mp4|webm|quicktime)$/.test(f.type)), url = card.photos[0] ?? '';
-      return { id: p.id, ts: p.ts, title: p.title || (card.text ?? '').slice(0, 60), text: card.text ?? '', topic: tags[0] ?? '', tags, sender: p.sender, up: t(p.id).up, comments: p.comments, ...(views ? { views: views[p.id] ?? 0 } : {}), photo: !!url, video: !!clip, mine: p.sender === me, friend: !!pals[p.sender], read: done.has(p.id), pin: p.pinned ? readNotice(e.content).must ? 2 : 1 : 0, room, where: many ? str(room.title, 40) : '', name: nameOf(room, p.sender), url, clip };
+      return { id: p.id, ts: p.ts, title: p.title || (card.text ?? '').slice(0, 60), text: card.text ?? '', topic: tags[0] ?? '', tags, sender: p.sender, up: t(p.id).up, comments: p.comments, ...(views ? { views: views[p.id] ?? 0 } : {}), photo: !!url, video: !!clip, mine: p.sender === me, friend: !!pals[p.sender], read: done.has(p.id), pin: p.pinned ? readNotice(e.content).must ? 2 : 1 : 0, ...(isT16(e.content[TYPE_MARK]) ? { t16: e.content[TYPE_MARK] } : {}), room, where: many ? str(room.title, 40) : '', name: nameOf(room, p.sender), url, clip };
     });
   });
 }
 
 const rowOf = (c: MatrixClient, x: Row) => h('li', {}, h('a', { class: x.read ? 'fm-row is-read' : 'fm-row', href: href('board', x.room.id, x.id) },
       h('span', { class: 'fm-t' }, h('span', { class: 'fm-line' }, x.pin ? h('em', { class: 'fm-pin' }, x.pin === 2 ? '필독' : '공지') : x.topic || x.where ? h('em', {}, raw(`[${x.topic ? tr(x.topic) : x.where}]`)) : null, h('b', {}, raw(x.title)), x.comments ? h('i', { class: 'fm-n num', 'aria-label': tr('댓글 {0}개').replace('{0}', String(x.comments)) }, `(${x.comments})`) : null, Date.now() - x.ts < 86_400_000 ? h('i', { class: 'fm-new', 'aria-label': '새 글' }, 'N') : null),
-        h('small', { class: 'num' }, h('span', {}, raw(x.name)), markRow(c, x.sender), h('span', {}, shortTime(x.ts, Date.now(), (n) => n ? tr('{0}분 전').replace('{0}', String(n)) : tr('방금'))), x.views === undefined ? null : h('span', {}, `${tr('조회')} ${x.views}`), h('span', {}, `${tr('추천')} `, x.up ? h('strong', {}, String(x.up)) : '0'))),
+        h('small', { class: 'num' }, h('span', {}, raw(x.name)), markRow(c, x.sender), x.t16 ? h('span', {}, raw(x.t16)) : null, h('span', {}, shortTime(x.ts, Date.now(), (n) => n ? tr('{0}분 전').replace('{0}', String(n)) : tr('방금'))), x.views === undefined ? null : h('span', {}, `${tr('조회')} ${x.views}`), h('span', {}, `${tr('추천')} `, x.up ? h('strong', {}, String(x.up)) : '0'))),
       thumb(c, x)));
 /** 커뮤니티 첫 화면에 보일 공개 게시판의 새 글 몇 줄 */
 export const newest = (c: MatrixClient, boards: readonly Room[], n: number) => h('ul', { class: 'fm-list' }, ...rowsOf(c, boards, true).sort((a, b) => b.pin - a.pin || b.ts - a.ts).slice(0, n).map((x) => rowOf(c, x)));
@@ -101,7 +102,7 @@ export function forum(onView?: (v: 'gallery' | 'days') => void) {
     const body = () => {
       const now = Date.now(), base = hit ? { ...s, tab: 'hot' as const } : s, { notices, posts } = sift(all, { ...base, subs }, now), rows = posts as Row[], cut = rows.slice(0, shown), more = rows.length - cut.length;
       set(list, ...(s.tab === 'sub' && !hit ? [subBox()] : []), ...(notices.length ? [h('ul', { class: 'fm-list is-notice' }, ...(notices as Row[]).slice(0, 5).map((x) => rowOf(c, x)))] : []),
-        ...(cut.length ? [h('ul', { class: 'fm-list' }, ...cut.slice(0, 7).map((x) => rowOf(c, x))), ...(cut.length > 7 ? [ads[0]!, h('ul', { class: 'fm-list' }, ...cut.slice(7).map((x) => rowOf(c, x)))] : [])] : [h('p', { class: 'bd-empty' }, s.q || s.topic || s.photo || s.video || s.mine || s.unread ? '찾는 글이 없어요.' : hit || s.tab === 'hot' ? '아직 인기글이 없어요. 마음에 드는 글에 추천을 눌러 보세요.' : s.tab === 'sub' ? '구독한 주제의 글과 친구가 쓴 글이 여기에 모여요.' : '첫 글을 남겨 보세요.')]),
+        ...(cut.length ? [h('ul', { class: 'fm-list' }, ...cut.slice(0, 7).map((x) => rowOf(c, x))), ...(cut.length > 7 ? [ads[0]!, h('ul', { class: 'fm-list' }, ...cut.slice(7).map((x) => rowOf(c, x)))] : [])] : [h('p', { class: 'bd-empty' }, s.q || s.topic || s.photo || s.video || s.mine || s.unread || s.t16 ? '찾는 글이 없어요.' : hit || s.tab === 'hot' ? '아직 인기글이 없어요. 마음에 드는 글에 추천을 눌러 보세요.' : s.tab === 'sub' ? '구독한 주제의 글과 친구가 쓴 글이 여기에 모여요.' : '첫 글을 남겨 보세요.')]),
         ...(more > 0 ? [h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { shown += 30; body(); } }, tr('더 보기 ({0}개 남음)').replace('{0}', String(more)))] : []),
         ...(boards.some((r) => r.prev) ? [action('지난 글 더 불러오기', async () => { await Promise.all(boards.filter((r) => r.prev).map((r) => c.older(r))); }, 'btn--ghost btn--block')] : []), ads[1]!);
     };
@@ -109,7 +110,8 @@ export function forum(onView?: (v: 'gallery' | 'days') => void) {
     const subBox = () => h('section', { class: 'fm-subs' }, h('b', {}, '구독할 주제를 골라요'), h('div', {}, ...list0.map((t) => { const on = subs.includes(t); return h('button', { type: 'button', 'aria-pressed': String(on), onclick: (e: Event) => { (e.currentTarget as HTMLButtonElement).disabled = true; void save(on ? subs.filter((x) => x !== t) : [...subs, t]); } }, raw(tr(t))); })));
     const sieve = () => {
       const box = (key: 'photo' | 'video' | 'mine' | 'unread' | 'hideNotice', label: string) => { const i = h('input', { type: 'checkbox', checked: s[key] }) as HTMLInputElement; i.onchange = () => { s = { ...s, [key]: i.checked }; }; return h('label', { class: 'fm-check' }, h('span', {}, label), i); };
-      const m = openModal(h('div', { class: 'sheet fm-sieve' }, h('h2', {}, '필터'), box('photo', '사진 있는 글만'), box('video', '영상 있는 글만'), box('mine', '내가 쓴 글만'), box('unread', '안 읽은 글만'), box('hideNotice', '공지 숨기기'),
+      const kinds = [...new Set(all.flatMap((x) => x.t16 ? [x.t16] : []))].sort(), mine = typeOf(c.me.extra), type = h('select', { class: 'inp', 'aria-label': '성격 유형으로 보기' }, h('option', { value: '' }, '모든 유형'), ...kinds.map((t) => h('option', { value: t }, raw(t === mine ? tr('{0} (나와 같음)').replace('{0}', t) : t)))); type.value = s.t16; type.onchange = () => { s = { ...s, t16: type.value }; };
+      const m = openModal(h('div', { class: 'sheet fm-sieve' }, h('h2', {}, '필터'), box('photo', '사진 있는 글만'), box('video', '영상 있는 글만'), box('mine', '내가 쓴 글만'), box('unread', '안 읽은 글만'), box('hideNotice', '공지 숨기기'), kinds.length ? h('label', { class: 'fm-check' }, h('span', {}, '글쓴이 성격 유형'), type) : null,
         ...(onView ? [h('div', { class: 'fm-views' }, h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => { m.close(); onView('gallery'); } }, '사진으로 보기'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => { m.close(); onView('days'); } }, '날짜별로 보기'))] : []),
         h('button', { type: 'button', class: 'btn btn--block', onclick: () => { m.close(); } }, '적용하기')), { label: '필터', onClose: () => { shown = 30; redraw(); } });
     };
@@ -119,7 +121,7 @@ export function forum(onView?: (v: 'gallery' | 'days') => void) {
       if (here) nav.append(h('a', { href: home, onclick: () => { hitNext = true; } }, 'HIT'), h('a', { href: home }, '전체')); else nav.append(tab('HIT', hit, () => { hit = true; redraw(); }), tab('전체', !hit, () => { hit = false; redraw(); }));
       nav.append(...siblings.map((r) => h('a', { href: href('board', r.id), ...(r.id === here ? { 'aria-current': 'page' } : {}) }, raw(str(r.title, 20)))));
       const order = h('select', { 'aria-label': '정렬' }, ...ORDERS.filter(([k]) => k !== 'view' || all.some((x) => x.views !== undefined)).map(([k, t]) => h('option', { value: k }, t))) as HTMLSelectElement; order.value = s.order; order.onchange = () => { s = { ...s, order: order.value as Order }; shown = 30; body(); };
-      const on = [s.photo, s.video, s.mine, s.unread, s.hideNotice].filter(Boolean).length; body();
+      const on = [s.photo, s.video, s.mine, s.unread, s.hideNotice, s.t16].filter(Boolean).length; body();
       return [nav, ...(hit ? [h('p', { class: 'fm-hit' }, '이번 주에 추천과 댓글을 많이 받은 글이에요.')] : [h('div', { class: 'fm-tabs', role: 'group', 'aria-label': '글 모음' }, tab('전체글', s.tab === 'all', () => pickTab('all')), tab('인기글', s.tab === 'hot', () => pickTab('hot')), tab('구독글', s.tab === 'sub', () => pickTab('sub'))),
         ...(list0.length && s.tab !== 'sub' ? [h('div', { class: wide ? 'fm-top is-wide' : 'fm-top' }, h('div', { class: 'fm-topics', role: 'group', 'aria-label': '주제' }, ...['', ...list0].map((t) => tab(t ? raw(tr(t)) : '전체 주제', s.topic === t, () => { s = { ...s, topic: t }; shown = 30; redraw(); }))), list0.length > 4 ? h('button', { type: 'button', class: 'fm-wide', 'aria-expanded': String(wide), 'aria-label': wide ? '주제 접기' : '주제 모두 보기', onclick: () => { wide = !wide; redraw(); } }, icDown()) : null)] : [])]),
         h('div', { class: 'fm-bar' }, h('span', { class: 'fm-order' }, icClock(), hit || s.tab === 'hot' ? h('span', {}, '인기순') : order, hit || s.tab === 'hot' ? null : icDown()), h('button', { type: 'button', class: 'fm-sift', onclick: sieve }, icSift(), '필터', on ? h('b', { class: 'num' }, String(on)) : null),
