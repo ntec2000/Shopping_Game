@@ -82,7 +82,7 @@ export function prizePage(): Page {
     const btns = [spinB, bowB];
     spinB.addEventListener('click', () => void go('spin', spinB)); bowB.addEventListener('click', () => void go('bow', bowB));
     if (w.entered) btns.forEach((x) => (x.disabled = true));
-    const legend = h('p', { class: 'pz-legend' }, ...([['#d8f34e', '시식권'], ['#7950EA', '상품'], ['#ffc531', '상품교환권'], ['#30d1b4', '할인권'], ['#ececea', '꽝']] as const).map(([c, t]) => { const i = h('i', {}); i.style.background = c; return h('span', {}, i, t); }));
+    const legend = h('p', { class: 'pz-legend' }, ...([['#d8f34e', '시식권'], ['#2b2b2e', '상품'], ['#ffc531', '상품교환권'], ['#30d1b4', '할인권'], ['#ececea', '꽝']] as const).map(([c, t]) => { const i = h('i', {}); i.style.background = c; return h('span', {}, i, t); }));
     body.replaceChildren(chips, h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, store.name), h('span', { class: 'muted' }, w.plan)),
       wheel.el, legend, msg, h('div', { class: 'lx-ctl' }, spinB, bowB),
       h('p', { class: 'lx-fine' }, '무료 응모예요. 매장마다 하루 한 번, 돈이나 포인트를 쓰지 않아요. 결과는 추첨으로 정해지고 돌리기·활쏘기는 결과를 보여 주는 연출이에요. 칸이 클수록 잘 나와요.')));

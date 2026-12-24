@@ -7,7 +7,7 @@
 .goal-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
 .goal-list li > :first-child { min-width: 0; }
 .goal-list li > :last-child { flex-shrink: 0; }
-.goal-list a, .goal-products a { display: flex; align-items: center; }
+.goal-list a, .goal-products a { display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; } .goals > .btn, .goals > button { margin-bottom: 12px; }
 .goal-products li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .goal-form { display: grid; gap: 12px; margin-top: 16px; }
 .goal-form label, .goal-form select, .goal-form input { display: block; width: 100%; box-sizing: border-box; }

@@ -31,7 +31,7 @@ export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: n
   const num = h('span', { class: 'u353-n num', 'aria-live': 'polite' });
   const go = h('button', { type: 'button', class: 'u353-go' });
   const tool = svg('svg', { class: 'u353-stp', viewBox: '0 0 54 70', 'aria-hidden': 'true' },
-    svg('rect', { x: 19, y: 0, width: 16, height: 30, rx: 7, fill: '#4A2BB0' }), svg('rect', { x: 10, y: 28, width: 34, height: 14, rx: 4, fill: '#7950EA' }), svg('rect', { x: 6, y: 40, width: 42, height: 12, rx: 3, fill: '#30D1B4' }));
+    svg('rect', { x: 19, y: 0, width: 16, height: 30, rx: 7, fill: '#101010' }), svg('rect', { x: 10, y: 28, width: 34, height: 14, rx: 4, fill: '#2b2b2e' }), svg('rect', { x: 6, y: 40, width: 42, height: 12, rx: 3, fill: '#30D1B4' }));
   const root = h('div', { class: `u353${n >= 7 ? ' is-done' : ''}` },
     h('div', { class: 'u353-cd' }, h('div', { class: 'u353-in' },
       h('div', { class: 'u353-fr' },

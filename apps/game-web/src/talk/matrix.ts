@@ -211,7 +211,7 @@ export const KIND = 'com.kkakkabatalk.kind';
 export const SHOPCHAT = 'com.kkakkabatalk.shopchat';
 /** 방 종류. 초대장에는 서버가 기본 정보만 담아 주므로 만들 때 m.room.create에도 적어 둔다 */
 export const kindOf = (r: Room) => str(stateOf(r, KIND).kind) || str(stateOf(r, 'm.room.create')[KIND]);
-export const isChat = (r: Room) => !isSpace(r) && !kindOf(r);
+export const isChat = (r: Room) => !isSpace(r) && !kindOf(r) && stateOf(r, 'm.room.create')['com.kkakkabatalk.story'] !== true; // 종류 표시가 없는 옛 스토리 방도 채팅 목록에 넣지 않는다
 
 /** 나 말고 방에 있는(또는 초대된) 사람 */
 export const others = (r: Room, me: string) => Object.keys(r.members).filter((id) => id !== me && /^(join|invite)$/.test(r.members[id]!.membership));

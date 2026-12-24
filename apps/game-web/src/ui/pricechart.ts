@@ -22,9 +22,9 @@ export function priceChart(pts: [number, number][], o: ChartOpts): SVGElement {
   if (o.floor != null) kids.push(svg('line', { x1: P.l, x2: W - P.r, y1: y(o.floor).toFixed(1), y2: y(o.floor).toFixed(1), stroke: '#e5352b', 'stroke-dasharray': '4 4', 'stroke-width': 1.5 }));
   if (pts.length) {
     const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join(' ');
-    kids.push(svg('path', { d: `${d} L${x(pts.at(-1)![0]).toFixed(1)} ${H - P.b} L${x(pts[0]![0]).toFixed(1)} ${H - P.b} Z`, fill: o.color ?? '#7950EA', 'fill-opacity': 0.1 }));
-    kids.push(svg('path', { d, fill: 'none', stroke: o.color ?? '#7950EA', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
-    const last = pts.at(-1)!; kids.push(svg('circle', { cx: x(last[0]).toFixed(1), cy: y(last[1]).toFixed(1), r: 5, fill: o.color ?? '#7950EA', stroke: '#fff', 'stroke-width': 2 }));
+    kids.push(svg('path', { d: `${d} L${x(pts.at(-1)![0]).toFixed(1)} ${H - P.b} L${x(pts[0]![0]).toFixed(1)} ${H - P.b} Z`, fill: o.color ?? '#101010', 'fill-opacity': 0.1 }));
+    kids.push(svg('path', { d, fill: 'none', stroke: o.color ?? '#101010', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+    const last = pts.at(-1)!; kids.push(svg('circle', { cx: x(last[0]).toFixed(1), cy: y(last[1]).toFixed(1), r: 5, fill: o.color ?? '#101010', stroke: '#fff', 'stroke-width': 2 }));
   }
   for (const m of o.marks ?? []) kids.push(svg('circle', { cx: x(m.t).toFixed(1), cy: y(m.v).toFixed(1), r: m.me ? 5 : 3.5, fill: m.me ? '#d8f34e' : '#9c9ca3', stroke: '#1b1b1e', 'stroke-width': 1 }));
   const el = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'pchart', role: 'img', 'aria-label': o.label }, ...kids);

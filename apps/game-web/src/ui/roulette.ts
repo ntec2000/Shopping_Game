@@ -3,8 +3,8 @@ import { play } from './sfx.ts';
 // 룰렛: 칸이 보이는 원판이 돌다가 서버가 정한 칸에서 천천히 멈춘다. 위쪽 바늘이 멈춘 칸을 가리킨다.
 import { h, prefersReducedMotion, svg } from './dom.ts';
 
-const FILLS = ['#7950EA', '#30D1B4', '#1D1838', '#A58BF2', '#22B99D', '#4A2BB0'];
-const INK = ['#fff', '#1D1838', '#fff', '#1D1838', '#1D1838', '#fff'];
+const FILLS = ['#d8f34e', '#101010', '#eef6c4', '#2b2b2e', '#d8f34e', '#4a4a50'];
+const INK = ['#101010', '#fff', '#101010', '#fff', '#101010', '#fff'];
 
 /** @param names 칸마다 매장 이름(있으면 위에 크게, 포인트는 아래 작게) */
 export function rouletteWheel(segments: number[], names: string[] = []) {
@@ -21,7 +21,7 @@ export function rouletteWheel(segments: number[], names: string[] = []) {
     const sub = svg('text', { x: R, y: 46, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 900, fill: INK[i % INK.length]!, transform: `rotate(${mid} ${R} ${R})` });
     sub.textContent = `${v}P`;
     return [path, label, sub];
-  }), svg('circle', { cx: R, cy: R, r: 18, fill: '#fff' }), svg('circle', { cx: R, cy: R, r: 9, fill: '#7950EA' }));
+  }), svg('circle', { cx: R, cy: R, r: 18, fill: '#fff' }), svg('circle', { cx: R, cy: R, r: 9, fill: '#101010' }));
   const wheel = svg('svg', { viewBox: '0 0 200 200', class: 'u331-disc', 'aria-hidden': 'true' }, svg('circle', { cx: R, cy: R, r: 99, fill: '#fff' }), disc);
   const el = h('div', { class: 'u331' }, wheel, h('span', { class: 'u331-pin', 'aria-hidden': 'true' }));
   let angle = 0;

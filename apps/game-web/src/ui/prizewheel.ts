@@ -7,7 +7,7 @@ import { h, prefersReducedMotion, svg, tr } from './dom.ts';
 import type { PrizeSlice } from '../api/prize-mock.ts';
 
 const FILL: Record<PrizeSlice['kind'], [string, string]> = {
-  miss: ['#ececea', '#5f5f66'], taste: ['#d8f34e', '#101010'], item: ['#7950EA', '#ffffff'], voucher: ['#ffc531', '#101010'], discount: ['#30d1b4', '#0b2b25'],
+  miss: ['#ececea', '#5f5f66'], taste: ['#d8f34e', '#101010'], item: ['#2b2b2e', '#ffffff'], voucher: ['#ffc531', '#101010'], discount: ['#30d1b4', '#0b2b25'],
 };
 
 export function prizeWheel(slices: PrizeSlice[]) {
@@ -35,7 +35,7 @@ export function prizeWheel(slices: PrizeSlice[]) {
   const disc = svg('g', {}, ...parts);
   const board = svg('svg', { viewBox: '0 0 300 300', class: 'pw__svg', role: 'img', 'aria-label': `경품 돌림판: ${slices.map((s) => s.label).join(', ')}` },
     defs, svg('circle', { cx: R, cy: R, r: 149, fill: '#1b1b1e' }), disc,
-    svg('circle', { cx: R, cy: R, r: 26, fill: '#fff', stroke: '#1b1b1e', 'stroke-width': 4 }), svg('circle', { cx: R, cy: R, r: 9, fill: '#7950EA' }));
+    svg('circle', { cx: R, cy: R, r: 26, fill: '#fff', stroke: '#1b1b1e', 'stroke-width': 4 }), svg('circle', { cx: R, cy: R, r: 9, fill: '#101010' }));
   const arrow = h('span', { class: 'pw__arrow', 'aria-hidden': 'true' });
   const el = h('div', { class: 'pw' }, h('span', { class: 'pw__pin', 'aria-hidden': 'true' }), board, arrow);
   let angle = 0, speed = 0.12, raf = 0, last = 0, stopped = false;
