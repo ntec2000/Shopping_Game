@@ -23,7 +23,8 @@ html.kd .av__save { width: auto; min-width: 64px; min-height: 44px; margin: 0; p
 .av__photo { width: 100%; object-fit: cover; object-position: top; } /* 낮은 화면에서도 옷이 옆에서 잘리지 않게 폭에 맞춘다 */
 .av__photo.is-low { object-position: bottom; } /* 옷을 고를 때는 아래쪽을 보여 준다 */
 .av__photo.is-full { width: auto; object-fit: contain; aspect-ratio: 9 / 16; }
-.av__scope { position: absolute; left: 10px; top: calc(max(4px, env(safe-area-inset-top)) + 54px); background: var(--surface); }
+.av__side { position: absolute; left: 10px; top: calc(max(4px, env(safe-area-inset-top)) + 54px); display: grid; justify-items: start; gap: 8px; }
+.av__scope { background: var(--surface); }
 .av__scope button { min-width: 52px; min-height: 38px; padding: 0 12px; }
 .av__wait { grid-area: 1 / 1; place-self: center; margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--surface); font-size: .9375rem; }
 .av__tools { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 8px; }
@@ -61,7 +62,7 @@ html.kd .av__save { width: auto; min-width: 64px; min-height: 44px; margin: 0; p
 @media (min-width: 768px), (orientation: landscape) and (max-height: 520px) {
   html.kd .av { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(320px, 440px); }
   .av__top { grid-column: 1 / -1; } .av__see { grid-area: 1 / 1 / 5 / 2; place-items: end center; } .av__3d, .av__flat { height: min(100%, 50vw); max-height: 720px; } .av__top { grid-column: 1; }
-  .av__nav { grid-area: 2 / 2; } .av__panel { grid-area: 3 / 2; } .av__end { grid-area: 4 / 2; }
+  .av .av__nav { grid-area: 2 / 2; } .av .av__panel { grid-area: 3 / 2; } .av__end { grid-area: 4 / 2; }
 }
 /* 이모티콘 창의 내 아바타 스티커 */
 .av-stickers { display: grid; gap: 14px; } .av-stickers p { margin: 0; }
