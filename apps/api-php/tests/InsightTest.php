@@ -107,6 +107,7 @@ try {
     $see($b, 'board', $room, 'view'); $check($n('board', $room, 'view') === 0, '주인이 통계를 열기 전에는 세지 않음');
     $check($code(fn () => $r($b, 'board', $room)) === 'NOT_FOUND' && $code(fn () => $r($a, 'board', '!none:test.invalid')) === 'NOT_FOUND' && $code(fn () => $r($a, 'board', $room)) === 'OK' && $code(fn () => $r($b, 'board', $room)) === 'NOT_FOUND', '게시판은 만든 사람만');
     $see($b, 'board', $room, 'read', '$p1'); $see($a, 'board', $room, 'read', '$p1'); $check($n('board', $room, 'read') === 1, '게시판 글 보기');
+    $check((array) $new()->boardReads(['room' => $room])['reads'] === ['$p1' => 1] && (array) $new()->boardReads(['room' => '!none:test.invalid'])['reads'] === [] && $code(fn () => $new()->boardReads(['room' => 'x'])) === 'BAD_STATS', '글마다 읽은 수의 합계만, 켜지 않은 게시판은 빈 값');
 
     $creator = $mx($b); $check($code(fn () => $r($a, 'board', $room)) === 'NOT_FOUND' && $code(fn () => $r($b, 'board', $room)) === 'OK', '방장이 바뀌면 옛 방장은 막히고 새 방장이 봄');
     $creator = $mx($a); $check($code(fn () => $r($a, 'board', $room)) === 'OK', '다시 방장'); $roomKind = ''; $check($code(fn () => $r($a, 'board', '!direct:test.invalid')) === 'NOT_FOUND', '게시판이 아닌 방은 만든 사람도 못 봄'); $roomKind = 'board';
