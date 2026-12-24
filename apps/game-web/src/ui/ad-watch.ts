@@ -4,6 +4,7 @@
  */
 import { api, ApiFailure, type HeartbeatInput, type VideoItem, type VideoSession } from '../api/index.ts';
 import { fmtNum, h, svg, toast, tr } from './dom.ts';
+import { refreshPoints } from './shell.ts';
 import { TALK } from '../talk/flag.ts';
 import { clipSrc, ringOf } from '../talk/app/clip-link.ts';
 import './ad-watch.css';
@@ -12,7 +13,7 @@ const BEAT_MS = 5000, LEN = 2 * Math.PI * 27;
 export const srcOf = (v: VideoItem) => clipSrc(v.src ?? '', TALK);
 
 /** 왼쪽 위 동그라미: 남은 초가 줄고 테두리가 찬다. 아래 알약에 받을 포인트 */
-function timer() {
+export function timer() {
   const arc = svg('circle', { cx: 32, cy: 32, r: 27, 'stroke-dasharray': LEN, 'stroke-dashoffset': LEN }), num = h('span', { class: 'aw-num num' }), pill = h('b', { class: 'aw-pill num' });
   const el = h('div', { class: 'aw', role: 'timer', 'aria-label': '남은 시간' }, svg('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, svg('circle', { cx: 32, cy: 32, r: 27 }), arc), num, pill);
   return { el, paint(k: number, text: string, label: string, done: boolean) {
@@ -38,7 +39,7 @@ export function watch(v: VideoItem, video: HTMLVideoElement, points: number, on:
       try {
         const r = await api.heartbeat(s.id, { seq: ++seq, state, positionMs: at }); full = r.limitReached && !r.rewarded; lost = '';
         if (r.rewarded) v.rewarded = true;
-        if (r.credited > 0) { ring.el.classList.add('is-gain'); toast(tr('포인트가 적립됐어요. +{0}P').replace('{0}', fmtNum(r.credited))); }
+        if (r.credited > 0) { ring.el.classList.add('is-gain'); toast(tr('포인트가 적립됐어요. +{0}P').replace('{0}', fmtNum(r.credited))); void refreshPoints(r.points); }
       } catch (e) { lost = e instanceof ApiFailure && e.code === 'SESSION_ENDED' ? '다른 화면에서 영상을 보고 있어 적립이 멈췄어요.' : '연결이 끊겨 포인트가 쌓이지 않았어요.'; if (e instanceof ApiFailure && e.code === 'SESSION_ENDED') s = null; }
       if (!off) paint();
     });

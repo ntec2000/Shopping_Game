@@ -7,7 +7,7 @@ type Key = 'talk.msgPoints' | 'video.adPoints' | 'video.points' | 'video.dailyLi
 interface View { values: Record<Key, number | null>; keys: Record<Key, { min: number; max: number; none: boolean; step?: number }>; log?: { by: string; at: number; diff: { key: Key; from: number | null; to: number | null }[] }[] }
 const ROWS: [Key, string, string][] = [
   ['talk.msgPoints', '메시지 보내기 포인트', '메시지 한 번에. 활동 하루 한도 안에서 쌓여요'],
-  ['video.adPoints', '영상 광고 포인트', '영상 광고 한 편을 끝까지 봤을 때. 톡 팝업 광고 속 영상도 같아요'],
+  ['video.adPoints', '영상 광고 포인트', '올린 영상을 끝까지 보거나 링크 광고 문구를 10초 봤을 때, 한 사람에 한 번씩'],
   ['video.points', '일반 영상 포인트', '광고가 아닌 영상 한 편을 끝까지 봤을 때'],
   ['video.dailyLimit', '하루에 포인트를 받는 영상 수', '한 사람이 하루에 포인트를 받을 수 있는 영상 편수'],
   ['daily.caps.video', '영상 포인트 하루 한도', '영상으로 하루에 받는 최대 포인트'],
