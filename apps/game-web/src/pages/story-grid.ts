@@ -1,5 +1,5 @@
 /** 한 사람의 스토리를 세 칸으로 모아 본다. 고정한 글이 맨 앞, 영상에는 재생 표시, 사진이 여러 장이면 장수. 모두 보기에서는 글만 쓴 것도 색 칸으로 */
-import { h, raw, svg } from '../ui/dom.ts';
+import { h, locale, raw, svg } from '../ui/dom.ts';
 import { bodyOf } from '../talk/kit/event.ts';
 import { playVideos, type Clip } from '../talk/video-view.ts';
 import { dataUrl } from '../talk/session.ts';
@@ -34,7 +34,7 @@ export function storyGrid(c: MatrixClient, posts: readonly GridPost[], toPost: (
   const grid = h('div', { class: 'bd-grid' }, ...cells.map((x) => {
     const b = h('button', { type: 'button', 'aria-label': x.video ? '영상 보기' : x.text ? '글 보기' : '사진 크게 보기', 'data-u': x.url || undefined, onclick: () => x.text ? toPost(x.id) : x.video ? playVideos(c, clips, clips.findIndex((y) => y.post === x.id), toPost) : openPhotos(c, shots, x.id, toPost) },
       x.text ? h('span', { class: 'bd-grid__t' }, raw(x.text)) : x.url ? h('img', { alt: '' }) : h('span', { class: 'bd-grid__v' }, h('img', { alt: '' })),
-      h('span', { class: 'bd-grid__tag' }, x.pinned ? h('i', { role: 'img', 'aria-label': '고정한 글' }, mark(PIN)) : null, x.video ? mark(PLAY) : null, x.photos.length > 1 ? h('small', { class: 'num' }, raw(`1/${x.photos.length}`)) : null));
+      h('span', { class: 'bd-grid__tag' }, x.pinned ? h('i', { role: 'img', 'aria-label': '고정한 글' }, mark(PIN)) : null, x.video ? mark(PLAY) : null, x.photos.length > 1 ? h('small', { class: 'num' }, raw(`1/${x.photos.length}`)) : null), x.text ? null : h('time', { class: 'num' }, raw(new Date(x.e.origin_server_ts).toLocaleDateString(locale(), { month: 'numeric', day: 'numeric' }))));
     if (x.video) { vids.set(b, x.video); words.set(b, bodyOf(x.e).trim().slice(0, 80)); } see.observe(b); return b;
   }));
   return grid;

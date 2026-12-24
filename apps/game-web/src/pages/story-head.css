@@ -30,7 +30,7 @@ html.kd .ac-dash { display: flex; align-items: center; gap: var(--s3); width: 10
 html.kd .ac-dash span { display: grid; } html.kd .ac-dash small { color: var(--ink-2); } html.kd .ac-dash svg { flex: none; }
 html.kd .ac-acts { display: flex; gap: var(--s2); } html.kd .ac-acts > .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--s2); white-space: nowrap; }
 html.kd .ac-acts.is-other { display: grid; grid-template-columns: 1fr 1fr; }
-html.kd .ac-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+html.kd .ac-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-bottom: 1px solid var(--line); }
 html.kd .ac-tabs button { display: grid; place-items: center; min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-3); cursor: pointer; } html.kd .ac-tabs button[aria-pressed=true] { border-bottom-color: var(--ink); color: var(--ink); }
 html.kd .ac-tabs + .bd-grid { margin-top: 0; }
 html.kd .ac-none { justify-content: center; justify-items: center; text-align: center; }

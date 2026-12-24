@@ -14,6 +14,7 @@ import { doneCount, loadHealth } from '../health/health.ts';
 import { claimBtn, loading, retryView } from './common.ts';
 import { loadStores } from './play.ts';
 import { TALK } from '../talk/flag.ts';
+import { icChat, icFlag, icFriends, icGift, icPlay, icSlip } from '../ui/icons.ts';
 
 /** 공통: 불러오기 → 그리기, 실패하면 다시 시도 */
 function page(title: string, draw: (el: HTMLElement, reload: () => void) => Promise<void>): Page {
@@ -165,14 +166,17 @@ export const stampsPage = () => page('단골 스탬프', async (el) => {
     h('p', { class: 'notice' }, `동네 매장 스탬프예요. 하루에 한 매장 1개, ${v.goal}개를 모으면 ${fmtNum(v.points)}P를 받아요.`));
 });
 
-/** 톡 앱의 내 지갑: 포인트, 할인권, 받을 선물, 이모티콘, 기부를 한눈에. 충전과 송금은 없다 */
+/** 톡 앱의 내 지갑: 큰 잔액 카드 한 장, 그 아래 바로 가기. 충전과 송금은 없다 */
 async function myWallet(coupons: number) {
-  await import('../donate.css'); const none = () => null;
+  await Promise.all([import('../donate.css'), import('../home.css')]); const none = () => null;
   const [sum, gifts, emo, give] = await Promise.all([api.summary(), featureOn('talkgift') ? api.raw<{ rows: { sent: boolean; status: string }[] }>('GET', '/v1/talk-gifts').catch(none) : null,
     import('../talk/emoticon.ts').then((x) => x.loadShop()).catch(none), featureOn('donate') ? api.raw<{ total: number }>('GET', '/v1/donations').catch(none) : null]);
-  const tile = (href: string, name: string, value: string | null) => value === null ? null : h('a', { href }, h('span', {}, name), h('b', { class: 'num' }, value));
-  return sheet('mw-h', '내 지갑', h('a', { class: 'link', href: '#/history' }, '내역 보기'), h('div', { class: 'mw' }, tile('#/points', '포인트', `${fmtNum(sum.points)}P`), tile('#/exchange', '할인권', `${fmtNum(coupons)}장`),
-    tile('#/gifts', '받을 선물', gifts && `${fmtNum(gifts.rows.filter((g) => !g.sent && g.status === 'waiting').length)}개`), tile('#/emoticons', '이모티콘', emo && `${fmtNum(emo.owned.length)}세트`), tile('#/donate', '기부와 응원', give && `${fmtNum(give.total)}P`)));
+  const tile = (href: string, name: string, ic: () => SVGElement, value = '') => routeOn(href) ? h('a', { href }, h('i', { 'aria-hidden': 'true' }, ic()), h('span', {}, name), value ? h('b', { class: 'num' }, value) : null) : null;
+  const waiting = gifts ? gifts.rows.filter((g) => !g.sent && g.status === 'waiting').length : 0;
+  return h('div', {}, h('section', { class: 'pcard pcard--w', 'aria-label': '내 지갑' }, h('div', { class: 'pcard__top' }, h('h2', {}, '까까바톡 포인트'), h('a', { class: 'pcard__all', href: '#/history' }, '내역 모두 보기')),
+    h('p', { class: 'pcard__pts num' }, `${fmtNum(sum.points)}P`), h('dl', {}, h('div', {}, h('dt', {}, '바꾼 할인권'), h('dd', { class: 'num' }, `${fmtNum(coupons)}장`)))),
+  h('nav', { class: 'mw', 'aria-label': '지갑 바로 가기' }, tile('#/perks', '더 받기', icPlay), tile('#/exchange', '할인권 바꾸기', icSlip), gifts ? tile('#/gifts', '선물함', icGift, waiting ? `${fmtNum(waiting)}개` : '') : null,
+    emo ? tile('#/emoticons', '이모티콘', icChat, `${fmtNum(emo.owned.length)}세트`) : null, give ? tile('#/donate', '기부와 응원', icFriends, give.total ? `${fmtNum(give.total)}P` : '') : null, tile('#/points', '포인트 안내', icFlag)));
 }
 
 /** 쿠폰 지갑: 바꾼 할인권 모두 보기·코드 복사 */
