@@ -139,13 +139,60 @@ M = [
 ]
 # 새 얼굴(2026-12-24)은 옛 번호 뒤에 더한다: w25, m25부터. 끝 칸은 피부와 인상
 CLEAR = "Healthy clear skin, bright rested look, well groomed."
+SHAVEN = CLEAR + " Upper lip, chin and jaw perfectly smooth and freshly shaven with the same even skin color as the cheeks, no stubble, no beard shadow."
 W += [
     (25, "soft oval with a gently tapered jaw", "clear almond eyes with a soft inner double eyelid", "natural straight, softly filled", "slim straight nose with a rounded tip", "medium lips with a defined cupid's bow", f"Fair skin. {CLEAR}"),
     (43, "slightly long oval with smooth cheekbones", "calm long monolid eyes with faint smile lines", "neat gently arched", "straight medium nose", "medium full lips", f"Medium beige skin. {CLEAR}"),
+    (22, "small round with soft cheeks", "big clear round eyes with thin double eyelids", "light straight short", "small softly upturned nose", "small full lips", f"Fair skin. {CLEAR}"),
+    (24, "heart-shaped with a neat small chin", "bright almond double-lidded eyes", "soft straight medium", "slim nose with a small tip", "plump heart-shaped lips", f"Fair skin. {CLEAR}"),
+    (26, "long oval with a high forehead", "long elegant monolid eyes", "long softly angled", "long straight slim nose", "medium thin lips", f"Medium beige skin. {CLEAR}"),
+    (23, "soft square with a delicate jaw angle", "round gently downturned eyes", "natural thick straight", "medium rounded nose", "wide smiling lips", f"Medium beige skin. {CLEAR}"),
+    (28, "diamond with elegant cheekbones", "cat-like slightly upturned double-lidded eyes", "neat angled dark", "high narrow bridge", "full defined lips", f"Fair skin. {CLEAR}"),
+    (21, "round baby-faced with a short chin", "puffy cute monolid eyes", "faint soft straight", "small button nose", "small pouty lips", f"Fair skin. {CLEAR}"),
+    (27, "oval with a slightly wide jaw", "medium inner-fold eyes, wide-set", "straight medium brown", "straight nose with a soft wide base", "medium full lips", f"Lightly tanned skin. {CLEAR}"),
+    (29, "slim oval with a pointed chin", "large deep double-lidded eyes", "thin gently arched", "defined straight nose", "medium lips, fuller lower lip", f"Fair skin. {CLEAR}"),
+    (25, "square with a clear jawline", "narrow calm almond eyes", "thick natural straight", "medium nose with a rounded tip", "wide medium lips", f"Lightly tanned skin. {CLEAR}"),
+    (24, "long face with soft cheeks", "crescent smiling eyes with soft under-eyes", "soft rounded medium", "medium long nose", "wide thin smiling lips", f"Medium beige skin. {CLEAR}"),
+    (28, "heart-shaped with full upper cheeks", "small bright monolid eyes", "short feathery natural", "low soft bridge, small rounded tip", "bow-shaped medium lips", f"Fair skin. {CLEAR}"),
+    (31, "oval with balanced features", "clear medium double-lidded eyes", "neat softly arched", "straight medium nose", "medium rose lips", f"Medium beige skin. {CLEAR}"),
+    (34, "round with smooth full cheeks", "warm inner-fold crescent eyes", "natural rounded", "small wide nose", "full smiling lips", f"Fair skin. {CLEAR}"),
+    (36, "slightly square with a strong chin", "long sharp monolid eyes", "straight dark sleek", "high straight nose", "medium flat lips", f"Medium beige skin. {CLEAR}"),
+    (32, "long slim with a neat chin", "large calm almond eyes", "long thin straight", "slim long nose", "small full lips", f"Fair skin. {CLEAR}"),
+    (38, "heart-shaped with visible cheekbones", "deep-set double-lidded eyes", "tapered arched", "defined nose with a pointed tip", "thin upper lip and full lower lip", f"Lightly tanned skin. {CLEAR}"),
+    (35, "diamond with soft cheeks", "gentle downturned inner-fold eyes", "medium straight brown", "medium nose with rounded nostrils", "wide medium lips", f"Medium beige skin. {CLEAR}"),
+    (46, "round, softly mature", "crescent double-lidded eyes with light smile lines", "soft neat medium", "rounded medium nose", "medium full lips", f"Fair skin. {CLEAR}"),
+    (48, "square, softly mature", "medium hooded eyes with light lines", "neat arched dark", "strong straight nose", "wide medium lips", f"Lightly tanned skin. {CLEAR}"),
+    (53, "oval, gently aged", "medium double-lidded eyes with fine crow's feet", "soft brown arched", "straight nose with a rounded tip", "medium lips with light smile lines", f"Medium beige skin. {CLEAR}"),
+    (57, "heart-shaped, gently aged", "long monolid eyes with crow's feet", "thin neat straight", "slim medium nose", "thin gentle lips", f"Fair skin. {CLEAR}"),
+    (63, "round, kind and wrinkled", "small hooded smiling eyes with wrinkles", "soft sparse grey-brown", "short rounded nose", "medium lips with fine lines", f"Medium beige skin. {CLEAR}"),
+    (69, "long, elegant and wrinkled", "deep-set double-lidded aged eyes", "thin grey arched", "long straight nose", "thin wide lips with fine lines", f"Fair skin. {CLEAR}"),
 ]
 M += [
-    (25, "slim oval with a clean jawline", "long clear monolid eyes", "straight dark tidy", "high straight nose", "medium lips", f"Fair skin. {CLEAR}"),
-    (36, "soft square with a firm jaw", "warm almond eyes with a thin inner double eyelid", "thick natural straight", "strong straight nose with a rounded tip", "medium full lips", f"Lightly tanned skin. {CLEAR}"),
+    (25, "slim oval with a clean jawline", "long clear monolid eyes", "straight dark tidy", "high straight nose", "medium lips", f"Fair skin. {SHAVEN}"),
+    (36, "soft square with a firm jaw", "warm almond eyes with a thin inner double eyelid", "thick natural straight", "strong straight nose with a rounded tip", "medium full lips", f"Lightly tanned skin. {SHAVEN}"),
+    (22, "small oval with a soft chin", "big clear round double-lidded eyes", "light straight tidy", "small straight nose", "soft full lips", f"Fair skin. {SHAVEN}"),
+    (24, "round with soft cheeks", "friendly crescent monolid eyes", "soft rounded medium", "rounded medium nose", "wide smiling lips", f"Medium beige skin. {SHAVEN}"),
+    (27, "square with a clean strong jaw", "calm almond eyes with an inner fold", "thick dark straight", "strong straight nose", "medium full lips", f"Lightly tanned skin. {SHAVEN}"),
+    (23, "heart-shaped with a neat narrow chin", "bright gently downturned eyes", "soft straight medium", "slim nose with a small tip", "small plump lips", f"Fair skin. {SHAVEN}"),
+    (28, "long with flat smooth cheeks", "long narrow monolid eyes", "long straight dark", "long high nose", "thin wide lips", f"Medium beige skin. {SHAVEN}"),
+    (26, "diamond with defined cheekbones", "slightly upturned sharp eyes", "sleek angled", "high-bridged narrow nose", "medium defined lips", f"Fair skin. {SHAVEN}"),
+    (21, "baby-faced round with a short chin", "large puppy-like monolid eyes", "natural bushy short", "small button nose", "small full lips", f"Fair skin. {SHAVEN}"),
+    (29, "soft oval with a firm chin", "deep-set double-lidded eyes", "thick natural arched", "defined nose with a slight bump", "medium lips", f"Lightly tanned skin. {SHAVEN}"),
+    (25, "trapezoid with a wide jaw", "small bright monolid eyes", "thick straight short", "broad straight nose", "thick lips", f"Medium beige skin. {SHAVEN}"),
+    (24, "long slim with a pointed chin", "wide-set almond eyes", "thin straight light", "slim medium nose", "bow-shaped medium lips", f"Fair skin. {SHAVEN}"),
+    (28, "slightly square with full cheeks", "warm round inner-fold eyes", "medium rounded dark", "medium nose with a rounded tip", "wide full smiling lips", f"Lightly tanned skin. {SHAVEN}"),
+    (31, "oval with balanced features", "medium double-lidded eyes", "neat natural straight", "straight medium nose", "medium lips", f"Medium beige skin. {SHAVEN}"),
+    (33, "long square with a strong chin", "long calm monolid eyes", "flat dark straight", "long strong nose", "wide medium lips", f"Fair skin. {SHAVEN}"),
+    (35, "round with a soft jaw", "small smiling crescent eyes", "soft short thick", "short rounded nose", "medium full lips", f"Medium beige skin. {SHAVEN}"),
+    (38, "diamond with a narrow chin", "sharp hooded eyes", "angled tapered dark", "high aquiline nose", "thin straight lips", f"Lightly tanned skin. {SHAVEN}"),
+    (32, "heart-shaped with a clean jaw", "large gentle eyes with thin double lids", "straight soft medium", "slim straight nose", "small full lips", f"Fair skin. {SHAVEN}"),
+    (42, "oval, softly mature", "medium almond eyes with light smile lines", "natural medium dark", "medium straight nose", "medium lips", f"Medium beige skin. {SHAVEN}"),
+    (45, "square, softly mature", "hooded monolid eyes with light lines", "thick straight", "strong wide nose", "wide full lips", f"Lightly tanned skin. {SHAVEN}"),
+    (48, "long, softly mature", "deep-set double-lidded eyes with fine lines", "long tidy dark", "long high nose", "thin wide lips", f"Fair skin. {SHAVEN}"),
+    (52, "round, gently aged", "small smiling monolid eyes with crow's feet", "short soft greying", "rounded wide nose", "medium lips with smile lines", f"Medium beige skin. {SHAVEN}"),
+    (56, "square, gently aged", "medium double-lidded eyes with crow's feet", "thick greying straight", "strong straight nose", "medium wide lips", f"Lightly tanned skin. {SHAVEN}"),
+    (62, "oval, kind and wrinkled", "hooded gentle eyes with wrinkles", "medium grey", "long nose with a rounded tip", "thin lips with smile lines", f"Medium beige skin. {SHAVEN}"),
+    (68, "long, dignified and wrinkled", "deep-set aged monolid eyes", "bushy grey", "high straight nose", "thin wide lips with fine lines", f"Fair skin. {SHAVEN}"),
 ]
 K = "Keep the same person: identical face, identical head size and position, expression, framing, flat even lighting, white t-shirt and plain grey background. "
 C = "Keep the same person: identical face, identical head size and position, hair pulled back, expression, framing, flat even lighting and plain grey background. Change only the clothing: "
@@ -253,9 +300,35 @@ WEAR = {
 PLAIN = ", all fabrics plain with no logo, no lettering and no brand pattern"
 WEAR['w'] += [
     "an elegant floor-length champagne satin evening gown with a high boat neckline that covers the whole chest, short cap sleeves, a softly draped waist and a flowing A-line skirt whose hem reaches the shoes, and champagne heels" + PLAIN,
+    "a spring midi dress in light cotton with a small scattered flower print on ivory, round neckline, short puff sleeves, and beige flats" + PLAIN,
+    "a sleeveless summer linen midi dress in pale sage with a round neckline and wide shoulders, and tan leather sandals" + PLAIN,
+    "an autumn ribbed knit midi dress in warm caramel with a high round neckline and long sleeves, a slim brown leather belt, and brown knee-high boots" + PLAIN,
+    "a winter velvet midi dress in deep emerald with a round neckline and long sleeves, opaque black tights and black pumps" + PLAIN,
+    "a floor-length mermaid evening gown in midnight navy covered with fine tiny beads, high round neckline and long sheer-free sleeves, softly flared at the hem, and silver shoes" + PLAIN,
+    "a grand ball gown in dusty rose with a satin bodice, a high round neckline, short sleeves and a very full layered tulle skirt to the floor" + PLAIN,
+    "an elegant ivory and black tweed two-piece: a collarless cropped jacket with plain buttons and a matching knee-length skirt, and black low-heel pumps" + PLAIN,
+    "an ivory silk blouse with a plain burgundy silk scarf tied at the neck, high-waisted camel wide-leg slacks and black pointed flats" + PLAIN,
+    "a camel cashmere cape coat to the knee over a cream turtleneck, slim ivory trousers and brown leather boots" + PLAIN,
+    "a plain navy classic triangle two-piece swimsuit with full-coverage bottoms, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "a plain forest green two-piece swimsuit with a wide-strap top and high-waisted full-coverage bottoms, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "a plain black sports two-piece swimsuit with a racerback crop top and boy-short bottoms, barefoot, like a neutral sportswear catalog photo" + PLAIN,
+    "a navy and white long-sleeved zip-up rash guard and matching knee-length swim leggings, barefoot, like a neutral sportswear catalog photo" + PLAIN,
 ]
 WEAR['m'] += [
     "a classic beige double-breasted trench coat to the knee worn open over a cream fine knit and white shirt collar, charcoal wool trousers and dark brown leather derby shoes" + PLAIN,
+    "a spring pastel mint casual blazer over a white crew-neck t-shirt, ivory chino trousers and white leather sneakers" + PLAIN,
+    "a summer white linen shirt with rolled sleeves and the top button open, beige linen knee-length shorts and tan leather loafers" + PLAIN,
+    "a long charcoal wool winter overcoat to below the knee worn open over a grey knit, a thick plain navy scarf around the neck, black trousers and black leather boots" + PLAIN,
+    "a deep burgundy velvet tuxedo jacket with a black satin lapel, white dress shirt, black bow tie, black trousers and black patent shoes" + PLAIN,
+    "an ivory dinner jacket with a satin shawl lapel, white dress shirt, black bow tie, black trousers and black patent shoes" + PLAIN,
+    "a navy three-piece suit with a matching buttoned waistcoat, white shirt, plain silver-grey tie and black leather oxford shoes" + PLAIN,
+    "a long black cashmere coat to the knee worn open over a cream turtleneck, light grey wool slacks and black leather shoes" + PLAIN,
+    "a navy double-breasted blazer with plain dark buttons over a light blue shirt, cream trousers and brown suede loafers" + PLAIN,
+    "a smooth black leather jacket over a charcoal fine knit, dark grey tailored slacks and black leather shoes" + PLAIN,
+    "plain navy square-cut swim trunks, bare chest, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "knee-length teal board shorts, bare chest, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "plain olive mid-thigh swim shorts, bare chest, barefoot, like a neutral swimwear catalog photo" + PLAIN,
+    "a black and grey long-sleeved rash guard and knee-length black swim shorts, barefoot, like a neutral sportswear catalog photo" + PLAIN,
 ]
 KB = "Keep exactly the same person, face, slicked hair, visible neck, standing pose, arm and hand position, body size, framing, camera, flat lighting and plain light grey background. The whole body including both shoes stays inside the frame. Change only the outfit: "
 jobs = []
