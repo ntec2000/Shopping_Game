@@ -1,6 +1,6 @@
 /** 축하 화면과 축하 카드. 움직임 줄이기를 켠 기기에서는 종이가루가 날리지 않는다 */
 import '../cheer.css';
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { playTone } from '../ui/tones.ts';
 import { actBtn, avatar, roomHref, txnId } from './session.ts';
@@ -31,12 +31,12 @@ export function writeCard(c: MatrixClient, o: { room?: Room; user?: string; to?:
   const draw = () => { set(designs, ...(Object.keys(DESIGNS) as Design[]).map((k) => h('button', { type: 'button', 'data-design': k, 'aria-pressed': String(k === design), 'aria-label': DESIGNS[k][0], onclick: () => { design = k; draw(); } }, DESIGNS[k][1]))); set(ready, ...(READY[design] ?? ['진심으로 축하해요! 좋은 일만 가득하길 바라요.']).map((t) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { text.value = tr(t); } }, t))); };
   draw();
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '축하 카드 보내기'), designs, to, text, ready, where, h('label', { class: 'cheer-check' }, open, '방 사람들이 한마디씩 함께 쓰기'),
-    h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => celebrate(design, to.value, text.value || tr('축하 글')) }, '미리 보기'),
+    acts(h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => celebrate(design, to.value, text.value || tr('축하 글')) }, '미리 보기'),
     actBtn('보내기', 'btn--block', async () => {
       const card = readCard({ id: txnId().replace('kkb', 'card'), design, to: to.value, text: text.value, open: open.checked }); if (!card) throw new Error('축하 글을 넣어 주세요.'); if (bannedWord(card.text)) throw new Error('내용을 확인해 주세요.');
       const id = o.room?.id ?? (o.user ? await c.openDm(o.user) : where!.value); if (!id) throw new Error('보낼 대화방을 골라 주세요.');
       await c.event(id, 'm.room.message', { msgtype: 'm.text', body: `${DESIGNS[design][1]} ${card.to ? `${card.to} · ` : ''}${card.text}`, [CARD]: card }, txnId()); m.close(); toast('축하 카드를 보냈어요.'); if (!o.room) location.hash = roomHref(id);
-    })), { label: '축하 카드' });
+    }))), { label: '축하 카드' });
 }
 /** 대화방에 그리는 카드 */
 export function cheerCard(c: MatrixClient, r: Room, m: Msg): HTMLElement | null {

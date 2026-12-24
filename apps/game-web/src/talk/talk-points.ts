@@ -1,6 +1,6 @@
 /** 톡 글 포인트와 대화 속 광고 포인트. 서버에는 '몇 개 보냈다', '광고 번호'만 보낸다(글·방·상대는 보내지 않는다) */
 import { api } from '../api/index.ts';
-import { fmtNum, h, toast, tr } from '../ui/dom.ts';
+import { acts, fmtNum, h, toast, tr } from '../ui/dom.ts';
 import { earn } from '../ui/earn.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { openModal } from '../ui/modal.ts';
@@ -54,7 +54,7 @@ export function openAdView(ad: { id: string; title: string; sub?: string; emoji?
   const go = h('a', { class: 'btn btn--ghost btn--block', href: new URL(ad.url).hash }, '광고한 곳 보러 가기');
   let need = 10, spent = 0, last = 0, tick = 0, ready = false;
   const m = openModal(h('section', { class: 'sheet adv' }, h('small', { class: 'adv-tag' }, '광고'), h('h2', {}, `${ad.emoji ?? ''} ${ad.title}`), ad.sub ? h('p', {}, ad.sub) : null,
-    calm ? bar : h('div', { class: 'adv-timer' }, svg, num), say, done, go), { label: '광고', onClose: () => clearInterval(tick) });
+    calm ? bar : h('div', { class: 'adv-timer' }, svg, num), say, acts(done, go)), { label: '광고', onClose: () => clearInterval(tick) });
   go.addEventListener('click', () => m.close());
   const draw = () => {
     const left = Math.max(0, Math.ceil(need - spent / 1000)), f = Math.min(1, spent / 1000 / need);

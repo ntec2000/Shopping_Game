@@ -40,8 +40,8 @@ test('실사 몽타주: 저장한 값은 그대로, 깨진 값은 처음 값으�
   const { blank, MIXES, safeMix } = await import('../src/talk/avatar-photo.ts');
   for (const m of MIXES) assert.deepEqual(safeMix(JSON.parse(JSON.stringify(m))), m);
   const m = { ...MIXES[9]!, moles: [1, 4], freckle: true, size: { jaw: -.5, eyeW: 1 } }; assert.deepEqual(safe({ photo: true, mix: m }).mix, m); assert.equal(safe({ photo: true }).photo, true); assert.equal(safe({}).photo, false);
-  const old = structuredClone(MIXES[0]!) as Partial<typeof m>; delete old.lug; delete old.ring; delete old.neck; delete old.full; delete old.body; assert.deepEqual(safeMix(old), MIXES[0]); // 전신이 생기기 전에 저장한 값
-  const whole = { ...m, full: true, body: 13, lug: 3, ring: 8, neck: 7, size: { tall: 1, build: -.5, smile: .5 } }; assert.deepEqual(safeMix(JSON.parse(JSON.stringify(whole))), whole);
+  const old = structuredClone(MIXES[0]!) as Partial<typeof m>; delete old.lug; delete old.ring; delete old.neck; delete (old as { stud?: number }).stud; delete old.full; delete old.body; assert.deepEqual(safeMix(old), MIXES[0]); // 전신이 생기기 전에 저장한 값
+  const whole = { ...m, full: true, body: 13, lug: 3, ring: 8, neck: 7, stud: 5, size: { tall: 1, build: -.5, smile: .5 } }; assert.deepEqual(safeMix(JSON.parse(JSON.stringify(whole))), whole);
   assert.deepEqual(safeMix({ man: true, face: 99, eyes: -2, nose: 'x', moles: [77, 'a'], size: { jaw: 9, no: 1 }, body: 99, lug: -1, ring: 'x', full: 'yes' }), MIXES[8]); assert.deepEqual(safeMix(null), MIXES[0]);
   for (const man of [true, false]) assert.deepEqual(safeMix(blank(man, 5)), blank(man, 5));
 });

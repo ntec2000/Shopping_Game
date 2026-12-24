@@ -1,5 +1,5 @@
 /** 내 프로필 사진 보기와 바꾸기. 올리기 전에 기기에서 줄여 위치 정보가 사라진다 */
-import { h, set, toast, withBusy } from '../ui/dom.ts';
+import { acts, h, set, toast, withBusy } from '../ui/dom.ts';
 import { shrink } from '../ui/image.ts';
 import type { MatrixClient } from './matrix.ts';
 import { avatar, jpegBlob, message } from './session.ts';
@@ -18,5 +18,5 @@ export function facePicker(c: MatrixClient): HTMLElement[] {
     });
   });
   const art = h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => void import('./profile-home.ts').then((x) => x.pickCharacter(async (b) => { await x.changePhoto(c, b); set(face, avatar(c.me.name, c.me.avatar, c.session.userId)); toast('프로필 사진을 바꿨어요'); })).catch((e) => toast(message(e), 'err')) }, '캐릭터 고르기');
-  return [face, cam, pick, art, file];
+  return [face, acts(cam, pick, art), file];
 }

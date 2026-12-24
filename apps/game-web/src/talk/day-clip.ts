@@ -1,7 +1,7 @@
 /** 하루 조각: 단톡에서 3초 영상을 찍어 올리고, 그날 조각을 시간대별로 모아 한 편으로 본다.
  *  보내는 길은 보통 영상과 같다(비밀 대화방이면 영상도 잠가서 올린다). 찍는 동안은 빨간 '찍는 중' 표시가 늘 보인다 */
 import { mediaGate } from '../ui/media-gate.ts';
-import { h, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { txnId } from './session.ts';
@@ -48,7 +48,7 @@ export function openDayClip(c: MatrixClient, roomId: string) {
     cleanup = () => s.getTracks().forEach((t) => t.stop());
     const v = h('video', { class: 'dc-cam', playsinline: true, muted: true, autoplay: true }) as HTMLVideoElement; v.srcObject = s;
     const rec = h('p', { class: 'dc-rec', role: 'status' }, '● ', tr('찍는 중')), go = h('button', { type: 'button', class: 'btn btn--block' }, tr('{0}초 찍기').replace('{0}', String(CLIP_SEC)));
-    set(body, h('div', { class: 'dc-frame' }, v, rec), go, h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: home }, '그만두기'));
+    set(body, h('div', { class: 'dc-frame' }, v, rec), acts(go, h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: home }, '그만두기')));
     rec.hidden = true;
     go.addEventListener('click', async () => {
       go.disabled = true; const r = new MediaRecorder(s, { mimeType: type }), parts: Blob[] = []; r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
@@ -62,14 +62,14 @@ export function openDayClip(c: MatrixClient, roomId: string) {
           for (let i = 0; i < 20 && count() <= n; i++) await wait(250); home(); }
         catch (e) { send.disabled = false; toast(e instanceof Error ? e.message : '올리지 못했어요.', 'err'); }
       });
-      set(body, see, send, h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: () => void shoot() }, '다시 찍기'));
+      set(body, see, acts(send, h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: () => void shoot() }, '다시 찍기')));
     });
   }
   /** 조각을 차례로 이어 틀고, 원하면 그 화면을 녹화해 한 파일로 저장한다(기기 안에서) */
   async function watch(mxcs: string[]) {
     const v = h('video', { class: 'dc-cam', playsinline: true, autoplay: true }) as HTMLVideoElement, say = h('p', { class: 'muted', role: 'status' }, '불러오는 중…');
     const keep = h('button', { type: 'button', class: 'btn btn--line btn--block' }, '한 편으로 저장');
-    set(body, v, say, keep, h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: home }, '돌아가기'));
+    set(body, v, say, acts(keep, h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: home }, '돌아가기')));
     const urls: string[] = []; cleanup = () => urls.forEach((u) => URL.revokeObjectURL(u));
     for (const x of mxcs) { try { urls.push(URL.createObjectURL(await c.media(x))); } catch { /* 못 받은 조각은 건너뛴다 */ } }
     if (!urls.length) { say.textContent = tr('조각을 받지 못했어요.'); return; }

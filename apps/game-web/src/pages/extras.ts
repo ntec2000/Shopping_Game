@@ -79,7 +79,7 @@ export const rankingPage = () => page('랭킹', async (el, reload) => {
 /** 친구 초대: 내 코드 공유, 친구 코드 넣기 (까까바 회원 연결 후) */
 export const invitePage = () => page('친구 초대', async (el, reload) => {
   const v: InviteView = await api.invite();
-  const copy = h('button', { type: 'button', class: 'btn btn--mint' }, '코드 복사');
+  const copy = h('button', { type: 'button', class: 'btn btn--ghost' }, '코드 복사');
   copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v.code); toast('초대 코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
   const share = h('button', { type: 'button', class: 'btn' }, '공유하기');
   share.hidden = !('share' in navigator);

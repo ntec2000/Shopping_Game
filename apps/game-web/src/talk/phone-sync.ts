@@ -1,6 +1,6 @@
 /** 연락처에 있는 까까바톡 회원을 '추천 친구'에 올린다. 바로 친구로 넣지 않고, 사람이 골라서 추가한다.
  *  앱: 하루 한 번 휴대폰 연락처와 맞춘다. 웹: 한 번 고른 연락처를 이 기기 안에 잠가 두고(kit/vault) 하루 한 번 바꾼 값(해시)으로 다시 확인한다 */
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { askApp, inApp } from '../ui/app-shell.ts';
 import { befriend, blockedOf, friendsOf, saveFriends } from './friends.ts';
@@ -52,7 +52,7 @@ export function sendInvite(c: MatrixClient, who: string, phone: string, text: st
     const sms = h('a', { class: 'pb-sms', href: '#' }, '문자로 보내기'); sms.addEventListener('click', (e) => { if (!ready) { e.preventDefault(); return; } sms.href = smsLink(phone, full()); ok(); m.close(); });
     const wait = h('p', { class: 'muted', 'aria-live': 'polite' }, '초대 링크를 만들고 있어요.');
     share.disabled = copy.disabled = true; if (typeof navigator.share !== 'function') share.hidden = true;
-    const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, raw(tr('{0}님 초대').replace('{0}', who))), wait, share, copy,
+    const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, raw(tr('{0}님 초대').replace('{0}', who))), wait, acts(share, copy),
       h('p', { class: 'muted' }, '고른 앱에서 받는 사람을 확인하고 직접 보내 주세요. 링크는 이 사람만 7일 동안 쓸 수 있어요.'), h('small', {}, sms)), { label: '초대' });
     void prepInvite(c).then(() => { share.disabled = copy.disabled = false; wait.textContent = tr('준비됐어요. 보낼 앱을 골라 주세요.'); }, () => { wait.textContent = tr('잠시 후 다시 시도해 주세요.'); });
   }
@@ -123,8 +123,8 @@ export function startSync(c: MatrixClient) {
     h('p', {}, '휴대폰 연락처에 있는 까까바톡 회원을 추천 친구에 보여 드려요. 앱을 열 때 하루 한 번 새로 맞춰요.'),
     h('p', { class: 'muted' }, '연락처의 전화번호를 알아볼 수 없게 바꿔서 보내고, 비교한 뒤 서버에 남기지 않아요. 이름은 보내지 않아요. 동의하지 않아도 톡을 그대로 쓸 수 있고, 언제든 끌 수 있어요.'),
     h('label', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, '내 번호로 나를 찾게 하기 (선택)'), h('small', {}, '켜면 내 번호를 저장한 사람의 추천 친구에 내가 나와요.')), find),
-    actBtn('동의하고 시작하기', 'btn--block', async () => { const n = await syncNow(c, true); let sad = ''; if (find.checked) await setFindable(c, true).catch((e) => { sad = message(e); }); m.close(); if (sad) toast(sad, 'err'); else found(n); }),
-    actBtn('나중에', 'btn--ghost btn--block', async () => { store(c, { on: false, at: 0, seen: [] }); m.close(); })), { label: '연락처에 있는 친구 찾기' });
+    acts(actBtn('동의하고 시작하기', 'btn--block', async () => { const n = await syncNow(c, true); let sad = ''; if (find.checked) await setFindable(c, true).catch((e) => { sad = message(e); }); m.close(); if (sad) toast(sad, 'err'); else found(n); }),
+    actBtn('나중에', 'btn--ghost btn--block', async () => { store(c, { on: false, at: 0, seen: [] }); m.close(); }))), { label: '연락처에 있는 친구 찾기' });
 }
 
 const local = (p: string) => p.startsWith('82') ? `0${p.slice(2)}`.replace(/^(\d{3})(\d+)(\d{4})$/, '$1-$2-$3') : `+${p}`;

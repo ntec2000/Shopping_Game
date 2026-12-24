@@ -2,7 +2,7 @@ import { play } from '../ui/sfx.ts';
 import { adFeed } from '../ui/ads.ts';
 import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type RoundView } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy, tr } from '../ui/dom.ts';
+import { acts, fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { auctionDetail } from '../ui/auction-detail.ts';
 import { auctionArt, everySecond, exTag, loading, participantsLine, retryView, showError } from './common.ts';
@@ -176,8 +176,8 @@ export function gamePlayPage(auctionId: string): Page {
         h('span', { class: `badge badge--${won ? 'won' : 'busted'}` }, won ? '낙찰' : '아웃'),
         h('h2', {}, won ? '입찰가를 맞췄어요' : '입찰가 아래로 내려갔어요'),
         h('p', { class: 'num' }, won ? `${fmtWon(r.purchasePrice ?? '0')}에 구매할 수 있어요 (정가의 ${a.purchaseRatePermille / 10}%)` : '다른 입찰가로 다시 도전해 보세요.'),
-        won ? h('button', { class: 'btn btn--block btn--mint', type: 'button', onclick: () => toast('구매 연결은 까까바 앱 연동 후 열립니다') }, '구매하러 가기') : null,
-        h('button', { class: `btn btn--block${won ? ' btn--ghost' : ''}`, type: 'button', style: undefined, onclick: () => { round = null; render(); } }, '다시 도전'));
+        acts(won ? h('button', { class: 'btn btn--block btn--mint', type: 'button', onclick: () => toast('구매 연결은 까까바 앱 연동 후 열립니다') }, '구매하러 가기') : null,
+        h('button', { class: `btn btn--block${won ? ' btn--ghost' : ''}`, type: 'button', style: undefined, onclick: () => { round = null; render(); } }, '다시 도전')));
       (bottom.lastElementChild as HTMLElement | null)?.style.setProperty('margin-top', '8px');
       if (won) void refreshPoints();
     }

@@ -1,6 +1,6 @@
 /** 멀티프로필 화면과 맞추기 */
 import './settings.css';
-import { h, raw, set, toast } from '../ui/dom.ts';
+import { acts, h, raw, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { friendsOf } from './friends.ts';
@@ -25,10 +25,10 @@ export function openMulti(c: MatrixClient) {
     const name = h('input', { class: 'inp', maxlength: 30, value: old?.name ?? '', 'aria-label': '이름' }), pic = h('div', { class: 'own-face' }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true }); let mxc = old?.avatar;
     const show = () => set(pic, avatar(name.value || c.me.name, mxc, c.session.userId)); show();
     file.onchange = () => void (async () => { const f = file.files?.[0]; if (!f) return; try { mxc = await c.upload(jpegBlob(await shrinkKeep(f, 512)), 'face.jpg'); show(); } catch { toast('이 사진은 쓸 수 없어요.', 'err'); } })();
-    const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, old ? '멀티프로필 고치기' : '멀티프로필 만들기'), pic, actBtn('사진 바꾸기', 'btn--ghost', async () => file.click()), file, h('label', { class: 'field' }, '이름', name), actBtn('저장', 'btn--block', async () => {
+    const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, old ? '멀티프로필 고치기' : '멀티프로필 만들기'), pic, actBtn('사진 바꾸기', 'btn--ghost', async () => file.click()), file, h('label', { class: 'field' }, '이름', name), acts(actBtn('저장', 'btn--block', async () => {
       const n = name.value.trim(); if (!n) throw new Error('이름을 적어 주세요.'); const x: Multi = { id: old?.id ?? crypto.randomUUID(), name: n, ...(mxc && { avatar: mxc }), to: old?.to ?? [] };
       await save(old ? listOf(c).map((y) => y.id === old.id ? x : y) : [...listOf(c), x]); m.close(); if (!old) pick(x);
-    }), old ? actBtn('이 프로필 지우기', 'btn--ghost btn--block', async () => { await save(listOf(c).filter((y) => y.id !== old.id), old.to); m.close(); }) : null), { label: '멀티프로필' });
+    }), old ? actBtn('이 프로필 지우기', 'btn--ghost btn--block', async () => { await save(listOf(c).filter((y) => y.id !== old.id), old.to); m.close(); }) : null)), { label: '멀티프로필' });
   };
   const pick = (x: Multi) => {
     const names = new Map<string, string>(); for (const r of c.rooms.values()) for (const [id, p] of Object.entries(r.members)) names.set(id, p.name);

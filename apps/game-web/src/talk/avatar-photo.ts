@@ -17,6 +17,7 @@ export const topOf = (body: number) => { const i = OUTFIT.indexOf(body as 0); re
 export const EAR_SHAPES = ['그대로', '둥근 귀', '갸름한 귀', '위가 뾰족한 귀', '귓불이 큰 귀', '붙은 귀', '나온 귀'] as const;
 export const PHOTO_EAR = ['없음', '작은 금 귀걸이', '작은 은 귀걸이', '진주', '큐빅', '금 링', '은 링', '진주 드롭', '금 막대'] as const;
 export const PHOTO_NECK = ['없음', '얇은 금줄', '얇은 은줄', '진주 목걸이', '하트 목걸이', '큐빅 목걸이', '검은 줄', '긴 금 목걸이'] as const;
+export const PHOTO_NOSE = ['없음', '큐빅 코걸이', '금 코걸이', '은 코걸이', '금 코 링', '은 코 링'] as const;
 export const TONES = ['#f5dac6', '#efcdb3', '#e3b897', '#d2a07b', '#b07c56', '#946748'] as const;
 export const HAIR_TONES = ['#17120f', '#3a251b', '#5b3a26', '#85592f', '#b98a4e', '#6f2a22', '#8b8784', '#4a5568'] as const;
 /** 점 자리: [기준 부위, 옆, 아래] (얼굴 너비의 반이 1). 주근깨는 따로 그린다 */
@@ -32,9 +33,9 @@ export type Size = (typeof SIZES)[keyof typeof SIZES][number][0];
 export const PIECES = [['face', '얼굴형'], ['brows', '눈썹'], ['eyes', '눈매'], ['nose', '코'], ['mouth', '입']] as const;
 /** -1이면 아직 고르지 않음(얼굴형은 언제나 있다) */
 export type Piece = (typeof PIECES)[number][0];
-export interface Mix extends Record<Piece, number> { man: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; /** 귀 모양, 귀걸이, 목걸이 */ lug: number; ring: number; neck: number; /** 전신으로 보기와 전신 옷차림 */ full: boolean; body: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }
+export interface Mix extends Record<Piece, number> { man: boolean; lash: number; hair: number; hairC: number; top: number; glasses: number; hat: number; /** 귀 모양, 귀걸이, 목걸이, 코걸이 */ lug: number; ring: number; neck: number; stud: number; /** 전신으로 보기와 전신 옷차림 */ full: boolean; body: number; tone: number; back: number; size: Partial<Record<Size, number>>; moles: number[]; freckle: boolean }
 
-const mix = (man: boolean, [n, hair, hairC, top, glasses, hat, lash, back]: readonly number[]): Mix => ({ man, face: n!, eyes: n!, brows: n!, nose: n!, mouth: n!, lash: lash!, hair: hair!, hairC: hairC!, top: top!, glasses: glasses!, hat: hat!, lug: 0, ring: 0, neck: 0, full: false, body: bodyOf(top!, man), tone: 1, back: back!, size: {}, moles: [], freckle: false });
+const mix = (man: boolean, [n, hair, hairC, top, glasses, hat, lash, back]: readonly number[]): Mix => ({ man, face: n!, eyes: n!, brows: n!, nose: n!, mouth: n!, lash: lash!, hair: hair!, hairC: hairC!, top: top!, glasses: glasses!, hat: hat!, lug: 0, ring: 0, neck: 0, stud: 0, full: false, body: bodyOf(top!, man), tone: 1, back: back!, size: {}, moles: [], freckle: false });
 /** 시작 인물: 얼굴, 머리, 머리 색, 옷, 안경, 모자, 속눈썹, 바탕 */
 export const MIXES: readonly Mix[] = [
   ...[[0, 2, 1, 1, 0, 0, 1, 8], [2, 3, 1, 4, 0, 0, 1, 1], [3, 4, 0, 3, 0, 0, 0, 9], [1, 5, 2, 8, 1, 0, 0, 0], [8, 1, 0, 5, 0, 0, 0, 3], [4, 6, 2, 2, 0, 0, 0, 4], [6, 12, 1, 7, 3, 0, 0, 5], [7, 11, 0, 1, 0, 0, 0, 2]].map((v) => mix(false, v)),
@@ -42,7 +43,7 @@ export const MIXES: readonly Mix[] = [
 ];
 /** 얼굴형만 있는 밑얼굴. 여기서부터 하나씩 더한다 */
 export const blank = (man: boolean, face = 0): Mix => ({ ...mix(man, [face, 0, 0, 0, 0, 0, 0, 8]), eyes: -1, brows: -1, nose: -1, mouth: -1 });
-const RANGE = (man: boolean): Partial<Record<keyof Mix, number>> => ({ face: FACE_N, eyes: FACE_N, brows: FACE_N, nose: FACE_N, mouth: FACE_N, lash: LASHES.length, hair: PHOTO_HAIR[man ? 'm' : 'w'].length, hairC: HAIR_TONES.length, top: PHOTO_TOP.length, glasses: PHOTO_GLASSES.length, hat: PHOTO_HAT[man ? 'm' : 'w'].length, lug: EAR_SHAPES.length, ring: PHOTO_EAR.length, neck: PHOTO_NECK.length, body: PHOTO_BODY[man ? 'm' : 'w'].length, tone: TONES.length, back: 10 });
+const RANGE = (man: boolean): Partial<Record<keyof Mix, number>> => ({ face: FACE_N, eyes: FACE_N, brows: FACE_N, nose: FACE_N, mouth: FACE_N, lash: LASHES.length, hair: PHOTO_HAIR[man ? 'm' : 'w'].length, hairC: HAIR_TONES.length, top: PHOTO_TOP.length, glasses: PHOTO_GLASSES.length, hat: PHOTO_HAT[man ? 'm' : 'w'].length, lug: EAR_SHAPES.length, ring: PHOTO_EAR.length, neck: PHOTO_NECK.length, stud: PHOTO_NOSE.length, body: PHOTO_BODY[man ? 'm' : 'w'].length, tone: TONES.length, back: 10 });
 /** 저장된 값이 깨졌거나 옛것이어도 멈추지 않게 */
 export function safeMix(x: unknown): Mix {
   const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, man = r.man === true, out = structuredClone(MIXES[man ? 8 : 0]!) as Mix & Record<string, unknown>, z = (r.size && typeof r.size === 'object' ? r.size : {}) as Record<string, unknown>;

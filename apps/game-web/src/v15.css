@@ -49,7 +49,7 @@ html.kd .talk-log .talk-meta time, html.kd .talk-log .talk-meta .talk-cnt { font
 html.kd .talk-log .talk-img img, html.kd .talk-imgs { border-radius: 16px; }
 html.kd .talk-faceask { margin: 0 -12px; padding: 2px 4px 2px 16px; border-radius: 0; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: none; font-size: .8125rem; } html.kd .talk-faceask .btn--sm { min-height: 36px; }
 html.kd .talk-send { background: var(--surface); border-top: 1px solid var(--line); }
-html.kd .talk-box { border-radius: 22px; background: var(--surface-2); }
+
 /* 형광펜은 화면마다 첫 구역 제목 한 곳만 */
 html.kd :is(.k-shop, .me) .d-h ~ .d-h h2, html.kd .me > section ~ section > h2 { background: none; }
 /* 톡 목록: 그림자 카드 대신 얇은 줄로 나눈 목록. 얼굴과 이름 사이를 띄운다 */

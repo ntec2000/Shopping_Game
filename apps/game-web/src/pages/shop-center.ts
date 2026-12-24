@@ -3,7 +3,7 @@ import { insight } from './insight.ts';
 import { nameKey } from '../stats/seen.ts';
 import '../club.css';
 import '../shops.css';
-import { fmtWon, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, fmtWon, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { roomHref, talkPage } from '../talk/session.ts';
 import { kindOf, sharedOf, stateOf, type MatrixClient } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -127,7 +127,7 @@ export function shopCenterPage() {
   };
   const draw = (force = false) => {
     const c = cur; if (!c) return; const { list, v } = pick(c);
-    if (!v) { set(box, h('p', { class: 'empty' }, '아직 연 가게가 없어요. 가게를 열면 여기서 상품과 주문을 관리해요.'), action('가게 열기 (쉬운 단계)', async () => (await import('./shop-open.ts')).openShopEasy(c), ''), action('자세히 적어 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); }), link('가게 톡', '#/shops')); sig = ''; return; }
+    if (!v) { set(box, h('p', { class: 'empty' }, '아직 연 가게가 없어요. 가게를 열면 여기서 상품과 주문을 관리해요.'), acts(action('가게 열기 (쉬운 단계)', async () => (await import('./shop-open.ts')).openShopEasy(c), ''), action('자세히 적어 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); }), link('가게 톡', '#/shops'))); sig = ''; return; }
     const os = ordersOf(c, v.id), s = JSON.stringify([page, list.map((x) => x.id), v.id, v.name, v.shop, fansOf(v), v.room!.msgs.length, !!B, [...c.rooms.values()].filter((r) => r.invite).length, os.map((o) => [o.id, o.state, o.mine, o.theirs]), [...c.account].filter(([k]) => k === CENTER || k.startsWith(SALES)), Math.floor(Date.now() / 60_000)]);
     if (!force && s === sig) return; sig = s; const typing = document.activeElement === find, spot = find.selectionStart;
     set(box, pills('판매자센터 메뉴', PAGES.filter(([k]) => k !== 'stats' || (featureOn('stats') && !!v.shop.sid)).map(([k, t]) => [k, t, k === 'orders' ? os.filter((o) => needs(o) && tabOf(o) !== 'ask').length : k === 'fans' ? os.filter((o) => needs(o) && tabOf(o) === 'ask').length : 0] as const), page, (k) => { page = k; }), ...(page === 'home' ? [desk.hold.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 이 가게를 잠시 보류했어요. 가게 찾기에 나오지 않아요. 단골과 받은 주문은 그대로예요.', why[v.id] ? h('span', {}, raw(' '), h('b', {}, '이유'), raw(`: ${why[v.id]}`)) : null, h('div', {}, link('운영자에게 도움 요청', '#/help'))) : desk.review && !desk.ok.includes(v.id) ? h('p', { class: 'talk-care', role: 'status' }, '운영자가 가게를 확인하고 있어요. 승인되면 가게 찾기에 나와요.') : null, ...home(c, v, os), ...(sellerNews(desk))] : page === 'stats' ? [statOf(v)] : page === 'goods' ? goods(c, v) : page === 'orders' ? orders(c, v, os) : page === 'fans' ? fans(c, v, os) : page === 'sales' ? sales(c, v) : setup(c, v, list)));

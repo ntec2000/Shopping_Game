@@ -1,4 +1,4 @@
-import { h, toast, withBusy } from '../ui/dom.ts';
+import { acts, h, toast, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { addPasskey, b64u, openWithPasskey, openWithPin, passkeyCreateOptions, passkeyGetOptions, pinOk, prfOf, sealWithPin, type Session as Sealed, type Vault } from './kit/login.ts';
 import { PIN_KEY, type Session } from './matrix.ts';
@@ -45,7 +45,7 @@ export function openPinSetup(s: Session, changed: () => void) {
       if (ok) box.close();
     }));
     off.addEventListener('click', () => { localStorage.removeItem(PIN_KEY); putSession(s); box.close(); toast('PIN을 껐어요.'); changed(); });
-    const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, 'PIN 잠금'), h('p', { class: 'muted' }, on.passkey ? 'PIN과 지문·얼굴로 열 수 있어요.' : 'PIN으로 열 수 있어요.'), on.passkey || !('credentials' in navigator) ? null : finger, off), { label: 'PIN 잠금' });
+    const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, 'PIN 잠금'), h('p', { class: 'muted' }, on.passkey ? 'PIN과 지문·얼굴로 열 수 있어요.' : 'PIN으로 열 수 있어요.'), acts(on.passkey || !('credentials' in navigator) ? null : finger, off)), { label: 'PIN 잠금' });
     return;
   }
   const a = pinInput('새 PIN 6자리'), b = pinInput('PIN 한 번 더'), btn = h('button', { class: 'btn btn--block', type: 'submit' }, 'PIN 켜기');

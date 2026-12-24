@@ -2,7 +2,7 @@
 import { APP_FONT } from '../ui/font.ts';
 import './call.css';
 import './live.css';
-import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
+import { acts, h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
@@ -77,7 +77,7 @@ function show(c: MatrixClient, r: Room, lv: Live) {
   const hand = btn(ic.hand, '손들기', () => lv.setHand(!lv.hand));
   const emotes = h('div', { class: 'call-emotes', hidden: true }, ...EMOTES.map((e) => h('button', { type: 'button', 'aria-label': `${tr('화면에 띄우기')} ${e}`, onclick: () => lv.emote(e) }, raw(e)))), feel = btn(icSmile, '하트와 박수 띄우기', () => { emotes.hidden = !emotes.hidden; draw(); });
   const talk = btn(ic.chat, '채팅', () => { chatOn = !chatOn; draw(); if (chatOn) { said(); line.focus(); } }), peopleN = h('i', { class: 'live-n num' }), people = btn(icPeople, '참여자', () => openPeople()); people.append(peopleN);
-  const rec = btn(ic.rec, '녹화', async () => { if (tape) { await stopRec(); return; } tape = record(); lv.set({ rec: true }); }), sale = btn(ic.bid, '경매 물건 올리기', () => newBid(c, r, lv)), out = btn(ic.out, '나가기', () => { if (!lv.can().host) { lv.leave(); return; } const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '라이브에서 나갈까요?'), actBtn('모두 끝내기', 'btn--block', async () => { m.close(); await finish(); }), actBtn('나만 나가기', 'btn--ghost btn--block', async () => { m.close(); lv.leave(); })), { label: '나가기' }); }); out.className = 'call-no';
+  const rec = btn(ic.rec, '녹화', async () => { if (tape) { await stopRec(); return; } tape = record(); lv.set({ rec: true }); }), sale = btn(ic.bid, '경매 물건 올리기', () => newBid(c, r, lv)), out = btn(ic.out, '나가기', () => { if (!lv.can().host) { lv.leave(); return; } const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '라이브에서 나갈까요?'), acts(actBtn('모두 끝내기', 'btn--block', async () => { m.close(); await finish(); }), actBtn('나만 나가기', 'btn--ghost btn--block', async () => { m.close(); lv.leave(); }))), { label: '나가기' }); }); out.className = 'call-no';
   const finish = async () => { lv.over(); await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: '라이브가 끝났어요', [LIVE_END]: { id: lv.info.id } }, txnId()); };
 
   /* 가운데 큰 화면: 화면 공유, 자료, 판서. 어느 기기에서나 같은 자리에 그려지게 16:9로 고정한다 */

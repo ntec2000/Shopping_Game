@@ -11,7 +11,7 @@ import { BACK2, CLOTH2, draw2, HAIR2, PEOPLE2, SKIN2, WEAR2, type Person2 } from
 import { BACK, BASES, DYE, EARS, EYE, GLASSES, HAIRS, HAIR_C, HATS, INNERS, LIP, MOODS, OPEN, PICK, SAMPLES, SKIN, TOPS, type MoodKey } from './avatar3d/recipe.ts';
 import { DIR, VER, type Shape } from './avatar3d/model.ts';
 import { MOTION_KEYS, MOTIONS, poseAt, type MotionKey } from './avatar3d/motion.ts';
-import { blank, HAIR_TONES, LASHES, MIXES, MOLES, bodyOf, EAR_SHAPES, PHOTO_BODY, PHOTO_EAR, PHOTO_GLASSES, PHOTO_HAIR, PHOTO_HAT, PHOTO_NECK, PHOTO_TOP, topOf, FACE_N, PIECES, SIZES, TONES, type Mix } from './avatar-photo.ts';
+import { blank, HAIR_TONES, LASHES, MIXES, MOLES, bodyOf, EAR_SHAPES, PHOTO_BODY, PHOTO_EAR, PHOTO_GLASSES, PHOTO_HAIR, PHOTO_HAT, PHOTO_NECK, PHOTO_NOSE, PHOTO_TOP, topOf, FACE_N, PIECES, SIZES, TONES, type Mix } from './avatar-photo.ts';
 import type { MatrixClient } from './matrix.ts';
 import type { Shot, Stage } from './avatar3d/stage.ts';
 
@@ -145,7 +145,7 @@ export function openAvatarStudio(done: Done, minor = false) {
     얼굴형: () => [mixPics('얼굴형', 'face', null), sizes('face'), next()], 머리: () => [dyes('머리 색', HAIR_TONES, () => me.mix.hairC, (i) => { me.mix = { ...me.mix, hairC: i }; }), mixPics('머리 모양', 'hair', PHOTO_HAIR[me.mix.man ? 'm' : 'w']), next()],
     눈썹: () => [mixPics('눈썹', 'brows', null), sizes('brows'), next()], 눈매: () => [mixPics('눈매', 'eyes', null), sizes('eyes'), next()], 속눈썹: () => [mixPics('속눈썹', 'lash', LASHES, 'lash'), me.mix.eyes < 0 && h('p', { class: 'av__note' }, '눈을 먼저 고르면 속눈썹이 보여요.'), next()],
     코: () => [mixPics('코', 'nose', null), sizes('nose'), next()], 입: () => [mixPics('입', 'mouth', null), sizes('mouth'), next()], '광대와 턱': () => [sizes('bone'), next()], 귀: () => [mixPics('귀 모양', 'lug', EAR_SHAPES, 'lug'), sizes('ear'), h('p', { class: 'av__note' }, '긴 머리에는 귀가 가려져요. 묶음 머리나 짧은 머리에서 잘 보여요.'), next()],
-    장신구: () => [part('귀걸이', mixPics('귀걸이', 'ring', PHOTO_EAR, 'ring')), part('목걸이', mixPics('목걸이', 'neck', PHOTO_NECK, 'neck')), h('p', { class: 'av__note' }, '목이 높은 옷에는 긴 목걸이만 보여요.'), next()],
+    장신구: () => [part('귀걸이', mixPics('귀걸이', 'ring', PHOTO_EAR, 'ring')), part('목걸이', mixPics('목걸이', 'neck', PHOTO_NECK, 'neck')), part('코걸이', radios('av__chips', '코걸이', PHOTO_NOSE.map((name, v) => ({ v, name, text: true })), () => me.mix.stud, (v) => { me.mix = { ...me.mix, stud: v }; })), h('p', { class: 'av__note' }, '목이 높은 옷에는 긴 목걸이만 보여요.'), next()],
     '피부와 점': () => [dyes('피부색', TONES, () => me.mix.tone, (i) => { me.mix = { ...me.mix, tone: i }; }), part('점과 주근깨', h('div', { class: 'av__chips', role: 'group', 'aria-label': '점과 주근깨' }, ...MOLES.map(([name], i) => toggle(name, () => me.mix.moles.includes(i), (v) => { me.mix = { ...me.mix, moles: v ? [...me.mix.moles, i].sort() : me.mix.moles.filter((x) => x !== i) }; })), toggle('주근깨', () => me.mix.freckle, (v) => { me.mix = { ...me.mix, freckle: v }; }))), next()],
     안경: () => [mixPics('안경', 'glasses', PHOTO_GLASSES, 'glasses'), next()], 옷: () => [...(me.mix.full ? [mixPics('옷차림', 'body', PHOTO_BODY[me.mix.man ? 'm' : 'w']), part('키와 체형', ...sizeBars('body'))] : [mixPics('옷', 'top', PHOTO_TOP)]), next()], 모자: () => [mixPics('모자', 'hat', PHOTO_HAT[me.mix.man ? 'm' : 'w']), next()],
     바탕: () => [dyes('바탕색', BACK, () => me.mix.back, (i) => { me.mix = { ...me.mix, back: i }; })],

@@ -1,6 +1,6 @@
 /** 통화 화면: 걸기, 받기, 통화 중 (규칙은 p2p/call.ts) */
 import './call.css';
-import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
+import { acts, h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
 import { playTone } from '../ui/tones.ts';
@@ -120,7 +120,7 @@ function showCall(c: MatrixClient, call: Call) {
   const shut = (dev: string) => { const m = asks.get(dev); asks.delete(dev); m?.close(); }, reply = (dev: string, yes: boolean) => { shut(dev); call.answerRec(dev, yes); };
   const refuse = actBtn('녹음 멈추게 하기', 'btn--ghost', async () => { for (const d of call.taping) call.answerRec(d, false); });
   call.onRec = (dev, what) => {
-    if (what === 'ask') { if (!asks.has(dev)) asks.set(dev, openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '통화를 녹음해도 될까요?'), h('p', {}, raw(who(dev))), h('p', {}, '위 사람이 이 통화를 녹음하고 싶어 해요. 모두 좋다고 해야 시작하고, 언제든 멈추게 할 수 있어요.'), actBtn('좋아요', 'btn--block', async () => reply(dev, true)), actBtn('싫어요', 'btn--ghost btn--block', async () => reply(dev, false))), { label: '통화 녹음', onClose: () => { if (asks.delete(dev)) call.answerRec(dev, false); } })); }
+    if (what === 'ask') { if (!asks.has(dev)) asks.set(dev, openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '통화를 녹음해도 될까요?'), h('p', {}, raw(who(dev))), h('p', {}, '위 사람이 이 통화를 녹음하고 싶어 해요. 모두 좋다고 해야 시작하고, 언제든 멈추게 할 수 있어요.'), acts(actBtn('좋아요', 'btn--block', async () => reply(dev, true)), actBtn('싫어요', 'btn--ghost btn--block', async () => reply(dev, false)))), { label: '통화 녹음', onClose: () => { if (asks.delete(dev)) call.answerRec(dev, false); } })); }
     else if (what === 'on') { clearTimeout(wait); try { const d = new Date(); reel = tape([call.voice, ...[...call.seats.values()].flatMap((s) => s.stream.getAudioTracks())].filter((t): t is MediaStreamTrack => !!t), `${tr('통화 녹음')}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`); limit = setTimeout(() => call.stopRec(), REC_MAX) as unknown as number; toast('모두 좋다고 해서 녹음을 시작했어요.'); } catch (e) { call.stopRec(); toast(message(e), 'err'); } }
     else if (what === 'no') { clearTimeout(wait); toast('녹음을 원하지 않는 사람이 있어요. 녹음하지 않아요.', 'err'); }
     else if (call.seats.has(dev)) shut(dev); // 상대가 그만뒀다
@@ -149,7 +149,7 @@ function showCall(c: MatrixClient, call: Call) {
   };
   const wake = navigator.wakeLock?.request('screen').catch(() => null), timer = setInterval(tick, 1000);
   const draw = () => {
-    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); if (call.why === 'failed') { const mine = p2pOnly(), none = noRelay(), m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '통화가 이어지지 않았어요'), h('p', {}, mine ? '기기끼리 바로 연결만 쓰도록 골라 두어서, 와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리는 소리가 오가지 않았어요.' : none ? '서로 다른 인터넷에서는 아직 통화할 수 없어요. 지금은 통화를 이어 주는 서버가 없어서, 와이파이와 휴대폰 데이터처럼 다른 인터넷끼리는 소리가 오가지 않아요.' : '통화 중계 서버로도 이어지지 않았어요. 인터넷이 약하거나, 회사·학교 와이파이가 통화를 막았을 수 있어요.'), h('p', { class: 'muted' }, mine || none ? '같은 와이파이에 있으면 통화할 수 있어요. 메시지는 그대로 쓸 수 있어요.' : '휴대폰 데이터로 바꾸거나 다른 와이파이에서 다시 걸어 보세요.'), mine ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { setP2pOnly(false); m.close(); toast('통화 중계 서버를 다시 써요.'); } }, '중계 서버 다시 쓰기') : null, h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, '확인')), { label: '통화가 이어지지 않았어요' }); } else toast(END[call.why || 'me']); return; } // 짧은 알림은 놓치기 쉬워 창으로 알린다
+    if (call.ended) { clearInterval(timer); clearTimeout(wait); void keep(); for (const d of [...asks.keys()]) shut(d); stop(); el.remove(); bar.remove(); void wake?.then((w) => w?.release()); if (call.why === 'failed') { const mine = p2pOnly(), none = noRelay(), m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '통화가 이어지지 않았어요'), h('p', {}, mine ? '기기끼리 바로 연결만 쓰도록 골라 두어서, 와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리는 소리가 오가지 않았어요.' : none ? '서로 다른 인터넷에서는 아직 통화할 수 없어요. 지금은 통화를 이어 주는 서버가 없어서, 와이파이와 휴대폰 데이터처럼 다른 인터넷끼리는 소리가 오가지 않아요.' : '통화 중계 서버로도 이어지지 않았어요. 인터넷이 약하거나, 회사·학교 와이파이가 통화를 막았을 수 있어요.'), h('p', { class: 'muted' }, mine || none ? '같은 와이파이에 있으면 통화할 수 있어요. 메시지는 그대로 쓸 수 있어요.' : '휴대폰 데이터로 바꾸거나 다른 와이파이에서 다시 걸어 보세요.'), acts(mine ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { setP2pOnly(false); m.close(); toast('통화 중계 서버를 다시 써요.'); } }, '중계 서버 다시 쓰기') : null, h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, '확인'))), { label: '통화가 이어지지 않았어요' }); } else toast(END[call.why || 'me']); return; } // 짧은 알림은 놓치기 쉬워 창으로 알린다
     if (call.state === 'talking') stop();
     const seats = [...call.seats.values()], here = new Set(seats.map((s) => s.user)), away = call.people.filter((u) => !here.has(u));
     const next = [...seats.map(tile), ...away.map(empty)];

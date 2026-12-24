@@ -1,7 +1,7 @@
 import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
-import { fmtNum, fmtPoint, h, raw, toast, tr } from '../ui/dom.ts';
+import { acts, fmtNum, fmtPoint, h, raw, toast, tr } from '../ui/dom.ts';
 import { adTop } from '../ui/ads.ts';
 import { featureOn, loadFeatures, routeOn, talkOnly } from '../ui/features.ts';
 import { installed, openInstall } from '../ui/install.ts';
@@ -59,7 +59,7 @@ export function mePage(): Page {
       h('nav', { class: 'd-kpi d-kpi--4', 'aria-label': '내 요약' }, go('#/history', sum ? fmtNum(sum.points) : '…', '포인트'), go('#/wallet', sum ? fmtNum(coupons.length) : '…', '보유 쿠폰'), go('#/shops', fmtNum(x.fans), '단골가게'), go('#/bookings', fmtNum(Math.max(x.saved, home?.savedMonth ?? 0)), '이번 달 절약')), ...(sum ? [couponBox(sum, coupons)] : []),
       h('section', { class: 'd-sheet d-rows' }, h('h2', {}, '앱 설정 요약'), row('#/settings', icBell, '알림', '새 메시지, 특가, 주문 알림', 'Notification' in window && Notification.permission === 'granted' ? '받는 중' : '꺼짐'), row('#/my-info', icUser, '전화번호 보호', '가게와 다른 회원에게 보이지 않아요', '켜짐'), row('#/fraud', icUser, '내 신고', '사기 신고 진행 상태와 해명', ''), row('#/shops', icStore, '위치', '동네 특가 기준', town() ? raw(town()) : '고르기'), row('#/pay', icSlip, '결제수단', '결제사와 계약한 뒤 열려요', '준비 중'), row('#/interests', icPlay, '맞춤 광고', '관심사와 광고 받기', '고르기'))];
   };
-  const quick = () => h('section', { class: 'sheet inv-quick' }, installed() ? null : h('button', { class: 'btn btn--block', type: 'button', onclick: () => void openInstall() }, '바탕화면에 아이콘 만들기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/join' }, '초대 코드 넣기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/help' }, '불편한 점 알리기'));
+  const quick = () => h('section', { class: 'sheet inv-quick' }, acts(installed() ? null : h('button', { class: 'btn btn--block', type: 'button', onclick: () => void openInstall() }, '바탕화면에 아이콘 만들기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/join' }, '초대 코드 넣기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/help' }, '불편한 점 알리기')));
   /** 톡 앱: 포인트 띠와 아이콘 10개 */
   function band(sum: RewardSummary) {
     return h('section', { class: 'k-wallet', 'aria-label': '내 포인트' }, h('a', { class: 'k-wallet__p', href: '#/points' }, h('span', {}, '까까 포인트'), h('b', { class: 'num' }, fmtPoint(sum.points))),

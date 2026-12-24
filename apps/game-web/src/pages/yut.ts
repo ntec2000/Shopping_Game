@@ -1,5 +1,5 @@
 /** 흔들어 던지는 윷놀이: 컴퓨터와 한 판. 휴대폰을 흔들거나 단추로 던진다. 결과는 이 기기에서만 정하니 포인트·상품을 걸지 않는다 */
-import { h, set, tr } from '../ui/dom.ts';
+import { acts, h, set, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { again, choices, DONE, HOME, landAt, move, newGame, pick, THROW_NAME, throwOf, won, type State, type Throw } from '../games/yut-rules.ts';
@@ -73,7 +73,7 @@ export function yutPage(): Page {
     addEventListener('devicemotion', on); off = () => removeEventListener('devicemotion', on); shakeBtn.hidden = true; say.textContent = tr('휴대폰을 흔들어 던지세요');
   });
   say.textContent = tr('휴대폰을 흔들거나 단추를 눌러 던지세요'); drawBoard();
-  set(el, h('section', { class: 'sheet yt-stage' }, h('h2', {}, '윷놀이'), board, tally, sticks, say, throwBtn, typeof DeviceMotionEvent === 'undefined' ? null : shakeBtn, pickBox,
+  set(el, h('section', { class: 'sheet yt-stage' }, h('h2', {}, '윷놀이'), board, tally, sticks, say, acts(throwBtn, typeof DeviceMotionEvent === 'undefined' ? null : shakeBtn), pickBox,
     h('p', { class: 'muted' }, '컴퓨터와 하는 한 판이에요. 모서리와 가운데에 멈추면 지름길로 가고, 상대 말을 잡거나 윷·모가 나오면 한 번 더 던져요.')));
   return { el, title: '윷놀이', dispose: () => off() };
 }

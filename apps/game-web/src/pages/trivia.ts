@@ -4,7 +4,7 @@ import { quizMedia } from '../ui/quizmedia.ts';
 import { api, type TriviaBank, type TriviaReportReason, type TriviaRun } from '../api/index.ts';
 import { openModal } from '../ui/modal.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, prefersReducedMotion, set, toast, withBusy, tr } from '../ui/dom.ts';
+import { acts, fmtNum, h, prefersReducedMotion, set, toast, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { burst, loading, retryView, showError } from './common.ts';
 
@@ -113,7 +113,7 @@ export function triviaPlayPage(category: string): Page {
             b.addEventListener('click', () => reportQuestion(run.id, x.n, x.q, b));
             return h('li', { class: 'tv-rep' }, h('p', {}, x.q), b);
           }))),
-        again, h('a', { class: 'btn btn--line btn--block', href: '#/trivia', role: 'button' }, '다른 분야'));
+        acts(again, h('a', { class: 'btn btn--line btn--block', href: '#/trivia', role: 'button' }, '다른 분야')));
       el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tv-rt' }, card));
       sfx(r.score >= r.total * 0.7 ? 'win' : r.score ? 'coin' : 'lose');
       if (r.score >= r.total * 0.7 && !prefersReducedMotion()) burst(card, 18);

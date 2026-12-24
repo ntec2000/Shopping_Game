@@ -1,6 +1,6 @@
 /** 파일을 저장하거나 보내기 전에 검사 결과를 보여 준다 */
 import { saveFile } from '../../ui/app-shell.ts';
-import { h, raw, toast } from '../../ui/dom.ts';
+import { acts, h, raw, toast } from '../../ui/dom.ts';
 import { openModal } from '../../ui/modal.ts';
 import { friendsOf } from '../friends.ts';
 import type { MatrixClient } from '../matrix.ts';
@@ -20,8 +20,8 @@ export function reportView(r: Report, name: string): HTMLElement {
     h('p', { class: 'muted' }, '이 기기에서만 검사했어요. 새로 나온 악성 코드는 찾지 못할 수 있어요.'));
 }
 const ask = (title: string, r: Report, name: string, yes: string | null, no: string) => new Promise<boolean>((ok) => {
-  let go = false; const m = openModal(h('div', { class: 'sheet talk-ask gd' }, h('h2', {}, title), reportView(r, name), h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, no),
-    yes ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { go = true; m.close(); } }, yes) : null), { label: title, onClose: () => ok(go) });
+  let go = false; const m = openModal(h('div', { class: 'sheet talk-ask gd' }, h('h2', {}, title), reportView(r, name), acts(h('button', { class: 'btn btn--block', type: 'button', onclick: () => m.close() }, no),
+    yes ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { go = true; m.close(); } }, yes) : null)), { label: title, onClose: () => ok(go) });
 });
 /** 받은 파일을 검사한 뒤 저장한다. 브라우저가 열지 않고 저장만 하게 한다 */
 export async function saveChecked(c: MatrixClient, blob: Blob, name: string, from?: string): Promise<boolean> {

@@ -1,4 +1,4 @@
-import { h, set, toast, withBusy } from '../ui/dom.ts';
+import { acts, h, set, toast, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { qrImg } from '../ui/qr.ts';
 import type { Page } from '../ui/shell.ts';
@@ -19,8 +19,8 @@ export async function openQrLogin(done: (s: Session) => void) {
   try {
     const got = await waitForPhone(o, (n) => set(body, h('p', {}, '휴대폰에 이 숫자를 넣어 주세요.'), number(n)), stop.signal);
     set(body, h('p', {}, `${got.userId} 계정으로 로그인할까요?`),
-      actBtn('로그인', 'btn--block', async () => { const s = await MatrixClient.loginToken(got.token); m.close(); done(s); }),
-      actBtn('아니요', 'btn--ghost btn--block', async () => m.close()));
+      acts(actBtn('로그인', 'btn--block', async () => { const s = await MatrixClient.loginToken(got.token); m.close(); done(s); }),
+      actBtn('아니요', 'btn--ghost btn--block', async () => m.close())));
   } catch (e) {
     if (!stop.signal.aborted) set(body, h('p', { role: 'alert' }, message(e)), actBtn('QR 새로 만들기', 'btn--block', async () => { m.close(); void openQrLogin(done); }));
   }

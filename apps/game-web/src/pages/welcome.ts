@@ -3,7 +3,7 @@ import { datePick } from '../ui/date-pick.ts';
 import { findAddress } from '../ui/address.ts';
 import '../talk.css';
 import '../welcome.css';
-import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
+import { acts, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { adCheckDue, agreedTo, CONSENT, markNamed, noName, opted, social, TERMS_V, type OptKey } from '../ui/access-gate.ts';
 import { facePicker } from '../talk/face-pick.ts';
@@ -43,8 +43,8 @@ export async function confirmAds(c: MatrixClient) {
   const was = await c.call<Record<string, unknown>>('GET', `/user/${encodeURIComponent(c.session.userId)}/account_data/${CONSENT}`); if (!adCheckDue(was, Date.now())) return; // 막 열었을 때는 예전 기록이 먼저 올 수 있어 서버에 묻는다
   let stopped = false;
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '광고를 계속 받을까요?'), h('p', {}, tr('{0}: {1}에 광고 받기에 동의하셨어요.').replace('{0}', CO.name).replace('{1}', day(Number(was.ads)))),
-    h('p', { class: 'muted' }, '답하지 않으면 지금처럼 이어져요. [마이]의 [개인정보와 약관]에서 언제든 끌 수 있어요.'), actBtn('계속 받기', 'btn--block', async () => { m.close(); }),
-    actBtn('그만 받기', 'btn--ghost btn--block', async () => { await c.setAccount(CONSENT, { ...was, ads: 0, night: 0 }); stopped = true; m.close(); adResult(false); })),
+    h('p', { class: 'muted' }, '답하지 않으면 지금처럼 이어져요. [마이]의 [개인정보와 약관]에서 언제든 끌 수 있어요.'), acts(actBtn('계속 받기', 'btn--block', async () => { m.close(); }),
+    actBtn('그만 받기', 'btn--ghost btn--block', async () => { await c.setAccount(CONSENT, { ...was, ads: 0, night: 0 }); stopped = true; m.close(); adResult(false); }))),
   { label: '광고를 계속 받을까요?', onClose: () => { if (!stopped) void c.setAccount(CONSENT, { ...was, adsAsked: Date.now() }).catch(() => {}); } });
 }
 
@@ -63,8 +63,8 @@ function twice(c: MatrixClient) {
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '이미 가입했어요'), h('p', {}, '같은 이름과 전화번호로 가입한 계정이 이미 있어요.'),
     h('p', {}, '한 사람은 계정을 하나만 쓸 수 있어요. 전에 만든 계정으로 로그인해 주세요. 카카오, 네이버, 구글로 가입했다면 그때 쓴 단추를 눌러 주세요.'),
     h('p', { class: 'muted' }, tr('가입한 적이 없다면 다른 사람이 내 번호를 적은 것일 수 있어요. {0}로 알려 주세요.').replace('{0}', CO.email)),
-    infoDone(c) ? null : actBtn('로그아웃하고 전에 만든 계정으로 로그인', 'btn--block', async () => { await c.logout().catch(() => {}); m.close(); end(); }),
-    actBtn('다시 적기', 'btn--ghost btn--block', async () => m.close())), { label: '이미 가입했어요' });
+    acts(infoDone(c) ? null : actBtn('로그아웃하고 전에 만든 계정으로 로그인', 'btn--block', async () => { await c.logout().catch(() => {}); m.close(); end(); }),
+    actBtn('다시 적기', 'btn--ghost btn--block', async () => m.close()))), { label: '이미 가입했어요' });
 }
 /** 프로필에 생일의 월과 일만 올리거나(빈 값이면) 내린다. 상태, 링크, 배지는 그대로 둔다 */
 async function shareBirthday(c: MatrixClient, date: string) {
@@ -110,7 +110,7 @@ export function welcomePage(): Page {
   const survey = () => {
     const go = actBtn('까까바톡 시작하기', 'btn--block', async () => { saveLikes({ ...likes(), asked: true }); await c.setAccount(CONSENT, { ...c.account.get(CONSENT), done: true }); }); // main.ts가 이 소식을 받아 원래 가려던 화면을 연다
     const sync = () => { go.disabled = !likes().picked.length; };
-    sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), go, actBtn('내 연락처에서 친구 찾기 (선택)', 'btn--ghost btn--block', async () => (await import('../talk/phonebook.ts')).openPhonebook(c, true)));
+    sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), acts(go, actBtn('내 연락처에서 친구 찾기 (선택)', 'btn--ghost btn--block', async () => (await import('../talk/phonebook.ts')).openPhonebook(c, true))));
   };
   const info = () => show(3, '내 정보 입력', h('p', { class: 'muted' }, '여기까지 마치면 선호도 조사로 넘어가요. [마이]의 [개인정보와 약관]에서 언제든 고칠 수 있어요.'), ...infoForm(c, '다음', () => { if (at < 4) survey(); }));
   const profile = () => show(2, '내 프로필', h('p', { class: 'muted' }, '친구에게 보이는 사진과 이름이에요.'), social(c.session.userId) ? h('p', {}, '간편 로그인이 자동으로 붙인 아이디와 이름은 쓸 수 없어요. 친구가 알아볼 수 있게 직접 정해 주세요.') : null, ...profileForm(c, '다음', info));
@@ -129,7 +129,7 @@ export function welcomePage(): Page {
       h('h2', {}, '약관 동의'), all.row, ...need.map((x) => x.row), ...opt.rows,
         h('p', { class: 'wel-why' }, '선택 항목은 동의하지 않아도 까까바톡을 그대로 쓸 수 있고, 나중에 [개인정보와 약관]에서 바꿀 수 있어요.'),
       h('p', { class: 'wel-why' }, '모으는 것: 아이디, 이름, 프로필 사진, 로그인 기록, 대화와 파일. 쓰는 곳: 로그인과 대화 전달. 보관: 탈퇴할 때까지, 접속 기록은 3개월 이상. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요.'),
-      go, actBtn('동의하지 않고 로그아웃', 'btn--ghost btn--block', async () => { await c.logout().catch(() => {}); end(); }));
+      acts(go, actBtn('동의하지 않고 로그아웃', 'btn--ghost btn--block', async () => { await c.logout().catch(() => {}); end(); })));
   };
   // 새로고침 직후에는 톡 서버가 조금 전 기록을 먼저 줄 수 있다. 최신 기록이 오면 마친 단계를 건너뛴다
   let ok = agreedTo(c.account.get(CONSENT)), busy = false; // 초대 확인이 약관보다 먼저다. 확인하기 전에는 아무 정보도 받지 않는다

@@ -1,7 +1,7 @@
 import { play } from '../ui/sfx.ts';
 import { api, type CardItem, type ShootGame, type ShootHit, type Store } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, fmtWon, h, prefersReducedMotion, set } from '../ui/dom.ts';
+import { acts, fmtNum, fmtWon, h, prefersReducedMotion, set } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 import { loadStores, productArt } from './play.ts';
@@ -171,8 +171,8 @@ export function shootPage(storeParam: string | null): Page {
             h('p', { class: 'muted num' }, `상품 ${r.hits}개, 모두 ${fmtWon(r.totalWon)}어치를 격파했어요.`),
             r.comboBonus ? h('p', { class: 'combo-sum num' }, `콤보 ${r.combos?.length ?? 0}번 · 보너스 +${r.comboBonus}P`) : null,
             r.points === 0 ? h('p', { class: 'muted' }, '10개 이상 격파하면 포인트를 받아요. 빠르게 연속으로 맞히면 콤보 보너스!') : null,
-            h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void start(store) }, '한 판 더'),
-            h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => void pick() }, '다른 매장'))));
+            acts(h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void start(store) }, '한 판 더'),
+            h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => void pick() }, '다른 매장')))));
       } catch (e) { showError(e); void pick(); }
     }
 

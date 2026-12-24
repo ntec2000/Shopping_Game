@@ -82,18 +82,19 @@ export function roomPage(id: string): Page {
       h('div', { class: 'k-chips' }, ...TALK_COLORS.map((c2) => h('button', { type: 'button', class: 'rich-tool is-color', style: `background:${c2}`, 'aria-label': `글자 색 ${c2}`, onclick: () => pick2({ ...look, color: c2 }) })), opt('기본 색', { ...look, color: undefined })),
       opt('꾸밈 없애기', {})), { label: '글 꾸미기' });
   };
-  const form = h('form', { class: 'talk-send' }, clip, pick, lookBtn, h('div', { class: 'talk-box' }, input, smile), btn);
+  const form = h('form', { class: 'talk-send' }, input, clip, pick, smile, lookBtn, btn); // 위는 글 칸, 아래는 도구 줄
   if (easyOn() && canListen()) { const mic = actBtn('🎤', 'btn--ghost talk-pic', async () => { const t = await listen(lang()); if (t) { input.value = `${input.value} ${t}`.trim().slice(0, 4000); input.dispatchEvent(new Event('input')); input.focus(); } }); mic.setAttribute('aria-label', tr('말하기')); form.insertBefore(mic, btn); }
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
   const secret = () => !!client?.rooms.get(id)?.encrypted;
   const plusBtn = actBtn('', 'btn--ghost talk-pic', async () => { if (secret()) pick.click(); else if (plus) await plus.open(); }); plusBtn.append(icPlus());
-  plusBtn.disabled = true; plusBtn.setAttribute('aria-label', tr('더하기')); form.insertBefore(plusBtn, form.firstChild);
+  plusBtn.disabled = true; plusBtn.setAttribute('aria-label', tr('더하기')); form.insertBefore(plusBtn, clip);
   void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input, attach: () => pick.click(), sendFiles: (f) => sendFiles(f) })).then((p) => {
     if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = smile.disabled = false; clip.hidden = true; paint();
   }).catch(() => { plusBtn.remove(); smile.remove(); });
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });
   const lengthHint = h('p', { class: 'muted', 'aria-live': 'polite' });
-  const updateLengthHint = () => { lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; btn.classList.toggle('is-ready', !!input.value.trim()); };
+  const grows = CSS.supports('field-sizing', 'content'); // 없는 브라우저(옛 아이폰 등)에서만 글 높이를 직접 잰다
+  const updateLengthHint = () => { if (!grows) { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; } lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; btn.classList.toggle('is-ready', !!input.value.trim()); };
   updateLengthHint();
   // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.
   let draftKey = '';
