@@ -120,7 +120,7 @@ export function perksPage(): Page {
   const M: [string, string, string, string, string][] = [
     ['📅', '출석 체크', '7일 이어서 오면 더 받아요', '#/', '출석'], ['🎡', '원판 돌리기', '하루 한 번 무료로 돌려요', '#/roulette', '돌리기'], ['🎮', '미니 게임 한 판', '이기고 지는 것과 상관없이 끝까지 하면', '#/arcade', '하기'],
     ['🛍️', '쇼핑 게임', '흥정하고 경매에 참여해요', '#/game', '하기'], ['🐷', '목표 모으기', '돼지 저금통처럼 모아 두기', '#/goals', '열기'], ['🤝', '친구 추가', '새 친구를 더하거나 QR로 추가하면', '#/friends', '추가'],
-    ['💌', '친구 초대', '초대한 친구가 가입하면', '#/invite', '초대'], ['📺', '영상 광고 보기', '끝까지 보면 바로 적립', '#/video-ads', '보기'], ['📰', '카드 뉴스 끝까지 보기', '오늘의 소식', '#/cards', '보기'],
+    ['💌', '친구 초대', '초대한 친구가 가입하면', '#/invite', '초대'], ['📺', '영상 광고 보기', '까까바 공식 영상 보기', '#/video-ads', '보기'], ['📰', '카드 뉴스 끝까지 보기', '오늘의 소식', '#/cards', '보기'],
     ['🤖', 'AI 비서에게 묻기', '궁금한 것을 물어보세요', '#/ai', '묻기'], ['✅', '오늘의 미션 모두 보기', '활동별 진행 상황', '#/missions', '보기']];
   const ways = () => h('section', { class: 'sheet dm', 'aria-label': '데일리 미션' }, h('div', { class: 'd-h' }, h('h2', {}, '데일리 미션'), h('small', {}, '할수록 포인트가 쌓여요')),
     h('ul', { class: 'dm-list' }, ...M.filter(([, , , href]) => routeOn(href.split('?')[0]!)).map(([ic, t, d, href, go]) => h('li', {}, h('span', { class: 'dm-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'dm-t' }, h('b', {}, t), h('small', {}, d)), h('a', { class: 'btn btn--sm', href }, go)))));

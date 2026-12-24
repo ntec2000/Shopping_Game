@@ -35,7 +35,7 @@ export const PAGES: Record<'guest' | 'owner' | 'partner', AdPage> = {
 };
 export type Promo = keyof typeof PAGES;
 
-const LINKS: [string, string][] = [['까까바', `${SITE}/`], ['까까바톡', 'https://kkakkabatalk.com/'], ['패스파인더랩스', 'https://pathfinderlabs.kr/'], ['유튜브', 'https://www.youtube.com/channel/UCiX-WCW-QWO9mstUfVis5Tw'],
+export const LINKS: readonly [string, string][] = [['까까바', `${SITE}/`], ['까까바톡', 'https://kkakkabatalk.com/'], ['패스파인더랩스', 'https://pathfinderlabs.kr/'], ['유튜브', 'https://www.youtube.com/channel/UCiX-WCW-QWO9mstUfVis5Tw'],
   ['인스타그램', 'https://www.instagram.com/kkakkaba_/'], ['인스타그램 제휴점', 'https://www.instagram.com/kkakkaba_store/'], ['인스타그램 프리랜서', 'https://www.instagram.com/kkakkaba.freelancer/'], ['틱톡', 'https://www.tiktok.com/@kkakkaba_'],
   ['스레드', 'https://www.threads.com/@kkakkaba_'], ['네이버 블로그', 'https://blog.naver.com/kkakkaba_'], ['링크드인', 'https://www.linkedin.com/in/kkakkaba-%EA%B9%8C%EA%B9%8C%EB%B0%94-1b9420446/'],
   ['카카오톡 소비자', 'https://pf.kakao.com/_xghPxiX'], ['카카오톡 제휴점', 'https://pf.kakao.com/_xfdGmX'], ['카카오톡 프리랜서', 'https://pf.kakao.com/_aWGmX']];

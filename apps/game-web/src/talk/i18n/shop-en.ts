@@ -10850,6 +10850,7 @@ export const shopEn: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Daily coupon exchange limit (all members)",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Daily exchange points for all members combined. 0 means no limit",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Max daily points from chats, likes, comments, games and more. Choose in 10,000P steps",
+  "공식 채널에서 더 보기": "More on our official channels",
   "영상 광고 보기": "Watch video ads",
   "광고 영상 시청 적립 포인트 유튜브": "ad video watch earn points YouTube",
   "위로 넘기는 세로 영상": "Vertical videos you swipe up",

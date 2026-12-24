@@ -11686,6 +11686,7 @@ export const shopVi: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Hạn mức đổi phiếu mỗi ngày (toàn bộ)",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Tổng điểm đổi mỗi ngày của mọi thành viên. 0 là không giới hạn",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Điểm tối đa mỗi ngày từ chat, thích, bình luận, trò chơi. Chọn theo bước 10.000P",
+  "공식 채널에서 더 보기": "Xem thêm trên kênh chính thức",
   "영상 광고 보기": "Xem quảng cáo video",
   "광고 영상 시청 적립 포인트 유튜브": "quảng cáo video xem tích điểm YouTube",
   "위로 넘기는 세로 영상": "Video dọc vuốt lên",

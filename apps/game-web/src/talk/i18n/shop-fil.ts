@@ -11686,6 +11686,7 @@ export const shopFil: Record<string, string> = {
   "할인권 교환 하루 전체 한도": "Kabuuang araw-araw na limitasyon sa palitan",
   "모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음": "Kabuuang puntos na palitan ng lahat bawat araw. 0 ay walang limitasyon",
   "톡·좋아요·댓글·게임 등 활동으로 하루에 받는 최대 포인트. 10,000P 단위로 골라요": "Pinakamataas na puntos bawat araw mula sa chat, like, komento, laro. Pumili nang tig-10,000P",
+  "공식 채널에서 더 보기": "Higit pa sa opisyal na mga channel",
   "영상 광고 보기": "Manood ng video ad",
   "광고 영상 시청 적립 포인트 유튜브": "ad video panood ipon puntos YouTube",
   "위로 넘기는 세로 영상": "Patayong video, i-swipe pataas",

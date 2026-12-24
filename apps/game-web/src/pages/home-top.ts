@@ -167,8 +167,8 @@ function favCard(): HTMLElement | null {
 }
 /** 영상 광고 보기를 앞에 크게. 볼 영상이 없어도 공식 채널 영상이 있어 늘 보인다 (적립 판정은 서버) */
 export function adVideoCard(): HTMLElement {
-  const sub = h('small', {}, '끝까지 보면 바로 포인트'), card = h('a', { class: 'k-adv', href: '#/video-ads', hidden: !routeOn('#/video-ads') }, h('span', { class: 'k-adv__play', 'aria-hidden': 'true' }, icPlayBig()), h('span', {}, h('b', {}, '영상 광고 보기'), sub), h('span', { class: 'k-adv__tag' }, '광고'));
-  if (routeOn('#/video-ads')) void api.videoFeed().then((list: { rewarded?: boolean }[]) => { if (!list.length) return; const left = list.filter((v) => !v.rewarded).length; sub.textContent = left ? tr('오늘 볼 수 있는 영상 {0}편 · 끝까지 보면 포인트').replace('{0}', String(left)) : tr('오늘 영상은 다 봤어요. 내일 또 만나요'); }, () => {});
+  const sub = h('small', {}, '까까바 공식 영상 보기'), card = h('a', { class: 'k-adv', href: '#/video-ads', hidden: !routeOn('#/video-ads') }, h('span', { class: 'k-adv__play', 'aria-hidden': 'true' }, icPlayBig()), h('span', {}, h('b', {}, '영상 광고 보기'), sub), h('span', { class: 'k-adv__tag' }, '광고'));
+  if (routeOn('#/video-ads')) void api.videoFeed().then((all: { rewarded?: boolean; ad?: boolean; src?: string | null }[]) => { const list = all.filter((v) => v.ad && v.src); if (!list.length) return; const left = list.filter((v) => !v.rewarded).length; sub.textContent = left ? tr('오늘 볼 수 있는 영상 {0}편 · 끝까지 보면 포인트').replace('{0}', String(left)) : tr('오늘 영상은 다 봤어요. 내일 또 만나요'); }, () => {});
   return card;
 }
 /** 바로 시작하는 게임 줄. 모두 보기는 게임 목록으로 */

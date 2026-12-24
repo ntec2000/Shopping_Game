@@ -16,6 +16,8 @@
 .vd-nav { display: none; } @media (min-width: 720px) { .vd-nav { position: absolute; z-index: 4; top: 50%; left: calc(50% + 50dvh * 9 / 16 + 24px); translate: 0 -50%; display: grid; gap: 12px; } .vd-nav button { background: rgb(255 255 255 / .2); } }
 .vd-none { display: grid; place-content: center; justify-items: center; gap: 16px; height: 100dvh; padding: 24px; text-align: center; } .vd-none h2 { margin: 0; font-size: 1.25rem; }
 .vd-wrap :is(button, a):focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+.va-grid.is-sns { margin-top: 12px; } .va-grid.is-lead > :first-child { grid-column: 1 / -1; } .va-grid.is-lead > :first-child b { font-size: 1.0625rem; }
+.va-ch { display: flex; flex-wrap: wrap; gap: 8px; } .va-ch a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
 /* 영상 광고 보기: 오늘 받은 만큼, 볼 영상, 공식 채널 영상 */
 .va { display: grid; gap: 24px; } .va h2 { margin: 0 0 12px; font-size: 1.125rem; font-weight: 700; } .va p { margin: 0; }
 .va-sum { display: grid; gap: 4px; padding: 20px; border-radius: 20px; background: var(--ink); color: white; } .va-sum b { font-size: 1.75rem; font-weight: 800; line-height: 1.25; } .va-sum small { color: rgb(255 255 255 / .8); font-size: .875rem; }
