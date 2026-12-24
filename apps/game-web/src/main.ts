@@ -112,6 +112,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/calendar') return [route, lazy('달력', () => import('./pages/calendar.ts').then((x) => x.calendarPage()))];
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
     if (TALK && route === '#/emoticons') return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage()))];
+    if (TALK && route === '#/gift-shop') return [`${route}?${query}`, lazy('선물 가게', () => import('./pages/gift-shop.ts').then((x) => x.giftShopPage(new URLSearchParams(query).get('t') ?? '')))];
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/theme') return [route, lazy('테마와 색', () => import('./pages/theme.ts').then((x) => x.themePage()))];
     if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];

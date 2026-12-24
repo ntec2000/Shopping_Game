@@ -80,7 +80,7 @@ export function ordersPage(): Page {
             h('div', { class: 'sheet__head' }, h('h2', {}, h('a', { href: o.shopId ? `#/mall?shop=${encodeURIComponent(o.shopId)}` : `#/store/${o.storeId}` }, o.storeName)), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)),
             ship && o.shipping ? ship('user', o as unknown as MallOrder, () => void load()) : o.table ? h('p', {}, tr('테이블 {0}번 주문 · 결제는 매장에서').replace('{0}', String(o.table))) : h('p', {}, `${pickupText(o.pickupAt)}에 찾으러 가기`),
             open && !o.shipping && !o.table ? h('p', { class: 'od-code' }, h('span', {}, '매장에 보여 줄 번호'), 'place' in o && o.place ? h('small', {}, String(o.place)) : null, h('b', { class: 'num' }, o.pickupCode ?? '')) : null,
-            orderLines(o), o.shipping ? null : o.status === 'placed' || o.status === 'accepted' ? cancel : null);
+            (o as { gift?: boolean }).gift ? h('p', {}, o.lines.map((l) => `${l.name} × ${l.qty}`).join(', ')) : orderLines(o), o.shipping ? null : o.status === 'placed' || o.status === 'accepted' ? cancel : null);
         }), featureOn('mall') || featureOn('shopmall') ? null : h('p', { class: 'notice' }, '지금은 새 주문을 받지 않아요. 이미 한 주문은 여기에서 볼 수 있어요.'));
     } catch { set(el, retryView(() => void load())); }
   }

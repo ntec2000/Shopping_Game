@@ -62,7 +62,7 @@ function sendAddress(o: MallOrder) {
     const id = await talkTo(o.talk!, `${o.storeName} · ${o.lines[0]?.name ?? ''}\n(${o.shipping!.zip}) ${t.value.trim()}`); m.close(); location.hash = id;
   })), { label: '주소 보내기' });
 }
-async function talkTo(peer: string, draft = ''): Promise<string> {
+export async function talkTo(peer: string, draft = ''): Promise<string> {
   const [{ client, draftKeyOf, roomHref }, { dmRoom }] = await Promise.all([import('../talk/session.ts'), import('../pages/market-talk.ts')]);
   if (!client) throw new Error('톡에 먼저 로그인해 주세요.');
   const r = await dmRoom(client, peer);
@@ -71,13 +71,14 @@ async function talkTo(peer: string, draft = ''): Promise<string> {
 }
 export function shipView(by: 'shop' | 'user', o: MallOrder, again: () => void) {
   const s = o.shipping!, t = track(s.parcel), send = (a: string) => async (body: object = {}) => { await mall.move(o.id, a, body); toast('주문 상태를 바꿨어요.'); again(); };
-  return h('div', {}, h('p', {}, '택배로 보내요 · 우편번호 ', raw(s.zip)), h('p', { class: 'num' }, `배송비 ${fmtWon(s.total)}`),
+  return h('div', {}, h('p', {}, '택배로 보내요 · 우편번호 ', raw(s.zip)), o.gift ? h('p', {}, by === 'user' ? '선물로 받은 상품이에요.' : '선물 주문이에요. 값은 선물한 사람에게 받아요.') : null, o.gift && by === 'user' ? null : h('p', { class: 'num' }, `배송비 ${fmtWon(s.total)}`),
     t ? h('p', {}, raw(`${t.name} ${s.parcel!.no} `), h('a', { class: 'link', href: t.url, target: '_blank', rel: 'noopener noreferrer' }, '배송 조회')) : null,
     by === 'user' && o.status === 'shipped' && s.autoAt ? h('p', { class: 'muted' }, `${tr('이날까지 누르지 않으면 받은 것으로 해요')}: ${new Date(s.autoAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`) : null,
     s.reason && ['returning', 'exchanging', 'delivered'].includes(o.status) ? h('p', { class: 'ml-say' }, raw(tr(s.reason))) : null,
     s.claim && ['returning', 'exchanging', 'delivered', 'returned', 'shipped'].includes(o.status) ? claimView(by, o, s.claim) : null,
     h('div', { class: 'ml-qty' }, by === 'user' && o.talk && ['placed', 'accepted'].includes(o.status) ? btn('주소 보내기', '', () => sendAddress(o)) : null,
       o.talk ? btn(by === 'user' ? '가게와 대화' : '손님과 대화', 'btn--ghost', async () => { location.hash = await talkTo(o.talk!); }) : null,
+      by === 'shop' && o.payer ? btn('선물한 사람과 대화', 'btn--ghost', async () => { location.hash = await talkTo(o.payer!); }) : null,
       ...shipActions(by, o, Date.now()).map((a) => btn(LABEL[a]!, a === 'accept' || a === 'ship' || a === 'receive' ? '' : 'btn--ghost', async () => {
         if (needs(a)) { ask(a, send(a), s.receivedAt ?? 0); return; }
         if (a === 'wait') { await mall.move(o.id, a); toast('기한을 14일 뒤로 미뤘어요. 가게와 대화로 배송을 확인해 보세요.'); again(); return; }
