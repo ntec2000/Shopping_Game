@@ -15,7 +15,7 @@
 .ml-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; } .sheet .ml-chips { margin: 0; padding: 2px 0; flex-wrap: wrap; }
 .ml-chips button { flex: none; min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; } .ml-chips [aria-pressed='true'] { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 700; }
 .ml-open { display: grid; gap: 2px; padding: 18px; border-radius: 24px; background: var(--surface); color: inherit; text-decoration: none; } .ml-open small { color: var(--ink-3); }
-.ml-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ml-two > *, .ml-two .inp { min-width: 0; width: 100%; } .ml-check { display: flex; align-items: center; gap: 10px; min-height: 48px; } .ml-check input { width: 22px; height: 22px; }
+.ml-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ml-two > *, .ml-two .inp { min-width: 0; width: 100%; } .ml-check { display: flex; align-items: center; gap: 10px; min-height: 48px; } .ml-check input { flex: none; width: 22px; height: 22px; }
 .ml-shop { display: grid; gap: 10px; margin-bottom: 16px; } .ml-cover { width: 100%; aspect-ratio: 2.2; object-fit: cover; border-radius: 24px; } .ml-who { display: flex; gap: 12px; align-items: center; } .ml-who img { width: 56px; height: 56px; border-radius: 20px; object-fit: cover; } .ml-who p { margin: 2px 0 0; color: var(--ink-2); }
 .ml-say { margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ml-coupons { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; } .ml-coupons li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px dashed var(--ink-3); border-radius: 16px; } .ml-coupons span { display: grid; min-width: 0; } .ml-coupons small { color: var(--ink-3); }
@@ -106,3 +106,5 @@
 .ml-pic .ml-rank { left: 0; top: 0; min-width: 28px; padding: 4px 8px; border-radius: 0 0 12px 0; background: var(--lime); color: var(--on-lime); font-size: .875rem; text-align: center; }
 .ml-over { position: absolute; inset: 0 0 auto; aspect-ratio: 1; pointer-events: none; } .ml-lay-gallery .ml-over { aspect-ratio: 4 / 5; } :is(.ml-lay-menu, .ml-lay-list) .ml-over { display: none; }
 .ml-put { position: absolute; right: 6px; bottom: 6px; pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 18%, transparent); cursor: pointer; } .ml-put svg { width: 22px; height: 22px; }
+/* 굿즈 샵 */
+.gd-note p { margin: 4px 0 0; } .gd-why { display: grid; gap: 8px; margin-top: 12px; }

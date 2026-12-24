@@ -123,6 +123,7 @@ function resolve(hash: string): [string, Page] {
   if (mi) return [route!, lazy('상품', () => import('./pages/mall.ts').then((x) => x.mallItemPage(decodeURIComponent(mi[1]!))))];
   switch (route) {
     case '#/mall': return [`${route}?${query ?? ''}`, lazy('쇼핑몰', () => import('./pages/mall.ts').then((x) => x.mallPage()))];
+    case '#/goods': return [route, lazy('굿즈 샵', () => import('./pages/goods.ts').then((x) => x.goodsPage()))];
     case '#/mall/cart': return [route, lazy('장바구니', () => import('./pages/mall.ts').then((x) => x.mallCartPage()))];
     case '#/mall/my': return [route, lazy('내 가게', () => import('./pages/mall-seller.ts').then((x) => x.mallSellerPage()))];
     case '#/mall/staff': return [route, lazy('직원으로 일하는 가게', () => import('./mall/staff-ui.ts').then((x) => x.staffPage()))];

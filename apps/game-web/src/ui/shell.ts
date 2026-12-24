@@ -37,7 +37,7 @@ export async function refreshPoints(points?: number) {
 
 type Tab = [string, string, () => SVGElement, RegExp];
 const T_TALK = /^#\/(talk|friends|story|calendar|club|board|join)\b/, T_GIFT = /^#\/(video-ads|perks|missions|play|g|wallet|points|history|exchange|goals|badges|ranking|invite|stamps?|raffle|prize|donate|farm|memory|shoot|quiz|easy|trivia|arcade|roulette|jackpot|lotto|fortune)\b/, T_BOOK = /^#\/(bookings|orders|parcels|travel)\b/;
-const T_GAME = /^#\/(game|haggle)\b/, T_HOME = /^#\/((stores?|live|bid|auction2|deals|nearby|favorites|shops|shop-center|market-talk|flea|videos|shorts|mall|results|mybox|events|cards)\b|$)/, T_ME: Pick<RegExp, 'test'> = { test: (r) => ![T_TALK, T_GIFT, T_BOOK, T_HOME, T_GAME].some((x) => x.test(r)) };
+const T_GAME = /^#\/(game|haggle)\b/, T_HOME = /^#\/((stores?|live|bid|auction2|deals|nearby|favorites|shops|shop-center|market-talk|flea|videos|shorts|mall|goods|results|mybox|events|cards)\b|$)/, T_ME: Pick<RegExp, 'test'> = { test: (r) => ![T_TALK, T_GIFT, T_BOOK, T_HOME, T_GAME].some((x) => x.test(r)) };
 /** 톡만 열기를 켰을 때는 홈·리워드·예약을 숨기고, 그 자리에 친구를 둔다 */
 const ONLY_TABS: Tab[] = [['#/talk', '톡', icChat, /^#\/(talk|join)\b/], ['#/friends', '친구', icFriends, /^#\/(friends|calendar)\b/], ['#/me', '마이', icUser, /^#\/(?!(talk|join|friends|calendar)\b)./]];
 const TABS: Tab[] = TALK ? [

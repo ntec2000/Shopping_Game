@@ -18,8 +18,8 @@ export interface Ctx {
   isStatus: (e: unknown, s: number) => boolean;
 }
 
-const REASON: Record<string, string> = { spam: '도배·광고', abuse: '욕설·괴롭힘', sexual: '음란', scam: '사기', illegal: '불법 거래', minor: '청소년 위험', privacy: '개인정보 노출', other: '기타' };
-const KIND: Record<string, string> = { user: '회원', message: '톡 메시지', room: '톡 방', post: '동네 글', listing: '중고 거래', review: '리뷰', live: '라이브 경매', groupbuy: '공동구매' };
+const REASON: Record<string, string> = { spam: '도배·광고', abuse: '욕설·괴롭힘', sexual: '음란', scam: '사기', illegal: '불법 거래', minor: '청소년 위험', privacy: '개인정보 노출', other: '기타', fake: '가짜 의심', brand: '상표·로고 무단', likeness: '초상 무단', unofficial: '비공식을 공식처럼' };
+const KIND: Record<string, string> = { user: '회원', message: '톡 메시지', room: '톡 방', post: '동네 글', listing: '중고 거래', review: '리뷰', live: '라이브 경매', groupbuy: '공동구매', goods: '굿즈 상품' };
 const SANCTION: Record<string, string> = { warn: '경고', mute: '말 막기', suspend: '이용 정지', ban: '영구 정지' };
 const ORDER: Record<string, string> = { placed: '새 주문', accepted: '접수', ready: '준비 완료', picked: '수령', canceled: '취소', noshow: '안 옴' };
 const NEXT: Record<string, [string, string][]> = { placed: [['accept', '접수'], ['cancel', '취소']], accepted: [['ready', '준비 완료'], ['cancel', '취소']], ready: [['picked', '수령 확인'], ['noshow', '안 옴']] };
@@ -140,6 +140,7 @@ export const COMMUNITY_FEATURES: Record<string, [string, string]> = {
   shoporders: ['톡 가게 주문 남기기', '톡 가게의 주문을 서버에도 남김. 아래 다섯 가지를 쓰려면 먼저 켜야 함 (기본 꺼짐)'], shopdeals: ['특가·공동구매 수량', '남은 수량과 참여자를 서버가 셈 (기본 꺼짐)'], shopqr: ['2분짜리 예약 QR', '화면을 찍어 둔 QR은 쓸 수 없음 (기본 꺼짐)'], slots: ['예약 자리', '날짜와 시간마다 받을 자리 수 (기본 꺼짐)'], shopreviews: ['주문 별점', '이용을 마친 주문마다 한 번 (기본 꺼짐)'], mehome: ['마이 요약', '이번 달 절약과 기다리는 선물 (기본 꺼짐)'],
   shopdashboard: ['판매자 실적 셈', '서버가 센 7일 매출과 할 일 (기본 꺼짐)'], designadmin: ['관리자 7일 현황', '광고 적립·주문 비율·할인권 발급 내역과 시청 포인트 정하기 (기본 꺼짐)'],
   shopmall: ['입점 쇼핑몰', '가게를 열고 상품을 파는 화면 (기본 꺼짐)'], talkgift: ['톡으로 선물하기', '포인트와 할인권 보내기 (기본 꺼짐)'], envelope: ['나눠 받는 봉투', '여러 명이 나눠 받는 포인트 (기본 꺼짐)'],
+  goodsshop: ['굿즈 샵', '회원이 연예인 굿즈를 파는 곳. 입점 쇼핑몰도 켜야 함. 법률 확인 뒤 켜기 (기본 꺼짐)'],
   emoticon: ['이모티콘 샵', '포인트로 받는 이모티콘 (기본 꺼짐)'], donate: ['기부와 응원', '회사가 대신 기부 (기본 꺼짐)'], deals: ['가격 제안·견적', '즉시 구매와 역경매 (기본 꺼짐)'],
   aichat: ['AI 비서', '묻기·다듬기·번역·요약'], work: ['업무 공간', '할 일·결재·출퇴근'], community: ['커뮤니티', '모임과 게시판'], story: ['스토리', '사진과 짧은 글'], cards: ['카드 뉴스', '넘겨 보는 생활 정보'],
   profile: ['프로필·등급', '대표 그림·꾸미기·새싹 등급'], gift: ['포인트 선물 [확인 필요]', '한도 있음. 법률 확인 전 끄는 것도 고려'],

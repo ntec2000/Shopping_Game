@@ -18,8 +18,9 @@ import { queueBox } from '../mall/queue-ui.ts';
 import { skinClass, skinOf } from '../mall/skins.ts';
 import { icBag } from '../ui/icons.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
+import { goodsNote } from '../mall/goods-ui.ts';
 
-const PICS: Record<Category, string> = { '식품': '🥗', '패션': '👕', '뷰티': '💄', '생활': '🧺', '주방': '🍳', '가전·디지털': '💻', '가구·인테리어': '🛋️', '유아·아동': '🧸', '스포츠·레저': '⚽', '반려동물': '🐶', '문구·취미': '🎨', '꽃·선물': '🎁', '서비스·이용권': '🎟️' };
+const PICS: Record<Category, string> = { '식품': '🥗', '패션': '👕', '뷰티': '💄', '생활': '🧺', '주방': '🍳', '가전·디지털': '💻', '가구·인테리어': '🛋️', '유아·아동': '🧸', '스포츠·레저': '⚽', '반려동물': '🐶', '문구·취미': '🎨', '꽃·선물': '🎁', '서비스·이용권': '🎟️', '굿즈': '💿' };
 const PLACE = 'kkb-place'; // 받을 곳: 이 기기에만 둔다
 const placeOf = (): { zip: string; addr: string } | null => { try { const v = JSON.parse(localStorage.getItem(PLACE) ?? 'null') as { zip?: unknown; addr?: unknown } | null; return v && isZip(String(v.zip ?? '')) && typeof v.addr === 'string' ? { zip: String(v.zip), addr: v.addr.slice(0, 100) } : null; } catch { return null; } };
 function placeLine() {
@@ -58,7 +59,7 @@ const putBtn = (p: Product) => { const b = h('button', { type: 'button', class: 
 /** rank: 랭킹 화면에서만 순위를 붙인다 */
 export function card(p: Product, shop: string, now: number, rank = 0) {
   const like = h('button', { type: 'button', class: 'ml-like', 'aria-pressed': String(liked().includes(p.id)), 'aria-label': `${p.name} 찜` }, raw('♥')); like.onclick = () => like.setAttribute('aria-pressed', String(toggleLike(p.id)));
-  return h('li', {}, h('a', { href: `#/mall/i/${encodeURIComponent(p.id)}` }, h('span', { class: 'ml-pic' }, p.photos[0] ? h('img', { src: photoSrc(p.photos[0]), alt: '', loading: 'lazy' }) : null, rank ? h('i', { class: 'ml-rank num' }, String(rank)) : dealOn(p, now) ? h('i', {}, '타임딜') : p.bulk?.length ? h('i', {}, '묶음할인') : null, stockOf(p) < 1 ? h('i', { class: 'is-out' }, '품절') : null),
+  return h('li', {}, h('a', { href: `#/mall/i/${encodeURIComponent(p.id)}` }, h('span', { class: 'ml-pic' }, p.photos[0] ? h('img', { src: photoSrc(p.photos[0]), alt: '', loading: 'lazy' }) : null, rank ? h('i', { class: 'ml-rank num' }, String(rank)) : dealOn(p, now) ? h('i', {}, '타임딜') : p.bulk?.length ? h('i', {}, '묶음할인') : p.goods?.used ? h('i', {}, '중고') : null, stockOf(p) < 1 ? h('i', { class: 'is-out' }, '품절') : null),
     h('span', { class: 'ml-name' }, raw(p.name)), price(p, now), h('small', {}, raw(shop), p.reviews ? h('span', {}, ' · ', stars(p.stars), raw(` (${p.reviews})`)) : null)), like, stockOf(p) > 0 ? h('span', { class: 'ml-over' }, putBtn(p)) : null);
 }
 
@@ -154,6 +155,7 @@ export function mallItemPage(id: string): Page {
     set(el, photos, p.photos.length > 1 ? h('div', { class: 'ml-pick' }, ...p.photos.map((s, i) => h('button', { type: 'button', 'aria-label': `${i + 1}번째 사진 보기`, onclick: () => photos.firstElementChild!.scrollTo({ left: i * photos.clientWidth }) }, h('img', { src: photoSrc(s), alt: '' })))) : null, h('section', { class: 'ml-head' }, h('a', { href: `#/mall?shop=${encodeURIComponent(shop.id)}` }, raw(shop.name)), h('h1', {}, raw(p.name)), p.reviews ? h('p', {}, stars(p.stars), ` 후기 ${p.reviews}개`) : null, price(p, now), h('p', { class: 'ml-soon' }, soon ? `${pickupText(new Date(soon).toISOString())}부터 찾아갈 수 있어요` : '지금은 찾아갈 수 있는 시간이 없어요'), shop.shipping ? h('p', { class: 'ml-soon' }, `택배 배송비 ${fmtWon(shop.shipping.base)}`, shop.shipping.freeFrom ? ` · ${fmtWon(shop.shipping.freeFrom)}부터 무료` : null) : null),
       shop.coupons.length ? h('section', {}, h('h2', {}, '할인권'), couponList(shop, mine)) : null,
       h('section', { class: 'ml-buy' }, ...selects, h('div', { class: 'ml-qty' }, step(-1, '하나 빼기', '−'), n, step(1, '하나 더하기', '+'), left, sum)),
+      p.goods ? goodsNote(p) : null,
       h('section', {}, h('h2', {}, '상세 설명'), body, more), p.facts.length ? h('section', {}, h('h2', {}, '상품 정보'), h('table', { class: 'pb-table' }, h('tbody', {}, ...p.facts.map(([a, b]) => h('tr', {}, h('th', { scope: 'row' }, raw(a)), h('td', {}, raw(b))))))) : null,
       h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `후기 ${d.reviews.length}`), d.canReview ? review : null), d.reviews.length ? h('ul', { class: 'ml-says' }, ...d.reviews.map((r) => h('li', {}, h('p', {}, stars(r.stars), ' ', raw(r.name), ' ', h('small', {}, day(r.at))), h('p', {}, raw(r.text)), reviewTools(p.id, r), r.photos?.length ? h('div', { class: 'pe-thumbs' }, ...r.photos.map((s, i) => h('button', { type: 'button', 'aria-label': `후기 사진 ${i + 1} 크게 보기`, onclick: () => openModal(h('img', { class: 'ml-big', src: photoSrc(s), alt: '후기 사진' }), { label: '후기 사진' }) }, h('img', { src: photoSrc(s), alt: '', loading: 'lazy' })))) : null))) : h('p', { class: 'muted' }, '아직 후기가 없어요. 물건을 찾아간 사람만 쓸 수 있어요.'), reviewRule('mall')),
       h('section', {}, h('div', { class: 'ml-h' }, h('h2', {}, `문의 ${d.asks.length}`), featureOn('shoptalk') && shop.talkAsk ? btn('톡 문의', '', async () => { told('shop', shop.id, 'talk'); await talkShop(shop, p); }) : null, btn('문의하기', 'btn--ghost', ask)), h('ul', { class: 'ml-says' }, ...d.asks.map((a) => h('li', {}, h('p', {}, raw(a.name), ' ', h('small', {}, day(a.at))), h('p', {}, a.secret && !a.mine ? '가게 주인만 볼 수 있는 문의예요.' : raw(a.text)), a.answer && (!a.secret || a.mine) ? h('p', { class: 'ml-ans' }, raw(a.answer)) : null)))),
