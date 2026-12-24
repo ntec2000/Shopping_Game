@@ -112,9 +112,9 @@ function moreSheet(c: MatrixClient, close: () => void) {
     row('내 활동 모두 보기', () => openStory(c, c.session.userId)), row('설정', () => { location.hash = '#/settings'; })), { label: '더 보기' });
 }
 /** 아래에서 살짝 올라온 스토리 창: 첫 줄 사진을 보여 주고, 누르거나 위로 밀면 모아 보기로 */
-function peek(c: MatrixClient, user: string) {
-  const row = h('span', { class: 'ph-peek__row' }), b = h('button', { class: 'ph-peek', type: 'button', 'aria-label': '스토리 모아 보기', onclick: () => void openStory(c, user) }, h('i', { 'aria-hidden': 'true' }), h('b', {}, '스토리'), row);
-  let y0 = 0; b.addEventListener('touchstart', (e) => { y0 = e.touches[0]!.clientY; }, { passive: true }); b.addEventListener('touchend', (e) => { if (y0 - e.changedTouches[0]!.clientY > 30) void openStory(c, user); });
+function peek(c: MatrixClient, user: string, name: string) {
+  const row = h('span', { class: 'ph-peek__row' }), b = h('button', { class: 'ph-peek', type: 'button', 'aria-label': '스토리 모아 보기', onclick: () => void gallery(c, user, name) }, h('i', { 'aria-hidden': 'true' }), h('b', {}, '스토리'), row);
+  let y0 = 0; b.addEventListener('touchstart', (e) => { y0 = e.touches[0]!.clientY; }, { passive: true }); b.addEventListener('touchend', (e) => { if (y0 - e.changedTouches[0]!.clientY > 30) void gallery(c, user, name); });
   void Promise.all([import('./kit/feed.ts'), import('../pages/club.ts')]).then(([f, club]) => {
     const r = [...c.rooms.values()].find((x) => !x.invite && stateOf(x, 'm.room.canonical_alias').alias === f.storyAlias(user)); if (!r || !b.isConnected) return;
     const urls = f.feed([{ roomId: r.id, owner: user, events: club.events(r) }], 30).flatMap((it) => it.photos.slice(0, 1).map((p) => p.url)).slice(0, 3);
@@ -122,6 +122,11 @@ function peek(c: MatrixClient, user: string) {
   }).catch(() => {});
   return b;
 }
+/** 갤러리를 바로 연다. 아직 불러오지 않은 스토리면 스토리 화면으로 */
+const gallery = async (c: MatrixClient, user: string, name: string) => {
+  const { storyAlias } = await import('./kit/feed.ts'), r = [...c.rooms.values()].find((x) => !x.invite && stateOf(x, 'm.room.canonical_alias').alias === storyAlias(user)); if (!r) return openStory(c, user);
+  (await import('../pages/story-gallery.ts')).openGallery(c, r, { user, name, ...(user === c.session.userId ? { write: () => void import('../pages/story.ts').then((x) => x.compose(c, r)) } : {}) });
+};
 const openStory = async (c: MatrixClient, user: string) => {
   const { storyAlias } = await import('./kit/feed.ts');
   try { const r = await c.join(storyAlias(user)) as { room_id: string }; location.hash = `#/story/${encodeURIComponent(r.room_id)}`; }
@@ -155,7 +160,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
         mine && !(l.bg && MXC.test(l.bg)) ? h('button', { class: 'ph-past', type: 'button', onclick: async () => { s.close(); await editHome(c, 'bg'); } }, '배경 사진 추가') : null),
       h('nav', { 'aria-label': '프로필에서 할 일' }, ...(mine
         ? [act(icChat, '나와의 채팅', go(() => openSelf(c))), act(icPen, '편집', async () => { s.close(); await editHome(c); }), act(icBook, '새 글 올리기', () => openStory(c, id)), act(icUser, '아바타 만들기', () => openAvatar(c))]
-        : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), act(icBook, '스토리 보기', go(() => openStory(c, id))), act(icUser, '1촌 신청', () => void import('../pages/story.ts').then((x) => x.askSheet(c, id, name))), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])), peek(c, id));
+        : [act(icChat, '1:1 채팅', go(async () => { location.hash = roomHref(await c.openDm(id)); })), act(icPhone, '음성 통화', call(false)), act(icVideo, '영상 통화', call(true)), act(icBook, '스토리 보기', go(() => openStory(c, id))), act(icUser, '1촌 신청', () => void import('../pages/story.ts').then((x) => x.askSheet(c, id, name))), ...(f ? [] : [act(icPlus, '친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), id, Date.now())); toast('친구로 추가했어요'); draw(p); })])])), peek(c, id, name));
   };
   draw({ name, avatar: face, status: '' });
   try { const p = await c.profile(id), dm = mine ? undefined : [...c.rooms.values()].find((r) => { const o = others(r, c.session.userId); return !r.invite && !r.title && o.length === 1 && o[0] === id; })?.members[id]; if (dm) { p.name = dm.name; p.avatar = dm.avatar; } /* 상대가 나에게만 보이는 프로필 */ if (s.el.isConnected) draw(p); } catch { if (s.el.isConnected && mine) toast('프로필을 불러오지 못했어요.', 'err'); } // 친구가 아닌 사람은 서버가 프로필을 안 보여 줄 수 있다: 이름·사진만 두고 조용히

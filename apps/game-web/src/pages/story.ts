@@ -37,7 +37,7 @@ const owner = ownerOf;
 const story = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
 const isPublic = (r: Room) => stateOf(r, 'm.room.join_rules').join_rule === 'public';
 /** 글 쓰기. 기본은 전체 공개(pub), 비밀을 고르면 초대한 친구만 있는 방(sec)에 쓴다 */
-function compose(c: MatrixClient, r: Room, sec: Room | undefined) {
+export function compose(c: MatrixClient, r: Room, sec?: Room) {
   if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
   const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
   // 종류는 고르지 않는다: 제목이 있거나 2,000자가 넘으면 블로그 글, 아니면 스토리

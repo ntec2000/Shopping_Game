@@ -4,6 +4,7 @@ import { api } from '../api/index.ts';
 import { openModal } from '../ui/modal.ts';
 import { actBtn, avatar } from '../talk/session.ts';
 import { listFrame } from '../ui/list-frame.ts';
+import { bcell } from '../ui/board-row.ts';
 
 interface Row { id: string; talkId: string; name: string; avatar: string | null; joinedAt: number | null; lastAt: number | null; method: string; points: number; status: 'ok' | 'suspended'; admin: boolean; seller: boolean }
 interface Stats { total: number; today: number; week: number; month: number; withdrawn: number; byMethod: Record<string, number>; daily: { day: string; n: number }[]; recent: Row[] }
@@ -65,7 +66,8 @@ export function memberSheets(owner: boolean): HTMLElement[] {
     filters: [['', '전체'], ['new', '새 회원'], ['inactive', '오래 안 씀'], ['reported', '신고됨'], ['suspended', '정지'], ['seller', '판매자'], ['admin', '관리자']],
     sorts: [['join', '가입 순'], ['last', '최근 접속 순'], ['points', '포인트 많은 순'], ['name', '이름 순']],
     load: (q) => api.raw<{ rows: Row[]; total: number; pageSize: number }>('GET', `${BASE}?${new URLSearchParams({ q: q.q, filter: q.filter, sort: q.sort, page: String(q.page) })}`),
-    cells: (r) => [avatar(r.name, undefined, r.talkId), h('b', {}, raw(r.name)), h('span', {}, raw(P(r.points))), h('small', {}, raw(`${r.talkId} · ${tr('가입')} ${day(r.joinedAt)} · ${tr('접속')} ${day(r.lastAt)}${label(r) ? ` · ${label(r)}` : ''}`))],
+    heads: [['이름'], ['아이디', true], ['포인트'], ['접속', true], ['상태']],
+    cells: (r) => [bcell(h('b', {}, raw(r.name))), bcell(raw(r.talkId), true), bcell(raw(P(r.points))), bcell(raw(r.lastAt ? new Date(r.lastAt).toLocaleDateString(locale(), { month: '2-digit', day: '2-digit' }) : '-'), true), h('span', { class: 'adm-tag', 'data-s': r.status === 'suspended' ? 'stop' : 'ok' }, raw(r.status === 'suspended' ? tr('이용 정지') : r.admin ? tr('관리자') : r.seller ? tr('판매자') : tr('정상')))],
     bulk: [...(owner ? [{ label: '포인트', run: (x: Row[]) => points(x.map((r) => r.id)) }] : []), { label: '이용 정지', run: (x: Row[]) => suspend(x.map((r) => r.id), true) }, { label: '정지 풀기', run: (x: Row[]) => suspend(x.map((r) => r.id), false) }],
   });
   const csv = owner ? actBtn('표로 받기 (CSV)', 'btn--ghost btn--sm', async () => {
