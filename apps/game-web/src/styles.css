@@ -116,7 +116,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .wallet__amount { margin: 2px 0 0; font-size: 2.5rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1.15; }
 .wallet__sub { margin: 2px 0 16px; font-size: 0.875rem; opacity: .9; }
 .wallet__actions { display: flex; gap: 8px; }
-.wallet__actions .btn { background: #fff; color: var(--purple-ink); min-width: 0; flex: none; }
+.wallet__actions .btn { background: var(--surface); color: var(--purple-ink); min-width: 0; flex: none; }
 .wallet__actions .btn--line { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); }
 .mock-note { margin: 10px 4px 0; font-size: 0.75rem; color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
 .mock-note b { color: var(--purple-ink); }
@@ -329,7 +329,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .target { position: absolute; left: 0; top: 0; width: 72px; border: 0; padding: 0; background: none; cursor: crosshair; will-change: transform; display: grid; justify-items: center; }
 .target__art { width: 64px; height: 64px; border-radius: 20px; object-fit: cover; box-shadow: 0 6px 14px rgb(74 43 176 / .22); pointer-events: none; }
 .target__art.art--drawn span { font-size: .625rem; }
-.target__price { margin-top: 3px; font-size: .6875rem; font-weight: 700; background: #fff; color: #1d1838; border-radius: 999px; padding: 1px 7px; pointer-events: none; }
+.target__price { margin-top: 3px; font-size: .6875rem; font-weight: 700; background: var(--surface); color: #1d1838; border-radius: 999px; padding: 1px 7px; pointer-events: none; }
 .target.is-hit { opacity: 0; transition: opacity .18s, scale .18s; scale: 1.5; }
 .shot { position: absolute; left: 50%; bottom: 38px; width: 6px; height: var(--len); margin-left: -3px; border-radius: 3px; background: linear-gradient(var(--mint), transparent);
   transform-origin: 50% 100%; transform: rotate(var(--rot)); animation: shot .22s ease-out forwards; pointer-events: none; }
@@ -1121,7 +1121,7 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 .mag__zoom { display: flex; gap: 6px; }
 .mag__zoom .chip { min-height: 32px; padding: 0 12px; }
 .mag__rail { position: relative; height: 64px; }
-.mag__bar { position: absolute; left: 0; right: 0; top: 30px; height: 8px; border-radius: 4px; background: #fff; }
+.mag__bar { position: absolute; left: 0; right: 0; top: 30px; height: 8px; border-radius: 4px; background: var(--surface); }
 .mag__tick { position: absolute; top: 26px; width: 1px; height: 16px; background: rgba(11,124,104,.35); }
 .mag__band { position: absolute; top: 22px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--mint) 40%, transparent); box-shadow: inset 0 0 0 2px var(--mint-ink); }
 .mag__bid { position: absolute; top: 18px; width: 3px; height: 32px; margin-left: -1.5px; background: var(--mint-ink); border-radius: 2px; }
@@ -1328,7 +1328,7 @@ body { background: radial-gradient(120% 60% at 50% -10%, #241552 0%, var(--bg) 6
 .newsbar { margin: 6px 12px 0; --kg-news-bg: var(--surface); --kg-news-line: var(--line); --kg-news-tag-bg: var(--surface-2); --kg-news-tag-fg: var(--mint-ink); --kg-news-sub: var(--ink-3); --kg-news-urgent: var(--danger); }
 @media (min-width: 1024px) { .newsbar { margin: 6px 0 0; } }
 .adt-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin-top: 10px; padding-bottom: 4px; }
-.adt-gallery img { flex: 0 0 78%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; scroll-snap-align: start; background: #fff; }
+.adt-gallery img { flex: 0 0 78%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; scroll-snap-align: start; background: var(--surface); }
 
 /* ───────── 전국 공연·행사: 날짜 띠 + 티켓 모양 카드 ───────── */
 .evhead { padding-bottom: 14px; }
@@ -1376,7 +1376,7 @@ a.evcard:active { background: var(--surface-2); }
 .ms-list a { font-weight: 700; color: inherit; text-decoration: none; }
 .ms-list small { color: var(--purple-ink); font-weight: 600; }
 .ms-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-content: center; font-weight: 700; }
-.ms-list .is-done .ms-check { background: var(--mint, #30D1B4); border-color: transparent; color: #fff; }
+.ms-list .is-done .ms-check { background: var(--lime); border-color: transparent; color: var(--on-lime); }
 .ms-list .is-done a { text-decoration: line-through; opacity: .7; }
 .rk-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); }
 .rk-list li.is-me { border-color: var(--purple); background: var(--purple-wash); font-weight: 700; }

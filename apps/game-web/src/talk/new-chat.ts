@@ -1,5 +1,6 @@
 /** 새 대화: 친구를 골라 1:1 또는 단체방을 만든다 */
 import { acts, h, raw, set, toast, tr } from '../ui/dom.ts';
+import { lucide, type LucideName } from '../ui/lucide.ts';
 import { openModal } from '../ui/modal.ts';
 import { friendList } from './kit/contacts.ts';
 import { befriend, blockedOf, friendsOf } from './friends.ts';
@@ -115,12 +116,12 @@ export function openAddFriend(c: MatrixClient, preset = '') {
   const photo = h('input', { type: 'file', accept: 'image/*', hidden: true });
   photo.addEventListener('change', () => { const f = photo.files?.[0]; photo.value = ''; if (!f) return;
     void import('../ui/qr.ts').then((x) => x.readQr(f)).then((t) => { if (t) got(t); else toast('사진에서 QR을 읽지 못했어요. 이 기기에서는 휴대폰 카메라 앱으로 친구의 QR을 찍어 주세요.', 'err'); }); });
-  const tile = (icon: string, label: string, run: () => unknown) => h('button', { class: 'add-tile', type: 'button', onclick: () => void Promise.resolve(run()).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')) }, h('span', { class: 'add-tile__i', 'aria-hidden': 'true' }, icon), h('span', {}, label));
+  const tile = (icon: LucideName, label: string, run: () => unknown) => h('button', { class: 'add-tile', type: 'button', onclick: () => void Promise.resolve(run()).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err')) }, h('span', { class: 'add-tile__i' }, lucide(icon)), h('span', {}, label));
   const tiles = h('div', { class: 'add-tiles' },
-    tile('⌗', 'QR 스캔', () => scanQr(got, () => photo.click())),
-    tile('☎', '연락처', async () => { const x = await import('./phonebook.ts'); m.close(); x.openPhonebook(c, true); }),
-    tile('ID', '아이디', () => showId()),
-    tile('+', '추천 친구', async () => { const x = await import('./suggest.ts'); m.close(); x.openSuggest(c); }));
+    tile('qr-code', 'QR 스캔', () => scanQr(got, () => photo.click())),
+    tile('phone', '연락처', async () => { const x = await import('./phonebook.ts'); m.close(); x.openPhonebook(c, true); }),
+    tile('at-sign', '아이디', () => showId()),
+    tile('user-plus', '추천 친구', async () => { const x = await import('./suggest.ts'); m.close(); x.openSuggest(c); }));
   const card = h('div', { class: 'add-card' }, h('p', { class: 'muted' }, '내 QR을 불러오고 있어요.'));
   void myAddLink(c).then((mine) => {
     const name = c.me?.name || '';

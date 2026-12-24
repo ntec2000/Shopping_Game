@@ -84,7 +84,7 @@ code { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 12px
 .ad-item span { color: var(--ink-2); }
 .ad-item .ad-btn { justify-self: start; margin-top: 2px; }
 
-.ad-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: #fff; transition: .2s; max-width: 90vw; }
+.ad-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: 10px 16px; border-radius: 10px; background: var(--deep); color: #fff; transition: .2s; max-width: 90vw; }
 .ad-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 .ad-toast.is-bad { background: var(--red); }
 

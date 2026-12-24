@@ -2,6 +2,8 @@
 import '../clock.css';
 import { acts, h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import type { City } from '../talk/cities.ts';
+import { icClose } from '../ui/icons.ts';
 import { icPlus, iconBtn } from '../talk/menu-ui.ts';
 import type { Page } from '../ui/shell.ts';
 import { actBtn, client, talkPage } from '../talk/session.ts';
@@ -12,7 +14,6 @@ import { isTone, playTone, TONES, type ToneId } from '../ui/tones.ts';
 
 type Tab = 'alarm' | 'timer' | 'watch' | 'world';
 const TABS: [Tab, string][] = [['alarm', '알람'], ['timer', '타이머'], ['watch', '스톱워치'], ['world', '세계 시계']], DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const CITIES: [string, string][] = [['Asia/Seoul', '서울'], ['Asia/Tokyo', '도쿄'], ['Asia/Shanghai', '베이징'], ['Asia/Ho_Chi_Minh', '호찌민'], ['Asia/Manila', '마닐라'], ['Asia/Bangkok', '방콕'], ['Asia/Kolkata', '뉴델리'], ['Asia/Dubai', '두바이'], ['Europe/Paris', '파리'], ['Europe/London', '런던'], ['America/New_York', '뉴욕'], ['America/Los_Angeles', '로스앤젤레스'], ['Australia/Sydney', '시드니']];
 /** 맞춤 알람 모음: 누르면 값이 채워지고 바꿀 수 있다 */
 const READY: [string, Partial<Alarm>][] = [['기상', { label: '일어날 시간', h: 7, m: 0, days: [1, 2, 3, 4, 5], tone: 'morning', gentle: true }], ['약 먹기', { label: '약 먹을 시간', h: 8, m: 0, every: 720, until: 1200, tone: 'bell' }], ['물 마시기', { label: '물 한 잔 마셔요', h: 9, m: 0, every: 60, until: 1080, tone: 'wave' }], ['스트레칭', { label: '잠깐 일어나 움직여요', h: 10, m: 0, every: 50, until: 1080, days: [1, 2, 3, 4, 5], tone: 'birds' }], ['공부·집중', { label: '공부 시작', h: 19, m: 0, days: [1, 2, 3, 4, 5], tone: 'march' }], ['잘 준비', { label: '이제 쉬어요', h: 22, m: 30, days: [0, 1, 2, 3, 4, 5, 6], tone: 'lullaby', gentle: true }]];
 const two = (n: number) => String(n).padStart(2, '0'), timeOf = (m: number) => `${two(Math.floor(m / 60))}:${two(m % 60)}`, minOf = (s: string) => { const [a = NaN, b = NaN] = s.split(':').map(Number); return a * 60 + b; };
@@ -80,12 +81,26 @@ export function clockPage(start: Tab = 'alarm'): Page {
     lap.onclick = () => { if (watch.from) watch.laps = [ms(), ...watch.laps].slice(0, 100); else watch = { from: 0, kept: 0, laps: [] }; show(); };
     tick = () => { face.textContent = text(ms()); }; show(); return [face, h('div', { class: 'clk-ready' }, go, lap), laps];
   };
+  /** 고른 도시는 이 기기에만 적는다(kkb-cities). 도시표는 이 탭을 열 때만 받는다 */
   const worldTab = () => {
-    const now = h('b', { class: 'clk-big' }), day = h('p', { class: 'clk-next' }), saved = store.get('kkb-cities'), picked = new Set((saved ? saved.split(',') : ['Asia/Seoul', 'Asia/Tokyo', 'Asia/Shanghai', 'America/New_York']).filter((z) => CITIES.some(([x]) => x === z)));
-    const list = h('ul', { class: 'clk-list' }), cells = new Map<string, HTMLElement>(), f = (tz?: string) => new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }), d = (tz?: string) => new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric', weekday: 'short', timeZone: tz });
-    const rows = () => { cells.clear(); set(list, ...CITIES.filter(([z]) => picked.has(z)).map(([z, name]) => { const t = h('b'); cells.set(z, t); return h('li', {}, h('div', {}, t, h('span', {}, name, h('small', {}, raw(d(z).format(Date.now())))))); })); tick(); };
-    tick = () => { const t = new Date(); now.textContent = `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}`; day.textContent = d().format(t); for (const [z, el] of cells) el.textContent = f(z).format(t); };
-    rows(); return [now, day, list, h('details', { class: 'pc-more' }, h('summary', {}, '도시 고르기'), ...CITIES.map(([z, name]) => { const b = h('input', { type: 'checkbox', checked: picked.has(z) }); b.onchange = () => { if (b.checked) picked.add(z); else picked.delete(z); store.set('kkb-cities', [...picked].join(',')); rows(); }; return h('label', { class: 'clk-check' }, b, name); }))];
+    const now = h('b', { class: 'clk-big' }), day = h('p', { class: 'clk-next' }), list = h('ul', { class: 'clk-list' }), pick = h('section', { class: 'clk-world' }), today: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', weekday: 'short' }, mine = new Intl.DateTimeFormat(locale(), today), cells: (() => void)[] = [];
+    tick = () => { const t = new Date(); now.textContent = `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}`; day.textContent = mine.format(t); for (const f of cells) f(); };
+    void import('../talk/cities.ts').then(({ WORLD, cityOf, findCities, clockOf }) => {
+      const lang = locale(), ko = lang.startsWith('ko'), names = new Intl.DisplayNames([lang], { type: 'region' }), country = (cc: string) => names.of(cc) ?? cc, name = (x: City) => ko ? x.ko : x.en;
+      let picked = [...new Set((store.get('kkb-cities') || 'KR:Seoul,JP:Tokyo,CN:Beijing,US:New York').split(',').map(cityOf).filter((x) => x !== undefined))];
+      const save = () => { store.set('kkb-cities', picked.map((x) => x.id).join(',')); rows(); };
+      const rows = () => { cells.length = 0; set(list, ...picked.map((x) => { const t = h('b'), d = h('small'), hm = clockOf(x.tz, lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), md = clockOf(x.tz, lang, today); cells.push(() => { const at = Date.now(), v = hm(at); if (t.textContent !== v) { t.textContent = v; d.textContent = `${country(x.cc)} · ${md(at)}`; } });
+        return h('li', {}, h('div', {}, t, h('span', {}, raw(name(x)), d)), h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('{0} 빼기').replace('{0}', name(x)), onclick: () => { picked = picked.filter((y) => y !== x); save(); draw2(); } }, icClose())); })); tick(); };
+      const check = (x: City, where = false) => { const b = h('input', { type: 'checkbox', checked: picked.includes(x) }); b.onchange = () => { picked = b.checked ? [...picked, x] : picked.filter((y) => y !== x); save(); }; return h('label', { class: 'clk-check' }, b, h('span', {}, raw(name(x)), where ? h('small', {}, raw(country(x.cc))) : null)); };
+      const group = [...new Set(WORLD.map((x) => x.cc))].map((cc): [string, City[]] => [cc, WORLD.filter((x) => x.cc === cc)]).sort(([a], [b]) => Number(b === 'KR') - Number(a === 'KR') || country(a).localeCompare(country(b), lang));
+      const q = h('input', { class: 'inp', type: 'search', placeholder: tr('나라나 도시 이름'), 'aria-label': tr('도시 찾기'), maxlength: 40 }), found = h('div', { class: 'clk-found' });
+      const draw2 = () => { const hit = findCities(q.value, country); set(found, ...(q.value.trim() ? hit.length ? hit.slice(0, 60).map((x) => check(x, true)) : [h('p', { class: 'muted' }, '찾는 도시가 없어요. 나라 이름으로 찾아 같은 시간대의 도시를 골라 보세요.')]
+        : group.map(([cc, all]) => { const box = h('div'), one = h('details', { class: 'pc-more' }, h('summary', {}, raw(country(cc)), h('small', {}, raw(String(all.length)))), box); one.ontoggle = () => { set(box, ...(one.open ? all.map((x) => check(x)) : [])); }; return one; }))); };
+      q.oninput = draw2;
+      const more = h('details', { class: 'pc-more' }, h('summary', {}, '도시 추가'), q, found); more.ontoggle = () => { if (more.open) draw2(); else found.replaceChildren(); };
+      set(pick, more); rows();
+    }).catch(() => toast('도시 목록을 불러오지 못했어요. 인터넷을 확인해 주세요.', 'err'));
+    return [now, day, list, pick];
   };
   let gone = new AbortController();
   const draw = (c: MatrixClient) => {

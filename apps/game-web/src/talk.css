@@ -285,8 +285,9 @@ html.kd .talk-send .inp { flex: 1 1 100%; min-height: 44px; max-height: 40dvh; p
 .own-photo { display: block; max-width: 100%; max-height: 52vh; margin: 0 auto; border-radius: 12px; touch-action: none; cursor: crosshair; }
 .own-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .own-tools input { width: 44px; height: 44px; padding: 0; border: 0; background: none; } .own-tools [aria-pressed='true'] { outline: 3px solid #6a3fe0; }
 .set-themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .set-themes button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border: 0; border-radius: 14px; background: none; color: var(--ink-2); }
-.set-themes span { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, var(--b) 0 50%, var(--a) 50%); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12), 0 3px 8px -3px rgb(0 0 0 / .3); } .set-themes small { font-size: .6875rem; text-align: center; line-height: 1.2; }
-.set-own { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; } .set-own label { display: flex; align-items: center; gap: 6px; } .set-own input[type=color] { width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: none; }
+.set-themes span { position: relative; display: block; width: 100%; height: 62px; border-radius: 14px; background: var(--b); box-shadow: inset 0 0 0 1px rgb(128 128 128 / .35); } .set-themes i { position: absolute; inset: 9px 9px 20px; border-radius: 7px; background: linear-gradient(var(--i), var(--i)) 7px 8px / 55% 4px no-repeat, linear-gradient(var(--i), var(--i)) 7px 17px / 35% 4px no-repeat, var(--c); }
+.set-themes b { position: absolute; inset: auto 9px 7px auto; width: 26px; height: 9px; border-radius: 5px; background: var(--a); } .set-themes small { font-size: .8125rem; text-align: center; line-height: 1.2; }
+.set-own { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; } .set-own label { display: flex; align-items: center; gap: 10px; min-width: 0; } .set-own span { display: grid; } .set-own small { color: var(--ink-3); } .set-own input[type=color] { flex: none; width: 48px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: none; }
 .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .add-big { display: grid; gap: 4px; min-height: 92px; padding: 14px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .add-big b { font-size: 1.125rem; }
@@ -319,7 +320,7 @@ html.kd .talk-send .inp { flex: 1 1 100%; min-height: 44px; max-height: 40dvh; p
 @media (prefers-reduced-motion: reduce) { .adv-ring__on { transition: none; } }
 .pb-sms { display: block; margin-top: 4px; text-align: center; color: var(--ink-3); font-size: .8125rem; }
 .call-hint { display: block; color: #d8f34e; font-size: .8125rem; } .call-unmute { margin: 8px 16px; background: #d8f34e; color: #101010; }
-@media (max-width: 480px) { main.gate:has(.talk-login) { background: #fff; min-height: 100dvh; } main.gate .talk-login { margin: 0 auto; border: 0; border-radius: 0; box-shadow: none; background: #fff; padding-inline: 4px; } } /* 휴대폰에서는 좌우 회색 띠 없이 한 장으로 */
+@media (max-width: 480px) { main.gate:has(.talk-login) { background: var(--surface); min-height: 100dvh; } main.gate .talk-login { margin: 0 auto; border: 0; border-radius: 0; box-shadow: none; background: var(--surface); padding-inline: 4px; } } /* 휴대폰에서는 좌우 회색 띠 없이 한 장으로 */
 .sg-who { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; } .sg-who .talk-row__t { min-width: 0; }
 .add-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .add-tile { display: grid; justify-items: center; gap: 6px; min-height: 76px; padding: 10px 4px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer; }
@@ -369,8 +370,8 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .ts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ts-item { display: grid; gap: 2px; } .ts-item i { font-style: normal; font-size: 1.5rem; } .ts-item b { color: var(--lime-ink); }
 .ts-chip { align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: var(--lime); color: var(--on-lime); font-weight: 700; }
 .ts-tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 0; background: var(--surface); border-top: 1px solid var(--line); text-align: center; color: var(--ink-3); } .ts-tabs .is-on { color: var(--ink); font-weight: 700; }
-.set-decide { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
-.set-skins { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; } .set-skin { display: flex; flex-wrap: wrap; gap: 6px; } .set-skin [aria-pressed=true] { background: var(--lime); color: var(--on-lime); border-color: transparent; }
+.set-decide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .set-decide[hidden] { display: none; } .set-decide .btn { margin: 0; } .th h3 { margin: 14px 0 8px; font-size: .9375rem; } .th-top { display: grid; gap: 10px; margin-bottom: 12px; } .th-warn { margin: 0; font-size: .875rem; text-align: center; }
+.set-skins { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; } .set-skin { display: flex; flex-wrap: wrap; gap: 6px; } html.kd .set-skin .btn[aria-pressed=true] { background: var(--lime); color: var(--on-lime); border-color: transparent; }
 .talk-meta .talk-cnt { min-width: 24px; min-height: 24px; padding: 0 4px; border: 0; background: none; color: var(--lime-ink); font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; } .talk-readers { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 6px; }
 .talk-login__id { margin-top: 20px; } .talk-login__id > summary { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink-3); font-size: .875rem; cursor: pointer; list-style: none; } .talk-login__id > summary::-webkit-details-marker { display: none; } .talk-login__id > summary::before, .talk-login__id > summary::after { content: ""; flex: 1; height: 1px; background: var(--line); } .talk-login__id[open] > summary { margin-bottom: 8px; }
 .talk-social__last { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: .6875rem; font-weight: 700; }
@@ -400,7 +401,7 @@ html.kd .talk-social .talk-social__stack { grid-template-columns: repeat(3, minm
 .talk-login .talk-social h3 { margin: 2px 0 6px; } .talk-login .talk-social__note { margin-top: 6px; } .talk-login { padding-top: 4px; }
 html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .talk-chon-ask { display: flex; align-items: center; gap: 8px; min-height: 52px; margin: 0 0 8px; padding: 0 16px; border-radius: 14px; background: var(--lime); color: var(--on-lime, var(--ink)); text-decoration: none; }
-.talk-chon-ask b { flex: 1; } .talk-chon-ask .talk-badge { min-width: 24px; padding: 2px 8px; border-radius: 12px; background: var(--ink); color: var(--lime); font-weight: 700; text-align: center; }
+.talk-chon-ask b { flex: 1; } .talk-chon-ask .talk-badge { min-width: 24px; padding: 2px 8px; border-radius: 12px; background: var(--deep); color: var(--lime-up, var(--lime)); font-weight: 700; text-align: center; }
 /* 메시지 아래 광고줄: 내 말풍선 오른쪽 끝에 맞춘 작은 한 줄. 본문보다 작고 흐리게 */
 .line-ad { display: flex; justify-content: flex-end; margin: -2px 0 8px; list-style: none; }
 .line-ad__b { display: inline-flex; align-items: center; gap: 6px; max-width: min(320px, 86%); min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink-2, var(--ink)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
@@ -411,7 +412,7 @@ html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap;
 .set-sw { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; } .set-sw > span { flex: 1; display: grid; gap: 2px; } .set-sw small { color: var(--ink-2, var(--ink)); }
 .talk-log li.line-ad { align-self: flex-end; max-width: 100%; display: flex; }
 .talk-log li.line-ad.is-you { align-self: flex-start; justify-content: flex-start; margin-left: 44px; }
-.talk-kind[data-k=shop] { background: var(--lime-wash); color: var(--deep); }
+.talk-kind[data-k=shop] { background: var(--lime-wash); color: var(--ink); }
 /* 까까바 할인권으로 보내기 */
 .ps__name { font-size: 1.375rem; font-weight: 600; margin: 8px 0; }
 .ps__row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

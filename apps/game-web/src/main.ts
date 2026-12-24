@@ -25,6 +25,7 @@ import './design.css';
 import './v15.css';
 import { fileKit } from './ui/filekit.ts';
 fileKit();
+try { const css = TALK && localStorage.getItem('kkb-css'); if (css) document.documentElement.style.cssText = css; } catch { /* 기본색 */ } // 고른 테마를 첫 화면부터(own-data.ts useTheme이 저장한다)
 
 /**
  * 화면 나눠 불러오기: 홈·영상(전체 화면)만 첫 파일에 넣고, 나머지 화면은 들어갈 때 불러온다.
@@ -109,6 +110,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
     if (TALK && route === '#/emoticons') return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage()))];
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
+    if (route === '#/theme') return [route, lazy('테마와 색', () => import('./pages/theme.ts').then((x) => x.themePage()))];
     if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
     if (TALK && route === '#/notices') return [route, lazy('소식', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];

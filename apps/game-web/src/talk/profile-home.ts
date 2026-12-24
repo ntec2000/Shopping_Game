@@ -1,5 +1,6 @@
 /** 프로필 홈: 배경, 사진, 이름, 상태, 디데이, 스티커, 음악, 효과를 한 화면에 보여 주고, 내 것이면 그 자리에서 꾸민다 */
 import './profile-home.css';
+import { lucide } from '../ui/lucide.ts';
 import { fxLayer } from './fx-layer.ts';
 import { h, raw, set, toast, tr, updating, withBusy } from '../ui/dom.ts';
 import { icChat, icClose, icon, icUser } from '../ui/icons.ts';
@@ -193,18 +194,18 @@ export async function editHome(c: MatrixClient, start?: 'bg') {
   const sheet = (title: string, ...body: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, title), ...body.filter((x) => x !== null)), { label: title });
   const row = (label: string, run: () => void, now = false) => h('button', { class: now ? 'btn btn--block' : 'btn btn--ghost btn--block', type: 'button', onclick: run }, label);
   const tools = h('nav', { 'aria-label': '꾸미기' },
-    act('📷', '사진', () => { const m = sheet('프로필 사진', row('사진 찍기', () => { m.close(); cam.click(); }), row('앨범에서 고르기', () => { m.close(); album.click(); }), row('움직이는 사진 (5초 영상, GIF)', () => { m.close(); void import('./move-photo.ts').then((x) => x.pickMoving((v) => { photo = v.photo; clip = v.clip; void dataUrl(v.photo).then((u) => { shot = u; drawFace(); }); })); }), row('캐릭터 고르기', () => { m.close(); pickCharacter(async (b) => { photo = b; clip = null; shot = await dataUrl(b); drawFace(); }); })); }),
-    act('🖼️', '배경', () => { const m = sheet('배경', row('사진으로 정하기', () => { m.close(); wall.click(); }), row('준비된 사진에서 고르기', () => { m.close(); void stockBg(async (b) => { l.bg = await c.upload(b, 'background.webp'); drawBg(); }); }), h('div', { class: 'ph-pick' }, ...(Object.keys(SCENES) as SceneId[]).map((k, i) => h('button', { type: 'button', 'aria-label': `배경 색 ${i + 1}`, 'aria-pressed': String(l.bg === k), onclick: () => { l.bg = k; drawBg(); m.close(); } }, swatch(k)))),
+    act(() => lucide('camera'), '사진', () => { const m = sheet('프로필 사진', row('사진 찍기', () => { m.close(); cam.click(); }), row('앨범에서 고르기', () => { m.close(); album.click(); }), row('움직이는 사진 (5초 영상, GIF)', () => { m.close(); void import('./move-photo.ts').then((x) => x.pickMoving((v) => { photo = v.photo; clip = v.clip; void dataUrl(v.photo).then((u) => { shot = u; drawFace(); }); })); }), row('캐릭터 고르기', () => { m.close(); pickCharacter(async (b) => { photo = b; clip = null; shot = await dataUrl(b); drawFace(); }); })); }),
+    act(() => lucide('images'), '배경', () => { const m = sheet('배경', row('사진으로 정하기', () => { m.close(); wall.click(); }), row('준비된 사진에서 고르기', () => { m.close(); void stockBg(async (b) => { l.bg = await c.upload(b, 'background.webp'); drawBg(); }); }), h('div', { class: 'ph-pick' }, ...(Object.keys(SCENES) as SceneId[]).map((k, i) => h('button', { type: 'button', 'aria-label': `배경 색 ${i + 1}`, 'aria-pressed': String(l.bg === k), onclick: () => { l.bg = k; drawBg(); m.close(); } }, swatch(k)))),
       h('label', { class: 'field' }, '어둡게', h('input', { type: 'range', min: 0, max: 60, value: l.dim ?? 0, oninput: (e: Event) => { l.dim = Number((e.target as HTMLInputElement).value) || undefined; drawBg(); } })),
       h('label', { class: 'field' }, '흐리게', h('input', { type: 'range', min: 0, max: 10, value: l.blur ?? 0, oninput: (e: Event) => { l.blur = Number((e.target as HTMLInputElement).value) || undefined; drawBg(); } })),
       row('기본 배경으로', () => { delete l.bg; delete l.dim; delete l.blur; drawBg(); m.close(); })); }),
-    act('😀', '스티커', () => {
+    act(() => lucide('smile'), '스티커', () => {
       if (l.stickers.length >= STICKER_MAX) { toast(`스티커는 ${STICKER_MAX}개까지 붙일 수 있어요. 누르면 떼어져요.`, 'err'); return; }
       const m = sheet('스티커', h('div', { class: 'ph-pick' }, ...STICKERS.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => { l.stickers.push({ e, x: 20 + l.stickers.length * 9 % 60, y: 22 }); drawPins(); m.close(); toast('끌어서 옮기고, 누르면 떼어져요.'); } }, e))));
     }),
-    act('📅', 'D-Day', () => openDays(c, async (mine) => { await saveDays(c, mine); const days = publicDays(mine), d = legacyDay(mine); if (days.length) l.days = days; else delete l.days; if (d) l.day = d; else delete l.day; drawRest(); }, l.day)),
-    act('🎵', '음악', () => void import('./song-pick.ts').then((x) => x.pickSong(l.music, (k) => { if (k) l.music = k; else delete l.music; drawRest(); }))),
-    act('✨', '효과', () => { const m = sheet('움직이는 효과', ...(Object.keys(FX) as FxId[]).map((k) => row(FX[k][0], () => { l.fx = k; drawRest(); m.close(); }, l.fx === k)), row('효과 없애기', () => { delete l.fx; drawRest(); m.close(); })); }));
+    act(() => lucide('calendar-days'), 'D-Day', () => openDays(c, async (mine) => { await saveDays(c, mine); const days = publicDays(mine), d = legacyDay(mine); if (days.length) l.days = days; else delete l.days; if (d) l.day = d; else delete l.day; drawRest(); }, l.day)),
+    act(() => lucide('music'), '음악', () => void import('./song-pick.ts').then((x) => x.pickSong(l.music, (k) => { if (k) l.music = k; else delete l.music; drawRest(); }))),
+    act(() => lucide('sparkles'), '효과', () => { const m = sheet('움직이는 효과', ...(Object.keys(FX) as FxId[]).map((k) => row(FX[k][0], () => { l.fx = k; drawRest(); m.close(); }, l.fx === k)), row('효과 없애기', () => { delete l.fx; drawRest(); m.close(); })); }));
   const save = actBtn('완료', 'btn--sm', async () => {
     const n = name.value.trim(), t = status.value.trim(); if (!n) throw new Error('이름을 적어 주세요.'); if (l.bg && !isBg(l.bg)) delete l.bg;
     if (n !== me.name) { await c.setName(n); me.name = n; }
