@@ -15,6 +15,7 @@ import { boardEvents, guidesOf, noticesOf, READ, write } from './board.ts';
 import { ageLabel, editClub, editTags, inviteLink, openInvite } from './club-info.ts';
 import { canPlan, makePlan, planCard, plansOf, sendCode } from './club-plans.ts';
 import { openSide } from './side-chat.ts';
+import { forum, isSquare } from './forum.ts';
 import { fileRow, filesOf } from './post-tools.ts';
 import { accept, action, addBoard, AUTOMOD, confirmAction, dialog, events, field, href, power, record, roomId, photoInput, safeText, str, strings, uploadPhotos, userId } from './club.ts';
 
@@ -47,7 +48,7 @@ const joining = new Set<string>();
 
 export function clubHome(attend?: string) {
   let tab: Tab = attend ? 'plans' : 'home', sort: Sort = 'role', album = '';
-  const query = field('이름이나 관심사로 회원 찾기', 30);
+  const query = field('이름이나 관심사로 회원 찾기', 30), wall = forum();
   return (c: MatrixClient, r: Room): HTMLElement[] => {
     const me = c.session.userId, admin = power(r, me) >= 50, server = me.split(':').slice(1).join(':'), o = stateOf(r, ONBOARD), info = readClub(stateOf(r, CLUB)), face = str(stateOf(r, 'm.room.avatar').url, 300);
     const childIds = statesOf(r, 'm.space.child').filter((x) => roomId(x.state_key) && strings(x.content.via).length).map((x) => x.state_key);
@@ -72,8 +73,9 @@ export function clubHome(attend?: string) {
     const writable = boards.filter((x) => metaOf(x).kind !== 'notice' || power(x, me) >= 50);
 
     const root = h('div', { class: 'club bd' }, h('header', { class: 'bd-cover' }, avatar(name, face || undefined, r.id), h('div', {}, h('h2', {}, raw(name)), h('small', {}, `회원 ${joinedCount(r)}명 · 글 ${feed.length}개`)), action('초대', async () => { invite(c, r, childIds, admin); })));
-    root.append(h('nav', { class: 'pc-pills', 'aria-label': '커뮤니티 메뉴' }, ...TABS.filter(([k]) => (k !== 'admin' || admin) && (k !== 'chats' || chats.length || admin)).map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: (ev: Event) => { const x = (ev.currentTarget as HTMLElement).parentElement?.scrollLeft ?? 0; tab = k; paint(); const nav = document.querySelector('.bd-cover + .pc-pills'); if (nav) { nav.scrollLeft = x; nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } } }, label, k === 'admin' ? badge(Object.values(r.members).filter((m) => m.membership === 'knock').length) : null))));
+    if (admin || !isSquare(r.id)) root.append(h('nav', { class: 'pc-pills', 'aria-label': '커뮤니티 메뉴' }, ...TABS.filter(([k]) => (k !== 'admin' || admin) && (k !== 'chats' || chats.length || admin)).map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: (ev: Event) => { const x = (ev.currentTarget as HTMLElement).parentElement?.scrollLeft ?? 0; tab = k; paint(); const nav = document.querySelector('.bd-cover + .pc-pills'); if (nav) { nav.scrollLeft = x; nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } } }, label, k === 'admin' ? badge(Object.values(r.members).filter((m) => m.membership === 'knock').length) : null))));
 
+    if (tab === 'home' && isSquare(r.id)) { root.append(wall(c, boards, r, boards)); root.classList.add('is-forum'); return [root]; }
     if (tab === 'home') {
       const facts = [info.topic, info.area, ageLabel(info), info.cap ? `정원 ${info.cap}명` : ''].filter(Boolean), people = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join').sort((a, b) => power(r, b) - power(r, a)).slice(0, 6);
       root.append(h('section', { class: 'bd-about' }, facts.length ? h('p', { class: 'pc-tags' }, ...facts.map((x) => h('span', {}, x))) : null, info.intro ? h('p', {}, raw(info.intro)) : admin ? action('모임 소개 쓰기', async () => { await editClub(c, r); }) : null,

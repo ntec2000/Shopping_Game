@@ -93,7 +93,7 @@ export const REPLY_TO = 'com.kkakkabatalk.reply_to', COMMENT_PHOTO = 'com.kkakka
 /** 주인이 댓글을 끈 글 */
 export const commentsOff = (r: Room, id: string) => strings(stateOf(r, COMMENTS_OFF).ids, 500).includes(id);
 /** 댓글 글: 꾸민 글이면 꾸민 대로(글자로만 그린다), 아니면 글자 그대로 */
-function commentBody(x: TEvent): HTMLElement {
+export function commentBody(x: TEvent): HTMLElement {
   const p = h('div', { class: 'cm-body' }, h('p', {}, raw(bodyOf(x).slice(0, 1000))));
   const ps = x.content[RICH] ? readRich(x.content[RICH]) : []; if (ps.length) p.replaceChildren(renderRich(ps));
   return p;

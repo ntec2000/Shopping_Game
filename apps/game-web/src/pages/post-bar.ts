@@ -28,9 +28,13 @@ export function reposts(evs: readonly TEvent[], id: string, me: string) {
   return { total: by.size, mine: by.get(me) };
 }
 const isStory = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
-const pub = (r: Room) => !r.encrypted && !r.invite && stateOf(r, 'm.room.join_rules').join_rule === 'public';
+/** 누구나 들어올 수 있는 곳: 공개 방이거나, 공개 모임 회원이면 바로 들어오는 게시판 */
+const pub = (r: Room) => {
+  if (r.encrypted || r.invite) return false; const j = stateOf(r, 'm.room.join_rules'); if (j.join_rule === 'public') return true;
+  return j.join_rule === 'restricted' && Array.isArray(j.allow) && j.allow.some((x) => { const s = client?.rooms.get(str(record(x).room_id, 400)); return !!s && stateOf(s, 'm.room.join_rules').join_rule === 'public'; });
+};
 /** 남에게 옮겨 보여도 되는 글: 누구나 들어올 수 있는 곳의 글이고, 글쓴이가 막지 않았다 */
-export const shareable = (r: Room, e: TEvent) => pub(r) && canShare(e, isStory(r)) && !(isStory(r) && readOpts(stateOf(r, OPTS)).noRepost);
+export const shareable = (r: Room, e: TEvent) => pub(r) && canShare(e, true) /* 누구나 들어올 수 있는 곳이라 '회원만 보기'도 옮겨 보일 수 있다 */ && !(isStory(r) && readOpts(stateOf(r, OPTS)).noRepost);
 const myStory = (c: MatrixClient) => [...c.rooms.values()].find((r) => isStory(r) && pub(r) && ownerOf(r) === c.session.userId);
 
 /* ── 원글 ── */
@@ -52,7 +56,7 @@ const wordsOf = (r: Room, e: TEvent) => { if (!isStory(r)) return boardCard(e); 
 /** 리포스트한 글 안에 보이는 원글 상자 */
 export function originBox(c: MatrixClient, ref: RepostRef): HTMLElement {
   const o = originOf(c, ref), box = h('section', { class: 'pc-origin', 'aria-label': '리포스트한 원래 글' });
-  if (o.state === 'far') { box.append(h('p', {}, '아직 들어가 보지 않은 곳의 글이에요.'), action('원래 글 불러오기', async () => { await c.join(ref.roomId); await c.seen(ref.roomId); }, 'btn--ghost')); return box; }
+  if (o.state === 'far') { box.append(h('p', {}, '아직 들어가 보지 않은 곳의 글이에요.'), action('원래 글 불러오기', async () => { await c.join(ref.roomId).catch(() => { throw new Error('이 글이 있는 모임에 들어가면 볼 수 있어요.'); }); await c.seen(ref.roomId); }, 'btn--ghost')); return box; }
   if (!o.e || !o.room) { box.append(h('p', {}, o.state === 'wait' ? '원래 글을 불러오는 중이에요.' : '원래 글이 지워졌거나 볼 수 없어요.')); return box; }
   if (blockedOf(c).includes(o.e.sender)) { box.append(h('p', {}, '차단한 사람의 글이에요.')); return box; }
   const w = wordsOf(o.room, o.e), to = linkTo(o.room, ref.eventId), grid = photoGrid(c, w.photos, to), video = filesOf(o.e).find((f) => f.type.startsWith('video/'));
@@ -107,26 +111,35 @@ export function feelLine(c: MatrixClient, r: Room, id: string, evs: readonly TEv
 }
 
 const QUICK = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'];
-/** 댓글 창: 댓글 목록, 댓글마다 하트와 답글, 아래에 빠른 이모티콘 줄과 쓰는 칸 */
-export function openComments(c: MatrixClient, r: Room, postId: string, onClose?: () => void) {
-  const me = c.session.userId, host = ownerOf(r), off = commentsOff(r, postId); let to: { id: string; name: string } | undefined, photo: File | null = null, seen = '', busy = false, timer = 0;
-  const list = h('div', { class: 'cs-list', 'aria-live': 'polite' }), hint = h('p', { class: 'cs-to', hidden: true }), shown = h('div', { class: 'cs-photo', hidden: true });
-  const input = h('textarea', { rows: 1, maxlength: 1000, placeholder: tr('댓글 달기'), 'aria-label': '댓글 달기' }) as HTMLTextAreaElement, file = photoInput(); file.multiple = false; file.hidden = true;
-  const draw = () => {
-    const evs = events(r), xs = commentsOf(evs, postId), key = evs.length + '|' + xs.map((x) => { const f = feels(evs, x.event_id, me); return `${x.event_id}${f.total}${f.mine?.event_id ?? ''}${bodyOf(x)}`; }).join(); if (key === seen) return; seen = key;
-    list.replaceChildren(xs.length ? commentList(c, r, evs, postId, xs, host, (id, name) => { to = { id, name }; hint.hidden = false; hint.replaceChildren(raw(tr('{0}님에게 답글').replace('{0}', name)), h('button', { type: 'button', onclick: () => { to = undefined; hint.hidden = true; } }, '취소')); input.focus(); }) : h('p', { class: 'bd-empty' }, off ? '이 글은 댓글을 받지 않아요.' : '첫 댓글을 남겨 보세요.'));
-  };
+/** 댓글 쓰는 칸: 빠른 이모티콘, 답글 대상, 사진(그리기), 글 칸, 게시. big은 게시판 글 아래의 큰 칸 */
+export function commentBox(c: MatrixClient, r: Room, postId: string, big = false) {
+  const me = c.session.userId; let to: { id: string; name: string } | undefined, photo: File | null = null, busy = false;
+  const hint = h('p', { class: 'cs-to', hidden: true }), shown = h('div', { class: 'cs-photo', hidden: true });
+  const input = h('textarea', { rows: 1, maxlength: 1000, placeholder: tr(big ? '댓글을 남겨 보세요' : '댓글 달기'), 'aria-label': '댓글 달기' }) as HTMLTextAreaElement, file = photoInput(); file.multiple = false; file.hidden = true;
   const showPhoto = () => { shown.hidden = !photo; if (!photo) { shown.replaceChildren(); return; } const img = h('img', { alt: '붙일 사진' }) as HTMLImageElement; void dataUrl(photo).then((s) => { img.src = s; }); shown.replaceChildren(img, h('button', { type: 'button', 'aria-label': '사진에 그리기', onclick: async () => { const f = await (await import('../ui/pen.ts')).openPen(photo!); if (f) { photo = f; showPhoto(); } } }, icPen()), h('button', { type: 'button', 'aria-label': '사진 빼기', onclick: () => { photo = null; showPhoto(); } }, '×')); };
   file.onchange = () => { photo = file.files?.[0] ?? null; file.value = ''; showPhoto(); };
+  const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(big ? 260 : 120, input.scrollHeight)}px`; }; input.oninput = grow;
   const send = h('button', { type: 'button', class: 'cs-send', onclick: () => {
     if (busy || !input.value.trim() && !photo) return; busy = send.disabled = true;
     void (async () => {
       const text = input.value.trim() ? safeText(r, me, input.value) : '', [url] = photo ? await uploadPhotos(c, r, { files: [photo] }) : [], { commentContent } = await import('../talk/kit/community.ts');
-      const id = await c.event(r.id, 'm.room.message', { ...commentContent(postId, text || tr('사진')), ...(to ? { [REPLY_TO]: to.id } : {}), ...(url ? { [COMMENT_PHOTO]: url } : {}) }, txnId()); void id;
+      await c.event(r.id, 'm.room.message', { ...commentContent(postId, text || tr('사진')), ...(to ? { [REPLY_TO]: to.id } : {}), ...(url ? { [COMMENT_PHOTO]: url } : {}) }, txnId());
       input.value = ''; photo = null; to = undefined; hint.hidden = true; showPhoto(); grow();
     })().catch(fail).finally(() => { busy = send.disabled = false; });
-  } }, '게시') as HTMLButtonElement, grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(120, input.scrollHeight)}px`; }; input.oninput = grow;
-  const m = openModal(h('div', { class: 'sheet cs' }, h('h2', {}, '댓글'), list, ...(off ? [] : [h('div', { class: 'cs-quick', role: 'group', 'aria-label': '빠른 이모티콘' }, ...QUICK.map((x) => h('button', { type: 'button', onclick: () => { input.setRangeText(x, input.selectionStart, input.selectionEnd, 'end'); grow(); } }, x))), hint, shown,
-    h('div', { class: 'cs-write' }, avatar(c.me.name, c.me.avatar, me), input, h('button', { type: 'button', class: 'cs-pic', 'aria-label': '사진 붙이기', onclick: () => file.click() }, icPhoto()), file, send)])), { label: '댓글', onClose: () => { clearInterval(timer); onClose?.(); } });
+  } }, big ? '등록' : '게시') as HTMLButtonElement;
+  return {
+    parts: [h('div', { class: 'cs-quick', role: 'group', 'aria-label': '빠른 이모티콘' }, ...QUICK.map((x) => h('button', { type: 'button', onclick: () => { input.setRangeText(x, input.selectionStart, input.selectionEnd, 'end'); grow(); } }, x))), hint, shown,
+      h('div', { class: 'cs-write' }, avatar(c.me.name, c.me.avatar, me), input, h('button', { type: 'button', class: 'cs-pic', 'aria-label': '사진 붙이기', onclick: () => file.click() }, icPhoto()), file, send)],
+    reply: (id: string, name: string) => { to = { id, name }; hint.hidden = false; hint.replaceChildren(raw(tr('{0}님에게 답글').replace('{0}', name)), h('button', { type: 'button', onclick: () => { to = undefined; hint.hidden = true; } }, '취소')); input.focus(); }, focus: () => input.focus(),
+  };
+}
+/** 댓글 창: 댓글 목록, 댓글마다 하트와 답글, 아래에 빠른 이모티콘 줄과 쓰는 칸 */
+export function openComments(c: MatrixClient, r: Room, postId: string, onClose?: () => void) {
+  const me = c.session.userId, host = ownerOf(r), off = commentsOff(r, postId), box = commentBox(c, r, postId), list = h('div', { class: 'cs-list', 'aria-live': 'polite' }); let seen = '', timer = 0;
+  const draw = () => {
+    const evs = events(r), xs = commentsOf(evs, postId), key = evs.length + '|' + xs.map((x) => { const f = feels(evs, x.event_id, me); return `${x.event_id}${f.total}${f.mine?.event_id ?? ''}${bodyOf(x)}`; }).join(); if (key === seen) return; seen = key;
+    list.replaceChildren(xs.length ? commentList(c, r, evs, postId, xs, host, box.reply) : h('p', { class: 'bd-empty' }, off ? '이 글은 댓글을 받지 않아요.' : '첫 댓글을 남겨 보세요.'));
+  };
+  const m = openModal(h('div', { class: 'sheet cs' }, h('h2', {}, '댓글'), list, ...(off ? [] : box.parts)), { label: '댓글', onClose: () => { clearInterval(timer); onClose?.(); } });
   m.box.classList.add('mdl__box--cs'); draw(); timer = window.setInterval(() => { if (client === c) draw(); else m.close(); }, 600);
 }

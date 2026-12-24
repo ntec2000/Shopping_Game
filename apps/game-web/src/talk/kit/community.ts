@@ -51,7 +51,7 @@ export function board(events: readonly TEvent[], pinned: readonly string[] = [])
     const r = relOf(e), p = r.event_id ? posts.get(r.event_id) : undefined;
     if (!p) continue;
     if (e.type === 'm.room.message' && r.rel_type === 'm.thread') { p.comments++; p.lastActivity = Math.max(p.lastActivity, e.origin_server_ts); }
-    if (e.type === 'm.reaction' && r.rel_type === 'm.annotation' && r.key !== 'repost' && !liked.has(`${p.id}|${e.sender}`)) { liked.add(`${p.id}|${e.sender}`); p.likes++; }
+    if (e.type === 'm.reaction' && r.rel_type === 'm.annotation' && r.key !== 'repost' && r.key !== '▼' && !liked.has(`${p.id}|${e.sender}`)) { liked.add(`${p.id}|${e.sender}`); p.likes++; }
   }
   return [...posts.values()].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastActivity - a.lastActivity);
 }
