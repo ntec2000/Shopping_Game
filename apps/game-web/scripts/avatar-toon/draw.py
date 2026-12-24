@@ -94,7 +94,7 @@ HAIR = {
         "shoulder-length hair tucked behind the ears",
         "a short wavy side-parted hairstyle",
         "a voluminous two-block cut with light see-through bangs",
-        "long hair pulled back and tied in a small low bun, a few strands framing the forehead",
+        "a man bun: all hair combed straight back off the forehead into one single small round bun sitting on top of the crown, sides and nape slicked tight, nothing hanging beside the neck or ears, no pigtails",
         "wavy medium hair with a long wavy fringe reaching the eyebrows",
     ],
 }

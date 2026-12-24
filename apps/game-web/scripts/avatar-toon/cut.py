@@ -147,7 +147,12 @@ def blank(im, l, hair):
     s2[ys, xs] = np.stack([spsolve(A, B[:, c]) for c in range(3)], 1)
     f = np.where(out[..., None] > 0, cv2.resize(s2, (S, S), interpolation=cv2.INTER_CUBIC), im)
     g = np.clip(blur(er(keep, 6), 7) * 1.35 - 0.05, 0, 1) * np.clip(1 - 1.3 * blur(dl(hr, 3), 3), 0, 1)
-    return im * (1 - g[..., None]) + f * g[..., None]
+    a = im * (1 - g[..., None]) + f * g[..., None]
+    # 웃을 때 생기는 볼 주름처럼 가늘고 어두운 자국만 둘레의 밝기로 메운다(넓은 음영은 그대로 둔다)
+    cheek = np.zeros((S, S), np.uint8)
+    cv2.fillPoly(cheek, [l[OVAL].astype(np.int32)], 1)
+    cheek = blur(er(cheek, 20) & (Y > l[NO][:, 1].mean()) & (Y < l[LP][:, 1].max() + 30), 6)[..., None]
+    return a * (1 - cheek) + blur(cv2.morphologyEx(a.astype(np.float32), cv2.MORPH_CLOSE, ell(16)), 5) * cheek
 
 
 def under(rgb, a, jaw):
@@ -259,6 +264,10 @@ for g, r in REF.items():
                 col = np.where(dl(gap, 2)[..., None] > 0, blur(col * m[..., None], 12) / np.maximum(q, 0.02) * 0.8, col)
                 m = np.maximum(m, blur(dl(gap, 1), 0.6) * (dl(gap, 1) > 0))
                 fg = np.maximum(fg, dl(gap, 1))
+            if n == 'mh13':  # 왼쪽에 비친 회색 빛은 물들이면 줄무늬가 되므로 둘레 밝기를 고르게 누른다
+                q = blur(L(col) * m, 9) / np.maximum(blur(m, 9), 0.02)
+                g1 = np.minimum(1, 34 / np.maximum(q, 1))
+                col = (L(col) * g1)[..., None] * np.array([1.0, 0.98, 0.98])
             save(n, col, np.minimum(m, fg))
             print(n, flush=True)
     i = -1
