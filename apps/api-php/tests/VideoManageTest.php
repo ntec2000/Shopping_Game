@@ -48,6 +48,29 @@ $x = $v->manage($id['own'], $mall, ['do' => 'sns', 'list' => [['url' => $u, 'tit
 $check($x['sns'][0]['title'] === '틱톡' && !in_array($u, array_column($ads->sns(), 'url'), true) && $row($x, $file2)['spot'] === 'guest', '숨긴 링크는 관리자만, 영상 자리는 그대로');
 $v->manage($id['own'], $mall, ['do' => 'sns', 'list' => $old]);
 
+// 링크 광고: 광고 글을 10초 본 것에만, 한 링크에 한 번
+$L = $v->linkAds($id['usr']); $s0 = $L['list'][0]; $s1 = $L['list'][1];
+$check($L['seconds'] === 10 && $L['points'] === (int) $cfg->get('video.adPoints') && $s0['text'] !== '' && $s0['rewarded'] === false, '링크 광고 목록');
+$check($code(fn () => $v->linkAd($id['usr'], 'sns-0', false)) === 'NOT_FOUND' && $code(fn () => $v->linkAd($id['usr'], ['x'], false)) === 'NOT_FOUND', '없는 링크');
+$check($code(fn () => $v->linkAd($id['usr'], $s0['id'], true)) === 'AD_NOT_STARTED', '열지 않고 받기');
+$v->linkAd($id['usr'], $s0['id'], false);
+$check($code(fn () => $v->linkAd($id['usr'], $s0['id'], true)) === 'AD_TOO_SOON', '10초 전');
+$late = fn () => $db->run('UPDATE kg_rate_limits SET window_start = window_start - INTERVAL 11 SECOND WHERE user_id = ?', ['vt:' . substr(hash('sha256', $id['usr'] . '|link'), 0, 33)]);
+$late(); $check($code(fn () => $v->linkAd($id['usr'], $s1['id'], true)) === 'AD_NOT_STARTED', '다른 링크로 바꿔 받기');
+$r = $v->linkAd($id['usr'], $s0['id'], true); $check($r['credited'] === $L['points'] && $r['rewarded'] && $r['summary']['todayVideos'] === 1, '10초 뒤 적립');
+$v->linkAd($id['usr'], $s0['id'], false); $late(); $r = $v->linkAd($id['usr'], $s0['id'], true); $check($r['credited'] === 0 && $r['rewarded'], '두 번은 안 줌');
+$check($v->linkAds($id['usr'])['list'][0]['rewarded'] === true, '받은 표시');
+$v->manage($id['own'], $mall, ['do' => 'sns', 'list' => [['url' => $s1['url'], 'title' => '글 없음', 'text' => '', 'on' => true]]]);
+$check($code(fn () => $v->linkAd($id['usr'], $s1['id'], false)) === 'NOT_FOUND', '광고 글이 없으면 포인트도 없음');
+$check($code(fn () => $v->manage($id['own'], $mall, ['do' => 'sns', 'list' => [['url' => $s1['url'], 'title' => 'x', 'text' => str_repeat('가', 121), 'on' => true]]])) === 'BAD_SNS', '긴 광고 글 거절');
+$v->manage($id['own'], $mall, ['do' => 'sns', 'list' => $old]);
+// 영상 지우기
+$del = ['do' => 'delete', 'id' => $row($x, $file2)['id']];
+$check($code(fn () => $v->manage($id['adm'], $mall, $del)) === 'NOT_ADMIN' && is_file("$dir/$file2"), '지우기는 총관리자만');
+$y = $v->manage($id['own'], $mall, $del);
+$check(!is_file("$dir/$file2") && !array_filter($y['videos'], fn ($r) => $r['id'] === $del['id']) && !isset($ads->links()[$del['id']]) && !isset(array_column($v->feed($id['usr']), null, 'id')[$del['id']]), '파일, 목록, 팝업 자리에서 모두 빠짐');
+$check($code(fn () => $v->file($file2, null)) === 'NOT_FOUND' && $code(fn () => $v->manage($id['own'], $mall, ['id' => 'nope'] + $del)) === 'NOT_FOUND', '지운 영상과 없는 영상');
+
 $p = new PointsPolicy($db, $cfg, $mall); $keep = $p->get($id['adm'])['values'];
 $check($code(fn () => $p->save($id['adm'], ['values' => ['video.adPoints' => 70]])) === 'NOT_ADMIN' && $code(fn () => $p->save($id['own'], ['values' => ['video.adPoints' => 9999]])) === 'BAD_POLICY', '포인트는 총관리자만, 범위 안에서');
 $set = ['talk.msgPoints' => 2, 'video.adPoints' => 70, 'video.points' => 20, 'video.dailyLimit' => 5]; $p->save($id['own'], ['values' => $set]);

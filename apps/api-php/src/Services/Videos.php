@@ -50,7 +50,7 @@ final class Videos
         foreach ($this->db->all("SELECT source_key, COUNT(*) AS n, SUM(amount) AS p FROM kg_reward_ledger WHERE source_key LIKE 'video:done:%' GROUP BY source_key") as $r) $paid[$r['source_key']] = $r;
         return [
             'videos' => array_map(fn ($v) => $v + ['viewers' => (int) ($paid["video:done:{$v['id']}"]['n'] ?? 0), 'paid' => (int) ($paid["video:done:{$v['id']}"]['p'] ?? 0)],
-                $this->db->all('SELECT id, title, store_name, duration_ms, hls_url, campaign_id IS NOT NULL AS ad, status, rights_expire_at FROM kg_video_assets ORDER BY created_at DESC, id LIMIT 300')),
+                $this->db->all("SELECT id, title, store_name, duration_ms, hls_url, campaign_id IS NOT NULL AS ad, status, rights_expire_at FROM kg_video_assets WHERE NOT (hls_url IS NULL AND status = 'BLOCKED') ORDER BY created_at DESC, id LIMIT 300")),
             'files' => array_values(array_filter(array_map('basename', array_merge(glob($this->dir . '/*.mp4') ?: [], glob($this->dir . '/*.webm') ?: [])), fn ($f) => preg_match('/^[A-Za-z0-9_-]{1,80}\.(?:mp4|webm)$/D', $f) === 1)),
         ];
     }
@@ -113,11 +113,56 @@ final class Videos
                 $out = $this->adminSave(['ad' => true] + $b, null); $ads->setLink($me, $out['id'], $link);
                 break;
             case 'toggle': $id = (string) ($b['id'] ?? ''); $this->adminToggle($id, $b['on'] ?? null); VideoAds::log($this->db, $me, 'video.toggle', ['id' => $id, 'on' => $b['on']]); break;
+            case 'delete': $id = (string) ($b['id'] ?? ''); $this->adminDelete($id); $ads->dropLink($me, $id); break;
             case 'sns': $ads->setSns($me, $b['list'] ?? null); break;
             default: throw ApiError::badRequest('INVALID_REQUEST', '할 일을 확인해 주세요');
         }
         $links = $ads->links(); $x = $this->adminList();
         return ['videos' => array_map(fn ($v) => $v + ($links[$v['id']] ?? ['href' => '', 'spot' => '']), $x['videos']), 'files' => $x['files'], 'sns' => $ads->sns(true)];
+    }
+
+    /** 영상 지우기: 파일을 지우고 목록에서 뺀다. 이미 준 포인트와 시청 기록은 남는다(같은 파일을 다시 올려도 두 번 주지 않게) */
+    public function adminDelete(string $id): void
+    {
+        $v = $this->db->one('SELECT hls_url FROM kg_video_assets WHERE id = ?', [$id]);
+        if (!$v) throw ApiError::notFound('없는 영상이에요');
+        $name = preg_match('#^/video_clips/([A-Za-z0-9_-]{1,80}\.(?:mp4|webm))$#D', (string) $v['hls_url'], $m) === 1 ? $m[1] : null;
+        if ($name !== null && is_file("$this->dir/$name") && !@unlink("$this->dir/$name")) throw new ApiError(503, 'VIDEO_IO', '영상 파일을 지우지 못했어요. 잠시 뒤 다시 해 주세요');
+        $this->db->run("UPDATE kg_video_assets SET status = 'BLOCKED', hls_url = NULL WHERE id = ?" . ($name !== null ? ' OR hls_url = ?' : ''), $name !== null ? [$id, "/video_clips/$name"] : [$id]);
+    }
+
+    public const LINK_SECONDS = 10;
+    /** 회원에게: 링크 광고 목록과 받을 포인트, 이미 받은 것 */
+    public function linkAds(string $uid): array
+    {
+        $done = array_flip(array_column($this->db->all("SELECT source_key FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'video:done:sns-%'", [$uid]), 'source_key'));
+        return ['seconds' => self::LINK_SECONDS, 'points' => (int) $this->cfg->get('video.adPoints'),
+            'list' => array_map(fn ($x) => $x + ['rewarded' => isset($done["video:done:{$x['id']}"])], (new VideoAds($this->db))->sns())];
+    }
+    /** 링크 광고의 글을 10초 봤는지. 시작 시각은 서버가 적는다. 한 사람에 타이머 하나, 한 링크에 한 번, 하루 편수는 올린 영상과 함께 센다 */
+    public function linkAd(string $uid, mixed $id, bool $finish): array
+    {
+        $ad = null; foreach ((new VideoAds($this->db))->sns() as $x) if ($x['id'] === $id && $x['text'] !== '') $ad = $x;
+        if ($ad === null) throw ApiError::notFound('지금 없는 광고예요');
+        $k = 'vt:' . substr(hash('sha256', "$uid|link"), 0, 33); $tag = crc32($ad['id']) & 0x7fffffff; $key = "video:done:{$ad['id']}";
+        return $this->db->tx(function () use ($uid, $ad, $finish, $k, $tag, $key) {
+            if (!$finish) {
+                $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
+                $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_TIMESTAMP(), ?)', [$k, $tag]);
+                return ['seconds' => self::LINK_SECONDS];
+            }
+            $row = $this->db->one('SELECT TIMESTAMPDIFF(SECOND, window_start, UTC_TIMESTAMP()) s, hits FROM kg_rate_limits WHERE user_id = ? ORDER BY window_start DESC LIMIT 1 FOR UPDATE', [$k]);
+            if ($row === null || (int) $row['s'] > 1800 || (int) $row['hits'] !== $tag) throw ApiError::badRequest('AD_NOT_STARTED', '광고 화면을 다시 열어 주세요');
+            if ((int) $row['s'] < self::LINK_SECONDS) throw ApiError::badRequest('AD_TOO_SOON', '광고를 끝까지 봐 주세요');
+            $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
+            $day = Db::kstDay($this->db->nowMs()); $got = 0;
+            $had = $this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$uid, $key]) !== null;
+            if (!$had && $this->ledger->counter($uid, $day, 'video_done') < (int) $this->cfg->get('video.dailyLimit')) {
+                $got = $this->ledger->credit($uid, (int) $this->cfg->get('video.adPoints'), '광고 보기: ' . mb_substr($ad['title'], 0, 40), $key);
+                if ($got > 0) $this->ledger->bump($uid, $day, 'video_done');
+            }
+            return $this->result($uid, $got, $ad['id']);
+        });
     }
 
     public function adminToggle(string $id, mixed $on): array
