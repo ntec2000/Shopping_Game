@@ -19,7 +19,7 @@ import { action, dialog, events, field, href, ownerOf, photoInput, record, safeT
 import { fileRow, filesOf } from './post-tools.ts';
 import { boardCard, COMMENT_PHOTO, commentList, commentsOf, commentsOff, feel, nameOf, photoGrid, REPLY_TO, storyPhotos, who } from './post-card.ts';
 
-const icHeart = icon('M12 20S3.5 14.8 3.5 8.9A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.3C20.5 14.8 12 20 12 20z'), icRepost = icon('M7 4L4 7l3 3', 'M4 7h12a3 3 0 0 1 3 3v2', 'M17 20l3-3-3-3', 'M20 17H8a3 3 0 0 1-3-3v-2'), icSend = icon('M4 5h16l-7 15-2.5-7.5z', 'M10.5 12.5L20 5'), icPhoto = icon('M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01'), icPen = icon('M4 20l1-4L16 5l3 3L8 19z');
+export const icHeart = icon('M12 20S3.5 14.8 3.5 8.9A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.3C20.5 14.8 12 20 12 20z'), icRepost = icon('M7 4L4 7l3 3', 'M4 7h12a3 3 0 0 1 3 3v2', 'M17 20l3-3-3-3', 'M20 17H8a3 3 0 0 1-3-3v-2'), icSend = icon('M4 5h16l-7 15-2.5-7.5z', 'M10.5 12.5L20 5'), icPhoto = icon('M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01'), icPen = icon('M4 20l1-4L16 5l3 3L8 19z');
 const fail = (e: unknown) => toast(message(e), 'err');
 
 /** 이 글의 리포스트: 한 사람 한 번 */
@@ -27,7 +27,7 @@ export function reposts(evs: readonly TEvent[], id: string, me: string) {
   const by = new Map<string, TEvent>(); for (const e of evs) { const r = relOf(e); if (e.type === 'm.reaction' && !e.redacted && r.event_id === id && r.key === REPOST) by.set(e.sender, e); }
   return { total: by.size, mine: by.get(me) };
 }
-const isStory = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
+export const isStory = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
 /** 누구나 들어올 수 있는 곳: 공개 방이거나, 공개 모임 회원이면 바로 들어오는 게시판 */
 const pub = (r: Room) => {
   if (r.encrypted || r.invite) return false; const j = stateOf(r, 'm.room.join_rules'); if (j.join_rule === 'public') return true;
@@ -51,7 +51,7 @@ export function originOf(c: MatrixClient, ref: RepostRef): Origin {
   }, () => { got.set(ref.eventId, 'gone'); paint(); });
   return { room, state: 'wait' };
 }
-const linkTo = (r: Room, id: string) => href(isStory(r) ? 'story' : 'board', r.id, id);
+export const linkTo = (r: Room, id: string) => href(isStory(r) ? 'story' : 'board', r.id, id);
 const wordsOf = (r: Room, e: TEvent) => { if (!isStory(r)) return boardCard(e); const a = record(e.content[ARTICLE]), title = str(a.title, 100), body = bodyOf(e); return { title, text: title && body.startsWith(title) ? body.slice(title.length).trim() : body, photos: storyPhotos(e) }; };
 /** 리포스트한 글 안에 보이는 원글 상자 */
 export function originBox(c: MatrixClient, ref: RepostRef): HTMLElement {
