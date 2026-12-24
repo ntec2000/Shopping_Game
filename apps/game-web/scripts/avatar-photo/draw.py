@@ -1,7 +1,7 @@
 """몽타주 아바타의 그림을 공개 그림 모델로 그린다. 순서: draw.py -> marks.mjs -> cut.py -> data.mjs -> body.py(전신) -> ../avatar-photo-pick.mjs
 준비: pip install torch diffusers transformers accelerate pillow numpy opencv-python-headless scipy ai-edge-litert
       https://huggingface.co/black-forest-labs/FLUX.2-klein-4B 를 MODEL 폴더에 받기 (Apache-2.0)
-쓰기: python scripts/avatar-photo/draw.py MODEL WORK      (메모리 15GB, CPU 4개에서 한 장에 1~2분, 이미 있는 그림은 건너뛴다)
+쓰기: python scripts/avatar-photo/draw.py MODEL WORK [이름,이름...]      (이름을 적으면 그것만 그린다. 메모리 15GB, CPU 4개에서 한 장에 1~2분, 이미 있는 그림은 건너뛴다)
 새 얼굴, 머리, 옷은 목록의 끝에 더하고 src/talk/avatar-photo.ts에도 더한다. 나이는 언제나 20살이 넘게 적고, 실제로 있는 사람의 이름이나 사진은 쓰지 않는다.
 w1과 m1은 머리와 옷을 입혀 볼 본보기 얼굴이라 먼저 그리고 나머지는 그 그림을 보여 주며 그린다."""
 
@@ -11,6 +11,7 @@ from PIL import Image
 from diffusers import Flux2KleinPipeline
 
 MODEL, WORK = sys.argv[1:3]
+ONLY = set(sys.argv[3].split(',')) if len(sys.argv) > 3 else None
 N = 640
 T = "ID-photo, perfectly frontal, head upright and centered, eyes at the upper third, relaxed face with a very faint closed-mouth smile, looking straight at the camera. Plain white crew-neck t-shirt. Large softbox directly behind the camera: completely flat, even, shadowless lighting, matte natural skin with real texture. Plain light grey paper background, 85mm lens, sharp focus."
 
@@ -136,6 +137,16 @@ M = [
     (40, "wide round forehead, tapering jaw", "large round heavy-lidded eyes", "very bushy", "large rounded nose", "thick lower lip"),
     (66, "narrow long with hollow cheeks", "deep-set aged double-lidded eyes", "long bushy grey", "high thin nose", "thin wide lips with fine lines"),
 ]
+# 새 얼굴(2026-12-24)은 옛 번호 뒤에 더한다: w25, m25부터. 끝 칸은 피부와 인상
+CLEAR = "Healthy clear skin, bright rested look, well groomed."
+W += [
+    (25, "soft oval with a gently tapered jaw", "clear almond eyes with a soft inner double eyelid", "natural straight, softly filled", "slim straight nose with a rounded tip", "medium lips with a defined cupid's bow", f"Fair skin. {CLEAR}"),
+    (43, "slightly long oval with smooth cheekbones", "calm long monolid eyes with faint smile lines", "neat gently arched", "straight medium nose", "medium full lips", f"Medium beige skin. {CLEAR}"),
+]
+M += [
+    (25, "slim oval with a clean jawline", "long clear monolid eyes", "straight dark tidy", "high straight nose", "medium lips", f"Fair skin. {CLEAR}"),
+    (36, "soft square with a firm jaw", "warm almond eyes with a thin inner double eyelid", "thick natural straight", "strong straight nose with a rounded tip", "medium full lips", f"Lightly tanned skin. {CLEAR}"),
+]
 K = "Keep the same person: identical face, identical head size and position, expression, framing, flat even lighting, white t-shirt and plain grey background. "
 C = "Keep the same person: identical face, identical head size and position, hair pulled back, expression, framing, flat even lighting and plain grey background. Change only the clothing: "
 HB = "traditional hanbok. The top is a silk jeogori jacket that wraps across the chest in a diagonal V-shaped neckline, the left panel overlapping, edged by a narrow plain white collar band, bare neck, no shirt collar, no buttons, fastened with a single-loop ribbon."
@@ -196,7 +207,7 @@ HX = {
     ],
     'm': ["a short wavy side-parted hairstyle of a middle-aged man", "a voluminous two-block cut with see-through bangs"],
 }
-T = ["a plain black baseball cap", "a beige cotton bucket hat", "a charcoal ribbed knit beanie", "a cream wool beret"]
+HATS = ["a plain black baseball cap", "a beige cotton bucket hat", "a charcoal ribbed knit beanie", "a cream wool beret"]
 # 전신: 첫 그림을 보여 주며 옷차림만 바꿔 그려 자세와 크기를 맞춘다. 오려 내기는 body.py
 BODY = "Full-length catalog photo from head to shoes, the whole body including both shoes inside the frame with a little empty space above the head and below the shoes. Perfectly frontal, standing upright and straight, head level, arms relaxed at the sides with both hands visible, feet slightly apart. Camera at chest height, no perspective distortion. Large softbox directly behind the camera: flat, even lighting, almost no shadow. Plain light grey paper background. Sharp focus, natural fabric texture."
 WHO = {
@@ -238,6 +249,14 @@ WEAR = {
         "a blue hiking windbreaker jacket, black outdoor trousers and grey hiking boots",
     ],
 }
+# 새 옷차림(2026-12-24)도 옛 번호 뒤에: wb15, mb16부터. 상표, 로고, 특정 회사의 무늬는 적지 않는다
+PLAIN = ", all fabrics plain with no logo, no lettering and no brand pattern"
+WEAR['w'] += [
+    "an elegant floor-length champagne satin evening gown with a high boat neckline that covers the whole chest, short cap sleeves, a softly draped waist and a flowing A-line skirt whose hem reaches the shoes, and champagne heels" + PLAIN,
+]
+WEAR['m'] += [
+    "a classic beige double-breasted trench coat to the knee worn open over a cream fine knit and white shirt collar, charcoal wool trousers and dark brown leather derby shoes" + PLAIN,
+]
 KB = "Keep exactly the same person, face, slicked hair, visible neck, standing pose, arm and hand position, body size, framing, camera, flat lighting and plain light grey background. The whole body including both shoes stays inside the frame. Change only the outfit: "
 jobs = []
 for x, rest in (('w', W), ('m', M)):
@@ -247,12 +266,12 @@ for x, rest in (('w', W), ('m', M)):
     jobs += [(f'{x}c{i + 1}', C + v + ('' if v.endswith('.') else '.'), 1100 + i, ref) for i, v in enumerate(L[x])]
     jobs += [
         (f'{x}t{i + 1}', K + f"Now {she} wears {v}, " + ("long straight black hair falls behind the shoulders." if x == 'w' else "short black hair."), 1300 + i, ref)
-        for i, v in enumerate(T if x == 'w' else T[:3])
+        for i, v in enumerate(HATS if x == 'w' else HATS[:3])
     ]
     jobs += [(f'{x}b{i + 1}', KB + v + '.' if i else f'{WHO[x]}, wearing {v}. {BODY}', 2000 + i + (100 if x == 'm' else 0), f'{x}b1' if i else None) for i, v in enumerate(WEAR[x])]
 os.makedirs(WORK, exist_ok=True)
 path = lambda n: f'{WORK}/{n}.png'
-jobs = sorted((j for j in jobs if not os.path.exists(path(j[0]))), key=lambda j: j[3] is not None)
+jobs = sorted((j for j in jobs if (not ONLY or j[0] in ONLY) and not os.path.exists(path(j[0]))), key=lambda j: j[3] is not None)
 if jobs:
     p = Flux2KleinPipeline.from_pretrained(MODEL, transformer=None, vae=None, torch_dtype=torch.bfloat16)
     with torch.no_grad():
