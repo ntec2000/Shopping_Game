@@ -208,19 +208,18 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
       const b = button(t.done ? '완료 취소' : '완료하기', async () => { await c.setAccount(TODOS, { items: toggleTodo(savedTodos(c), t.id) }); b.textContent = savedTodos(c).find((x) => x.id === t.id)?.done ? tr('완료 취소') : tr('완료하기'); }); row.append(b); return row;
     }), ...savedBookmarks(c).map((b) => h('div', { class: 'room-plus-card' }, h('p', {}, raw(b.preview)), h('a', { href: roomHref(b.roomId) }, '대화방 열기'), button('책갈피 해제', async () => { await c.setAccount(BOOKMARKS, { items: toggleBookmark(savedBookmarks(c), b) }); toast('해제했어요.'); }))), h('p', {}, '메시지 옆 ⋯ → 내 할 일·책갈피에서 추가해요.'));
   };
-  const composeMode = (mode: 'urgent' | 'silent' | 'ttl' | 'schedule') => {
+  const composeMode = (mode: 'urgent' | 'silent' | 'ttl') => {
     const { c, r } = current(), body = h('textarea', { class: 'inp', maxlength: 4000, rows: 4, 'aria-label': '보낼 내용' }); body.value = opts.input.value;
-    const at = input('예약 시각', 'datetime-local');
-    const title = { urgent: '꼭 확인', silent: '조용히 보내기', ttl: '사라지는 메시지', schedule: '예약 메시지' }[mode];
-    const m = sheet(title, body, h('p', {}, mode === 'ttl' ? '보낸 뒤 1분이 지나면, 보낸 사람의 이 방 화면이 열려 있을 때 지워져요. 복사·캡처는 지울 수 없어요.' : mode === 'silent' ? '받는 사람이 조용한 알림 규칙을 켠 기기에서 적용돼요. 다른 기기의 무음까지 보장하지 않아요.' : mode === 'urgent' ? '방 참여자에게 확인 요청 표시를 보내요.' : '1분 뒤부터 24시간 안으로 예약해요.'), mode === 'schedule' ? at : null,
+    const title = { urgent: '꼭 확인', silent: '조용히 보내기', ttl: '사라지는 메시지' }[mode];
+    const m = sheet(title, body, h('p', {}, mode === 'ttl' ? '보낸 뒤 1분이 지나면, 보낸 사람의 이 방 화면이 열려 있을 때 지워져요. 복사·캡처는 지울 수 없어요.' : mode === 'silent' ? '받는 사람이 조용한 알림 규칙을 켠 기기에서 적용돼요. 다른 기기의 무음까지 보장하지 않아요.' : '방 참여자에게 확인 요청 표시를 보내요.'),
       mode === 'silent' ? button('받은 조용한 메시지는 알림 안 받기', async () => { await c.enableSilentRule(); toast('이 계정의 알림 규칙을 켰어요.'); }) : null,
-      button(mode === 'schedule' ? '예약하기' : '보내기', async () => {
+      button('보내기', async () => {
         current(); const value = body.value.trim(); if (!value || value.length > 4000) throw new Error('내용을 넣어 주세요.');
         let content: Record<string, unknown> = { msgtype: 'm.text', body: value };
         if (mode === 'urgent') content = urgentContent(content, Object.keys(r.members).filter((u) => u !== c.session.userId && r.members[u]?.membership === 'join'));
         if (mode === 'silent') content = silent(content);
         if (mode === 'ttl') content = withTtl(content, 60);
-        if (mode === 'schedule') { await c.schedule(r.id, content, txnId(), Date.parse(at.value)); toast('서버가 예약을 접수했어요.'); } else await send(content);
+        await send(content);
         m.close();
       }));
   };
@@ -245,7 +244,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
     if (scored.length) records.lastElementChild!.append(tile('trophy', '방 순위', async () => sheet('방 순위', h('p', {}, '방에 공유된 점수예요. 보상은 없어요.'), ...[...new Set(scored.map((e) => obj(e.content[SCORE]).game as string))].slice(0, 30).map((game) => h('section', { class: 'room-plus-card' }, h('h3', {}, game), ...roomBoard(scored, game).map((v) => h('p', {}, `${v.rank}위 · ${(r.members[v.user]?.name ?? v.user).slice(0, 50)} · ${v.score}점`)))))));
     if (powerOf(r, c.session.userId) >= 100 && mayState(r, c.session.userId, SLOW)) ways.lastElementChild!.append(tile('turtle', '천천히 모드', async () => sheet('천천히 모드', h('p', {}, '이 앱의 전송 간격을 제한해요. 다른 앱의 전송까지 막지는 못해요.'), ...SLOW_CHOICES.map((seconds) => button(seconds ? `${seconds}초 간격` : '끄기', async () => { current(); await c.setState(r.id, SLOW, { seconds }); toast('전송 간격을 바꿨어요.'); })))));
     m.box.querySelector('.room-plus')!.classList.add('room-plus-menu');
-    void c.supportsSchedule().then((yes) => { if (yes && !disposed && m.box.isConnected && !m.box.closest('.is-out')) ways.lastElementChild!.append(tile('alarm-clock', '예약 메시지', async () => composeMode('schedule'))); });
+    if (!r.encrypted) void c.supportsSchedule().then((yes) => { if (yes && !disposed && m.box.isConnected && !m.box.closest('.is-out')) ways.lastElementChild!.append(tile('alarm-clock', '예약 메시지', async () => (await import('../pages/later.ts')).writeLater(c, { room: r.id, text: opts.input.value }))); });
   };
   const card = (c: MatrixClient, r: Room, m: Msg): HTMLElement | null => {
     if (r.encrypted || m.deleted) return null;

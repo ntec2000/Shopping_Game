@@ -121,6 +121,7 @@ function resolve(hash: string): [string, Page] {
     if (TALK && route === '#/help') return [route, lazy('도움 요청', () => import('./pages/help.ts').then((x) => x.helpPage()))];
     if (route === '#/my-info') return [route, lazy('개인정보와 약관', () => import('./pages/welcome.ts').then((x) => x.myInfoPage()))];
     if (TALK && route === '#/talk-admin') return [route, lazy('관리자', () => import('./pages/talk-admin.ts').then((x) => x.talkAdminPage()))];
+    if (TALK && route === '#/later') return [route, lazy('예약함', () => import('./pages/later.ts').then((x) => x.laterPage()))];
     if (route === '#/anniv') return [route, lazy('기념일', () => import('./pages/anniv.ts').then((x) => x.annivPage()))];
     if (route === '#/join') return [route, lazy('초대', () => import('./talk/invite.ts').then((x) => x.joinPage()))];
     if (route === '#/friends') return [route, lazy('친구', () => import('./pages/talk.ts').then((x) => x.friendsPage()))];
