@@ -11,7 +11,7 @@ import { BACK2, CLOTH2, draw2, HAIR2, PEOPLE2, SKIN2, WEAR2, type Person2 } from
 import { BACK, BASES, DYE, EARS, EYE, GLASSES, HAIRS, HAIR_C, HATS, INNERS, LIP, MOODS, OPEN, PICK, SAMPLES, SKIN, TOPS, type MoodKey } from './avatar3d/recipe.ts';
 import { DIR, VER, type Shape } from './avatar3d/model.ts';
 import { MOTION_KEYS, MOTIONS, poseAt, type MotionKey } from './avatar3d/motion.ts';
-import { blank, HAIR_TONES, LASHES, MOLES, bodyOf, EAR_SHAPES, PHOTO_BODY, PHOTO_EAR, PHOTO_GLASSES, PHOTO_HAIR, PHOTO_HAT, PHOTO_NECK, PHOTO_NOSE, PHOTO_TOP, topOf, faceN, people, PIECES, SIZES, TONES, type Mix } from './avatar-photo.ts';
+import { ART, blank, HAIR_TONES, LASHES, MOLES, bodyOf, EAR_SHAPES, PHOTO_BODY, PHOTO_EAR, PHOTO_GLASSES, PHOTO_HAIR, PHOTO_HAT, PHOTO_NECK, PHOTO_NOSE, PHOTO_TOP, topOf, faceN, people, PIECES, SIZES, TONES, type Mix } from './avatar-photo.ts';
 import type { MatrixClient } from './matrix.ts';
 import type { Shot, Stage } from './avatar3d/stage.ts';
 
@@ -140,7 +140,7 @@ export function openAvatarStudio(done: Done, minor = false) {
     눈매: () => [faces('eyes', '눈매')], 눈썹: () => [faces('brow', '눈썹')], 코: () => [faces('nose', '코')], 입: () => [faces('mouth', '입')], 옷장: () => closet(),
   };
   // 실사 몽타주: 얼굴형에서 시작해 한 단계씩 더한다. 고르는 그림은 종류마다 한 장에 모아 두고(가로 8칸) 그 단계를 열 때만 받는다
-  const mixCell = (sheet: string, i: number, rows: number) => { const e = h('i', { class: 'av__pic', 'aria-hidden': 'true' }); e.style.backgroundImage = `url(./avatar-${me.mix.toon ? 'toon' : 'mix'}/pick-${sheet}.webp)`; e.style.backgroundSize = `800% ${rows * 100}%`; e.style.backgroundPosition = `${i % 8 / 7 * 100}% ${rows > 1 ? Math.floor(i / 8) / (rows - 1) * 100 : 0}%`; return e; };
+  const mixCell = (sheet: string, i: number, rows: number) => { const e = h('i', { class: 'av__pic', 'aria-hidden': 'true' }); e.style.backgroundImage = `url(./avatar-${me.mix.toon ? 'toon' : 'mix'}/pick-${sheet}.webp${ART})`; e.style.backgroundSize = `800% ${rows * 100}%`; e.style.backgroundPosition = `${i % 8 / 7 * 100}% ${rows > 1 ? Math.floor(i / 8) / (rows - 1) * 100 : 0}%`; return e; };
   const mixPics = (label: string, k: 'face' | 'eyes' | 'brows' | 'nose' | 'mouth' | 'hair' | 'top' | 'glasses' | 'hat' | 'lash' | 'lug' | 'ring' | 'neck' | 'body', names: readonly string[] | null, sheet = `${me.mix.man ? 'm' : 'w'}-${k}`) => { const list = names ?? Array.from({ length: faceN(me.mix.toon) }, (_, i) => `${tr(label)} ${i + 1}`); return radios(names ? `av__pics av__pics--name av__pics--${k}` : `av__pics av__pics--${k}`, label, list.map((name, v) => ({ v, name, art: mixCell(sheet, v, Math.ceil(list.length / 8)), text: !!names })), () => me.mix[k], (v) => { me.mix = { ...me.mix, [k]: v, ...(k === 'hair' && { hat: 0 }), /* 상체와 전신을 오가도 같은 옷 */ ...(k === 'top' && { body: bodyOf(v, me.mix.man) }), ...(k === 'body' && { top: topOf(v) ?? me.mix.top }) }; }); };
   const toggle = (name: string, on: () => boolean, put: (v: boolean) => void) => { const b = h('button', { type: 'button', role: 'checkbox', onclick: () => change(() => put(!on())) }, name); marks.push(() => b.setAttribute('aria-checked', String(on()))); return b; };
   const sizeBars = (k: keyof typeof SIZES) => SIZES[k].map(([z, label]) => bar(label, -1, 1, () => me.mix.size[z] ?? 0, (v) => { const { [z]: _, ...size } = me.mix.size; me.mix = { ...me.mix, size: v ? { ...size, [z]: v } : size }; })), sizes = (k: keyof typeof SIZES) => part('더 비슷하게', ...sizeBars(k));

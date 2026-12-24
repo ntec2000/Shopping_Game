@@ -36,6 +36,11 @@ test('실사 몽타주: 고를 수 있는 그림이 빠짐없이 있다', async 
     assert.equal(P.MIXES.filter((m) => m.man === (g === 'm')).length, 8);
   }
 });
+test('몽타주 그림을 바꾸면 주소도 바뀐다: 휴대폰에 옛 그림이 남지 않게', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), { createHash } = await import('node:crypto'), { ART } = await import('../src/talk/avatar-photo.ts'), sum = createHash('sha256');
+  for (const d of ['avatar-mix', 'avatar-toon']) { const at = new URL(`../public/${d}/`, import.meta.url); for (const f of readdirSync(at).filter((x) => x.endsWith('.webp')).sort()) sum.update(`${d}/${f}`).update(readFileSync(new URL(f, at))); }
+  assert.equal(ART, `?v=${sum.digest('hex').slice(0, 8)}`);
+});
 test('3D 카툰: 고를 수 있는 그림이 빠짐없이 있고 실사와 따로 저장된다', async () => {
   const { existsSync } = await import('node:fs'), P = await import('../src/talk/avatar-photo.ts'), { TOON_FACES } = await import('../src/talk/face-toon-data.ts'), { likely } = await import('../src/talk/face-mix.ts'), has = (n: string) => assert.ok(existsSync(new URL(`../public/avatar-toon/${n}.webp`, import.meta.url)), n);
   for (const k of ['glasses', 'lash', 'lug', 'ring', 'neck']) has(`pick-${k}`);
