@@ -96,6 +96,7 @@ $app->videos->blockKey = $app->admin->secret;
 $app->extras->secret = (string) $conf('KG_SECRET', '');
 $app->owner->secret = (string) $conf('KG_SECRET', '');
 $app->mall->secret = (string) $conf('KG_SECRET', '');
+$app->karaoke->key = trim((string) $conf('KG_YOUTUBE_KEY', '')); // 비워 두면 노래방 찾기 칸이 꺼지고 주소 붙여 넣기만 된다
 $app->ai->key = (string) $conf('KG_AI_KEY', ''); // 비워 두면 관리자 AI 초안 도우미 꺼짐
 $app->ai->model = (string) $conf('KG_AI_MODEL', 'claude-haiku-5-5');
 // 운영사 정보 (앱 아래·매장 화면에 표시, 비우면 안 보임). 입금 계좌는 광고와 같은 KG_AD_BANK
