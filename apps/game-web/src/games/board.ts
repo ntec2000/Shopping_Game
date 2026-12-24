@@ -4,6 +4,7 @@
  */
 import { h, tr } from '../ui/dom.ts';
 import { updateGameRecord } from './storage.ts';
+import { matgo } from './gostop.ts';
 import { btn, cardEl, deck, shuffle, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, run: (c: GameCtx) => void, credit?: string): GameDef => ({ id, cat: 'board', name, desc, art, unit: '승', better: 'high', run, credit });
@@ -151,29 +152,6 @@ const go9 = G('go9', '바둑 9줄', '상대 돌을 둘러싸 따내고 집을 �
   const me = (i: number) => { if (over || busy) return; const t = place(i, 1); if (t < 0) { c.sfx('wrong'); return; } passes = 0; c.sfx(t ? 'hit' : 'tap'); paint(); busy = true; setTimeout(ai, 250); };
   paint(); st.textContent = tr('내 차례 (흑)'); c.stage.replaceChildren(el, st, btn('한 수 쉬기', 'btn btn--line btn--block', () => { if (over || busy) return; passes++; if (passes >= 2) end(); else ai(); }));
 });
-
-/* 8. 맞고 (2인 고스톱, 간단 규칙) — 화투 그림은 직접 그린 단순 카드 */
-type HT = { m: number; t: 'g' | 'y' | 't' | 'p'; i: number }; // 광·열끗·띠·피, i: 그 달 안 순서(그림 파일)
-const HWATU: HT[] = []; { const T: HT['t'][][] = [['g', 't', 'p', 'p'], ['y', 't', 'p', 'p'], ['g', 't', 'p', 'p'], ['y', 't', 'p', 'p'], ['y', 't', 'p', 'p'], ['y', 't', 'p', 'p'], ['y', 't', 'p', 'p'], ['g', 'y', 'p', 'p'], ['y', 't', 'p', 'p'], ['y', 't', 'p', 'p'], ['g', 'p', 'p', 'p'], ['g', 'y', 't', 'p']]; T.forEach((r, m) => r.forEach((t, i) => HWATU.push({ m: m + 1, t, i }))); }
-/** 화투 그림: 위키미디어 공용 Hwatu SVG (Louie Mantia Jr.·Spenĉjo, CC BY-SA 4.0) — public/hwatu/<월>-<순서>.svg */
-const htEl = (x: HT | null) => x ? h('span', { class: `gx-ht t-${x.t}`, role: 'img', 'aria-label': `${x.m}월 ${{ g: '광', y: '열끗', t: '띠', p: '피' }[x.t]}` }, h('img', { src: `hwatu/${x.m}-${x.i}.svg`, alt: '', width: '103', height: '168', decoding: 'async', draggable: 'false' })) : h('span', { class: 'gx-ht is-back' });
-const htScore = (pile: HT[]) => { const n = (t: HT['t']) => pile.filter((x) => x.t === t).length; const g2 = n('g'); return (g2 >= 3 ? g2 : 0) + (n('y') >= 5 ? n('y') - 4 : 0) + (n('t') >= 5 ? n('t') - 4 : 0) + (n('p') >= 10 ? n('p') - 9 : 0); };
-const matgo = G('matgo', '맞고', '같은 달 화투를 맞춰 가져와 점수를 내요', 'cards', (c) => {
-  const d = shuffle([...HWATU]); const me = d.splice(0, 10), cpu = d.splice(0, 10), floor = d.splice(0, 8), pile: [HT[], HT[]] = [[], []]; const st = status(); let busy = false;
-  const view = h('div', { class: 'gx-mg' });
-  const take = (who: 0 | 1, card: HT) => { const i = floor.findIndex((x) => x.m === card.m); if (i >= 0) { pile[who].push(card, floor.splice(i, 1)[0]!); return true; } floor.push(card); return false; };
-  const turn = (who: 0 | 1, card: HT) => { const a = take(who, card), top = d.pop(); let b2 = false; if (top) b2 = take(who, top); c.sfx(a || b2 ? 'hit' : 'flip'); };
-  const paint = () => view.replaceChildren(
-    h('div', { class: 'gx-mg__row' }, h('small', {}, `컴퓨터 ${htScore(pile[1])}점`), ...cpu.map(() => htEl(null))),
-    h('div', { class: 'gx-mg__floor' }, ...floor.map(htEl), h('span', { class: 'gx-mg__deck num' }, `더미 ${d.length}`)),
-    h('div', { class: 'gx-mg__pile' }, h('small', {}, `내 점수 ${htScore(pile[0])}점 · 광 ${pile[0].filter((x) => x.t === 'g').length} 열 ${pile[0].filter((x) => x.t === 'y').length} 띠 ${pile[0].filter((x) => x.t === 't').length} 피 ${pile[0].filter((x) => x.t === 'p').length}`)),
-    h('div', { class: 'gx-mg__row is-me' }, ...me.map((x, i) => { const b = h('button', { type: 'button', class: floor.some((f) => f.m === x.m) ? 'is-match' : '' }, htEl(x)); b.addEventListener('click', () => void play(i)); return b; })));
-  const done = () => { const a = htScore(pile[0]), z = htScore(pile[1]); st.textContent = tr(`나 ${a}점 : ${z}점 컴퓨터`); finish(c, 'matgo', a === z ? null : a > z, `${a} : ${z}`); };
-  const play = async (i: number) => { if (busy) return; busy = true; turn(0, me.splice(i, 1)[0]!); paint(); await sleep(600);
-    if (cpu.length) { const k = Math.max(0, cpu.findIndex((x) => floor.some((f) => f.m === x.m))); turn(1, cpu.splice(k, 1)[0]!); paint(); }
-    busy = false; if (!me.length) done(); };
-  paint(); st.textContent = tr('같은 달(숫자) 카드를 내면 가져와요. 광 3장·열끗 5장·띠 5장·피 10장부터 점수'); c.stage.replaceChildren(view, st);
-}, '화투 그림: Louie Mantia Jr.·Spenĉjo, 위키미디어 공용 CC BY-SA 4.0');
 
 /* 9. 텍사스 홀덤 (컴퓨터 1명과, 재미 점수만) */
 function best5(cards: Card[]): number { let best = 0; const n = cards.length;
