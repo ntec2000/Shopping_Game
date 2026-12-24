@@ -10,7 +10,7 @@ import { adTop } from '../ui/ads.ts';
 import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { dataUrl, message, paint, txnId } from '../talk/session.ts';
-import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
+import { isSpace, kindOf, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { friendsOf, blockedOf } from '../talk/friends.ts';
 import { board } from '../talk/kit/community.ts';
 import { DOWN, CHANNEL, UP } from '../talk/app/community2.ts';
@@ -85,6 +85,8 @@ const rowOf = (c: MatrixClient, x: Row) => h('li', {}, h('a', { class: x.read ? 
         h('small', { class: 'num' }, h('span', {}, raw(x.name)), markRow(c, x.sender), x.t16 ? h('span', {}, raw(x.t16)) : null, h('span', {}, shortTime(x.ts, Date.now(), (n) => n ? tr('{0}분 전').replace('{0}', String(n)) : tr('방금'))), x.views === undefined ? null : h('span', {}, `${tr('조회')} ${x.views}`), h('span', {}, `${tr('추천')} `, x.up ? h('strong', {}, String(x.up)) : '0'))),
       thumb(c, x)));
 /** 커뮤니티 첫 화면에 보일 공개 게시판의 새 글 몇 줄 */
+/** 위젯용: 공개 게시판의 새 글 제목 */
+export async function latest(c: MatrixClient, n: number) { square ||= (await deskInfo()).square ?? ''; const sq = [...c.rooms.values()].find((r) => isSpace(r) && !r.invite && isSquare(r.id)), boards = sq ? statesOf(sq, 'm.space.child').map((x) => c.rooms.get(x.state_key)).filter((x): x is Room => !!x && !x.invite && !x.encrypted && kindOf(x) === 'board') : []; return rowsOf(c, boards, true).sort((a, b) => b.ts - a.ts).slice(0, n).map((x) => ({ title: x.title, href: href('board', x.room.id, x.id) })); }
 export const newest = (c: MatrixClient, boards: readonly Room[], n: number) => h('ul', { class: 'fm-list' }, ...rowsOf(c, boards, true).sort((a, b) => b.pin - a.pin || b.ts - a.ts).slice(0, n).map((x) => rowOf(c, x)));
 
 let hitNext = false; // 게시판 화면의 HIT을 누르고 넘어올 때

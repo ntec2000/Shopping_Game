@@ -40,6 +40,8 @@ const see = new IntersectionObserver((es) => { for (const e of es) if (e.isInter
 const pic = (c: MatrixClient, url: string) => { const img = h('img', { alt: '' }); img.addEventListener('look', () => void thumb(c, url).then((s) => { img.src = s; }, () => img.closest('button')?.classList.add('is-gone')), { once: true }); see.observe(img); return img; };
 
 /** 이 기기에 불러온 사진 모두 */
+/** 위젯에 보일 사진 하나: 몇 년 전 오늘이 먼저, 없으면 가장 최근. 보관한 사진은 빼고 */
+export function memory(c: MatrixClient): { url: string; years: number } | null { const put = new Set(readMarks(c.account.get(PHOTO_MARKS)).put), all = oneEach(gather(c)).filter((s) => !put.has(s.url)), old = onThisDay(all)[0]; return old ? { url: old.shots[0]!.url, years: old.years } : all[0] ? { url: all[0].url, years: 0 } : null; }
 function gather(c: MatrixClient): Shot[] {
   const me = c.session.userId, hide = hiddenIds(), out: Shot[] = [];
   for (const r of c.rooms.values()) {

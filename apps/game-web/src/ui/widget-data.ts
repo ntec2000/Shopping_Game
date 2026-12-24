@@ -10,7 +10,11 @@ export const WIDGETS: Record<string, Widget> = {
   todo: { name: '할 일', say: '끝내지 않은 할 일', e: '📋', to: '#/work' }, memo: { name: '메모', say: '이 기기에만 남는 쪽지', e: '✍️', to: '' }, alarm: { name: '알람', say: '다음에 울릴 알람', e: '⏰', to: '#/clock' },
   unread: { name: '안 읽은 톡', say: '읽지 않은 메시지 수', e: '💬', to: '#/talk' }, wallet: { name: '포인트와 할인권', say: '내 포인트와 할인권 수', e: '🪙', to: '#/history' }, attend: { name: '출석', say: '이어서 출석한 날', e: '🏅', to: '#/perks' },
   lotto: { name: '행운 번호', say: '오늘의 로또 재미 번호', e: '🍀', to: '#/lotto', wide: true }, fortune: { name: '오늘의 운세', say: '생일로 보는 오늘', e: '🔮', to: '#/fortune' },
-  news: { name: '뉴스', say: '새 뉴스 제목 세 줄', e: '📰', to: '', wide: true }, games: { name: '게임 바로가기', say: '자주 하는 게임 네 칸', e: '🎮', to: '#/play', wide: true }, ad: { name: '광고', say: '매장과 까까바 광고', e: '📣', to: '', wide: true },
+  news: { name: '뉴스', say: '새 뉴스 제목 세 줄', e: '📰', to: '', wide: true }, steps: { name: '걷기', say: '오늘 걸음과 목표', e: '🏃', to: '#/health' }, rank: { name: '활동 계급', say: '지금 계급과 다음까지', e: '🏆', to: '#/points' },
+  mission: { name: '오늘의 미션', say: '세 가지 중 끝낸 수', e: '🎯', to: '#/missions' }, type16: { name: '성격 유형', say: '내 성격 유형', e: '🧠', to: '#/type16' },
+  board: { name: '게시판 새 글', say: '공개 게시판 새 글 세 개', e: '🗣️', to: '#/club', wide: true }, photo: { name: '사진 추억', say: '몇 년 전 오늘이나 최근 사진', e: '📸', to: '#/photos' },
+  parcel: { name: '택배', say: '아직 받지 않은 택배', e: '📦', to: '#/parcels' }, auction: { name: '다음 경매', say: '실시간 경매까지 남은 시간', e: '🔨', to: '#/live' },
+  games: { name: '게임 바로가기', say: '자주 하는 게임 네 칸', e: '🎮', to: '#/play', wide: true }, ad: { name: '광고', say: '매장과 까까바 광고', e: '📣', to: '', wide: true },
 };
 export type Plan = Partial<Record<Screen | 'off', string[]>>;
 export const DEFAULT: Record<Screen, string[]> = { home: ['weather', 'dday', 'clock', 'plan', 'wallet'], friends: ['birthday'], me: ['now', 'memo'] };
