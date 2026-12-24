@@ -11,7 +11,7 @@ import { appRow } from './kkakkaba-app.ts';
 import { fmtNum, h, locale, prefersReducedMotion, raw, retr, toast, tr } from './dom.ts';
 import { icBack, icBell, icChat, icGame, icGavel, icGear, icGift, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSlip, icSound, icFriends, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
-import { installed } from './install.ts';
+import { fullBtn } from './fullscreen.ts';
 import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features.ts';
 
@@ -103,8 +103,6 @@ export function fillHead(page: Page, route = '') {
 /** 오른쪽 위 이용 가이드. 처음 온 화면이면 점을 찍는다 (내용은 누를 때 받는다) */
 const guideBtn = (_route?: string) => { const route = location.hash.split('?')[0] || '#/'; let s: string[] = []; /* 머리 줄을 다시 그릴 때 주소가 안 넘어오기도 해 지금 주소를 본다 */ try { s = JSON.parse(localStorage.getItem('kkb-guide-seen') ?? '[]'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   return h('button', { class: `icon-btn guide-btn${s.some((k) => k === '#/' ? route === k : route.startsWith(k)) ? '' : ' is-new'}`, type: 'button', 'aria-label': '이용 가이드', onclick: () => void import('./guide.ts').then((x) => x.openGuide(location.hash.split('?')[0] || '#/')) }, '?'); };
-/** 휴대폰 브라우저에서 주소창 없이 꽉 차게. 아이폰 사파리와 바탕화면 아이콘으로 연 앱에는 필요 없어 숨긴다 */
-const fullBtn = () => !installed() && document.fullscreenEnabled && matchMedia('(pointer: coarse)').matches ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': '전체 화면', onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => toast('이 브라우저는 전체 화면을 열 수 없어요. 바탕화면에 아이콘을 만들어 열어 주세요.', 'err')) }, raw('⛶')) : null;
 /** 시안의 제목 아래 한 줄 */
 const SUB: Record<string, string> = { '#/perks': '광고와 출석으로 포인트 모으기', '#/bookings': '받은 견적과 예약 QR', '#/me': '내 정보와 사장님 모드' };
 function tabHead(page: Page, route: string) {
