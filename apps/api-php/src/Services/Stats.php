@@ -193,6 +193,14 @@ final class Stats
 
     /* ── 보기 ── */
 
+    /** GET /v1/stats/board-reads?room= 게시판 글마다 읽은 수의 합계(누가 읽었는지는 없다). 통계를 켜지 않은 게시판은 빈 값 */
+    public function boardReads(array $q): array
+    {
+        $room = $q['room'] ?? ''; if (!is_string($room) || !preg_match('/^![^\s]{1,250}$/D', $room)) throw self::bad();
+        $rows = $this->db->all("SELECT target, SUM(n) n FROM kg_stat_n WHERE sc = ? AND what = 'read' AND target <> '' GROUP BY target ORDER BY MAX(day) DESC, target LIMIT 500", [self::sc('board', $room)]);
+        return ['reads' => (object) array_map('intval', array_column($rows, 'n', 'target'))];
+    }
+
     /** GET /v1/stats?kind=&scope=&days= */
     public function report(string $uid, array $q): array
     {

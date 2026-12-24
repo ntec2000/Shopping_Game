@@ -383,6 +383,7 @@ final class App
         $routes = [
             ['POST','#^/v1/stats/seen$#D',fn($u)=>$stats()->seen($u,$body())],
             ['GET','#^/v1/stats$#D',fn($u)=>$stats()->report($u,$req->query)],
+            ['GET','#^/v1/stats/board-reads$#D',fn($u)=>$stats()->boardReads($req->query)],
             ['GET','#^/v1/stats/weekly$#D',fn($u)=>$stats()->weekly($u)],
             ['POST','#^/v1/stats/weekly$#D',fn($u)=>$stats()->weekly($u,$body())],
             ['GET','#^/v1/stats/pairs$#D',fn($u)=>$stats()->pairs($u)],
