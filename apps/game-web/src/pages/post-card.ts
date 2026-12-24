@@ -33,16 +33,19 @@ export const who = (r: Room, user: string, ...sub: (Node | string | null)[]) => 
 const openWho = (r: Room, user: string) => void Promise.all([import('../talk/people.ts'), import('../talk/session.ts')]).then(([p, s]) => { if (s.client) p.openPerson(s.client, user, nameOf(r, user), r.members[user]?.avatar); });
 
 const shots = new Map<string, Promise<string>>(); // 다시 그려도 사진이 깜빡이지 않게
+const shot = (c: MatrixClient, url: string) => {
+  let p = shots.get(url);
+  if (!p) { p = c.image(url).then(dataUrl); shots.set(url, p); p.catch(() => shots.delete(url)); if (shots.size > 80) shots.delete(shots.keys().next().value!); }
+  const img = h('img', { alt: '첨부 사진', loading: 'lazy' });
+  void p.then((src) => { img.src = src; }, () => { img.alt = '사진을 불러오지 못했어요'; });
+  return img;
+};
+/** 글 사이 사진 한 장. 누르면 그 사진부터 크게 본다 */
+const photoImg = (c: MatrixClient, url: string, all: readonly string[]) => h('button', { type: 'button', class: 'rich-photo__b', 'aria-label': '사진 크게 보기', onclick: () => { openModal(h('div', { class: 'sheet pc-view' }, ...all.slice(Math.max(0, all.indexOf(url))).map((u) => shot(c, u))), { label: '사진' }); } }, shot(c, url));
 export function photoGrid(c: MatrixClient, urls: readonly string[], href?: string) {
   const list = urls.filter((x) => /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, 10), shown = list.slice(0, 4);
   if (!list.length) return null;
-  const load = (url: string) => {
-    let p = shots.get(url);
-    if (!p) { p = c.image(url).then(dataUrl); shots.set(url, p); p.catch(() => shots.delete(url)); if (shots.size > 80) shots.delete(shots.keys().next().value!); }
-    const img = h('img', { alt: '첨부 사진', loading: 'lazy' });
-    void p.then((src) => { img.src = src; }, () => { img.alt = '사진을 불러오지 못했어요'; });
-    return img;
-  };
+  const load = (url: string) => shot(c, url);
   return h('div', { class: 'pc-photos', 'data-n': shown.length }, ...shown.map((url, i) => {
     const more = i === 3 && list.length > 4 ? h('i', {}, `+${list.length - 4}`) : null;
     if (href) return h('a', { href, 'aria-label': '글 보기' }, load(url), more);
@@ -57,10 +60,11 @@ export interface CardOpts { href?: string; where?: string; title?: string; text:
 export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], o: CardOpts) {
   const me = c.session.userId, f = feels(evs, e.event_id, me), n = commentCount(evs, e.event_id), kind = record(e.content[POLL]), options = strings(kind.options, 6);
   const paperOf = str(e.content[PAPER], 10), card = h('article', { class: PAPERS.some(([v]) => v === paperOf && v !== 'plain') ? `pc tr-paper--${paperOf}` : 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, time(e.origin_server_ts), editedMark(e), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
-  const rich = o.href ? [] : maskRich(readRich(e.content[RICH])); // 줄여 보이는 목록에서는 그냥 글로
-  const text = [o.title ? h('h3', {}, raw(o.title)) : null, rich.length ? renderRich(rich, guardLink) : o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
+  const rich = o.href ? [] : maskRich(readRich(e.content[RICH])).filter((p) => p.kind !== 'photo' || p.photo!.startsWith('mxc:')), inline = new Set(rich.map((p) => p.photo)); // 줄여 보이는 목록에서는 그냥 글로
+  const text = [o.title ? h('h3', {}, raw(o.title)) : null, rich.length ? renderRich(rich, guardLink, (u) => photoImg(c, u, rich.flatMap((p) => p.photo ? [p.photo] : []))) : o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
   card.append(...(o.href ? [h('a', { class: 'pc-body', href: o.href }, ...text)] : text.filter((x): x is NonNullable<typeof x> => !!x)));
-  const grid = photoGrid(c, o.photos, o.href); if (grid) card.append(grid);
+  const grid = photoGrid(c, o.photos.filter((u) => !inline.has(u)), o.href); // 글 사이에 넣은 사진은 아래에 또 보이지 않는다
+  if (grid) card.append(grid);
   if (options.length > 1) {
     const p = pollCount(evs, e.event_id, options.length, me);
     card.append(h('div', { class: 'pc-poll' }, ...options.map((x, i) => {
@@ -81,6 +85,11 @@ export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEve
   return card;
 }
 export const PAPER = 'com.kkakkabatalk.paper', PAPERS = [['plain', '흰 종이'], ['dot', '점 종이'], ['grid', '모눈 종이'], ['lined', '줄 종이'], ['kraft', '갈색 종이']] as const;
+/** 배경 종이 고르기. 고르면 쓰는 칸(area)에도 바로 보인다 */
+export function paperPick(area?: HTMLElement) {
+  let now = 'plain'; const el = h('div', { class: 'tr-papers', role: 'radiogroup', 'aria-label': '배경 종이' }, ...PAPERS.map(([v, t], i) => h('label', { class: `tr-paper tr-paper--${v}` }, h('input', { type: 'radio', name: 'paper', value: v, checked: !i, onchange: () => { now = v; for (const [x] of PAPERS) area?.classList.toggle(`tr-paper--${x}`, x === v && x !== 'plain'); } }), t)));
+  return { el, value: () => now };
+}
 export const REPLY_TO = 'com.kkakkabatalk.reply_to', COMMENT_PHOTO = 'com.kkakkabatalk.comment_photo', COMMENTS_OFF = 'com.kkakkabatalk.comments_off';
 /** 주인이 댓글을 끈 글 */
 export const commentsOff = (r: Room, id: string) => strings(stateOf(r, COMMENTS_OFF).ids, 500).includes(id);

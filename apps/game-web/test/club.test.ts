@@ -278,3 +278,12 @@ test('전체 공개 스토리: 별칭으로 찾고 누구나 들어오며, 친�
   assert.equal(r.initial_state.find((x) => x.type === 'm.room.join_rules')?.content.join_rule, 'public');
   assert.equal(r.power_level_content_override.events_default, 100); // 남은 글을 올릴 수 없고 공감만
 });
+
+test('글 고치기: 꾸밈을 지키고, 뺀 사진은 사진 목록에서도 뺀다', async () => {
+  const { editedContent } = await import('../src/pages/post-edit.ts'), { RICH, readRich } = await import('../src/ui/rich.ts'), S = 'com.kkakkabatalk.story', A = 'com.kkakkabatalk.article';
+  const pic = (u: string) => ({ align: 'center', kind: 'photo', photo: u, runs: [{ text: '[사진]' }] }), old = [pic('mxc://a/one'), pic('mxc://a/two')];
+  const e = { event_id: '$1', sender: '@a:b', type: 'm.room.message', origin_server_ts: 1, content: { body: '글', [RICH]: old, [S]: { photos: [{ url: 'mxc://a/one' }, { url: 'mxc://a/two' }, { url: 'mxc://a/three' }] }, [A]: { title: '', photos: ['mxc://a/one', 'mxc://a/three'] } } };
+  const n = editedContent(e as never, '', '새 글', readRich([old[1]])) as Record<string, { photos: unknown[] }>;
+  assert.deepEqual(n[S]!.photos, [{ url: 'mxc://a/two' }, { url: 'mxc://a/three' }]); assert.deepEqual(n[A]!.photos, ['mxc://a/three']); assert.equal((n[RICH] as unknown as unknown[]).length, 1);
+  assert.equal((editedContent(e as never, '', '새 글') as Record<string, unknown>)[RICH], null);
+});

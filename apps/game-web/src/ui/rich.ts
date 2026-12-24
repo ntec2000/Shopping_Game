@@ -1,6 +1,6 @@
 /** 꾸민 글: 문단과 글 조각(굵게·기울임·밑줄·크기·색·형광펜·링크). 서버 계약 docs/API-RICH-CONTENT.md와 같은 모양.
  *  HTML을 저장하지 않고, 그릴 때도 textContent와 style만 쓴다 */
-import { h, set, svg, tr } from './dom.ts';
+import { h, raw, set, svg, tr } from './dom.ts';
 import { canTranslateHere, translateHere } from '../talk/device-translate.ts';
 
 /** 톡 글에 꾸민 글을 함께 담는 이벤트 키. body에는 같은 글이 그대로 있어 다른 앱에서도 읽힌다 */
@@ -16,13 +16,13 @@ let fontCss: HTMLLinkElement | null = null;
 export const loadPostFonts = () => { if (fontCss || typeof document === 'undefined') return; fontCss = h('link', { rel: 'stylesheet', href: `${import.meta.env?.BASE_URL ?? '/'}post-fonts/fonts.css` }) as HTMLLinkElement; document.head.append(fontCss); };
 export interface Run { font?: Font; text: string; bold?: true; italic?: true; underline?: true; strike?: true; script?: 'sup' | 'sub'; size?: number; color?: string; highlight?: string; link?: string }
 /** h 제목, code 소스 코드(보여 주기만), hr 구분선, table 표(rows), math 수식(글자로). runs에는 늘 읽을 수 있는 글을 함께 둔다(옛 앱·다른 앱용) */
-export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math' | 'card'; runs: Run[]; lh?: 1 | 2 | 3; deco?: 1 | 2 | 3; drop?: true; rows?: string[][]; card?: CardRef }
+export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math' | 'card' | 'photo'; runs: Run[]; /** 글 사이 사진: 올린 주소(쓰는 동안은 local:번호). 설명은 runs에 */ photo?: string; lh?: 1 | 2 | 3; deco?: 1 | 2 | 3; drop?: true; rows?: string[][]; card?: CardRef }
 /** 우리 앱 카드: 매장·상품·행사·음악. 누르면 정해진 화면으로만 간다 */
 export interface CardRef { t: 'shop' | 'item' | 'event' | 'song'; id: string; name: string }
 const CARD_T = ['shop', 'item', 'event', 'song'] as const, CARD_NAME: Record<CardRef['t'], string> = { shop: '매장', item: '상품', event: '행사', song: '음악' };
 export const cardHref = (c: CardRef) => c.t === 'shop' ? `#/store/${encodeURIComponent(c.id)}` : c.t === 'item' ? `#/mall/i/${encodeURIComponent(c.id)}` : c.t === 'event' ? '#/events' : '#/music';
 const cardOf = (v: unknown): CardRef | undefined => { const o = obj(v); return (CARD_T as readonly unknown[]).includes(o.t) && typeof o.id === 'string' && /^[\w.:-]{1,80}$/.test(o.id) && typeof o.name === 'string' && o.name.trim() && o.name.length <= 60 ? { t: o.t as CardRef['t'], id: o.id, name: o.name } : undefined; };
-const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card'] as const, HEX = /^#[0-9a-fA-F]{6}$/;
+const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card', 'photo'] as const, PHOTO = /^(mxc:\/\/[\w.:-]+\/[\w-]+|local:\d{1,4})$/, HEX = /^#[0-9a-fA-F]{6}$/;
 const LH = ['1.4', '1.7', '2.1'], ONE = (v: unknown): 1 | 2 | 3 | undefined => v === 1 || v === 2 || v === 3 ? v : undefined;
 const cells = (v: unknown): string[][] | undefined => { if (!Array.isArray(v)) return undefined; const rows = v.slice(0, 10).map((r) => (Array.isArray(r) ? r : []).slice(0, 6).map((c) => (typeof c === 'string' ? c : '').slice(0, 200))).filter((r) => r.length); return rows.length ? rows : undefined; };
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
@@ -34,7 +34,7 @@ export function readRich(v: unknown): Para[] {
   return (Array.isArray(v) ? v : []).slice(0, 100).map(obj).map((p) => ({
     align: (ALIGN as readonly unknown[]).includes(p.align) ? p.align as Para['align'] : 'left',
     kind: (KIND as readonly unknown[]).includes(p.kind) ? p.kind as Para['kind'] : 'p',
-    ...(ONE(p.lh) && { lh: ONE(p.lh) }), ...(ONE(p.deco) && { deco: ONE(p.deco) }), ...(p.drop === true && { drop: true as const }), ...(p.kind === 'table' && cells(p.rows) && { rows: cells(p.rows) }), ...(p.kind === 'card' && cardOf(p.card) && { card: cardOf(p.card) }),
+    ...(ONE(p.lh) && { lh: ONE(p.lh) }), ...(ONE(p.deco) && { deco: ONE(p.deco) }), ...(p.drop === true && { drop: true as const }), ...(p.kind === 'table' && cells(p.rows) && { rows: cells(p.rows) }), ...(p.kind === 'card' && cardOf(p.card) && { card: cardOf(p.card) }), ...(p.kind === 'photo' && typeof p.photo === 'string' && PHOTO.test(p.photo) && { photo: p.photo }),
     runs: (Array.isArray(p.runs) ? p.runs : []).slice(0, 200).map(obj).filter((r) => typeof r.text === 'string' && r.text).map((r) => {
       const text = (r.text as string).slice(0, Math.max(0, left)); left -= text.length; const link = https(r.link);
       return { text, ...(r.bold === true && { bold: true as const }), ...(r.italic === true && { italic: true as const }), ...(r.underline === true && { underline: true as const }),
@@ -42,9 +42,19 @@ export function readRich(v: unknown): Para[] {
         ...(Number.isInteger(r.size) && (r.size as number) >= 10 && (r.size as number) <= 48 && { size: r.size as number }), ...(isFont(r.font) && { font: r.font }), ...(typeof r.color === 'string' && HEX.test(r.color) && { color: r.color }),
         ...(typeof r.highlight === 'string' && HEX.test(r.highlight) && r.highlight.toLowerCase() !== '#ffffff' && { highlight: r.highlight }), ...(link && { link }) };
     }).filter((r) => r.text),
-  })).filter((p) => p.runs.length && (p.kind !== 'card' || p.card));
+  })).filter((p) => p.runs.length && (p.kind !== 'card' || p.card) && (p.kind !== 'photo' || p.photo));
 }
+/** 설명을 쓰지 않은 사진 자리에 두는 글(글 사이 사진을 모르는 옛 앱용) */
+export const NO_CAP = '[사진]';
+const capOf = (p: Para) => { const t = p.runs.map((r) => r.text).join('').trim(); return t === NO_CAP ? '' : t; };
 export const richText = (ps: readonly Para[]) => ps.map((p) => p.runs.map((r) => r.text).join('')).join('\n');
+/** 글 사이에 넣은 사진 이름들 */
+export const photoUrls = (ps: readonly Para[]) => [...new Set(ps.flatMap((p) => p.kind === 'photo' && p.photo ? [p.photo] : []))];
+/** 올리지 않은 사진 이름(local:번호)을 올린 주소로 바꾼다. 올리지 못한 자리는 뺀다 */
+export const swapPhotos = (ps: readonly Para[], to: ReadonlyMap<string, string>): Para[] => ps.flatMap((p) => {
+  if (p.kind !== 'photo' || !p.photo) return [p];
+  const url = to.get(p.photo) ?? (p.photo.startsWith('mxc://') ? p.photo : ''); return url ? [{ ...p, photo: url }] : [];
+});
 export const plainRich = (text: string): Para[] => text.split('\n').map((t) => ({ align: 'left' as const, kind: 'p' as const, runs: t ? [{ text: t }] : [{ text: ' ' }] }));
 
 const runNode = (r: Run, onLink?: (e: Event, href: string, shown: string) => void) => {
@@ -57,13 +67,14 @@ const runNode = (r: Run, onLink?: (e: Event, href: string, shown: string) => voi
   return el;
 };
 const cardNode = (c: CardRef) => h('a', { class: 'rich-card', href: cardHref(c), 'data-t': c.t, 'data-id': c.id, contenteditable: 'false' }, h('small', {}, CARD_NAME[c.t]), h('b', {}, c.name));
-/** 꾸민 글을 화면 요소로. 목록 문단이 이어지면 한 목록으로 묶는다 */
-export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string, shown: string) => void): HTMLElement {
+/** 꾸민 글을 화면 요소로. 목록 문단이 이어지면 한 목록으로 묶는다. photo가 없으면 글 사이 사진은 건너뛴다 */
+export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string, shown: string) => void, photo?: (url: string) => HTMLElement): HTMLElement {
   const box = h('div', { class: 'rich' }); let list: HTMLElement | null = null, listKind = '';
   for (const p of ps) {
     const inner = p.runs.map((r) => runNode(r, onLink));
     if (p.kind === 'ul' || p.kind === 'ol') { if (!list || listKind !== p.kind) { list = h(p.kind, {}); listKind = p.kind; box.append(list); } const li = h('li', {}, ...inner); li.style.textAlign = p.align; list.append(li); continue; }
     list = null; let el: HTMLElement;
+    if (p.kind === 'photo') { if (photo && p.photo) { const cap = capOf(p); box.append(h('figure', { class: 'rich-photo' }, photo(p.photo), cap ? h('figcaption', {}, raw(cap)) : null)); } continue; }
     if (p.kind === 'hr') el = h('hr', { class: `rich-hr rich-d${p.deco ?? 1}` });
     else if (p.kind === 'card' && p.card) el = cardNode(p.card);
     else if (p.kind === 'code') el = h('pre', { class: 'rich-code' }, h('code', {}, p.runs.map((r) => r.text).join(''))); // 보여 주기만 한다(실행하지 않음)
@@ -96,7 +107,7 @@ export function readEditor(root: HTMLElement): Para[] {
     (Array.isArray(nodes) ? nodes : [nodes]).forEach(walk); if (runs.length) out.push({ align, kind, runs, ...more });
   };
   // 문단 요소 밖에 이어진 글자·span·b 등은 한 문단으로 묶는다(굵게 한 낱말마다 줄이 나뉘지 않게)
-  const BLOCK = new Set(['DIV', 'P', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'HR', 'TABLE']);
+  const BLOCK = new Set(['DIV', 'P', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'HR', 'TABLE', 'FIGURE']);
   const deco = (el: Element) => ONE(Number(/rich-d([123])/.exec(String(el.className ?? ''))?.[1])), lh = (el: HTMLElement) => ONE(LH.indexOf(el.style?.lineHeight ?? '') + 1);
   const group = (nodes: readonly Node[]) => {
     let inline: Node[] = []; const flush = () => { if (inline.length) para(inline, 'p', 'left'); inline = []; };
@@ -105,6 +116,7 @@ export function readEditor(root: HTMLElement): Para[] {
       const el = n as HTMLElement, align = (['left', 'right', 'center', 'justify'] as const).find((x) => getComputedStyle(el).textAlign === x) || 'left';
       if (el.tagName === 'UL' || el.tagName === 'OL') { for (const li of el.children) para(li, el.tagName === 'UL' ? 'ul' : 'ol', align); continue; }
       if (el.tagName === 'HR') { out.push({ align: 'center', kind: 'hr', runs: [{ text: '⸻' }], ...(deco(el) && { deco: deco(el) }) }); continue; }
+      if (el.tagName === 'FIGURE') { const cap = (el.querySelector('figcaption')?.textContent ?? '').trim().slice(0, 100); out.push({ align: 'center', kind: 'photo', photo: el.dataset.photo, runs: [{ text: cap || NO_CAP }] }); continue; }
       if (el.tagName === 'PRE') { const t = el.textContent ?? ''; if (t.trim()) out.push({ align: 'left', kind: 'code', runs: [{ text: t }] }); continue; }
       if (el.tagName === 'TABLE') { const rows = [...el.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => (c.textContent ?? '').trim())); if (rows.some((r) => r.some(Boolean))) out.push({ align: 'left', kind: 'table', rows, runs: [{ text: rows.map((r) => r.join(' | ')).join('\n') }] }); continue; }
       if (el.classList?.contains('rich-card')) { const card = cardOf({ t: el.dataset.t, id: el.dataset.id, name: el.querySelector('b')?.textContent ?? '' }); if (card) out.push({ align: 'left', kind: 'card', card, runs: [{ text: `${CARD_NAME[card.t]}: ${card.name}` }] }); continue; }
@@ -144,9 +156,15 @@ const icon = (k: string) => svg('svg', { viewBox: '0 0 24 24', width: 22, height
 const EMOJI = ['😀', '😂', '🥰', '😎', '🤔', '😭', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🍀', '🍜', '☕', '🎂', '🌸'];
 
 /** 도구 막대가 달린 쓰는 칸. light는 톡처럼 굵게·크기·색만. media를 주면 사진·동영상 단추가 생긴다 */
-export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; /** 넣을 수 있는 카드 종류 */ cards?: readonly CardRef['t'][]; media?: { photo?: () => void; mine?: () => void; video?: () => void; file?: () => void; review?: () => void } } ) {
+export function richEditor(opts: { label: string; start?: readonly Para[]; light?: boolean; /** 넣을 수 있는 카드 종류 */ cards?: readonly CardRef['t'][]; media?: { photo?: () => void; mine?: () => void; video?: () => void; /** 이미 있는 글 사이 사진 그리기(고칠 때) */ show?: (url: string) => HTMLElement; file?: () => void; review?: () => void } } ) {
   const area = h('div', { class: 'rich rich-ed', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label });
-  if (opts.start?.length) area.append(...renderRich(opts.start).childNodes); // 처음 내용도 textContent로 만든 요소로만 채운다
+  // 글 사이 사진 한 장: 통째로 하나처럼 다루고, 설명 칸과 빼기 단추가 있다
+  const figure = (key: string, img: HTMLElement, cap = '') => { const f = h('figure', { class: 'rich-photo', contenteditable: 'false', 'data-photo': key }, img, h('button', { type: 'button', class: 'rich-photo__x', 'aria-label': '사진 빼기', onclick: () => { f.remove(); area.dispatchEvent(new Event('input', { bubbles: true })); } }), h('figcaption', { contenteditable: 'plaintext-only', 'data-hint': tr('사진 설명 (선택)') }, raw(cap))); return f; };
+  if (opts.start?.length) { // 처음 내용도 textContent로 만든 요소로만 채운다
+    const show = opts.media?.show, shots = opts.start.filter((p) => p.kind === 'photo' && p.photo); let i = 0;
+    area.append(...renderRich(opts.start, undefined, show).childNodes);
+    if (show) area.querySelectorAll('figure').forEach((x) => { const p = shots[i++]!; x.replaceWith(figure(p.photo!, x.firstElementChild as HTMLElement, capOf(p))); });
+  }
   area.addEventListener('paste', (e) => { e.preventDefault(); const t = e.clipboardData?.getData('text/plain') ?? ''; document.execCommand('insertText', false, t); }); // 남의 HTML은 받지 않는다
   const cmd = (name: string, value?: string) => { area.focus(); document.execCommand('styleWithCSS', false, 'true'); document.execCommand(name, false, value); };
   // 누르는 크기 44px, 아이콘만 있는 단추는 이름을 읽어 준다. 누를 때 쓰는 칸의 선택이 풀리지 않게 mousedown을 막는다
@@ -169,7 +187,7 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
   // 지금 커서가 있는 문단(쓰는 칸 바로 아래 요소). 글자만 있으면 문단으로 감싼다
   const blockOf = (): HTMLElement | null => { area.focus(); let n: Node | null = getSelection()?.anchorNode ?? null; if (!n || !area.contains(n)) return null; if (n === area) return null; while (n.parentNode && n.parentNode !== area) n = n.parentNode; if (n.nodeType === 3) { document.execCommand('formatBlock', false, 'div'); return blockOf(); } return n as HTMLElement; };
   /** 커서 문단 뒤에 덩어리(표·코드·구분선·수식)를 넣고, 그 뒤에 이어 쓸 빈 줄을 둔다 */
-  const put = (node: HTMLElement) => { let at: ChildNode | null = blockOf(); while (at && !/^(DIV|P|H\d|BLOCKQUOTE|UL|OL|PRE|TABLE|HR)$/.test(at.nodeName) && at.nextSibling && !/^(DIV|P|H\d|BLOCKQUOTE|UL|OL|PRE|TABLE|HR)$/.test(at.nextSibling.nodeName)) at = at.nextSibling; /* 줄 가운데가 아니라 그 줄 끝에 넣는다 */ const next = h('div', {}, h('br')); if (at) at.after(node, next); else area.append(node, next); const r = document.createRange(); r.setStart(next, 0); r.collapse(true); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); };
+  const put = (node: HTMLElement) => { let at: ChildNode | null = blockOf(); while (at && !/^(DIV|P|H\d|BLOCKQUOTE|UL|OL|PRE|TABLE|HR|FIGURE)$/.test(at.nodeName) && at.nextSibling && !/^(DIV|P|H\d|BLOCKQUOTE|UL|OL|PRE|TABLE|HR|FIGURE)$/.test(at.nextSibling.nodeName)) at = at.nextSibling; /* 줄 가운데가 아니라 그 줄 끝에 넣는다 */ const next = h('div', {}, h('br')); if (at) at.after(node, next); else area.append(node, next); const r = document.createRange(); r.setStart(next, 0); r.collapse(true); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); };
   const fmt = (label: string, aria: string, run: () => void) => chip(label, aria, run);
   const block = (f: (el: HTMLElement) => void) => () => { const el = blockOf(); if (el) f(el); };
   const lines = (['좁게', '보통', '넓게'] as const).map((n, i) => fmt(n, `줄 간격 ${n}`, block((el) => { el.style.lineHeight = LH[i]!; })));
@@ -214,5 +232,5 @@ export function richEditor(opts: { label: string; start?: readonly Para[]; light
   bar.append(...(insertRow.length ? [h('div', { class: 'rich-tools rich-tools--ins', role: 'toolbar', 'aria-label': '넣기' }, ...insertRow)] : []), h('div', { class: 'rich-tools', role: 'toolbar', 'aria-label': '글 꾸미기' }, ...formatRow, opts.light ? null : more));
   area.spellcheck = true;
   const el = h('div', { class: 'rich-box' }, bar, area);
-  return { el, area, bar, read: () => readEditor(area), text: () => area.innerText.replace(/[\u200b-\u200d\ufeff]/g, '').trim(), clear: () => area.replaceChildren() };
+  return { el, area, bar, read: () => readEditor(area), putPhoto: (key: string, img: HTMLElement) => put(figure(key, img)), text: () => area.innerText.replace(/[\u200b-\u200d\ufeff]/g, '').trim(), clear: () => area.replaceChildren() };
 }
