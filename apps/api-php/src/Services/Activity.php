@@ -100,7 +100,7 @@ final class Activity
     /** 서버가 직접 확인하지 못하는 큰 활동: 초대는 초대 코드로, 받은 좋아요 묶음은 셀 곳이 없어 여기서는 주지 않는다 */
     private const UNVERIFIED = ['invite', 'likes10', 'likes50', 'likes100'];
     /** 참여 포인트(놀이·노래·걷기·잠)는 두 배 대상이 아님(하루 횟수는 설정 eventDaily) */
-    private const DAILY = ['play' => 5, 'sing' => 3, 'walk' => 4, 'sleep' => 1];
+    private const DAILY = ['play' => 5, 'sing' => 3, 'walk' => 4, 'sleep' => 1, 'call' => 3, 'photo' => 3, 'greet' => 3, 'plan' => 3, 'join' => 3, 'test' => 1, 'air' => 1];
     /** 켜는 스위치가 꺼져 있으면 없는 길처럼 */
     private function on(string $f): void { if (!$this->cfg->get("features.$f")) throw ApiError::notFound(); }
     /** 활동마다 하루 받을 수 있는 횟수(설정 eventDaily) */
