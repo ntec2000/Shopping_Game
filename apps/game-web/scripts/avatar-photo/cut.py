@@ -237,6 +237,12 @@ for g in 'wm':
             tan = np.clip((gn[2] / gn[0] - 1.08) / 0.25, 0, 1) * 0.85
             top = G[..., 1] * 0.93
             G[..., 2] -= np.maximum(G[..., 2] - top, 0) * tan * np.clip((lg - 50) / 50, 0, 1)
+        # 볼만 붉은 사람은 볼에 맞추면 나머지가 누렇거나 잿빛이 되므로, 넓은 살빛의 색만 기준 쪽으로 당긴다(밝기는 그대로)
+        if i >= FROM > 0:
+            z = sk + 1e-3
+            wide = cv2.GaussianBlur(G * z, (0, 0), 14) / cv2.GaussianBlur(z, (0, 0), 14)[..., None]
+            k2 = (TONE / L(TONE)) / np.maximum(wide / np.maximum(L(wide), 1)[..., None], 0.05)
+            G = G * (1 + (np.clip(k2, 0.8, 1.25) - 1) * 0.7 * sk)
         # 남자 코밑의 거뭇한 수염 자국: 결은 두고 넓은 그늘만 볼 살빛 쪽으로 올린다
         if g == 'm' and i >= FROM > 0:
             lip = np.zeros((S, S), np.uint8)
