@@ -103,7 +103,11 @@ for n in names:
             xc = d[yc][al[yc] > 0.5].max()
             if cloth[yc, int(X + side * (xc - 2))] > 0.5:
                 break
-        if yc > y0 + 3 and xc > x0 + 2:
+        if xc > 50 and yc > CHIN + 20:  # 옷깃이 넓게 파였으면 앱이 그리는 목의 끝(face-mix.ts headOf)에서 어깨가 이어지게 모자란 살을 채운다
+            v = np.clip((y - CHIN - 17) / (yc - CHIN - 17), 0, 1)
+            shelf = np.clip(38 + (xc - 38) * v**1.1 - d + 0.5, 0, 1) * (d > 0) * np.clip((y - CHIN - 14) / 5, 0, 1) * (y <= yc)
+            skin = np.where(d > x0, np.minimum(np.maximum(skin, shelf * (1 - cloth)), np.where(y <= yc, shelf, 1)), skin)
+        elif yc > y0 + 3 and xc > x0 + 2:
             t = np.clip((d - x0) / (xc - x0), 0, 1)
             skin *= np.where(d > x0, np.clip((y - y0 - (yc - y0) * t**0.8) / 1.5 + 0.5, 0, 1), 1)
     face = np.clip(np.concatenate([f[int(at2[1]) - 3 : int(at2[1]) + 4, int(at2[0]) - 3 : int(at2[0]) + 4].reshape(-1, 3) for at2 in (M[:, :2] @ at(i) + M[:, 2] for i in (50, 280, 205, 425, 151))]), 1, 255)

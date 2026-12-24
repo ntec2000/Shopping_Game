@@ -138,62 +138,77 @@ M = [
     (66, "narrow long with hollow cheeks", "deep-set aged double-lidded eyes", "long bushy grey", "high thin nose", "thin wide lips with fine lines"),
 ]
 # 새 얼굴(2026-12-24)은 옛 번호 뒤에 더한다: w25, m25부터. 끝 칸은 피부와 인상
-CLEAR = "Healthy clear skin, bright rested look, well groomed."
-SHAVEN = CLEAR + " Upper lip, chin and jaw perfectly smooth and freshly shaven with the same even skin color as the cheeks, no stubble, no beard shadow."
+CLEAR = "Healthy clear skin, neatly groomed."
+SHAVEN = CLEAR + " Smooth hairless upper lip and chin, the same even skin color as the forehead."
 W += [
     (25, "soft oval with a gently tapered jaw", "clear almond eyes with a soft inner double eyelid", "natural straight, softly filled", "slim straight nose with a rounded tip", "medium lips with a defined cupid's bow", f"Fair skin. {CLEAR}"),
     (43, "slightly long oval with smooth cheekbones", "calm long monolid eyes with faint smile lines", "neat gently arched", "straight medium nose", "medium full lips", f"Medium beige skin. {CLEAR}"),
-    (22, "small round with soft cheeks", "big clear round eyes with thin double eyelids", "light straight short", "small softly upturned nose", "small full lips", f"Fair skin. {CLEAR}"),
-    (24, "heart-shaped with a neat small chin", "bright almond double-lidded eyes", "soft straight medium", "slim nose with a small tip", "plump heart-shaped lips", f"Fair skin. {CLEAR}"),
-    (26, "long oval with a high forehead", "long elegant monolid eyes", "long softly angled", "long straight slim nose", "medium thin lips", f"Medium beige skin. {CLEAR}"),
-    (23, "soft square with a delicate jaw angle", "round gently downturned eyes", "natural thick straight", "medium rounded nose", "wide smiling lips", f"Medium beige skin. {CLEAR}"),
-    (28, "diamond with elegant cheekbones", "cat-like slightly upturned double-lidded eyes", "neat angled dark", "high narrow bridge", "full defined lips", f"Fair skin. {CLEAR}"),
-    (21, "round baby-faced with a short chin", "puffy cute monolid eyes", "faint soft straight", "small button nose", "small pouty lips", f"Fair skin. {CLEAR}"),
-    (27, "oval with a slightly wide jaw", "medium inner-fold eyes, wide-set", "straight medium brown", "straight nose with a soft wide base", "medium full lips", f"Lightly tanned skin. {CLEAR}"),
-    (29, "slim oval with a pointed chin", "large deep double-lidded eyes", "thin gently arched", "defined straight nose", "medium lips, fuller lower lip", f"Fair skin. {CLEAR}"),
-    (25, "square with a clear jawline", "narrow calm almond eyes", "thick natural straight", "medium nose with a rounded tip", "wide medium lips", f"Lightly tanned skin. {CLEAR}"),
-    (24, "long face with soft cheeks", "crescent smiling eyes with soft under-eyes", "soft rounded medium", "medium long nose", "wide thin smiling lips", f"Medium beige skin. {CLEAR}"),
-    (28, "heart-shaped with full upper cheeks", "small bright monolid eyes", "short feathery natural", "low soft bridge, small rounded tip", "bow-shaped medium lips", f"Fair skin. {CLEAR}"),
-    (31, "oval with balanced features", "clear medium double-lidded eyes", "neat softly arched", "straight medium nose", "medium rose lips", f"Medium beige skin. {CLEAR}"),
-    (34, "round with smooth full cheeks", "warm inner-fold crescent eyes", "natural rounded", "small wide nose", "full smiling lips", f"Fair skin. {CLEAR}"),
-    (36, "slightly square with a strong chin", "long sharp monolid eyes", "straight dark sleek", "high straight nose", "medium flat lips", f"Medium beige skin. {CLEAR}"),
-    (32, "long slim with a neat chin", "large calm almond eyes", "long thin straight", "slim long nose", "small full lips", f"Fair skin. {CLEAR}"),
-    (38, "heart-shaped with visible cheekbones", "deep-set double-lidded eyes", "tapered arched", "defined nose with a pointed tip", "thin upper lip and full lower lip", f"Lightly tanned skin. {CLEAR}"),
-    (35, "diamond with soft cheeks", "gentle downturned inner-fold eyes", "medium straight brown", "medium nose with rounded nostrils", "wide medium lips", f"Medium beige skin. {CLEAR}"),
-    (46, "round, softly mature", "crescent double-lidded eyes with light smile lines", "soft neat medium", "rounded medium nose", "medium full lips", f"Fair skin. {CLEAR}"),
-    (48, "square, softly mature", "medium hooded eyes with light lines", "neat arched dark", "strong straight nose", "wide medium lips", f"Lightly tanned skin. {CLEAR}"),
-    (53, "oval, gently aged", "medium double-lidded eyes with fine crow's feet", "soft brown arched", "straight nose with a rounded tip", "medium lips with light smile lines", f"Medium beige skin. {CLEAR}"),
-    (57, "heart-shaped, gently aged", "long monolid eyes with crow's feet", "thin neat straight", "slim medium nose", "thin gentle lips", f"Fair skin. {CLEAR}"),
-    (63, "round, kind and wrinkled", "small hooded smiling eyes with wrinkles", "soft sparse grey-brown", "short rounded nose", "medium lips with fine lines", f"Medium beige skin. {CLEAR}"),
-    (69, "long, elegant and wrinkled", "deep-set double-lidded aged eyes", "thin grey arched", "long straight nose", "thin wide lips with fine lines", f"Fair skin. {CLEAR}"),
 ]
 M += [
     (25, "slim oval with a clean jawline", "long clear monolid eyes", "straight dark tidy", "high straight nose", "medium lips", f"Fair skin. {SHAVEN}"),
     (36, "soft square with a firm jaw", "warm almond eyes with a thin inner double eyelid", "thick natural straight", "strong straight nose with a rounded tip", "medium full lips", f"Lightly tanned skin. {SHAVEN}"),
-    (22, "small oval with a soft chin", "big clear round double-lidded eyes", "light straight tidy", "small straight nose", "soft full lips", f"Fair skin. {SHAVEN}"),
-    (24, "round with soft cheeks", "friendly crescent monolid eyes", "soft rounded medium", "rounded medium nose", "wide smiling lips", f"Medium beige skin. {SHAVEN}"),
-    (27, "square with a clean strong jaw", "calm almond eyes with an inner fold", "thick dark straight", "strong straight nose", "medium full lips", f"Lightly tanned skin. {SHAVEN}"),
-    (23, "heart-shaped with a neat narrow chin", "bright gently downturned eyes", "soft straight medium", "slim nose with a small tip", "small plump lips", f"Fair skin. {SHAVEN}"),
-    (28, "long with flat smooth cheeks", "long narrow monolid eyes", "long straight dark", "long high nose", "thin wide lips", f"Medium beige skin. {SHAVEN}"),
-    (26, "diamond with defined cheekbones", "slightly upturned sharp eyes", "sleek angled", "high-bridged narrow nose", "medium defined lips", f"Fair skin. {SHAVEN}"),
-    (21, "baby-faced round with a short chin", "large puppy-like monolid eyes", "natural bushy short", "small button nose", "small full lips", f"Fair skin. {SHAVEN}"),
-    (29, "soft oval with a firm chin", "deep-set double-lidded eyes", "thick natural arched", "defined nose with a slight bump", "medium lips", f"Lightly tanned skin. {SHAVEN}"),
-    (25, "trapezoid with a wide jaw", "small bright monolid eyes", "thick straight short", "broad straight nose", "thick lips", f"Medium beige skin. {SHAVEN}"),
-    (24, "long slim with a pointed chin", "wide-set almond eyes", "thin straight light", "slim medium nose", "bow-shaped medium lips", f"Fair skin. {SHAVEN}"),
-    (28, "slightly square with full cheeks", "warm round inner-fold eyes", "medium rounded dark", "medium nose with a rounded tip", "wide full smiling lips", f"Lightly tanned skin. {SHAVEN}"),
-    (31, "oval with balanced features", "medium double-lidded eyes", "neat natural straight", "straight medium nose", "medium lips", f"Medium beige skin. {SHAVEN}"),
-    (33, "long square with a strong chin", "long calm monolid eyes", "flat dark straight", "long strong nose", "wide medium lips", f"Fair skin. {SHAVEN}"),
-    (35, "round with a soft jaw", "small smiling crescent eyes", "soft short thick", "short rounded nose", "medium full lips", f"Medium beige skin. {SHAVEN}"),
-    (38, "diamond with a narrow chin", "sharp hooded eyes", "angled tapered dark", "high aquiline nose", "thin straight lips", f"Lightly tanned skin. {SHAVEN}"),
-    (32, "heart-shaped with a clean jaw", "large gentle eyes with thin double lids", "straight soft medium", "slim straight nose", "small full lips", f"Fair skin. {SHAVEN}"),
-    (42, "oval, softly mature", "medium almond eyes with light smile lines", "natural medium dark", "medium straight nose", "medium lips", f"Medium beige skin. {SHAVEN}"),
-    (45, "square, softly mature", "hooded monolid eyes with light lines", "thick straight", "strong wide nose", "wide full lips", f"Lightly tanned skin. {SHAVEN}"),
-    (48, "long, softly mature", "deep-set double-lidded eyes with fine lines", "long tidy dark", "long high nose", "thin wide lips", f"Fair skin. {SHAVEN}"),
-    (52, "round, gently aged", "small smiling monolid eyes with crow's feet", "short soft greying", "rounded wide nose", "medium lips with smile lines", f"Medium beige skin. {SHAVEN}"),
-    (56, "square, gently aged", "medium double-lidded eyes with crow's feet", "thick greying straight", "strong straight nose", "medium wide lips", f"Lightly tanned skin. {SHAVEN}"),
-    (62, "oval, kind and wrinkled", "hooded gentle eyes with wrinkles", "medium grey", "long nose with a rounded tip", "thin lips with smile lines", f"Medium beige skin. {SHAVEN}"),
-    (68, "long, dignified and wrinkled", "deep-set aged monolid eyes", "bushy grey", "high straight nose", "thin wide lips with fine lines", f"Fair skin. {SHAVEN}"),
 ]
+
+def Q(x, age, build, face, skin):
+    """특징을 항목으로 나눠 적으면 모두 한 사람처럼 닮게 나와서, 체형과 인상을 앞세운 문장으로 적는다(w27, m27부터)"""
+    who, she = ('woman', 'She') if x == 'w' else ('man', 'He')
+    hair = "Hair slicked back flat and tied out of sight behind the head" if x == 'w' else "Very short neat buzz cut, smooth hairless upper lip and chin"
+    return f"Unretouched ID photo of a {build} Korean {who} aged {age}, a fictional ordinary person, not a model. {she} has {face}, and healthy {skin} skin. These features are strong and obvious. {hair}, whole forehead and both ears visible, nothing beside the neck. {T.replace('relaxed face with a very faint closed-mouth smile', 'closed mouth, soft friendly expression')}"
+
+
+# 나이, 체형과 인상, 얼굴, 피부
+NEW = {
+    'w': [
+        (22, "soft round-faced", "a very round moon face with full cheeks and a tiny short chin, small narrow single-lid eyes, a small flat button nose and tiny lips", "fair"),
+        (24, "very slender", "a long narrow face with sharp cheekbones, huge round double-lid eyes, a long high-bridged nose and a wide thin mouth", "fair"),
+        (26, "athletic", "a broad square face with an angular jaw, long narrow fox eyes lifted at the outer corners, a wide strong nose and thick full lips", "tanned"),
+        (21, "petite baby-faced", "a short face with a wide forehead and a tiny pointed chin, big droopy puppy eyes set far apart, a tiny upturned nose and small pouty lips", "fair"),
+        (28, "sturdy cheerful", "a wide pear-shaped face with full lower cheeks, crescent smiling eyes, a broad rounded nose and a wide smiling mouth", "medium beige"),
+        (23, "slim sharp-looking", "a V-line face with a sharp chin, long thin monolid eyes, high thin angled eyebrows, a sharp pointed nose and thin lips", "fair"),
+        (27, "elegant tall", "a long oval face with a high forehead, large deep double-lid eyes, a high straight nose and a medium mouth with a peaked cupid's bow", "medium beige"),
+        (29, "down-to-earth", "a flat wide face with broad cheekbones, small round bead-like eyes, faint short eyebrows, a low short nose and a straight flat mouth", "tanned"),
+        (25, "glamorous", "a heart-shaped face with high cheekbones, large cat eyes with thick lashes, dark arched eyebrows, a slim nose and very full lips", "tanned"),
+        (24, "quiet bookish", "a small egg-shaped face with a soft chin, calm half-lidded monolid eyes, straight low eyebrows, a long slightly drooping nose and a tiny mouth", "fair"),
+        (28, "sporty short-faced", "a short square face with a cleft chin, round lively double-lid eyes, thick bushy eyebrows, a short fleshy nose and a wide thin mouth", "tanned"),
+        (31, "slim stern", "a diamond face with very wide cheekbones and a narrow chin, sharp deep-set hooded eyes, thick low straight eyebrows, an aquiline nose with a bump and flat thin lips", "medium beige"),
+        (34, "plump gentle", "a round face with a soft double chin, long gently drooping eyes, soft round eyebrows, a small rounded nose and small full lips", "fair"),
+        (36, "refined", "a long rectangular face with a firm chin, narrow almond eyes, sleek long eyebrows, a long narrow nose and medium lips", "fair"),
+        (32, "bright freckled", "a wide heart-shaped face with a small chin and light freckles, wide-set round eyes, light feathery eyebrows, a short upturned nose and a wide full mouth", "medium beige"),
+        (38, "thin tired-looking but kind", "a thin oval face with hollow cheeks, large deep-set eyes with folds, thin arched eyebrows, a narrow bony nose and a thin upper lip with a full lower lip", "fair"),
+        (35, "robust", "a trapezoid face with a very wide jaw, small triangular hooded eyes, dense straight eyebrows, a wide nose with wide nostrils and thick lips", "tanned"),
+        (46, "plump motherly", "a wide round face with full cheeks and smile lines, small crescent eyes, soft short eyebrows, a wide rounded nose and a wide mouth", "medium beige"),
+        (48, "slim professional", "a long face with high cheekbones and fine lines, sharp long eyes, neat dark arched eyebrows, a high straight nose and thin lips", "fair"),
+        (53, "sturdy", "a square face with sagging cheeks and crow's feet, hooded medium eyes, dark tattooed eyebrows, a broad nose and full lips with fine lines", "tanned"),
+        (57, "slender graceful", "a small oval face with crow's feet and smile lines, large aged double-lid eyes, thin arched eyebrows, a slim nose and small lips", "fair"),
+        (63, "round kind", "a round wrinkled face with soft sagging cheeks and slightly greying hair, tiny smiling hooded eyes, sparse eyebrows, a short wide nose and thin lips", "medium beige"),
+        (69, "thin dignified", "a long bony face with deep wrinkles and grey hair, deep-set aged eyes, thin grey eyebrows, a long high nose and a thin wide mouth", "fair"),
+    ],
+    'm': [
+        (22, "baby-faced", "a short round face with full cheeks and a tiny chin, big round puppy eyes, soft bushy eyebrows, a small button nose and small full lips", "fair"),
+        (24, "very slender", "a long narrow face with a sharp chin and hollow cheeks, long thin monolid eyes, thin straight eyebrows, a long high nose and thin lips", "fair"),
+        (27, "muscular", "a wide square face with a heavy angular jaw, small calm eyes, thick black straight eyebrows, a broad strong nose and thick lips", "tanned"),
+        (23, "delicate handsome", "a small V-line face, large clear double-lid eyes, soft straight eyebrows, a slim pointed nose and heart-shaped lips", "fair"),
+        (28, "stocky friendly", "a wide round face with a soft double chin, small crescent smiling eyes, short thick eyebrows, a wide fleshy nose and a wide smiling mouth", "medium beige"),
+        (26, "sharp-looking", "a diamond face with prominent cheekbones, strongly upturned fox eyes, angled eyebrows, an aquiline nose with a bump and thin flat lips", "medium beige"),
+        (21, "boyish", "a small egg-shaped face, wide-set sleepy monolid eyes, faint short eyebrows, a tiny upturned nose and small pouty lips", "fair"),
+        (29, "tall and rugged", "a long rectangular face with a strong chin, deep-set double-lid eyes, heavy low eyebrows, a big straight nose and a wide mouth", "tanned"),
+        (25, "down-to-earth", "a flat wide face with broad cheeks, small round bead-like eyes, sparse eyebrows, a low flat nose and medium thick lips", "tanned"),
+        (24, "artistic slim", "a heart-shaped face with a wide forehead, big droopy eyes, long arched eyebrows, a narrow long nose and a peaked cupid's bow", "fair"),
+        (28, "sporty", "a trapezoid face with a wide jaw, lively round eyes, bushy eyebrows, a short rounded nose and a wide full mouth", "tanned"),
+        (31, "neat office-worker", "a long oval face, narrow almond eyes, tidy straight eyebrows, a straight medium nose and thin lips", "medium beige"),
+        (33, "heavy-set warm", "a big round face with full lower cheeks, gently drooping eyes, soft thick eyebrows, a round-tipped nose and full lips", "fair"),
+        (35, "lean stern", "a bony face with sharp cheekbones, triangular hooded eyes, dense low eyebrows, a high bony nose and a flat thin mouth", "tanned"),
+        (38, "solid", "a short square face with a cleft chin, medium inner-fold eyes, thick arched eyebrows, a wide straight nose and a thick lower lip", "medium beige"),
+        (32, "refined", "a slim long face with a pointed chin, large elegant eyes, sleek long eyebrows, a sharp high nose and small full lips", "fair"),
+        (42, "plump cheerful", "a round face with smile lines, tiny crescent eyes, short eyebrows, a bulbous nose and a wide mouth", "medium beige"),
+        (45, "broad-shouldered", "a wide square face with light forehead lines, hooded eyes, very thick eyebrows, a big wide nose and thick lips", "tanned"),
+        (48, "slim intellectual", "a long narrow face with fine lines and hollow cheeks, deep-set tired eyes, thin eyebrows, a long narrow nose and thin lips", "fair"),
+        (52, "heavy-set", "a wide round face with a double chin and crow's feet, small puffy eyes, greying short eyebrows, a short wide nose and medium lips", "medium beige"),
+        (56, "sturdy weathered", "a square face with sagging cheeks and forehead lines, medium double-lid eyes with crow's feet, greying thick eyebrows, a strong nose and a wide mouth", "tanned"),
+        (62, "gentle", "an oval wrinkled face with grey hair, drooping smiling eyes, long grey eyebrows, a long nose with a round tip and thin lips", "medium beige"),
+        (68, "thin dignified", "a long bony face with deep wrinkles and white-grey hair, deep-set eyes, bushy grey eyebrows, a high thin nose and a thin wide mouth", "fair"),
+    ],
+}
 K = "Keep the same person: identical face, identical head size and position, expression, framing, flat even lighting, white t-shirt and plain grey background. "
 C = "Keep the same person: identical face, identical head size and position, hair pulled back, expression, framing, flat even lighting and plain grey background. Change only the clothing: "
 HB = "traditional hanbok. The top is a silk jeogori jacket that wraps across the chest in a diagonal V-shaped neckline, the left panel overlapping, edged by a narrow plain white collar band, bare neck, no shirt collar, no buttons, fastened with a single-loop ribbon."
@@ -335,6 +350,7 @@ jobs = []
 for x, rest in (('w', W), ('m', M)):
     she, ref = 'she' if x == 'w' else 'he', f'{x}1'
     jobs += [(f'{x}{i + 1}', P(x, *v), 700 + i + (100 if x == 'm' else 0), None) for i, v in enumerate([FIRST[x], *rest])]
+    jobs += [(f'{x}{i + 27}', Q(x, *v), 9000 + i * 37 + (5000 if x == 'm' else 0), None) for i, v in enumerate(NEW[x])]
     jobs += [(f'{x}h{i + 1}', K + f"Change only the hairstyle: {she} now has {v}. Natural dark hair with fine visible strands.", 1000 + i, ref) for i, v in enumerate(H[x] + HX[x])]
     jobs += [(f'{x}c{i + 1}', C + v + ('' if v.endswith('.') else '.'), 1100 + i, ref) for i, v in enumerate(L[x])]
     jobs += [
