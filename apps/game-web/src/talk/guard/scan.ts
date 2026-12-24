@@ -95,6 +95,10 @@ export async function scanFile(f: Blob, name: string): Promise<Report> {
       const inner = list.filter((e) => runsByName(e.name)); if (inner.length && !/\.jar$/i.test(name)) warn(`압축 속에 실행 파일이 ${inner.length}개 있어요.`);
       if (list.some((e) => /(^|[\\/])\.\.([\\/]|$)|^[\\/]|^[a-z]:/i.test(e.name))) block('풀면 다른 폴더를 덮어쓰도록 만든 압축이에요.');
     }
+    for (const e of list.filter((x) => !x.locked && x.size > 0 && !x.name.endsWith('/')).slice(0, 60)) { // 앞의 60개는 앞부분만 풀어 속을 본다
+      const b = await unzip(f, e, 600); if (!b) continue; const k = sniff(b), t = latin(b);
+      if (t.slice(0, 200).includes(EICAR)) block('바이러스 시험 표본이 들어 있어요.'); if (RUNS.has(k) && SAFE_LOOK.test(e.name)) block('압축 속에 문서나 사진인 척하는 실행 파일이 있어요.');
+    }
     if (list.some((e) => e.locked)) warn('비밀번호가 걸려 속을 검사하지 못했어요.');
     const full = list.reduce((n, e) => n + e.size, 0), packed = list.reduce((n, e) => n + e.packed, 0); if (full > 1e9 && full > packed * 200) block('풀면 저장 공간을 가득 채우는 압축이에요.');
   } else if (is === 'ole') { kind = '문서'; if (/V\0B\0A\0|_\0V\0B\0A\0_|M\0a\0c\0r\0o\0s\0/.test(text)) warn('문서 안에 자동으로 움직이는 코드(매크로)가 있어요.'); if (/\.msi$/i.test(name)) runs = true; }
