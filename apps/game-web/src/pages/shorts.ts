@@ -15,7 +15,7 @@ const placeOf = (c: MatrixClient, r: Room) => { const club = [...c.rooms.values(
 const spots = (c: MatrixClient) => [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && ['story', 'board'].includes(kindOf(r) ?? ''));
 
 export function upload(c: MatrixClient, done: (id: string) => void) {
-  const me = c.session.userId, open = spots(c).filter((r) => kindOf(r) === 'story' ? ownerOf(r) === me : kindOf(r) === 'board' && power(r, me) >= needOf(r)), say = field('한마디 (#꼬리표도 돼요)', 300, true), where = h('select', { class: 'inp', 'aria-label': '올릴 곳' }, ...open.map((r) => h('option', { value: r.id }, kindOf(r) === 'story' ? (stateOf(r, 'm.room.join_rules').join_rule === 'public' ? '내 스토리 (전체 공개)' : '내 스토리 (초대한 친구만)') : raw(placeOf(c, r)))));
+  const me = c.session.userId, open = spots(c).filter((r) => kindOf(r) === 'story' ? ownerOf(r) === me : kindOf(r) === 'board' && power(r, me) >= needOf(r)).sort((a, b) => Number(kindOf(b) === 'story') - Number(kindOf(a) === 'story')), say = field('한마디 (#꼬리표도 돼요)', 300, true), where = h('select', { class: 'inp', 'aria-label': '올릴 곳' }, ...open.map((r) => h('option', { value: r.id }, kindOf(r) === 'story' ? (stateOf(r, 'm.room.join_rules').join_rule === 'public' ? '내 스토리 (전체 공개)' : '내 스토리 (초대한 친구만)') : raw(placeOf(c, r)))));
   say.rows = 2;
   if (!open.length) { const m = openModal(h('div', { class: 'sheet club' }, h('p', {}, '영상은 내 스토리나 모임 게시판에 올려요. 먼저 스토리를 만들어 주세요.'), action('스토리 만들러 가기', async () => { m.close(); location.hash = href('story'); }, 'btn--primary')), { label: '영상 올리기' }); return; }
   pickVideo((p, body, close) => {
