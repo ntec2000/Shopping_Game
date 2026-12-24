@@ -39,6 +39,8 @@ test('압축: 속 실행 파일, 매크로, 잠금, 폴더 탈출, 폭탄', asyn
   assert.equal((await scanFile(zip([['[Content_Types].xml', 'x'], ['word/vbaProject.bin', 'x']]), 'a.docx')).level, 'block'); assert.equal((await scanFile(zip([['[Content_Types].xml', 'x'], ['word/vbaProject.bin', 'x']]), 'a.docm')).level, 'warn');
   assert.match((await scanFile(zip([['a.txt', 'x', 1, true]]), 'a.zip')).found.join(), /비밀번호/); assert.equal((await scanFile(zip([['../../a.txt', 'x']]), 'a.zip')).level, 'block'); assert.equal((await scanFile(zip([['a', 'x', 4e9]]), 'a.zip')).level, 'block');
   assert.equal((await scanFile(b('PK\x03\x04 깨진'), 'a.zip')).level, 'warn');
+  assert.equal((await scanFile(zip([['휴가/사진.jpg'.replace('휴가', 'trip').replace('사진', 'p'), 'MZ......']]), 'a.zip')).level, 'block', '압축 속 위장 실행 파일');
+  assert.equal((await scanFile(zip([['a.txt', 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*']]), 'a.zip')).level, 'block', '압축 속 시험 표본'); assert.equal((await scanFile(zip([['a.jpg', '\xff\xd8\xff..']]), 'a.zip')).level, 'ok');
 });
 test('안드로이드 앱: 서명과 권한 (이진 매니페스트는 UTF-16)', async () => {
   const wide = (s: string) => [...s].map((c) => `${c}\0`).join(''), man = `${wide('android.permission.READ_SMS')}\0\0${wide('android.permission.BIND_ACCESSIBILITY_SERVICE')}\0\0${wide('android.permission.INTERNET')}`;
@@ -55,4 +57,8 @@ test('링크: 진짜는 두고 흉내는 막는다', () => {
 test('사칭 이름과 사기 부탁', () => {
   assert.ok(impostor('까까바톡 고객센터', false, [])); assert.ok(impostor('김 민수', false, ['김민수'])); assert.equal(impostor('김민수', true, ['김민수']), ''); assert.equal(impostor('지유', false, ['민수']), '');
   assert.ok(scamWords('엄마 나 폰 액정 깨져서 그런데')); assert.ok(scamWords('인증번호 온 거 알려줘')); assert.ok(!scamWords('오늘 저녁 뭐 먹지'));
+});
+test('파일 기록: 모양이 맞는 것만 100개까지', async () => {
+  const { cleanFiles } = await import('../src/talk/guard/log.ts'), x = { at: 1, way: 'in', name: 'a', size: 1, level: 'ok', kind: '', sha: '', done: true };
+  assert.equal(cleanFiles(Array(130).fill(x)).length, 100); assert.equal(cleanFiles([x, null, { ...x, way: 'up' }, { ...x, level: 'bad' }]).length, 1); assert.deepEqual(cleanFiles('x'), []);
 });

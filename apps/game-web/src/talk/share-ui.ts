@@ -33,7 +33,7 @@ const cards = new Map<string, HTMLElement>();
 addEventListener('kkb-talk-end', () => cards.clear());
 function shareCard(c: MatrixClient, r: Room, m: Msg, info: FileInfo): HTMLElement {
   const old = cards.get(m.id); if (old) return old;
-  const mine = m.sender === c.session.userId, note = h('small', {}), bar = h('progress', { max: 100, value: 0, hidden: true, 'aria-label': '받는 중' }), act = h('div'), el = h('div', { class: 'talk-file talk-share' }, h('b', {}, raw(info.name)), note, bar, act);
+  const mine = m.sender === c.session.userId, note = h('small', {}), bar = h('progress', { max: 100, value: 0, hidden: true, 'aria-label': '받는 중' }), act = h('div'), el = h('div', { class: 'talk-file talk-share' }, h('b', {}, raw(info.name)), note, bar, act); void import('./guard/ui.ts').then((g) => { const x = g.runNote(info.name); if (x) note.after(x); });
   let got: Blob | null = null;
   const say = (t: string) => { note.textContent = `${size(info.size)} · ${t}`; };
   const save = async () => (await import('./guard/ui.ts')).saveChecked(c, got!, info.name, m.sender);

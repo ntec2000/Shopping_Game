@@ -108,7 +108,6 @@ export function roomPage(id: string): Page {
   clip.addEventListener('click', () => pick.click());
   const sendOne = async (c: MatrixClient, f: File) => {
     if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
-      if (!await (await import('../talk/guard/ui.ts')).okToSend(f)) return;
       const set = secret() ? 'server' : fileWay(), way = set && (set === 'direct' || f.size <= MAX_FILE) ? set : await askWay(f); if (!way) return;
       if (way === 'direct') await sendDirect(c, target(c), f); else await c.sendFile(target(c), f, txnId());
       return;
@@ -128,7 +127,7 @@ export function roomPage(id: string): Page {
     void withBusy(clip, async () => {
       let n = 0;
       const { okToSend } = await import('../talk/guard/ui.ts');
-      try { for (; n < list.length; n++) { sending.hidden = false; sending.textContent = tr(`보내는 중 ${n + 1}/${list.length}`); if (await okToSend(list[n]!)) await sendOne(c, list[n]!); } } // 보내기 전에도 검사: 속인 파일은 막고 위험한 점은 알린다
+      try { for (; n < list.length; n++) { sending.hidden = false; sending.textContent = tr(`보내는 중 ${n + 1}/${list.length}`); if (await okToSend(list[n]!, c.session.userId)) await sendOne(c, list[n]!); } } // 보내기 전에도 검사: 속인 파일은 막고 위험한 점은 알린다
       catch (e) { toast(n ? tr(`${n}개를 보낸 뒤 멈췄어요.`) : message(e), 'err'); }
       finally { sending.hidden = true; }
     });
@@ -234,7 +233,7 @@ export function roomPage(id: string): Page {
     const b = actBtn('', '', async () => {
       const g = await import('../talk/guard/ui.ts'); await g.saveChecked(c, await c.media(m.file!.mxc), m.body, m.sender);
     });
-    b.className = 'talk-file'; b.append(h('b', {}, raw(m.body)), h('small', {}, m.file!.size ? `${fileSize(m.file!.size)} · 내려받기` : '내려받기'));
+    b.className = 'talk-file'; b.append(h('b', {}, raw(m.body)), h('small', {}, m.file!.size ? `${fileSize(m.file!.size)} · 내려받기` : '내려받기')); void import('../talk/guard/ui.ts').then((g) => { const x = g.runNote(m.body); if (x) b.append(x); });
     return b;
   };
 

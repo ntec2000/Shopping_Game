@@ -13,6 +13,7 @@ import { fileWay, setFileWay } from '../talk/share-ui.ts';
 import { checkLink } from '../talk/guard/link.ts';
 import { scanFile } from '../talk/guard/scan.ts';
 import { reportView, riskyOk, setRiskyOk } from '../talk/guard/ui.ts';
+import { clearFiles, readFiles } from '../talk/guard/log.ts';
 import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
 import { askNicks, idField, myId, nickOf } from '../talk/nick.ts';
 import { social } from '../ui/access-gate.ts';
@@ -81,9 +82,10 @@ export function securityPage(): Page {
     };
     const out = h('div', { role: 'status' }), file = h('input', { type: 'file', hidden: true }), url = h('input', { class: 'inp', type: 'url', 'aria-label': '검사할 주소', placeholder: 'https://' });
     file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (!f) return; out.textContent = tr('검사하고 있어요'); void scanFile(f, f.name).then((r) => set(out, reportView(r, f.name)), () => { out.textContent = tr('이 파일은 읽을 수 없어요.'); }); };
-    draw(); void load();
+    const logs = h('section', { class: 'sheet' }), drawLogs = () => { const list = readFiles(c.session.userId); set(logs, h('h2', {}, '파일 검사 기록'), h('p', { class: 'muted' }, '주고받은 파일을 검사한 결과예요. 이 기기에만 100개까지 남아요.'), list.length ? h('details', {}, h('summary', {}, tr('{0}개 보기').replace('{0}', String(list.length))), h('ul', { class: 'gd-devices' }, ...list.map((x) => h('li', {}, h('b', {}, raw(x.name)), h('small', {}, tr(x.way === 'in' ? '받음' : '보냄'), ' · ', tr(x.level === 'block' ? '막음' : x.level === 'warn' ? x.done ? '확인하고 진행' : '하지 않음' : '찾은 위험 없음'), ' · ', raw(time(x.at))))))) : h('p', {}, '아직 기록이 없어요.'), list.length ? actBtn('기록 지우기', 'btn--ghost', async () => { clearFiles(c.session.userId); drawLogs(); }) : null); };
+    draw(); drawLogs(); void load();
     return h('div', { class: 'gd-page' }, h('section', { class: 'sheet gd-top' }, h('h2', {}, '보안 점검'), score, list), h('section', { class: 'sheet' }, h('h2', {}, '파일과 주소 검사'), h('p', { class: 'muted' }, '파일은 이 기기 안에서만 검사해요. 어디로도 보내지 않아요.'), file, actBtn('파일 검사하기', 'btn--block', async () => file.click()), h('div', { class: 'gd-url' }, url, actBtn('주소 검사', 'btn--ghost', async () => { const v = url.value.trim(); if (!v) return; const r = checkLink(/^[a-z]+:/i.test(v) ? v : `https://${v}`); set(out, h('div', { class: `gd-report is-${r.level}` }, h('b', {}, r.level === 'block' ? '위험해요' : r.level === 'warn' ? '조심하세요' : '위험한 점을 찾지 못했어요'), h('p', { class: 'gd-host' }, raw(r.host)), h('ul', {}, ...r.why.map((x) => h('li', {}, x))))); })), out),
-      h('section', { class: 'sheet' }, devices, pk, h('h3', {}, '무엇이 보호되나요'), h('ul', {}, h('li', {}, '통화와 기기끼리 바로 보내는 파일은 두 기기만 열 수 있는 암호로 보호돼요.'), h('li', {}, '비밀 대화의 글, 사진, 파일은 참여한 사람의 기기에서만 열려요. 서버도 볼 수 없어요. 새 대화에서 비밀 대화를 고르면 돼요.'), h('li', {}, '보통 대화는 서버까지 가는 길이 암호로 보호돼요.'), h('li', {}, '까까바톡은 대화로 비밀번호나 인증 번호를 묻지 않아요.')), actBtn('비밀 대화 열쇠 보관', 'btn--ghost btn--block', async () => void (await import('../talk/secret-ui.ts')).openKeybox(c))));
+      logs, h('section', { class: 'sheet' }, devices, pk, h('h3', {}, '무엇이 보호되나요'), h('ul', {}, h('li', {}, '통화와 기기끼리 바로 보내는 파일은 두 기기만 열 수 있는 암호로 보호돼요.'), h('li', {}, '비밀 대화의 글, 사진, 파일은 참여한 사람의 기기에서만 열려요. 서버도 볼 수 없어요. 새 대화에서 비밀 대화를 고르면 돼요.'), h('li', {}, '보통 대화는 서버까지 가는 길이 암호로 보호돼요.'), h('li', {}, '까까바톡은 대화로 비밀번호나 인증 번호를 묻지 않아요.')), actBtn('비밀 대화 열쇠 보관', 'btn--ghost btn--block', async () => void (await import('../talk/secret-ui.ts')).openKeybox(c))));
   };
   return talkPage('보안 점검', (c) => [box ??= build(c)]);
 }
