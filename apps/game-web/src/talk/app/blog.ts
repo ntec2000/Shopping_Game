@@ -159,6 +159,23 @@ export const quoteNote = (text: string, post: { roomId: string; eventId: string;
 };
 
 /* ── 퍼 오기 (Tumblr 리블로그): 원글 링크 + 한 줄. 원글이 지워지면 "원글이 지워졌어요". 비밀·회원 전용 글은 못 퍼 옴 ── */
+/** 리포스트 표시(공감 이벤트의 키). 반응 수에는 세지 않는다 */
+export const REPOST = 'repost';
+export interface RepostRef { roomId: string; eventId: string }
+/** 이 글이 리포스트면 원글의 자리 */
+export function repostOf(e: TEvent): RepostRef | undefined {
+  const r = (e.content[ARTICLE] as { repost?: { roomId?: unknown; eventId?: unknown } } | undefined)?.repost;
+  return typeof r?.roomId === 'string' && /^![^\s/#?]{1,400}$/.test(r.roomId) && typeof r.eventId === 'string' && /^\$[^\s/#?]{1,511}$/.test(r.eventId) ? { roomId: r.roomId, eventId: r.eventId } : undefined;
+}
+/** 원글의 자리와 내 한마디만 담는다. 원글 내용은 넣지 않는다(본문의 ↪ 줄은 옛 앱에서 보이는 안내) */
+export const repostPost = (note: string, ref: RepostRef, title: string) => { const b = clean(note, 500); return { msgtype: 'm.text', body: `${b ? `${b}\n\n` : ''}↪ ${clean(title, 60) || '리포스트'}`, [ARTICLE]: { kind: 'free', title: '', repost: { roomId: ref.roomId, eventId: ref.eventId, note: b } } }; };
+/** 리포스트에 붙인 내 한마디 */
+export const repostNote = (body: string) => body.replace(/(?:^|\n\n)↪ [^\n]*$/, '').trim();
+/** 옮겨 보여도 되는 글인지. 스토리의 membersOnly는 '까까바톡 회원에게'라는 뜻이라 회원끼리의 리포스트는 막지 않는다 */
+export function canShare(e: TEvent, story: boolean) {
+  const a = e.content[ARTICLE] as { membersOnly?: boolean; anonymous?: boolean } | undefined;
+  return !e.redacted && !a?.anonymous && (story || !a?.membersOnly) && e.content['com.kkakkabatalk.no_forward'] !== true;
+}
 export function canRepost(e: TEvent) {
   const a = e.content[ARTICLE] as { membersOnly?: boolean; anonymous?: boolean } | undefined;
   return !e.redacted && !a?.membersOnly && !a?.anonymous && e.content['com.kkakkabatalk.no_forward'] !== true;

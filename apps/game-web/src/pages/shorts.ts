@@ -11,8 +11,10 @@ import { bodyOf, type TEvent } from '../talk/kit/event.ts';
 import { FILES, type ClubFile } from '../talk/app/club3.ts';
 import { shortPost, STORY } from '../talk/kit/feed.ts';
 import { ARTICLE } from '../talk/app/blog.ts';
-import { feels, FEELS } from './post-count.ts';
-import { feel, nameOf, writeComment } from './post-card.ts';
+import { feels } from './post-count.ts';
+import { feel, nameOf } from './post-card.ts';
+import { openComments, openRepost, reposts, sendTo, shareable } from './post-bar.ts';
+import { relOf } from '../talk/kit/event.ts';
 import { filesOf } from './post-tools.ts';
 import { action, events, field, href, link, needOf, ownerOf, power, record, safeText } from './club.ts';
 
@@ -47,9 +49,9 @@ export function shortsPage() {
   } }, { root: box, threshold: .6 });
   const one = (c: MatrixClient, x: Clip) => {
     const v = h('video', { loop: true, playsinline: true, 'aria-label': `${nameOf(x.r, x.e.sender)}님의 영상` }); v.muted = true; v.onclick = () => { if (quiet) { quiet = false; for (const y of urls.keys()) y.muted = false; } else if (v.paused) void v.play(); else v.pause(); }; from.set(v, x.f);
-    const like = h('button', { type: 'button', onclick: () => void (async () => { const f = feels(events(x.r), x.e.event_id, c.session.userId); if (!f.mine && !prefersReducedMotion()) burst(like, 10); await feel(c, x.r, x.e.event_id, FEELS[0]![0], f.mine); })().catch(() => toast('다시 눌러 주세요.', 'err')) });
+    const like = h('button', { type: 'button', onclick: () => void (async () => { const f = feels(events(x.r), x.e.event_id, c.session.userId); if (!f.mine && !prefersReducedMotion()) burst(like, 10); await feel(c, x.r, x.e.event_id, f.mine ? relOf(f.mine).key! : '❤️', f.mine); })().catch(() => toast('다시 눌러 주세요.', 'err')) });
     foot.set(x.e.event_id, () => { const f = feels(events(x.r), x.e.event_id, c.session.userId); like.setAttribute('aria-pressed', String(!!f.mine)); like.setAttribute('aria-label', tr(`좋아요 ${f.total}`)); like.replaceChildren(h('span', { 'aria-hidden': 'true' }, '♥'), String(f.total)); });
-    const el = h('article', { class: 'sh-one' }, v, h('div', { class: 'sh-say' }, h('b', {}, raw(nameOf(x.r, x.e.sender))), h('p', {}, raw(bodyOf(x.e)))), h('div', { class: 'sh-side' }, like, h('button', { type: 'button', onclick: () => writeComment(c, x.r, x.e.event_id) }, '댓글'), h('a', { href: kindOf(x.r) === 'story' ? href('story', x.r.id) : href('board', x.r.id, x.e.event_id) }, '글 보기')));
+    const el = h('article', { class: 'sh-one' }, v, h('div', { class: 'sh-say' }, h('b', {}, raw(nameOf(x.r, x.e.sender))), h('p', {}, raw(bodyOf(x.e)))), h('div', { class: 'sh-side' }, like, h('button', { type: 'button', onclick: () => openComments(c, x.r, x.e.event_id) }, '댓글'), ...(shareable(x.r, x.e) ? [...(x.e.sender === c.session.userId && kindOf(x.r) === 'story' ? [] : [h('button', { type: 'button', onclick: () => void openRepost(c, x.r, x.e).catch(() => toast('다시 시도해 주세요.', 'err')) }, reposts(events(x.r), x.e.event_id, c.session.userId).mine ? '리포스트 취소' : '리포스트')]), h('button', { type: 'button', onclick: () => void sendTo(c, x.r, x.e).catch(() => toast('다시 시도해 주세요.', 'err')) }, '보내기')] : []), h('a', { href: kindOf(x.r) === 'story' ? href('story', x.r.id) : href('board', x.r.id, x.e.event_id) }, '글 보기')));
     eye.observe(v); return el;
   };
   const page = talkPage('짧은 영상', (c) => {

@@ -12,18 +12,19 @@ import { can } from '../talk/kit/groups.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { relOf, bodyOf, type TEvent } from '../talk/kit/event.ts';
 import { votes, sortHot, withTags, byTag, neighborFeed, TAGS, UP, CHANNEL, GUIDES, guideSet } from '../talk/app/community2.ts';
-import { ARTICLE, BOARD, HIGHLIGHT, highlight, topHighlight, POST_KINDS, article, boardRule, levelOf, canDo, readingMinutes, claps, clapContent, CLAP, canRepost, quoteNote, reviewLink, type PostKind } from '../talk/app/blog.ts';
+import { ARTICLE, BOARD, HIGHLIGHT, highlight, topHighlight, POST_KINDS, article, boardRule, levelOf, canDo, readingMinutes, claps, clapContent, CLAP, reviewLink, type PostKind } from '../talk/app/blog.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { postCard, boardCard, commentsOf, who, nameOf } from './post-card.ts';
 import { ANSWER, answerOf } from './post-count.ts';
 import { shopNameOf } from '../talk/shop-list.ts';
 import { fileInput, toolPicker, uploadFiles } from './post-tools.ts';
+import { clipSlot } from './post-clip.ts';
 import { activeNotices, canNudge, FILES, NOTICE, NOTICE_OFF, NUDGE, readNotice, SEEN, seenBy, TOOL } from '../talk/app/club3.ts';
 import { flairOf } from './club-home.ts';
 import { photoUrls, richEditor, RICH, styled } from '../ui/rich.ts';
 import { PAPER, paperPick } from './post-card.ts';
 import { inlinePhotos } from './inline-photo.ts';
-import { record, str, strings, href, link, field, action, dialog, writer, confirmAction, power, events, safeText, inviteButton, clubGate, ownerOf } from './club.ts';
+import { record, str, strings, href, link, field, action, dialog, writer, confirmAction, power, events, safeText, inviteButton, clubGate } from './club.ts';
 
 const names: Record<PostKind, string> = { free: '자유 글', question: '질문', review: '후기', photo: '사진', notice: '공지', info: '정보' };
 function level(r: Room, me: string) {
@@ -43,7 +44,7 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   const where = h('select', { 'aria-label': '올릴 게시판' }, ...boards.map((x) => h('option', { value: x.id }, own(str(x.title, 60))))); where.value = boards[0]!.id;
   const tool = toolPicker(c), files = fileInput(), later = h('input', { type: 'datetime-local', 'aria-label': '예약 발행 시각 (선택, 24시간 안)' });
   const top = boards.reduce((a, b) => power(b, me) > power(a, me) ? b : a), r0 = boards[0]!;
-  const title = field('제목', 80), pics = inlinePhotos(c, () => ed), canPhoto = canDo(level(r0, me).lv, 'photo') || power(r0, me) >= 50, ed = richEditor({ label: '내용', media: { ...(canPhoto ? pics.media : {}), file: () => { extra.open = true; files.click(); }, review: () => { if ([...kind.options].some((o) => o.value === 'review')) { kind.value = 'review'; kind.dispatchEvent(new Event('change')); } extra.open = true; store.focus(); } } }), tag = field('꼬리표 (쉼표로 구분)', 100), store = field('후기에 연결할 매장 아이디 (선택)', 40);
+  const title = field('제목', 80), pics = inlinePhotos(c, () => ed), clip = clipSlot(c), canPhoto = canDo(level(r0, me).lv, 'photo') || power(r0, me) >= 50, ed = richEditor({ label: '내용', media: { ...(canPhoto ? { ...pics.media, video: clip.pick } : {}), file: () => { extra.open = true; files.click(); }, review: () => { if ([...kind.options].some((o) => o.value === 'review')) { kind.value = 'review'; kind.dispatchEvent(new Event('change')); } extra.open = true; store.focus(); } } }), tag = field('꼬리표 (쉼표로 구분)', 100), store = field('후기에 연결할 매장 아이디 (선택)', 40);
   const rating = h('select', { 'aria-label': '후기 별점' }, ...[5, 4, 3, 2, 1].map((n) => h('option', { value: n }, `${n}점`)));
   const kind = h('select', { 'aria-label': '글 종류' }, ...rule(r0).kinds.filter((k) => k !== 'notice' || power(top, me) >= 50).map((k) => h('option', { value: k }, names[k])));
   const extra = h('details', { class: 'pc-more' }, h('summary', {}, '파일, 꼬리표, 후기, 예약'), h('label', {}, '파일', files), tag, store, rating,  h('p', {}, '매장 연결은 후기에서만 가능해요. 실제 서버의 내 방문 도장을 확인하며, 글 내용은 쇼핑 서버로 보내지 않아요.'), ...(canLater ? [later] : []));
@@ -59,11 +60,11 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   call.addEventListener('change', () => { noticeBox.hidden = !call.checked; });
   const guest = kindOf(r0) === 'guestbook', paper = paperPick(ed.area);
   const stamps = guest ? h('div', { class: 'cm-emo', role: 'group', 'aria-label': '도장' }, ...['🌸', '⭐', '💌', '🍀', '🎈', '🐾', '☕', '🌈'].map((x) => h('button', { type: 'button', onclick: () => { ed.area.focus(); document.execCommand('insertText', false, x); } }, x))) : null;
-  writer(guest ? '흔적 남기기' : '글 쓰기', [...(boards.length > 1 ? [where] : []), ...(guest ? [] : [kind]), title, ed.el, ...(guest ? [stamps!] : []), paper.el, tagRow, ...(canPhoto ? [pics.input] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra], ed.bar, async () => {
+  writer(guest ? '흔적 남기기' : '글 쓰기', [...(boards.length > 1 ? [where] : []), ...(guest ? [] : [kind]), title, ed.el, ...(guest ? [stamps!] : []), paper.el, tagRow, ...(canPhoto ? [clip.el, pics.input] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra], ed.bar, async () => {
     const r = c.rooms.get(boards.length > 1 ? where.value : r0.id); if (!r) throw new KitError('invalid', '게시판을 찾을 수 없어요.');
     const lv = level(r, me), extraTool = tool.read(), at = later.value ? Date.parse(later.value) : 0;
     if (r.encrypted || r.invite) throw new KitError('invalid', '이 방에는 글을 쓸 수 없어요.');
-    const t = safeText(r, c.session.userId, title.value), first = ed.read(), b = safeText(r, c.session.userId, ed.text()) || (photoUrls(first).length ? tr('사진') : '');
+    const t = safeText(r, c.session.userId, title.value), first = ed.read(), b = safeText(r, c.session.userId, ed.text()) || (photoUrls(first).length ? tr('사진') : clip.has() ? tr('영상') : '');
     const tags = [...picked, ...tag.value.split(',')].map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 5);
     let review: { storeId: string; rating: number } | undefined;
     if (store.value.trim()) {
@@ -78,7 +79,7 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
     const input = { kind: kind.value as PostKind, title: t, body: b, tags, membersOnly: true, review };
     // 사진 업로드 전에 글 권한과 필수 내용을 확인한다.
     article({ ...rule(r), needPhoto: [] }, input, lv.lv, power(r, c.session.userId));
-    const { rich, urls } = await pics.send(r, first), docs = await uploadFiles(c, files);
+    const { rich, urls } = await pics.send(r, first), docs = [...await clip.send(), ...await uploadFiles(c, files)];
     const content = article(rule(r), { ...input, photos: urls }, lv.lv, power(r, c.session.userId));
     safeText(r, c.session.userId, content.body);
     const full = { ...withTags({ ...postContent(t, b), ...content }, tags, tags), ...(extraTool ? { [TOOL]: extraTool } : {}), ...(docs.length ? { [FILES]: docs } : {}), ...(styled(rich) ? { [RICH]: maskRich(rich) } : {}), ...(guest || paper.value() !== 'plain' ? { [PAPER]: paper.value() } : {}),
@@ -97,15 +98,6 @@ function postMenu(c: MatrixClient, r: Room, e: TEvent, title: string) {
     add('문장에 형광펜 긋기', async () => {
       const text = boardCard(e).text, parts = text.match(/[^.!?\n]+[.!?]*/g)?.map((x) => x.trim()).filter((x) => x.length > 3).slice(0, 40) ?? [];
       const sheet = openModal(h('div', { class: 'sheet pc-lines' }, h('h2', {}, '마음에 든 문장을 골라 주세요'), ...parts.map((x) => h('button', { type: 'button', onclick: () => { void (async () => { const at = text.indexOf(x); await c.event(id, HIGHLIGHT, highlight(e.event_id, text, at, Math.min(at + x.length, at + 500), true), txnId()); sheet.close(); })().catch(() => toast('저장하지 못했어요.', 'err')); } }, own(x)))), { label: '형광펜' });
-    });
-    if (stateOf(r, 'm.room.join_rules').join_rule === 'public' && canRepost(e)) add('내 스토리에 인용', async () => {
-      const mine = [...c.rooms.values()].find((x) => !x.invite && !x.encrypted && kindOf(x) === 'story' && ownerOf(x) === me);
-      if (!mine) throw new KitError('required', '스토리 화면에서 내 스토리를 먼저 만들어 주세요.');
-      const note = field('덧붙일 말', 500);
-      dialog('인용하기', [note], async () => {
-        const fresh = events(r).find((x) => x.event_id === e.event_id); if (!fresh || !canRepost(fresh)) throw new KitError('noForward', '퍼 올 수 없는 글이에요.');
-        await c.event(mine.id, 'm.room.message', { ...quoteNote(safeText(mine, me, note.value), { roomId: id, eventId: e.event_id, title }), 'com.kkakkabatalk.story': { short: true } }, txnId());
-      });
     });
     if (can('pin', power(r, me), 0, Number(stateOf(r, 'm.room.power_levels').state_default) || 50)) {
       const on = noticesOf(r, events(r)).includes(e.event_id);

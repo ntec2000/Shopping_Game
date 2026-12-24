@@ -1,11 +1,11 @@
 /** 내 계정 화면의 선택(내 스토리 방의 상태)과 저장한 글(내 계정 자료) */
 export const OPTS = 'com.kkakkabatalk.story_opts', SAVED = 'com.kkakkabatalk.saved', SAVED_MAX = 300;
 const rec = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-export interface Opts { hideLikes: boolean; phone: string; mail: string }
+export interface Opts { hideLikes: boolean; /** 내 글 리포스트와 보내기를 막는다 */ noRepost: boolean; phone: string; mail: string }
 export const cleanPhone = (v: string) => { const n = v.replace(/[^\d+]/g, ''); return /^\+?\d{8,15}$/.test(n) ? n : ''; };
 export const cleanMail = (v: string) => { const m = v.trim(); return m.length <= 100 && /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(m) ? m : ''; };
 export function readOpts(v: unknown): Opts {
-  const o = rec(v); return { hideLikes: o.hideLikes === true, phone: typeof o.phone === 'string' ? cleanPhone(o.phone) : '', mail: typeof o.mail === 'string' ? cleanMail(o.mail) : '' };
+  const o = rec(v); return { hideLikes: o.hideLikes === true, noRepost: o.noRepost === true, phone: typeof o.phone === 'string' ? cleanPhone(o.phone) : '', mail: typeof o.mail === 'string' ? cleanMail(o.mail) : '' };
 }
 export interface Saved { r: string; e: string }
 export const readSaved = (v: unknown): Saved[] => (Array.isArray(rec(v).list) ? rec(v).list as unknown[] : []).map(rec).filter((x) => typeof x.r === 'string' && /^![^\s]{1,400}$/.test(x.r) && typeof x.e === 'string' && /^\$[^\s]{1,511}$/.test(x.e)).map((x) => ({ r: x.r as string, e: x.e as string })).slice(0, SAVED_MAX);

@@ -115,13 +115,13 @@ export async function editAccount(c: MatrixClient, r: Room) {
   const name = field('이름', 30), intro = field('소개 (2,000자)', INTRO_MAX, true), kind = field('분야 (예: 요리, 여행)', 20), phone = field('문의 전화', 20), mail = field('문의 이메일', 100);
   name.value = p.name; intro.value = cv.intro; intro.rows = 3; kind.value = cv.field; phone.value = op.phone; mail.value = op.mail; phone.type = 'tel'; mail.type = 'email';
   const links = Array.from({ length: Math.min(5, x.links.length + 1) }, (_, i) => { const label = field('링크 이름', 20), url = field('링크 주소', 300); label.value = x.links[i]?.label ?? ''; url.value = x.links[i]?.url ?? ''; url.type = 'url'; return { label, url }; });
-  const show = flip('연락처 보이기', '켜면 까까바톡 회원 누구나 전화와 이메일 단추를 볼 수 있어요.', !!(op.phone || op.mail)), hide = flip('좋아요 수 숨기기', '앱 화면에서 내 글의 좋아요 수를 보여 주지 않아요.', op.hideLikes), box = h('div', { class: 'ac-two' }, phone, mail);
+  const show = flip('연락처 보이기', '켜면 까까바톡 회원 누구나 전화와 이메일 단추를 볼 수 있어요.', !!(op.phone || op.mail)), hide = flip('좋아요 수 숨기기', '앱 화면에서 내 글의 좋아요 수를 보여 주지 않아요.', op.hideLikes), keep = flip('내 글 리포스트 막기', '켜면 다른 회원이 내 글을 자기 스토리에 리포스트하거나 메시지로 보낼 수 없어요.', op.noRepost), box = h('div', { class: 'ac-two' }, phone, mail);
   const sync = () => { box.hidden = !show.el.checked; }; show.el.addEventListener('change', sync); sync();
   const later = (run: () => unknown) => () => { document.querySelector<HTMLButtonElement>('.mdl:not(.is-out) .mdl__x')?.click(); void run(); };
   dialog('프로필 편집', [
     h('div', { class: 'ac-pair' }, h('button', { type: 'button', onclick: later(async () => (await import('../talk/profile-home.ts')).editHome(c)) }, avatar(p.name, p.avatar, c.session.userId), '사진 바꾸기'), h('button', { type: 'button', onclick: later(async () => (await import('../talk/profile-home.ts')).openAvatar(c)) }, h('span', { class: 'ac-pair__ic' }, icUser()), '아바타 만들기')),
     lab('이름', name), lab('소개', intro), lab('분야', kind), h('div', { class: 'pc-pills', role: 'group', 'aria-label': '분야 고르기' }, ...KINDS.map((t) => h('button', { type: 'button', onclick: () => { kind.value = tr(t); } }, t))),
-    h('div', { class: 'ac-linkset', role: 'group', 'aria-label': '내 링크' }, h('b', {}, '내 링크'), ...links.map((l) => h('div', { class: 'ac-two' }, l.label, l.url))), show.row, box, hide.row], async () => {
+    h('div', { class: 'ac-linkset', role: 'group', 'aria-label': '내 링크' }, h('b', {}, '내 링크'), ...links.map((l) => h('div', { class: 'ac-two' }, l.label, l.url))), show.row, box, hide.row, keep.row], async () => {
     const n = name.value.trim(); if (!n) throw new KitError('required', '이름을 적어 주세요.');
     const tel = show.el.checked ? cleanPhone(phone.value) : '', post = show.el.checked ? cleanMail(mail.value) : '';
     if (show.el.checked && (phone.value.trim() && !tel || mail.value.trim() && !post)) throw new KitError('invalid', '전화번호나 이메일 모양을 확인해 주세요.');
@@ -129,7 +129,7 @@ export async function editAccount(c: MatrixClient, r: Room) {
     if (n !== p.name) await c.setName(n);
     await savePublicProfile(c, { links: list, status: x.status ?? (p.status ? { text: p.status } : undefined), birthday: x.birthday, showcase: x.showcase.map((y) => ({ id: y.id, lv: Number(y.value) })) });
     await c.setState(r.id, COVER, { ...cv, intro: intro.value.trim().slice(0, INTRO_MAX), field: kind.value.trim().slice(0, 20) });
-    await put(c, r.id, OPTS, { hideLikes: hide.el.checked, ...(tel && { phone: tel }), ...(post && { mail: post }) });
+    await put(c, r.id, OPTS, { hideLikes: hide.el.checked, noRepost: keep.el.checked, ...(tel && { phone: tel }), ...(post && { mail: post }) });
     await syncCard(c, r, kind.value.trim().slice(0, 20));
     asked.delete(c.session.userId); toast('프로필을 저장했어요');
   }, '저장');

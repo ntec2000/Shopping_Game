@@ -62,7 +62,7 @@ export function feed(rooms: readonly { roomId: string; owner: string; events: re
       const rel = relOf(e), it = !e.redacted && rel.event_id ? items.get(rel.event_id) : undefined;
       if (!it) continue;
       if (rel.rel_type === 'm.thread') it.replies++;
-      if (e.type === 'm.reaction' && !liked.has(`${it.id}|${e.sender}`)) { liked.add(`${it.id}|${e.sender}`); it.likes++; }
+      if (e.type === 'm.reaction' && rel.key !== 'repost' && !liked.has(`${it.id}|${e.sender}`)) { liked.add(`${it.id}|${e.sender}`); it.likes++; }
     }
     out.push(...items.values());
   }
