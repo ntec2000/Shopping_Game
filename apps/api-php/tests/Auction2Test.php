@@ -38,7 +38,7 @@ $check($win('sealed', [$bid(1, 'a', 900, 200), $bid(2, 'b', 900, 100)])['member'
 $check($win('sealed', [$bid(1, 'a', 900), $bid(2, 'a', 800), $bid(3, 'b', 500)])['price'] === 500, '계정 합침 뒤 자기 금액은 두 번째 금액에서 제외');
 $check($win('unique', [$bid(1, 'a', 10), $bid(2, 'b', 10), $bid(3, 'c', 20)]) === ['member' => 'c', 'price' => 20], '겹친 최저가 제외');
 $check($win('unique', [$bid(1, 'a', 10), $bid(2, 'b', 10)]) === null, '유일가 없음');
-foreach (Auction2::MODES as $mode) {
+foreach (Auction2::CLASSIC as $mode) {
     $check($win($mode, [$bid(1, 'a', 100, 999), $bid(2, 'b', 1000, 1000)])['member'] === 'a', '마감 직전 포함, 정각 제외');
     $check($win($mode, [$bid(1, 'a', 100, 1001)]) === null, '마감 후 제외');
     foreach ([null, true, false, '100', 100.0, [], -100, 0, 101, PHP_INT_MAX] as $v) $error(fn () => Auction2::amount($mode, $v, 100, []), 'BAD_AMOUNT');
@@ -52,6 +52,19 @@ $error(fn () => Auction2::amount('candy', 200, 100, [], 200), 'BAD_AMOUNT');
 $check(Auction2::amount('candy', 300, 100, [], 200) === 300, '깜짝 마감 한 단계 올림');
 $check(Auction2::amount('sealed', Auction2::MAX_AMOUNT, 100, []) === Auction2::MAX_AMOUNT, 'JS 정수 안전 상한');
 $error(fn () => Auction2::amount('bad', 100, 100, []), 'BAD_AMOUNT');
+$check(Auction2::amount('reverse', 10000, 10000, []) === 10000 && Auction2::amount('reverse', 9500, 10000, []) === 9500 && Auction2::amount('reverse', 9000, 10000, [], 9500) === 9000, '역경매: 시작 금액의 5%까지 내림');
+foreach ([[10100, null], [9400, null], [9500, 9500], [8900, 9500], [9450, 9500], ['9400', 9500], [0, 100]] as [$v, $t]) $error(fn () => Auction2::amount('reverse', $v, 10000, [], $t), $t === 100 ? 'BID_FLOOR' : 'BAD_AMOUNT');
+$check($win('reverse', [$bid(1, 'a', 900), $bid(2, 'b', 800), $bid(3, 'a', 700, 1000)]) === ['member' => 'b', 'price' => 800], '역경매: 마감 전 가장 낮은 값');
+$h = fn ($bids, $now) => Auction2::hold($bids, 1000, 0, $now); $st = Auction2::STAGE_MS;
+$check($h([], -1)['done'] === false && $h([], 0)['winner'] === null && $h([], 0)['done'], '버티기: 아무도 없으면 낙찰자 없음');
+$check($h([$bid(1, 'a', 1000)], 0)['winner'] === ['member' => 'a', 'price' => 1000], '버티기: 혼자면 시작 금액');
+$two = [$bid(1, 'a', 1000), $bid(2, 'b', 1000)];
+$check($h($two, $st - 1)['done'] === false && count($h($two, 1)['alive']) === 2 && $h($two, 1)['price'] === 1100, '버티기: 1단계 진행');
+$check($h($two, $st)['winner'] === ['member' => 'a', 'price' => 1000], '버티기: 모두 놓치면 앞 단계를 먼저 누른 사람');
+$check($h([...$two, $bid(3, 'b', 1100)], $st)['winner'] === ['member' => 'b', 'price' => 1100], '버티기: 한 명만 남으면 바로 끝');
+$check($h([...$two, $bid(3, 'c', 1100), $bid(4, 'b', 1100), $bid(5, 'a', 1100)], $st + 1)['alive'] === ['b' => 'b', 'a' => 'a'], '버티기: 모이기 때 없던 사람은 끼지 못함');
+$all = $two; $n = 3; for ($i = 1; $i <= Auction2::STAGES; $i++) foreach (['b', 'a'] as $w) $all[] = $bid($n++, $w, 1000 + 100 * $i);
+$check($h($all, $st * Auction2::STAGES)['winner'] === ['member' => 'b', 'price' => 2200] && !$h($all, $st * Auction2::STAGES - 1)['done'], '버티기: 끝까지 남으면 마지막 단계를 먼저 누른 사람');
 $nonce = str_repeat('ab', 32); $id = str_repeat('a', 32); $end = 1800000000123;
 $check(Auction2::commitment($id, $end, $nonce) === hash('sha256', "$id:$end:$nonce"), '공개 원문 형식');
 $check(Auction2::commitment($id, $end, $nonce) === '5198a93addcb3d3f57f4a2701eb6b8d07f822e70457ab852ecb5c8334d2af020', '화면과 같은 공개 약속 시험값');
@@ -128,7 +141,9 @@ try {
     // 0031은 두 번 실행해도 슬롯/자료를 보존한다.
     $sql = file_get_contents(__DIR__ . '/../../../db/mariadb/0031_auction2.sql');
     $db->pdo->exec($sql); $db->pdo->exec($sql);
-    $check(count($db->all('SELECT mode FROM kg_auction2_slots')) === 3, 'SQL 재실행');
+    $more = file_get_contents(__DIR__ . '/../../../db/mariadb/0081_auction_types.sql');
+    $db->pdo->exec($more); $db->pdo->exec($more);
+    $check(count($db->all('SELECT mode FROM kg_auction2_slots')) === 5, 'SQL 재실행');
     $me = $guest(); $you = $guest(); $old = $guest();
     $generated = $rooms($me)[1]['rooms'][2];
     $hiddenRound = $db->one('SELECT * FROM kg_auction2_rounds WHERE id=?', [$generated['id']]);
@@ -190,6 +205,26 @@ try {
     $past = $out[0][1]['history']['candy'][0];
     $check($past['commitment'] === $commit && Auction2::commitment($past['id'], $past['reveal']['endMs'], $past['reveal']['nonce']) === $commit, '마감 원문 확인');
     $check((int) $db->one('SELECT COUNT(*) n FROM kg_reward_ledger WHERE source_key=?', ["auction2:$c"])['n'] === 1, '동시 정산 보상 한 번');
+
+    // 역경매: 조금씩 내리고 가장 낮은 값이 이긴다. 끝나기 전에는 마감 시각을 알리지 않는다.
+    $q = $newRound('reverse'); $db->run('UPDATE kg_auction2_rounds SET start_price=10000 WHERE id=?', [$q]); $cool();
+    $v = $send($you, $q, 9500)[1];
+    $check($v['top'] === 9500 && $v['drop'] === 500 && $v['leaderMe'] === true && !isset($v['endsAt'], $v['reveal']), '역경매 첫 값');
+    $check($send($you, $q, 9400)[1]['code'] === 'BID_LEADING' && $send($me, $q, 9500)[1]['code'] === 'BAD_AMOUNT' && $send($me, $q, 8900)[1]['code'] === 'BAD_AMOUNT', '역경매 연속·같은 값·너무 큰 폭 거절');
+    $check($send($me, $q, 9000)[1]['top'] === 9000, '역경매 더 낮은 값');
+    $cool(); $finish($you, $q); $row = $db->one('SELECT * FROM kg_auction2_rounds WHERE id=?', [$q]);
+    $check($row['winner_member_id'] === $me['id'] && (int) $row['win_price'] === 9000, '역경매 낙찰');
+
+    // 버티기: 모이기 → 단계마다 누르기 → 한 명 남으면 끝. 시험용으로 모이기 끝 시각과 입찰 시각을 함께 옮긴다.
+    $j = $newRound('japan'); $shift = function (int $ms) use ($db, $j): void { $db->run('UPDATE kg_auction2_rounds SET window_at=? WHERE id=?', [Db::msToDt($db->nowMs() - $ms), $j]); };
+    $check($send($you, $j, 100)[1]['meIn'] === true && $send($me, $j, 100)[1]['alive'] === 2, '버티기 모이기');
+    $check($send($you, $j, 100)[1]['code'] === 'BID_DUPLICATE' && $send($you, $j, 200)[1]['code'] === 'BID_STAGE', '버티기 같은 단계 두 번·앞선 단계 거절');
+    $shift(1000);
+    $check($send($old, $j, 200)[1]['code'] === 'BID_OUT', '버티기 늦게 온 사람 거절');
+    $check($send($me, $j, 200)[1]['pressed'] === true, '버티기 1단계');
+    $shift(Auction2::STAGE_MS + 1000); $check($send($you, $j, 300)[1]['code'] === 'BID_ENDED', '버티기 끝난 뒤 거절');
+    $rooms($you); $row = $db->one('SELECT * FROM kg_auction2_rounds WHERE id=?', [$j]);
+    $check($row['status'] === 'ended' && $row['winner_member_id'] === $me['id'] && (int) $row['win_price'] === 200 && Db::dtToMs($row['ends_at']) === Db::dtToMs($row['window_at']) + Auction2::STAGE_MS, '버티기 낙찰과 끝난 시각');
 
     // 상한으로 일부만 적립돼도 그날 보상 기회는 한 번이다.
     $capApp = new App($db, $auth, new KgCouponClient($db, 3), false, $config(['daily' => ['total' => 12, 'caps' => ['auction' => 7]]]));
