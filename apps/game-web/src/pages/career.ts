@@ -92,7 +92,7 @@ export function findPeople(c: MatrixClient, first = '') {
       const is1 = near.has(x.who), n = is1 ? 0 : mutual(x.who, near, rooms);
       return h('article', {}, h('button', { type: 'button', class: 'cr-who', onclick: async () => { m.close(); (await import('../talk/people.ts')).openPerson(c, x.who, x.name, x.face); } }, avatar(x.name, x.face, x.who), h('span', {}, h('b', {}, raw(x.name), is1 || n ? h('i', {}, is1 ? '1촌' : '2촌') : null), x.v.head ? h('span', {}, raw(x.v.head)) : null, n ? h('small', {}, tr('함께 아는 친구 {0}명').replace('{0}', String(n))) : null)),
         x.field || x.v.skills.length ? h('p', { class: 'cr-tags' }, ...[x.field, ...x.v.skills.slice(0, 6)].filter(Boolean).map((s) => h('span', {}, raw(s)))) : null,
-        h('div', { class: 'cr-do' }, is1 ? null : action('1촌 신청', async () => { (await import('./story.ts')).askSheet(c, x.who, x.name); }, 'btn--sm'), action('신고', async () => (await import('./club-find.ts')).reportClub(c, x.id, x.name, true), 'btn--ghost btn--sm')));
+        h('div', { class: 'cr-do' }, is1 ? null : action('1촌 신청', async () => { (await import('./story.ts')).askSheet(c, x.who, x.name); }, 'btn--sm'), action('신고', async () => (await import('./club-find.ts')).reportClub(c, x.id, x.name, 'person'), 'btn--ghost btn--sm')));
     }));
     if (next) { const more = action('더 보기', async () => { more.remove(); await load(next); }); out.append(more); }
   };

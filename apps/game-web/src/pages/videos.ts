@@ -89,7 +89,7 @@ export function videosPage(first = '', onlyAds = false, open: Tab = 'all'): Page
     io = new IntersectionObserver((xs) => { for (const x of xs) if (x.isIntersecting) start(Number((x.target as HTMLElement).dataset.i)); }, { root: feed, threshold: 0.6 }); for (const r of reels) io.observe(r.root);
   }
   const tab = (k: Tab, t: string) => h('button', { type: 'button', 'data-k': k, onclick: () => { if (kind === k) return; kind = k; build(); } }, t);
-  const tabs = h('div', { class: 'vd-tabs', role: 'group', 'aria-label': '영상 종류' }, tab('all', '추천'), TALK ? tab('friend', '친구') : null, TALK ? tab('club', '커뮤니티') : null, tab('ad', '광고'));
+  const tabs = h('div', { class: 'vd-tabs', role: 'group', 'aria-label': '영상 종류' }, tab('all', '추천'), TALK ? tab('friend', '친구') : null, TALK ? tab('club', '커뮤니티') : null, tab('ad', '광고'), TALK ? h('button', { type: 'button', onclick: () => { location.hash = '#/onair'; } }, '라이브') : null);
   const back = h('button', { type: 'button', class: 'vd-back', 'aria-label': '영상 닫기', onclick: () => closeOrBack() }, icBack());
   const add = TALK ? h('button', { type: 'button', class: 'vd-add', 'aria-label': '영상 올리기', onclick: () => { if (!talk) { location.hash = '#/talk'; return; } const c = talk; reels[now]?.video.pause(); void import('./shorts.ts').then((m) => m.upload(c, (id) => { kind = 'friend'; first = id; clips = []; })); } }, icPlus()) : null;
   const nav = h('div', { class: 'vd-nav' }, h('button', { type: 'button', 'aria-label': '이전 영상', onclick: () => step(-1) }, icUp()), h('button', { type: 'button', 'aria-label': '다음 영상', onclick: () => step(1) }, icDown()));

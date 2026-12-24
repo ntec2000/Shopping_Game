@@ -114,6 +114,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/theme') return [route, lazy('테마와 색', () => import('./pages/theme.ts').then((x) => x.themePage()))];
     if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
+    if (TALK && route === '#/onair') return [route, lazy('라이브', () => import('./pages/onair.ts').then((x) => x.onairPage(new URLSearchParams(query).get('room') ?? '')))];
     if (TALK && route === '#/notices') return [route, lazy('소식', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];
     if (route === '#/guide') { void import('./ui/guide.ts').then((x) => x.openAllGuides()); history.replaceState(null, '', '#/me'); return resolve('#/me'); }
     if (TALK && route === '#/help') return [route, lazy('도움 요청', () => import('./pages/help.ts').then((x) => x.helpPage()))];
