@@ -5,20 +5,24 @@ import { maskRich } from '../talk/app/safety.ts';
 import { h, locale, set, toast, tr, raw as own } from '../ui/dom.ts';
 import { storyGrid } from './story-grid.ts';
 import { openModal } from '../ui/modal.ts';
-import { talkPage, txnId, time } from '../talk/session.ts';
+import { paint, talkPage, txnId, time } from '../talk/session.ts';
 import { kindOf, stateOf, statesOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { board, postContent, commentContent, POST } from '../talk/kit/community.ts';
 import { can } from '../talk/kit/groups.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { relOf, bodyOf, type TEvent } from '../talk/kit/event.ts';
-import { votes, sortHot, withTags, byTag, neighborFeed, TAGS, UP, CHANNEL, GUIDES, guideSet } from '../talk/app/community2.ts';
-import { ARTICLE, BOARD, HIGHLIGHT, highlight, topHighlight, POST_KINDS, article, boardRule, levelOf, canDo, readingMinutes, claps, clapContent, CLAP, reviewLink, type PostKind } from '../talk/app/blog.ts';
+import { votes, sortHot, withTags, byTag, neighborFeed, TAGS, CHANNEL, GUIDES, guideSet } from '../talk/app/community2.ts';
+import { ARTICLE, BOARD, HIGHLIGHT, highlight, topHighlight, POST_KINDS, article, boardRule, levelOf, canDo, readingMinutes, reviewLink, type PostKind } from '../talk/app/blog.ts';
 import { openReport } from '../talk/room-tools.ts';
-import { postCard, boardCard, commentsOf, who, nameOf } from './post-card.ts';
+import { postCard, boardCard, commentBody, COMMENT_PHOTO, commentsOf, photoGrid, REPLY_TO, who, nameOf } from './post-card.ts';
 import { ANSWER, answerOf } from './post-count.ts';
 import { shopNameOf } from '../talk/shop-list.ts';
 import { fileInput, toolPicker, uploadFiles } from './post-tools.ts';
 import { clipSlot } from './post-clip.ts';
+import { forum, likePoint, topicsOf, voteButtons } from './forum.ts';
+import { tally } from '../talk/app/forum.ts';
+import { commentBox } from './post-bar.ts';
+import { adTop } from '../ui/ads.ts';
 import { activeNotices, canNudge, FILES, NOTICE, NOTICE_OFF, NUDGE, readNotice, SEEN, seenBy, TOOL } from '../talk/app/club3.ts';
 import { flairOf } from './club-home.ts';
 import { photoUrls, richEditor, RICH, styled } from '../ui/rich.ts';
@@ -49,8 +53,8 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   const kind = h('select', { 'aria-label': '글 종류' }, ...rule(r0).kinds.filter((k) => k !== 'notice' || power(top, me) >= 50).map((k) => h('option', { value: k }, names[k])));
   const extra = h('details', { class: 'pc-more' }, h('summary', {}, '파일, 꼬리표, 후기, 예약'), h('label', {}, '파일', files), tag, store, rating,  h('p', {}, '매장 연결은 후기에서만 가능해요. 실제 서버의 내 방문 도장을 확인하며, 글 내용은 쇼핑 서버로 보내지 않아요.'), ...(canLater ? [later] : []));
   const picked = new Set<string>(), tagRow = h('div', { class: 'pc-pills' }), showTags = () => {
-    const b = c.rooms.get(where.value), list = b ? strings(stateOf(b, CHANNEL).tags, 20) : []; picked.clear();
-    set(tagRow, ...list.map((t) => { const x = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { if (picked.has(t)) picked.delete(t); else picked.add(t); x.setAttribute('aria-pressed', String(picked.has(t))); } }, own(`#${t}`)); return x; }));
+    const b = c.rooms.get(where.value), list = b ? topicsOf(b, parentOf(c, b)) : []; picked.clear();
+    set(tagRow, ...list.map((t) => { const x = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { if (picked.has(t)) picked.delete(t); else picked.add(t); x.setAttribute('aria-pressed', String(picked.has(t))); } }, own(tr(t))); return x; }));
   };
   where.onchange = showTags; showTags();
   const call = h('input', { type: 'checkbox', 'aria-label': '공지로 올리고 읽은 사람 보기' }), leader = power(top, me) >= 50;
@@ -139,8 +143,8 @@ const viewOf = (id: string): View => { try { const v = localStorage.getItem(`kkb
 const keepView = (id: string, v: View) => { try { localStorage.setItem(`kkb-view:${id}`, v); } catch { /* 기억 못 해도 된다 */ } };
 export function boardPage(id: string, eventId?: string) {
   const search = field('게시판 안에서 검색', 100), list = h('div', { class: 'pc-list' }), seen = new Set<string>(), told = new Set<string>();
-  const reply = field('댓글을 남겨 보세요', 1000, true); reply.rows = 1;
-  let tag = '', kind = '', hot = false, talky = false, claping = false, shown = 100; // 100개씩 더 보기
+  let box: ReturnType<typeof commentBox> | null = null, boxOf: unknown = null; const ad = adTop(3), rows = forum((v) => { view = v; keepView(id, v); paint(); });
+  let tag = '', kind = '', hot = false, talky = false, shown = 100; // 100개씩 더 보기
   let view = viewOf(id); // 목록·사진·날짜별 (게시판마다 기기에 기억)
   return talkPage('게시판', (c) => {
     const r = c.rooms.get(id), root = h('div', { class: 'club bd' });
@@ -155,6 +159,21 @@ export function boardPage(id: string, eventId?: string) {
     if (!eventId) {
       const posts = board(evs, noticesOf(r, evs)), lv = level(r, me), score = votes(evs);
       const guest = kindOf(r) === 'guestbook'; root.append(h('header', { class: 'bd-head' }, h('div', {}, h('h2', {}, guest ? tr('흔적 남기기') : own(str(r.title, 80))), h('small', {}, ...(ONBOARD_KIND[str(meta.kind)] ? [ONBOARD_KIND[str(meta.kind)]!, ' · '] : []), `글 ${posts.length}개 · 내 등급 ${lv.name}`)), parent ? link('모임 홈', href('club', parent.id)) : null));
+      const admin = () => {
+      if (kindOf(r) === 'board' && power(r, me) >= 100 && featureOn('stats')) root.append(link('게시판 통계', `#/insight?k=board&s=${encodeURIComponent(id)}`));
+      if (power(r, me) >= 50) root.append(action('회원 등급 지정', async () => {
+        const who = h('select', { 'aria-label': '회원' }, ...Object.keys(r.members).filter((u) => r.members[u]?.membership === 'join').map((u) => h('option', { value: u }, own(nameOf(r, u))))), select = h('select', { 'aria-label': '등급' }, ...['새내기', '일반', '정회원', '우수회원'].map((name, i) => h('option', { value: i }, name)));
+        dialog('회원 등급', [who, select], async () => {
+          if (r.members[who.value]?.membership !== 'join') throw new KitError('invalid', '가입한 회원을 골라 주세요.');
+          await c.setState(r.id, 'com.kkakkabatalk.level', { users: { ...record(stateOf(r, 'com.kkakkabatalk.level').users), [who.value]: Number(select.value) } });
+        });
+      }));
+      };
+      if (!guest && view === 'list') {
+        if (locked) root.append(h('p', { class: 'bd-note' }, '운영진만 글을 쓰는 게시판이에요. 댓글과 공감은 누구나 남길 수 있어요.'));
+        const near = parent ? statesOf(parent, 'm.space.child').map((x) => c.rooms.get(x.state_key)).filter((x): x is Room => !!x && !x.invite && !x.encrypted && kindOf(x) === 'board' && power(parent, me) >= Number(record(stateOf(x, CHANNEL)).minRole ?? 0)) : [r];
+        root.append(rows(c, [r], parent, near, id)); root.classList.add('is-forum'); admin(); return [root];
+      }
       if (locked) root.append(h('p', { class: 'bd-note' }, '운영진만 글을 쓰는 게시판이에요. 댓글과 공감은 누구나 남길 수 있어요.'));
       else { const b = action(guest ? '흔적 남기기' : '글 쓰기', async () => { await write(c, [r]); }); b.classList.add('bd-go'); root.append(b); }
       root.append(search);
@@ -183,26 +202,17 @@ export function boardPage(id: string, eventId?: string) {
           : [h('p', { class: 'bd-empty' }, q || tag || kind ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
       };
       search.oninput = () => { shown = 100; show(); }; show(); root.append(bar, list);
-      if (kindOf(r) === 'board' && power(r, me) >= 100 && featureOn('stats')) root.append(link('게시판 통계', `#/insight?k=board&s=${encodeURIComponent(id)}`));
-      if (power(r, me) >= 50) root.append(action('회원 등급 지정', async () => {
-        const who = h('select', { 'aria-label': '회원' }, ...Object.keys(r.members).filter((u) => r.members[u]?.membership === 'join').map((u) => h('option', { value: u }, own(nameOf(r, u))))), select = h('select', { 'aria-label': '등급' }, ...['새내기', '일반', '정회원', '우수회원'].map((name, i) => h('option', { value: i }, name)));
-        dialog('회원 등급', [who, select], async () => {
-          if (r.members[who.value]?.membership !== 'join') throw new KitError('invalid', '가입한 회원을 골라 주세요.');
-          await c.setState(r.id, 'com.kkakkabatalk.level', { users: { ...record(stateOf(r, 'com.kkakkabatalk.level').users), [who.value]: Number(select.value) } });
-        });
-      }));
+      admin();
     } else {
       const e = byId.get(eventId);
       if (!e || e.redacted || !record(e.content[POST]).title) root.append(h('p', {}, '글이 삭제됐거나 아직 불러오지 못했어요.'), link('글 목록', href('board', id)));
       else {
-        const a = record(e.content[ARTICLE]), card = boardCard(e), applause = claps(evs, eventId), up = votes(evs).get(eventId)?.score ?? 0;
+        const a = record(e.content[ARTICLE]), card = boardCard(e), score = tally(evs, me);
         const onNotice = noticesOf(r, evs).includes(eventId), nt = readNotice(e.content);
         const best = topHighlight(evs.filter((x) => x.type === HIGHLIGHT && !x.redacted).map((x) => record(x.content[HIGHLIGHT])).filter((x) => x.post === eventId && typeof x.quote === 'string' && Number.isInteger(x.start)).map((x) => ({ start: x.start as number, end: x.end as number, quote: str(x.quote, 500) })));
         root.append(link(str(r.title, 80) || '글 목록', href('board', id)), postCard(c, r, e, evs, { ...card, pinned: onNotice, flair: parent ? flairOf(parent, e.sender) : '', comment: false, more: [
-          action(`추천 ${up}`, async () => { await c.event(id, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: eventId, key: UP } }, txnId()); }),
-          action(`박수 ${applause.total}`, async () => { if (claping) return; claping = true; try { await c.event(id, CLAP, clapContent(eventId, claps(events(r), eventId).mine(me), 1), txnId()); } finally { claping = false; } }),
           action('더 보기', async () => { postMenu(c, r, e, card.title!); }),
-        ] }), h('small', { class: 'bd-read' }, `읽는 시간 약 ${readingMinutes(card.text ?? '', card.photos.length)}분`));
+        ] }), h('div', { class: 'fm-vote' }, ...voteButtons(c, r, eventId, score(eventId), likePoint())), h('small', { class: 'bd-read' }, `읽는 시간 약 ${readingMinutes(card.text ?? '', card.photos.length)}분`));
         if (onNotice) { // 공지만 누가 읽었는지 남긴다
           const seen = seenBy(evs, eventId, nt.must), all = Object.keys(r.members).filter((u) => r.members[u]!.membership === 'join' && u !== e.sender && (!nt.to.length || nt.to.includes(u))), read = all.filter((u) => seen.includes(u)), not = all.filter((u) => !seen.includes(u));
           root.append(action(`읽은 사람 ${read.length} · 안 읽은 사람 ${not.length}`, async () => { openModal(h('div', { class: 'sheet club' }, h('h2', {}, '공지 읽음 확인'), h('h3', {}, `읽은 사람 ${read.length}`), h('p', {}, own(read.map((u) => nameOf(r, u)).join(', '))), h('h3', {}, `안 읽은 사람 ${not.length}`), h('p', {}, own(not.map((u) => nameOf(r, u)).join(', ')))), { label: '공지 읽음 확인' }); }));
@@ -219,8 +229,14 @@ export function boardPage(id: string, eventId?: string) {
         const review = record(a.review), store = str(review.storeId, 40);
         if (/^[\w-]{1,40}$/.test(store)) root.append(link('후기 매장 보기', `#/store/${encodeURIComponent(store)}`));
         const asked = record(e.content[POST]).kind === 'question', chosen = asked ? answerOf(evs, eventId, e.sender) : '', comments = commentsOf(evs, eventId).sort((x, y) => Number(y.event_id === chosen) - Number(x.event_id === chosen));
-        root.append(h('h3', {}, `댓글 ${comments.length}`), h('ul', { class: 'pc-comments' }, ...comments.map((x) => h('li', { class: x.event_id === chosen ? 'is-best' : undefined }, x.event_id === chosen ? h('b', { class: 'pc-best' }, '✅ 질문한 사람이 고른 답') : null, who(r, x.sender, time(x.origin_server_ts), shopNameOf(c, x.sender) ? own(` · 🏪 ${shopNameOf(c, x.sender)}`) : null), h('p', {}, own(bodyOf(x).slice(0, 1000))), asked && e.sender === me && x.sender !== me ? action(x.event_id === chosen ? '고른 답 거두기' : '이 답 고르기', async () => { await c.event(id, ANSWER, { [ANSWER]: { post: eventId, pick: x.event_id === chosen ? '' : x.event_id } }, txnId()); }) : null, action('더 보기', async () => { postMenu(c, r, x, ''); })))),
-          h('div', { class: 'pc-reply' }, reply, action('등록', async () => { const text = safeText(r, me, reply.value.trim()); if (!text) throw new KitError('required', '댓글을 넣어 주세요.'); await c.event(id, 'm.room.message', commentContent(eventId, text), txnId()); reply.value = ''; })));
+        if (boxOf !== r.id + eventId) { boxOf = r.id + eventId; box = commentBox(c, r, eventId, true); }
+        const form = box!, ids = new Set(comments.map((x) => x.event_id)), up = (x: TEvent) => { const p = str(x.content[REPLY_TO], 512); return ids.has(p) ? p : ''; };
+        const one = (x: TEvent, re: boolean) => { const pic = str(x.content[COMMENT_PHOTO], 300); return h('li', { class: re ? 'is-re' : undefined },
+          h('div', { class: 'fm-cm__top' }, who(r, x.sender, time(x.origin_server_ts), shopNameOf(c, x.sender) ? own(` · 🏪 ${shopNameOf(c, x.sender)}`) : null), h('button', { type: 'button', class: 'fm-cm__more', 'aria-label': '더 보기', onclick: () => { postMenu(c, r, x, ''); } }, '⋯')),
+          h('div', { class: 'fm-cm__b' }, x.event_id === chosen ? h('b', { class: 'pc-best' }, '✅ 질문한 사람이 고른 답') : null, commentBody(x), /^mxc:\/\//.test(pic) ? photoGrid(c, [pic]) : null),
+          h('div', { class: 'fm-cm__a' }, asked && e.sender === me && x.sender !== me ? action(x.event_id === chosen ? '고른 답 거두기' : '이 답 고르기', async () => { await c.event(id, ANSWER, { [ANSWER]: { post: eventId, pick: x.event_id === chosen ? '' : x.event_id } }, txnId()); }) : null, ...voteButtons(c, r, x.event_id, score(x.event_id)), re ? null : h('button', { type: 'button', class: 'fm-re', onclick: () => form.reply(x.event_id, nameOf(r, x.sender)) }, '답글 쓰기'))); };
+        root.append(h('div', { class: 'fm-chead' }, h('h3', {}, '댓글 ', h('b', { class: 'num' }, String(comments.length))), h('button', { type: 'button', class: 'fm-re', onclick: form.focus }, '댓글 쓰기')),
+          h('ul', { class: 'fm-cm' }, ...comments.filter((x) => !up(x)).flatMap((x) => [one(x, false), ...comments.filter((y) => up(y) === x.event_id).map((y) => one(y, true))])), h('section', { class: 'fm-box', 'aria-label': '댓글 쓰기' }, ...form.parts), ad, link('글 목록', href('board', id)));
         if (!seen.has(eventId)) { seen.add(eventId); const ids = [...new Set([...strings(r.mine.get(READ)?.ids, 1000), eventId])].slice(-1000); void c.setAccount(READ, { ids }, id).catch(() => { seen.delete(eventId); }); }
       }
     }

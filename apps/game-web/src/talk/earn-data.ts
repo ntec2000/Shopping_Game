@@ -17,7 +17,7 @@ export type EventKind = 'like' | 'comment' | 'post' | 'media' | 'blog' | 'chonAs
 /** 보낸 것이 활동 포인트 몇 번째 종류인지. 대화 글(talk)은 따로 1분씩 모아서 센다 */
 export function eventOf(type: string, content: object): { kind: EventKind; short?: boolean } | null {
   const c = content as Record<string, unknown>, rel = c['m.relates_to'] as { rel_type?: string; key?: string } | undefined;
-  if (type === 'm.reaction') return rel?.rel_type === 'm.annotation' && rel.key !== 'repost' ? { kind: 'like' } : null;
+  if (type === 'm.reaction') return rel?.rel_type === 'm.annotation' && rel.key !== 'repost' && rel.key !== '▼' ? { kind: 'like' } : null;
   if (type !== 'm.room.message' || rel?.rel_type === 'm.replace') return null;
   if (rel?.rel_type === 'm.thread') return { kind: 'comment' };
   const art = c[ARTICLE] as { body?: unknown; photos?: unknown; repost?: unknown } | undefined;
