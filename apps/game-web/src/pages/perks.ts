@@ -107,6 +107,13 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
     h('nav', { class: 'd-kinds', 'aria-label': '리워드 메뉴' }, ...([['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑'], ['#/invite', '친구 초대'], ['#/lotto', '행운 번호'], ['#/fortune', '운세']] as const).map(([href, n]) => h('a', { href }, n)))];
 }
 
+/** 웰컴 게임을 나중에 하기로 한 회원에게만 보인다 */
+function welcomeCard(): HTMLElement {
+  const box = h('div', { hidden: true });
+  void import('../ui/referral.ts').then((x) => x.welcomeGame()).then((p) => { if (!p) return; box.hidden = false; box.append(h('section', { class: 'sheet' }, h('h2', {}, '웰컴 게임'), h('p', {}, tr('게임 하나를 끝내면 {0}P를 드려요.').replace('{0}', fmtNum(p))),
+    h('button', { class: 'btn btn--block', type: 'button', onclick: () => void import('../ui/welcome-game.ts').then((g) => g.openWelcomeGame(p, () => { box.hidden = true; })) }, '게임 시작하기'))); }).catch(() => {});
+  return box;
+}
 export function perksPage(): Page {
   const el = h('div', { class: 'pc-2col' });
   /** 데일리 미션: 한 줄에 제목, 설명, 단추. 몇 포인트인지는 서버(관리자 설정)가 정해 받을 때 알려 준다 */
@@ -119,7 +126,7 @@ export function perksPage(): Page {
     h('ul', { class: 'dm-list' }, ...M.filter(([, , , href]) => routeOn(href.split('?')[0]!)).map(([ic, t, d, href, go]) => h('li', {}, h('span', { class: 'dm-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'dm-t' }, h('b', {}, t), h('small', {}, d)), h('a', { class: 'btn btn--sm', href }, go)))));
   const load = () => {
     const opt = <T,>(on: boolean, path: string) => (on ? api.raw<T>('GET', path).catch(() => null) : Promise.resolve(null));
-    const over = api.raw<Overview>('GET', '/v1/perks/overview'), dm = ways(), t = TALK ? rewardTop(over) : [], top = TALK ? [t[0]!, adVideoCard(), dm, ...t.slice(1)] : []; el.replaceChildren(...top, loading(3));
+    const over = api.raw<Overview>('GET', '/v1/perks/overview'), dm = ways(), wel = welcomeCard(), t = TALK ? rewardTop(over) : [], top = TALK ? [t[0]!, wel, adVideoCard(), dm, ...t.slice(1)] : []; el.replaceChildren(...top, loading(3));
     Promise.all([opt<{ poll: Poll | null }>(featureOn('poll'), '/v1/perks/poll'), api.raw<PuzzleView>('GET', '/v1/perks/puzzle'), api.raw<StepsView>('GET', '/v1/perks/steps'), over])
       .then(([pl, z, st, ov]) => {
         const [balance, inquiry] = overviewCard(ov, load);

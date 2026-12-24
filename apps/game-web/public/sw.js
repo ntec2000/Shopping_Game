@@ -27,7 +27,7 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const roomId = e.notification.data?.roomId;
-  const at = { mall: '/mall/my', login: '/security' }[roomId]; // 쇼핑몰 주문은 내 가게로, 다른 기기의 로그인은 보안 점검으로
+  const at = { mall: '/mall/my', login: '/security', news: '/notices' }[roomId]; // 쇼핑몰 주문은 내 가게로, 다른 기기의 로그인은 보안 점검으로, 소식은 소식 채널로
   if (typeof roomId !== 'string' || (!at && !roomId.startsWith('!'))) return;
   const target = new URL(self.registration.scope);
   target.hash = at ?? `/${e.notification.data.board === true ? 'board' : 'talk/r'}/${encodeURIComponent(roomId)}`;

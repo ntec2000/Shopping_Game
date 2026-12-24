@@ -9,7 +9,7 @@ import type { Page } from '../ui/shell.ts';
 import { api } from '../api/index.ts';
 import type { Shop } from '../mall/product.ts';
 import { ORDER_STATUS } from './orders.ts';
-import { actBtn, dataUrl, shortId, talkPage } from '../talk/session.ts';
+import { actBtn, dataUrl, jpegBlob, shortId, talkPage } from '../talk/session.ts';
 import { askNicks, findId } from '../talk/nick.ts';
 import { REASONS } from '../talk/room-tools.ts';
 import { deskInfo, FEES, readPolicy, WORDS, wordsOf, type Notice } from '../talk/desk.ts';
@@ -17,7 +17,8 @@ import { isChat, type MatrixClient } from '../talk/matrix.ts';
 import { codeBox } from '../talk/invite.ts';
 import { featureOn, setTalkOnly } from '../ui/features.ts';
 import { confirmAction } from './club.ts';
-import { noticeList } from './notices.ts';
+import { KIND, noticeList } from './notices.ts';
+import { shrinkKeep } from '../ui/image.ts';
 import { WEEK } from './shops.ts';
 import { helpOrder, helpWhen } from './help.ts';
 import { KINDS, type Help } from '../talk/care.ts';
@@ -278,12 +279,25 @@ export function talkAdminPage(): Page {
     };
     const notices = () => {
       const title = h('input', { class: 'inp', maxlength: 60 }), text = h('textarea', { class: 'inp', maxlength: 600 }), who = h('select', { class: 'inp' }, h('option', { value: 'all' }, '모두에게'), h('option', { value: 'shop' }, '판매자에게만')), list = h('div', {}, note('불러오는 중'));
-      const draw1 = async () => { const l = (await deskInfo(true)).notices; set(list, l.length ? h('div', {}, ...l.map((n: Notice) => h('div', { class: 'adm-row' }, noticeList([n]), h('div', { class: 'adm-acts' }, tag(n.to === 'all' ? '모두에게' : '판매자에게만', 'ok'), actBtn('지우기', 'btn--ghost btn--sm', async () => confirmAction('이 공지를 지울까요?', async () => { await ask(c, { do: 'notice-del', id: n.id }); toast('공지를 지웠어요.'); await draw1(); dispatchEvent(new Event('kkb-ticker')); })))))) : note('아직 공지가 없어요.')); };
+      const kind = h('select', { class: 'inp' }, ...(['news', 'notice', 'ad'] as const).map((k) => h('option', { value: k }, KIND[k]))), link = h('input', { class: 'inp', maxlength: 400, placeholder: '#/me 또는 https://', autocomplete: 'off' }), pic = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }), bell = h('input', { type: 'checkbox', role: 'switch', checked: true }), told = h('p', { role: 'status', class: 'muted' });
+      who.onchange = kind.onchange = () => { if (kind.value === 'ad') who.value = 'all'; bell.disabled = who.value !== 'all'; };
+      // 서버가 10명씩 보내고, 어디까지 보냈는지는 서버가 적는다. 화면을 닫으면 '알림 이어 보내기'로 남은 사람에게 보낸다
+      const ring = async (id: number) => {
+        let sent = 0; for (let bad = 0; ;) {
+          try { const r = await ask<{ done: boolean; sent: number; at?: number; total?: number }>(c, { do: 'notice-push', id }); sent += r.sent; bad = 0; if (r.done) break; told.textContent = tr('알림 보내는 중: 회원 {1}명 가운데 {0}명까지 확인').replace('{0}', String(r.at)).replace('{1}', String(r.total)); }
+          catch (e) { if (++bad > 3 || e instanceof NeedCode) throw e; await new Promise((go) => setTimeout(go, 5000)); }
+        }
+        told.textContent = sent ? tr('알림을 켠 회원 {0}명에게 보냈어요.').replace('{0}', String(sent)) : tr('더 보낼 회원이 없어요.');
+      };
+      const draw1 = async () => { const l = (await deskInfo(true)).notices; set(list, l.length ? h('div', {}, ...l.map((n: Notice) => h('div', { class: 'adm-row' }, noticeList([n]), h('div', { class: 'adm-acts' }, tag(n.to === 'all' ? '모두에게' : '판매자에게만', 'ok'), tag(KIND[n.kind], 'ok'), n.to === 'all' && Date.now() - n.at < 7 * 86_400_000 ? actBtn('알림 이어 보내기', 'btn--ghost btn--sm', () => ring(n.id)) : null, actBtn('지우기', 'btn--ghost btn--sm', async () => confirmAction('이 공지를 지울까요?', async () => { await ask(c, { do: 'notice-del', id: n.id }); toast('공지를 지웠어요.'); await draw1(); dispatchEvent(new Event('kkb-ticker')); })))))) : note('아직 공지가 없어요.')); };
       void draw1();
-      return [sheet('공지 쓰기', h('label', { class: 'field' }, '제목', title), h('label', { class: 'field' }, '누구에게', who), h('label', { class: 'field' }, '내용', text), actBtn('공지 올리기', 'btn--block', async () => {
+      return [sheet('소식 쓰기', h('label', { class: 'field' }, '종류', kind), h('label', { class: 'field' }, '제목', title), h('label', { class: 'field' }, '누구에게', who), h('label', { class: 'field' }, '내용', text), h('label', { class: 'field' }, '그림 (선택)', pic), h('label', { class: 'field' }, '단추를 누르면 열 곳 (선택)', link), h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, '알림도 보내기'), h('small', {}, '앱을 닫은 회원에게도 알려요. 광고는 광고 받기에 동의한 회원에게만, 밤 9시부터 아침 8시까지는 보내지 않아요.')), bell), told, actBtn('소식 올리기', 'btn--block', async () => {
         if (!title.value.trim() || !text.value.trim()) throw new Error('제목과 내용을 적어 주세요.');
-        await ask(c, { do: 'notice', title: title.value, body: text.value, to: who.value }); title.value = text.value = ''; toast('공지를 올렸어요.'); await draw1(); dispatchEvent(new Event('kkb-ticker'));
-      }), note('모두에게 올린 공지는 공지사항에 남고, 14일 동안 위쪽에 흐르는 소식에도 나와요.')), sheet('올린 공지', list)];
+        const to = link.value.trim(); if (to && !/^(#\/|https:\/\/)[\x21-\x7e]*$/.test(to)) throw new Error('열 곳은 #/ 또는 https://로 시작하는 주소로 적어 주세요.');
+        const f = pic.files?.[0], img = f ? await c.upload(jpegBlob(await shrinkKeep(f)), 'news.jpg') : '';
+        const { id } = await ask<{ id?: number }>(c, { do: 'notice', title: title.value, body: text.value, to: who.value, kind: kind.value, ...(img && { img }), ...(to && { link: to }) }); title.value = text.value = link.value = pic.value = ''; pic.dispatchEvent(new Event('change', { bubbles: true })); toast('소식을 올렸어요.'); await draw1(); dispatchEvent(new Event('kkb-ticker'));
+        if (id && bell.checked && who.value === 'all') await ring(id);
+      }), note('모두에게 올린 소식은 톡 목록 맨 위의 까까바톡 소식에 남고, 광고가 아니면 14일 동안 위쪽에 흐르는 소식에도 나와요.')), sheet('올린 소식', list)];
     };
     const policy = () => {
       const p = readPolicy(st.policy), lock = !owner(), flip = (on: boolean, name: string, say: string) => { const el = h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: lock }); return { el, row: h('label', { class: 'sc-flip' }, h('span', {}, h('b', {}, name), h('small', {}, say)), el) }; };

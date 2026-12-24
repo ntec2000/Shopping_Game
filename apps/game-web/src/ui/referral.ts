@@ -2,8 +2,8 @@
 import { api } from '../api/index.ts';
 import { joinRef, markJoinRef } from './access-gate.ts';
 import { toast, fmtNum, tr } from './dom.ts';
+import { modalOpen } from './modal.ts';
 import { featureOn, loadFeatures } from './features.ts';
-import { refreshPoints } from './shell.ts';
 
 let view: Promise<{ code: string; points: number }> | null = null;
 /** 내 초대 코드와 포인트. 초대 포인트를 쓸 수 없으면(스위치 꺼짐·옛 서버 실패) code '' */
@@ -24,12 +24,16 @@ export async function shareWithRef(title: string, route: string, text = '') {
 /** 링크에 내 추천 코드를 붙인다 */
 export const withRef = (url: string, ref: string) => ref ? `${url}${url.includes('?') ? '&' : '?'}r=${ref}` : url;
 
-/** 가입 환영 포인트: 스위치가 켜져 있을 때 한 번. 받을 자격은 서버가 본다(가입 30일 안, 한 사람 한 번) */
-let welcomed = false;
-export async function claimWelcome() {
-  if (welcomed) return; welcomed = true;
-  await loadFeatures(); if (!featureOn('welcome')) return;
-  try { const r = await api.raw<{ credited: number; balance?: number }>('POST', '/v1/welcome', {}); if (r.credited > 0) { toast(`가입을 환영해요. ${fmtNum(r.credited)}P를 드렸어요.`); void refreshPoints(r.balance); } } catch { welcomed = false; }
+/** 웰컴 게임: 스위치가 켜져 있고 서버가 받을 수 있다고 한 회원에게. 저절로는 이 기기에서 한 번만 열고, 그 뒤에는 리워드의 웰컴 게임에서 한다 */
+export async function welcomeGame(): Promise<number> { await loadFeatures(); if (!featureOn('welcome')) return 0; const r = await api.raw<{ points: number; open?: boolean }>('GET', '/v1/welcome'); return r.open ? r.points : 0; }
+let offered = false;
+export async function offerWelcome(me: string) {
+  const key = `kkb-welgame:${me}`; if (offered || localStorage.getItem(key)) return; offered = true;
+  try {
+    const points = await welcomeGame(); if (!points) return; const g = await import('./welcome-game.ts');
+    while (modalOpen()) await new Promise((go) => setTimeout(go, 1000)); // 프로필 사진 안내 같은 다른 창이 닫힌 뒤에
+    localStorage.setItem(key, '1'); g.openWelcomeGame(points);
+  } catch { offered = false; }
 }
 
 let claiming = false;
