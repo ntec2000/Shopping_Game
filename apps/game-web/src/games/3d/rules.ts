@@ -100,3 +100,24 @@ export const isRed = (s: number) => s === 1 || s === 2;
 export const canStack = (top: { r: number; s: number } | undefined, c: { r: number; s: number }) => top ? top.r === c.r + 1 && isRed(top.s) !== isRed(c.s) : c.r === 12;
 /** 짝맞춤 자리(A부터 같은 무늬 오름차순) 가능? */
 export const canFound = (top: { r: number; s: number } | undefined, c: { r: number; s: number }) => top ? top.s === c.s && c.r === top.r + 1 : c.r === 0;
+
+/**
+ * 화질 자동 조절. 0단계가 가장 좋고, 프레임이 밀리면 한 단계씩 낮춘다. 낮춰도 빨라지지 않으면(절전 모드 30fps 등) 되돌리고 멈춘다.
+ * 화질이 오르락내리락하지 않도록 다시 올리지는 않는다.
+ */
+export function qualityGovernor(last: number) {
+  let level = 0, prev = 0, n = 0, sum = 0, fixed = false;
+  return {
+    get level() { return level; },
+    /** 프레임 간격(ms)을 넣는다. 단계가 바뀌면 true */
+    push(ms: number): boolean {
+      if (fixed || ms > 250) return false; // 탭 전환 같은 긴 멈춤은 세지 않음
+      sum += ms; if (++n < 45) return false;
+      const avg = sum / n; n = sum = 0;
+      if (prev && avg > prev * 0.92) { fixed = true; level--; return true; }
+      prev = 0; if (avg < 21) return false;
+      if (level >= last) { fixed = true; return false; }
+      prev = avg; level++; return true;
+    },
+  };
+}

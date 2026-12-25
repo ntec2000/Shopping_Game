@@ -686,6 +686,49 @@ paths:
         '403': { description: 관리자 쓰기 헤더 필요 }
         '409': { description: 이미 확정한 날짜 또는 멱등키 충돌 }
         '422': { description: 지난 날짜·잘못된 입력 }
+  /v1/activity/mini-start:
+    post:
+      summary: 포인트 미니게임 시작
+      description: 서버가 씨앗과 시작 시각을 정한다. 회원·게임마다 진행 중인 판은 하나이며 다시 부르면 앞 판은 버린다. 기능 스위치는 activity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [game], properties: { game: { type: string, enum: [pmcross, pmcandle, pmpop, pmjuice, pmtiles] } } }
+      responses:
+        '200':
+          description: 이번 판의 씨앗, 기준을 넘기면 받을 포인트, 그날 값을 더 받을 수 있는 판 수
+          content:
+            application/json:
+              schema: { type: object, required: [seed, points, left], properties: { seed: { type: integer, minimum: 1 }, points: { type: integer, minimum: 0 }, left: { type: integer, minimum: 0, maximum: 3 } } }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+        '422': { description: 없는 게임 }
+  /v1/activity/mini-finish:
+    post:
+      summary: 포인트 미니게임 끝
+      description: 동작 기록을 서버가 다시 돌려 점수를 정한다. 점수와 금액은 받지 않는다. 같은 게임은 하루 3판까지 그날 값, 그다음은 1P, 1분에 한 번이며 활동 하루 한도를 따른다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [game, log, end]
+              properties:
+                game: { type: string, enum: [pmcross, pmcandle, pmpop, pmjuice, pmtiles] }
+                end: { type: integer, minimum: 1, description: 끝난 박자(1초 60번) }
+                log: { type: array, maxItems: 1500, items: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 0 } }, description: '[박자, 동작] 목록. 박자는 앞보다 커야 한다' }
+      responses:
+        '200':
+          description: 서버가 확인한 점수와 지급 결과
+          content:
+            application/json:
+              schema: { type: object, required: [score, passed, credited, left, balance], properties: { score: { type: integer }, passed: { type: boolean }, credited: { type: integer }, left: { type: integer }, balance: { type: integer } } }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+        '422': { description: 'GAME_NOT_STARTED, GAME_TOO_FAST, GAME_MISMATCH, INVALID_REQUEST' }
   /v1/activity:
     get:
       summary: 오늘의 활동 포인트 상태

@@ -3,7 +3,7 @@
 화면은 완성돼 있고, 아래 1번이 들어가기 전에는 회원에게 보이지 않습니다(지금처럼 도움 요청만 보임).
 상담 글은 톡 서버의 방에만 있습니다. PHP나 MariaDB에 따로 저장하지 않고, **SQL 변경도 없습니다.**
 
-## 1. talk-api (담당: Codex)
+## 1. talk-api (만들어 둠, `tests/DeskTest.php`)
 | 파일 | 바꿀 것 |
 |---|---|
 | `Desk.php` | `EMPTY`에 `'support' => null`. `open()` 결과에 `'support' => $x['support']` (app-info.php로 나감) |

@@ -9,7 +9,7 @@ import { play, type Sfx } from '../ui/sfx.ts';
 import { isGameKeyboardTarget, normalizeGameKey } from './keyboard.ts';
 import { canStartSwipe, SwipeInput } from './swipe.ts';
 
-export type Cat = 'open' | 'adv' | '3d' | 'world' | 'casino' | 'board' | 'strat';
+export type Cat = 'open' | 'adv' | '3d' | 'world' | 'casino' | 'board' | 'strat' | 'mini';
 export interface GameCtx {
   stage: HTMLElement;
   /** 한 판이 끝났을 때 (점수, 높을수록 좋은지) */

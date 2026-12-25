@@ -6,12 +6,15 @@
 
 | 무엇 | 어디에 | 원작·출처 | 라이선스 | 상업 사용 | 비고 |
 |---|---|---|---|---|---|
+| Phaser 4.3.0 (2D 엔진) | `apps/game-web/src/games/mini/engine.ts` | phaserjs/phaser | MIT | 가능 | 포인트 미니게임 5종. 캔버스 부품만 골라 쓰고, 미니게임을 열 때만 내려받음. 허락 글: `public/licenses/phaser-MIT.txt` |
 | three.js 0.187 (3D 엔진) | `apps/game-web` 의존성 | mrdoob/three.js | MIT | 가능 | 3D 게임을 열 때만 내려받음(첫 화면 묶음에 안 들어감) |
+| cannon-es 0.20 (볼링 물리) | `apps/game-web` 의존성, `src/games/3d/bowl-sim.ts` | pmndrs/cannon-es | MIT | 가능 | 볼링을 열 때만 받음. 원문 `public/licenses/cannon-es.txt` |
+| 3D 자동차·건물·나무·아치·깃발 | `src/games/3d/models/*.glb` | KenneyNL/Starter-Kit-Racing·City-Builder·3D-Platformer | 모델 CC0 1.0 | 가능 | 묶는 도구 `scripts/games3d/pack.py`. 출처 `public/licenses/kenney-3d.txt` |
 | 트럼프 카드 56장 | `public/cards/` | Adrian Kennard 카드 (npm `@letele/playing-cards`) | CC0 1.0 | 가능 | 블랙잭·바카라·비디오 포커·하이로우·홀덤·솔리테어·프리셀 |
 | 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고, 고스톱, 코이코이. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |
 | 3D 미로 굴리기 | `src/games/3d/maze.ts` | Astray (wwwtyro) 놀이 방식 참고 | 원작 Unlicense(공공 도메인) | 가능 | 코드는 새로 작성(원작 Box2D·그림 안 씀) |
 | 2048 | `src/games/world.ts` | Gabriele Cirulli 2048 규칙 참고 | 원작 MIT | 가능 | 코드는 새로 작성 |
-| 네온 레이싱·볼링·다트·미니 골프 | `src/games/3d/` | 직접 제작 | 우리 코드 | 가능 | 모델은 기본 도형·캔버스 무늬로 직접 만듦 |
+| 네온 레이싱·볼링·다트·미니 골프 | `src/games/3d/` | 직접 제작 | 우리 코드 | 가능 | 볼링·다트는 기본 도형과 캔버스 무늬, 레이싱·골프는 위 Kenney 모델 |
 | 3D 그림 145개 (메뉴·게임·퀴즈·운세·홈 아이콘) | `apps/game-web/public/3d/` | Microsoft Fluent Emoji 3D (microsoft/fluentui-emoji) | MIT | 가능 | 128px WebP로 줄임. 저작권 표시 `public/3d/LICENSE.txt`, 받기 스크립트 `apps/game-web/scripts/emoji3d.py` |
 | 솔리테어·프리셀·요트 주사위·해전·네모 로직 | `src/games/world.ts` | 전통·공공 규칙, 직접 제작 | 우리 코드 | 가능 | 다른 회사 상표 이름(Yahtzee·Battleship 등)은 쓰지 않음 |
 | 카드 대전 (부하·마법 그림, 움직임) | `public/duel/`, 규칙·화면은 `src/games/duel/` | [OpenDuelyst](https://github.com/open-duelyst/duelyst) (Counterplay Games) | **CC0 1.0** | 가능 | 그림 40종과 아이콘 12개만 받아 줄여 씀(`scripts/duel/art.py`). 규칙·카드 이름·코드는 우리가 새로 만듦. 원작 이름은 출처에만 적고, 다른 회사 캐릭터(Penny Arcade)는 뺌 |
@@ -23,8 +26,8 @@
 | HexGL | README는 "MIT"라고 하지만, 게임 핵심 파일(HexGL.js·Gameplay.js·ShipControls.js·트랙 등 9개)마다 **CC BY-NC 3.0(비상업)** 표시가 남아 있음. 소리 일부는 CC BY 3.0 | **제외.** 같은 장르의 "네온 레이싱"을 새로 만듦 |
 | BrowserQuest | 코드 MPL 2.0, 그림 CC BY-SA 3.0 → 상업 가능. 하지만 여러 명이 함께하는 Node.js 서버가 필요 | **보류.** 톡 서버 PC에 Node 서버를 둘 수 있을 때 다시 검토 |
 | Godot 데모 게임 | 저장소 MIT. 웹으로 내보내면 게임마다 20~40MB, Godot 편집기·내보내기 도구 필요 | **보류.** 휴대폰 용량·속도 때문에 이번엔 three.js로 직접 만듦 |
-| PlayCanvas·Babylon.js 예제 | 엔진은 MIT·Apache-2.0. 엔진이 하나 더 늘어나 용량이 커짐 | **보류.** three.js 하나로 통일 |
-| Kenney·Quaternius 3D 그림 (CC0) | 라이선스는 상업 가능. 이 작업 환경에서 사이트 접속이 막혀 받지 못함 | 기본 도형으로 대신 만듦. 받을 수 있게 되면 차·핀·골프 코스 모델만 바꿔 끼우면 됨 |
+| PlayCanvas·Babylon.js 예제 | 엔진은 MIT·Apache-2.0. 엔진이 하나 더 늘어나 용량이 커짐 | **보류.** three.js 하나로 통일. 크기 비교는 `3D_게임_엔진_검토.md` |
+| Quaternius 3D 그림 (CC0) | 라이선스는 상업 가능. 이 작업 환경에서 사이트 접속이 막혀 받지 못함 | 보류. Kenney 모델로 충분 |
 | Vector Playing Cards (Byron Knoll, 공공 도메인)·Kenney 카드 | 라이선스는 문제없음 | 같은 품질의 CC0 카드(Adrian Kennard)를 대신 씀 |
 | SVG-cards (David Bellot) | LGPL 2.1 — 그림에 적용하기 애매함 | 제외 (CC0 카드로 충분) |
 | cardsJS·deck-of-cards | 코드 MIT. cardsJS 안의 카드 그림은 Chris Aguilar 카드(LGPL 3.0) | 제외. 카드 움직임은 우리 CSS로 처리 |
