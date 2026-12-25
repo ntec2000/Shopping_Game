@@ -1335,8 +1335,15 @@ a.evcard:active { background: var(--surface-2); }
 .stp__t { margin: 16px 0 6px; font-size: .9375rem; }
 .stp__row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-bottom: 6px; }
 .stp__dot { aspect-ratio: 1; border-radius: 50%; border: 2px dashed var(--line); display: grid; place-content: center; font-size: .8125rem; color: #fff; }
-.stp__dot.is-on { border: 0; background: var(--purple); }
+.stp__dot.is-on { border: 0; background: var(--lime); color: var(--on-lime); }
 .stp-list li, .wl-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.stp-list li { flex-wrap: wrap; padding: 4px 0 8px; }
+.stp-list .stp__row { flex-basis: 100%; margin: 0; }
+.stp-cards { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 12px; }
+.stp-card { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 20px; }
+.stp-card__h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.stp-card__h a { display: flex; align-items: center; min-width: 0; min-height: 44px; color: inherit; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.stp-card p { margin: 0; }
 .wl-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .wl-item p { margin: 2px 0; }
 .wl-side { display: grid; gap: 6px; justify-items: end; }

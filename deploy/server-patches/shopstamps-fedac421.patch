@@ -1,0 +1,271 @@
+diff --git a/apps/api-php/src/App.php b/apps/api-php/src/App.php
+index 2376518d..7d514177 100644
+--- a/apps/api-php/src/App.php
++++ b/apps/api-php/src/App.php
+@@ -364,6 +364,8 @@ final class App
+         '/v1/favorites' => 'favorites', '/v1/timesales' => 'timesale', '/v1/season' => 'season', '/v1/level' => 'levels', '/v1/reviews' => 'reviews',
+         '/v1/perks/code' => 'codes', '/v1/perks/poll' => 'poll', '/v1/perks' => 'perks'];
+ 
++    private function shopStamps(): Services\ShopStamps { return new Services\ShopStamps($this->db, $this->cfg, new Ledger($this->db, $this->cfg)); }
++
+     /** @return array<string,bool> */
+     private function features(): array
+     {
+@@ -658,7 +660,8 @@ final class App
+             ['GET', '#^/v1/welcome$#D', fn ($u) => $this->extras->welcome($u, false)],
+             ['POST', '#^/v1/welcome$#D', fn ($u) => $this->extras->welcome($u, true)],
+             ['POST', '#^/v1/invite/redeem$#', fn ($u) => $this->extras->redeem($u, $body()['code'] ?? null)],
+-            ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u) + ['qr' => (int) $this->cfg->get('features.stampQr') === 1]],
++            ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u) + ['qr' => (int) $this->cfg->get('features.stampQr') === 1] + (($x = $this->shopStamps())->on() ? ['shops' => $x->cards($u)] : [])],
++            ['POST', '#^/v1/stamps/shop/(s[a-z0-9]{15})$#D', fn ($u, $k, $a) => $this->shopStamps()->claim($u, (string) $a)],
+             ['POST', "#^/v1/stamps/$id$#", fn ($u, $k, $a) => $this->extras->stamp($u, $a, $body()['code'] ?? null)],
+             ['POST', '#^/v1/health/claim$#', fn ($u) => $this->extras->claimHealth($u, $body()['done'] ?? null)],
+             ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
+diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
+index fa22f111..0fc1edc9 100644
+--- a/apps/api-php/src/Config.php
++++ b/apps/api-php/src/Config.php
+@@ -77,7 +77,7 @@ final class Config
+             'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 50, 5 => 50, 6 => 70, 7 => 100, 8 => 100, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500]],
+         'referral' => ['points' => 500, 'slots' => 2, 'secondDays' => 0, 'minDays' => 0, 'perDay' => 0],
+         'member' => ['winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)
+-        'features' => ['goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
++        'features' => ['shopstamps'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
+             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'shoporders' => 0, 'shopmall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
+     ];
+diff --git a/apps/api-php/src/Ledger.php b/apps/api-php/src/Ledger.php
+index cbe5330e..fa3fd471 100644
+--- a/apps/api-php/src/Ledger.php
++++ b/apps/api-php/src/Ledger.php
+@@ -28,7 +28,7 @@ final class Ledger
+     /** source_key 앞부분 → 하루 상한 분류. 목록에 없는 적립은 'etc'. */
+     private const CATEGORY = ['activity'=>'activity', 'talkmsg'=>'activity', 'evt'=>'activity', 'ctxad'=>'ctxad', 'goals'=>'goals', 'lounge'=>'lounge', 'attendance' => 'attendance', 'timer' => 'timer', 'reserve' => 'etc', 'video' => 'video', 'mini' => 'mini', 'quiz' => 'quiz',
+         'bid' => 'auction', 'auction2' => 'auction', 'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm',
+-        'mission3' => 'mission', 'invite' => 'invite', 'invited' => 'invite', 'referral' => 'invite', 'referred' => 'invite', 'stamp' => 'stamp', 'health' => 'health', 'perk' => 'perk', 'bonuscode' => 'code', 'cashback' => 'cashback'];
++        'mission3' => 'mission', 'invite' => 'invite', 'invited' => 'invite', 'referral' => 'invite', 'referred' => 'invite', 'stamp' => 'stamp', 'shopstamp' => 'stamp', 'health' => 'health', 'perk' => 'perk', 'bonuscode' => 'code', 'cashback' => 'cashback'];
+     /** 하루 상한에서 빼는 적립 (출석 7일 보너스, 기기 합치기, 관리자 조정) */
+     private const EXEMPT = ['welcome', 'invite', 'invited', 'referral', 'referred', 'attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus', 'pgift', 'appret', 'promo']; // appret: 까까바로 보내지 못해 돌려받은 포인트 // pgift: 포인트 선물(별도 한도)
+ 
+diff --git a/apps/api-php/src/Services/Admin.php b/apps/api-php/src/Services/Admin.php
+index ab9038b2..4260b329 100644
+--- a/apps/api-php/src/Services/Admin.php
++++ b/apps/api-php/src/Services/Admin.php
+@@ -40,7 +40,7 @@ final class Admin
+     ] + self::FEATURES;
+     /** 기능 켜기(1)·끄기(0) */
+     public const FEATURES = [
+-        'features.goodsshop'=>[0,1], 'features.giftshop'=>[0,1], 'features.emoticon'=>[0,1], 'features.referralcash'=>[0,1], 'features.adtarget'=>[0,1], 'features.shoptalk'=>[0,1], 'features.stats'=>[0,1], 'features.regulars'=>[0,1], 'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.lineads'=>[0,1], 'features.referral2'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
++        'features.shopstamps'=>[0,1], 'features.goodsshop'=>[0,1], 'features.giftshop'=>[0,1], 'features.emoticon'=>[0,1], 'features.referralcash'=>[0,1], 'features.adtarget'=>[0,1], 'features.shoptalk'=>[0,1], 'features.stats'=>[0,1], 'features.regulars'=>[0,1], 'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.lineads'=>[0,1], 'features.referral2'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
+         'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1], 'features.welcome'=>[0,1], 'features.talkinvite'=>[0,1],
+         'features.mehome'=>[0,1], 'features.designadmin'=>[0,1], 'features.shopdocs'=>[0,1],
+         'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+diff --git a/apps/api-php/src/Services/Badges.php b/apps/api-php/src/Services/Badges.php
+index 820330dd..12e74ce0 100644
+--- a/apps/api-php/src/Services/Badges.php
++++ b/apps/api-php/src/Services/Badges.php
+@@ -64,6 +64,14 @@ final class Badges
+             'liveEntries' => $n('SELECT COUNT(*) n FROM kg_live_entries WHERE user_id = ?'),
+             'liveWins' => $n("SELECT COUNT(*) n FROM kg_live_rounds WHERE winner_user_id = ? AND winner_kind = 'USER'"),
+             'videos' => $n("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'video:done:%'"),
++            // 쇼핑: 끝난 주문만(선물 받은 것, 내 가게 주문은 빼고). shops는 서로 다른 쇼핑몰 가게 수
++            'orders' => $n("SELECT COUNT(*) n FROM kg_mall_orders o JOIN kg_mall_shops s ON s.id = o.shop_id AND s.owner_id <> o.user_id WHERE o.user_id = ? AND o.gift_id IS NULL AND o.status IN ('picked','delivered')")
++                + $n("SELECT COUNT(*) n FROM kg_store_orders WHERE user_id = ? AND status = 'picked'")
++                + $n("SELECT COUNT(*) n FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id = o.shop_id AND s.owner_id <> o.buyer_id WHERE o.buyer_id = ? AND o.state = 'done'"),
++            'shops' => $n("SELECT COUNT(DISTINCT o.shop_id) n FROM kg_mall_orders o JOIN kg_mall_shops s ON s.id = o.shop_id AND s.owner_id <> o.user_id WHERE o.user_id = ? AND o.gift_id IS NULL AND o.status IN ('picked','delivered')"),
++            'stampCards' => $n("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND (source_key LIKE 'stamp:%' OR source_key LIKE 'shopstamp:%')"),
++            // 가장 길게 이어진 출석: 날짜에서 순번을 빼면 이어진 날끼리 같은 값이 된다
++            'streak' => $n("SELECT COALESCE(MAX(c), 0) n FROM (SELECT COUNT(*) c FROM (SELECT DATE_SUB(period_key, INTERVAL ROW_NUMBER() OVER (ORDER BY period_key) DAY) g FROM kg_mission_claims WHERE user_id = ? AND mission_id = 'attendance') a GROUP BY g) b"),
+             'miniGames' => $n("SELECT COUNT(*) n FROM kg_minigame_sessions WHERE user_id = ? AND status = 'DONE'"),
+         ]];
+     }
+diff --git a/apps/api-php/src/Services/Extras.php b/apps/api-php/src/Services/Extras.php
+index 6bbddf29..d2ca02a2 100644
+--- a/apps/api-php/src/Services/Extras.php
++++ b/apps/api-php/src/Services/Extras.php
+@@ -93,7 +93,7 @@ final class Extras
+         $period = in_array($period, ['day', 'week', 'month'], true) ? $period : 'week';
+         $start = ['day' => $day, 'week' => $monday, 'month' => substr($day, 0, 8) . '01'][$period];
+         $since = self::since($start);
+-        $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'rankbonus:%'";
++        $skip = 'AND ' . Ranks::counted('kg_reward_ledger') . " AND source_key NOT LIKE 'rankbonus:%'"; // 선물·봉투로 받은 포인트로 순위를 올리지 못하게 활동으로 모은 것만;
+         $top = $this->db->all("SELECT t.*,w.nickname FROM (SELECT user_id, SUM(amount) AS pts, MIN(created_at) first_at FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, first_at LIMIT 10) t LEFT JOIN kg_reward_wallets w USING(user_id) ORDER BY pts DESC, first_at", [$since]);
+         $mine = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) AS pts FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 $skip", [$uid, $since])['pts'] ?? 0);
+         $above = $mine > 0 ? (int) ($this->db->one("SELECT COUNT(*) AS n FROM (SELECT user_id FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id HAVING SUM(amount) > ?) t", [$since, $mine])['n'] ?? 0) : null;
+diff --git a/apps/api-php/src/Services/Perks.php b/apps/api-php/src/Services/Perks.php
+index d1faed11..445f1ef3 100644
+--- a/apps/api-php/src/Services/Perks.php
++++ b/apps/api-php/src/Services/Perks.php
+@@ -176,7 +176,7 @@ final class Perks
+         $last = gmdate('Y-m-d', strtotime("$mon -7 day"));
+         $since = Db::msToDt((int) Db::dtToMs("$last 00:00:00") - 9 * 3_600_000);
+         $until = Db::msToDt((int) Db::dtToMs("$mon 00:00:00") - 9 * 3_600_000);
+-        $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'rankbonus:%'";
++        $skip = 'AND ' . Ranks::counted('kg_reward_ledger') . " AND source_key NOT LIKE 'rankbonus:%'";
+         $top = $this->db->all("SELECT user_id, SUM(amount) pts FROM kg_reward_ledger WHERE created_at >= ? AND created_at < ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, MIN(created_at) LIMIT 3", [$since, $until]);
+         $paid = [];
+         foreach ($top as $i => $r) {
+diff --git a/apps/api-php/src/Services/ShopStamps.php b/apps/api-php/src/Services/ShopStamps.php
+new file mode 100644
+index 00000000..44ad7f4d
+--- /dev/null
++++ b/apps/api-php/src/Services/ShopStamps.php
+@@ -0,0 +1,55 @@
++<?php
++declare(strict_types=1);
++
++namespace Kkb\Services;
++
++use Kkb\{Config, Db, Ledger};
++use Kkb\Http\ApiError;
++
++/**
++ * 쇼핑몰 주문 도장(스위치 shopstamps, 처음엔 꺼 둠). 새 표 없이 끝난 주문을 그대로 센다.
++ * - 가게마다 하루 1개. 받아 갔거나 배송이 끝난 주문만 세고, 취소·반품하면 저절로 빠진다.
++ * - 선물 받은 주문, 1,000원 미만 주문, 내 가게와 내가 일하는 가게의 주문은 세지 않는다.
++ * - 10개마다 정해진 포인트를 한 번 준다(원장 열쇠 shopstamp:가게:번호). 추첨은 없다.
++ * - 가게와 손님이 짜고 만든 주문일 수 있어 까까바 할인권으로 바꿀 수 있는 출처(AppSend::EARNED)에는 넣지 않는다.
++ */
++final class ShopStamps
++{
++    public const MIN_TOTAL = 1000;
++
++    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
++
++    public function on(): bool { return (int) $this->cfg->get('features.shopstamps') === 1; }
++
++    /** @return list<array{shopId:string,name:string,stamps:int,rewards:int,ready:int}> ready: 아직 받지 않은 완성 도장판 수 */
++    public function cards(string $uid, ?string $shop = null): array
++    {
++        $mx = $this->db->one('SELECT matrix_user_id m FROM kg_matrix_accounts WHERE user_id = ?', [$uid])['m'] ?? null;
++        $rows = $this->db->all("SELECT o.shop_id id, s.data, COUNT(DISTINCT DATE(o.created_at + INTERVAL 9 HOUR)) n, MAX(o.created_at) last_at
++            FROM kg_mall_orders o JOIN kg_mall_shops s ON s.id = o.shop_id AND s.status = 'APPROVED' AND s.owner_id <> o.user_id
++            WHERE o.user_id = ? AND o.gift_id IS NULL AND o.status IN ('picked','delivered') AND o.total >= ?" . ($shop === null ? '' : ' AND o.shop_id = ?') . '
++            GROUP BY o.shop_id, s.data ORDER BY last_at DESC LIMIT 100', $shop === null ? [$uid, self::MIN_TOTAL] : [$uid, self::MIN_TOTAL, $shop]);
++        $paid = array_column($this->db->all("SELECT SUBSTRING_INDEX(SUBSTRING_INDEX(source_key, ':', 2), ':', -1) id, COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'shopstamp:%' GROUP BY id", [$uid]), 'n', 'id');
++        $out = [];
++        foreach ($rows as $r) {
++            $d = json_decode($r['data'], true) ?: [];
++            if ($mx !== null && in_array($mx, $d['staff'] ?? [], true)) continue;
++            $got = (int) ($paid[$r['id']] ?? 0); $left = max(0, (int) $r['n'] - $got * Extras::STAMP_GOAL); // 받은 뒤 반품하면 다음 판이 그만큼 늦게 찬다
++            $out[] = ['shopId' => $r['id'], 'name' => (string) ($d['name'] ?? ''), 'stamps' => $left % Extras::STAMP_GOAL, 'rewards' => $got, 'ready' => intdiv($left, Extras::STAMP_GOAL)];
++        }
++        return $out;
++    }
++
++    public function claim(string $uid, string $shop): array
++    {
++        if (!$this->on()) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
++        return $this->db->tx(function () use ($uid, $shop) {
++            $this->ledger->lockWallet($uid); // 같은 회원의 동시 요청을 줄 세운 뒤에 센다
++            $card = $this->cards($uid, $shop)[0] ?? throw ApiError::notFound('이 가게에서 끝난 주문이 없어요');
++            if ($card['ready'] < 1) throw ApiError::conflict('NOT_DONE', '도장 ' . Extras::STAMP_GOAL . '개를 모으면 받을 수 있어요');
++            $got = $this->ledger->credit($uid, Extras::STAMP_POINTS, '가게 도장 ' . Extras::STAMP_GOAL . '개', "shopstamp:$shop:" . ($card['rewards'] + 1));
++            if ($got < Extras::STAMP_POINTS) throw ApiError::conflict('DAY_LIMIT', '오늘 받을 수 있는 포인트를 다 받았어요. 내일 받아 주세요'); // 일부만 주고 끝내지 않는다(되돌림)
++            return ['credited' => $got, 'balance' => (int) $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance']];
++        });
++    }
++}
+diff --git a/apps/api-php/tests/ApiTest.php b/apps/api-php/tests/ApiTest.php
+index 5f707e46..7fff9d7c 100644
+--- a/apps/api-php/tests/ApiTest.php
++++ b/apps/api-php/tests/ApiTest.php
+@@ -536,7 +536,7 @@ $adm('POST', "/v1/admin/quiz/$qid/toggle");
+ 
+ // ── 수집 배지 ──
+ [$c, $bd] = req('GET', '/v1/badges', 82);
+-check($c === 200 && $bd['stats']['quizAnswered'] === 10 && $bd['stats']['quizCategories'] === 1 && $bd['stats']['auctionWins'] >= 0 && count($bd['stats']) === 10, '배지: 내 기록 숫자');
++check($c === 200 && $bd['stats']['quizAnswered'] === 10 && $bd['stats']['quizCategories'] === 1 && $bd['stats']['auctionWins'] >= 0 && count($bd['stats']) === 14, '배지: 내 기록 숫자');
+ 
+ 
+ // ── 까까 텃밭 ──
+diff --git a/apps/api-php/tests/ShopStampsTest.php b/apps/api-php/tests/ShopStampsTest.php
+new file mode 100644
+index 00000000..70c5e2ad
+--- /dev/null
++++ b/apps/api-php/tests/ShopStampsTest.php
+@@ -0,0 +1,72 @@
++<?php
++declare(strict_types=1);
++// 가게 도장: 끝난 주문만 하루 1개, 10개마다 한 번만 지급, 내 가게·직원·선물·반품 제외, 쇼핑 배지와 랭킹 계산
++require __DIR__ . '/../src/autoload.php';
++use Kkb\{App, Config, Db, Ledger};
++use Kkb\Auth\GuestCookieAuth;
++use Kkb\Coupons\KgCouponClient;
++use Kkb\Http\Request;
++
++$db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
++if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
++$pass = 0; $fail = 0; $n = 0; $check = function (bool $ok, string $what) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $what\n"; } };
++$origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('s', 40), $origin, '/api', true);
++$conf = function (array $v) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
++    (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['rateLimitPerMinute' => 10000], $v)); return $c; };
++$app = fn (array $v) => new App($db, $auth, new KgCouponClient($db, 3), false, $conf($v));
++$on = $app(['features' => ['shopstamps' => 1]]); $off = $app([]);
++$r = function (App $a, string $who, string $m, string $p, ?string $key = null) use ($origin, &$n) {
++    return $a->handle(new Request($m, $p, ['origin' => $origin, 'idempotency-key' => $key ?? 'sst-' . getmypid() . '-' . (++$n), 'cookie' => $who], ''));
++};
++$user = function () use ($db, $auth, $origin): array {
++    [$id, $c] = $auth->issue(new Request('POST', '/v1/auth/guest', ['origin' => $origin], '')); preg_match('/kg_sid=[^;]+/', $c, $m); $mx = '@s' . bin2hex(random_bytes(4)) . ':talk.test';
++    $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mx, $id]); return [$id, $m[0], $mx];
++};
++[$ownerId, $owner] = $user(); [$aId, $a] = $user(); [$bId, $b] = $user(); [$wId, $w, $wMx] = $user();
++$sid = 's' . substr(bin2hex(random_bytes(10)), 0, 15);
++$db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES (?, ?, 'APPROVED', ?)", [$sid, $ownerId, json_encode(['name' => '도장 가게', 'staff' => [$wMx]], JSON_UNESCAPED_UNICODE)]);
++$order = function (string $uid, string $kst, string $status = 'picked', int $total = 5000, ?string $gift = null) use ($db, $sid): string {
++    $id = bin2hex(random_bytes(16)); $at = Db::msToDt((int) Db::dtToMs("$kst:00") - 9 * 3_600_000);
++    $db->run("INSERT INTO kg_mall_orders (id, user_id, shop_id, shop_name, lines_json, total, status, log_json, created_at, gift_id) VALUES (?, ?, ?, '도장 가게', '[]', ?, ?, '[]', ?, ?)", [$id, $uid, $sid, $total, $status, $at, $gift]); return $id;
++};
++$card = fn (string $who) => $r($on, $who, 'GET', '/v1/stamps')[1]['shops'][0] ?? null;
++$claim = fn (string $who, ?string $key = null) => $r($on, $who, 'POST', "/v1/stamps/shop/$sid", $key);
++$bal = fn (string $id) => (int) ($db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$id])['balance'] ?? 0);
++
++$check(!isset($r($off, $a, 'GET', '/v1/stamps')[1]['shops']) && $r($off, $a, 'POST', "/v1/stamps/shop/$sid")[1]['code'] === 'FEATURE_OFF', '꺼져 있으면 예전 응답 그대로, 받기는 막음');
++$check($claim($a)[0] === 404, '주문이 없으면 404');
++$last = '';
++for ($d = 1; $d <= 9; $d++) $last = $order($aId, sprintf('2026-11-%02d 10:00', $d), $d % 2 ? 'picked' : 'delivered');
++$order($aId, '2026-11-09 23:59'); // 같은 한국 날짜
++foreach (['placed', 'ready', 'canceled', 'returned', 'noshow', 'returning'] as $i => $s) $order($aId, '2026-11-2' . $i . ' 10:00', $s);
++$order($aId, '2026-11-27 10:00', 'picked', 999); $order($aId, '2026-11-28 10:00', 'delivered', 5000, bin2hex(random_bytes(16)));
++$check($card($a) === ['shopId' => $sid, 'name' => '도장 가게', 'stamps' => 9, 'rewards' => 0, 'ready' => 0], '하루 1개, 끝난 주문만, 소액·선물 제외');
++$check($claim($a)[1]['code'] === 'NOT_DONE' && $bal($aId) === 0, '9개로는 받을 수 없음');
++$order($aId, '2026-11-10 00:01'); // 한국 시각 자정이 지나면 새 도장 (UTC로는 앞날)
++$check($card($a)['stamps'] === 0 && $card($a)['ready'] === 1, '10개면 받을 수 있는 판 1개');
++$small = $app(['features' => ['shopstamps' => 1], 'daily' => ['caps' => ['stamp' => 500]]]);
++$check(($r($small, $a, 'POST', "/v1/stamps/shop/$sid")[1]['code'] ?? '') === 'DAY_LIMIT' && $bal($aId) === 0 && $card($a)['ready'] === 1, '하루 한도에 걸리면 일부만 주지 않고 그대로 둠');
++$k = 'sst-same-key-' . getmypid(); $x = $claim($a, $k); $y = $claim($a, $k);
++$check($x[0] === 200 && $x[1] === ['credited' => 1000, 'balance' => 1000] && $y[1] === $x[1] && $bal($aId) === 1000, '1,000P, 같은 요청은 한 번만');
++$check($claim($a)[1]['code'] === 'NOT_DONE' && $card($a) === ['shopId' => $sid, 'name' => '도장 가게', 'stamps' => 0, 'rewards' => 1, 'ready' => 0], '한 판은 한 번만');
++$db->run("UPDATE kg_mall_orders SET status = 'returned' WHERE id = ?", [$last]); $db->run("UPDATE kg_mall_orders SET status = 'returned' WHERE user_id = ? AND created_at >= '2026-11-09 00:00:00' AND created_at < '2026-11-09 15:00:00'", [$aId]);
++$order($aId, '2026-12-01 10:00');
++$check($card($a)['stamps'] === 0 && $card($a)['ready'] === 0, '받은 뒤 반품하면 다음 판이 그만큼 늦음');
++for ($d = 1; $d <= 10; $d++) { $order($ownerId, sprintf('2026-11-%02d 10:00', $d)); $order($wId, sprintf('2026-11-%02d 10:00', $d)); }
++$check($card($owner) === null && $claim($owner)[0] === 404 && $card($w) === null && $claim($w)[0] === 404, '사장님과 직원은 내 가게 도장을 못 모음');
++$check($r($on, $b, 'POST', "/v1/stamps/shop/$sid")[0] === 404 && $r($on, $a, 'POST', '/v1/stamps/shop/s%27%20OR%201')[0] === 404, '남의 주문·이상한 번호는 404');
++$src = (string) (new ReflectionClassConstant(\Kkb\Services\AppSend::class, 'EARNED'))->getValue()[0];
++$check(!in_array('shopstamp', (new ReflectionClassConstant(\Kkb\Services\AppSend::class, 'EARNED'))->getValue(), true) && $src !== '', '까까바 할인권으로 바꿀 수 있는 출처가 아님');
++
++// 배지 숫자
++foreach (['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-05', '2026-11-06'] as $d) $db->run("INSERT INTO kg_mission_claims (user_id, mission_id, period_key) VALUES (?, 'attendance', ?)", [$aId, $d]);
++$st = $r($off, $a, 'GET', '/v1/badges')[1]['stats'];
++$check($st['streak'] === 3 && $st['shops'] === 1 && $st['stampCards'] === 1 && $st['attendance'] === 5, '연속 출석은 가장 길게 이어진 날(달이 바뀌어도), 가게 수, 도장판 수');
++$check($st['orders'] === (int) $db->one("SELECT COUNT(*) n FROM kg_mall_orders WHERE user_id = ? AND gift_id IS NULL AND status IN ('picked','delivered')", [$aId])['n'] && $r($off, $owner, 'GET', '/v1/badges')[1]['stats']['orders'] === 0 && $r($off, $b, 'GET', '/v1/badges')[1]['stats']['streak'] === 0, '주문 수, 내 가게 주문은 0, 기록이 없으면 0');
++
++// 랭킹: 선물·봉투·진급 축하는 순위에 넣지 않음
++$l = new Ledger($db, $conf([])); $t = bin2hex(random_bytes(4));
++$db->tx(fn () => $l->credit($bId, 40000, '선물', "pgift:in:$t")); $db->tx(fn () => $l->credit($bId, 70, '진급', 'promo:1')); $db->tx(fn () => $l->credit($bId, 100, '운세', "fortune:$t"));
++foreach (['day', 'week', 'month'] as $p) { $q = $on->extras->ranking($bId, $p); $check($q['me']['points'] === 100, "랭킹 $p 는 활동으로 모은 100P만"); }
++
++echo "ShopStampsTest: $pass passed, $fail failed\n"; exit($fail ? 1 : 0);
+diff --git a/apps/api-php/tests/run-api.sh b/apps/api-php/tests/run-api.sh
+index 59b25dd3..fc3158bb 100755
+--- a/apps/api-php/tests/run-api.sh
++++ b/apps/api-php/tests/run-api.sh
+@@ -118,6 +118,7 @@ php tests/ShopOrderRulesTest.php
+ php tests/ShopOrdersDbTest.php
+ php tests/VideoAdTest.php
+ php tests/StampQrTest.php
++php tests/ShopStampsTest.php
+ php tests/GoalsTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/ActivityTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/TodayPointsTest.php
