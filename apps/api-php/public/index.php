@@ -21,6 +21,7 @@ declare(strict_types=1);
  */
 // 코드 위치: 저장소 그대로면 ../src, 서버에서는 웹 루트 밖 /kg-api (예: /www/api/index.php → /kg-api)
 ini_set('display_errors', '0'); // XAMPP는 기본이 켜짐: PHP 경고가 응답에 섞이지 않게. 기록은 오류 로그에
+header_remove('X-Powered-By'); // PHP 판 번호를 알리지 않는다
 header('Content-Type: application/json; charset=utf-8');
 /** 시작 단계 실패도 빈 화면 대신 JSON으로 알린다 (원인 세부는 서버 오류 로그에만). */
 $boot = static function (string $code): never {
