@@ -65,15 +65,47 @@ for ($i = 0; $i < 20; $i++) $r = $k->search($u(9), "노래 $i"); $check(count($a
 $k->fetcher = fn () => null; $check(($k->search($u(8), '안 되는 날')['full'] ?? false) === true, '유튜브가 답하지 않음');
 $n = 0; $k->fetcher = function () use (&$n) { $n++; return [200, ['title' => 'T &amp; t', 'author_name' => 'ch']]; }; $v = $k->video('abcdefghijk'); $k->video('abcdefghijk'); $check($v === ['ok' => true, 'title' => 'T & t', 'by' => 'ch'] && $n === 1, '주소로 넣은 영상 제목');
 // 곡 목록: 공식 채널의 앱 재생 가능한 영상만, 다 모이면 7일 동안 다시 묻지 않는다
-$L = array_key_first(\Kkb\Services\Karaoke::LISTS); $check($k->book() === ['lists' => [], 'need' => array_keys(\Kkb\Services\Karaoke::LISTS)], '처음에는 빈 곡 목록');
+$L = array_key_first(\Kkb\Services\Karaoke::LISTS); $TJ = 'UUZUhx8ClCv6paFW7qi3qljg'; $b = $k->book(); $check($b['lists'] === [] && $b['stale'] && $b['need'] === array_values(array_diff(array_keys(\Kkb\Services\Karaoke::LISTS), [$TJ])), '처음에는 빈 곡 목록, 막힌 회사는 앱에 묻지 않는다');
 $vid = fn (int $i) => sprintf('v%010d', $i); $n = 0;
 $k->fetcher = function (string $url) use (&$n) { $n++; parse_str((string) parse_url($url, PHP_URL_QUERY), $q); $i = (int) substr($q['url'], -10); return $i === 3 ? [401, null] : [200, ['title' => "노래 $i - 가수 (KY.$i)", 'author_name' => 'x', 'author_url' => 'https://www.youtube.com/' . ($i === 4 ? '@other' : '@KARAOKEKY')]]; };
-$k->grow($L, array_map($vid, range(1, 20)), false); $check(count($k->book()['need']) === 7 && $k->book()['lists'] === [], '다 모이기 전에는 보이지 않는다');
+$k->grow($L, array_map($vid, range(1, 20)), false); $check(count($k->book()['need']) === count(\Kkb\Services\Karaoke::LISTS) - 1 && $k->book()['lists'] === [], '다 모이기 전에는 보이지 않는다');
 $k->grow($L, array_map($vid, range(1, 20)), false); $check($n === 20, '같은 영상은 다시 묻지 않는다');
-$k->grow($L, [...array_map($vid, range(21, 30)), '<script>'], true); $b = $k->book(); $check(count($b['lists'][0]['items']) === 28 && $b['lists'][0]['kind'] === 0 && !in_array($L, $b['need'], true), '공식 채널이 아니거나 앱에서 못 트는 영상은 뺀다');
+$k->grow($L, [...array_map($vid, range(21, 30)), '<script>'], true); $b = $k->book(); $check(count($b['lists'][0]['items']) === 28 && $b['lists'][0]['kind'] === 0 && $b['lists'][0]['co'] === 'ky' && !in_array($L, $b['need'], true), '공식 채널이 아니거나 앱에서 못 트는 영상은 뺀다');
 $k->grow($L, [$vid(99)], true); $check($n === 30 && count($k->book()['lists'][0]['items']) === 28, '다 모인 목록은 남이 바꾸지 못한다');
 $bad = 0; foreach ([['PLother', [$vid(1)]], [$L, array_map($vid, range(1, 21))], [$L, 'x']] as [$l, $i]) try { $k->grow($l, $i, true); } catch (\Kkb\Http\ApiError) { $bad++; } $check($bad === 3, '모르는 재생목록과 너무 많은 번호');
 $k->fetcher = fn () => [401, null]; $check($k->video('abcdefghijz')['ok'] === false, '앱 안에서 못 트는 영상'); $k->fetcher = fn () => [0, null]; $check($k->video('abcdefghijy')['ok'] === true, '유튜브가 답하지 않으면 막지 않는다');
 try { $k->video('../x'); $check(false, '이상한 번호'); } catch (ApiError) { $check(true, ''); }
 try { $k->search($u(8), 'ㄱ'); $check(false, '짧은 말'); } catch (ApiError) { $check(true, ''); }
+// 서버가 스스로 하는 갱신: 매일 새 영상 소식에서 더하고, 유튜브가 답하지 않으면 이전 목록을 지킨다
+$row = fn (string $l) => json_decode((string) $db->one('SELECT config_value v FROM kg_app_config WHERE config_key=?', ["sing.l.$l"])['v'], true);
+$age = function (array $set) use ($db, $row) { foreach (array_keys(\Kkb\Services\Karaoke::LISTS) as $l) if ($db->one('SELECT 1 FROM kg_app_config WHERE config_key=?', ["sing.l.$l"])) $db->run('UPDATE kg_app_config SET config_value=? WHERE config_key=?', [json_encode($set + $row($l), JSON_UNESCAPED_UNICODE), "sing.l.$l"]); };
+$k->key = ''; $far = microtime(true) + 60; $owner = ['UUFumn6op29lOyzUU85bpQ2Q' => '@magicsing8009', $TJ => '@TJ%EB%85%B8%EB%9E%98%EB%B0%A9TJKaraoke']; $down = false; $gone = []; $feeds = 0; $base = 100;
+$k->fetcher = function (string $url) use (&$down, &$gone, &$feeds, &$base, $owner, $vid) {
+    if ($down) return [503, null]; parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+    if (str_contains($url, 'videos.xml')) { $feeds++; $n = $base + 100 * array_search($q['playlist_id'], array_keys(\Kkb\Services\Karaoke::LISTS), true); return [200, implode('', array_map(fn ($i) => '<entry><yt:videoId>' . $vid($i) . '</yt:videoId></entry>', range($n, $n + 14)))]; }
+    $i = (int) substr($q['url'], -10); if (in_array($i, $gone, true)) return [404, null]; $l = array_keys(\Kkb\Services\Karaoke::LISTS)[intdiv($i % 10000, 100) - 1] ?? '';
+    return [200, ['title' => $i % 100 === 7 ? '[MAGICSING Karaoke] A - B karaoke | Tagalog' : "노래 $i - 가수 (KY.$i)", 'author_url' => 'https://www.youtube.com/' . ($owner[$l] ?? (in_array($l, ['PLKcOqgmBv6FytlAJQXHXL34N-HFd8e_qS', 'PLKcOqgmBv6FwJDy86gx3R_-XuTcM2Gk11'], true) ? '@magicsing8009' : (str_starts_with($l, 'UUGu') || str_starts_with($l, 'PLcGh') ? '@Walkmedia90' : '@KARAOKEKY')))]];
+};
+$n = count(\Kkb\Services\Karaoke::LISTS); $r = $k->refresh($far); $b = $k->book(); $by = []; foreach ($b['lists'] as $l) $by[$l['co']] = ($by[$l['co']] ?? 0) + count($l['items']);
+$check($r['ok'] === $n && $r['failed'] === 0 && !$b['stale'] && $b['at'] > 0, '한 번에 모든 회사의 새 곡: ' . json_encode($r)); $check($by['ky'] === 28 + 8 * 14 && $by['assa'] === 42 && $by['es'] === 28 && $by['tj'] === 14, '회사별 목록, 외국 노래는 뺀다: ' . json_encode($by));
+$k->refresh($far); $check($feeds === $n, '하루에 한 번만 본다');
+$was = $k->book()['lists']; $down = true; $age(['look' => 0, 'full' => 0]); $r = $k->refresh($far, true); $check($r['ok'] === 0 && $r['failed'] === $n && $k->book()['lists'] === $was, '갱신에 실패하면 이전 목록 그대로');
+$k->refresh($far, true); $down = false; $r = $k->refresh($far); $check($r['ok'] === 0, '실패한 뒤에는 한 시간 쉰다');
+$gone = [100, 101]; $base = 100; $age(['look' => 0, 'full' => 0]); $r = $k->refresh($far, true); $b = $k->book(); $check($r['ok'] === $n && count($b['lists'][0]['items']) === 41, '7일마다: 지워진 영상은 빠지고 나머지는 남는다: ' . json_encode($r));
+$was = $k->book()['lists']; $gone = range(0, 9999); $age(['look' => 0, 'full' => 0]); $r = $k->refresh($far, true); $check($r['ok'] === 0 && $k->book()['lists'] === $was, '한꺼번에 사라지면 이전 목록을 지킨다'); $gone = [];
+// 열쇠가 있으면 재생목록 전체를 공식 API로 읽는다
+$k->key = 'test-only'; $pages = 0; $f = $k->fetcher; $k->fetcher = function (string $url) use (&$pages, $f, $vid) { if (!str_contains($url, 'playlistItems')) return $f($url); $pages++; parse_str((string) parse_url($url, PHP_URL_QUERY), $q); $n = 100 + 100 * array_search($q['playlistId'], array_keys(\Kkb\Services\Karaoke::LISTS), true); $p = (int) ($q['pageToken'] ?? 0); return [str_contains($url, 'test-only') ? 500 : 200, ['items' => array_map(fn ($i) => ['contentDetails' => ['videoId' => $vid($i)]], range($n + $p * 40, $n + $p * 40 + 39))] + ($p < 1 ? ['nextPageToken' => '1'] : [])]; };
+$age(['look' => 0, 'full' => 0, 'fresh' => 0]); $r = $k->refresh($far, true); $b = $k->book(); $check($pages === 2 * $n && $r['ok'] === $n && count($b['lists'][0]['items']) === 79 && $b['need'] === [], '열쇠가 있으면 전체를 읽고 앱에 묻지 않는다: ' . json_encode([$pages, $r, count($b['lists'][0]['items']), count($b['need'])])); $k->key = '';
+// 회원이 더하는 곡
+$no = function (callable $f, string $code, string $why) use ($check) { try { $f(); $check(false, $why); } catch (ApiError $e) { $check($e->codeName === $code, "$why: {$e->codeName}"); } };
+$me = '@friend'; $code = 200; $k->fetcher = function () use (&$me, &$code) { return [$code, ['title' => 'x', 'author_url' => "https://www.youtube.com/$me"]]; };
+$ask = fn (int $who, int $i, string $t = '봄날의 노래', string $s = '새 가수') => $k->suggest($u($who), ['id' => $vid($i), 'title' => $t, 'singer' => $s]);
+$ask(8, 5001); $b = $k->book($u(8)); $check($b['added'] === [] && $b['mine'] === [['봄날의 노래', '새 가수', 'wait']] && $k->book($u(9))['mine'] === [], '확인 전에는 신청한 사람에게만 보인다');
+$no(fn () => $ask(9, 5001), 'SING_DUP', '같은 영상'); $no(fn () => $ask(9, 5002, '노래 102', '가수'), 'SING_DUP', '회사 목록에 있는 곡'); $no(fn () => $ask(9, 5002, '노래 5', ' '), 'SING_NAME', '가수 빠짐'); $no(fn () => $ask(9, 5002, 'https://x.y', '가수'), 'SING_NAME', '이름 칸에 주소');
+$no(fn () => $k->suggest($u(9), ['id' => 'https://evil', 'title' => 'a', 'singer' => 'b']), 'SING_VIDEO', '유튜브 번호가 아님'); $code = 401; $no(fn () => $ask(9, 5002), 'SING_BLOCKED', '못 트는 영상'); $code = 0; $no(fn () => $ask(9, 5002), 'SING_LATER', '유튜브가 답하지 않음'); $code = 200; $me = $owner[$TJ]; $no(fn () => $ask(9, 5002), 'SING_BLOCKED', '태진 영상'); $me = '@friend';
+$dec = fn (array $x) => $db->tx(fn () => $k->decide($x)); $check(count($k->admin()['wait']) === 1, '관리자에게 보인다'); $dec(['id' => $vid(5001), 'ok' => true, 'title' => '봄날의 노래', 'singer' => '새가수']);
+$check($k->book()['added'] === [[$vid(5001), '봄날의 노래', '새가수', '']], '확인하면 모두의 목록에'); $no(fn () => $ask(9, 5003, '봄날의노래', '새 가수'), 'SING_DUP', '더해진 같은 곡');
+$ask(9, 5004, '다른 노래'); $dec(['id' => $vid(5004), 'ok' => false]); $no(fn () => $ask(9, 5004, '다른 노래'), 'SING_DUP', '넣지 않기로 한 영상'); $no(fn () => $dec(['id' => $vid(9), 'ok' => true]), 'NOT_FOUND', '없는 신청');
+$k->refresh($far, true); $check(count($k->book()['added']) === 1, '주간 갱신 뒤에도 남는다'); $db->run("UPDATE kg_sing_songs SET checked_at = checked_at - INTERVAL 8 DAY"); $code = 0; $k->refresh($far, true); $check(count($k->book()['added']) === 1, '유튜브가 답하지 않으면 그대로'); $code = 404; $k->refresh($far, true); $check($k->book()['added'] === [], '지워진 영상은 감춘다');
+for ($i = 0; $i < 12; $i++) try { $code = 200; $ask(7, 6000 + $i, "곡 $i"); } catch (ApiError $e) { $last = $e->codeName; } $check(($last ?? '') === 'SING_MANY' && count($k->admin()['wait']) === 10, '하루 10곡까지');
 echo "badge marks: $pass passed, $fail failed\n"; exit($fail ? 1 : 0);

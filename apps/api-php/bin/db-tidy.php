@@ -25,6 +25,8 @@ foreach ($jobs as $name => $sql) {
     do { $k = $db->pdo->exec($sql); $n += (int) $k; } while ($k >= 5000 && microtime(true) < $until);
     echo "$name: $n\n";
 }
+// 노래방 곡 목록: 매일 새 곡을 더하고 7일마다 전체를 다시 확인한다. 실패하면 이전 목록을 그대로 둔다
+try { $sing = new Kkb\Services\Karaoke($db); $sing->key = trim($conf('KG_YOUTUBE_KEY')); echo 'karaoke: ' . json_encode($sing->refresh(min($until, microtime(true) + 150), true)) . "\n"; } catch (Throwable $e) { echo 'karaoke: failed ' . $e::class . "\n"; }
 // 쇼핑몰 사진: 하루 지난 것 가운데 어디에도 쓰이지 않는 것만 지운다. 사진 올리기 안에서 하면 느려서 여기서만 한다
 $dir = $conf('KG_UPLOAD_DIR');
 if ($dir !== '' && is_dir($dir)) {

@@ -96,6 +96,11 @@ final class Admin
             }
             throw ApiError::notFound();
         }
+        if ($p === '/v1/admin/karaoke') { // 회원이 신청한 노래방 곡
+            $sing = new Karaoke($this->db);
+            if ($m === 'GET') return [200, $sing->admin()];
+            if ($m === 'POST') return [200, $this->moderationWrite($req, 'karaoke.song', fn () => $sing->decide($b()))];
+        }
         if ($p === '/v1/admin/activity-policy') {
             if ($m === 'GET') {
                 $policy = Config::load($this->db);
