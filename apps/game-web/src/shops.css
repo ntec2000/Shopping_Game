@@ -65,6 +65,13 @@
 .sh-cal-w { font-size: .8125rem; color: var(--ink-3); }
 .sh-cal-d { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); position: relative; }
 .sh-cal-d.has::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--ink); }
+/* 여러 날 예약: 날짜 칸 뒤로 이어지는 연두 막대. 칸 사이 4px를 반씩 메운다 */
+.sh-cal-d.in { border-color: transparent; background: var(--lime); color: var(--on-lime); border-radius: 0; }
+.sh-cal-d.in:not(.l) { border-radius: 999px 0 0 999px; } .sh-cal-d.in:not(.r) { border-radius: 0 999px 999px 0; }
+.sh-cal-d.l { box-shadow: -4px 0 0 var(--lime); } .sh-cal-d.in.has::after { background: var(--on-lime); }
+.sh-cal-d:is(:nth-child(7n + 1)).l { box-shadow: none; }
+.sh-cal-d[aria-current] { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.sh-left { margin: 0 0 8px; font-size: 1.0625rem; font-weight: 700; }
 .sh-cal-day { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; font-size: .8125rem; }
 /* 정식 견적서 */
 .qd { display: grid; gap: 8px; font-size: .8125rem; }

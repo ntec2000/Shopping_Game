@@ -233,6 +233,13 @@ export function newStay(x: { shop: string; shopName: string; start: number; end:
   if (!int(price * qty, 0, MAX_WON)) throw kitError('invalid', '가격을 다시 확인해 주세요.');
   return { order: 'book', shop: x.shop, shopName: txt(x.shopName, 50), title: g.name, price: price * qty, qty, start: x.start, way: 'visit', deal: '', group: '', kind: 'meetup', remind: [1440, 60], stay, ...(g.dep && { dep: g.dep }) };
 }
+/** 예약이 걸친 날들의 첫 시각. 숙소·렌터카는 나가는(돌려주는) 날까지, 나머지는 하루 */
+export function bookDays(b: { start: number; stay?: Stay }): Date[] {
+  const d = new Date(b.start), end = b.stay && b.stay.kind !== 'food' ? b.stay.end : b.start, out: Date[] = []; d.setHours(0, 0, 0, 0);
+  do { out.push(new Date(d)); d.setDate(d.getDate() + 1); } while (d.getTime() <= end && out.length < 32); return out;
+}
+/** 오늘부터 예약 날까지 남은 날. 지난 날은 음수 */
+export const daysTo = (start: number, now: number) => Math.round((new Date(start).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
 export const unitsOf = (s: Stay, start: number) => s.kind === 'food' ? s.people : spanOf({ kind: s.kind, start, end: s.end });
 /** 택배 선물: 보내는 사람이 사고, 받는 주소는 친구가 따로 적는다 */
 export function newGift(x: { shop: string; shopName: string; qty: number; say: string }, g: Goods, s: Shop, now: number): Book {

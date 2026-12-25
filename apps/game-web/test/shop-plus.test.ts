@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autoQuote, rangeFor, faqHit, newPro, newSteps, newStop, nextStep, rateFor, stopNow, unitAt } from '../src/talk/app/shop-plus.ts';
-import { dueOf, newAsk, newDeal, newStay, oddBook, putGoods, readShop, type Goods } from '../src/talk/app/shop.ts';
+import { bookDays, daysTo, dueOf, newAsk, newDeal, newStay, oddBook, putGoods, readShop, type Goods } from '../src/talk/app/shop.ts';
 import { answerOf, ANSWER } from '../src/pages/post-count.ts';
 
 const H = 3_600_000, T = Date.UTC(2026, 11, 21, 3), base = { cat: 'food', area: '독산동', goods: [], faq: [], deals: [], quote: true };
@@ -45,4 +45,10 @@ test('여러 가게 단가표로 본 예상 금액은 3곳부터', () => {
   const a = [{ name: '에어컨 청소', price: 50_000 }], b = [{ name: '에어컨 청소', price: 70_000 }], c = [{ name: '에어컨 청소', price: 60_000 }], d = [{ name: '이사', price: 1 }];
   assert.equal(rangeFor([a, b, d], '에어컨 청소 부탁'), null);
   assert.deepEqual(rangeFor([a, b, c, d, undefined], '에어컨 청소 부탁'), { n: 3, lo: 50_000, mid: 60_000, hi: 70_000 });
+});
+test('예약 달력: 묵는 날은 나가는 날까지 잇고, 맛집과 보통 예약은 하루', () => {
+  const at = (d: number, hh: number) => new Date(2026, 11, d, hh).getTime(), n = (kind: 'car' | 'stay' | 'food', a: number, b: number) => bookDays({ start: a, stay: { kind, end: b, people: 2 } }).map((x) => x.getDate());
+  assert.deepEqual(n('stay', at(30, 15), new Date(2027, 0, 2, 11).getTime()), [30, 31, 1, 2]); assert.deepEqual(n('car', at(28, 10), at(29, 10)), [28, 29]); assert.deepEqual(n('food', at(28, 18), at(28, 18)), [28]);
+  assert.equal(bookDays({ start: at(28, 9) }).length, 1); assert.equal(bookDays({ start: at(1, 9), stay: { kind: 'car', end: at(1, 9) + 999 * 24 * H, people: 1 } }).length, 32);
+  assert.equal(daysTo(at(28, 0), at(27, 23)), 1); assert.equal(daysTo(at(28, 23), at(28, 1)), 0); assert.equal(daysTo(at(27, 23), at(28, 1)), -1);
 });

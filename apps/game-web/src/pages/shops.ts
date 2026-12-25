@@ -14,7 +14,7 @@ import { openModal } from '../ui/modal.ts';
 import { avatar, roomHref, talkPage, txnId } from '../talk/session.ts';
 import { KIND, kindOf, MatrixError, SHARED, sharedOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
-import { ASK_MAX, ASK_MORE, DEALS, dueOf, matchShops, putSeller, CATS, clean, codeOf, compareQuotes, dayTime, GIFTS, isTrip, liveDeals, newAsk, newBook, newDeal, newDelivery, newGift, newInquiry, newStay, newTake, offOf, openNow, parseFaq, parseGoods, readKeys, readShop, sellable, SHOP, SHOP_DONE, SHOP_REVIEW, SHOP_DEAL, SHOP_IN, typedCode, unitsOf, type Book, type Ask, type Cat, type Deal, type Goods, type Hours, type Quote, type Shop, type ShopGift, type Stay, type Way } from '../talk/app/shop.ts';
+import { ASK_MAX, ASK_MORE, bookDays, daysTo, DEALS, dueOf, matchShops, putSeller, CATS, clean, codeOf, compareQuotes, dayTime, GIFTS, isTrip, liveDeals, newAsk, newBook, newDeal, newDelivery, newGift, newInquiry, newStay, newTake, offOf, openNow, parseFaq, parseGoods, readKeys, readShop, sellable, SHOP, SHOP_DONE, SHOP_REVIEW, SHOP_DEAL, SHOP_IN, typedCode, unitsOf, type Book, type Ask, type Cat, type Deal, type Goods, type Hours, type Quote, type Shop, type ShopGift, type Stay, type Way } from '../talk/app/shop.ts';
 import type { BIZ as BizTree } from '../talk/app/biz.ts';
 import { checkQr, dealAct, hiddenGifts, putDeal, unrate } from '../talk/shop-server.ts';
 import { ended, live as onLive, liveDeal, slotNote } from '../talk/shop-live.ts';
@@ -380,22 +380,28 @@ function compareTable(quoted: Order[], stars: Map<string, number>) {
 }
 /** 길 찾기: 휴대폰의 지도 앱을 고르게 한다(안드로이드 geo:, 아이폰 지도), 컴퓨터는 오픈스트리트맵 */
 export const mapLink = (where: string) => /android/i.test(navigator.userAgent) ? `geo:0,0?q=${encodeURIComponent(where)}` : /iphone|ipad/i.test(navigator.userAgent) ? `https://maps.apple.com/?q=${encodeURIComponent(where)}` : `https://www.openstreetmap.org/search?query=${encodeURIComponent(where)}`;
-/** 예약 달력: 이번 달부터, 예약이 있는 날에 점. 날짜를 누르면 그날 예약을 보여 준다 */
+/** 예약 달력: 이번 달부터, 예약이 있는 날에 점. 여러 날 묵거나 빌리면 그 기간을 연두 막대로 잇는다. 날짜를 누르면 그날 예약을 보여 준다 */
 function bookCalendar(list: Order[]) {
   let at = new Date(); at = new Date(at.getFullYear(), at.getMonth(), 1);
   const box = h('details', { class: 'sh-cal' }, h('summary', {}, '달력으로 보기')), body = h('div', {}), out = h('ul', { class: 'sh-cal-day' }); box.append(body, out);
   const key = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
-  const byDay = new Map<string, Order[]>(); for (const o of list) if (o.mine.start) byDay.set(key(o.mine.start), [...byDay.get(key(o.mine.start)) ?? [], o]);
+  const byDay = new Map<string, Order[]>(), bar = new Map<string, string>(), today = key(Date.now());
+  for (const o of list) if (o.mine.start) { const ds = bookDays(o.mine as Book); ds.forEach((d, i) => { const k = key(d.getTime()); byDay.set(k, [...byDay.get(k) ?? [], o]); if (ds.length > 1) bar.set(k, `${bar.get(k) ?? ' in'}${i ? ' l' : ''}${i < ds.length - 1 ? ' r' : ''}`); }); }
   const draw = () => {
     const y = at.getFullYear(), m = at.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
     const nav = (d: number, label: string) => h('button', { type: 'button', class: 'btn btn--line btn--sm', 'aria-label': label, onclick: () => { at = new Date(y, m + d, 1); draw(); } }, d < 0 ? '‹' : '›');
     set(body, h('div', { class: 'sh-cal-head' }, nav(-1, '지난달'), h('b', {}, `${y}. ${m + 1}`), nav(1, '다음달')),
       h('div', { class: 'sh-cal-grid', role: 'grid' }, ...['일', '월', '화', '수', '목', '금', '토'].map((w) => h('span', { class: 'sh-cal-w' }, w)), ...Array.from({ length: first }, () => h('span', {})),
-        ...Array.from({ length: days }, (_, i) => { const os = byDay.get(`${y}-${m}-${i + 1}`) ?? []; return h('button', { type: 'button', class: os.length ? 'sh-cal-d has' : 'sh-cal-d', 'aria-label': os.length ? tr('{0}월 {1}일 예약 {2}건').replace('{0}', String(m + 1)).replace('{1}', String(i + 1)).replace('{2}', String(os.length)) : tr('{0}월 {1}일').replace('{0}', String(m + 1)).replace('{1}', String(i + 1)), onclick: () => set(out, ...os.map((o) => h('li', {}, raw(`${new Date(o.mine.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ${o.mine.title}`)))) }, String(i + 1)); })));
+        ...Array.from({ length: days }, (_, i) => { const k = `${y}-${m}-${i + 1}`, os = byDay.get(k) ?? []; return h('button', { type: 'button', class: `sh-cal-d${os.length ? ' has' : ''}${bar.get(k) ?? ''}`, 'aria-current': k === today ? 'date' : undefined, 'aria-label': os.length ? tr('{0}월 {1}일 예약 {2}건').replace('{0}', String(m + 1)).replace('{1}', String(i + 1)).replace('{2}', String(os.length)) : tr('{0}월 {1}일').replace('{0}', String(m + 1)).replace('{1}', String(i + 1)), onclick: () => set(out, ...os.map((o) => h('li', {}, raw(`${new Date(o.mine.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ${o.mine.title}`)))) }, String(i + 1)); })));
   };
   draw(); return box;
 }
 
+/** 예약 카드 위 한 줄: 며칠 남았는지. 배달처럼 날을 정하지 않은 주문에는 없다 */
+function whenLeft(o: Order) {
+  const b = o.mine as Book; if (b.order !== 'book' || b.way !== 'visit' && b.way !== 'pickup' || !b.start) return null;
+  const n = daysTo(b.start, Date.now()); return n < 0 ? null : h('p', { class: 'sh-left' }, n ? tr('{0}일 뒤').replace('{0}', String(n)) : '오늘이에요');
+}
 export function bookingsPage() {
   let side: 'me' | 'shop' = 'me', cur: MatrixClient | null = null, sig = '', by: 'price' | 'date' | 'stars' = 'price', tab: '' | 'quote' | 'book' = ''; const stars = new Map<string, number>(), box = h('div', { class: 'club sh' });
   const draw = (force = false) => {
@@ -419,7 +425,7 @@ export function bookingsPage() {
         quoted.length > 1 ? compareTable(quoted, stars) : null,
         ...won.map(card), ...quoted.map((o) => h('div', {}, stars.get(o.mine.shop) ? h('p', { class: 'muted' }, raw(`★ ${stars.get(o.mine.shop)!.toFixed(1)}`)) : null, card(o))), os.some((o) => o.mine.order === 'ask' && (o.state === 'asked' || won.length && o.state === 'quoted')) ? action('견적 그만 받기', async () => confirmAction('아직 고르지 않은 가게에 그만 받는다고 알릴까요?', async () => { await stopAsks(c, group); toast('견적을 그만 받아요.'); draw(true); })) : null, ...os.filter((o) => !won.includes(o) && !quoted.includes(o)).map(card)); }),
       view === 'quote' && !asks.size ? empty('📋', '아직 받은 견적이 없어요', '여러 가게에 한 번에 물어보고 값과 날짜를 나란히 비교해요.', '견적 요청하기', '#/shops?do=ask') : null,
-      ...(view === 'book' ? [h('div', { class: 'd-h' }, h('h2', {}, '다가오는 예약'), h('small', {}, next.length ? `${next.length}건` : '')), rest.length ? bookCalendar(rest) : null, ...next.map((o) => h('div', { class: 'sh-next' }, card(o))),
+      ...(view === 'book' ? [h('div', { class: 'd-h' }, h('h2', {}, '다가오는 예약'), h('small', {}, next.length ? `${next.length}건` : '')), next.length ? bookCalendar(next) : null, ...next.map((o) => h('div', { class: 'sh-next' }, whenLeft(o), card(o))),
         next.length ? null : empty('🎟️', '다가오는 예약이 없어요', '톡에서 바로 예약하면 여기에 QR 카드가 생겨요.', '톡에서 예약하러 가기', '#/talk'),
         past.length ? h('details', { class: 'sh-past' }, h('summary', {}, `지난 예약 ${past.length}건`), ...past.map(card)) : null] : []),
       ...(side === 'shop' ? [h('div', { class: 'd-h' }, h('h2', {}, '받은 예약과 견적'), h('small', {}, rest.length ? `${rest.length}건` : '내역 없음')), ...rest.map(card), rest.length ? null : h('div', { class: 'd-sheet d-none' }, icQrCode(), h('b', {}, '아직 받은 예약이 없어요'), link('톡에서 예약하러 가기', '#/talk'))] : []),
