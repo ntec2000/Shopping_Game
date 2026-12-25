@@ -17,6 +17,7 @@ import { shipView } from '../mall/ship-ui.ts';
 import { btn } from '../mall/ui.ts';
 import { keywordAds } from '../mall/keyword-ads.ts';
 import { photoSrc } from '../mall/view.ts';
+import { lucide } from '../ui/lucide.ts';
 import { featureOn } from '../ui/features.ts';
 import { openModal } from '../ui/modal.ts';
 import { qrImg } from '../ui/qr.ts';
@@ -211,6 +212,24 @@ function startShop(can: readonly string[], done: () => void): HTMLElement {
 
 const NEXT: Record<string, [string, string][]> = { placed: [['accept', '주문 받기'], ['cancel', '거절']], accepted: [['ready', '준비 끝'], ['cancel', '취소']], ready: [['picked', '손님이 받아 감'], ['noshow', '오지 않음']] };
 
+/** 값을 누르면 그 자리가 입력칸이 된다. 그사이 팔린 재고를 덮지 않게 저장 직전의 상품에서 값만 바꾼다 */
+function priceEdit(p: Product, done: () => void): HTMLElement {
+  if (p.held || p.status !== 'open' && p.status !== 'hidden') return h('b', { class: 'num' }, fmtWon(p.sale || p.price));
+  const key = p.sale ? 'sale' : 'price', name = tr(p.sale ? '할인가' : '가격'), box = h('span', { class: 'ml-now' });
+  const show = (back = false) => { const b = h('button', { type: 'button', class: 'ml-now__b num', 'aria-label': `${p.name} ${name} ${fmtWon(p[key])} ${tr('고치기')}`, onclick: edit }, fmtWon(p[key]), lucide('pencil')); set(box, b); if (back) b.focus(); };
+  const edit = () => {
+    const e = inp(name, p[key], { type: 'number', inputmode: 'numeric', step: 10, min: 0 }), go = btn('저장', 'btn--sm', async () => {
+      if (num(e) === p[key]) { show(true); return; }
+      const now = (await mall.mine()).products.find((x) => x.id === p.id); if (!now) { done(); return; }
+      const next = { ...now, [key]: num(e) }, bad = key === 'sale' && num(e) < 100 ? ['가격은 100원부터, 10원 단위로 적어 주세요.'] : checkProduct(next); if (bad[0]) throw new Error(bad[0]);
+      await mall.saveItem(next); done();
+    });
+    e.onkeydown = (k) => { if (k.isComposing) return; if (k.key === 'Enter') go.click(); else if (k.key === 'Escape') show(true); };
+    set(box, e, go, btn('취소', 'btn--ghost btn--sm', () => show(true))); e.focus(); e.select();
+  };
+  show(); return box;
+}
+
 export function mallSellerPage(): Page {
   const el = h('div', { class: 'ml' }), page: Page = { el, title: '내 가게' }; let tab = 'items', shops: Shop[] = [];
   async function load() {
@@ -222,7 +241,7 @@ export function mallSellerPage(): Page {
     try { if (alerts) localStorage.setItem(SELLER, ['-', ...alerts.orders.slice(-100)].join(',')); } catch { /* 알림만 못 한다 */ }
     const waiting = d.orders.filter((o) => o.shipping ? ['placed', 'accepted', 'returning', 'exchanging'].includes(o.status) : NEXT[o.status]).length, tabs: [string, string][] = [['items', `상품 ${d.products.length}`], ['orders', `주문 ${waiting}`], ['asks', `문의 ${d.asks.filter((a) => !a.answer).length}`], ...(alerts ? [['sales', '매출'] as [string, string]] : []), ...(s.status === 'APPROVED' ? [['ads', '광고'] as [string, string]] : []), ...(featureOn('stats') ? [['stats', '통계'] as [string, string]] : []), ['shop', '가게']];
     const state: Record<Product['status'], string> = { open: '파는 중', hidden: '숨김', review: '확인 중', draft: '임시 저장' };
-    const items = () => [btn('상품 올리기', 'btn--block', () => editProduct(el, null, s, again)), alerts ? itemTools(d, again) : null, d.products.length ? h('ul', { class: 'ml-lines' }, ...d.products.map((p) => h('li', {}, p.photos[0] ? h('img', { src: photoSrc(p.photos[0]), alt: '' }) : null, h('div', {}, h('b', {}, p.name ? raw(p.name) : '이름 없음'), h('small', {}, p.held ? '신고 확인 중' : state[p.status], ` · 재고 ${stockOf(p)}`), h('b', { class: 'num' }, fmtWon(p.sale || p.price)),
+    const items = () => [btn('상품 올리기', 'btn--block', () => editProduct(el, null, s, again)), alerts ? itemTools(d, again) : null, d.products.length ? h('ul', { class: 'ml-lines' }, ...d.products.map((p) => h('li', {}, p.photos[0] ? h('img', { src: photoSrc(p.photos[0]), alt: '' }) : null, h('div', {}, h('b', {}, p.name ? raw(p.name) : '이름 없음'), h('small', {}, p.held ? '신고 확인 중' : state[p.status], ` · 재고 ${stockOf(p)}`), priceEdit(p, again),
       h('span', { class: 'ml-qty' }, btn('고치기', 'btn--ghost btn--sm', () => editProduct(el, p, s, again)), !p.held && (p.status === 'open' || p.status === 'hidden') ? btn(p.status === 'open' ? '숨기기' : '다시 팔기', 'btn--ghost btn--sm', async () => { await mall.saveItem({ ...p, status: p.status === 'open' ? 'hidden' : 'open' }); again(); }) : null,
         btn('똑같이 하나 더', 'btn--ghost btn--sm', () => editProduct(el, { ...cleanProduct(p), id: '', status: 'draft', sold: 0, reviews: 0, stars: 0, at: 0 }, s, again))))))) : h('p', { class: 'muted' }, '아직 올린 상품이 없어요.')];
     const orders = () => [featureOn('mallqueue') && s.queue ? queueDesk() : null, h('p', { class: 'ml-say' }, `받아 간 주문 합계 ${fmtWon(d.orders.filter((o) => o.status === 'picked' || o.status === 'delivered').reduce((n, o) => n + o.total, 0))}`), alerts && d.orders.length ? orderTools(d, again, !!s.shipping || d.orders.some((o) => o.shipping)) : null, ...d.orders.map((o) => h('section', { class: 'sheet' }, h('div', { class: 'ml-h' }, o.shipping ? h('h3', {}, '택배 주문') : o.table ? h('h3', {}, tr('테이블 {0}번').replace('{0}', String(o.table))) : h('h3', { class: 'num' }, raw(o.pickupCode ?? ''), o.place ? h('small', {}, raw(` · ${o.place}`)) : null), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)), o.shipping ? null : o.table ? h('p', {}, '매장 안 주문 · 결제는 매장에서') : h('p', {}, pickupText(o.pickupAt)),

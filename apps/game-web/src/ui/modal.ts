@@ -1,4 +1,4 @@
-import { h } from './dom.ts';
+import { h, prefersReducedMotion } from './dom.ts';
 import { holdBack } from './back.ts';
 
 /** 공용 팝업: 뒤 화면 가림, Esc·바깥·아래 X로 닫기. 열려 있는 동안 document에 'kkb-modal' 이벤트(open/close)를 보낸다 (게임 일시정지용) */
@@ -26,7 +26,22 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
   document.body.append(root); const off = holdBack(close, opts.closable !== false);
   document.dispatchEvent(new CustomEvent('kkb-modal', { detail: 'open' }));
   requestAnimationFrame(() => box.focus());
+  if (opts.closable !== false) pullDown(box, close);
   return { close, box };
+}
+/** 아래에서 올라온 창의 손잡이(맨 위 48px)를 끌어 내려 닫는다. 조금 내리다 놓으면 제자리로 돌아간다 */
+function pullDown(box: HTMLElement, close: () => void) {
+  let from = 0, at = 0, dy = 0, on = false;
+  box.addEventListener('touchstart', (e) => {
+    const t = e.touches[0]!; dy = 0; from = t.clientY; at = e.timeStamp;
+    on = e.touches.length === 1 && box.scrollTop <= 0 && innerWidth < 768 && from - box.getBoundingClientRect().top < 48 && !(e.target as Element).closest('button, a, input, select, textarea, canvas, [contenteditable]');
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => { if (!on) return; if (e.cancelable) e.preventDefault(); dy = Math.max(0, e.touches[0]!.clientY - from); box.style.transform = `translateY(${dy}px)`; }, { passive: false });
+  const end = (ok: boolean, ms = 0) => {
+    if (!on) return; on = false; if (ok && (dy > 110 || dy > 24 && dy / ms > .6)) { close(); return; }
+    box.style.transform = ''; if (dy && !prefersReducedMotion()) box.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' });
+  };
+  box.addEventListener('touchend', (e) => end(true, e.timeStamp - at)); box.addEventListener('touchcancel', () => end(false));
 }
 /** 팝업이 하나라도 열려 있나 */
 export const modalOpen = () => !!document.querySelector('.mdl:not(.is-out), .deck:not(.is-out)');

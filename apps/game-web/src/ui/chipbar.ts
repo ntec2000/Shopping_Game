@@ -1,17 +1,19 @@
 // Lucian UX/UI Prompt #242 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#242
 // 칩 바: 위에 붙어 있는 가로 칩 줄. 칩을 누르면 그 구역으로 가고, 스크롤하면 지금 보는 구역의 칩이 켜진다.
-import { h } from './dom.ts';
+import { h, prefersReducedMotion } from './dom.ts';
+
+const glide = () => prefersReducedMotion() ? 'auto' : 'smooth';
 
 export function chipBar(sections: { id: string; label: string; count?: number }[], label = '구역 바로 가기') {
   const chips = sections.map((s) => h('a', { class: 'chipbar__chip', href: `#${s.id}`, 'data-id': s.id,
-    onclick: (e: Event) => { e.preventDefault(); document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setOn(s.id); } },
+    onclick: (e: Event) => { e.preventDefault(); document.getElementById(s.id)?.scrollIntoView({ behavior: glide(), block: 'start' }); setOn(s.id); } },
     s.label, s.count !== undefined ? h('span', { class: 'num' }, String(s.count)) : null));
   const el = h('nav', { class: 'chipbar', 'aria-label': label }, ...chips);
   function setOn(id: string) {
     for (const c of chips) {
       const on = c.dataset.id === id;
       c.toggleAttribute('aria-current', on);
-      if (on) c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      if (on) c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: glide() });
     }
   }
   let io: IntersectionObserver | null = null;

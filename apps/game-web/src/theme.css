@@ -254,7 +254,6 @@ body { background: var(--bg); font-size: 1.0625rem; }
 .lv, .lv--done, .lv--done.is-me { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .lv--done.is-me { border-color: var(--mint); }
 .lv__top { font-size: .9375rem; }
-.lv__dot::before { animation: none; }
 .lv__clock { color: var(--ink-2); }
 .lv__body { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
 .lv__art, .lv__body .aart { width: 64px; border-radius: 12px; }
@@ -266,7 +265,6 @@ body { background: var(--bg); font-size: 1.0625rem; }
 .lv__bar { background: var(--surface-2); }
 .lv__counts { font-size: .8125rem; }
 
-.lv__live-dot { animation: none; }
 .lv-log li { font-size: .9375rem; }
 .lv-log time { font-size: .8125rem; }
 .lv-next__in { font-size: .9375rem; }

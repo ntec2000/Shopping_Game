@@ -5,6 +5,7 @@ import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
 import { api, type Coupon, type InviteView, type MissionsView, type ShopStampCard, type StampsView } from '../api/index.ts';
 import { raw, fmtNum, h, toast, locale, tr } from '../ui/dom.ts';
+import { copyBtn } from '../ui/alive.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import type { Act } from '../talk/earn-data.ts';
 import { play } from '../ui/sfx.ts';
@@ -80,8 +81,7 @@ export const rankingPage = () => page('랭킹', async (el, reload) => {
 /** 친구 초대: 내 코드 공유, 친구 코드 넣기 (까까바 회원 연결 후) */
 export const invitePage = () => page('친구 초대', async (el, reload) => {
   const v: InviteView = await api.invite();
-  const copy = h('button', { type: 'button', class: 'btn btn--ghost' }, '코드 복사');
-  copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v.code); toast('초대 코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
+  const copy = copyBtn('코드 복사', () => v.code, 'btn--ghost', '초대 코드를 복사했어요', '길게 눌러 복사해 주세요');
   const share = h('button', { type: 'button', class: 'btn' }, '공유하기');
   share.hidden = !('share' in navigator);
   share.addEventListener('click', async () => { const s = await import('../talk/session.ts').catch(() => null), c = s?.client; const url = c ? await (await import('../talk/invite.ts')).onceLink(c) : `${location.origin}${location.pathname}?kkb_ref=${v.code}`; void navigator.share?.({ text: v.open === false ? '까까바톡에서 같이 놀아요!' : `까까바톡에서 같이 놀아요! 이 링크로 가입하면 둘 다 ${fmtNum(v.points)}P를 받아요.`, url }).catch(() => {}); });
@@ -199,8 +199,7 @@ export const walletPage = () => page('쿠폰 지갑', async (el) => {
   el.replaceChildren(TALK ? await myWallet(list.length) : '',
     sheet('wl-h', '내 할인권', h('span', { class: 'muted num' }, `${list.length}장 · ${fmtNum(total)}원`),
       list.length ? h('ul', { class: 'wl-list' }, ...list.map((c) => {
-        const b = h('button', { type: 'button', class: 'btn btn--sm', 'aria-label': `${c.title} 코드 복사` }, '복사');
-        b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c.code); toast('코드를 복사했어요'); } catch { toast('길게 눌러 복사해 주세요', 'err'); } });
+        const b = copyBtn('복사', () => c.code, 'btn--sm', '코드를 복사했어요', '길게 눌러 복사해 주세요'); b.setAttribute('aria-label', tr(`${c.title} 코드 복사`));
         return h('li', { class: 'wl-item' },
           h('div', {}, h('b', {}, c.title), h('p', { class: 'num muted' }, c.code), h('small', { class: 'muted' }, new Date(c.at).toLocaleDateString(locale()))),
           h('div', { class: 'wl-side' }, h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'), b));

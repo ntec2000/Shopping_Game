@@ -137,7 +137,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
     ...(talkOnly() ? ONLY_TABS : TABS.filter(([href]) => routeOn(href))).map(([href, label, ic, re]) => {
       const live = href === '#/live';
       return h('a', { href, class: live ? 'tab-live' : undefined, 'aria-current': re.test(route) ? 'page' : undefined },
-        live ? h('span', { class: 'tab-live__btn' }, ic()) : ic(), h('span', { class: 'tab__label' }, label), live ? liveClock : href === '#/talk' ? talkCount : null);
+        live ? h('span', { class: 'tab-live__btn' }, ic()) : h('span', { class: 'tab__i' }, ic()), h('span', { class: 'tab__label' }, label), live ? liveClock : href === '#/talk' ? talkCount : null);
     }));
   const admin = !TALK && (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, raw(`© ${CO.name}`)), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;

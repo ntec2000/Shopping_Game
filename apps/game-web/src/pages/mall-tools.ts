@@ -25,13 +25,18 @@ export function alertBox(a: Alerts, d: Mine, go: (tab: string) => void): HTMLEle
 }
 
 export function salesTab(): HTMLElement {
-  const box = h('section', { class: 'sheet' }), out = h('div', {}), chips = h('div', { class: 'ml-chips', role: 'group', 'aria-label': '기간' }); let days = 7, asked = 0;
+  const box = h('section', { class: 'sheet' }), out = h('div', {}), chips = h('div', { class: 'ml-chips', role: 'group', 'aria-label': '기간' }); let days = 7, asked = 0, by: keyof Sale = 'date', up = false;
   const load = async () => {
     const my = ++asked, from = today(days - 1), to = today(); set(chips, ...[7, 30, 90].map((n) => h('button', { type: 'button', 'aria-pressed': String(n === days), onclick: () => { days = n; void load().catch((e: Error) => toast(e.message, 'err')); } }, `${n}일`)));
     const rows = fillSales((await mall.sales(from, to)).rows, from, to); if (my !== asked) return;
-    const top = Math.max(1, ...rows.map((r) => r.total)), sum = (k: 'count' | 'total') => rows.reduce((n, r) => n + r[k], 0), shown: Sale[] = rows.filter((r) => days === 7 || r.count).reverse();
+    const top = Math.max(1, ...rows.map((r) => r.total)), sum = (k: 'count' | 'total') => rows.reduce((n, r) => n + r[k], 0), list: Sale[] = rows.filter((r) => days === 7 || r.count), lines = h('tbody', {}), marks: [HTMLElement, keyof Sale][] = [];
+    // 표의 제목을 누르면 그 칸의 순서로 바뀐다. 한 번 더 누르면 거꾸로
+    const sort = () => { list.sort((a, b) => (a[by] < b[by] ? -1 : a[by] > b[by] ? 1 : a.date < b.date ? -1 : 1) * (up ? 1 : -1)); marks.forEach(([th, k]) => th.setAttribute('aria-sort', k !== by ? 'none' : up ? 'ascending' : 'descending'));
+      set(lines, ...list.map((r) => h('tr', { style: `--w:${Math.round(r.total / top * 100)}%` }, h('th', { scope: 'row' }, raw(r.date.slice(5).replace('-', '. '))), h('td', { class: 'num' }, raw(String(r.count))), h('td', { class: 'num' }, fmtWon(r.total))))); };
+    const head = (label: string, k: keyof Sale) => { const th = h('th', { scope: 'col' }, h('button', { type: 'button', onclick: () => { up = k === by && !up; by = k; sort(); } }, label)); marks.push([th, k]); return th; };
+    const table = h('table', { class: 'ml-sales' }, h('thead', {}, h('tr', {}, head('날짜', 'date'), head('주문', 'count'), head('매출', 'total'))), lines); sort();
     set(out, h('p', {}, h('b', { class: 'num ml-big-n' }, fmtWon(sum('total'))), h('small', {}, raw(' '), `주문 ${sum('count')}건`)),
-      shown.length ? h('table', { class: 'ml-sales' }, h('thead', {}, h('tr', {}, h('th', {}, '날짜'), h('th', {}, '주문'), h('th', {}, '매출'))), h('tbody', {}, ...shown.map((r) => h('tr', { style: `--w:${Math.round(r.total / top * 100)}%` }, h('th', { scope: 'row' }, raw(r.date.slice(5).replace('-', '. '))), h('td', { class: 'num' }, raw(String(r.count))), h('td', { class: 'num' }, fmtWon(r.total)))))) : h('p', { class: 'muted' }, '이 기간에는 매출이 없어요.'),
+      list.length ? table : h('p', { class: 'muted' }, '이 기간에는 매출이 없어요.'),
       btn('매출을 표로 저장', 'btn--ghost btn--block', () => down(tr('매출'), heads([['날짜', '주문', '매출'], ...rows.map((r) => [r.date, String(r.count), String(r.total)])]))));
   };
   set(box, h('h3', {}, '날짜별 매출'), chips, out, h('p', { class: 'muted' }, '손님이 받은 주문만, 주문한 날짜로 세요. 최근 90일까지 볼 수 있어요.')); void load().catch((e: Error) => set(out, h('p', { class: 'muted' }, raw(e.message)))); return box;
