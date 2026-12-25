@@ -9,6 +9,7 @@ import { openModal } from '../ui/modal.ts';
 import { fold, foldFind } from '../ui/fold.ts';
 import { inApp } from '../ui/app-shell.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
+import { setTilt, tiltOn } from '../ui/touch-fx.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
 import { blockedOf, friendsOf, saveFriends } from '../talk/friends.ts';
 import { setFlag } from '../talk/kit/contacts.ts';
@@ -73,7 +74,8 @@ export function settingsPage() {
       menuRow('소리 시험과 소리가 안 날 때', async () => (await import('../talk/sound-check.ts')).openSoundCheck()),
       flip('경매 긴급 호출 알림', '친구가 경매로 부르면 알려 드려요. 꺼도 카드는 대화방에 남아요.', c.account.get(SUMMON)?.off !== true, (on) => c.setAccount(SUMMON, { ...c.account.get(SUMMON), off: !on })));
     const chats = () => sheet('채팅', note('대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.'), menuRow('답장 조언과 개인정보 동의', go('#/my-info')), menuRow('달력과 약속', go('#/calendar')), featureOn('lineads') ? (() => { const sw = h('input', { type: 'checkbox', role: 'switch', class: 'k-switch', checked: !lineAdsOff(), 'aria-label': tr('내 메시지 아래 광고줄'), onchange: () => setLineAdsOff(!sw.checked) }) as HTMLInputElement; return h('label', { class: 'set-sw' }, h('span', {}, h('b', {}, '내 메시지 아래 광고줄'), h('small', {}, '광고를 보면 포인트가 쌓여요. 끄면 이 기기에서 보이지 않아요.')), sw); })() : null);
-    const look = () => sheet('화면', menuRow('쉬운 화면 (큰 글자)', go('#/simple')), menuRow('앱처럼 쓰기 (아이콘, 알림, 연락처)', async () => (await import('../talk/app-setup.ts')).openAppSetup(c)), menuRow('흐르는 소식 고르기', go('#/ticker')));
+    const look = () => sheet('화면', menuRow('쉬운 화면 (큰 글자)', go('#/simple')), menuRow('앱처럼 쓰기 (아이콘, 알림, 연락처)', async () => (await import('../talk/app-setup.ts')).openAppSetup(c)), menuRow('흐르는 소식 고르기', go('#/ticker')),
+      flip('카드 기울기', '포인트 카드와 명함이 누른 쪽으로 살짝 기울어요.', tiltOn(), setTilt));
     const data = async () => { const e = await navigator.storage?.estimate?.().catch(() => null), mb = (n = 0) => `${(n / 1_048_576).toFixed(1)}MB`, used = h('b', { class: 'num' }, raw(mb(e?.usage)));
       sheet('데이터와 저장 공간', h('p', {}, '이 기기에서 쓰는 공간 ', used), actBtn('임시 파일 지우기', 'btn--ghost btn--block', async () => { for (const k of await caches.keys()) if (k !== 'kkb-set') await caches.delete(k); const x = await navigator.storage?.estimate?.(); set(used, raw(mb(x?.usage))); toast('임시 파일을 지웠어요. 대화와 사진은 서버에 그대로 있어요.'); }), note('대화와 사진은 지워지지 않아요. 앱을 다시 열면 필요한 파일을 새로 받아요.')); };
     const backup = () => sheet('백업', menuRow('비밀 대화 열쇠 보관', async () => (await import('../talk/secret-ui.ts')).openKeybox(c)), menuRow('내 기록 백업 파일', go('#/namecards')), note('보통 대화는 서버에 남아 있어서 다시 로그인하면 그대로 보여요. 비밀 대화는 열쇠를 보관해야 다른 기기에서 볼 수 있어요. 대화 한 방을 글 파일로 받으려면 그 대화방의 메뉴에서 내보내기를 누르세요.'));

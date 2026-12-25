@@ -30,6 +30,7 @@ import './scene.css';
 import './bg.css';
 import { startBg } from './ui/bg.ts';
 import './nav.css';
+import './touch-fx.css';
 import { fileKit } from './ui/filekit.ts';
 fileKit();
 try { const css = TALK && localStorage.getItem('kkb-css'); if (css) document.documentElement.style.cssText = css; } catch { /* 기본색 */ } // 고른 테마를 첫 화면부터(own-data.ts useTheme이 저장한다)
@@ -312,3 +313,4 @@ startPwa();
 startPinch();
 if (TALK) startFull();
 void import('./ui/alive.ts').then((x) => x.startAlive()).catch(() => {}); // 단추가 살아 움직이는 부품. 못 받아도 단추는 그대로 눌린다
+void import('./ui/touch-fx.ts').then((x) => x.startTouchFx()).catch(() => {}); // 누른 자리 물결과 카드 기울기. 보이기만 한다

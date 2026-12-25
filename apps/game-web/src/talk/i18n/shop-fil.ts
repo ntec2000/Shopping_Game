@@ -9199,6 +9199,8 @@ export const shopFil: Record<string, string> = {
   "앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.": "Sinasabi ang bagong mensahe habang ginagamit ang app.",
   "효과음": "Sound effects",
   "단추와 게임의 소리예요.": "Tunog ng button at laro.",
+  "카드 기울기": "Pagkiling ng card",
+  "포인트 카드와 명함이 누른 쪽으로 살짝 기울어요.": "Bahagyang kumikiling ang points card at business card sa pinindot mong gilid.",
   "경매 긴급 호출 알림": "Alert ng tawag sa auction",
   "친구가 경매로 부르면 알려 드려요. 꺼도 카드는 대화방에 남아요.": "Inaabisuhan ka kapag tinawag sa auction. Kahit naka-off, nasa chat pa rin ang card.",
   "대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.": "Itakda ang background, laki ng teksto, alert, lock at export kada chat sa menu sa kanang itaas.",
