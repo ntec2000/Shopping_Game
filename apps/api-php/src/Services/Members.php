@@ -100,6 +100,7 @@ final class Members
         return ['total' => $n(''), 'today' => (int) $this->db->one("SELECT COUNT(*) n $base AND a.created_at >= ? - INTERVAL 9 HOUR", [$today])['n'],
             'week' => $n('AND a.created_at >= UTC_TIMESTAMP(3) - INTERVAL 7 DAY'), 'month' => $n('AND a.created_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY'),
             'byMethod' => ['톡 아이디' => $n('AND a.linked_member_id IS NULL'), '까까바 연결' => $n('AND a.linked_member_id IS NOT NULL')],
+            'leaving' => Withdraw::reasons($this->db),
             'withdrawn' => (int) $this->db->one('SELECT COUNT(*) n FROM kg_accounts WHERE token_version = 0')['n'],
             'daily' => array_map(fn ($r) => ['day' => $r['d'], 'n' => (int) $r['n']], $days), 'recent' => array_map(fn ($r) => $this->row($r, []), $recent)];
     }
