@@ -25,6 +25,7 @@ foreach ($jobs as $name => $sql) {
     do { $k = $db->pdo->exec($sql); $n += (int) $k; } while ($k >= 5000 && microtime(true) < $until);
     echo "$name: $n\n";
 }
+try { Kkb\Services\Withdraw::tidy($db); echo "leave-reasons: ok\n"; } catch (PDOException) { echo "leave-reasons: 0\n"; } // 0084 전 DB
 try { Kkb\Services\OpenPolls::tidy($db); echo "open-polls: ok\n"; } catch (PDOException) { echo "open-polls: 0\n"; } // 0083 전 DB
 // 노래방 곡 목록: 매일 새 곡을 더하고 7일마다 전체를 다시 확인한다. 실패하면 이전 목록을 그대로 둔다
 try { $sing = new Kkb\Services\Karaoke($db); $sing->key = trim($conf('KG_YOUTUBE_KEY')); echo 'karaoke: ' . json_encode($sing->refresh(min($until, microtime(true) + 150), true)) . "\n"; } catch (Throwable $e) { echo 'karaoke: failed ' . $e::class . "\n"; }

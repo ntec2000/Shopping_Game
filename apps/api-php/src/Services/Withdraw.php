@@ -122,8 +122,29 @@ final class Withdraw
         });
         $this->removePhotos($files);
         ShopDocs::unlink($docs); // 등록증 사진 파일은 줄을 지우고 커밋한 뒤에
+        if (!$check) $this->reason($body);
         return ['ok' => true];
     }
+
+    public const WHY = ['hard', 'missing', 'noisy', 'error', 'privacy', 'again', 'friends', 'etc', 'skip'];
+    /** 탈퇴 이유는 회원 번호 없이 따로 남긴다. 적지 못해도 탈퇴는 된 것이다 */
+    private function reason(array $b): void
+    {
+        $why = $b['why'] ?? null; $note = is_string($b['note'] ?? null) ? $b['note'] : '';
+        if (!is_string($why) || !in_array($why, self::WHY, true) || $why === 'skip' || !mb_check_encoding($note, 'UTF-8')) return;
+        $note = preg_replace(['/[^\s@]+@[^\s@]+/u', '/\d(?:[\s.\-]*\d){6,}/u', '/[\p{C}\s]+/u'], ['***', '***', ' '], $note) ?? ''; // 전자우편과 전화번호로 보이는 것은 지운다
+        try { $this->db->run('INSERT INTO kg_leave_reasons (why, note, day) VALUES (?, ?, CURRENT_DATE)', [$why, mb_substr(trim($note), 0, 200)]); } catch (\PDOException) { /* 0084 전 DB */ }
+    }
+
+    /** 관리자 통계: 최근 1년의 이유별 수와 최근 글 30개 */
+    public static function reasons(Db $db): array
+    {
+        try {
+            $n = []; foreach ($db->all('SELECT why, COUNT(*) n FROM kg_leave_reasons GROUP BY why ORDER BY n DESC') as $r) $n[$r['why']] = (int) $r['n'];
+            return ['counts' => (object) $n, 'notes' => $db->all("SELECT why, note, day FROM kg_leave_reasons WHERE note <> '' ORDER BY id DESC LIMIT 30")];
+        } catch (\PDOException) { return ['counts' => (object) [], 'notes' => []]; }
+    }
+    public static function tidy(Db $db): void { $db->run('DELETE FROM kg_leave_reasons WHERE day < CURRENT_DATE - INTERVAL 1 YEAR'); }
 
     /** 톡 아이디를 되돌려 읽을 수 없는 값으로 (MatrixLogin이 다시 연결을 막을 때 쓴다) */
     public static function leftKey(string $mxid): string { return 'left:' . hash('sha256', $mxid); }

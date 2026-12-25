@@ -242,7 +242,9 @@ try {
     $check($db->one('SELECT member_id FROM kg_auction2_bids WHERE round_id=?', [$r])['member_id'] === $me['id'] && $send($me, $r, 300)[1]['code'] === 'BID_LIMIT', '합친 계정 입찰 횟수 유지');
     $check((int) $db->one('SELECT COUNT(*) n FROM kg_auction2_awards WHERE user_id=?', [$old['id']])['n'] === 0, '옛 계정 보상 기록 이동');
     $check($req($me, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴', 'check' => true])[0] === 200, '탈퇴 사전 확인');
-    $check($req($me, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴'])[0] === 200, '탈퇴 성공');
+    $check(!$db->one('SELECT 1 FROM kg_leave_reasons'), '확인만 할 때는 이유를 적지 않는다');
+    $check($req($me, 'POST', '/v1/me/withdraw', ['confirm' => '탈퇴', 'why' => 'noisy', 'note' => "알림이 많아요 010-1234-5678 a@b.kr"])[0] === 200, '탈퇴 성공');
+    $left = Kkb\Services\Withdraw::reasons($db); $check((array) $left['counts'] === ['noisy' => 1] && $left['notes'][0]['note'] === '알림이 많아요 *** ***', '탈퇴 이유는 번호와 연락처 없이 남는다');
     $check($db->one('SELECT member_id FROM kg_auction2_bids WHERE round_id=?', [$r])['member_id'] === null, '입찰 익명화');
     $check((int) $db->one('SELECT COUNT(*) n FROM kg_auction2_rounds WHERE winner_member_id IN (?,?)', [$me['id'], $old['id']])['n'] === 0, '낙찰자 번호 제거');
     $check((int) $db->one('SELECT COUNT(*) n FROM kg_auction2_awards WHERE user_id IN (?,?)', [$me['id'], $old['id']])['n'] === 0, '보상 회원 번호 제거');
