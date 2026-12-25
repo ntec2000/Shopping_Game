@@ -22,10 +22,10 @@ const today = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 
 const day = (iso: string) => new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(`${iso}T00:00:00Z`));
 
 /** 결과를 이 대화방에 글로 보낸다 */
-const share = (x: HashCtx, close: () => void, text: () => string) => actBtn('대화방에 보내기', 'btn--block', async () => {
+const share = (x: HashCtx, close: () => void, text: () => string) => { const b = actBtn('대화방에 보내기', 'btn--block', async () => {
   const body = text().trim(); if (!body) throw new Error(tr('보낼 내용이 아직 없어요.'));
   await x.c.event(x.r.id, 'm.room.message', { msgtype: 'm.text', body }, txnId()); close();
-});
+}); b.hidden = !x.r; return b; };
 
 const calculator: Panel = (x, close) => {
   let src = ''; const out = h('div', { class: 'hs-out', role: 'status' }); let v: number | null = null;
@@ -36,6 +36,10 @@ const calculator: Panel = (x, close) => {
     h('div', { class: 'hs-keys' }, ...['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '%', '⌫'].map((k) => key(k, /[÷×+\-⌫C()%]/.test(k) ? 'is-op' : ''))), key('=', 'btn btn--ghost btn--block'),
     share(x, close, () => v === null || !src ? '' : `${src} = ${showNum(v)}`)];
 };
+
+/** 생활 도구 화면(#/tools)에서 대화방 없이 쓴다. 보내기 단추만 빠진다 */
+export const calcPanel = () => calculator({} as HashCtx, () => {});
+export const moneyPanel = () => money({} as HashCtx, () => {});
 
 const weather: Panel = (x, close) => {
   const box = h('div', { class: 'hs-out is-mid', role: 'status' }, h('small', {}, '날씨를 불러오는 중')); let say = '';

@@ -18,8 +18,8 @@ test('글꼴은 Pretendard 하나', () => {
       for (const m of s.matchAll(/font-weight:\s*(\d+)/g)) if (!['400', '600', '700', '800'].includes(m[1]!)) bad.push(`${f}: ${m[0]} (굵기는 400·600·700·800만)`);
       for (const m of s.matchAll(/--(font|display):\s*([^;]+)/g)) if (!/^'Pretendard Variable'|^var\(--font\)/.test(m[2]!.trim())) bad.push(`${f}: ${m[0]}`);
     } else if (f.endsWith('.ts') && !f.endsWith('font.ts')) {
-      for (const m of s.matchAll(/\.font\s*=\s*([^;]+)/g)) if (!/APP_FONT|LETTER_FONTS|\bFONT\b|Emoji/.test(m[1]!)) bad.push(`${f}: ${m[0].slice(0, 80)}`);
-      for (const m of s.matchAll(/font-?[fF]amily\s*[=:]\s*([^;,>]+)/g)) if (!/APP_FONT|var\(--font\)|inherit/.test(m[1]!)) bad.push(`${f}: ${m[0].slice(0, 80)}`);
+      for (const m of s.matchAll(/\.font\s*=\s*([^;]+)/g)) if (!/APP_FONT|LETTER_FONTS|LETTER_FACES|\bFONT\b|Emoji/.test(m[1]!)) bad.push(`${f}: ${m[0].slice(0, 80)}`);
+      for (const m of s.matchAll(/font-?[fF]amily\s*[=:]\s*([^;,>]+)/g)) if (!/APP_FONT|LETTER_FACES|var\(--font\)|inherit/.test(m[1]!)) bad.push(`${f}: ${m[0].slice(0, 80)}`);
     }
   }
   assert.deepEqual(bad, []);

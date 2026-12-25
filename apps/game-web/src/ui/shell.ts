@@ -141,7 +141,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const admin = !TALK && (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, raw(`© ${CO.name}`)), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const talk = tab || talkOnly() || /^#\/(talk|friends|join|settings|shop-center|shops|gifts|orders|parcels|pay|my-info|work|memo)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
-  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk ? null : adSlot('bottom'), TALK && APP_ROW.includes(route) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk || /^#\/(tools|card)\b/.test(route) ? null : adSlot('bottom'), TALK && APP_ROW.includes(route) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, TALK ? newsLine() : null, main, tabs));
   watchFeatures(root); watchScrollRows(root);

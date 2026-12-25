@@ -88,15 +88,15 @@ async function reupload(c: MatrixClient, x: Record<string, unknown>): Promise<Re
   if (info?.thumbnail_url) info.thumbnail_url = await again(info.thumbnail_url);
   return { ...x, ...(x.url ? { url: await again(x.url) } : {}), ...(info ? { info } : {}) };
 }
-export function openForward(c: MatrixClient, ...list: Msg[]) {
-  const contents = list.map((m) => forwardContent(eventOf(m))), me = c.session.userId; let fresh: Record<string, unknown>[] | null = null;
+/** 보낼 대화방을 고르는 창. 전달하기와 카드 보내기가 함께 쓴다 */
+function pickRooms(c: MatrixClient, title: string, head: (box: { close(): void }) => (HTMLElement | null)[], send: (id: string) => Promise<unknown>, told: string, before = async (_: HTMLElement) => {}) {
+  const me = c.session.userId;
   const rooms = [...c.rooms.values()].filter((r) => !r.invite && !r.encrypted && twins(c.rooms, r, me)[0] === r).sort((a, b) => (b.msgs.at(-1)?.ts ?? 0) - (a.msgs.at(-1)?.ts ?? 0));
   const picked = new Set<string>(), find = h('input', { class: 'inp', type: 'search', placeholder: tr('이름으로 찾기'), 'aria-label': '대화 찾기', maxlength: 40 }) as HTMLInputElement, list2 = h('ul', { class: 'talk-pick' });
   const go = actBtn('보내기', 'btn--block', async () => {
     if (!picked.size) throw new Error(tr('보낼 곳을 골라 주세요.'));
-    if (!fresh) { go.textContent = tr('사진·파일 준비 중…'); fresh = await Promise.all(contents.map((x) => reupload(c, x))); } // 전달하는 사람 이름으로 새로 올려, 원래 사람이 지워도 사본은 남는다
-    for (const id of [...picked]) { const txns = fresh.map(() => txnId()); for (let i = 0; i < fresh.length; i++) await c.event(id, 'm.room.message', fresh[i]!, txns[i]!); picked.delete(id); } // 보낸 곳은 빼서 다시 눌러도 두 번 가지 않는다
-    box.close(); toast('전달했어요');
+    await before(go); for (const id of [...picked]) { await send(id); picked.delete(id); } // 보낸 곳은 빼서 다시 눌러도 두 번 가지 않는다
+    box.close(); toast(told);
   });
   const paintGo = () => { go.textContent = picked.size ? tr('{0}곳에 보내기').replace('{0}', String(picked.size)) : tr('보내기'); };
   const draw = () => { const q = find.value.trim().toLowerCase(); set(list2, ...rooms.filter((r) => !q || roomTitle(r, me).toLowerCase().includes(q)).slice(0, 80).map((r) => {
@@ -105,10 +105,18 @@ export function openForward(c: MatrixClient, ...list: Msg[]) {
     return h('li', {}, h('label', { class: 'talk-row' }, cb, avatar(roomTitle(r, me), one?.avatar, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(roomTitle(r, me))))));
   })); };
   find.addEventListener('input', draw); draw();
-  const text = list.map((m) => m.body).join('\n').slice(0, 2000);
-  const out = typeof navigator.share === 'function' ? actBtn('다른 앱·SNS로 보내기', 'btn--line btn--block', async () => { try { await navigator.share({ text }); box.close(); } catch { /* 닫음 */ } }) : null;
-  const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '어디로 전달할까요?'), h('p', { class: 'talk-quote' }, list.length > 1 ? `메시지 ${list.length}개` : raw(list[0]!.body)),
-    out, find, list2, go), { label: '전달' });
+  const box: { close(): void } = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, title), ...head({ close: () => box.close() }), find, list2, go), { label: title });
+}
+export function openForward(c: MatrixClient, ...list: Msg[]) {
+  const contents = list.map((m) => forwardContent(eventOf(m))), text = list.map((m) => m.body).join('\n').slice(0, 2000); let fresh: Record<string, unknown>[] | null = null;
+  pickRooms(c, '어디로 전달할까요?', (box) => [h('p', { class: 'talk-quote' }, list.length > 1 ? `메시지 ${list.length}개` : raw(list[0]!.body)), typeof navigator.share === 'function' ? actBtn('다른 앱·SNS로 보내기', 'btn--line btn--block', async () => { try { await navigator.share({ text }); box.close(); } catch { /* 닫음 */ } }) : null],
+    async (id) => { const txns = fresh!.map(() => txnId()); for (let i = 0; i < fresh!.length; i++) await c.event(id, 'm.room.message', fresh![i]!, txns[i]!); }, '전달했어요',
+    async (go) => { if (!fresh) { go.textContent = tr('사진·파일 준비 중…'); fresh = await Promise.all(contents.map((x) => reupload(c, x))); } }); // 전달하는 사람 이름으로 새로 올려, 원래 사람이 지워도 사본은 남는다
+}
+/** 기기에서 만든 그림 한 장을 고른 대화방에 보낸다 */
+export function openSendPicture(c: MatrixClient, f: Blob, done: () => void) {
+  const size = createImageBitmap(f).then((b) => { const v = [b.width, b.height] as const; b.close(); return v; }), sent = async (id: string) => { const [w, hh] = await size; await c.sendImage(id, f, w, hh, txnId()); done(); };
+  pickRooms(c, '어디로 보낼까요?', () => [], sent, '카드를 보냈어요');
 }
 
 /* ── 신고: 톡 서버 관리자에게 간다 ── */
