@@ -25,3 +25,12 @@ export function cityWeather(city: string): Promise<CityWeather> {
 }
 /** 체감 온도(기상청 겨울 식: 10도 아래이고 바람이 초속 1.3m보다 셀 때). 그 밖에는 보이지 않는다 */
 export function feels(t: number, wind: number | null): number | null { const v = (wind ?? 0) * 3.6; return t <= 10 && v >= 4.8 ? Math.round(13.12 + .6215 * t - 11.37 * v ** .16 + .3965 * v ** .16 * t) : null; }
+export const seoulDay = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
+/** 오늘 칸. 자정 무렵 오늘 예보가 없으면 첫 칸 */
+export const todayOf = (days: readonly Day[], now: number): Day => days.find((d) => d.date === seoulDay(now)) ?? days[0]!;
+/** 해가 졌는지. 우리나라 가운데(북위 36.5도, 동경 127.8도)의 해 뜨고 지는 때를 어림한다(도시마다 10분 남짓 다르다) */
+export function isNight(ms: number): boolean {
+  const d = new Date(ms + 9 * 3_600_000), day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000;
+  const tilt = -.409 * Math.cos(2 * Math.PI * (day + 10) / 365), half = Math.acos(-Math.tan(.637) * Math.tan(tilt)) * 12 / Math.PI, h = d.getUTCHours() + d.getUTCMinutes() / 60;
+  return Math.abs(h - 12.48) > half;
+}
