@@ -44,7 +44,7 @@
 /* 상세 페이지 블록 */
 .pb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; line-height: 1.7; overflow-wrap: anywhere; } .pb > * { margin: 0; } .pb h3 { font-size: 1.0625rem; line-height: 1.4; margin-top: 10px; }
 .pb-center { text-align: center; } .pb-text { white-space: pre-wrap; } .pb-s { font-size: .9375rem; color: var(--ink-2); } .pb-l { font-size: 1.0625rem; } .pb-bold { font-weight: 600; }
-.pb img, .pe-peek img { display: block; width: 100%; height: auto; border-radius: 20px; } .pb figcaption { padding: 6px; color: var(--ink-3); font-size: .8125rem; text-align: center; } .pb-gal { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pb-gal img { aspect-ratio: 1; object-fit: cover; }
+.pb img, .pe-peek img { display: block; width: 100%; height: auto; border-radius: 20px; } .pb figcaption { padding: 6px; color: var(--ink-3); font-size: .8125rem; text-align: center; } .pb-open { display: block; width: 100%; padding: 0; border: 0; border-radius: 20px; background: var(--surface-2); overflow: hidden; cursor: zoom-in; } .pb .pb-open img, .pe-peek .pb-open img { border-radius: 0; } .pe-spots { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: none; cursor: crosshair; } .pe-spots img { display: block; width: 100%; } .pe-spots span { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; margin: -14px; border: 2px solid white; border-radius: 50%; background: var(--deep); color: white; font-size: .8125rem; font-weight: 700; }
 .pb-side { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center; } .pb-side.is-flip img { order: 1; } .pb-side h4, .pb-side p { margin: 0 0 4px; } .pb-side p { white-space: pre-wrap; }
 .pb-list { padding-left: 1.4em; display: grid; gap: 6px; } .pb-steps { list-style: none; padding: 0; counter-reset: s; display: grid; gap: 10px; } .pb-steps li { counter-increment: s; display: grid; grid-template-columns: 32px 1fr; gap: 10px; } .pb-steps li::before { content: counter(s); width: 32px; height: 32px; border-radius: 12px; background: var(--lime); color: var(--on-lime); font-weight: 600; text-align: center; line-height: 32px; }
 .pb-table { width: 100%; border-collapse: collapse; } .pb-table th, .pb-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; } .pb-table th { width: 34%; color: var(--ink-2); font-weight: 600; }
@@ -68,7 +68,7 @@
 .pe-bad { margin: 0; padding: 14px 14px 14px 30px; border-radius: 16px; background: var(--lime-wash); color: var(--ink); }
 .is-moving .pe-peek, .is-moving .pe-add, .is-moving .pe-form { display: none; } .pe-head { user-select: none; }
 .pb-go { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); text-decoration: none; } .pb-go > span:first-child { font-size: 1.5rem; } .pb-go > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; } .pb-go small { color: var(--ink-3); }
-.ml-sub { margin-top: 6px; } .ml-big { display: block; max-width: 100%; max-height: 80vh; margin: auto; }
+.ml-sub { margin-top: 6px; } 
 
 /* 배너, 찾기 도움말, 매출 */
 .ml-banners { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; gap: 10px; overflow-x: auto; margin-bottom: 20px; scroll-snap-type: x mandatory; scrollbar-width: none; } .ml-banners a { position: relative; display: block; aspect-ratio: 2; border-radius: 20px; overflow: hidden; background: var(--soft); scroll-snap-align: start; } .ml-banners img { width: 100%; height: 100%; object-fit: cover; }
@@ -87,7 +87,6 @@
 .ml-reel .ml-banners { margin-bottom: 0; } .ml-reel:has(.ml-banners) { margin-bottom: 20px; } 
 .ml-banners b { font-size: 1.0625rem; line-height: 1.3; padding: 48px 20px 18px; }
 .ml-photos .ml-zoomable { flex: 0 0 100%; min-width: 0; padding: 0; border: 0; background: none; cursor: zoom-in; scroll-snap-align: start; } .ml-photos .ml-zoomable img { width: 100%; }
-.ml-zoomwrap { display: grid; gap: 8px; text-align: center; } .ml-zoom { max-height: 78dvh; overflow: auto; } .ml-zoom .ml-big { cursor: zoom-in; } .ml-zoom.is-on .ml-big { width: 200%; max-width: none; max-height: none; cursor: zoom-out; }
 .tq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; } .tq-grid figure { margin: 0; text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px; } .tq-grid figcaption { display: grid; font-size: .8125rem; }
 @media print { body * { visibility: hidden; } .tq, .tq * { visibility: visible; } .tq { position: absolute; inset: 0; } .tq .btn, .tq .muted { display: none; } }
 .mq-no { margin: 0; font-size: .9375rem; } .mq-no b { font-size: 2.125rem; margin-right: 4px; }

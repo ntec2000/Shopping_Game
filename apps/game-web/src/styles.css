@@ -1266,7 +1266,7 @@ body { background: var(--bg); }
 .newsbar { margin: 6px 12px 0; --kg-news-bg: var(--surface); --kg-news-line: var(--line); --kg-news-tag-bg: var(--surface-2); --kg-news-tag-fg: var(--mint-ink); --kg-news-sub: var(--ink-3); --kg-news-urgent: var(--danger); }
 @media (min-width: 1024px) { .newsbar { margin: 6px 0 0; } }
 .adt-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin-top: 10px; padding-bottom: 4px; }
-.adt-gallery img { flex: 0 0 78%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; scroll-snap-align: start; background: var(--surface); }
+.adt-gallery > div { flex: 0 0 78%; scroll-snap-align: start; } .adt-gallery button { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--surface); cursor: zoom-in; } .adt-gallery img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 
 /* ───────── 전국 공연·행사: 날짜 띠 + 티켓 모양 카드 ───────── */
 .evhead { padding-bottom: 14px; }

@@ -15,3 +15,4 @@
 .vc__row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* 영상 올리기 창 위에 여는 창 */
 .mdl:has(.vu) ~ .mdl { z-index: 201; }
+.bt-view .cmp { border-radius: 0; justify-self: center; max-width: 100%; } .bt > .btn[aria-pressed] { justify-self: center; } .bt > .btn[aria-pressed][hidden] { display: none; } html.kd .bt > .btn[aria-pressed=true] { background: var(--ink); color: var(--surface); }

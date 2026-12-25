@@ -1,10 +1,12 @@
 /** 상세 페이지 블록 편집기. 워드프레스처럼 블록을 골라 쌓고 끌어 옮긴다 */
 import { richEditor } from '../ui/rich-editor.ts';
-import { h, raw, set, toast } from '../ui/dom.ts';
+import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { mall } from './api.ts';
-import { blank, cleanBlock, cleanPage, draftPage, GO, KINDS, moveBlock, newBlock, PAGE_MAX, TEMPLATES, type Block, type Kind, type Template } from './blocks.ts';
+import { blank, cleanBlock, cleanPage, draftPage, GO, KINDS, moveBlock, newBlock, PAGE_MAX, PHOTO_KINDS, SPOT_MAX, TEMPLATES, type Block, type Kind, type Template } from './blocks.ts';
+import { featureOn } from '../ui/features.ts';
+import { slidePct } from '../ui/bricks.ts';
 import type { Product } from './product.ts';
 import { blockView, pageView, photoSrc } from './view.ts';
 import { btn } from './ui.ts';
@@ -49,6 +51,16 @@ function blockForm(b: Block, change: (b: Block) => void, redraw: () => void): HT
     case 'text': return box(text('글', 'text', b.text, 2000, true), h('div', { class: 'ml-two' }, align(b.align), pick('크기', 'size', [['s', '작게'], ['m', '보통'], ['l', '크게']], b.size)), flag('굵게', 'bold', b.bold));
     case 'photo': return box(photo(b.src), text('사진 설명 (화면을 못 보는 손님에게 읽어 줘요)', 'alt', b.alt, 100), text('사진 아래 글 (선택)', 'cap', b.cap, 100));
     case 'gallery': return box(h('div', { class: 'pe-thumbs' }, ...b.src.map((s, i) => h('button', { type: 'button', 'aria-label': `${i + 1}번째 사진 빼기`, onclick: () => { put({ src: pics().filter((_, k) => k !== i) }); redraw(); } }, h('img', { src: photoSrc(s), alt: '' }), raw('✕')))), b.src.length < 6 ? btn('사진 더하기', 'btn--ghost', () => choosePhotos(true, (s) => { put({ src: [...pics(), ...s] }); redraw(); })) : null);
+    case 'compare': return box(h('p', { class: 'muted' }, '같은 자리에서 찍은 사진 두 장이 좋아요. 첫 장이 전, 둘째 장이 후예요.'), h('div', { class: 'pe-thumbs' }, ...b.src.map((s, i) => h('button', { type: 'button', 'aria-label': i ? '후 사진 빼기' : '전 사진 빼기', onclick: () => { put({ src: pics().filter((_, k) => k !== i) }); redraw(); } }, h('img', { src: photoSrc(s), alt: '' }), raw('✕')))),
+      b.src.length < 2 ? btn(b.src.length ? '후 사진 고르기' : '전 사진 고르기', 'btn--ghost', () => choosePhotos(false, ([s]) => { put({ src: [...pics(), s] }); redraw(); })) : btn('전과 후 바꾸기', 'btn--ghost', () => { put({ src: [...pics()].reverse() }); redraw(); }), text('사진 아래 글 (선택)', 'cap', b.cap, 100));
+    case 'spots': {
+      const now = b.spots.map((x): typeof x => [...x]), send = () => put({ spots: now }), full = now.length >= SPOT_MAX;
+      const add = (x: number, y: number) => { if (full) { toast('점은 6개까지예요.', 'err'); return; } now.push([x, y, '', '']); send(); redraw(); };
+      const pic = b.src ? h('button', { type: 'button', class: 'pe-spots', 'aria-label': '사진을 눌러 점 찍기' }, h('img', { src: photoSrc(b.src), alt: '' }), ...now.map(([x, y], i) => { const d = h('span', { class: 'num', 'aria-hidden': 'true' }, String(i + 1)); d.style.left = `${x}%`; d.style.top = `${y}%`; return d; })) : null;
+      pic?.addEventListener('click', (e) => { const r = pic.getBoundingClientRect(); if (e.detail) add(slidePct(e.clientX, r.left, r.width), slidePct(e.clientY, r.top, r.height)); else add(50, 50); }); // 자판으로 누르면 가운데에
+      return box(pic, b.src ? h('p', { class: 'muted' }, '설명할 곳을 사진에서 눌러 점을 찍고, 아래에 이름을 적어 주세요. 이름이 없는 점은 보이지 않아요.') : null, photo(b.src), text('사진 설명 (화면을 못 보는 손님에게 읽어 줘요)', 'alt', b.alt, 100),
+        now.length ? h('div', { class: 'pe-rows' }, ...now.map((r, i) => h('div', {}, ...([[2, '이름', 40], [3, '설명 (선택)', 200]] as const).map(([k, l, max]) => { const e = inp(l, r[k], { maxlength: max }); e.setAttribute('aria-label', `${i + 1}. ${tr(l)}`); e.oninput = () => { r[k] = e.value; send(); }; return e; }), h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${i + 1}번째 점 지우기`, onclick: () => { now.splice(i, 1); send(); redraw(); } }, raw('✕'))))) : null);
+    }
     case 'side': return box(photo(b.src), text('제목', 'title', b.title, 60), text('글', 'text', b.text, 400, true), flag('사진을 오른쪽에', 'flip', b.flip));
     case 'list': case 'steps': return box(rows('items', b.items.map((x) => [x]), ['내용'], 20));
     case 'table': return box(rows('rows', b.rows, ['항목', '내용'], 30));
@@ -71,7 +83,7 @@ export function pageEditor(first: readonly Block[], change: (page: Block[]) => v
   const keep = () => { past.push(page); if (past.length > 30) past.shift(); };
   const put = (next: Block[], save = true) => { if (save) keep(); typing = -1; page = next; change(page); draw(); };
   const add = (at: number) => {
-    const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '블록 넣기'), h('div', { class: 'pe-kinds' }, ...(Object.keys(KINDS) as Kind[]).map((k) => h('button', { type: 'button', onclick: () => {
+    const m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '블록 넣기'), h('div', { class: 'pe-kinds' }, ...(Object.keys(KINDS) as Kind[]).filter((k) => !PHOTO_KINDS.includes(k) || featureOn('photoblocks')).map((k) => h('button', { type: 'button', onclick: () => {
       m.close(); if (page.length >= PAGE_MAX) { toast('블록은 60개까지예요.', 'err'); return; }
       open = at; put([...page.slice(0, at), newBlock(k), ...page.slice(at)]);
     } }, h('b', {}, KINDS[k][0]), h('small', {}, KINDS[k][1]))))), { label: '블록 넣기' });
