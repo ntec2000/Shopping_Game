@@ -1,0 +1,37 @@
+/*
+ * 로그인 화면의 유리 면(2026-12-26). 규칙은 docs/디자인규칙.md의 '유리 면'.
+ * 바탕의 연두 빛은 bg.css가 그리고(html.bgfx), 여기서는 그 위의 유리 판과 입력칸만 만든다. 모양만 바꾸고 로그인 동작은 건드리지 않는다.
+ * 움직임은 입력칸을 골랐을 때와 단추를 누를 때만. 저사양·쉬운 화면·대비 높게·회원이 고른 테마에서는 bg.css와 같은 조건으로 꺼져 예전 흰 화면 그대로다.
+ */
+@media not (prefers-contrast: more) {
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate {
+    .talk-login {
+      margin-block: 0 16px; padding: 20px 20px 16px; border: 1px solid var(--surface); border-radius: 28px;
+      background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 78%, transparent), color-mix(in srgb, var(--surface) 52%, transparent) 55%, color-mix(in srgb, var(--surface) 68%, transparent));
+      backdrop-filter: blur(20px) saturate(1.5); /* -webkit- 짝은 빌드가 붙인다. 손으로 같이 적으면 앞의 것이 지워진다 */
+      box-shadow: inset 0 1px 0 var(--surface), 0 16px 40px -20px color-mix(in srgb, var(--lime-ink) 38%, transparent), 0 1px 3px color-mix(in srgb, var(--ink) 8%, transparent);
+    }
+    /* 입력칸: 유리에 파인 홈. 고르면 뒤에서 연두 빛이 번지고 검은 테두리가 자리를 알린다 */
+    .talk-login .field { position: relative; isolation: isolate; }
+    .talk-login .field::after { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 48px; border-radius: 16px; background: var(--lime); box-shadow: 0 0 0 4px var(--lime), 0 8px 20px 2px var(--lime); opacity: 0; transform: scale(.96, .8); transition: opacity .2s var(--ease), transform .24s var(--ease); pointer-events: none; }
+    .talk-login .field:has(.inp:focus)::after { opacity: .7; transform: none; }
+    .talk-login .inp { margin-bottom: 0; border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent); background: color-mix(in srgb, var(--surface) 72%, transparent); box-shadow: inset 0 2px 5px -2px color-mix(in srgb, var(--ink) 22%, transparent), 0 1px 0 var(--surface); transition: background-color .2s var(--ease); }
+    .talk-login .inp:focus { border-color: transparent; background: var(--surface); }
+    .talk-login .talk-login__id { gap: 10px; }
+    .talk-login details.talk-login__id :is(.field + .field, .btn--block) { margin-top: 10px; } /* 접는 칸(details) 안에는 gap이 닿지 않는다 */
+    .talk-login .talk-in > span { transition: color .2s var(--ease); }
+    .talk-login .talk-in:focus-within > span { color: var(--ink); }
+    /* 주 단추: 위쪽에 유리 빛 한 줄. 누르면 빛이 꺼지고 안으로 들어간다 */
+    .talk-login .btn--block:not([data-st]) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 80%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--lime-ink) 22%, transparent), 0 8px 18px -10px color-mix(in srgb, var(--lime-ink) 60%, transparent); }
+    .talk-login .btn--block:not([data-st], :disabled):active { box-shadow: inset 0 3px 8px -3px color-mix(in srgb, var(--lime-ink) 60%, transparent); }
+    .talk-login > .talk-legal :is(a, button) { min-height: 44px; }
+    .talk-login .talk-social__button:not(:disabled):active { transform: scale(.96); transition-duration: .08s; }
+  }
+  /* 유리를 그릴 수 없거나 '투명도 줄이기'를 켠 기기에서는 불투명한 흰 판 */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate .talk-login { background: var(--surface); } }
+  @media (prefers-reduced-transparency: reduce) { html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate .talk-login { background: var(--surface); backdrop-filter: none; } }
+  @media (max-width: 380px) { html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate { .talk { padding-inline: 12px; } .talk-login { padding-inline: 14px; } } }
+  @media (prefers-reduced-motion: reduce) {
+    html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate .talk-login :is(.inp, .field, .talk-in > span, .btn, .talk-social__button), html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate .talk-login .field::after { transition: none; transform: none; }
+  }
+}
