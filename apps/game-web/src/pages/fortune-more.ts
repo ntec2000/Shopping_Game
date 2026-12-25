@@ -1,7 +1,7 @@
 import '../fortune.css';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { flipCards } from '../ui/flip-cards.ts';
-/** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로·꿈해몽 (모두 기기 안에서 계산, 재미로 보는 풀이) */
+/** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로·꿈해몽·탄생석 (모두 기기 안에서 계산, 재미로 보는 풀이) */
 import { h, prefersReducedMotion, set, toast, tr } from '../ui/dom.ts';
 import { play as sfx } from '../ui/sfx.ts';
 import { adviceFor, GUA_EASY, GUA_TEXT, LINE_MEANING, lineName, TOPICS, trigrams, type Topic } from '../fortune/iching.ts';
@@ -13,6 +13,7 @@ import { candidates, flow, soundEl, suri, yinYang } from '../fortune/name.ts';
 import { savedDay, shuffle, SPREADS, yesNo, type Pick } from '../fortune/cards.ts';
 import { SIGN_INFO, STAR_DAY, STAR_ITEM, TAROT } from '../fortune/tarot.ts';
 import { actBtn } from '../talk/session.ts';
+import { birthView } from './birth.ts';
 import { dreamView } from './dream.ts';
 import { claimFortune, FORTUNE_MENU, fortuneMenu } from './fortune.ts';
 
@@ -34,9 +35,9 @@ export function fortuneSubPage(kind: string): Page {
     h('button', { class: 'link', type: 'button', onclick: () => { saveProfile(null); redo(); } }, '바꾸기'));
 
   function render() {
-    const body = ({ saju, tojeong: tj, match, name, iching, star, tarot, dream: () => dreamView(rand, () => void claimFortune()) } as Record<string, () => Node>)[kind]!();
+    const body = ({ saju, tojeong: tj, match, name, iching, star, tarot, dream: () => dreamView(rand, () => void claimFortune()), birth: () => birthView(() => void claimFortune()) } as Record<string, () => Node>)[kind]!();
     el.replaceChildren(head(), body, fortuneMenu(kind), // 고른 운세를 바로 하도록 메뉴는 아래에 둔다
-      kind === 'dream' ? '' : h('p', { class: 'notice' }, '간지·절기·괘·별자리는 달력으로 계산하고, 풀이는 재미로 쓴 문장이에요. 생일과 이름은 이 기기에만 저장되고 서버로 보내지 않아요.'));
+      kind === 'dream' || kind === 'birth' ? '' : h('p', { class: 'notice' }, '간지·절기·괘·별자리는 달력으로 계산하고, 풀이는 재미로 쓴 문장이에요. 생일과 이름은 이 기기에만 저장되고 서버로 보내지 않아요.'));
   }
 
   function saju(): Node {

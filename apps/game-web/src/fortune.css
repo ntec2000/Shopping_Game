@@ -29,3 +29,25 @@ html.kd .dr .dr-front { padding: 10px 6px; background: var(--lime); box-shadow: 
 .dr-front img { width: 56%; height: auto; }
 @media (prefers-reduced-motion: reduce) { html.kd :is(.tr-back, .tr-front), .tr-card, .dr-pick { transition: none; } }
 html.kd .k .main .ft > .ft-today--sub { margin-bottom: 12px; }
+
+/* 탄생석·탄생화: 보석과 꽃 그림이 주인공이라 바탕은 옅은 회색 한 칸만 */
+.bs { scroll-margin-top: 72px; }
+.bs h2 { margin: 0; } .bs h2:focus { outline: none; }
+.bs-when { margin: 4px 0 0; color: var(--ink-2); }
+.bs-pair { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0 0; border-radius: 16px; background: var(--surface-2); }
+.bs-pair figure { display: grid; justify-items: center; gap: 12px; margin: 0; padding: 20px 8px 16px; min-width: 0; }
+.bs-pair img { width: min(132px, 82%); height: auto; }
+.bs-pair figcaption { display: grid; justify-items: center; gap: 2px; text-align: center; overflow-wrap: anywhere; }
+.bs-pair b { font-size: 1.125rem; } .bs-pair figcaption span { color: var(--ink-2); font-size: .875rem; }
+.bs-means { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 18px 0 0; }
+.bs-means span { color: var(--ink-2); } .bs-means b { font-size: 1.375rem; letter-spacing: -.02em; }
+.bs-about { margin: 8px 0 14px; line-height: 1.6; word-break: keep-all; }
+.bs-more { margin: 0 0 16px; border-top: 1px solid var(--line); }
+.bs-more div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bs-more dt { flex: none; color: var(--ink-2); } .bs-more dd { margin: 0; text-align: end; } .bs-src a, .bs-more a { color: inherit; text-underline-offset: 3px; }
+.bs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.bs-grid button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 12px 2px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: .8125rem; overflow-wrap: anywhere; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.bs-grid button:active { transform: scale(.97); }
+.bs-grid button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); }
+.bs-grid b { font-size: .9375rem; } .bs-duo { display: flex; gap: 2px; margin: 6px 0; } .bs-duo img { width: 40px; height: 40px; }
+@media (prefers-reduced-motion: reduce) { .bs-grid button { transition: none; } }
