@@ -3,8 +3,8 @@
 .gd { display: grid; gap: 8px; }
 .gd-fig { position: relative; margin: 0 auto; width: min(100%, 280px); border-radius: 20px; overflow: hidden; border: 1.5px solid var(--line); background: var(--surface-2); }
 .gd-fig img { display: block; width: 100%; height: auto; }
-.gd-ring { position: absolute; border: 3px solid var(--lime); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .28); animation: gd-pulse 1.6s ease-in-out infinite; }
-.gd-tap { position: absolute; width: 34px; height: 34px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgba(255, 255, 255, .9); border: 3px solid #111; animation: gd-tap 1.6s ease-in-out infinite; }
+.gd-ring { position: absolute; border: 3px solid var(--lime); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .28); animation: gd-pulse 1.6s ease-in-out 3; }
+.gd-tap { position: absolute; width: 34px; height: 34px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgba(255, 255, 255, .9); border: 3px solid #111; animation: gd-tap 1.6s ease-in-out 3; }
 @keyframes gd-pulse { 50% { border-color: #fff; } }
 @keyframes gd-tap { 0%, 100% { transform: translate(14px, 18px) scale(1); opacity: .9; } 45% { transform: translate(0, 0) scale(1); } 55% { transform: translate(0, 0) scale(.8); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gd-ring, .gd-tap { animation: none; } }

@@ -1,4 +1,5 @@
 import { h, set, toast, withBusy, raw, tr, locale } from '../ui/dom.ts';
+import { sent } from '../ui/alive.ts';
 import type { Page } from '../ui/shell.ts';
 import { lineAdRow } from '../talk/line-ad.ts';
 import { shrinkKeep } from '../ui/image.ts';
@@ -282,7 +283,7 @@ export function roomPage(id: string): Page {
     const room = to?.room ?? target(c), key = messageAttemptKey(room, body, to?.msg.id);
     if (txn.key !== key) txn = { key, id: txnId() }; // 동일 요청만 거래 ID 재사용
     void withBusy(btn, async () => {
-      try { await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId))); txn = { key: '', id: '' }; if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); stick = true; requestAnimationFrame(toEnd); }
+      try { await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId))); txn = { key: '', id: '' }; if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); stick = true; requestAnimationFrame(toEnd); sent(btn); }
       catch (e) { toast(message(e), 'err'); }
     });
   });

@@ -1,5 +1,5 @@
 // 상단 홍보 문구: 몇 초마다 바꿔 보여 준다. 움직임 줄이기 설정이면 바꾸기만 하고 효과는 뺀다.
-import { h, prefersReducedMotion } from './dom.ts';
+import { h } from './dom.ts';
 import { loadInterests, rankByInterest, type Interest } from '../interests/interests.ts';
 
 export const PROMO_LINES: { icon: string; text: string; href: string; tags?: Interest[] }[] = [
@@ -22,7 +22,6 @@ function paint() {
   const p = LINES[idx]!;
   link.href = p.href;
   link.replaceChildren(h('span', { class: 'promo__text' }, p.text));
-  if (!prefersReducedMotion()) link.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
 }
 paint();
 setInterval(() => { if (document.hidden) return; idx = (idx + 1) % LINES.length; paint(); }, 4500);

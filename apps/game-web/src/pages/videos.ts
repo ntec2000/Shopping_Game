@@ -1,7 +1,7 @@
 /** 영상: 위로 밀어 넘기는 세로 화면. 추천에는 포인트 영상과 회원 영상이 번갈아 나오고, 친구와 커뮤니티에는 회원 영상만 나온다. 끝까지 보면 포인트(판정은 서버). 반복해서 틀지 않고 끝에서 받은 포인트와 다음 할 일을 보여 준다 */
 import { api, type VideoItem } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { h, prefersReducedMotion, raw, set, toast, tr } from '../ui/dom.ts';
 import { icBack, icDown, icMute, icon, icPlay, icSound, icUp } from '../ui/icons.ts';
 import { goLink, srcOf, watch, type Watch } from '../ui/ad-watch.ts';
 import type { Page } from '../ui/shell.ts';
@@ -20,7 +20,7 @@ export function videosPage(first = '', onlyAds = false, open: Tab = 'all'): Page
   let all: VideoItem[] = [], clips: MemberClip[] = [], member: typeof import('./video-member.ts') | null = null, talk: import('../talk/matrix.ts').MatrixClient | null = null, deaf = () => {}, kind: Tab = onlyAds ? 'ad' : open, muted = true, now = -1, live: Watch | null = null, io: IntersectionObserver | null = null, gone = false, pay = { points: 0, adPoints: 0 };
   let reels: Reel[] = [];
 
-  const step = (d: number) => reels[now + d]?.root.scrollIntoView({ behavior: 'smooth' });
+  const step = (d: number) => reels[now + d]?.root.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   function start(i: number) {
     if (i === now || gone) return; live?.stop(); reels[now]?.video.pause(); now = i; const r = reels[i]!; r.end.hidden = true;
     reels.forEach((n, k) => { if (Math.abs(k - i) > 2) drop(n); });

@@ -257,7 +257,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-reel { height: 96px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(180deg, #ddd, #fff 30%, #fff 70%, #ccc); font-size: 2.5625rem; font-weight: 700; color: #c8322b; overflow: hidden; }
 .gx-reel.is-stop span { animation: x-pop .25s; }
 .gx-slot.is-spin .gx-reel span { filter: blur(1.5px); }
-.gx-slot__lights { display: flex; justify-content: space-between; } .gx-slot__lights i { width: 10px; height: 10px; border-radius: 50%; background: #f8c630; animation: x-blink 1s infinite; }
+.gx-slot__lights { display: flex; justify-content: space-between; } .gx-slot__lights i { width: 10px; height: 10px; border-radius: 50%; background: #f8c630; } .gx-slot.is-spin .gx-slot__lights i { animation: x-blink .5s infinite; }
 .gx-slot__lights i:nth-child(2n) { animation-delay: .5s; }
 .gx-dice { grid-auto-flow: column; justify-content: center; }
 

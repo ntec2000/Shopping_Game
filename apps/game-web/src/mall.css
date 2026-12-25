@@ -121,3 +121,10 @@
 .ml-put { position: absolute; right: 6px; bottom: 6px; pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 18%, transparent); cursor: pointer; } .ml-put svg { width: 22px; height: 22px; }
 /* 굿즈 샵 */
 .gd-note p { margin: 4px 0 0; } .gd-why { display: grid; gap: 8px; margin-top: 12px; }
+/* 값을 그 자리에서 고치기, 표 제목을 눌러 순서 바꾸기 */
+.ml-now { display: flex; gap: 6px; min-width: 0; } .ml-now .inp { flex: 1; min-width: 0; max-width: 140px; } .ml-now .btn { flex: none; padding-inline: 12px; }
+.ml-now__b { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; } .ml-now__b svg { width: 16px; height: 16px; color: var(--ink-3); }
+.ml-sales thead button { display: inline-flex; flex-direction: row-reverse; align-items: center; justify-content: flex-start; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; }
+.ml-sales thead button::after { content: ''; width: 6px; height: 6px; margin-inline: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; opacity: 0; transition: rotate .16s var(--ease); }
+.ml-sales thead th:first-child button { flex-direction: row; } .ml-sales [aria-sort$=ending] button { color: var(--ink); font-weight: 600; } .ml-sales [aria-sort$=ending] button::after { opacity: 1; } .ml-sales [aria-sort=ascending] button::after { rotate: 225deg; translate: 0 2px; }
+.ml-lines:has(> .swipe) { overflow-x: clip; } .swipe { touch-action: pan-y; } [data-q] { display: inline-block; min-width: 1.5em; text-align: center; }

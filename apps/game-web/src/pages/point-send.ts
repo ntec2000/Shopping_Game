@@ -8,7 +8,7 @@ import { qrImg } from '../ui/qr.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { claimBtn, loading, retryView, showError } from './common.ts';
 import { linkBox } from './exchange.ts';
-import { slideBtn } from '../ui/alive.ts';
+import { copyBtn, slideBtn } from '../ui/alive.ts';
 
 const status = (i: PointSend) => i.status === 'done' ? '할인권으로 받았어요' : i.status === 'returned' ? '돌려받았어요' : i.cancelling ? '취소를 부탁했어요' : '까까바 앱이 받는 중이에요';
 export function pointSendPage(): Page {
@@ -46,7 +46,7 @@ export function pointSendPage(): Page {
       h('span', { class: `tag${i.status === 'pending' ? ' tag--pending' : ''}` }, status(i)),
       i.status === 'pending' && !i.cancelling ? claimBtn('취소', false, async () => { await post(`/v1/points/app/${i.id}/cancel`); toast('취소했어요. 까까바 앱이 이미 받았으면 그쪽 답을 기다려요.'); }) : null,
       i.code ? h('div', { class: 'ps__code' }, qrImg(i.code, '할인권 교환 코드 QR', 192), h('div', {}, h('small', { class: 'muted' }, '까까바 앱에 넣는 교환 코드'), h('b', {}, i.code),
-        h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => void navigator.clipboard.writeText(i.code!).then(() => toast('교환 코드를 복사했어요'), () => toast('복사하지 못했어요. 코드를 직접 적어 주세요.', 'err')) }, '코드 복사'))) : null);
+        copyBtn('코드 복사', () => i.code!, 'btn--ghost btn--sm', '교환 코드를 복사했어요', '복사하지 못했어요. 코드를 직접 적어 주세요.'))) : null);
     set(el, h('section', { class: 'sheet xc__hero' },
       h('p', { class: 'xc__pts num' }, h('span', {}, '내 포인트'), h('b', {}, `${fmtNum(x.points)}P`)),
       h('p', { class: 'xc__pts num ps__ex' }, h('span', {}, '바꿀 수 있는 포인트'), h('b', {}, `${fmtNum(x.exchangeable)}P`)),
