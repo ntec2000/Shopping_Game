@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LIMIT = { css: 1200, ts: 500 }; // +3: 얼굴 보정 입술 색(물감 값이라 변수로 뺄 화면 색이 아님). // own-data.ts(테마·말풍선 색 목록)는 색을 모아 두는 곳이라 세지 않는다. 아바타(avatar2d, avatar3d, avatar-photo, face-mix)의 살색·머리·옷감 색도 그림 물감이라 세지 않는다
+const LIMIT = { css: 779, ts: 272 }; // +3: 얼굴 보정 입술 색(물감 값이라 변수로 뺄 화면 색이 아님). // own-data.ts(테마·말풍선 색 목록)는 색을 모아 두는 곳이라 세지 않는다. 아바타(avatar2d, avatar3d, avatar-photo, face-mix)의 살색·머리·옷감 색도 그림 물감이라 세지 않는다
 function count(dir: string, ext: string, re: RegExp): number {
   let n = 0;
   for (const f of readdirSync(dir)) { const q = join(dir, f); if (statSync(q).isDirectory()) n += count(q, ext, re); else if (q.endsWith(ext) && !q.endsWith('own-data.ts') && !q.endsWith('palette.ts') && !q.endsWith('emoticon-data.ts') && !/avatar(3d|2d|-sticker|-photo|-flat)|face-mix|mall-skins\.css/.test(q)) n += (readFileSync(q, 'utf8').match(re) ?? []).length; }
