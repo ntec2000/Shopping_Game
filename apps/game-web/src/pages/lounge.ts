@@ -2,6 +2,8 @@
  * 게임 라운지 (#/play): 고급 10 · 3D 5 · 해외 인기 6 · 카지노식 10(재미로만) · 보드 10 + 기존 포인트 게임.
  * 한 판 화면은 #/g/<id>.
  */
+import { blank, clearBtn } from '../ui/blank.ts';
+import { icSearch } from '../ui/icons.ts';
 import { featureOn } from '../ui/features.ts';
 import { h } from '../ui/dom.ts';
 import { art, type ArtKey } from '../ui/art.ts';
@@ -100,7 +102,7 @@ export function loungePage(): Page {
       h('div', { class: 'gx-tiles' }, ...(tab === 'all' && !q && ct === 'open' ? games.slice(0, 8) : games).map(card)),
       tab === 'all' && !q && ct === 'open' && games.length > 8 ? h('a', { class: 'btn btn--line btn--block', href: '#/play?tab=open', role: 'button' }, `공개 게임 ${games.length}종 모두 보기`) : null);
     }).filter((section) => section !== null);
-    body.replaceChildren(...(sections.length ? sections : [h('p', { class: 'empty', role: 'status' }, '검색 결과가 없어요. 다른 이름으로 찾아보세요.')]));
+    body.replaceChildren(...(sections.length ? sections : [blank(icSearch, '검색 결과가 없어요. 다른 이름으로 찾아보세요.', '', clearBtn(() => { search.value = ''; tag = ''; paint(); search.focus(); }, '검색어 지우기'))]));
   }
   paint();
   const recent = recentGames();

@@ -2,9 +2,10 @@
  * 커뮤니티 게시판 목록: 게시판 줄(HIT·전체·게시판들), 전체글·인기글·구독글, 주제 표, 정렬과 필터, 공지 줄, 글 줄.
  * 공개 게시판(광장) 첫 화면은 여러 게시판을 모아 보이고, 게시판 하나를 열어도 같은 모양이다.
  */
+import { blank, clearBtn } from '../ui/blank.ts';
 import '../forum.css';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
-import { icon } from '../ui/icons.ts';
+import { icon, icSearch } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
 import { adTop } from '../ui/ads.ts';
 import { api } from '../api/index.ts';
@@ -104,7 +105,7 @@ export function forum(onView?: (v: 'gallery' | 'days') => void) {
     const body = () => {
       const now = Date.now(), base = hit ? { ...s, tab: 'hot' as const } : s, { notices, posts } = sift(all, { ...base, subs }, now), rows = posts as Row[], cut = rows.slice(0, shown), more = rows.length - cut.length;
       set(list, ...(s.tab === 'sub' && !hit ? [subBox()] : []), ...(notices.length ? [h('ul', { class: 'fm-list is-notice' }, ...(notices as Row[]).slice(0, 5).map((x) => rowOf(c, x)))] : []),
-        ...(cut.length ? [h('ul', { class: 'fm-list' }, ...cut.slice(0, 7).map((x) => rowOf(c, x))), ...(cut.length > 7 ? [ads[0]!, h('ul', { class: 'fm-list' }, ...cut.slice(7).map((x) => rowOf(c, x)))] : [])] : [h('p', { class: 'bd-empty' }, s.q || s.topic || s.photo || s.video || s.mine || s.unread || s.t16 ? '찾는 글이 없어요.' : hit || s.tab === 'hot' ? '아직 인기글이 없어요. 마음에 드는 글에 추천을 눌러 보세요.' : s.tab === 'sub' ? '구독한 주제의 글과 친구가 쓴 글이 여기에 모여요.' : '첫 글을 남겨 보세요.')]),
+        ...(cut.length ? [h('ul', { class: 'fm-list' }, ...cut.slice(0, 7).map((x) => rowOf(c, x))), ...(cut.length > 7 ? [ads[0]!, h('ul', { class: 'fm-list' }, ...cut.slice(7).map((x) => rowOf(c, x)))] : [])] : [s.q || s.topic || s.photo || s.video || s.mine || s.unread || s.t16 ? blank(icSearch, '찾는 글이 없어요.', '', clearBtn(() => { s = { ...SIEVE, tab: s.tab, order: s.order, hideNotice: s.hideNotice }; search.value = ''; finding = false; shown = 30; redraw(); })) : blank(icWrite, hit || s.tab === 'hot' ? '아직 인기글이 없어요. 마음에 드는 글에 추천을 눌러 보세요.' : s.tab === 'sub' ? '구독한 주제의 글과 친구가 쓴 글이 여기에 모여요.' : '첫 글을 남겨 보세요.')]),
         ...(more > 0 ? [h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { shown += 30; body(); } }, tr('더 보기 ({0}개 남음)').replace('{0}', String(more)))] : []),
         ...(boards.some((r) => r.prev) ? [action('지난 글 더 불러오기', async () => { await Promise.all(boards.filter((r) => r.prev).map((r) => c.older(r))); }, 'btn--ghost btn--block')] : []), ads[1]!);
     };

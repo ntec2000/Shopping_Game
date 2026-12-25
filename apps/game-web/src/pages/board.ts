@@ -1,3 +1,4 @@
+import { blank, clearBtn } from '../ui/blank.ts';
 import { whenPick } from '../ui/when-pick.ts';
 import { book } from '../talk/later.ts';
 import { seen as count } from '../stats/seen.ts';
@@ -6,7 +7,7 @@ import '../club.css';
 import { maskRich } from '../talk/app/safety.ts';
 import { isT16, TYPE_MARK, typeOf, type T16 } from '../talk/app/type16.ts';
 import { h, locale, set, toast, tr, raw as own } from '../ui/dom.ts';
-import { icBack, icon } from '../ui/icons.ts';
+import { icBack, icon, icSearch } from '../ui/icons.ts';
 import { storyGrid } from './story-grid.ts';
 import { openModal } from '../ui/modal.ts';
 import { paint, talkPage, txnId, time } from '../talk/session.ts';
@@ -197,15 +198,16 @@ export function boardPage(id: string, eventId?: string) {
         const urgent = new Map(neighborFeed(sorted.map((p) => ({ id: p.id, board: safety.has(p.id) ? 'safety' as const : 'free' as const, ts: p.ts })), Date.now()).map((p, i) => [p.id, i]));
         if (safety.size && !hot && !talky) sorted.sort((a, b) => urgent.get(a.id)! - urgent.get(b.id)!); // 안전 알림은 사흘 동안 맨 위
         const rank = (p: (typeof posts)[number]) => p.pinned ? readNotice(byId.get(p.id)!.content).must ? 2 : 1 : 0; sorted.sort((a, b) => rank(b) - rank(a)); // 필독, 공지, 나머지
+        const none = () => q || tag || kind || only16 ? blank(icSearch, '찾는 글이 없어요.', '', clearBtn(() => { search.value = tag = kind = only16 = typePick.value = ''; show(); })) : blank(icWrite, '첫 글을 남겨 보세요.');
         if (view === 'gallery') { set(list, storyGrid(c, sorted.map((p) => ({ id: p.id, photos: boardCard(byId.get(p.id)!).photos, e: byId.get(p.id)!, pinned: p.pinned })), (pid) => { location.hash = href('board', id, pid); })); return; }
         if (view === 'days') {
           const byDay = new Map<string, typeof sorted>(); for (const p of [...sorted].sort((a, b) => b.ts - a.ts)) { const d = new Date(p.ts).toLocaleDateString(locale(), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }); byDay.set(d, [...(byDay.get(d) ?? []), p]); }
-          set(list, ...(byDay.size ? [...byDay].map(([d, ps]) => h('section', { class: 'bd-day' }, h('h3', {}, own(d)), h('ul', {}, ...ps.map((p) => h('li', {}, h('a', { href: href('board', id, p.id) }, own(p.title || bodyOf(byId.get(p.id)!).slice(0, 60)))))))) : [h('p', { class: 'bd-empty' }, '찾는 글이 없어요.')]));
+          set(list, ...(byDay.size ? [...byDay].map(([d, ps]) => h('section', { class: 'bd-day' }, h('h3', {}, own(d)), h('ul', {}, ...ps.map((p) => h('li', {}, h('a', { href: href('board', id, p.id) }, own(p.title || bodyOf(byId.get(p.id)!).slice(0, 60)))))))) : [none()]));
           return;
         }
         const more = sorted.length > shown ? h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { shown += 100; show(); } }, tr('더 보기 ({0}개 남음)').replace('{0}', String(sorted.length - shown))) : null;
         set(list, ...(sorted.length ? [...sorted.slice(0, shown).map((p) => { const e = byId.get(p.id)!; return postCard(c, r, e, evs, { ...boardCard(e), href: href('board', id, p.id), pinned: p.pinned, flair: parent ? flairOf(parent, e.sender) : '', onTag: (t) => { tag = t; show(); } }); }), ...(more ? [more] : [])]
-          : [h('p', { class: 'bd-empty' }, q || tag || kind || only16 ? '찾는 글이 없어요.' : '첫 글을 남겨 보세요.')]));
+          : [none()]));
       };
       search.oninput = () => { shown = 100; show(); }; show(); root.append(bar, search, list);
       admin(); if (go) root.append(go);

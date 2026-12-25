@@ -1,4 +1,5 @@
 /** 쇼핑몰: 상품 목록, 상품 상세, 장바구니. 돈은 매장에서 낸다 */
+import { blank } from '../ui/blank.ts';
 import '../mall.css';
 import { findAddress } from '../ui/address.ts';
 import { api, ApiFailure } from '../api/index.ts';
@@ -51,7 +52,7 @@ const tableOf = (shop: string): string => seatOf(shop).table;
 import { pageView, photoSrc } from '../mall/view.ts';
 import { hop, arrive, celebrate, slideBtn, undo, roll, swipeAway } from '../ui/alive.ts';
 
-const empty = (title: string, text: string, ...more: HTMLElement[]) => h('div', { class: 'empty' }, h('h2', {}, title), h('p', {}, text), ...more);
+const empty = (title: string, text: string, ...more: HTMLElement[]) => blank(icBag, title, text, ...more);
 const off = () => empty('업데이트 중이에요', '조금 뒤에 다시 이용해 주세요.', h('a', { class: 'btn', href: '#/stores' }, '동네 매장 보기'));
 const isOff = (e: unknown) => e instanceof ApiFailure && (e.status === 404 || e.status === 403);
 const stars = (n: number) => h('span', { class: 'ml-star', role: 'img', 'aria-label': tr(`별점 ${n.toFixed(1)}`) }, raw(`★ ${n.toFixed(1)}`));
