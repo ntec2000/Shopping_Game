@@ -1,5 +1,5 @@
 // 까까바톡 게임쇼핑 서비스 워커: 화면 파일만 캐시한다. API(/api/)·포인트 요청은 절대 캐시하지 않는다.
-const V = 'kkb-v27';
+const V = 'kkb-v28';
 const CORE = ['./manifest.webmanifest', './kkakkaba-symbol.svg', './kkakkaba-talk-v2.svg', './kkakkaba-voice.mp3', './icon-192.png'];
 function cacheableHtml(res) {
   return res.ok && !res.redirected && /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '')
