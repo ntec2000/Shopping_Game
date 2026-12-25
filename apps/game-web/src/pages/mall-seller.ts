@@ -24,6 +24,7 @@ import { queueDesk } from '../mall/queue-ui.ts';
 import { staffLog } from '../mall/staff-ui.ts';
 import { adSummary, agencyBox, slotBoard } from '../mall/ad-slots.ts';
 import { SKINS, skinClass, skinLayout, skinName, skinOf, type SkinId } from '../mall/skins.ts';
+import { sure } from '../ui/sure.ts';
 
 /** 스킨 견본에 쓰는 예시 상품: 앱에 든 공개 사진(public/stores/credits.json에 출처) */
 const SAMPLE: Record<SkinId, [string, string, number][]> = {
@@ -61,7 +62,7 @@ function tableQrs(s: Shop) {
     h('div', { class: 'tq-grid' }, ...Array.from({ length: s.tables ?? 0 }, (_, i) => h('figure', {}, qrImg(`${base}${i + 1}&k=${keys[i]}`, tr('테이블 {0}번').replace('{0}', String(i + 1)), 140), h('figcaption', {}, raw(s.name), h('b', {}, tr('테이블 {0}번').replace('{0}', String(i + 1))))))),
     btn('인쇄', 'btn--block', () => { print(); }),
     // 번호만 바꿔 매장 밖에서 주문하는 일이 생기면 새로 만든다: 예전 QR은 바로 못 쓴다
-    btn('QR 새로 만들기', 'btn--ghost btn--block', async () => { if (!confirm(tr('새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?'))) return; const n = await mall.saveShop({ ...s, newTableKeys: true } as Shop); m.close(); tableQrs(n); })), { label: '테이블 QR' });
+    btn('QR 새로 만들기', 'btn--ghost btn--block', async () => { if (!await sure(tr('새로 만들면 붙여 둔 QR은 모두 못 써요. 새로 인쇄해서 바꿔 붙여 주세요. 만들까요?'))) return; const n = await mall.saveShop({ ...s, newTableKeys: true } as Shop); m.close(); tableQrs(n); })), { label: '테이블 QR' });
 }
 
 const HOUR = 3_600_000;
@@ -112,12 +113,12 @@ function editProduct(host: HTMLElement, old: Product | null, shop: Shop, back: (
     if (bad.length) { errors.scrollIntoView({ block: 'center' }); return; }
     p = await mall.saveItem({ ...p, status }); toast(status === 'open' ? '상품을 올렸어요.' : '임시로 저장했어요.'); back();
   };
-  drawPhotos(); drawOpts(); drawPage(); const first = JSON.stringify(read()), leave = () => { if ((uploading || JSON.stringify(read()) !== first) && !confirm(tr('저장하지 않은 내용이 있어요. 그래도 나갈까요?'))) return; back(); };
+  drawPhotos(); drawOpts(); drawPage(); const first = JSON.stringify(read()), leave = async () => { if ((uploading || JSON.stringify(read()) !== first) && !await sure(tr('저장하지 않은 내용이 있어요. 그래도 나갈까요?'))) return; back(); };
   set(host, h('div', { class: 'ml-h' }, h('h2', {}, old?.id ? '상품 고치기' : '상품 올리기'), btn('돌아가기', 'btn--ghost btn--sm', leave)),
     h('section', { class: 'sheet' }, h('h3', {}, '사진'), photos, h('h3', {}, '기본 정보'), field('상품 이름', name), field('분류', cat), subs, h('div', { class: 'ml-two' }, field('정상가', price), field('할인가', sale)), field('재고 (옵션이 있으면 조합마다 적어요)', stock), field('찾는 말', words), h('div', { class: 'ml-two' }, field('양 (단위 가격 계산)', amount), field('단위', unit)), field('준비 시간(분)', prep), featureOn('giftshop') ? h('label', { class: 'ml-check' }, gift, '회원끼리 선물할 수 있어요 (택배를 켠 가게만, 이용권과 서비스는 빼고)') : null), goodsBox,
     h('section', { class: 'sheet' }, h('h3', {}, '옵션'), opts), h('section', { class: 'sheet' }, h('h3', {}, '타임딜 (선택)'), h('div', { class: 'ml-two' }, dealPrice, dealHours)), featureOn('placestock') ? h('section', { class: 'sheet' }, h('h3', {}, '장소별 재고 (선택)'), h('p', { class: 'muted' }, '옵션이 없는 상품만 쓸 수 있어요. 적으면 재고는 장소 수량의 합이 되고, 주문은 위 장소부터 빼요. 취소·반품은 첫 장소로 돌아와요.'), ...spots.map(([n, q]) => h('div', { class: 'ml-two' }, n, q)), hold) : null, featureOn('bulkprice') ? h('section', { class: 'sheet' }, h('h3', {}, '많이 살 때 할인 (선택)'), h('p', { class: 'muted' }, '정한 개수 이상 담으면 한 개 값에서 빼 줘요. 예: 10개부터 한 개에 300원'), h('div', { class: 'ml-two' }, bulkFrom, bulkOff)) : null,
     h('section', { class: 'sheet' }, h('h3', {}, '상세 페이지'), editor), h('section', { class: 'sheet' }, h('h3', {}, '상품 정보'), facts), errors,
-    acts(btn('판매 시작', 'btn--block btn--lg', () => save('open')), btn('임시 저장', 'btn--ghost btn--block', () => save('draft')), old?.id ? btn('상품 지우기', 'btn--ghost btn--block', async () => { if (!confirm(tr('이 상품을 지울까요? 되돌릴 수 없어요.'))) return; await mall.removeItem(p.id); back(); }) : null));
+    acts(btn('판매 시작', 'btn--block btn--lg', () => save('open')), btn('임시 저장', 'btn--ghost btn--block', () => save('draft')), old?.id ? btn('상품 지우기', 'btn--ghost btn--block', async () => { if (!await sure(tr('이 상품을 지울까요? 되돌릴 수 없어요.'))) return; await mall.removeItem(p.id); back(); }) : null));
   scrollTo(0, 0);
 }
 
@@ -226,7 +227,7 @@ export function mallSellerPage(): Page {
         btn('똑같이 하나 더', 'btn--ghost btn--sm', () => editProduct(el, { ...cleanProduct(p), id: '', status: 'draft', sold: 0, reviews: 0, stars: 0, at: 0 }, s, again))))))) : h('p', { class: 'muted' }, '아직 올린 상품이 없어요.')];
     const orders = () => [featureOn('mallqueue') && s.queue ? queueDesk() : null, h('p', { class: 'ml-say' }, `받아 간 주문 합계 ${fmtWon(d.orders.filter((o) => o.status === 'picked' || o.status === 'delivered').reduce((n, o) => n + o.total, 0))}`), alerts && d.orders.length ? orderTools(d, again, !!s.shipping || d.orders.some((o) => o.shipping)) : null, ...d.orders.map((o) => h('section', { class: 'sheet' }, h('div', { class: 'ml-h' }, o.shipping ? h('h3', {}, '택배 주문') : o.table ? h('h3', {}, tr('테이블 {0}번').replace('{0}', String(o.table))) : h('h3', { class: 'num' }, raw(o.pickupCode ?? ''), o.place ? h('small', {}, raw(` · ${o.place}`)) : null), h('span', { class: 'tag' }, ORDER_STATUS[o.status] ?? o.status)), o.shipping ? null : o.table ? h('p', {}, '매장 안 주문 · 결제는 매장에서') : h('p', {}, pickupText(o.pickupAt)),
       h('ul', { class: 'od-lines' }, ...o.lines.map((l) => h('li', {}, h('span', {}, raw(`${l.name} × ${l.qty}`)), h('b', { class: 'num' }, fmtWon(l.sum))))), o.memo ? h('p', { class: 'ml-say' }, raw(o.memo)) : null, h('b', { class: 'num' }, `받을 돈 ${fmtWon(o.total)}`),
-      o.shipping ? shipView('shop', o, again) : h('div', { class: 'ml-qty' }, ...(NEXT[o.status] ?? []).map(([a, label], i) => btn(label, i ? 'btn--ghost' : '', async () => { if (i && !confirm(`${tr(label)}. ${tr('되돌릴 수 없어요.')}`)) return; await mall.move(o.id, a); again(); }))), alerts ? partialButton(o, s, again) : null)), d.orders.length ? null : h('p', { class: 'muted' }, '아직 주문이 없어요.')];
+      o.shipping ? shipView('shop', o, again) : h('div', { class: 'ml-qty' }, ...(NEXT[o.status] ?? []).map(([a, label], i) => btn(label, i ? 'btn--ghost' : '', async () => { if (i && !await sure(`${tr(label)}. ${tr('되돌릴 수 없어요.')}`)) return; await mall.move(o.id, a); again(); }))), alerts ? partialButton(o, s, again) : null)), d.orders.length ? null : h('p', { class: 'muted' }, '아직 주문이 없어요.')];
     const asks = () => [...d.asks.map((a) => { const t = area('답 쓰기', a.answer, 500, 2); return h('section', { class: 'sheet' }, h('b', {}, raw(d.products.find((p) => p.id === a.productId)?.name ?? '')), h('p', {}, raw(a.text)), t, btn('답 올리기', 'btn--ghost', async () => { if (!t.value.trim()) throw new Error('답을 적어 주세요.'); await mall.answer(a.id, t.value.trim()); again(); })); }), d.asks.length ? null : h('p', { class: 'muted' }, '들어온 문의가 없어요.')];
     const body = tab === 'items' ? items() : tab === 'orders' ? orders() : tab === 'asks' ? asks() : tab === 'sales' && alerts ? [salesTab()] : tab === 'stats' ? [insight('shop')] : tab === 'ads' ? [featureOn('stats') ? adSummary() : null, keywordAds(), featureOn('adslots') ? slotBoard() : null, featureOn('adagency') ? agencyBox() : null] : [discountRules(s, d.products), couponForm(s, !!alerts, again, shops), shopForm(s, can, again, {}, shops)];
     set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 이 기기에만 저장돼요.') : null, s.status === 'APPROVED' ? null : h('p', { class: 'notice' }, s.status === 'PENDING' ? '관리자가 가게를 확인하고 있어요. 상품은 미리 만들어 둘 수 있어요.' : '가게를 열지 못했어요. 관리자에게 물어보세요.', s.note ? raw(` ${s.note}`) : null),

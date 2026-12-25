@@ -1,5 +1,5 @@
 /** 대화방 사진 크게 보기: 앞뒤로 넘기고, 모아 보고, 저장한다. 불러온 대화의 사진만 */
-import { h, raw, set, toast } from '../ui/dom.ts';
+import { h, raw, set, toast, withBusy } from '../ui/dom.ts';
 import { lucide, type LucideName } from '../ui/lucide.ts';
 import { zoomPage } from '../ui/zoom.ts';
 import { saveFile } from '../ui/app-shell.ts';
@@ -13,7 +13,7 @@ export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, ju
   const count = h('span', { role: 'status' }), now = () => list[at]!;
   const go = (n: number) => { if (grid || !list[at + n]) return; at += n; draw(); };
   const fill = (m: Msg, img: HTMLImageElement) => load(m).then(dataUrl).then((s) => { img.src = s; });
-  const tool = (icon: LucideName, label: string, run: () => Promise<unknown>) => { const b = h('button', { type: 'button', onclick: () => { b.disabled = true; void run().catch((e: unknown) => toast(message(e), 'err')).finally(() => { b.disabled = false; }); } }, lucide(icon), h('span', {}, label)); return b; };
+  const tool = (icon: LucideName, label: string, run: () => Promise<unknown>) => { const b = h('button', { type: 'button', onclick: () => void withBusy(b, async () => { try { await run(); } catch (e) { toast(message(e), 'err'); } }) }, lucide(icon), h('span', {}, label)); return b; };
   const prev = h('button', { class: 'zm-ic', type: 'button', 'aria-label': '이전 사진', onclick: () => go(-1) }, raw('‹')), next = h('button', { class: 'zm-ic', type: 'button', 'aria-label': '다음 사진', onclick: () => go(1) }, raw('›'));
   const all = tool('layout-grid', '모아 보기', async () => { grid = !grid; draw(); });
   const side = h('span', { class: 'zm-side' });

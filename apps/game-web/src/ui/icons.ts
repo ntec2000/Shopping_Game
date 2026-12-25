@@ -38,3 +38,4 @@ export const icPriceDown = icon('M3 12l8-8h8v8l-8 8z', 'M15 8h0', 'M9 11v6', 'M6
 export const icStore = icon('M4 10v10h16V10', 'M3 10l2-6h14l2 6z', 'M10 20v-5h4v5');
 export const icBasket = icon('M4 9h16l-2 11H6z', 'M8 9l4-5 4 5', 'M10 13v3', 'M14 13v3');
 export const icEye = icon('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z');
+export const icHeart = icon('M12 20S3.5 14.8 3.5 8.9A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.3C20.5 14.8 12 20 12 20z');

@@ -3,9 +3,10 @@
  * 원본(나만 보기 포함, 태어난 해 포함)은 내 계정 자료에만 두고, 공개 프로필에는 남에게 보일 것만 싣는다.
  * 매년 반복은 공개할 때 해를 지우고(--MM-DD), 옛 앱이 읽는 day 하나는 다음 기념일 날짜로 실어 해가 드러나지 않게 한다.
  */
-import { acts, h, raw, toast, tr } from '../ui/dom.ts';
+import { acts, h, raw, toast, tr, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { MatrixClient } from './matrix.ts';
+import { undo } from '../ui/alive.ts';
 
 export type DayKind = 'birth' | 'wed' | 'own';
 export interface DDay { k: DayKind; t: string; /** YYYY-MM-DD, 공개본의 매년 반복은 --MM-DD */ on: string; r: boolean; me?: boolean; top?: boolean }
@@ -94,7 +95,7 @@ export function openDays(c: MatrixClient, save: (mine: DDay[]) => Promise<void>,
         if (v.top && tops.length > 2) { const drop = tops.find((x) => x !== v); next = next.map((x) => (x === drop ? { ...x, top: undefined } : x)); } // 대표는 둘까지: 먼저 고른 것을 내린다
         try { await keep(next); e.close(); } catch { toast('저장하지 못했어요. 잠시 뒤에 다시 해 주세요.', 'err'); }
       } }, '저장'),
-      d ? h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: async () => { try { await keep(list.filter((x) => x !== d)); e.close(); } catch { toast('지우지 못했어요.', 'err'); } } }, '지우기') : null)), { label: 'D-Day' });
+      d ? h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: (ev: Event) => void withBusy(ev.currentTarget as HTMLButtonElement, async () => { const was = list; try { await keep(list.filter((x) => x !== d)); e.close(); undo('D-Day를 지웠어요.', () => keep(was)); } catch { toast('지우지 못했어요.', 'err'); } }) }, '지우기') : null)), { label: 'D-Day' });
   };
   draw();
 }

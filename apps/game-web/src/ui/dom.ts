@@ -54,7 +54,12 @@ export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-mo
 let toastTimer = 0;
 /** 아직 켜지지 않은 기능을 눌렀을 때: 막지 않고 한 가지 안내로 알린다 */
 export const updating = () => toast('업데이트 중이에요. 곧 쓸 수 있어요.');
+/** 지금 일하는 단추(가장 늦게 누른 것이 맨 뒤). 그동안 나온 안내가 '…했어요'면 체크, 오류면 흔들림으로 단추도 같이 답한다 */
+const working: HTMLButtonElement[] = [];
+/** 끝났다는 안내인지. '이미 있어요', '없어요' 같은 안내에는 체크를 붙이지 않는다 */
+export const saidDone = (s: string) => /[했됐렸졌꿨았었겼냈갔왔놨췄뺐쳤켰났랐웠줬껐눴뒀](어요|습니다)|완료/.test(s) && !/이미|아직|없|못|않|먼저/.test(s);
 export function toast(message: string, tone: 'ok' | 'err' = 'ok') {
+  const b = working.at(-1); if (b) b.dataset.say = tone === 'err' ? 'fail' : saidDone(message) ? 'done' : '';
   let el = document.getElementById('toast');
   if (!el) {
     el = h('div', { id: 'toast', role: 'status' });
@@ -66,12 +71,19 @@ export function toast(message: string, tone: 'ok' | 'err' = 'ok') {
   toastTimer = window.setTimeout(() => el!.classList.remove('is-on'), 2600);
 }
 
-/** 버튼을 잠깐 잠가 중복 탭을 막는다. */
+/** 단추에 결과를 잠깐 보여 준다. 모양은 alive.css의 [data-st] */
+export function answer(btn: HTMLElement, st: string) {
+  btn.dataset.st = st; setTimeout(() => { if (btn.dataset.st === st) delete btn.dataset.st; }, 900);
+}
+/** 일하는 동안 단추를 잠그고(두 번 눌리지 않게) 빙글 표시, 끝나면 체크나 흔들림. 체크가 보이는 동안 누른 것도 한 번으로 친다 */
 export async function withBusy(btn: HTMLButtonElement, fn: () => Promise<void>) {
-  if (btn.disabled) return;
-  btn.disabled = true;
-  btn.setAttribute('aria-busy', 'true');
-  try { await fn(); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  if (btn.disabled || btn.dataset.st === 'done') return;
+  btn.disabled = true; btn.dataset.st = 'busy'; btn.dataset.say = '';
+  btn.setAttribute('aria-busy', 'true'); working.push(btn);
+  try { await fn(); } catch (e) { btn.dataset.say = 'fail'; throw e; } finally {
+    working.splice(working.indexOf(btn), 1); btn.disabled = false; btn.removeAttribute('aria-busy');
+    const { say } = btn.dataset; delete btn.dataset.say; delete btn.dataset.st; if (say) answer(btn, say);
+  }
 }
 
 /** null/false를 건너뛰고 자식을 교체한다. */

@@ -19,6 +19,7 @@ import { likes, saveLikes } from '../talk/room-tools.ts';
 import { CO, TITLES, type DocKind } from '../talk/legal.ts';
 import { openDoc } from '../talk/legal-view.ts';
 import { checkInfo, INFO, readInfo, under14 } from '../talk/terms.ts';
+import { celebrate } from '../ui/alive.ts';
 
 const check = (label: string, kind?: DocKind) => {
   const box = h('input', { type: 'checkbox' });
@@ -108,7 +109,7 @@ export function welcomePage(): Page {
     scrollTo(0, 0); head.focus();
   };
   const survey = () => {
-    const go = actBtn('까까바톡 시작하기', 'btn--block', async () => { saveLikes({ ...likes(), asked: true }); await c.setAccount(CONSENT, { ...c.account.get(CONSENT), done: true }); }); // main.ts가 이 소식을 받아 원래 가려던 화면을 연다
+    const go = actBtn('까까바톡 시작하기', 'btn--block', async () => { saveLikes({ ...likes(), asked: true }); celebrate(go); await c.setAccount(CONSENT, { ...c.account.get(CONSENT), done: true }); }); // main.ts가 이 소식을 받아 원래 가려던 화면을 연다
     const sync = () => { go.disabled = !likes().picked.length; };
     sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), acts(go, actBtn('내 연락처에서 친구 찾기 (선택)', 'btn--ghost btn--block', async () => (await import('../talk/phonebook.ts')).openPhonebook(c, true))));
   };

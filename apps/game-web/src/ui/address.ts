@@ -1,6 +1,6 @@
 /** '주소 찾기' 단추 하나: 도로명이나 건물 이름으로 찾아 고르면 우편번호와 도로명주소를 채운다.
  *  서버(talk-api/address.php)가 행정안전부 검색을 대신 부른다. 키가 없거나 실패하면 직접 적게 안내한다 */
-import { h, set, toast, tr } from './dom.ts';
+import { h, set, toast, tr, withBusy } from './dom.ts';
 import { openModal } from './modal.ts';
 
 export interface Found { zip: string; road: string; extra: string; jibun: string }
@@ -23,9 +23,8 @@ function open(fill: (a: Found) => void) {
   const list = h('ul', { class: 'addr-list', 'aria-live': 'polite' }), go = h('button', { type: 'submit', class: 'btn' }, '찾기');
   const form = h('form', { class: 'addr-find' }, q, go);
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '주소 찾기'), form, list, h('p', { class: 'muted' }, '도로명주소: 행정안전부 도로명주소 안내')), { label: '주소 찾기' });
-  form.onsubmit = async (e) => {
-    e.preventDefault(); if (q.value.trim().length < 2) { set(list, h('li', { class: 'muted' }, '두 글자 이상 적어 주세요.')); return; }
-    go.disabled = true;
+  form.onsubmit = (e) => { e.preventDefault(); void withBusy(go, async () => {
+    if (q.value.trim().length < 2) { set(list, h('li', { class: 'muted' }, '두 글자 이상 적어 주세요.')); return; }
     try {
       const r = await search(q.value.trim());
       set(list, ...r.items.map((a) => h('li', {}, h('button', { type: 'button', onclick: () => { m.close(); fill(a); } }, h('b', {}, a.zip), ' ', a.road + a.extra, a.jibun ? h('small', {}, a.jibun) : null))),
@@ -34,7 +33,7 @@ function open(fill: (a: Found) => void) {
       const why = (x as Error).message;
       if (why === 'RATE') toast('잠시 뒤에 다시 찾아 주세요.', 'err');
       else { m.close(); toast(why === 'LOGIN' ? '톡에 로그인하면 주소를 찾을 수 있어요. 지금은 직접 적어 주세요.' : '지금은 주소 찾기를 쓸 수 없어요. 직접 적어 주세요.', 'err'); }
-    } finally { go.disabled = false; }
-  };
+    }
+  }); };
   q.focus();
 }

@@ -1,0 +1,110 @@
+/*
+ * 살아 있는 단추(2026-12-26). 기준: keptarkiv P007의 10가지 단추 패턴. 규칙은 docs/디자인규칙.md의 '단추'.
+ * 이 파일이 단추 모양의 마지막이다. 부품은 ui/alive.ts, 로딩·결과 표시는 ui/dom.ts의 withBusy가 [data-st]로 켠다.
+ * 색은 테마 변수만 쓴다. 움직임은 150~400ms, 색종이만 1.1초.
+ */
+:root { --spring: cubic-bezier(.34, 1.56, .64, 1); --glide: cubic-bezier(.22, 1, .36, 1); }
+
+/* 1. 단추 세 단계: 할 일(연두) · 다른 길(회색) · 글 단추. 한 묶음에 연두는 맨 앞 하나 */
+html.kd .btn.btn { border-radius: 14px; }
+html.kd .btn.btn.btn--block.btn--block.btn--block { min-height: 52px; border-radius: 16px; font-size: 1rem; }
+html.kd .k :is(.btn--ghost, .btn--line), html.kd .mdl :is(.btn--ghost, .btn--line) { background-color: var(--surface-2); box-shadow: none; color: var(--ink); }
+html.kd :is(.k-acts, .goal-actions, .dn-act, .cta-row, .mr-acts, .cm-acts, .club-row, .ml-qty) > .btn:not(.btn--ghost, .btn--line, :disabled) ~ .btn:not([data-st=done]) { background-color: var(--surface-2); color: var(--ink); }
+html.kd .k .main li > .btn.btn--sm.btn--sm, html.kd .k .main .row > .btn { border-radius: 999px; }
+
+/* 2. 누르는 느낌: 바로 눌리고, 떼면 살짝 튀며 돌아온다 */
+html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .k-fav__go, .d-fast a, .k-reps a, .mn-tile, .tabbar a) { transition: transform .32s var(--spring), background-color .2s var(--glide), color .2s; -webkit-tap-highlight-color: transparent; }
+html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .d-fast a, .k-reps a, .mn-tile):active:not(:disabled, .slide) { transform: scale(.95); transition-duration: .08s; }
+html.kd :is(.btn--ghost, .btn--line):active:not(:disabled) { background-color: var(--line); }
+html.kd .icon-btn:active:not(:disabled) { background-color: var(--surface-2); border-radius: 50%; }
+
+/* 3. 로딩 → 체크, 안 되면 흔들림. 0.12초 안에 끝나면 로딩은 보이지 않는다. 글자 자리는 그대로라 단추 크기가 바뀌지 않는다 */
+:where(button[data-st]) { position: relative; }
+.btn[data-st=busy], .ad-btn[data-st=busy] { animation: st-fill .01s .12s forwards; opacity: 1; cursor: progress; }
+.btn[data-st=busy] > *, .btn[data-st=done] > :not(.slide__bar, .slide__knob), button:not(.btn, .ad-btn)[data-st=busy] > * { animation: st-out .15s .12s forwards; }
+.btn[data-st=done] > :not(.slide__bar, .slide__knob) { animation-delay: 0s; }
+button:not(.btn, .ad-btn)[data-st=busy] > * { --st-dim: .3; }
+@keyframes st-fill { to { -webkit-text-fill-color: transparent; } }
+@keyframes st-out { to { opacity: var(--st-dim, 0); } }
+button[data-st=busy]::after { content: ''; box-sizing: border-box; position: absolute; inset: 0; width: 20px; height: 20px; margin: auto; padding: 0; border: 2.5px solid color-mix(in srgb, currentColor 22%, transparent); border-top-color: currentColor; border-radius: 50%; background: none; opacity: 0; animation: st-in .15s .12s forwards, st-spin .7s linear infinite; }
+@keyframes st-in { to { opacity: 1; } }
+@keyframes st-spin { to { transform: rotate(1turn); } }
+.btn.btn.btn[data-st=busy] { background-color: var(--lime-wash, var(--surface-2)) !important; color: var(--ink) !important; }
+.btn.btn.btn[data-st=done] { background-color: var(--lime) !important; color: var(--on-lime) !important; -webkit-text-fill-color: transparent; animation: st-pop .36s var(--spring); }
+.ad-btn[data-st=done] { -webkit-text-fill-color: transparent; }
+:is(.btn, .ad-btn)[data-st=done]::after { content: ''; box-sizing: border-box; position: absolute; inset: -3px 0 0; width: 8px; height: 15px; margin: auto; padding: 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; background: none; transform: rotate(45deg); animation: st-draw .3s var(--glide); }
+@keyframes st-draw { from { clip-path: inset(100% 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes st-pop { 40% { transform: scale(1.04); } }
+button[data-st=fail] { animation: st-no .34s ease; }
+.btn.btn[data-st=fail] { box-shadow: inset 0 0 0 2px var(--ink) !important; }
+@keyframes st-no { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* 4. 밀어서 확정: 주문처럼 실수로 눌리면 안 되는 것 */
+html.kd .btn.slide.slide, .btn.slide.slide { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 0 64px; border-radius: 30px; overflow: hidden; background-color: var(--surface-2); color: var(--ink); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.slide__bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--x, 0px) + 60px); border-radius: 30px; background: var(--lime); }
+.slide__knob { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--deep); color: var(--lime); transform: translateX(var(--x, 0px)); cursor: grab; }
+.slide__knob svg { width: 24px; height: 24px; }
+.slide__t { position: relative; z-index: 1; opacity: calc(1 - var(--k, 0)); font-weight: 600; }
+.slide:not(.is-drag) :is(.slide__bar, .slide__knob) { transition: transform .32s var(--spring), width .32s var(--glide); }
+.slide.is-hint .slide__knob { animation: slide-hint .5s var(--glide); }
+@keyframes slide-hint { 45% { transform: translateX(28px); } }
+.slide:disabled:not([data-st]) { opacity: .5; }
+
+/* 5. 꾹 눌러 확정: 되돌릴 수 없는 것. 1초 동안 안쪽이 차고, 떼면 비워진다 */
+html.kd .btn.hold.hold.hold.hold.hold, .btn.hold.hold { position: relative; overflow: hidden; isolation: isolate; background-color: var(--deep); color: var(--surface); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--lime); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s var(--glide); }
+html.kd .btn.hold.hold.hold.hold.hold.is-on, .hold.is-on.is-on.is-on { color: var(--on-lime); transition: color .2s .4s; transform: none; } .hold.is-on::before { transform: scaleX(1); transition: transform 1s linear; }
+.hold:disabled:not([data-st]) { opacity: .5; }
+
+/* 6. 재생 ↔ 멈춤: 두 조각이 이어지며 바뀐다 */
+.morph { position: relative; display: inline-block; flex: none; width: 18px; height: 18px; }
+.morph.morph.morph > span { position: absolute; inset: 0; display: block; width: auto; height: auto; margin: 0; padding: 0; background: currentColor; transition: clip-path .3s var(--glide); }
+.morph > span:first-child { clip-path: polygon(14% 4%, 54% 27%, 54% 73%, 14% 96%); } .morph > span:last-child { clip-path: polygon(46% 22.4%, 94% 50%, 94% 50%, 46% 77.6%); }
+.morph.is-on > span:first-child { clip-path: polygon(14% 6%, 40% 6%, 40% 94%, 14% 94%); } .morph.is-on > span:last-child { clip-path: polygon(60% 6%, 86% 6%, 86% 94%, 60% 94%); }
+
+/* 7. 더하기 단추: 창이 열려 있는 동안 +가 X로 */
+.talk-pic svg { transition: transform .3s var(--spring); } .talk-pic[aria-expanded=true] svg { transform: rotate(45deg); }
+
+/* 8. 되돌리기 알림 */
+.undo { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 121; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); padding: 6px 6px 6px 18px; border-radius: 16px; background: var(--deep); color: var(--surface); font-size: .9375rem; font-weight: 600; overflow: hidden; translate: -50% 0; animation: undo-in .3s var(--glide); }
+.undo button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--lime); color: var(--on-lime); font: inherit; cursor: pointer; }
+.undo::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--lime); transform-origin: 0 50%; animation: undo-left 5s linear forwards; }
+.undo:is(:hover, :focus-within)::after { animation-play-state: paused; }
+@keyframes undo-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes undo-left { to { transform: scaleX(0); } }
+
+/* 9. 하트와 색종이: 화면 위에 잠깐 얹고 스스로 사라진다 */
+.fx { position: fixed; z-index: 130; width: 0; height: 0; pointer-events: none; }
+.fx i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--lime); }
+.fx i:nth-child(3n) { background: var(--ink); } .fx i:nth-child(3n + 1) { background: var(--lime-press); }
+.fx--paper i { width: 6px; height: 11px; border-radius: 1px; }
+/* 누른 사진이 자라 다음 화면이 된다 */
+.grow { position: fixed; z-index: 70; left: 0; top: 0; margin: 0; border-radius: 0; object-fit: cover; pointer-events: none; transform-origin: 0 0; view-transition-name: grow; }
+::view-transition-group(grow), ::view-transition-old(grow), ::view-transition-new(grow) { animation-duration: 1ms; }
+
+/* 동작 줄이기: 상태는 남기고 큰 움직임은 뺀다 */
+@media (prefers-reduced-motion: reduce) {
+  button[data-st=busy]::after { animation: none !important; opacity: 1; } .btn[data-st=fail] { animation: none; }
+  html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .d-fast a, .k-reps a, .mn-tile):active { transform: none; }
+  .hold.is-on::before { transition-duration: 1s !important; } .undo::after { animation-duration: 5s !important; }
+}
+html.big-ui button[data-st=busy]::after { animation: st-in .15s .12s forwards, st-spin .7s linear infinite !important; animation-duration: .15s, .7s !important; animation-iteration-count: 1, infinite !important; }
+html.big-ui .hold.is-on::before { transition-duration: 1s !important; } html.big-ui .undo::after { animation-duration: 5s !important; }
+
+/* 10. 화면 다듬기(ui-ux-pro-max와 Impeccable의 critique·layout·typeset·audit 기준으로 찾은 것) */
+/* 하트는 글자가 아니라 선 그림 하나로. 켜지면 안이 찬다 */
+:is(.ml-like, .mk-like, .fav, .mu-like, .bd__watch) svg { display: block; width: 22px; height: 22px; margin: auto; fill: none; } :is(.mk-like, .fav, .mu-like, .bd__watch)[aria-pressed=true] path { fill: currentColor; }
+.ml-like path { fill: rgb(0 0 0 / .32); stroke: var(--surface); stroke-width: 1.8; } .ml-like[aria-pressed=true] path { fill: var(--lime); stroke: var(--ink); }
+html.kd .fav { color: var(--ink); }
+/* 포인트 표시: 보이는 크기는 그대로, 누르는 자리만 44로 */
+html.kd .topbar .pill { position: relative; } html.kd .topbar .pill::after { content: ''; position: absolute; inset: -7px -8px; }
+/* 간격: 가까운 것은 붙이고 묶음 사이는 띄운다 */
+html.kd .k-shop > .d-town-w { margin-bottom: 0; padding-bottom: 4px; }
+html.kd .k .main .ml > .notice { margin-block: 0; }
+.ml-cats:not(:has(> :nth-child(9))) { grid-template-rows: auto; }
+html.kd .k .main .sh-top { margin-top: 12px; }
+html.kd .k .main p + .btn:not(.btn--block) { margin-top: 12px; }
+/* 글자 크기는 24·17·15·13. 안내 글은 남는 한 글자가 다음 줄로 떨어지지 않게 */
+html.kd .k .main :is(.club, .op-page) h2 { font-size: 1.0625rem; line-height: 1.4; } html.kd :is(h1, h2, h3) { text-wrap: balance; } html.kd p { text-wrap: pretty; }
+/* 작아 보이는 단추도 누르는 자리는 44 */
+html.kd .lx-switch { position: relative; } html.kd .lx-switch::after { content: ''; position: absolute; inset: -4px 0; } html.kd .k .main summary { min-height: 44px; align-content: center; } .mu .mu-src { display: grid; place-items: center; min-width: 44px; }

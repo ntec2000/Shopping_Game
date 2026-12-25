@@ -9,6 +9,7 @@ import type { MatrixClient, Msg, Room } from './matrix.ts';
 import { CONTACT } from './room-more-data.ts';
 import { actBtn, txnId } from './session.ts';
 import { run, tile, tiles } from './tile.ts';
+import { playIcon } from '../ui/alive.ts';
 const bytes = (n: number) => n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`;
 
 export const SONG = 'com.kkakkabatalk.song';
@@ -40,7 +41,7 @@ function songs(c: MatrixClient, r: Room) {
 }
 function playBtn(id: string) {
   const b = h('button', { type: 'button', class: 'pm-play', onclick: () => { if (now() === id) stop(); else void play(id).catch(() => toast('이 브라우저에서는 소리를 낼 수 없어요.', 'err')); } });
-  const paint = () => { if (b.dataset.on && !b.isConnected) { removeEventListener('kkb-music', paint); return; } b.dataset.on = '1'; const on = now() === id; b.textContent = on ? '■' : '▶'; b.setAttribute('aria-label', `${SONGS[id]!.n} ${tr(on ? '멈추기' : '듣기')}`); b.setAttribute('aria-pressed', String(on)); };
+  const paint = () => { if (b.dataset.on && !b.isConnected) { removeEventListener('kkb-music', paint); return; } b.dataset.on = '1'; const on = now() === id; set(b, playIcon(on, `pm${id}`)); b.setAttribute('aria-label', `${SONGS[id]!.n} ${tr(on ? '멈추기' : '듣기')}`); b.setAttribute('aria-pressed', String(on)); };
   addEventListener('kkb-music', paint); paint(); return b;
 }
 /** 대화방에 온 노래. 목록에 있는 곡만 튼다 */

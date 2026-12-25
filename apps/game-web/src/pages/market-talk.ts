@@ -16,6 +16,7 @@ import { richEditor } from '../ui/rich-editor.ts';
 import { writer } from './club.ts';
 import { guardLink } from '../talk/guard/link-ui.ts';
 import { action, clubGate, confirmAction, dialog, events, field, inviteButton, isAdult, link, photoInput, photos, record, safeText, str, strings, uploadPhotos, userId } from './club.ts';
+import { icHeart } from '../ui/icons.ts';
 
 const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status', PRICE = 'com.kkakkabatalk.listing_price', BUMP = 'com.kkakkabatalk.bump', LIKES = 'com.kkakkabatalk.likes', DAY = 86_400_000;
 const labels = ['디지털', '가전', '가구', '유아용품', '옷', '미용', '운동', '취미', '책', '밀봉 식품', '식물', '기타'], STATE = { selling: '판매중', reserved: '예약중', sold: '거래완료' };
@@ -154,7 +155,7 @@ export function marketTalkPage(id = '') {
     const sig = JSON.stringify(got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)])); if (sig !== seen) { seen = sig;
       set(list, ...got.slice(0, 200).map((x) => { const l = x.listing, liked = likes.has(x.event);
         return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.kind === 'want' ? h('em', { 'data-s': 'want' }, '구해요') : null, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), l.was && l.status !== 'sold' ? h('em', { 'data-s': 'down' }, '값 내림') : null, h('b', {}, l.kind === 'want' && !l.price ? tr('값 제안') : priceLabel(l.price))))),
-          l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, liked ? '♥' : '♡')); }), got.length ? null : h('li', { class: 'empty' }, '조건에 맞는 물건이 없어요.')); }
+          l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, icHeart())); }), got.length ? null : h('li', { class: 'empty' }, '조건에 맞는 물건이 없어요.')); }
     const older = rooms.filter((r) => r.prev); set(more, older.length ? action('지난 글 더 보기', async () => { await Promise.all(older.map((r) => c.older(r))); }) : null);
   };
   for (const x of [find, cat, sort]) x.addEventListener('input', draw);

@@ -8,6 +8,7 @@ import { showError } from '../pages/common.ts';
 import { BIZ_PAGE, CO } from '../company.ts';
 import { KEYWORDS, NOT_PARTY, REPORT_REASONS } from './rules.ts';
 import type { Company, Level, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
+import { icHeart } from '../ui/icons.ts';
 
 const kst = (ms = Date.now()) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
 const hm = () => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
@@ -68,13 +69,13 @@ export function sellerInfo(s: Seller | null | undefined): HTMLElement | null {
 
 /** 찜 하트 */
 export function favButton(kind: 'store', ref: string, on: boolean): HTMLButtonElement {
-  const b = h('button', { type: 'button', class: 'fav', 'aria-pressed': String(on), 'aria-label': on ? '찜 풀기' : '찜하기' }, on ? '♥' : '♡');
+  const b = h('button', { type: 'button', class: 'fav', 'aria-pressed': String(on), 'aria-label': on ? '찜 풀기' : '찜하기' }, icHeart());
   if (!featureOn('favorites')) b.hidden = true;
   b.addEventListener('click', () => void withBusy(b, async () => {
     const next = b.getAttribute('aria-pressed') !== 'true';
     try {
       await api.raw('POST', '/v1/favorites', { kind, ref, on: next });
-      b.setAttribute('aria-pressed', String(next)); b.textContent = next ? '♥' : '♡'; b.setAttribute('aria-label', tr(next ? '찜 풀기' : '찜하기'));
+      b.setAttribute('aria-pressed', String(next)); b.setAttribute('aria-label', tr(next ? '찜 풀기' : '찜하기'));
       toast(next ? '찜했어요. 소식이 생기면 알림함에 보여요' : '찜을 풀었어요');
     } catch (e) { showError(e); }
   }));

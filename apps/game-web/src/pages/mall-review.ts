@@ -10,6 +10,7 @@ import { actBtn } from '../talk/session.ts';
 import { down } from './mall-tools.ts';
 import { featureOn } from '../ui/features.ts';
 import { leftOf, PAY_KIND, PAY_STATE, refundOf, type PayOrder } from '../pay/pay.ts';
+import { sure } from '../ui/sure.ts';
 
 interface Cut { source: 'mall' | 'talk'; shop: string; shopName?: string | null; channel: string; count: number; total: number; refund: number; rate: number; fee: number }
 interface Used { shopName: string | null; couponId: string; title: string | null; issued: number; used: number; discount: number }
@@ -46,7 +47,7 @@ const payBox = () => part('결제와 환불', async (box) => {
   const row = (o: PayOrder): HTMLElement => { const li = brow(h('b', {}, raw(o.title)), h('small', {}, h('span', {}, PAY_KIND[o.kind] ?? o.kind), raw(' · '), h('span', {}, PAY_STATE[o.state] ?? o.state), raw(` · ${when(o.paidAt ?? o.at)}`)), h('small', {}, h('span', {}, won(o.amount)), o.refunded ? raw(' · ') : null, o.refunded ? h('span', {}, `돌려준 돈 ${won(o.refunded)}`) : null),
     leftOf(o) ? actBtn('환불하기', 'btn--ghost btn--sm', async () => {
       const text = prompt(tr(`돌려줄 돈을 적어 주세요. ${won(leftOf(o))}까지 돼요.`), String(leftOf(o))); if (text === null) return; const amount = refundOf(text, o); if (!amount) throw new Error('돌려줄 돈을 다시 확인해 주세요.');
-      const reason = prompt(tr('손님에게 보여 줄 까닭을 적어 주세요.'))?.trim(); if (!reason) throw new Error('까닭을 적어 주세요.'); if (!confirm(tr(`${won(amount)}을 돌려줄까요? 되돌릴 수 없어요.`))) return;
+      const reason = prompt(tr('손님에게 보여 줄 까닭을 적어 주세요.'))?.trim(); if (!reason) throw new Error('까닭을 적어 주세요.'); if (!await sure(tr(`${won(amount)}을 돌려줄까요? 되돌릴 수 없어요.`))) return;
       li.replaceWith(row(await api.raw<PayOrder>('POST', `/v1/mall/review/payments/${encodeURIComponent(o.id)}/refund`, { amount, reason: reason.slice(0, 200) }))); toast('환불했어요.');
     }) : null); return li; };
   const load = async (first: boolean) => { const my = ++asked, { orders } = await get<{ orders: PayOrder[] }>(`payments?state=${pick.value}${first ? '' : `&before=${last}`}`); if (my !== asked) return; if (first) list.replaceChildren(); list.append(...orders.map(row)); last = orders.at(-1)?.at ?? last; set(more, orders.length === 30 ? actBtn('더 보기', 'btn--ghost btn--sm', () => load(false)) : list.children.length ? null : note('이 상태의 결제가 없어요.')); };
@@ -56,7 +57,7 @@ const payBox = () => part('결제와 환불', async (box) => {
   const ask = (o: PayOrder): HTMLElement => { const at = o.events.filter((e) => e.what === 'refund_ask').at(-1), li = brow(h('b', {}, raw(o.title)), h('small', {}, raw(`${won(at?.amount ?? 0)} · ${when(at?.at ?? o.at)} · ${o.id.slice(0, 8)}`)), actBtn('돌려줬어요', 'btn--sm', () => close('done')()), actBtn('안 돌려줬어요', 'btn--ghost btn--sm', () => close('none')()));
     const close = (result: 'done' | 'none') => async () => { const reason = prompt(tr('결제사 화면에서 확인한 내용을 적어 주세요. 관리 기록에 남아요.'))?.trim(); if (!reason) return;
       const send = (sure: boolean) => api.raw('POST', `/v1/mall/review/payments/${encodeURIComponent(o.id)}/refund-resolve`, { result, reason: reason.slice(0, 150), sure });
-      try { await send(false); } catch (e) { const er = e as Error & { code?: string }; if (er.code !== 'PG_NONE' && er.code !== 'PG_UNKNOWN') throw e; if (!confirm(`${tr(er.message)}\n${tr('그래도 돌려준 것으로 닫을까요?')}`)) return; await send(true); }
+      try { await send(false); } catch (e) { const er = e as Error & { code?: string }; if (er.code !== 'PG_NONE' && er.code !== 'PG_UNKNOWN') throw e; if (!await sure(`${tr(er.message)}\n${tr('그래도 돌려준 것으로 닫을까요?')}`)) return; await send(true); }
       li.remove(); toast('닫았어요.'); };
     return li; };
   const warn = h('div', {}); try { const p = await get<{ stuck: PayOrder[]; refunding: PayOrder[]; refundAsking?: PayOrder[] }>('payments/problems');
@@ -71,7 +72,7 @@ const campaignBox = () => part('키워드 광고 승인', async (box) => {
   const draw = async () => { const { campaigns } = await api.raw<{ campaigns: Campaign[] }>('GET', '/v1/mall/review/campaigns');
     set(box, campaigns.length ? h('ul', { class: 'gd-devices' }, ...campaigns.map((c) => brow(h('b', {}, raw(c.title)), h('small', {}, raw(`${c.keywords.join(', ')} · ${c.shop.slice(0, 8)}`)),
       acts(actBtn('승인', 'btn--sm', async () => { await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/approve`); toast('승인했어요. 하루 안에 대화 광고에 나와요.'); await draw(); }),
-      actBtn('거절', 'btn--ghost btn--sm', async () => { if (!confirm(tr('이 광고를 거절할까요?'))) return; await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/reject`); toast('거절했어요.'); await draw(); }))))) : note('승인을 기다리는 광고가 없어요.'), note('광고는 가게 화면으로만 가요. 도박, 대출, 성인, 약물 같은 말은 서버가 막아요.')); };
+      actBtn('거절', 'btn--ghost btn--sm', async () => { if (!await sure(tr('이 광고를 거절할까요?'))) return; await api.raw('POST', `/v1/mall/review/campaigns/${c.id}/reject`); toast('거절했어요.'); await draw(); }))))) : note('승인을 기다리는 광고가 없어요.'), note('광고는 가게 화면으로만 가요. 도박, 대출, 성인, 약물 같은 말은 서버가 막아요.')); };
   await draw();
 });
 /** 광고 정산표: 한 달 동안 가게별 클릭·쓴 광고비·충전. 셈만(청구·지급 없음) */

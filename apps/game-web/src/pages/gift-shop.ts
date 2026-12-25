@@ -20,6 +20,7 @@ import { bannedWord } from '../talk/app/safety.ts';
 import * as session from '../talk/session.ts';
 import { loading, retryView } from './common.ts';
 import { card } from './mall.ts';
+import { sure } from '../ui/sure.ts';
 
 const call = <T>(method: 'GET' | 'POST', path = '', body?: object) => api.raw<T>(method, `/v1/mall/gifts${path}`, body);
 const names = () => { const m = new Map<string, string>(); for (const r of session.client?.rooms.values() ?? []) for (const [id, p] of Object.entries(r.members)) m.set(id, p.name); return m; };
@@ -68,7 +69,7 @@ export function giftShopPage(first = ''): Page {
     const row = (g: MallGift) => { const wait = g.state === 'waiting', mx = (side === 'got' ? g.from : g.to) ?? '', name = (session.client && savedName(session.client, mx)) || who.get(mx) || tr('탈퇴한 회원');
       return h('li', {}, g.photo ? h('img', { src: photoSrc(g.photo), alt: '', loading: 'lazy' }) : null, h('div', {}, h('b', {}, raw(`${g.name}${g.qty > 1 ? ` × ${g.qty}` : ''}`)), h('small', {}, raw(tr(side === 'got' ? '{0} 님이 보냈어요' : '{0} 님에게 보냈어요').replace('{0}', name))), h('small', {}, GIFT_STEP[g.state] ?? g.state, wait ? raw(` · ${tr('{0}까지').replace('{0}', day.format(g.until))}`) : null),
         g.card ? h('p', { class: 'ml-say' }, raw(g.card)) : null, side === 'sent' ? h('small', { class: 'num' }, fmtWon(g.total ?? 0)) : null,
-        h('span', { class: 'ml-qty' }, ...(wait && side === 'got' ? [btn('받기', 'btn--sm', () => take(g)), btn('거절하기', 'btn--ghost btn--sm', async () => { if (confirm(tr('이 선물을 거절할까요? 되돌릴 수 없어요.'))) await act(g, 'decline', '선물을 거절했어요.')(); })]
+        h('span', { class: 'ml-qty' }, ...(wait && side === 'got' ? [btn('받기', 'btn--sm', () => take(g)), btn('거절하기', 'btn--ghost btn--sm', async () => { if (await sure(tr('이 선물을 거절할까요? 되돌릴 수 없어요.'))) await act(g, 'decline', '선물을 거절했어요.')(); })]
           : wait ? [btn('보내기 취소', 'btn--ghost btn--sm', act(g, 'cancel', '선물을 취소했어요.'))] : side === 'got' && g.orderId ? [h('a', { class: 'btn btn--ghost btn--sm', href: '#/orders' }, '배송 보기')] : g.shopTalk ? [btn('가게와 셈하기', 'btn--ghost btn--sm', async () => { location.hash = await talkTo(g.shopTalk!, `${tr('선물 값을 보내려고 해요.')} ${g.name} × ${g.qty}, ${fmtWon(g.total ?? 0)}`); })] : [])))); };
     const off = h('input', { type: 'checkbox', checked: b.off }); off.onchange = () => { void call('POST', '/receiving', { off: off.checked }).then(() => toast(off.checked ? '이제 선물을 받지 않아요.' : '이제 선물을 받아요.'), () => { off.checked = !off.checked; toast('바꾸지 못했어요. 다시 눌러 주세요.', 'err'); }); };
     return [rows.length ? h('ul', { class: 'ml-lines' }, ...rows.map(row)) : h('div', { class: 'empty' }, h('h2', {}, side === 'got' ? '아직 받은 선물이 없어요' : '아직 보낸 선물이 없어요')), side === 'got' ? h('label', { class: 'ml-check' }, off, '선물 받지 않기') : h('p', { class: 'muted' }, tr('오늘 {0}번 더 보낼 수 있어요.').replace('{0}', String(b.left)))];
