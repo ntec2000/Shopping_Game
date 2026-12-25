@@ -1,3 +1,4 @@
+import { shownNum } from '../ui/shown.ts';
 import type { Overview } from '../perks/rules.ts';
 import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
@@ -59,14 +60,14 @@ export function homePage(): Page {
         h('a', { class: 'btn btn--line', href: '#/history', role: 'button' }, '적립 내역')));
   }
 
-  /** 오늘 적립 막대: 0 ~ 50,000P (매일 0시에 새로 시작, 모은 포인트는 그대로) */
+  /** 오늘 적립 막대: 0 ~ 하루 한도 (매일 0시에 새로 시작, 모은 포인트는 그대로) */
   function todayBar(sum: RewardSummary) {
     const t = sum.today, k = Math.min(1, t.earned / t.cap);
     const fill = h('i', {}); fill.style.width = `${k * 100}%`;
     return h('div', { class: 'today' },
       h('div', { class: 'today__row num' }, h('span', {}, '오늘 모은 포인트'), h('b', {}, `${fmtNum(t.earned)} / ${fmtNum(t.cap)}P`)),
       h('div', { class: 'today__bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': t.cap, 'aria-valuenow': t.earned, 'aria-label': '오늘 적립 한도' }, fill),
-      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : '하루 최대 50,000P까지 모을 수 있어요 (출석은 별도)'));
+      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : `하루 최대 ${shownNum('daily.total', 50000)}P까지 모을 수 있어요 (출석은 별도)`));
   }
 
   /** 실시간 경매 안내: 진행 중이면 지금 가격, 아니면 다음 회차까지 남은 시간 */
@@ -218,7 +219,7 @@ export function homePage(): Page {
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
         attendanceRow(s), TALK ? null : auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
-      h('p', { class: 'foot' }, '포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 50,000P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
+      h('p', { class: 'foot' }, `포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 ${shownNum('daily.total', 50000)}P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. `,
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }
 

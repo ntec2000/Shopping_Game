@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/LocalHttp.php';
 require_once __DIR__ . '/Person.php';
 require_once __DIR__ . '/Phonebook.php';
+require_once __DIR__ . '/Desk.php';
 
 /**
  * 내가 정한 아이디. 톡 서버의 원래 아이디는 바꿀 수 없어, 겹치지 않는 새 이름을 원래 아이디에 이어 둔다.
@@ -80,6 +81,17 @@ final class Handle
                 return [200, ['names' => (object) $out]];
             }
             if ($do === 'person') {
+                // 새 앱은 생년월일도 보낸다: 관리자가 정한 가입 항목대로 살피고, 생년월일은 어디에도 적지 않는다. 옛 앱은 아래에서 이름과 번호만 본다
+                if (is_array($v) && array_key_exists('birth', $v)) {
+                    $need = Desk::read($this->cfg['dir'])['signup'] + Desk::SIGNUP;
+                    foreach (['name' => [40, '이름을'], 'phone' => [20, '전화번호를'], 'birth' => [10, '생년월일을']] as $k => [$max, $what]) {
+                        $t = is_string($v[$k] ?? null) ? trim($v[$k]) : null;
+                        $ok = $t === '' ? $need[$k] !== 'need' : $t !== null && LocalHttp::text($t, $max) && match ($k) { 'name' => true, 'phone' => Person::plain('a', $t) !== null, 'birth' => self::birthDay($t, $now) };
+                        if (!$ok) return [422, self::err('BAD_PERSON', "$what 확인해 주세요.")];
+                    }
+                    if (trim($v['birth']) !== '' && self::under14(trim($v['birth']), $now)) return [403, self::err('UNDER_14', '만 14세가 되면 쓸 수 있어요.')];
+                    if (trim($v['name']) === '' || trim($v['phone']) === '') return [200, ['ok' => true]]; // 둘 다 있어야 같은 사람인지 견준다
+                }
                 $plain = is_array($v) ? Person::plain($v['name'] ?? null, $v['phone'] ?? null) : null;
                 if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
                 if (!Person::claim($this->cfg['dir'], $plain, $me, ($v['first'] ?? false) === true)) return [409, self::err('DUPLICATE', '이 이름과 전화번호로는 등록할 수 없어요. 내 번호가 맞다면 관리자에게 알려 주세요.')]; // '이미 있어요'라고 하면 남의 번호가 가입했는지 알 수 있다
@@ -127,6 +139,13 @@ final class Handle
             return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
         }
     }
+
+    /** 달력에 있는 날이고 오늘(한국 시간)보다 뒤가 아닌지 */
+    private static function birthDay(string $d, int $now): bool
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $d, $m) === 1 && (int) $m[1] >= 1900 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && $d <= gmdate('Y-m-d', $now + 32400);
+    }
+    private static function under14(string $d, int $now): bool { return (int) str_replace('-', '', $d) + 140000 > (int) gmdate('Ymd', $now + 32400); }
 
     /** 앱을 연 사람의 원래 아이디를 맡아 둔다: 남이 같은 이름을 새 아이디로 가져가 그 사람인 척하지 못하게 */
     private function keepOwn(string $own, string $me): void

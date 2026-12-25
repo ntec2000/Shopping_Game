@@ -50,7 +50,7 @@ $check($run('notice', ['title' => '점검 안내', 'body' => "첫 줄\n둘째\x0
 foreach ([['title' => '', 'body' => 'x', 'to' => 'all'], ['title' => str_repeat('가', 61), 'body' => 'x', 'to' => 'all'], ['title' => 'x', 'body' => str_repeat('가', 601), 'to' => 'all'], ['title' => 'x', 'body' => 'x', 'to' => 'me'], ['title' => '  ', 'body' => 'x', 'to' => 'all']] as $q) $check($run('notice', $q)[0] === 422, '틀린 공지 거절');
 $check($run('notice', ['title' => str_repeat('가', 60), 'body' => str_repeat('가', 600), 'to' => 'all'])[0] === 200, '가장 긴 공지');
 $open = json_decode(json_encode(Desk::open($dir)), true);
-$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'support', 'talkOnly', 'square', 'widgets', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
+$check(array_column($open['notices'], 'title')[1] === '가게 안내' && $open['notices'][2]['body'] === "첫 줄\n둘째 줄" && !str_contains(json_encode($open), 'minsu') && array_keys($open) === ['ai', 'support', 'company', 'signup', 'talkOnly', 'square', 'widgets', 'fee', 'words', 'notices', 'shops'], '누구나 보는 곳에는 공지와 정책만');
 $news = $run('notice', ['title' => '새 기능', 'body' => '본문', 'to' => 'all', 'kind' => 'news', 'img' => 'mxc://talk.test/abc_1', 'link' => '#/me']); $first = Desk::open($dir)['notices'][0];
 $check($news === [200, ['id' => $first['id']]] && $first['img'] === 'mxc://talk.test/abc_1' && $first['link'] === '#/me' && $first['kind'] === 'news', '업데이트 소식: 그림과 이어질 곳');
 foreach ([['img' => 'https://evil.test/a.png'], ['link' => 'javascript:alert(1)'], ['link' => 'http://a.test/'], ['link' => 'https://a.test@evil/'], ['kind' => 'x'], ['kind' => 'ad', 'to' => 'shop']] as $q) $check($run('notice', $q + ['title' => 'x', 'body' => 'x', 'to' => 'all'])[0] === 422, '틀린 소식 거절');
@@ -80,6 +80,19 @@ foreach ([['user' => $id('jiyu')], [], ['user' => $id('minsu'), 'days' => 0], ['
 $check($run('support', ['user' => $id('minsu'), 'hours' => '평일 10:00~18:00', 'days' => 90])[0] === 200 && Desk::open($dir)['support'] === ['user' => $id('minsu'), 'days' => 90, 'hours' => '평일 10:00~18:00'], '상담 톡: 켜기');
 $check($run('support', ['user' => ''])[0] === 200 && Desk::open($dir)['support'] === null, '상담 톡: 끄기');
 $run('support', ['user' => $id('minsu')]); $run('remove', ['user' => $id('minsu')]); $check(Desk::open($dir)['support'] === null, '상담 톡: 해제한 관리자는 상담 계정도 아님'); $run('add', ['user' => $id('minsu')]);
+
+$co = ['name' => '(주)시험', 'ceo' => '홍길동', 'address' => '서울시 어딘가 1', 'bizNo' => '123-45-67891', 'mailOrderNo' => '', 'phone' => '02-1234-5678', 'email' => 'help@talk.test', 'officer' => '', 'host' => ''];
+foreach (['company', 'signup', 'limits'] as $d) $check($run($d, ['v' => []], 'minsu')[1]['code'] === 'OWNER_ONLY', "$d: 총관리자만");
+$check(Desk::open($dir)['company'] === null && $run('company', ['v' => $co])[0] === 200 && Desk::open($dir)['company'] === $co, '회사 정보: 정하면 누구나 봄');
+$check($run('company', ['v' => ['phone' => ''] + $co])[0] === 200 && Desk::open($dir)['company']['phone'] === '' && $run('list')[1]['log'][0]['what'] === 'phone', '회사 정보: 전화번호는 비울 수 있고, 바꾼 칸 이름만 기록');
+foreach ([null, ['name' => ''] + $co, ['bizNo' => '123-45-67890'] + $co, ['bizNo' => '1234567891'] + $co, ['phone' => '전화 주세요'] + $co, ['phone' => '02-12'] + $co, ['email' => 'x'] + $co, ['name' => ['x']] + $co, ['x' => '1'] + $co, ['address' => str_repeat('가', 121)] + $co] as $v) $check($run('company', ['v' => $v])[0] === 422, '회사 정보: 틀린 값 거절');
+$check(Desk::bizNo('320-88-03933') && !Desk::bizNo("320-88-03933\n"), '사업자등록번호 검증 숫자');
+$check(Desk::open($dir)['signup'] === Desk::SIGNUP && $run('signup', ['v' => ['name' => 'need', 'phone' => 'ask', 'birth' => 'off', 'addr' => 'off']])[0] === 200 && Desk::open($dir)['signup']['phone'] === 'ask', '가입 항목: 처음 값과 바꾸기');
+foreach ([null, ['name' => 'need'], ['name' => 'x'] + Desk::SIGNUP, ['addr' => 'need'] + Desk::SIGNUP, ['ssn' => 'need'] + Desk::SIGNUP] as $v) $check($run('signup', ['v' => $v])[0] === 422, '가입 항목: 틀린 값 거절');
+$ai = ['ai' => ['dir' => "$dir/ai", 'perMinute' => 7, 'cloud' => ['perDay' => 300]]];
+$check($run('status', [], 'boss', $ai)[1]['policy']['limits'] === ['aiMinute' => 7, 'aiDay' => 100, 'cloudDay' => 300] && $run('limits', ['v' => ['aiMinute' => 9, 'aiDay' => 50]])[0] === 200 && $run('status', [], 'boss', $ai)[1]['policy']['limits'] === ['aiMinute' => 9, 'aiDay' => 50, 'cloudDay' => 300], 'AI 한도: 설정 파일보다 관리자가 정한 값이 먼저');
+$check(Desk::aiCfg($ai['ai'], ['aiMinute' => 9, 'cloudDay' => 5]) === ['dir' => "$dir/ai", 'perMinute' => 9, 'cloud' => ['perDay' => 5]] && !isset(Desk::aiCfg([], ['cloudDay' => 5])['cloud']), 'AI 한도: 바깥 AI를 새로 켜지는 않음');
+foreach ([['aiDay' => 0], ['aiDay' => '5'], ['aiMinute' => 61], ['x' => 1]] as $v) $check($run('limits', ['v' => $v])[0] === 422, 'AI 한도: 틀린 값 거절');
 
 $check($run('policy', $plan, 'minsu')[1]['code'] === 'OWNER_ONLY', '정책은 총관리자만');
 foreach ([['ai' => 1], ['fee' => ['market' => 30.1]], ['fee' => ['market' => -1]], ['fee' => ['gift' => 1.25]], ['fee' => ['gift' => '5']], ['words' => ['trip' => array_fill(0, 9, 'x')]], ['words' => ['trip' => [str_repeat('가', 13)]]], ['words' => ['trip' => ['']]]] as $q) $check($run('policy', $q + $plan)[0] === 422, '틀린 정책 거절');

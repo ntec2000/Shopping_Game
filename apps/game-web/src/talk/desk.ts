@@ -1,5 +1,6 @@
 /** 총괄 관리자가 정한 공지와 정책(talk-api/app-info.php). 서버에 아직 없거나 받지 못하면 아무 제한도 공지도 없는 것으로 본다 */
 import { readPlan, type Plan } from '../ui/widget-data.ts';
+import { setCompany } from '../company.ts';
 export interface Notice { id: number; title: string; body: string; to: 'all' | 'shop'; at: number; /** news 업데이트, notice 공지, ad 광고 */ kind: 'news' | 'notice' | 'ad'; img?: string; link?: string }
 export const FEES = { market: '택배·견적', offline: '픽업·예약·수강권', delivery: '배달', gift: '선물하기', travel: '여행·맛집' } as const;
 export type Fee = Record<keyof typeof FEES, number>;
@@ -33,6 +34,6 @@ export const wordsOf = (t: string) => { const l = [...new Set(t.split(',').map((
 let got: Promise<Desk> | null = null, at = 0;
 /** 5분 캐시. 관리자가 바꾼 뒤에는 fresh로 바로 다시 받는다 */
 export function deskInfo(fresh = false): Promise<Desk> {
-  if (!got || fresh || Date.now() - at > 300_000) { at = Date.now(); got = fetch('/talk-api/app-info.php', { credentials: 'omit', signal: AbortSignal.timeout(10000) }).then(async (r) => readDesk(r.ok ? await r.json() : null)).catch(() => { at = 0; return readDesk(null); }); }
+  if (!got || fresh || Date.now() - at > 300_000) { at = Date.now(); got = fetch('/talk-api/app-info.php', { credentials: 'omit', signal: AbortSignal.timeout(10000) }).then(async (r) => { const v: unknown = r.ok ? await r.json() : null, o = obj(v); if (v) setCompany(o.company, o.signup); return readDesk(v); }).catch(() => { at = 0; return readDesk(null); }); }
   return got;
 }

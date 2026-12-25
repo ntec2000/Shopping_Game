@@ -1,6 +1,7 @@
+import { shown, shownNum } from '../ui/shown.ts';
 /** 대화방 선물의 규칙. 금액, 한도, 받은 상태는 서버가 정하고 대화방 카드는 번호만 믿는다 (docs/API-GIFT.md) */
 export const GIFT = 'com.kkakkabatalk.gift';
-export const GIFT_RULE = { min: 100, max: 1000, step: 100, day: 3000, month: 10_000 } as const;
+export const GIFT_RULE = { step: 100, get min() { return shown('rules.giftMin', 100); }, get max() { return shown('rules.giftMax', 1000); }, get day() { return shown('rules.giftDay', 3000); }, get month() { return shown('rules.giftMonth', 10_000); } };
 export type GiftKind = 'points' | 'coupon' | 'envelope';
 export interface GiftRef { id: string; kind: GiftKind; to: string; memo: string }
 export type GiftStatus = 'waiting' | 'accepted' | 'declined' | 'canceled' | 'expired';
@@ -16,6 +17,6 @@ export function readGift(v: unknown): GiftRef | null {
   return { id: g.id, kind: g.kind as GiftKind, to: typeof g.to === 'string' ? g.to.slice(0, 255) : '', memo: memoOf(g.memo) };
 }
 /** 보낼 수 없는 값이면 이유, 보낼 수 있으면 빈 글 */
-export const pointsWrong = (n: number, balance: number) => !Number.isInteger(n) || n < GIFT_RULE.min || n > GIFT_RULE.max || n % GIFT_RULE.step ? '한 번에 100P부터 1,000P까지, 100P씩 보낼 수 있어요.' : n > balance ? '가진 포인트보다 많아요.' : '';
+export const pointsWrong = (n: number, balance: number) => !Number.isInteger(n) || n < GIFT_RULE.min || n > GIFT_RULE.max || n % GIFT_RULE.step ? `한 번에 ${shownNum('rules.giftMin', 100)}P부터 ${shownNum('rules.giftMax', 1000)}P까지, 100P씩 보낼 수 있어요.` : n > balance ? '가진 포인트보다 많아요.' : '';
 /** 봉투: 2~20명, 한 사람에게 10P 이상. 똑같이 나누고 나머지는 빼지 않는다 */
 export const shareOf = (total: number, count: number) => Number.isInteger(count) && count >= 2 && count <= 20 && Math.floor(total / count) >= 10 ? Math.floor(total / count) : 0;

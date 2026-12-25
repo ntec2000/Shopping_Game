@@ -1,3 +1,4 @@
+import { setShown } from './shown.ts';
 import { api, type Feature } from '../api/index.ts';
 import { inApp } from '../bridge.ts';
 import { TALK } from '../talk/flag.ts';
@@ -22,7 +23,7 @@ setTalkOnly(only);
 let flags: Partial<Record<Feature, boolean>> = {};
 let loaded: Promise<void> | null = null;
 /** 한 번만 불러온다. 실패하면 모두 켜진 것으로 보고 다음에 다시 부른다 */
-export const loadFeatures = () => (loaded ??= Promise.all([api.features().then((f) => { flags = f ?? {}; }, () => { loaded = null; }), TALK ? Promise.race([deskInfo().then((d) => { if (d.at) setTalkOnly(d.talkOnly); }), new Promise((ok) => setTimeout(ok, 3000))]) : null]).then(() => {}));
+export const loadFeatures = () => (loaded ??= Promise.all([api.features().then((f) => { const { shown: values, ...on } = (f ?? {}) as Partial<Record<Feature, boolean>> & { shown?: unknown }; flags = on; setShown(values); }, () => { loaded = null; }), TALK ? Promise.race([deskInfo().then((d) => { if (d.at) setTalkOnly(d.talkOnly); }), new Promise((ok) => setTimeout(ok, 3000))]) : null]).then(() => {}));
 /** 서버가 켰다고 답할 때만 여는 기능 */
 const OPT_IN: readonly Feature[] = ['photoblocks', 'pointmini', 'boardrank', 'surveyplus', 'cardduel', 'boardplay', 'shopstamps', 'goodsshop', 'giftshop', 'referralcash', 'adtarget', 'shoptalk', 'stats', 'regulars', 'membership', 'referral2', 'lineads', 'shopdocs', 'welcome', 'shopdeals', 'shopqr', 'slots', 'shopreviews', 'mehome', 'liveauction', 'pay', 'goals', 'auction2', 'shopmall', 'shoporders', 'talkgift', 'envelope', 'emoticon', 'donate', 'deals', 'activity', 'apppoints', 'todaypoints', 'ranks']; // ranks: 활동 계급(법 확인 전까지 꺼 둠)
 export const featureOn = (f: Feature) => only && !KEEP.includes(f) ? false : OPT_IN.includes(f) ? flags[f] === true : flags[f] !== false;

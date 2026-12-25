@@ -3,9 +3,11 @@ import { reviewRule } from '../ui/review-rule.ts';
 import { api } from '../api/index.ts';
 import { fmtWon, h, raw, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
+import { TALK } from '../talk/flag.ts';
 import { openModal, modalOpen } from '../ui/modal.ts';
 import { showError } from '../pages/common.ts';
-import { BIZ_PAGE, CO } from '../company.ts';
+import { bizPage, CO } from '../company.ts';
+import { deskInfo } from '../talk/desk.ts';
 import { KEYWORDS, NOT_PARTY, REPORT_REASONS } from './rules.ts';
 import type { Company, Level, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
 import { icHeart } from '../ui/icons.ts';
@@ -172,24 +174,26 @@ const DOC = { terms: '이용약관', privacy: '개인정보처리방침', refund
 const legal = (k: Company['company'] = {}) => [...(['terms', 'privacy', 'refund', 'cookies'] as const).map((d) => { const name = d === 'privacy' ? h('b', {}, DOC[d]) : DOC[d];
   const own = d === 'terms' || d === 'privacy' ? k[d] : null; return own ? h('a', { href: own, target: '_blank', rel: 'noopener noreferrer' }, name) : h('button', { type: 'button', onclick: () => void import('../talk/legal-view.ts').then((x) => x.openDoc(d)).catch(showError) }, name); }),
   h('button', { type: 'button', onclick: () => void import('../talk/data-ask.ts').then((x) => x.openDataAsk()).catch(showError) }, '개인정보 요청'),
-  h('a', { href: BIZ_PAGE, target: '_blank', rel: 'noopener noreferrer' }, '사업자정보 확인')];
+  h('a', { href: bizPage(), target: '_blank', rel: 'noopener noreferrer' }, '사업자정보 확인')];
 const company = () => companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null);
 const companyLine = () => h('p', {}, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['', CO.address], ['고객센터', CO.phone], ['', CO.email]].filter(([, v]) => v).flatMap(([t, v], i) => [raw(i ? ' · ' : ''), t ? h('span', {}, t) : null, raw(`${t ? ' ' : ''}${v}`)]));
 /** 로그인 화면 아래: 약관과 회사 정보 (가입 전에도 볼 수 있어야 한다) */
 export function legalLinks(): HTMLElement {
   const links = h('div', { class: 'talk-legal' }, ...legal());
   void company().then((c) => { if (c) links.replaceChildren(...legal(c.company)); });
-  return h('section', { class: 'talk-corp', 'aria-label': '회사 정보' }, links, companyLine());
+  const line = h('div', {}, companyLine()); if (TALK) void deskInfo().then(() => { line.replaceChildren(companyLine()); void company().then((c) => links.replaceChildren(...legal(c?.company))); });
+  return h('section', { class: 'talk-corp', 'aria-label': '회사 정보' }, links, line);
 }
 const corp = () => h('dl', { class: 'xf__corp' }, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['주소', CO.address], ['고객센터', CO.phone], ['이메일', CO.email]].filter(([, v]) => v).flatMap(([t, v]) => [h('dt', {}, t!), h('dd', {}, raw(v!))]));
 /** 푸터: 약관 한 줄 + 상호 한 줄. 사업자 정보·이용 안내는 눌러서 펼친다(모바일 첫 화면을 가리지 않게) */
 export function companyFooter(): HTMLElement {
   const links = h('p', { class: 'xf__legal' }, ...legal());
-  const more = h('div', { class: 'xf__more' });
+  const more = h('div', { class: 'xf__more' }), name = h('span', {}, raw(CO.name));
   const fill = (c: Company | null) => { links.replaceChildren(...legal(c?.company)); more.replaceChildren(corp(), h('p', { class: 'xf__fine' }, c?.notParty ?? NOT_PARTY),
     h('p', { class: 'xf__fine' }, '포인트는 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
     h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.')); };
   fill(null); void company().then((c) => { if (c) fill(c); });
+  if (TALK) void deskInfo().then(() => company()).then((c) => { fill(c); name.textContent = CO.name; });
   return h('footer', { class: 'xf xf--slim', 'aria-label': '사이트 정보' }, links,
-    h('details', {}, h('summary', {}, h('span', {}, raw(`© ${new Date().getFullYear()} ${CO.name}`)), h('b', {}, '사업자 정보')), more));
+    h('details', {}, h('summary', {}, h('span', {}, raw(`© ${new Date().getFullYear()} `), name), h('b', {}, '사업자 정보')), more));
 }

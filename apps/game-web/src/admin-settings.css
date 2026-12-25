@@ -1,0 +1,8 @@
+/* 총괄 관리자: 회사 · 가입 설정, 모든 설정 */
+.as { display: grid; gap: 16px; min-width: 0; } .as > * { min-width: 0; } .as [hidden] { display: none; }
+.as .field small { line-height: 1.5; } .as-list > .fold ~ .fold, .as .sheet > .fold ~ .fold { border-top: 1px solid var(--line); }
+.as-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; min-height: 56px; padding: 8px 0; } .as-row + .as-row { border-top: 1px solid var(--line); }
+.as-row label { display: grid; align-content: center; gap: 2px; min-height: 44px; overflow-wrap: anywhere; } .as-row b { font-weight: 400; } .as-row small { color: var(--ink-3); font-size: .8125rem; line-height: 1.45; } .as-row small:empty { display: none; } .as-row small.as-care { color: var(--ink-2); }
+.as .as-row .inp { width: 116px; margin: 0; text-align: end; } .as-row.is-new b { font-weight: 700; } .as-row.is-new b::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-start: 6px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 1px var(--ink); }
+.as-log { display: grid; gap: 2px; padding: 10px 0; overflow-wrap: anywhere; } .as-log + .as-log { border-top: 1px solid var(--line); }
+.as-bar { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 16px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgb(0 0 0 / .16); } .as-bar__b { display: flex; gap: 8px; }

@@ -1,14 +1,16 @@
 // 까까 텃밭(육성 게임) 규칙. 화면과 분리한 순수 함수라 서버(PHP)로 옮길 때 그대로 따라 쓰면 된다.
 // 서버(PHP Kkb\Services\Farm)가 같은 규칙으로 판정하고, 수확하면 포인트를 적립한다.
 
+import { shown } from '../ui/shown.ts';
+
 export type CropId = 'tomato' | 'berry' | 'potato' | 'apple';
 export interface Crop { id: CropId; icon: string; name: string; goal: number; points: number }
 /** goal = 수확까지 필요한 성장치. 물 1번 = 10. 하루 기본 물방울 10개 기준 약 1~3주 */
 export const CROPS: Crop[] = [
-  { id: 'tomato', icon: '🍅', name: '방울토마토', goal: 700, points: 1000 },
-  { id: 'berry', icon: '🍓', name: '딸기', goal: 1000, points: 1500 },
-  { id: 'potato', icon: '🍠', name: '고구마', goal: 1400, points: 2000 },
-  { id: 'apple', icon: '🍎', name: '사과', goal: 2100, points: 3000 },
+  { id: 'tomato', icon: '🍅', name: '방울토마토', goal: 700, get points() { return shown('farm.tomato', 1000); } },
+  { id: 'berry', icon: '🍓', name: '딸기', goal: 1000, get points() { return shown('farm.berry', 1500); } },
+  { id: 'potato', icon: '🍠', name: '고구마', goal: 1400, get points() { return shown('farm.potato', 2000); } },
+  { id: 'apple', icon: '🍎', name: '사과', goal: 2100, get points() { return shown('farm.apple', 3000); } },
 ];
 export const STAGES = ['씨앗', '새싹', '떡잎', '줄기', '꽃', '열매'] as const;
 export const GROW_PER_DROP = 10;

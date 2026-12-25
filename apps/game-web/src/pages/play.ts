@@ -1,3 +1,4 @@
+import { shownNum } from '../ui/shown.ts';
 import { icBasket, icEye, icPriceDown, icStore, icUpDown } from '../ui/icons.ts';
 import { storeExtras } from '../market/widgets.ts';
 import { storeInfoList } from '../ui/storecard.ts';
@@ -68,7 +69,7 @@ export function playHubPage(): Page {
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎡'), h('b', {}, '매장 룰렛'), h('small', {}, '하루 한 번')),
             h('a', { class: 'funrow__tile', href: '#/roulette' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, '선물 상자'), h('small', {}, '하루 한 번')),
             h('a', { class: 'funrow__tile', href: '#/jackpot' }, h('span', { 'aria-hidden': 'true' }, '🎯'), h('b', {}, '상품 맞추기'), h('small', {}, '하루 5번')),
-            h('a', { class: 'funrow__tile', href: '#/fortune' }, h('span', { 'aria-hidden': 'true' }, '🔮'), h('b', {}, '오늘의 운세'), h('small', {}, '음식 추천 +100P'))),
+            h('a', { class: 'funrow__tile', href: '#/fortune' }, h('span', { 'aria-hidden': 'true' }, '🔮'), h('b', {}, '오늘의 운세'), h('small', {}, `음식 추천 +${shownNum('fun.fortune', 100)}P`))),
           h('div', { class: 'funrow' },
             h('a', { class: 'funrow__tile', href: '#/trivia/ent' }, h('span', { 'aria-hidden': 'true' }, '🎬'), h('b', {}, '연예 상식'), h('small', {}, '영화·드라마·K팝')),
             h('a', { class: 'funrow__tile', href: '#/trivia/flag' }, h('span', { 'aria-hidden': 'true' }, '🚩'), h('b', {}, '국기 퀴즈'), h('small', {}, '135나라')),
@@ -77,14 +78,14 @@ export function playHubPage(): Page {
           h('div', { class: 'funrow' },
             h('a', { class: 'funrow__tile', href: '#/lotto' }, h('span', { 'aria-hidden': 'true' }, '🍀'), h('b', {}, '행운 번호'), h('small', {}, '재미용 6/45')),
             h('a', { class: 'funrow__tile', href: '#/farm' }, h('span', { 'aria-hidden': 'true' }, '🌱'), h('b', {}, '까까 텃밭'), h('small', {}, '키우면 할인권')),
-            h('a', { class: 'funrow__tile', href: '#/raffle' }, h('span', { 'aria-hidden': 'true' }, '🎟️'), h('b', {}, '매일 포인트'), h('small', {}, '하루 한 번 100P')),
+            h('a', { class: 'funrow__tile', href: '#/raffle' }, h('span', { 'aria-hidden': 'true' }, '🎟️'), h('b', {}, '매일 포인트'), h('small', {}, `하루 한 번 ${shownNum('rules.dailyPoints', 100)}P`)),
             h('a', { class: 'funrow__tile', href: '#/interests' }, h('span', { 'aria-hidden': 'true' }, '🎯'), h('b', {}, '내 관심사'), h('small', {}, '맞춤 추천')),
             h('a', { class: 'funrow__tile', href: '#/events' }, h('span', { 'aria-hidden': 'true' }, '🎭'), h('b', {}, '공연·행사'), h('small', {}, '전국 이번 주')),
-            h('a', { class: 'funrow__tile', href: '#/missions' }, h('span', { 'aria-hidden': 'true' }, '✅'), h('b', {}, '오늘의 미션'), h('small', {}, '3개 하면 +300P')),
+            h('a', { class: 'funrow__tile', href: '#/missions' }, h('span', { 'aria-hidden': 'true' }, '✅'), h('b', {}, '오늘의 미션'), h('small', {}, `3개 하면 +${shownNum('rules.missionPoints', 300)}P`)),
             h('a', { class: 'funrow__tile', href: '#/health' }, h('span', { 'aria-hidden': 'true' }, '💪'), h('b', {}, '건강 체크'), h('small', {}, '걷기·물·명상')),
             h('a', { class: 'funrow__tile', href: '#/ranking' }, h('span', { 'aria-hidden': 'true' }, '🏆'), h('b', {}, '주간 랭킹'), h('small', {}, 'TOP 10')))),
         h('a', { class: 'tv-banner', href: '#/trivia' }, h('span', { 'aria-hidden': 'true' }, '🧠'),
-          h('span', {}, h('b', {}, '상식 퀴즈 49분야 · 7만 문제'), h('small', {}, '역사·여행·수도·국기·신조어… 맞힐 때마다 20P'))),
+          h('span', {}, h('b', {}, '상식 퀴즈 49분야 · 7만 문제'), h('small', {}, `역사·여행·수도·국기·신조어… 맞힐 때마다 ${shownNum('quizBank.pointsPerCorrect', 20)}P`))),
         h('section', { class: 'sheet', 'aria-labelledby': 'st' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'st' }, `동네 매장 ${cat.stores.length}곳`), h('a', { class: 'link', href: '#/stores' }, '모두 보기')),
           h('div', { class: 'strip' }, ...cat.stores.map((s) => storeChip(s)))),

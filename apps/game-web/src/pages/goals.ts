@@ -49,7 +49,7 @@ export function goalsPage(): Page {
           h('p', {}, '기존 ‘오늘의 미션 3개’와 별도로 모으는 보너스예요. 한국 시각 밤 12시에 바뀌어요.'),
           h('p', { class: 'muted' }, `${d.day} · 서버에서 확인한 활동`),
           h('ul', { class: 'goal-list' }, ...d.tasks.map((t) => h('li', {}, h('a', { href: t.href }, t.name), h('span', {}, t.done ? '완료' : `${t.count}/${t.target}`)))),
-          action(d.claimed ? '오늘 보상 받음' : '300P 받기', '/v1/goals/daily/claim', undefined, d.claimed || !d.complete)));
+          action(d.claimed ? '오늘 보상 받음' : `${fmtNum(d.bonus)}P 받기`, '/v1/goals/daily/claim', undefined, d.claimed || !d.complete)));
       } else if (selected === 'team') {
         const v = await api.raw<GoalsTeam>('GET', '/v1/goals/team');
         if (gone || current !== version) return;
@@ -58,12 +58,12 @@ export function goalsPage(): Page {
         const code = h('input', { class: 'inp', maxlength: 8, minlength: 8, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': '초대 코드 8자', placeholder: '초대 코드 8자' });
         set(body, h('section', { class: 'sheet' }, h('h2', {}, '함께 모으기'),
           h('p', {}, '참여는 무료예요. 2~10명이 이번 주 월~일 목표를 함께 채워요. 들어온 뒤의 활동부터 세며, 두 명 이상 기여해야 해요.'),
-          h('p', {}, '한 번 이상 기여한 사람은 각자 500P를 받아요. 팀을 바꿔도 한 주에 한 번만 받아요.'),
+          h('p', {}, t ? `한 번 이상 기여한 사람은 각자 ${fmtNum(t.bonus)}P를 받아요. 팀을 바꿔도 한 주에 한 번만 받아요.` : '한 번 이상 기여한 사람은 각자 포인트를 받아요. 팀을 바꿔도 한 주에 한 번만 받아요.'),
           t ? h('div', {}, h('p', {}, `초대 코드: ${t.code}`), h('p', {}, `${t.week} 주 · ${t.metric === 'games' ? '미니게임' : '출석'} ${t.sum}/${t.target}`),
             h('progress', { max: t.target, value: Math.min(t.sum, t.target), 'aria-label': '팀 목표 진행' }),
             h('p', {}, `한 사람 ${t.perMemberCap}회까지 · 내 기여 ${t.myContribution}회`),
             h('ul', { class: 'goal-list' }, ...t.members.map((m) => h('li', {}, h('span', {}, m.nickname), h('b', {}, `${m.contribution}회`)))),
-            h('div', { class: 'goal-actions' }, action(v.claimed ? '이번 주 보상 받음' : '500P 받기', '/v1/goals/team/claim', undefined, !v.canClaim),
+            h('div', { class: 'goal-actions' }, action(v.claimed ? '이번 주 보상 받음' : `${fmtNum(t.bonus)}P 받기`, '/v1/goals/team/claim', undefined, !v.canClaim),
               t.active ? action('팀 나가기', '/v1/goals/team/leave') : null),
             h('p', { class: 'muted' }, '완성 전에 나가면 내 기여는 빠져요. 완성한 팀 보상은 이번 주 일요일까지 받아 주세요.')) : null,
           !t || !t.active ? h('div', { class: 'goal-form' }, v.claimed ? h('p', {}, '이번 주 보상은 이미 받았어요.') : null,

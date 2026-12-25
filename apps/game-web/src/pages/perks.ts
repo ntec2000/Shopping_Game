@@ -46,12 +46,12 @@ function stepsCard(v: StepsView, reload: () => void) {
       const next = g.steps.find((s) => !s.claimed);
       const ready = next?.reached;
       return h('li', {},
-        h('a', { href: GAMES[g.game]?.[1] ?? '#/play' }, h('b', {}, g.name), g.plays === 0 ? h('span', { class: 'tag tag--mint' }, '첫 판 +10P') : null),
+        h('a', { href: GAMES[g.game]?.[1] ?? '#/play' }, h('b', {}, g.name), g.plays === 0 ? h('span', { class: 'tag tag--mint' }, `첫 판 +${fmtNum(g.steps[0].points)}P`) : null),
         h('span', { class: 'pk-steps__dots', 'aria-label': `${g.plays}판` }, ...g.steps.map((s) => h('i', { class: s.claimed ? 'is-done' : s.reached ? 'is-ready' : undefined, title: `${s.at}판 ${s.points}P` }))),
         next ? act(ready ? `+${next.points}P` : `${next.at}판`, !ready, async () => { got(await api.raw<Pts>('POST', `/v1/perks/steps/${g.game}/${next.at}`), `${g.name} 보너스`); reload(); }, 'btn btn--sm')
           : h('span', { class: 'muted' }, '완료'));
     })),
-    h('p', { class: 'muted' }, '누적 1·5·20판을 마치면 10·30·100P. 하루 게임 보상 3회 한도는 그대로예요.'));
+    h('p', { class: 'muted' }, `누적 1·5·20판을 마치면 ${(v.games[0]?.steps ?? []).map((s) => fmtNum(s.points)).join('·')}P. 하루 게임 보상 한도는 그대로예요.`));
 }
 
 function codeCard() {
