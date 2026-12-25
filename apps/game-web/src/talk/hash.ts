@@ -1,5 +1,5 @@
 /**
- * 톡 입력창의 # 바로가기: 계산기, 날씨, 운세, 환율, D-DAY, 텍스트콘, 맞춤법 문제, 사다리, 미니게임, 카드 만들기.
+ * 톡 입력창의 # 바로가기: 계산기, 날씨, 운세, 환율, D-DAY, 텍스트콘, 맞춤법 문제, 사다리, 미니게임.
  * 앱 안의 기능만 찾아 준다. 찾은 말은 어디에도 남기거나 보내지 않는다. 바깥에서 받는 것은 날씨(기상청)와 환율(유럽중앙은행)뿐이다.
  */
 import './hash.css';
@@ -30,8 +30,6 @@ const share = (x: HashCtx, close: () => void, text: () => string) => actBtn('대
 
 const calculator: Panel = (x, close) => { const p = calcPad(); return [p.el, share(x, close, p.text)]; };
 
-/** 생활 도구 화면(#/tools)에서 대화방 없이 쓴다. 보내기 단추만 빠진다 */
-export const moneyPanel = () => money({} as HashCtx, () => {});
 
 const weather: Panel = (x, close) => {
   const box = h('div', { class: 'hs-out is-mid', role: 'status' }, h('small', {}, '날씨를 불러오는 중')); let say = '';
@@ -122,9 +120,8 @@ const games: Panel = (x, close) => {
     ...([['🎴', '고스톱', '#/g/matgo'], ['🎲', '윷놀이', '#/yut'], ['🎤', '노래방', '#/sing'], ['❓', '상식 퀴즈', '#/trivia'], ['🕹️', '무료 게임 전체', '#/arcade']] as const).filter(([, , to]) => routeOn(to)).map(([e, n, to]) => tile(e, n, to)))];
 };
 
-const card: Panel = (x, close) => [h('p', {}, '배경을 고르고 사진과 글을 넣어 축하 카드, 초대장, 안내 포스터를 만들어요.'), actBtn('카드 만들기', 'btn--block', async () => { const m = await import('../pages/card-maker.ts'); close(); m.openCardMaker((f) => x.sendFiles([f])); })];
 
-const ITEMS: [string, string, Panel][] = [['미니게임', '게임 주사위 동전 놀이', games], ['사다리게임', '사다리타기 내기 뽑기 제비', ladderGame], ['계산기', '셈 더하기 퍼센트', calculator], ['오늘의 날씨', '기온 비 눈 미세먼지', weather], ['오늘의 운세', '띠 사주 행운', fortune], ['환율', '달러 엔 원 유로 환전 페소', money], ['D-DAY', '디데이 날짜 기념일 dday 며칠', dday], ['텍스트콘', '큰 글씨 글자 그림', textcon], ['맞춤법 퀴즈', '띄어쓰기 국어 문제', spelling], ['카드 만들기', '초대장 포스터 청첩장 축하 안내 전단', card]];
+const ITEMS: [string, string, Panel][] = [['미니게임', '게임 주사위 동전 놀이', games], ['사다리게임', '사다리타기 내기 뽑기 제비', ladderGame], ['계산기', '셈 더하기 퍼센트', calculator], ['오늘의 날씨', '기온 비 눈 미세먼지', weather], ['오늘의 운세', '띠 사주 행운', fortune], ['환율', '달러 엔 원 유로 환전 페소', money], ['D-DAY', '디데이 날짜 기념일 dday 며칠', dday], ['텍스트콘', '큰 글씨 글자 그림', textcon], ['맞춤법 퀴즈', '띄어쓰기 국어 문제', spelling]];
 
 export function openHash(x: HashCtx, start = '') {
   let on = -1; const find = h('input', { class: 'inp', type: 'search', maxlength: 30, placeholder: '기능 찾기', 'aria-label': '기능 찾기', enterkeyhint: 'search', autocomplete: 'off' }), chips = h('div', { class: 'hs-chips', role: 'group', 'aria-label': '바로가기' }), body = h('div', { class: 'hs-body' }), list = h('ul', { class: 'hs-list' });

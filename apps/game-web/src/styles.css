@@ -788,9 +788,6 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .fun { text-align: center; padding-bottom: 18px; }
 .fun__msg { margin: 10px 0 14px; font-weight: 600; color: var(--purple-ink); min-height: 1.5em; }
 .u331 { position: relative; width: min(78vw, 300px); margin: 8px auto 0; aspect-ratio: 1; }
-.u331-disc { width: 100%; height: 100%; filter: none; }
-.u331-disc > g { transform-box: fill-box; transform-origin: center; }
-.u331-pin { position: absolute; left: 50%; top: -6px; width: 0; height: 0; margin-left: -14px; border: 14px solid transparent; border-top: 26px solid var(--ink); border-bottom: 0; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .25)); }
 
 /* 선물 상자 (#342) */
 .u342 { position: relative; width: 180px; height: 190px; margin: 8px auto 16px; }
