@@ -35,6 +35,7 @@ final class LiveFeed
         else {
             $c = curl_init($url);
             curl_setopt_array($c,[CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>5,CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_MAXFILESIZE=>100000]);
+            if (defined('CURLSSLOPT_NATIVE_CA')) curl_setopt($c, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA); // XAMPP 인증서 목록에 이 은행의 발급자가 없어 윈도우 인증서 저장소도 함께 본다. 인증서 검사는 그대로 한다
             $raw = (string)curl_exec($c);
             if (curl_getinfo($c,CURLINFO_RESPONSE_CODE) !== 200) return null;
         }
