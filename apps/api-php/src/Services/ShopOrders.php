@@ -158,6 +158,15 @@ final class ShopOrders
         return compact('stars','text');
     }
 
+    /** 쓴 손님만 자기 후기를 지운다. 이미 지웠어도 같은 답을 준다 */
+    public function removeReview(string $uid,string $id):array
+    {
+        if(!$this->cfg?->get('features.shopreviews')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
+        if($uid!==$this->find($uid,$id,true)['buyer_id']) throw ApiError::notFound();
+        $this->db->run('UPDATE kg_shop_orders SET review_stars=NULL,review_text=NULL WHERE id=?',[$id]);
+        return ['removed'=>true];
+    }
+
     public function ratings(mixed $ids):array
     {
         if(!$this->cfg?->get('features.shopreviews')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');

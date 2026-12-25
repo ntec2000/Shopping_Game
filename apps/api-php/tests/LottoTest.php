@@ -46,6 +46,15 @@ $bulk = new LottoDraws($db);
 $bulk->fetcher = fn($url)=>str_ends_with($url,'/result') ? '<input id="opt_val" value="3">' : ($ld->fetcher)($url);
 $bulk->paste('2 9 13 21 25 32 42 2 2002-12-14');
 $check($bulk->backfill()['added']===2 && $bulk->backfill()['added']===0 && $bulk->feed()['sample']===false,'누락 회차 복구 및 중복 수집 방지');
-$db->run('DELETE FROM kg_lotto_draws');
+// 한 번에 열 회차를 주는 공식 자료, 지난 회차 파일, 새 회차 시각
+$db->run('DELETE FROM kg_lotto_draws'); $db->run("DELETE FROM kg_app_config WHERE config_key IN ('lotto.sync','lotto.ok')"); $asked = [];
+$row = fn (int $r) => ['ltEpsd' => $r, 'ltRflYmd' => '20261219', 'bnsWnNo' => 7] + array_combine(array_map(fn ($k) => "tm{$k}WnNo", range(1, 6)), range(1, 6));
+$ten = new LottoDraws($db); $ten->fetcher = function (string $u) use (&$asked, $row) { $asked[] = $r = (int) substr($u, strrpos($u, '=') + 1); return json_encode(['data' => ['list' => $r <= 1300 ? array_map($row, range(max(1256, $r - 5), min(1300, $r + 4))) : []]]); };
+$ten->seed = dirname(__DIR__, 3) . '/data/lotto.json'; $ten->paste('1250 1 2 3 4 5 6 7'); $f = $ten->feed();
+$check($asked === [1256, 1261] && $f['count'] === 1265 && $f['draws'][0][1] === '2002-12-07' && $f['draws'][1254] === [1255, '2026-12-19', 4, 14, 16, 23, 31, 45, 27] && $f['checkedAt'] !== null, '지난 회차를 한꺼번에 채우고 새 회차는 한 번에 열 개씩');
+$check($f['draws'][1249] === [1250, '', 1, 2, 3, 4, 5, 6, 7], '관리자가 넣은 회차는 그대로');
+$ok = $f['checkedAt']; $ten->fetcher = fn () => null; $check($ten->sync(1)['error'] !== null && $ten->feed()['checkedAt'] === $ok && $ten->feed()['count'] === 1265, '못 받으면 마지막에 받은 번호와 시각 그대로');
+$check(LottoDraws::due(strtotime('2026-12-19T11:59:00Z') * 1000) === 1254 && LottoDraws::due(strtotime('2026-12-19T12:00:00Z') * 1000) === 1255, '토요일 밤 9시부터 새 회차');
+$db->run('DELETE FROM kg_lotto_draws'); $db->run("DELETE FROM kg_app_config WHERE config_key IN ('lotto.sync','lotto.ok')");
 echo "Lotto: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

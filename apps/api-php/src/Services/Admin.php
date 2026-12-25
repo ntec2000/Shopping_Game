@@ -30,7 +30,7 @@ final class Admin
 
     /** 관리자가 바꿀 수 있는 정책 값과 범위 */
     private const POLICY = [
-        'activity.points'=>[0,1000], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
+        'activity.points'=>[0,1000], 'talk.msgPoints'=>[0,100], 'events.like'=>[0,1000], 'events.chonAsk'=>[0,1000], 'events.visit'=>[0,1000], 'events.comment'=>[0,1000], 'events.share'=>[0,1000], 'events.browse'=>[0,1000], 'events.media'=>[0,1000], 'events.post'=>[0,1000], 'events.chon'=>[0,1000], 'events.friend'=>[0,1000], 'events.blog'=>[0,1000], 'events.profile'=>[0,1000], 'events.invite'=>[0,1000], 'events.gotLike'=>[0,1000], 'events.gotComment'=>[0,1000], 'events.gotShare'=>[0,1000], 'events.likes10'=>[0,1000], 'events.likes50'=>[0,1000], 'events.likes100'=>[0,1000], 'events.play'=>[0,1000], 'events.sing'=>[0,1000], 'events.walk'=>[0,1000], 'events.sleep'=>[0,1000], 'events.call'=>[0,1000], 'events.photo'=>[0,1000], 'events.greet'=>[0,1000], 'events.plan'=>[0,1000], 'events.join'=>[0,1000], 'events.test'=>[0,1000], 'events.air'=>[0,1000], 'events.hot'=>[0,10], 'ctxAd.showPoints'=>[0,1000], 'ctxAd.viewPoints'=>[0,10000], 'ctxAd.viewSeconds'=>[3,60], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
@@ -40,9 +40,9 @@ final class Admin
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
     public const FEATURES = [
-        'features.adcpc'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
-        'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1],
-        'features.mehome'=>[0,1], 'features.designadmin'=>[0,1],
+        'features.goodsshop'=>[0,1], 'features.giftshop'=>[0,1], 'features.emoticon'=>[0,1], 'features.referralcash'=>[0,1], 'features.adtarget'=>[0,1], 'features.shoptalk'=>[0,1], 'features.stats'=>[0,1], 'features.regulars'=>[0,1], 'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.lineads'=>[0,1], 'features.referral2'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
+        'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1], 'features.welcome'=>[0,1], 'features.talkinvite'=>[0,1],
+        'features.mehome'=>[0,1], 'features.designadmin'=>[0,1], 'features.shopdocs'=>[0,1],
         'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
     private const CAPS = ['activity','goals','lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
@@ -96,17 +96,26 @@ final class Admin
             }
             throw ApiError::notFound();
         }
+        if ($p === '/v1/admin/karaoke') { // 회원이 신청한 노래방 곡
+            $sing = new Karaoke($this->db);
+            if ($m === 'GET') return [200, $sing->admin()];
+            if ($m === 'POST') return [200, $this->moderationWrite($req, 'karaoke.song', fn () => $sing->decide($b()))];
+        }
         if ($p === '/v1/admin/activity-policy') {
             if ($m === 'GET') {
                 $policy = Config::load($this->db);
-                return [200, ['points'=>$policy->get('activity.points'), 'dayCap'=>$policy->get('daily.caps.activity')]];
+                return [200, ['points'=>$policy->get('activity.points'), 'dayCap'=>$policy->get('daily.caps.activity'), 'msgPoints'=>$policy->get('talk.msgPoints'),
+                    'adShow'=>$policy->get('ctxAd.showPoints'), 'adView'=>$policy->get('ctxAd.viewPoints'), 'adSeconds'=>$policy->get('ctxAd.viewSeconds'), 'events'=>$policy->get('events')]];
             }
             if ($m === 'POST') {
                 $body = $b();
-                ContextCards::only($body, ['points','dayCap']);
+                ContextCards::only($body, ['points','dayCap','msgPoints','adShow','adView','adSeconds','events']);
+                $ev = is_array($body['events'] ?? null) ? $body['events'] : [];
+                foreach (array_keys($ev) as $k) if (!is_string($k) || !array_key_exists($k, Config::DEFAULTS['events'])) throw ApiError::badRequest('INVALID_REQUEST', '없는 활동이에요');
                 // 기존 정책 저장에서 범위 검사, 설정 잠금, 감사 기록을 함께 처리한다.
                 $this->savePolicy(['values'=>['activity.points'=>$body['points'] ?? null,
-                    'daily.caps.activity'=>$body['dayCap'] ?? null]]);
+                    'daily.caps.activity'=>$body['dayCap'] ?? null] + array_filter(['talk.msgPoints'=>$body['msgPoints'] ?? null, 'ctxAd.showPoints'=>$body['adShow'] ?? null,
+                    'ctxAd.viewPoints'=>$body['adView'] ?? null, 'ctxAd.viewSeconds'=>$body['adSeconds'] ?? null] + array_combine(array_map(fn ($k) => "events.$k", array_keys($ev)), array_values($ev)), fn ($v) => $v !== null)]);
                 return [200, $body];
             }
         }
@@ -164,6 +173,10 @@ final class Admin
             $m === 'POST' && preg_match('#^/v1/admin/sanctions/([1-9][0-9]{0,17})/lift$#D', $p, $mm) === 1 =>
                 $this->moderationWrite($req, 'sanction.lift', fn () => (new ReportSanctions($this->db))->lift((int) $mm[1], $b())),
             $m === 'POST' && $p === '/v1/admin/points' => $this->points($b()),
+            // 까까바로 보낸 포인트: 목록, 기한에서 하루 지난 것 돌려주기(이유·감사 기록·멱등을 한 거래로)
+            $m === 'GET' && $p === '/v1/admin/app-sends' => (new AppSend($this->db, $this->cfg, $this->ledger))->admin($q),
+            $m === 'POST' && preg_match('#^/v1/admin/app-sends/([a-f0-9]{32})/return$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'appsend.return', fn () => (new AppSend($this->db, $this->cfg, $this->ledger))->adminReturn($mm[1], $b())),
             $m === 'GET' && $p === '/v1/admin/policy' => $this->policy(),
             $m === 'POST' && $p === '/v1/admin/policy' => $this->savePolicy($b()),
             $m === 'GET' && $p === '/v1/admin/auctions' => $this->am()->adminList(),
@@ -390,17 +403,21 @@ final class Admin
         if (!is_array($vals) || !$vals) throw ApiError::badRequest('BAD_POLICY', '바꿀 값을 보내 주세요');
         $ranges = $this->policy()['ranges'];
         // 읽고-바꾸고-쓰기를 한 트랜잭션 + 행 잠금으로: 두 관리자 저장이 겹쳐도 서로의 변경을 덮지 않는다
+        PointsPolicy::raiseTotal($this->cfg, $vals);
         return $this->db->tx(function () use ($vals, $ranges) {
         $row = $this->db->one("SELECT config_value FROM kg_app_config WHERE config_key = 'policy' FOR UPDATE");
         $cur = $row ? (json_decode((string) $row['config_value'], true) ?: []) : [];
         foreach ($vals as $k => $v) {
             if (!isset($ranges[$k])) throw ApiError::badRequest('BAD_POLICY', "바꿀 수 없는 값이에요: $k");
             if (!is_int($v) || $v < $ranges[$k][0] || $v > $ranges[$k][1]) throw ApiError::badRequest('BAD_POLICY', "$k 는 {$ranges[$k][0]}~{$ranges[$k][1]} 사이 정수예요");
+            PointsPolicy::step($k, $v);
             $parts = explode('.', $k); $last = array_pop($parts); $ref = &$cur;
             foreach ($parts as $part) { if (!isset($ref[$part]) || !is_array($ref[$part])) $ref[$part] = []; $ref = &$ref[$part]; }
             $ref[$last] = $v; unset($ref);
         }
         if (($cur['live']['aiMin'] ?? $this->cfg->get('live.aiMin')) > ($cur['live']['aiMax'] ?? $this->cfg->get('live.aiMax'))) throw ApiError::badRequest('BAD_POLICY', 'AI 참가자 최소가 최대보다 커요');
+        // 환영 포인트를 켜는 순간을 적어 둔다: 그 뒤에 가입한 회원만 받는다(끄면 지워서 다시 켤 때 새로 센다)
+        if (array_key_exists('features.welcome', $vals)) { if ($vals['features.welcome'] === 1 && (int) $this->cfg->get('features.welcome') !== 1) $cur['welcome']['since'] = gmdate('Y-m-d H:i:s'); elseif ($vals['features.welcome'] === 0) $cur['welcome']['since'] = ''; }
         $ver = 'admin-' . gmdate('Ymd-His');
         $this->db->run("REPLACE INTO kg_app_config (config_key, config_value, policy_version) VALUES ('policy', ?, ?)", [json_encode($cur), $ver]);
         $this->audit('policy', true, $vals);

@@ -60,7 +60,7 @@ final class Owner
         if ($fails >= 10) throw new ApiError(429, 'RATE_LIMITED', '매장 코드를 여러 번 틀렸어요. 1분 뒤 다시 시도하세요', 60_000);
         $s = $this->db->one('SELECT id, name, owner_key, status FROM kg_stores WHERE id = ?', [$m[1]]);
         if (!$s || !$s['owner_key'] || !hash_equals($s['owner_key'], $this->hashKey($m[2]))) {
-            $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$ipKey, $window]);
+            $this->db->hit($ipKey, $window); // 거래 밖에서 센다(아래 오류로 거래가 되돌아가도 남게)
             throw new ApiError(401, 'OWNER_LOGIN', '매장 코드가 맞지 않아요');
         }
         return $s;

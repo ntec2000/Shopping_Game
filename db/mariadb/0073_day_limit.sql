@@ -1,0 +1,4 @@
+-- 하루 활동 적립 한도: 사용자 12-23 결정 50,000P(10,000P 단위, 10,000~100,000P). 저장된 값이 예전 10,000P면 50,000P로, 범위 밖이면 50,000P로 맞춘다.
+-- 하루 전체 한도가 50,000P보다 작으면 50,000P로 올린다(활동 한도가 막히지 않게).
+UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.activity', 50000) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.activity') IS NOT NULL AND (JSON_EXTRACT(config_value, '$.daily.caps.activity') = 10000 OR JSON_EXTRACT(config_value, '$.daily.caps.activity') < 10000 OR JSON_EXTRACT(config_value, '$.daily.caps.activity') > 100000 OR MOD(JSON_EXTRACT(config_value, '$.daily.caps.activity'), 10000) <> 0);
+UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.total', 50000) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.total') IS NOT NULL AND JSON_EXTRACT(config_value, '$.daily.total') < 50000;

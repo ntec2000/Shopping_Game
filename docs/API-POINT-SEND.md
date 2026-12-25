@@ -1,5 +1,8 @@
 # 까까바 앱으로 포인트 보내기 서버 약속 (Codex가 만들 것)
 
+> 이 설계는 `docs/까까바_포인트_연동.md`로 바뀌었습니다(서명 v1, 장수 단위, 기한·취소, 회원 확인). 아래는 처음 계획입니다.
+
+
 까까바톡은 포인트를 모으는 앱이고, 포인트를 쓰거나 바꾸는 것은 까까바 앱에서 한다. 이 서버는 포인트를 **전달하는 것까지만** 맡는다.
 화면: `apps/game-web/src/pages/point-send.ts`. 규칙: `src/market/point-send.ts`. 미리보기 동작: `src/api/point-send-mock.ts`. 기능 이름: `apppoints`(준비되면 켠다).
 

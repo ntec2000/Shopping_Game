@@ -14,12 +14,14 @@ declare(strict_types=1);
  *   KG_TALK_ADMIN_URL, KG_TALK_ADMIN_SECRET 관리자 화면의 톡 관리: 톡 서버 talk-admin.php 주소와 나눠 갖는 서명 키 (32자 이상). 비우면 꺼짐
  *   KG_TALK_ADMINS 톡 앱 관리자 목록 파일 (talk-handles/admins.json). 쇼핑몰 입점 승인에 쓴다. 톡 서버와 같은 PC일 때만, 비우면 승인 꺼짐
  *   KG_LINK_SECRET 까까바 앱 회원 연결 서명 키 (까까바 서버와 공유, 32자 이상)
+ *   KG_LINK_SECRET_OLD 열쇠를 바꾸는 동안만 함께 받는 옛 열쇠 (보통 비움)
  *   KG_SECRET   쿠키 서명 키 (32자 이상 무작위), KG_ALLOWED_ORIGIN 예) https://kkakkaba.com
  *   KG_COUPONS  kg(기본, 게임 할인권 자체 원장. 현금성 할인권 교환은 막힘) | mock(개발: 가짜 코드 발급)
  *   KG_BASE_PATH 예) /api
  */
 // 코드 위치: 저장소 그대로면 ../src, 서버에서는 웹 루트 밖 /kg-api (예: /www/api/index.php → /kg-api)
 ini_set('display_errors', '0'); // XAMPP는 기본이 켜짐: PHP 경고가 응답에 섞이지 않게. 기록은 오류 로그에
+header_remove('X-Powered-By'); // PHP 판 번호를 알리지 않는다
 header('Content-Type: application/json; charset=utf-8');
 /** 시작 단계 실패도 빈 화면 대신 JSON으로 알린다 (원인 세부는 서버 오류 로그에만). */
 $boot = static function (string $code): never {
@@ -71,7 +73,7 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
 $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
-$app->gateway = Kkb\Pay\TestGateway::select($env,$conf('KG_PAY_PROVIDER'),$conf('KG_PAY_TEST')==='1',$conf('KG_PAY_TEST_SECRET'),$_SERVER);
+$app->gateway = Kkb\Pay\Pick::gateway($conf, $_SERVER);
 $app->requireTalkLogin = (string) $conf('KG_REQUIRE_TALK_LOGIN', '0') === '1';
 if ($app->matrix) { $app->matrix->url = trim((string) $conf('KG_MATRIX_URL', '')); $app->matrix->serverName = trim((string) $conf('KG_MATRIX_SERVER_NAME', '')); }
 if ($auth instanceof GuestCookieAuth && ($app->requireTalkLogin || $app->matrix?->url !== '')) {
@@ -79,6 +81,7 @@ if ($auth instanceof GuestCookieAuth && ($app->requireTalkLogin || $app->matrix?
 }
 $app->admin->talk = new Kkb\Services\TalkRelay(trim((string) $conf('KG_TALK_ADMIN_URL', '')), (string) $conf('KG_TALK_ADMIN_SECRET', ''));
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
+$app->link->secretOld = (string) $conf('KG_LINK_SECRET_OLD', ''); // 열쇠를 바꾸는 동안만 옛 열쇠 (끝나면 비운다)
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
 $app->adPoints->bank = (string) $conf('KG_AD_BANK', '');       // 광고 포인트 입금 계좌 안내 (예: '○○은행 123-456 패스파인더랩스'), 비우면 "준비 중"
 $app->adPoints->contact = (string) $conf('KG_AD_CONTACT', '');   // 광고 문의 연락처
@@ -91,9 +94,10 @@ $app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
 $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
 $app->videos->blockKey = $app->admin->secret;
-$app->raffle->secret = (string) $conf('KG_SECRET', '');
 $app->extras->secret = (string) $conf('KG_SECRET', '');
 $app->owner->secret = (string) $conf('KG_SECRET', '');
+$app->mall->secret = (string) $conf('KG_SECRET', '');
+$app->karaoke->key = trim((string) $conf('KG_YOUTUBE_KEY', '')); // 비워 두면 노래방 찾기 칸이 꺼지고 주소 붙여 넣기만 된다
 $app->ai->key = (string) $conf('KG_AI_KEY', ''); // 비워 두면 관리자 AI 초안 도우미 꺼짐
 $app->ai->model = (string) $conf('KG_AI_MODEL', 'claude-haiku-5-5');
 // 운영사 정보 (앱 아래·매장 화면에 표시, 비우면 안 보임). 입금 계좌는 광고와 같은 KG_AD_BANK
@@ -109,6 +113,10 @@ $app->mall->adminsFile = (string) $conf('KG_TALK_ADMINS', ''); // 톡 앱의 관
 $app->auctionMeta->uploadDir = $app->stores->uploadDir;
 $app->videos->dir = (string) $conf('KG_VIDEO_DIR', dirname($app->stores->uploadDir, 2) . '/video_clips'); // 기본: /www/video_clips
 $app->videos->needFile = $env === 'production';
+// 등록증 사진: 웹 폴더 밖. 기본은 kg-api 옆 폴더 (예: C:/xampp/kg-shop-docs, C:/xampp/kg-shop-keys/shop-docs.key)
+\Kkb\Services\ShopDocs::$dir = (string) $conf('KG_SHOP_DOC_DIR', dirname(__DIR__, 2) . '/kg-shop-docs');
+\Kkb\Services\ShopDocs::$ticketSecret = (string) $conf('KG_TALK_ADMIN_SECRET', ''); // 톡 서버 talkAdmin.secret과 같은 값
+\Kkb\Services\ShopDocs::$keyFile = (string) $conf('KG_SHOP_DOC_KEY', dirname(__DIR__, 2) . '/kg-shop-keys/shop-docs.key');
 } catch (Throwable $e) {
     error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());
     $boot('BOOT_FAILED');
@@ -132,4 +140,5 @@ $res = $app->handle($req);
 http_response_code($res[0]);
 foreach ($res[2] ?? [] as $k => $v) header("$k: $v");
 if ($res[0] === 304) exit;
+if ($res[1] instanceof Closure) { ($res[1])(); exit; } // 영상 파일은 JSON이 아니라 조각 그대로 보낸다
 echo json_encode($res[1], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

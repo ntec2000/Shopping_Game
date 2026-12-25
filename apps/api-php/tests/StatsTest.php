@@ -48,12 +48,20 @@ $check($s['days'][0]['date'] === $day(6) && $s['days'][6]['date'] === $day(0), '
 $check(count($app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '30']))[1]['days']) === 30, '30일');
 $check(count($app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '9999']))[1]['days']) === 7, '이상한 값은 7일');
 $check($app->handle(new Request('GET', '/v1/rewards/stats', [], ''))[0] === 401, '로그인 필요');
+[$c, $e] = $app->handle(new Request('GET', '/v1/rewards/earned', $ck, ''));
+$check($c === 200 && $e['today'] === $day(0) && array_sum(array_column($e['rows'], 'points')) === 620 && !array_diff(array_column($e['rows'], 'group'), ['etc']), '활동 포인트: 합치기는 빼고 날짜별로');
+$put(0, 7, "evt:$uid:like:abcdefabcdefabcd"); $put(0, 30, 'video:done:t1'); $put(0, 9, 'pgift:in:t1');
+[, $e] = $app->handle(new Request('GET', '/v1/rewards/earned', $ck, '')); $g = array_column(array_filter($e['rows'], fn ($r) => $r['date'] === $day(0)), 'points', 'group');
+$check(($g['post'] ?? 0) === 7 && ($g['video'] ?? 0) === 30 && $g['etc'] === 50 && array_sum(array_column($e['months'], 'plus')) === 1066, '활동 포인트: 종류를 묶고 선물은 뺌, 달 합계는 모두');
+$check($app->handle(new Request('GET', '/v1/rewards/earned', [], ''))[0] === 401, '활동 포인트: 로그인 필요');
+$db->run("DELETE FROM kg_reward_ledger WHERE user_id = ? AND source_key IN ('video:done:t1', 'pgift:in:t1', ?)", [$uid, "evt:$uid:like:abcdefabcdefabcd"]); $db->run('UPDATE kg_reward_wallets SET balance = balance - 46 WHERE user_id = ?', [$uid]);
 $check($s['periodSpent'] === 100 && $s['spentBy'] === ['coupon' => 0, 'item' => 0, 'other' => 100], '사용 합계 (그 밖)');
 
 // 할인권 교환·아이템 구매로 쓰면 차감되고, 종류별로 나뉜다
 $put(0, 5000, 'admin:s5'); // 하루 상한 밖
 $ex = function (string $item, string $k) use ($app, $ck, $origin) { $r = $app->handle(new Request('POST', '/v1/rewards/exchanges', $ck + ['origin' => $origin, 'idempotency-key' => $k], json_encode(['itemId' => $item]))); if ($r[0] !== 200) echo json_encode($r[1], JSON_UNESCAPED_UNICODE), "\n"; return $r[0]; };
-$check($ex('cp-1000', 'stats-ex-0001') === 200 && $ex('item-coupon', 'stats-ex-0002') === 200, '교환 성공');
+$put(0, -1000, 'exchange:old', '교환: 까까바 1,000원 할인권'); // 전에 바꾼 할인권
+$check($ex('item-coupon', 'stats-ex-0002') === 200, '교환 성공');
 [, $s] = $app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '7']));
 $check($s['spentBy'] === ['coupon' => 1000, 'item' => 2000, 'other' => 100] && $s['periodSpent'] === 3100, '할인권·아이템 차감 나눔');
 $check($s['balance'] === 920 + 5000 - 3000 && end($s['days'])['spent'] === 3000, '잔액·오늘 사용');

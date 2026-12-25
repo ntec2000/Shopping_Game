@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Kkb\Services;
 
+use Kkb\Config;
 use Kkb\Db;
 use Kkb\Http\ApiError;
 use Kkb\Ledger;
@@ -24,7 +25,22 @@ final class Extras
     /** @var callable(string,mixed):bool 매장 QR 확인 (features.stampQr가 꺼져 있으면 늘 true) */
     public $stampQr;
 
-    public function __construct(private readonly Db $db, private readonly Ledger $ledger) {}
+    /** @param ?\Closure(string): ?bool $isBack 톡 계정이 탈퇴 기록으로 다시 가입했는지(null = 지금 알 수 없음) */
+    public function __construct(private readonly Db $db, private readonly Ledger $ledger, private readonly ?Config $cfg = null, private readonly ?\Closure $isBack = null) {}
+
+    /** 추천인 1:2에서도 같은 재가입 확인을 쓴다 */
+    public function returningCheck(): \Closure { return fn (string $uid): bool => $this->returning($uid); }
+
+    /** 다시 가입한 계정이면 true. returncheck가 꺼져 있거나 톡 계정이 아니면 false. 물어보지 못하면 나중에 다시 하게 막는다 */
+    private function returning(string $uid): bool
+    {
+        if ((int) ($this->cfg?->get('features.returncheck') ?? 0) !== 1 || !$this->isBack) return false;
+        $mx = $this->db->one('SELECT matrix_user_id FROM kg_matrix_accounts WHERE user_id = ?', [$uid])['matrix_user_id'] ?? null;
+        if ($mx === null) return false;
+        return ($this->isBack)((string) $mx) ?? throw new ApiError(503, 'TRY_LATER', '지금은 확인하지 못했어요. 잠시 뒤에 다시 받을 수 있어요');
+    }
+    private function invitePoints(): int { return max(0, min(100000, (int) ($this->cfg?->get('invite.points') ?? self::INVITE_POINTS))); }
+    private function inviteMax(): int { return max(0, min(1000, (int) ($this->cfg?->get('invite.max') ?? self::INVITE_MAX))); }
 
     private function day(): string { return Db::kstDay($this->db->nowMs()); }
     /** KST 날짜 00:00 → UTC DATETIME */
@@ -99,11 +115,36 @@ final class Extras
         throw ApiError::conflict('CODE_BUSY', '잠시 후 다시 해 주세요');
     }
 
+    /** 가입 환영 포인트: 톡 계정이 이어진 회원에게 한 번. 가입한 지 30일 안에만(옛 회원에게 저절로 주지 않는다) */
+    /** 초대 코드를 넣을 수 있는 회원: 까까바 앱 회원, 또는 talkinvite 스위치가 켜졌을 때 톡 계정으로 가입한 회원 */
+    private function canInvite(string $uid): bool
+    {
+        if (($this->db->one('SELECT kind FROM kg_accounts WHERE user_id = ?', [$uid])['kind'] ?? '') === 'KAKKABA') return true;
+        return (int) ($this->cfg?->get('features.talkinvite') ?? 0) === 1 && (bool) $this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
+    }
+
+    public function welcome(string $uid, bool $take): array
+    {
+        $pts = max(0, min(100000, (int) ($this->cfg?->get('welcome.points') ?? 0)));
+        $got = (bool) $this->db->one("SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = 'welcome:1'", [$uid]);
+        // 스위치를 켠 시각(welcome.since, UTC 'Y-m-d H:i:s') 뒤에 가입한 회원에게만. 비어 있으면 아무에게도 주지 않는다
+        $since = (string) ($this->cfg?->get('welcome.since') ?? '');
+        $new = preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $since) === 1 && (bool) $this->db->one('SELECT 1 FROM kg_accounts a WHERE a.user_id = ? AND a.created_at >= ? AND a.created_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY AND EXISTS (SELECT 1 FROM kg_matrix_accounts m WHERE m.user_id = a.user_id)', [$uid, $since]);
+        if (!$take) { // open: 지금 받을 수 있는 회원인지(앱이 웰컴 게임을 보여 줄지 정한다)
+            try { $open = !$got && $new && $pts > 0 && !$this->returning($uid); } catch (ApiError) { $open = false; }
+            return ['points' => $pts, 'got' => $got, 'credited' => 0, 'open' => $open];
+        }
+        if ($got || !$new || $pts === 0) return ['points' => $pts, 'got' => $got, 'credited' => 0];
+        if ($this->returning($uid)) return ['points' => $pts, 'got' => false, 'credited' => 0, 'back' => true];
+        $c = $this->db->tx(fn () => $this->ledger->credit($uid, $pts, '가입 환영 포인트', 'welcome:1'));
+        return ['points' => $pts, 'got' => true, 'credited' => $c];
+    }
+
     public function invite(string $uid): array
     {
-        $n = (int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$uid])['n'] ?? 0);
-        $used = $this->db->one('SELECT 1 FROM kg_invites WHERE invitee_id = ?', [$uid]);
-        return ['code' => $this->code($uid), 'invited' => $n, 'max' => self::INVITE_MAX, 'points' => self::INVITE_POINTS, 'redeemed' => (bool) $used];
+        $n = (int) ($this->db->one('SELECT COUNT(*) AS n FROM (SELECT invitee_id m FROM kg_invites WHERE inviter_id = ? UNION SELECT member_id FROM kg_referrals WHERE referrer_id = ?) x', [$uid, $uid])['n'] ?? 0); // 가입 초대와 코드 추천을 합쳐 한 사람으로
+        $used = $this->db->one('SELECT 1 FROM kg_invites WHERE invitee_id = ?', [$uid]) ?? $this->db->one('SELECT 1 FROM kg_referrals WHERE member_id = ? AND slot = 1', [$uid]);
+        return ['code' => $this->code($uid), 'invited' => $n, 'max' => $this->inviteMax(), 'points' => $this->invitePoints(), 'redeemed' => (bool) $used, 'open' => $this->canInvite($uid)];
     }
 
     public function redeem(string $uid, mixed $code): array
@@ -111,17 +152,26 @@ final class Extras
         $code = is_string($code) ? strtoupper(trim($code)) : '';
         if (!preg_match('/^[A-Z2-9]{8}$/', $code)) throw ApiError::badRequest('BAD_CODE', '초대 코드 8자리를 확인해 주세요');
         $acc = $this->db->one('SELECT kind FROM kg_accounts WHERE user_id = ?', [$uid]);
-        if (($acc['kind'] ?? '') !== 'KAKKABA') throw ApiError::conflict('LINK_FIRST', '까까바 앱 회원으로 연결한 뒤에 초대 코드를 넣을 수 있어요');
+        // 까까바 앱 회원이거나 톡 계정으로 가입한 회원만(손님 쿠키만으로는 못 넣는다)
+        if (!$this->canInvite($uid)) throw ApiError::conflict('LINK_FIRST', '지금은 까까바 앱 회원만 초대 코드를 넣을 수 있어요');
+        // 가입한 지 30일 안에만(오래된 회원끼리 코드를 주고받지 못하게)
+        if (!$this->db->one('SELECT 1 FROM kg_accounts WHERE user_id = ? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY', [$uid])) throw ApiError::conflict('TOO_LATE', '초대 코드는 가입하고 30일 안에만 넣을 수 있어요');
         $from = $this->db->one('SELECT user_id FROM kg_invite_codes WHERE code = ?', [$code]);
         if (!$from) throw ApiError::notFound('없는 초대 코드예요');
         $inviter = $from['user_id'];
         if ($inviter === $uid) throw ApiError::badRequest('SELF_INVITE', '내 코드는 넣을 수 없어요');
+        if ($this->returning($uid)) throw ApiError::conflict('RETURNING', '다시 가입한 계정은 초대 포인트를 받을 수 없어요');
         return $this->db->tx(function () use ($uid, $inviter) {
-            $this->ledger->lockWallet($inviter);
-            if ((int) ($this->db->one('SELECT COUNT(*) AS n FROM kg_invites WHERE inviter_id = ?', [$inviter])['n'] ?? 0) >= self::INVITE_MAX) throw ApiError::conflict('INVITE_FULL', '이 코드는 초대 인원이 다 찼어요');
+            // 두 지갑을 늘 같은 순서로 잠근다(서로 기다리다 막히지 않게). 잠근 뒤에 서로 초대를 확인해야 동시에 넣어도 한쪽만 된다
+            $pair = [$uid, $inviter]; sort($pair, SORT_STRING); foreach ($pair as $w) $this->ledger->lockWallet($w);
+            // 추천인 1:2와 같은 규칙: 서로 추천(두 표 모두)과 나보다 늦게 가입한 추천인을 막고, 1번 자리가 이미 찼으면(코드로 먼저 붙였으면) 두 번 받지 않게
+            Referrals::guard($this->db, $uid, $inviter);
+            if ($this->db->one('SELECT 1 FROM kg_referrals WHERE member_id = ? AND slot = 1', [$uid])) throw ApiError::conflict('ALREADY_REDEEMED', '초대 코드는 한 번만 넣을 수 있어요');
+            Referrals::limits($this->db, $this->cfg, $inviter, $this->db->nowMs()); // 코드로 붙인 추천(link)과 같은 한도, 두 표를 합쳐 센다
             if ($this->db->run('INSERT IGNORE INTO kg_invites (invitee_id, inviter_id) VALUES (?, ?)', [$uid, $inviter])->rowCount() === 0) throw ApiError::conflict('ALREADY_REDEEMED', '초대 코드는 한 번만 넣을 수 있어요');
-            $this->ledger->credit($inviter, self::INVITE_POINTS, '친구 초대 보상', "invite:$uid");
-            $got = $this->ledger->credit($uid, self::INVITE_POINTS, '초대받은 친구 보상', 'invited:1');
+            Referrals::recordFirst($this->db, $uid, $inviter); // 스위치와 상관없이 1번 자리로 적는다
+            $this->ledger->credit($inviter, $this->invitePoints(), '친구 초대 보상', "invite:$uid");
+            $got = $this->ledger->credit($uid, $this->invitePoints(), '초대받은 친구 보상', 'invited:1');
             return ['ok' => true, 'credited' => $got, 'balance' => $this->balance($uid)];
         });
     }

@@ -60,6 +60,32 @@ mariadb -uroot "$DB" < ../../db/mariadb/0053_rich_posts.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0054_mall_pages.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0055_mall_suggest.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0056_today_points.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0057_mall_queue.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0058_mall_staff.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0059_ad_slots.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0060_mall_jobs.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0061_ad_agency.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0062_mall_review_hidden.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0063_member_notes.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0064_shop_docs.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0065_referrals.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0066_ref_cash.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0067_ad_target.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0070_stats.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0071_membership_care.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0072_pay_checked.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0073_day_limit.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0074_app_sends.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0075_ad_interests.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0076_indexes.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0078_link_verified.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0079_emoticons.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0080_mall_gifts.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0081_auction_types.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0082_sing_songs.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0083_open_polls.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0084_leave_reasons.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0085_surveys.sql
 php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
@@ -86,6 +112,7 @@ php tests/WithdrawTest.php
 php tests/OrderTest.php
 php tests/MallSellerTest.php
 php tests/MallTest.php
+php tests/MallGiftsTest.php
 php tests/ShopCreatorTest.php
 php tests/ShopOrderRulesTest.php
 php tests/ShopOrdersDbTest.php
@@ -109,3 +136,17 @@ php tests/Core2220Test.php
 php tests/DesignTest.php
 php tests/RichTest.php
 php tests/AccessTest.php
+php tests/ChatAdsTest.php
+php tests/MembersTest.php
+php tests/ShopDocsTest.php
+php tests/LineAdsTest.php
+php tests/ReferralsTest.php
+php tests/PointsRulesTest.php
+php tests/VideoManageTest.php
+php tests/ActivityEventsTest.php
+php tests/InsightTest.php
+php tests/AdTargetTest.php
+php tests/ReferralCashTest.php
+php tests/BadgeMarksTest.php
+php tests/PayOnceTest.php
+php tests/AppSendTest.php

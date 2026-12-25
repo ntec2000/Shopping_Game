@@ -13,7 +13,8 @@ final class Ads
 {
     public function __construct(private readonly Db $db, private readonly string $path) {}
 
-    public function list(): array
+    /** @param array $extra 오늘 예약된 띠 광고(AdSlots::today). 맨 앞에 붙는다 */
+    public function list(array $extra = []): array
     {
         $rows = null;
         try {
@@ -32,7 +33,7 @@ final class Ads
                 'href'=>'#/prize?store='.$ad['id'],'cta'=>'무료 응모','tone'=>'mint']);
         }
         $out = [];
-        foreach ($rows as $r) {
+        foreach ([...$extra, ...$rows] as $r) {
             $slot = (string) ($r['slot'] ?? '');
             if (!in_array($slot, ['top', 'bottom', 'popup'], true)) continue;
             $href = (string) ($r['href'] ?? '');

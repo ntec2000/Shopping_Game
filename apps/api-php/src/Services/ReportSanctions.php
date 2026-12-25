@@ -9,8 +9,12 @@ use Kkb\Http\ApiError;
 final class ReportSanctions
 {
     /** 후기 신고는 기존 Market::report(관리자 후기 화면)가 맡는다. */
-    public const KINDS = ['user', 'message', 'room', 'post', 'listing', 'live', 'groupbuy'];
+    public const KINDS = ['user', 'message', 'room', 'post', 'listing', 'live', 'groupbuy', 'goods'];
     public const REASONS = ['spam', 'abuse', 'sexual', 'scam', 'illegal', 'minor', 'privacy', 'other'];
+    /** 굿즈 상품 신고 사유: 가짜, 상표·로고 무단, 초상 무단, 비공식을 공식처럼, 사기 */
+    public const GOODS_REASONS = ['fake', 'brand', 'likeness', 'unofficial', 'scam'];
+    /** 서로 다른 회원이 이만큼 신고하면 상품을 먼저 숨긴다 */
+    public const GOODS_HIDE = 3;
 
     public function __construct(private readonly Db $db) {}
 
@@ -27,15 +31,36 @@ final class ReportSanctions
     {
         ContextCards::only($body, ['kind', 'targetId', 'reason', 'detail']);
         $kind = $body['kind'] ?? null; $reason = $body['reason'] ?? null;
-        if (!in_array($kind, self::KINDS, true) || !in_array($reason, self::REASONS, true)) throw ApiError::badRequest('BAD_REPORT', '신고 종류와 사유를 확인해 주세요');
+        if (!in_array($kind, self::KINDS, true) || !in_array($reason, $kind === 'goods' ? self::GOODS_REASONS : self::REASONS, true)) throw ApiError::badRequest('BAD_REPORT', '신고 종류와 사유를 확인해 주세요');
         $target = self::text($body['targetId'] ?? null, 255, true);
         $detail = self::text($body['detail'] ?? '', 300);
         if ($this->db->one('SELECT 1 FROM kg_community_reports WHERE user_id = ? AND kind = ? AND target_id = ?', [$uid, $kind, $target])) return ['ok' => true, 'accepted' => 0];
+        if ($kind === 'goods') $this->goodsItem($uid, $target);
         $day = Db::kstDay($this->db->nowMs());
         $count = (int) $this->db->one('SELECT COUNT(*) n FROM kg_community_reports WHERE user_id = ? AND kst_date = ?', [$uid, $day])['n'];
         if ($count >= 20) throw new ApiError(429, 'REPORT_LIMIT', '신고는 하루 20건까지예요');
         $this->db->run('INSERT INTO kg_community_reports (user_id, kind, target_id, kst_date, reason, detail) VALUES (?, ?, ?, ?, ?, ?)', [$uid, $kind, $target, $day, $reason, $detail]);
+        if ($kind === 'goods' && self::goodsHeld($this->db, $target)) $this->hideGoods($target);
         return ['ok' => true, 'accepted' => 1];
+    }
+
+    /** 신고할 수 있는 굿즈인지. 상품 줄을 잠가 동시에 들어온 신고도 빠짐없이 센다 */
+    private function goodsItem(string $uid, string $id): void
+    {
+        $row = $this->db->one("SELECT i.data, s.owner_id FROM kg_mall_items i JOIN kg_mall_shops s ON s.id = i.shop_id AND s.status = 'APPROVED' WHERE i.id = ? AND i.status = 'open' FOR UPDATE", [$id]);
+        if (!$row || (json_decode($row['data'], true)['category'] ?? '') !== MallRules::GOODS) throw ApiError::notFound('없는 상품이에요');
+        if ($row['owner_id'] === $uid) throw ApiError::badRequest('OWN_ITEM', '내 상품은 신고할 수 없어요');
+    }
+
+    private function hideGoods(string $id): void { $this->db->run("UPDATE kg_mall_items SET status = 'hidden' WHERE id = ? AND status = 'open'", [$id]); }
+
+    /** 신고로 막힌 상품인지: 처리 전 신고가 모였거나 관리자가 숨김·조치로 끝냈다. 관리자가 '문제없음'으로 닫으면 풀린다 */
+    public static function goodsHeld(Db $db, string $id): bool
+    {
+        $n = $db->all("SELECT status FROM kg_community_reports WHERE kind = 'goods' AND target_id = ? AND status <> 'dismissed' LOCK IN SHARE MODE", [$id]);
+        $open = 0;
+        foreach ($n as $r) { if ($r['status'] !== 'open') return true; $open++; }
+        return $open >= self::GOODS_HIDE;
     }
 
     public function reports(mixed $status): array
@@ -61,6 +86,7 @@ final class ReportSanctions
         if (!$row) throw ApiError::notFound('없는 신고예요');
         if ($row['status'] !== 'open') throw ApiError::conflict('REPORT_CLOSED', '이미 처리한 신고예요');
         $this->db->run("UPDATE kg_community_reports SET status = ?, memo = ?, handled_at = UTC_TIMESTAMP(3) WHERE kind = ? AND target_id = ? AND status = 'open'", [$status, $memo, $row['kind'], $row['target_id']]);
+        if ($row['kind'] === 'goods' && $action !== 'dismiss') $this->hideGoods($row['target_id']);
         return ['ok' => true, 'id' => $id, 'status' => $status];
     }
 

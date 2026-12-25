@@ -10,8 +10,12 @@ use Kkb\Http\ApiError;
 final class TodayPoints
 {
     public const CASINO = ['roulette', 'slot', 'blackjack', 'baccarat', 'vpoker', 'hilo', 'dice', 'keno', 'plinko', 'giftbox'];
+    /** 오늘의 게임: 날마다 고른 게임 몇 개는 그 게임의 최대값(30P) */
+    public const TODAY_GAMES = 3;
 
     public function __construct(private readonly Db $db, private readonly Config $cfg) {}
+    /** 오늘의 게임(게임 3~30P, 날마다 고른 게임 최대값, 홀덤 0P)은 스위치 todaygames를 켰을 때만 */
+    private function games(): bool { return (bool) $this->cfg->get('features.todaygames'); }
 
     public static function catalog(): array
     {
@@ -36,8 +40,9 @@ final class TodayPoints
 
     private function defaults(): array
     {
-        return ['hotCount'=>3, 'hotMin'=>2, 'hotMax'=>3,
-            'items'=>array_map(fn ($item) => $item + ['min'=>30, 'max'=>30], self::catalog())];
+        // 활동은 정해진 값(두 배 없음), 게임만 날마다 바뀐다
+        return ['hotCount'=>$this->games() ? 0 : 3, 'hotMin'=>2, 'hotMax'=>3,
+            'items'=>array_map(fn ($item) => $item + ($this->games() && str_starts_with($item['id'], 'game:') ? ['min'=>3, 'max'=>30] : ['min'=>30, 'max'=>30]), self::catalog())];
     }
 
     private function rules(?string $day = null): array
@@ -46,6 +51,13 @@ final class TodayPoints
             ? $this->db->one('SELECT rules_json FROM kg_today_points_rules ORDER BY effective_day DESC LIMIT 1')
             : $this->db->one('SELECT rules_json FROM kg_today_points_rules WHERE effective_day<=? ORDER BY effective_day DESC LIMIT 1', [$day]);
         return $row ? json_decode($row['rules_json'], true, 512, JSON_THROW_ON_ERROR) : $this->defaults();
+    }
+
+    /** 게임 포인트 [최소, 최대, 오늘의 게임 수] (관리자 설정, 범위를 벗어나면 맞춘다) */
+    private function gameRange(): array
+    {
+        $min = max(1, min(1000, (int) $this->cfg->get('todayGames.min'))); $max = max($min, min(1000, (int) $this->cfg->get('todayGames.max')));
+        return [$min, $max, max(0, min(10, (int) $this->cfg->get('todayGames.count')))];
     }
 
     public static function nextDay(string $day): string
@@ -77,7 +89,13 @@ final class TodayPoints
                 $previous = (new \DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
                 $oldHot = array_column($this->db->all('SELECT id FROM kg_today_points WHERE day=? AND hot=1', [$previous]), 'id');
                 $fixed = array_column(self::rows($this->db->all('SELECT id, points, hot FROM kg_today_points_fixed WHERE day=?', [$day])), null, 'id');
-                $candidates = array_values(array_filter(array_column($rules['items'], 'id'), fn ($id) => !in_array($id, $oldHot, true) && !isset($fixed[$id])));
+                // 게임은 두 배 대상이 아니다(오늘의 게임이 따로 있다)
+                $isGame = fn ($id) => $this->games() && str_starts_with($id, 'game:');
+                $candidates = array_values(array_filter(array_column($rules['items'], 'id'), fn ($id) => !$isGame($id) && !in_array($id, $oldHot, true) && !isset($fixed[$id])));
+                $games = array_values(array_filter(array_column($rules['items'], 'id'), fn ($id) => $isGame($id) && !in_array(substr($id, 5), [...self::CASINO, 'holdem'], true) && !in_array($id, $oldHot, true) && !isset($fixed[$id])));
+                $todayGames = [];
+                [$gMin, $gMax, $gCount] = $this->gameRange();
+                while (count($todayGames) < $gCount && $games) { $i = random_int(0, count($games) - 1); $todayGames[$games[$i]] = true; array_splice($games, $i, 1); }
                 $hot = [];
                 $count = max(0, $rules['hotCount'] - count(array_filter($fixed, fn ($r) => $r['hot'])));
                 while (count($hot) < $count && $candidates) {
@@ -87,13 +105,16 @@ final class TodayPoints
                 }
                 foreach ($rules['items'] as $item) {
                     $id = $item['id'];
-                    $isHot = $fixed[$id]['hot'] ?? isset($hot[$id]);
-                    $points = isset($fixed[$id]) ? $fixed[$id]['points'] : random_int($item['min'], $item['max']) * ($isHot ? random_int($rules['hotMin'], $rules['hotMax']) : 1);
+                    $isHot = $fixed[$id]['hot'] ?? (isset($hot[$id]) || isset($todayGames[$id]));
+                    if ($isGame($id)) $item = ['min' => $gMin, 'max' => $gMax] + $item; // 게임 값은 관리자 '포인트 설정'을 따른다
+                    $points = isset($fixed[$id]) ? $fixed[$id]['points'] : (isset($todayGames[$id]) ? $item['max'] : random_int($item['min'], $item['max']) * ($isHot ? random_int($rules['hotMin'], $rules['hotMax']) : 1));
                     $this->db->run('INSERT INTO kg_today_points (day,id,points,hot) VALUES (?,?,?,?)', [$day,$id,$points,(int)$isHot]);
                 }
                 $this->db->run('UPDATE kg_today_points_days SET generated=1 WHERE day=?', [$day]);
             }
-            return ['day'=>$day, 'resetAt'=>$reset, 'rows'=>self::rows($this->db->all('SELECT id,points,hot FROM kg_today_points WHERE day=? ORDER BY id', [$day]))];
+            // 실제로 0P인 카지노형 게임(그리고 오늘의 게임을 켰을 때 홀덤)은 목록에 보이지 않게 뺀다
+            $zero = fn (array $r) => str_starts_with($r['id'], 'game:') && (in_array(substr($r['id'], 5), self::CASINO, true) || (substr($r['id'], 5) === 'holdem' && $this->games()));
+            return ['day'=>$day, 'resetAt'=>$reset, 'rows'=>array_values(array_filter(self::rows($this->db->all('SELECT id,points,hot FROM kg_today_points WHERE day=? ORDER BY id', [$day])), fn ($r) => !$zero($r)))];
         });
     }
 
@@ -102,7 +123,7 @@ final class TodayPoints
         $today = $this->today();
         // 잠금 대기 뒤 정한 날짜와 원장 상한 날짜를 자정에도 일치시킨다.
         $atMs = min($this->db->nowMs(), $today['resetAt'] - 1);
-        if ($act === 'game' && in_array($game, self::CASINO, true)) return 0;
+        if ($act === 'game' && (in_array($game, self::CASINO, true) || ($game === 'holdem' && $this->games()))) return 0; // 오늘의 게임을 켜면 홀덤도 카지노 모양이라 0P
         $rows = array_column($today['rows'], 'points', 'id');
         // 게임 미지정·알 수 없는 게임은 일반 game 활동으로 돌아간다.
         $id = $act === 'game' ? 'game:' . ($game ?? '') : $act;
