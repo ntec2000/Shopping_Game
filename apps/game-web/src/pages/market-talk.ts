@@ -1,4 +1,5 @@
 /** 회원끼리 중고 거래와 나눔. 앱은 돈을 받지 않는다 */
+import { blank, clearBtn } from '../ui/blank.ts';
 import '../club.css';
 import '../market-talk.css';
 import { h, raw, set, toast, tr, locale } from '../ui/dom.ts';
@@ -16,7 +17,7 @@ import { richEditor } from '../ui/rich-editor.ts';
 import { writer } from './club.ts';
 import { guardLink } from '../talk/guard/link-ui.ts';
 import { action, clubGate, confirmAction, dialog, events, field, inviteButton, isAdult, link, photoInput, photos, record, safeText, str, strings, uploadPhotos, userId } from './club.ts';
-import { icHeart } from '../ui/icons.ts';
+import { icHeart, icSearch } from '../ui/icons.ts';
 
 const LISTING = 'com.kkakkabatalk.listing', STATUS = 'com.kkakkabatalk.listing_status', PRICE = 'com.kkakkabatalk.listing_price', BUMP = 'com.kkakkabatalk.bump', LIKES = 'com.kkakkabatalk.likes', DAY = 86_400_000;
 const labels = ['디지털', '가전', '가구', '유아용품', '옷', '미용', '운동', '취미', '책', '밀봉 식품', '식물', '기타'], STATE = { selling: '판매중', reserved: '예약중', sold: '거래완료' };
@@ -152,10 +153,10 @@ export function marketTalkPage(id = '') {
     set(pills, ...([['open', '거래할 수 있는 것만'], ['want', '구해요'], ['free', '나눔'], ['like', '찜한 물건']] as const).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(on[k]), onclick: () => { on[k] = !on[k]; draw(); } }, t)));
     const likes = new Set(likesOf(c)), q: MarketQuery = { text: find.value, category: cat.value, sort: sort.value as MarketQuery['sort'], open: on.open, want: on.want, free: on.free, liked: on.like ? likes : null }, got = findListings(rooms.flatMap(itemsOf).filter((x) => !hidden.has(x.event)), q);
     if (!hiddenAsked) { hiddenAsked = true; void fraudHidden(c).then((s) => { if (s.size) { hidden = s; draw(); } }); }
-    const sig = JSON.stringify(got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)])); if (sig !== seen) { seen = sig;
+    const sig = JSON.stringify([got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)]), !got.length && [find.value, cat.value, on]]); if (sig !== seen) { seen = sig;
       set(list, ...got.slice(0, 200).map((x) => { const l = x.listing, liked = likes.has(x.event);
         return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.kind === 'want' ? h('em', { 'data-s': 'want' }, '구해요') : null, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), l.was && l.status !== 'sold' ? h('em', { 'data-s': 'down' }, '값 내림') : null, h('b', {}, l.kind === 'want' && !l.price ? tr('값 제안') : priceLabel(l.price))))),
-          l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, icHeart())); }), got.length ? null : h('li', { class: 'empty' }, '조건에 맞는 물건이 없어요.')); }
+          l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, icHeart())); }), got.length ? null : h('li', { class: 'blank-li' }, blank(icSearch, '조건에 맞는 물건이 없어요.', '', find.value.trim() || cat.value || on.want || on.free || on.like ? clearBtn(() => { find.value = cat.value = ''; Object.assign(on, { want: false, free: false, like: false }); draw(); }) : null))); }
     const older = rooms.filter((r) => r.prev); set(more, older.length ? action('지난 글 더 보기', async () => { await Promise.all(older.map((r) => c.older(r))); }) : null);
   };
   for (const x of [find, cat, sort]) x.addEventListener('input', draw);

@@ -2,6 +2,8 @@
  * 알림 센터: 댓글·좋아요·1촌 신청·방명록·문의·메시지를 기기에서 모은다(서버에 보내거나 모으지 않는다).
  * 읽은 시각, 지운 알림, 끈 종류는 이 기기에만 둔다(localStorage kkb-alerts).
  */
+import { blank, clearBtn } from '../ui/blank.ts';
+import { icBell } from '../ui/icons.ts';
 import { h, raw, set, tr, locale } from '../ui/dom.ts';
 import { CLAP } from './app/blog.ts';
 import { kindOf, stateOf, isTalk, type MatrixClient, type Room } from './matrix.ts';
@@ -58,7 +60,7 @@ export function alertsView(c: MatrixClient, ad: (n: number) => HTMLElement, face
     });
     const offs = h('details', { class: 'k-part al-set' }, h('summary', {}, '종류별 알림 설정'), ...(Object.keys(KINDS) as Kind[]).map((k) => { const cb = h('input', { type: 'checkbox', checked: !kept.off.includes(k), onchange: () => { const x = load(); x.off = cb.checked ? x.off.filter((y) => y !== k) : [...x.off, k]; save(x); draw(); } }) as HTMLInputElement; return h('label', {}, cb, KINDS[k]); }));
     set(box, h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '알림 종류' }, chip('', '모두'), ...(Object.keys(KINDS) as Kind[]).map((k) => chip(k, KINDS[k]))),
-      rows.length ? h('ul', { class: 'al-list' }, ...rows) : h('div', { class: 'al-empty' }, h('b', {}, '새 알림이 없어요.'), h('p', {}, pick ? tr('다른 종류를 눌러 보세요.') : tr('댓글, 좋아요, 1촌 신청, 방명록, 문의, 메시지가 오면 여기에 모여요.'))), offs);
+      rows.length ? h('ul', { class: 'al-list' }, ...rows) : blank(icBell, '새 알림이 없어요.', pick ? '' : '댓글, 좋아요, 1촌 신청, 방명록, 문의, 메시지가 오면 여기에 모여요.', pick ? clearBtn(() => { pick = ''; draw(); }, '모두 보기') : null), offs);
     const k = load(); k.seen = Math.max(k.seen, ...all.map((a) => a.ts), 0); save(k); // 본 것으로
   };
   draw(); return box;
