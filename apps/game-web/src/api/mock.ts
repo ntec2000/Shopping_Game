@@ -176,6 +176,7 @@ export class MockApi implements Api {
           method, path, (body ?? {}) as Record<string, unknown>) as T;
       } catch (e) { const z = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: z.code, status: z.status, message: z.message }); }
     }
+    if (p === '/v1/ranking/board') { await delay(); return (await import('./activity-mock.ts')).boardRankMock(/period=(day|month)/.exec(path)?.[1], kstDay(this.now())) as T; }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {
       await delay();
@@ -571,7 +572,7 @@ export class MockApi implements Api {
       attendance: cnt(/^attendance:/), quizAnswered: st.reduce((a, x) => a + x.answered, 0), quizCorrect: st.reduce((a, x) => a + x.correct, 0),
       quizCategories: st.filter((x) => x.answered > 0).length, quizPerfect: 0,
       auctionWins: Object.values(this.s.rounds).filter((r) => r.status === 'WON').length,
-      liveEntries: Object.keys(this.s.live ?? {}).length, liveWins: 0, videos: cnt(/^video:done:/), miniGames: cnt(/^mini:/),
+      liveEntries: Object.keys(this.s.live ?? {}).length, liveWins: 0, videos: cnt(/^video:done:/), miniGames: cnt(/^mini:/), posts: 24, comments: 61, photoPosts: 7, longPosts: 2, boardDays: 12,
     } };
   }
   async triviaReport(runId: string, n: number, _reason: TriviaReportReason) {
@@ -583,7 +584,7 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopmall: true, goodsshop: true, talkgift: true, envelope: true, emoticon: true, donate: true, apppoints: true, deals: true, activity: true }; }
+  async features() { return { boardrank: true, goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopmall: true, goodsshop: true, talkgift: true, envelope: true, emoticon: true, donate: true, apppoints: true, deals: true, activity: true }; }
   auction2Rooms = () => this.raw<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
   auction2Bid = (id: string, amount: number) => this.raw<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${id}/bid`, { amount });
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */

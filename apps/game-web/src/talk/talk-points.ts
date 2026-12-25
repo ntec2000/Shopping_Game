@@ -1,5 +1,5 @@
 /** 톡 글 포인트와 대화 속 광고 포인트. 서버에는 '몇 개 보냈다', '광고 번호'만 보낸다(글·방·상대는 보내지 않는다) */
-import { api } from '../api/index.ts';
+import { api, type BadgeStats } from '../api/index.ts';
 import { acts, fmtNum, h, toast, tr } from '../ui/dom.ts';
 import { earn } from '../ui/earn.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
@@ -29,7 +29,10 @@ if (typeof document === 'object') document.addEventListener('visibilitychange', 
 export async function evt(kind: string, key: string, short?: boolean) {
   if (!key || !(await on('actevents').catch(() => false))) return;
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}|${key}`)), ref = [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
-  try { paid(await api.raw<Paid>('POST', '/v1/activity/event', { kind, ref, ...(short === undefined ? {} : { short }) }), '활동 포인트'); } catch { /* 옛 서버(경로 없음)거나 잠시 안 됨: 활동은 그대로 */ }
+  try {
+    const r = await api.raw<Paid & { counts?: Partial<BadgeStats> }>('POST', '/v1/activity/event', { kind, ref, ...(short === undefined ? {} : { short }) }); paid(r, '활동 포인트');
+    if (r.counts) for (const x of (await import('../pages/badges-data.ts')).justEarned(kind, r.counts)) toast(tr('새 배지: {0} {1}').replace('{0}', tr(x.badge.name)).replace('{1}', tr(x.tier)));
+  } catch { /* 옛 서버(경로 없음)거나 잠시 안 됨: 활동은 그대로 */ }
 }
 
 /* 대화에 광고 키워드가 나와 광고가 보였다: 같은 광고는 하루 한 번(서버도 막는다) */
