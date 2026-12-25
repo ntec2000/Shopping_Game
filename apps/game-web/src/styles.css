@@ -575,6 +575,9 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 /* 광고 띠 */
 .adslot { margin-top: 12px; }
 .adslot:empty { display: none; }
+/* 본문을 받는 동안 그 아래 것(광고·앱 받기·회사 정보)을 숨겨 둔다. 먼저 보이면 본문이 들어올 때 아래로 튄다 */
+.main:has(.pg-wait) > :is(.adslot, .kkapp, .xf, .site-foot) { visibility: hidden; }
+.k-shop > .pg-wait ~ * { visibility: hidden; } /* 첫 화면: 특가와 가게를 받은 뒤 한 번에 보인다 */
 .adban { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; text-decoration: none; color: var(--ink); background: var(--purple-wash); }
 .adban--mint { background: var(--mint-wash); }
 .adban--ink { background: var(--deep); color: #fff; }
@@ -660,7 +663,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .me__leave { justify-self: center; display: block; margin: 8px auto 0; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
 .me__link small { color: var(--ink-3); text-align: end; }
 .me details summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-2); font-weight: 600; cursor: pointer; }
-.boot { max-width: 420px; margin: 30vh auto 0; padding: 0 24px; text-align: center; } .boot h1 { font-size: 1.0625rem; }
+.boot { max-width: 420px; margin: 0 auto; padding: 30vh 24px 0; text-align: center; } .boot h1 { font-size: 1.0625rem; }
 
 @media (min-width: 768px) {
   .app { max-width: 720px; }

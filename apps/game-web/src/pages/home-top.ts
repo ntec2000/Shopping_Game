@@ -16,6 +16,7 @@ import { installed, openInstall } from '../ui/install.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { ballTone, pickLine } from '../lotto/lotto.ts';
 import { TALK } from '../talk/flag.ts';
+import { loading } from './common.ts';
 import { createDrum } from '../lotto/drum.ts';
 import { hotFirst, todayBadge } from '../ui/today.ts';
 
@@ -113,7 +114,7 @@ function shopTop(): HTMLElement {
     if (near?.banners.length) set(ban, h('div', { class: 'd-ban', role: 'group', 'aria-label': '오늘의 동네 특가' }, ...near.banners));
     const list = [...near?.cards ?? [], ...items].slice(0, 8); set(grid, ...list); grid.classList.toggle('is-one', list.length === 1); dealsHead.hidden = grid.hidden = !list.length; // 비어 있으면 제목째 숨긴다
   };
-  void fill();
+  const filled = Promise.race([fill(), new Promise((ok) => setTimeout(ok, 3000))]); // 가게 소식이 늦어도 3초 뒤에는 아래쪽을 보인다
   const q = h('input', { type: 'search', 'aria-label': '매장과 상품 검색', placeholder: '매장이나 상품을 찾아보세요', autocomplete: 'off', enterkeyhint: 'search', maxlength: 40 }), find = h('form', { class: 'k-find', role: 'search' }, icSearch(), q);
   find.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/stores?q=${encodeURIComponent(q.value.trim())}`; });
   const dealsHead = h('div', { class: 'd-h' }, h('h2', {}, '동네 인기 특가'), more); dealsHead.hidden = grid.hidden = true;
@@ -121,7 +122,7 @@ function shopTop(): HTMLElement {
   const openEasy = async (e: Event) => { e.preventDefault(); const c = (await import('../talk/session.ts').catch(() => null))?.client, { myShops } = await import('./shops.ts'); if (!c || myShops(c).length) { location.hash = '#/shop-center'; return; } try { await (await import('./shop-open.ts')).openShopEasy(c); } catch (err) { const { toast } = await import('../ui/dom.ts'); toast(err instanceof Error ? err.message : String(err), 'err'); location.hash = '#/shop-center'; } };
   // 순서: 내 가게 알리기(+게임 바로가기 하나) → 판매자 광고 → 인기 상품 → 동네 매장 → 쇼핑몰 → … → 게임은 맨 아래
   const lead = h('div', { class: 'd-lead' }, h('a', { class: 'd-lead__main', href: '#/shop-center', onclick: (e: Event) => void openEasy(e) }, icStore(), h('span', {}, h('b', {}, '내 가게 알리기'), h('small', {}, '사업자가 아니어도 누구나 무료로 올려요'))), routeOn('#/play') ? h('a', { class: 'd-lead__game', href: '#/play' }, icPlayBig(), h('b', {}, '게임')) : null);
-  return h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), find, lead, ban, dealsHead, grid, storeGallery(), mallGallery(), adVideoCard(), favCard(), h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
+  const wait = loading(3), el = h('div', { class: 'k-shop' }, h('div', { class: 'd-town-w' }, where), find, lead, wait, ban, dealsHead, grid, storeGallery(), mallGallery(), adVideoCard(), favCard(), h('nav', { class: 'd-fast', 'aria-label': '선물과 배송' }, ...([['#/gifts', icGift, '선물하기', '교환권과 선물함'], ['#/orders', truck, '배달 주문', '주문과 배달 상태'], ['#/parcels', box, '택배 조회', '송장으로 찾기']] as const).map(([href, ic, n, w]) => h('a', { href }, ic(), h('b', {}, n), h('small', {}, w)))), h('nav', { class: 'd-kinds', 'aria-label': '업종' }, ...KINDS.map(([k, n, ic]) => h('a', { href: `#/shops?cat=${k}` }, ic(), n))),
     h('div', { class: 'sh-top' }, h('a', { class: 'btn btn--ghost', href: '#/shops' }, '가게 모두 보기')),
     // 전체 메뉴에서 꺼낸 대표 메뉴를 구역 사이사이에
     picks([['#/live', '🔨', '실시간 경매', '15분마다 열려요'], ['#/game', '🛍️', '쇼핑게임', '흥정하고 깎아요'], ['#/auction2', '🎁', '이색 경매', '오늘의 경매품']]),
@@ -132,6 +133,8 @@ function shopTop(): HTMLElement {
     picks([['#/trivia', '❓', '상식 퀴즈', '풀고 포인트'], ['#/missions', '🎯', '오늘의 미션', '활동별 적립'], ['#/ai', '🧠', 'AI 비서', '무엇이든 물어보기']]),
     picks([['#/story', '📸', '마이 스토리', '친구 소식 보기'], ['#/arcade', '🎮', '미니 게임', '한 판에 포인트'], ['#/goals', '🐷', '목표 모으기', '포인트 저금통']]),
     todayHero(), ...hotGames()); // 게임 카드는 매장·쇼핑몰 아래로
+  void filled.catch(() => {}).finally(() => wait.remove());
+  return el;
 }
 
 /** 동네 매장을 갤러리 게시판 모양으로: 2칸 격자에 사진 한 장 크게, 그 아래 이름과 한 줄. 날마다 다른 매장부터 */

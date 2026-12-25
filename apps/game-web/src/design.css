@@ -606,6 +606,7 @@ html.kd main :is(h2, h3, b, p, li, div, span) > a:not([class]) { color: inherit;
 html.kd .mk-find { display: flex; gap: 8px; } html.kd .mk-find > :first-child { flex: 1; min-width: 0; } html.kd .mk-find .btn { flex: none; padding-inline: 14px; } html.kd main .sheet > input.input { width: 100%; }
 /* 흐르는 소식: 모든 화면에서 머리줄 바로 아래에 붙어 있고, 본문만 그 밑으로 움직인다 */
 html.kd .newsline { flex: none; box-sizing: border-box; width: calc(100% - 32px); margin: 4px 16px 8px; --kg-news-h: 36px; }
+html.kd .newsline[data-wait] { display: block !important; height: 36px; visibility: hidden; }
 .kd .newsline + .main { padding-top: 8px; }
 .tabhead__b { flex: none; width: 44px; height: 44px; margin-inline: -12px -4px; color: var(--ink); }
 @media (min-width: 1024px) {

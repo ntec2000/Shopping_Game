@@ -15,7 +15,7 @@ export function showError(e: unknown) {
 }
 
 export function loading(n = 3) {
-  return h('div', { 'aria-busy': 'true', 'aria-label': '불러오는 중' }, ...Array.from({ length: n }, () => h('div', { class: 'skeleton' })));
+  return h('div', { class: 'pg-wait', 'aria-busy': 'true', 'aria-label': '불러오는 중' }, ...Array.from({ length: n }, () => h('div', { class: 'skeleton' })));
 }
 
 export function retryView(onRetry: () => void) {
