@@ -1,11 +1,11 @@
 /** 통화 화면: 걸기, 받기, 통화 중 (규칙은 p2p/call.ts) */
 import './call.css';
 import { acts, h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
-import { icon } from '../ui/icons.ts';
+import { icBack, icon } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
 import { holdBack } from '../ui/back.ts';
 import { playTone } from '../ui/tones.ts';
-import { icCall, icSmile } from './menu-ui.ts';
+import { icCall, icMore, icSmile } from './menu-ui.ts';
 import { actBtn, avatar, message } from './session.ts';
 import { others, roomTitle, type MatrixClient, type Room } from './matrix.ts';
 import { allowLink, beginCall, call as now, callMax, live, noRelay, p2pOnly, setP2pOnly } from './rtc-hub.ts';
@@ -128,8 +128,11 @@ function showCall(c: MatrixClient, call: Call) {
     else { clearTimeout(wait); void keep(); }
   };
   const again = actBtn('다시 부르기', 'btn--ghost', async () => call.ring()), hang = ctl(icHang, '통화 끝내기', () => call.hangup()); hang.className = 'call-no';
-  const shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿');
-  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info, hint), faces), unmute, tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, h('div', { class: 'call-bar' }, again, refuse, mic, cam, flip, looks, feel, screen, rec, hang));
+  // 큰 단추는 마이크, 끊기, 카메라 셋만 두고 나머지는 위쪽 점 세 개 안에 모은다
+  const named = (b: HTMLButtonElement) => { b.append(h('span', { 'aria-hidden': 'true' }, b.getAttribute('aria-label')!)); return b; };
+  const extra = h('div', { class: 'call-extra', hidden: true }, ...[looks, feel, screen, rec].map(named)), extraOn = h('button', { class: 'call-min', type: 'button', 'aria-label': '통화 기능 더 보기', 'aria-expanded': 'false', onclick: () => { extra.hidden = !extra.hidden; extraOn.setAttribute('aria-expanded', String(!extra.hidden)); } }, icMore()); flip.className = 'call-min';
+  const shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, icBack());
+  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info, hint), faces, flip, extraOn), unmute, tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, extra, h('div', { class: 'call-bar' }, again, refuse, mic, hang, cam));
   let off = () => {}; // 뒤로 가기는 끊지 않고 작게 줄인다
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { off(); off = s ? () => {} : holdBack(() => size(true)); small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : hang).focus(); };
   shrink.onclick = () => size(true); bar.onclick = () => size(false);
@@ -156,7 +159,7 @@ function showCall(c: MatrixClient, call: Call) {
     const seats = [...call.seats.values()], here = new Set(seats.map((s) => s.user)), away = call.people.filter((u) => !here.has(u));
     const next = [...seats.map(tile), ...away.map(empty)];
     if (next.length !== tiles.children.length || next.some((n, i) => tiles.children[i] !== n)) set(tiles, ...next);
-    tiles.dataset.n = String(Math.min(4, next.length)); again.hidden = !call.out || !away.length || (call.state !== 'talking' && !call.said.size);
+    tiles.dataset.n = String(Math.min(4, next.length)); el.classList.toggle('call--full', next.length === 1 && !!seats[0]?.cam); again.hidden = !call.out || !away.length || (call.state !== 'talking' && !call.said.size);
     mic.setAttribute('aria-pressed', String(call.mic)); cam.setAttribute('aria-pressed', String(!!call.cam && !sharing)); screen.setAttribute('aria-pressed', String(sharing)); flip.hidden = !call.cam || sharing;
     rec.setAttribute('aria-pressed', String(call.rec === 'on')); rec.hidden = !call.seats.size; refuse.hidden = !call.taping.size; el.querySelector<HTMLElement>('.call-rec')!.hidden = call.rec !== 'on' && !call.taping.size;
     const v = call.cam; mine.hidden = !v; if (v && (mine.srcObject as MediaStream | null)?.getVideoTracks()[0] !== v) mine.srcObject = new MediaStream([v]); mine.classList.toggle('is-flip', !sharing && facing === 'user' && !fx()?.look.text); looks.hidden = sharing; feel.hidden = sharing || !v; if (!v || sharing) emotes.hidden = true;

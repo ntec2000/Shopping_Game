@@ -2,6 +2,7 @@ import { h, set, toast, withBusy, raw, tr, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { lineAdRow } from '../talk/line-ad.ts';
 import { shrinkKeep } from '../ui/image.ts';
+import { lucide } from '../ui/lucide.ts';
 import { openModal } from '../ui/modal.ts';
 import { icBack, icClose } from '../ui/icons.ts';
 import { icCall, icMore, icPlus, icSearch, icSend, icSmile, icHash, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
@@ -293,6 +294,8 @@ export function roomPage(id: string): Page {
   const back = h('a', { class: 'icon-btn', href: '#/talk', 'aria-label': '채팅 목록으로' }, icBack());
   const info = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '대화방 정보' }, icMore()), who = h('button', { class: 'talk-who', type: 'button', onclick: () => info.click() }, title), pic = h('span', { class: 'talk-who__pic', onclick: (e: Event) => { const r = client?.rooms.get(id), o = r ? others(r, client!.session.userId) : []; if (!r || r.title || o.length !== 1 || isShopChat(r)) return; e.stopPropagation(); const p = r.members[o[0]!]!; openPerson(client!, o[0]!, p.name, p.avatar); } });
   const seek = iconBtn(icSearch, '대화 검색', () => { const c = client; if (c && c.rooms.get(id)) void import('../talk/room-more.ts').then((x) => x.openRoomSearch(c, parts(c), jump)).catch((e) => toast(message(e), 'err')); });
+  /** 1:1 방은 위쪽 카메라를 누르면 바로 영상 통화. 단톡방은 전화 단추에서 고른다 */
+  const film = iconBtn(() => lucide('video'), '영상 통화 걸기', async () => { const c = client, r = c?.rooms.get(target(c)); if (!c || !r || r.invite) return; try { await (await import('../talk/call-ui.ts')).startCall(c, r, true); } catch (e) { toast(message(e), 'err'); } });
   const phone = iconBtn(icCall, '전화 걸기', () => {
     const c = client, r = c?.rooms.get(target(c)); if (!c || !r || r.invite) return;
     const go = (video: boolean) => async () => { m.close(); await (await import('../talk/call-ui.ts')).startCall(c, r, video); };
@@ -396,7 +399,7 @@ export function roomPage(id: string): Page {
     const key = draftKeyOf(me, id);
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } updateLengthHint(); }
     const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = isShopChat(r) ? shopTitle(c, r) : titleFor(c, r);
-    title.textContent = label;
+    title.textContent = label; film.hidden = !solo; seek.hidden = !!solo; // 1:1 방의 대화 검색은 대화방 정보 안에 있다
     const roomPic = stateOf(r, 'm.room.avatar').url, look = `${label}|${String(roomPic)}|${solo ? r.members[solo]!.avatar ?? '' : ''}`;
     if (pic.dataset.look !== look) { pic.dataset.look = look; set(pic, avatar(label, typeof roomPic === 'string' && roomPic ? roomPic : solo ? r.members[solo]!.avatar : undefined, solo || r.id)); set(who, pic, h('span', { class: 'talk-who__t' }, title, sub)); }
     sub.textContent = tr(solo ? shortId(solo, me) : `${peers.length + 1}명`);
@@ -501,7 +504,7 @@ export function roomPage(id: string): Page {
     const who1 = strangerOf(c, r); if (who1) strange ??= strangerCard(c, r, who1);
     return [...(waiting ? [askBar] : []), top, jumpNew, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, ...(who1 ? [strange!] : []), form];
   });
-  const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
+  const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, film, phone, seek, info), body.el);
   applyLook(el);
   // 휴대폰 자판: 보이는 화면(visualViewport) 높이에 대화방을 맞춰 입력 칸과 마지막 글이 자판 위에 오게 한다(아이폰은 자판이 화면을 줄이지 않는다)
   const vv = window.visualViewport, fit = () => { if (!vv || vv.scale > 1.02) return; const kb = innerHeight - vv.height > 80, end = atEnd(); el.classList.toggle('is-kb', kb); el.style.height = kb ? `${Math.round(vv.height)}px` : ''; el.style.top = kb ? `${Math.round(vv.offsetTop)}px` : ''; if (kb && end) requestAnimationFrame(toEnd); };

@@ -269,8 +269,6 @@ html.kd .me > .sheet { box-shadow: none; }
 html.kd :is(.empty-state, .empty):not(:has(svg, img))::before { content: ''; display: block; margin: 0 auto var(--s1); width: 56px; height: 56px; border-radius: 50%; background: var(--lime-wash) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101010' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13h4.5l1.5 2.5h4l1.5-2.5H20'/%3E%3Cpath d='M6.5 5h11L20 13v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18v-5z'/%3E%3C/svg%3E") center / 28px no-repeat; }
 html.kd .empty-state { gap: var(--s3); padding: var(--s8) var(--s5); }
 html.kd .empty-state__title { font-size: 1.0625rem; font-weight: 700; }
-/* 상품 상세: 아래 단추 줄이 본문 마지막 줄을 가리지 않게 */
-html.kd .ml-act { margin-top: var(--s4); border-radius: var(--r-sheet); }
 /* 좁은 휴대폰: 탭 화면 제목('마이페이지 설정' 등)이 잘리지 않게 로고를 빼고 글자를 줄인다 */
 @media (max-width: 400px) {
   html.kd .tabhead__in img { display: none; }

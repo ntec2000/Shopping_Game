@@ -61,7 +61,7 @@ function preview(c: MatrixClient, rooms: readonly Room[], last?: Msg, order?: Or
 function inviteRow(c: MatrixClient, r: Room) {
   const name = roomTitle(r, c.session.userId);
   return h('li', { class: 'talk-row talk-invite' }, roomFace(r, c.session.userId), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, '대화에 초대했어요')),
-    actBtn('수락', 'btn--sm', () => c.join(r.id)), actBtn('거절', 'btn--sm btn--ghost', () => c.leave(r.id)));
+    actBtn('수락', 'btn--sm btn--primary', () => c.join(r.id)), actBtn('거절', 'btn--sm btn--ghost', () => c.leave(r.id)));
 }
 
 /** 길게 누르기·오른쪽 단추. 아이폰은 contextmenu를 보내지 않아 시간을 직접 잰다 */
