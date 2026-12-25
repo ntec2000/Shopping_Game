@@ -301,7 +301,7 @@ final class App
                 if (preg_match('#^/v1/mall/review/payments/([a-f0-9]{32})/refund-resolve$#D', $req->path, $pm) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')
                     && !$this->db->one('SELECT 1 x FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $req->header('idempotency-key')]))
                     $this->payments()->resolveRefund($uid, $pm[1], (array) (json_decode($req->rawBody, true) ?: [])); // 거래 밖에서 잠금·조회·저장을 끝내고, 주소는 그 결과만 돌려준다
-                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/gifts', '/v1/mall/gifts/receiving', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/board/start', '/v1/board/finish', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/gifts', '/v1/mall/gifts/receiving', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/board/start', '/v1/board/finish', '/v1/activity/duel-start', '/v1/activity/duel-finish', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?(orders|gifts)/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
@@ -574,6 +574,8 @@ final class App
             ['POST', '#^/v1/activity/talk$#D', fn ($u) => $this->activity->talk($u, $body())],
             ['GET', '#^/v1/activity/events$#D', fn ($u) => $this->activity->events($u)],
             ['POST', '#^/v1/activity/event$#D', fn ($u) => $this->activity->event($u, $body())],
+            ['POST', '#^/v1/activity/duel-start$#D', fn ($u) => $this->activity->duelStart($u, $body())],
+            ['POST', '#^/v1/activity/duel-finish$#D', fn ($u) => $this->activity->duelFinish($u, $body())],
             ['POST', '#^/v1/activity/ad-(shown|start|done)$#D', fn ($u, $k, $a) => match ($a) { 'shown' => $this->activity->adShown($u, $body()), 'start' => $this->activity->adStart($u, $body()), default => $this->activity->adDone($u, $body()) }],
             ['GET', '#^/v1/goals/daily$#', fn ($u) => $this->goals->daily($u)],
             ['POST', '#^/v1/goals/daily/claim$#', fn ($u) => $this->goals->claimDaily($u, $body())],

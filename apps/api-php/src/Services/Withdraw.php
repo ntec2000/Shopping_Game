@@ -61,6 +61,7 @@ final class Withdraw
         'kg_bid_rounds.winner_member_id' => '지난 경매 결과', 'kg_haggle.winner' => '번호를 새로 바꾼다',
         'kg_bids.member_id' => '다른 참가자의 경매 결과', 'kg_live_rounds.winner_user_id' => '비운다', 'kg_prize_claims.user_id' => '이미 쓴 쿠폰은 매장 기록, 안 쓴 것은 지운다',
         'kg_open_polls.user_id' => '만든 투표와 표를 함께 지운다',
+        'kg_surveys.user_id' => '만든 설문과 답을 함께 지운다',
         'kg_sing_songs.user_id' => '확인 전 신청은 지우고, 목록에 넣은 곡은 번호만 비운다',
         'kg_emoticons.from_user' => '받은 사람의 이모티콘은 두고 보낸 번호만 비운다',
         'kg_gifts.from_user' => '받은 사람의 기록 (메모는 지운다)', 'kg_gifts.to_user' => '보낸 사람의 기록', 'kg_envelopes.from_user' => '받은 사람의 기록 (메모는 지운다)',
@@ -187,7 +188,7 @@ final class Withdraw
         }
         // 팀 완성 판정과 탈퇴가 엇갈리지 않도록 팀부터 잠근다.
         $this->db->all('SELECT t.id FROM kg_goal_teams t JOIN kg_goal_members m ON m.team_id = t.id WHERE m.user_id = ? ORDER BY t.id FOR UPDATE', [$u]);
-        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', ['gj:' . substr(hash('sha256', $u), 0, 33)]);
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?)', ['gj:' . substr(hash('sha256', $u), 0, 33), 'cd:' . substr(hash('sha256', $u), 0, 33)]);
         // 정산이 입찰 목록을 읽는 동안 탈퇴가 목록을 바꾸지 않도록 회차부터 잠근다.
         $this->db->all('SELECT r.id FROM kg_auction2_rounds r JOIN kg_auction2_bids b ON b.round_id=r.id WHERE b.member_id=? ORDER BY r.id FOR UPDATE', [$u]);
         $this->db->run('UPDATE kg_auction2_bids SET member_id=NULL WHERE member_id=?', [$u]);

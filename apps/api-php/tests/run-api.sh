@@ -100,6 +100,7 @@ php tests/PolicyTest.php
 php tests/ClientIpTest.php
 php tests/EngineTest.php
 php tests/BoardRulesTest.php
+php tests/CardDuelTest.php
 php tests/RequestPathTest.php
 php tests/RequestBodyTest.php
 php tests/RequestJsonObjectTest.php
@@ -149,6 +150,7 @@ php tests/ReferralsTest.php
 php tests/PointsRulesTest.php
 php tests/VideoManageTest.php
 php tests/ActivityEventsTest.php
+php tests/CardDuelDbTest.php
 php tests/InsightTest.php
 php tests/AdTargetTest.php
 php tests/ReferralCashTest.php

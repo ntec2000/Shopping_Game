@@ -250,5 +250,9 @@
 {
 "id": "game:bgisle",
 "name": "섬 개척"
+},
+{
+"id": "game:cardduel",
+"name": "카드 대전"
 }
 ]

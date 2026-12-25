@@ -51,7 +51,10 @@ final class TodayPoints
         $row = $day === null
             ? $this->db->one('SELECT rules_json FROM kg_today_points_rules ORDER BY effective_day DESC LIMIT 1')
             : $this->db->one('SELECT rules_json FROM kg_today_points_rules WHERE effective_day<=? ORDER BY effective_day DESC LIMIT 1', [$day]);
-        return $row ? json_decode($row['rules_json'], true, 512, JSON_THROW_ON_ERROR) : $this->defaults();
+        if (!$row) return $this->defaults();
+        $rules = json_decode($row['rules_json'], true, 512, JSON_THROW_ON_ERROR); // 저장한 뒤에 새로 생긴 게임은 처음 값으로 더한다
+        $rules['items'] = [...$rules['items'], ...array_values(array_filter($this->defaults()['items'], fn ($i) => !in_array($i['id'], array_column($rules['items'], 'id'), true)))];
+        return $rules;
     }
 
     /** 게임 포인트 [최소, 최대, 오늘의 게임 수] (관리자 설정, 범위를 벗어나면 맞춘다) */
