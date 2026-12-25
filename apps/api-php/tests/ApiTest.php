@@ -536,7 +536,7 @@ $adm('POST', "/v1/admin/quiz/$qid/toggle");
 
 // ── 수집 배지 ──
 [$c, $bd] = req('GET', '/v1/badges', 82);
-check($c === 200 && $bd['stats']['quizAnswered'] === 10 && $bd['stats']['quizCategories'] === 1 && $bd['stats']['auctionWins'] >= 0 && count($bd['stats']) === 10, '배지: 내 기록 숫자');
+check($c === 200 && $bd['stats']['quizAnswered'] === 10 && $bd['stats']['quizCategories'] === 1 && $bd['stats']['auctionWins'] >= 0 && count($bd['stats']) === 14, '배지: 내 기록 숫자');
 
 
 // ── 까까 텃밭 ──

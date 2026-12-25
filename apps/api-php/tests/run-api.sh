@@ -118,6 +118,7 @@ php tests/ShopOrderRulesTest.php
 php tests/ShopOrdersDbTest.php
 php tests/VideoAdTest.php
 php tests/StampQrTest.php
+php tests/ShopStampsTest.php
 php tests/GoalsTest.php
 KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/ActivityTest.php
 KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/TodayPointsTest.php

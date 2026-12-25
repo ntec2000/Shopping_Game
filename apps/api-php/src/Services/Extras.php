@@ -93,7 +93,7 @@ final class Extras
         $period = in_array($period, ['day', 'week', 'month'], true) ? $period : 'week';
         $start = ['day' => $day, 'week' => $monday, 'month' => substr($day, 0, 8) . '01'][$period];
         $since = self::since($start);
-        $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'rankbonus:%'";
+        $skip = 'AND ' . Ranks::counted('kg_reward_ledger') . " AND source_key NOT LIKE 'rankbonus:%'"; // 선물·봉투로 받은 포인트로 순위를 올리지 못하게 활동으로 모은 것만;
         $top = $this->db->all("SELECT t.*,w.nickname FROM (SELECT user_id, SUM(amount) AS pts, MIN(created_at) first_at FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, first_at LIMIT 10) t LEFT JOIN kg_reward_wallets w USING(user_id) ORDER BY pts DESC, first_at", [$since]);
         $mine = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) AS pts FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 $skip", [$uid, $since])['pts'] ?? 0);
         $above = $mine > 0 ? (int) ($this->db->one("SELECT COUNT(*) AS n FROM (SELECT user_id FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id HAVING SUM(amount) > ?) t", [$since, $mine])['n'] ?? 0) : null;

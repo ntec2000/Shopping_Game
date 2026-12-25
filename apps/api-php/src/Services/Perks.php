@@ -176,7 +176,7 @@ final class Perks
         $last = gmdate('Y-m-d', strtotime("$mon -7 day"));
         $since = Db::msToDt((int) Db::dtToMs("$last 00:00:00") - 9 * 3_600_000);
         $until = Db::msToDt((int) Db::dtToMs("$mon 00:00:00") - 9 * 3_600_000);
-        $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'rankbonus:%'";
+        $skip = 'AND ' . Ranks::counted('kg_reward_ledger') . " AND source_key NOT LIKE 'rankbonus:%'";
         $top = $this->db->all("SELECT user_id, SUM(amount) pts FROM kg_reward_ledger WHERE created_at >= ? AND created_at < ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, MIN(created_at) LIMIT 3", [$since, $until]);
         $paid = [];
         foreach ($top as $i => $r) {

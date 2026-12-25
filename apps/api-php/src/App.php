@@ -364,6 +364,8 @@ final class App
         '/v1/favorites' => 'favorites', '/v1/timesales' => 'timesale', '/v1/season' => 'season', '/v1/level' => 'levels', '/v1/reviews' => 'reviews',
         '/v1/perks/code' => 'codes', '/v1/perks/poll' => 'poll', '/v1/perks' => 'perks'];
 
+    private function shopStamps(): Services\ShopStamps { return new Services\ShopStamps($this->db, $this->cfg, new Ledger($this->db, $this->cfg)); }
+
     /** @return array<string,bool> */
     private function features(): array
     {
@@ -658,7 +660,8 @@ final class App
             ['GET', '#^/v1/welcome$#D', fn ($u) => $this->extras->welcome($u, false)],
             ['POST', '#^/v1/welcome$#D', fn ($u) => $this->extras->welcome($u, true)],
             ['POST', '#^/v1/invite/redeem$#', fn ($u) => $this->extras->redeem($u, $body()['code'] ?? null)],
-            ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u) + ['qr' => (int) $this->cfg->get('features.stampQr') === 1]],
+            ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u) + ['qr' => (int) $this->cfg->get('features.stampQr') === 1] + (($x = $this->shopStamps())->on() ? ['shops' => $x->cards($u)] : [])],
+            ['POST', '#^/v1/stamps/shop/(s[a-z0-9]{15})$#D', fn ($u, $k, $a) => $this->shopStamps()->claim($u, (string) $a)],
             ['POST', "#^/v1/stamps/$id$#", fn ($u, $k, $a) => $this->extras->stamp($u, $a, $body()['code'] ?? null)],
             ['POST', '#^/v1/health/claim$#', fn ($u) => $this->extras->claimHealth($u, $body()['done'] ?? null)],
             ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
