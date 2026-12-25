@@ -1565,8 +1565,7 @@ textarea.input { width: 100%; padding-block: 12px; resize: vertical; min-height:
 .guide-btn { position: relative; font-weight: 700; font-size: 1.0625rem; }
 .guide-btn.is-new::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger, #e5484d); }
 body:has(> .mdl:not(.mdl--hold):not(.mdl--vv):not(.is-out)) .tabbar { z-index: 90; } /* 닫을 수 있는 창 위로 아래 메뉴를 올린다 */
-body:has(.tabbar) > .mdl:not(.mdl--hold):not(.mdl--vv) { padding-bottom: calc(65px + env(safe-area-inset-bottom)); } /* 올린 아래 메뉴가 창 단추를 가리지 않게 */
-body:has(.tabbar) > .mdl:not(.mdl--hold):not(.mdl--vv) > .mdl__box { max-height: calc(100dvh - 73px - env(safe-area-inset-bottom)); }
+body:has(.tabbar) > .mdl:not(.mdl--hold):not(.mdl--vv) { --sheet-max: calc(100dvh - 73px - env(safe-area-inset-bottom)); padding-bottom: calc(65px + env(safe-area-inset-bottom)); } /* 올린 아래 메뉴가 창 단추를 가리지 않게 */
 .adban__why { display: flex; align-items: center; min-height: 44px; margin: 0 4px; font-size: .75rem; color: var(--ink-2); text-decoration: underline; }
 
 .ms-each { list-style: none; margin: 0 0 12px; padding: 0; } .ms-each li { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--line); } .ms-each span { flex: 1; } .ms-each em { padding: 2px 8px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: .75rem; font-style: normal; font-weight: 600; }
