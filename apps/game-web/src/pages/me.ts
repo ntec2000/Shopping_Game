@@ -1,7 +1,7 @@
 import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
-import { acts, fmtNum, fmtPoint, h, raw, toast, tr } from '../ui/dom.ts';
+import { acts, fmtNum, fmtPoint, h, raw, toast } from '../ui/dom.ts';
 import { adTop } from '../ui/ads.ts';
 import { featureOn, loadFeatures, routeOn, talkOnly } from '../ui/features.ts';
 import { installed, openInstall } from '../ui/install.ts';
@@ -13,6 +13,7 @@ import type { Page } from '../ui/shell.ts';
 import { loading, retryView } from './common.ts';
 import { openOnPhone } from '../ui/qr.ts';
 import { TALK } from '../talk/flag.ts';
+import { lucide, type LucideName } from '../ui/lucide.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { strip } from './home-top.ts';
 import { avatar, client } from '../talk/session.ts';
@@ -26,12 +27,8 @@ const CAT: Record<string, string> = {activity: '활동',
 };
 
 function leaveBtn() {
-  const b = h('button', { class: 'link me__leave', type: 'button' }, '탈퇴하기');
-  b.addEventListener('click', () => void import('../ui/withdraw.ts').then((m) => m.openWithdraw()));
-  // 로그아웃: 설정 > 계정과 같은 확인 창과 end() 흐름
-  const out = h('button', { class: 'link me__leave', type: 'button' }, '로그아웃');
-  out.addEventListener('click', () => void import('../talk/session.ts').then(async (m) => { if (!confirm(tr('이 기기에서 로그아웃할까요?'))) return; await m.client?.logout().catch(() => {}); m.end(); }));
-  return h('div', { class: 'me__foot' }, out, b);
+  const b = (icon: LucideName, label: string, run: (m: typeof import('../ui/withdraw.ts')) => void) => h('button', { class: 'me__leave', type: 'button', onclick: () => void import('../ui/withdraw.ts').then(run) }, lucide(icon), label);
+  return h('div', { class: 'me__foot' }, b('log-out', '로그아웃', (m) => m.openLogout()), b('user-x', '탈퇴하기', (m) => m.openWithdraw()));
 }
 
 /** 서버가 셈한 요약 (docs/API-DESIGN.md) */
