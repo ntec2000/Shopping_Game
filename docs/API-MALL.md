@@ -152,3 +152,17 @@ PHP 8.5.14와 MariaDB 10.11.20 격리 DB에서 0042까지 적용하고 KG_MALL_L
 - POST 같은 주소 {draft:블록 배열} → {draft}. 기존 상품 저장은 게시 전 설명을 보관한다.
 - POST 같은 주소 {restore:판 번호} → {page}. 설명만 복원한다. 가격, 재고, 공개 상태는 유지한다.
 - GET·POST /v1/favorites에서 kind=item과 ref=상품 번호를 지원한다. 쓰기는 on으로 지정한다.
+
+## 사진 블록 두 가지 (스위치 photoblocks, 기본 꺼짐)
+화면은 준비됐고 서버는 아직이다. 서버가 아래 두 블록을 저장할 수 있게 된 뒤에 기능 목록에 `photoblocks`를 더하고 켠다. 먼저 켜면 저장할 때 블록이 사라진다. SQL은 없다.
+- `{t:'compare', src:[전, 후], cap}`: 사진 주소 2개까지, 글 100자.
+- `{t:'spots', src, alt, spots:[[가로, 세로, 이름, 설명], ...]}`: 점 6개까지. 자리는 0~100 정수, 숫자가 아니면 50. 이름 40자, 설명 200자.
+
+`MallRules::block`의 `match`에 더할 줄:
+```php
+'compare' => ['t' => $t, 'src' => array_values(array_filter(array_map(self::photo(...), self::rows($o['src'] ?? [], 2)))), 'cap' => $s('cap', 100)],
+'spots' => ['t' => $t, 'src' => self::photo($o['src'] ?? ''), 'alt' => $s('alt', 100), 'spots' => array_map(fn ($x) => [self::percent($x[0] ?? null), self::percent($x[1] ?? null), self::text($x[2] ?? '', 40), self::text($x[3] ?? '', 200)], array_values(array_filter(self::rows($o['spots'] ?? [], 6), is_array(...))))],
+```
+```php
+private static function percent(mixed $v): int { return is_int($v) || is_float($v) ? (int) round(min(100, max(0, $v))) : 50; }
+```

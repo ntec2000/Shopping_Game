@@ -46,7 +46,7 @@ export function auctionDetail(a: Auction) {
   });
   const photos = (a.photos ?? (a.img ? [a.img] : [])).filter(Boolean);
   const gallery = photos.length > 1 ? h('div', { class: 'adt-gallery', role: 'list', 'aria-label': `${a.name} 사진 ${photos.length}장` },
-    ...photos.map((p, i) => h('img', { src: p, alt: `${a.name} 사진 ${i + 1}`, loading: 'lazy', decoding: 'async', role: 'listitem' }))) : null;
+    ...photos.map((p, i) => h('div', { role: 'listitem' }, h('button', { type: 'button', 'aria-label': tr('{0}번째 사진 크게 보기').replace('{0}', String(i + 1)), onclick: () => void import('./photo-show.ts').then((m) => m.openPics(photos.map((src) => ({ src, alt: a.name })), i)) }, h('img', { src: p, alt: '', loading: 'lazy', decoding: 'async' }))))) : null;
   return h('details', { class: 'detail adt', open: true },
     h('summary', {}, '상품 상세'), gallery,
     h('div', { class: 'adt-top' },
