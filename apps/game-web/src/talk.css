@@ -250,7 +250,7 @@ html.kd .talk-send .inp { flex: 1 1 100%; min-height: 44px; max-height: 40dvh; p
 .ring { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .55); }
 .ring__box { width: min(100%, 360px); padding: 28px 20px 20px; border-radius: 20px; background: var(--surface); color: var(--ink); text-align: center; display: grid; gap: 10px; }
 .ring__box p { margin: 0; font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
-.ring__icon { font-size: 3rem; animation: ring-shake .5s infinite alternate ease-in-out; }
+.ring__icon { font-size: 3rem; animation: ring-shake .16s 6 alternate ease-in-out; }
 @keyframes ring-shake { from { rotate: -12deg; } to { rotate: 12deg; } }
 @media (prefers-reduced-motion: reduce) { .ring__icon { animation: none; } }
 /* 공감 고르기 */

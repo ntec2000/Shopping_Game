@@ -43,6 +43,15 @@ export function holdBtn(label: string, run: () => Promise<unknown>, cls = 'btn--
   return b;
 }
 
+/** 복사 단추: 복사되면 그 자리에서 체크로 바뀐다. 안 되면 까닭(no)을 알려 준다 */
+export function copyBtn(label: string, text: () => string, cls: string, yes = '복사했어요.', no = '복사하지 못했어요.'): HTMLButtonElement {
+  const b = h('button', { type: 'button', class: `btn ${cls}` }, label);
+  b.onclick = () => { const t = text(); if (t) void withBusy(b, async () => { try { await navigator.clipboard.writeText(t); toast(yes); } catch { toast(no, 'err'); } }); };
+  return b;
+}
+/** 대화 보내기 단추: 보내지면 0.6초 동안 체크. 단추를 잠그지 않으니 바로 다음 글을 써도 된다 */
+export function sent(b: HTMLElement) { b.classList.remove('is-sent'); void b.offsetWidth; b.classList.add('is-sent'); setTimeout(() => b.classList.remove('is-sent'), 600); }
+
 /** 지운 뒤 5초 동안 되돌리기. '정말 지울까요?' 창 대신 쓴다 */
 export function undo(message: string, back: () => unknown) {
   document.querySelector('.undo')?.remove();
@@ -117,6 +126,30 @@ function slideMark(tab: Element, [sel, at]: typeof TABS[number]) {
 /** 새 메시지가 왔을 때만 안 읽은 수가 한 번 커졌다 돌아온다: 아래 메뉴의 톡, 톡 목록의 그 방 */
 function ding(href: string) {
   if (!calm()) for (const n of document.querySelectorAll(`.tabbar .tab__n, .talk-row[href="${CSS.escape(href)}"] .k-n`)) n.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', offset: .35 }, { transform: 'scale(1)' }], { duration: 320, easing: GLIDE });
+  // 홈에 있으면 알림함의 종도 한 번 흔들린다
+  if (!calm()) document.querySelector('.tabhead .icon-btn[href="#/inbox"] svg')?.animate([0, 14, -11, 7, -3, 0].map((r) => ({ transformOrigin: '50% 12%', transform: `rotate(${r}deg)` })), { duration: 400, easing: 'ease-out' });
+}
+/** 담기 단추: 담긴 순간 가방이 한 번 살짝 뛴다 */
+export function hop(b: Element) { if (!calm()) b.querySelector('svg')?.animate([{ transform: 'none' }, { transform: 'translateY(-5px) rotate(-8deg)', offset: .35 }, { transform: 'translateY(1px)', offset: .75 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' }); }
+/** 방금 그린 것이 한 번 커졌다 돌아온다 */
+export function pop(b: Element) { if (!calm()) requestAnimationFrame(() => b.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.18)', offset: .45 }, { transform: 'none' }], { duration: 300, easing: GLIDE })); }
+/** 수량: 바뀐 숫자가 늘면 아래에서, 줄면 위에서 들어온다 */
+export function roll(n: Element, up: boolean) { if (!calm()) n.animate([{ transform: `translateY(${up ? 10 : -10}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: GLIDE }); }
+/** 줄을 왼쪽으로 밀어 지우기. 손가락으로만 되고, 같은 일을 하는 단추를 꼭 함께 둔다. 지운 뒤에는 undo */
+export function swipeAway(row: HTMLElement, gone: () => void) {
+  let id = -1, x0 = 0, y0 = 0, at = 0, dx = 0, on = false; const put = () => { row.style.transform = dx ? `translateX(${dx}px)` : ''; row.style.opacity = String(1 + Math.min(0, dx) / 300); };
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== id) return; id = -1; if (!on) return; const from = dx, out = e.type === 'pointerup' && (dx < -96 || dx < -30 && -dx / (e.timeStamp - at) > .5);
+    row.addEventListener('click', (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true, signal: AbortSignal.timeout(300) }); // 밀다가 상품이 열리지 않게
+    dx = 0; if (!out) { put(); if (!calm()) row.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: 200, easing: GLIDE }); return; }
+    if (calm()) gone(); else row.animate([{ transform: `translateX(${from}px)`, opacity: .6 }, { transform: 'translateX(-100%)', opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).onfinish = gone;
+  };
+  row.classList.add('swipe'); row.addEventListener('pointerdown', (e) => { if (id >= 0 || e.pointerType !== 'touch') return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; at = e.timeStamp; on = false; dx = 0; });
+  row.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return; const x = e.clientX - x0; if (!on) { if (Math.abs(x) < 10 || Math.abs(x) < Math.abs(e.clientY - y0)) return; on = true; row.setPointerCapture(id); }
+    dx = Math.min(0, x); put();
+  });
+  row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
 }
 let came = false;
 /** 목록의 첫 칸들이 차례로 나타난다(스태거드). 앱을 연 뒤 한 번만, 화면에 보이는 여섯 칸까지, 0.04초 간격 */

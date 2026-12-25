@@ -1,6 +1,7 @@
 /** 생활 도구 (#/tools): 휴대폰 기본 앱에 있는 작은 도구 모음. 적은 것은 이 기기에만 남고 서버로 보내지 않는다 */
 import '../tools.css';
 import { acts, fmtWon, h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
+import { copyBtn } from '../ui/alive.ts';
 import { menuIcon } from '../ui/menu-icon.ts';
 import { routeOn } from '../ui/features.ts';
 import { setWarm, warmth } from '../ui/easy.ts';
@@ -77,7 +78,7 @@ function loans(): Kids {
 function pass(): Kids {
   const len = h('input', { type: 'range', min: 8, max: 32, value: '16', 'aria-label': '길이' }), many = h('output', {}, '16'), out = h('div', { class: 'tl-out', role: 'status' }), kinds = ([['low', '소문자'], ['up', '대문자'], ['num', '숫자'], ['mark', '기호']] as const).map(([k, t]) => { const c = h('input', { type: 'checkbox', checked: true }); c.onchange = () => make(); return { k, c, el: h('label', { class: 'tl-check' }, c, t) }; }); let now = '';
   const make = () => { many.textContent = len.value; now = password(Number(len.value), kinds.filter((x) => x.c.checked).map((x) => x.k), fair); set(out, h('b', { class: 'tl-mono' }, raw(now || tr('종류를 하나 이상 골라 주세요.')))); }; len.oninput = make; make();
-  return [out, acts(btn('다시 만들기', make), btn('복사하기', () => { if (now) copy(now); }, 'btn--line')), h('label', { class: 'tl-slide' }, h('span', {}, '길이'), len, many), h('div', { class: 'tl-checks' }, ...kinds.map((x) => x.el)), note('이 기기 안에서 만들고 어디에도 저장하지 않아요. 쓰는 곳마다 다르게 만들어, 휴대폰의 비밀번호 저장 기능에 넣어 두세요.')];
+  return [out, acts(btn('다시 만들기', make), copyBtn('복사하기', () => now, 'btn--line')), h('label', { class: 'tl-slide' }, h('span', {}, '길이'), len, many), h('div', { class: 'tl-checks' }, ...kinds.map((x) => x.el)), note('이 기기 안에서 만들고 어디에도 저장하지 않아요. 쓰는 곳마다 다르게 만들어, 휴대폰의 비밀번호 저장 기능에 넣어 두세요.')];
 }
 /** 와이파이나 글을 QR로 */
 function qrMake() {

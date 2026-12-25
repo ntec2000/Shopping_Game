@@ -1,5 +1,6 @@
 /** 대화방에 붙는 도구: 공감·투표·공지·부르기·전달·신고·모아 보기·추천 카드. 규칙은 kit/·app/ 부품이 정하고 여기서는 그리기만 한다. */
 import { h, set, toast, raw, tr, locale } from '../ui/dom.ts';
+import { pop } from '../ui/alive.ts';
 import { openModal } from '../ui/modal.ts';
 import { api } from '../api/index.ts';
 import { actBtn, avatar, client, message, paint, txnId } from './session.ts';
@@ -23,8 +24,10 @@ import { t } from './i18n/index.ts';
 const eventOf = (m: Msg): TEvent => ({ event_id: m.id, sender: m.sender, type: 'm.room.message', origin_server_ts: m.ts, content: m.content ?? {}, redacted: m.deleted });
 
 /* ── 공감 ── */
+/** 방금 내가 붙인 공감. 말풍선 아래에 처음 그려질 때 한 번만 커졌다 돌아온다 */
+let just = '';
 const react = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined, key: string) => {
-  const { redact } = toggle(sums, key);
+  const { redact } = toggle(sums, key); just = redact ? '' : `${m.id} ${key}`;
   return redact ? c.remove(room.id, redact, txnId()) : c.event(room.id, 'm.reaction', reactionContent(m.id, key), txnId());
 };
 const reactBtn = (label: string, name: string, on: boolean, fn: () => Promise<unknown>) => {
@@ -36,7 +39,7 @@ const reactBtn = (label: string, name: string, on: boolean, fn: () => Promise<un
 export const heart = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined) => react(c, room, m, sums, REACTIONS[0]);
 export function reactionRow(c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined): HTMLElement | null {
   if (!sums?.length || m.deleted) return null;
-  return h('span', { class: 'talk-reacts' }, ...sums.map((s) => reactBtn(`${s.key} ${s.count}`, `공감 ${s.key} ${s.count}명`, !!s.mine, () => react(c, room, m, sums, s.key))), room.encrypted ? null : feelMore(c, room, m, sums));
+  return h('span', { class: 'talk-reacts' }, ...sums.map((s) => { const b = reactBtn(`${s.key} ${s.count}`, `공감 ${s.key} ${s.count}명`, !!s.mine, () => react(c, room, m, sums, s.key)); if (s.mine && just === `${m.id} ${s.key}`) { just = ''; pop(b); } return b; }), room.encrypted ? null : feelMore(c, room, m, sums));
 }
 /** 공감 전체와 누른 사람 보기 */
 export const feelMore = (c: MatrixClient, room: Room, m: Msg, sums: readonly ReactionSum[] | undefined, done = () => {}) => reactBtn('＋', '다른 공감과 누른 사람 보기', false, async () => { const { pickFeel } = await import('./feel-pick.ts'); done();

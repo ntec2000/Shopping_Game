@@ -66,7 +66,8 @@ export function toast(message: string, tone: 'ok' | 'err' = 'ok') {
     document.body.append(el);
   }
   el.textContent = tr(message);
-  el.className = `toast toast--${tone} is-on`;
+  el.className = 'toast'; void el.offsetWidth; // 처음 뜰 때도 올라오고, 이어서 뜨면 체크를 다시 그린다
+  el.className = `toast toast--${tone}${tone === 'ok' && saidDone(message) ? ' toast--done' : ''} is-on`;
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el!.classList.remove('is-on'), 2600);
 }

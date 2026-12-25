@@ -1,4 +1,5 @@
 import { h, prefersReducedMotion, raw, toast, tr, locale, withBusy } from '../ui/dom.ts';
+import { copyBtn } from '../ui/alive.ts';
 import { haptic } from '../bridge.ts';
 import type { Page } from '../ui/shell.ts';
 import { ballTone, draw, MAX, PICK, pickLine, pickSet, rank } from '../lotto/lotto.ts';
@@ -147,10 +148,9 @@ export function lottoPage(): Page {
     const color = (n: number) => { const b = xball(n); el.append(b); const c = getComputedStyle(b).getPropertyValue('--c').trim(); b.remove(); return c; };
     try { if (await (await import('../lotto/card.ts')).shareCard(lines, color) === 'saved') toast('번호 그림을 저장했어요'); }
     catch { toast('그림을 만들지 못했어요. 다시 눌러 주세요.', 'err'); } }) }, '그림 공유');
-  const copyBtn = h('button', { class: 'btn btn--line', type: 'button', onclick: async () => {
-    if (!lines.length) return; try { await navigator.clipboard.writeText(lines.map((l, i) => `${'ABCDE'[i]} ${l.join(' ')}`).join('\n')); toast('번호를 복사했어요'); } catch { toast('복사할 수 없어요', 'err'); } } }, '번호 복사');
-  const result = h('section', { class: 'sheet', 'aria-label': '뽑은 번호', hidden: true }, mockBtn, mockSay, out, h('div', { class: 'lt-all' }, copyBtn, saveAll, shareBtn)); // 뽑기 전에는 빈 상자를 보이지 않는다
-  const after = [mockBtn, saveAll, shareBtn, copyBtn]; // 공이 나오는 동안 잠그는 단추
+  const copyIt = copyBtn('번호 복사', () => lines.map((l, i) => `${'ABCDE'[i]} ${l.join(' ')}`).join('\n'), 'btn--line', '번호를 복사했어요', '복사할 수 없어요');
+  const result = h('section', { class: 'sheet', 'aria-label': '뽑은 번호', hidden: true }, mockBtn, mockSay, out, h('div', { class: 'lt-all' }, copyIt, saveAll, shareBtn)); // 뽑기 전에는 빈 상자를 보이지 않는다
+  const after = [mockBtn, saveAll, shareBtn, copyIt]; // 공이 나오는 동안 잠그는 단추
   const pickLink = h('button', { class: 'lx-switch lx-pick', type: 'button', onclick: () => { openTab('pick'); panel.scrollIntoView({ block: 'center' }); } });
   const paintPick = () => { const f = fixed().length, x = excl().length; pickLink.textContent = f || x ? `${tr(`고정 ${f}개`)} · ${tr(`제외 ${x}개`)}` : tr('고정·제외 번호 고르기'); pickLink.setAttribute('aria-pressed', String(!!(f || x))); };
   const stage = h('section', { class: 'lx-stage', 'aria-labelledby': 'lx-h' },

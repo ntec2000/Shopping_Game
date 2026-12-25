@@ -15,7 +15,7 @@ html.kd .k .main li > .btn.btn--sm.btn--sm, html.kd .k .main .row > .btn { borde
 /* 2. 누르는 느낌: 바로 눌리고, 떼면 살짝 튀며 돌아온다 */
 html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .k-fav__go, .d-fast a, .k-reps a, .mn-tile, .tabbar a) { transition: transform .32s var(--spring), background-color .2s var(--glide), color .2s; -webkit-tap-highlight-color: transparent; }
 html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .d-fast a, .k-reps a, .mn-tile):active:not(:disabled, .slide) { transform: scale(.95); transition-duration: .08s; }
-/* 아래 메뉴는 칸이 아니라 아이콘만 눌린다. 연두 표시는 .tab__i::before이고 새 칸으로 미끄러진다(alive.ts의 slideMark) */
+/* 아래 메뉴는 칸이 아니라 아이콘만 눌린다. 지금 탭의 선은 .tab__i::before이고 새 칸으로 미끄러진다(alive.ts의 slideMark) */
 .tab__i { position: relative; display: grid; } .tab__i svg { transition: transform .32s var(--spring); } .tabbar a:active .tab__i svg { transform: scale(.86); transition-duration: .08s; }
 html.kd :is(.btn--ghost, .btn--line):active:not(:disabled) { background-color: var(--line); }
 html.kd .icon-btn:active:not(:disabled) { background-color: var(--surface-2); border-radius: 50%; }
@@ -32,14 +32,21 @@ button[data-st=busy]::after { content: ''; box-sizing: border-box; position: abs
 @keyframes st-in { to { opacity: 1; } }
 @keyframes st-spin { to { transform: rotate(1turn); } }
 .btn.btn.btn[data-st=busy] { background-color: var(--lime-wash, var(--surface-2)) !important; color: var(--ink) !important; }
-.btn.btn.btn[data-st=done] { background-color: var(--lime) !important; color: var(--on-lime) !important; -webkit-text-fill-color: transparent; animation: st-pop .36s var(--spring); }
+.btn.btn.btn:is([data-st=done], .is-sent) { background-color: var(--lime) !important; color: var(--on-lime) !important; -webkit-text-fill-color: transparent; animation: st-pop .36s var(--spring); }
 .ad-btn[data-st=done] { -webkit-text-fill-color: transparent; }
-:is(.btn, .ad-btn)[data-st=done]::after { content: ''; box-sizing: border-box; position: absolute; inset: -3px 0 0; width: 8px; height: 15px; margin: auto; padding: 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; background: none; transform: rotate(45deg); animation: st-draw .3s var(--glide); }
+:is(.btn, .ad-btn)[data-st=done]::after, .talk-go.is-sent::after { content: ''; box-sizing: border-box; position: absolute; inset: -3px 0 0; width: 8px; height: 15px; margin: auto; padding: 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; background: none; transform: rotate(45deg); animation: st-draw .3s var(--glide); }
 @keyframes st-draw { from { clip-path: inset(100% 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes st-pop { 40% { transform: scale(1.04); } }
 button[data-st=fail] { animation: st-no .34s ease; }
 .btn.btn[data-st=fail] { box-shadow: inset 0 0 0 2px var(--ink) !important; }
 @keyframes st-no { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* 대화 보내기: 글을 비운 뒤에도 0.6초 동안 남아 체크를 보여 준다 */
+html.kd .talk-send .talk-field .talk-go.btn.is-sent { display: grid; position: relative; } .talk-go.is-sent > * { opacity: 0; } .talk-send .talk-field:has(.talk-go.is-sent) .talk-hash { display: none; }
+/* 안내 줄: 됐으면 연두 체크, 안 됐으면 느낌표. 색만으로 알리지 않는다 */
+.toast:is(.toast--done, .toast--err) { padding-left: 44px; } .toast:is(.toast--done, .toast--err)::before { position: absolute; top: 50%; left: 18px; }
+.toast--done::before { content: ''; box-sizing: border-box; width: 8px; height: 14px; margin: -9px 0 0 4px; border: solid var(--lime); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); animation: st-draw .3s .1s var(--glide) backwards; }
+.toast--err::before { content: '!' / ''; width: 18px; margin-top: -9px; border-radius: 50%; background: var(--surface); color: var(--deep); font-size: .8125rem; line-height: 18px; text-align: center; }
 
 /* 4. 밀어서 확정: 주문처럼 실수로 눌리면 안 되는 것 */
 html.kd .btn.slide.slide, .btn.slide.slide { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 0 64px; border-radius: 30px; overflow: hidden; background-color: var(--surface-2); color: var(--ink); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
@@ -84,6 +91,17 @@ html.kd .btn.hold.hold.hold.hold.hold.is-on, .hold.is-on.is-on.is-on { color: va
 .grow { position: fixed; z-index: 70; left: 0; top: 0; margin: 0; border-radius: 0; object-fit: cover; pointer-events: none; transform-origin: 0 0; view-transition-name: grow; }
 ::view-transition-group(grow), ::view-transition-old(grow), ::view-transition-new(grow) { animation-duration: 1ms; }
 
+/* 접었다 펴기: 펼친 내용이 위에서 살짝 내려오고 화살표가 돈다. 이 모양을 모르는 브라우저에서는 예전처럼 바로 펴진다 */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.big-ui) details::details-content { opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s var(--glide); }
+  html:not(.big-ui) details[open]::details-content { opacity: 1; transform: none; }
+}
+:where(summary)::after { transition: transform .2s var(--glide), rotate .2s var(--glide); }
+/* 순위 막대와 걸음 고리: 그려질 때 한 번만 차오른다. 선·막대 그래프는 stats/echart.ts가 이미 한 번 그린다 */
+.st-rows i::before, .bdg__bar i, .hl-bar i, .sh-bar i, .today__bar i { animation: fill-bar .4s var(--glide); } .bdg__bar i, .hl-bar i, .sh-bar i, .today__bar i { transform-origin: left; } [dir=rtl] :is(.bdg__bar, .hl-bar, .sh-bar, .today__bar) i { transform-origin: right; } .wlk-arc { animation: fill-ring .4s var(--glide); }
+@keyframes fill-bar { from { transform: scaleX(0); } }
+@keyframes fill-ring { from { stroke-dasharray: 0 100; } }
+
 /* 동작 줄이기: 상태는 남기고 큰 움직임은 뺀다 */
 @media (prefers-reduced-motion: reduce) {
   button[data-st=busy]::after { animation: none !important; opacity: 1; } .btn[data-st=fail] { animation: none; }
@@ -111,3 +129,6 @@ html.kd .k .main p + .btn:not(.btn--block) { margin-top: 12px; }
 html.kd .k .main :is(.club, .op-page) h2 { font-size: 1.0625rem; line-height: 1.4; } html.kd :is(h1, h2, h3) { text-wrap: balance; } html.kd p { text-wrap: pretty; }
 /* 작아 보이는 단추도 누르는 자리는 44 */
 html.kd .lx-switch { position: relative; } html.kd .lx-switch::after { content: ''; position: absolute; inset: -4px 0; } html.kd .k .main summary { min-height: 44px; align-content: center; } .mu .mu-src { display: grid; place-items: center; min-width: 44px; }
+/* 다음 화면으로 가는 줄: 누르는 동안 화살표가 가는 쪽으로 살짝 밀린다 */
+:is(.k-line > span:last-child, .ib-go, .kkapp > i) { display: inline-block; transition: transform .16s var(--glide); } .promo__link::after { transition: transform .16s var(--glide); }
+:is(.k-line:active > span:last-child, a:active > .ib-go, .kkapp:active > i), .promo__link:active::after { transform: translateX(4px); }
