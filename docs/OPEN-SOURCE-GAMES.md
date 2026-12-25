@@ -7,6 +7,7 @@
 | 무엇 | 어디에 | 원작·출처 | 라이선스 | 상업 사용 | 비고 |
 |---|---|---|---|---|---|
 | Phaser 4.3.0 (2D 엔진) | `apps/game-web/src/games/mini/engine.ts` | phaserjs/phaser | MIT | 가능 | 포인트 미니게임 5종. 캔버스 부품만 골라 쓰고, 미니게임을 열 때만 내려받음. 허락 글: `public/licenses/phaser-MIT.txt` |
+| 종이학 편대·골목 식당·너구리 도둑 잡기 | `src/games/arc/`, 그림 `public/arcade/` | 직접 제작. 그림은 Microsoft Fluent Emoji 3D | 우리 코드, 그림 MIT | 가능 | 게임을 열 때만 받음. 참고한 저장소의 확인 결과는 `게임_장르_설계.md` |
 | three.js 0.187 (3D 엔진) | `apps/game-web` 의존성 | mrdoob/three.js | MIT | 가능 | 3D 게임을 열 때만 내려받음(첫 화면 묶음에 안 들어감) |
 | cannon-es 0.20 (볼링 물리) | `apps/game-web` 의존성, `src/games/3d/bowl-sim.ts` | pmndrs/cannon-es | MIT | 가능 | 볼링을 열 때만 받음. 원문 `public/licenses/cannon-es.txt` |
 | 3D 자동차·건물·나무·아치·깃발 | `src/games/3d/models/*.glb` | KenneyNL/Starter-Kit-Racing·City-Builder·3D-Platformer | 모델 CC0 1.0 | 가능 | 묶는 도구 `scripts/games3d/pack.py`. 출처 `public/licenses/kenney-3d.txt` |
