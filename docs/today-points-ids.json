@@ -234,25 +234,5 @@
 {
 "id": "game:chess",
 "name": "체스"
-},
-{
-"id": "game:bgland",
-"name": "영토 넓히기"
-},
-{
-"id": "game:bgmarket",
-"name": "시장 골목"
-},
-{
-"id": "game:bgwar",
-"name": "고지 점령"
-},
-{
-"id": "game:bgshadow",
-"name": "그림자 추적"
-},
-{
-"id": "game:bgisle",
-"name": "섬 개척"
 }
 ]
