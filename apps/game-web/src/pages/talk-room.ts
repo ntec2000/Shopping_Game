@@ -31,6 +31,8 @@ import { meetCard } from '../talk/meet.ts';
 import { adviceOn, openAdvice, switchAdvice } from '../talk/advice-ui.ts';
 import { orderCard, shopGiftCard } from '../talk/shop-order.ts';
 import { answerBox, autoAnswer, autoShops, roomBar, type Bar } from '../talk/shop-list.ts';
+import { deskBar, type DeskBar } from '../talk/desk-bar.ts';
+import { deskLine, deskTitle, isDeskChat, supportNow, takeDesk } from '../talk/desk-chat.ts';
 import { isShopChat, ownerSide, shopIdOf, shopLine, shopTitle, verdict } from '../talk/shop-chat.ts';
 import { emoCard } from '../talk/emoticon.ts';
 import { summonCard } from '../talk/summon.ts';
@@ -339,7 +341,7 @@ export function roomPage(id: string): Page {
   const topText = h('button', { class: 'talk-notice__t', type: 'button' }), topNext = h('button', { class: 'talk-notice__n num', type: 'button', 'aria-label': '다음 공지', onclick: () => { pinAt++; paint(); } });
   const topFold = h('button', { class: 'talk-notice__x', type: 'button', onclick: () => { let old: string[] = []; try { old = JSON.parse(localStorage.getItem(FOLDED) ?? '[]') as string[]; } catch { /* 처음 */ } const on = pins.every((x) => old.includes(x)); old = old.filter((x) => !pins.includes(x)); try { localStorage.setItem(FOLDED, JSON.stringify((on ? old : [...pins, ...old]).slice(0, 200))); } catch { toast('이 기기에 저장하지 못했어요.', 'err'); } paint(); } });
   const top = h('div', { class: 'talk-notice', role: 'region', 'aria-label': '공지' }, topText, topNext, topFold); let pins: string[] = [], pinAt = 0;
-   let bar: Bar | null = null;
+   let bar: Bar | null = null, deskRow: DeskBar | null = null;
   let strange: HTMLElement | undefined;
   let first = '', checked = false, newFrom = '', landed = false, lastSeen = '';
   let index = new Map<string, { m: Msg; room: Room }>();
@@ -387,18 +389,19 @@ export function roomPage(id: string): Page {
   };
   const body = talkPage('채팅', (c) => {
     const r = c.rooms.get(id), me = c.session.userId;
-    if (!r || r.invite) return joinBox;
+    if (!r || r.invite) { if (r && isDeskChat(r)) takeDesk(c, supportNow(() => paint())); return joinBox; }
     if (shut(id)) { title.textContent = titleFor(c, r); sub.textContent = ''; return [lockBox(id, paint)]; }
     input.readOnly = noType(id); input.placeholder = tr(noType(id) ? '입력창이 잠겨 있어요. 대화방 정보에서 풀 수 있어요.' : '메시지 입력');
     if (kindOf(r) === 'board') { location.replace(`#/board/${encodeURIComponent(id)}`); return []; } // 알림은 게시판인지 모르고 이 주소로 온다
     const key = draftKeyOf(me, id);
     if (draftKey !== key) { draftKey = key; try { input.value = sessionStorage.getItem(key) ?? ''; } catch { input.value = ''; } updateLengthHint(); }
-    const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', label = isShopChat(r) ? shopTitle(c, r) : titleFor(c, r);
+    const peers = others(r, me), solo = !r.title && peers.length === 1 ? peers[0]! : '', dk = isDeskChat(r), help = dk ? supportNow(() => paint()) : null, label = isShopChat(r) ? shopTitle(c, r) : dk ? deskTitle(r, me) : titleFor(c, r);
     title.textContent = label; film.hidden = !solo; seek.hidden = !!solo; // 1:1 방의 대화 검색은 대화방 정보 안에 있다
     const roomPic = stateOf(r, 'm.room.avatar').url, look = `${label}|${String(roomPic)}|${solo ? r.members[solo]!.avatar ?? '' : ''}`;
     if (pic.dataset.look !== look) { pic.dataset.look = look; set(pic, avatar(label, typeof roomPic === 'string' && roomPic ? roomPic : solo ? r.members[solo]!.avatar : undefined, solo || r.id)); set(who, pic, h('span', { class: 'talk-who__t' }, title, sub)); }
     sub.textContent = tr(solo ? shortId(solo, me) : `${peers.length + 1}명`);
     if (isShopChat(r)) { sub.textContent = shopLine(c, r, () => paint()); sub.dataset.shop = '1'; }
+    if (dk) { sub.textContent = deskLine(r, me, help); sub.dataset.shop = '1'; }
     const flame = streak(r, me);
     title.title = flame?.badge ? tr(`불러온 대화 기준 · 불꽃 ${flame.days}일`) : '';
     if (flame?.badge) title.textContent += ` · ${flame.badge} ${flame.days}일`;
@@ -467,7 +470,7 @@ export function roomPage(id: string): Page {
           said ? h('p', { class: 'talk-tr' }, raw(said)) : null, bot ? answerBox(bot) : null, !mine && !m.deleted && !special && (scamWords(m.body) || moneyCaution(m.body)) ? h('p', { class: 'talk-care' }, '돈이나 인증 번호를 달라는 글이에요. 먼저 전화로 본인인지 확인하세요.', easyOn() ? actBtn('가족에게 물어보기', 'btn--block', async () => { const x = await import('./simple.ts'); if (!x.helpersOf(c).length) { location.hash = '#/simple'; toast('먼저 도와줄 가족을 정해 주세요.'); return; } if (confirm('이 글을 가족에게 보내 물어볼까요?')) { await x.askHelp(c, `이런 글을 받았어요. 사기인지 봐 주세요.\n“${m.body.slice(0, 500)}”`); toast('가족에게 물어봤어요.'); } }) : null) : null, reactionRow(c, room, m, got), ctx)); };
       if (picked || special || ctx || m.poll || isOnce(m)) rows.push(build());
       else keep(m.id, JSON.stringify([m.body, m.deleted, m.image?.mxc, m.file?.mxc, n, got?.map((x) => [x.key, x.count, x.mine]), src && [name(src.sender), src.body], m.replyTo, mine, name(m.sender), r.members[m.sender]?.avatar, role, cont, tail, can, m.id === fresh, m.mentions?.includes(me), room.pinned.includes(m.id), said, bot, group.map((x) => x.id).join()]), build);
-      if (!picked && !m.deleted && !special && msgs[last + 1]?.m.sender !== m.sender) { const ad = lineAdRow(m.id, mine); if (ad) rows.push(ad); } // 한 사람이 이어 보낸 글의 마지막 글 아래 광고줄. 본문에 넣지 않고 보는 기기마다 그린다
+      if (!picked && !m.deleted && !special && !dk && !isShopChat(r) && msgs[last + 1]?.m.sender !== m.sender) { const ad = lineAdRow(m.id, mine); if (ad) rows.push(ad); } // 한 사람이 이어 보낸 글의 마지막 글 아래 광고줄. 본문에 넣지 않고 보는 기기마다 그린다
       } catch (e) { console.error(e); rows.push(h('li', { 'data-id': m.id }, h('p', { class: 'is-gone' }, '내용을 확인할 수 없는 메시지예요.'))); } // 글 하나가 잘못돼도 나머지는 보인다
     }
     const last1 = msgs.at(-1)?.m; if (last1 && last1.id !== newestId) { if (newestId && last1.sender === c.session.userId) stick = true; newestId = last1.id; } // 다른 기기·이모티콘·사진으로 보낸 내 글도 맨 아래로
@@ -496,10 +499,12 @@ export function roomPage(id: string): Page {
     if (picked) return [top, jumpNew, log, down, pickBar];
     if (r.encrypted && !c.crypt) { locked.textContent = tr(c.cryptFail || '비밀 대화를 켜고 있어요.'); return [log, locked]; }
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
+    const quick = () => void import('../talk/quick-reply.ts').then((x) => x.openQuick(c, input), (e: unknown) => toast(message(e), 'err'));
     const sc = isShopChat(r) && peers.length === 1, owner = sc && ownerSide(r, me) && verdict(c, r, () => paint()).v === 'ok';
-    bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined) : null;
+    bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined, quick) : null;
+    if (dk) deskRow = deskBar(c, r, help, deskRow, quick);
     const who1 = strangerOf(c, r); if (who1) strange ??= strangerCard(c, r, who1);
-    return [...(waiting ? [askBar] : []), top, jumpNew, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, ...(who1 ? [strange!] : []), form];
+    return [...(waiting ? [askBar] : []), top, jumpNew, log, down, ...(bar?.el ? [bar.el] : []), ...(dk && deskRow?.el ? [deskRow.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(!dk && adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, ...(who1 ? [strange!] : []), form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, film, phone, seek, info), body.el);
   applyLook(el);
