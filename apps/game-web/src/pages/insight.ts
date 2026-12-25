@@ -48,7 +48,7 @@ function roomBox(c: MatrixClient, r: Room): HTMLElement {
 export function insightPage(k: string, scope: string, tab = ''): Page {
   const title = { ad: '광고 통계', shop: '가게 통계', tshop: '가게 통계', story: '스토리 통계', board: '게시판 통계', room: '대화방 통계', week: '지난주 성적표' }[k] ?? '통계', el = h('div', { class: 'club st-page' });
   const t = { tab: (tab || undefined) as Tab | undefined };
-  if (k === 'week') { el.append(weeklyBox(true)); return { el, title }; }
+  if (k === 'week') { el.append(h('div', { class: 'st-glass' }, weeklyBox(true))); return { el, title }; }
   if (k === 'shop') { el.append(insight(k, '', t)); return { el, title }; }
   if (k === 'ad') {
     const name = h('h2', {}, title); el.append(name, insight(k, scope, t), h('a', { class: 'btn btn--ghost btn--block', href: '#/insight?k=shop&t=ads' }, '광고 모두 보기'));
