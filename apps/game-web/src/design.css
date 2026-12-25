@@ -625,3 +625,4 @@ body:has(> .offline.newver:not([hidden])) .toast { translate: 0 -72px; }
 html.kd input:is([type=checkbox], [type=radio]) { accent-color: var(--ink); }
 html.kd .ai-hero::after { display: none; } /* 달은 운세에만 */
 html.kd .k .main .sheet__head > h2 { flex: none; max-width: 100%; } html.kd .k .main .sheet__head { flex-wrap: wrap; } html.kd .k .main .sheet__head > * { white-space: nowrap; } html.kd .k .main .sheet__head > .muted { white-space: normal; }
+.ad-when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; } .ad-when .inp { width: 100%; } .st-tiles.ad-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; } .ad-sum ~ .btn { margin-bottom: 12px; } .ad-when ~ .btn--block { margin-top: 12px; }

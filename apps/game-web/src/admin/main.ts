@@ -485,13 +485,14 @@ async function auctions(box: HTMLElement) {
 // ───────── 광고 ─────────
 const SLOT: Record<string, string> = { top: '위 배너', bottom: '아래 배너', popup: '공지 팝업' };
 async function ads(box: HTMLElement) {
-  const r = await req('GET', 'ads');
+  const r = await req('GET', 'ads'), caps = r.caps === true; // 새 서버부터: 하루 횟수·전체 노출 제한과 배너마다 센 수(docs/API-AD-BANNERS.md)
   const f = {
     id: inp({ type: 'hidden' }), slot: h('select', { class: 'ad-input' }, ...Object.entries(SLOT).map(([v, t]) => h('option', { value: v }, t))),
     label: inp({ maxlength: 12, placeholder: '예: 광고, 이벤트' }), title: inp({ maxlength: 60 }), body: inp({ maxlength: 160 }),
     href: inp({ placeholder: '#/live 또는 https://...' }), cta: inp({ maxlength: 16, placeholder: '예: 보러 가기' }),
     tone: h('select', { class: 'ad-input' }, ...[['purple', '보라'], ['mint', '민트'], ['ink', '진한 남색']].map(([v, t]) => h('option', { value: v }, t))),
     startsAt: inp({ type: 'datetime-local' }), endsAt: inp({ type: 'datetime-local' }), sort: inp({ type: 'number', value: 0 }),
+    perDay: inp({ type: 'number', min: 1, max: 100, placeholder: '비우면 제한 없음' }), maxShow: inp({ type: 'number', min: 1, max: 100000000, placeholder: '비우면 제한 없음' }),
     active: h('input', { type: 'checkbox', checked: true }),
   };
   const toLocal = (utc: string | null) => { if (!utc) return ''; const d = new Date(utc.replace(' ', 'T') + 'Z'); return new Date(+d + 9 * 3600e3).toISOString().slice(0, 16); };
@@ -499,26 +500,31 @@ async function ads(box: HTMLElement) {
     f.id.value = a?.id ?? ''; f.slot.value = a?.slot ?? 'top'; f.label.value = a?.label ?? ''; f.title.value = a?.title ?? ''; f.body.value = a?.body ?? '';
     f.href.value = a?.href ?? ''; f.cta.value = a?.cta ?? ''; f.tone.value = a?.tone ?? 'purple'; f.startsAt.value = toLocal(a?.starts_at ?? null);
     f.endsAt.value = toLocal(a?.ends_at ?? null); f.sort.value = String(a?.sort_order ?? 0); f.active.checked = a ? Number(a.active) === 1 : true;
+    f.perDay.value = String(a?.per_day ?? ''); f.maxShow.value = String(a?.max_show ?? '');
     save.textContent = a ? '광고 고치기' : '광고 추가';
   };
   const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '광고 추가');
   const reset = h('button', { class: 'ad-btn ad-btn--ghost', type: 'button', onclick: () => fill(null) }, '새로 쓰기');
   act(save, async () => {
     await req('POST', 'ads', { id: f.id.value || undefined, slot: f.slot.value, label: f.label.value, title: f.title.value, body: f.body.value, href: f.href.value, cta: f.cta.value, tone: f.tone.value,
-      startsAt: f.startsAt.value || null, endsAt: f.endsAt.value || null, sort: Number(f.sort.value) || 0, active: f.active.checked });
+      startsAt: f.startsAt.value || null, endsAt: f.endsAt.value || null, sort: Number(f.sort.value) || 0, active: f.active.checked,
+      ...(caps && { perDay: Number(f.perDay.value) || null, maxShow: Number(f.maxShow.value) || null }) });
     toast('저장했어요'); await reload(box, ads);
   });
+  const at = (utc: string | null) => utc ? Date.parse(`${utc.replace(' ', 'T')}Z`) : NaN, now = Date.now();
+  const phase = (a: J) => !Number(a.active) ? '꺼짐' : at(a.ends_at) <= now ? '끝남' : at(a.starts_at) > now ? '예정' : caps && Number(a.max_show) && Number(a.show_n) >= Number(a.max_show) ? '횟수 다 참' : '나가는 중';
   box.append(
     h('p', { class: 'ad-sub' }, '여기에 광고를 하나라도 넣으면 기본 광고(파일) 대신 이 목록이 나가요. 기간은 한국 시간이에요.'),
-    table(['자리', '제목', '링크', '기간', '노출', ''], (r.ads as J[]).map((a) => {
+    table(['자리', '제목', '링크', '기간', '상태', ...(caps ? ['본 수', '누른 수', '누른 비율'] : []), ''], (r.ads as J[]).map((a) => {
       const edit = h('button', { class: 'ad-btn ad-btn--small', type: 'button', onclick: () => { fill(a); f.title.focus(); } }, '고치기');
       const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
       act(del, async () => { if (!confirm(`"${a.title}" 광고를 지울까요?`)) return; await req('POST', `ads/${a.id}/delete`, {}); await reload(box, ads); });
-      return [SLOT[a.slot] ?? a.slot, a.title, a.href ?? '', `${kst(a.starts_at) || '처음부터'} ~ ${kst(a.ends_at) || '계속'}`, Number(a.active) ? '켜짐' : '꺼짐', h('span', { class: 'ad-row' }, edit, del)];
+      return [SLOT[a.slot] ?? a.slot, a.title, a.href ?? '', `${kst(a.starts_at) || '처음부터'} ~ ${kst(a.ends_at) || '계속'}`, phase(a), ...(caps ? [`${Number(a.show_n ?? 0).toLocaleString()}${a.max_show ? ` / ${Number(a.max_show).toLocaleString()}` : ''}`, Number(a.click_n ?? 0).toLocaleString(), Number(a.show_n) >= 30 ? `${Math.round(Number(a.click_n ?? 0) / Number(a.show_n) * 1000) / 10}%` : '-'] : []), h('span', { class: 'ad-row' }, edit, del)];
     }), '등록한 광고가 없어요. 지금은 기본 광고가 나가고 있어요.'),
     h('h3', { class: 'ad-h3' }, '광고 쓰기'),
     h('div', { class: 'ad-grid' }, field('자리', f.slot), field('작은 표시', f.label), field('제목', f.title), field('내용', f.body), field('링크', f.href, '#/로 시작하는 앱 안 주소나 https:// 주소만'),
       field('버튼 글', f.cta), field('색', f.tone), field('시작', f.startsAt), field('끝', f.endsAt), field('순서', f.sort),
+      ...(caps ? [field('한 사람 하루 횟수', f.perDay, '같은 사람에게 하루에 보일 횟수'), field('전체 노출 수', f.maxShow, '이만큼 보이면 저절로 멈춰요. 하루에 한 사람을 한 번으로 세요')] : []),
       h('label', { class: 'ad-check' }, f.active, ' 노출')),
     h('div', { class: 'ad-actions' }, reset, save), f.id);
 }

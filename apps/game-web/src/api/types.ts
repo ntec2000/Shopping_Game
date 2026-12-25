@@ -38,7 +38,7 @@ export interface ExchangeOrder { id: string; itemId: string; status: 'PENDING' |
 /** HELD: 보관(앱 연결 전), ISSUED: 까까바 회원에게 발급됨 */
 export interface Coupon { id: string; title: string; faceValueWon: number; code: string; status: 'HELD' | 'ISSUED'; at: string }
 /** 광고·공지. slot top/bottom=배너, popup=카드 더미 공지. href는 '#/...' 또는 https 주소만. */
-export interface Ad { id: string; slot: 'top' | 'bottom' | 'popup'; title: string; body?: string; href?: string; cta?: string; tone?: 'purple' | 'mint' | 'ink'; label?: string; /** 내 정보에 맞춘 광고일 때 */ why?: string }
+export interface Ad { id: string; slot: 'top' | 'bottom' | 'popup'; title: string; body?: string; href?: string; cta?: string; tone?: 'purple' | 'mint' | 'ink'; label?: string; /** 내 정보에 맞춘 광고일 때 */ why?: string; /** 한 사람에게 하루에 보일 횟수(없으면 제한 없음) */ perDay?: number; /** 서버가 이 배너의 노출·누름을 셀 때만 참 */ track?: boolean }
 /** 실시간 경매 회차 (서버 Live::view 와 같은 모양). ai = AI 참가자 수(실제와 따로 표시) */
 export interface LiveRound {
   id: string; opensAt: string; startsAt: string; endsAt: string; status: 'soon' | 'open' | 'live' | 'ended';
