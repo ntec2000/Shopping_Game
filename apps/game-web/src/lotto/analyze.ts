@@ -9,9 +9,9 @@ const mains = (r: DrawRow) => r.slice(2, 8) as number[];
 const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
 
 /** 생성한 번호 조합의 단순 구성 정보. 당첨 가능성 예측이 아니다. */
-export function lineSummary(nums: readonly number[]): { sum: number; odd: number; even: number } {
-  const odd = nums.filter((n) => n % 2 !== 0).length;
-  return { sum: nums.reduce((total, n) => total + n, 0), odd, even: nums.length - odd };
+export function lineSummary(nums: readonly number[]): { sum: number; odd: number; even: number; low: number; high: number; consecutive: number } {
+  const odd = nums.filter((n) => n % 2 !== 0).length, low = nums.filter((n) => n <= 22).length;
+  return { sum: nums.reduce((total, n) => total + n, 0), odd, even: nums.length - odd, low, high: nums.length - low, consecutive: nums.filter((n) => nums.includes(n + 1)).length };
 }
 
 /** 번호 조합을 복사할 때 누구나 읽기 쉬운 형식으로 만든다. */
@@ -81,6 +81,12 @@ export function historyHits(rows: readonly DrawRow[], line: readonly number[]): 
     if (rank) out.push({ rank, round: r[0] });
   }
   return out.sort((a, b) => a.rank - b.rank || b.round - a.round);
+}
+
+/** 저장한 뒤 처음 열린 추첨. 토요일 판매 마감(20시)을 넘겨 저장했으면 다음 회차와 맞춘다. 아직이면 null */
+export function drawAfter(rows: readonly DrawRow[], savedAt: string): DrawRow | null {
+  const t = Date.parse(savedAt);
+  return rows.reduce<DrawRow | null>((m, r) => (Date.parse(`${r[1]}T20:00:00+09:00`) > t && (!m || r[0] < m[0]) ? r : m), null);
 }
 
 /** 연속 번호가 limit쌍보다 많은지 */

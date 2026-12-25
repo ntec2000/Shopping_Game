@@ -89,7 +89,7 @@ export function reasons(m: Model, line: readonly number[]): string[] {
 }
 
 /** 추천 k줄. fixed는 꼭 넣고 excluded는 뺀다. 서로 3개 넘게 겹치지 않게 고른다 */
-export function recommend(m: Model, k: number, style: Style = 'balance', opt: { fixed?: number[]; excluded?: number[]; tries?: number } = {}, rng: Rng = secureInt): Pick[] {
+export function recommend(m: Model, k: number, style: Style = 'balance', opt: { fixed?: number[]; excluded?: number[]; tries?: number; overlap?: number } = {}, rng: Rng = secureInt): Pick[] {
   const fixed = [...new Set(opt.fixed ?? [])].slice(0, PICK - 1), ex = new Set(opt.excluded ?? []);
   const pool = Array.from({ length: MAX }, (_, i) => i + 1).filter((n) => !ex.has(n) && !fixed.includes(n));
   if (pool.length < PICK - fixed.length) throw new Error('제외한 번호가 너무 많아요');
@@ -104,7 +104,7 @@ export function recommend(m: Model, k: number, style: Style = 'balance', opt: { 
   const out: Pick[] = [];
   for (const c of cand) {
     if (out.length >= k) break;
-    if (out.some((o) => o.nums.filter((n) => c.nums.includes(n)).length > Math.max(3, fixed.length))) continue;
+    if (out.some((o) => o.nums.filter((n) => c.nums.includes(n)).length > (opt.overlap === undefined ? Math.max(3, fixed.length) : opt.overlap + fixed.length))) continue;
     out.push({ nums: c.nums, fit: fitOf(m, patternScore(m, c.nums)), reasons: reasons(m, c.nums) });
   }
   for (const c of cand) { if (out.length >= k) break; if (!out.some((o) => o.nums.join() === c.nums.join())) out.push({ nums: c.nums, fit: fitOf(m, patternScore(m, c.nums)), reasons: reasons(m, c.nums) }); }
