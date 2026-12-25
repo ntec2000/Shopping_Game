@@ -42,7 +42,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export type Colors = [bg: string, ac: string, card?: string, ink?: string, wash?: string, soft?: string, mid?: string, box?: string, c5?: string, c6?: string];
 /** 저장한 색. 고른 적이 없으면 바탕이 빈 글 */
 export const readTheme = (): Colors => { try { const v = JSON.parse(localStorage.getItem('kkb-theme') ?? 'null') as unknown; if (Array.isArray(v) && HEX.test(String(v[0])) && HEX.test(String(v[1]))) return v.slice(0, 10).map((x) => (HEX.test(String(x)) ? String(x) : '')) as Colors; } catch { /* 기본 */ } return ['', '']; };
-export function useTheme() { const el = document.documentElement; paintTheme(el, ...readTheme()); const [sh, dp] = readSkin(); paintSkin(el, sh, dp); try { if (el.style.cssText) localStorage.setItem('kkb-css', el.style.cssText); else localStorage.removeItem('kkb-css'); } catch { /* 다음에 열 때 잠깐 기본색이 보인다 */ } } // main.ts가 앱을 열자마자 이 글을 그대로 칠한다
+export function useTheme() { const el = document.documentElement; paintTheme(el, ...readTheme()); const [sh, dp] = readSkin(); paintSkin(el, sh, dp); document.querySelector('meta[name=theme-color]')?.setAttribute('content', el.style.getPropertyValue('--bg') || '#ffffff'); try { if (el.style.cssText) localStorage.setItem('kkb-css', el.style.cssText); else localStorage.removeItem('kkb-css'); } catch { /* 다음에 열 때 잠깐 기본색이 보인다 */ } } // main.ts가 앱을 열자마자 이 글을 그대로 칠한다
 /**
  * 스킨: 색 말고 모양(모서리 둥글기)과 깊이감(그림자). daisyUI 테마의 색과 모양을 한 묶음으로 두는 방식만 빌렸다(코드·값은 옮기지 않음).
  * 정해진 목록에서만 고른다. 기본(round, basic)은 아무것도 칠하지 않는다

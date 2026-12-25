@@ -110,3 +110,6 @@ html.kd .ib-list { gap: 0; margin: 0; } html.kd .ib-list a { min-height: 52px; p
 html.kd .k .main :is(.k-gamehero, .k-card, .k-grid, .k-reps a, .d-kpi) { box-shadow: var(--shadow-1); }
 html.kd .k .main .wgt:not(.wgt-weather, .wgt-memo) { box-shadow: var(--shadow-1); }
 html.kd .k .main :is(.qz__ic, .pw, .pw__disc, .wheel) { filter: none; }
+
+/* 입력칸 글자는 16px 이상: 더 작으면 아이폰이 누를 때 화면을 확대한다. 따로 정하지 않은 칸의 바닥값(가장 약한 규칙) */
+input, textarea, select { font-size: max(1em, 16px); }

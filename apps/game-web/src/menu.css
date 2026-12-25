@@ -93,7 +93,7 @@
 .mn-tile__ic { position: relative; width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; background: var(--surface-2); }
 .mn-tile__n { font-size: .8125rem; font-weight: 600; line-height: 1.3; word-break: keep-all; }
 .mn-tile__p { font-size: .8125rem; color: var(--ink-3); }
-.mn-badge { position: absolute; top: -6px; right: -10px; font-style: normal; font-size: .5625rem; font-weight: 600; padding: 1px 5px; border-radius: 6px; background: var(--deep); color: #fff; }
+.mn-badge { position: absolute; top: -6px; right: -10px; font-style: normal; font-size: .6875rem; font-weight: 600; padding: 1px 5px; border-radius: 6px; background: var(--deep); color: #fff; }
 .mn-badge--live { background: var(--deep); }
 .mn-badge--hot { background: var(--lime); color: var(--on-lime); }
 .mn .adfeed { margin: 6px 0 10px; }
@@ -107,7 +107,7 @@
 /* 언어 고르기 */
 .topbar { grid-template-columns: var(--tap) minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; } /* 단추 수가 바뀌어도 한 줄 */
 .lang-btn { position: relative; }
-.lang-btn__c { position: absolute; right: 3px; bottom: 4px; padding: 0 3px; border-radius: 4px; background: var(--ink); color: var(--bg); font-size: .5625rem; font-weight: 600; line-height: 1.4; }
+.lang-btn__c { position: absolute; right: 3px; bottom: 4px; padding: 0 3px; border-radius: 4px; background: var(--ink); color: var(--bg); font-size: .6875rem; font-weight: 600; line-height: 1.4; }
 @media (max-width: 379px) { .topbar .sound-btn { display: none; } }
 @media (min-width: 380px) { .mn-sound { display: none; } } /* 좁은 화면은 전체 메뉴에서 끄고 켠다 */
 .lang-sheet { display: grid; gap: 10px; margin: 0; padding: 20px; text-align: left; }
