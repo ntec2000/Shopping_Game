@@ -64,9 +64,9 @@ let talkBar: HTMLElement | undefined, talkTick: { refresh(): Promise<void> } | u
 addEventListener('kkb-ticker', () => { void shopTick.refresh(); void talkTick?.refresh(); });
 export function talkLiveBar(): HTMLElement {
   if (talkBar) return talkBar;
-  talkBar = h('div', { class: 'xbar__tick-host' });
+  const bar = talkBar = h('div', { class: 'xbar__tick-host', 'data-wait': '1' }); // 소식을 받는 동안 자리를 비워 둔다. 늦게 끼어들면 본문이 아래로 밀린다
   talkTick = mountTicker(talkBar, { label: '소식', load: async () => {
-    const [notice, f] = await Promise.all([notices(), liveFeed()]);
+    const [notice, f] = await Promise.all([notices(), liveFeed()]).finally(() => delete bar.dataset.wait);
     return { on: true, speed: 'normal', items: talkOnly() ? notice : talkLiveItems(notice, f, tickOff()) };
   } });
   return talkBar;
