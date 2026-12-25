@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeNotices, bookState, datesState, readQuestions, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
+import { activeNotices, bookState, datesState, readQuestions, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, applyState, asked, onlyAsked, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
 import { bumpedAt, findListings, newListing, tradeScores } from '../src/talk/app/market.ts';
 import { moneyCaution } from '../src/talk/app/safety.ts';
 import type { TEvent } from '../src/talk/kit/event.ts';
@@ -108,4 +108,29 @@ test('모임 찾기 소개에는 주제, 동네, 나이, 소개만 나오고 모
   const { listText, readClub } = await import('../src/talk/app/club3.ts');
   const i = readClub({ topic: '운동', area: '역삼동', ageMin: 19, intro: '아침 달리기', spots: ['우리 집 앞'], welcome: '비밀 인사' });
   assert.equal(listText(i), '운동, 역삼동, 19세 이상\n아침 달리기'); assert.equal(listText(readClub({})), '');
+});
+
+const Q = [{ q: '또 올 건가요?', options: ['네', '아니요'] }, { q: '아쉬운 점', options: ['맛', '값'], kind: 'multi' as const, when: { q: 0, is: ['아니요'] } }, { q: '얼마면 좋을까요?', options: [], when: { q: 1, is: ['값'] } }];
+test('조건 질문: 앞의 답에 맞을 때만 묻고, 앞의 답이 바뀌면 뒤의 답을 비운다', () => {
+  const s = tool({ t: 'survey', questions: Q, until: 0 }); assert.deepEqual(s.questions.map((q) => q.when), [undefined, { q: 0, is: ['아니요'] }, { q: 1, is: ['값'] }]);
+  assert.deepEqual([asked(Q, ['', '', '']), asked(Q, ['아니요', '맛 / 값', '']), asked(Q, ['네', '값', ''])], [[true, false, false], [true, true, true], [true, false, false]]);
+  assert.deepEqual(onlyAsked(Q, ['네', '값', '천 원']), ['네', '', '']);
+  const r = surveyState([ev('@a', { answers: ['아니요', '값', '천 원'] }), ev('@b', { answers: ['네', '값', '공짜'] })], '$p', s, '@a', T0);
+  assert.deepEqual([r.rows[1]!.n, r.rows[1]!.counts.map((x) => x.n), r.rows[2]!.texts, r.rows[1]!.when], [1, [0, 1], ['천 원'], { q: 0, is: ['아니요'] }], '묻지 않은 질문의 답은 세지 않는다');
+  for (const when of [{ q: 1, is: ['맛'] }, { q: 5, is: ['네'] }, { q: -1, is: ['네'] }, { q: 0, is: ['없는 보기'] }, { q: '0', is: ['네'] }, 'x', null]) assert.equal(readQuestions([Q[0], { q: 'a', options: ['맛', '값'], when }])![1]!.when, undefined, JSON.stringify(when));
+});
+test('신청서: 확정은 글쓴이만, 정원까지만, 고치면 다시 확인', () => {
+  const t = tool({ t: 'apply', questions: Q, cap: 1, until: T0 + DAY }), at = (l: TEvent[], me = '@a') => applyState(l, '$p', '@host', t, me, T0);
+  const list = [ev('@a', { answers: ['네', '값', 'x'] }), ev('@b', { answers: ['아니요', '맛', ''] }), ev('@b', { pick: { user: '@b', ok: 'yes' } }), ev('@host', { pick: { user: '@a', ok: 'yes' } }), ev('@host', { pick: { user: '@b', ok: 'yes' } })];
+  let s = at(list); assert.deepEqual([s.rows.map((x) => [x.user, x.ok]), s.mine!.said, s.yes, s.full], [[['@a', 'yes'], ['@b', '']], ['네', '', ''], 1, true]);
+  s = at([...list, ev('@a', { answers: ['아니요', '맛', ''] })]); assert.deepEqual(s.rows.map((x) => [x.user, x.ok]), [['@b', ''], ['@a', '']]);
+  s = at([...list, ev('@a', { cancel: true }), ev('@host', { pick: { user: '@b', ok: 'yes' } }, T0 + 2 * DAY), ev('@c', { answers: ['네', '', ''] }, T0 + 2 * DAY)]); assert.deepEqual([s.rows.map((x) => [x.user, x.ok]), s.mine], [[['@b', 'yes']], null], '마감 뒤 확정은 되고 신청은 안 된다');
+  assert.equal(at([ev('@a', { answers: 'x' }), ev('@host', { pick: { user: '@z', ok: 'yes' } }), ev('@host', { pick: 'x' })]).rows.length, 0);
+  assert.throws(() => tool({ t: 'apply', questions: Q, cap: 501, until: 0 }), /정원/); assert.throws(() => tool({ t: 'apply', questions: [{ q: '연락처를 남겨 주세요', options: [] }], cap: 0, until: 0 }), /개인정보/);
+});
+test('앱 안 설문 카드: 정한 화면에서만, 저장소를 못 읽으면 보이지 않는다', async () => {
+  const { readSeen, spotOf } = await import('../src/ui/survey-seen.ts');
+  assert.deepEqual(['', '#/', '#/mall?x=1', '#/play', '#/talk', '#/mall/cart'].map(spotOf), ['home', 'home', 'mall', 'game', null, null]);
+  assert.deepEqual([readSeen(() => null), readSeen(() => '{"day":"2026-12-25","ids":["a",1]}'), readSeen(() => 'null')], [{ day: '', ids: [] }, { day: '2026-12-25', ids: ['a'] }, { day: '', ids: [] }]);
+  assert.equal(readSeen(() => { throw new Error('막힘'); }), null); assert.equal(readSeen(() => '{'), null);
 });
