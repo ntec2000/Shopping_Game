@@ -40,6 +40,7 @@ final class Mall
             $filter .= " AND JSON_UNQUOTE(JSON_EXTRACT(i.data, '$field')) = ?";
         }
         if ($args) MallRules::path($args);
+        if (!$this->goodsOn()) $filter .= " AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(i.data, '$.category')), '') <> '" . MallRules::GOODS . "'";
         $sort = $query['sort'] ?? 'new';
         $stars = $query['minStars'] ?? '0';
         if (!in_array($sort,['new','sold'],true) || !is_numeric($stars) || $stars<0 || $stars>5)
@@ -214,7 +215,7 @@ final class Mall
         $s = self::data($shop); $now = $this->db->nowMs(); $lines = []; $total = 0; $prep = 0;
         foreach ($want as $id => $keys) {
             $row = $this->db->one("SELECT * FROM kg_mall_items WHERE id = ? AND shop_id = ? AND status = 'open' FOR UPDATE", [(string) $id, $sid]) ?? throw ApiError::conflict('SOLD_OUT', '팔지 않게 된 상품이 있어요. 장바구니를 확인해 주세요.');
-            $p = self::data($row); $n = 0; $prep = max($prep, $p['prep']);
+            $p = self::data($row); $this->goodsOpen($p); $n = 0; $prep = max($prep, $p['prep']);
             foreach ($keys as $key => $qty) {
                 $key = (string) $key; $at = $place !== null && !empty($p['places']) ? $place : null; $add = self::take($p, $key, $qty, $at, $ps) ?? throw ApiError::conflict('SOLD_OUT', '재고가 모자란 상품이 있어요.');
                 $unit = MallRules::price($p, $add, $now, $this->cfg->get('features.bulkprice') ? $qty : 1); $n += $qty; $total += $unit * $qty;
@@ -271,11 +272,20 @@ final class Mall
 
     public function myOrders(string $uid): array
     {
-        return array_map(self::orderView(...), $this->db->all('SELECT o.*, m.matrix_user_id AS counterpart
+        return array_map(fn ($o) => self::giftHide(self::orderView($o)), $this->db->all('SELECT o.*, m.matrix_user_id AS counterpart
             FROM kg_mall_orders o
             LEFT JOIN kg_mall_shops s ON s.id = o.shop_id
             LEFT JOIN kg_matrix_accounts m ON m.user_id = s.owner_id
             WHERE o.user_id = ? ORDER BY o.created_at DESC LIMIT 50', [$uid]));
+    }
+    /** 선물로 받은 주문은 받는 사람에게 값을 보이지 않는다 */
+    private static function giftHide(array $v): array
+    {
+        if (empty($v['gift'])) return $v;
+        foreach ($v['lines'] as &$l) $l['unit'] = $l['sum'] = 0;
+        unset($l); $v['total'] = 0;
+        if ($v['shipping']) $v['shipping'] = ['base' => 0, 'surcharge' => 0, 'total' => 0] + $v['shipping'];
+        return $v;
     }
     public function has(string $orderId): bool { return (bool) $this->db->one('SELECT 1 FROM kg_mall_orders WHERE id = ?', [$orderId]); }
 
@@ -283,13 +293,13 @@ final class Mall
     public function move(string $uid, string $id, string $action, array $body = []): array
     {
         $o = $this->db->one('SELECT o.user_id, o.shop_id, s.owner_id FROM kg_mall_orders o LEFT JOIN kg_mall_shops s ON s.id = o.shop_id WHERE o.id = ?', [$id]);
-        $by = !$o ? null : ($o['owner_id'] === $uid ? 'shop' : ($o['user_id'] === $uid && in_array($action, ['cancel','receive','return','exchange'], true) ? 'user' : null));
+        $by = !$o ? null : ($o['owner_id'] === $uid ? 'shop' : ($o['user_id'] === $uid && in_array($action, ['cancel','receive','wait','return','exchange'], true) ? 'user' : null));
         $staff = null; // 가게 직원은 접수·준비·건넴·안 옴·발송만, 한 일은 기록에 남는다
         if ($by === null && $o && in_array($action, MallStaff::ACTIONS, true) && ($ms = new MallStaff($this->db, $this->cfg))->is($uid, $o['shop_id'])) { $by = 'shop'; $staff = $ms; }
         if ($by === null) throw ApiError::notFound('없는 주문이에요');
         $view = self::orderView(self::step($this->db, $id, $o['shop_id'], $action, $by, false, $body));
         $staff?->log($uid, $o['shop_id'], $id, $action);
-        return $view;
+        return $by === 'user' ? self::giftHide($view) : $view;
     }
 
     /* ── 가게 주인 ── */
@@ -299,10 +309,11 @@ final class Mall
         $this->talkId($uid); $shop = $this->own($uid);
         $features = ['can' => ['personal', 'shipping']];
         if (!$shop) return $features + ['shop' => null, 'products' => [], 'orders' => [], 'asks' => []];
-        return $features + ['shop' => self::shopView($shop) + ['note' => $shop['note']], 'products' => array_map(self::itemView(...), $this->db->all(self::ITEM . ' WHERE i.shop_id = ? ORDER BY i.created_at DESC', [$shop['id']])),
-            'orders' => array_map(self::orderView(...), $this->db->all('SELECT o.*, m.matrix_user_id AS counterpart
+        return $features + ['shop' => self::shopView($shop) + ['note' => $shop['note']], 'products' => array_map(function ($r) { $v = self::itemView($r); return $v + ($v['status'] === 'hidden' && $v['category'] === MallRules::GOODS && ReportSanctions::goodsHeld($this->db, $v['id']) ? ['held' => true] : []); }, $this->db->all(self::ITEM . ' WHERE i.shop_id = ? ORDER BY i.created_at DESC', [$shop['id']])),
+            'orders' => array_map(fn ($o) => self::orderView($o) + ($o['payer'] ? ['payer' => $o['payer']] : []), $this->db->all('SELECT o.*, m.matrix_user_id AS counterpart, y.matrix_user_id AS payer
                 FROM kg_mall_orders o
                 LEFT JOIN kg_matrix_accounts m ON m.user_id = o.user_id
+                LEFT JOIN kg_mall_gifts g ON g.id = o.gift_id LEFT JOIN kg_matrix_accounts y ON y.user_id = g.sender
                 WHERE o.shop_id = ? ORDER BY o.created_at DESC LIMIT 200', [$shop['id']])),
             'asks' => $this->asks('i.shop_id = ?', $shop['id'], $uid, true)];
     }
@@ -348,8 +359,9 @@ final class Mall
         // 스위치가 꺼진 기능의 칸은 받지 않는다(많이 살 때 할인, 장소별 재고)
         if (!$this->cfg->get('features.bulkprice')) unset($b['bulk']);
         if (!$this->cfg->get('features.placestock')) unset($b['places'], $b['hold']);
+        if (!$this->cfg->get('features.giftshop')) unset($b['gift']);
         $p = MallRules::product($b); $page = (new RichContent($this->db))->pageNames(MallRules::page($b['page'] ?? [])); $status = in_array($b['status'] ?? null, ['open', 'hidden'], true) ? $b['status'] : 'draft';
-        if ($status === 'open') MallRules::checkOpen($p, $page);
+        if ($status === 'open') { $this->goodsOpen($p); MallRules::checkOpen($p, $page); }
         $save = function () use ($uid, $b, $p, $page, $status) {
             $shop = $this->own($uid, true) ?? throw ApiError::conflict('NO_SHOP', '가게를 먼저 만들어 주세요.'); $id = $b['id'] ?? '';
             if ($id === '') {
@@ -361,6 +373,7 @@ final class Mall
                 if (!$old) throw ApiError::notFound('없는 상품이에요');
                 // 고치는 사이 주문이나 취소가 있었으면 화면의 재고가 옛 값이다. 덮어쓰면 없는 물건을 판다
                 if ((int) $old['sold'] !== ($b['sold'] ?? null)) throw ApiError::conflict('STOCK_CHANGED', '그사이 주문이 들어와 재고가 바뀌었어요. 화면을 다시 열고 고쳐 주세요.');
+                if ($status === 'open') $this->notHeld($id);
                 if ($old['page']!==self::json($page)) $this->snapshotPage($id,$old['page']);
                 $this->db->run('UPDATE kg_mall_items SET status = ?, data = ?, page = ?, draft_page = IF(draft_page = ?, NULL, draft_page) WHERE id = ?', [$status, self::json($p), self::json($page), self::json($page), $id]);
             }
@@ -407,6 +420,7 @@ final class Mall
         $this->talkId($uid);
         return $this->db->tx(function () use ($uid, $id) {
             $shop = $this->own($uid, true);
+            if ($shop) $this->notHeld($id);
             if (!$shop || $this->db->run('DELETE FROM kg_mall_items WHERE id = ? AND shop_id = ?', [$id, $shop['id']])->rowCount() === 0) throw ApiError::notFound('없는 상품이에요');
             return ['ok' => true];
         });
@@ -509,7 +523,7 @@ final class Mall
         $rows = $this->db->all("SELECT DISTINCT i.suggest_name AS label
             FROM kg_mall_items i JOIN kg_mall_shops s ON s.id=i.shop_id
             WHERE s.status='APPROVED' AND i.status='open'
-            AND i.suggest_name LIKE ? ESCAPE '!' AND LOCATE(LOWER(?),LOWER(i.suggest_name))=1
+            " . ($this->goodsOn() ? '' : "AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(i.data, '$.category')), '') <> '" . MallRules::GOODS . "' ") . "AND i.suggest_name LIKE ? ESCAPE '!' AND LOCATE(LOWER(?),LOWER(i.suggest_name))=1
             ORDER BY label LIMIT 10",[$prefix,$q]);
         return ['rows'=>array_column($rows,'label')];
     }
@@ -520,7 +534,7 @@ final class Mall
         if (!$this->cfg->get('features.partnercoupon')) return false;
         $p = $this->db->one("SELECT data FROM kg_mall_shops WHERE id = ? AND status = 'APPROVED'", [$c['partner'] ?? '']);
         if (!$p || !in_array($sid, self::data($p)['partners'] ?? [], true)) return false;
-        return (bool) $this->db->one("SELECT 1 FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') LIMIT 1", [$uid, $c['partner']]);
+        return (bool) $this->db->one("SELECT 1 FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND gift_id IS NULL AND status IN ('picked','delivered') LIMIT 1", [$uid, $c['partner']]);
     }
 
     /** 단골·생일·월정액 회원 할인권의 조건. 다른 종류는 늘 참 */
@@ -538,7 +552,7 @@ final class Mall
             $month = fn (string $d) => (int) substr($d, 0, 4) * 12 + (int) substr($d, 5, 2);
             return $month($today) - $month(Db::kstDay((int) $p['bday_set_ms'])) > 1;
         }
-        return (int) $this->db->one("SELECT COUNT(*) n FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') AND created_at >= ?", [$uid, $sid, Db::msToDt($this->db->nowMs() - 90 * 86_400_000)])['n'] >= $c['visits'];
+        return (int) $this->db->one("SELECT COUNT(*) n FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND gift_id IS NULL AND status IN ('picked','delivered') AND created_at >= ?", [$uid, $sid, Db::msToDt($this->db->nowMs() - 90 * 86_400_000)])['n'] >= $c['visits'];
     }
 
     /** 조건에 맞는 단골·생일·회원 할인권을 할인권함에 넣고, 이번에 새로 넣은 것을 알려 준다. 가게에는 누가 받았는지 알리지 않는다 */
@@ -549,7 +563,7 @@ final class Mall
             $s = self::data($r);
             foreach ($s['coupons'] as $c) {
                 if (!in_array($c['kind'] ?? '', ['again', 'birthday', 'member'], true) || $c['until'] <= $now || !$this->entitled($uid, $c, $r['id'])) continue;
-                if ($c['kind'] === 'birthday' && !$this->db->one("SELECT 1 FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND status IN ('picked','delivered') LIMIT 1", [$uid, $r['id']])) continue; // 가 본 적 있는 가게 것만 저절로 넣는다
+                if ($c['kind'] === 'birthday' && !$this->db->one("SELECT 1 FROM kg_mall_orders WHERE user_id = ? AND shop_id = ? AND gift_id IS NULL AND status IN ('picked','delivered') LIMIT 1", [$uid, $r['id']])) continue; // 가 본 적 있는 가게 것만 저절로 넣는다
                 if ($this->db->run('INSERT IGNORE INTO kg_mall_claims (coupon_id, user_id) VALUES (?, ?)', [$c['id'], $uid])->rowCount()) $new[] = ['id' => $c['id'], 'kind' => $c['kind'], 'title' => $c['title'], 'shopId' => $r['id'], 'shopName' => $s['name'], 'until' => $c['until']];
             }
         }
@@ -563,7 +577,7 @@ final class Mall
             throw ApiError::badRequest('BAD_SHOP','가게를 골라 주세요');
         $row = $this->db->one("SELECT COUNT(*) n,
             COALESCE(SUM(IF(status IN ('picked','delivered'),total,0)),0) spent
-            FROM kg_mall_orders WHERE user_id=? AND shop_id=? AND status NOT IN ('canceled','returned','noshow')",[$uid,$shop]);
+            FROM kg_mall_orders WHERE user_id=? AND shop_id=? AND gift_id IS NULL AND status NOT IN ('canceled','returned','noshow')",[$uid,$shop]);
         return ['first'=>(int)$row['n']===0,'spent'=>(int)$row['spent']];
     }
 
@@ -669,7 +683,7 @@ final class Mall
             throw ApiError::badRequest('BAD_LINES', '상품과 수량, 금액을 확인해 주세요.');
         }
         $bad = ApiError::conflict('PARTIAL_UNAVAILABLE', '부분 취소 조건과 남은 주문 금액을 확인해 주세요.');
-        if (!isset($o['pricing_json']) || !in_array($o['status'], ['placed','accepted'], true)) throw $bad;
+        if (!isset($o['pricing_json']) || isset($o['gift_id']) || !in_array($o['status'], ['placed','accepted'], true)) throw $bad; // 선물은 통째로만 취소한다
         $lines = json_decode($o['lines_json'], true, 16, JSON_THROW_ON_ERROR);
         $index = null;
         foreach ($lines as $i => $line) {
@@ -878,8 +892,15 @@ final class Mall
         $row = $this->db->one(self::ITEM . ' WHERE i.id = ?', [$id]);
         $shop = $row ? $this->db->one('SELECT * FROM kg_mall_shops WHERE id = ?', [$row['shop_id']]) : null;
         if (!$shop || ($shop['owner_id'] !== $uid && ($row['status'] !== 'open' || $shop['status'] !== 'APPROVED'))) throw ApiError::notFound('없는 상품이에요');
+        if ($shop['owner_id'] !== $uid && !$this->goodsOn() && (self::data($row)['category'] ?? '') === MallRules::GOODS) throw ApiError::notFound('없는 상품이에요');
         return [$row, $shop];
     }
+
+    private function goodsOn(): bool { return (bool) $this->cfg->get('features.goodsshop'); }
+    /** 스위치가 꺼져 있으면 굿즈는 팔 수 없다(임시 저장과 숨기기는 된다) */
+    private function goodsOpen(array $p): void { if (($p['category'] ?? '') === MallRules::GOODS && !$this->goodsOn()) throw ApiError::conflict('GOODS_OFF', '굿즈 샵은 아직 열리지 않았어요.'); }
+    /** 신고로 막힌 상품은 관리자가 확인하기 전에는 다시 팔거나 지울 수 없다 */
+    private function notHeld(string $id): void { if (ReportSanctions::goodsHeld($this->db, $id)) throw ApiError::conflict('GOODS_HELD', '신고가 들어와 확인하고 있는 상품이에요. 고객센터로 문의해 주세요.'); }
 
     /** 비밀 문의는 쓴 사람과 가게 주인에게만 글을 준다 */
     private function asks(string $where, string $arg, string $uid, bool $owner): array
@@ -895,6 +916,18 @@ final class Mall
     {
         $o = $this->db->one("SELECT o.id, o.lines_json FROM kg_mall_orders o LEFT JOIN kg_mall_reviews r ON r.order_id = o.id AND r.item_id = ? WHERE o.user_id = ? AND o.status IN ('picked','delivered') AND o.lines_json LIKE ? AND r.order_id IS NULL ORDER BY o.created_at DESC LIMIT 1", [$item, $uid, '%"itemId":"' . $item . '"%']);
         return $o ? [$o['id'], self::find(json_decode($o['lines_json'], true), $item, 'itemId')['key'] ?? ''] : null;
+    }
+
+    /** 새벽 작업: 기한이 지나도 손님이 누르지 않은 택배를 받은 것으로 바꾼다. 기한(autoAt)이 적히지 않은 옛 주문은 두고 본다 @return int 바꾼 수 */
+    public static function autoReceive(Db $db, float $until = INF): int
+    {
+        $n = 0;
+        foreach ($db->all("SELECT id, shop_id FROM kg_mall_orders WHERE status = 'shipped' AND CAST(JSON_VALUE(shipping_json, '$.autoAt') AS UNSIGNED) BETWEEN 1 AND ? ORDER BY created_at LIMIT 2000", [$db->nowMs()]) as $o) {
+            if (microtime(true) >= $until) break;
+            try { $db->tx(fn () => self::step($db, $o['id'], $o['shop_id'], 'receive', 'system')); $n++; }
+            catch (ApiError) {} // 그 사이 손님이 눌렀거나 기한을 미뤘다
+        }
+        return $n;
     }
 
     /** 상태 바꾸기: 가게 행 → 주문 행 순서로 잠근다. 취소하면 재고와 할인권을 되돌린다. force: 탈퇴할 때는 준비된 주문도 취소 */
@@ -929,7 +962,7 @@ final class Mall
     /** 재고를 뺀다 (음수면 돌려놓는다). 없는 옵션이거나 모자라면 null, 되면 옵션 추가 금액 */
     /** $place: 그 장소에서만 빼거나(주문) 그 장소로 돌려놓는다(취소). 없으면 앞 장소부터 빼고 첫 장소로 돌려놓는다 */
     /** $hold: 묶어 둔 수를 빼고 볼지(장소별 재고 스위치). 장소별 수는 스위치와 상관없이 늘 함께 빼고 더해 재고와 어긋나지 않는다 */
-    private static function take(array &$p, string $key, int $qty, ?string $place = null, bool $hold = true): ?int
+    public static function take(array &$p, string $key, int $qty, ?string $place = null, bool $hold = true): ?int
     {
         if (!$p['variants']) {
             if ($key !== '' || $p['stock'] - ($qty > 0 && $hold ? (int) ($p['hold'] ?? 0) : 0) < $qty) return null;
@@ -997,7 +1030,7 @@ final class Mall
     {
         $contact = isset($o['shipping_json'], $o['counterpart']) && $o['counterpart'] !== '' && $o['status'] !== 'canceled'
             ? ['talk' => $o['counterpart']] : [];
-        return $contact + ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
+        return $contact + (isset($o['gift_id']) ? ['gift' => true] : []) + ['log'=>json_decode($o['log_json'], true), 'id' => $o['id'], 'shopId' => $o['shop_id'], 'storeId' => '', 'storeName' => $o['shop_name'], 'lines' => json_decode($o['lines_json'], true), 'total' => (int) $o['total'], 'off' => (int) $o['off'],
             'shipping' => isset($o['shipping_json']) ? json_decode($o['shipping_json'], true) : null,
             'table'=>isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['table'] ?? null) : null, 'place'=>isset($o['pricing_json']) ? (json_decode((string) $o['pricing_json'], true)['place'] ?? null) : null, 'payState'=>$o['pay_state']??null, 'pickupAt' => $o['pickup_at'] === null ? null : Db::iso(Db::dtToMs($o['pickup_at'])), 'pickupCode' => $o['pickup_code'], 'status' => $o['status'], 'createdAt' => Db::iso(Db::dtToMs($o['created_at'])), 'memo' => $o['memo']];
     }

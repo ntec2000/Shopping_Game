@@ -30,7 +30,7 @@
 **돌려주기(환불) 규칙** (12-24)
 - 장부를 먼저 반영하고 번호(`id-r`+회원·요청 키 해시)를 저장한 뒤, 거래 밖에서 그 번호로 결제사에 부탁해요. 같은 결제는 한 번에 한 요청만 불러요.
 - 결제사가 분명히 거절하고 조회도 '없음'일 때만 장부를 되돌려요. 시간 초과·오류 뒤의 '없음'은 열어 두고, 새벽·5분 작업(sweep)이 같은 번호로 다시 물어요.
-- 끝나지 않은 돌려주기는 기한 없이 `GET /v1/mall/review/payments/problems`의 `refundAsking`에 보여요. 총관리자는 결제사 화면을 확인한 뒤 `POST /v1/mall/review/payments/{id}/refund-resolve` `{"result":"done"|"none","reason":"..."}`로 닫아요(이유·누가 했는지 남음).
+- 끝나지 않은 돌려주기는 기한 없이 `GET /v1/mall/review/payments/problems`의 `refundAsking`에 보여요. 총관리자는 결제사 화면을 확인한 뒤 `POST /v1/mall/review/payments/{id}/refund-resolve` `{"result":"done"|"none","reason":"..."}`로 닫아요(이유·누가 했는지 남음). `done`인데 결제사 조회가 '돌려줌'이 아니면 409 `PG_NONE`(기록 없음)·`PG_UNKNOWN`(답 없음)이고, 다시 확인한 뒤 `"sure":true`를 넣어 보내면 닫혀요. 같은 회원의 이용권 결제가 `checking`이면 이용권 환불은 409 `PAY_CHECKING`으로 미뤄요.
 - 이용권 환불을 확인하는 동안에는 그 회원의 새 이용권 결제를 409 `REFUND_PENDING`으로 막아요.
 
 **결제사에 물을 것** (계약 전)

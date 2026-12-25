@@ -16,20 +16,21 @@ final class Withdraw
 {
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
-        'kg_rich_posts'=>'user_id', 'kg_shop_docs'=>'owner_id',
+        'kg_board_plays'=>'user_id', 'kg_rich_posts'=>'user_id', 'kg_shop_docs'=>'owner_id',
         'kg_member_notes'=>'user_id',
         'kg_deal_joins'=>'uid',
         'kg_people'=>'uid', 'kg_stat_prefs'=>'uid', 'kg_stat_rooms'=>'owner_id', 'kg_member_perks'=>'uid',
         'kg_ad_views'=>'uid','kg_members'=>'uid',
         'kg_goal_members' => 'user_id', 'kg_goal_claims' => 'user_id', 'kg_goal_clips' => 'user_id',
+        'kg_hwatu' => 'user_id',
         'kg_auction2_awards' => 'user_id',
         'kg_bonus_redeems' => 'user_id', 'kg_coupon_exchange_orders' => 'user_id', 'kg_coupon_holds' => 'user_id', 'kg_coupon_ledger' => 'user_id', 'kg_coupon_wallets' => 'user_id',
         'kg_ctx_sent' => 'user_id', 'kg_daily_reward_counters' => 'user_id', 'kg_envelope_opens' => 'user_id', 'kg_farm' => 'user_id', 'kg_favorites' => 'user_id', 'kg_fun_daily' => 'user_id',
         'kg_idempotency' => 'user_id', 'kg_invite_codes' => 'user_id', 'kg_link_codes' => 'user_id', 'kg_app_links' => 'user_id', 'kg_live_entries' => 'user_id', 'kg_minigame_sessions' => 'user_id', 'kg_mission_claims' => 'user_id',
-        'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
+        'kg_point_inquiries' => 'user_id', 'kg_poll_votes' => 'user_id', 'kg_profiles' => 'user_id', 'kg_profile_items' => 'user_id', 'kg_emoticons' => 'user_id', 'kg_quiz_reports' => 'user_id', 'kg_quiz_runs' => 'user_id', 'kg_quiz_stats' => 'user_id',
         'kg_raffle_tickets' => 'user_id', 'kg_rate_limits' => 'user_id', 'kg_reports' => 'user_id', 'kg_reviews' => 'user_id', 'kg_reward_ledger' => 'user_id', 'kg_reward_wallets' => 'user_id', 'kg_stamps' => 'user_id',
         'kg_video_sessions' => 'user_id', 'kg_video_watch_intervals' => 'user_id', 'kg_wheel_entries' => 'user_id', 'kg_bid_proxy' => 'member_id', 'kg_bid_viewers' => 'member_id', 'kg_bid_watch' => 'member_id',
-        'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id', 'kg_mall_queue' => 'user_id', 'kg_mall_jobs' => 'user_id',
+        'kg_rounds' => 'user_id', 'kg_mall_claims' => 'user_id', 'kg_mall_asks' => 'user_id', 'kg_mall_reviews' => 'user_id', 'kg_mall_shops' => 'owner_id', 'kg_mall_queue' => 'user_id', 'kg_mall_jobs' => 'user_id', 'kg_mall_gift_off' => 'user_id',
     ];
     /** 남기는 칸과 이유. 계정·별명·톡 아이디가 지워지므로 남은 번호로는 누구인지 알 수 없다 */
     public const KEEP = [
@@ -48,6 +49,7 @@ final class Withdraw
         'kg_shop_orders.buyer_id' => '새 무작위 번호로 바꾸고 운송 정보 제거',
         'kg_shop_orders.recipient_id' => '수령인 번호 제거',
         'kg_return_reviews.actor' => '처리 이력을 별도 무작위 번호로 분리',
+        'kg_mall_gifts.sender' => '기다리는 선물은 끝내고 새 무작위 번호로 바꾼다', 'kg_mall_gifts.recipient' => '기다리는 선물은 끝내고 새 무작위 번호로 바꾼다',
         'kg_mall_orders.user_id' => '진행 중 주문을 취소하고 새 무작위 번호로 바꿔 가게 기록만 남긴다', 'kg_mall_photos.user_id' => '비운다. 쓰지 않는 사진은 다음 정리 때 파일까지 지운다',
         'kg_goal_members.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸', 'kg_mall_queue.active_user' => 'user_id 행을 지우면 함께 지워지는 생성 칸',
         'kg_mall_staff_log.user_id' => '새 무작위 번호로 바꿔 가게의 처리 기록만 남긴다',
@@ -59,7 +61,9 @@ final class Withdraw
         'kg_bid_rounds.winner_member_id' => '지난 경매 결과', 'kg_haggle.winner' => '번호를 새로 바꾼다',
         'kg_bids.member_id' => '다른 참가자의 경매 결과', 'kg_live_rounds.winner_user_id' => '비운다', 'kg_prize_claims.user_id' => '이미 쓴 쿠폰은 매장 기록, 안 쓴 것은 지운다',
         'kg_open_polls.user_id' => '만든 투표와 표를 함께 지운다',
+        'kg_surveys.user_id' => '만든 설문과 답을 함께 지운다',
         'kg_sing_songs.user_id' => '확인 전 신청은 지우고, 목록에 넣은 곡은 번호만 비운다',
+        'kg_emoticons.from_user' => '받은 사람의 이모티콘은 두고 보낸 번호만 비운다',
         'kg_gifts.from_user' => '받은 사람의 기록 (메모는 지운다)', 'kg_gifts.to_user' => '보낸 사람의 기록', 'kg_envelopes.from_user' => '받은 사람의 기록 (메모는 지운다)',
         'kg_app_sends.user_id' => '까까바로 보낸 기록: 새 무작위 번호로 바꾸고 가져가지 않은 것은 취소', 'kg_app_sends.member_id' => '끝난 줄은 비우고, 까까바가 가져간 줄만 발급을 끝내도록 남긴다(한 달 한도는 해시 member_key로만 센다)',
         'kg_app_links.member_id' => '연결 줄째 지운다',
@@ -161,7 +165,7 @@ final class Withdraw
         $alias=Game::uuid();
         Stats::forget($this->db,$u); // 가게·광고·톡 아이디가 지워지기 전에
         AppSend::forget($this->db, $u, Game::uuid());
-        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?,?)',['qr:'.substr(hash('sha256',$u),0,33),'mt:'.substr(hash('sha256',$u),0,33),'mc:'.substr(hash('sha256',$u),0,33)]);
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?,?,?)',['bg:'.substr(hash('sha256',$u),0,33),'qr:'.substr(hash('sha256',$u),0,33),'mt:'.substr(hash('sha256',$u),0,33),'mc:'.substr(hash('sha256',$u),0,33)]);
         foreach($this->db->all('SELECT deal FROM kg_deal_joins WHERE uid=? ORDER BY deal',[$u]) as $join){
             $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
         }
@@ -184,12 +188,13 @@ final class Withdraw
         }
         // 팀 완성 판정과 탈퇴가 엇갈리지 않도록 팀부터 잠근다.
         $this->db->all('SELECT t.id FROM kg_goal_teams t JOIN kg_goal_members m ON m.team_id = t.id WHERE m.user_id = ? ORDER BY t.id FOR UPDATE', [$u]);
-        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', ['gj:' . substr(hash('sha256', $u), 0, 33)]);
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?)', ['gj:' . substr(hash('sha256', $u), 0, 33), 'cd:' . substr(hash('sha256', $u), 0, 33)]);
         // 정산이 입찰 목록을 읽는 동안 탈퇴가 목록을 바꾸지 않도록 회차부터 잠근다.
         $this->db->all('SELECT r.id FROM kg_auction2_rounds r JOIN kg_auction2_bids b ON b.round_id=r.id WHERE b.member_id=? ORDER BY r.id FOR UPDATE', [$u]);
         $this->db->run('UPDATE kg_auction2_bids SET member_id=NULL WHERE member_id=?', [$u]);
         $this->db->run('UPDATE kg_auction2_rounds SET winner_member_id=NULL WHERE winner_member_id=?', [$u]);
         $this->db->run("UPDATE kg_store_orders SET status = IF(status IN ('placed','accepted','ready'), 'canceled', status), user_id = ? WHERE user_id = ?", [Game::uuid(), $u]);
+        MallGifts::leave($this->db, $u);
         Mall::leave($this->db, $u);
         $this->db->run('UPDATE kg_return_reviews SET actor=? WHERE actor=?',[Game::uuid(),$u]);
         $anon = Game::uuid();
@@ -199,7 +204,9 @@ final class Withdraw
         $this->db->run('UPDATE kg_mall_shops s JOIN kg_matrix_accounts a ON BINARY a.matrix_user_id=BINARY s.reviewed_by SET s.reviewed_by=NULL WHERE a.user_id=?',[$u]);
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);
-        OpenPolls::wipe($this->db, $u);
+        $this->db->run('UPDATE kg_emoticons SET from_user = NULL WHERE from_user = ?', [$u]);
+        OpenPolls::wipe($this->db, $u); Surveys::wipe($this->db, $u);
+        $this->db->run("DELETE FROM kg_app_config WHERE config_key LIKE 'boardrank.%'"); // 순위표에 잠시 남은 회원 번호
         $this->db->run("DELETE FROM kg_sing_songs WHERE user_id = ? AND state = 'wait'", [$u]); $this->db->run('UPDATE kg_sing_songs SET user_id = NULL WHERE user_id = ?', [$u]);
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);
         $this->db->run("UPDATE kg_envelopes SET memo = '' WHERE from_user = ?", [$u]);

@@ -224,15 +224,35 @@
 "name": "바둑 9줄"
 },
 {
-"id": "game:matgo",
-"name": "맞고"
-},
-{
 "id": "game:holdem",
 "name": "텍사스 홀덤"
 },
 {
 "id": "game:chess",
 "name": "체스"
+},
+{
+"id": "game:bgland",
+"name": "영토 넓히기"
+},
+{
+"id": "game:bgmarket",
+"name": "시장 골목"
+},
+{
+"id": "game:bgwar",
+"name": "고지 점령"
+},
+{
+"id": "game:bgshadow",
+"name": "그림자 추적"
+},
+{
+"id": "game:bgisle",
+"name": "섬 개척"
+},
+{
+"id": "game:cardduel",
+"name": "카드 대전"
 }
 ]

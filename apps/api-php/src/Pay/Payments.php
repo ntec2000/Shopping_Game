@@ -58,6 +58,7 @@ final class Payments
                 $amount=$admin?($b['amount']??null):$r['amount'];
                 $this->require($r['provider']===$this->pg->name() && in_array($r['state'],['paid','part'],true)
                     && is_int($amount) && $amount>0 && $amount<=$r['amount']-$r['refunded']);
+                if ($r['kind']==='membership' && in_array('checking',$this->lockMemberships($r['uid']),true)) throw new ApiError(409,'PAY_CHECKING','이용권 결제를 확인하고 있어요. 끝난 뒤 다시 환불해 주세요');
                 $snap=$this->snap($r);
                 $this->apply($r,-$amount,$uid,$reason,'|refund|'.$key); // 안 되면(이미 쓴 이용권 등) 여기서 거래째 멈추고 결제사는 부르지 않는다
                 $this->event($id,'refund_ask',$amount,$uid,$key.'|'.$reason);
@@ -112,6 +113,11 @@ final class Payments
     }
     /** 서버가 꺼지거나 답을 몰라 남은 돌려주기를 잇는다(조회 먼저) */
     /** 이용권 환불을 확인하는 동안 새 이용권은 만들지도 승인하지도 않는다(기간이 겹치지 않게) */
+    /** 한 회원의 이용권 결제 줄을 모두 잠근다: 승인과 환불이 동시에 시작하지 못한다. 겹치면 tx가 다시 한다 */
+    private function lockMemberships(string $uid): array
+    {
+        return array_column($this->db->all("SELECT state FROM kg_pay_orders WHERE uid=? AND kind='membership' FOR UPDATE",[$uid]),'state');
+    }
     private function membershipRefundOpen(string $uid): bool
     {
         foreach ($this->openAsks(500) as $oid) if ($this->db->one("SELECT 1 x FROM kg_pay_orders WHERE id=? AND uid=? AND kind='membership'",[$oid,$uid])) return true;
@@ -152,19 +158,20 @@ final class Payments
         $this->require(in_array($done,['done','none'],true) && is_string($why) && trim($why)!=='' && mb_strlen($why)<=150);
         if ((int)($this->db->one('SELECT GET_LOCK(?,5) g',['kg-refund-'.$id])['g']??0)!==1) throw new ApiError(409,'BUSY','다른 요청이 확인하고 있어요. 잠시 뒤 다시 해 주세요');
         try {
+            $open=$this->pendingRefund($id); if (!$open) throw new ApiError(409,'NOT_OPEN','끝나지 않은 돌려주기가 없어요');
             if ($done==='none') { // 결제사가 돌려줬다고 하면 '안 돌려줌'으로 닫지 않는다. 부탁한 지 하루가 지나야 닫는다
-                $open=$this->pendingRefund($id); if (!$open) throw new ApiError(409,'NOT_OPEN','끝나지 않은 돌려주기가 없어요');
                 $at=(int)($this->db->one("SELECT MAX(at_ms) t FROM kg_pay_events WHERE order_id=? AND what='refund_ask' AND reason LIKE ?",[$id,$open['key'].'|%'])['t']??0);
                 if ($at>$this->db->nowMs()-86_400_000) throw new ApiError(409,'TOO_SOON','부탁한 지 하루가 지나야 "안 돌려줌"으로 닫을 수 있어요');
-                $r0=$this->db->one('SELECT * FROM kg_pay_orders WHERE id=?',[$id]);
-                try { $st=$this->pg->refundState($r0,$open['key']); } catch (\RuntimeException) { $st=null; }
-                if ($st==='done') throw new ApiError(409,'PG_DONE','결제사는 돌려줬다고 해요. "돌려줌"으로 닫아 주세요');
             }
-            return $this->resolved[$id]=$this->db->tx(function()use($id,$done,$why,$me,$uid){
+            $r0=$this->db->one('SELECT * FROM kg_pay_orders WHERE id=?',[$id]);
+            try { $st=$this->pg->refundState($r0,$open['key']); } catch (\RuntimeException) { $st=null; }
+            if ($done==='none' && $st==='done') throw new ApiError(409,'PG_DONE','결제사는 돌려줬다고 해요. "돌려줌"으로 닫아 주세요');
+            if ($done==='done' && $st!=='done' && ($b['sure']??false)!==true) throw new ApiError(409,$st==='none'?'PG_NONE':'PG_UNKNOWN',$st==='none'?'결제사에는 돌려준 기록이 없어요. 결제사 화면을 다시 확인해 주세요':'결제사가 답하지 않아 확인하지 못했어요. 결제사 화면을 다시 확인해 주세요');
+            return $this->resolved[$id]=$this->db->tx(function()use($id,$done,$why,$me,$uid,$st){
                 $r=$this->row($id,null);
                 $open=$this->pendingRefund($id);
                 if (!$open) throw new ApiError(409,'NOT_OPEN','끝나지 않은 돌려주기가 없어요');
-                $this->event($id,'refund_manual',0,$uid,mb_substr($open['key'].'|'.$done.'|'.$me.'|'.$why,0,200)); // reason은 200자까지
+                $this->event($id,'refund_manual',0,$uid,mb_substr($open['key'].'|'.$done.'|pg='.($st??'unknown').($done==='done' && $st!=='done'?',sure':'').'|'.$me.'|'.$why,0,200)); // 결제사 답과 다시 확인하고 닫았는지도 남긴다. reason은 200자까지
                 if ($done==='done') $this->event($id,'refund_done',$open['amount'],$uid,$open['key']);
                 else { $this->undo($r,$open); $this->event($id,'refund_fail',0,$uid,$open['key']); }
                 return $this->view($this->row($id,null));
@@ -186,6 +193,7 @@ final class Payments
             if (!$r || $r['uid']!==$uid || $r['provider']!==$this->pg->name()) return null;
             if ($r['state']==='checking') return $r; // 다른 요청이 승인했다: 조회로 맞춘다
             if ($r['state']!=='ready' || $r['expires_ms']<=$this->db->nowMs()) return null;
+            if ($r['kind']==='membership') $this->lockMemberships($uid);
             if ($r['kind']==='membership' && $this->membershipRefundOpen($uid)) throw new ApiError(409,'REFUND_PENDING','이용권 환불을 확인하고 있어요. 끝난 뒤 다시 결제해 주세요');
             try { if ($this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])!==$r['amount']) return null; } catch (ApiError) { return null; }
             $this->state($r,'checking'); $this->mark($id); $claimed=true; return $r;
@@ -287,7 +295,7 @@ final class Payments
         if ($kind==='mall') {
             $r=$this->db->one("SELECT * FROM kg_mall_orders WHERE id=? AND user_id=? FOR UPDATE",[$ref,$uid]);
             if (!$r) throw ApiError::notFound();
-            $this->require(in_array($r['status'],['placed','accepted','ready'],true) && !$r['pay_state']);
+            $this->require(in_array($r['status'],['placed','accepted','ready'],true) && !$r['pay_state'] && !isset($r['gift_id'])); // 선물은 받는 사람이 내지 않는다
             return (int)$r['total'];
         }
         $this->require(in_array($kind,['ticket','deposit'],true) && preg_match('/^[1-9][0-9]{0,17}$/D',$ref)===1);

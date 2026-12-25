@@ -157,3 +157,14 @@ PHP 8.5.14와 MariaDB 10.11.20 격리 DB에서 0042까지 적용하고 KG_MALL_L
 - 가게 저장 `POST /v1/mall/shop`에 `tables`(0~100). 빼고 저장하면 그대로 둔다.
 - 주문 `POST /v1/mall/orders`에 `table`("1"~"100", 숫자 글자). 이때 `pickupAt`·`shipping`은 보내지 않는다. 가게가 연 시간이고 테이블 수 안이어야 한다(아니면 409 TABLE_CLOSED, 틀린 값은 400 BAD_TABLE).
 - 결제는 매장에서. 번호표(pickupCode) 없음. 주문 보기에 `table` 숫자. SQL 없음(pricing_json에 함께 저장).
+
+## 택배 자동 받음 (2026-12-24)
+- 가게가 송장을 넣으면 `shipping.autoAt`(14일 뒤)을 적는다. 그때까지 손님이 누르지 않으면 `bin/db-tidy.php`(새벽)가 `delivered`로 바꾸고 `log`에 `by: system`을 남긴다. 반품 7일은 바뀐 때부터 센다.
+- 손님은 `POST /v1/mall/orders/{id}/wait` `{}`로 그때부터 14일 뒤로 미룬다. 횟수 제한은 없다.
+- `autoAt`이 없는 옛 주문은 자동으로 바꾸지 않는다. 새 SQL은 없다.
+
+## 굿즈 (스위치 `features.goodsshop`, 기본 0)
+
+- 대분류 `굿즈`, 중분류 앨범·포토카드·응원봉·의류·잡화·인형·문구·기타. 꺼져 있으면 분류표, 목록, 검색 추천, 손님 상세, 새 판매, 주문에서 빠진다.
+- 상품 칸 `goods: { ok, used, proof }`. `ok`는 판매 전 확인 세 가지에 모두 동의했다는 뜻이고 `true`가 아니면 판매를 시작할 수 없다. `proof`는 200자까지다.
+- 신고 `POST /v1/reports` `{ kind: 'goods', targetId: 상품 번호, reason: fake|brand|likeness|unofficial|scam, detail }`. 서로 다른 회원 3명이 신고하면 상품이 `hidden`이 되고 가게 주인의 `/v1/mall/mine`에 `held: true`가 온다. 관리자가 '문제 없음'으로 닫기 전에는 다시 팔거나 지울 수 없다(`GOODS_HELD`).

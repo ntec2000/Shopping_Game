@@ -20,6 +20,7 @@ final class Membership
             $db->run('INSERT INTO kg_charged(order_id,uid,amount,remaining,starts,ends) VALUES(?,?,?,?,?,?)',[$id,$uid,$delta,$delta,$start,$end]);
         } else {
             $lot=$db->one('SELECT * FROM kg_charged WHERE order_id=? FOR UPDATE',[$id]);
+            if ($lot && $until>$lot['ends']) throw ApiError::conflict('USED','이 이용권 뒤에 산 이용권이 있어요. 나중에 산 것부터 환불해 주세요');
             if (!$lot || $lot['used_discount'] || $lot['remaining']< -$delta || $until!==$lot['ends'] || $until<=$db->nowMs())
                 throw ApiError::conflict('USED','이미 이용했거나 이후 결제가 있는 이용권입니다.');
             $end=$lot['starts']+intdiv(($lot['ends']-$lot['starts'])*($lot['remaining']+$delta),$lot['remaining']);

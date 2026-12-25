@@ -29,3 +29,11 @@
 ## 참여 포인트 (claude/server-extras)
 - `POST /v1/activity/event`의 kind에 `play`(새 놀이 한 판 3P, 하루 5번), `sing`(노래 한 곡 3P, 하루 3번), `walk`(걷기 10분 이상 5P, 하루 4번), `sleep`(잠 기록 5P, 하루 1번)을 더함.
 - 서버가 실제로 했는지 확인할 수 없는 일이라 한국 날짜 하루 횟수로만 막고, 날마다 두 배 대상에서 뺀다. 값은 관리자 활동 표에서 바꿀 수 있다. SQL 없음.
+
+## 커뮤니티 순위와 배지 (`features.boardrank`, 기본 0)
+- 새 표와 SQL 없음. 이미 있는 원장의 활동 줄(`evt:회원:종류:번호`)만 세므로 지난 기록도 함께 센다. `activity`와 `actevents`가 켜져 있어야 새 기록이 쌓인다.
+- `GET /v1/ranking/board?period=day|week|month` → `{"period","since","score":{"post":2,"media":3,"blog":5,"comment":1},"top":[{"rank","name","level","score","me"}],"me":{"score","rank","level"}}`. 앞 10명만 주고, 회원 번호는 주지 않는다. 점수가 같으면 같은 순위.
+- 모두의 순위표는 `kg_app_config`의 `boardrank.기간` 줄에 두고 오늘은 1분, 이번 주와 이번 달은 5분마다 다시 센다. 계급을 숨긴 회원과 탈퇴한 회원은 바로 빠진다.
+- `GET /v1/badges`에 `posts, photoPosts, longPosts, comments, boardDays`가 늘고, `POST /v1/activity/event`는 새로 인정된 때만 같은 값을 `counts`로 준다.
+- 순위와 배지에는 포인트나 상금이 없다. 좋아요는 세지 않는다.
+- 한계: 서버는 톡 서버에 글이 정말 있는지 확인하지 못한다. 같은 글 두 번과 하루 횟수만 막는다.

@@ -40,7 +40,7 @@ final class Admin
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
     public const FEATURES = [
-        'features.referralcash'=>[0,1], 'features.adtarget'=>[0,1], 'features.shoptalk'=>[0,1], 'features.stats'=>[0,1], 'features.regulars'=>[0,1], 'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.lineads'=>[0,1], 'features.referral2'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
+        'features.surveyplus'=>[0,1], 'features.cardduel'=>[0,1], 'features.boardplay'=>[0,1], 'features.boardrank'=>[0,1], 'features.shopstamps'=>[0,1], 'features.goodsshop'=>[0,1], 'features.giftshop'=>[0,1], 'features.emoticon'=>[0,1], 'features.referralcash'=>[0,1], 'features.adtarget'=>[0,1], 'features.shoptalk'=>[0,1], 'features.stats'=>[0,1], 'features.regulars'=>[0,1], 'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.lineads'=>[0,1], 'features.referral2'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
         'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1], 'features.welcome'=>[0,1], 'features.talkinvite'=>[0,1],
         'features.mehome'=>[0,1], 'features.designadmin'=>[0,1], 'features.shopdocs'=>[0,1],
         'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
@@ -194,7 +194,10 @@ final class Admin
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items/([\w-]{1,60})/delete$#', $p, $mm) => $this->logged('store.item.delete', $this->stores->removeItem(self::OWNER, $mm[1], $mm[2])),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/status$#', $p, $mm) => $this->storeStatus($mm[1], $b()['status'] ?? null),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/info$#', $p, $mm) => $this->storeInfo($mm[1], $b()),
-            $m === 'GET' && $p === '/v1/admin/ads' => ['ads' => $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id')],
+            $m === 'GET' && $p === '/v1/admin/survey-spots' => (new Surveys($this->db))->spots(),
+            $m === 'POST' && $p === '/v1/admin/survey-spots' => $this->logged('survey.spot', (new Surveys($this->db))->setSpot($b())),
+            $m === 'POST' && $p === '/v1/admin/survey-spots/remove' => $this->logged('survey.spot.remove', (new Surveys($this->db))->removeSpot($b())),
+            $m === 'GET' && $p === '/v1/admin/ads' => $this->adList(),
             $m === 'POST' && $p === '/v1/admin/ads' => $this->saveAd($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/ads/([\w-]{1,40})/delete$#', $p, $mm) => $this->deleteAd($mm[1]),
             $m === 'GET' && $p === '/v1/admin/videos' => $this->vd()->adminList(),
@@ -487,6 +490,20 @@ final class Admin
         return [$start, $end];
     }
 
+    private function adCaps(): bool { return (bool) $this->db->all("SHOW COLUMNS FROM kg_ads LIKE 'per_day'"); } // SQL 0087을 넣기 전에도 예전처럼 동작한다
+    private function adList(): array
+    {
+        $ads = $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id');
+        if (!$this->adCaps()) return ['ads' => $ads];
+        return ['caps' => true, 'ads' => array_map(function ($a) { $n = Stats::adCount($this->db, (string) $a['id']); return $a + ['show_n' => $n['show'], 'click_n' => $n['click']]; }, $ads)];
+    }
+    private static function adCap(array $b, string $k, int $max, mixed $old): ?int
+    {
+        if (!array_key_exists($k, $b)) return $old === null ? null : (int) $old; // 칸을 모르는 옛 화면이 저장해도 값이 남는다
+        $v = $b[$k]; if ($v === null) return null;
+        if (!is_int($v) || $v < 1 || $v > $max) throw ApiError::badRequest('BAD_AD', '보일 횟수를 확인해 주세요');
+        return $v;
+    }
     private function saveAd(array $b): array
     {
         $id = (string) ($b['id'] ?? '') ?: 'ad-' . bin2hex(random_bytes(4));
@@ -500,8 +517,13 @@ final class Admin
         $tone = in_array($b['tone'] ?? null, ['purple', 'mint', 'ink'], true) ? $b['tone'] : null;
         // 시작·끝은 KST로 받아 UTC로 저장 (DB 세션 시간대 UTC)
         [$startsAt, $endsAt] = self::adPeriod($b['startsAt'] ?? null, $b['endsAt'] ?? null);
-        $this->db->run('REPLACE INTO kg_ads (id, slot, label, title, body, href, cta, tone, active, starts_at, ends_at, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $startsAt, $endsAt, (int) ($b['sort'] ?? 0)]);
+        $cap = [];
+        if ($this->adCaps()) {
+            $old = $this->db->one('SELECT per_day, max_show FROM kg_ads WHERE id = ?', [$id]);
+            $cap = [self::adCap($b, 'perDay', 100, $old['per_day'] ?? null), self::adCap($b, 'maxShow', 100_000_000, $old['max_show'] ?? null)];
+        }
+        $this->db->run('REPLACE INTO kg_ads (id, slot, label, title, body, href, cta, tone, active, starts_at, ends_at, sort_order' . ($cap ? ', per_day, max_show' : '') . ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?' . ($cap ? ',?,?' : '') . ')',
+            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $startsAt, $endsAt, (int) ($b['sort'] ?? 0), ...$cap]);
         $this->audit('ad.save', true, ['id' => $id, 'slot' => $slot, 'title' => $title]);
         return ['ok' => true, 'id' => $id];
     }

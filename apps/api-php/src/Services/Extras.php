@@ -44,7 +44,7 @@ final class Extras
 
     private function day(): string { return Db::kstDay($this->db->nowMs()); }
     /** KST 날짜 00:00 → UTC DATETIME */
-    private static function since(string $day): string { return Db::msToDt((int) Db::dtToMs("$day 00:00:00") - 9 * 3_600_000); }
+    public static function since(string $day): string { return Db::msToDt((int) Db::dtToMs("$day 00:00:00") - 9 * 3_600_000); }
     private static function pick(string $day): array
     {
         $keys = array_keys(self::MISSIONS);
@@ -85,15 +85,21 @@ final class Extras
     // ───────── 주간 랭킹 (월요일 00시 KST부터, 적립 합계) ─────────
     public static function mask(string $uid): string { return '까까 회원 ' . strtoupper(substr(hash('sha256', "rank|$uid"), 0, 4)); }
 
+    /** 순위 기간이 시작하는 한국 날짜 */
+    public static function periodStart(string $day, string $period): string
+    {
+        return ['day' => $day, 'month' => substr($day, 0, 8) . '01'][$period] ?? gmdate('Y-m-d', strtotime("$day -" . ((int) gmdate('N', strtotime($day)) - 1) . ' day'));
+    }
+
     /** @param string $period day(오늘)|week(월요일부터)|month(1일부터) */
     public function ranking(string $uid, string $period = 'week'): array
     {
         $day = $this->day();
-        $monday = gmdate('Y-m-d', strtotime("$day -" . ((int) gmdate('N', strtotime($day)) - 1) . ' day'));
+        $monday = self::periodStart($day, 'week');
         $period = in_array($period, ['day', 'week', 'month'], true) ? $period : 'week';
-        $start = ['day' => $day, 'week' => $monday, 'month' => substr($day, 0, 8) . '01'][$period];
+        $start = self::periodStart($day, $period);
         $since = self::since($start);
-        $skip = "AND source_key NOT LIKE 'admin:%' AND source_key NOT LIKE 'merge:%' AND source_key NOT LIKE 'rankbonus:%'";
+        $skip = 'AND ' . Ranks::counted('kg_reward_ledger') . " AND source_key NOT LIKE 'rankbonus:%'"; // 선물·봉투로 받은 포인트로 순위를 올리지 못하게 활동으로 모은 것만;
         $top = $this->db->all("SELECT t.*,w.nickname FROM (SELECT user_id, SUM(amount) AS pts, MIN(created_at) first_at FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, first_at LIMIT 10) t LEFT JOIN kg_reward_wallets w USING(user_id) ORDER BY pts DESC, first_at", [$since]);
         $mine = (int) ($this->db->one("SELECT COALESCE(SUM(amount),0) AS pts FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 $skip", [$uid, $since])['pts'] ?? 0);
         $above = $mine > 0 ? (int) ($this->db->one("SELECT COUNT(*) AS n FROM (SELECT user_id FROM kg_reward_ledger WHERE created_at >= ? AND amount > 0 $skip GROUP BY user_id HAVING SUM(amount) > ?) t", [$since, $mine])['n'] ?? 0) : null;

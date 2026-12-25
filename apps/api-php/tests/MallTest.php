@@ -33,7 +33,7 @@ MallRules::product(['options' => 'x', 'variants' => [1], 'unit' => 3, 'deal' => 
 // 2) DB
 $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
 $origin = 'https://kkakkabatalk.com'; $auth = new GuestCookieAuth($db, str_repeat('m', 40), $origin, '/api', true);
-$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['shoptalk' => $on, 'shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on, 'placestock' => $on, 'malljobs' => $on, 'bulkprice' => $on, 'shoplayout' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
+$cfg = fn (int $on) => (function () use ($on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['goodsshop' => $on, 'shoptalk' => $on, 'shopmall' => $on, 'tableorder' => $on, 'partnercoupon' => $on, 'mallqueue' => $on, 'mallstaff' => $on, 'placestock' => $on, 'malljobs' => $on, 'bulkprice' => $on, 'shoplayout' => $on], 'rateLimitPerMinute' => 10000])); return $c; })();
 $app = new App($db, $auth, new KgCouponClient($db, 3), false, $cfg(1));
 $dir = sys_get_temp_dir() . '/kg-mall-' . getmypid(); $app->stores->uploadDir = "$dir/uploads"; $app->mall->adminsFile = "$dir/admins.json"; mkdir($dir);
 $call = function (App $app, ?string $who, string $m, string $p, ?array $b = null, ?string $key = null) use ($origin, &$n) {
@@ -269,6 +269,16 @@ $bill = ['carrier'=>'cj','no'=>'001234567890'];
 $labels = $bulk('shipments',[['id'=>$sid]+$bill,['id'=>$sid]+$bill])[1]['rows'];
 $check($labels[0]['ok'] && !$labels[1]['ok'],'중복 발송 방지');
 $check($buyerOrders()[$sid]['shipping']['parcel'] === $bill && $change($buyer,'cancel')[0] === 409,'발송 후 취소 차단');
+$due = fn () => $buyerOrders()[$sid]['shipping']['autoAt'] ?? 0;
+$check(abs($due() - (time() + 14 * 86400) * 1000) < 60_000 && Kkb\Services\Mall::autoReceive($db) === 0 && $buyerOrders()[$sid]['status'] === 'shipped','보내면 14일 뒤 기한을 적고 그 전에는 바꾸지 않음');
+$setDue = fn (string $sql) => $db->run("UPDATE kg_mall_orders SET shipping_json = $sql WHERE id = ?", [$sid]);
+$setDue("JSON_SET(shipping_json, '$.autoAt', 1000)");
+$check($change($seller,'wait')[0] !== 200 && $change($buyer,'wait')[0] === 200 && $due() > time() * 1000 && Kkb\Services\Mall::autoReceive($db) === 0 && $buyerOrders()[$sid]['shipping']['parcel'] === $bill,'아직 못 받았어요: 손님만 기한을 미룸');
+$setDue("JSON_REMOVE(shipping_json, '$.autoAt')");
+$check(Kkb\Services\Mall::autoReceive($db) === 0 && $change($buyer,'wait')[0] === 409 && $buyerOrders()[$sid]['status'] === 'shipped','기한이 없는 옛 주문은 자동으로 바꾸지 않음');
+$setDue("JSON_SET(shipping_json, '$.autoAt', 1000)");
+$check(Kkb\Services\Mall::autoReceive($db) === 1 && Kkb\Services\Mall::autoReceive($db) === 0 && ($auto = $buyerOrders()[$sid])['status'] === 'delivered' && !isset($auto['shipping']['autoAt']) && abs($auto['shipping']['receivedAt'] - time() * 1000) < 60_000 && end($auto['log'])['by'] === 'system','기한이 지나면 한 번만 받은 것으로, 반품 7일은 그때부터');
+$db->run("UPDATE kg_mall_orders SET status = 'shipped' WHERE id = ?", [$sid]);
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'exchange',['reason'=>'사이즈'])[0] === 200,'교환 접수');
 $check($change($seller,'reship',$bill)[0] === 409 && $change($seller,'reship',['no'=>'009876543210']+$bill)[0] === 200,'교환 새 송장');
 $check($change($buyer,'receive')[0] === 200 && $change($buyer,'return',['reason'=>'파손'])[0] === 200,'반품 접수');
@@ -465,6 +475,37 @@ $r($buyer, 'POST', "/v1/mall/orders/{$bo['id']}/cancel", []);
 [$tc, $to] = $r($buyer, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '작음', 'qty' => 2]], 'expectTotal' => 10000]));
 $check($tc === 200, '2개는 그대로 ' . $tc . json_encode($to['code'] ?? '')); if (isset($to['id'])) $r($buyer, 'POST', "/v1/mall/orders/{$to['id']}/cancel", []);
 $r($seller, 'POST', '/v1/mall/items', ['id' => $id, 'sold' => 0, 'page' => $blocks, 'bulk' => []] + $item);
+
+// 굿즈 샵: 확인 항목, 못 파는 것, 신고 3명이면 숨김, 스위치
+$goods = ['name' => '시험 앨범', 'category' => '굿즈', 'categoryPath' => ['굿즈', '앨범'], 'goods' => ['ok' => true, 'used' => true, 'proof' => '가게 영수증이 있어요']] + $item;
+$check(isset($r($buyer, 'GET', '/v1/mall/categories')[1]['tree']['굿즈']['앨범']), '굿즈 분류');
+foreach (['동의 없음' => ['goods' => ['used' => false]], '동의가 글자' => ['goods' => ['ok' => 'true']], '종류 없음' => ['categoryPath' => ['굿즈']], '공연 표' => ['name' => '콘서트 티켓 2연석'], '당첨권' => ['keywords' => ['팬사인회 당첨']], '랜덤 상자' => ['page' => [['t' => 'text', 'text' => '랜덤박스 하나']]], '근거 칸' => ['goods' => ['ok' => true, 'proof' => '응모권 포함']]] as $why => $bad)
+    $check($r($seller, 'POST', '/v1/mall/items', $bad + $goods)[1]['code'] === 'BAD_ITEM', "굿즈 거절: $why");
+$check($r($seller, 'POST', '/v1/mall/items', ['status' => 'draft', 'goods' => []] + $goods)[0] === 200, '동의 전 임시 저장');
+[$gc, $G] = $r($seller, 'POST', '/v1/mall/items', $goods); $gid = $G['id'] ?? '';
+$check($gc === 200 && $G['goods'] === ['ok' => true, 'used' => true, 'proof' => '가게 영수증이 있어요'], '굿즈 올리기');
+$check(!isset($r($seller, 'GET', "/v1/mall/items/$id")[1]['product']['goods']), '다른 상품에는 굿즈 칸 없음');
+$offValues = (new ReflectionProperty(Config::class, 'values'))->getValue($cfg(1)); $offValues['features']['goodsshop'] = 0;
+$offCfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($offCfg, $offValues);
+$goodsOff = new App($db, $auth, new KgCouponClient($db, 3), false, $offCfg); $g0 = fn (string $who, string $m, string $p, ?array $b = null) => $call($goodsOff, $who, $m, $p, $b);
+$gorder = $order(['lines' => [['id' => $gid, 'key' => '작음', 'qty' => 1]], 'expectTotal' => 5000]);
+$check(in_array($gid, array_column($r($buyer, 'GET', '/v1/mall')[1]['products'], 'id'), true) && !in_array($gid, array_column($g0($buyer, 'GET', '/v1/mall')[1]['products'], 'id'), true) && in_array($id, array_column($g0($buyer, 'GET', '/v1/mall')[1]['products'], 'id'), true), '꺼지면 굿즈만 목록에서 빠짐');
+$check($g0($buyer, 'GET', "/v1/mall/items/$gid")[0] === 404 && $g0($seller, 'GET', "/v1/mall/items/$gid")[0] === 200 && $g0($buyer, 'POST', '/v1/mall/orders', $gorder)[1]['code'] === 'GOODS_OFF', '꺼지면 상세와 주문도 막힘');
+$check(!isset($g0($buyer, 'GET', '/v1/mall/categories')[1]['tree']['굿즈']) && $g0($seller, 'POST', '/v1/mall/items', $goods)[1]['code'] === 'GOODS_OFF', '꺼지면 못 올림');
+$tell = fn (string $who, string $x, string $why = 'fake') => $r($who, 'POST', '/v1/reports', ['kind' => 'goods', 'targetId' => $x, 'reason' => $why, 'detail' => '']);
+[, $fan] = $user('fan'); [, $fan2] = $user('fan2');
+$check($tell($buyer, $id)[0] === 404 && $tell($seller, $gid)[1]['code'] === 'OWN_ITEM' && $tell($buyer, $gid, 'spam')[1]['code'] === 'BAD_REPORT', '굿즈 아닌 상품, 내 상품, 다른 사유는 신고 거절');
+$check($tell($other, $gid)[1]['accepted'] === 1 && $tell($other, $gid)[1]['accepted'] === 0 && $tell($fan, $gid, 'brand')[0] === 200 && $r($fan, 'GET', "/v1/mall/items/$gid")[0] === 200, '두 명까지는 그대로 보임');
+$tell($fan2, $gid, 'scam');
+$check($r($buyer, 'GET', "/v1/mall/items/$gid")[0] === 404 && $r($buyer, 'POST', '/v1/mall/orders', $gorder)[1]['code'] === 'SOLD_OUT', '세 명이 신고하면 숨김');
+$again = ['id' => $gid, 'sold' => 0] + $goods; $shown = fn () => array_values(array_filter($r($seller, 'GET', '/v1/mall/mine')[1]['products'], fn ($x) => $x['id'] === $gid))[0];
+$check($r($seller, 'POST', '/v1/mall/items', $again)[1]['code'] === 'GOODS_HELD' && $r($seller, 'POST', '/v1/mall/items', ['category' => '식품', 'categoryPath' => ['식품']] + $again)[1]['code'] === 'GOODS_HELD' && $r($seller, 'POST', "/v1/mall/items/$gid/remove", [])[1]['code'] === 'GOODS_HELD' && ($shown()['held'] ?? false) === true, '막힌 상품은 다시 팔거나 분류를 바꾸거나 지울 수 없음');
+$rep = new Kkb\Services\ReportSanctions($db); $rid = (int) $db->one("SELECT MIN(id) v FROM kg_community_reports WHERE kind = 'goods' AND target_id = ?", [$gid])['v'];
+$db->tx(fn () => $rep->decide($rid, 'dismiss', []));
+$check(!isset($shown()['held']) && $r($seller, 'POST', '/v1/mall/items', $again)[0] === 200 && $r($buyer, 'GET', "/v1/mall/items/$gid")[0] === 200, '문제없음이면 다시 팔 수 있음');
+$tell($buyer, $gid); $rid = (int) $db->one("SELECT id v FROM kg_community_reports WHERE kind = 'goods' AND target_id = ? AND status = 'open'", [$gid])['v'];
+$db->tx(fn () => $rep->decide($rid, 'hide', []));
+$check($r($buyer, 'GET', "/v1/mall/items/$gid")[0] === 404 && $r($seller, 'POST', '/v1/mall/items', $again)[1]['code'] === 'GOODS_HELD', '관리자가 숨기면 한 건이어도 막힘');
 
 // 마지막 하나를 두 사람이
 $last = fn ($who) => $r($who, 'POST', '/v1/mall/orders', $order(['lines' => [['id' => $id, 'key' => '큼', 'qty' => 1]], 'expectTotal' => 7000]));

@@ -85,5 +85,32 @@ $check($st['periodEarned'] === 0 && $st['balance'] === 3000, '포인트 현황: 
 $db->run('UPDATE kg_accounts SET created_at = NOW() WHERE user_id = ?', [$b['id']]);
 $check($req($b, 'POST', '/v1/gifts', ['to' => $a['nick'], 'amount' => 100])[1]['code'] === 'TOO_NEW', '가입 7일 안에는 못 보냄');
 
+// 이모티콘 샵: 기본 꺼짐, 가격은 서버가 정하고, 선물은 하루 선물 한도에 합친다
+$check($req($a, 'GET', '/v1/emoticons')[1]['code'] === 'FEATURE_OFF', '이모티콘 샵은 기본 꺼짐');
+$on = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($on, array_replace_recursive($cfg->values, ['features' => ['emoticon' => 1]]));
+$shop = new App($db, new GuestCookieAuth($db, str_repeat('t', 40), $origin, '/api', true), new KgCouponClient($db, 3), false, $on);
+$buy = fn (array $u, string $set, array $body = [], ?string $key = null) => $shop->handle(new Request('POST', "/v1/emoticons/$set/buy", $u['h'] + ['idempotency-key' => $key ?? bin2hex(random_bytes(8))], json_encode((object) $body)));
+$own = fn (array $u) => $shop->handle(new Request('GET', '/v1/emoticons', $u['h'], ''))[1];
+$bal = fn (array $u) => (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$u['id']])['balance'];
+$d = $user('다'); $f = $user('라'); $mx = "@emo$pid:t.test"; $mxd = "@emd$pid:t.test";
+$db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mx, $f['id']]);
+$db->tx(fn () => $led->credit($d['id'], 5_000, '시험', 'admin:emo'));
+foreach (['kabi-day', 'none-work', 'kabi-none'] as $x) $check($buy($d, $x)[0] === 404, "무료·없는 세트는 404: $x");
+$key = bin2hex(random_bytes(8));
+$check($buy($d, 'kabi-work', ['price' => 1, 'points' => 0], $key)[0] === 200 && $bal($d) === 4_700, '서버 가격 300P로 받기');
+$check($buy($d, 'kabi-work', ['price' => 1, 'points' => 0], $key)[0] === 200 && $bal($d) === 4_700, '같은 요청을 다시 보내도 한 번만 뺌');
+$check($buy($d, 'kabi-work')[1]['code'] === 'ALREADY_OWNED' && $bal($d) === 4_700 && $own($d)['owned'] === ['kabi-work'], '이미 가진 세트는 포인트를 빼지 않음');
+$check($buy($f, 'kabi-work')[1]['code'] === 'INSUFFICIENT_POINTS' && $own($f)['owned'] === [], '포인트가 모자라면 받지 못함');
+$check($buy($d, 'kabi-love', ['to' => $mx])[1]['code'] === 'VERIFY_FIRST', '톡에 연결해야 선물');
+$db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mxd, $d['id']]);
+$check($buy($d, 'kabi-love', ['to' => $mxd])[1]['code'] === 'SELF_GIFT' && $buy($d, 'kabi-love', ['to' => '@none:t.test'])[0] === 404 && $buy($d, 'kabi-love', ['to' => null])[1]['code'] === 'BAD_RECEIVER' && $bal($d) === 4_700, '나·없는 사람·빈 값에게 선물 못 함');
+$check($buy($d, 'kabi-love', ['to' => $mx])[0] === 200 && $bal($d) === 4_400 && $own($f)['owned'] === ['kabi-love'] && $own($d)['owned'] === ['kabi-work'] && $bal($f) === 0, '선물: 내 포인트만 줄고 친구가 세트를 받음');
+$check($buy($d, 'kabi-love', ['to' => $mx])[1]['code'] === 'ALREADY_OWNED' && $bal($d) === 4_400, '친구가 가진 세트는 포인트를 빼지 않음');
+$n = 0; foreach (Kkb\Services\Emoticons::WHO as $w) if ($w !== 'kabi' && $buy($d, "$w-love", ['to' => $mx])[0] === 200) $n++;
+$check($n === 9 && $buy($d, 'kabi-trip', ['to' => $mx])[1]['code'] === 'GIFT_DAY_LIMIT' && $bal($d) === 1_700, '이모티콘 선물도 하루 3,000P 한도');
+$check(!in_array('kabi-love', $own($d)['popular'], true), '받은 수가 적으면 인기 순위를 내지 않음');
+[, $st] = $req($d, 'GET', '/v1/rewards/stats', null, ['days' => '7']);
+$check($st['spentBy']['item'] === 3_300, '포인트 현황: 이모티콘은 아이템');
+
 echo "social: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

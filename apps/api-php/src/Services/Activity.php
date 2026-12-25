@@ -39,7 +39,7 @@ final class Activity
     }
 
     /** 지갑 잠금과 요청 멱등 처리는 App의 단일 트랜잭션에서 수행한다. */
-    public function claim(string $uid, array $body): array
+    public function claim(string $uid, array $body, bool $judged = false): array
     {
         ContextCards::only($body, ['act', 'ref', 'game']);
         $ref = $body['ref'] ?? null;
@@ -54,6 +54,7 @@ final class Activity
             throw ApiError::badRequest('INVALID_REQUEST', '게임 아이디를 확인하세요.');
         }
         $this->linked($uid, true);
+        if (!$judged && $act === 'game' && ($body['game'] ?? null) === 'cardduel' && $this->cfg->get('features.cardduel')) return $this->paid($uid, 0); // 카드 대전은 서버가 판을 확인한 뒤(duelFinish)에만 준다
         $now = null;
         $game = '';
         $points = (new TodayPoints($this->db, $this->cfg))->amount($act, $body['game'] ?? null, $now);
@@ -145,7 +146,40 @@ final class Activity
         if ($today >= $this->daily($kind, $base) || in_array($kind, self::UNVERIFIED, true)) $points = 0;
         // 프로필은 서버에 소개나 사진이 실제로 있을 때만
         if ($kind === 'profile' && !$this->db->one('SELECT 1 FROM kg_profiles WHERE user_id = ? AND (COALESCE(bio, \'\') <> \'\' OR avatar IS NOT NULL)', [$uid])) $points = 0;
-        return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', "evt:$uid:$kind:$ref", $now));
+        $got = $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', "evt:$uid:$kind:$ref", $now);
+        // 새로 센 글·댓글이면 배지 숫자도 함께 준다(화면이 새 배지를 바로 알린다)
+        return $this->paid($uid, $got) + ($got > 0 && isset(BoardRank::SCORE[$kind]) && (int) $this->cfg->get('features.boardrank') === 1 ? ['counts' => (new BoardRank($this->db, $this->cfg))->counts($uid)] : []);
+    }
+
+    private const DUEL_SECONDS = 40; // 이보다 빨리 끝난 판은 사람이 둔 것으로 보지 않는다
+    private static function duelKey(string $uid): string { return 'cd:' . substr(hash('sha256', $uid), 0, 33); }
+    /** 카드 대전 시작: 씨앗은 서버가 뽑아 적어 둔다. 한 사람에 한 판만(새로 시작하면 앞 판은 버린다) */
+    public function duelStart(string $uid, array $body): array
+    {
+        $this->on('cardduel'); ContextCards::only($body, []); $this->linked($uid, true);
+        $k = self::duelKey($uid); $seed = random_int(1, 2147483646);
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
+        $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_TIMESTAMP(), ?)', [$k, $seed]);
+        return ['seed' => $seed];
+    }
+    /** 카드 대전 끝: 내가 둔 수만 받아 서버가 같은 판을 처음부터 다시 돌린다. 끝까지 둔 판이면 이기든 지든 그날 게임 값 */
+    public function duelFinish(string $uid, array $body): array
+    {
+        $this->on('cardduel'); ContextCards::only($body, ['kind', 'foe', 'level', 'rule', 'deck', 'moves']);
+        ['kind' => $kind, 'foe' => $foe, 'level' => $level, 'rule' => $rule, 'deck' => $deck, 'moves' => $moves] = $body + array_fill_keys(['kind', 'foe', 'level', 'rule', 'deck', 'moves'], null);
+        $data = CardDuelRules::data();
+        if (!is_int($kind) || !in_array($foe, [1, 2, 3], true) || !in_array($level, [0, 1, 2], true) || !is_string($rule) || !isset($data['rules'][$rule]) || !is_array($deck) || !CardDuelRules::deckOk($kind, $deck)
+            || !is_array($moves) || !array_is_list($moves) || count($moves) > 900) throw ApiError::badRequest('INVALID_REQUEST', '판 기록을 확인하세요.');
+        $this->linked($uid, true);
+        $k = self::duelKey($uid);
+        $row = $this->db->one('SELECT TIMESTAMPDIFF(SECOND, window_start, UTC_TIMESTAMP()) s, hits FROM kg_rate_limits WHERE user_id = ? ORDER BY window_start DESC LIMIT 1 FOR UPDATE', [$k]);
+        if ($row === null || (int) $row['s'] > 10800) throw ApiError::badRequest('DUEL_NOT_STARTED', '이 판은 포인트를 받을 수 없어요. 새 판을 시작해 주세요');
+        if ((int) $row['s'] < self::DUEL_SECONDS) throw ApiError::badRequest('DUEL_TOO_SOON', '너무 빨리 끝난 판이에요');
+        $s = CardDuelRules::start((int) $row['hits'], [$kind, $foe], [$deck, $data['decks'][$foe]], $rule); $i = 0;
+        while ($s['win'] === -1) if (!CardDuelRules::play($s, $s['p'] ? CardDuelRules::think($s, $level) : ($moves[$i++] ?? null))) throw ApiError::badRequest('DUEL_BAD_MOVES', '판 기록이 규칙과 맞지 않아요');
+        if ($i !== count($moves)) throw ApiError::badRequest('DUEL_BAD_MOVES', '판 기록이 규칙과 맞지 않아요');
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]);
+        return $this->claim($uid, ['act' => 'game', 'game' => 'cardduel'], true) + ['win' => $s['win']];
     }
 
     private function ad(array $body): string

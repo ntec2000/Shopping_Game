@@ -64,7 +64,15 @@ final class Badges
             'liveEntries' => $n('SELECT COUNT(*) n FROM kg_live_entries WHERE user_id = ?'),
             'liveWins' => $n("SELECT COUNT(*) n FROM kg_live_rounds WHERE winner_user_id = ? AND winner_kind = 'USER'"),
             'videos' => $n("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'video:done:%'"),
+            // 쇼핑: 끝난 주문만(선물 받은 것, 내 가게 주문은 빼고). shops는 서로 다른 쇼핑몰 가게 수
+            'orders' => $n("SELECT COUNT(*) n FROM kg_mall_orders o JOIN kg_mall_shops s ON s.id = o.shop_id AND s.owner_id <> o.user_id WHERE o.user_id = ? AND o.gift_id IS NULL AND o.status IN ('picked','delivered')")
+                + $n("SELECT COUNT(*) n FROM kg_store_orders WHERE user_id = ? AND status = 'picked'")
+                + $n("SELECT COUNT(*) n FROM kg_shop_orders o JOIN kg_talk_shops s ON s.id = o.shop_id AND s.owner_id <> o.buyer_id WHERE o.buyer_id = ? AND o.state = 'done'"),
+            'shops' => $n("SELECT COUNT(DISTINCT o.shop_id) n FROM kg_mall_orders o JOIN kg_mall_shops s ON s.id = o.shop_id AND s.owner_id <> o.user_id WHERE o.user_id = ? AND o.gift_id IS NULL AND o.status IN ('picked','delivered')"),
+            'stampCards' => $n("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND (source_key LIKE 'stamp:%' OR source_key LIKE 'shopstamp:%')"),
+            // 가장 길게 이어진 출석: 날짜에서 순번을 빼면 이어진 날끼리 같은 값이 된다
+            'streak' => $n("SELECT COALESCE(MAX(c), 0) n FROM (SELECT COUNT(*) c FROM (SELECT DATE_SUB(period_key, INTERVAL ROW_NUMBER() OVER (ORDER BY period_key) DAY) g FROM kg_mission_claims WHERE user_id = ? AND mission_id = 'attendance') a GROUP BY g) b"),
             'miniGames' => $n("SELECT COUNT(*) n FROM kg_minigame_sessions WHERE user_id = ? AND status = 'DONE'"),
-        ]];
+        ] + ($this->cfg !== null && (int) $this->cfg->get('features.boardrank') === 1 ? (new BoardRank($this->db, $this->cfg))->counts($u) : [])];
     }
 }

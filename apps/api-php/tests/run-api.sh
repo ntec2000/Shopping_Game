@@ -79,10 +79,17 @@ mariadb -uroot "$DB" < ../../db/mariadb/0074_app_sends.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0075_ad_interests.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0076_indexes.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0078_link_verified.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0079_emoticons.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0080_mall_gifts.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0081_auction_types.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0082_sing_songs.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0083_open_polls.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0084_leave_reasons.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0085_surveys.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0086_hwatu.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0087_ad_caps.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0088_board_plays.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0089_survey_spots.sql
 php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
@@ -93,6 +100,8 @@ sleep 1
 php tests/PolicyTest.php
 php tests/ClientIpTest.php
 php tests/EngineTest.php
+php tests/BoardRulesTest.php
+php tests/CardDuelTest.php
 php tests/RequestPathTest.php
 php tests/RequestBodyTest.php
 php tests/RequestJsonObjectTest.php
@@ -109,11 +118,13 @@ php tests/WithdrawTest.php
 php tests/OrderTest.php
 php tests/MallSellerTest.php
 php tests/MallTest.php
+php tests/MallGiftsTest.php
 php tests/ShopCreatorTest.php
 php tests/ShopOrderRulesTest.php
 php tests/ShopOrdersDbTest.php
 php tests/VideoAdTest.php
 php tests/StampQrTest.php
+php tests/ShopStampsTest.php
 php tests/GoalsTest.php
 KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/ActivityTest.php
 KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/TodayPointsTest.php
@@ -140,9 +151,14 @@ php tests/ReferralsTest.php
 php tests/PointsRulesTest.php
 php tests/VideoManageTest.php
 php tests/ActivityEventsTest.php
+php tests/CardDuelDbTest.php
 php tests/InsightTest.php
 php tests/AdTargetTest.php
 php tests/ReferralCashTest.php
 php tests/BadgeMarksTest.php
+php tests/BoardRankTest.php
+php tests/SurveysTest.php
+php tests/BoardPlaysTest.php
 php tests/PayOnceTest.php
 php tests/AppSendTest.php
+php tests/HwatuTest.php
