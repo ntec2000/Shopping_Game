@@ -15607,4 +15607,9 @@ export const shopFil: Record<string, string> = {
   "송장을 지웠어요.": "Nabura ang tracking number.",
   "계획을 지웠어요.": "Nabura ang plano.",
   "D-Day를 지웠어요.": "Nabura ang D-Day.",
+  "알림과 대화": "Mga abiso at chat",
+  "화면과 언어": "Screen at wika",
+  "데이터와 AI": "Data at AI",
+  "도움말과 앱 정보": "Tulong at impormasyon ng app",
+  "현재 위치": "Kasalukuyang lokasyon",
 };

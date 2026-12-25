@@ -1,0 +1,70 @@
+/*
+ * 메뉴 부품(2026-12-26): 옆 메뉴 · 접는 메뉴 · 미끄러지는 탭 · 붙는 머리줄 · 경로 · 스크롤 위치. 쓰는 곳과 규칙은 docs/메뉴_패턴.md.
+ * 부품은 ui/drawer.ts, ui/fold.ts, ui/ink.ts, ui/crumbs.ts, ui/chipbar.ts. 색은 테마 변수만 쓴다.
+ */
+
+/* 1. 접는 메뉴. 펴지는 움직임을 모르는 브라우저에서는 바로 펴진다 */
+.fold { interpolate-size: allow-keywords; } .fold[hidden] { display: none; }
+.fold::details-content { block-size: 0; overflow: clip; transition: block-size .24s var(--glide), content-visibility .24s allow-discrete; }
+.fold[open]::details-content { block-size: auto; }
+html .fold.fold > summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; color: var(--ink); list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 6px 0 auto; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .24s var(--glide); }
+.fold[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.fold > summary:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; border-radius: 12px; }
+.fold__t { display: grid; gap: 2px; min-width: 0; font-size: .9375rem; font-weight: 600; } .fold__t small { overflow: hidden; color: var(--ink-3); font-size: .8125rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+html.kd .k .fold__t h2 { margin: 0; color: var(--ink); font-size: .9375rem; font-weight: 600; }
+.fold__b { padding-bottom: 8px; }
+/* 마이와 설정: 카드 한 장에 묶음이 차례로 */
+html.kd .me__links { border: 1px solid var(--line); border-radius: var(--r-card, 20px); background: var(--surface); padding: 4px 16px; }
+html.kd .me__links > section:not([hidden]) ~ section, .set-list > .fold:not([hidden]) ~ .fold { border-top: 1px solid var(--line); }
+html.kd .me__links .me__link { padding-inline-start: 12px; } .set-list > .fold .set-row { padding-inline-start: 12px; }
+
+/* 2. 옆 메뉴. 아래 메뉴(90) 위로 화면 높이를 다 쓴다 */
+html .mdl.mdl.drw { z-index: 100; display: block; padding: 0; background: rgb(16 16 16 / .5); animation: drw-dim .24s ease-out; }
+html .mdl.mdl.drw .mdl__box { position: absolute; inset-block: 0; inset-inline-end: 0; width: min(340px, 88vw); max-width: none; max-height: none; border-radius: 24px 0 0 24px; padding: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; box-shadow: none; animation: none; transition: transform .3s cubic-bezier(.32, .72, 0, 1); }
+html[dir=rtl] .mdl.mdl.drw .mdl__box { border-radius: 0 24px 24px 0; --out: -100%; }
+@starting-style { html .mdl.mdl.drw .mdl__box { transform: translateX(var(--out, 100%)); } }
+html .mdl.mdl.drw.is-out .mdl__box { transform: translateX(var(--out, 100%)) !important; transition: transform .18s ease-out; }
+html .mdl.mdl.drw .mdl__box::before { content: none; }
+html .mdl.mdl.drw .mdl__x { float: inline-end; position: sticky; top: calc(env(safe-area-inset-top) + 8px); margin: calc(env(safe-area-inset-top) + 8px) 8px -52px; z-index: 2; width: 44px; height: 44px; }
+@keyframes drw-dim { from { background: transparent; } }
+.drw__in { display: grid; gap: 12px; padding: calc(env(safe-area-inset-top) + 12px) 20px calc(env(safe-area-inset-bottom) + 24px); }
+.drw__in a { color: var(--ink); text-decoration: none; }
+.drw__in > .drw__me { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 48px; margin: calc(-12px - env(safe-area-inset-top)) -20px 0; padding-block: calc(env(safe-area-inset-top) + 10px) 8px; padding-inline: 20px 68px; background: var(--surface); } .drw__me .talk-av { width: 44px; height: 44px; border-radius: 16px; } .drw__me span:last-child { display: grid; min-width: 0; } .drw__me b { overflow: hidden; font-size: 1.0625rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; } .drw__me small { overflow: hidden; color: var(--ink-3); font-size: .8125rem; text-overflow: ellipsis; }
+.drw__in .drw__find { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--surface-2); color: var(--ink-2); font-size: .9375rem; } .drw__find svg { width: 20px; height: 20px; }
+.drw__qs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.drw__q { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 68px; padding: 8px 4px; border: 0; border-radius: 14px; background: var(--lime-wash); color: var(--ink); font: inherit; font-size: .8125rem; font-weight: 600; text-align: center; cursor: pointer; } .drw__q svg { width: 22px; height: 22px; }
+.drw .fold + .fold { border-top: 1px solid var(--line); } .drw .fold[open] > summary { font-weight: 700; }
+.drw h3 { margin: 8px 0 2px; color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
+.drw ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; margin: 0; padding: 0; list-style: none; }
+.drw li a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border-radius: 12px; font-size: .8125rem; font-weight: 600; line-height: 1.3; word-break: keep-all; } .drw li a > :first-child { flex: none; } .drw li a[aria-current] { background: var(--lime); color: var(--on-lime); }
+.drw__in a:active, .drw__q:active { background: var(--lime); color: var(--on-lime); } .drw__in .drw__me:active { background: none; color: var(--ink); }
+.drw__all { display: grid; place-items: center; min-height: 48px; border-radius: 14px; background: var(--surface-2); font-size: .9375rem; font-weight: 600; }
+.drw :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* 3. 미끄러지는 탭: 고른 표시는 칸 안의 ::before 하나. 옮기는 일은 ui/ink.ts */
+html.kd .talk-start--top a[aria-current=page] { position: relative; box-shadow: none; }
+html.kd .talk-start--top a[aria-current=page]::before { content: ''; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--ink); }
+html.kd .k .talk-filters .talk-filter.talk-filter[aria-pressed=true] { position: relative; isolation: isolate; background: none; }
+html.kd .k .talk-filter[aria-pressed=true]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 999px; background: var(--ink); }
+
+/* 4. 붙는 머리줄: 채팅 목록을 내려도 채팅·친구·마이 스토리·커뮤니티 줄은 남는다 */
+@media (max-width: 1023px) { html.kd .k .main .talk > .talk-start--top { position: sticky; top: 0; z-index: 6; box-shadow: 0 -8px 0 var(--bg); margin-inline: -16px; padding-inline: 16px; background: var(--bg); } }
+
+/* 5. 경로: 관리자처럼 깊은 화면 */
+.crumbs { min-width: 0; } .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; margin: 0; padding: 0; list-style: none; color: var(--ink-3); font-size: .8125rem; }
+.crumbs li { display: flex; align-items: center; min-width: 0; min-height: 44px; } .crumbs li + li::before { content: ''; flex: none; width: 6px; height: 6px; margin: 0 9px 0 5px; border: solid var(--ink-3); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); } [dir=rtl] .crumbs li + li::before { transform: rotate(-135deg); }
+.crumbs button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .8125rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .crumbs li[aria-current] { color: var(--ink); font-weight: 700; }
+.am-head .crumbs { flex: 1; }
+
+/* 6. 스크롤 위치: 전체 메뉴의 중분류 줄이 위에 붙고, 지금 보는 구역이 켜진다 */
+.mn-pane .mn-subnav { position: sticky; top: -8px; z-index: 3; flex-wrap: nowrap; margin: 0 -12px 6px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; background: var(--surface); } .mn-subnav::-webkit-scrollbar { display: none; }
+.mn-subnav a { flex: none; transition: background-color .2s, color .2s; } .mn-pane .mn-subnav a[aria-current] { background: var(--ink); color: var(--surface); }
+html.kd .mn-browse > .mn-side { top: 0; }
+
+/* 동작 줄이기: 옆 메뉴는 제자리에서 나타나고, 접는 메뉴는 바로 펴진다 */
+@media (prefers-reduced-motion: reduce) {
+  html .mdl.mdl.drw .mdl__box, html .mdl.mdl.drw.is-out .mdl__box { transform: none !important; transition: none; }
+  .fold::details-content, .fold > summary::after { transition: none; }
+}

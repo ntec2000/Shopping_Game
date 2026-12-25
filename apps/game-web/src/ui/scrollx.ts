@@ -1,3 +1,5 @@
+import { ink } from './ink.ts';
+
 /** 옆으로 넘기는 줄(탭, 거르기 단추): 더 있으면 끝을 흐리게 하고, 지금 고른 칸을 보이는 곳으로 옮긴다. 화면마다 따로 손대지 않는다 */
 const seen = new WeakSet<Element>();
 const PICKED = '[aria-current="page"], [aria-pressed="true"], [aria-selected="true"]';
@@ -15,6 +17,7 @@ function mark(el: HTMLElement) {
 }
 
 function scan(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('.talk-start--top, .talk-filters').forEach(ink);
   for (const el of root.querySelectorAll<HTMLElement>('nav, [role="tablist"], [class*="tabs"], [class*="filters"], [class*="chips"], [class*="bar"]')) {
     const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') mark(el);
   }

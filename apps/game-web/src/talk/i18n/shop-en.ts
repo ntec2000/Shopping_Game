@@ -14772,4 +14772,9 @@ export const shopEn: Record<string, string> = {
   "송장을 지웠어요.": "Tracking number deleted.",
   "계획을 지웠어요.": "Plan deleted.",
   "D-Day를 지웠어요.": "D-Day deleted.",
+  "알림과 대화": "Notifications and chats",
+  "화면과 언어": "Screen and language",
+  "데이터와 AI": "Data and AI",
+  "도움말과 앱 정보": "Help and app info",
+  "현재 위치": "Current location",
 };
