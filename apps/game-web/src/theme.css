@@ -133,7 +133,7 @@ body { background: var(--bg); font-size: 1.0625rem; }
 .games--home .game__badge { align-self: center; }
 .hero__credit { left: auto; right: 12px; top: 10px; font-size: .6875rem; }
 .ts__h { font-size: 1.0625rem; }
-.promo__icon { display: none; }
+
 .promo__link::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); flex: none; }
 .hero__credit { top: auto; bottom: 4px; right: 10px; color: rgb(255 255 255 / .55); }
 .hero::before { background: linear-gradient(180deg, rgb(19 19 22 / .1) 0%, rgb(19 19 22 / .55) 40%, rgb(19 19 22 / .94) 80%); }
@@ -265,7 +265,7 @@ body { background: var(--bg); font-size: 1.0625rem; }
 .lv__next { font-size: .9375rem; color: var(--mint-ink); }
 .lv__bar { background: var(--surface-2); }
 .lv__counts { font-size: .8125rem; }
-.lv--live .lv__ai, .lv__ai { background: var(--surface-2); color: var(--ink-2); }
+
 .lv__live-dot { animation: none; }
 .lv-log li { font-size: .9375rem; }
 .lv-log time { font-size: .8125rem; }
@@ -354,4 +354,4 @@ a, button, summary, [role='button'] { touch-action: manipulation; }
 .topbar__title img, .tabbar__logo { filter: none; }
 .topbar__title img { height: 22px; }
 /* 쉬운 모드: rem으로 적은 글자가 모두 함께 커진다 */
-html.big-ui { font-size: 125%; } .big-ui .btn, .big-ui .inp { min-height: 56px; } .big-ui .newsbar, .big-ui .xbar, .big-ui .xbar__tick-host, .big-ui .adban { display: none !important; } .big-ui *, .big-ui *::before, .big-ui *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .big-ui .talk-care { padding: 14px; border: 2px solid #b3261e; border-radius: 12px; font-size: 1.0625rem; }
+html.big-ui { font-size: 125%; } .big-ui .btn, .big-ui .inp { min-height: 56px; } .big-ui .newsbar, .big-ui .xbar__tick-host, .big-ui .adban { display: none !important; } .big-ui *, .big-ui *::before, .big-ui *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .big-ui .talk-care { padding: 14px; border: 2px solid #b3261e; border-radius: 12px; font-size: 1.0625rem; }

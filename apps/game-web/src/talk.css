@@ -49,7 +49,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-img.is-sticker { border-radius: 0; background: none; } .talk-img.is-sticker img { width: 150px; min-height: 0; }
 .talk-imgs { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; width: min(72vw, 340px); max-width: 100%; } .talk-imgs.is-tall .talk-img { aspect-ratio: 3 / 4; } .talk-imgs__more { position: absolute; right: 0; bottom: 0; width: calc(50% - 1.5px); aspect-ratio: 1; border: 0; border-radius: 6px; background: rgba(0, 0, 0, .55); color: var(--surface, white); font-size: 1.25rem; font-weight: 700; cursor: pointer; } .talk-imgs.is-tall .talk-imgs__more { aspect-ratio: 3 / 4; } .talk-imgs .talk-img { border-radius: 6px; aspect-ratio: 1; } .talk-imgs .talk-img img { width: 100%; height: 100%; max-height: none; min-height: 0; object-fit: cover; }
 .talk-img { max-width: 100%; } .talk-img img { --h: min(60dvh, 460px); width: max(132px, min(72vw, 340px, var(--h) * var(--r, 1))); height: auto; max-width: 100%; max-height: var(--h); min-height: 48px; object-fit: cover; } /* 한 장은 잘리지 않게 전체를 보인다: 가로 사진은 말풍선 폭까지, 세로 캡처는 높이 한도에 맞춰 폭을 줄인다(--r은 가로÷세로). 이어 붙인 아주 긴 캡처만 위아래를 가린다 */
-.pv { display: grid; gap: 10px; padding-bottom: 14px; } .pv-view { display: grid; place-items: center; min-height: 40dvh; max-height: 68dvh; overflow-y: auto; touch-action: pan-y pinch-zoom; } .pv-view .talk-full { max-height: 66dvh; } .pv-bar { display: flex; align-items: center; justify-content: center; gap: 18px; font-weight: 600; } .pv-bar button { font-size: 1.5rem; } .pv-bar button:disabled { opacity: .3; } .pv .club-row { justify-content: center; }
+.pv { display: grid; gap: 10px; padding-bottom: 14px; } .pv .club-row { justify-content: center; }
 .pv-grid { align-self: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; } .pv-grid button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface-2); } .pv-grid img { width: 100%; height: 100%; object-fit: cover; } .pv-grid img:not([src]) { visibility: hidden; } .pv-grid [aria-current] { outline: 3px solid var(--deep, var(--brand)); outline-offset: -3px; }
 .talk-full { display: block; max-width: 100%; max-height: 75dvh; margin: 0 auto; }
 .talk-ask { margin: 0; padding: 20px; }
@@ -199,12 +199,13 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-filters::-webkit-scrollbar { display: none; }
 .talk-filter { flex: none; min-height: 44px; padding: 0 16px; border-color: transparent; white-space: nowrap; font-size: .9375rem; }
 .talk-filter[aria-pressed="true"] { background: var(--deep); border-color: var(--deep); color: #fff; }
-.talk-hello { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 14px; } .talk-hello p { flex: 1 1 100%; margin: 0; color: var(--ink-2); } .talk-hello .btn { min-height: 44px; }
+.talk-hello { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 28px 16px; border-radius: 16px; background: var(--surface); text-align: center; } .talk-hello p { flex: 1 1 100%; margin: 0 0 4px; color: var(--ink-2); text-wrap: balance; } .talk-hello .btn { min-height: 44px; }
 
 /* 한 줄 메뉴 */
 .talk-menu { display: grid; } .talk-menu h3 { margin: 10px 0 0; color: var(--ink-3); font-size: .8125rem; font-weight: 700; }
 .talk-item { width: 100%; min-height: 48px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
 .talk-menu .talk-item:last-child { border-bottom: 0; }
+.talk-item:has(> svg) { display: flex; align-items: center; gap: 14px; } .talk-item > svg { flex: none; width: 20px; height: 20px; color: var(--ink-2); stroke-width: 1.75; } .talk-item.is-danger > svg { color: inherit; }
 .talk-item.is-danger { color: #b3261e; } .talk-item:disabled { opacity: .5; }
 .talk-do { gap: 4px; } .talk-do .talk-reacts { flex-wrap: nowrap; justify-content: space-between; padding: 8px 0; } .talk-do .talk-react { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; font-size: 1.25rem; background: none; } .talk-do .talk-react[aria-pressed=true] { background: var(--lime-wash); }
 .talk-pick label.talk-row { cursor: pointer; } .talk-pick input[type=checkbox] { flex: none; width: 24px; height: 24px; accent-color: var(--lime-ink); } .talk-pick .inp { margin: 0; }
@@ -287,18 +288,12 @@ html.kd .talk-send .inp { flex: 1 1 100%; min-height: 44px; max-height: 40dvh; p
 .set-themes b { position: absolute; inset: auto 9px 7px auto; width: 26px; height: 9px; border-radius: 5px; background: var(--a); } .set-themes small { font-size: .8125rem; text-align: center; line-height: 1.2; }
 .set-own { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; } .set-own label { display: flex; align-items: center; gap: 10px; min-width: 0; } .set-own span { display: grid; } .set-own small { color: var(--ink-3); } .set-own input[type=color] { flex: none; width: 48px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: none; }
 .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.add-big { display: grid; gap: 4px; min-height: 92px; padding: 14px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
-.add-big b { font-size: 1.0625rem; }
-.add-big small { color: var(--ink-2); font-size: .8125rem; }
-.add-big:first-child { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
-.add-big:first-child small { color: inherit; }
-.add-big:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
 .add-id, .add-more { display: grid; gap: 8px; }
-.add-qr { justify-self: center; text-align: center; }
+
 .profile-ask { display: grid; gap: 2px; width: 100%; text-align: left; font: inherit; cursor: pointer; border: 1.5px solid var(--lime); }
 .profile-ask small { color: var(--ink-2); }
 .k-new { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--lime); color: var(--on-lime, #000); font-size: .75rem; vertical-align: 2px; }
-.k-book__go { min-height: 56px; font-size: 1.0625rem; }
 .talk-newbie { white-space: nowrap; margin-left: .3em; }
 /* 긴 방 이름은 이름만 줄이고 표시·인원·시간은 늘 보이게 */
 .talk-rooms .talk-row__t { grid-template-columns: minmax(0, 1fr); }
@@ -345,12 +340,7 @@ html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; wid
 .vv__side--l { left: 6px; } .vv__side--r { right: 6px; }
 .vv__b:focus-visible, .vv__side:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
 /* 테마 미리 보기: 지금 칠해진 변수로 그린 작은 앱 */
-.set-preview { display: grid; gap: 8px; padding: 12px; margin-bottom: 8px; border-radius: 16px; background: var(--theme-bg, var(--bg)); border: 1px solid var(--line); }
-.set-preview__bar { display: flex; align-items: center; justify-content: space-between; } .set-preview__bar b { font-weight: 600; }
-.set-preview__pill { padding: 2px 10px; border-radius: 999px; background: var(--lime-wash); color: var(--ink); font-size: .8125rem; font-weight: 600; }
-.set-preview p { margin: 0; max-width: 75%; padding: 8px 12px; border-radius: 16px; font-size: .8125rem; }
-.set-preview__other { background: var(--surface); color: var(--ink); } .set-preview__mine { justify-self: end; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); }
-.set-preview__btn { justify-self: stretch; text-align: center; padding: 10px; border-radius: 12px; background: var(--lime); color: var(--on-lime); font-weight: 600; }
+
 .set-themes button[aria-pressed='true'] span { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
 .set-tgroup + .set-tgroup { margin-top: 4px; }
 .set-tgroup .set-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 묶음마다 6개라 3칸 두 줄로 */

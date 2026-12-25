@@ -46,15 +46,7 @@ body { background: var(--bg); color: var(--ink); }
 .sheet { background: var(--surface); border-color: var(--line); }
 
 /* ── 맨 위 실시간 줄: 뉴스·공연 흐름 + 날씨 칩 ── */
-.xbar { display: grid; gap: 8px; margin: 4px 0 12px; }
-.xbar__tick { display: flex; align-items: center; height: 40px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
-.xbar__tick > b { flex: none; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: var(--lime); color: var(--on-lime); font-size: .75rem; font-weight: 600; letter-spacing: .06em; }
-.xbar__tick > b::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #e5352b; animation: x-blink 1.2s infinite; }
-.xbar__lane { flex: 1; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 24px), transparent); }
-.xbar__run { display: inline-flex; gap: 28px; white-space: nowrap; padding-left: 12px; animation: x-run var(--dur, 60s) linear infinite; }
-.xbar__run a, .xbar__run span { color: var(--ink); text-decoration: none; font-size: .9375rem; display: inline-flex; gap: 6px; align-items: center; }
-.xbar__run small { color: var(--ink-3); font-size: .75rem; }
-.xbar__tick:hover .xbar__run, .xbar__tick:focus-within .xbar__run { animation-play-state: paused; }
+
 .xbar__chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .xchip { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-3); font-size: .75rem; text-decoration: none; min-height: 52px; }
 .xchip svg { grid-row: span 2; }
@@ -142,7 +134,7 @@ body { background: var(--bg); color: var(--ink); }
 .lx-opts label { display: flex; gap: 8px; align-items: center; font-size: .9375rem; }
 .lx-fine { font-size: .75rem; color: var(--ink-3); margin: 8px 0 0; }
 
-@media (prefers-reduced-motion: reduce) { .xbar__run { animation: none; } .xb.is-pop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .xb.is-pop { animation: none; } }
 .xbar__tick-host { margin: 4px 0 10px; --kg-news-h: 40px; --kg-news-radius: 14px; --kg-news-bg: var(--surface); --kg-news-fg: var(--ink); --kg-news-line: var(--line); --kg-news-tag-bg: var(--lime); --kg-news-tag-fg: var(--on-lime); }
 .xbar__chips { margin-bottom: 12px; }
 .x-hero canvas { width: 150px; height: 163px; top: 16px; right: -8px; }
@@ -268,7 +260,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-slot__lights { display: flex; justify-content: space-between; } .gx-slot__lights i { width: 10px; height: 10px; border-radius: 50%; background: #f8c630; animation: x-blink 1s infinite; }
 .gx-slot__lights i:nth-child(2n) { animation-delay: .5s; }
 .gx-dice { grid-auto-flow: column; justify-content: center; }
-.gx-die { font-size: 3.4375rem; line-height: 1; color: #fff; } .gx-die.is-roll { transform: rotate(18deg); }
+
 .gx-keno { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .gx-kn { aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-weight: 600; font-size: .8125rem; }
 .gx-kn[aria-pressed='true'] { background: var(--lime); color: var(--on-lime); }
@@ -346,18 +338,7 @@ body { background: var(--bg); color: var(--ink); }
 
 /* ── 푸터 ── */
 .xf { margin: 28px -16px 0; padding: 28px 20px 24px; background: #08080a; border-top: 1px solid var(--line); color: #9c9ca3; font-size: .8125rem; display: grid; gap: 20px; }
-.xf__brand { position: relative; display: grid; gap: 8px; }
-.xf__brand img { height: 48px; width: auto; justify-self: start; }
-.xf__brand p { margin: 0; color: #c8c8ce; font-size: .9375rem; }
-.xf__top { position: absolute; right: 0; top: 0; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--lime); color: var(--on-lime); font-size: 1.0625rem; font-weight: 700; }
-.xf__cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 12px; }
-@media (min-width: 640px) { .xf__cols { grid-template-columns: repeat(4, 1fr); } }
-.xf__cols div { display: grid; gap: 2px; align-content: start; }
-.xf__cols b { color: #f5f5f2; font-size: .8125rem; margin-bottom: 4px; }
-.xf__cols a { color: #9c9ca3; text-decoration: none; min-height: 32px; display: flex; align-items: center; }
-.xf__cols a:hover { color: var(--lime); }
-.xf__info { display: grid; gap: 4px; padding-top: 16px; border-top: 1px solid #1f1f24; }
-.xf__info p { margin: 0; line-height: 1.6; } .xf__info b { color: #f5f5f2; }
+
 .xf__legal { display: flex; flex-wrap: wrap; gap: 0 14px; } .xf__legal a, .xf__legal button { padding: 0; border: 0; background: none; font: inherit; color: #c8c8ce; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
 .xf__fine { margin: 0; font-size: .75rem; line-height: 1.6; color: #7c7c84; }
 .corp { display: none; }
@@ -388,7 +369,7 @@ body { background: var(--bg); color: var(--ink); }
 /* v14: 테두리 버튼은 흰 바탕 위 진한 글자, 라임 위 글자는 항상 검정 */
 .btn.btn--line, .btn--line { background: var(--surface); color: var(--ink) !important; border: 1.5px solid var(--ink-3); }
 /* v14: 라임(옛 보라) 바탕 위 흰 글자 → 검정 */
-.coin, .wallet, .day--today .day__dot, .menu__del, .u353-go:not(:disabled), .tm-dot.is-done, .arc-pad.is-bad, .lcell[data-mark='fix'], .skip, .lv__badge { color: var(--on-lime); }
+.coin, .wallet, .day--today .day__dot, .u353-go:not(:disabled), .tm-dot.is-done, .arc-pad.is-bad, .lcell[data-mark='fix'], .skip, .lv__badge { color: var(--on-lime); }
 .wallet .btn--line, .wallet__actions .btn--line { color: var(--on-lime) !important; border-color: var(--on-lime); background: transparent; }
 .ft-fun { background: var(--surface-2); color: var(--ink); }
 .adclock { margin: 6px 4px 0; font-size: .8125rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px; }
@@ -428,7 +409,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-msg.is-win { color: var(--lime-ink); font-weight: 600; }
 
 /* 포인트 현황 (#/points) */
-.ptchart { width: 100%; height: auto; display: block; color: var(--ink); margin: 4px 0 0; }
+
 .points__range { margin: -4px 0 8px; font-size: .8125rem; }
 .points__sum { padding-top: 4px; padding-bottom: 4px; }
 .points__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }

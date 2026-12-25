@@ -1,6 +1,7 @@
 /** 연락처에 있는 까까바톡 회원을 '추천 친구'에 올린다. 바로 친구로 넣지 않고, 사람이 골라서 추가한다.
  *  앱: 하루 한 번 휴대폰 연락처와 맞춘다. 웹: 한 번 고른 연락처를 이 기기 안에 잠가 두고(kit/vault) 하루 한 번 바꾼 값(해시)으로 다시 확인한다 */
 import { acts, h, raw, set, toast, tr } from '../ui/dom.ts';
+import { lucide } from '../ui/lucide.ts';
 import { openModal } from '../ui/modal.ts';
 import { askApp, inApp } from '../ui/app-shell.ts';
 import { befriend, blockedOf, friendsOf, saveFriends } from './friends.ts';
@@ -134,7 +135,7 @@ export function bookSection(c: MatrixClient, pick: () => void): HTMLElement {
   let rows: BookRow[] | null = null, text = '';
   void inviteText().then((t) => { text = t; }); void prepInvite(c).catch(() => {});
   const draw = () => {
-    if (!rows?.length) { set(box, h('button', { class: 'btn btn--block k-book__go', type: 'button', onclick: pick }, '내 연락처에서 친구 찾기'), h('small', {}, '연락처의 번호는 알아볼 수 없게 바꿔 비교하고 서버에 남기지 않아요. 연락처는 이 기기에만 잠가 둬요.')); return; }
+    if (!rows?.length) { set(box, h('button', { class: 'talk-row', type: 'button', onclick: pick }, h('span', { class: 'talk-short' }, lucide('contact')), h('span', { class: 'talk-row__t' }, h('b', {}, '내 연락처에서 친구 찾기'), h('small', {}, '번호는 알아볼 수 없게 바꿔 비교하고 서버에 남기지 않아요')))); return; }
     const d = friendsOf(c), blocked = new Set(blockedOf(c)), v = q.value.trim(), digits = v.replace(/\D/g, '');
     const hit = (r: BookRow) => !v || r.n.includes(v) || !!digits && r.p.includes(digits.replace(/^0/, ''));
     const mates = rows.filter((r) => r.id && r.id !== c.session.userId && !d.friends[r.id] && !blocked.has(r.id) && hit(r)), rest = rows.filter((r) => !r.id && hit(r));

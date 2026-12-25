@@ -23,19 +23,6 @@ html.kd .sheet.st-panel { padding-block: 18px; }
 .eb-key i { width: 14px; height: 14px; border-radius: 4px; background-color: var(--c); }
 .eb-key .p2 { background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / .6) 0 2px, transparent 2px 5px); } .eb-key .p3 { background-image: radial-gradient(rgb(255 255 255 / .75) 1.4px, transparent 1.6px); background-size: 5px 5px; } .eb-key .p4 { background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / .6) 0 2px, transparent 2px 5px); } .eb-key .p5 { background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / .6) 0 2px, transparent 2px 5px); } .eb-key .p6 { background-image: conic-gradient(rgb(255 255 255 / .55) 25%, transparent 0 50%, rgb(255 255 255 / .55) 0 75%, transparent 0); background-size: 8px 8px; }
 
-.st-plot { position: relative; min-width: 0; margin-top: 10px; }
-.st-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y pinch-zoom; border-radius: 8px; cursor: crosshair; }
-.st-plot svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.st-grid { stroke: var(--line); stroke-width: 1; }
-.st-tick { fill: var(--ink-3); font-size: .6875rem; }
-.st-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.st-area { fill: var(--lime); fill-opacity: .5; }
-.st-bar { fill: var(--ink); transition: opacity .12s ease; } .st-bar.is-off { opacity: .28; }
-.st-cross { stroke: var(--ink-3); stroke-width: 1; opacity: 0; } .st-plot.is-on .st-cross { opacity: 1; }
-.st-dot { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
-.st-tip { position: absolute; top: -8px; transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: var(--deep); color: var(--on-deep, white); font-size: .8125rem; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
-.st-plot.is-on .st-tip { opacity: 1; }
-
 .st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin-top: 12px; }
 .st-tiles button { display: grid; gap: 2px; align-content: start; min-height: 76px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: start; transition: transform .14s cubic-bezier(.23, 1, .32, 1); }
 .st-tiles button:active { transform: scale(.97); }
@@ -68,7 +55,7 @@ ol.st-rows li > :first-child::before { counter-increment: st; content: counter(s
 .st-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; } .st-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .st-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .st-two > div { display: grid; gap: 2px; align-content: start; padding: 12px; border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; } .st-two > .is-best { background: var(--lime); color: var(--on-lime); } .st-two b { font-size: 1.0625rem; }
 @media (prefers-reduced-motion: reduce) { .st-tiles button { transition: none; } .st-tiles button:active { transform: none; } }
-@media (forced-colors: active) { .st-line { stroke: CanvasText; } .st-bar, .st-dot { fill: CanvasText; } .st-rows i::before { background: CanvasText; } .st-heat button { border: 1px solid CanvasText; } }
+@media (forced-colors: active) { .st-rows i::before { background: CanvasText; } .st-heat button { border: 1px solid CanvasText; } }
 .st-page { display: grid; gap: 12px; align-content: start; } .st-page h2 { margin: 0; overflow-wrap: anywhere; }
 .st-tiles.is-flat > div { display: grid; gap: 2px; align-content: start; padding: 12px; border-radius: 12px; background: var(--surface-2); }
 .st-ads { display: grid; margin: 0; padding: 0; list-style: none; } .st-ads li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); } .st-ads li:last-child { border: 0; }

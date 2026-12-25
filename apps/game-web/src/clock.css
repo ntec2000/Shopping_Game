@@ -1,5 +1,5 @@
 /* 시계·알람 */
-.clk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px 16px 32px; }
+.clk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-block: 0 32px; }
 .clk-next { margin: 0; color: var(--ink-2); }
 .clk-big { font-size: clamp(2.75rem, 15vw, 4.5rem); font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .clk-list, .clk-laps { list-style: none; margin: 0; padding: 0; }
