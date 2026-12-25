@@ -203,7 +203,7 @@ final class Withdraw
         $this->db->run('DELETE e FROM kg_round_events e JOIN kg_rounds r ON r.id = e.round_id WHERE r.user_id = ?', [$u]);
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);
         $this->db->run('UPDATE kg_emoticons SET from_user = NULL WHERE from_user = ?', [$u]);
-        OpenPolls::wipe($this->db, $u);
+        OpenPolls::wipe($this->db, $u); Surveys::wipe($this->db, $u);
         $this->db->run("DELETE FROM kg_sing_songs WHERE user_id = ? AND state = 'wait'", [$u]); $this->db->run('UPDATE kg_sing_songs SET user_id = NULL WHERE user_id = ?', [$u]);
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);
         $this->db->run("UPDATE kg_envelopes SET memo = '' WHERE from_user = ?", [$u]);

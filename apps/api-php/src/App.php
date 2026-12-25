@@ -158,7 +158,7 @@ final class App
         $this->admin->events = $this->events;
         $this->bidding = new Services\Bidding($db,$cfg,$ledger,$this->auctionMeta);
         $this->liveFeed = new Services\LiveFeed($db,$this->events);
-        $this->karaoke = new Services\Karaoke($db); $this->openPolls = new Services\OpenPolls($db);
+        $this->karaoke = new Services\Karaoke($db); $this->openPolls = new Services\OpenPolls($db); $this->surveys = new Services\Surveys($db);
     }
 
     private Services\Plans $plans;
@@ -167,6 +167,7 @@ final class App
     public Services\LiveFeed $liveFeed;
     public Services\Karaoke $karaoke;
     public Services\OpenPolls $openPolls;
+    public Services\Surveys $surveys;
     private Services\Activity $activity;
     public Services\Mall $mall;
     public Services\MallQueue $queue;
@@ -233,6 +234,11 @@ final class App
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $this->moderation->assertAllowed($uid);
+            if (preg_match('#^/v1/surveys(?:/([0-9a-f]{12})(?:/(answer|close|remove))?)?/?$#D', $req->path, $m)) { // 앱 전체 설문
+                $pid = $m[1] ?? ''; $act = $m[2] ?? '';
+                if ($req->method === 'GET' && $act === '') return [200, $pid === '' ? ['items' => $this->surveys->mine($uid)] : $this->surveys->view($uid, $pid)];
+                if ($req->method === 'POST' && ($pid === '' || $act !== '')) return [200, match ($act) { '' => $this->surveys->create($uid, $req->json()), 'answer' => $this->surveys->answer($uid, $pid, $req->json()), 'close' => $this->surveys->close($uid, $pid), 'remove' => $this->surveys->remove($uid, $pid) }];
+            }
             if (preg_match('#^/v1/open-polls(?:/([0-9a-f]{12})(?:/(vote|close|remove))?)?/?$#D', $req->path, $m)) { // 오픈 투표
                 $pid = $m[1] ?? ''; $act = $m[2] ?? '';
                 if ($req->method === 'GET' && $act === '') return [200, $pid === '' ? ['items' => $this->openPolls->mine($uid)] : $this->openPolls->view($uid, $pid)];
