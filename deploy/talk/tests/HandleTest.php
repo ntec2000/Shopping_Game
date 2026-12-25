@@ -64,6 +64,13 @@ $check($info(['birth' => $ymd('-14 years +1 day')])[1]['code'] === 'UNDER_14' &&
 $check(!str_contains(implode('', array_map('file_get_contents', array_filter(glob("$dir/*") ?: [], 'is_file'))), '1990-05-05'), '생년월일은 저장하지 않음');
 Desk::edit($dir, fn (array $x) => ['signup' => ['name' => 'need', 'phone' => 'ask', 'birth' => 'off', 'addr' => 'off']] + $x);
 $check($info(['phone' => '', 'birth' => ''], 'other')[0] === 200 && $info(['phone' => '12', 'birth' => ''], 'other')[0] === 422 && $info(['name' => ''], 'other')[0] === 422 && $info([], 'other')[0] === 409, '가입 항목: 꼭이 아닌 칸은 비워도 되고, 적었으면 살핌');
+$run(['findable' => ['name' => '가입자', 'phone' => '010-7777-0001']], 'info'); $seen = fn () => (array) Phonebook::find($dir, '@third:talk.test', [Phonebook::hash(Person::plain('x', '010-7777-0001'))], $now);
+$check($info(['phone' => '', 'birth' => '', 'first' => true])[0] === 200 && count($seen()) === 1, '앱을 열 때 온 빈 번호는 적어 둔 것을 지우지 않음');
+$check($info(['phone' => '', 'birth' => ''])[0] === 200 && $seen() === [] && $run(['findable' => null], 'info')[1] === ['on' => false], '번호를 지우면 번호로 찾아지지 않음');
+$check($info([], 'other')[0] === 200, '지운 번호는 다른 계정이 쓸 수 있음'); $run(['drop' => true], 'other');
+Person::claim($dir, Person::plain('돌아온', '010-7777-0002'), '@back:talk.test'); Person::drop($dir, '@back:talk.test', 30); Person::claim($dir, Person::plain('돌아온', '010-7777-0002'), '@again:talk.test');
+Person::clear($dir, '@again:talk.test'); $was = Person::isBack($dir, '@again:talk.test'); Person::claim($dir, Person::plain('돌아온', '010-7777-0003'), '@again:talk.test');
+$check($was && Person::isBack($dir, '@again:talk.test'), '번호를 지웠다가 다시 적어도 다시 가입한 표시는 남음'); Person::drop($dir, '@again:talk.test');
 unlink("$dir/desk.json");
 $run(['drop' => true], 'info');
 $first = fn (string $n, string $p, string $who) => $run(['person' => ['name' => $n, 'phone' => $p, 'first' => true]], $who);

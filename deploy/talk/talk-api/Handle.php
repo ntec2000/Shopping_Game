@@ -90,7 +90,10 @@ final class Handle
                         if (!$ok) return [422, self::err('BAD_PERSON', "$what 확인해 주세요.")];
                     }
                     if (trim($v['birth']) !== '' && self::under14(trim($v['birth']), $now)) return [403, self::err('UNDER_14', '만 14세가 되면 쓸 수 있어요.')];
-                    if (trim($v['name']) === '' || trim($v['phone']) === '') return [200, ['ok' => true]]; // 둘 다 있어야 같은 사람인지 견준다
+                    if (trim($v['name']) === '' || trim($v['phone']) === '') { // 둘 다 있어야 같은 사람인지 견준다. 지웠으면 전에 적은 번호를 놓고 번호로 찾기도 끈다
+                        if (($v['first'] ?? false) !== true) { Person::clear($this->cfg['dir'], $me); Phonebook::set($this->cfg['dir'], $me, null); }
+                        return [200, ['ok' => true]];
+                    }
                 }
                 $plain = is_array($v) ? Person::plain($v['name'] ?? null, $v['phone'] ?? null) : null;
                 if ($plain === null) return [422, self::err('BAD_PERSON', '이름과 전화번호를 확인해 주세요.')];
