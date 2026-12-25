@@ -43,22 +43,44 @@ export class Score {
 
 /* ── 곡 목록 ── */
 export const KINDS = ['인기', '최신', '애창곡', '일본곡'] as const;
-/** id가 비면 아직 영상을 모르는 곡(찾기로 넘어간다). how: 남자키·코러스 같은 반주 갈래 */
-export interface Track { title: string; singer: string; ky: number; kind: number; id: string; how: string }
-/** 금영 영상 제목 '[남자키] 가시 - 버즈 (KY.69033) / KY Karaoke'에서 곡 정보만. 노래방 곡 제목이 아니면 null */
-export function trackOf(name: string): Omit<Track, 'id' | 'kind'> | null {
-  const ky = Number(/KY\.?\s*(\d+)/.exec(name)?.[1] ?? 0), how = /^\[([^\]]{1,12})\]/.exec(name)?.[1] ?? ''; if (!ky) return null;
-  const s = name.replace(/\s*\(KY\.?\s*\d+\).*$/, '').replace(/^\[[^\]]+\]\s*/, ''), cut = s.includes(' - ') ? s.indexOf(' - ') : s.indexOf('-'); if (cut < 1) return null;
-  const title = s.slice(0, cut).trim(), singer = s.slice(cut).replace(/^[\s-]+/, '').replace(/\s*\(.*\s-.*$/, '').trim(); return title && singer ? { title, singer, ky, how: /고음질/.test(how) ? '' : how } : null;
+/** 노래방 회사. 태진은 유튜브 영상을 다른 앱에서 틀지 못하게 막아 두어 곡 이름만 보여 준다. ''는 회원이 더한 곡 */
+export const COS: Record<string, string> = { ky: '금영', assa: '아싸', es: '은성', tj: '태진', '': '회원 추가' }, SHUT = 'tj';
+/** id가 비면 아직 영상을 모르는 곡(찾기로 넘어간다). how: 남자키·코러스 같은 반주 갈래. ky: 금영 번호(다른 회사는 0) */
+export interface Track { title: string; singer: string; ky: number; kind: number; id: string; how: string; co: string }
+type Name = Omit<Track, 'id' | 'kind'>;
+/** 회사마다 다른 영상 제목에서 곡 정보만. 노래방 곡 제목이 아니면 null
+ *  금영 '[남자키] 가시 - 버즈 (KY.69033) / KY Karaoke' · 아싸 '[아싸매직씽] 가수 - 제목 karaoke | MAGICSING' · 은성 '[악보] 제목 - 가수 / 노래방 / …' · 태진 '[TJ노래방 / 여자키] 제목 - 가수 / TJ Karaoke' */
+export function trackOf(name: string, co = 'ky'): Name | null {
+  const tag = /^\[([^\]]{1,20})\]/.exec(name)?.[1] ?? '', body = name.replace(/^\s*\[[^\]]+\]\s*/, ''), split = (s: string) => { const i = s.includes(' - ') ? s.indexOf(' - ') : s.indexOf('-'); return i < 1 ? null : [s.slice(0, i).trim(), s.slice(i).replace(/^[\s-]+/, '').trim()] as const; };
+  if (co === 'ky') {
+    const ky = Number(/KY\.?\s*(\d+)/.exec(name)?.[1] ?? 0), p = ky ? split(body.replace(/\s*\(KY\.?\s*\d+\).*$/, '')) : null, singer = p?.[1].replace(/\s*\(.*\s-.*$/, '').trim() ?? '';
+    return p && p[0] && singer ? { title: p[0], singer, ky, how: /고음질/.test(tag) ? '' : tag.slice(0, 12), co } : null;
+  }
+  if (co === 'assa') {
+    const p = /아싸|매직씽/.test(tag) ? split(body.replace(/\s*(노래방\s*\(karaoke\)|karaoke\b|\[?악보 ?버전).*$/i, '')) : null, singer = p?.[0].replace(/\s+\(.*$/, '') ?? '';
+    return p && p[1] && singer ? { title: p[1], singer, ky: 0, how: /악보 ?버전/.test(body) ? '악보' : '', co } : null;
+  }
+  if (co !== 'es' && co !== 'tj') return null; if (!/\s\/\s/.test(body) || co === 'tj' && !tag.startsWith('TJ')) return null;
+  const p = split(body.replace(/\s+\/\s.*$/, '')), singer = p?.[1].replace(/\s+노래$/, '') ?? '', how = co === 'tj' ? tag.split('/')[1]?.trim() ?? '' : tag === '악보' ? tag : '';
+  return p && p[0] && singer ? { title: p[0], singer, ky: 0, how, co } : null;
 }
-/** 처음 자료에, 서버가 모은 영상(갈래별 [번호, 제목])을 합친다. 같은 곡·같은 반주 갈래는 하나만 */
-export function book(seed: string, live: readonly { kind: number; items: readonly (readonly [string, string])[] }[]): Track[] {
-  const out = new Map<string, Track>();
-  for (const l of live) for (const [id, name] of l.items) { const t = trackOf(name); if (t && ytId(id) && !out.has(`${t.ky}|${t.how}`)) out.set(`${t.ky}|${t.how}`, { ...t, id, kind: l.kind }); }
-  const have = new Set([...out.values()].map((t) => t.ky)); let n = 0;
-  for (const row of seed.split('\n')) { const [k, title = '', singer = '', no] = row.split('|'), ky = Number(no) || 0; if (title && !have.has(ky)) out.set(`s${n++}`, { title, singer, ky, kind: Number(k), id: '', how: '' }); }
+/** 회원이 넣은 영상의 제목에서 가수와 곡명을 미리 채워 준다. 모르는 모양이면 앞을 곡명으로 본다 */
+export function guess(name: string): { title: string; singer: string } {
+  for (const co of ['ky', 'assa', 'tj', 'es']) { const t = trackOf(name, co); if (t) return t; }
+  const p = name.replace(/\[[^\]]*\]|\([^)]*(?:MR|inst|karaoke|노래방|반주)[^)]*\)/gi, '').split(/\s+[-–]\s+/); return { title: (p[1] ? p[0]! : '').trim().slice(0, 80), singer: (p[1] ?? '').replace(/\s*[/|].*$/, '').trim().slice(0, 60) };
+}
+export interface Live { co?: string; kind: number; items: readonly (readonly [string, string])[] }
+/** 처음 자료에, 서버가 모은 회사별 영상과 회원이 더한 곡을 합친다. 한 회사 안에서 같은 곡·같은 반주 갈래는 하나만 */
+export function book(seed: string, live: readonly Live[], added: readonly (readonly [string, string, string, string])[] = []): Track[] {
+  const out = new Map<string, Track>(), key = (t: Name) => `${t.co}|${t.ky || flat(t.title) + '|' + flat(t.singer)}|${t.how}`;
+  for (const [id, title, singer] of added) if (ytId(id)) out.set(`+${id}`, { title, singer, ky: 0, kind: 1, id, how: '', co: '' });
+  for (const l of live) for (const [id, name] of l.items) { const co = l.co ?? 'ky', t = trackOf(name, co); if (t && ytId(id) && !out.has(key(t))) out.set(key(t), { ...t, id: co === SHUT ? '' : id, kind: l.kind }); }
+  const have = new Set([...out.values()].map((t) => t.ky).filter(Boolean)); let n = 0;
+  for (const row of seed.split('\n')) { const [k, title = '', singer = '', no] = row.split('|'), ky = Number(no) || 0; if (title && !have.has(ky)) out.set(`s${n++}`, { title, singer, ky, kind: Number(k), id: '', how: '', co: 'ky' }); }
   return [...out.values()];
 }
+/** 고른 회사의 곡. 전체(all)에는 앱에서 못 트는 회사의 곡을 넣지 않는다 */
+export const ofCo = (all: readonly Track[], co: string): Track[] => all.filter((t) => co === 'all' ? t.co !== SHUT : t.co === co);
 const flat = (s: string) => s.normalize('NFC').toLowerCase().replace(/[\s()[\],.'"!?·-]/g, '');
 /** 가수·제목·번호로 찾기. 띄어쓰기와 기호는 보지 않고, 가수나 제목이 그 말로 시작하는 곡을 먼저. 여러 낱말이면 모두 든 곡 */
 export function findTracks(all: readonly Track[], q: string): Track[] {

@@ -7,7 +7,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { h } from '../ui/dom.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
-import { COMMUNITY_FEATURES, orders, reports, sanctions, talk, type Ctx, ctxCards } from './community.ts';
+import { COMMUNITY_FEATURES, orders, reports, sanctions, sing, talk, type Ctx, ctxCards } from './community.ts';
 import { week } from './week.ts';
 
 // 관리자 화면과 API는 같은 호스트(kkakkaba.com/reward/admin → /api)여서 상대 주소를 쓴다
@@ -93,7 +93,7 @@ const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][
   ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
   ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons], ['appsends', '까까바로 보낸 포인트', appSends]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
-  ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
+  ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['sing', '노래방 곡', (b) => sing(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
   ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);

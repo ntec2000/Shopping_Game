@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, Score, VoiceScore, book, findTracks, lineAt, noteAt, order, readSheet, singers, trackOf, type Song, ytId } from '../src/talk/app/karaoke.ts';
+import { KINDS, Score, VoiceScore, book, findTracks, lineAt, noteAt, order, readSheet, singers, trackOf, type Song, ytId, guess, ofCo } from '../src/talk/app/karaoke.ts';
 import { SONGS } from '../src/talk/app/karaoke-songs.ts';
 
 const s = (key: string, who: string, ts: number): Song => ({ key, id: 'abcdefghijk', title: key, who, ts });
@@ -26,8 +26,8 @@ test('점수: 옥타브는 상관없고, 말하는 곳과 건너뛴 시간은 �
 });
 
 test('곡 목록: 금영 영상 제목에서 곡 정보만 읽고, 처음 자료와 합친다', () => {
-  assert.deepEqual(trackOf("[고음질 MR] 가시 - 버즈(Thorn - Buzz) (KY.69033) / KY Karaoke"), { title: '가시', singer: '버즈', ky: 69033, how: '' });
-  assert.deepEqual(trackOf("[남자키] 첫눈처럼 너에게 가겠다 (드라마'도깨비')-에일리(I will go to you like the first snow -Ailee)(KY.76229)/ KY Karaoke"), { title: "첫눈처럼 너에게 가겠다 (드라마'도깨비')", singer: '에일리', ky: 76229, how: '남자키' });
+  assert.deepEqual(trackOf("[고음질 MR] 가시 - 버즈(Thorn - Buzz) (KY.69033) / KY Karaoke"), { title: '가시', singer: '버즈', ky: 69033, how: '', co: 'ky' });
+  assert.deepEqual(trackOf("[남자키] 첫눈처럼 너에게 가겠다 (드라마'도깨비')-에일리(I will go to you like the first snow -Ailee)(KY.76229)/ KY Karaoke"), { title: "첫눈처럼 너에게 가겠다 (드라마'도깨비')", singer: '에일리', ky: 76229, how: '남자키', co: 'ky' });
   assert.equal(trackOf('금냥 꿀팁'), null);
   const all = book('0|가시|버즈|69033\n2|빈잔|남진|', [{ kind: 0, items: [['olohrVFNykQ', '가시 - 버즈 (KY.69033) / KY KARAOKE'], ['bad', '나 - 너 (KY.1)']] }]);
   assert.deepEqual(all.map((t) => [t.title, t.id]), [['가시', 'olohrVFNykQ'], ['빈잔', '']]);
@@ -45,4 +45,15 @@ test('목소리 점수: 고르게 부르면 높고, 흔들리면 낮고, 안 부
   const run = (f: (i: number) => number) => { const v = new VoiceScore(); for (let i = 0; i < 1000; i++) v.add(0.06, f(i)); return v.value; };
   const good = run((i) => i % 10 < 6 ? 60 + (Math.floor(i / 20) % 5) : 0)!, bad = run((i) => i % 10 < 6 ? 60 + ((i * 7.37) % 9) : 0)!;
   assert.ok(good >= 85 && good <= 100, String(good)); assert.ok(bad < good - 15, String(bad)); assert.equal(run(() => 0), null);
+});
+test('노래방 회사마다 다른 영상 제목을 읽고, 막힌 회사는 전체 목록에 넣지 않는다', () => {
+  const t = (name: string, co: string) => { const x = trackOf(name, co); return x && [x.title, x.singer, x.how]; };
+  assert.deepEqual(t('[매직씽아싸노래방] 태연(소녀시대) (TAE YEON(Girls\' Generation)) - Unspecial 노래방(karaoke) | MAGICSING', 'assa'), ['Unspecial', '태연(소녀시대)', '']);
+  assert.deepEqual(t('[아싸매직씽] 아이유  - 내손을잡아  [악보 버전]', 'assa'), ['내손을잡아', '아이유', '악보']); assert.deepEqual(t('[아싸매직씽] 나훈아  - 18세순이  악보버전', 'assa'), ['18세순이', '나훈아', '악보']);
+  assert.equal(t('[MAGICSING Karaoke] DILAW - ORASA karaoke | Tagalog', 'assa'), null);
+  assert.deepEqual(t('[악보] 자유롭게 - 곽진언 / 노래방 / 가사 / 악보', 'es'), ['자유롭게', '곽진언', '악보']); assert.deepEqual(t('품 - 정승환 노래 / 노래방 / 가사 / MR', 'es'), ['품', '정승환', '']);
+  assert.deepEqual(t('[TJ노래방 / 여자키] 나무 - 카더가든 / TJ Karaoke', 'tj'), ['나무', '카더가든', '여자키']);
+  const all = book('', [{ co: 'assa', kind: 1, items: [['QcYREvqc5w8', '[아싸매직씽] 전인권  - 걱정말아요그대  karaoke | MAGICSING']] }, { co: 'tj', kind: 1, items: [['ynST-fKhG4M', '[TJ노래방] 나무 - 카더가든 / TJ Karaoke']] }], [['AeC7YzlDR98', '우리 노래', '우리', '']]);
+  assert.deepEqual(ofCo(all, 'all').map((x) => x.title), ['우리 노래', '걱정말아요그대']); assert.deepEqual(ofCo(all, 'tj').map((x) => [x.title, x.id]), [['나무', '']]); assert.equal(ofCo(all, '')[0]!.id, 'AeC7YzlDR98');
+  assert.deepEqual(guess('봄날 - 가수 (MR) | 채널'), { title: '봄날', singer: '가수' }); assert.deepEqual(guess('아무 영상'), { title: '', singer: '' });
 });
