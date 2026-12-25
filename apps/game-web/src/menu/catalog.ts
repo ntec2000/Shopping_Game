@@ -130,7 +130,7 @@ const ALL_MENU: MenuGroup[] = [
     { name: '운세', items: [
       I('#/fortune', '오늘의 운세', '🔮', '띠 오늘'), I('#/fortune/saju', '사주·명리', '☯️'), I('#/fortune/tojeong', '토정비결', '📜'),
       I('#/fortune/match', '궁합', '💞'), I('#/fortune/name', '성명학', '🖋️', '이름'), I('#/fortune/iching', '주역', '🪙'),
-      I('#/fortune/star', '별자리', '⭐'), I('#/fortune/tarot', '타로', '🃏'), I('#/fortune/dream', '꿈해몽', '🌕', '꿈 해몽 풀이 카드', 'NEW'),
+      I('#/fortune/star', '별자리', '⭐'), I('#/fortune/tarot', '타로', '🃏'), I('#/fortune/dream', '꿈해몽', '🌕', '꿈 해몽 풀이 카드', 'NEW'), I('#/fortune/birth', '탄생석·탄생화', '💎', '꽃말 보석 생일 월별', 'NEW'),
     ] },
     { name: '키우기·응모', items: [
       I('#/farm', '텃밭', '🌱', '키우기 물주기'), I('#/raffle', '매일 포인트', '🎫', '하루 한 번 받기'), I('#/prize', '경품 응모', '🎁', '돌림판 활쏘기'),
