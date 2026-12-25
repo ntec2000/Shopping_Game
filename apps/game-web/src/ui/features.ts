@@ -10,7 +10,7 @@ const ROUTES: [RegExp, Feature][] = [
   [/^#\/live\b/, 'live'], [/^#\/game\b/, 'auction'], [/^#\/(memory|shoot|quiz|easy)\b/, 'mini'], [/^#\/trivia\b/, 'quiz'],
   [/^#\/video(s|-ads)\b/, 'video'], [/^#\/(roulette|jackpot|fortune|lotto|farm|raffle)\b/, 'fun'], [/^#\/arcade\b/, 'arcade'], [/^#\/badges\b/, 'badges'], [/^#\/events\b/, 'events'], [/^#\/(exchange|wallet)\b/, 'exchange'],
   [/^#\/missions\b/, 'missions'], [/^#\/ranking\b/, 'ranking'], [/^#\/invite\b/, 'invite'], [/^#\/stamps\b/, 'stamps'], [/^#\/health\b/, 'health'], [/^#\/inbox\b/, 'inbox'],
-  [/^#\/deals\b/, 'deals'], [/^#\/emoticons\b/, 'emoticon'], [/^#\/donate\b/, 'donate'], [/^#\/ai\b/, 'aichat'], [/^#\/work\b/, 'work'], [/^#\/(club|board)\b/, 'community'], [/^#\/story\b/, 'story'], [/^#\/market-talk\b/, 'market'], [/^#\/cards\b/, 'cards'],
+  [/^#\/deals\b/, 'deals'], [/^#\/donate\b/, 'donate'], [/^#\/ai\b/, 'aichat'], [/^#\/work\b/, 'work'], [/^#\/(club|board)\b/, 'community'], [/^#\/story\b/, 'story'], [/^#\/market-talk\b/, 'market'], [/^#\/cards\b/, 'cards'],
   [/^#\/favorites\b/, 'favorites'], [/^#\/perks\b/, 'perks'],
 ];
 /** 총괄 관리자가 "톡만 열기"를 켰을 때. 메뉴를 숨기는 용도이고, 권한은 서버가 따로 확인한다 */

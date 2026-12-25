@@ -111,7 +111,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/pc-login') { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 200); return [route, lazy('PC 로그인', () => import('./talk/pc-login.ts').then((x) => x.pcLoginPage(code)))]; }
     if (route === '#/calendar') return [route, lazy('달력', () => import('./pages/calendar.ts').then((x) => x.calendarPage()))];
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
-    if (TALK && route === '#/emoticons') return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage()))];
+    if (TALK && /^#\/emoticons(\/mine)?$/.test(route)) return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage(route.endsWith('/mine'))))];
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/theme') return [route, lazy('테마와 색', () => import('./pages/theme.ts').then((x) => x.themePage()))];
     if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
@@ -145,6 +145,7 @@ function resolve(hash: string): [string, Page] {
     case '#/game': return [route, lazy('경매 게임', () => import('./pages/game-list.ts').then((x) => x.gameListPage()))];
     case '#/fraud': return [route, lazy('내 신고', () => import('./talk/fraud.ts').then((x) => x.fraudPage()))];
     case '#/quote-doc': return [route, lazy('견적서 만들기', () => import('./talk/quote-doc.ts').then((x) => x.quoteDocPage()))];
+    case '#/poll': return [route, lazy('오픈 투표', () => import('./talk/open-poll.ts').then((x) => x.pollPage(new URLSearchParams(query).get('id'))))];
     case '#/sing': { const q = new URLSearchParams(query); return [route, !TALK || q.get('k') === 'score' ? lazy('노래 점수', () => import('./pages/sing.ts').then((x) => x.singPage())) : q.get('k') === 'mr' ? lazy('노래방', () => import('./pages/mr.ts').then((x) => x.mrPage(q.get('id') ?? ''))) : lazy('노래방', () => import('./pages/karaoke.ts').then((x) => x.karaokePage(q.get('room') ?? '')))]; }
     case '#/yut': return [route, lazy('윷놀이', () => import('./pages/yut.ts').then((x) => x.yutPage()))];
     case '#/face-play': return [route, lazy('표정 놀이방', () => import('./pages/face-play.ts').then((x) => x.facePlayPage()))];

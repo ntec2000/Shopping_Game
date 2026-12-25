@@ -12,6 +12,7 @@ import { STORY } from '../talk/kit/feed.ts';
 import { routeOn } from '../ui/features.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { fmtNum, toast } from '../ui/dom.ts';
+import { blockedSearch } from '../talk/app/safety.ts';
 import { around, pickBest, type Finder } from './find.ts';
 
 export interface Hit { title: string; sub: string; pic: () => Node; to: string | (() => void) }
@@ -63,6 +64,7 @@ function mine(c: MatrixClient, f: Finder, q: string): HitGroup[] {
   ];
 }
 export function findAll(f: Finder, q: string, s: Shelf | null): HitGroup[] {
+  if (blockedSearch(q)) return [];
   const c = client, me = c ? mine(c, f, q) : [], joined = c ? [...c.rooms.values()].filter((r) => isSpace(r) && !r.invite) : [], ids = new Set([...(c?.rooms.values() ?? [])].filter((r) => !r.invite).map((r) => r.id));
   const clubs: Hit[] = pickBest(joined, f, (r) => `${r.title} ${str(stateOf(r, 'm.room.topic').topic, 500)}`).map((r) => ({ title: r.title || '모임', sub: '참여 중', pic: face(r.title, str(stateOf(r, 'm.room.avatar').url, 300), r.id), to: href('club', r.id) }));
   const open = (space: boolean) => pickBest((s?.pubs ?? []).filter((p) => p.space === space && !ids.has(p.id)), f, (p) => `${p.name} ${p.topic}`).map((p): Hit => ({ title: p.name, sub: [`${p.n}명`, around(p.topic, q, f.like, 50)].filter(Boolean).join(' · '), pic: face(p.name, p.face, p.id), to: () => { if (c) void import('../pages/club-find.ts').then((x) => x.openFind(c, !space, p.name)).catch((e) => toast(message(e), 'err')); } }));

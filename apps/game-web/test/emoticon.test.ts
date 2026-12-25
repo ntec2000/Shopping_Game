@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { allEmoji, EACH, EMOTICON, emoContent, emoMotion, emoSvg, emoText, findEmo, readEmo, PRICE, recentOf, SETS, setOf, THEME, usedEmo, WHO } from '../src/talk/emoticon-data.ts';
+import { liveOf } from '../src/talk/emo-live-data.ts'; import { liveSvg } from '../src/talk/emo-live.ts'; import { GLYPH } from '../src/talk/emo-live-glyph.ts';
+import { chosen, LIVE, starOf, toggleStar, allEmoji, EACH, EMOTICON, emoContent, emoMotion, emoSvg, emoText, findEmo, readEmo, PRICE, recentOf, SETS, setOf, THEME, usedEmo, WHO } from '../src/talk/emoticon-data.ts';
 test('이모티콘: 모든 세트의 그림이 빠짐없이 있고 바깥 파일이나 코드를 부르지 않는다', () => {
   assert.equal(new Set(SETS.map((s) => s.id)).size, SETS.length); assert.ok(SETS.some((s) => !s.price));
   for (const s of SETS) for (let n = 0; n < EACH; n++) { const svg = emoSvg(s, n); assert.ok(emoText(s, n)); assert.match(emoMotion(s, n), /^(hop|sway|shake|pop)$/); assert.doesNotMatch(svg, /undefined|NaN|href|script|url\(/); assert.equal(svg.split('<g').length, svg.split('</g>').length); }
@@ -27,4 +28,13 @@ test('이모티콘 찾기: 띄어쓰기와 옮긴 말도 맞추고 가진 묶음
 test('대화 캡처 줄바꿈: 넓이를 넘기 전에 끊고 줄바꿈을 지킨다', async () => {
   const { wrap } = await import('../src/talk/capture.ts');
   assert.deepEqual(wrap('가나다라마\n바', (s) => s.length <= 2), ['가나', '다라', '마', '바']); assert.equal(wrap('x'.repeat(500), (s) => s.length <= 1).length, 60);
+});
+test('움직이는 이모티콘: 144개 모두 글자 윤곽선이 있고 바깥 파일을 부르지 않는다', () => {
+  assert.equal(LIVE.length * EACH, 144); assert.equal(new Set(LIVE.flatMap((s) => Array.from({ length: EACH }, (_, n) => `${s.id}${emoText(s, n)}`))).size, 144);
+  for (const s of LIVE) { assert.equal(s.price, 0); assert.equal(s.live!.lines.length, EACH); for (let n = 0; n < EACH; n++) { const x = liveOf(s.live!, n), svg = liveSvg(x); assert.equal(readEmo(emoContent(s, n)[EMOTICON])?.set, s);
+    for (const ch of x.text.replace(/ /g, '')) assert.ok(GLYPH[ch], `글자 없음 ${ch}`); assert.doesNotMatch(svg, /undefined|NaN|href|script|https?:(?!\/\/www\.w3\.org)/); for (const [, id] of svg.matchAll(/url\(#(\w+)\)/g)) assert.ok(svg.includes(`id="${id}"`), `${x.text} ${id}`); assert.doesNotMatch(liveSvg(x, { still: true }), /<style/); assert.doesNotMatch(liveSvg(x, { secs: 8 }), /infinite/); } }
+});
+test('내 이모티콘: 고른 순서로만 보이고 없는 묶음은 거른다. 즐겨찾기는 켜고 끈다', () => {
+  const [a, b, d] = LIVE; assert.deepEqual(chosen(undefined, [a!, b!]), [a, b]); assert.deepEqual(chosen({ use: [b!.id, 'x', b!.id, a!.id, d!.id] }, [a!, b!]), [b, a]); assert.deepEqual(chosen({ use: [] }, [a!]), []);
+  let v: Record<string, unknown> = toggleStar({ recent: [] }, a!, 1); assert.equal(starOf(v).length, 1); v = toggleStar(v, b!, 2); assert.equal(starOf(v)[0]!.set, b); v = toggleStar(v, a!, 1); assert.equal(starOf(v).length, 1); assert.ok('recent' in v);
 });
