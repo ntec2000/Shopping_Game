@@ -6,6 +6,7 @@
 
 | 무엇 | 어디에 | 원작·출처 | 라이선스 | 상업 사용 | 비고 |
 |---|---|---|---|---|---|
+| Phaser 4.3.0 (2D 엔진) | `apps/game-web/src/games/mini/engine.ts` | phaserjs/phaser | MIT | 가능 | 포인트 미니게임 5종. 캔버스 부품만 골라 쓰고, 미니게임을 열 때만 내려받음. 허락 글: `public/licenses/phaser-MIT.txt` |
 | three.js 0.187 (3D 엔진) | `apps/game-web` 의존성 | mrdoob/three.js | MIT | 가능 | 3D 게임을 열 때만 내려받음(첫 화면 묶음에 안 들어감) |
 | 트럼프 카드 56장 | `public/cards/` | Adrian Kennard 카드 (npm `@letele/playing-cards`) | CC0 1.0 | 가능 | 블랙잭·바카라·비디오 포커·하이로우·홀덤·솔리테어·프리셀 |
 | 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |

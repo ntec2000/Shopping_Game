@@ -54,6 +54,7 @@ final class Activity
             throw ApiError::badRequest('INVALID_REQUEST', '게임 아이디를 확인하세요.');
         }
         $this->linked($uid, true);
+        if (in_array($body['game'] ?? null, MiniRules::IDS, true)) return $this->paid($uid, 0); // 미니게임은 서버가 판을 확인하는 mini-finish로만 준다
         $now = null;
         $game = '';
         $points = (new TodayPoints($this->db, $this->cfg))->amount($act, $body['game'] ?? null, $now);

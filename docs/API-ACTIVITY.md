@@ -29,3 +29,9 @@
 ## 참여 포인트 (claude/server-extras)
 - `POST /v1/activity/event`의 kind에 `play`(새 놀이 한 판 3P, 하루 5번), `sing`(노래 한 곡 3P, 하루 3번), `walk`(걷기 10분 이상 5P, 하루 4번), `sleep`(잠 기록 5P, 하루 1번)을 더함.
 - 서버가 실제로 했는지 확인할 수 없는 일이라 한국 날짜 하루 횟수로만 막고, 날마다 두 배 대상에서 뺀다. 값은 관리자 활동 표에서 바꿀 수 있다. SQL 없음.
+
+## 포인트 미니게임 (서버가 판을 확인)
+- `POST /v1/activity/mini-start` `{game}` → `{seed, points, left}`, `POST /v1/activity/mini-finish` `{game, log, end}` → `{score, passed, credited, left, balance}`.
+- 게임은 `pmcross pmcandle pmpop pmjuice pmtiles`. 서버가 준 씨앗과 동작 기록으로 판을 다시 돌려(`Services/MiniRules.php`) 점수를 정한다. 화면 규칙(`src/games/mini/rules.ts`)과 같은지는 `data/mini-cases.json`으로 양쪽 시험이 본다.
+- 기준을 넘기면 그날 게임 포인트 하나. 점수·순위에 따른 차등, 참가비, 무작위 보상은 없다. 같은 게임 하루 3판 뒤로는 1P, 1분에 한 번, 활동 하루 한도 안에서만.
+- 이 다섯 게임은 `POST /v1/activity`로 알려도 0P. SQL 없음(kg_rate_limits에 회원·게임별 한 줄, 하루 뒤 정리).
