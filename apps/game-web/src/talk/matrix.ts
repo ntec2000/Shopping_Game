@@ -111,7 +111,7 @@ function push(room: Room, e: Ev, body: string, more: Partial<Msg> = {}) {
 
 const EXTRA = /^(m\.reaction|org\.matrix\.msc3381\.poll\.(start|response|end)|com\.kkakkabatalk\.\w+)$/;
 /** 방 일정·앨범은 누구나 올린다. events를 주면 서버 기본값이 통째로 바뀌므로 나머지 기본값도 함께 적는다 */
-const ROOM = '11'; // shortcut: 12판부터 방장 권한 표기가 달라서(만든 사람은 users에 안 적힘) 11판으로 고정, 권한 읽는 곳을 모두 고치면 올린다
+export const ROOM = '11'; // shortcut: 12판부터 방장 권한 표기가 달라서(만든 사람은 users에 안 적힘) 11판으로 고정, 권한 읽는 곳을 모두 고치면 올린다
 export const SHARED = { events: { 'com.kkakkabatalk.event': 0, 'com.kkakkabatalk.album': 0, 'm.room.name': 50, 'm.room.avatar': 50, 'm.room.canonical_alias': 50, 'm.room.power_levels': 100, 'm.room.history_visibility': 100, 'm.room.tombstone': 100, 'm.room.server_acl': 100, 'm.room.encryption': 100 } };
 /** 들어가기를 신청한 사람 */
 /** 단톡방 찾기에서 참여를 신청한 방. 방장이 받아 주면(초대) 다시 묻지 않고 바로 들어간다 */
@@ -125,7 +125,7 @@ export const canAnswer = (r: Room, me: string) => { const p = stateOf(r, 'm.room
 /** 단톡방 만들기로 연 방. 아직 혼자이거나 둘뿐이어도 초대 링크를 쓸 수 있다 */
 export const GROUP = 'com.kkakkabatalk.group';
 /** 1:1 대화에서는 두 사람 모두 공지를 올릴 수 있다 */
-const DM = { events: { ...SHARED.events, 'm.room.pinned_events': 0, [PIN_UNTIL]: 0 } };
+export const DM = { events: { ...SHARED.events, 'm.room.pinned_events': 0, [PIN_UNTIL]: 0 } };
 const GONE = '삭제된 메시지예요', STATUS = 'com.kkakkabatalk.status';
 const sawUntil = (room: Room, user: string, ts: number) => { room.reads[user] = Math.max(room.reads[user] ?? 0, ts); };
 const MXC = /^mxc:\/\/([A-Za-z0-9.:\[\]-]+)\/([A-Za-z0-9_-]+)$/;
@@ -212,6 +212,8 @@ export const SHOPCHAT = 'com.kkakkabatalk.shopchat';
 /** 방 종류. 초대장에는 서버가 기본 정보만 담아 주므로 만들 때 m.room.create에도 적어 둔다 */
 export const kindOf = (r: Room) => str(stateOf(r, KIND).kind) || str(stateOf(r, 'm.room.create')[KIND]);
 export const isChat = (r: Room) => !isSpace(r) && !kindOf(r) && stateOf(r, 'm.room.create')['com.kkakkabatalk.story'] !== true; // 종류 표시가 없는 옛 스토리 방도 채팅 목록에 넣지 않는다
+/** 사람과 주고받는 방 모두: 채팅에 매장 톡과 상담 톡을 더한 것. 안 읽은 수와 알림에 쓴다 */
+export const isTalk = (r: Room) => isChat(r) || /^(shop|desk)chat$/.test(kindOf(r));
 
 /** 나 말고 방에 있는(또는 초대된) 사람 */
 export const others = (r: Room, me: string) => Object.keys(r.members).filter((id) => id !== me && /^(join|invite)$/.test(r.members[id]!.membership));
