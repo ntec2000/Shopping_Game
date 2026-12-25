@@ -24,7 +24,7 @@ export function fortuneSubPage(kind: string): Page {
   const item = FORTUNE_MENU.find((x) => x[0] === kind)!;
   const el = h('div', { class: 'ft' });
   const head = () => h('section', { class: 'ft-today ft-today--sub' }, h('span', { class: 'ft-fun' }, '재미로 보는 운세'),
-    h('h2', {}, `${item[1]} ${item[2]}`), h('p', {}, item[3]));
+    h('h2', {}, item[2]), h('p', {}, item[3]));
   const need = (title: string, then: () => void) => {
     const p = readProfile();
     if (p) return null;

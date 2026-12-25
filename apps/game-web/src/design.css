@@ -311,7 +311,7 @@ html.kd .ft-today::before { content: ''; position: absolute; inset: 0; z-index: 
   radial-gradient(1px 1px at 70% 40%, var(--surface) 50%, transparent 51%), radial-gradient(1.5px 1.5px at 90% 70%, var(--surface) 50%, transparent 51%),
   radial-gradient(1px 1px at 36% 44%, var(--surface) 50%, transparent 51%), radial-gradient(1px 1px at 80% 18%, var(--surface) 50%, transparent 51%); }
 html.kd .ft-today::after { content: ''; position: absolute; z-index: -1; top: 18px; right: 22px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); box-shadow: -9px 6px 0 0 color-mix(in srgb, var(--surface) 82%, transparent); }
-html.kd .ft-today .ft-fun { background: var(--lime); color: var(--on-lime); }
+html.kd .ft-today .ft-fun { background: var(--lime); color: var(--on-lime); margin: 8px 0; }
 html.kd .ft-today p { color: color-mix(in srgb, var(--surface) 86%, transparent); }
 @media (prefers-reduced-motion: no-preference) { html.kd .ft-today::before { animation: ft-twinkle 4.8s ease-in-out infinite alternate; } }
 @keyframes ft-twinkle { from { opacity: .35; } to { opacity: .7; } }

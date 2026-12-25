@@ -30,7 +30,7 @@ function notify(text: string) {
 const POP = 'kkb-live-pop';
 async function preStartPopup() {
   const p = 30 * 60_000, now = Date.now(), start = now + (p - (now % p)), left = start - now;
-  if (left > 5 * 60_000 || left < 30_000 || /^#\/(live|talk|friends)/.test(location.hash) || modalOpen()) return;
+  if (left > 5 * 60_000 || left < 30_000 || /^#\/(live|talk|friends|g\/|game|quiz|trivia|yut|memory|shoot|pay|mall\/cart)/.test(location.hash) || modalOpen()) return;
   if (localStorage.getItem(POP) === String(start)) return;
   try { localStorage.setItem(POP, String(start)); } catch { return; }
   let r: LiveRound;
