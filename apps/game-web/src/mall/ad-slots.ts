@@ -2,12 +2,12 @@
 import { brow } from '../ui/board-row.ts';
 import { api, ApiFailure } from '../api/index.ts';
 import { acts, fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
-import { inp } from './editor.ts';
 import { btn } from './ui.ts';
 import { risky } from './ad-words.ts';
 import { featureOn } from '../ui/features.ts';
 import { rate, type Stat } from '../stats/calc.ts';
 import { adHref } from '../stats/shop-extra.ts';
+import { copyForm } from './ad-copy-form.ts';
 import { dayOnly, slotPhase, spanDays, sumAds } from './ad-days.ts';
 
 interface Target { sex?: 'f' | 'm'; ages?: string[]; regions?: string[]; interests?: string[]; cap?: number }
@@ -41,8 +41,7 @@ const kstDay = (plus: number) => new Date(Date.now() + 9 * 3600_000 + plus * 864
 export function slotBoard(): HTMLElement {
   const box = h('section', { class: 'sheet' }, h('h3', {}, '광고 자리 예약'), h('p', { class: 'muted' }, '불러오는 중'));
   const day = h('input', { class: 'inp', type: 'date', min: kstDay(1), max: kstDay(60), value: kstDay(1), 'aria-label': '광고할 날' }) as HTMLInputElement;
-  const title = inp('띠 광고 제목', '', { maxlength: 40, placeholder: '예: 골목 빵집 갓 구운 소금빵' }), body = inp('한 줄 설명 (선택)', '', { maxlength: 80 });
-  const span = h('select', { class: 'inp' }, ...[1, 2, 3, 4].map((n) => h('option', { value: n }, raw(tr('{0}일').replace('{0}', String(n)))))) as HTMLSelectElement, missed = h('p', { role: 'status' });
+  const span = h('select', { class: 'inp' }, ...[1, 2, 3, 4].map((n) => h('option', { value: n }, raw(tr('{0}일').replace('{0}', String(n)))))) as HTMLSelectElement, missed = h('p', { role: 'status' }), days = () => spanDays(day.value || kstDay(1), Number(span.value)), copy = copyForm(day.value, () => days().at(-1)!);
   const left = h('p', { class: 'muted', 'aria-live': 'polite' }), mine = h('div', {}), pick = featureOn('adtarget') ? targetPicker() : null;
   const load = async () => {
     const r = await api.raw<{ perDay: number; taken: Record<string, number>; mine: Slot[] }>('GET', `/v1/mall/ads/slots?month=${day.value.slice(0, 7)}`);
@@ -50,18 +49,17 @@ export function slotBoard(): HTMLElement {
     set(mine, r.mine.length ? h('ul', { class: 'ml-lines' }, ...r.mine.map((s) => h('li', {}, h('div', {}, h('b', {}, raw(`${s.day} · ${s.title}`)), h('small', {}, tr(STATE[slotPhase(s.state, s.day, kstDay(0))] ?? s.state), s.target ? raw(` · ${tr('대상 광고')}${s.shown ? tr(' · 약 {0}명에게 보임').replace('{0}', s.shown.toLocaleString()) : ''}`) : null)),
       ['pending', 'approved', 'targeted'].includes(s.state) && s.day > kstDay(0) ? btn('취소', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/slots/${s.id}/cancel`, {}); toast('취소했어요.'); await load(); }) : null, featureOn('stats') && !s.target && ['running', 'ended'].includes(slotPhase(s.state, s.day, kstDay(0))) ? h('a', { class: 'btn btn--ghost btn--sm', href: adHref(`slot-${s.id}`) }, '통계') : null))) : h('p', { class: 'muted' }, '이 달에 신청한 자리가 없어요.'));
   };
-  day.onchange = () => void load().catch(() => {});
+  day.onchange = () => { copy.start(day.value); void load().catch(() => {}); };
   const send = btn('신청하기', 'btn--block', async () => {
-    const t = title.value.trim(); if (!t) throw new Error('광고 제목을 적어 주세요.');
-    if (risky(`${t}${body.value}`)) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
-    const target = pick?.value() ?? null, days = spanDays(day.value, Number(span.value)), no: string[] = []; missed.textContent = '';
+    if (!day.value) throw new Error('광고할 날을 골라 주세요.');
+    const { title, body } = copy.value(), target = pick?.value() ?? null, list = days(), no: string[] = []; missed.textContent = '';
     // 서버는 하루씩 받는다. 자리가 찬 날은 건너뛰고 나머지 날을 신청한다
-    for (const d of days) try { await api.raw('POST', '/v1/mall/ads/slots', { day: d, title: t, body: body.value, ...(target && { target }) }); }
-      catch (e) { if (days.length === 1 || !(e instanceof ApiFailure) || !dayOnly(e.code)) { await load().catch(() => {}); throw e; } no.push(`${d.slice(5)} ${tr(e.message)}`); }
+    for (const d of list) try { await api.raw('POST', '/v1/mall/ads/slots', { day: d, title, body, ...(target && { target }) }); }
+      catch (e) { if (list.length === 1 || !(e instanceof ApiFailure) || !dayOnly(e.code)) { await load().catch(() => {}); throw e; } no.push(`${d.slice(5)} ${tr(e.message)}`); }
     if (no.length) missed.textContent = `${tr('신청하지 못한 날이 있어요.')} ${no.join(' / ')}`;
-    if (no.length < days.length) { title.value = body.value = ''; pick?.clear(); toast('신청했어요. 관리자가 승인하면 그날 맨 위에 보여요.'); } await load();
+    if (no.length < list.length) { copy.clear(); pick?.clear(); toast('신청했어요. 관리자가 승인하면 그날 맨 위에 보여요.'); } await load();
   });
-  void load().then(() => set(box, h('h3', {}, '광고 자리 예약'), h('p', { class: 'muted' }, '날을 골라 신청하면 관리자가 확인한 뒤 그날 앱 맨 위 띠에 가게 광고가 보여요. 하루 3자리, 한 달 4번까지예요. 한 사람에게는 하루 5번까지만 보여요.'), h('div', { class: 'ad-when' }, h('label', { class: 'field' }, '시작하는 날', day), h('label', { class: 'field' }, '며칠 동안', span)), left, title, body, pick?.el ?? null, send, missed, mine), () => box.remove());
+  void load().then(() => set(box, h('h3', {}, '광고 자리 예약'), h('p', { class: 'muted' }, '날을 골라 신청하면 관리자가 확인한 뒤 그날 앱 맨 위 띠에 가게 광고가 보여요. 하루 3자리, 한 달 4번까지예요. 한 사람에게는 하루 5번까지만 보여요.'), h('div', { class: 'ad-when' }, h('label', { class: 'field' }, '시작하는 날', day), h('label', { class: 'field' }, '며칠 동안', span)), left, copy.el, pick?.el ?? null, send, missed, mine), () => box.remove());
   return box;
 }
 
