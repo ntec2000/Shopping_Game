@@ -33,7 +33,7 @@ function back(c: MatrixClient, l: Look) {
   return box;
 }
 const put = <T extends HTMLElement>(el: T, s: Sticker) => { el.style.left = `${s.x}%`; el.style.top = `${s.y}%`; return el; };
-const full = (src: string, from: HTMLImageElement | null) => void import('../ui/zoom.ts').then((x) => x.openPicture(src, tr('사진'), from)).catch((e) => toast(message(e), 'err'));
+const full = (list: readonly string[], i = 0, thumbs?: ArrayLike<Element>) => void import('../ui/photo-show.ts').then((m) => m.openPics(list.map((src) => ({ src })), i, '사진', thumbs)).catch((e) => toast(message(e), 'err'));
 
 /** 나에게 보내는 대화방. 없으면 만든다 */
 const SELF = 'com.kkakkabatalk.self';
@@ -148,7 +148,7 @@ export async function openHome(c: MatrixClient, id: string, name: string, face: 
   });
   const draw = (p: { name: string; avatar?: string; status: string; extra?: unknown }) => {
     const l = lookOf(p.extra), extra = readProfileExtra(p.extra), f = friendsOf(c).friends[id], shown = f?.name || p.name || name;
-    const pic = h('button', { class: 'ph-face', type: 'button', 'aria-label': '프로필 사진 크게 보기', onclick: () => { if (p.avatar) void c.image(p.avatar).then(dataUrl).then((s) => full(s, pic.querySelector('img'))).catch((e) => toast(message(e), 'err')); } }, avatar(shown, p.avatar, id));
+    const pic = h('button', { class: 'ph-face', type: 'button', 'aria-label': '프로필 사진 크게 보기', onclick: () => { if (p.avatar) void c.image(p.avatar).then(dataUrl).then((s) => full([s], 0, [pic])).catch((e) => toast(message(e), 'err')); } }, avatar(shown, p.avatar, id));
     stillOff(); stillOff = () => {}; if (l.move && l.move.of === p.avatar) { const n = ++drawn; void import('./move-photo.ts').then((x) => x.playMoving(c, l.move!.url, pic.firstElementChild as HTMLElement)).then((off) => { if (n === drawn) stillOff = off; else off(); }).catch(() => {}); }
     const music = l.music ? h('button', { class: 'ph-song', type: 'button', 'aria-pressed': 'false' }, '♪ ', h('span', {}, songName(l.music))) : null, mark = () => music?.setAttribute('aria-pressed', String(playing() === l.music));
     if (music) music.onclick = () => { if (playing() === l.music) { stop(); mark(); } else { song = l.music!; void play(song).then(mark, () => toast('이 브라우저에서는 소리를 낼 수 없어요.', 'err')); } };
@@ -171,7 +171,7 @@ function past(c: MatrixClient, mine: boolean, l: Look) {
   const list = h('div', { class: 'ph-photos' }), m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '지난 프로필 사진'), list, mine ? h('p', { class: 'muted' }, '사진을 지우면 다른 사람에게도 보이지 않아요.') : null), { label: '지난 프로필 사진' });
   for (const x of l.photos) {
     const img = h('img', { alt: '지난 프로필 사진' }); void c.image(x).then(dataUrl).then((u) => { img.src = u; }, () => {});
-    const fig = h('figure', {}, h('button', { type: 'button', 'aria-label': '사진 크게 보기', onclick: () => { if (img.src) full(img.src, img); } }, img), mine ? actBtn('지우기', 'btn--ghost btn--sm', async () => { const now = lookOf(c.me.extra); await saveLook(c, { ...now, photos: now.photos.filter((y) => y !== x) }); fig.remove(); if (!list.children.length) m.close(); }) : null);
+    const fig = h('figure', {}, h('button', { type: 'button', 'aria-label': '사진 크게 보기', onclick: () => { const all = [...list.querySelectorAll('img')].filter((x) => x.src); if (img.src) full(all.map((x) => x.src), all.indexOf(img), all); } }, img), mine ? actBtn('지우기', 'btn--ghost btn--sm', async () => { const now = lookOf(c.me.extra); await saveLook(c, { ...now, photos: now.photos.filter((y) => y !== x) }); fig.remove(); if (!list.children.length) m.close(); }) : null);
     list.append(fig);
   }
 }

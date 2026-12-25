@@ -52,4 +52,4 @@ export function zoomPage(label: string, title: HTMLElement | null, foot: HTMLEle
   m.box.parentElement!.classList.add('mdl--zoom'); return { ...z, stage, close: m.close, come: () => { land = flyIn(on.from?.() ?? null, stage); } };
 }
 /** 화면에 보이던 그림 하나를 크게 */
-export function openPicture(src: string, alt = '', from: HTMLImageElement | null = null) { const p = zoomPage('그림 크게 보기', null, null, { from: () => from }), img = h('img', { src, alt }); p.show(img); p.come(); return p; }
+export function openPicture(src: string, alt = '') { const p = zoomPage('그림 크게 보기', null, null), img = h('img', { src, alt }); p.show(img); return p; }

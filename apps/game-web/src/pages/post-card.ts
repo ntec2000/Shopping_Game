@@ -35,15 +35,20 @@ export const who = (r: Room, user: string, ...sub: (Node | string | null)[]) => 
 const openWho = (r: Room, user: string) => void Promise.all([import('../talk/people.ts'), import('../talk/session.ts')]).then(([p, s]) => { if (s.client) p.openPerson(s.client, user, nameOf(r, user), r.members[user]?.avatar); });
 
 const shots = new Map<string, Promise<string>>(); // 다시 그려도 사진이 깜빡이지 않게
-const shot = (c: MatrixClient, url: string) => {
+const photoUrl = (c: MatrixClient, url: string) => {
   let p = shots.get(url);
   if (!p) { p = c.image(url).then(dataUrl); shots.set(url, p); p.catch(() => shots.delete(url)); if (shots.size > 80) shots.delete(shots.keys().next().value!); }
+  return p;
+};
+const shot = (c: MatrixClient, url: string) => {
   const img = h('img', { alt: '첨부 사진', loading: 'lazy' });
-  void p.then((src) => { img.src = src; }, () => { img.alt = '사진을 불러오지 못했어요'; });
+  void photoUrl(c, url).then((src) => { img.src = src; }, () => { img.alt = '사진을 불러오지 못했어요'; });
   return img;
 };
+/** 라이트박스. 여러 장이면 옆으로 넘긴다 */
+const big = (c: MatrixClient, urls: readonly string[], i: number, thumbs: ArrayLike<Element>) => void import('../ui/photo-show.ts').then((m) => m.openPics(urls.map((u) => ({ src: () => photoUrl(c, u) })), i, '사진', thumbs));
 /** 글 사이 사진 한 장. 누르면 그 사진부터 크게 본다 */
-const photoImg = (c: MatrixClient, url: string, all: readonly string[]) => h('button', { type: 'button', class: 'rich-photo__b', 'aria-label': '사진 크게 보기', onclick: () => { openModal(h('div', { class: 'sheet pc-view' }, ...all.slice(Math.max(0, all.indexOf(url))).map((u) => shot(c, u))), { label: '사진' }); } }, shot(c, url));
+const photoImg = (c: MatrixClient, url: string, all: readonly string[]) => h('button', { type: 'button', class: 'rich-photo__b', 'aria-label': '사진 크게 보기', onclick: (e: Event) => big(c, all, all.indexOf(url), (e.currentTarget as Element).closest('figure')!.parentElement!.querySelectorAll('.rich-photo__b')) }, shot(c, url));
 export function photoGrid(c: MatrixClient, urls: readonly string[], href?: string) {
   const list = urls.filter((x) => /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, 10), shown = list.slice(0, 4);
   if (!list.length) return null;
@@ -52,7 +57,7 @@ export function photoGrid(c: MatrixClient, urls: readonly string[], href?: strin
     const more = i === 3 && list.length > 4 ? h('i', {}, `+${list.length - 4}`) : null;
     if (href) return h('a', { href, 'aria-label': '글 보기' }, load(url), more);
     const b = h('button', { type: 'button', 'aria-label': '사진 크게 보기' }, load(url), more);
-    b.addEventListener('click', () => { openModal(h('div', { class: 'sheet pc-view' }, ...list.slice(i).map(load)), { label: '사진' }); });
+    b.addEventListener('click', () => { big(c, list, i, b.parentElement!.children); });
     return b;
   }));
 }

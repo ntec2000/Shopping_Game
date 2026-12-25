@@ -80,7 +80,7 @@ function shareSheet(r: Room, name: string, intro: string, own: boolean) {
 function others(c: MatrixClient, r: Room, o: { user: string; name: string; face?: string }, intro: string) {
   const pic = async () => dataUrl(await c.image(o.face!));
   rowsSheet('프로필 더 보기', [['', [
-    o.face ? ['프로필 사진 보기', async () => { (await import('../ui/zoom.ts')).openPicture(await pic(), tr('프로필 사진')); }, icUser] : null,
+    o.face ? ['프로필 사진 보기', async () => { (await import('../ui/photo-show.ts')).openPics([{ src: await pic() }], 0, '프로필 사진'); }, icUser] : null,
     o.face ? ['프로필 사진 저장', async () => { h('a', { href: await pic(), download: 'profile.jpg' }).click(); }] : null,
     ['친구에게 보내기', () => share(r, o.name), icShare], ['프로필 링크 복사', () => copy(pageLink(r), tr('프로필 링크를 복사했어요.')), icGlobe], ['이름 복사', () => copy(o.name, tr('이름을 복사했어요.'))], intro ? ['소개 복사', () => copy(intro, tr('소개를 복사했어요.'))] : null,
     ...personRows(c, o)]]]);

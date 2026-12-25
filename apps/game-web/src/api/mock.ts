@@ -602,7 +602,7 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return { boardrank: true, goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopstamps: true, shopmall: true, goodsshop: true, talkgift: true, envelope: true, emoticon: true, donate: true, apppoints: true, deals: true, activity: true }; }
+  async features() { return { photoblocks: true, boardrank: true, goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopstamps: true, shopmall: true, goodsshop: true, talkgift: true, envelope: true, emoticon: true, donate: true, apppoints: true, deals: true, activity: true }; }
   auction2Rooms = () => this.raw<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
   auction2Bid = (id: string, amount: number) => this.raw<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${id}/bid`, { amount });
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
