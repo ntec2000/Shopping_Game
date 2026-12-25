@@ -40,13 +40,15 @@
 .call--in .call-bar { gap: 72px; padding-top: 48px; }
 .call-mini { position: fixed; z-index: 79; top: calc(env(safe-area-inset-top) + 6px); left: 50%; translate: -50% 0; min-height: 44px; padding: 0 20px; border: 0; border-radius: 20px; background: #168a4a; color: #fff; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 영상 꾸미기 */
-.vl-view { display: block; width: auto; max-width: 100%; height: min(34vh, 320px); object-fit: contain; position: sticky; top: 0; z-index: 1; margin: 0 auto 8px; border-radius: 16px; background: #17151f; }
+.vl-view { display: block; width: auto; max-width: 100%; height: min(40vh, 380px); object-fit: contain; position: sticky; top: 0; z-index: 1; margin: 0 auto 8px; border-radius: 16px; background: #17151f; }
 .vl-view.is-flip { transform: scaleX(-1); }
-.vl-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 12px 0; }
-.vl-pick.is-small { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
-.vl-pick button { display: grid; gap: 4px; place-items: center; align-content: center; min-height: 48px; padding: 6px 4px; border: 2px solid transparent; border-radius: 12px; background: var(--surface-2, #ececea); color: inherit; font: inherit; font-size: .9375rem; line-height: 1.25; word-break: keep-all; }
-.vl-pick button[aria-pressed='true'] { border-color: #4f6b00; font-weight: 600; }
-.vl-pick canvas { width: 100%; max-width: 72px; aspect-ratio: 1; border-radius: 12px; }
+.sheet.vl { grid-template-columns: minmax(0, 1fr); } .vl > div { min-width: 0; }
+/* 동그란 단추를 한 줄로 두고 옆으로 넘긴다 */
+.vl-pick { display: flex; gap: 4px; margin: 12px -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.vl-pick button { flex: none; display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 68px; min-height: 44px; padding: 4px; border: 0; background: none; color: inherit; font: inherit; font-size: .8125rem; line-height: 1.25; white-space: nowrap; scroll-snap-align: center; }
+.vl-pick :is(i, canvas) { display: grid; place-items: center; box-sizing: border-box; width: 56px; height: 56px; border: 2px solid transparent; border-radius: 50%; background: var(--surface-2, #ececea); font-size: 1.5rem; font-style: normal; } .vl-pick svg { width: 22px; height: 22px; }
+.vl-pick button[aria-pressed='true'] { font-weight: 600; } .vl-pick button[aria-pressed='true'] :is(i, canvas) { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--lime); }
+.vl-pick button:not(:has(i, canvas)) { place-content: center; min-width: 0; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; } .vl-pick button:not(:has(i, canvas))[aria-pressed='true'] { border-color: var(--ink); background: var(--lime); color: var(--on-lime); }
 .vl input[type='range'] { width: 100%; min-height: 44px; accent-color: var(--ink); }
 .call-emotes { display: flex; justify-content: center; gap: 6px; }
 .call-emotes button { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #3a3647; font-size: 1.25rem; }

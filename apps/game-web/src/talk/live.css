@@ -26,7 +26,7 @@
 .live-log li { padding: 3px 0; line-height: 1.45; } .live-log b { color: #b9a6ff; }
 .live-n { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: .8125rem; font-style: normal; line-height: 22px; }
 .live-n.is-wait { background: #d92d48; }
-.live .call-bar { gap: 8px; } .live .call-bar > button:not(.btn) { position: relative; width: 50px; height: 50px; }
+.live .call-bar { gap: 10px; } .live .call-bar > button:not(.btn) { position: relative; width: 52px; height: 52px; }
 .live-note { margin: 4px 0; text-align: center; color: #d8d4e6; }
 .live-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .live-sky span { position: absolute; bottom: 0; font-size: 2.125rem; animation: live-up 2.6s ease-out forwards; }

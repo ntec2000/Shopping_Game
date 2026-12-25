@@ -3,13 +3,13 @@ import { APP_FONT } from '../ui/font.ts';
 import './call.css';
 import './live.css';
 import { acts, h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
-import { icon } from '../ui/icons.ts';
+import { icBack, icon } from '../ui/icons.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { holdBack } from '../ui/back.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { dress } from './call-ui.ts';
-import { icPeople, icSmile } from './menu-ui.ts';
+import { icMore, icPeople, icSmile } from './menu-ui.ts';
 import { newId } from './p2p/index.ts';
 import { KINDS, LIVE, LIVE_END, LIVE_MAX, type Ink, type Live, type LiveInfo, type LiveKind, type Peer, type Rule, type Why } from './p2p/live.ts';
 import { featureOn } from '../ui/features.ts';
@@ -140,9 +140,11 @@ function show(c: MatrixClient, r: Room, lv: Live, more: { auto?: boolean; gone?:
   const openPeople = () => { list = h('div', { class: 'sheet talk-ask' }); openModal(list, { label: '참여자' }); drawPeople(); };
 
   const bid = featureOn('liveauction') ? bidPanel(() => c.rooms.get(r.id) ?? r, lv) : null;
-  const info = h('p', { class: 'call-info', role: 'status' }), shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, '︿'), note = h('p', { class: 'live-note', role: 'status', hidden: true }), sky = h('div', { class: 'live-sky', 'aria-hidden': 'true' });
-  const el = h('section', { class: 'call live', 'data-kind': lv.info.kind, 'aria-label': tr(kind) }, h('header', {}, shrink, h('div', {}, h('b', {}, lv.info.title ? raw(lv.info.title) : kind), info)), h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹화하고 있어요'), note,
-    h('div', { class: 'live-main' }, h('div', { class: 'live-see' }, stage, h('div', { class: 'live-turn club-row', hidden: true }, back, pageN, next), tools, grid, bid?.el ?? null, sky), chat), emotes, h('div', { class: 'call-bar' }, mic, cam, look, screen, page, paper, hand, feel, talk, people, rec, sale, out), files, sound);
+  const info = h('p', { class: 'call-info', role: 'status' }), shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, icBack()), note = h('p', { class: 'live-note', role: 'status', hidden: true }), sky = h('div', { class: 'live-sky', 'aria-hidden': 'true' });
+  // 자주 쓰는 단추만 아래에 두고 나머지는 위쪽 점 세 개 안에 이름과 함께 모은다
+  const extra = h('div', { class: 'call-extra', hidden: true }, ...[look, feel, screen, page, paper, rec, sale].map((b) => { b.append(h('span', { 'aria-hidden': 'true' }, b.getAttribute('aria-label')!)); return b; })), extraOn = h('button', { class: 'call-min', type: 'button', 'aria-label': '기능 더 보기', 'aria-expanded': 'false', onclick: () => { extra.hidden = !extra.hidden; extraOn.setAttribute('aria-expanded', String(!extra.hidden)); } }, icMore());
+  const el = h('section', { class: 'call live', 'data-kind': lv.info.kind, 'aria-label': tr(kind) }, h('header', {}, shrink, h('div', {}, h('b', {}, lv.info.title ? raw(lv.info.title) : kind), info), extraOn), h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹화하고 있어요'), note,
+    h('div', { class: 'live-main' }, h('div', { class: 'live-see' }, stage, h('div', { class: 'live-turn club-row', hidden: true }, back, pageN, next), tools, grid, bid?.el ?? null, sky), chat), emotes, extra, h('div', { class: 'call-bar' }, mic, cam, hand, talk, people, out), files, sound);
   let off = () => {}; // 뒤로 가기는 끊지 않고 작게 줄인다
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { off(); off = s ? () => {} : holdBack(() => size(true)); small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : out).focus(); }; shrink.onclick = () => size(true); bar.onclick = () => size(false);
   const seesAll = () => lv.info.kind === 'meeting' || lv.can().host; // 세미나와 방송은 진행자하고만 이어져 있어 몇 명인지 모른다

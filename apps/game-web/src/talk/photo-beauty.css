@@ -5,7 +5,9 @@
 .bt-file { position: relative; } .bt-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .bt-row { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 12px; align-items: center; min-height: 44px; } .bt-row input { width: 100%; accent-color: var(--ink); }
 .bt-knobs { display: grid; margin: 8px 0 12px; }
-.bt-dots { display: flex; gap: 12px; padding: 8px 0; } .bt-dots button { width: 44px; height: 44px; padding: 0; border: 4px solid var(--surface); border-radius: 50%; cursor: pointer; } .bt-dots button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--ink); }
+.sheet.bt { grid-template-columns: minmax(0, 1fr); } .bt-knobs { grid-template-columns: minmax(0, 1fr); } .bt-parts { display: flex; gap: 4px; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; } .bt-parts button { position: relative; flex: none; min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-2); font: inherit; font-size: .9375rem; white-space: nowrap; } .bt-parts [aria-pressed=true] { border-color: var(--ink); color: var(--ink); font-weight: 600; } .bt-parts .is-set::after { content: ''; position: absolute; top: 8px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.bt-one { display: grid; grid-template-columns: minmax(0, 1fr) 3em; align-items: center; gap: 12px; min-height: 52px; } .bt-one input { width: 100%; accent-color: var(--ink); } .bt-one b { text-align: end; }
+.bt-dots[hidden] { display: none; } .bt-dots { display: flex; gap: 12px; padding: 8px 0; } .bt-dots button { width: 44px; height: 44px; padding: 0; border: 4px solid var(--surface); border-radius: 50%; cursor: pointer; } .bt-dots button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--ink); }
 .bt-chips button { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); } .bt-chips button:active { transform: scale(.97); } .bt-chips button[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .bt-end { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* 꾸며서 찍기 */
