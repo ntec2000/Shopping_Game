@@ -145,7 +145,9 @@ final class Activity
         if ($today >= $this->daily($kind, $base) || in_array($kind, self::UNVERIFIED, true)) $points = 0;
         // 프로필은 서버에 소개나 사진이 실제로 있을 때만
         if ($kind === 'profile' && !$this->db->one('SELECT 1 FROM kg_profiles WHERE user_id = ? AND (COALESCE(bio, \'\') <> \'\' OR avatar IS NOT NULL)', [$uid])) $points = 0;
-        return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', "evt:$uid:$kind:$ref", $now));
+        $got = $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', "evt:$uid:$kind:$ref", $now);
+        // 새로 센 글·댓글이면 배지 숫자도 함께 준다(화면이 새 배지를 바로 알린다)
+        return $this->paid($uid, $got) + ($got > 0 && isset(BoardRank::SCORE[$kind]) && (int) $this->cfg->get('features.boardrank') === 1 ? ['counts' => (new BoardRank($this->db, $this->cfg))->counts($uid)] : []);
     }
 
     private function ad(array $body): string

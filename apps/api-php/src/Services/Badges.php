@@ -65,6 +65,6 @@ final class Badges
             'liveWins' => $n("SELECT COUNT(*) n FROM kg_live_rounds WHERE winner_user_id = ? AND winner_kind = 'USER'"),
             'videos' => $n("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'video:done:%'"),
             'miniGames' => $n("SELECT COUNT(*) n FROM kg_minigame_sessions WHERE user_id = ? AND status = 'DONE'"),
-        ]];
+        ] + ($this->cfg !== null && (int) $this->cfg->get('features.boardrank') === 1 ? (new BoardRank($this->db, $this->cfg))->counts($u) : [])];
     }
 }
