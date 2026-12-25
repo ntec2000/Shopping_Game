@@ -12,9 +12,9 @@ const bytes = (n: number) => n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)}MB` 
 
 export const SONG = 'com.kkakkabatalk.song';
 type Go = () => unknown;
-interface Row { icon: LucideName; hue: number; label: string; sub?: string; go: Go }
+interface Row { icon: LucideName; hue: number; sat?: number; label: string; sub?: string; go: Go }
 const run = (go: Go) => void Promise.resolve().then(go).catch((e: unknown) => toast(message(e), 'err'));
-const row = (x: Row, close: () => void) => { const i = h('span', { class: 'pm-ic' }, lucide(x.icon)); i.style.setProperty('--h', String(x.hue)); return h('button', { type: 'button', class: 'pm-row', onclick: () => { close(); run(x.go); } }, i, h('span', {}, h('b', {}, x.label), x.sub ? h('small', {}, x.sub) : null)); };
+const row = (x: Row, close: () => void) => { const i = h('span', { class: 'pm-ic' }, lucide(x.icon)); i.style.setProperty('--h', String(x.hue)); if (x.sat) i.style.setProperty('--sat', `${x.sat}%`); return h('button', { type: 'button', class: 'pm-row', onclick: () => { close(); run(x.go); } }, i, h('span', {}, h('b', {}, x.label), x.sub ? h('small', {}, x.sub) : null)); };
 const rows = (list: (Row | null)[], close: () => void) => h('div', { class: 'pm-rows' }, ...list.filter((x) => x !== null).map((x) => row(x, close)));
 /** 몇 가지 가운데 하나를 고르는 작은 창 */
 export function choose(title: string, list: (Row | null)[], ...rest: (Node | null)[]) { const m = openModal(h('section', { class: 'sheet plm' }, h('h2', {}, title), rows(list, () => m.close()), ...rest), { label: title }); return m; }
@@ -26,7 +26,7 @@ export function sentFiles(rooms: Iterable<Room>, me: string, max = 10): Msg[] {
 }
 function files(c: MatrixClient, r: Room, sendFiles: (f: File[]) => void) {
   const again = sentFiles(c.rooms.values(), c.session.userId), m = choose('파일', [
-    { icon: 'file', hue: 215, label: '파일 고르기', sub: '문서, 음악, 압축 파일까지 모두', go: () => pickFile('', sendFiles) },
+    { icon: 'file', hue: 215, label: '파일 고르기', sat: 12, sub: '문서, 음악, 압축 파일까지 모두', go: () => pickFile('', sendFiles) },
     { icon: 'images', hue: 150, label: '앨범에서 고르기', sub: '줄이지 않은 원본으로 보내요', go: () => pickFile('image/*,video/*', sendFiles) },
     { icon: 'scan-text', hue: 265, label: '문서 찍기', sub: '카메라로 찍고 반듯하게 잘라 보내요', go: () => pickFile('image/*', async ([f]) => { const x = await (await import('../ui/photo-edit.ts')).openEdit(f!, '보내기'); if (x) sendFiles([x]); }, 'environment') },
   ], again.length ? h('h3', {}, '최근에 보낸 파일') : null, ...again.map((x) => { const { 'm.relates_to': _, ...content } = x.content as Record<string, unknown>; const b = actBtn('', 'pm-row', async () => { await c.event(r.id, 'm.room.message', content, txnId()); m.close(); });
@@ -56,7 +56,7 @@ export function openPlusMenu(c: MatrixClient, r: Room, x: PlusRun, more: HTMLEle
   const m = openModal(h('section', { class: 'sheet plm' }, h('h2', {}, '보내기'),
     h('div', { class: 'pm-big' }, big('camera', '카메라', () => pickFile('image/*', x.sendFiles, 'environment')), big('images', '앨범', x.attach), big('palette', '꾸며 보내기', async () => (await import('../ui/photo-edit.ts')).pickEdit((f) => x.sendFiles([f]), '보내기'))),
     rows([
-      { icon: 'file', hue: 215, label: '파일', go: () => files(c, r, x.sendFiles) },
+      { icon: 'file', hue: 215, label: '파일', sat: 12, go: () => files(c, r, x.sendFiles) },
       { icon: 'gift', hue: 350, label: '선물 보내기', go: async () => (await import('./gift.ts')).openGift(c, r) },
     ], close), rows([
       x.place ? { icon: 'map-pin', hue: 205, label: '위치', go: x.place } : null,
@@ -72,7 +72,7 @@ export function openPlusMenu(c: MatrixClient, r: Room, x: PlusRun, more: HTMLEle
         { icon: 'contact', hue: 150, label: '친구 연락처 보내기', sub: '고른 친구 한 명만 보내요', go: async () => (await import('./room-more.ts')).openContactShare(c, r.id) }]) },
       x.voice ? { icon: 'mic', hue: 350, label: '음성 메모', go: x.voice } : null,
       { icon: 'alarm-clock', hue: 265, label: '예약 메시지', go: async () => { if (!await c.supportsSchedule()) { toast('예약 메시지는 업데이트 중이에요.'); return; } await (await import('../pages/later.ts')).writeLater(c, { room: r.id, text: x.text }); } },
-      { icon: 'crop', hue: 215, label: '대화 캡처', go: x.capture },
+      { icon: 'crop', hue: 215, label: '대화 캡처', sat: 12, go: x.capture },
       { icon: 'calendar-check', hue: 205, label: '일정과 할 일', go: () => choose('일정과 할 일', [
         { icon: 'calendar-days', hue: 205, label: '일정 더하기', sub: '방 사람 모두의 달력에 보여요', go: x.plan },
         { icon: 'list-checks', hue: 150, label: '할 일 더하기', sub: '나에게만 보여요', go: x.todo }]) },

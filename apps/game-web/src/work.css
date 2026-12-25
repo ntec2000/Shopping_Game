@@ -1,21 +1,21 @@
 /* 업무 공간 */
 .wk { display: grid; gap: 14px; } .wk h2, .wk h3, .wk p { margin: 0; overflow-wrap: anywhere; } .wk h3 { font-size: 1.0625rem; }
-.wk-card { display: grid; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.wk-card { display: grid; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .wk-line { display: flex; align-items: center; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: start; cursor: pointer; } .wk-line:last-of-type { border-bottom: 0; }
 .wk-list, .wk-rows { display: grid; margin: 0; padding: 0; list-style: none; } .wk-list li { border-bottom: 1px solid var(--line); } .wk-list a, .wk-list li > div { display: grid; gap: 2px; padding: 14px 0; color: inherit; text-decoration: none; }
-.wk small { color: var(--ink-3); } .wk small[data-late=true] { color: #b3261e; font-weight: 700; }
+.wk small { color: var(--ink-3); } .wk small[data-late=true] { color: #b3261e; font-weight: 600; }
 .wk-rows > li { display: grid; gap: 8px; min-width: 0; padding: 14px 0; border-bottom: 1px solid var(--line); } .wk-rows > li > div:first-child { display: grid; gap: 4px; min-width: 0; } .wk-rows p { white-space: pre-wrap; } .wk .club-row { align-items: center; }
-.wk-tag { padding: 4px 10px; border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font-size: .875rem; font-weight: 700; } .wk-tag[data-s=ok], .wk-sign [data-s=ok] { background: #d3f2dc; color: #14532d; } .wk-tag[data-s=no], .wk-sign [data-s=no] { background: #ffdad6; color: #7a1611; }
+.wk-tag { padding: 4px 10px; border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font-size: .8125rem; font-weight: 600; } .wk-tag[data-s=ok], .wk-sign [data-s=ok] { background: #d3f2dc; color: #14532d; } .wk-tag[data-s=no], .wk-sign [data-s=no] { background: #ffdad6; color: #7a1611; }
 .wk-sign { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; } .wk-sign li { display: flex; gap: 6px; padding: 6px 12px; border-radius: 12px; background: var(--surface-2); } .wk .wk-sign small { color: inherit; }
 .wk-sum { padding: 12px; border-radius: 12px; background: var(--surface-2); }
-.wk-pick { display: grid; max-height: 260px; margin: 0; padding: 0; border: 0; overflow-y: auto; } .wk-pick legend { font-weight: 700; } .wk-pick label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.wk-pick { display: grid; max-height: 260px; margin: 0; padding: 0; border: 0; overflow-y: auto; } .wk-pick legend { font-weight: 600; } .wk-pick label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .wk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .wk-two[hidden] { display: none; }
-.wk-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .wk-card summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-weight: 700; cursor: pointer; }
+.wk-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .wk-card summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-weight: 600; cursor: pointer; }
 .wk-dept { padding-inline-start: calc(var(--d, 0) * 16px); } .wk-dept h3 { display: flex; gap: 8px; align-items: baseline; }
 .wk .pc-pills { flex-wrap: wrap; overflow: visible; } .wk-two label { display: grid; gap: 4px; min-width: 0; } .wk-rows > li > .btn { justify-self: start; }
 .wk-punch { display: grid; gap: 10px; } .wk .wk-now li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .wk .wk-now li small { grid-column: 1 / -1; } .wk .wk-now li small:empty { display: none; }
-.wk .wk-day { display: flex; flex-wrap: wrap; gap: 4px 16px; } .wk-day [data-me=true] { font-weight: 700; } .wk .wk-warn { padding: 10px 12px; border-radius: 12px; background: #fff0c9; color: #6b4300; font-weight: 700; }
-.wk-qr { display: grid; justify-items: center; gap: 12px; } .wk-qr img { width: min(70vw, 320px); height: auto; border-radius: 12px; background: #fff; image-rendering: pixelated; } .wk-qr b { font-size: 1.75rem; letter-spacing: .12em; }
+.wk .wk-day { display: flex; flex-wrap: wrap; gap: 4px 16px; } .wk-day [data-me=true] { font-weight: 600; } .wk .wk-warn { padding: 10px 12px; border-radius: 12px; background: #fff0c9; color: #6b4300; font-weight: 600; }
+.wk-qr { display: grid; justify-items: center; gap: 12px; } .wk-qr img { width: min(70vw, 320px); height: auto; border-radius: 12px; background: #fff; image-rendering: pixelated; } .wk-qr b { font-size: 1.5rem; letter-spacing: .12em; }
 .wk-dows { grid-template-columns: repeat(4, 1fr); } .wk-dows legend { grid-column: 1 / -1; } .wk-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .wk-month .btn { flex: none; white-space: nowrap; }
 .wk-print { display: none; }
@@ -26,4 +26,4 @@
   .wk-print .wk-card summary { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; }
   .wk-print .wk-card summary > :first-child, .wk-print .wk-card summary { white-space: nowrap; }
 }
-.wk-print h2 { margin: 0 0 4px; font-size: 1.25rem; }
+.wk-print h2 { margin: 0 0 4px; font-size: 1.0625rem; }
