@@ -15,7 +15,7 @@ import { openForward } from '../talk/room-tools.ts';
 import { friendsOf } from '../talk/friends.ts';
 import type { MatrixClient, Msg } from '../talk/matrix.ts';
 import { backup, box, restore } from '../talk/vault.ts';
-import { BUDGET, CARD_FIELDS, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, careOf, EVERY, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, pickCard, parseReceipt, petDue, toVcard, type Met, type CardField, type CardInfo, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
+import { BUDGET, CARD_FIELDS, CARD_LOOKS, CARD_TONES, cardLook, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, careOf, EVERY, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, pickCard, parseReceipt, petDue, toVcard, type Met, type CardField, type CardInfo, type CardLook, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
 import { action, confirmAction, field } from './club.ts';
 
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -64,22 +64,40 @@ function ownPage<T extends { id: string }>(title: string, name: 'card' | 'money'
 }
 
 /* ── 명함 ── */
-/** 명함 그림(QR 포함): 그림판에 직접 그린다. 글꼴은 앱과 같은 Pretendard */
-async function cardPng(x: CardInfo): Promise<Blob> {
+/** 연락처 줄과 앞 글자 */
+const LINES: [CardField, string][] = [['address', 'A.'], ['phone', 'M.'], ['tel', 'T.'], ['email', 'E.'], ['web', 'W.'], ['sns', 'S.']];
+/** 명함 한 장: 로고, 이름과 영문 이름, 직함, 연락처, 오른쪽 아래 회사, 오른쪽 색 띠. 대화방, 보관함, 만들기 화면이 함께 쓴다 */
+const paper = (c: CardInfo & CardLook) => { const l = LINES.filter(([k]) => c[k]); return h('div', { class: 'mr-card', 'data-look': c.look, 'data-tone': c.tone },
+  c.logo ? h('img', { src: c.logo, alt: '' }) : null, h('b', {}, raw(c.name), c.en ? h('span', {}, raw(c.en)) : null), c.title ? h('small', {}, raw(c.title)) : null,
+  l.length ? h('dl', {}, ...l.flatMap(([k, t]) => [h('dt', {}, h('span', { 'aria-hidden': 'true' }, raw(t)), h('span', { class: 'sr-only' }, CARD_FIELDS[k])), h('dd', {}, raw(c[k]))])) : null, c.company ? h('i', {}, raw(c.company)) : null); };
+/** 명함 그림(QR 포함): 화면의 명함과 같은 색과 배치로 그림판에 그린다 */
+async function cardPng(x: CardInfo & CardLook): Promise<Blob> {
   const { default: qrcode } = await import('qrcode-generator'), q = qrcode(0, 'M'); q.addData(toVcard(x)); q.make();
-  const W = 1000, H = 560, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!, css = getComputedStyle(document.documentElement);
-  const ink = css.getPropertyValue('--ink').trim() || 'black', paperC = css.getPropertyValue('--surface').trim() || 'white', lime = css.getPropertyValue('--lime').trim() || 'yellowgreen';
-  g.fillStyle = paperC; g.fillRect(0, 0, W, H); g.fillStyle = lime; g.fillRect(0, 0, 16, H);
-  const FONT = (w: number, s: number) => `${w} ${s}px ${APP_FONT}`; g.fillStyle = ink;
-  g.font = FONT(800, 56); g.fillText(x.name, 64, 120); g.font = FONT(400, 30); g.fillText([x.company, x.title].filter(Boolean).join(' · ').slice(0, 40), 64, 172);
-  let y = 270; g.font = FONT(400, 28); for (const v of [x.phone, x.tel, x.email, x.web, x.sns, x.address].filter(Boolean)) { g.fillText(v.slice(0, 34), 64, y); y += 46; }
-  const qr = new Image(); qr.src = q.createDataURL(6, 2); await qr.decode(); g.drawImage(qr, W - 64 - 240, H / 2 - 120, 240, 240);
+  const W = 1000, H = 600, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!, el = paper(x); el.hidden = true; document.body.append(el);
+  const css = getComputedStyle(el), v = (k: string) => css.getPropertyValue(k).trim(), [bg, ink, sub, role, from, to] = ['--nc-bg', '--nc-ink', '--nc-sub', '--nc-role', '--nc-a', '--nc-b'].map(v) as [string, string, string, string, string, string];
+  const say = (t: string, at: number, y: number, max: number, w: number, size: number, color: string) => { g.font = `${w} ${size}px ${APP_FONT}`; g.fillStyle = color; let s = t; while (s.length > 1 && g.measureText(s).width > max) s = `${s.slice(0, -2)}…`; g.fillText(s, at, y); return g.measureText(s).width; };
+  const pic = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+  g.fillStyle = bg; g.fillRect(0, 0, W, H); const bar = g.createLinearGradient(0, 0, 0, H); bar.addColorStop(0, from); bar.addColorStop(1, to); g.fillStyle = bar; g.fillRect(W - 20, 0, 20, H);
+  let y = 150; if (x.logo) { const i = await pic(x.logo), k = Math.min(300 / i.width, 110 / i.height); g.drawImage(i, 60, 50, i.width * k, i.height * k); y = 246; }
+  const n = say(x.name, 60, y, 560, 800, 58, ink); if (x.en) say(x.en, 60 + n + 20, y, 660 - n, 700, 34, ink); if (x.title) say(x.title, 60, y += 48, 640, 700, 30, role);
+  y += 62; for (const [k, t] of LINES) if (x[k]) { say(t, 60, y, 40, 400, 26, sub); say(x[k], 104, y, k === 'address' ? 820 : 560, 400, 26, sub); y += 42; }
+  if (x.company) { g.textAlign = 'right'; say(x.company, W - 60, H - 40, 300, 700, 26, role); g.textAlign = 'left'; }
+  g.fillStyle = 'white'; g.fillRect(W - 252, 44, 192, 192); g.drawImage(await pic(q.createDataURL(6, 2)), W - 246, 50, 180, 180); el.remove();
   return new Promise((ok, no) => cv.toBlob((b) => b ? ok(b) : no(new Error('그림을 만들지 못했어요.')), 'image/png'));
 }
+/** 로고 그림을 명함에 맞게 줄인다. 메시지로도 보내므로 작게 */
+async function smallLogo(f: File): Promise<string> {
+  const p = await createImageBitmap(f).catch(() => null); if (!p) throw new Error('그림을 열지 못했어요. 다른 그림을 골라 주세요.');
+  for (const [w, t] of [[320, 'image/webp'], [200, 'image/webp'], [160, 'image/jpeg']] as const) {
+    const k = Math.min(1, w / p.width, w / 2 / p.height), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(p.width * k)); cv.height = Math.max(1, Math.round(p.height * k)); const g = cv.getContext('2d')!;
+    if (t === 'image/jpeg') { g.fillStyle = 'white'; g.fillRect(0, 0, cv.width, cv.height); } g.drawImage(p, 0, 0, cv.width, cv.height); const out = cardLook({ logo: cv.toDataURL(t, .85) }).logo; if (out) return out;
+  }
+  throw new Error('그림이 너무 복잡해요. 더 단순한 로고를 골라 주세요.');
+}
 /** 휴대폰 공유 창으로 명함 그림과 연락처 파일을 보낸다. 보내기 전에 전화·이메일을 넣을지 고른다 */
-function shareCard(mine: CardInfo) {
+function shareCard(mine: CardInfo & CardLook) {
   const ph = h('input', { type: 'checkbox', checked: !!(mine.phone || mine.tel) }) as HTMLInputElement, em = h('input', { type: 'checkbox', checked: !!mine.email }) as HTMLInputElement;
-  const files = async () => { const x = pickCard(mine, { phone: ph.checked, email: em.checked }), name = (x.name || 'card').replace(/[\\/:*?"<>|]/g, ''); return { x, png: new File([await cardPng(x)], `${name}.png`, { type: 'image/png' }), vcf: new File([toVcard(x)], `${name}.vcf`, { type: 'text/vcard' }) }; };
+  const files = async () => { const x = { ...mine, ...pickCard(mine, { phone: ph.checked, email: em.checked }) }, name = (x.name || 'card').replace(/[\\/:*?"<>|]/g, ''); return { x, png: new File([await cardPng(x)], `${name}.png`, { type: 'image/png' }), vcf: new File([toVcard(x)], `${name}.vcf`, { type: 'text/vcard' }) }; };
   const m = sheet('다른 앱·SNS로 보내기', h('label', { class: 'talk-check' }, ph, '전화번호 넣기'), h('label', { class: 'talk-check' }, em, '이메일 넣기'), h('p', { class: 'muted' }, '명함 그림(QR 포함)과 연락처 파일을 보내요.'),
     h('div', { class: 'mr-acts' }, action('공유 창 열기', async () => {
       const f = await files(), data = { files: [f.png, f.vcf], title: f.x.name, text: [f.x.name, f.x.company, f.x.sns || f.x.web].filter(Boolean).join(' · ') };
@@ -89,16 +107,22 @@ function shareCard(mine: CardInfo) {
     }, 'btn--primary'), action('그림 저장', async () => { const f = await files(); await saveFile(f.png.name, f.png); toast('명함 그림을 저장했어요.'); }), action('연락처 파일 저장', async () => { const f = await files(); await saveFile(f.vcf.name, f.vcf); })));
 }
 const face = (c: { name: string; photo?: string }) => c.photo ? h('img', { src: c.photo, alt: '' }) : h('span', { class: 'mr-face', 'aria-hidden': 'true' }, raw(c.name.slice(0, 1)));
-const plain = (c: NameCard) => Object.fromEntries((Object.keys(CARD_FIELDS) as CardField[]).filter((k) => c[k]).map((k) => [k, c[k]]));
-const paper = (c: Pick<NameCard, CardField>) => h('div', { class: 'mr-card' }, h('b', {}, raw(c.name)), h('small', {}, raw([c.company, c.title].filter(Boolean).join(' '))), h('p', {}, raw([c.phone, c.tel, c.email, c.address, c.web].filter(Boolean).join('\n'))));
+const plain = (c: NameCard) => Object.fromEntries((Object.keys(CARD_FIELDS) as CardField[]).filter((k) => c[k]).map((k) => [k, c[k]]).concat(Object.entries(cardLook(c as unknown as Record<string, unknown>)).filter(([, v]) => v)));
 function editCard(c: MatrixClient, old: Partial<NameCard>, again: () => Promise<void>) {
   const f = Object.fromEntries((Object.keys(CARD_FIELDS) as CardField[]).map((k) => { const el = h('input', { class: 'inp', 'aria-label': CARD_FIELDS[k], maxlength: 120, value: old[k] ?? '', ...(k === 'phone' || k === 'tel' ? { type: 'tel' } : {}) }); return [k, el]; })) as Record<CardField, HTMLInputElement>;
   const tags = field('꼬리표 (쉼표로 나눠 적기)', 160), memo = field('메모', 500, true), friends = Object.keys(friendsOf(c).friends), user = pick('톡 친구와 잇기', { '': '잇지 않음', ...Object.fromEntries(friends.map((u) => [u, u.slice(1).split(':')[0]!])) }, friends.includes(old.user ?? '') ? old.user! : ''); tags.value = (old.tags ?? []).join(', '); memo.value = old.memo ?? ''; memo.rows = 2;
   const pic = photoBox(old.mine ? '내 사진 고르기' : '명함 찍기·고르기', old.photo ?? '', old.mine ? undefined : (t) => { for (const [k, v] of Object.entries(parseCard(t))) if (v) f[k as CardField].value = v; }, true);
   const [bm, bd] = (old.birth ?? '').split('-'), nums = (n: number, t: string) => Object.fromEntries([['', t], ...Array.from({ length: n }, (_, i) => [String(i + 1).padStart(2, '0'), `${i + 1}${t}`])]), month = pick('생일 달', nums(12, '월'), bm ?? ''), date = pick('생일 날', nums(31, '일'), bd ?? ''), every = pick('안부 알림', Object.fromEntries(Object.entries(EVERY).map(([k, v]) => [k, v])), String(old.every ?? 0)), metOn = dated('만난 날', day()), metAt = field('만난 곳', 60);
-  const m = sheet(old.mine ? '내 명함' : old.id ? '명함 고치기' : '명함 넣기', pic.el, ...(Object.keys(CARD_FIELDS) as CardField[]).map((k) => h('label', {}, CARD_FIELDS[k], f[k])), old.mine ? null : tags, old.mine || !friends.length ? null : h('label', {}, '톡 친구와 잇기', user), old.mine ? null : memo, old.mine ? null : h('div', { class: 'mr-two' }, h('label', {}, '생일', h('span', {}, month, date)), h('label', {}, '안부 알림', every)), old.mine || old.id ? null : h('div', { class: 'mr-two' }, metOn.row, metAt),
+  // 내 명함은 모양을 고르고, 적는 대로 바로 보인다
+  const now = cardLook(old as Record<string, unknown>), show = h('div', {}), draw = () => set(show, paper({ ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value.trim()])) as CardInfo, ...now, name: f.name.value.trim() || tr('이름') }));
+  const pills = <K extends 'look' | 'tone'>(key: K, list: Record<string, string>, label: string) => { const el = h('div', { class: key === 'look' ? 'pc-pills' : 'mr-tones', role: 'group', 'aria-label': label }, ...Object.entries(list).map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(now[key] === v), ...(key === 'tone' ? { 'aria-label': t, 'data-tone': v } : {}), onclick: (e: Event) => { now[key] = v as CardLook[K]; for (const x of el.children) x.setAttribute('aria-pressed', String(x === e.currentTarget)); draw(); } }, key === 'look' ? t : null))); return el; };
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true }), drop = action('로고 빼기', async () => { now.logo = ''; drop.hidden = true; draw(); }); drop.hidden = !now.logo;
+  file.addEventListener('change', () => { const x = file.files?.[0]; file.value = ''; if (x) void smallLogo(x).then((v) => { now.logo = v; drop.hidden = false; draw(); }, (e: Error) => toast(e.message, 'err')); });
+  const look = old.mine ? h('div', { class: 'mr' }, show, pills('look', CARD_LOOKS, '명함 바탕'), pills('tone', CARD_TONES, '명함 색'), h('div', { class: 'mr-acts' }, action('로고 고르기', async () => file.click()), drop, file)) : null;
+  if (look) { for (const el of Object.values(f)) el.addEventListener('input', draw); draw(); }
+  const m = sheet(old.mine ? '내 명함' : old.id ? '명함 고치기' : '명함 넣기', look, old.mine ? null : pic.el, ...(Object.keys(CARD_FIELDS) as CardField[]).map((k) => h('label', {}, CARD_FIELDS[k], f[k])), old.mine ? null : tags, old.mine || !friends.length ? null : h('label', {}, '톡 친구와 잇기', user), old.mine ? null : memo, old.mine ? null : h('div', { class: 'mr-two' }, h('label', {}, '생일', h('span', {}, month, date)), h('label', {}, '안부 알림', every)), old.mine || old.id ? null : h('div', { class: 'mr-two' }, metOn.row, metAt),
     action('저장', async () => {
-      const row = cleanCard({ ...old, ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), tags: tags.value.split(','), memo: memo.value, photo: pic.value(), user: user.value, birth: month.value && date.value ? `${month.value}-${date.value}` : '', every: every.value, met: old.id || old.mine ? old.met : metAt.value.trim() ? [{ d: metOn.el.value, place: metAt.value }] : [] }); if (!row.name) throw new Error('이름을 적어 주세요.');
+      const row = cleanCard({ ...old, ...now, ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), tags: tags.value.split(','), memo: memo.value, photo: pic.value(), user: user.value, birth: month.value && date.value ? `${month.value}-${date.value}` : '', every: every.value, met: old.id || old.mine ? old.met : metAt.value.trim() ? [{ d: metOn.el.value, place: metAt.value }] : [] }); if (!row.name) throw new Error('이름을 적어 주세요.');
       await box<NameCard>(c.session.userId, 'card').put(row); m.close(); toast('저장했어요.'); void earn('card'); if (row.birth || row.every) try { localStorage.setItem(`kkb-care:${c.session.userId}`, '1'); } catch { /* 알림만 못 한다 */ } await again();
     }, 'btn--primary'));
 }

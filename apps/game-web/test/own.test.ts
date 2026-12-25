@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { BUDGET, cardOf, cleanCard, cleanLog, cleanMoney, findCards, careOf, lastMet, moneyCsv, monthOf, NAMECARD, parseCard, parseReceipt, petDue, toVcard, type PetLog } from '../src/talk/app/own.ts';
 import { pack, seal, unpack, unseal } from '../src/talk/vault.ts';
 
@@ -10,9 +11,9 @@ test('명함 글자에서 칸 나누기', () => {
   assert.deepEqual(parseCard(''), {});
 });
 test('QR 명함: 내보낸 것을 그대로 다시 읽고 줄바꿈으로 칸을 끼워 넣지 못함', () => {
-  const c = cleanCard({ name: '홍;길,동\nTEL:999', company: '예시\\상사', title: '과장', phone: '010-0000-1234', tel: '02-000-5678', email: 'a@example.com', address: '서울, 보기로 1', web: 'https://example.com/a' }), v = toVcard(c);
+  const c = cleanCard({ name: '홍;길,동\nTEL:999', en: 'HONG', company: '예시\\상사', title: '과장', phone: '010-0000-1234', tel: '02-000-5678', email: 'a@example.com', address: '서울, 보기로 1', web: 'https://example.com/a' }), v = toVcard(c);
   assert.equal(v.split('\r\n').filter((x) => x.startsWith('TEL')).length, 2);
-  const { id: _i, tags: _t, memo: _m, photo: _p, user: _u, at: _a, mine: _n, sns: _s, birth: _b, every: _e, met: _g, ...info } = c; assert.deepEqual(parseCard(v), info);
+  const { id: _i, tags: _t, memo: _m, photo: _p, user: _u, at: _a, mine: _n, sns: _s, birth: _b, every: _e, met: _g, look: _l, tone: _o, logo: _q, ...info } = c; assert.deepEqual(parseCard(v), info);
   assert.equal(parseCard(toVcard({ ...c, sns: 'https://example.com/me' })).sns, 'https://example.com/me');
   assert.deepEqual(parseCard('MECARD:N:김예시;TEL:01000001234;EMAIL:k@example.com;;'), { name: '김예시', phone: '01000001234', email: 'k@example.com' });
   assert.equal(cardOf({ [NAMECARD]: { name: '  ' } }), null); assert.equal(cardOf({ [NAMECARD]: [] }), null); assert.equal(cardOf({ [NAMECARD]: { name: '홍', photo: 'x' } })!.name, '홍');
@@ -50,4 +51,12 @@ test('인맥: 생일과 안부 챙기기, 만난 기록', () => {
   assert.deepEqual(careOf([cleanCard({ ...c, mine: true })], '2026-02-28'), []);
   assert.equal(findCards([c], '전시장').length, 1); const bad = cleanCard({ birth: '02-30', every: 5 }); assert.equal(bad.birth, ''); assert.equal(bad.every, 0);
   assert.equal(lastMet(cleanCard({ at: Date.parse('2026-05-01T20:00:00Z') })), '2026-05-02');
+});
+test('명함 모양은 정해진 값과 작은 그림만 받는다', () => {
+  const c = cardOf({ [NAMECARD]: { name: '홍', en: 'HONG', look: 'toString', tone: 'red', logo: 'https://evil.example/a.png' } })!;
+  assert.deepEqual([c.en, c.look, c.tone, c.logo], ['HONG', 'light', 'red', '']);
+  assert.equal(cardOf({ [NAMECARD]: { name: '홍', logo: `data:image/png;base64,${'A'.repeat(40_001)}` } })!.logo, '');
+});
+test('말풍선 색은 말풍선 글에만 칠한다(카드 속 글에 걸리면 글자가 잘린다)', () => {
+  for (const f of ['talk.css', 'v15.css']) for (const r of readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').match(/[^{}]*\{[^{}]*\}/g) ?? []) if (/\.talk-log( \.is-me)? p\s*\{/.test(r)) assert.doesNotMatch(r, /padding|background/, r.trim().slice(0, 80));
 });
