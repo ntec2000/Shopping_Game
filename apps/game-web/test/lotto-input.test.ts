@@ -22,6 +22,6 @@ test('복사용 번호는 쉼표로 구분되어 다시 입력할 수 있다', (
 });
 
 test('생성 조합의 합계와 홀짝 구성을 보여 준다', () => {
-  assert.deepEqual(lineSummary([1, 2, 3, 4, 5, 6]), { sum: 21, odd: 3, even: 3 });
-  assert.deepEqual(lineSummary([2, 4, 6, 8, 10, 12]), { sum: 42, odd: 0, even: 6 });
+  assert.deepEqual(lineSummary([1, 2, 3, 4, 5, 6]), { sum: 21, odd: 3, even: 3, low: 6, high: 0, consecutive: 5 });
+  assert.deepEqual(lineSummary([2, 4, 6, 8, 10, 12]), { sum: 42, odd: 0, even: 6, low: 6, high: 0, consecutive: 0 });
 });
