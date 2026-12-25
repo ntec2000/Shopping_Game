@@ -267,13 +267,15 @@ final class MallRules
                 if (in_array($r['script'] ?? null, ['sup', 'sub'], true)) $run['script'] = $r['script'];
                 if (is_int($r['size'] ?? null) && $r['size'] >= 10 && $r['size'] <= 48) $run['size'] = $r['size'];
                 if (in_array($r['font'] ?? null, ['gowun', 'myeongjo', 'jua', 'pen'], true)) $run['font'] = $r['font'];
+                if (in_array($r['fx'] ?? null, RichContent::FX, true)) $run['fx'] = $r['fx'];
                 foreach (['color', 'highlight'] as $key) if (is_string($r[$key] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/D', $r[$key])) $run[$key] = $r[$key];
                 if (($link = self::video($r['link'] ?? null)) !== '') $run['link'] = $link;
                 $runs[] = $run;
             }
             if (!$runs) continue;
             $para = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
-                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card']), 'runs' => $runs];
+                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card', 'video']), 'runs' => $runs];
+            if ($para['kind'] === 'video') { if (!is_string($p['yt'] ?? null) || !preg_match(RichContent::YT, $p['yt'])) continue; $para['yt'] = $p['yt']; }
             if ($para['kind'] === 'card') { $c = is_array($p['card'] ?? null) ? $p['card'] : []; $l = 60; $name = self::text($c['name'] ?? '', $l);
                 if (!in_array($c['t'] ?? null, ['shop', 'item'], true) || !is_string($c['id'] ?? null) || !preg_match(RichContent::ID[$c['t']], $c['id']) || ($name = RichContent::plain($name)) === '' || preg_match('/[<>]/', $name)) continue; // 틀린 카드는 문단째 버린다
                 $para['card'] = ['t' => $c['t'], 'id' => $c['id'], 'name' => $name]; }
