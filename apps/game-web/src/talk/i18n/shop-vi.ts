@@ -6031,6 +6031,8 @@ export const shopVi: Record<string, string> = {
   "옵션을 먼저 골라 주세요.": "Hãy chọn tùy chọn trước.",
   "남은 수량보다 많아요.": "Nhiều hơn số còn lại.",
   "장바구니에 담았어요.": "Đã thêm vào giỏ.",
+  "장바구니에 이미 {0}개 있어서 {1}개만 더 담을 수 있어요.": "Trong giỏ đã có {0}, chỉ thêm được {1} nữa.",
+  "장바구니에 이미 {0}개 있어서 더 담을 수 없어요.": "Trong giỏ đã có {0} nên không thể thêm nữa.",
   "궁금한 점": "Điều muốn hỏi",
   "가게 주인만 보기": "Chỉ chủ cửa hàng xem",
   "궁금한 점을 적어 주세요.": "Hãy nhập câu hỏi.",

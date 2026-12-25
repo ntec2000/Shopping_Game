@@ -125,6 +125,10 @@ export function putLine(cart: readonly CartLine[], l: CartLine, set = false): Ca
   const old = cart.find((x) => x.id === l.id && x.key === l.key), qty = Math.min(MAX_QTY, (set ? 0 : old?.qty ?? 0) + l.qty);
   const rest = cart.filter((x) => x !== old); return qty < 1 ? rest : old ? cart.map((x) => x === old ? { ...l, qty } : x) : [...rest, { ...l, qty }].slice(-50);
 }
+/** 이 상품을 장바구니에 몇 개 더 담을 수 있는지. 이미 담은 것까지 합쳐 남은 수량을 넘지 않는다 */
+export function roomFor(cart: readonly CartLine[], p: Product, key = ''): { had: number; room: number } {
+  const had = cart.find((x) => x.id === p.id && x.key === key)?.qty ?? 0; return { had, room: Math.max(0, Math.min(MAX_QTY, stockOf(p, key)) - had) };
+}
 export const couponOff = (c: Coupon, total: number, now: number) => now < c.until && total >= c.min ? Math.min(total, c.pct ? Math.min(Math.floor(total * c.pct / 100 / 10) * 10, c.max || Infinity) : c.off) : 0;
 /** 할인권 종류까지 따져 깎이는 돈. fee는 이 할인권을 썼을 때의 배송비. 첫 주문과 산 금액을 모르면(ben 없음) 쓰지 않는다 */
 export function couponCut(c: Coupon, total: number, now: number, fee = 0, ben?: Benefits): number {
