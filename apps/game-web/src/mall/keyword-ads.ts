@@ -4,6 +4,7 @@ import { fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { inp } from './editor.ts';
 import { btn } from './ui.ts';
 import { risky } from './ad-words.ts';
+import { unproven } from './ad-copy.ts';
 import { featureOn } from '../ui/features.ts';
 import { adHref, pairBox } from '../stats/shop-extra.ts';
 
@@ -35,6 +36,7 @@ export function keywordAds(): HTMLElement {
       const t = title.value.trim(), k = [...new Set(words.value.split(/[,，\n]/).map((x) => x.trim()).filter((x) => x.length >= 2 && x.length <= 20))];
       if (!t) throw new Error('광고 글을 적어 주세요.'); if (!k.length || k.length > 10) throw new Error('키워드는 2~20자로 1~10개 적어 주세요.');
       if (risky(`${t}${k.join('')}`)) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
+      const u = unproven(t); if (u) throw new Error(u.rate ? '키워드 광고 글에는 할인율을 적을 수 없어요. 가격을 적어 주세요.' : `${tr(u.say)} (${u.word})`);
       const c = Number(cpc.value), d = Number(limit.value); if (!Number.isInteger(c) || c < 1 || !Number.isInteger(d) || d < c) throw new Error('포인트 값을 다시 확인해 주세요.');
       await api.raw('POST', '/v1/mall/ads/campaigns', { title: t, url: '#/mall', keywords: k, cpc: c, dailyLimit: d }); title.value = words.value = ''; toast('신청했어요. 관리자가 확인하면 광고가 시작돼요.'); await load();
     });
