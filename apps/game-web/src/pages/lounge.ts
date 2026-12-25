@@ -8,6 +8,7 @@ import { art, type ArtKey } from '../ui/art.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { ADV } from '../games/adv.ts';
+import { ARCADE } from '../games/arc.ts';
 import { CASINO } from '../games/casino.ts';
 import { HIDDEN_GAMES } from '../games/hidden.ts';
 import { BOARD } from '../games/board.ts';
@@ -25,7 +26,7 @@ import { TALK } from '../talk/flag.ts';
 import { hotFirst, todayBadge } from '../ui/today.ts';
 /** 게임 그림: 전체 메뉴에 적힌 이모지의 3D 그림, 없으면 예전 선 그림 */
 const gameArt = (g: GameDef, size: number) => { if (g.thumb) return h('img', { class: 'og-thumb', src: g.thumb, alt: '', width: 160, height: 160, loading: 'lazy', decoding: 'async' }); const em = findItem(`#/g/${g.id}`)?.em; return em ? emoji3d(em, size) : art(g.art as ArtKey, size); };
-export const ALL: GameDef[] = [...G3D, ...OPEN, ...MINI, ...ADV, ...WORLD, ...CASINO, ...STRATEGY, ...BOARD].filter((g) => !HIDDEN_GAMES.has(g.id)); // 빼 둔 게임은 games/hidden.ts
+export const ALL: GameDef[] = [...G3D, ...OPEN, ...MINI, ...ARCADE, ...ADV, ...WORLD, ...CASINO, ...STRATEGY, ...BOARD].filter((g) => !HIDDEN_GAMES.has(g.id)); // 빼 둔 게임은 games/hidden.ts
 /** 끝까지 한 판에 활동 포인트를 주는 게임인가 */
 export const pays = (g: GameDef) => g.cat !== 'casino' && !g.fun && (g.cat !== 'mini' || featureOn('pointmini'));
 const CATS: [Cat | 'all' | 'point', string, string][] = [['all', '전체', `${ALL.length}종`], ['open', '공개 게임', '그래픽 좋은'], ['mini', '미니게임', '포인트'], ['3d', '3D', '고화질'], ['adv', '고급', '오래 즐기는'], ['world', '해외 인기', '세계가 즐기는'], ['strat', '전략 보드', '깊게 생각하는'], ['board', '보드·카드', '컴퓨터와 대결'], ['point', '포인트 게임', '적립']];
