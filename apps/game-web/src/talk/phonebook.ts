@@ -12,7 +12,7 @@ import { actBtn, avatar, message, shortId } from './session.ts';
 import { INFO, readInfo } from './terms.ts';
 
 interface Picker { select(props: string[], opts: { multiple: boolean }): Promise<{ name?: string[]; tel?: string[] }[]> }
-const picker = () => 'ContactsManager' in window ? (navigator as unknown as { contacts?: Picker }).contacts : undefined;
+export const picker = () => 'ContactsManager' in window ? (navigator as unknown as { contacts?: Picker }).contacts : undefined;
 const GONE = '아직 연락처로 찾을 수 없어요. 서버 준비가 끝나면 쓸 수 있어요.';
 
 const local = (p: string) => p.startsWith('82') ? `0${p.slice(2)}`.replace(/^(\d{3})(\d+)(\d{4})$/, '$1-$2-$3') : `+${p}`;

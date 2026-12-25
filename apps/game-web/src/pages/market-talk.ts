@@ -11,7 +11,8 @@ import { bumpedAt, lowerPrice, CATEGORIES, findListings, MANNER_TAGS, newListing
 import { openReport } from '../talk/room-tools.ts';
 import { fraudHidden, openFraud } from '../talk/fraud.ts';
 import { openMeet } from '../talk/meet.ts';
-import { readRich, renderRich, richEditor, RICH, styled } from '../ui/rich.ts';
+import { readRich, renderRich, RICH, styled } from '../ui/rich.ts';
+import { richEditor } from '../ui/rich-editor.ts';
 import { writer } from './club.ts';
 import { guardLink } from '../talk/guard/link-ui.ts';
 import { action, clubGate, confirmAction, dialog, events, field, inviteButton, isAdult, link, photoInput, photos, record, safeText, str, strings, uploadPhotos, userId } from './club.ts';

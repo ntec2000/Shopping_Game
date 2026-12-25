@@ -1,14 +1,15 @@
 import { h, toast, raw, tr, locale } from '../ui/dom.ts';
-import { lucide, type LucideName } from '../ui/lucide.ts';
 import { openModal } from '../ui/modal.ts';
 import { CONSENT, opted } from '../ui/access-gate.ts';
 import { isChat, stateOf, sharedOf, HIDDEN, twins, type MatrixClient, type Room, type Msg } from './matrix.ts';
 import type { TEvent } from './kit/event.ts';
 import { canMeet, settled } from './meet-data.ts';
 import { recentStickers, voiceContent, VOICE_MAX_MS, locationContent, readLocation } from './kit/media.ts';
-import { TODOS, addTodo, toggleTodo, sortTodos, nudgeContent, urgentContent, urgentStatus, silent, NUDGE, SLOW, SLOW_CHOICES, URGENT, SILENT, type Todo } from './kit/world.ts';
+import { TODOS, addTodo, toggleTodo, sortTodos, urgentContent, urgentStatus, silent, NUDGE, SLOW, SLOW_CHOICES, URGENT, SILENT, type Todo } from './kit/world.ts';
 import { BOOKMARKS, toggleBookmark, typingText, channelRoom, type Bookmark } from './kit/extras.ts';
 import { NOTE, ALBUM, noteContent, notesOf, albumContent } from './kit/world2.ts';
+import { readRich, RICH } from '../ui/rich.ts';
+import { tile } from './tile.ts';
 import { DUELS, duelCard, openDuel, readDuel } from './duel.ts';
 import { TOGETHER, togetherStart, togetherJoin, togetherLeave, togetherState, SCORE, GAME_ID, roomBoard } from './kit/together.ts';
 import { GROUPBUY, groupBuyState, MEETUP, rsvpContent, rsvpCount, duesSummary, CHALLENGE, challengeStart, checkIn, challengeBoard, type Challenge, type Dues } from './app/together2.ts';
@@ -89,6 +90,7 @@ export async function changeMember(c: MatrixClient, r: Room, user: string, actio
   if (action === 'kick') await c.ban(r.id, user);
   else { if (!mayState(r, me, 'm.room.power_levels')) throw new Error('권한을 바꿀 수 없어요.'); await c.setState(r.id, 'm.room.power_levels', { ...p, users: { ...obj(p.users), [user]: target >= 50 ? 0 : 50 } }); }
 }
+const MAIN = /^(보내기|저장|시작|모집하기|올리기)$/;
 export async function expireMessages(c: MatrixClient, r: Room, now = Date.now()) {
   if (r.encrypted) return;
   const events = [...r.msgs.map(asEvent), ...r.extra].filter((e) => num(obj(e.content)[TTL], 1, 604800) && num(e.origin_server_ts));
@@ -102,11 +104,12 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   const [polls, menu] = await Promise.all([import('./open-poll.ts'), import('./plus-menu.ts')]);
   const { actBtn, dataUrl, jpegBlob, txnId, roomHref } = await import('./session.ts');
   const { shrinkKeep } = await import('../ui/image.ts');
-  let disposed = false, lastNudge = 0, expiring = false, ticks = 0;
+  const { phoneCard } = await import('./phone-share.ts');
+  let disposed = false, expiring = false, ticks = 0;
   const cleanups = new Set<() => void>(), mediaCache = new Map<string, HTMLElement>();
   const logs: { at: number; text: string }[] = [];
   const current = () => { const value = opts.get(); if (disposed || !value || value.r.encrypted) throw new Error('이 방에서는 사용할 수 없어요.'); return value; };
-  const button = (label: string, fn: () => Promise<unknown>) => actBtn(label, 'btn--ghost', fn);
+  const button = (label: string, fn: () => Promise<unknown>) => actBtn(label, MAIN.test(label) ? 'btn--primary' : 'btn--ghost', fn); // 창의 마지막 할 일만 연두
   const sheet = (title: string, ...children: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet room-plus' }, h('h2', {}, title), ...children), { label: title });
   const input = (label: string, type = 'text', max = 100) => h('input', { class: 'inp', type, 'aria-label': label, placeholder: label, maxlength: max });
   const confirm = (label: string, run: () => Promise<unknown>) => { const m = sheet('한 번 더 확인', h('p', {}, label), button('확인하고 진행', async () => { await run(); m.close(); })); };
@@ -117,10 +120,8 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
     await c.event(roomId ?? r.id, 'm.room.message', content, txnId()); logs.push({ at: Date.now(), text: body }); if (logs.length > 20) logs.shift();
   };
   const safeText = (value: string, max: number) => { const s = maskPii(value.trim().slice(0, max)).text; if (!s || bannedWord(s) || WAGER.test(s)) throw new Error('내용을 확인해 주세요. 내기·금지 품목은 올릴 수 없어요.'); return s; };
-  const write = (title: string, build: (title: string, body: string) => Record<string, unknown>) => {
-    const name = input('제목', 'text', 50), body = h('textarea', { class: 'inp', rows: 4, maxlength: 2000, 'aria-label': '내용' });
-    const m = sheet(title, name, body, button('보내기', async () => { await send(build(name.value, body.value)); m.close(); }));
-  };
+  /** 방 노트: 다른 글과 같은 글쓰기 도구로 쓴다 */
+  const writeNote = async () => { const { c, r } = current(), name = input('제목', 'text', 50); (await import('./write-rich.ts')).richSheet(c, r, '노트 쓰기', [], '올리기', (body, extra) => send({ ...noteContent(name.value.trim() || body.split('\n')[0]!.slice(0, 50), body), ...extra }), [name]); };
   const makePlan = (meetup: boolean) => {
     const { c, r } = current(); if (!mayState(r, c.session.userId, ROOM_EVENT)) throw new Error('방 설정 권한이 필요해요.');
     const name = input('일정 이름', 'text', 60), start = input('시작 시각', 'datetime-local'), end = input('끝 시각', 'datetime-local'), place = input('장소', 'text', 80);
@@ -232,19 +233,18 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const open = async () => {
     const { c, r } = current();
-    const tile = (em: LucideName, label: string, fn: () => Promise<unknown>) => { const b = button(label, async () => { m.close(); await fn(); }); b.prepend(h('span', {}, lucide(em))); return b; };
-    const group = (title: string, ...tiles: (HTMLElement | null)[]) => h('section', { class: 'room-plus-group' }, h('h3', {}, title), h('div', {}, ...tiles));
-    const ways = group('보내는 방법', tile('triangle-alert', '꼭 확인', async () => composeMode('urgent')), tile('moon', '조용히 보내기', async () => composeMode('silent')), tile('hourglass', '사라지는 메시지', async () => composeMode('ttl'))), records = group('함께 남기기', tile('notebook-pen', '노트 쓰기', async () => write('노트 쓰기', noteContent)),
-      tile('book-open', '노트 모아 보기', async () => sheet('방 노트', ...notesOf(roomEvents(r)).map((e) => h('article', { class: 'room-plus-card' }, h('p', {}, raw(e.content.body as string)))))), tile('images', '방 앨범', async () => album()), tile('calendar-days', '방 일정·모임', async () => plans()), canMeet(c, r) ? tile('calendar-check', '약속 잡기', async () => (await import('./meet.ts')).openMeet(c, r)) : null, tile('bookmark', '내 할 일·책갈피', async () => saved()));
-    const canRecord = typeof MediaRecorder !== 'undefined' && 'mediaDevices' in navigator;
-    const more = [group('보내기', tile('camera', '한 번만 보기 사진', async () => world.composeOnce(c, r)),
-      tile('party-popper', '축하 카드', async () => (await import('./cheer.ts')).writeCard(c, { room: r })), tile('pointer', '콕 찌르기', async () => sheet('누구를 콕 찌를까요?', ...Object.entries(r.members).filter(([u, p]) => u !== c.session.userId && p.membership === 'join').map(([u, p]) => button(p.name.slice(0, 50), async () => { const last = Math.max(lastNudge, ...r.msgs.filter((v) => v.sender === c.session.userId && NUDGE in obj(v.content)).map((v) => v.ts)); await send(nudgeContent(c.session.userId, u, c.me.name.slice(0, 30), p.name.slice(0, 30), '', last)); lastNudge = Date.now(); })))), tile('puzzle', '작은 앱 공유', async () => world.shareMini(c, r))),
-      ways, group('라이브', tile('video', '라이브미팅', async () => (await import('./live-ui.ts')).startLive(c, r)), powerOf(r, c.session.userId) >= 50 ? tile('graduation-cap', '라이브 세미나', async () => (await import('./live-ui.ts')).startLive(c, r, 'seminar')) : null, powerOf(r, c.session.userId) >= 50 ? tile('radio', '라이브 방송', async () => (await import('./live-ui.ts')).startLive(c, r, 'broadcast')) : null), records, group('쇼핑·놀이', r.encrypted ? null : tile('calculator', '나누어 내기', async () => (await import('./own-room.ts')).openSplit(c, r)), tile('handshake', '함께 깎기', async () => { const round = input('경매 회차 번호', 'number'), name = input('상품 이름', 'text', 40), at = input('모집 마감 시각', 'datetime-local'); const box = sheet('함께 깎기', round, name, at, h('p', {}, '참여 의사만 모아요. 실제 할인 확정은 매장 확인이 필요해요.'), button('모집하기', async () => { const n = Number(round.value), end = Date.parse(at.value); if (!integer(n, 1, Number.MAX_SAFE_INTEGER) || !num(end, Date.now() + 60000, Date.now() + 14 * 86400000)) throw new Error('회차와 1분 뒤~14일 안 마감을 확인해 주세요.'); const content = togetherStart(n, end, safeText(name.value, 40)); await send({ ...content, body: '🤝 함께 깎기 참여 모집 · 할인은 매장 확인' }); box.close(); })); }), tile('shopping-cart', '공동구매', async () => sheet('공동구매', h('p', {}, '성인 확인을 연결하기 전에는 모집·참여할 수 없어요. 받은 모집 글만 확인할 수 있어요. 결제·수령은 매장에서 해요.'))),
-      tile('swords', '게임 대결', async () => openDuel(c, r)), tile('flame', '챌린지 만들기', async () => { const name = input('챌린지 이름', 'text', 30), days = input('기간 (3~30일)', 'number'); days.value = '7'; const box = sheet('챌린지', name, days, h('p', {}, '매일 스스로 인증해요. 돈·포인트·경품은 걸지 않아요.'), button('시작', async () => { const n = Number(days.value); if (!integer(n, 3, 30)) throw new Error('기간은 3~30일이에요.'); await send(challengeStart({ id: txnId(), title: safeText(name.value, 30), days: n, start: Date.now(), goal: 'checkin' })); box.close(); })); }))].filter((x) => x !== null);
-    const scored = roomEvents(r).filter((e) => SCORE in e.content && !('duel' in obj(e.content[SCORE])));
-    if (scored.length) records.lastElementChild!.append(tile('trophy', '방 순위', async () => sheet('방 순위', h('p', {}, '방에 공유된 점수예요. 보상은 없어요.'), ...[...new Set(scored.map((e) => obj(e.content[SCORE]).game as string))].slice(0, 30).map((game) => h('section', { class: 'room-plus-card' }, h('h3', {}, game), ...roomBoard(scored, game).map((v) => h('p', {}, `${v.rank}위 · ${(r.members[v.user]?.name ?? v.user).slice(0, 50)} · ${v.score}점`)))))));
-    if (powerOf(r, c.session.userId) >= 100 && mayState(r, c.session.userId, SLOW)) ways.lastElementChild!.append(tile('turtle', '천천히 모드', async () => sheet('천천히 모드', h('p', {}, '이 앱의 전송 간격을 제한해요. 다른 앱의 전송까지 막지는 못해요.'), ...SLOW_CHOICES.map((seconds) => button(seconds ? `${seconds}초 간격` : '끄기', async () => { current(); await c.setState(r.id, SLOW, { seconds }); toast('전송 간격을 바꿨어요.'); })))));
-    const m = menu.openPlusMenu(c, r, { sendFiles: opts.sendFiles, attach: opts.attach, capture: opts.capture, voice: canRecord ? voice : null, place: 'geolocation' in navigator ? locationOnce : null, plan: () => makePlan(false), todo: addMine, text: opts.input.value }, more);
+    const me = c.session.userId, boss = powerOf(r, me) >= 50, live = (kind?: 'seminar' | 'broadcast') => async () => (await import('./live-ui.ts')).startLive(c, r, kind);
+    const canRecord = typeof MediaRecorder !== 'undefined' && 'mediaDevices' in navigator, scored = roomEvents(r).filter((e) => SCORE in e.content && !('duel' in obj(e.content[SCORE])));
+    const more = {
+      send: [tile('hourglass', '한 번 보기', async () => world.composeOnce(c, r)), tile('party-popper', '축하 카드', async () => (await import('./cheer.ts')).writeCard(c, { room: r })), tile('puzzle', '작은 앱', async () => world.shareMini(c, r)),
+        tile('triangle-alert', '꼭 확인', async () => composeMode('urgent')), tile('moon', '조용히', async () => composeMode('silent')), tile('timer', '사라지는 글', async () => composeMode('ttl')),
+        powerOf(r, me) >= 100 && mayState(r, me, SLOW) ? tile('turtle', '천천히', async () => sheet('천천히 모드', h('p', {}, '이 앱의 전송 간격을 제한해요. 다른 앱의 전송까지 막지는 못해요.'), ...SLOW_CHOICES.map((seconds) => button(seconds ? `${seconds}초 간격` : '끄기', async () => { current(); await c.setState(r.id, SLOW, { seconds }); toast('전송 간격을 바꿨어요.'); })))) : null],
+      room: [tile('notebook-pen', '노트 쓰기', writeNote), tile('book-open', '노트 보기', async () => { const { richView } = await import('./rich-msg.ts'); sheet('방 노트', ...notesOf(roomEvents(r)).map((e) => h('article', { class: 'room-plus-card' }, readRich(e.content[RICH]).length ? h('h3', {}, raw(String(obj(e.content[NOTE]).title))) : null, readRich(e.content[RICH]).length ? richView(c, e.content[RICH]) : h('p', {}, raw(e.content.body as string))))); }), tile('images', '방 앨범', async () => album()), tile('calendar-days', '방 일정', async () => plans()),
+        canMeet(c, r) ? tile('calendar-check', '약속 잡기', async () => (await import('./meet.ts')).openMeet(c, r)) : null, tile('bookmark', '책갈피', async () => saved()), tile('video', '라이브', live()), boss ? tile('graduation-cap', '세미나', live('seminar')) : null, boss ? tile('radio', '방송', live('broadcast')) : null,
+        tile('calculator', '나눠 내기', async () => (await import('./own-room.ts')).openSplit(c, r)), tile('handshake', '함께 깎기', async () => { const round = input('경매 회차 번호', 'number'), name = input('상품 이름', 'text', 40), at = input('모집 마감 시각', 'datetime-local'); const box = sheet('함께 깎기', round, name, at, h('p', {}, '참여 의사만 모아요. 실제 할인 확정은 매장 확인이 필요해요.'), button('모집하기', async () => { const n = Number(round.value), end = Date.parse(at.value); if (!integer(n, 1, Number.MAX_SAFE_INTEGER) || !num(end, Date.now() + 60000, Date.now() + 14 * 86400000)) throw new Error('회차와 1분 뒤~14일 안 마감을 확인해 주세요.'); const content = togetherStart(n, end, safeText(name.value, 40)); await send({ ...content, body: '🤝 함께 깎기 참여 모집 · 할인은 매장 확인' }); box.close(); })); }), tile('shopping-cart', '공동구매', async () => sheet('공동구매', h('p', {}, '성인 확인을 연결하기 전에는 모집·참여할 수 없어요. 받은 모집 글만 확인할 수 있어요. 결제·수령은 매장에서 해요.'))),
+        tile('swords', '게임 대결', async () => openDuel(c, r)), tile('flame', '챌린지', async () => { const name = input('챌린지 이름', 'text', 30), days = input('기간 (3~30일)', 'number'); days.value = '7'; const box = sheet('챌린지', name, days, h('p', {}, '매일 스스로 인증해요. 돈·포인트·경품은 걸지 않아요.'), button('시작', async () => { const n = Number(days.value); if (!integer(n, 3, 30)) throw new Error('기간은 3~30일이에요.'); await send(challengeStart({ id: txnId(), title: safeText(name.value, 30), days: n, start: Date.now(), goal: 'checkin' })); box.close(); })); }), scored.length ? tile('trophy', '방 순위', async () => sheet('방 순위', h('p', {}, '방에 공유된 점수예요. 보상은 없어요.'), ...[...new Set(scored.map((e) => obj(e.content[SCORE]).game as string))].slice(0, 30).map((game) => h('section', { class: 'room-plus-card' }, h('h3', {}, game), ...roomBoard(scored, game).map((v) => h('p', {}, `${v.rank}위 · ${(r.members[v.user]?.name ?? v.user).slice(0, 50)} · ${v.score}점`)))))) : null],
+    };
+    menu.openPlusMenu(c, r, { sendFiles: opts.sendFiles, attach: opts.attach, capture: opts.capture, voice: canRecord ? voice : null, place: 'geolocation' in navigator ? locationOnce : null, plan: () => makePlan(false), todo: addMine, text: opts.input.value }, more);
   };
   /** 나만 보는 할 일 하나 */
   const addMine = () => {
@@ -257,7 +257,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const card = (c: MatrixClient, r: Room, m: Msg): HTMLElement | null => {
     if (r.encrypted || m.deleted) return null;
-    const extra = polls.pollCard(m) ?? menu.songCard(m); if (extra) return extra;
+    const extra = polls.pollCard(m) ?? menu.songCard(m) ?? phoneCard(m); if (extra) return extra;
     if (wire.isOnce(m)) return world.onceCard(c, r, m);
     if (m.content?.msgtype === 'com.kkakkabatalk.mini' || 'com.kkakkabatalk.mini' in (m.content ?? {})) return world.miniCard(r, m);
     const e = asEvent(m), content = e.content;

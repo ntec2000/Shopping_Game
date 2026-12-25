@@ -23,7 +23,8 @@ import { filesOf } from './post-tools.ts';
 import { accountHead, personHead, type HeadHooks } from './story-head.ts';
 import { hitWord, OPTS, readOpts, readSaved, readWords, SAVED, toggleSaved, WORDS } from '../talk/app/story-opts.ts';
 import { icChat, icFriends, icGear, icList, icon } from '../ui/icons.ts';
-import { photoUrls, readRich, richEditor, RICH, styled } from '../ui/rich.ts';
+import { photoUrls, readRich, RICH, styled } from '../ui/rich.ts';
+import { richEditor } from '../ui/rich-editor.ts';
 import { upload as uploadVideo } from './shorts.ts';
 import { commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, PAPER, paperPick, photoGrid, postCard, storyPhotos } from './post-card.ts';
 import { openComments, originOf } from './post-bar.ts';
@@ -44,10 +45,9 @@ export function compose(c: MatrixClient, r: Room, sec?: Room) {
   const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
   // 종류는 고르지 않는다: 제목이 있거나 2,000자가 넘으면 블로그 글, 아니면 스토리
   const title = field('제목 (안 써도 돼요)', 80), pics = inlinePhotos(c, () => body), clip = clipSlot(c), body = richEditor({ label: '오늘의 이야기를 적어 보세요', media: { ...pics.media, video: clip.pick } }), paper = paperPick(body.area);
-  const add = h('button', { type: 'button', class: 'btn btn--line', onclick: pics.media.photo }, icon('M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01')(), '글 사이에 사진 넣기');
   let when: ReturnType<typeof whenPick> | null = null; const later = h('section', { class: 'when-box', hidden: true }, h('h3', {}, '올릴 때'));
   void c.supportsSchedule().then(async (yes) => { if (yes) { when = whenPick(await c.scheduleLimit()); later.append(when.el); later.hidden = false; } }).catch(() => {});
-  writer('내 글 쓰기', [scope, title, body.el, add, clip.el, paper.el, pics.input, later], body.bar, async () => {
+  writer('내 글 쓰기', [scope, title, body.el, clip.el, paper.el, pics.input, later], body.bar, async () => {
     const me = c.session.userId, at = when?.value() ?? 0, text = safeText(r, me, body.text()), head = title.value.trim() ? safeText(r, me, title.value.trim()) : '', first = body.read();
     if (!text && !head && !photoUrls(first).length && !clip.has()) throw new KitError('required', '글이나 사진, 영상을 넣어 주세요');
     const long = !!head || text.length > 2000, name = head || text.split('\n').find((x) => x.trim())?.trim().slice(0, 40) || '', body2 = text || tr(photoUrls(first).length || !clip.has() ? '사진' : '영상');
@@ -376,7 +376,7 @@ function whoIs(c: MatrixClient, id: string): { name: string; face?: string } {
 function otherActs(c: MatrixClient, user: string, name: string, guestId: string, chon: HTMLElement | undefined): HTMLElement[] {
   const near = !!record(c.account.get('com.kkakkabatalk.chon_people')?.people)[user];
   return [chon ?? (near ? h('a', { class: 'btn btn--ghost', href: '#/story', onclick: () => { feedView = 'list'; } }, '✓ 1촌') : action('1촌 신청', async () => askSheet(c, user, name), 'btn--primary')), action('방명록 남기기', () => leaveTrace(c, guestId)),
-    action('1:1 채팅', async () => { location.hash = roomHref(await c.openDm(user)); }),
+    action('1:1 채팅', async () => { location.hash = roomHref(await c.openDm(user)); }), action('콕 찌르기', async () => { await (await import('../talk/nudge.ts')).nudge(c, user, name); }),
     friendsOf(c).friends[user] ? action('꾸민 프로필', async () => openFull(c, user, name, whoIs(c, user).face)) : action('친구 추가', async () => { await saveFriends(c, addFriend(friendsOf(c), user, Date.now())); toast('친구로 추가했어요'); })];
 }
 /** 한 사람의 스토리 위쪽: 표지, 함께 보는 친구, 방명록·구독·초대 */

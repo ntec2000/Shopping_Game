@@ -4,11 +4,9 @@ import { h, set, raw, tr, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { qrImg } from '../ui/qr.ts';
-import { actBtn, avatar, jpegBlob, message, roomHref, shortId, txnId } from './session.ts';
+import { actBtn, avatar, jpegBlob, message, roomHref, shortId } from './session.ts';
 import { codeBox } from './invite.ts';
 import { roomTitle, stateOf, type MatrixClient, type Room } from './matrix.ts';
-import { friendsOf, blockedOf } from './friends.ts';
-import { friendList } from './kit/contacts.ts';
 import { openPerson } from './people.ts';
 import { CONTACT, KEYWORDS, contactOf, savedKeywords, keywordWords, canRoomState, isLinkRoom, canInviteLink, canCloseLink, linkOpen,
   loadedMessages, roomSearch, firstOnDate, exportChatText, type Contact } from './room-more-data.ts';
@@ -139,32 +137,6 @@ export function exportChat(rooms: Room[], me: string): void {
     button('확인하고 저장하기', async () => {
       await saveFile(`까까바톡-대화-${new Date().toISOString().slice(0, 10)}.txt`, new Blob([exportChatText(rooms, me)], { type: 'text/plain;charset=utf-8' })); modal.close();
     }), button('취소', async () => modal.close()));
-}
-
-export function openContactShare(c: MatrixClient, roomId: string): void {
-  const names = new Map<string, string>();
-  for (const room of c.rooms.values()) for (const [id, p] of Object.entries(room.members)) names.set(id, p.name);
-  const list = h('div', { class: 'talk-people' }), input = h('input', { class: 'inp', type: 'search' });
-  const modal = sheet('친구 연락처 보내기', field('친구 찾기', input), list);
-  let sending = false;
-  const render = () => {
-    const rows = friendList(friendsOf(c), names, blockedOf(c), input.value);
-    set(list, ...rows.map((f) => {
-      const name = f.name.slice(0, 40), contact = contactOf({ [CONTACT]: { user_id: f.id, name } });
-      if (!contact) return null;
-      const txn = txnId();
-      const row = button('', async () => {
-        if (sending) return;
-        if (!friendList(friendsOf(c), names, blockedOf(c)).some((p) => p.id === f.id)) throw new Error('보낼 수 있는 친구가 아니에요.');
-        sending = true;
-        try { await c.event(roomId, 'm.room.message', { msgtype: 'm.text', body: `👤 ${name} (${f.id})`, [CONTACT]: { user_id: f.id, name } }, txn); modal.close(); toast('연락처를 보냈어요.'); }
-        finally { sending = false; }
-      });
-      row.classList.add('talk-row'); set(row, avatar(name), h('span', {}, raw(name)), h('small', { class: 'muted' }, raw(f.id))); return row;
-    }));
-    if (!list.childElementCount) set(list, h('p', { class: 'muted' }, '보낼 수 있는 친구가 없어요.'));
-  };
-  input.addEventListener('input', render); render();
 }
 
 export function contactCard(c: MatrixClient, contact: Contact): HTMLElement {
