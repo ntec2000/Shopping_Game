@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { BadgeStats } from '../src/api/types.ts';
 import { BADGES, badgeLevel } from '../src/pages/badges-data.ts';
 const shownBadges = (s: BadgeStats) => BADGES.filter((b) => s[b.key] !== undefined);
 import type { BadgeStats } from '../src/api/types.ts';

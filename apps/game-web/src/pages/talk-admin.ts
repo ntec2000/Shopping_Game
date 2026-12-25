@@ -13,10 +13,11 @@ import { icBack, icon } from '../ui/icons.ts';
 import { api } from '../api/index.ts';
 import type { Shop } from '../mall/product.ts';
 import { ORDER_STATUS } from './orders.ts';
-import { actBtn, dataUrl, jpegBlob, shortId, talkPage } from '../talk/session.ts';
+import { actBtn, avatar, dataUrl, jpegBlob, roomHref, shortId, time, talkPage } from '../talk/session.ts';
 import { askNicks, findId } from '../talk/nick.ts';
 import { REASONS } from '../talk/room-tools.ts';
-import { deskInfo, FEES, readPolicy, WORDS, wordsOf, type Notice } from '../talk/desk.ts';
+import { asker, deskRooms, deskState, STATES } from '../talk/desk-chat.ts';
+import { deskInfo, readSupport, FEES, readPolicy, WORDS, wordsOf, type Notice } from '../talk/desk.ts';
 import { isChat, type MatrixClient } from '../talk/matrix.ts';
 import { codeBox } from '../talk/invite.ts';
 import { featureOn, setTalkOnly } from '../ui/features.ts';
@@ -39,13 +40,13 @@ interface Sale { room: string; owner: string; name: string; wait: number; at: nu
 type Ask = Help & { user: string };
 interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
-type Tab = 'home' | 'stats' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'widgets' | 'helps' | 'fraud' | 'admins';
-const TABS: [Tab, string][] = [['home', '대시보드'], ['stats', '통계 · 월정액'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['widgets', '화면 위젯'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
+type Tab = 'home' | 'stats' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'widgets' | 'desk' | 'helps' | 'fraud' | 'admins';
+const TABS: [Tab, string][] = [['home', '대시보드'], ['stats', '통계 · 월정액'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['widgets', '화면 위젯'], ['desk', '상담 톡'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
-const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', widgets: '화면 위젯 바꿈', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', widgets: '화면 위젯 바꿈', support: '상담 톡 설정 바꿈', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
 /** 관리 메뉴 묶음. 첫 화면과 '관리 메뉴' 창에서 같은 목록을 쓴다 */
-const GROUPS: [string, Tab[]][] = [['회원과 안전', ['members', 'helps', 'fraud', 'admins']], ['포인트와 통계', ['ads', 'coupons', 'stats']], ['가게와 거래', ['shops', 'gifts', 'sales']], ['화면과 알림', ['policy', 'widgets', 'ai']]];
+const GROUPS: [string, Tab[]][] = [['회원과 안전', ['members', 'desk', 'helps', 'fraud', 'admins']], ['포인트와 통계', ['ads', 'coupons', 'stats']], ['가게와 거래', ['shops', 'gifts', 'sales']], ['화면과 알림', ['policy', 'widgets', 'ai']]];
 
 class NeedCode extends Error {}
 async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
@@ -82,11 +83,13 @@ export function talkAdminPage(): Page {
 
     const tile = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
     const tips = () => sheet('답장 조언 (최근 7일)', h('div', { class: 'sc-kpis' }, tile('보여 준 횟수', st.tips.show), tile('문구를 고른 횟수', st.tips.pick), tile('AI에게 부탁한 횟수', st.tips.ai), tile('바로 가기를 누른 횟수', st.tips.link)), note('누가 썼는지는 남기지 않고 횟수만 세요.'));
-    const waits = (k: Tab) => k === 'members' ? open() : k === 'helps' ? st.helpsWaiting : k === 'shops' ? st.shopsWaiting : 0;
+    /** 상담 계정으로 들어와 있을 때만 상담 방이 보인다. 다른 관리자는 내용을 볼 수 없다 */
+    const support = () => readSupport((st.policy as { support?: unknown } | null)?.support), asks = () => deskRooms(c, support());
+    const waits = (k: Tab) => k === 'desk' ? asks().filter((r) => deskState(r) === 'wait').length : k === 'members' ? open() : k === 'helps' ? st.helpsWaiting : k === 'shops' ? st.shopsWaiting : 0;
     const menu = (picked?: () => void) => GROUPS.map(([t, ks]) => h('section', { class: 'sheet am' }, h('h2', {}, t), h('ul', { class: 'am-list' }, ...ks.map((k) => h('li', {}, h('button', { type: 'button', ...(k === tab ? { 'aria-current': 'page' } : {}), onclick: () => { picked?.(); to(k)(); } }, h('span', {}, TABS.find(([x]) => x === k)![1]), waits(k) ? h('b', { class: 'am-n' }, raw(num(waits(k)))) : null, icNext()))))));
     const home = () => {
       const p = readPolicy(st.policy), week = st.week, top = Math.max(1, ...(week ?? [])), today = new Date(Date.now() + 9 * 3_600_000).getUTCDay(), kpi = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
-      const todo = ([['처리할 신고', open(), 'members'], ['답할 도움 요청', st.helpsWaiting, 'helps'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
+      const todo = ([['처리할 신고', open(), 'members'], ['답할 상담 톡', waits('desk'), 'desk'], ['답할 도움 요청', st.helpsWaiting, 'helps'], ['승인을 기다리는 가게', st.shopsWaiting, 'shops']] as const).filter(([, n]) => n);
       return [sheet('처리할 일', ...(todo.length ? [h('ul', { class: 'am-list' }, ...todo.map(([t, n, k]) => h('li', {}, h('button', { type: 'button', onclick: to(k) }, h('span', {}, t), h('b', { class: 'am-n' }, raw(num(n))), icNext()))))] : [note('지금 처리할 일이 없어요.')])),
         h('div', { class: 'sc-kpis' }, kpi('전체 회원', st.server.users), kpi('오늘 쓴 사람', st.today), kpi('대화방', st.server.rooms), kpi('오늘 AI 사용', p.ai ? st.aiToday : 0), kpi('올린 파일', st.server.mediaMb, 'MB'), kpi('들어온 신고', st.reports?.length ?? null)),
         sheet('최근 7일 새 회원', week ? h('ol', { class: 'sc-bars' }, ...week.map((n, i) => h('li', { 'data-now': i === 6 ? '1' : undefined }, h('small', {}, raw(num(n))), h('i', { 'aria-hidden': 'true', style: `height:${Math.max(2, n / top * 96)}px` }), h('span', {}, i === 6 ? '오늘' : WEEK[(today + 1 + i) % 7]!)))) : note('숫자를 불러오지 못했어요.')),
@@ -126,6 +129,16 @@ export function talkAdminPage(): Page {
         all === null ? note('신고를 불러오지 못했어요.') : list.length ? h('ul', { class: 'gd-devices' }, ...list.map((r) => brow(h('b', {}, raw(why(r.reason))), h('small', {}, raw(`${r.sender ? `${tr('신고된 사람')} ${id(r.sender)} · ` : ''}${tr('신고한 사람')} ${id(r.reporter)}${r.at ? ` · ${when(r.at)}` : ''}`)),
           h('div', { class: 'adm-acts' }, ...(['done', 'hold', 'open'] as const).filter((s) => s !== r.state).map((s) => s === 'open' || r.state === 'open' ? move(r, s) : null), r.sender && r.sender !== me ? actBtn('이용 정지', 'btn--ghost btn--sm', async () => { if (await limit('suspend', r.sender!) && r.state === 'open') { await ask(c, { do: 'report', key: r.key, state: 'done' }); await again(); } }) : null)))) : note('들어온 신고가 없어요.'),
         note('이용 정지를 누르면 그 신고는 처리 완료가 돼요. 정지는 회원 화면에서 풀 수 있어요.'))];
+    };
+    const desk = () => {
+      const p = (st.policy ?? {}) as { support?: unknown }, s = support(), list = asks(); if (!('support' in p)) return [sheet('상담 톡', note('톡 서버를 업데이트한 뒤에 켤 수 있어요. 지금은 도움 요청으로 받아요.'))];
+      const user = idInput(), hours = h('input', { class: 'inp', maxlength: 40, placeholder: '평일 10:00~18:00', value: s?.hours ?? '' }), days = h('select', { class: 'inp' }, ...[...new Set([30, 90, 180, 365, s?.days ?? 180])].sort((a, b) => a - b).map((d) => h('option', { value: String(d), selected: d === (s?.days ?? 180) }, tr('{0}일').replace('{0}', String(d))))) as HTMLSelectElement; user.value = id(s?.user ?? me);
+      const save = async (q: object, done: string) => { await ask(c, { do: 'support', ...q }); await deskInfo(true); toast(done); await again(); };
+      return [sheet('상담 톡', s ? s.user === me ? note('회원이 도움 요청 화면에서 상담 톡을 열면 여기와 톡 목록에 보여요.') : h('p', { class: 'muted' }, h('span', {}, '상담에 답하는 계정'), raw(`: ${id(s.user)}. `), h('span', {}, '그 계정으로 로그인하면 상담이 보여요.')) : note('꺼져 있어요. 켜면 회원이 도움 요청 화면에서 운영자와 1:1 톡을 열 수 있어요.'),
+          s?.user === me ? list.length ? h('ul', { class: 'talk-list' }, ...list.map((r) => { const k = deskState(r), last = r.msgs.at(-1), who = r.members[asker(r)], name = who?.name ?? id(asker(r)); return h('li', { class: 'talk-list-entry' }, h('a', { class: 'talk-row', href: roomHref(r.id) }, avatar(name, who?.avatar, asker(r)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), h('span', { class: 'talk-kind', 'data-k': k === 'wait' ? 'shop' : 'one' }, STATES[k])), h('small', {}, raw(last?.body.slice(0, 80) ?? ''))), last ? h('span', { class: 'talk-row__m num' }, time(last.ts)) : null)); })) : note('들어온 상담이 없어요.') : null),
+        owner() ? sheet('상담 톡 설정', h('label', { class: 'field' }, '답할 계정의 아이디 (관리자만)', user), h('label', { class: 'field' }, '답하는 시간 (선택)', hours), h('label', { class: 'field' }, '상담 글을 지우는 때', days), note('답할 계정의 이름과 아이디는 회원에게 보여요. 개인 계정보다 상담용 계정을 따로 만들어 쓰는 것이 좋아요.'),
+          actBtn(s ? '저장' : '상담 톡 켜기', 'btn--block', async () => save({ user: await target(user), hours: hours.value.trim(), days: Number(days.value) }, '상담 톡 설정을 저장했어요.')),
+          s ? actBtn('상담 톡 끄기', 'btn--ghost btn--block', async () => { if (confirm(tr('상담 톡을 끌까요? 회원은 도움 요청으로만 물어볼 수 있어요.'))) await save({ user: '' }, '상담 톡을 껐어요.'); }) : null) : null];
     };
     const helps = () => {
       const out = h('div', {}, note('불러오는 중')), t = turn;
@@ -365,7 +378,7 @@ export function talkAdminPage(): Page {
     };
     const codes = () => [sheet('초대 코드', note('링크를 받은 사람은 가입한 뒤 나와 친구가 되고, 고른 단톡방에 바로 들어가요. 받은 사람이 다른 곳에 퍼뜨리지 않게 사람 수와 날짜를 알맞게 정해 주세요.'), codeBox(c, [...c.rooms.values()].filter((r) => !r.invite && isChat(r) && !r.encrypted && !!r.title.trim() && Object.values(r.members).some((m) => m.membership === 'join')), true))];
     const stats = () => { let k = 'app'; const box = h('div', { class: 'st' }), draw = () => set(box, pills('통계 고르기', [['app', '앱 전체', 0], ['member', '월정액 회원', 0]] as const, k, (x) => { k = x; draw(); }), k === 'app' ? insight('admin') : membershipAdmin(owner(), (id) => void openMember(id).catch((e: Error) => toast(e.message, 'err')))); draw(); return [box]; };
-    const SHOW: Record<Tab, () => Child[]> = { home, stats, helps, fraud, shops, admins, ads, coupons, gifts, ai: aiTrip,
+    const SHOW: Record<Tab, () => Child[]> = { home, stats, desk, helps, fraud, shops, admins, ads, coupons, gifts, ai: aiTrip,
       members: () => [...members(), sheet('공개 게시판', note('회원 누구나 보고 쓰는 커뮤니티인 까까바톡 광장을 만들어요. 자유 게시판, 질문과 답, 정보·후기, 문의가 함께 생기고, 회원은 커뮤니티 탭의 [공개 게시판]으로 들어와요. 한 번만 누르면 돼요.'), actBtn('공개 게시판 만들기', 'btn--block', async () => { const sq = await import('./square.ts'), id = await sq.makeSquare(c); if (!id) return; await ask(c, { do: 'square', room: id }); toast('공개 게시판을 만들었어요.'); await sq.openSquare(c); })), roomsBox((r) => sheet('대화방', h('div', { class: 'sc-kpis' }, ...(Object.entries(ROOMS) as [keyof typeof ROOMS, string][]).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, n), h('b', {}, raw(num(r.count[k])))))), h('p', {}, `이 가운데 비밀 대화방은 ${r.locked}개예요.`), note('관리자는 방의 수만 볼 수 있고, 이름이나 대화 내용은 볼 수 없어요.'))), ...reports(), ...codes()],
       sales: () => [...sales(), reviewBox('moneyBoxes'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '수수료율 정하기')],
       policy: () => [...notices(), ...policy()], widgets: () => { const box = h('div', {}); void import('../ui/widgets.ts').then((m) => set(box, m.widgetAdmin(async (plan) => { await ask(c, { do: 'widgets', plan }); await deskInfo(true); })), (e: Error) => toast(e.message, 'err')); return [sheet('화면 위젯', note('홈, 친구, 마이 화면에 놓을 위젯과 차례를 정해요. 회원이 직접 바꾼 화면은 그대로 두어요.'), box)]; } };

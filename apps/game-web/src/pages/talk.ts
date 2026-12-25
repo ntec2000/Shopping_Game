@@ -1,5 +1,6 @@
 import { noteRow } from '../talk/note-row.ts';
 import { loadNews, newsRow } from '../talk/news-row.ts';
+import { asker, deskSeen, deskState, deskTitle, isDeskChat, STATES, supportNow, takeDesk } from '../talk/desk-chat.ts';
 import { isShopChat, shopTitle, shopVerified, watchShop } from '../talk/shop-chat.ts';
 import '../talk/list-menu.css';
 import { shut, shutAll } from '../talk/own-data.ts';
@@ -24,7 +25,7 @@ import { orderTag } from '../talk/app/shop.ts';
 import type { Order } from '../talk/shop-order.ts';
 import { dealCount, myShopsIn, openOrders, shopRow, talkStrip } from '../talk/shop-list.ts';
 import { routeOn } from '../ui/features.ts';
-import { asking, canAnswer, isChat, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
+import { asking, canAnswer, isChat, isTalk, isSpace, kindOf, lastTs, others, roomTitle, stateOf, twins, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 
 /** 방 사진. 없으면 1:1 대화 상대의 프로필 사진 */
 function face(r: Room, me: string) { const own = stateOf(r, 'm.room.avatar').url; if (typeof own === 'string' && own) return own; const o = others(r, me); return !r.title && o.length === 1 ? r.members[o[0]!]!.avatar : undefined; }
@@ -33,9 +34,10 @@ function face(r: Room, me: string) { const own = stateOf(r, 'm.room.avatar').url
 const facePress = (id: string, name: string, pic: string | undefined, el: HTMLElement) => h('span', { class: 'talk-whole', onclick: (e: Event) => { if (!client) return; e.preventDefault(); e.stopPropagation(); openPerson(client, id, name, pic); } }, el);
 /** 방 얼굴: 사진이 없는 단체방은 사람 얼굴을 모아 보여 준다 */
 function roomFace(r: Room, me: string) {
+  const who = isDeskChat(r) && asker(r) !== me ? r.members[asker(r)] : undefined; if (who) return h('span', { class: 'talk-whole' }, avatar(who.name, who.avatar, asker(r))); // 운영자에게는 물어본 회원의 얼굴
   const name = roomTitle(r, me), own = face(r, me), o = others(r, me);
   const pic = !own && o.length > 1 ? h('span', { class: 'talk-faces', 'data-n': Math.min(o.length, 4), 'aria-hidden': 'true' }, ...o.slice(0, 4).map((id) => avatar(r.members[id]!.name, r.members[id]!.avatar, id))) : avatar(name, own, !r.title && o[0] ? o[0] : r.id);
-  const solo = !r.title && o.length === 1 && !isShopChat(r) ? o[0]! : ''; return solo ? facePress(solo, r.members[solo]!.name, r.members[solo]!.avatar, pic) : h('span', { class: 'talk-whole' }, pic);
+  const solo = !r.title && o.length === 1 && !isShopChat(r) && !isDeskChat(r) ? o[0]! : ''; return solo ? facePress(solo, r.members[solo]!.name, r.members[solo]!.avatar, pic) : h('span', { class: 'talk-whole' }, pic);
 }
 const unreadMark = (n: number) => n > 0 ? h('i', { class: 'k-n num', 'aria-label': `안 읽은 메시지 ${n}개` }, n > 99 ? '99+' : fmtNum(n)) : h('i', { class: 'k-n', role: 'img', 'aria-label': '안 읽음으로 표시됨' });
 const count = (n: number) => n ? h('span', { class: 'num talk-many' }, n) : null;
@@ -59,7 +61,9 @@ function preview(c: MatrixClient, rooms: readonly Room[], last?: Msg, order?: Or
 }
 
 function inviteRow(c: MatrixClient, r: Room) {
-  const name = roomTitle(r, c.session.userId);
+  const name = roomTitle(r, c.session.userId), me = c.session.userId;
+  // 상담은 늘 회원이 연다. 상담 계정이 아닌 사람에게 온 '상담' 초대는 운영자인 척하는 것이다
+  if (isDeskChat(r) && supportNow(() => c.onChange())?.user !== me) return h('li', { class: 'talk-row talk-invite' }, roomFace(r, me), h('span', { class: 'talk-row__t' }, h('b', {}, '운영자 확인 안 됨'), h('small', {}, '운영자는 먼저 상담을 걸지 않아요. 받지 마세요.')), actBtn('거절', 'btn--sm btn--ghost', () => c.leave(r.id)));
   return h('li', { class: 'talk-row talk-invite' }, roomFace(r, c.session.userId), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, '대화에 초대했어요')),
     actBtn('수락', 'btn--sm btn--primary', () => c.join(r.id)), actBtn('거절', 'btn--sm btn--ghost', () => c.leave(r.id)));
 }
@@ -101,7 +105,8 @@ export function talkListPage(): Page {
     if (!checked) { checked = true; void import('../talk/care.ts').then((x) => x.helpNews(c)).then((n) => { news.hidden = !n; }, () => {}); }
     const me = c.session.userId, all = (r: Room) => twins(c.rooms, r, me), ts = (r: Room) => Math.max(...all(r).map(lastTs));
     const trade = routeOn('#/shops'), shops = trade ? myShopsIn(c) : new Map<string, never>(), orders = trade ? openOrders(c) : new Map<string, never>();
-    const rooms = [...c.rooms.values()].filter((r) => shops.has(r.id) || (isChat(r) || isShopChat(r)) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
+    const rooms = [...c.rooms.values()].filter((r) => shops.has(r.id) || isTalk(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
+    const desks = rooms.filter(isDeskChat), help = desks.length ? supportNow(() => c.onChange()) : null; takeDesk(c, help); if (selected === 'desk' && !desks.length) selected = 'all';
     const none = rooms.length ? null : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), acts(actBtn('새 대화 시작', '', async () => openNewChat(c)), actBtn('단톡방 만들기', 'btn--ghost', async () => openNewChat(c, true))));
     const q = find.value.trim().toLowerCase();
     if (!newsAsked) { newsAsked = true; void loadNews().then((y) => { if (y) paint(); }); }
@@ -109,11 +114,11 @@ export function talkListPage(): Page {
     if (selected.startsWith('f:') ? !folders.includes(selected.slice(2)) : selected === 'hidden' ? !hides : !trade && ['deal', 'ask', 'team', 'shopchat'].includes(selected)) selected = 'all';
     const asks = rooms.filter((r) => r.invite && !roomHidden(c, r)).length; if (selected === 'req' && !asks) selected = 'all';
     const left = filters.scrollLeft, waiting = rooms.filter((r) => !roomHidden(c, r)).reduce((s, r) => s + all(r).reduce((n, x) => n + x.unread, 0), 0);
-    const seen = rooms.filter((r) => !roomHidden(c, r)), people = seen.filter((r) => !shops.has(r.id) && !isShopChat(r)), many = people.filter((r) => r.id !== c.account.get('com.kkakkabatalk.self')?.room && (!!r.title || others(r, me).length > 1)).length, tab = (name: string, n: number, id: string) => filterButton(h('span', { class: 'k-pill' }, name, count(n)), id);
+    const seen = rooms.filter((r) => !roomHidden(c, r)), people = seen.filter((r) => !shops.has(r.id) && !isShopChat(r) && !isDeskChat(r)), many = people.filter((r) => r.id !== c.account.get('com.kkakkabatalk.self')?.room && (!!r.title || others(r, me).length > 1)).length, tab = (name: string, n: number, id: string) => filterButton(h('span', { class: 'k-pill' }, name, count(n)), id);
     // 추천 친구 등에서 더했지만 아직 대화방이 없는 친구도 '전체'와 '친구 1:1'에 보이고 센다. 누르면 그때 1:1 대화를 연다
     const withRoom = new Set(people.flatMap((r) => { const o = others(r, me); return !r.title && o.length === 1 ? [o[0]!] : []; })), blocked = new Set(blockedOf(c));
     const noRoom = Object.entries(friendsOf(c).friends).filter(([id]) => id !== me && !withRoom.has(id) && !blocked.has(id));
-    set(filters, tab('전체', seen.length + noRoom.length, 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), ...(asks ? [tab('메시지 요청', asks, 'req')] : []), tab('즐겨찾기', seen.filter((r) => r.fav).length, 'fav'), tab('친구 1:1', people.length - many + noRoom.length, 'one'), tab('단톡', many, 'groups'),
+    set(filters, tab('전체', seen.length + noRoom.length, 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), ...(asks ? [tab('메시지 요청', asks, 'req')] : []), tab('즐겨찾기', seen.filter((r) => r.fav).length, 'fav'), tab('친구 1:1', people.length - many + noRoom.length, 'one'), tab('단톡', many, 'groups'), ...(desks.length ? [tab('상담', desks.length, 'desk')] : []),
       ...(trade ? [tab('매장 톡', seen.filter(isShopChat).length, 'shopchat'), tab('단골특가', dealCount(shops, false), 'deal'), tab('1:1 견적·문의', orders.size, 'ask'), tab('공동구매', dealCount(shops, true), 'team')] : []), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
     filters.scrollLeft = left;
     const rows = rooms.map((r) => {
@@ -123,17 +128,18 @@ export function talkListPage(): Page {
       if (selected === 'fav' && !r.fav || selected === 'req' && !r.invite) return null;
       if (selected === 'unread' && !r.invite && !unread && !marked) return null;
       const shop = shops.get(r.id), solo = r.id === c.account.get('com.kkakkabatalk.self')?.room, group = !solo && (!!r.title || others(r, me).length > 1), order = all(r).map((x) => orders.get(x.id)).find((x) => x);
+      const dk = isDeskChat(r); if (dk ? ['one', 'groups', 'deal', 'team', 'ask', 'shopchat'].includes(selected) : selected === 'desk') return null;
       const sc = isShopChat(r); if (sc ? ['one', 'groups', 'deal', 'team'].includes(selected) || selected === 'ask' && !order : selected === 'shopchat') return null;
-      if (!sc && (shop ? selected === 'one' || selected === 'groups' || selected === 'ask' : selected === 'deal' || selected === 'team' || selected === 'ask' && !order || selected === 'groups' && !group || selected === 'one' && group)) return null;
+      if (!sc && !dk && (shop ? selected === 'one' || selected === 'groups' || selected === 'ask' : selected === 'deal' || selected === 'team' || selected === 'ask' && !order || selected === 'groups' && !group || selected === 'one' && group)) return null;
       if (shop) return q && !`${r.title} ${shop.area}`.toLowerCase().includes(q) ? null : shopRow(c, r, shop, selected === 'deal' || selected === 'team' ? selected : 'all');
-      const name = sc ? shopTitle(c, r) : titleFor(c, r), msgs = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts);
+      const name = sc ? shopTitle(c, r) : dk ? deskTitle(r, me) : titleFor(c, r), msgs = all(r).flatMap((x) => x.msgs).sort((a, b) => a.ts - b.ts);
       const locked = shut(r.id), hit = q && !locked ? msgs.filter((m) => !m.deleted && m.body.toLowerCase().includes(q)).at(-1) : undefined;
       if (q && !hit && !name.toLowerCase().includes(q)) return null;
       if (r.invite) return inviteRow(c, r);
       const last = hit ?? msgs.at(-1), count = others(r, me).length + 1;
       const menu = async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); };
       const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me),
-        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), ...(!group && !solo && !sc ? sideOf(c, others(r, me)[0]) : []), solo || sc && !order && !shopVerified(c, r) ? null : h('span', { class: 'talk-kind', 'data-k': order ? 'ask' : sc ? 'shop' : group ? 'team' : 'one' }, order ? '1:1 견적·문의' : sc ? '매장 톡' : group ? '단톡' : '친구'), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), locked ? h('small', {}, '🔒 잠긴 대화방') : hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last, unread ? undefined : order)),
+        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), ...(!group && !solo && !sc && !dk ? sideOf(c, others(r, me)[0]) : []), solo || sc && !order && !shopVerified(c, r) || dk && deskSeen(r, me, help) !== 'ok' ? null : h('span', { class: 'talk-kind', 'data-k': order ? 'ask' : sc || dk ? 'shop' : group ? 'team' : 'one' }, order ? '1:1 견적·문의' : sc ? '매장 톡' : dk ? STATES[deskState(r)] : group ? '단톡' : '친구'), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), locked ? h('small', {}, '🔒 잠긴 대화방') : hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last, unread ? undefined : order)),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread || marked ? unreadMark(unread) : null)),
         !r.encrypted ? iconBtn(icMore, tr('{0} 정리').replace('{0}', () => name), menu) : null);
       if (!r.encrypted) onHold(row, () => void menu());
