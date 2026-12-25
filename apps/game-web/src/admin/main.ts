@@ -94,7 +94,7 @@ const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][
   ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons], ['appsends', '까까바로 보낸 포인트', appSends]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['sing', '노래방 곡', (b) => sing(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
-  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
+  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['spots', '앱 안 설문', spots], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
 const ctx = (): Ctx => ({ req, toast, act, table, inp: inp as Ctx['inp'], field, kst, isStatus: (e, s) => e instanceof HttpErr && e.status === s });
@@ -206,6 +206,8 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·상품 맞추기', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
+  surveyplus: ['앱 안 설문 카드', '고른 설문을 홈·쇼핑몰·게임에서 한 번 묻기 (기본 꺼짐)'], cardduel: ['카드 대전', '컴퓨터와 겨루는 카드 게임 (기본 꺼짐)'], boardplay: ['전략 보드 5종', '서버가 끝까지 둔 판만 적립 (기본 꺼짐)'],
+  boardrank: ['커뮤니티 순위', '글·댓글 활동 순위와 배지 (기본 꺼짐)'], shopstamps: ['쇼핑 도장판', '끝난 주문을 세는 가게 도장 (기본 꺼짐)'],
   arcade: ['무료 게임', '포인트 없는 게임 15종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
   events: ['전국 공연·행사', 'KOPIS·관광공사 공공데이터 (기본 꺼짐)'],
   missions: ['오늘의 미션', '매일 바뀌는 3개, 다 하면 300P'], ranking: ['주간 랭킹', 'TOP10 (이름은 가림, 상금 없음)'],
@@ -527,6 +529,27 @@ async function ads(box: HTMLElement) {
       ...(caps ? [field('한 사람 하루 횟수', f.perDay, '같은 사람에게 하루에 보일 횟수'), field('전체 노출 수', f.maxShow, '이만큼 보이면 저절로 멈춰요. 하루에 한 사람을 한 번으로 세요')] : []),
       h('label', { class: 'ad-check' }, f.active, ' 노출')),
     h('div', { class: 'ad-actions' }, reset, save), f.id);
+}
+
+// ───────── 앱 안 설문 카드 ─────────
+const SPOT: Record<string, string> = { home: '홈', mall: '쇼핑몰', game: '게임' };
+async function spots(box: HTMLElement) {
+  const r = await req('GET', 'survey-spots'), id = inp({ placeholder: '설문 주소나 12자리 번호' }), days = inp({ type: 'number', min: 1, max: 30, value: 7 });
+  const spot = h('select', { class: 'ad-input' }, ...Object.entries(SPOT).map(([v, t]) => h('option', { value: v }, t))), save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '이 자리에 보이기');
+  act(save, async () => {
+    const surveyId = /[0-9a-f]{12}/.exec(id.value)?.[0]; if (!surveyId) return toast('설문 주소를 확인해 주세요');
+    const startsAt = Date.now(); await req('POST', 'survey-spots', { spot: spot.value, surveyId, startsAt, endsAt: startsAt + Math.min(30, Math.max(1, Number(days.value) || 7)) * 864e5 });
+    toast('저장했어요'); await reload(box, spots);
+  });
+  const day = (ms: number) => new Date(ms).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+  box.append(
+    h('p', { class: 'ad-sub' }, '톡에서 만든 앱 전체 설문을 골라 두면 아직 답하지 않은 회원에게 하루 한 번만 물어요. 기능 관리에서 설문 카드를 켜야 보여요.'),
+    table(['자리', '설문', '끝', '상태', '답한 수', ''], (r.items as J[]).map((s) => {
+      const off = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '내리기');
+      act(off, async () => { await req('POST', 'survey-spots/remove', { spot: s.spot, surveyId: s.surveyId }); await reload(box, spots); });
+      return [SPOT[s.spot] ?? s.spot, s.title, day(s.endsAt), s.live ? '보이는 중' : '끝남', Number(s.total).toLocaleString(), off];
+    }), '고른 설문이 없어요.'),
+    h('div', { class: 'ad-grid' }, field('설문', id), field('자리', spot), field('며칠 동안', days)), h('div', { class: 'ad-actions' }, save));
 }
 
 // ───────── 광고 영상 ─────────
