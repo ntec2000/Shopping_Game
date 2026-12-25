@@ -94,7 +94,8 @@ export function roomPage(id: string): Page {
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });
   const lengthHint = h('p', { class: 'muted', 'aria-live': 'polite' });
   const grows = CSS.supports('field-sizing', 'content'); // 없는 브라우저(옛 아이폰 등)에서만 글 높이를 직접 잰다
-  const updateLengthHint = () => { if (!grows) { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; } lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; btn.classList.toggle('is-ready', !!input.value.trim()); form.classList.toggle('is-typing', !!input.value); };
+  const showCaret = () => { if (input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight; }; // 끝에 이어 쓰는 동안은 지금 치는 줄이 늘 보이게. 가운데를 고칠 때는 브라우저에 맡긴다
+  const updateLengthHint = () => { if (!grows) { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; } lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; btn.classList.toggle('is-ready', !!input.value.trim()); form.classList.toggle('is-typing', !!input.value); showCaret(); };
   updateLengthHint();
   // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.
   let draftKey = '';
@@ -512,7 +513,7 @@ export function roomPage(id: string): Page {
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, film, phone, seek, info), body.el);
   applyLook(el);
   // 휴대폰 자판: 보이는 화면(visualViewport) 높이에 대화방을 맞춰 입력 칸과 마지막 글이 자판 위에 오게 한다(아이폰은 자판이 화면을 줄이지 않는다)
-  const vv = window.visualViewport, fit = () => { if (!vv || vv.scale > 1.02) return; const kb = innerHeight - vv.height > 80, end = atEnd(); el.classList.toggle('is-kb', kb); el.style.height = kb ? `${Math.round(vv.height)}px` : ''; el.style.top = kb ? `${Math.round(vv.offsetTop)}px` : ''; if (kb && end) requestAnimationFrame(toEnd); };
+  const vv = window.visualViewport, fit = () => { if (!vv || vv.scale > 1.02) return; const kb = innerHeight - vv.height > 80, end = atEnd(); el.classList.toggle('is-kb', kb); el.style.height = kb ? `${Math.round(vv.height)}px` : ''; el.style.top = kb ? `${Math.round(vv.offsetTop)}px` : ''; if (kb) el.style.setProperty('--room-h', `${Math.round(vv.height)}px`); else el.style.removeProperty('--room-h'); showCaret(); if (kb && end) requestAnimationFrame(toEnd); };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
   const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
