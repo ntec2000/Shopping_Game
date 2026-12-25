@@ -16,7 +16,7 @@
 - 1652는 0046, 0209, 0230, 0400, 0435, 0530, 0601, 0646, 0719, 1203, 1430, 1521, 1642를 모두 대신합니다. 옛 묶음은 설치하지 않습니다.
 - 1652 뒤에 개발 가지에만 더한 것(2차): 모임 날짜 맞추기 표, 설문 만들기, 앱 전체 설문. 앱 전체 설문은 SQL `0085_surveys`가 먼저 있어야 하고 서버 파일은 `Surveys.php`, `App.php`, `Withdraw.php`, `Link.php`, `bin/db-tidy.php`입니다. 운영 반영은 사용자 승인 뒤입니다.
 - 개발 가지에는 있고 1652에는 없는 것: SQL `0079_emoticons`, `0080_mall_gifts`와 그 기능(포인트로 이모티콘 바꾸기, 선물하기, 굿즈샵). 다음 판(2차)입니다. `0081_auction_types`, `0082_sing_songs`, `0083_open_polls`, `0084_leave_reasons`는 1203에 들어 있습니다.
-- 다음 SQL 번호는 `0085`입니다. 이미 있는 번호 파일은 고치지 않습니다.
+- 다음 SQL 번호는 `0086`입니다. 이미 있는 번호 파일은 고치지 않습니다.
 - 운영에서 꺼 둔 채로 두는 기능: pay, apppoints, referralcash, refpayout, passkey.on, couponguard, emoticon, goodsshop, giftshop, liveauction.
 
 ## 꼭 지킬 것
