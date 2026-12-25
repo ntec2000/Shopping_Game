@@ -95,6 +95,10 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/bookings') return [route, lazy('견적·예약', () => import('./pages/shops.ts').then((x) => x.bookingsPage()))];
     const own = /^#\/(namecards|ledger|pets)$/.exec(route!)?.[1];
     if (own) return [route!, lazy('내 기록', () => import('./pages/own.ts').then((x) => own === 'pets' ? x.petsPage() : own === 'ledger' ? x.ledgerPage() : x.namecardsPage()))];
+    if (route === '#/garden' || route === '#/tools/habits') return ['#/garden', lazy('습관 정원', () => import('./pages/garden.ts').then((x) => x.gardenPage()))];
+    if (route === '#/plants' || route === '#/diary') return [route, lazy('내 기록', () => import('./pages/nature-log.ts').then((x) => route === '#/plants' ? x.plantsPage() : x.diaryPage()))];
+    if (route === '#/manito') return [route, lazy('마니또', () => import('./pages/manito.ts').then((x) => x.manitoPage()))];
+    if (route === '#/buddy') return [route, lazy('펫 키우기', () => import('./pages/pet.ts').then((x) => x.petPage()))];
     if (route === '#/simple') return [route, lazy('쉬운 화면', () => import('./pages/simple.ts').then((x) => x.simplePage()))];
     if (route === '#/shorts') return [route, { ...lazy('짧은 영상', () => import('./pages/videos.ts').then((x) => x.videosPage('', false, 'friend'))), immersive: true }];
     if (route === '#/music') return [route, lazy('음악', () => import('./pages/music.ts').then((x) => x.musicPage()))];
