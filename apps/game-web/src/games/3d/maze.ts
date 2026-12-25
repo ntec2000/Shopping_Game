@@ -2,38 +2,44 @@
  * 3D 공 굴리기 미로 — Astray(wwwtyro, 공공 도메인 Unlicense)의 놀이 방식을 참고해 three.js 최신판으로 새로 짰다.
  * 원작 코드·그림은 쓰지 않음(물리 엔진 Box2D 대신 칸 충돌을 직접 계산). 단계마다 미로가 커진다.
  */
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tr } from '../../ui/dom.ts';
-import { THREE, world, mat, canvasTex, drag, keys, free } from './core.ts';
+import { THREE, world, mat, box, canvasTex, drag, keys, calm } from './core.ts';
 import { makeMaze } from './rules.ts';
 import type { GameCtx } from '../kit.ts';
 
 export function run(c: GameCtx) {
-  const w = world(c, '3D 미로', { aspect: 1, bg: 0x0d1016 });
+  const w = world(c, '3D 미로', { aspect: 1, bg: 0x2a2019, fov: 45, env: .3 });
   const key = keys(c);
-  const R = 0.32; // 공 반지름 (칸 1)
-  const ballMat = mat(0xd8f34e, { rough: 0.25, metal: 0.3, map: canvasTex(128, (g, s) => { g.fillStyle = '#d8f34e'; g.fillRect(0, 0, s, s); g.fillStyle = '#1b1b1e'; for (let i = 0; i < 8; i++) g.fillRect(i * s / 8, 0, s / 16, s); }) });
+  const WALL = .62, R = 0.32; // 공 반지름 (칸 1)
+  const ballMat = mat(0xd8f34e, { rough: 0.12, metal: 0.15, map: canvasTex(128, (g, s) => { g.fillStyle = '#d8f34e'; g.fillRect(0, 0, s, s); g.fillStyle = '#1b1b1e'; for (let i = 0; i < 8; i++) g.fillRect(i * s / 8, 0, s / 16, s); }) });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), ballMat); ball.castShadow = true; w.scene.add(ball);
-  const wallMat = mat(0x8f7a66, { rough: 0.8, map: canvasTex(128, (g, s) => { g.fillStyle = '#9b8670'; g.fillRect(0, 0, s, s); g.strokeStyle = '#5e4f40'; g.lineWidth = 3; for (let y = 0; y < 4; y++) { g.beginPath(); g.moveTo(0, y * s / 4); g.lineTo(s, y * s / 4); g.stroke(); for (let x = 0; x < 2; x++) { const ox = (x + (y % 2) / 2) * s / 2; g.beginPath(); g.moveTo(ox, y * s / 4); g.lineTo(ox, (y + 1) * s / 4); g.stroke(); } } }) });
-  const floorTex = canvasTex(128, (g, s) => { g.fillStyle = '#2b3036'; g.fillRect(0, 0, s, s); g.fillStyle = '#323840'; g.fillRect(0, 0, s / 2, s / 2); g.fillRect(s / 2, s / 2, s / 2, s / 2); });
+  const grain = (base: string, dark: string, n: number) => canvasTex(256, (g, s) => { g.fillStyle = base; g.fillRect(0, 0, s, s); g.strokeStyle = dark; for (let i = 0; i < n; i++) { g.globalAlpha = .08 + Math.random() * .16; g.lineWidth = 1 + Math.random() * 2; const y = Math.random() * s; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * .3, y + 6, s * .6, y - 6, s, y); g.stroke(); } g.globalAlpha = 1; });
+  // 나무 장난감 미로: 밝은 바닥에 진한 벽이라 길이 잘 보인다
+  const wallMat = mat(0xffffff, { rough: .55, map: grain('#a8653a', '#5a2d14', 40) }), floorTex = grain('#f0d9b0', '#b98a52', 50), floorM = mat(0xffffff, { rough: .7, map: floorTex }), frameM = mat(0x6e3b1e, { rough: .5 });
   const goalMat = mat(0xff5f55, { emissive: 0x661410 });
-  let level = 0, grid: number[][] = [], group = new THREE.Group(), goal = new THREE.Mesh(), t0 = 0, total = 0;
+  const goalG = new THREE.CylinderGeometry(.38, .38, .03, 32), wallG = new RoundedBoxGeometry(1, WALL, 1, 2, .06), glowG = new THREE.CylinderGeometry(.34, .42, 1.6, 24, 1, true), still = calm();
+  const glowM = new THREE.MeshBasicMaterial({ color: 0xff6a4d, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, map: canvasTex(64, (g, s) => { const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }), blending: THREE.AdditiveBlending });
+  w.sun.color.set(0xfff0dc); w.sun.intensity = 2.1;
+  const tilt = new THREE.Vector2(), at = new THREE.Vector3();
+  let level = 0, grid: number[][] = [], group = new THREE.Group(), goal: THREE.Object3D = new THREE.Group(), t0 = 0, total = 0;
   const vel = new THREE.Vector2(), acc = new THREE.Vector2();
-  const lightBall = new THREE.PointLight(0xd8f34e, 4, 5); w.scene.add(lightBall);
 
   function build() {
-    w.scene.remove(group); free(group); group = new THREE.Group(); level++;
+    w.scene.remove(group); group.traverse((x) => { const m = x as THREE.Mesh; if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); else if (m.isMesh && m.geometry !== goalG && m.geometry !== glowG) m.geometry.dispose(); }); group = new THREE.Group(); level++;
     const n = 3 + level * 2; grid = makeMaze(n); const S = grid.length;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), mat(0xffffff, { map: floorTex.clone() })); floor.rotation.x = -Math.PI / 2; floor.position.set(S / 2 - .5, 0, S / 2 - .5); floor.receiveShadow = true;
-    floor.material.map!.repeat.set(S / 2, S / 2); floor.material.map!.needsUpdate = true; group.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), floorM); floor.rotation.x = -Math.PI / 2; floor.position.set(S / 2 - .5, 0, S / 2 - .5); floor.receiveShadow = true;
+    floorTex.repeat.set(S / 4, S / 4); group.add(floor);
+    for (const [x, z, a, b] of [[-1, S / 2 - .5, .6, S + 1.2], [S, S / 2 - .5, .6, S + 1.2], [S / 2 - .5, -1, S + 1.2, .6], [S / 2 - .5, S, S + 1.2, .6]] as const) group.add(box(a, WALL + .3, b, frameM, x + (x < 0 ? .2 : x === S ? -.2 : 0), WALL / 2 - .1, z + (z < 0 ? .2 : z === S ? -.2 : 0)));
     // 벽은 InstancedMesh 하나로 (휴대폰에서 가볍게)
     const cells: [number, number][] = []; grid.forEach((r, y) => r.forEach((v, x) => { if (v) cells.push([x, y]); }));
-    const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wallMat, cells.length); walls.castShadow = walls.receiveShadow = true;
-    const m4 = new THREE.Matrix4(); cells.forEach(([x, y], i) => walls.setMatrixAt(i, m4.makeTranslation(x, .5, y))); group.add(walls);
-    goal = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .04, 24), goalMat); goal.position.set(S - 2, .02, S - 2); group.add(goal);
+    const walls = new THREE.InstancedMesh(wallG, wallMat, cells.length); walls.castShadow = walls.receiveShadow = true;
+    const m4 = new THREE.Matrix4(); cells.forEach(([x, y], i) => walls.setMatrixAt(i, m4.makeTranslation(x, WALL / 2, y))); group.add(walls);
+    goal = new THREE.Group(); goal.add(new THREE.Mesh(goalG, goalMat)); { const g = new THREE.Mesh(glowG, glowM); g.position.y = .8; goal.add(g); } goal.position.set(S - 2, .02, S - 2); group.add(goal);
     w.scene.add(group);
     ball.position.set(1, R, 1); vel.set(0, 0);
     w.sun.position.set(S / 2 + 4, 14, S / 2 + 6); w.sun.target.position.set(S / 2, 0, S / 2); w.scene.add(w.sun.target);
-    const sc = w.sun.shadow.camera; sc.left = sc.bottom = -S; sc.right = sc.top = S; sc.updateProjectionMatrix();
+    const sc = w.sun.shadow.camera; sc.left = sc.bottom = -S * .8; sc.right = sc.top = S * .8; sc.updateProjectionMatrix();
     t0 = performance.now(); w.msg(`${level}단계 · 빨간 구멍까지 굴려요`); c.sfx('popup');
   }
   const wall = (x: number, y: number) => grid[Math.round(y)]?.[Math.round(x)] !== 0;
@@ -59,13 +65,16 @@ export function run(c: GameCtx) {
     const steps = Math.ceil(sp * dt / 0.1) || 1;
     for (let i = 0; i < steps; i++) { ball.position.x += vel.x * dt / steps; ball.position.z += vel.y * dt / steps; collide(ball.position); }
     ball.rotation.z -= vel.x * dt / R; ball.rotation.x += vel.y * dt / R;
-    lightBall.position.set(ball.position.x, 1.2, ball.position.z);
-    w.camera.position.lerp(new THREE.Vector3(ball.position.x, 7 + level * .6, ball.position.z + 4.5), Math.min(1, dt * 4)); w.camera.lookAt(ball.position.x, 0, ball.position.z - .3);
-    goal.rotation.y += dt * 2;
+    // 판이 기우는 느낌: 카메라를 반대로 살짝 기울인다
+    tilt.x += ((still ? 0 : Math.max(-1, Math.min(1, ax))) - tilt.x) * Math.min(1, dt * 7); tilt.y += ((still ? 0 : Math.max(-1, Math.min(1, az))) - tilt.y) * Math.min(1, dt * 7);
+    const hi = 8.6 + level * .8; const S = grid.length, view = (v: number) => Math.max(2.6, Math.min(S - 3.6, v)); // 판 밖의 빈 곳이 덜 보이게
+    at.set(view(ball.position.x) - tilt.x * hi * .12, hi, view(ball.position.z) + 2.6 - tilt.y * hi * .12);
+    w.camera.position.lerp(at, Math.min(1, dt * 5)); w.camera.lookAt(w.camera.position.x, 0, w.camera.position.z - 2.8); w.camera.rotateY(-tilt.x * .12); w.camera.rotateX(-tilt.y * .12);
+    if (!still) goal.scale.setScalar(1 + Math.sin(performance.now() / 220) * .08);
     const sec = (performance.now() - t0) / 1000;
     w.stat(['단계', `${level}/6`], ['시간', sec.toFixed(1)], ['누적', `${(total + sec).toFixed(0)}초`]);
     if (Math.hypot(ball.position.x - goal.position.x, ball.position.z - goal.position.z) < .3) {
-      total += sec; c.sfx('win');
+      total += sec; c.sfx('win'); w.burst(goal.position, { n: 60, colors: [0xff6a4d, 0xffd23d, 0xd8f34e], speed: 3.4, size: .14, up: 1.8, life: 1.1 });
       if (level >= 6) { c.end(level, `6단계 모두 통과 · ${total.toFixed(0)}초`); return false; }
       build();
     }

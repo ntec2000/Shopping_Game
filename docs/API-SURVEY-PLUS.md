@@ -1,7 +1,7 @@
 # 설문 더하기: 조건 질문과 앱 안 설문 카드 (서버에 부탁)
 
 화면은 만들어 두었고 스위치 `surveyplus`(기본 꺼짐) 뒤에 있습니다. 서버가 없으면 화면은 지금과 똑같습니다.
-먼저 `0085_surveys.sql`과 `Surveys.php`(`claude/referral-adline-server`)가 설치되어 있어야 합니다. 이 문서의 서버 일은 아직 하나도 만들지 않았습니다.
+먼저 `0085_surveys.sql`과 `Surveys.php`(`claude/referral-adline-server`)가 설치되어 있어야 합니다. 1~3은 서버 가지에 만들었습니다(SQL 0089, `Surveys.php`, `tests/SurveysTest.php`). 틀린 값은 422입니다.
 
 모임 게시판의 조건 질문, 신청서, 표로 저장은 톡의 글과 답글만 쓰므로 서버 변경이 **없습니다**.
 
@@ -32,7 +32,7 @@
 - 앱은 하루 한 번만 묻고, 한 번 보인 설문은 그 기기에서 다시 보이지 않습니다.
 
 ## 3. 관리자가 고르기
-새 SQL `0086`부터(번호는 쓰기 전에 다시 확인):
+SQL `0089_survey_spots.sql`:
 
 ```sql
 CREATE TABLE kg_survey_spots (
@@ -46,7 +46,7 @@ CREATE TABLE kg_survey_spots (
 
 - `GET /v1/admin/survey-spots`, `POST /v1/admin/survey-spots {spot, surveyId, startsAt, endsAt}`, `POST /v1/admin/survey-spots/remove {spot, surveyId}`. 총관리자만, 바꾼 기록을 남깁니다.
 - `Surveys::drop()`에서 이 표의 줄도 함께 지웁니다.
-- 관리자 화면에서 고르는 칸은 아직 없습니다. 주소가 생기면 클로드가 붙입니다.
+- 관리자 화면: 매장·광고 → 앱 안 설문.
 
 ## 4. 켜는 순서
 0085와 `Surveys.php` 확인 → 1~3 시험 DB에서 시험 → `docs/openapi.yaml` → 사용자 승인 뒤 운영 적용 → 마지막에 `surveyplus` 켜기.

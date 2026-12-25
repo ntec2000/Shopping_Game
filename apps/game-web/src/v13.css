@@ -500,13 +500,14 @@ label:has(> input[type='checkbox']) { min-height: 44px; }
 .gx-card.is-face img { width: 100%; height: 100%; display: block; border-radius: 7px; }
 
 /* ── 3D 게임 (games/3d) ── */
-.gx-tile--3d .gx-tile__art, .gx-tile__art.gx-tile--3d { background: var(--deep); }
+.gx-tile--3d .gx-tile__art, .gx-tile__art.gx-tile--3d { background: var(--deep); } .gx-tile--mini .gx-tile__art, .gx-tile__art.gx-tile--mini { background: var(--lime-wash, var(--surface-2)); }
 .gx-tile--world .gx-tile__art, .gx-tile__art.gx-tile--world { background: var(--deep); }
 .g3-wrap { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
 .g3-cv { display: block; width: 100%; border-radius: 16px; background: #0b0d12; touch-action: none; user-select: none; -webkit-user-select: none; }
 .g3-msg { position: absolute; left: 50%; top: 14px; transform: translate(-50%, -6px); margin: 0; padding: 6px 14px; border-radius: 999px; background: rgb(13 13 15 / .78); color: #fff; font-weight: 600; font-size: .9375rem; white-space: nowrap; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
 .g3-msg.is-on { opacity: 1; transform: translate(-50%, 0); }
-.g3-hud { flex-wrap: wrap; row-gap: 2px; }
+.g3-map { position: absolute; right: 8px; top: 8px; width: 84px; height: 84px; pointer-events: none; }
+.g3-hud { scroll-margin-top: 8px; flex-wrap: wrap; row-gap: 2px; }
 
 /* ── 해외 인기 게임 (games/world.ts) ── */
 .wx-2048 { box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 360px; margin: 0 auto; padding: 8px; border-radius: 16px; background: #2a2a30; touch-action: none; }

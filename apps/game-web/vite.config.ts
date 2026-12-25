@@ -29,8 +29,13 @@ const head = { name: 'kkb-head',
     if (talk) this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nDisallow: /api/\nDisallow: /talk-api/\nDisallow: /_matrix/\nDisallow: /_synapse/\nSitemap: ${HEAD.U}sitemap.xml\n` });
   } };
 
+// 미니게임의 Phaser는 캔버스 그리기에 필요한 원본 파일만 골라 쓴다(games/mini/engine.ts). 쓰지 않는 부분은 이 값으로 빠진다
+const PHASER = { CANVAS_RENDERER: 'true', WEBGL_RENDERER: 'false', WEBGL_DEBUG: 'false', EXPERIMENTAL: 'false', PLUGIN_CAMERA3D: 'false', PLUGIN_FBINSTANT: 'false', FEATURE_SOUND: 'false' };
+
 export default defineConfig({
   plugins: [head],
+  define: Object.fromEntries(Object.entries(PHASER).map(([k, v]) => [`typeof ${k}`, v])),
+  resolve: { alias: { 'phaser-src': resolve(import.meta.dirname, 'node_modules/phaser/src') } },
   server: { proxy }, preview: { proxy },
   base: './', // WebView에서 상대 경로로 열 수 있게
   build: {
