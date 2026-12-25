@@ -286,9 +286,9 @@ html.kd .lx-heat { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--
 html.kd .lx-heat span { aspect-ratio: auto; min-height: 44px; display: grid; place-items: center; align-content: center; gap: 0; border-radius: 10px; color: var(--ink); background: color-mix(in srgb, var(--c) calc(var(--k) * 1%), var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
 html.kd .lx-heat span b { font-size: .8125rem; line-height: 1.1; }
 html.kd .lx-heat span small { font-size: .8125rem; line-height: 1.1; opacity: .75; }
-html.kd .lx-switches { display: flex; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
-html.kd .lx-switch { min-height: 36px; padding: 0 var(--s3); border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; font: inherit; font-size: .8125rem; cursor: pointer; }
-html.kd .lx-switch[aria-pressed='true'] { background: var(--lime); color: var(--on-lime); border-color: transparent; }
+.lx-switches { display: flex; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
+.lx-switch { min-height: 36px; padding: 0 var(--s3); border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; font: inherit; font-size: .8125rem; cursor: pointer; }
+.lx-switch[aria-pressed='true'] { background: var(--lime); color: var(--on-lime); border-color: transparent; }
 /* 운세 큰 카드: 짙은 밤하늘 한 가지 색 + 은은한 별·달. 연두는 작은 딱지에만 */
 html.kd .ft-today { --ink: #101010; --surface: #fff; position: relative; overflow: hidden; color: var(--surface); background: var(--ink); isolation: isolate; }
 html.kd .ft-today::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .55; background:
@@ -614,3 +614,5 @@ html.kd input:is([type=checkbox], [type=radio]) { accent-color: var(--ink); }
 html.kd .ai-hero::after { display: none; } /* 달은 운세에만 */
 html.kd .k .main .sheet__head > h2 { flex: none; max-width: 100%; } html.kd .k .main .sheet__head { flex-wrap: wrap; } html.kd .k .main .sheet__head > * { white-space: nowrap; } html.kd .k .main .sheet__head > .muted { white-space: normal; }
 .ad-when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; } .ad-when .inp { width: 100%; } .st-tiles.ad-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; } .ad-sum ~ .btn { margin-bottom: 12px; } .ad-when ~ .btn--block { margin-top: 12px; }
+/* 바깥 영상을 부르기 전에 묻는 칸 */
+.out-ask { display: grid; align-content: center; gap: 12px; width: 100%; height: 100%; min-height: 180px; padding: 16px; box-sizing: border-box; border-radius: 12px; background: var(--surface-2); color: var(--ink); text-align: center; } .out-ask p { margin: 0; font-size: .9375rem; line-height: 1.5; } .out-ask > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } html.kd .out-ask .btn { width: auto; min-height: 44px; margin: 0; background: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--line); }

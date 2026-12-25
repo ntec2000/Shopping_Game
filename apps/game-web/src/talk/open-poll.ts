@@ -50,6 +50,6 @@ export function pollCard(m: Msg): HTMLElement | null {
 export function pollPage(id: string | null): Page {
   if (idOk(id)) return { title: '오픈 투표', el: h('div', { class: 'op-page' }, box(id, () => { location.hash = '#/poll'; })) };
   const list = h('ul', { class: 'op-list' }, h('li', {}, '불러오는 중이에요.'));
-  void api.raw<{ items: { id: string; title: string; ended: boolean; total: number }[] }>('GET', '/v1/open-polls').then((x) => set(list, ...x.items.map((p) => h('li', {}, h('a', { href: `#/poll?id=${p.id}` }, h('b', {}, raw(p.title)), h('small', {}, `${p.ended ? '끝난 투표' : '진행 중'} · ${p.total}명 참여`)))), x.items.length ? null : h('li', { class: 'muted' }, '아직 만든 투표가 없어요.')), (e: unknown) => set(list, h('li', { role: 'alert' }, message(e))));
+  void api.raw<{ items: { id: string; title: string; ended: boolean; total: number }[] }>('GET', '/v1/open-polls').then((x) => set(list, ...x.items.map((p) => h('li', {}, h('a', { href: `#/poll?id=${p.id}` }, h('b', {}, raw(p.title)), h('small', {}, `${p.ended ? '끝난 투표' : '진행 중'} · ${p.total}명 참여`)))), x.items.length ? null : h('li', { class: 'muted' }, '아직 만든 투표가 없어요.')), (e: unknown) => set(list, h('li', {}, h('p', { role: 'alert' }, message(e)))));
   return { title: '오픈 투표', el: h('div', { class: 'op op-page' }, h('p', { class: 'muted' }, '주소 하나로 여러 사람의 생각을 물어보세요. 이름은 남지 않고 한 사람이 한 표만 골라요.'), h('button', { type: 'button', class: 'btn btn--block', onclick: () => makePoll(null, undefined, (x) => { location.hash = `#/poll?id=${x}`; }) }, '오픈 투표 만들기'), h('h2', {}, '내 투표'), list) };
 }

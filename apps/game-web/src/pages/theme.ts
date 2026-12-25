@@ -17,7 +17,7 @@ function sample(): HTMLElement {
   const shop = h('section', { class: 'ts-screen' }, bar('쇼핑'), h('div', { class: 'ts-body' },
     h('div', { class: 'ts-row' }, h('div', { class: 'ts-card ts-item' }, h('i', { 'aria-hidden': 'true' }, '🍓'), h('small', {}, '딸기잼'), h('b', {}, '9,900원')), h('div', { class: 'ts-card ts-item' }, h('i', { 'aria-hidden': 'true' }, '☕'), h('small', {}, '머그컵'), h('b', {}, '15,000원'))),
     h('span', { class: 'ts-chip' }, '오늘만 20%'), h('b', { class: 'ts-btn ts-btn--wide' }, '장바구니 담기')), tabs.cloneNode(true) as HTMLElement);
-  return h('div', { class: 'ts', role: 'img', 'aria-label': '고른 색으로 칠한 앱 견본 (톡방, 홈, 쇼핑)' }, h('div', { class: 'ts-track' }, chat, home, shop));
+  return h('div', { class: 'ts', role: 'img', 'aria-label': '고른 색으로 칠한 앱 견본 (톡방, 홈, 쇼핑)' }, h('div', { class: 'ts-track', tabindex: '0' }, chat, home, shop));
 }
 
 export function themePage(): Page {

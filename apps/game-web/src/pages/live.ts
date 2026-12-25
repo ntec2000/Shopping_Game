@@ -1,7 +1,7 @@
 import { play } from '../ui/sfx.ts';
 import { api, ApiFailure, type LiveOverview, type LiveRound } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy, tr, locale } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy, tr, locale, raw } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { rememberLive } from '../ui/live-remind.ts';
 import { inviteButton } from '../ui/invite-share.ts';
@@ -68,13 +68,13 @@ export function livePage(): Page {
             h('li', {}, `${data.policy.periodMin}분마다(매시 00·15·30·45분) 시작하고, 시작 ${data.policy.preMin}분 전부터 미리 신청할 수 있어요.`),
             h('li', {}, '10분 동안 5초마다 가격이 내려가요. 가장 먼저 "지금 낙찰"을 누른 한 명이 낙찰돼요.'),
             h('li', {}, `참가하면 ${fmtNum(data.policy.joinPoints)}P, 낙찰하면 ${fmtNum(data.policy.winPoints)}P를 받아요. 실제 상품 구매는 아니에요.`),
-            h('li', {}, '입찰자 수·동시 접속자 수와 경매 기록에는 시뮬레이션 참여자가 포함돼요. 참여자는 들어오고 나가며 계속 바뀌어요.')),
+            h('li', {}, '입찰자 수와 경매 기록에는 AI 참여자가 포함돼요. AI가 사람보다 먼저 낙찰할 수 있어요.')),
           h('a', { class: 'link', href: '#/game' }, '혼자 하는 경매 할인 게임도 있어요')));
     }
     fillCounts(curCounts, c); fillCounts(nextCounts, n);
     const lr = c.status === 'live' || n.status !== 'open' ? c : n;
     logBox.replaceChildren(lr.log.length ? h('ol', { class: 'lv-log' }, ...lr.log.map((e) => h('li', { class: `is-${e.kind}` },
-      h('time', { class: 'num', datetime: e.at }, hms.format(new Date(e.at))), h('span', {}, e.text))))
+      h('time', { class: 'num', datetime: e.at }, hms.format(new Date(e.at))), h('span', {}, e.kind === 'ai' ? h('b', {}, raw('AI ')) : null, e.text))))
       : h('p', { class: 'muted' }, '신청이 열리면 기록이 보여요.'));
     paintLive();
   }
@@ -84,9 +84,8 @@ export function livePage(): Page {
     el2.dataset.n = String(total);
     const diff = total - prev;
     el2.replaceChildren(...[
-      h('span', { class: 'lv__real' }, '입찰자 ', h('b', {}, fmtNum(total)), '명'),
-      diff ? h('span', { class: `lv__diff ${diff > 0 ? 'is-up' : 'is-down'}` }, `${diff > 0 ? '▲' : '▼'}${fmtNum(Math.abs(diff))}`) : null,
-      r.viewers ? h('span', { class: 'lv__view' }, h('i', { class: 'lv__live-dot', 'aria-hidden': 'true' }), '동시 접속 ', h('b', {}, fmtNum(r.viewers)), '명') : null].filter((x): x is HTMLSpanElement => !!x));
+      h('span', { class: 'lv__real' }, '입찰자 ', h('b', {}, fmtNum(total)), '명'), r.ai ? h('span', {}, `이 가운데 AI ${fmtNum(r.ai)}명`) : null, // 동시 접속 수는 서버가 실제로 세지 않고 지어낸 수라 보이지 않는다
+      diff ? h('span', { class: `lv__diff ${diff > 0 ? 'is-up' : 'is-down'}` }, `${diff > 0 ? '▲' : '▼'}${fmtNum(Math.abs(diff))}`) : null].filter((x): x is HTMLSpanElement => !!x));
   }
 
   function liveCard(r: LiveRound) {
@@ -110,7 +109,7 @@ export function livePage(): Page {
 
   function resultCard(r: LiveRound) {
     const w = r.winner;
-    const msg = !w ? '낙찰자 없이 끝났어요' : w.kind === 'ME' ? '내가 낙찰했어요!' : `${w.label}님이 낙찰했어요`;
+    const msg = !w ? '낙찰자 없이 끝났어요' : w.kind === 'ME' ? '내가 낙찰했어요!' : w.kind === 'AI' ? 'AI 참여자가 낙찰했어요' : `${w.label}님이 낙찰했어요`;
     return h('section', { class: `lv lv--done${w?.kind === 'ME' ? ' is-me' : ''}`, 'aria-labelledby': 'lv-res' },
       h('div', { class: 'lv__top' }, h('span', { class: 'lv__tag' }, `${hm.format(new Date(r.startsAt))} 회차 결과`)),
       h('div', { class: 'lv__body' }, art(r, 'lv__art'),
