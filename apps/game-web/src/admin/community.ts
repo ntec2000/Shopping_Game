@@ -90,6 +90,26 @@ export function sanctions(c: Ctx) {
   });
 }
 
+const SING_CO: Record<string, string> = { ky: '금영', assa: '아싸', es: '은성', tj: '태진 (앱 안 재생 막힘)', '': '그 밖의 채널' }, SING_KIND = ['인기', '최신', '애창곡', '일본곡'];
+/** 노래방 곡: 회원이 유튜브 주소로 신청한 곡 확인, 회사별 목록이 언제 갱신됐는지 */
+export function sing(c: Ctx) {
+  return async (box: HTMLElement) => guard(c, box, async () => {
+    const list = h('div', {});
+    const load = async () => {
+      const r = await c.req<{ wait: J[]; done: J[]; lists: J[] }>('GET', 'karaoke');
+      const link = (x: J) => h('a', { href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}`, target: '_blank', rel: 'noopener noreferrer' }, '영상 보기');
+      const send = (b: HTMLButtonElement, x: () => J, done: string) => { c.act(b, async () => { await c.req('POST', 'karaoke', x()); c.toast(done); await load(); }); return b; };
+      list.replaceChildren(h('h3', {}, `확인을 기다리는 곡 ${r.wait.length}개`), c.table(['신청 시각', '노래', '가수', '채널', '영상', '처리'], r.wait.map((x) => {
+        const t = c.inp({ value: x.title, maxlength: 80, 'aria-label': '노래' }), s = c.inp({ value: x.singer, maxlength: 60, 'aria-label': '가수' });
+        return [c.kst(x.createdAt), t, s, SING_CO[x.co] ?? '', link(x), h('span', { class: 'ad-row' }, send(btn('목록에 넣기'), () => ({ id: x.id, ok: true, title: t.value.trim(), singer: s.value.trim() }), '목록에 넣었어요'), send(btn('넣지 않기', 'ad-btn ad-btn--small ad-btn--danger'), () => ({ id: x.id, ok: false }), '넣지 않았어요'))];
+      }), '기다리는 곡이 없어요'), h('h3', {}, '처리한 곡'), c.table(['노래', '가수', '영상', '상태', '처리'], r.done.map((x) => [x.title, x.singer, link(x), ({ ok: '목록에 있음', no: '넣지 않음', gone: '영상이 지워짐' } as Record<string, string>)[x.state] ?? '', x.state === 'ok' ? send(btn('빼기', 'ad-btn ad-btn--small ad-btn--danger'), () => ({ id: x.id, ok: false }), '목록에서 뺐어요') : x.state === 'no' ? send(btn('다시 넣기'), () => ({ id: x.id, ok: true }), '목록에 넣었어요') : null]), '처리한 곡이 없어요'),
+      h('h3', {}, '회사별 곡 목록'), c.table(['회사', '갈래', '곡 수', '마지막 갱신'], r.lists.map((x) => [SING_CO[x.co] ?? '', SING_KIND[x.kind] ?? '', String(x.n), x.at ? c.kst(new Date(x.at * 1000).toISOString().slice(0, 19).replace('T', ' ')) : '아직 없음'])));
+    };
+    box.append(h('p', { class: 'ad-sub' }, '회원이 신청한 곡은 여기에서 넣어야 모두의 목록에 보여요. 영상을 열어 노래방 반주가 맞는지 확인해 주세요. 회사별 목록은 매일 새 곡을 더하고 7일마다 전체를 다시 확인해요.'), list);
+    await load();
+  });
+}
+
 export function talk(c: Ctx) {
   return async (box: HTMLElement) => guard(c, box, async () => {
     const r = await c.req<{ server: J; reports: J[] }>('GET', 'talk');

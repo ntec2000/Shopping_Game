@@ -12,11 +12,13 @@ import { qrImg } from '../ui/qr.ts';
 import { ytPlayer, ytWhy } from '../ui/yt-player.ts';
 import { message, paint, talkPage, txnId } from '../talk/session.ts';
 import { KIND, kindOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
-import { book, findTracks, KARAOKE, KINDS, lineAt, MAX_EACH, noteAt, NOW, order, readSheet, Score, singers, SONG, VoiceScore, ytId, type Sheet, type Song, type Track } from '../talk/app/karaoke.ts';
+import { book, COS, findTracks, guess, KARAOKE, KINDS, lineAt, MAX_EACH, noteAt, NOW, ofCo, order, readSheet, Score, SHUT, singers, SONG, VoiceScore, ytId, type Live, type Sheet, type Song, type Track } from '../talk/app/karaoke.ts';
 import { SONGS } from '../talk/app/karaoke-songs.ts';
 import { midiOf, noteName, pitchOf } from '../games/sing-rules.ts';
 import { action, confirmAction, events, ownerOf, str } from './club.ts';
 import { nameOf } from './post-card.ts';
+import { modeBar } from './mr.ts';
+import { MR_SONGS } from '../talk/app/mr-songs.ts';
 
 const DONE = 'com.kkakkabatalk.singdone', CODE = /^[a-z0-9]{12}$/, aliasOf = (code: string, me: string) => `#kkbsing-${code}:${me.split(':').slice(1).join(':')}`;
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(12))].map((x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
@@ -62,7 +64,7 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
     const q = input.value.trim(), id = ytId(q); if (id) {
       const v = await api.raw<{ ok: boolean; title: string }>('GET', `/v1/karaoke/video?id=${id}`).catch(() => ({ ok: true, title: '' }));
       if (!v.ok) { toast('앱 안에서 틀 수 없는 영상이에요. 다른 반주를 골라 주세요.', 'err'); return; }
-      await add(id, v.title || tr('주소로 넣은 노래')); input.value = ''; label(); hits.replaceChildren(); drawBook(); return; }
+      await add(id, v.title || tr('주소로 넣은 노래')); if (!tracks.some((t) => t.id === id)) { wantUrl.value = `https://youtu.be/${id}`; prefill(v.title); want.open = true; } input.value = ''; label(); hits.replaceChildren(); drawBook(); return; }
     if ([...q].length < 2) { toast('노래 이름이나 가수를 두 글자 넘게 넣어 주세요.', 'err'); return; }
     if (searchOn === false) { open(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${q} 노래방`)}`, '_blank', 'noopener'); return; }
     set(hits, h('li', { class: 'muted' }, '찾고 있어요'));
@@ -75,8 +77,20 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
   const go = h('button', { type: 'submit', class: 'btn btn--sm' }, '찾기'), label = () => { set(go, ytId(input.value) ? '예약' : searchOn === false ? '유튜브에서 찾기' : '찾기'); }; input.addEventListener('input', () => { label(); hits.replaceChildren(); shown = 30; drawBook(); });
   function drawFind() {
     label();
-    set(findBox, h('h2', {}, '노래 예약'), h('form', { class: 'kr-form', onsubmit: (e: Event) => { e.preventDefault(); void find(); } }, input, go), h('p', { class: 'muted' }, searchOn === false ? '목록에 없는 노래는 유튜브에서 찾아 주소를 여기에 붙여 넣으면 예약돼요.' : '글자를 넣으면 목록에서 바로 골라 드려요. 찾기를 누르면 유튜브에서도 찾아요.'), hits);
+    set(findBox, h('h2', {}, '노래 예약'), h('form', { class: 'kr-form', onsubmit: (e: Event) => { e.preventDefault(); void find(); } }, input, go), h('p', { class: 'muted' }, searchOn === false ? '목록에 없는 노래는 유튜브에서 찾아 주소를 여기에 붙여 넣으면 예약돼요.' : '글자를 넣으면 목록에서 바로 골라 드려요. 찾기를 누르면 유튜브에서도 찾아요.'), hits, want);
   }
+
+  /* 찾는 노래가 없을 때: 유튜브 주소로 신청하면 관리자가 확인한 뒤 모두의 목록에 들어간다 */
+  const box = (name: string, max: number, mode = 'text') => h('input', { class: 'inp', type: 'text', inputmode: mode, maxlength: max, 'aria-label': name, placeholder: name, required: true }) as HTMLInputElement;
+  const wantUrl = box('유튜브 주소', 200, 'url'), wantTitle = box('노래 이름', 80), wantSinger = box('가수', 60), mineBox = h('ul', { class: 'kr-mine' });
+  const prefill = (name: string) => { const g = guess(name); wantTitle.value = g.title; wantSinger.value = g.singer; };
+  wantUrl.addEventListener('change', () => void (async () => { const id = ytId(wantUrl.value); if (!id || wantTitle.value || wantSinger.value) return; const v = await api.raw<{ title: string }>('GET', `/v1/karaoke/video?id=${id}`).catch(() => null); if (v && !gone && !wantTitle.value && !wantSinger.value) prefill(v.title); })());
+  const want = h('details', { class: 'kr-want' }, h('summary', {}, '찾는 노래가 없나요?'), h('p', { class: 'muted' }, '유튜브 반주 주소와 가수, 노래 이름을 보내 주세요. 확인한 뒤 모두의 노래 목록에 넣어요.'), wantUrl, wantTitle, wantSinger, action('목록에 넣어 달라고 하기', async () => {
+    const id = ytId(wantUrl.value); if (!id) { toast('유튜브 영상 주소를 확인해 주세요.', 'err'); return; } if (!wantTitle.value.trim() || !wantSinger.value.trim()) { toast('가수와 노래 이름을 적어 주세요.', 'err'); return; }
+    try { await api.raw('POST', '/v1/karaoke/song', { id, title: wantTitle.value.trim(), singer: wantSinger.value.trim() }); } catch (e) { toast(message(e), 'err'); return; }
+    toast('신청했어요. 확인하면 모두의 목록에 들어가요.'); wantUrl.value = wantTitle.value = wantSinger.value = ''; await loadBook();
+  }, 'btn--line'), mineBox) as HTMLDetailsElement;
+  const STATE: Record<string, string> = { wait: '확인 기다림', ok: '목록에 넣음', no: '넣지 않음', gone: '영상이 지워짐' };
 
   /* 친구와 함께 */
   async function together() {
@@ -108,12 +122,19 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
     closeMic = () => { clearInterval(tick); stream.getTracks().forEach((x) => x.stop()); void ac.close().catch(() => {}); closeMic = null; mineB.textContent = '·'; };
   }
   const offMic = () => closeMic?.();
+  /* 연속 도전: 지금 보는 목록에서 아무 노래나 틀고, 80점을 넘으면 다음 노래로 이어진다 */
+  const CHAIN = 'kkb-sing-chain', PASS = 80; let chain = -1; const chainBest = () => Number(localStorage.getItem(CHAIN)) || 0;
+  async function dare() {
+    const l = ofCo(tracks, co).filter((t) => t.id && !t.how && !solo.some((s) => s.id === t.id)), t = l[Math.floor(Math.random() * l.length)]; if (!t) { toast('노래 목록을 받은 뒤에 할 수 있어요.', 'err'); return; }
+    if (!closeMic) { voice = new VoiceScore(); await openMic(); if (!closeMic || gone) return; } if (chain < 0) chain = 0; await add(t.id, `${t.title} - ${t.singer}`);
+  }
   /** 노래가 끝나면 점수를 보여 주고 잠시 뒤 다음 곡으로 */
   function finish() {
-    const s = cur(), v = mark(); if (!s || !closeMic || v === null) { void next(); return; }
+    const s = cur(), v = mark(), pass = chain >= 0 && v !== null && v >= PASS, was = chain; if (pass) { chain++; if (chain > chainBest()) localStorage.setItem(CHAIN, String(chain)); } else chain = -1;
+    if (!s || !closeMic || v === null) { if (was >= 0) toast(tr('연속 도전 {0}곡에서 멈췄어요').replace('{0}', String(was))); void next(); return; }
     const p = voice.parts, bar = (name: string, n: number) => h('li', {}, h('span', {}, name), h('meter', { min: 0, max: 100, value: n }), h('b', { class: 'num' }, String(n)));
-    player.clear(); stage.hidden = true; result.hidden = false; const again = async () => { result.hidden = true; await next(); };
-    set(result, h('p', {}, raw(s.title)), h('strong', { class: 'num' }, raw(tr('{0}점').replace('{0}', String(v)))), notes ? null : h('ul', {}, bar('음이 또렷해요', p.clear), bar('흔들리지 않아요', p.held), bar('열심히 불렀어요', p.sung)), action(line().length ? '다음 곡' : '확인', again, 'btn--primary'));
+    player.clear(); stage.hidden = true; result.hidden = false; const again = async () => { result.hidden = true; await next(); if (pass && !gone && !cur()) await dare(); };
+    set(result, h('p', {}, raw(s.title)), h('strong', { class: 'num' }, raw(tr('{0}점').replace('{0}', String(v)))), notes ? null : h('ul', {}, bar('음이 또렷해요', p.clear), bar('흔들리지 않아요', p.held), bar('열심히 불렀어요', p.sung)), was >= 0 ? h('b', {}, raw(tr(pass ? '연속 {0}곡 성공! 다음 노래가 기다려요' : '연속 도전 {0}곡에서 멈췄어요').replace('{0}', String(pass ? chain : was)))) : null, action(line().length || pass ? '다음 곡' : '확인', again, 'btn--primary'));
     clearTimeout(rest); rest = window.setTimeout(() => { if (!gone && !result.hidden) void again(); }, 9000);
   }
   function drawSing(s: Song | undefined) {
@@ -125,10 +146,13 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
   }
 
   /* 곡 목록: 처음 자료에 서버가 모은 영상을 합친다. 비었거나 7일이 지난 재생목록은 보이는 플레이어에 잠깐 올려 영상 번호를 받아 서버에 알려 준다 */
-  type Live = { lists: { kind: number; items: [string, string][] }[]; need: string[] };
-  let tracks: Track[] = book(SONGS, []), tab = 0, singer = '', shown = 30, need: string[] = [], filling = '', fillAll = 0, asked = false; const bookBox = h('section', { class: 'kr-book' });
-  const loadBook = async () => { const r = await api.raw<Live>('GET', '/v1/karaoke/book').catch(() => null); if (gone || !r) return; tracks = book(SONGS, r.lists); need = r.need; drawBook(); };
-  function fillNext() { filling = need.shift() ?? ''; clearTimeout(slow); if (!filling || cur() || !isHost()) { stopFill(); paint(); return; } player.list(filling, tr('금영 노래방 공식 재생목록')); slow = window.setTimeout(fillNext, 15000); stage.classList.remove('is-idle'); player.el.hidden = false; drawFill(); }
+  type Book = { lists: Live[]; need: string[]; stale?: boolean; at?: number; added?: [string, string, string, string][]; mine?: [string, string, string][] };
+  let tracks: Track[] = book(SONGS, []), co = 'all', at = 0, looked = false, tab = 0, singer = '', shown = 30, need: string[] = [], filling = '', fillAll = 0, asked = false; const bookBox = h('section', { class: 'kr-book' });
+  const loadBook = async () => { const r = await api.raw<Book>('GET', '/v1/karaoke/book').catch(() => null); if (gone || !r) return; tracks = book(SONGS, r.lists, r.added); need = r.need; at = r.at ?? 0; drawBook();
+    set(mineBox, ...(r.mine ?? []).map(([t, s, st]) => h('li', {}, h('span', {}, h('b', {}, raw(t)), h('small', {}, raw(s))), h('small', {}, STATE[st] ?? ''))));
+    if (r.stale && !looked) { looked = true; void api.raw<{ ok: number }>('POST', '/v1/karaoke/refresh', {}).then((x) => { if (x.ok && !gone) void loadBook(); }, () => {}); } // 서버의 새벽 작업이 없어도 하루에 한 번은 새 곡을 찾는다
+  };
+  function fillNext() { filling = need.shift() ?? ''; clearTimeout(slow); if (!filling || cur() || !isHost()) { stopFill(); paint(); return; } player.list(filling, tr('노래방 회사 공식 재생목록')); slow = window.setTimeout(fillNext, 15000); stage.classList.remove('is-idle'); player.el.hidden = false; drawFill(); }
   let slow = 0; const stopFill = () => { clearTimeout(slow); if (filling) { filling = ''; player.clear(); } drawFill(); };
   const fillBox = h('p', { class: 'kr-fill', role: 'status', hidden: true }), drawFill = () => { fillBox.hidden = !filling; if (filling) set(fillBox, raw(tr('노래 목록을 새로 받고 있어요 ({0}/{1})').replace('{0}', String(fillAll - need.length)).replace('{1}', String(fillAll)))); };
   async function grew(ids: string[]) {
@@ -136,13 +160,21 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
     for (let i = 0; i < ids.length && filling === id && !gone; i += 20) if (!await api.raw('POST', '/v1/karaoke/book', { list: id, ids: ids.slice(i, i + 20), last: i + 20 >= ids.length }).then(() => true, () => false)) break;
     if (gone) return; const left = need; await loadBook(); if (filling !== id) return; need = left; fillNext();
   }
-  const row = (t: Track) => h('li', {}, h('span', {}, h('b', {}, raw(t.title)), h('small', {}, raw([t.singer, t.ky ? `KY ${t.ky}` : '', t.how].filter(Boolean).join(' · ')))), t.id ? action('예약', async () => add(t.id, `${t.title} - ${t.singer}`), 'btn--sm') : action('찾기', async () => { input.value = `${t.title} ${t.singer}`; label(); await find(); }, 'btn--sm btn--line'));
+  const row = (t: Track) => h('li', {}, h('span', {}, h('b', {}, raw(t.title)), h('small', {}, raw([t.singer, `${tr(COS[t.co]!)}${t.ky ? ` ${t.ky}` : ''}`, t.how].filter(Boolean).join(' · ')))), mrOf(t) ? h('a', { class: 'btn btn--sm btn--line', href: `#/sing?k=mr&id=${mrOf(t)!.id}` }, '악보') : null, t.id ? action('예약', async () => add(t.id, `${t.title} - ${t.singer}`), 'btn--sm') : action('찾기', async () => { // 막힌 회사의 곡은 다른 회사에서 먼저 찾아본다
+    input.value = t.title.replace(/\s*\(.*$/, ''); co = 'all'; singer = ''; shown = 30; label(); drawBook(); if (findTracks(ofCo(tracks, co), input.value).some((x) => x.id)) { findBox.scrollIntoView({ block: 'start' }); return; } input.value = `${t.title} ${t.singer}`; await find(); }, 'btn--sm btn--line'));
+  /** 악보 화면으로도 부를 수 있는 곡 */
+  const mrOf = (t: Track) => MR_SONGS.find((s) => t.title.replace(/[\s,!'’]/g, '').toLowerCase() === s.title.replace(/[\s,!'’]/g, '').toLowerCase());
+  const pick = (name: string, on: boolean, go: () => void) => h('button', { type: 'button', class: 'kr-fair', 'aria-pressed': String(on), onclick: () => { go(); shown = 30; drawBook(); } }, name);
   function drawBook() {
-    const q = ytId(input.value) ? '' : input.value.trim(), group = singer ? singers(tracks).find((g) => g.name === singer)?.tracks ?? [] : [], list = q ? findTracks(tracks, q) : singer ? group : tab < KINDS.length ? tracks.filter((t) => t.kind === tab) : [], who = !q && !singer && tab === KINDS.length ? singers(tracks) : [];
+    const pool = ofCo(tracks, co), kinds = [0, 1, 2, 3].filter((k) => pool.some((t) => t.kind === k)); if (tab < KINDS.length && kinds.length && !kinds.includes(tab)) tab = kinds[0]!;
+    const q = ytId(input.value) ? '' : input.value.trim(), group = singer ? singers(pool).find((g) => g.name === singer)?.tracks ?? [] : [], list = q ? findTracks(pool, q) : singer ? group : tab < KINDS.length ? pool.filter((t) => t.kind === tab) : [], who = !q && !singer && tab === KINDS.length ? singers(pool) : [];
     list.sort((a, b) => Number(!a.id) - Number(!b.id)); const n = list.length || who.length;
-    set(bookBox, q ? h('h2', {}, raw(tr('노래 목록에서 {0}곡').replace('{0}', String(list.length)))) : singer ? h('div', { class: 'kr-head' }, h('h2', {}, raw(singer)), h('button', { type: 'button', class: 'kr-fair', onclick: () => { singer = ''; shown = 30; drawBook(); } }, '가수 목록')) : h('div', { class: 'kr-tabs', role: 'group', 'aria-label': '노래 갈래' }, ...[...KINDS, '가수'].map((k, i) => h('button', { type: 'button', class: 'kr-fair', 'aria-pressed': String(tab === i), onclick: () => { tab = i; shown = 30; drawBook(); } }, k))),
+    set(bookBox, h('div', { class: 'kr-tabs kr-cos', role: 'group', 'aria-label': '노래방 회사' }, ...['all', ...Object.keys(COS)].filter((c) => c === 'all' || c === co || c === 'ky' || tracks.some((t) => t.co === c)).map((c) => pick(c === 'all' ? '전체' : COS[c]!, co === c, () => { co = c; singer = ''; }))),
+      co === SHUT ? h('p', { class: 'kr-note' }, '태진은 유튜브 영상을 다른 앱에서 틀지 못하게 막아 두었어요. 찾기를 누르면 같은 노래를 금영·아싸·은성에서 찾아 드려요.') : null, q ? h('h2', {}, raw(tr('노래 목록에서 {0}곡').replace('{0}', String(list.length)))) : singer ? h('div', { class: 'kr-head' }, h('h2', {}, raw(singer)), h('button', { type: 'button', class: 'kr-fair', onclick: () => { singer = ''; shown = 30; drawBook(); } }, '가수 목록')) : h('div', { class: 'kr-tabs', role: 'group', 'aria-label': '노래 갈래' }, ...[...kinds, KINDS.length].map((i) => pick(KINDS[i] ?? '가수', tab === i, () => { tab = i; }))),
       who.length ? h('ul', { class: 'kr-who' }, ...who.slice(0, shown).map((g) => h('li', {}, h('button', { type: 'button', onclick: () => { singer = g.name; shown = 30; drawBook(); bookBox.scrollIntoView({ block: 'nearest' }); } }, h('b', {}, raw(g.name)), h('small', {}, raw(tr('{0}곡').replace('{0}', String(g.tracks.length)))))))) : h('ul', {}, ...list.slice(0, shown).map(row)),
-      n > shown ? action('더 보기', async () => { shown += 30; drawBook(); }, 'btn--line') : null);
+      !room() && isHost() ? h('div', { class: 'kr-dare' }, action('아무 노래나 연속 도전', dare, 'btn--line'), h('small', {}, raw(tr('80점을 넘으면 다음 노래가 이어져요. 내 기록 {0}곡').replace('{0}', String(chainBest()))))) : null,
+      n > shown ? action('더 보기', async () => { shown += 30; drawBook(); }, 'btn--line') : null,
+      at ? h('p', { class: 'muted kr-src' }, raw(tr('{0}에 새 곡을 찾아봤어요. 출처: 금영·아싸·은성·태진 노래방 공식 유튜브 채널').replace('{0}', new Date(at * 1000).toLocaleDateString()))) : null);
   }
 
   function draw(c: MatrixClient): HTMLElement[] {
@@ -168,7 +200,7 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
     return [root];
   }
   drawFind(); drawBook();
-  root.append(h('div', { class: 'kr-main' }, stage, result, fillBox, why, nowBox, singBox, listBox, pastBox), h('div', { class: 'kr-side' }, findBox, bookBox, withBox, h('a', { class: 'kr-game', href: '#/sing?k=score' }, h('b', {}, '노래 점수 놀이'), h('small', {}, '반주 없이 내 음 높이만 재 봐요')),
+  root.append(modeBar(false), h('div', { class: 'kr-main' }, stage, result, fillBox, why, nowBox, singBox, listBox, pastBox), h('div', { class: 'kr-side' }, findBox, bookBox, withBox, h('a', { class: 'kr-game', href: '#/sing?k=score' }, h('b', {}, '노래 점수 놀이'), h('small', {}, '반주 없이 내 음 높이만 재 봐요')),
     h('p', { class: 'muted kr-law' }, '반주는 유튜브 공식 플레이어로 나와요. 보는 것으로 포인트를 주지 않아요. ', h('a', { href: 'https://www.youtube.com/t/terms', target: '_blank', rel: 'noopener' }, '유튜브 이용약관'), ' ', h('a', { href: 'https://policies.google.com/privacy', target: '_blank', rel: 'noopener' }, 'Google 개인정보처리방침'))));
   const page = talkPage('노래방', draw); void loadBook().then(() => { if (!gone && c0) paint(); });
   return { ...page, dispose: () => { gone = true; gate.cancel(); offMic(); clearTimeout(rest); clearTimeout(slow); player.dispose(); page.dispose?.(); } };
