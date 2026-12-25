@@ -564,7 +564,7 @@ html.kd .wr .rich-ed[class*="tr-paper--"] { padding: var(--s4); border-radius: v
 .al-row > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--ink); text-decoration: none; }
 .al-face { flex: none; width: 40px; height: 40px; } .al-face > * { width: 40px; height: 40px; } .al-main { flex: 1; min-width: 0; display: grid; gap: 2px; } .al-top { display: flex; align-items: center; gap: 6px; min-width: 0; } .al-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .al-top small { margin-left: auto; flex: none; }
 .al-text { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.al-tabs { margin-bottom: 12px; } .al-empty { padding: 40px 16px; text-align: center; color: var(--ink-2); } .al-empty b { display: block; margin-bottom: 4px; color: var(--ink); }
+.al-tabs { margin-bottom: 12px; }
 .al-row small { color: var(--ink-3); } .al-row.is-new { border-color: var(--ink); } .al-row.is-new b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--danger, var(--ink)); vertical-align: middle; }
 .al-kind { padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--ink); font-size: .8125rem; font-weight: 600; }
 .al-row .icon-btn { min-width: 44px; min-height: 44px; } .al-ad:empty, .al-ad:has(> .k-ad:empty) { display: none; }
@@ -588,6 +588,11 @@ html.kd :is(.btn, button):disabled, html.kd [aria-disabled='true'] { cursor: not
 html.kd [aria-busy='true'] { cursor: progress; }
 html.kd :is(.inp, select, textarea)[aria-invalid='true'] { border-color: var(--hot); outline-color: var(--hot); }
 html.kd .empty, html.kd .muted.empty { padding: 24px 16px; text-align: center; color: var(--ink-3); }
+/* 빈 화면(ui/blank.ts): 그림은 글자색을 따라가 어두운 테마에서도 보인다 */
+html.kd .blank { display: grid; justify-items: center; gap: var(--s2); padding: var(--s8) var(--s4); }
+.blank__i { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--s1); border-radius: 50%; background: var(--lime-wash); color: var(--ink); } .blank__i svg { width: 28px; height: 28px; }
+html.kd .blank p { margin: 0; max-width: 30ch; color: var(--ink-2); word-break: keep-all; text-wrap: balance; } html.kd .blank .blank__t { color: var(--ink); font-size: 1.0625rem; font-weight: 600; }
+.blank__a { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s2); } .blank-li { list-style: none; }
 @media (prefers-reduced-motion: reduce) { html.kd [aria-busy='true'] { animation: none; } }
 /* ── 단추 배치 ──
    나란히 놓인 단추는 모두 이 규칙을 따른다. 두 개씩 한 줄, 글자가 길면 혼자 한 줄, 세 개일 때 연두 단추가 있으면 그것이 위 한 줄. 높이는 큰 단추 48px, 작은 단추 44px. 묶음은 dom.ts의 acts(), 옛 화면은 아래에 적은 이름 */

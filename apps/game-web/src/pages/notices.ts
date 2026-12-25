@@ -1,4 +1,6 @@
 /** 까까바톡 소식: 총괄 관리자가 올린 업데이트, 공지, 광고(talk/desk.ts)를 채널처럼 모아 보여 준다. 판매자에게만 알리는 글은 판매자센터에서 보인다 */
+import { blank } from '../ui/blank.ts';
+import { icBell } from '../ui/icons.ts';
 import '../guard.css';
 import './notices.css';
 import { h, locale, raw, set, toast } from '../ui/dom.ts';
@@ -27,12 +29,12 @@ export function noticesPage() {
   const save = (c: MatrixClient, v: object) => c.setAccount(NEWS, { ...readNews(c.account.get(NEWS)), ...v });
   const draw = (c: MatrixClient) => {
     const all = myNews(c), mark = readNews(c.account.get(NEWS)), now = JSON.stringify([ok, kind, mark.mute, all.map((n) => n.id)]); if (now === sig) return; sig = now;
-    if (!ok) { set(box, h('p', { class: 'empty', role: 'alert' }, '소식을 불러오지 못했어요.'), actBtn('다시 시도', '', async () => { ok = await loadNews(true); draw(c); })); return; }
+    if (!ok) { set(box, blank(icBell, '소식을 불러오지 못했어요.', '', actBtn('다시 시도', '', async () => { ok = await loadNews(true); draw(c); }))); return; }
     const kinds = (Object.keys(KIND) as Notice['kind'][]).filter((k) => all.some((n) => n.kind === k)); if (kind && !kinds.includes(kind)) kind = '';
     const pick = (k: typeof kind, name: string) => h('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => { kind = k; draw(c); } }, name), l = all.filter((n) => !kind || n.kind === kind);
     set(box, h('div', { class: 'nw-top' }, h('p', {}, '새 기능과 회사 공지를 알려 드려요.'), actBtn(mark.mute ? '소식 알림 켜기' : '소식 알림 끄기', 'btn--ghost btn--sm', async () => { await save(c, { mute: !mark.mute }); toast(mark.mute ? '소식 알림을 켰어요.' : '소식 알림을 껐어요. 소식은 여기에서 계속 볼 수 있어요.'); })),
       kinds.length > 1 ? h('div', { class: 'pc-pills', role: 'group', 'aria-label': '소식 종류' }, pick('', '전체'), ...kinds.map((k) => pick(k, KIND[k]))) : null,
-      ...(l.length ? l.map((n) => newsCard(c, n, async () => { await c.setAccount(CONSENT, { ...c.account.get(CONSENT), ads: 0, night: 0 }); toast('광고 받기를 껐어요. 설정에서 다시 켤 수 있어요.'); })) : [h('p', { class: 'empty' }, '아직 소식이 없어요.')]));
+      ...(l.length ? l.map((n) => newsCard(c, n, async () => { await c.setAccount(CONSENT, { ...c.account.get(CONSENT), ads: 0, night: 0 }); toast('광고 받기를 껐어요. 설정에서 다시 켤 수 있어요.'); })) : [blank(icBell, '아직 소식이 없어요.')]));
     if (all[0] && all[0].id > (mark.seen ?? 0)) void save(c, { seen: all[0].id }).catch(() => {}); // 못 적으면 다음에 다시 읽음으로 적는다
   };
   return talkPage('소식', (c) => { if (!asked) { asked = true; void loadNews(true).then((y) => { ok = y; sig = ''; draw(c); }); } else if (sig) draw(c); return [box]; });

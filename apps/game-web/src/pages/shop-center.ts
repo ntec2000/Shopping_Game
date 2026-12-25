@@ -1,4 +1,6 @@
 /** 판매자센터: 사장님이 할 일, 상품, 주문, 단골, 매출, 가게 설정을 한곳에서 본다. 셈은 talk/app/shop-center.ts */
+import { blank, clearBtn } from '../ui/blank.ts';
+import { icBag, icSearch } from '../ui/icons.ts';
 import { insight } from './insight.ts';
 import { nameKey } from '../stats/seen.ts';
 import '../club.css';
@@ -82,7 +84,7 @@ export function shopCenterPage() {
         isTrip(g.kind) || g.kind === 'service' ? null : h('small', { 'data-low': g.left >= 0 && g.left <= 3 ? '1' : undefined, class: 'sc-left' }, g.left < 0 ? '재고 무제한' : g.left ? `재고 ${g.left}개` : '재고가 없어요'), g.gift ? h('small', {}, h('span', {}, '선물'), raw(' · '), h('span', {}, GIFTS[g.gift]), g.say ? raw(` · “${g.say}”`) : null) : null,
         h('div', { class: 'pc-pills', role: 'group', 'aria-label': '판매 상태' }, ...Object.entries(SALE).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(g.st === k), onclick: (e: Event) => { const b = e.currentTarget as HTMLButtonElement; if (g.st === k) return; b.disabled = true; void put(c, v.id, (l) => l.map((x) => x.name === g.name ? { ...x, st: k as Goods['st'] } : x)).catch(() => { b.disabled = false; toast('바꾸지 못했어요. 다시 눌러 주세요.', 'err'); }); } }, t))),
         h('div', { class: 'sh-top' }, action('고치기', async () => goodsForm(c, v.id, B ?? await biz(), now(c, v.id).shop.goods.find((x) => x.name === g.name) ?? g)), v.shop.sid && canSlot(g) ? action('받을 자리', async () => slotForm(v.shop.sid!, g)) : null, action('지우기', async () => confirmAction('이 상품을 지울까요? 받은 주문은 그대로 있어요.', async () => { await put(c, v.id, (l) => l.filter((x) => x.name !== g.name)); toast('상품을 지웠어요.'); }))))))
-        : h('p', { class: 'empty' }, all.length ? '조건에 맞는 상품이 없어요.' : '아직 상품이 없어요. 첫 상품을 올려 보세요.'));
+        : all.length ? blank(icSearch, '조건에 맞는 상품이 없어요.', '', clearBtn(() => { find.value = kind = sale = ''; draw(true); })) : blank(icBag, '아직 상품이 없어요. 첫 상품을 올려 보세요.'));
   };
   const goods = (c: MatrixClient, v: View) => { drawGoods(); return [action('상품·서비스 등록', async () => { if (now(c, v.id).shop.goods.length >= MAX_GOODS) throw new KitError('limit', `상품은 ${MAX_GOODS}개까지 올릴 수 있어요.`); goodsForm(c, v.id, B ?? await biz()); }, ''), find, pills('판매 유형', [['', '전체'], ...Object.entries(KINDS)], kind, (k) => { kind = k; }), pills('판매 상태', [['', '전체'], ...Object.entries(SALE)], sale, (k) => { sale = k; }), goodsBox]; };
   const cardOf = (c: MatrixClient, o: Order) => h('div', { class: 'sc-order' }, h('small', { class: 'muted' }, raw(whenText(o.at))), orderBox(c, o.r, o.id, o.who), link('대화 열기', roomHref(o.r.id)));
