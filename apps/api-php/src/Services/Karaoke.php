@@ -60,9 +60,9 @@ final class Karaoke
     {
         $lists = $need = []; $at = 0; $stale = false;
         foreach (self::LISTS as $id => [$co, $kind]) {
-            $r = $this->read("sing.l.$id"); if (($r['until'] ?? 0) <= time()) $r = ['next' => 0, 'look' => $r['look'] ?? 0];
+            $r = $this->read("sing.l.$id"); if (($r['until'] ?? 0) <= time()) $r = ['next' => 0, 'look' => $r['look'] ?? 0, 'hold' => $r['hold'] ?? 0];
             if (($r['fresh'] ?? 0) <= time() && !in_array($co, self::BLOCKED, true)) $need[] = $id;
-            if (($r['look'] ?? 0) <= time()) $stale = true;
+            if (max($r['look'] ?? 0, $r['hold'] ?? 0) <= time()) $stale = true;
             $items = []; foreach ($r['items'] ?? [] as $v => $t) if ($t !== '') $items[] = [(string) $v, $t];
             if ($items) { $lists[] = ['co' => $co, 'kind' => $kind, 'items' => $items]; $at = max($at, (int) ($r['at'] ?? 0)); }
         }
@@ -86,7 +86,7 @@ final class Karaoke
             // 다시 모으는 중이면(한 시간 안) 이어서, 아니면 새로
             $new = ($r['wip'] ?? 0) > time() - 3600 ? ($r['next'] ?? []) : [];
             $new = array_slice($new + $got, 0, self::MAX, true);
-            if ($last && self::enough($new, [])) return ['until' => time() + 4 * self::KEEP, 'fresh' => time() + self::KEEP, 'look' => $r['look'] ?? 0, 'full' => time() + self::KEEP, 'at' => time(), 'items' => $new];
+            if ($last && count(array_filter($new, fn ($t) => $t !== '')) >= 20) return ['until' => time() + 4 * self::KEEP, 'fresh' => time() + self::KEEP, 'look' => $r['look'] ?? 0, 'hold' => $r['hold'] ?? 0, 'full' => time() + self::KEEP, 'at' => time(), 'items' => $new];
             return ['wip' => time(), 'next' => $new, 'fresh' => 0, 'until' => $r['until'] ?? time() + self::KEEP] + $r;
         });
         return ['ok' => true];
@@ -107,9 +107,9 @@ final class Karaoke
             $row = "sing.l.$id"; $go = false; $all = false; $old = [];
             // 여러 요청이 함께 와도 한 목록은 한 번만: 먼저 한 시간을 맡아 둔다
             $this->change($row, function (array $r) use (&$go, &$all, &$old, $full) {
-                $all = $full && ($r['full'] ?? 0) <= time(); $go = $all || ($r['look'] ?? 0) <= time();
+                $all = $full && ($r['full'] ?? 0) <= time(); $go = ($all || ($r['look'] ?? 0) <= time()) && ($r['hold'] ?? 0) <= time();
                 $old = ($r['until'] ?? 0) > time() ? ($r['items'] ?? []) : [];
-                return $go ? ['look' => time() + 3600] + $r : $r;
+                return $go ? ['hold' => time() + 3600] + $r : $r;
             });
             if (!$go) continue;
             $whole = $all && $this->key !== '' ? $this->playlist($id) : null; $ids = $whole ?? $this->feed($id);
@@ -123,7 +123,7 @@ final class Karaoke
             $new = $all ? $got : array_slice($got + $old, 0, self::MAX, true);
             if ($lost > max(2, count($ask) / 5) || ($all && !self::enough($new, $old))) { $out['failed']++; continue; }
             $this->change($row, function (array $r) use ($new, $all, $whole) {
-                $r = ['items' => $new, 'look' => time() + self::NEWS, 'at' => time()] + $r;
+                $r = ['items' => $new, 'look' => time() + self::NEWS, 'hold' => 0, 'at' => time()] + $r;
                 if ($all) $r = ['until' => time() + 4 * self::KEEP, 'full' => time() + self::KEEP] + ($whole === null ? [] : ['fresh' => time() + self::KEEP]) + $r;
                 if (($r['until'] ?? 0) <= time()) $r['until'] = time() + 4 * self::KEEP; return $r;
             });
@@ -143,10 +143,10 @@ final class Karaoke
         }
     }
 
-    /** 새 목록으로 바꿔도 되는지: 20곡이 넘고, 있던 곡의 절반은 넘어야 한다 */
+    /** 새 목록으로 바꿔도 되는지: 비어 있지 않고, 있던 곡의 절반은 넘어야 한다 */
     private static function enough(array $new, array $old): bool
     {
-        $n = fn (array $a) => count(array_filter($a, fn ($t) => $t !== '')); return $n($new) >= min(20, max(10, $n($old))) && $n($new) * 2 >= $n($old);
+        $n = fn (array $a) => count(array_filter($a, fn ($t) => $t !== '')); return $n($new) > 0 && $n($new) * 2 >= $n($old);
     }
 
     /** 유튜브가 누구에게나 공개하는 재생목록 소식(RSS)의 영상 번호. 답하지 않으면 null @return list<string>|null */
