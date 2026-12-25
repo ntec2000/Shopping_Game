@@ -274,6 +274,7 @@ final class App
                 $this->rateLimit($uid);
                 if(preg_match('#^/v1/shop-orders/(check|[0-9]+/used)/?$#D',$req->path))
                     $this->rateLimit('qr:'.substr(hash('sha256',$uid),0,33),10);
+                if (str_starts_with($req->path, '/v1/board/')) $this->rateLimit('bg:' . substr(hash('sha256', $uid), 0, 33), 12);
                 if (str_starts_with(rtrim($req->path, '/'), '/v1/activity')) {
                     $this->rateLimit('act:' . substr(hash('sha256', $uid), 0, 32), 20);
                 }
@@ -300,7 +301,7 @@ final class App
                 if (preg_match('#^/v1/mall/review/payments/([a-f0-9]{32})/refund-resolve$#D', $req->path, $pm) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')
                     && !$this->db->one('SELECT 1 x FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $req->header('idempotency-key')]))
                     $this->payments()->resolveRefund($uid, $pm[1], (array) (json_decode($req->rawBody, true) ?: [])); // 거래 밖에서 잠금·조회·저장을 끝내고, 주소는 그 결과만 돌려준다
-                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/gifts', '/v1/mall/gifts/receiving', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/gifts', '/v1/mall/gifts/receiving', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/board/start', '/v1/board/finish', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
                     || preg_match('#^/v1/(mall/)?(orders|gifts)/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
@@ -356,7 +357,7 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/mall/gifts'=>'giftshop','/v1/emoticons'=>'emoticon','/v1/referral/cash'=>'referralcash','/v1/mall/review/referrals/cash'=>'referralcash','/v1/mall/ads/reach'=>'adtarget','/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/board/'=>'boardplay','/v1/mall/gifts'=>'giftshop','/v1/emoticons'=>'emoticon','/v1/referral/cash'=>'referralcash','/v1/mall/review/referrals/cash'=>'referralcash','/v1/mall/ads/reach'=>'adtarget','/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
         '/v1/missions' => 'missions', '/v1/ranking/board' => 'boardrank', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
@@ -374,6 +375,13 @@ final class App
         return array_map(fn ($v) => (int) $v === 1, is_array($f) ? $f : []);
     }
 
+
+    /** 전략 보드는 서버가 기보를 확인할 때(boardplay)만 적립한다. 바로 달라고 하는 요청은 받지 않는다 */
+    private function notBoard(array $body): array
+    {
+        if ($this->cfg->get('features.boardplay') && in_array($body['game'] ?? null, BoardRules::GAMES, true)) throw ApiError::badRequest('BOARD_ONLY', '이 게임은 한 판을 끝내면 저절로 적립돼요');
+        return $body;
+    }
 
     private function guardFeature(string $path): void
     {
@@ -561,7 +569,8 @@ final class App
             ['GET','#^/v1/posts/([a-f0-9]{32})$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->read($id)],
             ['POST','#^/v1/posts/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->remove($u,$id)],
             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
-            ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
+            ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $this->notBoard($body()))],
+            ['POST', '#^/v1/board/(start|finish)$#D', fn ($u, $k, $a) => (new Services\BoardPlays($this->db, $this->cfg, $this->activity))->$a($u, $body())],
             ['POST', '#^/v1/activity/talk$#D', fn ($u) => $this->activity->talk($u, $body())],
             ['GET', '#^/v1/activity/events$#D', fn ($u) => $this->activity->events($u)],
             ['POST', '#^/v1/activity/event$#D', fn ($u) => $this->activity->event($u, $body())],

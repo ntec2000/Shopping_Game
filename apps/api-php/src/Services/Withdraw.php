@@ -16,7 +16,7 @@ final class Withdraw
 {
     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
     public const WIPE = [
-        'kg_rich_posts'=>'user_id', 'kg_shop_docs'=>'owner_id',
+        'kg_board_plays'=>'user_id', 'kg_rich_posts'=>'user_id', 'kg_shop_docs'=>'owner_id',
         'kg_member_notes'=>'user_id',
         'kg_deal_joins'=>'uid',
         'kg_people'=>'uid', 'kg_stat_prefs'=>'uid', 'kg_stat_rooms'=>'owner_id', 'kg_member_perks'=>'uid',
@@ -164,7 +164,7 @@ final class Withdraw
         $alias=Game::uuid();
         Stats::forget($this->db,$u); // 가게·광고·톡 아이디가 지워지기 전에
         AppSend::forget($this->db, $u, Game::uuid());
-        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?,?)',['qr:'.substr(hash('sha256',$u),0,33),'mt:'.substr(hash('sha256',$u),0,33),'mc:'.substr(hash('sha256',$u),0,33)]);
+        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?,?,?)',['bg:'.substr(hash('sha256',$u),0,33),'qr:'.substr(hash('sha256',$u),0,33),'mt:'.substr(hash('sha256',$u),0,33),'mc:'.substr(hash('sha256',$u),0,33)]);
         foreach($this->db->all('SELECT deal FROM kg_deal_joins WHERE uid=? ORDER BY deal',[$u]) as $join){
             $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
         }

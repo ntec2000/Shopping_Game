@@ -33,14 +33,14 @@ $reject=function(callable $fn, int $status=422) use ($check): void {
     catch (ApiError $e) { $check($e->status===$status,'잘못된 요청 상태'); }
 };
 $catalog=TodayPoints::catalog();
-$check(count($catalog)===58 && count(array_unique(array_column($catalog,'id')))===58,'58개 고유 아이디');
+$check(count($catalog)===63 && count(array_unique(array_column($catalog,'id')))===63,'63개 고유 아이디');
 $check($catalog===json_decode(file_get_contents(__DIR__.'/../../../docs/today-points-ids.json'),true),'약속된 이름·아이디 일치');
 foreach (TodayPoints::CASINO as $id) $check(!in_array('game:'.$id,array_column($catalog,'id'),true),'카지노 목록 제외');
 $check(TodayPoints::nextDay('2028-02-28')==='2028-02-29' && TodayPoints::nextDay('2026-12-31')==='2027-01-01','윤년·연도 경계');
 $base=['on'=>true,'hotCount'=>3,'hotMin'=>2,'hotMax'=>3,'items'=>array_map(fn($r)=>['id'=>$r['id'],'min'=>20,'max'=>40],$catalog)];
 $fake=(new ReflectionClass(Db::class))->newInstanceWithoutConstructor();
 $svc=new TodayPoints($fake,todayConfig());
-foreach ([['on'=>1],['hotCount'=>60],['hotCount'=>-1],['hotMin'=>0],['hotMax'=>1],['hotMax'=>1.5],['items'=>[]],['fixed'=>[]]] as $bad) $reject(fn()=>$svc->save(array_replace($base,$bad)));
+foreach ([['on'=>1],['hotCount'=>99],['hotCount'=>-1],['hotMin'=>0],['hotMax'=>1],['hotMax'=>1.5],['items'=>[]],['fixed'=>[]]] as $bad) $reject(fn()=>$svc->save(array_replace($base,$bad)));
 foreach ([['min'=>41],['max'=>1001],['max'=>334],['min'=>-1],['min'=>'20'],['name'=>'변조'],['id'=>'game:slot'],['id'=>[]]] as $bad) {
     $b=$base; $b['items'][0]=array_replace($b['items'][0],$bad); $reject(fn()=>$svc->save($b));
 }
@@ -57,8 +57,8 @@ try {
     foreach (['kg_today_points_fixed','kg_today_points','kg_today_points_days','kg_today_points_rules'] as $table) $db->run("DELETE FROM $table");
     $db->run('UPDATE kg_today_points_settings SET enabled=0');
     $check(!$svc->enabled() && $svc->today()['rows']===[],'비활성은 표시하지 않음');
-    $check($svc->amount('talk')===30 && $svc->amount('game','slot')===0,'비활성 기본액과 카지노 0');
-    $check($svc->amount('game','holdem')===30 && (new TodayPoints($db, todayConfig(['features'=>['todaygames'=>1]])))->amount('game','holdem')===0,'홀덤 0P는 오늘의 게임 스위치를 켰을 때만');
+    $check($svc->amount('talk')===63 && $svc->amount('game','slot')===0,'비활성 기본액과 카지노 0');
+    $check($svc->amount('game','holdem')===63 && (new TodayPoints($db, todayConfig(['features'=>['todaygames'=>1]])))->amount('game','holdem')===0,'홀덤 0P는 오늘의 게임 스위치를 켰을 때만');
     $day=Db::kstDay($db->nowMs()); $tomorrow=TodayPoints::nextDay($day);
     $yesterday=(new DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
     $db->run('INSERT INTO kg_today_points_days (day,generated) VALUES (?,1)',[$yesterday]);
@@ -80,14 +80,14 @@ try {
     }
     $check(count(array_unique($results))===1,'네 프로세스가 동일한 하루 값');
     $today=$svc->today(); $rows=array_column($today['rows'],null,'id');
-    $check(count($rows)===58 && (int)$db->one('SELECT COUNT(*) AS n FROM kg_today_points WHERE day=?',[$day])['n']===58,'58행 한 번만 확정');
+    $check(count($rows)===63 && (int)$db->one('SELECT COUNT(*) AS n FROM kg_today_points WHERE day=?',[$day])['n']===63,'63행 한 번만 확정');
     $check($rows['talk']['points']===123 && $rows['game:race3d']['points']===321,'고정값 우선');
     $check(count(array_filter($rows,fn($r)=>$r['hot']))===3,'고정 hot을 포함한 hotCount');
     $check(!$rows['post']['hot'] && !$rows['comment']['hot'] && !$rows['news']['hot'],'전날 높은 항목 제외');
-    foreach($rows as $id=>$row) if(!in_array($id,['talk','game:race3d','game'],true)) $check($row['hot'] ? in_array($row['points'],[60,90],true) : $row['points']===30,'오늘은 이전 범위와 배수');
+    foreach($rows as $id=>$row) if(!in_array($id,['talk','game:race3d','game'],true)) $check($row['hot'] ? in_array($row['points'],[60,90],true) : $row['points']===63,'오늘은 이전 범위와 배수');
     $check($today['resetAt']===(new DateTimeImmutable($tomorrow,new DateTimeZone('Asia/Seoul')))->getTimestamp()*1000,'한국 자정 밀리초');
     $reject(fn()=>$svc->fix(['day'=>$day,'rows'=>[]]),409);
-    $check($svc->amount('game')===45 && $svc->amount('game','unknown')===45,'게임 누락·미등록 일반 활동값');
+    $check($svc->amount('game')===63 && $svc->amount('game','unknown')===63,'게임 누락·미등록 일반 활동값');
     foreach(TodayPoints::CASINO as $game) $check($svc->amount('game',$game)===0,'카지노 0P');
     $origin='https://today-test.invalid'; $auth=new GuestCookieAuth($db,bin2hex(random_bytes(24)),$origin);
     $app=new App($db,$auth,new KgCouponClient($db,3),false,$cfg);
@@ -128,7 +128,7 @@ try {
     $check($adminReq('GET','/v1/admin/today-points',[],['cookie'=>$cookie])[0]===401,'일반 회원 관리 거부');
     $check($adminReq('POST','/v1/admin/today-points',$base,['x-kg-admin'=>''])[0]===403,'관리 쓰기 헤더');
     $check($adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>''])[0]===422,'관리 멱등키 필수');
-    $check(count($adminReq('GET','/v1/admin/today-points')[1]['items'])===58,'관리자 전체 이름 목록');
+    $check(count($adminReq('GET','/v1/admin/today-points')[1]['items'])===63,'관리자 전체 이름 목록');
     $k=bin2hex(random_bytes(12)); $saved=$adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>$k]);
     $check($saved[0]===200 && $adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>$k])===$saved,'설정 멱등 저장');
     $off=array_replace($base,['on'=>false]);
@@ -138,7 +138,7 @@ try {
     $check(!$db->one('SELECT 1 FROM kg_today_points WHERE day>?',[$day]),'내일 난수 미생성');
     $check((bool)$db->one("SELECT 1 FROM kg_admin_audit WHERE action='todaypoints.save'"),'감사 기록');
     $svc->save($off);
-    $check(!$app->handle(new Request('GET','/v1/features',[],''))[1]['todaypoints'] && $svc->amount('talk')===30,'끄기 즉시 기본액 복구');
+    $check(!$app->handle(new Request('GET','/v1/features',[],''))[1]['todaypoints'] && $svc->amount('talk')===63,'끄기 즉시 기본액 복구');
     $svc->save($base); $check($svc->today()===$today,'재활성화해도 오늘 값 불변');
     // DB 시계를 다음 한국 날짜로 이동해 저장한 설정의 발효를 확인한다.
     $clock=$db->pdo->prepare('SET timestamp=?');

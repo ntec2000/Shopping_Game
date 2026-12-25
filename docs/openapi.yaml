@@ -686,6 +686,37 @@ paths:
         '403': { description: 관리자 쓰기 헤더 필요 }
         '409': { description: 이미 확정한 날짜 또는 멱등키 충돌 }
         '422': { description: 지난 날짜·잘못된 입력 }
+  /v1/board/start:
+    post:
+      summary: 전략 보드게임 한 판 시작
+      description: 기능 boardplay(기본 꺼짐). 서버가 씨앗을 정한다. 회원마다 게임 하나에 한 판이며 새로 시작하면 앞 판은 없어진다. 1분에 12번까지.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [game], properties: { game: { type: string, enum: [bgland, bgmarket, bgwar, bgshadow, bgisle] } } }
+      responses:
+        '200': { description: '판 번호와 씨앗 {id, seed}' }
+        '400': { description: 없는 게임 }
+        '401': { description: 로그인 필요 }
+        '403': { description: 기능이 꺼짐 }
+  /v1/board/finish:
+    post:
+      summary: 전략 보드게임 한 판 끝
+      description: 서버가 기보를 처음부터 다시 두어 끝까지 둔 판인지 확인한다. 맞으면 게임 활동 포인트 규칙대로 준다. 이기고 진 것으로 값이 바뀌지 않고, 10초 안에 끝난 판은 0이다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [id, moves], properties: { id: { type: string, pattern: '^[a-f0-9]{32}$' }, moves: { type: array, maxItems: 800, items: { type: array, items: { type: integer } } } } }
+      responses:
+        '200': { description: '{credited, balance}' }
+        '400': { description: 규칙에 맞지 않거나 끝나지 않은 판 }
+        '404': { description: 이미 끝났거나 남의 판 }
   /v1/activity:
     get:
       summary: 오늘의 활동 포인트 상태
