@@ -106,7 +106,7 @@ final class App
         $this->fun = new Fun($db, $cfg, $ledger);
         $this->fun->storeIds = fn () => array_column($this->mini->stores()['stores'], 'id');
         $this->quizBank = new QuizBank($db, $cfg, $ledger);
-        $this->badges = new Badges($db);
+        $this->badges = new Badges($db, $cfg);
         $this->quizBank->metaPath = "$data/quiz-sample.json";
         $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz-sample.json");
         $this->adPoints = new AdPoints($db, $cfg);
@@ -359,7 +359,7 @@ final class App
     private const FEATURE_PATHS = ['/v1/mall/gifts'=>'giftshop','/v1/emoticons'=>'emoticon','/v1/referral/cash'=>'referralcash','/v1/mall/review/referrals/cash'=>'referralcash','/v1/mall/ads/reach'=>'adtarget','/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
-        '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
+        '/v1/missions' => 'missions', '/v1/ranking/board' => 'boardrank', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
         '/v1/popup' => 'popupAds', '/v1/prizes' => 'prizes', '/v1/me/prizes' => 'prizes',
         '/v1/favorites' => 'favorites', '/v1/timesales' => 'timesale', '/v1/season' => 'season', '/v1/level' => 'levels', '/v1/reviews' => 'reviews',
         '/v1/perks/code' => 'codes', '/v1/perks/poll' => 'poll', '/v1/perks' => 'perks'];
@@ -650,6 +650,7 @@ final class App
             ['GET', '#^/v1/missions$#', fn ($u) => $this->extras->missions($u)],
             ['POST', '#^/v1/missions/claim$#', fn ($u) => $this->extras->claimMissions($u)],
             ['GET', '#^/v1/ranking$#', fn ($u) => $this->extras->ranking($u, (string) ($req->query['period'] ?? 'week'))],
+            ['GET', '#^/v1/ranking/board$#D', fn ($u) => (new Services\BoardRank($this->db, $this->cfg))->ranking($u, (string) ($req->query['period'] ?? 'week'))],
             ['GET', '#^/v1/perks/steps$#', fn ($u) => $this->perks->steps($u)],
             ['POST', '#^/v1/perks/steps/([a-z]{2,12})/(\d{1,2})$#', fn ($u, $k, $a, $b2) => $this->perks->claimStep($u, (string) $a, (int) $b2)],
             ['GET', '#^/v1/perks/poll$#', fn ($u) => $this->perks->poll($u)],

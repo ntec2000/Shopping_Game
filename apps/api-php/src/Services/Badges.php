@@ -73,6 +73,6 @@ final class Badges
             // 가장 길게 이어진 출석: 날짜에서 순번을 빼면 이어진 날끼리 같은 값이 된다
             'streak' => $n("SELECT COALESCE(MAX(c), 0) n FROM (SELECT COUNT(*) c FROM (SELECT DATE_SUB(period_key, INTERVAL ROW_NUMBER() OVER (ORDER BY period_key) DAY) g FROM kg_mission_claims WHERE user_id = ? AND mission_id = 'attendance') a GROUP BY g) b"),
             'miniGames' => $n("SELECT COUNT(*) n FROM kg_minigame_sessions WHERE user_id = ? AND status = 'DONE'"),
-        ]];
+        ] + ($this->cfg !== null && (int) $this->cfg->get('features.boardrank') === 1 ? (new BoardRank($this->db, $this->cfg))->counts($u) : [])];
     }
 }

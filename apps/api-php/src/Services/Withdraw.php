@@ -205,6 +205,7 @@ final class Withdraw
         $this->db->run('UPDATE kg_live_rounds SET winner_user_id = NULL WHERE winner_user_id = ?', [$u]);
         $this->db->run('UPDATE kg_emoticons SET from_user = NULL WHERE from_user = ?', [$u]);
         OpenPolls::wipe($this->db, $u); Surveys::wipe($this->db, $u);
+        $this->db->run("DELETE FROM kg_app_config WHERE config_key LIKE 'boardrank.%'"); // 순위표에 잠시 남은 회원 번호
         $this->db->run("DELETE FROM kg_sing_songs WHERE user_id = ? AND state = 'wait'", [$u]); $this->db->run('UPDATE kg_sing_songs SET user_id = NULL WHERE user_id = ?', [$u]);
         $this->db->run('UPDATE kg_gifts SET memo = NULL WHERE from_user = ?', [$u]);
         $this->db->run("UPDATE kg_envelopes SET memo = '' WHERE from_user = ?", [$u]);
