@@ -130,7 +130,7 @@ body { background: var(--bg); color: var(--ink); }
 .lx-heat span { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; font-size: .8125rem; font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--lime) calc(var(--k) * 100%), var(--surface-2)); }
 .lx-heat span[data-hi] { color: var(--on-lime); }
 .lx-search { display: flex; gap: 8px; margin-bottom: 10px; }
-.lx-search input { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 12px; font-size: .9375rem; }
+.lx-search input { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 12px; font-size: 1.0625rem; }
 .lx-opts { display: grid; gap: 8px; margin: 10px 0; }
 .lx-opts label { display: flex; gap: 8px; align-items: center; font-size: .9375rem; }
 .lx-fine { font-size: .8125rem; color: var(--ink-3); margin: 8px 0 0; }
@@ -554,7 +554,7 @@ label:has(> input[type='checkbox']) { min-height: 44px; }
 .lx-group > b { font-size: .8125rem; padding: 4px 0; border-radius: 10px; text-align: center; background: var(--surface-2); }
 .lx-group > b.lx-g0 { background: var(--lime); color: var(--on-lime); }
 .lx-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-.lx-filters select, .x-h select { min-height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 8px; font-size: .8125rem; max-width: 100%; }
+.lx-filters select, .x-h select { min-height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 8px; font-size: 1.0625rem; max-width: 100%; }
 .lx-count { font-weight: 600; margin: 12px 0 8px; }
 .lx-row > b small { display: block; font-weight: 600; color: var(--ink-3); font-size: .8125rem; }
 .lx-row .lx-balls { flex: 1; min-width: 0; }

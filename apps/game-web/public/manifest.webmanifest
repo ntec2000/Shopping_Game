@@ -14,7 +14,7 @@
   },
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#131316",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "./icon-192.png?v=2",
