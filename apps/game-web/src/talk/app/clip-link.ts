@@ -20,3 +20,13 @@ export function snsName(url: string): string {
 export const clipSrc = (src: string, talk: boolean) => talk && src.startsWith('/video_clips/') ? `/api/v1/videos/file/${encodeURIComponent(src.slice(13))}` : src;
 /** 타이머: 남은 초와 찬 정도. 끝나기 직전까지 0을 보이지 않는다 */
 export const ringOf = (posMs: number, durationMs: number) => ({ left: Math.max(0, Math.ceil((durationMs - posMs) / 1000)), k: durationMs > 0 ? Math.min(1, Math.max(0, posMs / durationMs)) : 0 });
+
+/** 유튜브 주소나 퍼가기 코드(iframe)에서 영상 번호 11자만 꺼낸다. 다른 사이트의 삽입 코드는 빈 값 */
+export function ytIdOf(text: string): string {
+  const t = text.trim(), src = /^<iframe\s[^>]*?\bsrc\s*=\s*["']?([^"'\s>]+)/i.exec(t)?.[1]?.replace(/&amp;/g, '&') ?? t; if (/\s/.test(src)) return '';
+  let u: URL; try { u = new URL(src.startsWith('//') ? `https:${src}` : src); } catch { return ''; }
+  const host = u.hostname.replace(/^(www|m|music)\./, ''), id = host === 'youtu.be' ? u.pathname.slice(1) : host === 'youtube.com' || host === 'youtube-nocookie.com' ? u.pathname === '/watch' ? u.searchParams.get('v') ?? '' : /^\/(?:embed|shorts|live|v)\/([^/]+)\/?$/.exec(u.pathname)?.[1] ?? '' : '';
+  return /^https?:$/.test(u.protocol) && !u.username && /^[\w-]{11}$/.test(id) && id !== 'videoseries' ? id : '';
+}
+/** 글쓰기 도구로 넣은 유튜브 영상(한 줄에 그 주소만)은 링크 금지 규칙에서 뺀다 */
+export const noVideoLines = (text: string) => text.replace(/^https:\/\/youtu\.be\/[\w-]{11}$/gm, '');

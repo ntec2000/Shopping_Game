@@ -1,3 +1,4 @@
+import { noVideoLines } from '../talk/app/clip-link.ts';
 import '../club.css';
 import { h, toast, raw, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
@@ -58,7 +59,7 @@ export function writer(title: string, fields: HTMLElement[], bar: HTMLElement, r
   const vv = window.visualViewport, box = h('div', { class: 'wr' }), fit = () => { if ((vv?.scale ?? 1) > 1.02) return; box.style.height = `${Math.round(vv?.height ?? innerHeight)}px`; };
   const draft = draftOf(`${title}:${(globalThis.location?.hash ?? "").split("?")[0]}`, box);
   const post = action(ok, async () => { await run(); draft.clear(); modal.close(); }, 'btn--primary btn--sm');
-  box.append(h('header', { class: 'wr__top' }, h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => modal.close() }, '취소'), h('h2', {}, title), post), h('div', { class: 'wr__body' }, ...fields.map(tidy)), bar);
+  box.append(h('header', { class: 'wr__top' }, h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => modal.close() }, '취소'), h('h2', {}, title), post), bar, h('div', { class: 'wr__body' }, ...fields.map(tidy)));
   const modal = openModal(box, { label: title, onClose: () => { vv?.removeEventListener('resize', fit); draft.stop(); } });
   fit(); vv?.addEventListener('resize', fit); draft.start();
 }
@@ -74,7 +75,7 @@ function draftOf(id: string, box: HTMLElement) {
       try {
         const d = JSON.parse(localStorage.getItem(key) ?? 'null') as { at?: number; v?: unknown } | null;
         if (d && Array.isArray(d.v) && Date.now() - Number(d.at) < WEEK) {
-          fields().forEach((el, i) => { const v = (d.v as unknown[])[i]; if (typeof v !== 'string' || !v) return; if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = v; else el.innerText = v; });
+          fields().forEach((el, i) => { const v = (d.v as unknown[])[i]; if (typeof v !== 'string' || !v || read(el).trim()) return; if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = v; else el.innerText = v; });
           toast('쓰던 글을 불러왔어요.');
         } else if (d) localStorage.removeItem(key);
       } catch { /* 못 읽으면 새로 쓴다 */ }
@@ -118,7 +119,7 @@ export function safeText(r: Room, me: string, text: string) {
   const check = spamCheck(r.msgs.filter((m) => m.sender === me).map((m) => ({ at: m.ts, text: m.body })), clean, Date.now());
   if (!check.ok) throw new KitError('wait', '잠시 뒤에 다시 올려 주세요.');
   const rule = stateOf(r, AUTOMOD);
-  const mod = autoMod({ minAccountDays: 0, minScore: -5, blockLinks: rule.blockLinks !== false, words: strings(rule.words, 50) }, clean, 0, activityScore(events(r), me), power(r, me));
+  const mod = autoMod({ minAccountDays: 0, minScore: -5, blockLinks: rule.blockLinks !== false, words: strings(rule.words, 50) }, noVideoLines(clean), 0, activityScore(events(r), me), power(r, me));
   if (mod.action !== 'ok') throw new KitError('invalid', '링크나 제한된 내용을 빼고 올려 주세요.');
   return clean;
 }

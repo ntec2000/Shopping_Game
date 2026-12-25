@@ -20,6 +20,7 @@ export const icCalendar = icon('M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4')
 /** 메뉴 줄 앞의 작은 아이콘. 줄 이름으로 찾아 모든 메뉴가 같은 그림을 쓴다 */
 const ICONS = new Map(([
   ['reply', '답장'],
+  ['pointer', '콕 찌르기'],
   ['message-circle', '작은 대화|새 단톡방|주제별 대화'],
   ['bookmark', '내 할 일·책갈피|책갈피한 메시지'],
   ['list-checks', '여러 개 고르기|목록 편집'],

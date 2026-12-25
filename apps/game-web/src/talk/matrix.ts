@@ -390,9 +390,9 @@ export class MatrixClient {
     const c = toContent(body, members, this.session.userId);
     return this.post(roomId, { ...(c['m.mentions'].user_ids.length ? c : { msgtype: 'm.text', body }), ...extra, ...(replyTo ? { 'm.relates_to': { ...(thread && { rel_type: 'm.thread', event_id: thread, is_falling_back: true }), 'm.in_reply_to': { event_id: replyTo } } } : {}) }, txn);
   }
-  edit(roomId: string, original: Msg, body: string, txn: string) {
+  edit(roomId: string, original: Msg, body: string, txn: string, extra: Record<string, unknown> = {}) {
     if (original.sender !== this.session.userId || original.deleted || original.poll || original.image || original.file) throw new MatrixError(0, 'BAD_EDIT', '수정할 수 없는 메시지예요.');
-    return this.post(roomId, { msgtype: 'm.text', body: `* ${body}`, 'm.new_content': { msgtype: 'm.text', body }, 'm.relates_to': { rel_type: 'm.replace', event_id: original.id } }, txn);
+    return this.post(roomId, { msgtype: 'm.text', body: `* ${body}`, 'm.new_content': { msgtype: 'm.text', body, ...extra }, 'm.relates_to': { rel_type: 'm.replace', event_id: original.id } }, txn);
   }
   private ensureWritable(roomId: string) {
     if (this.rooms.get(roomId)?.encrypted && !this.crypt) throw new MatrixError(0, 'ENCRYPTED', this.cryptFail || '암호화된 방이에요. 비밀 대화를 켜는 중이니 잠시 뒤에 보내 주세요.');

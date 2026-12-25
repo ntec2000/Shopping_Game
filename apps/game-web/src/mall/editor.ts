@@ -1,5 +1,5 @@
 /** 상세 페이지 블록 편집기. 워드프레스처럼 블록을 골라 쌓고 끌어 옮긴다 */
-import { richEditor } from '../ui/rich.ts';
+import { richEditor } from '../ui/rich-editor.ts';
 import { h, raw, set, toast } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';

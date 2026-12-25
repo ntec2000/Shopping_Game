@@ -16,30 +16,30 @@ const FACE: Record<string, LucideName> = { '': 'user-round', soft: 'sparkles', y
 const thumb = (draw: (g: CanvasRenderingContext2D) => void) => { const c = h('canvas', { width: 96, height: 96, 'aria-hidden': 'true' }); draw(c.getContext('2d')!); return c; };
 /** 이미 켜진 꾸미기를 바꾼다. 바꾸는 즉시 상대에게도 바뀐 모습이 간다 */
 export function openLook(fx: Fx, onClose: () => void) {
-  const view = fx.canvas, body = h('div', {}), note = h('p', { class: 'muted', role: 'status' }); view.className = 'vl-view'; view.setAttribute('role', 'img'); view.setAttribute('aria-label', tr('상대에게 보이는 내 모습'));
-  let tab: 'me' | 'bg' | 'fun' | 'avatar' = fx.look.who === 'me' ? 'me' : 'avatar', turn = 0;
+  const view = fx.canvas, body = h('div', {}), kinds = h('div', {}), note = h('p', { class: 'muted', role: 'status' }); view.className = 'vl-view'; view.setAttribute('role', 'img'); view.setAttribute('aria-label', tr('상대에게 보이는 내 모습'));
+  let tab: 'me' | 'bg' | 'fun' | 'avatar' = fx.look.who === 'me' ? 'me' : 'avatar', turn = 0, want = fx.look; // 방금 고른 모습. 얼굴 도구를 받는 동안 이어 눌러도 앞서 고른 것이 빠지지 않는다
   const put = async (part: Partial<VideoLook>) => {
-    const my = ++turn, next = { ...fx.look, ...part }; note.textContent = tr('바꾸고 있어요. 처음 쓸 때는 얼굴 도구를 받느라 조금 걸려요.');
-    try { await fx.set(next); if (my === turn) { saveVideoLook(fx.look); note.textContent = ''; } } catch (e) { if (my === turn) { note.textContent = ''; toast(message(e), 'err'); } }
+    const my = ++turn, next = want = { ...want, ...part }; draw(); note.textContent = tr('바꾸고 있어요. 처음 쓸 때는 얼굴 도구를 받느라 조금 걸려요.');
+    try { await fx.set(next); if (my === turn) { saveVideoLook(fx.look); note.textContent = ''; } } catch (e) { if (my === turn) { want = fx.look; note.textContent = ''; toast(message(e), 'err'); } }
     if (my === turn) draw();
   };
-  const pills = <K extends string>(label: string, all: Record<K, string>, now: K, pick: (k: K) => void, mark?: (k: K) => Node | null) => h('div', { class: 'vl-pick', role: 'group', 'aria-label': label }, ...(Object.entries(all) as [K, string][]).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(k === now), onclick: () => pick(k) }, mark?.(k) ?? null, h('span', {}, n))));
+  const pills = <K extends string>(label: string, all: Record<K, string>, now: K | readonly K[], pick: (k: K) => void, mark?: (k: K) => Node | null) => h('div', { class: 'vl-pick', role: 'group', 'aria-label': label }, ...(Object.entries(all) as [K, string][]).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(Array.isArray(now) ? k ? now.includes(k) : !now.length : k === now), onclick: () => pick(k) }, mark?.(k) ?? null, h('span', {}, n))));
   const draw = () => {
-    const l = fx.look; view.classList.toggle('is-flip', !l.text); // 글자가 뒤집혀 보이지 않게
+    const l = want; view.classList.toggle('is-flip', !l.text); // 글자가 뒤집혀 보이지 않게
     const power = h('input', { type: 'range', min: 10, max: 100, step: 10, value: String(l.power), 'aria-label': '보정 세기' }); power.onchange = () => void put({ power: Number(power.value) });
     const text = h('input', { class: 'inp', maxlength: 30, value: l.text, placeholder: '예: 까까바 꽃집 라이브', 'aria-label': '화면에 띄울 글자' }); text.onchange = () => void put({ text: text.value.trim() });
     const follow = h('input', { type: 'checkbox', checked: l.follow }); follow.onchange = () => void put({ follow: follow.checked });
-    const tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '꾸미기 종류' }, ...([['me', '얼굴 보정'], ['bg', '배경'], ['fun', '스티커·글자'], ['avatar', '캐릭터']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; if ((k === 'avatar') !== (fx.look.who !== 'me')) void put({ who: k === 'avatar' ? 'own' : 'me' }); draw(); } }, n)));
-    set(body, tabs, ...(tab === 'me' ? [pills('얼굴 보정', BEAUTY, l.beauty, (beauty) => { if (beauty === 'mine' && !myBeauty()) saveMyBeauty(strength({ ...l, beauty: l.beauty || 'soft' })); void put({ beauty }); }, (k) => h('i', {}, lucide(FACE[k]!))), l.beauty === 'mine' ? knobs(() => myBeauty()!, (b) => saveMyBeauty(b)).el : l.beauty ? h('label', { class: 'field' }, '보정 세기', power) : null, h('h3', {}, '화면 색'), pills('화면 색', TONES, l.tone, (tone) => void put({ tone }))]
+    const tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '꾸미기 종류' }, ...([['me', '얼굴 보정'], ['bg', '배경'], ['fun', '스티커·글자'], ['avatar', '캐릭터']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; if ((k === 'avatar') !== (want.who !== 'me')) void put({ who: k === 'avatar' ? 'own' : 'me' }); draw(); } }, n)));
+    set(kinds, tabs); set(body, ...(tab === 'me' ? [pills('얼굴 보정', BEAUTY, l.beauty, (beauty) => { if (beauty === 'mine' && !myBeauty()) saveMyBeauty(strength({ ...l, beauty: l.beauty || 'soft' })); void put({ beauty }); }, (k) => h('i', {}, lucide(FACE[k]!))), l.beauty === 'mine' ? knobs(() => myBeauty()!, (b) => saveMyBeauty(b)).el : l.beauty ? h('label', { class: 'field' }, '보정 세기', power) : null, h('h3', {}, '화면 색'), pills('화면 색', TONES, l.tone, (tone) => void put({ tone }))]
       : tab === 'bg' ? [pills('배경', { '': '원래 배경', blur: '흐리게', ...Object.fromEntries(Object.keys(SCENES).map((k) => [k, ''])) } as Record<string, string>, l.bg as string, (bg) => void put({ bg: bg as VideoLook['bg'] }), (k) => k && k !== 'blur' ? thumb((g) => drawScene(g, k as SceneId, 96, 96)) : h('i', {}, lucide(k ? 'blend' : 'camera')))]
-      : tab === 'fun' ? [pills('스티커', STICKERS, l.sticker, (sticker) => void put({ sticker }), (k) => h('i', {}, k ? raw(k) : lucide('user-round'))), h('label', { class: 'field' }, '화면에 띄울 글자 (30자까지)', text)]
+      : tab === 'fun' ? [h('p', { class: 'muted' }, '여러 개를 함께 고를 수 있어요. 다시 누르면 빠져요.'), pills('스티커', STICKERS, l.stickers, (s) => void put({ stickers: !s ? [] : l.stickers.includes(s) ? l.stickers.filter((x) => x !== s) : [...l.stickers, s] }), (k) => h('i', {}, k ? raw(k) : lucide('user-round'))), h('label', { class: 'field' }, '화면에 띄울 글자 (30자까지)', text)]
       : [pills('캐릭터', { own: '내 아바타', ...AVATARS } as Record<string, string>, l.who === 'own' ? 'own' : l.avatar, (k) => void put(k === 'own' ? { who: 'own' } : { who: 'avatar', avatar: k as AvatarId }), (k) => k === 'own' ? thumb((g) => { drawScene(g, l.scene, 96, 96); const i = new Image(); i.onload = () => g.drawImage(i, 0, 0, 96, 96); void myFace().then((x) => { i.src = x; }).catch(() => {}); }) : thumb((g) => { drawScene(g, l.scene, 96, 96); drawAvatar(g, k as AvatarId, 48, 50, 28, STILL); })), h('h3', {}, '캐릭터 배경'),
         h('div', { class: 'vl-pick is-small', role: 'group', 'aria-label': '캐릭터 배경' }, ...(Object.keys(SCENES) as SceneId[]).map((k, i) => h('button', { type: 'button', 'aria-label': `${tr('배경')} ${i + 1}`, 'aria-pressed': String(l.scene === k), onclick: () => void put({ scene: k }) }, thumb((g) => drawScene(g, k, 96, 96))))),
         h('label', { class: 'talk-check' }, follow, h('span', {}, '내 표정 따라 하기')), h('p', { class: 'muted' }, l.follow ? '표정을 읽으려고 카메라를 켜지만 얼굴 영상은 이 기기 밖으로 나가지 않아요.' : '카메라를 켜지 않아요. 말하면 캐릭터 입이 움직여요.'), l.who === 'own' ? h('p', { class: 'muted' }, '내 아바타의 얼굴과 옷은 내 프로필의 아바타 만들기에서 바꿔요.') : null]).filter((x) => x !== null));
     for (const row of body.querySelectorAll<HTMLElement>('.vl-pick')) { const on = row.querySelector<HTMLElement>('[aria-pressed="true"]'); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.clientWidth) / 2; } // 고른 것이 가려지지 않게
   };
   draw();
-  const m = openModal(h('div', { class: 'sheet talk-ask vl' }, h('h2', {}, '영상 꾸미기'), view, note, body, h('p', { class: 'muted' }, '꾸미기는 모두 이 기기 안에서 해요. 다음 영상 통화에도 이 모습으로 시작해요.'),
+  const m = openModal(h('div', { class: 'sheet talk-ask vl' }, h('h2', {}, '영상 꾸미기'), h('div', { class: 'vl-top' }, view, kinds), note, body, h('p', { class: 'muted' }, '꾸미기는 모두 이 기기 안에서 해요. 다음 영상 통화에도 이 모습으로 시작해요.'),
     h('div', { class: 'club-row' }, actBtn('처음으로', 'btn--ghost', async () => { tab = 'me'; await put({ ...PLAIN }); }), actBtn('이대로 쓰기', '', async () => m.close()))), { label: '영상 꾸미기', onClose });
 }
 /** 통화 전에 미리 고르기 */

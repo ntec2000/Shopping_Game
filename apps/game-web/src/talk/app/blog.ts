@@ -5,6 +5,7 @@
  *        WordPress/Ghost 예약 발행·회원 전용 글, Telegraph 링크 공개 글, 샤오훙수 후기에 매장·상품 연결, Pinterest 사진 보드
  * 돈을 받는 기능은 넣지 않는다: 유료 회원 등급·유료 글·후원은 없음(법적 제외 12-12). "회원 전용"은 가입한 회원에게만 보이는 것뿐.
  */
+import { noVideoLines } from './clip-link.ts';
 import { kitError } from '../kit/errors.ts';
 import { relOf, type TEvent } from '../kit/event.ts';
 import { bannedWord, maskPii } from './safety.ts';
@@ -62,7 +63,7 @@ export function article(rule: BoardRule, x: ArticleIn, myLevel: number, myPower:
   if (photos.some((u) => !MXC.test(u))) throw kitError('uploadOnly', '앱에 올린 사진만 넣을 수 있어요');
   if (rule.needPhoto.includes(x.kind) && !photos.length) throw kitError('required', '사진을 한 장 이상 넣어 주세요');
   if (photos.length && !canDo(myLevel, 'photo') && myPower < 50) throw kitError('ownerOnly', '등급이 올라가면 사진을 올릴 수 있어요');
-  if (/https?:\/\//i.test(body) && !canDo(myLevel, 'link') && myPower < 50) throw kitError('ownerOnly', '등급이 올라가면 링크를 넣을 수 있어요');
+  if (/https?:\/\//i.test(noVideoLines(body)) && !canDo(myLevel, 'link') && myPower < 50) throw kitError('ownerOnly', '등급이 올라가면 링크를 넣을 수 있어요');
   const bad = bannedWord(`${title} ${body}`);
   if (bad) throw kitError('invalid', '쓸 수 없는 말이 있어요');
   if (x.publishAt !== undefined && (x.publishAt < now + 5 * 60_000 || x.publishAt > now + 30 * DAY)) throw kitError('invalid', '예약은 5분 뒤부터 30일 안으로 정해 주세요');

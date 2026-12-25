@@ -40,7 +40,8 @@
 .call--in .call-bar { gap: 72px; padding-top: 48px; }
 .call-mini { position: fixed; z-index: 79; top: calc(env(safe-area-inset-top) + 6px); left: 50%; translate: -50% 0; min-height: 44px; padding: 0 20px; border: 0; border-radius: 20px; background: #168a4a; color: #fff; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 영상 꾸미기 */
-.vl-view { display: block; width: auto; max-width: 100%; height: min(40vh, 380px); object-fit: contain; position: sticky; top: 0; z-index: 1; margin: 0 auto 8px; border-radius: 16px; background: #17151f; }
+.vl-view { display: block; width: auto; max-width: 100%; height: min(29dvh, 300px); object-fit: contain; margin: 0 auto 8px; border-radius: 16px; background: #17151f; }
+.vl-top { position: sticky; top: 0; z-index: 1; margin: 0 -20px; padding: 4px 20px 8px; background: var(--surface); } /* 고르는 동안 내 모습과 탭이 늘 보인다 */
 .vl-view.is-flip { transform: scaleX(-1); }
 .sheet.vl { grid-template-columns: minmax(0, 1fr); } .vl > div { min-width: 0; }
 /* 동그란 단추를 한 줄로 두고 옆으로 넘긴다 */

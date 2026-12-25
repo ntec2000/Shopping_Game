@@ -23,7 +23,8 @@ import { canTranslateHere, translateHere } from '../talk/device-translate.ts';
 import { lang } from '../talk/i18n/index.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import { addCard } from '../talk/link-card.ts';
-import { applyLook, bodyNodes, firstUnread, openLook, player, readTalkLook, talkStyle, TALK_COLORS, TALK_LOOK, type TalkLook } from '../talk/msg-view.ts';
+import { richBody, richOf } from '../talk/rich-msg.ts';
+import { applyLook, bodyNodes, firstUnread, openLook, player, readTalkLook, talkStyle, TALK_LOOK } from '../talk/msg-view.ts';
 import { cheerCard } from '../talk/cheer.ts';
 import { giftCard } from '../talk/gift.ts';
 import { meetCard } from '../talk/meet.ts';
@@ -75,17 +76,8 @@ export function roomPage(id: string): Page {
   smile.disabled = true;
   const hash = iconBtn(icHash, '바로가기', () => { const c = client, r = c?.rooms.get(target(c)); if (c && r) void import('../talk/hash.ts').then((m) => m.openHash({ c, r, input, sendFiles })).catch((e: unknown) => toast(message(e), 'err')); });
   hash.classList.add('talk-hash');
-  // 글 꾸미기(가벼운 판): 고른 모양은 다음 한 번 보낼 때까지 입력 칸에 미리 보인다
-  let look: TalkLook = {};
-  const lookBtn = h('button', { type: 'button', class: 'icon-btn talk-look-btn', 'aria-label': '글 꾸미기', 'aria-pressed': 'false' }, '가');
-  const setLook = (l: TalkLook) => { look = l; input.setAttribute('style', talkStyle(l) ?? ''); lookBtn.setAttribute('aria-pressed', String(!!talkStyle(l))); };
-  lookBtn.onclick = () => {
-    const pick2 = (l: TalkLook) => { setLook(l); m2.close(); input.focus(); }, opt = (label: string, l: TalkLook, style?: string) => h('button', { type: 'button', class: 'btn btn--ghost', style, onclick: () => pick2(l) }, label);
-    const m2 = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '글 꾸미기'), h('p', { class: 'muted' }, '다음에 보내는 글 하나에 적용돼요.'),
-      h('div', { class: 'k-chips' }, opt('굵게', { ...look, b: look.b ? undefined : true }), opt('크게', { ...look, size: 'lg' }), opt('아주 크게', { ...look, size: 'xl' }), opt('보통 크기', { ...look, size: undefined })),
-      h('div', { class: 'k-chips' }, ...TALK_COLORS.map((c2) => h('button', { type: 'button', class: 'rich-tool is-color', style: `background:${c2}`, 'aria-label': `글자 색 ${c2}`, onclick: () => pick2({ ...look, color: c2 }) })), opt('기본 색', { ...look, color: undefined })),
-      opt('꾸밈 없애기', {})), { label: '글 꾸미기' });
-  };
+  // 글 꾸미기: 스토리·게시판과 같은 글쓰기 도구를 열어 꾸민 글을 보낸다
+  const lookBtn = h('button', { type: 'button', class: 'icon-btn talk-look-btn', 'aria-label': '글 꾸미기', onclick: () => { const c = client, r = c?.rooms.get(target(c)); if (!c || !r || noType(id)) return; void import('../talk/write-rich.ts').then((m) => m.writeRich(c, r, input.value, () => { input.value = ''; saveDraft(); updateLengthHint(); stick = true; toEnd(); })).catch((e: unknown) => toast(message(e), 'err')); } }, '가');
   const form = h('form', { class: 'talk-send' }, clip, pick, h('div', { class: 'talk-field' }, input, lookBtn, smile, hash, btn)); // 더하기 단추 옆 한 칸. 글을 적으면 꾸미기와 보내기가 나온다
   if (easyOn() && canListen()) { const mic = actBtn('🎤', 'btn--ghost talk-pic', async () => { const t = await listen(lang()); if (t) { input.value = `${input.value} ${t}`.trim().slice(0, 4000); input.dispatchEvent(new Event('input')); input.focus(); } }); mic.setAttribute('aria-label', tr('말하기')); btn.before(mic); }
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
@@ -254,6 +246,7 @@ export function roomPage(id: string): Page {
       room.encrypted || m.deleted || isOnce(m) ? null : menuRow('내 할 일·책갈피', async () => { box.close(); plus?.messageTools(c, room, m); }),
       pickable(room, m) ? menuRow('여러 개 고르기', async () => { box.close(); picked = new Map([[m.id, { m, room }]]); paint(); }) : null,
       mine && !m.locked && !contactOf(m.content) && !m.image && !m.file && !m.poll && !isOnce(m) ? menuRow('수정', async () => {
+        if (richOf(m).length) { box.close(); (await import('../talk/write-rich.ts')).editRich(c, room, m); return; }
         box.close();
         const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
         const save = actBtn('수정 내용 보내기', 'btn--block', async () => { const text = editInput.value.trim(); if (!text) { toast('메시지를 입력해 주세요.'); return; } await c.edit(room.id, m, text, txnId()); editor.close(); });
@@ -261,6 +254,7 @@ export function roomPage(id: string): Page {
         const editor = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지 수정'), editInput, save), { label: '메시지 수정' }); editInput.focus();
       }) : null,
       room.encrypted || m.poll || isOnce(m) ? null : menuRow('전달', async () => { box.close(); openForward(c, m); }),
+      mine || room.encrypted || plus?.readOnly(room, c.session.userId) ? null : menuRow('콕 찌르기', async () => { box.close(); await (await import('../talk/nudge.ts')).nudge(c, m.sender, room.members[m.sender]?.name ?? who, room.id); }),
       room.encrypted || isOnce(m) || !mayState(room, c.session.userId, 'm.room.pinned_events') ? null : menuRow(room.pinned.includes(m.id) ? '공지 내리기' : '공지로 올리기', async () => { box.close(); if (room.pinned.includes(m.id)) await c.setPinned(room.id, unpin(room.pinned, m.id)); else plus?.pinDialog(c, room, m); }),
       m.image || m.file || m.poll || isOnce(m) || m.body.length > 2000 || ['other', toLang()].includes(guessLang(m.body)) ? null : !canTranslateHere() ? menuRow('번역', async () => { box.close(); toast('이 브라우저에는 기기 안 번역기가 없어 번역할 수 없어요. 최신 Chrome에서 쓸 수 있어요.'); }) : menuRow('번역', async () => {
         let told = false; const show = (text: string, note: string) => { box.close(); openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '번역'), h('p', { class: 'talk-quote' }, raw(m.body)), h('p', { class: 'talk-ai' }, raw(text)), h('p', { class: 'muted' }, note)), { label: '번역' }); };
@@ -285,7 +279,7 @@ export function roomPage(id: string): Page {
     const room = to?.room ?? target(c), key = messageAttemptKey(room, body, to?.msg.id);
     if (txn.key !== key) txn = { key, id: txnId() }; // 동일 요청만 거래 ID 재사용
     void withBusy(btn, async () => {
-      try { const lk = readTalkLook(look); await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId)), undefined, talkStyle(lk) ? { [TALK_LOOK]: lk } : {}); txn = { key: '', id: '' }; setLook({}); if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); stick = true; requestAnimationFrame(toEnd); }
+      try { await c.send(room, body, txn.id, to?.msg.id, parts(c).slice(0, 1).flatMap((r) => membersOf(r, c.session.userId))); txn = { key: '', id: '' }; if (shouldClearSentDraft(input.value, submitted)) { input.value = ''; saveDraft(); updateLengthHint(); } if (reply === to) setReply(null); input.focus(); stick = true; requestAnimationFrame(toEnd); }
       catch (e) { toast(message(e), 'err'); }
     });
   });
@@ -459,8 +453,8 @@ export function roomPage(id: string): Page {
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
       const ctx = ctxCard(room, m), special = contactBox(c, m) ?? docCard(c, room, m) ?? drawCard(c, room, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? liveCard(c, room, m) ?? splitCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? shopGiftCard(m, me) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const bot = special ? null : autoAnswer(bots, m);
-      const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? photoGroup(c, group) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, style: m.deleted ? undefined : talkStyle(readTalkLook(m.content?.[TALK_LOOK])), ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
-        if (!special && !m.deleted && !picked && !room.encrypted && !m.image && !m.file && !m.poll && !isOnce(m) && content instanceof HTMLElement) addCard(content, m.body, c.session.token);
+      const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? photoGroup(c, group) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : richBody(c, m) ?? h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, style: m.deleted ? undefined : talkStyle(readTalkLook(m.content?.[TALK_LOOK])), ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
+        if (!special && !m.deleted && !picked && !room.encrypted && !m.image && !m.file && !m.poll && !isOnce(m) && !richOf(m).length && content instanceof HTMLElement) addCard(content, m.body, c.session.token);
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
         mine ? null : cont ? h('span', { class: 'talk-gap' }) : h('button', { class: 'talk-who1', type: 'button', disabled: picked ? true : undefined, 'aria-label': tr('{0} 프로필 보기').replace('{0}', name(m.sender)), onclick: () => openPerson(c, m.sender, r.members[m.sender]?.name ?? m.sender, r.members[m.sender]?.avatar) }, avatar(name(m.sender), r.members[m.sender]?.avatar, m.sender)),

@@ -3,7 +3,7 @@ import { APP_FONT } from '../ui/font.ts';
 import { beautyPainter } from '../ui/beauty-gl.ts';
 import { drawAvatar, drawScene, STILL, type Pose } from './avatar-art.ts';
 import type { Stage } from './avatar3d/stage.ts';
-import { needsCamera, needsFace, strength, toneOf, type VideoLook } from './video-look.ts';
+import { needsCamera, needsFace, strength, toneOf, type VideoLook, stickerSpots } from './video-look.ts';
 
 type Pt = { x: number; y: number };
 interface FaceTool { detectForVideo(v: TexImageSource, t: number): { faceLandmarks: Pt[][]; faceBlendshapes?: { categories: { categoryName: string; score: number }[] }[] }; close(): void }
@@ -89,10 +89,9 @@ export async function openFx(first: VideoLook, o: { voice?: MediaStreamTrack | n
         if (look.bg === 'blur') { const s = 28; tg.save(); tg.drawImage(pic, 0, 0, s, s); g.imageSmoothingQuality = 'high'; g.drawImage(tiny, 0, 0, s, s, 0, 0, w, h); tg.restore(); } else drawScene(g, look.bg, w, h);
         if (cut) { if (person.width !== w || person.height !== h) { person.width = w; person.height = h; } pg.globalCompositeOperation = 'copy'; pg.imageSmoothingQuality = 'high'; pg.drawImage(mask, 0, 0, w, h); pg.globalCompositeOperation = 'source-in'; pg.drawImage(pic, 0, 0, w, h); g.drawImage(person, 0, 0); }
       } else { g.drawImage(pic, 0, 0, w, h); }
-      if (face && look.sticker) {
+      if (face && look.stickers.length) {
         const p = (i: number) => ({ x: face![i]!.x * w, y: face![i]!.y * h }), l = p(234), r = p(454), wide = Math.hypot(r.x - l.x, r.y - l.y), top = p(10), a = p(33), b = p(263), eye = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        const [at, size, up, side] = look.sticker === '🕶️' ? [eye, .95, 0, 0] : look.sticker === '🌸' ? [top, .42, -.02, .32] : look.sticker === '💕' ? [top, .5, .2, .42] : [top, .8, .28, 0];
-        g.save(); g.translate(at.x, at.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x)); g.font = `${wide * size}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(look.sticker, side * wide, -up * wide); g.restore();
+        for (const { e, on, size, up, side } of stickerSpots(look.stickers)) { const at = on === 'eye' ? eye : top; g.save(); g.translate(at.x, at.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x)); g.font = `${wide * size}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(e, side * wide, -up * wide); g.restore(); }
       }
     }
     const { width: w, height: h } = cv, u = Math.min(w, h);
